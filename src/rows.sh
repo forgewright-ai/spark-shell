@@ -762,7 +762,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                      | (if $m.page != "" then .more = ((.more // []) + [{name: "bar_settings", arguments: {name: $m.name, page: $m.page}, said: "its settings"}]) else . end)   # its own settings, a page of home (#a5-bar-module-row)
                      | (if $m.movable then .more = ((.more // []) + [(.place.up + {said: "move earlier"}), (.place.down + {said: "move later"})]) else . end)
                      # the minimized windows on the bar: their module draws nothing there and only keeps their room
-                     | (if $m.name == "pad" and $pad.place == "bar" then .muted = true | del(.step, .row_kind) | .columns = [("minimized windows are on the bar" | tr)] else . end)
+                     | (if $m.name == "pad" and $pad.place == "bar" then .muted = true | .line = ("minimized windows are on the bar" | tr) else . end)
                    elif ($s == "mouse" or $s == "touchpad") and .id == ($s + ":row:speed") then   # the speed in words, a value of your own kept among them
                      ($input[($s | ascii_upcase) + "_SPEED"] | tonumber? // 0) as $cur | (([-1, -0.5, 0, 0.5, 1] + [$cur]) | unique) as $v
                      | .step = {values: [$v[] | {shown: ($speeds[tostring] // tostring | tr), sent: tostring}],
@@ -807,9 +807,9 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                      .more += [{name: "keyboard_remove", arguments: {layout: .text}, said: "remove"}]
                    else . end)
                 # the minimized windows on the bar take its height and its length and draw no band: their sizes and band do
-                # nothing there (the want of winpad), muted with the reason
+                # nothing there (the want of winpad), muted, each keeping its control; the reason is its sentence
                 | (if $s == "bar" and $pad.place == "bar" and (.id | test("^bar:row:pad-(width|side|height|band)$"))
-                       then .muted = true | del(.step, .switch, .row_kind) | .columns = [("minimized windows are on the bar" | tr)] else . end)
+                       then .muted = true | .line = ("minimized windows are on the bar" | tr) else . end)
                 | (if $s == "home" and $home.spark == "" and (.id | test("^home:row:(semantic|attach|types|model|talk)$"))
                        then .muted = true | (if .switch then .switch = null | del(.row_kind) | .tool = null | .columns = [("needs spark" | tr)] else . end) else . end))   # what needs spark, muted where spark is not; a switch that cannot act says why in place of its two words
             | (if $s == "theme" then .look_back = {name: "theme_preview", arguments: {name: "off"}}

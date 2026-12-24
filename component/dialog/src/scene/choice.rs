@@ -72,6 +72,8 @@ struct Placed {
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Choice {
     name: String,
+    /// A muted row (it does nothing now, its reason its sentence): its control in place, dimmed, nothing to click.
+    muted: bool,
     base: f64,
     /// The stop, from the names' left edge.
     column: f64,
@@ -329,11 +331,13 @@ fn cut(value: &str) -> String {
 /// row.
 pub(super) fn of(app: &App, m: &Metrics, item: &Item, room: f64, column: f64) -> Option<(f64, Choice)> {
     let (name, control) = parts(app, item)?;
+    let muted = app.row_ref(item).is_some_and(|r| r.muted);
     let name = wrap(&name);
     let target = m.row();
     let lines = name.lines().count().saturating_sub(1) as f64 * m.px(LINE);
     let laid = |control: Laid, base: f64| Choice {
         name: name.clone(),
+        muted,
         base,
         column,
         control,
@@ -395,6 +399,19 @@ pub(super) struct At {
 }
 
 pub(super) fn draw(pen: &mut Pen, c: &Choice, at: At) {
+    // a muted row: the same control at the same place in the muted tone, and no option to click (rule B 5)
+    if c.muted {
+        let keep = pen.t;
+        let dim = pen.t.muted;
+        (pen.t.ink, pen.t.accent, pen.t.lit_accent) = (dim, dim, dim);
+        drawn(pen, c, At { pick: None, ..at });
+        pen.t = keep;
+        return;
+    }
+    drawn(pen, c, at);
+}
+
+fn drawn(pen: &mut Pen, c: &Choice, at: At) {
     let m = *pen.m;
     let base = at.top + c.base;
     for (i, line) in c.name.lines().enumerate() {
@@ -514,6 +531,7 @@ mod tests {
     fn listed_row(value: &str) -> Choice {
         Choice {
             name: "output".to_string(),
+            muted: false,
             base: 28.0,
             column: 200.0,
             control: Laid::Pick(cut(value), true),

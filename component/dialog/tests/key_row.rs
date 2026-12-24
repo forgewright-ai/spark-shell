@@ -757,3 +757,128 @@ fn a_looks_caption_with_accents_keeps_its_slot() {
         next.1 - at.1
     );
 }
+
+/// The bar's page with its minimized windows on the bar, as the provider sends it: their sizes, band and module muted,
+/// each keeping its control, the reason its sentence.
+fn bar_muted() -> String {
+    let (_, rows) = page_fixtures().into_iter().find(|(l, _)| l == "bar").unwrap();
+    let mut page: serde_json::Value = serde_json::from_str(&rows).unwrap();
+    for r in page["rows"].as_array_mut().unwrap() {
+        if [
+            "bar:row:pad-width",
+            "bar:row:pad-side",
+            "bar:row:pad-height",
+            "bar:row:pad-band",
+            "bar:row:module-pad",
+        ]
+        .contains(&r["id"].as_str().unwrap_or(""))
+        {
+            r["muted"] = true.into();
+            r["line"] = "minimized windows are on the bar".into();
+        }
+    }
+    page.to_string()
+}
+
+/// A page's app with the row of `id` lit.
+fn lit_id(json: &str, id: &str, w: f64, h: f64) -> spark_dialog::app::App {
+    let mut a = page_app("bar", json, w, h);
+    let at = a
+        .picks()
+        .iter()
+        .position(|it| matches!(it, spark_dialog::app::Item::Row(0, r) if a.providers[0].rows.rows[*r].id == id))
+        .unwrap_or_else(|| panic!("{id} among the picks"));
+    (a.in_list, a.sel, a.list_keys) = (true, at, true);
+    a
+}
+
+/// The words on the row named `name` (the n-th of that name), left of `right`: their text and place.
+fn row_words(s: &spark_dialog::scene::Scene, name: &str, n: usize, right: f64) -> Vec<(String, f64, [u8; 3])> {
+    let ws = words(s);
+    let y = ws
+        .iter()
+        .filter(|w| w.0 == name && w.1 < right)
+        .nth(n)
+        .unwrap_or_else(|| panic!("{name} #{n}"))
+        .2;
+    ws.iter()
+        .filter(|w| (w.2 - y).abs() < 8.0 && w.1 < right)
+        .map(|w| (w.0.clone(), w.1, w.4))
+        .collect()
+}
+
+/// Rule B 5: a muted row keeps its control, dimmed, where it stands live: a gauge, a switch and a pick at the same
+/// stops, nothing moving and no words in their place; the reason once, in the sentence's place, only when the row is
+/// lit; and no key changes it.
+#[test]
+fn a_muted_row_keeps_its_control_dimmed_and_its_reason_is_its_sentence() {
+    let (_, live) = page_fixtures().into_iter().find(|(l, _)| l == "bar").unwrap();
+    let muted = bar_muted();
+    let dim = [174, 181, 194];
+    // lit on the place at the top, so none of the muted rows is lit
+    let (w, h) = (1920.0, 3000.0);
+    let s_live = frame(&mut lit_id(&live, "bar:row:place", w, h), w, h);
+    let s_muted = frame(&mut lit_id(&muted, "bar:row:place", w, h), w, h);
+    for (name, n) in [("width", 0), ("band", 0), ("height", 0)] {
+        let (a, b) = (row_words(&s_live, name, n, 1480.0), row_words(&s_muted, name, n, 1480.0));
+        let place = |v: &[(String, f64, [u8; 3])]| v.iter().map(|w| (w.0.clone(), w.1)).collect::<Vec<_>>();
+        assert_eq!(place(&a), place(&b), "{name}: the control where it stands live");
+        // dimmed: nothing in the accent or the ink, the name and the value muted
+        assert!(
+            b.len() >= 2 && b.iter().all(|w| w.2 != [0x88, 0xc0, 0xd0] && w.2 != [0xd8, 0xde, 0xe9]),
+            "{name}: dimmed {b:?}"
+        );
+        assert!(
+            b.first().is_some_and(|w| w.2 == dim) && b.last().is_some_and(|w| w.2 == dim),
+            "{name}: its name and value muted {b:?}"
+        );
+    }
+    // the module's row among the bar's modules: a pick, its value at the stop and dimmed
+    let module = |s: &spark_dialog::scene::Scene| {
+        let ws = words(s);
+        ws.iter()
+            .find(|w| w.0 == "windows on the pad" && w.1 < 1480.0)
+            .map(|w| w.2)
+            .expect("the module's row")
+    };
+    let at = |s: &spark_dialog::scene::Scene, y: f64| {
+        words(s)
+            .into_iter()
+            .filter(|w| (w.2 - y).abs() < 8.0 && w.1 < 1480.0)
+            .map(|w| (w.0, w.1, w.4))
+            .collect::<Vec<_>>()
+    };
+    let (pl, pm) = (at(&s_live, module(&s_live)), at(&s_muted, module(&s_muted)));
+    assert_eq!(
+        pl.iter().map(|w| (&w.0, w.1)).collect::<Vec<_>>(),
+        pm.iter().map(|w| (&w.0, w.1)).collect::<Vec<_>>(),
+        "the module's pick where it stands live"
+    );
+    assert!(pm.len() >= 2 && pm.iter().all(|w| w.2 == dim), "the module's pick dimmed {pm:?}");
+    let reason = |s: &spark_dialog::scene::Scene| words(s).iter().filter(|w| w.0.contains("minimized windows are on the bar")).count();
+    assert_eq!(reason(&s_muted), 0, "no reason on a row: {:?}", row_words(&s_muted, "width", 0, 1480.0));
+    for (w, h) in [(1920.0, 1080.0), (600.0, 834.0)] {
+        let s = frame(&mut lit_id(&muted, "bar:row:pad-width", w, h), w, h);
+        let ws = words(&s);
+        let said: Vec<_> = ws
+            .iter()
+            .filter(|x| x.0.contains("minimized windows are on the bar") || x.0.contains("bar."))
+            .collect();
+        assert_eq!(reason(&s), 1, "{w}x{h}: the reason once when lit: {said:?}");
+    }
+    // Left, Right and Enter change nothing on a muted gauge, a muted switch and a muted pick; live, Right does
+    for id in ["bar:row:pad-width", "bar:row:pad-band", "bar:row:module-pad"] {
+        let mut a = lit_id(&muted, id, 1920.0, 3000.0);
+        let before = words(&frame(&mut a, 1920.0, 3000.0));
+        let view = a.view.clone();
+        a.left();
+        a.right();
+        a.enter();
+        assert_eq!(a.view, view, "{id}: Enter opened nothing");
+        assert_eq!(words(&frame(&mut a, 1920.0, 3000.0)), before, "{id}: nothing changed");
+    }
+    let mut a = lit_id(&live, "bar:row:pad-width", 1920.0, 3000.0);
+    let before = words(&frame(&mut a, 1920.0, 3000.0));
+    a.right();
+    assert_ne!(words(&frame(&mut a, 1920.0, 3000.0)), before, "live, Right steps the width");
+}

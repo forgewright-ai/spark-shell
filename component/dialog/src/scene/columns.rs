@@ -63,7 +63,11 @@ fn lit_options(app: &App) -> Option<(String, String, Vec<Act>)> {
     let n = app.shown_pick()?;
     let it = app.picks().get(n)?.clone();
     let row = app.row_ref(&it)?;
-    if crate::row_kind::of(row) != crate::row_kind::RowKind::Choice || row.step.as_ref().is_none_or(|s| matches!(s.kind, crate::model::StepKind::Look(_))) {
+    // a muted pick lists nothing: its pane says its name and its reason, as a look's says its name and sentence
+    if row.muted
+        || crate::row_kind::of(row) != crate::row_kind::RowKind::Choice
+        || row.step.as_ref().is_none_or(|s| matches!(s.kind, crate::model::StepKind::Look(_)))
+    {
         return None;
     }
     let opts = frame::options(app, &it, n);

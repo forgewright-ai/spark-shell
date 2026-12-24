@@ -6492,6 +6492,10 @@ impl App {
     }
 
     fn enter_now(&mut self) {
+        // a muted setting: Enter neither turns it nor opens its list
+        if self.mode == Mode::Normal && self.input.is_empty() && self.lit_muted() {
+            return;
+        }
         // "timer 10m" typed over the calendar: the new timer's step takes the length and the words after it (#a5-timer)
         if self.calendar_timer() {
             return;
@@ -10457,6 +10461,11 @@ impl App {
     }
 
     /// The lit row and its provider, where the lit pick is a row.
+    /// Whether the lit row is a muted setting: its control stands, dimmed, and no key or click changes it (rule B 5).
+    fn lit_muted(&self) -> bool {
+        self.in_list && self.lit_row().is_some_and(|(_, r)| r.muted && (r.step.is_some() || r.switch.is_some()))
+    }
+
     pub(crate) fn lit_row(&self) -> Option<(usize, model::Row)> {
         let it = self.picks().get(self.sel).cloned()?;
         Some((self.prov_of(&it)?, self.row_ref(&it)?.clone()))
@@ -10579,6 +10588,9 @@ impl App {
         }
         let Some((prov, row)) = self.lit_row() else { return false };
         let Some(st) = row.step.clone() else { return false };
+        if row.muted {
+            return true;
+        }
         self.keep_lit = Some(row.id.clone());
         // the value beside, on the screen now and set behind it; an end of the list does nothing, its arrow
         // dimmed (#183); from a size's auto, the size beside auto's own
@@ -10702,6 +10714,9 @@ impl App {
             return false;
         }
         let Some(item) = self.picks().get(self.sel).cloned() else { return false };
+        if self.lit_muted() {
+            return true;
+        }
         let on = self.own_switch(&item).map(|(_, on)| on);
         if let Some(on) = on.or_else(|| self.row_ref(&item).and_then(|row| row.switch.as_ref()).map(|sw| sw.on)) {
             if on != up {
@@ -10747,6 +10762,9 @@ impl App {
             return self.own_set(&item, k == 1);
         }
         let Some((p, row)) = self.lit_row() else { return };
+        if row.muted {
+            return;
+        }
         if let Some(sw) = &row.switch {
             if sw.on != (k == 1) {
                 self.flip_or_keep(&item);
