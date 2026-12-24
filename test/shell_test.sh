@@ -1712,6 +1712,25 @@ EOF
     printf '%s\n' "$_crh" | grep -qx 'WINPAD_HEIGHT=40' && ! printf '%s\n' "$_crh" | grep -qE "$_cro" && [ "$_crw" = waits ] && grep -qx 'WINPAD_HEIGHT=40' "$_pc" && ! grep -qE "$_cro" "$_pc" && grep -qx 'WEEK_START=monday' "$_pc" && [ ! -e "$_pc.lock" ] \
         && ok "on: the renaming holds the config's lock: a change started while it is paused before its move waits, and both stay (#31)" || bad "config renames lock" "$_crw | $_crh | $(cat "$_pc" "$H/hold-r.out" "$H/hold-s.out" 2>&1)"
     cp "$H/cfg.renames" "$_pc"
+    # an update past v0.236: a config and an undo that v0.236.1's verbs wrote (move out before mic, hide lan, gauge mic,
+    # gauge out off, show cpu, move due right) name the modules by their old codes. The first on writes them once in
+    # today's words, the lines bar module and bar move write for the same steps; --dry-run says it and writes nothing;
+    # a second on changes nothing
+    _bu=$HOME/.local/state/spark-shell/panel/undo; mkdir -p "${_bu%/*}"; _tb=$(printf '\t')
+    grep -v '^BAR_\(ORDER\|HIDE\|PINS\|GAUGES\|OVERFLOW\)=' "$H/cfg.renames" > "$_pc" || :
+    printf 'BAR_ORDER=lan bt wifi light out mic pad due media cpu memory temp disk\nBAR_HIDE=lan memory temp disk\nBAR_PINS=mic out\nBAR_GAUGES=mic\nBAR_OVERFLOW="media due pad"\n' >> "$_pc"
+    printf 'bar\trestore pad,due,media,lan,bt,wifi,light,out,mic,cpu,memory,temp,disk/lan,memory,temp,disk/mic,out/mic\tthe bar as it was\n' > "$_bu"
+    _cb0=$(cksum < "$_pc"); _cu0=$(cksum < "$_bu"); out=$(padon --dry-run || :); _cb1=$(cksum < "$_pc"); _cu1=$(cksum < "$_bu")
+    out2=$(padon || :); _cbc=$(grep '^BAR_' "$_pc" | paste -sd'|' -); _cbu=$(cat "$_bu")
+    cp "$_pc" "$H/cfg.bw"; cp "$_bu" "$H/undo.bw"; out3=$(padon || :)
+    [ "$_cb0:$_cu0" = "$_cb1:$_cu1" ] && printf '%s\n' "$out" | grep -q "^would  config       the bar's settings name its modules in today's words" \
+        && printf '%s\n' "$out2" | grep -q "^ok     config       the bar's settings name its modules in today's words" \
+        && [ "$_cbc" = 'BAR_ORDER=wired bluetooth wifi brightness volume microphone pad reminder media cpu memory temperature disk|BAR_HIDE=wired memory temperature disk|BAR_PINS=microphone volume|BAR_GAUGES=microphone|BAR_OVERFLOW="media reminder pad"' ] \
+        && [ "$_cbu" = "bar${_tb}restore pad,reminder,media,wired,bluetooth,wifi,brightness,volume,microphone,cpu,memory,temperature,disk/wired,memory,temperature,disk/microphone,volume/microphone${_tb}the bar as it was" ] \
+        && cmp -s "$_pc" "$H/cfg.bw" && cmp -s "$_bu" "$H/undo.bw" && ! printf '%s\n' "$out3" | grep -q "today's words" \
+        && ok "update's on: a config and an undo of v0.236.1 name the modules in today's words after it, the lines bar module and bar move write for the same steps; on --dry-run says so and writes nothing; a second on changes nothing" \
+        || bad "bar words conversion" "$_cb0 $_cb1 $_cu0 $_cu1 | $out | $out2 | $_cbc | $_cbu | $out3"
+    rm -f "$_bu" "$H/cfg.bw" "$H/undo.bw"; cp "$H/cfg.renames" "$_pc"
     # the voice row (v0.144): VOICE=no leaves it out; your own engine is taken as it is; the check says the same
     printf 'VOICE=no\n' >> "$_pc"; out=$(padon --dry-run || :)
     printf '%s\n' "$out" | grep -q '^skip   voice        VOICE=no$' && ok "on: VOICE=no, the voice row skipped" || bad "voice row no" "$out"
@@ -7638,7 +7657,7 @@ DF
     for _bk in 'BAR_PINS=wifi volume' 'BAR_PINS=none' 'BAR_PINS=time volume workspaces' 'BAR_HIDE=time reminder' 'BAR_OVERFLOW=volume time' 'BAR_OVERFLOW=reminder brightness bluetooth wired wifi keyboard microphone volume notifications battery time'; do printf 'DESKTOP=sway\n%s\n' "$_bk" > "$cfg"; sh "$SH" status >/dev/null 2>&1 || _br="$_br not:$_bk"; done
     out=$(printf 'DESKTOP=sway\nBAR_PINS=volume sound\n' > "$cfg"; sh "$SH" status 2>&1 | head -1); out2=$(printf 'DESKTOP=sway\nBAR_HIDE=time logo\n' > "$cfg"; sh "$SH" status 2>&1 | head -1); printf 'DESKTOP=sway\n' > "$cfg"
     [ -z "$_br" ] && [ "$out" = "spark-shell: BAR_PINS=volume sound in $cfg: levels of the bar, a space between (wifi brightness microphone volume cpu memory temperature disk), or none" ] && [ "$out2" = "spark-shell: BAR_HIDE=time logo in $cfg: modules of the bar, a space between ($mods), or nothing" ] \
-        && grep -qx 'BAR_PINS=out' "$REPO/config.example" && grep -qx 'BAR_HIDE=' "$REPO/config.example" && grep -qx 'BAR_OVERFLOW=media due pad light bt lan wifi kb bat mic out' "$REPO/config.example" \
+        && grep -qx 'BAR_PINS=volume' "$REPO/config.example" && grep -qx 'BAR_GAUGES=volume' "$REPO/config.example" && grep -qx 'BAR_HIDE=' "$REPO/config.example" && grep -qx 'BAR_OVERFLOW=media reminder pad brightness bluetooth wired wifi keyboard battery microphone volume' "$REPO/config.example" \
         && grep -q "^CONFIG_UNSET=.* -u BAR_PINS -u BAR_HIDE -u BAR_ORDER -u BAR_GAUGES -u BAR_OVERFLOW -u BAR_MOTION " "$SRC" \
         && sh "$SH" -h | grep -qx '  spark-shell bar module \[NAME VALUE\]' && ! sh "$SH" -h | grep -q 'spark-shell bar \(pin\|unpin\|hide\|gauge\) \|bar show NAME' \
         && ok "config: BAR_PINS takes the levels in any order, none, or a line of v0.147; BAR_HIDE and BAR_OVERFLOW the line's modules, v0.147's overflow with the clock and the notifications too; another name, none beside a level, the workspaces, are refused in one line; config.example shows the keys, the overflow with the pad and without the time's two, and the help bar module and none of the old verbs" || bad "bar pins config" "$_br | $out | $out2"
