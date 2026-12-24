@@ -171,6 +171,12 @@ wm_titles_again() {   # -> "; " and the commands that draw every open title agai
     # config gives windows is set with a space after it, then as it is
     sed -n 's/^for_window \(\[.*\]\) title_format "\(.*\)"$/; \1 title_format "\2 "; \1 title_format "\2"/p' "$(wm_config_file)" 2>/dev/null | tr -d '\n'
 }
+look_send() {   # look_send COMMANDS -- to the sway that runs: SWAYSOCK's, else the one wm_with finds for a SWAYSOCK from before the
+    # last login; 3 where none takes them
+    wm_with wm_send "$1" && return 0
+    wm_up || wm_running_socket >/dev/null && return 0   # one answered: a command of them failed (a window rule with no window open)
+    wm_send "$1" || return 3
+}
 wm_on() { swaymsg -- "[$1] $2"; }                 # wm_on 'con_id=N' 'focus'
 wm_act() { swaymsg "[$1] $2"; }
 wm_exec() {   # wm_exec COMMAND -- through sway, in the session's environment; in the language chosen since the session started, where that differs

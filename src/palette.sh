@@ -641,9 +641,10 @@ look_burst() {   # one frame: all made ready, then sent while the wallpaper draw
     if [ -n "$WALL_COVER" ]; then sleep 0.09   # the new picture draws meanwhile
     elif [ -n "$_wn" ]; then _sc="$_sc; output * bg $WALL_BG"; fi   # no cover: sway's own way, black frame
     _sw=''
-    if [ -n "$_sc" ]; then wm_send "$_sc" >/dev/null 2>&1 & _sw=$!; bar_redraw; fi
+    if [ -n "$_sc" ]; then look_send "$_sc" >/dev/null 2>&1 & _sw=$!; bar_redraw; fi
     look_terms send
-    [ -z "$_sw" ] || wait "$_sw" 2>/dev/null || :   # the cover's background process is a child too
+    _sws=0; [ -z "$_sw" ] || wait "$_sw" 2>/dev/null || _sws=$?   # the cover's background process is a child too
+    [ "$_sws" != 3 ] || write_failed desktop "$(tl '%s does not answer' sway)"   # the files are written, the desktop never got them
     [ -z "$_sc" ] || pointer_seen
     wall_uncover "$WALL_BG"
     [ -n "${LOOK_PREVIEW:-}" ] || ! desktop_wanted || motion_follow   # a preview leaves the motion alone

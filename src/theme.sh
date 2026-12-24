@@ -882,7 +882,7 @@ face_step() {   # face_step NAME|theme -> the receipt; 1 when refused
     [ "${FONT%%:*}" != "$_fn" ] || ! config_is FONT "$FONT" || { echo "$(tl 'the text is in %s already' "$1")"; return 1; }
     _f="$_fn${FONT#"${FONT%%:*}"}"   # the face swapped, the rest kept
     own_keep TEXT_FACE FONT "$_f" || return 1; FONT=$_f; export FONT; look_apply "the text is in $1" || return 1   # the face yours now: a theme brings its size alone
-    if [ "$1" = neon ] || face_ours "$1"; then echo "$(tl 'text in %s %s new windows and the bar take it' "$1" "$PANEL_SEP")"
+    if [ "$1" = neon ] || face_ours "$1"; then echo "$(tl 'text in %s %s open terminals show it once reopened' "$1" "$PANEL_SEP")"
     else echo "$(tl 'text in %s %s from spark-shell on, which installs it; neon until then' "$1" "$PANEL_SEP")"; fi
 }
 theme_animation() {   # theme_animation [NAME|none|next|back] -- the dialog's transitions

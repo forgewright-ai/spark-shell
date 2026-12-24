@@ -7396,9 +7396,6 @@ msgstr "%s renombrado a %s"
 msgid "text in %s %s from spark-shell on, which installs it; neon until then"
 msgstr "text in %s %s desde spark-shell on, que lo instala; neon mientras tanto"
 
-msgid "text in %s %s new windows and the bar take it"
-msgstr "text in %s %s las ventanas nuevas y la barra lo toman"
-
 msgid "text size %s stays (6 to 40)"
 msgstr "el tamaño de texto %s se mantiene (de 6 a 40)"
 
