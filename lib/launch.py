@@ -13,7 +13,11 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))   # started isolated (python3 -I), this file's folder is not on the path: its neighbors are
 from spark_lang import session_env, tr  # noqa: E402
 
-WAIT = 0.5   # how long the opener has to say it failed
+# How long the opener has to say it failed. xdg-open is a shell script that asks xdg-mime, gio and the desktop's
+# own tools in turn; started cold on a slow disk it takes a second or two to find that no app takes the file. One
+# that found an app exits 0 as soon as it started it, so a success seldom waits; one that stays alive with its app
+# is taken as opened when the time is up.
+WAIT = 3.0
 
 
 def main():
