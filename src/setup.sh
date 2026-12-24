@@ -219,6 +219,7 @@ on_update_builds() {   # update's on, at its end: a build the release pins that 
     _oub=$(builds_off | sed 's/:.*//' | paste -sd',' - | sed 's/,/, /g'); [ -n "$_oub" ] || return 0
     if desktop_wanted; then echo "$(tl 'spark-shell update: %s missing -- run spark-shell on desktop' "$_oub")" >&2
     else echo "$(tl 'spark-shell update: %s missing -- run spark-shell on' "$_oub")" >&2; fi
+    run_verb=''   # on itself finished: no "stopped there" after this line
     exit 1
 }
 on_next() {   # on_next [desktop|login] -- on's last words, apart from what ran above: the next step, said whole
