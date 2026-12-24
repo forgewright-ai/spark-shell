@@ -14383,6 +14383,34 @@ done
 [ -z "$_gd" ] && [ -z "$_gm" ] && [ "$(jq -s length "$H/guard.json")" = 4 ] \
     && ok "one name across the pages (v0.193): no row's words, group or setter on two of theme, display, bar and home; every key of theirs in config.example has its row" \
     || bad "one name across the pages" "shared: ${_gd:-none} | keys with no row:${_gm:- none}"
+# Every page the dialog keeps a record of (component/dialog/tests/pages), as its provider sends it here: each row says
+# one of the nine kinds, and its shape is one the component sheet covers -- a pick or a look is a step of that kind or,
+# with no step, a list of its own; an amount a step of amounts; a switch on or off with both its calls. A row the sheet
+# does not cover would draw as nothing the sheet proves (B6, 2026-12-23). A page this machine cannot read is skipped
+_sk=''; _sn=0
+for _sp in "$REPO"/component/dialog/tests/pages/*.json; do
+    _sp=${_sp##*/}; _sp=${_sp%.json}
+    mcp "$_sp" "$(rq 1 resources/read "{\"uri\":\"spark-shell://$_sp/rows\"}")" >/dev/null 2>&1 || continue
+    _sj=$(ans 1 | jq -c '.result.contents[0].text | fromjson? | .rows // empty' 2>/dev/null) || continue
+    [ -n "$_sj" ] || continue
+    _sn=$((_sn + 1))
+    _sb=$(printf '%s' "$_sj" | jq -r --arg p "$_sp" '
+        def pick: .step.kind == "pick" or .step.kind == "look";
+        def values: (.step.values | type) == "array" and (.step.values | length) > 0 and all(.step.values[]; (.shown | type) == "string" and .sent != null)
+            and (.step.at | type) == "number" and .step.at >= 0 and .step.at < (.step.values | length);
+        .[] | select(
+            (.row_kind | IN("goes", "does", "switch", "choice", "amount", "text", "fact", "head", "note") | not)
+            or (.step != null and ((values | not) or (.step.kind | IN("pick", "look", "amount") | not) or (.row_kind | IN("choice", "amount") | not)))
+            or (.row_kind == "choice" and .step == null and .children == null)
+            or (.row_kind == "choice" and .step != null and (pick | not))
+            or (.row_kind == "amount" and .step.kind != "amount")
+            or (.row_kind == "switch" and ((.switch.on | type) != "boolean" or .switch.turn_on == null or .switch.turn_off == null)))
+        | "\($p) \(.id): \(.row_kind)"')
+    _sk="$_sk${_sb:+ $_sb;}"
+done
+[ -z "$_sk" ] && [ "$_sn" -ge 10 ] \
+    && ok "every recorded page as its provider sends it: each row one of the nine kinds, its control a shape the component sheet covers ($_sn pages read)" \
+    || bad "recorded pages the sheet does not cover" "${_sk:-only $_sn pages read}"
 mcp theme "$(rq 1 tools/list)" "$(call 2 theme_words '{"hue":"blue","accent":"same","warmth":"cool","contrast":"normal"}')" "$(call 3 theme_words '{"hue":"blue","accent":"same","warmth":"cool","contrast":"normal","light":"dim","face":"neon","family":"stone","animation":"tide","drawing":"fjord"}')" "$(call 4 theme_delete '{"name":"nord"}')" "$(call 5 theme_back '{}')" "$(call 6 theme_words '{"hue":"blue","accent":"same","warmth":"cool","contrast":"normal","light":"dark","face":"neon","family":"stone","animation":"tide","drawing":"fjord","name":"a name that runs on and on past forty letters"}')" "$(call 7 theme_words '{"hue":"blue","accent":"same","warmth":"cool","contrast":"normal","light":"dark","face":"comic","family":"stone","animation":"tide","drawing":"fjord"}')"
 ans 1 | jq -e '.result.tools[] | select(.name == "theme_words") | .inputSchema.required == ["hue", "accent", "warmth", "contrast", "light", "face", "family", "animation", "drawing"] and .inputSchema.properties.light.enum == ["dark", "light"] and .inputSchema.properties.hue.enum[0] == "red" and .inputSchema.properties.accent.enum[-1] == "same" and .inputSchema.properties.name.maxLength == 40
         and .inputSchema.properties.face.enum == ["neon", "argon", "xenon", "radon", "krypton"] and .inputSchema.properties.family.enum == ["stone", "star", "banner"] and .inputSchema.properties.animation.enum == ["moon", "ripple", "tide", "embers", "sun", "flight", "atlas"] and (.inputSchema.properties.drawing.enum | index("fjord") != null and index("onsen") == null)' >/dev/null \
