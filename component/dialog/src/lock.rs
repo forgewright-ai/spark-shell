@@ -15,7 +15,7 @@
 //! brings the secure keyboard, in its own panel at the foot: the card never
 //! moves for it.
 
-use crate::draw::{Cell, Pic, Rgb, Step};
+use crate::draw::{Pic, Rgb, Step};
 use crate::input;
 use crate::keypad::{
     self,
