@@ -22,7 +22,7 @@ import time
 from types import ModuleType
 
 HELPER = Path('/usr/libexec/spark-shell/network/network_root.py')
-MODULES = ('network_root.py', 'dhcp.py', 'network.py')
+MODULES = ('network_root.py', 'spark_lang.py', 'dhcp.py', 'network.py')
 
 
 class PermissionRefused(ValueError):
@@ -81,7 +81,7 @@ def installation(path=HELPER):
 
 def backend():
     """Execute only validated source, never cached or search-path modules."""
-    for name in ('network', 'dhcp'):
+    for name in ('spark_lang', 'network', 'dhcp'):   # the words first: network imports them from here, not a search path
         path = HELPER.parent / (name + '.py')
         trusted(path)
         with path.open('rb') as source:

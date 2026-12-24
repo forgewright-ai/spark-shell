@@ -18,7 +18,7 @@ from types import ModuleType
 HELPER = Path('/usr/libexec/spark-shell/firewall/firewall_root.py')
 DIRECTORY = Path('/var/lib/spark-shell/firewall')
 OBSERVATION_SECONDS = 300
-MODULES = ('network_root', 'firewall_nft', 'firewall_readback', 'firewall',
+MODULES = ('spark_lang', 'network_root', 'firewall_nft', 'firewall_readback', 'firewall',
            'firewall_owners', 'firewall_identity', 'firewall_journal', 'firewall_transaction', 'firewall_state')
 
 

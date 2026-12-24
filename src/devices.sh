@@ -8,6 +8,7 @@ network_permission_files() {   # fixed source/destination pairs; receipts never 
         'lib/dhcp.py usr/libexec/spark-shell/network/dhcp.py' \
         'lib/network.py usr/libexec/spark-shell/network/network.py' \
         'lib/network_root.py usr/libexec/spark-shell/network/network_root.py' \
+        'lib/spark_lang.py usr/libexec/spark-shell/network/spark_lang.py' \
         'template/usr/share/polkit-1/actions/ai.forgewright.spark-shell.network.policy usr/share/polkit-1/actions/ai.forgewright.spark-shell.network.policy'
 }
 network_permission_safe() {   # inspect metadata as the caller before any root write
@@ -108,7 +109,7 @@ network_permissions_apply() {
 }
 network_permissions_off() { native_permissions_off network; }
 firewall_permission_files() {
-    for _fp_name in firewall_root network_root firewall_nft firewall_readback firewall firewall_owners firewall_identity firewall_journal firewall_transaction firewall_state; do
+    for _fp_name in firewall_root spark_lang network_root firewall_nft firewall_readback firewall firewall_owners firewall_identity firewall_journal firewall_transaction firewall_state; do
         printf 'lib/%s.py usr/libexec/spark-shell/firewall/%s.py\n' "$_fp_name" "$_fp_name"
     done
     printf '%s\n' 'template/usr/share/polkit-1/actions/ai.forgewright.spark-shell.firewall.policy usr/share/polkit-1/actions/ai.forgewright.spark-shell.firewall.policy'

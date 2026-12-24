@@ -21,12 +21,8 @@ import sys
 import tempfile
 import time
 
-try:
-    sys.path.append(os.path.dirname(os.path.abspath(__file__)))   # after the standard library, as the root helper reads its own modules
-    from spark_lang import tr
-except ImportError:   # the installed root helper has no catalog and speaks English
-    def tr(message):
-        return message
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))   # after the standard library; the root helper loads spark_lang first
+from spark_lang import tr  # noqa: E402
 
 VERIFY_SECONDS = 5
 VERIFY_IPV6_SECONDS = 15  # router discovery, DHCPv6 and duplicate-address detection
