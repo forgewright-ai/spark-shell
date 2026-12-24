@@ -5989,8 +5989,15 @@ printf '# the jabra mic levels\ncapture at 60%%, an arm'"'"'s length away\n' > "
 rows=$(NL notes --list)
 [ "$(printf '%s\n' "$rows" | grep -n 'notes open' | head -1 | cut -d: -f2-)" = "$(printf '%s\n' "$rows" | grep 'notes open groceries' )" ] && printf '%s\n' "$rows" | grep -q 'new note	notes new$' \
     && ok "notes: new note, then the notes newest first" || bad "notes list" "$rows"
-rm -f "$HOME/swaymsg.log"; out=$(NL notes open jabra.md)
-[ "$out" = 'opened jabra.md' ] && grep -qxF -- "-- exec foot -e true '$(realpath "$HOME")/notes/jabra.md'" "$HOME/swaymsg.log" && ok "notes open: the note in your editor, in a terminal window" || bad "notes open" "$out $(cat "$HOME/swaymsg.log" 2>&1)"
+# on the desktop the note goes to the app the system assigns (a stand-in xdg-open, open on macOS), never an editor in foot
+mkdir -p "$H/xno"; printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s/xno/opened"\n' "$H" > "$H/xno/xdg-open"; cp "$H/xno/xdg-open" "$H/xno/open"; chmod +x "$H/xno/xdg-open" "$H/xno/open"
+rm -f "$HOME/swaymsg.log"; out=$(WAYLAND_DISPLAY=w PATH="$H/xno:$PATH" NL notes open jabra.md)
+[ "$out" = 'opened jabra.md' ] && [ "$(cat "$H/xno/opened" 2>/dev/null)" = "$(realpath "$HOME")/notes/jabra.md" ] && ! grep -qs 'exec foot' "$HOME/swaymsg.log" \
+    && ok "notes open: on the desktop the note opens in the app the system assigns, never an editor in a terminal" || bad "notes open" "$out | $(cat "$H/xno/opened" "$HOME/swaymsg.log" 2>&1)"
+# away from a desktop the line says where the note is
+out=$(NL notes open jabra.md)
+printf '%s\n' "$out" | grep -qx 'a note opens on the desktop: \(.*/\)\{0,1\}notes/jabra\.md is the file' && ok "notes open: with no desktop the line says where the note is" || bad "notes open no desktop" "$out"
+rm -rf "$H/xno"
 j=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://notes/rows"}}' | SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" provide notes 2>/dev/null | jq -r 'select(.id == 2) | .result.contents[0].text')
 printf '%s' "$j" | jq -e '([.rows[] | select(.text == "jabra.md")][0] | .group == null and .columns == ["01 Jan"] and .end == true and .tool.name == "notes_open")
     and ([.rows[] | select(.id == "notes:new")][0] | .tool.name == "notes_new") and (.state | test("^[0-9]+ notes$"))' >/dev/null \
