@@ -5,6 +5,7 @@ its message's placeholders and its plural forms, and the generated shell catalog
     python3 -I test/lang_test.py
 """
 import glob
+import json
 import os
 import re
 import subprocess
@@ -118,6 +119,14 @@ def placeholders(text):
 
 
 failures = []
+RULES = ("n!=1", "n>1", "0")
+
+
+def plural_rule(rule):
+    """The rule as po2sh.awk takes it (no spaces or tabs, one pair of parentheses around it at most), or None for any other."""
+    flat = re.sub(r"[ \t]", "", rule)
+    flat = flat[1:-1] if flat[:1] == "(" and flat[-1:] == ")" else flat
+    return flat if flat in RULES else None
 
 
 def fail(text):
@@ -134,6 +143,8 @@ def check_po(code):
         fail("%s has no Plural-Forms header" % path)
         return forms
     nplurals = int(header.group(1))
+    if plural_rule(rule) is None:
+        fail("%s: the plural rule %r is not one the readers know (n != 1, n > 1, 0)" % (path, rule))
     # help's README is a fixed name in the code (#a4-help): no catalog entry names it, so a translation cannot point
     # the row elsewhere
     if "README.md" in text:
@@ -217,6 +228,69 @@ def one_line_names():
     return names + ["AI access"]
 
 
+def po_text(s):
+    return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\t", "\\t") + '"'
+
+
+HOSTILE = ["it's", "'; touch MARK; '", "$(touch MARK)", "`touch MARK`", "a ;; *) touch MARK ;;", "x) touch MARK ;;",
+           "two\nlines $(touch MARK)", "ends in a backslash \\", "\\", "%s \"q\" $HOME ${HOME} \\$(touch MARK)", "*", "\t[a-z]?"]
+
+
+def generators():
+    """po2sh.awk and po2json.awk carry hostile messages as data, and refuse a plural rule the readers do not know."""
+    with tempfile.TemporaryDirectory() as scratch:
+        mark = os.path.join(scratch, "ran")
+        entries = [(h.replace("MARK", mark), "es " + h.replace("MARK", mark)) for h in HOSTILE]
+        body = 'msgid ""\nmsgstr ""\n"Plural-Forms: nplurals=2; plural=(n > 1);\\n"\n\n'
+        for m, t in entries:
+            body += "msgid %s\nmsgstr %s\n\n" % (po_text(m), po_text(t))
+        plural = "%s thing " + entries[1][0]
+        body += "msgid %s\nmsgid_plural %s\nmsgstr[0] %s\nmsgstr[1] %s\n" % (po_text(plural), po_text("many"), po_text(entries[2][1]), po_text(entries[3][1]))
+        po = os.path.join(scratch, "xx.po")
+        with open(po, "w", encoding="utf-8") as handle:
+            handle.write(body)
+        forms = spark_lang.parse(body)[0]
+        sh = subprocess.run(["awk", "-f", os.path.join(REPO, "lang", "po2sh.awk"), po], capture_output=True, text=True, check=True).stdout
+        cat = os.path.join(scratch, "xx.sh")
+        with open(cat, "w", encoding="utf-8") as handle:
+            handle.write(sh)
+        bad = 0
+        for m, t in entries:
+            got = subprocess.run(["sh", "-c", '. "$1" && _tr "$2" && printf "%s" "$_lgt"', "sh", cat, m], capture_output=True, text=True).stdout
+            if got != t or forms.get(m) != [t]:
+                bad += 1
+                fail("po2sh.awk says %r for %r, the reader %r, the .po %r" % (got, m, forms.get(m), t))
+        got = subprocess.run(["sh", "-c", '. "$1" && _trn "$2" && _lplural 1 && printf "%s|%s|%s|" "$_lgpi" "$_lgp0" "$_lgp1" && _lplural 2 && printf "%s" "$_lgpi"',
+                              "sh", cat, plural], capture_output=True, text=True).stdout
+        if got != "0|%s|%s|1" % (entries[2][1], entries[3][1]):
+            bad += 1
+            fail("po2sh.awk's plural of a hostile entry is %r" % got)
+        js = subprocess.run(["awk", "-f", os.path.join(REPO, "lang", "po2json.awk"), po], capture_output=True, text=True, check=True).stdout
+        if json.loads(js) != {m: t for m, t in entries}:
+            bad += 1
+            fail("po2json.awk's object is not the .po's: %r" % js)
+        if os.path.exists(mark):
+            bad += 1
+            fail("a generated catalog ran a command from a message")
+        if not bad:
+            print("ok    po2sh.awk and po2json.awk keep %d hostile messages as data" % len(entries))
+        for rule in ("n != 1", "(n > 1)", "0", " ( n!=1 ) "):
+            with open(po, "w", encoding="utf-8") as handle:
+                handle.write('msgid ""\nmsgstr ""\n"Plural-Forms: nplurals=2; plural=%s;\\n"\n' % rule)
+            ran = subprocess.run(["awk", "-f", os.path.join(REPO, "lang", "po2sh.awk"), po], capture_output=True, text=True)
+            if ran.returncode != 0 or plural_rule(rule) is None:
+                fail("the plural rule %r is refused" % rule)
+        for rule in ("$(touch %s)" % mark, "n != 1 $(touch %s)" % mark, "`touch %s`" % mark, "n%10==1", "n!=1)) ; touch " + mark + " ; ((1", "n==1?0:1", "1", "((n!=1))", "(n!=1"):
+            with open(po, "w", encoding="utf-8") as handle:
+                handle.write('msgid ""\nmsgstr ""\n"Plural-Forms: nplurals=2; plural=%s;\\n"\n' % rule)
+            ran = subprocess.run(["awk", "-f", os.path.join(REPO, "lang", "po2sh.awk"), po], capture_output=True, text=True)
+            if ran.returncode == 0 or ran.stdout or plural_rule(rule) is not None:
+                fail("the plural rule %r is taken: %r" % (rule, ran.stdout))
+        if os.path.exists(mark):
+            fail("a plural rule ran a command")
+        print("ok    po2sh.awk takes only the plural rules n != 1, n > 1 and 0")
+
+
 def main():
     if "--missing" in sys.argv:   # the messages a catalog lacks, as .po entries to translate
         forms = spark_lang.parse(read("lang/es.po"))[0]
@@ -227,6 +301,7 @@ def main():
     codes = sorted(os.path.basename(p)[:-3] for p in glob.glob(os.path.join(REPO, "lang", "*.po")))
     if "es" not in codes:
         fail("lang/es.po is missing")
+    generators()
     seen = used()
     print("ok    %d messages in the source" % len(seen))
     for code in codes:

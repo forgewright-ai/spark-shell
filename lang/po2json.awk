@@ -8,9 +8,11 @@ function unq(s,   o, i, c, d) {
     }
     return o
 }
-function js(s) {
-    gsub(/\\/, "\\\\", s); gsub(/"/, "\\\"", s); gsub(/\n/, "\\n", s); gsub(/\t/, "\\t", s)
-    return "\"" s "\""
+BEGIN { for (i = 1; i < 32; i++) esc[sprintf("%c", i)] = sprintf("\\u%04x", i); esc["\\"] = "\\\\"; esc["\""] = "\\\"" }
+function js(s,   o, i, c) {   # a JSON string: a backslash, a quote and every control character escaped, one character at a time
+    o = ""
+    for (i = 1; i <= length(s); i++) { c = substr(s, i, 1); o = o ((c in esc) ? esc[c] : c) }
+    return "\"" o "\""
 }
 function flush() {
     if (started && id != "" && !hasplural && str != "") { out = out (n++ ? "," : "") js(id) ":" js(str) }

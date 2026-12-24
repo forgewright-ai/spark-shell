@@ -1,6 +1,8 @@
 # po2sh.awk -- a gettext .po file as shell: _tr (message -> _lgt), _trn (message -> _lgp0, _lgp1, ...) and _lplural (N -> _lgpi)
 # Reads the .po subset spark-shell writes: msgid, msgid_plural, msgstr, msgstr[N], quoted lines that continue, and the
 # escapes \\ \" \n \t. A comment line (#) is skipped; a blank line ends an entry. No gettext tool is needed.
+# Every message goes out single-quoted, and the plural rule is never copied: the header must name one of the rules the
+# readers know (n != 1, n > 1, 0), and the shell for it is written here. Any other rule fails the generation.
 function unq(s,   o, i, c, d) {
     s = substr(s, 2, length(s) - 2); o = ""
     for (i = 1; i <= length(s); i++) {
@@ -9,12 +11,19 @@ function unq(s,   o, i, c, d) {
     }
     return o
 }
-function sq(s) { gsub(/'/, "'\\''", s); return "'" s "'" }
+function sq(s,   o, i, c) {   # a quote is closed, escaped and opened again; no other character means anything inside '...'
+    o = ""
+    for (i = 1; i <= length(s); i++) { c = substr(s, i, 1); o = o (c == "'" ? "'\\''" : c) }
+    return "'" o "'"
+}
 function flush(   n, i, k, ok, hl, line) {
     if (started) {
         if (id == "") {   # the header
             n = split(str[0], hl, "\n")
-            for (i = 1; i <= n; i++) if (hl[i] ~ /^Plural-Forms:/) { rule = hl[i]; sub(/.*plural=/, "", rule); sub(/;.*/, "", rule) }
+            for (i = 1; i <= n; i++) if (hl[i] ~ /^Plural-Forms:/ && (k = index(hl[i], "plural="))) {
+                rule = substr(hl[i], k + 7); sub(/;.*/, "", rule); gsub(/[ \t]/, "", rule); seen = 1
+                if (rule ~ /^\(.*\)$/) rule = substr(rule, 2, length(rule) - 2)
+            }
         } else if (hasplural) {
             ok = 1; for (k = 0; k <= maxn; k++) if (str[k] == "") ok = 0
             if (ok) { line = "        " sq(id) ") "; for (k = 0; k <= maxn; k++) line = line "_lgp" k "=" sq(str[k]) "; "; pbuf = pbuf line ";;\n" }
@@ -32,13 +41,16 @@ function flush(   n, i, k, ok, hl, line) {
 /^"/ { v = unq($0); if (cur == "id") id = id v; else if (cur == "str") str[idx] = str[idx] v; next }
 END {
     flush()
-    if (rule == "") rule = "n != 1"
-    gsub(/n/, "$1", rule)
+    if (!seen) rule = "n!=1"
+    if (rule == "n!=1") pl = "case $1 in 1) _lgpi=0 ;; *) _lgpi=1 ;; esac"
+    else if (rule == "n>1") pl = "case $1 in 0|1|-*) _lgpi=0 ;; *) _lgpi=1 ;; esac"
+    else if (rule == "0") pl = "_lgpi=0"
+    else { print "po2sh: " FILENAME ": the plural rule is not n != 1, n > 1 or 0" > "/dev/stderr"; exit 1 }
     print "_tr() {\n    case $1 in"
     printf "%s", sbuf
     print "        *) return 1 ;;\n    esac\n}"
     print "_trn() {\n    case $1 in"
     printf "%s", pbuf
     print "        *) return 1 ;;\n    esac\n}"
-    print "_lplural() { _lgpi=$(( " rule " )); }"
+    print "_lplural() { " pl "; }"
 }
