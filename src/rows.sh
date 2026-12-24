@@ -687,12 +687,12 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
         def tr: ($T[0][.] // .);
         def trf($a): tr | sub("%s"; $a);
         # one choice on three pages (#a5-cascade, line 25 of the corrections): the name "show", one line, and three steps, icons, names and
-        # the theme step, the last lit while it follows; then the row words say what the theme gives, as the row no longer shows it
+        # the theme step, the last lit while it follows; then its sentence says what the theme gives, never the row itself (rule 5)
         def show_row($now; $key; $tool; $arg): (($own | split(" ") | index($key)) != null) as $mine
             | .step = {values: [{shown: ("icons" | tr), sent: "icons"}, {shown: ("names" | tr), sent: "names"}, {shown: ("the theme\u0027s" | tr), sent: "theme"}],
                        at: (if $mine then ((["icons", "names"] | index($now)) // 0) else 2 end),
                        set: {name: $tool, arguments: {}}, key: $arg, words: ["back", "next"], kind: "pick"} | .row_kind = "choice"
-            | .columns = (if $mine then [] else [("the theme gives %s" | trf($now | tr))] end);
+            | .columns = [] | (if $mine then . else .line = ("the theme gives %s" | trf($now | tr)) end);
             $chipf[0] as $chips | .rows |= map(
                 (if $s == "theme" and ((.group // "") | test("^(dark|light|custom)$")) and $chips[.text] != null then .chip = $chips[.text] else . end)
                 | (if $s == "theme" and ((.group // "") | test("^(dark|light)$")) and (.tool.name // "") == "theme_palette"
@@ -701,8 +701,9 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                      ((($size | tonumber? // 12) | if . < 6 then 6 elif . > 40 then 40 else . end) - 6) as $at
                      | .step = {values: [range(6; 41) | tostring | {shown: ., sent: .}], at: $at, set: {name: "theme_text", arguments: {}}, key: "size", words: ["smaller", "bigger"], kind: "look", look: "size"} | .row_kind = "choice"
                    elif $s == "theme" and .id == "theme:row:transparency" then   # a plain scale of amounts, the one in use among them; the way back to the theme is its action
-                     (([0, 10, 20, 30, 40, 50] + [$trn]) | unique) as $v
+                     (([0, 10, 20, 30, 40, 50] + [$trn]) | unique) as $v | (($own | split(" ") | index("ALPHA")) != null) as $mine
                      | .step = {values: [$v[] | {shown: (if . == 0 then "off" else "\(.)%" end), sent: tostring}], at: ($v | index($trn)), set: {name: "theme_transparency", arguments: {}}, key: "amount", words: ["less", "more"], kind: "amount"} | .row_kind = "amount"
+                     | (if $mine then . else .line = ("the theme gives %s" | trf($tr | tr)) end)   # following the theme: what it gives, the sentence when lit
                    elif $s == "theme" and .id == "theme:row:clock" then .switch = {on: $clock, turn_on: {name: "theme_clock", arguments: {to: "on"}}, turn_off: {name: "theme_clock", arguments: {to: "off"}}} | .row_kind = "switch"
                    elif $s == "bar" and .id == "bar:row:show" then   # one choice on three pages (#a5-cascade): icons or names, the same two words
                      show_row($barshow; "BAR_SHOW"; "bar_view"; "state")
@@ -736,10 +737,12 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                      (["stone", "star", "banner"]) as $v | (($own | split(" ") | index("GLYPH_FAMILY")) != null) as $mine   # what the theme gives first, in its own glyphs
                      | .step = {values: ([{shown: ("the theme\u0027s" | tr), sent: "theme"} + ($type[$given.family // ""] // {})] + [$v[] | {shown: ., sent: .} + ($type[.] // {})]),
                                 at: (if $mine then (($v | index($family) // 0) + 1) else 0 end), set: {name: "theme_family", arguments: {}}, key: "to", words: ["back", "next"], kind: "look", look: "signs"} | .row_kind = "choice"
+                     | (if $mine or ($given.family // "") == "" then . else .line = ("the theme gives %s" | trf($given.family | tr)) end)
                    elif $s == "theme" and .id == "theme:row:font" and $face != "" then
                      (["neon", "argon", "xenon", "radon", "krypton"]) as $v | (($own | split(" ") | index("TEXT_FACE")) != null) as $mine   # what the theme gives first, in its own face
                      | .step = {values: ([{shown: ("the theme\u0027s" | tr), sent: "theme"} + ($type[$given.face // ""] // {})] + [$v[] | {shown: ., sent: .} + ($type[.] // {})]),
                                 at: (if $mine then (($v | index($face) // 0) + 1) else 0 end), set: {name: "theme_face", arguments: {}}, key: "to", words: ["back", "next"], kind: "look", look: "face"} | .row_kind = "choice"
+                     | (if $mine or ($given.face // "") == "" then . else .line = ("the theme gives %s" | trf($given.face | tr)) end)
                    elif $s == "theme" and .id == "theme:row:font" then .columns = ["yours"]   # a face of your own: no step
                    elif $s == "theme" and .id == "theme:row:gallery-online" then .switch = {on: true, turn_on: {name: "theme_online", arguments: {to: "on"}}, turn_off: {name: "theme_online", arguments: {to: "off"}}} | .row_kind = "switch"
                    elif $s == "theme" and .id == "theme:row:wallpaper-motion" then .switch = {on: ($motion == "on"), turn_on: {name: "theme_motion", arguments: {to: "on"}}, turn_off: {name: "theme_motion", arguments: {to: "off"}}} | .row_kind = "switch"

@@ -305,9 +305,7 @@
       "text": "show",
       "tool": null,
       "more": [],
-      "columns": [
-        "the theme gives icons"
-      ],
+      "columns": [],
       "children": null,
       "group": null,
       "step": {
@@ -338,7 +336,7 @@
         "kind": "pick"
       },
       "row_kind": "choice",
-      "line": "the places on the bar as icons, as names, or as the theme draws them."
+      "line": "the theme gives icons"
     },
     {
       "id": "bar:row:tray",
@@ -623,9 +621,7 @@
       "text": "show",
       "tool": null,
       "more": [],
-      "columns": [
-        "the theme gives icons"
-      ],
+      "columns": [],
       "children": null,
       "group": "minimized windows",
       "step": {
@@ -656,7 +652,7 @@
         "kind": "pick"
       },
       "row_kind": "choice",
-      "line": "minimized windows as icons, as names, or as the theme draws them"
+      "line": "the theme gives icons"
     },
     {
       "id": "bar:row:pad-band",

@@ -13756,11 +13756,13 @@ jq -e --arg dw "$([ "$(uname -s)" = Darwin ] && echo default || echo fjord)" '(.
     and (.rows[] | select(.id == "theme:row:text-size") | .step.values[.step.at] == {shown: "12", sent: "12"} and (.step.values | length) == 35 and .step.values[0].sent == "6"
         and .step.set == {name: "theme_text", arguments: {}} and .step.key == "size" and .step.words == ["smaller", "bigger"] and .group == "text and bar" and .tool == null)
     and (.rows[] | select(.id == "theme:row:transparency") | .step.values[0] == {shown: "off", sent: "0"} and ([.step.values[].sent] | index("theme")) == null and ([.step.values[].sent] | index("5")) != null and .step.values[-1].shown == "50%"
-        and .step.key == "amount" and .group == "screen" and ([.more[]? | select(.name == "theme_transparency")] | length) == 0)
+        and .step.key == "amount" and .group == "screen" and ([.more[]? | select(.name == "theme_transparency")] | length) == 0
+        and .line == ("the theme gives " + .step.values[.step.at].shown))
+    and ([.rows[] | select(.id == "theme:row:icon-set" or (.id == "theme:row:font" and .step != null)) | .line | startswith("the theme gives ")] | length > 0 and all)
     and (has("side_by_side") | not) and .look_back == {name: "theme_preview", arguments: {name: "off"}}
     and ([.rows[] | .group] | index("dark") < index("custom") and index("custom") < index("screen"))
     and ([.rows[] | select(.text | test("^(text bigger|text smaller|more transparency|less transparency)"))] | length == 0) and (.short == ["theme:more"])' "$H/trows.json" >/dev/null \
-    && ok "provide theme rows (#36, #183, #192): the palettes first, dark then light in one column, each its own step kept in place with a look, its chip and no drawing; custom: the saved theme, the save row that asks a name; then the settings: the text size and the transparency, each with every value it takes and the one in use; no back rows" || bad "theme rows" "$(head -c 900 "$H/trows.json")"
+    && ok "provide theme rows (#36, #183, #192): the palettes first, dark then light in one column, each its own step kept in place with a look, its chip and no drawing; custom: the saved theme, the save row that asks a name; then the settings: the text size and the transparency, each with every value it takes and the one in use; while they follow the theme the transparency, the icon set and the font say what it gives as their sentence; no back rows" || bad "theme rows" "$(head -c 900 "$H/trows.json")"
 # #a4-size-step: a step says its kind in every language, so the dialog never reads the words it shows: the text size and the
 # bar size are looks of sizes, the glyph family a look of signs (rule B 6)
 _kd=""
@@ -14129,7 +14131,7 @@ sh "$SH" theme text 12 >/dev/null 2>&1; sh "$SH" theme transparency 15 >/dev/nul
 # the transparency made yours: a plain scale at its amount, and the way back to the theme its action, as the text size has
 mcp theme "$(rq 1 resources/read '{"uri":"spark-shell://theme/rows"}')"
 ans 1 | jq -r '.result.contents[0].text' | jq -e '.rows[] | select(.id == "theme:row:transparency") | .step.values[.step.at] == {shown: "15%", sent: "15"} and .step.values[0].sent == "0"
-    and ([.step.values[].sent] | index("theme")) == null and (.more | index({name: "theme_transparency", arguments: {amount: "theme"}, said: "the theme\u0027s"})) != null' >/dev/null \
+    and ([.step.values[].sent] | index("theme")) == null and (.more | index({name: "theme_transparency", arguments: {amount: "theme"}, said: "the theme\u0027s"})) != null and (.line | startswith("the theme gives") | not)' >/dev/null \
     && ok "provide theme: the transparency made yours is a plain scale at 15%, the theme's its action as the text size has it, no stop of the gauge" || bad "transparency yours" "$(ans 1 | cut -c1-300)"
 if [ "$(uname -s)" != Darwin ]; then
     jq -e '(.rows[] | select(.id == "theme:wallpaper") | .text == "wallpaper" and .columns == ["dunes"] and .tool == null and .children == "spark-shell://theme/rows/wallpapers")
@@ -14350,8 +14352,8 @@ if [ "$(uname -s)" != Darwin ]; then
     # the apps' icons (#230): a switch in Settings > home's apps (v0.193); a step with its undo, the same value again a
     # refusal; kept with a saved theme and brought back; a wrong word in the config refused in one line
     mcp home "$(rq 1 resources/read '{"uri":"spark-shell://home/rows"}')"; ans 1 | jq -r '.result.contents[0].text' > "$H/hrows.json"
-    jq -e '.rows[] | select(.id == "home:row:show") | .text == "show" and .step == {values: [{shown: "icons", sent: "icons"}, {shown: "names", sent: "names"}, {shown: "the theme\u0027s", sent: "theme"}], at: 2, set: {name: "home_view", arguments: {}}, key: "to", words: ["back", "next"], kind: "pick"} and .columns == ["the theme gives icons"] and .tool == null and .group == "apps"' "$H/hrows.json" >/dev/null \
-        && ok "provide home rows (#230, v0.193, #a5-cascade): show, one line, its steps icons, names and the theme's, the last lit while it follows, and the row's words say what the theme gives, under apps" || bad "icons row" "$(cut -c1-600 "$H/hrows.json")"
+    jq -e '.rows[] | select(.id == "home:row:show") | .text == "show" and .step == {values: [{shown: "icons", sent: "icons"}, {shown: "names", sent: "names"}, {shown: "the theme\u0027s", sent: "theme"}], at: 2, set: {name: "home_view", arguments: {}}, key: "to", words: ["back", "next"], kind: "pick"} and .columns == [] and .line == "the theme gives icons" and .tool == null and .group == "apps"' "$H/hrows.json" >/dev/null \
+        && ok "provide home rows (#230, v0.193, #a5-cascade): show, one line, its steps icons, names and the theme's, the last lit while it follows, and its sentence says what the theme gives, under apps" || bad "icons row" "$(cut -c1-600 "$H/hrows.json")"
     # show previews (#a6-home-redesign, line 111): one switch on home's page, off by default; on is written and said
     jq -e '.rows[] | select(.id == "home:row:previews") | .text == "show previews" and .row_kind == "switch" and .switch.on == false and .switch.turn_on == {name: "home_previews", arguments: {state: "on"}}' "$H/hrows.json" >/dev/null \
         && ok "provide home rows: show previews, a switch, off by default" || bad "previews row" "$(jq -c '.rows[] | select(.id == "home:row:previews")' "$H/hrows.json")"
@@ -14379,7 +14381,7 @@ if [ "$(uname -s)" != Darwin ]; then
     mcp home "$(call 1 home_view '{"to":"theme"}')" "$(rq 2 resources/read '{"uri":"spark-shell://home/rows"}')"
     ans 1 | jq -e '.result.structuredContent | .receipt == "home show follows the theme" and .undo.name == "home_view" and .undo.arguments.to == "names"' >/dev/null \
         && ! ans 2 | jq -r '.result.contents[0].text' | jq -e '.rows[] | select(.id == "home:row:show") | .more[]? | select(.arguments.to == "theme")' >/dev/null 2>&1 \
-        && ans 2 | jq -r '.result.contents[0].text' | jq -e '.rows[] | select(.id == "home:row:show") | .text == "show" and .step.values[.step.at].sent == "theme" and .columns == ["the theme gives icons"]' >/dev/null 2>&1 \
+        && ans 2 | jq -r '.result.contents[0].text' | jq -e '.rows[] | select(.id == "home:row:show") | .text == "show" and .step.values[.step.at].sent == "theme" and .columns == [] and .line == "the theme gives icons"' >/dev/null 2>&1 \
         && ok "provide home_view theme (#a5-cascade): back to the theme's with its receipt, and its undo puts names back (yours again); the row's lit step is the theme's, and it says what the theme gives" || bad "icons follow undo" "$(cut -c1-500 "$H/mcp.out")"
     sh "$SH" home show names >/dev/null 2>&1
     sh "$SH" theme save iconlook >/dev/null 2>&1; sh "$SH" home show icons >/dev/null 2>&1; sh "$SH" theme iconlook >/dev/null 2>&1; _ic1=$(sed -n 's/^HOME_SHOW=//p' "$cfg")

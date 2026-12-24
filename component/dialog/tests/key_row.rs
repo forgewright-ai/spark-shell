@@ -578,6 +578,45 @@ fn the_theme_value_is_the_first_sample_or_stop() {
     );
 }
 
+/// While a row follows the theme, what the theme gives is its sentence, never words on the row (rule 5): said once
+/// when it is lit, in the foot in the window and in the pane in full screen, and not at all when another row is lit.
+/// The transparency's gauge stands at the theme's own amount, that amount its value.
+#[test]
+fn what_the_theme_gives_is_the_lit_rows_sentence() {
+    for (sheet, id, said) in [
+        (include_str!("sheet/pick.json"), "bar:row:show", "the theme gives icons"),
+        (include_str!("sheet/pick.json"), "home:row:show", "the theme gives icons"),
+        (include_str!("sheet/pick.json"), "theme:row:icon-set", "the theme gives stone"),
+        (include_str!("sheet/amount.json"), "theme:row:transparency", "the theme gives 5%"),
+    ] {
+        let other = serde_json::from_str::<serde_json::Value>(sheet).unwrap()["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r["id"].as_str().unwrap().to_string())
+            .find(|r| r != id && !r.contains(":row:show"))
+            .unwrap();
+        for (w, h, pane) in [(600.0, 834.0, None), (1920.0, 1080.0, Some(1480.0))] {
+            let count = |s: &spark_dialog::scene::Scene| words(s).iter().filter(|x| x.0.contains(said)).count();
+            let s = frame(&mut lit_id(sheet, &other, w, h), w, h);
+            assert_eq!(count(&s), 0, "{id} {w}x{h}: not said while {other} is lit");
+            let s = frame(&mut lit_id(sheet, id, w, h), w, h);
+            let ws = words(&s);
+            let at: Vec<_> = ws.iter().filter(|x| x.0.contains(said)).collect();
+            assert_eq!(at.len(), 1, "{id} {w}x{h}: said once when lit: {at:?}");
+            match pane {
+                Some(x) => assert!(at[0].1 >= x, "{id} {w}x{h}: in the pane: {at:?}"),
+                None => assert!(at[0].2 > h - 120.0, "{id} {w}x{h}: in the foot: {at:?}"),
+            }
+        }
+    }
+    let s = frame(&mut lit_sheet(include_str!("sheet/amount.json"), "transparency"), 600.0, 834.0);
+    let ws = words(&s);
+    let row = ws.iter().find(|w| w.0 == "transparency").expect("the row").2;
+    let on_row: Vec<_> = ws.iter().filter(|w| (w.2 - row).abs() < 8.0).map(|w| w.0.as_str()).collect();
+    assert_eq!(on_row.last(), Some(&"5%"), "the gauge at the theme's 5%, its value: {on_row:?}");
+}
+
 /// The value in use in full screen's column stands clear of its check, as a list's names do (the bar's picture drew
 /// the check against "top").
 #[test]

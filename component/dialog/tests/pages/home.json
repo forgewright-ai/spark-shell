@@ -180,9 +180,7 @@
       "text": "show",
       "tool": null,
       "more": [],
-      "columns": [
-        "the theme gives icons"
-      ],
+      "columns": [],
       "children": null,
       "group": "apps",
       "step": {
@@ -213,7 +211,7 @@
         "kind": "pick"
       },
       "row_kind": "choice",
-      "line": "apps as icons or as names"
+      "line": "the theme gives icons"
     },
     {
       "id": "home:row:app-spacing",

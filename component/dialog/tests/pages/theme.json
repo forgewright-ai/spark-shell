@@ -1116,7 +1116,7 @@
         "kind": "amount"
       },
       "row_kind": "amount",
-      "line": "how much of the wallpaper shows through windows."
+      "line": "the theme gives 5%"
     },
     {
       "id": "theme:row:pointer",
@@ -1345,7 +1345,7 @@
         "look": "signs"
       },
       "row_kind": "choice",
-      "line": "the signs the bar and home draw: Stone, Star or Banner."
+      "line": "the theme gives stone"
     },
     {
       "id": "theme:row:font",
