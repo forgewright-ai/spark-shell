@@ -554,6 +554,7 @@ fn the_theme_value_is_the_first_sample_or_stop() {
             "{text}: drawn in what the theme gives"
         );
         let s = frame(&mut a, 600.0, 834.0);
+        picture(&a, 600.0, 834.0, &format!("theme-value-{}", text.replace(' ', "-")));
         let name = words(&s).into_iter().find(|w| w.0 == text).unwrap();
         let cap = words(&s)
             .into_iter()
@@ -566,5 +567,6 @@ fn the_theme_value_is_the_first_sample_or_stop() {
     }
     let mut a = lit_sheet(include_str!("sheet/amount.json"), "transparency");
     let s = frame(&mut a, 600.0, 834.0);
+    picture(&a, 600.0, 834.0, "theme-value-transparency");
     assert!(words(&s).iter().any(|w| w.0 == "the theme's" && w.1 > 248.0), "the value text beside the gauge");
 }
