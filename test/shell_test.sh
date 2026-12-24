@@ -5591,8 +5591,8 @@ _pe=$(. "$REPO/src/compositor.sh"; . "$REPO/src/winpad.sh"; winpad_pid() { retur
     && ok "pad edge: the bar's place with spark's bar on top or at the bottom, the bottom with none; a side's own; a free pad none (#a4-pad-up)" || bad "pad edge" "$_pe"
 # one line for Super+Ctrl+arrow in the README, the sway template and Help, and it names no edge: the key toward the pad
 # leads to it, wherever the pad stands
-_pkr=$(sed -n 's/^ *\(Super+Ctrl+arrow places the window at a half, a quarter, then on the pad\.\)$/\1/p' "$REPO/README.md")
-_pkt=$(sed -n 's/^# key: \(Super+Ctrl+arrow places the window at a half, a quarter, then on the pad\.\)$/\1/p' "$REPO/template/.config/sway/config")
+_pkr=$(sed -n 's/^ *\(Super+Ctrl+arrow places the window at a half, a quarter, then minimizes it\.\)$/\1/p' "$REPO/README.md")
+_pkt=$(sed -n 's/^# key: \(Super+Ctrl+arrow places the window at a half, a quarter, then minimizes it\.\)$/\1/p' "$REPO/template/.config/sway/config")
 _pkh=$(awk -F '\t' '$1 ~ /"windows$/ && $3 ~ /desktop-window-up/ && NF == 3 { print $2 }' "$REPO/src/system.sh")   # Help's row, as help_keys gives it
 [ -n "$_pkr" ] && [ "$_pkr" = "$_pkt" ] && [ "$_pkh" = "place the window at a half, a quarter, then on the pad" ] \
     && ! printf '%s %s' "$_pkr" "$_pkh" | grep -qiE 'top|bottom|\bup\b|\bdown\b' \
@@ -16649,7 +16649,7 @@ sh "$SH" -h > "$voice/help"
 grep '^ *#' "$REPO/template/.config/sway/config" > "$voice/sway-config-comments"
 out_words="colours?|desks?|rooms?|seat|login box|marks?|marked|player|this machine's cycles|the forge wallpaper|greeter|the box|stranger|newcomer|founder|inventory|the hands|shell layer|monitors?"
 contractions="[A-Za-z]*n't\b|\bit's\b|\byou'll\b|\bwe're\b|\bthat's\b|\bthere's\b|\blet's\b"
-caps_ok='CUPS|SANE|JPEG|DAY|TIME|YYYY|KEYBOARD|POINTER|VOICE|ASCII|ALSA|A2DP|POSIX|JSON|SGR|SBOM|PATH|NAME|FORMAT|WORDS|PAGE|SECTION|KEY|VALUE|FILE|DIR|PLACE|WIDTH|SIDE|HEIGHT|HOME|EDITOR|FACE|SIZE|GRUB|FAIL|WARN|TODO|LICENSE|MIT|ISC|EUPL|GPL|LGPL|GNOME|CC|README|CHANGELOG|CREDITS|VGA|RGB|ANSI|CI|LAN|XDG|PPT|HDMI|URL|HTTP|THEME|SITE|SPARK|DESKTOP|LOGIN|WALLPAPER|ALPHA|WINDOWS|FONT|PROMPT|GIT|PM|PKG|CDX|CP437|UKI|macOS'
+caps_ok='COUNT|CUPS|SANE|JPEG|DAY|TIME|YYYY|KEYBOARD|POINTER|VOICE|ASCII|ALSA|A2DP|POSIX|JSON|SGR|SBOM|PATH|NAME|FORMAT|WORDS|PAGE|SECTION|KEY|VALUE|FILE|DIR|PLACE|WIDTH|SIDE|HEIGHT|HOME|EDITOR|FACE|SIZE|GRUB|FAIL|WARN|TODO|LICENSE|MIT|ISC|EUPL|GPL|LGPL|GNOME|CC|README|CHANGELOG|CREDITS|VGA|RGB|ANSI|CI|LAN|XDG|PPT|HDMI|URL|HTTP|THEME|SITE|SPARK|DESKTOP|LOGIN|WALLPAPER|ALPHA|WINDOWS|FONT|PROMPT|GIT|PM|PKG|CDX|CP437|UKI|macOS'
 for n in README.md CHANGELOG.md CREDITS.md config.example help sway-config-comments; do
     f=$voice/$n
     # (a) the words that are out, as whole words in any case
