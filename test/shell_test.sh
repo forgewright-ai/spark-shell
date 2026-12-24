@@ -11218,7 +11218,7 @@ if [ "$(uname -s)" != Darwin ]; then
         && ok "provide wifi rows: a saved profile without reload identity is shown read only: the one in use by its name and its dot, no line that sends you to another tool" || bad "provide wifi rows" "$(ans 3 | head -c 400)"
     ans 3 | jq -r '.result.contents[0].text' | jq -e --arg t "$(printf '\342\234\223')" 'any(.rows[]; .text == "old" and .columns == ["saved"] and .tool == null) and all(.rows[]; .text | contains($t) | not) and all(.rows[]; all(.more[]; .name != "wifi_forget"))' >/dev/null \
         && ok "provide wifi rows: unobserved saved profiles have no deletion action" || bad "wifi forget behind" "$(ans 3 | head -c 1200)"
-    ans 3 | jq -r '.result.contents[0].text' | jq -e '([.rows[] | select(.text | test("^(open|cafe) "))] | length == 2 and all(.[]; .tool == null and (.columns | index("unsupported security") | not)))
+    ans 3 | jq -r '.result.contents[0].text' | jq -e '([.rows[] | select(.text | test("^(open|cafe)$"))] | length == 2 and all(.[]; .tool == null and (.columns | index("unsupported security") | not)))
             and ([.rows[].text | select(test("^home"))] | length == 1)' >/dev/null \
         && ok "provide wifi rows: the networks in reach are listed beside the saved ones, one row a network (home once, not again as a network to join); one read without a session offers no join and blames no security" || bad "wifi around unobserved" "$(ans 3 | head -c 1600)"
     [ "$(ans 2 | jq -r '.error.message')" = 'wifi_forget requires local human authorization for this call' ] && ok "provide wifi: deletion without exact human consent is refused" || bad "provide forget" "$(ans 2)"

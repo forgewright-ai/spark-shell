@@ -836,7 +836,7 @@ os.execv(sys.executable, [sys.executable, *flags, *sys.argv[1:]])
                 self.assertEqual(row["columns"], [], "a network is not one access point: no address beside it")
                 page = provider.ask("resources/read", {"uri": row["page"]})
                 self.assertNotIn("error", page)
-            cafe = next(row for row in points if row["text"].startswith("Cafe "))
+            cafe = next(row for row in points if row["text"] == "Cafe")   # the name alone: its signal is the icon beside it
             # Of equal signals the first address stands for the network, the same one at every read.
             self.assertEqual(cafe["tool"]["arguments"]["name"], around["02:00:00:00:00:00"])
             again = provider.rows("spark-shell://wifi/rows")["rows"]
@@ -861,7 +861,7 @@ os.execv(sys.executable, [sys.executable, *flags, *sys.argv[1:]])
         with Provider(self, section="wifi") as provider:
             rows = provider.rows("spark-shell://wifi/rows")["rows"]
             row = next(r for r in rows if (r.get("tool") or {}).get("arguments", {}).get("name") == target)
-            self.assertTrue(row["text"].startswith("ev[2Jilx\\room "), row)
+            self.assertEqual(row["text"], "ev[2Jilx\\room", row)   # the name alone: its signal is the icon beside it
             # An access point that hides its name is no row: join a hidden network asks for the name.
             self.assertFalse([r for r in rows if "hidden network:" in r["text"] or r.get("columns") == ["02:00:00:00:00:01"]])
             self.assertTrue(any((r.get("tool") or {}).get("name") == "wifi_hidden" for r in rows))
