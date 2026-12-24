@@ -4391,6 +4391,7 @@ if [ -n "$py3" ]; then   # a bare container has no python3 (debian, arch, void):
     # look (artwork and all) is never read, and a theme change of their own changes their screens and leaves it byte for byte
     cp "$H/idev/etc/spark-shell/login/appearance" "$H/idev/appearance.before"
     lock_case() (   # lock_case BG PICTURE|'' -> the native lock's ground and pictures
+        VAULT_PY=''   # vault.sh's, which this case does not source: the lock's --vault stays empty here
         eval "$(sed -n '/^layout_lock() {/,/^}$/p' "$REPO/src/desktop.sh")"
         eval "$(sed -n '/^idle_plate() {/,/^}$/p' "$REPO/src/desktop.sh")"
         eval "$(sed -n '/^hex_rgb() {/,/^}$/p' "$REPO/src/look.sh")"
