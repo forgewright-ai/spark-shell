@@ -13121,3 +13121,9 @@ msgstr "aquí no se pueden leer sus colores"
 
 msgid "could not be written now: tried again at the next on, update or login"
 msgstr "no se pudo escribir ahora: se intenta de nuevo en el próximo on, update o inicio de sesión"
+
+msgid "open now: close it and run spark-shell off again"
+msgstr "abierto ahora: ciérralo y ejecuta spark-shell off de nuevo"
+
+msgid "could not be written now: run spark-shell off again"
+msgstr "no se pudo escribir ahora: ejecuta spark-shell off de nuevo"

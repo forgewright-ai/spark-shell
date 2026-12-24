@@ -170,7 +170,7 @@ micro_hand_back() {   # micro_hand_back [scheme] -- the scheme too for on; off h
 # Firefox and Thunderbird wore the theme from v0.224 to v0.235.2: on, update, off and the login take back what
 # spark-shell wrote in their profiles, each piece only while it is as written (lib/mozilla_hand_back.py reads the
 # record default-apps.json). The apps and all of the person's stay
-mozilla_hand_back() {
+mozilla_hand_back() {   # mozilla_hand_back [off] -- off: no login runs it again, so a profile left asks for off again
     [ -s "$STATE_DIR/default-apps.json" ] && command -v python3 >/dev/null 2>&1 || return 0
     if [ "$MODE" = dry ]; then row would restore "$(tl 'the colors spark-shell gave firefox and thunderbird')"; return 0; fi
     python3 -I "$REPO/lib/mozilla_hand_back.py" --home="$HOME" --config="${XDG_CONFIG_HOME:-$HOME/.config}" --state="$STATE_DIR" \
@@ -178,8 +178,10 @@ mozilla_hand_back() {
     while IFS=$TAB read -r _mzw _mzp; do
         case $_mzw in
             back) row ok restore "$_mzp -- $(tl 'the colors spark-shell wrote are gone')" ;;
-            open) row ok restore "$_mzp -- $(tl 'open now: taken back once it is closed')" ;;
-            failed) row todo restore "$_mzp -- $(tl 'could not be written now: tried again at the next on, update or login')" ;;
+            open) if [ "${1:-}" = off ]; then row todo restore "$_mzp -- $(tl 'open now: close it and run spark-shell off again')"
+                else row ok restore "$_mzp -- $(tl 'open now: taken back once it is closed')"; fi ;;
+            failed) if [ "${1:-}" = off ]; then row todo restore "$_mzp -- $(tl 'could not be written now: run spark-shell off again')"
+                else row todo restore "$_mzp -- $(tl 'could not be written now: tried again at the next on, update or login')"; fi ;;
         esac
     done < "$TMP/mozilla.back"
 }

@@ -16174,6 +16174,9 @@ out=$(L on terminal --yes 2>&1 || :)
     && printf '%s\n' "$out" | grep -q 'restore .*firefox/x1y2z3.default-release -- the colors spark-shell wrote are gone$' \
     && [ "$(jq -c 'keys' "$mzs/default-apps.json" 2>/dev/null)" = '["thunderbird"]' ] && grep -q '^DESKTOP_BROWSER=yes$' "$HOME/.config/spark-shell/config" \
     && ok "on: firefox's profile without spark-shell's colors, its pref back to the person's; an open thunderbird kept for later" || bad "mozilla hand back on" "$out"
+out=$(L off desktop 2>&1 || :)   # still open at off: no login runs it again, so the row asks for off again
+printf '%s\n' "$out" | grep -q 'restore .*thunderbird/x1y2z3.default-release -- open now: close it and run spark-shell off again$' && [ -f "$mzt/chrome/userChrome.css" ] \
+    && ok "off desktop: an app still open keeps its colors, and the row says to close it and run off again" || bad "mozilla hand back off open" "$out"
 rm -f "$mzt/lock"
 L off desktop >/dev/null 2>&1 || :
 [ ! -e "$mzt/chrome" ] && [ ! -e "$mzs/default-apps.json" ] && [ -f "$mzt/prefs.js" ] && [ -f "$mzf/prefs.js" ] && [ -f "$H/root/usr/lib/thunderbird/application.ini" ] \

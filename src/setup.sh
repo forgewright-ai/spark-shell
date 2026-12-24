@@ -348,7 +348,7 @@ cmd_off() {   # cmd_off [desktop|login]
         hand_back $(off_renders desktop)
         user_dirs_off
         mimeapps_off
-        mozilla_hand_back
+        mozilla_hand_back off
         mpv_look_off
         art_stills_off
         portal_off
@@ -386,7 +386,7 @@ cmd_off() {   # cmd_off [desktop|login]
     # shellcheck disable=SC2046   # a list of paths, a word each
     hand_back $(off_renders)
     micro_hand_back
-    mozilla_hand_back
+    mozilla_hand_back off
     [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; mpv_look_off; art_stills_off; }
     portal_off
     [ "$OS" = Darwin ] || pointer_off
@@ -501,7 +501,7 @@ off_would() {   # off_would [desktop|login]
         fi
         list=$(off_renders)
         micro_hand_back
-        mozilla_hand_back
+        mozilla_hand_back off
     fi
     for rel in $list; do
         p=$HOME/$rel
