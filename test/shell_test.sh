@@ -16358,7 +16358,7 @@ rm -f "$H/root/var/service/ntpd"; L panel clock auto on >/dev/null 2>&1 || :
 [ "$(readlink "$H/root/var/service/chronyd")" = "$H/root/etc/sv/chronyd" ] && [ ! -e "$H/root/var/service/ntpd" ] \
     && ok "time: on runit with nothing kept, set automatically on enables the first sync service installed" || bad "time runit first" "$(ls -l "$H/root/var/service" 2>&1)"
 # a service linked by a relative path, as a person may link it: off keeps it by its name, and on brings back that one
-rm -f "$H/root/var/service/chronyd"; ln -s ../etc/sv/ntpd "$H/root/var/service/ntpd"
+rm -f "$H/root/var/service/chronyd"; ln -s ../../etc/sv/ntpd "$H/root/var/service/ntpd"
 L panel clock auto off >/dev/null 2>&1 || :; _tso=$(ls "$H/root/var/service")
 L panel clock auto on >/dev/null 2>&1 || :
 [ -z "$_tso" ] && [ "$(readlink "$H/root/var/service/ntpd")" = "$H/root/etc/sv/ntpd" ] && [ ! -e "$H/root/var/service/chronyd" ] \
