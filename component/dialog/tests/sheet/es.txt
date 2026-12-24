@@ -32,29 +32,34 @@ sign 552 171 16 aeb5c2 opens
 text 48 213 Main d8dee9 false "entrada"
 text 248 213 Main 88c0d0 false "Jabra"
 sign 552 215 16 aeb5c2 opens
-text 48 273 Small 88c0d0 true "salvapantallas"
-text 27 309 Main 88c0d0 false "✓"
-text 48 309 Main d8dee9 false "reloj"
-text 48 353 Main d8dee9 false "arte"
-text 48 397 Main d8dee9 false "spark"
-text 48 441 Main d8dee9 false "campo de estrellas"
-text 48 485 Main d8dee9 false "deriva"
-text 48 545 Main d8dee9 false "idioma"
-text 248 545 Main 88c0d0 false "seguir el sistema"
-sign 552 547 16 aeb5c2 opens
-text 48 589 Main d8dee9 false "botón principal"
-text 248 589 Main 88c0d0 false "izquierdo"
-sign 552 591 16 aeb5c2 opens
-text 48 633 Main d8dee9 false "aceleración"
-text 248 633 Main 88c0d0 false "adaptativa"
-sign 552 635 16 aeb5c2 opens
-text 48 677 Main d8dee9 false "mostrar"
-text 248 677 Main 88c0d0 false "del tema"
-sign 552 679 16 aeb5c2 opens
-text 48 721 Main d8dee9 false "clic derecho"
-text 248 721 Main 88c0d0 false "estándar"
-sign 552 723 16 aeb5c2 opens
-text 48 767 Small aeb5c2 false "15 más"
+text 48 257 Main d8dee9 false "idioma"
+text 248 257 Main 88c0d0 false "seguir el sistema"
+sign 552 259 16 aeb5c2 opens
+text 48 301 Main d8dee9 false "botón principal"
+text 248 301 Main 88c0d0 false "izquierdo"
+sign 552 303 16 aeb5c2 opens
+text 48 345 Main d8dee9 false "aceleración"
+text 248 345 Main 88c0d0 false "adaptativa"
+sign 552 347 16 aeb5c2 opens
+text 48 389 Main d8dee9 false "mostrar"
+text 248 389 Main 88c0d0 false "del tema"
+sign 552 391 16 aeb5c2 opens
+text 48 433 Main d8dee9 false "clic derecho"
+text 248 433 Main 88c0d0 false "estándar"
+sign 552 435 16 aeb5c2 opens
+text 48 493 Small 88c0d0 true "escritura"
+text 48 529 Main d8dee9 false "Bloq Mayús"
+text 248 529 Main 88c0d0 false "Bloq Mayús"
+sign 552 531 16 aeb5c2 opens
+text 48 573 Main d8dee9 false "tecla de"
+text 48 597 Main d8dee9 false "composición"
+text 248 573 Main 88c0d0 false "ninguna"
+sign 552 575 16 aeb5c2 opens
+text 48 657 Small 88c0d0 true "ventanas minimizadas"
+text 48 693 Main d8dee9 false "mostrar"
+text 248 693 Main 88c0d0 false "del tema"
+sign 552 695 16 aeb5c2 opens
+text 48 767 Small aeb5c2 false "12 más"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
 fill 67 800 37 21 4c525e
@@ -115,29 +120,34 @@ sign 552 171 16 aeb5c2 opens
 text 48 213 Main d8dee9 false "entrada"
 text 248 213 Main 88c0d0 false "Jabra"
 sign 552 215 16 aeb5c2 opens
-text 48 273 Small 88c0d0 true "salvapantallas"
-text 27 309 Main 88c0d0 false "✓"
-text 48 309 Main d8dee9 false "reloj"
-text 48 353 Main d8dee9 false "arte"
-text 48 397 Main d8dee9 false "spark"
-text 48 441 Main d8dee9 false "campo de estrellas"
-text 48 485 Main d8dee9 false "deriva"
-text 48 545 Main d8dee9 false "idioma"
-text 248 545 Main 88c0d0 false "seguir el sistema"
-sign 552 547 16 aeb5c2 opens
-text 48 589 Main d8dee9 false "botón principal"
-text 248 589 Main 88c0d0 false "izquierdo"
-sign 552 591 16 aeb5c2 opens
-text 48 633 Main d8dee9 false "aceleración"
-text 248 633 Main 88c0d0 false "adaptativa"
-sign 552 635 16 aeb5c2 opens
-text 48 677 Main d8dee9 false "mostrar"
-text 248 677 Main 88c0d0 false "del tema"
-sign 552 679 16 aeb5c2 opens
-text 48 721 Main d8dee9 false "clic derecho"
-text 248 721 Main 88c0d0 false "estándar"
-sign 552 723 16 aeb5c2 opens
-text 48 767 Small aeb5c2 false "15 más"
+text 48 257 Main d8dee9 false "idioma"
+text 248 257 Main 88c0d0 false "seguir el sistema"
+sign 552 259 16 aeb5c2 opens
+text 48 301 Main d8dee9 false "botón principal"
+text 248 301 Main 88c0d0 false "izquierdo"
+sign 552 303 16 aeb5c2 opens
+text 48 345 Main d8dee9 false "aceleración"
+text 248 345 Main 88c0d0 false "adaptativa"
+sign 552 347 16 aeb5c2 opens
+text 48 389 Main d8dee9 false "mostrar"
+text 248 389 Main 88c0d0 false "del tema"
+sign 552 391 16 aeb5c2 opens
+text 48 433 Main d8dee9 false "clic derecho"
+text 248 433 Main 88c0d0 false "estándar"
+sign 552 435 16 aeb5c2 opens
+text 48 493 Small 88c0d0 true "escritura"
+text 48 529 Main d8dee9 false "Bloq Mayús"
+text 248 529 Main 88c0d0 false "Bloq Mayús"
+sign 552 531 16 aeb5c2 opens
+text 48 573 Main d8dee9 false "tecla de"
+text 48 597 Main d8dee9 false "composición"
+text 248 573 Main 88c0d0 false "ninguna"
+sign 552 575 16 aeb5c2 opens
+text 48 657 Small 88c0d0 true "ventanas minimizadas"
+text 48 693 Main d8dee9 false "mostrar"
+text 248 693 Main 88c0d0 false "del tema"
+sign 552 695 16 aeb5c2 opens
+text 48 767 Small aeb5c2 false "12 más"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
 fill 67 800 37 21 4c525e
@@ -198,29 +208,34 @@ sign 552 171 16 aeb5c2 opens
 text 48 213 Main d8dee9 false "entrada"
 text 248 213 Main 88c0d0 false "Jabra"
 sign 552 215 16 aeb5c2 opens
-text 48 273 Small 88c0d0 true "salvapantallas"
-text 27 309 Main 88c0d0 false "✓"
-text 48 309 Main d8dee9 false "reloj"
-text 48 353 Main d8dee9 false "arte"
-text 48 397 Main d8dee9 false "spark"
-text 48 441 Main d8dee9 false "campo de estrellas"
-text 48 485 Main d8dee9 false "deriva"
-text 48 545 Main d8dee9 false "idioma"
-text 248 545 Main 88c0d0 false "seguir el sistema"
-sign 552 547 16 aeb5c2 opens
-text 48 589 Main d8dee9 false "botón principal"
-text 248 589 Main 88c0d0 false "izquierdo"
-sign 552 591 16 aeb5c2 opens
-text 48 633 Main d8dee9 false "aceleración"
-text 248 633 Main 88c0d0 false "adaptativa"
-sign 552 635 16 aeb5c2 opens
-text 48 677 Main d8dee9 false "mostrar"
-text 248 677 Main 88c0d0 false "del tema"
-sign 552 679 16 aeb5c2 opens
-text 48 721 Main d8dee9 false "clic derecho"
-text 248 721 Main 88c0d0 false "estándar"
-sign 552 723 16 aeb5c2 opens
-text 48 767 Small aeb5c2 false "15 más"
+text 48 257 Main d8dee9 false "idioma"
+text 248 257 Main 88c0d0 false "seguir el sistema"
+sign 552 259 16 aeb5c2 opens
+text 48 301 Main d8dee9 false "botón principal"
+text 248 301 Main 88c0d0 false "izquierdo"
+sign 552 303 16 aeb5c2 opens
+text 48 345 Main d8dee9 false "aceleración"
+text 248 345 Main 88c0d0 false "adaptativa"
+sign 552 347 16 aeb5c2 opens
+text 48 389 Main d8dee9 false "mostrar"
+text 248 389 Main 88c0d0 false "del tema"
+sign 552 391 16 aeb5c2 opens
+text 48 433 Main d8dee9 false "clic derecho"
+text 248 433 Main 88c0d0 false "estándar"
+sign 552 435 16 aeb5c2 opens
+text 48 493 Small 88c0d0 true "escritura"
+text 48 529 Main d8dee9 false "Bloq Mayús"
+text 248 529 Main 88c0d0 false "Bloq Mayús"
+sign 552 531 16 aeb5c2 opens
+text 48 573 Main d8dee9 false "tecla de"
+text 48 597 Main d8dee9 false "composición"
+text 248 573 Main 88c0d0 false "ninguna"
+sign 552 575 16 aeb5c2 opens
+text 48 657 Small 88c0d0 true "ventanas minimizadas"
+text 48 693 Main d8dee9 false "mostrar"
+text 248 693 Main 88c0d0 false "del tema"
+sign 552 695 16 aeb5c2 opens
+text 48 767 Small aeb5c2 false "12 más"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
 fill 67 800 37 21 4c525e
@@ -281,29 +296,34 @@ fill 0 201 3 44 88c0d0
 text 48 213 Main d8dee9 true "entrada"
 text 248 213 Main 88c0d0 false "Jabra"
 sign 552 215 16 aeb5c2 opens
-text 48 273 Small 88c0d0 true "salvapantallas"
-text 27 309 Main 88c0d0 false "✓"
-text 48 309 Main d8dee9 false "reloj"
-text 48 353 Main d8dee9 false "arte"
-text 48 397 Main d8dee9 false "spark"
-text 48 441 Main d8dee9 false "campo de estrellas"
-text 48 485 Main d8dee9 false "deriva"
-text 48 545 Main d8dee9 false "idioma"
-text 248 545 Main 88c0d0 false "seguir el sistema"
-sign 552 547 16 aeb5c2 opens
-text 48 589 Main d8dee9 false "botón principal"
-text 248 589 Main 88c0d0 false "izquierdo"
-sign 552 591 16 aeb5c2 opens
-text 48 633 Main d8dee9 false "aceleración"
-text 248 633 Main 88c0d0 false "adaptativa"
-sign 552 635 16 aeb5c2 opens
-text 48 677 Main d8dee9 false "mostrar"
-text 248 677 Main 88c0d0 false "del tema"
-sign 552 679 16 aeb5c2 opens
-text 48 721 Main d8dee9 false "clic derecho"
-text 248 721 Main 88c0d0 false "estándar"
-sign 552 723 16 aeb5c2 opens
-text 48 767 Small aeb5c2 false "15 más"
+text 48 257 Main d8dee9 false "idioma"
+text 248 257 Main 88c0d0 false "seguir el sistema"
+sign 552 259 16 aeb5c2 opens
+text 48 301 Main d8dee9 false "botón principal"
+text 248 301 Main 88c0d0 false "izquierdo"
+sign 552 303 16 aeb5c2 opens
+text 48 345 Main d8dee9 false "aceleración"
+text 248 345 Main 88c0d0 false "adaptativa"
+sign 552 347 16 aeb5c2 opens
+text 48 389 Main d8dee9 false "mostrar"
+text 248 389 Main 88c0d0 false "del tema"
+sign 552 391 16 aeb5c2 opens
+text 48 433 Main d8dee9 false "clic derecho"
+text 248 433 Main 88c0d0 false "estándar"
+sign 552 435 16 aeb5c2 opens
+text 48 493 Small 88c0d0 true "escritura"
+text 48 529 Main d8dee9 false "Bloq Mayús"
+text 248 529 Main 88c0d0 false "Bloq Mayús"
+sign 552 531 16 aeb5c2 opens
+text 48 573 Main d8dee9 false "tecla de"
+text 48 597 Main d8dee9 false "composición"
+text 248 573 Main 88c0d0 false "ninguna"
+sign 552 575 16 aeb5c2 opens
+text 48 657 Small 88c0d0 true "ventanas minimizadas"
+text 48 693 Main d8dee9 false "mostrar"
+text 248 693 Main 88c0d0 false "del tema"
+sign 552 695 16 aeb5c2 opens
+text 48 767 Small aeb5c2 false "12 más"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
 fill 67 800 37 21 4c525e
@@ -362,31 +382,36 @@ sign 552 171 16 aeb5c2 opens
 text 48 213 Main d8dee9 false "entrada"
 text 248 213 Main 88c0d0 false "Jabra"
 sign 552 215 16 aeb5c2 opens
-text 48 273 Small 88c0d0 true "salvapantallas"
-fill 0 297 600 44 4c525e
-fill 0 297 3 44 88c0d0
-text 27 309 Main 88c0d0 false "✓"
-text 48 309 Main d8dee9 true "reloj"
-text 48 353 Main d8dee9 false "arte"
-text 48 397 Main d8dee9 false "spark"
-text 48 441 Main d8dee9 false "campo de estrellas"
-text 48 485 Main d8dee9 false "deriva"
-text 48 545 Main d8dee9 false "idioma"
-text 248 545 Main 88c0d0 false "seguir el sistema"
-sign 552 547 16 aeb5c2 opens
-text 48 589 Main d8dee9 false "botón principal"
-text 248 589 Main 88c0d0 false "izquierdo"
-sign 552 591 16 aeb5c2 opens
-text 48 633 Main d8dee9 false "aceleración"
-text 248 633 Main 88c0d0 false "adaptativa"
-sign 552 635 16 aeb5c2 opens
-text 48 677 Main d8dee9 false "mostrar"
-text 248 677 Main 88c0d0 false "del tema"
-sign 552 679 16 aeb5c2 opens
-text 48 721 Main d8dee9 false "clic derecho"
-text 248 721 Main 88c0d0 false "estándar"
-sign 552 723 16 aeb5c2 opens
-text 48 767 Small aeb5c2 false "15 más"
+fill 0 245 600 44 4c525e
+fill 0 245 3 44 88c0d0
+text 48 257 Main d8dee9 true "idioma"
+text 248 257 Main 88c0d0 false "seguir el sistema"
+sign 552 259 16 aeb5c2 opens
+text 48 301 Main d8dee9 false "botón principal"
+text 248 301 Main 88c0d0 false "izquierdo"
+sign 552 303 16 aeb5c2 opens
+text 48 345 Main d8dee9 false "aceleración"
+text 248 345 Main 88c0d0 false "adaptativa"
+sign 552 347 16 aeb5c2 opens
+text 48 389 Main d8dee9 false "mostrar"
+text 248 389 Main 88c0d0 false "del tema"
+sign 552 391 16 aeb5c2 opens
+text 48 433 Main d8dee9 false "clic derecho"
+text 248 433 Main 88c0d0 false "estándar"
+sign 552 435 16 aeb5c2 opens
+text 48 493 Small 88c0d0 true "escritura"
+text 48 529 Main d8dee9 false "Bloq Mayús"
+text 248 529 Main 88c0d0 false "Bloq Mayús"
+sign 552 531 16 aeb5c2 opens
+text 48 573 Main d8dee9 false "tecla de"
+text 48 597 Main d8dee9 false "composición"
+text 248 573 Main 88c0d0 false "ninguna"
+sign 552 575 16 aeb5c2 opens
+text 48 657 Small 88c0d0 true "ventanas minimizadas"
+text 48 693 Main d8dee9 false "mostrar"
+text 248 693 Main 88c0d0 false "del tema"
+sign 552 695 16 aeb5c2 opens
+text 48 767 Small aeb5c2 false "12 más"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
 fill 67 800 37 21 4c525e
@@ -395,19 +420,26 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-text 120 803 Small d8dee9 false "elegir"
-fill 170 800 51 21 4c525e
-fill 170 800 51 1 aeb5c2
-fill 170 820 51 1 aeb5c2
-fill 170 801 1 19 aeb5c2
-fill 220 801 1 19 aeb5c2
-text 178 803 Small d8dee9 false "Enter"
-text 237 803 Small 8c93a0 false "acciones"
-fill 301 800 30 1 8c93a0
-fill 301 820 30 1 8c93a0
-fill 301 801 1 19 8c93a0
-fill 330 801 1 19 8c93a0
-text 309 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "abrir"
+fill 163 800 51 21 4c525e
+fill 163 800 51 1 aeb5c2
+fill 163 820 51 1 aeb5c2
+fill 163 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 171 803 Small d8dee9 false "Enter"
+text 230 803 Small d8dee9 false "cambiar"
+fill 287 800 37 21 4c525e
+fill 287 800 37 1 aeb5c2
+fill 287 820 37 1 aeb5c2
+fill 287 801 1 19 aeb5c2
+fill 323 801 1 19 aeb5c2
+text 295 803 Small d8dee9 false "← →"
+text 340 803 Small 8c93a0 false "acciones"
+fill 404 800 30 1 8c93a0
+fill 404 820 30 1 8c93a0
+fill 404 801 1 19 8c93a0
+fill 433 801 1 19 8c93a0
+text 412 803 Small 8c93a0 false "F9"
 # pick row 4 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -438,31 +470,33 @@ sign 552 171 16 aeb5c2 opens
 text 48 213 Main d8dee9 false "entrada"
 text 248 213 Main 88c0d0 false "Jabra"
 sign 552 215 16 aeb5c2 opens
-text 48 273 Small 88c0d0 true "salvapantallas"
-text 27 309 Main 88c0d0 false "✓"
-text 48 309 Main d8dee9 false "reloj"
-fill 0 341 600 44 4c525e
-fill 0 341 3 44 88c0d0
-text 48 353 Main d8dee9 true "arte"
-text 48 397 Main d8dee9 false "spark"
-text 48 441 Main d8dee9 false "campo de estrellas"
-text 48 485 Main d8dee9 false "deriva"
-text 48 545 Main d8dee9 false "idioma"
-text 248 545 Main 88c0d0 false "seguir el sistema"
-sign 552 547 16 aeb5c2 opens
-text 48 589 Main d8dee9 false "botón principal"
-text 248 589 Main 88c0d0 false "izquierdo"
-sign 552 591 16 aeb5c2 opens
-text 48 633 Main d8dee9 false "aceleración"
-text 248 633 Main 88c0d0 false "adaptativa"
-sign 552 635 16 aeb5c2 opens
-text 48 677 Main d8dee9 false "mostrar"
-text 248 677 Main 88c0d0 false "del tema"
-sign 552 679 16 aeb5c2 opens
-text 48 721 Main d8dee9 false "clic derecho"
-text 248 721 Main 88c0d0 false "estándar"
-sign 552 723 16 aeb5c2 opens
-text 48 767 Small aeb5c2 false "15 más"
+text 48 257 Main d8dee9 false "idioma"
+text 248 257 Main 88c0d0 false "seguir el sistema"
+sign 552 259 16 aeb5c2 opens
+fill 0 289 600 44 4c525e
+fill 0 289 3 44 88c0d0
+text 48 301 Main d8dee9 true "botón principal"
+text 248 301 Main 88c0d0 false "izquierdo"
+sign 552 303 16 aeb5c2 opens
+text 48 345 Main d8dee9 false "aceleración"
+text 248 345 Main 88c0d0 false "adaptativa"
+sign 552 347 16 aeb5c2 opens
+text 48 389 Main d8dee9 false "mostrar"
+text 248 389 Main 88c0d0 false "del tema"
+sign 552 391 16 aeb5c2 opens
+text 48 433 Main d8dee9 false "clic derecho"
+text 248 433 Main 88c0d0 false "estándar"
+sign 552 435 16 aeb5c2 opens
+text 48 493 Small 88c0d0 true "escritura"
+text 48 529 Main d8dee9 false "Bloq Mayús"
+text 248 529 Main 88c0d0 false "Bloq Mayús"
+sign 552 531 16 aeb5c2 opens
+text 48 573 Main d8dee9 false "tecla de"
+text 48 597 Main d8dee9 false "composición"
+text 248 573 Main 88c0d0 false "ninguna"
+sign 552 575 16 aeb5c2 opens
+text 48 727 Small aeb5c2 false "13 más"
+text 48 764 Small aeb5c2 false "the button that clicks: left, or right for the left hand."
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
 fill 67 800 37 21 4c525e
@@ -471,19 +505,26 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-text 120 803 Small d8dee9 false "elegir"
-fill 170 800 51 21 4c525e
-fill 170 800 51 1 aeb5c2
-fill 170 820 51 1 aeb5c2
-fill 170 801 1 19 aeb5c2
-fill 220 801 1 19 aeb5c2
-text 178 803 Small d8dee9 false "Enter"
-text 237 803 Small 8c93a0 false "acciones"
-fill 301 800 30 1 8c93a0
-fill 301 820 30 1 8c93a0
-fill 301 801 1 19 8c93a0
-fill 330 801 1 19 8c93a0
-text 309 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "abrir"
+fill 163 800 51 21 4c525e
+fill 163 800 51 1 aeb5c2
+fill 163 820 51 1 aeb5c2
+fill 163 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 171 803 Small d8dee9 false "Enter"
+text 230 803 Small d8dee9 false "cambiar"
+fill 287 800 37 21 4c525e
+fill 287 800 37 1 aeb5c2
+fill 287 820 37 1 aeb5c2
+fill 287 801 1 19 aeb5c2
+fill 323 801 1 19 aeb5c2
+text 295 803 Small d8dee9 false "← →"
+text 340 803 Small 8c93a0 false "acciones"
+fill 404 800 30 1 8c93a0
+fill 404 820 30 1 8c93a0
+fill 404 801 1 19 8c93a0
+fill 433 801 1 19 8c93a0
+text 412 803 Small 8c93a0 false "F9"
 # pick row 5 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -514,31 +555,33 @@ sign 552 171 16 aeb5c2 opens
 text 48 213 Main d8dee9 false "entrada"
 text 248 213 Main 88c0d0 false "Jabra"
 sign 552 215 16 aeb5c2 opens
-text 48 273 Small 88c0d0 true "salvapantallas"
-text 27 309 Main 88c0d0 false "✓"
-text 48 309 Main d8dee9 false "reloj"
-text 48 353 Main d8dee9 false "arte"
-fill 0 385 600 44 4c525e
-fill 0 385 3 44 88c0d0
-text 48 397 Main d8dee9 true "spark"
-text 48 441 Main d8dee9 false "campo de estrellas"
-text 48 485 Main d8dee9 false "deriva"
-text 48 545 Main d8dee9 false "idioma"
-text 248 545 Main 88c0d0 false "seguir el sistema"
-sign 552 547 16 aeb5c2 opens
-text 48 589 Main d8dee9 false "botón principal"
-text 248 589 Main 88c0d0 false "izquierdo"
-sign 552 591 16 aeb5c2 opens
-text 48 633 Main d8dee9 false "aceleración"
-text 248 633 Main 88c0d0 false "adaptativa"
-sign 552 635 16 aeb5c2 opens
-text 48 677 Main d8dee9 false "mostrar"
-text 248 677 Main 88c0d0 false "del tema"
-sign 552 679 16 aeb5c2 opens
-text 48 721 Main d8dee9 false "clic derecho"
-text 248 721 Main 88c0d0 false "estándar"
-sign 552 723 16 aeb5c2 opens
-text 48 767 Small aeb5c2 false "15 más"
+text 48 257 Main d8dee9 false "idioma"
+text 248 257 Main 88c0d0 false "seguir el sistema"
+sign 552 259 16 aeb5c2 opens
+text 48 301 Main d8dee9 false "botón principal"
+text 248 301 Main 88c0d0 false "izquierdo"
+sign 552 303 16 aeb5c2 opens
+fill 0 333 600 44 4c525e
+fill 0 333 3 44 88c0d0
+text 48 345 Main d8dee9 true "aceleración"
+text 248 345 Main 88c0d0 false "adaptativa"
+sign 552 347 16 aeb5c2 opens
+text 48 389 Main d8dee9 false "mostrar"
+text 248 389 Main 88c0d0 false "del tema"
+sign 552 391 16 aeb5c2 opens
+text 48 433 Main d8dee9 false "clic derecho"
+text 248 433 Main 88c0d0 false "estándar"
+sign 552 435 16 aeb5c2 opens
+text 48 493 Small 88c0d0 true "escritura"
+text 48 529 Main d8dee9 false "Bloq Mayús"
+text 248 529 Main 88c0d0 false "Bloq Mayús"
+sign 552 531 16 aeb5c2 opens
+text 48 573 Main d8dee9 false "tecla de"
+text 48 597 Main d8dee9 false "composición"
+text 248 573 Main 88c0d0 false "ninguna"
+sign 552 575 16 aeb5c2 opens
+text 48 727 Small aeb5c2 false "13 más"
+text 48 764 Small aeb5c2 false "whether a quick move takes the pointer further."
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
 fill 67 800 37 21 4c525e
@@ -547,19 +590,26 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-text 120 803 Small d8dee9 false "elegir"
-fill 170 800 51 21 4c525e
-fill 170 800 51 1 aeb5c2
-fill 170 820 51 1 aeb5c2
-fill 170 801 1 19 aeb5c2
-fill 220 801 1 19 aeb5c2
-text 178 803 Small d8dee9 false "Enter"
-text 237 803 Small 8c93a0 false "acciones"
-fill 301 800 30 1 8c93a0
-fill 301 820 30 1 8c93a0
-fill 301 801 1 19 8c93a0
-fill 330 801 1 19 8c93a0
-text 309 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "abrir"
+fill 163 800 51 21 4c525e
+fill 163 800 51 1 aeb5c2
+fill 163 820 51 1 aeb5c2
+fill 163 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 171 803 Small d8dee9 false "Enter"
+text 230 803 Small d8dee9 false "cambiar"
+fill 287 800 37 21 4c525e
+fill 287 800 37 1 aeb5c2
+fill 287 820 37 1 aeb5c2
+fill 287 801 1 19 aeb5c2
+fill 323 801 1 19 aeb5c2
+text 295 803 Small d8dee9 false "← →"
+text 340 803 Small 8c93a0 false "acciones"
+fill 404 800 30 1 8c93a0
+fill 404 820 30 1 8c93a0
+fill 404 801 1 19 8c93a0
+fill 433 801 1 19 8c93a0
+text 412 803 Small 8c93a0 false "F9"
 # pick row 6 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -590,31 +640,33 @@ sign 552 171 16 aeb5c2 opens
 text 48 213 Main d8dee9 false "entrada"
 text 248 213 Main 88c0d0 false "Jabra"
 sign 552 215 16 aeb5c2 opens
-text 48 273 Small 88c0d0 true "salvapantallas"
-text 27 309 Main 88c0d0 false "✓"
-text 48 309 Main d8dee9 false "reloj"
-text 48 353 Main d8dee9 false "arte"
-text 48 397 Main d8dee9 false "spark"
-fill 0 429 600 44 4c525e
-fill 0 429 3 44 88c0d0
-text 48 441 Main d8dee9 true "campo de estrellas"
-text 48 485 Main d8dee9 false "deriva"
-text 48 545 Main d8dee9 false "idioma"
-text 248 545 Main 88c0d0 false "seguir el sistema"
-sign 552 547 16 aeb5c2 opens
-text 48 589 Main d8dee9 false "botón principal"
-text 248 589 Main 88c0d0 false "izquierdo"
-sign 552 591 16 aeb5c2 opens
-text 48 633 Main d8dee9 false "aceleración"
-text 248 633 Main 88c0d0 false "adaptativa"
-sign 552 635 16 aeb5c2 opens
-text 48 677 Main d8dee9 false "mostrar"
-text 248 677 Main 88c0d0 false "del tema"
-sign 552 679 16 aeb5c2 opens
-text 48 721 Main d8dee9 false "clic derecho"
-text 248 721 Main 88c0d0 false "estándar"
-sign 552 723 16 aeb5c2 opens
-text 48 767 Small aeb5c2 false "15 más"
+text 48 257 Main d8dee9 false "idioma"
+text 248 257 Main 88c0d0 false "seguir el sistema"
+sign 552 259 16 aeb5c2 opens
+text 48 301 Main d8dee9 false "botón principal"
+text 248 301 Main 88c0d0 false "izquierdo"
+sign 552 303 16 aeb5c2 opens
+text 48 345 Main d8dee9 false "aceleración"
+text 248 345 Main 88c0d0 false "adaptativa"
+sign 552 347 16 aeb5c2 opens
+fill 0 377 600 44 4c525e
+fill 0 377 3 44 88c0d0
+text 48 389 Main d8dee9 true "mostrar"
+text 248 389 Main 88c0d0 false "del tema"
+sign 552 391 16 aeb5c2 opens
+text 48 433 Main d8dee9 false "clic derecho"
+text 248 433 Main 88c0d0 false "estándar"
+sign 552 435 16 aeb5c2 opens
+text 48 493 Small 88c0d0 true "escritura"
+text 48 529 Main d8dee9 false "Bloq Mayús"
+text 248 529 Main 88c0d0 false "Bloq Mayús"
+sign 552 531 16 aeb5c2 opens
+text 48 573 Main d8dee9 false "tecla de"
+text 48 597 Main d8dee9 false "composición"
+text 248 573 Main 88c0d0 false "ninguna"
+sign 552 575 16 aeb5c2 opens
+text 48 727 Small aeb5c2 false "13 más"
+text 48 764 Small aeb5c2 false "the places on the bar as icons, as names, or as the theme draws them."
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
 fill 67 800 37 21 4c525e
@@ -623,19 +675,26 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-text 120 803 Small d8dee9 false "elegir"
-fill 170 800 51 21 4c525e
-fill 170 800 51 1 aeb5c2
-fill 170 820 51 1 aeb5c2
-fill 170 801 1 19 aeb5c2
-fill 220 801 1 19 aeb5c2
-text 178 803 Small d8dee9 false "Enter"
-text 237 803 Small 8c93a0 false "acciones"
-fill 301 800 30 1 8c93a0
-fill 301 820 30 1 8c93a0
-fill 301 801 1 19 8c93a0
-fill 330 801 1 19 8c93a0
-text 309 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "abrir"
+fill 163 800 51 21 4c525e
+fill 163 800 51 1 aeb5c2
+fill 163 820 51 1 aeb5c2
+fill 163 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 171 803 Small d8dee9 false "Enter"
+text 230 803 Small d8dee9 false "cambiar"
+fill 287 800 37 21 4c525e
+fill 287 800 37 1 aeb5c2
+fill 287 820 37 1 aeb5c2
+fill 287 801 1 19 aeb5c2
+fill 323 801 1 19 aeb5c2
+text 295 803 Small d8dee9 false "← →"
+text 340 803 Small 8c93a0 false "acciones"
+fill 404 800 30 1 8c93a0
+fill 404 820 30 1 8c93a0
+fill 404 801 1 19 8c93a0
+fill 433 801 1 19 8c93a0
+text 412 803 Small 8c93a0 false "F9"
 # pick row 7 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -666,31 +725,33 @@ sign 552 171 16 aeb5c2 opens
 text 48 213 Main d8dee9 false "entrada"
 text 248 213 Main 88c0d0 false "Jabra"
 sign 552 215 16 aeb5c2 opens
-text 48 273 Small 88c0d0 true "salvapantallas"
-text 27 309 Main 88c0d0 false "✓"
-text 48 309 Main d8dee9 false "reloj"
-text 48 353 Main d8dee9 false "arte"
-text 48 397 Main d8dee9 false "spark"
-text 48 441 Main d8dee9 false "campo de estrellas"
-fill 0 473 600 44 4c525e
-fill 0 473 3 44 88c0d0
-text 48 485 Main d8dee9 true "deriva"
-text 48 545 Main d8dee9 false "idioma"
-text 248 545 Main 88c0d0 false "seguir el sistema"
-sign 552 547 16 aeb5c2 opens
-text 48 589 Main d8dee9 false "botón principal"
-text 248 589 Main 88c0d0 false "izquierdo"
-sign 552 591 16 aeb5c2 opens
-text 48 633 Main d8dee9 false "aceleración"
-text 248 633 Main 88c0d0 false "adaptativa"
-sign 552 635 16 aeb5c2 opens
-text 48 677 Main d8dee9 false "mostrar"
-text 248 677 Main 88c0d0 false "del tema"
-sign 552 679 16 aeb5c2 opens
-text 48 721 Main d8dee9 false "clic derecho"
-text 248 721 Main 88c0d0 false "estándar"
-sign 552 723 16 aeb5c2 opens
-text 48 767 Small aeb5c2 false "15 más"
+text 48 257 Main d8dee9 false "idioma"
+text 248 257 Main 88c0d0 false "seguir el sistema"
+sign 552 259 16 aeb5c2 opens
+text 48 301 Main d8dee9 false "botón principal"
+text 248 301 Main 88c0d0 false "izquierdo"
+sign 552 303 16 aeb5c2 opens
+text 48 345 Main d8dee9 false "aceleración"
+text 248 345 Main 88c0d0 false "adaptativa"
+sign 552 347 16 aeb5c2 opens
+text 48 389 Main d8dee9 false "mostrar"
+text 248 389 Main 88c0d0 false "del tema"
+sign 552 391 16 aeb5c2 opens
+fill 0 421 600 44 4c525e
+fill 0 421 3 44 88c0d0
+text 48 433 Main d8dee9 true "clic derecho"
+text 248 433 Main 88c0d0 false "estándar"
+sign 552 435 16 aeb5c2 opens
+text 48 493 Small 88c0d0 true "escritura"
+text 48 529 Main d8dee9 false "Bloq Mayús"
+text 248 529 Main 88c0d0 false "Bloq Mayús"
+sign 552 531 16 aeb5c2 opens
+text 48 573 Main d8dee9 false "tecla de"
+text 48 597 Main d8dee9 false "composición"
+text 248 573 Main 88c0d0 false "ninguna"
+sign 552 575 16 aeb5c2 opens
+text 48 727 Small aeb5c2 false "13 más"
+text 48 764 Small aeb5c2 false "how a right click is made: two fingers, or the corner."
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
 fill 67 800 37 21 4c525e
@@ -699,19 +760,26 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-text 120 803 Small d8dee9 false "elegir"
-fill 170 800 51 21 4c525e
-fill 170 800 51 1 aeb5c2
-fill 170 820 51 1 aeb5c2
-fill 170 801 1 19 aeb5c2
-fill 220 801 1 19 aeb5c2
-text 178 803 Small d8dee9 false "Enter"
-text 237 803 Small 8c93a0 false "acciones"
-fill 301 800 30 1 8c93a0
-fill 301 820 30 1 8c93a0
-fill 301 801 1 19 8c93a0
-fill 330 801 1 19 8c93a0
-text 309 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "abrir"
+fill 163 800 51 21 4c525e
+fill 163 800 51 1 aeb5c2
+fill 163 820 51 1 aeb5c2
+fill 163 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 171 803 Small d8dee9 false "Enter"
+text 230 803 Small d8dee9 false "cambiar"
+fill 287 800 37 21 4c525e
+fill 287 800 37 1 aeb5c2
+fill 287 820 37 1 aeb5c2
+fill 287 801 1 19 aeb5c2
+fill 323 801 1 19 aeb5c2
+text 295 803 Small d8dee9 false "← →"
+text 340 803 Small 8c93a0 false "acciones"
+fill 404 800 30 1 8c93a0
+fill 404 820 30 1 8c93a0
+fill 404 801 1 19 8c93a0
+fill 433 801 1 19 8c93a0
+text 412 803 Small 8c93a0 false "F9"
 # pick row 8 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -742,31 +810,33 @@ sign 552 171 16 aeb5c2 opens
 text 48 213 Main d8dee9 false "entrada"
 text 248 213 Main 88c0d0 false "Jabra"
 sign 552 215 16 aeb5c2 opens
-text 48 273 Small 88c0d0 true "salvapantallas"
-text 27 309 Main 88c0d0 false "✓"
-text 48 309 Main d8dee9 false "reloj"
-text 48 353 Main d8dee9 false "arte"
-text 48 397 Main d8dee9 false "spark"
-text 48 441 Main d8dee9 false "campo de estrellas"
-text 48 485 Main d8dee9 false "deriva"
-fill 0 533 600 44 4c525e
-fill 0 533 3 44 88c0d0
-text 48 545 Main d8dee9 true "idioma"
-text 248 545 Main 88c0d0 false "seguir el sistema"
-sign 552 547 16 aeb5c2 opens
-text 48 589 Main d8dee9 false "botón principal"
-text 248 589 Main 88c0d0 false "izquierdo"
-sign 552 591 16 aeb5c2 opens
-text 48 633 Main d8dee9 false "aceleración"
-text 248 633 Main 88c0d0 false "adaptativa"
-sign 552 635 16 aeb5c2 opens
-text 48 677 Main d8dee9 false "mostrar"
-text 248 677 Main 88c0d0 false "del tema"
-sign 552 679 16 aeb5c2 opens
-text 48 721 Main d8dee9 false "clic derecho"
-text 248 721 Main 88c0d0 false "estándar"
-sign 552 723 16 aeb5c2 opens
-text 48 767 Small aeb5c2 false "15 más"
+text 48 257 Main d8dee9 false "idioma"
+text 248 257 Main 88c0d0 false "seguir el sistema"
+sign 552 259 16 aeb5c2 opens
+text 48 301 Main d8dee9 false "botón principal"
+text 248 301 Main 88c0d0 false "izquierdo"
+sign 552 303 16 aeb5c2 opens
+text 48 345 Main d8dee9 false "aceleración"
+text 248 345 Main 88c0d0 false "adaptativa"
+sign 552 347 16 aeb5c2 opens
+text 48 389 Main d8dee9 false "mostrar"
+text 248 389 Main 88c0d0 false "del tema"
+sign 552 391 16 aeb5c2 opens
+text 48 433 Main d8dee9 false "clic derecho"
+text 248 433 Main 88c0d0 false "estándar"
+sign 552 435 16 aeb5c2 opens
+text 48 493 Small 88c0d0 true "escritura"
+fill 0 517 600 44 4c525e
+fill 0 517 3 44 88c0d0
+text 48 529 Main d8dee9 true "Bloq Mayús"
+text 248 529 Main 88c0d0 false "Bloq Mayús"
+sign 552 531 16 aeb5c2 opens
+text 48 573 Main d8dee9 false "tecla de"
+text 48 597 Main d8dee9 false "composición"
+text 248 573 Main 88c0d0 false "ninguna"
+sign 552 575 16 aeb5c2 opens
+text 48 727 Small aeb5c2 false "13 más"
+text 48 764 Small aeb5c2 false "what the Caps Lock key does."
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
 fill 67 800 37 21 4c525e
@@ -825,29 +895,33 @@ sign 552 171 16 aeb5c2 opens
 text 48 213 Main d8dee9 false "entrada"
 text 248 213 Main 88c0d0 false "Jabra"
 sign 552 215 16 aeb5c2 opens
-text 48 273 Small 88c0d0 true "salvapantallas"
-text 27 309 Main 88c0d0 false "✓"
-text 48 309 Main d8dee9 false "reloj"
-text 48 353 Main d8dee9 false "arte"
-text 48 397 Main d8dee9 false "spark"
-text 48 441 Main d8dee9 false "campo de estrellas"
-text 48 485 Main d8dee9 false "deriva"
-text 48 545 Main d8dee9 false "idioma"
-text 248 545 Main 88c0d0 false "seguir el sistema"
-sign 552 547 16 aeb5c2 opens
-fill 0 577 600 44 4c525e
-fill 0 577 3 44 88c0d0
-text 48 589 Main d8dee9 true "botón principal"
-text 248 589 Main 88c0d0 false "izquierdo"
-sign 552 591 16 aeb5c2 opens
-text 48 633 Main d8dee9 false "aceleración"
-text 248 633 Main 88c0d0 false "adaptativa"
-sign 552 635 16 aeb5c2 opens
-text 48 677 Main d8dee9 false "mostrar"
-text 248 677 Main 88c0d0 false "del tema"
-sign 552 679 16 aeb5c2 opens
-text 48 727 Small aeb5c2 false "16 más"
-text 48 764 Small aeb5c2 false "the button that clicks: left, or right for the left hand."
+text 48 257 Main d8dee9 false "idioma"
+text 248 257 Main 88c0d0 false "seguir el sistema"
+sign 552 259 16 aeb5c2 opens
+text 48 301 Main d8dee9 false "botón principal"
+text 248 301 Main 88c0d0 false "izquierdo"
+sign 552 303 16 aeb5c2 opens
+text 48 345 Main d8dee9 false "aceleración"
+text 248 345 Main 88c0d0 false "adaptativa"
+sign 552 347 16 aeb5c2 opens
+text 48 389 Main d8dee9 false "mostrar"
+text 248 389 Main 88c0d0 false "del tema"
+sign 552 391 16 aeb5c2 opens
+text 48 433 Main d8dee9 false "clic derecho"
+text 248 433 Main 88c0d0 false "estándar"
+sign 552 435 16 aeb5c2 opens
+text 48 493 Small 88c0d0 true "escritura"
+text 48 529 Main d8dee9 false "Bloq Mayús"
+text 248 529 Main 88c0d0 false "Bloq Mayús"
+sign 552 531 16 aeb5c2 opens
+fill 0 561 600 68 4c525e
+fill 0 561 3 68 88c0d0
+text 48 573 Main d8dee9 true "tecla de"
+text 48 597 Main d8dee9 true "composición"
+text 248 573 Main 88c0d0 false "ninguna"
+sign 552 575 16 aeb5c2 opens
+text 48 727 Small aeb5c2 false "13 más"
+text 48 764 Small aeb5c2 false "the key that starts an accent or a symbol."
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
 fill 67 800 37 21 4c525e
@@ -897,410 +971,12 @@ text 48 70 Small 88c0d0 false "inicio"
 text 90 70 Small aeb5c2 false " / "
 text 111 70 Small d8dee9 false "pick"
 fill 24 96 552 1 4c525e
-text 48 109 Main d8dee9 false "posición"
-text 248 109 Main 88c0d0 false "arriba"
-sign 552 111 16 aeb5c2 opens
-text 48 169 Main d8dee9 false "salida"
-text 248 169 Main 88c0d0 false "Jabra"
-sign 552 171 16 aeb5c2 opens
-text 48 213 Main d8dee9 false "entrada"
-text 248 213 Main 88c0d0 false "Jabra"
-sign 552 215 16 aeb5c2 opens
-text 48 273 Small 88c0d0 true "salvapantallas"
-text 27 309 Main 88c0d0 false "✓"
-text 48 309 Main d8dee9 false "reloj"
-text 48 353 Main d8dee9 false "arte"
-text 48 397 Main d8dee9 false "spark"
-text 48 441 Main d8dee9 false "campo de estrellas"
-text 48 485 Main d8dee9 false "deriva"
-text 48 545 Main d8dee9 false "idioma"
-text 248 545 Main 88c0d0 false "seguir el sistema"
-sign 552 547 16 aeb5c2 opens
-text 48 589 Main d8dee9 false "botón principal"
-text 248 589 Main 88c0d0 false "izquierdo"
-sign 552 591 16 aeb5c2 opens
-fill 0 621 600 44 4c525e
-fill 0 621 3 44 88c0d0
-text 48 633 Main d8dee9 true "aceleración"
-text 248 633 Main 88c0d0 false "adaptativa"
-sign 552 635 16 aeb5c2 opens
-text 48 677 Main d8dee9 false "mostrar"
-text 248 677 Main 88c0d0 false "del tema"
-sign 552 679 16 aeb5c2 opens
-text 48 727 Small aeb5c2 false "16 más"
-text 48 764 Small aeb5c2 false "whether a quick move takes the pointer further."
-fill 24 786 552 1 4c525e
-text 24 803 Small d8dee9 false "atrás"
-fill 67 800 37 21 4c525e
-fill 67 800 37 1 aeb5c2
-fill 67 820 37 1 aeb5c2
-fill 67 801 1 19 aeb5c2
-fill 103 801 1 19 aeb5c2
-text 75 803 Small d8dee9 false "Esc"
-text 120 803 Small d8dee9 false "abrir"
-fill 163 800 51 21 4c525e
-fill 163 800 51 1 aeb5c2
-fill 163 820 51 1 aeb5c2
-fill 163 801 1 19 aeb5c2
-fill 213 801 1 19 aeb5c2
-text 171 803 Small d8dee9 false "Enter"
-text 230 803 Small d8dee9 false "cambiar"
-fill 287 800 37 21 4c525e
-fill 287 800 37 1 aeb5c2
-fill 287 820 37 1 aeb5c2
-fill 287 801 1 19 aeb5c2
-fill 323 801 1 19 aeb5c2
-text 295 803 Small d8dee9 false "← →"
-text 340 803 Small 8c93a0 false "acciones"
-fill 404 800 30 1 8c93a0
-fill 404 820 30 1 8c93a0
-fill 404 801 1 19 8c93a0
-fill 433 801 1 19 8c93a0
-text 412 803 Small 8c93a0 false "F9"
-# pick row 11 lit
-sign 24 26 16 88c0d0 menu
-text 534 28 Small aeb5c2 false "hablar"
-symbol 48 24 aeb5c2 false "b"
-symbol 58 24 aeb5c2 false "u"
-symbol 68 24 aeb5c2 false "s"
-symbol 78 24 aeb5c2 false "c"
-symbol 88 24 aeb5c2 false "a"
-symbol 98 24 aeb5c2 false "r"
-symbol 118 24 aeb5c2 false "e"
-symbol 128 24 aeb5c2 false "n"
-symbol 148 24 aeb5c2 false "p"
-symbol 158 24 aeb5c2 false "i"
-symbol 168 24 aeb5c2 false "c"
-symbol 178 24 aeb5c2 false "k"
-fill 24 56 552 1 4c525e
-sign 24 68 16 88c0d0 back
-text 48 70 Small 88c0d0 false "inicio"
-text 90 70 Small aeb5c2 false " / "
-text 111 70 Small d8dee9 false "pick"
-fill 24 96 552 1 4c525e
 text 48 125 Main d8dee9 false "salida"
 text 248 125 Main 88c0d0 false "Jabra"
 sign 552 127 16 aeb5c2 opens
 text 48 169 Main d8dee9 false "entrada"
 text 248 169 Main 88c0d0 false "Jabra"
 sign 552 171 16 aeb5c2 opens
-text 48 229 Small 88c0d0 true "salvapantallas"
-text 27 265 Main 88c0d0 false "✓"
-text 48 265 Main d8dee9 false "reloj"
-text 48 309 Main d8dee9 false "arte"
-text 48 353 Main d8dee9 false "spark"
-text 48 397 Main d8dee9 false "campo de estrellas"
-text 48 441 Main d8dee9 false "deriva"
-text 48 501 Main d8dee9 false "idioma"
-text 248 501 Main 88c0d0 false "seguir el sistema"
-sign 552 503 16 aeb5c2 opens
-text 48 545 Main d8dee9 false "botón principal"
-text 248 545 Main 88c0d0 false "izquierdo"
-sign 552 547 16 aeb5c2 opens
-text 48 589 Main d8dee9 false "aceleración"
-text 248 589 Main 88c0d0 false "adaptativa"
-sign 552 591 16 aeb5c2 opens
-fill 0 621 600 44 4c525e
-fill 0 621 3 44 88c0d0
-text 48 633 Main d8dee9 true "mostrar"
-text 248 633 Main 88c0d0 false "del tema"
-sign 552 635 16 aeb5c2 opens
-text 48 677 Main d8dee9 false "clic derecho"
-text 248 677 Main 88c0d0 false "estándar"
-sign 552 679 16 aeb5c2 opens
-text 48 727 Small aeb5c2 false "15 más"
-text 48 764 Small aeb5c2 false "the places on the bar as icons, as names, or as the theme draws them."
-fill 24 786 552 1 4c525e
-text 24 803 Small d8dee9 false "atrás"
-fill 67 800 37 21 4c525e
-fill 67 800 37 1 aeb5c2
-fill 67 820 37 1 aeb5c2
-fill 67 801 1 19 aeb5c2
-fill 103 801 1 19 aeb5c2
-text 75 803 Small d8dee9 false "Esc"
-text 120 803 Small d8dee9 false "abrir"
-fill 163 800 51 21 4c525e
-fill 163 800 51 1 aeb5c2
-fill 163 820 51 1 aeb5c2
-fill 163 801 1 19 aeb5c2
-fill 213 801 1 19 aeb5c2
-text 171 803 Small d8dee9 false "Enter"
-text 230 803 Small d8dee9 false "cambiar"
-fill 287 800 37 21 4c525e
-fill 287 800 37 1 aeb5c2
-fill 287 820 37 1 aeb5c2
-fill 287 801 1 19 aeb5c2
-fill 323 801 1 19 aeb5c2
-text 295 803 Small d8dee9 false "← →"
-text 340 803 Small 8c93a0 false "acciones"
-fill 404 800 30 1 8c93a0
-fill 404 820 30 1 8c93a0
-fill 404 801 1 19 8c93a0
-fill 433 801 1 19 8c93a0
-text 412 803 Small 8c93a0 false "F9"
-# pick row 12 lit
-sign 24 26 16 88c0d0 menu
-text 534 28 Small aeb5c2 false "hablar"
-symbol 48 24 aeb5c2 false "b"
-symbol 58 24 aeb5c2 false "u"
-symbol 68 24 aeb5c2 false "s"
-symbol 78 24 aeb5c2 false "c"
-symbol 88 24 aeb5c2 false "a"
-symbol 98 24 aeb5c2 false "r"
-symbol 118 24 aeb5c2 false "e"
-symbol 128 24 aeb5c2 false "n"
-symbol 148 24 aeb5c2 false "p"
-symbol 158 24 aeb5c2 false "i"
-symbol 168 24 aeb5c2 false "c"
-symbol 178 24 aeb5c2 false "k"
-fill 24 56 552 1 4c525e
-sign 24 68 16 88c0d0 back
-text 48 70 Small 88c0d0 false "inicio"
-text 90 70 Small aeb5c2 false " / "
-text 111 70 Small d8dee9 false "pick"
-fill 24 96 552 1 4c525e
-text 48 109 Main d8dee9 false "salida"
-text 248 109 Main 88c0d0 false "Jabra"
-sign 552 111 16 aeb5c2 opens
-text 48 153 Main d8dee9 false "entrada"
-text 248 153 Main 88c0d0 false "Jabra"
-sign 552 155 16 aeb5c2 opens
-text 48 213 Small 88c0d0 true "salvapantallas"
-text 27 249 Main 88c0d0 false "✓"
-text 48 249 Main d8dee9 false "reloj"
-text 48 293 Main d8dee9 false "arte"
-text 48 337 Main d8dee9 false "spark"
-text 48 381 Main d8dee9 false "campo de estrellas"
-text 48 425 Main d8dee9 false "deriva"
-text 48 485 Main d8dee9 false "idioma"
-text 248 485 Main 88c0d0 false "seguir el sistema"
-sign 552 487 16 aeb5c2 opens
-text 48 529 Main d8dee9 false "botón principal"
-text 248 529 Main 88c0d0 false "izquierdo"
-sign 552 531 16 aeb5c2 opens
-text 48 573 Main d8dee9 false "aceleración"
-text 248 573 Main 88c0d0 false "adaptativa"
-sign 552 575 16 aeb5c2 opens
-text 48 617 Main d8dee9 false "mostrar"
-text 248 617 Main 88c0d0 false "del tema"
-sign 552 619 16 aeb5c2 opens
-fill 0 649 600 44 4c525e
-fill 0 649 3 44 88c0d0
-text 48 661 Main d8dee9 true "clic derecho"
-text 248 661 Main 88c0d0 false "estándar"
-sign 552 663 16 aeb5c2 opens
-text 48 727 Small aeb5c2 false "15 más"
-text 48 764 Small aeb5c2 false "how a right click is made: two fingers, or the corner."
-fill 24 786 552 1 4c525e
-text 24 803 Small d8dee9 false "atrás"
-fill 67 800 37 21 4c525e
-fill 67 800 37 1 aeb5c2
-fill 67 820 37 1 aeb5c2
-fill 67 801 1 19 aeb5c2
-fill 103 801 1 19 aeb5c2
-text 75 803 Small d8dee9 false "Esc"
-text 120 803 Small d8dee9 false "abrir"
-fill 163 800 51 21 4c525e
-fill 163 800 51 1 aeb5c2
-fill 163 820 51 1 aeb5c2
-fill 163 801 1 19 aeb5c2
-fill 213 801 1 19 aeb5c2
-text 171 803 Small d8dee9 false "Enter"
-text 230 803 Small d8dee9 false "cambiar"
-fill 287 800 37 21 4c525e
-fill 287 800 37 1 aeb5c2
-fill 287 820 37 1 aeb5c2
-fill 287 801 1 19 aeb5c2
-fill 323 801 1 19 aeb5c2
-text 295 803 Small d8dee9 false "← →"
-text 340 803 Small 8c93a0 false "acciones"
-fill 404 800 30 1 8c93a0
-fill 404 820 30 1 8c93a0
-fill 404 801 1 19 8c93a0
-fill 433 801 1 19 8c93a0
-text 412 803 Small 8c93a0 false "F9"
-# pick row 13 lit
-sign 24 26 16 88c0d0 menu
-text 534 28 Small aeb5c2 false "hablar"
-symbol 48 24 aeb5c2 false "b"
-symbol 58 24 aeb5c2 false "u"
-symbol 68 24 aeb5c2 false "s"
-symbol 78 24 aeb5c2 false "c"
-symbol 88 24 aeb5c2 false "a"
-symbol 98 24 aeb5c2 false "r"
-symbol 118 24 aeb5c2 false "e"
-symbol 128 24 aeb5c2 false "n"
-symbol 148 24 aeb5c2 false "p"
-symbol 158 24 aeb5c2 false "i"
-symbol 168 24 aeb5c2 false "c"
-symbol 178 24 aeb5c2 false "k"
-fill 24 56 552 1 4c525e
-sign 24 68 16 88c0d0 back
-text 48 70 Small 88c0d0 false "inicio"
-text 90 70 Small aeb5c2 false " / "
-text 111 70 Small d8dee9 false "pick"
-fill 24 96 552 1 4c525e
-text 48 109 Small 88c0d0 true "salvapantallas"
-text 27 145 Main 88c0d0 false "✓"
-text 48 145 Main d8dee9 false "reloj"
-text 48 189 Main d8dee9 false "arte"
-text 48 233 Main d8dee9 false "spark"
-text 48 277 Main d8dee9 false "campo de estrellas"
-text 48 321 Main d8dee9 false "deriva"
-text 48 381 Main d8dee9 false "idioma"
-text 248 381 Main 88c0d0 false "seguir el sistema"
-sign 552 383 16 aeb5c2 opens
-text 48 425 Main d8dee9 false "botón principal"
-text 248 425 Main 88c0d0 false "izquierdo"
-sign 552 427 16 aeb5c2 opens
-text 48 469 Main d8dee9 false "aceleración"
-text 248 469 Main 88c0d0 false "adaptativa"
-sign 552 471 16 aeb5c2 opens
-text 48 513 Main d8dee9 false "mostrar"
-text 248 513 Main 88c0d0 false "del tema"
-sign 552 515 16 aeb5c2 opens
-text 48 557 Main d8dee9 false "clic derecho"
-text 248 557 Main 88c0d0 false "estándar"
-sign 552 559 16 aeb5c2 opens
-text 48 617 Small 88c0d0 true "escritura"
-fill 0 641 600 44 4c525e
-fill 0 641 3 44 88c0d0
-text 48 653 Main d8dee9 true "Bloq Mayús"
-text 248 653 Main 88c0d0 false "Bloq Mayús"
-sign 552 655 16 aeb5c2 opens
-text 48 727 Small aeb5c2 false "14 más"
-text 48 764 Small aeb5c2 false "what the Caps Lock key does."
-fill 24 786 552 1 4c525e
-text 24 803 Small d8dee9 false "atrás"
-fill 67 800 37 21 4c525e
-fill 67 800 37 1 aeb5c2
-fill 67 820 37 1 aeb5c2
-fill 67 801 1 19 aeb5c2
-fill 103 801 1 19 aeb5c2
-text 75 803 Small d8dee9 false "Esc"
-text 120 803 Small d8dee9 false "abrir"
-fill 163 800 51 21 4c525e
-fill 163 800 51 1 aeb5c2
-fill 163 820 51 1 aeb5c2
-fill 163 801 1 19 aeb5c2
-fill 213 801 1 19 aeb5c2
-text 171 803 Small d8dee9 false "Enter"
-text 230 803 Small d8dee9 false "cambiar"
-fill 287 800 37 21 4c525e
-fill 287 800 37 1 aeb5c2
-fill 287 820 37 1 aeb5c2
-fill 287 801 1 19 aeb5c2
-fill 323 801 1 19 aeb5c2
-text 295 803 Small d8dee9 false "← →"
-text 340 803 Small 8c93a0 false "acciones"
-fill 404 800 30 1 8c93a0
-fill 404 820 30 1 8c93a0
-fill 404 801 1 19 8c93a0
-fill 433 801 1 19 8c93a0
-text 412 803 Small 8c93a0 false "F9"
-# pick row 14 lit
-sign 24 26 16 88c0d0 menu
-text 534 28 Small aeb5c2 false "hablar"
-symbol 48 24 aeb5c2 false "b"
-symbol 58 24 aeb5c2 false "u"
-symbol 68 24 aeb5c2 false "s"
-symbol 78 24 aeb5c2 false "c"
-symbol 88 24 aeb5c2 false "a"
-symbol 98 24 aeb5c2 false "r"
-symbol 118 24 aeb5c2 false "e"
-symbol 128 24 aeb5c2 false "n"
-symbol 148 24 aeb5c2 false "p"
-symbol 158 24 aeb5c2 false "i"
-symbol 168 24 aeb5c2 false "c"
-symbol 178 24 aeb5c2 false "k"
-fill 24 56 552 1 4c525e
-sign 24 68 16 88c0d0 back
-text 48 70 Small 88c0d0 false "inicio"
-text 90 70 Small aeb5c2 false " / "
-text 111 70 Small d8dee9 false "pick"
-fill 24 96 552 1 4c525e
-text 48 109 Main d8dee9 false "arte"
-text 48 153 Main d8dee9 false "spark"
-text 48 197 Main d8dee9 false "campo de estrellas"
-text 48 241 Main d8dee9 false "deriva"
-text 48 301 Main d8dee9 false "idioma"
-text 248 301 Main 88c0d0 false "seguir el sistema"
-sign 552 303 16 aeb5c2 opens
-text 48 345 Main d8dee9 false "botón principal"
-text 248 345 Main 88c0d0 false "izquierdo"
-sign 552 347 16 aeb5c2 opens
-text 48 389 Main d8dee9 false "aceleración"
-text 248 389 Main 88c0d0 false "adaptativa"
-sign 552 391 16 aeb5c2 opens
-text 48 433 Main d8dee9 false "mostrar"
-text 248 433 Main 88c0d0 false "del tema"
-sign 552 435 16 aeb5c2 opens
-text 48 477 Main d8dee9 false "clic derecho"
-text 248 477 Main 88c0d0 false "estándar"
-sign 552 479 16 aeb5c2 opens
-text 48 537 Small 88c0d0 true "escritura"
-text 48 573 Main d8dee9 false "Bloq Mayús"
-text 248 573 Main 88c0d0 false "Bloq Mayús"
-sign 552 575 16 aeb5c2 opens
-fill 0 605 600 68 4c525e
-fill 0 605 3 68 88c0d0
-text 48 617 Main d8dee9 true "tecla de"
-text 48 641 Main d8dee9 true "composición"
-text 248 617 Main 88c0d0 false "ninguna"
-sign 552 619 16 aeb5c2 opens
-text 48 727 Small aeb5c2 false "13 más"
-text 48 764 Small aeb5c2 false "the key that starts an accent or a symbol."
-fill 24 786 552 1 4c525e
-text 24 803 Small d8dee9 false "atrás"
-fill 67 800 37 21 4c525e
-fill 67 800 37 1 aeb5c2
-fill 67 820 37 1 aeb5c2
-fill 67 801 1 19 aeb5c2
-fill 103 801 1 19 aeb5c2
-text 75 803 Small d8dee9 false "Esc"
-text 120 803 Small d8dee9 false "abrir"
-fill 163 800 51 21 4c525e
-fill 163 800 51 1 aeb5c2
-fill 163 820 51 1 aeb5c2
-fill 163 801 1 19 aeb5c2
-fill 213 801 1 19 aeb5c2
-text 171 803 Small d8dee9 false "Enter"
-text 230 803 Small d8dee9 false "cambiar"
-fill 287 800 37 21 4c525e
-fill 287 800 37 1 aeb5c2
-fill 287 820 37 1 aeb5c2
-fill 287 801 1 19 aeb5c2
-fill 323 801 1 19 aeb5c2
-text 295 803 Small d8dee9 false "← →"
-text 340 803 Small 8c93a0 false "acciones"
-fill 404 800 30 1 8c93a0
-fill 404 820 30 1 8c93a0
-fill 404 801 1 19 8c93a0
-fill 433 801 1 19 8c93a0
-text 412 803 Small 8c93a0 false "F9"
-# pick row 15 lit
-sign 24 26 16 88c0d0 menu
-text 534 28 Small aeb5c2 false "hablar"
-symbol 48 24 aeb5c2 false "b"
-symbol 58 24 aeb5c2 false "u"
-symbol 68 24 aeb5c2 false "s"
-symbol 78 24 aeb5c2 false "c"
-symbol 88 24 aeb5c2 false "a"
-symbol 98 24 aeb5c2 false "r"
-symbol 118 24 aeb5c2 false "e"
-symbol 128 24 aeb5c2 false "n"
-symbol 148 24 aeb5c2 false "p"
-symbol 158 24 aeb5c2 false "i"
-symbol 168 24 aeb5c2 false "c"
-symbol 178 24 aeb5c2 false "k"
-fill 24 56 552 1 4c525e
-sign 24 68 16 88c0d0 back
-text 48 70 Small 88c0d0 false "inicio"
-text 90 70 Small aeb5c2 false " / "
-text 111 70 Small d8dee9 false "pick"
-fill 24 96 552 1 4c525e
-text 48 109 Main d8dee9 false "campo de estrellas"
-text 48 153 Main d8dee9 false "deriva"
 text 48 213 Main d8dee9 false "idioma"
 text 248 213 Main 88c0d0 false "seguir el sistema"
 sign 552 215 16 aeb5c2 opens
@@ -1360,7 +1036,7 @@ fill 404 820 30 1 8c93a0
 fill 404 801 1 19 8c93a0
 fill 433 801 1 19 8c93a0
 text 412 803 Small 8c93a0 false "F9"
-# pick row 16 lit
+# pick row 11 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
 symbol 48 24 aeb5c2 false "b"
@@ -1381,39 +1057,41 @@ text 48 70 Small 88c0d0 false "inicio"
 text 90 70 Small aeb5c2 false " / "
 text 111 70 Small d8dee9 false "pick"
 fill 24 96 552 1 4c525e
-text 48 109 Main d8dee9 false "deriva"
-text 48 169 Main d8dee9 false "idioma"
-text 248 169 Main 88c0d0 false "seguir el sistema"
-sign 552 171 16 aeb5c2 opens
-text 48 213 Main d8dee9 false "botón principal"
-text 248 213 Main 88c0d0 false "izquierdo"
-sign 552 215 16 aeb5c2 opens
-text 48 257 Main d8dee9 false "aceleración"
-text 248 257 Main 88c0d0 false "adaptativa"
-sign 552 259 16 aeb5c2 opens
-text 48 301 Main d8dee9 false "mostrar"
-text 248 301 Main 88c0d0 false "del tema"
-sign 552 303 16 aeb5c2 opens
-text 48 345 Main d8dee9 false "clic derecho"
-text 248 345 Main 88c0d0 false "estándar"
-sign 552 347 16 aeb5c2 opens
-text 48 405 Small 88c0d0 true "escritura"
-text 48 441 Main d8dee9 false "Bloq Mayús"
-text 248 441 Main 88c0d0 false "Bloq Mayús"
-sign 552 443 16 aeb5c2 opens
-text 48 485 Main d8dee9 false "tecla de"
-text 48 509 Main d8dee9 false "composición"
-text 248 485 Main 88c0d0 false "ninguna"
-sign 552 487 16 aeb5c2 opens
-text 48 569 Small 88c0d0 true "ventanas minimizadas"
-text 48 605 Main d8dee9 false "mostrar"
-text 248 605 Main 88c0d0 false "del tema"
-sign 552 607 16 aeb5c2 opens
-fill 0 637 600 44 4c525e
-fill 0 637 3 44 88c0d0
-text 48 649 Main d8dee9 true "posición"
-text 248 649 Main 88c0d0 false "en la barra"
-sign 552 651 16 aeb5c2 opens
+text 48 109 Main d8dee9 false "entrada"
+text 248 109 Main 88c0d0 false "Jabra"
+sign 552 111 16 aeb5c2 opens
+text 48 153 Main d8dee9 false "idioma"
+text 248 153 Main 88c0d0 false "seguir el sistema"
+sign 552 155 16 aeb5c2 opens
+text 48 197 Main d8dee9 false "botón principal"
+text 248 197 Main 88c0d0 false "izquierdo"
+sign 552 199 16 aeb5c2 opens
+text 48 241 Main d8dee9 false "aceleración"
+text 248 241 Main 88c0d0 false "adaptativa"
+sign 552 243 16 aeb5c2 opens
+text 48 285 Main d8dee9 false "mostrar"
+text 248 285 Main 88c0d0 false "del tema"
+sign 552 287 16 aeb5c2 opens
+text 48 329 Main d8dee9 false "clic derecho"
+text 248 329 Main 88c0d0 false "estándar"
+sign 552 331 16 aeb5c2 opens
+text 48 389 Small 88c0d0 true "escritura"
+text 48 425 Main d8dee9 false "Bloq Mayús"
+text 248 425 Main 88c0d0 false "Bloq Mayús"
+sign 552 427 16 aeb5c2 opens
+text 48 469 Main d8dee9 false "tecla de"
+text 48 493 Main d8dee9 false "composición"
+text 248 469 Main 88c0d0 false "ninguna"
+sign 552 471 16 aeb5c2 opens
+text 48 553 Small 88c0d0 true "ventanas minimizadas"
+text 48 589 Main d8dee9 false "mostrar"
+text 248 589 Main 88c0d0 false "del tema"
+sign 552 591 16 aeb5c2 opens
+fill 0 621 600 44 4c525e
+fill 0 621 3 44 88c0d0
+text 48 633 Main d8dee9 true "posición"
+text 248 633 Main 88c0d0 false "en la barra"
+sign 552 635 16 aeb5c2 opens
 text 48 727 Small aeb5c2 false "11 más"
 text 48 764 Small aeb5c2 false "where minimized windows stand"
 fill 24 786 552 1 4c525e
@@ -1444,7 +1122,7 @@ fill 404 820 30 1 8c93a0
 fill 404 801 1 19 8c93a0
 fill 433 801 1 19 8c93a0
 text 412 803 Small 8c93a0 false "F9"
-# pick row 17 lit
+# pick row 12 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
 symbol 48 24 aeb5c2 false "b"
@@ -1528,7 +1206,7 @@ fill 404 820 30 1 8c93a0
 fill 404 801 1 19 8c93a0
 fill 433 801 1 19 8c93a0
 text 412 803 Small 8c93a0 false "F9"
-# pick row 18 lit
+# pick row 13 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
 symbol 48 24 aeb5c2 false "b"
@@ -1606,7 +1284,7 @@ fill 294 820 30 1 8c93a0
 fill 294 801 1 19 8c93a0
 fill 323 801 1 19 8c93a0
 text 302 803 Small 8c93a0 false "F9"
-# pick row 19 lit
+# pick row 14 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
 symbol 48 24 aeb5c2 false "b"
@@ -1684,7 +1362,7 @@ fill 294 820 30 1 8c93a0
 fill 294 801 1 19 8c93a0
 fill 323 801 1 19 8c93a0
 text 302 803 Small 8c93a0 false "F9"
-# pick row 20 lit
+# pick row 15 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
 symbol 48 24 aeb5c2 false "b"
@@ -1762,7 +1440,7 @@ fill 294 820 30 1 8c93a0
 fill 294 801 1 19 8c93a0
 fill 323 801 1 19 8c93a0
 text 302 803 Small 8c93a0 false "F9"
-# pick row 21 lit
+# pick row 16 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
 symbol 48 24 aeb5c2 false "b"
@@ -1851,7 +1529,7 @@ fill 361 820 30 1 8c93a0
 fill 361 801 1 19 8c93a0
 fill 390 801 1 19 8c93a0
 text 369 803 Small 8c93a0 false "F9"
-# pick row 22 lit
+# pick row 17 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
 symbol 48 24 aeb5c2 false "b"
@@ -1945,7 +1623,7 @@ fill 361 820 30 1 8c93a0
 fill 361 801 1 19 8c93a0
 fill 390 801 1 19 8c93a0
 text 369 803 Small 8c93a0 false "F9"
-# pick row 23 lit
+# pick row 18 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
 symbol 48 24 aeb5c2 false "b"
@@ -2046,7 +1724,7 @@ fill 361 820 30 1 8c93a0
 fill 361 801 1 19 8c93a0
 fill 390 801 1 19 8c93a0
 text 369 803 Small 8c93a0 false "F9"
-# pick row 24 lit
+# pick row 19 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
 symbol 48 24 aeb5c2 false "b"
@@ -2153,7 +1831,7 @@ fill 361 820 30 1 8c93a0
 fill 361 801 1 19 8c93a0
 fill 390 801 1 19 8c93a0
 text 369 803 Small 8c93a0 false "F9"
-# pick row 25 lit
+# pick row 20 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
 symbol 48 24 aeb5c2 false "b"
@@ -2262,7 +1940,7 @@ fill 404 820 30 1 8c93a0
 fill 404 801 1 19 8c93a0
 fill 433 801 1 19 8c93a0
 text 412 803 Small 8c93a0 false "F9"
-# pick row 26 lit
+# pick row 21 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
 symbol 48 24 aeb5c2 false "b"
@@ -2369,7 +2047,7 @@ fill 404 820 30 1 aeb5c2
 fill 404 801 1 19 aeb5c2
 fill 433 801 1 19 aeb5c2
 text 412 803 Small d8dee9 false "F9"
-# pick row 27 lit
+# pick row 22 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
 symbol 48 24 aeb5c2 false "b"
@@ -4794,7 +4472,7 @@ text 448 581 Main 88c0d0 false "5"
 text 48 665 Small 88c0d0 true "facts and lists"
 text 48 701 Main d8dee9 false "computer name"
 text 248 705 Small 88c0d0 false "ada-desk"
-text 48 767 Small aeb5c2 false "21 más"
+text 48 767 Small aeb5c2 false "20 más"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
 fill 67 800 37 21 4c525e
@@ -4877,7 +4555,7 @@ text 448 581 Main 88c0d0 false "5"
 text 48 665 Small 88c0d0 true "facts and lists"
 text 48 701 Main d8dee9 false "computer name"
 text 248 705 Small 88c0d0 false "ada-desk"
-text 48 767 Small aeb5c2 false "21 más"
+text 48 767 Small aeb5c2 false "20 más"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
 fill 67 800 37 21 4c525e
@@ -4960,7 +4638,7 @@ text 448 581 Main 88c0d0 false "5"
 text 48 665 Small 88c0d0 true "facts and lists"
 text 48 701 Main d8dee9 false "computer name"
 text 248 705 Small 88c0d0 false "ada-desk"
-text 48 767 Small aeb5c2 false "21 más"
+text 48 767 Small aeb5c2 false "20 más"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
 fill 67 800 37 21 4c525e
@@ -5043,7 +4721,7 @@ text 448 581 Main 88c0d0 false "5"
 text 48 665 Small 88c0d0 true "facts and lists"
 text 48 701 Main d8dee9 false "computer name"
 text 248 705 Small 88c0d0 false "ada-desk"
-text 48 767 Small aeb5c2 false "21 más"
+text 48 767 Small aeb5c2 false "20 más"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
 fill 67 800 37 21 4c525e
@@ -5126,7 +4804,7 @@ text 448 581 Main 88c0d0 false "5"
 text 48 665 Small 88c0d0 true "facts and lists"
 text 48 701 Main d8dee9 false "computer name"
 text 248 705 Small 88c0d0 false "ada-desk"
-text 48 767 Small aeb5c2 false "21 más"
+text 48 767 Small aeb5c2 false "20 más"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
 fill 67 800 37 21 4c525e
@@ -5216,7 +4894,7 @@ text 448 581 Main 88c0d0 false "5"
 text 48 665 Small 88c0d0 true "facts and lists"
 text 48 701 Main d8dee9 false "computer name"
 text 248 705 Small 88c0d0 false "ada-desk"
-text 48 767 Small aeb5c2 false "21 más"
+text 48 767 Small aeb5c2 false "20 más"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
 fill 67 800 37 21 4c525e
@@ -5306,7 +4984,7 @@ text 448 581 Main 88c0d0 false "5"
 text 48 665 Small 88c0d0 true "facts and lists"
 text 48 701 Main d8dee9 false "computer name"
 text 248 705 Small 88c0d0 false "ada-desk"
-text 48 767 Small aeb5c2 false "21 más"
+text 48 767 Small aeb5c2 false "20 más"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
 fill 67 800 37 21 4c525e
@@ -5396,7 +5074,7 @@ text 448 581 Main 88c0d0 false "5"
 text 48 665 Small 88c0d0 true "facts and lists"
 text 48 701 Main d8dee9 false "computer name"
 text 248 705 Small 88c0d0 false "ada-desk"
-text 48 767 Small aeb5c2 false "21 más"
+text 48 767 Small aeb5c2 false "20 más"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
 fill 67 800 37 21 4c525e
@@ -5486,7 +5164,7 @@ text 448 581 Main 88c0d0 false "5"
 text 48 665 Small 88c0d0 true "facts and lists"
 text 48 701 Main d8dee9 false "computer name"
 text 248 705 Small 88c0d0 false "ada-desk"
-text 48 767 Small aeb5c2 false "21 más"
+text 48 767 Small aeb5c2 false "20 más"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
 fill 67 800 37 21 4c525e
@@ -5574,7 +5252,7 @@ fill 0 689 600 44 4c525e
 fill 0 689 3 44 88c0d0
 text 48 701 Main d8dee9 true "computer name"
 text 248 705 Small 88c0d0 false "ada-desk"
-text 48 767 Small aeb5c2 false "21 más"
+text 48 767 Small aeb5c2 false "20 más"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
 fill 67 800 37 21 4c525e
@@ -5618,35 +5296,40 @@ text 48 70 Small 88c0d0 false "inicio"
 text 90 70 Small aeb5c2 false " / "
 text 111 70 Small d8dee9 false "filas"
 fill 24 96 552 1 4c525e
-text 48 125 Small 88c0d0 true "switches"
-text 48 161 Main d8dee9 false "movimiento"
-text 248 161 Main 88c0d0 false "▰▰"
-text 278 161 Main 88c0d0 false "activado"
-text 48 205 Main d8dee9 false "bandeja"
-text 48 229 Main d8dee9 false "del sistema"
-text 248 205 Main 9ea5b2 false "▰"
-text 258 205 Main 9ea5b2 false "▱"
-text 278 205 Main aeb5c2 false "desactivado"
-text 48 289 Small 88c0d0 true "choices"
-text 48 325 Main d8dee9 false "mostrar"
-text 248 325 Main 88c0d0 false "del tema"
-sign 552 327 16 aeb5c2 opens
-text 48 369 Main d8dee9 false "categoría"
-text 248 369 Main 88c0d0 false "desarrollo"
+fill 499 110 65 21 4c525e
+fill 499 110 65 1 aeb5c2
+fill 499 130 65 1 aeb5c2
+fill 499 111 1 19 aeb5c2
+fill 563 111 1 19 aeb5c2
+text 507 113 Small d8dee9 false "Super+l"
+text 48 109 Main d8dee9 false "bloquear"
+text 48 169 Small 88c0d0 true "switches"
+text 48 205 Main d8dee9 false "movimiento"
+text 248 205 Main 88c0d0 false "▰▰"
+text 278 205 Main 88c0d0 false "activado"
+text 48 249 Main d8dee9 false "bandeja"
+text 48 273 Main d8dee9 false "del sistema"
+text 248 249 Main 9ea5b2 false "▰"
+text 258 249 Main 9ea5b2 false "▱"
+text 278 249 Main aeb5c2 false "desactivado"
+text 48 333 Small 88c0d0 true "choices"
+text 48 369 Main d8dee9 false "mostrar"
+text 248 369 Main 88c0d0 false "del tema"
 sign 552 371 16 aeb5c2 opens
-text 48 413 Main d8dee9 false "espacios"
-text 48 437 Main d8dee9 false "de trabajo"
-text 248 413 Main 88c0d0 false "▰▰▰▰▰▰▰▰▰▰▰▰▰▰"
-text 386 409 Lead 88c0d0 false "▰"
-text 398 413 Main 9ea5b2 false "▱▱▱"
-text 448 413 Main 88c0d0 false "5"
-text 48 497 Small 88c0d0 true "facts and lists"
-text 48 533 Main d8dee9 false "computer name"
-text 248 537 Small 88c0d0 false "ada-desk"
-text 48 577 Main d8dee9 false "velocidad"
-text 248 581 Small aeb5c2 false "1000 Mb/s"
-text 27 621 Main 88c0d0 false "✓"
-text 48 621 Main d8dee9 false "english"
+text 48 413 Main d8dee9 false "categoría"
+text 248 413 Main 88c0d0 false "desarrollo"
+sign 552 415 16 aeb5c2 opens
+text 48 457 Main d8dee9 false "espacios"
+text 48 481 Main d8dee9 false "de trabajo"
+text 248 457 Main 88c0d0 false "▰▰▰▰▰▰▰▰▰▰▰▰▰▰"
+text 386 453 Lead 88c0d0 false "▰"
+text 398 457 Main 9ea5b2 false "▱▱▱"
+text 448 457 Main 88c0d0 false "5"
+text 48 541 Small 88c0d0 true "facts and lists"
+text 48 577 Main d8dee9 false "computer name"
+text 248 581 Small 88c0d0 false "ada-desk"
+text 48 621 Main d8dee9 false "velocidad"
+text 248 625 Small aeb5c2 false "1000 Mb/s"
 fill 0 653 600 44 4c525e
 fill 0 653 3 44 88c0d0
 text 27 665 Main 88c0d0 false "●"
@@ -5696,44 +5379,43 @@ text 48 70 Small 88c0d0 false "inicio"
 text 90 70 Small aeb5c2 false " / "
 text 111 70 Small d8dee9 false "filas"
 fill 24 96 552 1 4c525e
-text 48 109 Main d8dee9 false "movimiento"
-text 248 109 Main 88c0d0 false "▰▰"
-text 278 109 Main 88c0d0 false "activado"
-text 48 153 Main d8dee9 false "bandeja"
-text 48 177 Main d8dee9 false "del sistema"
-text 248 153 Main 9ea5b2 false "▰"
-text 258 153 Main 9ea5b2 false "▱"
-text 278 153 Main aeb5c2 false "desactivado"
-text 48 237 Small 88c0d0 true "choices"
-text 48 273 Main d8dee9 false "mostrar"
-text 248 273 Main 88c0d0 false "del tema"
-sign 552 275 16 aeb5c2 opens
-text 48 317 Main d8dee9 false "categoría"
-text 248 317 Main 88c0d0 false "desarrollo"
-sign 552 319 16 aeb5c2 opens
-text 48 361 Main d8dee9 false "espacios"
-text 48 385 Main d8dee9 false "de trabajo"
-text 248 361 Main 88c0d0 false "▰▰▰▰▰▰▰▰▰▰▰▰▰▰"
-text 386 357 Lead 88c0d0 false "▰"
-text 398 361 Main 9ea5b2 false "▱▱▱"
-text 448 361 Main 88c0d0 false "5"
-text 48 445 Small 88c0d0 true "facts and lists"
-text 48 481 Main d8dee9 false "computer name"
-text 248 485 Small 88c0d0 false "ada-desk"
-text 48 525 Main d8dee9 false "velocidad"
-text 248 529 Small aeb5c2 false "1000 Mb/s"
-text 27 569 Main 88c0d0 false "✓"
-text 48 569 Main d8dee9 false "english"
-text 27 613 Main 88c0d0 false "●"
-text 48 613 Main d8dee9 false "home-5G"
-text 248 617 Small aeb5c2 false "conectado"
-fill 0 645 600 92 4c525e
-fill 0 645 3 92 88c0d0
-text 48 657 Main d8dee9 true "keep the screen on"
-text 48 681 Main d8dee9 true "while a video"
-text 48 705 Main d8dee9 true "plays full screen"
-text 248 657 Main 88c0d0 false "▰▰"
-text 278 657 Main 88c0d0 false "activado"
+text 48 109 Small 88c0d0 true "switches"
+text 48 145 Main d8dee9 false "movimiento"
+text 248 145 Main 88c0d0 false "▰▰"
+text 278 145 Main 88c0d0 false "activado"
+text 48 189 Main d8dee9 false "bandeja"
+text 48 213 Main d8dee9 false "del sistema"
+text 248 189 Main 9ea5b2 false "▰"
+text 258 189 Main 9ea5b2 false "▱"
+text 278 189 Main aeb5c2 false "desactivado"
+text 48 273 Small 88c0d0 true "choices"
+text 48 309 Main d8dee9 false "mostrar"
+text 248 309 Main 88c0d0 false "del tema"
+sign 552 311 16 aeb5c2 opens
+text 48 353 Main d8dee9 false "categoría"
+text 248 353 Main 88c0d0 false "desarrollo"
+sign 552 355 16 aeb5c2 opens
+text 48 397 Main d8dee9 false "espacios"
+text 48 421 Main d8dee9 false "de trabajo"
+text 248 397 Main 88c0d0 false "▰▰▰▰▰▰▰▰▰▰▰▰▰▰"
+text 386 393 Lead 88c0d0 false "▰"
+text 398 397 Main 9ea5b2 false "▱▱▱"
+text 448 397 Main 88c0d0 false "5"
+text 48 481 Small 88c0d0 true "facts and lists"
+text 48 517 Main d8dee9 false "computer name"
+text 248 521 Small 88c0d0 false "ada-desk"
+text 48 561 Main d8dee9 false "velocidad"
+text 248 565 Small aeb5c2 false "1000 Mb/s"
+text 27 605 Main 88c0d0 false "●"
+text 48 605 Main d8dee9 false "home-5G"
+text 248 609 Small aeb5c2 false "conectado"
+fill 0 637 600 92 4c525e
+fill 0 637 3 92 88c0d0
+text 48 649 Main d8dee9 true "keep the screen on"
+text 48 673 Main d8dee9 true "while a video"
+text 48 697 Main d8dee9 true "plays full screen"
+text 248 649 Main 88c0d0 false "▰▰"
+text 278 649 Main 88c0d0 false "activado"
 text 48 767 Small aeb5c2 false "17 más"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
@@ -5785,37 +5467,35 @@ text 48 70 Small 88c0d0 false "inicio"
 text 90 70 Small aeb5c2 false " / "
 text 111 70 Small d8dee9 false "filas"
 fill 24 96 552 1 4c525e
-text 48 109 Small 88c0d0 true "facts and lists"
-text 48 145 Main d8dee9 false "computer name"
-text 248 149 Small 88c0d0 false "ada-desk"
-text 48 189 Main d8dee9 false "velocidad"
-text 248 193 Small aeb5c2 false "1000 Mb/s"
-text 27 233 Main 88c0d0 false "✓"
-text 48 233 Main d8dee9 false "english"
-text 27 277 Main 88c0d0 false "●"
-text 48 277 Main d8dee9 false "home-5G"
-text 248 281 Small aeb5c2 false "conectado"
-text 48 321 Main d8dee9 false "keep the screen on"
-text 48 345 Main d8dee9 false "while a video"
-text 48 369 Main d8dee9 false "plays full screen"
-text 248 321 Main 88c0d0 false "▰▰"
-text 278 321 Main 88c0d0 false "activado"
-text 48 429 Small 88c0d0 true "a note"
-text 48 465 Main aeb5c2 false "no battery: this computer runs on its power"
-text 48 493 Main aeb5c2 false "supply"
-text 48 553 Small 88c0d0 true "ventanas"
-fill 464 590 100 21 4c525e
-fill 464 590 100 1 aeb5c2
-fill 464 610 100 1 aeb5c2
-fill 464 591 1 19 aeb5c2
-fill 563 591 1 19 aeb5c2
-text 472 593 Small d8dee9 false "Super+Return"
-text 48 589 Main d8dee9 false "abrir una terminal"
-text 48 649 Main d8dee9 false "velocidad"
-text 248 653 Small aeb5c2 false "1000 Mb/s"
-fill 0 681 600 44 4c525e
-fill 0 681 3 44 88c0d0
-text 48 693 Main d8dee9 true "terminal"
+text 48 125 Small 88c0d0 true "facts and lists"
+text 48 161 Main d8dee9 false "computer name"
+text 248 165 Small 88c0d0 false "ada-desk"
+text 48 205 Main d8dee9 false "velocidad"
+text 248 209 Small aeb5c2 false "1000 Mb/s"
+text 27 249 Main 88c0d0 false "●"
+text 48 249 Main d8dee9 false "home-5G"
+text 248 253 Small aeb5c2 false "conectado"
+text 48 293 Main d8dee9 false "keep the screen on"
+text 48 317 Main d8dee9 false "while a video"
+text 48 341 Main d8dee9 false "plays full screen"
+text 248 293 Main 88c0d0 false "▰▰"
+text 278 293 Main 88c0d0 false "activado"
+text 48 401 Small 88c0d0 true "a note"
+text 48 437 Main aeb5c2 false "no battery: this computer runs on its power"
+text 48 465 Main aeb5c2 false "supply"
+text 48 525 Small 88c0d0 true "ventanas"
+fill 464 562 100 21 4c525e
+fill 464 562 100 1 aeb5c2
+fill 464 582 100 1 aeb5c2
+fill 464 563 1 19 aeb5c2
+fill 563 563 1 19 aeb5c2
+text 472 565 Small d8dee9 false "Super+Return"
+text 48 561 Main d8dee9 false "abrir una terminal"
+text 48 621 Main d8dee9 false "velocidad"
+text 248 625 Small aeb5c2 false "1000 Mb/s"
+fill 0 653 600 44 4c525e
+fill 0 653 3 44 88c0d0
+text 48 665 Main d8dee9 true "terminal"
 text 48 767 Small aeb5c2 false "13 más"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
@@ -5860,8 +5540,8 @@ text 48 70 Small 88c0d0 false "inicio"
 text 90 70 Small aeb5c2 false " / "
 text 111 70 Small d8dee9 false "filas"
 fill 24 96 552 1 4c525e
-text 27 109 Main 88c0d0 false "✓"
-text 48 109 Main d8dee9 false "english"
+text 48 109 Main d8dee9 false "velocidad"
+text 248 113 Small aeb5c2 false "1000 Mb/s"
 text 27 153 Main 88c0d0 false "●"
 text 48 153 Main d8dee9 false "home-5G"
 text 248 157 Small aeb5c2 false "conectado"

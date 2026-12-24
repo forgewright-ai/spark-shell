@@ -20,7 +20,6 @@
     {"id": "sheet:text", "sign": "blank", "text": "computer name", "columns": ["ada-desk"], "group": "facts and lists", "row_kind": "text",
      "tool": {"name": "system_hostname", "arguments": {}, "ask": ["name"]}},
     {"id": "sheet:fact", "sign": "blank", "text": "speed", "columns": ["1000 Mb/s"], "group": "facts and lists", "row_kind": "fact"},
-    {"id": "sheet:use", "sign": "check", "text": "english", "tool": null, "group": "facts and lists", "row_kind": "fact"},
     {"id": "sheet:live", "sign": "dot", "text": "home-5G", "columns": ["connected"], "tool": {"name": "wifi_connect", "arguments": {"name": "home-5G"}}, "group": "facts and lists", "row_kind": "does"},
     {"id": "sheet:two", "sign": "blank", "text": "keep the screen on while a video plays full screen", "group": "facts and lists", "row_kind": "switch",
      "switch": {"on": true, "turn_on": {"name": "display_inhibit", "arguments": {"state": "on"}}, "turn_off": {"name": "display_inhibit", "arguments": {"state": "off"}}}},

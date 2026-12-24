@@ -15,13 +15,30 @@ fn each_pick_draws_its_control_at_the_stop() {
     sheet::controls_kept("en");
 }
 
-/// Every form a recorded page sends is on the sheet: a row of a new form fails here until the sheet shows it.
+/// The check row on a sub page of the theme's, an old form its page's own step takes off (cyan, 2026-12-24): the sheet
+/// no longer shows it.
+const LEFT_FOR_ITS_PAGE: [&str; 1] = ["theme:show:terminal default colors"];
+
+/// Every form a recorded page sends is on the sheet: a row of a new form fails here until the sheet shows it. A row a
+/// pick holds as one of its values (its "members") is drawn as that pick, never as a row of its own (rule B 7).
 #[test]
 fn every_form_on_a_recorded_page_is_on_the_sheet() {
     let on_sheet: std::collections::BTreeSet<String> = sheet::PAGES.iter().flat_map(|(_, rows)| sheet::signatures(rows)).map(|(s, _)| s).collect();
     let missing: Vec<String> = common::page_fixtures()
         .into_iter()
-        .flat_map(|(label, json)| sheet::signatures(&json).into_iter().map(move |(s, id)| (s, format!("{label}: {id}"))))
+        .flat_map(|(label, json)| {
+            let page: serde_json::Value = serde_json::from_str(&json).expect("a page's JSON");
+            let held: Vec<String> = page["rows"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .flat_map(|r| r["members"].as_array().into_iter().flatten().filter_map(|m| m.as_str().map(String::from)))
+                .collect();
+            sheet::signatures(&json)
+                .into_iter()
+                .filter(move |(_, id)| !held.contains(id) && !LEFT_FOR_ITS_PAGE.contains(&id.as_str()))
+                .map(move |(s, id)| (s, format!("{label}: {id}")))
+        })
         .filter(|(s, _)| !on_sheet.contains(s))
         .map(|(s, at)| format!("{s} ({at})"))
         .collect();
@@ -30,6 +47,23 @@ fn every_form_on_a_recorded_page_is_on_the_sheet() {
         "a recorded row's form is not on the sheet -- copy the row into tests/sheet:\n{}",
         missing.join("\n")
     );
+}
+
+/// The sheet is the reference (rules B 5, 7 and 8): no check row on any of its pages, the old forms of a pick's
+/// values (the screensaver's five, "english") taken off it.
+#[test]
+fn the_sheet_holds_no_check_row() {
+    for (label, rows) in sheet::PAGES {
+        let page: serde_json::Value = serde_json::from_str(rows).expect("a page's JSON");
+        let checks: Vec<&str> = page["rows"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|r| r["sign"] == "check")
+            .filter_map(|r| r["id"].as_str())
+            .collect();
+        assert!(checks.is_empty(), "{label}: {checks:?}");
+    }
 }
 
 /// The sheet's pages as pictures for people to look at (SHEET_PICTURES=DIR, one PNG a page, named for the language
