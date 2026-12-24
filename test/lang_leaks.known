@@ -9,7 +9,6 @@ component/bar/src/sway.rs	sway refused the events
 component/dialog/src/files/mod.rs	deleted for good
 component/winpad/src/app.rs	sway does not answer
 component/winpad/src/main.rs	runs only on Linux, under sway
-component/winpad/src/main.rs	yes
 component/winpad/src/sway.rs	sway refused the events
 lib/archive_job.py	the jobs folder is not ours
 lib/home.py	a file to view is a whole path with no control character, 4096 bytes at most
@@ -33,7 +32,6 @@ src/art.sh	sway shows no screen on
 src/art.sh	the screens are the desktop's: run it inside it
 src/art.sh	variant takes dark or light
 src/art.sh	variant takes one word: dark or light
-src/bar.sh	$1 is not a bar command: on, off, top, bottom, size, labels, motion, tray, workspaces, pin, unpin, hide, show, gauge, move, settings, keys, status, volume, panel, or words for what you want
 src/bar.sh	$1 takes on or off
 src/bar.sh	light takes up or down
 src/bar.sh	no desktop here (spark-shell on desktop)
