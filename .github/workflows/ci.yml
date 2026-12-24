@@ -205,6 +205,10 @@ jobs:
               echo "non-ASCII in $f"; exit 1; fi; done
       - name: the catalogs hold (every message in each lang/*.po, placeholders and plural forms)
         run: python3 -I test/lang_test.py
+      - name: a new or changed message keeps the voice rule (test/voice.known holds the ones that wait for their rewrite)
+        run: |
+          python3 -I test/voice_check_test.py
+          python3 -I test/voice_check.py
       - name: no new English reaches a person (test/lang_leaks.known holds the ones not translated yet)
         run: python3 -I test/lang_leaks.py --source --quiet --known test/lang_leaks.known
       - name: no hex color in a template (the look is the 16 slots)

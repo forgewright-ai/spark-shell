@@ -20,11 +20,15 @@ pub const WEEKDAYS: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Th
 
 /// A date in the person's language: FMT is a message, %A the weekday, %d the day, %B the month and %Y the year.
 pub fn date_said(fmt: &str, weekday: usize, day: u32, month: usize, year: i32) -> String {
-    spark_theme::lang::tr(fmt)
-        .replace("%A", &weekday_name(weekday))
-        .replace("%d", &day.to_string())
-        .replace("%B", &self::month(month))
-        .replace("%Y", &year.to_string())
+    spark_theme::lang::fill_named(
+        &spark_theme::lang::tr(fmt),
+        &[
+            ('A', &weekday_name(weekday)),
+            ('d', &day.to_string()),
+            ('B', &self::month(month)),
+            ('Y', &year.to_string()),
+        ],
+    )
 }
 /// A short month name, 0 for January: the catalog holds the twelve as one message, English the key.
 pub fn month_short(i: usize) -> String {

@@ -202,7 +202,7 @@ voice_cmd() {   # voice_cmd [press|release|toggle|off|status|--listen hold|now]
 # the install
 voice_fetch() {   # voice_fetch WHAT URL SHA256 FILE [BYTES] -- the archive at FILE, its sha256 checked; a todo row and false otherwise. It says so as it starts
     fetching voice "the $1" "${5:-}"
-    curl -fsSL --proto '=https,file' --proto-redir '=https' -o "$4" --connect-timeout 30 --speed-limit 1024 --speed-time 60 "$2" 2>/dev/null || { rm -f "$4"; row todo voice "could not fetch the $1 -- spark-shell on desktop again"; return 1; }
+    fetch_to "$2" "$4" || { row todo voice "could not fetch the $1 -- spark-shell on desktop again"; return 1; }
     [ "$(sha256_of "$4")" = "$3" ] || { rm -f "$4"; row todo voice "the $1 fetched is not the one spark-shell pins: not installed"; return 1; }
 }
 voice_unpack() {   # voice_unpack ARCHIVE DIR MEMBER... -- the named files of a tar.bz2 into DIR, flat; false when one is missing

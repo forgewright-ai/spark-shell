@@ -606,7 +606,7 @@ desktop_live_cmd() {   # -> one compositor command; not the wallpaper
     wm_session && wm_here || return 0
     _c="client.focused #$PANEL_BG #$PANEL_BG #$PANEL_FG #$PANEL_BG #$PANEL_BG; client.focused_inactive #$PANEL_LOW #$PANEL_LOW #$HEX_MUTED #$PANEL_LOW #$PANEL_LOW"   # every band neutral, the focus a step lighter with the brighter title; the indicator the frame's own color
     _c="$_c; client.unfocused #$PANEL_LOW #$PANEL_LOW #$HEX_MUTED #$PANEL_LOW #$PANEL_LOW; client.urgent #$HEX_ANSI_1 #$HEX_ANSI_1 #$PANEL_INK_URGENT #$HEX_ANSI_1 #$HEX_ANSI_1"
-    _c="$_c; font pango:$(text_line_font "$(font_spec)"); $(pointer_fresh)seat * xcursor_theme $POINTER_NAME $POINTER_SIZE; gaps inner all set $GAPS_INNER; gaps outer all set $GAPS_OUTER; [tiling] border $BORDER"
+    _c="$_c; font pango:$(text_line_font "$(font_spec)"); $(pointer_fresh)seat * xcursor_theme $POINTER_NAME $POINTER_SIZE; gaps inner all set $GAPS_INNER; gaps outer all set $GAPS_OUTER; [tiling] border $BORDER$([ -n "${LOOK_PREVIEW:-}" ] || wm_titles_again)"   # a preview never changes the font, and the plain formats would stand over the pad's own titles: only an apply sends the pad SIGHUP, after sway took these
     _b=$(wm_bar_id)
     [ -z "$_b" ] || _c="$_c; bar $_b mode $(bar_mode); bar $_b font pango:$(bar_line_font "$(font_spec)"); bar $_b colors background #$HEX_BG$BAR_ALPHA; bar $_b colors statusline #$HEX_FG; bar $_b colors separator #$HEX_MUTED; bar $_b colors focused_workspace #$HEX_ACCENT #$HEX_ACCENT #$PANEL_INK; bar $_b colors active_workspace #$HEX_MUTED #$HEX_MUTED #$HEX_BG; bar $_b colors inactive_workspace #$HEX_BG$BAR_ALPHA #$HEX_BG$BAR_ALPHA #$HEX_MUTED; bar $_b colors urgent_workspace #$HEX_ANSI_1 #$HEX_ANSI_1 #$PANEL_INK_URGENT; bar $_b colors binding_mode #$HEX_ACCENT #$HEX_ACCENT #$PANEL_INK"
     printf '%s' "$_c"
@@ -641,9 +641,10 @@ look_burst() {   # one frame: all made ready, then sent while the wallpaper draw
     if [ -n "$WALL_COVER" ]; then sleep 0.09   # the new picture draws meanwhile
     elif [ -n "$_wn" ]; then _sc="$_sc; output * bg $WALL_BG"; fi   # no cover: sway's own way, black frame
     _sw=''
-    if [ -n "$_sc" ]; then wm_send "$_sc" >/dev/null 2>&1 & _sw=$!; bar_redraw; fi
+    if [ -n "$_sc" ]; then look_send "$_sc" >/dev/null 2>&1 & _sw=$!; bar_redraw; fi
     look_terms send
-    [ -z "$_sw" ] || wait "$_sw" 2>/dev/null || :   # the cover's background process is a child too
+    _sws=0; [ -z "$_sw" ] || wait "$_sw" 2>/dev/null || _sws=$?   # the cover's background process is a child too
+    [ "$_sws" != 3 ] || write_failed desktop "$(tl '%s does not answer' sway)"   # the files are written, the desktop never got them
     [ -z "$_sc" ] || pointer_seen
     wall_uncover "$WALL_BG"
     [ -n "${LOOK_PREVIEW:-}" ] || ! desktop_wanted || motion_follow   # a preview leaves the motion alone

@@ -50,7 +50,8 @@ appearance_gallery_entries() {   # the colors and the index go by file: a thousa
 # stands once, under the first collection that holds it. Looking changes nothing.
 APPEARANCE_CURATION='
 def tr: ($T[0][.] // .);
-def trf($a): tr | sub("%s"; $a);
+def fill($a): reduce (split("%%")[] | split("%d") | join("%s") | split("%s")) as $p ({o: "", i: 0, n: 0}; (if .n > 0 then .o += "%" else . end) | .o += $p[0] | reduce $p[1:][] as $q (.; .o += (($a[.i] // "%s") | tostring) + $q | .i += 1) | .n += 1) | .o;
+def trf($a): tr | fill([$a]);
 .rows as $all |
 def onview($name): (($c[0].dispositions // {})[$name].status // "exhibited") == "exhibited";
 def works($names): [$names[] as $name | $all[] | select(._label == $name)];
@@ -86,7 +87,7 @@ appearance_gallery() {
         | ([$all[] | select(._kind == "local") | ._room] | unique) as $locals
         | [$locals[] as $slug | [$all[] | select(._kind == "local" and ._room == $slug)] | under($slug | gsub("-"; " "))] as $custom
         | {title: "the gallery",
-           state: (("%s works in %s sections" | tr | sub("%s"; ([$sections[].n] | add // 0 | tostring)) | sub("%s"; ($sections | length | tostring)))
+           state: (("%s works in %s sections" | tr | fill([([$sections[].n] | add // 0), ($sections | length)]))
                    + (if ($shows | length) > 0 then ", " + ((if ($shows | length) == 1 then "%s exhibition" else "%s exhibitions" end) | trf($shows | length | tostring)) else "" end)),
            rows: ([$online] + ($shows | add // []) + ([$sections[].rows] | add // []) + ($keeps | add // []) + ($custom | add // []) + ($saved | under("saved themes"))
                   | reduce .[] as $r ({seen: {}, out: []}; if .seen[$r.id] then . else .seen[$r.id] = true | .out += [$r] end) | .out),

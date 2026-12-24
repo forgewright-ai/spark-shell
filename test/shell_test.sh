@@ -907,17 +907,21 @@ printf '%s\n' "$out" | grep -q '^Nothing to do$' && ok "on: a prompt skip still 
 mv "$H/starship.aside" "$H/.local/bin/starship"
 out=$(sh "$SH" on terminal --dry-run)
 printf '%s\n' "$out" | grep -q '^ok     prompt       starship 0.0-stub draws the prompt$' && ok "on: the prompt row names the starship it found" || bad "prompt ok" "$out"
-! grep -q 'STARSHIP_VERSION' "$SRC" && [ "$(grep -c 'curl -' "$SRC")" = 11 ] && grep -q '^    curl -fsIL --proto .=https,file. --proto-redir .=https. -o /dev/null "$DIALOG_URL/$1/spark-dialog.cdx.json"' "$SRC" && grep -q '^    curl -fsSL --proto .=https,file. --proto-redir .=https. -o "$_df" "$DIALOG_URL/$_rt/spark-dialog-$_dt"' "$SRC" \
-    && grep -q '^    curl -fsSL --proto .=https,file. --proto-redir .=https. -o "$_plf" "$DIALOG_URL/$_plr/spark-wallpaper-$_plt"' "$SRC" \
-    && grep -q '^    curl -fsSL --proto .=https,file. --proto-redir .=https. -o "$_pdf" "$DIALOG_URL/$_pdr/spark-winpad-$_pdt"' "$SRC" \
-    && grep -q '^    curl -fsSL --proto .=https,file. --proto-redir .=https. -o "$_sbf" "$DIALOG_URL/$_sbr/spark-bar-$_sbt"' "$SRC" \
-    && grep -q '^    curl -fsSL --proto .=https,file. --proto-redir .=https. -o "$_mgf" "$DIALOG_URL/$_mgr/spark-guard-$_mgt"' "$SRC" \
+# each download is fetch_to's (v0.236.1), the file named, and the next line checks its sha256 against the pin
+_dlok() { awk -v f="$1" -v c="$2" 'hit { if (index($0, c) == 1) found++; hit = 0 } index($0, f) == 1 { hit = 1 } END { exit found != 1 }' "$SRC"; }   # _dlok FETCH CHECK -- one line that starts with FETCH, the next with CHECK
+! grep -q 'STARSHIP_VERSION' "$SRC" && [ "$(grep -c 'curl -' "$SRC")" = 5 ] && grep -q '^    curl -fsIL --proto .=https,file. --proto-redir .=https. -o /dev/null "$DIALOG_URL/$1/spark-dialog.cdx.json"' "$SRC" \
+    && grep -qxF "    curl -fsSL --proto '=https,file' --proto-redir '=https' --connect-timeout 30 --speed-limit 1024 --speed-time 60 --retry 2 -o \"\$2\" \"\$1\" 2>/dev/null || { rm -f \"\$2\"; return 1; }" "$SRC" \
+    && _dlok '    fetch_to "$DIALOG_URL/$_rt/spark-dialog-$_dt" "$_df" ' '    [ "$(sha256_of "$_df")" = "$_dw" ] ||' \
+    && _dlok '    fetch_to "$DIALOG_URL/$_plr/spark-wallpaper-$_plt" "$_plf" ' '    [ "$(sha256_of "$_plf")" = "$_plw" ] ||' \
+    && _dlok '    fetch_to "$DIALOG_URL/$_pdr/spark-winpad-$_pdt" "$_pdf" ' '    [ "$(sha256_of "$_pdf")" = "$_pdw" ] ||' \
+    && _dlok '    fetch_to "$DIALOG_URL/$_sbr/spark-bar-$_sbt" "$_sbf" ' '    [ "$(sha256_of "$_sbf")" = "$_sbw" ] ||' \
+    && _dlok '    fetch_to "$DIALOG_URL/$_mgr/spark-guard-$_mgt" "$_mgf" ' '    [ "$(sha256_of "$_mgf")" = "$_mgw" ] ||' \
     && grep -q '^    if ! curl -fsSL --proto .=https,file. --proto-redir .=https. --connect-timeout 30 -o "$_nz" "$NEON_URL"' "$SRC" && grep -q '^NEON_SHA256=[0-9a-f]\{64\} ' "$SRC" \
     && grep -q '^        if ! curl -fsSL --proto .=https,file. --proto-redir .=https. --connect-timeout 30 -o "$_nz" "$NEON_URL"' "$SRC" \
-    && grep -q '^    curl -fsSL --proto .=https,file. --proto-redir .=https. -o "$SEMANTIC_MODEL.new" --connect-timeout 30 --speed-limit 1024 --speed-time 60 "$SEMANTIC_URL"' "$SRC" && grep -q '^SEMANTIC_SHA256=[0-9a-f]\{64\}$' "$SRC" \
+    && _dlok '    fetch_to "$SEMANTIC_URL" "$SEMANTIC_MODEL.new" ' '    [ "$(sha256_of "$SEMANTIC_MODEL.new")" = "$SEMANTIC_SHA256" ] ||' && grep -q '^SEMANTIC_SHA256=[0-9a-f]\{64\}$' "$SRC" \
     && grep -q 'curl --unix-socket "$SEMANTIC_SOCK" -sf -m 2 -o /dev/null http://localhost/health' "$SRC" \
-    && grep -q '^    curl -fsSL --proto .=https,file. --proto-redir .=https. -o "$4" --connect-timeout 30 --speed-limit 1024 --speed-time 60 "$2"' "$SRC" \
-    && ok "spark-shell: four downloads, the release files of the dialog, of spark-wallpaper (#187), of spark-winpad (v0.133), of spark-bar (v0.147) and of spark-guard (v0.200), the font's (fetched by the faces row too, when the font row did not, #247) and the semantic search's model (v0.130), each checked against the sha256 pinned for it; one look that keeps nothing, whether a release is up; and one at the semantic search's own socket; no pinned version of anything else" || bad "a download survives" "$(grep -n 'STARSHIP_VERSION\|curl ' "$SH")"
+    && _dlok '    fetch_to "$2" "$4" ' '    [ "$(sha256_of "$4")" = "$3" ] ||' \
+    && ok "spark-shell: four downloads, the release files of the dialog, of spark-wallpaper (#187), of spark-winpad (v0.133), of spark-bar (v0.147) and of spark-guard (v0.200), the font's (fetched by the faces row too, when the font row did not, #247) and the semantic search's model (v0.130), each checked against the sha256 pinned for it; one look that keeps nothing, whether a release is up; and one at the semantic search's own socket; no pinned version of anything else" || bad "a download survives" "$(grep -n 'STARSHIP_VERSION\|curl \|fetch_to ' "$SRC")"
 # the release keeps the two names an install asks for before it moves: the SBOM (from v0.152.1) and the dialog's musl name
 # (through v0.151); without either, an install on that side says "not published yet" for good (v0.152 did, to every one)
 _rl=$(grep -m1 'run: gh release create' "$REPO/.github/workflows/release.yml")
@@ -1308,7 +1312,7 @@ if command -v mawk >/dev/null 2>&1 && command -v localedef >/dev/null 2>&1; then
     rm -f "$H/comma/asked"; comma LC_ALL 'SND=wpctl; snd_set out 125; snd_set out 40' >/dev/null || :
     _cm=$(cat "$H/comma/asked" 2>/dev/null); [ "$_cm" = 'set-volume -l 1.25 @DEFAULT_AUDIO_SINK@ 125%
 set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 40%' ] && ok "comma locale: wpctl is told its limit with a point" || bad "comma locale: set-volume" "$_cm"
-    _cm=$(comma LC_ALL 'ALPHA=0.9; config_is() { return 1; }; config_set() { echo "$1=$2" >&2; }; look_apply() { :; }; alpha_step 20; alpha_step more; alpha_step 0')
+    _cm=$(comma LC_ALL 'ALPHA=0.9; config_is() { return 1; }; own_keep() { echo "$2=$3" >&2; }; look_apply() { :; }; alpha_step 20; alpha_step more; alpha_step 0')
     [ "$(printf '%s\n' "$_cm" | grep '^ALPHA=' | tr '\n' ' ')" = 'ALPHA=0.8 ALPHA=0.7 ALPHA=1.0 ' ] && printf '%s\n' "$_cm" | grep -q 'transparency at 20%' && ok "comma locale: the transparency is kept with a point" || bad "comma locale: alpha" "$_cm"
     _cm=$(comma LC_ALL 'alpha_hex 0.85; echo; term_osc_bg 0.85 101010; echo; transparency_of 0.85')
     [ "$_cm" = 'd9
@@ -1724,7 +1728,7 @@ EOF
     grep -q "; seat \* xcursor_theme spark-white $((sz + 1)); seat \* xcursor_theme spark-white $sz; " "$cmds" && [ "$(cat "$seen" 2>&1)" = "$(cat "$pd/spark-white/version")" ] \
         && ok "on: a drawing sway has not loaded reaches it, the pointer one pixel up, then back, its version kept (#48)" || bad "pointer fresh" "sz=$sz $(cat "$cmds" "$seen" 2>&1)"
     grep -q '^client.focused #0f0f0f #0f0f0f #aaaaaa #0f0f0f #0f0f0f; ' "$cmds" && ok "on: a running sway takes the focused band, its frame and its indicator, one neutral shade on every side, with no reload (#49, v0.150, v0.190)" || bad "live drop area" "$(cut -c1-160 "$cmds")"
-    grep -q '; gaps inner all set 8; gaps outer all set 8; \[tiling\] border normal 1$' "$cmds" && ok "on: a running sway takes the gaps of 8 and the title band on the open workspaces at once, with no reload (#265)" || bad "live gaps" "$(cut -c1-400 "$cmds")"
+    grep -q '; gaps inner all set 8; gaps outer all set 8; \[tiling\] border normal 1\(; \[[^]]*\] title_format "[^"]*"\)*$' "$cmds" && ok "on: a running sway takes the gaps of 8 and the title band on the open workspaces at once, with no reload, then only the title formats that draw the titles again (#265, v0.236.1)" || bad "live gaps" "$(cut -c1-400 "$cmds")"
     : > "$cmds"; SWAYSOCK=/nonexistent sh "$SH" on terminal --yes >/dev/null
     grep -q "; seat \* xcursor_theme spark-white $sz; " "$cmds" && ! grep -q "xcursor_theme spark-white $((sz + 1))" "$cmds" && ok "on: a drawing sway loaded goes once, the size alone after" || bad "pointer fresh again" "$(cat "$cmds")"
     printf 'DESKTOP=sway\nDESKTOP_BAR=no\nPOINTER=Adwaita 32\n' > "$HOME/.config/spark-shell/config"; rm -f "$seen"; : > "$cmds"
@@ -1857,7 +1861,7 @@ z.close()' "$fz/monaspace.zip"
             && [ ! -e "$fonts/monaspace-xenon/MonaspaceXenon-Light.otf" ] && [ "$(find "$fonts" -name 'Other*' | wc -l | tr -d ' ')" = 0 ] && grep -qxF "fc-cache -f $fonts/monaspace-radon" "$H/fc.log" \
             && ok "faces: on puts Monaspace Argon, Xenon, Radon and Krypton beside Neon, the four styles each, from the zip the font row checked" || bad "faces: install" "$out $(ls -R "$fonts" 2>&1 | head -20)"
         out=$(sh "$FX" theme face xenon 2>&1); st=0; again=$(sh "$FX" theme face xenon 2>&1) || st=$?
-        [ "$out" = "text in xenon $(printf '\302\267') new windows and the bar take it" ] && grep -qx 'FONT=Monaspace Xenon:size=11' "$cfg" \
+        [ "$out" = "text in xenon $(printf '\302\267') open terminals show it once reopened" ] && grep -qx 'FONT=Monaspace Xenon:size=11' "$cfg" \
             && grep -qx 'font=Monaspace Xenon:size=11,DejaVu Sans Mono:size=11' "$HOME/.config/foot/foot.ini" && grep -q '^    font pango:Monaspace Xenon 11$' "$HOME/.config/sway/config" \
             && [ "$st" = 1 ] && [ "$again" = 'the text is in xenon already' ] \
             && ok "theme face xenon (#247): the face swapped, its size kept, foot and the bar in it; the face in use again refused" || bad "theme face" "$out | $st $again | $(grep -n 'font' "$HOME/.config/foot/foot.ini" "$cfg")"
@@ -3177,7 +3181,7 @@ out=$(L theme test)
 ! printf '%s\n' "$out" | grep -q '^Repainted' && ok "theme test: with no terminal to paint, no line" || bad "repaint nothing" "$out"
 # on the desktop: a pty under foot (however deep) gets the five slots and the windows' transparency as foot's [NN];
 # the dialog's own pty its surface, opaque; any other pty of yours the sixteen alone (#33, #34). ps says whose each is
-printf 'DESKTOP=sway\nTHEME=test\nALPHA=0.75\n' > "$HOME/.config/spark-shell/config"
+printf 'DESKTOP=sway\nTHEME=test\nALPHA=0.75\nTHEME_OWN=ALPHA\n' > "$HOME/.config/spark-shell/config"   # the 0.75 the person's (v0.236.1): a theme that names none gives the default
 : > "$H/pts/4"; : > "$H/pts/5"; : > "$H/pts/6"
 printf '#!/bin/sh\nprintf "%%s\\n" "  100     1 ?        foot" "  101   100 pts/4    sh" "  102   101 pts/4    bash" "  200     1 ?        foot" "  201   200 pts/5    sh" "  202   201 pts/5    spark-dialog" "  300     1 ?        sshd" "  301   300 pts/6    bash"\n' > "$H/lx/ps"
 chmod +x "$H/lx/ps"
@@ -5438,6 +5442,16 @@ _pi=0; while [ "$_pi" -lt 20 ] && ! grep -qx 'WINPAD_BAND=off' "$HOME/winpad.env
 [ "$rc" = 0 ] && [ "$out" = "pad band off $dot no band, its grip and its icons alone" ] && grep -qx 'WINPAD_BAND=off' "$cfg" && [ "$(grep -c '' "$HOME/pad.log")" = 2 ] && grep -qx 'WINPAD_BAND=off' "$HOME/winpad.env" && grep -qE '^WINPAD_BAND_HEX=[0-9a-f]{6}$' "$HOME/winpad.env" \
     && ok "desktop pad band off: a running pad starts again without its band, its color still handed apart (#266)" || bad "pad band again pad" "rc=$rc $out $(cat "$HOME/pad.log" "$HOME/winpad.env" 2>&1)"
 pad_down
+# a font change draws every open title again (v0.236.1): sway draws a title anew only when its text changes, so each format
+# the config gives windows is set with a space after it, then as it is; a title that never changes takes the new font too
+mkdir -p "$H/titles/.config/sway"; printf '%s\n' 'for_window [shell=".*"] title_format "x  %title"' 'title_align left' 'for_window [app_id="^(foot)$"] title_format "y  %title"' > "$H/titles/.config/sway/config"
+_ta=$(HOME=$H/titles sh -c 'for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null; wm_titles_again' sh "$REPO" 2>&1) || :
+[ "$_ta" = '; [shell=".*"] title_format "x  %title "; [shell=".*"] title_format "x  %title"; [app_id="^(foot)$"] title_format "y  %title "; [app_id="^(foot)$"] title_format "y  %title"' ] \
+    && ok "a font change sets each window format the config gives with a space, then as it is, so every open title is drawn again in the new font (v0.236.1)" || bad "titles again" "$_ta"
+# a preview never changes the font, and only an apply sends the pad SIGHUP that brings its own titles back: a preview's command holds no title format
+_tl=$(HOME=$H/titles sh -c 'for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null; wm_session() { :; }; wm_here() { :; }; wm_bar_id() { :; }; pointer_fresh() { :; }; desktop_live_cmd; echo; LOOK_PREVIEW=1 desktop_live_cmd' sh "$REPO" 2>&1) || :
+[ "$(printf '%s\n' "$_tl" | sed -n 1p | grep -o 'title_format' | wc -l | tr -d ' ')" = 4 ] && [ "$(printf '%s\n' "$_tl" | sed -n 2p | grep -c 'title_format')" = 0 ] && printf '%s\n' "$_tl" | sed -n 2p | grep -q 'font pango:' \
+    && ok "a theme preview sends sway no title format, so the pad's own titles stay; an apply sends them (v0.236.1)" || bad "preview titles" "$_tl"
 # a terminal older than the login names a sway that is gone: the running pad ends only where one sway of yours answers, which starts the next
 if [ -n "$py3" ] && [ "$(uname -s)" != Darwin ]; then
     mkdir -p "$H/gone"
@@ -5460,6 +5474,23 @@ GONE_STUB
     rm -f "$_gs.3.sock"; gone
     [ "$rc" = 0 ] && ! kill -0 "$_gp" 2>/dev/null && [ "$(cat "$HOME/gone.log")" = "$_gs.2.sock -- exec $REPO/spark-shell desktop pad start" ] && ok "desktop pad again: the one sway that answers starts the pad again, in the session's own environment" || bad "pad again gone" "rc=$rc $out $(cat "$HOME/gone.log" 2>&1)"
     rm -f "$_gs.2.sock" "$H/run/spark-shell-winpad.again"; pad_down
+    # a look change where SWAYSOCK names a sway that is gone (v0.236.1): the one sway that answers takes it; with none, the receipt says so
+    mkdir -p "$H/gonelook"; cat > "$H/gonelook/swaymsg" <<'GONE_LOOK'
+#!/bin/sh
+case "$*" in
+    '-t get_version') [ ! -S "${SWAYSOCK:-/nonexistent}" ] || echo '{}' ;;
+    *) [ -S "${SWAYSOCK:-/nonexistent}" ] || exit 1; echo "$SWAYSOCK $*" >> "$HOME/gonelook.log" ;;
+esac
+GONE_LOOK
+    chmod +x "$H/gonelook/swaymsg"; cp "$cfg" "$H/cfg.glook"; printf 'DESKTOP=sway\nTHEME=nord\n' > "$cfg"
+    glook() { rm -f "$HOME/gonelook.log"; rc=0; out=$(XDG_RUNTIME_DIR=$H/run SWAYSOCK=$_gs.1.sock PATH="$H/gonelook:$H/win:$H/lx:$PATH" sh "$SH" theme transparency "$1" 2>&1) || rc=$?; }
+    sock_at "$_gs.2.sock"; glook 20
+    [ "$rc" = 0 ] && grep -qF "$_gs.2.sock -- " "$HOME/gonelook.log" && grep -qF 'font pango:' "$HOME/gonelook.log" \
+        && ok "a look change where SWAYSOCK names a sway that is gone: the one sway that answers takes it (v0.236.1)" || bad "look to the sway that runs" "rc=$rc $out $(cat "$HOME/gonelook.log" 2>&1)"
+    rm -f "$_gs.2.sock"; glook 30
+    [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -q 'sway does not answer' && [ ! -e "$HOME/gonelook.log" ] \
+        && ok "a look change that no sway takes: the receipt says sway does not answer, and the change is not said done (v0.236.1)" || bad "look no sway" "rc=$rc $out"
+    cp "$H/cfg.glook" "$cfg"
 fi
 # on the bar the pad shows neither its band nor a view: the receipt says they are kept
 printf 'WINPAD_PLACE=bar\n' >> "$cfg"; mkdir -p "$H/barhere"; printf '#!/bin/sh\n' > "$H/barhere/spark-bar"; chmod +x "$H/barhere/spark-bar"
@@ -10618,6 +10649,39 @@ sh -c 'for m in "$1"/src/*.sh; do . "$m"; done; config_load; config_show_renames
 grep -qx 'PAD_SHOW=names' "$_ocf" && grep -q '^THEME_OWN=.*PAD_SHOW' "$_ocf" || _sw="$_sw [on, no line: $(cat "$_ocf")]"
 [ -z "$_sw" ] && ok "the pad's old view is the person's (red, #201): a theme with PAD_SHOW=icons leaves WINPAD_VIEW=titles in names before spark-shell on, and after it, with a THEME_OWN line and without one, PAD_SHOW on THEME_OWN" || bad "pad show kept from a theme" "$_sw"
 rm -rf "$_oth"
+# every theme a whole look (v0.236.1): what a theme does not name takes spark-shell's default, never the last theme's; what
+# the person picked (THEME_OWN) stays through any theme, and "theme" gives it back. The face is checked off a Mac (Terminal.app's there)
+_wvt=$HOME/.config/spark-shell/themes/wholelook; mkdir -p "$_wvt"; cp "$REPO/gallery/theme/nord.env" "$_wvt/palette.env"
+printf 'FORMAT=2\nPALETTE=nord\nFACE=radon\nGLYPH_FAMILY=banner\nALPHA=0.8\nBAR_SHOW=names\nHOME_SHOW=names\nPAD_SHOW=names\n' > "$_wvt/look.env"
+_wvf() { sed -n "s/^$1=//p" "$_ocf"; }   # _wvf KEY -> its value in the config
+_wvl() { printf '%s/%s/%s/%s/%s' "$(_wvf GLYPH_FAMILY)" "$(_wvf ALPHA)" "$(_wvf BAR_SHOW)" "$(_wvf HOME_SHOW)" "$(_wvf PAD_SHOW)"; }   # -> the look's values a theme sets
+_wvd=''; [ "$(uname -s)" = Darwin ] || _wvd=1
+printf 'DESKTOP=sway\nTHEME=nord\nTHEME_OWN=\nFONT=Monaspace Neon:size=11\n' > "$_ocf"   # the size the case's own: the suite's FONT is size 12
+sh "$SH" theme the-sounding-gate >/dev/null 2>&1 || :; _wv1="$(_wvf FONT) $(_wvf ALPHA)"
+sh "$SH" theme gruvbox-dark >/dev/null 2>&1 || :; _wv2="$(_wvf FONT) $(_wvf ALPHA)"
+{ [ -n "$_wvd" ] || { _wv1=${_wv1##* }; _wv2=${_wv2##* }; }; } && [ "$_wv1" = "${_wvd:+Monaspace Radon:size=11 }0.90" ] && [ "$_wv2" = "${_wvd:+Monaspace Neon:size=11 }0.95" ] \
+    && ok "theme gruvbox-dark after The Sounding Gate (the owner's v0.236 report): its font and transparency are spark-shell's defaults, neon and 0.95, not radon and 0.90" || bad "font after a colors-only theme" "$_wv1 | $_wv2 | $(cat "$_ocf")"
+sh "$SH" theme wholelook >/dev/null 2>&1 || :; _wv3="$(_wvl) $(_wvf FONT)"
+sh "$SH" theme gruvbox-dark >/dev/null 2>&1 || :; _wv4="$(_wvl) $(_wvf FONT)"
+[ "${_wv3%% *}" = banner/0.8/names/names/names ] && [ "${_wv4%% *}" = stone/0.95/icons/icons/icons ] && { [ -z "$_wvd" ] || { [ "${_wv3#* }" = 'Monaspace Radon:size=11' ] && [ "${_wv4#* }" = 'Monaspace Neon:size=11' ]; }; } \
+    && ok "a colors-only theme after a theme that names them all: the icon set, the transparency, the bar's, the pad's and home's show and the font take spark-shell's defaults (stone, 0.95, icons, neon)" || bad "defaults after a colors-only theme" "$_wv3 | $_wv4"
+sh "$SH" theme wholelook >/dev/null 2>&1 || :; sh "$SH" theme core-dracula >/dev/null 2>&1 || :; _wv5="$(_wvl) $(_wvf FONT)"
+[ "${_wv5%% *}" = stone/0.95/icons/icons/icons ] && { [ -z "$_wvd" ] || [ "${_wv5#* }" = 'Monaspace Neon:size=11' ]; } \
+    && ok "a bundled theme that names no font (core-dracula) after one that does: spark-shell's defaults, neon and stone, not the last theme's" || bad "defaults after core-dracula" "$_wv5"
+sh "$SH" theme wholelook >/dev/null 2>&1 || :
+[ -z "$_wvd" ] || sh "$SH" theme face argon >/dev/null 2>&1 || :
+sh "$SH" theme family star >/dev/null 2>&1 || :; sh "$SH" theme transparency 30 >/dev/null 2>&1 || :
+sh "$SH" theme gruvbox-dark >/dev/null 2>&1 || :; _wv6="$(_wvl) $(_wvf FONT)"; sh "$SH" theme wholelook >/dev/null 2>&1 || :; _wv7="$(_wvl) $(_wvf FONT)"
+[ "${_wv6%% *}" = star/0.7/icons/icons/icons ] && [ "${_wv7%% *}" = star/0.7/names/names/names ] && [ "$(_wvf THEME_OWN)" = "${_wvd:+TEXT_FACE }GLYPH_FAMILY ALPHA" ] \
+    && { [ -z "$_wvd" ] || { [ "${_wv6#* }" = 'Monaspace Argon:size=11' ] && [ "${_wv7#* }" = 'Monaspace Argon:size=11' ]; }; } \
+    && ok "a font, an icon set and a transparency you picked stay yours through a colors-only theme and a theme with its own, on THEME_OWN" || bad "own look kept" "$_wv6 | $_wv7 | $(cat "$_ocf")"
+_wr1=$(sh "$SH" theme family theme 2>&1) || :; _wr2=$(sh "$SH" theme transparency theme 2>&1) || :; _wr3=''
+[ -z "$_wvd" ] || { _wr3=$(sh "$SH" theme face theme 2>&1) || :; }
+st=0; _wr4=$(sh "$SH" theme family theme 2>&1) || st=$?
+[ "$_wr1" = 'icon set follows the theme' ] && [ "$_wr2" = 'transparency follows the theme' ] && [ "$(_wvl)" = banner/0.8/names/names/names ] && [ "$(_wvf THEME_OWN)" = '' ] \
+    && [ "$st" = 1 ] && [ "$_wr4" = 'icon set follows the theme already' ] && { [ -z "$_wvd" ] || { [ "$_wr3" = 'font follows the theme' ] && [ "$(_wvf FONT)" = 'Monaspace Radon:size=11' ]; }; } \
+    && ok "theme family, theme transparency and theme face theme: each back to the theme's own value and off THEME_OWN, said; again, refused with why" || bad "own look follows" "$_wr1 | $_wr2 | $_wr3 | $st $_wr4 | $(cat "$_ocf")"
+printf 'DESKTOP=sway\nTHEME=nord\n' > "$_ocf"; rm -rf "$_wvt"
 printf 'DIALOG_ANIMATION=fireworks\n' >> "$HOME/.config/spark-shell/config"; st=0; o=$(sh "$SH" status 2>&1) || st=$?
 [ "$st" -ne 0 ] && printf '%s' "$o" | grep -q 'DIALOG_ANIMATION=fireworks' && ok "config: DIALOG_ANIMATION holds to none and the six (#122)" || bad "animation config" "$st $o"
 printf 'DESKTOP=sway\nTHEME=tokyonight-night\n' > "$HOME/.config/spark-shell/config"
@@ -11465,6 +11529,21 @@ with tarfile.open(h + "/assets/rewrite.tar.bz2", "w:bz2") as t:
     printf '%s\n' "$out" | grep -q '^todo   dialog       this clone is past its release: the dialog comes with the next tag$' && ok "on: a dialog.env edited in the working copy is no release: the tag's own tree decides" || bad "dialog env edited" "$(printf '%s\n' "$out" | grep dialog)"
     out=$(SPARK_SHELL_DIALOG_URL="file://$H/assets" sh "$C/spark-shell" on terminal --dry-run 2>&1 || :)
     printf '%s\n' "$out" | grep -q '^ok     dialog       ' && ok "on --dry-run: the dialog in place is ok" || bad "dialog ok" "$(printf '%s\n' "$out" | grep dialog)"
+    # a download that stalls (v0.236.1): every build is fetched through one helper, with a stall limit and two retries; update's
+    # on ends in 1, and one line names the builds the release pins that are not in place; check names a build that is not the pinned one
+    mkdir -p "$H/stallcurl"; printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s/curl.log"\nexit 28\n' "$H" > "$H/stallcurl/curl"; chmod +x "$H/stallcurl/curl"; rm -f "$H/curl.log"
+    st=0; out=$(SPARK_SHELL_UPDATING=1 SPARK_SHELL_DIALOG_URL="file://$H/assets" PATH="$H/stallcurl:$PATH" sh "$C/spark-shell" on terminal --yes 2>&1) || st=$?
+    _sl=$(grep -cE 'spark-(wallpaper|bar|winpad|guard)-x86_64-linux-gnu' "$H/curl.log" 2>/dev/null || :)
+    _sn=$(grep -E 'spark-(wallpaper|bar|winpad|guard)-x86_64-linux-gnu' "$H/curl.log" 2>/dev/null | grep -vcF -- '--connect-timeout 30 --speed-limit 1024 --speed-time 60 --retry 2' || :)
+    [ "$_sl" = 4 ] && [ "$_sn" = 0 ] && printf '%s\n' "$out" | grep -q '^todo   bar          could not fetch spark-bar for v9.9 -- spark-shell on desktop again$' \
+        && ok "on: the wallpaper loop, the bar, the pad and the guard are fetched with a stall limit and two retries; a download that stalls is a todo row (v0.236.1)" || bad "builds stall limit" "[$_sl $_sn] $(cat "$H/curl.log" 2>&1) $(printf '%s\n' "$out" | grep -E '^todo')"
+    [ "$st" = 1 ] && [ "$(printf '%s\n' "$out" | tail -n 1)" = 'spark-shell update: spark-wallpaper, spark-bar, spark-winpad, spark-guard missing -- run spark-shell on desktop' ] \
+        && ok "update's on: a build the release pins that is not in place ends it in 1, one line naming each and the step that fetches them (v0.236.1)" || bad "update builds missing" "st=$st $(printf '%s\n' "$out" | tail -n 3)"
+    _bd=$(dirname "$bin"); printf '#!/bin/sh\n# a build before\n' > "$_bd/spark-bar"; cp "$_bd/spark-bar" "$_bd/spark-guard"; chmod +x "$_bd/spark-bar" "$_bd/spark-guard"
+    out=$(SPARK_SHELL_PROC=/proc SPARK_SHELL_DIALOG_URL="file://$H/assets" sh "$C/spark-shell" check 2>&1 || :); rm -f "$_bd/spark-bar" "$_bd/spark-guard"   # the guard's row reads the kernel's own meminfo
+    printf '%s\n' "$out" | grep -qxF 'warn   builds       spark-wallpaper is not installed, spark-bar is not the build its release pins, spark-winpad is not installed -- spark-shell on desktop' \
+        && printf '%s\n' "$out" | grep -qxF 'warn   memory       spark-guard is not the build its release pins, so nothing stops a program when memory runs out -- spark-shell on desktop' \
+        && ok "check: a bar and a guard that are not the builds the release pins, and the builds not installed, are said, each with the step that fetches them (v0.236.1)" || bad "check builds" "$(printf '%s\n' "$out" | grep -E '^[a-zA-Z]+ +(builds|memory) ')"
     printf '\n' >> "$C/component/theme/src/lib.rs"
     out=$(SPARK_SHELL_DIALOG_URL="file://$H/assets" sh "$C/spark-shell" on terminal --dry-run 2>&1 || :)
     g checkout -q -- component/theme/src/lib.rs
@@ -11706,10 +11785,15 @@ if want 22b; then
 grep -q '^NEON_SHA256=ab66d71be751495f679727332a3345597943bd4d7beebca03f5cde04bf994de7 ' "$REPO/src/font.sh" && grep -q '^NEON_SIZE=55607551 ' "$REPO/src/font.sh" \
     && [ "$(grep -A1 '^VOICE_[A-Z]*_SHA256=' "$REPO/src/voice.sh" | grep -o '^VOICE_[A-Z]*_SIZE=[0-9]*' | tr '\n' ' ')" = 'VOICE_RUNTIME_SIZE=9710131 VOICE_MODEL_SIZE=102813625 VOICE_PUNCT_SIZE=30667839 VOICE_REWRITE_SIZE=501350460 ' ] \
     && ok "sizes: the font's zip and voice's four files each have their bytes on the line after their sha256" || bad "pinned sizes" "$(grep -n '_SIZE=' "$REPO/src/font.sh" "$REPO/src/voice.sh")"
-# every download spark-shell makes is one the consent screen names: each address a curl download reads maps to the size the
-# screen adds up, so a fetch added with no row on the screen fails here. voice's own fetch takes its address as an argument,
-# so its callers' addresses are read. A probe (curl -I) and the search server's health check download nothing
-_fa=$( { grep -h 'curl -fsSL' "$REPO"/src/*.sh | grep -o '\$[A-Z_]*_URL'; grep -ho 'voice_fetch [^|;]*' "$REPO/src/voice.sh" | grep -o '\$[A-Z_]*_URL'; } | sort -u | tr -d '$' | tr '\n' ' ')
+# every download spark-shell makes is one the consent screen names: each address a download reads maps to the size the
+# screen adds up, so a fetch added with no row on the screen fails here. A download is a curl -fsSL line or a call of the
+# helper fetch_to (v0.236.1). The one line with no address of its own is the helper's curl, matched whole; each call of
+# it names an address, but voice_fetch's, whose callers' addresses are read. A probe (curl -I) and the search
+# server's health check download nothing. The callers are counted, so a new one is seen here
+_fh="    curl -fsSL --proto '=https,file' --proto-redir '=https' --connect-timeout 30 --speed-limit 1024 --speed-time 60 --retry 2 -o \"\$2\" \"\$1\" 2>/dev/null || { rm -f \"\$2\"; return 1; }"
+_fd=$(cat "$REPO"/src/*.sh | grep 'curl -fsSL\|fetch_to "' || :)
+_fvc=$(sed -n '/^voice_fetch()/,/^}/p' "$REPO/src/voice.sh" | grep 'fetch_to "\$2" ' || :)
+_fa=$( { printf '%s\n' "$_fd" | grep -o '\$[A-Z_]*_URL'; grep -ho 'voice_fetch [^|;]*' "$REPO/src/voice.sh" | grep -o '\$[A-Z_]*_URL'; } | sort -u | tr -d '$' | tr '\n' ' ')
 _fw=$(sed -n '/^on_warning_fetches()/,/^}/p' "$REPO/src/setup.sh")
 _fm=''
 for _fv in $_fa; do
@@ -11722,9 +11806,12 @@ for _fv in $_fa; do
     esac
     printf '%s\n' "$_fw" | grep -q "\$$_fs" || _fm="$_fm $_fv($_fs is not on the consent screen)"
 done
-_fn=$(cat "$REPO"/src/*.sh | grep -c 'curl -fsSL'); _fu=$(cat "$REPO"/src/*.sh | grep 'curl -fsSL' | grep -vc '\$[A-Z_]*_URL\|"\$2"' || :)
-[ -z "$_fm" ] && [ "$_fa" = 'DIALOG_URL NEON_URL SEMANTIC_URL VOICE_MODEL_URL VOICE_PUNCT_URL VOICE_REWRITE_URL VOICE_RUNTIME_URL ' ] && [ "$_fu" = 0 ] && [ "$_fn" -ge 8 ] \
-    && ok "fetches: every address a download reads has its size on the consent screen (the font, the search model, voice's four files, the release's programs)" || bad "a fetch the consent screen does not name" "missing:$_fm | addresses: $_fa| downloads with no named address: $_fu of $_fn"
+_fn=$(printf '%s\n' "$_fd" | grep -c . || :); _fc=$(printf '%s\n' "$_fd" | grep -c 'fetch_to "' || :); _fk=$(printf '%s\n' "$_fd" | grep -c 'curl -fsSL' || :)
+_fu=$(printf '%s\n' "$_fd" | grep -v '\$[A-Z_]*_URL' | grep -vxF "$_fh" | grep -vxF "${_fvc:-none}" | grep -c . || :)
+_fhn=$(sed -n '/^fetch_to()/,/^}/p' "$REPO/src/core.sh" | grep -cxF "$_fh" || :)
+[ -z "$_fm" ] && [ "$_fa" = 'DIALOG_URL NEON_URL SEMANTIC_URL VOICE_MODEL_URL VOICE_PUNCT_URL VOICE_REWRITE_URL VOICE_RUNTIME_URL ' ] && [ "$_fu" = 0 ] && [ "$_fhn" = 1 ] && [ -n "$_fvc" ] \
+    && [ "$_fc" = 7 ] && [ "$_fk" = 3 ] \
+    && ok "fetches: every address a download reads has its size on the consent screen (the font, the search model, voice's four files, the release's programs); the one line with no address is fetch_to's curl, https alone, a stall limit and two retries" || bad "a fetch the consent screen does not name" "missing:$_fm | addresses: $_fa| downloads with no named address: $_fu of $_fn | the helper's line: $_fhn | fetch_to calls: $_fc of 7 | curl -fsSL lines: $_fk of 3"
 _fo=$(grep -n '\(^\|[ ;(|&]\)\(wget\|aria2c\) ' "$REPO"/src/*.sh "$REPO/spark-shell" | grep -v 'src/core.sh:[0-9]*:mkdir touch ' || :)
 [ -z "$_fo" ] && ok "fetches: no download goes around curl (no wget, no aria2c), so the check above sees every one" || bad "a download by another program" "$_fo"
 grep -qx 'SEMANTIC_SHA256=2188ac1deca4b77dffefd603c2776a9d76d9d74ec01841392982ebb840b09135' "$SRC" && grep -qx 'SEMANTIC_SIZE=309855456   # bytes, 310 MB' "$SRC" \
@@ -11986,13 +12073,13 @@ else
     rm -rf "$H/root/var/lib/spark-shell-login"   # the login screen's own folder too: a dry run says it and makes nothing
     _ko=$(LC on login --dry-run 2>&1 || :)
     printf '%s\n' "$_ko" | grep -q '^would  login        the login password opens the keyring: two lines in /etc/pam.d/greetd (sudo)$' && [ "$(grep -c '' "$H/root/etc/pam.d/greetd")" = 3 ] && [ ! -e "$H/root/etc/pam.d/greetd-greeter" ] \
-        && printf '%s\n' "$_ko" | grep -q "^would  login        the login screen's own folder, for the account that signed in last: /var/lib/spark-shell-login (sudo)$" && [ ! -e "$H/root/var/lib/spark-shell-login" ] \
+        && printf '%s\n' "$_ko" | grep -q "^would  login        the login screen's own folder, for the account that logged in last: /var/lib/spark-shell-login (sudo)$" && [ ! -e "$H/root/var/lib/spark-shell-login" ] \
         && ok "Void: on login --dry-run with gnome-keyring says the keyring's two lines and the login screen's own folder, writes nothing" || bad "login keyring dry" "$_ko"
     _ko=$(LC on login --yes 2>&1 || :); _kp=$(tail -3 "$H/root/etc/pam.d/greetd" | paste -sd '|' -)
     printf '%s\n' "$_ko" | grep -q '^ok     login        the login password opens the keyring (/etc/pam.d/greetd)$' && [ "$(grep -c '' "$H/root/etc/pam.d/greetd")" = 6 ] && [ -e "$le/keyring.pam" ] \
         && [ "$_kp" = '# spark-shell: the login password opens the keyring (spark-shell off login removes these lines)|-auth optional pam_gnome_keyring.so|-session optional pam_gnome_keyring.so auto_start' ] \
         && grep -qx 'auth     include login' "$H/root/etc/pam.d/greetd-greeter" && ! grep -q pam_gnome_keyring "$H/root/etc/pam.d/greetd-greeter" && [ -e "$le/greeter.pam" ] \
-        && printf '%s\n' "$_ko" | grep -q "^ok     login        the login screen keeps the account that signed in last (/var/lib/spark-shell-login)$" && [ -d "$H/root/var/lib/spark-shell-login" ] \
+        && printf '%s\n' "$_ko" | grep -q "^ok     login        the login screen keeps the account that logged in last (/var/lib/spark-shell-login)$" && [ -d "$H/root/var/lib/spark-shell-login" ] \
         && ok "Void: on login with gnome-keyring: greetd's PAM takes the keyring's two lines under a mark, recorded; the login screen's own session gets greetd-greeter, the login stack and no keyring; its own folder is made, said" || bad "login keyring pam" "$_ko $(cat "$H/root/etc/pam.d/greetd" "$H/root/etc/pam.d/greetd-greeter" 2>&1)"
     _ko=$(LC on login --yes 2>&1 || :)
     [ "$(grep -c 'pam_gnome_keyring' "$H/root/etc/pam.d/greetd")" = 2 ] && printf '%s\n' "$_ko" | grep -q '^Nothing to do$' \
@@ -14181,7 +14268,7 @@ if [ "$(uname -s)" != Darwin ]; then
     rm -f "$H/mcp.arr" "$H/mcp.arr2" "$H/brows2.json"
     sh "$SH" bar text auto >/dev/null 2>&1 || :
     sh "$SH" bar show names >/dev/null 2>&1 || :   # the bar in names to save (the bar's test above left it in icons)
-    sh "$SH" theme save barlook >/dev/null 2>&1; sh "$SH" bar show icons >/dev/null 2>&1 || :; sh "$SH" bar show theme >/dev/null 2>&1 || :; sh "$SH" theme family stone >/dev/null 2>&1; sh "$SH" theme barlook >/dev/null 2>&1
+    sh "$SH" theme save barlook >/dev/null 2>&1; sh "$SH" bar show icons >/dev/null 2>&1 || :; sh "$SH" bar show theme >/dev/null 2>&1 || :; sh "$SH" theme family theme >/dev/null 2>&1 || :; sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme barlook >/dev/null 2>&1   # the family follows the theme: dracula's stone, then barlook's star
     grep -qx 'BAR_SHOW=names' "$th_dir/barlook/look.env" && grep -qx 'GLYPH_FAMILY=star' "$th_dir/barlook/look.env" && ! grep -q '^BAR_WORKSPACES=' "$th_dir/barlook/look.env" && grep -qx 'BAR_SHOW=names' "$cfg" && grep -qx 'GLYPH_FAMILY=star' "$cfg" \
         && ok "theme save keeps the bar's show and the glyph family, and the theme brings them back once the show follows it (#160, #248, #a5-cascade)" || bad "bar look kept" "$(cat "$th_dir/barlook/look.env" 2>&1; grep -E 'BAR_|GLYPH_' "$cfg")"
     # a theme saved before the families (#248): its BAR_WORKSPACES, whatever its value, is read without an error and changes nothing
@@ -14227,16 +14314,16 @@ if [ "$(uname -s)" != Darwin ]; then
         ans 1 | jq -r '.result.contents[0].text' | jq -e '.rows[] | select(.id == "theme:row:font") | [.step.values[] | .face // "none"] == ["Monaspace Neon", "none", "none", "none", "none"]' >/dev/null \
             && ok "provide theme rows: a typeface installed whole carries its family, one that lacks a style does not" || bad "faces here" "$(ans 1 | cut -c1-600)"
         rm -rf "$H/.local/share/fonts/monaspace-neon" "$H/.local/share/fonts/monaspace-argon"
-        sh "$SH" theme save facelook >/dev/null 2>&1; sh "$SH" theme face neon >/dev/null 2>&1; sh "$SH" theme facelook >/dev/null 2>&1
+        sh "$SH" theme save facelook >/dev/null 2>&1; sh "$SH" theme face theme >/dev/null 2>&1 || :; sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme facelook >/dev/null 2>&1   # the face follows the theme: dracula's neon, then facelook's argon
         grep -qx 'FACE=argon' "$th_dir/facelook/look.env" && grep -qx 'TEXT_SIZE=12' "$th_dir/facelook/look.env" && ! grep -q '^FONT=' "$th_dir/facelook/look.env" && grep -qx 'FONT=Monaspace Argon:size=12' "$cfg" \
             && ok "theme save keeps the face and its size as FACE and TEXT_SIZE, and the theme brings them back (#247)" || bad "face kept" "$(cat "$th_dir/facelook/look.env"; grep FONT "$cfg")"
         { grep -v -e '^FACE=' -e '^TEXT_SIZE=' -e '^FORMAT=' "$th_dir/facelook/look.env"; printf 'FONT=Iosevka Term:size=15\n'; } > "$th_dir/facelook/look.env.new" && mv "$th_dir/facelook/look.env.new" "$th_dir/facelook/look.env"
         sh "$SH" theme text theme >/dev/null 2>&1 || :; sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme facelook >/dev/null 2>&1   # the size follows the theme (#a5-cascade)
-        grep -qx 'FONT=Monaspace Argon:size=15' "$cfg" && ok "a theme of format 1 naming a face not of the five brings its size alone, the face in use kept (#247)" || bad "face size only" "$(grep FONT "$cfg")"
+        grep -qx 'FONT=Monaspace Neon:size=15' "$cfg" && ok "a theme of format 1 naming a face not of the five brings its size and spark-shell's face, neon (#247)" || bad "face size only" "$(grep FONT "$cfg")"
         { grep -v '^FONT=' "$th_dir/facelook/look.env"; printf 'FORMAT=2\nTEXT_SIZE=17\n'; } > "$th_dir/facelook/look.env.new" && mv "$th_dir/facelook/look.env.new" "$th_dir/facelook/look.env"
         sh "$SH" theme face xenon >/dev/null 2>&1; sh "$SH" theme text theme >/dev/null 2>&1 || :; sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme facelook >/dev/null 2>&1
-        grep -qx 'FONT=Monaspace Xenon:size=17' "$cfg" && ok "a theme of format 2 with a size and no face: its size, the face in use kept (#247)" || bad "format 2 size only" "$(grep FONT "$cfg")"
-        sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme delete facelook </dev/null >/dev/null 2>&1
+        grep -qx 'FONT=Monaspace Xenon:size=17' "$cfg" && ok "a theme of format 2 with a size and no face: its size, the face you picked kept (#247)" || bad "format 2 size only" "$(grep FONT "$cfg")"
+        sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme delete facelook </dev/null >/dev/null 2>&1; sh "$SH" theme face theme >/dev/null 2>&1 || :
         sed -i.bak '/^FONT=/d' "$cfg"; rm -f "$cfg.bak"
     fi
     # the apps' icons (#230): a switch in Settings > home's apps (v0.193); a step with its undo, the same value again a

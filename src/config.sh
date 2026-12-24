@@ -44,8 +44,8 @@ short_host() {
 # a value no key takes refuses the config, but in a theme's verb (config_mend): there a look's key is its default, said
 # once, or the verb that sets the key could never run. It stays in CONFIG_BAD until it is set
 # the components' settings a theme gives a default for and the person may make their own (#a5-cascade): THEME_OWN lists
-# those that are theirs, and a theme apply writes none of them. TEXT_SIZE stands for the size in FONT; its face is the theme's
-THEME_OWN_KEYS='BAR_SHOW HOME_SHOW PAD_SHOW DIALOG_SPACING DIALOG_ANIMATION TEXT_SIZE'
+# those that are theirs, and a theme apply writes none of them. TEXT_SIZE stands for the size in FONT, TEXT_FACE for its face
+THEME_OWN_KEYS='BAR_SHOW HOME_SHOW PAD_SHOW DIALOG_SPACING DIALOG_ANIMATION TEXT_SIZE TEXT_FACE GLYPH_FAMILY ALPHA'
 # one choice on three pages (#a5-cascade, part b): show icons or names. Each new key, the key it replaces, and the old
 # value that meant names. The one table: the config's load reads an old key through it, spark-shell on writes the new
 # one once (config_renames), THEME_OWN and a saved theme read old names through it

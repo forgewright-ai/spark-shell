@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --------------------------------------------------------------- renders
 # sets: DESKTOP_RENDERED MICRO_RENDERED MIMEAPPS PICTURES_APP PICTURE_TYPES RENDERED USER_DIRS USER_DIRS_ROLES
-# reads: ART_STILLS_CONF CONFIG_DIR HEX_KEYS INPUT_KEYS LANG_NOW MODE NEON NEON_OLD NL OS PANEL_KEYS POINTER_DIR POINTER_KEYS POINTER_SEEN POINTER_THEMES REPO ROOT SCREENS_CONF SLOT_KEYS STATE_DIR TAB TERM_APP_RE TERM_CONFIG_REL TERM_DIALOG_REL TERM_NAME THEME_KEYS TMP WALL_COVER WALL_KEYS WIN_KEYS WM_CONFIG_REL WM_LINE WM_NAME
+# reads: ART_STILLS_CONF CONFIG_DIR DIALOG_BIN DIALOG_URL HEX_KEYS INPUT_KEYS LANG_NOW MEMORY_BIN MODE NEON NEON_OLD NL OS PANEL_KEYS POINTER_DIR POINTER_KEYS POINTER_SEEN POINTER_THEMES REPO ROOT SCREENS_CONF SLOT_KEYS SPARKBAR_BIN STATE_DIR TAB TERM_APP_RE TERM_CONFIG_REL TERM_DIALOG_REL TERM_NAME THEME_KEYS TMP WALLPAPER_BIN WALL_COVER WALL_KEYS WINPAD_BIN WIN_KEYS WM_CONFIG_REL WM_LINE WM_NAME
 # a symlink for a file used as-is, a rendered file where a value is baked
 # in. A file marked `rendered by spark-shell` is ours to render again; any
 # other is yours and moves to <path>.bak. The first .bak stays for off; a
@@ -348,6 +348,17 @@ desktop_apply() {   # on's desktop, first part: the renders and the desktop's ow
     winpad_install
     memory_install
 }
+builds_off() {   # -> the builds this machine's release pins that are not in place as pinned, NAME:missing or NAME:other, a line each:
+    # the dialog where home opens, the wallpaper's loop, the bar, the pad and the guard where the desktop runs
+    [ "$OS" != Darwin ] && [ "$DIALOG_URL" != none ] || return 0
+    if { desktop_wanted || login_wanted; } && dialog_target >/dev/null && [ -n "$(dialog_want_sha)" ] && ! dialog_ok; then build_off spark-dialog "$DIALOG_BIN"; fi
+    desktop_wanted && wallpaper_target >/dev/null || return 0
+    [ -z "$(wallpaper_want_sha)" ] || wallpaper_ok || build_off spark-wallpaper "$WALLPAPER_BIN"
+    [ -z "$(sparkbar_want_sha)" ] || sparkbar_ok || build_off spark-bar "$SPARKBAR_BIN"
+    [ -z "$(winpad_want_sha)" ] || winpad_ok || build_off spark-winpad "$WINPAD_BIN"
+    [ "$MEMORY_GUARD" != yes ] || [ -z "$(memory_want_sha)" ] || memory_ok || build_off spark-guard "$MEMORY_BIN"
+}
+build_off() { if [ -e "$2" ]; then printf '%s:other\n' "$1"; else printf '%s:missing\n' "$1"; fi; }   # build_off NAME FILE -> its line of builds_off
 desktop_root_apply() {   # on's desktop, second part: the steps that ask root, before the login screen and quiet boot
     seat_apply
     sound_apply

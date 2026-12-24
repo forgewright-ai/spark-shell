@@ -35,7 +35,7 @@ memory_install() {   # the guard's row of on desktop: in place as pinned, or fet
     need guard "fetch spark-guard for $_mgr and check its sha256: when memory runs out it stops one of your programs, never the desktop ($(memory_floor_said))" || return 0
     _mgf=$TMP/spark-guard
     fetching guard "spark-guard for $_mgr"
-    curl -fsSL --proto '=https,file' --proto-redir '=https' -o "$_mgf" "$DIALOG_URL/$_mgr/spark-guard-$_mgt" 2>/dev/null || { rm -f "$_mgf"; row todo guard "could not fetch spark-guard for $_mgr -- spark-shell on desktop again"; return 0; }
+    fetch_to "$DIALOG_URL/$_mgr/spark-guard-$_mgt" "$_mgf" || { row todo guard "could not fetch spark-guard for $_mgr -- spark-shell on desktop again"; return 0; }
     [ "$(sha256_of "$_mgf")" = "$_mgw" ] || { rm -f "$_mgf"; row todo guard "the spark-guard fetched for $_mgr is not the one the tree pins: not installed"; return 0; }
     mkdir -p "$(dirname "$MEMORY_BIN")" && cp "$_mgf" "$MEMORY_BIN.new" && chmod 755 "$MEMORY_BIN.new" && mv "$MEMORY_BIN.new" "$MEMORY_BIN" \
         || { rm -f "$MEMORY_BIN.new"; row todo guard "could not write $MEMORY_BIN -- spark-shell on again"; acting=0; return 0; }
@@ -154,6 +154,7 @@ memory_check() {   # the memory row of check
     elif [ "$MEMORY_GUARD" != yes ]; then chk memory ok "off (MEMORY_GUARD=no)"
     elif ! memory_here; then chk memory warn "the kernel does not say how much memory is available, so the guard cannot run" "a kernel with MemAvailable in /proc/meminfo"
     elif [ -z "${SPARK_SHELL_GUARD:-}" ] && ! memory_pinned; then chk memory ok "na (no release build here)"
+    elif [ -z "${SPARK_SHELL_GUARD:-}" ] && [ -e "$MEMORY_BIN" ] && ! memory_ok; then chk memory warn "spark-guard is not the build its release pins, so nothing stops a program when memory runs out" "spark-shell on desktop"
     elif ! memory_cmd >/dev/null; then chk memory warn "spark-guard is not installed, so nothing stops a program when memory runs out" "spark-shell on desktop"
     elif ! wm_session; then chk memory ok "on: $(memory_floor_said), from the next login"
     elif memory_pid >/dev/null; then chk memory ok "on: $(memory_floor_said)"
