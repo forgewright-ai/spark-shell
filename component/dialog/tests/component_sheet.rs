@@ -25,15 +25,21 @@ fn every_form_on_a_recorded_page_is_on_the_sheet() {
     );
 }
 
-/// One picture of the sheet for people to look at (SHEET_PICTURE=FILE; cairo and pango, so Linux).
+/// The sheet's pages as pictures for people to look at (SHEET_PICTURES=DIR, one PNG a page, named for the language
+/// SPARK_LANG sets; cairo and pango, so Linux). The window's width, and tall enough that a page shows every row in
+/// one look; the goldens keep the window's own height.
 #[cfg(target_os = "linux")]
 #[test]
-fn the_sheet_as_a_picture() {
+fn the_sheet_as_pictures() {
     use spark_dialog::paint::{self, Font, Lib};
-    let Ok(file) = std::env::var("SHEET_PICTURE") else { return };
+    let Ok(dir) = std::env::var("SHEET_PICTURES") else { return };
+    let lang = std::env::var("SPARK_LANG").ok().filter(|l| !l.is_empty()).unwrap_or("en".into());
     let lib = Lib::open().expect("cairo and pango");
     let font = Font::new(&lib, "Monaspace Krypton 12", 1.0).expect("the font");
-    let rows = include_str!("sheet/rows.json");
-    let s = common::page_scene_lit("sheet", rows, 600.0, 834.0, 0);
-    assert!(paint::png(&lib, &font, 600, 834, &s.steps, &file));
+    std::fs::create_dir_all(&dir).unwrap();
+    for (label, rows) in sheet::PAGES {
+        let (w, h) = (sheet::SIZE.0, sheet::SIZE.1.max(200.0 + 64.0 * sheet::signatures(rows).len() as f64));
+        let s = common::page_scene(label, rows, w, h);
+        assert!(paint::png(&lib, &font, w as i32, h as i32, &s.steps, &format!("{dir}/{label}-{lang}.png")));
+    }
 }

@@ -1019,6 +1019,18 @@ jobs:
       - name: the tests
         working-directory: component/dialog
         run: cargo test --locked
+      - name: the component sheet's pages as pictures, en and pt_BR, for people to look at (tests/sheet)
+        working-directory: component/dialog
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libpangocairo-1.0-0 >/dev/null
+          SHEET_PICTURES="$RUNNER_TEMP/sheet" cargo test --locked --test component_sheet the_sheet_as_pictures
+          SHEET_PICTURES="$RUNNER_TEMP/sheet" SPARK_LANG=pt_BR SPARK_LANG_DIR="$GITHUB_WORKSPACE/lang" cargo test --locked --test component_sheet the_sheet_as_pictures
+          ls "$RUNNER_TEMP/sheet"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
+        with:
+          name: component-sheet
+          path: ${{ runner.temp }}/sheet
+          if-no-files-found: error
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333   # v8.0.2
         with:
           name: spark-dialog-x86_64-linux-gnu
