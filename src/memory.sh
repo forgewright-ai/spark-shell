@@ -154,6 +154,7 @@ memory_check() {   # the memory row of check
     elif [ "$MEMORY_GUARD" != yes ]; then chk memory ok "off (MEMORY_GUARD=no)"
     elif ! memory_here; then chk memory warn "the kernel does not say how much memory is available, so the guard cannot run" "a kernel with MemAvailable in /proc/meminfo"
     elif [ -z "${SPARK_SHELL_GUARD:-}" ] && ! memory_pinned; then chk memory ok "na (no release build here)"
+    elif [ -z "${SPARK_SHELL_GUARD:-}" ] && [ -e "$MEMORY_BIN" ] && ! memory_ok; then chk memory warn "spark-guard is not the build its release pins, so nothing stops a program when memory runs out" "spark-shell on desktop"
     elif ! memory_cmd >/dev/null; then chk memory warn "spark-guard is not installed, so nothing stops a program when memory runs out" "spark-shell on desktop"
     elif ! wm_session; then chk memory ok "on: $(memory_floor_said), from the next login"
     elif memory_pid >/dev/null; then chk memory ok "on: $(memory_floor_said)"

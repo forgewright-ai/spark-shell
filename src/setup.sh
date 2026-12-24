@@ -652,6 +652,7 @@ cmd_check_lines() {   # the checks, a row each; false when one fails
     check_mcp
     check_login
     check_dialog
+    check_builds
     check_semantic
     check_voice
     check_hold
@@ -765,6 +766,16 @@ check_dialog() {   # home runs only the build the release pins: said here, not a
     elif ! _crt=$(release_tag); then chk dialog ok "na (this clone is past its release)"
     elif dialog_ok; then chk dialog ok "$DIALOG_BIN, the sha256 $_crt pins"
     else chk dialog fail "not the build $_crt pins, so home will not open" "spark-shell on"; fi
+}
+check_builds() {   # the wallpaper's loop, the bar and the pad are the builds the release pins (the dialog's row and the memory row say theirs)
+    if [ "$OS" = Darwin ] || [ "$DESKTOP" = none ] || [ "$DIALOG_URL" = none ] || ! wallpaper_target >/dev/null; then chk builds ok "na (no release build here)"; return 0; fi
+    _cbo=''
+    for _cbl in $(builds_off); do
+        case $_cbl in spark-wallpaper:*|spark-bar:*|spark-winpad:*) ;; *) continue ;; esac
+        case $_cbl in *:missing) _cbw="${_cbl%%:*} is not installed" ;; *) _cbw="${_cbl%%:*} is not the build its release pins" ;; esac
+        _cbo="${_cbo:+$_cbo, }$_cbw"
+    done
+    if [ -n "$_cbo" ]; then chk builds warn "$_cbo" "spark-shell on desktop"; else chk builds ok "the wallpaper's loop, the bar and the pad are the builds the release pins, where it pins them"; fi
 }
 check_semantic() {   # the model is the one spark-shell pins: read whole for its sha256 here, never as home opens
     if [ "$OS" = Darwin ] || [ "$DESKTOP" = none ]; then chk semantic ok "na (no desktop)"
