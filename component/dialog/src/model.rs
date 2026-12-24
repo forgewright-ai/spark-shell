@@ -409,18 +409,10 @@ fn step(v: Option<&Value>) -> Option<Step> {
             })
         })
         .collect::<Option<_>>()?;
-    let mut at = usize::try_from(v.get("at")?.as_u64()?).ok()?;
-    // a value with no name left (none, or nothing printable) is left out of the list but the one in use, so the others
-    // can still be chosen; the one in use with no name is no step, as before
-    if at < values.len() {
-        let before = values.iter().take(at).filter(|x| x.shown.is_empty()).count();
-        let mut k = 0;
-        values.retain(|x| {
-            let keep = !x.shown.is_empty() || k == at;
-            k += 1;
-            keep
-        });
-        at -= before;
+    let at = usize::try_from(v.get("at")?.as_u64()?).ok()?;
+    // a value with no name left (none, or nothing printable) is named as one, so it is listed and can be chosen
+    for x in values.iter_mut().filter(|x| x.shown.is_empty()) {
+        x.shown = spark_theme::lang::tr("device with no name");
     }
     let set = v.get("set").and_then(call);
     let key = v.get("key").and_then(Value::as_str).unwrap_or("").to_string();
@@ -1102,8 +1094,8 @@ mod tests {
     }
 
     /// A device's name too long or empty never takes the pick away (the security review): three outputs, one named
-    /// in 200 letters and one with no name; the step stays, the long name cut to 96 letters, the nameless one left
-    /// out, and the other two can be chosen.
+    /// in 200 letters and one with no name; the step stays, the long name cut to 96 letters, the nameless one named
+    /// "device with no name", and each can be chosen.
     #[test]
     fn a_long_or_empty_device_name_keeps_the_pick() {
         let long = "a".repeat(200);
@@ -1115,14 +1107,16 @@ mod tests {
             out("", "53")
         );
         let st = rows(&text).unwrap().rows[0].step.clone().expect("the pick stays");
-        assert_eq!(st.values.len(), 2, "the nameless one left out");
+        assert_eq!(st.values.len(), 3, "all three listed");
         assert_eq!(st.values[1].shown.chars().count(), 96, "the long name cut to 96 letters");
+        assert_eq!(st.values[2].shown, "device with no name", "the nameless one named");
         assert_eq!(st.at, 0);
         assert!(st.call_at(1).is_some_and(|c| c.arguments["device"] == "52"), "the long-named one can be chosen");
-        // in use, a nameless one after the others keeps its place in the count
-        let text = text.replace(r#""at":0"#, r#""at":1"#);
+        assert!(st.call_at(2).is_some_and(|c| c.arguments["device"] == "53"), "the nameless one can be chosen");
+        // the nameless one in use is the step's value
+        let text = text.replace(r#""at":0"#, r#""at":2"#);
         let st = rows(&text).unwrap().rows[0].step.clone().expect("the pick stays");
-        assert_eq!((st.at, st.values[st.at].sent.as_str()), (1, "52"));
+        assert_eq!((st.at, st.values[st.at].shown.as_str()), (2, "device with no name"));
     }
 
     /// #a4-size-step: a step is what its kind says, whatever words it shows: a size in Spanish is a size, a list

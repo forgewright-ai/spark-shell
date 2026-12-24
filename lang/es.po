@@ -12993,6 +12993,9 @@ msgstr "banner"
 msgid "auto %s"
 msgstr "auto %s"
 
+msgid "device with no name"
+msgstr "dispositivo sin nombre"
+
 msgctxt "row"
 msgid "workspaces"
 msgstr "espacios de trabajo"

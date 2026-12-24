@@ -13004,3 +13004,6 @@ msgstr "banner"
 
 msgid "auto %s"
 msgstr "auto %s"
+
+msgid "device with no name"
+msgstr "dispositivo sem nome"

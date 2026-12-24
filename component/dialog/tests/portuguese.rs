@@ -21,6 +21,20 @@ fn portuguese() {
     assert_eq!(tr("select"), "selecionar", "the catalog is read");
 }
 
+/// A device whose name is empty after the scrub is named in the language: "dispositivo sem nome" in pt_BR.
+#[test]
+fn a_device_with_no_name_is_named_in_portuguese() {
+    portuguese();
+    let rows = json!({"rows": [{"id": "out:row:output", "text": "output", "step": {"values": [
+        {"shown": "Jabra", "sent": "51", "tool": {"name": "out_use", "arguments": {"device": "51"}}},
+        {"shown": "", "sent": "53", "tool": {"name": "out_use", "arguments": {"device": "53"}}}], "at": 1, "key": "", "kind": "pick"}}]});
+    let st = spark_dialog::model::rows(&rows.to_string()).unwrap().rows[0]
+        .step
+        .clone()
+        .expect("the pick stays");
+    assert_eq!(st.values[st.at].shown, "dispositivo sem nome");
+}
+
 /// #a4-space-hint: the select chip in Brazilian Portuguese, its key the binding's.
 #[test]
 fn the_select_chip_speaks_brazilian_portuguese() {
