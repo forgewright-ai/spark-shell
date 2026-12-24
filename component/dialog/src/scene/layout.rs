@@ -11,7 +11,7 @@ const COLUMN_LEAST: f64 = 176.0;
 /// The air before a group's longest name and after it, to its second words' column.
 const NAME_AIR: f64 = 24.0;
 /// How far a row's end stands in from its list's right edge.
-const END_INSET: f64 = 12.0;
+pub(super) const END_INSET: f64 = 12.0;
 /// From a row's middle down to its words' baseline.
 const BASELINE: f64 = 6.0;
 /// The air left of what stands at a row's end: the chevron, a key, a value.

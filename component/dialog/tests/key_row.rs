@@ -631,12 +631,48 @@ fn a_looks_caption_keeps_two_letters_before_the_next() {
     let mut a = lit_sheet(include_str!("sheet/pick.json"), "icon set");
     let s = frame(&mut a, 600.0, 834.0);
     let ws = words(&s);
-    let at = ws.iter().find(|w| w.0 == "the theme's" && w.3 == spark_dialog::draw::Size::Small).expect("the caption");
-    let mut line: Vec<_> = ws.iter().filter(|w| w.2 == at.2 && w.3 == spark_dialog::draw::Size::Small && w.1 >= at.1).collect();
+    let at = ws
+        .iter()
+        .find(|w| w.0 == "the theme's" && w.3 == spark_dialog::draw::Size::Small)
+        .expect("the caption");
+    let mut line: Vec<_> = ws
+        .iter()
+        .filter(|w| w.2 == at.2 && w.3 == spark_dialog::draw::Size::Small && w.1 >= at.1)
+        .collect();
     line.sort_by(|a, b| a.1.total_cmp(&b.1));
     for pair in line.windows(2) {
         let end = pair[0].1 + pair[0].0.chars().count() as f64 * M.sw;
-        assert!(pair[1].1 - end >= 2.0 * M.sw, "{:?} ends at {end}, {:?} starts at {}", pair[0].0, pair[1].0, pair[1].1);
+        assert!(
+            pair[1].1 - end >= 2.0 * M.sw,
+            "{:?} ends at {end}, {:?} starts at {}",
+            pair[0].0,
+            pair[1].0,
+            pair[1].1
+        );
     }
     assert!(line.len() >= 3, "{line:?}");
+}
+
+/// Rule B 1, one stop, one gauge length: a gauge row has no chevron, so its value runs to the row's edge and no gauge
+/// gives up a cell for a long value (pt_BR "muito rápida", 12 letters, took one off the mouse's speed).
+#[test]
+fn a_gauge_keeps_its_length_beside_a_long_value() {
+    let (_, rows) = page_fixtures().into_iter().find(|(l, _)| l == "mouse").unwrap();
+    let mut page: serde_json::Value = serde_json::from_str(&rows).unwrap();
+    for r in page["rows"].as_array_mut().unwrap() {
+        if r["text"] == "speed" {
+            r["step"]["values"][4]["shown"] = "muito rapida".into();
+        }
+    }
+    let mut a = page_app("mouse", &page.to_string(), 600.0, 834.0);
+    let s = frame(&mut a, 600.0, 834.0);
+    let ws = words(&s);
+    let value = |name: &str, v: &str| {
+        let row = ws.iter().find(|w| w.0 == name).unwrap_or_else(|| panic!("{name}"));
+        ws.iter()
+            .find(|w| w.0 == v && (w.2 - row.2).abs() < 8.0)
+            .unwrap_or_else(|| panic!("{name}: {v} {ws:?}"))
+            .1
+    };
+    assert_eq!(value("speed", "standard"), value("scroll speed", "standard"), "the two gauges end at one place");
 }

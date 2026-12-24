@@ -378,13 +378,8 @@ pub(super) fn of(app: &App, m: &Metrics, item: &Item, room: f64, column: f64) ->
             let lines_of = n.div_ceil(per).max(1) as f64;
             ((y0 + lines_of * m.px(TALL)).max(target + lines), laid(Laid::Look(placed), m.px(base)))
         }
-        Control::Gauge(mut g) => {
-            // at the stop on its name's line (rule B 1); a long value in a narrow window takes cells off its end, so
-            // the value stays in the row
-            let room_at = ((room - column) / m.cw).floor() as i64 - 2 - g.widest as i64;
-            g.cells = room_at.clamp(1, CELLS as i64) as usize;
-            (target + lines, laid(Laid::Gauge(g, column, 0.0), m.px(28.0)))
-        }
+        // at the stop on its name's line (rule B 1); its cells are set where it is drawn, from the row's end
+        Control::Gauge(g) => (target + lines, laid(Laid::Gauge(g, column, 0.0), m.px(28.0))),
     })
 }
 
@@ -430,6 +425,14 @@ pub(super) fn draw(pen: &mut Pen, c: &Choice, at: At) {
         }
         Laid::Gauge(g, gx, gy) => {
             let (x, y) = (at.x + gx, at.top + gy);
+            // one gauge length a page (rule B 1): a gauge row has no chevron, so its value runs to the row's end, and
+            // only a window too narrow for that takes cells off the gauge's end
+            let edge = (at.end + m.px(super::layout::END_INSET)).min(at.area.right);
+            let fit = ((edge - x) / m.cw).floor() as i64 - 2 - g.widest as i64;
+            let g = &Gauge {
+                cells: fit.clamp(1, CELLS as i64) as usize,
+                ..g.clone()
+            };
             gauge_at(pen, g, x, y + m.px(28.0));
             // a tap anywhere on the gauge sets the stop nearest it, and a drag follows the pointer (main.rs)
             if let Some(n) = at.pick {
