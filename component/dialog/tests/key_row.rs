@@ -113,8 +113,8 @@ fn change_is_live_on_every_row_the_arrows_change() {
     assert!(!a.key_places(1).unwrap().third.live, "a row that asks for words takes no arrow");
 }
 
-/// A pick of words (rule B 3 and 5): Enter says open and opens its values as a list, a check on the one in use and
-/// each other one its own tool (the bar's place); a look (the bar's size) does not open.
+/// A pick of words (rule B 3 and 5): Enter says open and opens its values as a list, a check on the one in use, lit,
+/// and each one its own tool (the bar's place); a look (the bar's size) does not open.
 #[test]
 fn enter_opens_a_pick_as_a_list_and_a_look_stays() {
     let mut a = lit("bar", "place");
@@ -130,11 +130,41 @@ fn enter_opens_a_pick_as_a_list_and_a_look_stays() {
     assert_eq!(
         got,
         [
-            ("top", "check", None),
+            ("top", "check", Some("bar_top")),
             ("bottom", "blank", Some("bar_bottom")),
             ("hidden", "blank", Some("bar_off"))
         ]
     );
+    // drawn as bar-opened-en.png: the path ends on the pick's name, the one in use lit, checked and bold
+    let s = frame(&mut a, 600.0, 834.0);
+    let ws = words(&s);
+    let path: Vec<&str> = ws.iter().filter(|w| w.2 > 60.0 && w.2 < 96.0).map(|w| w.0.as_str()).collect();
+    assert_eq!(path.last(), Some(&"place"), "{path:?}");
+    let top = ws.iter().find(|w| w.0 == "top").expect("top");
+    assert!(
+        ws.iter().any(|w| w.0 == "\u{2713}" && w.2 == top.2 && w.1 < top.1),
+        "the check on the one in use"
+    );
+    assert!(
+        fills(&s, LIT).iter().any(|f| f.1 <= top.2 && top.2 < f.1 + f.3 && f.2 > 500.0),
+        "the one in use lit"
+    );
+    assert!(
+        top.3 == spark_dialog::draw::Size::Main
+            && s.steps
+                .iter()
+                .any(|st| matches!(st, spark_dialog::draw::Step::Text { text, bold: true, .. } if text == "top")),
+        "and bold"
+    );
+    let order: Vec<&str> = ws
+        .iter()
+        .filter(|w| ["top", "bottom", "hidden"].contains(&w.0.as_str()))
+        .map(|w| w.0.as_str())
+        .collect();
+    assert_eq!(order, ["top", "bottom", "hidden"]);
+    let p = a.key_places(1).expect("the four places");
+    // the drawing's key bar says "use Enter"; line 099 retired "use" for "choose" in a list (cyan, v0.231), kept here
+    assert!(p.enter.live && p.enter.word == "choose", "{:?}", p.enter);
     let a = lit("bar", "size");
     assert!(!a.key_places(1).unwrap().enter.live, "a look does not open");
 }

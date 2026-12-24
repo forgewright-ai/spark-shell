@@ -1233,8 +1233,9 @@ fn theme_subpages_show_every_short_choice_as_a_touch_target() {
     }
 }
 
-/// Settings in full screen (#a6-home-redesign, lines 126 and 130): home's places, the settings' list, then the lit
-/// setting's page as its rows, its options a click away and a click elsewhere on it opening it; nothing in large type.
+/// Settings in full screen (#a6-home-redesign, lines 126 and 130; rule B 10): home's places, the settings' list under
+/// its name in large type, then the lit setting's page as its rows, its options a click away and a click elsewhere on
+/// it opening it; no setting in large type.
 #[test]
 fn settings_in_full_screen_are_home_the_list_and_the_lit_settings_page() {
     let mut a = home();
@@ -1256,16 +1257,17 @@ fn settings_in_full_screen_are_home_the_list_and_the_lit_settings_page() {
     a.came_from = vec![View::Home];
     (a.in_list, a.sel) = (true, 0);
     let s = scene(&mut a, 1920.0, 1080.0);
-    assert!(!words(&s).iter().any(|w| w.3 == Size::Title), "no setting repeated in large letters");
-    assert!(word(&s, "calendar").1 < 518.0, "home's places in the first column");
+    let large: Vec<_> = words(&s).into_iter().filter(|w| w.3 == Size::Title).map(|w| w.0).collect();
+    assert_eq!(large, ["settings"], "the page's name alone in large letters");
+    assert!(word(&s, "calendar").1 < 696.0, "home's places in the first column");
     assert!(
-        fills(&s, LIT).iter().any(|f| f.0 == 518.0 && f.2 == 720.0 && f.3 == 44.0),
+        fills(&s, LIT).iter().any(|f| f.0 == 696.0 && f.2 == 784.0 && f.3 == 44.0),
         "the list in the middle, a setting one line: {:?}",
         fills(&s, LIT)
     );
     let place = words(&s)
         .into_iter()
-        .find(|w| w.0 == "place" && w.1 > 1240.0)
+        .find(|w| w.0 == "place" && w.1 > 1480.0)
         .expect("the place row in the third column");
     assert!(words(&s).iter().any(|w| w.0 == "top" && w.1 == place.1 + 200.0 && w.2 == place.2));
     assert!(
@@ -1276,7 +1278,7 @@ fn settings_in_full_screen_are_home_the_list_and_the_lit_settings_page() {
 }
 
 /// v0.162: help in the new type: its groups named large, what you do, its key in a box at the row's end. Full screen
-/// (line 126): home, then help's keys, then the lit key's group beside them, nothing in large type.
+/// (line 126, rule B 10): home, then help's keys under its name in large type, then the lit key's group beside them.
 #[test]
 fn help_is_its_keys_by_group_and_its_group_beside_it_in_full_screen() {
     let mut a = home();
@@ -1296,13 +1298,14 @@ fn help_is_its_keys_by_group_and_its_group_beside_it_in_full_screen() {
     assert_eq!(enter.3, Size::Small);
     assert!(fills(&s, LIT).iter().any(|f| f.3 == 21.0 && f.1 < 700.0), "a box around a key in the list");
     let wide = scene(&mut a, 1920.0, 1080.0);
-    assert!(!words(&wide).iter().any(|w| w.3 == Size::Title), "nothing in large type");
+    let large: Vec<_> = words(&wide).into_iter().filter(|w| w.3 == Size::Title).map(|w| w.0).collect();
+    assert_eq!(large, ["help"], "help's name alone in large type");
     assert!(
-        words(&wide).iter().any(|w| w.0 == "Enter" && w.3 == Size::Small && w.1 < 1240.0),
+        words(&wide).iter().any(|w| w.0 == "Enter" && w.3 == Size::Small && w.1 < 1480.0),
         "the key in the list"
     );
-    assert!(words(&wide).iter().any(|w| w.0 == "help" && w.1 < 518.0), "help lit among home's places");
-    assert!(words(&wide).iter().any(|w| w.1 > 1240.0), "the lit key's page in the third column");
+    assert!(words(&wide).iter().any(|w| w.0 == "help" && w.1 < 696.0), "help lit among home's places");
+    assert!(words(&wide).iter().any(|w| w.1 > 1480.0), "the lit key's page in the third column");
 }
 
 /// v0.169: the Calendar starts with today, its weekday small in the accent over its date in large type (the bar
@@ -2731,23 +2734,24 @@ fn a_place_in_full_screen_is_home_its_list_and_the_lit_rows_page_and_actions() {
     assert_eq!(kind(&a), Kind::Place);
     let s = scene(&mut a, 1920.0, 1080.0);
     let grounds = fills(&s, PANEL);
-    assert!(grounds.iter().any(|f| f.0 == 0.0 && f.1 == 97.0 && f.2 == 518.0), "home's ground: {grounds:?}");
+    assert!(grounds.iter().any(|f| f.0 == 0.0 && f.1 == 97.0 && f.2 == 696.0), "home's ground: {grounds:?}");
     // nothing lit: the page of the first row that has one
     assert!(!word(&s, "Trip to Lisbon").3, "nothing lit: the list row is not bold");
-    assert!(!words(&s).iter().any(|w| w.3 == Size::Title), "nothing in large type (line 130)");
+    let large: Vec<_> = words(&s).into_iter().filter(|w| w.3 == Size::Title).map(|w| w.0).collect();
+    assert_eq!(large, ["notes"], "the place's name alone in large type (rule B 10)");
     let name = words(&s)
         .into_iter()
-        .find(|w| w.0 == "Trip to Lisbon" && w.1 > 1240.0)
+        .find(|w| w.0 == "Trip to Lisbon" && w.1 > 1480.0)
         .expect("its name in the third column");
     assert_eq!(name.3, Size::Small, "small, in the accent");
     let size = words(&s).into_iter().find(|w| w.0 == "size").expect("its size");
     assert!(words(&s).iter().any(|w| w.0 == "changed" && w.2 == size.2), "its facts side by side");
     let flights = words(&s).into_iter().find(|w| w.0 == "Flights on 12 March.").expect("the note's text");
-    assert!(flights.1 > 1240.0 && flights.3 == Size::Main);
-    assert!(heading(&s, "To see").0 > 1240.0);
+    assert!(flights.1 > 1480.0 && flights.3 == Size::Main);
+    assert!(heading(&s, "To see").0 > 1480.0);
     // its actions: its tool on Enter, its page on F3, its steps
     for (act, key) in [("open", "Enter"), ("view", "F3"), ("rename", "F2")] {
-        let w = words(&s).into_iter().find(|w| w.0 == act && w.1 > 1240.0).unwrap_or_else(|| panic!("{act}"));
+        let w = words(&s).into_iter().find(|w| w.0 == act && w.1 > 1480.0).unwrap_or_else(|| panic!("{act}"));
         assert!(
             words(&s)
                 .iter()
@@ -2755,9 +2759,9 @@ fn a_place_in_full_screen_is_home_its_list_and_the_lit_rows_page_and_actions() {
             "{key}"
         );
     }
-    let trash = words(&s).into_iter().find(|w| w.0 == "trash" && w.1 > 1240.0).expect("trash");
+    let trash = words(&s).into_iter().find(|w| w.0 == "trash" && w.1 > 1480.0).expect("trash");
     assert_eq!(s.hit(trash.1 + 4.0, trash.2 + 8.0), Some(&Target::Act(2)), "the step after the tool and rename");
-    let view = words(&s).into_iter().find(|w| w.0 == "view" && w.1 > 1240.0).unwrap();
+    let view = words(&s).into_iter().find(|w| w.0 == "view" && w.1 > 1480.0).unwrap();
     assert_eq!(s.hit(view.1 + 4.0, view.2 + 8.0), Some(&Target::Key(HintKey::View)));
     // the window made narrow: the list alone, as it was
     let narrow = scene(&mut a, 600.0, 800.0);
@@ -2929,9 +2933,13 @@ fn powers_page_names_the_windows_a_step_closes() {
     (a.in_list, a.sel) = (true, 1);
     let s = scene(&mut a, 1920.0, 1080.0);
     // full screen's third column (line 126); the tool's description is the model's, never said there (lines 131, 157)
-    assert!(!words(&s)
-        .iter()
-        .any(|w| w.0.contains("Everything open closes") || w.0.contains("Shut the machine down")));
+    assert!(
+        !words(&s)
+            .iter()
+            .any(|w| w.0.contains("Everything open closes") || w.0.contains("Shut the machine down")),
+        "{:?}",
+        words(&s).iter().filter(|w| w.1 > 696.0).collect::<Vec<_>>()
+    );
     let col = heading(&s, "closes").0;
     assert!(col > 1240.0, "{col}");
     for (name, title) in [("firefox", "the news"), ("foot", "~/src")] {

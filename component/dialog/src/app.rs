@@ -7083,8 +7083,13 @@ impl App {
     /// does.
     pub(crate) fn open_values(&mut self, p: usize, row: model::Row) {
         let uri = format!("{VALUES}{}", row.id);
+        let at = row.step.as_ref().map_or(0, |st| st.at);
         self.values_row = Some((p, row));
         self.go(View::Folder(p, uri));
+        // the one in use lit, as bar-opened-en.png draws the list (rule B 3)
+        if self.picks().len() > at {
+            (self.in_list, self.sel) = (true, at);
+        }
     }
 
     /// The rows of the list open_values opened, from its row as it was; none for any other uri.
@@ -7101,7 +7106,8 @@ impl App {
                 sign: if k == st.at { "check" } else { "blank" }.to_string(), // as every list of choices marks the one in use
                 text: v.shown.clone(),
                 also: String::new(),
-                tool: if k == st.at { None } else { st.call_at(k) },
+                // the one in use keeps its call, so Enter uses it as the drawing has it and the list closes
+                tool: st.call_at(k),
                 more: vec![],
                 columns: vec![],
                 children: None,

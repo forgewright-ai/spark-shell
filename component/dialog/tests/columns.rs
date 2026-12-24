@@ -31,6 +31,18 @@ fn bar_page() -> App {
     a
 }
 
+/// The shaded panes: grounds taller than the body's half and wider than a rule, each with its left edge, width and color.
+fn panes(s: &scene::Scene) -> Vec<(f64, f64, [u8; 3])> {
+    use spark_dialog::draw::Step;
+    s.steps
+        .iter()
+        .filter_map(|st| match st {
+            Step::Fill { x, y, w, h, color } if *h > 800.0 && *w > 100.0 && *y > 60.0 => Some((*x, *w, *color)),
+            _ => None,
+        })
+        .collect()
+}
+
 fn at(a: &mut App, w: f64, h: f64) -> scene::Scene {
     a.pane_fits = scene::splits(&M, w);
     a.wide = scene::wide(&M, w);
@@ -47,14 +59,26 @@ fn body(s: &scene::Scene, h: f64) -> Vec<(String, f64, f64)> {
         .collect()
 }
 
-/// cyan, v0.231: on the turned screen, Enter on a setting whose page has no level under it leaves the two columns
-/// where they stood, the settings' list and the page; only the light moves into the page. The page jumped left and
-/// the right half stood empty.
+/// The bar's page with its switches alone: no row with a level under it, no pick or look.
+fn switches_only(a: &mut App) {
+    let View::Section(p) = a.view else { panic!("the bar's page") };
+    let switch = |name: &str| {
+        serde_json::json!({"id": format!("bar:row:{name}"), "sign": "blank", "text": name, "row_kind": "switch",
+        "switch": {"on": true, "turn_on": {"name": "bar_tray", "arguments": {"state": "on"}}, "turn_off": {"name": "bar_tray", "arguments": {"state": "off"}}}})
+    };
+    let rows = serde_json::json!({"title": "bar", "rows": [switch("place"), switch("size"), switch("workspaces")]});
+    a.providers[p].rows = spark_dialog::model::rows(&rows.to_string()).unwrap();
+}
+
+/// cyan, v0.231: on the turned screen, Enter on a setting whose page has no level under it and no control with options
+/// leaves the two columns where they stood, the settings' list and the page; only the light moves into the page. The
+/// page jumped left and the right half stood empty.
 #[test]
 fn on_the_turned_screen_a_page_with_no_third_column_opens_in_place() {
     use spark_dialog::app::Item;
     let (w, h) = (1200.0, 1920.0);
     let mut a = bar_page();
+    switches_only(&mut a);
     let bar = a.view.clone();
     a.view = View::Dest(SETTINGS_DEST);
     a.came_from = vec![View::Home];
@@ -88,41 +112,88 @@ fn the_window_is_one_column_two_from_1200_three_from_1600() {
     }
 }
 
-/// Lines 126 and 127: on the wide screen the settings' list, the bar's page, then its lit row's level or sentence; on
-/// the turned screen the settings' list and the page beside it, as they stood before Enter (cyan, v0.231), since no
-/// row of the bar's page has a level under it. Each page's list is the first drawn.
+/// Rule B 10, as bar-wide2 and bar-tall2 draw it. Landscape is files' full screen: the settings' list in the shaded left
+/// pane, bar lit in it; the page's name large over its sentence, then its controls, names at 792 and the stop at 992;
+/// the lit place's options in the shaded right pane, the one in use checked. The turned screen: the page, then a pane
+/// headed by the control's name and where it stands ("bar · top"), then its options. Each page's list is the first drawn.
 #[test]
 fn full_screen_is_the_parents_list_the_page_and_the_next_level() {
     let mut a = bar_page();
     let wide = at(&mut a, 1920.0, 1080.0);
     let page = &wide.lists[0];
-    assert_eq!((page.x, page.w), (518.0, 720.0), "the page in the middle");
+    assert_eq!((page.x, page.w), (696.0, 784.0), "the page in the middle");
+    let shades = panes(&wide);
+    assert_eq!(shades.len(), 2, "{shades:?}");
+    assert_eq!((shades[0].0, shades[0].1), (0.0, 696.0), "the left pane");
+    assert_eq!(
+        (shades[1].0, shades[1].1, shades[0].2),
+        (1480.0, 440.0, shades[1].2),
+        "the right pane, the same shade"
+    );
     let bar = words(&wide)
         .into_iter()
-        .find(|w| w.0 == "bar" && w.1 < 518.0 && w.2 > page.y)
+        .find(|w| w.0 == "bar" && w.1 < 696.0 && w.2 > 90.0)
         .expect("bar in the settings' list");
     assert!(
         fills(&wide, LIT)
             .iter()
-            .any(|f| f.0 == 0.0 && f.2 == 518.0 && f.1 <= bar.2 && f.1 + f.3 > bar.2),
+            .any(|f| f.0 == 0.0 && f.2 == 696.0 && f.1 <= bar.2 && f.1 + f.3 > bar.2),
         "bar lit there"
     );
-    assert!(words(&wide).iter().any(|w| w.0 == "language & region" && w.1 < 518.0), "the settings' list");
+    assert!(words(&wide).iter().any(|w| w.0 == "language & region" && w.1 < 696.0), "the settings' list");
+    let title = words(&wide).into_iter().find(|w| w.0 == "bar" && w.1 > 696.0).unwrap_or_else(|| {
+        panic!(
+            "the page's name: {:?}",
+            words(&wide).into_iter().filter(|w| w.1 > 696.0 && w.2 < 400.0).collect::<Vec<_>>()
+        )
+    });
+    assert!(matches!(title.3, Size::Title | Size::Title2 | Size::Title3), "large: {title:?}");
+    assert!(
+        words(&wide).iter().any(|w| w.0 == "the status bar" && w.1 == title.1 && w.2 > title.2),
+        "its sentence under it"
+    );
+    let place = words(&wide)
+        .into_iter()
+        .find(|w| w.0 == "place" && w.1 > 696.0 && w.1 < 1480.0)
+        .expect("the place");
+    assert_eq!(place.1, 792.0, "names at 792");
+    assert!(words(&wide).iter().any(|w| w.0 == "top" && w.1 == 992.0 && w.2 == place.2), "the stop at 992");
+    let opts: Vec<_> = words(&wide)
+        .into_iter()
+        .filter(|w| w.1 > 1480.0 && ["top", "bottom", "hidden"].contains(&w.0.as_str()))
+        .collect();
+    assert_eq!(
+        opts.iter().map(|w| w.0.as_str()).collect::<Vec<_>>(),
+        ["top", "bottom", "hidden"],
+        "the options at the right"
+    );
+    assert!(!words(&wide).iter().any(|w| w.1 > 1480.0 && w.0 == "place"), "no head in the right pane");
     let tall = at(&mut a, 1200.0, 1920.0);
     let page = &tall.lists[0];
-    assert_eq!((page.x, page.w), (640.0, 560.0), "the page beside the settings' list");
-    assert!(
-        words(&tall).iter().any(|w| w.0 == "language & region" && w.1 < 640.0),
-        "the settings' list first on the turned screen"
+    assert_eq!((page.x, page.w), (0.0, 640.0), "the page first");
+    let shades = panes(&tall);
+    assert_eq!(
+        (shades.len(), shades[0].0, shades[0].1, shades[0].2),
+        (1, 640.0, 560.0, panes(&wide)[0].2),
+        "a shaded pane beside it"
     );
+    let head = words(&tall).into_iter().find(|w| w.0 == "place" && w.1 > 640.0).expect("the control's name");
+    assert_eq!(head.3, Size::Small, "small");
+    let at_ = words(&tall).into_iter().find(|w| w.0 == "bar \u{b7} top").expect("where it stands");
+    assert!(at_.2 > head.2 && at_.1 == head.1);
+    let opts: Vec<_> = words(&tall)
+        .into_iter()
+        .filter(|w| w.1 > 640.0 && w.2 > at_.2 && ["top", "bottom", "hidden"].contains(&w.0.as_str()))
+        .collect();
+    assert_eq!(opts.len(), 3, "its options under it");
     // every row of the bar's page shows without a scroll (line 127)
     let rows = a.items().len();
-    let drawn = words(&tall).into_iter().filter(|w| w.1 >= 640.0 && w.2 > page.y).count();
+    let drawn = words(&tall).into_iter().filter(|w| w.1 < 640.0 && w.2 > page.y).count();
     assert!(drawn >= rows / 2, "{drawn} words for {rows} rows");
     assert!(!words(&tall).iter().any(|w| w.0.ends_with(" more")), "nothing cut");
 }
 
-/// Lines 126 and 131: a row with no level under it says its sentence in the third column, written for a person,
+/// Lines 126 and 131: a row with no level under it and no options says its sentence in the third column, written for a person,
 /// never the tool's description; the window's foot says nothing of it in full screen (line 133).
 #[test]
 fn a_rows_sentence_stands_in_the_third_column_never_its_tools_description() {
@@ -130,7 +201,8 @@ fn a_rows_sentence_stands_in_the_third_column_never_its_tools_description() {
     let bar = a.providers.iter().position(|p| p.label == "bar").unwrap();
     a.providers[bar].tools = spark_dialog::model::tools(&serde_json::json!({"tools": [
         {"name": "bar_top", "description": "Put the bar at the top edge. Requires human authorization."}]}));
-    let place = a.providers[bar].rows.rows.iter().position(|r| r.text == "place").expect("the place row");
+    // a switch: no options, so its sentence stands where a pick's options would
+    let place = a.providers[bar].rows.rows.iter().position(|r| r.text == "system tray").expect("the tray row");
     a.providers[bar].rows.rows[place].line = Some("Where the bar sits on the screen.".into());
     let lit = a
         .picks()
