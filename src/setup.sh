@@ -147,6 +147,7 @@ cmd_on() {   # cmd_on [desktop|login|terminal]
     on_warning "$@"
     noun_ok on "$@"
     _ont=''; [ "${1:-}" != terminal ] || { _ont=1; shift; }   # the terminal, and only the parts the config already holds
+    _onu=${SPARK_SHELL_UPDATING:-}; unset SPARK_SHELL_UPDATING   # update's on: nothing it starts inherits it
     [ "${1:-}" != desktop ] || [ -z "$(desktop_na)" ] || refuse "$(desktop_na)"
     [ "${1:-}" != login ] || [ -z "$(login_na)" ] || refuse_in login "$(login_na)"
     config_load
@@ -211,7 +212,15 @@ cmd_on() {   # cmd_on [desktop|login|terminal]
         if [ "$changes" -eq 0 ] && [ "$todo" -eq 0 ]; then echo "$(tl 'Nothing to do')"
         elif [ -n "$PLAN_SHOWN" ]; then plan_end
         else on_next "$@"; fi
+        [ -z "$_onu" ] || on_update_builds
     fi
+}
+on_update_builds() {   # update's on, at its end: a build the release pins that is not in place fails the update, in one line
+    _oub=$(builds_off | sed 's/:.*//' | paste -sd',' - | sed 's/,/, /g'); [ -n "$_oub" ] || return 0
+    if desktop_wanted; then echo "$(tl 'spark-shell update: %s missing -- run spark-shell on desktop' "$_oub")" >&2
+    else echo "$(tl 'spark-shell update: %s missing -- run spark-shell on' "$_oub")" >&2; fi
+    run_verb=''   # on itself finished: no "stopped there" after this line
+    exit 1
 }
 on_next() {   # on_next [desktop|login] -- on's last words, apart from what ran above: the next step, said whole
     printf '\n%s\n' "$(tl 'open a new shell (exec $SHELL): it reads your new shell files')"
@@ -644,6 +653,7 @@ cmd_check_lines() {   # the checks, a row each; false when one fails
     check_mcp
     check_login
     check_dialog
+    check_builds
     check_semantic
     check_voice
     check_hold
@@ -757,6 +767,16 @@ check_dialog() {   # home runs only the build the release pins: said here, not a
     elif ! _crt=$(release_tag); then chk dialog ok "na (this clone is past its release)"
     elif dialog_ok; then chk dialog ok "$DIALOG_BIN, the sha256 $_crt pins"
     else chk dialog fail "not the build $_crt pins, so home will not open" "spark-shell on"; fi
+}
+check_builds() {   # the wallpaper's loop, the bar and the pad are the builds the release pins (the dialog's row and the memory row say theirs)
+    if [ "$OS" = Darwin ] || [ "$DESKTOP" = none ] || [ "$DIALOG_URL" = none ] || ! wallpaper_target >/dev/null; then chk builds ok "na (no release build here)"; return 0; fi
+    _cbo=''
+    for _cbl in $(builds_off); do
+        case $_cbl in spark-wallpaper:*|spark-bar:*|spark-winpad:*) ;; *) continue ;; esac
+        case $_cbl in *:missing) _cbw="${_cbl%%:*} is not installed" ;; *) _cbw="${_cbl%%:*} is not the build its release pins" ;; esac
+        _cbo="${_cbo:+$_cbo, }$_cbw"
+    done
+    if [ -n "$_cbo" ]; then chk builds warn "$_cbo" "spark-shell on desktop"; else chk builds ok "the wallpaper's loop, the bar and the pad are the builds the release pins, where it pins them"; fi
 }
 check_semantic() {   # the model is the one spark-shell pins: read whole for its sha256 here, never as home opens
     if [ "$OS" = Darwin ] || [ "$DESKTOP" = none ]; then chk semantic ok "na (no desktop)"

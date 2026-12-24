@@ -4,7 +4,7 @@
 //! The language comes from SPARK_UI_LANG (what spark-shell chose and exported), then SPARK_LANG, then the first of
 //! LC_ALL, LC_MESSAGES, LANGUAGE and LANG. The catalog is found in SPARK_LANG_DIR. No system locale needs to exist
 //! and no gettext tool is used: the reader takes the subset spark-shell writes (msgid, msgid_plural, msgstr,
-//! msgstr[N], continued quoted lines, the escapes \\ \" \n \t).
+//! msgstr[N], msgctxt (the key CONTEXT|MESSAGE, which [`trc`] asks), continued quoted lines, the escapes \\ \" \n \t).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -45,12 +45,17 @@ impl Catalog {
     pub fn parse(text: &str) -> Catalog {
         let mut cat = Catalog::default();
         let (mut id, mut started, mut plural) = (String::new(), false, false);
+        let mut ctx: Option<String> = None; // a msgctxt: the key is CONTEXT|MESSAGE, as trc asks
         let mut strs: Vec<String> = Vec::new();
         let mut cur = ' '; // i: msgid, s: msgstr
         let mut idx = 0usize;
-        let flush = |cat: &mut Catalog, id: &mut String, started: &mut bool, plural: &mut bool, strs: &mut Vec<String>| {
+        let flush = |cat: &mut Catalog, ctx: &mut Option<String>, id: &mut String, started: &mut bool, plural: &mut bool, strs: &mut Vec<String>| {
+            let header = id.is_empty() && ctx.is_none();
+            if let Some(c) = ctx.take().filter(|_| *started) {
+                *id = format!("{c}|{id}");
+            }
             if *started {
-                if id.is_empty() {
+                if header {
                     if let Some(h) = strs.first() {
                         for l in h.lines() {
                             if let Some(r) = l.strip_prefix("Plural-Forms:") {
@@ -75,12 +80,18 @@ impl Catalog {
                 continue;
             }
             if l.trim().is_empty() {
-                flush(&mut cat, &mut id, &mut started, &mut plural, &mut strs);
+                flush(&mut cat, &mut ctx, &mut id, &mut started, &mut plural, &mut strs);
             } else if l.starts_with("msgid_plural ") {
                 plural = true;
                 cur = 'p';
+            } else if let Some(r) = l.strip_prefix("msgctxt ") {
+                flush(&mut cat, &mut ctx, &mut id, &mut started, &mut plural, &mut strs);
+                ctx = Some(unquote(r));
+                cur = 'c';
             } else if let Some(r) = l.strip_prefix("msgid ") {
-                flush(&mut cat, &mut id, &mut started, &mut plural, &mut strs);
+                if ctx.is_none() {
+                    flush(&mut cat, &mut ctx, &mut id, &mut started, &mut plural, &mut strs);
+                }
                 started = true;
                 cur = 'i';
                 id = unquote(r);
@@ -100,6 +111,11 @@ impl Catalog {
             } else if l.starts_with('"') {
                 let v = unquote(l);
                 match cur {
+                    'c' => {
+                        if let Some(c) = ctx.as_mut() {
+                            c.push_str(&v);
+                        }
+                    }
                     'i' => id.push_str(&v),
                     's' => {
                         if let Some(s) = strs.get_mut(idx) {
@@ -110,18 +126,13 @@ impl Catalog {
                 }
             }
         }
-        flush(&mut cat, &mut id, &mut started, &mut plural, &mut strs);
+        flush(&mut cat, &mut ctx, &mut id, &mut started, &mut plural, &mut strs);
         cat
     }
 
-    /// The form a count takes: the rules spark-shell ships (n != 1, n > 1, one form); anything else, n != 1.
+    /// The form a count takes, by the catalog's rule (a catalog with another rule is never read: [`load`]).
     pub fn index(&self, n: u64) -> usize {
-        let r: String = self.rule.chars().filter(|c| !c.is_whitespace() && *c != '(' && *c != ')').collect();
-        match r.as_str() {
-            "0" => 0,
-            "n>1" => usize::from(n > 1),
-            _ => usize::from(n != 1),
-        }
+        plural_index(&self.rule, n).unwrap_or(usize::from(n != 1))
     }
 
     pub fn get(&self, msg: &str) -> Option<&str> {
@@ -175,13 +186,27 @@ fn shipped(code: &str) -> bool {
     std::env::var("SPARK_LANG_DIR").is_ok_and(|d| Path::new(&d).join(format!("{code}.po")).is_file())
 }
 
+/// The plural rules a catalog may name, the same three in every reader (po2sh.awk, spark_lang.py): the rule's words
+/// without spaces or tabs and without one pair of parentheses around them; no rule is n != 1. The form for N, or None
+/// for any other rule, which leaves the catalog unread so the words stay English.
+pub fn plural_index(rule: &str, n: u64) -> Option<usize> {
+    let flat: String = rule.chars().filter(|c| *c != ' ' && *c != '\t').collect();
+    let flat = flat.strip_prefix('(').and_then(|f| f.strip_suffix(')')).unwrap_or(&flat);
+    match flat {
+        "" | "n!=1" => Some(usize::from(n != 1)),
+        "n>1" => Some(usize::from(n > 1)),
+        "0" => Some(0),
+        _ => None,
+    }
+}
+
 fn load(code: &str) -> Option<Catalog> {
     if code == "en" || !code_ok(code) {
         return None;
     }
     let dir = std::env::var("SPARK_LANG_DIR").ok()?;
     let text = std::fs::read_to_string(Path::new(&dir).join(format!("{code}.po"))).ok()?;
-    Some(Catalog::parse(&text))
+    Some(Catalog::parse(&text)).filter(|c| plural_index(&c.rule, 0).is_some())
 }
 
 /// The words in use: the language's code and its catalog, none in English or where no catalog is read.
@@ -301,7 +326,7 @@ pub fn trn(n: u64, one: &str, many: &str) -> String {
         None if n == 1 => one.to_string(),
         None => many.to_string(),
     };
-    form.replacen("%s", &n.to_string(), 1)
+    fill(&form, &[&n.to_string()])
 }
 
 /// A number as the person writes it: the point between two digits is the language's decimal mark (the catalog's "decimal
@@ -327,7 +352,53 @@ pub fn num(text: &str) -> String {
 
 /// A message with one %s filled.
 pub fn trf(msg: &str, arg: &str) -> String {
-    tr(msg).replacen("%s", arg, 1)
+    fill(&tr(msg), &[arg])
+}
+
+/// A format filled as printf fills it, in one pass: each %s and %d takes the next of `args` as it is, %% is one %, and
+/// an argument is never read again, so one that holds %s or %d comes out as it is. A placeholder past the last argument
+/// stays. The same contract as jq's fill (src/printers.sh) and the shell's printf (test/lang_fixture).
+pub fn fill(fmt: &str, args: &[&str]) -> String {
+    let mut out = String::with_capacity(fmt.len() + args.iter().map(|a| a.len()).sum::<usize>());
+    let (mut chars, mut next) = (fmt.chars(), args.iter());
+    while let Some(c) = chars.next() {
+        let mut ahead = chars.clone();
+        match (c, ahead.next()) {
+            ('%', Some('%')) => out.push('%'),
+            ('%', Some(d @ ('s' | 'd'))) => match next.next() {
+                Some(a) => out.push_str(a),
+                None => {
+                    out.push('%');
+                    out.push(d);
+                }
+            },
+            _ => {
+                out.push(c);
+                continue;
+            }
+        }
+        chars = ahead;
+    }
+    out
+}
+
+/// A format with named directives (%A, %B, ...) filled in one pass: each `(letter, value)` stands where %letter does, and
+/// a value is never read again. A directive not named stays as it is.
+pub fn fill_named(fmt: &str, args: &[(char, &str)]) -> String {
+    let mut out = String::with_capacity(fmt.len());
+    let mut chars = fmt.chars();
+    while let Some(c) = chars.next() {
+        if c == '%' {
+            let mut ahead = chars.clone();
+            if let Some(v) = ahead.next().and_then(|d| args.iter().find(|(k, _)| *k == d)).map(|(_, v)| *v) {
+                out.push_str(v);
+                chars = ahead;
+                continue;
+            }
+        }
+        out.push(c);
+    }
+    out
 }
 
 #[cfg(test)]
@@ -344,6 +415,47 @@ mod tests {
         assert_eq!(c.get_n("%s note", 0), Some("%s notas"));
         assert_eq!(c.get_n("%s note", 5), Some("%s notas"));
         assert_eq!(c.get("missing"), None);
+    }
+
+    #[test]
+    fn arguments_are_filled_in_one_pass() {
+        let odd = ["cafe %s", "100%", "%d", "back\\", "it's \"q\"", "two\nlines", "%s%s", "%A %B"];
+        for a in odd {
+            for b in odd {
+                assert_eq!(fill("%s joined %s", &[a, b]), format!("{a} joined {b}"));
+                assert_eq!(fill_named("%A, %B %e", &[('A', a), ('B', b), ('e', "7")]), format!("{a}, {b} 7"));
+            }
+            assert_eq!(trf("no such message: %s", a), format!("no such message: {a}"));
+        }
+        assert_eq!(fill("%s and %s", &["one"]), "one and %s");
+        assert_eq!(fill("%d of %d, 100%% %s", &["3", "7", "%%"]), "3 of 7, 100% %%");
+        assert_eq!(fill("no placeholder", &["x"]), "no placeholder");
+        assert_eq!(fill_named("%Y %d%%", &[('Y', "2026")]), "2026 %d%%");
+    }
+
+    #[test]
+    fn the_plural_rules_are_the_three_every_reader_knows() {
+        let numbers = [0, 1, 2, 5, 21, 101];
+        for (rule, want) in [
+            ("n != 1", [1, 0, 1, 1, 1, 1]),
+            ("(n > 1)", [0, 0, 1, 1, 1, 1]),
+            ("0", [0, 0, 0, 0, 0, 0]),
+            ("", [1, 0, 1, 1, 1, 1]),
+        ] {
+            let got: Vec<Option<usize>> = numbers.iter().map(|n| plural_index(rule, *n)).collect();
+            assert_eq!(got, want.iter().map(|w| Some(*w)).collect::<Vec<_>>(), "{rule}");
+        }
+        for rule in ["n%10==1", "((n!=1))", "(n!=1", "n != 1 $(id -u)", "1"] {
+            assert_eq!(plural_index(rule, 2), None, "{rule}");
+        }
+    }
+
+    #[test]
+    fn a_context_keys_its_message() {
+        let c = Catalog::parse("msgid \"empty\"\nmsgstr \"vac\u{ed}o\"\n\nmsgctxt \"hint\"\nmsgid \"empty\"\nmsgstr \"vaciar\"\n\nmsgid \"x\"\nmsgstr \"y\"\n");
+        assert_eq!(c.get("empty"), Some("vac\u{ed}o"));
+        assert_eq!(c.get("hint|empty"), Some("vaciar"));
+        assert_eq!(c.get("x"), Some("y"));
     }
 
     #[test]

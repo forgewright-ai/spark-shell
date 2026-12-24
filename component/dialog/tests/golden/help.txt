@@ -3,7 +3,7 @@
   ❯ search help or ask                                talk  
                                                             
     lock the screen                       Super+Escape   ▸  
-    sign out or power off                                ▸  
+    log out or power off                                 ▸  
     add an account                                       ▸  
     save a password                                      ▸  
     update spark-shell                                   ▸  

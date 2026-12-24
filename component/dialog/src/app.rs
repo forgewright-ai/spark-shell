@@ -169,9 +169,7 @@ impl App {
                 .map(|r| r.text.trim())
                 .filter(|n| !n.is_empty() && n.chars().count() <= 32 && !n.chars().any(char::is_control));
             return Some(match whose {
-                Some(name) => spark_theme::lang::tr("the %s for %s, not shown")
-                    .replacen("%s", &spark_theme::lang::tr(&plain), 1)
-                    .replacen("%s", name, 1),
+                Some(name) => spark_theme::lang::fill(&spark_theme::lang::tr("the %s for %s, not shown"), &[&spark_theme::lang::tr(&plain), name]),
                 None => spark_theme::lang::trf("the %s, not shown", &spark_theme::lang::tr(&plain)),
             });
         }
@@ -3531,9 +3529,10 @@ impl App {
                 self.text(&mut list, &running.join(", "), true);
                 for p in tools.iter().filter(|p| p.dead.is_some()) {
                     list.push(Item::Text(
-                        spark_theme::lang::tr("%s stopped: %s")
-                            .replacen("%s", &spark_theme::lang::tr(&section_name(&p.label)), 1)
-                            .replacen("%s", &p.dead.clone().unwrap_or_default(), 1),
+                        spark_theme::lang::fill(
+                            &spark_theme::lang::tr("%s stopped: %s"),
+                            &[&spark_theme::lang::tr(&section_name(&p.label)), p.dead.as_deref().unwrap_or_default()],
+                        ),
                         false,
                     ));
                 }

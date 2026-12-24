@@ -94,6 +94,9 @@ fetching() {   # fetching PART WHAT [BYTES] -- the row a fetch prints as it star
     [ "$MODE" != dry ] || return 0
     row fetch "$1" "$2${3:+, $(size_mb "$3")}"
 }
+fetch_to() {   # fetch_to URL FILE -- a download over https alone: a stall under 1 KiB/s for a minute ends a try, two more follow; false with no FILE left
+    curl -fsSL --proto '=https,file' --proto-redir '=https' --connect-timeout 30 --speed-limit 1024 --speed-time 60 --retry 2 -o "$2" "$1" 2>/dev/null || { rm -f "$2"; return 1; }
+}
 write_failed() { row todo "$1" "$2"; [ "$failed" -gt 0 ] || failed_said=$2; failed=$((failed + 1)); }   # write_failed PART WORDS
 dry_close() { if [ "$would" -eq 0 ]; then echo "$(tl 'Nothing to do')"; else echo "$(tl '%s to do' "$would")"; fi; }
 loud() { [ "$MODE" = dry ] || [ "$VERBOSE" = 1 ]; }

@@ -11,13 +11,14 @@ def tool($n; $a): {name: $n, arguments: $a};
 def step($n; $a; $w): {name: $n, arguments: $a, said: $w};
 def b64: @base64 | gsub("="; "") | gsub("[+]"; "-") | gsub("/"; "_");
 def tr: ($T[0][.] // .);
-def trf($a): tr | sub("%s"; $a);
+def fill($a): reduce (split("%%")[] | split("%d") | join("%s") | split("%s")) as $p ({o: "", i: 0, n: 0}; (if .n > 0 then .o += "%" else . end) | .o += $p[0] | reduce $p[1:][] as $q (.; .o += (($a[.i] // "%s") | tostring) + $q | .i += 1) | .n += 1) | .o;
+def trf($a): tr | fill([$a]);
 def called: if (.description // "") != "" then .description else .name end;
 def said($d): ([if .name == $d then "default" | tr else empty end]
     + (if .state == "printing" then ["printing" | tr] elif (.enabled | not) then ["paused" | tr] elif .fault then [] else ["ready" | tr] end) + (.alerts // [])) | join(", ");
 def place: "spark-shell://printers/rows/printer/" + .name;
 def jobrows($queues): [.jobs[]? as $j | select($queues | any(.name == $j.queue)) | ($queues | map(select(.name == $j.queue))[0]) as $q
-    | {id: ("printers:job:" + $j.id), text: ("cancel job %s on %s" | tr | sub("%s"; $j.number) | sub("%s"; ($q | called))), group: "jobs",
+    | {id: ("printers:job:" + $j.id), text: ("cancel job %s on %s" | tr | fill([$j.number, ($q | called)])), group: "jobs",
        tool: tool("printers_cancel"; {job: $j.id})} | row];
 '
 printer_py() { python3 -I "$REPO/lib/printers.py" "$@"; }

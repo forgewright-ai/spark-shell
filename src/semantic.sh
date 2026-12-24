@@ -72,7 +72,7 @@ semantic_install() {   # the semantic row of on desktop: the model in place as p
     need semantic "fetch EmbeddingGemma 2 ($(size_mb "$SEMANTIC_SIZE")) for the dialog's search by meaning and check its sha256" || return 0
     fetching semantic "EmbeddingGemma 2 from Hugging Face" "$SEMANTIC_SIZE"
     mkdir -p "$(dirname "$SEMANTIC_MODEL")"
-    curl -fsSL --proto '=https,file' --proto-redir '=https' -o "$SEMANTIC_MODEL.new" --connect-timeout 30 --speed-limit 1024 --speed-time 60 "$SEMANTIC_URL" 2>/dev/null || { rm -f "$SEMANTIC_MODEL.new"; row todo semantic "could not fetch EmbeddingGemma 2 -- spark-shell on again"; return 0; }
+    fetch_to "$SEMANTIC_URL" "$SEMANTIC_MODEL.new" || { row todo semantic "could not fetch EmbeddingGemma 2 -- spark-shell on again"; return 0; }
     [ "$(sha256_of "$SEMANTIC_MODEL.new")" = "$SEMANTIC_SHA256" ] || { rm -f "$SEMANTIC_MODEL.new"; row todo semantic "the EmbeddingGemma 2 fetched is not the one spark-shell pins: not installed"; return 0; }
     mv "$SEMANTIC_MODEL.new" "$SEMANTIC_MODEL"
     row ok semantic "EmbeddingGemma 2 installed ($SEMANTIC_MODEL), sha256 checked"

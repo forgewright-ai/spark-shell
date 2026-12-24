@@ -48,8 +48,12 @@ pub fn clock() -> String {
 /// The day in the language's order, "Sunday, October 18": a message with %A (the weekday, 0 for Sunday), %B (the
 /// month, 0 for January) and %e (the day's number, no leading zero: %-d is not every libc's).
 pub fn day(weekday: usize, month: usize, mday: i32) -> String {
-    spark_theme::lang::tr("%A, %B %e")
-        .replace("%A", &crate::calendar::weekday_name(weekday))
-        .replace("%B", &crate::calendar::month(month))
-        .replace("%e", &mday.to_string())
+    spark_theme::lang::fill_named(
+        &spark_theme::lang::tr("%A, %B %e"),
+        &[
+            ('A', &crate::calendar::weekday_name(weekday)),
+            ('B', &crate::calendar::month(month)),
+            ('e', &mday.to_string()),
+        ],
+    )
 }

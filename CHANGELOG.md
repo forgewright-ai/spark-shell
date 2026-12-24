@@ -1,5 +1,42 @@
 # Changelog
 
+## v0.236.1
+
+- A theme that does not name a font, an icon set, a transparency or
+  what the bar, minimized windows and home show gets spark-shell's
+  default (Neon, Stone, 5%, icons), not the last theme's. gruvbox-dark
+  after The Sounding Gate is in Neon.
+- A font, an icon set or a transparency you pick stays through a
+  theme change, as the text size does. `theme face theme`, `theme
+  family theme` and `theme transparency theme` give it back to the
+  theme.
+- A font, an icon set or a transparency picked before this update
+  follows your next theme change. Pick it once more to keep it.
+- The downloads of home, the bar, minimized windows, the moving
+  wallpaper and the memory guard stop after a minute stalled and try
+  twice more, as voice and the search model do.
+- `spark-shell update` exits with an error when a part the release
+  needs is missing, and one line names it and the command that
+  fetches it.
+- `spark-shell check` says when the bar, minimized windows, the moving
+  wallpaper or the memory guard is not installed or is not the build
+  the release pins.
+- A font change reaches every open window's title, also one whose
+  title never changes.
+- A font or look change that no running sway takes says sway does
+  not answer, not done. With a terminal older than the last login it
+  reaches the sway that runs.
+- After a font change the receipt says open terminals show it once
+  reopened.
+- In Spanish and Portuguese, home shows a message that has a
+  context, such as an empty list, in your language.
+- Catalogs: only the listed plural rules are accepted, and arguments are filled in one pass.
+- The Spanish and Portuguese catalogs drop the entries no screen
+  shows.
+- Older lines say log in and log out.
+- The lock setting says the lock counts from the last use.
+- Translations can hold no hidden characters.
+
 ## v0.236
 
 - spark-shell no longer installs or styles a browser, a mail app or an

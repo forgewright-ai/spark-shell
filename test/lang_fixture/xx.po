@@ -1,0 +1,51 @@
+# The conformance catalog: odd but valid entries every reader must say the same way (test/lang_test.py drives the
+# shell, jq and Python readers, component/theme/tests/conformance.rs the Rust one; expected.tsv holds the answers).
+# Not shipped: lang/ holds the catalogs.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+msgid "empty"
+msgstr "vacío"
+
+msgctxt "hint"
+msgid "empty"
+msgstr "vaciar"
+
+msgid "%s joined %s"
+msgstr "%s se unió a %s"
+
+msgid "%d of %d"
+msgstr "%d de %d"
+
+msgid "%s is 100%% done"
+msgstr "%s está 100%% hecho"
+
+msgid "say \"%s\""
+msgstr "di \"%s\""
+
+msgid "two\nlines %s"
+msgstr "dos\nlíneas %s"
+
+msgid "it's %s"
+msgstr "es '%s'"
+
+msgid "a long "
+"message %s"
+msgstr "un mensaje "
+"largo %s"
+
+msgid "%s file"
+msgid_plural "%s files"
+msgstr[0] "%s archivo"
+msgstr[1] "%s archivos"
+
+msgctxt "hint"
+msgid "%s page"
+msgid_plural "%s pages"
+msgstr[0] "%s página"
+msgstr[1] "%s páginas"
+
+msgid "%A, %B %e"
+msgstr "%A, %e de %B"

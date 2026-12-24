@@ -3,7 +3,7 @@
 The language is SPARK_UI_LANG (what spark-shell chose and exported), then SPARK_LANG, then the first of LC_ALL,
 LC_MESSAGES, LANGUAGE and LANG that names one. The catalog is found in SPARK_LANG_DIR, else lang/ beside this
 folder. No gettext and no system locale: the reader takes the subset spark-shell writes (msgid, msgid_plural,
-msgstr, msgstr[N], continued quoted lines, the escapes \\ \" \\n \\t).
+msgstr, msgstr[N], msgctxt (the key CONTEXT|MESSAGE), continued quoted lines, the escapes \\ \" \\n \\t).
 
     from spark_lang import tr, trn
     raise Refused(tr("the selected volume changed or disappeared; refresh the devices"))
@@ -27,19 +27,21 @@ def _unquote(text):
 def parse(text):
     """The .po text as ({msgid: [forms]}, plural rule words)."""
     forms, rule = {}, ""
-    entry = {"id": "", "strs": [], "started": False, "plural": False}
+    entry = {"id": "", "ctx": None, "strs": [], "started": False, "plural": False}
     cur, idx = "", 0
 
     def flush():
         nonlocal rule
+        if entry["started"] and entry["ctx"] is not None:
+            entry["id"] = entry["ctx"] + "|" + entry["id"]   # a context: the key is CONTEXT|MESSAGE, as trc asks
         if entry["started"]:
-            if entry["id"] == "":
+            if entry["id"] == "" and entry["ctx"] is None:
                 for line in (entry["strs"][0] if entry["strs"] else "").splitlines():
                     if line.startswith("Plural-Forms:") and "plural=" in line:
                         rule = line.split("plural=", 1)[1].split(";")[0].strip()
             elif entry["strs"] and all(entry["strs"]) and (entry["plural"] or len(entry["strs"]) == 1):
                 forms[entry["id"]] = list(entry["strs"])
-        entry.update({"id": "", "strs": [], "started": False, "plural": False})
+        entry.update({"id": "", "ctx": None, "strs": [], "started": False, "plural": False})
 
     for raw in text.splitlines():
         line = raw.rstrip()
@@ -49,8 +51,12 @@ def parse(text):
             flush()
         elif line.startswith("msgid_plural "):
             entry["plural"], cur = True, "p"
-        elif line.startswith("msgid "):
+        elif line.startswith("msgctxt "):
             flush()
+            entry["ctx"], cur = _unquote(line[8:]), "c"
+        elif line.startswith("msgid "):
+            if entry["ctx"] is None:
+                flush()
             entry["started"], cur, entry["id"] = True, "i", _unquote(line[6:])
         elif line.startswith("msgstr["):
             close = line.index("] ")
@@ -61,7 +67,9 @@ def parse(text):
         elif line.startswith("msgstr "):
             idx, entry["strs"], cur = 0, [_unquote(line[7:])], "s"
         elif line.startswith('"'):
-            if cur == "i":
+            if cur == "c":
+                entry["ctx"] += _unquote(line)
+            elif cur == "i":
                 entry["id"] += _unquote(line)
             elif cur == "s" and idx < len(entry["strs"]):
                 entry["strs"][idx] += _unquote(line)
@@ -135,19 +143,30 @@ def _catalog():
         if code_ok(lang) and lang != "en":
             try:
                 with open(os.path.join(_folder(), lang + ".po"), encoding="utf-8") as handle:
-                    _loaded = parse(handle.read())
+                    forms, rule = parse(handle.read())
+                if plural_rule(rule):
+                    _loaded = (forms, rule)
             except OSError:
                 pass
     return _loaded
 
 
+# The plural rules a catalog may name, the same three in every reader (po2sh.awk, lang.rs): the rule's words without
+# spaces or tabs and without one pair of parentheses around them. No rule is n != 1; any other rule leaves the catalog
+# unread, so the words stay English.
+PLURAL_RULES = {"n!=1": lambda n: int(n != 1), "n>1": lambda n: int(n > 1), "0": lambda n: 0}
+
+
+def plural_rule(rule):
+    """The rule's key in PLURAL_RULES, or None for a rule no reader knows."""
+    flat = re.sub(r"[ \t]", "", rule)
+    flat = flat[1:-1] if flat[:1] == "(" and flat[-1:] == ")" else flat
+    flat = flat or "n!=1"
+    return flat if flat in PLURAL_RULES else None
+
+
 def _index(rule, n):
-    flat = rule.replace(" ", "").replace("(", "").replace(")", "")
-    if flat == "0":
-        return 0
-    if flat == "n>1":
-        return int(n > 1)
-    return int(n != 1)
+    return PLURAL_RULES[plural_rule(rule) or "n!=1"](n)
 
 
 def tr(message):

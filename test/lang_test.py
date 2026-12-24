@@ -5,6 +5,7 @@ its message's placeholders and its plural forms, and the generated shell catalog
     python3 -I test/lang_test.py
 """
 import glob
+import json
 import os
 import re
 import subprocess
@@ -114,10 +115,47 @@ def used():
 
 
 def placeholders(text):
-    return sorted(re.findall(r"%[sd%]|%[A-Za-z]", text))
+    """The placeholders in the order they stand: printf, jq's fill and Rust's fill take the arguments by position."""
+    return re.findall(PLACEHOLDER, text)
+
+
+PLACEHOLDER = r"%%|%[-+ #0]*[0-9]*(?:\.[0-9]+)?[sd]|%[A-Za-z]"
+
+
+# Formats whose placeholders are filled by name, not by position (calendar.rs fill_named, lang_date): a language may move
+# them. Every other translation keeps its message's placeholders in their order.
+REORDER_OK = {"%A, %B %e"}
+# hidden marks: the direction embeddings and isolates, the LRM, RLM and Arabic letter mark, the zero-width space, and the
+# line and paragraph separators
+BIDI = re.compile("[\u202a-\u202e\u2066-\u2069\u200e\u200f\u061c\u200b\u200c\u200d\ufeff\u00ad\u2028\u2029]")
+
+
+# The formats with placeholders past %s, %d and %%, each a listed kind: the dates, whose letters are filled by name
+# (lang_date, calendar.rs fill_named), and the clock's padded figures, said only by the shell's printf
+DATE_FORMATS = {"%A %d %B", "%A %d %B %Y", "%A %e %B", "%A, %B %e", "%a %d %b", "%d %B %Y", "%d %b", "%e %b %Y"}
+PRINTF_FORMATS = {"%d:%02d left", "%d:%02d to full"}
+
+
+def unsafe(msgid, s):
+    """Why a translation cannot stand as a format, or None."""
+    if msgid not in DATE_FORMATS | PRINTF_FORMATS and any(p not in ("%s", "%d", "%%") for p in placeholders(s) + placeholders(msgid)):
+        return "has a placeholder of another kind than %s, %d and %%"
+    if placeholders(s) != placeholders(msgid) and not (msgid in REORDER_OK and sorted(placeholders(s)) == sorted(placeholders(msgid))):
+        return "keeps not its message's placeholders in their order"
+    lone = re.compile(r"(?<!%)(?:%%)*%$")
+    if placeholders(msgid) and "%" in re.sub(PLACEHOLDER, "", s) or lone.search(s) and not lone.search(msgid):
+        return "has a lone %"
+    if "\\" in s:
+        return "holds a backslash"
+    if any((ord(c) < 32 or 127 <= ord(c) < 160) and not (c in "\n\t" and c in msgid) for c in s):
+        return "holds a control character"
+    if BIDI.search(s):
+        return "holds a direction control"
+    return None
 
 
 failures = []
+plural_rule = spark_lang.plural_rule
 
 
 def fail(text):
@@ -134,10 +172,15 @@ def check_po(code):
         fail("%s has no Plural-Forms header" % path)
         return forms
     nplurals = int(header.group(1))
+    if plural_rule(rule) is None:
+        fail("%s: the plural rule %r is not one the readers know (n != 1, n > 1, 0)" % (path, rule))
     # help's README is a fixed name in the code (#a4-help): no catalog entry names it, so a translation cannot point
     # the row elsewhere
     if "README.md" in text:
         fail("%s names README.md: help's README path is the code's, never a catalog's" % path)
+    for number, line in enumerate(text.split("\n"), 1):
+        if BIDI.search(line) or any(ord(c) < 32 and c != "\t" or ord(c) == 127 for c in line):
+            fail("%s:%d holds a control character or a direction control" % (path, number))
     lines = text.splitlines()
     # a msgid twice under one msgctxt (#169): a later change could edit one copy and leave the other. Read from the
     # lines, as parse() drops msgctxt: continued lines joined, a plural keyed on its msgid, obsolete "#~" entries skipped
@@ -151,12 +194,13 @@ def check_po(code):
             else:
                 msgid += spark_lang._unquote(line)
             continue
-        if msgid is not None:   # the msgid ends here: key it once
-            if (ctxt, msgid) in seen and msgid != "":
+        if msgid is not None:   # the msgid ends here: key it once, as the readers key it (CONTEXT|MESSAGE)
+            key = ctxt + "|" + msgid if ctxt else msgid
+            if key in seen and msgid != "":
                 twice += 1
-                fail("%s: msgid %r appears twice%s (lines %d and %d)"
-                     % (path, msgid, " under msgctxt %r" % ctxt if ctxt else "", seen[(ctxt, msgid)], start))
-            seen.setdefault((ctxt, msgid), start)
+                fail("%s: msgid %r appears twice%s (lines %d and %d): one reader would take the first, another the last"
+                     % (path, msgid, " under msgctxt %r" % ctxt if ctxt else "", seen[key], start))
+            seen.setdefault(key, start)
             ctxt, msgid = "", None
         part = None
         if line.startswith("msgctxt "):
@@ -175,7 +219,7 @@ def check_po(code):
             fail("%s: empty msgstr for %r" % (path, current))
     # a translation that is its message word for word, two English words or more: left untranslated;
     # these few are command words and names, the same in every language
-    same_ok = {"animation %s %s none, %s", "pad band %s %s %s%s", "pad view %s %s %s%s", "spark-shell %s", "spark-shell panel: %s"}
+    same_ok = {"animation %s %s none, %s", "pad band %s %s %s%s", "spark-shell %s", "spark-shell panel: %s"}
     for msgid, strs in forms.items():
         if strs == [msgid] and msgid not in same_ok and len(re.findall(r"\b[a-z]{3,}\b", re.sub(r"%[A-Za-z]", " ", msgid))) >= 2:
             fail("%s: %r is not translated: its msgstr is the message" % (path, msgid))
@@ -185,25 +229,41 @@ def check_po(code):
         for s in strs:
             if msgid[:1].islower() and s[:1].isupper():
                 fail("%s: %r starts in lowercase and its translation does not: %r" % (path, msgid, s))
-            if placeholders(s) != placeholders(msgid):
-                fail("%s: %r keeps no placeholders of its message: %r" % (path, msgid, s))
+            why = unsafe(msgid, s)
+            if why:
+                fail("%s: the translation of %r %s: %r" % (path, msgid, why, s))
     print("ok    %s: %d messages, %d plural forms, rule %s" % (path, len(forms), nplurals, rule))
     return forms
 
 
-def unused(forms):
-    """Messages in a catalog that no source file says in any form: a warning only (provider rows and tables reach the catalog by text)."""
+# Messages no source file says whole, because the code builds them while it runs; each with where it is built
+BUILT = {
+    "shown at the top of the screen": "src/facts.sh and src/bar.sh: shown, then bar_place_words; the dialog says the line",
+}
+
+
+def source_text():
+    """Every shipped source as one lowercase text, as a message may stand in it: Python's adjacent literals and a line
+    continued with a backslash joined, Rust's \\u{..} and the escapes undone, a shell quote put back."""
     blob = ""
-    for pattern in ("src/*.sh", "src/*/*.sh", "lib/*.py", "component/*/src/**/*.rs", "bin/*"):
+    for pattern in ("src/*.sh", "src/*/*.sh", "lib/*.py", "component/*/src/**/*.rs", "spark-shell", "template/**/*", "distro/**/*",
+                    "config.example", "asset/**/*.json", "gallery/**/*.json"):
         for path in glob.glob(os.path.join(REPO, pattern), recursive=True):
             if os.path.isfile(path):
                 with open(path, encoding="utf-8", errors="replace") as handle:
-                    blob += handle.read()
-    blob = unrust(blob) + blob + blob.replace("'\\''", "'")
+                    blob += handle.read() + "\n"
+    blob = re.sub(r"\"\s*\n\s*\"|'\s*\n\s*'", "", blob)
+    blob = re.sub(r"\\\n\s*", "", blob)
+    said = unrust(blob)
+    return (blob + "\n" + said + "\n" + blob.replace("'\\''", "'").replace("'\"'\"'", "'")).lower()
+
+
+def unused(forms, text):
+    """Messages in a catalog that no source says and BUILT does not list."""
     stale = []
     for m in forms:
-        tail = m.split("|", 1)[-1] if "|" in m else m
-        if tail not in blob and m not in blob and tail.replace("\n", "\\n") not in blob:
+        tail = (m.split("|", 1)[-1] if "|" in m else m).lower()
+        if tail not in text and tail.replace("\n", "\\n") not in text and m not in BUILT:
             stale.append(m)
     return sorted(stale)
 
@@ -217,6 +277,193 @@ def one_line_names():
     return names + ["AI access"]
 
 
+def po_text(s):
+    return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\t", "\\t") + '"'
+
+
+HOSTILE = ["it's", "'; touch MARK; '", "$(touch MARK)", "`touch MARK`", "a ;; *) touch MARK ;;", "x) touch MARK ;;",
+           "two\nlines $(touch MARK)", "ends in a backslash \\", "\\", "%s \"q\" $HOME ${HOME} \\$(touch MARK)", "*", "\t[a-z]?"]
+
+
+def generators():
+    """po2sh.awk and po2json.awk carry hostile messages as data, and refuse a plural rule the readers do not know."""
+    with tempfile.TemporaryDirectory() as scratch:
+        mark = os.path.join(scratch, "ran")
+        entries = [(h.replace("MARK", mark), "es " + h.replace("MARK", mark)) for h in HOSTILE]
+        body = 'msgid ""\nmsgstr ""\n"Plural-Forms: nplurals=2; plural=(n > 1);\\n"\n\n'
+        for m, t in entries:
+            body += "msgid %s\nmsgstr %s\n\n" % (po_text(m), po_text(t))
+        plural = "%s thing " + entries[1][0]
+        body += "msgid %s\nmsgid_plural %s\nmsgstr[0] %s\nmsgstr[1] %s\n" % (po_text(plural), po_text("many"), po_text(entries[2][1]), po_text(entries[3][1]))
+        po = os.path.join(scratch, "xx.po")
+        with open(po, "w", encoding="utf-8") as handle:
+            handle.write(body)
+        forms = spark_lang.parse(body)[0]
+        sh = subprocess.run(["awk", "-f", os.path.join(REPO, "lang", "po2sh.awk"), po], capture_output=True, text=True, check=True).stdout
+        cat = os.path.join(scratch, "xx.sh")
+        with open(cat, "w", encoding="utf-8") as handle:
+            handle.write(sh)
+        bad = 0
+        for m, t in entries:
+            got = subprocess.run(["sh", "-c", '. "$1" && _tr "$2" && printf "%s" "$_lgt"', "sh", cat, m], capture_output=True, text=True).stdout
+            if got != t or forms.get(m) != [t]:
+                bad += 1
+                fail("po2sh.awk says %r for %r, the reader %r, the .po %r" % (got, m, forms.get(m), t))
+        got = subprocess.run(["sh", "-c", '. "$1" && _trn "$2" && _lplural 1 && printf "%s|%s|%s|" "$_lgpi" "$_lgp0" "$_lgp1" && _lplural 2 && printf "%s" "$_lgpi"',
+                              "sh", cat, plural], capture_output=True, text=True).stdout
+        if got != "0|%s|%s|1" % (entries[2][1], entries[3][1]):
+            bad += 1
+            fail("po2sh.awk's plural of a hostile entry is %r" % got)
+        js = subprocess.run(["awk", "-f", os.path.join(REPO, "lang", "po2json.awk"), po], capture_output=True, text=True, check=True).stdout
+        if json.loads(js) != {m: t for m, t in entries}:
+            bad += 1
+            fail("po2json.awk's object is not the .po's: %r" % js)
+        if os.path.exists(mark):
+            bad += 1
+            fail("a generated catalog ran a command from a message")
+        if not bad:
+            print("ok    po2sh.awk and po2json.awk keep %d hostile messages as data" % len(entries))
+        for rule in ("n != 1", "(n > 1)", "0", " ( n!=1 ) "):
+            with open(po, "w", encoding="utf-8") as handle:
+                handle.write('msgid ""\nmsgstr ""\n"Plural-Forms: nplurals=2; plural=%s;\\n"\n' % rule)
+            ran = subprocess.run(["awk", "-f", os.path.join(REPO, "lang", "po2sh.awk"), po], capture_output=True, text=True)
+            if ran.returncode != 0 or plural_rule(rule) is None:
+                fail("the plural rule %r is refused" % rule)
+        for rule in ("$(touch %s)" % mark, "n != 1 $(touch %s)" % mark, "`touch %s`" % mark, "n%10==1", "n!=1)) ; touch " + mark + " ; ((1", "n==1?0:1", "1", "((n!=1))", "(n!=1"):
+            with open(po, "w", encoding="utf-8") as handle:
+                handle.write('msgid ""\nmsgstr ""\n"Plural-Forms: nplurals=2; plural=%s;\\n"\n' % rule)
+            ran = subprocess.run(["awk", "-f", os.path.join(REPO, "lang", "po2sh.awk"), po], capture_output=True, text=True)
+            if ran.returncode == 0 or ran.stdout or plural_rule(rule) is not None:
+                fail("the plural rule %r is taken: %r" % (rule, ran.stdout))
+        if os.path.exists(mark):
+            fail("a plural rule ran a command")
+        print("ok    po2sh.awk takes only the plural rules n != 1, n > 1 and 0")
+
+
+FIXTURE = os.path.join(REPO, "test", "lang_fixture")
+
+
+def fixture():
+    """test/lang_fixture/expected.tsv as rows of fields, its escapes undone."""
+    esc = {"\\": "\\", "t": "\t", "n": "\n", "r": "\r", "e": "\x1b"}
+    rows = []
+    for line in read("test/lang_fixture/expected.tsv").split("\n"):
+        if line and not line.startswith("#"):
+            rows.append([re.sub(r"\\(.)", lambda m: esc[m.group(1)], f) for f in line.split("\t")])
+    return rows
+
+
+def jq_fill():
+    """The one fill every jq program defines, and fail on a line that fills a format's arguments one after another."""
+    fills = set()
+    for path in sorted(glob.glob(os.path.join(REPO, "src", "*.sh"))):
+        rel = os.path.relpath(path, REPO)
+        for number, line in enumerate(read(rel).splitlines(), 1):
+            fills.update(re.findall(r"def fill\(\$a\):[^\n]*", line))
+            if re.search(r'sub\("%[sd]"[^\n]*\|\s*sub\("%[sd]"|trf\([^()]*\)\s*\|\s*(?:trf|sub)\(', line):
+                fail("%s:%d fills a format's arguments one after another: use fill([...])" % (rel, number))
+    if len(fills) != 1:
+        fail("the jq programs define fill %d ways: %r" % (len(fills), sorted(fills)))
+    return sorted(fills)[0] if fills else ""
+
+
+def conformance():
+    """The shell, jq and Python readers say test/lang_fixture/xx.po as expected.tsv says (the Rust reader: cargo test
+    --test conformance in component/theme): context, plurals, arguments as they are, a missing message itself."""
+    rows = fixture()
+    before = len(failures)
+    po = os.path.join(FIXTURE, "xx.po")
+    cases = [r for r in rows if r[0] in ("get", "fill", "count")]
+    # the shell: the generated catalog through src/lang.sh's tl and tln, as spark-shell says it
+    argv = []
+    for r in cases:
+        argv += {"get": lambda: ["get", r[1]], "fill": lambda: ["fill", r[1], str(len(r) - 3)] + r[3:],
+                 "count": lambda: ["count", r[1], r[2], r[3]]}[r[0]]()
+    with tempfile.TemporaryDirectory() as scratch:
+        os.mkdir(os.path.join(scratch, "lang"))   # the catalog beside the generators, as lang/ holds them
+        for name, there in (("xx.po", po), ("po2sh.awk", os.path.join(REPO, "lang", "po2sh.awk")), ("po2json.awk", os.path.join(REPO, "lang", "po2json.awk"))):
+            with open(there, encoding="utf-8") as src, open(os.path.join(scratch, "lang", name), "w", encoding="utf-8") as dst:
+                dst.write(src.read())
+        script = ('REPO=$1 STATE_DIR=$2/state CONFIG=$2/none XDG_RUNTIME_DIR=$2 SPARK_LANG=xx; mkdir_private() { mkdir -p "$1"; }\n'
+                  '. "$REPO/src/lang.sh"; LANG_DIR=$2/lang; lang_init; shift 2\n'
+                  'said() { _f=$1 _k=$2; shift 2; case $_k in 1) tl "$_f" "$1" ;; 2) tl "$_f" "$1" "$2" ;; *) tl "$_f" ;; esac; }\n'
+                  'while [ $# -gt 0 ]; do case $1 in\n'
+                  '    get) tl "$2"; shift 2 ;;\n'
+                  '    fill) said "$2" "$3" "$4" "$5"; _k=$3; shift 3; shift "$_k" ;;\n'
+                  '    count) tln "$2" "$3" "$4"; shift 4 ;;\n'
+                  'esac; printf "\\036"; done')
+        ran = subprocess.run(["sh", "-c", script, "sh", REPO, scratch] + argv, capture_output=True, text=True)
+    shell = ran.stdout.split("\036")[:-1]
+    if ran.returncode != 0 or len(shell) != len(cases):
+        fail("the shell reader stopped: %r" % ran.stderr)
+    # jq: the JSON catalog through the programs' tr and fill (jq reads no plural)
+    js = subprocess.run(["awk", "-f", os.path.join(REPO, "lang", "po2json.awk"), po], capture_output=True, text=True, check=True).stdout
+    program = "def tr: ($T[0][.] // .); " + jq_fill() + ' .[] | . as $r | if $r[0] == "get" then $r[1] | tr else $r[1] | tr | fill($r[3:]) end'
+    ran = subprocess.run(["jq", "-c", "--argjson", "T", "[%s]" % js, program], input=json.dumps([r for r in cases if r[0] != "count"]),
+                         capture_output=True, text=True)
+    jq = iter(json.loads(x) for x in ran.stdout.splitlines())
+    if ran.returncode != 0:
+        fail("the jq reader stopped: %r" % ran.stderr)
+    # Python: spark_lang, a format filled by Python's own %
+    keep = {k: os.environ.get(k) for k in ("SPARK_UI_LANG", "SPARK_LANG_DIR")}
+    os.environ.update(SPARK_UI_LANG="xx", SPARK_LANG_DIR=FIXTURE)
+    spark_lang._loaded = None
+    for i, r in enumerate(cases):
+        kind, want = r[0], r[2] if r[0] != "count" else r[4]
+        if kind == "get":
+            py = spark_lang.tr(r[1])
+        elif kind == "fill":
+            fmt = spark_lang.tr(r[1])
+            conv = re.findall(r"%[sd%]", fmt)
+            args = iter(r[3:])
+            py = fmt % tuple(int(next(args)) if c == "%d" else next(args) for c in conv if c != "%%")
+        else:
+            py = spark_lang.trn(int(r[1]), r[2], r[3])
+        said = {"shell": shell[i] if i < len(shell) else None, "Python": py}
+        if kind != "count":
+            said["jq"] = next(jq, None)
+        for reader, got in said.items():
+            if got != want:
+                fail("%s says %r for %s %r, not %r" % (reader, got, kind, r[1:-1] if kind == "count" else r[1:2] + r[3:], want))
+    # the plural rules, and a rule no reader takes
+    numbers = [int(n) for n in next(r for r in rows if r[0] == "numbers")[1:]]
+    with tempfile.TemporaryDirectory() as scratch:
+        po2, cat = os.path.join(scratch, "xx.po"), os.path.join(scratch, "xx.sh")
+        for r in rows:
+            if r[0] not in ("plural", "refused-rule"):
+                continue
+            with open(po2, "w", encoding="utf-8") as handle:
+                handle.write('msgid ""\nmsgstr ""\n"Plural-Forms: nplurals=2; plural=%s;\\n"\n\nmsgid "yes"\nmsgstr "si"\n' % r[1])
+            built = subprocess.run(["awk", "-f", os.path.join(REPO, "lang", "po2sh.awk"), po2], capture_output=True, text=True)
+            os.environ["SPARK_LANG_DIR"] = scratch
+            spark_lang._loaded = None
+            if r[0] == "refused-rule":
+                if built.returncode == 0 or built.stdout or spark_lang.plural_rule(r[1]) is not None or spark_lang.tr("yes") != "yes":
+                    fail("the plural rule %r is taken" % r[1])
+                continue
+            with open(cat, "w", encoding="utf-8") as handle:
+                handle.write(built.stdout)
+            got = subprocess.run(["sh", "-c", '. "$1"; shift; for n; do _lplural "$n"; printf "%s " "$_lgpi"; done', "sh", cat]
+                                 + [str(n) for n in numbers], capture_output=True, text=True).stdout.split()
+            py = [str(spark_lang._index(r[1], n)) for n in numbers]
+            if got != r[2:] or py != r[2:] or spark_lang.tr("yes") != "si":
+                fail("the plural rule %r: the shell says %r, Python %r, the table %r" % (r[1], got, py, r[2:]))
+    spark_lang._loaded = None
+    for k, v in keep.items():
+        if v is None:
+            os.environ.pop(k, None)
+        else:
+            os.environ[k] = v
+    # the catalog check
+    for r in rows:
+        if r[0] == "check":
+            why = unsafe(r[1], r[2])
+            if (why is None) != (r[3] == "-") or r[3] != "-" and r[3] not in why:
+                fail("the catalog check says %r of %r for %r, not %r" % (why, r[2], r[1], r[3]))
+    if len(failures) == before:
+        print("ok    the shell, jq and Python readers say test/lang_fixture as expected.tsv does (%d rows)" % len(rows))
+
+
 def main():
     if "--missing" in sys.argv:   # the messages a catalog lacks, as .po entries to translate
         forms = spark_lang.parse(read("lang/es.po"))[0]
@@ -227,8 +474,11 @@ def main():
     codes = sorted(os.path.basename(p)[:-3] for p in glob.glob(os.path.join(REPO, "lang", "*.po")))
     if "es" not in codes:
         fail("lang/es.po is missing")
+    generators()
+    conformance()
     seen = used()
     print("ok    %d messages in the source" % len(seen))
+    text, keys = source_text(), {}
     for code in codes:
         forms = check_po(code)
         missing = [m for m in seen if m not in forms]
@@ -236,11 +486,12 @@ def main():
             fail("lang/%s.po lacks %r (%s)" % (code, m, seen[m][0]))
         if len(missing) > 40:
             fail("lang/%s.po lacks %d more" % (code, len(missing) - 40))
-        stale = unused(forms)
-        for m in stale[:40]:
-            print("warn  lang/%s.po: unused msgid %r" % (code, m))
-        if len(stale) > 40:
-            print("warn  lang/%s.po: %d more unused msgids" % (code, len(stale) - 40))
+        stale = unused(forms, text)
+        for m in stale:
+            fail("lang/%s.po: no code says %r: remove it, or list it in BUILT with where it is built" % (code, m))
+        if not stale:
+            print("ok    lang/%s.po: every message is said by the code" % code)
+        keys[code] = set(forms)
         # the generated shell catalog says what the Python reader says
         with tempfile.TemporaryDirectory() as scratch:
             out = os.path.join(scratch, code + ".sh")
@@ -267,6 +518,13 @@ def main():
             said = forms.get(m, [m])[0]
             if len(m) > 16 or len(said) > 16:
                 fail("lang/%s.po: %r is %r, past the 16 letters a name has beside its value" % (code, m, said))
+    for code in codes:   # every catalog holds the same messages: one with a message another lacks says it in English there
+        for other in codes:
+            for m in sorted(keys.get(code, set()) - keys.get(other, set()))[:40]:
+                fail("lang/%s.po has %r and lang/%s.po does not" % (code, m, other))
+    for m in BUILT:
+        if any(m not in k for k in keys.values()):
+            fail("BUILT lists %r and a catalog lacks it" % m)
     if failures:
         print("lang_test: %d failed" % len(failures))
         return 1

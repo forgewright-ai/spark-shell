@@ -383,9 +383,9 @@ panel_act_theme() {   # the theme steps: the text, the wallpaper, save, delete, 
         picture) _r=$(cmd_theme picture "$_arg" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | sed -n 1p ;;
         words) theme_words_step "$_arg" ;;
         alpha) case $_arg in 1|1.0|0|0.[0-9]|0.[0-9][0-9]) ;; *) echo "$(tl 'alpha is 0 to 1, as 0.95')"; return 1 ;; esac
-            config_set ALPHA "$_arg" >/dev/null; ALPHA=$_arg; export ALPHA; look_apply "alpha is $_arg" || return 1
+            own_keep ALPHA ALPHA "$_arg" || return 1; ALPHA=$_arg; export ALPHA; look_apply "alpha is $_arg" || return 1   # yours now: a theme leaves it
             echo "$(tl 'alpha at %s' "$_arg")" ;;
-        transparency|see-through) case ${_arg%\%} in more|less|[0-9]|[1-4][0-9]|50) alpha_step "${_arg%\%}" ;; *) echo "$(tl 'transparency takes more or less, or a percent from 0 to 50')"; return 1 ;; esac ;;   # see-through: synonym
+        transparency|see-through) case ${_arg%\%} in more|less|theme|[0-9]|[1-4][0-9]|50) alpha_step "${_arg%\%}" ;; *) echo "$(tl 'transparency takes more or less, or a percent from 0 to 50')"; return 1 ;; esac ;;   # see-through: synonym
         preview) theme_preview "$_arg" ;;
         animation) anim_step "$_arg" ;;
         saver) saver_step "$_arg" ;;   # the screensaver: display's before v0.193

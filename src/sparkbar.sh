@@ -31,7 +31,7 @@ sparkbar_install() {   # the bar's row of on desktop: in place as pinned, or fet
     need bar "fetch spark-bar for $_sbr and check its sha256" || return 0
     _sbf=$TMP/spark-bar
     fetching bar "spark-bar for $_sbr"
-    curl -fsSL --proto '=https,file' --proto-redir '=https' -o "$_sbf" "$DIALOG_URL/$_sbr/spark-bar-$_sbt" 2>/dev/null || { rm -f "$_sbf"; row todo bar "could not fetch spark-bar for $_sbr -- spark-shell on desktop again"; return 0; }
+    fetch_to "$DIALOG_URL/$_sbr/spark-bar-$_sbt" "$_sbf" || { row todo bar "could not fetch spark-bar for $_sbr -- spark-shell on desktop again"; return 0; }
     [ "$(sha256_of "$_sbf")" = "$_sbw" ] || { rm -f "$_sbf"; row todo bar "the spark-bar fetched for $_sbr is not the one the tree pins: not installed"; return 0; }
     mkdir -p "$(dirname "$SPARKBAR_BIN")" && cp "$_sbf" "$SPARKBAR_BIN.new" && chmod 755 "$SPARKBAR_BIN.new" && mv "$SPARKBAR_BIN.new" "$SPARKBAR_BIN" \
         || { rm -f "$SPARKBAR_BIN.new"; row todo bar "could not write $SPARKBAR_BIN -- spark-shell on again"; acting=0; return 0; }
