@@ -219,7 +219,7 @@ def check_po(code):
             fail("%s: empty msgstr for %r" % (path, current))
     # a translation that is its message word for word, two English words or more: left untranslated;
     # these few are command words and names, the same in every language
-    same_ok = {"animation %s %s none, %s", "pad band %s %s %s%s", "pad view %s %s %s%s", "spark-shell %s", "spark-shell panel: %s"}
+    same_ok = {"animation %s %s none, %s", "pad band %s %s %s%s", "spark-shell %s", "spark-shell panel: %s"}
     for msgid, strs in forms.items():
         if strs == [msgid] and msgid not in same_ok and len(re.findall(r"\b[a-z]{3,}\b", re.sub(r"%[A-Za-z]", " ", msgid))) >= 2:
             fail("%s: %r is not translated: its msgstr is the message" % (path, msgid))
@@ -236,19 +236,34 @@ def check_po(code):
     return forms
 
 
-def unused(forms):
-    """Messages in a catalog that no source file says in any form: a warning only (provider rows and tables reach the catalog by text)."""
+# Messages no source file says whole, because the code builds them while it runs; each with where it is built
+BUILT = {
+    "shown at the top of the screen": "src/facts.sh and src/bar.sh: shown, then bar_place_words; the dialog says the line",
+}
+
+
+def source_text():
+    """Every shipped source as one lowercase text, as a message may stand in it: Python's adjacent literals and a line
+    continued with a backslash joined, Rust's \\u{..} and the escapes undone, a shell quote put back."""
     blob = ""
-    for pattern in ("src/*.sh", "src/*/*.sh", "lib/*.py", "component/*/src/**/*.rs", "bin/*"):
+    for pattern in ("src/*.sh", "src/*/*.sh", "lib/*.py", "component/*/src/**/*.rs", "spark-shell", "template/**/*", "distro/**/*",
+                    "config.example", "asset/**/*.json", "gallery/**/*.json"):
         for path in glob.glob(os.path.join(REPO, pattern), recursive=True):
             if os.path.isfile(path):
                 with open(path, encoding="utf-8", errors="replace") as handle:
-                    blob += handle.read()
-    blob = unrust(blob) + blob + blob.replace("'\\''", "'")
+                    blob += handle.read() + "\n"
+    blob = re.sub(r"\"\s*\n\s*\"|'\s*\n\s*'", "", blob)
+    blob = re.sub(r"\\\n\s*", "", blob)
+    said = unrust(blob)
+    return (blob + "\n" + said + "\n" + blob.replace("'\\''", "'").replace("'\"'\"'", "'")).lower()
+
+
+def unused(forms, text):
+    """Messages in a catalog that no source says and BUILT does not list."""
     stale = []
     for m in forms:
-        tail = m.split("|", 1)[-1] if "|" in m else m
-        if tail not in blob and m not in blob and tail.replace("\n", "\\n") not in blob:
+        tail = (m.split("|", 1)[-1] if "|" in m else m).lower()
+        if tail not in text and tail.replace("\n", "\\n") not in text and m not in BUILT:
             stale.append(m)
     return sorted(stale)
 
@@ -463,6 +478,7 @@ def main():
     conformance()
     seen = used()
     print("ok    %d messages in the source" % len(seen))
+    text, keys = source_text(), {}
     for code in codes:
         forms = check_po(code)
         missing = [m for m in seen if m not in forms]
@@ -470,11 +486,12 @@ def main():
             fail("lang/%s.po lacks %r (%s)" % (code, m, seen[m][0]))
         if len(missing) > 40:
             fail("lang/%s.po lacks %d more" % (code, len(missing) - 40))
-        stale = unused(forms)
-        for m in stale[:40]:
-            print("warn  lang/%s.po: unused msgid %r" % (code, m))
-        if len(stale) > 40:
-            print("warn  lang/%s.po: %d more unused msgids" % (code, len(stale) - 40))
+        stale = unused(forms, text)
+        for m in stale:
+            fail("lang/%s.po: no code says %r: remove it, or list it in BUILT with where it is built" % (code, m))
+        if not stale:
+            print("ok    lang/%s.po: every message is said by the code" % code)
+        keys[code] = set(forms)
         # the generated shell catalog says what the Python reader says
         with tempfile.TemporaryDirectory() as scratch:
             out = os.path.join(scratch, code + ".sh")
@@ -501,6 +518,13 @@ def main():
             said = forms.get(m, [m])[0]
             if len(m) > 16 or len(said) > 16:
                 fail("lang/%s.po: %r is %r, past the 16 letters a name has beside its value" % (code, m, said))
+    for code in codes:   # every catalog holds the same messages: one with a message another lacks says it in English there
+        for other in codes:
+            for m in sorted(keys.get(code, set()) - keys.get(other, set()))[:40]:
+                fail("lang/%s.po has %r and lang/%s.po does not" % (code, m, other))
+    for m in BUILT:
+        if any(m not in k for k in keys.values()):
+            fail("BUILT lists %r and a catalog lacks it" % m)
     if failures:
         print("lang_test: %d failed" % len(failures))
         return 1

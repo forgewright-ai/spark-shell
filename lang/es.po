@@ -158,14 +158,8 @@ msgstr "la barra de estado"
 msgid "sound"
 msgstr "sonido"
 
-msgid "output and volume"
-msgstr "salida y volumen"
-
 msgid "microphone"
 msgstr "micrófono"
-
-msgid "input and level"
-msgstr "entrada y nivel"
 
 msgid "media"
 msgstr "multimedia"
@@ -200,9 +194,6 @@ msgstr "perfiles de WireGuard y OpenVPN"
 msgid "firewall"
 msgstr "cortafuegos"
 
-msgid "traffic rules and guarded recovery"
-msgstr "reglas de tráfico y recuperación protegida"
-
 msgid "storage"
 msgstr "almacenamiento"
 
@@ -211,9 +202,6 @@ msgstr "unidades y espacio libre"
 
 msgid "keyboard"
 msgstr "teclado"
-
-msgid "layouts, repeat and compose"
-msgstr "distribuciones, repetición y composición"
 
 msgid "mouse"
 msgstr "ratón"
@@ -245,14 +233,8 @@ msgstr "carga"
 msgid "passwords"
 msgstr "contraseñas"
 
-msgid "saved passwords and the keyring"
-msgstr "contraseñas guardadas y el llavero"
-
 msgid "accounts"
 msgstr "cuentas"
-
-msgid "people, their roles, AI access"
-msgstr "personas, sus roles y el acceso de la IA"
 
 msgid "language & region"
 msgstr "idioma y región"
@@ -269,17 +251,11 @@ msgstr "zona horaria y la hora"
 msgid "voice input"
 msgstr "entrada de voz"
 
-msgid "click the mic, or off"
-msgstr "haz clic en el micrófono, o desactivada"
-
 msgid "click the mic"
 msgstr "haz clic en el micrófono"
 
 msgid "connections"
 msgstr "conexiones"
-
-msgid "tools and the model"
-msgstr "herramientas y el modelo"
 
 # --- settings: the groups
 msgid "appearance"
@@ -310,14 +286,6 @@ msgstr "lo último que se hizo, deshecho"
 
 msgid "the project, the license, the credits"
 msgstr "el proyecto, la licencia, los créditos"
-
-msgid "native print service unavailable"
-msgstr "impresión no disponible"
-
-msgid "%s native print queue"
-msgid_plural "%s native print queues"
-msgstr[0] "%s cola de impresión"
-msgstr[1] "%s colas de impresión"
 
 msgid "down: no carrier on the wire"
 msgstr "sin conexión: no hay señal en el cable"
@@ -417,9 +385,6 @@ msgstr "1 unidad de red"
 msgid "%s network drives"
 msgstr "%s unidades de red"
 
-msgid "none saved yet"
-msgstr "ninguna guardada aún"
-
 msgid "%s saved"
 msgstr "%s guardadas"
 
@@ -431,9 +396,6 @@ msgstr "%s permitidas"
 
 msgid "every app allowed"
 msgstr "todas las aplicaciones permitidas"
-
-msgid "Enter opens one"
-msgstr "Intro abre una"
 
 # --- the clock
 msgid "zone %s"
@@ -851,9 +813,6 @@ msgstr "conjunto de iconos"
 msgid "font"
 msgstr "fuente"
 
-msgid "none · more"
-msgstr "ninguno · más"
-
 msgid "the gallery"
 msgstr "la galería"
 
@@ -1010,9 +969,6 @@ msgstr "oculta"
 
 msgid "system tray"
 msgstr "bandeja del sistema"
-
-msgid "none saved: ask at the prompt"
-msgstr "ninguna guardada: pídela en el prompt"
 
 msgid "none saved"
 msgstr "ninguna guardada"
@@ -1480,9 +1436,6 @@ msgstr "nombre de la carpeta"
 
 msgid "hidden apps"
 msgstr "aplicaciones ocultas"
-
-msgid "hide this app"
-msgstr "ocultar esta aplicación"
 
 msgid "holding a key for voice input needs a newer spark."
 msgstr "mantener pulsada una tecla para la entrada de voz requiere una versión más reciente de spark."
@@ -3691,9 +3644,6 @@ msgstr "%s proyectos y sus licencias"
 msgid "CREDITS.md in %s"
 msgstr "CREDITS.md en %s"
 
-msgid "installed at %s"
-msgstr "instalada en %s"
-
 msgid "%s work"
 msgstr "%s obra"
 
@@ -5318,9 +5268,6 @@ msgstr "la ruta de instalación de red nativa no está disponible"
 msgid "use the installed native network permission helper"
 msgstr "usa el programa auxiliar de permisos de red nativo instalado"
 
-msgid "printers take default, pause, resume or cancel"
-msgstr "las impresoras admiten default, pause, resume o cancel"
-
 msgid "that printer is not in the configured native queues"
 msgstr "esa impresora no está en las colas nativas configuradas"
 
@@ -5344,9 +5291,6 @@ msgstr "el servicio nativo no informó de la impresora predeterminada elegida"
 
 msgid "the native service did not confirm the printer state"
 msgstr "el servicio nativo no confirmó el estado de la impresora"
-
-msgid "printers take status or an action and a native queue or job"
-msgstr "las impresoras admiten status, o una acción y una cola o trabajo nativos"
 
 msgid "the scanners could not be listed"
 msgstr "no se pudieron listar los escáneres"
@@ -6753,14 +6697,8 @@ msgstr "el servicio rechazó un ajuste de red"
 msgid "printers"
 msgstr "impresoras"
 
-msgid "queues, jobs and the default"
-msgstr "colas, trabajos y la predeterminada"
-
 msgid "scanners"
 msgstr "escáneres"
-
-msgid "scan a document or a photo"
-msgstr "escanear un documento o una foto"
 
 msgid "no scanner found"
 msgstr "no se encontró ningún escáner"
@@ -7257,9 +7195,6 @@ msgstr "adaptador bluetooth encendido"
 msgid "animation %s"
 msgstr "animación %s"
 
-msgid "app icons %s"
-msgstr "iconos de apps %s"
-
 msgid "app spacing %s"
 msgstr "espaciado de apps %s"
 
@@ -7434,12 +7369,6 @@ msgstr "un sway en marcha muestra su primer cuadro ahora, y %s; spark-shell them
 msgid "animation none %s the dialog opens and closes with no motion"
 msgstr "animation none %s el diálogo se abre y se cierra sin movimiento"
 
-msgid "app icons %s %s on or off"
-msgstr "app icons %s %s on u off"
-
-msgid "app icons are %s already"
-msgstr "los iconos de apps ya están en %s"
-
 msgid "app spacing %s %s none, groups or rows"
 msgstr "app spacing %s %s none, groups o rows"
 
@@ -7478,15 +7407,6 @@ msgstr "la pantalla %s no tiene imagen propia: muestra el fondo de pantalla"
 
 msgid "the background is back: none is the background now, and %s"
 msgstr "el fondo ha vuelto: none es el fondo ahora, y %s"
-
-msgid "the bar in %s"
-msgstr "la barra en %s"
-
-msgid "the bar in %s %s signs or words"
-msgstr "la barra en %s %s signs o words"
-
-msgid "the bar is in %s already"
-msgstr "la barra ya está en %s"
 
 msgid "the icon set is %s already"
 msgstr "el conjunto de iconos ya es %s"
@@ -8247,9 +8167,6 @@ msgstr "un icono por ventana, su título al lado al pasar el puntero"
 msgid "pad band %s %s %s%s"
 msgstr "pad band %s %s %s%s"
 
-msgid "pad view %s %s %s%s"
-msgstr "pad view %s %s %s%s"
-
 msgid "the pad has %s %s: %s"
 msgstr "el pad tiene %s %s: %s"
 
@@ -8264,9 +8181,6 @@ msgstr "el pad está %s"
 
 msgid "the pad's band is %s already"
 msgstr "la banda del pad ya está %s"
-
-msgid "the pad's view is %s already"
-msgstr "la vista del pad ya es %s"
 
 msgid "type yes to %s: "
 msgstr "escribe sí para %s: "
@@ -8366,9 +8280,6 @@ msgstr "menos volumen"
 
 msgid "rename %s"
 msgstr "renombrar %s"
-
-msgid "reset to default"
-msgstr "restablecer el valor predeterminado"
 
 msgid "save this workspace"
 msgstr "guardar este espacio de trabajo"
@@ -9910,9 +9821,6 @@ msgstr "actual"
 msgid "none saved: save this workspace to keep one"
 msgstr "ninguna guardada: guarda este espacio de trabajo para conservar una"
 
-msgid "none saved: ask at the prompt or save this workspace"
-msgstr "ninguna guardada: pídela en el prompt o guarda este espacio de trabajo"
-
 msgid "arrange windows"
 msgstr "ordenar ventanas"
 
@@ -10138,9 +10046,6 @@ msgstr "%s no se puede comprimir: %s"
 msgid "%s compressed to %s"
 msgstr "%s comprimido en %s"
 
-msgid "%s items compressed to %s"
-msgstr "%s elementos comprimidos en %s"
-
 msgid "with is a list of paths, 1000 at most"
 msgstr "with es una lista de rutas, 1000 como máximo"
 
@@ -10219,12 +10124,6 @@ msgstr "está dañado: %s"
 msgid "it uses a compression method this computer cannot read"
 msgstr "usa un método de compresión que este equipo no puede leer"
 
-msgid "labels takes on or off"
-msgstr "labels admite on u off"
-
-msgid "text labels are %s already"
-msgstr "las etiquetas de texto ya están %s"
-
 msgid "bar motion is %s already"
 msgstr "el movimiento de la barra ya está %s"
 
@@ -10264,17 +10163,11 @@ msgstr "spark-shell %s ahora es spark-shell %s; las palabras antiguas se quitan 
 msgid "the pad as it was"
 msgstr "el pad como estaba"
 
-msgid "pad view %s"
-msgstr "vista del pad %s"
-
 msgid "pad band %s"
 msgstr "banda del pad %s"
 
 msgid "%s: %s takes on or off"
 msgstr "%s: %s admite on u off"
-
-msgid "bar: pad view takes icons or titles"
-msgstr "bar: la vista del pad admite icons o titles"
 
 msgid "home: icons takes on or off"
 msgstr "home: icons admite on u off"
@@ -10760,17 +10653,8 @@ msgstr "%s de %s"
 msgid "%s so far"
 msgstr "%s hasta ahora"
 
-msgid "done, %s"
-msgstr "hecho, %s"
-
-msgid "did not finish: %s"
-msgstr "no terminó: %s"
-
 msgid "it ended without finishing"
 msgstr "se cortó sin terminar"
-
-msgid "send away"
-msgstr "quitar"
 
 msgid "%s is ready"
 msgstr "%s está listo"
@@ -10930,9 +10814,6 @@ msgstr "abrir la configuración propia del módulo marcado"
 
 msgid "labels takes on, off or theme"
 msgstr "labels admite on, off o theme"
-
-msgid "icons takes on, off or theme"
-msgstr "icons admite on, off o theme"
 
 msgid "spacing takes none, groups, rows or theme"
 msgstr "spacing admite none, groups, rows o theme"
@@ -11236,10 +11117,6 @@ msgid "move %s to"
 msgstr "mover %s a"
 
 
-msgid "no category"
-msgstr "sin categoría"
-
-
 msgid "no color"
 msgstr "sin color"
 
@@ -11309,11 +11186,6 @@ msgstr "notificaciones: el servidor nuevo no arrancó; lo arranca la próxima no
 
 msgid "notifications: the server from before this update keeps running until your next login"
 msgstr "notificaciones: el servidor de antes de esta actualización sigue hasta tu próximo inicio de sesión"
-
-msgid "notifications restart at your next login: %s notice is showing"
-msgid_plural "notifications restart at your next login: %s notices are showing"
-msgstr[0] "las notificaciones se reinician en tu próximo inicio de sesión: se muestra %s aviso"
-msgstr[1] "las notificaciones se reinician en tu próximo inicio de sesión: se muestran %s avisos"
 
 msgid "spark-shell on also applies these from your config"
 msgstr "spark-shell on aplica también esto desde tu configuración"
@@ -11562,9 +11434,6 @@ msgstr "%s GB de memoria, %s GB reservados para la GPU"
 
 msgid "about %s GB memory, %s GB of it set aside for the GPU"
 msgstr "unos %s GB de memoria, %s GB reservados para la GPU"
-
-msgid "the login screen keeps its old look: run spark-shell on login at a terminal"
-msgstr "la pantalla de inicio de sesión conserva su aspecto anterior: ejecuta spark-shell on login en una terminal"
 
 msgid "%s is the system itself and is never ended here"
 msgstr "%s es el propio sistema y nunca se termina aquí"
@@ -12988,32 +12857,8 @@ msgstr "bandeja del sistema %s"
 msgid "%s is not a bar command: on, off, top, bottom, left, right, size, labels, motion, tray, workspaces, pin, unpin, hide, show, gauge, move, settings, keys, status, volume, panel, or words for what you want"
 msgstr "%s no es un comando de la barra: on, off, top, bottom, left, right, size, labels, motion, tray, workspaces, pin, unpin, hide, show, gauge, move, settings, keys, status, volume, panel, o describe lo que quieres"
 
-msgid "Use this theme on the login screen too?"
-msgstr "¿Usar este tema también en la pantalla de inicio de sesión?"
-
-msgid "update login theme"
-msgstr "actualizar el tema de inicio de sesión"
-
-msgid "the desktop already has the new theme. a terminal will ask for administrator approval to change the login screen for everyone."
-msgstr "el escritorio ya tiene el tema nuevo. una terminal pedirá autorización de administrador para cambiar la pantalla de inicio de sesión para todos."
-
-msgid "the login screen is not set up"
-msgstr "la pantalla de inicio de sesión no está configurada"
-
 msgid "greetd is not running"
 msgstr "greetd no está en marcha"
-
-msgid "update the login screen theme"
-msgstr "actualizar el tema de la pantalla de inicio de sesión"
-
-msgid "the login screen has the current theme"
-msgstr "la pantalla de inicio de sesión tiene el tema actual"
-
-msgid "the login screen is not waiting for a theme update"
-msgstr "no hay cambios de tema pendientes para la pantalla de inicio de sesión"
-
-msgid "Use the desktop theme on the login screen. A terminal asks for administrator approval."
-msgstr "Usa el tema del escritorio en la pantalla de inicio de sesión. Una terminal pide autorización de administrador."
 
 msgid "floating keyboard band"
 msgstr "barra del teclado flotante"
