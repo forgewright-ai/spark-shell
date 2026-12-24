@@ -600,7 +600,7 @@ https://github.com/forgewright-ai/spark-shell/issues.
 ### Voice
 
 Every word a person reads follows this rule. English is plain ASCII.
-Spanish and Portuguese use their own letters and marks.
+Spanish and Portuguese use their own letters and accents.
 
 1. One fact a line, present tense. Software is not a person.
 2. Lowercase. A question, a name and a key take a capital.
