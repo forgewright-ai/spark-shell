@@ -38,8 +38,18 @@ home_view() {   # home_view FILE -- the file in home's view: the pictures' app x
     python3 -I "$REPO/lib/home.py" open "$REPO/spark-shell" --file "$_hv"
 }
 link_attaches() {   # link_attaches ADDRESS -> 0 for a mail address with a field that attaches a file of this machine, or one spelled in % to hide its name: xdg-email would attach it
-    printf '%s\n' "$1" | LC_ALL=C awk '{ $0 = tolower($0); if (!/^mailto:/ || !sub(/^[^?]*\?/, "")) exit 1
-        n = split($0, f, /[&?;]/); for (i = 1; i <= n; i++) { sub(/=.*/, "", f[i]); if (f[i] ~ /attach|%/) exit 0 }; exit 1 }'
+    printf '%s\n' "$1" | LC_ALL=C awk '
+        function hex(c) { return c == "" ? -1 : index("0123456789abcdef", c) - 1 }
+        function decode(s,   o, i, a, b) {
+            o = ""
+            for (i = 1; i <= length(s); i++) {
+                if (substr(s, i, 1) == "%" && (a = hex(substr(s, i + 1, 1))) >= 0 && (b = hex(substr(s, i + 2, 1))) >= 0) { o = o sprintf("%c", a * 16 + b); i += 2 }
+                else o = o substr(s, i, 1)
+            }
+            return o
+        }
+        { $0 = tolower($0); if (!/^mailto:/) exit 1
+          n = split($0, f, /[&?;]/); for (i = 2; i <= n; i++) { k = f[i]; sub(/=.*/, "", k); k = tolower(decode(k)); if (k ~ /attach|%/) exit 0 }; exit 1 }'
 }
 link_open() {   # link_open ADDRESS -- a web or mail address from the terminal to the system's opener (xdg-open), as one argument; a file, data or script address, a mail with a file attached, or any other, opens nothing
     case ${1:-} in
