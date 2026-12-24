@@ -44,8 +44,11 @@ OWN_PREFS = ('// Mozilla User Preferences\n\n'
 # --- the state a release left, made by its own code
 
 def scratch():
-    """A scratch folder under /var/tmp (or the system's), never below a dot-led folder."""
-    base = Path("/var/tmp") if Path("/var/tmp").is_dir() else Path(tempfile.gettempdir())
+    """A scratch folder in the system's temporary folder (TMPDIR), never below a dot-led folder: the hand-back takes
+    no profile whose path has one but the app's own. /var/tmp only where TMPDIR is below one."""
+    base = Path(tempfile.gettempdir())
+    if any(part.startswith(".") for part in base.parts):
+        base = Path("/var/tmp")
     return Path(tempfile.mkdtemp(prefix="hand-back.", dir=base))
 
 
