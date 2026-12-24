@@ -875,9 +875,9 @@ theme_face() {   # theme_face [neon|argon|xenon|radon|krypton]
     face_step "$1" || exit 1
 }
 face_step() {   # face_step NAME|theme -> the receipt; 1 when refused
-    if [ "$1" = theme ]; then own_follow TEXT_FACE || return 1; look_apply "the text is in the theme's font" || return 1; own_said TEXT_FACE; return 0; fi   # the theme's face again
-    case " $FONT_FACES " in *" $1 "*) ;; *) echo "$(tl 'face takes neon, argon, xenon, radon or krypton')"; return 1 ;; esac
+    case " $FONT_FACES theme " in *" $1 "*) ;; *) echo "$(tl 'face takes neon, argon, xenon, radon or krypton')"; return 1 ;; esac
     [ "$OS" != Darwin ] || { echo "$(tl "on a Mac the text is Terminal.app's: spark-shell font FACE SIZE")"; return 1; }
+    if [ "$1" = theme ]; then own_follow TEXT_FACE || return 1; look_apply "the text is in the theme's font" || return 1; own_said TEXT_FACE; return 0; fi   # the theme's face again
     _fn=$(face_name "$1")
     [ "${FONT%%:*}" != "$_fn" ] || ! config_is FONT "$FONT" || { echo "$(tl 'the text is in %s already' "$1")"; return 1; }
     _f="$_fn${FONT#"${FONT%%:*}"}"   # the face swapped, the rest kept
