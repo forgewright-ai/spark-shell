@@ -203,15 +203,15 @@ time_auto_set() {   # time_auto_set on|off -- the native sync turned on (it sync
     if [ "$(init_shape)" = systemd ] && command -v timedatectl >/dev/null 2>&1; then
         if [ "$1" = on ]; then root_do timedatectl set-ntp true; else root_do timedatectl set-ntp false; fi; return
     fi
-    # runit: off keeps each service it takes down, with its link's target, so on brings back those and no other
+    # runit: off keeps the name of each service it takes down, so on brings back those and no other, each linked to its
+    # own folder (a link off found relative, ../../etc/sv/NAME, is kept by its name all the same)
     _tar=$STATE_DIR/time-services
     if [ "$1" = on ]; then
         _tad=''
-        [ ! -f "$_tar" ] || while IFS=$TAB read -r _tas _tat; do
+        [ ! -f "$_tar" ] || while IFS=$TAB read -r _tas _; do   # beside the name, what an older off wrote: not read
             case " $time_auto_services " in *" $_tas "*) ;; *) continue ;; esac
-            case $_tat in "$ROOT/etc/sv/$_tas"|"/etc/sv/$_tas") ;; *) continue ;; esac   # a service's own folder, nothing else
             [ -d "$ROOT/etc/sv/$_tas" ] || continue
-            time_auto_link "$_tas" "$_tat" || return 1; _tad=1
+            time_auto_link "$_tas" "$ROOT/etc/sv/$_tas" || return 1; _tad=1
         done < "$_tar"
         rm -f "$_tar"
         [ -z "$_tad" ] || return 0
@@ -224,7 +224,7 @@ time_auto_set() {   # time_auto_set on|off -- the native sync turned on (it sync
     _tak=''
     for _tas in $time_auto_services; do
         [ -e "$ROOT/var/service/$_tas" ] || [ -L "$ROOT/var/service/$_tas" ] || continue
-        _tak="$_tak$_tas$TAB$(readlink "$ROOT/var/service/$_tas" 2>/dev/null || printf '%s' "$ROOT/etc/sv/$_tas")$NL"
+        _tak="$_tak$_tas$TAB$ROOT/etc/sv/$_tas$NL"
         root_do sv down "$ROOT/var/service/$_tas" >/dev/null 2>&1 || :
         root_do rm -f "$ROOT/var/service/$_tas" || return 1
     done
