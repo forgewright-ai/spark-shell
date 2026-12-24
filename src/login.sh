@@ -241,6 +241,7 @@ login_files_differ() {   # -> the screen's files that differ from what spark-she
         cmp -s "$TMP/login/$f" "$ROOT/$LOGIN_ETC/$f" || printf ' %s' "$f"
     done
     cmp -s "$DIALOG_BIN" "$ROOT/$LOGIN_LIB/spark-dialog" || printf ' spark-dialog'
+    [ ! -e "$ROOT/$LOGIN_ETC/catalog" ] || printf ' catalog'   # an older version's list, taken away by any on login
     cmp -s "$TMP/login/config.toml" "$ROOT/$GREETD_CONF" || printf ' config.toml'
     for _t in $POINTER_THEMES; do   # the pointer's copy, when the themes are drawn: the same version
         [ ! -d "$POINTER_DIR/$_t" ] || [ "$(cat "$ROOT/$LOGIN_ICONS/$_t/version" 2>/dev/null)" = "$(cat "$POINTER_DIR/$_t/version")" ] || printf ' %s' "$_t"

@@ -74,9 +74,9 @@ def contrast(a, b):
 
 
 def own_picture(picture):
-    # An administrator's own theme: a PNG of 16 MiB at most (a photo at
-    # 3840 by 2160 measured 5 to 13 MB) and no more pixels than the
-    # 3840 by 2160 pixels, so the greeter decodes it in bounds.
+    # An administrator's own theme: a PNG of 16 MiB at most (a photo
+    # measured 5 to 13 MB) and no more than 3840 by 2160 pixels, so the
+    # greeter decodes it in bounds.
     if len(picture) > OWN_BYTES or picture[:8] != b"\x89PNG\r\n\x1a\n" or picture[12:16] != b"IHDR":
         raise ValueError("unrecognized artwork")
     width, height = int.from_bytes(picture[16:20], "big"), int.from_bytes(picture[20:24], "big")
