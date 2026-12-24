@@ -644,7 +644,8 @@ minimized windows (not pad).
 the letters. `test/voice.known` lists the messages that break them
 today; a new or changed message passes, and the list only shrinks.
 `test/voice.allow` holds the names and keys that take a capital,
-`test/voice.never` every form of each word never said.
+`test/voice.never` every form of each word never said, checked in
+this README, the help and what template/ prints too.
 
 ## License
 

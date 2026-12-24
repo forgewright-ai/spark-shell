@@ -19,8 +19,10 @@ Not checked here: 1, 8, 9, 11, 12, 14, 16 and 17 need a reader; 15 is a check of
 dialog half of 5 ("a command in a dialog fix") needs to know where the message shows.
 
 What it reads: the English msgids of lang/es.po (the source text) and their translations in lang/es.po and
-lang/pt_BR.po, and the English that no catalog holds yet, as test/lang_leaks.known lists it. Not read: README.md,
-CHANGELOG.md, the help text at the top of spark-shell, template/ files, and anything lang_leaks.py does not find.
+lang/pt_BR.po, and the English that no catalog holds yet, as test/lang_leaks.known lists it. For rule 10 alone, under
+a prefix in test/voice.known: README.md's prose but its Voice part (readme:), the help spark-shell prints (help:), and
+what template/ files print, as string literals (template:PATH:). Not read: CHANGELOG.md (its older entries keep their
+words), and anything lang_leaks.py does not find.
 
 The baseline: test/voice.known lists each message that breaks a rule today, with the rules it breaks. A message
 not listed must pass. A listed rule that passes now is red too, so the list only shrinks: take the rule off its
@@ -374,6 +376,94 @@ def kinds(catalog_ids):
     return out
 
 
+# --- the term check alone (rule 10), over the text outside the catalog: README.md, the help, template/
+
+SHELL_DOTFILES = (".bashrc", ".bash_profile", ".profile", ".zprofile", ".zshrc", "zshrc", "zprofile")
+
+
+def readme_lines(text):
+    """README.md's prose lines: not a fenced or indented code block, not the Voice part, which quotes the words"""
+    out, fence, voice = [], False, False
+    for line in text.splitlines():
+        if line.startswith("```"):
+            fence = not fence
+            continue
+        if line.startswith("#"):
+            voice = line.strip() == "### Voice"
+        if fence or voice or not line.strip() or line.startswith(("    ", "\t")):
+            continue
+        out.append(line.strip())
+    return out
+
+
+def help_lines(text):
+    """the help spark-shell prints, as its usage() reads it: line 2 to the one before "# The one interface", the
+    "# " taken off"""
+    lines = text.splitlines()[1:]
+    for i, line in enumerate(lines):
+        if line.startswith("# The one interface"):
+            lines = lines[:max(i - 1, 0)]
+            break
+    return [s for s in (re.sub(r"^# ?", "", line).strip() for line in lines) if s]
+
+
+def template_texts(path, text):
+    """what a template file prints to a person, as string literals only: telling prose from code in shell is unsound,
+    so a shell file (a #! sh line, or a shell's dotfile) gives the quoted words of its echo and printf calls and of the
+    helpers it defines that print their arguments ("$*", "$1", "$@"), $( ) and escapes blanked; a polkit policy gives
+    its <message> and <description>, the words of its password prompt"""
+    if path.endswith(".policy"):
+        return [m.group(1).strip() for m in re.finditer(r"<(?:message|description)>([^<]*)</", text)]
+    first = text.split("\n", 1)[0]
+    if not (os.path.basename(path) in SHELL_DOTFILES or (first.startswith("#!") and re.search(r"\b(sh|bash|zsh|dash)\b", first))):
+        return []
+    helpers = set(re.findall(r'(?m)^\s*([A-Za-z_]\w*)\(\)\s*\{[^\n]*\b(?:printf|echo)\b[^\n]*"\$[*1@]"', text))
+    call = re.compile(r"(?:^|[\s;{(&|])(?:echo|printf|%s)\s" % "|".join(sorted(helpers) or ["echo"]))
+    out = []
+    for line in text.splitlines():
+        if line.lstrip().startswith("#"):
+            continue
+        for m in call.finditer(line):
+            for word in shell_words(line[m.end():]):
+                if word[:1] not in "'\"":
+                    continue
+                lit = re.sub(r"\$\((?:[^()]|\([^()]*\))*\)", " ", word[1:-1])
+                lit = re.sub(r"\\(?:[0-7]{1,3}|e)\S*|\\n|\\t", " ", lit).strip()
+                if re.search(r"[A-Za-z]{2}", lit):
+                    out.append(lit)
+    return out
+
+
+def other_texts():
+    """-> {key: text}: README.md's lines, the help's lines, each template literal, under their source's prefix"""
+    out = {}
+    for line in readme_lines(read(os.path.join(REPO, "README.md"))):
+        out[("", "readme:" + line)] = line
+    for line in help_lines(read(os.path.join(REPO, "spark-shell"))):
+        out[("", "help:" + line)] = line
+    for root, _dirs, files in os.walk(os.path.join(REPO, "template")):
+        for f in sorted(files):
+            path = os.path.join(root, f)
+            rel = os.path.relpath(path, REPO)
+            try:
+                text = read(path)
+            except (UnicodeDecodeError, OSError):
+                continue
+            for lit in template_texts(rel, text):
+                out[("", "template:%s:%s" % (rel[len("template/"):], lit))] = lit
+    return out
+
+
+def term_found(texts, never):
+    """-> {key: {"10": why}} for texts {key: text}"""
+    found = {}
+    for key, text in texts.items():
+        why = check_text(text, (), set(), never).get("10")
+        if why:
+            found[key] = {"10": why}
+    return found
+
+
 # --- the run
 
 def english():
@@ -416,6 +506,9 @@ def findings():
                 why = check_translation(lang, e["id"] + e["plural"], s)
                 if why:
                     found.setdefault(key, {}).setdefault("A:" + lang, why)
+    others = other_texts()
+    keys |= set(others)
+    found.update(term_found(others, never))
     known_kind = sum(1 for k in texts if k[1] in kind_of)
     return found, keys, (known_kind, len(texts) - known_kind)
 

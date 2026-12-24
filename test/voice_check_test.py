@@ -99,6 +99,27 @@ vc.write_known({("hint", "put\tback\n"): {"2": "", "A:es": ""}, ("", "a\\b"): {"
 case("the baseline round trip", vc.read_known(scratch), {("hint", "put\tback\n"): {"2", "A:es"}, ("", "a\\b"): {"10"}})
 os.remove(scratch)
 
+# the term check outside the catalog: each source, a planted hit fails and a listed one passes
+README = "intro\n\n```\nlaunch it\n```\n    we said in code\nThe app launches here.\n\n### Voice\n\nNever say launch.\n## Next\n"
+HELP = "#!/bin/sh\n# spark-shell -- a desktop\n#   spark-shell on   the desktop, as we sign in\n#   spark-shell panel   a command\n#\n# The one interface\n"
+SHELL = "#!/bin/sh\nno() { printf 'x: %s\\n' \"$*\" >&2; exit 1; }\n# a comment we keep\nno \"$1 is signed in now\"\n" \
+        "printf '\\033[?25h'\nx=launch\n"
+POLICY = "<action><message>Sign in to change it</message><description>Read status</description></action>"
+case("readme prose only", vc.readme_lines(README), ["intro", "The app launches here.", "## Next"])
+case("help as usage prints it", vc.help_lines(HELP),
+     ["spark-shell -- a desktop", "spark-shell on   the desktop, as we sign in", "spark-shell panel   a command"])
+case("template shell literals", vc.template_texts("usr/x", SHELL), ["$1 is signed in now"])
+case("template policy words", vc.template_texts("a.policy", POLICY), ["Sign in to change it", "Read status"])
+case("template data file", vc.template_texts("a.conf", "echo 'we launch'\n"), [])
+for source, lines in (("readme", vc.readme_lines(README)), ("help", vc.help_lines(HELP)),
+                      ("template:usr/x", vc.template_texts("usr/x", SHELL)),
+                      ("template:a.policy", vc.template_texts("a.policy", POLICY))):
+    texts = {("", "%s:%s" % (source, t)): t for t in lines}
+    hit = vc.term_found(texts, NEVER)
+    case("%s: a planted hit is found" % source, len(hit), 1)
+    case("%s: a new hit fails" % source, len(vc.compare(hit, set(texts), {})), 1)
+    case("%s: a listed hit passes" % source, vc.compare(hit, set(texts), {k: {"10"} for k in hit}), [])
+
 # the tree as it is passes
 found, keys, _counts = vc.findings()
 case("the tree keeps test/voice.known", vc.compare(found, keys, vc.read_known()), [])

@@ -291,6 +291,12 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 6	gallery takes no word
 6	glyphs takes one word: signs or words
 6	glyphs takes signs or words
+10	help:a window from the pad
+10	help:spark-shell font FACE SIZE|none   set the console font, or use its own
+10	help:the minimized windows on the pad, the
+10	help:the pad with its band, or its handle alone
+10	help:the pad's icons alone, or with titles
+10	help:where the pad sits and its size
 7	hide the on-screen keyboard
 6	hold takes start or stop, or nothing to say who holds the screen
 3	holding a key for voice input needs a newer spark.
@@ -530,6 +536,31 @@ A	none · more
 6,10	publish takes one theme of yours
 7	put back
 7	put back	hint
+10	readme:**Interface** holds the pointer and the dialog's motion, with a theme's
+10	readme:A shared theme holds still pictures. An animated wallpaper or a dialog
+10	readme:Clipboard history is off until you turn it on in **settings > home dialog** or
+10	readme:It remembers the last place that fits until you sign out.
+10	readme:Lock and idle are each person's own: they wear your theme, its picture
+10	readme:Login and unlock use the same keys in a fixed panel. A PIN prompt
+10	readme:Login draws the same keys in its own window and keeps a number pad for a
+10	readme:The dialog, bar and winpad share the Rust library in `component/theme`.
+10	readme:To offer a theme of yours to everyone, choose "publish to the Gallery" on
+10	readme:a home of its own with sudo refused. `sh test/lane.sh` names the jobs
+10	readme:alone. The clone checks by its own copy of that rule's list,
+10	readme:as your theme. **Theme's own** puts the theme you wear on the login
+10	readme:asks one. The last administrator, the caller, a signed-in account and the
+10	readme:back while the dialog is open. No model sees it. Turning it off, and
+10	readme:choices alone. Each screen has its own brightness, through its
+10	readme:duplicate and delete, and the ways to make one: from the look in use, a
+10	readme:in the dialog, a tap on any line brings it, for a request or an answer.
+10	readme:opens its own page. In a terminal,
+10	readme:or replace that user's programs and files, or create its own host and
+10	readme:own opening and closing. A bundled theme changes as a look of its own
+10	readme:password on a keypad drawn by the login screen, the lock and the dialog;
+10	readme:portrait or a second landscape screen gives it a picture of its own.
+10	readme:settings, a pad for minimized windows, a bar, a lock screen and a login
+10	readme:starts with a number pad. Both screens handle input locally.
+10	readme:| macOS                    | yes      | no, its own          | no, its own     |
 4	recovery requires local human authorization; use the native action
 6	reel $1 takes an animated WebP, or none
 6	reel takes open or close, then an animated WebP or none
@@ -606,6 +637,9 @@ A	none · more
 4	sway and %s; logging in on tty1 starts it
 6	takes the login screen away
 10	talk is a page of the dialog: spark-shell dialog talk
+10	template:.config/spark/sv/spark-shell-sound/run:$rd is not a private directory of yours: no sound, and it looks again in a minute
+10	template:usr/local/lib/spark-shell/accounts:$1 is signed in now: they sign out first
+10	template:usr/local/lib/spark-shell/accounts:%s is disabled: it cannot sign in
 4	text at %s %s new windows and the bar take it; the pointer %s pixels
 4	text in %s %s from spark-shell on, which installs it; neon until then
 6	text takes a size, 6 to 40, bigger, smaller or theme
