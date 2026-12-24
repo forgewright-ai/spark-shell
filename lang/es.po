@@ -5403,7 +5403,7 @@ msgstr "una contraseña es una línea"
 msgid "no session bus here"
 msgstr "no hay bus de sesión aquí"
 
-msgid "this keyring has no default collection: unlock it once (sign in again)"
+msgid "this keyring has no default collection: unlock it once (log in again)"
 msgstr "este llavero no tiene colección predeterminada: desbloquéalo una vez (inicia sesión de nuevo)"
 
 msgid "an entry's id is a number"
@@ -11922,7 +11922,7 @@ msgstr "¿Eliminar el tema %s?"
 msgid "Remove the password %s?"
 msgstr "¿Quitar la contraseña %s?"
 
-msgid "Stop %s from signing in?"
+msgid "Stop %s from logging in?"
 msgstr "¿Impedir que %s inicie sesión?"
 
 msgid "disable"
@@ -12878,9 +12878,6 @@ msgstr "arte del tema"
 msgid "another theme's colors"
 msgstr "colores de otro tema"
 
-msgid "sign-in"
-msgstr "inicio de sesión"
-
 msgid "computer"
 msgstr "equipo"
 
@@ -12899,19 +12896,19 @@ msgstr "se aplica a todos. los temas del escritorio no cambian."
 msgid "run spark-shell on login before changing system appearance"
 msgstr "ejecuta spark-shell on login antes de cambiar la apariencia del sistema"
 
-msgid "only an administrator can change sign-in"
-msgstr "solo un administrador puede cambiar el inicio de sesión"
+msgid "only an administrator can change the login screen"
+msgstr "solo un administrador puede cambiar la pantalla de inicio de sesión"
 msgid "could not save system appearance."
 msgstr "no se pudo guardar la apariencia del sistema."
 
-msgid "the theme's text is too close to its background for sign-in"
-msgstr "el texto del tema está demasiado cerca de su fondo para el inicio de sesión"
+msgid "the theme's text is too close to its background for the login screen"
+msgstr "el texto del tema está demasiado cerca de su fondo para la pantalla de inicio de sesión"
 
-msgid "choose sign-in in theme"
-msgstr "elige inicio de sesión en configuración > apariencia > tema"
+msgid "choose login screen in theme"
+msgstr "elige pantalla de inicio de sesión en configuración > apariencia > tema"
 
-msgid "sign-in for everyone on this device"
-msgstr "inicio de sesión para todos en este dispositivo"
+msgid "login screen for everyone on this device"
+msgstr "pantalla de inicio de sesión para todos en este dispositivo"
 
 msgid "apply system appearance"
 msgstr "aplicar la apariencia del sistema"

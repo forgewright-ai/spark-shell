@@ -204,7 +204,7 @@ pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
         "clock_zone" => (trf("Set the time zone to %s?", n), tr("change"), None),
         "theme_delete" => (trf("Delete the theme %s?", n), tr("delete"), None),
         "passwords_remove" => (trf("Remove the password %s?", n), tr("remove"), never()),
-        "accounts_disable" => (trf("Stop %s from signing in?", n), tr("disable"), Some(tr("the account's files stay"))),
+        "accounts_disable" => (trf("Stop %s from logging in?", n), tr("disable"), Some(tr("the account's files stay"))),
         "accounts_remove" if arg("home") == Some("delete") => (
             trf("Remove the account %s and its home folder?", n),
             tr("remove"),

@@ -360,14 +360,14 @@ device_apply() (
     [ -z "$ROOT" ] && [ "$MODE" = apply ] && greetd_ours && [ -f "/$LOGIN_ETC/apply.py" ] || { echo "$(tl 'run spark-shell on login before changing system appearance')"; exit 1; }
     _stale=''   # every choice needs this version's root step and reader: put in by the same sudo, before the step runs
     for _lf in apply.py device; do cmp -s "$REPO/template/login/$_lf" "/$LOGIN_ETC/$_lf" || _stale="$_stale $_lf"; done
-    device_admin || { echo "$(tl 'only an administrator can change sign-in')"; exit 1; }
+    device_admin || { echo "$(tl 'only an administrator can change the login screen')"; exit 1; }
     device_stage "$1" && [ "$2" = "$(device_revision)" ] || exit 1
     _sa=''; _sd=''
     for _lf in $_stale; do   # $(...) drops a last newline: an x after the bytes keeps it
         _lc=$(device_source "$REPO/template/login/$_lf" && printf x) || { echo "$(tl 'could not save system appearance.')"; exit 1; }
         case $_lf in apply.py) _sa=${_lc%x} ;; device) _sd=${_lc%x} ;; esac
     done
-    echo "$(tl 'sign-in for everyone on this device')"
+    echo "$(tl 'login screen for everyone on this device')"
     # sudo takes a password only from the controlling terminal. The helper
     # receives bounded data on standard input and no path from this account.
     set -- "$1" "$2"
@@ -375,7 +375,7 @@ device_apply() (
     /usr/bin/sudo -- /bin/sh -ec "$DEVICE_REFRESH" "/$LOGIN_ETC" "$_stale" "$_sa" "$_sd" /usr/bin/python3 -IS /etc/spark-shell/login/apply.py "$@" < "${DEVICE_ART:-/dev/null}" || {
         case $? in
             3) echo "$(tl 'could not save system appearance.')" ;;
-            4) echo "$(tl "the theme's text is too close to its background for sign-in")" ;;
+            4) echo "$(tl "the theme's text is too close to its background for the login screen")" ;;
         esac
         exit 1; }
     device_read "/$LOGIN_ETC"

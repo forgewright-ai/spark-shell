@@ -82,8 +82,8 @@ tool_spec_accounts() {   # the accounts tools: a person's steps alone (p); a cha
         accounts_own_password) _ts=accounts _ta=own-password _th=op _tt='accounts own password' _td='Change your own password in a terminal: passwd asks the one you have first.' ;;
         accounts_add)          _ts=accounts _ta=add _tp=name _tk=string _tw='the new account, lowercase' _te='new_password:secret' _tq=password _th=p _tt='accounts add NAME' _td='Make a standard account with a password.' ;;
         accounts_role)         _ts=accounts _ta=role _tp=name _tk=string _te='role:admin|standard' _tq=password _th=p _tt='accounts role NAME' _td='Make an account an administrator, or a standard one. The last administrator stays one.' ;;
-        accounts_disable)      _ts=accounts _ta=disable _tp=name _tk=string _tq=password _th=dp _tt='accounts disable NAME' _td='Stop an account signing in; its files stay.' ;;
-        accounts_enable)       _ts=accounts _ta=enable _tp=name _tk=string _tq=password _th=p _tt='accounts enable NAME' _td='Let a disabled account sign in again.' ;;
+        accounts_disable)      _ts=accounts _ta=disable _tp=name _tk=string _tq=password _th=dp _tt='accounts disable NAME' _td='Stop an account logging in; its files stay.' ;;
+        accounts_enable)       _ts=accounts _ta=enable _tp=name _tk=string _tq=password _th=p _tt='accounts enable NAME' _td='Let a disabled account log in again.' ;;
         accounts_remove)       _ts=accounts _ta=remove _tp=name _tk=string _te='home:keep|delete' _tq=password _th=dp _tt='accounts remove NAME' _td='Remove an account, keeping or deleting its home folder.' ;;
         accounts_password)     _ts=accounts _ta=password _tp=name _tk=string _te='new_password:secret' _tq=password _th=p _tt='accounts password NAME' _td='Set a new password for an account. Its saved passwords keyring opens with the old one only.' ;;
         accounts_group_add)    _ts=accounts _ta=group-add _tp=name _tk=string _tq=password _th=p _tt='accounts group add NAME' _td='Make a group of your own.' ;;
@@ -227,7 +227,7 @@ tool_spec_sound() {   # the out and mic tools
 }
 tool_spec_theme() {   # the theme tools
     case $1 in
-        theme_device)      _ts=theme _ta=device _tp=name _tk=string _te='expected:choice' _th=fp _tt='apply system appearance' _td='Apply the sign-in look for everyone on this machine: none, approved colors or the theme worn now. Requires a local administrator.'  ;;
+        theme_device)      _ts=theme _ta=device _tp=name _tk=string _te='expected:choice' _th=fp _tt='apply system appearance' _td='Apply the login screen'"'"'s look for everyone on this machine: none, approved colors or the theme worn now. Requires a local administrator.'  ;;
         theme_palette)     _ts=theme _ta='=' _tp=name _tk=${THEME_ENUM_NOW:-$(theme_enum)} _th=i _tt='theme NAME' _td='Use a palette everywhere, a saved theme, a look from the last ten, or none. A near name, heard or typed, is the nearest palette: groove box dark is gruvbox-dark.' ;;
         theme_copy_color)  _ts=theme _ta=copy-color _tp=name _tk=string _te='key:name' _th=f _tt='copy palette color' _td='Copy one hex color from a theme to the clipboard.' ;;
         theme_export_palette) _ts=theme _ta=export-palette _tp=name _tk=string _te="format:$TERM_PALETTE_FORMATS" _th=f _tt='export terminal palette' _td='Save a theme'"'"'s colors for the chosen terminal in the downloads folder.' ;;
