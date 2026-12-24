@@ -384,7 +384,7 @@ const SHOWN_MOST: usize = 96;
 /// an accent weighs what it reads. An amount's value is 12 letters at most; a pick's
 /// names open as a list of their own (v0.190), so a name may be SHOWN_MOST: a printer's "grayscale, 16 bit"
 /// (v0.192.3: the whole row was dropped, so paper size, paper type and color stood blank).
-fn step(v: Option<&Value>) -> Option<Step> {
+fn step(v: Option<&Value>, names: bool) -> Option<Step> {
     let v = v?;
     let word = |k: usize, d: &str| {
         v.get("words")
@@ -451,7 +451,7 @@ fn step(v: Option<&Value>) -> Option<Step> {
     // context, where one English word needs two (left of a button, left of a screen)
     let key = st.key.clone();
     let said = |x: &str| spark_theme::lang::trc(&key, x);
-    for x in st.values.iter_mut() {
+    for x in st.values.iter_mut().filter(|_| !names) {
         x.shown = said(&x.shown);
     }
     // a step's words have a context of their own: "back" is also Esc's word
@@ -676,8 +676,10 @@ fn filled(c: &Call, args: Option<&Map<String, Value>>) -> Call {
     c
 }
 
-/// Rows whose words are the person's own (a note, a file, an app, a network, a drive, a window, a copy): never translated.
-const OWN_WORDS: [&str; 9] = [
+/// Rows whose words are the person's own or the machine's (a note, a file, an app, a network, a bluetooth device, a
+/// player's title, a sound device, a printer, a keyboard layout, a window, a copy): never translated. Only our own words
+/// are, so a network named "home" stays home. The rows of a section's fixed words keep other ids (wifi:row:looking).
+const OWN_WORDS: [&str; 25] = [
     "notes:",
     "files:",
     "window:",
@@ -687,7 +689,26 @@ const OWN_WORDS: [&str; 9] = [
     "system:package",
     "system:folder",
     "clipboard:entry:",
+    "wifi:connect ",
+    "wifi:disconnect ",
+    "wifi:saved ",
+    "wifi:row:saved-",
+    "wifi:row:near-",
+    "bt:connect ",
+    "bt:disconnect ",
+    "bt:pair ",
+    "media:show:",
+    "out:show:",
+    "out:use ",
+    "mic:show:",
+    "mic:use ",
+    "printers:printer:",
+    "keyboard:show:",
+    "keyboard:use ",
 ];
+
+/// Picks whose values are the machine's names (the sound devices): never translated, as their rows were not.
+const OWN_VALUES: [&str; 2] = ["out:row:output", "mic:row:input"];
 
 /// A row's fixed words in the person's language: its text (unless the row is the person's own), its columns and its group.
 fn said(r: &mut Row) {
@@ -772,7 +793,7 @@ pub fn rows(text: &str) -> Option<Rows> {
             until: r.get("until").and_then(Value::as_u64),
             since: r.get("since").and_then(Value::as_u64),
             chip: chip(r.get("chip")),
-            step: step(r.get("step")),
+            step: step(r.get("step"), OWN_VALUES.contains(&s(r, "id").as_str())),
             switch: switch(r.get("switch")),
             place: place(r.get("place")),
             quiet: r.get("quiet").and_then(Value::as_bool).unwrap_or(false),

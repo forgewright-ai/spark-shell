@@ -628,3 +628,57 @@ pub fn picture(a: &App, w: f64, h: f64, name: &str) {
     std::fs::create_dir_all(&dir).unwrap();
     assert!(paint::png(&lib, &font, w as i32, h as i32, &steps, &format!("{dir}/{name}.png")));
 }
+
+/// Names from the machine are never translated, our own words are (the designer's read: under pt_BR the networks
+/// home and open read "in\u{ed}cio" and "abrir"). Networks, bluetooth devices, a player's title and the sound devices
+/// of a pick keep their names; a pick's off and a module's hidden still say the catalog's words, given as `off` and `hidden`.
+pub fn names_stay_and_our_words_are_said(off: &str, hidden: &str) {
+    let net = |id: &str, text: &str| json!({"id": id, "sign": "blank", "text": text, "tool": null, "columns": []});
+    let device = |name: &str, sent: &str| json!({"shown": name, "sent": sent, "tool": {"name": "out_use", "arguments": {"name": sent}}});
+    let page = json!({"title": "wifi", "rows": [
+        net("wifi:row:saved-b2b35068120a", "home"),
+        net("wifi:row:near-dc71b9439001", "open"),
+        net("wifi:connect wifi:1", "home"),
+        net("wifi:disconnect wifi:2", "open"),
+        net("wifi:saved home", "home"),
+        net("bt:pair bt:09", "open"),
+        net("bt:connect bt:8d", "home"),
+        net("bt:disconnect bt:7a", "open"),
+        net("media:show:home", "home"),
+        {"id": "out:row:output", "sign": "blank", "text": "output", "tool": null, "row_kind": "choice",
+         "step": {"values": [device("home", "0"), device("open", "1")], "at": 0, "kind": "pick"}},
+        {"id": "mic:row:input", "sign": "blank", "text": "input", "tool": null, "row_kind": "choice",
+         "step": {"values": [device("open", "0"), device("home", "1")], "at": 0, "kind": "pick"}},
+        {"id": "keyboard:row:repeat-rate", "sign": "blank", "text": "repeat rate", "tool": null, "row_kind": "amount",
+         "step": {"values": [{"shown": "off", "sent": "0"}, {"shown": "15 a second", "sent": "15"}], "at": 0,
+                  "set": {"name": "keyboard_repeat_rate", "arguments": {}}, "key": "value", "words": ["slower", "faster"], "number": true, "kind": "amount"}},
+        {"id": "bar:row:module-cpu", "sign": "blank", "text": "cpu", "tool": null, "row_kind": "choice",
+         "step": {"values": [{"shown": "hidden", "sent": "hidden"}, {"shown": "shown", "sent": "shown"}], "at": 0,
+                  "set": {"name": "bar_module", "arguments": {"name": "cpu"}}, "key": "to", "words": ["back", "next"], "kind": "pick"}}
+    ]});
+    let rows = spark_dialog::model::rows(&page.to_string()).unwrap().rows;
+    let texts: Vec<&str> = rows[..9].iter().map(|r| r.text.as_str()).collect();
+    assert_eq!(
+        texts,
+        ["home", "open", "home", "open", "home", "open", "home", "open", "home"],
+        "networks, devices and a title keep their names"
+    );
+    let values = |k: usize| {
+        rows[k]
+            .step
+            .as_ref()
+            .expect("the step stays")
+            .values
+            .iter()
+            .map(|v| v.shown.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        (values(9), values(10)),
+        (vec!["home".to_string(), "open".into()], vec!["open".to_string(), "home".into()]),
+        "a pick of sound devices keeps their names"
+    );
+    assert_ne!(rows[9].text, "output", "the pick's own name is ours, and said");
+    assert_eq!(values(11)[0], off, "an amount's off is ours");
+    assert_eq!(values(12)[0], hidden, "a module's hidden is ours");
+}

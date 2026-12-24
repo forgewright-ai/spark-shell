@@ -236,3 +236,10 @@ fn the_fastest_speed_in_spanish_keeps_its_gauge() {
     spanish();
     sheet::fastest_in_use("muy r\u{e1}pida");
 }
+
+/// A network, a bluetooth device, a player's title and a sound device keep their names; our own value words are said.
+#[test]
+fn names_from_the_machine_stay_in_spanish() {
+    spanish();
+    common::names_stay_and_our_words_are_said("desactivado", "oculto");
+}
