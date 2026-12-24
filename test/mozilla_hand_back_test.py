@@ -345,6 +345,8 @@ class HandBack(unittest.TestCase):
                 at = self.at / tag
                 writer = release_writer(tag, at / "writer")
                 if writer is None:
+                    if os.environ.get("SPARK_SHELL_RELEASE_TAGS"):   # CI's savers job fetched them: a skip there would hide the check
+                        self.fail(f"git has no {tag} here, and SPARK_SHELL_RELEASE_TAGS says it should")
                     self.skipTest(f"git has no {tag} here")
                 made = fixture_from(writer, at / "writer/data")
                 if tag == "v0.235.2":
