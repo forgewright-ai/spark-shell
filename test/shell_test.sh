@@ -11987,13 +11987,13 @@ else
     rm -rf "$H/root/var/lib/spark-shell-login"   # the login screen's own folder too: a dry run says it and makes nothing
     _ko=$(LC on login --dry-run 2>&1 || :)
     printf '%s\n' "$_ko" | grep -q '^would  login        the login password opens the keyring: two lines in /etc/pam.d/greetd (sudo)$' && [ "$(grep -c '' "$H/root/etc/pam.d/greetd")" = 3 ] && [ ! -e "$H/root/etc/pam.d/greetd-greeter" ] \
-        && printf '%s\n' "$_ko" | grep -q "^would  login        the login screen's own folder, for the account that signed in last: /var/lib/spark-shell-login (sudo)$" && [ ! -e "$H/root/var/lib/spark-shell-login" ] \
+        && printf '%s\n' "$_ko" | grep -q "^would  login        the login screen's own folder, for the account that logged in last: /var/lib/spark-shell-login (sudo)$" && [ ! -e "$H/root/var/lib/spark-shell-login" ] \
         && ok "Void: on login --dry-run with gnome-keyring says the keyring's two lines and the login screen's own folder, writes nothing" || bad "login keyring dry" "$_ko"
     _ko=$(LC on login --yes 2>&1 || :); _kp=$(tail -3 "$H/root/etc/pam.d/greetd" | paste -sd '|' -)
     printf '%s\n' "$_ko" | grep -q '^ok     login        the login password opens the keyring (/etc/pam.d/greetd)$' && [ "$(grep -c '' "$H/root/etc/pam.d/greetd")" = 6 ] && [ -e "$le/keyring.pam" ] \
         && [ "$_kp" = '# spark-shell: the login password opens the keyring (spark-shell off login removes these lines)|-auth optional pam_gnome_keyring.so|-session optional pam_gnome_keyring.so auto_start' ] \
         && grep -qx 'auth     include login' "$H/root/etc/pam.d/greetd-greeter" && ! grep -q pam_gnome_keyring "$H/root/etc/pam.d/greetd-greeter" && [ -e "$le/greeter.pam" ] \
-        && printf '%s\n' "$_ko" | grep -q "^ok     login        the login screen keeps the account that signed in last (/var/lib/spark-shell-login)$" && [ -d "$H/root/var/lib/spark-shell-login" ] \
+        && printf '%s\n' "$_ko" | grep -q "^ok     login        the login screen keeps the account that logged in last (/var/lib/spark-shell-login)$" && [ -d "$H/root/var/lib/spark-shell-login" ] \
         && ok "Void: on login with gnome-keyring: greetd's PAM takes the keyring's two lines under a mark, recorded; the login screen's own session gets greetd-greeter, the login stack and no keyring; its own folder is made, said" || bad "login keyring pam" "$_ko $(cat "$H/root/etc/pam.d/greetd" "$H/root/etc/pam.d/greetd-greeter" 2>&1)"
     _ko=$(LC on login --yes 2>&1 || :)
     [ "$(grep -c 'pam_gnome_keyring' "$H/root/etc/pam.d/greetd")" = 2 ] && printf '%s\n' "$_ko" | grep -q '^Nothing to do$' \

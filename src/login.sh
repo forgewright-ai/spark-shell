@@ -535,10 +535,10 @@ login_state_owned() { [ "$(stat -c %U "$ROOT/$LOGIN_STATE" 2>/dev/null || stat -
 login_state_apply() {   # the login screen's folder, its account's: the card is for the account that signed in last
     # made already: done where it is the account's (a test's root makes no account's folder); a chown that failed is run again
     if [ -d "$ROOT/$LOGIN_STATE" ]; then [ -z "$ROOT" ] && ! login_state_owned || return 0; fi
-    need login "the login screen's own folder, for the account that signed in last: /$LOGIN_STATE (sudo)" && login_root on || return 0
+    need login "the login screen's own folder, for the account that logged in last: /$LOGIN_STATE (sudo)" && login_root on || return 0
     # a test's root is no root: its chown to the login screen's account is no one's to do
     if root_do mkdir -p -m 0700 "$ROOT/$LOGIN_STATE" && { root_do chown "$LOGIN_ACCOUNT" "$ROOT/$LOGIN_STATE" 2>/dev/null || [ -n "$ROOT" ]; }; then
-        ok login "the login screen keeps the account that signed in last (/$LOGIN_STATE)"
+        ok login "the login screen keeps the account that logged in last (/$LOGIN_STATE)"
     else row todo login "/$LOGIN_STATE could not be made -- spark-shell on login again"; acting=0; fi
 }
 login_greeter_pam_off() {   # by the record

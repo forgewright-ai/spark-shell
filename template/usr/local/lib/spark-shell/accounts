@@ -103,7 +103,7 @@ root_can() { sudo -n -l -U "$1" -u root /bin/sh >/dev/null 2>&1 || sudo -n -l -U
 reach() { ! root_can "$1" || root_can "$CALLER" || no "$1 may run every command as root, and you may not: an administrator who may changes it"; }
 not_in_use() {   # not_in_use NAME -- refused for the caller and for an account with a process running
     [ "$1" != "$CALLER" ] || no "that is your own account"
-    ! pgrep -u "$1" >/dev/null 2>&1 || no "$1 is signed in now: they sign out first"
+    ! pgrep -u "$1" >/dev/null 2>&1 || no "$1 is logged in now: they log out first"
 }
 new_password() {   # -> the password on stdin, one line, checked
     IFS= read -r _p || true
@@ -204,7 +204,7 @@ case $verb in
         disabled "$1" && { printf '%s is disabled already\n' "$1"; exit 0; }
         mkdir -p "$KEPT"; shell_of "$1" > "$KEPT/$1.shell"
         usermod -L -e 1 -s "$(nologin)" "$1" || no "usermod refused"
-        printf '%s is disabled: it cannot sign in\n' "$1" ;;
+        printf '%s is disabled: it cannot log in\n' "$1" ;;
     enable)
         [ $# = 1 ] || no "enable NAME"
         person "$1"; reach "$1"

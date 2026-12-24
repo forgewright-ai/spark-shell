@@ -252,7 +252,7 @@ pub fn opens() -> Vec<Open> {
             Keyed::Desktop("put the keyboard on the bar"),
         ),
         keyed(machine, "lock the screen", Go::Section("power"), Keyed::Desktop("lock the screen")),
-        task(machine, "sign out or power off", Go::Section("power")),
+        task(machine, "log out or power off", Go::Section("power")),
         task(machine, "add an account", Go::Section("accounts")),
         task(machine, "save a password", Go::Section("passwords")),
         task(machine, "update spark-shell", Go::Section("system")),

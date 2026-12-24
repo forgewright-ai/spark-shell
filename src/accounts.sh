@@ -96,7 +96,7 @@ provide_accounts_rows() {   # -> the accounts section's rows resource: the AI se
             + [$p[] | . as $a | {id: ("accounts:" + $a[0]), sign: "blank", group: "people",
                 text: (if $a[1] != "" then $a[0] + " " + $sep + " " + $a[1] else $a[0] end),
                 columns: [([(if $a[2] == "admin" then "administrator" | tr else "standard" | tr end)]
-                    + (if $a[3] == "disabled" then ["disabled" | tr] else [] end) + (if $a[4] == "yes" then ["signed in" | tr] else [] end)) | join(" " + $sep + " ")],
+                    + (if $a[3] == "disabled" then ["disabled" | tr] else [] end) + (if $a[4] == "yes" then ["logged in" | tr] else [] end)) | join(" " + $sep + " ")],
                 tool: null,
                 more: (if $ready == "" then [] else
                     [(if $a[2] == "admin" then step("accounts_role"; {name: $a[0], role: "standard"}; []; "make standard")
@@ -130,7 +130,7 @@ accounts_page() {   # accounts_page NAME -> the account's page: its role, its st
         printf 'fact\t%s\t%s\n' "$(tl 'name')" "$_an"
         [ -z "$_af" ] || printf 'fact\t%s\t%s\n' "$(tl 'full name')" "$_af"
         printf 'fact\t%s\t%s\n' "$(tl 'role')" "$(if [ "$_ar" = admin ]; then tl administrator; else tl standard; fi)"
-        printf 'fact\t%s\t%s\n' "$(tl 'state')" "$(tl "$_ast")$([ "$_ai" != yes ] || printf ', %s' "$(tl 'signed in now')")"
+        printf 'fact\t%s\t%s\n' "$(tl 'state')" "$(tl "$_ast")$([ "$_ai" != yes ] || printf ', %s' "$(tl 'logged in now')")"
         printf 'head\t%s\n' "$(tl 'what it may do')"
         printf 'text\t%s\n' "$(accounts_can "$_ag")"
         printf 'head\t%s\n' "$(tl 'groups')"

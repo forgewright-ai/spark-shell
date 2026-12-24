@@ -372,7 +372,7 @@ to lift it, **redock** to return it to the foot or **hide** to put it
 away. Drag the grip or the floating keyboard's band to move it. Hold
 near an edge to see where it will snap. Turn **floating keyboard band**
 off in **settings > keyboard** to use the grip alone.
-It remembers the last place that fits until you sign out.
+It remembers the last place that fits until you log out.
 Login and unlock use the same keys in a fixed panel. A PIN prompt
 starts with a number pad. Both screens handle input locally.
 

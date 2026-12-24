@@ -9507,10 +9507,10 @@ msgstr "desativada"
 msgid "active"
 msgstr "ativa"
 
-msgid "signed in"
+msgid "logged in"
 msgstr "com sessão iniciada"
 
-msgid "signed in now"
+msgid "logged in now"
 msgstr "com sessão iniciada agora"
 
 msgid "name"
@@ -10769,8 +10769,8 @@ msgstr "ver o calendário"
 msgid "type with your voice"
 msgstr "digitar com a voz"
 
-msgid "sign out or power off"
-msgstr "sair ou desligar"
+msgid "log out or power off"
+msgstr "encerrar sessão ou desligar"
 
 msgid "add an account"
 msgstr "adicionar uma conta"
