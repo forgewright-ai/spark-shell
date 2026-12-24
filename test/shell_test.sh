@@ -11506,7 +11506,7 @@ with tarfile.open(h + "/assets/rewrite.tar.bz2", "w:bz2") as t:
     _sn=$(grep -E 'spark-(wallpaper|bar|winpad|guard)-x86_64-linux-gnu' "$H/curl.log" 2>/dev/null | grep -vcF -- '--connect-timeout 30 --speed-limit 1024 --speed-time 60 --retry 2' || :)
     [ "$_sl" = 4 ] && [ "$_sn" = 0 ] && printf '%s\n' "$out" | grep -q '^todo   bar          could not fetch spark-bar for v9.9 -- spark-shell on desktop again$' \
         && ok "on: the wallpaper loop, the bar, the pad and the guard are fetched with a stall limit and two retries; a download that stalls is a todo row (v0.236.1)" || bad "builds stall limit" "[$_sl $_sn] $(cat "$H/curl.log" 2>&1) $(printf '%s\n' "$out" | grep -E '^todo')"
-    [ "$st" = 1 ] && [ "$(printf '%s\n' "$out" | tail -n 1)" = 'spark-shell update: spark-wallpaper, spark-bar, spark-winpad, spark-guard missing -- spark-shell on desktop again' ] \
+    [ "$st" = 1 ] && [ "$(printf '%s\n' "$out" | tail -n 1)" = 'spark-shell update: spark-wallpaper, spark-bar, spark-winpad, spark-guard missing -- run spark-shell on desktop' ] \
         && ok "update's on: a build the release pins that is not in place ends it in 1, one line naming each and the step that fetches them (v0.236.1)" || bad "update builds missing" "st=$st $(printf '%s\n' "$out" | tail -n 3)"
     _bd=$(dirname "$bin"); printf '#!/bin/sh\n# a build before\n' > "$_bd/spark-bar"; cp "$_bd/spark-bar" "$_bd/spark-guard"; chmod +x "$_bd/spark-bar" "$_bd/spark-guard"
     out=$(SPARK_SHELL_PROC=/proc SPARK_SHELL_DIALOG_URL="file://$H/assets" sh "$C/spark-shell" check 2>&1 || :); rm -f "$_bd/spark-bar" "$_bd/spark-guard"   # the guard's row reads the kernel's own meminfo

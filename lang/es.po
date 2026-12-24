@@ -8941,11 +8941,11 @@ msgstr "spark-shell update: %s cambió en origin: la copia de aquí se queda"
 msgid "spark-shell update: %s, signed by %s (was %s)%s"
 msgstr "spark-shell update: %s, firmado por %s (era %s)%s"
 
-msgid "spark-shell update: %s missing -- spark-shell on desktop again"
-msgstr "spark-shell update: falta %s -- spark-shell on desktop otra vez"
+msgid "spark-shell update: %s missing -- run spark-shell on desktop"
+msgstr "spark-shell update: sin instalar: %s -- ejecuta spark-shell on desktop"
 
-msgid "spark-shell update: %s missing -- spark-shell on again"
-msgstr "spark-shell update: falta %s -- spark-shell on otra vez"
+msgid "spark-shell update: %s missing -- run spark-shell on"
+msgstr "spark-shell update: sin instalar: %s -- ejecuta spark-shell on"
 
 msgid "spark-shell update: at %s, the newest release%s"
 msgstr "spark-shell update: en %s, la versión más reciente%s"
