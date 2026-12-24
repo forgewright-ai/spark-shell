@@ -76,5 +76,37 @@ sys.exit(1 if (r/"fail").exists() else 0)
                 self.assertEqual((root / "calls").read_text(), before)
 
 
+class OpenLink(unittest.TestCase):
+    def run_url(self, bin_dir, platform="Linux"):
+        env = {**os.environ, "PATH": str(bin_dir), "XDG_RUNTIME_DIR": str(bin_dir.parent)}
+        return subprocess.run([sys.executable, "-I", str(REPO / "lib/launch.py"), platform, "--url", "https://example.org/a?b=c"],
+                              capture_output=True, text=True, env=env, timeout=15)
+
+    def test_a_link_nothing_opens_says_so(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bin_dir = Path(tmp) / "bin"
+            bin_dir.mkdir()
+            got = self.run_url(bin_dir)   # no xdg-open at all
+            self.assertEqual((got.returncode, got.stderr.strip()), (1, "nothing on this machine opens links"))
+            opener = bin_dir / "xdg-open"
+            opener.write_text("#!/bin/sh\nexit 3\n")   # xdg-open's own word for no app that takes it
+            opener.chmod(0o755)
+            got = self.run_url(bin_dir)
+            self.assertEqual((got.returncode, got.stderr.strip()), (1, "nothing on this machine opens links"))
+
+    def test_a_link_opened_is_one_argument(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bin_dir = Path(tmp) / "bin"
+            bin_dir.mkdir()
+            for name in ("xdg-open", "open"):
+                (bin_dir / name).write_text('#!/bin/sh\nprintf "%s|%s\\n" "$0" "$*" >> "${0%/*}/calls"\n')
+                (bin_dir / name).chmod(0o755)
+            for platform in ("Linux", "Darwin"):
+                got = self.run_url(bin_dir, platform)
+                self.assertEqual((got.returncode, got.stderr), (0, ""))
+            calls = (bin_dir / "calls").read_text().splitlines()
+            self.assertEqual([c.split("|")[0].rsplit("/", 1)[1] for c in calls], ["xdg-open", "open"])
+            self.assertTrue(all(c.endswith("|https://example.org/a?b=c") for c in calls), calls)
+
 if __name__ == "__main__":
     unittest.main()

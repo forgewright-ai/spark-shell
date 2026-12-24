@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Dispatch an approved absolute path through the host's native file handler;
 --reveal shows it in the file manager instead (the folder opened, the item
-selected where the file manager takes org.freedesktop.FileManager1)."""
+selected where the file manager takes org.freedesktop.FileManager1); --url
+opens a web or mail address the caller has checked."""
 import argparse
 import json
 import os
@@ -12,13 +13,21 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))   # started isolated (python3 -I), this file's folder is not on the path: its neighbors are
 from spark_lang import session_env, tr  # noqa: E402
 
+WAIT = 0.5   # how long the opener has to say it failed
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("platform", choices=("Darwin", "Linux"))
-    parser.add_argument("path", type=Path)
+    parser.add_argument("path")
     parser.add_argument("--reveal", action="store_true", help="show the path in the file manager")
+    parser.add_argument("--url", action="store_true", help="the argument is a web or mail address")
     args = parser.parse_args()
+    nothing = tr("nothing on this machine opens links") if args.url else tr("nothing on this machine opens that kind of file")
+    if args.url:
+        argv = ["open" if args.platform == "Darwin" else "xdg-open", args.path]
+        return 0 if run(argv, nothing) else 1
+    args.path = Path(args.path)
     if not args.path.is_absolute():
         print("opening needs an absolute path", file=sys.stderr)
         return 1
@@ -32,23 +41,29 @@ def main():
             return 0
         else:
             argv = ["xdg-open", str(args.path.parent)]
+    if not run(argv, nothing):
+        return 1
+    print(json.dumps({"receipt": (tr("revealed %s") if args.reveal else tr("opening requested for %s")) % args.path.name}))
+    return 0
+
+
+def run(argv, nothing):
+    """The opener started and given WAIT to fail; False, with NOTHING said, when it is missing or fails in time."""
     session_env()   # the app that opens it speaks the language chosen since the session started
     try:
         child = subprocess.Popen(argv, stdin=subprocess.DEVNULL,
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                  start_new_session=True, close_fds=True)
         try:
-            code = child.wait(timeout=0.5)
+            code = child.wait(timeout=WAIT)
         except subprocess.TimeoutExpired:
             code = None  # some native handlers remain alive with the opened app
-        if code not in (None, 0):
-            print(tr("nothing on this machine opens that kind of file"), file=sys.stderr)
-            return 1
     except OSError:   # no xdg-open here
-        print(tr("nothing on this machine opens that kind of file"), file=sys.stderr)
-        return 1
-    print(json.dumps({"receipt": (tr("revealed %s") if args.reveal else tr("opening requested for %s")) % args.path.name}))
-    return 0
+        code = 127
+    if code not in (None, 0):
+        print(nothing, file=sys.stderr)
+        return False
+    return True
 
 
 def shown(path):

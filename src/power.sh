@@ -3,10 +3,8 @@
 # sets: APP_GROUPS POWER_SLEEP_HOOKS POWER_SUDOERS POWER_WAKE_TRIES
 # reads: BAR_PROC BAR_SYS LAYOUTS_DIR LAYOUT_LAST LAYOUT_WAIT LOCK_PAM MODE NL OS PANEL_APP PANEL_CACHE PANEL_CROSS PANEL_SEP PANEL_TICK REPO ROOT STATE_DIR SYSTEM_KEEP TAB TERM_CLIENT TERM_NAME THEME_KEYS TMP WALL_NAMES WM_NAME
 POWER_SUDOERS=etc/sudoers.d/spark-shell-power
-browser_open() {   # browser_open URL -- the page in the person's browser; one line and 1 when nothing can open it
-    if [ "$OS" = Darwin ]; then open "$1" >/dev/null 2>&1 || { echo "$(tl 'the browser did not open')"; return 1; }
-    else command -v xdg-open >/dev/null 2>&1 || { echo "$(tl 'xdg-open is not installed, so nothing opens the page')"; return 1; }
-        ( apart xdg-open "$1" >/dev/null 2>&1 </dev/null & ); fi
+browser_open() {   # browser_open URL -- the page in the app the system assigns (lib/launch.py: xdg-open, open); one line and 1 when nothing opens it
+    python3 -I "$REPO/lib/launch.py" "$OS" --url "$1" >/dev/null 2>&1 || { echo "$(tl 'nothing on this machine opens links')"; return 1; }
     : > "$TMP/opened"
 }
 about_site() { browser_open https://github.com/forgewright-ai/spark-shell && echo "$(tl 'opened in the browser')"; }

@@ -2781,12 +2781,6 @@ msgstr "el aspecto en uso vuelve a estar en pantalla"
 msgid "the action completed, but its undo journal could not be saved"
 msgstr "la acción se completó, pero no se pudo guardar su registro de deshacer"
 
-msgid "the browser did not open"
-msgstr "el navegador no se abrió"
-
-msgid "xdg-open is not installed, so nothing opens the page"
-msgstr "xdg-open no está instalado, así que nada abre la página"
-
 msgid "opened in the browser"
 msgstr "abierto en el navegador"
 

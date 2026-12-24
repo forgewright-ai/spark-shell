@@ -46,12 +46,16 @@ link_open() {   # link_open ADDRESS -- a web or mail address from the terminal t
         *[[:cntrl:][:space:]]*) ;;
         [Hh][Tt][Tt][Pp]://?*|[Hh][Tt][Tt][Pp][Ss]://?*|[Mm][Aa][Ii][Ll][Tt][Oo]:?*)
             ! link_attaches "$1" || { echo "$(tl 'a link cannot attach a file to a mail')" >&2; return 1; }
-            command -v xdg-open >/dev/null 2>&1 || { echo "$(tl 'nothing on this machine opens links')" >&2; return 1; }
-            # shellcheck disable=SC2046   # the language's words (lang_env), split on purpose
-            ( apart env $(lang_env) xdg-open "$1" >/dev/null 2>&1 </dev/null & ); return 0 ;;
+            python3 -I "$REPO/lib/launch.py" "$OS" --url "$1" >/dev/null 2>&1 && return 0
+            link_nothing; return 1 ;;
     esac
     echo "$(tl 'only a web or a mail address opens from here')" >&2
     return 1
+}
+link_nothing() {   # a link the system's opener did not take: a card, since a click in foot shows no terminal line, and the line too
+    _lnw=$(tl 'nothing on this machine opens links')
+    notify_send x-spark-shell.links "$_lnw" ''
+    echo "$_lnw" >&2
 }
 cmd_desktop() {
     case ${1:-} in --link) shift; link_open "$@"; return ;; esac   # foot's: a link clicked in the terminal

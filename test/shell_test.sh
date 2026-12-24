@@ -453,7 +453,7 @@ else echo 'linux /vmlinuz' > "$H/root/boot/grub/grub.cfg"; fi
 EOF
     printf '#!/bin/sh\necho "mkinitcpio $*" >> "%s/log"\n[ ! -e "%s/fail" ]\n' "$H" "$H" > "$H/lx/mkinitcpio"
     # the helper: has-profile fails once $H/gone is there, remove once $H/stuck is
-    printf '#!/bin/sh\ncase $1$2 in */lib/reminders.py*|-I*/lib/apart.py|-I*/lib/mozilla_hand_back.py|-I*/lib/micro_hand_back.py|-I*/lib/mpv_look.py|-I*/lib/clock.py) exec "%s" "$@" ;; esac\n[ "$1" != -I ] || shift\necho "python3 $*" >> "%s/log"\ncase $2 in has-profile) [ ! -e "%s/gone" ] ;; remove) [ ! -e "%s/stuck" ] ;; esac\n' "$fixture_python" "$H" "$H" "$H" > "$H/lx/python3"
+    printf '#!/bin/sh\ncase $1$2 in */lib/reminders.py*|-I*/lib/apart.py|-I*/lib/mozilla_hand_back.py|-I*/lib/micro_hand_back.py|-I*/lib/mpv_look.py|-I*/lib/clock.py|-I*/lib/launch.py) exec "%s" "$@" ;; esac\n[ "$1" != -I ] || shift\necho "python3 $*" >> "%s/log"\ncase $2 in has-profile) [ ! -e "%s/gone" ] ;; remove) [ ! -e "%s/stuck" ] ;; esac\n' "$fixture_python" "$H" "$H" "$H" > "$H/lx/python3"
     cat > "$H/lx/systemctl" <<'EOF'
 #!/bin/sh
 st=${SPARK_SHELL_ROOT:-$HOME/root}/units
@@ -16187,6 +16187,18 @@ for a in 'file:///etc/passwd' 'data:text/html,x' 'javascript:alert(1)' '--help' 
 sleep 0.5
 [ "$(sort "$H/opened")" = "$(printf '[%s]\n' 'HTTP://example.org' 'https://example.org/a?b=c&d;e' 'mailto:someone?subject=hi' | sort)" ] && grep -q '^launch=/.*/spark-shell desktop --link ${url}$' "$HOME/.config/foot/foot.ini" \
     && ok "the terminal's links: http, https and mailto open as one argument; a file, data or script address, a mail with a file attached, another app's scheme and an option open nothing" || bad "terminal links" "$(cat "$H/opened")"
+# a link nothing opens -- xdg-open says no app takes it (3), or there is no xdg-open: a card says so, since a click in
+# foot shows no terminal line, and the line too; about's project page says the same and never "opened"
+printf '#!/bin/sh\nexit 3\n' > "$H/lx/xdg-open"; chmod +x "$H/lx/xdg-open"
+printf '#!/bin/sh\nprintf "%%s|" "$@" >> "%s/notify.log"; echo >> "%s/notify.log"\n' "$H" "$H" > "$H/lx/notify-send"; chmod +x "$H/lx/notify-send"; rm -f "$H/notify.log"
+st=0; out=$(WAYLAND_DISPLAY=wayland-test L desktop --link 'https://example.org' 2>&1) || st=$?
+st3=0; out3=$(L panel about site 2>&1) || st3=$?
+rm -f "$H/lx/xdg-open"; without_tools "$H/no-open" xdg-open
+st2=0; out2=$(PATH=$H/no-open WAYLAND_DISPLAY=wayland-test L desktop --link 'https://example.org' 2>&1) || st2=$?
+[ "$st$st2" = 11 ] && [ "$out" = 'nothing on this machine opens links' ] && [ "$out2" = "$out" ] && [ "$(grep -c '|nothing on this machine opens links|' "$H/notify.log" 2>/dev/null)" = 2 ] \
+    && printf '%s\n' "$out3" | grep -q 'nothing on this machine opens links' && ! printf '%s\n' "$out3" | grep -q 'opened in the browser' \
+    && ok "a link nothing opens (no app for it, or no xdg-open): a card and the line say so; about's project page says it too, never opened" || bad "link nothing opens" "$st $out | $st2 $out2 | $st3 $out3 | $(cat "$H/notify.log" 2>&1)"
+rm -f "$H/lx/notify-send" "$H/notify.log"
 rm -rf "$H"
 
 # Home's view is the pictures' app where you chose none: its entry in the menu, and the default in the data
