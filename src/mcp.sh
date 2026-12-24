@@ -147,7 +147,7 @@ provide_main() {   # provide_main SECTION
     case $sec in theme|bar|home) config_mend ;; esac   # pages that set a look's key again: a bad value of one is its default there (v0.193: home and bar hold the icons, spacing and labels)
     : > "$TMP/config.mark"   # before the settings are read: one written while they are is read again (provide_fresh)
     config_load; [ "$OS" = Darwin ] || pm_detect; theme_load; SND=''; [ "$OS" = Darwin ] || SND=$(snd_tool)
-    PANEL_VERSION_NOW=$(panel_version); PANEL_VERSION_READ=1   # pinned for the provider's life
+    PANEL_VERSION_HEAD=$(clone_commit); PANEL_VERSION_NOW=$(panel_version); PANEL_VERSION_READ=1   # pinned while the clone stays at that commit
     case $sec in display|theme) ;; *) false ;; esac && { if saver_can; then SAVER_CAN_NOW=1; else SAVER_CAN_NOW=0; fi; } || :   # python3 asked once, not per read (theme shows the savers since v0.193)
     [ "$sec" != system ] || system_sbom_warm
     exec 3>&1 1>&2 6<&0   # fd 3 the wire out, fd 6 the wire in
@@ -319,7 +319,7 @@ provide_initialize() {   # provide_initialize ID PARAMS -- the client's name and
     [ "$(printf '%s' "$2" | jq -r '.capabilities.elicitation | type == "object"')" != true ] || CLIENT_ELICITATION=1
     # a title that asks the system (the scanners' SANE, 8 s on the box; Wi-Fi's and the VPN's network manager) waits for the
     # rows, which bring it, unless a fresh list is kept: the dialog gives initialize 5 s
-    _ititle=''; case $sec in scanners|wifi|vpn) ! panel_slow_fresh "$sec" ;; *) false ;; esac || _ititle=$(provide_title "$sec")
+    _ititle=''; case $sec in scanners|wifi|vpn) ! panel_slow_fresh "$sec" ;; *) false ;; esac || _ititle=$(PANEL_FACTS=1; provide_title "$sec")   # as home's page says it
     rpc_result "$1" "$(jq -cn --arg v "$PROVIDE_PROTOCOL" --arg n "$sec" --arg t "$_ititle" --arg ver "$(panel_version)" \
         '{protocolVersion: $v, capabilities: {tools: {}, resources: {subscribe: true}}, serverInfo: {name: $n, title: $t, version: $ver}}')"
 }
@@ -462,6 +462,8 @@ provide_resource_special() {   # provide_resource_special ID METHOD URI -- one s
                 [ "$3" != spark-shell://system/rows/running ] || provide_seen "$TMP/system.page" running
                 rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/system.page")"
             else rpc_error "$1" -32002 "no tool page at that uri"; fi ;;
+        clock:resources/read:spark-shell://clock/rows/zones)
+            rpc_result "$1" "$(provide_zone_rows | jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}')" ;;
         clock:resources/read:spark-shell://clock/rows/settings)
             rpc_result "$1" "$(provide_rows clock settings | jq -c --arg u "$3" '.rows |= map(select(.id | startswith("clock:row:timer-") | not)) | .short |= map(select(startswith("clock:row:timer-") | not)) | {contents: [{uri: $u, mimeType: "application/json", text: tojson}]}')" ;;   # the timers are the calendar's own rows
         *:resources/read:"spark-shell://$sec/page/"?*)
@@ -635,6 +637,7 @@ provide_device() {
     if ! greetd_ours || [ ! -f "$ROOT/$LOGIN_ETC/apply.py" ]; then
         provide_refuse "$1" "$(tl 'run spark-shell on login before changing system appearance')"; return
     fi
+    device_admin || { provide_refuse "$1" "$(tl 'only an administrator can change the login screen')"; return; }
     if term_device_sudo "$_dc" "$_rev" </dev/null >/dev/null 2>&1 && (device_read "$ROOT/$LOGIN_ETC"; [ "$DEVICE_CHOICE" = "$_dc" ]); then
         rpc_result "$1" "$(jq -cn --arg r "$(tl 'updated for everyone. desktop themes unchanged')" '{status:"succeeded",receipt:$r}|{content:[{type:"text",text:tojson}],structuredContent:.,isError:false}')"
     else provide_refuse "$1" "$(tl 'change not confirmed; check the selection and retry')"; fi
@@ -813,7 +816,7 @@ provide_quick() {   # provide_quick SECTION TOOL VALUE -> 0 when the rows always
         theme_spacing) case $3 in none|groups|rows) return 0 ;; *) return 1 ;; esac ;;
         theme_family) case " $GLYPH_FAMILIES " in *" ${3:-none} "*) return 0 ;; *) return 1 ;; esac ;;
         theme_face) case " $FONT_FACES " in *" ${3:-none} "*) return 0 ;; *) return 1 ;; esac ;;
-        theme_firefox|theme_thunderbird|theme_motion|theme_online) case $3 in on|off) return 0 ;; *) return 1 ;; esac ;;
+        theme_motion|theme_online) case $3 in on|off) return 0 ;; *) return 1 ;; esac ;;
         *) return 1 ;;
     esac
 }

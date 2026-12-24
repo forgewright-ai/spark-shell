@@ -47,37 +47,19 @@ def run(argv, timeout=4, limit=131072):
 HIDDEN_LIST = Path(__file__).resolve().parent.parent / "distro" / "apps-hidden"
 
 
-# Match whole launcher IDs, never a translated name, an Exec line or a window title.
+# Match whole launcher IDs, never a translated name, an Exec line or a window title: spark-shell's own two apps.
 # GIO still supplies the full name for search and the original ID for launch and preferences.
-WEB_APPS = {
-    "firefox.desktop": "firefox",
-    "firefox-esr.desktop": "firefox",
-    "mozillafirefox.desktop": "firefox",
-    "org.mozilla.firefox.desktop": "firefox",
-    "firefox_firefox.desktop": "firefox",
-    "thunderbird.desktop": "thunderbird",
-    "mozillathunderbird.desktop": "thunderbird",
-    "org.mozilla.thunderbird.desktop": "thunderbird",
-    "org.mozilla.thunderbird_esr.desktop": "thunderbird",
-    "net.thunderbird.thunderbird.desktop": "thunderbird",
-    "thunderbird_thunderbird.desktop": "thunderbird",
-}
+UTILITIES = {"foot.desktop": "foot", "mpv.desktop": "mpv", "io.mpv.mpv.desktop": "mpv"}
+FIRST_APPS = ("foot", "mpv")
 
 
-UTILITIES = {"foot.desktop": "foot", "micro.desktop": "micro", "mpv.desktop": "mpv",
-             "io.mpv.mpv.desktop": "mpv", "micro-editor.desktop": "micro"}
-FIRST_APPS = ("firefox", "thunderbird", "foot", "micro", "mpv")
-
-
-def first_pins(entries, browser, mail):
+def first_pins(entries):
     """One available launcher per app, preserving the exact ID for launch."""
     found = {}
     for app in entries:
         ident = app["id"]
-        product = WEB_APPS.get(ident.lower()) or UTILITIES.get(ident.lower())
+        product = UTILITIES.get(ident.lower())
         if not product or app.get("hidden_default"):
-            continue
-        if (product == "firefox" and not browser) or (product == "thunderbird" and not mail):
             continue
         if product not in found or ident == product + ".desktop":
             found[product] = ident.removesuffix(".desktop")
@@ -85,13 +67,11 @@ def first_pins(entries, browser, mail):
 
 
 def menu_entry(ident, name, categories):
-    product = WEB_APPS.get(ident.lower())
-    group = "Network" if product else "Utility"
-    product = product or UTILITIES.get(ident.lower())
+    product = UTILITIES.get(ident.lower())
     if not product:
         return name, categories
     # The first mapped category wins. A saved per-app choice still takes precedence.
-    return product, [group, *(c for c in categories if c and c != group)]
+    return product, ["Utility", *(c for c in categories if c and c != "Utility")]
 
 
 def hidden_by_default(path=HIDDEN_LIST):
@@ -627,7 +607,7 @@ def request(data):
     desktop = Desktop()
     op = data.get("op")
     if op == "first_pins":
-        return first_pins(desktop.catalog()["apps"], data.get("browser") == "yes", data.get("mail") == "yes")
+        return first_pins(desktop.catalog()["apps"])
     if op == "catalog":
         px = data.get("icon_px")
         if px is not None and (not isinstance(px, int) or isinstance(px, bool) or not 8 <= px <= 256):

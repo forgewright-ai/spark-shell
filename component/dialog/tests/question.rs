@@ -43,7 +43,7 @@ fn every_step_that_can_ask_has_its_question_in_plain_words() {
             continue;
         }
         for name in names.split('|').filter(|n| !own.contains(n)) {
-            let args = json!({"name": "x", "address": "192.0.2.2/24", "servers": "1.1.1.1", "group": "g", "state": "on", "layout": "br", "job": "x", "zone": "x", "inbound": "drop", "outbound": "accept", "verdict": "accept", "direction": "input", "protocol": "tcp", "port": "22", "rule": "x"});
+            let args = json!({"name": "x", "address": "192.0.2.2/24", "servers": "1.1.1.1", "group": "g", "state": "on", "layout": "br", "job": "x", "zone": "x", "inbound": "drop", "outbound": "accept", "verdict": "accept", "direction": "input", "protocol": "tcp", "port": "22", "rule": "x", "date": "2026-12-24", "time": "14:05"});
             let q = of(&call(name, args), &[]).unwrap_or_else(|| panic!("{name} asks with its command's words"));
             assert!(q.heading.ends_with('?') && q.heading.starts_with(char::is_uppercase), "{name}: {}", q.heading);
             assert!(
@@ -57,6 +57,20 @@ fn every_step_that_can_ask_has_its_question_in_plain_words() {
         }
     }
     assert!(seen >= 50, "{seen} steps read from rows.sh");
+}
+
+/// The clock's own steps say the value they set, and turning set automatically off says so.
+#[test]
+fn the_clock_steps_say_what_they_set() {
+    let q = of(&call("clock_date", json!({"date": "2026-12-24"})), &[]).unwrap();
+    assert_eq!((q.heading.as_str(), q.verb.as_str()), ("Set the date to 2026-12-24?", "change"));
+    let q = of(&call("clock_time", json!({"time": "2:05 pm"})), &[]).unwrap();
+    assert_eq!(q.heading, "Set the time to 2:05 pm?");
+    assert_eq!(
+        of(&call("clock_auto", json!({"state": "on"})), &[]).unwrap().heading,
+        "Set the time automatically?"
+    );
+    assert_eq!(of(&call("clock_auto", json!({"state": "off"})), &[]).unwrap().heading, "Set the time by hand?");
 }
 
 #[test]

@@ -389,9 +389,9 @@ const WORKSPACE_SAYS: [&str; 13] = [
     "layout_restore",
     "layout_add",
 ];
-/// Settings: 16 pages in four groups (#a6-home-redesign, line 136): a section each, or several on one page
+/// Settings: 17 pages in four groups (#a6-home-redesign, line 136): a section each, or several on one page
 /// (settings_tree), then spark, which was connections. Each page by its first section's label.
-pub const SETTINGS: [(&str, &str, &str); 16] = [
+pub const SETTINGS: [(&str, &str, &str); 17] = [
     ("theme", "theme", "palette, wallpaper and text"),
     ("display", "display", "screens, brightness, idle and lock"),
     ("bar", "bar", "the status bar"),
@@ -406,6 +406,7 @@ pub const SETTINGS: [(&str, &str, &str); 16] = [
     ("notifications", "notifications", "do not disturb, the last few"),
     ("power", "power", "lock, suspend, restart"),
     ("accounts", "accounts", "people, passwords, AI access"),
+    ("clock", "date & time", "time zone and the time"),
     ("language", "language & region", "words, dates and units"),
     ("connections", "spark", "tools, the model and talk"),
 ];
@@ -3360,7 +3361,8 @@ impl App {
         let Some(p) = self.about_idx else { return };
         let rows = &self.providers[p].rows.rows;
         let at = |id: &str| rows.iter().position(|r| r.id == id);
-        match at("about:open") {
+        // the version a fact: the row that opens the about is system's short form and a search's, not a row here
+        match at("about:version").or_else(|| at("about:open")) {
             Some(i) => list.push(Item::Row(p, i)),
             None => list.push(Item::Text(format!("  {}", spark_theme::lang::tr("release unknown here")), true)),
         }
@@ -3620,12 +3622,28 @@ impl App {
                 }
             }
             View::Dest(d) if *d == CALENDAR_DEST => {
-                // the months are drawn above; under them the reminders, then the time (v0.169)
+                // the months are drawn above; under them the time first (the owner, 2026-12-23: it stood buried under the
+                // reminders and the timers), then the reminders, the timers and the stopwatch (v0.169)
+                let time = self.dest_sections(*d).into_iter().find_map(|p| {
+                    let rows = &self.providers[p].rows.rows;
+                    let i = rows.iter().position(|r| r.id == "clock:settings")?;
+                    (self.query().is_empty() || self.matches(p, &rows[i])).then_some(Item::Row(p, i))
+                });
+                list.extend(time.clone());
                 for p in self.dest_sections(*d) {
+                    let mut rows = vec![];
+                    self.section_rows(p, &mut rows, false);
+                    rows.retain(|it| Some(it) != time.as_ref());
+                    while matches!(rows.last(), Some(Item::Blank)) {
+                        rows.pop();
+                    }
+                    if rows.is_empty() {
+                        continue;
+                    }
                     if !list.is_empty() {
                         list.push(Item::Blank);
                     }
-                    self.section_rows(p, &mut list, false);
+                    list.extend(rows);
                 }
             }
             View::Dest(d) if *d == WORKSPACE_DEST => self.workspace_rows(&mut list),
@@ -4780,6 +4798,7 @@ impl App {
             && self.motion.is_none()
             && self.pending.is_none()
             && self.staged.is_none()
+            && self.first_pick_shows()
         {
             let n = self.picks().len();
             if n > 0 {
@@ -4788,6 +4807,13 @@ impl App {
                 self.sel = self.sel.min(n - 1);
             }
         }
+    }
+
+    /// The first row that can be lit shows with the page at its top. A page of facts taller than the window (about)
+    /// lights none at rest, so it opens at its top; Down lights that row and brings it into view.
+    fn first_pick_shows(&self) -> bool {
+        let items = self.items();
+        items.iter().position(|it| self.pickable_item(it)).is_none_or(|i| i < self.list_room() as usize)
     }
 
     /// An arrow while a step asks for a value (v0.172): a color's strips take it, and the prompt says the color they
@@ -7121,6 +7147,7 @@ impl App {
                 map: None,
                 kind: None,
                 state: None,
+                signal: None,
                 back: true,
                 choice: false,
                 object: false,
@@ -11366,16 +11393,12 @@ impl App {
                 pv.origin = Some((self.picks(), self.sel, self.scroll, format!("page\u{1f}{:?}\u{1f}{}", self.view, self.input)));
             }
             if let Some(choice) = row.page.as_deref().and_then(|p| p.strip_prefix("spark-shell://theme/device/")) {
-                pv.files = ["sign-in", "idle", "lock"]
-                    .into_iter()
-                    .map(|surface| {
-                        let mut page = row.clone();
-                        page.text = spark_theme::lang::tr(if surface == "lock" { "lock screen" } else { surface });
-                        page.page = Some(format!("spark-shell://theme/device/{surface}/{choice}"));
-                        page.tool = None;
-                        page
-                    })
-                    .collect();
+                // the machine's look is the sign-in's alone: lock and idle wear each person's own theme
+                let mut page = row.clone();
+                page.text = spark_theme::lang::tr("login screen");
+                page.page = Some(format!("spark-shell://theme/device/sign-in/{choice}"));
+                page.tool = None;
+                pv.files = vec![page];
                 pv.at = 0;
             }
             let viewed = &mut pv.files[pv.at];

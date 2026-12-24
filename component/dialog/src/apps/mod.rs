@@ -283,10 +283,9 @@ impl State {
                 self.prefs.categories.iter().position(|c| *c == self.category_of(a)).unwrap_or(usize::MAX),
                 self.prefs.apps.get(&a.id).and_then(|p| p.order).unwrap_or(u64::MAX),
                 match a.name.as_str() {
-                    "firefox" | "foot" => 0,
-                    "thunderbird" | "micro" => 1,
-                    "mpv" => 2,
-                    _ => 3,
+                    "foot" => 0,
+                    "mpv" => 1,
+                    _ => 2,
                 },
                 a.name.to_lowercase(),
                 a.id.clone(),

@@ -68,13 +68,13 @@
       "row_kind": "goes"
     },
     {
-      "id": "apps:open micro",
+      "id": "apps:open mousepad",
       "sign": "opens",
-      "text": "micro",
+      "text": "mousepad",
       "tool": {
         "name": "apps_open",
         "arguments": {
-          "name": "micro"
+          "name": "mousepad"
         }
       },
       "more": [],

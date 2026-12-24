@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- setup: on, off, status and check
 # sets: LAYOUT_SEEN SEEN
-# reads: APPS CONFIG CONFIG_DIR DESKTOP_RENDERED DIALOG_BIN DIALOG_URL DISTRO FAMILIES_SAID LAYOUTS_DIR LOGIN_ETC LOGIN_LOCALE MODE NEON NEON_OLD NEON_SIZE NEON_VERSION OS PKG_GUARD PLAN_SHOWN PM PROGRAMS_SIZE PROVIDE_SECTIONS RENDERED REPO SCREENS_CONF SEMANTIC_MODEL SEMANTIC_SIZE SPARK_CONFIG_DIR TERM_NAME THEME_ENV TMP VOICE_SIZE WM_NAME YES
+# reads: APPS CONFIG CONFIG_DIR DESKTOP_RENDERED DIALOG_BIN DIALOG_URL DISTRO FAMILIES_SAID LAYOUTS_DIR LOGIN_ETC LOGIN_LOCALE MICRO_RENDERED MODE NEON NEON_OLD NEON_SIZE NEON_VERSION OS PKG_GUARD PLAN_SHOWN PM PROGRAMS_SIZE PROVIDE_SECTIONS RENDERED REPO SCREENS_CONF SEMANTIC_MODEL SEMANTIC_SIZE SPARK_CONFIG_DIR TERM_NAME THEME_ENV TMP VOICE_SIZE WM_NAME YES
 # `on` is the terminal seat, `on desktop` the seat and the desktop; `off
 # desktop` takes the desktop back, `off` everything. The nouns are desktop
 # and login; any other word is refused before a thing is touched.
@@ -112,7 +112,7 @@ on_warning() {   # on_warning [desktop|login] -- at the very start of on: what i
     if [ "${1:-}" = desktop ]; then
         printf '\n%s\n\n' "$(tl 'spark-shell changes how this machine works:')"
         # shellcheck disable=SC2086
-        [ -z "$PKG_DESKTOP$PKG_SOUND" ] || warn_wrap packages $PKG_DESKTOP $PKG_SOUND $(default_apps_asked) '(sudo)'
+        [ -z "$PKG_DESKTOP$PKG_SOUND" ] || warn_wrap packages $PKG_DESKTOP $PKG_SOUND '(sudo)'
         on_warning_fetches
         warn_wrap login 'logging in on tty1 starts the desktop'
         warn_wrap '' 'Alt+F2 is a plain shell'
@@ -158,9 +158,8 @@ cmd_on() {   # cmd_on [desktop|login|terminal]
     loud && printf '== packages\n'
     plan_step "$(tl 'the packages')"
     on_packages "$@"
-    default_apps_install
     if [ "$MODE" != dry ]; then
-        case ${1:-} in login) config_set LOGIN yes ;; desktop) config_set DESKTOP sway; config_set DESKTOP_BROWSER "$DESKTOP_BROWSER"; config_set DESKTOP_MAIL "$DESKTOP_MAIL" ;; esac
+        case ${1:-} in login) config_set LOGIN yes ;; desktop) config_set DESKTOP sway ;; esac
         plan_write
         first_desktop_pins
     fi
@@ -190,7 +189,6 @@ cmd_on() {   # cmd_on [desktop|login|terminal]
     done
     theme_files   # the palette first: every render reads theme.env
     render_all
-    if desktop_wanted; then default_apps_apply; fi
     plan_step "$(plan_system_said)"
     if desktop_wanted; then desktop_root_apply; fi
     old_greetd_off   # the login screen, handed back to getty
@@ -230,8 +228,7 @@ on_config() {   # on_config [desktop|login] -- LOGIN=yes or DESKTOP=sway for thi
         if [ "$DESKTOP" != sway ]; then
             if [ "$MODE" = dry ]; then row would config "DESKTOP=sway ($CONFIG)"; else changes=$((changes + 1)); fi
         fi
-        default_apps_ask
-        DESKTOP=sway; export DESKTOP DESKTOP_BROWSER DESKTOP_MAIL
+        DESKTOP=sway; export DESKTOP
     fi
 }
 on_packages() {   # on_packages [desktop|login] -- the packages row: the lists installed, or a todo; a return of 1 ends the run (set -e) before any file changes
@@ -351,7 +348,8 @@ cmd_off() {   # cmd_off [desktop|login]
         hand_back $(off_renders desktop)
         user_dirs_off
         mimeapps_off
-        default_apps_off
+        mozilla_hand_back off
+        mpv_look_off
         art_stills_off
         portal_off
         pointer_off
@@ -387,9 +385,9 @@ cmd_off() {   # cmd_off [desktop|login]
     done
     # shellcheck disable=SC2046   # a list of paths, a word each
     hand_back $(off_renders)
-    micro_settings_off
-    micro_spell off
-    [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; default_apps_off; art_stills_off; }
+    micro_hand_back
+    mozilla_hand_back off
+    [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; mpv_look_off; art_stills_off; }
     portal_off
     [ "$OS" = Darwin ] || pointer_off
     old_greetd_off
@@ -462,8 +460,8 @@ off_voice_key() {   # a bare off puts VOICE back to its default, so the next scr
     config_set VOICE yes
 }
 off_renders() {   # off_renders [desktop] -> the renders off hands back, off desktop's alone when asked: one list for the run and its dry run
-    # alsa: the bar's default card; yazi and mako: renders no longer made, their .bak yours
-    [ "${1:-}" = desktop ] || printf '%s ' "$RENDERED" .config/starship.toml .config/yazi/theme.toml .config/mako/config
+    # alsa: the bar's default card; yazi, mako and micro: renders no longer made, their .bak yours
+    [ "${1:-}" = desktop ] || printf '%s ' "$RENDERED" .config/starship.toml .config/yazi/theme.toml .config/mako/config "$MICRO_RENDERED"
     printf '%s ' "$DESKTOP_RENDERED" .config/starship-foot.toml .config/alsa/asoundrc
 }
 link_ours() { [ -L "$1" ] && case $(readlink "$1") in "$REPO"/*) return 0 ;; *) return 1 ;; esac; }   # link_ours PATH -- a link spark-shell made: only its own is handed back
@@ -502,8 +500,8 @@ off_would() {   # off_would [desktop|login]
             grep -q 'config/spark/hook\.' "$after" 2>/dev/null || row would rc "$rcf -- spark's hook line kept"
         fi
         list=$(off_renders)
-        micro_settings_off
-        micro_spell off
+        micro_hand_back
+        mozilla_hand_back off
     fi
     for rel in $list; do
         p=$HOME/$rel
@@ -513,7 +511,7 @@ off_would() {   # off_would [desktop|login]
         if [ -e "$p.bak" ]; then row would restore "$p -- back from ${p##*/}.bak"
         else row would restore "$p -- removed (no ${p##*/}.bak: there was no file before)"; fi
     done
-    [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; default_apps_off; art_stills_off; pointer_off; }
+    [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; mpv_look_off; art_stills_off; pointer_off; }
     old_greetd_off
     login_screen_off
     seat_off

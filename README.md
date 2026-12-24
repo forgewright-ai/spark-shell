@@ -12,13 +12,12 @@ everything else works without one.
 
 spark-shell changes your machine. `spark-shell on` shows what it can
 set up as numbered rows, each kept or dropped: the terminal, the
-desktop, the login screen, quiet boot, voice input, a browser and a
-mail app. A number and Enter changes a row. On a new machine,
-`spark-shell on` answered Enter and y sets up the desktop with its
-browser and mail app, the login screen and quiet boot, and so does
-`spark-shell on --yes`. `spark-shell on terminal` sets up the terminal
-and no part your config does not already hold. Before the rows, a
-clean clone moves to the newest signed release.
+desktop, the login screen, quiet boot and voice input. A number and
+Enter changes a row. On a new machine, `spark-shell on` answered
+Enter and y sets up the desktop, the login screen and quiet boot, and
+so does `spark-shell on --yes`. `spark-shell on terminal` sets up the
+terminal and no part your config does not already hold. Before the
+rows, a clean clone moves to the newest signed release.
 
 `spark-shell on` replaces your shell
 files and the settings of the tools it sets up (yours are saved as
@@ -118,7 +117,7 @@ github.com/thesofproject/sof-bin: the folders `sof-ipc4` and
 spark-shell never fetches or installs firmware itself.
 
 If the screen stays blank, Ctrl+Alt+F2 opens the console login on tty2.
-Sign in there and go back to a machine that starts in text:
+Log in there and go back to a machine that starts in text:
 
     spark-shell off login
     spark-shell quiet boot off
@@ -310,30 +309,25 @@ component binaries: installation with dependencies already present, sampled
 CPU, RSS, process counts and section request latency. It uses the existing
 desktop proof's namespace fence and does not change the running desktop.
 
-## The browser and the mail app
+## Your apps
 
-`spark-shell on desktop` installs Firefox and Thunderbird from your
-system's packages (on Ubuntu, its snaps). Where an app has no profile
-yet, spark-shell makes one in your theme's colors and font with
-telemetry, studies, sponsored content and the new tab's ready-made
-shortcuts off; each of these is a setting you can change in the app.
-The security checks stay on. No policy is written, so spark-shell never
-makes an app say it is managed; Ubuntu's Thunderbird snap says so by a
-policy of its own.
+foot and mpv are spark-shell's own apps, in your theme's colors.
+spark-shell installs no browser, mail app or editor. Home opens a file,
+a note, a link or a web page with your system's default app
+(`xdg-open`; `open` on macOS). Where none opens that kind of file, one
+line says so. Home's apps show every app your machine has.
 
-A profile you had before is never written until you turn on **Firefox**
-or **Thunderbird** in **settings > theme > apps**, with the app closed.
-Off puts back what was there. An open app takes a new theme when it
-opens again. Web and mail links go to them only where no other app here
-takes such links. `spark-shell off desktop` removes the colors and
-leaves the apps, the profiles and what is in them. `DESKTOP_BROWSER` and
-`DESKTOP_MAIL` in the config say whether each is installed.
+Releases v0.224 to v0.235.2 installed Firefox and Thunderbird and
+styled them. `spark-shell on` and `spark-shell off` now take that
+styling back where it is as spark-shell left it, and leave the apps,
+your profiles and your changes. `spark-shell notes` at a terminal
+opens a note in `$EDITOR`, else your text app, nano or vi.
 
 ## Passwords and accounts
 
 Saved passwords live in the standard keyring (gnome-keyring's Secret
-Service), opened by the login password at sign-in and closed with the
-lock, whose own PAM service opens it again. Passwords, on Settings,
+Service), opened by the login password when you log in and closed with
+the lock, whose own PAM service opens it again. Passwords, on Settings,
 Accounts, saves, generates, copies, renames, changes and removes entries;
 a copied password leaves the clipboard after 30 seconds, and no clipboard
 history keeps it. A model learns whether the keyring is locked and
@@ -449,12 +443,6 @@ lists every key with its default, and the commands write them.
 
 ## Language
 
-For notes and text files, micro checks spelling with the local aspell
-dictionary. Choose a language in settings, run `spark-shell on terminal`
-and reopen micro. To use another installed dictionary for one file, press
-Ctrl+e and enter `setlocal aspell.lang es` (or use `en` or `pt_BR`).
-Use `togglecheck` to turn checking on or off.
-
 Open **settings > language & region** to choose English, Spanish, Brazilian
 Portuguese or the system's language. Spark-shell reads `SPARK_LANG`, then
 `LANG_UI` in the config, then the first of `LC_ALL`, `LC_MESSAGES`,
@@ -479,21 +467,27 @@ Worlds), followed by your own. Moving through the list only highlights a
 work. Press F3 to preview it and Esc to return to the same position.
 Enter opens details. **Apply theme** changes your desktop only.
 
-**Sign-in, lock & idle** sets one appearance for everyone on a managed
-machine. **None** uses the built-in ground. **Colors** uses a palette on
-a solid ground. **Theme's own** adds that theme's still artwork on sign-in,
-lock and the Art saver. Choose from the 16 reviewed palettes in Chromatic
-Nocturnes and Light & Color Studies. Select a row, preview with F3 if
-wanted, then choose **apply**. The terminal runs sudo once. Esc before
-Apply makes no change. Your own desktop theme and idle settings stay
-independent. This does not change passwords, idle delays or locking.
+**Login screen** sets the login screen's look for everyone on a managed
+machine. **None** uses the built-in ground. **Colors** uses one of the
+approved palettes on a solid ground, picked with the same colors list
+as your theme. **Theme's own** puts the theme you wear on the login
+screen in one step: its picture, up to 3840 by 2160, or its colors when
+it has none. It stays until an administrator picks the row again. Only
+an administrator can change it. Select a row, preview with F3 if wanted,
+then choose **apply**. The terminal runs sudo once. Esc before Apply
+makes no change.
 
-Upgrade managed sign-in with `spark-shell on login` at a terminal. An
-existing valid machine snapshot stays in use. Older installations copied
-a desktop without a separate machine choice, so they start with **none**.
-A damaged snapshot falls back to the built-in ground. An older version
-does not understand snapshots and can reinstall its desktop-derived
-login files. Keep the newer managed login installed to retain isolation.
+Lock and idle are each person's own: they wear your theme, its picture
+where it has one, else a plain ground in its colors. Changing your theme
+changes them at once and never the login screen.
+
+Upgrade a managed login screen with `spark-shell on login` at a
+terminal. An existing valid machine snapshot stays in use. Older
+installations copied a desktop without a separate machine choice, so
+they start with **none**. A damaged snapshot falls back to the built-in
+ground. An older version does not understand snapshots and can reinstall
+its desktop-derived login files. Keep the newer managed login installed
+to retain isolation.
 
 The other 23 works stay local until all four exhibitions are signed and
 verified online and existing selections, personal themes and Back history

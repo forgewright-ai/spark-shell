@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --------------------------------------------------------------- renders
-# sets: DESKTOP_RENDERED MICRO_SCHEME MICRO_SETTINGS MIMEAPPS PICTURES_APP PICTURE_TYPES RENDERED USER_DIRS USER_DIRS_ROLES
-# reads: CONFIG_DIR DISTRO HEX_KEYS INPUT_KEYS LANG_NOW MODE NEON NEON_OLD NL OS PANEL_KEYS POINTER_DIR POINTER_KEYS POINTER_SEEN POINTER_THEMES REPO ART_STILLS_CONF SCREENS_CONF SLOT_KEYS STATE_DIR TAB TERM_APP_RE TERM_CONFIG_REL TERM_DIALOG_REL TERM_NAME THEME_KEYS TMP WALL_COVER WALL_KEYS WIN_KEYS WM_CONFIG_REL WM_LINE WM_NAME
+# sets: DESKTOP_RENDERED MICRO_RENDERED MIMEAPPS PICTURES_APP PICTURE_TYPES RENDERED USER_DIRS USER_DIRS_ROLES
+# reads: ART_STILLS_CONF CONFIG_DIR HEX_KEYS INPUT_KEYS LANG_NOW MODE NEON NEON_OLD NL OS PANEL_KEYS POINTER_DIR POINTER_KEYS POINTER_SEEN POINTER_THEMES REPO ROOT SCREENS_CONF SLOT_KEYS STATE_DIR TAB TERM_APP_RE TERM_CONFIG_REL TERM_DIALOG_REL TERM_NAME THEME_KEYS TMP WALL_COVER WALL_KEYS WIN_KEYS WM_CONFIG_REL WM_LINE WM_NAME
 # a symlink for a file used as-is, a rendered file where a value is baked
 # in. A file marked `rendered by spark-shell` is ours to render again; any
 # other is yours and moves to <path>.bak. The first .bak stays for off; a
@@ -150,86 +150,40 @@ render_put() {   # render_put DST -- $TMP/render in its place, in one step; a li
 }
 
 # what on renders and off hands back; sgr.sh is the prompt's color, sourced by the rc files
-RENDERED=".config/spark-shell/sgr.sh .config/micro/colorschemes/spark-shell.micro"
-# micro, the editor the families install (#231), wears that scheme: its settings.json names it where the person has no
-# colorscheme of their own. A JSON file takes no marker, so what on did is kept beside it: "file" (it wrote the file)
-# or "key" (it added the key to the person's own); off takes back that and nothing else
-MICRO_SETTINGS=.config/micro/settings.json
-MICRO_SCHEME=spark-shell
-micro_spell() {
-    command -v python3 >/dev/null 2>&1 || return 0
-    _spell_dir=$HOME/.config/micro/plug/aspell
-    case ${LANG_NOW:-en} in es|pt_BR) _spell_lang=$LANG_NOW ;; *) _spell_lang=en ;; esac
-    if [ "$1" = off ]; then [ -f "$STATE_DIR/micro.aspell" ] || return 0
-    elif [ "$MODE" != dry ] || [ -e "$HOME/$MICRO_SETTINGS" ]; then command -v aspell >/dev/null 2>&1 || return 0; fi
-    if [ "$MODE" = dry ]; then
-        if [ "$1" = off ]; then row would restore "$_spell_dir"
-        elif [ ! -e "$_spell_dir" ]; then row would look "$_spell_dir"
-        elif [ -f "$STATE_DIR/micro.aspell" ] && ! grep -qF "\"lang\", \"$_spell_lang\"" "$_spell_dir/aspell.lua" 2>/dev/null; then row would look "$_spell_dir"; fi
-        return 0
-    fi
-    if _spell_change=$(python3 -I "$REPO/lib/micro_spell.py" "$1" "$_spell_dir" "$STATE_DIR/micro.aspell" "$_spell_lang" "${DISTRO:-}"); then
-        [ "$_spell_change" != changed ] || row ok look "$_spell_dir"
-    else write_failed look "$(tl 'could not set up spell checking in micro')"; fi
-}
-micro_record() { printf '%s/micro.settings' "$STATE_DIR"; }
-micro_notes() {
-    python3 -I "$REPO/lib/micro_notes.py" "$1" "$HOME/$MICRO_SETTINGS" "$STATE_DIR/micro.notes"
-}
-micro_notes_on() {
-    [ ! -e "$STATE_DIR/micro.notes" ] && [ ! -L "$HOME/$MICRO_SETTINGS" ] || return 0
-    command -v python3 >/dev/null 2>&1 || return 0
-    if [ "$MODE" = dry ]; then
-        [ ! -e "$HOME/.config/micro/plug/sparknotes" ] || return 0
-        [ ! -f "$HOME/$MICRO_SETTINGS" ] || jq -e 'type == "object" and .sparknotes != false' "$HOME/$MICRO_SETTINGS" >/dev/null 2>&1 || return 0
-        row would look "$HOME/.config/micro/plug/sparknotes"
-    else micro_notes on || write_failed look "$(tl 'could not set up micro for notes')"; fi
-}
-micro_settings_on() {   # the row of on: micro's settings.json names our scheme, where the person names none
-    _mss=$HOME/$MICRO_SETTINGS
-    if [ -L "$_mss" ]; then   # a link (into your dotfiles, or to nothing): yours, never written through (red on #258)
-        row ok look "$_mss is a link: left as it is"
-    elif [ ! -e "$_mss" ]; then
-        if [ "$MODE" = dry ]; then row would look "$_mss -- micro wears the terminal's colors"; return 0; fi
-        mkdir -p "${_mss%/*}" && printf '{\n    "colorscheme": "%s"\n}\n' "$MICRO_SCHEME" > "$_mss" || { write_failed look "$_mss could not be written"; return 0; }
-        mkdir_private "$STATE_DIR"; echo file > "$(micro_record)"
-        row render look "$_mss"
-    elif ! jq -e 'type == "object"' "$_mss" >/dev/null 2>&1; then
-        row ok look "$_mss is not micro's JSON as on reads it: left as it is"
-    elif jq -e 'has("colorscheme")' "$_mss" >/dev/null 2>&1; then
-        if [ "$(jq -r '.colorscheme' "$_mss")" = "$MICRO_SCHEME" ]; then ok look "$_mss"
-        else row ok look "$_mss -- micro keeps your colorscheme, $(jq -r '.colorscheme' "$_mss")"; fi
-    else
-        if [ "$MODE" = dry ]; then row would look "$_mss -- micro wears the terminal's colors (the rest of the file as it is)"; return 0; fi
-        jq --arg s "$MICRO_SCHEME" '. + {colorscheme: $s}' "$_mss" > "$TMP/micro.json" && cat "$TMP/micro.json" > "$_mss" \
-            || { write_failed look "$_mss could not be written"; return 0; }
-        mkdir_private "$STATE_DIR"; echo key > "$(micro_record)"
-        row render look "$_mss"
-    fi
-}
-micro_settings_off() {   # what on wrote in micro's settings.json taken back: the file it made, or the key it added, while they say ours
-    _mss=$HOME/$MICRO_SETTINGS; _msr=$(micro_record)
-    _mss_check=$_mss
-    if [ ! -f "$STATE_DIR/micro.notes" ]; then :
+RENDERED=".config/spark-shell/sgr.sh"
+# micro was the editor before v0.236: on and off hand back what spark-shell wrote for it, while it is as
+# spark-shell left it (lib/micro_hand_back.py); its scheme is a render, handed back as one. micro itself and your own
+# files of it stay
+MICRO_RENDERED=.config/micro/colorschemes/spark-shell.micro
+micro_hand_back() {   # micro_hand_back [scheme] -- the scheme too for on; off hands it back with the renders
+    if [ "${1:-}" != scheme ]; then :
     elif [ "$MODE" = dry ]; then
-        [ "$(micro_notes owns)" != yes ] || row would restore "$HOME/.config/micro/plug/sparknotes"
-        micro_notes preview > "$TMP/micro.preview" || return 0
-        [ ! -s "$TMP/micro.preview" ] || _mss_check=$TMP/micro.preview
-    else
-        micro_notes off || { write_failed look "$_mss could not be written"; return 0; }
-    fi
-    [ -f "$_msr" ] || return 0
-    _msk=$(cat "$_msr")
-    if [ -f "$_mss" ] && [ ! -L "$_mss" ] && [ "$(jq -r '.colorscheme // ""' "$_mss" 2>/dev/null)" = "$MICRO_SCHEME" ]; then
-        if [ "$_msk" = file ] && jq -e --arg s "$MICRO_SCHEME" '. == {colorscheme: $s}' "$_mss_check" >/dev/null 2>&1; then
-            if [ "$MODE" = dry ]; then row would restore "$_mss -- removed (spark-shell made it)"; return 0; fi
-            rm -f "$_mss"; row ok restore "$_mss -- removed (spark-shell made it)"
-        else
-            if [ "$MODE" = dry ]; then row would restore "$_mss -- its colorscheme line removed, the rest yours"; return 0; fi
-            jq 'del(.colorscheme)' "$_mss" > "$TMP/micro.json" && cat "$TMP/micro.json" > "$_mss" && row ok restore "$_mss -- its colorscheme line removed, the rest yours"
-        fi
-    fi
-    [ "$MODE" = dry ] || rm -f "$_msr"
+        ! { [ -f "$HOME/$MICRO_RENDERED" ] && grep -q 'rendered by spark-shell' "$HOME/$MICRO_RENDERED"; } || row would restore "$HOME/$MICRO_RENDERED"
+    else hand_back "$MICRO_RENDERED"; fi
+    command -v python3 >/dev/null 2>&1 || return 0
+    _mhv=run; [ "$MODE" != dry ] || _mhv=dry
+    python3 -I "$REPO/lib/micro_hand_back.py" "$_mhv" "$HOME" "$STATE_DIR" > "$TMP/micro.back" || { write_failed restore "$(tl 'could not hand back what spark-shell set up for micro')"; return 0; }
+    while IFS=$TAB read -r _mhp _mhw; do
+        if [ "$MODE" = dry ]; then row would restore "$_mhp -- $_mhw"; else row ok restore "$_mhp -- $_mhw"; fi
+    done < "$TMP/micro.back"
+}
+# Firefox and Thunderbird wore the theme from v0.224 to v0.235.2: on, update, off and the login take back what
+# spark-shell wrote in their profiles, each piece only while it is as written (lib/mozilla_hand_back.py reads the
+# record default-apps.json). The apps and all of the person's stay
+mozilla_hand_back() {   # mozilla_hand_back [off] -- off: no login runs it again, so a profile left asks for off again
+    [ -s "$STATE_DIR/default-apps.json" ] && command -v python3 >/dev/null 2>&1 || return 0
+    if [ "$MODE" = dry ]; then row would restore "$(tl 'the colors spark-shell gave firefox and thunderbird')"; return 0; fi
+    python3 -I "$REPO/lib/mozilla_hand_back.py" --home="$HOME" --config="${XDG_CONFIG_HOME:-$HOME/.config}" --state="$STATE_DIR" \
+        --root="${ROOT:-/}" > "$TMP/mozilla.back" 2>/dev/null || { write_failed restore "$(tl 'could not take back the colors spark-shell gave firefox and thunderbird')"; return 0; }
+    while IFS=$TAB read -r _mzw _mzp; do
+        case $_mzw in
+            back) row ok restore "$_mzp -- $(tl 'the colors spark-shell wrote are gone')" ;;
+            open) if [ "${1:-}" = off ]; then row todo restore "$_mzp -- $(tl 'open now: close it and run spark-shell off again')"
+                else row ok restore "$_mzp -- $(tl 'open now: taken back once it is closed')"; fi ;;
+            failed) if [ "${1:-}" = off ]; then row todo restore "$_mzp -- $(tl 'could not be written now: run spark-shell off again')"
+                else row todo restore "$_mzp -- $(tl 'could not be written now: tried again at the next on, update or login')"; fi ;;
+        esac
+    done < "$TMP/mozilla.back"
 }
 rc_files() { if [ "$OS" = Darwin ]; then echo ".zshrc .zprofile"; else echo ".bashrc .bash_profile"; fi; }
 rc_tree() { if [ "$OS" = Darwin ]; then echo "$REPO/template/macos"; else echo "$REPO/template/linux"; fi; }
@@ -330,10 +284,9 @@ PICTURE_TYPES='image/png image/jpeg image/gif image/webp image/bmp image/tiff'
 MIMEAPPS=${XDG_DATA_HOME:-$HOME/.local/share}/applications/mimeapps.list
 mimeapps_apply() {   # on desktop: ours rendered where no file is; one of yours kept whole (then your defaults there decide)
     if [ -f "$MIMEAPPS" ] && ! grep -q 'rendered by spark-shell' "$MIMEAPPS"; then ok pictures "$MIMEAPPS is yours: kept as it is"; return 0; fi
-    { echo '# rendered by spark-shell: home views pictures, and links open in the browser and mail app it installed, where ~/.config/mimeapps.list names no app for them'
+    { echo '# rendered by spark-shell: home views pictures, where ~/.config/mimeapps.list names no app for them'
       echo '[Default Applications]'
       for _mt in $PICTURE_TYPES; do printf '%s=%s\n' "$_mt" "$PICTURES_APP"; done
-      default_apps_links
     } > "$TMP/mimeapps"
     if [ -f "$MIMEAPPS" ] && cmp -s "$TMP/mimeapps" "$MIMEAPPS"; then ok pictures "$MIMEAPPS"; return 0; fi
     changes=$((changes + 1))
@@ -367,6 +320,7 @@ desktop_files() {   # the desktop's renders: foot's, the dialog's, sway's, the n
     done
     user_dirs_apply
     mimeapps_apply
+    mpv_look   # and mpv (src/media.sh)
     [ "$MODE" = dry ] || mkdir -p "$(wm_config_file).d"   # your own sway lines: the config reads the folder last
     [ "$MODE" = dry ] || [ -f "$SCREENS_CONF" ] || { mkdir -p "$CONFIG_DIR" && echo '# rendered by spark-shell: the screens, as spark-shell desktop screen set them' > "$SCREENS_CONF"; }   # the template includes it
     [ "$MODE" = dry ] || [ -f "$ART_STILLS_CONF" ] || { mkdir -p "$CONFIG_DIR" && art_stills_write < /dev/null; }   # and this, the screens' own stills

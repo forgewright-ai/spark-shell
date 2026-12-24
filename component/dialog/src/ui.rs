@@ -537,7 +537,14 @@ fn header(app: &App, pen: &mut Pen, drawn: &mut Drawn) {
     let end = right.saturating_sub(air);
     // the title centered in the frame, its state plain after it; cut at a word where the room is short
     let title = app.title();
-    let sub = app.subtitle();
+    let sub = match (&app.view, app.subtitle()) {
+        // the Wi-Fi network in use: the bars of its signal before the state, as the window draws the bar's icon there
+        (View::Section(p), sub) if !sub.is_empty() && matches!(app.mode, Mode::Normal) => match app.providers.get(*p).and_then(|pr| pr.rows.signal) {
+            Some(v) => format!("{} {}", crate::signal::bars(v), sub),
+            None => sub,
+        },
+        (_, sub) => sub,
+    };
     let full = if sub.is_empty() { title.clone() } else { format!("{}{}{}", title, SEP, sub) };
     let room = end.saturating_sub(left) as usize;
     let shown = cut_words(&full, room);
@@ -709,16 +716,17 @@ fn draw_column(app: &App, pal: &Palette, clock: &str, buf: &mut Buffer, chrome: 
 
 /// The places' words as the line has room for them: each whole while the places end by `right`, else the longest cut
 /// until they do, so a long word ("put in front") never pushes a key off the line.
-fn fitted_words(places: &[crate::key_row::Place], right: u16) -> Vec<String> {
-    let mut words: Vec<String> = places.iter().map(|p| p.word.clone()).collect();
+/// Only the row's own keys (Esc, Enter, Actions) are cut: any other place keeps its word whole (Places::footer).
+fn fitted_words(places: &[(crate::key_row::Place, bool)], right: u16) -> Vec<String> {
+    let mut words: Vec<String> = places.iter().map(|(p, _)| p.word.clone()).collect();
     loop {
         let mut end = 0;
-        for (i, p) in places.iter().enumerate() {
+        for (i, (p, _)) in places.iter().enumerate() {
             let start = end + 2;
             let word = cells(&words[i]) as u16;
             end = start + if word > 0 { word + 1 } else { 0 } + cells(&p.key) as u16 + 2;
         }
-        let Some(long) = (0..places.len()).max_by_key(|i| cells(&words[*i])) else {
+        let Some(long) = (0..places.len()).filter(|i| places[*i].1).max_by_key(|i| cells(&words[*i])) else {
             return words;
         };
         let len = cells(&words[long]);
@@ -741,10 +749,12 @@ fn contextual_keys(app: &App, pen: &mut Pen, drawn: &mut Drawn) {
         pen.put(x, y, &cut_words(said, right.saturating_sub(x) as usize), pen.pal.fg, false, false);
         right = x;
     }
-    let places = places.footer(status, right as f64, |p| (cells(&p.key) + 4) as f64);
+    // a place's chip, and its word where `word`: a shortcut is on the strip with its word or not at all
+    let need = |p: &crate::key_row::Place, word: bool| (cells(&p.key) + 4 + if !word || p.word.is_empty() { 0 } else { cells(&p.word) + 1 }) as f64;
+    let places = places.footer(status, right as f64, need);
     let words = fitted_words(&places, right);
     let mut end = 0;
-    for (i, place) in places.iter().enumerate() {
+    for (i, (place, _)) in places.iter().enumerate() {
         let start = end + 2;
         let live = place.live && !(app.trial_keys() && matches!(place.actions.first(), Some(HintKey::Enter | HintKey::Escape)));
         let mut x = start;
@@ -1988,6 +1998,18 @@ fn pane_row(pen: &mut Pen, row: &crate::model::Row, y: u16, lit: bool, base: u16
 
 /// A setting's words: its section's own state, which reads better than its purpose where it has one (on, a level, a
 /// name).
+/// A row's name as a terminal shows it: a Wi-Fi network's signal as the four rising bars after it, the window's icon
+/// being no character.
+fn row_words(row: &crate::model::Row) -> std::borrow::Cow<'_, str> {
+    match row.signal {
+        Some(v) => {
+            let (name, rest) = crate::signal::around(&row.text);
+            format!("{name} {}{rest}", crate::signal::bars(v)).into()
+        }
+        None => row.text.as_str().into(),
+    }
+}
+
 pub(crate) fn setting_words(app: &App, label: &str, purpose: &str) -> String {
     let state = if label == "talk" {
         Some(spark_theme::lang::tr(if app.talk == Talk::Off { "off" } else { "click the mic" }))
@@ -2038,7 +2060,7 @@ fn widths(app: &App, items: &[Item], w: u16) -> (Vec<usize>, Vec<bool>) {
             continue;
         }
         counted = true;
-        names = names.max(cells(&row.text));
+        names = names.max(cells(&row_words(row)));
         for (k, col) in columns.iter().enumerate() {
             if cols.len() <= k {
                 cols.push(0);
@@ -2110,13 +2132,14 @@ fn row_line(pen: &mut Pen, row: &crate::model::Row, y: u16, lit: bool, cols: Col
     // a row's words end two cells before the column's edge (#223): the window's air is the dialog's own since
     // v0.124.5, so the last column is cut there, with its ellipsis, and the bar alone reaches the edge
     let edge = pen.end(y).saturating_sub(if opens { 4 } else { 2 });
+    let text = row_words(row);
     let name = if columns.is_empty() {
         // a row that is its words alone (the folder's own row): cut with an ellipsis where it would overflow
-        ellipsis(&row.text, edge.saturating_sub(tx) as usize)
+        ellipsis(&text, edge.saturating_sub(tx) as usize)
     } else if row.id.starts_with("files:") {
-        crate::scrub::cut_middle(&row.text, cap)
+        crate::scrub::cut_middle(&text, cap)
     } else {
-        cut(&row.text, cap)
+        cut(&text, cap)
     };
     // the folder's own row is muted: a summary, not a row among the rows (the dialog design notes)
     let ink = if row.muted || crate::files::is_summary(row) { pal.muted } else { pal.fg };

@@ -84,6 +84,37 @@ def code():
     return "en"
 
 
+SESSION_NAMES = ("LANGUAGE", "LC_MESSAGES")
+_SESSION_VALUE = re.compile(r"[A-Za-z0-9_.:@-]+")
+
+
+def session_env(environ=None):
+    """The session's language put in ENVIRON (os.environ by default) for a program started now: the lines of
+    $XDG_RUNTIME_DIR/spark-shell.env, which spark-shell writes as the session starts and at a language change
+    (src/lang.sh, lang_session): NAME=VALUE, or -NAME for one the system has not set. Only LANGUAGE and LC_MESSAGES are
+    taken; nothing changes where there is no file. -> the names changed."""
+    environ = os.environ if environ is None else environ
+    runtime = environ.get("XDG_RUNTIME_DIR") or ""
+    if not os.path.isabs(runtime):
+        return []
+    try:
+        with open(os.path.join(runtime, "spark-shell.env"), encoding="utf-8") as handle:
+            lines = handle.read(4096).splitlines()
+    except (OSError, UnicodeDecodeError):
+        return []
+    changed = []
+    for line in lines:
+        name, sep, value = line.partition("=")
+        if line.startswith("-") and line[1:] in SESSION_NAMES:
+            if environ.pop(line[1:], None) is not None:
+                changed.append(line[1:])
+        elif sep and name in SESSION_NAMES and _SESSION_VALUE.fullmatch(value):
+            if environ.get(name) != value:
+                environ[name] = value
+                changed.append(name)
+    return changed
+
+
 def code_ok(lang):
     """A code a catalog can have: a language (es) or a language and its region (pt_BR)."""
     return re.fullmatch(r"[a-z]{2}(_[A-Z]{2})?", lang) is not None

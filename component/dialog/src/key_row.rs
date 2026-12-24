@@ -131,19 +131,51 @@ impl Place {
 impl Places {
     /// One strip in both renderers. Context shortcuts share the space before Actions.
     /// Prefer live bindings to placeholders, never split a key or add height on focus.
-    pub(crate) fn footer(self, status: bool, budget: f64, width: impl Fn(&Place) -> f64) -> Vec<Place> {
-        let mut row = vec![self.esc, self.enter];
-        if !status {
-            row.push(self.third);
-            row.extend(self.more.iter().filter(|g| !crate::ui::is_undo(g)).map(Place::from_group));
-            row.push(self.actions);
+    /// Each place comes with whether it is the row's own (Esc, Enter, Actions). `width(place, word)` measures a place
+    /// with its word or its chip alone. Every chip on the strip has its word: a shortcut joins only in the room left
+    /// once the four places (Esc, Enter, the third, Actions) have theirs, dimmed or not. Without shortcuts, a place
+    /// that still does not fit gives up its word, and only the row's own keep their chip then (#393).
+    pub(crate) fn footer(self, status: bool, budget: f64, width: impl Fn(&Place, bool) -> f64) -> Vec<(Place, bool)> {
+        let mut shortcuts: Vec<Place> = if status {
+            vec![]
+        } else {
+            self.more
+                .iter()
+                .filter(|g| !crate::ui::is_undo(g))
+                .map(Place::from_group)
+                .filter(|p| !p.key.is_empty())
+                .collect()
+        };
+        let strip = |shortcuts: Vec<Place>| {
+            let mut row = vec![(self.esc.clone(), true), (self.enter.clone(), true)];
+            if !status {
+                row.push((self.third.clone(), false));
+                row.extend(shortcuts.into_iter().map(|p| (p, false)));
+                row.push((self.actions.clone(), true));
+            }
+            row.retain(|(p, _)| !p.key.is_empty());
+            row
+        };
+        while !shortcuts.is_empty() {
+            let row = strip(shortcuts.clone());
+            if row.iter().map(|(p, _)| width(p, true)).sum::<f64>() <= budget {
+                return row;
+            }
+            // a dimmed shortcut goes first, then the last
+            let spare = shortcuts.iter().rposition(|p| !p.live).unwrap_or(shortcuts.len() - 1);
+            shortcuts.remove(spare);
         }
-        row.retain(|p| !p.key.is_empty());
-        while !row.is_empty() && row.iter().map(&width).sum::<f64>() > budget {
-            let spare = row.iter().rposition(|p| !p.live).or_else(|| {
-                row.iter()
-                    .rposition(|p| !matches!(p.actions.first(), Some(HintKey::Escape | HintKey::Enter | HintKey::Actions)))
-            });
+        let mut row = strip(vec![]);
+        // no shortcut: a dimmed placeholder of the row's own gives its word first, then the third goes, then the row's own words
+        let over = |row: &[(Place, bool)], words: bool| row.iter().map(|(p, own)| width(p, !own || (words && p.live))).sum::<f64>() > budget;
+        while over(&row, true) {
+            let Some(spare) = row.iter().rposition(|(_, own)| !own) else {
+                break;
+            };
+            row.remove(spare);
+        }
+        while !row.is_empty() && over(&row, false) {
+            let spare = row.iter().rposition(|(p, _)| !p.live);
             row.remove(spare.unwrap_or(row.len() - 1));
         }
         row

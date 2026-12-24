@@ -593,6 +593,7 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
         tail,
         accent,
         key,
+        signal,
     } = k
     else {
         return;
@@ -625,12 +626,20 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
     }
     e = row_end(pen, c, at_end, e, nx, base, name);
     let wx = (c.area.left + c.column).max(nx);
+    // a Wi-Fi network's signal: the bar's icon after the name, a space after it, as tall as the text stands
+    let mark = signal.map(|v| (crate::signal::icon(v), m.up.round()));
+    let mark_w = mark.map_or(0.0, |(_, side)| m.cw + side);
     let room = if words.is_empty() {
         e - nx
     } else {
         (wx - m.air(VALUE_AIR) - nx).max(6.0 * m.cw)
-    };
+    } - mark_w;
     let ink = if *muted { t.muted } else { t.ink };
+    let signed = |pen: &mut Pen, x: f64, base: f64| {
+        if let Some((drawing, side)) = mark {
+            pen.drawn(drawing, x + m.cw, (base - m.px(BASELINE) - side / 2.0).round(), side, ink);
+        }
+    };
     // a row two rows high or more holds a name too long for one: cut at a word, the rest under it, a line a row
     // (line 164)
     if words.is_empty() && c.h >= 2.0 * m.row() && pen.width(name, Size::Main) > room {
@@ -638,12 +647,26 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
         let first = base - (lines.len() - 1) as f64 * m.row() / 2.0;
         for (i, line) in lines.iter().enumerate() {
             let line = pen.fit(line, Size::Main, room);
-            pen.text(nx, first + i as f64 * m.row(), &line, Size::Main, ink, c.bold);
+            let y = first + i as f64 * m.row();
+            let w = pen.text(nx, y, &line, Size::Main, ink, c.bold);
+            if i + 1 == lines.len() {
+                signed(pen, nx + w, y);
+            }
         }
         return;
     }
-    let name = pen.fit(name, Size::Main, room);
-    let w = pen.text(nx, base, &name, Size::Main, ink, c.bold);
+    // the icon stands where the signal's characters stood: after the name, before " saved"
+    let (head, rest) = if mark.is_some() { crate::signal::around(name) } else { (name.as_str(), "") };
+    let name = pen.fit(&format!("{head}{rest}"), Size::Main, room);
+    let (head, rest) = if name.starts_with(head) {
+        name.split_at(head.len())
+    } else {
+        (name.as_str(), "")
+    };
+    let mut w = pen.text(nx, base, head, Size::Main, ink, c.bold);
+    signed(pen, nx + w, base);
+    w += mark_w;
+    w += pen.text(nx + w, base, rest, Size::Main, ink, c.bold);
     if !words.is_empty() {
         let wx = wx.max(nx + w + m.air(VALUE_AIR));
         let words = pen.fit(words, Size::Small, e - wx);

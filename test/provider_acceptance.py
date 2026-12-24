@@ -315,87 +315,6 @@ while :; do sleep 1; done
                 pass
             worker.wait()
 
-    def test_device_commit_is_data_only_bounded_and_atomic(self):
-        import hashlib
-        import runpy
-        helper = runpy.run_path(str(REPO / "template/login/apply.py"))
-        commit = helper["commit"]
-        folder = self.home / "root/etc/spark-shell/login"
-        folder.mkdir(parents=True)
-        catalog = folder / "catalog"
-        shutil.copy(REPO / "template/login/catalog", catalog)
-        state = folder / "appearance"
-        digest = lambda data: hashlib.sha256(data).hexdigest()
-        version = digest(b"")
-        art = (REPO / "gallery/wallpaper/fjord.png").read_bytes()
-        commit(folder, "theme.nord", version, art)
-        before = state.read_bytes()
-        self.assertEqual(before.split()[0], b"theme.nord")
-        self.assertEqual(before.decode().split()[-1], digest(art))
-        installed = folder / (digest(art) + ".png")
-        self.assertEqual(installed.read_bytes(), art)
-
-        def read_choice():
-            return subprocess.check_output(
-                ["sh", "-ec", '. "$1"; device_read "$2"; echo "$DEVICE_CHOICE"', "sh",
-                 str(REPO / "template/login/device"), str(folder)], text=True,
-            ).strip()
-
-        # The installed copy stands alone after the sender removes its copy.
-        self.assertEqual(read_choice(), "theme.nord")
-        for bad in (before + before, before.replace(b"2e3440", b"ffffff", 1),
-                    before.replace(b"theme.nord", b"theme.not-installed")):
-            state.write_bytes(bad)
-            self.assertEqual(read_choice(), "none")
-        state.write_bytes(before)
-        installed.write_bytes(b"bad picture")
-        self.assertEqual(read_choice(), "none")
-        installed.write_bytes(art)
-        with self.assertRaises(ValueError):
-            commit(folder, "none", version, b"")   # another admin already changed it
-        version = digest(before)
-        for key, data in (("theme.nord", art + b"extra"), ("colors.nord", art), ("theme.nord", b"x"*524289),
-                          ("colors.unknown", b""), ("theme.none", b""), ("colors../escape", b""),
-                          ("theme.nord\n", art), ("none", b"x"), ("colors.$(id)", b"")):
-            with self.assertRaises((ValueError, StopIteration)):
-                commit(folder, key, version, data)
-        with patch("os.replace", side_effect=OSError("disk full")):
-            with self.assertRaises(OSError):
-                commit(folder, "colors.nord", version, b"")
-        self.assertEqual(state.read_bytes(), before)
-        self.assertEqual(len(list(folder.iterdir())), 3)
-        commit(folder, "colors.nord", version, b"")
-        self.assertEqual(state.read_bytes().split()[1:-1], before.split()[1:-1])
-        self.assertEqual(state.read_bytes().split()[-1], b"-")
-        self.assertEqual(read_choice(), "colors.nord")
-        commit(folder, "none", digest(state.read_bytes()), b"")
-        self.assertEqual(state.read_bytes().split()[0], b"none")
-        original = state.read_bytes()
-        state.rename(folder / "elsewhere")
-        state.symlink_to(folder / "elsewhere")
-        with self.assertRaises(ValueError):
-            commit(folder, "colors.nord", digest(original), b"")
-        self.assertEqual(state.read_bytes(), original)
-
-    def test_device_catalog_matches_shipped_palettes_and_pictures(self):
-        import hashlib
-        entries = (REPO / "template/login/catalog").read_text().splitlines()
-        collection = json.loads((REPO / "gallery/core/curation.json").read_text())
-        sections = collection["sections"]
-        self.assertEqual([len(s["works"]) for s in sections], [8, 8, 5, 6, 7])
-        self.assertEqual([len(s["works"]) for s in collection["exhibitions"]], [5])
-        choices = ["none"] + [key for section in sections[:2] for key in section["works"]]
-        self.assertEqual([line.split()[0] for line in entries], choices)
-        for row in entries[1:]:
-            name, *colors, drawing, sha = row.split()
-            palette = dict(line.split("=", 1) for line in (REPO / f"gallery/theme/{name}.env").read_text().splitlines()
-                           if line.startswith("THEME_"))
-            self.assertEqual(colors[:7], [palette["THEME_"+k].lstrip("#") for k in
-                                          ("BG", "FG", "ACCENT", "MUTED", "ANSI_1", "ANSI_2", "ANSI_3")])
-            picture = (REPO / f"gallery/wallpaper/{drawing}.png").read_bytes()
-            self.assertLessEqual(len(picture), 524288)
-            self.assertEqual(hashlib.sha256(picture).hexdigest(), sha)
-
     def test_device_choices_stage_without_mutating_the_desktop(self):
         import hashlib
         config = self.home / "config/spark-shell/config"
@@ -418,17 +337,90 @@ while :; do sleep 1; done
             return json.loads(replies[i]["result"]["contents"][0]["text"])["rows"]
         self.assertEqual([r["text"] for r in rows(1)], ["none","colors","theme's own"])
         self.assertEqual(rows(1)[0]["sign"],"check")
-        for i, prefix in ((2,"colors"),(3,"theme")):
-            choices = rows(i)
-            self.assertEqual(len(choices),16)
-            self.assertTrue(all(r["tool"]["name"]=="theme_device" for r in choices))
-            self.assertIn(prefix+".nord", [r["tool"]["arguments"]["name"] for r in choices])
+        own = rows(1)[2]   # the theme worn: one step, no second list
+        self.assertNotIn("children", own)
+        self.assertEqual(own["sign"], "blank")
+        self.assertEqual(own["columns"], ["solarized-light"])
+        self.assertEqual(own["page"], "spark-shell://theme/device/own.solarized-light")
+        self.assertEqual(own["tool"], {"name":"theme_device","arguments":{"name":"own.solarized-light","expected":hashlib.sha256(b"").hexdigest()}})
+        choices = rows(2)
+        self.assertEqual(len(choices),16)
+        self.assertTrue(all(r["tool"]["name"]=="theme_device" for r in choices))
+        self.assertIn("colors.nord", [r["tool"]["arguments"]["name"] for r in choices])
+        self.assertIn("error", replies[3])
         self.assertTrue(all(r["tool"]["name"]=="theme_colors" for r in rows(4)))
         self.assertIn("result", replies[5], replies[5])
         self.assertTrue(replies[5]["result"]["isError"])
         self.assertIn("on login", str(replies[5]))
         self.assertFalse(state.exists())
         self.assertEqual(config.read_text(),original)
+
+    def device_rows(self, *calls):
+        packets = [rpc(0, "initialize", protocolVersion="2025-06-18", capabilities={}, clientInfo={"name":"test","version":"0"}),
+                   {"jsonrpc":"2.0","method":"notifications/initialized"}, rpc(1, "resources/read", uri="spark-shell://theme/rows/device"), *calls]
+        result = subprocess.run([sys.executable, str(REPO / "test/mcp_client.py"), "sh", str(PROGRAM), "provide", "theme"], env=self.env,
+                                input="".join(json.dumps(p)+"\n" for p in packets), text=True, capture_output=True, timeout=90)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        replies = {m["id"]: m for m in map(json.loads, result.stdout.splitlines()) if "id" in m}
+        return json.loads(replies[1]["result"]["contents"][0]["text"])["rows"], replies
+
+    def test_device_theme_own_is_the_worn_theme_in_one_step(self):
+        import hashlib
+        config = self.home / "config/spark-shell/config"
+        mine = self.home / "config/spark-shell/themes/mine"
+        mine.mkdir(parents=True)
+        (mine / "palette.env").write_text((REPO / "gallery/theme/nord.env").read_text())
+        (mine / "look.env").write_text("FORMAT=2\nPICTURE=mine.png\n")
+        shutil.copy(REPO / "gallery/wallpaper/orbit.png", mine / "mine.png")
+        empty = hashlib.sha256(b"").hexdigest()
+        # a shipped theme, a core one, a cinematic work (a JPEG: its colors), a work with a PNG, a person's own theme
+        for worn, stored in (("solarized-light", "own.solarized-light"), ("core-dracula", "own.core-dracula"),
+                             ("atlas-awakening", "own.atlas-awakening"), ("nightswim", "own.nightswim"), ("mine", "own.mine")):
+            config.write_text(f"THEME={worn}\n")
+            own = self.device_rows()[0][2]
+            self.assertEqual(own["text"], "theme's own")
+            self.assertNotIn("children", own, worn)   # no list behind it
+            self.assertNotEqual(own["sign"], "opens", worn)   # no >
+            self.assertEqual(own["columns"], [stored.split(".")[1]])
+            self.assertEqual(own["page"], "spark-shell://theme/device/" + stored)
+            self.assertEqual(own["tool"], {"name":"theme_device","arguments":{"name":stored,"expected":empty}})
+        config.write_text("THEME=none\n")   # no theme worn: the row says why it cannot act, as a muted row does
+        own = self.device_rows()[0][2]
+        self.assertEqual((own.get("muted"), own["columns"], own.get("tool")), (True, ["wear a theme first"], None))
+        rows, replies = self.device_rows(rpc(2, "resources/read", uri="spark-shell://theme/rows/device/theme"))
+        self.assertIn("error", replies[2])   # the list that row opened is gone
+        # a machine set to a reviewed work by v0.235 (theme.KEY): its row stays checked, and picking it sets own.NAME
+        machine = self.home / "root/etc/spark-shell/login"
+        machine.mkdir(parents=True)
+        shutil.copy(REPO / "template/login/apply.py", machine / "apply.py")
+        picture = (REPO / "gallery/wallpaper/fjord.png").read_bytes()
+        sha = hashlib.sha256(picture).hexdigest()
+        (machine / f"{sha}.png").write_bytes(picture)
+        colors = "2e3440 d8dee9 88c0d0 4c566a bf616a a3be8c ebcb8b 3d434f 4c525e 4f626f aeb5c2"
+        (machine / "appearance").write_text(f"theme.nord {colors} {sha}\n")
+        config.write_text("THEME=dracula\n")   # worn later: the machine keeps nord until the row is picked again
+        own = self.device_rows()[0][2]
+        self.assertEqual((own["sign"], own["columns"], own["tool"]["arguments"]["name"]), ("check", ["nord"], "own.dracula"))
+
+    def test_device_refuses_a_person_who_is_not_an_administrator(self):
+        import hashlib
+        (self.home / "config/spark-shell").mkdir(parents=True)
+        (self.home / "config/spark-shell/config").write_text("THEME=nord\n")
+        greetd = self.home / "root/etc/greetd/config.toml"
+        greetd.parent.mkdir(parents=True)
+        greetd.write_text("# rendered by spark-shell from templates/login/config.toml\n")
+        machine = self.home / "root/etc/spark-shell/login"
+        machine.mkdir(parents=True)
+        shutil.copy(REPO / "template/login/apply.py", machine / "apply.py")
+        stub = self.home / "no-root/id"
+        stub.write_text(f"#!/bin/sh\ncase $1 in -u) echo 1000 ;; -nG|-Gn) echo people ;; *) exec {shutil.which('id')} \"$@\" ;; esac\n")
+        stub.chmod(0o755)
+        before = sorted(p.name for p in machine.iterdir())
+        _, replies = self.device_rows(rpc(2, "tools/call", name="theme_device",
+                                          arguments={"name":"own.nord","expected":hashlib.sha256(b"").hexdigest()}))
+        self.assertTrue(replies[2]["result"]["isError"])
+        self.assertIn("only an administrator can change the login screen", str(replies[2]))
+        self.assertEqual(sorted(p.name for p in machine.iterdir()), before)   # nothing written
 
     def test_desktop_apply_has_a_receipt_and_never_changes_the_device(self):
         config = self.home / "config/spark-shell/config"

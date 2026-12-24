@@ -3,7 +3,7 @@
 # folders and the files; notes keeps the floor and its check, a new note, the short form, the search group and the
 # four tools. A note is named by its path under the notes folder, its title is its file name
 # sets: NOTES_DIR
-# reads: NL PANEL_SEP REPO TMP
+# reads: NL OS PANEL_SEP REPO TMP
 NOTES_DIR=$HOME/notes
 notes_floor_make() {   # -> the notes folder there: made 0700 when missing, never changed when it is; false with the line when its name is taken by no folder
     [ ! -d "$NOTES_DIR" ] || return 0   # a link to a folder is one too
@@ -39,27 +39,17 @@ notes_found() {   # notes_found WORDS -> the files under the notes folder whose 
     _nfd=$(notes_floor) || return 0
     { files_found find "$1" "$_nfd"; files_found say "$1" "$_nfd"; } | sort -u | while IFS= read -r _nff; do [ ! -f "$_nff" ] || printf '%s\n' "$_nff"; done
 }
-note_open_file() {   # note_open_file FILE NAME -> one line; the note opens in the editor
-    wm_up || { echo "$(tl "a note opens in the desktop's terminal: %s is the file" "${1#"$HOME"/}")"; return 1; }
-    case $1 in *[,\;\'\"]*) echo "$(tl "the file's name holds a comma, a quote or a semicolon, which sway would split: %s" "${1##*/}")"; return 1 ;; esac
-    _ed=$(editor_exec "$1") || { editor_none_said; echo; return 1; }
-    wm_exec "$_ed" >/dev/null 2>&1 || { echo "$(tl 'could not open %s' "$2")"; return 1; }
+note_open_file() {   # note_open_file FILE NAME -> one line; the note opens in the app the system assigns (lib/launch.py: xdg-open, open). 1: nothing opened it; 2: no desktop here, the line says where the file is
+    [ "$OS" = Darwin ] || [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || { echo "$(tl 'a note opens on the desktop: %s is the file' "${1#"$HOME"/}")"; return 2; }
+    python3 -I "$REPO/lib/launch.py" "$OS" "$1" >/dev/null 2> "$TMP/open.error" || { scrub_text < "$TMP/open.error"; echo; return 1; }
     : > "$TMP/opened"; echo "opened $2"
 }
 notes_act() {   # notes_act new|open|add|find [ARG] -- a note's step, from a row, a tool or the terminal; new makes it in NOTES_FOLDER when set
     case $1 in
-        new) wm_up && ! editor_pick >/dev/null && { editor_none_said; echo; return 1; }   # no editor: no empty file left behind
-            # The managed editor owns its draft until the session ends. An explicit editor keeps its own workflow.
-            if wm_up && [ -z "${EDITOR:-}" ] && [ "$(editor_pick)" = micro ] && command -v python3 >/dev/null 2>&1; then
-                notes_floor_make || return 1
-                _nd=$(notes_floor_ok "${NOTES_FOLDER:-.}") && [ -d "$_nd" ] || return 1
-                case $_nd$REPO in *[,\;\'\"]*) echo "$(tl 'the folder name cannot be passed to the terminal')"; return 1 ;; esac
-                wm_exec "$(term_run "python3 -I '$REPO/lib/micro_notes.py' blank '$_nd'")" >/dev/null 2>&1 || { echo "$(tl 'could not open %s' 'micro')"; return 1; }
-                : > "$TMP/opened"; echo "$(tl 'new note')"; return 0
-            fi
-            _f=$(notes_new_file "${NOTES_FOLDER:-}" "$(date '+%Y-%m-%d %H%M').md") || { echo "$_f"; return 1; }
-            note_open_file "$_f" "${_f##*/}" ;;
-        open) _f=$(notes_note "$2") || { echo "$(tl 'no note is called %s in ~/notes' "$2")"; return 1; }; note_open_file "$_f" "${_f##*/}" ;;
+        new) _f=$(notes_new_file "${NOTES_FOLDER:-}" "$(date '+%Y-%m-%d %H%M').md") || { echo "$_f"; return 1; }
+            _nos=0; note_open_file "$_f" "${_f##*/}" || _nos=$?
+            case $_nos in 0|2) ;; *) [ -s "$_f" ] || rm -f "$_f"; return 1 ;; esac ;;   # nothing opens it: no empty note left; with no desktop it stays, said where
+        open) _f=$(notes_note "$2") || { echo "$(tl 'no note is called %s in ~/notes' "$2")"; return 1; }; note_open_file "$_f" "${_f##*/}" || [ "$?" = 2 ] ;;
         add) [ -n "$2" ] || { echo "$(tl 'add takes the words of the note')"; return 1; }
             # TITLE: WORDS adds WORDS to the note TITLE names (.md optional), and makes it when there is none
             _nt=''; _nw=$2; case $2 in *": "*) _nt=${2%%: *}; _nw=${2#*: } ;; esac

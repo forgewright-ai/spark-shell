@@ -3,10 +3,8 @@
 # sets: APP_GROUPS POWER_SLEEP_HOOKS POWER_SUDOERS POWER_WAKE_TRIES
 # reads: BAR_PROC BAR_SYS LAYOUTS_DIR LAYOUT_LAST LAYOUT_WAIT LOCK_PAM MODE NL OS PANEL_APP PANEL_CACHE PANEL_CROSS PANEL_SEP PANEL_TICK REPO ROOT STATE_DIR SYSTEM_KEEP TAB TERM_CLIENT TERM_NAME THEME_KEYS TMP WALL_NAMES WM_NAME
 POWER_SUDOERS=etc/sudoers.d/spark-shell-power
-browser_open() {   # browser_open URL -- the page in the person's browser; one line and 1 when nothing can open it
-    if [ "$OS" = Darwin ]; then open "$1" >/dev/null 2>&1 || { echo "$(tl 'the browser did not open')"; return 1; }
-    else command -v xdg-open >/dev/null 2>&1 || { echo "$(tl 'xdg-open is not installed, so nothing opens the page')"; return 1; }
-        ( apart xdg-open "$1" >/dev/null 2>&1 </dev/null & ); fi
+browser_open() {   # browser_open URL -- the page in the app the system assigns (lib/launch.py: xdg-open, open); one line and 1 when nothing opens it
+    python3 -I "$REPO/lib/launch.py" "$OS" --url "$1" >/dev/null 2>&1 || { echo "$(tl 'nothing on this machine opens links')"; return 1; }
     : > "$TMP/opened"
 }
 about_site() { browser_open https://github.com/forgewright-ai/spark-shell && echo "$(tl 'opened in the browser')"; }
@@ -268,7 +266,7 @@ look_apply() {   # look_apply [DONE] -- a look change, on the screen now; one li
     wall_missing >/dev/null
     wall_follow >/dev/null
     look_burst
-    ! desktop_wanted || { desktop_files; default_apps_wear; } >/dev/null 2>&1 || :   # never a desktop's files where there is none
+    ! desktop_wanted || { desktop_files; apps_open_say; } >/dev/null 2>&1 || :   # never a desktop's files where there is none
     [ "$failed" -eq 0 ] || { echo "$(tl '%snot all of it could be written: %s' "${1:+$1, but }" "$failed_said")"; return 1; }
 }
 panel_act() {   # panel_act SECTION ACTION [ARG] -> one line; exit 1 when not done. The steps read _p, _a and _arg
@@ -397,9 +395,8 @@ panel_act_theme() {   # the theme steps: the text, the wallpaper, save, delete, 
         family) family_step "$_arg" ;;
         face) face_step "$_arg" ;;
         motion) motion_step "$_arg" ;;
-        firefox|thunderbird) default_app_step "$_a" "$_arg" ;;
-        theme) rm -f "$TMP/apps.open"; _r=$(cmd_theme "$_arg" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; default_apps_open_card; echo "$(tl '%s is on' "$_arg")" ;;   # an older spelling
-        *) rm -f "$TMP/apps.open"; _r=$(cmd_theme "$_a" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; default_apps_open_card; echo "$(tl '%s is on' "$(theme_title "$_a")")" ;;   # a palette's name, said by its title; an open firefox or thunderbird named
+        theme) rm -f "$TMP/apps.open" "$TMP/mpv.open"; _r=$(cmd_theme "$_arg" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; apps_open_card; echo "$(tl '%s is on' "$_arg")" ;;   # an older spelling
+        *) rm -f "$TMP/apps.open" "$TMP/mpv.open"; _r=$(cmd_theme "$_a" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; apps_open_card; echo "$(tl '%s is on' "$(theme_title "$_a")")" ;;   # a palette's name, said by its title; an open mpv named
     esac
 }
 panel_act_layout() {   # the layout steps: open, delete, restore, rename, back, new, save, add

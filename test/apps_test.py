@@ -62,35 +62,19 @@ class Contracts(unittest.TestCase):
                     command.assert_called_once_with(["flatpak", verb, "--user", ref], check=True)
                     command.reset_mock()
 
-    def test_browser_and_mail_have_stable_names_and_network_first(self):
-        for launcher, name, product in [
-            ("firefox-esr", "Firefox ESR", "Firefox"),
-            ("firefox", "Navegador Firefox", "Firefox"),
-            ("firefox_firefox", "Firefox Web Browser", "Firefox"),
-            ("org.mozilla.firefox", "Mozilla Firefox", "Firefox"),
-            ("MozillaFirefox", "Firefox Web Browser", "Firefox"),
-            ("thunderbird", "Cliente de e-mail Thunderbird", "Thunderbird"),
-            ("org.mozilla.Thunderbird", "Mozilla Thunderbird", "Thunderbird"),
-            ("net.thunderbird.Thunderbird", "Thunderbird Mail", "Thunderbird"),
-            ("MozillaThunderbird", "Thunderbird E-Mail", "Thunderbird"),
-            ("thunderbird_thunderbird", "Correio", "Thunderbird"),
-        ]:
+    def test_an_app_of_the_machine_keeps_its_own_name(self):
+        for launcher in ("firefox-esr", "org.mozilla.firefox", "thunderbird", "org.xfce.mousepad", "other"):
             with self.subTest(launcher=launcher):
-                self.assertEqual(apps.menu_entry(launcher + ".desktop", name, ["Office", "Network", "Email"]),
-                                 (product.lower(), ["Network", "Office", "Email"]))
-                self.assertEqual(apps.menu_entry(launcher + ".desktop", name, []), (product.lower(), ["Network"]))
-        for launcher in ("firefox-nightly", "thunderbird-helper", "my-firefox", "other"):
-            self.assertEqual(apps.menu_entry(launcher + ".desktop", "Firefox ESR", ["Utility"]),
-                             ("Firefox ESR", ["Utility"]))
+                self.assertEqual(apps.menu_entry(launcher + ".desktop", "Its Own Name", ["Office", "Network"]),
+                                 ("Its Own Name", ["Office", "Network"]), "an app of the machine's keeps its own name")
 
     def test_first_pins_and_utilities(self):
         entries = [{"id": name + ".desktop"} for name in
-                   ("micro", "mpv", "foot", "firefox-esr", "net.thunderbird.Thunderbird", "footclient")]
-        self.assertEqual(apps.first_pins(entries, True, True),
-                         ["firefox-esr", "net.thunderbird.Thunderbird", "foot", "micro", "mpv"])
-        self.assertEqual(apps.first_pins(entries, False, False), ["foot", "micro", "mpv"])
-        for name in ("foot", "micro", "mpv"):
+                   ("org.xfce.mousepad", "mpv", "foot", "firefox-esr", "net.thunderbird.Thunderbird", "footclient")]
+        self.assertEqual(apps.first_pins(entries), ["foot", "mpv"], "spark-shell's own two; no other app is pinned")
+        for name in ("foot", "mpv"):
             self.assertEqual(apps.menu_entry(name + ".desktop", "Localized", ["System"]), (name, ["Utility", "System"]))
+        self.assertEqual(apps.FIRST_APPS, ("foot", "mpv"))
 
     def test_invalid_requests_are_data_errors(self):
         for data in ([], "text", 3, None):
@@ -260,17 +244,17 @@ class DesktopEntries(unittest.TestCase):
         self.assertEqual(entries["editor.desktop"]["description"], "Write documents and edit source files")
         self.assertEqual(entries["missing.desktop"]["generic_name"], "")
 
-    def test_web_names_keep_native_identity_and_full_name_for_search(self):
+    def test_app_names_are_their_own_and_full_name_kept_for_search(self):
         self.desktop("firefox.desktop", "Name=Firefox\nName[fr]=Firefox court\nX-GNOME-FullName=Mozilla Firefox\nX-GNOME-FullName[fr]=Mozilla Firefox complet\nExec=/bin/true\n")
         self.desktop("thunderbird.desktop", "Name=Cliente de e-mail Thunderbird\nCategories=Office;Email;\nExec=/bin/true\n")
         self.desktop("mpv.desktop", "Name=mpv Media Player\nExec=/bin/true\n")
         self.env.update(LANG="C.UTF-8", LC_ALL="C.UTF-8", LANGUAGE="fr")
         entries = {a["id"]: a for a in self.call(op="catalog")["apps"]}
-        self.assertEqual(entries["firefox.desktop"]["name"], "firefox")
+        self.assertEqual(entries["firefox.desktop"]["name"], "Firefox court")
         self.assertEqual(entries["firefox.desktop"]["display_name"], "Mozilla Firefox complet")
-        self.assertEqual(entries["thunderbird.desktop"]["name"], "thunderbird")
+        self.assertEqual(entries["thunderbird.desktop"]["name"], "Cliente de e-mail Thunderbird")
         self.assertEqual(entries["thunderbird.desktop"]["display_name"], "Cliente de e-mail Thunderbird")
-        self.assertEqual(entries["thunderbird.desktop"]["categories"], ["Network", "Office", "Email"])
+        self.assertEqual(entries["thunderbird.desktop"]["categories"], ["Office", "Email"])
         self.assertEqual(entries["mpv.desktop"]["name"], "mpv")
 
     def test_default_and_declared_new_window_use_gio_field_codes(self):

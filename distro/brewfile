@@ -12,5 +12,3 @@ brew "fzf"
 brew "zoxide"
 brew "fd"
 brew "jq"
-brew "aspell"            # includes all three dictionaries
-brew "micro"             # the editor a note opens in when EDITOR names none (micro-editor on openSUSE)

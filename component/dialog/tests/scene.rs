@@ -81,7 +81,7 @@ fn apps() -> App {
                 app("steam", "Steam", "Application for managing and playing games on Steam", "Network"),
                 app("aerc", "aerc", "Mail Client", "Office"),
                 app("mpv", "mpv Media Player", "Multimedia player", "AudioVideo"),
-                app("micro", "Micro", "Text Editor", "Utility"),
+                app("mousepad", "Mousepad", "Text Editor", "Utility"),
             ]}),
         )
         .unwrap();
@@ -614,12 +614,12 @@ fn a_list_keeps_its_place_a_drag_moves_it_and_the_lit_row_comes_into_view_when_i
     assert_eq!(build(&a, &nord(), &M, w, h, &dragged).lists[0].at.off, most);
     // the lit row changes: it comes into view, a part of the next row under it, which says the list goes on; the box's
     // top on a row's top, so the row under it shows 24 pixels or more (v0.176.3)
-    let micro = a.picks().iter().position(|it| matches!(it, Item::Apps(l) if l.label=="micro")).unwrap();
-    for _ in 0..=micro {
+    let mousepad = a.picks().iter().position(|it| matches!(it, Item::Apps(l) if l.label=="mousepad")).unwrap();
+    for _ in 0..=mousepad {
         a.down();
     }
     let s = build(&a, &nord(), &M, w, h, &was(&first));
-    let (_, y, ..) = word(&s, "micro");
+    let (_, y, ..) = word(&s, "mousepad");
     let bottom = y + M.up - 21.0 + 52.0;
     assert!(
         bottom + 24.0 <= 97.0 + view && bottom + 24.0 + 52.0 >= 97.0 + view,
@@ -4008,21 +4008,21 @@ fn device_appearance_stages_with_the_same_preview_and_never_runs_on_selection() 
         a.hint_key(HintKey::View);
         assert_eq!(a.view, View::Preview);
         let pv = a.preview.as_ref().unwrap();
-        assert_eq!(pv.files.len(), 3);
+        assert_eq!(pv.files.len(), 1, "the sign-in alone: lock and idle are each person's own");
         let preview_keys = a.key_places(1).unwrap();
         assert!(preview_keys.actions.key.is_empty());
         assert!(preview_keys.enter.key.is_empty());
         assert_eq!(pv.uri(), "spark-shell://theme/device/sign-in/colors.nord");
         assert!(pv.files.iter().all(|r| r.tool.is_none()));
         a.hint_key(HintKey::Down);
-        let idle = "spark-shell://theme/device/idle/colors.nord";
-        assert_eq!(a.preview.as_ref().unwrap().uri(), idle);
+        let sign_in = "spark-shell://theme/device/sign-in/colors.nord";
+        assert_eq!(a.preview.as_ref().unwrap().uri(), sign_in, "no lock or idle page follows");
         let pv = a.preview.as_mut().unwrap();
-        pv.shown = spark_dialog::preview::page(idle, r#"{"title":"idle","facts":["portrait"]}"#);
+        pv.shown = spark_dialog::preview::page(sign_in, r#"{"title":"login screen","facts":["portrait"]}"#);
         assert!(pv.shown.is_some());
         assert!(a.refresh_device_preview());
         let pv = a.preview.as_ref().unwrap();
-        assert_eq!(pv.uri(), idle);
+        assert_eq!(pv.uri(), sign_in);
         assert!(pv.shown.is_none(), "a rotated screen needs its own picture");
         a.hint_key(HintKey::Escape);
         assert!(!a.refresh_device_preview());

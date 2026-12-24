@@ -95,7 +95,7 @@ class Vault:
     def collection(self):
         path = self.svc.ReadAlias("default")
         if str(path) == "/":
-            raise Refused("this keyring has no default collection: unlock it once (sign in again)")
+            raise Refused("this keyring has no default collection: unlock it once (log in again)")
         return str(path)
 
     def locked(self):

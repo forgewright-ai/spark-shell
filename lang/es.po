@@ -260,6 +260,12 @@ msgstr "idioma y región"
 msgid "words, dates and units"
 msgstr "palabras, fechas y unidades"
 
+msgid "date & time"
+msgstr "fecha y hora"
+
+msgid "time zone and the time"
+msgstr "zona horaria y la hora"
+
 msgid "voice input"
 msgstr "entrada de voz"
 
@@ -2775,12 +2781,6 @@ msgstr "el aspecto en uso vuelve a estar en pantalla"
 msgid "the action completed, but its undo journal could not be saved"
 msgstr "la acción se completó, pero no se pudo guardar su registro de deshacer"
 
-msgid "the browser did not open"
-msgstr "el navegador no se abrió"
-
-msgid "xdg-open is not installed, so nothing opens the page"
-msgstr "xdg-open no está instalado, así que nada abre la página"
-
 msgid "opened in the browser"
 msgstr "abierto en el navegador"
 
@@ -3267,8 +3267,50 @@ msgstr "sin dato de sincronización del reloj"
 msgid "changing the time zone needs system permission: run spark-shell desktop time zone at a terminal"
 msgstr "cambiar la zona horaria necesita permiso del sistema: ejecuta spark-shell desktop time zone en una terminal"
 
-msgid "time takes format, week or zone"
-msgstr "time admite format, week o zone"
+msgid "time takes format, week, zone, auto, date or time"
+msgstr "time admite format, week, zone, auto, date o time"
+
+msgid "no such date: %s"
+msgstr "esa fecha no existe: %s"
+
+msgid "no such time: %s"
+msgstr "esa hora no existe: %s"
+
+msgid "type the date as %s"
+msgstr "escribe la fecha como %s"
+
+msgid "type the time as %s"
+msgstr "escribe la hora como %s"
+
+msgid "the time is set automatically"
+msgstr "la hora se ajusta automáticamente"
+
+msgid "the time is set by hand"
+msgstr "la hora se ajusta manualmente"
+
+msgid "set automatically"
+msgstr "ajustar automáticamente"
+
+msgid "no way to sync here"
+msgstr "no se puede sincronizar aquí"
+
+msgid "date"
+msgstr "fecha"
+
+msgid "this machine has no way to sync its clock"
+msgstr "esta máquina no puede sincronizar su reloj"
+
+msgid "setting the time needs system permission: run spark-shell desktop time at a terminal"
+msgstr "ajustar la hora necesita permiso del sistema: ejecuta spark-shell desktop time en una terminal"
+
+msgid "turn off \"set automatically\" first"
+msgstr "primero desactiva «ajustar automáticamente»"
+
+msgid "time set to %s"
+msgstr "hora ajustada a %s"
+
+msgid "no time zones on this machine"
+msgstr "no hay zonas horarias en esta máquina"
 
 msgid "choose an operation receipt"
 msgstr "elige un recibo de operación"
@@ -5417,7 +5459,7 @@ msgstr "una contraseña es una línea"
 msgid "no session bus here"
 msgstr "no hay bus de sesión aquí"
 
-msgid "this keyring has no default collection: unlock it once (sign in again)"
+msgid "this keyring has no default collection: unlock it once (log in again)"
 msgstr "este llavero no tiene colección predeterminada: desbloquéalo una vez (inicia sesión de nuevo)"
 
 msgid "an entry's id is a number"
@@ -8772,9 +8814,6 @@ msgstr "una carpeta grande: estos son los archivos que se encontraron en un mome
 msgid "a network drive"
 msgstr "una unidad de red"
 
-msgid "a note opens in the desktop's terminal: %s is the file"
-msgstr "una nota se abre en la terminal del escritorio: %s es el archivo"
-
 msgid "a reminder"
 msgstr "un recordatorio"
 
@@ -9032,9 +9071,6 @@ msgstr "la IA de aquí: %s"
 
 msgid "the display target changed; recovery is unconfirmed"
 msgstr "el destino de pantalla cambió; la recuperación no está confirmada"
-
-msgid "the file's name holds a comma, a quote or a semicolon, which sway would split: %s"
-msgstr "el nombre del archivo tiene una coma, una comilla o un punto y coma, que sway dividiría: %s"
 
 msgid "the keyring is %s"
 msgstr "el llavero está %s"
@@ -9983,9 +10019,6 @@ msgstr "preguntando"
 
 msgid "models"
 msgstr "modelos"
-
-msgid "web"
-msgstr "web"
 
 msgid "other"
 msgstr "otros"
@@ -11261,11 +11294,9 @@ msgstr "La pantalla no se bloqueó"
 
 msgid "The machine woke with the session open. Super+Escape locks it."
 msgstr "El equipo despertó con la sesión abierta. Super+Escape la bloquea."
-msgid "could not set up micro for notes"
-msgstr "no se pudo configurar micro para notas"
+msgid "could not hand back what spark-shell set up for micro"
+msgstr "no se pudo devolver lo que spark-shell configuró para micro"
 
-msgid "no editor here: spark-shell on installs micro, or set EDITOR in ~/.config/spark-shell/rc"
-msgstr "no hay editor: spark-shell on instala micro, o define EDITOR en ~/.config/spark-shell/rc"
 msgid "the notifications server did not answer: nothing changed"
 msgstr "el servidor de notificaciones no respondió: nada cambió"
 
@@ -11581,14 +11612,11 @@ msgstr "aún no hay una compilación de voz para esta máquina"
 msgid "spark-shell on sets up these parts of this machine:"
 msgstr "spark-shell on configura estas partes de esta máquina:"
 
-msgid "could not set up spell checking in micro"
-msgstr "no se pudo configurar la revisión ortográfica de micro"
+msgid "your shell files and the prompt; Terminal.app's colors and font; Monaspace, %s"
+msgstr "tus archivos del shell y el prompt; los colores y la fuente de Terminal.app; Monaspace, %s"
 
-msgid "your shell files, the prompt and micro; Terminal.app's colors and font; Monaspace, %s"
-msgstr "tus archivos del shell, el prompt y micro; los colores y la fuente de Terminal.app; Monaspace, %s"
-
-msgid "your shell files, the prompt and micro in your colors; the console colors; Monaspace, %s"
-msgstr "tus archivos del shell, el prompt y micro en tus colores; los colores de la consola; Monaspace, %s"
+msgid "your shell files and the prompt in your colors; the console colors; Monaspace, %s"
+msgstr "tus archivos del shell y el prompt en tus colores; los colores de la consola; Monaspace, %s"
 
 msgid "spark-shell's own programs, about %s"
 msgstr "los programas propios de spark-shell, unos %s"
@@ -11661,9 +11689,6 @@ msgstr "el terminal siempre se configura"
 
 msgid "%s cannot be changed here: %s"
 msgstr "%s no se puede cambiar aquí: %s"
-
-msgid "%s is not a row: type a number from 1 to 9, or Enter alone"
-msgstr "%s no es una fila: escribe un número del 1 al 9, o solo Enter"
 
 msgid "the packages"
 msgstr "los paquetes"
@@ -12006,13 +12031,28 @@ msgstr "¿Restaurar la unidad de red %s como estaba?"
 msgid "Set the time zone to %s?"
 msgstr "¿Cambiar la zona horaria a %s?"
 
+msgid "Set the time by hand?"
+msgstr "¿Ajustar la hora manualmente?"
+
+msgid "Set the time automatically?"
+msgstr "¿Ajustar la hora automáticamente?"
+
+msgid "the clock syncs again"
+msgstr "el reloj se sincroniza de nuevo"
+
+msgid "Set the date to %s?"
+msgstr "¿Cambiar la fecha a %s?"
+
+msgid "Set the time to %s?"
+msgstr "¿Cambiar la hora a %s?"
+
 msgid "Delete the theme %s?"
 msgstr "¿Eliminar el tema %s?"
 
 msgid "Remove the password %s?"
 msgstr "¿Quitar la contraseña %s?"
 
-msgid "Stop %s from signing in?"
+msgid "Stop %s from logging in?"
 msgstr "¿Impedir que %s inicie sesión?"
 
 msgid "disable"
@@ -12133,65 +12173,8 @@ msgstr "no se quitó: no se pudo guardar cómo deshacerlo"
 msgid "remove the selected row"
 msgstr "quitar la fila seleccionada"
 
-msgid "it is not installed"
-msgstr "no está instalado"
-
-msgid "it has a profile of yours"
-msgstr "tiene un perfil tuyo"
-
-msgid "it has no profile yet: open it once first"
-msgstr "aún no tiene perfil: ábrelo una vez primero"
-
-msgid "its profile is gone"
-msgstr "su perfil ya no está"
-
-msgid "it is open: close it first"
-msgstr "está abierto: ciérralo primero"
-
-msgid "its profile has a stylesheet of your own"
-msgstr "su perfil tiene una hoja de estilo tuya"
-
-msgid "it has more than one profile, or no default one"
-msgstr "tiene más de un perfil, o ninguno predeterminado"
-
-msgid "its list of profiles cannot be read"
-msgstr "no se puede leer su lista de perfiles"
-
-msgid "its profile is not a plain folder in its own place"
-msgstr "su perfil no es una carpeta normal en su propio lugar"
-
 msgid "the theme has a color that is not #rrggbb"
 msgstr "el tema tiene un color que no es #rrggbb"
-
-msgid "%s: no package for it is known here"
-msgstr "%s: aquí no se conoce un paquete"
-
-msgid "%s is still to install: spark-shell on at a terminal"
-msgstr "falta instalar %s: spark-shell on en una terminal"
-
-msgid "%s could not be installed, the rest goes on: %s"
-msgstr "no se pudo instalar %s, lo demás sigue: %s"
-
-msgid "%s in the colors of your theme, where it has no profile yet"
-msgstr "%s con los colores de tu tema, si aún no tiene perfil"
-
-msgid "%s opens in the colors of your theme"
-msgstr "%s se abre con los colores de tu tema"
-
-msgid "%s has a profile of yours: left as it is (spark-shell theme %s on)"
-msgstr "%s tiene un perfil tuyo: se deja como está (spark-shell theme %s on)"
-
-msgid "%s in its own colors again; your profile stays"
-msgstr "%s con sus propios colores otra vez; tu perfil se queda"
-
-msgid "it follows the theme on the desktop: spark-shell on desktop"
-msgstr "sigue el tema en el escritorio: spark-shell on desktop"
-
-msgid "%s follows the theme from the next time it opens"
-msgstr "%s sigue el tema desde la próxima vez que se abra"
-
-msgid "%s has its own colors from the next time it opens"
-msgstr "%s tiene sus propios colores desde la próxima vez que se abra"
 
 msgid "only a web or a mail address opens from here"
 msgstr "desde aquí solo se abre una dirección web o de correo"
@@ -12199,21 +12182,8 @@ msgstr "desde aquí solo se abre una dirección web o de correo"
 msgid "a link cannot attach a file to a mail"
 msgstr "un enlace no puede adjuntar un archivo a un correo"
 
-msgid "%s, micro, mpv"
-msgstr "%s, micro, mpv"
-
-msgid "firefox in the colors of your theme, its telemetry off"
-msgstr "firefox con los colores de tu tema, sin telemetría"
-
-msgid "thunderbird in the colors of your theme, its telemetry off"
-msgstr "thunderbird con los colores de tu tema, sin telemetría"
-
 msgid "new colors on its next start"
 msgstr "colores nuevos en su próximo inicio"
-msgid "new colors on their next start"
-msgstr "colores nuevos en su próximo inicio"
-msgid "%s and %s"
-msgstr "%s y %s"
 msgid "needs spark"
 msgstr "necesita spark"
 
@@ -12265,9 +12235,6 @@ msgstr "este sistema no admite la red cableada"
 msgid "wire %s: status unavailable"
 msgstr "cable %s: estado no disponible"
 
-msgid "the folder name cannot be passed to the terminal"
-msgstr "no se puede enviar el nombre de la carpeta al terminal"
-
 msgid "Hiding only changes the launcher. Confirm in Flatpak."
 msgstr "Ocultar solo cambia el lanzador. Confirma en Flatpak."
 
@@ -12294,9 +12261,6 @@ msgstr "pulsa Intro para cerrar"
 
 msgid "review the Flatpak target in the terminal, then refresh Apps"
 msgstr "revisa el paquete Flatpak en el terminal y actualiza las aplicaciones"
-
-msgid "no free draft name"
-msgstr "no hay nombres disponibles para el borrador"
 
 msgid "wired status unavailable"
 msgstr "estado de la red cableada no disponible"
@@ -13063,17 +13027,11 @@ msgstr "barra del teclado ESTADO"
 msgid "Show or hide the band for dragging the floating keyboard."
 msgstr "Muestra u oculta la barra para arrastrar el teclado flotante."
 
-msgid "sign-in, lock & idle"
-msgstr "inicio de sesión, pantalla de bloqueo e inactividad"
-
 msgid "theme's own"
 msgstr "arte del tema"
 
 msgid "another theme's colors"
 msgstr "colores de otro tema"
-
-msgid "sign-in"
-msgstr "inicio de sesión"
 
 msgid "computer"
 msgstr "equipo"
@@ -13093,20 +13051,22 @@ msgstr "se aplica a todos. los temas del escritorio no cambian."
 msgid "run spark-shell on login before changing system appearance"
 msgstr "ejecuta spark-shell on login antes de cambiar la apariencia del sistema"
 
+msgid "only an administrator can change the login screen"
+msgstr "solo un administrador puede cambiar la pantalla de inicio de sesión"
 msgid "could not save system appearance."
 msgstr "no se pudo guardar la apariencia del sistema."
 
-msgid "choose sign-in, lock & idle in theme"
-msgstr "elige inicio de sesión, pantalla de bloqueo e inactividad en configuración > apariencia > tema"
+msgid "the theme's text is too close to its background for the login screen"
+msgstr "el texto del tema está demasiado cerca de su fondo para la pantalla de inicio de sesión"
 
-msgid "sign-in, lock & idle for everyone on this device"
-msgstr "inicio de sesión, pantalla de bloqueo e inactividad para todos en este dispositivo"
+msgid "choose login screen in theme"
+msgstr "elige pantalla de inicio de sesión en configuración > apariencia > tema"
+
+msgid "login screen for everyone on this device"
+msgstr "pantalla de inicio de sesión para todos en este dispositivo"
 
 msgid "apply system appearance"
 msgstr "aplicar la apariencia del sistema"
-
-msgid "Apply one reviewed appearance for sign-in, lock and idle. Requires a local administrator."
-msgstr "Aplica una apariencia revisada al inicio de sesión, la pantalla de bloqueo y la inactividad. Requiere un administrador local."
 
 msgid "appearance changed or unavailable; reopen and try again"
 msgstr "la apariencia cambió o no está disponible; vuelve a abrir e inténtalo de nuevo"
@@ -13119,3 +13079,48 @@ msgstr "guardado para todos. temas del escritorio sin cambios"
 
 msgid "change not confirmed; check the selection and retry"
 msgstr "sin confirmar; revisa la selección y vuelve a intentar"
+
+msgid "nothing on this machine opens links"
+msgstr "nada en esta máquina abre enlaces"
+
+msgid "no editor here: set EDITOR in ~/.config/spark-shell/rc"
+msgstr "no hay editor: define EDITOR en ~/.config/spark-shell/rc"
+
+msgid "a note opens on the desktop: %s is the file"
+msgstr "una nota se abre en el escritorio: %s es el archivo"
+
+msgid "%s, mpv"
+msgstr "%s, mpv"
+
+msgid "%s is not a row: type a number from 1 to 7, or Enter alone"
+msgstr "%s no es una fila: escribe un número del 1 al 7, o solo Enter"
+
+msgid "the colors spark-shell gave firefox and thunderbird"
+msgstr "los colores que spark-shell dio a firefox y thunderbird"
+
+msgid "could not take back the colors spark-shell gave firefox and thunderbird"
+msgstr "no se pudieron retirar los colores que spark-shell dio a firefox y thunderbird"
+
+msgid "the colors spark-shell wrote are gone"
+msgstr "los colores que escribió spark-shell ya no están"
+
+msgid "open now: taken back once it is closed"
+msgstr "abierto ahora: se retiran cuando se cierre"
+
+msgid "nothing on this machine opens that kind of file"
+msgstr "nada en esta máquina abre ese tipo de archivo"
+
+msgid "wear a theme first"
+msgstr "primero usa un tema"
+
+msgid "its colors cannot be read here"
+msgstr "aquí no se pueden leer sus colores"
+
+msgid "could not be written now: tried again at the next on, update or login"
+msgstr "no se pudo escribir ahora: se intenta de nuevo en el próximo on, update o inicio de sesión"
+
+msgid "open now: close it and run spark-shell off again"
+msgstr "abierto ahora: ciérralo y ejecuta spark-shell off de nuevo"
+
+msgid "could not be written now: run spark-shell off again"
+msgstr "no se pudo escribir ahora: ejecuta spark-shell off de nuevo"

@@ -40,8 +40,6 @@
 #   spark-shell theme family NAME     the glyph family: stone, star, banner
 #   spark-shell theme face NAME       the text's face, one of Monaspace's five
 #   spark-shell theme motion on|off   a moving wallpaper, where it can move
-#   spark-shell theme firefox on|off  Firefox in the theme's colors
-#   spark-shell theme thunderbird on|off  Thunderbird in the theme's colors
 #   spark-shell theme picture PATH    a theme from a picture of yours
 #   spark-shell theme "WORDS"         a whole theme from words, read by spark
 #   spark-shell theme gallery         the themes and wallpapers in the gallery
@@ -106,7 +104,8 @@
 #                                     the touchpad's speed, tap, scroll and clicks
 #   spark-shell desktop portals       refresh the desktop portal environment
 #   spark-shell desktop time [format 12|24|week sunday|monday|zone NAME]
-#                                     clock preferences and native time zone
+#   spark-shell desktop time auto on|off|date YYYY-MM-DD|time HH:MM
+#                                     clock preferences, native time zone and time
 #   spark-shell desktop screen [NAME scale N|mode WxH|on|off|left-of NAME]
 #                                     list the screens, or set one (transform,
 #                                     main, vrr, hdr and mirror too); they stay
@@ -339,8 +338,6 @@ fi
 . "$REPO/src/vault.sh"
 # shellcheck source=src/clipboard.sh
 . "$REPO/src/clipboard.sh"
-# shellcheck source=src/default_apps.sh
-. "$REPO/src/default_apps.sh"
 # shellcheck source=src/accounts.sh
 . "$REPO/src/accounts.sh"
 # shellcheck source=src/undo.sh

@@ -356,3 +356,26 @@ fn the_actions_column_says_the_key_rows_word_for_enter() {
     let s = scene::build(&a, &nord(), &M, w, h, &[]);
     assert!(!words(&s).iter().any(|x| x.0 == "explore"), "{:?}", words_before_enter(&s));
 }
+
+#[test]
+fn every_chip_on_the_strip_says_its_word_on_every_page() {
+    // a shortcut that cannot keep its word leaves the strip whole and stays in Actions (v0.235.1's notes: "[Space] [F7]")
+    for (label, rows) in page_fixtures() {
+        for w in (400..=1400).step_by(40) {
+            let (w, h) = (w as f64, 834.0);
+            let mut a = page_app(&label, &rows, w, h);
+            let n = a.picks().len();
+            for sel in 0..n.min(6) {
+                (a.in_list, a.sel, a.list_keys) = (true, sel, true);
+                let s = spark_dialog::scene::build(&a, &nord(), &M, w, h, &[]);
+                // a shortcut joins only once the four places have their words; with none on the strip, Esc, Enter and
+                // F9 stay with their chip alone where their word does not fit its quarter (#393)
+                let places = a.key_places(1).expect("the key row");
+                let own = [places.esc.key, places.enter.key, places.actions.key];
+                let shortcut = strip_has_shortcut(&a, &s);
+                let bare: Vec<String> = chips_without_words(&a, &s).into_iter().filter(|k| shortcut || !own.contains(k)).collect();
+                assert_eq!(bare, Vec::<String>::new(), "{label} row {sel} at {w}px, a shortcut on the strip: {shortcut}");
+            }
+        }
+    }
+}

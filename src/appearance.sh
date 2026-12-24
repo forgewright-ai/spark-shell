@@ -148,13 +148,13 @@ appearance_colors() {   # the 20 colors of the theme in use, each with the color
 appearance_theme_of() {   # appearance_theme_of NAME -> the theme a family names: the name, or the curated work it is the label of (dracula is core-dracula)
     if [ -n "$(theme_kind "$1")" ]; then printf '%s' "$1"; elif [ -n "$(theme_kind "core-$1")" ]; then printf 'core-%s' "$1"; else printf '%s' "$1"; fi
 }
-# The desktop and the device share a picker. Machine choices are the reviewed
-# palettes in the installed catalog, never a same-named personal override.
+# The desktop and the device share a picker. Machine choices are the approved
+# palettes of the root step (device_palettes), never a same-named personal override.
 appearance_colors_from() {
     _mode=${1:-desktop}
-    appearance_gallery_entries | jq -c --slurpfile T "$(lang_json)" --arg mode "$_mode" --arg current "${2:-}" --arg rev "${3:-}" --rawfile catalog "$REPO/template/login/catalog" '
-        ($catalog | split("\n") | map(split(" ") | select(length>1) | {(.[0]):.}) | add) as $allowed |
-        {title: (if $mode=="desktop" then "another theme'"'"'s colors" elif $mode=="theme" then "theme'"'"'s own" else "colors" end | $T[0][.] // .), state:"", short:[],
+    appearance_gallery_entries | jq -c --slurpfile T "$(lang_json)" --arg mode "$_mode" --arg current "${2:-}" --arg rev "${3:-}" --arg palettes "$(device_palettes)" '
+        ($palettes | split("\n") | map(split(" ") | select(length>1) | {(.[0]):.}) | add) as $allowed |
+        {title: (if $mode=="desktop" then "another theme'"'"'s colors" else "colors" end | $T[0][.] // .), state:"", short:[],
         rows: [.rows[] | select(._twin | not) | (.id | ltrimstr("theme:entry:")) as $n |
             if $mode=="desktop" then {id: ("theme:colors:" + $n), text, group, chip, page, quiet: true, tool: {name: "theme_colors", arguments: {name: $n}}}
             else ._label as $key | select($allowed[$key] and $key!="none" and (._kind=="core" or ._kind=="palette")) |
@@ -169,40 +169,45 @@ appearance_device() (
     _rev=$(device_revision) || return 1
     device_read "$ROOT/$LOGIN_ETC"
     [ "$_rev" = "$(device_revision)" ] || return 1
+    # theme's own: the theme worn now, any kind, in one step (own.NAME); kept as named, so a later desktop theme
+    # leaves the machine as it is until the row is picked again
+    _own=''; _ownw=$(tl 'wear a theme first')   # why the row cannot act, said in it as a muted row says
+    case ${THEME:-none} in none) ;; *) _own=own.$THEME; (device_stage_own "$THEME" colors) || { _own=''; _ownw=$(tl "its colors cannot be read here"); } ;; esac   # the colors: a picture is drawn on Enter or F3
     case "$1" in
-        device/colors|device/theme) appearance_colors_from "${1#*/}" "$DEVICE_CHOICE" "$_rev" ;;
-        device) jq -cn --slurpfile T "$(lang_json)" --arg current "$DEVICE_CHOICE" --arg rev "$_rev" '
+        device/colors) appearance_colors_from "${1#*/}" "$DEVICE_CHOICE" "$_rev" ;;
+        device) jq -cn --slurpfile T "$(lang_json)" --arg current "$DEVICE_CHOICE" --arg rev "$_rev" --arg own "$_own" --arg ownw "$_ownw" '
             def tr: $T[0][.] // .;
-            {title:("sign-in, lock & idle"|tr),state:"",short:[],
+            {title:("login screen"|tr),state:"",short:[],
              rows: [{id:"theme:device:none",text:("none"|tr),sign:(if $current=="none" then "check" else "blank" end),
                      page:"spark-shell://theme/device/none",object:true,tool:{name:"theme_device",arguments:{name:"none",expected:$rev}}},
                     ("colors","theme") as $k | {id:("theme:device:"+$k),text:(if $k=="theme" then "theme'"'"'s own" else $k end | tr),
                     sign:(if $current|startswith($k+".") then "check" else "opens" end),choice:true,children:("spark-shell://theme/rows/device/"+$k),
-                    columns:(if $current|startswith($k+".") then [$current|split(".")[1]] else [] end)}]}' ;;
+                    columns:(if $current|startswith($k+".") then [$current|split(".")[1]] else [] end)}]}
+            | (($current|startswith("theme.")) or ($current|startswith("own.")) or ($own != "" and $current == $own)) as $mine
+            | .rows |= map(
+                if .id == "theme:device:theme" then del(.choice, .children)
+                    + {sign:(if $mine then "check" else "blank" end),
+                       columns:[(if $mine then $current else $own end) | select(. != "") | split(".")[1]]}
+                    + (if $own != "" then {page:("spark-shell://theme/device/"+$own),object:true,
+                       tool:{name:"theme_device",arguments:{name:$own,expected:$rev}}}
+                       elif $mine then {} else {muted:true,columns:[$ownw]} end)
+                elif .id == "theme:device:colors" and $mine then .sign = "opens" | .columns = []
+                else . end)' ;;
         *) return 1 ;;
     esac
 )
-appearance_device_preview() (
+appearance_device_preview() (   # the sign-in alone: lock and idle wear each person's own theme
     _which=${1%%/*}; _choice=${1#*/}
-    case $_which in sign-in|idle|lock) ;; *) return 1 ;; esac
+    [ "$_which" = sign-in ] || return 1
     device_stage "$_choice" || return 1
     _out=$TMP/device-$_choice-$_which.png
     _size=$(screens_json 2>/dev/null | jq -r 'first(.[] | select(.focused and .active) | "\(.rect.width)x\(.rect.height)") // empty' 2>/dev/null) || _size=''
     _size=${_size:-1366x900}
     _clock=$(clock_rows); _date=$(lang_date '%A %e %B' | tr -s ' ')
-    case "$_which:$DISPLAY_SAVER" in
-        idle:spark|idle:starfield|idle:drift)
-            _cw=9; _ch=20
-            if [ "${_size%x*}" -ge 900 ] && [ "${_size#*x}" -ge 500 ]; then _cw=18; _ch=40; fi
-            _grid="$((${_size%x*} / _cw))x$((${_size#*x} / _ch))"
-            _still=$(python3 -I "$REPO/lib/saver.py" "$DISPLAY_SAVER" --json --frames 5 --size "$_grid" --date "$_date" 2>/dev/null | jq -ce '.frames[-1]') || _still=''
-            [ -z "$_still" ] || _clock=$_still ;;
-    esac
     # the sign-in is drawn before anyone is known: in the system's language, as the screen speaks it (device_lang)
-    [ "$_which" != sign-in ] || { unset SPARK_UI_LANG SPARK_LANG LC_ALL LC_MESSAGES LANGUAGE LANG; device_lang "$LANG_DIR" "$ROOT"; }
+    unset SPARK_UI_LANG SPARK_LANG LC_ALL LC_MESSAGES LANGUAGE LANG; device_lang "$LANG_DIR" "$ROOT"
     "${SPARK_SHELL_DIALOG:-$DIALOG_BIN}" device-preview "$_which" "$_out" "$_size" "$(bar_font "$(font_spec)")" "$_clock" "$_date" "$DISPLAY_SAVER" || return 1
-    _wt=$_which; [ "$_wt" != lock ] || _wt='lock screen'   # the screen, a noun: lock alone is the verb in a catalog
-    jq -cn --arg title "$(tl "$_wt")" --arg p "$_out" --arg sign "$(tl sign-in)" --arg idle "$(tl idle)" --arg lock "$(tl 'lock screen')" '{title:$title,picture:$p,full:true,facts:[$sign,$idle,$lock]}'
+    jq -cn --arg title "$(tl 'login screen')" --arg p "$_out" '{title:$title,picture:$p,full:true,facts:[$title]}'
 )
 # Wallpaper: the wallpaper and whether it moves; then each connected screen that shows something of its own (a
 # portrait screen, a second or a third one), by the name display gives it, with what it shows now and the way to give
@@ -586,7 +591,7 @@ appearance_sections() {   # stdin: the theme section's rows -> the same with the
     _asc=''; _ask=$(theme_kind "${THEME:-none}")
     if [ "$_ask" = look ]; then _asc=$(palette_chip "$THEME" 2>/dev/null) || _asc=''; _asy='not saved'; fi
     _device=$(device_read "$ROOT/$LOGIN_ETC"; printf '%s' "$DEVICE_CHOICE")
-    jq -c --arg deviceLabel "$(tl 'sign-in, lock & idle')" --arg blank "$(tl none)" --arg device "$_device" --arg os "$OS" --arg label "$(theme_title "${THEME:-none}")" --arg yours "$_asy" --arg chip "$_asc" --arg active "${THEME:-none}" '
+    jq -c --arg deviceLabel "$(tl 'login screen')" --arg blank "$(tl none)" --arg device "$_device" --arg os "$OS" --arg label "$(theme_title "${THEME:-none}")" --arg yours "$_asy" --arg chip "$_asc" --arg active "${THEME:-none}" '
         .rows as $rows
         | ($chip | split(" ") | map(select(test("^#[0-9A-Fa-f]{6}$")))) as $own
         | def section($id;$text;$ids):
@@ -606,7 +611,6 @@ appearance_sections() {   # stdin: the theme section's rows -> the same with the
                     section("type";"fonts and icons";["theme:row:font","theme:row:text-size","theme:row:icon-set"]),
                     section("interface";"interface";["theme:row:transparency","theme:row:pointer","theme:row:dialog-motion"]),
                     section("gallery";"the gallery online";["theme:row:gallery-online"]),   # once a person said open
-                    section("apps";"apps";["theme:row:app-firefox","theme:row:app-thunderbird"]),   # the two that can follow the theme
                     {id:"theme:settings:colors", text:"colors", sign:"opens", choice:true, columns:[], children:"spark-shell://theme/rows/colors"},
                     {id:"theme:settings:yours", text:"your themes", sign:"opens", choice:true, columns:[$yours],
                      children:"spark-shell://theme/rows/yours"}]'

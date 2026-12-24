@@ -180,6 +180,54 @@ pub fn words(s: &Scene) -> Vec<(String, f64, f64, Size, [u8; 3])> {
         .collect()
 }
 
+/// Whether the key strip carries a shortcut beside its four places: a key of the row's other groups drawn on the line
+/// Esc is on.
+pub fn strip_has_shortcut(app: &App, s: &Scene) -> bool {
+    let Some(places) = app.key_places(app.preview_pages.max(1)) else {
+        return false;
+    };
+    let all = words(s);
+    let line = all.iter().filter(|w| w.0 == "Esc").map(|w| w.2).fold(f64::MIN, f64::max);
+    let four: Vec<String> = places.four().iter().map(|(_, p)| p.key.clone()).collect();
+    let more: Vec<String> = places
+        .more
+        .iter()
+        .map(|g| g.iter().filter(|(_, k, _)| *k).map(|(t, ..)| t.as_str()).collect::<Vec<_>>().join(" "))
+        .filter(|k| !k.is_empty() && !four.contains(k))
+        .collect();
+    all.iter().any(|w| w.2 == line && more.contains(&w.0))
+}
+
+/// The key strip's chips drawn with no word before them (the owner's photo of v0.235.1: "[Space] [F7]"): each chip
+/// on the strip has its word, or it is not on the strip. Empty when every chip that has a word says it.
+pub fn chips_without_words(app: &App, s: &Scene) -> Vec<String> {
+    let Some(places) = app.key_places(app.preview_pages.max(1)) else {
+        return vec![];
+    };
+    let all = words(s);
+    let line = all.iter().filter(|w| w.0 == "Esc").map(|w| w.2).fold(f64::MIN, f64::max);
+    let mut strip: Vec<_> = all.into_iter().filter(|w| w.2 == line).collect();
+    strip.sort_by(|a, b| a.1.total_cmp(&b.1));
+    let four = places.four().map(|(_, p)| p.clone());
+    let keyed: Vec<(String, bool)> = four
+        .iter()
+        .map(|p| (p.key.clone(), !p.word.is_empty()))
+        .chain(places.more.iter().map(|g| {
+            let key = g.iter().filter(|(_, k, _)| *k).map(|(t, ..)| t.as_str()).collect::<Vec<_>>().join(" ");
+            (key, g.iter().any(|(t, k, _)| !k && !t.trim().is_empty()))
+        }))
+        .collect();
+    let is_key = |t: &str| keyed.iter().any(|(k, _)| k == t);
+    let mut bare = vec![];
+    for (i, w) in strip.iter().enumerate() {
+        let has_word = keyed.iter().any(|(k, has)| *k == w.0 && *has);
+        if has_word && (i == 0 || is_key(&strip[i - 1].0)) {
+            bare.push(w.0.clone());
+        }
+    }
+    bare
+}
+
 /// The drawn icons named `name` (icons.rs): each one's left edge, its box's top and its color.
 pub fn drawn(s: &Scene, name: &str) -> Vec<(f64, f64, [u8; 3])> {
     let shapes = spark_dialog::icons::shapes(name).unwrap_or_else(|| panic!("no icon {name}"));

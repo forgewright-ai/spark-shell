@@ -80,7 +80,8 @@ wm_proc_has() {   # wm_proc_has /proc/PID NAME=VALUE... -> 0 when that process w
 wm_config_file() { printf '%s\n' "$HOME/$WM_CONFIG_REL"; }
 wm_config_template() { printf '%s\n' "$REPO/template/$WM_CONFIG_REL"; }
 wm_portals_conf() { printf '%s\n' "$HOME/.config/xdg-desktop-portal/sway-portals.conf"; }
-wm_start() { XDG_CURRENT_DESKTOP=sway PATH=$HOME/.local/bin:$PATH env "$@" sway; }   # wm_start ENV-WORDS...; the log is the caller's. It names no app: an app's own switches are the person's
+# shellcheck disable=SC2046   # the language's words, split on purpose (lang_env)
+wm_start() { XDG_CURRENT_DESKTOP=sway PATH=$HOME/.local/bin:$PATH env $(lang_env) $(lang_sys_words) env "$@" sway; }   # wm_start ENV-WORDS...; the log is the caller's. It names no app: an app's own switches are the person's. Every app the session starts speaks the chosen language (lang_env)
 wm_no_draw() {   # wm_no_draw NODE -> 0 when sway itself says it has no renderer on that card. It runs with no screen taken (wlroots' headless output, in
     # a folder of its own) and ends at once; whatever else stops it says nothing of the card. The renderer is named:
     # left to choose, wlroots falls back to pixman on that output, and on a real screen of a card with a render node it does not
@@ -167,7 +168,10 @@ wm_cmd() { swaymsg "$@"; }
 wm_send() { swaymsg -- "$@"; }
 wm_on() { swaymsg -- "[$1] $2"; }                 # wm_on 'con_id=N' 'focus'
 wm_act() { swaymsg "[$1] $2"; }
-wm_exec() { swaymsg -- exec "$1"; }
+wm_exec() {   # wm_exec COMMAND -- through sway, in the session's environment; in the language chosen since the session started, where that differs
+    _wxl=$(lang_env | tr ' ' ,)
+    if [ -n "${SPARK_SESSION_ENV:-}" ] && [ "$_wxl" != "$SPARK_SESSION_ENV" ]; then swaymsg -- exec "env $(lang_env) $1"; else swaymsg -- exec "$1"; fi
+}
 wm_exec_at() { SWAYSOCK=$1 swaymsg -- exec "$2"; }   # through another session's socket
 wm_workspace() { swaymsg -- workspace "$@"; }
 wm_output() { swaymsg -- output "$@"; }

@@ -27,7 +27,7 @@ fn apps() -> (Value, Value) {
     let tools = json!([tool("apps_open", "apps open NAME")]);
     let rows = json!({"title": "apps", "rows": [
         row("apps:open firefox", "firefox", "apps_open", json!([]), Some("spark-shell://apps/page/ZmlyZWZveA")),
-        row("apps:open micro", "micro", "apps_open", json!([]), Some("spark-shell://apps/page/bWljcm8")),
+        row("apps:open mousepad", "mousepad", "apps_open", json!([]), Some("spark-shell://apps/page/bW91c2VwYWQ")),
         row("apps:open mpv", "mpv", "apps_open", json!([]), Some("spark-shell://apps/page/bXB2"))
     ], "short": []});
     (tools, rows)
@@ -119,7 +119,7 @@ fn started() -> Run {
             1,
             json!({"apps":[
                 {"id":"firefox.desktop", "name":"Firefox", "description":"Web Browser"},
-                {"id":"micro.desktop", "name":"Micro", "description":"Text editor"}
+                {"id":"org.xfce.mousepad.desktop", "name":"Mousepad", "description":"Text editor"}
             ]}),
         )
         .unwrap();
@@ -167,7 +167,7 @@ fn a_search_from_home_groups_what_it_finds_by_kind_the_best_three_each() {
         "a tie goes to the shorter name: {:?}",
         l
     );
-    assert!(!l.contains(&"vegetables".to_string()) && !l.contains(&"micro".to_string()));
+    assert!(!l.contains(&"vegetables".to_string()) && !l.contains(&"mousepad".to_string()));
     assert!(
         !l.contains(&"Cafe".to_string()) && !l.contains(&"~".to_string()),
         "two letters of a section's name hold none of its rows: {:?}",
@@ -276,7 +276,11 @@ fn f3_shows_any_row_that_has_a_page_and_space_does_not() {
         k
     );
     r.app.down();
-    assert_eq!(r.app.preview.as_ref().map(|p| p.row().text.clone()), Some("micro".into()), "down: the next app");
+    assert_eq!(
+        r.app.preview.as_ref().map(|p| p.row().text.clone()),
+        Some("mousepad".into()),
+        "down: the next app"
+    );
 }
 
 #[test]

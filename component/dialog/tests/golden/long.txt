@@ -5,7 +5,7 @@
     terminal                                                
     aerc                                                    
     stat                                                    
-    micro                                                   
+    mousepad                                                
     mpv                                                     
     pyradio                                                 
     firefox                                                 

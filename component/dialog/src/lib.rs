@@ -65,6 +65,7 @@ pub mod semantic;
 pub mod session;
 pub mod settings_tree;
 pub mod sha256;
+pub mod signal;
 pub mod sixel;
 pub mod subpages;
 pub mod terminal;

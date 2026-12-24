@@ -17,8 +17,4 @@ zoxide MIT
 fd-find MIT/Apache-2.0
 fd MIT/Apache-2.0
 jq MIT
-aspell LGPL-2.1-only
-aspell-en custom
-micro MIT
-micro-editor MIT micro
 kbd GPL-2.0-or-later

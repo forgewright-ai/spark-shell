@@ -362,3 +362,59 @@ fn a_text_size_too_large_for_the_window_steps_down_to_one_that_holds_it() {
     });
     assert!(tried.get() <= 2, "a window as it was measures a size or two: {}", tried.get());
 }
+
+/// The owner's report of v0.235.1: about opened lit on copy details, the list scrolled to it, its facts hidden above.
+/// A page whose first row that can be lit does not show with the page at its top opens at its top, no row lit: Down
+/// lights that row and brings it into view. A page whose first action shows (updates) keeps its row lit at rest.
+#[test]
+fn a_page_of_facts_longer_than_the_window_opens_at_its_top() {
+    let mut rows = vec![];
+    for (group, facts) in [
+        ("hardware", &["model", "processor", "memory", "disk", "graphics", "battery"][..]),
+        ("operating system", &["system", "kernel", "init", "packages", "uptime"][..]),
+        ("desktop", &["sway", "screens", "spark-shell", "spark-dialog", "spark"][..]),
+    ] {
+        for f in facts {
+            rows.push(fact(Some(group), f, "a value"));
+        }
+    }
+    rows.push(gap("1"));
+    rows.push(act(
+        "system:copy-details",
+        "copy details",
+        "system_copy_details",
+        "to the clipboard, for bug reports",
+    ));
+    let mut license = row("system:license", "license and credits");
+    license["children"] = json!("spark-shell://about/rows");
+    rows.push(license);
+    let (w, h) = (600.0, 834.0);
+    let mut app = app_at("details", &json!(rows));
+    app.in_list = false;
+    app.pixels = true;
+    app.size = scene::size(&app, &M, w, h);
+    app.rest_light();
+    assert!(!app.in_list, "about opens with no row lit while copy details is below the window");
+    let s = frame(&mut app, w, h);
+    let b = &s.lists[0];
+    assert_eq!(b.at.off, 0.0, "about opens at its top");
+    let text = list_text(&s);
+    assert!(text.starts_with("hardware model"), "the first group shows: {text:?}");
+    assert!(!text.contains("copy details"), "the window is too short for copy details: {text:?}");
+    app.down();
+    assert_eq!(app.selected_line().as_deref(), Some("copy details \u{b7} to the clipboard, for bug reports"));
+    let s = frame(&mut app, w, h);
+    assert!(list_text(&s).contains("copy details"), "Down lights copy details and brings it into view");
+    // a short page of facts keeps its first action lit at rest, so Enter acts the moment it opens (v0.190)
+    let (_, updates, _) = pages().into_iter().find(|p| p.0 == "updates").unwrap();
+    let mut app = app_at("updates", &updates);
+    app.in_list = false;
+    app.pixels = true;
+    app.size = scene::size(&app, &M, w, h);
+    app.rest_light();
+    assert!(app.in_list, "updates keeps update spark-shell lit at rest");
+    assert_eq!(
+        app.selected_line().as_deref(),
+        Some("update spark-shell \u{b7} in a terminal: spark-shell update")
+    );
+}

@@ -816,6 +816,7 @@ fn setting_icon(label: &str) -> Option<&'static str> {
         "notifications" => "flag",
         "power" => "power",
         "accounts" => "person",
+        "clock" => "calendar", // date & time: the calendar's own drawing, the page its time row opens
         "language" => "gear",
         "connections" => "plug",
         _ => return None,
@@ -1318,12 +1319,24 @@ fn path(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) {
     // a hint the key row once said is the line's status: the key row holds keys only (line 101)
     let count = app.key_places(app.preview_pages.max(1)).and_then(|p| p.status).unwrap_or(count);
     let (place, mut sub) = (app.title(), if beside { String::new() } else { app.subtitle() });
-    let count = if holds && count.is_empty() { std::mem::take(&mut sub) } else { count };
+    let state = holds && count.is_empty();
+    let count = if state { std::mem::take(&mut sub) } else { count };
+    // the Wi-Fi network in use: the bar's icon for its signal before the state, a space after it
+    let signal = match app.view {
+        View::Section(p) if state && !count.is_empty() => app.providers.get(p).and_then(|pr| pr.rows.signal),
+        _ => None,
+    };
+    let mark = signal.map(|v| (crate::signal::icon(v), m.sup.round()));
+    let mark_w = mark.map_or(0.0, |(_, side)| side + m.sw);
     let right = g.w - g.inset;
     // a long state takes what the place's names leave, never less than half the line, and is cut at a word, never in one
     let names_w = pen.width(&spark_theme::lang::tr("home"), Size::Small) + pen.width(&place, Size::Small) + 8.0 * m.sw;
-    let count = pen.fit_words(&count, Size::Small, ((right - g.inset) / 2.0).max(right - g.inset - names_w).floor());
-    let said = pen.text_end(right, base, &count, Size::Small, t.muted, false);
+    let count = pen.fit_words(&count, Size::Small, ((right - g.inset) / 2.0).max(right - g.inset - names_w).floor() - mark_w);
+    let mut said = pen.text_end(right, base, &count, Size::Small, t.muted, false);
+    if let Some((drawing, side)) = mark {
+        said += mark_w;
+        pen.drawn(drawing, right - said, (base - m.sup / 2.0 - side / 2.0).round(), side, t.muted);
+    }
     if k == Kind::Files && app.files_pane_view().is_some() && app.folder.as_ref().is_some_and(|(_, _, rows)| rows.state.is_some()) {
         pen.touch(
             right - said - m.px(4.0),
@@ -1531,20 +1544,35 @@ fn contextual_keys(app: &App, pen: &mut Pen, g: &Geo) {
         let words = pen.fit(said, Size::Small, budget);
         pen.text(g.inset + budget, base, &words, Size::Small, t.ink, false);
     }
-    let minimum = |p: &crate::key_row::Place| (cells(&p.key) as f64 * m.sw + m.px(24.)).max(m.px(44.));
+    // a place's chip, and its word where `word`: a shortcut is on the strip with its word or not at all
+    let minimum = |p: &crate::key_row::Place, word: bool| {
+        let chip = (cells(&p.key) as f64 * m.sw + m.px(24.)).max(m.px(44.));
+        let word = if !word || p.word.is_empty() {
+            0.
+        } else {
+            pen.width(&p.word, Size::Small) + m.px(8.)
+        };
+        chip.max(word + pen.width(&p.key, Size::Small) + m.px(32.))
+    };
     let places = places.footer(status, budget, minimum);
     let cell = room / places.len().max(4) as f64;
+    // where shortcuts joined, every word fits (Places::footer): a place takes the room its word needs, past its share
+    let shared = places.iter().any(|(_, own)| !own);
+    let need: Vec<f64> = places.iter().map(|(p, own)| minimum(p, shared || !own)).collect();
     let mut next = g.inset;
-    for (i, place) in places.iter().enumerate() {
+    for (i, (place, own)) in places.iter().enumerate() {
         let start = next;
         let live = place.live && !(app.trial_keys() && matches!(place.actions.first(), Some(HintKey::Enter | HintKey::Escape)));
         let ink = if live { t.ink } else { t.dim };
         let mut x = start;
         let w = pen.width(&place.key, Size::Small) + m.px(16.0);
-        let reserve: f64 = places[i + 1..].iter().map(minimum).sum();
+        let reserve: f64 = need[i + 1..].iter().sum();
         let room = g.inset + budget - start - reserve;
         let gap = if reserve > 0. { m.px(8.) } else { 0. };
-        let fits = |word: &str| pen.width(word, Size::Small) + m.px(8.0) + w <= cell.min(room - gap);
+        let fits = |word: &str| pen.width(word, Size::Small) + m.px(8.0) + w <= if shared { room - gap } else { cell.min(room - gap) };
+        if !own && !place.word.is_empty() && !fits(&place.word) {
+            continue;
+        }
         let back;
         let word = if fits(&place.word) || !place.actions.contains(&HintKey::Escape) {
             place.word.as_str()
@@ -1611,6 +1639,8 @@ enum K {
         /// Its words are a value a person typed, in the accent (line 050).
         accent: bool,
         key: String,
+        /// A Wi-Fi network's signal: the bar's icon for it after the name.
+        signal: Option<u8>,
     },
     /// Words that open nothing: their size, whether they are muted, bold.
     Words(String, Size, bool, bool),
@@ -1878,6 +1908,7 @@ fn help_row(words: &str, key: &str, muted: bool) -> K {
         tail: false,
         accent: false,
         key: key.to_string(),
+        signal: None,
     }
 }
 
@@ -1925,6 +1956,7 @@ fn of_row(r: &crate::model::Row) -> K {
         tail: false,
         accent: row_kind::of(r) == RowKind::Text,
         key: r.key.clone().unwrap_or_default(),
+        signal: r.signal,
     }
 }
 
@@ -1965,6 +1997,7 @@ fn files_line(m: &Metrics, l: &files::Line) -> Option<(f64, K)> {
             tail: false,
             accent: false,
             key: l.key.clone(),
+            signal: None,
         },
     ))
 }
@@ -2004,6 +2037,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
         tail: false,
         accent: false,
         key: String::new(),
+        signal: None,
     };
     // the same with a sign before it, muted where it is not to be had
     let signed = |sign: &'static str, name: &str, muted: bool, words: String| K::One {
@@ -2017,6 +2051,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
         tail: false,
         accent: false,
         key: String::new(),
+        signal: None,
     };
     let mut k = 0;
     while k < items.len() {
@@ -2039,7 +2074,9 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 let (label, name, purpose) = SETTINGS[*i];
                 let words = crate::ui::setting_words(app, label, purpose);
                 // settings' own list (v0.161): two lines, as an app's row, its state under its name
-                let icon = setting_icon(label).map(Icon::Drawn);
+                // Wi-Fi's drawing is the bar's for the signal of the network in use, once its page has been read
+                let signal = app.providers.iter().find(|p| p.label == "wifi" && label == "wifi").and_then(|p| p.rows.signal);
+                let icon = signal.map(crate::signal::icon).or_else(|| setting_icon(label)).map(Icon::Drawn);
                 if shape.two {
                     Some((m.px(52.0), K::App(spark_theme::lang::trc("setting", name), words, icon, String::new())))
                 } else {
@@ -2056,6 +2093,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                             tail: false,
                             accent: false,
                             key: String::new(),
+                            signal: None,
                         },
                     ))
                 }
@@ -2073,6 +2111,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                     tail: true,
                     accent: false,
                     key: String::new(),
+                    signal: None,
                 },
             )),
             Item::Step(p, name) => app
@@ -2289,6 +2328,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                                 tail: false,
                                 accent: false,
                                 key: String::new(),
+                                signal: None,
                             },
                         ))
                     }
@@ -2338,6 +2378,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                             tail: false,
                             accent: false,
                             key: l.key.clone(),
+                            signal: None,
                         },
                     ))
                 } else {
@@ -5035,7 +5076,7 @@ mod tests {
         for id in ["lock", "logout", "suspend", "restart", "shutdown"] {
             names.extend(row_drawing(&format!("power:{id}")));
         }
-        assert_eq!(names.len(), 9 + 16 + 6 + 5);
+        assert_eq!(names.len(), 9 + 17 + 6 + 5);
         for n in names {
             assert!(crate::icons::shapes(n).is_some(), "{n:?} is drawn nowhere");
         }

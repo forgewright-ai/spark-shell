@@ -26,11 +26,6 @@ repositories; the fonts and the model are pinned to one release.
 - fd-find -- https://github.com/sharkdp/fd -- MIT/Apache-2.0.
 - fd -- https://github.com/sharkdp/fd -- MIT/Apache-2.0.
 - jq -- https://github.com/jqlang/jq -- MIT.
-- aspell -- https://aspell.net/ -- LGPL-2.1-only.
-- aspell-en -- https://wordlist.aspell.net/ -- custom (see dictionary notices).
-- micro-aspell-plugin -- https://github.com/micro-editor/plugin-channel -- MIT.
-- aspell6-es -- https://ftp.gnu.org/gnu/aspell/dict/es/ -- GPL-2.0.
-- micro -- https://github.com/zyedidia/micro -- MIT.
 - kbd -- https://kbd-project.org/ -- GPL-2.0-or-later.
 
 ## The desktop

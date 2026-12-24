@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- media: what plays in any player that speaks MPRIS, and its controls
-# sets: MEDIA_ACTIONS MEDIA_MPV_PLUGINS MEDIA_MPV_RECORD MEDIA_MPV_ROOT MEDIA_PLAYERS
-# reads: MODE OS PANEL_DOT PANEL_SEP SCRUB_AWK STATE_DIR TAB
+# sets: MEDIA_ACTIONS MEDIA_MPV_PLUGINS MEDIA_MPV_RECORD MEDIA_MPV_ROOT MEDIA_PLAYERS MPV_LOOK_PY
+# reads: MODE OS PANEL_DOT PANEL_SEP REPO SCRUB_AWK STATE_DIR TAB TMP
 # playerctl asks the players. It acts on the first it finds, so the player is chosen here: the one that plays, else the
 # first paused one. A title is a page's or a file's own words: every field is scrubbed before anything draws or says it
 MEDIA_ACTIONS='play pause toggle next previous stop'   # what a key, a click, a row or a tool asks of the player
@@ -78,6 +78,39 @@ media_off() {   # off, off desktop: the link on desktop made goes, by its record
     if [ "$MODE" = dry ]; then row would media "$_mol removed"; return 0; fi
     [ ! -L "$_mol" ] || rm -f "$_mol"
     rm -f "$MEDIA_MPV_RECORD"; row ok media "$_mol removed"
+}
+# mpv wears the theme: a marked block at the top of osc.conf (the OSC's colors) and of mpv.conf (the OSD's, the ground
+# around the video). An option you set in either file stays yours and out of the block. mpv reads both when it starts,
+# so an open one takes new colors at its next start. Its words stay English
+MPV_LOOK_PY=$REPO/lib/mpv_look.py
+mpv_look() {   # on desktop and a theme change, where mpv is installed
+    command -v mpv >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 || return 0
+    _mlv=on; [ "$MODE" != dry ] || _mlv=dry
+    python3 -I "$MPV_LOOK_PY" "$_mlv" "${XDG_CONFIG_HOME:-$HOME/.config}/mpv" --bg="#${HEX_BG:-}" --fg="#${HEX_FG:-}" \
+        --accent="#${HEX_ACCENT:-}" --muted="#${HEX_MUTED:-}" > "$TMP/mpv.look" 2>/dev/null \
+        || { write_failed look "mpv: $(tl 'the theme has a color that is not #rrggbb')"; return 0; }
+    while IFS=$TAB read -r _mlf _mlw; do
+        case $_mlv in dry) row would look "$_mlf" ;; *) row render look "$_mlf" ;; esac
+    done < "$TMP/mpv.look"
+    [ "$_mlv" = dry ] || [ ! -s "$TMP/mpv.look" ] || ! python3 -I "$MPV_LOOK_PY" running || : > "$TMP/mpv.open"   # an open one: the step's card names it (apps_open_say)
+}
+apps_open_say() {   # after a look change: an open mpv, which takes the new colors at its next start, in a row and in $TMP/apps.open for the step's card
+    [ -e "$TMP/mpv.open" ] || return 0
+    rm -f "$TMP/mpv.open"
+    printf 'mpv\n%s\n' "$(tl 'new colors on its next start')" > "$TMP/apps.open"
+    row ok look "mpv: $(tl 'new colors on its next start')"
+}
+apps_open_card() {   # after a theme step: one card when an open mpv takes the new colors at its next start; none else
+    [ -s "$TMP/apps.open" ] || return 0
+    notify_send --replaces x-spark-shell.apps "$(sed -n 1p "$TMP/apps.open")" "$(sed -n 2p "$TMP/apps.open")"
+}
+mpv_look_off() {   # off desktop: the blocks go, and a file left empty; your own lines and files stay
+    command -v python3 >/dev/null 2>&1 || return 0
+    _mlv=off; [ "$MODE" != dry ] || _mlv=dry-off
+    python3 -I "$MPV_LOOK_PY" "$_mlv" "${XDG_CONFIG_HOME:-$HOME/.config}/mpv" > "$TMP/mpv.look" 2>/dev/null || return 0
+    while IFS=$TAB read -r _mlf _mlw; do
+        case $_mlv in dry-off) row would restore "$_mlf" ;; *) row ok restore "$_mlf -- spark-shell's colors taken out" ;; esac
+    done < "$TMP/mpv.look"
 }
 media_why() { if media_here; then echo "nothing is playing"; else echo "$(tl 'playerctl is not installed (spark-shell on desktop)')"; fi; }
 # media_act ACTION -> one line, what the player was asked and its name; 1 when not done: no playerctl, no player, or a
