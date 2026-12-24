@@ -572,7 +572,7 @@ layout_window_restore() {   # layout_window_restore [ID [SCREEN]] -- the window 
         | .. | objects | select((.marks? | type) == "array") | . as $c
         | select($id == "" or (.id | tostring) == $id) | .marks[] | select(startswith("_spark-shell.min."))
         | "\($c.id) \(.) \($top.id) \($top.rect.width // 0) \(($top.rect.height // 0) + ($top.deco_rect.height // 0))"] | last // empty' "$TMP/tree" 2>/dev/null)
-    [ -n "$_dm" ] || { [ -z "${1:-}" ] || refuse "$(tl 'window %s is not on the pad' "$1")"; refuse "no window is on the pad"; }
+    [ -n "$_dm" ] || { [ -z "${1:-}" ] || refuse "$(tl 'window %s is not on the pad' "$1")"; refuse "$(tl 'no minimized windows')"; }
     _di=''; _dmark=''; _dtop=''; _dbw=0; _dbh=0
     read -r _di _dmark _dtop _dbw _dbh <<EOF
 $_dm

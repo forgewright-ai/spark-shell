@@ -6818,56 +6818,56 @@ else
     # one line: every block present, in its group, groups parted by air
     st=0; line=$(sh "$SH" bar status --once 2>&1) || st=$?
     names=$(printf '%s' "$line" | jq -r '[.[] | .name + ":" + .instance] | join(" ")' 2>/dev/null || :)
-    [ "$st" -eq 0 ] && [ "$names" = 'lan: bt: wifi:name wifi:gauge out:name out:gauge mic:name mic:gauge bat: clock: menu:' ] \
-        && ok "bar status --once: lan, bt, wifi (sign, gauge) | out (sign, gauge), mic (sign, gauge) | bat | clock, one JSON array; no theme block (the palette is the panel's)" || bad "bar line" "st=$st $names $line"
+    [ "$st" -eq 0 ] && [ "$names" = 'wired: bluetooth: wifi:name wifi:gauge volume:name volume:gauge microphone:name microphone:gauge battery: time: menu:' ] \
+        && ok "bar status --once: wired, bluetooth, wifi (sign, gauge) | volume (sign, gauge), microphone (sign, gauge) | battery | time, one JSON array; no theme block (the palette is the panel's)" || bad "bar line" "st=$st $names $line"
     printf '%s' "$line" | jq -e 'all(.[]; .markup == "pango" and .separator == false)' >/dev/null 2>&1 && ok "bar: every block is pango markup with swaybar's own separator off" || bad "bar markup" "$line"
     t() { printf '%s' "$line" | jq -r --arg n "$1" --arg i "${2:-}" '.[] | select(.name == $n and .instance == $i) | .full_text'; }   # t NAME [INSTANCE] -> its text
     pip=$(printf '\342\226\260'); pipoff=$(printf '\342\226\261')
     cur() { sh "$SH" bar panel "$1" --list 2>&1 | sed -n 1p | tr 'A-Z' 'a-z'; }   # cur out|mic -> the panel's title, the device in use: the bar shows its sign alone
-    [ "$(t lan)" = "<span foreground='#ff5555'>$(printf '\342\207\205')</span>" ] && ok "lan: the arrows alone, in the accent, when the wire is up (no address on screen)" || bad "lan block" "$(t lan)"
+    [ "$(t wired)" = "<span foreground='#ff5555'>$(printf '\342\207\205')</span>" ] && ok "lan: the arrows alone, in the accent, when the wire is up (no address on screen)" || bad "lan block" "$(t wired)"
     [ "$(t wifi name)" = "<span foreground='#ff5555'>$(printf '\342\227\240')</span>" ] && g=$(t wifi gauge) && [ "$(count "$g" "$pip")" = 4 ] && [ "$(count "$g" "$pipoff")" = 1 ] && printf '%s' "$g" | grep -q "^<span foreground='#ff5555'>" && ! printf '%s' "$line" | grep -q '192\.' \
         && ok "wifi joined: the half circle in the accent, then a gauge as sound's, 4 of 5 cells in the accent at 49/70 (70%); no address" || bad "wifi block" "$(t wifi name) $(t wifi gauge)"
-    [ "$(t bt)" = "<span foreground='#ff5555'>$(printf '\342\234\246')</span>" ] && ok "bt: a device connected, the star in the accent; its name is the panel's" || bad "bt block" "$(t bt)"
-    [ "$(t out name)" = "<span foreground='#ff5555'>$(printf '\342\227\200')</span>" ] && ok "out: the speaker's triangle, filled and in the accent while it plays" || bad "out name" "$(t out name)"
-    g=$(t out gauge); [ "$(count "$g" "$pip")" = 2 ] && [ "$(count "$g" "$pipoff")" = 3 ] && printf '%s' "$g" | grep -q "^<span foreground='#ff5555'>" \
+    [ "$(t bluetooth)" = "<span foreground='#ff5555'>$(printf '\342\234\246')</span>" ] && ok "bt: a device connected, the star in the accent; its name is the panel's" || bad "bt block" "$(t bluetooth)"
+    [ "$(t volume name)" = "<span foreground='#ff5555'>$(printf '\342\227\200')</span>" ] && ok "out: the speaker's triangle, filled and in the accent while it plays" || bad "out name" "$(t volume name)"
+    g=$(t volume gauge); [ "$(count "$g" "$pip")" = 2 ] && [ "$(count "$g" "$pipoff")" = 3 ] && printf '%s' "$g" | grep -q "^<span foreground='#ff5555'>" \
         && ok "out: the gauge is 5 cells, 2 lit in the accent at 40%, 3 unlit muted" || bad "out gauge" "$g"
-    [ "$(t mic name)" = "<span foreground='#ff5555'>$(printf '\342\227\211')</span>" ] && ok "mic: the fisheye in the accent while it is open" || bad "mic block" "$(t mic name)"
-    g=$(t mic gauge); [ "$(count "$g" "$pip")" = 3 ] && [ "$(count "$g" "$pipoff")" = 2 ] && printf '%s' "$g" | grep -q "^<span foreground='#ff5555'>" \
+    [ "$(t microphone name)" = "<span foreground='#ff5555'>$(printf '\342\227\211')</span>" ] && ok "mic: the fisheye in the accent while it is open" || bad "mic block" "$(t microphone name)"
+    g=$(t microphone gauge); [ "$(count "$g" "$pip")" = 3 ] && [ "$(count "$g" "$pipoff")" = 2 ] && printf '%s' "$g" | grep -q "^<span foreground='#ff5555'>" \
         && ok "mic: its own gauge, 3 of 5 cells in the accent at 50% (the Capture level)" || bad "mic gauge" "$g"
-    [ "$(t bat)" = "<span foreground='#aaaaaa'>$pip$pip$pip</span><span foreground='#555555'>$pipoff</span> <span foreground='#aaaaaa'>80</span>" ] && ok "bat: four cells, three lit, and the number in the text color" || bad "bat block" "$(t bat)"
-    printf '%s' "$(t clock)" | grep -Eq "^<span foreground='#555555'>[A-Za-z]+ [0-9]{2} [A-Za-z]+</span> [0-9]{2}:[0-9]{2}$" && ok "clock: the date muted, the time in the text color" || bad "clock block" "$(t clock)"
+    [ "$(t battery)" = "<span foreground='#aaaaaa'>$pip$pip$pip</span><span foreground='#555555'>$pipoff</span> <span foreground='#aaaaaa'>80</span>" ] && ok "bat: four cells, three lit, and the number in the text color" || bad "bat block" "$(t battery)"
+    printf '%s' "$(t time)" | grep -Eq "^<span foreground='#555555'>[A-Za-z]+ [0-9]{2} [A-Za-z]+</span> [0-9]{2}:[0-9]{2}$" && ok "clock: the date muted, the time in the text color" || bad "clock block" "$(t time)"
     # sway's bar draws this line as before spark-bar (v0.147): a block is the six fields it had and the four spark's bar
     # reads too; nothing of spark's bar alone is on it (the look, the percent, a block that may leave)
     printf '%s' "$line" | jq -e 'all(.[]; (keys_unsorted == ["name", "instance", "full_text", "cells", "label", "control", "state", "markup", "separator", "separator_block_width"]) and .name != "look" and .instance != "pct" and .instance != "date")' >/dev/null \
         && [ "$(printf '%s' "$line" | jq -r '.[] | select(.name == "time") | [.cells, .label | tostring] | join("|")' | sed 's/[0-9][0-9]:[0-9][0-9]$/HH:MM/; s/date [A-Za-z]* [0-9]* [A-Za-z]*/date DAY/')" = '16|date DAY, time HH:MM' ] \
         && ok "sway's bar: every block is the six fields it had before and its cells, label, control and state, no other; no look, no percent, no block that may leave; the clock is one block of 16 cells" || bad "sway bar line" "$line"
     [ "$(t menu)" = "<span foreground='#aaaaaa'>$(printf '\342\211\241')</span>" ] && ok "menu: home's menu, three bars in the text color, one cell; no brand on the bar" || bad "menu block" "$(t menu)"
-    [ "$(printf '%s' "$line" | jq -r '[.[] | select(.separator_block_width == 28) | .name + ":" + .instance] | join(" ")')" = 'wifi:gauge mic:gauge bat: menu:' ] && [ "$(printf '%s' "$line" | jq -r '[.[] | select(.name == "div")] | length')" = 0 ] && [ "$(printf '%s' "$line" | jq -r '.[-1].name')" = menu ] \
+    [ "$(printf '%s' "$line" | jq -r '[.[] | select(.separator_block_width == 28) | .name + ":" + .instance] | join(" ")')" = 'wifi:gauge microphone:gauge battery: menu:' ] && [ "$(printf '%s' "$line" | jq -r '[.[] | select(.name == "div")] | length')" = 0 ] && [ "$(printf '%s' "$line" | jq -r '.[-1].name')" = menu ] \
         && ok "bar: no dividers, each group's last block takes 28 px of air, the menu last" || bad "group air" "$line"
     LC_ALL=C grep -q "[^ -~${tab}]" "$SRC" && bad "the script holds a byte outside ASCII (the glyphs must be built from their bytes)" || ok "the script stays ASCII: the glyphs are built from their bytes"
     # the states: mute, a recording mic, a low battery, a charging one, sound on another card
     touch "$H/muted"; line=$(sh "$SH" bar status --once)
-    g=$(t out gauge); [ "$(count "$g" "'#ff5555'")" = 0 ] && [ "$(count "$g" "$pip")" = 2 ] && [ "$(t out name)" = "<span foreground='#555555'>$(printf '\342\227\201')</span>" ] && ok "out muted: the triangle turns hollow, the level stays, the whole gauge turns muted" || bad "muted gauge" "$(t out name) $g"
+    g=$(t volume gauge); [ "$(count "$g" "'#ff5555'")" = 0 ] && [ "$(count "$g" "$pip")" = 2 ] && [ "$(t volume name)" = "<span foreground='#555555'>$(printf '\342\227\201')</span>" ] && ok "out muted: the triangle turns hollow, the level stays, the whole gauge turns muted" || bad "muted gauge" "$(t volume name) $g"
     rm -f "$H/muted"
     touch "$H/cmuted"; line=$(sh "$SH" bar status --once)
-    g=$(t mic gauge); [ "$(t mic name)" = "<span foreground='#555555'>$(printf '\342\227\213')</span>" ] && [ "$(count "$g" "'#ff5555'")" = 0 ] && ok "mic muted: the ring turns hollow and muted, its gauge muted" || bad "mic muted" "$(t mic name) $g"
+    g=$(t microphone gauge); [ "$(t microphone name)" = "<span foreground='#555555'>$(printf '\342\227\213')</span>" ] && [ "$(count "$g" "'#ff5555'")" = 0 ] && ok "mic muted: the ring turns hollow and muted, its gauge muted" || bad "mic muted" "$(t microphone name) $g"
     rm -f "$H/cmuted"
     echo 'state: RUNNING' > "$P/asound/card0/pcm0c/sub0/status"; line=$(sh "$SH" bar status --once)
-    [ "$(t mic name)" = "<span foreground='#aa0000'>$(printf '\342\227\217')</span>" ] && ok "mic recording: a red dot" || bad "mic live" "$(t mic name)"
+    [ "$(t microphone name)" = "<span foreground='#aa0000'>$(printf '\342\227\217')</span>" ] && ok "mic recording: a red dot" || bad "mic live" "$(t microphone name)"
     echo closed > "$P/asound/card0/pcm0c/sub0/status"
     echo 10 > "$S/class/power_supply/BAT0/capacity"; line=$(sh "$SH" bar status --once)
-    [ "$(t bat)" = "<span foreground='#aa0000'>$pip</span><span foreground='#555555'>$pipoff$pipoff$pipoff</span> <span foreground='#aa0000'>10</span>" ] && ok "bat under 15: one cell and the number, red" || bad "bat low" "$(t bat)"
+    [ "$(t battery)" = "<span foreground='#aa0000'>$pip</span><span foreground='#555555'>$pipoff$pipoff$pipoff</span> <span foreground='#aa0000'>10</span>" ] && ok "bat under 15: one cell and the number, red" || bad "bat low" "$(t battery)"
     echo Charging > "$S/class/power_supply/BAT0/status"; line=$(sh "$SH" bar status --once)
-    [ "$(t bat)" = "<span foreground='#aaaaaa'>$pip</span><span foreground='#555555'>$pipoff$pipoff$pipoff</span> <span foreground='#aaaaaa'>10</span><span foreground='#ff5555'>+</span>" ] && ok "bat charging: a plus in the accent, and no red while it charges" || bad "bat charging" "$(t bat)"
+    [ "$(t battery)" = "<span foreground='#aaaaaa'>$pip</span><span foreground='#555555'>$pipoff$pipoff$pipoff</span> <span foreground='#aaaaaa'>10</span><span foreground='#ff5555'>+</span>" ] && ok "bat charging: a plus in the accent, and no red while it charges" || bad "bat charging" "$(t battery)"
     echo 80 > "$S/class/power_supply/BAT0/capacity"; echo Discharging > "$S/class/power_supply/BAT0/status"
     echo 'state: RUNNING' > "$P/asound/card1/pcm0p/sub0/status"; line=$(sh "$SH" bar status --once)
-    [ "$(t out name)" = "<span foreground='#ff5555'>$(printf '\342\227\200')</span>" ] && [ -z "$(t out gauge)" ] && ok "sound playing on the HDMI card: out follows it; no volume control there, so no gauge" || bad "out follows" "$(t out name) / $(t out gauge)"
+    [ "$(t volume name)" = "<span foreground='#ff5555'>$(printf '\342\227\200')</span>" ] && [ -z "$(t volume gauge)" ] && ok "sound playing on the HDMI card: out follows it; no volume control there, so no gauge" || bad "out follows" "$(t volume name) / $(t volume gauge)"
     echo closed > "$P/asound/card1/pcm0p/sub0/status"
     touch "$H/bt-none"; line=$(sh "$SH" bar status --once)
-    [ "$(t bt)" = "<span foreground='#555555'>$(printf '\342\234\246')</span>" ] && ok "bt with nothing connected: the star alone, muted" || bad "bt idle" "$(t bt)"
+    [ "$(t bluetooth)" = "<span foreground='#555555'>$(printf '\342\234\246')</span>" ] && ok "bt with nothing connected: the star alone, muted" || bad "bt idle" "$(t bluetooth)"
     rm -f "$H/bt-none"
     echo 0 > "$S/class/net/eth0/carrier"; line=$(sh "$SH" bar status --once)
-    [ "$(t lan)" = "<span foreground='#aa0000'>$(printf '\342\207\205') $(printf '\342\232\240')</span>" ] && ok "lan with no carrier: the arrows and a warning sign, in red" || bad "lan down" "$(t lan)"
+    [ "$(t wired)" = "<span foreground='#aa0000'>$(printf '\342\207\205') $(printf '\342\232\240')</span>" ] && ok "lan with no carrier: the arrows and a warning sign, in red" || bad "lan down" "$(t wired)"
     echo 1 > "$S/class/net/eth0/carrier"
     echo down > "$S/class/net/wlan0/operstate"; line=$(sh "$SH" bar status --once)
     [ "$(t wifi name)" = "<span foreground='#555555'>$(printf '\342\227\240')</span>" ] && [ -z "$(t wifi gauge)" ] && ok "wifi off: the half circle alone, muted, no gauge" || bad "wifi off" "$(t wifi name) / $(t wifi gauge)"
@@ -6899,15 +6899,15 @@ else
     # the words set (#160): the kind words where the signs were, in the colors the signs take (the accent for what is on and
     # connected), the gauges as they were, the battery its word and its number
     printf 'BAR_GLYPHS=words\n' >> "$HOME/.config/spark-shell/config"; line=$(sh "$SH" bar status --once)
-    [ "$(t lan)" = "<span foreground='#ff5555'>wired</span>" ] && [ "$(t bt)" = "<span foreground='#ff5555'>bt</span>" ] && [ "$(t wifi name)" = "<span foreground='#ff5555'>wi-fi</span>" ] \
-        && [ "$(t out name)" = "<span foreground='#ff5555'>vol</span>" ] && [ "$(t mic name)" = "<span foreground='#ff5555'>mic</span>" ] && [ -n "$(t out gauge)" ] && [ -n "$(t wifi gauge)" ] \
-        && [ "$(t bat)" = "<span foreground='#555555'>bat</span> <span foreground='#aaaaaa'>80</span>" ] \
+    [ "$(t wired)" = "<span foreground='#ff5555'>wired</span>" ] && [ "$(t bluetooth)" = "<span foreground='#ff5555'>bt</span>" ] && [ "$(t wifi name)" = "<span foreground='#ff5555'>wi-fi</span>" ] \
+        && [ "$(t volume name)" = "<span foreground='#ff5555'>vol</span>" ] && [ "$(t microphone name)" = "<span foreground='#ff5555'>mic</span>" ] && [ -n "$(t volume gauge)" ] && [ -n "$(t wifi gauge)" ] \
+        && [ "$(t battery)" = "<span foreground='#555555'>bat</span> <span foreground='#aaaaaa'>80</span>" ] \
         && ok "bar in words (#160, bar words rows 95 to 100): wired, bt, wi-fi, vol and mic as words, each in the accent while on and connected; the gauges as before; the battery its word and number" || bad "bar words" "$line"
     sed -i.bak '/^BAR_GLYPHS=/d' "$HOME/.config/spark-shell/config"; rm -f "$HOME/.config/spark-shell/config.bak"
     # present-only: a machine with none of it shows the clock alone, and no divider
     mv "$S" "$S.full"; mv "$P" "$P.full"; mkdir -p "$S" "$P"
     line=$(sh "$SH" bar status --once)
-    [ "$(printf '%s' "$line" | jq -r '[.[] | .name] | join(" ")')" = 'clock menu' ] && ok "present-only: no hardware, no block for it and no divider; the clock and the menu alone" || bad "bare machine" "$line"
+    [ "$(printf '%s' "$line" | jq -r '[.[] | .name] | join(" ")')" = 'time menu' ] && ok "present-only: no hardware, no block for it and no divider; the clock and the menu alone" || bad "bare machine" "$line"
     rm -rf "$S" "$P"; mv "$S.full" "$S"; mv "$P.full" "$P"
     # clicks: swaybar's stream on stdin; the gauges set the levels, any other block opens the panel; each redraws the bar at once
     rm -f "$amlog" "$H/.local/state/foot.log"
@@ -7048,7 +7048,7 @@ else
         && ok "facts, sound: out is its sign, a level of 40 the bar can set, pinned (out is the default pin); mic its sign and a level of 50, not pinned; on sway's bar the signs open and the gauges set, as before" || bad "facts sound" "$line"
     # the clock: the time alone, the one bold text; no date on spark's bar. Sway's bar keeps its one block, the date first
     printf '%s' "$(frow time)" | grep -Eq '^time\|time\|\|[0-9]{2}:[0-9]{2}\|5\|true\|ok\|-\|false\|false\|time [0-9]{2}:[0-9]{2}$' && [ "$(printf '%s' "$line" | jq '[.[] | select(.name == "time")] | length')" = 1 ] \
-        && [ "$(printf '%s' "$line" | jq -r '[.[1:][] | select(.bold) | .name] | join(" ")')" = clock ] && ! printf '%s' "$line" | grep -q 'date ' && printf '%s' "$l1" | grep -q 'date [A-Za-z]* [0-9]* [A-Za-z]*, time [0-9]' \
+        && [ "$(printf '%s' "$line" | jq -r '[.[1:][] | select(.bold) | .name] | join(" ")')" = time ] && ! printf '%s' "$line" | grep -q 'date ' && printf '%s' "$l1" | grep -q 'date [A-Za-z]* [0-9]* [A-Za-z]*, time [0-9]' \
         && ok "facts, the clock: the time alone in five cells, bold, the one bold module, no sign and no date; sway's bar keeps the date in its block" || bad "facts clock" "$(frow time) | $line"
     # the words set: the sign is the word, the same in every state; the state says the rest. Muted, recording, the wire down
     line=$l3
@@ -7226,7 +7226,7 @@ KBSWAY_STUB
     for _i in $(seq 1 100); do [ -s "$HOME/foot.env" ] && [ "$(grep -c '^\[{' "$H/bar.out")" -ge 1 ] && break; sleep .1; done
     kill "$bp" 2>/dev/null || :; wait "$bp" 2>/dev/null || :
     [ "$(sort -u "$HOME/foot.env" 2>/dev/null)" = 'SPARK_BAR=unset BAR_PINS=unset BAR_HIDE=unset' ] && grep '^\[{' "$H/bar.out" | head -1 | grep -q '^\[{"name":"look",' \
-        && [ "$(grep '^\[{' "$H/bar.out" | head -1 | sed 's/,$//' | jq -r '[.[] | select(.name == "wired" or .name == "microphone") | .name + "=" + (.pinned | tostring)] | join(" ")')" = 'lan=false mic=false' ] \
+        && [ "$(grep '^\[{' "$H/bar.out" | head -1 | sed 's/,$//' | jq -r '[.[] | select(.name == "wired" or .name == "microphone") | .name + "=" + (.pinned | tostring)] | join(" ")')" = 'wired=false microphone=false' ] \
         && ok "the loop under spark-bar keeps SPARK_BAR, and the pins and the hidden it was started with, to itself: home opened by a click on the logo has none in its environment; the loop's line still has the look, and reads the pins and the hidden from the config, not from its start" || bad "loop environment" "$(cat "$HOME/foot.env" 2>&1) $(head -3 "$H/bar.out")"
     rm -rf "$H/envfoot" "$HOME/foot.env"
     # the look follows a look change with no start: the palette file a look change writes, a preview too, is read by
@@ -7702,9 +7702,9 @@ DF
         && grep -qxF '    capture.pcm "sysdefault"' "$H/.config/alsa/asoundrc" && grep -qx '# bluetooth out: MAJOR V' "$H/.config/alsa/asoundrc" && head -1 "$H/.config/alsa/asoundrc" | grep -q '^# rendered by spark-shell' \
         && ok "out use a headset: playing goes through bluez-alsa's A2DP for programs started from now, listening stays the card's, in spark-shell's own file" || bad "bt out use" "st=$st $out; $(cat "$H/.config/alsa/asoundrc" 2>&1)"
     line=$(sh "$SH" bar status --once)
-    [ "$(t out name)" = "<span foreground='#ff5555'>$(printf '\342\227\200')</span>" ] && cur out | grep -q 'major v' && sh "$SH" bar panel out level 35 >/dev/null && sh "$SH" bar panel out mute >/dev/null \
+    [ "$(t volume name)" = "<span foreground='#ff5555'>$(printf '\342\227\200')</span>" ] && cur out | grep -q 'major v' && sh "$SH" bar panel out level 35 >/dev/null && sh "$SH" bar panel out mute >/dev/null \
         && [ "$(cat "$amlog")" = "$(printf '%s\n' '-D bluealsa sset MAJOR V - A2DP 35%' '-D bluealsa sset MAJOR V - A2DP mute')" ] \
-        && ok "out on a headset: the panel names it, and the level and mute are bluez-alsa's mixer" || bad "bt out level" "$(t out name) $(cur out); $(cat "$amlog" 2>&1)"
+        && ok "out on a headset: the panel names it, and the level and mute are bluez-alsa's mixer" || bad "bt out level" "$(t volume name) $(cur out); $(cat "$amlog" 2>&1)"
     rm -f "$amlog" "$HOME/bmuted"
     st=0; out=$(sh "$SH" bar panel mic use major v 2>&1) || st=$?
     [ "$st" -eq 0 ] && grep -qxF '    capture.pcm { type plug slave.pcm "bluealsa:DEV=00:25:D1:4A:C2:AA,PROFILE=sco" }' "$H/.config/alsa/asoundrc" && grep -q 'PROFILE=a2dp' "$H/.config/alsa/asoundrc" \
@@ -7762,16 +7762,16 @@ STUB
     printf '%s\n' "$out" | grep -q 'MAJOR V is connected and gives no sound: disconnect it and connect it again' && ! printf '%s\n%s\n' "$out0" "$out2" | grep -q 'gives no sound' \
         && ok "panel out: Bluetooth headphones connected with no output of their own are said, with what to do; ones that have their output, and a device of another kind, are not" || bad "out silent bt" "$out | $out0 | $out2"
     line=$(sh "$SH" bar status --once)
-    [ "$(t out name)" = "<span foreground='#ff5555'>$(printf '\342\227\200')</span>" ] && [ "$(t mic name)" = "<span foreground='#ff5555'>$(printf '\342\227\211')</span>" ] && cur out | grep -q 'jabra speak' && cur mic | grep -q 'jabra speak' \
-        && ok "PipeWire: out and mic are WirePlumber's defaults (the panel names them)" || bad "wp names" "$(t out name) / $(t mic name) / $(cur out) / $(cur mic)"
-    g=$(t out gauge); m=$(t mic gauge); [ "$(count "$g" "$pip")" = 2 ] && [ "$(count "$m" "$pip")" = 3 ] && ok "PipeWire: the gauges are wpctl's volumes (40, 50: 2 and 3 of 5)" || bad "wp gauges" "$g / $m"
+    [ "$(t volume name)" = "<span foreground='#ff5555'>$(printf '\342\227\200')</span>" ] && [ "$(t microphone name)" = "<span foreground='#ff5555'>$(printf '\342\227\211')</span>" ] && cur out | grep -q 'jabra speak' && cur mic | grep -q 'jabra speak' \
+        && ok "PipeWire: out and mic are WirePlumber's defaults (the panel names them)" || bad "wp names" "$(t volume name) / $(t microphone name) / $(cur out) / $(cur mic)"
+    g=$(t volume gauge); m=$(t microphone gauge); [ "$(count "$g" "$pip")" = 2 ] && [ "$(count "$m" "$pip")" = 3 ] && ok "PipeWire: the gauges are wpctl's volumes (40, 50: 2 and 3 of 5)" || bad "wp gauges" "$g / $m"
     touch "$H/wp-rec"; line=$(sh "$SH" bar status --once)
-    [ "$(t mic name)" = "<span foreground='#aa0000'>$(printf '\342\227\217')</span>" ] && ok "PipeWire: a running capture stream turns the mic a red dot" || bad "wp mic live" "$(t mic name)"
+    [ "$(t microphone name)" = "<span foreground='#aa0000'>$(printf '\342\227\217')</span>" ] && ok "PipeWire: a running capture stream turns the mic a red dot" || bad "wp mic live" "$(t microphone name)"
     rm -f "$H/wp-rec"
     sh "$SH" bar volume up; sh "$SH" bar volume down; sh "$SH" bar volume mute; sh "$SH" bar volume mic
     [ "$(cat "$wplog" 2>/dev/null)" = "$(printf '%s\n' 'set-volume -l 1.0 50 45%' 'set-volume -l 1.0 50 40%' 'set-mute 50 1' 'set-mute 52 1')" ] \
         && ok "PipeWire: the volume keys pin and verify the current device; absolute levels stay capped at 100 and mute follows readback" || bad "wp keys" "$(cat "$wplog" 2>&1)"
-    line=$(sh "$SH" bar status --once); g=$(t out gauge)
+    line=$(sh "$SH" bar status --once); g=$(t volume gauge)
     [ "$(count "$g" "'#ff5555'")" = 0 ] && ok "PipeWire: a muted output turns its gauge muted" || bad "wp muted" "$g"
     rm -f "$wplog" "$H/wp-muted" "$H/wp-cmuted"
     st=0; out=$(sh "$SH" bar panel out use built-in audio digital stereo '(hdmi)' 2>&1) || st=$?
@@ -7817,7 +7817,7 @@ STUB
     # the verb: both halves, one of them, the config key, the render, a running sway
     export SWAYSOCK=$H/sway.sock
     st=0; out=$(sh "$SH" bar 2>&1) || st=$?
-    [ "$st" -eq 0 ] && printf '%s\n' "$out" | grep -q '^bar: shown at the top of the screen -- bat, bt, clock, lan, mic, out, wifi (spark-shell bar off --desktop hides it)$' \
+    [ "$st" -eq 0 ] && printf '%s\n' "$out" | grep -q '^bar: shown at the top of the screen -- battery, bluetooth, microphone, time, volume, wifi, wired (spark-shell bar off --desktop hides it)$' \
         && ok "bar: shown with its blocks" || bad "bar bare" "st=$st $out"
     st=0; out=$(sh "$SH" bar off --terminal 2>&1) || st=$?
     [ "$st" -eq 1 ] && [ "$out" = "spark-shell bar: the bar runs on the desktop" ] && ok "bar: terminal cannot hide the bar" || bad "bar terminal" "$out"
@@ -7835,9 +7835,9 @@ STUB
     st2=0; env -u SWAYSOCK sh "$SH" bar off --desktop >/dev/null 2>&1 || st2=$?; _bw=$(grep -c '^    mode invisible$' "$sway" || :); env -u SWAYSOCK sh "$SH" bar on --desktop >/dev/null 2>&1 || :
     [ "$st" -eq 0 ] && [ "$st2" -eq 0 ] && [ ! -s "$H/.local/state/swaymsg.log" ] && [ "$_bw" = 1 ] && grep -q '^    mode dock$' "$sway" \
         && ok "bar on --desktop where it is shown already: the session is asked for nothing; from a shell with no session the files are written, and nothing more" || bad "bar on again" "st=$st $st2 $_bw $(cat "$H/.local/state/swaymsg.log")"
-    st=$(sh "$SH" status); printf '%s\n' "$st" | grep -q '^  bar   shown .*at the top of the screen: bat, bt, clock, lan, mic, out, wifi' && ok "status: the bar row names the blocks present" || bad "status bar shown" "$(printf '%s\n' "$st" | grep '^  bar')"
+    st=$(sh "$SH" status); printf '%s\n' "$st" | grep -q '^  bar   shown .*at the top of the screen: battery, bluetooth, microphone, time, volume, wifi, wired' && ok "status: the bar row names the blocks present" || bad "status bar shown" "$(printf '%s\n' "$st" | grep '^  bar')"
     without_tools "$H/no-pipewire" pipewire wireplumber pipewire-pulse
-    out=$(PATH=$H/.local/bin:$H/no-pipewire sh "$SH" check || true); printf '%s\n' "$out" | grep -q '^ok     top          the bar draws bat, bt, clock, lan, mic, out, wifi$' \
+    out=$(PATH=$H/.local/bin:$H/no-pipewire sh "$SH" check || true); printf '%s\n' "$out" | grep -q '^ok     top          the bar draws battery, bluetooth, microphone, time, volume, wifi, wired$' \
         && [ "$(printf '%s\n' "$out" | grep '^[a-zA-Z]* *sound ')" = 'warn   sound        PipeWire is not installed: the bar reads plain ALSA -- spark-shell on desktop' ] \
         && ok "check: the top row names the blocks; on plain ALSA one sound warn, PipeWire missing, the remedy on desktop" || bad "check top" "$out"
     # the panel as text (no terminal): the title line restates what opened it, then ONE list in sections -- the first section's rows, then what every other section can do; each row wears a sign, names its section and carries its action
@@ -8424,7 +8424,7 @@ why|spark-shell on desktop installs gnome-keyring|true" ] \
         _b1=$(_bto '[{"active":true,"rect":{"width":1920,"height":1080}}]'); _b2=$(_bto '[{"active":true,"rect":{"width":2560,"height":1440}}]')
         _b3=$(_bto '[{"active":true,"rect":{"width":3840,"height":2160}}]'); _b4=$(_bto '[{"active":true,"rect":{"width":3840,"height":2160}},{"active":true,"rect":{"width":1920,"height":1080}},{"active":false,"rect":{"width":800,"height":600}}]')
         _b5=$(_bto '[{"active":true,"rect":{"width":1080,"height":1920}}]'); _b6=$(_bto '[{"active":true,"rect":{"width":1920,"height":1080}}]' | head -1)
-        _bw="$SEP the text size, larger on a screen of many pixels"
+        _bw="$SEP the text size, larger on a tall screen"
         [ "$_b1" = "bar size auto, 11 now $_bw" ] && [ "$_b2" = "bar size auto, 13 now $_bw" ] && [ "$_b3" = "bar size auto, 16 now $_bw" ] && [ "$_b4" = "bar size auto, 11 now $_bw" ] && [ "$_b5" = "bar size auto, 11 now $_bw" ] \
             && ok "bar size auto: 11 on 1080 rows, 13 on 1440, 16 on 2160; beside a 1080 screen and an inactive one, 11; a screen on its side counts its shorter side" || bad "bar text auto" "$_b1 | $_b2 | $_b3 | $_b4 | $_b5"
         rm -rf "$H/bt-sway" "$H/bt.sock"
