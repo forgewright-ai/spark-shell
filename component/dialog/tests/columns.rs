@@ -434,3 +434,50 @@ fn a_page_drawn_among_every_section_lists_every_settings_page() {
         assert!(left.iter().any(|t| t == name), "{name} in the settings list: {left:?}");
     }
 }
+
+/// A long list a pick opens fills the pane it stands in (the owner, 2026-12-24, turned: twelve names and "589 more"
+/// over a pane two-thirds empty): in full screen, landscape and turned, its names run down to the list's foot, and "N
+/// more" counts only the names past it.
+#[test]
+fn a_long_list_a_pick_opens_fills_its_pane() {
+    const ZONES: &str = "spark-shell://clock/rows/zones";
+    let zones: Vec<serde_json::Value> = (0..600)
+        .map(|k| {
+            serde_json::json!({"id": format!("clock:zone:R{}/C{k:03}", k / 50), "sign": if k == 0 { "check" } else { "blank" },
+                "text": format!("city {k:03}"), "also": format!("R{}/C{k:03}", k / 50), "group": format!("region {}", k / 50),
+                "columns": ["10:00"], "more": [], "children": null, "back": true,
+                "tool": if k == 0 { serde_json::Value::Null } else { serde_json::json!({"name": "clock_zone", "arguments": {"zone": format!("{k}")}}) }})
+        })
+        .collect();
+    let zones = spark_dialog::model::rows(&serde_json::json!({"title": "time zone", "rows": zones}).to_string()).unwrap();
+    for (w, h) in [(1920.0, 1080.0), (1200.0, 1920.0)] {
+        let mut a = bar_page();
+        let clock = a.providers.iter().position(|p| p.label == "clock").unwrap();
+        a.providers[clock].rows = spark_dialog::model::rows(
+            &serde_json::json!({"title": "clock", "rows": [
+                {"id": "clock:row:zone", "sign": "opens", "text": "time zone", "children": ZONES, "choice": true, "row_kind": "choice", "columns": ["city 000"]}
+            ]})
+            .to_string(),
+        )
+        .unwrap();
+        a.came_from = vec![View::Home, View::Dest(SETTINGS_DEST), View::Section(clock)];
+        a.view = View::Folder(clock, ZONES.to_string());
+        a.folder = Some((clock, ZONES.to_string(), zones.clone()));
+        (a.in_list, a.sel, a.list_keys) = (true, 0, true);
+        let s = at(&mut a, w, h);
+        let ws = words(&s);
+        let more = ws.iter().find(|x| x.0.ends_with(" more")).unwrap_or_else(|| panic!("{w}x{h}: no more line"));
+        // the list's own names: the column the more line stands in
+        let names: Vec<_> = ws.iter().filter(|x| x.0.starts_with("city ") && x.1 == more.1).collect();
+        let last = names.iter().map(|x| x.2).fold(0.0, f64::max);
+        let n: usize = more.0.trim_end_matches(" more").parse().unwrap();
+        assert_eq!(names.len() + n, 600, "{w}x{h}: {} drawn and {n} more", names.len());
+        assert!(more.2 > h - 120.0, "{w}x{h}: the more line at the list's foot, {} of {h}", more.2);
+        assert!(
+            more.2 - last < 2.0 * 44.0,
+            "{w}x{h}: the names run to the foot: the last at {last}, more at {}",
+            more.2
+        );
+        assert!(names.len() > 12, "{w}x{h}: {} names", names.len());
+    }
+}
