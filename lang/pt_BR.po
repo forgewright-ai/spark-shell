@@ -8909,6 +8909,12 @@ msgstr "spark-shell update: %s mudou em origin: a cópia daqui permanece"
 msgid "spark-shell update: %s, signed by %s (was %s)%s"
 msgstr "spark-shell update: %s, assinado por %s (era %s)%s"
 
+msgid "spark-shell update: %s missing -- spark-shell on desktop again"
+msgstr "spark-shell update: falta %s -- spark-shell on desktop de novo"
+
+msgid "spark-shell update: %s missing -- spark-shell on again"
+msgstr "spark-shell update: falta %s -- spark-shell on de novo"
+
 msgid "spark-shell update: at %s, the newest release%s"
 msgstr "spark-shell update: em %s, a versão mais recente%s"
 

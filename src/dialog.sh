@@ -120,6 +120,7 @@ cmd_update() {   # the clone moves forward to the newest signed tag that holds i
     echo "$(tl 'spark-shell update: %s, signed by %s (was %s)%s' "$_to" "${_by:-a key in allowed-signers}" "$_here" "$_note")"
     seat_on || return 0
     rm -rf "$TMP"; trap - EXIT   # an exec runs no trap
+    SPARK_SHELL_UPDATING=1; export SPARK_SHELL_UPDATING   # its on ends in 1 and a line where a build the release pins is not in place
     exec "$REPO/spark-shell" on terminal --yes     # the new tree applies what the config holds, never a part it did not have
 }
 release_newest() {   # -> the newest release tag on origin's own branches that a key in allowed-signers signed and that fits its kind; false when none

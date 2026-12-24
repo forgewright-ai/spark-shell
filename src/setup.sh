@@ -147,6 +147,7 @@ cmd_on() {   # cmd_on [desktop|login|terminal]
     on_warning "$@"
     noun_ok on "$@"
     _ont=''; [ "${1:-}" != terminal ] || { _ont=1; shift; }   # the terminal, and only the parts the config already holds
+    _onu=${SPARK_SHELL_UPDATING:-}; unset SPARK_SHELL_UPDATING   # update's on: nothing it starts inherits it
     [ "${1:-}" != desktop ] || [ -z "$(desktop_na)" ] || refuse "$(desktop_na)"
     [ "${1:-}" != login ] || [ -z "$(login_na)" ] || refuse_in login "$(login_na)"
     config_load
@@ -211,7 +212,14 @@ cmd_on() {   # cmd_on [desktop|login|terminal]
         if [ "$changes" -eq 0 ] && [ "$todo" -eq 0 ]; then echo "$(tl 'Nothing to do')"
         elif [ -n "$PLAN_SHOWN" ]; then plan_end
         else on_next "$@"; fi
+        [ -z "$_onu" ] || on_update_builds
     fi
+}
+on_update_builds() {   # update's on, at its end: a build the release pins that is not in place fails the update, in one line
+    _oub=$(builds_off | sed 's/:.*//' | paste -sd',' - | sed 's/,/, /g'); [ -n "$_oub" ] || return 0
+    if desktop_wanted; then echo "$(tl 'spark-shell update: %s missing -- spark-shell on desktop again' "$_oub")" >&2
+    else echo "$(tl 'spark-shell update: %s missing -- spark-shell on again' "$_oub")" >&2; fi
+    exit 1
 }
 on_next() {   # on_next [desktop|login] -- on's last words, apart from what ran above: the next step, said whole
     printf '\n%s\n' "$(tl 'open a new shell (exec $SHELL): it reads your new shell files')"
