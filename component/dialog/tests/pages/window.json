@@ -60,7 +60,7 @@
       ],
       "children": "spark-shell://window/rows/arrange",
       "group": null,
-      "row_kind": "goes"
+      "row_kind": "choice"
     }
   ],
   "short": [

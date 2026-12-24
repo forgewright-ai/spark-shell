@@ -151,7 +151,7 @@ provide_screen_rows() {   # provide_screen_rows NAME -> one screen's settings as
              ($s | if is_main then {id: ($id + "main"), text: "main screen", columns: ["this one"], muted: true}
                    else {id: ($id + "main"), text: "make it the main screen", tool: {name: "display_main", arguments: {screen: $n}}} end | row),
              ({id: ($id + "resolution"), text: "resolution", columns: [$s.current_mode | select(. != null) | "\(.width)x\(.height)"]}
-                + (if ($s.modes // [] | length) > 0 then {sign: "opens", choice: true, children: (place($n) + "/modes")} else {muted: true} end) | row),
+                + (if ($s.modes // [] | length) > 0 then {sign: "opens", choice: true, row_kind: "choice", children: (place($n) + "/modes")} else {muted: true} end) | row),
              ($s.current_mode | select(. != null and (.refresh // 0) > 0) | . as $cm | sent as $now   # the rates of the size in use, two a hundredth of a Hz apart one
                 | ([$s.modes // [] | .[] | select(.width == $cm.width and .height == $cm.height and (.refresh // 0) > 0) | {hz: (.refresh / 10 | round / 100), sent: sent}]
                    | group_by(.hz) | map((map(select(.sent == $now)) + .)[0]) | sort_by(.hz)) as $rates

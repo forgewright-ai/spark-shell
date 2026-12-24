@@ -211,11 +211,9 @@ fn control(app: &App, row: &model::Row) -> Option<Control> {
     if let Some(sw) = &row.switch {
         return Some(Control::Switch(sw.on));
     }
-    // a pick whose list is a page of its own (a wallpaper, a screensaver): the one in use, as every pick's
-    if row.choice && row.children.is_some() {
-        if let Some(now) = row.columns.first().filter(|c| !c.is_empty()) {
-            return Some(Control::Pick(now.clone()));
-        }
+    // a pick its provider says, whose list is a page of its own: its first column is the one in use
+    if row.step.is_none() && row.kind == Some(crate::row_kind::RowKind::Choice) {
+        return Some(Control::Pick(row.columns.first().cloned().unwrap_or_default()));
     }
     let st = row.step.as_ref()?;
     let control = match st.kind {

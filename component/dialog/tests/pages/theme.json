@@ -1470,7 +1470,7 @@
       ],
       "children": "spark-shell://theme/rows/gallery",
       "chip": [],
-      "row_kind": "goes"
+      "row_kind": "choice"
     },
     {
       "id": "theme:settings:wallpaper",
@@ -1501,7 +1501,7 @@
         "clock"
       ],
       "choice": true,
-      "row_kind": "goes"
+      "row_kind": "choice"
     },
     {
       "id": "theme:settings:type",
@@ -1549,7 +1549,7 @@
         "none"
       ],
       "children": "spark-shell://theme/rows/yours",
-      "row_kind": "goes"
+      "row_kind": "choice"
     }
   ],
   "short": [

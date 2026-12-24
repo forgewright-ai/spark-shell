@@ -66,7 +66,7 @@ fn page_of(at: &str) -> Value {
     json!({"title": "T24i-30", "state": "1920x1080 60 Hz", "rows": [
         {"id": "s:on", "text": "in use", "switch": {"on": true, "turn_on": {"name": "display_on", "arguments": a}, "turn_off": {"name": "display_off", "arguments": a}}},
         {"id": "s:main", "text": "main screen", "columns": ["this one"], "muted": true},
-        {"id": "s:mode", "text": "resolution", "sign": "opens", "columns": ["1920x1080 60 Hz"], "children": format!("{}/modes", uri(name)), "choice": true},
+        {"id": "s:mode", "text": "resolution", "sign": "opens", "columns": ["1920x1080 60 Hz"], "children": format!("{}/modes", uri(name)), "choice": true, "row_kind": "choice"},
         {"id": "s:scale", "text": "scale", "step": {"values": values(&["75%", "100%", "125%", "150%", "200%"]), "at": 1, "set": {"name": "display_scale", "arguments": a}, "key": "scale", "words": ["smaller", "larger"]}},
         {"id": "s:turn", "text": "orientation", "step": {"values": values(&["upright", "right", "upside down", "left"]), "at": 0, "set": {"name": "display_transform", "arguments": a}, "key": "transform", "words": ["back", "next"], "kind": "pick"}},
         {"id": "s:beside", "text": "beside MB16FC", "step": {"values": values(&["left", "right", "above", "below"]), "at": 1, "set": {"name": "display_place", "arguments": a}, "key": "side", "words": ["back", "next"], "kind": "pick"}}

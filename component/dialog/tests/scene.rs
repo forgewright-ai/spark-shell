@@ -848,7 +848,7 @@ fn every_theme_list_is_a_page() {
         "spark-shell://theme/rows/colors",
         json!({"title": "Colors", "rows": [
             {"id": "theme:colors:from", "text": "another theme's colors", "sign": "opens", "children": "spark-shell://theme/rows/colors/from"},
-            {"id": "theme:colors:pair", "text": "other variant", "sign": "opens", "choice": true, "columns": ["Catppuccin Latte"], "children": "spark-shell://theme/rows/colors/pair"},
+            {"id": "theme:colors:pair", "text": "other variant", "sign": "opens", "choice": true, "row_kind": "choice", "columns": ["Catppuccin Latte"], "children": "spark-shell://theme/rows/colors/pair"},
             color("BG", "#1c2526"), color("FG", "#e2d6c8"), color("ACCENT", "#d08a52"), color("MUTED", "#8197a0"),
             color("ANSI_0", "#2a3638"), color("ANSI_8", "#64777a")
         ]}),
