@@ -1161,11 +1161,12 @@ _lg=$(SPARK_LANG=es sh "$SH" panel clock --list 2>&1 | grep -c 'reloj de 12 hora
 _nla=$(SPARK_LANG=es sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null; lang_init 2>/dev/null; notify_look 2>/dev/null' sh "$REPO" | grep '^all=')
 [ "$_nla" = 'all=descartar todas' ] && ok "language: the notifications' look hands the drawer dismiss all in Spanish" || bad "notify look all" "$_nla"
 # the pad's words (the pad has no catalog): the shell hands them over in the person's language, the counts as the
-# catalog's two forms, so a pad in Spanish says "pad, 3 ventanas" and home is inicio (the owner, 2026-12-13)
-_pw() { SPARK_LANG=$1 sh -c 'REPO=$2; for m in "$2"/src/*.sh; do . "$m"; done 2>/dev/null; lang_init 2>/dev/null; WINPAD_WORD_PAD=$(tl pad) WINPAD_WORD_HOME=$(tl home); winpad_count_words; printf "%s|%s|%s|%s" "$WINPAD_WORD_PAD" "$WINPAD_WORD_WINDOW" "$WINPAD_WORD_WINDOWS" "$WINPAD_WORD_HOME"' sh "$1" "$REPO"; }
+# catalog's two forms, so a header in Spanish says "3 ventanas" and home is inicio (the owner, 2026-12-13); the word
+# pad is no longer handed over: the header says the count alone (bar words row 114)
+_pw() { SPARK_LANG=$1 sh -c 'REPO=$2; for m in "$2"/src/*.sh; do . "$m"; done 2>/dev/null; lang_init 2>/dev/null; WINPAD_WORD_HOME=$(tl home); winpad_count_words; printf "%s|%s|%s|%s" "${WINPAD_WORD_PAD-none}" "$WINPAD_WORD_WINDOW" "$WINPAD_WORD_WINDOWS" "$WINPAD_WORD_HOME"' sh "$1" "$REPO"; }
 _pwe=$(_pw en); _pws=$(_pw es)
-[ "$_pwe" = 'pad|%s window|%s windows|home' ] && case $_pws in 'pad|%s ventana|%s ventanas|'*) [ "${_pws##*|}" != home ] ;; *) false ;; esac \
-    && ok "language: the pad's words handed over, English as they were and Spanish from the catalog (its two counts as formats, home its own word)" || bad "pad words" "$_pwe | $_pws"
+[ "$_pwe" = 'none|%s window|%s windows|home' ] && case $_pws in 'none|%s ventana|%s ventanas|'*) [ "${_pws##*|}" != home ] ;; *) false ;; esac \
+    && ok "language: the pad's words handed over with no word pad, English as they were and Spanish from the catalog (its two counts as formats, home its own word)" || bad "pad words" "$_pwe | $_pws"
 # a language chosen while the pad runs: the pad is started again, so it says its words in the new one (red on #261)
 _pwa=$(sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null; MODE=yes; TMP=$(mktemp -d); config_load 2>/dev/null; lang_init 2>/dev/null
     winpad_again() { echo pad-again; }; bar_redraw() { :; }; lang_setting use es; lang_setting use en; rm -rf "$TMP"' sh "$REPO" 2>&1)
@@ -5358,7 +5359,7 @@ padsign=$(printf '\342\212\237')
 # is a pad at an edge
 _pf0=$(_pdf); cp "$HOME/.config/spark-shell/config" "$H/cfg.hide"; printf 'BAR_HIDE=pad\n' >> "$HOME/.config/spark-shell/config"
 _pfh=$(_pdf); cp "$H/cfg.hide" "$HOME/.config/spark-shell/config"; printf 'WINPAD_PLACE=bottom center\n' >> "$HOME/.config/spark-shell/config"
-[ "$_pf0" = "room|pad|||2|false|ok|-|false|false|the pad on the bar, 2 windows|false" ] && ok "spark's bar, the pad on the bar (v0.149): in sight there it says itself, the line has no pad module, only the room it keeps (v0.166)" || bad "facts pad on the bar" "$_pf0"
+[ "$_pf0" = "room|pad|||2|false|ok|-|false|false|2 minimized windows on the bar|false" ] && ok "spark's bar, the pad on the bar (v0.149): in sight there it says itself, the line has no pad module, only the room it keeps (v0.166), its label 2 minimized windows on the bar (bar words row 113)" || bad "facts pad on the bar" "$_pf0"
 # the module hidden (BAR_HIDE=pad) hides the module, never the windows on the bar: the room is no module, and stays
 [ "$_pfh" = "$_pf0" ] && ok "spark's bar, the pad on the bar with its module hidden (BAR_HIDE=pad): the bar keeps the room for the windows' icons" || bad "facts pad room hidden" "$_pfh | $_pf0"
 line=$(_pdl); _pf1=$(_pdf)
@@ -5370,8 +5371,8 @@ line=$(_pdl); _pf2=$(_pdf)
 sed -i.bak 's/^WINPAD_PLACE=bottom center$/WINPAD_PLACE=bar/' "$HOME/.config/spark-shell/config"; _pf3=$(_pdf); mv "$HOME/.config/spark-shell/config.bak" "$HOME/.config/spark-shell/config"
 [ "$(printf '%s' "$line" | jq -r '.[0].full_text')" = "<span foreground='#ff5555'>$padsign</span> 2" ] && ok "bar: the pad's sign in the accent while the pad is hidden (v0.133)" || bad "bar pad hidden" "$line"
 [ "$_pf3" = "$_pf2" ] && ok "spark's bar, a pad on the bar that is hidden (v0.149): the line has its module again, off, to bring it back" || bad "facts pad hidden on the bar" "$_pf3 | $_pf2"
-[ "$_pf1" = "pad|now|$padsign|2|2|false|ok|-|false|false|pad, 2 windows|true" ] && [ "$_pf2" = "pad|now|$padsign|2|2|false|off|-|false|false|pad hidden, 2 windows|true" ] \
-    && ok "spark's bar, the pad (v0.148): the first module while windows wait on it, its sign and how many in two cells; ok while the pad is in sight, off while it is hidden; a click toggles it in place" || bad "facts pad" "$_pf1 | $_pf2"
+[ "$_pf1" = "pad|now|$padsign|2|2|false|ok|-|false|false|2 minimized windows|true" ] && [ "$_pf2" = "pad|now|$padsign|2|2|false|off|-|false|false|2 minimized windows, hidden|true" ] \
+    && ok "spark's bar, the pad (v0.148): the first module while windows wait on it, its sign and how many in two cells; ok while the pad is in sight, off while it is hidden, its label 2 minimized windows (, hidden) (bar words rows 111 and 112); a click toggles it in place" || bad "facts pad" "$_pf1 | $_pf2"
 padr toggle; pad_sig usr2 2
 [ "$rc" = 0 ] && [ "$out" = 'the pad is back in sight' ] && pad_hidden_is 0 && ok "desktop pad toggle: a hidden pad comes back in sight (v0.133)" || bad "pad toggle show" "rc=$rc $out"
 pad_down
@@ -6871,10 +6872,10 @@ else
     # the words set (#160): the kind words where the signs were, in the colors the signs take (the accent for what is on and
     # connected), the gauges as they were, the battery its word and its number
     printf 'BAR_GLYPHS=words\n' >> "$HOME/.config/spark-shell/config"; line=$(sh "$SH" bar status --once)
-    [ "$(t lan)" = "<span foreground='#ff5555'>lan</span>" ] && [ "$(t bt)" = "<span foreground='#ff5555'>bt</span>" ] && [ "$(t wifi name)" = "<span foreground='#ff5555'>wifi</span>" ] \
-        && [ "$(t out name)" = "<span foreground='#ff5555'>out</span>" ] && [ "$(t mic name)" = "<span foreground='#ff5555'>mic</span>" ] && [ -n "$(t out gauge)" ] && [ -n "$(t wifi gauge)" ] \
+    [ "$(t lan)" = "<span foreground='#ff5555'>wired</span>" ] && [ "$(t bt)" = "<span foreground='#ff5555'>bt</span>" ] && [ "$(t wifi name)" = "<span foreground='#ff5555'>wi-fi</span>" ] \
+        && [ "$(t out name)" = "<span foreground='#ff5555'>vol</span>" ] && [ "$(t mic name)" = "<span foreground='#ff5555'>mic</span>" ] && [ -n "$(t out gauge)" ] && [ -n "$(t wifi gauge)" ] \
         && [ "$(t bat)" = "<span foreground='#555555'>bat</span> <span foreground='#aaaaaa'>80</span>" ] \
-        && ok "bar in words (#160): lan, bt, wifi, out and mic as words, each in the accent while on and connected; the gauges as before; the battery its word and number" || bad "bar words" "$line"
+        && ok "bar in words (#160, bar words rows 95 to 100): wired, bt, wi-fi, vol and mic as words, each in the accent while on and connected; the gauges as before; the battery its word and number" || bad "bar words" "$line"
     sed -i.bak '/^BAR_GLYPHS=/d' "$HOME/.config/spark-shell/config"; rm -f "$HOME/.config/spark-shell/config.bak"
     # present-only: a machine with none of it shows the clock alone, and no divider
     mv "$S" "$S.full"; mv "$P" "$P.full"; mkdir -p "$S" "$P"
@@ -7024,19 +7025,19 @@ else
         && ok "facts, the clock: the time alone in five cells, bold, the one bold module, no sign and no date; sway's bar keeps the date in its block" || bad "facts clock" "$(frow clock) | $line"
     # the words set: the sign is the word, the same in every state; the state says the rest. Muted, recording, the wire down
     line=$l3
-    [ "$(frow lan)" = 'lan|network|lan||0|false|wrong|-|false|false|lan not connected' ] && [ "$(frow bt)" = 'bt|network|bt||0|false|ok|-|false|false|bluetooth MAJOR V connected' ] \
-        && [ "$(frow wifi)" = 'wifi|network|wifi||0|false|ok|70|false|false|wifi 70%' ] && [ "$(frow out)" = 'out|sound|out||0|false|off|40|true|true|output muted' ] \
+    [ "$(frow lan)" = 'lan|network|wired||0|false|wrong|-|false|false|lan not connected' ] && [ "$(frow bt)" = 'bt|network|bt||0|false|ok|-|false|false|bluetooth MAJOR V connected' ] \
+        && [ "$(frow wifi)" = 'wifi|network|wi-fi||0|false|ok|70|false|false|wifi 70%' ] && [ "$(frow out)" = 'out|sound|vol||0|false|off|40|true|true|output muted' ] \
         && [ "$(frow mic)" = 'mic|sound|mic||0|false|records|50|true|false|microphone 50%, recording' ] && [ "$(frow bat)" = 'bat|time|bat|80%|5|false|ok|-|false|false|battery 80%' ] && [ "$(fics)" = 'lan= bt= wifi= mic= out= bat= clock=' ] \
-        && ok "facts in words: lan, bt, wifi, out, mic and bat are their words and none has an icon, in every state; the wire down is wrong; out muted is off, since no word is hollow, and keeps its level; the mic recording is records" || bad "facts words" "$line"
+        && ok "facts in words (bar words rows 95 to 100): wired, bt, wi-fi, vol, mic and bat are their words and none has an icon, in every state; the wire down is wrong; out muted is off, since no word is hollow, and keeps its level; the mic recording is records" || bad "facts words" "$line"
     # the states, in signs. Muted: the hollow sign, the level remembered; in words, where no word is hollow, muted is
     # sent as off, so the tone says it. A wire down: wrong. Recording: the dot, records
     touch "$H/muted" "$H/cmuted"; echo 0 > "$S/class/net/eth0/carrier"; line=$(sb)
     cp "$cfg" "$H/config.keep"; printf 'BAR_GLYPHS=words\n' >> "$cfg"; _fw=$(sb | jq -r '[.[1:][] | select(.name == "out" or .name == "mic") | [.name, .sign, .state, .level, .set] | map(tostring) | join("|")] | join(" ")' || echo unread); mv "$H/config.keep" "$cfg"
     rm -f "$H/muted" "$H/cmuted"; echo 1 > "$S/class/net/eth0/carrier"
     [ "$(frow out)" = "out|sound|$g_out_off||0|false|muted|40|true|true|output muted" ] && [ "$(frow mic)" = "mic|sound|$g_mic_off||0|false|muted|50|true|false|microphone muted" ] \
-        && [ "$(frow lan)" = "lan|network|$g_lan||0|false|wrong|-|false|false|lan not connected" ] && [ -z "$(fbad "$line")" ] && [ "$_fw" = 'mic|mic|off|50|true out|out|off|40|true' ] \
+        && [ "$(frow lan)" = "lan|network|$g_lan||0|false|wrong|-|false|false|lan not connected" ] && [ -z "$(fbad "$line")" ] && [ "$_fw" = 'mic|mic|off|50|true out|vol|off|40|true' ] \
         && [ "$(fics)" = 'lan=lan bt=bt wifi=wifi mic=mic-muted out=out-muted bat=battery-full clock=' ] \
-        && ok "facts, muted: out and mic wear their hollow signs and their hollow icons in state muted, each with the level it keeps, and can still be set; in words both are off, their words and levels as they were; the wire down is the same sign in state wrong" || bad "facts muted" "$line | $_fw"
+        && ok "facts, muted: out and mic wear their hollow signs and their hollow icons in state muted, each with the level it keeps, and can still be set; in words both are off, their words (mic, vol) and levels as they were; the wire down is the same sign in state wrong" || bad "facts muted" "$line | $_fw"
     echo 'state: RUNNING' > "$P/asound/card0/pcm0c/sub0/status"; touch "$H/cmuted"; line=$(sb); echo closed > "$P/asound/card0/pcm0c/sub0/status"; rm -f "$H/cmuted"
     [ "$(frow mic)" = "mic|sound|$g_rec||0|false|records|50|true|false|microphone muted, recording" ] && [ "$(frow out)" = "out|sound|$g_out||0|false|ok|40|true|true|output 40%" ] \
         && [ "$(printf '%s' "$line" | jq -r '.[1:][] | select(.name == "mic") | .icon')" = mic ] \
@@ -14190,7 +14191,7 @@ if [ "$(uname -s)" != Darwin ]; then
     # size a value left and right change, auto first with its own size, then every size, one list whatever is in use
     # (v0.166); the tray a switch, off
     mcp bar "$(rq 1 resources/read '{"uri":"spark-shell://bar/rows"}')"; ans 1 | jq -r '.result.contents[0].text' > "$H/brows.json"
-    jq -e '(.rows[0] | .id == "bar:row:place" and .text == "place" and .group == "place" and .tool == null and .step.kind == "pick" and .step.at == 0
+    jq -e '(.rows[0] | .id == "bar:row:place" and .text == "place" and .group == "place" and .tool == null and .step.kind == "pick" and .step.at == 0 and .step.key == "place" and .step.set == null
             and ([.step.values[] | [.shown, .sent, .tool.name]] == [["top", "top", "bar_top"], ["bottom", "bottom", "bar_bottom"], ["left", "left", "bar_left"], ["right", "right", "bar_right"], ["hidden", "off", "bar_off"]]))
         and ([.rows[] | select(.group == "place")] | length == 1) and .short[0] == "bar:row:place"
         and (.rows[] | select(.id == "bar:row:size") | .text == "size" and .group == null and (.step.values | length) == 36 and .step.at == 0 and .step.values[0].sent == "auto" and (.step.values[0].shown | test("^auto [0-9]+$"))
@@ -14204,7 +14205,19 @@ if [ "$(uname -s)" != Darwin ]; then
         and (.rows[] | select(.id == "bar:row:workspaces") | (.step.values | length) == 10 and .step.at == 4 and .step.values[4].sent == "5"
             and .step.set == {name: "bar_workspaces", arguments: {}} and .step.key == "count")
         and (.rows[] | select(.id == "bar:row:tray") | .switch == {on: false, turn_on: {name: "bar_tray", arguments: {state: "on"}}, turn_off: {name: "bar_tray", arguments: {state: "off"}}})' "$H/brows.json" >/dev/null \
-        && ok "provide bar rows (B): the place one pick at the top, each place its own tool; under no heading the size a step, auto first with its own size, then 6 to 40; the workspaces 1 to 10, at 5; show, names (theme set words above), the theme's its third step; the tray a switch, off; motion on; the six rows of minimized windows, its place on the bar, so its sizes and band muted, each keeping its control, the reason its sentence; no group named appearance" || bad "bar section rows" "$(cut -c1-600 "$H/brows.json")"
+        && ok "provide bar rows (B): the place one pick at the top, each place its own tool, its key place (no argument, the context of its words); under no heading the size a step, auto first with its own size, then 6 to 40; the workspaces 1 to 10, at 5; show, names (theme set words above), the theme's its third step; the tray a switch, off; motion on; the six rows of minimized windows, its place on the bar, so its sizes and band muted, each keeping its control, the reason its sentence; no group named appearance" || bad "bar section rows" "$(cut -c1-600 "$H/brows.json")"
+    # the page's words (bar words rows 5 to 46): each row's sentence the approved one, or none where the row and its
+    # values say it; the minimized windows' band is their header
+    jq -e '(.rows[] | select(.id == "bar:row:place") | .line == "hidden: Super+Space still opens home")
+        and (.rows[] | select(.id == "bar:row:size") | .line == "auto: the text size, larger on a tall screen")
+        and (.rows[] | select(.id == "bar:row:workspaces") | has("line") | not)
+        and (.rows[] | select(.id == "bar:row:tray") | .line == "icons apps put on the bar, such as chat")
+        and (.rows[] | select(.id == "bar:row:motion") | .line == "numbers roll and long text scrolls")
+        and (.rows[] | select(.id == "bar:row:pad-place") | .line == "a drag on their grip sets this too")
+        and (.rows[] | select(.id == "bar:row:pad-band") | .text == "header")
+        and ([.rows[] | select(.text == "band")] | length == 0)' "$H/brows.json" >/dev/null \
+        && ok "provide bar rows, the approved words: place, size, tray, motion and the minimized windows' place say their new sentences, workspaces none; the band row is named header" \
+        || bad "bar page words" "$(jq -c '[.rows[] | {id, text, line}]' "$H/brows.json" | cut -c1-900)"
     # a muted row takes no call (the security review of the home controls): with the minimized windows on the bar their
     # band and sizes are refused as not in the list, the config as it was; their place, live, still moves them
     _mw=$(jq -c '.rows[] | select(.id == "bar:row:pad-width") | .step as $s | $s.set | .arguments[$s.key] = ($s.values | map(select(.sent != $s.values[$s.at].sent))[0].sent)' "$H/brows.json")
@@ -14261,15 +14274,15 @@ if [ "$(uname -s)" != Darwin ]; then
         | ($n | index("lan")) < ($n | index("mic")) and ($n | index("mic")) + 1 == ($n | index("out")) and ($n | index("out")) < ($n | index("clock")) and ($n | length) >= 6
         and ([.rows[].id] | index("bar:row:tray")) < ([.rows[].id] | index($m[0].id))
         and ($m | all(.tool == null and .step.key == "to" and .step.words == ["back", "next"] and .step.kind == "pick" and .row_kind == "choice"))
-        and (.rows[] | select(.id == "bar:row:module-pad") | .muted == true and .step != null and .line == "minimized windows are on the bar" and .place != null)
+        and (.rows[] | select(.id == "bar:row:module-pad") | .text == "minimized count" and .muted == true and .step != null and .line == "minimized windows are on the bar" and .place != null)
         and ([.rows[] | .step.values[]?.shown] | all(length <= 12))   # the dialog drops a step with a longer word (v0.176.1: the rows of levels drew none)
-        and ($m[] | select(.step.set.arguments.name == "out") | .text == "volume" and .group == "sound" and .id == "bar:row:module-out" and ([.step.values[] | .sent] == ["hidden", "shown", "pinned", "gauge"]) and .step.values[3].shown == "gauge" and .step.at == 3
+        and ($m[] | select(.step.set.arguments.name == "out") | .text == "volume" and .group == "sound" and .id == "bar:row:module-out" and ([.step.values[] | .sent] == ["hidden", "shown", "pinned", "gauge"]) and ([.step.values[] | .shown] == ["hidden", "shown", "number", "gauge"]) and .step.at == 3
             and .place == {up: {name: "bar_move", arguments: {name: "out", to: "left"}}, down: {name: "bar_move", arguments: {name: "out", to: "right"}}})
         and ($m[] | select(.step.set.arguments.name == "mic") | .step.at == 1 and (.step.values | length) == 4)
         and ($m[] | select(.step.set.arguments.name == "lan") | .group == "network" and ([.step.values[] | .sent] == ["hidden", "shown"]) and .step.at == 1 and .place != null)
-        and ($m[] | select(.step.set.arguments.name == "clock") | .text == "time" and .group == "keyboard, battery, time and notifications" and (.step.values | length) == 2 and (has("place") | not))
-        and (.rows[-1] | .text == "reset the bar" and .group == null and .tool == {name: "bar_move", arguments: {name: "default"}})' "$H/brows.json" >/dev/null \
-        && ok "provide bar rows, the modules (v0.171): after the section's own rows, each module this machine has under its group, in the bar's order; its value a pick left and right change, four values for a level and two for another; its two moves, and none for the time; the minimized windows muted while they are on the bar; the last row the shipped order" || bad "bar module rows" "$(jq -c '[.rows[] | select(.step.set.name == "bar_module" or .tool.name == "bar_move")]' "$H/brows.json" 2>&1 | cut -c1-900)"
+        and ($m[] | select(.step.set.arguments.name == "clock") | .text == "time" and .group == "keyboard, battery, time, notifications" and (.step.values | length) == 2 and (has("place") | not))
+        and (.rows[-1] | .text == "reset bar order" and .group == null and .tool == {name: "bar_move", arguments: {name: "default"}} and (has("line") | not))' "$H/brows.json" >/dev/null \
+        && ok "provide bar rows, the modules (v0.171): after the section's own rows, each module this machine has under its group, in the bar's order; its value a pick left and right change, four values for a level and two for another; its two moves, and none for the time; the minimized windows muted while they are on the bar, named minimized count; pinned shown as number (bar words rows 49 and 76); the heading keyboard, battery, time, notifications; the last row reset bar order, with no sentence (rows 67, 81, 82)" || bad "bar module rows" "$(jq -c '[.rows[] | select(.step.set.name == "bar_module" or .tool.name == "bar_move")]' "$H/brows.json" 2>&1 | cut -c1-900)"
     jq -e '([.rows[] | select(.step.set.name == "bar_module")]) as $m
         | ($m[] | select(.step.set.arguments.name == "out") | .more[1:] == [(.place.up + {said: "move earlier"}), (.place.down + {said: "move later"})] and .more[0:1] == [{name: "bar_settings", arguments: {name: "out", page: "sound"}, said: "its settings"}])
         and ($m[] | select(.step.set.arguments.name == "clock") | .more == [{name: "bar_settings", arguments: {name: "clock", page: "clock"}, said: "its settings"}])

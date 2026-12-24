@@ -760,7 +760,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                    elif $s == "bar" and .id == "bar:row:tray" then .switch = {on: ($tray == "yes"), turn_on: {name: "bar_tray", arguments: {state: "on"}}, turn_off: {name: "bar_tray", arguments: {state: "off"}}} | .row_kind = "switch"
                    elif $s == "bar" and $barmods[.id] != null then   # a module: how much of it the bar shows, a value; where it stands, a move (v0.171)
                      $barmods[.id] as $m | (if $m.level then ["hidden", "shown", "pinned", "gauge"] else ["hidden", "shown"] end) as $v
-                     | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($m.value)) // 1), set: {name: "bar_module", arguments: {name: $m.name}}, key: "to", words: ["back", "next"], kind: "pick"} | .row_kind = "choice"   # a pick, two values or four (B)
+                     | .step = {values: [$v[] | {shown: (if . == "pinned" then "number" else . end), sent: .}], at: (($v | index($m.value)) // 1), set: {name: "bar_module", arguments: {name: $m.name}}, key: "to", words: ["back", "next"], kind: "pick"} | .row_kind = "choice"   # a pick, two values or four (B); pinned is shown as number, the number alone
                      | (if $m.movable then .place = {up: {name: "bar_move", arguments: {name: $m.name, to: "left"}}, down: {name: "bar_move", arguments: {name: $m.name, to: "right"}}} else . end)
                      | (if $m.page != "" then .more = ((.more // []) + [{name: "bar_settings", arguments: {name: $m.name, page: $m.page}, said: "its settings"}]) else . end)   # its own settings, a page of home (#a5-bar-module-row)
                      | (if $m.movable then .more = ((.more // []) + [(.place.up + {said: "move earlier"}), (.place.down + {said: "move later"})]) else . end)
@@ -891,12 +891,14 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
               elif $s == "language" then one_pick("language:row:language"; "language"; (.tool.name // "") == "language_use")
               else . end
             # the place of the bar: one pick named by its group, each place a value with its own tool (bar_top, bar_off),
-            # the one in use at the stop of the page; the panel keeps a line a place, which the model reads (B, 2026-12-23)
+            # the one in use at the stop of the page; the panel keeps a line a place, which the model reads (B, 2026-12-23).
+            # Its values go in English under the key place, which names no argument: the dialog says them in the language
+            # with place as their context, so hidden can agree with the bar, apart from the hidden of a module (under to)
             | (if $s == "bar" and any(.rows[]; .group == "place") then
                 [.rows[] | select(.group == "place")] as $p
                 | .rows |= ([{id: "bar:row:place", sign: "blank", text: "place", tool: null, more: [], columns: [], children: null, group: "place", row_kind: "choice",
-                              step: {values: [$p[] | (if .text == "hidden" then "off" else .text end) as $to | {shown: (.text | tr), sent: $to, tool: {name: ("bar_" + $to), arguments: {}}}],
-                                     at: ($p | map(.sign == "check") | index(true) // 0), kind: "pick"}}]
+                              step: {values: [$p[] | (if .text == "hidden" then "off" else .text end) as $to | {shown: .text, sent: $to, tool: {name: ("bar_" + $to), arguments: {}}}],
+                                     at: ($p | map(.sign == "check") | index(true) // 0), key: "place", kind: "pick"}}]
                     + map(select(.group != "place")))
                 | [$p[].id] as $ids | .short |= reduce (.[] | . as $i | if ($ids | index([$i])) then "bar:row:place" else $i end) as $x ([]; if index([$x]) then . else . + [$x] end)
               else . end)

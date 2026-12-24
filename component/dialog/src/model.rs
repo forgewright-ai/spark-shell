@@ -417,10 +417,12 @@ fn step(v: Option<&Value>) -> Option<Step> {
     let set = v.get("set").and_then(call);
     let key = v.get("key").and_then(Value::as_str).unwrap_or("").to_string();
     // a step's own tool takes the value under its key; else every value has a tool of its own, but the one in use may
-    // have none (a sound device in use, rule B 7)
+    // have none (a sound device in use, rule B 7), and a key there names no argument, only its values' context (the
+    // bar's place: its hidden is not a module's)
+    let key_ok = key.bytes().all(|b| b.is_ascii_lowercase() || b == b'_');
     let set_ok = match &set {
-        Some(_) => !key.is_empty() && key.bytes().all(|b| b.is_ascii_lowercase() || b == b'_'),
-        None => key.is_empty() && values.iter().enumerate().all(|(k, v)| v.tool.is_some() || k == at),
+        Some(_) => !key.is_empty() && key_ok,
+        None => key_ok && values.iter().enumerate().all(|(k, v)| v.tool.is_some() || k == at),
     };
     let ok = !values.is_empty()
         && values.len() <= 64

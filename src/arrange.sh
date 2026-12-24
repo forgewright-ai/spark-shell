@@ -15,13 +15,13 @@ network|network
 screen|screen
 sound|sound
 power|vitals
-time|keyboard, battery, time and notifications'
+time|keyboard, battery, time, notifications'
 # a module a row, in the shipped order, its group's rows together:
 #   its name | its group | level, where it has one | toggle, where a click changes it in place and opens nothing
 #   | here: 0 where this machine has it | says: its fact, added to the line | click: what a click on it does
 #   | its plain name | what it shows | page: the page of home that holds its own settings, - for none (#a5-bar-module-row)
 # A later module is one row here, those three functions (src/bar.sh) and its icon. A name is never built from the config
-BAR_TABLE='pad|now|-|toggle|bar_here_always|bar_fact_pad|bar_click_pad|windows on the pad|the windows that wait on the pad|-
+BAR_TABLE='pad|now|-|toggle|bar_here_always|bar_fact_pad|bar_click_pad|minimized count|the windows that wait on the pad|-
 due|now|-|-|bar_here_always|bar_fact_due|bar_click_due|reminder due|a reminder that is due|reminders
 media|now|-|toggle|bar_here_media|bar_fact_media|bar_click_media|now playing|now playing: a click plays or pauses it, the wheel skips|media
 lan|network|-|-|bar_here_lan|bar_fact_lan|bar_click_open|wired network|the wired network|lan

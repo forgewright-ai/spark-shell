@@ -315,7 +315,7 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 3	how fast a held key repeats.
 3	how fast the pointer moves.
 4	how full the disk that holds your home folder is; pinned, its number, with a gauge or none
-3,4,7	how large the words and signs on the bar are; auto follows the text.
+3,4	how large the words and signs on the bar are; auto follows the text.
 3	how large the words are in terminals and home.
 3	how large the words in home are.
 3	how long a key is held before it repeats.
@@ -648,7 +648,7 @@ A	loading…
 4	the applied native IP settings changed; reapply leaves them alone
 4	the audio configuration changed; those changes are preserved
 4	the audio target changed during apply; the result is unconfirmed
-3,7	the bar as it came: its order, its hidden modules, its pins and its gauges.
+3	the bar as it came: its order, its hidden modules, its pins and its gauges.
 6	the bar takes no keys here: spark-bar is not running (spark-shell on desktop)
 4	the brightness of the screen the bar is on; pinned, a number sets it, with a gauge or none
 3,7	the button that clicks: left, or right for the left hand.
@@ -683,7 +683,7 @@ A	loading…
 4	the firewall policy changed; refresh and select it again
 4	the firewall result could not be durably verified; retain its recovery receipt
 4	the firewall session ended; refresh its native state before retrying
-3,7	the icons other apps put on the bar, such as a chat app.
+3	the icons other apps put on the bar, such as a chat app.
 4	the interrupted firewall change has concurrent native edits; preserve its recovery record
 4	the iwd profile changed since the join; it was preserved
 10	the jobs folder is not ours
@@ -780,7 +780,7 @@ A	loading…
 3	the page follows your finger, as on a phone.
 3	the page follows your fingers, as on a phone.
 4	the pending firewall journal changed; preserve the newer record
-3,7	the places on the bar as icons, as names, or as the theme draws them.
+3	the places on the bar as icons, as names, or as the theme draws them.
 4	the prepared VPN files changed; prepare the import again
 4	the previous Wi-Fi network is unavailable; reconnect it from the networks
 4	the previous native Wi-Fi identity changed; recovery preserved it

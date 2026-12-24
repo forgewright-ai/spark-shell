@@ -502,14 +502,14 @@ panel_rows_bar() {   # the place, a check; then the size, the workspaces, the te
     printf -- '-\tsize\tshow\t||||size\n-\tworkspaces\tshow\t||||workspaces\n'
     [ "$OS" = Darwin ] || [ "$DESKTOP" != sway ] || printf -- '-\tshow\tshow\t||||show\n'   # icons or names, the same row on three pages (#a5-cascade; text labels before)
     printf -- '-\tsystem tray\tshow\t||||tray\n-\tmotion\tshow\t||||motion\n'   # switches: the apps' icons at the bar's end; a number flowing to its new level
-    case $BAR_POSITION:$BAR_TRAY in left:yes|right:yes) sparkbar_integrated_ready || printf -- '-\t%s %s\tshow\t||||tray-edge\n' "$(tl 'system tray')" "$(tl "$(bar_horizontal)")" ;; esac   # where the tray stands with the bar at a side, a fact under motion
-    # the pad, where minimized windows wait (v0.193), under that name (B): its place and size, as a drag sets them, its view and its band
-    [ "$OS" = Darwin ] || printf -- '-\tplace\tshow\tminimized windows||||pad-place\n-\twidth\tshow\tminimized windows||||pad-width\n-\twidth at a side\tshow\tminimized windows||||pad-side\n-\theight\tshow\tminimized windows||||pad-height\n-\tshow\tshow\tminimized windows||||pad-show\n-\tband\tshow\tminimized windows||||pad-band\n'
+    case $BAR_POSITION:$BAR_TRAY in left:yes|right:yes) sparkbar_integrated_ready || printf -- '-\t%s\tshow\t||||tray-edge\n' "$(tl 'the tray stays on the %s edge' "$(tl "$(bar_horizontal)")")" ;; esac   # where the tray stands with the bar at a side, a fact under motion
+    # the pad, where minimized windows wait (v0.193), under that name (B): its place and size, as a drag sets them, its view and its header
+    [ "$OS" = Darwin ] || printf -- '-\tplace\tshow\tminimized windows||||pad-place\n-\twidth\tshow\tminimized windows||||pad-width\n-\twidth at a side\tshow\tminimized windows||||pad-side\n-\theight\tshow\tminimized windows||||pad-height\n-\tshow\tshow\tminimized windows||||pad-show\n-\theader\tshow\tminimized windows||||pad-band\n'
     # the status's modules this machine has, a group's under its words, in the bar's order (v0.171): left and right
     # change how much of one the bar shows, Ctrl+Up and Ctrl+Down move it. Where sway's bar draws, it shows every one
     if [ -z "$(sparkbar_no_pins pin)" ]; then
         arrange_rows | while IFS="$TAB" read -r _brn _brt _brg _brr; do printf -- '-\t%s\tshow\t%s||||module-%s\n' "$_brt" "$_brg" "$_brn"; done   # a module's row by its name
-        printf -- '-\t%s\tmove default\n' "$(tl 'reset the bar')"   # the page's own action, its last row (#a6-home-redesign, line 132)
+        printf -- '-\t%s\tmove default\n' "$(tl 'reset bar order')"   # the page's own action, its last row (#a6-home-redesign, line 132)
     fi
 }
 panel_rows_home() {   # home's settings (v0.193): its apps, its search, and what the composer offers; talk opens its own page in the dialog

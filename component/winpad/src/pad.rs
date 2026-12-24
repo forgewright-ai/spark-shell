@@ -495,10 +495,9 @@ pub fn hit(l: &Layout, k: usize, m: &Metrics, x: f64, y: f64, dock: Option<Edge>
 }
 
 /// The words the pad shows, in the person's language: spark-shell hands them over when it starts the pad
-/// (WINPAD_WORD_PAD, _WINDOW, _WINDOWS and _HOME, from its catalog, as the bar takes its own), English where none.
+/// (WINPAD_WORD_WINDOW, _WINDOWS and _HOME, from its catalog, as the bar takes its own), English where none.
 /// The counts carry %s for the number.
 pub struct Words {
-    pub pad: String,
     pub window: String,
     pub windows: String,
     pub home: String,
@@ -515,7 +514,6 @@ pub fn words() -> &'static Words {
         };
         let count = |key: &str, en: &str| Some(word(key, en)).filter(|v| v.matches("%s").count() == 1).unwrap_or_else(|| en.into());
         Words {
-            pad: word("WINPAD_WORD_PAD", "pad"),
             window: count("WINPAD_WORD_WINDOW", "%s window"),
             windows: count("WINPAD_WORD_WINDOWS", "%s windows"),
             home: word("WINPAD_WORD_HOME", "home"),
@@ -529,16 +527,15 @@ pub fn count_words(n: usize) -> String {
     (if n == 1 { &w.window } else { &w.windows }).replacen("%s", &n.to_string(), 1)
 }
 
-/// The band's words: pad and how many windows wait, or the lit window's words (`item_line`); pad alone
-/// when there is no room.
+/// The header's words: how many windows wait, or the lit window's words (`item_line`); the number alone when there
+/// is no room. It never says pad (bar words row 114): the count is enough.
 pub fn band_words(w: i32, n: usize, lit: Option<&str>, m: &Metrics) -> String {
-    let pad = &words().pad;
     if !band_says(w, m) {
-        return pad.clone();
+        return n.to_string();
     }
     match lit {
-        Some(t) => format!("{pad} \u{b7} {t}"),
-        None => format!("{pad} \u{b7} {}", count_words(n)),
+        Some(t) => t.to_string(),
+        None => count_words(n),
     }
 }
 
@@ -1623,11 +1620,11 @@ mod tests {
     #[test]
     fn the_band_says_the_count_or_the_lit_window_and_a_label_says_it_elsewhere() {
         let m = m();
-        assert_eq!(band_words(684, 3, None, &m), "pad \u{b7} 3 windows");
-        assert_eq!(band_words(228, 1, None, &m), "pad \u{b7} 1 window");
+        assert_eq!(band_words(684, 3, None, &m), "3 windows");
+        assert_eq!(band_words(228, 1, None, &m), "1 window");
         let lit = item_line("org.mozilla.firefox", "Mozilla Firefox");
-        assert_eq!(band_words(684, 3, Some(&lit), &m), "pad \u{b7} firefox  mozilla firefox");
-        assert_eq!(band_words(140, 3, None, &m), "pad");
+        assert_eq!(band_words(684, 3, Some(&lit), &m), "firefox  mozilla firefox");
+        assert_eq!(band_words(140, 3, None, &m), "3");
         let row = layout(3, &want(View::Icons, false, 0, 0), ROOM, &m);
         assert!(labeled(&row, &m));
         let band = |view, n| {

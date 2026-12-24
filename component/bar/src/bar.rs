@@ -7198,4 +7198,87 @@ mod tests {
         let rolled: String = rolls(150, 149, &h, 1.0).iter().flatten().map(|r| r.glyph.as_str()).collect();
         assert_eq!(rolled, "2h29m");
     }
+
+    /// The bar in words (bar words rows 92 to 110): each sign its short word as spark-shell sends it in names view
+    /// (mini, remind, wired, wi-fi, vol, osk among them), on a bar 1200 px wide at the size auto, 12 px (a cell of 8,
+    /// the zero of a 12 px face), with five workspaces. As the page's drawing has it (the vitals and the on-screen
+    /// keyboard hidden, wi-fi a number, the volume a gauge) every module holds, a title giving way first; with every
+    /// module shown the title and the first modules leave, as a short bar's do. Either way no two parts overlap.
+    #[test]
+    fn a_bar_1200_wide_in_words_holds_the_short_words_apart() {
+        let m = |name: &str, group: &str, sign: &str, text: &str, cells: i32, more: &str| {
+            format!(
+                r#"{{"name":"{name}","group":"{group}","sign":"{sign}","icon":"","text":"{text}","cells":{cells},"bold":false,"state":"ok","set":false,"label":"{name}"{more}}}"#
+            )
+        };
+        let all = [
+            m("pad", "now", "mini", "3", 2, ""),
+            m("due", "now", "remind", "", 0, ""),
+            m("media", "now", "media", "a song", 16, ""),
+            m("lan", "network", "wired", "", 0, ""),
+            m("bt", "network", "bt", "", 0, ""),
+            m("wifi", "network", "wi-fi", "", 0, r#","level":70,"pinned":true"#),
+            m("light", "screen", "light", "", 0, r#","level":80"#),
+            m("mic", "sound", "mic", "", 0, r#","level":40"#),
+            m("out", "sound", "vol", "", 0, r#","level":55,"pinned":true,"gauge":true"#),
+            m("cpu", "power", "cpu", "", 0, r#","level":20"#),
+            m("memory", "power", "memory", "", 0, r#","level":40"#),
+            m("temp", "power", "temp", "", 0, r#","level":50"#),
+            m("disk", "power", "disk", "", 0, r#","level":60"#),
+            m("kb", "time", "kb", "us", 2, ""),
+            m("osk", "time", "osk", "", 0, ""),
+            m("bat", "time", "bat", "80%", 5, ""),
+            m("timer", "time", "timer", "4m", 2, ""),
+            m("clock", "time", "", "13:29", 5, r#","bold":true"#),
+            m("notifications", "time", "notes", "", 0, ""),
+        ];
+        let laid = |hidden: &[&str]| {
+            let line: Vec<&String> = all.iter().filter(|j| !hidden.iter().any(|h| j.contains(&format!(r#""name":"{h}""#)))).collect();
+            let modules = mods(&format!("[{}]", line.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(",")));
+            assert_eq!(modules.len(), all.len() - hidden.len(), "each module on the line");
+            let levels = levels_of(&modules);
+            let scene = Scene {
+                output: "A",
+                width: 1200,
+                edge: Edge::Top,
+                status: Status::Ok,
+                modules: &modules,
+                levels: &levels,
+                workspaces: &five(),
+                mode: None,
+                rest: "",
+                home_minimized: false,
+            };
+            let l = layout(&scene, &Prefs::default().with_workspaces("5"), &Metrics::for_text(12.0, 7.2));
+            for (i, a) in l.targets.iter().enumerate() {
+                assert!(a.rect.x >= 0 && a.rect.x + a.rect.w <= 1200, "{} inside the bar: {:?}", a.id, a.rect);
+                for b in &l.targets[i + 1..] {
+                    let apart = a.rect.x + a.rect.w <= b.rect.x || b.rect.x + b.rect.w <= a.rect.x;
+                    assert!(apart, "{} {:?} and {} {:?} overlap", a.id, a.rect, b.id, b.rect);
+                }
+            }
+            l
+        };
+        let drawn = laid(&["cpu", "memory", "temp", "disk", "osk"]);
+        // the title is the part that gives way first (ELASTIC); no module leaves
+        assert!(
+            drawn.dropped.iter().all(|d| d == "media.text"),
+            "the drawing's bar holds every module: {:?}",
+            drawn.dropped
+        );
+        for name in ["pad", "due", "lan", "wifi", "out", "clock", "notifications"] {
+            assert!(
+                drawn.targets.iter().any(|t| t.id.split(['.', ':']).next() == Some(name)),
+                "{name} has its place"
+            );
+        }
+        let every = laid(&[]);
+        // every module shown: the title, the numbers and gauges, then the first modules leave (today's words lost
+        // the pad alone; the longer remind takes the reminder too)
+        assert_eq!(
+            every.dropped,
+            ["media.text", "wifi.gauge", "out.gauge", "wifi.pct", "out.pct", "pad", "due"],
+            "every module shown: what leaves, in order"
+        );
+    }
 }

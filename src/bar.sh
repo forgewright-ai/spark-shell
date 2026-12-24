@@ -432,15 +432,15 @@ bar_here_notifications() { notify_up; }
 bar_fact_pad() {   # the windows that wait on the pad, and how many; off while the pad is hidden. While the pad is on the bar and in sight it says itself there, and spark's bar is told to keep its room (v0.166)
     _pdn=$(winpad_count); [ "${_pdn:-0}" -gt 0 ] 2>/dev/null || return 0
     if [ "$(bar_style WINPAD_PLACE bar)" = bar ] && ! winpad_hidden; then   # the place as the config has it now: a drag changes it while this loop runs
-        [ -z "${SPARK_BAR:-}" ] || bar_fact room '' '' "$_pdn" ok "$(tln "$_pdn" 'the pad on the bar, %s windows' 'the pad on the bar, %s windows')"   # drawn as nothing: its grip and one cell kept before the bar's own modules; its cells say the windows, for the room what plays leaves them
+        [ -z "${SPARK_BAR:-}" ] || bar_fact room '' '' "$_pdn" ok "$(tln "$_pdn" '%s minimized windows on the bar' '%s minimized windows on the bar')"   # drawn as nothing: its grip and one cell kept before the bar's own modules; its cells say the windows, for the room what plays leaves them
         return 0
     fi
-    bar_sign "$BAR_PAD" pad pad; _pdw=2; [ "${#_pdn}" -le 2 ] || _pdw=${#_pdn}
-    if winpad_hidden; then bar_fact pad "$_bg" "$_pdn" "$_pdw" off "$(tln "$_pdn" 'pad hidden, %s windows' 'pad hidden, %s windows')"
-    else bar_fact pad "$_bg" "$_pdn" "$_pdw" ok "$(tln "$_pdn" 'pad, %s windows' 'pad, %s windows')"; fi
+    bar_sign "$BAR_PAD" mini pad; _pdw=2; [ "${#_pdn}" -le 2 ] || _pdw=${#_pdn}
+    if winpad_hidden; then bar_fact pad "$_bg" "$_pdn" "$_pdw" off "$(tln "$_pdn" '%s minimized windows, hidden' '%s minimized windows, hidden')"
+    else bar_fact pad "$_bg" "$_pdn" "$_pdw" ok "$(tln "$_pdn" '%s minimized windows' '%s minimized windows')"; fi
 }
 bar_fact_lan() {   # the wire: wrong when it is down
-    bar_sign "$BAR_LAN" lan lan
+    bar_sign "$BAR_LAN" wired lan
     case $(bar_lan) in
         up*) bar_fact lan "$_bg" '' 0 ok "$(tl 'lan connected')" ;;
         down) bar_fact lan "$_bg" '' 0 wrong "$(tl 'lan not connected')" ;;
@@ -460,8 +460,8 @@ bar_wifi_sign() { _wfi=wifi; [ "$1" -ge 67 ] 2>/dev/null || _wfi=wifi-fair; [ "$
 bar_fact_wifi() {   # wifi: its signal a level the bar reads and cannot set, and its icon's bands lit by it; off, with no level, while it is not connected
     wifi=$(bar_wifi_pct)
     if [ -n "$wifi" ]; then
-        bar_wifi_sign "${wifi%% *}"; bar_sign "$BAR_WIFI" wifi "$_wfi"; bar_fact wifi "$_bg" '' 0 ok "$(tl 'wifi %s%%' "${wifi%% *}")" "${wifi%% *}"
-    elif [ -n "$(bar_wireless)" ]; then bar_sign "$BAR_WIFI" wifi wifi-off; bar_fact wifi "$_bg" '' 0 off "$(tl 'wifi not connected')"; fi
+        bar_wifi_sign "${wifi%% *}"; bar_sign "$BAR_WIFI" wi-fi "$_wfi"; bar_fact wifi "$_bg" '' 0 ok "$(tl 'wifi %s%%' "${wifi%% *}")" "${wifi%% *}"
+    elif [ -n "$(bar_wireless)" ]; then bar_sign "$BAR_WIFI" wi-fi wifi-off; bar_fact wifi "$_bg" '' 0 off "$(tl 'wifi not connected')"; fi
 }
 # what plays, on spark's bar alone: the sign, hollow while it is paused, then the artist and the title in a window of
 # 16 cells whatever their length, so the sign and what stands beside it never move with a title. The line says the
@@ -486,14 +486,15 @@ bar_fact_audio() {   # bar_fact_audio out|mic
     [ -z "$_auy" ] || { _aus=missing; _aug=$_auo; _aui=$1-muted; _auc=false; }
     [ "$live" != 1 ] || { _aus=records; _aug=$PANEL_DOT; _aui=$1; }   # the icon stays the microphone, in red
     [ ! -e "$(bar_failed "$1")" ] || { _aus=wrong; if [ "$1" = out ]; then _aut=$(tl 'output could not be changed'); else _aut=$(tl 'microphone could not be changed'); fi; }
-    bar_sign "$_aug" "$1" "$_aui"
+    _auw=$1; [ "$1" != out ] || _auw=vol   # the volume's word: vol, the industry's short form
+    bar_sign "$_aug" "$_auw" "$_aui"
     bar_fact "$1" "$_bg" '' 0 "$_aus" "$_aut" "${_aul:-0}" "$_auc"
 }
 bar_fact_out() { bar_fact_audio out; }
 bar_fact_mic() { bar_fact_audio mic; }
 bar_fact_due() {   # a reminder due: its sign alone, asking
     due=$(rem_due 2>/dev/null || :); [ -n "$due" ] || return 0
-    bar_sign "$BAR_DUE" due due
+    bar_sign "$BAR_DUE" remind due
     bar_fact due "$_bg" '' 0 asks "$(tl 'reminder due: %s' "$(printf '%s' "${due#*"$TAB"}" | cut_chars 28)")"
 }
 bar_timer_said() {   # bar_timer_said SECONDS<tab>WORDS -- _bts the time left, minutes until the last minute, then seconds; _btl its label
@@ -532,7 +533,7 @@ bar_fact_kb() {   # the keyboard's layout in use, where there is more than one
 }
 bar_fact_osk() {   # the on-screen keyboard's key, where a touchscreen is or the keyboard shows: lit while it shows
     _kso=$(screen_keyboard_state); [ "$_kso" = on ] || bar_here_osk || return 0
-    bar_sign "$BAR_KB" kb kb
+    bar_sign "$BAR_KB" osk kb
     if [ "$_kso" = on ]; then bar_fact osk "$_bg" '' 0 ok "$(tl 'on-screen keyboard, shown')"; else bar_fact osk "$_bg" '' 0 off "$(tl 'on-screen keyboard')"; fi
 }
 # the battery: its icon, full from 75, low under 15, a bolt while it charges, and its number; wrong when low. In words
@@ -594,16 +595,16 @@ bar_line() {   # -> a refresh's JSON array: the facts for spark's bar, the block
     family_set "$(bar_style GLYPH_FAMILY stone)"
     bar_signs
     if [ -n "$_bw" ]; then
-        bar_word lan; k_lan=$_lgt; bar_word bt; k_bt=$_lgt; bar_word 'bt off'; k_bt_off=$_lgt; bar_word wifi; k_wifi=$_lgt
-        bar_word out; k_out=$_lgt k_out_off=$_lgt; bar_word mic; k_mic=$_lgt k_mic_off=$_lgt; bar_word light; k_light=$_lgt; bar_word kb; k_kb=$_lgt
-        bar_word due; k_due=$_lgt; bar_word 'do not disturb'; k_dnd=$_lgt; bar_word new; k_note=$_lgt; bar_word pad; k_pad=$_lgt
+        bar_word wired; k_lan=$_lgt; bar_word bt; k_bt=$_lgt; bar_word 'bt off'; k_bt_off=$_lgt; bar_word wi-fi; k_wifi=$_lgt
+        bar_word vol; k_out=$_lgt k_out_off=$_lgt; bar_word mic; k_mic=$_lgt k_mic_off=$_lgt; bar_word light; k_light=$_lgt; bar_word kb; k_kb=$_lgt
+        bar_word remind; k_due=$_lgt; bar_word 'do not disturb'; k_dnd=$_lgt; bar_word new; k_note=$_lgt; bar_word mini; k_pad=$_lgt
     else
         k_lan=$BAR_LAN k_bt=$BAR_BT k_bt_off=$BAR_BT_OFF k_wifi=$BAR_WIFI k_out=$BAR_OUT k_out_off=$BAR_OUT_OFF k_mic=$BAR_MIC k_mic_off=$BAR_MIC_OFF k_light=$BAR_LIGHT k_kb=$BAR_KB k_due=$BAR_DUE k_dnd=$BAR_DND k_note=$BAR_NOTE k_pad=$BAR_PAD
     fi
     # the pad
     _pdn=$(winpad_count)
     if [ "${_pdn:-0}" -gt 0 ] 2>/dev/null; then
-        _pdc=$HEX_MUTED; _pdl=$(tln "$_pdn" 'pad, %s windows' 'pad, %s windows'); ! winpad_hidden || { _pdc=$HEX_ACCENT; _pdl=$(tln "$_pdn" 'pad hidden, %s windows' 'pad hidden, %s windows'); }
+        _pdc=$HEX_MUTED; _pdl=$(tln "$_pdn" '%s minimized windows' '%s minimized windows'); ! winpad_hidden || { _pdc=$HEX_ACCENT; _pdl=$(tln "$_pdn" '%s minimized windows, hidden' '%s minimized windows, hidden'); }
         bar_kw "$k_pad"; _pdw=2; [ "${#_pdn}" -le 2 ] || _pdw=${#_pdn}
         bar_add "$(bar_block pad '' "$(bar_span "$_pdc" "$k_pad") $_pdn" "$((_kw + 1 + _pdw))" "$_pdl" '' control=toggle)"; bar_group
     fi

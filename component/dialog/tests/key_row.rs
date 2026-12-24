@@ -660,7 +660,7 @@ fn a_picks_pane_says_its_name_and_sentence_over_its_options() {
             .unwrap_or_else(|| panic!("{w}x{h}: the name: {ws:?}"));
         let said = ws
             .iter()
-            .find(|x| x.0.starts_with("where the bar stands"))
+            .find(|x| x.0.starts_with("hidden: Super+Space"))
             .unwrap_or_else(|| panic!("{w}x{h}: the sentence: {ws:?}"));
         let top = ws.iter().find(|x| x.0 == "top").unwrap_or_else(|| panic!("{w}x{h}: the options: {ws:?}"));
         assert!(name.2 < said.2 && said.2 < top.2, "{w}x{h}: name, sentence, options: {ws:?}");
@@ -865,7 +865,7 @@ fn a_muted_row_keeps_its_control_dimmed_and_its_reason_is_its_sentence() {
     let (w, h) = (1920.0, 3000.0);
     let s_live = frame(&mut lit_id(&live, "bar:row:place", w, h), w, h);
     let s_muted = frame(&mut lit_id(&muted, "bar:row:place", w, h), w, h);
-    for (name, n) in [("width", 0), ("band", 0), ("height", 0)] {
+    for (name, n) in [("width", 0), ("header", 0), ("height", 0)] {
         let (a, b) = (row_words(&s_live, name, n, 1480.0), row_words(&s_muted, name, n, 1480.0));
         let place = |v: &[(String, f64, [u8; 3])]| v.iter().map(|w| (w.0.clone(), w.1)).collect::<Vec<_>>();
         assert_eq!(place(&a), place(&b), "{name}: the control where it stands live");
@@ -883,7 +883,7 @@ fn a_muted_row_keeps_its_control_dimmed_and_its_reason_is_its_sentence() {
     let module = |s: &spark_dialog::scene::Scene| {
         let ws = words(s);
         ws.iter()
-            .find(|w| w.0 == "windows on the pad" && w.1 < 1480.0)
+            .find(|w| w.0 == "minimized count" && w.1 < 1480.0)
             .map(|w| w.2)
             .expect("the module's row")
     };
@@ -955,16 +955,16 @@ fn the_gallerys_pane_has_its_open_line() {
 #[test]
 fn a_wrapped_sentence_in_the_pane_keeps_its_lines_24_apart() {
     for (w, h, pane) in [(1920.0, 1080.0, 1480.0), (1200.0, 1920.0, 640.0)] {
-        let ws: Vec<_> = words(&frame(&mut lit("bar", "place"), w, h))
+        let ws: Vec<_> = words(&frame(&mut lit("mouse", "primary button"), w, h))
             .into_iter()
             .filter(|x| x.1 >= pane && x.3 == spark_dialog::draw::Size::Main && x.2 > 90.0)
             .collect();
         let first = ws
             .iter()
-            .position(|x| x.0.starts_with("where the bar"))
+            .position(|x| x.0.starts_with("the button that"))
             .unwrap_or_else(|| panic!("{w}x{h}: {ws:?}"));
         let next = &ws[first + 1];
-        assert!(next.0.ends_with("at all"), "{w}x{h}: its second line {ws:?}");
+        assert!(next.0.ends_with("left hand."), "{w}x{h}: its second line {ws:?}");
         assert_eq!(next.2 - ws[first].2, 24.0, "{w}x{h}: 24 apart");
     }
 }
@@ -986,27 +986,27 @@ fn light_id(a: &mut spark_dialog::app::App, id: &str) {
 fn a_muted_switch_found_by_words_is_not_turned() {
     let (_, live) = page_fixtures().into_iter().find(|(l, _)| l == "bar").unwrap();
     for (rows, turns) in [(bar_muted(), false), (live.clone(), true)] {
-        // on the bar's page, "band" typed
+        // on the bar's page, "header" typed
         let mut a = page_app("bar", &rows, 1920.0, 1080.0);
-        for c in "band".chars() {
+        for c in "header".chars() {
             a.typed(c);
         }
         light_id(&mut a, "bar:row:pad-band");
         a.enter();
         assert_eq!(a.reply.is_some(), turns, "the bar's page, words typed: a call left {}", a.reply.is_some());
-        // at home, "band" typed: the setting found among every section
+        // at home, "header" typed: the setting found among every section
         let mut h = tree_page("bar", 1920.0, 1080.0);
         let bar = h.providers.iter().position(|p| p.label == "bar").unwrap();
         h.providers[bar].rows = spark_dialog::model::rows(&rows).unwrap();
         h.view = spark_dialog::app::View::Home;
         h.came_from.clear();
-        for c in "band".chars() {
+        for c in "header".chars() {
             h.typed(c);
         }
         light_id(&mut h, "bar:row:pad-band");
         let view = h.view.clone();
         h.enter();
         let acted = h.view != view || h.reply.is_some();
-        assert_eq!(acted, turns, "a search at home, Enter on band: acted {acted}");
+        assert_eq!(acted, turns, "a search at home, Enter on header: acted {acted}");
     }
 }

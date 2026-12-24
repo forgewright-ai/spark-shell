@@ -199,7 +199,7 @@ fn full_screen_is_the_parents_list_the_page_and_the_next_level() {
         "width",
         "width at a side",
         "height",
-        "band",
+        "header",
     ] {
         assert!(
             first.iter().any(|w| w.0 == name),

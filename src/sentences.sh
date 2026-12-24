@@ -3,24 +3,19 @@
 # lowercase voice, never its tool's description. The dialog says it on the line above the keys and in full screen's
 # third column. A row whose provider says a line of its own keeps it.
 # sets: ROW_SAID ROW_SENTENCES ROW_SENTENCE_STARTS
-# By the row's id. No sentence holds an apostrophe: the table is one quoted word of sh.
+# By the row's id. An apostrophe is written \u0027: the table is one quoted word of sh.
 ROW_SENTENCES='{
-  "bar:move default": "the bar as it came: its order, its hidden modules, its pins and its gauges.",
-  "bar:row:place": "where the bar stands on the screen, or no bar at all",
-  "bar:row:size": "how large the words and signs on the bar are; auto follows the text.",
-  "bar:row:workspaces": "how many workspaces the bar shows a number for.",
-  "bar:row:show": "the places on the bar as icons, as names, or as the theme draws them.",
-  "bar:row:tray": "the icons other apps put on the bar, such as a chat app.",
-  "bar:row:motion": "the bar moves as things change",
-  "bar:row:pad-place": "where minimized windows stand",
-  "bar:row:pad-width": "how wide minimized windows are along their edge",
-  "bar:row:pad-side": "how wide minimized windows are at a side",
-  "bar:row:pad-height": "how tall minimized windows are",
-  "bar:row:pad-show": "minimized windows as icons, as names, or as the theme draws them",
+  "bar:row:place": "hidden: Super+Space still opens home",
+  "bar:row:size": "auto: the text size, larger on a tall screen",
+  "bar:row:tray": "icons apps put on the bar, such as chat",
+  "bar:row:motion": "numbers roll and long text scrolls",
+  "bar:row:pad-place": "a drag on their grip sets this too",
+  "bar:row:pad-width": "at the top or the bottom, or free",
+  "bar:row:pad-height": "too short, an app\u0027s windows share one icon",
+  "bar:row:pad-band": "how many wait, or the title under the pointer",
   "display:idle": "how long the screen stays on when nobody uses it.",
   "display:lock": "how long without use before the lock screen",
   "home:row:size": "how large the words in home are.",
-  "home:row:show": "apps as icons or as names",
   "home:row:app-spacing": "how much air stands between the apps.",
   "home:row:semantic": "search finds what words mean, not only the words.",
   "home:row:clipboard": "home keeps what you copy, to paste it again later.",

@@ -56,9 +56,10 @@
           }
         ],
         "at": 0,
+        "key": "place",
         "kind": "pick"
       },
-      "line": "where the bar stands on the screen, or no bar at all"
+      "line": "hidden: Super+Space still opens home"
     },
     {
       "id": "bar:row:size",
@@ -230,7 +231,7 @@
         "look": "size"
       },
       "row_kind": "choice",
-      "line": "how large the words and signs on the bar are; auto follows the text."
+      "line": "auto: the text size, larger on a tall screen"
     },
     {
       "id": "bar:row:workspaces",
@@ -296,8 +297,7 @@
         ],
         "kind": "amount"
       },
-      "row_kind": "amount",
-      "line": "how many workspaces the bar shows a number for."
+      "row_kind": "amount"
     },
     {
       "id": "bar:row:show",
@@ -363,7 +363,7 @@
         }
       },
       "row_kind": "switch",
-      "line": "the icons other apps put on the bar, such as a chat app."
+      "line": "icons apps put on the bar, such as chat"
     },
     {
       "id": "bar:row:motion",
@@ -390,7 +390,7 @@
         }
       },
       "row_kind": "switch",
-      "line": "the bar moves as things change"
+      "line": "numbers roll and long text scrolls"
     },
     {
       "id": "bar:row:pad-place",
@@ -445,7 +445,7 @@
         ],
         "kind": "pick"
       },
-      "line": "where minimized windows stand"
+      "line": "a drag on their grip sets this too"
     },
     {
       "id": "bar:row:pad-width",
@@ -505,7 +505,7 @@
         "number": true,
         "kind": "amount"
       },
-      "line": "how wide minimized windows are along their edge"
+      "line": "at the top or the bottom, or free"
     },
     {
       "id": "bar:row:pad-side",
@@ -556,8 +556,7 @@
         ],
         "number": true,
         "kind": "amount"
-      },
-      "line": "how wide minimized windows are at a side"
+      }
     },
     {
       "id": "bar:row:pad-height",
@@ -613,7 +612,7 @@
         "number": true,
         "kind": "amount"
       },
-      "line": "how tall minimized windows are"
+      "line": "too short, an app's windows share one icon"
     },
     {
       "id": "bar:row:pad-show",
@@ -657,7 +656,7 @@
     {
       "id": "bar:row:pad-band",
       "sign": "blank",
-      "text": "band",
+      "text": "header",
       "tool": null,
       "more": [],
       "columns": [],
@@ -678,12 +677,13 @@
           }
         }
       },
-      "row_kind": "switch"
+      "row_kind": "switch",
+      "line": "how many wait, or the title under the pointer"
     },
     {
       "id": "bar:row:module-pad",
       "sign": "blank",
-      "text": "windows on the pad",
+      "text": "minimized count",
       "tool": null,
       "more": [
         {
@@ -1103,7 +1103,7 @@
             "sent": "shown"
           },
           {
-            "shown": "pinned",
+            "shown": "number",
             "sent": "pinned"
           },
           {
@@ -1188,7 +1188,7 @@
             "sent": "shown"
           },
           {
-            "shown": "pinned",
+            "shown": "number",
             "sent": "pinned"
           },
           {
@@ -1273,7 +1273,7 @@
             "sent": "shown"
           },
           {
-            "shown": "pinned",
+            "shown": "number",
             "sent": "pinned"
           },
           {
@@ -1358,7 +1358,7 @@
             "sent": "shown"
           },
           {
-            "shown": "pinned",
+            "shown": "number",
             "sent": "pinned"
           },
           {
@@ -1435,7 +1435,7 @@
             "sent": "shown"
           },
           {
-            "shown": "pinned",
+            "shown": "number",
             "sent": "pinned"
           },
           {
@@ -1512,7 +1512,7 @@
             "sent": "shown"
           },
           {
-            "shown": "pinned",
+            "shown": "number",
             "sent": "pinned"
           },
           {
@@ -1589,7 +1589,7 @@
             "sent": "shown"
           },
           {
-            "shown": "pinned",
+            "shown": "number",
             "sent": "pinned"
           },
           {
@@ -1666,7 +1666,7 @@
             "sent": "shown"
           },
           {
-            "shown": "pinned",
+            "shown": "number",
             "sent": "pinned"
           },
           {
@@ -1722,7 +1722,7 @@
       ],
       "columns": [],
       "children": null,
-      "group": "keyboard, battery, time and notifications",
+      "group": "keyboard, battery, time, notifications",
       "row_kind": "choice",
       "step": {
         "values": [
@@ -1758,7 +1758,7 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "keyboard, battery, time and notifications",
+      "group": "keyboard, battery, time, notifications",
       "row_kind": "choice",
       "step": {
         "values": [
@@ -1803,7 +1803,7 @@
       ],
       "columns": [],
       "children": null,
-      "group": "keyboard, battery, time and notifications",
+      "group": "keyboard, battery, time, notifications",
       "row_kind": "choice",
       "step": {
         "values": [
@@ -1848,7 +1848,7 @@
       ],
       "columns": [],
       "children": null,
-      "group": "keyboard, battery, time and notifications",
+      "group": "keyboard, battery, time, notifications",
       "row_kind": "choice",
       "step": {
         "values": [
@@ -1893,7 +1893,7 @@
       ],
       "columns": [],
       "children": null,
-      "group": "keyboard, battery, time and notifications",
+      "group": "keyboard, battery, time, notifications",
       "row_kind": "choice",
       "step": {
         "values": [
@@ -1938,7 +1938,7 @@
       ],
       "columns": [],
       "children": null,
-      "group": "keyboard, battery, time and notifications",
+      "group": "keyboard, battery, time, notifications",
       "row_kind": "choice",
       "step": {
         "values": [
@@ -1969,7 +1969,7 @@
     {
       "id": "bar:move default",
       "sign": "blank",
-      "text": "reset the bar",
+      "text": "reset bar order",
       "tool": {
         "name": "bar_move",
         "arguments": {
@@ -1980,8 +1980,7 @@
       "columns": [],
       "children": null,
       "group": null,
-      "row_kind": "does",
-      "line": "the bar as it came: its order, its hidden modules, its pins and its gauges."
+      "row_kind": "does"
     }
   ],
   "short": [
