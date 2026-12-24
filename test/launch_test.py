@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 REPO = Path(__file__).resolve().parents[1]
@@ -107,6 +108,75 @@ class OpenLink(unittest.TestCase):
             calls = (bin_dir / "calls").read_text().splitlines()
             self.assertEqual([c.split("|")[0].rsplit("/", 1)[1] for c in calls], ["xdg-open", "open"])
             self.assertTrue(all(c.endswith("|https://example.org/a?b=c") for c in calls), calls)
+
+
+class OpenerThatStays(unittest.TestCase):
+    """On sway xdg-open lives as long as the app it started: with a default app that is taken as opened quickly."""
+
+    def bin_dir(self, tmp, mime):
+        bin_dir = Path(tmp) / "bin"
+        bin_dir.mkdir()
+        (bin_dir / "xdg-open").write_text('#!/bin/sh\necho $$ > "${0%/*}/pid"\nexec /bin/sleep 20\n')
+        if mime is not None:
+            (bin_dir / "xdg-mime").write_text("#!/bin/sh\n" + mime)
+        for path in bin_dir.iterdir():
+            path.chmod(0o755)
+        return bin_dir
+
+    def launch(self, bin_dir, *args):
+        env = {**os.environ, "PATH": str(bin_dir), "XDG_RUNTIME_DIR": str(bin_dir.parent)}
+        try:
+            return subprocess.run([sys.executable, "-I", str(REPO / "lib/launch.py"), "Linux", *args],
+                                  capture_output=True, text=True, env=env, timeout=15)
+        finally:
+            pid = bin_dir / "pid"
+            if pid.exists():
+                try:
+                    os.kill(int(pid.read_text()), 9)
+                except (ProcessLookupError, ValueError):
+                    pass
+
+    def timed(self, bin_dir, *args):
+        start = time.monotonic()
+        got = self.launch(bin_dir, *args)
+        return got, time.monotonic() - start
+
+    def test_a_link_with_a_default_app_is_opened_in_half_a_second(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bin_dir = self.bin_dir(tmp, '[ "$1 $2 $3" = "query default x-scheme-handler/https" ] && echo browser.desktop\n')
+            got, took = self.timed(bin_dir, "--url", "https://example.org/")
+            self.assertEqual((got.returncode, got.stderr), (0, ""))
+            self.assertLess(took, 2.0, "a still running opener with a default app waited the long time")
+
+    def test_a_file_with_a_default_app_is_opened_in_half_a_second(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            note = Path(tmp).resolve() / "a note.md"
+            note.write_text("hello\n")
+            bin_dir = self.bin_dir(tmp, 'case "$2 $3" in "filetype "*) echo "text/markdown; charset=utf-8" ;;\n'
+                                        '"default text/markdown") echo editor.desktop ;; esac\n')
+            got, took = self.timed(bin_dir, str(note))
+            self.assertEqual(got.returncode, 0, got.stderr)
+            self.assertEqual(json.loads(got.stdout)["receipt"], "opening requested for a note.md")
+            self.assertLess(took, 2.0, "a still running opener with a default app waited the long time")
+
+    def test_no_default_app_waits_longer_and_a_running_opener_is_still_opened(self):
+        for mime in ("exit 0\n", None):   # xdg-mime names no app; xdg-mime is missing
+            with self.subTest(mime=mime), tempfile.TemporaryDirectory() as tmp:
+                got, took = self.timed(self.bin_dir(tmp, mime), "--url", "https://example.org/")
+                self.assertEqual((got.returncode, got.stderr), (0, ""))
+                self.assertGreaterEqual(took, 2.5, "with no default named, xdg-open's own fallbacks get the long time")
+
+    def test_no_default_app_and_a_failing_opener_say_nothing_opens(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bin_dir = Path(tmp) / "bin"
+            bin_dir.mkdir()
+            (bin_dir / "xdg-mime").write_text("#!/bin/sh\nexit 0\n")
+            (bin_dir / "xdg-open").write_text("#!/bin/sh\nexit 3\n")
+            for path in bin_dir.iterdir():
+                path.chmod(0o755)
+            got = self.launch(bin_dir, "--url", "mailto:")
+            self.assertEqual((got.returncode, got.stderr.strip()), (1, "nothing on this machine opens links"))
+
 
 if __name__ == "__main__":
     unittest.main()

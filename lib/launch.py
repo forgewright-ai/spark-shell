@@ -7,16 +7,19 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))   # started isolated (python3 -I), this file's folder is not on the path: its neighbors are
 from spark_lang import session_env, tr  # noqa: E402
 
-# How long the opener has to say it failed. xdg-open is a shell script that asks xdg-mime, gio and the desktop's
-# own tools in turn; started cold on a slow disk it takes a second or two to find that no app takes the file. One
-# that found an app exits 0 as soon as it started it, so a success seldom waits; one that stays alive with its app
-# is taken as opened when the time is up.
+# How long the opener has to say it failed; one still running then is taken as opened. On sway xdg-open runs the
+# app in the foreground and lives as long as it does, so a success waits the whole time. When xdg-mime names a
+# default app for the file's type or the link's scheme, a failure shows at once: QUICK. With none xdg-open still
+# tries $BROWSER, a list of browsers and mimeopen, which started cold on a slow disk take a second or two to rule
+# out: WAIT. macOS's open exits as soon as the app started, so it keeps WAIT.
+QUICK = 0.5
 WAIT = 3.0
 
 
@@ -30,7 +33,7 @@ def main():
     nothing = tr("nothing on this machine opens links") if args.url else tr("nothing on this machine opens that kind of file")
     if args.url:
         argv = ["open" if args.platform == "Darwin" else "xdg-open", args.path]
-        return 0 if run(argv, nothing) else 1
+        return 0 if run(argv, nothing, url=True) else 1
     args.path = Path(args.path)
     if not args.path.is_absolute():
         print("opening needs an absolute path", file=sys.stderr)
@@ -51,15 +54,16 @@ def main():
     return 0
 
 
-def run(argv, nothing):
-    """The opener started and given WAIT to fail; False, with NOTHING said, when it is missing or fails in time."""
+def run(argv, nothing, url=False):
+    """The opener started and given time to fail; False, with NOTHING said, when it is missing or fails in time."""
     session_env()   # the app that opens it speaks the language chosen since the session started
+    wait = QUICK if argv[0] == "xdg-open" and has_default(argv[-1], url) else WAIT
     try:
         child = subprocess.Popen(argv, stdin=subprocess.DEVNULL,
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                  start_new_session=True, close_fds=True)
         try:
-            code = child.wait(timeout=WAIT)
+            code = child.wait(timeout=wait)
         except subprocess.TimeoutExpired:
             code = None  # some native handlers remain alive with the opened app
     except OSError:   # no xdg-open here
@@ -68,6 +72,29 @@ def run(argv, nothing):
         print(nothing, file=sys.stderr)
         return False
     return True
+
+
+def has_default(target, url):
+    """True when xdg-mime names a default app for TARGET's file type, or for a link its scheme's; False when it
+    names none, is missing or cannot say."""
+    if url:
+        scheme = target.split(":", 1)[0].lower()
+        if not re.fullmatch(r"[a-z][a-z0-9+.-]*", scheme):
+            return False
+        kind = "x-scheme-handler/" + scheme
+    else:
+        kind = ask(["xdg-mime", "query", "filetype", target]).split(";")[0].strip()
+    return bool(kind) and bool(ask(["xdg-mime", "query", "default", kind]))
+
+
+def ask(argv):
+    """ARGV's first line of output, or "" when it fails, is missing or takes over two seconds."""
+    try:
+        done = subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=2)
+    except (OSError, subprocess.SubprocessError, UnicodeDecodeError):
+        return ""
+    lines = done.stdout.strip().splitlines() if done.returncode == 0 else []
+    return lines[0].strip() if lines else ""
 
 
 def shown(path):
