@@ -4471,6 +4471,25 @@ rm -f "$HOME/kb-virtual-only"
 rc=0; out=$(SPARK_SHELL_XKB_LST=$H/xkb/evdev.lst PATH="$H/lx:$PATH" sh "$SH" desktop keyboard us us+intl br 2>&1) || rc=$?
 [ "$rc" = 0 ] && grep -qx 'KEYBOARD_INDEX=0' "$HOME/.config/spark-shell/config" \
     && ok "desktop keyboard LAYOUTS: a new list starts on its first layout, as sway starts it" || bad "keyboard index reset" "rc=$rc $out $(grep KEYBOARD "$HOME/.config/spark-shell/config")"
+# set, add and remove reach the open desktop at once, no reload: the old variant cleared (it may not exist in the new
+# layout), then the layouts, then their variants; the desktop's own proof reads them back from a real sway
+rm -f "$HOME/swaymsg.log"
+rc=0; out=$(SWAYSOCK=$H/sock SPARK_SHELL_XKB_LST=$H/xkb/evdev.lst PATH="$H/lx:$PATH" sh "$SH" desktop keyboard us+intl 2>&1) || rc=$?
+rc2=0; out2=$(SWAYSOCK=$H/sock SPARK_SHELL_XKB_LST=$H/xkb/evdev.lst PATH="$H/lx:$PATH" sh "$SH" desktop keyboard add br 2>&1) || rc2=$?
+rc3=0; out3=$(SWAYSOCK=$H/sock SPARK_SHELL_XKB_LST=$H/xkb/evdev.lst PATH="$H/lx:$PATH" sh "$SH" desktop keyboard remove br 2>&1) || rc3=$?
+_kbl=$(grep -E -- '^-- input type:keyboard xkb_(layout|variant) |^reload$' "$HOME/swaymsg.log" | paste -sd '|' -) || _kbl=''
+_kbv='-- input type:keyboard xkb_variant ""|-- input type:keyboard xkb_layout'
+[ "$rc$rc2$rc3" = 000 ] && [ "$out" = 'keyboard us+intl' ] && [ "$out2" = 'keyboard us+intl br' ] && [ "$out3" = 'keyboard us+intl' ] \
+    && [ "$_kbl" = "$_kbv us|-- input type:keyboard xkb_variant intl|$_kbv \"us,br\"|-- input type:keyboard xkb_variant \"intl,\"|$_kbv us|-- input type:keyboard xkb_variant intl" ] \
+    && ok "desktop keyboard set, add and remove: the open desktop takes the layouts and variants at once, no reload" || bad "keyboard live" "rc=$rc$rc2$rc3 $out | $out2 | $out3 | $_kbl"
+mkdir -p "$H/kbfail"
+printf '#!/bin/sh\ncase "$*" in *" xkb_layout "*) exit 2 ;; esac\nexec "%s" "$@"\n' "$H/lx/swaymsg" > "$H/kbfail/swaymsg"
+chmod +x "$H/kbfail/swaymsg"
+rc=0; out=$(SWAYSOCK=$H/sock SPARK_SHELL_XKB_LST=$H/xkb/evdev.lst PATH="$H/kbfail:$H/lx:$PATH" sh "$SH" desktop keyboard br 2>&1) || rc=$?
+[ "$rc" = 0 ] && [ "$out" = 'sway did not take br; it holds from your next login' ] && grep -qx 'KEYBOARD=br' "$HOME/.config/spark-shell/config" && grep -qx 'input type:keyboard xkb_layout br' "$swc" \
+    && ok "desktop keyboard: a layout sway refuses live is kept for the next login, and said so" || bad "keyboard live refused" "rc=$rc $out"
+rc=0; out=$(SPARK_SHELL_XKB_LST=$H/xkb/evdev.lst PATH="$H/lx:$PATH" sh "$SH" desktop keyboard us us+intl br 2>&1) || rc=$?
+[ "$rc" = 0 ] || bad "keyboard put back" "rc=$rc $out"
 # the screen watcher, one a session: the kept layout at its start and on a keyboard plugged in; each device's event
 # moves the stamp an open page wakes on. The real keyboard reports layout 1, so each look sends it back to 0
 mkdir -p "$H/run196"; rm -f "$HOME/swaymsg.log"; sc196=$HOME/.config/spark-shell/screens.conf; rm -f "$H/screens.196"; [ ! -f "$sc196" ] || cp "$sc196" "$H/screens.196"   # the watcher adopts the screens: put back after
