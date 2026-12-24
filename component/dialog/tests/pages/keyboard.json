@@ -69,7 +69,8 @@
           "sooner",
           "later"
         ],
-        "number": true
+        "number": true,
+        "kind": "amount"
       },
       "row_kind": "amount",
       "line": "how long a key is held before it repeats."
@@ -116,7 +117,8 @@
           "slower",
           "faster"
         ],
-        "number": true
+        "number": true,
+        "kind": "amount"
       },
       "row_kind": "amount",
       "line": "how fast a held key repeats."
@@ -155,7 +157,7 @@
           "back",
           "next"
         ],
-        "kind": "list"
+        "kind": "pick"
       },
       "row_kind": "choice",
       "line": "what the Caps Lock key does."
@@ -198,7 +200,7 @@
           "back",
           "next"
         ],
-        "kind": "list"
+        "kind": "pick"
       },
       "row_kind": "choice",
       "line": "the key that starts an accent or a symbol."

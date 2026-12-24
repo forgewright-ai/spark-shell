@@ -168,9 +168,10 @@
           "smaller",
           "bigger"
         ],
-        "kind": "size"
+        "kind": "look",
+        "look": "size"
       },
-      "row_kind": "amount",
+      "row_kind": "choice",
       "line": "how large the words in home are."
     },
     {
@@ -209,7 +210,7 @@
           "back",
           "next"
         ],
-        "kind": "list"
+        "kind": "pick"
       },
       "row_kind": "choice",
       "line": "apps as icons, as names, or both."
@@ -245,11 +246,12 @@
         },
         "key": "to",
         "words": [
-          "less",
-          "more"
-        ]
+          "back",
+          "next"
+        ],
+        "kind": "pick"
       },
-      "row_kind": "amount",
+      "row_kind": "choice",
       "line": "how much air stands between the apps."
     },
     {

@@ -293,8 +293,8 @@ fn enter_is_named_on_every_row_that_opens() {
     assert!(dim.is_empty(), "rows that open with Enter dim or not \"open\": {dim:#?}");
 }
 
-/// Line 099: "use", "explore", "details" and "view" go from Enter; an action says its own verb, a list "choose", the
-/// project's link "open" (cyan, v0.231).
+/// Line 099: "use", "explore", "details" and "view" go from Enter; an action says its own verb, a pick "open" as it
+/// opens its list (rule B 3), the project's link "open" (cyan, v0.231).
 #[test]
 fn enter_says_the_rows_own_verb() {
     let all = enter_on_every_row();
@@ -307,7 +307,7 @@ fn enter_says_the_rows_own_verb() {
         ("keyboard", "add a layout", "add"),
         ("clock", "new timer", "start"),
         ("clock", "stopwatch", "start"),
-        ("language", "English", "choose"),
+        ("language", "language", "opens: open"),
         ("about", "project", "open"),
         ("reminders", "new reminder", "add"),
     ] {

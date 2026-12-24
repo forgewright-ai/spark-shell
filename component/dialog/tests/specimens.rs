@@ -15,8 +15,13 @@ fn family(face: &str) -> String {
     format!("Monaspace {}{}", face[..1].to_uppercase(), &face[1..])
 }
 
+/// A step as a provider sends it: `kind` is "pick", "amount", or a look's kind ("size", "face", "signs").
 fn step(values: Vec<Value>, at: usize, words: [&str; 2], kind: &str) -> Value {
-    json!({"values": values, "at": at, "set": {"name": "theme_set", "arguments": {}}, "key": "to", "words": words, "kind": kind})
+    let mut st = json!({"values": values, "at": at, "set": {"name": "theme_set", "arguments": {}}, "key": "to", "words": words, "kind": kind});
+    if ["size", "face", "signs"].contains(&kind) {
+        (st["kind"], st["look"]) = (json!("look"), json!(kind));
+    }
+    st
 }
 
 /// The theme's Type and glyphs page, the face, the size and the family in use as asked.
@@ -38,9 +43,9 @@ fn page(face: usize, size: usize, family_at: usize) -> App {
     ];
     let families = signs.iter().map(|(n, s)| json!({"shown": n, "sent": n, "sample": s})).collect();
     let rows = json!({"title": "Type and glyphs", "rows": [
-        {"id": "face", "text": "Typeface", "step": step(faces, face, ["back", "next"], "list")},
+        {"id": "face", "text": "Typeface", "step": step(faces, face, ["back", "next"], "face")},
         {"id": "size", "text": "Text size", "step": step(sizes, size - 6, ["smaller", "bigger"], "size")},
-        {"id": "family", "text": "Glyph family", "step": step(families, family_at, ["back", "next"], "list")}
+        {"id": "family", "text": "Glyph family", "step": step(families, family_at, ["back", "next"], "signs")}
     ]});
     a.view = View::Folder(0, URI.into());
     a.came_from = vec![View::Home];
@@ -191,8 +196,8 @@ fn a_face_that_does_not_resolve_is_its_word() {
     // a page that names a thousand families asks for 64 at most
     let values: Vec<Value> = (0..60).map(|i| json!({"shown": "f", "sent": "f", "face": format!("Face {i}")})).collect();
     let rows = json!({"title": "t", "rows": [
-        {"id": "a", "text": "a", "step": step(values.clone(), 0, ["back", "next"], "list")},
-        {"id": "b", "text": "b", "step": step(values.iter().map(|v| json!({"shown": "g", "sent": "g", "face": format!("Other {}", v["face"].as_str().unwrap())})).collect(), 0, ["back", "next"], "list")}
+        {"id": "a", "text": "a", "step": step(values.clone(), 0, ["back", "next"], "face")},
+        {"id": "b", "text": "b", "step": step(values.iter().map(|v| json!({"shown": "g", "sent": "g", "face": format!("Other {}", v["face"].as_str().unwrap())})).collect(), 0, ["back", "next"], "face")}
     ]});
     a.folder = Some((0, URI.into(), spark_dialog::model::rows(&rows.to_string()).unwrap()));
     assert_eq!(a.faces_wanted().len(), 64);
@@ -232,9 +237,9 @@ fn an_amount_is_a_gauge_from_the_column_and_every_stop_a_tap() {
     let savers = ["clock", "art", "spark", "starfield", "drift"].map(|s| json!({"shown": s, "sent": s}));
     p.rows = spark_dialog::model::rows(
         &json!({"title": "display", "rows": [
-            {"id": "idle", "text": "idle screen", "group": "idle and lock", "step": step(minutes(&["5", "10", "15", "30", "60", "0"]), 1, ["sooner", "later"], "")},
-            {"id": "saver", "text": "saver", "group": "idle and lock", "step": step(savers.to_vec(), 3, ["back", "next"], "list")},
-            {"id": "lock", "text": "lock", "group": "idle and lock", "step": step(minutes(&["5", "10", "15", "20", "30", "60", "0"]), 3, ["sooner", "later"], "")},
+            {"id": "idle", "text": "idle screen", "group": "idle and lock", "step": step(minutes(&["5", "10", "15", "30", "60", "0"]), 1, ["sooner", "later"], "amount")},
+            {"id": "saver", "text": "saver", "group": "idle and lock", "step": step(savers.to_vec(), 3, ["back", "next"], "pick")},
+            {"id": "lock", "text": "lock", "group": "idle and lock", "step": step(minutes(&["5", "10", "15", "20", "30", "60", "0"]), 3, ["sooner", "later"], "amount")},
             {"id": "use", "text": "in use", "group": "idle and lock", "switch": {"on": true, "turn_on": {"name": "display_on"}, "turn_off": {"name": "display_off"}}}
         ]})
         .to_string(),
@@ -284,10 +289,10 @@ fn a_printers_long_names_keep_their_row_and_open_as_a_list() {
     let colors = names(&["color", "grayscale", "grayscale, 16 bit", "grayscale, device", "color, device", "Adobe RGB"]);
     p.rows = spark_dialog::model::rows(
         &json!({"title": "HP DeskJet 2855e", "rows": [
-            {"id": "paper", "text": "paper size", "group": "preferences", "step": step(paper, 18, ["back", "next"], "list")},
-            {"id": "type", "text": "paper type", "group": "preferences", "step": step(names(&kinds), 0, ["back", "next"], "list")},
-            {"id": "color", "text": "color", "group": "preferences", "step": step(colors, 2, ["back", "next"], "list")},
-            {"id": "quality", "text": "quality", "group": "preferences", "step": step(names(&["draft", "normal", "high"]), 1, ["back", "next"], "list")}
+            {"id": "paper", "text": "paper size", "group": "preferences", "step": step(paper, 18, ["back", "next"], "pick")},
+            {"id": "type", "text": "paper type", "group": "preferences", "step": step(names(&kinds), 0, ["back", "next"], "pick")},
+            {"id": "color", "text": "color", "group": "preferences", "step": step(colors, 2, ["back", "next"], "pick")},
+            {"id": "quality", "text": "quality", "group": "preferences", "step": step(names(&["draft", "normal", "high"]), 1, ["back", "next"], "pick")}
         ]})
         .to_string(),
     )

@@ -209,9 +209,10 @@
           "smaller",
           "bigger"
         ],
-        "kind": "size"
+        "kind": "look",
+        "look": "size"
       },
-      "row_kind": "amount",
+      "row_kind": "choice",
       "line": "how large the words and signs on the bar are; auto follows the text."
     },
     {
@@ -275,7 +276,8 @@
         "words": [
           "fewer",
           "more"
-        ]
+        ],
+        "kind": "amount"
       },
       "row_kind": "amount",
       "line": "how many workspaces the bar shows a number for."
@@ -316,7 +318,7 @@
           "back",
           "next"
         ],
-        "kind": "list"
+        "kind": "pick"
       },
       "row_kind": "choice",
       "line": "the places on the bar as icons, as names, or as the theme draws them."
@@ -421,7 +423,7 @@
           "back",
           "next"
         ],
-        "kind": "list"
+        "kind": "pick"
       },
       "row_kind": "choice",
       "line": "where the pad of minimized windows stands."
@@ -476,7 +478,8 @@
           "less",
           "more"
         ],
-        "number": true
+        "number": true,
+        "kind": "amount"
       },
       "row_kind": "amount",
       "line": "how wide the pad is along its edge."
@@ -523,7 +526,8 @@
           "less",
           "more"
         ],
-        "number": true
+        "number": true,
+        "kind": "amount"
       },
       "row_kind": "amount",
       "line": "how wide the pad is when it stands at a side."
@@ -574,7 +578,8 @@
           "less",
           "more"
         ],
-        "number": true
+        "number": true,
+        "kind": "amount"
       },
       "row_kind": "amount",
       "line": "how tall the pad is."
@@ -615,7 +620,7 @@
           "back",
           "next"
         ],
-        "kind": "list"
+        "kind": "pick"
       },
       "row_kind": "choice",
       "line": "the windows on the pad as icons, as names, or as the theme draws them."

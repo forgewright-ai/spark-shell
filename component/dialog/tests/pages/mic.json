@@ -107,7 +107,8 @@
         "words": [
           "quieter",
           "louder"
-        ]
+        ],
+        "kind": "amount"
       }
     },
     {
@@ -135,19 +136,29 @@
       "line": "the microphone hears nothing until it is on again."
     },
     {
-      "id": "mic:show:Jabra",
-      "sign": "check",
-      "text": "Jabra",
+      "id": "mic:row:input",
+      "sign": "blank",
+      "text": "input",
       "tool": null,
       "more": [],
       "columns": [],
       "children": null,
-      "group": "input",
-      "row_kind": "fact"
+      "group": null,
+      "row_kind": "choice",
+      "step": {
+        "values": [
+          {
+            "shown": "Jabra",
+            "sent": "0"
+          }
+        ],
+        "at": 0,
+        "kind": "pick"
+      }
     }
   ],
   "short": [
-    "mic:show:Jabra",
+    "mic:row:input",
     "mic:mute"
   ]
 }

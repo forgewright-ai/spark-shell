@@ -1113,7 +1113,8 @@
         "words": [
           "less",
           "more"
-        ]
+        ],
+        "kind": "amount"
       },
       "row_kind": "amount",
       "line": "how much of the wallpaper shows through windows."
@@ -1293,9 +1294,10 @@
           "smaller",
           "bigger"
         ],
-        "kind": "size"
+        "kind": "look",
+        "look": "size"
       },
-      "row_kind": "amount",
+      "row_kind": "choice",
       "line": "how large the words are in terminals and home."
     },
     {
@@ -1335,7 +1337,8 @@
           "back",
           "next"
         ],
-        "kind": "list"
+        "kind": "look",
+        "look": "signs"
       },
       "row_kind": "choice",
       "line": "the signs the bar and home draw: Stone, Star or Banner."

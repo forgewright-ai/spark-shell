@@ -44,7 +44,8 @@
           "slower",
           "faster"
         ],
-        "number": true
+        "number": true,
+        "kind": "amount"
       },
       "row_kind": "amount",
       "line": "how fast the pointer moves."
@@ -79,7 +80,7 @@
           "back",
           "next"
         ],
-        "kind": "list"
+        "kind": "pick"
       },
       "row_kind": "choice",
       "line": "whether a quick move takes the pointer further."
@@ -152,7 +153,8 @@
         "words": [
           "less",
           "more"
-        ]
+        ],
+        "kind": "amount"
       },
       "row_kind": "amount",
       "line": "how far one turn of the wheel scrolls."
@@ -187,7 +189,7 @@
           "back",
           "next"
         ],
-        "kind": "list"
+        "kind": "pick"
       },
       "row_kind": "choice",
       "line": "the button that clicks: left, or right for the left hand."

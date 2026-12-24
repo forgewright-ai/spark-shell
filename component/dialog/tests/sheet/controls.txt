@@ -1,7 +1,6 @@
 pick row 0: pick at 248
 pick row 1: pick at 248
 pick row 2: pick at 248
-pick row 3: pick at 248
 pick row 8: pick at 248
 pick row 9: pick at 248
 pick row 10: pick at 248
@@ -11,14 +10,15 @@ pick row 13: pick at 248
 pick row 14: pick at 248
 pick row 15: pick at 248
 pick row 16: pick at 248
-pick row 18: pick at 248
+pick row 17: pick at 248
 pick row 19: pick at 248
-pick row 20: look at 248
+pick row 20: pick at 248
 pick row 21: look at 248
 pick row 22: look at 248
 pick row 23: look at 248
-pick row 24: pick at 248
+pick row 24: look at 248
 pick row 25: pick at 248
+pick row 26: pick at 248
 amount row 0: meter at 248
 amount row 1: meter at 248
 amount row 2: meter at 248

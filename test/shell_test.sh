@@ -13675,15 +13675,15 @@ jq -e --arg dw "$([ "$(uname -s)" = Darwin ] && echo default || echo fjord)" '(.
     and ([.rows[] | select(.text | test("^(text bigger|text smaller|more transparency|less transparency)"))] | length == 0) and (.short == ["theme:more"])' "$H/trows.json" >/dev/null \
     && ok "provide theme rows (#36, #183, #192): the palettes first, dark then light in one column, each its own step kept in place with a look, its chip and no drawing; custom: the saved theme, the save row that asks a name; then the settings: the text size and the transparency, each with every value it takes and the one in use; no back rows" || bad "theme rows" "$(head -c 900 "$H/trows.json")"
 # #a4-size-step: a step says its kind in every language, so the dialog never reads the words it shows: the text size and the
-# bar size are sizes, the glyph family a list
+# bar size are looks of sizes, the glyph family a look of signs (rule B 6)
 _kd=""
 for _kl in en es pt_BR; do
     (export SPARK_LANG="$_kl"; mcp theme "$(rq 1 resources/read '{"uri":"spark-shell://theme/rows"}')" && ans 1 | jq -r '.result.contents[0].text' > "$H/krows.json"
      mcp bar "$(rq 1 resources/read '{"uri":"spark-shell://bar/rows"}')" && ans 1 | jq -r '.result.contents[0].text' > "$H/kbar.json")
-    jq -e '[.rows[] | select(.id == "theme:row:text-size") | .step.kind] == ["size"] and [.rows[] | select(.id == "theme:row:icon-set") | .step.kind] == ["list"]' "$H/krows.json" >/dev/null \
-        && jq -e '[.rows[] | select(.id == "bar:row:size") | .step.kind] == ["size"]' "$H/kbar.json" >/dev/null || _kd="$_kd $_kl"
+    jq -e '[.rows[] | select(.id == "theme:row:text-size") | [.step.kind, .step.look]] == [["look", "size"]] and [.rows[] | select(.id == "theme:row:icon-set") | [.step.kind, .step.look]] == [["look", "signs"]]' "$H/krows.json" >/dev/null \
+        && jq -e '[.rows[] | select(.id == "bar:row:size") | [.step.kind, .step.look]] == [["look", "size"]]' "$H/kbar.json" >/dev/null || _kd="$_kd $_kl"
 done
-[ -z "$_kd" ] && ok "a step's kind (#a4-size-step): text size and bar size are sizes, the glyph family a list, in en, es and pt_BR" \
+[ -z "$_kd" ] && ok "a step's kind (#a4-size-step): text size and bar size are looks of sizes, the glyph family a look of signs, in en, es and pt_BR" \
     || bad "a step's kind in:$_kd" "$(jq -c '[.rows[] | select(.step) | {id, kind: .step.kind}]' "$H/krows.json" "$H/kbar.json" 2>&1)"
 mkdir -p "${cfg%/*}/galleries"
 printf 'desk\nnord\ndesk\nabsent\n' > "${cfg%/*}/galleries/studio.list"
@@ -14079,7 +14079,7 @@ if [ "$(uname -s)" != Darwin ]; then
     # the bar's set (#160) and the glyph family (#248): a switch and a value left and right change in Settings > theme; a
     # step with its undo, the same value again a refusal; a saved theme keeps both and brings them back
     jq -e '([.rows[] | select(.id == "theme:row:text-labels" or .id == "theme:row:app-icons" or .id == "theme:row:app-spacing")] | length == 0)
-        and (.rows[] | select(.id == "theme:row:icon-set") | .step == {values: [{shown: "stone", sent: "stone", sample: "'"$(printf '\342\226\260\342\226\261\342\226\260\342\226\261 \342\226\260')"'"}, {shown: "star", sent: "star", sample: "'"$(printf '\342\224\201\342\224\200\342\224\201\342\224\200 \342\234\246')"'"}, {shown: "banner", sent: "banner", sample: "'"$(printf '\342\226\256\342\226\257\342\226\256\342\226\257 \342\236\244')"'"}], at: 0, set: {name: "theme_family", arguments: {}}, key: "to", words: ["back", "next"], kind: "list"} and .tool == null and .group == "text and bar")
+        and (.rows[] | select(.id == "theme:row:icon-set") | .step == {values: [{shown: "stone", sent: "stone", sample: "'"$(printf '\342\226\260\342\226\261\342\226\260\342\226\261 \342\226\260')"'"}, {shown: "star", sent: "star", sample: "'"$(printf '\342\224\201\342\224\200\342\224\201\342\224\200 \342\234\246')"'"}, {shown: "banner", sent: "banner", sample: "'"$(printf '\342\226\256\342\226\257\342\226\256\342\226\257 \342\236\244')"'"}], at: 0, set: {name: "theme_family", arguments: {}}, key: "to", words: ["back", "next"], kind: "look", look: "signs"} and .tool == null and .group == "text and bar")
         and ([.rows[] | select(.id | test("[Ww]orkspaces"))] | length == 0)' "$H/trows.json" >/dev/null \
         && ok "provide theme rows (#183, #248, v0.193): the glyph family a value, stone first, each with its own signs; no text labels, app icons or spacing, which moved; no workspaces row" || bad "bar rows" "$(jq -c '[.rows[] | select(.group == "text and bar")]' "$H/trows.json")"
     mcp theme "$(call 1 theme_glyphs '{"to":"words"}')" "$(call 2 theme_glyphs '{"to":"words"}')" "$(call 3 theme_family '{"to":"star"}')" "$(call 4 theme_family '{"to":"star"}')" "$(call 5 theme_family '{"to":"runes"}')" "$(call 6 theme_workspaces '{"to":"numbers"}')"
@@ -14098,7 +14098,7 @@ if [ "$(uname -s)" != Darwin ]; then
         and ([.rows[] | select(.group == "place")] | length == 1) and .short[0] == "bar:row:place"
         and (.rows[] | select(.id == "bar:row:size") | .text == "size" and .group == null and (.step.values | length) == 36 and .step.at == 0 and .step.values[0].sent == "auto" and (.step.values[0].shown | test("^auto [0-9]+$"))
             and .step.values[1].sent == "6" and .step.values[35].sent == "40" and .step.set == {name: "bar_size", arguments: {}} and .step.key == "size")
-        and (.rows[] | select(.id == "bar:row:show") | .text == "show" and .step == {values: [{shown: "icons", sent: "icons"}, {shown: "names", sent: "names"}, {shown: "the theme\u0027s", sent: "theme"}], at: 1, set: {name: "bar_view", arguments: {}}, key: "state", words: ["back", "next"], kind: "list"} and .more == [] and .columns == [])
+        and (.rows[] | select(.id == "bar:row:show") | .text == "show" and .step == {values: [{shown: "icons", sent: "icons"}, {shown: "names", sent: "names"}, {shown: "the theme\u0027s", sent: "theme"}], at: 1, set: {name: "bar_view", arguments: {}}, key: "state", words: ["back", "next"], kind: "pick"} and .more == [] and .columns == [])
         and (.rows[] | select(.id == "bar:row:motion") | .switch.on == true and .switch.turn_off == {name: "bar_motion", arguments: {state: "off"}})
         and ([.rows[] | select(.group == "minimized windows") | .id] == ["bar:row:pad-place", "bar:row:pad-width", "bar:row:pad-side", "bar:row:pad-height", "bar:row:pad-show", "bar:row:pad-band"])
         and (.rows[] | select(.id == "bar:row:pad-place") | .step.values[.step.at].sent == "bar" and .step.set.name == "pad_place")
@@ -14240,7 +14240,7 @@ if [ "$(uname -s)" != Darwin ]; then
     # the apps' icons (#230): a switch in Settings > home's apps (v0.193); a step with its undo, the same value again a
     # refusal; kept with a saved theme and brought back; a wrong word in the config refused in one line
     mcp home "$(rq 1 resources/read '{"uri":"spark-shell://home/rows"}')"; ans 1 | jq -r '.result.contents[0].text' > "$H/hrows.json"
-    jq -e '.rows[] | select(.id == "home:row:show") | .text == "show" and .step == {values: [{shown: "icons", sent: "icons"}, {shown: "names", sent: "names"}, {shown: "the theme\u0027s", sent: "theme"}], at: 2, set: {name: "home_view", arguments: {}}, key: "to", words: ["back", "next"], kind: "list"} and .columns == ["the theme gives icons"] and .tool == null and .group == "apps"' "$H/hrows.json" >/dev/null \
+    jq -e '.rows[] | select(.id == "home:row:show") | .text == "show" and .step == {values: [{shown: "icons", sent: "icons"}, {shown: "names", sent: "names"}, {shown: "the theme\u0027s", sent: "theme"}], at: 2, set: {name: "home_view", arguments: {}}, key: "to", words: ["back", "next"], kind: "pick"} and .columns == ["the theme gives icons"] and .tool == null and .group == "apps"' "$H/hrows.json" >/dev/null \
         && ok "provide home rows (#230, v0.193, #a5-cascade): show, one line, its steps icons, names and the theme's, the last lit while it follows, and the row's words say what the theme gives, under apps" || bad "icons row" "$(cut -c1-600 "$H/hrows.json")"
     # show previews (#a6-home-redesign, line 111): one switch on home's page, off by default; on is written and said
     jq -e '.rows[] | select(.id == "home:row:previews") | .text == "show previews" and .row_kind == "switch" and .switch.on == false and .switch.turn_on == {name: "home_previews", arguments: {state: "on"}}' "$H/hrows.json" >/dev/null \
@@ -16604,7 +16604,7 @@ cp "$H/cfg.moved" "$_bwc"
 # a row says its kind (#a6-home-redesign, prep A): row_kind, one of nine words, or none where its provider cannot say
 # yet. A switch says switch, a step a choice (a list) or an amount: the form the dialog draws it in today
 _kd=$(jq -rs '["goes", "does", "switch", "choice", "amount", "text", "fact", "head", "note"] as $nine
-    | def drawn: if .switch != null then "switch" elif .step != null then (if .step.kind == "list" then "choice" else "amount" end) else .row_kind end;
+    | def drawn: if .switch != null then "switch" elif .step != null then (if .step.kind == "amount" then "amount" else "choice" end) else .row_kind end;
     "\([.[] | select(.row_kind != null) | .id] | unique | length) \([.[] | select((.row_kind != null and (.row_kind | IN($nine[]) | not)) or .row_kind != drawn) | "\(.id): \(.row_kind)"] | unique | .[:8] | join(" | "))"' "$ROWS_SEEN" 2>&1)
 case $_kd in [0-9]*' ') ok "provide: every row_kind says one of the nine words, every switch and step the kind it is drawn as ($_kd rows)" ;;
     *) bad "row kinds" "$_kd" ;; esac

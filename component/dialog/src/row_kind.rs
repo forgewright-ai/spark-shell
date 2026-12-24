@@ -55,7 +55,7 @@ pub fn guess(r: &Row) -> RowKind {
     if r.switch.is_some() {
         RowKind::Switch
     } else if let Some(st) = &r.step {
-        if matches!(st.kind, StepKind::Pick | StepKind::Look(crate::model::Look::Face | crate::model::Look::Signs)) {
+        if matches!(st.kind, StepKind::Pick | StepKind::Look(_)) {
             RowKind::Choice
         } else {
             RowKind::Amount

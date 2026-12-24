@@ -89,9 +89,9 @@ provide_accounts_rows() {   # -> the accounts section's rows resource: the AI se
         | (if $person == "" then
             [$p[] | {id: ("accounts:" + .[0]), sign: "blank", text: .[0], columns: [.[2] | tr], tool: null, more: []}]
           else
-            [{id: "accounts:ai", sign: "blank", text: ("AI access" | tr), group: "you", more: [], tool: null, columns: [], row_kind: "amount",
+            [{id: "accounts:ai", sign: "blank", text: ("AI access" | tr), group: "you", more: [], tool: null, columns: [], row_kind: "choice",
               step: {values: [{shown: "off", sent: "off"}, {shown: "read only", sent: "read"}, {shown: "acts with your approval", sent: "act"}],
-                     at: (["off", "read", "act"] | index($ai)), set: {name: "accounts_ai", arguments: {}}, key: "level", words: ["less", "more"]}},
+                     at: (["off", "read", "act"] | index($ai)), set: {name: "accounts_ai", arguments: {}}, key: "level", words: ["back", "next"], kind: "pick"}},
              {id: "accounts:password", sign: "opens", text: "change your password", group: "you", columns: [], more: [], tool: {name: "accounts_own_password", arguments: {}}}]
             + [$p[] | . as $a | {id: ("accounts:" + $a[0]), sign: "blank", group: "people",
                 text: (if $a[1] != "" then $a[0] + " " + $sep + " " + $a[1] else $a[0] end),

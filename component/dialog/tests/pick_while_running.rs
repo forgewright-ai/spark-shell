@@ -30,7 +30,7 @@ fn section() -> Value {
         {"id": "clock:stopwatch", "sign": "runs", "text": "stopwatch", "tool": {"name": "clock_mode", "arguments": {"mode": "run"}},
          "more": [{"name": "clock_lap", "arguments": {}}], "columns": [], "children": null},
         {"id": "clock:face", "text": "face", "step": {"values": [{"shown": "round", "sent": "round"}, {"shown": "square", "sent": "square"}],
-         "at": 0, "set": {"name": "clock_face", "arguments": {}}, "key": "mode", "words": ["back", "next"], "kind": "list"}}]})
+         "at": 0, "set": {"name": "clock_face", "arguments": {}}, "key": "mode", "words": ["back", "next"], "kind": "pick"}}]})
 }
 
 /// A clock with its tools and rows read, and a step sent and not yet answered.

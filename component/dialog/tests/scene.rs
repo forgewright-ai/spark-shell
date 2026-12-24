@@ -935,11 +935,12 @@ fn a_setting_is_one_row_its_control_at_the_stop() {
     let sizes = bar_sizes();
     p.rows = spark_dialog::model::rows(
         &json!({"title": "bar", "rows": [
-            {"id": "bar:show:top", "sign": "check", "text": "top", "tool": null, "group": "place"},
-            {"id": "bar:bottom", "sign": "blank", "text": "bottom", "tool": {"name": "bar_bottom", "arguments": {}}, "group": "place"},
-            {"id": "bar:off", "sign": "blank", "text": "hidden", "tool": {"name": "bar_off", "arguments": {}}, "group": "place"},
+            {"id": "bar:row:place", "sign": "blank", "text": "place", "tool": null, "group": "place", "row_kind": "choice",
+             "step": {"values": [{"shown": "top", "sent": "top", "tool": {"name": "bar_top", "arguments": {}}},
+                                 {"shown": "bottom", "sent": "bottom", "tool": {"name": "bar_bottom", "arguments": {}}},
+                                 {"shown": "hidden", "sent": "off", "tool": {"name": "bar_off", "arguments": {}}}], "at": 0, "kind": "pick"}},
             {"id": "bar:row:text-size", "sign": "blank", "text": "text size", "tool": null, "group": "appearance",
-             "step": {"values": sizes, "at": 0, "set": {"name": "bar_text", "arguments": {}}, "key": "size", "words": ["smaller", "bigger"], "kind": "size"}},
+             "step": {"values": sizes, "at": 0, "set": {"name": "bar_text", "arguments": {}}, "key": "size", "words": ["smaller", "bigger"], "kind": "look", "look": "size"}},
             {"id": "bar:row:tray", "sign": "blank", "text": "app icons", "tool": null, "group": "appearance",
              "switch": {"on": false, "turn_on": {"name": "bar_tray", "arguments": {"state": "on"}}, "turn_off": {"name": "bar_tray", "arguments": {"state": "off"}}}}
         ]})
@@ -947,7 +948,7 @@ fn a_setting_is_one_row_its_control_at_the_stop() {
     )
     .unwrap();
     let tool = |n: &str| json!({"name": n, "title": n, "description": n, "inputSchema": {"type": "object", "properties": {}}, "annotations": {"destructiveHint": false}});
-    p.tools = spark_dialog::model::tools(&json!({"tools": [tool("bar_bottom"), tool("bar_off"), tool("bar_text"), tool("bar_tray")]}));
+    p.tools = spark_dialog::model::tools(&json!({"tools": [tool("bar_top"), tool("bar_bottom"), tool("bar_off"), tool("bar_text"), tool("bar_tray")]}));
     a.providers = vec![p];
     a.view = View::Section(0);
     a.came_from = vec![View::Home];
@@ -976,7 +977,7 @@ fn a_setting_is_one_row_its_control_at_the_stop() {
     );
     // Right on the place takes the pick beside the one in use; the light stays on the row
     a.right();
-    assert_eq!(a.keep_lit.as_deref(), Some("bar:pick:place"));
+    assert_eq!(a.keep_lit.as_deref(), Some("bar:row:place"));
     // its step goes to the provider (none runs here, so the dialog says the part that does it stopped)
     assert_eq!(a.mode, spark_dialog::app::Mode::Normal, "no question for a setting");
     assert!(a.reply.as_ref().is_some_and(|r| r.text.contains("stopped")), "{:?}", a.reply);
@@ -984,7 +985,7 @@ fn a_setting_is_one_row_its_control_at_the_stop() {
 
 /// A pick moves with the key: Right on the place shows bottom at the stop before the provider answers. Cyan's live run
 /// saw the old pick for more than 1.5 seconds while the bar had already moved. A refusal says why, and the rows read
-/// again put the pick in use back, though the provider replaced the old one's id.
+/// again put the pick in use back.
 #[test]
 fn a_pick_shows_at_once_and_a_refusal_puts_it_back() {
     refused_pick(true);
@@ -997,17 +998,17 @@ fn refused_pick(replace_id: bool) {
     p.title = "shown at the top of the screen".into();
     p.rows = spark_dialog::model::rows(
         &json!({"title": "bar", "state": "shown at the top of the screen", "rows": [
-            {"id": "bar:show:top", "sign": "check", "text": "top", "tool": null, "group": "place"},
-            {"id": "bar:bottom", "sign": "blank", "text": "bottom", "tool": {"name": "bar_bottom", "arguments": {}}, "group": "place",
-             "state": "shown at the bottom of the screen"},
-            {"id": "bar:off", "sign": "blank", "text": "hidden", "tool": {"name": "bar_off", "arguments": {}}, "group": "place", "state": "hidden"},
+            {"id": "bar:row:place", "sign": "blank", "text": "place", "tool": null, "group": "place", "row_kind": "choice",
+             "step": {"values": [{"shown": "top", "sent": "top", "tool": {"name": "bar_top", "arguments": {}}},
+                                 {"shown": "bottom", "sent": "bottom", "tool": {"name": "bar_bottom", "arguments": {}}},
+                                 {"shown": "hidden", "sent": "off", "tool": {"name": "bar_off", "arguments": {}}}], "at": 0, "kind": "pick"}},
             {"id": "bar:row:tray", "sign": "blank", "text": "system tray", "switch": {"on": false, "turn_on": {"name": "bar_tray", "arguments": {"state": "on"}}, "turn_off": {"name": "bar_tray", "arguments": {"state": "off"}}}}
         ]})
         .to_string(),
     )
     .unwrap();
     let tool = |n: &str| json!({"name": n, "title": n, "description": n, "inputSchema": {"type": "object", "properties": {}}, "annotations": {"destructiveHint": false}});
-    p.tools = spark_dialog::model::tools(&json!({"tools": [tool("bar_bottom"), tool("bar_off")]}));
+    p.tools = spark_dialog::model::tools(&json!({"tools": [tool("bar_top"), tool("bar_bottom"), tool("bar_off")]}));
     a.providers = vec![p];
     let (tx, rx) = std::sync::mpsc::sync_channel(256);
     a.servers.push(common::stub(
@@ -1016,11 +1017,10 @@ fn refused_pick(replace_id: bool) {
         Box::new(move |v, send| {
             if replace_id && v["method"] == "resources/read" {
                 let page = json!({"title":"bar", "rows":[
-                    {"id":"bar:bottom","sign":"blank","text":"bottom","group":"place",
-                     "tool":{"name":"bar_bottom","arguments":{}}},
-                    {"id":"bar:new:top","sign":"check","text":"top","group":"place"},
-                    {"id":"bar:off","sign":"blank","text":"hidden","group":"place",
-                     "tool":{"name":"bar_off","arguments":{}}},
+                    {"id": "bar:row:place", "sign": "blank", "text": "place", "tool": null, "group": "place", "row_kind": "choice",
+             "step": {"values": [{"shown": "top", "sent": "top", "tool": {"name": "bar_top", "arguments": {}}},
+                                 {"shown": "bottom", "sent": "bottom", "tool": {"name": "bar_bottom", "arguments": {}}},
+                                 {"shown": "hidden", "sent": "off", "tool": {"name": "bar_off", "arguments": {}}}], "at": 0, "kind": "pick"}},
                     {"id": "bar:row:tray", "sign": "blank", "text": "system tray", "switch": {"on": false, "turn_on": {"name": "bar_tray", "arguments": {"state": "on"}}, "turn_off": {"name": "bar_tray", "arguments": {"state": "off"}}}}
                 ]});
                 send(common::result(&v["id"], json!({"contents":[{"text":page.to_string()}]})));
@@ -1054,7 +1054,7 @@ fn refused_pick(replace_id: bool) {
     let in_use = |a: &App| a.providers[0].rows.rows.iter().find_map(|r| r.step.as_ref().map(|st| st.value().to_string()));
     assert!(common::pump(&mut a, &rx, |a| in_use(a).as_deref() == Some("top")), "{:?}", in_use(&a));
     let pick = a.providers[0].rows.rows.iter().find(|r| r.step.is_some()).unwrap();
-    assert_eq!(pick.step.as_ref().unwrap().values[pick.step.as_ref().unwrap().at].sent, "bar:new:top");
+    assert_eq!(pick.step.as_ref().unwrap().values[pick.step.as_ref().unwrap().at].sent, "top");
     let s = scene(&mut a, 600.0, 800.0);
     assert_eq!(at_stop(&s).as_deref(), Some("top"), "top again");
     assert!(a.reply.as_ref().is_some_and(|r| r.text.contains("sway did not take the move")), "{:?}", a.reply);
@@ -1069,6 +1069,12 @@ fn a_bar_module_with_a_level_draws_its_options() {
     let mut p = Provider::new("bar");
     p.ready = true;
     let module = |name: &str, level: bool| {
+        if !level && name == "bt" {
+            // a module of two values is a switch, as rows.sh sends it
+            let to = |t: &str| json!({"name": "bar_module", "arguments": {"name": name, "to": t}});
+            return json!({"id": "bar:row:module-bt", "sign": "blank", "text": name, "tool": null, "group": "power and health",
+                "switch": {"on": true, "turn_on": to("shown"), "turn_off": to("hidden")}});
+        }
         let v: Vec<&str> = if level {
             vec!["hidden", "shown", "pinned", "gauge"]
         } else {
@@ -1076,7 +1082,7 @@ fn a_bar_module_with_a_level_draws_its_options() {
         };
         let values: Vec<_> = v.iter().map(|s| json!({"shown": s, "sent": s})).collect();
         json!({"id": format!("bar:row:module-{name}"), "sign": "blank", "text": name, "tool": null, "group": "power and health",
-            "step": {"values": values, "at": 1, "set": {"name": "bar_module", "arguments": {"name": name}}, "key": "to", "words": ["less", "more"]},
+            "row_kind": "choice", "step": {"values": values, "at": 1, "set": {"name": "bar_module", "arguments": {"name": name}}, "key": "to", "words": ["back", "next"], "kind": "pick"},
             "place": {"up": {"name": "bar_move", "arguments": {"name": name, "to": "left"}}, "down": {"name": "bar_move", "arguments": {"name": name, "to": "right"}}}})
     };
     p.rows = spark_dialog::model::rows(
@@ -1123,7 +1129,7 @@ fn the_bars_text_size_stands_still_and_steps_one_size() {
         p.rows = spark_dialog::model::rows(
             &json!({"title": "bar", "rows": [
                 {"id": "bar:row:text-size", "sign": "blank", "text": "text size", "tool": null, "group": "appearance",
-                 "step": {"values": bar_sizes(), "at": at, "set": {"name": "bar_text", "arguments": {}}, "key": "size", "words": ["smaller", "bigger"], "kind": "size"}}
+                 "step": {"values": bar_sizes(), "at": at, "set": {"name": "bar_text", "arguments": {}}, "key": "size", "words": ["smaller", "bigger"], "kind": "look", "look": "size"}}
             ]})
             .to_string(),
         )
@@ -1197,9 +1203,9 @@ fn theme_subpages_show_every_short_choice_as_a_touch_target() {
     let uri = "spark-shell://theme/rows/settings/type";
     let row = |name: &str, values: &[&str], words: [&str; 2]| {
         let values: Vec<_> = values.iter().map(|v| json!({"shown":v,"sent":v})).collect();
-        let kind = if words == ["smaller", "bigger"] { "size" } else { "list" };
+        let kind = if words == ["smaller", "bigger"] { "look" } else { "pick" };
         json!({"id":name, "text":name, "step":{"values":values, "at":0,
-               "set":{"name":"theme_face","arguments":{}}, "key":"to", "words":words, "kind":kind}})
+               "set":{"name":"theme_face","arguments":{}}, "key":"to", "words":words, "kind":kind, "look":"size"}})
     };
     let rows = json!({"title":"Type and glyphs", "rows":[
         row("Typeface", &["neon","argon","xenon","radon","krypton"], ["back","next"]),
@@ -1236,9 +1242,10 @@ fn settings_in_full_screen_are_home_the_list_and_the_lit_settings_page() {
     p.ready = true;
     p.rows = spark_dialog::model::rows(
         &json!({"title": "bar", "rows": [
-            {"id": "bar:show:top", "sign": "check", "text": "top", "tool": null, "group": "place"},
-            {"id": "bar:bottom", "sign": "blank", "text": "bottom", "tool": {"name": "bar_bottom", "arguments": {}}, "group": "place"},
-            {"id": "bar:off", "sign": "blank", "text": "hidden", "tool": {"name": "bar_off", "arguments": {}}, "group": "place"},
+            {"id": "bar:row:place", "sign": "blank", "text": "place", "tool": null, "group": "place", "row_kind": "choice",
+             "step": {"values": [{"shown": "top", "sent": "top", "tool": {"name": "bar_top", "arguments": {}}},
+                                 {"shown": "bottom", "sent": "bottom", "tool": {"name": "bar_bottom", "arguments": {}}},
+                                 {"shown": "hidden", "sent": "off", "tool": {"name": "bar_off", "arguments": {}}}], "at": 0, "kind": "pick"}},
             {"id": "bar:row:tray", "sign": "blank", "text": "system tray", "switch": {"on": false, "turn_on": {"name": "bar_tray", "arguments": {"state": "on"}}, "turn_off": {"name": "bar_tray", "arguments": {"state": "off"}}}}
         ]})
         .to_string(),
@@ -3756,7 +3763,7 @@ fn a_value_alone_on_its_row_is_whole() {
     let a = section_of(
         "accounts",
         json!([{"id": "accounts:ai", "sign": "blank", "text": "AI access", "step": {"values": [{"shown": "off", "sent": "off"}, {"shown": "read only", "sent": "read"},
-            {"shown": "acts with your approval", "sent": "act"}], "at": 2, "set": {"name": "accounts_ai", "arguments": {}}, "key": "level", "words": ["less", "more"]}}]),
+            {"shown": "acts with your approval", "sent": "act"}], "at": 2, "set": {"name": "accounts_ai", "arguments": {}}, "key": "level", "words": ["back", "next"], "kind": "pick"}}]),
     );
     let s = build(&a, &nord(), &m, 600.0, 760.0, &[]);
     let said: Vec<String> = words(&s).into_iter().map(|w| w.0).collect();

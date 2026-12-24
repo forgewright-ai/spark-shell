@@ -144,15 +144,15 @@ fn ctrl_z_runs_the_undo_at_hand_and_the_key_bar_shows_it_only_while_one_is_held(
     );
 }
 
-/// A page with a group of two picks whose tool answers with its undo, and a trashed file's restore at hand.
+/// A page with a pick of two values, each with a tool that answers with its undo, and a trashed file's restore at hand.
 fn picks_page() -> (App, std::sync::mpsc::Receiver<spark_dialog::mcp::Incoming>) {
     use serde_json::json;
-    let pick = |id: &str, sign: &str, text: &str, value: &str| {
-        let tool = (sign != "check").then(|| json!({"name": "clock_format", "arguments": {"value": value}}));
-        json!({"id": id, "sign": sign, "text": text, "tool": tool, "more": [], "columns": [], "children": null, "group": "format"})
-    };
+    // each value with a tool of its own, whose set is taken back as a move is
+    let value = |shown: &str, sent: &str| json!({"shown": shown, "sent": sent, "tool": {"name": "clock_format", "arguments": {"value": sent}}});
+    let pick = json!({"id": "clock:row:format", "sign": "blank", "text": "format", "tool": null, "row_kind": "choice",
+        "step": {"values": [value("12 hour", "12"), value("24 hour", "24")], "at": 0, "kind": "pick"}});
     let week = json!({"id": "clock:week", "sign": "blank", "text": "week starts on", "columns": ["Sunday"]});
-    let rows = json!({"title": "clock", "rows": [pick("clock:12", "check", "12 hour", "12"), pick("clock:24", "blank", "24 hour", "24"), week], "short": []});
+    let rows = json!({"title": "clock", "rows": [pick, week], "short": []});
     let tools = json!([{"name": "clock_format", "title": "clock format", "inputSchema": {"type": "object", "properties": {"value": {"type": "string"}}},
         "annotations": {"destructiveHint": false}}]);
     let (mut app, rx, tx) = app_with(&["clock"]);
@@ -173,7 +173,7 @@ fn picks_page() -> (App, std::sync::mpsc::Receiver<spark_dialog::mcp::Incoming>)
     assert!(pump(&mut app, &rx, |a| a.providers[0].ready
         && !a.providers[0].tools.is_empty()
         && a.providers[0].rows.rows.len() == 2));
-    assert!(app.providers[0].rows.rows[0].step.is_some(), "the group is one pick");
+    assert!(app.providers[0].rows.rows[0].step.is_some(), "one pick");
     app.view = View::Section(0);
     app.pixels = true;
     app.undo = held("notes.md is in the trash").undo;
