@@ -1,0 +1,919 @@
+# test/voice.known -- the messages that break the voice rule today, a message a line: its rules, a tab, the
+# msgid (\n, \t and \\ escaped), and a tab and its msgctxt when it has one. The list only shrinks: a new
+# message passes, and a listed rule that passes now is red until its line loses it. Written by:
+#   python3 -I test/voice_check.py --write-known
+3	 The person reads Brazilian Portuguese: write every sentence of your answer for them in Brazilian Portuguese.
+10	$1 is a palette file of yours ($PALETTE_DIR/$1.env): remove the file to drop it
+10	$1 is a wallpaper, and macOS has its own desktop
+10	$1 is not a bar command: on, off, top, bottom, size, labels, motion, tray, workspaces, pin, unpin, hide, show, gauge, move, settings, keys, status, volume, panel, or words for what you want
+6	$1 takes on or off
+6	$_a takes the reminder's name (spark-shell reminders lists them)
+6	$_a takes the words
+10	$_first is not a section of the dialog
+10	$_sw, so the dialog keeps its word search
+10	$_tpl is the theme's own picture, which leads: it is no panel $1 beside itself
+10	${WALLPAPER##*/} is the theme's own picture, which leads: it is no panel $1 beside itself
+6	%s %s: cancelled (it takes a typed yes)
+A	%s changes · nothing done yet
+4	%s could not be changed; check its current state
+10	%s could not be let go
+4	%s could not install: %s. %s brings this system up to its repository; run it now? [y/N] 
+4	%s did not answer in %s seconds; open the page again to try once more
+4	%s did not apply %s %s; the saved setting is unchanged
+10	%s has no settings of its own
+4	%s is at %s%%, not the requested %s%%; the audio system did not take that level
+7	%s is connected and gives no sound: disconnect it and connect it again
+4	%s is connected; it has no folder on this computer (gvfs-fuse)
+10	%s is kept, signed and its sha256s checked, the look as it was -- spark-shell theme let go %s lets it go
+10	%s is kept, the look as it was
+10	%s is not a bar command: on, off, top, bottom, left, right, size, labels, motion, tray, workspaces, pin, unpin, hide, show, gauge, move, settings, keys, status, volume, panel, or words for what you want
+10	%s is not pinned to the pad
+10	%s is part of the dialog: Esc closes it
+10	%s is pinned to the pad already
+4	%s is saved again; %s
+4	%s is starting; a card shows until its window opens
+4	%s monitoring ended; refresh the networks
+4	%s moves inside its group, %s (%s); the group moves as one: spark-shell bar move %s %s GROUP
+4,10	%s no bar of ours runs, so it cannot ring; the calendar shows the time left
+10	%s on the pad
+10	%s opens the dialog
+10	%s pinned to the pad
+6	%s takes %s
+6	%s takes a drive's name (spark-shell desktop storage lists them)
+6	%s takes a module's name: %s
+6	%s takes a name: lowercase letters, digits and -
+6	%s takes a new name
+6	%s takes a setting and its value: %s
+6	%s takes a share's address (spark-shell desktop storage lists them)
+6	%s takes minutes, 0 to 999 (0: never)
+6	%s takes no action
+6	%s takes on or off
+6	%s takes one name: an exhibition's or a work's
+A	%s tools · this computer, from spark-shell
+10	%s unpinned from the pad
+4	%s was requested, but the window state did not confirm it; check the window before trying again
+6	%s: %s takes on or off
+6	%s: %s takes on, off or theme
+6	%s: %s takes the words
+6	%s: adjust takes a whole number of percentage points, -100 to 100
+4	%s: current audio target could not be read; nothing changed
+6	%s: level takes 0 to 100
+6	%s: show takes icons, names or theme
+4	%s; its card did not take its old profile back
+4	%s; its card is back as it was
+4	%s; nothing changed
+4	%s; recovery is unconfirmed and those changes are preserved
+4,10	%s; the theme plays its own once both are there
+4	(%s); they change how this machine starts:
+A	1 change · nothing done yet
+4	; previous profile settings remain
+4	; previous settings restored
+4	; recovery receipt %s
+4	; set DNS explicitly for this static connection
+4	; the connection changed again, so inspect it in the native manager
+4	; the feeder stopped there: put the sheets left back and add a page
+4	; the previous connection was restored
+2,4	A number and Enter changes its row; Enter alone goes on: 
+4	ALSA refused the file; recovery could not be confirmed
+2	Application request must be an object
+2	Battery at %s percent
+2,7	Battery at %s percent: plug in or save your work
+2	Battery at %s percent: shutting down at %s
+2	CREDITS.md in %s
+4	CUPS still lists that printer; the removal is not confirmed
+2	Category no longer exists
+2	Continue? [y/N] 
+3	Enter reads every package and its license: apps, tools and parts, each a list, and an export as CycloneDX.
+3	Enter runs every test of the setup: the shell, the config files, the desktop, the login, and says what to fix.
+4	Flatpak installed metadata; application behavior is not inferred
+2,3	Font Book shows any other font's PostScript name.
+2,3	Hiding only changes the launcher. Confirm in Flatpak.
+2	Invalid native Apps response
+2,3	It adds a GRUB settings file and runs update-grub (sudo).
+2,3	It edits the GRUB settings and the runit boot files (sudo).
+2,3	It edits the kernel command line and runs mkinitcpio -P (sudo).
+2,3	It ended five times and was not started again. Nothing stops a program when memory runs out: spark-shell check says more.
+2	Listening, a pause ends it
+2,3	Log out and log in on the first console (tty1) to start the desktop.
+2	Memory is running out
+2	Memory ran out
+4	NetworkManager did not answer; check the native connection
+4	NetworkManager refused the change; check native permissions and connection settings
+2,3	No console fonts under /usr/share/kbd/consolefonts or /usr/share/consolefonts.
+2	Not all of it could be written: %s
+2,3	Not all of it is done: the todo rows above say what is left.
+2,3	Not taken, as no key in allowed-signers signed them:%s.
+2,3,10	Nothing of yours is left to stop.
+2	Nothing to do
+2	Other is the fallback category
+2,3	Plug in to keep it on, or cancel.
+2	Publishing %s to the Gallery means:
+2,3	Reminders need Python 3 to verify the local time before saving.
+2,3	Repainted %s open terminals.
+2,3	Repainted 1 open terminal.
+2,3	Restart to reach the login screen.
+2	Saved themes (folders in %s):
+2,3	Set up: %s.
+2,3	Show or hide the band for dragging the floating keyboard.
+2,3,4,10	Start a timer: length is like 10m, 1h30m or 90s (24 hours at most), then its words; five at once at most. It rings at its end where our bar runs.
+2,3	Stopped %s and %s more to keep the desktop running.
+2,3	Stopped %s to keep the desktop running.
+2	That category already exists
+2	That category is first already
+2	That category is last already
+2	The console fonts in %s, as spark-shell font takes them:
+2,3	The desktop is off (spark-shell on desktop brings it back). This is your shell.
+2	The exhibitions at %s (%s), signed by a key in allowed-signers:
+2	The gallery at %s (%s), signed by a key in allowed-signers:
+2	The last exhibitions seen, %s:
+2	The last looks (spark-shell theme back steps through them):
+2,7	The machine could not shut down
+2	The machine stays on
+2,3,7	The machine woke with the session open. Super+Escape locks it.
+2	The memory guard stopped
+2	The monospace faces here, by PostScript name (the size is points, 13):
+2	The palettes (yours in %s come first):
+2,7	The screen did not lock
+2,3	There is no GRUB with update-grub here, so the boot loader stays as it is.
+2,3	There is no console-setup, vconsole.conf or rc.conf here.
+2,3	This Arch has no unified kernel image, so its kernel line is the boot loader's and stays as it is.
+2,3	This Linux boots through grub2-mkconfig, whose boot entries spark-shell does not edit, so the boot stays as it is (Fedora and openSUSE boot quiet already).
+2,3	To upgrade or uninstall, check ownership in your system software manager.
+A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
+2,3	Use the desktop theme on the login screen. A terminal asks for administrator approval.
+4	VPN creation finished but its final private state is unconfirmed; inspect its recovery
+4	VPN creation was not verified; select its current native state before removing it
+6	VPN discovery takes no target
+10	VPN import needs its own private process environment
+4	VPN import prepared for review; no native profile has been created
+4	VPN monitoring ended; refresh the profiles
+4	VPN reconnection was not acknowledged; refresh its current state
+6	VPN takes a provider session and one structured operation
+3,10	WSL has no boot of its own: Windows boots it.
+3	WSL has no console: the font is Windows Terminal's.
+4	Wi-Fi is disconnected; the created profile was removed
+4	WireGuard needs manual addresses; OpenVPN accepts automatic or manual addressing
+3,10	a band of the theme color behind the pad.
+3	a file can go with a question to spark.
+6	a full-screen window covers the bar: it takes no keys there
+3	a keyboard on the screen, for a touch screen.
+4	a network manager already runs this machine; another is not installed over it
+4	a new iwd profile for this network exists; its origin is unproven, so it was preserved
+4	a picture is read through rsvg-convert (the %s package), which is not installed; a PNG is read without it
+6	a power takes a whole number
+4	a printer environment override is active; change it before choosing a default
+4	a private VPN import asset changed; prepare the import again
+6	a reminder takes a day and a time, then the words (tomorrow 09:00 call the dentist), a time alone for today or else tomorrow (5pm gym), or a while from now (gym in 10 minutes)
+4,10	a running sway shows %s now, and %s; a palette with a drawing of its own replaces it
+4	a running sway shows its first frame now, and %s; spark-shell theme motion on plays it
+4	a saved iwd profile for this network exists again; it was preserved
+4	a selected VPN file is unavailable; select it again
+4	a side needs spark-bar; the bar stays where it is
+3	a tap on the touchpad clicks.
+7	a theme from a picture
+6	a timer takes one minute or five more
+7	add a page (%s so far)
+6	add takes the words of the note
+6	address takes a prefix and gateway
+6	an NFS export takes no user
+4	an existing native table is not owned by this journal; preserve it
+10	an imported VPN profile can use only credential files in its own folder
+6	an open network takes no password
+10	animation %s %s from the dialog's next opening
+10	animation none %s the dialog opens and closes with no motion
+6	animation takes none, %s, next or back
+6	animation takes none, %s, next, back or theme
+6	animation takes one word
+4	another client activated this VPN; preserve its current state
+3	another layout, to switch to while you type.
+4	another native activation now uses the created profile; recovery preserved it
+4	another native connection is now active; recovery left it unchanged
+4	another native network is now active; recovery left it unchanged
+4	another network change is still running; inspect it before retrying
+4	appearance changed or unavailable; reopen and try again
+3	applies to everyone. desktop themes stay unchanged.
+4	apply failed; prior native network settings could not be restored
+4	apply failed; prior native network settings restored and confirmed
+3	apps as icons, as names, or both.
+4	asked %s to open; no new window came
+6	attach takes %s
+6	attach takes %s already
+6	back takes no word
+6	bar size takes auto, a size from 6 to 40, bigger or smaller
+6	bar workspaces takes a count from 1 to 10
+6,10	bar: pad show takes icons, names or theme
+6,10	bar: pad view takes icons or titles
+6	bar: size takes auto, a size from 6 to 40, bigger or smaller
+6	bar: tray takes on or off
+6	bar: workspaces takes a count from 1 to 10
+4	bluetooth discovery changed; refresh the devices
+3,4	bluetooth on this computer; off, no device connects.
+4	bluetooth operation interrupted; refresh the devices
+4	bluetooth pairing failed; check the native service and permissions
+4	bluetooth restarted; choose the device again
+4	bluetooth restarted; refresh the devices
+4	brightness changed before apply; inspect it again
+4	brightness changed since this receipt; those changes are preserved
+4	brightness could not be read; nothing changed
+4	brightness could not be set; inspect its current value
+4	brightness readback failed; the result is unconfirmed
+6	brightness takes 1 to 100, up or down
+6	brightness takes a screen by its port
+10	bring back a window from the pad
+3	cancelled. nothing started.
+4	cannot reliably order matching windows in separate groups; choose a window in Workspace or use Application default
+6	capture takes screen, area or window
+4	change not confirmed; check the selection and retry
+3	checking.
+10	clipboard history is off: settings > home dialog turns it on
+6	clock takes on or off
+6	compress takes the items of one folder
+6	connect takes a share's address: smb://server/share, smb://user@server/share or nfs://server/path
+4	connected %s; it has no folder on this computer (gvfs-fuse)
+7	connection settings
+7	could not be written now: tried again at the next on, update or login
+4	could not create a private reminder identity; nothing saved
+10	could not hand back what spark-shell set up for micro
+10	could not keep the look to change$(store_said)
+10	could not keep the look$(store_said)
+4	could not move the reminder; check its time before trying again
+4	could not prepare the note; nothing was written
+3	could not save system appearance.
+4	credentials must be entered by the person in secure input; nothing is staged
+3,4	current native policy adopted as a new baseline. interrupted intent remains unconfirmed; historical undo is unavailable. no native policy was changed.
+4	desktop entry via GIO; package data from %s
+4	desktop entry; package metadata unavailable
+10	dialog
+4	dictation; the speech models, %s
+3	disconnect this device. it stays paired.
+7	dismiss the %s on the screen
+7	dismiss the one on the screen
+6	display %s takes a connected screen and its trial token
+6	display %s takes minutes, 0 to 999 (0: never)
+4	display configuration changed during apply; those changes are preserved
+4	display readback failed; the result is unconfirmed
+4	display recovery could not be verified; the trial record is retained
+4	display recovery record could not be written; nothing changed
+4	display settings changed since this receipt; those changes are preserved
+6	display: %s takes minutes, 0 to 999
+6	display: brightness takes 1 to 100, up or down
+6	display: brightness takes a screen by its port
+6	dns takes servers
+6	do-not-disturb takes on or off
+6	dock-home takes the pixels home needs
+4	enter the VPN username for password authentication; leave it empty for certificates alone
+6	exhibition takes no word
+6	face takes neon, argon, xenon, radon or krypton
+6	face takes one word: neon, argon, xenon, radon or krypton
+6	family takes one word: stone, star or banner
+6	family takes stone, star or banner
+6	find takes the words to look for
+4	firewall intent reconciliation could not be verified; retain both receipts
+4	firewall observation ended; close and reopen firewall to refresh
+4	firewall observation ended; reopen firewall to refresh
+4	firewall observation timed out; reopen firewall to refresh
+4	firewall status only reads; the next authorized change records its outcome
+4	firewall work was cancelled; refresh native state
+4	firewall: a native nftables activation link needs package review; its configuration is preserved
+4	firewall: an existing native nftables service needs package review; its configuration is preserved
+4	firewall: linked native unit directories need package review; their configuration is preserved
+4	firewall: native preset directories cannot be inspected; package installation stopped
+4	firewall: native presets changed during review; package installation stopped
+4	firewall: native presets could not be inspected safely; package installation stopped
+4	firewall: native presets exceed the inspection bound; package installation stopped
+4	firewall: native presets would enable nftables.service; review that policy before installing the backend
+4	firewall: native service preset verification is unavailable; package installation stopped
+4	firewall: native service presets could not be verified; package installation stopped
+4	firewall: package installed, but native service inactivity could not be verified; inspect nftables.service before continuing (native changes are preserved)
+7	floating keyboard band
+4	focus existing is unavailable here; choose application default in its details
+10	from the look in use
+6	gallery takes no word
+6	glyphs takes one word: signs or words
+6	glyphs takes signs or words
+7	hide the on-screen keyboard
+6	hold takes start or stop, or nothing to say who holds the screen
+3	holding a key for voice input needs a newer spark.
+6	home --file takes one file
+3	home and the desktop in this language.
+10	home dialog
+4,10	home did not map; the incomplete launch was stopped
+3	home keeps what you copy, to paste it again later.
+6	home size %s %s Home takes it the next time it opens
+6	home size takes auto, a size from 6 to 40, bigger or smaller
+6	home: calc takes a sum
+6	home: icons takes on or off
+6	home: size takes auto, a size from 6 to 40, bigger or smaller
+6	home: spacing takes none, groups or rows
+6	home: types takes file endings: txt md
+3,7	how a right click is made: two fingers, or the corner.
+4	how busy the processor is since the last line; pinned, its number, with a gauge or none
+3	how far one stroke of two fingers scrolls.
+3	how far one turn of the wheel scrolls.
+3	how fast a held key repeats.
+3	how fast the pointer moves.
+4	how full the disk that holds your home folder is; pinned, its number, with a gauge or none
+3,4,7	how large the words and signs on the bar are; auto follows the text.
+3	how large the words are in terminals and home.
+3	how large the words in home are.
+3	how long a key is held before it repeats.
+3,7	how long after the screen goes dark the session locks.
+3	how long the screen stays on when nobody uses it.
+3	how many workspaces the bar shows a number for.
+3	how much air stands between the apps.
+3	how much of the wallpaper shows through windows.
+3,10	how tall the pad is.
+3,10	how wide the pad is along its edge.
+3,10	how wide the pad is when it stands at a side.
+3	how you talk to spark: a click on the mic, or off.
+6	icons takes on or off
+6	icons takes on, off or theme
+6	icons takes one word: on or off
+6	idle takes off, or nothing: the idle screen now
+7	install NetworkManager
+6	install takes a gallery name of 40 letters at most
+6	install takes a gallery name: lowercase letters, digits and -
+3	installation changed or ownership unclear. review it in Software.
+4	installed; enable NetworkManager with the native service manager
+10	invalid terminal launch
+10	it holds a file that is none of its own: %s
+10	it holds a hard link to its own folder
+6	it takes on or off
+10	its ANIMATION is own, and it has no opening and closing of its own
+10	its band says pad and how many wait
+4	its card did not take its profile back; nothing changed
+4	its card did not take the profile %s needs; nothing changed
+4	its card's profile changed; those changes are preserved
+4,10	its card's record is not one of ours; nothing changed
+10	its loop %s has no picture of its own
+4	iwd already saved this network; connect to its saved profile
+4	iwd cannot confirm WPA3 on a hidden network; choose WPA2 or join it with iwctl
+6	iwd takes a passphrase of 8 to 63 characters, not a 64 digit key
+7	join a hidden network
+3,7	join a network that hides its name. you type the name and the password.
+6	joining it again takes its password
+10	just now
+3,10	keep this look as a theme of yours, by a name.
+10	keeping %s, the look as it was
+6	keyboard %s takes one value
+6	keyboard remove takes one layout
+6	keyboard screen takes on, off or toggle
+4	keyboard: %s (default; spark-shell desktop keyboard us br sets some)
+6	keyboard: screen takes on or off
+6	labels takes on or off
+6	labels takes on, off or theme
+6	language takes use
+10	launch
+6	layout: new takes the words for it
+6	layout: restore takes the name
+6	layout: save takes a name
+10	let go
+10	let go NAME -- which kept exhibition, or which of its works?
+10	let go: %s
+6	light takes up or down
+6	list takes no word
+A	loading…
+6	login takes a saved share's address and on or off
+6	login takes on or off
+3,7	look again for scanners on this computer and the network.
+3	look for devices nearby that can be paired.
+7	look for scanners again
+6	loop $1 takes an MP4, or none
+3	macOS has no boot menu or kernel line to quiet.
+3	macOS has no login notice or boot menu to quiet.
+3	managed firewall policy confirmed.
+3,4	managed firewall trial applied; confirm before the recovery timer expires.
+4,6	manual addressing needs addresses; automatic addressing takes no static address or gateway
+6	media takes %s
+6	media takes one of %s
+6	memory guard takes on or off
+10	minimize needs spark-shell, and this dialog was started without it
+4	missing packages require a full system upgrade; pacman asks first
+6	motion takes on or off
+6	motion takes one word: on or off
+10	move the lit app's category up or down
+10	move the lit module or its group
+10	move the lit screen beside another
+4	moving wallpaper %s %s on or off; %s wallpapers move
+4	moving wallpaper on %s %s is still; %s wallpapers move
+4	multiple saved credentials match this VPN; resolve them in the native keyring
+4	native VPN activations are changing; refresh their state
+4	native VPN interfaces changed; refresh their state
+4	native VPN objects are changing; refresh the profiles
+4	native VPN settings changed after this receipt; recovery preserves them
+4	native VPN state changed during recovery; refresh its state
+4	native Wi-Fi changed before activation; refresh the networks
+4	native Wi-Fi changed before persistence; refresh the networks
+4	native Wi-Fi changed; refresh the networks
+4	native Wi-Fi networks changed since the join; their settings were preserved
+4	native Wi-Fi profiles changed during discovery; refresh the networks
+4	native Wi-Fi settings changed during persistence; they were preserved
+4	native access points changed during discovery; refresh the networks
+4	native address attributes changed again; inspect recovery in the native manager
+4	native address attributes changed since this receipt; undo leaves them alone
+4	native address attributes changed; recovery leaves them alone
+4	native connectivity changed after recovery; the created profile was preserved
+3,4	native firewall absence verified; interrupted intent retained as unresolved history. no policy was activated.
+4	native firewall policy changed during discovery; refresh its state
+4	native firewall policy changed during rule discovery; refresh its state
+4	native firewall policy changed; refresh the selected target
+4	native firewall readback is delayed; current state is unconfirmed
+4	native firewall state changed; refresh the selected policy
+4	native firewall work did not complete; refresh its status and recovery receipt
+4	native network settings changed since this receipt; undo leaves them alone
+4	native network settings changed; inspect them before recovery
+4	native proposal could not be validated; refresh its state
+4	native saved and applied IP settings differ; reconcile them in the native manager before editing
+4	native saved and applied IP settings differ; undo leaves the current connection alone
+4	native settings changed before this operation; recovery leaves them alone
+4	native storage discovery was incomplete; refresh the devices
+6	network %s takes one value
+6	network address takes an interface, address with prefix and gateway (or none)
+6	network dns takes an interface and servers (comma separated, or auto)
+6	network group membership takes effect at the next login
+4	network settings changed since this receipt; recovery leaves them alone
+4	network settings changed since this receipt; undo leaves those changes alone
+6	network show takes an interface
+6	network takes setup, show, address, auto, dns or restore
+4	network work stopped; inspect the recovery receipt before retrying
+6	new takes no words (spark-shell notes add WORDS writes them)
+4	new window is no longer declared; choose application default in its details
+10	no Wayland compositor here: the dialog opens no window of its own
+3,7	no bar: the whole screen is for your windows. Super still opens home.
+4	no document is being scanned; scan a document first
+4	no installed driver prints to %s; add it from its driverless entry, or install its driver from the distribution
+6	no manager here takes its settings
+4	no saved credential matches this VPN; use private human entry
+3	no sound from this output until it is on again.
+10	no theme of yours named $_rnf
+4	no unique %s named %s; select its device in the list
+4	no unique note named $*; use its filename (spark-shell notes lists them)
+4	no unique reminder done named %s; use its UID
+4	no unique reminder named %s; select it in Calendar
+10	no window is on the pad
+10	no window opened just now
+7	no wired network here
+6	none takes no word
+A	none · more
+4	not declared by desktop entries; this does not imply a sandbox or unrestricted access
+3	not measured yet: Enter measures what uses the disk, your home folder by folder, and what can be cleaned.
+10	not on macOS, which has its own %s settings
+10	not on macOS, which has its own Dock
+10	not on macOS, which has its own Finder
+10	not on macOS, which has its own desktop
+10	not on macOS, which has its own dictation
+10	not on macOS, which has its own display settings
+10	not on macOS, which has its own keyboard settings
+10	not on macOS, which has its own lock
+10	not on macOS, which has its own login screen
+10	not on macOS, which has its own media keys
+10	not on macOS, which has its own notifications
+10	not on macOS, which has its own picture viewer
+10	not on macOS, which has its own power menu
+10	not on macOS, which has its own window keys
+10	not on macOS, which holds its own screen
+10	not on macOS, which maps its own touch
+10	nothing is lit: an arrow or a click lights a row
+6	notifications: do-not-disturb takes on or off
+4,7	notifications: the new server did not start; the next notification or your next login starts it
+7	notifications: the server from before this update keeps running until your next login
+6	online takes on or off
+6	open takes a note's name
+10	open the lit module's own settings
+4,10	open the row under it; a file, a window or a copied entry is lit first, and a second click opens it
+10	pad
+6,10	pad %s takes one app id
+3,10	pad %s: an app id is letters, digits, dots, _, + and -, 1 to 255, not starting with - or .
+10	pad band %s
+10	pad band %s %s %s%s
+6,10	pad band takes on or off
+10	pad hidden, %s windows
+6,10	pad place takes PLACE WIDTH SIDE [HEIGHT]: %s
+10	pad place: bar, or top, bottom, left or right and center, start, end or pixels along that edge, or free X Y
+10	pad place: the height is pixels, 0 to 9999 (0: as many rows as needed)
+10	pad place: the width at a side is pixels, 36 to 9999
+10	pad place: the width is pixels, 0 to 9999 (0: as wide as the screen allows)
+10	pad show
+6,10	pad show takes icons, names or theme
+6,10	pad takes keys, toggle, place PLACE WIDTH SIDE [HEIGHT], band on|off or show icons|names|theme
+10	pad view %s
+10	pad view %s %s %s%s
+6,10	pad view takes icons or titles
+10	pad, %s windows
+6	pair takes a theme in the other light, or none
+3	pair this device, then it connects.
+6,10	panel $1 takes a picture, or none
+6,10	panel takes 2 or 3, then a picture or none
+4,13	partially completed: %s action(s) completed; the remaining actions were not completed
+6	password-only authentication takes no client certificate or private-key file
+6	picture takes a picture's path
+6	place takes tiled, floating, full, left, right, up, down or min
+10	place the window at a half, a quarter, then on the pad
+3	play the sound here.
+6	pointer takes default, or a cursor theme's name and its size in pixels (Adwaita 32)
+6	portrait takes a picture, or none
+6	position takes two whole coordinates, -65535 to 65535
+6	power takes lock, suspend, logout, restart or shutdown
+4	power-off was requested, but the device is still present; refresh the devices
+4	powering off this enclosure would affect another drive; disconnect its volumes using native controls
+6	preview takes a palette's name, or off
+4	previous Wi-Fi network is active; the joined network was removed
+4	previous Wi-Fi network is active; the joined profile was forgotten
+4	previous Wi-Fi profile is active; the created profile was removed
+3	previous managed firewall policy verified.
+6	printers: add takes an address, a name or a URI with no space
+6	printers: add takes an address, then name= or driver=
+6	printers: option takes a printer, setting= and value=
+4	prior config restored; native connection recovery is not confirmed
+4	prior profile restored; native reconnection is unconfirmed; reconnect it in the native manager
+6	profile discovery takes no target
+6,10	publish takes one theme of yours
+7	put back
+7	put back	hint
+4	recovery requires local human authorization; use the native action
+6	reel $1 takes an animated WebP, or none
+6	reel takes open or close, then an animated WebP or none
+4	reminders: no unique reminder named %s; select it in Calendar
+6	reminders: restore takes the reminder's name
+4	remove a keyboard layout; the last one stays
+4	removed VPN credentials require a new human import; the profile cannot be recreated from this public receipt
+4,10	restart and shut down from the dialog; this machine cannot suspend
+3	restarting.
+6	restore takes saved login, yes or no and connected yes or no
+6	restore takes split, tabs or stacked
+7	save this workspace
+6	saver takes clock, art, spark, starfield or drift
+6	saver takes one name: $(saver_list | sed 's/ /, /g')
+6	scale takes a positive decimal
+7	scan a document with %s
+6	screens takes no word
+7	search by meaning, attach, model and talk need spark, which is not here
+3	search finds what words mean, not only the words.
+4	selected Wi-Fi network connected; iwd saved it
+4	selected Wi-Fi network connected; wpa_supplicant keeps it until it restarts, as its file cannot be looked at
+4,6	selected Wi-Fi network connected; wpa_supplicant keeps it until it restarts, as its file takes no changes
+4	selected Wi-Fi network connected; wpa_supplicant keeps it until it restarts, as its file was changed outside
+4	selected Wi-Fi network connected; wpa_supplicant keeps it until it restarts, as saving could open its file of keys to other accounts
+6	selected Wi-Fi profile removed until wpa_supplicant restarts, as its file takes no changes
+10	send a window to the pad and bring it back
+6	settings takes one module: $(printf '%s' "$BAR_ENUM_SETTINGS" | sed 's/|/, /g')
+6	show takes icons, names or theme
+6	show takes no word
+7	show the last one again
+7	show the on-screen keyboard
+3	shutting down.
+10	sign out or power off
+10	signed in
+10	signed in now
+6	size takes auto, a size from 6 to 40, bigger or smaller
+4	some volumes were unmounted; drive ejection did not complete
+4	sound changed before apply; inspect it again
+4	sound changed since this receipt; those changes are preserved
+4	sound recovery record could not be written; nothing changed
+6	spacing takes none, groups or rows
+6	spacing takes none, groups, rows or theme
+6	spacing takes one word: none, groups or rows
+3,4	spark answers questions here; off, home only finds.
+3	spark's voice is off: spark voice clear turns it on.
+4	spark-shell %s is spark-shell %s now; the old words go in a later update
+4	spark-shell bar move NAME first, last, left, right, before NAME or after NAME; a NAME is a module (%s) or a group (%s)
+6	spark-shell bar status: jq is not installed, so the bar takes no clicks (spark-shell on)
+3	spark-shell font FACE SIZE puts one in %s.
+3	spark-shell needs sudo once, now: %s.
+4	spark-shell off puts back what this run sets up; packages stay
+3	spark-shell off puts both back and sets them to no.
+3	spark-shell quiet boot off puts it back.
+4	spark-shell sbom: %s did not answer in %s seconds; try again
+3,4,10	spark-shell theme NAME uses one everywhere; theme save NAME keeps the look in use.
+3,10	spark-shell theme install NAME saves one, the look as it was.
+3,10	spark-shell theme keep NAME keeps an exhibition or one of its works, the look as it was.
+3	spark-shell: %s files updated for the new palette.
+3	spark-shell: nothing was changed.
+3,4	spark-shell: package installation failed; setup stopped before changing shell or desktop files.
+3	spark-shell: sudo refused. Nothing was changed.
+10	spark-shell: the clone has changes of its own: %s
+10	spark-shell: the clone has commits of its own: %s
+3	spark-shell: the desktop did not start.
+3	spark-shell: the login screen did not start.
+3,4	spark-shell: the packages are not in; setup stopped before changing shell or desktop files.
+7	storage discovery could not be confirmed
+6	storage takes mount, open, unmount, eject or lock
+6	storage takes mount, unmount, open, eject, unlock or lock and a drive's name, or connect, disconnect, forget or login and a share's address
+6	storage: login takes a share's address and state on or off
+6	storage: restore takes a share's address, saved login, yes or no and connected yes or no
+10	suspend, restart and shut down from the dialog
+7	suspend: this machine cannot suspend
+4	sway and %s; logging in on tty1 starts it
+6	takes the login screen away
+10	talk is a page of the dialog: spark-shell dialog talk
+4	text at %s %s new windows and the bar take it; the pointer %s pixels
+4	text in %s %s from spark-shell on, which installs it; neon until then
+6	text takes a size, 6 to 40, bigger, smaller or theme
+4	that %s is gone; pick one in the list
+4	that display trial is no longer current; inspect the screen again
+4	that scanner is no longer found; look for scanners again
+10	the %s screen has no picture of its own: it shows the wallpaper
+4	the Bluetooth bus restarted; choose the device again
+4	the OpenVPN profile contains an unsupported option; hooks cannot be imported
+4	the VPN activation was not acknowledged; select its current native state before disconnecting
+4	the VPN devices changed; recovery preserves the current activation
+4	the VPN interface already exists; preserve its native owner
+4	the VPN request ended after native dispatch; inspect its recovery receipt
+4	the VPN request timed out; refresh its observed state
+4	the VPN request was cancelled; refresh its observed state
+4	the VPN selection is stale; refresh the profiles
+4	the VPN session ended; refresh its native state before retrying
+4	the Wi-Fi interface changed; refresh the networks
+4	the Wi-Fi join was not confirmed; inspect recovery receipt %s before retrying
+4	the Wi-Fi request timed out; refresh its observed state
+4	the Wi-Fi request was cancelled; refresh its observed state
+4	the Wi-Fi session ended; refresh its native state before retrying
+4	the WireGuard profile contains an unsupported option; hooks cannot be imported
+4	the action completed; private details withheld
+4	the active native Wi-Fi connection changed; refresh the networks
+4	the applied native IP settings changed; reapply leaves them alone
+4	the audio configuration changed; those changes are preserved
+4	the audio target changed during apply; the result is unconfirmed
+3	the bar along the bottom of the screen.
+3,7	the bar as it came: its order, its hidden modules, its pins and its gauges.
+3,7	the bar moves as things change: a gauge fills, a sign fades.
+6	the bar takes no keys here: spark-bar is not running (spark-shell on desktop)
+4	the brightness of the screen the bar is on; pinned, a number sets it, with a gauge or none
+3,7	the button that clicks: left, or right for the left hand.
+10	the clipboard's history shows in the dialog alone
+4	the committed firewall journal changed; preserve the newer record
+4	the controls are still loading; press Enter when they appear
+4	the created VPN changed or is active; preserve its current state
+4	the created VPN is absent; a later native profile was preserved
+4	the created Wi-Fi profile changed; its native settings were preserved
+4	the created native profile was replaced; refresh the networks
+4	the current native firewall does not match a complete recorded policy; preserve it
+3	the desktop already has the new theme. a terminal will ask for administrator approval to change the login screen for everyone.
+6	the desktop is slow: see what runs and what it takes
+4	the device changed before apply; inspect it again
+4	the device paired; cancellation stopped trust and connection
+10	the dialog closes with Esc
+10	the dialog does not answer that
+10	the dialog is not installed: nothing can hold the copy
+4,10	the dialog is the Linux desktop's; in a terminal here, spark-shell panel
+10	the dialog's window is not found
+4	the display changed since this trial; inspect it before keeping it
+4	the display recovery timer could not be recorded; nothing changed
+4	the display refused recovery; the trial record is retained
+4	the display target changed; recovery is unconfirmed
+4	the display target changed; the trial is not kept
+4	the drive changed during ejection; refresh the devices
+4	the drive's partitions changed; refresh the devices
+4	the encrypted volume has no UUID; use the native tools
+4	the encrypted volume holds more than one volume; use the native tools
+4	the firewall journal changed; preserve the newer record
+4	the firewall journal is invalid; preserve it for administrator review
+4	the firewall operation deadline expired; refresh native state
+4	the firewall policy changed; refresh and select it again
+4	the firewall result could not be durably verified; retain its recovery receipt
+4	the firewall session ended; refresh its native state before retrying
+3,7	the icons other apps put on the bar, such as a chat app.
+4	the interrupted firewall change has concurrent native edits; preserve its recovery record
+4	the iwd profile changed since the join; it was preserved
+10	the jobs folder is not ours
+4	the joined Wi-Fi network is no longer known as this join's; forget it from the networks
+4	the joined Wi-Fi network was removed until wpa_supplicant restarts; forget it from the networks to take it out of its file
+4	the kernel disk identity is unavailable; refresh the devices
+3	the key that starts an accent or a symbol.
+3	the kinds of file that can go with a question.
+4	the layout did not finish; some windows may already be open
+6	the login screen takes the screens at spark-shell on login (sudo)
+10	the look could not be made$(store_said)
+10	the look could not be made%s
+10	the look in use is on the screen again
+4	the managed firewall changed before final readback; retain its recovery receipt
+4	the managed firewall changed outside this record; preserve native policy
+4	the managed firewall identities were replaced; preserve native state
+4	the memory in use; pinned, its number, with a gauge or none
+3	the microphone a step less sensitive.
+3	the microphone a step more sensitive.
+3	the microphone hears nothing until it is on again.
+4	the microphone, a red dot while something records; pinned, its level
+4	the mirror could not be confirmed; inspect the screen before retrying
+10	the moving wallpaper is the Linux desktop's: macOS has its own
+4	the native VPN did not reach its active state; inspect its recovery receipt
+4	the native VPN gateway changed; preserve its current routing policy
+4	the native VPN manager restarted; refresh the profiles
+4	the native VPN profile changed during reconnection; preserve its current settings
+4	the native VPN profile changed; recovery preserves its activation
+4	the native VPN profile changed; refresh the profiles
+4	the native VPN profile is still present; removal is not confirmed
+4	the native VPN recovery marker is not recognized; preserve its configuration
+4	the native VPN session is unavailable; refresh its state
+4	the native Wi-Fi connection is still changing; refresh the networks
+4	the native Wi-Fi interface changed; recovery needs a current selection
+4	the native Wi-Fi interface changed; refresh the networks
+4	the native Wi-Fi profile changed; refresh the networks
+4	the native Wi-Fi service restarted; refresh the networks
+4	the native activation was replaced; its state is unconfirmed
+4	the native base connection changed; refresh the VPN profiles
+4	the native connection changed; read its settings again
+4	the native connection identity could not be confirmed; refresh its settings
+4	the native device did not confirm reapply; inspect connection recovery
+4	the native dhcpcd helper did not answer; inspect its recovery receipt
+4	the native dhcpcd service is unavailable; refresh its state
+4	the native firewall module disappeared; refresh its state
+4	the native firewall module was replaced; refresh its state
+4	the native firewall observation is unavailable; reopen firewall to refresh
+4	the native firewall transport ended; retain its recovery receipt
+4	the native firewall trial changed; wait for verified expiry or inspect native recovery
+4	the native interface identity is unavailable; refresh its settings
+4	the native network owner changed; refresh its settings
+4	the native print service refused the request; check its service and permissions
+4	the native profile changed during recovery; external settings remain
+4	the native storage service refused the request; check permissions and open files
+4	the new native VPN profile lifetime is unconfirmed; refresh its state
+4	the new profile's native path was not confirmed; refresh before removing it
+4	the note changed before readback; the result is unconfirmed
+4	the note changed during editing; those changes are preserved
+4	the notifications not seen; a moon in do not disturb
+6	the on-screen keyboard takes on or off
+4	the operation changed; select it again
+4	the operation changed; select it again before entering credentials
+4	the original VPN activation ended; a later native activation was preserved
+4	the original VPN activation ended; native base connections were preserved
+4	the original VPN activation has not ended; recovery is unconfirmed
+4	the original VPN activation was replaced; recovery leaves it alone
+4	the original VPN manager ended; preserve its current profiles
+4	the original VPN manager ended; recovery leaves the current profiles alone
+4	the original VPN manager ended; recovery preserves current connections
+4	the original VPN manager ended; refresh the profiles
+4	the original VPN profile changed; recovery leaves it alone
+4	the original VPN profile was replaced; recovery leaves it alone
+4	the original base connection changed; preserve its current state
+4	the original base connection was not recorded; use a fresh native selection
+4	the original base device was replaced; refresh its state
+4	the original disconnection is not confirmed or a later VPN is active; preserve its current state
+4	the original native device or profile changed; recovery leaves the current connection alone
+4	the other screen changed before apply; inspect it again
+10	the pad as it was
+10	the pad did not answer
+10	the pad has %s %s: %s
+10	the pad has the keys: Enter brings the window back, Esc leaves
+10	the pad holds %s pins at most
+10	the pad is %s
+10	the pad is the desktop's: run it inside it
+10	the pad keeps the keyboard: Enter brings the picked window back, Esc leaves
+10	the pad on the bar, %s windows
+10	the pad picks the window %s of it
+10	the pad shows %s
+10	the pad shows %s %s %s%s
+10	the pad shows %s already
+10	the pad sits %s
+10	the pad's band is %s already
+10	the pad's view is %s already
+3	the page follows your finger, as on a phone.
+3	the page follows your fingers, as on a phone.
+4	the pending firewall journal changed; preserve the newer record
+3,7	the places on the bar as icons, as names, or as the theme draws them.
+4	the prepared VPN files changed; prepare the import again
+4	the previous Wi-Fi network is unavailable; reconnect it from the networks
+4	the previous native Wi-Fi identity changed; recovery preserved it
+4	the previous native Wi-Fi profile changed; recovery preserved it
+4	the print service still lists that job; cancellation is not confirmed
+4	the printer did not answer as a driverless printer; check that it is on, or add it from the list
+4	the private VPN files could not be persisted; no profile was created
+4	the private VPN import could not be prepared; select its source again
+4	the provider could not report the result; the action may have happened
+4	the provider returned an invalid tool result; the action may have happened
+6	the question takes Enter on a row
+4	the recovered VPN activation was replaced; refresh its current state
+4	the recovering VPN activation ended or changed; use a fresh native selection
+4	the requested display setting could not be verified; inspect the screen before retrying
+4	the saved VPN credential changed; refresh before retrying
+4	the saved VPN profile did not match its prepared state; inspect its current state
+4	the saved networks changed when their file was read again; refresh the networks
+4	the scanner could not be opened; it may be off or busy
+4	the scanner is busy; try again when it is done
+4	the screen changed before apply; inspect it again
+4	the screens could not be placed again; the trial record is retained
+4	the screens could not be placed edge to edge; inspect them before keeping it
+4	the screens could not be placed edge to edge; inspect them before retrying
+4	the screens could not be placed edge to edge; the trial went back
+4	the selected Bluetooth target changed or disappeared; refresh the devices
+4	the selected VPN activation ended; a later native activation was preserved
+4	the selected VPN activation is still changing; refresh its status
+4	the selected VPN file changed; select it again
+4	the selected VPN file is unavailable; select it again
+4	the selected VPN is still disconnecting; refresh its status
+4	the selected VPN profile was removed; a recreated native profile was preserved
+4	the selected VPN recovery is unavailable; refresh its state
+4	the selected Wi-Fi interface changed; refresh the networks
+4	the selected Wi-Fi network is unavailable; refresh the networks
+4	the selected Wi-Fi profile can no longer be read; the change is unconfirmed
+4	the selected Wi-Fi profile changed or disappeared; refresh the networks
+4	the selected Wi-Fi profile changed; refresh the networks
+4	the selected audio device changed; those changes are preserved
+4	the selected connection changed; refresh the networks
+4	the selected drive changed in UDisks; refresh the devices
+4	the selected firewall policy or rule is no longer current; refresh and select it again
+4	the selected firewall state changed; refresh its policy
+4	the selected item is no longer available; select it again
+4	the selected native VPN route is ambiguous or has custom attributes; preserve it in the native manager
+4	the selected native connection changed; refresh its settings
+4	the selected native interface changed; refresh its settings
+4	the selected native network owner or interface changed; refresh its settings
+4	the selected network did not connect, and the previous Wi-Fi state was not confirmed; refresh the networks
+4	the selected profile is no longer connected; refresh the networks
+4	the selected volume changed or disappeared; refresh the devices
+4	the selected volume's mounts changed; refresh the devices
+4	the side bar or its tray could not start; the previous placement was restored
+3,7	the signs the bar and home draw: Stone, Star or Banner.
+3	the sound a step louder.
+3	the sound a step quieter.
+4	the sound, its sign mutes; pinned, a number sets the level, with a gauge or none
+4	the structured result does not match its declared schema; the action may have happened
+4	the temperature of the processor; pinned, its number in degrees, with a gauge or none
+10	the theme plays its own opening and closing
+3	the touchpad works while a mouse is plugged in.
+3	the touchpad works while you type.
+4	the tray could not start; the previous setting was restored
+4	the tray needs swaybar; the bar stays where it is
+4	the undo journal contains an invalid call; no recovery was started
+4	the undo journal has invalid arguments; no recovery was started
+4	the undo journal names an unavailable operation; no recovery was started
+4	the volume has multiple mount points; choose one in the native file manager
+4	the volume is unlocked; it holds LVM volumes, use the native tools
+3	the wallpaper moves where the theme has a moving one.
+3,7,10	the windows on the pad as icons, as names, or as the theme draws them.
+10	the windows that wait on the pad
+6	theme: %s takes a word
+6	theme: alpha takes 0 to 1
+6	theme: animation takes none, %s, next or back
+6	theme: face takes neon, argon, xenon, radon or krypton
+6	theme: family takes stone, star or banner
+6	theme: glyphs takes signs or words
+6	theme: icons takes on or off
+6	theme: motion takes on or off
+10	theme: no theme of yours named %s
+6	theme: online takes on or off
+6	theme: preview takes a palette's name, or off
+6	theme: restore takes the name
+6	theme: save takes a name
+6	theme: spacing takes none, groups or rows
+6	theme: text takes bigger or smaller, or a size from 6 to 40
+6	theme: transparency takes more or less, or a percent from 0 to 50
+3	this Linux has no console-setup, vconsole.conf or rc.conf.
+4	this VPN has no agent-owned credentials; use private human entry
+4	this VPN import expired or was already submitted; refresh its native state
+6	this VPN operation takes no settings or credentials
+4	this VPN profile has multiple native activations; choose one in the native manager
+4	this VPN recovery receipt was already used; refresh its current state
+4	this VPN recovery receipt was already used; refresh the current connection
+4	this VPN recovery receipt was already used; refresh the current settings
+4	this VPN update is not the current native change; recovery preserves its settings
+4	this address has native attributes that cannot yet be recovered; use its native manager
+4	this application is no longer available; refresh Apps
+3	this capability is unavailable in this session.
+4	this connection uses a special native mode; change it in the native manager
+4	this interface has no active NetworkManager profile; its native manager keeps control
+4	this older receipt has no native device identity; inspect recovery in the native manager
+4	this prepared VPN was already registered; refresh the profiles
+4	this volume holds LVM volumes; use the native tools
+7	throw the pages away
+6	time %s takes one value
+6	time takes format, week, zone, auto, date or time
+4	too little room for a side bar; the bar stays where it is
+6	touch takes a device and a screen, or auto (spark-shell desktop touch lists them)
+4,6	transform takes normal, 90, 180 or 270 (clockwise); no mirrored orientation
+6	transparency takes a percent, 0 to 50, or more or less
+6	transparency takes more or less, or a percent from 0 to 50
+4	tray off %s the apps keep running; their icons stay off the bar
+6	tray takes on or off
+10	tray: off, the bar wears its own glyphs alone (spark-shell bar tray on shows the apps' icons)
+A:es	turn off "set automatically" first
+7	turn off do not disturb
+7	turn on do not disturb
+3	type yes, or Esc to go back.
+10	unknown launch preference
+6	unlock takes an encrypted volume's name (spark-shell desktop storage lists them)
+6	variant takes dark or light
+6	variant takes one word: dark or light
+4,6	voice takes press, release, toggle, off or status; press and release take wrap
+6	volume takes up, down, mute or mic
+10	wallpaper: %s is not a file of yours
+10	wear a theme first
+3	what the Caps Lock key does.
+3	when it is on, click the mic to talk.
+3,10	where the pad of minimized windows stands.
+3,6	whether a quick move takes the pointer further.
+4	wi-fi; pinned, its signal as a number, with a gauge or none
+10	window %s is not on the pad
+6	window %s takes left, right, up or down
+6	window resize takes left or right
+6	window restore takes a screen's name
+6	window takes a window's ID, its digits, after the word
+6	window takes float, left, right, up, down, max, min, toggle, restore, move, focus, tap, resize, back or refit
+4	window: no unique window named %s is open; select it in Workspace
+10	windows on the pad
+7	wire %s: status unavailable
+7	wired LAN unsupported on this system
+3	wrong password.
+3	wrong user name or password.
+4	your shell files and the prompt in your colors; the console colors; Monaspace, %s
+4	your shell files and the prompt; Terminal.app's colors and font; Monaspace, %s

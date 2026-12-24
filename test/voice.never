@@ -1,0 +1,31 @@
+# test/voice.never -- the words new text never says (rule 10: section 3 of the rule, and the glossary's "not" terms).
+# A line: the term, " = ", then every form it takes, comma-separated: each inflection and spelling written out, so
+# a search for one spelling never leaves another behind. A space in a form also matches a hyphen and the reverse:
+# "sign in" finds "sign-in" and "sign in". Matched as whole words, case ignored, in prose only: a word inside
+# backticks, a spark-shell command, a flag, a path or a KEY=value is a literal, not prose (test/voice_check.py, prose()).
+# " -> WORDS" after the forms names the glossary's term, said with the finding.
+
+# section 3: never say
+please = please
+sorry = sorry
+successfully = successfully, successful
+simply = simply
+just = just
+easily = easily
+our = our, ours, ourselves
+we = we, we're, we've, we'll, we'd
+its own = its own
+of yours = of yours
+so that = so that
+wear = wear, wears, wearing, wore, worn
+the look = the look, the looks
+lit = lit -> selected
+hand back = hand back, hands back, handed back, handing back
+let go = let go, lets go, letting go
+
+# the glossary: the term on the left of each "(not ...)"
+sign in = sign in, signs in, signed in, signing in, signin, sign out, signs out, signed out, signing out, signout -> log in, log out, login screen
+launch = launch, launches, launched, launching -> open
+dialog = dialog, dialogs -> home
+panel = panel, panels -> home
+pad = pad, pads -> minimized windows
