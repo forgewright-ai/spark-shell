@@ -173,7 +173,7 @@ dialog_install() {   # the dialog's row of on: in place as pinned, or fetched fo
     need dialog "fetch spark-dialog for $_rt and check its sha256" || return 0
     _df=$TMP/spark-dialog
     fetching dialog "spark-dialog for $_rt"
-    curl -fsSL --proto '=https,file' --proto-redir '=https' -o "$_df" "$DIALOG_URL/$_rt/spark-dialog-$_dt" 2>/dev/null || { rm -f "$_df"; row todo dialog "could not fetch spark-dialog for $_rt -- spark-shell on again"; return 0; }
+    fetch_to "$DIALOG_URL/$_rt/spark-dialog-$_dt" "$_df" || { row todo dialog "could not fetch spark-dialog for $_rt -- spark-shell on again"; return 0; }
     [ "$(sha256_of "$_df")" = "$_dw" ] || { rm -f "$_df"; row todo dialog "the spark-dialog fetched for $_rt is not the one the tree pins: not installed"; return 0; }
     mkdir -p "$(dirname "$DIALOG_BIN")" && cp "$_df" "$DIALOG_BIN.new" && chmod 755 "$DIALOG_BIN.new" && mv "$DIALOG_BIN.new" "$DIALOG_BIN" \
         || { rm -f "$DIALOG_BIN.new"; row todo dialog "could not write $DIALOG_BIN -- spark-shell on again"; acting=0; return 0; }
@@ -218,7 +218,7 @@ wallpaper_install() {   # the wallpaper loop's row of on desktop: in place as pi
     need motion "fetch spark-wallpaper for $_plr and check its sha256" || return 0
     _plf=$TMP/spark-wallpaper
     fetching motion "spark-wallpaper for $_plr"
-    curl -fsSL --proto '=https,file' --proto-redir '=https' -o "$_plf" "$DIALOG_URL/$_plr/spark-wallpaper-$_plt" 2>/dev/null || { rm -f "$_plf"; row todo motion "could not fetch spark-wallpaper for $_plr -- spark-shell on desktop again"; return 0; }
+    fetch_to "$DIALOG_URL/$_plr/spark-wallpaper-$_plt" "$_plf" || { row todo motion "could not fetch spark-wallpaper for $_plr -- spark-shell on desktop again"; return 0; }
     [ "$(sha256_of "$_plf")" = "$_plw" ] || { rm -f "$_plf"; row todo motion "the spark-wallpaper fetched for $_plr is not the one the tree pins: not installed"; return 0; }
     mkdir -p "$(dirname "$WALLPAPER_BIN")" && cp "$_plf" "$WALLPAPER_BIN.new" && chmod 755 "$WALLPAPER_BIN.new" && mv "$WALLPAPER_BIN.new" "$WALLPAPER_BIN" \
         || { rm -f "$WALLPAPER_BIN.new"; row todo motion "could not write $WALLPAPER_BIN -- spark-shell on again"; acting=0; return 0; }

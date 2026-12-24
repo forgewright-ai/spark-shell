@@ -31,7 +31,7 @@ winpad_install() {   # the pad's row of on desktop: in place as pinned, or fetch
     need pad "fetch spark-winpad for $_pdr and check its sha256" || return 0
     _pdf=$TMP/spark-winpad
     fetching pad "spark-winpad for $_pdr"
-    curl -fsSL --proto '=https,file' --proto-redir '=https' -o "$_pdf" "$DIALOG_URL/$_pdr/spark-winpad-$_pdt" 2>/dev/null || { rm -f "$_pdf"; row todo pad "could not fetch spark-winpad for $_pdr -- spark-shell on desktop again"; return 0; }
+    fetch_to "$DIALOG_URL/$_pdr/spark-winpad-$_pdt" "$_pdf" || { row todo pad "could not fetch spark-winpad for $_pdr -- spark-shell on desktop again"; return 0; }
     [ "$(sha256_of "$_pdf")" = "$_pdw" ] || { rm -f "$_pdf"; row todo pad "the spark-winpad fetched for $_pdr is not the one the tree pins: not installed"; return 0; }
     mkdir -p "$(dirname "$WINPAD_BIN")" && cp "$_pdf" "$WINPAD_BIN.new" && chmod 755 "$WINPAD_BIN.new" && mv "$WINPAD_BIN.new" "$WINPAD_BIN" \
         || { rm -f "$WINPAD_BIN.new"; row todo pad "could not write $WINPAD_BIN -- spark-shell on again"; acting=0; return 0; }
