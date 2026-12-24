@@ -106,7 +106,7 @@ pub fn signatures(json: &str) -> Vec<(String, String)> {
 
 /// Each setting on the sheet by the control it draws and where the control starts: the same in every language
 /// (rule B 2), kept once in controls.txt. A control is what stands right of the stop on the row: a pick (a value
-/// and a chevron), a look (samples), a meter (a gauge or a switch).
+/// and a chevron), a look (samples), a gauge (an amount's cells, more than two), a switch (its two cells).
 pub fn controls() -> String {
     use spark_dialog::draw::Step;
     use spark_dialog::scene::Target;
@@ -118,15 +118,21 @@ pub fn controls() -> String {
             let Target::Pick(n) = h.target else { continue };
             let within = |y: f64| y >= h.y && y < h.y + h.h;
             let mut x0 = f64::MAX;
-            let (mut look, mut meter, mut chevron) = (false, false, false);
+            let (mut look, mut cells, mut chevron) = (false, 0, false);
             // a look has a caption under each sample, in the small text; no other control has words under it
             let mut captions: Vec<i64> = vec![];
             for st in &s.steps {
                 match st {
                     Step::Specimen { x, base, .. } if within(*base) => (look, x0) = (true, x0.min(*x)),
                     Step::Text { x, y, text, size, .. } if within(*y) && *x >= h.x + 200.0 => {
-                        meter |= text.starts_with(['▰', '▱']);
-                        x0 = x0.min(*x);
+                        cells += text.chars().filter(|c| matches!(c, '▰' | '▱')).count();
+                        // a gauge's mark is a size larger, centred on its cell: its cell's left edge is where it stands
+                        let lead = spark_dialog::draw::Size::Lead;
+                        x0 = x0.min(if *size == lead {
+                            *x - (super::common::M.cw - super::common::M.adv(lead)) / 2.0
+                        } else {
+                            *x
+                        });
                         if *size == spark_dialog::draw::Size::Small && !captions.contains(&(*x as i64)) {
                             captions.push(*x as i64);
                         }
@@ -140,9 +146,10 @@ pub fn controls() -> String {
                 continue;
             }
             // a name on two lines makes a row taller, never a look
-            let kind = match (look || captions.len() >= 3, meter, chevron) {
+            let kind = match (look || captions.len() >= 3, cells, chevron) {
                 (true, _, _) => "look",
-                (_, true, _) => "meter",
+                (_, 1..=2, _) => "switch",
+                (_, 3.., _) => "gauge",
                 (_, _, true) => "pick",
                 _ => continue,
             };
@@ -156,6 +163,11 @@ pub fn controls() -> String {
 pub fn controls_kept(lang: &str) {
     let path = format!("{SHEET}/controls.txt");
     let now = controls();
+    // the end state (rule B 11): every control on the sheet, each at the stop
+    for kind in ["pick", "look", "gauge", "switch"] {
+        assert!(now.contains(&format!(": {kind} at 248\n")), "no {kind} at the stop in {lang}");
+    }
+    assert!(now.lines().all(|l| l.ends_with(" at 248")), "a control off the stop in {lang}:\n{now}");
     if lang == "en" && std::env::var("UPDATE_GOLDEN").is_ok() {
         std::fs::write(&path, &now).unwrap();
     } else {
