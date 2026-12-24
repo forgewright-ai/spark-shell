@@ -60,10 +60,10 @@ panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORD
         bar:text|bar:size) pair_row "$(printf 'size %s' "$BAR_TEXT")" "$(tl 'bar size %s' "$BAR_TEXT")" ;;
         bar:labels|bar:view) pair_row "$(printf 'view %s' "$BAR_SHOW")" "$(tl 'the bar shows %s' "$(tl "$BAR_SHOW")")" ;;
         bar:motion) _bmo=on; [ "$BAR_MOTION" != no ] || _bmo=off; pair_row "$(printf 'motion %s' "$_bmo")" "$(tl 'bar motion %s' "$(tl "$_bmo")")" ;;
-        bar:pad-place) pair_row "$(printf 'pad-place %s width=%s side=%s height=%s' "${WINPAD_PLACE:-bar}" "${WINPAD_WIDTH:-0}" "${WINPAD_SIDE_WIDTH:-36}" "${WINPAD_HEIGHT:-0}")" "$(tl 'the pad as it was')" ;;
-        bar:pad-view) pair_row "$(printf 'pad-view %s' "${PAD_SHOW:-icons}")" "$(tl 'the pad shows %s' "$(tl "${PAD_SHOW:-icons}")")" ;;
+        bar:pad-place) pair_row "$(printf 'pad-place %s width=%s side=%s height=%s' "${WINPAD_PLACE:-bar}" "${WINPAD_WIDTH:-0}" "${WINPAD_SIDE_WIDTH:-36}" "${WINPAD_HEIGHT:-0}")" "$(tl 'minimized windows as they were')" ;;
+        bar:pad-view) pair_row "$(printf 'pad-view %s' "${PAD_SHOW:-icons}")" "$(tl 'minimized windows show %s' "$(tl "${PAD_SHOW:-icons}")")" ;;
         keyboard:band) pair_row "band $KEYBOARD_BAND" "$(tl 'keyboard band %s' "$KEYBOARD_BAND")" ;;
-        bar:pad-band) pair_row "$(printf 'pad-band %s' "${WINPAD_BAND:-off}")" "$(tl 'pad band %s' "${WINPAD_BAND:-off}")" ;;
+        bar:pad-band) pair_row "$(printf 'pad-band %s' "${WINPAD_BAND:-off}")" "$(tl 'header %s' "${WINPAD_BAND:-off}")" ;;
         home:icons|home:view) pair_row "$(printf 'view %s' "$HOME_SHOW")" "$(tl 'home shows %s' "$(tl "$HOME_SHOW")")" ;;
         home:spacing) pair_row "$(printf 'spacing %s' "$DIALOG_SPACING")" "$(tl 'app spacing %s' "$DIALOG_SPACING")" ;;
         home:semantic|home:attach|home:model) case $_a in semantic) _hv=$DIALOG_SEMANTIC; _hw='search by meaning' ;; attach) _hv=$DIALOG_ATTACH; _hw=attach ;; *) _hv=$DIALOG_MODEL; _hw=model ;; esac

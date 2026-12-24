@@ -1076,7 +1076,7 @@ fn a_bar_module_with_a_level_draws_its_options() {
                 "switch": {"on": true, "turn_on": to("shown"), "turn_off": to("hidden")}});
         }
         let v: Vec<&str> = if level {
-            vec!["hidden", "shown", "pinned", "gauge"]
+            vec!["hidden", "shown", "number", "gauge"]
         } else {
             vec!["hidden", "shown"]
         };
@@ -1091,7 +1091,7 @@ fn a_bar_module_with_a_level_draws_its_options() {
     .unwrap();
     let tool = |n: &str, props: serde_json::Value| json!({"name": n, "title": n, "description": n, "inputSchema": {"type": "object", "properties": props}, "annotations": {"destructiveHint": false}});
     p.tools = spark_dialog::model::tools(&json!({"tools": [
-        tool("bar_module", json!({"name": {"type": "string", "enum": ["bat", "cpu","wifi","bt"]}, "to": {"type": "string", "enum": ["hidden", "shown", "pinned", "gauge"]}})),
+        tool("bar_module", json!({"name": {"type": "string", "enum": ["bat", "cpu","wifi","bt"]}, "to": {"type": "string", "enum": ["hidden", "shown", "number", "gauge"]}})),
         tool("bar_move", json!({"name": {"type": "string"}, "to": {"type": "string"}}))]}));
     a.providers = vec![p];
     a.view = View::Section(0);

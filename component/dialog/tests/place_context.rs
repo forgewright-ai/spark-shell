@@ -33,7 +33,7 @@ fn the_bars_place_says_its_values_under_its_own_key_and_calls_their_tools() {
          "step": {"values": [{"shown": "top", "sent": "top", "tool": place("top")}, {"shown": "hidden", "sent": "off", "tool": place("off")}],
                   "at": 0, "key": "place", "kind": "pick"}},
         {"id": "bar:row:module-cpu", "sign": "blank", "text": "cpu", "tool": null, "group": "vitals", "row_kind": "choice",
-         "step": {"values": [{"shown": "hidden", "sent": "hidden"}, {"shown": "number", "sent": "pinned"}], "at": 0,
+         "step": {"values": [{"shown": "hidden", "sent": "hidden"}, {"shown": "number", "sent": "number"}], "at": 0,
                   "set": {"name": "bar_module", "arguments": {"name": "cpu"}}, "key": "to", "words": ["back", "next"], "kind": "pick"}}
     ]});
     let rows = model::rows(&page.to_string()).unwrap().rows;
@@ -50,7 +50,7 @@ fn the_bars_place_says_its_values_under_its_own_key_and_calls_their_tools() {
     let call = m.call_at(1).unwrap();
     assert_eq!(
         (call.name.as_str(), call.arguments.get("to").and_then(|v| v.as_str())),
-        ("bar_module", Some("pinned")),
-        "number sends pinned"
+        ("bar_module", Some("number")),
+        "number sends number"
     );
 }

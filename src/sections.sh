@@ -507,7 +507,7 @@ panel_rows_bar() {   # the place, a check; then the size, the workspaces, the te
     [ "$OS" = Darwin ] || printf -- '-\tplace\tshow\tminimized windows||||pad-place\n-\twidth\tshow\tminimized windows||||pad-width\n-\twidth at a side\tshow\tminimized windows||||pad-side\n-\theight\tshow\tminimized windows||||pad-height\n-\tshow\tshow\tminimized windows||||pad-show\n-\theader\tshow\tminimized windows||||pad-band\n'
     # the status's modules this machine has, a group's under its words, in the bar's order (v0.171): left and right
     # change how much of one the bar shows, Ctrl+Up and Ctrl+Down move it. Where sway's bar draws, it shows every one
-    if [ -z "$(sparkbar_no_pins pin)" ]; then
+    if [ -z "$(sparkbar_no_pins number)" ]; then
         arrange_rows | while IFS="$TAB" read -r _brn _brt _brg _brr; do printf -- '-\t%s\tshow\t%s||||module-%s\n' "$_brt" "$_brg" "$_brn"; done   # a module's row by its name
         printf -- '-\t%s\tmove default\n' "$(tl 'reset bar order')"   # the page's own action, its last row (#a6-home-redesign, line 132)
     fi

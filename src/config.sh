@@ -137,9 +137,9 @@ config_load() {
     : "${HOME_TEXT:=auto}"                 # Home's text size (#a5-cascade part b, Decided 1): auto (the text size) or 6 to 40
     : "${BAR_TRAY:=no}"                    # the apps' own icons (the tray) at the bar's end: yes or no
     : "${BAR_WORKSPACES:=5}"               # the workspaces that always have a place on the bar: 1 to 10
-    : "${BAR_PINS:=out}"                   # the levels whose control is on the bar, a space between, or none; a line that names a module with no level is v0.147's (bar_shown)
+    : "${BAR_PINS:=volume}"                   # the levels whose control is on the bar, a space between, or none; a line that names a module with no level is v0.147's (bar_shown)
     : "${BAR_HIDE:=}"                      # the modules hidden from the bar, a space between
-    : "${BAR_OVERFLOW:=media due pad light bt lan wifi kb bat mic out}"   # the modules that leave a bar short of width, the first first; the time and the notifications never leave
+    : "${BAR_OVERFLOW:=media reminder pad brightness bluetooth wired wifi keyboard battery microphone volume}"   # the modules that leave a bar short of width, the first first; the time and the notifications never leave
     : "${BAR_MOTION:=yes}"                 # the bar's motion, a number's digits flowing to a new level: yes or no
     : "${WINDOWS:=split}"                  # how new windows sit on a workspace: split (side by side), tabs or stacked
     : "${LOGIN:=no}"                       # the login screen on tty1: yes or no

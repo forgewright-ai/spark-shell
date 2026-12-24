@@ -5,7 +5,6 @@
 3	 The person reads Brazilian Portuguese: write every sentence of your answer for them in Brazilian Portuguese.
 10	$1 is a palette file of yours ($PALETTE_DIR/$1.env): remove the file to drop it
 10	$1 is a wallpaper, and macOS has its own desktop
-10	$1 is not a bar command: on, off, top, bottom, size, labels, motion, tray, workspaces, pin, unpin, hide, show, gauge, move, settings, keys, status, volume, panel, or words for what you want
 6	$1 takes on or off
 6	$_a takes the reminder's name (spark-shell reminders lists them)
 6	$_a takes the words
@@ -287,12 +286,7 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 6	gallery takes no word
 6	glyphs takes one word: signs or words
 6	glyphs takes signs or words
-10	help:a window from the pad
 10	help:spark-shell font FACE SIZE|none   set the console font, or use its own
-10	help:the minimized windows on the pad, the
-10	help:the pad with its band, or its handle alone
-10	help:the pad's icons alone, or with titles
-10	help:where the pad sits and its size
 7	hide the on-screen keyboard
 6	hold takes start or stop, or nothing to say who holds the screen
 3	holding a key for voice input needs a newer spark.

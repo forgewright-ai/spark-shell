@@ -750,7 +750,7 @@
       }
     },
     {
-      "id": "bar:row:module-due",
+      "id": "bar:row:module-reminder",
       "sign": "blank",
       "text": "reminder due",
       "tool": null,
@@ -758,7 +758,7 @@
         {
           "name": "bar_settings",
           "arguments": {
-            "name": "due",
+            "name": "reminder",
             "page": "reminders"
           },
           "said": "its settings"
@@ -766,7 +766,7 @@
         {
           "name": "bar_move",
           "arguments": {
-            "name": "due",
+            "name": "reminder",
             "to": "left"
           },
           "said": "move earlier"
@@ -774,7 +774,7 @@
         {
           "name": "bar_move",
           "arguments": {
-            "name": "due",
+            "name": "reminder",
             "to": "right"
           },
           "said": "move later"
@@ -799,7 +799,7 @@
         "set": {
           "name": "bar_module",
           "arguments": {
-            "name": "due"
+            "name": "reminder"
           }
         },
         "key": "to",
@@ -813,14 +813,14 @@
         "up": {
           "name": "bar_move",
           "arguments": {
-            "name": "due",
+            "name": "reminder",
             "to": "left"
           }
         },
         "down": {
           "name": "bar_move",
           "arguments": {
-            "name": "due",
+            "name": "reminder",
             "to": "right"
           }
         }
@@ -904,7 +904,7 @@
       }
     },
     {
-      "id": "bar:row:module-lan",
+      "id": "bar:row:module-wired",
       "sign": "blank",
       "text": "wired network",
       "tool": null,
@@ -912,7 +912,7 @@
         {
           "name": "bar_settings",
           "arguments": {
-            "name": "lan",
+            "name": "wired",
             "page": "lan"
           },
           "said": "its settings"
@@ -920,7 +920,7 @@
         {
           "name": "bar_move",
           "arguments": {
-            "name": "lan",
+            "name": "wired",
             "to": "left"
           },
           "said": "move earlier"
@@ -928,7 +928,7 @@
         {
           "name": "bar_move",
           "arguments": {
-            "name": "lan",
+            "name": "wired",
             "to": "right"
           },
           "said": "move later"
@@ -953,7 +953,7 @@
         "set": {
           "name": "bar_module",
           "arguments": {
-            "name": "lan"
+            "name": "wired"
           }
         },
         "key": "to",
@@ -967,21 +967,21 @@
         "up": {
           "name": "bar_move",
           "arguments": {
-            "name": "lan",
+            "name": "wired",
             "to": "left"
           }
         },
         "down": {
           "name": "bar_move",
           "arguments": {
-            "name": "lan",
+            "name": "wired",
             "to": "right"
           }
         }
       }
     },
     {
-      "id": "bar:row:module-bt",
+      "id": "bar:row:module-bluetooth",
       "sign": "blank",
       "text": "bluetooth",
       "tool": null,
@@ -989,7 +989,7 @@
         {
           "name": "bar_settings",
           "arguments": {
-            "name": "bt",
+            "name": "bluetooth",
             "page": "bt"
           },
           "said": "its settings"
@@ -997,7 +997,7 @@
         {
           "name": "bar_move",
           "arguments": {
-            "name": "bt",
+            "name": "bluetooth",
             "to": "left"
           },
           "said": "move earlier"
@@ -1005,7 +1005,7 @@
         {
           "name": "bar_move",
           "arguments": {
-            "name": "bt",
+            "name": "bluetooth",
             "to": "right"
           },
           "said": "move later"
@@ -1030,7 +1030,7 @@
         "set": {
           "name": "bar_module",
           "arguments": {
-            "name": "bt"
+            "name": "bluetooth"
           }
         },
         "key": "to",
@@ -1044,14 +1044,14 @@
         "up": {
           "name": "bar_move",
           "arguments": {
-            "name": "bt",
+            "name": "bluetooth",
             "to": "left"
           }
         },
         "down": {
           "name": "bar_move",
           "arguments": {
-            "name": "bt",
+            "name": "bluetooth",
             "to": "right"
           }
         }
@@ -1104,7 +1104,7 @@
           },
           {
             "shown": "number",
-            "sent": "pinned"
+            "sent": "number"
           },
           {
             "shown": "gauge",
@@ -1143,7 +1143,7 @@
       }
     },
     {
-      "id": "bar:row:module-light",
+      "id": "bar:row:module-brightness",
       "sign": "blank",
       "text": "brightness",
       "tool": null,
@@ -1151,7 +1151,7 @@
         {
           "name": "bar_settings",
           "arguments": {
-            "name": "light",
+            "name": "brightness",
             "page": "display"
           },
           "said": "its settings"
@@ -1159,7 +1159,7 @@
         {
           "name": "bar_move",
           "arguments": {
-            "name": "light",
+            "name": "brightness",
             "to": "left"
           },
           "said": "move earlier"
@@ -1167,7 +1167,7 @@
         {
           "name": "bar_move",
           "arguments": {
-            "name": "light",
+            "name": "brightness",
             "to": "right"
           },
           "said": "move later"
@@ -1189,7 +1189,7 @@
           },
           {
             "shown": "number",
-            "sent": "pinned"
+            "sent": "number"
           },
           {
             "shown": "gauge",
@@ -1200,7 +1200,7 @@
         "set": {
           "name": "bar_module",
           "arguments": {
-            "name": "light"
+            "name": "brightness"
           }
         },
         "key": "to",
@@ -1214,21 +1214,21 @@
         "up": {
           "name": "bar_move",
           "arguments": {
-            "name": "light",
+            "name": "brightness",
             "to": "left"
           }
         },
         "down": {
           "name": "bar_move",
           "arguments": {
-            "name": "light",
+            "name": "brightness",
             "to": "right"
           }
         }
       }
     },
     {
-      "id": "bar:row:module-mic",
+      "id": "bar:row:module-microphone",
       "sign": "blank",
       "text": "microphone",
       "tool": null,
@@ -1236,7 +1236,7 @@
         {
           "name": "bar_settings",
           "arguments": {
-            "name": "mic",
+            "name": "microphone",
             "page": "sound"
           },
           "said": "its settings"
@@ -1244,7 +1244,7 @@
         {
           "name": "bar_move",
           "arguments": {
-            "name": "mic",
+            "name": "microphone",
             "to": "left"
           },
           "said": "move earlier"
@@ -1252,7 +1252,7 @@
         {
           "name": "bar_move",
           "arguments": {
-            "name": "mic",
+            "name": "microphone",
             "to": "right"
           },
           "said": "move later"
@@ -1274,7 +1274,7 @@
           },
           {
             "shown": "number",
-            "sent": "pinned"
+            "sent": "number"
           },
           {
             "shown": "gauge",
@@ -1285,7 +1285,7 @@
         "set": {
           "name": "bar_module",
           "arguments": {
-            "name": "mic"
+            "name": "microphone"
           }
         },
         "key": "to",
@@ -1299,21 +1299,21 @@
         "up": {
           "name": "bar_move",
           "arguments": {
-            "name": "mic",
+            "name": "microphone",
             "to": "left"
           }
         },
         "down": {
           "name": "bar_move",
           "arguments": {
-            "name": "mic",
+            "name": "microphone",
             "to": "right"
           }
         }
       }
     },
     {
-      "id": "bar:row:module-out",
+      "id": "bar:row:module-volume",
       "sign": "blank",
       "text": "volume",
       "tool": null,
@@ -1321,7 +1321,7 @@
         {
           "name": "bar_settings",
           "arguments": {
-            "name": "out",
+            "name": "volume",
             "page": "sound"
           },
           "said": "its settings"
@@ -1329,7 +1329,7 @@
         {
           "name": "bar_move",
           "arguments": {
-            "name": "out",
+            "name": "volume",
             "to": "left"
           },
           "said": "move earlier"
@@ -1337,7 +1337,7 @@
         {
           "name": "bar_move",
           "arguments": {
-            "name": "out",
+            "name": "volume",
             "to": "right"
           },
           "said": "move later"
@@ -1359,7 +1359,7 @@
           },
           {
             "shown": "number",
-            "sent": "pinned"
+            "sent": "number"
           },
           {
             "shown": "gauge",
@@ -1370,7 +1370,7 @@
         "set": {
           "name": "bar_module",
           "arguments": {
-            "name": "out"
+            "name": "volume"
           }
         },
         "key": "to",
@@ -1384,14 +1384,14 @@
         "up": {
           "name": "bar_move",
           "arguments": {
-            "name": "out",
+            "name": "volume",
             "to": "left"
           }
         },
         "down": {
           "name": "bar_move",
           "arguments": {
-            "name": "out",
+            "name": "volume",
             "to": "right"
           }
         }
@@ -1436,7 +1436,7 @@
           },
           {
             "shown": "number",
-            "sent": "pinned"
+            "sent": "number"
           },
           {
             "shown": "gauge",
@@ -1513,7 +1513,7 @@
           },
           {
             "shown": "number",
-            "sent": "pinned"
+            "sent": "number"
           },
           {
             "shown": "gauge",
@@ -1552,7 +1552,7 @@
       }
     },
     {
-      "id": "bar:row:module-temp",
+      "id": "bar:row:module-temperature",
       "sign": "blank",
       "text": "temperature",
       "tool": null,
@@ -1560,7 +1560,7 @@
         {
           "name": "bar_move",
           "arguments": {
-            "name": "temp",
+            "name": "temperature",
             "to": "left"
           },
           "said": "move earlier"
@@ -1568,7 +1568,7 @@
         {
           "name": "bar_move",
           "arguments": {
-            "name": "temp",
+            "name": "temperature",
             "to": "right"
           },
           "said": "move later"
@@ -1590,7 +1590,7 @@
           },
           {
             "shown": "number",
-            "sent": "pinned"
+            "sent": "number"
           },
           {
             "shown": "gauge",
@@ -1601,7 +1601,7 @@
         "set": {
           "name": "bar_module",
           "arguments": {
-            "name": "temp"
+            "name": "temperature"
           }
         },
         "key": "to",
@@ -1615,14 +1615,14 @@
         "up": {
           "name": "bar_move",
           "arguments": {
-            "name": "temp",
+            "name": "temperature",
             "to": "left"
           }
         },
         "down": {
           "name": "bar_move",
           "arguments": {
-            "name": "temp",
+            "name": "temperature",
             "to": "right"
           }
         }
@@ -1667,7 +1667,7 @@
           },
           {
             "shown": "number",
-            "sent": "pinned"
+            "sent": "number"
           },
           {
             "shown": "gauge",
@@ -1706,7 +1706,7 @@
       }
     },
     {
-      "id": "bar:row:module-kb",
+      "id": "bar:row:module-keyboard",
       "sign": "blank",
       "text": "keyboard",
       "tool": null,
@@ -1714,7 +1714,7 @@
         {
           "name": "bar_settings",
           "arguments": {
-            "name": "kb",
+            "name": "keyboard",
             "page": "keyboard"
           },
           "said": "its settings"
@@ -1739,7 +1739,7 @@
         "set": {
           "name": "bar_module",
           "arguments": {
-            "name": "kb"
+            "name": "keyboard"
           }
         },
         "key": "to",
@@ -1787,7 +1787,7 @@
       }
     },
     {
-      "id": "bar:row:module-bat",
+      "id": "bar:row:module-battery",
       "sign": "blank",
       "text": "battery",
       "tool": null,
@@ -1795,7 +1795,7 @@
         {
           "name": "bar_settings",
           "arguments": {
-            "name": "bat",
+            "name": "battery",
             "page": "bat"
           },
           "said": "its settings"
@@ -1820,7 +1820,7 @@
         "set": {
           "name": "bar_module",
           "arguments": {
-            "name": "bat"
+            "name": "battery"
           }
         },
         "key": "to",
@@ -1877,7 +1877,7 @@
       }
     },
     {
-      "id": "bar:row:module-clock",
+      "id": "bar:row:module-time",
       "sign": "blank",
       "text": "time",
       "tool": null,
@@ -1885,7 +1885,7 @@
         {
           "name": "bar_settings",
           "arguments": {
-            "name": "clock",
+            "name": "time",
             "page": "clock"
           },
           "said": "its settings"
@@ -1910,7 +1910,7 @@
         "set": {
           "name": "bar_module",
           "arguments": {
-            "name": "clock"
+            "name": "time"
           }
         },
         "key": "to",
@@ -1997,23 +1997,23 @@
     "bar:row:pad-show",
     "bar:row:pad-band",
     "bar:row:module-pad",
-    "bar:row:module-due",
+    "bar:row:module-reminder",
     "bar:row:module-media",
-    "bar:row:module-lan",
-    "bar:row:module-bt",
+    "bar:row:module-wired",
+    "bar:row:module-bluetooth",
     "bar:row:module-wifi",
-    "bar:row:module-light",
-    "bar:row:module-mic",
-    "bar:row:module-out",
+    "bar:row:module-brightness",
+    "bar:row:module-microphone",
+    "bar:row:module-volume",
     "bar:row:module-cpu",
     "bar:row:module-memory",
-    "bar:row:module-temp",
+    "bar:row:module-temperature",
     "bar:row:module-disk",
-    "bar:row:module-kb",
+    "bar:row:module-keyboard",
     "bar:row:module-osk",
-    "bar:row:module-bat",
+    "bar:row:module-battery",
     "bar:row:module-timer",
-    "bar:row:module-clock",
+    "bar:row:module-time",
     "bar:row:module-notifications",
     "bar:move default"
   ]

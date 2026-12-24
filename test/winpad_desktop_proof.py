@@ -850,7 +850,7 @@ def round_in(palette, binary, evidence):
         blocks = json.loads(shell("bar", "status", "--once") or "[]")
         ok(not any(blk.get("name") == "pad" for blk in blocks), "the bar's block is gone")
         refused = shell("desktop", "pad", "keys")
-        ok("no window is on the pad" in refused, "Super+minus with nothing on the pad says so", refused)
+        ok("no minimized windows" in refused, "Super+minus with nothing on the pad says so", refused)
 
         # 10. four windows at the bottom, three of them foot; resized from its top left corner to two rows
         shell("desktop", "pad", "place", "bottom center", "0", "36", "0")
@@ -1051,7 +1051,7 @@ def round_in(palette, binary, evidence):
             time.sleep(1.5)   # its line drawn: the height it keeps
         edge = bottom() + GAP   # where the windows' area ends without the pad: the bar's top, or the screen's bottom
         before_bar = capture("bar-bottom")
-        said = shell("desktop", "pad", "band", "on")
+        said = shell("desktop", "pad", "header", "on")
         for child in (a, b):
             minimize(child)
         wait_for(pad_pid, "spark-winpad started with its band")
@@ -1084,7 +1084,7 @@ def round_in(palette, binary, evidence):
         ok(True, "a click on its icon brings it back")
 
         # 16. the titled view: a slot a window, its words as the dialog's, the edge and the grip as on the icons
-        shell("desktop", "pad", "band", "off")
+        shell("desktop", "pad", "header", "off")
         said = shell("desktop", "pad", "show", "names")
         wait_for(lambda: handed_env().get("PAD_SHOW") == "names" and pad_pid(), "the pad again in the titled view, by the apps' names (%s)" % said)
         minimize(a)
@@ -1145,7 +1145,7 @@ def round_in(palette, binary, evidence):
         ok(around is not None and around["id"] != foot(lone.pid)["id"], "a split key on a placed window wraps it in a floating container", around and around.get("type"))
         said = shell("desktop", "window", "min")
         settle(lambda: on_pad(lone.pid) and "count 1" in state.read_text())
-        ok(on_pad(lone.pid) and "count 1" in state.read_text() and shell("desktop", "pad") == "the pad has 1 window: foot",
+        ok(on_pad(lone.pid) and "count 1" in state.read_text() and shell("desktop", "pad") == "1 minimized window: foot",
            "minimized there, it went with its container and the pad holds it: one window, by its app (v0.149.1)", (said, state.read_text(), shell("desktop", "pad")))
         said = shell("desktop", "window", "restore", str(foot(lone.pid)["id"]))
         settle(lambda: not on_pad(lone.pid) and pad_empty())
@@ -1193,7 +1193,7 @@ def round_in(palette, binary, evidence):
         # bottom): the clock on sway's bar changes too, and a diff that took the bar in found it first now and then
         # (CI, 2026-12-10); every diff below stops at the pad's own rows or at edge
         said = shell("desktop", "pad", "pin", "org.example.pinned")
-        ok("org.example.pinned pinned to the pad" in said, "a pin with its receipt", said)
+        ok("org.example.pinned pinned to minimized windows" in said, "a pin with its receipt", said)
         settle(lambda: changed(bare, grab(0, 0, W, H), below=edge, top=H // 2) is not None, 8)
         time.sleep(0.5)
         img = capture("pin-alone")
@@ -1261,7 +1261,7 @@ def round_in(palette, binary, evidence):
         rc.terminate()
         wait_for(lambda: foot(rc.pid) is None, "the right-clicked window gone")
         said = shell("desktop", "pad", "unpin", "org.example.pinned")
-        ok("org.example.pinned unpinned from the pad" in said, "an unpin with its receipt", said)
+        ok("org.example.pinned unpinned from minimized windows" in said, "an unpin with its receipt", said)
         above = min(box[1] + box[3] + 2, edge) if box else edge
         settle(lambda: pad_empty() and changed(bare, grab(0, 0, W, H), below=above, top=H // 2) is None, 8)
         ok(changed(bare, grab(0, 0, W, H), below=above, top=H // 2) is None, "unpinned, the pad with no window goes from the screen again")
