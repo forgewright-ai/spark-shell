@@ -141,6 +141,7 @@ own_follow() {   # own_follow KEY -- KEY back to the theme's value and off THEME
     _ofv=$(theme_value_of "$1" "${THEME:-}" "$(theme_dir "${THEME:-}")")
     own_with "$1" drop
     if [ "$1" = TEXT_SIZE ]; then _ofw=$(font_with '' "$_ofv"); config_keep FONT "$_ofw" THEME_OWN "$_own" || return 1; FONT=$_ofw; export FONT
+    elif [ "$1" = TEXT_FACE ]; then _ofw=$(font_with "$_ofv" ''); config_keep FONT "$_ofw" THEME_OWN "$_own" || return 1; FONT=$_ofw; export FONT
     else config_keep "$1" "$_ofv" THEME_OWN "$_own" || return 1; eval "$1=\$_ofv"; export "${1?}"; fi
     THEME_OWN=$_own; export THEME_OWN
 }
@@ -148,7 +149,7 @@ own_said() { echo "$(tl '%s follows the theme' "$(own_word "$1")")"; }   # own_s
 own_word() {   # own_word KEY -> the setting's name as its row says it
     case $1 in
         BAR_SHOW) tl 'bar show' ;; HOME_SHOW) tl 'home show' ;; PAD_SHOW) tl 'pad show' ;; DIALOG_SPACING) tl 'app spacing' ;;
-        DIALOG_ANIMATION) tl 'animation' ;; TEXT_SIZE) tl 'text size' ;;
+        DIALOG_ANIMATION) tl 'animation' ;; TEXT_SIZE) tl 'text size' ;; TEXT_FACE) tl 'font' ;; GLYPH_FAMILY) tl 'icon set' ;; ALPHA) tl 'transparency' ;;
     esac
 }
 own_words() {   # own_words KEYS -> their names, a comma between
@@ -176,14 +177,19 @@ theme_value_of() {   # theme_value_of KEY NAME DIRECTORY [given] -> what the the
         if [ "$1" = TEXT_SIZE ]; then
             _tvv=$(look_get "$_tvd" TEXT_SIZE)
             [ -n "$_tvv" ] || case $(look_get "$_tvd" FONT) in *size=[0-9]*) _tvv=$(look_get "$_tvd" FONT); _tvv=${_tvv##*size=}; _tvv=${_tvv%%[!0-9]*} ;; esac
-        else case $1 in BAR_SHOW|HOME_SHOW|PAD_SHOW) _tvv=$(look_show "$_tvd" "$1") ;; *) _tvv=$(look_get "$_tvd" "$1") ;; esac; fi
+        else case $1 in
+            BAR_SHOW|HOME_SHOW|PAD_SHOW) _tvv=$(look_show "$_tvd" "$1") ;;
+            TEXT_FACE) _tvv=$(look_get "$_tvd" FACE); [ -n "$_tvv" ] || { _tvv=$(look_get "$_tvd" FONT); _tvv=$(face_word "${_tvv%%:*}") || _tvv=''; } ;;   # format 1: a face of the five in its FONT
+            *) _tvv=$(look_get "$_tvd" "$1") ;;
+        esac; fi
     fi
     [ -n "$_tvv" ] || [ "${4:-}" != given ] || return 0
-    [ -n "$_tvv" ] || case $1 in BAR_SHOW|HOME_SHOW|PAD_SHOW) _tvv=icons ;; DIALOG_SPACING) _tvv=groups ;; TEXT_SIZE) _tvv=11 ;; esac
+    # spark-shell's defaults, as config_load sets them (src/config.sh)
+    [ -n "$_tvv" ] || case $1 in BAR_SHOW|HOME_SHOW|PAD_SHOW) _tvv=icons ;; DIALOG_SPACING) _tvv=groups ;; TEXT_SIZE) _tvv=11 ;; TEXT_FACE) _tvv=neon ;; GLYPH_FAMILY) _tvv=stone ;; ALPHA) _tvv=0.95 ;; esac
     printf '%s' "$_tvv"
 }
 own_first_said() { [ -z "$_own_first" ] || echo "$(tl 'kept as yours, the theme leaves them: %s' "$(own_words "$_own_first")")"; }   # the first marking, said where THEME_OWN's line is first written
-own_now() { if [ "$1" = TEXT_SIZE ]; then look_font_size; else eval "printf '%s' \"\${$1:-}\""; fi; }   # own_now KEY -> its value in use
+own_now() { case $1 in TEXT_SIZE) look_font_size ;; TEXT_FACE) face_word "${FONT%%:*}" || : ;; *) eval "printf '%s' \"\${$1:-}\"" ;; esac; }   # own_now KEY -> its value in use
 own_first() {   # -> _own_first: where THEME_OWN is first written (no line of it in the config: an apply or a setter), the keys whose value
     # differs from what the outgoing theme gives them: the person set those, so they stay theirs
     _own_first=''
@@ -216,26 +222,30 @@ theme_apply() {   # theme_apply NAME|none [back] -- back keeps the history
     if [ -n "$_td" ]; then
         _lfc=$(look_get "$_td" FACE); _lsz=$(look_get "$_td" TEXT_SIZE)
         ! own_is TEXT_SIZE || _lsz=$(look_font_size)   # the text size is yours: the theme brings its face alone
-        for _k in WALLPAPER FONT ALPHA POINTER; do
+        for _k in WALLPAPER FONT POINTER; do
             _v=$(look_get "$_td" "$_k")
             [ "$_k:$_v" != WALLPAPER:picture ] || _v=$_td/$(look_get "$_td" PICTURE)
             [ "$_k" != FONT ] || [ -z "$_lfc$_lsz" ] || _v=$(font_with "$_lfc" "$_lsz")   # format 2: face and size
             [ "$_k" != FONT ] || case $_v:$FONT in "$NEON_OLD"*:"$NEON"*) _v="$NEON${_v#"$NEON_OLD"}" ;; esac   # the old face renamed, its size kept
             [ "$_k" != FONT ] || [ -z "$_v" ] || face_word "${_v%%:*}" >/dev/null || _v="${FONT%%:*}${_v#"${_v%%:*}"}"   # a curated face only; the size always
             [ "$_k" != FONT ] || [ -z "$_v" ] || ! own_is TEXT_SIZE || [ -n "$_lfc$(look_get "$_td" TEXT_SIZE)" ] || _v=$(FONT=$_v font_with '' "$(look_font_size)")   # format 1: its size is yours
+            [ "$_k" != FONT ] || [ -z "$_v" ] || ! own_is TEXT_FACE || _v="${FONT%%:*}${_v#"${_v%%:*}"}"   # the face is yours: the theme brings its size alone
             [ -n "$_v" ] || [ "$_k" = POINTER ] || continue
             [ "$_k" != POINTER ] || grep -q '^POINTER=' "$_td/look.env" 2>/dev/null || continue   # no POINTER line: yours stays
             look_take "$_k" "$_v"
-        done
-        for _k in BAR_SHOW GLYPH_FAMILY HOME_SHOW PAD_SHOW DIALOG_SPACING; do   # never WALLPAPER_MOTION: moving or still is yours, whatever the theme (v0.174.1)
-            ! own_is "$_k" || continue   # the person's own (#a5-cascade)
-            case $_k in *_SHOW) _v=$(look_show "$_td" "$_k") ;; *) _v=$(look_get "$_td" "$_k") ;; esac; [ -z "$_v" ] || look_take "$_k" "$_v"
         done
         # its screensaver (v0.193), where one runs here; a theme saved before keeps yours
         _v=$(look_get "$_td" DISPLAY_SAVER); [ -z "$_v" ] || [ -n "$(saver_problem "$_v")" ] || look_take DISPLAY_SAVER "$_v"
     elif [ "$name" != none ] && [ "$OS" != Darwin ] && [ "$DESKTOP" = sway ] && ! wall_yours && _w=$(wall_for_palette "$name") && [ "$_w" != "$WALLPAPER" ]; then look_take WALLPAPER "$_w"   # the palette's drawing, unless a picture of yours
     elif [ "$name" = none ] && [ "${THEME:-none}" != none ] && ! art_wall_theirs && [ "${WALLPAPER:-default}" != default ]; then look_take WALLPAPER default   # leaving a theme for none, its picture goes with it (a theme of yours keeps its own in its folder): the plain ground; a picture or a color of yours stays. THEME is still the one left. None worn again (theme_wear) keeps a drawing you chose
     else _w=''; fi
+    # every theme a whole look: what it does not name takes spark-shell's default, never the last theme's; what is yours stays
+    # (THEME_OWN, #a5-cascade). Never WALLPAPER_MOTION: moving or still is yours, whatever the theme (v0.174.1)
+    if [ "$name" != none ]; then
+        for _k in ALPHA BAR_SHOW GLYPH_FAMILY HOME_SHOW PAD_SHOW DIALOG_SPACING; do own_is "$_k" || look_take "$_k" "$(theme_value_of "$_k" "$name" "$_td")"; done
+        # no face of the five named: neon at the size in use; a face of your own, not of the five, stays
+        own_is TEXT_FACE || [ -n "$(theme_value_of TEXT_FACE "$name" "$_td" given)" ] || ! face_word "${FONT%%:*}" >/dev/null || look_take FONT "$(font_with neon '')"
+    fi
     # the animation the theme brings, unless it is yours (#a5-cascade: a none you chose is on THEME_OWN, the first apply marks one)
     [ "$name" = none ] || own_is DIALOG_ANIMATION || look_take DIALOG_ANIMATION "$(theme_animation_for "$name" "$_td")"
     look_take THEME "$name"
@@ -864,13 +874,14 @@ theme_face() {   # theme_face [neon|argon|xenon|radon|krypton]
     [ $# -eq 1 ] || refuse_in theme "face takes one word: neon, argon, xenon, radon or krypton"
     face_step "$1" || exit 1
 }
-face_step() {   # face_step NAME -> the receipt; 1 when refused
+face_step() {   # face_step NAME|theme -> the receipt; 1 when refused
+    if [ "$1" = theme ]; then own_follow TEXT_FACE || return 1; look_apply "the text is in the theme's font" || return 1; own_said TEXT_FACE; return 0; fi   # the theme's face again
     case " $FONT_FACES " in *" $1 "*) ;; *) echo "$(tl 'face takes neon, argon, xenon, radon or krypton')"; return 1 ;; esac
     [ "$OS" != Darwin ] || { echo "$(tl "on a Mac the text is Terminal.app's: spark-shell font FACE SIZE")"; return 1; }
     _fn=$(face_name "$1")
     [ "${FONT%%:*}" != "$_fn" ] || ! config_is FONT "$FONT" || { echo "$(tl 'the text is in %s already' "$1")"; return 1; }
     _f="$_fn${FONT#"${FONT%%:*}"}"   # the face swapped, the rest kept
-    config_set FONT "$_f" >/dev/null; FONT=$_f; export FONT; look_apply "the text is in $1" || return 1
+    own_keep TEXT_FACE FONT "$_f" || return 1; FONT=$_f; export FONT; look_apply "the text is in $1" || return 1   # the face yours now: a theme brings its size alone
     if [ "$1" = neon ] || face_ours "$1"; then echo "$(tl 'text in %s %s new windows and the bar take it' "$1" "$PANEL_SEP")"
     else echo "$(tl 'text in %s %s from spark-shell on, which installs it; neon until then' "$1" "$PANEL_SEP")"; fi
 }
@@ -896,13 +907,16 @@ theme_family() {   # theme_family [stone|star|banner]
     [ $# -eq 1 ] || refuse_in theme "family takes one word: stone, star or banner"
     family_step "$1" || exit 1
 }
-family_step() {   # family_step stone|star|banner -> the receipt; 1 when refused
-    case " $GLYPH_FAMILIES " in *" $1 "*) ;; *) echo "$(tl 'family takes stone, star or banner')"; return 1 ;; esac
-    ! config_is GLYPH_FAMILY "$1" || { echo "$(tl 'the icon set is %s already' "$1")"; return 1; }
-    config_set GLYPH_FAMILY "$1" >/dev/null; GLYPH_FAMILY=$1; export GLYPH_FAMILY
+family_step() {   # family_step stone|star|banner|theme -> the receipt; 1 when refused
+    case " $GLYPH_FAMILIES theme " in *" $1 "*) ;; *) echo "$(tl 'family takes stone, star or banner')"; return 1 ;; esac
+    if [ "$1" = theme ]; then own_follow GLYPH_FAMILY || return 1   # the theme's icon set again
+    else
+        ! config_is GLYPH_FAMILY "$1" || { echo "$(tl 'the icon set is %s already' "$1")"; return 1; }
+        own_keep GLYPH_FAMILY GLYPH_FAMILY "$1" || return 1; GLYPH_FAMILY=$1; export GLYPH_FAMILY   # yours now: a theme leaves it
+    fi
     bar_redraw; ! wm_session || bar_ws_names
     dialog_look   # a home that is open takes the family too
-    echo "$(tl 'icon set %s' "$1")"
+    if [ "$1" = theme ]; then own_said GLYPH_FAMILY; else echo "$(tl 'icon set %s' "$1")"; fi
 }
 theme_saver() {   # theme_saver [NAME] -- what the idle screen shows behind its clock: the savers that run here, the one in use checked
     if [ -z "${1:-}" ]; then
@@ -1132,17 +1146,18 @@ motion_step() {   # motion_step on|off -> the receipt; 1 when refused
 theme_transparency() {   # theme_transparency [N|more|less] -- 0 to 50, steps of 10
     _st=$(transparency_of "$ALPHA")
     [ -n "${1:-}" ] || { if [ "$_st" -eq 0 ]; then echo "$(tl 'transparency off')"; else echo "transparency $_st%"; fi; return; }
-    case ${1%\%} in more|less) ;; [0-9]|[1-4][0-9]|50) ;; *) refuse_in theme "transparency takes a percent, 0 to 50, or more or less" ;; esac
+    case ${1%\%} in more|less|theme) ;; [0-9]|[1-4][0-9]|50) ;; *) refuse_in theme "transparency takes a percent, 0 to 50, or more or less" ;; esac
     alpha_step "${1%\%}" || exit 1
 }
-alpha_step() {   # alpha_step N|more|less -> the receipt; 1 when refused
+alpha_step() {   # alpha_step N|more|less|theme -> the receipt; 1 when refused
+    if [ "$1" = theme ]; then own_follow ALPHA || return 1; look_apply "transparency is the theme's" || return 1; own_said ALPHA; return 0; fi   # the theme's transparency again
     case $1 in
         more) _d=-0.1 ;; less) _d=0.1 ;;
         *) _d=$(LC_ALL=C awk -v n="$1" 'BEGIN { printf "%.2f", 1 - n / 100 }'); _d=$(LC_ALL=C awk -v a="$ALPHA" -v v="$_d" 'BEGIN { printf "%.2f", v - a }') ;;
     esac
     _new=$(LC_ALL=C awk -v a="$ALPHA" -v d="$_d" 'BEGIN { v = a + d; if (v > 1) v = 1; if (v < 0.5) v = 0.5; s = sprintf("%.2f", v); sub(/0$/, "", s); print s }')
     ! config_is ALPHA "$_new" || { if [ "$1" = less ]; then echo "$(tl 'transparency is off already')"; elif [ "$1" = more ]; then echo "$(tl 'transparency stops at 50%')"; else echo "$(tl 'transparency is %s%% already' "$(transparency_of "$ALPHA")")"; fi; return 1; }
-    config_set ALPHA "$_new" >/dev/null; ALPHA=$_new; export ALPHA; look_apply "transparency is $(transparency_of "$_new")%" || return 1
+    own_keep ALPHA ALPHA "$_new" || return 1; ALPHA=$_new; export ALPHA; look_apply "transparency is $(transparency_of "$_new")%" || return 1   # yours now: a theme leaves it
     _st=$(transparency_of "$_new"); if [ "$_st" -eq 0 ]; then echo "$(tl 'transparency off')"; else echo "$(tl 'transparency at %s%%' "$_st")"; fi
 }
 look_small() {   # look_small PICTURE -> a small PNG, or the PNG itself
