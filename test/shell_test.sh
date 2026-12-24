@@ -14195,6 +14195,22 @@ if [ "$(uname -s)" != Darwin ]; then
             and .step.set == {name: "bar_workspaces", arguments: {}} and .step.key == "count")
         and (.rows[] | select(.id == "bar:row:tray") | .switch == {on: false, turn_on: {name: "bar_tray", arguments: {state: "on"}}, turn_off: {name: "bar_tray", arguments: {state: "off"}}})' "$H/brows.json" >/dev/null \
         && ok "provide bar rows (B): the place one pick at the top, each place its own tool; under no heading the size a step, auto first with its own size, then 6 to 40; the workspaces 1 to 10, at 5; show, names (theme set words above), the theme's its third step; the tray a switch, off; motion on; the six rows of minimized windows, its place on the bar, so its sizes and band muted, each keeping its control, the reason its sentence; no group named appearance" || bad "bar section rows" "$(cut -c1-600 "$H/brows.json")"
+    # a muted row takes no call (the security review of the home controls): with the minimized windows on the bar their
+    # band and sizes are refused as not in the list, the config as it was; their place, live, still moves them
+    _mw=$(jq -c '.rows[] | select(.id == "bar:row:pad-width") | .step as $s | $s.set | .arguments[$s.key] = ($s.values | map(select(.sent != $s.values[$s.at].sent))[0].sent)' "$H/brows.json")
+    _mb=$(jq -c '.rows[] | select(.id == "bar:row:pad-band") | if .switch.on then .switch.turn_off else .switch.turn_on end' "$H/brows.json")
+    _mp=$(jq -c '.rows[] | select(.id == "bar:row:pad-place") | .step as $s | ($s.values | map(select(.sent != "bar"))[0]) as $v | if $v.tool != null then $v.tool else ($s.set | .arguments[$s.key] = $v.sent) end' "$H/brows.json")
+    cp "$cfg" "$H/cfg.muted"
+    mcp bar "$(call 1 "$(printf '%s' "$_mb" | jq -r .name)" "$(printf '%s' "$_mb" | jq -c .arguments)")" "$(call 2 "$(printf '%s' "$_mw" | jq -r .name)" "$(printf '%s' "$_mw" | jq -c .arguments)")"
+    _mr1=$(ans 1 | jq -r '.error.message // .result.structuredContent.receipt // ""'); _mr2=$(ans 2 | jq -r '.error.message // .result.structuredContent.receipt // ""')
+    cmp -s "$cfg" "$H/cfg.muted" && _mcfg=same || _mcfg=changed
+    mcp bar "$(call 1 "$(printf '%s' "$_mp" | jq -r .name)" "$(printf '%s' "$_mp" | jq -c .arguments)")"; _mr3=$(ans 1 | jq -r '.error.message // .result.structuredContent.receipt // ""')
+    grep -q '^WINPAD_PLACE=bar$' "$cfg" && _mplace=bar || _mplace=moved
+    cp "$H/cfg.muted" "$cfg"; rm -f "$H/cfg.muted"
+    case $_mr1 in *'is not in the list now'*) _mok1=1 ;; *) _mok1='' ;; esac; case $_mr2 in *'is not in the list now'*) _mok2=1 ;; *) _mok2='' ;; esac
+    [ -n "$_mb" ] && [ -n "$_mw" ] && [ -n "$_mp" ] && [ -n "$_mok1" ] && [ -n "$_mok2" ] && [ "$_mcfg" = same ] && [ "$_mplace" = moved ] \
+        && ok "provide bar: a muted row takes no call: with the minimized windows on the bar, their band and a width are refused as not in the list and the config is as it was; their place still moves them" \
+        || bad "muted rows take no call" "band: $_mr1 | width: $_mr2 | config $_mcfg | place: $_mr3 ($_mplace)"
     _bauto=$(jq -r '.rows[] | select(.id == "bar:row:size") | .step.values[0].shown' "$H/brows.json")
     mcp bar "$(call 1 bar_size '{"size":"14"}')" "$(call 2 bar_size '{"size":"huge"}')" "$(rq 3 resources/read '{"uri":"spark-shell://bar/rows"}')" "$(call 4 bar_text '{"size":"15"}')" "$(call 5 bar_motion '{"state":"off"}')" "$(call 6 bar_labels '{"state":"off"}')"
     [ "$(ans 1 | jq -r '.result.structuredContent.receipt')" = 'bar size 14' ] && ans 1 | jq -e '.result.structuredContent.undo == {name: "bar_size", arguments: {size: "auto"}}' >/dev/null \

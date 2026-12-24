@@ -612,7 +612,9 @@ provide_call_value() {   # provide_call_value ID -- _v the value, _plain the arg
     return 0
 }
 provide_call_listed() {   # provide_call_listed ID -- the rows the host has are the allowlist, unless the tool is free; false after a refusal.
-    # A pick's value is its own tool where it has one (the bar's place, output, input, language), else the step's setter
+    # A pick's value is its own tool where it has one (the bar's place, output, input, language), else the step's setter.
+    # A muted row's step and switch are no part of it: they do nothing now (the minimized windows' sizes on the bar);
+    # its more and its moves stay
     PANEL_ROW_MATCHED=''
     case $_th in *f*) return 0 ;; esac
     provide_quick "$sec" "$_name" "$_v" && _quick=1 || _quick=''
@@ -623,7 +625,7 @@ provide_call_listed() {   # provide_call_listed ID -- the rows the host has are 
             [ -s "$TMP/wall.last" ] || provide_wall_rows > "$TMP/wall.last"
             cat "$TMP/wall.last" >> "$TMP/rows.json"
         fi
-        jq -e -s --arg n "$_name" --argjson a "$_plain" 'any(.[] | ((.rows // [])[] | .tool, (.more // [])[], (.step // empty | . as $s | $s.values[] | . as $v | if $v.tool != null then $v.tool elif $s.set != null then ($s.set | .arguments[$s.key] = $v.sent) else empty end), .switch.turn_on, .switch.turn_off, .place.up, .place.down, .look), .look_back | select(. != null); .name == $n and .arguments == $a)' "$TMP/rows.json" >/dev/null 2>&1 \
+        jq -e -s --arg n "$_name" --argjson a "$_plain" 'any(.[] | ((.rows // [])[] | (if .muted then del(.step, .switch) else . end) | .tool, (.more // [])[], (.step // empty | . as $s | $s.values[] | . as $v | if $v.tool != null then $v.tool elif $s.set != null then ($s.set | .arguments[$s.key] = $v.sent) else empty end), .switch.turn_on, .switch.turn_off, .place.up, .place.down, .look), .look_back | select(. != null); .name == $n and .arguments == $a)' "$TMP/rows.json" >/dev/null 2>&1 \
             && PANEL_ROW_MATCHED=1
     fi
     [ -n "$_quick$PANEL_ROW_MATCHED" ] || provide_in_use "$sec" "$_name" "${_arg:-$_act}" \
