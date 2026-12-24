@@ -273,13 +273,10 @@ impl Step {
     }
 
     /// Where a step down (`up` false) or up goes from the value in use: the value beside it; from a size's auto
-    /// ("auto 12"), the size beside auto's own, 11 or 13, so the step changes the size. None at an end.
+    /// ("auto 12", in any language: its last word), the size beside auto's own, 11 or 13, so the step changes the
+    /// size. None at an end.
     pub fn beside(&self, up: bool) -> Option<usize> {
-        let auto = self
-            .values
-            .get(self.at)
-            .filter(|v| v.sent == "auto")
-            .and_then(|v| v.shown.strip_prefix("auto "));
+        let auto = self.values.get(self.at).filter(|v| v.sent == "auto").and_then(|v| v.shown.rsplit(' ').next());
         if let Some(n) = auto.and_then(|s| s.trim().parse::<i64>().ok()) {
             let want = (if up { n + 1 } else { n - 1 }).to_string();
             if let Some(i) = self.values.iter().position(|v| v.sent == want) {
@@ -444,7 +441,8 @@ fn step(v: Option<&Value>) -> Option<Step> {
     for x in st.values.iter_mut() {
         x.shown = said(&x.shown);
     }
-    st.words = (said(&st.words.0), said(&st.words.1));
+    // a step's words have a context of their own: "back" is also Esc's word
+    st.words = (spark_theme::lang::trc("step", &st.words.0), spark_theme::lang::trc("step", &st.words.1));
     Some(st)
 }
 
@@ -972,6 +970,27 @@ mod tests {
             json!({"n": "2"}),
             "the path is the pick's; a key in capitals or a value with a space is dropped"
         );
+    }
+
+    /// A size's auto steps from its own size whatever language says auto ("automático 12"): the number is its last word.
+    #[test]
+    fn auto_steps_from_its_own_size_in_any_language() {
+        for auto in ["auto 12", "autom\u{e1}tico 12"] {
+            let values: Vec<String> = std::iter::once(format!(r#"{{"shown":"{auto}","sent":"auto"}}"#))
+                .chain((6..20).map(|n| format!(r#"{{"shown":"{n}","sent":"{n}"}}"#)))
+                .collect();
+            let text = format!(
+                r#"{{"rows":[{{"id":"a","step":{{"values":[{}],"at":0,"set":{{"name":"bar_size","arguments":{{}}}},"key":"size","kind":"look","look":"size"}}}}]}}"#,
+                values.join(",")
+            );
+            let st = rows(&text).unwrap().rows[0].step.clone().unwrap();
+            let shown = |i: Option<usize>| i.map(|i| st.values[i].shown.clone());
+            assert_eq!(
+                (shown(st.beside(false)), shown(st.beside(true))),
+                (Some("11".into()), Some("13".into())),
+                "{auto}"
+            );
+        }
     }
 
     /// A desktop key row keeps its group in English in every language (December review, dialog-rest-3): help finds

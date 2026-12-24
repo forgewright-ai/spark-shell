@@ -48,6 +48,8 @@ impl Catalog {
         let mut strs: Vec<String> = Vec::new();
         let mut cur = ' '; // i: msgid, s: msgstr
         let mut idx = 0usize;
+        // a msgctxt before its msgid: the entry is "context|message", the key trc reads, never the message alone
+        let mut ctx = String::new();
         let flush = |cat: &mut Catalog, id: &mut String, started: &mut bool, plural: &mut bool, strs: &mut Vec<String>| {
             if *started {
                 if id.is_empty() {
@@ -79,11 +81,21 @@ impl Catalog {
             } else if l.starts_with("msgid_plural ") {
                 plural = true;
                 cur = 'p';
-            } else if let Some(r) = l.strip_prefix("msgid ") {
+            } else if let Some(r) = l.strip_prefix("msgctxt ") {
                 flush(&mut cat, &mut id, &mut started, &mut plural, &mut strs);
+                ctx = unquote(r);
+                cur = ' ';
+            } else if let Some(r) = l.strip_prefix("msgid ") {
+                if ctx.is_empty() {
+                    flush(&mut cat, &mut id, &mut started, &mut plural, &mut strs);
+                }
                 started = true;
                 cur = 'i';
-                id = unquote(r);
+                id = if ctx.is_empty() {
+                    unquote(r)
+                } else {
+                    format!("{}|{}", std::mem::take(&mut ctx), unquote(r))
+                };
             } else if l.starts_with("msgstr[") {
                 if let Some(close) = l.find("] ") {
                     idx = l[7..close].parse().unwrap_or(0);
@@ -344,6 +356,14 @@ mod tests {
         assert_eq!(c.get_n("%s note", 0), Some("%s notas"));
         assert_eq!(c.get_n("%s note", 5), Some("%s notas"));
         assert_eq!(c.get("missing"), None);
+    }
+
+    /// A message under a context is its own entry, "context|message": the message alone keeps its own words.
+    #[test]
+    fn a_context_is_its_own_entry() {
+        let c = Catalog::parse("msgid \"back\"\nmsgstr \"atr\u{e1}s\"\n\nmsgctxt \"step\"\nmsgid \"back\"\nmsgstr \"anterior\"\n");
+        assert_eq!(c.get("back"), Some("atr\u{e1}s"));
+        assert_eq!(c.get("step|back"), Some("anterior"));
     }
 
     #[test]

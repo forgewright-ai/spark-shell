@@ -184,7 +184,7 @@ msgid "networks"
 msgstr "redes"
 
 msgid "bluetooth"
-msgstr "bluetooth"
+msgstr "Bluetooth"
 
 msgid "devices nearby"
 msgstr "dispositivos por perto"
@@ -398,7 +398,7 @@ msgid "natural scroll %s"
 msgstr "rolagem natural %s"
 
 msgid "tap to click %s"
-msgstr "toque para clicar %s"
+msgstr "tocar para clicar %s"
 
 msgid "do not disturb"
 msgstr "não perturbe"
@@ -888,7 +888,7 @@ msgid "idle and lock"
 msgstr "inatividade e bloqueio"
 
 msgid "idle screen"
-msgstr "tela de inatividade"
+msgstr "desligar a tela"
 
 msgid "screensaver"
 msgstr "protetor de tela"
@@ -918,13 +918,13 @@ msgid "add a layout"
 msgstr "adicionar um layout"
 
 msgid "repeat delay"
-msgstr "atraso"
+msgstr "atraso da repetição"
 
 msgid "typing"
 msgstr "digitação"
 
 msgid "repeat rate"
-msgstr "velocidade"
+msgstr "taxa de repetição"
 
 msgid "Caps Lock"
 msgstr "Caps Lock"
@@ -942,13 +942,13 @@ msgid "natural scroll"
 msgstr "rolagem natural"
 
 msgid "scroll speed"
-msgstr "vel. de rolagem"
+msgstr "velocidade de rolagem"
 
 msgid "primary button"
 msgstr "botão principal"
 
 msgid "tap to click"
-msgstr "toque de clique"
+msgstr "tocar para clicar"
 
 msgid "right click"
 msgstr "clique direito"
@@ -7265,7 +7265,7 @@ msgid "app icons %s"
 msgstr "ícones de aplicativos %s"
 
 msgid "app spacing %s"
-msgstr "espaçamento de aplicativos %s"
+msgstr "espaçamento dos aplicativos %s"
 
 msgid "apps: no app named %s here"
 msgstr "aplicativos: nenhum aplicativo chamado %s aqui"
@@ -7448,7 +7448,7 @@ msgid "app spacing %s %s none, groups or rows"
 msgstr "app spacing %s %s none, groups ou rows"
 
 msgid "app spacing is %s already"
-msgstr "o espaçamento de aplicativos já é %s"
+msgstr "o espaçamento dos aplicativos já é %s"
 
 msgid "icon set %s %s stone, star or banner"
 msgstr "icon set %s %s stone, star ou banner"
@@ -7769,13 +7769,13 @@ msgid "display %s takes minutes, 0 to 999 (0: never)"
 msgstr "display %s recebe minutos, de 0 a 999 (0: nunca)"
 
 msgid "idle screen %s"
-msgstr "tela de inatividade %s"
+msgstr "desligar a tela %s"
 
 msgid "lock screen %s"
 msgstr "tela de bloqueio %s"
 
 msgid "idle screen %s%s %s lock screen %s"
-msgstr "tela de inatividade %s%s %s tela de bloqueio %s"
+msgstr "desligar a tela %s%s %s tela de bloqueio %s"
 
 msgid "idle screen shows %s"
 msgstr "a tela de inatividade mostra %s"
@@ -9959,7 +9959,7 @@ msgid "picture or video"
 msgstr "imagem ou vídeo"
 
 msgid "wallpaper motion"
-msgstr "movimento do fundo"
+msgstr "movimento do papel de parede"
 
 msgid "clock over the art"
 msgstr "relógio sobre a arte"
@@ -10332,7 +10332,7 @@ msgid "file types"
 msgstr "tipos de arquivo"
 
 msgid "app spacing"
-msgstr "espaço entre apps"
+msgstr "espaçamento dos aplicativos"
 
 msgid "app icons"
 msgstr "ícones dos aplicativos"
@@ -10347,7 +10347,7 @@ msgid "width at a side"
 msgstr "largura lateral"
 
 msgid "band"
-msgstr "banda"
+msgstr "faixa"
 
 msgid "as needed"
 msgstr "automática"
@@ -10421,7 +10421,7 @@ msgid "clipboard"
 msgstr "área de transferência"
 
 msgid "clipboard history"
-msgstr "histórico de cópias"
+msgstr "histórico da área de transferência"
 
 msgid "nothing copied yet"
 msgstr "nada copiado ainda"
@@ -11184,7 +11184,7 @@ msgid "lap %s at %s"
 msgstr "volta %s em %s"
 
 msgid "new timer"
-msgstr "timer novo"
+msgstr "novo timer"
 
 msgid "no timer is called %s now"
 msgstr "nenhum timer se chama %s agora"
@@ -12235,7 +12235,7 @@ msgid "it becomes %s"
 msgstr "passa a ser %s"
 
 msgid "with a mouse"
-msgstr "com mouse"
+msgstr "com um mouse"
 
 msgid "AI access"
 msgstr "acesso da IA"
@@ -12580,6 +12580,16 @@ msgctxt "row"
 msgid "workspaces"
 msgstr "áreas de trabalho"
 
+# full of a width (largura): its own word, to agree
+msgctxt "width"
+msgid "full"
+msgstr "completa"
+
+# a step word of a pick: "back" is also the word of Esc
+msgctxt "step"
+msgid "back"
+msgstr "anterior"
+
 msgctxt "setting"
 msgid "input"
 msgstr "entrada"
@@ -12822,7 +12832,7 @@ msgid "hide"
 msgstr "ocultar"
 
 msgid "show previews"
-msgstr "mostrar prévias"
+msgstr "mostrar previsualização"
 
 msgid "pages"
 msgstr "páginas"
@@ -13173,3 +13183,42 @@ msgstr "janelas minimizadas"
 
 msgid "where the bar stands on the screen, or no bar at all."
 msgstr "onde a barra fica na tela, ou nenhuma barra."
+
+msgid "language"
+msgstr "idioma"
+
+msgid "on screen"
+msgstr "na tela"
+
+msgid "disks"
+msgstr "discos"
+
+msgid "the theme gives icons"
+msgstr "o tema mostra ícones"
+
+msgid "Control"
+msgstr "Ctrl"
+
+msgid "Escape"
+msgstr "Esc"
+
+msgid "right Alt"
+msgstr "Alt direito"
+
+msgid "Menu"
+msgstr "Menu"
+
+msgid "right Super"
+msgstr "Super direito"
+
+msgid "stone"
+msgstr "Stone"
+
+msgid "star"
+msgstr "Star"
+
+msgid "banner"
+msgstr "Banner"
+
+msgid "auto %s"
+msgstr "automático %s"

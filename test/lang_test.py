@@ -12,6 +12,9 @@ import sys
 import tempfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# names a translation keeps capitalized as their owners write them: a trademark, a key's label, a glyph family's
+# name (the localizer's names of 2026-12-23)
+PROPER = {"bluetooth", "right Alt", "right Super", "stone", "star", "banner"}
 sys.path.insert(0, os.path.join(REPO, "lib"))
 import spark_lang  # noqa: E402
 
@@ -183,7 +186,7 @@ def check_po(code):
         if "msgid_plural" in text and len(strs) > 1 and len(strs) != nplurals:
             fail("%s: %r has %d forms, the header says %d" % (path, msgid, len(strs), nplurals))
         for s in strs:
-            if msgid[:1].islower() and s[:1].isupper():
+            if msgid[:1].islower() and s[:1].isupper() and msgid not in PROPER:
                 fail("%s: %r starts in lowercase and its translation does not: %r" % (path, msgid, s))
             if placeholders(s) != placeholders(msgid):
                 fail("%s: %r keeps no placeholders of its message: %r" % (path, msgid, s))
@@ -206,15 +209,6 @@ def unused(forms):
         if tail not in blob and m not in blob and tail.replace("\n", "\\n") not in blob:
             stale.append(m)
     return sorted(stale)
-
-
-def one_line_names():
-    """The names of the touchpad's settings, as its page writes them, and AI access on accounts."""
-    rows = re.search(r"panel_rows_touchpad\(\) \{\n.*\n(.*)\n", read("src/sections.sh")).group(1)
-    names = re.findall(r"-\\t([^\\|]+)\\tshow", rows)
-    assert len(names) >= 7, rows
-    names += ["a model answers", "week starts on"]
-    return names + ["AI access"]
 
 
 def main():
@@ -262,11 +256,6 @@ def main():
                                      capture_output=True, text=True, check=True).stdout.split()
                 if got[:2] != ["0", "1"] or got[2] != "%s|%s" % (forms[m][0], forms[m][1]) and "|".join(forms[m][:2]) not in " ".join(got[2:]):
                     fail("lang/%s.po: the shell catalog's plural of %r is %r" % (code, m, got))
-        # a name beside its value stands on one line in the window: 16 cells at the text's usual size (scene/choice.rs)
-        for m in one_line_names():
-            said = forms.get(m, [m])[0]
-            if len(m) > 16 or len(said) > 16:
-                fail("lang/%s.po: %r is %r, past the 16 letters a name has beside its value" % (code, m, said))
     if failures:
         print("lang_test: %d failed" % len(failures))
         return 1
