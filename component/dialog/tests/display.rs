@@ -587,12 +587,11 @@ fn a_screens_page_is_its_settings_on_one_column() {
     // the scale is an amount: the family's gauge from the column, the value after it (v0.190)
     let gauge = words(&s).into_iter().find(|w| w.0.starts_with('\u{25b0}')).unwrap();
     assert_eq!((gauge.1, gauge.4), (column, ACCENT), "the scale's gauge");
-    let side = words(&s).into_iter().filter(|w| w.0 == "left").map(|w| w.1).fold(f64::MAX, f64::min);
-    assert_eq!(side, column, "beside its left");
-    // each setting on its own line in the regular window, the longest list too
-    for (name, last) in [("scale", "100%"), ("orientation", "upside down"), ("beside MB16FC", "below")] {
-        assert_eq!(word(&s, name).1, word(&s, last).1, "{name}");
+    // a pick is the value in use at the column, on its name's line (B)
+    for (name, now) in [("scale", "100%"), ("orientation", "upright"), ("beside MB16FC", "right")] {
+        assert_eq!(word(&s, name).1, word(&s, now).1, "{name}");
     }
+    assert_eq!(word(&s, "right").0, column, "beside its value");
     // the resolution in use is the one in use, and its whole row opens the list behind it
     let mode = word(&s, "1920x1080 60 Hz");
     assert_eq!((mode.2, mode.3), (Size::Main, ACCENT));

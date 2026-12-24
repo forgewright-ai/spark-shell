@@ -940,7 +940,7 @@ pub fn build(app: &App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrol
             let hits = pen.hits.len();
             let room = f.list.right - f.list.left - m.px(36.0);
             let rows = rows_of(app, &pen, items, Shape::PAGE, room);
-            pen.column = Some(m.px(Shape::PAGE.pad) + choice::rhythm(app, m, items, room).column);
+            pen.column = Some(m.px(Shape::PAGE.pad) + layout::value_stop(m));
             list(
                 &mut pen,
                 &rows,
@@ -2013,7 +2013,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
     let picks: Vec<usize> = items.iter().enumerate().filter(|(_, it)| app.pickable_item(it)).map(|(i, _)| i).collect();
     let pick = |k: usize| picks.iter().position(|p| *p == k);
     let one = m.row();
-    let rhythm = shape.c3.then(|| choice::rhythm(app, m, items, room));
+    let stop = shape.c3.then(|| layout::value_stop(m));
     // the room a row's second words have past the longest name, as the list sets their column: a place's rows say
     // their wide words only where these hold them
     let wide_room = match shape.facts.then(|| wide_column(app, m, items, room + m.px(36.0))).flatten() {
@@ -2199,7 +2199,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             Item::Row(..) | Item::Folder(_) if shape.c3 => app.row_ref(it).map(|row| {
                 if let Some(map) = &row.map {
                     (screens::height(m, 0.0), K::Map(Box::new(screens::Shown::of(app, map))))
-                } else if let Some((h, c)) = rhythm.as_ref().and_then(|r| choice::of(app, m, it, room - end_room(app, m, it), r)) {
+                } else if let Some((h, c)) = stop.and_then(|column| choice::of(app, m, it, room - end_room(app, m, it), column)) {
                     // its options keep clear of the page's word at its end (lines 116 and 120)
                     (h, K::Choice(c))
                 } else if app.screen_off(row) {
@@ -2230,9 +2230,8 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             // a step of spark's plan: the row it changes as it will be, or an action in its words (crate::plan)
             Item::Planned(n) => Some(match app.planned_row(it) {
                 // its options keep clear of what it was, at the row's end: a list that does not fit shows its value alone
-                Some(row) => rhythm
-                    .as_ref()
-                    .and_then(|r| choice::of(app, m, it, room - end_room(app, m, it), r))
+                Some(row) => stop
+                    .and_then(|column| choice::of(app, m, it, room - end_room(app, m, it), column))
                     .map(|(h, c)| (h, K::Choice(c.still())))
                     .unwrap_or_else(|| (one, of_row(row))),
                 None => (one, plain(&app.planned_line(*n).unwrap_or_default(), String::new())),
@@ -2267,7 +2266,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             }),
             // a switch of the dialog's own, drawn as every switch is; talk while spark's voice is off only says so
             Item::TalkOpt if !app.voice_on => Some((one, signed("", &spark_theme::lang::tr("talk"), true, spark_theme::lang::tr("off").to_string()))),
-            Item::ModelOpt | Item::TalkOpt => choice::of(app, m, it, room, &choice::rhythm(app, m, items, room)).map(|(h, c)| (h, K::Choice(c))),
+            Item::ModelOpt | Item::TalkOpt => choice::of(app, m, it, room, layout::value_stop(m)).map(|(h, c)| (h, K::Choice(c))),
             Item::Conn(0) => {
                 let at = match &app.server {
                     Some(s) => spark_theme::lang::trf("your spark server, %s", s),
@@ -3082,8 +3081,7 @@ fn page_in(app: &App, pen: &mut Pen, area: Area, items: &[Item], poster: bool) {
     }
     if shape.c3 {
         // one value stop a page (line 066): a row with no options says its words at the options' column
-        let room = area.right - area.left - m.px(36.0);
-        pen.column = Some(m.px(shape.pad) + choice::rhythm(app, &m, items, room).column);
+        pen.column = Some(m.px(shape.pad) + layout::value_stop(&m));
     }
     if !poster && crate::appearance::gallery(&app.view) && app.input.is_empty() {
         if let Some((_, _, folder)) = &app.folder {
@@ -3122,7 +3120,7 @@ fn page_framed(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], shape: Shape, 
     let room = f.list.right - f.list.left - m.px(36.0);
     let mut rows = rows_of(app, pen, items, shape, room);
     if shape.c3 {
-        pen.column = Some(m.px(shape.pad) + choice::rhythm(app, &m, items, room).column);
+        pen.column = Some(m.px(shape.pad) + layout::value_stop(&m));
     }
     if candidate.is_none() && crate::appearance::gallery(&app.view) && app.input.is_empty() {
         if let Some((_, _, folder)) = &app.folder {

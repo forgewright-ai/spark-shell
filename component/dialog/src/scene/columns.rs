@@ -163,8 +163,8 @@ fn next_level(app: &App, pen: &mut Pen, area: Area, k: Kind, items: &[Item]) {
     };
     // one value stop a page (line 066), as the level's own page has it: a row with no options says its words at the
     // options' column
-    if let Some(items) = &level {
-        pen.column = Some(m.px(Shape::PAGE.pad) + super::choice::rhythm(app, &m, items, room).column);
+    if level.is_some() {
+        pen.column = Some(m.px(Shape::PAGE.pad) + super::layout::value_stop(&m));
     }
     let key = format!("columns\u{1f}next\u{1f}{:?}", app.view);
     let used = list(

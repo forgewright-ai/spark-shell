@@ -19,20 +19,13 @@ const END_AIR: f64 = 8.0;
 /// The least air between a name and its value.
 const VALUE_AIR: f64 = 16.0;
 
-/// The value stop (line 066), from where a page's names start: 200 (249 in the window), or the next step of 40 that
-/// the page's longest name and its air need, to a cap near 26 letters; a longer name takes two lines.
+/// The value stop (line 066; B's rule 1), from where a page's names start: 200 (248 in the window) on every page, for
+/// values, picks, gauges and switches alike. A name is one line of 18 letters; a longer one takes two.
 pub(super) const STOP_LEAST: f64 = 200.0;
-const STOP_STEP: f64 = 40.0;
-const STOP_MOST: f64 = 280.0;
 
-/// The page's one value stop for its longest name, `longest` wide.
-pub(super) fn value_stop(m: &super::Metrics, longest: f64) -> f64 {
-    let (least, step) = (m.px(STOP_LEAST), m.px(STOP_STEP));
-    let need = longest + m.px(VALUE_AIR);
-    if need <= least {
-        return least;
-    }
-    (least + ((need - least) / step).ceil() * step).min(m.px(STOP_MOST))
+/// The page's one value stop.
+pub(super) fn value_stop(m: &super::Metrics) -> f64 {
+    m.px(STOP_LEAST)
 }
 
 /// Where a row with a picture starts its name, from the list's edge: the one other left edge (line 065).
@@ -184,7 +177,7 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
     let quiet = std::mem::take(&mut pen.quiet);
     // where a row has both a key and the chevron, every key keeps the chevron's room, so the keys stand in one line
     let beside = rows.iter().any(|r| matches!(&r.k, K::One { tail: true, key, .. } if !key.is_empty()));
-    let mut column = said.unwrap_or_else(|| page_column(pen, rows, shape));
+    let mut column = said.unwrap_or_else(|| page_column(pen, shape));
     let shown = in_view(rows, area, off);
     let mut y = area.top - off;
     for (at, row) in rows.iter().enumerate() {
@@ -329,26 +322,10 @@ fn more_line(pen: &mut Pen, rows: &[Row], area: Area, shape: Shape, off: f64) {
     pen.text(left, area.bottom + m.px(MORE_BASE), &words, Size::Small, muted, false);
 }
 
-/// A page's one value stop (line 066), from the list's edge, set from all of its rows, so a search or a live row never
-/// moves it; a page of settings sets it from its options' rhythm. A list of files keeps a column a group, as its body
-/// does (line 026).
-fn page_column(pen: &Pen, rows: &[Row], shape: Shape) -> f64 {
-    let m = pen.m;
-    let longest = rows
-        .iter()
-        .filter_map(|r| match &r.k {
-            K::One { name, icon, words, .. } if !words.is_empty() => Some(
-                cells(name) as f64 * m.cw
-                    + match icon {
-                        Some(Icon::Drawn(_)) | None => 0.0,
-                        Some(_) => m.px(PICTURE_NAME - 24.0),
-                    },
-            ),
-            K::Dest(name, words, _) if !words.is_empty() => Some(cells(name) as f64 * m.cw),
-            _ => None,
-        })
-        .fold(0.0, f64::max);
-    m.px(shape.pad) + value_stop(m, longest)
+/// A page's one value stop (line 066), from the list's edge: the same on every page, so a search or a live row never
+/// moves it. A list of files keeps a column a group, as its body does (line 026).
+fn page_column(pen: &Pen, shape: Shape) -> f64 {
+    pen.m.px(shape.pad) + value_stop(pen.m)
 }
 
 /// A group's second words' column, past its longest name, from the group that starts at `at`. A column the page set
