@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""lib/mozilla_hand_back.py from what released spark-shell wrote: v0.235.2's own writer (lib/default_apps.py and its
+"""lib/mozilla_hand_back.py from what released spark-shell wrote: v0.235.2's own writer (its default_apps.py and its
 templates) run for a dark and a light theme, in a profile it made and in a person's own. Kept in
 test/mozilla_hand_back_v0235.json.xz; where git has the tags, the state is made again from v0.235, v0.235.1 and
 v0.235.2 themselves, and the file is checked against it.
@@ -53,12 +53,15 @@ def installed(root):
         (root / "usr/lib" / app / "application.ini").write_text("[App]\n")
 
 
+OLD_WRITER, OLD_TEMPLATES = "default_apps.py", "default-apps"   # in the releases that wrote the styling
+
+
 def release_writer(tag, into):
-    """TAG's lib/default_apps.py and template/default-apps, from git, in INTO; the module loaded. None without git's tag."""
+    """TAG's writer and its templates (gone from the tree since), from git, in INTO; the module loaded. None without git's tag."""
     try:
-        names = subprocess.run(["git", "-C", str(REPO), "ls-tree", "--name-only", tag, "template/default-apps/"],
+        names = subprocess.run(["git", "-C", str(REPO), "ls-tree", "--name-only", tag, f"template/{OLD_TEMPLATES}/"],
                                capture_output=True, text=True, check=True).stdout.split()
-        source = subprocess.run(["git", "-C", str(REPO), "show", f"{tag}:lib/default_apps.py"],
+        source = subprocess.run(["git", "-C", str(REPO), "show", f"{tag}:lib/{OLD_WRITER}"],
                                 capture_output=True, text=True, check=True).stdout
     except (OSError, subprocess.CalledProcessError):
         return None
