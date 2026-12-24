@@ -127,7 +127,7 @@ PLACEHOLDER = r"%%|%[-+ #0]*[0-9]*(?:\.[0-9]+)?[sd]|%[A-Za-z]"
 REORDER_OK = {"%A, %B %e"}
 # hidden marks: the direction embeddings and isolates, the LRM, RLM and Arabic letter mark, the zero-width space, and the
 # line and paragraph separators
-BIDI = re.compile("[\u202a-\u202e\u2066-\u2069\u200e\u200f\u061c\u200b\u2028\u2029]")
+BIDI = re.compile("[\u202a-\u202e\u2066-\u2069\u200e\u200f\u061c\u200b\u200c\u200d\ufeff\u00ad\u2028\u2029]")
 
 
 # The formats with placeholders past %s, %d and %%, each a listed kind: the dates, whose letters are filled by name

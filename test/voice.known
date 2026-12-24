@@ -140,7 +140,6 @@ A	1 change · nothing done yet
 2,3	This Linux boots through grub2-mkconfig, whose boot entries spark-shell does not edit, so the boot stays as it is (Fedora and openSUSE boot quiet already).
 2,3	To upgrade or uninstall, check ownership in your system software manager.
 A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
-2,3	Use the desktop theme on the login screen. A terminal asks for administrator approval.
 4	VPN creation finished but its final private state is unconfirmed; inspect its recovery
 4	VPN creation was not verified; select its current native state before removing it
 6	VPN discovery takes no target
@@ -202,7 +201,6 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 6	bar size takes auto, a size from 6 to 40, bigger or smaller
 6	bar workspaces takes a count from 1 to 10
 6,10	bar: pad show takes icons, names or theme
-6,10	bar: pad view takes icons or titles
 6	bar: size takes auto, a size from 6 to 40, bigger or smaller
 6	bar: tray takes on or off
 6	bar: workspaces takes a count from 1 to 10
@@ -323,7 +321,6 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 3	how large the words are in terminals and home.
 3	how large the words in home are.
 3	how long a key is held before it repeats.
-3,7	how long after the screen goes dark the session locks.
 3	how long the screen stays on when nobody uses it.
 3	how many workspaces the bar shows a number for.
 3	how much air stands between the apps.
@@ -333,7 +330,6 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 3,10	how wide the pad is when it stands at a side.
 3	how you talk to spark: a click on the mic, or off.
 6	icons takes on or off
-6	icons takes on, off or theme
 6	icons takes one word: on or off
 6	idle takes off, or nothing: the idle screen now
 7	install NetworkManager
@@ -366,7 +362,6 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 6	keyboard screen takes on, off or toggle
 4	keyboard: %s (default; spark-shell desktop keyboard us br sets some)
 6	keyboard: screen takes on or off
-6	labels takes on or off
 6	labels takes on, off or theme
 6	language takes use
 10	launch
@@ -460,7 +455,6 @@ A	loading…
 10	no window opened just now
 7	no wired network here
 6	none takes no word
-A	none · more
 4	not declared by desktop entries; this does not imply a sandbox or unrestricted access
 3	not measured yet: Enter measures what uses the disk, your home folder by folder, and what can be cleaned.
 10	not on macOS, which has its own %s settings
@@ -502,8 +496,6 @@ A	none · more
 10	pad show
 6,10	pad show takes icons, names or theme
 6,10	pad takes keys, toggle, place PLACE WIDTH SIDE [HEIGHT], band on|off or show icons|names|theme
-10	pad view %s
-10	pad view %s %s %s%s
 6,10	pad view takes icons or titles
 10	pad, %s windows
 6	pair takes a theme in the other light, or none
@@ -539,7 +531,6 @@ A	none · more
 10	readme:**Interface** holds the pointer and the dialog's motion, with a theme's
 10	readme:A shared theme holds still pictures. An animated wallpaper or a dialog
 10	readme:Clipboard history is off until you turn it on in **settings > home dialog** or
-10	readme:It remembers the last place that fits until you sign out.
 10	readme:Lock and idle are each person's own: they wear your theme, its picture
 10	readme:Login and unlock use the same keys in a fixed panel. A PIN prompt
 10	readme:Login draws the same keys in its own window and keeps a number pad for a
@@ -593,9 +584,6 @@ A	none · more
 7	show the last one again
 7	show the on-screen keyboard
 3	shutting down.
-10	sign out or power off
-10	signed in
-10	signed in now
 6	size takes auto, a size from 6 to 40, bigger or smaller
 4	some volumes were unmounted; drive ejection did not complete
 4	sound changed before apply; inspect it again
@@ -638,8 +626,6 @@ A	none · more
 6	takes the login screen away
 10	talk is a page of the dialog: spark-shell dialog talk
 10	template:.config/spark/sv/spark-shell-sound/run:$rd is not a private directory of yours: no sound, and it looks again in a minute
-10	template:usr/local/lib/spark-shell/accounts:$1 is signed in now: they sign out first
-10	template:usr/local/lib/spark-shell/accounts:%s is disabled: it cannot sign in
 4	text at %s %s new windows and the bar take it; the pointer %s pixels
 4	text in %s %s from spark-shell on, which installs it; neon until then
 6	text takes a size, 6 to 40, bigger, smaller or theme
@@ -682,7 +668,6 @@ A	none · more
 4	the created Wi-Fi profile changed; its native settings were preserved
 4	the created native profile was replaced; refresh the networks
 4	the current native firewall does not match a complete recorded policy; preserve it
-3	the desktop already has the new theme. a terminal will ask for administrator approval to change the login screen for everyone.
 6	the desktop is slow: see what runs and what it takes
 4	the device changed before apply; inspect it again
 4	the device paired; cancellation stopped trust and connection
@@ -800,7 +785,6 @@ A	none · more
 10	the pad shows %s already
 10	the pad sits %s
 10	the pad's band is %s already
-10	the pad's view is %s already
 3	the page follows your finger, as on a phone.
 3	the page follows your fingers, as on a phone.
 4	the pending firewall journal changed; preserve the newer record
