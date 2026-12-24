@@ -2,28 +2,27 @@
 
 ## vnext
 
-- mousepad replaces micro as the editor. It installs with the desktop,
-  wears your theme and speaks your language, and checks spelling in it.
-  Notes and text files open in it. A setting you chose in mousepad stays.
-- An update hands back what spark-shell set up for micro. micro itself
-  and your own micro settings stay.
-- spark's help inside the editor (completion and rewrite in micro) is
-  gone with micro. It comes back with spark-shell's own editor.
+- spark-shell no longer installs or styles a browser, a mail app or an
+  editor. foot and mpv are its apps.
+- Home opens files, notes, links and web pages with your system's
+  default app. Where no app opens that kind of file, one line says so.
+  Home's apps show every app your machine has.
+- On a machine that has Firefox or Thunderbird, they stay. An update,
+  on and off take back the colors and settings spark-shell gave them,
+  where each is as spark-shell left it. Your profiles and your changes
+  stay.
+- spark-shell no longer sets up micro, and spark's help inside it
+  (completion and rewrite) is gone. An update takes back what
+  spark-shell set up for micro. micro itself and your own micro
+  settings stay.
 - Apps you start on the desktop speak the language you chose in
   spark-shell, not only spark-shell's own words. A change reaches the
   next app you start, with no new login.
-- Firefox and Thunderbird install with their Spanish and Brazilian
-  Portuguese languages, so a later change asks for no password.
-- Firefox and Thunderbird open in the language you chose in
-  spark-shell. A change reaches a closed app when it next opens. An open
-  one takes it when you close it and start it again from home, or at your
-  next login. Off gives back the language they had.
 - mpv wears your theme: its on-screen controls and messages take the
   theme's colors from its next start. Options you set in mpv.conf or
   osc.conf stay yours.
-- After a theme or language change, one card names each open app that
-  takes it at its next start: mousepad and mpv too, beside Firefox and
-  Thunderbird.
+- After a theme change, one card says an open mpv takes the new colors
+  at its next start.
 - Theme's own on sign-in, lock and idle applies the theme you wear to
   everyone in one step, with no list. Only an administrator can change it.
 - Sign-in refuses a theme whose text would not read on its background.
@@ -49,8 +48,6 @@
 - In about, the version is a plain fact. Before, it held the light and
   Enter opened about again over itself. The version row on system still
   opens about.
-- Thunderbird's buttons keep readable text under the pointer and when
-  pressed, on every bundled palette.
 
 ## v0.235.2
 
