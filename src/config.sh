@@ -297,7 +297,7 @@ KB_RE='^[a-z]{2,10}(\+[a-z0-9_-]{1,24})?( [a-z]{2,10}(\+[a-z0-9_-]{1,24})?){0,7}
 # of a newer tree, the one update runs, writes them once in today's words, and the bar's undo too; a config with no old
 # code is not touched, so a second run changes nothing. It runs before the config is read, which refuses an old code
 BAR_OLD_WORDS='due:reminder lan:wired bt:bluetooth light:brightness mic:microphone out:volume temp:temperature kb:keyboard bat:battery clock:time'
-config_bar_worded() {   # config_bar_worded FILE -> FILE's lines, each old code in the bar's five keys, or in a bar restore of the undo, in today's word
+config_bar_worded() {   # config_bar_worded FILE -> FILE's lines, each old code in the bar's five keys, or in a bar restore of the undo, in today's word; the undo's pad-view and pad-band as pad-show and pad-header
     awk -v map="$BAR_OLD_WORDS" -v tab="$TAB" '
         BEGIN { n = split(map, p, " "); for (i = 1; i <= n; i++) { split(p[i], kv, ":"); m[kv[1]] = kv[2] } }
         function words(s, sep,   a, k, i, o, w) { k = split(s, a, sep); o = ""; for (i = 1; i <= k; i++) { w = a[i]; if (w in m) { w = m[w]; hit = 1 } o = o (i > 1 ? sep : "") w }; return o }
@@ -312,6 +312,8 @@ config_bar_worded() {   # config_bar_worded FILE -> FILE's lines, each old code 
             hit = 0; split($0, f, tab); r = parts(substr(f[2], 9)); if (!hit) { print; next }
             o = f[1] tab "restore " r; for (i = 3; i in f; i++) o = o tab f[i]; print o; next
         }
+        index($0, "bar" tab "pad-view ") == 1 { r = substr($0, 14); sub(/^titles/, "names", r); print "bar" tab "pad-show " r; next }
+        index($0, "bar" tab "pad-band ") == 1 { print "bar" tab "pad-header " substr($0, 14); next }
         { print }' "$1"
 }
 config_bar_words() {   # spark-shell on: the bar's settings and its undo in today's words, once

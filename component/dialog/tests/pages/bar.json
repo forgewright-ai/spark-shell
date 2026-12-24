@@ -325,10 +325,10 @@
         ],
         "at": 2,
         "set": {
-          "name": "bar_view",
+          "name": "bar_show",
           "arguments": {}
         },
-        "key": "state",
+        "key": "to",
         "words": [
           "back",
           "next"
@@ -640,10 +640,10 @@
         ],
         "at": 2,
         "set": {
-          "name": "pad_view",
+          "name": "pad_show",
           "arguments": {}
         },
-        "key": "view",
+        "key": "to",
         "words": [
           "back",
           "next"
@@ -665,13 +665,13 @@
       "switch": {
         "on": false,
         "turn_on": {
-          "name": "pad_band",
+          "name": "pad_header",
           "arguments": {
             "state": "on"
           }
         },
         "turn_off": {
-          "name": "pad_band",
+          "name": "pad_header",
           "arguments": {
             "state": "off"
           }

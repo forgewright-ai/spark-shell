@@ -21,9 +21,9 @@ fn home() -> (App, Receiver<Incoming>, Calls) {
     (app.cfg.model, app.model_on, app.pixels) = (true, true, true);
     let calls: Calls = Arc::new(Mutex::new(vec![]));
     let log = calls.clone();
-    let tools = json!([{"name": "pad_band", "title": "pad band STATE", "description": "The pad's band.",
+    let tools = json!([{"name": "pad_header", "title": "pad header STATE", "description": "The header of minimized windows.",
         "inputSchema": {"type": "object", "properties": {"state": {"type": "string", "enum": ["on", "off"]}}, "required": ["state"]}, "annotations": {"destructiveHint": false}}]);
-    let call = |s: &str| json!({"name": "pad_band", "arguments": {"state": s}});
+    let call = |s: &str| json!({"name": "pad_header", "arguments": {"state": s}});
     let rows = json!({"title": "bar", "rows": [{"id": "bar:row:pad-band", "sign": "blank", "text": "windows on the pad", "columns": [],
         "switch": {"on": false, "turn_on": call("on"), "turn_off": call("off")}, "row_kind": "switch"}]});
     let script: common::Script = Box::new(move |v, send| {
@@ -34,7 +34,7 @@ fn home() -> (App, Receiver<Incoming>, Calls) {
             log.lock().unwrap().push(v["params"].clone());
             send(result(
                 &v["id"],
-                json!({"isError": false, "content": [{"type": "text", "text": "pad band on"}]}),
+                json!({"isError": false, "content": [{"type": "text", "text": "pad header on"}]}),
             ));
         }
     });

@@ -1040,16 +1040,12 @@ bar_motion_step() {   # bar_motion_step on|off -> the receipt; 1 when refused: a
     config_set BAR_MOTION "$_bmw" >/dev/null; BAR_MOTION=$_bmw; export BAR_MOTION; bar_redraw   # each line says the motion (bar_look)
     echo "$(tl 'bar motion %s' "$(tl "$1")")"
 }
-bar_onoff_verb() {   # bar_onoff_verb labels|motion [on|off|theme] -- as it is, or set; theme for labels alone
-    case $1 in
-        labels) verb_moved 'bar labels' 'bar show'; _bov=off; [ "$BAR_SHOW" != names ] || _bov=on; _bos=bar_labels_step; _bow='text labels %s' ;;
-        *) _bov=on; [ "$BAR_MOTION" != no ] || _bov=off; _bos=bar_motion_step; _bow='bar motion %s' ;;
-    esac
-    case ${2:-} in
-        '') echo "$(tl "$_bow" "$(tl "$_bov")")" ;;
-        on|off) bar_desktop_here; "$_bos" "$2" || exit 1 ;;
-        theme) [ "$1" = labels ] || refuse_in bar "$1 takes on or off"; bar_desktop_here; "$_bos" theme || exit 1 ;;   # the labels back to the theme (#a5-cascade)
-        *) [ "$1" != labels ] || refuse_in bar "labels takes on, off or theme"; refuse_in bar "$1 takes on or off" ;;
+bar_motion_verb() {   # bar_motion_verb [on|off] -- as it is, or set
+    _bov=on; [ "$BAR_MOTION" != no ] || _bov=off
+    case ${1:-} in
+        '') echo "$(tl 'bar motion %s' "$(tl "$_bov")")" ;;
+        on|off) bar_desktop_here; bar_motion_step "$1" || exit 1 ;;
+        *) refuse_in bar "motion takes on or off" ;;
     esac
 }
 bar_workspaces() {   # bar_workspaces [COUNT]
@@ -1096,8 +1092,8 @@ bar_move_verb() {   # bar_move_verb WORD... -> 0 where the words are a move's: d
         *) return 1 ;;
     esac
 }
-cmd_bar() {   # cmd_bar [on|off] [--terminal|--desktop] | top|bottom|left|right | size [auto|N|bigger|smaller] | labels [on|off] | motion [on|off] | tray [on|off] | workspaces [COUNT] | show icons|names|theme | module [MODULE [hidden|shown|number|gauge]] | move NAME WHERE [OTHER] | settings MODULE | keys | start | again | status [--once] | due | volume up|down|mute|mic | panel [PAGE] ... | WORDS
-    case ${1:-} in labels|show) config_mend ;; esac   # labels and show set BAR_SHOW again: a bad value of it does not stop them
+cmd_bar() {   # cmd_bar [on|off] [--terminal|--desktop] | top|bottom|left|right | size [auto|N|bigger|smaller] | motion [on|off] | tray [on|off] | workspaces [COUNT] | show icons|names|theme | module [MODULE [hidden|shown|number|gauge]] | move NAME WHERE [OTHER] | settings MODULE | keys | start | again | status [--once] | due | volume up|down|mute|mic | panel [PAGE] ... | WORDS
+    case ${1:-} in show) config_mend ;; esac   # show sets BAR_SHOW again: a bad value of it does not stop it
     config_load
     # show icons, names or theme: the bar's one choice (#a5-cascade); show with other words is a sentence, below
     if [ "${1:-}" = show ] && [ $# = 2 ]; then case $2 in icons|names|theme) bar_desktop_here; bar_show_step "$2" || exit 1; return ;; esac; fi
@@ -1117,7 +1113,7 @@ cmd_bar() {   # cmd_bar [on|off] [--terminal|--desktop] | top|bottom|left|right 
         top|bottom|left|right) bar_where "$1"; return ;;
         size) shift; bar_size "$@"; return ;;
         text) shift; verb_moved 'bar text' 'bar size'; bar_size "$@"; return ;;   # bar size since v0.193, for one update
-        labels|motion) [ $# -le 2 ] || refuse_in bar "$1 takes on or off"; bar_onoff_verb "$1" "${2:-}"; return ;;
+        motion) [ $# -le 2 ] || refuse_in bar "motion takes on or off"; bar_motion_verb "${2:-}"; return ;;
         tray) shift; bar_tray "$@"; return ;;
         workspaces) shift; bar_workspaces "$@"; return ;;
         keys) bar_desktop_here; sparkbar_keys; return ;;   # Super+equal
