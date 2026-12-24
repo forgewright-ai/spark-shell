@@ -23,9 +23,15 @@
   osc.conf stay yours.
 - After a theme change, one card says an open mpv takes the new colors
   at its next start.
-- Theme's own on sign-in, lock and idle applies the theme you wear to
-  everyone in one step, with no list. Only an administrator can change it.
+- The machine's setting is the sign-in screen alone: none, colors (the
+  approved palettes) or theme's own (the theme you wear, in one step).
+  Only an administrator can change it.
+- Lock and idle wear each person's own theme: its picture where it has
+  one, else its colors. Changing your theme changes them at once.
 - Sign-in refuses a theme whose text would not read on its background.
+- Sign-in drops its separate list of 16 works; theme's own covers them.
+  A machine set to one of them keeps its look until an administrator
+  picks again.
 - The clock's time zone opens a list of every zone on the machine, with
   the time there; type to narrow it. Turn off "set automatically" to type
   the date and the time; undo sets it automatically again.

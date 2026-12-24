@@ -1,28 +1,26 @@
-# A single read for login, lock and idle. The state is never shell input.
+# The sign-in screen's look, read once. The state is never shell input.
 device_read() {
     DEVICE_CHOICE=none DEVICE_ART=''
-    # A syntactically valid but damaged palette could make a card unreadable.
-    # Match all eleven roles and the artwork digest to one installed entry;
-    # own.NAME, an administrator's own theme, by its shape and its picture's digest.
-    if [ -f "$1/appearance" ] && [ -r "$1/catalog" ] &&
+    # One line, written only by the root step (apply.py): colors.KEY, its eleven roles matched to the installed root
+    # step's approved palettes (a damaged palette could make a card unreadable); own.NAME, the administrator's theme,
+    # by its shape and its picture's digest; theme.KEY, a reviewed work an older version wrote, kept as it stands, by
+    # its shape and its picture's digest
+    if [ -f "$1/appearance" ] && [ -r "$1/apply.py" ] &&
         _record=$(LC_ALL=C awk '
             FILENAME == ARGV[1] {
-                if (NF == 14 && $1 != "none") {
-                    roles = ""; for (i=2; i<=12; i++) roles = roles " " $i
-                    allowed["colors." $1 roles " -"] = 1
-                    if ($14 != "-") allowed["theme." $1 roles " " $14] = 1
-                }
+                if ($0 == "PALETTES = \"\"\"") { p = 1; next }
+                if ($0 == "\"\"\"") p = 0
+                if (p && NF == 12) allowed["colors." $0 " -"] = 1
                 next
             }
             { record = $0; count++ }
-            END { if (count != 1 || !(record in allowed || record ~ /^own\./)) exit 1; print record }
-        ' "$1/catalog" "$1/appearance" 2>/dev/null) &&
-        printf '%s\n' "$_record" | LC_ALL=C grep -Eq '^((colors|theme)\.[a-z0-9-]{1,40}|own\.[A-Za-z0-9_-]{1,40})( [0-9a-f]{6}){11} (-|[0-9a-f]{64})$'; then
+            END { if (count != 1 || !(record in allowed || record ~ /^(own|theme)\./)) exit 1; print record }
+        ' "$1/apply.py" "$1/appearance" 2>/dev/null) &&
+        printf '%s\n' "$_record" | LC_ALL=C grep -Eq '^(colors\.[a-z0-9-]{1,40}( [0-9a-f]{6}){11} -|theme\.[a-z0-9-]{1,40}( [0-9a-f]{6}){11} [0-9a-f]{64}|own\.[A-Za-z0-9_-]{1,40}( [0-9a-f]{6}){11} (-|[0-9a-f]{64}))$'; then
         read -r _choice _bg _fg _ac _mu _red _green _yellow _pb _hi _band _pm _sha <<EOF
 $_record
 EOF
         case "$_choice:$_sha" in
-            theme.*:-) ;;
             theme.*:*|own.*:[0-9a-f]*) if [ -f "$1/$_sha.png" ] && [ "$(sha256sum < "$1/$_sha.png" | cut -d' ' -f1)" = "$_sha" ]; then
                     DEVICE_ART=$1/$_sha.png DEVICE_CHOICE=$_choice
                 fi ;;

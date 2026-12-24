@@ -227,7 +227,7 @@ tool_spec_sound() {   # the out and mic tools
 }
 tool_spec_theme() {   # the theme tools
     case $1 in
-        theme_device)      _ts=theme _ta=device _tp=name _tk=string _te='expected:choice' _th=fp _tt='apply system appearance' _td='Apply one reviewed appearance for sign-in, lock and idle. Requires a local administrator.'  ;;
+        theme_device)      _ts=theme _ta=device _tp=name _tk=string _te='expected:choice' _th=fp _tt='apply system appearance' _td='Apply the sign-in look for everyone on this machine: none, approved colors or the theme worn now. Requires a local administrator.'  ;;
         theme_palette)     _ts=theme _ta='=' _tp=name _tk=${THEME_ENUM_NOW:-$(theme_enum)} _th=i _tt='theme NAME' _td='Use a palette everywhere, a saved theme, a look from the last ten, or none. A near name, heard or typed, is the nearest palette: groove box dark is gruvbox-dark.' ;;
         theme_copy_color)  _ts=theme _ta=copy-color _tp=name _tk=string _te='key:name' _th=f _tt='copy palette color' _td='Copy one hex color from a theme to the clipboard.' ;;
         theme_export_palette) _ts=theme _ta=export-palette _tp=name _tk=string _te="format:$TERM_PALETTE_FORMATS" _th=f _tt='export terminal palette' _td='Save a theme'"'"'s colors for the chosen terminal in the downloads folder.' ;;

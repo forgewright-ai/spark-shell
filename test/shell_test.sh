@@ -4369,34 +4369,50 @@ if [ -n "$py3" ]; then   # a bare container has no python3 (debian, arch, void):
     printf 'DESKTOP=sway\nDISPLAY_SAVER=clock\n' > "$HOME/.config/spark-shell/config"
     rm -f "$HOME/py.log"; out=$(PATH="$H/pyl:$H/clk:$H/lx:$PATH" sh "$SH" desktop idle --clock 2>&1)
     [ ! -s "$HOME/py.log" ] && printf '%s' "$out" | grep -q '38;5;16m' && ok "desktop idle --clock: DISPLAY_SAVER=clock never starts python3" || bad "idle clock default" "$out $(cat "$HOME/py.log" 2>&1)"
-    # The managed renderer paints a complete frame. Keep its previous minute visible until that write.
-    out=$(
-        eval "$(sed -n '/^idle_clock() {/,/^}$/p' "$REPO/src/desktop.sh")"
-        idle_colors() { :; }; bat_look() { :; }; idle_clock_end() { :; }
-        idle_device_frame() { printf frame; }
-        lang_date() { :; }; sleep() { return 1; }
-        ROOT=$H LOGIN_ETC=etc SAVER_OWN=clock DISPLAY_SAVER=clock idle_clock </dev/null
-    )
-    [ "$out" = "$(printf '\033[?25lframe')" ] && ok "idle: do not clear the last frame before rendering its replacement" || bad "idle cleared before render"
     # The clock's size and place: five rows from row h-7 at column 3, the date on h-1, in the idle terminal's own cells
-    # (twice the desktop font). The login's device file alone, no artwork chosen, keeps it so; only artwork takes a picture.
-    mkdir -p "$H/idev/etc"; : > "$H/idev/etc/device"; printf '#!/bin/sh\necho called >> "%s/idev/dialog.log"\nprintf frame\n' "$H" > "$H/idev/dialog"; chmod +x "$H/idev/dialog"
+    # (twice the desktop font), in the person's own theme. Idle reads no machine file: a sign-in look with artwork set for
+    # the machine changes nothing here, and no picture is drawn by the dialog
+    mkdir -p "$H/idev/etc/spark-shell/login"; printf 'theme.nord x\n' > "$H/idev/etc/spark-shell/login/appearance"; : > "$H/idev/etc/spark-shell/login/device"
+    printf '#!/bin/sh\necho called >> "%s/idev/dialog.log"\nprintf frame\n' "$H" > "$H/idev/dialog"; chmod +x "$H/idev/dialog"
     idle_case() (
-        eval "$(sed -n '/^idle_device_frame() {/,/^}$/p;/^idle_clock() {/,/^}$/p' "$REPO/src/desktop.sh")"
-        idle_colors() { :; }; bat_look() { :; }; idle_clock_end() { :; }; idle_plate() { _pl='48;5;0' _pa='38;5;1' _pd='38;5;2'; }
-        # shellcheck disable=SC2034   # read by the idle_device_frame evaluated above
-        device_read() { DEVICE_ART=$IDEV_ART; }; bar_font() { :; }; font_spec() { :; }
+        eval "$(sed -n '/^idle_clock() {/,/^}$/p' "$REPO/src/desktop.sh")"
+        bat_look() { :; }; idle_clock_end() { :; }; idle_plate() { _pl='48;5;0' _pa='38;5;1' _pd='38;5;2'; }
+        device_read() { echo called >> "$H/idev/dialog.log"; }; art_of() { echo '{}'; }
         clock_rows() { for _r in 1 2 3 4 5; do printf 'row%s\n' "$_r"; done; }; lang_date() { echo monday; }
         stty() { echo 40 120; }; sleep() { return 1; }
-        ROOT=$H/idev LOGIN_ETC=etc DIALOG_BIN=$H/idev/dialog SAVER_OWN='clock art' idle_clock </dev/null
+        ROOT=$H/idev LOGIN_ETC=etc/spark-shell/login DIALOG_BIN=$H/idev/dialog SAVER_OWN='clock art' idle_clock </dev/null
     )
     want=$(printf '\033[?25l\033[2J'; for _y in 33 34 35 36 37; do printf '\033[%s;3H\033[38;5;16mrow%s' "$_y" $((_y - 32)); done; printf '\033[0m\033[39;3H\033[38;5;20mmonday\033[0m')
-    rm -f "$H/idev/dialog.log"; out=$(IDEV_ART='' DISPLAY_SAVER=clock idle_case)
-    out2=$(IDEV_ART='' DISPLAY_SAVER=art idle_case)
-    [ "$out" = "$want" ] && [ ! -e "$H/idev/dialog.log" ] && printf '%s' "$out2" | grep -qF "$(printf '\033[33;2H\033[48;5;0;38;5;1m row1 ')" && [ ! -e "$H/idev/dialog.log" ] \
-        && ok "idle: the clock keeps its size and place (rows 33-37 from column 3 in 40x120 cells) where the login is managed and no artwork is chosen" || bad "idle clock size" "$(printf '%s' "$out" | od -c | head -5)"
-    out=$(IDEV_ART=$H/idev/art.png DISPLAY_SAVER=art idle_case)
-    [ "$out" = "$(printf '\033[?25lframe')" ] && [ "$(cat "$H/idev/dialog.log")" = called ] && ok "idle: a device's artwork under the art saver is painted by the dialog" || bad "idle device art" "$out"
+    rm -f "$H/idev/dialog.log"; out=$(DISPLAY_SAVER=clock idle_case)
+    out2=$(DISPLAY_SAVER=art idle_case)
+    [ "$out" = "$want" ] && printf '%s' "$out2" | grep -qF "$(printf '\033[33;2H\033[48;5;0;38;5;1m row1 ')" && [ ! -e "$H/idev/dialog.log" ] \
+        && ok "idle: the clock keeps its size and place (rows 33-37 from column 3 in 40x120 cells) in the person's theme; a machine's sign-in look, artwork and all, is never read" || bad "idle clock size" "$(printf '%s' "$out" | od -c | head -5) $(cat "$H/idev/dialog.log" 2>&1)"
+    # Lock and idle are each person's own: their theme's colors, and its picture where it has one; a machine's sign-in
+    # look (artwork and all) is never read, and a theme change of their own changes their screens and leaves it byte for byte
+    cp "$H/idev/etc/spark-shell/login/appearance" "$H/idev/appearance.before"
+    lock_case() (   # lock_case BG PICTURE|'' -> the native lock's ground and pictures
+        eval "$(sed -n '/^layout_lock() {/,/^}$/p' "$REPO/src/desktop.sh")"
+        eval "$(sed -n '/^idle_plate() {/,/^}$/p' "$REPO/src/desktop.sh")"
+        eval "$(sed -n '/^hex_rgb() {/,/^}$/p' "$REPO/src/look.sh")"
+        refuse() { echo "refused $*"; exit 1; }; wm_lock_here() { :; }; lock_awaited() { return 1; }; wm_lock_native() { :; }
+        wm_lock_up() { return 1; }; bar_font() { echo mono; }; font_spec() { :; }; lock_warm_soon() { :; }
+        device_read() { echo machine-read; }
+        theme_load() { HEX_BG=$_b HEX_ACCENT=$_b HEX_FG=$_b; }   # the person's own theme, read in their session
+        wall_ground() { echo "#$HEX_BG"; }; wall_color() { return 1; }
+        lock_picture() { echo "$1"; }
+        wm_lock_dialog() { echo "dialog $* bg=$HEX_BG"; }
+        _b=$1 _p=$2
+        wall_there() { [ -n "$_p" ]; }; lock_sources() { printf -- '-\t%s\t1\n' "$_p"; }
+        HEX_BG=$_b ROOT=$H/idev LOGIN_ETC=etc/spark-shell/login OS=Linux WAYLAND_DISPLAY=w TAB=$(printf '\t') WALLPAPER=x layout_lock
+        idle_plate; echo "plate=$_pl"
+    )
+    out=$(lock_case 102030 "$H/idev/nord.png"); out2=$(lock_case 405060 ''); out3=$(lock_case 708090 "$H/idev/own-theme.png")
+    printf '%s' "$out" | grep -qF -- "--ground 102030 --vault  --picture $H/idev/nord.png bg=102030" && printf '%s' "$out" | grep -qF 'plate=48;2;16;32;48' \
+        && printf '%s' "$out2" | grep -qF -- '--ground 405060 --vault  bg=405060' && ! printf '%s' "$out2" | grep -q -- '--picture' && printf '%s' "$out2" | grep -qF 'plate=48;2;64;80;96' \
+        && printf '%s' "$out3" | grep -qF -- "--picture $H/idev/own-theme.png bg=708090" \
+        && ! printf '%s%s%s' "$out" "$out2" "$out3" | grep -q machine-read && cmp -s "$H/idev/appearance.before" "$H/idev/etc/spark-shell/login/appearance" \
+        && ok "lock and idle: the person's theme with its artwork, one without (its plain ground), their own theme; the theme they change to changes them, the sign-in look untouched" \
+        || bad "lock and idle are the person's" "$out | $out2 | $out3"
     rm -f "$HOME/py.log"; rc=0; out=$(PATH="$H/pyl:$H/clk:$H/lx:$PATH" sh "$SH" desktop idle --side 2>&1) || rc=$?
     [ "$rc" = 0 ] && [ ! -s "$HOME/py.log" ] && ! printf '%s' "$out" | grep -q '38;5;16m' && ok "desktop idle --side: with the clock alone, a screen beside the main one is the dimmed wallpaper, no clock (#177)" || bad "idle side clock" "rc=$rc $out"
     # check: a row for it, a warn with a remedy where a chosen saver cannot run
@@ -11937,11 +11953,11 @@ else
     mkdir -p "$H/root/etc/runit/runsvdir/default" "$H/root/etc/sv/greetd" "$H/root/etc/sv/agetty-tty1"
     ln -s /etc/sv/agetty-tty1 "$H/root/etc/runit/runsvdir/default/agetty-tty1"; : > "$H/root/usr/bin/greetd"
     out=$(LC on login --dry-run)
-    printf '%s\n' "$out" | grep -q '^would  config       LOGIN=yes' && printf '%s\n' "$out" | grep -q "^would  login        write the login screen's files: session window run device catalog apply.py sway.conf foot.ini screens.conf recover.jq lost es.po pt_BR.po spark-dialog config.toml sudoers login-boot (sudo)\$" \
+    printf '%s\n' "$out" | grep -q '^would  config       LOGIN=yes' && printf '%s\n' "$out" | grep -q "^would  login        write the login screen's files: session window run device apply.py sway.conf foot.ini screens.conf recover.jq lost es.po pt_BR.po spark-dialog config.toml sudoers login-boot (sudo)\$" \
         && [ ! -e "$le" ] && [ ! -e "$HOME/.config/spark-shell/config" ] && ok "Void: on login --dry-run says the config and the files, touches nothing" || bad "void login dry" "$out"
     st=0; out=$(LC on login --yes 2>&1) || st=$?
     [ "$st" -eq 0 ] && grep -q '^LOGIN=yes$' "$HOME/.config/spark-shell/config" && ok "Void: on login writes LOGIN=yes" || bad "void login config" "st=$st $out"
-    for f in session window run device catalog apply.py sway.conf foot.ini screens.conf recover.jq lost es.po pt_BR.po; do [ -f "$le/$f" ] || bad "Void: on login: $f missing"; done
+    for f in session window run device apply.py sway.conf foot.ini screens.conf recover.jq lost es.po pt_BR.po; do [ -f "$le/$f" ] || bad "Void: on login: $f missing"; done
     [ -x "$le/session" ] && [ -x "$le/window" ] && [ -x "$le/run" ] && [ -x "$ll/spark-dialog" ] && [ -x "$ll/login-boot" ] && cmp -s "$ll/spark-dialog" "$H/stub-dialog" \
         && ok "Void: on login writes the screen's files, the pinned dialog copied for its account" || bad "void login files" "$(ls -la "$le" "$ll" 2>&1)"
     grep -qx 'include "/etc/spark-shell/login/screens.conf"' "$le/sway.conf" && [ -f "$le/screens.conf" ] && ! grep -q '^output ' "$le/screens.conf" \
@@ -12007,12 +12023,14 @@ EOF
         && ok "Void: sudoers and the boot hook are rendered from the login's own two values, whatever the look's script holds" || bad "void render" "$_vs | $_vbo"
     # a program the screen runs goes in by a rename: Linux refuses a write to a running binary. A link held to each old file stands for the running one
     mkdir -p "$H/held"; _sw=''
-    for f in "$le/session" "$le/window" "$le/run" "$le/device" "$le/catalog" "$le/apply.py" "$le/es.po" "$le/pt_BR.po" "$ll/spark-dialog" "$ll/login-boot"; do
+    for f in "$le/session" "$le/window" "$le/run" "$le/device" "$le/apply.py" "$le/es.po" "$le/pt_BR.po" "$ll/spark-dialog" "$ll/login-boot"; do
         _sn=${f##*/}; [ -f "$f" ] || { _sw="$_sw $_sn:absent"; continue; }
         cp "$f" "$H/held/$_sn.want"; printf '# stale\n' >> "$f"; ln "$f" "$H/held/$_sn" || :
     done
+    printf 'nord 2e3440\n' > "$le/catalog"   # the reviewed works' list an older version installed
     _so=$(LC on login --yes 2>&1 || :)
-    for f in "$le/session" "$le/window" "$le/run" "$le/device" "$le/catalog" "$le/apply.py" "$le/es.po" "$le/pt_BR.po" "$ll/spark-dialog" "$ll/login-boot"; do
+    [ ! -e "$le/catalog" ] || _sw="$_sw catalog:kept"
+    for f in "$le/session" "$le/window" "$le/run" "$le/device" "$le/apply.py" "$le/es.po" "$le/pt_BR.po" "$ll/spark-dialog" "$ll/login-boot"; do
         _sn=${f##*/}
         cmp -s "$f" "$H/held/$_sn.want" && [ -f "$H/held/$_sn" ] && [ "$(tail -1 "$H/held/$_sn")" = '# stale' ] || _sw="$_sw $_sn"
     done
@@ -12041,7 +12059,7 @@ EOF
     LC theme other >/dev/null 2>&1
     SPARK_SHELL_ROOT_NONE=1 LC theme kept >/dev/null 2>&1
     cmp -s "$le/run" "$H/run.held" && ! grep -q 'HEX_ACCENT' "$le/run" && [ ! -e "$le/appearance" ] \
-        && cmp -s "$le/catalog" "$C/template/login/catalog" && cmp -s "$le/apply.py" "$C/template/login/apply.py" \
+        && [ ! -e "$le/catalog" ] && cmp -s "$le/apply.py" "$C/template/login/apply.py" \
         && ok "Void: desktop themes leave the machine appearance untouched, with and without root" || bad "desktop isolation" "$(ls "$le")"
     ln -s "$fixture_python" "$H/.local/bin/python3"
     _lkm() { SH=$C/spark-shell SPARK_SHELL_ROOT_NONE=1 SWAYSOCK=$H/sock PATH=$H/.local/bin:$H/lx:$H/login-bin mcp "$@"; }
@@ -12285,7 +12303,7 @@ for color in ("fdf6e3", "2e3440", "invalid"):
 PY
 then ok "the login tty stays on one safe ground after a light, dark or damaged previous profile"; else bad "login tty ground"; fi
 rm -rf "$ls_d"
-# sign-in, lock & idle on a machine set up before own themes: the root step and its reader read as you (no link, a
+# sign-in on a machine set up before own themes: the root step and its reader read as you (no link, a
 # regular file) and handed to root as bytes; root writes both, then renames both, then runs the step on the picture.
 # A write that fails leaves the installed files and runs nothing (exit 3); a name it does not know writes nothing
 dr_d=$(tmpd); mkdir -p "$dr_d/etc"
@@ -12302,11 +12320,13 @@ _drfa=$(cat "$dr_d/etc/apply.py"); rmdir "$dr_d/etc/.device.new"
 _dro=$(printf 'picture' | sh -ec "$DEVICE_REFRESH" "$dr_d/etc" " apply.py device" "$_dra" "$_drd" cat 2>&1) || _dro="rc=$? $_dro"
 _drm=$(ls -l "$dr_d/etc/apply.py" | cut -c1-10)
 _drx=$(sh -ec "$DEVICE_REFRESH" "$dr_d/etc" " sudoers" x y echo ran 2>&1) && _drx="ran: $_drx" || _drx="rc=$?"
+_dre=$(printf 'picture' | sh -ec "$DEVICE_REFRESH" "$dr_d/etc" "" "" "" cat 2>&1) || _dre="rc=$? $_dre"   # current files: none written, the step runs
 [ -n "$_dra" ] && [ -z "$_drr" ] && [ "${_drf%%:*}" = rc=3 ] && [ "$_drfa" = old ] && [ "$_dro" = picture ] \
     && cmp -s "$dr_d/etc/apply.py" "$REPO/template/login/apply.py" && cmp -s "$dr_d/etc/device" "$REPO/template/login/device" \
-    && [ "$_drm" = '-rw-r--r--' ] && [ -z "$(find "$dr_d/etc" -name '.*.new')" ] && [ "$_drx" = rc=3 ] && [ ! -e "$dr_d/etc/sudoers" ] \
-    && ok "theme's own on a machine set up before it: the root step and its reader read as you, put in by the same sudo byte for byte, then the step runs on the picture; a failed write runs nothing; a link or another name, nothing" \
-    || bad "device refresh" "refused:$_drr | fail:$_drf $_drfa | $_dro | $_drm | $_drx | $(ls -la "$dr_d/etc")"
+    && [ "$_drm" = '-rw-r--r--' ] && [ -z "$(find "$dr_d/etc" -name '.*.new')" ] && [ "$_drx" = rc=3 ] && [ ! -e "$dr_d/etc/sudoers" ] && [ "$_dre" = picture ] \
+    && cmp -s "$dr_d/etc/apply.py" "$REPO/template/login/apply.py" \
+    && ok "sign-in on a machine set up before it: the root step and its reader read as you, put in by the same sudo byte for byte, then the step runs on the picture; a failed write runs nothing; a link or another name, nothing; current files, the step alone" \
+    || bad "device refresh" "refused:$_drr | fail:$_drf $_drfa | $_dro | $_drm | $_drx | $_dre | $(ls -la "$dr_d/etc")"
 rm -rf "$dr_d"
 # the login window opens on the main screen (#116): the screen at 0 0 is focused before foot opens it
 lw_d=$(tmpd); mkdir -p "$lw_d/bin" "$lw_d/rt"
@@ -12438,7 +12458,7 @@ mcp theme "$(rq 1 resources/read '{"uri":"spark-shell://theme/rows"}')" "$(rq 2 
 # a page that came back with no text (once on macOS, 2026-12-14: jq stopped the suite) is an empty page here, and
 # the failure prints the four answers as they came
 y1=$(ans 1 | jq -r '(.result.contents[0].text // "{\"rows\":[]}") | fromjson | [.rows[] | select(.id | startswith("theme:settings:")) | .text] | join("|")')
-_settings='wallpaper|screensaver|sign-in, lock & idle|fonts and icons|interface|colors|your themes'   # a Mac has no managed desktop
+_settings='wallpaper|screensaver|sign-in|fonts and icons|interface|colors|your themes'   # a Mac has no managed desktop
 [ "$(uname -s)" != Darwin ] || _settings='fonts and icons|interface|colors|your themes'
 y2=$(ans 2 | jq -r '(.result.contents[0].text // "{\"rows\":[]}") | fromjson | [.rows[] | .group + ":" + .text + ":" + ((.more // []) | map(.said) | join(","))] | join("|")')
 y3=$(ans 3 | jq -r '(.result.contents[0].text // "{\"rows\":[]}") | fromjson | [.rows[] | select(.group == "manage" and .tool) | .tool.name] | join(" ")')
