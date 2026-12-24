@@ -516,7 +516,7 @@ impl Geo {
         let trial = app.trial_card().is_some();
         // in full screen's columns the lit row's sentence stands in its column: the foot says only a reply (line 133)
         let n = columns::count(m, w);
-        let beside = n > 1 && columns::takes(app, k) && app.reply.is_none() && !columns::in_place(app, n, &app.list_items());
+        let beside = n > 1 && columns::takes(app, k, n) && app.reply.is_none() && !columns::in_place(app, n, &app.list_items());
         let status = k == Kind::Grid || trial || (message(app, k).is_some() && !beside);
         let top = if path { m.px(PATH_RULE) + 1.0 } else { m.px(HEAD) };
         // a list cut at its bottom keeps air over the message (v0.176.3: its words stood 8 px under the cut row)

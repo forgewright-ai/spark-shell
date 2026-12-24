@@ -39,15 +39,17 @@ pub(super) fn count(m: &Metrics, w: f64) -> usize {
 
 /// Whether the page shown takes the columns: settings, a section's page and a place's, but a question, a color
 /// being picked, a row's steps beside it, and the theme's own views and the calendar, which keep their bodies.
-pub(super) fn takes(app: &App, k: Kind) -> bool {
+pub(super) fn takes(app: &App, k: Kind, n: usize) -> bool {
     if matches!(app.mode, Mode::Confirm(_)) || app.picker.is_some() || app.steps_beside() || app.motion.is_some() {
         return false;
     }
-    let theme = crate::appearance::section(&app.view)
-        || crate::appearance::gallery(&app.view)
+    // the theme's own page takes the turned screen's two columns, its pane beside it (rule B 10); landscape keeps its
+    // body
+    let theme_page = matches!(app.view, View::Section(p) if app.providers.get(p).is_some_and(|x| x.label == "theme"));
+    let theme = crate::appearance::gallery(&app.view)
         || crate::appearance::candidate(app).is_some()
         || crate::appearance::wallpaper(app).is_some()
-        || matches!(app.view, View::Section(p) if app.providers.get(p).is_some_and(|x| x.label == "theme"));
+        || ((crate::appearance::section(&app.view) || theme_page) && !(n == 2 && theme_page));
     match k {
         Kind::Settings | Kind::Place => true,
         Kind::Page => !theme,
@@ -131,7 +133,7 @@ pub(super) fn in_place(app: &App, n: usize, items: &[Item]) -> bool {
 pub(super) fn draw(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) -> bool {
     let m = *pen.m;
     let n = count(&m, g.w);
-    if n < 2 || !takes(app, k) {
+    if n < 2 || !takes(app, k, n) {
         return false;
     }
     if n == 3 {
@@ -194,7 +196,9 @@ pub(super) fn draw(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) -
         pane(app, pen, next, head, opts, &format!("columns\u{1f}options\u{1f}{:?}", app.view));
         return true;
     }
-    pen.fill(next.from, g.top + m.px(8.0), 1.0, g.bottom - g.top - m.px(16.0), pen.t.lit);
+    // one shaded pane under the accent's rule, whatever row is lit (rule B 10)
+    pen.fill(next.from, g.top, g.w - next.from, g.foot - g.top, pen.t.panel);
+    pen.fill(next.from, g.top, 1.0, g.foot - g.top, pen.t.accent);
     next_level(app, pen, next, k, items);
     true
 }

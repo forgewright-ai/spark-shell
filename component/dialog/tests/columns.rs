@@ -402,3 +402,22 @@ fn every_page_in_landscape_has_its_panes_and_its_own_title() {
         "battery in power's list"
     );
 }
+
+/// Rule B 10 turned (cyan, 2026-12-24): the page, then one shaded pane under a rule in the accent, whatever row is
+/// lit; it was flat with a grey rule but for a pick or a look, and the theme had no pane at all.
+#[test]
+fn turned_every_page_has_one_shaded_pane_under_the_accent_rule() {
+    let (w, h) = (1200.0, 1920.0);
+    let accent = [0x88, 0xc0, 0xd0];
+    for label in ["system", "about", "keyboard", "firewall", "bat", "theme", "bar"] {
+        let (_, rows) = page_fixtures().into_iter().find(|(l, _)| l == label).unwrap();
+        let mut a = page_app(label, &rows, w, h);
+        let s = at(&mut a, w, h);
+        let shades = panes(&s);
+        assert!(shades.iter().any(|p| p.0 == 640.0 && p.1 == 560.0), "{label}: the shaded pane: {shades:?}");
+        assert!(
+            fills(&s, accent).iter().any(|f| f.0 == 640.0 && f.2 == 1.0 && f.3 > 800.0),
+            "{label}: the accent rule beside it"
+        );
+    }
+}
