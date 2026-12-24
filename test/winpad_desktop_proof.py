@@ -512,7 +512,9 @@ def round_in(palette, binary, evidence):
         def keys_on():   # after `pad keys`: the pad has the keyboard, a pin alone on it or not; what its state file says of it
             path = runtime / "spark-shell-winpad.state"
             read = lambda: path.read_text().splitlines() if path.exists() else []
-            settle(lambda: "keyboard 1" in read())
+            t0 = time.time()
+            got = settle(lambda: "keyboard 1" in read())
+            print("the pad's keyboard: %s %.1f s after pad keys returned" % ("here" if got else "NOT here", time.time() - t0), flush=True)   # shell() has slept 0.6 s by then
             return " | ".join(line for line in read() if line.startswith(("keyboard ", "keys ", "count "))) or "no state file"
 
         def release():   # the keyboard back from the pad, by the order spark-shell itself sends: the checks look at the pad at rest
@@ -1017,7 +1019,9 @@ def round_in(palette, binary, evidence):
         # notes first now: the group of the two foots left stands where the older of them does, the second cell. Its
         # badge is waited for, then the picture is taken: one picture after a fixed wait found none once (#466)
         folded = lambda img, box: badge_at(img, box[0] + LEAD, box[1] + TOOL, (no_badge, plain[0], plain[1])) if box else set()
-        settle(lambda: (lambda now: len(folded(now, pad_box(now))) >= 20)(grab(0, 0, W, H)))
+        t0 = time.time()
+        got = settle(lambda: (lambda now: len(folded(now, pad_box(now))) >= 20)(grab(0, 0, W, H)))
+        print("the badge of two: %s %.1f s after the fixed wait" % ("here" if got else "NOT here", time.time() - t0), flush=True)
         img = capture("group-of-two")
         box = pad_box(img)
         two_left = folded(img, box)
@@ -1227,7 +1231,7 @@ def round_in(palette, binary, evidence):
             wait_for(lambda: not pinned_windows(), "the started app gone")
             settle(lambda: pad_empty(), 5)
             shell("desktop", "pad", "keys")
-            had = keys_on()   # Enter goes to who has the keyboard: a fixed half second lost it once (#466)
+            had = keys_on()   # Enter goes to who has the keyboard: about 1.1 s, fixed, lost it once (#466)
             keys("Return")
             wait_for(lambda: pinned_windows(), "Enter on the pinned app with no window starts it (the pad before Enter: %s)" % had, 20)
             ok(True, "Enter on a pinned app with no window starts it")
