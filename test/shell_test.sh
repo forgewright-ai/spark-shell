@@ -1857,7 +1857,7 @@ z.close()' "$fz/monaspace.zip"
             && [ ! -e "$fonts/monaspace-xenon/MonaspaceXenon-Light.otf" ] && [ "$(find "$fonts" -name 'Other*' | wc -l | tr -d ' ')" = 0 ] && grep -qxF "fc-cache -f $fonts/monaspace-radon" "$H/fc.log" \
             && ok "faces: on puts Monaspace Argon, Xenon, Radon and Krypton beside Neon, the four styles each, from the zip the font row checked" || bad "faces: install" "$out $(ls -R "$fonts" 2>&1 | head -20)"
         out=$(sh "$FX" theme face xenon 2>&1); st=0; again=$(sh "$FX" theme face xenon 2>&1) || st=$?
-        [ "$out" = "text in xenon $(printf '\302\267') new windows and the bar take it" ] && grep -qx 'FONT=Monaspace Xenon:size=11' "$cfg" \
+        [ "$out" = "text in xenon $(printf '\302\267') open terminals show it once reopened" ] && grep -qx 'FONT=Monaspace Xenon:size=11' "$cfg" \
             && grep -qx 'font=Monaspace Xenon:size=11,DejaVu Sans Mono:size=11' "$HOME/.config/foot/foot.ini" && grep -q '^    font pango:Monaspace Xenon 11$' "$HOME/.config/sway/config" \
             && [ "$st" = 1 ] && [ "$again" = 'the text is in xenon already' ] \
             && ok "theme face xenon (#247): the face swapped, its size kept, foot and the bar in it; the face in use again refused" || bad "theme face" "$out | $st $again | $(grep -n 'font' "$HOME/.config/foot/foot.ini" "$cfg")"
@@ -5438,6 +5438,12 @@ _pi=0; while [ "$_pi" -lt 20 ] && ! grep -qx 'WINPAD_BAND=off' "$HOME/winpad.env
 [ "$rc" = 0 ] && [ "$out" = "pad band off $dot no band, its grip and its icons alone" ] && grep -qx 'WINPAD_BAND=off' "$cfg" && [ "$(grep -c '' "$HOME/pad.log")" = 2 ] && grep -qx 'WINPAD_BAND=off' "$HOME/winpad.env" && grep -qE '^WINPAD_BAND_HEX=[0-9a-f]{6}$' "$HOME/winpad.env" \
     && ok "desktop pad band off: a running pad starts again without its band, its color still handed apart (#266)" || bad "pad band again pad" "rc=$rc $out $(cat "$HOME/pad.log" "$HOME/winpad.env" 2>&1)"
 pad_down
+# a font change draws every open title again (v0.236.1): sway draws a title anew only when its text changes, so each format
+# the config gives windows is set with a space after it, then as it is; a title that never changes takes the new font too
+mkdir -p "$H/titles/.config/sway"; printf '%s\n' 'for_window [shell=".*"] title_format "x  %title"' 'title_align left' 'for_window [app_id="^(foot)$"] title_format "y  %title"' > "$H/titles/.config/sway/config"
+_ta=$(HOME=$H/titles sh -c 'for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null; wm_titles_again' sh "$REPO" 2>&1) || :
+[ "$_ta" = '; [shell=".*"] title_format "x  %title "; [shell=".*"] title_format "x  %title"; [app_id="^(foot)$"] title_format "y  %title "; [app_id="^(foot)$"] title_format "y  %title"' ] \
+    && ok "a font change sets each window format the config gives with a space, then as it is, so every open title is drawn again in the new font (v0.236.1)" || bad "titles again" "$_ta"
 # a terminal older than the login names a sway that is gone: the running pad ends only where one sway of yours answers, which starts the next
 if [ -n "$py3" ] && [ "$(uname -s)" != Darwin ]; then
     mkdir -p "$H/gone"
@@ -5460,6 +5466,23 @@ GONE_STUB
     rm -f "$_gs.3.sock"; gone
     [ "$rc" = 0 ] && ! kill -0 "$_gp" 2>/dev/null && [ "$(cat "$HOME/gone.log")" = "$_gs.2.sock -- exec $REPO/spark-shell desktop pad start" ] && ok "desktop pad again: the one sway that answers starts the pad again, in the session's own environment" || bad "pad again gone" "rc=$rc $out $(cat "$HOME/gone.log" 2>&1)"
     rm -f "$_gs.2.sock" "$H/run/spark-shell-winpad.again"; pad_down
+    # a look change where SWAYSOCK names a sway that is gone (v0.236.1): the one sway that answers takes it; with none, the receipt says so
+    mkdir -p "$H/gonelook"; cat > "$H/gonelook/swaymsg" <<'GONE_LOOK'
+#!/bin/sh
+case "$*" in
+    '-t get_version') [ ! -S "${SWAYSOCK:-/nonexistent}" ] || echo '{}' ;;
+    *) [ -S "${SWAYSOCK:-/nonexistent}" ] || exit 1; echo "$SWAYSOCK $*" >> "$HOME/gonelook.log" ;;
+esac
+GONE_LOOK
+    chmod +x "$H/gonelook/swaymsg"; cp "$cfg" "$H/cfg.glook"; printf 'DESKTOP=sway\nTHEME=nord\n' > "$cfg"
+    glook() { rm -f "$HOME/gonelook.log"; rc=0; out=$(XDG_RUNTIME_DIR=$H/run SWAYSOCK=$_gs.1.sock PATH="$H/gonelook:$H/win:$H/lx:$PATH" sh "$SH" theme transparency "$1" 2>&1) || rc=$?; }
+    sock_at "$_gs.2.sock"; glook 20
+    [ "$rc" = 0 ] && grep -qF "$_gs.2.sock -- " "$HOME/gonelook.log" && grep -qF 'font pango:' "$HOME/gonelook.log" \
+        && ok "a look change where SWAYSOCK names a sway that is gone: the one sway that answers takes it (v0.236.1)" || bad "look to the sway that runs" "rc=$rc $out $(cat "$HOME/gonelook.log" 2>&1)"
+    rm -f "$_gs.2.sock"; glook 30
+    [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -q 'sway does not answer' && [ ! -e "$HOME/gonelook.log" ] \
+        && ok "a look change that no sway takes: the receipt says sway does not answer, and the change is not said done (v0.236.1)" || bad "look no sway" "rc=$rc $out"
+    cp "$H/cfg.glook" "$cfg"
 fi
 # on the bar the pad shows neither its band nor a view: the receipt says they are kept
 printf 'WINPAD_PLACE=bar\n' >> "$cfg"; mkdir -p "$H/barhere"; printf '#!/bin/sh\n' > "$H/barhere/spark-bar"; chmod +x "$H/barhere/spark-bar"
