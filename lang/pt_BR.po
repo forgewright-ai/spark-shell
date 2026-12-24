@@ -12500,8 +12500,8 @@ msgstr "uma faixa da cor do tema atrás do painel."
 msgid "how long the screen stays on when nobody uses it."
 msgstr "quanto tempo a tela fica ligada quando ninguém a usa."
 
-msgid "how long after the screen goes dark the session locks."
-msgstr "quanto tempo depois de a tela apagar a sessão é bloqueada."
+msgid "how long without use before the lock screen."
+msgstr "quanto tempo sem uso antes da tela de bloqueio."
 
 msgid "how large the words in home are."
 msgstr "o tamanho das palavras do início."

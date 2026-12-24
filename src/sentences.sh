@@ -20,7 +20,7 @@ ROW_SENTENCES='{
   "bar:row:pad-show": "the windows on the pad as icons, as names, or as the theme draws them.",
   "bar:row:pad-band": "a band of the theme color behind the pad.",
   "display:idle": "how long the screen stays on when nobody uses it.",
-  "display:lock": "how long after the screen goes dark the session locks.",
+  "display:lock": "how long without use before the lock screen.",
   "home:row:size": "how large the words in home are.",
   "home:row:show": "apps as icons, as names, or both.",
   "home:row:app-spacing": "how much air stands between the apps.",
