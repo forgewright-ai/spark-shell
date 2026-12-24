@@ -1381,8 +1381,10 @@ class Desk:
     # --- what it sends
     def sound(self, out, muted, mic, mic_muted):
         """The sound tool's state, set from outside the bar, as another program's change is: once no change of the
-        bar's own is on its way, for one that lands after this would undo it."""
-        settle(lambda: not list(self.snd.glob("busy.*")), 10)
+        bar's own is on its way, for one that lands after this would undo it, and once the bar has read its own back
+        (it holds sound.lock until then): a level changed in between reads as a change that failed (#449)."""
+        lock = self.home / ".local/state/spark-shell/sound.lock"
+        settle(lambda: not list(self.snd.glob("busy.*")) and not lock.exists(), 10)
         for side, level, off in (("out", out, muted), ("mic", mic, mic_muted)):
             (self.snd / (side + ".level")).write_text("%d\n" % level)
             if off:
