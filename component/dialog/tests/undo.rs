@@ -190,7 +190,7 @@ fn picks_page() -> (App, std::sync::mpsc::Receiver<spark_dialog::mcp::Incoming>)
 #[test]
 fn a_pick_set_in_place_puts_a_removals_undo_by_and_never_writes_over_it() {
     let (mut app, rx) = picks_page();
-    app.hint_key(HintKey::Right);
+    choose_beside(&mut app, true);
     assert!(
         pump(&mut app, &rx, |a| a.undo.as_ref().is_some_and(|u| u.call.name == "clock_format")),
         "the pick's undo is at hand"
@@ -199,7 +199,7 @@ fn a_pick_set_in_place_puts_a_removals_undo_by_and_never_writes_over_it() {
     // a batch's other restores go with their head, so the pick's undo never runs as their batch
     let (mut app, rx) = picks_page();
     app.files.undo_more = app.undo.clone().into_iter().collect();
-    app.hint_key(HintKey::Right);
+    choose_beside(&mut app, true);
     assert!(pump(&mut app, &rx, |a| a.undo.as_ref().is_some_and(|u| u.call.name == "clock_format")));
     assert!(app.files.undo_more.is_empty() && app.older.len() == 1, "the batch's restores are put by whole");
 }

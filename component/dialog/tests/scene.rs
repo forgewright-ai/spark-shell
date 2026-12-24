@@ -926,7 +926,7 @@ fn settings_are_rows_of_one_line_under_their_groups() {
 
 /// C3 (v0.161) and B's rule (2026-12-23): a setting is one row on its page, its control at the stop. A group of check
 /// rows is one pick named by its group, the one in use at the stop in the accent and the chevron of its list; a switch
-/// is on and off; a size is auto and an A at each size; Left and Right change the row in place.
+/// is on and off; a size is auto and an A at each size; Enter opens a pick's list.
 #[test]
 fn a_setting_is_one_row_its_control_at_the_stop() {
     let mut a = home();
@@ -975,15 +975,15 @@ fn a_setting_is_one_row_its_control_at_the_stop() {
         words(&s).iter().any(|w| w.0 == "\u{25b1}" && w.2 == off.1 && w.1 < off.0),
         "two cells before the word"
     );
-    // Right on the place takes the pick beside the one in use; the light stays on the row
-    a.right();
+    // the place's list, Enter on the one beside the one in use: it is taken, and the light stays on the row
+    common::choose_beside(&mut a, true);
     assert_eq!(a.keep_lit.as_deref(), Some("bar:row:place"));
     // its step goes to the provider (none runs here, so the dialog says the part that does it stopped)
     assert_eq!(a.mode, spark_dialog::app::Mode::Normal, "no question for a setting");
     assert!(a.reply.as_ref().is_some_and(|r| r.text.contains("stopped")), "{:?}", a.reply);
 }
 
-/// A pick moves with the key: Right on the place shows bottom at the stop before the provider answers. Cyan's live run
+/// A pick moves with the key: bottom chosen in the place's list shows at the stop before the provider answers. Cyan's live run
 /// saw the old pick for more than 1.5 seconds while the bar had already moved. A refusal says why, and the rows read
 /// again put the pick in use back.
 #[test]
@@ -1044,7 +1044,7 @@ fn refused_pick(replace_id: bool) {
         a.providers[0].read_id = a.servers[0].request("resources/read", json!({"uri":"spark-shell://bar/rows"}), Kind::Read, T_READ);
         a.providers[0].reading = true;
     }
-    a.right();
+    common::choose_beside(&mut a, true);
     // the next frame, before any answer: the new pick at the stop
     let s = scene(&mut a, 600.0, 800.0);
     assert_eq!(at_stop(&s).as_deref(), Some("bottom"), "bottom at the key");
@@ -1649,11 +1649,12 @@ fn an_apps_hidden_is_set_as_every_switch_is() {
     assert!(!hidden(&a), "off");
     (a.in_list, a.sel) = (true, hide);
     a.right();
-    assert!(hidden(&a), "Right: on");
     a.left();
-    assert!(!hidden(&a), "Left: off");
+    assert!(!hidden(&a), "the arrows do nothing on a switch");
+    a.enter();
+    assert!(hidden(&a), "Enter: on");
     a.typed(' ');
-    assert!(hidden(&a), "Space flips it");
+    assert!(!hidden(&a), "Space flips it");
     assert!(matches!(a.apps.page, Page::Details(_)) && a.sel == hide, "the page and the light stay");
     let _ = std::fs::remove_dir_all(a.apps.path.parent().unwrap());
 }
@@ -3848,10 +3849,10 @@ fn the_dialogs_own_switches_are_drawn_and_set_as_every_switch_is() {
     }
 }
 
-/// A switch's arrows follow its cells, off then on (line 046): Right turns it on, Left turns it off, and the arrow toward
-/// the side in use does nothing. One arrow each, so the order is pinned.
+/// A switch has one key, Enter, that turns it on or off (the owner, 2026-12-24): Left and Right do nothing on it, on or
+/// off.
 #[test]
-fn a_switchs_right_arrow_turns_it_on_and_left_turns_it_off() {
+fn a_switchs_arrows_do_nothing_and_enter_turns_it() {
     let set = |to: &str| json!({"name": "battery_warning", "arguments": {"state": to}});
     let switch = |on: bool| {
         let mut a = section_of(
@@ -3866,18 +3867,14 @@ fn a_switchs_right_arrow_turns_it_on_and_left_turns_it_off() {
         a
     };
     let on = |a: &App| a.providers[0].rows.rows[0].switch.as_ref().unwrap().on;
-    let mut a = switch(false);
-    a.right();
-    assert!(on(&a), "Right on an off switch turns it on");
-    let mut a = switch(true);
-    a.left();
-    assert!(!on(&a), "Left on an on switch turns it off");
-    let mut a = switch(true);
-    a.right();
-    assert!(on(&a), "Right on an on switch keeps it on");
-    let mut a = switch(false);
-    a.left();
-    assert!(!on(&a), "Left on an off switch keeps it off");
+    for was in [false, true] {
+        let mut a = switch(was);
+        a.right();
+        a.left();
+        assert_eq!(on(&a), was, "the arrows leave a switch {was} as it is");
+        a.enter();
+        assert_eq!(on(&a), !was, "Enter turns it");
+    }
 }
 
 /// A switch whose step asks first (the firewall's) puts its question, by Enter and by a click on its other side; the side

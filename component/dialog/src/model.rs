@@ -315,7 +315,7 @@ impl Step {
         self.kind == StepKind::Amount
     }
 
-    /// A pick of words or names (B): Left and Right change it in place, Enter opens them as a list.
+    /// A pick of words or names (B): Enter opens them as a list, its one key; the arrows change nothing on it.
     pub fn names(&self) -> bool {
         self.kind == StepKind::Pick
     }

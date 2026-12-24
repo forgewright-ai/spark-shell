@@ -14211,7 +14211,7 @@ if [ "$(uname -s)" != Darwin ]; then
     mcp theme "$(call 1 theme_wallpaper_color '{"color":"teal"}')" "$(call 2 theme_wallpaper_color '{"color":"chartreuse"}')"
     [ "$(ans 1 | jq -r '.result.structuredContent.receipt')" = 'the wallpaper is teal' ] && grep -qx 'WALLPAPER=#008080' "$cfg" && [ "$(ans 2 | jq -r '.result.content[0].text')" = 'theme: a color is a name (black, white, gray, silver, navy, blue, teal, green, olive, maroon, red, purple, brown, orange) or #rrggbb' ] \
         && ok "provide theme_wallpaper_color: a color by its name or #rrggbb, a word that is no color refused" || bad "wallpaper color call" "$(cat "$H/mcp.out" | cut -c1-300)"
-    # the bar's set (#160) and the glyph family (#248): a switch and a value left and right change in Settings > theme; a
+    # the bar's set (#160) and the glyph family (#248): a switch Enter turns and a look left and right change in Settings > theme; a
     # step with its undo, the same value again a refusal; a saved theme keeps both and brings them back
     jq -e '([.rows[] | select(.id == "theme:row:text-labels" or .id == "theme:row:app-icons" or .id == "theme:row:app-spacing")] | length == 0)
         and (.rows[] | select(.id == "theme:row:icon-set") | .step.values[0].shown == "the theme\u0027s" and .step.values[0].sent == "theme" and (.step.values[0].sample | length) > 0 and .step.values[1:] == [{shown: "stone", sent: "stone", sample: "'"$(printf '\342\226\260\342\226\261\342\226\260\342\226\261 \342\226\260')"'"}, {shown: "star", sent: "star", sample: "'"$(printf '\342\224\201\342\224\200\342\224\201\342\224\200 \342\234\246')"'"}, {shown: "banner", sent: "banner", sample: "'"$(printf '\342\226\256\342\226\257\342\226\256\342\226\257 \342\236\244')"'"}] and (.step | del(.values)) == {at: 0, set: {name: "theme_family", arguments: {}}, key: "to", words: ["back", "next"], kind: "look", look: "signs"} and .tool == null and .group == "text and bar")
@@ -14319,7 +14319,7 @@ if [ "$(uname -s)" != Darwin ]; then
         and ($m[] | select(.step.set.arguments.name == "wired") | .group == "network" and ([.step.values[] | .sent] == ["hidden", "shown"]) and .step.at == 1 and .place != null)
         and ($m[] | select(.step.set.arguments.name == "time") | .text == "time" and .group == "keyboard, battery, time, notifications" and (.step.values | length) == 2 and (has("place") | not))
         and (.rows[-1] | .text == "reset bar order" and .group == null and .tool == {name: "bar_move", arguments: {name: "default"}} and (has("line") | not))' "$H/brows.json" >/dev/null \
-        && ok "provide bar rows, the modules (v0.171): after the section's own rows, each module this machine has under its group, in the bar's order; its value a pick left and right change, four values for a level and two for another; its two moves, and none for the time; the minimized windows muted while they are on the bar, named minimized count; number sent and shown as number (bar words rows 49 and 76); the heading keyboard, battery, time, notifications; the last row reset bar order, with no sentence (rows 67, 81, 82)" || bad "bar module rows" "$(jq -c '[.rows[] | select(.step.set.name == "bar_module" or .tool.name == "bar_move")]' "$H/brows.json" 2>&1 | cut -c1-900)"
+        && ok "provide bar rows, the modules (v0.171): after the section's own rows, each module this machine has under its group, in the bar's order; its value a pick Enter opens as a list, four values for a level and two for another; its two moves, and none for the time; the minimized windows muted while they are on the bar, named minimized count; number sent and shown as number (bar words rows 49 and 76); the heading keyboard, battery, time, notifications; the last row reset bar order, with no sentence (rows 67, 81, 82)" || bad "bar module rows" "$(jq -c '[.rows[] | select(.step.set.name == "bar_module" or .tool.name == "bar_move")]' "$H/brows.json" 2>&1 | cut -c1-900)"
     jq -e '([.rows[] | select(.step.set.name == "bar_module")]) as $m
         | ($m[] | select(.step.set.arguments.name == "volume") | .more[1:] == [(.place.up + {said: "move earlier"}), (.place.down + {said: "move later"})] and .more[0:1] == [{name: "bar_settings", arguments: {name: "volume", page: "sound"}, said: "its settings"}])
         and ($m[] | select(.step.set.arguments.name == "time") | .more == [{name: "bar_settings", arguments: {name: "time", page: "clock"}, said: "its settings"}])
@@ -14462,7 +14462,7 @@ if [ "$(uname -s)" != Darwin ]; then
     printf 'HOME_SHOW=yes\n' >> "$cfg"; st=0; out=$(sh "$SH" status 2>&1) || st=$?
     [ "$st" -eq 1 ] && printf '%s' "$out" | grep -q 'HOME_SHOW=yes in .*: icons or names' && ok "config: HOME_SHOW other than icons or names is refused in one line (#230, #a5-cascade)" || bad "icons refuse" "st=$st $out"
     sed -i.bak '/^HOME_SHOW=yes$/d' "$cfg"; rm -f "$cfg.bak"
-    # their space (#232): a value in Settings > home's apps that left and right change, groups to begin with; a step with its
+    # their space (#232): a pick in Settings > home's apps that Enter opens, groups to begin with; a step with its
     # undo, the same value again a refusal; kept with a saved theme and brought back; a wrong word refused in one line
     jq -e '.rows[] | select(.id == "home:row:app-spacing") | .step == {values: [{shown: "none", sent: "none"}, {shown: "groups", sent: "groups"}, {shown: "rows", sent: "rows"}], at: 1, set: {name: "home_spacing", arguments: {}}, key: "to", words: ["back", "next"], kind: "pick"} and .group == "apps"' "$H/hrows.json" >/dev/null \
         && ok "provide home rows (#232, v0.193): app spacing a value, none, groups or rows, at groups" || bad "spacing row" "$(cut -c1-600 "$H/hrows.json")"
@@ -14494,7 +14494,7 @@ if [ "$(uname -s)" != Darwin ]; then
     st=0; out=$(sh "$SH" theme saver 2>&1) || st=$?
     [ "$st" = 0 ] && grep -qx 'THEME=saver' "$cfg" && ok "theme saver: a theme of yours named saver is applied by its name, as before v0.193" || bad "saver theme" "st=$st $out"
     rm -f "$th_dir/saver.env"; cp "$H/cfg.saver" "$cfg"; sh "$SH" theme dracula >/dev/null 2>&1
-    # the moving wallpaper (#180): a value in Settings > theme that left and right change; a step with its undo, the same value
+    # the moving wallpaper (#180): a switch in Settings > theme that Enter turns; a step with its undo, the same value
     # again a refusal; yours whatever the theme (a saved theme neither keeps nor brings it, v0.174.1); refused in one line where the tools are not here; a wrong word in the config refused
     jq -e '.rows[] | select(.id == "theme:row:wallpaper-motion") | .switch == {on: false, turn_on: {name: "theme_motion", arguments: {to: "on"}}, turn_off: {name: "theme_motion", arguments: {to: "off"}}} and .tool == null and .group == "screen"' "$H/trows.json" >/dev/null \
         && ok "provide theme rows (#180, #183): the moving wallpaper, a switch" || bad "motion row" "$(jq -c '[.rows[] | select(.id | test("Moving"))]' "$H/trows.json")"

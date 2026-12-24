@@ -90,19 +90,16 @@ fn lit(label: &str, text: &str) -> spark_dialog::app::App {
     a
 }
 
-/// "change" is live on every row the arrows change (line 097): a value, a switch and a group of picks, on a page with
-/// a value row or none (battery's and the firewall's switches, the bar's place).
+/// "change" is live on every row the arrows change (line 097): an amount and a look. A pick and a switch take no
+/// arrow: Enter opens the list or turns the switch.
 #[test]
 fn change_is_live_on_every_row_the_arrows_change() {
     for (label, text) in [
         ("bar", "size"),
-        ("bar", "place"),
-        ("bar", "system tray"),
-        ("bat", "warning"),
-        ("bat", "shut down"),
-        ("firewall", "firewall"),
-        ("mouse", "natural scroll"),
-        ("mouse", "acceleration"),
+        ("bar", "width"),
+        ("keyboard", "repeat delay"),
+        ("mouse", "speed"),
+        ("touchpad", "scroll speed"),
     ] {
         let a = lit(label, text);
         let p = a.key_places(1).expect("the four places");
@@ -120,7 +117,7 @@ fn enter_opens_a_pick_as_a_list_and_a_look_stays() {
     let mut a = lit("bar", "place");
     let p = a.key_places(1).expect("the four places");
     assert!(p.enter.live && p.enter.word == "open", "{:?}", p.enter);
-    assert!(p.third.live && p.third.word == "change", "{:?}", p.third);
+    assert!(p.third.key.is_empty(), "a pick has one key, Enter: no change chip {:?}", p.third);
     a.hint_key(HintKey::Enter);
     let rows = &a.folder.as_ref().expect("the list").2.rows;
     let got: Vec<(&str, &str, Option<&str>)> = rows
@@ -455,12 +452,7 @@ fn a_module_is_a_pick_and_moves_and_acts_only_where_the_wire_says() {
     use spark_dialog::display::screens::Side;
     let a = lit("bar", "volume");
     let p = a.key_places(1).expect("the four places");
-    assert!(
-        p.enter.live && p.enter.word == "open" && p.third.word == "change",
-        "{:?} {:?}",
-        p.enter,
-        p.third
-    );
+    assert!(p.enter.live && p.enter.word == "open" && p.third.key.is_empty(), "{:?} {:?}", p.enter, p.third);
     let a2 = lit("bar", "wired network");
     let row = &a2.providers[0].rows.rows.iter().find(|r| r.text == "wired network").unwrap().clone();
     let shown: Vec<_> = row.step.as_ref().unwrap().values.iter().map(|v| v.shown.as_str()).collect();
@@ -1009,4 +1001,145 @@ fn a_muted_switch_found_by_words_is_not_turned() {
         let acted = h.view != view || h.reply.is_some();
         assert_eq!(acted, turns, "a search at home, Enter on header: acted {acted}");
     }
+}
+
+/// Every row of a kind on the recorded pages ("pick", "amount" or "look" by its step's kind, or "switch"): the page's
+/// name, its rows and the row's id.
+fn recorded_picks(kind: &str) -> Vec<(String, String, String)> {
+    let is = |r: &serde_json::Value| match kind {
+        "switch" => r["switch"].is_object(),
+        _ => r["step"].is_object() && r["step"]["kind"].as_str().unwrap_or("amount") == kind,
+    };
+    let mut all = vec![];
+    for (label, rows) in page_fixtures() {
+        let v: serde_json::Value = serde_json::from_str(&rows).expect("a page's rows");
+        for r in v["rows"].as_array().into_iter().flatten() {
+            if is(r) {
+                all.push((label.clone(), rows.clone(), r["id"].as_str().unwrap().to_string()));
+            }
+        }
+    }
+    all
+}
+
+/// A recorded page in the window with the row `id` lit, as a key lights it; none where the row is on a page under the
+/// section (the theme's).
+fn page_lit(label: &str, rows: &str, id: &str) -> Option<spark_dialog::app::App> {
+    let mut a = page_app(label, rows, 600.0, 834.0);
+    let at = a
+        .picks()
+        .iter()
+        .position(|it| matches!(it, spark_dialog::app::Item::Row(p, r) if a.providers[*p].rows.rows[*r].id == id))?;
+    (a.in_list, a.sel, a.list_keys) = (true, at, true);
+    Some(a)
+}
+
+/// The value in use on the row `id`.
+fn at(a: &spark_dialog::app::App, id: &str) -> usize {
+    a.providers[0]
+        .rows
+        .rows
+        .iter()
+        .find(|r| r.id == id)
+        .and_then(|r| r.step.as_ref())
+        .map(|st| st.at)
+        .unwrap()
+}
+
+/// A pick has one key, Enter (the owner, 2026-12-24: "every thing is a list"): Left and Right change nothing on a lit
+/// pick and send no call (with no provider running, a call would come back said: the reply).
+#[test]
+fn a_lit_pick_takes_no_arrow_and_sends_no_call() {
+    let picks = recorded_picks("pick");
+    assert!(picks.len() >= 20, "the recorded pages' picks: {}", picks.len());
+    for (label, rows, id) in picks {
+        let Some(mut a) = page_lit(&label, &rows, &id) else { continue };
+        let (was, view) = (at(&a, &id), a.view.clone());
+        a.left();
+        a.right();
+        a.hint_key(HintKey::Left);
+        a.hint_key(HintKey::Right);
+        assert!(a.reply.is_none() && a.keep_lit.is_none(), "{label} {id}: a call left: {:?}", a.reply);
+        assert_eq!((at(&a, &id), &a.view), (was, &view), "{label} {id}: nothing changed");
+    }
+}
+
+/// A lit pick: the key row has no "change" chip, Enter says open, and Enter opens its list.
+#[test]
+fn a_lit_pick_has_no_change_chip_and_enter_opens_its_list() {
+    for (label, rows, id) in recorded_picks("pick") {
+        let Some(mut a) = page_lit(&label, &rows, &id) else { continue };
+        let p = a.key_places(1).expect("the four places");
+        assert!(p.third.key.is_empty() && !p.third.live, "{label} {id}: {:?}", p.third);
+        assert!(p.enter.live && p.enter.word == "open", "{label} {id}: {:?}", p.enter);
+        let drawn = key_words(&frame(&mut a, 600.0, 834.0));
+        assert!(!drawn.iter().any(|k| k.0 == "change" || k.0.contains('\u{2190}')), "{label} {id}: {drawn:?}");
+        a.hint_key(HintKey::Enter);
+        assert_eq!(
+            a.view,
+            spark_dialog::app::View::Folder(0, format!("{}{id}", spark_dialog::app::VALUES)),
+            "{label} {id}: its list"
+        );
+    }
+}
+
+/// An amount, a gauge, keeps the arrows: "change" live on the key row, and Left and Right step it.
+#[test]
+fn an_amount_steps_with_the_arrows_and_says_change() {
+    let amounts = recorded_picks("amount");
+    assert!(amounts.len() >= 10, "the recorded pages' amounts: {}", amounts.len());
+    for (label, rows, id) in amounts {
+        let Some(mut a) = page_lit(&label, &rows, &id) else { continue };
+        let p = a.key_places(1).expect("the four places");
+        assert!(p.third.live && p.third.word == "change", "{label} {id}: {:?}", p.third);
+        assert_eq!(p.third.actions, [HintKey::Left, HintKey::Right], "{label} {id}");
+        let drawn = key_words(&frame(&mut a, 600.0, 834.0));
+        assert!(drawn.iter().any(|k| k.0 == "change"), "{label} {id}: {drawn:?}");
+        // one of the two steps it (an end of its list does nothing): with no provider running, its call comes back said
+        a.right();
+        a.left();
+        assert_eq!(a.keep_lit.as_deref(), Some(id.as_str()), "{label} {id}: the light stays on it");
+        assert!(a.reply.is_some(), "{label} {id}: its call left");
+    }
+}
+
+/// A switch has one key too (the owner, 2026-12-24): Left and Right change nothing on a lit switch and send no call,
+/// the key row has no "change" chip on it, and Enter turns it.
+#[test]
+fn a_lit_switch_takes_no_arrow_and_enter_turns_it() {
+    let on = |a: &spark_dialog::app::App, id: &str| {
+        a.providers[0]
+            .rows
+            .rows
+            .iter()
+            .find(|r| r.id == id)
+            .and_then(|r| r.switch.as_ref())
+            .map(|sw| sw.on)
+            .unwrap()
+    };
+    let mut seen = 0;
+    for (label, rows, id) in recorded_picks("switch") {
+        let Some(mut a) = page_lit(&label, &rows, &id) else { continue };
+        if a.providers[0].rows.rows.iter().any(|r| r.id == id && r.muted) {
+            continue;
+        }
+        seen += 1;
+        let p = a.key_places(1).expect("the four places");
+        assert!(p.third.key.is_empty() && !p.third.live, "{label} {id}: {:?}", p.third);
+        let word = if on(&a, &id) { "turn off" } else { "turn on" };
+        assert!(p.enter.live && p.enter.word == word, "{label} {id}: {:?}", p.enter);
+        let drawn = key_words(&frame(&mut a, 600.0, 834.0));
+        assert!(!drawn.iter().any(|k| k.0 == "change" || k.0.contains('\u{2190}')), "{label} {id}: {drawn:?}");
+        let (was, view) = (on(&a, &id), a.view.clone());
+        a.left();
+        a.right();
+        a.hint_key(HintKey::Left);
+        a.hint_key(HintKey::Right);
+        assert!(a.reply.is_none() && a.keep_lit.is_none(), "{label} {id}: a call left: {:?}", a.reply);
+        assert_eq!((on(&a, &id), &a.view), (was, &view), "{label} {id}: nothing changed");
+        // Enter turns it: with no provider running, its call comes back said
+        a.hint_key(HintKey::Enter);
+        assert!(a.reply.is_some(), "{label} {id}: Enter sent its call");
+    }
+    assert!(seen >= 10, "the recorded pages' switches: {seen}");
 }

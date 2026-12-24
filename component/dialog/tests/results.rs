@@ -79,7 +79,7 @@ fn a_search_finds_settings_first_then_pages_then_things_to_do_and_the_ask_last()
 }
 
 #[test]
-fn left_and_right_flip_a_setting_found_in_the_results() {
+fn enter_flips_a_setting_found_in_the_results() {
     let (mut a, rx, calls) = home();
     typed(&mut a, "pad");
     assert!(matches!(a.picks().get(a.sel), Some(Item::Row(0, 0))), "the setting is lit: {:?}", a.picks());
@@ -89,11 +89,10 @@ fn left_and_right_flip_a_setting_found_in_the_results() {
     let (x, _, size, _) = word(&s, &page);
     assert!(x > W / 2.0 && size == spark_dialog::draw::Size::Small, "{page} at {x}");
     picture(&a, W, H, "116-results-lit");
-    // Right turns it on, as its cells stand, off then on (line 046)
-    a.hint_key(HintKey::Right);
-    assert!(pump(&mut a, &rx, |_| !calls.lock().unwrap().is_empty()), "an arrow turns it on");
+    // a switch has one key, Enter, that turns it on
+    a.hint_key(HintKey::Enter);
+    assert!(pump(&mut a, &rx, |_| !calls.lock().unwrap().is_empty()), "Enter turns it on");
     assert_eq!(calls.lock().unwrap()[0]["arguments"]["state"], "on");
-    assert_eq!(a.input, "pad", "the words stay");
 }
 
 #[test]

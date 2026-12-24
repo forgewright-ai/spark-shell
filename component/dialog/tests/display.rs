@@ -782,19 +782,29 @@ fn a_value_set_in_place_requires_an_explicit_answer_before_another_change() {
             .iter()
             .position(|it| matches!(it, Item::Folder(i) if a.folder.as_ref().unwrap().2.rows[*i].id == id))
             .unwrap();
-        (a.in_list, a.sel) = (true, n);
+        (a.in_list, a.sel, a.list_keys) = (true, n, true);
     };
     open(&mut a, "s:scale");
     a.hint_key(HintKey::Right);
     assert!(pump(&mut a, &rx, |a| a.trial_card().is_some_and(|c| c.0 == "scale 125%")));
+    // a pick has one key, Enter, and Enter keeps the trial: the orientation's list opens by a tap, and a tap chooses
     open(&mut a, "s:turn");
-    a.hint_key(HintKey::Right);
+    let tap = |a: &mut App, id: &str, secs: u64| {
+        let n = a
+            .picks()
+            .iter()
+            .position(|it| matches!(it, Item::Folder(i) if a.folder.as_ref().unwrap().2.rows[*i].id == id))
+            .unwrap();
+        a.clicked(n, Instant::now() + Duration::from_secs(secs));
+    };
+    tap(&mut a, "s:turn", 0);
+    tap(&mut a, "s:turn:value:right", 10);
     assert!(pump(&mut a, &rx, |a| a.reply.as_ref().is_some_and(|r| r.mark == Mark::Refused)));
     assert!(a.trial_card().is_some_and(|c| c.0 == "scale 125%"));
     a.trial_end(true);
     assert!(pump(&mut a, &rx, |a| a.trial_card().is_none()));
     open(&mut a, "s:turn");
-    a.hint_key(HintKey::Right);
+    choose_beside(&mut a, true);
     assert!(pump(&mut a, &rx, |a| a.trial_card().is_some_and(|c| c.0 == "turned right")));
     // a setting that is no change of a screen leaves the card
     let n = calls(&log).len();

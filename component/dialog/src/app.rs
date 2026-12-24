@@ -5670,7 +5670,7 @@ impl App {
             }
             return self.preview_page(-1);
         }
-        if self.map_walk(false) || self.step_value(false) || self.choose_side(false) {
+        if self.map_walk(false) || self.step_value(false) || self.choose_side() {
             return;
         }
         // nothing typed, outside the Calendar: Left goes back a level (the dialog design notes)
@@ -5740,7 +5740,7 @@ impl App {
                 self.preview_page(1)
             };
         }
-        if self.map_walk(true) || self.step_value(true) || self.choose_side(true) {
+        if self.map_walk(true) || self.step_value(true) || self.choose_side() {
             return;
         }
         // nothing typed and a row lit: Right goes in a level where the lit row opens one, as Left goes back one. A
@@ -9844,10 +9844,10 @@ impl App {
         let rows_page = self.mode == Mode::Normal && matches!(self.view, View::Section(_) | View::Folder(..) | View::Dest(_) | View::Found(..) | View::About);
         // what the lit row takes, read from its kind; a page of other things keeps what its builders said
         let kind = row.map(crate::row_kind::of);
-        // the arrows change the lit row: a value steps, a switch or a group of picks takes a side (line 097)
-        let sides = self.sides_lit();
-        // a muted setting takes no arrow: its change is dimmed with its Enter (rule B 5)
-        let changes = !self.lit_muted() && (sides || row.is_some_and(|r| r.step.is_some()));
+        // the arrows change the lit row where it is an amount or a look (line 097); a pick and a switch have one key,
+        // Enter, that opens the list or turns the switch; a muted setting takes no arrow: its change is dimmed with
+        // its Enter (rule B 5)
+        let changes = !self.lit_muted() && row.is_some_and(|r| r.step.as_ref().is_some_and(|st| !st.names()));
         let takes = |slot: key_row::Slot| match slot {
             // files' select, dimmed on a row no check takes (#a4-space-hint)
             key_row::Slot::Third if self.files_pane_view().is_some() => self.files_lit_checkable(),
@@ -9870,14 +9870,6 @@ impl App {
             _ => None,
         };
         let mut places = key_row::Places::of(crate::ui::key_groups(self, pages), |k| self.cfg.keys.label(k).to_string(), takes, enter);
-        // a page with no value row names no change, but its switches and picks take the arrows all the same
-        if places.third.actions.is_empty() && sides {
-            places.third = key_row::Place {
-                actions: vec![HintKey::Left, HintKey::Right],
-                live: true,
-                ..places.third
-            };
-        }
         if self.mode == Mode::Normal && self.chip_focus.is_none() && !self.staged_now() && self.panel.is_none() {
             let chip = |word: &str, action| key_row::Place {
                 word: spark_theme::lang::trc("hint", word),
@@ -10237,7 +10229,8 @@ impl App {
                     add(&mut v, "Actions", &[HintKey::Actions]);
                 }
                 // among what the theme's words found, the arrows change a value only on a row that has one
-                if rows.iter().any(|r| r.step.is_some()) && (!found || (self.in_list && self.lit_row().is_some_and(|(_, r)| r.step.is_some()))) {
+                let arrows = |r: &model::Row| r.step.as_ref().is_some_and(|st| !st.names());
+                if rows.iter().any(|r| arrows(r)) && (!found || (self.in_list && self.lit_row().is_some_and(|(_, r)| arrows(&r)))) {
                     add(&mut v, "Change", &[HintKey::Left, HintKey::Right]);
                 }
                 if rows.iter().any(|r| r.place.is_some()) {
@@ -10589,7 +10582,8 @@ impl App {
         }
         let Some((prov, row)) = self.lit_row() else { return false };
         let Some(st) = row.step.clone() else { return false };
-        if row.muted {
+        // a pick has one key, Enter, that opens its list: the arrows change nothing on it
+        if row.muted || st.names() {
             return true;
         }
         self.keep_lit = Some(row.id.clone());
@@ -10615,7 +10609,7 @@ impl App {
         match item {
             Item::ModelOpt => Some(("answers", self.model_on)),
             Item::TalkOpt => Some(("talk", self.talk == Talk::Click)),
-            // an app's "hidden": set as every setting's switch is, by a side, Left, Right and Space
+            // an app's "hidden": set as every setting's switch is, by Enter, a click on a side and Space
             Item::Apps(l) if matches!(l.action, Some(crate::apps::Action::Visibility(_))) => Some(("hidden", l.sign == "dot")),
             _ => None,
         }
@@ -10703,7 +10697,7 @@ impl App {
         }
     }
 
-    /// Whether Left and Right choose a side of the lit row: a switch.
+    /// Whether the lit row is a switch, whose one key is Enter.
     fn sides_lit(&self) -> bool {
         if !self.pixels || !self.in_list || !self.arrows_on_row() || self.mode != Mode::Normal {
             return false;
@@ -10712,24 +10706,10 @@ impl App {
         self.own_switch(&item).is_some() || self.row_ref(&item).is_some_and(|row| row.switch.is_some())
     }
 
-    /// Left or right on a switch (C3, v0.161): its side (off at the left, on at the right, as its cells: line 046).
-    /// False for any other row: a value's step is step_value's.
-    fn choose_side(&mut self, up: bool) -> bool {
-        if !self.sides_lit() {
-            return false;
-        }
-        let Some(item) = self.picks().get(self.sel).cloned() else { return false };
-        if self.lit_muted() {
-            return true;
-        }
-        let on = self.own_switch(&item).map(|(_, on)| on);
-        if let Some(on) = on.or_else(|| self.row_ref(&item).and_then(|row| row.switch.as_ref()).map(|sw| sw.on)) {
-            if on != up {
-                self.flip_or_keep(&item);
-            }
-            return true;
-        }
-        false
+    /// Left or right on a switch: nothing. A switch has one key, Enter, that turns it on or off (the owner,
+    /// 2026-12-24); the arrows belong to an amount and a look. False for any other row.
+    fn choose_side(&mut self) -> bool {
+        self.sides_lit()
     }
 
     /// A value let go of before it was set (refused, or its provider gone): it waits for the rows read again.

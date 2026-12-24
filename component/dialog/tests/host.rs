@@ -2615,8 +2615,8 @@ fn theme_subpage_taps_and_keys_use_the_same_provider_values() {
             .unwrap()
             .on
     );
-    // Left turns it off, as its cells stand, off then on (line 046)
-    app.left();
+    // Enter turns it off: a switch has one key
+    app.enter();
     assert!(pump(&mut app, &rx, |_| calls.lock().unwrap().len() == 4));
     let sent = calls.lock().unwrap();
     assert_eq!(

@@ -682,3 +682,13 @@ pub fn names_stay_and_our_words_are_said(off: &str, hidden: &str) {
     assert_eq!(values(11)[0], off, "an amount's off is ours");
     assert_eq!(values(12)[0], hidden, "a module's hidden is ours");
 }
+
+/// A lit pick's value beside the one in use, chosen as a person chooses it: Enter opens its list, the one in use lit,
+/// Down or Up goes to the next or the one before, and Enter chooses it. A pick has one key, Enter (the arrows change
+/// nothing on it).
+pub fn choose_beside(a: &mut App, next: bool) {
+    use spark_dialog::app::HintKey;
+    a.hint_key(HintKey::Enter);
+    a.hint_key(if next { HintKey::Down } else { HintKey::Up });
+    a.hint_key(HintKey::Enter);
+}
