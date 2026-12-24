@@ -1649,8 +1649,7 @@ fn an_apps_hidden_is_set_as_every_switch_is() {
     assert!(!hidden(&a), "off");
     (a.in_list, a.sel) = (true, hide);
     a.right();
-    a.left();
-    assert!(!hidden(&a), "the arrows do nothing on a switch");
+    assert!(!hidden(&a), "Right does nothing on a switch");
     a.enter();
     assert!(hidden(&a), "Enter: on");
     a.typed(' ');
@@ -3849,10 +3848,9 @@ fn the_dialogs_own_switches_are_drawn_and_set_as_every_switch_is() {
     }
 }
 
-/// A switch has one key, Enter, that turns it on or off (the owner, 2026-12-24): Left and Right do nothing on it, on or
-/// off.
+/// A switch has one key, Enter, that turns it on or off (the owner, 2026-12-24): Right does nothing on it, on or off.
 #[test]
-fn a_switchs_arrows_do_nothing_and_enter_turns_it() {
+fn a_switchs_right_does_nothing_and_enter_turns_it() {
     let set = |to: &str| json!({"name": "battery_warning", "arguments": {"state": to}});
     let switch = |on: bool| {
         let mut a = section_of(
@@ -3870,11 +3868,31 @@ fn a_switchs_arrows_do_nothing_and_enter_turns_it() {
     for was in [false, true] {
         let mut a = switch(was);
         a.right();
-        a.left();
-        assert_eq!(on(&a), was, "the arrows leave a switch {was} as it is");
+        assert_eq!(on(&a), was, "Right leaves a switch {was} as it is");
         a.enter();
         assert_eq!(on(&a), !was, "Enter turns it");
     }
+}
+
+/// Enter on a switch found by words turns it in place and keeps the words that found it (the owner, 2026-12-24).
+#[test]
+fn a_switch_found_by_words_turns_and_keeps_them() {
+    let set = |to: &str| json!({"name": "battery_warning", "arguments": {"state": to}});
+    let mut a = section_of(
+        "battery",
+        json!([{"id": "bat:row:warn", "sign": "blank", "text": "warning", "switch": {"on": false, "turn_on": set("on"), "turn_off": set("off")}}]),
+    );
+    a.providers[0].tools = spark_dialog::model::tools(
+        &json!({"tools": [{"name": "battery_warning", "annotations": {"readOnlyHint": false, "destructiveHint": false},
+        "inputSchema": {"type": "object", "properties": {"state": {"type": "string", "enum": ["on", "off"]}}, "required": ["state"]}}]}),
+    );
+    for c in "warn".chars() {
+        a.typed(c);
+    }
+    a.light(0);
+    a.enter();
+    assert!(a.providers[0].rows.rows[0].switch.as_ref().unwrap().on, "Enter turns it");
+    assert_eq!(a.input, "warn", "the words stay");
 }
 
 /// A switch whose step asks first (the firewall's) puts its question, by Enter and by a click on its other side; the side

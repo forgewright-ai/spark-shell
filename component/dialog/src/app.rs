@@ -5670,7 +5670,8 @@ impl App {
             }
             return self.preview_page(-1);
         }
-        if self.map_walk(false) || self.step_value(false) || self.choose_side() {
+        // a pick and a switch take no Left: it goes back a level there, as on every row (the owner, 2026-12-24)
+        if self.map_walk(false) || self.step_value(false) {
             return;
         }
         // nothing typed, outside the Calendar: Left goes back a level (the dialog design notes)
@@ -5740,6 +5741,7 @@ impl App {
                 self.preview_page(1)
             };
         }
+        // Right on a switch does nothing; on a pick it opens the list, as Right opens any row with a chevron (go_in)
         if self.map_walk(true) || self.step_value(true) || self.choose_side() {
             return;
         }
@@ -5790,9 +5792,10 @@ impl App {
                 }
                 true
             }
-            _ => self
-                .row_ref(&it)
-                .is_some_and(|r| r.children.is_some() && r.step.is_none() && r.switch.is_none()),
+            // a pick opens its list, as Enter does; a muted one opens nothing (rule B 5)
+            _ => self.row_ref(&it).is_some_and(|r| {
+                (r.children.is_some() && r.step.is_none() && r.switch.is_none()) || (r.step.as_ref().is_some_and(model::Step::names) && !muted_setting(r))
+            }),
         };
         if opens {
             self.enter();
@@ -6794,6 +6797,8 @@ impl App {
             self.staged = None;
             // a row that makes a new thing from the words keeps them for its step, which takes them (v0.169)
             let takes = self.row_ref(&item).is_some_and(|r| self.takes_words(r).is_some());
+            // a switch turns in place and keeps the words that found it (the owner, 2026-12-24)
+            let takes = takes || self.own_switch(&item).is_some() || self.row_ref(&item).is_some_and(|r| r.switch.is_some());
             if !words.is_empty() && !takes && !matches!(item, Item::Dest(_) | Item::Setting(_) | Item::Below(_) | Item::OpenModels | Item::More(..)) {
                 self.set_input(String::new());
             }
@@ -10582,8 +10587,11 @@ impl App {
         }
         let Some((prov, row)) = self.lit_row() else { return false };
         let Some(st) = row.step.clone() else { return false };
-        // a pick has one key, Enter, that opens its list: the arrows change nothing on it
-        if row.muted || st.names() {
+        // a pick changes by its list, not by the arrows: Left goes back a level and Right opens the list (left, go_in)
+        if st.names() {
+            return false;
+        }
+        if row.muted {
             return true;
         }
         self.keep_lit = Some(row.id.clone());
@@ -10706,8 +10714,8 @@ impl App {
         self.own_switch(&item).is_some() || self.row_ref(&item).is_some_and(|row| row.switch.is_some())
     }
 
-    /// Left or right on a switch: nothing. A switch has one key, Enter, that turns it on or off (the owner,
-    /// 2026-12-24); the arrows belong to an amount and a look. False for any other row.
+    /// Right on a switch: nothing. A switch has one key, Enter, that turns it on or off (the owner, 2026-12-24); Left
+    /// goes back a level there, and the arrows belong to an amount and a look. False for any other row.
     fn choose_side(&mut self) -> bool {
         self.sides_lit()
     }

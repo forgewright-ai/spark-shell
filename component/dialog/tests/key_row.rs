@@ -904,12 +904,15 @@ fn a_muted_row_keeps_its_control_dimmed_and_its_reason_is_its_sentence() {
             .collect();
         assert_eq!(reason(&s), 1, "{w}x{h}: the reason once when lit: {said:?}");
     }
-    // Left, Right and Enter change nothing on a muted gauge, a muted switch and a muted pick; live, Right does
+    // Right and Enter change nothing on a muted gauge, a muted switch and a muted pick, nor Left on the gauge (on a
+    // switch and a pick Left goes back a level, as on every row); live, Right does
     for id in ["bar:row:pad-width", "bar:row:pad-band", "bar:row:module-pad"] {
         let mut a = lit_id(&muted, id, 1920.0, 3000.0);
         let before = words(&frame(&mut a, 1920.0, 3000.0));
         let view = a.view.clone();
-        a.left();
+        if id == "bar:row:pad-width" {
+            a.left();
+        }
         a.right();
         a.enter();
         assert_eq!(a.view, view, "{id}: Enter opened nothing");
@@ -1046,22 +1049,45 @@ fn at(a: &spark_dialog::app::App, id: &str) -> usize {
         .unwrap()
 }
 
-/// A pick has one key, Enter (the owner, 2026-12-24: "every thing is a list"): Left and Right change nothing on a lit
-/// pick and send no call (with no provider running, a call would come back said: the reply).
+/// A pick changes by its list (the owner, 2026-12-24): Left goes back a level, as on every row, and Right opens its
+/// list, as Right opens any row with a chevron; neither sends a call (with no provider running, a call would come back
+/// said: the reply) nor changes the value.
 #[test]
-fn a_lit_pick_takes_no_arrow_and_sends_no_call() {
+fn a_lit_pick_goes_back_on_left_and_opens_its_list_on_right() {
     let picks = recorded_picks("pick");
     assert!(picks.len() >= 20, "the recorded pages' picks: {}", picks.len());
+    let mut back = 0;
     for (label, rows, id) in picks {
         let Some(mut a) = page_lit(&label, &rows, &id) else { continue };
         let (was, view) = (at(&a, &id), a.view.clone());
-        a.left();
         a.right();
-        a.hint_key(HintKey::Left);
-        a.hint_key(HintKey::Right);
-        assert!(a.reply.is_none() && a.keep_lit.is_none(), "{label} {id}: a call left: {:?}", a.reply);
-        assert_eq!((at(&a, &id), &a.view), (was, &view), "{label} {id}: nothing changed");
+        assert!(a.reply.is_none(), "{label} {id}: a call left: {:?}", a.reply);
+        assert_eq!(
+            a.view,
+            spark_dialog::app::View::Folder(0, format!("{}{id}", spark_dialog::app::VALUES)),
+            "{label} {id}: Right opens its list"
+        );
+        let Some(mut a) = page_lit(&label, &rows, &id) else { continue };
+        let goes = a.can_go_back();
+        a.left();
+        assert!(a.reply.is_none(), "{label} {id}: a call left: {:?}", a.reply);
+        if let Some(now) = at_any(&a, &id) {
+            assert_eq!(now, was, "{label} {id}: the value as it was");
+        }
+        assert_eq!(a.view != view, goes, "{label} {id}: Left goes back a level where there is one");
+        back += usize::from(goes);
     }
+    assert!(back >= 1, "no pick had a level to go back to");
+}
+
+/// The value in use on the row `id`, if the page on screen has it.
+fn at_any(a: &spark_dialog::app::App, id: &str) -> Option<usize> {
+    a.providers
+        .iter()
+        .flat_map(|p| p.rows.rows.iter())
+        .find(|r| r.id == id)
+        .and_then(|r| r.step.as_ref())
+        .map(|st| st.at)
 }
 
 /// A lit pick: the key row has no "change" chip, Enter says open, and Enter opens its list.
@@ -1103,10 +1129,10 @@ fn an_amount_steps_with_the_arrows_and_says_change() {
     }
 }
 
-/// A switch has one key too (the owner, 2026-12-24): Left and Right change nothing on a lit switch and send no call,
-/// the key row has no "change" chip on it, and Enter turns it.
+/// A switch has one key too (the owner, 2026-12-24): Right does nothing on a lit switch, Left goes back a level as on
+/// every row, neither sends a call or turns it, the key row has no "change" chip on it, and Enter turns it.
 #[test]
-fn a_lit_switch_takes_no_arrow_and_enter_turns_it() {
+fn a_lit_switch_turns_by_enter_alone_and_left_goes_back() {
     let on = |a: &spark_dialog::app::App, id: &str| {
         a.providers[0]
             .rows
@@ -1131,12 +1157,15 @@ fn a_lit_switch_takes_no_arrow_and_enter_turns_it() {
         let drawn = key_words(&frame(&mut a, 600.0, 834.0));
         assert!(!drawn.iter().any(|k| k.0 == "change" || k.0.contains('\u{2190}')), "{label} {id}: {drawn:?}");
         let (was, view) = (on(&a, &id), a.view.clone());
-        a.left();
         a.right();
-        a.hint_key(HintKey::Left);
         a.hint_key(HintKey::Right);
         assert!(a.reply.is_none() && a.keep_lit.is_none(), "{label} {id}: a call left: {:?}", a.reply);
-        assert_eq!((on(&a, &id), &a.view), (was, &view), "{label} {id}: nothing changed");
+        assert_eq!((on(&a, &id), &a.view), (was, &view), "{label} {id}: Right changed nothing");
+        let Some(mut b) = page_lit(&label, &rows, &id) else { continue };
+        let goes = b.can_go_back();
+        b.left();
+        assert!(b.reply.is_none(), "{label} {id}: a call left: {:?}", b.reply);
+        assert_eq!(b.view != view, goes, "{label} {id}: Left goes back a level where there is one");
         // Enter turns it: with no provider running, its call comes back said
         a.hint_key(HintKey::Enter);
         assert!(a.reply.is_some(), "{label} {id}: Enter sent its call");
