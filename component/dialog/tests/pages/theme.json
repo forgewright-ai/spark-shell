@@ -1317,22 +1317,22 @@
           {
             "shown": "the theme's",
             "sent": "theme",
-            "sample": "▰▱▰▱ ▰"
+            "sample": "\u25b0\u25b1\u25b0\u25b1 \u25b0"
           },
           {
             "shown": "stone",
             "sent": "stone",
-            "sample": "▰▱▰▱ ▰"
+            "sample": "\u25b0\u25b1\u25b0\u25b1 \u25b0"
           },
           {
             "shown": "star",
             "sent": "star",
-            "sample": "━─━─ ✦"
+            "sample": "\u2501\u2500\u2501\u2500 \u2726"
           },
           {
             "shown": "banner",
             "sent": "banner",
-            "sample": "▮▯▮▯ ➤"
+            "sample": "\u25ae\u25af\u25ae\u25af \u27a4"
           }
         ],
         "at": 0,
@@ -1460,7 +1460,7 @@
     {
       "id": "theme:more",
       "sign": "blank",
-      "text": "none · more",
+      "text": "none \u00b7 more",
       "tool": null,
       "more": [],
       "columns": [],

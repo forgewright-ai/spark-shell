@@ -195,5 +195,5 @@ fn the_sign_in_and_lock_cards_speak_portuguese() {
 #[test]
 fn the_fastest_speed_in_portuguese_keeps_its_gauge() {
     portuguese();
-    sheet::fastest_in_use("muito rápida");
+    sheet::fastest_in_use("muito r\u{e1}pida");
 }

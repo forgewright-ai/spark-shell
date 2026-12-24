@@ -115,7 +115,7 @@ fn the_window_is_one_column_two_from_1200_three_from_1600() {
 /// Rule B 10, as bar-wide2 and bar-tall2 draw it. Landscape is files' full screen: the settings' list in the shaded left
 /// pane, bar lit in it; the page's name large over its sentence, then its controls, names at 792 and the stop at 992;
 /// the lit place's options in the shaded right pane, the one in use checked. The turned screen: the page, then a pane
-/// headed by the control's name and where it stands ("bar · top"), then its options. Each page's list is the first drawn.
+/// headed by the control's name and where it stands ("bar", a dot, "top"), then its options. Each page's list is the first drawn.
 #[test]
 fn full_screen_is_the_parents_list_the_page_and_the_next_level() {
     let mut a = bar_page();

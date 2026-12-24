@@ -465,7 +465,7 @@ fn step(v: Option<&Value>) -> Option<Step> {
     Some(st)
 }
 
-/// How many letters words have: "muito rápida" is twelve, though thirteen bytes.
+/// How many letters words have: pt_BR's "very fast" is twelve, though thirteen bytes (its a has an accent).
 fn letters(s: &str) -> usize {
     s.chars().count()
 }
@@ -891,7 +891,7 @@ mod tests {
         );
     }
 
-    /// A size's auto steps from its own size whatever language says auto ("automático 12"): the number is its last word.
+    /// A size's auto steps from its own size whatever language says auto (pt_BR's word for "auto 12"): the number is its last word.
     #[test]
     fn auto_steps_from_its_own_size_in_any_language() {
         for auto in ["auto 12", "autom\u{e1}tico 12"] {
@@ -1068,7 +1068,7 @@ mod tests {
         assert_eq!(d, vec![Some("2026-10-19"), None, None, None]);
     }
 
-    /// A step's limits count letters, never bytes: a provider's own words with accents ("muito rápida", twelve letters
+    /// A step's limits count letters, never bytes: a provider's own words with accents (pt_BR's "very fast", twelve letters
     /// and thirteen bytes) keep the row its control, and its words for less and more stay its own.
     #[test]
     fn a_steps_limits_count_letters_not_bytes() {
@@ -1080,19 +1080,23 @@ mod tests {
             );
             rows(&text).unwrap().rows[0].step.clone()
         };
-        for fastest in ["muito rápida", "muy rápida"] {
-            let st = step("amount", &["lenta", fastest], r#"["más lento","más rápido"]"#).unwrap_or_else(|| panic!("{fastest}: no step"));
+        for fastest in ["muito r\u{e1}pida", "muy r\u{e1}pida"] {
+            let st = step("amount", &["lenta", fastest], r#"["m\u00e1s lento","m\u00e1s r\u00e1pido"]"#).unwrap_or_else(|| panic!("{fastest}: no step"));
             assert_eq!(st.values[1].shown, fastest);
-            assert_eq!(st.words, ("más lento".to_string(), "más rápido".to_string()), "its own words for less and more");
+            assert_eq!(
+                st.words,
+                ("m\u{e1}s lento".to_string(), "m\u{e1}s r\u{e1}pido".to_string()),
+                "its own words for less and more"
+            );
         }
         // a name of 90 letters, each with an accent: 180 bytes, within the 96 letters a pick's name may have
-        let long = "é".repeat(90);
+        let long = "\u{e9}".repeat(90);
         assert!(
-            step("pick", &["automática", &long], r#"["a","b"]"#).is_some(),
+            step("pick", &["autom\u{e1}tica", &long], r#"["a","b"]"#).is_some(),
             "a long name with accents keeps its pick"
         );
         assert!(
-            step("amount", &["lenta", "muito rápida!"], r#"["a","b"]"#).is_none(),
+            step("amount", &["lenta", "muito r\u{e1}pida!"], r#"["a","b"]"#).is_none(),
             "thirteen letters are past an amount's twelve"
         );
     }

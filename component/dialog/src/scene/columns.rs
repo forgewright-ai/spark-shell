@@ -1,5 +1,5 @@
 //! Full screen's columns (#a6-home-redesign, lines 126 to 133). The window is one column. From TWO_MIN wide, two: the
-//! page whole, then the lit control's options in a shaded pane under its name and where it stands ("bar · top"), or
+//! page whole, then the lit control's options in a shaded pane under its name and where it stands ("bar", a dot, "top"), or
 //! the lit row's next level, or its sentence. From THREE_MIN, files' full screen (rule B 10): the parent's list in the
 //! shaded left pane, this page lit in it; the page's name large over its sentence and its controls in the middle; the
 //! lit control's options in the shaded right pane. Each control is drawn as the window draws it, once; the columns only
@@ -347,7 +347,7 @@ fn acts_under(app: &App, pen: &mut Pen, area: Area, rows: &[Row], used: f64, act
 }
 
 /// A pick's pane over its options, as every row's pane starts (rule B 10): its name small in the accent, where it
-/// stands where the page is not beside it ("bar · top"), and its sentence.
+/// stands where the page is not beside it ("bar", a dot, "top"), and its sentence.
 fn pick_head(app: &App, pen: &Pen, area: Area, name: &str, at: Option<&str>) -> Vec<Row> {
     let m = *pen.m;
     let mut rows = vec![Row {

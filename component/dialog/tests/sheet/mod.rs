@@ -125,7 +125,7 @@ pub fn controls() -> String {
                 match st {
                     Step::Specimen { x, base, .. } if within(*base) => (look, x0) = (true, x0.min(*x)),
                     Step::Text { x, y, text, size, .. } if within(*y) && *x >= h.x + 200.0 => {
-                        cells += text.chars().filter(|c| matches!(c, '▰' | '▱')).count();
+                        cells += text.chars().filter(|c| matches!(c, '\u{25b0}' | '\u{25b1}')).count();
                         // a gauge's mark is a size larger, centred on its cell: its cell's left edge is where it stands
                         let lead = spark_dialog::draw::Size::Lead;
                         x0 = x0.min(if *size == lead {
@@ -179,7 +179,7 @@ pub fn controls_kept(lang: &str) {
     }
 }
 
-/// The speed's fastest value in use, as the catalog says it ("muito rápida", "muy rápida"): the provider sends the
+/// The speed's fastest value in use, as the catalog says it (pt_BR's and es's "very fast"): the provider sends the
 /// English, the catalog's words come after the parser's checks, and the gauge ends where the touchpad's does.
 #[allow(dead_code)]
 pub fn fastest_in_use(word: &str) {

@@ -602,7 +602,7 @@ fn a_look_lit_in_full_screen_says_its_name_and_sentence_and_lists_nothing() {
 }
 
 /// Rule 10: a pick's pane starts as every row's does, its name in the accent and its sentence, then its options; turned,
-/// its context line ("bar · top") under the name too.
+/// its context line ("bar", a dot, "top") under the name too.
 #[test]
 fn a_picks_pane_says_its_name_and_sentence_over_its_options() {
     for (w, h, pane) in [(1920.0, 1080.0, 1480.0), (1200.0, 1920.0, 640.0)] {
@@ -654,8 +654,8 @@ fn a_looks_caption_keeps_two_letters_before_the_next() {
 }
 
 /// Rule B 1, one stop, one gauge length: a gauge row has no chevron, so its value runs to the row's edge and no gauge
-/// gives up a cell for a long value (pt_BR "muito rápida", 12 letters, took one off the mouse's speed). Words with
-/// accents weigh their letters, never their bytes: "muito rápida" in use draws as "muito rapida" does, and a provider
+/// gives up a cell for a long value (pt_BR's "very fast", 12 letters, took one off the mouse's speed). Words with
+/// accents weigh their letters, never their bytes: it draws in use as the same words without the accent do, and a provider
 /// that sends it itself keeps the control (the parser dropped a value past 12 bytes).
 #[test]
 fn a_gauge_keeps_its_length_beside_a_long_value() {
@@ -685,7 +685,7 @@ fn a_gauge_keeps_its_length_beside_a_long_value() {
         let cells = ws.iter().filter(|w| (w.2 - speed).abs() < 8.0 && w.1 >= 248.0 && w.1 < value).count();
         (value, standard, cells)
     };
-    for (real, plain) in [("muito rápida", "muito rapida"), ("muy rápida", "muy rapida")] {
+    for (real, plain) in [("muito r\u{e1}pida", "muito rapida"), ("muy r\u{e1}pida", "muy rapida")] {
         let (value, standard, cells) = drawn(real);
         assert_eq!(value, standard, "{real}: the two gauges end at one place");
         assert_eq!(
@@ -697,7 +697,7 @@ fn a_gauge_keeps_its_length_beside_a_long_value() {
 }
 
 /// A pick whose words have accents draws as any other: its value in use at the stop with the chevron, and its list in
-/// the full screen pane with the check on that value (the bar's "automática", "número", "cabeçalho").
+/// the full screen pane with the check on that value (the bar's pt_BR words for automatic, number and header).
 #[test]
 fn a_pick_with_accents_draws_its_value_and_its_list() {
     let (_, rows) = page_fixtures().into_iter().find(|(l, _)| l == "mouse").unwrap();
@@ -705,9 +705,9 @@ fn a_pick_with_accents_draws_its_value_and_its_list() {
     for r in page["rows"].as_array_mut().unwrap() {
         if r["text"] == "acceleration" {
             r["step"]["values"] = serde_json::json!([
-                {"shown": "automática", "sent": "auto"},
-                {"shown": "número", "sent": "number"},
-                {"shown": "cabeçalho", "sent": "head"}
+                {"shown": "autom\u{e1}tica", "sent": "auto"},
+                {"shown": "n\u{fa}mero", "sent": "number"},
+                {"shown": "cabe\u{e7}alho", "sent": "head"}
             ]);
             r["step"]["at"] = 0.into();
         }
@@ -724,27 +724,27 @@ fn a_pick_with_accents_draws_its_value_and_its_list() {
     let row = ws.iter().find(|w| w.0 == "acceleration" && w.1 < 1480.0).expect("the row");
     let value = ws
         .iter()
-        .find(|w| w.0 == "automática" && (w.2 - row.2).abs() < 8.0)
+        .find(|w| w.0 == "autom\u{e1}tica" && (w.2 - row.2).abs() < 8.0)
         .unwrap_or_else(|| panic!("the value {ws:?}"));
     assert_eq!(value.1 - row.1, 200.0, "the value at the stop");
     let pane: Vec<_> = ws.iter().filter(|w| w.1 >= 1480.0).collect();
-    for word in ["automática", "número", "cabeçalho"] {
+    for word in ["autom\u{e1}tica", "n\u{fa}mero", "cabe\u{e7}alho"] {
         assert!(pane.iter().any(|w| w.0 == word), "{word} in the list: {pane:?}");
     }
     let check = pane.iter().find(|w| w.0 == "\u{2713}").unwrap_or_else(|| panic!("the check {pane:?}"));
-    let used = pane.iter().find(|w| w.0 == "automática").unwrap();
+    let used = pane.iter().find(|w| w.0 == "autom\u{e1}tica").unwrap();
     assert!((check.2 - used.2).abs() < 8.0, "the check on the value in use");
 }
 
 /// A look's caption with accents keeps its slot: two letters before the next caption, counted in letters.
 #[test]
 fn a_looks_caption_with_accents_keeps_its_slot() {
-    let sheet = include_str!("sheet/pick.json").replace(r#""shown": "the theme's""#, r#""shown": "padrão do tema""#);
+    let sheet = include_str!("sheet/pick.json").replace(r#""shown": "the theme's""#, r#""shown": "padr\u00e3o do tema""#);
     let mut a = lit_sheet(&sheet, "icon set");
     let ws = words(&frame(&mut a, 600.0, 834.0));
     let at = ws
         .iter()
-        .find(|w| w.0 == "padrão do tema" && w.3 == spark_dialog::draw::Size::Small)
+        .find(|w| w.0 == "padr\u{e3}o do tema" && w.3 == spark_dialog::draw::Size::Small)
         .unwrap_or_else(|| panic!("the caption {ws:?}"));
     let next = ws
         .iter()

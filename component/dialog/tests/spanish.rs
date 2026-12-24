@@ -234,5 +234,5 @@ fn the_firewall_page_says_its_rules_and_defaults_in_spanish() {
 #[test]
 fn the_fastest_speed_in_spanish_keeps_its_gauge() {
     spanish();
-    sheet::fastest_in_use("muy rápida");
+    sheet::fastest_in_use("muy r\u{e1}pida");
 }
