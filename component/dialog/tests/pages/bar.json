@@ -392,7 +392,7 @@
         }
       },
       "row_kind": "switch",
-      "line": "the bar moves as things change."
+      "line": "the bar moves as things change"
     },
     {
       "id": "bar:row:pad-place",
@@ -447,7 +447,7 @@
         ],
         "kind": "pick"
       },
-      "line": "where minimized windows stand."
+      "line": "where minimized windows stand"
     },
     {
       "id": "bar:row:pad-width",
@@ -507,7 +507,7 @@
         "number": true,
         "kind": "amount"
       },
-      "line": "how wide minimized windows are along their edge."
+      "line": "how wide minimized windows are along their edge"
     },
     {
       "id": "bar:row:pad-side",
@@ -559,7 +559,7 @@
         "number": true,
         "kind": "amount"
       },
-      "line": "how wide minimized windows are at a side."
+      "line": "how wide minimized windows are at a side"
     },
     {
       "id": "bar:row:pad-height",
@@ -615,7 +615,7 @@
         "number": true,
         "kind": "amount"
       },
-      "line": "how tall minimized windows are."
+      "line": "how tall minimized windows are"
     },
     {
       "id": "bar:row:pad-show",
@@ -656,7 +656,7 @@
         "kind": "pick"
       },
       "row_kind": "choice",
-      "line": "minimized windows as icons, as names, or as the theme draws them."
+      "line": "minimized windows as icons, as names, or as the theme draws them"
     },
     {
       "id": "bar:row:pad-band",

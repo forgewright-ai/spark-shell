@@ -1,6 +1,5 @@
 {
   "title": "theme",
-  "state": "none",
   "rows": [
     {
       "id": "theme:catppuccin-mocha",
@@ -1076,6 +1075,10 @@
       "step": {
         "values": [
           {
+            "shown": "the theme's",
+            "sent": "theme"
+          },
+          {
             "shown": "off",
             "sent": "0"
           },
@@ -1104,7 +1107,7 @@
             "sent": "50"
           }
         ],
-        "at": 1,
+        "at": 0,
         "set": {
           "name": "theme_transparency",
           "arguments": {}
@@ -1312,19 +1315,24 @@
       "step": {
         "values": [
           {
+            "shown": "the theme's",
+            "sent": "theme",
+            "sample": "▰▱▰▱ ▰"
+          },
+          {
             "shown": "stone",
             "sent": "stone",
-            "sample": "\u25b0\u25b1\u25b0\u25b1 \u25b0"
+            "sample": "▰▱▰▱ ▰"
           },
           {
             "shown": "star",
             "sent": "star",
-            "sample": "\u2501\u2500\u2501\u2500 \u2726"
+            "sample": "━─━─ ✦"
           },
           {
             "shown": "banner",
             "sent": "banner",
-            "sample": "\u25ae\u25af\u25ae\u25af \u27a4"
+            "sample": "▮▯▮▯ ➤"
           }
         ],
         "at": 0,
@@ -1452,7 +1460,7 @@
     {
       "id": "theme:more",
       "sign": "blank",
-      "text": "none \u00b7 more",
+      "text": "none · more",
       "tool": null,
       "more": [],
       "columns": [],
@@ -1552,6 +1560,7 @@
       "row_kind": "choice"
     }
   ],
+  "state": "none",
   "short": [
     "theme:more"
   ],

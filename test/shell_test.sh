@@ -13755,7 +13755,7 @@ jq -e --arg dw "$([ "$(uname -s)" = Darwin ] && echo default || echo fjord)" '(.
     and (.rows[] | select(.id == "theme:solarized-light") | .group == "light") and (.rows[] | select(.id == "theme:dracula") | .sign == "check" and .group == "dark" and .tool.arguments.name == "dracula" and .quiet == true)
     and (.rows[] | select(.id == "theme:row:text-size") | .step.values[.step.at] == {shown: "12", sent: "12"} and (.step.values | length) == 35 and .step.values[0].sent == "6"
         and .step.set == {name: "theme_text", arguments: {}} and .step.key == "size" and .step.words == ["smaller", "bigger"] and .group == "text and bar" and .tool == null)
-    and (.rows[] | select(.id == "theme:row:transparency") | .step.values[.step.at] == {shown: "5%", sent: "5"} and .step.values[0] == {shown: "off", sent: "0"} and .step.values[-1].shown == "50%"
+    and (.rows[] | select(.id == "theme:row:transparency") | .step.at == 0 and .step.values[0] == {shown: "the theme\u0027s", sent: "theme"} and .step.values[1] == {shown: "off", sent: "0"} and ([.step.values[].sent] | index("5")) != null and .step.values[-1].shown == "50%"
         and .step.key == "amount" and .group == "screen")
     and (has("side_by_side") | not) and .look_back == {name: "theme_preview", arguments: {name: "off"}}
     and ([.rows[] | .group] | index("dark") < index("custom") and index("custom") < index("screen"))
@@ -14166,7 +14166,7 @@ if [ "$(uname -s)" != Darwin ]; then
     # the bar's set (#160) and the glyph family (#248): a switch and a value left and right change in Settings > theme; a
     # step with its undo, the same value again a refusal; a saved theme keeps both and brings them back
     jq -e '([.rows[] | select(.id == "theme:row:text-labels" or .id == "theme:row:app-icons" or .id == "theme:row:app-spacing")] | length == 0)
-        and (.rows[] | select(.id == "theme:row:icon-set") | .step == {values: [{shown: "stone", sent: "stone", sample: "'"$(printf '\342\226\260\342\226\261\342\226\260\342\226\261 \342\226\260')"'"}, {shown: "star", sent: "star", sample: "'"$(printf '\342\224\201\342\224\200\342\224\201\342\224\200 \342\234\246')"'"}, {shown: "banner", sent: "banner", sample: "'"$(printf '\342\226\256\342\226\257\342\226\256\342\226\257 \342\236\244')"'"}], at: 0, set: {name: "theme_family", arguments: {}}, key: "to", words: ["back", "next"], kind: "look", look: "signs"} and .tool == null and .group == "text and bar")
+        and (.rows[] | select(.id == "theme:row:icon-set") | .step.values[0].shown == "the theme\u0027s" and .step.values[0].sent == "theme" and (.step.values[0].sample | length) > 0 and .step.values[1:] == [{shown: "stone", sent: "stone", sample: "'"$(printf '\342\226\260\342\226\261\342\226\260\342\226\261 \342\226\260')"'"}, {shown: "star", sent: "star", sample: "'"$(printf '\342\224\201\342\224\200\342\224\201\342\224\200 \342\234\246')"'"}, {shown: "banner", sent: "banner", sample: "'"$(printf '\342\226\256\342\226\257\342\226\256\342\226\257 \342\236\244')"'"}] and (.step | del(.values)) == {at: 0, set: {name: "theme_family", arguments: {}}, key: "to", words: ["back", "next"], kind: "look", look: "signs"} and .tool == null and .group == "text and bar")
         and ([.rows[] | select(.id | test("[Ww]orkspaces"))] | length == 0)' "$H/trows.json" >/dev/null \
         && ok "provide theme rows (#183, #248, v0.193): the glyph family a value, stone first, each with its own signs; no text labels, app icons or spacing, which moved; no workspaces row" || bad "bar rows" "$(jq -c '[.rows[] | select(.group == "text and bar")]' "$H/trows.json")"
     mcp theme "$(call 1 theme_glyphs '{"to":"words"}')" "$(call 2 theme_glyphs '{"to":"words"}')" "$(call 3 theme_family '{"to":"star"}')" "$(call 4 theme_family '{"to":"star"}')" "$(call 5 theme_family '{"to":"runes"}')" "$(call 6 theme_workspaces '{"to":"numbers"}')"
@@ -14302,16 +14302,16 @@ if [ "$(uname -s)" != Darwin ]; then
         printf 'FONT=Monaspace Neon:size=12\n' >> "$cfg"
         mcp theme "$(rq 1 resources/read '{"uri":"spark-shell://theme/rows"}')" "$(call 2 theme_face '{"to":"argon"}')" "$(call 3 theme_face '{"to":"comic"}')"
         ans 1 | jq -r '.result.contents[0].text' > "$H/frows.json"
-        jq -e '.rows[] | select(.id == "theme:row:font") | [.step.values[] | .face // "none"] == ["none", "none", "none", "none", "none"]' "$H/frows.json" >/dev/null \
+        jq -e '.rows[] | select(.id == "theme:row:font") | [.step.values[] | .face // "none"] == ["none", "none", "none", "none", "none", "none"]' "$H/frows.json" >/dev/null \
             && ok "provide theme rows: a typeface not installed carries no family to draw its specimen in" || bad "faces not here" "$(jq -c '.rows[] | select(.id == "theme:row:font")' "$H/frows.json")"
-        jq -e '.rows[] | select(.id == "theme:row:font") | .step.at == 0 and (.step.values | map(.sent)) == ["neon", "argon", "xenon", "radon", "krypton"] and .step.set == {name: "theme_face", arguments: {}}' "$H/frows.json" >/dev/null \
+        jq -e '.rows[] | select(.id == "theme:row:font") | .step.at == 0 and (.step.values | map(.sent)) == ["theme", "neon", "argon", "xenon", "radon", "krypton"] and .step.values[0].shown == "the theme\u0027s" and .step.set == {name: "theme_face", arguments: {}}' "$H/frows.json" >/dev/null \
             && [ "$(ans 2 | jq -r '.result.structuredContent.receipt')" = "text in argon $(printf '\302\267') from spark-shell on, which installs it; neon until then" ] \
             && ans 2 | jq -e '.result.structuredContent.undo == {name: "theme_face", arguments: {to: "neon"}}' >/dev/null && grep -qx 'FONT=Monaspace Argon:size=12' "$cfg" \
             && ans 3 | jq -e '.error.message | startswith("theme_face: to is one of neon, argon, xenon, radon, krypton")' >/dev/null \
             && ok "provide theme_face (#247): neon first among the five, a step that keeps the size, its undo the face before; a face not of the five refused" || bad "face step" "$(cut -c1-400 "$H/mcp.out")"
         for f in Neon Argon; do _fd=$H/.local/share/fonts/monaspace-$(printf '%s' "$f" | tr 'A-Z' 'a-z'); mkdir -p "$_fd"; for _s in Regular Bold Italic BoldItalic; do : > "$_fd/Monaspace$f-$_s.otf"; done; done; rm -f "$H/.local/share/fonts/monaspace-argon/MonaspaceArgon-Bold.otf"
         mcp theme "$(rq 1 resources/read '{"uri":"spark-shell://theme/rows/settings/type"}')"
-        ans 1 | jq -r '.result.contents[0].text' | jq -e '.rows[] | select(.id == "theme:row:font") | [.step.values[] | .face // "none"] == ["Monaspace Neon", "none", "none", "none", "none"]' >/dev/null \
+        ans 1 | jq -r '.result.contents[0].text' | jq -e '.rows[] | select(.id == "theme:row:font") | [.step.values[1:][] | .face // "none"] == ["Monaspace Neon", "none", "none", "none", "none"]' >/dev/null \
             && ok "provide theme rows: a typeface installed whole carries its family, one that lacks a style does not" || bad "faces here" "$(ans 1 | cut -c1-600)"
         rm -rf "$H/.local/share/fonts/monaspace-neon" "$H/.local/share/fonts/monaspace-argon"
         sh "$SH" theme save facelook >/dev/null 2>&1; sh "$SH" theme face theme >/dev/null 2>&1 || :; sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme facelook >/dev/null 2>&1   # the face follows the theme: dracula's neon, then facelook's argon

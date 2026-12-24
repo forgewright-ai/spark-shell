@@ -629,10 +629,12 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
     ROWS_READ=$TMP/once; read_once_end   # asked once a read; none left from a read cut short
     _pr_keys='{}'; case $1 in window|power) _pr_keys=$(python3 -I "$REPO/lib/home.py" map "$(wm_config_template)") ;; esac
     case $1 in window|layout) win_facts > "$TMP/win.facts"; WIN_FACTS_READ=1 ;; esac   # the tree read once a read
-    printf '{}' > "$TMP/rows.chips"; _pr_size=''; _pr_anim=''; _pr_trn=0; _pr_tr=''
+    printf '{}' > "$TMP/rows.chips"; _pr_size=''; _pr_anim=''; _pr_trn=0; _pr_tr=''; _pr_given='{}'
     if [ "$1" = theme ]; then
         theme_chips theme > "$TMP/rows.chips"; _pr_size=$(look_font_size); _pr_anim=$(anim_now)
         _pr_trn=$(transparency_of "$ALPHA"); if [ "$_pr_trn" -eq 0 ]; then _pr_tr=off; else _pr_tr="$_pr_trn%"; fi
+        _pr_td=$(theme_dir "${THEME:-}")   # what the theme itself gives the font and the icon set: the first value of each, in its own look
+        _pr_given=$(jq -cn --arg face "$(theme_value_of TEXT_FACE "${THEME:-}" "$_pr_td")" --arg family "$(theme_value_of GLYPH_FAMILY "${THEME:-}" "$_pr_td")" '{face: $face, family: $family}')
     fi
     [ "$1" != theme ] || [ -s "$TMP/theme.type" ] || appearance_type > "$TMP/theme.type"   # what each typeface and family looks like: once for the provider's life
     _pr_type='{}'; [ ! -s "$TMP/theme.type" ] || IFS= read -r _pr_type < "$TMP/theme.type"
@@ -681,7 +683,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                    else {} end)] as $rows
             | {title: $s, state: $st, rows: $rows, short: ($short | split("\n") | map(select(. != "") | split("\u001f")[0]))}
             + (if $signal == "" then {} else {signal: ($signal | tonumber)} end)' \
-        | jq -c --slurpfile T "$(lang_json)" --arg pt "${LANG_POINT:-.}" --argjson desktopkeys "$_pr_keys" --argjson speeds "$_pr_speeds" --arg s "$1" --argjson asks "$_asks" --argjson network "$_pr_network" --arg types "$WALL_TYPES" --slurpfile chipf "$TMP/rows.chips" --arg size "$_pr_size" --arg anim "$_pr_anim" --arg pointer "${POINTER:-default}" --arg barshow "$BAR_SHOW" --arg own "${THEME_OWN:-}" --arg homeshow "$HOME_SHOW" --arg hometext "$HOME_TEXT" --arg homesize "$_pr_hsz" --arg spacing "$DIALOG_SPACING" --arg family "$GLYPH_FAMILY" --arg face "$(face_word "${FONT%%:*}" || :)" --arg motion "$WALLPAPER_MOTION" --argjson trn "$_pr_trn" --arg tr "$_pr_tr" --arg bartext "$BAR_TEXT" --arg barws "$BAR_WORKSPACES" --arg barsize "$_pr_bar" --argjson input "$_pr_input" --arg tray "$BAR_TRAY" --arg barmotion "$BAR_MOTION" --argjson pad "$_pr_pad" --argjson home "$_pr_home" --argjson time "$_pr_time" --arg level "$_pr_level" --arg bat "$_pr_bat" --arg tick "$PANEL_TICK" --argjson clock "$_pr_clock" --argjson barmods "$_pr_mods" --argjson type "$_pr_type" '
+        | jq -c --slurpfile T "$(lang_json)" --arg pt "${LANG_POINT:-.}" --argjson desktopkeys "$_pr_keys" --argjson speeds "$_pr_speeds" --arg s "$1" --argjson asks "$_asks" --argjson network "$_pr_network" --arg types "$WALL_TYPES" --slurpfile chipf "$TMP/rows.chips" --arg size "$_pr_size" --arg anim "$_pr_anim" --arg pointer "${POINTER:-default}" --arg barshow "$BAR_SHOW" --arg own "${THEME_OWN:-}" --arg homeshow "$HOME_SHOW" --arg hometext "$HOME_TEXT" --arg homesize "$_pr_hsz" --arg spacing "$DIALOG_SPACING" --arg family "$GLYPH_FAMILY" --arg face "$(face_word "${FONT%%:*}" || :)" --arg motion "$WALLPAPER_MOTION" --argjson trn "$_pr_trn" --argjson given "$_pr_given" --arg tr "$_pr_tr" --arg bartext "$BAR_TEXT" --arg barws "$BAR_WORKSPACES" --arg barsize "$_pr_bar" --argjson input "$_pr_input" --arg tray "$BAR_TRAY" --arg barmotion "$BAR_MOTION" --argjson pad "$_pr_pad" --argjson home "$_pr_home" --argjson time "$_pr_time" --arg level "$_pr_level" --arg bat "$_pr_bat" --arg tick "$PANEL_TICK" --argjson clock "$_pr_clock" --argjson barmods "$_pr_mods" --argjson type "$_pr_type" '
         def tr: ($T[0][.] // .);
         def trf($a): tr | sub("%s"; $a);
         # one choice on three pages (#a5-cascade, line 25 of the corrections): the name "show", one line, and three steps, icons, names and
@@ -698,9 +700,9 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 | (if $s == "theme" and .id == "theme:row:text-size" then
                      ((($size | tonumber? // 12) | if . < 6 then 6 elif . > 40 then 40 else . end) - 6) as $at
                      | .step = {values: [range(6; 41) | tostring | {shown: ., sent: .}], at: $at, set: {name: "theme_text", arguments: {}}, key: "size", words: ["smaller", "bigger"], kind: "look", look: "size"} | .row_kind = "choice"
-                   elif $s == "theme" and .id == "theme:row:transparency" then
-                     (([0, 10, 20, 30, 40, 50] + [$trn]) | unique) as $v
-                     | .step = {values: [$v[] | {shown: (if . == 0 then "off" else "\(.)%" end), sent: tostring}], at: ($v | index($trn)), set: {name: "theme_transparency", arguments: {}}, key: "amount", words: ["less", "more"], kind: "amount"} | .row_kind = "amount"
+                   elif $s == "theme" and .id == "theme:row:transparency" then   # what the theme gives first, the first stop of the gauge, then the amounts
+                     (([0, 10, 20, 30, 40, 50] + [$trn]) | unique) as $v | (($own | split(" ") | index("ALPHA")) != null) as $mine
+                     | .step = {values: ([{shown: ("the theme\u0027s" | tr), sent: "theme"}] + [$v[] | {shown: (if . == 0 then "off" else "\(.)%" end), sent: tostring}]), at: (if $mine then ($v | index($trn)) + 1 else 0 end), set: {name: "theme_transparency", arguments: {}}, key: "amount", words: ["less", "more"], kind: "amount"} | .row_kind = "amount"
                    elif $s == "theme" and .id == "theme:row:clock" then .switch = {on: $clock, turn_on: {name: "theme_clock", arguments: {to: "on"}}, turn_off: {name: "theme_clock", arguments: {to: "off"}}} | .row_kind = "switch"
                    elif $s == "bar" and .id == "bar:row:show" then   # one choice on three pages (#a5-cascade): icons or names, the same two words
                      show_row($barshow; "BAR_SHOW"; "bar_view"; "state")
@@ -731,11 +733,13 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                    elif $s == "home" and .id == "home:row:talk" then .tool = {name: "home_talk", arguments: {}} | .sign = "opens"   # a page of the dialog: click to talk, or off
                    elif $s == "home" and .id == "home:row:no-spark" then .muted = true
                    elif $s == "theme" and .id == "theme:row:icon-set" then
-                     (["stone", "star", "banner"]) as $v
-                     | .step = {values: [$v[] | {shown: ., sent: .} + ($type[.] // {})], at: ($v | index($family) // 0), set: {name: "theme_family", arguments: {}}, key: "to", words: ["back", "next"], kind: "look", look: "signs"} | .row_kind = "choice"
+                     (["stone", "star", "banner"]) as $v | (($own | split(" ") | index("GLYPH_FAMILY")) != null) as $mine   # what the theme gives first, in its own glyphs
+                     | .step = {values: ([{shown: ("the theme\u0027s" | tr), sent: "theme"} + ($type[$given.family // ""] // {})] + [$v[] | {shown: ., sent: .} + ($type[.] // {})]),
+                                at: (if $mine then (($v | index($family) // 0) + 1) else 0 end), set: {name: "theme_family", arguments: {}}, key: "to", words: ["back", "next"], kind: "look", look: "signs"} | .row_kind = "choice"
                    elif $s == "theme" and .id == "theme:row:font" and $face != "" then
-                     (["neon", "argon", "xenon", "radon", "krypton"]) as $v
-                     | .step = {values: [$v[] | {shown: ., sent: .} + ($type[.] // {})], at: ($v | index($face)), set: {name: "theme_face", arguments: {}}, key: "to", words: ["back", "next"], kind: "look", look: "face"} | .row_kind = "choice"
+                     (["neon", "argon", "xenon", "radon", "krypton"]) as $v | (($own | split(" ") | index("TEXT_FACE")) != null) as $mine   # what the theme gives first, in its own face
+                     | .step = {values: ([{shown: ("the theme\u0027s" | tr), sent: "theme"} + ($type[$given.face // ""] // {})] + [$v[] | {shown: ., sent: .} + ($type[.] // {})]),
+                                at: (if $mine then (($v | index($face) // 0) + 1) else 0 end), set: {name: "theme_face", arguments: {}}, key: "to", words: ["back", "next"], kind: "look", look: "face"} | .row_kind = "choice"
                    elif $s == "theme" and .id == "theme:row:font" then .columns = ["yours"]   # a face of your own: no step
                    elif $s == "theme" and .id == "theme:row:gallery-online" then .switch = {on: true, turn_on: {name: "theme_online", arguments: {to: "on"}}, turn_off: {name: "theme_online", arguments: {to: "off"}}} | .row_kind = "switch"
                    elif $s == "theme" and .id == "theme:row:wallpaper-motion" then .switch = {on: ($motion == "on"), turn_on: {name: "theme_motion", arguments: {to: "on"}}, turn_off: {name: "theme_motion", arguments: {to: "off"}}} | .row_kind = "switch"
@@ -837,8 +841,8 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 ({power_lock: $desktopkeys["desktop.desktop-lock"], power_logout: $desktopkeys["desktop.exit"], power_restart: "F11", power_shutdown: "F12"}[.tool.name // ""] // null) as $k
                 | if $k == null then . else .key = $k end
               else . end)
-            | .rows |= map(({"home:row:app-spacing": ["DIALOG_SPACING", "home_spacing", "to"], "theme:row:dialog-motion": ["DIALOG_ANIMATION", "theme_animation", "to"], "theme:row:text-size": ["TEXT_SIZE", "theme_text", "size"], "theme:row:font": ["TEXT_FACE", "theme_face", "to"], "theme:row:icon-set": ["GLYPH_FAMILY", "theme_family", "to"], "theme:row:transparency": ["ALPHA", "theme_transparency", "amount"]}[.id]) as $o
-                | if $o != null and (($own | split(" ") | index($o[0])) != null) then .more = ((.more // []) + [{name: $o[1], arguments: {($o[2]): "theme"}, said: "the theme\u0027s"}]) else . end)   # a setting made yours: the way back to the theme (#a5-cascade); the show rows hold it as their third step
+            | .rows |= map(({"home:row:app-spacing": ["DIALOG_SPACING", "home_spacing", "to"], "theme:row:dialog-motion": ["DIALOG_ANIMATION", "theme_animation", "to"], "theme:row:text-size": ["TEXT_SIZE", "theme_text", "size"]}[.id]) as $o
+                | if $o != null and (($own | split(" ") | index($o[0])) != null) then .more = ((.more // []) + [{name: $o[1], arguments: {($o[2]): "theme"}, said: "the theme\u0027s"}]) else . end)   # a setting made yours: the way back to the theme (#a5-cascade); the show rows, the font, the icon set and the transparency hold it as a value
             | .rows |= map(if $s == "clock" and (.tool.name // "") == "timer_start" then .tool = (.tool + {arguments: {}, ask: ["length"]})   # the timers of the calendar (#a5-timer)
               elif $s == "clock" and (.tool.name // "") == "timer_pause" then . + {more: [{name: "timer_stop", arguments: .tool.arguments, said: "stop"}, {name: "timer_add", arguments: (.tool.arguments + {minutes: "1"}), said: "one minute more"}, {name: "timer_add", arguments: (.tool.arguments + {minutes: "5"}), said: "five minutes more"}]}
               elif $s == "clock" and (.tool.name // "") == "timer_again" then . + {more: [{name: "timer_stop", arguments: .tool.arguments, said: "done"}]}

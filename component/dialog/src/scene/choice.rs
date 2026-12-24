@@ -341,25 +341,35 @@ pub(super) fn of(app: &App, m: &Metrics, item: &Item, room: f64, column: f64) ->
         Control::Switch(on) => (target + lines, laid(Laid::Switch(on), m.px(28.0))),
         Control::Pick(value) => (target + lines, laid(Laid::Pick(cut(&value), true), m.px(28.0))),
         Control::Look(samples) => {
-            let widest = samples.iter().map(|o| o.drawn(m).max(cells(&o.caption) as f64 * m.sw)).fold(0.0, f64::max);
-            let pitch = m.px(PITCH).max(widest + m.px(PART));
+            // each sample as wide as it and its caption: a long caption ("the theme's") widens its own sample alone
+            let own: Vec<f64> = samples
+                .iter()
+                .map(|o| m.px(PITCH).max(o.drawn(m).max(cells(&o.caption) as f64 * m.sw) + m.px(PART)))
+                .collect();
+            let pitch = own.iter().copied().fold(0.0, f64::max);
             // a window narrower than the stop and the samples (a phone's) has them under the name, from its edge, as
-            // many to a line as it holds
+            // many to a line as it holds, each at the widest's pitch
             let n = samples.len();
-            let under = column + n as f64 * pitch > room;
+            let under = column + own.iter().sum::<f64>() > room;
             let (x0, y0, per) = if under {
                 (0.0, target + lines, ((room / pitch).floor() as usize).max(1))
             } else {
                 (column, 0.0, n.max(1))
             };
+            let mut along = 0.0;
             let placed = samples
                 .into_iter()
+                .zip(own)
                 .enumerate()
-                .map(|(i, opt)| Placed {
-                    opt,
-                    x: x0 + (i % per) as f64 * pitch,
-                    y: y0 + (i / per) as f64 * m.px(TALL),
-                    width: pitch,
+                .map(|(i, (opt, w))| {
+                    let (x, width) = if under { (x0 + (i % per) as f64 * pitch, pitch) } else { (x0 + along, w) };
+                    along += w;
+                    Placed {
+                        opt,
+                        x,
+                        y: y0 + (i / per) as f64 * m.px(TALL),
+                        width,
+                    }
                 })
                 .collect();
             let base = if under { 28.0 } else { TALL_BASE };

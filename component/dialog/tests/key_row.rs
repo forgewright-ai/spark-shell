@@ -518,3 +518,53 @@ fn the_value_in_use_shows_and_is_in_the_list_off_the_stops() {
         rows.iter().map(|r| (&r.text, &r.sign)).collect::<Vec<_>>()
     );
 }
+
+/// The lit row of a sheet's page, by its words.
+fn lit_sheet(json: &str, text: &str) -> spark_dialog::app::App {
+    let mut a = page_app("settings", json, 600.0, 834.0);
+    let at = a
+        .picks()
+        .iter()
+        .position(|it| matches!(it, spark_dialog::app::Item::Row(0, r) if a.providers[0].rows.rows[*r].text == text))
+        .unwrap_or_else(|| panic!("{text} among {:?}", a.picks()));
+    (a.in_list, a.sel, a.list_keys) = (true, at, true);
+    a
+}
+
+/// What the theme gives is a value of its own (the designer, 2026-12-24): on a look the first sample, in the theme's
+/// own glyphs or face, captioned "the theme's"; on the transparency the gauge's first stop, "the theme's" its value text.
+#[test]
+fn the_theme_value_is_the_first_sample_or_stop() {
+    // the font as the provider sends it, the theme's face first, each face measured as the window measures it
+    let font = serde_json::json!({"title": "t", "rows": [{"id": "theme:row:font", "sign": "blank", "text": "font", "row_kind": "choice",
+        "step": {"values": [{"shown": "the theme's", "sent": "theme", "face": "Monaspace Argon"}, {"shown": "neon", "sent": "neon", "face": "Monaspace Neon"},
+            {"shown": "argon", "sent": "argon", "face": "Monaspace Argon"}, {"shown": "xenon", "sent": "xenon", "face": "Monaspace Xenon"}],
+            "at": 0, "set": {"name": "theme_face", "arguments": {}}, "key": "to", "words": ["back", "next"], "kind": "look", "look": "face"}}]});
+    let mut fa = lit_sheet(&font.to_string(), "font");
+    for f in ["Monaspace Neon", "Monaspace Argon", "Monaspace Xenon"] {
+        fa.faces.insert(f.to_string(), Some(41.0));
+    }
+    for (text, mut a) in [("icon set", lit_sheet(include_str!("sheet/pick.json"), "icon set")), ("font", fa)] {
+        let row = a.providers[0].rows.rows.iter().find(|r| r.text == text).unwrap().clone();
+        let st = row.step.as_ref().unwrap();
+        assert_eq!((st.values[0].shown.as_str(), st.values[0].sent.as_str()), ("the theme's", "theme"), "{text}");
+        assert_eq!(
+            st.values[0].specimen,
+            st.values[if text == "font" { 2 } else { 1 }].specimen,
+            "{text}: drawn in what the theme gives"
+        );
+        let s = frame(&mut a, 600.0, 834.0);
+        let name = words(&s).into_iter().find(|w| w.0 == text).unwrap();
+        let cap = words(&s)
+            .into_iter()
+            .find(|w| w.0 == "the theme's" && w.3 == spark_dialog::draw::Size::Small && w.2 > name.2 && w.2 < name.2 + 120.0)
+            .unwrap_or_else(|| panic!("{text}: its caption"));
+        assert!(
+            cap.1 == 248.0 && cap.2 > name.2,
+            "{text}: the first sample at the stop, its caption under it: {cap:?}"
+        );
+    }
+    let mut a = lit_sheet(include_str!("sheet/amount.json"), "transparency");
+    let s = frame(&mut a, 600.0, 834.0);
+    assert!(words(&s).iter().any(|w| w.0 == "the theme's" && w.1 > 248.0), "the value text beside the gauge");
+}
