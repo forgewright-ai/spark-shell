@@ -212,7 +212,7 @@ pub fn opens() -> Vec<Open> {
             apps,
             "place a window at a half or a quarter",
             Go::Windows,
-            Keyed::Desktop("place the window at a half, a quarter, then on the pad"),
+            Keyed::Desktop("place the window at a half, then a quarter, then minimize it"),
         ),
         keyed(
             apps,

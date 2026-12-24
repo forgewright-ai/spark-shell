@@ -650,7 +650,7 @@ pub fn names_stay_and_our_words_are_said(off: &str, hidden: &str) {
         {"id": "mic:row:input", "sign": "blank", "text": "input", "tool": null, "row_kind": "choice",
          "step": {"values": [device("open", "0"), device("home", "1")], "at": 0, "kind": "pick"}},
         {"id": "keyboard:row:repeat-rate", "sign": "blank", "text": "repeat rate", "tool": null, "row_kind": "amount",
-         "step": {"values": [{"shown": "off", "sent": "0"}, {"shown": "15 a second", "sent": "15"}], "at": 0,
+         "step": {"values": [{"shown": "off", "sent": "0"}, {"shown": "15/s", "sent": "15"}], "at": 0,
                   "set": {"name": "keyboard_repeat_rate", "arguments": {}}, "key": "value", "words": ["slower", "faster"], "number": true, "kind": "amount"}},
         {"id": "bar:row:module-cpu", "sign": "blank", "text": "cpu", "tool": null, "row_kind": "choice",
          "step": {"values": [{"shown": "hidden", "sent": "hidden"}, {"shown": "shown", "sent": "shown"}], "at": 0,
@@ -716,4 +716,40 @@ pub fn bar_page_words() -> [String; 5] {
         row("bar:row:pad-band").text.clone(),
         row("bar:row:module-pad").text.clone(),
     ]
+}
+
+/// Every page draws the control its provider sent on every row, in the language in use (the owner, 2026-12-24: an
+/// amount is always a gauge, in every language): a step of the same kind, a switch as a switch. The keyboard's page
+/// comes also as a provider in another language says it, its repeat rate in long words ("25 por segundo"), where an
+/// amount past 12 letters once lost its gauge.
+pub fn every_row_keeps_its_control() {
+    let mut pages = page_fixtures();
+    let keyboard = pages.iter().find(|(l, _)| l == "keyboard").expect("the keyboard's page").1.clone();
+    pages.push(("keyboard".into(), keyboard.replace("/s\"", " por segundo\"")));
+    let mut amounts = 0;
+    for (label, text) in pages {
+        let sent: Value = serde_json::from_str(&text).unwrap_or_else(|e| panic!("{label}: {e}"));
+        let rows = spark_dialog::model::rows(&text).unwrap_or_else(|| panic!("{label}: its rows")).rows;
+        for r in sent["rows"].as_array().into_iter().flatten() {
+            let id = r["id"].as_str().unwrap_or("");
+            let Some(got) = rows.iter().find(|x| x.id == id) else { continue };
+            if let Some(kind) = r["step"]["kind"].as_str() {
+                let st = got.step.as_ref().unwrap_or_else(|| panic!("{label} {id}: its {kind} dropped"));
+                assert_eq!(st.amount(), kind == "amount", "{label} {id}: a {kind}");
+                amounts += usize::from(kind == "amount");
+            }
+            assert_eq!(got.switch.is_some(), r.get("switch").is_some_and(|v| !v.is_null()), "{label} {id}: its switch");
+        }
+    }
+    assert!(amounts >= 10, "the pages' amounts: {amounts}");
+}
+
+/// A network's security "open" and the verb "open" as the page says them: the wi-fi row's column, then another row's.
+pub fn open_said() -> (String, String) {
+    let page = json!({"rows": [
+        {"id": "wifi:connect cafe", "sign": "ring", "text": "Cafe", "columns": ["open"]},
+        {"id": "files:row:a", "sign": "blank", "text": "a", "columns": ["open"]}
+    ]});
+    let rows = spark_dialog::model::rows(&page.to_string()).expect("the rows").rows;
+    (rows[0].columns[0].clone(), rows[1].columns[0].clone())
 }

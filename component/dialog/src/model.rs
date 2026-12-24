@@ -381,9 +381,9 @@ const SHOWN_MOST: usize = 96;
 
 /// A step: every value as shown and as sent, the one in use, the tool and its argument; a value far too
 /// long, a list too long or an index past its end is no step. Lengths are in letters, never bytes, so a word with
-/// an accent weighs what it reads. An amount's value is 12 letters at most; a pick's
-/// names open as a list of their own (v0.190), so a name may be SHOWN_MOST: a printer's "grayscale, 16 bit"
-/// (v0.192.3: the whole row was dropped, so paper size, paper type and color stood blank).
+/// an accent weighs what it reads. A value may be SHOWN_MOST, and an amount is always a gauge, in every language (the
+/// owner, 2026-12-24); a pick's names open as a list of their own (v0.190): a printer's "grayscale, 16 bit" (v0.192.3:
+/// the whole row was dropped, so paper size, paper type and color stood blank).
 fn step(v: Option<&Value>, names: bool) -> Option<Step> {
     let v = v?;
     let word = |k: usize, d: &str| {
@@ -443,10 +443,6 @@ fn step(v: Option<&Value>, names: bool) -> Option<Step> {
         number: v.get("number").and_then(Value::as_bool).unwrap_or(false),
         kind: StepKind::of(v.get("kind").and_then(Value::as_str), v.get("look").and_then(Value::as_str)),
     };
-    // an amount keeps its values short; a pick's names are cut on its row (v0.192.3): both judged on the provider's English
-    if st.kind == StepKind::Amount && st.values.iter().any(|v| letters(&v.shown) > 12) {
-        return None;
-    }
     // the words the person reads come after the checks, which hold the provider's English; the step's key is the
     // context, where one English word needs two (left of a button, left of a screen)
     let key = st.key.clone();
@@ -727,7 +723,12 @@ fn said_by(r: &mut Row, tr: &dyn Fn(&str) -> String) {
         r.text = tr(&r.text);
     }
     for c in r.columns.iter_mut() {
-        *c = tr(c);
+        // a network's security "open" is an adjective under its own context; the plain "open" is the verb
+        *c = if r.id.starts_with("wifi:") && c == "open" {
+            spark_theme::lang::trc("security", c)
+        } else {
+            tr(c)
+        };
     }
     if r.id.starts_with("about:key:") {
         return;
@@ -1110,9 +1111,10 @@ mod tests {
             step("pick", &["autom\u{e1}tica", &long], r#"["a","b"]"#).is_some(),
             "a long name with accents keeps its pick"
         );
+        // an amount is always a gauge, in every language (the owner, 2026-12-24): thirteen letters keep it
         assert!(
-            step("amount", &["lenta", "muito r\u{e1}pida!"], r#"["a","b"]"#).is_none(),
-            "thirteen letters are past an amount's twelve"
+            step("amount", &["lenta", "muito r\u{e1}pida!"], r#"["a","b"]"#).is_some(),
+            "thirteen letters keep the amount"
         );
     }
 

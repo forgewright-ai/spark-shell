@@ -310,9 +310,6 @@ layout_pad() {   # layout_pad [keys|toggle|place PLACE WIDTH SIDE [HEIGHT]|heade
         show) [ "$#" -le 2 ] || refuse "$(tl 'pad show takes icons, names or theme')"   # PAD_SHOW (#a5-cascade)
             [ -n "${2:-}" ] || { echo "$(tl 'minimized windows show %s %s %s%s' "$(tl "$PAD_SHOW")" "$PANEL_SEP" "$(winpad_view_words "$PAD_SHOW")" "$(winpad_kept)")"; return; }
             pad_show_step "$2" || exit 1; return ;;
-        view) verb_moved 'desktop pad view' 'desktop pad show'; [ "$#" -le 2 ] || refuse "$(tl 'pad view takes icons or titles')"   # before pad show: titles is names
-            case ${2:-} in '') layout_pad show ;; icons) layout_pad show icons ;; titles) layout_pad show names ;; *) refuse "$(tl 'pad view takes icons or titles')" ;; esac
-            return ;;
         ''|keys|toggle|start|again) ;;
         *) refuse "$(tl 'pad takes keys, toggle, place PLACE WIDTH SIDE [HEIGHT], header on|off or show icons|names|theme')" ;;
     esac

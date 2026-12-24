@@ -254,3 +254,27 @@ fn the_bar_page_says_its_values_and_names_in_spanish() {
         ["oculta", "oculto", "n\u{fa}mero", "encabezado", "recuento de minimizadas"].map(String::from)
     );
 }
+
+/// A heading is translated once (the owner, 2026-12-24): the bar's network modules sit under "red", never "rojo" (red
+/// said again, the colour).
+#[test]
+fn the_bar_pages_network_heading_reads_red_once() {
+    spanish();
+    let s = common::page_scene("bar", include_str!("pages/bar.json"), 600.0, 3000.0);
+    let heads: Vec<String> = common::words(&s).into_iter().map(|w| w.0).collect();
+    assert!(heads.iter().any(|w| w == "red") && !heads.iter().any(|w| w == "rojo"), "{heads:?}");
+}
+
+/// The same pages draw the same control on every row in Spanish as in English (an amount is always a gauge).
+#[test]
+fn every_row_keeps_its_control_in_spanish() {
+    spanish();
+    common::every_row_keeps_its_control();
+}
+
+/// A network's security "open" says the adjective in Spanish; the plain "open" stays the verb.
+#[test]
+fn an_open_network_is_said_as_open_not_to_open_in_spanish() {
+    spanish();
+    assert_eq!(common::open_said(), ("abierta".to_string(), "abrir".to_string()));
+}

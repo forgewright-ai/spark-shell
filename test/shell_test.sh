@@ -1723,11 +1723,11 @@ EOF
     _cb0=$(cksum < "$_pc"); _cu0=$(cksum < "$_bu"); out=$(padon --dry-run || :); _cb1=$(cksum < "$_pc"); _cu1=$(cksum < "$_bu")
     out2=$(padon || :); _cbc=$(grep '^BAR_' "$_pc" | paste -sd'|' -); _cbu=$(cat "$_bu")
     cp "$_pc" "$H/cfg.bw"; cp "$_bu" "$H/undo.bw"; out3=$(padon || :)
-    [ "$_cb0:$_cu0" = "$_cb1:$_cu1" ] && printf '%s\n' "$out" | grep -q "^would  config       the bar's settings name its modules in today's words" \
-        && printf '%s\n' "$out2" | grep -q "^ok     config       the bar's settings name its modules in today's words" \
+    [ "$_cb0:$_cu0" = "$_cb1:$_cu1" ] && printf '%s\n' "$out" | grep -q "^would  config       bar settings updated (" \
+        && printf '%s\n' "$out2" | grep -q "^ok     config       bar settings updated (" \
         && [ "$_cbc" = 'BAR_ORDER=wired bluetooth wifi brightness volume microphone pad reminder media cpu memory temperature disk|BAR_HIDE=wired memory temperature disk|BAR_PINS=microphone volume|BAR_GAUGES=microphone|BAR_OVERFLOW="media reminder pad"' ] \
         && [ "$_cbu" = "bar${_tb}restore pad,reminder,media,wired,bluetooth,wifi,brightness,volume,microphone,cpu,memory,temperature,disk/wired,memory,temperature,disk/microphone,volume/microphone${_tb}the bar as it was" ] \
-        && cmp -s "$_pc" "$H/cfg.bw" && cmp -s "$_bu" "$H/undo.bw" && ! printf '%s\n' "$out3" | grep -q "today's words" \
+        && cmp -s "$_pc" "$H/cfg.bw" && cmp -s "$_bu" "$H/undo.bw" && ! printf '%s\n' "$out3" | grep -q "bar settings updated" \
         && ok "update's on: a config and an undo of v0.236.1 name the modules in today's words after it, the lines bar module and bar move write for the same steps; on --dry-run says so and writes nothing; a second on changes nothing" \
         || bad "bar words conversion" "$_cb0 $_cb1 $_cu0 $_cu1 | $out | $out2 | $_cbc | $_cbu | $out3"
     # the pad's steps in an undo of v0.236.1 (pad-view, pad-band) take the names of their tools, pad_show and pad_header,
@@ -5557,8 +5557,8 @@ _pv1=$rc$out; padr show icons names
 [ "$_pv1" = '1pad show takes icons, names or theme' ] && [ "$rc" = 1 ] && [ "$out" = 'spark-shell desktop: pad show takes icons, names or theme' ] && grep -qx 'PAD_SHOW=names' "$cfg" \
     && ok "desktop pad show: another word, or two, refused in one line, the config as it was (#269)" || bad "pad show word" "$_pv1 | rc=$rc $out"
 padr view icons
-[ "$rc" = 0 ] && printf '%s\n' "$out" | grep -q 'desktop pad view is spark-shell desktop pad show now' && grep -qx 'PAD_SHOW=icons' "$cfg" \
-    && ok "desktop pad view, the old verb, kept one release: it says where it moved and sets PAD_SHOW (#a5-cascade)" || bad "pad view moved" "rc=$rc $out"
+[ "$rc" = 1 ] && [ "$out" = 'spark-shell desktop: pad takes keys, toggle, place PLACE WIDTH SIDE [HEIGHT], header on|off or show icons|names|theme' ] && grep -qx 'PAD_SHOW=names' "$cfg" \
+    && ok "desktop pad view, an old word, is refused like any other, the config as it was (bar words, no aliases)" || bad "pad view refused" "rc=$rc $out"
 padr show names >/dev/null
 # pins (#a4-pad-arrange): ids from anyone, read as data; a verb with a receipt writes them, and nothing else is written
 _pp=$(. "$REPO/src/compositor.sh"; . "$REPO/src/winpad.sh"; WINPAD_PINS="firefox ../x --help /usr/bin/x org.gnome.Nautilus firefox a\$b .hidden $(seq -f 'app%g' 1 30 | tr '\n' ' ')"; winpad_pins)
@@ -5594,7 +5594,7 @@ _pe=$(. "$REPO/src/compositor.sh"; . "$REPO/src/winpad.sh"; winpad_pid() { retur
 _pkr=$(sed -n 's/^ *\(Super+Ctrl+arrow places the window at a half, a quarter, then minimizes it\.\)$/\1/p' "$REPO/README.md")
 _pkt=$(sed -n 's/^# key: \(Super+Ctrl+arrow places the window at a half, a quarter, then minimizes it\.\)$/\1/p' "$REPO/template/.config/sway/config")
 _pkh=$(awk -F '\t' '$1 ~ /"windows$/ && $3 ~ /desktop-window-up/ && NF == 3 { print $2 }' "$REPO/src/system.sh")   # Help's row, as help_keys gives it
-[ -n "$_pkr" ] && [ "$_pkr" = "$_pkt" ] && [ "$_pkh" = "place the window at a half, a quarter, then on the pad" ] \
+[ -n "$_pkr" ] && [ "$_pkr" = "$_pkt" ] && [ "$_pkh" = "place the window at a half, then a quarter, then minimize it" ] \
     && ! printf '%s %s' "$_pkr" "$_pkh" | grep -qiE 'top|bottom|\bup\b|\bdown\b' \
     && ok "Super+Ctrl+arrow: the README, the template and Help say one line, naming no edge (#a4-pad-up)" || bad "window keys line" "$_pkr | $_pkt | $_pkh"
 padr place 'bottom center' 0 36 76
@@ -11470,7 +11470,7 @@ _want=$(jq -cn --arg d "$_day" --arg p "$REPO" --arg n "$(grep -c '^- ' "$REPO/C
        ["about:credits", "credits", [$n + " projects and their licenses"], [$n + " projects and their licenses", "CREDITS.md in " + $p], "spark-shell://about/page/YWJvdXQ6Y3JlZGl0cw", null, "blank"],
        ["about:voice", "voice", [], null, null, null, "blank"]]')
 [ "$(jq -r '[.rows[] | select(.id | startswith("about:key:"))] | length' "$H/about.json")" = 24 ] \
-    && [ "$(jq -c '[.rows[] | select(.id | startswith("about:key:")) | [.group, .text, .key]][0, 1, 2, 3, 4, 6, 7, 9, 16, 17]' "$H/about.json" | paste -sd ' ' -)" = '["windows","open a terminal","Super+Return"] ["windows","close the window","Super+q"] ["windows","focus a window","Super+arrow"] ["windows","place the window at a half, a quarter, then on the pad","Super+Ctrl+arrow"] ["windows","send the window to the next screen","Super+Ctrl+arrow twice"] ["windows","maximize or restore the window","Super+Shift+f"] ["windows","minimize the window","Super+m"] ["windows","float or tile the window","Super+Shift+Space"] ["workspaces","previous or next workspace","Super+PageUp PageDown"] ["desktop","open home","Super+Space"]' ] \
+    && [ "$(jq -c '[.rows[] | select(.id | startswith("about:key:")) | [.group, .text, .key]][0, 1, 2, 3, 4, 6, 7, 9, 16, 17]' "$H/about.json" | paste -sd ' ' -)" = '["windows","open a terminal","Super+Return"] ["windows","close the window","Super+q"] ["windows","focus a window","Super+arrow"] ["windows","place the window at a half, then a quarter, then minimize it","Super+Ctrl+arrow"] ["windows","send the window to the next screen","Super+Ctrl+arrow twice"] ["windows","maximize or restore the window","Super+Shift+f"] ["windows","minimize the window","Super+m"] ["windows","float or tile the window","Super+Shift+Space"] ["workspaces","previous or next workspace","Super+PageUp PageDown"] ["desktop","open home","Super+Space"]' ] \
     && [ "$(jq -c '[.rows[] | select(.id | startswith("about:key:")) | .group] | unique' "$H/about.json")" = '["desktop","windows","workspaces"]' ] \
     && [ "$(jq -c '.short' "$H/about.json")" = '["about:open"]' ] && jq -e '.rows[] | select(.id == "about:open") | .tool.name == "about_open"' "$H/about.json" >/dev/null \
     && [ "$(jq -c '[.rows[] | select(.id | startswith("about:key") | not) | [.id, .text, .columns, .wide, .page, .tool.name, .sign]]' "$H/about.json")" = "$_want" ] \
@@ -14342,7 +14342,7 @@ if [ "$(uname -s)" != Darwin ]; then
         && [ "$(a9 4 | jq -r '.result.structuredContent.receipt')" = 'the bar is as it was' ] && [ "$_c10" = 'BAR_ORDER=pad reminder media wired bluetooth wifi brightness microphone volume cpu memory temperature disk BAR_HIDE=cpu memory temperature disk BAR_PINS=none BAR_GAUGES=none' ] \
         && ok "provide bar_module, bar_move and bar_restore (v0.171): a value and a move are kept in the config and shown by the rows read after, each with an undo that names the whole arrangement as it was; that undo puts the four keys back; a gauge for the time is refused in the module's own words, and so are a place and a name outside the tools' lists; a move names no row, so any module or group may be moved; a restore of a name the table does not have, or of a part left empty, writes nothing, and one that pins a module with no level writes no pin and no gauge; the shipped order where it stands is refused; with sway's bar the section has no module's row" || bad "bar arrangement tools" "$_c8 | $_r9 $_c9 | $_nb | $_ua | $(for _ai in 2 3 4 5 6 7; do a8 "$_ai" | cut -c1-230; done | tr '\n' ' ') | $_c10 $(for _ai in 1 2 3 4; do a9 "$_ai" | cut -c1-230; done | tr '\n' ' ')"
     rm -f "$H/mcp.arr" "$H/mcp.arr2" "$H/brows2.json"
-    sh "$SH" bar text auto >/dev/null 2>&1 || :
+    sh "$SH" bar size auto >/dev/null 2>&1 || :
     sh "$SH" bar show names >/dev/null 2>&1 || :   # the bar in names to save (the bar's test above left it in icons)
     sh "$SH" theme save barlook >/dev/null 2>&1; sh "$SH" bar show icons >/dev/null 2>&1 || :; sh "$SH" bar show theme >/dev/null 2>&1 || :; sh "$SH" theme family theme >/dev/null 2>&1 || :; sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme barlook >/dev/null 2>&1   # the family follows the theme: dracula's stone, then barlook's star
     grep -qx 'BAR_SHOW=names' "$th_dir/barlook/look.env" && grep -qx 'GLYPH_FAMILY=star' "$th_dir/barlook/look.env" && ! grep -q '^BAR_WORKSPACES=' "$th_dir/barlook/look.env" && grep -qx 'BAR_SHOW=names' "$cfg" && grep -qx 'GLYPH_FAMILY=star' "$cfg" \

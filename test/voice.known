@@ -465,7 +465,6 @@ A	loading…
 6,10	pad show takes icons, names or theme
 6,10	pad takes keys, toggle, place PLACE WIDTH SIDE [HEIGHT], band on|off or show icons|names|theme
 6,10	pad takes keys, toggle, place PLACE WIDTH SIDE [HEIGHT], header on|off or show icons|names|theme
-6,10	pad view takes icons or titles
 6	pair takes a theme in the other light, or none
 3	pair this device, then it connects.
 6,10	panel $1 takes a picture, or none
@@ -474,7 +473,6 @@ A	loading…
 6	password-only authentication takes no client certificate or private-key file
 6	picture takes a picture's path
 6	place takes tiled, floating, full, left, right, up, down or min
-10	place the window at a half, a quarter, then on the pad
 3	play the sound here.
 6	pointer takes default, or a cursor theme's name and its size in pixels (Adwaita 32)
 6	portrait takes a picture, or none

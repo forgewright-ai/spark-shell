@@ -2063,7 +2063,11 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 gap(&mut out, m.px(16.0));
                 None
             }
-            Item::Heading(h) => Some((m.px(36.0), K::Head(spark_theme::lang::tr(h), None))),
+            // a heading the rows' words already said stays as it is: translated once (es network, red, never rojo)
+            Item::Heading(h) => Some((
+                m.px(36.0),
+                K::Head(if spark_theme::lang::is_said(h) { h.clone() } else { spark_theme::lang::tr(h) }, None),
+            )),
             Item::Dest(d) => {
                 let words = app.dest_state(*d).unwrap_or_else(|| spark_theme::lang::tr(DESTS[*d].purpose));
                 // the about's help row stands among rows with no icon: none in its margin either (#395)

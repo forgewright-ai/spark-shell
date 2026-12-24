@@ -91,19 +91,19 @@
             "sent": "0"
           },
           {
-            "shown": "15 a second",
+            "shown": "15/s",
             "sent": "15"
           },
           {
-            "shown": "25 a second",
+            "shown": "25/s",
             "sent": "25"
           },
           {
-            "shown": "40 a second",
+            "shown": "40/s",
             "sent": "40"
           },
           {
-            "shown": "60 a second",
+            "shown": "60/s",
             "sent": "60"
           }
         ],

@@ -322,10 +322,10 @@ config_bar_words() {   # spark-shell on: the bar's settings and its undo in toda
         [ -f "$_cbf" ] && ! config_bar_worded "$_cbf" | cmp -s - "$_cbf" && _cbw="$_cbw $_cbf"
     done
     [ -n "$_cbw" ] || return 0
-    need config "$(tl "the bar's settings name its modules in today's words (%s)" "$CONFIG")" || return 0
+    need config "$(tl "bar settings updated (%s)" "$CONFIG")" || return 0
     case $_cbw in *" $CONFIG"*) config_locked config_put config_bar_worded "$CONFIG" || exit 1 ;; esac
     case $_cbw in *" $_cbu"*) locked "$_cbu.lock" undo 5 write_whole "$_cbu" config_bar_worded "$_cbu" || exit 1 ;; esac
-    ok config "$(tl "the bar's settings name its modules in today's words (%s)" "$CONFIG")"
+    ok config "$(tl "bar settings updated (%s)" "$CONFIG")"
 }
 config_renames() {   # spark-shell on: the pad's settings a config from v0.142 or before names PAD_*, written once under their WINPAD_* names
     [ -f "$CONFIG" ] && _crn=$(grep -cE '^PAD_(PLACE|WIDTH|SIDE_WIDTH|HEIGHT|VIEW|BAND)=' "$CONFIG") || return 0

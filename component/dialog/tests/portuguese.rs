@@ -229,3 +229,17 @@ fn the_bar_page_says_its_values_and_names_in_portuguese() {
         ["oculta", "oculto", "n\u{fa}mero", "cabe\u{e7}alho", "contagem de minimizadas"].map(String::from)
     );
 }
+
+/// The same pages draw the same control on every row in Portuguese as in English (an amount is always a gauge).
+#[test]
+fn every_row_keeps_its_control_in_portuguese() {
+    portuguese();
+    common::every_row_keeps_its_control();
+}
+
+/// A network's security "open" says the adjective in Portuguese; the plain "open" stays the verb.
+#[test]
+fn an_open_network_is_said_as_open_not_to_open_in_portuguese() {
+    portuguese();
+    assert_eq!(common::open_said(), ("aberta".to_string(), "abrir".to_string()));
+}

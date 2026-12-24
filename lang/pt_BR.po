@@ -1037,8 +1037,8 @@ msgstr "fechar a janela"
 msgid "focus a window"
 msgstr "focar uma janela"
 
-msgid "place the window at a half, a quarter, then on the pad"
-msgstr "posicionar a janela em uma metade, um quarto, e depois no pad"
+msgid "place the window at a half, then a quarter, then minimize it"
+msgstr "colocar a janela em uma metade, em um quarto e depois minimizá-la"
 
 msgid "send the window to the next screen"
 msgstr "enviar a janela para a próxima tela"
@@ -3376,9 +3376,6 @@ msgstr "pad place: a largura em um lado é em pixels, de 36 a 9999"
 
 msgid "pad place: the height is pixels, 0 to 9999 (0: as many rows as needed)"
 msgstr "pad place: a altura é em pixels, de 0 a 9999 (0: quantas linhas forem necessárias)"
-
-msgid "pad view takes icons or titles"
-msgstr "pad view aceita icons ou titles"
 
 # --- the system page and its lines (step 3)
 msgid "an rc file is not spark-shell's"
@@ -9474,9 +9471,6 @@ msgstr "espelhada"
 msgid "%s ms"
 msgstr "%s ms"
 
-msgid "%s a second"
-msgstr "%s por segundo"
-
 msgid "all screens"
 msgstr "todas as telas"
 
@@ -12990,3 +12984,10 @@ msgstr "as janelas minimizadas têm as teclas: Enter restaura uma janela, Esc sa
 
 msgid "minimized windows are %s"
 msgstr "as janelas minimizadas estão %s"
+
+msgctxt "security"
+msgid "open"
+msgstr "aberta"
+
+msgid "bar settings updated (%s)"
+msgstr "configurações da barra atualizadas (%s)"

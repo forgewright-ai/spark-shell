@@ -1112,7 +1112,6 @@ cmd_bar() {   # cmd_bar [on|off] [--terminal|--desktop] | top|bottom|left|right 
         settings) shift; [ $# = 1 ] || refuse_in bar "settings takes one module: $(printf '%s' "$BAR_ENUM_SETTINGS" | sed 's/|/, /g')"; arrange_settings "$1"; return ;;
         top|bottom|left|right) bar_where "$1"; return ;;
         size) shift; bar_size "$@"; return ;;
-        text) shift; verb_moved 'bar text' 'bar size'; bar_size "$@"; return ;;   # bar size since v0.193, for one update
         motion) [ $# -le 2 ] || refuse_in bar "motion takes on or off"; bar_motion_verb "${2:-}"; return ;;
         tray) shift; bar_tray "$@"; return ;;
         workspaces) shift; bar_workspaces "$@"; return ;;

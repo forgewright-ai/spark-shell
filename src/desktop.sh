@@ -70,7 +70,7 @@ link_nothing() {   # a link the system's opener did not take: a card, since a cl
 cmd_desktop() {
     case ${1:-} in --link) shift; link_open "$@"; return ;; esac   # foot's: a link clicked in the terminal
     case ${1:-} in --trial) shift; trial_timer "$@"; return ;; esac   # before the config: a bad line in it never keeps a screen from going back
-    case ${1:-}:${2:-} in pad:show|pad:view) config_mend ;; esac   # they set PAD_SHOW again: a bad value of it does not stop them
+    case ${1:-}:${2:-} in pad:show) config_mend ;; esac   # they set PAD_SHOW again: a bad value of it does not stop them
     config_load
     [ "$OS" = Darwin ] || pm_detect
     case ${1:-} in
