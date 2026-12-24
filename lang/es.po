@@ -12235,9 +12235,6 @@ msgstr "este sistema no admite la red cableada"
 msgid "wire %s: status unavailable"
 msgstr "cable %s: estado no disponible"
 
-msgid "the folder name cannot be passed to the terminal"
-msgstr "no se puede enviar el nombre de la carpeta al terminal"
-
 msgid "Hiding only changes the launcher. Confirm in Flatpak."
 msgstr "Ocultar solo cambia el lanzador. Confirma en Flatpak."
 
@@ -12264,9 +12261,6 @@ msgstr "pulsa Intro para cerrar"
 
 msgid "review the Flatpak target in the terminal, then refresh Apps"
 msgstr "revisa el paquete Flatpak en el terminal y actualiza las aplicaciones"
-
-msgid "no free draft name"
-msgstr "no hay nombres disponibles para el borrador"
 
 msgid "wired status unavailable"
 msgstr "estado de la red cableada no disponible"
@@ -13077,9 +13071,6 @@ msgstr "inicio de sesión para todos en este dispositivo"
 msgid "apply system appearance"
 msgstr "aplicar la apariencia del sistema"
 
-msgid "Apply one reviewed appearance for sign-in, lock and idle. Requires a local administrator."
-msgstr "Aplica una apariencia revisada al inicio de sesión, la pantalla de bloqueo y la inactividad. Requiere un administrador local."
-
 msgid "appearance changed or unavailable; reopen and try again"
 msgstr "la apariencia cambió o no está disponible; vuelve a abrir e inténtalo de nuevo"
 
@@ -13121,7 +13112,6 @@ msgstr "abierto ahora: se retiran cuando se cierre"
 
 msgid "nothing on this machine opens that kind of file"
 msgstr "nada en esta máquina abre ese tipo de archivo"
-
 
 msgid "wear a theme first"
 msgstr "primero usa un tema"

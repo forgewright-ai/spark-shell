@@ -12273,9 +12273,6 @@ msgstr "este sistema não oferece suporte à rede cabeada"
 msgid "wire %s: status unavailable"
 msgstr "cabo %s: estado indisponível"
 
-msgid "the folder name cannot be passed to the terminal"
-msgstr "não é possível enviar o nome da pasta ao terminal"
-
 msgid "Hiding only changes the launcher. Confirm in Flatpak."
 msgstr "Ocultar só altera o lançador. Confirme no Flatpak."
 
@@ -12302,9 +12299,6 @@ msgstr "pressione Enter para fechar"
 
 msgid "review the Flatpak target in the terminal, then refresh Apps"
 msgstr "confira o pacote Flatpak no terminal e atualize os aplicativos"
-
-msgid "no free draft name"
-msgstr "nenhum nome disponível para o rascunho"
 
 msgid "wired status unavailable"
 msgstr "estado da rede cabeada indisponível"
@@ -13115,9 +13109,6 @@ msgstr "login para todos neste dispositivo"
 msgid "apply system appearance"
 msgstr "aplicar a aparência do sistema"
 
-msgid "Apply one reviewed appearance for sign-in, lock and idle. Requires a local administrator."
-msgstr "Aplica uma aparência revisada ao login, à tela de bloqueio e à inatividade. Requer um administrador local."
-
 msgid "appearance changed or unavailable; reopen and try again"
 msgstr "a aparência mudou ou está indisponível; reabra e tente de novo"
 
@@ -13159,7 +13150,6 @@ msgstr "aberto agora: retiradas quando for fechado"
 
 msgid "nothing on this machine opens that kind of file"
 msgstr "nada nesta máquina abre esse tipo de arquivo"
-
 
 msgid "wear a theme first"
 msgstr "use um tema primeiro"
