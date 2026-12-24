@@ -103,3 +103,86 @@ pub fn signatures(json: &str) -> Vec<(String, String)> {
         .map(|r| (signature(r), r["id"].as_str().unwrap_or("").to_string()))
         .collect()
 }
+
+/// The most letters a setting's name has on its line (rule B 2): a longer one from the machine wraps.
+pub const NAME_MOST: usize = 18;
+
+/// Each setting's name on a recorded page or the sheet, in the language this process reads, that is past one line:
+/// a pick, a look, a gauge or a switch, or a row that opens its choice. The sheet's own long sample (sheet:) is a
+/// name from the machine, which wraps.
+pub fn names_past_a_line() -> Vec<String> {
+    let pages = super::common::page_fixtures()
+        .into_iter()
+        .chain(PAGES.iter().map(|(l, r)| (l.to_string(), r.to_string())));
+    let mut out: Vec<String> = pages
+        .flat_map(|(label, json)| {
+            let rows = spark_dialog::model::rows(&json).unwrap_or_else(|| panic!("{label}: its rows")).rows;
+            rows.into_iter()
+                .filter(|r| !r.id.starts_with("sheet:"))
+                .filter(|r| r.step.is_some() || r.switch.is_some() || (r.choice && r.children.is_some()))
+                .filter(|r| r.text.chars().count() > NAME_MOST)
+                .map(move |r| format!("{label}: {} ({})", r.text, r.id))
+        })
+        .collect();
+    out.sort();
+    out.dedup();
+    out
+}
+
+/// Each setting on the sheet by the control it draws and where the control starts: the same in every language
+/// (rule B 2), kept once in controls.txt. A control is what stands right of the stop on the row: a pick (a value
+/// and a chevron), a look (samples), a meter (a gauge or a switch).
+pub fn controls() -> String {
+    use spark_dialog::draw::Step;
+    use spark_dialog::scene::Target;
+    let mut out = String::new();
+    for (label, rows) in PAGES {
+        // tall enough for every row of a page in one look
+        let s = page_scene(label, rows, SIZE.0, 3000.0);
+        for h in &s.hits {
+            let Target::Pick(n) = h.target else { continue };
+            let within = |y: f64| y >= h.y && y < h.y + h.h;
+            let mut x0 = f64::MAX;
+            let (mut look, mut meter, mut chevron) = (false, false, false);
+            for st in &s.steps {
+                match st {
+                    Step::Specimen { x, base, .. } if within(*base) => (look, x0) = (true, x0.min(*x)),
+                    Step::Text { x, y, text, .. } if within(*y) && *x >= h.x + 200.0 => {
+                        meter |= text.starts_with(['▰', '▱']);
+                        x0 = x0.min(*x);
+                    }
+                    Step::Sign { x, y, .. } if within(*y) && *x >= h.x + 200.0 => chevron |= *x > h.x + 400.0,
+                    _ => {}
+                }
+            }
+            // a row that only opens (a chevron, no value) is no pick
+            if x0 == f64::MAX {
+                continue;
+            }
+            let tall = h.h > 60.0;
+            let kind = match (look || tall, meter, chevron) {
+                (true, _, _) => "look",
+                (_, true, _) => "meter",
+                (_, _, true) => "pick",
+                _ => continue,
+            };
+            out.push_str(&format!("{label} row {n}: {kind} at {x0}\n"));
+        }
+    }
+    out
+}
+
+/// The controls against controls.txt; English writes it (UPDATE_GOLDEN=1).
+pub fn controls_kept(lang: &str) {
+    let path = format!("{SHEET}/controls.txt");
+    let now = controls();
+    if lang == "en" && std::env::var("UPDATE_GOLDEN").is_ok() {
+        std::fs::write(&path, &now).unwrap();
+    } else {
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap_or_default(),
+            now,
+            "a pick draws another control in {lang}"
+        );
+    }
+}

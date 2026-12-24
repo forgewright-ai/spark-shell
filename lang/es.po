@@ -884,7 +884,7 @@ msgid "idle and lock"
 msgstr "inactividad y bloqueo"
 
 msgid "idle screen"
-msgstr "pantalla de inactividad"
+msgstr "pantalla en reposo"
 
 msgid "screensaver"
 msgstr "salvapantallas"
@@ -1009,7 +1009,7 @@ msgid "hidden"
 msgstr "oculta"
 
 msgid "system tray"
-msgstr "bandeja del sistema"
+msgstr "bandeja de sistema"
 
 msgid "none saved: ask at the prompt"
 msgstr "ninguna guardada: pídela en el prompt"
@@ -9958,7 +9958,7 @@ msgid "picture or video"
 msgstr "imagen o video"
 
 msgid "wallpaper motion"
-msgstr "movimiento del fondo"
+msgstr "fondo animado"
 
 msgid "clock over the art"
 msgstr "reloj sobre la imagen"
@@ -10243,7 +10243,7 @@ msgid "attach takes %s"
 msgstr "adjuntar admite %s"
 
 msgid "search by meaning"
-msgstr "buscar por significado"
+msgstr "buscar por sentido"
 
 msgid "talk is a page of the dialog: spark-shell dialog talk"
 msgstr "hablar es una página del diálogo: spark-shell dialog talk"
@@ -10345,7 +10345,7 @@ msgid "on-screen keyboard, shown"
 msgstr "teclado en pantalla, visible"
 
 msgid "on-screen keyboard"
-msgstr "teclado en pantalla"
+msgstr "teclado virtual"
 
 msgid "keyboard screen takes on, off or toggle"
 msgstr "keyboard screen acepta on, off o toggle"
@@ -10383,7 +10383,7 @@ msgid "clipboard"
 msgstr "portapapeles"
 
 msgid "clipboard history"
-msgstr "historial del portapapeles"
+msgstr "copias recientes"
 
 msgid "nothing copied yet"
 msgstr "nada copiado todavía"
@@ -12779,7 +12779,7 @@ msgid "hide"
 msgstr "ocultar"
 
 msgid "show previews"
-msgstr "mostrar vistas previas"
+msgstr "ver vistas previas"
 
 msgid "pages"
 msgstr "páginas"

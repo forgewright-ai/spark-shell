@@ -888,7 +888,7 @@ msgid "idle and lock"
 msgstr "inatividade e bloqueio"
 
 msgid "idle screen"
-msgstr "tela de inatividade"
+msgstr "tela em repouso"
 
 msgid "screensaver"
 msgstr "protetor de tela"
@@ -930,7 +930,7 @@ msgid "Caps Lock"
 msgstr "Caps Lock"
 
 msgid "compose key"
-msgstr "tecla de composição"
+msgstr "tecla de compor"
 
 msgid "speed"
 msgstr "velocidade"
@@ -10281,7 +10281,7 @@ msgid "attach takes %s"
 msgstr "anexar aceita %s"
 
 msgid "search by meaning"
-msgstr "pesquisar por significado"
+msgstr "busca por sentido"
 
 msgid "talk is a page of the dialog: spark-shell dialog talk"
 msgstr "falar é uma página do diálogo: spark-shell dialog talk"
@@ -10421,7 +10421,7 @@ msgid "clipboard"
 msgstr "área de transferência"
 
 msgid "clipboard history"
-msgstr "histórico de cópias"
+msgstr "cópias recentes"
 
 msgid "nothing copied yet"
 msgstr "nada copiado ainda"

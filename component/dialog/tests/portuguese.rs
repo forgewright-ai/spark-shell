@@ -66,6 +66,21 @@ fn the_sheet_in_portuguese_draws_each_kind_as_kept() {
     sheet::as_kept("pt_BR");
 }
 
+/// Each pick on the sheet draws the control it draws in English, at the stop (rule B 2).
+#[test]
+fn each_pick_in_portuguese_draws_the_english_control() {
+    portuguese();
+    sheet::controls_kept("pt_BR");
+}
+
+/// Every setting's name fits one line in this language (rule B 2).
+#[test]
+fn every_name_in_portuguese_fits_a_line() {
+    portuguese();
+    let past = sheet::names_past_a_line();
+    assert!(past.is_empty(), "past {} letters:\n{}", sheet::NAME_MOST, past.join("\n"));
+}
+
 /// Every page as a picture at the three sizes (PAGE_PICTURES=DIR, Linux; line 008).
 #[test]
 fn every_page_in_portuguese_as_a_picture() {
