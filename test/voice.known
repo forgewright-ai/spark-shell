@@ -140,7 +140,9 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 6	VPN takes a provider session and one structured operation
 3,10	WSL has no boot of its own: Windows boots it.
 3	WSL has no console: the font is Windows Terminal's.
-4	Wi-Fi is disconnected; the created profile was removed
+2	Wi-Fi changed, but native readback was unavailable
+2	Wi-Fi disconnection recovery was not confirmed
+2,4	Wi-Fi is disconnected; the created profile was removed
 4	WireGuard needs manual addresses; OpenVPN accepts automatic or manual addressing
 3	a file can go with a question to spark.
 6	a full-screen window covers the bar: it takes no keys there
@@ -515,7 +517,6 @@ A	loading…
 10	readme:own opening and closing. A bundled theme changes as a look of its own
 10	readme:password on a keypad drawn by the login screen, the lock and the dialog;
 10	readme:portrait or a second landscape screen gives it a picture of its own.
-10	readme:settings, a pad for minimized windows, a bar, a lock screen and a login
 10	readme:starts with a number pad. Both screens handle input locally.
 10	readme:| macOS                    | yes      | no, its own          | no, its own     |
 4	recovery requires local human authorization; use the native action

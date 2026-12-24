@@ -9,7 +9,7 @@ Control Escape Menu
 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12
 
 # radios, networks and buses
-Bluetooth Wi-Fi VPN WPA2 WPA3 DNS DHCP OpenVPN WireGuard NetworkManager DBus
+VPN WPA2 WPA3 DNS DHCP OpenVPN WireGuard NetworkManager DBus
 
 # sound and printing
 ALSA CUPS CMYK

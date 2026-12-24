@@ -10,9 +10,9 @@
   terms.
 - Full screen follows files: shaded panes and a large title.
 - The bar page lists all five places, everything the bar shows as
-  a pick of hidden, shown, pinned or gauge, and reset the bar last.
+  a pick of hidden, shown, number or gauge, and reset bar order last.
   An item moves and has actions only where it can.
-- With minimized windows on the bar, their width, height and band
+- With minimized windows on the bar, their width, height and header
   rows are dim and say why.
 - What the theme gives is the first sample of the font and the
   icon set, and each row says what that is.

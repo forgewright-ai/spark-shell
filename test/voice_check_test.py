@@ -32,7 +32,7 @@ PAIRS = [
     ("A", "loading", "loading\u2026", ()),
     ("2", "turn on Bluetooth", "Turn on Bluetooth", ()),
     ("2", "Turn Bluetooth on?", "Battery at %s percent", ()),
-    ("2", "Wi-Fi is off", "The screen did not lock", ()),
+    ("2", "wi-fi is off", "Wi-Fi is off", ()),
     ("2", "Ctrl+Alt+F2 opens a console", "Nothing to do", ()),
     ("3", "could not save the login screen", "could not save system appearance.", ()),
     ("3", "two lines\nand the last", "first line.\nsecond line", ()),
