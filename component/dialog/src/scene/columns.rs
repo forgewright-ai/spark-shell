@@ -447,11 +447,14 @@ fn about(app: &App, pen: &Pen, it: &Item, area: Area, k: Kind, items: &[Item]) -
         });
     }
     rows.extend(without(look.body, &does));
-    let control = row.is_some_and(|(_, r)| {
-        matches!(
-            crate::row_kind::of(r),
-            crate::row_kind::RowKind::Switch | crate::row_kind::RowKind::Choice | crate::row_kind::RowKind::Amount | crate::row_kind::RowKind::Text
-        )
+    // a control's pane has no actions; a pick whose list is a page of its own (the gallery) opens it, so it keeps its
+    // open line as every row that opens a page has
+    let control = row.is_some_and(|(_, r)| match crate::row_kind::of(r) {
+        crate::row_kind::RowKind::Choice => r.step.is_some() || r.children.is_none(),
+        kind => matches!(
+            kind,
+            crate::row_kind::RowKind::Switch | crate::row_kind::RowKind::Amount | crate::row_kind::RowKind::Text
+        ),
     });
     let acts = if control { vec![] } else { look.acts };
     if rows.len() == 1 && acts.is_empty() {

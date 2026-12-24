@@ -882,3 +882,17 @@ fn a_muted_row_keeps_its_control_dimmed_and_its_reason_is_its_sentence() {
     a.right();
     assert_ne!(words(&frame(&mut a, 1920.0, 3000.0)), before, "live, Right steps the width");
 }
+
+/// Rule B 10: a pick whose list is a page of its own (the theme's gallery) says what Enter does in its pane, as every
+/// row that opens a page does: its name, its value, then its open line.
+#[test]
+fn the_gallerys_pane_has_its_open_line() {
+    // turned; the theme's landscape keeps its own pattern
+    for (w, h, pane) in [(1200.0, 1920.0, 640.0)] {
+        let mut a = lit("theme", "the gallery");
+        let ws: Vec<_> = words(&frame(&mut a, w, h)).into_iter().filter(|x| x.1 >= pane && x.2 > 90.0).collect();
+        let name = ws.iter().find(|x| x.0 == "the gallery").unwrap_or_else(|| panic!("{w}x{h}: the name {ws:?}"));
+        let open = ws.iter().find(|x| x.0 == "open").unwrap_or_else(|| panic!("{w}x{h}: the open line {ws:?}"));
+        assert!(open.2 > name.2, "{w}x{h}: under its name");
+    }
+}
