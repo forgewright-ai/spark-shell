@@ -523,7 +523,10 @@ pub(super) fn does(app: &App, p: usize, r: &model::Row) -> String {
     let named = r
         .tool
         .as_ref()
-        .or(r.step.as_ref().map(|s| &s.set))
+        .or(r
+            .step
+            .as_ref()
+            .and_then(|s| s.set.as_ref().or(s.values.get(s.at).and_then(|v| v.tool.as_ref()))))
         .or(r.switch.as_ref().map(|s| &s.turn_on))
         .map(|c| c.name.as_str());
     named

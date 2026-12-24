@@ -174,6 +174,9 @@ pub struct StepValue {
     pub shown: String,
     pub sent: String,
     pub specimen: Option<Specimen>,
+    /// The call that sets this value, where it has its own (the bar's place: bar_top, bar_off); its question is the
+    /// call's, as a row's tool's is. None: the step's own tool, with the value under its key.
+    pub tool: Option<Call>,
 }
 
 /// What a value looks like: a typeface by its family, or signs in the text's own face.
@@ -192,8 +195,8 @@ pub struct Step {
     pub values: Vec<StepValue>,
     /// The value in use.
     pub at: usize,
-    /// The tool that sets a value, and the argument the value goes under.
-    pub set: Call,
+    /// The tool that sets a value, and the argument the value goes under; none where each value has its own.
+    pub set: Option<Call>,
     pub key: String,
     /// What left and right do, in a word each: smaller and bigger, less and more. Shown, and decide nothing.
     pub words: (String, String),
@@ -203,21 +206,32 @@ pub struct Step {
     pub kind: StepKind,
 }
 
-/// What a step is, by the line's `kind` (#a4-size-step), never by the words it shows: a size draws its specimens, a
-/// list opens as a list, and an amount, or a kind no one knows, draws a gauge.
+/// What a step is, by the line's `kind` (#a4-size-step), never by the words it shows: a pick of words or names, a look
+/// drawn as its samples, or an amount, a gauge. The provider says it; picks() maps the shapes sent before B.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum StepKind {
     #[default]
     Amount,
+    Pick,
+    Look(Look),
+}
+
+/// What a look's samples are: a size as an A that large, a typeface in its own face, signs in the text's face.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Look {
     Size,
-    List,
+    Face,
+    Signs,
 }
 
 impl StepKind {
-    fn of(said: Option<&str>) -> StepKind {
-        match said {
-            Some("size") => StepKind::Size,
-            Some("list") => StepKind::List,
+    /// The wire's words: "pick", or "look" with "look" its kind; "list" and "size" as sent before B.
+    fn of(kind: Option<&str>, look: Option<&str>) -> StepKind {
+        match (kind, look) {
+            (Some("pick" | "list"), _) => StepKind::Pick,
+            (Some("size"), _) | (Some("look"), Some("size")) => StepKind::Look(Look::Size),
+            (Some("look"), Some("face")) => StepKind::Look(Look::Face),
+            (Some("look"), _) => StepKind::Look(Look::Signs),
             _ => StepKind::Amount,
         }
     }
@@ -241,8 +255,12 @@ impl Step {
 
     /// The call that sets the value at `i`.
     pub fn call_at(&self, i: usize) -> Option<Call> {
-        let sent = self.values.get(i)?.sent.clone();
-        let mut c = self.set.clone();
+        let v = self.values.get(i)?;
+        if let Some(tool) = &v.tool {
+            return Some(tool.clone());
+        }
+        let sent = v.sent.clone();
+        let mut c = self.set.clone().filter(|_| !self.key.is_empty())?;
         let number = sent.parse::<f64>().ok().filter(|_| self.number).and_then(|n| {
             if n.fract() == 0.0 && n.abs() < 1e15 {
                 Some(Value::from(n as i64))
@@ -295,19 +313,14 @@ impl Step {
         self.values.iter().map(|v| crate::scrub::cells(&v.shown)).max().unwrap_or(0).min(STEP_CELLS)
     }
 
-    /// An amount, drawn as the glyph family's gauge (v0.190): three values or more, of no list's kind nor a size's
-    /// (#a4-size-step: the kind the shell sends, never the words shown), that go to the tool as numbers or are numbers
-    /// mostly (a speed, a delay, a brightness, 0.5x to 3x).
+    /// An amount, drawn as the glyph family's gauge (v0.190).
     pub fn amount(&self) -> bool {
-        let listed = matches!(self.kind, StepKind::List | StepKind::Size);
-        let numbers = self.values.iter().filter(|v| v.shown.starts_with(|c: char| c.is_ascii_digit())).count();
-        !listed && self.values.len() >= 3 && (self.number || 2 * numbers > self.values.len())
+        self.kind == StepKind::Amount
     }
 
-    /// Names to choose among (v0.190): no amount, no size, nothing drawn as itself. Enter opens them as a list.
+    /// A pick of words or names (B): Left and Right change it in place, Enter opens them as a list.
     pub fn names(&self) -> bool {
-        let size = self.kind == StepKind::Size;
-        self.values.len() >= 2 && !size && !self.amount() && self.values.iter().all(|v| v.specimen.is_none())
+        self.kind == StepKind::Pick
     }
 }
 
@@ -389,33 +402,39 @@ fn step(v: Option<&Value>) -> Option<Step> {
                 shown: scrub(x.get("shown")?.as_str()?),
                 sent: x.get("sent")?.as_str()?.to_string(),
                 specimen: specimen(x),
+                tool: x.get("tool").and_then(call),
             })
         })
         .collect::<Option<_>>()?;
     let at = usize::try_from(v.get("at")?.as_u64()?).ok()?;
-    let key = v.get("key")?.as_str()?.to_string();
+    let set = v.get("set").and_then(call);
+    let key = v.get("key").and_then(Value::as_str).unwrap_or("").to_string();
+    // a step's own tool takes the value under its key; else every value has a tool of its own
+    let set_ok = match &set {
+        Some(_) => !key.is_empty() && key.bytes().all(|b| b.is_ascii_lowercase() || b == b'_'),
+        None => key.is_empty() && values.iter().all(|v| v.tool.is_some()),
+    };
     let ok = !values.is_empty()
         && values.len() <= 64
         && at < values.len()
         && values
             .iter()
             .all(|v| !v.shown.is_empty() && v.shown.len() <= 32 && !v.sent.is_empty() && v.sent.len() <= 32 && !v.sent.chars().any(char::is_control))
-        && !key.is_empty()
-        && key.bytes().all(|b| b.is_ascii_lowercase() || b == b'_');
+        && set_ok;
     if !ok {
         return None;
     }
     let mut st = Step {
         values,
         at,
-        set: call(v.get("set")?)?,
+        set,
         key,
         words: (word(0, "less"), word(1, "more")),
         number: v.get("number").and_then(Value::as_bool).unwrap_or(false),
-        kind: StepKind::of(v.get("kind").and_then(Value::as_str)),
+        kind: StepKind::of(v.get("kind").and_then(Value::as_str), v.get("look").and_then(Value::as_str)),
     };
-    // a step of words keeps each short; names are cut to fit the row (v0.192.3): both judged on the provider's English
-    if !(st.names() || st.values.iter().all(|v| v.shown.len() <= 12)) {
+    // an amount keeps its values short; a pick's names are cut on its row (v0.192.3): both judged on the provider's English
+    if st.kind == StepKind::Amount && numbered(&st) && st.values.iter().any(|v| v.shown.len() > 12) {
         return None;
     }
     // the words the person reads come after the checks, which hold the provider's English; the step's key is the
@@ -681,6 +700,110 @@ fn signal(v: &Value) -> Option<u8> {
     v.get("signal").and_then(Value::as_u64).filter(|n| *n <= 100).map(|n| n as u8)
 }
 
+/// A step sent as an amount that is one: three values or more that go to the tool as numbers or are numbers mostly (a
+/// speed, a delay, a brightness, 0.5x to 3x). Any other is a pick of its words.
+fn numbered(st: &Step) -> bool {
+    let numbers = st.values.iter().filter(|v| v.shown.starts_with(|c: char| c.is_ascii_digit())).count();
+    st.values.len() >= 3 && (st.number || 2 * numbers > st.values.len())
+}
+
+/// B's boundary (the drawing rule of 2026-12-23): every shape a provider sends for a pick becomes one row of one step,
+/// its values and the one in use, so no drawer sees the old shapes. A list of values drawn as what they are is a look
+/// of faces or signs; an amount of words, few or not numbers, is a pick (home's app spacing, a bar module); the
+/// bluetooth module's hidden or shown is a switch; and a group's run of check rows, one checked and each other a tool
+/// of its own, is one pick named by the group (sound's output, the bar's place), unless the run is the whole list: a
+/// list opened is the pick's list. The pick keeps its group, which names it: no heading stands over it.
+fn picks(rows: &mut Vec<Row>) {
+    for r in rows.iter_mut() {
+        let Some(st) = r.step.as_mut() else { continue };
+        if st.kind == StepKind::Pick && st.values.iter().any(|v| v.specimen.is_some()) {
+            let face = st.values.iter().any(|v| matches!(v.specimen, Some(Specimen::Face(_))));
+            st.kind = StepKind::Look(if face { Look::Face } else { Look::Signs });
+        }
+        if st.kind == StepKind::Amount && !numbered(st) {
+            st.kind = StepKind::Pick;
+            r.kind = Some(crate::row_kind::RowKind::Choice);
+        }
+        let bt = st
+            .set
+            .as_ref()
+            .is_some_and(|c| c.name == "bar_module" && c.arguments.get("name").and_then(Value::as_str) == Some("bt"));
+        if bt && st.values.len() == 2 && st.values[0].sent == "hidden" && st.values[1].sent == "shown" {
+            if let (Some(turn_off), Some(turn_on)) = (st.call_at(0), st.call_at(1)) {
+                r.switch = Some(Switch {
+                    on: st.at == 1,
+                    turn_on,
+                    turn_off,
+                });
+                r.step = None;
+                r.kind = Some(crate::row_kind::RowKind::Switch);
+            }
+        }
+    }
+    let value = |r: &Row| {
+        let plain = matches!(r.sign.as_str(), "" | "blank" | "-");
+        r.children.is_none()
+            && r.step.is_none()
+            && r.switch.is_none()
+            && r.pick.is_none()
+            && !r.muted
+            && !r.quiet
+            && r.more.is_empty()
+            && r.columns.is_empty()
+            && r.chip.is_empty()
+            && r.swatch.is_none()
+            && r.key.is_none()
+            && (r.sign == "check" || (plain && r.tool.is_some()))
+    };
+    let mut i = 0;
+    while i < rows.len() {
+        let Some(group) = rows[i].group.clone() else {
+            i += 1;
+            continue;
+        };
+        let end = (i..rows.len()).find(|k| rows[*k].group.as_ref() != Some(&group)).unwrap_or(rows.len());
+        let run = &rows[i..end];
+        let checked: Vec<usize> = (0..run.len()).filter(|k| run[*k].sign == "check").collect();
+        if checked.len() != 1 || !run.iter().all(value) || run.len() == rows.len() {
+            i = end;
+            continue;
+        }
+        let own = |r: &Row| OWN_WORDS.iter().any(|p| r.id.starts_with(p));
+        let values = run
+            .iter()
+            .map(|r| StepValue {
+                shown: if own(r) { r.text.clone() } else { spark_theme::lang::tr(&r.text) },
+                sent: r.id.clone(),
+                specimen: None,
+                tool: r.tool.clone(),
+            })
+            .collect();
+        let prefix = run[0].id.split(':').next().unwrap_or_default();
+        let pick = Row {
+            id: format!("{prefix}:pick:{group}"),
+            sign: "blank".to_string(),
+            text: group.clone(),
+            tool: None,
+            group: Some(group),
+            line: None,
+            state: None,
+            kind: Some(crate::row_kind::RowKind::Choice),
+            step: Some(Step {
+                values,
+                at: checked[0],
+                set: None,
+                key: String::new(),
+                words: ("back".to_string(), "next".to_string()),
+                number: false,
+                kind: StepKind::Pick,
+            }),
+            ..run[0].clone()
+        };
+        rows.splice(i..end, [pick]);
+        i += 1;
+    }
+}
+
 /// The rows resource's JSON text.
 pub fn rows(text: &str) -> Option<Rows> {
     let v: Value = serde_json::from_str(text).ok()?;
@@ -788,24 +911,8 @@ pub fn rows(text: &str) -> Option<Rows> {
             _ => 0,
         });
     }
+    picks(&mut rows);
     for r in rows.iter_mut() {
-        if let Some(st) = r.step.as_ref().filter(|st| {
-            st.set.name == "bar_module"
-                && st.set.arguments.get("name").and_then(Value::as_str) == Some("bt")
-                && st.values.len() == 2
-                && st.values[0].sent == "hidden"
-                && st.values[1].sent == "shown"
-        }) {
-            if let (Some(turn_off), Some(turn_on)) = (st.call_at(0), st.call_at(1)) {
-                r.switch = Some(Switch {
-                    on: st.at == 1,
-                    turn_on,
-                    turn_off,
-                });
-                r.step = None;
-                r.kind = Some(crate::row_kind::RowKind::Switch);
-            }
-        }
         said(r);
     }
     let short: Vec<String> = v
@@ -1033,13 +1140,13 @@ mod tests {
         let size = step(r#"["m\u00e1s peque\u00f1o","m\u00e1s grande"]"#, r#","kind":"size""#);
         assert_eq!(
             (size.kind, size.amount(), size.names()),
-            (StepKind::Size, false, false),
+            (StepKind::Look(Look::Size), false, false),
             "a size in Spanish draws its specimens"
         );
         let list = step(r#"["anterior","siguiente"]"#, r#","kind":"list""#);
         assert_eq!(
             (list.kind, list.amount(), list.names()),
-            (StepKind::List, false, true),
+            (StepKind::Pick, false, true),
             "a list in other words opens as one"
         );
         for kind in [r#","kind":"bigger""#, ""] {
