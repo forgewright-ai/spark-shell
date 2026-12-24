@@ -509,6 +509,12 @@ def round_in(palette, binary, evidence):
             words = next((line.split() for line in lines if line.startswith("keys ")), [])
             return int(words[2]) if len(words) == 4 else None
 
+        def keys_on():   # after `pad keys`: the pad has the keyboard, a pin alone on it or not; what its state file says of it
+            path = runtime / "spark-shell-winpad.state"
+            read = lambda: path.read_text().splitlines() if path.exists() else []
+            settle(lambda: "keyboard 1" in read())
+            return " | ".join(line for line in read() if line.startswith(("keyboard ", "keys ", "count "))) or "no state file"
+
         def release():   # the keyboard back from the pad, by the order spark-shell itself sends: the checks look at the pad at rest
             if pad_keys() is not None:
                 subprocess.run(["swaymsg", "-t", "send_tick", "spark-winpad.release.1"], env=env, capture_output=True)
@@ -1008,10 +1014,13 @@ def round_in(palette, binary, evidence):
         time.sleep(0.6)
         move(W // 2, 300)
         time.sleep(0.6)
+        # notes first now: the group of the two foots left stands where the older of them does, the second cell. Its
+        # badge is waited for, then the picture is taken: one picture after a fixed wait found none once (#466)
+        folded = lambda img, box: badge_at(img, box[0] + LEAD, box[1] + TOOL, (no_badge, plain[0], plain[1])) if box else set()
+        settle(lambda: (lambda now: len(folded(now, pad_box(now))) >= 20)(grab(0, 0, W, H)))
         img = capture("group-of-two")
         box = pad_box(img)
-        # notes first now: the group of the two foots left stands where the older of them does, the second cell
-        two_left = badge_at(img, box[0] + LEAD, box[1] + TOOL, (no_badge, plain[0], plain[1])) if box else set()
+        two_left = folded(img, box)
         ok(box and len(two_left) >= 20 and len(badge_at(img, box[0] + LEAD, box[1], (no_badge, plain[0], plain[1]))) < min(8, len(two_left) // 4),
            "the two foots left still fold, in the second cell, their badge there", (box, len(two_left)))
         if monaspace:
@@ -1020,7 +1029,7 @@ def round_in(palette, binary, evidence):
 
         # 14. Super+minus picks the newest cell, the group; Enter opens its list, Up and Enter bring the older foot back
         shell("desktop", "pad", "keys")
-        time.sleep(0.5)
+        keys_on()
         keys("Return")
         time.sleep(0.4)
         capture("list-keys")
@@ -1030,12 +1039,12 @@ def round_in(palette, binary, evidence):
         # two windows in a column: Super+minus picks the newest, Up the one above it, Enter brings it back
         time.sleep(0.6)
         shell("desktop", "pad", "keys")
-        time.sleep(0.5)
+        keys_on()
         keys("Up", "Return")
         wait_for(lambda: not on_pad(notes.pid), "Up then Enter brings the first cell back")
         ok(on_pad(g3.pid), "Up moves a row: Enter then brings the window above the newest back")
         shell("desktop", "pad", "keys")
-        time.sleep(0.5)
+        keys_on()
         keys("Return")
         wait_for(pad_empty, "the pad with no window", seconds=10)
         ok(True, "the last one back, the pad's surfaces go")
@@ -1218,9 +1227,9 @@ def round_in(palette, binary, evidence):
             wait_for(lambda: not pinned_windows(), "the started app gone")
             settle(lambda: pad_empty(), 5)
             shell("desktop", "pad", "keys")
-            time.sleep(0.5)
+            had = keys_on()   # Enter goes to who has the keyboard: a fixed half second lost it once (#466)
             keys("Return")
-            wait_for(lambda: pinned_windows(), "Enter on the pinned app with no window starts it", 20)
+            wait_for(lambda: pinned_windows(), "Enter on the pinned app with no window starts it (the pad before Enter: %s)" % had, 20)
             ok(True, "Enter on a pinned app with no window starts it")
             subprocess.run(["swaymsg", "[app_id=org.example.pinned] kill"], env=env, capture_output=True)
             wait_for(lambda: not pinned_windows(), "the started app gone again")
@@ -1252,7 +1261,7 @@ def round_in(palette, binary, evidence):
         settle(lambda: pad_pid() is not None, 5)
         time.sleep(1)
         shell("desktop", "pad", "keys")
-        time.sleep(0.5)
+        keys_on()
         keys("End", "p")
         settle(lambda: "org.example.rc" not in pins_said().split(), 8)
         ok("org.example.rc" not in pins_said().split() and "org.example.pinned" in pins_said().split(),
