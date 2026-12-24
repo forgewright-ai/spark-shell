@@ -570,3 +570,17 @@ fn the_theme_value_is_the_first_sample_or_stop() {
     picture(&a, 600.0, 834.0, "theme-value-transparency");
     assert!(words(&s).iter().any(|w| w.0 == "the theme's" && w.1 > 248.0), "the value text beside the gauge");
 }
+
+/// The value in use in full screen's column stands clear of its check, as a list's names do (the bar's picture drew
+/// the check against "top").
+#[test]
+fn the_check_in_the_actions_column_stands_clear_of_its_value() {
+    for (w, h) in [(1920.0, 1080.0), (1200.0, 1920.0)] {
+        let s = frame(&mut lit("bar", "place"), w, h);
+        let ws = words(&s);
+        let check = ws.iter().find(|w| w.0 == "\u{2713}").expect("the check");
+        let top = ws.iter().find(|w| w.0 == "top" && w.2 == check.2).expect("top beside the check");
+        let ends = check.1 + M.cw;
+        assert!(top.1 - ends >= 8.0, "{w}x{h}: the check ends at {ends}, top starts at {}", top.1);
+    }
+}

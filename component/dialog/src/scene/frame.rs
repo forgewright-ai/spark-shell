@@ -17,6 +17,8 @@ const ACTS: f64 = 440.0;
 
 /// The rows of a page and of its actions: no click of their own, a key in the smaller text with no box.
 pub(super) const STILL: Shape = Shape::DETAILS.still();
+/// A column of actions with a check: the check's margin of 16, then 8 of air before the words.
+const CHECKED_PAD: f64 = 24.0;
 
 /// Where the three areas stand.
 #[derive(Clone, Copy)]
@@ -246,19 +248,22 @@ pub(super) fn acts(app: &App, pen: &mut Pen, f: &Frame, acts: Vec<Act>, key: &st
         top: f.acts.top + m.px(4.0),
         ..f.acts
     };
+    // a column with a check: its words clear of the check's margin, as a list's names stand (the check touched "top"
+    // in the bar's full screen)
+    let shape = if checks { Shape { pad: CHECKED_PAD, ..STILL } } else { STILL };
     let off = list(
         pen,
         &rows,
         ListSpec {
             area,
             lit: None,
-            shape: STILL,
+            shape,
             scroll: 0,
             key: format!("{key}\u{1f}acts"),
         },
     );
     // a row the list did not draw takes no click
-    let shown = super::layout::drawn(&m, &rows, area, STILL, off);
+    let shown = super::layout::drawn(&m, &rows, area, shape, off);
     let mut y = area.top - off;
     for ((r, t), shown) in rows.iter().zip(targets).zip(shown) {
         let (top, h) = (y, r.h);
