@@ -9540,6 +9540,7 @@ msgstr "desconectar"
 msgid "dismiss"
 msgstr "descartar"
 
+msgctxt "hint"
 msgid "empty"
 msgstr "vaciar"
 
@@ -12287,7 +12288,6 @@ msgctxt "hint"
 msgid "put back"
 msgstr "reponer"
 
-msgctxt "list"
 msgid "empty"
 msgstr "vacío"
 

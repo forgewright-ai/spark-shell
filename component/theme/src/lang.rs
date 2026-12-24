@@ -4,7 +4,7 @@
 //! The language comes from SPARK_UI_LANG (what spark-shell chose and exported), then SPARK_LANG, then the first of
 //! LC_ALL, LC_MESSAGES, LANGUAGE and LANG. The catalog is found in SPARK_LANG_DIR. No system locale needs to exist
 //! and no gettext tool is used: the reader takes the subset spark-shell writes (msgid, msgid_plural, msgstr,
-//! msgstr[N], continued quoted lines, the escapes \\ \" \n \t).
+//! msgstr[N], msgctxt (the key CONTEXT|MESSAGE, which [`trc`] asks), continued quoted lines, the escapes \\ \" \n \t).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -45,12 +45,17 @@ impl Catalog {
     pub fn parse(text: &str) -> Catalog {
         let mut cat = Catalog::default();
         let (mut id, mut started, mut plural) = (String::new(), false, false);
+        let mut ctx: Option<String> = None; // a msgctxt: the key is CONTEXT|MESSAGE, as trc asks
         let mut strs: Vec<String> = Vec::new();
         let mut cur = ' '; // i: msgid, s: msgstr
         let mut idx = 0usize;
-        let flush = |cat: &mut Catalog, id: &mut String, started: &mut bool, plural: &mut bool, strs: &mut Vec<String>| {
+        let flush = |cat: &mut Catalog, ctx: &mut Option<String>, id: &mut String, started: &mut bool, plural: &mut bool, strs: &mut Vec<String>| {
+            let header = id.is_empty() && ctx.is_none();
+            if let Some(c) = ctx.take().filter(|_| *started) {
+                *id = format!("{c}|{id}");
+            }
             if *started {
-                if id.is_empty() {
+                if header {
                     if let Some(h) = strs.first() {
                         for l in h.lines() {
                             if let Some(r) = l.strip_prefix("Plural-Forms:") {
@@ -75,12 +80,18 @@ impl Catalog {
                 continue;
             }
             if l.trim().is_empty() {
-                flush(&mut cat, &mut id, &mut started, &mut plural, &mut strs);
+                flush(&mut cat, &mut ctx, &mut id, &mut started, &mut plural, &mut strs);
             } else if l.starts_with("msgid_plural ") {
                 plural = true;
                 cur = 'p';
+            } else if let Some(r) = l.strip_prefix("msgctxt ") {
+                flush(&mut cat, &mut ctx, &mut id, &mut started, &mut plural, &mut strs);
+                ctx = Some(unquote(r));
+                cur = 'c';
             } else if let Some(r) = l.strip_prefix("msgid ") {
-                flush(&mut cat, &mut id, &mut started, &mut plural, &mut strs);
+                if ctx.is_none() {
+                    flush(&mut cat, &mut ctx, &mut id, &mut started, &mut plural, &mut strs);
+                }
                 started = true;
                 cur = 'i';
                 id = unquote(r);
@@ -100,6 +111,11 @@ impl Catalog {
             } else if l.starts_with('"') {
                 let v = unquote(l);
                 match cur {
+                    'c' => {
+                        if let Some(c) = ctx.as_mut() {
+                            c.push_str(&v);
+                        }
+                    }
                     'i' => id.push_str(&v),
                     's' => {
                         if let Some(s) = strs.get_mut(idx) {
@@ -110,7 +126,7 @@ impl Catalog {
                 }
             }
         }
-        flush(&mut cat, &mut id, &mut started, &mut plural, &mut strs);
+        flush(&mut cat, &mut ctx, &mut id, &mut started, &mut plural, &mut strs);
         cat
     }
 
@@ -391,6 +407,14 @@ mod tests {
         assert_eq!(fill("%s and %s", &["one"]), "one and %s");
         assert_eq!(fill("no placeholder", &["x"]), "no placeholder");
         assert_eq!(fill_named("%Y %d%%", &[('Y', "2026")]), "2026 %d%%");
+    }
+
+    #[test]
+    fn a_context_keys_its_message() {
+        let c = Catalog::parse("msgid \"empty\"\nmsgstr \"vac\u{ed}o\"\n\nmsgctxt \"hint\"\nmsgid \"empty\"\nmsgstr \"vaciar\"\n\nmsgid \"x\"\nmsgstr \"y\"\n");
+        assert_eq!(c.get("empty"), Some("vac\u{ed}o"));
+        assert_eq!(c.get("hint|empty"), Some("vaciar"));
+        assert_eq!(c.get("x"), Some("y"));
     }
 
     #[test]

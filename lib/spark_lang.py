@@ -3,7 +3,7 @@
 The language is SPARK_UI_LANG (what spark-shell chose and exported), then SPARK_LANG, then the first of LC_ALL,
 LC_MESSAGES, LANGUAGE and LANG that names one. The catalog is found in SPARK_LANG_DIR, else lang/ beside this
 folder. No gettext and no system locale: the reader takes the subset spark-shell writes (msgid, msgid_plural,
-msgstr, msgstr[N], continued quoted lines, the escapes \\ \" \\n \\t).
+msgstr, msgstr[N], msgctxt (the key CONTEXT|MESSAGE), continued quoted lines, the escapes \\ \" \\n \\t).
 
     from spark_lang import tr, trn
     raise Refused(tr("the selected volume changed or disappeared; refresh the devices"))
@@ -27,19 +27,21 @@ def _unquote(text):
 def parse(text):
     """The .po text as ({msgid: [forms]}, plural rule words)."""
     forms, rule = {}, ""
-    entry = {"id": "", "strs": [], "started": False, "plural": False}
+    entry = {"id": "", "ctx": None, "strs": [], "started": False, "plural": False}
     cur, idx = "", 0
 
     def flush():
         nonlocal rule
+        if entry["started"] and entry["ctx"] is not None:
+            entry["id"] = entry["ctx"] + "|" + entry["id"]   # a context: the key is CONTEXT|MESSAGE, as trc asks
         if entry["started"]:
-            if entry["id"] == "":
+            if entry["id"] == "" and entry["ctx"] is None:
                 for line in (entry["strs"][0] if entry["strs"] else "").splitlines():
                     if line.startswith("Plural-Forms:") and "plural=" in line:
                         rule = line.split("plural=", 1)[1].split(";")[0].strip()
             elif entry["strs"] and all(entry["strs"]) and (entry["plural"] or len(entry["strs"]) == 1):
                 forms[entry["id"]] = list(entry["strs"])
-        entry.update({"id": "", "strs": [], "started": False, "plural": False})
+        entry.update({"id": "", "ctx": None, "strs": [], "started": False, "plural": False})
 
     for raw in text.splitlines():
         line = raw.rstrip()
@@ -49,8 +51,12 @@ def parse(text):
             flush()
         elif line.startswith("msgid_plural "):
             entry["plural"], cur = True, "p"
-        elif line.startswith("msgid "):
+        elif line.startswith("msgctxt "):
             flush()
+            entry["ctx"], cur = _unquote(line[8:]), "c"
+        elif line.startswith("msgid "):
+            if entry["ctx"] is None:
+                flush()
             entry["started"], cur, entry["id"] = True, "i", _unquote(line[6:])
         elif line.startswith("msgstr["):
             close = line.index("] ")
@@ -61,7 +67,9 @@ def parse(text):
         elif line.startswith("msgstr "):
             idx, entry["strs"], cur = 0, [_unquote(line[7:])], "s"
         elif line.startswith('"'):
-            if cur == "i":
+            if cur == "c":
+                entry["ctx"] += _unquote(line)
+            elif cur == "i":
                 entry["id"] += _unquote(line)
             elif cur == "s" and idx < len(entry["strs"]):
                 entry["strs"][idx] += _unquote(line)

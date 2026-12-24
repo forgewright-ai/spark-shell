@@ -193,12 +193,13 @@ def check_po(code):
             else:
                 msgid += spark_lang._unquote(line)
             continue
-        if msgid is not None:   # the msgid ends here: key it once
-            if (ctxt, msgid) in seen and msgid != "":
+        if msgid is not None:   # the msgid ends here: key it once, as the readers key it (CONTEXT|MESSAGE)
+            key = ctxt + "|" + msgid if ctxt else msgid
+            if key in seen and msgid != "":
                 twice += 1
-                fail("%s: msgid %r appears twice%s (lines %d and %d)"
-                     % (path, msgid, " under msgctxt %r" % ctxt if ctxt else "", seen[(ctxt, msgid)], start))
-            seen.setdefault((ctxt, msgid), start)
+                fail("%s: msgid %r appears twice%s (lines %d and %d): one reader would take the first, another the last"
+                     % (path, msgid, " under msgctxt %r" % ctxt if ctxt else "", seen[key], start))
+            seen.setdefault(key, start)
             ctxt, msgid = "", None
         part = None
         if line.startswith("msgctxt "):

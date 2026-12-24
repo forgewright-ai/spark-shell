@@ -4744,7 +4744,7 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         rows.push(Row {
             h: m.row(),
             pick: None,
-            k: K::Words(spark_theme::lang::trc("list", "empty"), Size::Main, true, false),
+            k: K::Words(spark_theme::lang::tr("empty"), Size::Main, true, false),
         });
     }
     list(
