@@ -373,7 +373,7 @@ arrange_words() { _words=''; _awr=$1; while [ -n "$_awr" ]; do _aw1=${_awr%%,*};
 # comma between, and a word that is neither is refused with nothing written. The order is read as BAR_ORDER is: a
 # module it leaves out stands at its shipped place
 arrange_restore() {   # arrange_restore ORDER/HIDDEN/PINNED/GAUGED -> the receipt
-    _resay='an arrangement is an order, the hidden, the numbers and the gauges'
+    _resay=$(tl 'an arrangement is an order, the hidden, the numbers and the gauges')
     case $1 in *[!a-z,/-]*|*/*/*/*/*) echo "$_resay"; return 1 ;; */*/*/*) ;; *) echo "$_resay"; return 1 ;; esac
     _rey=$(sparkbar_no_pins move); [ -z "$_rey" ] || { echo "$_rey"; return 1; }
     _reo=${1%%/*}; _rer=${1#*/}; _reh=${_rer%%/*}; _rer=${_rer#*/}; _rep=${_rer%%/*}; _reg=${_rer#*/}

@@ -2017,15 +2017,6 @@ msgstr "no se pudo abrir una terminal"
 msgid "passwd asks your password, then the new one, in its terminal"
 msgstr "passwd pide tu contraseña y luego la nueva, en su terminal"
 
-msgid "the bar shows no gauge now"
-msgstr "la barra ya no muestra indicadores"
-
-msgid "the bar's order is the shipped one again"
-msgstr "el orden de la barra vuelve al de fábrica"
-
-msgid "a module is hidden, shown, pinned or gauge"
-msgstr "un módulo se oculta, se muestra, se fija o es un indicador"
-
 msgid "the bar is as it was"
 msgstr "la barra está como estaba"
 
@@ -2084,13 +2075,10 @@ msgid "spark-shell bar status: jq is not installed, so the bar takes no clicks (
 msgstr "barra de estado de spark-shell: jq no está instalado, así que la barra no recibe clics (spark-shell on)"
 
 msgid "bar size takes auto, a size from 6 to 40, bigger or smaller"
-msgstr "el tamaño de la barra admite auto, un tamaño de 6 a 40, mayor o menor"
+msgstr "bar size admite auto, un tamaño de 6 a 40, bigger o smaller"
 
 msgid "bar workspaces takes a count from 1 to 10"
-msgstr "los espacios de trabajo de la barra admiten una cantidad de 1 a 10"
-
-msgid "tray: the apps' icons show at the bar's end (spark-shell bar tray off hides them)"
-msgstr "bandeja: los iconos de las aplicaciones se muestran al final de la barra (spark-shell bar tray off los oculta)"
+msgstr "bar workspaces admite una cantidad de 1 a 10"
 
 msgid "no lock here: neither spark-shell on desktop nor swaylock (spark-shell on desktop)"
 msgstr "no hay bloqueo de pantalla: ni spark-shell on desktop ni swaylock (spark-shell on desktop)"
@@ -3379,26 +3367,14 @@ msgstr "ningún espacio de trabajo tiene el foco"
 msgid "the tap was for a window that no longer has the keyboard: nothing moved"
 msgstr "el toque era para una ventana que ya no tiene el teclado: nada se movió"
 
-msgid "the pad did not answer"
-msgstr "el pad no respondió"
-
-msgid "the pad keeps the keyboard: Enter brings the picked window back, Esc leaves"
-msgstr "el pad conserva el teclado: Enter trae de vuelta la ventana elegida, Esc sale"
-
 msgid "on the bar, after the workspaces"
 msgstr "en la barra, tras los espacios de trabajo"
 
 msgid "where you left it"
 msgstr "donde la dejaste"
 
-msgid "its band says pad and how many wait"
-msgstr "su banda dice pad y cuántas esperan"
-
 msgid "a slot a window, its icon, its app and its title"
 msgstr "un espacio con una ventana, su icono, su aplicación y su título"
-
-msgid "not on macOS, which has its own Dock"
-msgstr "no en macOS, que tiene su propio Dock"
 
 msgid "pad place: bar, or top, bottom, left or right and center, start, end or pixels along that edge, or free X Y"
 msgstr "pad place: bar, o top, bottom, left o right y center, start, end o píxeles a lo largo de ese borde, o free X Y"
@@ -3412,20 +3388,8 @@ msgstr "pad place: el ancho en un lado son píxeles, de 36 a 9999"
 msgid "pad place: the height is pixels, 0 to 9999 (0: as many rows as needed)"
 msgstr "pad place: el alto son píxeles, de 0 a 9999 (0: tantas filas como haga falta)"
 
-msgid "pad band takes on or off"
-msgstr "pad band admite on u off"
-
 msgid "pad view takes icons or titles"
 msgstr "pad view admite icons o titles"
-
-msgid "the pad is the desktop's: run it inside it"
-msgstr "el pad es del escritorio: ejecútalo dentro de él"
-
-msgid "no window is on the pad"
-msgstr "no hay ninguna ventana en el pad"
-
-msgid "the pad has the keys: Enter brings the window back, Esc leaves"
-msgstr "el pad tiene las teclas: Enter trae de vuelta la ventana, Esc sale"
 
 # --- the system page and its lines (step 3)
 msgid "an rc file is not spark-shell's"
@@ -6961,13 +6925,7 @@ msgid "brightness"
 msgstr "brillo"
 
 msgid "kb"
-msgstr "tec"
-
-msgid "due"
-msgstr "aviso"
-
-msgid "pad"
-msgstr "pad"
+msgstr "tecl"
 
 msgid "cpu"
 msgstr "cpu"
@@ -7071,21 +7029,6 @@ msgstr "no se pudo cambiar la salida"
 msgid "microphone could not be changed"
 msgstr "no se pudo cambiar el micrófono"
 
-msgid "the pad on the bar, %s windows"
-msgid_plural "the pad on the bar, %s windows"
-msgstr[0] "el pad en la barra, %s ventana"
-msgstr[1] "el pad en la barra, %s ventanas"
-
-msgid "pad hidden, %s windows"
-msgid_plural "pad hidden, %s windows"
-msgstr[0] "pad oculto, %s ventana"
-msgstr[1] "pad oculto, %s ventanas"
-
-msgid "pad, %s windows"
-msgid_plural "pad, %s windows"
-msgstr[0] "pad, %s ventana"
-msgstr[1] "pad, %s ventanas"
-
 # --- the walk's findings
 msgid "the trash"
 msgstr "la papelera"
@@ -7095,9 +7038,6 @@ msgstr "vacía"
 
 msgid "%s is not something bar does"
 msgstr "%s no es algo que haga bar"
-
-msgid "%s opens the dialog"
-msgstr "%s abre el diálogo"
 
 msgid "asked %s to open; no new window came"
 msgstr "se pidió abrir %s; no apareció ninguna ventana nueva"
@@ -7131,9 +7071,6 @@ msgstr "abrir la configuración de %s"
 
 msgid "opened %s"
 msgstr "se abrió %s"
-
-msgid "shown %s"
-msgstr "visible %s"
 
 msgid "%d:%02d left"
 msgstr "quedan %d:%02d"
@@ -7281,9 +7218,6 @@ msgstr "texto más grande"
 
 msgid "text smaller"
 msgstr "texto más pequeño"
-
-msgid "text labels %s"
-msgstr "etiquetas de texto %s"
 
 msgid "that receipt's interface is not a %s interface here"
 msgstr "la interfaz de ese recibo no es una interfaz %s aquí"
@@ -8158,29 +8092,8 @@ msgstr "en el borde %s, arriba"
 msgid "at the %s edge, in the middle"
 msgstr "en el borde %s, en el centro"
 
-msgid "no band, its grip and its icons alone"
-msgstr "sin banda, solo su asa y sus iconos"
-
 msgid "one icon a window, its title beside it on hover"
 msgstr "un icono por ventana, su título al lado al pasar el puntero"
-
-msgid "pad band %s %s %s%s"
-msgstr "pad band %s %s %s%s"
-
-msgid "the pad has %s %s: %s"
-msgstr "el pad tiene %s %s: %s"
-
-msgid "the pad is %s"
-msgstr "el pad está %s"
-
-msgid "the pad picks the window %s of it"
-msgstr "el pad elige la ventana %s de él"
-
-msgid "the pad sits %s"
-msgstr "el pad está %s"
-
-msgid "the pad's band is %s already"
-msgstr "la banda del pad ya está %s"
 
 msgid "type yes to %s: "
 msgstr "escribe sí para %s: "
@@ -8608,9 +8521,6 @@ msgstr "el tamaño de la barra %s se mantiene (de 6 a 40)"
 msgid "bar size auto, %s now %s it follows the screen"
 msgstr "bar size auto, ahora %s %s sigue a la pantalla"
 
-msgid "bar size auto, %s now %s the text size, larger on a screen of many pixels"
-msgstr "bar size auto, ahora %s %s el tamaño del texto, mayor en una pantalla de muchos píxeles"
-
 msgid "bar workspaces %s %s the workspaces that always have a place on the bar"
 msgstr "bar workspaces %s %s los espacios de trabajo que siempre tienen un lugar en la barra"
 
@@ -8619,9 +8529,6 @@ msgstr "tray off %s las apps siguen en ejecución; sus iconos no aparecen en la 
 
 msgid "tray on %s the apps' icons show at the bar's end"
 msgstr "tray on %s los iconos de las apps aparecen al final de la barra"
-
-msgid "tray: off, the bar wears its own glyphs alone (spark-shell bar tray on shows the apps' icons)"
-msgstr "tray: off, la barra muestra solo sus propios signos (spark-shell bar tray on muestra los iconos de las apps)"
 
 msgid "%s %s, back in %s seconds unless kept"
 msgstr "%s %s, vuelve en %s segundos si no se conserva"
@@ -8644,26 +8551,11 @@ msgstr "no se está probando nada en %s: se conservó o volvió atrás"
 msgid "the resolution %s has now is not known, so none is tried"
 msgstr "no se conoce la resolución que tiene %s ahora, así que no se prueba ninguna"
 
-msgid "%s has no level to pin: a pin is for %s"
-msgstr "%s no tiene nivel que fijar: una fijación es para %s"
-
 msgid "%s is no module of the bar"
 msgstr "%s no es un módulo de la barra"
 
 msgid "%s moved %s in %s"
 msgstr "%s se movió %s en %s"
-
-msgid "%s pinned with gauge"
-msgstr "%s fijado con medidor"
-
-msgid "the bar shows a gauge and a number for %s"
-msgstr "la barra muestra un medidor y un número para %s"
-
-msgid "the bar shows a gauge and a number for %s, and a number for %s"
-msgstr "la barra muestra un medidor y un número para %s, y un número para %s"
-
-msgid "the bar shows a number for %s"
-msgstr "la barra muestra un número para %s"
 
 msgid "%s %s pick an option, or say what you would like %s %s closes"
 msgstr "%s %s elige una opción, o di lo que quieres %s %s cierra"
@@ -8700,9 +8592,6 @@ msgstr "%s no es algo que haga notifications"
 
 msgid "%s shows the notifications here, not spark-shell"
 msgstr "%s muestra las notificaciones aquí, no spark-shell"
-
-msgid "%s spark-bar: sway's bar draws the bar here, and it shows every module (spark-shell on desktop)"
-msgstr "%s spark-bar: la barra de sway dibuja la barra aquí y muestra todos los módulos (spark-shell on desktop)"
 
 msgid "%s to do"
 msgstr "%s por hacer"
@@ -9737,17 +9626,8 @@ msgstr "oculto"
 msgid "to|shown"
 msgstr "visible"
 
-msgid "to|pinned"
-msgstr "fijo"
-
 msgid "to|gauge"
 msgstr "medidor"
-
-msgid "windows on the pad"
-msgstr "ventanas en el pad"
-
-msgid "the windows that wait on the pad"
-msgstr "las ventanas que esperan en el pad"
 
 msgid "reminder due"
 msgstr "recordatorio pendiente"
@@ -9767,20 +9647,8 @@ msgstr "red cableada"
 msgid "the wired network"
 msgstr "la red cableada"
 
-msgid "wi-fi; pinned, its signal as a number, with a gauge or none"
-msgstr "wi-fi; fijo, su señal como número, con medidor o sin él"
-
 msgid "volume"
 msgstr "volumen"
-
-msgid "the sound, its sign mutes; pinned, a number sets the level, with a gauge or none"
-msgstr "el sonido, su icono lo silencia; fijo, un número ajusta el nivel, con medidor o sin él"
-
-msgid "the microphone, a red dot while something records; pinned, its level"
-msgstr "el micrófono, un punto rojo mientras algo graba; fijo, su nivel"
-
-msgid "the brightness of the screen the bar is on; pinned, a number sets it, with a gauge or none"
-msgstr "el brillo de la pantalla donde está la barra; fijo, un número lo ajusta, con medidor o sin él"
 
 msgid "the keyboard layout in use"
 msgstr "la distribución de teclado en uso"
@@ -9788,20 +9656,8 @@ msgstr "la distribución de teclado en uso"
 msgid "the battery"
 msgstr "la batería"
 
-msgid "how busy the processor is since the last line; pinned, its number, with a gauge or none"
-msgstr "qué tan ocupado está el procesador desde la última línea; fijo, su número, con medidor o sin él"
-
-msgid "the memory in use; pinned, its number, with a gauge or none"
-msgstr "la memoria en uso; fijo, su número, con medidor o sin él"
-
 msgid "temperature"
 msgstr "temperatura"
-
-msgid "the temperature of the processor; pinned, its number in degrees, with a gauge or none"
-msgstr "la temperatura del procesador; fijo, su número en grados, con medidor o sin él"
-
-msgid "how full the disk that holds your home folder is; pinned, its number, with a gauge or none"
-msgstr "qué tan lleno está el disco que contiene tu carpeta personal; fijo, su número, con medidor o sin él"
 
 msgid "the time"
 msgstr "la hora"
@@ -9814,9 +9670,6 @@ msgstr "ahora"
 
 msgid "vitals"
 msgstr "rendimiento"
-
-msgid "keyboard, battery, time and notifications"
-msgstr "teclado, batería, hora y notificaciones"
 
 msgid "workspace %s"
 msgstr "espacio de trabajo %s"
@@ -10166,17 +10019,8 @@ msgstr "buscar por significado, adjuntar, modelo y hablar necesitan spark, que n
 msgid "spark-shell %s is spark-shell %s now; the old words go in a later update"
 msgstr "spark-shell %s ahora es spark-shell %s; las palabras antiguas se quitan en una actualización posterior"
 
-msgid "the pad as it was"
-msgstr "el pad como estaba"
-
-msgid "pad band %s"
-msgstr "banda del pad %s"
-
 msgid "%s: %s takes on or off"
 msgstr "%s: %s admite on u off"
-
-msgid "home: icons takes on or off"
-msgstr "home: icons admite on u off"
 
 msgid "home: spacing takes none, groups or rows"
 msgstr "home: spacing admite none, groups o rows"
@@ -10207,9 +10051,6 @@ msgstr "alto"
 
 msgid "width at a side"
 msgstr "ancho lateral"
-
-msgid "band"
-msgstr "banda"
 
 msgid "as needed"
 msgstr "automático"
@@ -10610,21 +10451,6 @@ msgstr "pasa a otra ventana: no se escribe nada más"
 msgid "pad %s: an app id is letters, digits, dots, _, + and -, 1 to 255, not starting with - or ."
 msgstr "pad %s: un id de app son letras, dígitos, puntos, _, + y -, de 1 a 255, sin empezar por - ni ."
 
-msgid "%s is pinned to the pad already"
-msgstr "%s ya está fijada en el pad"
-
-msgid "the pad holds %s pins at most"
-msgstr "el pad admite %s fijadas como mucho"
-
-msgid "%s is not pinned to the pad"
-msgstr "%s no está fijada en el pad"
-
-msgid "%s pinned to the pad"
-msgstr "%s fijada en el pad"
-
-msgid "%s unpinned from the pad"
-msgstr "%s quitada del pad"
-
 msgid "pad %s takes one app id"
 msgstr "pad %s toma un id de app"
 
@@ -10809,26 +10635,17 @@ msgstr "mover hacia el final"
 msgid "its settings"
 msgstr "su configuración"
 
-msgid "%s has no settings of its own"
-msgstr "%s no tiene configuración propia"
-
 msgid "the settings of %s, opened"
 msgstr "configuración de %s, abierta"
 
 msgid "open the lit module's own settings"
 msgstr "abrir la configuración propia del módulo marcado"
 
-msgid "labels takes on, off or theme"
-msgstr "labels admite on, off o theme"
-
 msgid "spacing takes none, groups, rows or theme"
 msgstr "spacing admite none, groups, rows o theme"
 
 msgid "animation takes none, %s, next, back or theme"
 msgstr "animation toma none, %s, next, back o theme"
-
-msgid "%s: %s takes on, off or theme"
-msgstr "%s: %s admite on, off o theme"
 
 msgid "%s follows the theme already"
 msgstr "%s ya sigue el tema"
@@ -10911,61 +10728,38 @@ msgstr "Enter lo copia"
 msgid "names"
 msgstr "nombres"
 
-
 msgid "show takes icons, names or theme"
 msgstr "show admite icons, names o theme"
-
 
 msgid "the bar shows %s already"
 msgstr "la barra ya muestra %s"
 
-
 msgid "the bar shows %s"
 msgstr "la barra muestra %s"
-
 
 msgid "home shows %s already"
 msgstr "home ya muestra %s"
 
-
 msgid "home shows %s"
 msgstr "home muestra %s"
-
 
 msgid "bar show"
 msgstr "mostrar en la barra"
 
-
 msgid "home show"
 msgstr "mostrar en home"
-
 
 msgid "pad show"
 msgstr "mostrar en el pad"
 
-
-msgid "the pad shows %s"
-msgstr "el pad muestra %s"
-
-
 msgid "bar: pad show takes icons, names or theme"
 msgstr "bar: pad show admite icons, names o theme"
-
 
 msgid "%s: show takes icons, names or theme"
 msgstr "%s: show admite icons, names o theme"
 
-
 msgid "pad show takes icons, names or theme"
 msgstr "pad show admite icons, names o theme"
-
-
-msgid "the pad shows %s already"
-msgstr "el pad ya muestra %s"
-
-
-msgid "the pad shows %s %s %s%s"
-msgstr "el pad muestra %s %s %s%s"
 
 msgid "the theme gives %s"
 msgstr "el tema da %s"
@@ -11118,34 +10912,26 @@ msgstr "%s no pudo instalar: %s. %s pone este sistema al día con su repositorio
 msgid "edit"
 msgstr "editar"
 
-
 msgid "move %s to"
 msgstr "mover %s a"
-
 
 msgid "no color"
 msgstr "sin color"
 
-
 msgid "red"
 msgstr "rojo"
-
 
 msgid "green"
 msgstr "verde"
 
-
 msgid "yellow"
 msgstr "amarillo"
-
 
 msgid "blue"
 msgstr "azul"
 
-
 msgid "magenta"
 msgstr "magenta"
-
 
 msgid "cyan"
 msgstr "cian"
@@ -11276,57 +11062,6 @@ msgstr "no en macOS, que retiene su propia pantalla"
 
 msgid "hold takes start or stop, or nothing to say who holds the screen"
 msgstr "hold admite start o stop, o nada para decir quién retiene la pantalla"
-msgid "%s takes a module's name: %s"
-msgstr "%s toma el nombre de un módulo: %s"
-
-msgid "the workspaces stay on the bar (spark-shell bar off --desktop hides the bar)"
-msgstr "los espacios de trabajo se quedan en la barra (spark-shell bar off --desktop oculta la barra)"
-
-msgid "%s is hidden (spark-shell bar show %s)"
-msgstr "%s está oculto (spark-shell bar show %s)"
-
-msgid "%s is not pinned: it has no gauge to take off"
-msgstr "%s no está fijado: no tiene indicador que quitar"
-
-msgid "%s pinned already"
-msgstr "%s ya está fijado"
-
-msgid "%s not pinned"
-msgstr "%s no está fijado"
-
-msgid "%s hidden already"
-msgstr "%s ya está oculto"
-
-msgid "%s not hidden"
-msgstr "%s no está oculto"
-
-msgid "%s has its gauge already"
-msgstr "%s ya tiene su indicador"
-
-msgid "%s has no gauge already"
-msgstr "%s ya no tiene indicador"
-
-msgid "pinned %s"
-msgstr "%s fijado"
-
-msgid "unpinned %s"
-msgstr "%s sin fijar"
-
-msgid "gauge on %s"
-msgstr "indicador en %s"
-
-msgid "gauge off %s"
-msgstr "sin indicador en %s"
-
-msgid "the shortcut is off the bar, not the device"
-msgstr "el atajo sale de la barra, no el dispositivo"
-
-msgid "hidden %s"
-msgstr "%s oculto"
-
-msgid "the bar's order is the shipped one already"
-msgstr "la barra ya tiene el orden de fábrica"
-
 msgid "spark-shell bar move NAME first, last, left, right, before NAME or after NAME; a NAME is a module (%s) or a group (%s)"
 msgstr "spark-shell bar move NOMBRE first, last, left, right, before NOMBRE o after NOMBRE; un NOMBRE es un módulo (%s) o un grupo (%s)"
 
@@ -11338,12 +11073,6 @@ msgstr "%s se queda al final de la barra"
 
 msgid "%s cannot stand %s itself"
 msgstr "%s no puede quedar %s de sí mismo"
-
-msgid "%s moves inside its group, %s (%s); the group moves as one: spark-shell bar move %s %s GROUP"
-msgstr "%s se mueve dentro de su grupo, %s (%s); el grupo se mueve entero: spark-shell bar move %s %s GRUPO"
-
-msgid "%s is at the status's end already"
-msgstr "%s ya está al final del estado"
 
 msgid "%s stands there already"
 msgstr "%s ya está ahí"
@@ -11371,10 +11100,8 @@ msgstr "Batería al %s por ciento: conecta el cargador o guarda tu trabajo"
 msgid "starting %s"
 msgstr "iniciando %s"
 
-
 msgid "%s is still starting"
 msgstr "%s sigue iniciándose"
-
 
 msgid "%s is starting; a card shows until its window opens"
 msgstr "%s se está iniciando; un aviso se muestra hasta que abra su ventana"
@@ -12467,18 +12194,6 @@ msgstr[0] "hace %s día"
 msgstr[1] "hace %s días"
 
 # --- a row's sentence (#a6-home-redesign, lines 131 and 157)
-msgid "how large the words and signs on the bar are; auto follows the text."
-msgstr "qué tan grandes son las palabras y los signos de la barra; auto sigue al texto."
-
-msgid "how many workspaces the bar shows a number for."
-msgstr "cuántos espacios de trabajo muestran un número en la barra."
-
-msgid "the places on the bar as icons, as names, or as the theme draws them."
-msgstr "los lugares de la barra como iconos, como nombres o como los dibuja el tema."
-
-msgid "the icons other apps put on the bar, such as a chat app."
-msgstr "los iconos que otras apps ponen en la barra, como una app de chat."
-
 msgid "how long the screen stays on when nobody uses it."
 msgstr "cuánto tiempo sigue encendida la pantalla cuando nadie la usa."
 
@@ -12617,11 +12332,6 @@ msgstr "reproducir el sonido aquí."
 msgid "home and the desktop in this language."
 msgstr "el inicio y el escritorio en este idioma."
 
-msgid "reset the bar"
-msgstr "restablecer la barra"
-
-msgid "the bar as it came: its order, its hidden modules, its pins and its gauges."
-msgstr "la barra como venía: su orden, sus módulos ocultos, sus fijados y sus indicadores."
 msgid "preview"
 msgstr "vista previa"
 
@@ -12835,9 +12545,6 @@ msgstr "no se pudo iniciar la bandeja. Se restauró el ajuste anterior"
 msgid "system tray %s"
 msgstr "bandeja del sistema %s"
 
-msgid "%s is not a bar command: on, off, top, bottom, left, right, size, labels, motion, tray, workspaces, pin, unpin, hide, show, gauge, move, settings, keys, status, volume, panel, or words for what you want"
-msgstr "%s no es un comando de la barra: on, off, top, bottom, left, right, size, labels, motion, tray, workspaces, pin, unpin, hide, show, gauge, move, settings, keys, status, volume, panel, o describe lo que quieres"
-
 msgid "greetd is not running"
 msgstr "greetd no está en marcha"
 
@@ -12954,9 +12661,6 @@ msgstr "no se pudo escribir ahora: ejecuta spark-shell off de nuevo"
 msgid "minimized windows"
 msgstr "ventanas minimizadas"
 
-msgid "where the bar stands on the screen, or no bar at all"
-msgstr "dónde está la barra en la pantalla, o ninguna barra"
-
 msgid "language"
 msgstr "idioma"
 
@@ -13003,3 +12707,282 @@ msgstr "espacios de trabajo"
 msgctxt "width"
 msgid "full"
 msgstr "completo"
+
+# --- the bar page's words: its rows, values and sentences, the shell's bar and minimized windows (bar-words.tsv)
+msgid "hidden: Super+Space still opens home"
+msgstr "oculta: Super+Space sigue abriendo home"
+
+msgid "auto: the text size, larger on a tall screen"
+msgstr "auto: el tamaño del texto, mayor en una pantalla alta"
+
+msgid "icons apps put on the bar, such as chat"
+msgstr "iconos que las aplicaciones ponen en la barra, como el chat"
+
+msgid "numbers roll and long text scrolls"
+msgstr "las cifras giran y el texto largo se desplaza"
+
+msgid "a drag on their grip sets this too"
+msgstr "arrastrarlas por el asa también la fija"
+
+msgid "at the top or the bottom, or free"
+msgstr "arriba o abajo, o libre"
+
+msgid "too short, an app's windows share one icon"
+msgstr "si es bajo, las ventanas de una aplicación comparten un icono"
+
+msgid "how many wait, or the title under the pointer"
+msgstr "cuántas esperan, o el título bajo el puntero"
+
+msgid "the tray stays on the %s edge"
+msgstr "la bandeja sigue %s"
+
+msgid "minimized windows are on the bar"
+msgstr "las ventanas minimizadas están en la barra"
+
+msgid "row|header"
+msgstr "encabezado"
+
+msgid "row|minimized count"
+msgstr "recuento de minimizadas"
+
+msgid "keyboard, battery, time, notifications"
+msgstr "teclado, batería, hora, notificaciones"
+
+msgid "reset bar order"
+msgstr "restablecer el orden de la barra"
+
+msgid "place|top"
+msgstr "arriba"
+
+msgid "place|bottom"
+msgstr "abajo"
+
+msgid "place|left"
+msgstr "izquierda"
+
+msgid "place|right"
+msgstr "derecha"
+
+msgid "place|hidden"
+msgstr "oculta"
+
+msgid "place|free"
+msgstr "libre"
+
+msgid "to|number"
+msgstr "número"
+
+msgid "to|icons"
+msgstr "iconos"
+
+msgid "to|names"
+msgstr "nombres"
+
+msgid "to|the theme's"
+msgstr "del tema"
+
+msgid "step|smaller"
+msgstr "más pequeño"
+
+msgid "step|bigger"
+msgstr "más grande"
+
+msgid "mini"
+msgstr "mini"
+
+msgid "remind"
+msgstr "record"
+
+msgid "wired"
+msgstr "cable"
+
+msgid "vol"
+msgstr "vol"
+
+msgid "osk"
+msgstr "virtual"
+
+msgid "the workspaces, the one in use marked"
+msgstr "los espacios de trabajo, con el actual marcado"
+
+msgid "how many windows are minimized"
+msgstr "cuántas ventanas están minimizadas"
+
+msgid "wi-fi and its signal"
+msgstr "wi-fi y su señal"
+
+msgid "the brightness of the screen the bar is on"
+msgstr "el brillo de la pantalla donde está la barra"
+
+msgid "the microphone, a red dot while something records"
+msgstr "el micrófono, un punto rojo mientras algo graba"
+
+msgid "the volume, a click on its icon mutes"
+msgstr "el volumen, un clic en su icono lo silencia"
+
+msgid "how busy the processor is"
+msgstr "qué tan ocupado está el procesador"
+
+msgid "the memory in use"
+msgstr "la memoria en uso"
+
+msgid "the processor's temperature"
+msgstr "la temperatura del procesador"
+
+msgid "how full the disk with your home folder is"
+msgstr "qué tan lleno está el disco con tu carpeta personal"
+
+msgid "%s is not a bar command: on, off, top, bottom, left, right, size, show, motion, tray, workspaces, module, move, settings, keys, status, volume, panel, or words for what you want"
+msgstr "%s no es un comando de la barra: on, off, top, bottom, left, right, size, show, motion, tray, workspaces, module, move, settings, keys, status, volume, panel, o describe lo que quieres"
+
+msgid "a module is hidden, shown, number or gauge"
+msgstr "un módulo es hidden, shown, number o gauge"
+
+msgid "%s gauge"
+msgstr "%s medidor"
+
+msgid "%s has no level: number and gauge are for %s"
+msgstr "%s no tiene nivel: número y medidor son para %s"
+
+msgid "%s has no settings page"
+msgstr "%s no tiene página de configuración"
+
+msgid "%s moves inside its group, %s (%s) -- run spark-shell bar move %s %s GROUP"
+msgstr "%s se mueve dentro de su grupo, %s (%s) -- ejecuta spark-shell bar move %s %s GRUPO"
+
+msgid "%s is at the end already"
+msgstr "%s ya está al final"
+
+msgid "bar order is the default already"
+msgstr "el orden de la barra ya es el predeterminado"
+
+msgid "bar order reset"
+msgstr "orden de la barra restablecido"
+
+msgid "an arrangement is an order, the hidden, the numbers and the gauges"
+msgstr "una disposición es un orden, los ocultos, los números y los medidores"
+
+msgid "numbers need"
+msgstr "los números necesitan"
+
+msgid "gauges need"
+msgstr "los medidores necesitan"
+
+msgid "hide and show need"
+msgstr "ocultar y mostrar necesitan"
+
+msgid "a move needs"
+msgstr "mover necesita"
+
+msgid "%s the bar shown -- run spark-shell bar on --desktop"
+msgstr "%s la barra visible -- ejecuta spark-shell bar on --desktop"
+
+msgid "%s spark-bar: sway's bar draws here and shows every module -- run spark-shell on desktop"
+msgstr "%s spark-bar: la barra de sway dibuja aquí y muestra todos los módulos -- ejecuta spark-shell on desktop"
+
+msgid "%s opens home"
+msgstr "%s abre home"
+
+msgid "bar size auto, %s now %s the text size, larger on a tall screen"
+msgstr "bar size auto, ahora %s %s el tamaño del texto, mayor en una pantalla alta"
+
+msgid "tray: on, the apps' icons at the bar's end"
+msgstr "bandeja: activada, los iconos de las aplicaciones al final de la barra"
+
+msgid "tray: off, the bar shows its icons alone"
+msgstr "bandeja: desactivada, la barra muestra solo sus iconos"
+
+msgid "%s minimized window"
+msgid_plural "%s minimized windows"
+msgstr[0] "%s ventana minimizada"
+msgstr[1] "%s ventanas minimizadas"
+
+msgid "%s minimized window, hidden"
+msgid_plural "%s minimized windows, hidden"
+msgstr[0] "%s ventana minimizada, oculta"
+msgstr[1] "%s ventanas minimizadas, ocultas"
+
+msgid "%s minimized window on the bar"
+msgid_plural "%s minimized windows on the bar"
+msgstr[0] "%s ventana minimizada en la barra"
+msgstr[1] "%s ventanas minimizadas en la barra"
+
+msgid "%s minimized window: %s"
+msgid_plural "%s minimized windows: %s"
+msgstr[0] "%s ventana minimizada: %s"
+msgstr[1] "%s ventanas minimizadas: %s"
+
+msgid "minimized windows as they were"
+msgstr "las ventanas minimizadas como estaban"
+
+msgid "minimized windows show %s"
+msgstr "las ventanas minimizadas muestran %s"
+
+msgid "minimized windows show %s already"
+msgstr "las ventanas minimizadas ya muestran %s"
+
+msgid "minimized windows show %s %s %s%s"
+msgstr "las ventanas minimizadas muestran %s %s %s%s"
+
+msgid "header %s"
+msgstr "encabezado %s"
+
+msgid "header %s %s %s%s"
+msgstr "encabezado %s %s %s%s"
+
+msgid "pad header takes on or off"
+msgstr "pad header admite on u off"
+
+msgid "the header is %s already"
+msgstr "el encabezado ya está %s"
+
+msgid "spark-winpad did not answer"
+msgstr "spark-winpad no respondió"
+
+msgid "minimized window %s selected"
+msgstr "ventana minimizada %s seleccionada"
+
+msgid "minimized windows have the keys: Enter restores the selected one, Esc leaves"
+msgstr "las ventanas minimizadas tienen las teclas: Enter restaura la seleccionada, Esc sale"
+
+msgid "%s is pinned to minimized windows already"
+msgstr "%s ya está fijada en las ventanas minimizadas"
+
+msgid "minimized windows hold %s pins at most"
+msgstr "las ventanas minimizadas admiten %s fijadas como mucho"
+
+msgid "%s is not pinned to minimized windows"
+msgstr "%s no está fijada en las ventanas minimizadas"
+
+msgid "%s pinned to minimized windows"
+msgstr "%s fijada en las ventanas minimizadas"
+
+msgid "%s unpinned from minimized windows"
+msgstr "%s quitada de las ventanas minimizadas"
+
+msgid "a header says how many wait"
+msgstr "un encabezado dice cuántas esperan"
+
+msgid "no header, the grip and icons alone"
+msgstr "sin encabezado, solo el asa y los iconos"
+
+msgid "not on macOS, which has the Dock"
+msgstr "no en macOS, que tiene el Dock"
+
+msgid "minimized windows stand %s"
+msgstr "las ventanas minimizadas están %s"
+
+msgid "pad takes keys, toggle, place PLACE WIDTH SIDE [HEIGHT], header on|off or show icons|names|theme"
+msgstr "pad admite keys, toggle, place LUGAR ANCHO LADO [ALTO], header on|off o show icons|names|theme"
+
+msgid "minimized windows need the desktop"
+msgstr "las ventanas minimizadas necesitan el escritorio"
+
+msgid "no minimized windows"
+msgstr "no hay ventanas minimizadas"
+
+msgid "minimized windows have the keys: Enter restores a window, Esc leaves"
+msgstr "las ventanas minimizadas tienen las teclas: Enter restaura una ventana, Esc sale"
+
+msgid "minimized windows are %s"
+msgstr "las ventanas minimizadas están %s"

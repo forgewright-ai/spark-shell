@@ -218,3 +218,14 @@ fn names_from_the_machine_stay_in_portuguese() {
     portuguese();
     common::names_stay_and_our_words_are_said("desativado", "oculto");
 }
+
+/// The bar's page in Brazilian Portuguese: the place's hidden agrees with the bar (oculta), a module's hidden with itself (oculto),
+/// and a module's number, the header and the minimized count say the localizer's words.
+#[test]
+fn the_bar_page_says_its_values_and_names_in_portuguese() {
+    portuguese();
+    assert_eq!(
+        common::bar_page_words(),
+        ["oculta", "oculto", "n\u{fa}mero", "cabe\u{e7}alho", "contagem de minimizadas"].map(String::from)
+    );
+}

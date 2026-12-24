@@ -20,8 +20,24 @@ pub const SIZE: (f64, f64) = (600.0, 834.0);
 
 const SHEET: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/sheet");
 
+/// A page as its provider sends it in the person's language: a window: row's name is the provider's own words, said
+/// in the language before the dialog sees it (the dialog leaves such a row's words as they come), so the sheet says it
+/// through the catalog first, as the provider would. English is as kept.
+pub fn as_sent(rows: &str) -> String {
+    let mut v: Value = serde_json::from_str(rows).expect("a page's JSON");
+    for r in v.get_mut("rows").and_then(Value::as_array_mut).into_iter().flatten() {
+        if r.get("id").and_then(Value::as_str).is_some_and(|id| id.starts_with("window:")) {
+            if let Some(t) = r.get("text").and_then(Value::as_str).map(spark_theme::lang::tr) {
+                r["text"] = Value::from(t);
+            }
+        }
+    }
+    v.to_string()
+}
+
 /// One page of the sheet in the window: the page as it rests, then with each row that can be lit lit in turn.
 pub fn page_text(label: &str, rows: &str) -> String {
+    let rows = &as_sent(rows);
     let (w, h) = SIZE;
     let rest = page_scene(label, rows, w, h);
     let mut out = format!("# {label} at rest\n{}", scene_text(&rest));
@@ -113,7 +129,7 @@ pub fn controls() -> String {
     let mut out = String::new();
     for (label, rows) in PAGES {
         // tall enough for every row of a page in one look
-        let s = page_scene(label, rows, SIZE.0, 3000.0);
+        let s = page_scene(label, &as_sent(rows), SIZE.0, 3000.0);
         for h in &s.hits {
             let Target::Pick(n) = h.target else { continue };
             let within = |y: f64| y >= h.y && y < h.y + h.h;

@@ -2575,7 +2575,7 @@ def states(d):
             "keyboard.name": "ok", "keyboard.text": "ok", "battery.name": "wrong", "battery.text": "wrong", "time.text": "ok", "notifications.name": "ok", "notifications.text": "ok"}
     hard = d.told(lambda s: {t.id: t.state for t in s.parts()} == want, "the bar to say what is not well")
     words = {i: hard.named(i) for i in ("pad.name", "wired.name", "bluetooth.name", "wifi.name", "volume.name", "microphone.name", "battery.text", "notifications.name")}
-    ok(words == {"pad.name": tln(1, "%s minimized windows, hidden", "%s minimized windows, hidden"), "wired.name": tl("lan not connected"), "bluetooth.name": tl("bluetooth off"),
+    ok(words == {"pad.name": tln(1, "%s minimized window, hidden", "%s minimized windows, hidden"), "wired.name": tl("lan not connected"), "bluetooth.name": tl("bluetooth off"),
                  "wifi.name": tl("wifi not connected"), "volume.name": tl("output muted"), "microphone.name": tl("microphone %s%%", "50") + tl(", recording"),
                  "battery.text": tl("battery %s%% low", "9"), "notifications.name": tl("notifications, %s not seen", "2")}
        and dict(hard.levels) == {"volume": 40, "microphone": 50} and not stays(base, hard.rects()) and hard.find("pad.name").kind == "toggle",
@@ -3477,7 +3477,7 @@ def pad(d):
 
     def module_on(s):
         """Whether a state has the pad's module, in sight: ok, one window."""
-        return s.named("pad.name") == tln(1, "%s minimized windows", "%s minimized windows") and s.find("pad.name").state == "ok"
+        return s.named("pad.name") == tln(1, "%s minimized window", "%s minimized windows") and s.find("pad.name").state == "ok"
 
     def placed(test):
         """The config's WINPAD_PLACE once it says `test`, as spark-shell desktop pad place writes it."""
@@ -3521,7 +3521,7 @@ def pad(d):
         off = d.told(lambda s: s.find("pad.name").state == "off", "the pad's module on the bar, off, the pad hidden")
         good, saw = bare()
         module = next((module for module in d.line()[1:] if module.get("name") == "pad"), {})
-        ok(said.said == tl("minimized windows are %s", "hidden") and d.pad_says() == (True, 1) and good and off.named("pad.name") == tln(1, "%s minimized windows, hidden", "%s minimized windows, hidden") and module.get("state") == "off" and d.pad_pid() == pid,
+        ok(said.said == tl("minimized windows are %s", "hidden") and d.pad_says() == (True, 1) and good and off.named("pad.name") == tln(1, "%s minimized window, hidden", "%s minimized windows, hidden") and module.get("state") == "off" and d.pad_pid() == pid,
            "hidden (spark-shell desktop pad toggle): the pad's cells are gone from the bar, and the module named pad is back on the line, off: pad hidden, 1 windows; the same pad runs", (said.said, d.pad_says(), saw, off.brief(), module))
         said = d.shell("desktop", "pad", "toggle")
         back = d.told(lambda s: not s.find("pad.name") and s.rects() == base, "no module of the pad on the bar, the pad in sight again")

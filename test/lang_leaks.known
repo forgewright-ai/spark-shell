@@ -32,7 +32,6 @@ src/art.sh	sway shows no screen on
 src/art.sh	the screens are the desktop's: run it inside it
 src/art.sh	variant takes dark or light
 src/art.sh	variant takes one word: dark or light
-src/bar.sh	$1 takes on or off
 src/bar.sh	light takes up or down
 src/bar.sh	no desktop here (spark-shell on desktop)
 src/bar.sh	settings takes one module: $(printf '%s' "$BAR_ENUM_SETTINGS" | sed 's/|/, /g')

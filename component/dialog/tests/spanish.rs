@@ -243,3 +243,14 @@ fn names_from_the_machine_stay_in_spanish() {
     spanish();
     common::names_stay_and_our_words_are_said("desactivado", "oculto");
 }
+
+/// The bar's page in Spanish: the place's hidden agrees with the bar (oculta), a module's hidden with itself (oculto),
+/// and a module's number, the header and the minimized count say the localizer's words.
+#[test]
+fn the_bar_page_says_its_values_and_names_in_spanish() {
+    spanish();
+    assert_eq!(
+        common::bar_page_words(),
+        ["oculta", "oculto", "n\u{fa}mero", "encabezado", "recuento de minimizadas"].map(String::from)
+    );
+}

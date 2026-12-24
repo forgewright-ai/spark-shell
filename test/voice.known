@@ -19,27 +19,20 @@ A	%s changes · nothing done yet
 4	%s could not install: %s. %s brings this system up to its repository; run it now? [y/N] 
 4	%s did not answer in %s seconds; open the page again to try once more
 4	%s did not apply %s %s; the saved setting is unchanged
-10	%s has no settings of its own
 4	%s is at %s%%, not the requested %s%%; the audio system did not take that level
 7	%s is connected and gives no sound: disconnect it and connect it again
 4	%s is connected; it has no folder on this computer (gvfs-fuse)
 10	%s is kept, signed and its sha256s checked, the look as it was -- spark-shell theme let go %s lets it go
 10	%s is kept, the look as it was
-10	%s is not a bar command: on, off, top, bottom, left, right, size, labels, motion, tray, workspaces, pin, unpin, hide, show, gauge, move, settings, keys, status, volume, panel, or words for what you want
-10	%s is not pinned to the pad
+10	%s is not a bar command: on, off, top, bottom, left, right, size, show, motion, tray, workspaces, module, move, settings, keys, status, volume, panel, or words for what you want
 10	%s is part of the dialog: Esc closes it
-10	%s is pinned to the pad already
 4	%s is saved again; %s
 4	%s is starting; a card shows until its window opens
 4	%s monitoring ended; refresh the networks
-4	%s moves inside its group, %s (%s); the group moves as one: spark-shell bar move %s %s GROUP
 4,10	%s no bar of ours runs, so it cannot ring; the calendar shows the time left
 10	%s on the pad
-10	%s opens the dialog
-10	%s pinned to the pad
 6	%s takes %s
 6	%s takes a drive's name (spark-shell desktop storage lists them)
-6	%s takes a module's name: %s
 6	%s takes a name: lowercase letters, digits and -
 6	%s takes a new name
 6	%s takes a setting and its value: %s
@@ -49,10 +42,8 @@ A	%s changes · nothing done yet
 6	%s takes on or off
 6	%s takes one name: an exhibition's or a work's
 A	%s tools · this computer, from spark-shell
-10	%s unpinned from the pad
 4	%s was requested, but the window state did not confirm it; check the window before trying again
 6	%s: %s takes on or off
-6	%s: %s takes on, off or theme
 6	%s: %s takes the words
 6	%s: adjust takes a whole number of percentage points, -100 to 100
 4	%s: current audio target could not be read; nothing changed
@@ -298,23 +289,18 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 6	home size %s %s Home takes it the next time it opens
 6	home size takes auto, a size from 6 to 40, bigger or smaller
 6	home: calc takes a sum
-6	home: icons takes on or off
 6	home: size takes auto, a size from 6 to 40, bigger or smaller
 6	home: spacing takes none, groups or rows
 6	home: types takes file endings: txt md
 3,7	how a right click is made: two fingers, or the corner.
-4	how busy the processor is since the last line; pinned, its number, with a gauge or none
 3	how far one stroke of two fingers scrolls.
 3	how far one turn of the wheel scrolls.
 3	how fast a held key repeats.
 3	how fast the pointer moves.
-4	how full the disk that holds your home folder is; pinned, its number, with a gauge or none
-3,4	how large the words and signs on the bar are; auto follows the text.
 3	how large the words are in terminals and home.
 3	how large the words in home are.
 3	how long a key is held before it repeats.
 3	how long the screen stays on when nobody uses it.
-3	how many workspaces the bar shows a number for.
 3	how much air stands between the apps.
 3	how much of the wallpaper shows through windows.
 3	how you talk to spark: a click on the mic, or off.
@@ -331,7 +317,6 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 10	it holds a hard link to its own folder
 6	it takes on or off
 10	its ANIMATION is own, and it has no opening and closing of its own
-10	its band says pad and how many wait
 4	its card did not take its profile back; nothing changed
 4	its card did not take the profile %s needs; nothing changed
 4	its card's profile changed; those changes are preserved
@@ -351,7 +336,6 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 6	keyboard screen takes on, off or toggle
 4	keyboard: %s (default; spark-shell desktop keyboard us br sets some)
 6	keyboard: screen takes on or off
-6	labels takes on, off or theme
 6	language takes use
 10	launch
 6	layout: new takes the words for it
@@ -439,14 +423,12 @@ A	loading…
 4	no unique note named $*; use its filename (spark-shell notes lists them)
 4	no unique reminder done named %s; use its UID
 4	no unique reminder named %s; select it in Calendar
-10	no window is on the pad
 10	no window opened just now
 7	no wired network here
 6	none takes no word
 4	not declared by desktop entries; this does not imply a sandbox or unrestricted access
 3	not measured yet: Enter measures what uses the disk, your home folder by folder, and what can be cleaned.
 10	not on macOS, which has its own %s settings
-10	not on macOS, which has its own Dock
 10	not on macOS, which has its own Finder
 10	not on macOS, which has its own desktop
 10	not on macOS, which has its own dictation
@@ -469,13 +451,9 @@ A	loading…
 6	open takes a note's name
 10	open the lit module's own settings
 4,10	open the row under it; a file, a window or a copied entry is lit first, and a second click opens it
-10	pad
 6,10	pad %s takes one app id
 3,10	pad %s: an app id is letters, digits, dots, _, + and -, 1 to 255, not starting with - or .
-10	pad band %s
-10	pad band %s %s %s%s
-6,10	pad band takes on or off
-10	pad hidden, %s windows
+6,10	pad header takes on or off
 6,10	pad place takes PLACE WIDTH SIDE [HEIGHT]: %s
 10	pad place: bar, or top, bottom, left or right and center, start, end or pixels along that edge, or free X Y
 10	pad place: the height is pixels, 0 to 9999 (0: as many rows as needed)
@@ -484,8 +462,8 @@ A	loading…
 10	pad show
 6,10	pad show takes icons, names or theme
 6,10	pad takes keys, toggle, place PLACE WIDTH SIDE [HEIGHT], band on|off or show icons|names|theme
+6,10	pad takes keys, toggle, place PLACE WIDTH SIDE [HEIGHT], header on|off or show icons|names|theme
 6,10	pad view takes icons or titles
-10	pad, %s windows
 6	pair takes a theme in the other light, or none
 3	pair this device, then it connects.
 6,10	panel $1 takes a picture, or none
@@ -642,9 +620,7 @@ A	loading…
 4	the applied native IP settings changed; reapply leaves them alone
 4	the audio configuration changed; those changes are preserved
 4	the audio target changed during apply; the result is unconfirmed
-3	the bar as it came: its order, its hidden modules, its pins and its gauges.
 6	the bar takes no keys here: spark-bar is not running (spark-shell on desktop)
-4	the brightness of the screen the bar is on; pinned, a number sets it, with a gauge or none
 3,7	the button that clicks: left, or right for the left hand.
 10	the clipboard's history shows in the dialog alone
 4	the committed firewall journal changed; preserve the newer record
@@ -677,7 +653,6 @@ A	loading…
 4	the firewall policy changed; refresh and select it again
 4	the firewall result could not be durably verified; retain its recovery receipt
 4	the firewall session ended; refresh its native state before retrying
-3	the icons other apps put on the bar, such as a chat app.
 4	the interrupted firewall change has concurrent native edits; preserve its recovery record
 4	the iwd profile changed since the join; it was preserved
 10	the jobs folder is not ours
@@ -694,11 +669,9 @@ A	loading…
 4	the managed firewall changed before final readback; retain its recovery receipt
 4	the managed firewall changed outside this record; preserve native policy
 4	the managed firewall identities were replaced; preserve native state
-4	the memory in use; pinned, its number, with a gauge or none
 3	the microphone a step less sensitive.
 3	the microphone a step more sensitive.
 3	the microphone hears nothing until it is on again.
-4	the microphone, a red dot while something records; pinned, its level
 4	the mirror could not be confirmed; inspect the screen before retrying
 10	the moving wallpaper is the Linux desktop's: macOS has its own
 4	the native VPN did not reach its active state; inspect its recovery receipt
@@ -756,25 +729,9 @@ A	loading…
 4	the original disconnection is not confirmed or a later VPN is active; preserve its current state
 4	the original native device or profile changed; recovery leaves the current connection alone
 4	the other screen changed before apply; inspect it again
-10	the pad as it was
-10	the pad did not answer
-10	the pad has %s %s: %s
-10	the pad has the keys: Enter brings the window back, Esc leaves
-10	the pad holds %s pins at most
-10	the pad is %s
-10	the pad is the desktop's: run it inside it
-10	the pad keeps the keyboard: Enter brings the picked window back, Esc leaves
-10	the pad on the bar, %s windows
-10	the pad picks the window %s of it
-10	the pad shows %s
-10	the pad shows %s %s %s%s
-10	the pad shows %s already
-10	the pad sits %s
-10	the pad's band is %s already
 3	the page follows your finger, as on a phone.
 3	the page follows your fingers, as on a phone.
 4	the pending firewall journal changed; preserve the newer record
-3	the places on the bar as icons, as names, or as the theme draws them.
 4	the prepared VPN files changed; prepare the import again
 4	the previous Wi-Fi network is unavailable; reconnect it from the networks
 4	the previous native Wi-Fi identity changed; recovery preserved it
@@ -830,9 +787,7 @@ A	loading…
 3,7	the signs the bar and home draw: Stone, Star or Banner.
 3	the sound a step louder.
 3	the sound a step quieter.
-4	the sound, its sign mutes; pinned, a number sets the level, with a gauge or none
 4	the structured result does not match its declared schema; the action may have happened
-4	the temperature of the processor; pinned, its number in degrees, with a gauge or none
 10	the theme plays its own opening and closing
 3	the touchpad works while a mouse is plugged in.
 3	the touchpad works while you type.
@@ -844,7 +799,6 @@ A	loading…
 4	the volume has multiple mount points; choose one in the native file manager
 4	the volume is unlocked; it holds LVM volumes, use the native tools
 3	the wallpaper moves where the theme has a moving one.
-10	the windows that wait on the pad
 6	theme: %s takes a word
 6	theme: alpha takes 0 to 1
 6	theme: animation takes none, %s, next or back
@@ -888,7 +842,6 @@ A	loading…
 6	transparency takes more or less, or a percent from 0 to 50
 4	tray off %s the apps keep running; their icons stay off the bar
 6	tray takes on or off
-10	tray: off, the bar wears its own glyphs alone (spark-shell bar tray on shows the apps' icons)
 A:es	turn off "set automatically" first
 7	turn off do not disturb
 7	turn on do not disturb
@@ -904,7 +857,6 @@ A:es	turn off "set automatically" first
 3	what the Caps Lock key does.
 3	when it is on, click the mic to talk.
 3,6	whether a quick move takes the pointer further.
-4	wi-fi; pinned, its signal as a number, with a gauge or none
 10	window %s is not on the pad
 6	window %s takes left, right, up or down
 6	window resize takes left or right
@@ -912,7 +864,6 @@ A:es	turn off "set automatically" first
 6	window takes a window's ID, its digits, after the word
 6	window takes float, left, right, up, down, max, min, toggle, restore, move, focus, tap, resize, back or refit
 4	window: no unique window named %s is open; select it in Workspace
-10	windows on the pad
 7	wire %s: status unavailable
 7	wired LAN unsupported on this system
 3	wrong password.

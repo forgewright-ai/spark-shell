@@ -692,3 +692,28 @@ pub fn choose_beside(a: &mut App, next: bool) {
     a.hint_key(if next { HintKey::Down } else { HintKey::Up });
     a.hint_key(HintKey::Enter);
 }
+
+/// The bar's page as its provider sends it (tests/pages/bar.json), its words as the catalog says them: the place's
+/// hidden, a module's hidden and number, the minimized windows' header and the minimized count's row name. One English
+/// word, hidden, is two in Spanish and Portuguese: the place agrees with the bar, a module with itself.
+pub fn bar_page_words() -> [String; 5] {
+    let page = include_str!("pages/bar.json");
+    let rows = spark_dialog::model::rows(page).expect("the bar's page").rows;
+    let row = |id: &str| rows.iter().find(|r| r.id == id).unwrap_or_else(|| panic!("{id} on the bar's page"));
+    let shown = |id: &str, sent: &str| {
+        let st = row(id).step.as_ref().unwrap_or_else(|| panic!("{id} keeps its step"));
+        st.values
+            .iter()
+            .find(|v| v.sent == sent)
+            .unwrap_or_else(|| panic!("{sent} on {id}"))
+            .shown
+            .clone()
+    };
+    [
+        shown("bar:row:place", "off"),
+        shown("bar:row:module-cpu", "hidden"),
+        shown("bar:row:module-cpu", "number"),
+        row("bar:row:pad-band").text.clone(),
+        row("bar:row:module-pad").text.clone(),
+    ]
+}
