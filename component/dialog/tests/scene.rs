@@ -4018,7 +4018,7 @@ fn device_appearance_stages_with_the_same_preview_and_never_runs_on_selection() 
         let sign_in = "spark-shell://theme/device/sign-in/colors.nord";
         assert_eq!(a.preview.as_ref().unwrap().uri(), sign_in, "no lock or idle page follows");
         let pv = a.preview.as_mut().unwrap();
-        pv.shown = spark_dialog::preview::page(sign_in, r#"{"title":"sign-in","facts":["portrait"]}"#);
+        pv.shown = spark_dialog::preview::page(sign_in, r#"{"title":"login screen","facts":["portrait"]}"#);
         assert!(pv.shown.is_some());
         assert!(a.refresh_device_preview());
         let pv = a.preview.as_ref().unwrap();

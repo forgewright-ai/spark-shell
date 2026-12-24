@@ -235,7 +235,7 @@ impl<S: Read + Write> Talk<S> {
                         },
                         _ => {
                             self.end();
-                            return Turn::Failed(format!("{} asked something this sign-in does not know", self.who));
+                            return Turn::Failed(format!("{} asked something this login does not know", self.who));
                         }
                     }
                 }
@@ -248,7 +248,7 @@ impl<S: Read + Write> Talk<S> {
                 }
                 _ => {
                     self.end();
-                    return Turn::Failed(format!("{} sent an answer this sign-in does not know", self.who));
+                    return Turn::Failed(format!("{} sent an answer this login does not know", self.who));
                 }
             }
         }

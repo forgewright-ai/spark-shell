@@ -117,7 +117,7 @@ github.com/thesofproject/sof-bin: the folders `sof-ipc4` and
 spark-shell never fetches or installs firmware itself.
 
 If the screen stays blank, Ctrl+Alt+F2 opens the console login on tty2.
-Sign in there and go back to a machine that starts in text:
+Log in there and go back to a machine that starts in text:
 
     spark-shell off login
     spark-shell quiet boot off
@@ -326,8 +326,8 @@ opens a note in `$EDITOR`, else your text app, nano or vi.
 ## Passwords and accounts
 
 Saved passwords live in the standard keyring (gnome-keyring's Secret
-Service), opened by the login password at sign-in and closed with the
-lock, whose own PAM service opens it again. Passwords, on Settings,
+Service), opened by the login password when you log in and closed with
+the lock, whose own PAM service opens it again. Passwords, on Settings,
 Accounts, saves, generates, copies, renames, changes and removes entries;
 a copied password leaves the clipboard after 30 seconds, and no clipboard
 history keeps it. A model learns whether the keyring is locked and
@@ -467,26 +467,27 @@ Worlds), followed by your own. Moving through the list only highlights a
 work. Press F3 to preview it and Esc to return to the same position.
 Enter opens details. **Apply theme** changes your desktop only.
 
-**Sign-in** sets the sign-in screen's look for everyone on a managed
+**Login screen** sets the login screen's look for everyone on a managed
 machine. **None** uses the built-in ground. **Colors** uses one of the
 approved palettes on a solid ground, picked with the same colors list
-as your theme. **Theme's own** puts the theme you wear on sign-in in
-one step: its picture, up to 3840 by 2160, or its colors when it has
-none. It stays until an administrator picks the row again. Only an
-administrator can change it. Select a row, preview with F3 if wanted,
+as your theme. **Theme's own** puts the theme you wear on the login
+screen in one step: its picture, up to 3840 by 2160, or its colors when
+it has none. It stays until an administrator picks the row again. Only
+an administrator can change it. Select a row, preview with F3 if wanted,
 then choose **apply**. The terminal runs sudo once. Esc before Apply
 makes no change.
 
 Lock and idle are each person's own: they wear your theme, its picture
 where it has one, else a plain ground in its colors. Changing your theme
-changes them at once and never the sign-in.
+changes them at once and never the login screen.
 
-Upgrade managed sign-in with `spark-shell on login` at a terminal. An
-existing valid machine snapshot stays in use. Older installations copied
-a desktop without a separate machine choice, so they start with **none**.
-A damaged snapshot falls back to the built-in ground. An older version
-does not understand snapshots and can reinstall its desktop-derived
-login files. Keep the newer managed login installed to retain isolation.
+Upgrade a managed login screen with `spark-shell on login` at a
+terminal. An existing valid machine snapshot stays in use. Older
+installations copied a desktop without a separate machine choice, so
+they start with **none**. A damaged snapshot falls back to the built-in
+ground. An older version does not understand snapshots and can reinstall
+its desktop-derived login files. Keep the newer managed login installed
+to retain isolation.
 
 The other 23 works stay local until all four exhibitions are signed and
 verified online and existing selections, personal themes and Back history

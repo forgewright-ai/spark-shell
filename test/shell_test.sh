@@ -12466,7 +12466,7 @@ mcp theme "$(rq 1 resources/read '{"uri":"spark-shell://theme/rows"}')" "$(rq 2 
 # a page that came back with no text (once on macOS, 2026-12-14: jq stopped the suite) is an empty page here, and
 # the failure prints the four answers as they came
 y1=$(ans 1 | jq -r '(.result.contents[0].text // "{\"rows\":[]}") | fromjson | [.rows[] | select(.id | startswith("theme:settings:")) | .text] | join("|")')
-_settings='wallpaper|screensaver|sign-in|fonts and icons|interface|colors|your themes'   # a Mac has no managed desktop
+_settings='wallpaper|screensaver|login screen|fonts and icons|interface|colors|your themes'   # a Mac has no managed desktop
 [ "$(uname -s)" != Darwin ] || _settings='fonts and icons|interface|colors|your themes'
 y2=$(ans 2 | jq -r '(.result.contents[0].text // "{\"rows\":[]}") | fromjson | [.rows[] | .group + ":" + .text + ":" + ((.more // []) | map(.said) | join(","))] | join("|")')
 y3=$(ans 3 | jq -r '(.result.contents[0].text // "{\"rows\":[]}") | fromjson | [.rows[] | select(.group == "manage" and .tool) | .tool.name] | join(" ")')

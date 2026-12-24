@@ -5463,7 +5463,7 @@ msgstr "uma senha é uma linha"
 msgid "no session bus here"
 msgstr "não há barramento de sessão aqui"
 
-msgid "this keyring has no default collection: unlock it once (sign in again)"
+msgid "this keyring has no default collection: unlock it once (log in again)"
 msgstr "este chaveiro não tem coleção padrão: desbloqueie-o uma vez (entre de novo)"
 
 msgid "an entry's id is a number"
@@ -12090,7 +12090,7 @@ msgstr "Excluir o tema %s?"
 msgid "Remove the password %s?"
 msgstr "Remover a senha %s?"
 
-msgid "Stop %s from signing in?"
+msgid "Stop %s from logging in?"
 msgstr "Impedir que %s entre?"
 
 msgid "disable"
@@ -13071,9 +13071,6 @@ msgstr "arte do tema"
 msgid "another theme's colors"
 msgstr "cores de outro tema"
 
-msgid "sign-in"
-msgstr "login"
-
 msgid "computer"
 msgstr "computador"
 
@@ -13092,19 +13089,19 @@ msgstr "vale para todos. os temas da área de trabalho não mudam."
 msgid "run spark-shell on login before changing system appearance"
 msgstr "execute spark-shell on login antes de alterar a aparência do sistema"
 
-msgid "only an administrator can change sign-in"
-msgstr "só um administrador pode alterar o login"
+msgid "only an administrator can change the login screen"
+msgstr "só um administrador pode alterar a tela de login"
 msgid "could not save system appearance."
 msgstr "não foi possível salvar a aparência do sistema."
 
-msgid "the theme's text is too close to its background for sign-in"
-msgstr "o texto do tema está perto demais do fundo para o login"
+msgid "the theme's text is too close to its background for the login screen"
+msgstr "o texto do tema está perto demais do fundo para a tela de login"
 
-msgid "choose sign-in in theme"
-msgstr "escolha o login em configurações > aparência > tema"
+msgid "choose login screen in theme"
+msgstr "escolha a tela de login em configurações > aparência > tema"
 
-msgid "sign-in for everyone on this device"
-msgstr "login para todos neste dispositivo"
+msgid "login screen for everyone on this device"
+msgstr "tela de login para todos neste dispositivo"
 
 msgid "apply system appearance"
 msgstr "aplicar a aparência do sistema"

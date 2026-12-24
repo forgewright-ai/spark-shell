@@ -11395,7 +11395,7 @@ impl App {
             if let Some(choice) = row.page.as_deref().and_then(|p| p.strip_prefix("spark-shell://theme/device/")) {
                 // the machine's look is the sign-in's alone: lock and idle wear each person's own theme
                 let mut page = row.clone();
-                page.text = spark_theme::lang::tr("sign-in");
+                page.text = spark_theme::lang::tr("login screen");
                 page.page = Some(format!("spark-shell://theme/device/sign-in/{choice}"));
                 page.tool = None;
                 pv.files = vec![page];

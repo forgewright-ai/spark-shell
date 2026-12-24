@@ -419,7 +419,7 @@ while :; do sleep 1; done
         _, replies = self.device_rows(rpc(2, "tools/call", name="theme_device",
                                           arguments={"name":"own.nord","expected":hashlib.sha256(b"").hexdigest()}))
         self.assertTrue(replies[2]["result"]["isError"])
-        self.assertIn("only an administrator can change sign-in", str(replies[2]))
+        self.assertIn("only an administrator can change the login screen", str(replies[2]))
         self.assertEqual(sorted(p.name for p in machine.iterdir()), before)   # nothing written
 
     def test_desktop_apply_has_a_receipt_and_never_changes_the_device(self):
