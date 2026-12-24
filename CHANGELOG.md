@@ -42,8 +42,8 @@
 - The key bar shows a shortcut only with its word. On a narrow notes or
   files page, "[Space] [F7]" without words no longer shows: a shortcut
   that does not fit with its word stays in actions (F9). A shortcut
-  takes only the room left once Esc, Enter, the arrows and F9 have their
-  words.
+  takes only the width left once Esc, Enter, the arrows and F9 have
+  their words.
 - About opens at its top, the first group of facts in view. Down goes
   to copy details. A page whose facts are taller than the window opens
   the same way.
