@@ -19,6 +19,7 @@ pick row 23: look at 248
 pick row 24: look at 248
 pick row 25: pick at 248
 pick row 26: pick at 248
+pick row 27: pick at 248
 amount row 0: gauge at 248
 amount row 1: gauge at 248
 amount row 2: gauge at 248
@@ -41,7 +42,6 @@ switch row 3: switch at 248
 switch row 4: switch at 248
 switch row 5: switch at 248
 switch row 6: switch at 248
-switch row 7: switch at 248
 rows row 0: pick at 248
 rows row 3: switch at 248
 rows row 4: switch at 248

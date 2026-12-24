@@ -57,7 +57,7 @@ sign 552 679 16 aeb5c2 opens
 text 48 721 Main d8dee9 false "clique direito"
 text 248 721 Main 88c0d0 false "padrão"
 sign 552 723 16 aeb5c2 opens
-text 48 767 Small aeb5c2 false "mais 14"
+text 48 767 Small aeb5c2 false "mais 15"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
 fill 74 800 37 21 4c525e
@@ -143,7 +143,7 @@ sign 552 679 16 aeb5c2 opens
 text 48 721 Main d8dee9 false "clique direito"
 text 248 721 Main 88c0d0 false "padrão"
 sign 552 723 16 aeb5c2 opens
-text 48 767 Small aeb5c2 false "mais 14"
+text 48 767 Small aeb5c2 false "mais 15"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
 fill 74 800 37 21 4c525e
@@ -229,7 +229,7 @@ sign 552 679 16 aeb5c2 opens
 text 48 721 Main d8dee9 false "clique direito"
 text 248 721 Main 88c0d0 false "padrão"
 sign 552 723 16 aeb5c2 opens
-text 48 767 Small aeb5c2 false "mais 14"
+text 48 767 Small aeb5c2 false "mais 15"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
 fill 74 800 37 21 4c525e
@@ -315,7 +315,7 @@ sign 552 679 16 aeb5c2 opens
 text 48 721 Main d8dee9 false "clique direito"
 text 248 721 Main 88c0d0 false "padrão"
 sign 552 723 16 aeb5c2 opens
-text 48 767 Small aeb5c2 false "mais 14"
+text 48 767 Small aeb5c2 false "mais 15"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
 fill 74 800 37 21 4c525e
@@ -401,7 +401,7 @@ sign 552 679 16 aeb5c2 opens
 text 48 721 Main d8dee9 false "clique direito"
 text 248 721 Main 88c0d0 false "padrão"
 sign 552 723 16 aeb5c2 opens
-text 48 767 Small aeb5c2 false "mais 14"
+text 48 767 Small aeb5c2 false "mais 15"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
 fill 74 800 37 21 4c525e
@@ -480,7 +480,7 @@ sign 552 679 16 aeb5c2 opens
 text 48 721 Main d8dee9 false "clique direito"
 text 248 721 Main 88c0d0 false "padrão"
 sign 552 723 16 aeb5c2 opens
-text 48 767 Small aeb5c2 false "mais 14"
+text 48 767 Small aeb5c2 false "mais 15"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
 fill 74 800 37 21 4c525e
@@ -559,7 +559,7 @@ sign 552 679 16 aeb5c2 opens
 text 48 721 Main d8dee9 false "clique direito"
 text 248 721 Main 88c0d0 false "padrão"
 sign 552 723 16 aeb5c2 opens
-text 48 767 Small aeb5c2 false "mais 14"
+text 48 767 Small aeb5c2 false "mais 15"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
 fill 74 800 37 21 4c525e
@@ -638,7 +638,7 @@ sign 552 679 16 aeb5c2 opens
 text 48 721 Main d8dee9 false "clique direito"
 text 248 721 Main 88c0d0 false "padrão"
 sign 552 723 16 aeb5c2 opens
-text 48 767 Small aeb5c2 false "mais 14"
+text 48 767 Small aeb5c2 false "mais 15"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
 fill 74 800 37 21 4c525e
@@ -717,7 +717,7 @@ sign 552 679 16 aeb5c2 opens
 text 48 721 Main d8dee9 false "clique direito"
 text 248 721 Main 88c0d0 false "padrão"
 sign 552 723 16 aeb5c2 opens
-text 48 767 Small aeb5c2 false "mais 14"
+text 48 767 Small aeb5c2 false "mais 15"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
 fill 74 800 37 21 4c525e
@@ -796,7 +796,7 @@ sign 552 679 16 aeb5c2 opens
 text 48 721 Main d8dee9 false "clique direito"
 text 248 721 Main 88c0d0 false "padrão"
 sign 552 723 16 aeb5c2 opens
-text 48 767 Small aeb5c2 false "mais 14"
+text 48 767 Small aeb5c2 false "mais 15"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
 fill 74 800 37 21 4c525e
@@ -879,7 +879,7 @@ sign 552 635 16 aeb5c2 opens
 text 48 677 Main d8dee9 false "mostrar"
 text 248 677 Main 88c0d0 false "do tema"
 sign 552 679 16 aeb5c2 opens
-text 48 727 Small aeb5c2 false "mais 15"
+text 48 727 Small aeb5c2 false "mais 16"
 text 48 764 Small aeb5c2 false "the button that clicks: left, or right for the left hand."
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
@@ -963,7 +963,7 @@ sign 552 635 16 aeb5c2 opens
 text 48 677 Main d8dee9 false "mostrar"
 text 248 677 Main 88c0d0 false "do tema"
 sign 552 679 16 aeb5c2 opens
-text 48 727 Small aeb5c2 false "mais 15"
+text 48 727 Small aeb5c2 false "mais 16"
 text 48 764 Small aeb5c2 false "whether a quick move takes the pointer further."
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
@@ -1047,7 +1047,7 @@ sign 552 635 16 aeb5c2 opens
 text 48 677 Main d8dee9 false "clique direito"
 text 248 677 Main 88c0d0 false "padrão"
 sign 552 679 16 aeb5c2 opens
-text 48 727 Small aeb5c2 false "mais 14"
+text 48 727 Small aeb5c2 false "mais 15"
 text 48 764 Small aeb5c2 false "the places on the bar as icons, as names, or as the theme draws them."
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
@@ -1131,7 +1131,7 @@ fill 0 649 3 44 88c0d0
 text 48 661 Main d8dee9 true "clique direito"
 text 248 661 Main 88c0d0 false "padrão"
 sign 552 663 16 aeb5c2 opens
-text 48 727 Small aeb5c2 false "mais 14"
+text 48 727 Small aeb5c2 false "mais 15"
 text 48 764 Small aeb5c2 false "how a right click is made: two fingers, or the corner."
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
@@ -1213,7 +1213,7 @@ fill 0 641 3 44 88c0d0
 text 48 653 Main d8dee9 true "Caps Lock"
 text 248 653 Main 88c0d0 false "Caps Lock"
 sign 552 655 16 aeb5c2 opens
-text 48 727 Small aeb5c2 false "mais 13"
+text 48 727 Small aeb5c2 false "mais 14"
 text 48 764 Small aeb5c2 false "what the Caps Lock key does."
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
@@ -1296,7 +1296,7 @@ text 48 617 Main d8dee9 true "tecla de"
 text 48 641 Main d8dee9 true "composição"
 text 248 617 Main 88c0d0 false "nenhuma"
 sign 552 619 16 aeb5c2 opens
-text 48 727 Small aeb5c2 false "mais 12"
+text 48 727 Small aeb5c2 false "mais 13"
 text 48 764 Small aeb5c2 false "the key that starts an accent or a symbol."
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
@@ -1381,8 +1381,8 @@ fill 0 637 3 44 88c0d0
 text 48 649 Main d8dee9 true "mostrar"
 text 248 649 Main 88c0d0 false "do tema"
 sign 552 651 16 aeb5c2 opens
-text 48 727 Small aeb5c2 false "mais 11"
-text 48 764 Small aeb5c2 false "the windows on the pad as icons, as names, or as the theme draws them."
+text 48 727 Small aeb5c2 false "mais 12"
+text 48 764 Small aeb5c2 false "minimized windows as icons, as names, or as the theme draws them."
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
 fill 74 800 37 21 4c525e
@@ -1468,8 +1468,8 @@ fill 0 637 3 44 88c0d0
 text 48 649 Main d8dee9 true "posição"
 text 248 649 Main 88c0d0 false "na barra"
 sign 552 651 16 aeb5c2 opens
-text 48 727 Small aeb5c2 false "mais 10"
-text 48 764 Small aeb5c2 false "where the pad of minimized windows stands."
+text 48 727 Small aeb5c2 false "mais 11"
+text 48 764 Small aeb5c2 false "where minimized windows stand."
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
 fill 74 800 37 21 4c525e
@@ -1555,8 +1555,8 @@ fill 0 629 3 44 88c0d0
 text 48 641 Main d8dee9 true "mostrar"
 text 248 641 Main 88c0d0 false "do tema"
 sign 552 643 16 aeb5c2 opens
-text 48 727 Small aeb5c2 false "mais 9"
-text 48 764 Small aeb5c2 false "apps as icons, as names, or both."
+text 48 727 Small aeb5c2 false "mais 10"
+text 48 764 Small aeb5c2 false "apps as icons or as names."
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
 fill 74 800 37 21 4c525e
@@ -1644,7 +1644,7 @@ fill 0 689 600 44 4c525e
 fill 0 689 3 44 88c0d0
 sign 552 703 16 aeb5c2 opens
 text 48 701 Main d8dee9 true "papel de parede"
-text 48 767 Small aeb5c2 false "mais 8"
+text 48 767 Small aeb5c2 false "mais 9"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
 fill 74 800 37 21 4c525e
@@ -1725,7 +1725,7 @@ fill 0 689 3 44 88c0d0
 text 48 701 Main d8dee9 true "protetor de tela"
 text 248 701 Main 88c0d0 false "relógio"
 sign 552 703 16 aeb5c2 opens
-text 48 767 Small aeb5c2 false "mais 7"
+text 48 767 Small aeb5c2 false "mais 8"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
 fill 74 800 37 21 4c525e
@@ -1806,7 +1806,7 @@ fill 0 689 3 44 88c0d0
 text 48 701 Main d8dee9 true "arrange windows"
 text 248 701 Main 88c0d0 false "lado a lado"
 sign 552 703 16 aeb5c2 opens
-text 48 767 Small aeb5c2 false "mais 6"
+text 48 767 Small aeb5c2 false "mais 7"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
 fill 74 800 37 21 4c525e
@@ -1892,7 +1892,7 @@ text 413 616 Lead d8dee9 false "A"
 text 413 650 Small aeb5c2 false "14"
 text 468 610 Head d8dee9 false "A"
 text 468 650 Small aeb5c2 false "16"
-text 48 727 Small aeb5c2 false "mais 5"
+text 48 727 Small aeb5c2 false "mais 6"
 text 48 764 Small aeb5c2 false "how large the words and signs on the bar are; auto follows the text."
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
@@ -1989,7 +1989,7 @@ text 413 588 Lead d8dee9 false "A"
 text 413 622 Small aeb5c2 false "14"
 text 468 582 Head d8dee9 false "A"
 text 468 622 Small aeb5c2 false "16"
-text 48 727 Small aeb5c2 false "mais 4"
+text 48 727 Small aeb5c2 false "mais 5"
 text 48 764 Small aeb5c2 false "how large the words in home are."
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
@@ -2093,7 +2093,7 @@ text 358 628 Lead d8dee9 false "A"
 text 358 662 Small aeb5c2 false "14"
 text 413 622 Head d8dee9 false "A"
 text 413 662 Small aeb5c2 false "16"
-text 48 727 Small aeb5c2 false "mais 3"
+text 48 727 Small aeb5c2 false "mais 4"
 text 48 764 Small aeb5c2 false "how large the words are in terminals and home."
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
@@ -2201,7 +2201,7 @@ text 318 622 Main d8dee9 false "━─━─ ✦"
 text 318 650 Small aeb5c2 false "Star"
 text 388 622 Main d8dee9 false "▮▯▮▯ ➤"
 text 388 650 Small aeb5c2 false "Banner"
-text 48 727 Small aeb5c2 false "mais 2"
+text 48 727 Small aeb5c2 false "mais 3"
 text 48 764 Small aeb5c2 false "the signs the bar and home draw: Stone, Star or Banner."
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
@@ -2309,7 +2309,7 @@ text 48 637 Main d8dee9 true "espaçamento"
 text 48 661 Main d8dee9 true "dos aplicativos"
 text 248 637 Main 88c0d0 false "grupos"
 sign 552 639 16 aeb5c2 opens
-text 48 727 Small aeb5c2 false "mais 1"
+text 48 727 Small aeb5c2 false "mais 2"
 text 48 764 Small aeb5c2 false "how much air stands between the apps."
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
@@ -2363,62 +2363,159 @@ text 48 70 Small 88c0d0 false "início"
 text 90 70 Small aeb5c2 false " / "
 text 111 70 Small d8dee9 false "pick"
 fill 24 96 552 1 4c525e
-text 48 126 Main d8dee9 false "arrange windows"
-text 248 126 Main 88c0d0 false "lado a lado"
-sign 552 128 16 aeb5c2 opens
-text 48 187 Main d8dee9 false "tamanho"
-text 248 187 Main 88c0d0 false "auto"
-fill 248 210 40 2 88c0d0
-text 248 215 Small 88c0d0 false "12"
-text 303 191 Small d8dee9 false "A"
-text 303 215 Small aeb5c2 false "10"
-text 358 187 Main d8dee9 false "A"
-text 358 215 Small aeb5c2 false "12"
-text 413 181 Lead d8dee9 false "A"
-text 413 215 Small aeb5c2 false "14"
-text 468 175 Head d8dee9 false "A"
-text 468 215 Small aeb5c2 false "16"
-text 48 271 Main d8dee9 false "tamanho"
-text 248 271 Main 88c0d0 false "auto"
-fill 248 294 40 2 88c0d0
-text 248 299 Small 88c0d0 false "12"
-text 303 275 Small d8dee9 false "A"
-text 303 299 Small aeb5c2 false "10"
-text 358 271 Main d8dee9 false "A"
-text 358 299 Small aeb5c2 false "12"
-text 413 265 Lead d8dee9 false "A"
-text 413 299 Small aeb5c2 false "14"
-text 468 259 Head d8dee9 false "A"
-text 468 299 Small aeb5c2 false "16"
-text 48 354 Small 88c0d0 true "texto e barra"
-text 48 407 Main d8dee9 false "tamanho do texto"
-text 248 411 Small d8dee9 false "A"
-text 248 435 Small aeb5c2 false "10"
-text 303 407 Main 88c0d0 false "A"
-fill 303 430 10 2 88c0d0
-text 303 435 Small 88c0d0 false "12"
-text 358 401 Lead d8dee9 false "A"
-text 358 435 Small aeb5c2 false "14"
-text 413 395 Head d8dee9 false "A"
-text 413 435 Small aeb5c2 false "16"
-text 48 491 Main d8dee9 false "conjunto de ícones"
-text 248 491 Main 88c0d0 false "▰▱▰▱ ▰"
-fill 248 514 60 2 88c0d0
-text 248 519 Small 88c0d0 false "Stone"
-text 318 491 Main d8dee9 false "━─━─ ✦"
-text 318 519 Small aeb5c2 false "Star"
-text 388 491 Main d8dee9 false "▮▯▮▯ ➤"
-text 388 519 Small aeb5c2 false "Banner"
-text 48 574 Small 88c0d0 true "aplicativos"
-text 48 610 Main d8dee9 false "espaçamento"
-text 48 634 Main d8dee9 false "dos aplicativos"
-text 248 610 Main 88c0d0 false "grupos"
-sign 552 612 16 aeb5c2 opens
-text 48 694 Small 88c0d0 true "som"
+text 48 126 Main d8dee9 false "tamanho"
+text 248 126 Main 88c0d0 false "auto"
+fill 248 149 40 2 88c0d0
+text 248 154 Small 88c0d0 false "12"
+text 303 130 Small d8dee9 false "A"
+text 303 154 Small aeb5c2 false "10"
+text 358 126 Main d8dee9 false "A"
+text 358 154 Small aeb5c2 false "12"
+text 413 120 Lead d8dee9 false "A"
+text 413 154 Small aeb5c2 false "14"
+text 468 114 Head d8dee9 false "A"
+text 468 154 Small aeb5c2 false "16"
+text 48 210 Main d8dee9 false "tamanho"
+text 248 210 Main 88c0d0 false "auto"
+fill 248 233 40 2 88c0d0
+text 248 238 Small 88c0d0 false "12"
+text 303 214 Small d8dee9 false "A"
+text 303 238 Small aeb5c2 false "10"
+text 358 210 Main d8dee9 false "A"
+text 358 238 Small aeb5c2 false "12"
+text 413 204 Lead d8dee9 false "A"
+text 413 238 Small aeb5c2 false "14"
+text 468 198 Head d8dee9 false "A"
+text 468 238 Small aeb5c2 false "16"
+text 48 293 Small 88c0d0 true "texto e barra"
+text 48 346 Main d8dee9 false "tamanho do texto"
+text 248 350 Small d8dee9 false "A"
+text 248 374 Small aeb5c2 false "10"
+text 303 346 Main 88c0d0 false "A"
+fill 303 369 10 2 88c0d0
+text 303 374 Small 88c0d0 false "12"
+text 358 340 Lead d8dee9 false "A"
+text 358 374 Small aeb5c2 false "14"
+text 413 334 Head d8dee9 false "A"
+text 413 374 Small aeb5c2 false "16"
+text 48 430 Main d8dee9 false "conjunto de ícones"
+text 248 430 Main 88c0d0 false "▰▱▰▱ ▰"
+fill 248 453 60 2 88c0d0
+text 248 458 Small 88c0d0 false "Stone"
+text 318 430 Main d8dee9 false "━─━─ ✦"
+text 318 458 Small aeb5c2 false "Star"
+text 388 430 Main d8dee9 false "▮▯▮▯ ➤"
+text 388 458 Small aeb5c2 false "Banner"
+text 48 513 Small 88c0d0 true "aplicativos"
+text 48 549 Main d8dee9 false "espaçamento"
+text 48 573 Main d8dee9 false "dos aplicativos"
+text 248 549 Main 88c0d0 false "grupos"
+sign 552 551 16 aeb5c2 opens
+text 48 633 Small 88c0d0 true "som"
+fill 0 657 600 44 4c525e
+fill 0 657 3 44 88c0d0
+text 48 669 Main d8dee9 true "volume"
+text 248 669 Main 88c0d0 false "medidor"
+sign 552 671 16 aeb5c2 opens
+text 48 767 Small aeb5c2 false "mais 1"
+fill 24 786 552 1 4c525e
+text 24 803 Small d8dee9 false "voltar"
+fill 74 800 37 21 4c525e
+fill 74 800 37 1 aeb5c2
+fill 74 820 37 1 aeb5c2
+fill 74 801 1 19 aeb5c2
+fill 110 801 1 19 aeb5c2
+text 82 803 Small d8dee9 false "Esc"
+text 127 803 Small d8dee9 false "abrir"
+fill 170 800 51 21 4c525e
+fill 170 800 51 1 aeb5c2
+fill 170 820 51 1 aeb5c2
+fill 170 801 1 19 aeb5c2
+fill 220 801 1 19 aeb5c2
+text 178 803 Small d8dee9 false "Enter"
+text 237 803 Small d8dee9 false "alterar"
+fill 294 800 37 21 4c525e
+fill 294 800 37 1 aeb5c2
+fill 294 820 37 1 aeb5c2
+fill 294 801 1 19 aeb5c2
+fill 330 801 1 19 aeb5c2
+text 302 803 Small d8dee9 false "← →"
+text 347 803 Small d8dee9 false "ações"
+fill 390 800 30 21 4c525e
+fill 390 800 30 1 aeb5c2
+fill 390 820 30 1 aeb5c2
+fill 390 801 1 19 aeb5c2
+fill 419 801 1 19 aeb5c2
+text 398 803 Small d8dee9 false "F9"
+# pick row 27 lit
+sign 24 26 16 88c0d0 menu
+text 541 28 Small aeb5c2 false "falar"
+symbol 48 24 aeb5c2 false "p"
+symbol 58 24 aeb5c2 false "e"
+symbol 68 24 aeb5c2 false "s"
+symbol 78 24 aeb5c2 false "q"
+symbol 88 24 aeb5c2 false "u"
+symbol 98 24 aeb5c2 false "i"
+symbol 108 24 aeb5c2 false "s"
+symbol 118 24 aeb5c2 false "a"
+symbol 128 24 aeb5c2 false "r"
+symbol 148 24 aeb5c2 false "e"
+symbol 158 24 aeb5c2 false "m"
+symbol 178 24 aeb5c2 false "p"
+symbol 188 24 aeb5c2 false "i"
+symbol 198 24 aeb5c2 false "c"
+symbol 208 24 aeb5c2 false "k"
+fill 24 56 552 1 4c525e
+sign 24 68 16 88c0d0 back
+text 48 70 Small 88c0d0 false "início"
+text 90 70 Small aeb5c2 false " / "
+text 111 70 Small d8dee9 false "pick"
+fill 24 96 552 1 4c525e
+text 48 175 Main d8dee9 false "tamanho"
+text 248 175 Main 88c0d0 false "auto"
+fill 248 198 40 2 88c0d0
+text 248 203 Small 88c0d0 false "12"
+text 303 179 Small d8dee9 false "A"
+text 303 203 Small aeb5c2 false "10"
+text 358 175 Main d8dee9 false "A"
+text 358 203 Small aeb5c2 false "12"
+text 413 169 Lead d8dee9 false "A"
+text 413 203 Small aeb5c2 false "14"
+text 468 163 Head d8dee9 false "A"
+text 468 203 Small aeb5c2 false "16"
+text 48 258 Small 88c0d0 true "texto e barra"
+text 48 311 Main d8dee9 false "tamanho do texto"
+text 248 315 Small d8dee9 false "A"
+text 248 339 Small aeb5c2 false "10"
+text 303 311 Main 88c0d0 false "A"
+fill 303 334 10 2 88c0d0
+text 303 339 Small 88c0d0 false "12"
+text 358 305 Lead d8dee9 false "A"
+text 358 339 Small aeb5c2 false "14"
+text 413 299 Head d8dee9 false "A"
+text 413 339 Small aeb5c2 false "16"
+text 48 395 Main d8dee9 false "conjunto de ícones"
+text 248 395 Main 88c0d0 false "▰▱▰▱ ▰"
+fill 248 418 60 2 88c0d0
+text 248 423 Small 88c0d0 false "Stone"
+text 318 395 Main d8dee9 false "━─━─ ✦"
+text 318 423 Small aeb5c2 false "Star"
+text 388 395 Main d8dee9 false "▮▯▮▯ ➤"
+text 388 423 Small aeb5c2 false "Banner"
+text 48 478 Small 88c0d0 true "aplicativos"
+text 48 514 Main d8dee9 false "espaçamento"
+text 48 538 Main d8dee9 false "dos aplicativos"
+text 248 514 Main 88c0d0 false "grupos"
+sign 552 516 16 aeb5c2 opens
+text 48 598 Small 88c0d0 true "som"
+text 48 634 Main d8dee9 false "volume"
+text 248 634 Main 88c0d0 false "medidor"
+sign 552 636 16 aeb5c2 opens
+text 48 694 Small 88c0d0 true "rede"
 fill 0 718 600 44 4c525e
 fill 0 718 3 44 88c0d0
-text 48 730 Main d8dee9 true "volume"
-text 248 730 Main 88c0d0 false "medidor"
+text 48 730 Main d8dee9 true "Bluetooth"
+text 248 730 Main 88c0d0 false "visível"
 sign 552 732 16 aeb5c2 opens
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
@@ -3385,7 +3482,7 @@ text 246 669 Lead 88c0d0 false "▰"
 text 258 673 Main 9ea5b2 false "▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱"
 text 448 673 Main 88c0d0 false "36 px"
 text 48 727 Small aeb5c2 false "mais 5"
-text 48 764 Small aeb5c2 false "how wide the pad is along its edge."
+text 48 764 Small aeb5c2 false "how wide minimized windows are along their edge."
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
 fill 74 800 37 21 4c525e
@@ -3492,7 +3589,7 @@ text 246 669 Lead 88c0d0 false "▰"
 text 258 673 Main 9ea5b2 false "▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱"
 text 448 673 Main 88c0d0 false "36 px"
 text 48 727 Small aeb5c2 false "mais 5"
-text 48 764 Small aeb5c2 false "how tall the pad is."
+text 48 764 Small aeb5c2 false "how tall minimized windows are."
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
 fill 74 800 37 21 4c525e
@@ -3594,7 +3691,7 @@ text 246 625 Lead 88c0d0 false "▰"
 text 258 629 Main 9ea5b2 false "▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱"
 text 448 629 Main 88c0d0 false "36 px"
 text 48 727 Small aeb5c2 false "mais 5"
-text 48 764 Small aeb5c2 false "how wide the pad is when it stands at a side."
+text 48 764 Small aeb5c2 false "how wide minimized windows are at a side."
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
 fill 74 800 37 21 4c525e
@@ -4183,8 +4280,7 @@ text 48 681 Main d8dee9 false "teclado na tela"
 text 248 681 Main 9ea5b2 false "▰"
 text 258 681 Main 9ea5b2 false "▱"
 text 278 681 Main aeb5c2 false "desativado"
-text 48 727 Small aeb5c2 false "mais 1"
-text 48 764 Small aeb5c2 false "the bar moves as things change: a gauge fills, a sign fades."
+text 48 764 Small aeb5c2 false "the bar moves as things change."
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
 fill 74 800 37 21 4c525e
@@ -4200,19 +4296,19 @@ fill 198 820 51 1 aeb5c2
 fill 198 801 1 19 aeb5c2
 fill 248 801 1 19 aeb5c2
 text 206 803 Small d8dee9 false "Enter"
-text 265 803 Small d8dee9 false "mover"
-fill 308 800 72 21 4c525e
-fill 308 800 72 1 aeb5c2
-fill 308 820 72 1 aeb5c2
-fill 308 801 1 19 aeb5c2
-fill 379 801 1 19 aeb5c2
-text 316 803 Small d8dee9 false "Ctrl+↑ ↓"
-text 396 803 Small 8c93a0 false "ações"
-fill 439 800 30 1 8c93a0
-fill 439 820 30 1 8c93a0
-fill 439 801 1 19 8c93a0
-fill 468 801 1 19 8c93a0
-text 447 803 Small 8c93a0 false "F9"
+text 265 803 Small d8dee9 false "alterar"
+fill 322 800 37 21 4c525e
+fill 322 800 37 1 aeb5c2
+fill 322 820 37 1 aeb5c2
+fill 322 801 1 19 aeb5c2
+fill 358 801 1 19 aeb5c2
+text 330 803 Small d8dee9 false "← →"
+text 375 803 Small 8c93a0 false "ações"
+fill 418 800 30 1 8c93a0
+fill 418 820 30 1 8c93a0
+fill 418 801 1 19 8c93a0
+fill 447 801 1 19 8c93a0
+text 426 803 Small 8c93a0 false "F9"
 # switch row 0 lit
 sign 24 26 16 88c0d0 menu
 text 541 28 Small aeb5c2 false "falar"
@@ -4273,8 +4369,7 @@ text 48 681 Main d8dee9 false "teclado na tela"
 text 248 681 Main 9ea5b2 false "▰"
 text 258 681 Main 9ea5b2 false "▱"
 text 278 681 Main aeb5c2 false "desativado"
-text 48 727 Small aeb5c2 false "mais 1"
-text 48 764 Small aeb5c2 false "the bar moves as things change: a gauge fills, a sign fades."
+text 48 764 Small aeb5c2 false "the bar moves as things change."
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
 fill 74 800 37 21 4c525e
@@ -4290,19 +4385,19 @@ fill 198 820 51 1 aeb5c2
 fill 198 801 1 19 aeb5c2
 fill 248 801 1 19 aeb5c2
 text 206 803 Small d8dee9 false "Enter"
-text 265 803 Small d8dee9 false "mover"
-fill 308 800 72 21 4c525e
-fill 308 800 72 1 aeb5c2
-fill 308 820 72 1 aeb5c2
-fill 308 801 1 19 aeb5c2
-fill 379 801 1 19 aeb5c2
-text 316 803 Small d8dee9 false "Ctrl+↑ ↓"
-text 396 803 Small 8c93a0 false "ações"
-fill 439 800 30 1 8c93a0
-fill 439 820 30 1 8c93a0
-fill 439 801 1 19 8c93a0
-fill 468 801 1 19 8c93a0
-text 447 803 Small 8c93a0 false "F9"
+text 265 803 Small d8dee9 false "alterar"
+fill 322 800 37 21 4c525e
+fill 322 800 37 1 aeb5c2
+fill 322 820 37 1 aeb5c2
+fill 322 801 1 19 aeb5c2
+fill 358 801 1 19 aeb5c2
+text 330 803 Small d8dee9 false "← →"
+text 375 803 Small 8c93a0 false "ações"
+fill 418 800 30 1 8c93a0
+fill 418 820 30 1 8c93a0
+fill 418 801 1 19 8c93a0
+fill 447 801 1 19 8c93a0
+text 426 803 Small 8c93a0 false "F9"
 # switch row 1 lit
 sign 24 26 16 88c0d0 menu
 text 541 28 Small aeb5c2 false "falar"
@@ -4363,7 +4458,6 @@ text 48 681 Main d8dee9 false "teclado na tela"
 text 248 681 Main 9ea5b2 false "▰"
 text 258 681 Main 9ea5b2 false "▱"
 text 278 681 Main aeb5c2 false "desativado"
-text 48 727 Small aeb5c2 false "mais 1"
 text 48 764 Small aeb5c2 false "the icons other apps put on the bar, such as a chat app."
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
@@ -4380,19 +4474,19 @@ fill 177 820 51 1 aeb5c2
 fill 177 801 1 19 aeb5c2
 fill 227 801 1 19 aeb5c2
 text 185 803 Small d8dee9 false "Enter"
-text 244 803 Small d8dee9 false "mover"
-fill 287 800 72 21 4c525e
-fill 287 800 72 1 aeb5c2
-fill 287 820 72 1 aeb5c2
-fill 287 801 1 19 aeb5c2
-fill 358 801 1 19 aeb5c2
-text 295 803 Small d8dee9 false "Ctrl+↑ ↓"
-text 375 803 Small 8c93a0 false "ações"
-fill 418 800 30 1 8c93a0
-fill 418 820 30 1 8c93a0
-fill 418 801 1 19 8c93a0
-fill 447 801 1 19 8c93a0
-text 426 803 Small 8c93a0 false "F9"
+text 244 803 Small d8dee9 false "alterar"
+fill 301 800 37 21 4c525e
+fill 301 800 37 1 aeb5c2
+fill 301 820 37 1 aeb5c2
+fill 301 801 1 19 aeb5c2
+fill 337 801 1 19 aeb5c2
+text 309 803 Small d8dee9 false "← →"
+text 354 803 Small 8c93a0 false "ações"
+fill 397 800 30 1 8c93a0
+fill 397 820 30 1 8c93a0
+fill 397 801 1 19 8c93a0
+fill 426 801 1 19 8c93a0
+text 405 803 Small 8c93a0 false "F9"
 # switch row 2 lit
 sign 24 26 16 88c0d0 menu
 text 541 28 Small aeb5c2 false "falar"
@@ -4453,8 +4547,6 @@ text 48 681 Main d8dee9 false "teclado na tela"
 text 248 681 Main 9ea5b2 false "▰"
 text 258 681 Main 9ea5b2 false "▱"
 text 278 681 Main aeb5c2 false "desativado"
-text 48 727 Small aeb5c2 false "mais 1"
-text 48 764 Small aeb5c2 false "a band of the theme color behind the pad."
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
 fill 74 800 37 21 4c525e
@@ -4470,19 +4562,19 @@ fill 177 820 51 1 aeb5c2
 fill 177 801 1 19 aeb5c2
 fill 227 801 1 19 aeb5c2
 text 185 803 Small d8dee9 false "Enter"
-text 244 803 Small d8dee9 false "mover"
-fill 287 800 72 21 4c525e
-fill 287 800 72 1 aeb5c2
-fill 287 820 72 1 aeb5c2
-fill 287 801 1 19 aeb5c2
-fill 358 801 1 19 aeb5c2
-text 295 803 Small d8dee9 false "Ctrl+↑ ↓"
-text 375 803 Small 8c93a0 false "ações"
-fill 418 800 30 1 8c93a0
-fill 418 820 30 1 8c93a0
-fill 418 801 1 19 8c93a0
-fill 447 801 1 19 8c93a0
-text 426 803 Small 8c93a0 false "F9"
+text 244 803 Small d8dee9 false "alterar"
+fill 301 800 37 21 4c525e
+fill 301 800 37 1 aeb5c2
+fill 301 820 37 1 aeb5c2
+fill 301 801 1 19 aeb5c2
+fill 337 801 1 19 aeb5c2
+text 309 803 Small d8dee9 false "← →"
+text 354 803 Small 8c93a0 false "ações"
+fill 397 800 30 1 8c93a0
+fill 397 820 30 1 8c93a0
+fill 397 801 1 19 8c93a0
+fill 426 801 1 19 8c93a0
+text 405 803 Small 8c93a0 false "F9"
 # switch row 3 lit
 sign 24 26 16 88c0d0 menu
 text 541 28 Small aeb5c2 false "falar"
@@ -4543,7 +4635,6 @@ text 48 681 Main d8dee9 false "teclado na tela"
 text 248 681 Main 9ea5b2 false "▰"
 text 258 681 Main 9ea5b2 false "▱"
 text 278 681 Main aeb5c2 false "desativado"
-text 48 727 Small aeb5c2 false "mais 1"
 text 48 764 Small aeb5c2 false "search finds what words mean, not only the words."
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
@@ -4560,19 +4651,19 @@ fill 198 820 51 1 aeb5c2
 fill 198 801 1 19 aeb5c2
 fill 248 801 1 19 aeb5c2
 text 206 803 Small d8dee9 false "Enter"
-text 265 803 Small d8dee9 false "mover"
-fill 308 800 72 21 4c525e
-fill 308 800 72 1 aeb5c2
-fill 308 820 72 1 aeb5c2
-fill 308 801 1 19 aeb5c2
-fill 379 801 1 19 aeb5c2
-text 316 803 Small d8dee9 false "Ctrl+↑ ↓"
-text 396 803 Small 8c93a0 false "ações"
-fill 439 800 30 1 8c93a0
-fill 439 820 30 1 8c93a0
-fill 439 801 1 19 8c93a0
-fill 468 801 1 19 8c93a0
-text 447 803 Small 8c93a0 false "F9"
+text 265 803 Small d8dee9 false "alterar"
+fill 322 800 37 21 4c525e
+fill 322 800 37 1 aeb5c2
+fill 322 820 37 1 aeb5c2
+fill 322 801 1 19 aeb5c2
+fill 358 801 1 19 aeb5c2
+text 330 803 Small d8dee9 false "← →"
+text 375 803 Small 8c93a0 false "ações"
+fill 418 800 30 1 8c93a0
+fill 418 820 30 1 8c93a0
+fill 418 801 1 19 8c93a0
+fill 447 801 1 19 8c93a0
+text 426 803 Small 8c93a0 false "F9"
 # switch row 4 lit
 sign 24 26 16 88c0d0 menu
 text 541 28 Small aeb5c2 false "falar"
@@ -4633,7 +4724,6 @@ text 48 681 Main d8dee9 false "teclado na tela"
 text 248 681 Main 9ea5b2 false "▰"
 text 258 681 Main 9ea5b2 false "▱"
 text 278 681 Main aeb5c2 false "desativado"
-text 48 727 Small aeb5c2 false "mais 1"
 text 48 764 Small aeb5c2 false "home keeps what you copy, to paste it again later."
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
@@ -4650,19 +4740,19 @@ fill 177 820 51 1 aeb5c2
 fill 177 801 1 19 aeb5c2
 fill 227 801 1 19 aeb5c2
 text 185 803 Small d8dee9 false "Enter"
-text 244 803 Small d8dee9 false "mover"
-fill 287 800 72 21 4c525e
-fill 287 800 72 1 aeb5c2
-fill 287 820 72 1 aeb5c2
-fill 287 801 1 19 aeb5c2
-fill 358 801 1 19 aeb5c2
-text 295 803 Small d8dee9 false "Ctrl+↑ ↓"
-text 375 803 Small 8c93a0 false "ações"
-fill 418 800 30 1 8c93a0
-fill 418 820 30 1 8c93a0
-fill 418 801 1 19 8c93a0
-fill 447 801 1 19 8c93a0
-text 426 803 Small 8c93a0 false "F9"
+text 244 803 Small d8dee9 false "alterar"
+fill 301 800 37 21 4c525e
+fill 301 800 37 1 aeb5c2
+fill 301 820 37 1 aeb5c2
+fill 301 801 1 19 aeb5c2
+fill 337 801 1 19 aeb5c2
+text 309 803 Small d8dee9 false "← →"
+text 354 803 Small 8c93a0 false "ações"
+fill 397 800 30 1 8c93a0
+fill 397 820 30 1 8c93a0
+fill 397 801 1 19 8c93a0
+fill 426 801 1 19 8c93a0
+text 405 803 Small 8c93a0 false "F9"
 # switch row 5 lit
 sign 24 26 16 88c0d0 menu
 text 541 28 Small aeb5c2 false "falar"
@@ -4723,7 +4813,6 @@ text 48 681 Main d8dee9 false "teclado na tela"
 text 248 681 Main 9ea5b2 false "▰"
 text 258 681 Main 9ea5b2 false "▱"
 text 278 681 Main aeb5c2 false "desativado"
-text 48 727 Small aeb5c2 false "mais 1"
 text 48 764 Small aeb5c2 false "a notice at 15% and at 5%"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
@@ -4740,19 +4829,19 @@ fill 198 820 51 1 aeb5c2
 fill 198 801 1 19 aeb5c2
 fill 248 801 1 19 aeb5c2
 text 206 803 Small d8dee9 false "Enter"
-text 265 803 Small d8dee9 false "mover"
-fill 308 800 72 21 4c525e
-fill 308 800 72 1 aeb5c2
-fill 308 820 72 1 aeb5c2
-fill 308 801 1 19 aeb5c2
-fill 379 801 1 19 aeb5c2
-text 316 803 Small d8dee9 false "Ctrl+↑ ↓"
-text 396 803 Small 8c93a0 false "ações"
-fill 439 800 30 1 8c93a0
-fill 439 820 30 1 8c93a0
-fill 439 801 1 19 8c93a0
-fill 468 801 1 19 8c93a0
-text 447 803 Small 8c93a0 false "F9"
+text 265 803 Small d8dee9 false "alterar"
+fill 322 800 37 21 4c525e
+fill 322 800 37 1 aeb5c2
+fill 322 820 37 1 aeb5c2
+fill 322 801 1 19 aeb5c2
+fill 358 801 1 19 aeb5c2
+text 330 803 Small d8dee9 false "← →"
+text 375 803 Small 8c93a0 false "ações"
+fill 418 800 30 1 8c93a0
+fill 418 820 30 1 8c93a0
+fill 418 801 1 19 8c93a0
+fill 447 801 1 19 8c93a0
+text 426 803 Small 8c93a0 false "F9"
 # switch row 6 lit
 sign 24 26 16 88c0d0 menu
 text 541 28 Small aeb5c2 false "falar"
@@ -4779,38 +4868,40 @@ text 48 70 Small 88c0d0 false "início"
 text 90 70 Small aeb5c2 false " / "
 text 111 70 Small d8dee9 false "switch"
 fill 24 96 552 1 4c525e
-text 48 109 Main d8dee9 false "bandeja do sistema"
-text 248 109 Main 9ea5b2 false "▰"
-text 258 109 Main 9ea5b2 false "▱"
-text 278 109 Main aeb5c2 false "desativado"
-text 48 169 Small 88c0d0 true "pad"
-text 48 205 Main d8dee9 false "faixa"
-text 248 205 Main 9ea5b2 false "▰"
-text 258 205 Main 9ea5b2 false "▱"
-text 278 205 Main aeb5c2 false "desativado"
-text 48 265 Small 88c0d0 true "pesquisar"
-text 48 301 Main d8dee9 false "pesquisar por"
-text 48 325 Main d8dee9 false "significado"
-text 248 301 Main 88c0d0 false "▰▰"
-text 278 301 Main 88c0d0 false "ativado"
-text 48 385 Small 88c0d0 true "área de transferência"
-text 48 421 Main d8dee9 false "histórico da área"
-text 48 445 Main d8dee9 false "de transferência"
-text 248 421 Main 9ea5b2 false "▰"
-text 258 421 Main 9ea5b2 false "▱"
-text 278 421 Main aeb5c2 false "desativado"
-text 48 505 Small 88c0d0 true "bateria fraca"
-text 48 541 Main d8dee9 false "aviso"
-text 248 541 Main 88c0d0 false "▰▰"
-text 278 541 Main 88c0d0 false "ativado"
-text 48 601 Small 88c0d0 true "na tela"
-fill 0 625 600 44 4c525e
-fill 0 625 3 44 88c0d0
-text 48 637 Main d8dee9 true "teclado na tela"
-text 248 637 Main 9ea5b2 false "▰"
-text 258 637 Main 9ea5b2 false "▱"
-text 278 637 Main aeb5c2 false "desativado"
-text 48 727 Small aeb5c2 false "mais 1"
+text 48 109 Main d8dee9 false "movimento"
+text 248 109 Main 88c0d0 false "▰▰"
+text 278 109 Main 88c0d0 false "ativado"
+text 48 153 Main d8dee9 false "bandeja do sistema"
+text 248 153 Main 9ea5b2 false "▰"
+text 258 153 Main 9ea5b2 false "▱"
+text 278 153 Main aeb5c2 false "desativado"
+text 48 213 Small 88c0d0 true "pad"
+text 48 249 Main d8dee9 false "faixa"
+text 248 249 Main 9ea5b2 false "▰"
+text 258 249 Main 9ea5b2 false "▱"
+text 278 249 Main aeb5c2 false "desativado"
+text 48 309 Small 88c0d0 true "pesquisar"
+text 48 345 Main d8dee9 false "pesquisar por"
+text 48 369 Main d8dee9 false "significado"
+text 248 345 Main 88c0d0 false "▰▰"
+text 278 345 Main 88c0d0 false "ativado"
+text 48 429 Small 88c0d0 true "área de transferência"
+text 48 465 Main d8dee9 false "histórico da área"
+text 48 489 Main d8dee9 false "de transferência"
+text 248 465 Main 9ea5b2 false "▰"
+text 258 465 Main 9ea5b2 false "▱"
+text 278 465 Main aeb5c2 false "desativado"
+text 48 549 Small 88c0d0 true "bateria fraca"
+text 48 585 Main d8dee9 false "aviso"
+text 248 585 Main 88c0d0 false "▰▰"
+text 278 585 Main 88c0d0 false "ativado"
+text 48 645 Small 88c0d0 true "na tela"
+fill 0 669 600 44 4c525e
+fill 0 669 3 44 88c0d0
+text 48 681 Main d8dee9 true "teclado na tela"
+text 248 681 Main 9ea5b2 false "▰"
+text 258 681 Main 9ea5b2 false "▱"
+text 278 681 Main aeb5c2 false "desativado"
 text 48 764 Small aeb5c2 false "a keyboard on the screen, for a touch screen."
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
@@ -4827,105 +4918,19 @@ fill 177 820 51 1 aeb5c2
 fill 177 801 1 19 aeb5c2
 fill 227 801 1 19 aeb5c2
 text 185 803 Small d8dee9 false "Enter"
-text 244 803 Small d8dee9 false "mover"
-fill 287 800 72 21 4c525e
-fill 287 800 72 1 aeb5c2
-fill 287 820 72 1 aeb5c2
-fill 287 801 1 19 aeb5c2
-fill 358 801 1 19 aeb5c2
-text 295 803 Small d8dee9 false "Ctrl+↑ ↓"
-text 375 803 Small 8c93a0 false "ações"
-fill 418 800 30 1 8c93a0
-fill 418 820 30 1 8c93a0
-fill 418 801 1 19 8c93a0
-fill 447 801 1 19 8c93a0
-text 426 803 Small 8c93a0 false "F9"
-# switch row 7 lit
-sign 24 26 16 88c0d0 menu
-text 541 28 Small aeb5c2 false "falar"
-symbol 48 24 aeb5c2 false "p"
-symbol 58 24 aeb5c2 false "e"
-symbol 68 24 aeb5c2 false "s"
-symbol 78 24 aeb5c2 false "q"
-symbol 88 24 aeb5c2 false "u"
-symbol 98 24 aeb5c2 false "i"
-symbol 108 24 aeb5c2 false "s"
-symbol 118 24 aeb5c2 false "a"
-symbol 128 24 aeb5c2 false "r"
-symbol 148 24 aeb5c2 false "e"
-symbol 158 24 aeb5c2 false "m"
-symbol 178 24 aeb5c2 false "s"
-symbol 188 24 aeb5c2 false "w"
-symbol 198 24 aeb5c2 false "i"
-symbol 208 24 aeb5c2 false "t"
-symbol 218 24 aeb5c2 false "c"
-symbol 228 24 aeb5c2 false "h"
-fill 24 56 552 1 4c525e
-sign 24 68 16 88c0d0 back
-text 48 70 Small 88c0d0 false "início"
-text 90 70 Small aeb5c2 false " / "
-text 111 70 Small d8dee9 false "switch"
-fill 24 96 552 1 4c525e
-text 48 166 Small 88c0d0 true "pad"
-text 48 202 Main d8dee9 false "faixa"
-text 248 202 Main 9ea5b2 false "▰"
-text 258 202 Main 9ea5b2 false "▱"
-text 278 202 Main aeb5c2 false "desativado"
-text 48 262 Small 88c0d0 true "pesquisar"
-text 48 298 Main d8dee9 false "pesquisar por"
-text 48 322 Main d8dee9 false "significado"
-text 248 298 Main 88c0d0 false "▰▰"
-text 278 298 Main 88c0d0 false "ativado"
-text 48 382 Small 88c0d0 true "área de transferência"
-text 48 418 Main d8dee9 false "histórico da área"
-text 48 442 Main d8dee9 false "de transferência"
-text 248 418 Main 9ea5b2 false "▰"
-text 258 418 Main 9ea5b2 false "▱"
-text 278 418 Main aeb5c2 false "desativado"
-text 48 502 Small 88c0d0 true "bateria fraca"
-text 48 538 Main d8dee9 false "aviso"
-text 248 538 Main 88c0d0 false "▰▰"
-text 278 538 Main 88c0d0 false "ativado"
-text 48 598 Small 88c0d0 true "na tela"
-text 48 634 Main d8dee9 false "teclado na tela"
-text 248 634 Main 9ea5b2 false "▰"
-text 258 634 Main 9ea5b2 false "▱"
-text 278 634 Main aeb5c2 false "desativado"
-text 48 694 Small 88c0d0 true "rede"
-fill 0 718 600 44 4c525e
-fill 0 718 3 44 88c0d0
-text 48 730 Main d8dee9 true "Bluetooth"
-text 248 730 Main 88c0d0 false "▰▰"
-text 278 730 Main 88c0d0 false "ativado"
-fill 24 786 552 1 4c525e
-text 24 803 Small d8dee9 false "voltar"
-fill 74 800 37 21 4c525e
-fill 74 800 37 1 aeb5c2
-fill 74 820 37 1 aeb5c2
-fill 74 801 1 19 aeb5c2
-fill 110 801 1 19 aeb5c2
-text 82 803 Small d8dee9 false "Esc"
-text 127 803 Small d8dee9 false "desativar"
-fill 198 800 51 21 4c525e
-fill 198 800 51 1 aeb5c2
-fill 198 820 51 1 aeb5c2
-fill 198 801 1 19 aeb5c2
-fill 248 801 1 19 aeb5c2
-text 206 803 Small d8dee9 false "Enter"
-text 265 803 Small d8dee9 false "mover"
-fill 308 800 72 21 4c525e
-fill 308 800 72 1 aeb5c2
-fill 308 820 72 1 aeb5c2
-fill 308 801 1 19 aeb5c2
-fill 379 801 1 19 aeb5c2
-text 316 803 Small d8dee9 false "Ctrl+↑ ↓"
-text 396 803 Small d8dee9 false "ações"
-fill 439 800 30 21 4c525e
-fill 439 800 30 1 aeb5c2
-fill 439 820 30 1 aeb5c2
-fill 439 801 1 19 aeb5c2
-fill 468 801 1 19 aeb5c2
-text 447 803 Small d8dee9 false "F9"
+text 244 803 Small d8dee9 false "alterar"
+fill 301 800 37 21 4c525e
+fill 301 800 37 1 aeb5c2
+fill 301 820 37 1 aeb5c2
+fill 301 801 1 19 aeb5c2
+fill 337 801 1 19 aeb5c2
+text 309 803 Small d8dee9 false "← →"
+text 354 803 Small 8c93a0 false "ações"
+fill 397 800 30 1 8c93a0
+fill 397 820 30 1 8c93a0
+fill 397 801 1 19 8c93a0
+fill 426 801 1 19 8c93a0
+text 405 803 Small 8c93a0 false "F9"
 # rows at rest
 sign 24 26 16 88c0d0 menu
 text 541 28 Small aeb5c2 false "falar"

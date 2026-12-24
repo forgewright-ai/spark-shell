@@ -132,6 +132,8 @@ fn enter_opens_a_pick_as_a_list_and_a_look_stays() {
         [
             ("top", "check", None),
             ("bottom", "blank", Some("bar_bottom")),
+            ("left", "blank", Some("bar_left")),
+            ("right", "blank", Some("bar_right")),
             ("hidden", "blank", Some("bar_off"))
         ]
     );
@@ -443,4 +445,76 @@ fn every_chip_on_the_strip_says_its_word_on_every_page() {
             }
         }
     }
+}
+
+/// The bar's page as its provider sends it (designer C and D, 2026-12-23): a module is a pick of the provider's own
+/// words, two values or four; a move only where the wire says movable, so the last group's take no Ctrl+Up or
+/// Ctrl+Down; F9 only where the module has a move or a page, dim on one with neither.
+#[test]
+fn a_module_is_a_pick_and_moves_and_acts_only_where_the_wire_says() {
+    use spark_dialog::display::screens::Side;
+    let a = lit("bar", "volume");
+    let p = a.key_places(1).expect("the four places");
+    assert!(
+        p.enter.live && p.enter.word == "open" && p.third.word == "change",
+        "{:?} {:?}",
+        p.enter,
+        p.third
+    );
+    let a2 = lit("bar", "wired network");
+    let row = &a2.providers[0].rows.rows.iter().find(|r| r.text == "wired network").unwrap().clone();
+    let shown: Vec<_> = row.step.as_ref().unwrap().values.iter().map(|v| v.shown.as_str()).collect();
+    assert_eq!(shown, ["hidden", "shown"], "two values, the words the provider sends");
+    // a module of the status moves; one of the last group does not, and Ctrl+Up asks for nothing there
+    let mut a = lit("bar", "volume");
+    a.hint_key(HintKey::Place(Side::Above));
+    // (the recorded page has no tools, so the move asked for is refused: proof it was asked)
+    assert!(format!("{:?}", a.reply).contains("this is not offered here now"), "volume moves: {:?}", a.reply);
+    let mut a = lit("bar", "time");
+    a.hint_key(HintKey::Place(Side::Above));
+    a.hint_key(HintKey::Place(Side::Below));
+    assert!(
+        format!("{:?}", a.reply).contains("nothing to move here") && a.running.is_none() && a.queue.is_empty(),
+        "the time does not move: {:?}",
+        a.reply
+    );
+    // F9: the time has its page; the on-screen keyboard has neither a move nor a page, so F9 is dim there
+    assert!(lit("bar", "time").key_places(1).unwrap().actions.live, "the time's settings");
+    assert!(!lit("bar", "on-screen keyboard").key_places(1).unwrap().actions.live, "nothing on F9");
+}
+
+/// The value in use is on its row and in its opened list even off the stops (designer C 3): the minimized windows set
+/// free after a drag, and a width, a width at a side and a height of their own (172, 183 and 64 px).
+#[test]
+fn the_value_in_use_shows_and_is_in_the_list_off_the_stops() {
+    for (text, value) in [("width", "172 px"), ("width at a side", "183 px"), ("height", "64 px")] {
+        let a = lit("bar", text);
+        let row = a.providers[0]
+            .rows
+            .rows
+            .iter()
+            .find(|r| r.text == text && r.group.as_deref() == Some("minimized windows"))
+            .unwrap();
+        let st = row.step.as_ref().unwrap();
+        assert_eq!(st.values[st.at].shown, value, "{text}");
+        let s = frame(&mut lit("bar", text), 600.0, 834.0);
+        assert!(words(&s).iter().any(|w| w.0 == value), "{text}: {value} drawn");
+    }
+    // the place: free is the one in use; the opened list has it, checked
+    let mut a = lit("bar", "place");
+    let at = a
+        .picks()
+        .iter()
+        .position(|it| matches!(it, spark_dialog::app::Item::Row(0, r) if a.providers[0].rows.rows[*r].id == "bar:row:pad-place"))
+        .unwrap();
+    a.sel = at;
+    let s = frame(&mut a, 600.0, 834.0);
+    assert!(words(&s).iter().any(|w| w.0 == "free"), "free on the row");
+    a.hint_key(HintKey::Enter);
+    let rows = &a.folder.as_ref().expect("the list").2.rows;
+    assert!(
+        rows.iter().any(|r| r.text == "free" && r.sign == "check"),
+        "{:?}",
+        rows.iter().map(|r| (&r.text, &r.sign)).collect::<Vec<_>>()
+    );
 }

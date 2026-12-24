@@ -213,7 +213,7 @@
         "kind": "pick"
       },
       "row_kind": "choice",
-      "line": "apps as icons, as names, or both."
+      "line": "apps as icons or as names."
     },
     {
       "id": "home:row:app-spacing",

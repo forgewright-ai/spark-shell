@@ -14102,11 +14102,12 @@ if [ "$(uname -s)" != Darwin ]; then
         and (.rows[] | select(.id == "bar:row:motion") | .switch.on == true and .switch.turn_off == {name: "bar_motion", arguments: {state: "off"}})
         and ([.rows[] | select(.group == "minimized windows") | .id] == ["bar:row:pad-place", "bar:row:pad-width", "bar:row:pad-side", "bar:row:pad-height", "bar:row:pad-show", "bar:row:pad-band"])
         and (.rows[] | select(.id == "bar:row:pad-place") | .step.values[.step.at].sent == "bar" and .step.set.name == "pad_place")
+        and ([.rows[] | select(.id | test("^bar:row:pad-(width|side|height|band)$")) | .muted == true and .step == null and .switch == null and .columns == ["minimized windows are on the bar"]] | length == 4 and all)
         and ([.rows[] | select(.group == "appearance")] | length == 0)
         and (.rows[] | select(.id == "bar:row:workspaces") | (.step.values | length) == 10 and .step.at == 4 and .step.values[4].sent == "5"
             and .step.set == {name: "bar_workspaces", arguments: {}} and .step.key == "count")
         and (.rows[] | select(.id == "bar:row:tray") | .switch == {on: false, turn_on: {name: "bar_tray", arguments: {state: "on"}}, turn_off: {name: "bar_tray", arguments: {state: "off"}}})' "$H/brows.json" >/dev/null \
-        && ok "provide bar rows (B): the place one pick at the top, each place its own tool; under no heading the size a step, auto first with its own size, then 6 to 40; the workspaces 1 to 10, at 5; show, names (theme set words above), the theme's its third step; the tray a switch, off; motion on; the six rows of minimized windows, its place on the bar; no group named appearance" || bad "bar section rows" "$(cut -c1-600 "$H/brows.json")"
+        && ok "provide bar rows (B): the place one pick at the top, each place its own tool; under no heading the size a step, auto first with its own size, then 6 to 40; the workspaces 1 to 10, at 5; show, names (theme set words above), the theme's its third step; the tray a switch, off; motion on; the six rows of minimized windows, its place on the bar, so its sizes and band muted with the reason; no group named appearance" || bad "bar section rows" "$(cut -c1-600 "$H/brows.json")"
     _bauto=$(jq -r '.rows[] | select(.id == "bar:row:size") | .step.values[0].shown' "$H/brows.json")
     mcp bar "$(call 1 bar_size '{"size":"14"}')" "$(call 2 bar_size '{"size":"huge"}')" "$(rq 3 resources/read '{"uri":"spark-shell://bar/rows"}')" "$(call 4 bar_text '{"size":"15"}')" "$(call 5 bar_motion '{"state":"off"}')" "$(call 6 bar_labels '{"state":"off"}')"
     [ "$(ans 1 | jq -r '.result.structuredContent.receipt')" = 'bar size 14' ] && ans 1 | jq -e '.result.structuredContent.undo == {name: "bar_size", arguments: {size: "auto"}}' >/dev/null \
@@ -14146,7 +14147,8 @@ if [ "$(uname -s)" != Darwin ]; then
     jq -e '([.rows[] | select(.step.set.name == "bar_module")]) as $m | ($m | map(.step.set.arguments.name)) as $n
         | ($n | index("lan")) < ($n | index("mic")) and ($n | index("mic")) + 1 == ($n | index("out")) and ($n | index("out")) < ($n | index("clock")) and ($n | length) >= 6
         and ([.rows[].id] | index("bar:row:tray")) < ([.rows[].id] | index($m[0].id))
-        and ($m | all(.tool == null and .step.key == "to" and .step.words == ["less", "more"]))
+        and ($m | all(.tool == null and .step.key == "to" and .step.words == ["back", "next"] and .step.kind == "pick" and .row_kind == "choice"))
+        and (.rows[] | select(.id == "bar:row:module-pad") | .muted == true and .step == null and .columns == ["minimized windows are on the bar"] and .place != null)
         and ([.rows[] | .step.values[]?.shown] | all(length <= 12))   # the dialog drops a step with a longer word (v0.176.1: the rows of levels drew none)
         and ($m[] | select(.step.set.arguments.name == "out") | .text == "volume" and .group == "sound" and .id == "bar:row:module-out" and ([.step.values[] | .sent] == ["hidden", "shown", "pinned", "gauge"]) and .step.values[3].shown == "gauge" and .step.at == 3
             and .place == {up: {name: "bar_move", arguments: {name: "out", to: "left"}}, down: {name: "bar_move", arguments: {name: "out", to: "right"}}})
@@ -14154,7 +14156,7 @@ if [ "$(uname -s)" != Darwin ]; then
         and ($m[] | select(.step.set.arguments.name == "lan") | .group == "network" and ([.step.values[] | .sent] == ["hidden", "shown"]) and .step.at == 1 and .place != null)
         and ($m[] | select(.step.set.arguments.name == "clock") | .text == "time" and .group == "keyboard, battery, time and notifications" and (.step.values | length) == 2 and (has("place") | not))
         and (.rows[-1] | .text == "reset the bar" and .group == null and .tool == {name: "bar_move", arguments: {name: "default"}})' "$H/brows.json" >/dev/null \
-        && ok "provide bar rows, the modules (v0.171): after the section's own rows, each module this machine has under its group, in the bar's order; its value a step left and right change, four values for a level and two for another; its two moves, and none for the time; the last row the shipped order" || bad "bar module rows" "$(jq -c '[.rows[] | select(.step.set.name == "bar_module" or .tool.name == "bar_move")]' "$H/brows.json" 2>&1 | cut -c1-900)"
+        && ok "provide bar rows, the modules (v0.171): after the section's own rows, each module this machine has under its group, in the bar's order; its value a pick left and right change, four values for a level and two for another; its two moves, and none for the time; the minimized windows muted while they are on the bar; the last row the shipped order" || bad "bar module rows" "$(jq -c '[.rows[] | select(.step.set.name == "bar_module" or .tool.name == "bar_move")]' "$H/brows.json" 2>&1 | cut -c1-900)"
     jq -e '([.rows[] | select(.step.set.name == "bar_module")]) as $m
         | ($m[] | select(.step.set.arguments.name == "out") | .more[1:] == [(.place.up + {said: "move earlier"}), (.place.down + {said: "move later"})] and .more[0:1] == [{name: "bar_settings", arguments: {name: "out", page: "sound"}, said: "its settings"}])
         and ($m[] | select(.step.set.arguments.name == "clock") | .more == [{name: "bar_settings", arguments: {name: "clock", page: "clock"}, said: "its settings"}])

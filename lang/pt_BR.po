@@ -12652,27 +12652,6 @@ msgstr "os lugares da barra como ícones, como nomes ou como o tema os desenha."
 msgid "the icons other apps put on the bar, such as a chat app."
 msgstr "os ícones que outros apps põem na barra, como um app de chat."
 
-msgid "the bar moves as things change: a gauge fills, a sign fades."
-msgstr "a barra se move quando algo muda: um medidor enche, um sinal some."
-
-msgid "where the pad of minimized windows stands."
-msgstr "onde fica o painel de janelas minimizadas."
-
-msgid "how wide the pad is along its edge."
-msgstr "a largura do painel ao longo da borda."
-
-msgid "how wide the pad is when it stands at a side."
-msgstr "a largura do painel quando fica de lado."
-
-msgid "how tall the pad is."
-msgstr "a altura do painel."
-
-msgid "the windows on the pad as icons, as names, or as the theme draws them."
-msgstr "as janelas do painel como ícones, como nomes ou como o tema as desenha."
-
-msgid "a band of the theme color behind the pad."
-msgstr "uma faixa da cor do tema atrás do painel."
-
 msgid "how long the screen stays on when nobody uses it."
 msgstr "quanto tempo a tela fica ligada quando ninguém a usa."
 
@@ -12681,9 +12660,6 @@ msgstr "quanto tempo depois de a tela apagar a sessão é bloqueada."
 
 msgid "how large the words in home are."
 msgstr "o tamanho das palavras do início."
-
-msgid "apps as icons, as names, or both."
-msgstr "apps como ícones, como nomes ou ambos."
 
 msgid "how much air stands between the apps."
 msgstr "quanto espaço fica entre os apps."

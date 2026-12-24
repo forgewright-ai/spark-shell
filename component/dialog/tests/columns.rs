@@ -186,11 +186,26 @@ fn full_screen_is_the_parents_list_the_page_and_the_next_level() {
         .filter(|w| w.1 > 640.0 && w.2 > at_.2 && ["top", "bottom", "hidden"].contains(&w.0.as_str()))
         .collect();
     assert_eq!(opts.len(), 3, "its options under it");
-    // every row of the bar's page shows without a scroll (line 127)
-    let rows = a.items().len();
-    let drawn = words(&tall).into_iter().filter(|w| w.1 < 640.0 && w.2 > page.y).count();
-    assert!(drawn >= rows / 2, "{drawn} words for {rows} rows");
-    assert!(!words(&tall).iter().any(|w| w.0.ends_with(" more")), "nothing cut");
+    // the bar's own rows and the minimized windows' show without a scroll (line 127); its 19 modules go on below
+    let first: Vec<_> = words(&tall).into_iter().filter(|w| w.1 < 640.0 && w.2 > page.y).collect();
+    for name in [
+        "place",
+        "size",
+        "workspaces",
+        "show",
+        "system tray",
+        "motion",
+        "width",
+        "width at a side",
+        "height",
+        "band",
+    ] {
+        assert!(
+            first.iter().any(|w| w.0 == name),
+            "{name}: {:?}",
+            first.iter().map(|w| &w.0).collect::<Vec<_>>()
+        );
+    }
 }
 
 /// Lines 126 and 131: a row with no level under it and no options says its sentence in the third column, written for a person,
