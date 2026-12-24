@@ -203,13 +203,18 @@ fn parts(app: &App, item: &Item) -> Option<(String, Control)> {
         return Some((spark_theme::lang::tr(name).to_string(), Control::Switch(on)));
     }
     let row = app.row_ref(item).or_else(|| app.planned_row(item))?;
+    Some((row.text.clone(), control(app, row)?))
+}
+
+/// A provider's row's control: a switch, a pick, a look or an amount, the one list both views draw from.
+fn control(app: &App, row: &model::Row) -> Option<Control> {
     if let Some(sw) = &row.switch {
-        return Some((row.text.clone(), Control::Switch(sw.on)));
+        return Some(Control::Switch(sw.on));
     }
     // a pick whose list is a page of its own (a wallpaper, a screensaver): the one in use, as every pick's
     if row.choice && row.children.is_some() {
         if let Some(now) = row.columns.first().filter(|c| !c.is_empty()) {
-            return Some((row.text.clone(), Control::Pick(now.clone())));
+            return Some(Control::Pick(now.clone()));
         }
     }
     let st = row.step.as_ref()?;
@@ -232,7 +237,44 @@ fn parts(app: &App, item: &Item) -> Option<(String, Control)> {
             })
         }
     };
-    Some((row.text.clone(), control))
+    Some(control)
+}
+
+/// A control as the terminal draws it, in cells: a switch, or words in the accent (rule B 4: the terminal view draws
+/// from the same controls).
+pub(crate) enum Shown {
+    Switch(bool),
+    /// The words, and whether a chevron ends the row: a pick opens its list.
+    Words(String, bool),
+}
+
+/// The terminal's form of a row's control: a pick its value and the chevron, a look the sample in use by its caption,
+/// an amount its gauge in ten cells and its value, a switch its own.
+pub(crate) fn in_cells(app: &App, row: &model::Row) -> Option<Shown> {
+    Some(match control(app, row)? {
+        Control::Switch(on) => Shown::Switch(on),
+        Control::Pick(v) => Shown::Words(cut(&v), true),
+        Control::Look(opts) => {
+            let on = opts.into_iter().find(|o| o.on)?;
+            Shown::Words(if on.caption.is_empty() { on.word } else { on.caption }, false)
+        }
+        Control::Gauge(g) => {
+            let g = Gauge { cells: 10, ..g };
+            let mark = g.cell(g.at);
+            let bar: String = (0..g.cells)
+                .map(|c| {
+                    if c < mark {
+                        g.on.as_str()
+                    } else if c == mark {
+                        g.mark.as_str()
+                    } else {
+                        g.off.as_str()
+                    }
+                })
+                .collect();
+            Shown::Words(format!("{bar} {}", g.value), false)
+        }
+    })
 }
 
 /// A setting's options as words, in the order its row draws them (v0.174, the actions beside a page): each one's

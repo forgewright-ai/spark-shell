@@ -651,7 +651,7 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
     }
 }
 
-/// What stands at a row's end, drawn back from `e`: a value, a switch, a stepper. Where the row's name may end.
+/// What stands at a row's end, drawn back from `e`: a value, a switch. Where the row's name may end.
 fn row_end(pen: &mut Pen, c: &Placed, at_end: &End, mut e: f64, nx: f64, base: f64, name: &str) -> f64 {
     let (m, t, on) = (*pen.m, pen.t, c.on);
     match at_end {
@@ -669,13 +669,6 @@ fn row_end(pen: &mut Pen, c: &Placed, at_end: &End, mut e: f64, nx: f64, base: f
             let w = 3.0 * m.cw + pen.width(&spark_theme::lang::tr(if *is_on { "on" } else { "off" }), Size::Main);
             switch_at(pen, *is_on, e - w, base);
             e -= w + m.air(END_AIR);
-        }
-        End::Stepper(v, widest) => {
-            // a value is changed on its own control: Left and Right step it, no arrows drawn beside it (line 029). It
-            // keeps the room of its widest, so the name stands still as it changes
-            let room = *widest as f64 * m.sw;
-            pen.text_end(e, base, v, Size::Small, if on { t.accent } else { t.ink }, false);
-            e -= room + m.air(END_AIR);
         }
     }
     e

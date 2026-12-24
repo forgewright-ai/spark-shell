@@ -19,6 +19,7 @@ use layout::{list, ListSpec};
 
 pub(crate) mod card;
 mod choice;
+pub(crate) use choice::{in_cells as control_cells, Shown};
 mod columns;
 mod frame;
 mod layout;
@@ -1608,8 +1609,6 @@ enum End {
     Words(String),
     /// A switch: on, or off.
     Switch(bool),
-    /// A value a step changes: the value, the room of its widest.
-    Stepper(String, usize),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1925,8 +1924,9 @@ fn of_row(r: &crate::model::Row) -> K {
         "cross" => "cross",
         _ => "",
     };
+    // a step's control is choice's, at the stop (one drawer): where a list has no room for it, its value alone
     let end = if let Some(st) = &r.step {
-        End::Stepper(st.value_fit(), st.width())
+        End::Words(st.value_fit())
     } else if let Some(sw) = &r.switch {
         End::Switch(sw.on)
     } else if r.end && !r.columns.is_empty() {
@@ -2238,7 +2238,13 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             }),
             Item::Sub(s) => Some((one, plain(&s.name(app), String::new()))),
             Item::PlanUndo => Some((one, plain(&spark_theme::lang::tr("undo"), app.plan_undo_words()))),
-            Item::Hit(_) | Item::Row(..) => app.row_ref(it).map(|r| (one, of_row(r))),
+            // a setting in a plain list (home's finds) is drawn by choice, at the stop, as on its page
+            Item::Hit(_) | Item::Row(..) => app.row_ref(it).map(|r| {
+                (r.step.is_some() || r.switch.is_some())
+                    .then(|| choice::of(app, m, it, room - end_room(app, m, it), layout::value_stop(m)))
+                    .flatten()
+                    .map_or_else(|| (one, of_row(r)), |(h, c)| (h, K::Choice(c)))
+            }),
             Item::Folder(_) => app.row_ref(it).map(|r| (one, file_row(r, app.files_checks_shown(), app.files.wide_names))),
             Item::Files(l) => {
                 let made = files_line(m, l);
