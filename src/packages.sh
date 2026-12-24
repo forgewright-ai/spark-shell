@@ -15,13 +15,9 @@ pm_detect() {
     # the family's file decides, whole, and a Linux of no family has no list: a desktop keeps the lists the release it
     # started under exported, and they outranked the file of the release that runs now (after an update a package the
     # new one added was never asked for until the next login; another family's fixture got this machine's lists)
-    unset PM PKG_SHELL PKG_CLI PKG_CONSOLE PKG_DESKTOP PKG_SOUND PKG_LOGIN LOGIN_ACCOUNT PKG_BROWSER PKG_MAIL PKG_EDITOR
+    unset PM PKG_SHELL PKG_CLI PKG_CONSOLE PKG_DESKTOP PKG_SOUND PKG_LOGIN LOGIN_ACCOUNT
     [ -z "$DISTRO" ] || load_env "$REPO/distro/$DISTRO.env" || exit 1
-    : "${PM:=}" "${PKG_SHELL:=}" "${PKG_CLI:=}" "${PKG_CONSOLE:=}" "${PKG_DESKTOP:=}" "${PKG_SOUND:=}" "${PKG_LOGIN:=}" "${LOGIN_ACCOUNT:=}" "${PKG_BROWSER:=}" "${PKG_MAIL:=}" "${PKG_EDITOR:=}"
-    # Ubuntu takes the Debian file, and has no firefox-esr: its own packages bring the snaps, which hold every language
-    case " $(sed -n 's/^ID=//p; s/^ID_LIKE=//p' "$_f" 2>/dev/null | tr -d '"' | tr '\n' ' ')" in
-        *" ubuntu "*) case $PKG_BROWSER in firefox-esr*) PKG_BROWSER=firefox ;; esac; PKG_MAIL=${PKG_MAIL%% *} ;;
-    esac
+    : "${PM:=}" "${PKG_SHELL:=}" "${PKG_CLI:=}" "${PKG_CONSOLE:=}" "${PKG_DESKTOP:=}" "${PKG_SOUND:=}" "${PKG_LOGIN:=}" "${LOGIN_ACCOUNT:=}"
 }
 # the families, one distro/NAME.env each: ID first, then each ID_LIKE
 # word; FAMILIES_SAID is what a todo row says of a Linux none match

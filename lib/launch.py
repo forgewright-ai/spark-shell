@@ -42,10 +42,10 @@ def main():
         except subprocess.TimeoutExpired:
             code = None  # some native handlers remain alive with the opened app
         if code not in (None, 0):
-            print("the native application refused to open that path", file=sys.stderr)
+            print(tr("nothing on this machine opens that kind of file"), file=sys.stderr)
             return 1
-    except OSError:
-        print("the native file handler could not start", file=sys.stderr)
+    except OSError:   # no xdg-open here
+        print(tr("nothing on this machine opens that kind of file"), file=sys.stderr)
         return 1
     print(json.dumps({"receipt": (tr("revealed %s") if args.reveal else tr("opening requested for %s")) % args.path.name}))
     return 0

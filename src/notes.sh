@@ -3,7 +3,7 @@
 # folders and the files; notes keeps the floor and its check, a new note, the short form, the search group and the
 # four tools. A note is named by its path under the notes folder, its title is its file name
 # sets: NOTES_DIR
-# reads: NL PANEL_SEP TMP
+# reads: NL OS PANEL_SEP REPO TMP
 NOTES_DIR=$HOME/notes
 notes_floor_make() {   # -> the notes folder there: made 0700 when missing, never changed when it is; false with the line when its name is taken by no folder
     [ ! -d "$NOTES_DIR" ] || return 0   # a link to a folder is one too
@@ -39,25 +39,15 @@ notes_found() {   # notes_found WORDS -> the files under the notes folder whose 
     _nfd=$(notes_floor) || return 0
     { files_found find "$1" "$_nfd"; files_found say "$1" "$_nfd"; } | sort -u | while IFS= read -r _nff; do [ ! -f "$_nff" ] || printf '%s\n' "$_nff"; done
 }
-note_open_file() {   # note_open_file FILE NAME -> one line; the note opens in the editor
-    wm_up || { echo "$(tl "a note opens in the desktop's terminal: %s is the file" "${1#"$HOME"/}")"; return 1; }
-    case $1 in *[,\;\'\"]*) echo "$(tl "the file's name holds a comma, a quote or a semicolon, which sway would split: %s" "${1##*/}")"; return 1 ;; esac
-    _ed=$(editor_exec "$1") || { editor_none_said; echo; return 1; }
-    wm_exec "$_ed" >/dev/null 2>&1 || { echo "$(tl 'could not open %s' "$2")"; return 1; }
+note_open_file() {   # note_open_file FILE NAME -> one line; the note opens in the app the system assigns (lib/launch.py: xdg-open, open)
+    [ "$OS" = Darwin ] || [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || { echo "$(tl 'a note opens on the desktop: %s is the file' "${1#"$HOME"/}")"; return 1; }
+    python3 -I "$REPO/lib/launch.py" "$OS" "$1" >/dev/null 2> "$TMP/open.error" || { scrub_text < "$TMP/open.error"; echo; return 1; }
     : > "$TMP/opened"; echo "opened $2"
 }
 notes_act() {   # notes_act new|open|add|find [ARG] -- a note's step, from a row, a tool or the terminal; new makes it in NOTES_FOLDER when set
     case $1 in
-        new) wm_up && ! editor_pick >/dev/null && { editor_none_said; echo; return 1; }   # no editor: no empty file left behind
-            # mousepad opens a path not made yet as an empty draft, made at its first save: a note left unwritten leaves no file
-            if wm_up && editor_is_mousepad; then
-                notes_floor_make || return 1
-                _nd=$(notes_floor_ok "${NOTES_FOLDER:-.}") && [ -d "$_nd" ] || return 1
-                _nn="$(date '+%Y-%m-%d %H%M').md"; [ ! -e "$_nd/$_nn" ] && [ ! -L "$_nd/$_nn" ] || _nn=$(files_free "$_nd" "$_nn" file)
-                note_open_file "$_nd/$_nn" "$_nn"; return
-            fi
-            _f=$(notes_new_file "${NOTES_FOLDER:-}" "$(date '+%Y-%m-%d %H%M').md") || { echo "$_f"; return 1; }
-            note_open_file "$_f" "${_f##*/}" ;;
+        new) _f=$(notes_new_file "${NOTES_FOLDER:-}" "$(date '+%Y-%m-%d %H%M').md") || { echo "$_f"; return 1; }
+            note_open_file "$_f" "${_f##*/}" || { [ -s "$_f" ] || rm -f "$_f"; return 1; } ;;   # nothing opens it: no empty note left
         open) _f=$(notes_note "$2") || { echo "$(tl 'no note is called %s in ~/notes' "$2")"; return 1; }; note_open_file "$_f" "${_f##*/}" ;;
         add) [ -n "$2" ] || { echo "$(tl 'add takes the words of the note')"; return 1; }
             # TITLE: WORDS adds WORDS to the note TITLE names (.md optional), and makes it when there is none

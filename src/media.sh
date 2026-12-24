@@ -92,7 +92,17 @@ mpv_look() {   # on desktop and a theme change, where mpv is installed
     while IFS=$TAB read -r _mlf _mlw; do
         case $_mlv in dry) row would look "$_mlf" ;; *) row render look "$_mlf" ;; esac
     done < "$TMP/mpv.look"
-    [ "$_mlv" = dry ] || [ ! -s "$TMP/mpv.look" ] || ! python3 -I "$MPV_LOOK_PY" running || apps_open_name mpv   # an open one: the step's card names it (default_apps_wear)
+    [ "$_mlv" = dry ] || [ ! -s "$TMP/mpv.look" ] || ! python3 -I "$MPV_LOOK_PY" running || : > "$TMP/mpv.open"   # an open one: the step's card names it (apps_open_say)
+}
+apps_open_say() {   # after a look change: an open mpv, which takes the new colors at its next start, in a row and in $TMP/apps.open for the step's card
+    [ -e "$TMP/mpv.open" ] || return 0
+    rm -f "$TMP/mpv.open"
+    printf 'mpv\n%s\n' "$(tl 'new colors on its next start')" > "$TMP/apps.open"
+    row ok look "mpv: $(tl 'new colors on its next start')"
+}
+apps_open_card() {   # after a theme step: one card when an open mpv takes the new colors at its next start; none else
+    [ -s "$TMP/apps.open" ] || return 0
+    notify_send --replaces x-spark-shell.apps "$(sed -n 1p "$TMP/apps.open")" "$(sed -n 2p "$TMP/apps.open")"
 }
 mpv_look_off() {   # off desktop: the blocks go, and a file left empty; your own lines and files stay
     command -v python3 >/dev/null 2>&1 || return 0

@@ -245,22 +245,6 @@ files_view_ours() {   # files_view_ours PATH -> 0 when the system's app for this
 }
 files_view_here() { rpc_result "$1" "$(jq -cn --arg p "$2" --arg r "$(tl '%s shown here' "$(printf '%s' "${2##*/}" | scrub_text)")" '{view: $p, receipt: $r} | {content: [{type: "text", text: tojson}], structuredContent: ., isError: false}')"; }   # files_view_here ID PATH -- the dialog shows the file in its view
 files_manager_ok() { [ "$OS" = Darwin ] || { command -v xdg-open >/dev/null 2>&1 && [ -n "$(xdg-mime query default inode/directory 2>/dev/null)" ]; }; }   # a system file manager is configured (Finder on macOS)
-files_text() { [ -f "$1" ] && { [ ! -s "$1" ] || LC_ALL=C grep -qI . "$1" 2>/dev/null; }; }   # a text file: grep reads it as text; an empty file is one
-files_open_text() {   # files_open_text ID PATH -- a text file in the editor in a terminal window (xdg-open would start a terminal editor with none); 1 on macOS, without sway or an editor, or a path sway would split
-    [ "$OS" != Darwin ] && files_text "$2" && wm_up && _fed=$(editor_pick) || return 1
-    case $2 in *[,\;\'\"]*) return 1 ;; esac
-    _wr=0; win_exec "$(editor_exec "$2")" || _wr=$?
-    [ "$_wr" -ne 2 ] || { provide_refuse "$1" "files: could not start the editor"; return 0; }
-    if [ "$_wr" -eq 0 ]; then rpc_result "$1" "$(jq -cn '{opened: true} | {content: [{type: "text", text: tojson}], structuredContent: ., isError: false}')"
-    else files_result "$1" "$(printf '%s' "${2##*/}" | scrub_text) opens in ${_fed%% *}"; fi
-}
-files_app_terminal() {   # files_app_terminal PATH -> 0 when the app the system assigns to PATH runs in a terminal
-    [ "$OS" != Darwin ] && command -v xdg-mime >/dev/null 2>&1 || return 1
-    _fam=$(xdg-mime query filetype "$1" 2>/dev/null); _fad=$(xdg-mime query default "$_fam" 2>/dev/null); [ -n "$_fad" ] || return 1
-    _fai=$IFS; IFS=:; set -- ${XDG_DATA_HOME:-$HOME/.local/share} ${XDG_DATA_DIRS:-/usr/local/share:/usr/share}; IFS=$_fai
-    for _fax in "$@"; do [ ! -f "$_fax/applications/$_fad" ] || { grep -qx 'Terminal=true' "$_fax/applications/$_fad"; return; }; done
-    return 1
-}
 files_open_with() {   # files_open_with ID PATH [--reveal] -- the path through the system's opener (xdg-open, open; a reveal selects it in the file manager)
     if [ "$OS" != Darwin ]; then
         command -v xdg-open >/dev/null 2>&1 || { provide_refuse "$1" "files: xdg-open is not installed, so nothing opens files"; return 0; }
@@ -299,12 +283,9 @@ provide_files_call() {   # provide_files_call ID TOOL ARGUMENTS -- a step over a
         files_open|files_app) if files_view_ours "$_ff"; then files_view_here "$1" "$_ff"; return 0; fi ;;   # a picture whose app is home's view: shown in place
     esac
     case $2 in
-        files_open) files_open_text "$1" "$_ff" || files_open_with "$1" "$_ff" ;;
+        files_open|files_app) files_open_with "$1" "$_ff" ;;   # the app the system assigns, whatever the kind: home names none
         files_play) files_call_play "$@" ;;
         files_browse) files_open_with "$1" "$_ff" ;;
-        files_app)   # the app the system assigns; a terminal program gets a terminal
-            if files_app_terminal "$_ff"; then files_open_text "$1" "$_ff" || files_open_with "$1" "$_ff"
-            else files_open_with "$1" "$_ff"; fi ;;
         files_reveal) files_open_with "$1" "$_ff" --reveal ;;
         files_show|files_attach) files_call_show "$@" ;;
         files_rename)
@@ -344,17 +325,18 @@ files_call_trashed() {   # files_call_trashed ID TOOL ARGUMENTS -- restore bring
 files_trashed_refuse() {   # files_trashed_refuse ID CODE WORDS -- code 2: the trash holds it no longer, so nothing was done
     if [ "$2" -eq 2 ]; then provide_refuse "$1" "files: $3" cancelled; else provide_refuse "$1" "files: $3"; fi
 }
-files_call_new() {   # files_call_new ID TOOL ARGUMENTS -- a folder, or an empty text file opened in the editor
+files_call_new() {   # files_call_new ID TOOL ARGUMENTS -- a folder, or an empty text file opened in the app the system assigns
     _fn=$(files_new_ok "$_fa" "$_fnm") || { provide_refuse "$1" "files: $_fn"; return 0; }
     if [ "$2" = files_new_folder ]; then mkdir "$_fn" 2>/dev/null || { provide_refuse "$1" "files: could not make $_fnm"; return 0; }
         files_result "$1" "folder $_fnm made in $(files_home "${_fn%/*}")" files_trash "$(jq -cn --arg p "$_fn" '{path: $p}')"; return 0; fi
     : > "$_fn" 2>/dev/null || { provide_refuse "$1" "files: could not make $_fnm"; return 0; }
-    if wm_up && editor_pick >/dev/null; then   # in the editor, in a terminal window: the window is the receipt
-        case $_fn in *[,\;\'\"]*) ;; *)
-            if win_exec "$(editor_exec "$_fn")"; then rpc_result "$1" "$(jq -cn '{opened: true} | {content: [{type: "text", text: tojson}], structuredContent: ., isError: false}')"; return 0; fi ;;
-        esac
+    _fno=''
+    if [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || [ "$OS" = Darwin ]; then   # in the app the system assigns: its window is the receipt
+        _before=''; ! wm_session || _before=$(layout_windows_all)
+        if python3 -I "$REPO/lib/launch.py" "$OS" "$_fn" > "$TMP/open.result" 2> "$TMP/open.error"; then files_opened "$1" "$_before" "$TMP/open.result"; return 0; fi
+        _fno="; $(scrub_text < "$TMP/open.error")"
     fi
-    files_result "$1" "$_fnm made in $(files_home "${_fn%/*}")" files_trash "$(jq -cn --arg p "$_fn" '{path: $p}')"
+    files_result "$1" "$_fnm made in $(files_home "${_fn%/*}")$_fno" files_trash "$(jq -cn --arg p "$_fn" '{path: $p}')"
 }
 files_call_play() {   # files_call_play ID TOOL ARGUMENTS -- a video over the box the dialog gives, or a sound with no window
     _fat=$(printf '%s' "$3" | jq -r '.at // 0 | if type == "number" and . >= 0 and . < 86400 then (. * 10 | floor) / 10 else 0 end')

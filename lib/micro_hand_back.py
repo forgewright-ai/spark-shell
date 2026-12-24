@@ -1,4 +1,4 @@
-"""micro_hand_back.py -- what spark-shell wrote for micro, handed back now that mousepad is the editor.
+"""micro_hand_back.py -- what spark-shell wrote for micro, handed back: spark-shell sets up no editor now.
 
     micro_hand_back.py run|dry HOME STATE_DIR
 

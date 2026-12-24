@@ -37,6 +37,22 @@ home_view() {   # home_view FILE -- the file in home's view: the pictures' app x
     _hv=$(realpath "$_hv" 2>/dev/null) && [ -f "$_hv" ] || refuse "$(tl '%s is not a file' "$1")"
     python3 -I "$REPO/lib/home.py" open "$REPO/spark-shell" --file "$_hv"
 }
+link_attaches() {   # link_attaches ADDRESS -> 0 for a mail address with a field that attaches a file of this machine, or one spelled in % to hide its name: xdg-email would attach it
+    printf '%s\n' "$1" | LC_ALL=C awk '{ $0 = tolower($0); if (!/^mailto:/ || !sub(/^[^?]*\?/, "")) exit 1
+        n = split($0, f, /[&?;]/); for (i = 1; i <= n; i++) { sub(/=.*/, "", f[i]); if (f[i] ~ /attach|%/) exit 0 }; exit 1 }'
+}
+link_open() {   # link_open ADDRESS -- a web or mail address from the terminal to the system's opener (xdg-open), as one argument; a file, data or script address, a mail with a file attached, or any other, opens nothing
+    case ${1:-} in
+        *[[:cntrl:][:space:]]*) ;;
+        [Hh][Tt][Tt][Pp]://?*|[Hh][Tt][Tt][Pp][Ss]://?*|[Mm][Aa][Ii][Ll][Tt][Oo]:?*)
+            ! link_attaches "$1" || { echo "$(tl 'a link cannot attach a file to a mail')" >&2; return 1; }
+            command -v xdg-open >/dev/null 2>&1 || { echo "$(tl 'nothing on this machine opens links')" >&2; return 1; }
+            # shellcheck disable=SC2046   # the language's words (lang_env), split on purpose
+            ( apart env $(lang_env) xdg-open "$1" >/dev/null 2>&1 </dev/null & ); return 0 ;;
+    esac
+    echo "$(tl 'only a web or a mail address opens from here')" >&2
+    return 1
+}
 cmd_desktop() {
     case ${1:-} in --link) shift; link_open "$@"; return ;; esac   # foot's: a link clicked in the terminal
     case ${1:-} in --trial) shift; trial_timer "$@"; return ;; esac   # before the config: a bad line in it never keeps a screen from going back

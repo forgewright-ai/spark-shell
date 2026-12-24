@@ -62,38 +62,19 @@ class Contracts(unittest.TestCase):
                     command.assert_called_once_with(["flatpak", verb, "--user", ref], check=True)
                     command.reset_mock()
 
-    def test_browser_and_mail_have_stable_names_and_network_first(self):
-        for launcher, name, product in [
-            ("firefox-esr", "Firefox ESR", "Firefox"),
-            ("firefox", "Navegador Firefox", "Firefox"),
-            ("firefox_firefox", "Firefox Web Browser", "Firefox"),
-            ("org.mozilla.firefox", "Mozilla Firefox", "Firefox"),
-            ("MozillaFirefox", "Firefox Web Browser", "Firefox"),
-            ("thunderbird", "Cliente de e-mail Thunderbird", "Thunderbird"),
-            ("org.mozilla.Thunderbird", "Mozilla Thunderbird", "Thunderbird"),
-            ("net.thunderbird.Thunderbird", "Thunderbird Mail", "Thunderbird"),
-            ("MozillaThunderbird", "Thunderbird E-Mail", "Thunderbird"),
-            ("thunderbird_thunderbird", "Correio", "Thunderbird"),
-        ]:
+    def test_an_app_of_the_machine_keeps_its_own_name(self):
+        for launcher in ("firefox-esr", "org.mozilla.firefox", "thunderbird", "org.xfce.mousepad", "other"):
             with self.subTest(launcher=launcher):
-                self.assertEqual(apps.menu_entry(launcher + ".desktop", name, ["Office", "Network", "Email"]),
-                                 (product.lower(), ["Network", "Office", "Email"]))
-                self.assertEqual(apps.menu_entry(launcher + ".desktop", name, []), (product.lower(), ["Network"]))
-        for launcher in ("firefox-nightly", "thunderbird-helper", "my-firefox", "other"):
-            self.assertEqual(apps.menu_entry(launcher + ".desktop", "Firefox ESR", ["Utility"]),
-                             ("Firefox ESR", ["Utility"]))
+                self.assertEqual(apps.menu_entry(launcher + ".desktop", "Its Own Name", ["Office", "Network"]),
+                                 ("Its Own Name", ["Office", "Network"]), "an app of the machine's keeps its own name")
 
     def test_first_pins_and_utilities(self):
         entries = [{"id": name + ".desktop"} for name in
                    ("org.xfce.mousepad", "mpv", "foot", "firefox-esr", "net.thunderbird.Thunderbird", "footclient")]
-        self.assertEqual(apps.first_pins(entries, True, True),
-                         ["firefox-esr", "net.thunderbird.Thunderbird", "foot", "org.xfce.mousepad", "mpv"])
-        self.assertEqual(apps.first_pins(entries, False, False), ["foot", "org.xfce.mousepad", "mpv"])
+        self.assertEqual(apps.first_pins(entries), ["foot", "mpv"], "spark-shell's own two; no other app is pinned")
         for name in ("foot", "mpv"):
             self.assertEqual(apps.menu_entry(name + ".desktop", "Localized", ["System"]), (name, ["Utility", "System"]))
-        for launcher in ("org.xfce.mousepad", "mousepad"):
-            self.assertEqual(apps.menu_entry(launcher + ".desktop", "Mousepad", ["System"]), ("mousepad", ["Utility", "System"]))
-        self.assertNotIn("micro", apps.FIRST_APPS)
+        self.assertEqual(apps.FIRST_APPS, ("foot", "mpv"))
 
     def test_invalid_requests_are_data_errors(self):
         for data in ([], "text", 3, None):

@@ -90,14 +90,14 @@ class Shell(unittest.TestCase):
         self.assertEqual(env.read_text(), "-LANGUAGE\n-LC_MESSAGES\n")
 
     def test_wm_exec_adds_the_language_only_after_a_change(self):
-        compositor = '. "$REPO/src/compositor.sh"; wm_exec "mousepad note.md"'
+        compositor = '. "$REPO/src/compositor.sh"; wm_exec "textapp note.md"'
         session = "LANGUAGE=pt_BR,LC_MESSAGES=pt_BR.UTF-8"
         self.sh(compositor, ui="pt_BR", SPARK_SESSION_ENV=session)
         self.sh(compositor, ui="es", SPARK_SESSION_ENV=session)
         self.sh(compositor, ui="es")
         log = (self.home / "swaymsg.log").read_text().splitlines()
-        self.assertEqual(log, ["-- exec mousepad note.md", "-- exec env -u LC_MESSAGES LANGUAGE=es mousepad note.md",
-                               "-- exec mousepad note.md"])
+        self.assertEqual(log, ["-- exec textapp note.md", "-- exec env -u LC_MESSAGES LANGUAGE=es textapp note.md",
+                               "-- exec textapp note.md"])
 
 
 class Python(unittest.TestCase):

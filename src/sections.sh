@@ -334,7 +334,6 @@ panel_rows_theme() {   # the look: the palettes, the saved themes, the custom ro
     [ "$OS" = Darwin ] || printf -- '-\tfont\tshow\ttext and bar||||font\n'   # a value left and right change: Monaspace's five; a Mac's text is Terminal.app's
     [ -z "$_de" ] || printf -- '-\tdialog motion\tshow\tdialog||||dialog-motion\n'   # the dialog's transitions, opening their list
     [ "$GALLERY_ONLINE" != on ] || printf -- '-\tread it from github.com\tshow\tgallery||||gallery-online\n'   # a switch, to turn off what a person said open to
-    default_apps_rows   # Firefox and Thunderbird, where they are: a switch each
     # the screensaver: the savers that run here, the one in use checked, its check moving in place; then the clock over
     # the art while the art is in use, the one saver it acts on (v0.193: on display before, the clock on wallpaper)
     [ -n "$_de" ] || return 0   # the idle screen is the desktop's

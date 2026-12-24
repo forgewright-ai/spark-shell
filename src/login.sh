@@ -41,9 +41,8 @@ layout_portals() {
     fi
     theme_load
     portal_look
-    mousepad_settings on >/dev/null 2>&1 || :   # its settings need this bus: the first login after on desktop sets them
     lang_session   # the language for what home and the bus start
-    default_apps_speak >/dev/null 2>&1 || :   # a language chosen while firefox or thunderbird was open
+    mozilla_hand_back >/dev/null 2>&1 || :   # what an app open at on or update kept: it is closed now
     vault_session   # the keyring answers on this session's bus too
     # the network drives saved to connect at login, from the keyring, in a process of their own: the network may come up late
     if ! netdrive_due; then :
@@ -607,6 +606,7 @@ render_all() {
         render_one "$REPO/template/$rel" "$HOME/$rel"
     done
     micro_hand_back scheme
+    mozilla_hand_back
     prompt_render
     if desktop_wanted; then desktop_apply; fi
 }

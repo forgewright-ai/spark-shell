@@ -124,7 +124,7 @@ note_here() {   # note_here FILE NAME
         # shellcheck disable=SC2086   # EDITOR may carry its flags
         $_ed "$1"
         [ "$2" != "a new note" ] || [ -s "$1" ] || { rm -f "$1"; echo "$(tl 'nothing written, so no new note')"; }
-    else _l=$(note_open_file "$1" "$2") || refuse_in notes "$_l"; echo "$_l"; fi
+    else _l=$(note_open_file "$1" "$2") || { [ "$2" != "a new note" ] || [ -s "$1" ] || rm -f "$1"; refuse_in notes "$_l"; }; echo "$_l"; fi   # away from a terminal: the app the system assigns
 }
 cmd_reminders() {   # spark-shell reminders [add DAY TIME WORDS | done NAME | snooze NAME | delete NAME|UID | restore NAME]
     config_load

@@ -302,14 +302,6 @@ DIALOG_SEMANTIC=yes
 # changes it.
 CLIPBOARD_HISTORY=no
 
-# A browser and a mail app with the desktop: Firefox and Thunderbird, from
-# your system's packages, yes or no. Each opens in the colors of your
-# theme with its telemetry off, where it had no profile before; a profile
-# of yours is left as it is until you turn it on in Settings > theme.
-# spark-shell on asks for both; no installs nothing and removes nothing.
-DESKTOP_BROWSER=no
-DESKTOP_MAIL=no
-
 # Voice: hold Super+Space, or click the mic on a terminal's band, and the
 # words you say go in the terminal's line as you speak. spark-shell on
 # desktop fetches the ear's engine (sherpa-onnx with an English model,

@@ -8820,9 +8820,6 @@ msgstr "una carpeta grande: estos son los archivos que se encontraron en un mome
 msgid "a network drive"
 msgstr "una unidad de red"
 
-msgid "a note opens in the desktop's terminal: %s is the file"
-msgstr "una nota se abre en la terminal del escritorio: %s es el archivo"
-
 msgid "a reminder"
 msgstr "un recordatorio"
 
@@ -9080,9 +9077,6 @@ msgstr "la IA de aquí: %s"
 
 msgid "the display target changed; recovery is unconfirmed"
 msgstr "el destino de pantalla cambió; la recuperación no está confirmada"
-
-msgid "the file's name holds a comma, a quote or a semicolon, which sway would split: %s"
-msgstr "el nombre del archivo tiene una coma, una comilla o un punto y coma, que sway dividiría: %s"
 
 msgid "the keyring is %s"
 msgstr "el llavero está %s"
@@ -10031,9 +10025,6 @@ msgstr "preguntando"
 
 msgid "models"
 msgstr "modelos"
-
-msgid "web"
-msgstr "web"
 
 msgid "other"
 msgstr "otros"
@@ -11312,11 +11303,6 @@ msgstr "El equipo despertó con la sesión abierta. Super+Escape la bloquea."
 msgid "could not hand back what spark-shell set up for micro"
 msgstr "no se pudo devolver lo que spark-shell configuró para micro"
 
-msgid "could not change mousepad's settings"
-msgstr "no se pudieron cambiar los ajustes de mousepad"
-
-msgid "no editor here: spark-shell on desktop installs mousepad, or set EDITOR in ~/.config/spark-shell/rc"
-msgstr "no hay editor: spark-shell on desktop instala mousepad, o define EDITOR en ~/.config/spark-shell/rc"
 msgid "the notifications server did not answer: nothing changed"
 msgstr "el servidor de notificaciones no respondió: nada cambió"
 
@@ -11709,9 +11695,6 @@ msgstr "el terminal siempre se configura"
 
 msgid "%s cannot be changed here: %s"
 msgstr "%s no se puede cambiar aquí: %s"
-
-msgid "%s is not a row: type a number from 1 to 9, or Enter alone"
-msgstr "%s no es una fila: escribe un número del 1 al 9, o solo Enter"
 
 msgid "the packages"
 msgstr "los paquetes"
@@ -12196,65 +12179,8 @@ msgstr "no se quitó: no se pudo guardar cómo deshacerlo"
 msgid "remove the selected row"
 msgstr "quitar la fila seleccionada"
 
-msgid "it is not installed"
-msgstr "no está instalado"
-
-msgid "it has a profile of yours"
-msgstr "tiene un perfil tuyo"
-
-msgid "it has no profile yet: open it once first"
-msgstr "aún no tiene perfil: ábrelo una vez primero"
-
-msgid "its profile is gone"
-msgstr "su perfil ya no está"
-
-msgid "it is open: close it first"
-msgstr "está abierto: ciérralo primero"
-
-msgid "its profile has a stylesheet of your own"
-msgstr "su perfil tiene una hoja de estilo tuya"
-
-msgid "it has more than one profile, or no default one"
-msgstr "tiene más de un perfil, o ninguno predeterminado"
-
-msgid "its list of profiles cannot be read"
-msgstr "no se puede leer su lista de perfiles"
-
-msgid "its profile is not a plain folder in its own place"
-msgstr "su perfil no es una carpeta normal en su propio lugar"
-
 msgid "the theme has a color that is not #rrggbb"
 msgstr "el tema tiene un color que no es #rrggbb"
-
-msgid "%s: no package for it is known here"
-msgstr "%s: aquí no se conoce un paquete"
-
-msgid "%s is still to install: spark-shell on at a terminal"
-msgstr "falta instalar %s: spark-shell on en una terminal"
-
-msgid "%s could not be installed, the rest goes on: %s"
-msgstr "no se pudo instalar %s, lo demás sigue: %s"
-
-msgid "%s in the colors of your theme, where it has no profile yet"
-msgstr "%s con los colores de tu tema, si aún no tiene perfil"
-
-msgid "%s opens in the colors of your theme"
-msgstr "%s se abre con los colores de tu tema"
-
-msgid "%s has a profile of yours: left as it is (spark-shell theme %s on)"
-msgstr "%s tiene un perfil tuyo: se deja como está (spark-shell theme %s on)"
-
-msgid "%s in its own colors again; your profile stays"
-msgstr "%s con sus propios colores otra vez; tu perfil se queda"
-
-msgid "it follows the theme on the desktop: spark-shell on desktop"
-msgstr "sigue el tema en el escritorio: spark-shell on desktop"
-
-msgid "%s follows the theme from the next time it opens"
-msgstr "%s sigue el tema desde la próxima vez que se abra"
-
-msgid "%s has its own colors from the next time it opens"
-msgstr "%s tiene sus propios colores desde la próxima vez que se abra"
 
 msgid "only a web or a mail address opens from here"
 msgstr "desde aquí solo se abre una dirección web o de correo"
@@ -12262,30 +12188,10 @@ msgstr "desde aquí solo se abre una dirección web o de correo"
 msgid "a link cannot attach a file to a mail"
 msgstr "un enlace no puede adjuntar un archivo a un correo"
 
-msgid "%s, mousepad, mpv"
-msgstr "%s, mousepad, mpv"
-
-msgid "firefox in the colors of your theme, its telemetry off"
-msgstr "firefox con los colores de tu tema, sin telemetría"
-
-msgid "thunderbird in the colors of your theme, its telemetry off"
-msgstr "thunderbird con los colores de tu tema, sin telemetría"
-
 msgid "new colors on its next start"
 msgstr "colores nuevos en su próximo inicio"
-msgid "new colors on their next start"
-msgstr "colores nuevos en su próximo inicio"
-msgid "%s and %s"
-msgstr "%s y %s"
 msgid "needs spark"
 msgstr "necesita spark"
-
-msgid "%s and %s more"
-msgstr "%s y %s más"
-msgid "new language on its next start"
-msgstr "idioma nuevo en su próximo inicio"
-msgid "new language on their next start"
-msgstr "idioma nuevo en su próximo inicio"
 
 msgid "Add the firewall rule %s?"
 msgstr "¿Añadir la regla del cortafuegos %s?"
@@ -13194,3 +13100,33 @@ msgstr "guardado para todos. temas del escritorio sin cambios"
 
 msgid "change not confirmed; check the selection and retry"
 msgstr "sin confirmar; revisa la selección y vuelve a intentar"
+
+msgid "nothing on this machine opens links"
+msgstr "nada en esta máquina abre enlaces"
+
+msgid "no editor here: set EDITOR in ~/.config/spark-shell/rc"
+msgstr "no hay editor: define EDITOR en ~/.config/spark-shell/rc"
+
+msgid "a note opens on the desktop: %s is the file"
+msgstr "una nota se abre en el escritorio: %s es el archivo"
+
+msgid "%s, mpv"
+msgstr "%s, mpv"
+
+msgid "%s is not a row: type a number from 1 to 7, or Enter alone"
+msgstr "%s no es una fila: escribe un número del 1 al 7, o solo Enter"
+
+msgid "the colors spark-shell gave firefox and thunderbird"
+msgstr "los colores que spark-shell dio a firefox y thunderbird"
+
+msgid "could not take back the colors spark-shell gave firefox and thunderbird"
+msgstr "no se pudieron retirar los colores que spark-shell dio a firefox y thunderbird"
+
+msgid "the colors spark-shell wrote are gone"
+msgstr "los colores que escribió spark-shell ya no están"
+
+msgid "open now: taken back once it is closed"
+msgstr "abierto ahora: se retiran cuando se cierre"
+
+msgid "nothing on this machine opens that kind of file"
+msgstr "nada en esta máquina abre ese tipo de archivo"

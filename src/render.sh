@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --------------------------------------------------------------- renders
 # sets: DESKTOP_RENDERED MICRO_RENDERED MIMEAPPS PICTURES_APP PICTURE_TYPES RENDERED USER_DIRS USER_DIRS_ROLES
-# reads: CONFIG_DIR HEX_KEYS INPUT_KEYS LANG_NOW MODE NEON NEON_OLD NL OS PANEL_KEYS POINTER_DIR POINTER_KEYS POINTER_SEEN POINTER_THEMES REPO ART_STILLS_CONF SCREENS_CONF SLOT_KEYS STATE_DIR TAB TERM_APP_RE TERM_CONFIG_REL TERM_DIALOG_REL TERM_NAME THEME_KEYS TMP WALL_COVER WALL_KEYS WIN_KEYS WM_CONFIG_REL WM_LINE WM_NAME
+# reads: ART_STILLS_CONF CONFIG_DIR HEX_KEYS INPUT_KEYS LANG_NOW MODE NEON NEON_OLD NL OS PANEL_KEYS POINTER_DIR POINTER_KEYS POINTER_SEEN POINTER_THEMES REPO ROOT SCREENS_CONF SLOT_KEYS STATE_DIR TAB TERM_APP_RE TERM_CONFIG_REL TERM_DIALOG_REL TERM_NAME THEME_KEYS TMP WALL_COVER WALL_KEYS WIN_KEYS WM_CONFIG_REL WM_LINE WM_NAME
 # a symlink for a file used as-is, a rendered file where a value is baked
 # in. A file marked `rendered by spark-shell` is ours to render again; any
 # other is yours and moves to <path>.bak. The first .bak stays for off; a
@@ -151,7 +151,7 @@ render_put() {   # render_put DST -- $TMP/render in its place, in one step; a li
 
 # what on renders and off hands back; sgr.sh is the prompt's color, sourced by the rc files
 RENDERED=".config/spark-shell/sgr.sh"
-# micro was the editor before mousepad (v0.236): on and off hand back what spark-shell wrote for it, while it is as
+# micro was the editor before v0.236: on and off hand back what spark-shell wrote for it, while it is as
 # spark-shell left it (lib/micro_hand_back.py); its scheme is a render, handed back as one. micro itself and your own
 # files of it stay
 MICRO_RENDERED=.config/micro/colorschemes/spark-shell.micro
@@ -166,6 +166,21 @@ micro_hand_back() {   # micro_hand_back [scheme] -- the scheme too for on; off h
     while IFS=$TAB read -r _mhp _mhw; do
         if [ "$MODE" = dry ]; then row would restore "$_mhp -- $_mhw"; else row ok restore "$_mhp -- $_mhw"; fi
     done < "$TMP/micro.back"
+}
+# Firefox and Thunderbird wore the theme from v0.224 to v0.235.2: on, update, off and the login take back what
+# spark-shell wrote in their profiles, each piece only while it is as written (lib/mozilla_hand_back.py reads the
+# record default-apps.json). The apps and all of the person's stay
+mozilla_hand_back() {
+    [ -s "$STATE_DIR/default-apps.json" ] && command -v python3 >/dev/null 2>&1 || return 0
+    if [ "$MODE" = dry ]; then row would restore "$(tl 'the colors spark-shell gave firefox and thunderbird')"; return 0; fi
+    python3 -I "$REPO/lib/mozilla_hand_back.py" --home="$HOME" --config="${XDG_CONFIG_HOME:-$HOME/.config}" --state="$STATE_DIR" \
+        --root="${ROOT:-/}" > "$TMP/mozilla.back" 2>/dev/null || { write_failed restore "$(tl 'could not take back the colors spark-shell gave firefox and thunderbird')"; return 0; }
+    while IFS=$TAB read -r _mzw _mzp; do
+        case $_mzw in
+            back) row ok restore "$_mzp -- $(tl 'the colors spark-shell wrote are gone')" ;;
+            open) row ok restore "$_mzp -- $(tl 'open now: taken back once it is closed')" ;;
+        esac
+    done < "$TMP/mozilla.back"
 }
 rc_files() { if [ "$OS" = Darwin ]; then echo ".zshrc .zprofile"; else echo ".bashrc .bash_profile"; fi; }
 rc_tree() { if [ "$OS" = Darwin ]; then echo "$REPO/template/macos"; else echo "$REPO/template/linux"; fi; }
@@ -266,11 +281,9 @@ PICTURE_TYPES='image/png image/jpeg image/gif image/webp image/bmp image/tiff'
 MIMEAPPS=${XDG_DATA_HOME:-$HOME/.local/share}/applications/mimeapps.list
 mimeapps_apply() {   # on desktop: ours rendered where no file is; one of yours kept whole (then your defaults there decide)
     if [ -f "$MIMEAPPS" ] && ! grep -q 'rendered by spark-shell' "$MIMEAPPS"; then ok pictures "$MIMEAPPS is yours: kept as it is"; return 0; fi
-    { echo '# rendered by spark-shell: home views pictures, links open in the browser and mail app it installed, text in its editor, where ~/.config/mimeapps.list names no app for them'
+    { echo '# rendered by spark-shell: home views pictures, where ~/.config/mimeapps.list names no app for them'
       echo '[Default Applications]'
       for _mt in $PICTURE_TYPES; do printf '%s=%s\n' "$_mt" "$PICTURES_APP"; done
-      default_apps_links
-      mousepad_links
     } > "$TMP/mimeapps"
     if [ -f "$MIMEAPPS" ] && cmp -s "$TMP/mimeapps" "$MIMEAPPS"; then ok pictures "$MIMEAPPS"; return 0; fi
     changes=$((changes + 1))
@@ -304,7 +317,6 @@ desktop_files() {   # the desktop's renders: foot's, the dialog's, sway's, the n
     done
     user_dirs_apply
     mimeapps_apply
-    mousepad_look   # the editor in the theme's colors (src/editor.sh)
     mpv_look   # and mpv (src/media.sh)
     [ "$MODE" = dry ] || mkdir -p "$(wm_config_file).d"   # your own sway lines: the config reads the folder last
     [ "$MODE" = dry ] || [ -f "$SCREENS_CONF" ] || { mkdir -p "$CONFIG_DIR" && echo '# rendered by spark-shell: the screens, as spark-shell desktop screen set them' > "$SCREENS_CONF"; }   # the template includes it

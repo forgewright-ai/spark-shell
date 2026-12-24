@@ -112,7 +112,7 @@ on_warning() {   # on_warning [desktop|login] -- at the very start of on: what i
     if [ "${1:-}" = desktop ]; then
         printf '\n%s\n\n' "$(tl 'spark-shell changes how this machine works:')"
         # shellcheck disable=SC2086
-        [ -z "$PKG_DESKTOP$PKG_SOUND" ] || warn_wrap packages $PKG_DESKTOP $PKG_SOUND $(default_apps_asked) '(sudo)'
+        [ -z "$PKG_DESKTOP$PKG_SOUND" ] || warn_wrap packages $PKG_DESKTOP $PKG_SOUND '(sudo)'
         on_warning_fetches
         warn_wrap login 'logging in on tty1 starts the desktop'
         warn_wrap '' 'Alt+F2 is a plain shell'
@@ -158,9 +158,8 @@ cmd_on() {   # cmd_on [desktop|login|terminal]
     loud && printf '== packages\n'
     plan_step "$(tl 'the packages')"
     on_packages "$@"
-    default_apps_install
     if [ "$MODE" != dry ]; then
-        case ${1:-} in login) config_set LOGIN yes ;; desktop) config_set DESKTOP sway; config_set DESKTOP_BROWSER "$DESKTOP_BROWSER"; config_set DESKTOP_MAIL "$DESKTOP_MAIL" ;; esac
+        case ${1:-} in login) config_set LOGIN yes ;; desktop) config_set DESKTOP sway ;; esac
         plan_write
         first_desktop_pins
     fi
@@ -190,7 +189,6 @@ cmd_on() {   # cmd_on [desktop|login|terminal]
     done
     theme_files   # the palette first: every render reads theme.env
     render_all
-    if desktop_wanted; then default_apps_apply; fi
     plan_step "$(plan_system_said)"
     if desktop_wanted; then desktop_root_apply; fi
     old_greetd_off   # the login screen, handed back to getty
@@ -230,8 +228,7 @@ on_config() {   # on_config [desktop|login] -- LOGIN=yes or DESKTOP=sway for thi
         if [ "$DESKTOP" != sway ]; then
             if [ "$MODE" = dry ]; then row would config "DESKTOP=sway ($CONFIG)"; else changes=$((changes + 1)); fi
         fi
-        default_apps_ask
-        DESKTOP=sway; export DESKTOP DESKTOP_BROWSER DESKTOP_MAIL
+        DESKTOP=sway; export DESKTOP
     fi
 }
 on_packages() {   # on_packages [desktop|login] -- the packages row: the lists installed, or a todo; a return of 1 ends the run (set -e) before any file changes
@@ -351,8 +348,7 @@ cmd_off() {   # cmd_off [desktop|login]
         hand_back $(off_renders desktop)
         user_dirs_off
         mimeapps_off
-        default_apps_off
-        mousepad_off
+        mozilla_hand_back
         mpv_look_off
         art_stills_off
         portal_off
@@ -390,7 +386,8 @@ cmd_off() {   # cmd_off [desktop|login]
     # shellcheck disable=SC2046   # a list of paths, a word each
     hand_back $(off_renders)
     micro_hand_back
-    [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; default_apps_off; mousepad_off; mpv_look_off; art_stills_off; }
+    mozilla_hand_back
+    [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; mpv_look_off; art_stills_off; }
     portal_off
     [ "$OS" = Darwin ] || pointer_off
     old_greetd_off
@@ -504,6 +501,7 @@ off_would() {   # off_would [desktop|login]
         fi
         list=$(off_renders)
         micro_hand_back
+        mozilla_hand_back
     fi
     for rel in $list; do
         p=$HOME/$rel
@@ -513,7 +511,7 @@ off_would() {   # off_would [desktop|login]
         if [ -e "$p.bak" ]; then row would restore "$p -- back from ${p##*/}.bak"
         else row would restore "$p -- removed (no ${p##*/}.bak: there was no file before)"; fi
     done
-    [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; default_apps_off; mousepad_off; mpv_look_off; art_stills_off; pointer_off; }
+    [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; mpv_look_off; art_stills_off; pointer_off; }
     old_greetd_off
     login_screen_off
     seat_off

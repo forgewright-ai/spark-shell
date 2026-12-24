@@ -1634,6 +1634,10 @@ fn first_groups_and_apps_precede_alphabetic_neighbors() {
         .unwrap();
     assert_eq!(&a.apps.prefs.categories[..2], ["Web", "Utilities"]);
     let names: Vec<_> = a.apps.visible("").iter().map(|e| e.name.as_str()).collect();
-    assert_eq!(names, ["firefox", "thunderbird", "abrowser", "foot", "mousepad", "mpv", "aaa"]);
+    assert_eq!(
+        names,
+        ["abrowser", "firefox", "thunderbird", "foot", "mpv", "aaa", "mousepad"],
+        "foot and mpv first; any other app by its name"
+    );
     cleanup(&a);
 }

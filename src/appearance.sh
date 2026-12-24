@@ -623,7 +623,6 @@ appearance_sections() {   # stdin: the theme section's rows -> the same with the
                     section("type";"fonts and icons";["theme:row:font","theme:row:text-size","theme:row:icon-set"]),
                     section("interface";"interface";["theme:row:transparency","theme:row:pointer","theme:row:dialog-motion"]),
                     section("gallery";"the gallery online";["theme:row:gallery-online"]),   # once a person said open
-                    section("apps";"apps";["theme:row:app-firefox","theme:row:app-thunderbird"]),   # the two that can follow the theme
                     {id:"theme:settings:colors", text:"colors", sign:"opens", choice:true, columns:[], children:"spark-shell://theme/rows/colors"},
                     {id:"theme:settings:yours", text:"your themes", sign:"opens", choice:true, columns:[$yours],
                      children:"spark-shell://theme/rows/yours"}]'

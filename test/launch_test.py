@@ -68,7 +68,7 @@ sys.exit(1 if (r/"fail").exists() else 0)
                 (root / "fail").touch()
                 result = rpc("files_open", note)
                 self.assertTrue(result["isError"])
-                self.assertIn("refused", result["content"][0]["text"])
+                self.assertIn("nothing on this machine opens that kind of file", result["content"][0]["text"])
                 before = (root / "calls").read_text()
                 for path in (outside, hidden, link):
                     result = rpc("files_browse", path)

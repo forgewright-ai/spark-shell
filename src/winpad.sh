@@ -240,8 +240,7 @@ first_desktop_pins() {
     # Only before the first desktop render. Even an empty saved list is a choice.
     desktop_wanted && [ ! -e "$HOME/$WM_CONFIG_REL" ] && [ ! -L "$HOME/$WM_CONFIG_REL" ] || return 0
     [ -z "$WINPAD_PINS" ] && ! grep -q '^WINPAD_PINS=' "$CONFIG" 2>/dev/null || return 0
-    _first=$(jq -cn --arg browser "$DESKTOP_BROWSER" --arg mail "$DESKTOP_MAIL" \
-        '{op:"first_pins",browser:$browser,mail:$mail}' | python3 -I "$REPO/lib/apps.py" 2>/dev/null |
+    _first=$(jq -cn '{op:"first_pins"}' | python3 -I "$REPO/lib/apps.py" 2>/dev/null |
         jq -er 'select(type == "array") | join(" ")' 2>/dev/null) || return 0
     [ -n "$_first" ] || return 0
     _pins=$(WINPAD_PINS=$_first winpad_pins)

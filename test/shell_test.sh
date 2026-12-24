@@ -453,7 +453,7 @@ else echo 'linux /vmlinuz' > "$H/root/boot/grub/grub.cfg"; fi
 EOF
     printf '#!/bin/sh\necho "mkinitcpio $*" >> "%s/log"\n[ ! -e "%s/fail" ]\n' "$H" "$H" > "$H/lx/mkinitcpio"
     # the helper: has-profile fails once $H/gone is there, remove once $H/stuck is
-    printf '#!/bin/sh\ncase $1$2 in */lib/reminders.py*|-I*/lib/apart.py|-I*/lib/default_apps.py|-I*/lib/micro_hand_back.py|-I*/lib/mousepad_look.py|-I*/lib/mpv_look.py|-I*/lib/clock.py) exec "%s" "$@" ;; esac\n[ "$1" != -I ] || shift\necho "python3 $*" >> "%s/log"\ncase $2 in has-profile) [ ! -e "%s/gone" ] ;; remove) [ ! -e "%s/stuck" ] ;; esac\n' "$fixture_python" "$H" "$H" "$H" > "$H/lx/python3"
+    printf '#!/bin/sh\ncase $1$2 in */lib/reminders.py*|-I*/lib/apart.py|-I*/lib/mozilla_hand_back.py|-I*/lib/micro_hand_back.py|-I*/lib/mpv_look.py|-I*/lib/clock.py) exec "%s" "$@" ;; esac\n[ "$1" != -I ] || shift\necho "python3 $*" >> "%s/log"\ncase $2 in has-profile) [ ! -e "%s/gone" ] ;; remove) [ ! -e "%s/stuck" ] ;; esac\n' "$fixture_python" "$H" "$H" "$H" > "$H/lx/python3"
     cat > "$H/lx/systemctl" <<'EOF'
 #!/bin/sh
 st=${SPARK_SHELL_ROOT:-$HOME/root}/units
@@ -1013,7 +1013,7 @@ sh "$SH" off >/dev/null
 
 fresh
 # an install from before v0.236, micro set up as on set it up then: on hands back each piece while it is as on left it,
-# says so, and keeps micro's folder; a second on finds nothing. The cases of each piece: test/editor_test.py
+# says so, and keeps micro's folder; a second on finds nothing. The cases of each piece: test/micro_hand_back_test.py
 theme_fixture '#ff5555'
 _mcd=$HOME/.config/micro; _mst=$XDG_STATE_HOME/spark-shell
 _mcsum() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1; }
@@ -6201,30 +6201,18 @@ out=$(unset TZ; SWAYSOCK=$H/sock EDITOR=true PATH="$H/lx:$PATH" sh "$SH" notes 2
     && ok "spark-shell notes: each note with its date, the newest first" || bad "notes command" "$out"
 [ "$(sh "$SH" notes add 'groceries for the weekend: eggs' 2>&1)" = 'added to groceries for the weekend.md: eggs' ] && [ "$(sh "$SH" notes find eggs 2>&1)" = "1 note says eggs $(printf '\302\267') groceries for the weekend.md: eggs" ] \
     && ok "spark-shell notes add and find" || bad "notes add/find command" "$(sh "$SH" notes find eggs 2>&1)"
-rm -f "$HOME/swaymsg.log"; out=$(SWAYSOCK=$H/sock EDITOR=true PATH="$H/lx:$PATH" sh "$SH" notes jabra </dev/null 2>&1)
-[ "$out" = 'opened jabra.md' ] && grep -qxF -- "-- exec foot -e true '$(realpath "$HOME")/notes/jabra.md'" "$HOME/swaymsg.log" && ok "spark-shell notes NAME: away from a terminal, the note opens in the desktop's" || bad "notes open command" "$out"
-# a fresh machine with no editor (the first Arch install of 2026-12-13): a new note makes no file and says what to do;
-# with mousepad the system's text application, the note opens in it at a path not made yet: an unwritten note leaves
-# no file. The entry's env words reach the exec (mousepad's language)
-_ne=''; _nep=$H/noeditor; mkdir -p "$_nep/mp"
-for _d in /usr/local/bin /usr/bin /bin; do for _x in "$_d"/*; do _b=${_x##*/}
-    case $_b in vi|vim|vim.*|nvi|nvim|ex|view|nano|rnano|micro|mousepad|xdg-mime|ed|emacs*|mg|jed|joe|kak|hx|helix) continue ;; esac
-    [ -x "$_x" ] && [ ! -e "$_nep/$_b" ] && ln -s "$_x" "$_nep/$_b"; done; done
-printf '#!/bin/sh\nexit 0\n' > "$_nep/mp/mousepad"
-printf '#!/bin/sh\n[ "$*" = "query default text/plain" ] && echo org.xfce.mousepad.desktop\n' > "$_nep/mp/xdg-mime"; chmod +x "$_nep/mp/mousepad" "$_nep/mp/xdg-mime"
+# a note opens in the app the system assigns: xdg-open (open on macOS), the path one argument; where nothing opens it,
+# one line says so and a new note leaves no file. Never the machine's own opener: a stub for each
+mkdir -p "$H/xon"; printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s/xon/opened"\n' "$H" > "$H/xon/xdg-open"; cp "$H/xon/xdg-open" "$H/xon/open"; chmod +x "$H/xon/xdg-open" "$H/xon/open"
+out=$(WAYLAND_DISPLAY=w PATH="$H/xon:$PATH" sh "$SH" notes jabra </dev/null 2>&1)
+[ "$out" = 'opened jabra.md' ] && [ "$(cat "$H/xon/opened" 2>/dev/null)" = "$(realpath "$HOME")/notes/jabra.md" ] \
+    && ok "spark-shell notes NAME: away from a terminal, the note opens in the app the system assigns" || bad "notes open command" "$out | $(cat "$H/xon/opened" 2>&1)"
+printf '#!/bin/sh\nexit 3\n' > "$H/xon/xdg-open"; cp "$H/xon/xdg-open" "$H/xon/open"
 _nec=$(find "$HOME/notes" -name '*.md' | grep -c .)
-( unset EDITOR VISUAL; SWAYSOCK=$H/sock PATH="$H/lx:$_nep"; export SWAYSOCK PATH; mcp notes "$(call 1 notes_new)" )
-ans 1 | jq -r '.result.content[0].text' | grep -qF 'no editor here: spark-shell on desktop installs mousepad' && [ "$(find "$HOME/notes" -name '*.md' | grep -c .)" = "$_nec" ] \
-    || _ne="$_ne [none: $(ans 1 | head -c 300) $_nec $(find "$HOME/notes" -name '*.md' | grep -c .)]"
-mkdir -p "$XDG_DATA_HOME/applications"
-printf '[Desktop Entry]\nName=Mousepad\nExec=env LANGUAGE=pt_BR mousepad %%U\nTerminal=false\nType=Application\n' > "$XDG_DATA_HOME/applications/org.xfce.mousepad.desktop"
-rm -f "$HOME/swaymsg.log"
-( unset EDITOR VISUAL; SWAYSOCK=$H/sock PATH="$H/lx:$_nep/mp:$_nep"; export SWAYSOCK PATH; mcp notes "$(call 1 notes_new)" )
-grep -q -- "^-- exec env LANGUAGE=pt_BR mousepad '$(realpath "$HOME")/notes/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9]*\.md'$" "$HOME/swaymsg.log" \
-    || _ne="$_ne [mousepad: $(ans 1 | head -c 300) $(cat "$HOME/swaymsg.log" 2>&1)]"
-[ "$(find "$HOME/notes" -name '*.md' | grep -c .)" = "$_nec" ] || _ne="$_ne [a draft file made before mousepad saved one]"
-rm -rf "${_nep:?}" "$XDG_DATA_HOME/applications/org.xfce.mousepad.desktop"
-[ -z "$_ne" ] && ok "a new note with no editor here: no file made, the row names spark-shell on desktop, which installs mousepad; in mousepad the note opens at a path made at its first save, in the entry's language" || bad "no editor" "$_ne"
+( WAYLAND_DISPLAY=w PATH="$H/xon:$PATH"; export WAYLAND_DISPLAY PATH; mcp notes "$(call 1 notes_new)" )
+ans 1 | jq -r '.result.content[0].text' | grep -qF 'nothing on this machine opens that kind of file' && [ "$(find "$HOME/notes" -name '*.md' | grep -c .)" = "$_nec" ] \
+    && ok "a new note nothing here opens: one line says so, and no file is left" || bad "notes nothing opens" "$(ans 1 | head -c 300) $_nec $(find "$HOME/notes" -name '*.md' | grep -c .)"
+rm -rf "$H/xon"
 rc=0; out=$(sh "$SH" notes nothing like it 2>&1) || rc=$?; [ "$rc" = 1 ] && [ "$out" = 'spark-shell notes: no note is called nothing like it in ~/notes (spark-shell notes lists them)' ] && ok "spark-shell notes NAME: no such note, refused" || bad "notes refuse" "rc=$rc $out"
 out=$(sh "$SH" reminders add tomorrow 7:30pm feed the cat 2>&1); [ "$out" = 'reminder tomorrow 19:30 feed the cat' ] && ok "spark-shell reminders add: the day, the time, the words" || bad "reminders add command" "$out"
 out=$(sh "$SH" reminders 2>&1); printf '%s\n' "$out" | grep -q '^tomorrow$' && printf '%s\n' "$out" | grep -q '^  19:30  *feed the cat$' && printf '%s\n' "$out" | grep -q '^later$' \
@@ -6304,29 +6292,27 @@ printf 'ID=fixture\n' > "$H/os-release"
 # a plain on: the screen. The parts as numbered rows; a number and Enter changes one, Enter alone goes to the question
 rc=0; out=$(printf 'n\n' | A on 2>&1) || rc=$?
 [ "$rc" = 1 ] && [ "$(printf '%s\n' "$out" | sed -n 1p)" = 'spark-shell on sets up these parts of this machine:' ] \
-    && printf '%s\n' "$out" | grep -qF 'goes on: n is not a row: type a number from 1 to 9, or Enter alone' && [ "$(printf '%s\n' "$out" | tail -n 1)" = 'spark-shell: nothing was changed.' ] \
+    && printf '%s\n' "$out" | grep -qF 'goes on: n is not a row: type a number from 1 to 7, or Enter alone' && [ "$(printf '%s\n' "$out" | tail -n 1)" = 'spark-shell: nothing was changed.' ] \
     && ok "screen: a plain on shows the parts as rows; a word that is no row's number is named and refused; no answer stops it (exit 1)" || bad "screen refused word" "rc=$rc $out"
 printf '%s\n' "$out" | grep -q '^  1 \[x\] terminal  ' && printf '%s\n' "$out" | grep -q '^  2 \[x\] desktop  ' && printf '%s\n' "$out" | grep -q '^  3 \[x\] login screen  ' \
     && printf '%s\n' "$out" | grep -qx '  6     local AI        cannot be had yet' && printf '%s\n' "$out" | grep -qx "  7     the AI's voice  cannot be had yet" \
-    && printf '%s\n' "$out" | grep -q '^  utilities  *foot, mousepad, mpv$' \
-    && printf '%s\n' "$out" | grep -qx '  8 \[x\] web             firefox in the colors of your theme, its telemetry off' && printf '%s\n' "$out" | grep -q '^  9 \[x\] web             thunderbird in the colors of your theme, its' \
+    && printf '%s\n' "$out" | grep -q '^  utilities  *foot, mpv$' && ! printf '%s\n' "$out" | grep -q '^  [89] ' \
     && printf '%s\n' "$out" | grep -qx '  password     one password (sudo)' && printf '%s\n' "$out" | grep -qx '  way back     spark-shell off puts back what this run sets up; packages stay' \
     && printf '%s\n' "$out" | grep -q '^  in all       about [0-9]* MB to fetch, the packages aside$' && [ "$(printf '%s\n' "$out" | sed '/^A number and Enter/,$d' | awk 'length > 79' | wc -l | tr -d ' ')" = 0 ] \
-    && ok "screen: a fresh machine starts with the desktop, the login screen, the browser and mail kept, the terminal always; the local AI and its voice cannot be had yet; the download, one password and the way back under them, within 80" || bad "screen fresh rows" "$out"
+    && ok "screen: a fresh machine starts with the desktop and the login screen kept, the terminal always, foot and mpv its apps; the local AI and its voice cannot be had yet; the download, one password and the way back under them, within 80" || bad "screen fresh rows" "$out"
 case $(uname -m) in x86_64|amd64) _swv='  5 [x] voice input'; _sws="  programs     spark-shell's own" ;; *) _swv='  5     voice input     no speech build for this machine yet'; _sws='' ;; esac
 printf '%s\n' "$out" | grep -qF "$_swv" && printf '%s\n' "$out" | grep -q '^  4     quiet boot  ' && ok "screen: voice kept where the release has a build for this machine; a boot it cannot quiet has no mark and says why" || bad "screen voice and boot rows" "$out"
 rc=0; out=$(printf '\n\n' | A on 2>&1) || rc=$?
 [ "$rc" = 1 ] && [ "$(printf '%s\n' "$out" | tail -n 1)" = 'Continue? [y/N] spark-shell: nothing was changed.' ] && ok "screen: Enter alone goes to the question, where Enter alone is No" || bad "screen enter" "rc=$rc $out"
 out=$(printf '1\n6\n2\n' | A on 2>&1) || :
 printf '%s\n' "$out" | grep -qF 'goes on: the terminal is always set up' && printf '%s\n' "$out" | grep -qF 'goes on: 6 cannot be changed here: cannot be had yet' \
-    && printf '%s\n' "$out" | grep -q '^  2 \[ \] desktop  ' && printf '%s\n' "$out" | grep -q '^  5     voice input  ' && printf '%s\n' "$out" | grep -qx '  8     web             it needs the desktop (2)' \
-    && ok "screen: 1 is always kept, a row that cannot be had is not changed, 2 drops the desktop, and voice, the browser and mail go with it" || bad "screen flips" "$out"
+    && printf '%s\n' "$out" | grep -q '^  2 \[ \] desktop  ' && printf '%s\n' "$out" | grep -q '^  5     voice input  ' \
+    && ok "screen: 1 is always kept, a row that cannot be had is not changed, 2 drops the desktop, and voice goes with it" || bad "screen flips" "$out"
 out=$(printf '2\n5\n' | A on 2>&1) || :
 if [ -n "$_sws" ]; then [ "$(printf '%s\n' "$out" | grep -c '^  2 \[x\] desktop  ')" = 2 ] && ok "screen: voice brings the desktop back" || bad "screen voice needs the desktop" "$out"
 else printf '%s\n' "$out" | grep -qF 'goes on: 5 cannot be changed here: no speech build for this machine yet' && ok "screen: voice with no build for this machine cannot be changed" || bad "screen voice no build" "$out"; fi
-out=$(printf '8\n2\n9\n' | A on 2>&1) || :
-printf '%s\n' "$out" | grep -q '^  8 \[ \] web      ' && [ "$(printf '%s\n' "$out" | grep -c '^  2 \[x\] desktop  ')" = 3 ] && printf '%s\n' "$out" | tail -20 | grep -q '^  9 \[x\] web  ' \
-    && ok "screen: 8 drops the browser alone; with the desktop dropped, 9 brings it back with mail" || bad "screen browser and mail" "$out"
+out=$(printf '8\n' | A on 2>&1) || :
+printf '%s\n' "$out" | grep -qF 'goes on: 8 is not a row: type a number from 1 to 7, or Enter alone' && ok "screen: seven rows; 8 is no row" || bad "screen seven rows" "$out"
 rc=0; out=$(A on </dev/null 2>&1) || rc=$?
 [ "$rc" = 1 ] && [ "$(printf '%s\n' "$out" | tail -1)" = "spark-shell: nothing was changed." ] && ok "warning: no answer at all is No" || bad "warning eof" "rc=$rc $out"
 snap > "$snap_b"
@@ -6416,9 +6402,7 @@ spark-shell changes how this machine works:
                python-gobject xorg-xwayland xorg-xrandr mpv mpv-mpris playerctl
                mesa python-numpy wtype gnome-keyring nftables sane sane-airscan
                pipewire wireplumber pipewire-pulse pipewire-alsa pipewire-jack
-               firefox firefox-i18n-pt-br firefox-i18n-es-es thunderbird
-               thunderbird-i18n-pt-br thunderbird-i18n-es-es mousepad gspell
-               dconf hunspell-en_us hunspell-es_es aspell-pt (sudo)
+               (sudo)
   login        logging in on tty1 starts the desktop
                Alt+F2 is a plain shell
 
@@ -6447,10 +6431,10 @@ else printf '%s\n' "$out" | grep -q '^  packages' && bad "warning: a packages ro
 # not outrank the file of the release that runs now
 rc=0; out3=$(printf 'n\n' | PKG_DESKTOP='stale-one stale-two' A on desktop 2>&1) || rc=$?
 [ -z "$pk" ] || { printf '%s\n' "$out3" | grep -q "^  packages     ${pk%% *} " && ! printf '%s\n' "$out3" | grep -q 'stale-one' && ok "packages: the family's file decides, not a list the session exported before an update" || bad "stale package list" "$out3"; }
-ps=$(sed -n 's/^PKG_SOUND=//p' "$REPO/distro/void.env"); pe=$(sed -n 's/^PKG_EDITOR=//p' "$REPO/distro/void.env"); pbr=$(sed -n 's/^PKG_BROWSER=//p' "$REPO/distro/void.env"); pml=$(sed -n 's/^PKG_MAIL=//p' "$REPO/distro/void.env")
+ps=$(sed -n 's/^PKG_SOUND=//p' "$REPO/distro/void.env")
 rc=0; out=$(printf 'n\n' | A on desktop 2>&1) || rc=$?
-[ "$(printf '%s\n' "$out" | awk 'length > 79' | wc -l | tr -d ' ')" = 0 ] && [ "$(printf '%s\n' "$out" | grep -c '^               [a-z]')" -ge 1 ] && printf '%s\n' "$out" | sed -n '/^  packages /,/^  [a-z]/p' | tr '\n' ' ' | sed 's/  */ /g' | grep -q "${ps##* } $pbr $pml $pe (sudo) " \
-    && ok "warning: a long package list (Void's own, the browser, the mail app and the editor's) wraps under its column, within 80" || bad "warning wrap" "$out"
+[ "$(printf '%s\n' "$out" | awk 'length > 79' | wc -l | tr -d ' ')" = 0 ] && [ "$(printf '%s\n' "$out" | grep -c '^               [a-z]')" -ge 1 ] && printf '%s\n' "$out" | sed -n '/^  packages /,/^  [a-z]/p' | tr '\n' ' ' | sed 's/  */ /g' | grep -q "${ps##* } (sudo) " \
+    && ok "warning: a long package list (Void's own) wraps under its column, within 80" || bad "warning wrap" "$out"
 # y and --yes go ahead; --dry-run never asks
 printf 'ID=fixture\n' > "$H/os-release"
 rc=0; out=$(printf '2\n3\n\ny\n' | A on 2>&1) || rc=$?
@@ -8702,8 +8686,8 @@ _fjm=$(ans 1 | jq -r '[.result.tools[].name | select(startswith("files_job"))] |
 mcp_person files "$(pinit spark-dialog)" "$(rq 1 tools/list)"
 [ "$_fjm" = 0 ] && [ "$(ans 1 | jq -c '[.result.tools[] | select(.name | startswith("files_job")) | .name]')" = '["files_job","files_job_stop"]' ] \
     && ok "provide: an archive job's look and stop are a person's steps, never offered to a model (#a4-archive-jobs)" || bad "files job tools" "model: $_fjm $(ans 1 | jq -c '[.result.tools[].name]')"
-[ "$(grep -c '' "$H/tools.all")" = 313 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
-    && ok "provide: the thirty-five sections hold the 313 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
+[ "$(grep -c '' "$H/tools.all")" = 311 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
+    && ok "provide: the thirty-five sections hold the 311 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
 _tk=$(jq -rs '[.[] | select([.. | objects | select(has("row_kind"))] != []) | .name] | join(" ")' "$H/tools.all" 2>&1)
 [ -z "$_tk" ] && ok "provide: no tool on tools/list says a row_kind: a row's kind is for drawing, never for the model (#a6-home-redesign)" || bad "a row_kind on tools/list" "$_tk"
 # the calc tool (#a5-calculator): spark-dialog calc run directly with the sum on its input, never through a shell; a stand-in
@@ -9089,7 +9073,7 @@ jq -e -s 'all(.[]; .annotations | (.readOnlyHint | type) == "boolean" and (.dest
     && ok "provide: every hint spelled out (the spec's default is destructive); destructive where something is lost (#112): forget, close, remove, delete, delete for good and empty the trash (#130), the power steps, a print job cancelled or a printer removed, the network manager installed, a program ended (v0.129), a network drive forgotten or put back as it was; and where the typed verb asks for a yes: the network's address and DNS, a hidden network, the time zone and the time set by hand or automatically; the printer settings carry undo instead; read only: printers find, scanners find, notes find, home talk, the check and the measure of system, about, files show, attach, find and say" || bad "tool hints" "$(jq -c '[.name, .annotations]' "$H/tools.all")"
 [ "$(jq -r 'select(._meta["spark-shell/opens"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'about_site accounts_own_password apps_open apps_terminal files_app files_browse files_open files_reveal notes_open power_lock storage_open system_clean_packages system_fix system_front system_update system_update_system theme_publish window_focus' ] \
     && jq -se 'all(.[]; (._meta // {}) | to_entries | all(.[]; (.key == "spark-shell/opens" or .key == "spark-shell/person" or .key == "spark-shell/approval") and .value == true))' "$H/tools.all" >/dev/null \
-    && [ "$(jq -r 'select(._meta["spark-shell/person"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_add accounts_ai accounts_disable accounts_enable accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove accounts_own_password accounts_password accounts_remove accounts_role bt_pair display_back display_keep firewall_adopt firewall_confirm firewall_reconcile home_clipboard passwords_add passwords_change passwords_copy passwords_lock passwords_remove passwords_rename passwords_unlock stopwatch_clear stopwatch_lap stopwatch_run storage_unlock system_clean_packages system_fix system_memory_guard system_update system_update_system theme_firefox theme_install theme_publish theme_thunderbird timer_again timer_restore vpn_authenticate vpn_connect_saved vpn_import_cancel vpn_import_create vpn_prepare_import vpn_prepare_openvpn vpn_prepare_wireguard wifi_hidden wifi_setup' ] \
+    && [ "$(jq -r 'select(._meta["spark-shell/person"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_add accounts_ai accounts_disable accounts_enable accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove accounts_own_password accounts_password accounts_remove accounts_role bt_pair display_back display_keep firewall_adopt firewall_confirm firewall_reconcile home_clipboard passwords_add passwords_change passwords_copy passwords_lock passwords_remove passwords_rename passwords_unlock stopwatch_clear stopwatch_lap stopwatch_run storage_unlock system_clean_packages system_fix system_memory_guard system_update system_update_system theme_install theme_publish timer_again timer_restore vpn_authenticate vpn_connect_saved vpn_import_cancel vpn_import_create vpn_prepare_import vpn_prepare_openvpn vpn_prepare_wireguard wifi_hidden wifi_setup' ] \
     && ok "provide: window opening, human-only steps and exact local approval have explicit metadata; every flag is true and unknown flags are refused" || bad "tool opens" "$(jq -c 'select(._meta) | [.name, ._meta]' "$H/tools.all")"
 # the clipboard's history (A4): the dialog's page alone. Never a section of spark's MCP list; a client that is not the
 # person's dialog sees no tool and no entry; the person copies one back, removes one, clears them and puts them back
@@ -9991,6 +9975,7 @@ FR=$(realpath "$F"); uri() { printf 'spark-shell://files/rows/%s' "$(printf '%s'
 # a system file manager configured (xdg-open there, xdg-mime naming one for a folder) for the files block, as macOS has Finder; and a PATH with none (#114)
 mkdir -p "$H/fm" "$H/nofm"; printf '#!/bin/sh\necho "$*" >> "$HOME/xdg-open.log"\n' > "$H/fm/xdg-open"; printf '#!/bin/sh\n[ "$*" != "query default inode/directory" ] || echo thunar.desktop\n' > "$H/fm/xdg-mime"
 cp "$H/fm/xdg-open" "$H/nofm/xdg-open"; printf '#!/bin/sh\n' > "$H/nofm/xdg-mime"; chmod +x "$H/fm/xdg-open" "$H/fm/xdg-mime" "$H/nofm/xdg-open" "$H/nofm/xdg-mime"
+printf '#!/bin/sh\necho "$*" >> "$HOME/open.log"\n' > "$H/fm/open"; chmod +x "$H/fm/open"; cp "$H/fm/open" "$H/nofm/open"   # macOS's opener, never the Mac's own
 _fpath=$PATH; PATH="$H/fm:$PATH"
 # the rows as the dialog reads them (#123): a row of a kind takes the list's steps for that kind, with its own args
 KX='. as $l | .rows |= map(. as $r | ($l.kinds[$r.kind // ""] // null) as $k | if $k == null then . else . + {tool: ($k.tool | if . == null then null else .arguments = ((.arguments // {}) + $r.args) end), more: ([($k.more // [])[] | .arguments = ((.arguments // {}) + $r.args)])} end)'
@@ -10124,8 +10109,9 @@ cat "$H/mcp.first" >> "$H/mcp.out"
     && [ "$(ans 8 | jq -r '.result.structuredContent.receipt')" = 'invoice.txt is back' ] && [ -f "$F2/pictures/invoice.txt" ] && [ ! -e "$F2/.local/share/Trash/files/invoice.txt.2" ] && [ ! -e "$F2/.local/share/Trash/info/invoice.txt.2.trashinfo" ] && [ -f "$F2/.local/share/Trash/files/invoice.txt" ] \
     && ok "provide files: a copy's undo is the trash; the trash is the freedesktop spec by hand (files/ and info/NAME.trashinfo with the path and the date), a second of one name is NAME.2, and restore brings the newest from that path back, the other kept" || bad "files copy trash restore" "$(ans 4) $(ans 5) $(ans 7) $(ans 8) $(ls -R "$F2/.local/share/Trash" 2>&1)"
 [ "$(ans 9 | jq -c '.result.structuredContent | del(.undo.arguments.expected)')" = "$(jq -cn --arg p "$F2R/docs/new one" '{receipt: "folder new one made in ~/docs", undo: {name: "files_trash", arguments: {path: $p}}}')" ] && [ -d "$F2/docs/new one" ] \
-    && [ "$(ans 10 | jq -c '.result.structuredContent | del(.undo.arguments.expected)')" = "$(jq -cn --arg p "$F2R/docs/todo.txt" '{receipt: "todo.txt made in ~/docs", undo: {name: "files_trash", arguments: {path: $p}}}')" ] && [ -f "$F2/docs/todo.txt" ] && [ ! -s "$F2/docs/todo.txt" ] \
-    && ok "provide files: a new folder and a new text file are made in the folder named, each with the trash as its undo (the editor opens on the desktop alone)" || bad "files new" "$(ans 9) $(ans 10)"
+    && { if [ "$(uname -s)" = Darwin ]; then [ "$(ans 10 | jq -r '.result.structuredContent.receipt')" = 'opening requested for todo.txt' ] && grep -qxF "$F2R/docs/todo.txt" "$F2/open.log"
+         else [ "$(ans 10 | jq -c '.result.structuredContent | del(.undo.arguments.expected)')" = "$(jq -cn --arg p "$F2R/docs/todo.txt" '{receipt: "todo.txt made in ~/docs", undo: {name: "files_trash", arguments: {path: $p}}}')" ]; fi; } && [ -f "$F2/docs/todo.txt" ] && [ ! -s "$F2/docs/todo.txt" ] \
+    && ok "provide files: a new folder and a new text file are made in the folder named, each with the trash as its undo; the file opens in the system's app on a desktop or a Mac" || bad "files new" "$(ans 9) $(ans 10)"
 # a name that printf or an escape would read as its own comes back as it was; a record another program wrote, its % plain, too
 printf 'sale\n' > "$F2/docs/50%s off \\n %d.txt"; printf 'kept\n' > "$TR/files/raw%s.txt"; printf '[Trash Info]\nPath=%s/docs/raw%%s.txt\nDeletionDate=2026-01-01T00:00:00\n' "$(printf '%s' "$F2R" | sed 's/ /%20/g')" > "$TR/info/raw%s.txt.trashinfo"
 mcp2 "$(fc2 2 files_trash "$F2R/docs/50%s off \\n %d.txt")" "$(fc2 3 files_restore "$F2R/docs/50%s off \\n %d.txt")" "$(fc2 4 files_restore "$F2R/docs/raw%s.txt")"
@@ -10190,7 +10176,7 @@ if [ "$(uname -s)" = Linux ]; then   # the Linux half (the uname stub): xdg-open
         && jq -e '(.rows[] | select(.text == "docs") | .tool == null and .children != null and ([.more[].name] == ["files_rename", "files_move", "files_copy", "files_trash", "files_compress"]))' "$H/home3.json" >/dev/null \
         && jq -e '(.rows[] | select(.text == "invoice.txt") | [.more[].name] == ["files_app", "files_preview", "files_attach", "files_rename", "files_move", "files_copy", "files_trash", "files_compress"])' "$H/docs3.json" >/dev/null \
         && ok "provide files: with no system file manager configured the browse row and the reveal step are not offered, and a folder's row keeps its steps and its opening (#114)" || bad "files no file manager" "$(cat "$H/home3.json") $(cat "$H/docs3.json")"
-    # #113: a text file opens in the editor in a terminal window, the window the receipt; a picture goes to the system's opener
+    # a text file goes to the system's opener as every file does (home names no editor); a picture too (#113)
     mkdir -p "$H/lxo"; cat > "$H/lxo/swaymsg" <<'EOF'
 #!/bin/sh
 case "$*" in "-t get_version") echo '{"human_readable":"sway-stub"}' ;;
@@ -10198,12 +10184,13 @@ case "$*" in "-t get_version") echo '{"human_readable":"sway-stub"}' ;;
     "-r -t subscribe -m "*) echo '{ "first": true, "payload": "" }'; while [ ! -e "$HOME/opened" ]; do sleep 0.05; done; echo '{ "change": "new", "container": { "id": 2 } }' ;;
     "-- exec "*) echo "$*" >> "$HOME/swaymsg.log"; : > "$HOME/opened" ;; *) echo "$*" >> "$HOME/swaymsg.log" ;; esac
 EOF
-    printf '#!/bin/sh\n' > "$H/lxo/ed-stub"; chmod +x "$H/lxo/swaymsg" "$H/lxo/ed-stub"; rm -f "$F2/opened" "$F2/swaymsg.log" "$F2/xdg-open.log"
+    printf '#!/bin/sh\n: > "$HOME/ed-ran"\n' > "$H/lxo/ed-stub"; chmod +x "$H/lxo/swaymsg" "$H/lxo/ed-stub"; rm -f "$F2/opened" "$F2/swaymsg.log" "$F2/xdg-open.log" "$F2/ed-ran"
     printf 'plain words\n' > "$F2/plain.txt"; printf '\211PNG\000x' > "$F2/photo.png"
-    ( SWAYSOCK=$F2/sock WAYLAND_DISPLAY=w EDITOR=ed-stub PATH="$H/lxo:$H/nofm:$_fpath" mcp2 "$(fc2 2 files_open "$F2R/plain.txt")" )
-    [ "$(ans 2 | jq -c '.result.structuredContent | del(.status)')" = '{"opened":true}' ] && grep -qxF -- "-- exec foot -e ed-stub '$F2R/plain.txt'" "$F2/swaymsg.log" \
-        && ok "provide files: a text file opens in the editor in a terminal window, the window the receipt, as a new text file does (#113)" || bad "files open text" "$(ans 2) $(cat "$F2/swaymsg.log" 2>&1)"
     if command -v python3 >/dev/null 2>&1; then
+        ( SWAYSOCK='' WAYLAND_DISPLAY=w VISUAL=ed-stub EDITOR=ed-stub PATH="$H/lxo:$H/nofm:$_fpath" mcp2 "$(fc2 2 files_open "$F2R/plain.txt")" )
+        [ "$(ans 2 | jq -r '.result.structuredContent.receipt')" = 'opening requested for plain.txt' ] && grep -qF "$F2R/plain.txt" "$F2/xdg-open.log" && [ ! -e "$F2/ed-ran" ] && [ ! -e "$F2/swaymsg.log" ] \
+            && ok "provide files: a text file goes to the system's opener, never an editor of spark-shell's choosing" || bad "files open text" "$(ans 2) $(cat "$F2/xdg-open.log" "$F2/swaymsg.log" 2>&1)"
+        rm -f "$F2/xdg-open.log"
         ( SWAYSOCK='' WAYLAND_DISPLAY=w PATH="$H/nofm:$_fpath" mcp2 "$(fc2 2 files_open "$F2R/photo.png")" )
         [ "$(ans 2 | jq -r '.result.structuredContent.receipt')" = 'opening requested for photo.png' ] && grep -qF "$F2R/photo.png" "$F2/xdg-open.log" \
             && ok "provide files: a file that is not text keeps the system's opener (#113)" || bad "files open picture" "$(ans 2) $(cat "$F2/xdg-open.log" 2>&1)"
@@ -10694,7 +10681,7 @@ ok "config: DIALOG_ATTACH, DIALOG_MODEL and DIALOG_TALK take yes or no, DIALOG_A
 printf 'DESKTOP=sway\nAI_ACCESS=maybe\n' > "$HOME/.config/spark-shell/config"; st=0; out=$(sh "$SH" status 2>&1) || st=$?
 [ "$st" -eq 1 ] && printf '%s\n' "$out" | grep -q '^spark-shell: AI_ACCESS=maybe in .*: off, read or act$' && ok "config: AI_ACCESS takes off, read or act; anything else is refused in one line (A2)" || bad "AI_ACCESS refused" "st=$st $out"
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
-grep -q "^CONFIG_UNSET=.* -u DIALOG_ATTACH -u DIALOG_ATTACH_TYPES -u DIALOG_MODEL -u DIALOG_TALK -u DIALOG_ANIMATION -u DIALOG_ICONS -u DIALOG_SPACING -u BAR_GLYPHS -u BAR_WORKSPACES -u GLYPH_FAMILY -u WALLPAPER_MOTION -u DISPLAY_IDLE -u DISPLAY_LOCK -u DISPLAY_SAVER -u KEYBOARD -u KEYBOARD_INDEX -u KEYBOARD_BAND -u DO_NOT_DISTURB -u MEMORY_GUARD -u BATTERY_WARNING -u BATTERY_SHUTDOWN -u CLOCK_FORMAT -u WEEK_START -u WINPAD_PLACE -u WINPAD_WIDTH -u WINPAD_SIDE_WIDTH -u WINPAD_BAND -u WINPAD_VIEW -u WINPAD_HEIGHT -u DESKTOP_BROWSER -u DESKTOP_MAIL -u VOICE -u VOICE_ENGINE -u VOICE_PREFIX -u VOICE_SUFFIX -u AI_ACCESS -u LANG_UI'" "$SRC" && grep -q '^AI_ACCESS=act$' "$REPO/config.example" && grep -q '^WINPAD_PLACE=bar$' "$REPO/config.example" && grep -q '^WINPAD_WIDTH=0$' "$REPO/config.example" && grep -q '^WINPAD_SIDE_WIDTH=36$' "$REPO/config.example" && grep -q '^WINPAD_BAND=off$' "$REPO/config.example" && grep -q '^KEYBOARD_BAND=on$' "$REPO/config.example" && grep -q '^PAD_SHOW=icons$' "$REPO/config.example" && grep -q '^WINPAD_HEIGHT=0$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH=yes$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH_TYPES=txt md$' "$REPO/config.example" && grep -q '^DIALOG_MODEL=yes$' "$REPO/config.example" && grep -q '^DIALOG_TALK=yes$' "$REPO/config.example" && grep -q '^DIALOG_ANIMATION=$' "$REPO/config.example" && grep -q '^HOME_SHOW=icons$' "$REPO/config.example" && grep -q '^DIALOG_SPACING=groups$' "$REPO/config.example" && grep -q '^BAR_SHOW=icons$' "$REPO/config.example" && grep -q '^GLYPH_FAMILY=stone$' "$REPO/config.example" && grep -q '^BAR_WORKSPACES=5$' "$REPO/config.example" && grep -q '^WALLPAPER_MOTION=off$' "$REPO/config.example" \
+grep -q "^CONFIG_UNSET=.* -u DIALOG_ATTACH -u DIALOG_ATTACH_TYPES -u DIALOG_MODEL -u DIALOG_TALK -u DIALOG_ANIMATION -u DIALOG_ICONS -u DIALOG_SPACING -u BAR_GLYPHS -u BAR_WORKSPACES -u GLYPH_FAMILY -u WALLPAPER_MOTION -u DISPLAY_IDLE -u DISPLAY_LOCK -u DISPLAY_SAVER -u KEYBOARD -u KEYBOARD_INDEX -u KEYBOARD_BAND -u DO_NOT_DISTURB -u MEMORY_GUARD -u BATTERY_WARNING -u BATTERY_SHUTDOWN -u CLOCK_FORMAT -u WEEK_START -u WINPAD_PLACE -u WINPAD_WIDTH -u WINPAD_SIDE_WIDTH -u WINPAD_BAND -u WINPAD_VIEW -u WINPAD_HEIGHT -u VOICE -u VOICE_ENGINE -u VOICE_PREFIX -u VOICE_SUFFIX -u AI_ACCESS -u LANG_UI'" "$SRC" && grep -q '^AI_ACCESS=act$' "$REPO/config.example" && grep -q '^WINPAD_PLACE=bar$' "$REPO/config.example" && grep -q '^WINPAD_WIDTH=0$' "$REPO/config.example" && grep -q '^WINPAD_SIDE_WIDTH=36$' "$REPO/config.example" && grep -q '^WINPAD_BAND=off$' "$REPO/config.example" && grep -q '^KEYBOARD_BAND=on$' "$REPO/config.example" && grep -q '^PAD_SHOW=icons$' "$REPO/config.example" && grep -q '^WINPAD_HEIGHT=0$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH=yes$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH_TYPES=txt md$' "$REPO/config.example" && grep -q '^DIALOG_MODEL=yes$' "$REPO/config.example" && grep -q '^DIALOG_TALK=yes$' "$REPO/config.example" && grep -q '^DIALOG_ANIMATION=$' "$REPO/config.example" && grep -q '^HOME_SHOW=icons$' "$REPO/config.example" && grep -q '^DIALOG_SPACING=groups$' "$REPO/config.example" && grep -q '^BAR_SHOW=icons$' "$REPO/config.example" && grep -q '^GLYPH_FAMILY=stone$' "$REPO/config.example" && grep -q '^BAR_WORKSPACES=5$' "$REPO/config.example" && grep -q '^WALLPAPER_MOTION=off$' "$REPO/config.example" \
     && ok "config: the dialog's keys, the floating keyboard band, the bar's set (#160) and the glyph family (#248) are unset for what spark-shell starts, and config.example shows their defaults, BAR_WORKSPACES the bar's five workspaces" || bad "dialog keys" "$(grep -n DIALOG "$REPO/config.example")"
 # the local gate (#155): every python3 test ci.yml runs is in the gate's list, read from ci.yml itself, with the lint and the
 # dialog's checks; the pre-push hook runs its quick part
@@ -10769,7 +10756,7 @@ guarded|10|src/bar.sh README.md src/login.sh spark-shell
 CASES
 [ -z "$_lb" ] && ok "test/lane.sh: a small fix in the user's side of the shell, the tests or the words is fast, to 400 lines; a component, a template, a helper, a proof, the config's module and a path it does not name are standard; the workflows, the hooks, the signers, the gate and the tagging rule, the entry, on and off, the update, the gallery, what becomes root's file, what a build is made by and a module that acts as root are guarded, and guarded wins" || bad "lanes by path" "$_lb"
 # the modules the list guards, by name: one that joins them leaves the fast lane, so it is named here
-_lm='accounts console core default_apps devices dialog exhibition font gallery login mcp memory packages palette plan power quiet render seat semantic setup sound sparkbar storage terminal undo voice winpad'
+_lm='accounts console core devices dialog exhibition font gallery login mcp memory packages palette plan power quiet render seat semantic setup sound sparkbar storage terminal undo voice winpad'
 _lb=''
 for _f in $_lm; do _lg=$(printf 'src/%s.sh\n' "$_f" | sh "$REPO/test/lane.sh" --paths | sed -n 's/^lane=//p'); [ "$_lg" = guarded ] || _lb="$_lb [src/$_f.sh: $_lg]"; done
 _lg=$(for _f in "$REPO"/src/*.sh; do _f=${_f##*/}; case " $_lm config " in (*" ${_f%.sh} "*) ;; (*) echo "src/$_f" ;; esac; done | sh "$REPO/test/lane.sh" --paths | grep -v '^jobs=' | tr '\n' ' ')
@@ -12202,24 +12189,15 @@ fi
     && ok "distro/*.env: greetd and each package's account for the login screen, no swayidle anywhere" || bad "distro login keys"
 keys_bad=''
 for f in "$REPO"/distro/*.env; do
-    [ "$(grep -o '^[A-Z_]*=' "$f" | sort | paste -sd' ' -)" = 'LOGIN_ACCOUNT= PKG_BROWSER= PKG_CLI= PKG_CONSOLE= PKG_DESKTOP= PKG_EDITOR= PKG_LOGIN= PKG_MAIL= PKG_SHELL= PKG_SOUND= PM=' ] || keys_bad="$keys_bad ${f##*/}"
+    [ "$(grep -o '^[A-Z_]*=' "$f" | sort | paste -sd' ' -)" = 'LOGIN_ACCOUNT= PKG_CLI= PKG_CONSOLE= PKG_DESKTOP= PKG_LOGIN= PKG_SHELL= PKG_SOUND= PM=' ] || keys_bad="$keys_bad ${f##*/}"
     grep -q '^PKG_DESKTOP=.*\(librsvg\|rsvg-convert\)' "$f" || keys_bad="$keys_bad ${f##*/}:rsvg"
 done
-[ -z "$keys_bad" ] && [ "$(ls "$REPO"/distro/*.env | wc -l | tr -d ' ')" = 5 ] && ok "distro/*.env: five families, the same eleven keys in each, every desktop list with rsvg-convert's package" || bad "distro keys" "$keys_bad"
-# the editor of each family: mousepad and a dictionary of each language (CI asks each family's index for every name);
-# micro and aspell are no family's own any more
-_pe=$(for _fam in arch debian fedora opensuse void; do printf '%s:%s/' "$_fam" "$(sed -n 's/^PKG_EDITOR=//p' "$REPO/distro/$_fam.env")"; done)
-[ "$_pe" = 'arch:mousepad gspell dconf hunspell-en_us hunspell-es_es aspell-pt/debian:mousepad hunspell-en-us hunspell-pt-br hunspell-es/fedora:mousepad dconf hunspell-en-US hunspell-pt-BR hunspell-es-ES/opensuse:mousepad mousepad-lang dconf myspell-en_US myspell-pt_BR myspell-es/void:mousepad dconf hunspell-en hunspell-pt_BR hunspell-es/' ] \
-    && ! grep -q '^PKG_[A-Z]*=.*\(micro\|aspell-en\)' "$REPO"/distro/*.env && ! grep -q 'micro\|aspell' "$REPO/distro/brewfile" \
-    && ok "distro/*.env: the editor's packages, mousepad with three languages' dictionaries in each family; micro is installed by none" || bad "editor packages" "$_pe"
-# the browser's and the mail app's languages, pt_BR and es, installed with each so a later change asks no password (CI asks
-# each family's index for every name); Ubuntu takes the Debian file and its snaps, which hold every language
-_pl=$(for _fam in arch debian fedora opensuse void; do printf '%s:%s|%s/' "$_fam" "$(sed -n 's/^PKG_BROWSER=//p' "$REPO/distro/$_fam.env")" "$(sed -n 's/^PKG_MAIL=//p' "$REPO/distro/$_fam.env")"; done)
-_osu=$(mktemp); printf 'ID=ubuntu\nID_LIKE=debian\n' > "$_osu"
-_pu=$(SPARK_OS_RELEASE=$_osu sh -c 'REPO=$1; OS=Linux; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null; pm_detect; printf "%s|%s|%s" "$DISTRO" "$PKG_BROWSER" "$PKG_MAIL"' sh "$REPO") || :; rm -f "$_osu"
-[ "$_pl" = 'arch:firefox firefox-i18n-pt-br firefox-i18n-es-es|thunderbird thunderbird-i18n-pt-br thunderbird-i18n-es-es/debian:firefox-esr firefox-esr-l10n-pt-br firefox-esr-l10n-es-es|thunderbird thunderbird-l10n-pt-br thunderbird-l10n-es-es/fedora:firefox firefox-langpacks|thunderbird/opensuse:MozillaFirefox MozillaFirefox-translations-common|MozillaThunderbird MozillaThunderbird-translations-common/void:firefox firefox-i18n-pt-BR firefox-i18n-es-ES|thunderbird thunderbird-i18n-pt-BR thunderbird-i18n-es-ES/' ] \
-    && [ "$_pu" = 'debian|firefox|thunderbird' ] \
-    && ok "distro/*.env: firefox and thunderbird with their pt_BR and es languages in each family; Ubuntu's snaps alone" || bad "language packs" "$_pl | $_pu"
+[ -z "$keys_bad" ] && [ "$(ls "$REPO"/distro/*.env | wc -l | tr -d ' ')" = 5 ] && ok "distro/*.env: five families, the same eight keys in each, every desktop list with rsvg-convert's package" || bad "distro keys" "$keys_bad"
+# no browser, mail app or editor is any family's own, nor their language packs and dictionaries: foot and mpv are
+# spark-shell's apps
+! grep -qi '^PKG_[A-Z]*=.*\(firefox\|thunderbird\|mousepad\|micro\|hunspell\|aspell\|myspell\|gspell\|dconf\)' "$REPO"/distro/*.env \
+    && ! grep -qi 'firefox\|thunderbird\|mousepad\|micro\|aspell' "$REPO/distro/brewfile" && grep -q '^PKG_DESKTOP=.* foot ' "$REPO/distro/arch.env" \
+    && ok "distro/*.env: no browser, mail app or editor, nor their languages; foot and mpv are spark-shell's" || bad "no other apps" "$(grep -il 'firefox\|thunderbird\|mousepad' "$REPO"/distro/* 2>&1)"
 ! grep -v '^#' "$REPO/template/login/sway.conf" | grep -q fullscreen && grep -q '^gaps outer 0$' "$REPO/template/login/sway.conf" && grep -q '^alpha=0.0$' "$REPO/template/login/foot.ini" \
     && ok "template/login: the window fills the screen tiled, never fullscreen (foot draws a fullscreen background solid), clear over the wallpaper" || bad "login sway fullscreen"
 sw=$(grep ' idle ' "$REPO/template/login/sway.conf"); [ "$sw" = "exec /@LOGIN_LIB@/spark-dialog idle --timeout 300 'swaymsg \"output * power off\"' --resume 'swaymsg \"output * power on\"'" ] && ! grep -q swayidle "$REPO/template/login/sway.conf" \
@@ -16160,115 +16138,35 @@ ud_check downloads pictures documentos "$ud_music" "$ud_videos" && [ ! -e "$HOME
     && ok "folders: a Portuguese home keeps its pictures folder, no imagens beside it" || bad "user dirs pt keeps pictures" "$(cat "$HOME/.config/user-dirs.dirs" 2>&1)"
 rm -rf "$H"
 
-# the default apps (#a5-browser-mail): Firefox and Thunderbird in the theme's colors. On a fresh account on makes each a
-# profile and gives them the links no other app takes; a change of theme reaches it; a profile of yours is untouched
-# until its row is turned on; off takes the look and keeps the rest (the profiles' own cases: test/default_apps_test.py)
+# Firefox and Thunderbird wore the theme from v0.224 to v0.235.2: on takes back what that release wrote, while it is as
+# written; an app open then keeps it for a later run, which off and the login are too. The apps, the profiles and the
+# config's old lines stay (each piece's own cases: test/mozilla_hand_back_test.py, from v0.235.2's own writer)
 fresh
 console_stubs Linux
-printf 'ID=debian\n' > "$H/os-release"
-mkdir -p "$HOME/.config/spark-shell" "$H/root/usr/lib/firefox" "$H/root/usr/lib/thunderbird" "$H/root/usr/share/applications"
+mkdir -p "$HOME/.config/spark-shell" "$H/root/usr/lib/firefox" "$H/root/usr/lib/thunderbird"
 : > "$H/root/usr/lib/firefox/application.ini"; : > "$H/root/usr/lib/thunderbird/application.ini"
-printf '[Desktop Entry]\nMimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;x-scheme-handler/mailto;\n' > "$H/root/usr/share/applications/firefox-esr.desktop"
-printf '[Desktop Entry]\nMimeType=x-scheme-handler/mailto;\n' > "$H/root/usr/share/applications/net.thunderbird.Thunderbird.desktop"
-dac=$HOME/.config/spark-shell/config; dam=$HOME/.local/share/applications/mimeapps.list
-daf=$HOME/.mozilla/firefox/spark-shell.default; dat=$HOME/.thunderbird/spark-shell.default
-printf 'DESKTOP=sway\nDESKTOP_BROWSER=yes\nTHEME=dracula\n' > "$dac"
+printf 'DESKTOP=sway\nDESKTOP_BROWSER=yes\nDESKTOP_MAIL=yes\nTHEME=dracula\n' > "$HOME/.config/spark-shell/config"
+mzs=$HOME/.local/state/spark-shell; mzf=$HOME/.mozilla/firefox/x1y2z3.default-release; mzt=$HOME/.thunderbird/x1y2z3.default-release
+python3 -I "$REPO/test/mozilla_hand_back_test.py" --lay dark:own "$HOME" "$mzs" || bad "mozilla fixture" "not laid"
+ln -s "127.0.0.1:$$" "$mzt/lock"   # thunderbird open: its lock link names a running process, as the app makes it
 out=$(L on terminal --yes 2>&1 || :)
-grep -q '#282a36' "$daf/chrome/userChrome.css" 2>/dev/null && [ ! -e "$HOME/.thunderbird" ] && printf '%s\n' "$out" | grep -q '^render  *look  *firefox opens in the colors of your theme$' \
-    && ok "default apps: on makes Firefox a profile in the theme's colors; mail not kept, Thunderbird has none" || bad "default apps made" "$(printf '%s\n' "$out" | grep -i 'fox\|bird\|look'; ls -aR "$HOME/.mozilla" 2>&1 | head -20)"
-[ "$(grep -c 'x-scheme-handler' "$dam")" = 2 ] && grep -qx 'x-scheme-handler/http=firefox-esr.desktop' "$dam" && grep -qx 'x-scheme-handler/https=firefox-esr.desktop' "$dam" \
-    && ok "default apps: http and https open in the browser on installed, and nothing else does" || bad "default apps links" "$(cat "$dam")"
-sed -i.bak '/^DESKTOP_BROWSER=/d' "$dac"; rm -f "$dac.bak"; printf 'DESKTOP_BROWSER=yes\nDESKTOP_MAIL=yes\n' >> "$dac"
-printf '[Desktop Entry]\nMimeType=x-scheme-handler/mailto;x-scheme-handler/https;\n' > "$H/root/usr/share/applications/other.desktop"
-L on terminal --yes >/dev/null 2>&1 || :
-grep -q '#282a36' "$dat/chrome/userChrome.css" 2>/dev/null && ! grep -q mailto "$dam" && grep -qx 'x-scheme-handler/https=firefox-esr.desktop' "$dam" \
-    && ok "default apps: another app here that takes mail keeps it; the links given before stay" || bad "default apps another app" "$(cat "$dam"; ls -aR "$HOME/.thunderbird" 2>&1 | head)"
-rm -f "$H/root/usr/share/applications/other.desktop"; L on terminal --yes >/dev/null 2>&1 || :
-grep -qx 'x-scheme-handler/mailto=net.thunderbird.Thunderbird.desktop' "$dam" && ok "default apps: mail opens in Thunderbird, though Firefox says it takes mail too" || bad "default apps mail" "$(cat "$dam")"
-cp "$daf/prefs.js" "$H/prefs.before"
-L theme nord >/dev/null 2>&1 || :
-grep -qi '#2e3440' "$daf/chrome/userChrome.css" && ! grep -q '#282a36' "$daf/chrome/userChrome.css" && grep -qi '#2e3440' "$dat/chrome/userChrome.css" && cmp -s "$daf/prefs.js" "$H/prefs.before" \
-    && ok "default apps: a change of theme is in both apps' stylesheets, their settings untouched" || bad "default apps theme" "$(head -20 "$daf/chrome/userChrome.css")"
-printf '#!/bin/sh\necho "Monaspace Argon"\n' > "$H/lx/fc-list"; chmod +x "$H/lx/fc-list"
-L theme face argon >/dev/null 2>&1 || :
-grep -q 'font-family: "Monaspace Argon"' "$daf/chrome/userChrome.css" && grep -q 'font-family: "Monaspace Argon"' "$dat/chrome/userChrome.css" && ! grep -q Monaspace "$daf/chrome/userContent.css" \
-    && ok "default apps: the desktop's font is in both apps' menus and toolbars as soon as it changes, and in no page" || bad "default apps font" "$(tail -4 "$daf/chrome/userChrome.css")"
-rm -f "$H/lx/fc-list"
-# an open app is named after a change of theme: a row, and in the dialog one card, whose words wrap where a receipt line
-# would cut them; a closed one, or a change that changes nothing, is not named
-ln -s "127.0.0.1:$$" "$daf/lock"   # firefox open: its lock link names a running process, as the app makes it; thunderbird closed
-out=$(L theme dracula 2>&1 || :); out2=$(L theme dracula 2>&1 || :)
-mv "$H/lx/python3" "$H/lx/python3.stub"
-printf '#!/bin/sh\nprintf "%%s|" "$@" >> "%s/notify.log"; echo >> "%s/notify.log"\n' "$H" "$H" > "$H/lx/notify-send"; chmod +x "$H/lx/notify-send"; rm -f "$H/notify.log"
-WAYLAND_DISPLAY=wayland-test PATH=$H/lx:$PATH mcp_person theme "$(pinit spark-dialog)" "$(call 1 theme_palette '{"name":"nord"}')" "$(call 2 theme_palette '{"name":"nord"}')"
-mv "$H/lx/python3.stub" "$H/lx/python3"; rm -f "$daf/lock" "$H/lx/notify-send"
-dar=$(ans 1 | jq -r '.result.structuredContent.receipt // empty')
-printf '%s\n' "$out" | grep -qx 'ok  *look  *firefox: new colors on its next start' && ! printf '%s\n' "$out" | grep -q 'thunderbird:' && ! printf '%s\n' "$out2" | grep -q 'next start' \
-    && [ -n "$dar" ] && case $dar in *firefox*) false ;; *) true ;; esac \
-    && [ "$(grep -c 'firefox|new colors on its next start|$' "$H/notify.log" 2>/dev/null)" = 1 ] && [ "$(wc -l < "$H/notify.log" | tr -d ' ')" = 1 ] \
-    && ok "default apps: a change of theme names the open app in a row and one card, which takes the new colors on its next start" || bad "default apps open" "$(printf '%s\n' "$out" | grep look) | $(printf '%s\n' "$out2" | grep look) | $dar | $(cat "$H/notify.log" 2>&1) | $(cut -c1-300 "$H/mcp.err")"
-st=0; out=$(L theme firefox off 2>&1) || st=$?
-[ "$st" = 0 ] && [ "$out" = 'firefox has its own colors from the next time it opens' ] && [ ! -e "$daf/chrome/userChrome.css" ] && [ "$(L theme firefox 2>&1)" = 'firefox follows the theme off' ] \
-    && ok "theme firefox off: the look gone, said in one line" || bad "theme firefox off" "st=$st $out"
-L theme dracula >/dev/null 2>&1 || :
-[ ! -e "$daf/chrome/userChrome.css" ] && grep -q '#282a36' "$dat/chrome/userChrome.css" && ok "default apps: one turned off stays out of a change of theme" || bad "default apps off stays" "$(ls -a "$daf/chrome" 2>&1)"
-L theme firefox on >/dev/null 2>&1 || :
-mv "$H/lx/python3" "$H/lx/python3.stub"   # the client and the provider are python's own
-PATH=$H/lx:$PATH mcp_person theme "$(pinit spark-dialog)" "$(call 1 theme_firefox '{"to":"off"}')" "$(rq 2 resources/read '{"uri":"spark-shell://theme/rows"}')"
-ans 2 | jq -e '.result.contents[0].text | fromjson | .rows | (map(select(.id == "theme:row:app-firefox"))[0] | .text == "firefox" and (.switch | .on == false and .turn_on.name == "theme_firefox"))
-    and (map(select(.id == "theme:row:app-thunderbird"))[0].switch.on == true)' >/dev/null \
-    && ok "provide theme: a switch for each of the two apps, as its profile is now" || bad "theme apps rows" "$(cut -c1-400 "$H/mcp.out" "$H/mcp.err")"
-ans 1 | jq -e '.result.structuredContent | .receipt == "firefox has its own colors from the next time it opens" and (.undo | .name == "theme_firefox" and .arguments.to == "on")' >/dev/null && [ ! -e "$daf/chrome/userChrome.css" ] \
-    && ok "provide theme_firefox: the row's step, with its undo" || bad "theme_firefox step" "$(cut -c1-400 "$H/mcp.out" "$H/mcp.err")"
-mv "$H/lx/python3.stub" "$H/lx/python3"
-printf 'mine\n' > "$daf/places.sqlite"
+[ ! -e "$mzf/chrome" ] && grep -qx 'user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", false);' "$mzf/prefs.js" && [ -f "$mzt/chrome/userChrome.css" ] \
+    && printf '%s\n' "$out" | grep -q 'restore .*firefox/x1y2z3.default-release -- the colors spark-shell wrote are gone$' \
+    && [ "$(jq -c 'keys' "$mzs/default-apps.json" 2>/dev/null)" = '["thunderbird"]' ] && grep -q '^DESKTOP_BROWSER=yes$' "$HOME/.config/spark-shell/config" \
+    && ok "on: firefox's profile without spark-shell's colors, its pref back to the person's; an open thunderbird kept for later" || bad "mozilla hand back on" "$out"
+rm -f "$mzt/lock"
 L off desktop >/dev/null 2>&1 || :
-[ -f "$daf/places.sqlite" ] && [ -f "$daf/prefs.js" ] && [ ! -e "$dat/chrome/userChrome.css" ] && [ ! -e "$dam" ] \
-    && ok "off desktop: the look and the links go, a profile with something of yours in it stays" || bad "default apps off" "$(ls -aR "$HOME/.mozilla" "$HOME/.thunderbird" 2>&1 | head -40)"
-# a profile of yours from before: byte for byte the same after on and a change of theme
-rm -rf "$HOME/.mozilla" "$HOME/.thunderbird" "$HOME/.local/state/spark-shell/default-apps.json"
-mkdir -p "$HOME/.mozilla/firefox/abc.default"; printf '[Profile0]\nName=default\nIsRelative=1\nPath=abc.default\nDefault=1\n' > "$HOME/.mozilla/firefox/profiles.ini"
-printf 'user_pref("a.b", 1);\n' > "$HOME/.mozilla/firefox/abc.default/prefs.js"
-: > "$HOME/.mozilla/firefox/abc.default/.parentlock"   # the app's own lock file, there from its first start
-dasum() { ( cd "$HOME/.mozilla" && find . -type f | sort | while IFS= read -r f; do echo "$f"; cksum < "$f"; done ); }
-da1=$(dasum); printf 'DESKTOP=sway\nDESKTOP_BROWSER=yes\nTHEME=dracula\n' > "$dac"
-out=$(L on terminal --yes 2>&1 || :); L theme nord >/dev/null 2>&1 || :
-[ "$(dasum)" = "$da1" ] && ok "default apps: a profile of yours is byte for byte the same after on and a change of theme" || bad "default apps yours" "$(dasum)"
-L theme firefox on >/dev/null 2>&1 || :
-grep -qi '#2e3440' "$HOME/.mozilla/firefox/abc.default/chrome/userChrome.css" 2>/dev/null && L theme firefox off >/dev/null 2>&1 && [ "$(dasum)" = "$da1" ] \
-    && ok "theme firefox on and off in a profile of yours: the theme's colors, then every byte as it was" || bad "theme firefox yours" "$(dasum)"
-# no theme chosen: the colors sway and foot have then
-rm -rf "$HOME/.mozilla" "$HOME/.local/state/spark-shell/default-apps.json" "$HOME/.config/spark/theme.env"
-printf 'DESKTOP=sway\nDESKTOP_BROWSER=yes\n' > "$dac"
-out=$(L on terminal --yes 2>&1 || :)
-grep -q -- '--sp-bg: #242424;' "$daf/chrome/userChrome.css" 2>/dev/null && ok "default apps: with no theme chosen, the colors the desktop has then" || bad "default apps no theme" "$(printf '%s\n' "$out" | grep -i fox)"
-# a package the family cannot give: one row, and the rest goes on
-printf '#!/bin/sh\nfor a; do :; done\n[ "$a" != firefox-esr ] || exit 1\necho "install ok installed"\n' > "$H/lx/dpkg-query"
-printf '#!/bin/sh\ncase "$*" in *firefox-esr*) echo "E: Unable to locate package firefox-esr" >&2; exit 100 ;; esac\nexit 0\n' > "$H/lx/sudo"; cp "$H/lx/sudo" "$H/lx/apt-get"   # root asks apt-get itself, with no sudo: never the machine's own
-chmod +x "$H/lx/dpkg-query" "$H/lx/sudo" "$H/lx/apt-get"
-out=$(L on terminal --yes 2>&1 || :)
-printf '%s\n' "$out" | grep -q '^todo  *packages  *firefox ' && [ -f "$HOME/.config/sway/config" ] \
-    && ok "default apps: a package that cannot be had is one row, and the desktop is still set up" || bad "default apps no package" "$out"
+[ ! -e "$mzt/chrome" ] && [ ! -e "$mzs/default-apps.json" ] && [ -f "$mzt/prefs.js" ] && [ -f "$mzf/prefs.js" ] && [ -f "$H/root/usr/lib/thunderbird/application.ini" ] \
+    && ok "off desktop: the one kept is taken back once closed; the apps and the profiles stay" || bad "mozilla hand back off" "$(ls -aR "$HOME/.thunderbird" "$mzs" 2>&1 | head -20)"
 # the terminal's links: a web or a mail address, whole and alone; nothing else opens
 printf '#!/bin/sh\nfor a; do printf "%%s\\n" "[$a]"; done >> "%s/opened"\n' "$H" > "$H/lx/xdg-open"; chmod +x "$H/lx/xdg-open"
+printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"; L on terminal --yes >/dev/null 2>&1 || :   # foot's file, which names the link verb
 for a in 'https://example.org/a?b=c&d;e' 'HTTP://example.org' 'mailto:someone?subject=hi'; do L desktop --link "$a" || bad "link refused" "$a"; done
 i=0; while [ "$i" -lt 50 ] && [ "$(grep -c . "$H/opened" 2>/dev/null)" != 3 ]; do sleep 0.1; i=$((i + 1)); done
 for a in 'file:///etc/passwd' 'data:text/html,x' 'javascript:alert(1)' '--help' 'steam://run/1' '/etc/passwd' 'https://' 'mailto:a?attach=/etc/passwd' 'MAILTO:a?subject=x&Attachment=~/.ssh/id' 'mailto:?%61ttach=/etc/passwd' 'mailto:a?b=c&amp;attach=x' "$(printf 'https://a\nfile:///b')" ''; do ! L desktop --link "$a" 2>/dev/null || bad "link opened" "$a"; done
 sleep 0.5
 [ "$(sort "$H/opened")" = "$(printf '[%s]\n' 'HTTP://example.org' 'https://example.org/a?b=c&d;e' 'mailto:someone?subject=hi' | sort)" ] && grep -q '^launch=/.*/spark-shell desktop --link ${url}$' "$HOME/.config/foot/foot.ini" \
     && ok "the terminal's links: http, https and mailto open as one argument; a file, data or script address, a mail with a file attached, another app's scheme and an option open nothing" || bad "terminal links" "$(cat "$H/opened")"
-# a language chosen while firefox is open: its prefs wait, and one card names it, as after a change of theme
-ln -s "127.0.0.1:$$" "$daf/lock"   # firefox open: its lock link names a running process
-printf '#!/bin/sh\nprintf "%%s|" "$@" >> "%s/notify.log"; echo >> "%s/notify.log"\n' "$H" "$H" > "$H/lx/notify-send"; chmod +x "$H/lx/notify-send"; rm -f "$H/notify.log"
-out=$(WAYLAND_DISPLAY=wayland-test SPARK_LANG=es L panel language use es 2>&1 || :)
-! grep -q '"es-ES"' "$daf/prefs.js" && [ "$(grep -c '^firefox|' "$H/notify.log" 2>/dev/null)" = 1 ] && [ "$(wc -l < "$H/notify.log" | tr -d ' ')" = 1 ] \
-    && ok "default apps: a language chosen while firefox is open leaves its prefs, and one card names it" || bad "default apps language open" "$out | $(cat "$H/notify.log" 2>&1) | $(grep intl "$daf/prefs.js")"
-rm -f "$daf/lock" "$H/lx/notify-send"
-# closed, then started from home: it takes the language then, with no new login
-desktop_stubs; layout_stubs
-out=$(SWAYSOCK=/tmp/x SPARK_LANG=es L panel apps open firefox 2>&1 || :)
-[ "$out" = 'opened firefox' ] && grep -q '^exec firefox' "$H/.local/state/swaymsg.log" && grep -qx 'user_pref("intl.locale.requested", "es-ES");' "$daf/prefs.js" \
-    && ok "default apps: firefox closed since a language change takes it when home starts it" || bad "default apps language start" "$out | $(grep intl "$daf/prefs.js")"
 rm -rf "$H"
 
 # Home's view is the pictures' app where you chose none: its entry in the menu, and the default in the data
@@ -16297,17 +16195,6 @@ st=0; out=$(L desktop home --file "$HOME/none.png" 2>&1) || st=$?
 [ "$st" -eq 1 ] && [ "$out" = "spark-shell desktop: $HOME/none.png is not a file" ] && ok "desktop home --file: a path that is no file is refused, one line, exit 1" || bad "home --file none" "st=$st $out"
 st=0; out=$(L desktop home --file "$(printf '%s/a\033b.png' "$HOME")" 2>&1) || st=$?
 [ "$st" -eq 1 ] && [ "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" = 1 ] && printf '%s\n' "$out" | grep -q 'control character' && ok "desktop home --file: a name with a control character is refused" || bad "home --file control" "st=$st $out"
-# mousepad, the editor, where installed: on desktop renders its style scheme from the palette, its entry dark under a
-# dark theme, text and markdown opened in it; off desktop takes all three and leaves mousepad's own entry
-mkdir -p "$H/root/usr/share/applications"; printf '[Desktop Entry]\nName=Mousepad\nExec=mousepad %%U\nType=Application\nMimeType=text/plain;\n' > "$H/root/usr/share/applications/org.xfce.mousepad.desktop"
-printf 'DESKTOP=sway\nLANG_UI=pt_BR\n' > "$HOME/.config/spark-shell/config"; rm -f "$pm"
-SPARK_LANG=pt_BR L on terminal --yes >/dev/null 2>&1 || :   # the suite's own SPARK_LANG=en outranks the config's language
-ms=$HOME/.local/share/gtksourceview-4/styles/spark-shell.xml; me=$HOME/.local/share/applications/org.xfce.mousepad.desktop
-grep -q '^<!-- rendered by spark-shell' "$ms" 2>/dev/null && grep -q '<style-scheme id="spark-shell"' "$ms" && grep -q '<style name="text" foreground="#[0-9a-f]\{6\}" background="#[0-9a-f]\{6\}"/>' "$ms" \
-    && { [ ! -e "$me" ] || grep -q '^Exec=env GTK_THEME=Adwaita:dark mousepad %U$' "$me"; } && ! grep -qs LANGUAGE "$me" && grep -qx 'text/plain=org.xfce.mousepad.desktop' "$pm" && grep -qx 'text/markdown=org.xfce.mousepad.desktop' "$pm" \
-    && ok "on desktop: mousepad's scheme from the palette, its entry dark only under a dark theme (the session says the language), text and markdown open in it" || bad "mousepad look" "$(cat "$ms" "$me" "$pm" 2>&1 | head -20)"
-L off desktop >/dev/null 2>&1 || :
-[ ! -e "$ms" ] && [ ! -e "$me" ] && [ -f "$H/root/usr/share/applications/org.xfce.mousepad.desktop" ] && ok "off desktop: mousepad's scheme and entry of ours go, its own entry stays" || bad "mousepad off" "$(ls -a "$HOME/.local/share/applications" "${ms%/*}" 2>&1)"
 rm -rf "$H"
 
 # Native time settings: isolated files, root prefix and time service stubs.
