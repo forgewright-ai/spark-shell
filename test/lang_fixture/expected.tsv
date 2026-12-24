@@ -1,0 +1,143 @@
+# The answers every reader gives on xx.po: one row a line, fields split by a tab; in a field \\ is a backslash, \t a
+# tab, \n a newline, \r a carriage return and \e an escape character.
+#   numbers N...              the counts every plural row answers for
+#   plural RULE FORM...       the form each count takes under RULE (an empty RULE is no rule)
+#   refused-rule RULE         a rule no reader takes: the shell builds no catalog, Python and Rust read none
+#   get KEY WORDS             the catalog's words for KEY (CONTEXT|MESSAGE under a context); a key it lacks says itself
+#   fill FORMAT WORDS ARG...  FORMAT's words with each ARG filled in one pass, as it is
+#   count N ONE MANY WORDS    the counted message for N, N filled (xx.po's rule is n > 1; a message it lacks is English's)
+#   check MESSAGE WORDS WHY   the catalog check (test/lang_test.py): - takes the translation, else WHY names the refusal
+numbers	0	1	2	5	21	101
+plural	n != 1	1	0	1	1	1	1
+plural	(n > 1)	0	0	1	1	1	1
+plural	0	0	0	0	0	0	0
+plural		1	0	1	1	1	1
+plural	 ( n>1 ) 	0	0	1	1	1	1
+refused-rule	n%10==1
+refused-rule	((n!=1))
+refused-rule	(n!=1
+refused-rule	n != 1 $(id -u)
+refused-rule	1
+refused-rule	n==1?0:1
+get	empty	vacío
+get	hint|empty	vaciar
+get	%A, %B %e	%A, %e de %B
+get	no such message 100% %s %d \\ \e[2J \\033[2J	no such message 100% %s %d \\ \e[2J \\033[2J
+fill	%s joined %s	cafe %s se unió a wlan0	cafe %s	wlan0
+fill	%s joined %s	wlan0 se unió a cafe %s	wlan0	cafe %s
+fill	%s is 100%% done	cafe %s está 100% hecho	cafe %s
+fill	say "%s"	di "cafe %s"	cafe %s
+fill	two\nlines %s	dos\nlíneas cafe %s	cafe %s
+fill	it's %s	es 'cafe %s'	cafe %s
+fill	a long message %s	un mensaje largo cafe %s	cafe %s
+fill	no entry %s	no entry cafe %s	cafe %s
+fill	%s joined %s	100% se unió a wlan0	100%	wlan0
+fill	%s joined %s	wlan0 se unió a 100%	wlan0	100%
+fill	%s is 100%% done	100% está 100% hecho	100%
+fill	say "%s"	di "100%"	100%
+fill	two\nlines %s	dos\nlíneas 100%	100%
+fill	it's %s	es '100%'	100%
+fill	a long message %s	un mensaje largo 100%	100%
+fill	no entry %s	no entry 100%	100%
+fill	%s joined %s	%d se unió a wlan0	%d	wlan0
+fill	%s joined %s	wlan0 se unió a %d	wlan0	%d
+fill	%s is 100%% done	%d está 100% hecho	%d
+fill	say "%s"	di "%d"	%d
+fill	two\nlines %s	dos\nlíneas %d	%d
+fill	it's %s	es '%d'	%d
+fill	a long message %s	un mensaje largo %d	%d
+fill	no entry %s	no entry %d	%d
+fill	%s joined %s	back\\ se unió a wlan0	back\\	wlan0
+fill	%s joined %s	wlan0 se unió a back\\	wlan0	back\\
+fill	%s is 100%% done	back\\ está 100% hecho	back\\
+fill	say "%s"	di "back\\"	back\\
+fill	two\nlines %s	dos\nlíneas back\\	back\\
+fill	it's %s	es 'back\\'	back\\
+fill	a long message %s	un mensaje largo back\\	back\\
+fill	no entry %s	no entry back\\	back\\
+fill	%s joined %s	\\033[2J se unió a wlan0	\\033[2J	wlan0
+fill	%s joined %s	wlan0 se unió a \\033[2J	wlan0	\\033[2J
+fill	%s is 100%% done	\\033[2J está 100% hecho	\\033[2J
+fill	say "%s"	di "\\033[2J"	\\033[2J
+fill	two\nlines %s	dos\nlíneas \\033[2J	\\033[2J
+fill	it's %s	es '\\033[2J'	\\033[2J
+fill	a long message %s	un mensaje largo \\033[2J	\\033[2J
+fill	no entry %s	no entry \\033[2J	\\033[2J
+fill	%s joined %s	\e[2J se unió a wlan0	\e[2J	wlan0
+fill	%s joined %s	wlan0 se unió a \e[2J	wlan0	\e[2J
+fill	%s is 100%% done	\e[2J está 100% hecho	\e[2J
+fill	say "%s"	di "\e[2J"	\e[2J
+fill	two\nlines %s	dos\nlíneas \e[2J	\e[2J
+fill	it's %s	es '\e[2J'	\e[2J
+fill	a long message %s	un mensaje largo \e[2J	\e[2J
+fill	no entry %s	no entry \e[2J	\e[2J
+fill	%s joined %s	it's "q" se unió a wlan0	it's "q"	wlan0
+fill	%s joined %s	wlan0 se unió a it's "q"	wlan0	it's "q"
+fill	%s is 100%% done	it's "q" está 100% hecho	it's "q"
+fill	say "%s"	di "it's "q""	it's "q"
+fill	two\nlines %s	dos\nlíneas it's "q"	it's "q"
+fill	it's %s	es 'it's "q"'	it's "q"
+fill	a long message %s	un mensaje largo it's "q"	it's "q"
+fill	no entry %s	no entry it's "q"	it's "q"
+fill	%s joined %s	two\nlines se unió a wlan0	two\nlines	wlan0
+fill	%s joined %s	wlan0 se unió a two\nlines	wlan0	two\nlines
+fill	%s is 100%% done	two\nlines está 100% hecho	two\nlines
+fill	say "%s"	di "two\nlines"	two\nlines
+fill	two\nlines %s	dos\nlíneas two\nlines	two\nlines
+fill	it's %s	es 'two\nlines'	two\nlines
+fill	a long message %s	un mensaje largo two\nlines	two\nlines
+fill	no entry %s	no entry two\nlines	two\nlines
+fill	%s joined %s	%% se unió a wlan0	%%	wlan0
+fill	%s joined %s	wlan0 se unió a %%	wlan0	%%
+fill	%s is 100%% done	%% está 100% hecho	%%
+fill	say "%s"	di "%%"	%%
+fill	two\nlines %s	dos\nlíneas %%	%%
+fill	it's %s	es '%%'	%%
+fill	a long message %s	un mensaje largo %%	%%
+fill	no entry %s	no entry %%	%%
+fill	%s joined %s	wlan0 se unió a wlan0	wlan0	wlan0
+fill	%s joined %s	wlan0 se unió a wlan0	wlan0	wlan0
+fill	%s is 100%% done	wlan0 está 100% hecho	wlan0
+fill	say "%s"	di "wlan0"	wlan0
+fill	two\nlines %s	dos\nlíneas wlan0	wlan0
+fill	it's %s	es 'wlan0'	wlan0
+fill	a long message %s	un mensaje largo wlan0	wlan0
+fill	no entry %s	no entry wlan0	wlan0
+fill	%d of %d	3 de 7	3	7
+count	0	%s file	%s files	0 archivo
+count	1	%s file	%s files	1 archivo
+count	2	%s file	%s files	2 archivos
+count	101	%s file	%s files	101 archivos
+count	2	hint|%s page	%s pages	2 páginas
+count	0	%s dog	%s dogs	0 dogs
+count	1	%s dog	%s dogs	1 dog
+count	2	%s dog	%s dogs	2 dogs
+check	%s joined %s	%s se unió a %s	-
+check	%s of %s	de %s, %s	-
+check	%s of %s	%2$s de %1$s	order
+check	%s at %d	%d en %s	order
+check	%s done	%s hecho 50%	lone
+check	%s done	%s 50% hecho	lone
+check	done	hecho %	lone
+check	at 50%	a 50%	-
+check	%s done 50%%	%s hecho 50%%	-
+check	%d:%02d left	quedan %d:%02d	-
+check	%d:%02d left	quedan %d:%2d	order
+check	%s done	\\033[2J%s	backslash
+check	%s done	%s\\	backslash
+check	done	hecho\\n	backslash
+check	done	he\echo	control
+check	done	he\rcho	control
+check	done	he\ncho	control
+check	a\nb	c\nd	-
+check	%s done	%s ‮hecho	direction
+check	done	⁦hecho⁩	direction
+check	done	he‎cho	direction
+check	done	he‏cho	direction
+check	done	he؜cho	direction
+check	done	he​cho	direction
+check	done	he cho	direction
+check	done	he cho	direction
+check	%A, %B %e	%A, %e de %B	-
+check	%d %B %Y	%B %d %Y	order
+check	%s at %x	%s en %x	kind

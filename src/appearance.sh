@@ -50,7 +50,7 @@ appearance_gallery_entries() {   # the colors and the index go by file: a thousa
 # stands once, under the first collection that holds it. Looking changes nothing.
 APPEARANCE_CURATION='
 def tr: ($T[0][.] // .);
-def fill($a): . as $f | ($f | split("%s")) as $p | reduce range(1; $p | length) as $i ($p[0]; . + (($a[$i - 1] // "%s") | tostring) + $p[$i]);
+def fill($a): reduce (split("%%")[] | split("%d") | join("%s") | split("%s")) as $p ({o: "", i: 0, n: 0}; (if .n > 0 then .o += "%" else . end) | .o += $p[0] | reduce $p[1:][] as $q (.; .o += (($a[.i] // "%s") | tostring) + $q | .i += 1) | .n += 1) | .o;
 def trf($a): tr | fill([$a]);
 .rows as $all |
 def onview($name): (($c[0].dispositions // {})[$name].status // "exhibited") == "exhibited";

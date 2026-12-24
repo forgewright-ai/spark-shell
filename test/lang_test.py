@@ -130,8 +130,16 @@ REORDER_OK = {"%A, %B %e"}
 BIDI = re.compile("[\u202a-\u202e\u2066-\u2069\u200e\u200f\u061c\u200b\u2028\u2029]")
 
 
+# The formats with placeholders past %s, %d and %%, each a listed kind: the dates, whose letters are filled by name
+# (lang_date, calendar.rs fill_named), and the clock's padded figures, said only by the shell's printf
+DATE_FORMATS = {"%A %d %B", "%A %d %B %Y", "%A %e %B", "%A, %B %e", "%a %d %b", "%d %B %Y", "%d %b", "%e %b %Y"}
+PRINTF_FORMATS = {"%d:%02d left", "%d:%02d to full"}
+
+
 def unsafe(msgid, s):
     """Why a translation cannot stand as a format, or None."""
+    if msgid not in DATE_FORMATS | PRINTF_FORMATS and any(p not in ("%s", "%d", "%%") for p in placeholders(s) + placeholders(msgid)):
+        return "has a placeholder of another kind than %s, %d and %%"
     if placeholders(s) != placeholders(msgid) and not (msgid in REORDER_OK and sorted(placeholders(s)) == sorted(placeholders(msgid))):
         return "keeps not its message's placeholders in their order"
     lone = re.compile(r"(?<!%)(?:%%)*%$")
@@ -317,106 +325,128 @@ def generators():
         print("ok    po2sh.awk takes only the plural rules n != 1, n > 1 and 0")
 
 
-ODD_ARGS = ["cafe %s", "100%", "%d", "back\\", "it's \"q\"", "two\nlines", "%s%s", "%"]
+FIXTURE = os.path.join(REPO, "test", "lang_fixture")
 
 
-PLURAL_NUMBERS = (0, 1, 2, 5, 21, 101)
-PLURAL_FORMS = {"n != 1": (1, 0, 1, 1, 1, 1), "(n > 1)": (0, 0, 1, 1, 1, 1), "0": (0, 0, 0, 0, 0, 0), "": (1, 0, 1, 1, 1, 1)}
+def fixture():
+    """test/lang_fixture/expected.tsv as rows of fields, its escapes undone."""
+    esc = {"\\": "\\", "t": "\t", "n": "\n", "r": "\r", "e": "\x1b"}
+    rows = []
+    for line in read("test/lang_fixture/expected.tsv").split("\n"):
+        if line and not line.startswith("#"):
+            rows.append([re.sub(r"\\(.)", lambda m: esc[m.group(1)], f) for f in line.split("\t")])
+    return rows
 
 
-def plurals():
-    """The three plural rules, and no rule as n != 1, give the same form for the same numbers in the shell and Python
-    (lang.rs has the same table in its tests; jq reads no plural)."""
-    bad = 0
-    with tempfile.TemporaryDirectory() as scratch:
-        po, cat = os.path.join(scratch, "xx.po"), os.path.join(scratch, "xx.sh")
-        for rule, want in PLURAL_FORMS.items():
-            with open(po, "w", encoding="utf-8") as handle:
-                handle.write('msgid ""\nmsgstr ""\n"Plural-Forms: nplurals=2; plural=%s;\\n"\n' % rule)
-            with open(cat, "w", encoding="utf-8") as handle:
-                subprocess.run(["awk", "-f", os.path.join(REPO, "lang", "po2sh.awk"), po], stdout=handle, check=True)
-            shell = subprocess.run(["sh", "-c", '. "$1"; shift; for n; do _lplural "$n"; printf "%s " "$_lgpi"; done', "sh", cat]
-                                   + [str(n) for n in PLURAL_NUMBERS], capture_output=True, text=True).stdout.split()
-            python = [spark_lang._index(rule, n) for n in PLURAL_NUMBERS]
-            if [int(x) for x in shell] != list(want) or python != list(want) or plural_rule(rule) is None:
-                bad += 1
-                fail("the plural rule %r: the shell says %r, Python %r, the contract %r" % (rule, shell, python, want))
-        # a rule no reader knows: Python reads no catalog, as the shell builds none
-        with open(po, "w", encoding="utf-8") as handle:
-            handle.write('msgid ""\nmsgstr ""\n"Plural-Forms: nplurals=2; plural=n%%10==1;\\n"\n\nmsgid "yes"\nmsgstr "si"\n')
-        keep = {k: os.environ.get(k) for k in ("SPARK_UI_LANG", "SPARK_LANG_DIR")}
-        os.environ.update(SPARK_UI_LANG="xx", SPARK_LANG_DIR=scratch)
-        spark_lang._loaded = None
-        if spark_lang.tr("yes") != "yes":
-            bad += 1
-            fail("Python reads a catalog whose plural rule no reader knows")
-        spark_lang._loaded = None
-        for k, v in keep.items():
-            if v is None:
-                os.environ.pop(k, None)
-            else:
-                os.environ[k] = v
-    if not bad:
-        print("ok    the plural rules give the same forms for %s in the shell and Python; another rule is no catalog" % (PLURAL_NUMBERS,))
-
-
-def one_pass():
-    """Every reader fills a format's arguments in one pass: an argument holding %s, %d, %, a backslash, a quote or a
-    newline comes out as it is and never takes the next one's place."""
-    bad = 0
+def jq_fill():
+    """The one fill every jq program defines, and fail on a line that fills a format's arguments one after another."""
     fills = set()
     for path in sorted(glob.glob(os.path.join(REPO, "src", "*.sh"))):
         rel = os.path.relpath(path, REPO)
         for number, line in enumerate(read(rel).splitlines(), 1):
             fills.update(re.findall(r"def fill\(\$a\):[^\n]*", line))
             if re.search(r'sub\("%[sd]"[^\n]*\|\s*sub\("%[sd]"|trf\([^()]*\)\s*\|\s*(?:trf|sub)\(', line):
-                bad += 1
                 fail("%s:%d fills a format's arguments one after another: use fill([...])" % (rel, number))
     if len(fills) != 1:
-        bad += 1
         fail("the jq programs define fill %d ways: %r" % (len(fills), sorted(fills)))
-    pairs = [(a, b) for a in ODD_ARGS for b in ODD_ARGS]
-    if fills:
-        program = fills.pop() + ' .[] | . as [$a, $b] | "%s joined %s" | fill([$a, $b])'
-        ran = subprocess.run(["jq", "-c", program], input=json.dumps(pairs), capture_output=True, text=True)
-        got = [json.loads(x) for x in ran.stdout.splitlines()]
-        if ran.returncode != 0 or got != ["%s joined %s" % p for p in pairs]:
-            bad += 1
-            fail("jq's fill: %r" % (ran.stderr or got[:4]))
+    return sorted(fills)[0] if fills else ""
+
+
+def conformance():
+    """The shell, jq and Python readers say test/lang_fixture/xx.po as expected.tsv says (the Rust reader: cargo test
+    --test conformance in component/theme): context, plurals, arguments as they are, a missing message itself."""
+    rows = fixture()
+    before = len(failures)
+    po = os.path.join(FIXTURE, "xx.po")
+    cases = [r for r in rows if r[0] in ("get", "fill", "count")]
+    # the shell: the generated catalog through src/lang.sh's tl and tln, as spark-shell says it
+    argv = []
+    for r in cases:
+        argv += {"get": lambda: ["get", r[1]], "fill": lambda: ["fill", r[1], str(len(r) - 3)] + r[3:],
+                 "count": lambda: ["count", r[1], r[2], r[3]]}[r[0]]()
     with tempfile.TemporaryDirectory() as scratch:
-        script = ("REPO=$1 STATE_DIR=$2/state CONFIG=$2/none XDG_RUNTIME_DIR=$2 SPARK_LANG=es; mkdir_private() { mkdir -p \"$1\"; }\n"
-                  ". \"$REPO/src/lang.sh\"; lang_init; shift 2\n"
-                  "while [ $# -gt 0 ]; do tl '%s, %s' \"$1\" \"$2\"; printf '\\036'; tln 2 'added %s page to %s' 'added %s pages to %s' \"$1\"; printf '\\036'; shift 2; done")
-        args = [x for p in pairs for x in p]
-        ran = subprocess.run(["sh", "-c", script, "sh", REPO, scratch] + args, capture_output=True, text=True)
-        said = ran.stdout.split("\036")
-        pages = spark_lang.parse(read("lang/es.po"))[0]["added %s page to %s"][1]
-        want = [w for a, b in pairs for w in ("%s, %s" % (a, b), pages % ("2", a))]
-        if ran.returncode != 0 or said[:-1] != want:
-            bad += 1
-            fail("the shell's tl and tln: %r" % (ran.stderr or [(g, w) for g, w in zip(said, want) if g != w][:3]))
-    if not bad:
-        print("ok    jq's fill and the shell's tl keep %d pairs of odd arguments as they are" % len(pairs))
-
-
-def refusals():
-    """The checks refuse what a translation must never be."""
-    bad = [("%s joined %s", "%s se unió a %s", None), ("%s of %s", "de %s, %s", None), ("%s of %s", "%2$s de %1$s", "order"),
-           ("%s at %d", "%d en %s", "order"), ("%s done", "%s hecho 50%", "lone"), ("%s done", "%s 50% hecho", "lone"), ("done", "hecho %", "lone"), ("at 50%", "a 50%", None),
-           ("%s done 50%%", "%s hecho 50%%", None), ("%d:%02d left", "quedan %d:%02d", None), ("%d:%02d left", "quedan %d:%2d", "order"), ("%s done", "\\033[2J%s", "backslash"), ("%s done", "%s\\", "backslash"),
-           ("done", "hecho\\n", "backslash"), ("done", "he\x1bcho", "control"), ("done", "he\rcho", "control"),
-           ("done", "he\ncho", "control"), ("a\nb", "c\nd", None), ("%s done", "%s \u202ehecho", "direction"),
-           ("done", "\u2066hecho\u2069", "direction"),
-           ("done", "he\u200echo", "direction"), ("done", "he\u200fcho", "direction"), ("done", "he\u061ccho", "direction"),
-           ("done", "he\u200bcho", "direction"), ("done", "he\u2028cho", "direction"), ("done", "he\u2029cho", "direction"), ("%A, %B %e", "%A, %e de %B", None), ("%d %B %Y", "%B %d %Y", "order")]
-    wrong = 0
-    for msgid, s, want in bad:
-        why = unsafe(msgid, s)
-        if (why is None) != (want is None) or want and want not in why:
-            wrong += 1
-            fail("the catalog check says %r of %r for %r, not %r" % (why, s, msgid, want))
-    if not wrong:
-        print("ok    the catalog check refuses %d unsafe translations and takes the rest" % sum(1 for b in bad if b[2]))
+        os.mkdir(os.path.join(scratch, "lang"))   # the catalog beside the generators, as lang/ holds them
+        for name, there in (("xx.po", po), ("po2sh.awk", os.path.join(REPO, "lang", "po2sh.awk")), ("po2json.awk", os.path.join(REPO, "lang", "po2json.awk"))):
+            with open(there, encoding="utf-8") as src, open(os.path.join(scratch, "lang", name), "w", encoding="utf-8") as dst:
+                dst.write(src.read())
+        script = ('REPO=$1 STATE_DIR=$2/state CONFIG=$2/none XDG_RUNTIME_DIR=$2 SPARK_LANG=xx; mkdir_private() { mkdir -p "$1"; }\n'
+                  '. "$REPO/src/lang.sh"; LANG_DIR=$2/lang; lang_init; shift 2\n'
+                  'said() { _f=$1 _k=$2; shift 2; case $_k in 1) tl "$_f" "$1" ;; 2) tl "$_f" "$1" "$2" ;; *) tl "$_f" ;; esac; }\n'
+                  'while [ $# -gt 0 ]; do case $1 in\n'
+                  '    get) tl "$2"; shift 2 ;;\n'
+                  '    fill) said "$2" "$3" "$4" "$5"; _k=$3; shift 3; shift "$_k" ;;\n'
+                  '    count) tln "$2" "$3" "$4"; shift 4 ;;\n'
+                  'esac; printf "\\036"; done')
+        ran = subprocess.run(["sh", "-c", script, "sh", REPO, scratch] + argv, capture_output=True, text=True)
+    shell = ran.stdout.split("\036")[:-1]
+    if ran.returncode != 0 or len(shell) != len(cases):
+        fail("the shell reader stopped: %r" % ran.stderr)
+    # jq: the JSON catalog through the programs' tr and fill (jq reads no plural)
+    js = subprocess.run(["awk", "-f", os.path.join(REPO, "lang", "po2json.awk"), po], capture_output=True, text=True, check=True).stdout
+    program = "def tr: ($T[0][.] // .); " + jq_fill() + ' .[] | . as $r | if $r[0] == "get" then $r[1] | tr else $r[1] | tr | fill($r[3:]) end'
+    ran = subprocess.run(["jq", "-c", "--argjson", "T", "[%s]" % js, program], input=json.dumps([r for r in cases if r[0] != "count"]),
+                         capture_output=True, text=True)
+    jq = iter(json.loads(x) for x in ran.stdout.splitlines())
+    if ran.returncode != 0:
+        fail("the jq reader stopped: %r" % ran.stderr)
+    # Python: spark_lang, a format filled by Python's own %
+    keep = {k: os.environ.get(k) for k in ("SPARK_UI_LANG", "SPARK_LANG_DIR")}
+    os.environ.update(SPARK_UI_LANG="xx", SPARK_LANG_DIR=FIXTURE)
+    spark_lang._loaded = None
+    for i, r in enumerate(cases):
+        kind, want = r[0], r[2] if r[0] != "count" else r[4]
+        if kind == "get":
+            py = spark_lang.tr(r[1])
+        elif kind == "fill":
+            fmt = spark_lang.tr(r[1])
+            conv = re.findall(r"%[sd%]", fmt)
+            args = iter(r[3:])
+            py = fmt % tuple(int(next(args)) if c == "%d" else next(args) for c in conv if c != "%%")
+        else:
+            py = spark_lang.trn(int(r[1]), r[2], r[3])
+        said = {"shell": shell[i] if i < len(shell) else None, "Python": py}
+        if kind != "count":
+            said["jq"] = next(jq, None)
+        for reader, got in said.items():
+            if got != want:
+                fail("%s says %r for %s %r, not %r" % (reader, got, kind, r[1:-1] if kind == "count" else r[1:2] + r[3:], want))
+    # the plural rules, and a rule no reader takes
+    numbers = [int(n) for n in next(r for r in rows if r[0] == "numbers")[1:]]
+    with tempfile.TemporaryDirectory() as scratch:
+        po2, cat = os.path.join(scratch, "xx.po"), os.path.join(scratch, "xx.sh")
+        for r in rows:
+            if r[0] not in ("plural", "refused-rule"):
+                continue
+            with open(po2, "w", encoding="utf-8") as handle:
+                handle.write('msgid ""\nmsgstr ""\n"Plural-Forms: nplurals=2; plural=%s;\\n"\n\nmsgid "yes"\nmsgstr "si"\n' % r[1])
+            built = subprocess.run(["awk", "-f", os.path.join(REPO, "lang", "po2sh.awk"), po2], capture_output=True, text=True)
+            os.environ["SPARK_LANG_DIR"] = scratch
+            spark_lang._loaded = None
+            if r[0] == "refused-rule":
+                if built.returncode == 0 or built.stdout or spark_lang.plural_rule(r[1]) is not None or spark_lang.tr("yes") != "yes":
+                    fail("the plural rule %r is taken" % r[1])
+                continue
+            with open(cat, "w", encoding="utf-8") as handle:
+                handle.write(built.stdout)
+            got = subprocess.run(["sh", "-c", '. "$1"; shift; for n; do _lplural "$n"; printf "%s " "$_lgpi"; done', "sh", cat]
+                                 + [str(n) for n in numbers], capture_output=True, text=True).stdout.split()
+            py = [str(spark_lang._index(r[1], n)) for n in numbers]
+            if got != r[2:] or py != r[2:] or spark_lang.tr("yes") != "si":
+                fail("the plural rule %r: the shell says %r, Python %r, the table %r" % (r[1], got, py, r[2:]))
+    spark_lang._loaded = None
+    for k, v in keep.items():
+        if v is None:
+            os.environ.pop(k, None)
+        else:
+            os.environ[k] = v
+    # the catalog check
+    for r in rows:
+        if r[0] == "check":
+            why = unsafe(r[1], r[2])
+            if (why is None) != (r[3] == "-") or r[3] != "-" and r[3] not in why:
+                fail("the catalog check says %r of %r for %r, not %r" % (why, r[2], r[1], r[3]))
+    if len(failures) == before:
+        print("ok    the shell, jq and Python readers say test/lang_fixture as expected.tsv does (%d rows)" % len(rows))
 
 
 def main():
@@ -430,9 +460,7 @@ def main():
     if "es" not in codes:
         fail("lang/es.po is missing")
     generators()
-    plurals()
-    one_pass()
-    refusals()
+    conformance()
     seen = used()
     print("ok    %d messages in the source" % len(seen))
     for code in codes:

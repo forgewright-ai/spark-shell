@@ -355,15 +355,29 @@ pub fn trf(msg: &str, arg: &str) -> String {
     fill(&tr(msg), &[arg])
 }
 
-/// A format with its %s filled from `args` in one pass over the format: an argument is never read again, so one that
-/// holds %s or %d comes out as it is. A %s past the last argument stays.
+/// A format filled as printf fills it, in one pass: each %s and %d takes the next of `args` as it is, %% is one %, and
+/// an argument is never read again, so one that holds %s or %d comes out as it is. A placeholder past the last argument
+/// stays. The same contract as jq's fill (src/printers.sh) and the shell's printf (test/lang_fixture).
 pub fn fill(fmt: &str, args: &[&str]) -> String {
-    let mut parts = fmt.split("%s");
     let mut out = String::with_capacity(fmt.len() + args.iter().map(|a| a.len()).sum::<usize>());
-    out.push_str(parts.next().unwrap_or(""));
-    for (i, part) in parts.enumerate() {
-        out.push_str(args.get(i).copied().unwrap_or("%s"));
-        out.push_str(part);
+    let (mut chars, mut next) = (fmt.chars(), args.iter());
+    while let Some(c) = chars.next() {
+        let mut ahead = chars.clone();
+        match (c, ahead.next()) {
+            ('%', Some('%')) => out.push('%'),
+            ('%', Some(d @ ('s' | 'd'))) => match next.next() {
+                Some(a) => out.push_str(a),
+                None => {
+                    out.push('%');
+                    out.push(d);
+                }
+            },
+            _ => {
+                out.push(c);
+                continue;
+            }
+        }
+        chars = ahead;
     }
     out
 }
@@ -414,6 +428,7 @@ mod tests {
             assert_eq!(trf("no such message: %s", a), format!("no such message: {a}"));
         }
         assert_eq!(fill("%s and %s", &["one"]), "one and %s");
+        assert_eq!(fill("%d of %d, 100%% %s", &["3", "7", "%%"]), "3 of 7, 100% %%");
         assert_eq!(fill("no placeholder", &["x"]), "no placeholder");
         assert_eq!(fill_named("%Y %d%%", &[('Y', "2026")]), "2026 %d%%");
     }
