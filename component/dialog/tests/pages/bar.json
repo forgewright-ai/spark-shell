@@ -3,45 +3,45 @@
   "state": "at the top",
   "rows": [
     {
-      "id": "bar:show:top",
-      "sign": "check",
-      "text": "top",
+      "id": "bar:row:place",
+      "sign": "blank",
+      "text": "place",
       "tool": null,
       "more": [],
       "columns": [],
       "children": null,
       "group": "place",
-      "row_kind": "fact"
-    },
-    {
-      "id": "bar:bottom",
-      "sign": "blank",
-      "text": "bottom",
-      "tool": {
-        "name": "bar_bottom",
-        "arguments": {}
-      },
-      "more": [],
-      "columns": [],
-      "children": null,
-      "group": "place",
-      "row_kind": "does",
-      "line": "the bar along the bottom of the screen."
-    },
-    {
-      "id": "bar:off",
-      "sign": "blank",
-      "text": "hidden",
-      "tool": {
-        "name": "bar_off",
-        "arguments": {}
-      },
-      "more": [],
-      "columns": [],
-      "children": null,
-      "group": "place",
-      "row_kind": "does",
-      "line": "no bar: the whole screen is for your windows. Super still opens home."
+      "row_kind": "choice",
+      "step": {
+        "values": [
+          {
+            "shown": "top",
+            "sent": "top",
+            "tool": {
+              "name": "bar_top",
+              "arguments": {}
+            }
+          },
+          {
+            "shown": "bottom",
+            "sent": "bottom",
+            "tool": {
+              "name": "bar_bottom",
+              "arguments": {}
+            }
+          },
+          {
+            "shown": "hidden",
+            "sent": "off",
+            "tool": {
+              "name": "bar_off",
+              "arguments": {}
+            }
+          }
+        ],
+        "at": 0,
+        "kind": "pick"
+      }
     },
     {
       "id": "bar:row:size",
@@ -383,7 +383,7 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "pad",
+      "group": "minimized windows",
       "step": {
         "values": [
           {
@@ -434,7 +434,7 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "pad",
+      "group": "minimized windows",
       "step": {
         "values": [
           {
@@ -489,7 +489,7 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "pad",
+      "group": "minimized windows",
       "step": {
         "values": [
           {
@@ -536,7 +536,7 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "pad",
+      "group": "minimized windows",
       "step": {
         "values": [
           {
@@ -589,7 +589,7 @@
         "the theme gives icons"
       ],
       "children": null,
-      "group": "pad",
+      "group": "minimized windows",
       "step": {
         "values": [
           {
@@ -628,7 +628,7 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "pad",
+      "group": "minimized windows",
       "switch": {
         "on": false,
         "turn_on": {
@@ -649,9 +649,7 @@
     }
   ],
   "short": [
-    "bar:show:top",
-    "bar:bottom",
-    "bar:off",
+    "bar:row:place",
     "bar:row:size",
     "bar:row:workspaces",
     "bar:row:show",

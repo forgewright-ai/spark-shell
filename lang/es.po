@@ -23,7 +23,7 @@ msgid "browse your home"
 msgstr "explorar tu carpeta personal"
 
 msgid "workspaces"
-msgstr "espacios de trabajo"
+msgstr "áreas de trabajo"
 
 msgid "windows and layouts"
 msgstr "ventanas y distribuciones"
@@ -10306,13 +10306,13 @@ msgid "height"
 msgstr "alto"
 
 msgid "width at a side"
-msgstr "ancho en un lado"
+msgstr "ancho lateral"
 
 msgid "band"
 msgstr "banda"
 
 msgid "as needed"
-msgstr "según haga falta"
+msgstr "automático"
 
 msgid "full"
 msgstr "completo"
@@ -13124,3 +13124,9 @@ msgstr "abierto ahora: ciérralo y ejecuta spark-shell off de nuevo"
 
 msgid "could not be written now: run spark-shell off again"
 msgstr "no se pudo escribir ahora: ejecuta spark-shell off de nuevo"
+
+msgid "minimized windows"
+msgstr "ventanas minimizadas"
+
+msgid "where the bar stands on the screen, or no bar at all."
+msgstr "dónde está la barra en la pantalla, o ninguna barra."
