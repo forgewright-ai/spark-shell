@@ -113,3 +113,25 @@ fn words_no_row_answers_give_one_note_then_the_ask_lit_and_spark_off_says_so() {
     assert_eq!(a.picks().last(), Some(&Item::Ask), "the ask row stays with spark off (line 124)");
     picture(&a, W, H, "124-spark-off");
 }
+
+/// A setting found under a heading ends with its heading, not its page, so the bar's two "place" rows read apart: the
+/// bar's own (named by its group, so under none) ends with the page, the minimized windows' with their heading.
+#[test]
+fn a_found_setting_ends_with_its_heading() {
+    let mut a = App::new(spark_dialog::app::Config::default(), &[]);
+    let mut p = spark_dialog::app::Provider::new("bar");
+    p.ready = true;
+    p.rows = spark_dialog::model::rows(
+        &json!({"title": "bar", "rows": [
+            {"id": "bar:row:place", "sign": "blank", "text": "place", "group": "place"},
+            {"id": "bar:row:pad-place", "sign": "blank", "text": "place", "group": "minimized windows"}
+        ]})
+        .to_string(),
+    )
+    .unwrap();
+    a.providers = vec![p];
+    a.view = View::Home;
+    a.input = "place".into();
+    assert_eq!(a.row_end_word(&Item::Row(0, 0)).as_deref(), Some("bar"));
+    assert_eq!(a.row_end_word(&Item::Row(0, 1)).as_deref(), Some("minimized windows"));
+}

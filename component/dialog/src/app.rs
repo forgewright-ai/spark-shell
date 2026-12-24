@@ -3812,10 +3812,17 @@ impl App {
         if let Some(word) = self.plan_aside(it) {
             return Some(word);
         }
-        let Item::Row(p, _) = it else { return None };
-        let label = &self.providers.get(*p)?.label;
+        let Item::Row(p, r) = it else { return None };
+        let prov = self.providers.get(*p)?;
         let found = self.view == View::Home && !self.input.is_empty() && !self.staged_now();
-        (found && Found::of(label) == Found::Settings).then(|| section_name(label).to_lowercase())
+        if !found || Found::of(&prov.label) != Found::Settings {
+            return None;
+        }
+        // a setting under a heading ends with its heading, so two of one name read apart ("place", minimized windows)
+        // (a row named by its own group stands under no heading: the bar's place)
+        let row = prov.rows.rows.get(*r)?;
+        let heading = row.group.clone().filter(|g| !g.is_empty() && *g != row.text);
+        Some(heading.unwrap_or_else(|| section_name(&prov.label).to_lowercase()))
     }
 
     /// A view that searches its own rows by the words typed, where those words may mean something elsewhere (#250):
