@@ -14369,6 +14369,16 @@ if [ "$(uname -s)" != Darwin ]; then
     if command -v spark >/dev/null 2>&1; then echo "  provide home rows without spark: not tested, spark is on this machine's PATH"
     else
         mcp home "$(rq 1 resources/read '{"uri":"spark-shell://home/rows"}')"; _hs0=$(ans 1 | jq -r '.result.contents[0].text' | jq -c "$_hsp")
+        # a muted row takes no call, whatever field carries its tool (the security review): the types and talk, refused
+        cp "$XDG_CONFIG_HOME/spark-shell/config" "$H/cfg.nospark"
+        mcp home "$(call 1 home_types '{"types":"txt md"}')" "$(call 2 home_talk '{}')"
+        _hn1=$(ans 1 | jq -r '.error.message // .result.structuredContent.receipt // ""'); _hn2=$(ans 2 | jq -r '.error.message // .result.structuredContent.receipt // ""')
+        cmp -s "$XDG_CONFIG_HOME/spark-shell/config" "$H/cfg.nospark" && _hncf=same || _hncf=changed
+        cp "$H/cfg.nospark" "$XDG_CONFIG_HOME/spark-shell/config"; rm -f "$H/cfg.nospark"
+        case "$_hn1|$_hn2" in *'is not in the list now'*'|'*'is not in the list now'*) _hnok=1 ;; *) _hnok='' ;; esac
+        [ -n "$_hnok" ] && [ "$_hncf" = same ] \
+            && ok "provide home: where spark is not, the muted types and talk rows take no call: home_types and home_talk are refused as not in the list, the config as it was" \
+            || bad "home muted rows take no call" "types: $_hn1 | talk: $_hn2 | config $_hncf"
         printf '#!/bin/sh\nexit 1\n' > "$H/.local/bin/spark"; chmod +x "$H/.local/bin/spark"
         mcp home "$(rq 1 resources/read '{"uri":"spark-shell://home/rows"}')"; _hs1=$(ans 1 | jq -r '.result.contents[0].text' | jq -c "$_hsp | map(.[0:2])")
         [ "$_hs0" = '[[true,false,["needs spark"]],[true,false,["needs spark"]],[true,false,["needs spark"]]]' ] && [ "$_hs1" = '[[false,true],[false,true],[false,true]]' ] \
