@@ -115,7 +115,33 @@ def used():
 
 
 def placeholders(text):
-    return sorted(re.findall(r"%[sd%]|%[A-Za-z]", text))
+    """The placeholders in the order they stand: printf, jq's fill and Rust's fill take the arguments by position."""
+    return re.findall(PLACEHOLDER, text)
+
+
+PLACEHOLDER = r"%%|%[-+ #0]*[0-9]*(?:\.[0-9]+)?[sd]|%[A-Za-z]"
+
+
+# Formats whose placeholders are filled by name, not by position (calendar.rs fill_named, lang_date): a language may move
+# them. Every other translation keeps its message's placeholders in their order.
+REORDER_OK = {"%A, %B %e"}
+BIDI = re.compile("[\u202a-\u202e\u2066-\u2069]")
+
+
+def unsafe(msgid, s):
+    """Why a translation cannot stand as a format, or None."""
+    if placeholders(s) != placeholders(msgid) and not (msgid in REORDER_OK and sorted(placeholders(s)) == sorted(placeholders(msgid))):
+        return "keeps not its message's placeholders in their order"
+    lone = re.compile(r"(?<!%)(?:%%)*%$")
+    if placeholders(msgid) and "%" in re.sub(PLACEHOLDER, "", s) or lone.search(s) and not lone.search(msgid):
+        return "has a lone %"
+    if "\\" in s:
+        return "holds a backslash"
+    if any((ord(c) < 32 or 127 <= ord(c) < 160) and not (c in "\n\t" and c in msgid) for c in s):
+        return "holds a control character"
+    if BIDI.search(s):
+        return "holds a direction control"
+    return None
 
 
 failures = []
@@ -149,6 +175,9 @@ def check_po(code):
     # the row elsewhere
     if "README.md" in text:
         fail("%s names README.md: help's README path is the code's, never a catalog's" % path)
+    for number, line in enumerate(text.split("\n"), 1):
+        if BIDI.search(line) or any(ord(c) < 32 and c != "\t" or ord(c) == 127 for c in line):
+            fail("%s:%d holds a control character or a direction control" % (path, number))
     lines = text.splitlines()
     # a msgid twice under one msgctxt (#169): a later change could edit one copy and leave the other. Read from the
     # lines, as parse() drops msgctxt: continued lines joined, a plural keyed on its msgid, obsolete "#~" entries skipped
@@ -196,8 +225,9 @@ def check_po(code):
         for s in strs:
             if msgid[:1].islower() and s[:1].isupper():
                 fail("%s: %r starts in lowercase and its translation does not: %r" % (path, msgid, s))
-            if placeholders(s) != placeholders(msgid):
-                fail("%s: %r keeps no placeholders of its message: %r" % (path, msgid, s))
+            why = unsafe(msgid, s)
+            if why:
+                fail("%s: the translation of %r %s: %r" % (path, msgid, why, s))
     print("ok    %s: %d messages, %d plural forms, rule %s" % (path, len(forms), nplurals, rule))
     return forms
 
@@ -333,6 +363,24 @@ def one_pass():
         print("ok    jq's fill and the shell's tl keep %d pairs of odd arguments as they are" % len(pairs))
 
 
+def refusals():
+    """The checks refuse what a translation must never be."""
+    bad = [("%s joined %s", "%s se unió a %s", None), ("%s of %s", "de %s, %s", None), ("%s of %s", "%2$s de %1$s", "order"),
+           ("%s at %d", "%d en %s", "order"), ("%s done", "%s hecho 50%", "lone"), ("%s done", "%s 50% hecho", "lone"), ("done", "hecho %", "lone"), ("at 50%", "a 50%", None),
+           ("%s done 50%%", "%s hecho 50%%", None), ("%d:%02d left", "quedan %d:%02d", None), ("%d:%02d left", "quedan %d:%2d", "order"), ("%s done", "\\033[2J%s", "backslash"), ("%s done", "%s\\", "backslash"),
+           ("done", "hecho\\n", "backslash"), ("done", "he\x1bcho", "control"), ("done", "he\rcho", "control"),
+           ("done", "he\ncho", "control"), ("a\nb", "c\nd", None), ("%s done", "%s \u202ehecho", "direction"),
+           ("done", "\u2066hecho\u2069", "direction"), ("%A, %B %e", "%A, %e de %B", None), ("%d %B %Y", "%B %d %Y", "order")]
+    wrong = 0
+    for msgid, s, want in bad:
+        why = unsafe(msgid, s)
+        if (why is None) != (want is None) or want and want not in why:
+            wrong += 1
+            fail("the catalog check says %r of %r for %r, not %r" % (why, s, msgid, want))
+    if not wrong:
+        print("ok    the catalog check refuses %d unsafe translations and takes the rest" % sum(1 for b in bad if b[2]))
+
+
 def main():
     if "--missing" in sys.argv:   # the messages a catalog lacks, as .po entries to translate
         forms = spark_lang.parse(read("lang/es.po"))[0]
@@ -345,6 +393,7 @@ def main():
         fail("lang/es.po is missing")
     generators()
     one_pass()
+    refusals()
     seen = used()
     print("ok    %d messages in the source" % len(seen))
     for code in codes:
