@@ -877,7 +877,14 @@ fn a_muted_row_keeps_its_control_dimmed_and_its_reason_is_its_sentence() {
         assert_eq!(a.view, view, "{id}: Enter opened nothing");
         assert_eq!(words(&frame(&mut a, 1920.0, 3000.0)), before, "{id}: nothing changed");
     }
+    // the key row says so: change dimmed on the muted width, live on the width that acts
+    let third = lit_id(&muted, "bar:row:pad-width", 1920.0, 1080.0)
+        .key_places(1)
+        .expect("the four places")
+        .third;
+    assert!(!third.live, "change dimmed on a muted row: {third:?}");
     let mut a = lit_id(&live, "bar:row:pad-width", 1920.0, 3000.0);
+    assert!(a.key_places(1).expect("the four places").third.live, "change live on the width");
     let before = words(&frame(&mut a, 1920.0, 3000.0));
     a.right();
     assert_ne!(words(&frame(&mut a, 1920.0, 3000.0)), before, "live, Right steps the width");

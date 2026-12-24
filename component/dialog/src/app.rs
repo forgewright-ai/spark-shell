@@ -9846,7 +9846,8 @@ impl App {
         let kind = row.map(crate::row_kind::of);
         // the arrows change the lit row: a value steps, a switch or a group of picks takes a side (line 097)
         let sides = self.sides_lit();
-        let changes = sides || row.is_some_and(|r| r.step.is_some());
+        // a muted setting takes no arrow: its change is dimmed with its Enter (rule B 5)
+        let changes = !self.lit_muted() && (sides || row.is_some_and(|r| r.step.is_some()));
         let takes = |slot: key_row::Slot| match slot {
             // files' select, dimmed on a row no check takes (#a4-space-hint)
             key_row::Slot::Third if self.files_pane_view().is_some() => self.files_lit_checkable(),
