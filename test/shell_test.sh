@@ -12001,11 +12001,11 @@ else
     mkdir -p "$H/root/etc/runit/runsvdir/default" "$H/root/etc/sv/greetd" "$H/root/etc/sv/agetty-tty1"
     ln -s /etc/sv/agetty-tty1 "$H/root/etc/runit/runsvdir/default/agetty-tty1"; : > "$H/root/usr/bin/greetd"
     out=$(LC on login --dry-run)
-    printf '%s\n' "$out" | grep -q '^would  config       LOGIN=yes' && printf '%s\n' "$out" | grep -q "^would  login        write the login screen's files: session window run device catalog apply.py sway.conf foot.ini screens.conf recover.jq lost es.po pt_BR.po spark-dialog config.toml sudoers login-boot (sudo)\$" \
+    printf '%s\n' "$out" | grep -q '^would  config       LOGIN=yes' && printf '%s\n' "$out" | grep -q "^would  login        write the login screen's files: session window run device apply.py sway.conf foot.ini screens.conf recover.jq lost es.po pt_BR.po spark-dialog config.toml sudoers login-boot (sudo)\$" \
         && [ ! -e "$le" ] && [ ! -e "$HOME/.config/spark-shell/config" ] && ok "Void: on login --dry-run says the config and the files, touches nothing" || bad "void login dry" "$out"
     st=0; out=$(LC on login --yes 2>&1) || st=$?
     [ "$st" -eq 0 ] && grep -q '^LOGIN=yes$' "$HOME/.config/spark-shell/config" && ok "Void: on login writes LOGIN=yes" || bad "void login config" "st=$st $out"
-    for f in session window run device catalog apply.py sway.conf foot.ini screens.conf recover.jq lost es.po pt_BR.po; do [ -f "$le/$f" ] || bad "Void: on login: $f missing"; done
+    for f in session window run device apply.py sway.conf foot.ini screens.conf recover.jq lost es.po pt_BR.po; do [ -f "$le/$f" ] || bad "Void: on login: $f missing"; done
     [ -x "$le/session" ] && [ -x "$le/window" ] && [ -x "$le/run" ] && [ -x "$ll/spark-dialog" ] && [ -x "$ll/login-boot" ] && cmp -s "$ll/spark-dialog" "$H/stub-dialog" \
         && ok "Void: on login writes the screen's files, the pinned dialog copied for its account" || bad "void login files" "$(ls -la "$le" "$ll" 2>&1)"
     grep -qx 'include "/etc/spark-shell/login/screens.conf"' "$le/sway.conf" && [ -f "$le/screens.conf" ] && ! grep -q '^output ' "$le/screens.conf" \
@@ -12071,12 +12071,14 @@ EOF
         && ok "Void: sudoers and the boot hook are rendered from the login's own two values, whatever the look's script holds" || bad "void render" "$_vs | $_vbo"
     # a program the screen runs goes in by a rename: Linux refuses a write to a running binary. A link held to each old file stands for the running one
     mkdir -p "$H/held"; _sw=''
-    for f in "$le/session" "$le/window" "$le/run" "$le/device" "$le/catalog" "$le/apply.py" "$le/es.po" "$le/pt_BR.po" "$ll/spark-dialog" "$ll/login-boot"; do
+    for f in "$le/session" "$le/window" "$le/run" "$le/device" "$le/apply.py" "$le/es.po" "$le/pt_BR.po" "$ll/spark-dialog" "$ll/login-boot"; do
         _sn=${f##*/}; [ -f "$f" ] || { _sw="$_sw $_sn:absent"; continue; }
         cp "$f" "$H/held/$_sn.want"; printf '# stale\n' >> "$f"; ln "$f" "$H/held/$_sn" || :
     done
+    printf 'nord 2e3440\n' > "$le/catalog"   # the reviewed works' list an older version installed
     _so=$(LC on login --yes 2>&1 || :)
-    for f in "$le/session" "$le/window" "$le/run" "$le/device" "$le/catalog" "$le/apply.py" "$le/es.po" "$le/pt_BR.po" "$ll/spark-dialog" "$ll/login-boot"; do
+    [ ! -e "$le/catalog" ] || _sw="$_sw catalog:kept"
+    for f in "$le/session" "$le/window" "$le/run" "$le/device" "$le/apply.py" "$le/es.po" "$le/pt_BR.po" "$ll/spark-dialog" "$ll/login-boot"; do
         _sn=${f##*/}
         cmp -s "$f" "$H/held/$_sn.want" && [ -f "$H/held/$_sn" ] && [ "$(tail -1 "$H/held/$_sn")" = '# stale' ] || _sw="$_sw $_sn"
     done
@@ -12105,7 +12107,7 @@ EOF
     LC theme other >/dev/null 2>&1
     SPARK_SHELL_ROOT_NONE=1 LC theme kept >/dev/null 2>&1
     cmp -s "$le/run" "$H/run.held" && ! grep -q 'HEX_ACCENT' "$le/run" && [ ! -e "$le/appearance" ] \
-        && cmp -s "$le/catalog" "$C/template/login/catalog" && cmp -s "$le/apply.py" "$C/template/login/apply.py" \
+        && [ ! -e "$le/catalog" ] && cmp -s "$le/apply.py" "$C/template/login/apply.py" \
         && ok "Void: desktop themes leave the machine appearance untouched, with and without root" || bad "desktop isolation" "$(ls "$le")"
     ln -s "$fixture_python" "$H/.local/bin/python3"
     _lkm() { SH=$C/spark-shell SPARK_SHELL_ROOT_NONE=1 SWAYSOCK=$H/sock PATH=$H/.local/bin:$H/lx:$H/login-bin mcp "$@"; }
@@ -12361,11 +12363,13 @@ _drfa=$(cat "$dr_d/etc/apply.py"); rmdir "$dr_d/etc/.device.new"
 _dro=$(printf 'picture' | sh -ec "$DEVICE_REFRESH" "$dr_d/etc" " apply.py device" "$_dra" "$_drd" cat 2>&1) || _dro="rc=$? $_dro"
 _drm=$(ls -l "$dr_d/etc/apply.py" | cut -c1-10)
 _drx=$(sh -ec "$DEVICE_REFRESH" "$dr_d/etc" " sudoers" x y echo ran 2>&1) && _drx="ran: $_drx" || _drx="rc=$?"
+_dre=$(printf 'picture' | sh -ec "$DEVICE_REFRESH" "$dr_d/etc" "" "" "" cat 2>&1) || _dre="rc=$? $_dre"   # current files: none written, the step runs
 [ -n "$_dra" ] && [ -z "$_drr" ] && [ "${_drf%%:*}" = rc=3 ] && [ "$_drfa" = old ] && [ "$_dro" = picture ] \
     && cmp -s "$dr_d/etc/apply.py" "$REPO/template/login/apply.py" && cmp -s "$dr_d/etc/device" "$REPO/template/login/device" \
-    && [ "$_drm" = '-rw-r--r--' ] && [ -z "$(find "$dr_d/etc" -name '.*.new')" ] && [ "$_drx" = rc=3 ] && [ ! -e "$dr_d/etc/sudoers" ] \
-    && ok "theme's own on a machine set up before it: the root step and its reader read as you, put in by the same sudo byte for byte, then the step runs on the picture; a failed write runs nothing; a link or another name, nothing" \
-    || bad "device refresh" "refused:$_drr | fail:$_drf $_drfa | $_dro | $_drm | $_drx | $(ls -la "$dr_d/etc")"
+    && [ "$_drm" = '-rw-r--r--' ] && [ -z "$(find "$dr_d/etc" -name '.*.new')" ] && [ "$_drx" = rc=3 ] && [ ! -e "$dr_d/etc/sudoers" ] && [ "$_dre" = picture ] \
+    && cmp -s "$dr_d/etc/apply.py" "$REPO/template/login/apply.py" \
+    && ok "sign-in on a machine set up before it: the root step and its reader read as you, put in by the same sudo byte for byte, then the step runs on the picture; a failed write runs nothing; a link or another name, nothing; current files, the step alone" \
+    || bad "device refresh" "refused:$_drr | fail:$_drf $_drfa | $_dro | $_drm | $_drx | $_dre | $(ls -la "$dr_d/etc")"
 rm -rf "$dr_d"
 # the login window opens on the main screen (#116): the screen at 0 0 is focused before foot opens it
 lw_d=$(tmpd); mkdir -p "$lw_d/bin" "$lw_d/rt"

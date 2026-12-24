@@ -152,7 +152,7 @@ LOGIN_SUDOERS=etc/sudoers.d/spark-shell-login
 LOGIN_MARK=' #spark-shell-login#'
 LOGIN_LANGS=''   # the catalogs, beside the screen's files: it speaks the system's language (device_lang)
 for _llp in "${REPO:-.}"/lang/*.po; do [ ! -f "$_llp" ] || LOGIN_LANGS="$LOGIN_LANGS ${_llp##*/}"; done
-LOGIN_FILES="session window run device catalog apply.py $WM_LOGIN_CONF $TERM_LOGIN_CONF screens.conf recover.jq lost$LOGIN_LANGS"
+LOGIN_FILES="session window run device apply.py $WM_LOGIN_CONF $TERM_LOGIN_CONF screens.conf recover.jq lost$LOGIN_LANGS"
 LOGIN_STATE=var/lib/spark-shell-login   # the login screen's own folder, its account's alone (a folder of its own: /var/lib/spark-shell is root's): the account that signed in last
 login_wanted() { [ -z "$(login_na)" ] && [ "$LOGIN" = yes ]; }
 login_rec() { [ -e "$ROOT/$LOGIN_ETC/$1" ]; }                       # login_rec NAME -- a record of a change spark-shell made
@@ -188,7 +188,7 @@ login_render() {   # -> the screen's files in $TMP/login, from template/login in
     for f in $LOGIN_FILES config.toml sudoers login-boot; do
         if [ "$f" = screens.conf ]; then login_screens > "$TMP/login/$f"; continue; fi   # no template: the lines of your screens.conf
         if [ "$f" = lost ]; then login_lost > "$TMP/login/$f"; continue; fi   # nor here: words, in your language
-        case $f in device|catalog|apply.py) cp "$REPO/template/login/$f" "$TMP/login/$f"; continue ;; *.po) cp "$REPO/lang/$f" "$TMP/login/$f"; continue ;; config.toml|sudoers|login-boot) _lsc=$_lrs ;; *) _lsc=$_le ;; esac
+        case $f in device|apply.py) cp "$REPO/template/login/$f" "$TMP/login/$f"; continue ;; *.po) cp "$REPO/lang/$f" "$TMP/login/$f"; continue ;; config.toml|sudoers|login-boot) _lsc=$_lrs ;; *) _lsc=$_le ;; esac
         render_sed "$_lsc" "$REPO/template/login/$f" > "$TMP/login/$f"
         if grep -q '@[A-Z_0-9]*@' "$TMP/login/$f"; then
             printf 'spark-shell: template/login/%s: unrendered placeholder: %s\n' "$f" "$(grep -o '@[A-Z_0-9]*@' "$TMP/login/$f" | head -1)" >&2
@@ -253,11 +253,12 @@ login_files_put() {
     for f in $LOGIN_FILES; do
         _m=$(login_mode "$f")
         case $_m:$f in
-            0755:*|*:apply.py|*:catalog|*:device|*:*.po) root_swap "$TMP/login/$f" "$ROOT/$LOGIN_ETC/$f" "$_m" ;;
+            0755:*|*:apply.py|*:device|*:*.po) root_swap "$TMP/login/$f" "$ROOT/$LOGIN_ETC/$f" "$_m" ;;
             *) root_put "$TMP/login/$f" "$ROOT/$LOGIN_ETC/$f" "$_m" ;;
         esac
     done
     root_swap "$DIALOG_BIN" "$ROOT/$LOGIN_LIB/spark-dialog" 0755 "$(dialog_want_sha)"
+    [ ! -e "$ROOT/$LOGIN_ETC/catalog" ] || root_do rm -f "$ROOT/$LOGIN_ETC/catalog"   # an older version's list of reviewed artwork: nothing reads it now
     for f in "$ROOT/$LOGIN_ETC"/wallpaper "$ROOT/$LOGIN_ETC"/wallpaper.*; do [ ! -f "$f" ] || root_do rm -f "$f"; done
     login_pointer_put
     login_fonts_put
@@ -267,23 +268,25 @@ login_files_put() {
 device_revision() {
     if [ -f "$ROOT/$LOGIN_ETC/appearance" ]; then sha256sum < "$ROOT/$LOGIN_ETC/appearance"; else sha256sum < /dev/null; fi | cut -d' ' -f1
 }
-device_stage() {   # set the same palette for a preview and the authorization check
+# device_palettes -> the approved palettes, KEY and the eleven roles a line: the root step's own list (apply.py PALETTES)
+device_palettes() { awk '/^PALETTES = """$/ { p = 1; next } p && /^"""$/ { exit } p && NF == 12' "$REPO/template/login/apply.py"; }
+device_stage() {   # set the same palette for a preview and the authorization check: none, colors.KEY or own.NAME
     case $1 in own.*) device_stage_own "${1#own.}"; return ;; esac
-    case $1 in none) _key=none ;; colors.*|theme.*) _key=${1#*.}; [ "$_key" != none ] || return 1 ;; *) return 1 ;; esac
+    case $1 in
+        none) device_read /dev/null; return 0 ;;   # no record: the built-in ground
+        colors.*) _key=${1#colors.} ;;
+        *) return 1 ;;
+    esac
     case $_key in ''|*[!a-z0-9-]*) return 1 ;; esac
-    _row=$(awk -v k="$_key" '$1 == k' "$REPO/template/login/catalog")
+    _row=$(device_palettes | awk -v k="$_key" '$1 == k')
     [ -n "$_row" ] || return 1
-    read -r _key HEX_BG HEX_FG HEX_ACCENT HEX_MUTED HEX_ANSI_1 HEX_ANSI_2 HEX_ANSI_3 PANEL_BG PANEL_HI PANEL_BAND PANEL_MUTED _art _hash <<EOF
+    read -r _key HEX_BG HEX_FG HEX_ACCENT HEX_MUTED HEX_ANSI_1 HEX_ANSI_2 HEX_ANSI_3 PANEL_BG PANEL_HI PANEL_BAND PANEL_MUTED <<EOF
 $_row
 EOF
     DEVICE_ART=''
-    case $1 in theme.*)
-        DEVICE_ART=$REPO/gallery/wallpaper/$_art.png
-        [ -f "$DEVICE_ART" ] && [ "$(sha256sum < "$DEVICE_ART" | cut -d' ' -f1)" = "$_hash" ] || return 1 ;;
-    esac
     export DEVICE_ART HEX_BG HEX_FG HEX_ACCENT HEX_MUTED HEX_ANSI_1 HEX_ANSI_2 HEX_ANSI_3 PANEL_BG PANEL_HI PANEL_BAND PANEL_MUTED
 }
-device_stage_own() {   # device_stage_own NAME [colors] -- a theme outside the catalog: its colors, and its picture as the root step takes it (colors: the colors alone)
+device_stage_own() {   # device_stage_own NAME [colors] -- the theme NAME: its colors, and its picture as the root step takes it (colors: the colors alone)
     case $1 in ''|*[!A-Za-z0-9_-]*) return 1 ;; esac
     [ "${#1}" -le 40 ] && theme_at "$1" && [ -n "$_tap" ] || return 1
     _dso=$_tad
@@ -351,10 +354,9 @@ with os.fdopen(fd, "rb") as f:
 sys.stdout.buffer.write(b)' "$1" 2>/dev/null
 }
 device_apply() (
-    [ -z "$ROOT" ] && [ "$MODE" = apply ] && greetd_ours && [ -f "/$LOGIN_ETC/apply.py" ] &&
-        cmp -s "$REPO/template/login/catalog" "/$LOGIN_ETC/catalog" || { echo "$(tl 'run spark-shell on login before changing system appearance')"; exit 1; }
-    _stale=''   # an own theme needs this version's root step and reader: put in by the same sudo, before the step runs
-    case $1 in own.*) for _lf in apply.py device; do cmp -s "$REPO/template/login/$_lf" "/$LOGIN_ETC/$_lf" || _stale="$_stale $_lf"; done ;; esac
+    [ -z "$ROOT" ] && [ "$MODE" = apply ] && greetd_ours && [ -f "/$LOGIN_ETC/apply.py" ] || { echo "$(tl 'run spark-shell on login before changing system appearance')"; exit 1; }
+    _stale=''   # every choice needs this version's root step and reader: put in by the same sudo, before the step runs
+    for _lf in apply.py device; do cmp -s "$REPO/template/login/$_lf" "/$LOGIN_ETC/$_lf" || _stale="$_stale $_lf"; done
     device_admin || { echo "$(tl 'only an administrator can change sign-in')"; exit 1; }
     device_stage "$1" && [ "$2" = "$(device_revision)" ] || exit 1
     _sa=''; _sd=''
@@ -365,11 +367,9 @@ device_apply() (
     echo "$(tl 'sign-in for everyone on this device')"
     # sudo takes a password only from the controlling terminal. The helper
     # receives bounded data on standard input and no path from this account.
-    case $1 in
-        own.*) /usr/bin/sudo -- /bin/sh -ec "$DEVICE_REFRESH" "/$LOGIN_ETC" "$_stale" "$_sa" "$_sd" /usr/bin/python3 -IS /etc/spark-shell/login/apply.py "$1" "$2" \
-                   "$HEX_BG $HEX_FG $HEX_ACCENT $HEX_MUTED $HEX_ANSI_1 $HEX_ANSI_2 $HEX_ANSI_3 $PANEL_BG $PANEL_HI $PANEL_BAND $PANEL_MUTED" < "${DEVICE_ART:-/dev/null}" ;;
-        *) /usr/bin/sudo -- /usr/bin/python3 -IS /etc/spark-shell/login/apply.py "$1" "$2" < "${DEVICE_ART:-/dev/null}" ;;
-    esac || {
+    set -- "$1" "$2"
+    case $1 in own.*) set -- "$@" "$HEX_BG $HEX_FG $HEX_ACCENT $HEX_MUTED $HEX_ANSI_1 $HEX_ANSI_2 $HEX_ANSI_3 $PANEL_BG $PANEL_HI $PANEL_BAND $PANEL_MUTED" ;; esac
+    /usr/bin/sudo -- /bin/sh -ec "$DEVICE_REFRESH" "/$LOGIN_ETC" "$_stale" "$_sa" "$_sd" /usr/bin/python3 -IS /etc/spark-shell/login/apply.py "$@" < "${DEVICE_ART:-/dev/null}" || {
         case $? in
             3) echo "$(tl 'could not save system appearance.')" ;;
             4) echo "$(tl "the theme's text is too close to its background for sign-in")" ;;
@@ -587,7 +587,7 @@ login_screen_off() {   # by the records alone: the boot back to getty, the scree
         if [ "$(cat "$TMP/rc.local")" = '#!/bin/sh' ]; then root_do rm -f "$ROOT/etc/rc.local"   # the one spark-shell made
         else root_put "$TMP/rc.local" "$ROOT/etc/rc.local"; fi
     fi
-    for f in $LOGIN_FILES appearance wallpaper boot; do root_do rm -f "$ROOT/$LOGIN_ETC/$f"; done
+    for f in $LOGIN_FILES catalog appearance wallpaper boot; do root_do rm -f "$ROOT/$LOGIN_ETC/$f"; done   # catalog: an older version's
     for f in "$ROOT/$LOGIN_ETC"/*.po; do [ ! -e "$f" ] || root_do rm -f "$f"; done   # a catalog an older version installed, dropped or renamed since
     for f in "$ROOT/$LOGIN_ETC"/wallpaper.* "$ROOT/$LOGIN_ETC"/*.png; do case "${f##*/}" in wallpaper.*) ;; *) printf '%s\n' "${f##*/}" | grep -Eq '^[0-9a-f]{64}\.png$' || continue ;; esac; [ ! -e "$f" ] || root_do rm -f "$f"; done
     for _t in $POINTER_THEMES; do root_do rm -rf "$ROOT/$LOGIN_ICONS/$_t"; done

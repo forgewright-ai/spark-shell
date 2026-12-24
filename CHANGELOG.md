@@ -8,6 +8,9 @@
 - Lock and idle wear each person's own theme: its picture where it has
   one, else its colors. Changing your theme changes them at once.
 - Sign-in refuses a theme whose text would not read on its background.
+- Sign-in drops its separate list of 16 works; theme's own covers them.
+  A machine set to one of them keeps its look until an administrator
+  picks again.
 
 ## v0.235.2
 

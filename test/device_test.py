@@ -30,6 +30,59 @@ class Device(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.home = Path(self.temp.name)
 
+    def test_the_approved_palettes_are_the_shipped_ones(self):
+        import json
+        import runpy
+        palettes = runpy.run_path(str(REPO / "template/login/apply.py"))["PALETTES"].strip().splitlines()
+        sections = json.loads((REPO / "gallery/core/curation.json").read_text())["sections"]
+        self.assertEqual([line.split()[0] for line in palettes], [key for section in sections[:2] for key in section["works"]])
+        for row in palettes:
+            name, *colors = row.split()
+            self.assertEqual(len(colors), 11)
+            palette = dict(line.split("=", 1) for line in (REPO / f"gallery/theme/{name}.env").read_text().splitlines()
+                           if line.startswith("THEME_"))
+            self.assertEqual(colors[:7], [palette["THEME_" + k].lstrip("#") for k in
+                                          ("BG", "FG", "ACCENT", "MUTED", "ANSI_1", "ANSI_2", "ANSI_3")])
+        # the person's side reads the same list from the root step
+        shown = subprocess.check_output(["sh", "-c", 'REPO=$1; eval "$(sed -n "/^device_palettes() {/p" "$1/src/login.sh")"; device_palettes',
+                                         "sh", str(REPO)], text=True).splitlines()
+        self.assertEqual(shown, palettes)
+
+    def test_a_reviewed_work_set_before_keeps_its_look_and_none_is_set_again(self):
+        # theme.KEY, written by v0.235: the greeter still shows it, by its shape and its picture's digest
+        import runpy
+        helper = runpy.run_path(str(REPO / "template/login/apply.py"))
+        commit = helper["commit"]
+        folder = self.home / "root/etc/spark-shell/login"
+        folder.mkdir(parents=True)
+        shutil.copy(REPO / "template/login/apply.py", folder / "apply.py")
+        art = (REPO / "gallery/wallpaper/fjord.png").read_bytes()
+        digest = hashlib.sha256(art).hexdigest()
+        (folder / f"{digest}.png").write_bytes(art)
+        nord = next(line for line in helper["PALETTES"].splitlines() if line.startswith("nord ")).split(" ", 1)[1]
+        state = folder / "appearance"
+        state.write_text(f"theme.nord {nord} {digest}\n")
+        read = lambda: subprocess.check_output(["sh", "-ec", '. "$1"; device_read "$2"; echo "$DEVICE_CHOICE $DEVICE_ART $HEX_BG"', "sh",
+                                                str(REPO / "template/login/device"), str(folder)], text=True).split()
+        self.assertEqual(read(), ["theme.nord", str(folder / f"{digest}.png"), "2e3440"])
+        (folder / f"{digest}.png").write_bytes(b"bad picture")
+        self.assertEqual(read()[0], "none")
+        (folder / f"{digest}.png").write_bytes(art)
+        state.write_text(f"theme.nord {nord} -\n")   # a reviewed work had its picture
+        self.assertEqual(read()[0], "none")
+        state.write_text(f"theme.nord {nord} {digest}\n")
+        # no new theme.KEY: root refuses it, with or without its picture, and the record stays
+        version = hashlib.sha256(state.read_bytes()).hexdigest()
+        for data in (art, b""):
+            with self.assertRaises(ValueError):
+                commit(folder, "theme.nord", version, data)
+        self.assertEqual(read()[0], "theme.nord")
+        # nor does the person's side stage one
+        stage = subprocess.run(["sh", "-c", 'REPO=$1; . "$1/template/login/device"; for f in device_palettes device_stage; do '
+                                'eval "$(awk -v f="$f() " \'index($0, f) == 1 { p = 1 } p { print } p && /^}/ { exit }\' "$1/src/login.sh")"; done; '
+                                'device_stage "$2"', "sh", str(REPO), "theme.nord"])
+        self.assertNotEqual(stage.returncode, 0)
+
     def test_device_commit_is_data_only_bounded_and_atomic(self):
         import hashlib
         import runpy
@@ -37,18 +90,14 @@ class Device(unittest.TestCase):
         commit = helper["commit"]
         folder = self.home / "root/etc/spark-shell/login"
         folder.mkdir(parents=True)
-        catalog = folder / "catalog"
-        shutil.copy(REPO / "template/login/catalog", catalog)
+        shutil.copy(REPO / "template/login/apply.py", folder / "apply.py")   # the reader matches colors.KEY to its palettes
         state = folder / "appearance"
         digest = lambda data: hashlib.sha256(data).hexdigest()
         version = digest(b"")
-        art = (REPO / "gallery/wallpaper/fjord.png").read_bytes()
-        commit(folder, "theme.nord", version, art)
+        commit(folder, "colors.nord", version, b"")
         before = state.read_bytes()
-        self.assertEqual(before.split()[0], b"theme.nord")
-        self.assertEqual(before.decode().split()[-1], digest(art))
-        installed = folder / (digest(art) + ".png")
-        self.assertEqual(installed.read_bytes(), art)
+        self.assertEqual(before.split()[0], b"colors.nord")
+        self.assertEqual(before.split()[-1], b"-")
 
         def read_choice():
             return subprocess.check_output(
@@ -56,35 +105,31 @@ class Device(unittest.TestCase):
                  str(REPO / "template/login/device"), str(folder)], text=True,
             ).strip()
 
-        # The installed copy stands alone after the sender removes its copy.
-        self.assertEqual(read_choice(), "theme.nord")
+        self.assertEqual(read_choice(), "colors.nord")
         for bad in (before + before, before.replace(b"2e3440", b"ffffff", 1),
-                    before.replace(b"theme.nord", b"theme.not-installed")):
+                    before.replace(b"colors.nord", b"colors.not-installed")):
             state.write_bytes(bad)
             self.assertEqual(read_choice(), "none")
         state.write_bytes(before)
-        installed.write_bytes(b"bad picture")
-        self.assertEqual(read_choice(), "none")
-        installed.write_bytes(art)
         with self.assertRaises(ValueError):
             commit(folder, "none", version, b"")   # another admin already changed it
         version = digest(before)
-        for key, data in (("theme.nord", art + b"extra"), ("colors.nord", art), ("theme.nord", b"x"*524289),
-                          ("colors.unknown", b""), ("theme.none", b""), ("colors../escape", b""),
-                          ("theme.nord\n", art), ("none", b"x"), ("colors.$(id)", b"")):
+        art = (REPO / "gallery/wallpaper/fjord.png").read_bytes()
+        for key, data in (("theme.nord", art), ("theme.nord", b""), ("colors.nord", art), ("colors.unknown", b""),
+                          ("colors.none", b""), ("theme.none", b""), ("colors../escape", b""), ("colors.nord\n", b""),
+                          ("none", b"x"), ("colors.$(id)", b""), ("nord", b""), ("", b"")):
             with self.assertRaises((ValueError, StopIteration)):
                 commit(folder, key, version, data)
         with patch("os.replace", side_effect=OSError("disk full")):
             with self.assertRaises(OSError):
-                commit(folder, "colors.nord", version, b"")
+                commit(folder, "colors.dracula", version, b"")
         self.assertEqual(state.read_bytes(), before)
-        self.assertEqual(len(list(folder.iterdir())), 3)
-        commit(folder, "colors.nord", version, b"")
-        self.assertEqual(state.read_bytes().split()[1:-1], before.split()[1:-1])
-        self.assertEqual(state.read_bytes().split()[-1], b"-")
-        self.assertEqual(read_choice(), "colors.nord")
+        self.assertEqual(sorted(p.name for p in folder.iterdir()), ["appearance", "apply.py"])
+        commit(folder, "colors.dracula", version, b"")
+        self.assertEqual(state.read_bytes().split()[0], b"colors.dracula")
+        self.assertEqual(read_choice(), "colors.dracula")
         commit(folder, "none", digest(state.read_bytes()), b"")
-        self.assertEqual(state.read_bytes().split()[0], b"none")
+        self.assertEqual(state.read_text(), f"none {helper['NONE']} -\n")
         # an administrator's own theme: a strict name, eleven checked colors, a bounded PNG or none
         own = " ".join(before.decode().split()[1:12])
         picture = tiny_png(4, 2)
@@ -160,7 +205,7 @@ device_stage_own "$2" && printf '%s\n%s\n' "$DEVICE_ART" "$HEX_BG $HEX_FG $HEX_A
         self.assertLessEqual(len(picture), 16777216)
         folder = self.home / "login"
         folder.mkdir()
-        shutil.copy(REPO / "template/login/catalog", folder / "catalog")
+        shutil.copy(REPO / "template/login/apply.py", folder / "apply.py")   # installed beside the record, as on a machine
         commit = runpy.run_path(str(REPO / "template/login/apply.py"))["commit"]
         commit(folder, "own.atlas-awakening", hashlib.sha256(b"").hexdigest(), picture, colors)
         digest = hashlib.sha256(picture).hexdigest()
@@ -188,9 +233,8 @@ device_stage_own "$2" && printf '%s\n%s\n' "$DEVICE_ART" "$HEX_BG $HEX_FG $HEX_A
         commit = runpy.run_path(str(REPO / "template/login/apply.py"))["commit"]
         folder = self.home / "login"
         folder.mkdir()
-        shutil.copy(REPO / "template/login/catalog", folder / "catalog")
         (folder / "notes.png").write_bytes(b"not a picture of ours")
-        own = " ".join(next(line for line in (REPO / "template/login/catalog").read_text().splitlines() if line.startswith("nord ")).split()[1:12])
+        own = next(line for line in runpy.run_path(str(REPO / "template/login/apply.py"))["PALETTES"].splitlines() if line.startswith("nord ")).split(" ", 1)[1]
         pictures = [tiny_png(n, 1) for n in (1, 2, 3)]
         for picture in pictures:
             commit(folder, "own.mine", hashlib.sha256((folder / "appearance").read_bytes() if (folder / "appearance").exists() else b"").hexdigest(),
@@ -206,7 +250,6 @@ device_stage_own "$2" && printf '%s\n%s\n' "$DEVICE_ART" "$HEX_BG $HEX_FG $HEX_A
         commit, unreadable = helper["commit"], helper["Unreadable"]
         folder = self.home / "login"
         folder.mkdir()
-        shutil.copy(REPO / "template/login/catalog", folder / "catalog")
 
         def mix(a, b, p):   # panel_load's hex_mix: the cards' ground is the text 9 percent into the ground
             return "".join("%02x" % (int(a[i:i + 2], 16) + int((int(b[i:i + 2], 16) - int(a[i:i + 2], 16)) * p / 100)) for i in (0, 2, 4))
