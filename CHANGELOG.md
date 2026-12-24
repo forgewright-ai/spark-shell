@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.236
 
 - spark-shell no longer installs or styles a browser, a mail app or an
   editor. foot and mpv are its apps.
