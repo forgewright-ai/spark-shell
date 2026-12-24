@@ -39,16 +39,17 @@ notes_found() {   # notes_found WORDS -> the files under the notes folder whose 
     _nfd=$(notes_floor) || return 0
     { files_found find "$1" "$_nfd"; files_found say "$1" "$_nfd"; } | sort -u | while IFS= read -r _nff; do [ ! -f "$_nff" ] || printf '%s\n' "$_nff"; done
 }
-note_open_file() {   # note_open_file FILE NAME -> one line; the note opens in the app the system assigns (lib/launch.py: xdg-open, open)
-    [ "$OS" = Darwin ] || [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || { echo "$(tl 'a note opens on the desktop: %s is the file' "${1#"$HOME"/}")"; return 1; }
+note_open_file() {   # note_open_file FILE NAME -> one line; the note opens in the app the system assigns (lib/launch.py: xdg-open, open). 1: nothing opened it; 2: no desktop here, the line says where the file is
+    [ "$OS" = Darwin ] || [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || { echo "$(tl 'a note opens on the desktop: %s is the file' "${1#"$HOME"/}")"; return 2; }
     python3 -I "$REPO/lib/launch.py" "$OS" "$1" >/dev/null 2> "$TMP/open.error" || { scrub_text < "$TMP/open.error"; echo; return 1; }
     : > "$TMP/opened"; echo "opened $2"
 }
 notes_act() {   # notes_act new|open|add|find [ARG] -- a note's step, from a row, a tool or the terminal; new makes it in NOTES_FOLDER when set
     case $1 in
         new) _f=$(notes_new_file "${NOTES_FOLDER:-}" "$(date '+%Y-%m-%d %H%M').md") || { echo "$_f"; return 1; }
-            note_open_file "$_f" "${_f##*/}" || { [ -s "$_f" ] || rm -f "$_f"; return 1; } ;;   # nothing opens it: no empty note left
-        open) _f=$(notes_note "$2") || { echo "$(tl 'no note is called %s in ~/notes' "$2")"; return 1; }; note_open_file "$_f" "${_f##*/}" ;;
+            _nos=0; note_open_file "$_f" "${_f##*/}" || _nos=$?
+            case $_nos in 0|2) ;; *) [ -s "$_f" ] || rm -f "$_f"; return 1 ;; esac ;;   # nothing opens it: no empty note left; with no desktop it stays, said where
+        open) _f=$(notes_note "$2") || { echo "$(tl 'no note is called %s in ~/notes' "$2")"; return 1; }; note_open_file "$_f" "${_f##*/}" || [ "$?" = 2 ] ;;
         add) [ -n "$2" ] || { echo "$(tl 'add takes the words of the note')"; return 1; }
             # TITLE: WORDS adds WORDS to the note TITLE names (.md optional), and makes it when there is none
             _nt=''; _nw=$2; case $2 in *": "*) _nt=${2%%: *}; _nw=${2#*: } ;; esac
