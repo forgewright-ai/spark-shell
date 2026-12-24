@@ -48,7 +48,7 @@ rows row 4: meter at 248
 rows row 5: pick at 248
 rows row 6: pick at 248
 rows row 7: meter at 248
-rows row 10: look at 248
+rows row 10: meter at 248
 rows row 13: pick at 248
 rows row 14: pick at 248
 rows row 15: pick at 248

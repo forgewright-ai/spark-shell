@@ -888,7 +888,7 @@ msgid "idle and lock"
 msgstr "inatividade e bloqueio"
 
 msgid "idle screen"
-msgstr "tela inativa"
+msgstr "tela de inatividade"
 
 msgid "screensaver"
 msgstr "protetor de tela"
@@ -930,7 +930,7 @@ msgid "Caps Lock"
 msgstr "Caps Lock"
 
 msgid "compose key"
-msgstr "tecla compose"
+msgstr "tecla de composição"
 
 msgid "speed"
 msgstr "velocidade"
@@ -10281,7 +10281,7 @@ msgid "attach takes %s"
 msgstr "anexar aceita %s"
 
 msgid "search by meaning"
-msgstr "busca por sentido"
+msgstr "pesquisar por significado"
 
 msgid "talk is a page of the dialog: spark-shell dialog talk"
 msgstr "falar é uma página do diálogo: spark-shell dialog talk"
@@ -10421,7 +10421,7 @@ msgid "clipboard"
 msgstr "área de transferência"
 
 msgid "clipboard history"
-msgstr "itens copiados"
+msgstr "histórico de cópias"
 
 msgid "nothing copied yet"
 msgstr "nada copiado ainda"
@@ -12192,7 +12192,7 @@ msgid "keyboard caps"
 msgstr "tecla Caps Lock:"
 
 msgid "keyboard compose"
-msgstr "tecla compose:"
+msgstr "tecla de composição:"
 msgid "entry removed"
 msgstr "entrada removida"
 
@@ -12319,7 +12319,7 @@ msgid "%s: spark-shell on desktop sets it up"
 msgstr "%s: spark-shell on desktop configura"
 
 msgid "clipboard history is off: settings > home dialog turns it on"
-msgstr "os itens copiados estão desligados: configurações > diálogo de início os liga"
+msgstr "o histórico da área de transferência está desligado: configurações > diálogo de início o liga"
 
 msgctxt "hint"
 msgid "put back"

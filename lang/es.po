@@ -884,7 +884,7 @@ msgid "idle and lock"
 msgstr "inactividad y bloqueo"
 
 msgid "idle screen"
-msgstr "pantalla inactiva"
+msgstr "pantalla de inactividad"
 
 msgid "screensaver"
 msgstr "salvapantallas"
@@ -926,7 +926,7 @@ msgid "Caps Lock"
 msgstr "bloq mayús"
 
 msgid "compose key"
-msgstr "tecla compose"
+msgstr "tecla compuesta"
 
 msgid "speed"
 msgstr "velocidad"
@@ -1009,7 +1009,7 @@ msgid "hidden"
 msgstr "oculta"
 
 msgid "system tray"
-msgstr "bandeja de sistema"
+msgstr "bandeja del sistema"
 
 msgid "none saved: ask at the prompt"
 msgstr "ninguna guardada: pídela en el prompt"
@@ -9958,7 +9958,7 @@ msgid "picture or video"
 msgstr "imagen o video"
 
 msgid "wallpaper motion"
-msgstr "fondo animado"
+msgstr "movimiento del fondo"
 
 msgid "clock over the art"
 msgstr "reloj sobre la imagen"
@@ -10243,7 +10243,7 @@ msgid "attach takes %s"
 msgstr "adjuntar admite %s"
 
 msgid "search by meaning"
-msgstr "buscar por sentido"
+msgstr "buscar por significado"
 
 msgid "talk is a page of the dialog: spark-shell dialog talk"
 msgstr "hablar es una página del diálogo: spark-shell dialog talk"
@@ -10345,7 +10345,7 @@ msgid "on-screen keyboard, shown"
 msgstr "teclado en pantalla, visible"
 
 msgid "on-screen keyboard"
-msgstr "teclado virtual"
+msgstr "teclado en pantalla"
 
 msgid "keyboard screen takes on, off or toggle"
 msgstr "keyboard screen acepta on, off o toggle"
@@ -10383,7 +10383,7 @@ msgid "clipboard"
 msgstr "portapapeles"
 
 msgid "clipboard history"
-msgstr "portapapeles"
+msgstr "historial del portapapeles"
 
 msgid "nothing copied yet"
 msgstr "nada copiado todavía"
@@ -12154,7 +12154,7 @@ msgid "keyboard caps"
 msgstr "tecla Bloq Mayús:"
 
 msgid "keyboard compose"
-msgstr "tecla compose:"
+msgstr "tecla de composición:"
 msgid "entry removed"
 msgstr "entrada quitada"
 
@@ -12281,7 +12281,7 @@ msgid "%s: spark-shell on desktop sets it up"
 msgstr "%s: spark-shell on desktop lo configura"
 
 msgid "clipboard history is off: settings > home dialog turns it on"
-msgstr "el portapapeles está apagado: configuración > diálogo de inicio lo enciende"
+msgstr "el historial del portapapeles está apagado: configuración > diálogo de inicio lo enciende"
 
 msgctxt "hint"
 msgid "put back"
@@ -12779,7 +12779,7 @@ msgid "hide"
 msgstr "ocultar"
 
 msgid "show previews"
-msgstr "vistas previas"
+msgstr "mostrar vistas previas"
 
 msgid "pages"
 msgstr "páginas"

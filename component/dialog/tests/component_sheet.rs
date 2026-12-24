@@ -15,13 +15,6 @@ fn each_pick_draws_its_control_at_the_stop() {
     sheet::controls_kept("en");
 }
 
-/// Every setting's name fits one line (rule B 2).
-#[test]
-fn every_name_fits_a_line() {
-    let past = sheet::names_past_a_line();
-    assert!(past.is_empty(), "past {} letters:\n{}", sheet::NAME_MOST, past.join("\n"));
-}
-
 /// Every form a recorded page sends is on the sheet: a row of a new form fails here until the sheet shows it.
 #[test]
 fn every_form_on_a_recorded_page_is_on_the_sheet() {

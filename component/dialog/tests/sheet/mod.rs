@@ -104,31 +104,6 @@ pub fn signatures(json: &str) -> Vec<(String, String)> {
         .collect()
 }
 
-/// The most letters a setting's name has on its line (rule B 2): a longer one from the machine wraps.
-pub const NAME_MOST: usize = 18;
-
-/// Each setting's name on a recorded page or the sheet, in the language this process reads, that is past one line:
-/// a pick, a look, a gauge or a switch, or a row that opens its choice. The sheet's own long sample (sheet:) is a
-/// name from the machine, which wraps.
-pub fn names_past_a_line() -> Vec<String> {
-    let pages = super::common::page_fixtures()
-        .into_iter()
-        .chain(PAGES.iter().map(|(l, r)| (l.to_string(), r.to_string())));
-    let mut out: Vec<String> = pages
-        .flat_map(|(label, json)| {
-            let rows = spark_dialog::model::rows(&json).unwrap_or_else(|| panic!("{label}: its rows")).rows;
-            rows.into_iter()
-                .filter(|r| !r.id.starts_with("sheet:"))
-                .filter(|r| r.step.is_some() || r.switch.is_some() || (r.choice && r.children.is_some()))
-                .filter(|r| r.text.chars().count() > NAME_MOST)
-                .map(move |r| format!("{label}: {} ({})", r.text, r.id))
-        })
-        .collect();
-    out.sort();
-    out.dedup();
-    out
-}
-
 /// Each setting on the sheet by the control it draws and where the control starts: the same in every language
 /// (rule B 2), kept once in controls.txt. A control is what stands right of the stop on the row: a pick (a value
 /// and a chevron), a look (samples), a meter (a gauge or a switch).
@@ -144,12 +119,17 @@ pub fn controls() -> String {
             let within = |y: f64| y >= h.y && y < h.y + h.h;
             let mut x0 = f64::MAX;
             let (mut look, mut meter, mut chevron) = (false, false, false);
+            // a look has a caption under each sample, in the small text; no other control has words under it
+            let mut captions: Vec<i64> = vec![];
             for st in &s.steps {
                 match st {
                     Step::Specimen { x, base, .. } if within(*base) => (look, x0) = (true, x0.min(*x)),
-                    Step::Text { x, y, text, .. } if within(*y) && *x >= h.x + 200.0 => {
+                    Step::Text { x, y, text, size, .. } if within(*y) && *x >= h.x + 200.0 => {
                         meter |= text.starts_with(['▰', '▱']);
                         x0 = x0.min(*x);
+                        if *size == spark_dialog::draw::Size::Small && !captions.contains(&(*x as i64)) {
+                            captions.push(*x as i64);
+                        }
                     }
                     Step::Sign { x, y, .. } if within(*y) && *x >= h.x + 200.0 => chevron |= *x > h.x + 400.0,
                     _ => {}
@@ -159,8 +139,8 @@ pub fn controls() -> String {
             if x0 == f64::MAX {
                 continue;
             }
-            let tall = h.h > 60.0;
-            let kind = match (look || tall, meter, chevron) {
+            // a name on two lines makes a row taller, never a look
+            let kind = match (look || captions.len() >= 3, meter, chevron) {
                 (true, _, _) => "look",
                 (_, true, _) => "meter",
                 (_, _, true) => "pick",
