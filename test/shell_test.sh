@@ -4486,7 +4486,7 @@ mkdir -p "$H/kbfail"
 printf '#!/bin/sh\ncase "$*" in *" xkb_layout "*) exit 2 ;; esac\nexec "%s" "$@"\n' "$H/lx/swaymsg" > "$H/kbfail/swaymsg"
 chmod +x "$H/kbfail/swaymsg"
 rc=0; out=$(SWAYSOCK=$H/sock SPARK_SHELL_XKB_LST=$H/xkb/evdev.lst PATH="$H/kbfail:$H/lx:$PATH" sh "$SH" desktop keyboard br 2>&1) || rc=$?
-[ "$rc" = 0 ] && [ "$out" = 'sway did not take br; it holds from your next login' ] && grep -qx 'KEYBOARD=br' "$HOME/.config/spark-shell/config" && grep -qx 'input type:keyboard xkb_layout br' "$swc" \
+[ "$rc" = 0 ] && [ "$out" = 'sway did not take br: it holds from your next login' ] && grep -qx 'KEYBOARD=br' "$HOME/.config/spark-shell/config" && grep -qx 'input type:keyboard xkb_layout br' "$swc" \
     && ok "desktop keyboard: a layout sway refuses live is kept for the next login, and said so" || bad "keyboard live refused" "rc=$rc $out"
 rc=0; out=$(SPARK_SHELL_XKB_LST=$H/xkb/evdev.lst PATH="$H/lx:$PATH" sh "$SH" desktop keyboard us us+intl br 2>&1) || rc=$?
 [ "$rc" = 0 ] || bad "keyboard put back" "rc=$rc $out"

@@ -620,7 +620,7 @@ layout_keyboard() {   # layout_keyboard [next | add LAYOUT | remove LAYOUT | LAY
             config_set KEYBOARD "$_w" >/dev/null; KEYBOARD=$_w; export KEYBOARD
             config_set KEYBOARD_INDEX 0 >/dev/null; KEYBOARD_INDEX=0   # a new list: sway starts it on its first
             desktop_file_apply
-            if wm_up && ! kb_live; then echo "$(tl '%s did not take %s; it holds from your next login' "$WM_NAME" "$_w")"; bar_redraw; return 0; fi
+            if wm_up && ! kb_live; then echo "$(tl '%s did not take %s: it holds from your next login' "$WM_NAME" "$_w")"; bar_redraw; return 0; fi
             bar_redraw
             echo "keyboard $_w" ;;
     esac
