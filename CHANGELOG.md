@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.237
+
+- Every setting in home draws one of four controls at one stop:
+  a pick (its value and a chevron, Enter opens its list), a look
+  (five samples), a gauge or a switch. Names wrap; the controls
+  stay put, in every language.
+- The settings use each system's own names in Spanish and
+  Portuguese.
+- Full screen follows files: shaded panes and a large title.
+- The bar page lists all five places, every module as a pick of
+  hidden, shown, pinned or gauge, and reset the bar last. A module
+  moves and has actions only where it can.
+- With minimized windows on the bar, their width, height and band
+  rows are dim and say why.
+- What the theme gives is the first value of the font, the icon
+  set and the transparency.
+- A search in home ends a setting with its heading, so the two
+  place rows read apart.
+
 ## v0.236.1
 
 - A theme that does not name a font, an icon set, a transparency or
