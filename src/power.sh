@@ -458,7 +458,7 @@ panel_act_display() {   # the display steps: the idle and lock minutes, the brig
         idle|lock) case $_arg in 0|[1-9]|[1-9][0-9]|[1-9][0-9][0-9]) ;; *) echo "$(tl '%s takes minutes, 0 to 999 (0: never)' "$_a")"; return 1 ;; esac
             _k=DISPLAY_IDLE; [ "$_a" = idle ] || _k=DISPLAY_LOCK
             config_set "$_k" "$_arg" >/dev/null; eval "$_k=\$_arg"; export "${_k?}"; desktop_file_apply; idle_restart
-            if [ "$_a" = idle ]; then echo "$(tl 'idle screen %s' "$(idle_words "$_arg")")"; else echo "lock $(idle_words "$_arg")"; fi ;;
+            if [ "$_a" = idle ]; then echo "$(tl 'idle screen %s' "$(idle_words "$_arg")")"; else echo "$(tl 'lock screen %s' "$(idle_words "$_arg")")"; fi ;;
         saver) saver_step "$_arg" ;;   # theme saver's since v0.193: the name before, for one update
         brightness) case $_arg in *' screen='*) light_set "${_arg%% *}" "${_arg##* screen=}" ;; *) light_set "$_arg" ;; esac ;;
         restore) display_locked screen_restore "$_arg" ;;

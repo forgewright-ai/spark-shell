@@ -1,7 +1,9 @@
 # Changelog
 
-## vnext
+## v0.235.2
 
+- The idle clock is back to its full size where the login screen is
+  managed, with or without a theme's artwork. v0.235 drew it much smaller.
 - The sign-in screen speaks the system's language, and its preview in
   Theme matches it. The sign-in and lock cards translate every word,
   and the date follows the language's order.

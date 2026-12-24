@@ -4426,6 +4426,25 @@ if [ -n "$py3" ]; then   # a bare container has no python3 (debian, arch, void):
         ROOT=$H LOGIN_ETC=etc SAVER_OWN=clock DISPLAY_SAVER=clock idle_clock </dev/null
     )
     [ "$out" = "$(printf '\033[?25lframe')" ] && ok "idle: do not clear the last frame before rendering its replacement" || bad "idle cleared before render"
+    # The clock's size and place: five rows from row h-7 at column 3, the date on h-1, in the idle terminal's own cells
+    # (twice the desktop font). The login's device file alone, no artwork chosen, keeps it so; only artwork takes a picture.
+    mkdir -p "$H/idev/etc"; : > "$H/idev/etc/device"; printf '#!/bin/sh\necho called >> "%s/idev/dialog.log"\nprintf frame\n' "$H" > "$H/idev/dialog"; chmod +x "$H/idev/dialog"
+    idle_case() (
+        eval "$(sed -n '/^idle_device_frame() {/,/^}$/p;/^idle_clock() {/,/^}$/p' "$REPO/src/desktop.sh")"
+        idle_colors() { :; }; bat_look() { :; }; idle_clock_end() { :; }; idle_plate() { _pl='48;5;0' _pa='38;5;1' _pd='38;5;2'; }
+        # shellcheck disable=SC2034   # read by the idle_device_frame evaluated above
+        device_read() { DEVICE_ART=$IDEV_ART; }; bar_font() { :; }; font_spec() { :; }
+        clock_rows() { for _r in 1 2 3 4 5; do printf 'row%s\n' "$_r"; done; }; lang_date() { echo monday; }
+        stty() { echo 40 120; }; sleep() { return 1; }
+        ROOT=$H/idev LOGIN_ETC=etc DIALOG_BIN=$H/idev/dialog SAVER_OWN='clock art' idle_clock </dev/null
+    )
+    want=$(printf '\033[?25l\033[2J'; for _y in 33 34 35 36 37; do printf '\033[%s;3H\033[38;5;16mrow%s' "$_y" $((_y - 32)); done; printf '\033[0m\033[39;3H\033[38;5;20mmonday\033[0m')
+    rm -f "$H/idev/dialog.log"; out=$(IDEV_ART='' DISPLAY_SAVER=clock idle_case)
+    out2=$(IDEV_ART='' DISPLAY_SAVER=art idle_case)
+    [ "$out" = "$want" ] && [ ! -e "$H/idev/dialog.log" ] && printf '%s' "$out2" | grep -qF "$(printf '\033[33;2H\033[48;5;0;38;5;1m row1 ')" && [ ! -e "$H/idev/dialog.log" ] \
+        && ok "idle: the clock keeps its size and place (rows 33-37 from column 3 in 40x120 cells) where the login is managed and no artwork is chosen" || bad "idle clock size" "$(printf '%s' "$out" | od -c | head -5)"
+    out=$(IDEV_ART=$H/idev/art.png DISPLAY_SAVER=art idle_case)
+    [ "$out" = "$(printf '\033[?25lframe')" ] && [ "$(cat "$H/idev/dialog.log")" = called ] && ok "idle: a device's artwork under the art saver is painted by the dialog" || bad "idle device art" "$out"
     rm -f "$HOME/py.log"; rc=0; out=$(PATH="$H/pyl:$H/clk:$H/lx:$PATH" sh "$SH" desktop idle --side 2>&1) || rc=$?
     [ "$rc" = 0 ] && [ ! -s "$HOME/py.log" ] && ! printf '%s' "$out" | grep -q '38;5;16m' && ok "desktop idle --side: with the clock alone, a screen beside the main one is the dimmed wallpaper, no clock (#177)" || bad "idle side clock" "rc=$rc $out"
     # check: a row for it, a warn with a remedy where a chosen saver cannot run
@@ -5978,7 +5997,7 @@ SPARK_SHELL_DEV=$H/dev SPARK_SHELL_SYS=$H/sysnone PATH="$H/lx:$PATH" sh "$SH" de
 # the dialog's display and keyboard sections
 rm -f "$HOME/brightness"
 rows=$(SPARK_SHELL_SYS=$H/sysb SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" bar panel display --list 2>&1)
-printf '%s\n' "$rows" | grep -q 'idle screen after 10 minutes	display show$' && printf '%s\n' "$rows" | grep -q 'lock after 15 minutes	display show$' && printf '%s\n' "$rows" | grep -q 'brighter	display brightness up$' && printf '%s\n' "$rows" | grep -qF "screen HDMI-A-1 $(printf '\302\267') T24i-30 $(printf '\302\267') 1920x1080 $(printf '\302\267') scale 1	display show" \
+printf '%s\n' "$rows" | grep -q 'idle screen after 10 minutes	display show$' && printf '%s\n' "$rows" | grep -q 'lock screen after 15 minutes	display show$' && printf '%s\n' "$rows" | grep -q 'brighter	display brightness up$' && printf '%s\n' "$rows" | grep -qF "screen HDMI-A-1 $(printf '\302\267') T24i-30 $(printf '\302\267') 1920x1080 $(printf '\302\267') scale 1	display show" \
     && ok "the dialog's display section: the minutes now, brighter and dimmer, a row per screen" || bad "display rows" "$rows"
 rows=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" bar panel keyboard --list 2>&1)
 printf '%s\n' "$rows" | grep -q 'br	keyboard use br$' && printf '%s\n' "$rows" | grep -q 'the next layout	keyboard next$' && ok "the dialog's keyboard section: the layouts, the one in use ticked, the others one Enter away, and the next" || bad "keyboard rows" "$rows"
