@@ -907,17 +907,21 @@ printf '%s\n' "$out" | grep -q '^Nothing to do$' && ok "on: a prompt skip still 
 mv "$H/starship.aside" "$H/.local/bin/starship"
 out=$(sh "$SH" on terminal --dry-run)
 printf '%s\n' "$out" | grep -q '^ok     prompt       starship 0.0-stub draws the prompt$' && ok "on: the prompt row names the starship it found" || bad "prompt ok" "$out"
-! grep -q 'STARSHIP_VERSION' "$SRC" && [ "$(grep -c 'curl -' "$SRC")" = 11 ] && grep -q '^    curl -fsIL --proto .=https,file. --proto-redir .=https. -o /dev/null "$DIALOG_URL/$1/spark-dialog.cdx.json"' "$SRC" && grep -q '^    curl -fsSL --proto .=https,file. --proto-redir .=https. -o "$_df" "$DIALOG_URL/$_rt/spark-dialog-$_dt"' "$SRC" \
-    && grep -q '^    curl -fsSL --proto .=https,file. --proto-redir .=https. -o "$_plf" "$DIALOG_URL/$_plr/spark-wallpaper-$_plt"' "$SRC" \
-    && grep -q '^    curl -fsSL --proto .=https,file. --proto-redir .=https. -o "$_pdf" "$DIALOG_URL/$_pdr/spark-winpad-$_pdt"' "$SRC" \
-    && grep -q '^    curl -fsSL --proto .=https,file. --proto-redir .=https. -o "$_sbf" "$DIALOG_URL/$_sbr/spark-bar-$_sbt"' "$SRC" \
-    && grep -q '^    curl -fsSL --proto .=https,file. --proto-redir .=https. -o "$_mgf" "$DIALOG_URL/$_mgr/spark-guard-$_mgt"' "$SRC" \
+# each download is fetch_to's (v0.236.1), the file named, and the next line checks its sha256 against the pin
+_dlok() { awk -v f="$1" -v c="$2" 'hit { if (index($0, c) == 1) found++; hit = 0 } index($0, f) == 1 { hit = 1 } END { exit found != 1 }' "$SRC"; }   # _dlok FETCH CHECK -- one line that starts with FETCH, the next with CHECK
+! grep -q 'STARSHIP_VERSION' "$SRC" && [ "$(grep -c 'curl -' "$SRC")" = 5 ] && grep -q '^    curl -fsIL --proto .=https,file. --proto-redir .=https. -o /dev/null "$DIALOG_URL/$1/spark-dialog.cdx.json"' "$SRC" \
+    && grep -qxF "    curl -fsSL --proto '=https,file' --proto-redir '=https' --connect-timeout 30 --speed-limit 1024 --speed-time 60 --retry 2 -o \"\$2\" \"\$1\" 2>/dev/null || { rm -f \"\$2\"; return 1; }" "$SRC" \
+    && _dlok '    fetch_to "$DIALOG_URL/$_rt/spark-dialog-$_dt" "$_df" ' '    [ "$(sha256_of "$_df")" = "$_dw" ] ||' \
+    && _dlok '    fetch_to "$DIALOG_URL/$_plr/spark-wallpaper-$_plt" "$_plf" ' '    [ "$(sha256_of "$_plf")" = "$_plw" ] ||' \
+    && _dlok '    fetch_to "$DIALOG_URL/$_pdr/spark-winpad-$_pdt" "$_pdf" ' '    [ "$(sha256_of "$_pdf")" = "$_pdw" ] ||' \
+    && _dlok '    fetch_to "$DIALOG_URL/$_sbr/spark-bar-$_sbt" "$_sbf" ' '    [ "$(sha256_of "$_sbf")" = "$_sbw" ] ||' \
+    && _dlok '    fetch_to "$DIALOG_URL/$_mgr/spark-guard-$_mgt" "$_mgf" ' '    [ "$(sha256_of "$_mgf")" = "$_mgw" ] ||' \
     && grep -q '^    if ! curl -fsSL --proto .=https,file. --proto-redir .=https. --connect-timeout 30 -o "$_nz" "$NEON_URL"' "$SRC" && grep -q '^NEON_SHA256=[0-9a-f]\{64\} ' "$SRC" \
     && grep -q '^        if ! curl -fsSL --proto .=https,file. --proto-redir .=https. --connect-timeout 30 -o "$_nz" "$NEON_URL"' "$SRC" \
-    && grep -q '^    curl -fsSL --proto .=https,file. --proto-redir .=https. -o "$SEMANTIC_MODEL.new" --connect-timeout 30 --speed-limit 1024 --speed-time 60 "$SEMANTIC_URL"' "$SRC" && grep -q '^SEMANTIC_SHA256=[0-9a-f]\{64\}$' "$SRC" \
+    && _dlok '    fetch_to "$SEMANTIC_URL" "$SEMANTIC_MODEL.new" ' '    [ "$(sha256_of "$SEMANTIC_MODEL.new")" = "$SEMANTIC_SHA256" ] ||' && grep -q '^SEMANTIC_SHA256=[0-9a-f]\{64\}$' "$SRC" \
     && grep -q 'curl --unix-socket "$SEMANTIC_SOCK" -sf -m 2 -o /dev/null http://localhost/health' "$SRC" \
-    && grep -q '^    curl -fsSL --proto .=https,file. --proto-redir .=https. -o "$4" --connect-timeout 30 --speed-limit 1024 --speed-time 60 "$2"' "$SRC" \
-    && ok "spark-shell: four downloads, the release files of the dialog, of spark-wallpaper (#187), of spark-winpad (v0.133), of spark-bar (v0.147) and of spark-guard (v0.200), the font's (fetched by the faces row too, when the font row did not, #247) and the semantic search's model (v0.130), each checked against the sha256 pinned for it; one look that keeps nothing, whether a release is up; and one at the semantic search's own socket; no pinned version of anything else" || bad "a download survives" "$(grep -n 'STARSHIP_VERSION\|curl ' "$SH")"
+    && _dlok '    fetch_to "$2" "$4" ' '    [ "$(sha256_of "$4")" = "$3" ] ||' \
+    && ok "spark-shell: four downloads, the release files of the dialog, of spark-wallpaper (#187), of spark-winpad (v0.133), of spark-bar (v0.147) and of spark-guard (v0.200), the font's (fetched by the faces row too, when the font row did not, #247) and the semantic search's model (v0.130), each checked against the sha256 pinned for it; one look that keeps nothing, whether a release is up; and one at the semantic search's own socket; no pinned version of anything else" || bad "a download survives" "$(grep -n 'STARSHIP_VERSION\|curl \|fetch_to ' "$SRC")"
 # the release keeps the two names an install asks for before it moves: the SBOM (from v0.152.1) and the dialog's musl name
 # (through v0.151); without either, an install on that side says "not published yet" for good (v0.152 did, to every one)
 _rl=$(grep -m1 'run: gh release create' "$REPO/.github/workflows/release.yml")
@@ -1724,7 +1728,7 @@ EOF
     grep -q "; seat \* xcursor_theme spark-white $((sz + 1)); seat \* xcursor_theme spark-white $sz; " "$cmds" && [ "$(cat "$seen" 2>&1)" = "$(cat "$pd/spark-white/version")" ] \
         && ok "on: a drawing sway has not loaded reaches it, the pointer one pixel up, then back, its version kept (#48)" || bad "pointer fresh" "sz=$sz $(cat "$cmds" "$seen" 2>&1)"
     grep -q '^client.focused #0f0f0f #0f0f0f #aaaaaa #0f0f0f #0f0f0f; ' "$cmds" && ok "on: a running sway takes the focused band, its frame and its indicator, one neutral shade on every side, with no reload (#49, v0.150, v0.190)" || bad "live drop area" "$(cut -c1-160 "$cmds")"
-    grep -q '; gaps inner all set 8; gaps outer all set 8; \[tiling\] border normal 1$' "$cmds" && ok "on: a running sway takes the gaps of 8 and the title band on the open workspaces at once, with no reload (#265)" || bad "live gaps" "$(cut -c1-400 "$cmds")"
+    grep -q '; gaps inner all set 8; gaps outer all set 8; \[tiling\] border normal 1\(; \[[^]]*\] title_format "[^"]*"\)*$' "$cmds" && ok "on: a running sway takes the gaps of 8 and the title band on the open workspaces at once, with no reload, then only the title formats that draw the titles again (#265, v0.236.1)" || bad "live gaps" "$(cut -c1-400 "$cmds")"
     : > "$cmds"; SWAYSOCK=/nonexistent sh "$SH" on terminal --yes >/dev/null
     grep -q "; seat \* xcursor_theme spark-white $sz; " "$cmds" && ! grep -q "xcursor_theme spark-white $((sz + 1))" "$cmds" && ok "on: a drawing sway loaded goes once, the size alone after" || bad "pointer fresh again" "$(cat "$cmds")"
     printf 'DESKTOP=sway\nDESKTOP_BAR=no\nPOINTER=Adwaita 32\n' > "$HOME/.config/spark-shell/config"; rm -f "$seen"; : > "$cmds"
@@ -3177,7 +3181,7 @@ out=$(L theme test)
 ! printf '%s\n' "$out" | grep -q '^Repainted' && ok "theme test: with no terminal to paint, no line" || bad "repaint nothing" "$out"
 # on the desktop: a pty under foot (however deep) gets the five slots and the windows' transparency as foot's [NN];
 # the dialog's own pty its surface, opaque; any other pty of yours the sixteen alone (#33, #34). ps says whose each is
-printf 'DESKTOP=sway\nTHEME=test\nALPHA=0.75\n' > "$HOME/.config/spark-shell/config"
+printf 'DESKTOP=sway\nTHEME=test\nALPHA=0.75\nTHEME_OWN=ALPHA\n' > "$HOME/.config/spark-shell/config"   # the 0.75 the person's (v0.236.1): a theme that names none gives the default
 : > "$H/pts/4"; : > "$H/pts/5"; : > "$H/pts/6"
 printf '#!/bin/sh\nprintf "%%s\\n" "  100     1 ?        foot" "  101   100 pts/4    sh" "  102   101 pts/4    bash" "  200     1 ?        foot" "  201   200 pts/5    sh" "  202   201 pts/5    spark-dialog" "  300     1 ?        sshd" "  301   300 pts/6    bash"\n' > "$H/lx/ps"
 chmod +x "$H/lx/ps"
@@ -10652,7 +10656,7 @@ printf 'FORMAT=2\nPALETTE=nord\nFACE=radon\nGLYPH_FAMILY=banner\nALPHA=0.8\nBAR_
 _wvf() { sed -n "s/^$1=//p" "$_ocf"; }   # _wvf KEY -> its value in the config
 _wvl() { printf '%s/%s/%s/%s/%s' "$(_wvf GLYPH_FAMILY)" "$(_wvf ALPHA)" "$(_wvf BAR_SHOW)" "$(_wvf HOME_SHOW)" "$(_wvf PAD_SHOW)"; }   # -> the look's values a theme sets
 _wvd=''; [ "$(uname -s)" = Darwin ] || _wvd=1
-printf 'DESKTOP=sway\nTHEME=nord\nTHEME_OWN=\n' > "$_ocf"
+printf 'DESKTOP=sway\nTHEME=nord\nTHEME_OWN=\nFONT=Monaspace Neon:size=11\n' > "$_ocf"   # the size the case's own: the suite's FONT is size 12
 sh "$SH" theme the-sounding-gate >/dev/null 2>&1 || :; _wv1="$(_wvf FONT) $(_wvf ALPHA)"
 sh "$SH" theme gruvbox-dark >/dev/null 2>&1 || :; _wv2="$(_wvf FONT) $(_wvf ALPHA)"
 { [ -n "$_wvd" ] || { _wv1=${_wv1##* }; _wv2=${_wv2##* }; }; } && [ "$_wv1" = "${_wvd:+Monaspace Radon:size=11 }0.90" ] && [ "$_wv2" = "${_wvd:+Monaspace Neon:size=11 }0.95" ] \
@@ -11781,10 +11785,15 @@ if want 22b; then
 grep -q '^NEON_SHA256=ab66d71be751495f679727332a3345597943bd4d7beebca03f5cde04bf994de7 ' "$REPO/src/font.sh" && grep -q '^NEON_SIZE=55607551 ' "$REPO/src/font.sh" \
     && [ "$(grep -A1 '^VOICE_[A-Z]*_SHA256=' "$REPO/src/voice.sh" | grep -o '^VOICE_[A-Z]*_SIZE=[0-9]*' | tr '\n' ' ')" = 'VOICE_RUNTIME_SIZE=9710131 VOICE_MODEL_SIZE=102813625 VOICE_PUNCT_SIZE=30667839 VOICE_REWRITE_SIZE=501350460 ' ] \
     && ok "sizes: the font's zip and voice's four files each have their bytes on the line after their sha256" || bad "pinned sizes" "$(grep -n '_SIZE=' "$REPO/src/font.sh" "$REPO/src/voice.sh")"
-# every download spark-shell makes is one the consent screen names: each address a curl download reads maps to the size the
-# screen adds up, so a fetch added with no row on the screen fails here. voice's own fetch takes its address as an argument,
-# so its callers' addresses are read. A probe (curl -I) and the search server's health check download nothing
-_fa=$( { grep -h 'curl -fsSL' "$REPO"/src/*.sh | grep -o '\$[A-Z_]*_URL'; grep -ho 'voice_fetch [^|;]*' "$REPO/src/voice.sh" | grep -o '\$[A-Z_]*_URL'; } | sort -u | tr -d '$' | tr '\n' ' ')
+# every download spark-shell makes is one the consent screen names: each address a download reads maps to the size the
+# screen adds up, so a fetch added with no row on the screen fails here. A download is a curl -fsSL line or a call of the
+# helper fetch_to (v0.236.1). The one line with no address of its own is the helper's curl, matched whole; each call of
+# it names an address, but voice_fetch's, whose callers' addresses are read. A probe (curl -I) and the search
+# server's health check download nothing. The callers are counted, so a new one is seen here
+_fh="    curl -fsSL --proto '=https,file' --proto-redir '=https' --connect-timeout 30 --speed-limit 1024 --speed-time 60 --retry 2 -o \"\$2\" \"\$1\" 2>/dev/null || { rm -f \"\$2\"; return 1; }"
+_fd=$(cat "$REPO"/src/*.sh | grep 'curl -fsSL\|fetch_to "' || :)
+_fvc=$(sed -n '/^voice_fetch()/,/^}/p' "$REPO/src/voice.sh" | grep 'fetch_to "\$2" ' || :)
+_fa=$( { printf '%s\n' "$_fd" | grep -o '\$[A-Z_]*_URL'; grep -ho 'voice_fetch [^|;]*' "$REPO/src/voice.sh" | grep -o '\$[A-Z_]*_URL'; } | sort -u | tr -d '$' | tr '\n' ' ')
 _fw=$(sed -n '/^on_warning_fetches()/,/^}/p' "$REPO/src/setup.sh")
 _fm=''
 for _fv in $_fa; do
@@ -11797,9 +11806,12 @@ for _fv in $_fa; do
     esac
     printf '%s\n' "$_fw" | grep -q "\$$_fs" || _fm="$_fm $_fv($_fs is not on the consent screen)"
 done
-_fn=$(cat "$REPO"/src/*.sh | grep -c 'curl -fsSL'); _fu=$(cat "$REPO"/src/*.sh | grep 'curl -fsSL' | grep -vc '\$[A-Z_]*_URL\|"\$2"' || :)
-[ -z "$_fm" ] && [ "$_fa" = 'DIALOG_URL NEON_URL SEMANTIC_URL VOICE_MODEL_URL VOICE_PUNCT_URL VOICE_REWRITE_URL VOICE_RUNTIME_URL ' ] && [ "$_fu" = 0 ] && [ "$_fn" -ge 8 ] \
-    && ok "fetches: every address a download reads has its size on the consent screen (the font, the search model, voice's four files, the release's programs)" || bad "a fetch the consent screen does not name" "missing:$_fm | addresses: $_fa| downloads with no named address: $_fu of $_fn"
+_fn=$(printf '%s\n' "$_fd" | grep -c . || :); _fc=$(printf '%s\n' "$_fd" | grep -c 'fetch_to "' || :); _fk=$(printf '%s\n' "$_fd" | grep -c 'curl -fsSL' || :)
+_fu=$(printf '%s\n' "$_fd" | grep -v '\$[A-Z_]*_URL' | grep -vxF "$_fh" | grep -vxF "${_fvc:-none}" | grep -c . || :)
+_fhn=$(sed -n '/^fetch_to()/,/^}/p' "$REPO/src/core.sh" | grep -cxF "$_fh" || :)
+[ -z "$_fm" ] && [ "$_fa" = 'DIALOG_URL NEON_URL SEMANTIC_URL VOICE_MODEL_URL VOICE_PUNCT_URL VOICE_REWRITE_URL VOICE_RUNTIME_URL ' ] && [ "$_fu" = 0 ] && [ "$_fhn" = 1 ] && [ -n "$_fvc" ] \
+    && [ "$_fc" = 7 ] && [ "$_fk" = 3 ] \
+    && ok "fetches: every address a download reads has its size on the consent screen (the font, the search model, voice's four files, the release's programs); the one line with no address is fetch_to's curl, https alone, a stall limit and two retries" || bad "a fetch the consent screen does not name" "missing:$_fm | addresses: $_fa| downloads with no named address: $_fu of $_fn | the helper's line: $_fhn | fetch_to calls: $_fc of 7 | curl -fsSL lines: $_fk of 3"
 _fo=$(grep -n '\(^\|[ ;(|&]\)\(wget\|aria2c\) ' "$REPO"/src/*.sh "$REPO/spark-shell" | grep -v 'src/core.sh:[0-9]*:mkdir touch ' || :)
 [ -z "$_fo" ] && ok "fetches: no download goes around curl (no wget, no aria2c), so the check above sees every one" || bad "a download by another program" "$_fo"
 grep -qx 'SEMANTIC_SHA256=2188ac1deca4b77dffefd603c2776a9d76d9d74ec01841392982ebb840b09135' "$SRC" && grep -qx 'SEMANTIC_SIZE=309855456   # bytes, 310 MB' "$SRC" \
