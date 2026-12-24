@@ -14378,7 +14378,7 @@ if [ "$(uname -s)" != Darwin ]; then
     sed -i.bak '/^HOME_SHOW=yes$/d' "$cfg"; rm -f "$cfg.bak"
     # their space (#232): a value in Settings > home's apps that left and right change, groups to begin with; a step with its
     # undo, the same value again a refusal; kept with a saved theme and brought back; a wrong word refused in one line
-    jq -e '.rows[] | select(.id == "home:row:app-spacing") | .step == {values: [{shown: "none", sent: "none"}, {shown: "groups", sent: "groups"}, {shown: "rows", sent: "rows"}], at: 1, set: {name: "home_spacing", arguments: {}}, key: "to", words: ["less", "more"]} and .group == "apps"' "$H/hrows.json" >/dev/null \
+    jq -e '.rows[] | select(.id == "home:row:app-spacing") | .step == {values: [{shown: "none", sent: "none"}, {shown: "groups", sent: "groups"}, {shown: "rows", sent: "rows"}], at: 1, set: {name: "home_spacing", arguments: {}}, key: "to", words: ["back", "next"], kind: "pick"} and .group == "apps"' "$H/hrows.json" >/dev/null \
         && ok "provide home rows (#232, v0.193): app spacing a value, none, groups or rows, at groups" || bad "spacing row" "$(cut -c1-600 "$H/hrows.json")"
     mcp home "$(call 1 home_spacing '{"to":"rows"}')" "$(call 2 home_spacing '{"to":"rows"}')" "$(call 3 home_spacing '{"to":"lots"}')"
     [ "$(ans 1 | jq -r '.result.structuredContent.receipt')" = 'app spacing rows' ] && ans 1 | jq -e '.result.structuredContent.undo | .name == "home_spacing" and .arguments.to == "groups"' >/dev/null \
@@ -14438,7 +14438,7 @@ fi
 # group heading and no setter shows on two of them, a row of a screen or a device aside; each DIALOG_, BAR_, WINPAD_
 # and DISPLAY_ key of config.example is set by a row, BAR_OVERFLOW and DIALOG_TALK aside. It fails on v0.192's rows,
 # where text size stood on theme and bar, and the screensaver on display and theme
-cp "$cfg" "$H/cfg.guard"; printf 'DESKTOP=sway\nTHEME=nord\nDISPLAY_SAVER=art\n' > "$cfg"
+cp "$cfg" "$H/cfg.guard"; printf 'DESKTOP=sway\nTHEME=nord\nDISPLAY_SAVER=art\nWINPAD_PLACE=top center\n' > "$cfg"   # minimized windows off the bar: their size and band rows live
 _gsp=''; [ -e "$H/.local/bin/spark" ] || { _gsp=1; printf '#!/bin/sh\nexit 1\n' > "$H/.local/bin/spark"; chmod +x "$H/.local/bin/spark"; }   # with spark: without it home's rows that need it set nothing
 for _gp in theme display bar home; do
     mcp "$_gp" "$(rq 1 resources/read "{\"uri\":\"spark-shell://$_gp/rows\"}")" && ans 1 | jq -c --arg p "$_gp" '.result.contents[0].text | fromjson | {page: $p, rows: .rows}'
@@ -14465,7 +14465,7 @@ for _gk in $(grep -oE '^(DIALOG|BAR|WINPAD|DISPLAY|HOME|PAD)_[A-Z_]+' "$REPO/con
     esac
     # a Mac has no desktop: its pages hold no pad, no text labels, no screensaver, no dialog motion
     case $(uname -s):$_gk in Darwin:WINPAD_*|Darwin:PAD_SHOW|Darwin:BAR_SHOW|Darwin:DISPLAY_SAVER|Darwin:DIALOG_ANIMATION) continue ;; esac
-    jq -e -s --arg t "$_gt" '($t | split(" ")) as $want | [.[] | .rows[] | .tool.name?, .step.set.name?, .switch.turn_on.name?, (.children // "" | select(endswith("/animations")) | "animations")] | any(. as $n | $want | index($n))' "$H/guard.json" >/dev/null || _gm="$_gm $_gk"
+    jq -e -s --arg t "$_gt" '($t | split(" ")) as $want | [.[] | .rows[] | .tool.name?, .step.set.name?, .step.values[]?.tool.name?, .switch.turn_on.name?, (.children // "" | select(endswith("/animations")) | "animations")] | any(. as $n | $want | index($n))' "$H/guard.json" >/dev/null || _gm="$_gm $_gk"
 done
 [ -z "$_gd" ] && [ -z "$_gm" ] && [ "$(jq -s length "$H/guard.json")" = 4 ] \
     && ok "one name across the pages (v0.193): no row's words, group or setter on two of theme, display, bar and home; every key of theirs in config.example has its row" \
