@@ -395,20 +395,33 @@ fn step(v: Option<&Value>) -> Option<Step> {
             .filter(|w| !w.is_empty() && letters(w) <= 12)
             .unwrap_or_else(|| d.to_string())
     };
-    let values: Vec<StepValue> = v
+    let mut values: Vec<StepValue> = v
         .get("values")?
         .as_array()?
         .iter()
         .map(|x| {
             Some(StepValue {
-                shown: scrub(x.get("shown")?.as_str()?),
+                // a device's own name past SHOWN_MOST letters is cut, never the step: the pick stays (output, input)
+                shown: scrub(x.get("shown")?.as_str()?).chars().take(SHOWN_MOST).collect(),
                 sent: x.get("sent")?.as_str()?.to_string(),
                 specimen: specimen(x),
                 tool: x.get("tool").and_then(call),
             })
         })
         .collect::<Option<_>>()?;
-    let at = usize::try_from(v.get("at")?.as_u64()?).ok()?;
+    let mut at = usize::try_from(v.get("at")?.as_u64()?).ok()?;
+    // a value with no name left (none, or nothing printable) is left out of the list but the one in use, so the others
+    // can still be chosen; the one in use with no name is no step, as before
+    if at < values.len() {
+        let before = values.iter().take(at).filter(|x| x.shown.is_empty()).count();
+        let mut k = 0;
+        values.retain(|x| {
+            let keep = !x.shown.is_empty() || k == at;
+            k += 1;
+            keep
+        });
+        at -= before;
+    }
     let set = v.get("set").and_then(call);
     let key = v.get("key").and_then(Value::as_str).unwrap_or("").to_string();
     // a step's own tool takes the value under its key; else every value has a tool of its own, but the one in use may
@@ -1082,6 +1095,30 @@ mod tests {
             step("amount", &["lenta", "muito rápida!"], r#"["a","b"]"#).is_none(),
             "thirteen letters are past an amount's twelve"
         );
+    }
+
+    /// A device's name too long or empty never takes the pick away (the security review): three outputs, one named
+    /// in 200 letters and one with no name; the step stays, the long name cut to 96 letters, the nameless one left
+    /// out, and the other two can be chosen.
+    #[test]
+    fn a_long_or_empty_device_name_keeps_the_pick() {
+        let long = "a".repeat(200);
+        let out = |name: &str, id: &str| format!(r#"{{"shown":"{name}","sent":"{id}","tool":{{"name":"out_use","arguments":{{"device":"{id}"}}}}}}"#);
+        let text = format!(
+            r#"{{"rows":[{{"id":"out:row:output","text":"output","step":{{"values":[{},{},{}],"at":0,"key":"","kind":"pick"}}}}]}}"#,
+            out("Jabra", "51"),
+            out(&long, "52"),
+            out("", "53")
+        );
+        let st = rows(&text).unwrap().rows[0].step.clone().expect("the pick stays");
+        assert_eq!(st.values.len(), 2, "the nameless one left out");
+        assert_eq!(st.values[1].shown.chars().count(), 96, "the long name cut to 96 letters");
+        assert_eq!(st.at, 0);
+        assert!(st.call_at(1).is_some_and(|c| c.arguments["device"] == "52"), "the long-named one can be chosen");
+        // in use, a nameless one after the others keeps its place in the count
+        let text = text.replace(r#""at":0"#, r#""at":1"#);
+        let st = rows(&text).unwrap().rows[0].step.clone().expect("the pick stays");
+        assert_eq!((st.at, st.values[st.at].sent.as_str()), (1, "52"));
     }
 
     /// #a4-size-step: a step is what its kind says, whatever words it shows: a size in Spanish is a size, a list
