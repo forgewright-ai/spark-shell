@@ -1,6 +1,6 @@
 {
   "title": "mic",
-  "state": "Jabra \u00b7 50%",
+  "state": "Jabra · 50%",
   "rows": [
     {
       "id": "mic:row:volume",
@@ -143,7 +143,7 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": null,
+      "group": "input",
       "row_kind": "choice",
       "step": {
         "values": [

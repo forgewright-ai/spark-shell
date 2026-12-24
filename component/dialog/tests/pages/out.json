@@ -1,6 +1,6 @@
 {
   "title": "out",
-  "state": "Jabra \u00b7 40%",
+  "state": "Jabra · 40%",
   "rows": [
     {
       "id": "out:row:volume",
@@ -143,7 +143,7 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": null,
+      "group": "output",
       "row_kind": "choice",
       "step": {
         "values": [

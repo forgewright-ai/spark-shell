@@ -871,12 +871,13 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                     + [.[] | select(.id != ($s + ":switch:mute") and (.tool.name // "") != ($s + "_adjust")) | .group //= ((if $s == "out" then "output" else "input" end) | tr)])
               else . end)
             # one pick from rows of one choice each (rule B 7): the output, the input, the language. Each value the own
-            # tool of its row; the one in use has none, as it is in use. Rows the panel gives no tool stay rows
+            # tool of its row; the one in use has none, as it is in use. Rows the panel gives no tool stay rows. The pick keeps
+            # the heading its rows stood under (the output, the input): alone there, it is named by it and the dialog draws none
             | def one_pick($id; $text; f):
                 [.rows[] | select(f)] as $p
                 | if ($p | length) > 0 and ([$p[] | select(.sign == "check")] | length) == 1 and all($p[]; .sign == "check" or .tool != null) then
                     ([.rows[] | f] | index(true)) as $at
-                    | {id: $id, sign: "blank", text: $text, tool: null, more: [], columns: [], children: null, group: null, row_kind: "choice",
+                    | {id: $id, sign: "blank", text: $text, tool: null, more: [], columns: [], children: null, group: $p[0].group, row_kind: "choice",
                        step: {values: [$p | to_entries[] | {shown: .value.text, sent: (.key | tostring)} + (if .value.tool then {tool: .value.tool} else {} end)],
                              at: ($p | map(.sign == "check") | index(true)), kind: "pick"}} as $one
                     | .rows |= (.[:$at] + [$one] + [.[$at:][] | select(f | not)])

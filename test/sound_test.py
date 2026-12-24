@@ -385,7 +385,10 @@ class Sound(unittest.TestCase):
     def test_the_tool_picks_a_port_and_its_undo_takes_it_back(self):
         with Provider(self) as p:
             rows = json.loads(p.ask("resources/read", {"uri": "spark-shell://out/rows"})["result"]["contents"][0]["text"])["rows"]
-            tool = next(r["tool"] for r in rows if r["text"] == "MB16FC (HDMI / DisplayPort 4)")
+            # the port is a value of the output, one pick (rule B 7): its own tool, as its row had it
+            pick = next(r for r in rows if r["id"] == "out:row:output")
+            self.assertEqual((pick["row_kind"], pick["step"]["kind"]), ("choice", "pick"))
+            tool = next(v["tool"] for v in pick["step"]["values"] if v["shown"] == "MB16FC (HDMI / DisplayPort 4)")
             self.assertEqual(tool, {"name": "out_use", "arguments": {"name": "route:47:3"}})
             got = p.call("out_use", name="route:47:3")
             self.assertFalse(got.get("isError"), got)
