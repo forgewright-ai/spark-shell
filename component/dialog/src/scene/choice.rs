@@ -304,7 +304,8 @@ impl Opt {
 }
 
 /// A name past NAME_MOST letters (a machine's) goes on a second line at the break that makes the two most even; a name
-/// of one long word keeps its line. The control stays on the first.
+/// of one long word keeps its line. A second line still past NAME_MOST wraps the same way, so no line runs under the
+/// control. The control stays on the first.
 fn wrap(name: &str) -> String {
     if cells(name) <= NAME_MOST {
         return name.to_string();
@@ -313,7 +314,7 @@ fn wrap(name: &str) -> String {
     (1..words.len())
         .map(|i| (words[..i].join(" "), words[i..].join(" ")))
         .min_by_key(|(a, b)| (cells(a) > NAME_MOST, cells(a).max(cells(b))))
-        .map_or(name.to_string(), |(a, b)| format!("{a}\n{b}"))
+        .map_or(name.to_string(), |(a, b)| format!("{a}\n{}", wrap(&b)))
 }
 
 /// A value past VALUE_MOST letters, cut with an ellipsis (rule 3).
@@ -574,6 +575,10 @@ mod tests {
         assert_eq!(wrap("eighteen letters!!"), "eighteen letters!!");
         assert_eq!(wrap("app icons (the tray)"), "app icons\n(the tray)");
         assert_eq!(wrap("supercalifragilisticexpialidocious"), "supercalifragilisticexpialidocious");
+        // the sheet's picture drew "while a video plays full screen" past the stop, under the switch
+        let long = wrap("keep the screen on while a video plays full screen");
+        assert!(long.lines().all(|l| cells(l) <= NAME_MOST), "{long}");
+        assert_eq!(long.lines().count(), 3, "{long}");
     }
 
     /// v0.190: a gauge's stops stand on its ends and evenly between, and each takes the cells halfway to its neighbors,

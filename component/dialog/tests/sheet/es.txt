@@ -5727,10 +5727,11 @@ text 48 569 Main d8dee9 false "english"
 text 27 613 Main 88c0d0 false "●"
 text 48 613 Main d8dee9 false "home-5G"
 text 248 617 Small aeb5c2 false "conectado"
-fill 0 645 600 68 4c525e
-fill 0 645 3 68 88c0d0
+fill 0 645 600 92 4c525e
+fill 0 645 3 92 88c0d0
 text 48 657 Main d8dee9 true "keep the screen on"
-text 48 681 Main d8dee9 true "while a video plays full screen"
+text 48 681 Main d8dee9 true "while a video"
+text 48 705 Main d8dee9 true "plays full screen"
 text 248 657 Main 88c0d0 false "▰▰"
 text 278 657 Main 88c0d0 false "activado"
 text 48 767 Small aeb5c2 false "17 más"
@@ -5784,36 +5785,37 @@ text 48 70 Small 88c0d0 false "inicio"
 text 90 70 Small aeb5c2 false " / "
 text 111 70 Small d8dee9 false "filas"
 fill 24 96 552 1 4c525e
-text 48 125 Small 88c0d0 true "facts and lists"
-text 48 161 Main d8dee9 false "computer name"
-text 248 165 Small 88c0d0 false "ada-desk"
-text 48 205 Main d8dee9 false "velocidad"
-text 248 209 Small aeb5c2 false "1000 Mb/s"
-text 27 249 Main 88c0d0 false "✓"
-text 48 249 Main d8dee9 false "english"
-text 27 293 Main 88c0d0 false "●"
-text 48 293 Main d8dee9 false "home-5G"
-text 248 297 Small aeb5c2 false "conectado"
-text 48 337 Main d8dee9 false "keep the screen on"
-text 48 361 Main d8dee9 false "while a video plays full screen"
-text 248 337 Main 88c0d0 false "▰▰"
-text 278 337 Main 88c0d0 false "activado"
-text 48 421 Small 88c0d0 true "a note"
-text 48 457 Main aeb5c2 false "no battery: this computer runs on its power"
-text 48 485 Main aeb5c2 false "supply"
-text 48 545 Small 88c0d0 true "ventanas"
-fill 464 582 100 21 4c525e
-fill 464 582 100 1 aeb5c2
-fill 464 602 100 1 aeb5c2
-fill 464 583 1 19 aeb5c2
-fill 563 583 1 19 aeb5c2
-text 472 585 Small d8dee9 false "Super+Return"
-text 48 581 Main d8dee9 false "abrir una terminal"
-text 48 641 Main d8dee9 false "velocidad"
-text 248 645 Small aeb5c2 false "1000 Mb/s"
-fill 0 673 600 44 4c525e
-fill 0 673 3 44 88c0d0
-text 48 685 Main d8dee9 true "terminal"
+text 48 109 Small 88c0d0 true "facts and lists"
+text 48 145 Main d8dee9 false "computer name"
+text 248 149 Small 88c0d0 false "ada-desk"
+text 48 189 Main d8dee9 false "velocidad"
+text 248 193 Small aeb5c2 false "1000 Mb/s"
+text 27 233 Main 88c0d0 false "✓"
+text 48 233 Main d8dee9 false "english"
+text 27 277 Main 88c0d0 false "●"
+text 48 277 Main d8dee9 false "home-5G"
+text 248 281 Small aeb5c2 false "conectado"
+text 48 321 Main d8dee9 false "keep the screen on"
+text 48 345 Main d8dee9 false "while a video"
+text 48 369 Main d8dee9 false "plays full screen"
+text 248 321 Main 88c0d0 false "▰▰"
+text 278 321 Main 88c0d0 false "activado"
+text 48 429 Small 88c0d0 true "a note"
+text 48 465 Main aeb5c2 false "no battery: this computer runs on its power"
+text 48 493 Main aeb5c2 false "supply"
+text 48 553 Small 88c0d0 true "ventanas"
+fill 464 590 100 21 4c525e
+fill 464 590 100 1 aeb5c2
+fill 464 610 100 1 aeb5c2
+fill 464 591 1 19 aeb5c2
+fill 563 591 1 19 aeb5c2
+text 472 593 Small d8dee9 false "Super+Return"
+text 48 589 Main d8dee9 false "abrir una terminal"
+text 48 649 Main d8dee9 false "velocidad"
+text 248 653 Small aeb5c2 false "1000 Mb/s"
+fill 0 681 600 44 4c525e
+fill 0 681 3 44 88c0d0
+text 48 693 Main d8dee9 true "terminal"
 text 48 767 Small aeb5c2 false "13 más"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
@@ -5858,35 +5860,34 @@ text 48 70 Small 88c0d0 false "inicio"
 text 90 70 Small aeb5c2 false " / "
 text 111 70 Small d8dee9 false "filas"
 fill 24 96 552 1 4c525e
-text 48 109 Main d8dee9 false "velocidad"
-text 248 113 Small aeb5c2 false "1000 Mb/s"
-text 27 153 Main 88c0d0 false "✓"
-text 48 153 Main d8dee9 false "english"
-text 27 197 Main 88c0d0 false "●"
-text 48 197 Main d8dee9 false "home-5G"
-text 248 201 Small aeb5c2 false "conectado"
-text 48 241 Main d8dee9 false "keep the screen on"
-text 48 265 Main d8dee9 false "while a video plays full screen"
-text 248 241 Main 88c0d0 false "▰▰"
-text 278 241 Main 88c0d0 false "activado"
-text 48 325 Small 88c0d0 true "a note"
-text 48 361 Main aeb5c2 false "no battery: this computer runs on its power"
-text 48 389 Main aeb5c2 false "supply"
-text 48 449 Small 88c0d0 true "ventanas"
-fill 464 486 100 21 4c525e
+text 27 109 Main 88c0d0 false "✓"
+text 48 109 Main d8dee9 false "english"
+text 27 153 Main 88c0d0 false "●"
+text 48 153 Main d8dee9 false "home-5G"
+text 248 157 Small aeb5c2 false "conectado"
+text 48 197 Main d8dee9 false "keep the screen on"
+text 48 221 Main d8dee9 false "while a video"
+text 48 245 Main d8dee9 false "plays full screen"
+text 248 197 Main 88c0d0 false "▰▰"
+text 278 197 Main 88c0d0 false "activado"
+text 48 305 Small 88c0d0 true "a note"
+text 48 341 Main aeb5c2 false "no battery: this computer runs on its power"
+text 48 369 Main aeb5c2 false "supply"
+text 48 429 Small 88c0d0 true "ventanas"
+fill 464 466 100 21 4c525e
+fill 464 466 100 1 aeb5c2
 fill 464 486 100 1 aeb5c2
-fill 464 506 100 1 aeb5c2
-fill 464 487 1 19 aeb5c2
-fill 563 487 1 19 aeb5c2
-text 472 489 Small d8dee9 false "Super+Return"
-text 48 485 Main d8dee9 false "abrir una terminal"
-text 48 545 Main d8dee9 false "velocidad"
-text 248 549 Small aeb5c2 false "1000 Mb/s"
-text 48 589 Main d8dee9 false "terminal"
-text 48 649 Small 88c0d0 true "otros"
-fill 0 673 600 44 4c525e
-fill 0 673 3 44 88c0d0
-text 48 685 Main d8dee9 true "firefox"
+fill 464 467 1 19 aeb5c2
+fill 563 467 1 19 aeb5c2
+text 472 469 Small d8dee9 false "Super+Return"
+text 48 465 Main d8dee9 false "abrir una terminal"
+text 48 525 Main d8dee9 false "velocidad"
+text 248 529 Small aeb5c2 false "1000 Mb/s"
+text 48 569 Main d8dee9 false "terminal"
+text 48 629 Small 88c0d0 true "otros"
+fill 0 653 600 44 4c525e
+fill 0 653 3 44 88c0d0
+text 48 665 Main d8dee9 true "firefox"
 text 48 767 Small aeb5c2 false "12 más"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
