@@ -5444,6 +5444,10 @@ mkdir -p "$H/titles/.config/sway"; printf '%s\n' 'for_window [shell=".*"] title_
 _ta=$(HOME=$H/titles sh -c 'for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null; wm_titles_again' sh "$REPO" 2>&1) || :
 [ "$_ta" = '; [shell=".*"] title_format "x  %title "; [shell=".*"] title_format "x  %title"; [app_id="^(foot)$"] title_format "y  %title "; [app_id="^(foot)$"] title_format "y  %title"' ] \
     && ok "a font change sets each window format the config gives with a space, then as it is, so every open title is drawn again in the new font (v0.236.1)" || bad "titles again" "$_ta"
+# a preview never changes the font, and only an apply sends the pad SIGHUP that brings its own titles back: a preview's command holds no title format
+_tl=$(HOME=$H/titles sh -c 'for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null; wm_session() { :; }; wm_here() { :; }; wm_bar_id() { :; }; pointer_fresh() { :; }; desktop_live_cmd; echo; LOOK_PREVIEW=1 desktop_live_cmd' sh "$REPO" 2>&1) || :
+[ "$(printf '%s\n' "$_tl" | sed -n 1p | grep -o 'title_format' | wc -l | tr -d ' ')" = 4 ] && [ "$(printf '%s\n' "$_tl" | sed -n 2p | grep -c 'title_format')" = 0 ] && printf '%s\n' "$_tl" | sed -n 2p | grep -q 'font pango:' \
+    && ok "a theme preview sends sway no title format, so the pad's own titles stay; an apply sends them (v0.236.1)" || bad "preview titles" "$_tl"
 # a terminal older than the login names a sway that is gone: the running pad ends only where one sway of yours answers, which starts the next
 if [ -n "$py3" ] && [ "$(uname -s)" != Darwin ]; then
     mkdir -p "$H/gone"
