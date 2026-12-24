@@ -5356,8 +5356,11 @@ padsign=$(printf '\342\212\237')
 # the pad ships on the bar (v0.149), where it says itself: spark's bar's line has no module for it while it is in sight
 # there, only its room, drawn as nothing, which the bar keeps before its own modules (v0.166). The rest of this block
 # is a pad at an edge
-_pf0=$(_pdf); printf 'WINPAD_PLACE=bottom center\n' >> "$HOME/.config/spark-shell/config"
+_pf0=$(_pdf); cp "$HOME/.config/spark-shell/config" "$H/cfg.hide"; printf 'BAR_HIDE=pad\n' >> "$HOME/.config/spark-shell/config"
+_pfh=$(_pdf); cp "$H/cfg.hide" "$HOME/.config/spark-shell/config"; printf 'WINPAD_PLACE=bottom center\n' >> "$HOME/.config/spark-shell/config"
 [ "$_pf0" = "room|pad|||2|false|ok|-|false|false|the pad on the bar, 2 windows|false" ] && ok "spark's bar, the pad on the bar (v0.149): in sight there it says itself, the line has no pad module, only the room it keeps (v0.166)" || bad "facts pad on the bar" "$_pf0"
+# the module hidden (BAR_HIDE=pad) hides the module, never the windows on the bar: the room is no module, and stays
+[ "$_pfh" = "$_pf0" ] && ok "spark's bar, the pad on the bar with its module hidden (BAR_HIDE=pad): the bar keeps the room for the windows' icons" || bad "facts pad room hidden" "$_pfh | $_pf0"
 line=$(_pdl); _pf1=$(_pdf)
 [ "$(printf '%s' "$line" | jq -r '.[0].name')" = pad ] && [ "$(printf '%s' "$line" | jq -r '.[0].full_text')" = "<span foreground='#555555'>$padsign</span> 2" ] \
     && ok "bar: the pad's block first while windows wait on it, its sign muted while the pad is in sight, and how many (v0.133)" || bad "bar pad shown" "$line"
