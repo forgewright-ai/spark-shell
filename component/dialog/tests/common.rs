@@ -471,6 +471,41 @@ pub fn page_app(label: &str, rows: &str, w: f64, h: f64) -> App {
     a
 }
 
+/// A section's page among every recorded section as a running provider, as the dialog runs them all: the settings
+/// list, a parent's page and its title are at hand, as the box draws them (cyan, 2026-12-24: one provider alone left
+/// two entries on the settings list).
+pub fn tree_page(label: &str, w: f64, h: f64) -> App {
+    let mut a = App::new(
+        Config {
+            band: false,
+            ..Config::default()
+        },
+        &[],
+    );
+    for (l, rows) in page_fixtures() {
+        let mut p = spark_dialog::app::Provider::new(&l);
+        p.ready = true;
+        p.rows = spark_dialog::model::rows(&rows).unwrap_or_else(|| panic!("{l}: its rows"));
+        a.providers.push(p);
+    }
+    let at = a
+        .providers
+        .iter()
+        .position(|p| p.label == label)
+        .unwrap_or_else(|| panic!("{label}: no record"));
+    a.view = spark_dialog::app::View::Section(at);
+    a.came_from = vec![spark_dialog::app::View::Home];
+    a.pixels = true;
+    a.window_focused = true;
+    a.rest_light();
+    a.framed = true;
+    a.pane_fits = scene::splits(&M, w);
+    a.wide = scene::wide(&M, w);
+    a.wide3 = scene::wide3(&M, w);
+    a.size = scene::size(&a, &M, w, h);
+    a
+}
+
 /// A section's page at the text size `m` (line 072).
 pub fn page_scene_at(label: &str, rows: &str, w: f64, h: f64, m: &Metrics) -> Scene {
     let mut a = App::new(

@@ -421,3 +421,16 @@ fn turned_every_page_has_one_shaded_pane_under_the_accent_rule() {
         );
     }
 }
+
+/// The pictures draw a page among every recorded section, as the box runs them (cyan, 2026-12-24): the bar's settings
+/// list held two entries, this page and spark, where the live list holds every settings page under its four groups.
+#[test]
+fn a_page_drawn_among_every_section_lists_every_settings_page() {
+    let (w, h) = (1920.0, 1080.0);
+    let mut a = tree_page("bar", w, h);
+    let s = at(&mut a, w, h);
+    let left: Vec<String> = words(&s).into_iter().filter(|t| t.1 < 696.0 && t.2 > 90.0).map(|t| t.0).collect();
+    for name in ["appearance", "theme", "display", "bar", "connect", "devices", "sound", "you", "power"] {
+        assert!(left.iter().any(|t| t == name), "{name} in the settings list: {left:?}");
+    }
+}
