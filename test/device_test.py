@@ -29,6 +29,8 @@ class Device(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory(prefix="device-test-")
         self.addCleanup(self.temp.cleanup)
         self.home = Path(self.temp.name)
+        mask = os.umask(0o022)   # the login folder is root's, made 0755: a runner's umask 002 would make it group-writable
+        self.addCleanup(os.umask, mask)
 
     def test_device_commit_is_data_only_bounded_and_atomic(self):
         import hashlib
