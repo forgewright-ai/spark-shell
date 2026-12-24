@@ -5641,13 +5641,13 @@ for _pk in PAD_SHOW=grid PAD_SHOW=Icons 'PAD_SHOW=icons names'; do
 done
 ok "config: PAD_SHOW other than icons or names refused in one line, and pad show, which sets it again, mends it (#269, #a5-cascade)"
 for _pk in WINPAD_HEIGHT=-1 WINPAD_HEIGHT=76px WINPAD_HEIGHT=076 WINPAD_HEIGHT=10000 'WINPAD_HEIGHT=7 6'; do
-    printf '%s\n' "$_pk" >> "$cfg"; padr view
+    printf '%s\n' "$_pk" >> "$cfg"; padr header
     [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "${_pk} in " && printf '%s\n' "$out" | grep -qF ': pixels, 0 to 9999 (0: as many rows as needed)' || bad "pad height config $_pk" "rc=$rc $out"
     sed -i.bak '$d' "$cfg"; rm -f "$cfg.bak"
 done
 ok "config: WINPAD_HEIGHT other than whole pixels, 0 to 9999, refused in one line (#269)"
 for _pk in WINPAD_HEIGHT=0 WINPAD_HEIGHT=9999; do
-    printf '%s\n' "$_pk" >> "$cfg"; padr view
+    printf '%s\n' "$_pk" >> "$cfg"; padr header
     [ "$rc" = 0 ] || bad "pad height config $_pk taken" "rc=$rc $out"
     sed -i.bak '$d' "$cfg"; rm -f "$cfg.bak"
 done
