@@ -21,6 +21,21 @@
 - `spark-shell check` says when the bar, minimized windows, the moving
   wallpaper or the memory guard is not installed or is not the build
   the release pins.
+- A font change reaches every open window's title, also one whose
+  title never changes.
+- A font or look change that no running sway takes says sway does
+  not answer, not done. With a terminal older than the last login it
+  reaches the sway that runs.
+- After a font change the receipt says open terminals show it once
+  reopened.
+- In Spanish and Portuguese, the dialog shows a message that has a
+  context, such as an empty list, in your language.
+- Catalogs: only the listed plural rules are accepted, and arguments are filled in one pass.
+- The Spanish and Portuguese catalogs drop the entries no screen
+  shows.
+- Older lines say log in and log out, never sign in.
+- The lock setting says the lock counts from the last use.
+- Translations can hold no hidden marks.
 
 ## v0.236
 
