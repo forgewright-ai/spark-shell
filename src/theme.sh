@@ -40,7 +40,7 @@ cmd_theme() {   # cmd_theme [NAME|none|show|list|WORD ARG...|"WORDS"]
     [ "$MODE" != dry ] || theme_dry_takes "$@"
     themes_settle
     case ${1:-show} in
-        --login) refuse "$(tl 'choose sign-in, lock & idle in theme')" ;;
+        --login) refuse "$(tl 'choose sign-in in theme')" ;;
         show) [ $# -le 1 ] || refuse_in theme "show takes no word"; theme_show; return ;;
         list) [ $# -le 1 ] || refuse_in theme "list takes no word"; theme_list; return ;;
         export) if [ $# -gt 1 ] || [ -z "$(theme_kind export)" ]; then

@@ -11366,16 +11366,12 @@ impl App {
                 pv.origin = Some((self.picks(), self.sel, self.scroll, format!("page\u{1f}{:?}\u{1f}{}", self.view, self.input)));
             }
             if let Some(choice) = row.page.as_deref().and_then(|p| p.strip_prefix("spark-shell://theme/device/")) {
-                pv.files = ["sign-in", "idle", "lock"]
-                    .into_iter()
-                    .map(|surface| {
-                        let mut page = row.clone();
-                        page.text = spark_theme::lang::tr(if surface == "lock" { "lock screen" } else { surface });
-                        page.page = Some(format!("spark-shell://theme/device/{surface}/{choice}"));
-                        page.tool = None;
-                        page
-                    })
-                    .collect();
+                // the machine's look is the sign-in's alone: lock and idle wear each person's own theme
+                let mut page = row.clone();
+                page.text = spark_theme::lang::tr("sign-in");
+                page.page = Some(format!("spark-shell://theme/device/sign-in/{choice}"));
+                page.tool = None;
+                pv.files = vec![page];
                 pv.at = 0;
             }
             let viewed = &mut pv.files[pv.at];

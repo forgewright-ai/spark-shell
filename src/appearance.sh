@@ -181,7 +181,7 @@ appearance_device() (
         device/colors) appearance_colors_from "${1#*/}" "$DEVICE_CHOICE" "$_rev" ;;
         device) jq -cn --slurpfile T "$(lang_json)" --arg current "$DEVICE_CHOICE" --arg rev "$_rev" --arg own "$_own" '
             def tr: $T[0][.] // .;
-            {title:("sign-in, lock & idle"|tr),state:"",short:[],
+            {title:("sign-in"|tr),state:"",short:[],
              rows: [{id:"theme:device:none",text:("none"|tr),sign:(if $current=="none" then "check" else "blank" end),
                      page:"spark-shell://theme/device/none",object:true,tool:{name:"theme_device",arguments:{name:"none",expected:$rev}}},
                     ("colors","theme") as $k | {id:("theme:device:"+$k),text:(if $k=="theme" then "theme'"'"'s own" else $k end | tr),
@@ -199,27 +199,18 @@ appearance_device() (
         *) return 1 ;;
     esac
 )
-appearance_device_preview() (
+appearance_device_preview() (   # the sign-in alone: lock and idle wear each person's own theme
     _which=${1%%/*}; _choice=${1#*/}
-    case $_which in sign-in|idle|lock) ;; *) return 1 ;; esac
+    [ "$_which" = sign-in ] || return 1
     device_stage "$_choice" || return 1
     _out=$TMP/device-$_choice-$_which.png
     _size=$(screens_json 2>/dev/null | jq -r 'first(.[] | select(.focused and .active) | "\(.rect.width)x\(.rect.height)") // empty' 2>/dev/null) || _size=''
     _size=${_size:-1366x900}
     _clock=$(clock_rows); _date=$(lang_date '%A %e %B' | tr -s ' ')
-    case "$_which:$DISPLAY_SAVER" in
-        idle:spark|idle:starfield|idle:drift)
-            _cw=9; _ch=20
-            if [ "${_size%x*}" -ge 900 ] && [ "${_size#*x}" -ge 500 ]; then _cw=18; _ch=40; fi
-            _grid="$((${_size%x*} / _cw))x$((${_size#*x} / _ch))"
-            _still=$(python3 -I "$REPO/lib/saver.py" "$DISPLAY_SAVER" --json --frames 5 --size "$_grid" --date "$_date" 2>/dev/null | jq -ce '.frames[-1]') || _still=''
-            [ -z "$_still" ] || _clock=$_still ;;
-    esac
     # the sign-in is drawn before anyone is known: in the system's language, as the screen speaks it (device_lang)
-    [ "$_which" != sign-in ] || { unset SPARK_UI_LANG SPARK_LANG LC_ALL LC_MESSAGES LANGUAGE LANG; device_lang "$LANG_DIR" "$ROOT"; }
+    unset SPARK_UI_LANG SPARK_LANG LC_ALL LC_MESSAGES LANGUAGE LANG; device_lang "$LANG_DIR" "$ROOT"
     "${SPARK_SHELL_DIALOG:-$DIALOG_BIN}" device-preview "$_which" "$_out" "$_size" "$(bar_font "$(font_spec)")" "$_clock" "$_date" "$DISPLAY_SAVER" || return 1
-    _wt=$_which; [ "$_wt" != lock ] || _wt='lock screen'   # the screen, a noun: lock alone is the verb in a catalog
-    jq -cn --arg title "$(tl "$_wt")" --arg p "$_out" --arg sign "$(tl sign-in)" --arg idle "$(tl idle)" --arg lock "$(tl 'lock screen')" '{title:$title,picture:$p,full:true,facts:[$sign,$idle,$lock]}'
+    jq -cn --arg title "$(tl sign-in)" --arg p "$_out" '{title:$title,picture:$p,full:true,facts:[$title]}'
 )
 # Wallpaper: the wallpaper and whether it moves; then each connected screen that shows something of its own (a
 # portrait screen, a second or a third one), by the name display gives it, with what it shows now and the way to give
@@ -603,7 +594,7 @@ appearance_sections() {   # stdin: the theme section's rows -> the same with the
     _asc=''; _ask=$(theme_kind "${THEME:-none}")
     if [ "$_ask" = look ]; then _asc=$(palette_chip "$THEME" 2>/dev/null) || _asc=''; _asy='not saved'; fi
     _device=$(device_read "$ROOT/$LOGIN_ETC"; printf '%s' "$DEVICE_CHOICE")
-    jq -c --arg deviceLabel "$(tl 'sign-in, lock & idle')" --arg blank "$(tl none)" --arg device "$_device" --arg os "$OS" --arg label "$(theme_title "${THEME:-none}")" --arg yours "$_asy" --arg chip "$_asc" --arg active "${THEME:-none}" '
+    jq -c --arg deviceLabel "$(tl 'sign-in')" --arg blank "$(tl none)" --arg device "$_device" --arg os "$OS" --arg label "$(theme_title "${THEME:-none}")" --arg yours "$_asy" --arg chip "$_asc" --arg active "${THEME:-none}" '
         .rows as $rows
         | ($chip | split(" ") | map(select(test("^#[0-9A-Fa-f]{6}$")))) as $own
         | def section($id;$text;$ids):

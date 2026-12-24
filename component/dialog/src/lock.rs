@@ -332,168 +332,40 @@ impl Ground {
     }
 }
 
-/// A still of the installed animation. The saver itself supplies text and
-/// roles, as on the idle terminal. No user's program or file is opened here.
-fn saver_face(font: &Font, size: (f64, f64), data: &str) -> Option<Vec<Step>> {
-    let (lines, roles): (Vec<String>, Vec<String>) = serde_json::from_str(data).ok()?;
-    let cell = font.cell;
-    let mut steps = Vec::new();
-    let y = (size.1 - lines.len() as f64 * cell.h) * 0.5;
-    for (n, (line, style)) in lines.iter().zip(roles).enumerate() {
-        for (i, (c, k)) in line.chars().zip(style.chars()).enumerate() {
-            if c.is_whitespace() || c.is_control() {
-                continue;
-            }
-            let key = match k {
-                'a' => "HEX_ACCENT",
-                'm' => "PANEL_MUTED",
-                _ => "HEX_FG",
-            };
-            steps.push(Step::Text {
-                x: i as f64 * cell.w,
-                y: y + n as f64 * cell.h,
-                text: c.to_string(),
-                size: crate::draw::Size::Main,
-                color: device_color(key, [230; 3]),
-                bold: k == 'b',
-            });
-        }
-    }
-    Some(steps)
-}
-
-/// Idle's actual block clock and date arrive from clock_rows. Only Art has a
-/// plate. This function has no access to the session, input or credentials.
-/// `y` is the clock's first row: the text clock's row h-7, its date on h-1.
-fn idle_face(cell: Cell, y: f64, clock: &str, date: &str, art: bool) -> Vec<Step> {
-    let mut steps = Vec::new();
-    for (n, line) in clock.lines().take(5).enumerate().chain(std::iter::once((6, date))) {
-        let top = y + n as f64 * cell.h;
-        if art {
-            steps.push(Step::Fill {
-                x: cell.w,
-                y: top,
-                w: (line.chars().count() + 2) as f64 * cell.w,
-                h: cell.h,
-                color: device_color("HEX_BG", [32, 36, 43]),
-            });
-        }
-        steps.push(Step::Text {
-            x: 2. * cell.w,
-            y: top,
-            text: line.into(),
-            size: crate::draw::Size::Main,
-            color: device_color(if n == 6 { "HEX_FG" } else { "HEX_ACCENT" }, [230; 3]),
-            bold: false,
-        });
-    }
-    steps
-}
-
-/// The idle terminal's cell in device pixels: its window over its columns and
-/// rows. None where the text clock would not fit (38 columns, 9 rows).
-fn term_cell(cols: u16, rows: u16, w: u16, h: u16) -> Option<Cell> {
-    (cols >= 38 && rows >= 9).then(|| Cell {
-        w: f64::from(w) / f64::from(cols),
-        h: f64::from(h) / f64::from(rows),
-    })
-}
-
-/// The face at the idle terminal's own size (twice the desktop font): the
-/// scale whose cell is the terminal's, and the font measured for it.
-fn idle_font(lib: &Lib, spec: &str, term: Cell) -> Option<(Font, f64)> {
-    let base = Font::new(lib, spec, 1.0)?;
-    let k = term.h / base.cell.h;
-    base.free(lib);
-    Some((Font::new(lib, spec, k)?, k))
-}
-
-/// Paint a single frame. The login and lock models never connect to greetd,
-/// start a worker, open a window or take input.
+/// Paint the sign-in's single frame. The login model never connects to greetd,
+/// starts a worker, opens a window or takes input. Lock and idle are each
+/// person's own and have no frame here.
 pub fn device_frame(args: &[String]) -> Option<()> {
-    let [surface, output, size, spec, digits, date, saver] = args else {
+    let [surface, output, size, spec, _digits, _date, _saver] = args else {
         return None;
     };
-    let tty = output == "-" && surface == "idle";
-    let mut term = None;
-    let (w, h) = if tty {
-        let size = ratatui::crossterm::terminal::window_size().ok()?;
-        term = Some((term_cell(size.columns, size.rows, size.width, size.height)?, f64::from(size.rows)));
-        (u32::from(size.width), u32::from(size.height).saturating_sub(6))
-    } else {
-        let (w, h) = size.split_once('x')?;
-        (w.parse().ok()?, h.parse().ok()?)
-    };
+    if surface != "sign-in" {
+        return None;
+    }
+    let (w, h) = size.split_once('x')?;
+    let (w, h): (u32, u32) = (w.parse().ok()?, h.parse().ok()?);
     if !(160..=8192).contains(&w) || !(160..=8192).contains(&h) || w * h > 10_000_000 {
         return None;
     }
     let lib = Lib::open().ok()?;
-    // the terminal's frame draws in its cells at scale k; a picture, in its own
-    let (font, k) = match term {
-        Some((cell, _)) => idle_font(&lib, spec, cell)?,
-        None => (Font::new(&lib, spec, if surface == "idle" && w >= 900 && h >= 500 { 2.0 } else { 1.0 })?, 1.),
-    };
+    let font = Font::new(&lib, spec, 1.0)?;
     let cell = font.cell;
     let pal = Palette::from_env();
     let keyboard = keypad::keyboard_palette(|k| std::env::var(k).ok());
     let clock = crate::machine::clock();
     let (width, height) = (w as f64, h as f64);
-    let ask = Turn::Ask {
+    let mut login = spark_session::login::Login::new(&spark_theme::lang::tr("computer"), "Linux", Some(&spark_theme::lang::tr("example")));
+    login.can_restart = true;
+    login.can_shutdown = true;
+    login.open();
+    login.turn(Turn::Ask {
         prompt: "password".into(),
         shown: false,
-    };
-    let steps = match surface.as_str() {
-        "sign-in" => {
-            let mut login = spark_session::login::Login::new(&spark_theme::lang::tr("computer"), "Linux", Some(&spark_theme::lang::tr("example")));
-            login.can_restart = true;
-            login.can_shutdown = true;
-            login.open();
-            login.turn(ask);
-            let c = card::login(&login, &clock, card::width(width / cell.w));
-            Layout::new(width, height, cell, &c, login.keypad, &login.keys).draw(&c, &pal, &keyboard, font.small_cell)
-        }
-        "lock" => {
-            let mut lock = Lock::new(&spark_theme::lang::tr("example"), &spark_theme::lang::tr("computer"), "Linux");
-            lock.key(Key::Esc);
-            lock.turn(ask);
-            face(&lock, &pal, &keyboard, &clock, (width, height), cell, font.small_cell).0
-        }
-        "idle" if digits.starts_with('[') => saver_face(&font, (width, height), digits)?,
-        "idle" => match term {
-            Some((t, rows)) => {
-                let c = Cell { w: t.w / k, h: t.h / k };
-                idle_face(c, (rows - 8.) * c.h, digits, date, saver == "art")
-            }
-            None => idle_face(cell, height - 8. * cell.h, digits, date, saver == "art"),
-        },
-        _ => return None,
-    };
-    if !tty {
-        let steps = Ground::default().frame((w, h), surface != "idle" || saver == "art", steps);
-        return paint::png(&lib, &font, w as i32, h as i32, &steps, output).then_some(());
-    }
-    // the ground in device pixels, the clock over it in the terminal's cells
-    let ground = Ground::default().frame((w, h), saver == "art", Vec::new());
-    let mut data = vec![0; (w * h * 4) as usize];
-    for (steps, scale) in [(&ground, 1.), (&steps, k)] {
-        let px = Pixels {
-            data: &mut data,
-            w: w as i32,
-            h: h as i32,
-            stride: w as i32 * 4,
-            scale,
-        };
-        if !paint::paint(&lib, &font, px, steps) {
-            return None;
-        }
-    }
-    for pixel in data.as_chunks_mut::<4>().0 {
-        pixel.swap(0, 2);
-    }
-    let image = Image::from_rgba(w, h, &data)?;
-    let (encoded, ..) = crate::sixel::show_with(&image, w, h, &crate::sixel::Viewport::FIT, 64)?;
-    print!("\x1b[H{encoded}");
-    Some(())
+    });
+    let c = card::login(&login, &clock, card::width(width / cell.w));
+    let steps = Layout::new(width, height, cell, &c, login.keypad, &login.keys).draw(&c, &pal, &keyboard, font.small_cell);
+    let steps = Ground::default().frame((w, h), true, steps);
+    paint::png(&lib, &font, w as i32, h as i32, &steps, output).then_some(())
 }
 
 /// A helper run with what it reads on stdin, given `wait` to end: its stdout's first line and whether it ended with
@@ -1366,39 +1238,6 @@ mod tests {
             assert_eq!(l.take_answer().expose(), b"a");
             assert_eq!(activate(&mut l, key(letter), true), None);
             assert!(l.answer.is_empty());
-        }
-    }
-
-    /// The managed idle clock is the text clock's size and place: in a 1920 by 1080 terminal of 120 by 40 cells,
-    /// five rows from row 33 (h-7) at column 3, the date on row 39 (h-1), each glyph a terminal cell tall.
-    #[test]
-    fn the_idle_clock_keeps_the_terminals_cells() {
-        let term = term_cell(120, 40, 1920, 1080).expect("a cell");
-        assert_eq!((term.w, term.h), (16., 27.));
-        assert!(term_cell(37, 40, 1920, 1080).is_none() && term_cell(120, 8, 1920, 1080).is_none());
-        for k in [1., 1.5, 2.] {
-            let c = Cell { w: term.w / k, h: term.h / k };
-            let rows = |art| {
-                idle_face(c, (40. - 8.) * c.h, "1\n2\n3\n4\n5", "monday", art)
-                    .into_iter()
-                    .map(|s| match s {
-                        Step::Text { x, y, .. } => ('t', (x * k).round(), (y * k).round()),
-                        Step::Fill { x, y, h, .. } => ('f', (x * k).round(), ((y + h) * k).round()),
-                        _ => ('?', 0., 0.),
-                    })
-                    .collect::<Vec<_>>()
-            };
-            let text: Vec<_> = [32., 33., 34., 35., 36., 38.].iter().map(|r| ('t', 32., r * 27.)).collect();
-            assert_eq!(rows(false), text, "scale {k}");
-            let plated = rows(true);
-            assert_eq!(plated.iter().filter(|s| s.0 == 't').cloned().collect::<Vec<_>>(), text);
-            assert!(plated.iter().filter(|s| s.0 == 'f').all(|s| s.1 == 16.), "the plate from column 2");
-        }
-        // with the libraries here, the face drawn at that scale is a terminal cell tall
-        let Ok(lib) = Lib::open() else { return };
-        if let Some((font, k)) = idle_font(&lib, "monospace 12", term) {
-            assert!((font.cell.h * k - term.h).abs() <= 1., "{} at {k}", font.cell.h);
-            font.free(&lib);
         }
     }
 

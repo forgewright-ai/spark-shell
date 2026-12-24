@@ -1,5 +1,14 @@
 # Changelog
 
+## vnext
+
+- The machine's setting is the sign-in screen alone: none, colors (the
+  approved palettes) or theme's own (the theme you wear, in one step).
+  Only an administrator can change it.
+- Lock and idle wear each person's own theme: its picture where it has
+  one, else its colors. Changing your theme changes them at once.
+- Sign-in refuses a theme whose text would not read on its background.
+
 ## v0.235.2
 
 - The idle clock is back to its full size where the login screen is
@@ -14,9 +23,6 @@
 - Thunderbird's account setup, add-ons and import pages follow the theme.
   Before, account setup showed a white page with dark fields and buttons.
 - Thunderbird's new-account dialog (the account hub) follows the theme.
-- Theme's own on sign-in, lock and idle applies the theme you wear to
-  everyone in one step, with no list. Only an administrator can change it.
-- Sign-in refuses a theme whose text would not read on its background.
 
 ## v0.235.1
 

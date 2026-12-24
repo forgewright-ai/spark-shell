@@ -1,4 +1,4 @@
-# A single read for login, lock and idle. The state is never shell input.
+# The sign-in screen's look, read once. The state is never shell input.
 device_read() {
     DEVICE_CHOICE=none DEVICE_ART=''
     # A syntactically valid but damaged palette could make a card unreadable.

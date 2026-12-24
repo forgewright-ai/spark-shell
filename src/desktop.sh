@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # on_console -> 0 on /dev/tty1 and up (not XDG_VTNR: Void has no logind)
 # sets: IDLE_ALPHA IDLE_APP IDLE_FROM IDLE_HUSH IDLE_STILL INPUT_KEYS LOCK_SIDE_MOST LOCK_WAIT POINTER_SPEEDS
-# reads: BAR_PROC BAR_SYS BAR_WS_ORDER CONFIG_UNSET CONSOLE_COLORS DIALOG_BIN KB_RE LAYOUT_PENDING LAYOUT_SEEN LOGIN_ETC OS PANEL_SEP PANEL_TICK REPO ROOT SAVER_NAMES SAVER_OWN SCREENS_CONF STATE_DIR TAB TERM_NAME TMP US VAULT_PY WALL_CACHE WM_NAME
+# reads: BAR_PROC BAR_SYS BAR_WS_ORDER CONFIG_UNSET CONSOLE_COLORS KB_RE LAYOUT_PENDING LAYOUT_SEEN OS PANEL_SEP PANEL_TICK REPO SAVER_NAMES SAVER_OWN SCREENS_CONF STATE_DIR TAB TERM_NAME TMP US VAULT_PY WALL_CACHE WM_NAME
 on_console() { case $(tty 2>/dev/null) in /dev/tty[1-9]*) return 0 ;; *) return 1 ;; esac; }
 # runtime_dir -- XDG_RUNTIME_DIR when unset (Void has no logind)
 runtime_dir() {
@@ -131,7 +131,6 @@ layout_idle() {   # layout_idle [off|--clock|--side]
     wm_bars_mode invisible >/dev/null 2>&1 || :
     idle_rest_begin
     _ia=$IDLE_ALPHA; [ "$DISPLAY_SAVER" != art ] || _ia=0   # the art: each screen's own still, nothing over it but the clock
-    if [ -f "$ROOT/$LOGIN_ETC/device" ]; then device_read "$ROOT/$LOGIN_ETC"; _ia=1; fi
     _fs=$(font_spec); _foot=$(term_window_cmd "$IDLE_APP" "${_fs%%:*}" "$((_sz * 2))" "$_ia" "$HEX_BG" "$REPO/spark-shell desktop idle")
     # the main screen last: the focus ends on the clock
     _main=$(idle_main)
@@ -225,51 +224,33 @@ saver_problem() {   # saver_problem NAME -> why not, or nothing
     saver_can || echo "$(tl 'saver %s needs python3, which cannot run it here' "$1")"
 }
 idle_plate() {   # the clock's colors over the art: the palette's own, on a plate of its background, whatever the terminal's slots
-    if [ -f "$ROOT/$LOGIN_ETC/device" ]; then device_read "$ROOT/$LOGIN_ETC"; else theme_load 2>/dev/null || :; fi
+    theme_load 2>/dev/null || :
     _pl=$(hex_rgb "#${HEX_BG:-242424}" | awk '{ printf "48;2;%d;%d;%d", $1, $2, $3 }'); _pa=$(hex_rgb "#${HEX_ACCENT:-24acd4}" | awk '{ printf "38;2;%d;%d;%d", $1, $2, $3 }'); _pd=$(hex_rgb "#${HEX_FG:-ffffff}" | awk '{ printf "38;2;%d;%d;%d", $1, $2, $3 }')
-}
-idle_colors() {   # the idle terminal alone, including animated savers and the text fallback
-    [ -f "$ROOT/$LOGIN_ETC/device" ] && [ -t 1 ] || return 0
-    device_read "$ROOT/$LOGIN_ETC"
-    printf '\033]10;#%s\007\033]11;#%s\007\033]4;16;#%s;20;#%s\007' "$HEX_FG" "$HEX_BG" "$HEX_ACCENT" "$PANEL_MUTED"
-}
-idle_device_frame() {
-    [ -f "$ROOT/$LOGIN_ETC/device" ] || return 1
-    device_read "$ROOT/$LOGIN_ETC"
-    [ "${DISPLAY_SAVER:-clock}" = art ] && [ -n "$DEVICE_ART" ] || return 1   # only the device's artwork needs a picture; the terminal draws the clock at its own size
-    _digits=''; _date=''
-    if [ "$1" = clock ]; then _digits=$(clock_rows); _date=$(lang_date '%A %e %B' | tr -s ' '); fi
-    "$DIALOG_BIN" device-preview idle - tty "$(bar_font "$(font_spec)")" "$_digits" "$_date" "$DISPLAY_SAVER" 2>/dev/null
 }
 idle_clock() {   # the time and the date, each minute; USR1 (idle_relook): a theme applied, the next frame wears it
     _irl=''; trap '_irl=1' USR1   # first: a saver running meanwhile is no reason for the window to close
-    idle_colors
     case " $SAVER_OWN " in *" ${DISPLAY_SAVER:-clock} "*) ;; *) if saver_can; then python3 -I "$REPO/lib/saver.py" "$DISPLAY_SAVER" && return 0; fi ;; esac   # a failure falls through to the clock
-    [ -f "$ROOT/$LOGIN_ETC/device" ] || [ "${DISPLAY_SAVER:-clock}" != art ] || [ "$(art_of "${THEME:-none}" | jq -r .clock 2>/dev/null)" != false ] || { idle_side; return 0; }   # a family that rests without a clock
+    [ "${DISPLAY_SAVER:-clock}" != art ] || [ "$(art_of "${THEME:-none}" | jq -r .clock 2>/dev/null)" != false ] || { idle_side; return 0; }   # a family that rests without a clock
     _pl=''; [ "${DISPLAY_SAVER:-clock}" != art ] || idle_plate
     printf '\033[?25l'; trap 'idle_clock_end; idle_back; exit 0' INT TERM HUP
     _a='38;5;16'; _m='38;5;20'   # foot.ini's slots 16 and 20: accent and muted
     _ist=''   # a byte at a time, every mouse move reported
     if [ -t 0 ]; then _ist=$(stty -g 2>/dev/null) && stty -icanon -echo min 0 time 10 2>/dev/null && printf '\033[?1003h' || _ist=''; fi
     while :; do
-        if [ -n "$_irl" ]; then _irl=''; idle_colors; [ -z "$_pl" ] || idle_plate; fi   # the slots' colors the theme repainted itself
+        if [ -n "$_irl" ]; then _irl=''; [ -z "$_pl" ] || idle_plate; fi   # the slots' colors the theme repainted itself
         bat_look || :   # the battery's warning and its last level come with the idle screen up too, the bar hidden or not
-        # The image covers its predecessor. Clear only for a text fallback,
-        # after the renderer has declined, never while it is painting.
-        if ! idle_device_frame clock; then
-            # shellcheck disable=SC2046   # two numbers, split on purpose
-            set -- $(stty size 2>/dev/null || echo 24 80)
-            _h=${1:-24}; _d=$(lang_date '%A %e %B' | tr -s ' ')
-            printf '\033[2J'
-            if [ "$_h" -ge 9 ] && [ "${2:-80}" -ge 38 ] && [ -n "$_pl" ]; then   # over the art: each line on its plate, a cell of it either side
-                clock_rows | { _y=$((_h - 7)); while IFS= read -r _l; do printf '\033[%s;2H\033[%s;%sm %s ' "$_y" "$_pl" "$_pa" "$_l"; _y=$((_y + 1)); done; }
-                printf '\033[0m\033[%s;2H\033[%s;%sm %s \033[0m' $((_h - 1)) "$_pl" "$_pd" "$_d"
-            elif [ "$_h" -ge 9 ] && [ "${2:-80}" -ge 38 ]; then
-                clock_rows | { _y=$((_h - 7)); while IFS= read -r _l; do printf '\033[%s;3H\033[%sm%s' "$_y" "$_a" "$_l"; _y=$((_y + 1)); done; }
-                printf '\033[0m\033[%s;3H\033[%sm%s\033[0m' $((_h - 1)) "$_m" "$_d"
-            else
-                printf '\033[%s;3H\033[%sm%s\033[%s;3H\033[%sm%s\033[0m' $((_h - 2)) "$_a" "$(clock_text)" $((_h - 1)) "$_m" "$_d"
-            fi
+        # shellcheck disable=SC2046   # two numbers, split on purpose
+        set -- $(stty size 2>/dev/null || echo 24 80)
+        _h=${1:-24}; _d=$(lang_date '%A %e %B' | tr -s ' ')
+        printf '\033[2J'
+        if [ "$_h" -ge 9 ] && [ "${2:-80}" -ge 38 ] && [ -n "$_pl" ]; then   # over the art: each line on its plate, a cell of it either side
+            clock_rows | { _y=$((_h - 7)); while IFS= read -r _l; do printf '\033[%s;2H\033[%s;%sm %s ' "$_y" "$_pl" "$_pa" "$_l"; _y=$((_y + 1)); done; }
+            printf '\033[0m\033[%s;2H\033[%s;%sm %s \033[0m' $((_h - 1)) "$_pl" "$_pd" "$_d"
+        elif [ "$_h" -ge 9 ] && [ "${2:-80}" -ge 38 ]; then
+            clock_rows | { _y=$((_h - 7)); while IFS= read -r _l; do printf '\033[%s;3H\033[%sm%s' "$_y" "$_a" "$_l"; _y=$((_y + 1)); done; }
+            printf '\033[0m\033[%s;3H\033[%sm%s\033[0m' $((_h - 1)) "$_m" "$_d"
+        else
+            printf '\033[%s;3H\033[%sm%s\033[%s;3H\033[%sm%s\033[0m' $((_h - 2)) "$_a" "$(clock_text)" $((_h - 1)) "$_m" "$_d"
         fi
         _s=$(date +%S); _s=${_s#0}
         if [ -n "$_ist" ]; then ! idle_wait $((60 - ${_s:-0})) || break
@@ -282,13 +263,11 @@ idle_clock() {   # the time and the date, each minute; USR1 (idle_relook): a the
     idle_clock_end
 }
 idle_side() {   # the saver without its clock, or nothing
-    idle_colors
     case ${DISPLAY_SAVER:-clock} in
         clock|art|drift) ;;   # nothing to draw without the clock
         *) if saver_can; then python3 -I "$REPO/lib/saver.py" "$DISPLAY_SAVER" --no-clock && return 0; fi ;;
     esac
     printf '\033[?25l\033[2J'; trap 'idle_clock_end; idle_back; exit 0' INT TERM HUP
-    idle_device_frame side || :
     _ist=''
     if [ -t 0 ]; then _ist=$(stty -g 2>/dev/null) && stty -icanon -echo min 0 time 10 2>/dev/null && printf '\033[?1003h' || _ist=''; fi
     while :; do
@@ -798,18 +777,13 @@ layout_lock() {
     wm_lock_here || refuse "$(wm_missing lock)"
     ! lock_awaited || return 0
     : "${HEX_BG:=242424}" "${HEX_FG:=ffffff}" "${HEX_ACCENT:=24acd4}" "${HEX_MUTED:=616161}" "${HEX_ANSI_1:=f62b5a}" "${HEX_ANSI_3:=e3c401}"   # foot's own, when no palette loaded
-    _machine=''
-    if [ -f "$ROOT/$LOGIN_ETC/device" ]; then
-        device_read "$ROOT/$LOGIN_ETC"; _machine=1; _lg=$HEX_BG
-    elif wall_there || [ "$WALLPAPER" = default ]; then _lg=$(wall_ground | tr -d '#')
+    if wall_there || [ "$WALLPAPER" = default ]; then _lg=$(wall_ground | tr -d '#')
     elif wall_color; then _lg=$(wall_hex "$WALLPAPER" | tr -d '#')
     else _lg=$HEX_BG; fi
     if wm_lock_native; then
         # the vault's helper: a finger or a key opens no keyring, and the card then asks for its password
         set -- --font "$(bar_font "$(font_spec)")" --ground "$_lg" --vault "$VAULT_PY"
-        if [ -n "$_machine" ]; then
-            [ -z "$DEVICE_ART" ] || set -- "$@" --picture "$DEVICE_ART"
-        elif wall_there; then
+        if wall_there; then
             _lw=''
             while IFS="$TAB" read -r _ln _lf _ls; do
                 [ -n "$_ln" ] || continue
@@ -831,10 +805,7 @@ EOF
         set --
     fi
     _timed=''
-    if [ -n "$_machine" ]; then
-        set -- --config /dev/null --color "$_lg"
-        if [ -n "$DEVICE_ART" ]; then set -- "$@" --image "$DEVICE_ART" --scaling fill; _timed=1; fi
-    elif wall_there; then set -- --image "$(wall_path)" --scaling fill
+    if wall_there; then set -- --image "$(wall_path)" --scaling fill
         # each screen its own still where one is made, as the desktop shows it: a panel, a portrait, a scene's view, the art fitted; never a loop
         while IFS="$TAB" read -r _ln _li _la _lt _ls _lr _lx _lm; do
             [ -n "$_ln" ] && [ "$_lr" != landscape ] || continue

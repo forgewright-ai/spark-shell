@@ -13101,9 +13101,6 @@ msgstr "barra do teclado ESTADO"
 msgid "Show or hide the band for dragging the floating keyboard."
 msgstr "Mostre ou oculte a barra para arrastar o teclado flutuante."
 
-msgid "sign-in, lock & idle"
-msgstr "login, tela de bloqueio e inatividade"
-
 msgid "theme's own"
 msgstr "arte do tema"
 
@@ -13131,19 +13128,19 @@ msgstr "vale para todos. os temas da área de trabalho não mudam."
 msgid "run spark-shell on login before changing system appearance"
 msgstr "execute spark-shell on login antes de alterar a aparência do sistema"
 
-msgid "only an administrator can change sign-in, lock & idle"
-msgstr "só um administrador pode alterar login, tela de bloqueio e inatividade"
+msgid "only an administrator can change sign-in"
+msgstr "só um administrador pode alterar o login"
 msgid "could not save system appearance."
 msgstr "não foi possível salvar a aparência do sistema."
 
 msgid "the theme's text is too close to its background for sign-in"
 msgstr "o texto do tema está perto demais do fundo para o login"
 
-msgid "choose sign-in, lock & idle in theme"
-msgstr "escolha login, tela de bloqueio e inatividade em configurações > aparência > tema"
+msgid "choose sign-in in theme"
+msgstr "escolha o login em configurações > aparência > tema"
 
-msgid "sign-in, lock & idle for everyone on this device"
-msgstr "login, tela de bloqueio e inatividade para todos neste dispositivo"
+msgid "sign-in for everyone on this device"
+msgstr "login para todos neste dispositivo"
 
 msgid "apply system appearance"
 msgstr "aplicar a aparência do sistema"

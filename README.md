@@ -479,16 +479,19 @@ Worlds), followed by your own. Moving through the list only highlights a
 work. Press F3 to preview it and Esc to return to the same position.
 Enter opens details. **Apply theme** changes your desktop only.
 
-**Sign-in, lock & idle** sets one appearance for everyone on a managed
-machine. **None** uses the built-in ground. **Colors** uses a palette on
-a solid ground, from the 16 reviewed palettes in Chromatic Nocturnes and
-Light & Color Studies. **Theme's own** puts the theme you wear on sign-in,
-lock and the Art saver, in one step: its picture, up to 3840 by 2160,
-or its colors when it has none. It stays until an administrator picks
-the row again. Select a row, preview with F3 if
-wanted, then choose **apply**. The terminal runs sudo once. Esc before
-Apply makes no change. Your own desktop theme and idle settings stay
-independent. This does not change passwords, idle delays or locking.
+**Sign-in** sets the sign-in screen's look for everyone on a managed
+machine. **None** uses the built-in ground. **Colors** uses one of the
+approved palettes on a solid ground, picked with the same colors list
+as your theme. **Theme's own** puts the theme you wear on sign-in in
+one step: its picture, up to 3840 by 2160, or its colors when it has
+none. It stays until an administrator picks the row again. Only an
+administrator can change it. Select a row, preview with F3 if wanted,
+then choose **apply**. The terminal runs sudo once. Esc before Apply
+makes no change.
+
+Lock and idle are each person's own: they wear your theme, its picture
+where it has one, else a plain ground in its colors. Changing your theme
+changes them at once and never the sign-in.
 
 Upgrade managed sign-in with `spark-shell on login` at a terminal. An
 existing valid machine snapshot stays in use. Older installations copied
