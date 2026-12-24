@@ -19,6 +19,7 @@ A file or a pref the person changed is theirs and stays. The apps themselves are
 no profile is left in it.
 """
 import argparse
+import errno
 from contextlib import contextmanager, suppress
 import fcntl
 import hashlib
@@ -303,8 +304,14 @@ def main(argv=None):
                 if str(refused) == "open" or not folders:
                     print(f"{'open' if folders else 'kept'}\t{where}")
                     left.setdefault(app, {"why": "", "profiles": {}})["profiles"][where] = kept
-            except (OSError, ValueError, KeyError, AttributeError, TypeError):
+            except (FileNotFoundError, NotADirectoryError, ValueError, KeyError, AttributeError, TypeError):
                 pass   # gone, or not a profile any more: nothing of it to take back
+            except OSError as failed:
+                if failed.errno == errno.ELOOP:
+                    continue   # a link where the profile was: not the profile that was written
+                # a full disk, a folder that cannot be written: the colors are still there, so the record keeps it
+                print(f"failed\t{where}")
+                left.setdefault(app, {"why": "", "profiles": {}})["profiles"][where] = kept
     with folder(given.state, []) as fd:
         if left:
             write_at(fd, RECORD, json.dumps(left, indent=1, sort_keys=True) + "\n")

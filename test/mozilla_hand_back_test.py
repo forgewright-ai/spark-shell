@@ -9,6 +9,7 @@ v0.235.2 themselves, and the file is checked against it.
     python3 -I test/mozilla_hand_back_test.py --lay KEY HOME STATE   a fixture's state laid out, for the suite
 """
 import argparse
+import errno
 import importlib.util
 import io
 import json
@@ -22,6 +23,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
+from unittest import mock
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "lib"))
@@ -285,6 +287,36 @@ class HandBack(unittest.TestCase):
         self.assertTrue((elsewhere / "chrome/userChrome.css").exists())
         self.assertEqual((elsewhere / "prefs.js").read_text(), kept)
         self.assertFalse((state / back.RECORD).exists())
+
+    def test_a_profile_that_cannot_be_written_is_kept_for_later(self):
+        # a read-only profile folder, and a disk with no room: the colors stay, so the record keeps the profile and says so
+        def readonly(path, *args, **kwargs):
+            raise OSError(errno.EROFS, os.strerror(errno.EROFS), path)
+        real_write = back.write_at
+        def full(fd, name, text):
+            if name == "prefs.js":
+                raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC), name)
+            return real_write(fd, name, text)
+        for case in ("read-only", "full"):
+            with self.subTest(case=case):
+                at = self.at / case
+                at.mkdir()
+                home, root, state = lay(self.state("dark:own"), at)
+                before = snapshot(home, state)["files"]
+                if case == "read-only":
+                    with mock.patch.object(back.os, "unlink", readonly), mock.patch.object(back.os, "rmdir", readonly):
+                        said = self.run_back(home, root, state)
+                    self.assertEqual(snapshot(home, state)["files"], before, "nothing of the profile changed")
+                else:
+                    with mock.patch.object(back, "write_at", full):
+                        said = self.run_back(home, root, state)
+                self.assertEqual(said.count("failed\t"), 2, said)
+                left = json.loads((state / back.RECORD).read_text())
+                self.assertEqual(sorted(left), list(APPS))
+                self.assertEqual(stat.S_IMODE((state / back.RECORD).stat().st_mode), 0o600)
+                said = self.run_back(home, root, state)   # room again: the next run takes it back
+                self.assertEqual(said.count("back\t"), 2, said)
+                self.assertFalse((state / back.RECORD).exists())
 
     def test_a_record_names_nothing_outside_the_apps_folders(self):
         home, root, state = lay(self.state("dark:own"), self.at)

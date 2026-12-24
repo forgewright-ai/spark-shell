@@ -179,6 +179,7 @@ mozilla_hand_back() {
         case $_mzw in
             back) row ok restore "$_mzp -- $(tl 'the colors spark-shell wrote are gone')" ;;
             open) row ok restore "$_mzp -- $(tl 'open now: taken back once it is closed')" ;;
+            failed) row todo restore "$_mzp -- $(tl 'could not be written now: tried again at the next on, update or login')" ;;
         esac
     done < "$TMP/mozilla.back"
 }

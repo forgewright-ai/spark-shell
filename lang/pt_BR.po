@@ -13156,3 +13156,6 @@ msgstr "use um tema primeiro"
 
 msgid "its colors cannot be read here"
 msgstr "aqui não dá para ler as cores dele"
+
+msgid "could not be written now: tried again at the next on, update or login"
+msgstr "não foi possível gravar agora: tenta de novo no próximo on, update ou login"
