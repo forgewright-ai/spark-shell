@@ -1075,10 +1075,6 @@
       "step": {
         "values": [
           {
-            "shown": "the theme's",
-            "sent": "theme"
-          },
-          {
             "shown": "off",
             "sent": "0"
           },
@@ -1107,7 +1103,7 @@
             "sent": "50"
           }
         ],
-        "at": 0,
+        "at": 1,
         "set": {
           "name": "theme_transparency",
           "arguments": {}

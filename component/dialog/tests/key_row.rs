@@ -531,8 +531,9 @@ fn lit_sheet(json: &str, text: &str) -> spark_dialog::app::App {
     a
 }
 
-/// What the theme gives is a value of its own (the designer, 2026-12-24): on a look the first sample, in the theme's
-/// own glyphs or face, captioned "the theme's"; on the transparency the gauge's first stop, "the theme's" its value text.
+/// What the theme gives is a value of its own on a look (the designer, 2026-12-24): the first sample, in the theme's
+/// own glyphs or face, captioned "the theme's". The transparency is a plain scale of amounts: its gauge stands at the
+/// theme's own amount, and the way back to the theme is the row's action, as the text size has it.
 #[test]
 fn the_theme_value_is_the_first_sample_or_stop() {
     // the font as the provider sends it, the theme's face first, each face measured as the window measures it
@@ -568,7 +569,13 @@ fn the_theme_value_is_the_first_sample_or_stop() {
     let mut a = lit_sheet(include_str!("sheet/amount.json"), "transparency");
     let s = frame(&mut a, 600.0, 834.0);
     picture(&a, 600.0, 834.0, "theme-value-transparency");
-    assert!(words(&s).iter().any(|w| w.0 == "the theme's" && w.1 > 248.0), "the value text beside the gauge");
+    let ws = words(&s);
+    let row = ws.iter().find(|w| w.0 == "transparency").expect("the row").2;
+    let on_row: Vec<_> = ws.iter().filter(|w| (w.2 - row).abs() < 8.0).map(|w| w.0.as_str()).collect();
+    assert!(
+        !on_row.contains(&"the theme's") && on_row.contains(&"5%"),
+        "a plain scale at the theme's 5%: {on_row:?}"
+    );
 }
 
 /// The value in use in full screen's column stands clear of its check, as a list's names do (the bar's picture drew

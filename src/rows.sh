@@ -700,9 +700,9 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 | (if $s == "theme" and .id == "theme:row:text-size" then
                      ((($size | tonumber? // 12) | if . < 6 then 6 elif . > 40 then 40 else . end) - 6) as $at
                      | .step = {values: [range(6; 41) | tostring | {shown: ., sent: .}], at: $at, set: {name: "theme_text", arguments: {}}, key: "size", words: ["smaller", "bigger"], kind: "look", look: "size"} | .row_kind = "choice"
-                   elif $s == "theme" and .id == "theme:row:transparency" then   # what the theme gives first, the first stop of the gauge, then the amounts
-                     (([0, 10, 20, 30, 40, 50] + [$trn]) | unique) as $v | (($own | split(" ") | index("ALPHA")) != null) as $mine
-                     | .step = {values: ([{shown: ("the theme\u0027s" | tr), sent: "theme"}] + [$v[] | {shown: (if . == 0 then "off" else "\(.)%" end), sent: tostring}]), at: (if $mine then ($v | index($trn)) + 1 else 0 end), set: {name: "theme_transparency", arguments: {}}, key: "amount", words: ["less", "more"], kind: "amount"} | .row_kind = "amount"
+                   elif $s == "theme" and .id == "theme:row:transparency" then   # a plain scale of amounts, the one in use among them; the way back to the theme is its action
+                     (([0, 10, 20, 30, 40, 50] + [$trn]) | unique) as $v
+                     | .step = {values: [$v[] | {shown: (if . == 0 then "off" else "\(.)%" end), sent: tostring}], at: ($v | index($trn)), set: {name: "theme_transparency", arguments: {}}, key: "amount", words: ["less", "more"], kind: "amount"} | .row_kind = "amount"
                    elif $s == "theme" and .id == "theme:row:clock" then .switch = {on: $clock, turn_on: {name: "theme_clock", arguments: {to: "on"}}, turn_off: {name: "theme_clock", arguments: {to: "off"}}} | .row_kind = "switch"
                    elif $s == "bar" and .id == "bar:row:show" then   # one choice on three pages (#a5-cascade): icons or names, the same two words
                      show_row($barshow; "BAR_SHOW"; "bar_view"; "state")
@@ -841,8 +841,8 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 ({power_lock: $desktopkeys["desktop.desktop-lock"], power_logout: $desktopkeys["desktop.exit"], power_restart: "F11", power_shutdown: "F12"}[.tool.name // ""] // null) as $k
                 | if $k == null then . else .key = $k end
               else . end)
-            | .rows |= map(({"home:row:app-spacing": ["DIALOG_SPACING", "home_spacing", "to"], "theme:row:dialog-motion": ["DIALOG_ANIMATION", "theme_animation", "to"], "theme:row:text-size": ["TEXT_SIZE", "theme_text", "size"]}[.id]) as $o
-                | if $o != null and (($own | split(" ") | index($o[0])) != null) then .more = ((.more // []) + [{name: $o[1], arguments: {($o[2]): "theme"}, said: "the theme\u0027s"}]) else . end)   # a setting made yours: the way back to the theme (#a5-cascade); the show rows, the font, the icon set and the transparency hold it as a value
+            | .rows |= map(({"home:row:app-spacing": ["DIALOG_SPACING", "home_spacing", "to"], "theme:row:dialog-motion": ["DIALOG_ANIMATION", "theme_animation", "to"], "theme:row:text-size": ["TEXT_SIZE", "theme_text", "size"], "theme:row:transparency": ["ALPHA", "theme_transparency", "amount"]}[.id]) as $o
+                | if $o != null and (($own | split(" ") | index($o[0])) != null) then .more = ((.more // []) + [{name: $o[1], arguments: {($o[2]): "theme"}, said: "the theme\u0027s"}]) else . end)   # a setting made yours: the way back to the theme (#a5-cascade); the show rows, the font and the icon set hold it as a value
             | .rows |= map(if $s == "clock" and (.tool.name // "") == "timer_start" then .tool = (.tool + {arguments: {}, ask: ["length"]})   # the timers of the calendar (#a5-timer)
               elif $s == "clock" and (.tool.name // "") == "timer_pause" then . + {more: [{name: "timer_stop", arguments: .tool.arguments, said: "stop"}, {name: "timer_add", arguments: (.tool.arguments + {minutes: "1"}), said: "one minute more"}, {name: "timer_add", arguments: (.tool.arguments + {minutes: "5"}), said: "five minutes more"}]}
               elif $s == "clock" and (.tool.name // "") == "timer_again" then . + {more: [{name: "timer_stop", arguments: .tool.arguments, said: "done"}]}

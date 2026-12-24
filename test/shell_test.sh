@@ -13755,8 +13755,8 @@ jq -e --arg dw "$([ "$(uname -s)" = Darwin ] && echo default || echo fjord)" '(.
     and (.rows[] | select(.id == "theme:solarized-light") | .group == "light") and (.rows[] | select(.id == "theme:dracula") | .sign == "check" and .group == "dark" and .tool.arguments.name == "dracula" and .quiet == true)
     and (.rows[] | select(.id == "theme:row:text-size") | .step.values[.step.at] == {shown: "12", sent: "12"} and (.step.values | length) == 35 and .step.values[0].sent == "6"
         and .step.set == {name: "theme_text", arguments: {}} and .step.key == "size" and .step.words == ["smaller", "bigger"] and .group == "text and bar" and .tool == null)
-    and (.rows[] | select(.id == "theme:row:transparency") | .step.at == 0 and .step.values[0] == {shown: "the theme\u0027s", sent: "theme"} and .step.values[1] == {shown: "off", sent: "0"} and ([.step.values[].sent] | index("5")) != null and .step.values[-1].shown == "50%"
-        and .step.key == "amount" and .group == "screen")
+    and (.rows[] | select(.id == "theme:row:transparency") | .step.values[0] == {shown: "off", sent: "0"} and ([.step.values[].sent] | index("theme")) == null and ([.step.values[].sent] | index("5")) != null and .step.values[-1].shown == "50%"
+        and .step.key == "amount" and .group == "screen" and ([.more[]? | select(.name == "theme_transparency")] | length) == 0)
     and (has("side_by_side") | not) and .look_back == {name: "theme_preview", arguments: {name: "off"}}
     and ([.rows[] | .group] | index("dark") < index("custom") and index("custom") < index("screen"))
     and ([.rows[] | select(.text | test("^(text bigger|text smaller|more transparency|less transparency)"))] | length == 0) and (.short == ["theme:more"])' "$H/trows.json" >/dev/null \
@@ -14126,6 +14126,11 @@ mcp theme "$(call 1 theme_text '{"size":"bigger"}')" "$(call 2 theme_transparenc
 [ "$(ans 1 | jq -r '.result.structuredContent.receipt')" = "text at 13 $SEP new windows and the bar take it; the pointer 24 pixels" ] && [ "$(ans 2 | jq -r '.result.structuredContent.receipt')" = 'transparency at 25%' ] \
     && ok "provide theme: a value's step passes without the rows drawn (#33), a step with its receipt" || bad "theme quick steps" "$(cat "$H/mcp.out" | cut -c1-300)"
 sh "$SH" theme text 12 >/dev/null 2>&1; sh "$SH" theme transparency 15 >/dev/null 2>&1
+# the transparency made yours: a plain scale at its amount, and the way back to the theme its action, as the text size has
+mcp theme "$(rq 1 resources/read '{"uri":"spark-shell://theme/rows"}')"
+ans 1 | jq -r '.result.contents[0].text' | jq -e '.rows[] | select(.id == "theme:row:transparency") | .step.values[.step.at] == {shown: "15%", sent: "15"} and .step.values[0].sent == "0"
+    and ([.step.values[].sent] | index("theme")) == null and (.more | index({name: "theme_transparency", arguments: {amount: "theme"}, said: "the theme\u0027s"})) != null' >/dev/null \
+    && ok "provide theme: the transparency made yours is a plain scale at 15%, the theme's its action as the text size has it, no stop of the gauge" || bad "transparency yours" "$(ans 1 | cut -c1-300)"
 if [ "$(uname -s)" != Darwin ]; then
     jq -e '(.rows[] | select(.id == "theme:wallpaper") | .text == "wallpaper" and .columns == ["dunes"] and .tool == null and .children == "spark-shell://theme/rows/wallpapers")
         and (.rows[] | select(.id == "theme:picture") | .text == "a theme from a picture" and .children == "spark-shell://files/rows" and .pick == {tool: "theme_picture", types: ["jpg", "jpeg", "png", "webp"]})' "$H/trows.json" >/dev/null \
