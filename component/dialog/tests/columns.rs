@@ -167,7 +167,8 @@ fn full_screen_is_the_parents_list_the_page_and_the_next_level() {
         ["top", "bottom", "hidden"],
         "the options at the right"
     );
-    assert!(!words(&wide).iter().any(|w| w.1 > 1480.0 && w.0 == "place"), "no head in the right pane");
+    // rule B 10 (cyan, 2026-12-24): the pane says the control's name over its options, as every row's pane does
+    assert!(words(&wide).iter().any(|w| w.1 > 1480.0 && w.0 == "place"), "its name heads the right pane");
     let tall = at(&mut a, 1200.0, 1920.0);
     let page = &tall.lists[0];
     assert_eq!((page.x, page.w), (0.0, 640.0), "the page first");

@@ -154,22 +154,14 @@ pub(super) fn draw(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) -
         return true;
     }
     if let Some((name, on, opts)) = lit_options(app) {
-        // the lit control's pane: shaded, under a rule in the accent, its name, where it stands, its options
+        // the lit control's pane: shaded, under a rule in the accent, its name, where it stands, its sentence, its
+        // options
         pen.fill(next.from, g.top, g.w - next.from, g.foot - g.top, pen.t.panel);
         pen.fill(next.from, g.top, 1.0, g.foot - g.top, pen.t.accent);
         let page = app.parent_level().and_then(|l| title(app, pen, &l)).map(|t| t.0);
         let at = page.map_or(on.clone(), |p| format!("{p} \u{b7} {on}"));
-        let mut acts = vec![Act::Head(name), Act::Note(at), Act::Gap];
-        acts.extend(opts);
-        let f = Frame {
-            list: next,
-            page: next,
-            acts: Area {
-                left: next.from + m.px(36.0),
-                ..next
-            },
-        };
-        frame::acts(app, pen, &f, acts, &format!("columns\u{1f}options\u{1f}{:?}", app.view));
+        let head = pick_head(app, pen, next, &name, Some(&at));
+        pane(app, pen, next, head, opts, &format!("columns\u{1f}options\u{1f}{:?}", app.view));
         return true;
     }
     pen.fill(next.from, g.top + m.px(8.0), 1.0, g.bottom - g.top - m.px(16.0), pen.t.lit);
@@ -210,14 +202,15 @@ fn wide(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind, level: &crat
         super::panel::draw_at(app, pen, g, at);
         return;
     }
-    if let Some((_, _, opts)) = lit_options(app) {
-        frame::acts(app, pen, &f, opts, &key);
-        return;
-    }
     let next = Area {
         left: f.acts.left - m.px(Shape::PAGE.pad),
         ..f.acts
     };
+    if let Some((name, _, opts)) = lit_options(app) {
+        let head = pick_head(app, pen, next, &name, None);
+        pane(app, pen, next, head, opts, &key);
+        return;
+    }
     next_level(app, pen, next, k, items);
 }
 
@@ -291,9 +284,15 @@ fn next_level(app: &App, pen: &mut Pen, area: Area, k: Kind, items: &[Item]) {
         pen.hit(area.from, area.top, area.to - area.from, area.bottom - area.top, super::Target::Pick(n));
         pen.hits.extend(options);
     }
+    acts_under(app, pen, area, &rows, used, acts, &key);
+}
+
+/// Actions under rows a list drew in `area`, `used` of their height scrolled away.
+fn acts_under(app: &App, pen: &mut Pen, area: Area, rows: &[Row], used: f64, acts: Vec<Act>, key: &str) {
     if acts.is_empty() {
         return;
     }
+    let m = *pen.m;
     let h: f64 = rows.iter().map(|r| r.h).sum::<f64>() - used;
     let below = Area {
         top: (area.top + h + m.px(24.0)).min(area.bottom),
@@ -304,7 +303,60 @@ fn next_level(app: &App, pen: &mut Pen, area: Area, k: Kind, items: &[Item]) {
         page: below,
         acts: below,
     };
-    frame::acts(app, pen, &f, acts, &key);
+    frame::acts(app, pen, &f, acts, key);
+}
+
+/// A pick's pane over its options, as every row's pane starts (rule B 10): its name small in the accent, where it
+/// stands where the page is not beside it ("bar · top"), and its sentence.
+fn pick_head(app: &App, pen: &Pen, area: Area, name: &str, at: Option<&str>) -> Vec<Row> {
+    let m = *pen.m;
+    let mut rows = vec![Row {
+        h: m.px(36.0),
+        pick: None,
+        k: K::Head(name.to_string(), None),
+    }];
+    if let Some(at) = at {
+        rows.push(Row {
+            h: m.px(22.0),
+            pick: None,
+            k: K::Words(at.to_string(), Size::Small, true, false),
+        });
+    }
+    let room = area.right - area.left - m.px(36.0);
+    // the one reader of a row's line is App::selected_line (arc 2); a page lit nowhere yet says the lit row's own line
+    let line = if app.in_list {
+        app.selected_line()
+    } else {
+        app.shown_pick()
+            .and_then(|n| app.picks().get(n).and_then(|it| app.row_ref(it)).and_then(|r| r.line.clone()))
+    };
+    if let Some(said) = line.as_deref().map(str::trim).filter(|l| !l.is_empty()) {
+        let cols = (room / m.cw).floor().max(10.0) as usize;
+        rows.extend(crate::ui::wrap(said, cols).into_iter().map(|l| Row {
+            h: m.row(),
+            pick: None,
+            k: K::Words(l, Size::Main, false, false),
+        }));
+    }
+    rows
+}
+
+/// A pane: its rows, still, then its actions under them, a click away.
+fn pane(app: &App, pen: &mut Pen, area: Area, rows: Vec<Row>, acts: Vec<Act>, key: &str) {
+    let mark = pen.hits.len();
+    let used = list(
+        pen,
+        &rows,
+        ListSpec {
+            area,
+            lit: None,
+            shape: Shape::PAGE.still(),
+            scroll: 0,
+            key: format!("{key}\u{1f}head"),
+        },
+    );
+    pen.hits.truncate(mark);
+    acts_under(app, pen, area, &rows, used, acts, key);
 }
 
 /// What full screen says of a row with no level under it: its name, small in the accent; its sentence; what its page
