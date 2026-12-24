@@ -539,17 +539,28 @@ layout_touch_now() (   # layout_touch [DEVICE SCREEN|auto] -- each touchscreen a
 )
 
 # KEYBOARD: layouts by xkb name, a variant after a plus (us br+intl)
-kb_line() {   # kb_line layout|variant -> the template's input line
-    if [ -z "${KEYBOARD:-}" ]; then echo "# the keyboard: sway's own layout (spark-shell desktop keyboard us br sets some)"; return; fi
+kb_parts() {   # -> _ls, _vs: KEYBOARD's layouts and variants as sway lists them (us,br and intl,); _any when a variant is named
     _ls=''; _vs=''; _any=''
     for _x in $KEYBOARD; do
         case $_x in *+*) _v=${_x#*+}; _x=${_x%%+*}; _any=1 ;; *) _v='' ;; esac
         _ls="${_ls:+$_ls,}$_x"; _vs="$_vs${_vs:+,}$_v"; [ -n "$_vs" ] || _vs=' '
     done
     _vs=$(printf '%s' "$_vs" | sed 's/^ //')
+}
+kb_line() {   # kb_line layout|variant -> the template's input line
+    if [ -z "${KEYBOARD:-}" ]; then echo "# the keyboard: sway's own layout (spark-shell desktop keyboard us br sets some)"; return; fi
+    kb_parts
     if [ "$1" = layout ]; then wm_input_line keyboard xkb_layout "$_ls"
     elif [ -n "$_any" ]; then wm_input_line keyboard xkb_variant "$_vs"
     else echo "# no variant"; fi
+}
+kb_live() {   # the running sway's keyboards take KEYBOARD's layouts and variants now, open windows kept; false where sway refused a step
+    kb_parts
+    # sway compiles the keymap at each step and refuses one xkb does not have: the old variant goes first, as it may not
+    # exist in the new layout, then the layouts, then their variants
+    wm_input_type keyboard xkb_variant '' >/dev/null 2>&1 || return 1
+    wm_input_type keyboard xkb_layout "$_ls" >/dev/null 2>&1 || return 1
+    [ -z "$_any" ] || wm_input_type keyboard xkb_variant "$_vs" >/dev/null 2>&1
 }
 kb_names() { wm_inputs | jq -r '[.[] | select(.type == "keyboard" and (.xkb_layout_names // [] | length) > 0)][0] | if . == null then empty else (.xkb_active_layout_index | tostring) + "\t" + (.xkb_layout_names | join("\t")) end' 2>/dev/null || :; }   # -> ACTIVE<tab>NAME<tab>NAME..., sway's long names
 kb_switch() {   # kb_switch next|INDEX -> 0 when the keyboards took it; the layout they are on kept for the next login and the next keyboard
@@ -608,7 +619,9 @@ layout_keyboard() {   # layout_keyboard [next | add LAYOUT | remove LAYOUT | LAY
             for _x in $_w; do kb_known "$_x" || refuse "$(tl '%s is no keyboard layout xkb knows (the two-letter names: us, br, de, fr, gb)' "$_x")"; done
             config_set KEYBOARD "$_w" >/dev/null; KEYBOARD=$_w; export KEYBOARD
             config_set KEYBOARD_INDEX 0 >/dev/null; KEYBOARD_INDEX=0   # a new list: sway starts it on its first
-            desktop_file_apply; bar_redraw
+            desktop_file_apply
+            if wm_up && ! kb_live; then echo "$(tl '%s did not take %s; it holds from your next login' "$WM_NAME" "$_w")"; bar_redraw; return 0; fi
+            bar_redraw
             echo "keyboard $_w" ;;
     esac
 }
