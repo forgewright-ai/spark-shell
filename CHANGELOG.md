@@ -5,7 +5,7 @@
 - A theme that does not name a font, an icon set, a transparency or
   what the bar, minimized windows and home show gets spark-shell's
   default (Neon, Stone, 5%, icons), not the last theme's. gruvbox-dark
-  after The Sounding Gate is in Neon again.
+  after The Sounding Gate is in Neon.
 - A font, an icon set or a transparency you pick stays through a
   theme change, as the text size does. `theme face theme`, `theme
   family theme` and `theme transparency theme` give it back to the
