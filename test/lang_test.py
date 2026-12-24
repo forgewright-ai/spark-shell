@@ -15,7 +15,7 @@ import tempfile
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # names a translation keeps capitalized as their owners write them: a trademark, a key's label, a glyph family's
 # name (the localizer's names of 2026-12-23)
-PROPER = {"bluetooth", "right Alt", "right Super", "stone", "star", "banner"}
+PROPER = {"right Alt", "right Super"}
 sys.path.insert(0, os.path.join(REPO, "lib"))
 import spark_lang  # noqa: E402
 

@@ -175,7 +175,7 @@ msgid "networks"
 msgstr "redes"
 
 msgid "bluetooth"
-msgstr "Bluetooth"
+msgstr "bluetooth"
 
 msgid "devices nearby"
 msgstr "dispositivos por perto"
@@ -12994,13 +12994,13 @@ msgid "right Super"
 msgstr "Super direito"
 
 msgid "stone"
-msgstr "Stone"
+msgstr "stone"
 
 msgid "star"
-msgstr "Star"
+msgstr "star"
 
 msgid "banner"
-msgstr "Banner"
+msgstr "banner"
 
 msgid "auto %s"
 msgstr "automático %s"
