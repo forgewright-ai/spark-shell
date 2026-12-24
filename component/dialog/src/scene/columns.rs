@@ -55,13 +55,13 @@ pub(super) fn takes(app: &App, k: Kind) -> bool {
     }
 }
 
-/// The lit control's options, when it is a pick or a look: its name, the words of the one in use, and the options as
-/// actions, each a click away, the one in use checked.
+/// The lit control's options, when it is a pick: its name, the words of the one in use, and the options as actions,
+/// each a click away, the one in use checked. A look does not open (rule B 4): its pane is its name and sentence.
 fn lit_options(app: &App) -> Option<(String, String, Vec<Act>)> {
     let n = app.shown_pick()?;
     let it = app.picks().get(n)?.clone();
     let row = app.row_ref(&it)?;
-    if crate::row_kind::of(row) != crate::row_kind::RowKind::Choice || row.step.is_none() {
+    if crate::row_kind::of(row) != crate::row_kind::RowKind::Choice || row.step.as_ref().is_none_or(|s| matches!(s.kind, crate::model::StepKind::Look(_))) {
         return None;
     }
     let opts = frame::options(app, &it, n);
