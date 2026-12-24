@@ -125,7 +125,9 @@ PLACEHOLDER = r"%%|%[-+ #0]*[0-9]*(?:\.[0-9]+)?[sd]|%[A-Za-z]"
 # Formats whose placeholders are filled by name, not by position (calendar.rs fill_named, lang_date): a language may move
 # them. Every other translation keeps its message's placeholders in their order.
 REORDER_OK = {"%A, %B %e"}
-BIDI = re.compile("[\u202a-\u202e\u2066-\u2069]")
+# hidden marks: the direction embeddings and isolates, the LRM, RLM and Arabic letter mark, the zero-width space, and the
+# line and paragraph separators
+BIDI = re.compile("[\u202a-\u202e\u2066-\u2069\u200e\u200f\u061c\u200b\u2028\u2029]")
 
 
 def unsafe(msgid, s):
@@ -370,7 +372,9 @@ def refusals():
            ("%s done 50%%", "%s hecho 50%%", None), ("%d:%02d left", "quedan %d:%02d", None), ("%d:%02d left", "quedan %d:%2d", "order"), ("%s done", "\\033[2J%s", "backslash"), ("%s done", "%s\\", "backslash"),
            ("done", "hecho\\n", "backslash"), ("done", "he\x1bcho", "control"), ("done", "he\rcho", "control"),
            ("done", "he\ncho", "control"), ("a\nb", "c\nd", None), ("%s done", "%s \u202ehecho", "direction"),
-           ("done", "\u2066hecho\u2069", "direction"), ("%A, %B %e", "%A, %e de %B", None), ("%d %B %Y", "%B %d %Y", "order")]
+           ("done", "\u2066hecho\u2069", "direction"),
+           ("done", "he\u200echo", "direction"), ("done", "he\u200fcho", "direction"), ("done", "he\u061ccho", "direction"),
+           ("done", "he\u200bcho", "direction"), ("done", "he\u2028cho", "direction"), ("done", "he\u2029cho", "direction"), ("%A, %B %e", "%A, %e de %B", None), ("%d %B %Y", "%B %d %Y", "order")]
     wrong = 0
     for msgid, s, want in bad:
         why = unsafe(msgid, s)
