@@ -44,7 +44,11 @@ if script.endswith("/lib/firewall_service.py"):   # the firewall's managed polic
         print(run.stdout.strip()); sys.exit(0)
     tool, value = sys.argv[3], json.loads(sys.stdin.read() or "{}")
     subprocess.run(["pkexec", "--disable-internal-agent", HELPER, "change", tool], capture_output=True)
+    if (root / "observe.stuck").exists():   # a helper that never shows the change: the change lands elsewhere
+        print(json.dumps({"status": "succeeded", "receipt": "done", "state": {**state, "receipt": "f" * 64}})); sys.exit(0)
+    state["receipt"] = os.urandom(32).hex()   # each change its own, as the helper's readback carries it
     if tool in ("firewall_enable", "firewall_disable"): state["policy"]["enabled"] = tool == "firewall_enable"
+    elif tool == "firewall_confirm": state["status"] = "confirmed"; state["trial_remaining_ms"] = 0
     elif tool == "firewall_defaults": state["policy"].update(inbound=value["inbound"], outbound=value["outbound"])
     elif tool == "firewall_rule":   # a new rule, or one changed in place, by its id
         rule = {k: value[k] for k in ("direction", "verdict", "protocol", "port", "interface")}
@@ -339,6 +343,38 @@ class Network(unittest.TestCase):
             self.assertEqual(step["values"][step.get("at") or 0]["sent"], "accept", rows[target + ":inbound"])
             step = rows[target + ":outbound"]["step"]
             self.assertEqual(step["values"][step.get("at") or 0]["sent"], "drop", rows[target + ":outbound"])
+
+    def test_a_keep_on_a_trial_reads_back_kept_though_its_policy_is_the_same(self):
+        # keep changes the status, not the policy: the read waits for the change's own receipt, not a policy match
+        state = json.loads((self.root / "firewall.json").read_text())
+        state.update(status="trial", trial_remaining_ms=60000)
+        (self.root / "firewall.json").write_text(json.dumps(state))
+        with self.provider("firewall") as p:
+            p.ask("resources/subscribe", {"uri": self.FIREWALL_URI})
+            self.assertEqual(self.firewall(p)["state"], "trial -- keep it or it goes back")
+            (self.root / "observe.lag").write_text("1")
+            import time
+            time.sleep(1.2)
+            said = p.call("firewall_confirm", target=FIREWALL["reference"])
+            self.assertFalse(said.get("isError"), said)
+            page = json.loads(p.ask("resources/read", {"uri": self.FIREWALL_URI})["result"]["contents"][0]["text"])
+            self.assertEqual(page["state"], "on", page)
+
+    def test_a_helper_that_never_shows_the_change_ends_the_wait_by_the_clock(self):
+        with self.provider("firewall") as p:
+            p.ask("resources/subscribe", {"uri": self.FIREWALL_URI})
+            self.firewall(p)
+            (self.root / "observe.stuck").touch()
+            said = p.call("firewall_defaults", target=FIREWALL["reference"], inbound="accept", outbound="drop")
+            self.assertFalse(said.get("isError"), said)
+            import time
+            began = time.monotonic()
+            rows = {r["id"]: r for r in self.page(p, self.FIREWALL_URI)()}
+            took = time.monotonic() - began
+            self.assertLess(took, 4.5, "the wait is 3 s by the clock")
+            self.assertGreater(took, 1.5, "it waited for the change's receipt")
+            step = rows[FIREWALL["reference"] + ":inbound"]["step"]
+            self.assertEqual(step["values"][step.get("at") or 0]["sent"], "drop", "what the helper read")
 
     def test_pkcheck_answering_0_reads_the_firewall_with_no_prompt(self):
         with self.provider("firewall") as p:
