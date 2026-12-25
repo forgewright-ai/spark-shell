@@ -432,7 +432,7 @@ class Network(unittest.TestCase):
         return json.loads((self.root / "firewall.json").read_text())["policy"]["rules"]
 
     def test_a_rule_is_added_while_off(self):
-        # the safe order: allow ssh, then turn the firewall on (the product owner, 2026-12-25); add a rule is not dimmed
+        # the safe order: allow ssh, then turn the firewall on (the product manager, 2026-12-25); add a rule is not dimmed
         self.off()
         with self.provider("firewall") as p:
             p.ask("resources/subscribe", {"uri": self.FIREWALL_URI})

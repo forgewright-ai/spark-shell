@@ -777,7 +777,8 @@ fn fact(pen: &mut Pen, c: &Placed, label: &str, value: &str) {
 
 /// The lines a fact's value takes under its name when it cannot stand beside it: wrapped at the value column's room.
 /// A value's lines of `n` cells at most: at its spaces, and a word longer than a line (an address,
-/// github.com/forgewright-ai/spark-shell) after a slash, a dot or a dash where one falls, else at the line's end.
+/// github.com/forgewright-ai/spark-shell) after a slash, a dot or a dash where one falls, else at the line's end. Never
+/// cut: a page's values, a pane's sentence and its facts (the designer, 2026-12-25)
 pub(super) fn value_lines(value: &str, n: usize) -> Vec<String> {
     let n = n.max(1);
     // its words, a word longer than a line in pieces that fit

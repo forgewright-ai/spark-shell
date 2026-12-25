@@ -390,7 +390,7 @@ fn pick_head(app: &App, pen: &Pen, area: Area, name: &str, at: Option<&str>) -> 
     };
     if let Some(said) = line.as_deref().map(str::trim).filter(|l| !l.is_empty()) {
         let cols = (room / m.cw).floor().max(10.0) as usize;
-        rows.extend(sentence(&m, crate::ui::wrap(said, cols)));
+        rows.extend(sentence(&m, super::layout::value_lines(said, cols)));
     }
     rows
 }
@@ -464,7 +464,7 @@ fn about(app: &App, pen: &Pen, it: &Item, area: Area, k: Kind, items: &[Item]) -
     let said = line.as_deref().map(str::trim).filter(|l| !l.is_empty());
     let cols = (room / m.cw).floor().max(10.0) as usize;
     if let Some(said) = said {
-        rows.extend(sentence(&m, crate::ui::wrap(said, cols)));
+        rows.extend(sentence(&m, super::layout::value_lines(said, cols)));
     }
     let does = row.map(|(p, r)| frame::does(app, p, r)).unwrap_or_default();
     if !look.what.is_empty() && Some(look.what.as_str()) != said && !model_words(&look.what, &does) {

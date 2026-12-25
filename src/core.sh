@@ -87,7 +87,7 @@ wrap_text() {   # wrap_text WIDTH -> stdin's lines broken at spaces, WIDTH chara
 row() {
     printf '%-6s %-12s %s\n' "$1" "$2" "${3:-}"
     [ "$1" != would ] || would=$((would + 1))
-    [ "$1" != todo ] || todos=$((todos + 1))
+    [ "$1" != todo ] || { todos=$((todos + 1)); [ -z "${TMP:-}" ] || printf '%s\n' "$2" 2>/dev/null >> "$TMP/todo.parts" || :; }   # the parts left to the person: on's ending names only the rest (plan_part_in)
 }
 size_mb() { echo "$(( ($1 + 500000) / 1000000 )) MB"; }   # size_mb BYTES -> "310 MB": decimal megabytes, as a download says them
 fetching() {   # fetching PART WHAT [BYTES] -- the row a fetch prints as it starts, so no step is silent for minutes; none in a dry run, whose would row says it
@@ -127,11 +127,12 @@ sudo_upfront() {
     [ "$OS" = Darwin ] && return 0              # brew never needs root
     command -v sudo >/dev/null 2>&1 || return 0
     sudo -n true 2>/dev/null && return 0
-    [ -t 0 ] || return 0
-    what="the packages"
-    if desktop_wanted; then pm_detect; seat_needed && what="the packages and seatd for the desktop"; fi
-    if login_wanted; then what="$what and the login screen"; fi
-    if [ -n "$THEME$CONSOLE_FONT" ] || [ "$QUIET_LOGIN$QUIET_BOOT" != nono ]; then what="$what and the console"; fi
+    [ -t 0 ] || [ "${SPARK_SHELL_TEST_TTY:-}" = sudo ] || return 0   # the suite asks with a sudo stub of its own
+    # what for, a list in the person's language: whole names from the catalog, a comma between them (#499)
+    what=$(tl 'the packages')
+    if desktop_wanted; then pm_detect; ! seat_needed || what="$what, $(tl 'seatd for the desktop')"; fi
+    if login_wanted; then what="$what, $(tl 'the login screen')"; fi
+    if [ -n "$THEME$CONSOLE_FONT" ] || [ "$QUIET_LOGIN$QUIET_BOOT" != nono ]; then what="$what, $(tl 'the console')"; fi
     printf '%s\n' "$(tl 'spark-shell needs sudo once, now: %s.' "$what")"
     sudo -v || { echo "$(tl 'spark-shell: sudo refused. Nothing was changed.')" >&2; exit 1; }
 }

@@ -334,7 +334,7 @@ pub(super) fn head(m: &Metrics, text: &str) -> Row {
 /// Words in the text's own size, wrapped to the room: what a step does, a note's lines.
 pub(super) fn prose(m: &Metrics, text: &str, room: f64, muted: bool) -> Vec<Row> {
     let n = ((room - m.px(24.0)) / m.cw).floor().max(8.0) as usize;
-    crate::ui::wrap(text, n)
+    super::layout::value_lines(text, n)
         .into_iter()
         .map(|l| Row {
             h: m.px(26.0),
@@ -465,7 +465,7 @@ pub(super) fn rows_of_blocks(m: &Metrics, blocks: Vec<Block>, room: f64, first: 
         match b {
             Block::Pair(l, v) => {
                 let n = ((room - m.px(192.0)) / m.cw).floor().max(8.0) as usize;
-                for (i, line) in crate::ui::wrap(&v, n).into_iter().enumerate() {
+                for (i, line) in super::layout::value_lines(&v, n).into_iter().enumerate() {
                     out.push(Row {
                         h: m.px(if i == 0 { 30.0 } else { 24.0 }),
                         pick: None,

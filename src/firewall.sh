@@ -195,7 +195,7 @@ provide_firewall_call() {   # ID TOOL ARGUMENTS -- the host already consumed the
         return 0
     fi
     # the defaults, dimmed while off: judged by a fresh read, before any password. A rule is added, changed and removed
-    # while off too, the safe order (allow ssh, then turn the firewall on; the product owner, 2026-12-25)
+    # while off too, the safe order (allow ssh, then turn the firewall on; the product manager, 2026-12-25)
     if [ "$2" = firewall_defaults ]; then
         if [ -f "${FIREWALL_TMP:-$TMP}/firewall.held" ] || ! { [ -f "${FIREWALL_TMP:-$TMP}/firewall.open" ] || firewall_may_read; } || ! firewall_status > "$TMP/firewall.state"; then
             provide_refuse "$1" "$(tl 'not read')"; return 0
