@@ -1043,7 +1043,7 @@ printf '{"added": {"ft:markdown": {"new": true, "keys": ["softwrap", "wordwrap"]
 printf -- '-- aspell\n' > "$_mcd/plug/aspell/aspell.lua"
 printf '{"aspell.lua": "%s"}\n' "$(_mcsum "$_mcd/plug/aspell/aspell.lua")" > "$_mst/micro.aspell"
 _mcy=$(sh "$SH" on terminal --dry-run 2>&1)
-_mco=$(sh "$SH" on terminal --yes 2>&1)
+_mco=$(sh "$SH" on terminal --yes -v 2>&1)
 _mcn=$(sh "$SH" on terminal --yes 2>&1)
 printf '%s\n' "$_mcy" | grep -q "^would  restore .*micro/settings.json -- removed (spark-shell made it)" \
     && printf '%s\n' "$_mco" | grep -q "restore .*micro/plug/aspell -- removed (spark-shell made it)" \
@@ -6569,7 +6569,7 @@ _r5h=$(tmpd); _r5d=$(tmpd)
 _r5() { _r5x=$1; shift; HOME=$_r5h XDG_CONFIG_HOME=$_r5h/.config XDG_STATE_HOME=$_r5h/.local/state XDG_DATA_HOME=$_r5h/.local/share SPARK_LANG=$_r5x L "$@" </dev/null 2>&1; }   # _r5 LANG WORDS -> what spark-shell WORDS prints in LANG
 _r5b=''; _r5n=''
 for _r5v in dry check; do
-    case $_r5v in dry) _r5c='on desktop --dry-run' ;; *) _r5c=check ;; esac
+    case $_r5v in dry) _r5c='on desktop --dry-run' ;; *) _r5c='check -v' ;; esac
     _r5erc=0
     # shellcheck disable=SC2086   # the verb's words
     _r5 en $_r5c > "$_r5d/en.$_r5v" || _r5erc=$?
@@ -6672,93 +6672,6 @@ cmp -s "$_r5s/en.record" "$_r5s/pt_BR.record" || _r5b="the records differ: $(dif
 [ "${_r5c:-0}" -ge 6 ] || _r5b="$_r5b; $_r5c rows: $(head -12 "$_r5s/en")"
 grep -qE '^(FALHA|aviso) ' "$_r5s/pt_BR" || _r5b="$_r5b; the screen in pt_BR: $(head -8 "$_r5s/pt_BR")"
 [ -z "$_r5b" ] && ok "check with stand-ins (graphics, hold, power, memory, voice, sound): the record in pt_BR is the English one word for word, $_r5c rows, the screen in pt_BR (#514)" || bad "check stand-ins (#514)" "$_r5b"
-# #514 stage 2, the cut: a clean Debian 13 (systemd), every package in (dpkg-query and apt are stand-ins), polkit, sudo's
-# nft, visudo and usermod stand-ins, PAM's common-auth, and the groups the brightness asks for. on desktop at a terminal says the screen, the
-# steps, the downloads, a file of yours it moved, what failed, then what it wrote as root and the next step; each row of
-# a step that acted is said with -v, which prints as before the cut
-clean_debian() {
-    fresh; console_stubs Linux; desktop_stubs
-    printf 'ID=debian\n' > "$H/os-release"
-    mkdir -p "$H/root/run/systemd/system" "$H/root/etc/pam.d" "$H/root/etc/sudoers.d"; : > "$H/root/etc/pam.d/common-auth"
-    printf 'root:x:0:\nvideo:x:44:\ni2c:x:993:\n' > "$H/root/etc/group"
-    printf '#!/bin/sh\nexit 0\n' > "$H/lx/nft"
-    for _cdt in apt apt-get; do printf '#!/bin/sh\necho "%s $*" >> "$HOME/log"\n' "$_cdt" > "$H/lx/$_cdt"; done
-    printf '#!/bin/sh\nexit 0\n' > "$H/lx/visudo"; printf '#!/bin/sh\nexit 0\n' > "$H/lx/pkexec"
-    cat > "$H/lx/usermod" <<'EOF'
-#!/bin/sh
-echo "usermod $*" >> "$HOME/log"
-[ "$1" = -aG ] || exit 2
-awk -F: -v OFS=: -v g="$2" -v u="$3" '$1 == g { $4 = ($4 == "" ? u : $4 "," u) } { print }' "$SPARK_SHELL_ROOT/etc/group" > "$HOME/group.new" && cat "$HOME/group.new" > "$SPARK_SHELL_ROOT/etc/group"
-EOF
-    chmod +x "$H/lx"/*
-}
-root_listed() { printf '%s\n' "$1" | awk '/^changed as root:$/ { f = 1; next } f && /^  / { print substr($0, 3); next } { f = 0 }'; }   # root_listed OUTPUT -> the closing list's entries
-root_snap() { ( cd "$H/root" && find . \( -type f -o -type l \) ! -path './units/*' ! -path './sys/*' ! -path './proc/*' ! -path './dev/*' ! -path './boot/*' ! -path './run/*' ! -path ./etc/group -print | LC_ALL=C sort | while IFS= read -r _rsf; do printf '%s %s\n' "${_rsf#.}" "$(cksum 2>/dev/null < "$_rsf" || readlink "$_rsf")"; done ); }   # the root's files, each with its bytes' sum
-clean_debian
-rc=0; out=$(printf 'y\n' | A on desktop 2>&1) || rc=$?
-_rcl=$(printf '%s\n' "$out" | grep -c '') ; _rcn=$(root_listed "$out" | grep -c '' || :)
-_rcr=$((_rcl - _rcn - 2)); [ "$_rcn" -gt 0 ] || _rcr=$_rcl   # the run apart from the closing list (its blank line and heading)
-clean_debian
-rc2=0; outv=$(printf 'y\n' | A on desktop -v 2>&1) || rc2=$?
-_rcv=$(printf '%s\n' "$outv" | grep -c '')
-[ "$rc" = 0 ] && [ "$rc2" = 0 ] && [ "$_rcr" -le 45 ] && [ "$_rcn" -gt 0 ] \
-    && printf '%s\n' "$out" | grep -q '^  2 \[x\] desktop ' && printf '%s\n' "$out" | sed -n '/^  way back /,$p' | grep -q '^Continue? \[y/N\] ' \
-    && ! printf '%s\n' "$out" | grep -qE '^(ok|render|link) ' && ! printf '%s\n' "$out" | grep -q 'spark-shell changes how this machine works:' \
-    && printf '%s\n' "$outv" | grep -q '^spark-shell changes how this machine works:$' && printf '%s\n' "$outv" | grep -q '^ok     accounts ' && ! printf '%s\n' "$outv" | grep -q '^changed as root:$' \
-    && ok "on desktop on a clean Debian: $_rcr lines, $_rcl with the closing list of $_rcn; the screen with the desktop kept and the way back before the question, no row of a step that acted; with -v $_rcv lines, the lists and every row as before the cut, no closing list (#514)" \
-    || bad "on desktop on a clean Debian: at most 45 lines (#514)" "rc=$rc/$rc2 $_rcr lines (with the list $_rcl): $out"
-# the closing list: each root file and group once, as --yes writes them; every file the run wrote under the root is on it
-# (one in a folder of spark-shell's own by that folder), and each entry was written: from what was done, not the plan
-clean_debian
-root_snap > "$H/root.before"
-rc=0; out=$(L on desktop --yes </dev/null 2>&1) || rc=$?
-root_snap > "$H/root.after"
-_rcs=$(root_listed "$out"); _rcb=''
-[ -n "$_rcs" ] || _rcb="no closing list"
-[ -z "$(printf '%s\n' "$_rcs" | sort | uniq -d)" ] || _rcb="$_rcb; named twice: $(printf '%s\n' "$_rcs" | sort | uniq -d | tr '\n' ' ')"
-for _rcg in video i2c; do printf '%s\n' "$_rcs" | grep -qx "$_rcg: $me" || _rcb="$_rcb; no group $_rcg"; done
-for _rcf in /etc/sudoers.d/spark-shell-accounts /usr/local/lib/spark-shell/ /etc/pam.d/spark-shell-lock /usr/libexec/spark-shell/ /etc/polkit-1/rules.d/50-spark-shell-firewall.rules; do printf '%s\n' "$_rcs" | grep -qxF "$_rcf" || _rcb="$_rcb; not listed: $_rcf"; done
-while IFS= read -r _rcf; do
-    case $_rcf in /*) [ -e "$H/root${_rcf%/}" ] || [ -L "$H/root${_rcf%/}" ] || _rcb="$_rcb; listed, not there: $_rcf" ;; *) ;; esac
-done <<EOF
-$_rcs
-EOF
-diff "$H/root.before" "$H/root.after" | sed -n 's/^> \([^ ]*\) .*/\1/p' | sort -u > "$H/root.new"
-while IFS= read -r _rcf; do
-    [ -n "$_rcf" ] || continue
-    printf '%s\n' "$_rcs" | awk -v f="$_rcf" '$0 == f || (substr($0, length($0)) == "/" && index(f, $0) == 1) { y = 1 } END { exit !y }' || _rcb="$_rcb; written, not listed: $_rcf"
-done < "$H/root.new"
-[ "$rc" = 0 ] && [ -z "$_rcb" ] && ok "on desktop --yes: the closing list names each root file written and each group joined once ($(printf '%s\n' "$_rcs" | grep -c '') entries), every file the run wrote under the root among them (#514)" \
-    || bad "the closing list (#514)" "rc=$rc$_rcb | $(printf '%s\n' "$out" | tail -n 20)"
-# a run that wrote nothing as root says no list
-rc=0; out=$(L on desktop --yes </dev/null 2>&1) || rc=$?
-[ "$rc" = 0 ] && ! printf '%s\n' "$out" | grep -q '^changed as root:' && ok "on desktop again: nothing written as root, no closing list (#514)" || bad "no closing list when nothing was written (#514)" "rc=$rc $out"
-# a dry run: no closing list, and a would row for every root file and group the run writes
-clean_debian
-rc=0; out=$(L on desktop --dry-run </dev/null 2>&1) || rc=$?
-_rcb=''
-printf '%s\n' "$out" | grep -q '^changed as root:' && _rcb="a closing list"
-while IFS= read -r _rcf; do
-    [ -n "$_rcf" ] || continue
-    case $_rcf in
-        /usr/libexec/spark-shell/|/usr/share/polkit-1/actions/*) printf '%s\n' "$out" | grep -qE '^would  (network|firewall) +install the fixed native (network|firewall) helper and polkit policy \(sudo\)$' || _rcb="$_rcb; no would row for $_rcf" ;;
-        /*) printf '%s\n' "$out" | grep '^would ' | grep -qF "$_rcf" || _rcb="$_rcb; no would row for $_rcf" ;;
-        *) printf '%s\n' "$out" | grep -qF "would  light        add $me to the ${_rcf%%:*} group" || _rcb="$_rcb; no would row for the group ${_rcf%%:*}" ;;
-    esac
-done <<EOF
-$_rcs
-EOF
-[ "$rc" = 0 ] && [ -z "$_rcb" ] && ok "on desktop --dry-run: no closing list, a would row for each root file and group the run writes (#514)" || bad "dry run keeps every root row (#514)" "rc=$rc $_rcb | $out"
-# a run that fails after its second write as root (a group joined, then a file): it stops, and its list names those two
-clean_debian
-printf 'root:x:0:\nvideo:x:44:\n' > "$H/root/etc/group"
-printf '#!/bin/sh\nfor a; do last=$a; done\ncase $last in "%s"/root/*) n=$(cat "%s/tee.n" 2>/dev/null || echo 0); n=$((n + 1)); echo $n > "%s/tee.n"\n    if [ "$n" -gt 1 ]; then echo "tee: $last: Read-only file system" >&2; exit 1; fi; echo "$last" >> "%s/tee.ok" ;; esac\nexec %s "$@"\n' "$H" "$H" "$H" "$H" "$(command -v tee)" > "$H/lx/tee"; chmod +x "$H/lx/tee"
-rc=0; out=$(L on desktop --yes </dev/null 2>&1) || rc=$?
-_rcw=$(sed -e "s|^$H/root||" -e 's/\.spark-shell-new$//' -e 's:^\(.*/spark-shell\)/.*:\1/:' "$H/tee.ok" 2>/dev/null; printf 'video: %s' "$me")
-_rcs=$(root_listed "$out")
-[ "$rc" = 1 ] && [ "$(grep -c '' "$H/tee.ok" 2>/dev/null)" = 1 ] && [ "$(printf '%s\n' "$_rcs" | grep -c '')" = 2 ] && [ "$_rcs" = "$_rcw" ] && printf '%s\n' "$out" | grep -q '^spark-shell on desktop: stopped there' \
-    && ok "on desktop that stops after two writes as root: the closing list names those two, then the ways on (#514)" || bad "closing list after a stop (#514)" "rc=$rc listed: $_rcs | written: $_rcw | $(printf '%s\n' "$out" | tail -n 12)"
-unset -f clean_debian root_listed root_snap
 # on --yes and --dry-run take the screen's marks, unseen (the owner, 2026-12-15): on a new machine the designed
 # experience, the login screen among it; on terminal the terminal alone; a machine set up before keeps what it has. Dry
 # runs alone: nothing here is set up for real
@@ -6961,6 +6874,94 @@ rc=0; out=$(printf 'yes\n' | A quiet boot on 2>&1) || rc=$?
 [ "$rc" = 0 ] && [ -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] && ok "warning: quiet boot on, yes goes ahead" || bad "warning boot yes" "rc=$rc $out"
 rc=0; out=$(L quiet boot off </dev/null 2>&1) || rc=$?
 [ "$rc" = 0 ] && ! printf '%s\n' "$out" | grep -q 'Continue?\|no terminal' && ok "warning: quiet boot off never asks" || bad "warning boot off" "rc=$rc $out"
+# #514 stage 2, the cut: a clean Debian 13 (systemd), every package in (dpkg-query and apt are stand-ins), polkit, sudo's
+# nft, visudo and usermod stand-ins, PAM's common-auth, and the groups the brightness asks for. on desktop at a terminal says the screen, the
+# steps, the downloads, a file of yours it moved, what failed, then what it wrote as root and the next step; each row of
+# a step that acted is said with -v, which prints as before the cut
+clean_debian() {
+    fresh; console_stubs Linux; desktop_stubs
+    printf 'ID=debian\n' > "$H/os-release"
+    mkdir -p "$H/root/run/systemd/system" "$H/root/etc/pam.d" "$H/root/etc/sudoers.d"; : > "$H/root/etc/pam.d/common-auth"
+    printf 'root:x:0:\nvideo:x:44:\ni2c:x:993:\n' > "$H/root/etc/group"
+    printf '#!/bin/sh\nexit 0\n' > "$H/lx/nft"
+    for _cdt in apt apt-get; do printf '#!/bin/sh\necho "%s $*" >> "$HOME/log"\n' "$_cdt" > "$H/lx/$_cdt"; done
+    printf '#!/bin/sh\nexit 0\n' > "$H/lx/visudo"; printf '#!/bin/sh\nexit 0\n' > "$H/lx/pkexec"
+    cat > "$H/lx/usermod" <<'EOF'
+#!/bin/sh
+echo "usermod $*" >> "$HOME/log"
+[ "$1" = -aG ] || exit 2
+awk -F: -v OFS=: -v g="$2" -v u="$3" '$1 == g { $4 = ($4 == "" ? u : $4 "," u) } { print }' "$SPARK_SHELL_ROOT/etc/group" > "$HOME/group.new" && cat "$HOME/group.new" > "$SPARK_SHELL_ROOT/etc/group"
+EOF
+    chmod +x "$H/lx"/*
+}
+root_listed() { printf '%s\n' "$1" | awk '/^changed as root:$/ { f = 1; next } f && /^  / { print substr($0, 3); next } { f = 0 }'; }   # root_listed OUTPUT -> the closing list's entries
+root_snap() { ( cd "$H/root" && find . \( -type f -o -type l \) ! -path './units/*' ! -path './sys/*' ! -path './proc/*' ! -path './dev/*' ! -path './boot/*' ! -path './run/*' ! -path ./etc/group -print | LC_ALL=C sort | while IFS= read -r _rsf; do printf '%s %s\n' "${_rsf#.}" "$(cksum 2>/dev/null < "$_rsf" || readlink "$_rsf")"; done ); }   # the root's files, each with its bytes' sum
+clean_debian
+rc=0; out=$(printf 'y\n' | A on desktop 2>&1) || rc=$?
+_rcl=$(printf '%s\n' "$out" | grep -c '') ; _rcn=$(root_listed "$out" | grep -c '' || :)
+_rcr=$((_rcl - _rcn - 2)); [ "$_rcn" -gt 0 ] || _rcr=$_rcl   # the run apart from the closing list (its blank line and heading)
+clean_debian
+rc2=0; outv=$(printf 'y\n' | A on desktop -v 2>&1) || rc2=$?
+_rcv=$(printf '%s\n' "$outv" | grep -c '')
+[ "$rc" = 0 ] && [ "$rc2" = 0 ] && [ "$_rcr" -le 45 ] && [ "$_rcn" -gt 0 ] \
+    && printf '%s\n' "$out" | grep -q '^  2 \[x\] desktop ' && printf '%s\n' "$out" | sed -n '/^  way back /,$p' | grep -q '^Continue? \[y/N\] ' \
+    && ! printf '%s\n' "$out" | grep -qE '^(ok|render|link) ' && ! printf '%s\n' "$out" | grep -q 'spark-shell changes how this machine works:' \
+    && printf '%s\n' "$outv" | grep -q '^spark-shell changes how this machine works:$' && printf '%s\n' "$outv" | grep -q '^ok     accounts ' && ! printf '%s\n' "$outv" | grep -q '^changed as root:$' \
+    && ok "on desktop on a clean Debian: $_rcr lines, $_rcl with the closing list of $_rcn; the screen with the desktop kept and the way back before the question, no row of a step that acted; with -v $_rcv lines, the lists and every row as before the cut, no closing list (#514)" \
+    || bad "on desktop on a clean Debian: at most 45 lines (#514)" "rc=$rc/$rc2 $_rcr lines (with the list $_rcl): $out"
+# the closing list: each root file and group once, as --yes writes them; every file the run wrote under the root is on it
+# (one in a folder of spark-shell's own by that folder), and each entry was written: from what was done, not the plan
+clean_debian
+root_snap > "$H/root.before"
+rc=0; out=$(L on desktop --yes </dev/null 2>&1) || rc=$?
+root_snap > "$H/root.after"
+_rcs=$(root_listed "$out"); _rcb=''
+[ -n "$_rcs" ] || _rcb="no closing list"
+[ -z "$(printf '%s\n' "$_rcs" | sort | uniq -d)" ] || _rcb="$_rcb; named twice: $(printf '%s\n' "$_rcs" | sort | uniq -d | tr '\n' ' ')"
+for _rcg in video i2c; do printf '%s\n' "$_rcs" | grep -qx "$_rcg: $me" || _rcb="$_rcb; no group $_rcg"; done
+for _rcf in /etc/sudoers.d/spark-shell-accounts /usr/local/lib/spark-shell/ /etc/pam.d/spark-shell-lock /usr/libexec/spark-shell/ /etc/polkit-1/rules.d/50-spark-shell-firewall.rules; do printf '%s\n' "$_rcs" | grep -qxF "$_rcf" || _rcb="$_rcb; not listed: $_rcf"; done
+while IFS= read -r _rcf; do
+    case $_rcf in /*) [ -e "$H/root${_rcf%/}" ] || [ -L "$H/root${_rcf%/}" ] || _rcb="$_rcb; listed, not there: $_rcf" ;; *) ;; esac
+done <<EOF
+$_rcs
+EOF
+diff "$H/root.before" "$H/root.after" | sed -n 's/^> \([^ ]*\) .*/\1/p' | sort -u > "$H/root.new"
+while IFS= read -r _rcf; do
+    [ -n "$_rcf" ] || continue
+    printf '%s\n' "$_rcs" | awk -v f="$_rcf" '$0 == f || (substr($0, length($0)) == "/" && index(f, $0) == 1) { y = 1 } END { exit !y }' || _rcb="$_rcb; written, not listed: $_rcf"
+done < "$H/root.new"
+[ "$rc" = 0 ] && [ -z "$_rcb" ] && ok "on desktop --yes: the closing list names each root file written and each group joined once ($(printf '%s\n' "$_rcs" | grep -c '') entries), every file the run wrote under the root among them (#514)" \
+    || bad "the closing list (#514)" "rc=$rc$_rcb | $(printf '%s\n' "$out" | tail -n 20)"
+# a run that wrote nothing as root says no list
+rc=0; out=$(L on desktop --yes </dev/null 2>&1) || rc=$?
+[ "$rc" = 0 ] && ! printf '%s\n' "$out" | grep -q '^changed as root:' && ok "on desktop again: nothing written as root, no closing list (#514)" || bad "no closing list when nothing was written (#514)" "rc=$rc $out"
+# a dry run: no closing list, and a would row for every root file and group the run writes
+clean_debian
+rc=0; out=$(L on desktop --dry-run </dev/null 2>&1) || rc=$?
+_rcb=''
+printf '%s\n' "$out" | grep -q '^changed as root:' && _rcb="a closing list"
+while IFS= read -r _rcf; do
+    [ -n "$_rcf" ] || continue
+    case $_rcf in
+        # the firewall's status rule follows its helper, which a dry run has not put in place: the helper's row names it
+        /usr/libexec/spark-shell/|/usr/share/polkit-1/actions/*|/etc/polkit-1/rules.d/50-spark-shell-firewall.rules) printf '%s\n' "$out" | grep -qE '^would  (network|firewall) +install the fixed native (network|firewall) helper and polkit policy \(sudo\)$' || _rcb="$_rcb; no would row for $_rcf" ;;
+        /*) printf '%s\n' "$out" | grep '^would ' | grep -qF "$_rcf" || _rcb="$_rcb; no would row for $_rcf" ;;
+        *) printf '%s\n' "$out" | grep -qF "would  light        add $me to the ${_rcf%%:*} group" || _rcb="$_rcb; no would row for the group ${_rcf%%:*}" ;;
+    esac
+done <<EOF
+$_rcs
+EOF
+[ "$rc" = 0 ] && [ -z "$_rcb" ] && ok "on desktop --dry-run: no closing list, a would row for each root file and group the run writes (#514)" || bad "dry run keeps every root row (#514)" "rc=$rc $_rcb | $out"
+# a run that fails after its second write as root (a group joined, then a file): it stops, and its list names those two
+clean_debian
+printf 'root:x:0:\nvideo:x:44:\n' > "$H/root/etc/group"
+printf '#!/bin/sh\nfor a; do last=$a; done\ncase $last in "%s"/root/*) n=$(cat "%s/tee.n" 2>/dev/null || echo 0); n=$((n + 1)); echo $n > "%s/tee.n"\n    if [ "$n" -gt 1 ]; then echo "tee: $last: Read-only file system" >&2; exit 1; fi; echo "$last" >> "%s/tee.ok" ;; esac\nexec %s "$@"\n' "$H" "$H" "$H" "$H" "$(command -v tee)" > "$H/lx/tee"; chmod +x "$H/lx/tee"
+rc=0; out=$(L on desktop --yes </dev/null 2>&1) || rc=$?
+_rcw=$(sed -e "s|^$H/root||" -e 's/\.spark-shell-new$//' -e 's:^\(.*/spark-shell\)/.*:\1/:' "$H/tee.ok" 2>/dev/null; printf 'video: %s' "$me")
+_rcs=$(root_listed "$out")
+[ "$rc" = 1 ] && [ "$(grep -c '' "$H/tee.ok" 2>/dev/null)" = 1 ] && [ "$(printf '%s\n' "$_rcs" | grep -c '')" = 2 ] && [ "$_rcs" = "$_rcw" ] && printf '%s\n' "$out" | grep -q '^spark-shell on desktop: stopped there' \
+    && ok "on desktop that stops after two writes as root: the closing list names those two, then the ways on (#514)" || bad "closing list after a stop (#514)" "rc=$rc listed: $_rcs | written: $_rcw | $(printf '%s\n' "$out" | tail -n 12)"
+unset -f clean_debian root_listed root_snap
 # macOS: the Terminal.app colors, and the font
 fresh
 console_stubs Darwin
@@ -12008,7 +12009,7 @@ for f in ("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.
     out=$(voice_on --dry-run || :); _vfd=$(printf '%s\n' "$out" | grep -c '^fetch ' || :)
     printf '%s\n' "$out" | grep -q '^would  voice        fetch spark-ear for v9.9 and its models (sherpa-onnx 2.0.1, English, 806 MB: the words as you speak, their punctuation, and the line read again at the end), the sha256 of each checked$' \
         && [ ! -e "$ear_bin" ] && ok "on --dry-run: the voice says what it would fetch and fetches nothing (v0.144)" || bad "voice dry" "$(printf '%s\n' "$out" | grep voice)"
-    out=$(voice_on --yes || :)
+    out=$(voice_on --yes -v || :)
     # each fetch says it starts, with its size where spark-shell pins one, so no step is silent for minutes; a dry run fetches nothing and says none
     [ "$(printf '%s\n' "$out" | grep '^fetch  voice ' | tr '\n' '|')" = "fetch  voice        the ear|fetch  voice        the engine's library, 10 MB|fetch  voice        the model, 103 MB|fetch  voice        the punctuation model, 31 MB|fetch  voice        the rewriting model, 663 MB|" ] && [ "$_vfd" = 0 ] \
         && ok "on: voice's five fetches each print a row as they start, four with their size; a dry run prints none" || bad "voice fetch rows" "$_vfd $(printf '%s\n' "$out" | grep '^fetch ')"
@@ -12046,7 +12047,7 @@ with tarfile.open("assets/runtime.tar.bz2", "w:bz2") as t: t.add("rt")')
     [ "$(sed -n "s/^VOICE_PINS_THEN='\(.*\)'$/\1/p" "$REPO/src/voice.sh" | tr ' ' '\n' | grep -cE '^[0-9a-f]{64}$')" = 4 ] || _vb="$_vb [the pins of then are four]"
     [ -z "$_vb" ] && ok "on: a pin that moved fetches that part again and no other, and check says so before; an install from before the pins were kept is as it was pinned then" || bad "voice pin moved" "$_vb"
     rm -rf "$ear_dir" "$ear_bin"; cp "$H/assets/model.tar.bz2" "$H/model.keep"; printf 'x' >> "$H/assets/model.tar.bz2"
-    out=$(voice_on --yes || :)
+    out=$(voice_on --yes -v || :)
     printf '%s\n' "$out" | grep -q '^todo   voice        the model fetched is not the one spark-shell pins: not installed$' \
         && [ ! -e "$ear_dir/model/tokens.txt" ] && ok "on: a model with another sha256 is refused, none installed (v0.144)" || bad "voice tampered" "$(printf '%s\n' "$out" | grep voice)"
     cp "$H/model.keep" "$H/assets/model.tar.bz2"
@@ -12054,7 +12055,7 @@ with tarfile.open("assets/runtime.tar.bz2", "w:bz2") as t: t.add("rt")')
     _vb=''
     for _f in encoder.int8.onnx decoder.int8.onnx joiner.int8.onnx tokens.txt; do
         rm -rf "$ear_dir/rewrite"; cp "$H/assets/rewrite/$_f" "$H/rewrite.keep"; printf 'x' >> "$H/assets/rewrite/$_f"
-        out=$(voice_on --yes || :); cp "$H/rewrite.keep" "$H/assets/rewrite/$_f"
+        out=$(voice_on --yes -v || :); cp "$H/rewrite.keep" "$H/assets/rewrite/$_f"
         printf '%s\n' "$out" | grep -qx 'todo   voice        the rewriting model fetched is not the one spark-shell pins: not installed' \
             && [ ! -e "$ear_dir/rewrite" ] && [ ! -e "$ear_dir/rewrite.new" ] || _vb="$_vb [$_f: $(printf '%s\n' "$out" | grep voice) $(ls "$ear_dir" | tr '\n' ' ')]"
     done
@@ -12063,7 +12064,7 @@ with tarfile.open("assets/runtime.tar.bz2", "w:bz2") as t: t.add("rt")')
     mkdir -p "$ear_dir/rewrite.new"; printf 'half' > "$ear_dir/rewrite.new/encoder.int8.onnx"; cp "$H/assets/rewrite/decoder.int8.onnx" "$ear_dir/rewrite.new/"
     out=$(SPARK_SHELL_DIALOG_URL="file://$H/assets" sh "$C/spark-shell" check 2>&1 || :); _vb=''
     printf '%s\n' "$out" | grep -qx 'FAIL   voice        the rewriting model is missing -- spark-shell on desktop' || _vb="$_vb [check: $(printf '%s\n' "$out" | grep voice)]"
-    out=$(voice_on --yes || :)
+    out=$(voice_on --yes -v || :)
     printf '%s\n' "$out" | grep -q "^ok     voice        spark-ear and its models installed ($ear_dir), sha256 checked$" || _vb="$_vb [on: $(printf '%s\n' "$out" | grep voice)]"
     [ "$(cat "$ear_dir/rewrite/encoder.int8.onnx")" = encoder.int8.onnx ] && [ "$(cat "$ear_dir/rewrite/pin")" = "$sha_rw" ] && [ ! -e "$ear_dir/rewrite.new" ] || _vb="$_vb [files: $(ls -a "$ear_dir" | tr '\n' ' ')]"
     [ -z "$_vb" ] && ok "on: a rewriting model fetch that stopped halfway is no model to check, and the next on starts it over and installs the four" || bad "voice rewrite halfway" "$_vb"
@@ -12074,7 +12075,7 @@ with tarfile.open("assets/runtime.tar.bz2", "w:bz2") as t: t.add("rt")')
     mv "$H/assets/rewrite" "$H/rewrite.away"
     for _vk in pin none; do
         if [ "$_vk" = pin ]; then printf '%s\n' "$_vt" > "$ear_dir/rewrite/pin"; else rm -f "$ear_dir/rewrite/pin"; fi
-        out=$(voice_on --yes || :)
+        out=$(voice_on --yes -v || :)
         printf '%s\n' "$out" | grep -q '^fetch  voice \|^todo   voice ' && _vb="$_vb [$_vk on: $(printf '%s\n' "$out" | grep voice)]"
         [ "$(cat "$ear_dir/rewrite/encoder.int8.onnx")" = 'then' ] || _vb="$_vb [$_vk: the model of then replaced]"
         out=$(SPARK_SHELL_DIALOG_URL="file://$H/assets" sh "$C/spark-shell" check 2>&1 || :)
@@ -12320,7 +12321,7 @@ STUB
         && ok "semantic start: no model, one line, nothing started" || bad "semantic start no model" "st=$st $out"
     out=$(sh "$S" check 2>&1 || :)
     printf '%s\n' "$out" | grep -qx 'FAIL   semantic     the model is missing -- spark-shell on' && ok "check: spark and its engine here, the model missing: a fail, on its remedy" || bad "check semantic missing" "$(printf '%s\n' "$out" | grep semantic)"
-    out=$(printf 'n\n' | SPARK_SHELL_SEMANTIC_URL="file://$H/model.gguf" SPARK_SHELL_TEST_TTY=1 sh "$S" on desktop 2>&1 || :)
+    out=$(printf 'n\n' | SPARK_SHELL_SEMANTIC_URL="file://$H/model.gguf" SPARK_SHELL_TEST_TTY=1 sh "$S" on desktop -v 2>&1 || :)
     printf '%s\n' "$out" | grep -q '^  search       EmbeddingGemma 2 from Hugging Face, [0-9][0-9]* MB, sha256 checked, for' \
         && ok "warning: on desktop, with spark, names the model it fetches, its size and its check" || bad "semantic warning" "$out"
     out=$(SPARK_SHELL_SEMANTIC_URL="file://$H/model.gguf" sh "$S" on terminal --dry-run 2>&1 || :)
@@ -12334,7 +12335,7 @@ STUB
     printf '%s\n' "$out" | grep -qx "ok     semantic     EmbeddingGemma 2 installed ($M), sha256 checked" && cmp -s "$M" "$H/model.gguf" && [ ! -e "$M.new" ] \
         && ok "on: the model fetched, its sha256 the pinned one, moved into place" || bad "semantic install" "$(printf '%s\n' "$out" | grep semantic)"
     out=$(SPARK_SHELL_SEMANTIC_URL="file://$H/model.gguf" sh "$S" on terminal --dry-run 2>&1 || :)
-    out2=$(printf 'n\n' | SPARK_SHELL_SEMANTIC_URL="file://$H/model.gguf" SPARK_SHELL_TEST_TTY=1 sh "$S" on desktop 2>&1 || :)
+    out2=$(printf 'n\n' | SPARK_SHELL_SEMANTIC_URL="file://$H/model.gguf" SPARK_SHELL_TEST_TTY=1 sh "$S" on desktop -v 2>&1 || :)
     printf '%s\n' "$out" | grep -qx "ok     semantic     $M, the sha256 spark-shell pins" && ! printf '%s\n' "$out2" | grep -q '^  search ' \
         && ok "on again: the model in place is ok, and the warning no longer names it" || bad "semantic in place" "$(printf '%s\n' "$out" | grep semantic) | $out2"
     # start: the newest executable engine by its number (b10 over b9, never b20), the flags, the pid; a folder of yours alone
@@ -12437,7 +12438,7 @@ STUB
     cp "$H/model.gguf" "$M"
     rm -f "$H/.local/bin/spark"; without_tools "$H/nospark" spark
     out=$(PATH=$H/nospark sh "$S" check -v 2>&1 || :); PATH=$H/nospark SPARK_SHELL_DIALOG=$H/stub-dialog sh "$S" dialog >/dev/null 2>&1 || :; d1=$(grep -cx -- --semantic "$HOME/dialog.argv" || :)
-    out3=$(printf 'n\n' | PATH=$H/nospark SPARK_SHELL_SEMANTIC_URL="file://$H/model.gguf" SPARK_SHELL_TEST_TTY=1 sh "$S" on desktop 2>&1 || :)
+    out3=$(printf 'n\n' | PATH=$H/nospark SPARK_SHELL_SEMANTIC_URL="file://$H/model.gguf" SPARK_SHELL_TEST_TTY=1 sh "$S" on desktop -v 2>&1 || :)
     printf '%s\n' "$out" | grep -qx 'ok     semantic     na (spark is not installed)' && [ "$d1" = 0 ] && ! printf '%s\n' "$out3" | grep -q '^  search ' \
         && ok "no spark: check says na, the dialog gets no socket, the warning names no model" || bad "semantic no spark" "d1=$d1 $(printf '%s\n' "$out" | grep semantic)"
     printf '#!/bin/sh\nexit 0\n' > "$H/.local/bin/spark"; chmod +x "$H/.local/bin/spark"
@@ -12556,7 +12557,7 @@ else
     mkdir -p "$H/lst"; cat > "$H/lst.sh" <<'EOF'
 REPO=$1; S=$2; . "$REPO/src/login.sh"
 ROOT=''; LOGIN_STATE=${S#/}/state; LOGIN_ACCOUNT=no-such-account
-need() { :; }; login_root() { :; }; ok() { printf 'ok '; }; row() { printf 'todo '; }
+need() { :; }; login_root() { :; }; root_wrote() { :; }; ok() { printf 'ok '; }; row() { printf 'todo '; }
 root_do() { echo "$1" >> "$S/log"; case $1 in chown) [ ! -e "$S/refused" ] ;; *) "$@" ;; esac; }
 : > "$S/refused"; login_state_apply; rm -f "$S/refused"; login_state_apply
 LOGIN_ACCOUNT=$(id -un); login_state_apply; paste -sd ' ' "$S/log"
@@ -12566,7 +12567,7 @@ EOF
     rm -rf "$H/lst" "$H/lst.sh"
     printf '#%%PAM-1.0\nauth include system-auth\n' > "$H/root/etc/pam.d/greetd"; printf '#%%PAM-1.0\nauth required pam_unix.so\nauth optional pam_gnome_keyring.so\n' > "$H/root/etc/pam.d/system-auth"
     rm -f "$le/keyring.pam" "$le/greeter.pam" "$H/root/etc/pam.d/greetd-greeter"
-    _ko=$(LC on login --dry-run 2>&1 || :); _kd=$_ko; _ko=$(LC on login --yes 2>&1 || :)
+    _ko=$(LC on login --dry-run 2>&1 || :); _kd=$_ko; _ko=$(LC on login --yes -v 2>&1 || :)
     printf '%s\n' "$_kd" | grep -q "^would  login        the login screen's own session with its own PAM stack, no keyring for its account: /etc/pam.d/greetd-greeter (sudo)$" && ! printf '%s\n' "$_kd" | grep -q 'two lines in' \
         && printf '%s\n' "$_ko" | grep -q "^ok     login        the login screen's own session has its own PAM stack, with no keyring (/etc/pam.d/greetd-greeter)$" && [ "$(grep -c '' "$H/root/etc/pam.d/greetd")" = 2 ] && [ ! -e "$le/keyring.pam" ] && [ -e "$le/greeter.pam" ] \
         && ok "Void: a stack that holds the keyring's module already (an included file) gets no line of ours; the login screen's own stack is asked for first, then written" || bad "login keyring included" "$_kd | $_ko $(cat "$H/root/etc/pam.d/greetd")"
@@ -17000,7 +17001,7 @@ printf 'DESKTOP=sway\nDESKTOP_BROWSER=yes\nDESKTOP_MAIL=yes\nTHEME=dracula\n' > 
 mzs=$HOME/.local/state/spark-shell; mzf=$HOME/.mozilla/firefox/x1y2z3.default-release; mzt=$HOME/.thunderbird/x1y2z3.default-release
 if python3 -I "$REPO/test/mozilla_hand_back_test.py" --lay dark:own "$HOME" "$mzs"; then   # the fixture laid, or this case fails alone
     ln -s "127.0.0.1:$$" "$mzt/lock"   # thunderbird open: its lock link names a running process, as the app makes it
-    out=$(L on terminal --yes 2>&1 || :)
+    out=$(L on terminal --yes -v 2>&1 || :)
     [ ! -e "$mzf/chrome" ] && grep -qx 'user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", false);' "$mzf/prefs.js" && [ -f "$mzt/chrome/userChrome.css" ] \
         && printf '%s\n' "$out" | grep -q 'restore .*firefox/x1y2z3.default-release -- the colors spark-shell wrote are gone$' \
         && [ "$(jq -c 'keys' "$mzs/default-apps.json" 2>/dev/null)" = '["thunderbird"]' ] && grep -q '^DESKTOP_BROWSER=yes$' "$HOME/.config/spark-shell/config" \
