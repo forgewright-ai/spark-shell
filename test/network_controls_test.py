@@ -269,9 +269,15 @@ class Network(unittest.TestCase):
         log = self.root / "pkexec.log"
         return log.read_text().splitlines() if log.exists() else []
 
+    @staticmethod
+    def own(rows):
+        """the firewall's own rows: network discovery's switch stands after them on network, a setting of its own"""
+        return [r for r in rows if not r["id"].startswith("firewall:discovery")]
+
     def assert_unread(self, page, said="not read"):
-        self.assertEqual([(r["id"], r["columns"]) for r in page["rows"]], [("firewall:unread", [said])], page)
-        self.assertFalse(any(r.get("switch") or r.get("step") for r in page["rows"]), "no switch and no picks drawn")
+        self.assertEqual([(r["id"], r["columns"]) for r in self.own(page["rows"])], [("firewall:unread", [said])], page)
+        self.assertFalse(any(r.get("switch") or r.get("step") for r in self.own(page["rows"])), "no switch and no picks drawn")
+        self.assertEqual([r["text"] for r in page["rows"]][-1:], ["network discovery"], "the discovery switch after them")
 
     def test_the_wifi_switch_on_iwd_powers_its_device(self):
         (self.root / "nm.off").touch()
@@ -338,7 +344,7 @@ class Network(unittest.TestCase):
         with self.provider("firewall") as p:
             p.ask("resources/subscribe", {"uri": self.FIREWALL_URI})
             got = json.loads(p.ask("resources/read", {"uri": self.FIREWALL_URI})["result"]["contents"][0]["text"])
-            self.assertEqual((got["state"], [r["text"] for r in got["rows"]]), ("loading\u2026", ["loading\u2026"]), got)
+            self.assertEqual((got["state"], [r["text"] for r in self.own(got["rows"])]), ("loading\u2026", ["loading\u2026"]), got)
             self.assertEqual(self.firewall(p)["rows"][0]["switch"]["on"], True)
 
     def test_pkcheck_answering_2_missing_or_hanging_starts_no_read_until_enter(self):

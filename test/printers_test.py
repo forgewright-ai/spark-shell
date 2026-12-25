@@ -620,7 +620,9 @@ class Provider(unittest.TestCase):
                              [("Front desk", {"name": "printers_default", "arguments": {"name": "Desk"}}), ("Office", {"name": "printers_default", "arguments": {"name": "Office"}})])
             office = next(r for r in main["rows"] if r["id"] == "printers:printer:Office")
             self.assertEqual((office["text"], office.get("more") or []), ("Office", []))
-            self.assertEqual([r["text"] for r in main["rows"][3:]], ["cancel job 42 on Office", "add a device"])   # last on printing; no scanner tool here
+            # add a device last on printing: here, with no scanner tool on PATH; else the scanners' rows end with it
+            link = [] if shutil.which("scanimage", path=self.env["PATH"]) else ["add a device"]
+            self.assertEqual([r["text"] for r in main["rows"][3:]], ["cancel job 42 on Office", *link])
             page = p.rows(desk["children"])
             self.assertEqual(page["title"], "Front desk")
             self.assertNotIn("default", page["state"], "the default is the pick, never a word of a printer's state (decision 3a)")
