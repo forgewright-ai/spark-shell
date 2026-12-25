@@ -619,7 +619,7 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
         e - pen.width(words, Size::Small).min((e - nx - 6.0 * m.cw - m.air(VALUE_AIR)).max(4.0 * m.sw))
     } else {
         // a long name (pt "caches de aplicativos", "perguntar ao spark") puts its words further, as far as they
-        // still stand whole; past that the name is cut, as a process's long name is (a Debian install, 2026-12-25)
+        // still stand whole; a name past half the row is cut, as a process's long name is (a Debian install, 2026-12-25)
         let at = (c.area.left + c.column).max(nx);
         let whole = nx + pen.width(name, Size::Main) + m.air(VALUE_AIR) + if signal.is_some() { 2.0 * (m.cw + m.up.round()) } else { 0.0 };
         if words.is_empty() || whole <= at {
@@ -630,7 +630,13 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
             } else {
                 Size::Small
             };
-            whole.min(e - pen.width(words, size)).max(at)
+            // a name of half the row or less is a label and stays whole (ask spark, what was typed cut after it)
+            let keep = if whole - nx <= (e - nx) / 2.0 {
+                pen.width(words, size).min(8.0 * m.cw)
+            } else {
+                pen.width(words, size)
+            };
+            whole.min(e - keep).max(at)
         }
     };
     // a Wi-Fi network's signal: the bar's icon after the name, a space after it, as tall as the text stands

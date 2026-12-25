@@ -188,9 +188,15 @@ pub fn names_cut_at_600() -> Vec<String> {
     let tr = spark_theme::lang::tr;
     let rows = serde_json::json!({"title": "printers", "rows": [
         {"id": "x:caches", "sign": "blank", "text": tr("app caches"), "columns": ["1.2 GB"], "tool": {"name": "printers_test", "arguments": {}}, "more": []},
-        {"id": "x:ask", "sign": "blank", "text": tr("ask spark"), "columns": [tr("spark is off")], "tool": {"name": "printers_test", "arguments": {}}, "more": []}]});
+        {"id": "x:ask", "sign": "blank", "text": tr("ask spark"), "columns": [tr("spark is off")], "tool": {"name": "printers_test", "arguments": {}}, "more": []},
+        {"id": "x:typed", "sign": "blank", "text": tr("ask spark"), "columns": ["what does the firewall do when it is off and a rule is added to it"], "tool": {"name": "printers_test", "arguments": {}}, "more": []}]});
     let mut a = settings(&[("printers", rows)]);
     open(&mut a, "printing");
     let s = scene_of(&mut a);
-    words(&s).into_iter().map(|w| w.0).filter(|w| w.contains('\u{2026}')).collect()
+    // what was typed after ask spark is the one cut wanted
+    words(&s)
+        .into_iter()
+        .map(|w| w.0)
+        .filter(|w| w.contains('\u{2026}') && !w.starts_with("what does"))
+        .collect()
 }
