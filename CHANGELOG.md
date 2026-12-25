@@ -1,5 +1,11 @@
 # Changelog
 
+## vnext
+
+- The first screen of `spark-shell on` in Portuguese and Spanish: a
+  long label no longer runs into its text, and the columns follow the
+  longest label. The line that asks for sudo is now whole in the
+  person's language.
 ## v0.238.1
 
 - Two changes of the theme or a setting made at the same moment are

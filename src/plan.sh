@@ -38,18 +38,12 @@ plan_flip() {   # plan_flip N -- row N's mark the other way; voice brings the de
     case $1 in 5) [ "$PLAN_D" = yes ] || { PLAN_D=yes; plan_set "$1" yes; return 0; } ;; esac
     if [ "$(plan_get "$1")" = yes ]; then plan_set "$1" no; else plan_set "$1" yes; fi
 }
-plan_line() {   # plan_line N NAME WORDS -- one row, wrapped within 80 under its words
+plan_line() {   # plan_line N NAME WORDS -- one row, wrapped within 80 under its words, from column 8 + PLAN_W (plan_rows sets it)
     if [ "$1" = 1 ]; then _plm='[x]'
     elif [ -n "$(plan_why "$1")" ]; then _plm='   '
     elif [ "$(plan_get "$1")" = yes ]; then _plm='[x]'; else _plm='[ ]'; fi
     _pln=$1; _plt=$2; shift 2
-    printf '%s\n' "$*" | awk -v h="$(printf '  %s %s %-16s' "$_pln" "$_plm" "$_plt")" '{
-        line = h; n = length(h); first = 1
-        for (i = 1; i <= NF; i++) {
-            if (!first && n + 1 + length($i) > 79) { print line; line = sprintf("%24s", ""); n = 24; first = 1 }
-            if (first) { line = line $i; n += length($i); first = 0 } else { line = line " " $i; n += 1 + length($i) }
-        }
-        print line }'
+    row_wrap "  $_pln $_plm $_plt" $((8 + ${PLAN_W:-16})) "$@"
 }
 plan_says() { _pls=$(plan_why "$1"); if [ -n "$_pls" ]; then printf '%s\n' "$_pls"; else shift; printf '%s\n' "$*"; fi; }   # plan_says N WORDS -> the row's reason when it cannot be had, else WORDS
 plan_bytes() {   # -> what the marks fetch, the packages aside
@@ -63,6 +57,11 @@ plan_bytes() {   # -> what the marks fetch, the packages aside
 }
 plan_rows() {   # the screen: the seven rows, then the download, the password, the way back
     printf '%s\n\n' "$(tl 'spark-shell on sets up these parts of this machine:')"
+    # the columns follow the longest label in this language, a space after it (#499)
+    PLAN_W=$(label_width 16 "$(tl terminal)" "$(tl desktop)" "$(tl 'login screen')" "$(tl 'quiet boot')" "$(tl 'voice input')" "$(tl 'local AI')" "$(tl "the AI's voice")")
+    _plu=''; [ "$PLAN_D" != yes ] || [ -n "$(plan_why 2)" ] || _plu=$(tl utilities)
+    _plg=''; [ "$PM" != pacman ] || _plg=$(tl upgrade)
+    WARN_W=$(label_width 13 "$_plu" "$(tl 'in all')" "$(tl password)" "$(tl 'way back')" "$_plg")
     if [ "$OS" = Darwin ]; then plan_line 1 "$(tl terminal)" "$(tl "your shell files and the prompt; Terminal.app's colors and font; Monaspace, %s" "$(size_mb "$NEON_SIZE")")"
     else plan_line 1 "$(tl terminal)" "$(tl 'your shell files and the prompt in your colors; the console colors; Monaspace, %s' "$(size_mb "$NEON_SIZE")")"; fi
     _plp=''; ! wallpaper_target >/dev/null 2>&1 || _plp="; $(tl "spark-shell's own programs, about %s" "$(size_mb "$PROGRAMS_SIZE")")"
@@ -73,12 +72,13 @@ plan_rows() {   # the screen: the seven rows, then the download, the password, t
     plan_line 5 "$(tl 'voice input')" "$(plan_says 5 "$(tl 'dictation; the speech models, %s' "$(size_mb "$VOICE_SIZE")")")"
     plan_line 6 "$(tl 'local AI')" "$(plan_why 6)"
     plan_line 7 "$(tl "the AI's voice")" "$(plan_why 7)"
-    [ "$PLAN_D" != yes ] || [ -n "$(plan_why 2)" ] || warn_wrap "$(tl utilities)" "$(tl '%s, mpv' "$TERM_NAME")"
+    [ -z "$_plu" ] || warn_wrap "$_plu" "$(tl '%s, mpv' "$TERM_NAME")"
     printf '\n'
     warn_wrap "$(tl 'in all')" "$(tl 'about %s to fetch, the packages aside' "$(lang_num "$(LC_ALL=C awk -v b="$(plan_bytes)" 'BEGIN { if (b < 950000000) printf "%d MB", (b + 500000) / 1000000; else printf "%.1f GB", b / 1000000000 }')")")"
     [ "$OS" = Darwin ] || warn_wrap "$(tl password)" "$(tl 'one password (sudo)')"
     warn_wrap "$(tl 'way back')" "$(tl 'spark-shell off puts back what this run sets up; packages stay')"
-    [ "$PM" != pacman ] || warn_wrap "$(tl upgrade)" "$(tl 'missing packages require a full system upgrade; pacman asks first')"
+    [ -z "$_plg" ] || warn_wrap "$_plg" "$(tl 'missing packages require a full system upgrade; pacman asks first')"
+    unset WARN_W
 }
 plan_marks() {   # the rows' bases from the config, and their marks as the screen starts them
     PLAN_SHOWN=1

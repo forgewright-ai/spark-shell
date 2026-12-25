@@ -11086,6 +11086,9 @@ msgstr "o terminal"
 msgid "the console"
 msgstr "o console"
 
+msgid "seatd for the desktop"
+msgstr "o seatd para a área de trabalho"
+
 msgid "the desktop's programs"
 msgstr "os programas da área de trabalho"
 

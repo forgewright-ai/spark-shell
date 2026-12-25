@@ -6513,6 +6513,54 @@ printf '%s\n' "$out" | grep -q '^  4     quiet boot  ' && ok "screen: a quiet bo
 rm -f "$HOME/.config/spark-shell/config"
 rm -f "$snap_a" "$snap_b"
 [ ! -e "$H/sudo.log" ] && ok "warning: a refused or stopped on asks sudo nothing" || bad "warning sudo" "$(cat "$H/sudo.log")"
+# #499: in Portuguese and Spanish every label of the first screen has a space after it and the columns stay in line,
+# under each awk the machine has (Debian's is mawk, which counts bytes); the sudo line holds no English word
+_u48c='BEGIN { for (b = 128; b < 192; b++) CONT[sprintf("%c", b)] = 1 }
+function clen(s,  i, n) { n = 0; for (i = 1; i <= length(s); i++) if (!(substr(s, i, 1) in CONT)) n++; return n }'
+_u48aws='awk'; ! command -v mawk >/dev/null 2>&1 || _u48aws="$_u48aws mawk"; ! command -v gawk >/dev/null 2>&1 || _u48aws="$_u48aws gawk"
+! busybox awk 'BEGIN {}' >/dev/null 2>&1 || _u48aws="$_u48aws busybox"
+_u48b=''
+for _u48aw in $_u48aws; do
+    _u48p=$(tmpd)
+    case $_u48aw in awk) ;; busybox) printf '#!/bin/sh\nexec busybox awk "$@"\n' > "$_u48p/awk"; chmod +x "$_u48p/awk" ;;
+        *) printf '#!/bin/sh\nexec %s "$@"\n' "$(command -v "$_u48aw")" > "$_u48p/awk"; chmod +x "$_u48p/awk" ;; esac
+    for _u48l in pt_BR es; do
+        _u48k=$(SPARK_LANG=$_u48l sh -c "REPO='$REPO'; . '$REPO/test/lang_fixture.sh'; n=1
+            for m in terminal desktop 'login screen' 'quiet boot' 'voice input' 'local AI' \"the AI's voice\"; do printf '%s\t%s\n' \$n \"\$(tl \"\$m\")\"; n=\$((n + 1)); done
+            for m in utilities 'in all' password 'way back'; do printf 'L\t%s\n' \"\$(tl \"\$m\")\"; done")
+        out=$(printf 'n\n' | PATH=$_u48p:$PATH SPARK_LANG=$_u48l A on 2>&1) || :
+        _u48r=$(printf '%s\n' "$out" | K=$_u48k LC_ALL=C awk "$_u48c"'
+            BEGIN { n = split(ENVIRON["K"], ks, "\n"); for (i = 1; i <= n; i++) { split(ks[i], f, "\t"); if (f[1] == "L") list[f[2]] = 1; else row[f[1]] = f[2] } }
+            /^  [1-7] / { r = substr($0, 3, 1); h = substr($0, 1, 8) row[r]
+                if (substr($0, 1, length(h)) != h) { print "row " r " has no label: " $0; next }
+                t = substr($0, length(h) + 1); if (t !~ /^ /) print "row " r " touches: " $0
+                match(t, /^ */); rows++; rc[clen(h) + RLENGTH] = 1 }
+            /^  [^ 0-9]/ { for (l in list) { h = "  " l; if (substr($0, 1, length(h)) != h) continue
+                    t = substr($0, length(h) + 1); if (t !~ /^ /) print "label touches: " $0
+                    match(t, /^ */); lists++; lc[clen(h) + RLENGTH] = 1 } }
+            { if (clen($0) > 79) print "past 79: " $0 }
+            END { for (c in rc) nr++; for (c in lc) nl++
+                  if (rows != 7 || nr != 1) print "rows " rows ", columns " nr
+                  if (lists < 3 || nl != 1) print "list rows " lists ", columns " nl }')
+        [ -z "$_u48r" ] || _u48b="$_u48b
+$_u48aw $_u48l: $_u48r"
+    done
+done
+[ -z "$_u48b" ] && ok "screen: in pt_BR and es every label has a space after it and the columns stay in line, under $_u48aws (#499)" || bad "screen labels in pt_BR and es (#499)" "$_u48b"
+if [ "$(id -u)" -ne 0 ]; then
+    cp "$H/lx/sudo" "$H/sudo.kept"; printf '#!/bin/sh\ncase $1 in -n|-v) exit 1 ;; esac\nexit 0\n' > "$H/lx/sudo"
+    _u48b=''
+    for _u48l in pt_BR es; do
+        _u48s=$(SPARK_LANG=$_u48l sh -c "REPO='$REPO'; . '$REPO/test/lang_fixture.sh'; tl 'spark-shell needs sudo once, now: %s.' ''")
+        _u48s=${_u48s%.}
+        rc=0; out=$(printf '\ny\n' | SPARK_SHELL_TEST_TTY=sudo SPARK_LANG=$_u48l L on 2>&1) || rc=$?
+        _u48w=$(printf '%s\n' "$out" | grep -F "$_u48s" || :)
+        { [ "$rc" = 1 ] && [ -n "$_u48w" ] && ! printf '%s\n' "$_u48w" | sed "s/^.*$_u48s//" | grep -qE '(^| )(the|packages|and|for)( |[.]|$)|login screen'; } || _u48b="$_u48b
+$_u48l rc=$rc: ${_u48w:-$out}"
+    done
+    mv "$H/sudo.kept" "$H/lx/sudo"; rm -f "$H/sudo.log"
+    [ -z "$_u48b" ] && ok "on: the sudo line is whole in pt_BR and es, no English word in its list (#499)" || bad "sudo line in pt_BR and es (#499)" "$_u48b"
+fi
 # on --yes and --dry-run take the screen's marks, unseen (the owner, 2026-12-15): on a new machine the designed
 # experience, the login screen among it; on terminal the terminal alone; a machine set up before keeps what it has. Dry
 # runs alone: nothing here is set up for real

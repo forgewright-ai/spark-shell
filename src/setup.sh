@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- setup: on, off, status and check
-# sets: LAYOUT_SEEN SEEN
+# sets: LAYOUT_SEEN LETTERS_AWK SEEN
 # reads: APPS CONFIG CONFIG_DIR DESKTOP_RENDERED DIALOG_BIN DIALOG_URL DISTRO FAMILIES_SAID LAYOUTS_DIR LOGIN_ETC LOGIN_LOCALE MICRO_RENDERED MODE NEON NEON_OLD NEON_SIZE NEON_VERSION OS PKG_GUARD PLAN_SHOWN PM PROGRAMS_SIZE PROVIDE_SECTIONS RENDERED REPO SCREENS_CONF SEMANTIC_MODEL SEMANTIC_SIZE SPARK_CONFIG_DIR TERM_NAME THEME_ENV TMP VOICE_SIZE WM_NAME YES
 # `on` is the terminal seat, `on desktop` the seat and the desktop; `off
 # desktop` takes the desktop back, `off` everything. The nouns are desktop
@@ -29,15 +29,28 @@ ask_continue() {   # the question; anything but y or yes stops here, nothing cha
     echo "$(tl 'spark-shell: nothing was changed.')"; exit 1
 }
 answer_yes() { case $1 in y|Y|yes|Yes|YES|s|S|si|Si|SI|sim|Sim|SIM|"$(printf 's\303\255')") return 0 ;; esac; return 1; }   # answer_yes ANSWER -- yes, si with its accent or sim: a person answers in the language they read
-warn_wrap() {   # warn_wrap LABEL WORDS... -- one row of the desktop list, wrapped within 80 columns
-    _l=$1; shift
-    printf '%s\n' "$*" | awk -v l="$_l" '{
-        line = sprintf("  %-13s", l); n = length(line); first = 1
+# clen(s): letters, not bytes. Run under LC_ALL=C, every awk (mawk, gawk, busybox, Apple's) sees bytes; a UTF-8
+# continuation byte (128 to 191) starts no letter, so it is not counted. A locale's own count differs by awk (#499)
+LETTERS_AWK='BEGIN { for (b = 128; b < 192; b++) CONT[sprintf("%c", b)] = 1 }
+function clen(s,  i, n) { n = 0; for (i = 1; i <= length(s); i++) if (!(substr(s, i, 1) in CONT)) n++; return n }'
+label_width() {   # label_width MIN LABEL... -> the column the labels' text starts at: the longest label and a space, MIN at least
+    _lwm=$1; shift
+    printf '%s\n' "$@" | LC_ALL=C awk -v w="$_lwm" "$LETTERS_AWK"' { n = clen($0) + 1; if (n > w) w = n } END { print w }'
+}
+row_wrap() {   # row_wrap HEAD COLUMN WORDS... -- HEAD, its words from COLUMN on (one space at least), wrapped within 80 under them
+    _rwh=$1; _rwc=$2; shift 2
+    printf '%s\n' "$*" | LC_ALL=C awk -v h="$_rwh" -v c="$_rwc" "$LETTERS_AWK"' {
+        line = h " "; n = clen(line); while (n < c) { line = line " "; n++ }
+        pad = sprintf("%" n "s", ""); col = n; first = 1
         for (i = 1; i <= NF; i++) {
-            if (!first && n + 1 + length($i) > 79) { print line; line = sprintf("%15s", ""); n = 15; first = 1 }
-            if (first) { line = line $i; n += length($i); first = 0 } else { line = line " " $i; n += 1 + length($i) }
+            if (!first && n + 1 + clen($i) > 79) { print line; line = pad; n = col; first = 1 }
+            if (first) { line = line $i; n += clen($i); first = 0 } else { line = line " " $i; n += 1 + clen($i) }
         }
         print line }'
+}
+warn_wrap() {   # warn_wrap LABEL WORDS... -- one row of a list, its words at column 2 + WARN_W (13 unless the list set it: label_width)
+    _l=$1; shift
+    row_wrap "  $_l" $((2 + ${WARN_W:-13})) "$@"
 }
 on_warning_fetches() {   # the rows of what on desktop fetches besides the packages, each with its size, then what they come to: no download is a surprise
     _owf=$NEON_SIZE
