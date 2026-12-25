@@ -313,3 +313,11 @@ fn time_and_language_and_minimized_windows_say_their_names_in_spanish() {
     assert_eq!(a.placeholder(), trf("search %s", &tr("minimized windows")));
     assert_ne!(tr("minimized windows"), "minimized windows");
 }
+
+/// A player's row in Spanish, at 12 and 16 points in the window: the title up to the name at the row's end.
+#[test]
+fn a_players_title_takes_the_row_up_to_its_name_in_spanish() {
+    spanish();
+    let found: Vec<String> = [12.0, 16.0].into_iter().flat_map(common::player_rows_hold).collect();
+    assert!(found.is_empty(), "{found:#?}");
+}

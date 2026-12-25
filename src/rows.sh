@@ -6,12 +6,12 @@
 # is built by jq with --arg, every request is parsed by jq; a method or a
 # tool name is matched by case, never run as a name
 PROVIDE_PROTOCOL=2025-06-18
-PROVIDE_SECTIONS="lan wifi vpn firewall bt printers scanners out mic media bat clock theme window display keyboard mouse touchpad notifications storage power passwords accounts notes reminders bar home language layout apps system about undo files"   # every panel section but spark, and files
+PROVIDE_SECTIONS="lan wifi vpn firewall bt printers scanners output microphone media bat clock theme window display keyboard mouse touchpad notifications storage power passwords accounts notes reminders bar home language layout apps system about undo files"   # every panel section but spark, and files
 PROVIDE_DIALOG_SECTIONS=clipboard   # the dialog's pages alone: never on spark's MCP list, so no model is offered one (A4)
 PROVIDE_DIALOG_TOOLS='clipboard_copy clipboard_remove clipboard_clear clipboard_restore files_job files_job_stop theme_online theme_keep theme_let_go theme_job theme_job_stop theme_device'   # their steps, a person's each
-PROVIDE_SECTIONS_OLD='tools pointer'   # the names a section had before: tools is system since v0.153, pointer is mouse and touchpad since v0.169. A line spark's MCP list holds under one is ours to take off
+PROVIDE_SECTIONS_OLD='tools pointer out mic'   # the names a section had before: tools is system since v0.153, pointer is mouse and touchpad since v0.169, out and mic are output and microphone since v0.238. A line spark's MCP list holds under one is ours to take off
 PROVIDE_LINE_MAX=65536    # a request longer than this is refused whole
-PROVIDE_TOOLS="language_use firewall_enable firewall_disable firewall_defaults firewall_rule firewall_remove_rule firewall_confirm firewall_cancel firewall_undo firewall_reconcile firewall_adopt vpn_prepare_wireguard vpn_prepare_openvpn vpn_prepare_import vpn_import_create vpn_import_cancel vpn_connect vpn_authenticate vpn_connect_saved vpn_disconnect vpn_remove vpn_restore vpn_wireguard_endpoint vpn_openvpn_endpoint vpn_dns vpn_address vpn_route vpn_routing vpn_wireguard_routes printers_default printers_pause printers_resume printers_cancel printers_test printers_remove printers_option printers_add printers_find scanners_document scanners_page scanners_save scanners_discard scanners_photo scanners_find timer_start timer_pause timer_stop timer_add timer_restore timer_again stopwatch_run stopwatch_lap stopwatch_clear time_format time_week time_zone time_auto time_date time_time wifi_connect wifi_disconnect wifi_forget bt_connect bt_disconnect bt_pair bt_remove bt_scan bt_power out_restore out_use out_level out_adjust out_mute out_unmute mic_restore mic_use mic_level mic_adjust mic_mute mic_unmute media_play media_pause media_toggle media_next media_previous media_stop media_player theme_palette theme_copy_color theme_export_palette theme_save theme_delete theme_restore theme_rename theme_duplicate theme_export theme_publish theme_install theme_color theme_colors theme_pointer theme_clock theme_pair theme_portrait theme_panel theme_loop theme_reel theme_back theme_text theme_transparency theme_preview theme_animation theme_saver theme_family theme_face theme_motion theme_alpha theme_wallpaper theme_wallpaper_color theme_wallpaper_picture theme_picture theme_words window_split window_tabs window_stacked window_restore window_move window_place window_focus window_close window_end window_force window_capture notes_new notes_open notes_add notes_append notes_find reminders_add reminders_done reminders_snooze reminders_restore reminders_delete display_idle display_lock display_brightness display_scale display_mode display_position display_place display_transform display_restore display_keep display_back display_main display_on display_off display_vrr display_hdr display_mirror display_touch keyboard_use keyboard_osk keyboard_header keyboard_repeat_delay keyboard_repeat_rate keyboard_caps keyboard_compose keyboard_remove mouse_speed mouse_acceleration mouse_natural_scroll mouse_scroll_speed mouse_primary touchpad_speed touchpad_tap touchpad_natural_scroll touchpad_scroll_speed touchpad_right_click touchpad_typing_off touchpad_mouse_off notifications_do_not_disturb notifications_dismiss notifications_restore storage_mount storage_unmount storage_open storage_eject storage_unlock storage_lock storage_connect storage_disconnect storage_forget storage_login storage_restore power_lock power_suspend power_logout power_restart power_shutdown power_battery_warning power_battery_shutdown passwords_unlock passwords_lock passwords_add passwords_copy passwords_rename passwords_change passwords_remove accounts_ai accounts_own_password accounts_add accounts_role accounts_disable accounts_enable accounts_remove accounts_password accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove bar_on bar_off bar_top bar_bottom bar_left bar_right bar_size bar_show bar_tray bar_motion pad_place pad_show pad_header home_show home_size home_spacing home_semantic home_previews home_attach home_types home_model home_clipboard home_talk calc bar_workspaces bar_module bar_move bar_settings bar_restore layout_open layout_new layout_save layout_add layout_delete layout_restore layout_rename layout_back apps_open apps_terminal about_open about_site undo_all files_browse files_open files_app files_show files_attach files_reveal files_rename files_move files_copy files_extract files_compress files_trash files_restore files_purge files_empty files_new_folder files_new_text files_sort files_find files_say files_play files_stop lan_address lan_auto lan_dns lan_restore wifi_address wifi_auto wifi_dns wifi_restore wifi_setup wifi_hidden system_check system_fix system_copy_details system_update system_update_system system_export system_front system_end system_force system_measure system_memory_guard system_clean_packages"
+PROVIDE_TOOLS="language_use firewall_enable firewall_disable firewall_defaults firewall_rule firewall_remove_rule firewall_confirm firewall_cancel firewall_undo firewall_reconcile firewall_adopt vpn_prepare_wireguard vpn_prepare_openvpn vpn_prepare_import vpn_import_create vpn_import_cancel vpn_connect vpn_authenticate vpn_connect_saved vpn_disconnect vpn_remove vpn_restore vpn_wireguard_endpoint vpn_openvpn_endpoint vpn_dns vpn_address vpn_route vpn_routing vpn_wireguard_routes printers_default printers_pause printers_resume printers_cancel printers_test printers_remove printers_option printers_add printers_find scanners_document scanners_page scanners_save scanners_discard scanners_photo scanners_find timer_start timer_pause timer_stop timer_add timer_restore timer_again stopwatch_run stopwatch_lap stopwatch_clear time_format time_week time_zone time_auto time_date time_time wifi_connect wifi_disconnect wifi_forget bt_connect bt_disconnect bt_pair bt_remove bt_scan bt_power output_restore output_use output_volume output_adjust output_mute output_unmute microphone_restore microphone_use microphone_volume microphone_adjust microphone_mute microphone_unmute media_play media_pause media_toggle media_next media_previous media_stop media_player theme_palette theme_copy_color theme_export_palette theme_save theme_delete theme_restore theme_rename theme_duplicate theme_export theme_publish theme_install theme_color theme_colors theme_pointer theme_clock theme_pair theme_portrait theme_panel theme_loop theme_reel theme_back theme_text theme_transparency theme_preview theme_animation theme_saver theme_family theme_face theme_motion theme_alpha theme_wallpaper theme_wallpaper_color theme_wallpaper_picture theme_picture theme_words window_split window_tabs window_stacked window_restore window_move window_place window_focus window_close window_end window_force window_capture notes_new notes_open notes_add notes_append notes_find reminders_add reminders_done reminders_snooze reminders_restore reminders_delete display_idle display_lock display_brightness display_scale display_mode display_position display_place display_transform display_restore display_keep display_back display_main display_on display_off display_vrr display_hdr display_mirror display_touch keyboard_use keyboard_osk keyboard_header keyboard_repeat_delay keyboard_repeat_rate keyboard_caps keyboard_compose keyboard_remove mouse_speed mouse_acceleration mouse_natural_scroll mouse_scroll_speed mouse_primary touchpad_speed touchpad_tap touchpad_natural_scroll touchpad_scroll_speed touchpad_right_click touchpad_typing_off touchpad_mouse_off notifications_do_not_disturb notifications_dismiss notifications_restore storage_mount storage_unmount storage_open storage_eject storage_unlock storage_lock storage_connect storage_disconnect storage_forget storage_login storage_restore power_lock power_suspend power_logout power_restart power_shutdown power_battery_warning power_battery_shutdown passwords_unlock passwords_lock passwords_add passwords_copy passwords_rename passwords_change passwords_remove accounts_ai accounts_own_password accounts_add accounts_role accounts_disable accounts_enable accounts_remove accounts_password accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove bar_on bar_off bar_top bar_bottom bar_left bar_right bar_size bar_show bar_tray bar_motion pad_place pad_show pad_header home_show home_size home_spacing home_semantic home_previews home_attach home_types home_model home_clipboard home_talk calc bar_workspaces bar_module bar_move bar_settings bar_restore layout_open layout_new layout_save layout_add layout_delete layout_restore layout_rename layout_back apps_open apps_terminal about_open about_site undo_all files_browse files_open files_app files_show files_attach files_reveal files_rename files_move files_copy files_extract files_compress files_trash files_restore files_purge files_empty files_new_folder files_new_text files_sort files_find files_say files_play files_stop lan_address lan_auto lan_dns lan_restore wifi_address wifi_auto wifi_dns wifi_restore wifi_setup wifi_hidden system_check system_fix system_copy_details system_update system_update_system system_export system_front system_end system_force system_measure system_memory_guard system_clean_packages"
 # the scrubber for every string a provider hands on: what can redraw or
 # reorder a screen goes
 #   C0 but the tab, DEL and C1            \u0000-\u0008 \u000b-\u001f \u007f-\u009f
@@ -54,7 +54,7 @@ tool_spec() {
         printers) tool_spec_printers "$1" ;;
         scanners) tool_spec_scanners "$1" ;;
         bt) tool_spec_bt "$1" ;;
-        out|mic) tool_spec_sound "$1" ;;
+        output|microphone) tool_spec_sound "$1" ;;
         media) tool_spec_media "$1" ;;
         theme) tool_spec_theme "$1" ;;
         window) tool_spec_window "$1" ;;
@@ -205,23 +205,23 @@ tool_spec_media() {   # the media tools: what a player is asked
         media_next)        _ts=media _ta=next _th=f _tt='media next' _td='Skip to the next track.' ;;
         media_previous)    _ts=media _ta=previous _th=f _tt='media previous' _td='Go back to the previous track.' ;;
         media_stop)        _ts=media _ta=stop _th=if _tt='media stop' _td='Stop what plays.' ;;
-        media_player)      _ts=media _ta=player _tp=player _tk=string _te='to:play|pause' _th=if _tt='media player NAME' _td='Play or pause one player by its name, as its row on the media page does. The bar and the media keys stay with the newest player to start.' ;;
+        media_player)      _ts=media _ta=player _tp=player _tk=string _te='to:play|pause|next|previous|stop' _th=if _tt='media player NAME' _td='Play or pause one player by its name, as its row on the sound page does. The bar and the media keys stay with the newest player to start.' ;;
         *) return 1 ;;
     esac
 }
-tool_spec_sound() {   # the out and mic tools
+tool_spec_sound() {   # the output and microphone tools
     case $1 in
-        out_restore|mic_restore) _ts=${1%%_*} _ta=restore _tp=receipt _tk=string _th=f _tt="$_ts restore RECEIPT" _td='Restore only the audio field changed by this receipt, after checking its target and current state.' ;;
-        out_use)           _ts=out _ta=use _tp=name _tk=string _th=i _tt='out use NAME' _td='Play the sound on another output.' ;;
-        out_level)         _ts=out _ta=level _tp=level _tk=level _th=if _tt='out level N' _td='Set the volume, 0 to 100. Native readback must match within one percentage point for mixer rounding; the result reports the actual level.' ;;
-        out_adjust)        _ts=out _ta=adjust _tp=delta _tk=delta _th=f _tt='out adjust DELTA' _td='Change the volume by delta percentage points from its fresh native level. Negative lowers and positive raises; the result is bounded to 0 to 100 and read back. Use this for relative requests; no arithmetic from a remembered level is needed.' ;;
-        out_mute)          _ts=out _ta=mute _th=if _tt='out mute' _td='Mute the sound.' ;;
-        out_unmute)        _ts=out _ta=unmute _th=if _tt='out unmute' _td='Unmute the sound.' ;;
-        mic_use)           _ts=mic _ta=use _tp=name _tk=string _th=i _tt='mic use NAME' _td='Listen on another microphone.' ;;
-        mic_level)         _ts=mic _ta=level _tp=level _tk=level _th=if _tt='mic level N' _td='Set the microphone level, 0 to 100. Native readback must match within one percentage point for mixer rounding; the result reports the actual level.' ;;
-        mic_adjust)        _ts=mic _ta=adjust _tp=delta _tk=delta _th=f _tt='mic adjust DELTA' _td='Change the microphone level by delta percentage points from its fresh native level. Negative lowers and positive raises; the result is bounded to 0 to 100 and read back. Use this for relative requests; no arithmetic from a remembered level is needed.' ;;
-        mic_mute)          _ts=mic _ta=mute _th=if _tt='mic mute' _td='Mute the microphone.' ;;
-        mic_unmute)        _ts=mic _ta=unmute _th=if _tt='mic unmute' _td='Unmute the microphone.' ;;
+        output_restore|microphone_restore) _ts=${1%%_*} _ta=restore _tp=receipt _tk=string _th=f _tt="$_ts restore RECEIPT" _td='Undo the one sound change this receipt holds, after checking the device and its state.' ;;
+        output_use)        _ts=output _ta=use _tp=name _tk=string _th=i _tt='output use NAME' _td='Play sound on another output device.' ;;
+        output_volume)     _ts=output _ta=volume _tp=volume _tk=level _th=if _tt='output volume N' _td='Set the volume, 0 to 100. The level read back may differ by one point from mixer rounding; the result says the level set.' ;;
+        output_adjust)     _ts=output _ta=adjust _tp=delta _tk=delta _th=f _tt='output adjust DELTA' _td='Change the volume by DELTA points from its level now: negative lowers, positive raises, kept within 0 to 100.' ;;
+        output_mute)       _ts=output _ta=mute _th=if _tt='output mute' _td='Mute the output.' ;;
+        output_unmute)     _ts=output _ta=unmute _th=if _tt='output unmute' _td='Unmute the output.' ;;
+        microphone_use)    _ts=microphone _ta=use _tp=name _tk=string _th=i _tt='microphone use NAME' _td='Record from another microphone.' ;;
+        microphone_volume) _ts=microphone _ta=volume _tp=volume _tk=level _th=if _tt='microphone volume N' _td='Set the microphone volume, 0 to 100. The level read back may differ by one point from mixer rounding; the result says the level set.' ;;
+        microphone_adjust) _ts=microphone _ta=adjust _tp=delta _tk=delta _th=f _tt='microphone adjust DELTA' _td='Change the microphone volume by DELTA points from its level now: negative lowers, positive raises, kept within 0 to 100.' ;;
+        microphone_mute)   _ts=microphone _ta=mute _th=if _tt='microphone mute' _td='Mute the microphone.' ;;
+        microphone_unmute) _ts=microphone _ta=unmute _th=if _tt='microphone unmute' _td='Unmute the microphone.' ;;
         *) return 1 ;;
     esac
 }
@@ -548,7 +548,7 @@ tool_json() {   # tool_json NAME -> the tool as tools/list says it
             undo: {type: "object", properties: {name: {type: "string"}, arguments: {type: "object"}}, required: ["name", "arguments"]},
             palette: {type: "object", additionalProperties: {type: "string"}}, transitions: {type: "string"}},
             anyOf: [{type:"object", required:["status","receipt"], properties:{status:{type:"string",enum:["failed","cancelled","partial","unconfirmed"]}}},
-                {type:"object", properties:{status:{type:"string",enum:["succeeded"]}}, required: (if $n == "notes_add" or $n == "notes_append" or ($n | startswith("reminders_")) or ($n | test("^(out|mic)_(level|adjust|mute|unmute)$")) then ["receipt", "effect"] elif $n == "window_focus" or $n == "window_close" then ["effect"] else [] end)}], additionalProperties: false},
+                {type:"object", properties:{status:{type:"string",enum:["succeeded"]}}, required: (if $n == "notes_add" or $n == "notes_append" or ($n | startswith("reminders_")) or ($n | test("^(output|microphone)_(volume|adjust|mute|unmute)$")) then ["receipt", "effect"] elif $n == "window_focus" or $n == "window_close" then ["effect"] else [] end)}], additionalProperties: false},
          annotations: {title: $t, readOnlyHint: ($h | contains("r")), destructiveHint: ($h | contains("d")), idempotentHint: ($h | contains("i")), openWorldHint: false}}
          | if $native != null then .inputSchema=$native else . end
          | if ($n | startswith("firewall_")) then .outputSchema.properties += {operation:{type:"string",pattern:"^[0-9a-f]{64}$"}, recovery:{type:"string",pattern:"^[0-9a-f]{64}$"}, phase:{type:"string",enum:["trial","confirmed","recovered","reconciled","adopted"]}} else . end
@@ -650,7 +650,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
     _pr_time='{}'; [ "$1" != clock ] || _pr_time=$(jq -cn --arg format "$(time_pref CLOCK_FORMAT 24)" --arg week "$(time_pref WEEK_START sunday)" --arg zone "$(time_zone)" --arg auto "$(time_auto_now)" '{format: $format, week: $week, zone: $zone, auto: $auto}')
     _pr_hsz=''; [ "$1" != home ] || _pr_hsz=$(HOME_TEXT=auto home_size_now)   # auto's own size, on home's page alone
     _pr_bat=''; [ "$1" != power ] || [ -z "$(bar_power)" ] || _pr_bat=$(provide_title bat)   # power's row that opens the battery (line 085)
-    _pr_level=''; case $1 in out) _pr_level=$(snd_out | sed -n 2p) ;; mic) _pr_level=$(snd_mic | sed -n 4p) ;; esac   # the volume's amount row (line 074)
+    _pr_level=''; case $1 in output) _pr_level=$(snd_out | sed -n 2p) ;; microphone) _pr_level=$(snd_mic | sed -n 4p) ;; esac   # the volume's amount row (line 074)
     _pr_bar=''; [ "$1" != bar ] || { _pr_bar=$(BAR_TEXT=auto; bar_line_font "$(font_spec)"); _pr_bar=${_pr_bar##* }; _pr_bar=${_pr_bar%px}; _pr_bar=${_pr_bar%%.*}; }   # auto's own size, whatever size is in use
     _asks='[]'
     if [ "$1" = wifi ] && [ -n "$(wifi_tool)" ]; then   # a secured network not saved yet: its password is asked, masked
@@ -681,6 +681,10 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 + (if ($s == "notes" and .[3] == "notes_open") or ($s == "reminders" and ((.[5] // "") | split("|") | .[2] // "") != "") then {end: true, object: true} else {} end)   # a note, a reminder: its time at the end of its row (v0.169); an object, lit by a click (the click rule)
                 + (if .[3] == "window_focus" or .[3] == "layout_open" then {object: true} else {} end)   # a window, a layout: objects of the workspace place
                 + (if ($s == "power" or $s == "reminders" or (.[0] | endswith(":row:why")) or ($s == "wifi" and (.[0] | endswith(":row:looking")))) and .[3] == "" and .[1] == "blank" and .[0] != ($s + ":more") then {muted: true} else {} end)   # what cannot be done or is not there is said, muted
+                + (if $s == "media" and .[3] == "media_player" then (.[4] | fromjson) as $a | ((.[5] // "") | split("|") | .[3] // "") as $k
+                    | {tool: {name: .[3], arguments: $a, said: $a.to}, more: [{name: .[3], arguments: ($a + {to: "stop"}), said: "stop"}], row_kind: "does"}
+                    + (if $k == "skip" then {skip: {previous: {name: .[3], arguments: ($a + {to: "previous"})}, next: {name: .[3], arguments: ($a + {to: "next"})}}} else {} end)
+                  else {} end)   # a player: Enter plays or pauses it, Left and Right skip where it can, stop is an action (group two)
                 + (if $s == "scanners" and .[3] == "scanners_photo" then {more: [{name: "scanners_photo", arguments: ((.[4] | fromjson) + {format: "png"}), said: "scan as PNG"}]} else {} end)   # the PNG of a photo is a step; Enter keeps the JPEG
                 + (if $s == "reminders" then ((.[5] // "") | split("|") | .[3] // "") as $id |
                     if ($id | startswith("spark-shell-")) then {more: ((if .[3] == "reminders_done" then [] else [{name:"reminders_done", arguments:{name:$id}, said:"done"}] end) + [{name:"reminders_snooze", arguments:{name:$id}, said:"again in 10 minutes"}, {name:"reminders_delete", arguments:{name:$id}, said:"remove"}])} else {} end   # done once: a row whose Enter is done lists it there
@@ -866,7 +870,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
               else . end)
             | .rows |= map((.tool // {}) as $t | ($t.name // "") as $n   # a setting the panel turns over by a verb is a switch on a page: its own name, and the verb for a search (also)
                 | {notifications_do_not_disturb: "do not disturb", keyboard_osk: "show", keyboard_header: "header", power_battery_warning: "warning", power_battery_shutdown: "shut down",
-                   bt_power: "bluetooth", out_mute: "mute", out_unmute: "mute", mic_mute: "mute", mic_unmute: "mute"}[$n] as $w
+                   bt_power: "bluetooth", output_mute: "mute", output_unmute: "mute", microphone_mute: "mute", microphone_unmute: "mute"}[$n] as $w
                 | if $w == null then . else
                     (if ($t.arguments | has("state"))
                      then {on: ($t.arguments.state == "off"), turn_on: ($t | .arguments.state = "on"), turn_off: ($t | .arguments.state = "off")}
@@ -875,20 +879,22 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                     | ({power_battery_warning: "a notice at 15% and at 5%", power_battery_shutdown: "at 5%, a minute to cancel, then shut down"}[$n]) as $ln
                     | (if $ln == null then . else .line = ($ln | tr) end)   # what it does, on the line above the keys (line 084)
                     | .id = ($s + ":switch:" + ($n | sub("^[^_]+_"; "") | ltrimstr("un")) + (if $t.arguments.adapter then ":" + $t.arguments.adapter else "" end)) end)
-            | .rows |= map(if ($s == "out" or $s == "mic" or $s == "language") and .switch == null then   # one of several: the check every list of choices has; a dot says a state (connected)
+            | .rows |= map(if ($s == "output" or $s == "microphone" or $s == "language") and .switch == null then   # one of several: the check every list of choices has; a dot says a state (connected)
                 (if .sign == "dot" then .sign = "check" elif .sign == "ring" and .tool then .sign = "blank" else . end) else . end)
-            # sound: the volume as one amount, then mute, then the devices under their heading (line 074). The two steps of
-            # the volume keys stay in the panel, which the model reads (ask.sh); the page shows the amount in their place
-            | (if ($s == "out" or $s == "mic") and ($level | test("^[0-9]+$")) and any(.rows[]; (.tool.name // "") == ($s + "_adjust")) then
+            # sound: the devices first, then the volume as one amount, then mute, all under the heading of the section, which
+            # each row keeps as its group (group two, 2026-12-24). The two steps of the volume keys stay in the panel, which
+            # the model reads (ask.sh); the page shows the amount in their place
+            | (if $s == "output" or $s == "microphone" then ($s | tr) as $g | .rows |= map(.group = $g) else . end)
+            | (if ($s == "output" or $s == "microphone") and ($level | test("^[0-9]+$")) and any(.rows[]; (.tool.name // "") == ($s + "_adjust")) then
                 ($level | tonumber) as $lv | ([range(0; 101; 5)] + [$lv] | unique) as $v
-                | .rows |= ([{id: ($s + ":row:volume"), sign: "blank", text: ("volume" | tr), tool: null, more: [], columns: [], group: null, row_kind: "amount",
-                              step: {values: [$v[] | {shown: "\(.)%", sent: tostring}], at: ($v | index($lv)), set: {name: ($s + "_level"), arguments: {}}, key: "level", words: ["quieter", "louder"], number: true, kind: "amount"}}]
-                    + map(select(.id == ($s + ":switch:mute")))
-                    + [.[] | select(.id != ($s + ":switch:mute") and (.tool.name // "") != ($s + "_adjust")) | .group //= ((if $s == "out" then "output" else "input" end) | tr)])
+                | .rows |= ([.[] | select(.id != ($s + ":switch:mute") and (.tool.name // "") != ($s + "_adjust"))]
+                    + [{id: ($s + ":row:volume"), sign: "blank", text: ("volume" | tr), tool: null, more: [], columns: [], group: ($s | tr), row_kind: "amount",
+                              step: {values: [$v[] | {shown: "\(.)%", sent: tostring}], at: ($v | index($lv)), set: {name: ($s + "_volume"), arguments: {}}, key: "volume", words: ["quieter", "louder"], number: true, kind: "amount"}}]
+                    + map(select(.id == ($s + ":switch:mute"))))
               else . end)
-            # one pick from rows of one choice each (rule B 7): the output, the input, the language. Each value the own
-            # tool of its row; the one in use has none, as it is in use. Rows the panel gives no tool stay rows. The pick keeps
-            # the heading its rows stood under (the output, the input): alone there, it is named by it and the dialog draws none
+            # one pick from rows of one choice each (rule B 7): the device, the language. Each value the own tool of its row;
+            # the one in use has none, as it is in use. Rows the panel gives no tool stay rows. The pick keeps the group its
+            # rows stood under: a sound device is named by its group where two picks share a name (output, then device)
             | def one_pick($id; $text; f):
                 [.rows[] | select(f)] as $p
                 | if ($p | length) > 0 and ([$p[] | select(.sign == "check")] | length) == 1 and all($p[]; .sign == "check" or .tool != null) then
@@ -899,8 +905,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                     | .rows |= (.[:$at] + [$one] + [.[$at:][] | select(f | not)])
                     | [$p[].id] as $ids | .short |= reduce (.[] | . as $i | if ($ids | index([$i])) then $id else $i end) as $x ([]; if index([$x]) then . else . + [$x] end)
                   else . end;
-              if $s == "out" then one_pick("out:row:output"; "output"; .sign == "check" or (.tool.name // "") == "out_use")
-              elif $s == "mic" then one_pick("mic:row:input"; "input"; .sign == "check" or (.tool.name // "") == "mic_use")
+              if $s == "output" or $s == "microphone" then one_pick($s + ":row:device"; "device" | tr; .sign == "check" or (.tool.name // "") == ($s + "_use"))
               elif $s == "language" then one_pick("language:row:language"; "language"; (.tool.name // "") == "language_use")
               else . end
             # the place of the bar: one pick named by its group, each place a value with its own tool (bar_top, bar_off),
@@ -945,8 +950,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
             # A state is an empty list, a choice or a limit of this machine (nothing playing, no battery, a VPN where no
             # NetworkManager runs): row:none, muted, with its reason or the way to set it up.
             | .rows |= map(if .id == $s + ":row:none" then .muted = true else . end)
-            # what plays is shown whole: its player goes to the line above the keys, never a column that cuts the title (line 159)
-            | (if $s == "media" then .rows |= map(if .tool == null and (.columns | length) == 1 and .muted != true then .line = .columns[0] | .columns = [] else . end) else . end)
+
             # a tick is never part of a name: a saved network says so in its summary, and where it is out of reach (line 155)
             | (if $s == "wifi" then (" " + $tick + " saved") as $sv | .rows |= map(if (.text | contains($sv)) then
                 .text = (.text | split($sv) | join("")) | .columns = [(if (.columns | index("not in reach")) then "saved, not in reach" else "saved" end) | tr] else . end) else . end)

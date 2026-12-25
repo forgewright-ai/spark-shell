@@ -16,18 +16,18 @@ const SOCK: &str = "/run/test/semantic.sock";
 fn serve(app: &mut App, tx: SyncSender<spark_dialog::mcp::Incoming>) -> Arc<Mutex<Vec<Value>>> {
     let calls = Arc::new(Mutex::new(vec![]));
     let out_tools = json!([
-        {"name": "out_level", "title": "out level N", "description": "Set the output volume from 0 to 100.",
+        {"name": "output_volume", "title": "output volume N", "description": "Set the output volume from 0 to 100.",
          "inputSchema": {"type": "object", "properties": {"level": {"type": "integer", "minimum": 0, "maximum": 100}}, "required": ["level"]},
          "annotations": {"destructiveHint": false}},
-        {"name": "out_adjust", "title": "out adjust DELTA", "description": "Turn the output volume up or down by DELTA.",
+        {"name": "output_adjust", "title": "output adjust DELTA", "description": "Turn the output volume up or down by DELTA.",
          "inputSchema": {"type": "object", "properties": {"delta": {"type": "integer", "minimum": -100, "maximum": 100}}, "required": ["delta"]},
          "annotations": {"destructiveHint": false}},
-        {"name": "out_mute", "title": "out mute", "description": "Mute the output.",
+        {"name": "output_mute", "title": "output mute", "description": "Mute the output.",
          "inputSchema": {"type": "object", "properties": {}}, "annotations": {"destructiveHint": false}}
     ]);
     let out_rows = json!({"title": "Sound", "state": "volume 70", "rows": [
-        {"id": "volume", "sign": "blank", "text": "volume 70", "tool": {"name": "out_level", "arguments": {"level": 70}}},
-        {"id": "devices", "sign": "opens", "text": "devices", "tool": null, "children": "spark-shell://out/rows/devices"}
+        {"id": "volume", "sign": "blank", "text": "volume 70", "tool": {"name": "output_volume", "arguments": {"level": 70}}},
+        {"id": "devices", "sign": "opens", "text": "devices", "tool": null, "children": "spark-shell://output/rows/devices"}
     ]});
     let theme_tools = json!([{"name": "theme_palette", "title": "theme NAME", "description": "Use a palette everywhere.",
         "inputSchema": {"type": "object", "properties": {"name": {"type": "string", "minLength": 1}}, "required": ["name"]},
@@ -50,14 +50,15 @@ fn serve(app: &mut App, tx: SyncSender<spark_dialog::mcp::Incoming>) -> Arc<Mute
             }
         })
     };
-    app.servers.push(stub(0, "out", script("out", out_tools, out_rows, calls.clone()), tx.clone()));
+    app.servers
+        .push(stub(0, "output", script("output", out_tools, out_rows, calls.clone()), tx.clone()));
     app.servers.push(stub(1, "theme", script("theme", theme_tools, theme_rows, calls.clone()), tx));
     calls
 }
 
 /// The home with the semantic search served and a model that answers: the ask row stands under the matches.
 fn started() -> (App, Receiver<spark_dialog::mcp::Incoming>, Arc<Mutex<Vec<Value>>>) {
-    let (mut app, rx, tx) = app_with(&["out", "theme"]);
+    let (mut app, rx, tx) = app_with(&["output", "theme"]);
     app.cfg.spark = "/bin/sh".into();
     app.cfg.model = true;
     app.model_on = true;
@@ -151,7 +152,7 @@ fn no_semantic_search_is_asked_without_its_socket() {
 
 #[test]
 fn the_rows_are_turned_into_vectors_once_when_every_provider_is_ready() {
-    let (mut app, rx, tx) = app_with(&["out", "theme"]);
+    let (mut app, rx, tx) = app_with(&["output", "theme"]);
     app.cfg.semantic = Some(SOCK.into());
     serve(&mut app, tx);
     app.start();
@@ -191,28 +192,28 @@ fn a_ranking_for_older_words_is_ignored() {
     assert!(new > old);
     let searches = app.jobs.iter().filter(|j| matches!(j, Job::Rank(Helper::Rank(s), ..) if *s != 0)).count();
     assert_eq!(searches, 1, "the older search is not sent");
-    only(&mut app, old, &old_items, &step("out_adjust"), 0.9);
+    only(&mut app, old, &old_items, &step("output_adjust"), 0.9);
     assert!(app.meaning.is_none(), "the scores for the older words land nowhere");
-    assert!(!app.items().contains(&step("out_adjust")));
-    only(&mut app, new, &items, &step("out_adjust"), 0.9);
+    assert!(!app.items().contains(&step("output_adjust")));
+    only(&mut app, new, &items, &step("output_adjust"), 0.9);
     assert_eq!(app.meaning.as_ref().map(|(w, f)| (w.as_str(), f.len())), Some(("make it louder please", 1)));
-    assert!(app.items().contains(&step("out_adjust")));
+    assert!(app.items().contains(&step("output_adjust")));
     // a word more: what the older words meant is not shown for these
     type_words(&mut app, " now");
-    assert!(!app.items().contains(&step("out_adjust")));
+    assert!(!app.items().contains(&step("output_adjust")));
 }
 
 #[test]
 fn a_meaning_match_is_lit_only_when_close_enough() {
     let (mut app, _, _) = started();
     let (serial, items) = rest(&mut app, "make it a bit louder");
-    only(&mut app, serial, &items, &step("out_adjust"), 0.71);
-    assert!(app.items().contains(&step("out_adjust")), "shown at 0.71");
+    only(&mut app, serial, &items, &step("output_adjust"), 0.71);
+    assert!(app.items().contains(&step("output_adjust")), "shown at 0.71");
     assert_eq!(lit(&app), Some(Item::Ask), "not lit under 0.72: Enter asks");
     let (mut app, _, _) = started();
     let (serial, items) = rest(&mut app, "make it a bit louder");
-    only(&mut app, serial, &items, &step("out_adjust"), 0.72);
-    assert_eq!(lit(&app), Some(step("out_adjust")), "lit at 0.72");
+    only(&mut app, serial, &items, &step("output_adjust"), 0.72);
+    assert_eq!(lit(&app), Some(step("output_adjust")), "lit at 0.72");
 }
 
 #[test]
@@ -221,16 +222,16 @@ fn a_row_named_by_the_words_keeps_the_light() {
     let (serial, items) = rest(&mut app, "nord");
     let nord = row(&app, "nord");
     assert_eq!(lit(&app), Some(nord.clone()), "the name lights its row");
-    only(&mut app, serial, &items, &step("out_mute"), 0.95);
+    only(&mut app, serial, &items, &step("output_mute"), 0.95);
     assert_eq!(lit(&app), Some(nord), "a closer meaning does not take the light from a name");
-    assert!(app.items().contains(&step("out_mute")), "the meaning match is shown under it");
+    assert!(app.items().contains(&step("output_mute")), "the meaning match is shown under it");
 }
 
 #[test]
 fn matches_under_the_shown_closeness_are_not_shown_and_five_at_most() {
     let (mut app, _, _) = started();
     let (serial, items) = rest(&mut app, "something about the desktop");
-    let mute = step("out_mute");
+    let mute = step("output_mute");
     // every thing close, a little less each time down the list, and the mute just under 0.65
     let score = |it: &Item| {
         let at = items.iter().position(|x| x == it).unwrap() as f32;
@@ -277,7 +278,7 @@ fn enter_on_a_place_a_setting_or_a_list_found_by_meaning_opens_it_at_once() {
         (
             "which speakers do I have",
             Item::Row(0, 1),
-            View::Folder(0, "spark-shell://out/rows/devices".into()),
+            View::Folder(0, "spark-shell://output/rows/devices".into()),
         ),
     ];
     for (words, it, opens) in cases {
@@ -418,7 +419,7 @@ fn an_empty_fill_never_invents_a_step_even_when_all_values_are_optional() {
     let (mut app, _rx, calls) = started();
     app.providers[0].tools[1].schema = json!({"type": "object", "properties": {"delta": {"type": "integer"}}});
     let (serial, items) = rest(&mut app, "turn it up");
-    only(&mut app, serial, &items, &step("out_adjust"), 0.9);
+    only(&mut app, serial, &items, &step("output_adjust"), 0.9);
     app.enter();
     let fill = app
         .jobs
@@ -438,22 +439,22 @@ fn an_empty_fill_never_invents_a_step_even_when_all_values_are_optional() {
 fn a_step_that_takes_nothing_found_by_meaning_waits_in_the_box_and_a_second_enter_runs_it() {
     let (mut app, rx, calls) = started();
     let (serial, items) = rest(&mut app, "silence the speakers");
-    only(&mut app, serial, &items, &step("out_mute"), 0.9);
-    assert_eq!(lit(&app), Some(step("out_mute")));
+    only(&mut app, serial, &items, &step("output_mute"), 0.9);
+    assert_eq!(lit(&app), Some(step("output_mute")));
     app.enter();
-    assert!(app.staged_now() && app.input == "out mute", "{:?}", app.input);
+    assert!(app.staged_now() && app.input == "output mute", "{:?}", app.input);
     assert!(!model_called(&app), "a step that takes nothing has nothing for spark to read");
     assert!(calls.lock().unwrap().is_empty());
     app.enter();
     assert!(pump(&mut app, &rx, |_| !calls.lock().unwrap().is_empty()));
-    assert_eq!(calls.lock().unwrap()[0]["name"], "out_mute");
+    assert_eq!(calls.lock().unwrap()[0]["name"], "output_mute");
 }
 
 #[test]
 fn a_step_whose_fill_lacks_a_value_asks_it_and_a_number_typed_goes_as_a_number() {
     let (mut app, rx, calls) = started();
     let (serial, items) = rest(&mut app, "make it a bit louder");
-    only(&mut app, serial, &items, &step("out_adjust"), 0.9);
+    only(&mut app, serial, &items, &step("output_adjust"), 0.9);
     app.enter();
     let fill = app
         .jobs
@@ -465,7 +466,7 @@ fn a_step_whose_fill_lacks_a_value_asks_it_and_a_number_typed_goes_as_a_number()
         .expect("spark is asked for the step's values");
     app.helper(
         Helper::Fill(fill),
-        Ok(json!({"answer": "", "steps": [{"name":"out_adjust", "arguments":{}}], "refused": []}).to_string()),
+        Ok(json!({"answer": "", "steps": [{"name":"output_adjust", "arguments":{}}], "refused": []}).to_string()),
     );
     assert!(matches!(&app.mode, Mode::Ask { field, .. } if field == "delta"), "{:?}", app.mode);
     type_words(&mut app, "5");
@@ -477,7 +478,7 @@ fn a_step_whose_fill_lacks_a_value_asks_it_and_a_number_typed_goes_as_a_number()
     app.enter();
     assert!(pump(&mut app, &rx, |_| !calls.lock().unwrap().is_empty()));
     let sent = calls.lock().unwrap()[0].clone();
-    assert_eq!(sent["name"], "out_adjust");
+    assert_eq!(sent["name"], "output_adjust");
     assert_eq!(sent["arguments"], json!({"delta": 5}), "5 is a number, not the text 5");
 }
 
@@ -487,7 +488,7 @@ fn a_value_that_is_sparks_own_placeholder_is_asked_for_and_a_whole_fill_waits_fo
     let fill = |app: &mut App, reply: Value| {
         app.search_sent.clear(); // the same words, searched again
         let (serial, items) = rest(app, "make it a bit louder");
-        only(app, serial, &items, &step("out_adjust"), 0.9);
+        only(app, serial, &items, &step("output_adjust"), 0.9);
         app.enter();
         let s = app
             .jobs
@@ -503,7 +504,7 @@ fn a_value_that_is_sparks_own_placeholder_is_asked_for_and_a_whole_fill_waits_fo
     // a model with nothing to write writes the brief's placeholder: no value, so the form asks for it
     fill(
         &mut app,
-        json!({"answer": "", "steps": [{"name": "out_adjust", "arguments": {"delta": "TEXT"}}], "refused": []}),
+        json!({"answer": "", "steps": [{"name": "output_adjust", "arguments": {"delta": "TEXT"}}], "refused": []}),
     );
     assert!(matches!(&app.mode, Mode::Ask { field, .. } if field == "delta"), "{:?}", app.mode);
     assert!(!app.staged_now(), "nothing is proposed with a placeholder in it");
@@ -512,9 +513,9 @@ fn a_value_that_is_sparks_own_placeholder_is_asked_for_and_a_whole_fill_waits_fo
     // every value read: the step waits in the box, and nothing runs before Enter
     fill(
         &mut app,
-        json!({"answer": "", "steps": [{"name": "out_adjust", "arguments": {"delta": 5}}], "refused": []}),
+        json!({"answer": "", "steps": [{"name": "output_adjust", "arguments": {"delta": 5}}], "refused": []}),
     );
-    assert!(app.staged_now() && app.input == "out adjust 5", "{:?}", app.input);
+    assert!(app.staged_now() && app.input == "output adjust 5", "{:?}", app.input);
     assert!(calls.lock().unwrap().is_empty());
 }
 
@@ -523,10 +524,10 @@ fn with_no_model_a_step_found_by_meaning_asks_its_value_and_calls_no_model() {
     let (mut app, rx, calls) = started();
     app.model_on = false;
     let (serial, items) = rest(&mut app, "make it a bit louder");
-    only(&mut app, serial, &items, &step("out_adjust"), 0.9);
+    only(&mut app, serial, &items, &step("output_adjust"), 0.9);
     // no ask row to hold the light: Down goes to the step
     app.down();
-    assert_eq!(lit(&app), Some(step("out_adjust")));
+    assert_eq!(lit(&app), Some(step("output_adjust")));
     app.enter();
     assert!(!model_called(&app));
     assert!(matches!(&app.mode, Mode::Ask { field, .. } if field == "delta"), "{:?}", app.mode);
@@ -538,17 +539,17 @@ fn with_no_model_a_step_found_by_meaning_asks_its_value_and_calls_no_model() {
 
 #[test]
 fn a_step_is_known_by_its_title_without_its_capital_words() {
-    assert_eq!(step_title("out adjust DELTA"), "out adjust");
+    assert_eq!(step_title("output adjust DELTA"), "output adjust");
     assert_eq!(step_title("files rename PATH NAME"), "files rename");
-    assert_eq!(step_title("out mute"), "out mute");
+    assert_eq!(step_title("output mute"), "output mute");
 }
 
 #[test]
 fn a_step_is_ranked_by_its_sections_name_its_verb_and_the_first_sentence_of_what_it_does() {
     let adjust = "Change the volume by delta percentage points from its fresh native level. Native readback must match.";
     assert_eq!(
-        step_text("out", "out adjust DELTA", adjust),
-        "sound adjust: Change the volume by delta percentage points from its fresh native level."
+        step_text("output", "output adjust DELTA", adjust),
+        "output adjust: Change the volume by delta percentage points from its fresh native level."
     );
     // a title that does not start with the label keeps its words; a description of one sentence is whole
     assert_eq!(
@@ -577,7 +578,7 @@ fn theme_setting() -> Item {
 }
 
 fn sound_setting() -> Item {
-    Item::Setting(spark_dialog::app::SETTINGS.iter().position(|s| s.0 == "out").unwrap())
+    Item::Setting(spark_dialog::app::SETTINGS.iter().position(|s| s.0 == "output").unwrap())
 }
 
 /// The list of apps, opened from Home, with two apps read: words typed there search the apps by name (#250).
@@ -658,10 +659,10 @@ fn in_the_list_of_apps_a_step_found_by_meaning_waits_in_the_box_and_a_second_ent
     let (mut app, rx, calls) = started();
     in_apps(&mut app);
     let (serial, items) = rest(&mut app, "silence the speakers");
-    only(&mut app, serial, &items, &step("out_mute"), 0.9);
-    assert_eq!(lit(&app), Some(step("out_mute")));
+    only(&mut app, serial, &items, &step("output_mute"), 0.9);
+    assert_eq!(lit(&app), Some(step("output_mute")));
     app.enter();
-    assert!(app.staged_now() && app.input == "out mute", "{:?}", app.input);
+    assert!(app.staged_now() && app.input == "output mute", "{:?}", app.input);
     assert_eq!(app.view, View::Apps);
     assert!(an_app(&app), "the step in the box searches no app: the list is whole under it");
     let keys: String = app.hint().iter().map(|(t, _)| t.clone()).collect();
@@ -669,7 +670,7 @@ fn in_the_list_of_apps_a_step_found_by_meaning_waits_in_the_box_and_a_second_ent
     assert!(calls.lock().unwrap().is_empty() && !model_called(&app), "nothing runs before Enter");
     app.enter();
     assert!(pump(&mut app, &rx, |_| !calls.lock().unwrap().is_empty()));
-    assert_eq!(calls.lock().unwrap()[0]["name"], "out_mute");
+    assert_eq!(calls.lock().unwrap()[0]["name"], "output_mute");
 }
 
 #[test]
@@ -679,7 +680,7 @@ fn in_a_section_words_that_name_none_of_its_rows_find_by_meaning_and_a_row_named
     app.view = View::Section(1);
     app.came_from.push(View::Home);
     let (serial, items) = rest(&mut app, "make it louder");
-    only(&mut app, serial, &items, &step("out_adjust"), 0.9);
+    only(&mut app, serial, &items, &step("output_adjust"), 0.9);
     let list = app.items();
     assert_eq!(
         list.first(),
@@ -687,16 +688,16 @@ fn in_a_section_words_that_name_none_of_its_rows_find_by_meaning_and_a_row_named
         "a step, a thing to do; no row of air over it: {:?}",
         list
     );
-    assert_eq!(lit(&app), Some(step("out_adjust")));
+    assert_eq!(lit(&app), Some(step("output_adjust")));
     assert_eq!(list.last(), Some(&Item::Ask), "the ask row last");
     // a row of the section named by the words: it keeps the light, and the section is searched alone
     let (mut app, _, _) = started();
     app.view = View::Section(1);
     app.came_from.push(View::Home);
     let (serial, items) = rest(&mut app, "nord");
-    only(&mut app, serial, &items, &step("out_mute"), 0.95);
+    only(&mut app, serial, &items, &step("output_mute"), 0.95);
     assert_eq!(lit(&app), Some(row(&app, "nord")));
-    assert!(!app.items().contains(&step("out_mute")));
+    assert!(!app.items().contains(&step("output_mute")));
 }
 
 #[test]

@@ -1237,3 +1237,76 @@ fn the_minimized_windows_page_dims_what_the_bar_place_leaves_nothing_to_do() {
         }
     }
 }
+
+/// The sound page's device (group two): a pick named device under its group, Enter opens its list. There the path
+/// says the page and the pick by its group (sound / output . device), and F9 is dimmed: a device has no actions.
+#[test]
+fn the_device_list_is_named_by_its_group_and_has_no_actions() {
+    use spark_dialog::app::Item;
+    for (label, group) in [("output", "output"), ("microphone", "microphone")] {
+        // the sound page as it runs: every recorded section, so the page holds both devices
+        let mut a = common::tree_page(label, 600.0, 834.0);
+        let id = format!("{label}:row:device");
+        let at = a
+            .picks()
+            .iter()
+            .position(|it| matches!(it, Item::Row(p, r) if a.providers[*p].rows.rows[*r].id == id))
+            .expect("the device");
+        (a.in_list, a.sel, a.list_keys) = (true, at, true);
+        // full screen: the options pane beside the lit device is headed by the same name
+        let mut w = common::tree_page(label, 1920.0, 1080.0);
+        (w.in_list, w.sel, w.list_keys) = (true, at, true);
+        let s = spark_dialog::scene::build(&w, &common::nord(), &common::M, 1920.0, 1080.0, &[]);
+        // the heading's group in the accent, the pick's name beside it, as every heading with words after it
+        let pane: Vec<String> = s
+            .steps
+            .iter()
+            .filter_map(|st| match st {
+                spark_dialog::draw::Step::Text { x, text, .. } if *x > 1400.0 => Some(text.trim().to_string()),
+                _ => None,
+            })
+            .collect();
+        assert!(pane.windows(2).any(|w| w == [group, "device"]), "{label}: the pane's heading {pane:?}");
+        let p = a.key_places(1).expect("the four places");
+        assert!(p.enter.live && p.enter.word == "open", "{label}: {:?}", p.enter);
+        assert!(!p.actions.live, "{label}: a pick has no actions {:?}", p.actions);
+        a.hint_key(HintKey::Enter);
+        assert!(a.folder.is_some(), "{label}: the list");
+        let path = a.path().expect("the path");
+        assert_eq!(
+            (path.parent.as_str(), path.here),
+            ("sound", format!("{group}{}device", spark_dialog::ui::SEP)),
+            "{label}"
+        );
+        let p = a.key_places(1).expect("the four places");
+        assert!(!p.actions.live, "{label}: on the list F9 is dimmed {:?}", p.actions);
+        let s = frame(&mut a, 600.0, 834.0);
+        let ws = words(&s);
+        let line: Vec<&str> = ws.iter().filter(|w| w.2 > 60.0 && w.2 < 96.0).map(|w| w.0.as_str()).collect();
+        assert!(
+            line.first() == Some(&"sound") && line.last().is_some_and(|l| l.contains(group) && l.ends_with("device")),
+            "{label}: {line:?}"
+        );
+    }
+}
+
+/// A player's row (the sound page's media, group two): Enter says what it does to the player, pause or play; change
+/// is live, Left and Right skip; stop is under F9.
+#[test]
+fn a_players_row_says_pause_or_play_and_skips() {
+    let a = lit("media", "Nina Simone - Feeling Good");
+    let p = a.key_places(1).expect("the four places");
+    assert!(p.enter.live && p.enter.word == "pause", "{:?}", p.enter);
+    assert!(p.third.live && p.third.actions == [HintKey::Left, HintKey::Right], "{:?}", p.third);
+    assert!(p.actions.live, "{:?}", p.actions);
+    let a = lit("media", "A lecture on maps");
+    assert_eq!(a.key_places(1).unwrap().enter.word, "play");
+}
+
+/// A player's row in the window, at 12 and 16 points: its title takes the width up to the player's name, which ends
+/// at the row's end; they never touch (the sound page, group two).
+#[test]
+fn a_players_title_takes_the_row_up_to_its_name() {
+    let found: Vec<String> = [12.0, 16.0].into_iter().flat_map(common::player_rows_hold).collect();
+    assert!(found.is_empty(), "{found:#?}");
+}

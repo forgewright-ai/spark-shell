@@ -25,9 +25,9 @@ fn portuguese() {
 #[test]
 fn a_device_with_no_name_is_named_in_portuguese() {
     portuguese();
-    let rows = json!({"rows": [{"id": "out:row:output", "text": "output", "step": {"values": [
-        {"shown": "Jabra", "sent": "51", "tool": {"name": "out_use", "arguments": {"device": "51"}}},
-        {"shown": "", "sent": "53", "tool": {"name": "out_use", "arguments": {"device": "53"}}}], "at": 1, "key": "", "kind": "pick"}}]});
+    let rows = json!({"rows": [{"id": "output:row:device", "text": "output", "step": {"values": [
+        {"shown": "Jabra", "sent": "51", "tool": {"name": "output_use", "arguments": {"device": "51"}}},
+        {"shown": "", "sent": "53", "tool": {"name": "output_use", "arguments": {"device": "53"}}}], "at": 1, "key": "", "kind": "pick"}}]});
     let st = spark_dialog::model::rows(&rows.to_string()).unwrap().rows[0]
         .step
         .clone()
@@ -269,4 +269,12 @@ fn time_and_language_and_minimized_windows_say_their_names_in_portuguese() {
     ));
     assert_eq!(a.placeholder(), trf("search %s", &tr("minimized windows")));
     assert_ne!(tr("minimized windows"), "minimized windows");
+}
+
+/// A player's row in Portuguese, at 12 and 16 points in the window: the title up to the name at the row's end.
+#[test]
+fn a_players_title_takes_the_row_up_to_its_name_in_portuguese() {
+    portuguese();
+    let found: Vec<String> = [12.0, 16.0].into_iter().flat_map(common::player_rows_hold).collect();
+    assert!(found.is_empty(), "{found:#?}");
 }

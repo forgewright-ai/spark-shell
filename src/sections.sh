@@ -20,10 +20,10 @@ panel_title() {   # panel_title SECTION -> the lines that say what opened the pa
                 [ -z "${_w%% *}" ] || [ "${PANEL_FACTS:-}" = 1 ] || _c="${_w%% *}% $_c"   # the signal in words; home's page draws the bar's icon from the rows' signal
                 echo "$(panel_col wifi)$_c${_a:+ $PANEL_SEP $_a}"; fi ;;
         bt) _b=$(bar_bt); case $_b in name*) echo "$(panel_col bt)$PANEL_DOT ${_b#name }" ;; on) echo "$(panel_col bt)$(tl on) $PANEL_SEP $(tl 'nothing connected')" ;; off) echo "$(panel_col bt)$(tl off)" ;; *) echo "$(panel_col bt)$(tl 'no controller')" ;; esac ;;
-        out|mic) if [ "$1" = out ]; then _o=$(snd_out); else _o=$(snd_mic); fi
-            [ -n "$_o" ] || { echo "$(panel_col "$1")$(tl 'nothing found')"; return 0; }
+        output|microphone) if [ "$1" = output ]; then _o=$(snd_out); else _o=$(snd_mic); fi
+            [ -n "$_o" ] || { echo "$(panel_col "$1")$(tl 'no device')"; return 0; }
             _n=$(printf '%s\n' "$_o" | sed -n 1p); _lv=$(printf '%s\n' "$_o" | sed -n 2p); _m=$(printf '%s\n' "$_o" | sed -n 3p); _live=0
-            if [ "$1" = mic ]; then _lv=$(printf '%s\n' "$_o" | sed -n 4p); _live=$(printf '%s\n' "$_o" | sed -n 2p); fi
+            if [ "$1" = microphone ]; then _lv=$(printf '%s\n' "$_o" | sed -n 4p); _live=$(printf '%s\n' "$_o" | sed -n 2p); fi
             _s="$(panel_col "$1")$_n"; [ "$_lv" = - ] || [ -z "$_lv" ] || _s="$_s $PANEL_SEP $_lv%"; [ "$_m" != 1 ] || _s="$_s $PANEL_SEP $(tl muted)"; [ "${_live:-0}" != 1 ] || _s="$_s $PANEL_SEP $PANEL_DOT $(tl recording)"
             echo "$_s" ;;
         bat) _b=$(bar_power); [ -n "$_b" ] || { echo "$(panel_col bat)$(tl 'no battery')"; return 0; }
@@ -81,7 +81,7 @@ panel_facts_short() {   # -> the bar's facts in a few words each, one line
             lan) _l=$(bar_lan); case $_l in up*) continue ;; down) _w=$(tl 'lan down') ;; *) continue ;; esac ;;   # a wire that is up says nothing
             wifi) _c=$(wifi_connected); [ -n "$_c" ] || continue; _w="$(tl wifi) $_c" ;;
             bt) _b=$(bar_bt); case $_b in name*) _w="$(tl bt) $PANEL_DOT ${_b#name }" ;; on|off) _w="$(tl bt) $(tl "$_b")" ;; *) continue ;; esac ;;
-            out|mic) if [ "$p" = out ]; then _o=$(snd_out); _lv=$(printf '%s\n' "$_o" | sed -n 2p); else _o=$(snd_mic); _lv=$(printf '%s\n' "$_o" | sed -n 4p); fi
+            output|microphone) if [ "$p" = output ]; then _o=$(snd_out); _lv=$(printf '%s\n' "$_o" | sed -n 2p); else _o=$(snd_mic); _lv=$(printf '%s\n' "$_o" | sed -n 4p); fi
                 [ -n "$_o" ] || continue
                 if [ "$(printf '%s\n' "$_o" | sed -n 3p)" = 1 ]; then _w="$(tl "$p") $(tl muted)"; elif [ "$_lv" = - ] || [ -z "$_lv" ]; then _w="$(tl "$p") $(tl on)"; else _w="$(tl "$p") $_lv%"; fi ;;
             bat) _b=$(bar_power); _w="$(tl bat) ${_b%% *}%" ;;
@@ -98,7 +98,7 @@ panel_alarms() {   # -> the alarms the bar shows in red, on one line with the wa
         case $p in
             lan) case $(bar_lan) in down) _a="${_a:+$_a $PANEL_SEP }$PANEL_WARN $(tl 'lan down')" ;; esac ;;
             bat) _b=$(bar_power); [ "${_b%% *}" -ge 15 ] 2>/dev/null || [ "$(panel_lower "${_b#* }")" = charging ] || _a="${_a:+$_a $PANEL_SEP }$PANEL_WARN $(tl 'battery %s%%' "${_b%% *}")" ;;
-            mic) [ "$(snd_mic | sed -n 2p)" != 1 ] || _a="${_a:+$_a $PANEL_SEP }$PANEL_DOT $(tl 'mic recording')" ;;
+            microphone) [ "$(snd_mic | sed -n 2p)" != 1 ] || _a="${_a:+$_a $PANEL_SEP }$PANEL_DOT $(tl 'mic recording')" ;;
         esac
     done
     printf '%s\n' "$_a"
@@ -114,7 +114,7 @@ panel_rows() {   # panel_rows SECTION [full] -> the rows; without `full` a long 
         lan) panel_rows_lan "$@" ;;
         wifi) panel_rows_wifi "$@" ;;
         bt) panel_rows_bt "$@" ;;
-        out|mic) panel_rows_sound "$@" ;;
+        output|microphone) panel_rows_sound "$@" ;;
         bat) panel_rows_bat "$@" ;;
         clock) timer_rows   # the timers and the stopwatch first, under their heading (#a5-timer)
             [ "$OS" = Darwin ] || printf -- '-\t%s\tzone\t||||zone\n' "$(tl 'time zone %s' "$(time_zone)")"
@@ -256,8 +256,8 @@ panel_rows_bt() {   # native adapter and device references survive every row act
         | map(gsub("[\u0000-\u001f\u007f|]"; " ")) | @tsv' "$TMP/bt.targets"
     printf -- '-\t%s\tscan\n' "$(tl 'find new devices')"
 }
-panel_rows_sound() {   # panel_rows_sound out|mic -- the devices, the one in use marked, then mute or unmute
-    [ -n "${SND:-}" ] || { printf -- '-\tno audio system found\tshow\t||||fault\n-\tspark-shell on desktop installs PipeWire\tshow\t||||why\n'; return 0; }
+panel_rows_sound() {   # panel_rows_sound output|microphone -- the devices, the one in use marked, then mute or unmute
+    [ -n "${SND:-}" ] || { printf -- '-\t%s\tshow\t||||fault\n-\t%s\tshow\t||||why\n' "$(tl 'no audio system')" "$(tl 'finish setup installs PipeWire')"; return 0; }
     _tf=''; [ "$SND" != alsa ] || _tf=$(al_theirs) || _tf=''
     if [ -n "$_tf" ]; then   # your own file picks the device: shown, no pick, the file named
         snd_devices "$1" | while IFS="$TAB" read -r n d; do if [ "$d" = 1 ]; then printf '%s\t%s\tshow\n' "$PANEL_DOT" "$n"; else printf '%s\t%s\tshow\n' "$PANEL_RING" "$n"; fi; done
@@ -265,13 +265,13 @@ panel_rows_sound() {   # panel_rows_sound out|mic -- the devices, the one in use
     else
         snd_choices "$1" > "$TMP/snd.rows" || :
         if [ ! -s "$TMP/snd.rows" ] && snd_chip_silent; then   # a chip with no card: the likely reason under it, in place of nothing
-            if [ "$1" = out ]; then printf -- '-\tno output found\tshow\t||||fault\n'; else printf -- '-\tno microphone found\tshow\t||||fault\n'; fi
+            if [ "$1" = output ]; then printf -- '-\t%s\tshow\t||||fault\n' "$(tl 'no output device')"; else printf -- '-\t%s\tshow\t||||fault\n' "$(tl 'no microphone')"; fi
             snd_firmware_why | while IFS= read -r _w; do printf -- '-\t%s\tshow\t||||why\n' "$_w"; done
-        elif [ ! -s "$TMP/snd.rows" ]; then if [ "$1" = out ]; then printf -- '-\tno output found\tshow\t||||none\n'; else printf -- '-\tno microphone found\tshow\t||||none\n'; fi; fi
+        elif [ ! -s "$TMP/snd.rows" ]; then if [ "$1" = output ]; then printf -- '-\t%s\tshow\t||||none\n' "$(tl 'no output device')"; else printf -- '-\t%s\tshow\t||||none\n' "$(tl 'no microphone')"; fi; fi
         while IFS="$TAB" read -r n d ref; do if [ "$d" = 1 ]; then printf '%s\t%s\tshow\n' "$PANEL_DOT" "$n"; else printf '%s\t%s\tuse %s\n' "$PANEL_RING" "$n" "$ref"; fi; done < "$TMP/snd.rows"
     fi
-    [ "$1" != out ] || snd_bt_silent | while IFS= read -r n; do printf -- '%s\t%s\tshow\n' "$PANEL_WARN" "$(tl '%s is connected and gives no sound: disconnect it and connect it again' "$n")"; done
-    if [ "$1" = out ]; then _o=$(snd_out); _m=$(printf '%s\n' "$_o" | sed -n 3p); _lv=$(printf '%s\n' "$_o" | sed -n 2p)
+    [ "$1" != output ] || snd_bt_silent | while IFS= read -r n; do printf -- '%s\t%s\tshow\n' "$PANEL_WARN" "$(tl '%s is connected and gives no sound: disconnect it and connect it again' "$n")"; done
+    if [ "$1" = output ]; then _o=$(snd_out); _m=$(printf '%s\n' "$_o" | sed -n 3p); _lv=$(printf '%s\n' "$_o" | sed -n 2p)
     else _o=$(snd_mic); _m=$(printf '%s\n' "$_o" | sed -n 3p); _lv=$(printf '%s\n' "$_o" | sed -n 4p); fi
     [ "$_lv" = - ] || [ -z "$_lv" ] || { if [ "$_m" = 1 ]; then printf -- '-\t%s\tunmute\n' "$(tl 'unmute')"; else printf -- '-\t%s\tmute\n' "$(tl 'mute')"; fi
         [ "${2:-}" != full ] || printf -- '-\t%s\tadjust 5\n-\t%s\tadjust -5\n' "$(tl 'louder')" "$(tl 'quieter')"; }   # the volume keys' steps, on the page: a keyboard with no volume keys has them too

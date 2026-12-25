@@ -18,7 +18,7 @@ panel_brief() {   # -> "section: action ARG,...; section:..." -- what spark may 
             _acts=$(panel_apps_known | sed 's/^/open /' | paste -sd, - | sed 's/,/, /g')
         else
             _acts=$(panel_rows "$p" full | cut -f3 | grep -vx show | awk '!seen[$0]++' | paste -sd, - | sed 's/,/, /g')
-            case $p in out|mic) _acts="${_acts:+$_acts, }level N, adjust DELTA" ;; theme) _acts="${_acts:+$_acts, }text bigger, text smaller, transparency more, transparency less" ;; esac
+            case $p in output|microphone) _acts="${_acts:+$_acts, }volume N, adjust DELTA" ;; theme) _acts="${_acts:+$_acts, }text bigger, text smaller, transparency more, transparency less" ;; esac
         fi
         [ -z "$_acts" ] || printf '%s: %s; ' "$p" "$_acts"
     done | sed 's/; $//'
@@ -101,7 +101,7 @@ want_name_rows() {   # [WORDS] -> TOOL<tab>TARGET[<tab>LABEL<tab>ARGUMENT] per c
             theme|passwords|accounts) ;;
             layout) { ls -A "$LAYOUTS_DIR" 2>/dev/null; kept_names layout; } | awk '!s[$0]++' | sed 's/^/layout_open	/' ;;
             apps) panel_apps_known | sed 's/^/apps_open	/' ;;
-            out|mic) snd_choices "$p" | while IFS="$TAB" read -r _label _default _ref; do
+            output|microphone) snd_choices "$p" | while IFS="$TAB" read -r _label _default _ref; do
                 printf '%s_use\t%s\t%s\n' "$p" "$_ref" "$_label"
             done ;;
             window) panel_rows window full | while IFS="$TAB" read -r _sign _label _act _extra; do
@@ -262,8 +262,8 @@ want_whole() {   # a rejected step holds the whole plan, from either planner
 want_target_question() {   # want_target_question SECTION ACTION ARG -> a choice for an unresolved target
     _wt=${3:-}; _wf=''; _wo=${6:-}
     case $1:$2 in
-        out:use) _wn=output ;;
-        mic:use) _wn=microphone ;;
+        output:use) _wn='output device' ;;
+        microphone:use) _wn=microphone ;;
         apps:open) _wn=app ;;
         window:focus|window:close|window:move|window:place) _wn=window; _wt=${_wt%% *} ;;
         wifi:connect|wifi:disconnect|wifi:forget) _wn=network ;;

@@ -73,6 +73,9 @@ pub struct Row {
     /// A row that can move among the rows beside it (a module of the bar, v0.171): the calls that move it up and
     /// down. Ctrl+Up and Ctrl+Down run them in place, and the light follows the row.
     pub place: Option<(Call, Call)>,
+    /// A player's row (the sound page's media): the calls that go to its previous and its next track. Left and Right
+    /// run them, the key row's change; a player that cannot skip has none, and change is dimmed.
+    pub skip: Option<(Call, Call)>,
     /// A row whose tool is a setting changed in place (a palette, #183): it runs as a value does, no turn
     /// in the exchange, nothing said unless it is refused.
     pub quiet: bool,
@@ -162,6 +165,7 @@ impl Row {
         v.extend(self.step.iter().flat_map(Step::calls));
         v.extend(self.switch.iter().flat_map(|w| [w.turn_on.clone(), w.turn_off.clone()]));
         v.extend(self.place.iter().flat_map(|(up, down)| [up.clone(), down.clone()]));
+        v.extend(self.skip.iter().flat_map(|(back, next)| [back.clone(), next.clone()]));
         v.extend(self.look.iter().cloned());
         v
     }
@@ -498,6 +502,12 @@ fn place(v: Option<&Value>) -> Option<(Call, Call)> {
     Some((call(v.get("up")?)?, call(v.get("down")?)?))
 }
 
+/// A player's two skips: the call to its previous track and the one to its next. Both, or none.
+fn skip(v: Option<&Value>) -> Option<(Call, Call)> {
+    let v = v?;
+    Some((call(v.get("previous")?)?, call(v.get("next")?)?))
+}
+
 /// A preview is a path to a PNG, absolute, with no parent step in it; the dialog checks where it lies.
 pub(crate) fn preview(v: Option<&Value>) -> Option<String> {
     let p = v?.as_str()?;
@@ -716,17 +726,17 @@ const OWN_WORDS: [&str; 25] = [
     "bt:disconnect ",
     "bt:pair ",
     "media:show:",
-    "out:show:",
-    "out:use ",
-    "mic:show:",
-    "mic:use ",
+    "output:show:",
+    "output:use ",
+    "microphone:show:",
+    "microphone:use ",
     "printers:printer:",
     "keyboard:show:",
     "keyboard:use ",
 ];
 
 /// Picks whose values are the machine's names (the sound devices): never translated, as their rows were not.
-const OWN_VALUES: [&str; 4] = ["out:row:output", "mic:row:input", "keyboard:row:layout", "clock:row:zone"];
+const OWN_VALUES: [&str; 4] = ["output:row:device", "microphone:row:device", "keyboard:row:layout", "clock:row:zone"];
 
 /// A row's fixed words in the person's language: its text (unless the row is the person's own), its columns and its group.
 fn said(r: &mut Row) {
@@ -824,6 +834,7 @@ pub fn rows(text: &str) -> Option<Rows> {
             step: step(r.get("step"), OWN_VALUES.contains(&s(r, "id").as_str())),
             switch: switch(r.get("switch")),
             place: place(r.get("place")),
+            skip: skip(r.get("skip")),
             quiet: r.get("quiet").and_then(Value::as_bool).unwrap_or(false),
             look: r.get("look").and_then(call),
             delete: removal(r),
@@ -1151,9 +1162,9 @@ mod tests {
     #[test]
     fn a_long_or_empty_device_name_keeps_the_pick() {
         let long = "a".repeat(200);
-        let out = |name: &str, id: &str| format!(r#"{{"shown":"{name}","sent":"{id}","tool":{{"name":"out_use","arguments":{{"device":"{id}"}}}}}}"#);
+        let out = |name: &str, id: &str| format!(r#"{{"shown":"{name}","sent":"{id}","tool":{{"name":"output_use","arguments":{{"device":"{id}"}}}}}}"#);
         let text = format!(
-            r#"{{"rows":[{{"id":"out:row:output","text":"output","step":{{"values":[{},{},{}],"at":0,"key":"","kind":"pick"}}}}]}}"#,
+            r#"{{"rows":[{{"id":"output:row:device","text":"output","step":{{"values":[{},{},{}],"at":0,"key":"","kind":"pick"}}}}]}}"#,
             out("Jabra", "51"),
             out(&long, "52"),
             out("", "53")

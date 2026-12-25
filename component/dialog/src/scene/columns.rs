@@ -75,7 +75,9 @@ fn lit_options(app: &App) -> Option<(String, String, Vec<Act>)> {
         Act::Do { words, on: true, .. } => Some(words.clone()),
         _ => None,
     })?;
-    Some((row.text.clone(), on, opts))
+    // the sound page's two devices are named by their groups, as the list they open is (output . device)
+    let name = app.prov_of(&it).and_then(|p| app.merged_pick_name(p, row)).unwrap_or_else(|| row.text.clone());
+    Some((name, on, opts))
 }
 
 /// The name and the words of the lit row of a level: the page's title and its sentence.

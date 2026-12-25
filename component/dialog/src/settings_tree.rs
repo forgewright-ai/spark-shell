@@ -6,7 +6,7 @@ use crate::app::{App, View, SETTINGS};
 /// The pages that hold more than one section: the page's label (its first section's, as app::SETTINGS names it),
 /// then every section it shows, in order.
 const HELD: [(&str, &[&str]); 5] = [
-    ("out", &["out", "mic", "media"]),
+    ("output", &["output", "microphone", "media"]),
     ("lan", &["lan", "vpn", "firewall"]),
     ("keyboard", &["keyboard", "mouse", "touchpad"]),
     ("printers", &["printers", "scanners"]),
@@ -15,8 +15,8 @@ const HELD: [(&str, &[&str]); 5] = [
 
 /// A section's own name, the heading it stands under on the page that holds it; the page's name is app::SETTINGS'.
 const HEADINGS: [(&str, &str); 14] = [
-    ("out", "sound"),
-    ("mic", "microphone"),
+    ("output", "output"),
+    ("microphone", "microphone"),
     ("media", "media"),
     ("lan", "wired LAN"),
     ("vpn", "VPN"),
@@ -204,8 +204,8 @@ mod tests {
             "display",
             "bar",
             "home",
-            "out",
-            "mic",
+            "output",
+            "microphone",
             "media",
             "wifi",
             "bt",
@@ -240,12 +240,12 @@ mod tests {
 
     #[test]
     fn the_merges_are_the_founders() {
-        assert_eq!(held("out"), Some(&["out", "mic", "media"][..]));
+        assert_eq!(held("output"), Some(&["output", "microphone", "media"][..]));
         assert_eq!(held("lan"), Some(&["lan", "vpn", "firewall"][..]));
         assert_eq!(held("keyboard"), Some(&["keyboard", "mouse", "touchpad"][..]));
         assert_eq!(held("printers"), Some(&["printers", "scanners"][..]));
         assert_eq!(held("accounts"), Some(&["passwords", "accounts"][..]));
-        assert_eq!(page_of("mic"), "out");
+        assert_eq!(page_of("microphone"), "output");
         assert_eq!(page_of("wifi"), "wifi");
         assert_eq!(page_of("language"), "clock", "a row of time & language");
         assert_eq!(moved("home:row:talk"), Some("connections"));

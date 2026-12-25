@@ -750,3 +750,46 @@ fn a_places_words_stay_whole_at_12_and_16_points() {
         }
     }
 }
+
+/// The sound page (group two) at the sizes the icon test walks: with each of its rows lit, in the window, the turned
+/// screen and full screen on his three screens, from 6 to 40 points, no title, value or player's name has a letter
+/// on a chevron or an icon.
+#[test]
+fn the_sound_pages_words_stand_clear_of_its_chevrons_and_icons() {
+    use spark_dialog::draw::Step;
+    let mut screens = vec![(600.0, 834.0), (1200.0, 1920.0)];
+    for (pw, ph) in [(1920.0, 1080.0), (1920.0, 1200.0), (2560.0, 1600.0)] {
+        for scale in [1.0_f64, 1.25, 1.5, 1.75, 2.0] {
+            screens.push(((pw / scale).round(), (ph / scale).round()));
+        }
+    }
+    let mut found = std::collections::BTreeMap::new();
+    for points in [6.0, 10.0, 12.0, 13.0, 16.0, 18.0, 40.0] {
+        let m = at_points(points);
+        for &(w, h) in &screens {
+            let mut a = tree_page("output", w, h);
+            (a.pane_fits, a.wide, a.wide3) = (scene::splits(&m, w), scene::wide(&m, w), scene::wide3(&m, w));
+            a.size = scene::size(&a, &m, w, h);
+            for sel in 0..a.picks().len() {
+                (a.in_list, a.sel, a.list_keys) = (true, sel, true);
+                let s = scene::build(&a, &nord(), &m, w, h, &[]);
+                for st in &s.steps {
+                    let Step::Sign { x, y, side, .. } = st else { continue };
+                    for t in &s.steps {
+                        let Step::Text { x: tx, y: ty, text, size, .. } = t else { continue };
+                        let adv = face_adv(points, *size);
+                        let lead = (text.len() - text.trim_start().len()) as f64 * adv;
+                        let (from, to) = (tx + lead, tx + lead + text.trim().chars().count() as f64 * adv);
+                        let beside = *ty < y + side && ty + m.ch > *y;
+                        if beside && !text.trim().is_empty() && from < x + side && to > *x {
+                            found
+                                .entry(format!("{w}x{h} at {points} points"))
+                                .or_insert_with(|| format!("{:?} from {from} to {to}, a sign {x} to {}", text.trim(), x + side));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(found.is_empty(), "words on a chevron or an icon: {found:#?}");
+}

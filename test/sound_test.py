@@ -14,7 +14,7 @@ import unittest
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "test"))
-from mcp_client import Consent, PROTECTED, Provider as Session, walk_controls  # noqa: E402
+from mcp_client import Consent, PROTECTED, Provider as Session, home_call, walk_controls  # noqa: E402
 
 # wpctl, pw-dump and pw-cli in one: the state is a file, a profile set makes its nodes (after LAG dumps), the default
 # follows the node last set by name as WirePlumber's does, every change is logged and every dump counted
@@ -161,7 +161,7 @@ def analog_card():   # a laptop's own: its mic in the profile that also plays, t
 
 
 class Provider:
-    def __init__(self, test, section="out"):
+    def __init__(self, test, section="output"):
         self.consent = Consent()
         self.p = self.consent.spawn([str(REPO / "spark-shell"), "provide", section], env=test.env, text=True,
                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
@@ -257,7 +257,7 @@ class Sound(unittest.TestCase):
         return subprocess.run(["sh", str(REPO / "spark-shell"), *words], env=self.env, stdin=subprocess.DEVNULL,
                               capture_output=True, text=True, timeout=60)
 
-    def page(self, section="out"):
+    def page(self, section="output"):
         done = self.shell("panel", section)
         self.assertEqual(done.returncode, 0, done.stderr)
         return [line.split(None, 1)[0] + " " + line.split(None, 2)[2] if line[0] in "●○" else line for line in done.stdout.splitlines()]
@@ -265,53 +265,53 @@ class Sound(unittest.TestCase):
     # --- a card's ports: every screen it plays through, each named by its screen and its port
     def test_a_card_offers_every_screen_it_plays_through(self):
         self.assertEqual(self.page(), [
-            "out        T24i-30 (HDMI / DisplayPort) · 40%",
-            "○ Desk Speakers\tout use id:60",
-            "● T24i-30 (HDMI / DisplayPort)\tout show",
-            "○ T24i-30 (HDMI / DisplayPort 2)\tout use route:47:1",
-            "○ MB16FC (HDMI / DisplayPort 4)\tout use route:47:3",
-            "  out        mute\tout mute",
-            "  out        louder\tout adjust 5",
-            "  out        quieter\tout adjust -5"], "the unplugged third port is no choice")
+            "output     T24i-30 (HDMI / DisplayPort) · 40%",
+            "○ Desk Speakers\toutput use id:60",
+            "● T24i-30 (HDMI / DisplayPort)\toutput show",
+            "○ T24i-30 (HDMI / DisplayPort 2)\toutput use route:47:1",
+            "○ MB16FC (HDMI / DisplayPort 4)\toutput use route:47:3",
+            "  output     mute\toutput mute",
+            "  output     louder\toutput adjust 5",
+            "  output     quieter\toutput adjust -5"], "the unplugged third port is no choice")
 
     def test_picking_a_port_another_profile_has_switches_the_card_and_undo_switches_back(self):
-        done = self.shell("panel", "out", "use", "route:47:3")
-        self.assertEqual((done.returncode, done.stdout), (0, "out MB16FC (HDMI / DisplayPort 4)\n"), done.stderr)
+        done = self.shell("panel", "output", "use", "route:47:3")
+        self.assertEqual((done.returncode, done.stdout), (0, "output MB16FC (HDMI / DisplayPort 4)\n"), done.stderr)
         self.assertIn("pw-cli set-param 47 Profile { index: 4, save: true }", self.calls())
         self.assertEqual(self.default(), "alsa_output.hdmi-stereo-extra3")
-        self.assertEqual(self.page()[:5], ["out        MB16FC (HDMI / DisplayPort 4) · 40%", "○ Desk Speakers\tout use id:60", "○ T24i-30 (HDMI / DisplayPort)\tout use route:47:0",
-                                           "○ T24i-30 (HDMI / DisplayPort 2)\tout use route:47:1", "● MB16FC (HDMI / DisplayPort 4)\tout show"], "the dot moves, no row does")
+        self.assertEqual(self.page()[:5], ["output     MB16FC (HDMI / DisplayPort 4) · 40%", "○ Desk Speakers\toutput use id:60", "○ T24i-30 (HDMI / DisplayPort)\toutput use route:47:0",
+                                           "○ T24i-30 (HDMI / DisplayPort 2)\toutput use route:47:1", "● MB16FC (HDMI / DisplayPort 4)\toutput show"], "the dot moves, no row does")
         done = self.shell("panel", "undo", "all")
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertEqual(self.calls()[-2:], ["pw-cli set-param 47 Profile { index: 1, save: true }", "wpctl set-default 102"])
         self.assertEqual(self.default(), "alsa_output.hdmi-stereo")
 
     def test_a_port_is_picked_by_its_screen_alone_where_one_port_has_it(self):
-        self.assertEqual(self.shell("panel", "out", "use", "MB16FC").stdout, "out MB16FC (HDMI / DisplayPort 4)\n")
-        done = self.shell("panel", "out", "use", "T24i-30")
+        self.assertEqual(self.shell("panel", "output", "use", "MB16FC").stdout, "output MB16FC (HDMI / DisplayPort 4)\n")
+        done = self.shell("panel", "output", "use", "T24i-30")
         self.assertNotEqual(done.returncode, 0, "two ports have that screen's name")
-        self.assertIn("select one unique audio device", done.stdout + done.stderr)
+        self.assertIn("no single output device named T24i-30 -- select it in the list", done.stdout + done.stderr)
         self.assertEqual(self.default(), "alsa_output.hdmi-stereo-extra3", "nothing changed")
 
     def test_a_profile_whose_nodes_come_late_is_waited_for(self):
         st = self.state()
         st["lag"] = 6
         (self.root / "pipewire.json").write_text(json.dumps(st))
-        done = self.shell("panel", "out", "use", "route:47:1")
-        self.assertEqual((done.returncode, done.stdout), (0, "out T24i-30 (HDMI / DisplayPort 2)\n"), done.stderr)
+        done = self.shell("panel", "output", "use", "route:47:1")
+        self.assertEqual((done.returncode, done.stdout), (0, "output T24i-30 (HDMI / DisplayPort 2)\n"), done.stderr)
         self.assertEqual(self.default(), "alsa_output.hdmi-stereo-extra1")
 
     def test_a_port_that_never_comes_says_so_and_its_card_goes_back(self):
         (self.root / "never").write_text("4")
-        done = self.shell("panel", "out", "use", "route:47:3")
+        done = self.shell("panel", "output", "use", "route:47:3")
         self.assertNotEqual(done.returncode, 0)
         self.assertIn("MB16FC (HDMI / DisplayPort 4) did not come up; its card is back as it was", done.stdout + done.stderr)
         self.assertEqual(self.state()["devices"]["47"]["profile"], 1)
         self.assertEqual(self.default(), "alsa_output.hdmi-stereo", "the screen it played on plays again")
 
     def test_undo_puts_back_the_profile_a_pick_moved_the_card_off(self):
-        self.assertEqual(self.shell("panel", "out", "use", "id:60").returncode, 0)
-        self.assertEqual(self.shell("panel", "out", "use", "route:47:3").returncode, 0)
+        self.assertEqual(self.shell("panel", "output", "use", "id:60").returncode, 0)
+        self.assertEqual(self.shell("panel", "output", "use", "route:47:3").returncode, 0)
         done = self.shell("panel", "undo", "all")
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertEqual(self.calls()[-2:], ["pw-cli set-param 47 Profile { index: 1, save: true }", "wpctl set-default 60"])
@@ -325,16 +325,16 @@ class Sound(unittest.TestCase):
         card["routes"][3]["profiles"], card["routes"][3]["devices"] = [4, 5], [9, 9]
         card["makes"]["5"] = [[9, "alsa_output.hdmi-surround-extra3", "HD-Audio Generic Surround (HDMI 4) [MB16FC]", "Audio/Sink"]]
         (self.root / "pipewire.json").write_text(json.dumps(st))
-        self.assertEqual(self.shell("panel", "out", "use", "route:47:3").returncode, 0)
+        self.assertEqual(self.shell("panel", "output", "use", "route:47:3").returncode, 0)
         subprocess.run([str(self.bins / "pw-cli"), "set-param", "47", "Profile", "{ index: 5, save: true }"], env=self.env, check=True)   # another mixer's pick
         done = self.shell("panel", "undo", "all")
         self.assertNotEqual(done.returncode, 0)
-        self.assertIn("its card's profile changed; those changes are preserved", done.stdout + done.stderr)
+        self.assertIn("the card's profile changed, that change kept", done.stdout + done.stderr)
         self.assertEqual(self.state()["devices"]["47"]["profile"], 5)
 
     def test_a_card_that_refuses_the_profile_changes_nothing_it_did_not_say(self):
         (self.root / "refuse").write_text("")
-        done = self.shell("panel", "out", "use", "route:47:3")
+        done = self.shell("panel", "output", "use", "route:47:3")
         self.assertNotEqual(done.returncode, 0)
         self.assertIn("did not take", done.stdout + done.stderr)
         self.assertEqual(self.default(), "alsa_output.hdmi-stereo")
@@ -345,8 +345,8 @@ class Sound(unittest.TestCase):
         card["routes"].append({"index": 4, "name": "hdmi-output-0-b", "description": "HDMI / DisplayPort (second input)", "direction": "Output",
                                "priority": 0, "available": "yes", "info": [1, "device.product.name", "T24i-30"], "profiles": [1], "devices": [4]})
         (self.root / "pipewire.json").write_text(json.dumps(st))
-        self.assertIn("○ T24i-30 (HDMI / DisplayPort (second input))\tout use route:47:4", self.page())
-        done = self.shell("panel", "out", "use", "route:47:4")
+        self.assertIn("○ T24i-30 (HDMI / DisplayPort (second input))\toutput use route:47:4", self.page())
+        done = self.shell("panel", "output", "use", "route:47:4")
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertIn("pw-cli set-param 47 Route { index: 4, device: 4, save: true }", self.calls())
         self.assertFalse(any("Profile" in c for c in self.calls()), "the profile in use has it")
@@ -357,7 +357,7 @@ class Sound(unittest.TestCase):
                                               "priority": 0, "available": "yes", "info": [1, "device.product.name", "T24i-30"], "profiles": [1], "devices": [4]})
         (self.root / "pipewire.json").write_text(json.dumps(st))
         (self.root / "override").write_text("")
-        done = self.shell("panel", "out", "use", "route:47:4")
+        done = self.shell("panel", "output", "use", "route:47:4")
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertEqual(self.calls().count("pw-cli set-param 47 Route { index: 4, device: 4, save: true }"), 2)
         self.assertEqual(self.state()["devices"]["47"]["set"], [{"index": 4, "device": 4}])
@@ -368,9 +368,9 @@ class Sound(unittest.TestCase):
         st["devices"]["40"] = analog_card()
         st["nodes"]["41"] = {"serial": 41, "class": "Audio/Sink", "name": "alsa_output.analog-stereo", "desc": "Built-in Audio Analog Stereo", "device": 40, "card": 0, "vol": 0.5, "mute": False}
         (self.root / "pipewire.json").write_text(json.dumps(st))
-        self.assertIn("○ Built-in Audio (Microphone)\tmic use route:40:1", self.page("mic"))
-        done = self.shell("panel", "mic", "use", "Built-in Audio")
-        self.assertEqual((done.returncode, done.stdout), (0, "mic Built-in Audio (Microphone)\n"), done.stderr)
+        self.assertIn("○ Built-in Audio (Microphone)\tmicrophone use route:40:1", self.page("microphone"))
+        done = self.shell("panel", "microphone", "use", "Built-in Audio")
+        self.assertEqual((done.returncode, done.stdout), (0, "microphone Built-in Audio (Microphone)\n"), done.stderr)
         self.assertIn("pw-cli set-param 40 Profile { index: 2, save: true }", self.calls())
         self.assertEqual(self.default("Audio/Source"), "alsa_input.analog-stereo")
         done = self.shell("panel", "undo", "all")
@@ -382,19 +382,19 @@ class Sound(unittest.TestCase):
         st["devices"]["70"] = headset()
         st["nodes"]["80"] = {"serial": 95, "class": "Audio/Sink", "name": "bluez_output.a2dp", "desc": "WH-1000XM4", "device": 70, "card": 0, "vol": 0.5, "mute": False}
         (self.root / "pipewire.json").write_text(json.dumps(st))
-        self.assertIn("○ WH-1000XM4\tout use id:80", self.page())
-        self.assertFalse([row for row in self.page("mic") if "WH-1000XM4" in row], "its call profile is WirePlumber's to take while a program records")
+        self.assertIn("○ WH-1000XM4\toutput use id:80", self.page())
+        self.assertFalse([row for row in self.page("microphone") if "WH-1000XM4" in row], "its call profile is WirePlumber's to take while a program records")
 
     # --- the tools: a port as its row has it, and its undo
     def test_the_tool_picks_a_port_and_its_undo_takes_it_back(self):
         with Provider(self) as p:
-            rows = json.loads(p.ask("resources/read", {"uri": "spark-shell://out/rows"})["result"]["contents"][0]["text"])["rows"]
+            rows = json.loads(p.ask("resources/read", {"uri": "spark-shell://output/rows"})["result"]["contents"][0]["text"])["rows"]
             # the port is a value of the output, one pick (rule B 7): its own tool, as its row had it
-            pick = next(r for r in rows if r["id"] == "out:row:output")
+            pick = next(r for r in rows if r["id"] == "output:row:device")
             self.assertEqual((pick["row_kind"], pick["step"]["kind"]), ("choice", "pick"))
             tool = next(v["tool"] for v in pick["step"]["values"] if v["shown"] == "MB16FC (HDMI / DisplayPort 4)")
-            self.assertEqual(tool, {"name": "out_use", "arguments": {"name": "route:47:3"}})
-            got = p.call("out_use", name="route:47:3")
+            self.assertEqual(tool, {"name": "output_use", "arguments": {"name": "route:47:3"}})
+            got = p.call("output_use", name="route:47:3")
             self.assertFalse(got.get("isError"), got)
             self.assertEqual(self.default(), "alsa_output.hdmi-stereo-extra3")
             undone = p.call(got["structuredContent"]["undo"]["name"], **got["structuredContent"]["undo"]["arguments"])
@@ -402,7 +402,7 @@ class Sound(unittest.TestCase):
         self.assertEqual(self.default(), "alsa_output.hdmi-stereo")
 
     def test_mute_is_a_switch_on_both_pages(self):
-        for page in ("out", "mic"):
+        for page in ("output", "microphone"):
             with Provider(self, page) as p:
                 def row():
                     rows = json.loads(p.ask("resources/read", {"uri": "spark-shell://%s/rows" % page})["result"]["contents"][0]["text"])["rows"]
@@ -421,48 +421,137 @@ class Sound(unittest.TestCase):
         (self.root / "pipewire.json").write_text(json.dumps(st))
         self.assertEqual(self.shell("bar", "volume", "up").returncode, 0)
         self.assertEqual(self.state()["nodes"]["55"]["vol"], 1.2)
-        self.assertEqual(self.shell("panel", "out", "adjust", "-5").stdout, "out at 115%\n")
+        self.assertEqual(self.shell("panel", "output", "adjust", "-5").stdout, "output volume 115%\n")
         self.assertEqual(self.state()["nodes"]["55"]["vol"], 1.15)
-        self.assertEqual(self.shell("panel", "out", "level", "50").stdout, "out at 50%\n")
+        self.assertEqual(self.shell("panel", "output", "volume", "50").stdout, "output volume 50%\n")
         self.assertIn("wpctl set-volume -l 1.0 55 50%", self.calls())
-        self.assertNotEqual(self.shell("panel", "out", "level", "120").returncode, 0, "a level is 0 to 100 when asked")
+        self.assertNotEqual(self.shell("panel", "output", "volume", "120").returncode, 0, "a level is 0 to 100 when asked")
 
-    def test_the_volume_is_one_amount_that_leads_the_page(self):
-        # line 074 of the home redesign: the volume and mute lead the page, the devices under their heading; the volume
-        # keys' two steps stay the panel's, which the model reads
-        for page in ("out", "mic"):
+    def test_each_heading_holds_the_device_the_volume_and_mute(self):
+        # the sound page (group two): under each heading the device, the volume and mute, each in its group; the
+        # volume keys' two steps stay the panel's, which the model reads
+        for page in ("output", "microphone"):
             with Provider(self, page) as p:
                 rows = json.loads(p.ask("resources/read", {"uri": "spark-shell://%s/rows" % page})["result"]["contents"][0]["text"])["rows"]
-                self.assertEqual([r["row_kind"] for r in rows[:2]], ["amount", "switch"], rows[:2])
-                step = rows[0]["step"]
-                self.assertEqual((rows[0]["text"], step["set"]["name"]), ("volume", page + "_level"))
-                self.assertEqual(step["values"][step["at"]]["shown"], {"out": "40%", "mic": "50%"}[page], "the level now, as the bar says it")
+                self.assertEqual([(r["text"], r["row_kind"]) for r in rows[:3]], [("device", "choice"), ("volume", "amount"), ("mute", "switch")], rows[:3])
+                step = rows[1]["step"]
+                self.assertEqual(step["set"]["name"], page + "_volume")
+                self.assertEqual(step["values"][step["at"]]["shown"], {"output": "40%", "microphone": "50%"}[page], "the level now, as the bar says it")
                 self.assertFalse([r for r in rows if (r.get("tool") or {}).get("name") == page + "_adjust"], "louder and quieter go")
                 # home sends a value as text unless the step says number, and the tool takes a number alone
                 sent = step["values"][step["at"] + 1]["sent"]
                 said = p.call(step["set"]["name"], **{step["key"]: int(sent) if step.get("number") else sent})
                 self.assertEqual(said.get("structuredContent", {}).get("effect", {}).get("level"), int(sent), said)
-                again = next(r for r in p.rows(page) if r["id"] == rows[0]["id"])["step"]
+                again = next(r for r in p.rows(page) if r["id"] == rows[1]["id"])["step"]
                 self.assertEqual(again["values"][again["at"]]["sent"], sent, "the level read afresh from the page")
-                self.assertTrue(all(r.get("group") for r in rows[2:]), rows[2:])
-        self.assertTrue(any(line.endswith("\tout adjust 5") for line in self.page()), self.page())
+                self.assertTrue(all(r.get("group") == page for r in rows[:3]), rows[:3])
+        self.assertTrue(any(line.endswith("\toutput adjust 5") for line in self.page()), self.page())
 
     def test_every_control_of_both_pages_sets_as_home_sets_it(self):
-        # every pick, amount and switch of the output's and the input's page, from the rows the provider emits now, set
-        # as home sets it (mcp_client.walk_controls) and read back from the page read afresh
-        for page in ("out", "mic"):
+        # every pick, amount and switch of the output's and the microphone's page, from the rows the provider emits now,
+        # set as home sets it (mcp_client.walk_controls) and read back from the page read afresh
+        for page in ("output", "microphone"):
             with Session([str(REPO / "spark-shell"), "provide", page], self.env) as p:
                 self.assertTrue(walk_controls(self, p, page), page)
 
+    def test_the_sound_page_sets_every_device_and_player_as_home_sets_it(self):
+        # beyond the walk: every other device of both picks through its own value's tool, and each player's play or
+        # pause, stop and skips where it can, each read back from the page read afresh; no player is a muted row with no step
+        st = self.state()
+        st["nodes"]["62"] = {"serial": 82, "class": "Audio/Source", "name": "usb-mic", "desc": "USB Mic", "vol": 0.5, "mute": False}
+        (self.root / "pipewire.json").write_text(json.dumps(st))
+        for page in ("output", "microphone"):
+            with Session([str(REPO / "spark-shell"), "provide", page], self.env) as p:
+                device = next(r for r in p.rows(page) if r["id"] == page + ":row:device")
+                self.assertGreater(len(device["step"]["values"]), 1, device)
+                for shown in [v["shown"] for i, v in enumerate(device["step"]["values"]) if i != device["step"]["at"]]:
+                    step = next(r for r in p.rows(page) if r["id"] == device["id"])["step"]
+                    name, arguments = home_call(step, [v["shown"] for v in step["values"]].index(shown))
+                    said = p.call(name, **arguments)
+                    self.assertFalse(said.get("isError"), (page, name, arguments, said))
+                    again = next(r for r in p.rows(page) if r["id"] == device["id"])["step"]
+                    self.assertEqual(again["values"][again["at"]]["shown"], shown, (page, name, arguments))
+        self.player_stub({"mpv": {"status": "Playing", "tracks": ["Feeling Good", "Sinnerman"], "at": 0, "skip": True},
+                          "firefox.instance_1_42": {"status": "Paused", "tracks": ["A lecture on maps"], "at": 0, "skip": False}})
+        with Session([str(REPO / "spark-shell"), "provide", "media"], self.env) as p:
+            def row(rid):
+                return next(r for r in p.rows("media") if r["id"] == rid)
+            def press(rid, call, check):
+                said = p.call(call["name"], **call["arguments"])
+                self.assertFalse(said.get("isError"), (rid, call, said))
+                check(row(rid))
+            first = p.rows("media")
+            self.assertEqual([r["id"] for r in first], ["media:row:mpv", "media:row:firefox.instance_1_42"], first)
+            for r in first:
+                rid, now = r["id"], r["tool"]["arguments"]["to"]
+                then = {"pause": "play", "play": "pause"}[now]
+                press(rid, r["tool"], lambda a: self.assertEqual(a["tool"]["arguments"]["to"], then, a))
+                press(rid, row(rid)["tool"], lambda a: self.assertEqual(a["tool"]["arguments"]["to"], now, a))
+                if rid == "media:row:mpv":
+                    press(rid, r["skip"]["next"], lambda a: self.assertEqual(a["text"], "Sinnerman", a))
+                    press(rid, row(rid)["skip"]["previous"], lambda a: self.assertEqual(a["text"], "Feeling Good", a))
+                else:
+                    self.assertNotIn("skip", r, "a player that cannot skip offers none")
+            # stop: the one that plays stops while the other is paused, so its row stays and offers play; with none
+            # playing or paused the page says so, one muted row
+            stop = next(c for c in row("media:row:mpv")["more"] if c["arguments"]["to"] == "stop")
+            press("media:row:mpv", stop, lambda a: self.assertEqual((a["sign"], a["tool"]["arguments"]["to"]), ("blank", "play"), a))
+            stop = next(c for c in row("media:row:firefox.instance_1_42")["more"] if c["arguments"]["to"] == "stop")
+            said = p.call(stop["name"], **stop["arguments"])
+            self.assertFalse(said.get("isError"), said)
+            self.assertEqual([(r["id"], r.get("muted"), r.get("step"), r.get("tool")) for r in p.rows("media")], [("media:row:none", True, None, None)])
+        self.player_stub({})
+        with Session([str(REPO / "spark-shell"), "provide", "media"], self.env) as p:
+            rows = p.rows("media")
+            self.assertEqual(len(rows), 1, rows)
+            self.assertTrue(rows[0].get("muted"), rows[0])
+            self.assertFalse([k for k in ("step", "switch", "skip") if rows[0].get(k)], rows[0])
+            self.assertFalse((rows[0].get("tool") or {}).get("name"), rows[0])
+
+    def player_stub(self, players):   # playerctl and MPRIS's CanGoNext over a file of players, each action logged
+        (self.root / "players.json").write_text(json.dumps(players))
+        self.stub("playerctl", "#!" + sys.executable + r"""
+import json, os, sys
+from pathlib import Path
+f = Path(os.environ["SOUND_TEST_ROOT"]) / "players.json"; ps = json.loads(f.read_text()); a = sys.argv[1:]
+if "metadata" in a:
+    for n, q in ps.items():
+        print(a[a.index("--format") + 1].replace("{{playerInstance}}", n).replace("{{playerName}}", n.split(".")[0])
+              .replace("{{status}}", q["status"]).replace("{{artist}}", "").replace("{{title}}", q["tracks"][q["at"]]))
+elif "--list-all" in a:
+    print("\n".join(ps))
+elif "--player" in a:
+    q = ps.get(a[a.index("--player") + 1]); act = a[-1]
+    if not q: sys.exit(1)
+    if act in ("next", "previous"):
+        if not q["skip"]: sys.exit(1)
+        q["at"] = (q["at"] + (1 if act == "next" else -1)) % len(q["tracks"])
+    else:
+        q["status"] = {"play": "Playing", "pause": "Paused", "stop": "Stopped", "play-pause": "Paused" if q["status"] == "Playing" else "Playing"}[act]
+    f.write_text(json.dumps(ps))
+else:
+    sys.exit(1)
+""")
+        self.stub("dbus-send", "#!" + sys.executable + r"""
+import json, os, sys
+from pathlib import Path
+ps = json.loads((Path(os.environ["SOUND_TEST_ROOT"]) / "players.json").read_text())
+dest = next((w.split("=", 1)[1] for w in sys.argv if w.startswith("--dest=org.mpris.MediaPlayer2.")), None)
+if dest is None or "string:CanGoNext" not in sys.argv: sys.exit(1)
+q = ps.get(dest[len("org.mpris.MediaPlayer2."):])
+if not q: sys.exit(1)
+print("   variant       boolean %s" % ("true" if q["skip"] else "false"))
+""")
+
     def test_the_page_steps_the_level_as_the_keys_do(self):
-        self.assertEqual(self.shell("panel", "out", "adjust", "5").stdout, "out at 45%\n")
-        self.assertEqual(self.shell("panel", "mic", "adjust", "-5").stdout, "mic at 45%\n")
-        self.assertNotIn("  out        louder\tout adjust 5", self.shell("panel").stdout.splitlines(), "home's list keeps to mute")
+        self.assertEqual(self.shell("panel", "output", "adjust", "5").stdout, "output volume 45%\n")
+        self.assertEqual(self.shell("panel", "microphone", "adjust", "-5").stdout, "microphone volume 45%\n")
+        self.assertNotIn("  output     louder\toutput adjust 5", self.shell("panel").stdout.splitlines(), "home's list keeps to mute")
 
     # --- no device: Dummy Output is PipeWire's stand-in, never one to pick
     def test_dummy_output_is_no_device_in_any_language(self):
         self.put({}, {"30": {"serial": 31, "class": "Audio/Sink", "name": "auto_null", "desc": "Dummy-Ausgabe", "vol": 1.0, "mute": False}}, sink=30)
-        self.assertEqual(self.page(), ["out        nothing found", "  out        no output found\tout show"])
+        self.assertEqual(self.page(), ["output     no device", "  output     no output device\toutput show"])
         self.assertNotEqual(self.shell("bar", "volume", "up").returncode, 0)
         self.assertEqual(self.calls(), [], "nothing was set on it")
 
@@ -481,19 +570,19 @@ class Sound(unittest.TestCase):
         return [line.split("\t")[0].strip() for line in self.page()[1:]]
 
     def test_an_intel_chip_with_no_card_names_its_firmware(self):
-        none, why = "out        no output found", "out        intel sound hardware and no sound card: its firmware is likely "
+        none, why = "output     no output device", "output     no sound card: Intel chip firmware likely "
         self.chip()
-        self.assertEqual(self.said(), [none, why + "missing", "out        install your system's Sound Open Firmware package and restart"])
+        self.assertEqual(self.said(), [none, why + "missing", "output     install Sound Open Firmware, then restart"])
         for family, package, tool in (("debian", "firmware-sof-signed", "dpkg-query"), ("arch", "sof-firmware", "pacman"), ("fedora", "alsa-sof-firmware", "rpm")):
             (self.root / "os-release").write_text("ID=%s\n" % family)
             self.stub(tool, "#!/bin/sh\nexit 1\n")
-            self.assertEqual(self.said(), [none, why + "missing", "out        install %s and restart" % package])
+            self.assertEqual(self.said(), [none, why + "missing", "output     install %s, then restart" % package])
             self.stub(tool, "#!/bin/sh\ncase \"$*\" in *%s) echo 'install ok installed' ;; *) exit 1 ;; esac\n" % package)
-            self.assertEqual(self.said()[1], why + "older than the chip")
+            self.assertEqual(self.said()[1], why + "too old")
             self.assertIn(package, self.said()[2])
         (self.root / "os-release").write_text("ID=debian\n")
-        self.assertIn("warn   sound        intel sound hardware and no sound card: its firmware is likely older than the chip -- "
-                      "install a newer firmware-sof-signed than your release came with, and restart",
+        self.assertIn("warn   sound        no sound card: Intel chip firmware likely too old -- "
+                      "install a newer firmware-sof-signed than your release has, then restart",
                       self.shell("check").stdout.splitlines())
 
     def test_a_usb_headset_beside_it_does_not_hide_it(self):
@@ -503,7 +592,7 @@ class Sound(unittest.TestCase):
     def test_no_firmware_is_blamed_without_that_chip_or_with_its_card(self):
         for case in ({"vendor": "0x1022"}, {"kind": "0x030000"}, {"cards": " 0 [sofhdadsp      ]: sof-hda-dsp - sof-hda-dsp\n                      Maker Model\n"}):
             self.chip(**case)
-            self.assertEqual(self.said(), ["out        no output found"], case)
+            self.assertEqual(self.said(), ["output     no output device"], case)
 
 
 if __name__ == "__main__":

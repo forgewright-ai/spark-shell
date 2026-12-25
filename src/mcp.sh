@@ -578,7 +578,7 @@ provide_call_run() {   # native preflight, execution and readback share one moni
     esac
     provide_call_step "$1" || return 0
     if [ "$_rc" -ne 0 ]; then provide_refuse "$1" "${_out:-$sec: $_title did not work}"; return 0; fi
-    case $_name in notes_add|reminders_*|out_level|out_adjust|out_mute|out_unmute|mic_level|mic_adjust|mic_mute|mic_unmute|window_focus|window_close)
+    case $_name in notes_add|reminders_*|output_volume|output_adjust|output_mute|output_unmute|microphone_volume|microphone_adjust|microphone_mute|microphone_unmute|window_focus|window_close)
         [ -s "$TMP/action.effect" ] || { provide_refuse "$1" 'the action may have happened, but its result could not be read back; check the current state before trying again' unconfirmed; return 0; } ;;
     esac
     provide_call_answer "$1"

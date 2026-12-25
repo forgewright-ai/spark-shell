@@ -15,11 +15,9 @@
 6	%s %s takes %s
 6	%s %s: cancelled (it takes a typed yes)
 A	%s changes · nothing done yet
-4	%s could not be changed; check its current state
 10	%s could not be let go
 4	%s could not install: %s. %s brings this system up to its repository; run it now? [y/N] 
 4	%s did not answer in %s seconds; open the page again to try once more
-4	%s is at %s%%, not the requested %s%%; the audio system did not take that level
 7	%s is connected and gives no sound: disconnect it and connect it again
 4	%s is connected; it has no folder on this computer (gvfs-fuse)
 10	%s is kept, signed and its sha256s checked, the look as it was -- spark-shell theme let go %s lets it go
@@ -46,7 +44,6 @@ A	%s tools · this computer, from spark-shell
 6	%s: %s takes on or off (keyboard header)
 6	%s: %s takes the words
 6	%s: adjust takes a whole number of percentage points, -100 to 100
-4	%s: current audio target could not be read; nothing changed
 6	%s: level takes 0 to 100
 6	%s: show takes icons, names or theme
 4	%s; its card did not take its old profile back
@@ -301,10 +298,7 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 10	it holds a hard link to its own folder
 6	it takes on or off
 10	its ANIMATION is own, and it has no opening and closing of its own
-4	its card did not take its profile back; nothing changed
 4	its card did not take the profile %s needs; nothing changed
-4	its card's profile changed; those changes are preserved
-4,10	its card's record is not one of ours; nothing changed
 10	its loop %s has no picture of its own
 4	iwd already saved this network; connect to its saved profile
 4	iwd cannot confirm WPA3 on a hidden network; choose WPA2 or join it with iwctl
@@ -402,9 +396,7 @@ A	loading…
 4	no installed driver prints to %s; add it from its driverless entry, or install its driver from the distribution
 6	no manager here takes its settings
 4	no saved credential matches this VPN; use private human entry
-3	no sound from this output until it is on again.
 10	no theme of yours named $_rnf
-4	no unique %s named %s; select its device in the list
 4	no unique note named $*; use its filename (spark-shell notes lists them)
 4	no unique reminder done named %s; use its UID
 4	no unique reminder named %s; select it in Calendar
@@ -419,7 +411,6 @@ A	loading…
 10	not on macOS, which has its own display settings
 10	not on macOS, which has its own lock
 10	not on macOS, which has its own login screen
-10	not on macOS, which has its own media keys
 10	not on macOS, which has its own notifications
 10	not on macOS, which has its own picture viewer
 10	not on macOS, which has its own power menu
@@ -453,7 +444,6 @@ A	loading…
 6	password-only authentication takes no client certificate or private-key file
 6	picture takes a picture's path
 6	place takes tiled, floating, full, left, right, up, down or min
-3	play the sound here.
 6	pointer takes default, or a cursor theme's name and its size in pixels (Adwaita 32)
 6	portrait takes a picture, or none
 6	position takes two whole coordinates, -65535 to 65535
@@ -529,9 +519,6 @@ A	loading…
 3	shutting down.
 6	size takes auto, a size from 6 to 40, bigger or smaller
 4	some volumes were unmounted; drive ejection did not complete
-4	sound changed before apply; inspect it again
-4	sound changed since this receipt; those changes are preserved
-4	sound recovery record could not be written; nothing changed
 6	spacing takes none, groups or rows
 6	spacing takes none, groups, rows or theme
 3,4	spark answers questions here; off, home only finds.
@@ -571,7 +558,6 @@ A	loading…
 4	text at %s %s new windows and the bar take it; the pointer %s pixels
 4	text in %s %s from spark-shell on, which installs it; neon until then
 6	text takes a size, 6 to 40, bigger, smaller or theme
-4	that %s is gone; pick one in the list
 4	that display trial is no longer current; inspect the screen again
 4	that scanner is no longer found; look for scanners again
 10	the %s screen has no picture of its own: it shows the wallpaper
@@ -595,7 +581,6 @@ A	loading…
 4	the active native Wi-Fi connection changed; refresh the networks
 4	the applied native IP settings changed; reapply leaves them alone
 4	the audio configuration changed; those changes are preserved
-4	the audio target changed during apply; the result is unconfirmed
 6	the bar takes no keys here: spark-bar is not running (spark-shell on desktop)
 10	the clipboard's history shows in the dialog alone
 4	the committed firewall journal changed; preserve the newer record
@@ -643,9 +628,6 @@ A	loading…
 4	the managed firewall changed before final readback; retain its recovery receipt
 4	the managed firewall changed outside this record; preserve native policy
 4	the managed firewall identities were replaced; preserve native state
-3	the microphone a step less sensitive.
-3	the microphone a step more sensitive.
-3	the microphone hears nothing until it is on again.
 4	the mirror could not be confirmed; inspect the screen before retrying
 10	the moving wallpaper is the Linux desktop's: macOS has its own
 4	the native VPN did not reach its active state; inspect its recovery receipt
@@ -741,7 +723,6 @@ A	loading…
 4	the selected Wi-Fi profile can no longer be read; the change is unconfirmed
 4	the selected Wi-Fi profile changed or disappeared; refresh the networks
 4	the selected Wi-Fi profile changed; refresh the networks
-4	the selected audio device changed; those changes are preserved
 4	the selected connection changed; refresh the networks
 4	the selected drive changed in UDisks; refresh the devices
 4	the selected firewall policy or rule is no longer current; refresh and select it again
@@ -757,8 +738,6 @@ A	loading…
 4	the selected volume's mounts changed; refresh the devices
 4	the side bar or its tray could not start; the previous placement was restored
 3,7	the signs the bar and home draw: Stone, Star or Banner.
-3	the sound a step louder.
-3	the sound a step quieter.
 4	the structured result does not match its declared schema; the action may have happened
 10	the theme plays its own opening and closing
 4	the tray could not start; the previous setting was restored

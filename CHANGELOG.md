@@ -2,6 +2,16 @@
 
 ## vnext
 
+- Sound in settings has three headings: output and microphone, each
+  with its device, volume and mute, and media, one row for each app
+  that plays, with its name at the end. Enter plays or pauses it, Left
+  and Right skip a track where the app can, and stop is an action.
+- The sections out and mic are output and microphone: panel output
+  and panel microphone, with volume N in place of level N. The old
+  words are gone.
+- The tools are output_* and microphone_*; output_level and
+  mic_level are output_volume and microphone_volume, which take
+  volume. media_player also takes next, previous and stop.
 - Keyboard, mouse and touchpad are pages of settings. The layout is
   one pick of every xkb layout, named in the language; the on-screen
   keyboard and its header are switches.

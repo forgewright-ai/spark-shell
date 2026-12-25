@@ -301,6 +301,7 @@ pub(super) fn act_row(app: &App, m: &Metrics, a: Act, checks: bool) -> (Row, Opt
                     accent: false,
                     key,
                     signal: None,
+                    far: false,
                 },
             },
             target,
@@ -391,6 +392,7 @@ pub(super) fn named(m: &Metrics, name: &str, words: &str) -> Row {
             accent: false,
             key: String::new(),
             signal: None,
+            far: false,
         },
     }
 }
@@ -1176,6 +1178,7 @@ fn help(app: &App, pen: &Pen, items: &[Item], n: usize, words: &str, key: &str) 
                     accent: false,
                     key: k.to_string(),
                     signal: None,
+                    far: false,
                 },
             });
         }
@@ -1427,6 +1430,7 @@ pub(super) fn dest(app: &App, pen: &Pen, d: usize, room: f64) -> Look {
                     accent: false,
                     key: k,
                     signal: None,
+                    far: false,
                 },
             })
             .collect(),

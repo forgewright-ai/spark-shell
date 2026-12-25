@@ -808,7 +808,7 @@ fn setting_icon(label: &str) -> Option<&'static str> {
         "display" => "display",
         "bar" => "statusbar",
         "home" => "menu",
-        "out" => "out",
+        "output" => "out",
         "wifi" => "wifi",
         "bt" => "bt",
         "lan" => "lan",
@@ -1640,6 +1640,8 @@ enum K {
         key: String,
         /// A Wi-Fi network's signal: the bar's icon for it after the name.
         signal: Option<u8>,
+        /// Its words stand at a gauge's value, past the gauge's cells, not at the second words' column.
+        far: bool,
     },
     /// Words that open nothing: their size, whether they are muted, bold.
     Words(String, Size, bool, bool),
@@ -1911,6 +1913,7 @@ fn help_row(words: &str, key: &str, muted: bool) -> K {
         accent: false,
         key: key.to_string(),
         signal: None,
+        far: false,
     }
 }
 
@@ -1960,6 +1963,8 @@ fn of_row(r: &crate::model::Row) -> K {
         accent: row_kind::of(r) == RowKind::Text,
         key: r.key.clone().unwrap_or_default(),
         signal: r.signal,
+        // a player (the sound page's media): its name at a gauge's value, where the volume says its percent
+        far: r.id.starts_with("media:row:"),
     }
 }
 
@@ -2012,6 +2017,7 @@ fn files_line(m: &Metrics, l: &files::Line) -> Option<(f64, K)> {
             accent: false,
             key: l.key.clone(),
             signal: None,
+            far: false,
         },
     ))
 }
@@ -2052,6 +2058,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
         accent: false,
         key: String::new(),
         signal: None,
+        far: false,
     };
     // the same with a sign before it, muted where it is not to be had
     let signed = |sign: &'static str, name: &str, muted: bool, words: String| K::One {
@@ -2066,6 +2073,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
         accent: false,
         key: String::new(),
         signal: None,
+        far: false,
     };
     let mut k = 0;
     while k < items.len() {
@@ -2112,6 +2120,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                             accent: false,
                             key: String::new(),
                             signal: None,
+                            far: false,
                         },
                     ))
                 }
@@ -2130,6 +2139,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                     accent: false,
                     key: String::new(),
                     signal: None,
+                    far: false,
                 },
             )),
             Item::Step(p, name) => app
@@ -2355,6 +2365,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                                 accent: false,
                                 key: String::new(),
                                 signal: None,
+                                far: false,
                             },
                         ))
                     }
@@ -2405,6 +2416,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                             accent: false,
                             key: l.key.clone(),
                             signal: None,
+                            far: false,
                         },
                     ))
                 } else {
