@@ -52,6 +52,7 @@ fn pictures() {
     let font = Font::new(&lib, "Monaspace Krypton 12", 1.0).expect("the font");
     let lang = std::env::var("SPARK_LANG").unwrap_or_default();
     let (w, h) = (600.0, 834.0);
+    std::fs::create_dir_all(&dir).unwrap();
     for (setting, name) in [("wi-fi", "wifi"), ("printing", "printing")] {
         let mut a = settings(w, h);
         let at = a
