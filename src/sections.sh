@@ -467,22 +467,20 @@ panel_rows_notes() {   # a new note, the newest five notes (.md, from any folder
     done
     [ -n "${NOTES_WORDS:-}" ] || [ "${_n:-0}" -le 5 ] || printf -- '-\t%s\tmore\t||\n' "$(tl '%s more' $((_n - 5)))"
 }
-panel_rows_reminders() {   # the ones due (the first with done and a snooze), then the ones ahead: all when full, else the next one; a muted line when none is; then a new reminder (v0.169)
-    _first=1; _next=1
+panel_rows_reminders() {   # one row a reminder, in time order under "reminders" (group six): its time at the stop, the dot on
+    # the ones due; Enter marks done the ones spark-shell wrote, snooze and remove are their actions. All when full, else
+    # the due ones and the next one ahead; a muted line when none is; then a new reminder (v0.169), its key on its row
+    _next=1
     rem_rows > "$TMP/rem.rows"
     while IFS="$TAB" read -r _s _u _t _f _x _o; do
-        if [ "${_x%%|*}" = due ]; then
-            if [ "$_o" = 1 ]; then
-                printf '%s\t%s\tdone %s\t%s\n' "$PANEL_DOT" "$_t" "$_u" "$_x"
-                [ -z "$_first" ] || printf -- '-\t%s\tdone %s\tdue||\n-\t%s\tsnooze %s\tdue||\n' "$(tl done)" "$_u" "$(tl 'again in 10 minutes')" "$_u"
-                _first=''
-            else printf '%s\t%s\tshow\t%s\n' "$PANEL_DOT" "$_t" "$_x"; fi
-        elif [ "${2:-}" = full ]; then   # one ahead: done on Enter when spark-shell wrote it; another calendar's is shown alone
-            if [ "$_o" = 1 ]; then printf '%s\t%s\tdone %s\t%s\n' "$PANEL_RING" "$_t" "$_u" "$_x"; else printf '%s\t%s\tshow\t%s\n' "$PANEL_RING" "$_t" "$_x"; fi
+        _g=${_x%%|*}; _r=${_x#*|}; _x="reminders|$_r"   # the heading is one, "reminders"; the column says when
+        _a=show; [ "$_o" != 1 ] || _a="done $_u"
+        if [ "$_g" = due ]; then printf '%s\t%s\t%s\t%s\n' "$PANEL_DOT" "$_t" "$_a" "$_x"
+        elif [ "${2:-}" = full ]; then printf -- '-\t%s\t%s\t%s\n' "$_t" "$_a" "$_x"
         elif [ -n "$_next" ]; then printf '%s\t%s\tmore\t|%s|\n' "$PANEL_RING" "$_t" "$(rem_said "$_s")"; _next=''; fi   # short: the next one ahead; Enter opens the rest
     done < "$TMP/rem.rows"
-    [ -s "$TMP/rem.rows" ] || printf -- '-\t%s\tshow\t||||none\n' "$(tl 'no reminders ahead')"
-    printf '%s\t%s\tadd\n' "$PANEL_GO" "$(tl 'new reminder')"
+    [ -s "$TMP/rem.rows" ] || printf -- '-\t%s\tshow\treminders||||none\n' "$(tl 'no reminders ahead')"
+    printf '%s\t%s\tadd\treminders\n' "$PANEL_GO" "$(tl 'new reminder')"
 }
 panel_rows_bar() {   # the place, a check; then the size, the workspaces, the text labels, the tray and the motion, under no heading
     # (v0.193). A place is one word under its group, which the page's rows make one pick (rows.sh, B); the state line

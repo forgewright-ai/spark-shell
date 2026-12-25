@@ -329,8 +329,6 @@ msgstr "%s hoy, %s después"
 msgid "done"
 msgstr "hecho"
 
-msgid "again in 10 minutes"
-msgstr "otra vez en 10 minutos"
 
 msgid "brightness %s%%"
 msgstr "brillo %s%%"
@@ -1456,11 +1454,7 @@ msgstr "minimizar necesita spark-shell, y este diálogo se inició sin él"
 msgid "model changed"
 msgstr "modelo cambiado"
 
-msgid "month after"
-msgstr "mes siguiente"
 
-msgid "month before"
-msgstr "mes anterior"
 
 msgid "move down"
 msgstr "bajar"
@@ -13173,3 +13167,24 @@ msgstr "página %s de %s"
 
 msgid "turned %s"
 msgstr "girado %s"
+
+msgid "%B %Y"
+msgstr "%B de %Y"
+
+msgid "tomorrow %s"
+msgstr "mañana %s"
+
+msgid "mark done"
+msgstr "completar"
+
+msgid "snooze 10 minutes"
+msgstr "posponer 10 minutos"
+
+msgid "previous month"
+msgstr "mes anterior"
+
+msgid "next month"
+msgstr "mes siguiente"
+
+msgid "ahead"
+msgstr "pendientes"

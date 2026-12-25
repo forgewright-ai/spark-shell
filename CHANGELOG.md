@@ -34,6 +34,17 @@
   espacos de trabalho in Portuguese, no longer run into it.
 - Home's search says a found setting's page and the count of the
   rest in your language: energia and mais 2 in Portuguese.
+- Calendar: a reminder is one row under one heading, reminders, in
+  time order, with when it is due beside it (20:05, tomorrow 09:00,
+  sun 14:00) and the dot on the ones due. Enter completes it;
+  snooze 10 minutes and remove are its actions.
+- Calendar: new reminder, new timer and stopwatch show their keys,
+  F7, F5 and F6, on their rows, and the key row no longer lists new
+  timer and stopwatch. Time is the last row, and the page opens on
+  the first reminder.
+- Calendar in a window: the month's name over its days is gone, as
+  the date above says it. Turned, the lit reminder's actions stand
+  beside the rows. The actions are previous month and next month.
 - A color's contrast, a file's page count and the page shown, a
   picture turned, a sound's time and a palette's name are said in
   your language.

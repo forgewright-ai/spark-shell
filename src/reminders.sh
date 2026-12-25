@@ -61,7 +61,7 @@ rem_rows_now() {
     rem_list | while IFS="$TAB" read -r _s _u _t _f; do
         _g=$(rem_group "$_s" "$_now" "$_d1" "$_d6"); _o=0; ! rem_ours "$_s$TAB$_u$TAB$_t$TAB$_f" || _o=1
         _dy=${_s%????}; _md=${_dy#????}   # YYYYMMDD, MMDD
-        printf '%s\t%s\t%s\t%s\t%s|%s|%s-%s-%s|%s\t%s\n' "$_s" "$_u" "$_t" "$_f" "$_g" "$(rem_column "$_s" "$_g")" "${_dy%????}" "${_md%??}" "${_md#??}" "$_u" "$_o"
+        printf '%s\t%s\t%s\t%s\t%s|%s|%s-%s-%s|%s\t%s\n' "$_s" "$_u" "$_t" "$_f" "$_g" "$(rem_when "$_s" "$_g")" "${_dy%????}" "${_md%??}" "${_md#??}" "$_u" "$_o"
     done
 }
 rem_day() { _x=$(date -d "+$1 days" +%Y%m%d 2>/dev/null || date -v+"$1"d +%Y%m%d 2>/dev/null); printf '%s' "$_x"; }   # rem_day N -> the date N days on
@@ -73,12 +73,16 @@ rem_group() {   # rem_group START NOW [TOMORROW SIXTH] -> due, today, tomorrow, 
     else echo later; fi
 }
 rem_hm() { _rhm=${1#????????}; printf '%s:%s' "${_rhm%??}" "${_rhm#??}"; }   # rem_hm START -> HH:MM
+rem_when() {   # rem_when START GROUP -> the calendar's value, under its one heading (group six): 20:05, tomorrow 09:00, sun 14:00;
+    # day and month names lowercase, in English too (purple, 2026-12-24)
+    case $2 in tomorrow) tl 'tomorrow %s' "$(rem_hm "$1")"; echo ;; *) rem_column "$1" "$2" | tr 'A-Z' 'a-z' ;; esac
+}
 rem_column() {   # rem_column START GROUP -> the column: 17:00, Fri 20:00, Tue 27 10:00, Tue 3 Nov 16:30
     _d=${1%????}; _e=$(date -d "$_d" +%s 2>/dev/null || date -j -f %Y%m%d%H%M "${_d}1200" +%s 2>/dev/null) || { rem_hm "$1"; return; }
     [ "$2" != due ] || [ "$_d" != "$(date +%Y%m%d)" ] || { rem_hm "$1"; return; }   # due today: its time; due on an earlier day: its day too, as a later one
     case $2 in
         today|tomorrow) rem_hm "$1" ;;
-        'this week') echo "$(when_said "$_e" %a) $(rem_hm "$1")" ;;
+        'this week'|"$(tl 'this week')") echo "$(when_said "$_e" %a) $(rem_hm "$1")" ;;   # the group as rem_group says it, in the language
         *) if [ "${_d%??}" = "$(date +%Y%m)" ]; then echo "$(when_said "$_e" '%a %d' | sed 's/ 0/ /') $(rem_hm "$1")"
            else echo "$(when_said "$_e" '%a %d %b' | sed 's/ 0/ /') $(rem_hm "$1")"; fi ;;
     esac

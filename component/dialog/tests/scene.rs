@@ -1334,7 +1334,10 @@ fn the_calendar_is_today_large_and_the_months_side_by_side() {
     assert!(!words(&s).iter().any(|w| w.0 == "19:21"), "no clock: the bar has the time");
     assert_eq!(word(&s, "Saturday").2, Size::Small);
     assert_eq!(word(&s, "21 November 2026").2, Size::Title3);
-    assert_eq!((word(&s, "November 2026").2, word(&s, "November 2026").3), (Size::Small, true));
+    assert!(
+        !words(&s).iter().any(|w| w.0 == "November 2026"),
+        "one month under the date, which says it (group six)"
+    );
     let today = words(&s).into_iter().find(|w| w.0 == "21" && w.4).expect("today, bold");
     assert!(fills(&s, ACCENT).iter().any(|f| f.1 > today.2 && f.3 == 2.0), "today underlined");
     assert!(!words(&s).iter().any(|w| w.0 == "December 2026"), "one month at the start size");
@@ -1347,9 +1350,19 @@ fn the_calendar_is_today_large_and_the_months_side_by_side() {
     let today = words(&wide).into_iter().find(|w| w.0 == "21" && w.4).expect("today, bold");
     assert!(today.1 > 792.0 && today.1 < 1432.0, "in the page: {today:?}");
     assert!(fills(&wide, ACCENT).iter().any(|f| f.1 > today.2 && f.3 == 2.0), "today underlined");
-    for act in ["new reminder", "month before", "month after"] {
+    for act in ["previous month", "next month"] {
         assert_eq!(word(&wide, act).0, 1528.0, "{act} in the actions' column");
     }
+    assert!(
+        !words(&wide).iter().any(|w| w.0 == "new reminder" && w.1 >= 1528.0),
+        "new reminder is its row's, with F7 there"
+    );
+    // turned (group six): three months named side by side, and the actions beside the rows
+    let turned = scene(&mut a, 1200.0, 1920.0);
+    for month in ["November 2026", "December 2026", "January 2027"] {
+        assert_eq!(word(&turned, month).2, Size::Small, "{month}");
+    }
+    assert!(word(&turned, "previous month").0 > 600.0, "the actions beside the rows");
 }
 
 /// v0.169: a place's row is one line, as home's: its name, and what it holds now in a column beside it; no arrow.

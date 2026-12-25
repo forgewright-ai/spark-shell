@@ -1325,7 +1325,7 @@ pub(super) fn calendar(app: &App, pen: &Pen, f: &Frame, items: &[Item]) -> Look 
         what,
         facts: vec![
             (spark_theme::lang::tr("this month").to_string(), count(mine.len())),
-            ("ahead".to_string(), count(ahead)),
+            (spark_theme::lang::tr("ahead").to_string(), count(ahead)),
         ],
         ..Look::default()
     };
@@ -1355,16 +1355,27 @@ pub(super) fn calendar(app: &App, pen: &Pen, f: &Frame, items: &[Item]) -> Look 
         }
     }
     let _ = (room, items);
-    let keys = &app.cfg.keys;
-    look.acts.push(Act::key("new reminder", keys.label(HintKey::New), Target::Key(HintKey::New)));
-    look.acts
-        .push(Act::key(&spark_theme::lang::tr("month before"), "\u{2190}", Target::Key(HintKey::Left)));
-    look.acts
-        .push(Act::key(&spark_theme::lang::tr("month after"), "\u{2192}", Target::Key(HintKey::Right)));
+    // a reminder lit: its name over its own actions, then the months, then its view (group six); new reminder is
+    // its row's, with its key there
+    let (mut own, mut view) = (vec![], vec![]);
     if let Some((_, r)) = lit_row.filter(|_| lit_day.is_some()) {
-        look.acts.push(Act::Gap);
-        look.acts.extend(row_acts(app, r));
+        look.acts.push(Act::Head(r.text.clone()));
+        for a in row_acts(app, r) {
+            match &a {
+                Act::Do {
+                    target: Some(Target::Key(HintKey::View)),
+                    ..
+                } => view.push(a),
+                _ => own.push(a),
+            }
+        }
     }
+    look.acts.extend(own);
+    look.acts
+        .push(Act::key(&spark_theme::lang::tr("previous month"), "\u{2190}", Target::Key(HintKey::Left)));
+    look.acts
+        .push(Act::key(&spark_theme::lang::tr("next month"), "\u{2192}", Target::Key(HintKey::Right)));
+    look.acts.extend(view);
     look
 }
 

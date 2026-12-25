@@ -1049,10 +1049,10 @@ fn the_calendar_is_the_months_then_the_reminders() {
     render(&calendar_app(true), "calendar");
 }
 
-/// The time is the first row under the months, above the reminders (the owner, 2026-12-23: it stood under the
-/// reminders, the timers and the stopwatch, behind "5 more"); the rest keep their order.
+/// The time is the last row under the months, after the reminders and the timers (group six; the owner had it first
+/// on 2026-12-23, when it stood behind "5 more"); the rest keep their order.
 #[test]
-fn the_calendar_starts_with_the_time() {
+fn the_calendar_ends_with_the_time() {
     let mut app = calendar_app(true);
     let clock = app.providers.iter().position(|p| p.label == "clock").unwrap();
     app.providers[clock].rows = model::rows(

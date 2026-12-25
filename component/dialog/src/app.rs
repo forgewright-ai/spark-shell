@@ -3636,14 +3636,13 @@ impl App {
                 }
             }
             View::Dest(d) if *d == CALENDAR_DEST => {
-                // the months are drawn above; under them the time first (the owner, 2026-12-23: it stood buried under the
-                // reminders and the timers), then the reminders, the timers and the stopwatch (v0.169)
+                // the months are drawn above; under them the reminders, then the timers and the stopwatch, then the time,
+                // the last row (group six: the page opens on the first reminder)
                 let time = self.dest_sections(*d).into_iter().find_map(|p| {
                     let rows = &self.providers[p].rows.rows;
                     let i = rows.iter().position(|r| r.id == "clock:settings")?;
                     (self.query().is_empty() || self.matches(p, &rows[i])).then_some(Item::Row(p, i))
                 });
-                list.extend(time.clone());
                 for p in self.dest_sections(*d) {
                     let mut rows = vec![];
                     self.section_rows(p, &mut rows, false);
@@ -3658,6 +3657,12 @@ impl App {
                         list.push(Item::Blank);
                     }
                     list.extend(rows);
+                }
+                if let Some(time) = time {
+                    if !list.is_empty() {
+                        list.push(Item::Blank);
+                    }
+                    list.push(time);
                 }
             }
             View::Dest(d) if *d == WORKSPACE_DEST => self.workspace_rows(&mut list),
@@ -5332,26 +5337,26 @@ impl App {
     }
 
     /// The keys that act on the lit row, or the folder on screen: each one says why where it cannot.
-    fn clock_shortcut(&self, key: HintKey) -> Option<(usize, &'static str)> {
+    /// F5 and F6 on the calendar: the new timer and the stopwatch, whose rows carry the keys (group six), not the key row
+    fn clock_shortcut(&self, key: HintKey) -> Option<usize> {
         if !self.is_calendar() || !self.input.is_empty() || self.mode != Mode::Normal {
             return None;
         }
-        let (tool, word) = match key {
-            HintKey::Copy => ("timer_start", "new timer"),
-            HintKey::Move => ("stopwatch_run", "stopwatch"),
+        let tool = match key {
+            HintKey::Copy => "timer_start",
+            HintKey::Move => "stopwatch_run",
             _ => return None,
         };
         self.picks()
             .iter()
             .position(|it| self.row_ref(it).and_then(|r| r.tool.as_ref()).is_some_and(|c| c.name == tool))
-            .map(|n| (n, word))
     }
 
     fn row_key(&mut self, key: HintKey) {
         if self.key_held() {
             return;
         }
-        if let Some((at, _)) = self.clock_shortcut(key) {
+        if let Some(at) = self.clock_shortcut(key) {
             self.sel = at;
             self.in_list = true;
             return self.enter();
@@ -10036,11 +10041,6 @@ impl App {
                     show("new note", &[HintKey::New]);
                     if self.lit_has_page() {
                         show("preview", &[HintKey::View]);
-                    }
-                }
-                for k in [HintKey::Copy, HintKey::Move] {
-                    if let Some((_, word)) = self.clock_shortcut(k) {
-                        show(word, &[k]);
                     }
                 }
                 if self.view == View::Apps && self.apps.page == crate::apps::Page::List && self.input.is_empty() {

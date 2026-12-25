@@ -3733,8 +3733,23 @@ const MONTH_AIR: f64 = 48.0;
 
 /// Where the Calendar's rows start: under the time and the day, and under the months.
 fn calendar_top(app: &App, m: &Metrics, g: &Geo) -> f64 {
-    g.top + if app.today.is_some() { m.px(DAY_H) } else { 0.0 } + m.px(MONTH_H) + m.px(20.0)
+    g.top + if app.today.is_some() { m.px(DAY_H) } else { 0.0 } + m.px(MONTH_H) + m.px(20.0) - month_named(app, m, g)
 }
+
+/// The room of a month's name over its days: none where one month stands under the date, which says it (group six)
+fn month_named(app: &App, m: &Metrics, g: &Geo) -> f64 {
+    let across = ((g.w - 2.0 * g.inset - m.px(24.0) + m.px(MONTH_AIR)) / m.px(MONTH_W + MONTH_AIR))
+        .floor()
+        .max(1.0) as i32;
+    if app.today.is_some() && across == 1 {
+        m.px(MONTH_NAME)
+    } else {
+        0.0
+    }
+}
+
+/// A month's name over its days, where months stand side by side.
+const MONTH_NAME: f64 = 32.0;
 
 /// Today's block over the months (v0.169): its weekday small in the accent, its date in large type.
 const DAY_H: f64 = 84.0;
@@ -3778,11 +3793,16 @@ fn calendar(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             t.accent,
             true,
         );
-        let day = crate::calendar::date_said("%d %B %Y", 0, td, (tm - 1) as usize, ty);
+        // one month under the date: the date says it; moved to another month, the date line names that one
+        let day = match shift(ty, tm, app.month_offset) {
+            (yr, mo) if month_named(app, &m, g) > 0.0 && (yr, mo) != (ty, tm) => crate::calendar::date_said("%B %Y", 0, 1, (mo - 1) as usize, yr),
+            _ => crate::calendar::date_said("%d %B %Y", 0, td, (tm - 1) as usize, ty),
+        };
         let day = pen.fit(&day, Size::Title3, g.w - g.inset - x0);
         pen.text(x0, y + m.px(64.0), &day, Size::Title3, t.ink, false);
-        y += m.px(DAY_H);
+        y += m.px(DAY_H) - month_named(app, &m, g);
     }
+    let named = month_named(app, &m, g) == 0.0;
     let dated: Vec<(i32, u32, u32)> = app
         .providers
         .iter()
@@ -3796,14 +3816,16 @@ fn calendar(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         for k in 0..across {
             let mx = x0 + k as f64 * step;
             let (yr, mo) = shift(ty, tm, app.month_offset + k);
-            pen.text(
-                mx,
-                y + m.px(24.0),
-                &format!("{} {}", crate::calendar::month((mo - 1) as usize), yr),
-                Size::Small,
-                t.accent,
-                true,
-            );
+            if named {
+                pen.text(
+                    mx,
+                    y + m.px(24.0),
+                    &format!("{} {}", crate::calendar::month((mo - 1) as usize), yr),
+                    Size::Small,
+                    t.accent,
+                    true,
+                );
+            }
             for i in 0..7 {
                 let d = crate::calendar::day_head((i + usize::from(app.monday_first)) % 7);
                 pen.text_end(mx + (i + 1) as f64 * cw - m.px(10.0), y + m.px(62.0), &d, Size::Small, t.muted, false);
@@ -3825,7 +3847,7 @@ fn calendar(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             }
         }
     }
-    let whole = Area {
+    let mut whole = Area {
         left: g.inset,
         right: g.w - g.inset,
         top: calendar_top(app, &m, g),
@@ -3833,6 +3855,27 @@ fn calendar(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         from: 0.0,
         to: g.w,
     };
+    // turned (group six): with months side by side the rows take the left and the lit row's actions stand beside them,
+    // on the panel's ground behind an accent rule, as full screen's pane
+    if month_named(app, &m, g) == 0.0 && app.today.is_some() && g.w >= m.px(2.0 * MONTH_W + MONTH_AIR + 300.0) {
+        let split = (g.w * 0.53).round();
+        let top = whole.top - m.px(20.0);
+        pen.fill(split, top, g.w - split, g.foot - top, t.panel);
+        pen.fill(split, top, 2.0, g.foot - top, t.accent);
+        whole.right = split - m.px(24.0);
+        whole.to = split;
+        let acts = Area {
+            left: split + m.px(44.0),
+            right: g.w - m.px(60.0),
+            top,
+            bottom: g.bottom,
+            from: split,
+            to: g.w,
+        };
+        let f = frame::Frame { list: whole, page: acts, acts };
+        let look = frame::calendar(app, pen, &f, items);
+        frame::acts(app, pen, &f, look.acts, &format!("calendar-acts\u{1f}{}", app.input));
+    }
     let rows = place_rows(app, pen, items, whole.right - whole.left - m.px(36.0));
     let key = format!("calendar\u{1f}{}", app.input);
     list(

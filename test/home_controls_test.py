@@ -2,6 +2,7 @@
 """Every control of home's settings pages set the way home sets it (mcp_client.walk_controls): the rows the provider
 emits now, a value beside the one in use sent as component/dialog/src/model.rs sends it, read back from the page read
 afresh; a muted row's control refused. A new row is walked with no new case."""
+import datetime
 import json
 import os
 from pathlib import Path
@@ -226,6 +227,57 @@ class Pages(unittest.TestCase):
                 self.assertEqual(conf.read_text(), before, "%s %s changed the config" % (tool, arguments))
         done, _ = self.walk("home", "")
         self.assertEqual(set(done), {"home:row:size", "home:row:show", "home:row:app-spacing", "home:row:previews", "home:row:clipboard"}, done)
+
+    def test_every_action_of_the_calendar_acts_on_the_scratch_home(self):
+        # the calendar (group six): one row a reminder under "reminders", its when at the stop, the dot on the one due;
+        # Enter marks it done, snooze and remove are its actions; new reminder its row with F7, typed. Every change is
+        # in this scratch home's ~/calendar, and remove's undo brings the event back whole
+        cal = self.root / "calendar"
+        cal.mkdir()
+        now = datetime.datetime.now()
+        for uid, at, title in (("spark-shell-a", now - datetime.timedelta(minutes=5), "call the dentist"),
+                               ("spark-shell-b", now + datetime.timedelta(days=1), "pay the rent"),
+                               ("spark-shell-c", now + datetime.timedelta(days=4), "water the plants")):
+            (cal / (uid + ".ics")).write_text("BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:%s\r\nDTSTART:%s\r\nSUMMARY:%s\r\nEND:VEVENT\r\n"
+                                              "END:VCALENDAR\r\n" % (uid, at.strftime("%Y%m%dT%H%M00"), title))
+        whole = (cal / "spark-shell-c.ics").read_text()
+        with Provider(["sh", str(REPO / "spark-shell"), "provide", "reminders"], self.env) as p:
+            page = lambda: json.loads(p.ask("resources/read", {"uri": "spark-shell://reminders/rows"})["result"]["contents"][0]["text"])
+            first = page()
+            self.assertEqual(first["title"], "calendar")
+            rows = [r for r in first["rows"] if r.get("date")]
+            self.assertEqual([r["text"] for r in rows], ["call the dentist", "pay the rent", "water the plants"], "in time order")
+            self.assertEqual({r["group"] for r in rows}, {"reminders"}, "one heading")
+            self.assertEqual([r["sign"] for r in rows], ["dot", "blank", "blank"], "the dot on the one due")
+            self.assertTrue(rows[1]["columns"][0].startswith("tomorrow "), rows[1])
+            add = next(r for r in first["rows"] if r["id"] == "reminders:add")
+            self.assertEqual((add["key"], add["tool"]["ask"]), ("F7", ["words"]))
+            for r in rows:
+                self.assertEqual((r["tool"]["name"], r["tool"]["said"]), ("reminders_done", "mark done"), r)
+                self.assertEqual([m["said"] for m in r["more"]], ["snooze 10 minutes", "remove"], r)
+            # Enter: marked done, put aside in ~/calendar/done, off the page
+            said = p.call(rows[0]["tool"]["name"], **rows[0]["tool"]["arguments"])
+            self.assertFalse(said.get("isError"), said)
+            self.assertNotIn("call the dentist", [r["text"] for r in page()["rows"]])
+            self.assertTrue(any(f.name.startswith("spark-shell-a") for f in (cal / "done").iterdir()))
+            # snooze: ten minutes from now, still on the page
+            snooze = rows[1]["more"][0]
+            said = p.call(snooze["name"], **snooze["arguments"])
+            self.assertFalse(said.get("isError"), said)
+            moved = next(r for r in page()["rows"] if r["text"] == "pay the rent")
+            self.assertNotEqual(moved["columns"], rows[1]["columns"])
+            # remove, then its undo: the event back as it was
+            remove = rows[2]["more"][1]
+            said = p.call(remove["name"], **remove["arguments"])
+            self.assertFalse(said.get("isError"), said)
+            self.assertFalse((cal / "spark-shell-c.ics").exists())
+            undo = said["structuredContent"]["undo"]
+            self.assertFalse(p.call(undo["name"], **undo["arguments"]).get("isError"))
+            self.assertEqual((cal / "spark-shell-c.ics").read_text(), whole, "remove loses nothing")
+            # new reminder: the words typed
+            said = p.call("reminders_add", words="tomorrow 08:00 feed the cat")
+            self.assertFalse(said.get("isError"), said)
+            self.assertIn("feed the cat", [r["text"] for r in page()["rows"]])
 
     def read(self, section, uri, config):
         (self.root / "config/spark-shell/config").write_text("DESKTOP=sway\n" + config)

@@ -137,7 +137,7 @@ BIDI = re.compile("[\u202a-\u202e\u2066-\u2069\u200e\u200f\u061c\u200b\u200c\u20
 
 # The formats with placeholders past %s, %d and %%, each a listed kind: the dates, whose letters are filled by name
 # (lang_date, calendar.rs fill_named), and the clock's padded figures, said only by the shell's printf
-DATE_FORMATS = {"%A %d %B", "%A %d %B %Y", "%A %e %B", "%A, %B %e", "%a %d %b", "%d %B %Y", "%d %b", "%e %b %Y"}
+DATE_FORMATS = {"%A %d %B", "%A %d %B %Y", "%A %e %B", "%A, %B %e", "%a %d %b", "%B %Y", "%d %B %Y", "%d %b", "%e %b %Y"}
 PRINTF_FORMATS = {"%d:%02d left", "%d:%02d to full"}
 
 
