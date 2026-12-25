@@ -155,9 +155,10 @@ arrange_order() {   # arrange_order NAMES -> _order: the status's modules, a gro
 arrange_read() {
     _aro=''; _hidden=''; _pinned=''; _gauged=''   # the four in one read: a key's last line is the one, and an empty value is no line
     while IFS='=' read -r _ark _arv; do
+        bar_worded "$_arv"; _arv=$_ocd   # v0.236's codes, in a file no on has written yet (config_bar_codes)
         case $_ark in BAR_ORDER) _aro=$_arv ;; BAR_HIDE) _hidden=$_arv ;; BAR_PINS) _pinned=$_arv ;; BAR_GAUGES) _gauged=$_arv ;; esac
     done <<EOF
-$(sed -n -e '/^BAR_ORDER=/p' -e '/^BAR_HIDE=/p' -e '/^BAR_PINS=/p' -e '/^BAR_GAUGES=/p' "$CONFIG" 2>/dev/null | tr -d '"')
+$(sed -n -e '/^BAR_ORDER=/p' -e '/^BAR_HIDE=/p' -e '/^BAR_PINS=/p' -e '/^BAR_GAUGES=/p' "$CONFIG" 2>/dev/null | tr -d '"\r')
 EOF
     _pinned=${_pinned:-volume}
     [ "$_pinned" != none ] || _pinned=''
