@@ -3111,6 +3111,14 @@ fn page(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
 fn page_in(app: &App, pen: &mut Pen, area: Area, items: &[Item], poster: bool) {
     let m = *pen.m;
     let shape = Shape::PAGE;
+    // the colors and a terminal palette keep their own drawing in the frame's page too (group five)
+    if matches!(&app.view, View::Folder(_, uri) if uri.starts_with(crate::appearance::PALETTES) || uri == crate::appearance::COLORS)
+        && app.query().is_empty()
+        && area.right - area.left >= m.px(460.0)
+        && area.bottom - area.top >= m.px(580.0)
+    {
+        return terminal_colors(app, pen, area, shape);
+    }
     // a work's page shows the rows its provider gives, each one (v0.172). It once left out what a theme keeps as
     // it is, and with those every row that had no second words: Duplicate was no longer drawn and still took the
     // keys, so the row lit was not the row Enter ran, and a click on Export duplicated the theme
@@ -3403,10 +3411,10 @@ fn terminal_colors(app: &App, pen: &mut Pen, whole: Area, shape: Shape) {
         pick: None,
         k: K::Head(s.into(), None),
     };
-    let mut columns = [vec![head(&spark_theme::lang::tr("base colors"))], vec![head("accents")]];
+    let tr = spark_theme::lang::tr;
+    let mut columns = [vec![head(&tr("base colors"))], vec![head(&tr("accents"))]];
+    // the palette and the other variant, two picks one under the other, the page's width (group five)
     let mut export = Vec::new();
-    // the theme's other variant: beside another theme's colors, in the second column (v0.172)
-    let mut beside = Vec::new();
     for (i, it) in app.picks().iter().enumerate() {
         let Some(r) = app.row_ref(it) else { continue };
         let opening = |r: &crate::model::Row| {
@@ -3422,11 +3430,7 @@ fn terminal_colors(app: &App, pen: &mut Pen, whole: Area, shape: Shape) {
             k: opening(r),
         };
         match r.id.as_str() {
-            "theme:palette:export" | "theme:colors:from" => export.push(row),
-            "theme:colors:pair" => beside.push(Row {
-                k: opening(&crate::model::Row { columns: vec![], ..r.clone() }),
-                ..row
-            }),
+            "theme:palette:export" | "theme:colors:from" | "theme:colors:pair" => export.push(row),
             "theme:color:BG" | "theme:color:FG" => columns[0].push(row),
             "theme:color:ACCENT" | "theme:color:MUTED" => columns[1].push(row),
             id => {
@@ -3435,7 +3439,7 @@ fn terminal_colors(app: &App, pen: &mut Pen, whole: Area, shape: Shape) {
                 };
                 let column = &mut columns[n / 8];
                 if n % 8 == 0 {
-                    column.push(head(if n == 0 { "ANSI regular" } else { "ANSI bright" }));
+                    column.push(head(&tr(if n == 0 { "ansi regular" } else { "ansi bright" })));
                 }
                 column.push(row);
             }
@@ -3462,31 +3466,8 @@ fn terminal_colors(app: &App, pen: &mut Pen, whole: Area, shape: Shape) {
             controls.top += m.px(74.0);
         }
     }
-    if let Some(reference) = app
-        .folder
-        .as_ref()
-        .and_then(|f| f.2.rows.iter().find(|r| r.id == "theme:palette:reference"))
-        .and_then(|r| r.columns.first())
-    {
-        let x = whole.left + m.px(8.0);
-        let y = controls.top + m.px(21.0);
-        let label = pen.text(x, y, &spark_theme::lang::tr("palette reference"), Size::Small, pen.t.muted, false);
-        let start = x + label + m.cw;
-        let value = pen.fit(reference, Size::Small, whole.right - start);
-        pen.text(start, y, &value, Size::Small, pen.t.ink, true);
-        controls.top += m.px(32.0);
-    }
-    let top = controls.top + m.row();
-    let first = if beside.is_empty() {
-        Area { bottom: top, ..controls }
-    } else {
-        Area {
-            bottom: top,
-            right: mid - m.px(8.0),
-            to: mid,
-            ..controls
-        }
-    };
+    let top = controls.top + m.row() * export.len() as f64;
+    let first = Area { bottom: top, ..controls };
     list(
         pen,
         &export,
@@ -3498,25 +3479,6 @@ fn terminal_colors(app: &App, pen: &mut Pen, whole: Area, shape: Shape) {
             key: "palette/export".into(),
         },
     );
-    if !beside.is_empty() {
-        let second = Area {
-            bottom: top,
-            left: mid + m.px(8.0),
-            from: mid,
-            ..controls
-        };
-        list(
-            pen,
-            &beside,
-            ListSpec {
-                area: second,
-                lit: lit(app),
-                shape,
-                scroll: 0,
-                key: "palette/beside".into(),
-            },
-        );
-    }
     for (i, rows) in columns.iter().enumerate() {
         let area = if i == 0 {
             Area {

@@ -39,17 +39,13 @@ pub(super) fn count(m: &Metrics, w: f64) -> usize {
 
 /// Whether the page shown takes the columns: settings, a section's page and a place's, but a question, a color
 /// being picked, a row's steps beside it, and the theme's own views and the calendar, which keep their bodies.
-pub(super) fn takes(app: &App, k: Kind, n: usize) -> bool {
+pub(super) fn takes(app: &App, k: Kind, _n: usize) -> bool {
     if matches!(app.mode, Mode::Confirm(_)) || app.picker.is_some() || app.steps_beside() || app.motion.is_some() {
         return false;
     }
-    // the theme's own page takes the turned screen's two columns, its pane beside it (rule B 10); landscape keeps its
-    // body
-    let theme_page = matches!(app.view, View::Section(p) if app.providers.get(p).is_some_and(|x| x.label == "theme"));
-    let theme = crate::appearance::gallery(&app.view)
-        || crate::appearance::candidate(app).is_some()
-        || crate::appearance::wallpaper(app).is_some()
-        || ((crate::appearance::section(&app.view) || theme_page) && !(n == 2 && theme_page));
+    // the theme's pages are the frame as built (group five): only the poster pages (the gallery, a work, its wallpaper)
+    // and the wallpaper list under its picture keep their own body
+    let theme = crate::appearance::gallery(&app.view) || crate::appearance::wallpaper(app).is_some();
     match k {
         Kind::Settings | Kind::Place => true,
         Kind::Page => !theme,

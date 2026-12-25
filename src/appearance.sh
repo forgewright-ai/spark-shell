@@ -132,17 +132,20 @@ appearance_colors() {   # the 20 colors of the theme in use, each with the color
         _aco=$(art_of "$THEME" | jq -r '. as $a | [$a.variants | to_entries[] | select(.key != $a.variant) | .value] | first // ""' 2>/dev/null) || _aco=''
         [ -z "$_aco" ] || _acv=$(theme_title "$(appearance_theme_of "$_aco")")
     fi
+    _acf=''; _acd=$(theme_dir "$THEME"); [ -z "$_acd" ] || _acf=$(look_get "$_acd" PALETTE 2>/dev/null) || _acf=''   # the theme whose colors are in use: the one theme_colors took, else the theme itself
+    _acl=$(art_of "$THEME" | jq -r '.variant // "dark"' 2>/dev/null) || _acl=dark
     for _e in $THEME_COLOR_WORDS; do printf '%s\t%s\t%s\n' "${_e%%:*}" "${_e#*:}" "$(palette_get "$_acp" "THEME_${_e#*:}")"; done \
-        | jq -Rn --arg label "$(theme_title "$THEME")" --arg pair "$_acv" '[inputs | split("\t")] as $c
+        | jq -Rn --slurpfile T "$(lang_json)" --arg label "$(theme_title "$THEME")" --arg pair "$_acv" --arg palette "$(theme_title "${_acf:-$THEME}")" --arg light "$_acl" '[inputs | split("\t")] as $c
             | ["black","red","green","yellow","blue","magenta","cyan","white"] as $names
             | ([$c[] | select(.[1] == "BG") | .[2]] | first // "") as $ground | ([$c[] | select(.[1] == "FG") | .[2]] | first // "") as $ink
             | {title: "colors", state: $label, short: [],
-               rows: ([{id: "theme:colors:from", text: "another theme'"'"'s colors", sign: "opens", children: "spark-shell://theme/rows/colors/from"},
-                       {id: "theme:colors:pair", text: "other variant", sign: "opens", choice: true, row_kind: "choice", columns: [$pair], children: "spark-shell://theme/rows/colors/pair"}]
+               rows: ([{id: "theme:colors:from", text: "palette", sign: "opens", choice: true, row_kind: "choice", columns: [$palette], children: "spark-shell://theme/rows/colors/from"},   # a pick: the theme whose colors are in use
+                       {id: "theme:colors:pair", text: (if $light == "light" then "dark variant" else "light variant" end), sign: "opens", choice: true, row_kind: "choice",
+                        columns: [if $pair == "none" then ($T[0]["variant|none"] // "none") else $pair end], children: "spark-shell://theme/rows/colors/pair"}]
                       + [$c[] | .[0] as $w | .[1] as $k | .[2] as $hex | ($k | ltrimstr("ANSI_") | tonumber? // null) as $i
                          | (if $k == "BG" then $ink elif $k == "ANSI_0" or $k == "ANSI_8" then "" else $ground end) as $on
-                         | {id: ("theme:color:" + $k), group: (if $i == null then "theme colors" elif $i < 8 then "ANSI regular" else "ANSI bright" end),   # as the terminal palette has them
-                            text: (if $i == null then $w else "\($i)  \($names[$i % 8])" end),
+                         | {id: ("theme:color:" + $k), group: (if $i == null then (if $k == "BG" or $k == "FG" then "base colors" else "accents" end) elif $i < 8 then "ansi regular" else "ansi bright" end),   # as the terminal palette has them
+                            text: (if $i == null then $w else "\($i)  \($names[$i % 8] | $T[0][.] // .)" end),   # the number, then the name in the language: no catalog holds the two
                             swatch: $hex, columns: [$hex], tool: {name: "theme_color", arguments: {word: $w}, ask: ["color"]}}
                            + (if ($on | test("^#[0-9A-Fa-f]{6}$")) then {against: $on} else {} end)])}'
 }
@@ -153,11 +156,12 @@ appearance_theme_of() {   # appearance_theme_of NAME -> the theme a family names
 # palettes of the root step (device_palettes), never a same-named personal override.
 appearance_colors_from() {
     _mode=${1:-desktop}
-    appearance_gallery_entries | jq -c --slurpfile T "$(lang_json)" --arg mode "$_mode" --arg current "${2:-}" --arg rev "${3:-}" --arg palettes "$(device_palettes)" '
+    _acu=''; if [ "$_mode" = desktop ]; then _acd=$(theme_dir "${THEME:-none}"); [ -z "$_acd" ] || _acu=$(look_get "$_acd" PALETTE 2>/dev/null) || _acu=''; _acu=${_acu:-${THEME:-none}}; fi   # the palette in use, checked
+    appearance_gallery_entries | jq -c --slurpfile T "$(lang_json)" --arg mode "$_mode" --arg current "${2:-$_acu}" --arg rev "${3:-}" --arg palettes "$(device_palettes)" '
         ($palettes | split("\n") | map(split(" ") | select(length>1) | {(.[0]):.}) | add) as $allowed |
-        {title: (if $mode=="desktop" then "another theme'"'"'s colors" else "colors" end | $T[0][.] // .), state:"", short:[],
+        {title: (if $mode=="desktop" then "palette" else "colors" end | $T[0][.] // .), state:"", short:[],
         rows: [.rows[] | select(._twin | not) | (.id | ltrimstr("theme:entry:")) as $n |
-            if $mode=="desktop" then {id: ("theme:colors:" + $n), text, group, chip, page, quiet: true, tool: {name: "theme_colors", arguments: {name: $n}}}
+            if $mode=="desktop" then {id: ("theme:colors:" + $n), text, group, chip, page, quiet: true, sign: (if $n == $current then "check" else "blank" end), tool: {name: "theme_colors", arguments: {name: $n}}}
             else ._label as $key | select($allowed[$key] and $key!="none" and (._kind=="core" or ._kind=="palette")) |
                 ($mode+"."+$key) as $choice | $allowed[$key] as $c |
                 {id:("theme:device:"+$choice), text, group: "colors", chip:([$c[1],$c[2],$c[3],$c[5],$c[6],$c[7]] | map("#"+.)),
@@ -204,10 +208,12 @@ appearance_device_preview() (   # the sign-in alone: lock and idle wear each per
 appearance_pairs() {   # the themes in the other light, and none: Enter pairs it
     _apv=$(art_of "${THEME:-none}" | jq -r .variant)
     art_index > "$TMP/theme.index"
-    appearance_gallery_entries | jq -c --slurpfile idx "$TMP/theme.index" --arg v "$_apv" '{title: "other variant", state: "", short: [],
-        rows: ([{id: "theme:pair:none", text: "none", tool: {name: "theme_pair", arguments: {name: "none"}}}]
+    _apo=$(art_of "${THEME:-none}" | jq -r '. as $a | [$a.variants | to_entries[] | select(.key != $a.variant) | .value] | first // ""' 2>/dev/null) || _apo=''
+    [ -z "$_apo" ] || _apo=$(appearance_theme_of "$_apo")
+    appearance_gallery_entries | jq -c --slurpfile idx "$TMP/theme.index" --slurpfile T "$(lang_json)" --arg v "$_apv" --arg now "$_apo" '{title: (if $v == "light" then "dark variant" else "light variant" end), state: "", short: [],
+        rows: ([{id: "theme:pair:none", text: ($T[0]["variant|none"] // "none"), sign: (if $now == "" then "check" else "blank" end), tool: {name: "theme_pair", arguments: {name: "none"}}}]
                + [.rows[] | select(._twin | not) | (.id | ltrimstr("theme:entry:")) as $n | select(($idx[0][$n].variant // "") != $v and ($idx[0][$n].variant // "") != "")
-                  | {id: ("theme:pair:" + $n), text, chip, page, quiet: true, tool: {name: "theme_pair", arguments: {name: $n}}}])}'
+                  | {id: ("theme:pair:" + $n), text, chip, page, quiet: true, sign: (if $n == $now then "check" else "blank" end), tool: {name: "theme_pair", arguments: {name: $n}}}])}'
 }
 appearance_pointers() {   # default, then each cursor theme here at the size in use
     _aps=${POINTER##* }; case $_aps in ''|*[!0-9]*) _aps=24 ;; esac
@@ -328,15 +334,15 @@ appearance_art() {   # appearance_art THEME -> its wallpaper per screen: one scr
 
 appearance_palette() (
     _colors=$(palette_export "$1" env) || return 1
-    printf '%s\n' "$_colors" | jq -Rn --arg name "$1" --arg label "$(theme_title "$1")" --arg ref "$(palette_reference "$1")" '
+    printf '%s\n' "$_colors" | jq -Rn --slurpfile T "$(lang_json)" --arg name "$1" --arg label "$(theme_title "$1")" '
         ["black","red","green","yellow","blue","magenta","cyan","white"] as $names
-        | {BG:"background",FG:"foreground",ACCENT:"accent",MUTED:"muted"} as $roles
+        | {BG:"background",FG:"text",ACCENT:"accent",MUTED:"muted"} as $roles
         | [inputs | select(startswith("THEME_")) | split("=") | (.[0] | ltrimstr("THEME_")) as $k | .[1] as $hex
             | (if $roles[$k] then null else ($k|ltrimstr("ANSI_")|tonumber) end) as $i
-            | {id:("theme:color:"+$k), text:($roles[$k] // ("\($i)  "+$names[$i%8])),
-               group:(if $i==null then "theme colors" elif $i<8 then "ANSI regular" else "ANSI bright" end),
+            | {id:("theme:color:"+$k), text:($roles[$k] // ("\($i)  "+($names[$i%8] | $T[0][.] // .))),
+               group:(if $i==null then (if $k=="BG" or $k=="FG" then "base colors" else "accents" end) elif $i<8 then "ansi regular" else "ansi bright" end),
                swatch:$hex, columns:[$hex], tool:{name:"theme_copy_color",arguments:{name:$name,key:$k}}}] as $colors
-        | {title:"terminal palette",state:$label,reference:$ref,rows:([{id:"theme:palette:reference",text:"palette reference",columns:[$ref]},
+        | {title:"terminal palette",state:$label,rows:([
            {id:"theme:palette:export",text:"export palette",sign:"opens",
            children:("spark-shell://theme/rows/exports/"+$name)}]+$colors)}'
 )
@@ -344,9 +350,9 @@ appearance_palette() (
 appearance_exports() {
     palette_file "$1" >/dev/null || return 1
     jq -cn --arg name "$1" --arg label "$(theme_title "$1")" --arg native "$TERM_NAME" '
-        {title:"export palette",state:$label,rows:([["env","spark-shell",".env"],[$native,$native,".ini"],["kitty","kitty",".conf"],
-          ["ghostty","Ghostty","theme file"],["alacritty","Alacritty",".toml"]] | map({
-          id:("theme:export:"+.[0]),text:.[1],columns:[.[2]],tool:{name:"theme_export_palette",arguments:{name:$name,format:.[0]}}}))}'
+        {title:"export palette",state:$label,rows:([["env","spark-shell .env"],[$native,($native+" .ini")],["kitty","kitty .conf"],
+          ["ghostty","Ghostty theme file"],["alacritty","Alacritty .toml"]] | map({   # a format by its program and its file: one name each
+          id:("theme:export:"+.[0]),text:.[1],tool:{name:"theme_export_palette",arguments:{name:$name,format:.[0]}}}))}'
 }
 
 appearance_copy_color() (
