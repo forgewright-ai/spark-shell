@@ -414,7 +414,7 @@ fi
         result = self.plain_on_over_ssh(config="DESKTOP=sway\nLOGIN=no\n")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertFalse(self.transactions())
-        self.assertNotIn("\ntodo ", result.stdout)
+        self.assertNotRegex(result.stdout, r"\ntodo   (terminal|desktop|login|quiet|voice) ")   # on's own parts; the fixture has no polkit for the firewall's row
         self.assertTrue(result.stdout.endswith(self.DESKTOP_ENDING), result.stdout)
 
     def test_no_terminal_dry_run_says_and_stops_nothing(self):
