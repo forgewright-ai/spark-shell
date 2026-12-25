@@ -5004,6 +5004,87 @@ fn a_refused_step_after_one_that_opened_a_window_keeps_the_dialog_and_is_said() 
 }
 
 #[test]
+fn a_step_that_decides_first_steps_aside_only_at_its_word() {
+    // a file is decided before the dialog hides (lib/launch.py): a program file refused stood a blink away, the dialog
+    // gone at the click and back at the refusal; one that opens steps aside when the provider says "opening"
+    let (mut app, rx, tx) = app_with(&["apps"]);
+    let tools = json!([{"name": "apps_open", "title": "apps open NAME", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"], "additionalProperties": false}, "annotations": {"destructiveHint": false}, "_meta": {"spark-shell/opens": true, "spark-shell/decides": true}}]);
+    let rows = json!({"title": "apps", "rows": [
+        {"id": "apps:open setup.run", "sign": "blank", "text": "setup.run", "tool": {"name": "apps_open", "arguments": {"name": "setup.run"}}, "more": [], "columns": [], "children": null},
+        {"id": "apps:open photo.png", "sign": "blank", "text": "photo.png", "tool": {"name": "apps_open", "arguments": {"name": "photo.png"}}, "more": [], "columns": [], "children": null}
+    ], "short": []});
+    let script = section_stub("apps", tools, rows, 0, |v, send| {
+        if v.pointer("/params/arguments/name").and_then(Value::as_str) == Some("setup.run") {
+            std::thread::sleep(Duration::from_millis(150));
+            return send(result(
+                &v["id"],
+                json!({"content": [{"type": "text", "text": "home does not run program files"}], "isError": true}),
+            ));
+        }
+        let tok = v.pointer("/params/_meta/progressToken").cloned().unwrap_or(Value::Null);
+        send(json!({"jsonrpc": "2.0", "method": "notifications/progress", "params": {"progressToken": tok, "progress": 1, "message": "opening"}}));
+        std::thread::sleep(Duration::from_millis(300));
+        send(result(
+            &v["id"],
+            json!({"content": [{"type": "text", "text": "{\"opened\":true}"}], "structuredContent": {"opened": true}, "isError": false}),
+        ));
+    });
+    app.servers.push(stub(0, "apps", script, tx));
+    app.start();
+    assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+    let hid = std::cell::Cell::new(false);
+    app.plan(r#"{"answer": "", "steps": [{"name": "apps_open", "arguments": {"name": "setup.run"}, "line": "apps open setup.run"}], "refusals": []}"#);
+    app.enter();
+    assert!(app.running.is_some() && !app.hidden, "sent, and still in sight: nothing is decided yet");
+    assert!(pump(&mut app, &rx, |a| {
+        hid.set(hid.get() || a.hidden);
+        a.running.is_none() && a.queue.is_empty() && a.reply.is_some()
+    }));
+    assert!(!hid.get() && !app.hidden && app.quit.is_none(), "a refusal never hid the dialog");
+    assert!(
+        app.reply
+            .as_ref()
+            .is_some_and(|r| r.mark == Mark::Refused && r.text == "home does not run program files"),
+        "{:?}",
+        app.reply
+    );
+    app.reply = None;
+    app.plan(r#"{"answer": "", "steps": [{"name": "apps_open", "arguments": {"name": "photo.png"}, "line": "apps open photo.png"}], "refusals": []}"#);
+    app.enter();
+    assert!(!app.hidden, "not at the click");
+    assert!(pump(&mut app, &rx, |a| a.hidden && a.running.is_some()), "aside at the word, before the answer");
+    assert!(pump(&mut app, &rx, |a| a.running.is_none()));
+    assert!(app.opened, "opened: the dialog closes as before");
+}
+
+#[test]
+fn a_new_note_no_app_opens_is_shown_in_home_s_view() {
+    // notes answers a new note with the view (lib/launch.py: text whose type has no app): it shows here, as files'
+    // answer does, and the dialog stays
+    let (mut app, rx, tx) = app_with(&["notes", "files"]);
+    let tools =
+        json!([{"name": "notes_new", "title": "notes new", "inputSchema": {"type": "object", "properties": {}}, "annotations": {"destructiveHint": false}}]);
+    let rows = json!({"title": "notes", "rows": [{"id": "notes:new", "sign": "blank", "text": "new note", "tool": {"name": "notes_new", "arguments": {}}, "more": [], "columns": [], "children": null}], "short": []});
+    let script = section_stub("notes", tools, rows, 0, |v, send| {
+        send(result(
+            &v["id"],
+            json!({"content": [{"type": "text", "text": "{}"}], "structuredContent": {"receipt": "2026-12-25 1200.md shown here", "view": "/srv/notes/2026-12-25 1200.md"}, "isError": false}),
+        ));
+    });
+    app.servers.push(stub(0, "notes", script, tx.clone()));
+    let files = json!({"title": "files", "rows": [], "short": []});
+    app.servers.push(stub(1, "files", section_stub("files", json!([]), files, 0, |_, _| {}), tx));
+    app.start();
+    assert!(pump(&mut app, &rx, |a| a.providers.iter().all(|p| p.ready) && !a.providers[0].tools.is_empty()));
+    app.providers[1].rooted = true;
+    app.plan(r#"{"answer": "", "steps": [{"name": "notes_new", "arguments": {}, "line": "notes new"}], "refusals": []}"#);
+    app.enter();
+    assert!(pump(&mut app, &rx, |a| a.running.is_none() && a.view == View::Preview));
+    assert_eq!(app.preview.as_ref().map(|p| p.row().text.clone()).as_deref(), Some("2026-12-25 1200.md"));
+    assert!(!app.hidden && app.quit.is_none());
+}
+
+#[test]
 fn a_provider_s_question_keeps_the_draft_and_ends_with_its_call() {
     // what was being typed when a provider asked was lost, and the cursor stayed where it had been
     let (mut app, rx, calls, _r) = started();

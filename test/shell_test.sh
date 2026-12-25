@@ -6232,13 +6232,16 @@ rows=$(NL notes --list)
     && ok "notes: new note, then the notes newest first" || bad "notes list" "$rows"
 # on the desktop the note goes to the app the system assigns (a stand-in xdg-open, open on macOS), never an editor in foot
 mkdir -p "$H/xno"; printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s/xno/opened"\n' "$H" > "$H/xno/xdg-open"; cp "$H/xno/xdg-open" "$H/xno/open"; chmod +x "$H/xno/xdg-open" "$H/xno/open"
-rm -f "$HOME/swaymsg.log"; out=$(WAYLAND_DISPLAY=w PATH="$H/xno:$PATH" NL notes open jabra.md)
+# an app set for a note's type and here: lib/launch.py starts the opener for no other
+printf '#!/bin/sh\ncase $2 in filetype) echo text/markdown ;; default) echo viewer.desktop ;; esac\n' > "$H/xno/xdg-mime"; chmod +x "$H/xno/xdg-mime"
+mkdir -p "$XDG_DATA_HOME/applications"; printf '[Desktop Entry]\nExec=xdg-open %%f\n' > "$XDG_DATA_HOME/applications/viewer.desktop"
+rm -f "$HOME/swaymsg.log"; out=$(WAYLAND_DISPLAY=w PATH="$H/xno:$PATH" NL notes open jabra.md) || out="failed: $out"
 [ "$out" = 'opened jabra.md' ] && [ "$(cat "$H/xno/opened" 2>/dev/null)" = "$(realpath "$HOME")/notes/jabra.md" ] && ! grep -qs 'exec foot' "$HOME/swaymsg.log" \
     && ok "notes open: on the desktop the note opens in the app the system assigns, never an editor in a terminal" || bad "notes open" "$out | $(cat "$H/xno/opened" "$HOME/swaymsg.log" 2>&1)"
 # away from a desktop the line says where the note is
-out=$(NL notes open jabra.md)
+out=$(NL notes open jabra.md) || :
 printf '%s\n' "$out" | grep -qx 'a note opens on the desktop: \(.*/\)\{0,1\}notes/jabra\.md is the file' && ok "notes open: with no desktop the line says where the note is" || bad "notes open no desktop" "$out"
-rm -rf "$H/xno"
+rm -rf "$H/xno" "$XDG_DATA_HOME/applications/viewer.desktop"
 j=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://notes/rows"}}' | SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" provide notes 2>/dev/null | jq -r 'select(.id == 2) | .result.contents[0].text')
 printf '%s' "$j" | jq -e '([.rows[] | select(.text == "jabra.md")][0] | .group == null and .columns == ["01 Jan"] and .end == true and .tool.name == "notes_open")
     and ([.rows[] | select(.id == "notes:new")][0] | .tool.name == "notes_new") and (.state | test("^[0-9]+ notes$"))' >/dev/null \
@@ -6469,6 +6472,9 @@ out=$(unset TZ; SWAYSOCK=$H/sock EDITOR=true PATH="$H/lx:$PATH" sh "$SH" notes 2
 # a note opens in the app the system assigns: xdg-open (open on macOS), the path one argument; where nothing opens it,
 # one line says so and a new note leaves no file. Never the machine's own opener: a stub for each
 mkdir -p "$H/xon"; printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s/xon/opened"\n' "$H" > "$H/xon/xdg-open"; cp "$H/xon/xdg-open" "$H/xon/open"; chmod +x "$H/xon/xdg-open" "$H/xon/open"
+# an app set for a note's type and here (lib/launch.py starts the opener for no other): its entry and its program
+printf '#!/bin/sh\ncase $2 in filetype) echo text/markdown ;; default) echo viewer.desktop ;; esac\n' > "$H/xon/xdg-mime"; chmod +x "$H/xon/xdg-mime"
+mkdir -p "$XDG_DATA_HOME/applications"; printf '[Desktop Entry]\nExec=xdg-open %%f\n' > "$XDG_DATA_HOME/applications/viewer.desktop"
 out=$(WAYLAND_DISPLAY=w PATH="$H/xon:$PATH" sh "$SH" notes jabra </dev/null 2>&1)
 [ "$out" = 'opened jabra.md' ] && [ "$(cat "$H/xon/opened" 2>/dev/null)" = "$(realpath "$HOME")/notes/jabra.md" ] \
     && ok "spark-shell notes NAME: away from a terminal, the note opens in the app the system assigns" || bad "notes open command" "$out | $(cat "$H/xon/opened" 2>&1)"
@@ -6477,7 +6483,7 @@ _nec=$(find "$HOME/notes" -name '*.md' | grep -c .)
 ( WAYLAND_DISPLAY=w PATH="$H/xon:$PATH"; export WAYLAND_DISPLAY PATH; mcp notes "$(call 1 notes_new)" )
 ans 1 | jq -r '.result.content[0].text' | grep -qF 'nothing on this machine opens that kind of file' && [ "$(find "$HOME/notes" -name '*.md' | grep -c .)" = "$_nec" ] \
     && ok "a new note nothing here opens: one line says so, and no file is left" || bad "notes nothing opens" "$(ans 1 | head -c 300) $_nec $(find "$HOME/notes" -name '*.md' | grep -c .)"
-rm -rf "$H/xon"
+rm -rf "$H/xon" "$XDG_DATA_HOME/applications/viewer.desktop"
 rc=0; out=$(sh "$SH" notes nothing like it 2>&1) || rc=$?; [ "$rc" = 1 ] && [ "$out" = 'spark-shell notes: no note is called nothing like it in ~/notes (spark-shell notes lists them)' ] && ok "spark-shell notes NAME: no such note, refused" || bad "notes refuse" "rc=$rc $out"
 out=$(sh "$SH" reminders add tomorrow 7:30pm feed the cat 2>&1); [ "$out" = 'reminder tomorrow 19:30 feed the cat' ] && ok "spark-shell reminders add: the day, the time, the words" || bad "reminders add command" "$out"
 out=$(sh "$SH" reminders 2>&1); printf '%s\n' "$out" | grep -q '^tomorrow$' && printf '%s\n' "$out" | grep -q '^  19:30  *feed the cat$' && printf '%s\n' "$out" | grep -q '^later$' \
@@ -9451,7 +9457,8 @@ jq -e -s 'all(.[]; .annotations | (.readOnlyHint | type) == "boolean" and (.dest
     && [ "$(jq -r 'select(.annotations.readOnlyHint) | .name' "$H/tools.all" | paste -sd ' ' -)" = 'printers_find scanners_find notes_find bar_settings home_talk calc system_check system_measure about_open files_show files_attach files_find files_say' ] \
     && ok "provide: every hint spelled out (the spec's default is destructive); destructive where something is lost (#112): forget, close, remove, delete, delete for good and empty the trash (#130), the power steps, a print job cancelled or a printer removed, a program ended (v0.129), a network drive forgotten or put back as it was; and where the typed verb asks for a yes: the network's address and DNS, a hidden network, the time zone and the time set by hand or automatically; the printer settings carry undo instead; read only: printers find, scanners find, notes find, home talk, the check and the measure of system, about, files show, attach, find and say" || bad "tool hints" "$(jq -c '[.name, .annotations]' "$H/tools.all")"
 [ "$(jq -r 'select(._meta["spark-shell/opens"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'about_site accounts_own_password apps_open apps_terminal files_app files_browse files_open files_reveal notes_open power_lock printers_setup storage_open system_clean_packages system_fix system_front system_update system_update_system theme_publish wifi_setup window_focus' ] \
-    && jq -se 'all(.[]; (._meta // {}) | to_entries | all(.[]; (.key == "spark-shell/opens" or .key == "spark-shell/person" or .key == "spark-shell/approval") and .value == true))' "$H/tools.all" >/dev/null \
+    && jq -se 'all(.[]; (._meta // {}) | to_entries | all(.[]; (.key == "spark-shell/opens" or .key == "spark-shell/decides" or .key == "spark-shell/person" or .key == "spark-shell/approval") and .value == true))' "$H/tools.all" >/dev/null \
+    && [ "$(jq -r 'select(._meta["spark-shell/decides"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'files_app files_open notes_open' ] \
     && [ "$(jq -r 'select(._meta["spark-shell/person"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_add accounts_ai accounts_disable accounts_enable accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove accounts_own_password accounts_password accounts_remove accounts_role bluetooth_pair display_back display_keep firewall_adopt firewall_confirm firewall_read firewall_reconcile home_clipboard passwords_add passwords_change passwords_copy passwords_lock passwords_remove passwords_rename passwords_unlock printers_setup stopwatch_clear stopwatch_lap stopwatch_run storage_unlock system_clean_packages system_fix system_memory_guard system_update system_update_system theme_install theme_publish timer_again timer_restore vpn_authenticate vpn_connect_saved vpn_import_cancel vpn_import_create vpn_prepare_import vpn_prepare_openvpn vpn_prepare_wireguard wifi_hidden wifi_setup' ] \
     && ok "provide: window opening, human-only steps and exact local approval have explicit metadata; every flag is true and unknown flags are refused" || bad "tool opens" "$(jq -c 'select(._meta) | [.name, ._meta]' "$H/tools.all")"
 # the clipboard's history (A4): the dialog's page alone. Never a section of spark's MCP list; a client that is not the
@@ -10500,7 +10507,9 @@ mcp2 "$(fc2 2 files_app "$H/notes.md")"
 [ "$(ans 2 | jq -r '.result.content[0].text')" = 'files: that is not a file or a folder in the folders given' ] && ok "provide files: files_app holds to the folders given" || bad "files app refused" "$(ans 2)"
 if [ "$(uname)" = Linux ]; then
     mkdir -p "$H/xo"; printf '#!/bin/sh\nprintf %%s "$1" > "%s/xo/opened"\n' "$H" > "$H/xo/xdg-open"; chmod +x "$H/xo/xdg-open"
-    ( PATH="$H/xo:$PATH" WAYLAND_DISPLAY=proof mcp2 "$(fc2 2 files_app "$F2R/docs/invoice.txt")" )
+    mkdir -p "$H/setapp"; printf '#!/bin/sh\ncase $2 in filetype) case $3 in *.png) echo image/png ;; *) echo text/plain ;; esac ;; default) echo viewer.desktop ;; esac\n' > "$H/setapp/xdg-mime"; chmod +x "$H/setapp/xdg-mime"
+    mkdir -p "$F2/.local/share/applications"; printf '[Desktop Entry]\nExec=xdg-open %%f\n' > "$F2/.local/share/applications/viewer.desktop"   # an app set for text and pictures, and here (lib/launch.py starts the opener for no other)
+    ( PATH="$H/xo:$H/setapp:$PATH" WAYLAND_DISPLAY=proof mcp2 "$(fc2 2 files_app "$F2R/docs/invoice.txt")" )
     [ "$(cat "$H/xo/opened" 2>/dev/null)" = "$F2R/docs/invoice.txt" ] && ok "provide files: files_app gives a text file to the system's opener, not the editor" || bad "files app" "$(cat "$H/xo/opened" 2>/dev/null) $(ans 2)"
 fi
 mcp2 "$(fc2 2 files_trash "$F2R")" "$(fc2 3 files_rename "$F2R/docs" name .hidden)" "$(fc2 4 files_rename "$F2R/docs" name 'a/b')" "$(fc2 5 files_move "$F2R/docs" to "$F2R/docs/deep")" "$(fc2 6 files_move "$F2R/docs/invoice.txt" to "$F2R/docs")" \
@@ -10563,17 +10572,19 @@ case "$*" in "-t get_version") echo '{"human_readable":"sway-stub"}' ;;
 EOF
     printf '#!/bin/sh\n: > "$HOME/ed-ran"\n' > "$H/lxo/ed-stub"; chmod +x "$H/lxo/swaymsg" "$H/lxo/ed-stub"; rm -f "$F2/opened" "$F2/swaymsg.log" "$F2/xdg-open.log" "$F2/ed-ran"
     printf 'plain words\n' > "$F2/plain.txt"; printf '\211PNG\000x' > "$F2/photo.png"
+    mkdir -p "$H/setapp"; printf '#!/bin/sh\ncase $2 in filetype) case $3 in *.png) echo image/png ;; *) echo text/plain ;; esac ;; default) echo viewer.desktop ;; esac\n' > "$H/setapp/xdg-mime"; chmod +x "$H/setapp/xdg-mime"
+    mkdir -p "$F2/.local/share/applications"; printf '[Desktop Entry]\nExec=xdg-open %%f\n' > "$F2/.local/share/applications/viewer.desktop"   # an app set for text and pictures, and here (lib/launch.py starts the opener for no other)
     if command -v python3 >/dev/null 2>&1; then
-        ( SWAYSOCK='' WAYLAND_DISPLAY=w VISUAL=ed-stub EDITOR=ed-stub PATH="$H/lxo:$H/nofm:$_fpath" mcp2 "$(fc2 2 files_open "$F2R/plain.txt")" )
+        ( SWAYSOCK='' WAYLAND_DISPLAY=w VISUAL=ed-stub EDITOR=ed-stub PATH="$H/setapp:$H/lxo:$H/nofm:$_fpath" mcp2 "$(fc2 2 files_open "$F2R/plain.txt")" )
         [ "$(ans 2 | jq -r '.result.structuredContent.receipt')" = 'opening requested for plain.txt' ] && grep -qF "$F2R/plain.txt" "$F2/xdg-open.log" && [ ! -e "$F2/ed-ran" ] && [ ! -e "$F2/swaymsg.log" ] \
             && ok "provide files: a text file goes to the system's opener, never an editor of spark-shell's choosing" || bad "files open text" "$(ans 2) $(cat "$F2/xdg-open.log" "$F2/swaymsg.log" 2>&1)"
         rm -f "$F2/xdg-open.log"
-        ( SWAYSOCK='' WAYLAND_DISPLAY=w PATH="$H/nofm:$_fpath" mcp2 "$(fc2 2 files_open "$F2R/photo.png")" )
+        ( SWAYSOCK='' WAYLAND_DISPLAY=w PATH="$H/setapp:$H/nofm:$_fpath" mcp2 "$(fc2 2 files_open "$F2R/photo.png")" )
         [ "$(ans 2 | jq -r '.result.structuredContent.receipt')" = 'opening requested for photo.png' ] && grep -qF "$F2R/photo.png" "$F2/xdg-open.log" \
             && ok "provide files: a file that is not text keeps the system's opener (#113)" || bad "files open picture" "$(ans 2) $(cat "$F2/xdg-open.log" 2>&1)"
         # #117: inside sway, a file the opener took is opened and the dialog closes at once; a browser already open shows no new window, and the old 30 s wait left the dialog open
         rm -f "$F2/opened" "$F2/xdg-open.log"; _t0=$(date +%s)
-        ( SWAYSOCK=$F2/sock WAYLAND_DISPLAY=w PATH="$H/lxo:$H/nofm:$_fpath" mcp2 "$(fc2 2 files_open "$F2R/photo.png")" )
+        ( SWAYSOCK=$F2/sock WAYLAND_DISPLAY=w PATH="$H/setapp:$H/lxo:$H/nofm:$_fpath" mcp2 "$(fc2 2 files_open "$F2R/photo.png")" )
         [ "$(ans 2 | jq -c '.result.structuredContent | del(.status)')" = '{"opened":true}' ] && [ $(( $(date +%s) - _t0 )) -le 5 ] && grep -qF "$F2R/photo.png" "$F2/xdg-open.log" \
             && ok "provide files: a file the system's opener took is opened within a moment, so the dialog closes, tab or window alike (#117)" || bad "files open picture sway" "$(ans 2) $(( $(date +%s) - _t0 )) s $(cat "$F2/xdg-open.log" 2>&1)"
         # a picture whose app is home's own view: shown in place, never through xdg-open, whose home would answer opened and close this one
@@ -12453,11 +12464,11 @@ else
     mkdir -p "$H/root/etc/runit/runsvdir/default" "$H/root/etc/sv/greetd" "$H/root/etc/sv/agetty-tty1"
     ln -s /etc/sv/agetty-tty1 "$H/root/etc/runit/runsvdir/default/agetty-tty1"; : > "$H/root/usr/bin/greetd"
     out=$(LC on login --dry-run)
-    printf '%s\n' "$out" | grep -q '^would  config       LOGIN=yes' && printf '%s\n' "$out" | grep -q "^would  login        write the login screen's files: session window run device apply.py sway.conf foot.ini screens.conf recover.jq lost es.po pt_BR.po spark-dialog config.toml sudoers login-boot (sudo)\$" \
+    printf '%s\n' "$out" | grep -q '^would  config       LOGIN=yes' && printf '%s\n' "$out" | grep -q "^would  login        write the login screen's files: session window run device apply.py sway.conf foot.ini screens.conf recover.jq lost owner es.po pt_BR.po spark-dialog config.toml sudoers login-boot (sudo)\$" \
         && [ ! -e "$le" ] && [ ! -e "$HOME/.config/spark-shell/config" ] && ok "Void: on login --dry-run says the config and the files, touches nothing" || bad "void login dry" "$out"
     st=0; out=$(LC on login --yes 2>&1) || st=$?
     [ "$st" -eq 0 ] && grep -q '^LOGIN=yes$' "$HOME/.config/spark-shell/config" && ok "Void: on login writes LOGIN=yes" || bad "void login config" "st=$st $out"
-    for f in session window run device apply.py sway.conf foot.ini screens.conf recover.jq lost es.po pt_BR.po; do [ -f "$le/$f" ] || bad "Void: on login: $f missing"; done
+    for f in session window run device apply.py sway.conf foot.ini screens.conf recover.jq lost owner es.po pt_BR.po; do [ -f "$le/$f" ] || bad "Void: on login: $f missing"; done
     [ -x "$le/session" ] && [ -x "$le/window" ] && [ -x "$le/run" ] && [ -x "$ll/spark-dialog" ] && [ -x "$ll/login-boot" ] && cmp -s "$ll/spark-dialog" "$H/stub-dialog" \
         && ok "Void: on login writes the screen's files, the pinned dialog copied for its account" || bad "void login files" "$(ls -la "$le" "$ll" 2>&1)"
     grep -qx 'include "/etc/spark-shell/login/screens.conf"' "$le/sway.conf" && [ -f "$le/screens.conf" ] && ! grep -q '^output ' "$le/screens.conf" \
@@ -12786,6 +12797,92 @@ EOF
     out=$(LC on login --yes 2>&1 || :); printf '%s\n' "$out" | grep -q '^todo   login        the login screen knows Debian, Ubuntu, Arch, Void, Fedora and openSUSE$' && ok "an unknown family: a todo row, nothing written" || bad "login unknown" "$out"
     login_root void; mkdir -p "$H/root/etc/runit"
     out=$(LC on login --yes 2>&1 || :); printf '%s\n' "$out" | grep -q '^todo   login        greetd is not installed -- spark-shell on login (the packages)$' && [ ! -e "$H/root/etc/spark-shell" ] && ok "Void without greetd: a todo row, nothing written" || bad "login no greetd" "$out"
+    # two accounts, one computer (#513): A sets up the login screen, a quiet login and a quiet boot; B never chose about
+    # them. B's update, on and on login leave all three and A's font, text size and screens; B's off takes them away
+    login_root debian
+    le=$H/root/etc/spark-shell/login
+    mkdir -p "$H/root/run/systemd/system" "$H/root/units" "$H/root/etc/default"; : > "$H/root/units/getty@tty1.service"; : > "$H/root/usr/sbin/greetd"
+    printf 'GRUB_DEFAULT=0\nGRUB_TIMEOUT=5\n' > "$H/root/etc/default/grub"; printf 'Debian notice\n' > "$H/root/etc/motd"
+    mkdir -p "$HOME/.config/spark-shell"; printf 'FONT=Monaspace Neon:size=14\nQUIET_LOGIN=yes\nQUIET_BOOT=yes\n' > "$HOME/.config/spark-shell/config"
+    printf 'output "BOE 0x0BCA Unknown" scale 1.5\n' > "$HOME/.config/spark-shell/screens.conf"
+    LC on login --yes >/dev/null 2>&1 || :
+    HB=$H/b; mkdir -p "$HB/.config/spark-shell" "$HB/.local/share/spark-shell"; cp "$H/stub-dialog" "$HB/.local/share/spark-shell/spark-dialog"; chmod 755 "$HB/.local/share/spark-shell/spark-dialog"
+    b_never() { printf 'FONT=Monaspace Neon:size=9\n' > "$HB/.config/spark-shell/config"; printf 'output "BOE 0x0BCA Unknown" scale 1\n' > "$HB/.config/spark-shell/screens.conf"; }
+    mkdir -p "$HB/bin"; printf '#!/bin/sh\n[ "$*" != -un ] || { echo second; exit 0; }\n[ "$*" != "-u second" ] || { echo 4242; exit 0; }\nexec %s "$@"\n' "$(command -v id)" > "$HB/bin/id"; chmod +x "$HB/bin/id"   # B is an account of its own name
+    LB() { HOME=$HB XDG_CONFIG_HOME=$HB/.config XDG_STATE_HOME=$HB/.local/state XDG_DATA_HOME=$HB/.local/share PATH=$HB/bin:$H/lx:$H/login-bin sh "$C/spark-shell" "$@" </dev/null 2>&1 || :; }
+    me=$(id -un)
+    all_on() {   # the login screen on tty1, a quiet login, a quiet boot, the screen's font, size and screens as A set them, the record A's
+        [ -e "$H/root/units/greetd.service" ] && [ ! -e "$H/root/units/getty@tty1.service" ] && [ ! -s "$H/root/etc/motd" ] \
+            && [ -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] && grep -q '^font=.*:size=14' "$le/foot.ini" \
+            && grep -qxF 'output "BOE 0x0BCA Unknown" scale 1.5' "$le/screens.conf" && [ "$(cat "$le/owner" 2>/dev/null)" = "${1:-$me}" ]
+    }
+    all_said() { printf 'greetd=%s motd=%s grub.d=%s %s %s owner=%s\n' "$([ -e "$H/root/units/greetd.service" ] && echo on || echo off)" "$(cat "$H/root/etc/motd")" "$(ls "$H/root/etc/default/grub.d" 2>&1)" "$(grep '^font=' "$le/foot.ini" 2>&1)" "$(cat "$le/screens.conf" 2>&1 | grep -v '^#')" "$(cat "$le/owner" 2>&1)"; }
+    all_on && ok "two accounts: A's on login sets up the login screen, the quiet login and boot, its font and screens; the record names A" || bad "two accounts: A's set up" "$(all_said)"
+    b_never; out=$(export LOGIN=no QUIET_LOGIN=no QUIET_BOOT=no SPARK_SHELL_UPDATING=1; LB on terminal --yes)
+    all_on && ! printf '%s\n' "$out" | grep -Eq '^(todo|ok|would) +(quiet|login) ' \
+        && ok "second_account_update_leaves_all_three: B, who never chose, updates; all three stay with A's look, and B sees no row of them" || bad "second_account_update_leaves_all_three" "$out $(all_said)"
+    out=$(LB on --yes)
+    all_on && ! printf '%s\n' "$out" | grep -Eq '^(todo|ok|would) +(quiet|login) ' && ok "second_account_on_leaves_all_three: B's plain on leaves them, no row" || bad "second_account_on_leaves_all_three" "$out $(all_said)"
+    out=$(LB check); ! printf '%s\n' "$out" | grep -Eq '^FAIL +(quiet|login) ' && ok "second_account_check_has_no_fail: B's check fails neither the login screen nor the quiet login and boot" || bad "second_account_check_has_no_fail" "$(printf '%s\n' "$out" | grep -E 'quiet|login')"
+    out=$(LB on login --yes)
+    all_on && grep -q '^LOGIN=yes$' "$HB/.config/spark-shell/config" && ok "second_account_on_login_keeps_the_look: B's on login on A's login screen keeps A's font, text size, screens and record" || bad "second_account_on_login_keeps_the_look" "$out $(all_said)"
+    out=$(LB check); ! printf '%s\n' "$out" | grep -q '^FAIL   login ' && ok "second_account_check_after_on_login: B's check says A's login screen is in place" || bad "second_account_check_after_on_login" "$(printf '%s\n' "$out" | grep login)"
+    sed -i.bak 's/size=14/size=16/' "$HOME/.config/spark-shell/config"; out=$(LC on --yes 2>&1 || :)
+    grep -q '^font=.*:size=16' "$le/foot.ini" && ok "owner_on_follows_its_font: A changes its text size, A's on puts it in the login screen" || bad "owner_on_follows_its_font" "$out $(all_said)"
+    sed -i.bak 's/size=16/size=14/' "$HOME/.config/spark-shell/config"; LC on --yes >/dev/null 2>&1 || :
+    printf 'Debian notice\n' > "$H/root/etc/motd"; rm -f "$H/root/units/greetd.service"; : > "$H/root/units/getty@tty1.service"; out=$(LC on --yes 2>&1 || :)
+    all_on && ok "chose_yes_still_repaired_by_on: A's on puts the login screen and the quiet login back" || bad "chose_yes_still_repaired_by_on" "$out $(all_said)"
+    HC=$H/c; mkdir -p "$HC/.config/spark-shell"; printf 'LOGIN=no\nQUIET_LOGIN=no\nQUIET_BOOT=no\n' > "$HC/.config/spark-shell/config"
+    out=$(HOME=$HC XDG_CONFIG_HOME=$HC/.config XDG_STATE_HOME=$HC/.local/state XDG_DATA_HOME=$HC/.local/share LC on --yes 2>&1 || :)
+    [ ! -e "$H/root/units/greetd.service" ] && [ -s "$H/root/etc/motd" ] && [ ! -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] && [ ! -e "$le/owner" ] \
+        && ok "chose_no_behaves_as_before: an account whose config says no to all three takes them away at on, the record with them" || bad "chose_no_behaves_as_before" "$out $(all_said)"
+    LC on login --yes >/dev/null 2>&1 || :; all_on || bad "two accounts: A sets up again" "$(all_said)"
+    b_never; out=$(LB off login)
+    [ ! -e "$H/root/units/greetd.service" ] && [ -e "$H/root/units/getty@tty1.service" ] && [ ! -e "$le/owner" ] && [ ! -s "$H/root/etc/motd" ] \
+        && ok "second_account_off_login_takes_it_away: B's off login gives tty1 back, the record goes; the quiet login stays" || bad "second_account_off_login_takes_it_away" "$out $(all_said)"
+    out=$(LB on login --yes)
+    [ -e "$H/root/units/greetd.service" ] && [ "$(cat "$le/owner")" = second ] && grep -q '^font=.*:size=9' "$le/foot.ini" && grep -qxF 'output "BOE 0x0BCA Unknown" scale 1' "$le/screens.conf" \
+        && ok "taken_over_by_off_login_then_on_login: B's on login after its off login sets it up in B's look, the record B's" || bad "taken_over_by_off_login_then_on_login" "$out $(all_said)"
+    LB off login >/dev/null; LC on login --yes >/dev/null 2>&1 || :; all_on || bad "two accounts: A sets up a third time" "$(all_said)"
+    b_never; out=$(LB off)
+    [ ! -e "$H/root/units/greetd.service" ] && [ -s "$H/root/etc/motd" ] && [ ! -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] \
+        && ok "second_account_off_takes_all_three_away: B's plain off takes the login screen, the quiet login and the quiet boot away" || bad "second_account_off_takes_all_three_away" "$out $(all_said)"
+    # a record that is not one account name reads as none; a computer set up before the record: the owner's on writes it, B's does not
+    LC on login --yes >/dev/null 2>&1 || :; rm -f "$le/owner"; b_never
+    out=$(export LOGIN=no QUIET_LOGIN=no QUIET_BOOT=no SPARK_SHELL_UPDATING=1; LB on terminal --yes)
+    [ ! -e "$le/owner" ] && ok "no_record_second_account_writes_none: B's update on a login screen with no record writes none" || bad "no_record_second_account_writes_none" "$out $(all_said)"
+    out=$(export SPARK_SHELL_UPDATING=1; LC on terminal --yes 2>&1 || :)
+    all_on && ok "no_record_owner_update_writes_it: A's update writes the record with A's name" || bad "no_record_owner_update_writes_it" "$out $(all_said)"
+    for _rec in "$(printf 'someone\nelse')" '-x' 'a b' "$(printf '%040d' 0)"; do
+        printf '%s\n' "$_rec" > "$le/owner"; LC on --yes >/dev/null 2>&1 || :
+        all_on || bad "owner_record_read_as_data ($_rec)" "$(all_said)"
+    done
+    all_on && ok "owner_record_read_as_data: a record of two lines, a leading dash, a space or 40 letters reads as none, and A's on writes its own" || :
+    # a record naming an account no longer here reads as none: the owner's on writes its own name and its look
+    printf 'gone513\n' > "$le/owner"; sed -i.bak 's/size=14/size=16/' "$HOME/.config/spark-shell/config"; out=$(LC on --yes 2>&1 || :)
+    grep -q '^font=.*:size=16' "$le/foot.ini" && [ "$(cat "$le/owner")" = "$me" ] \
+        && ok "owner_record_of_a_gone_account_reads_as_none: a record naming no account here locks nothing; A's on writes its font and its name" || bad "owner_record_of_a_gone_account_reads_as_none" "$out $(all_said)"
+    sed -i.bak 's/size=16/size=14/' "$HOME/.config/spark-shell/config"; LC on --yes >/dev/null 2>&1 || :
+    # the screens follow of a display change, as its last step: A's goes to the login screen, B's (not the owner) writes nothing and says nothing
+    sed '$d' "$C/spark-shell" > "$C/follow-stand-in"; printf 'config_load\nlogin_screens_follow\n' >> "$C/follow-stand-in"
+    printf 'output "BOE 0x0BCA Unknown" scale 1.25\n' > "$HOME/.config/spark-shell/screens.conf"
+    out=$(PATH=$H/lx:$H/login-bin sh "$C/follow-stand-in" </dev/null 2>&1 || :)
+    grep -qxF 'output "BOE 0x0BCA Unknown" scale 1.25' "$le/screens.conf" && ok "screens_follow_owner: A's display change goes to the login screen's screens.conf" || bad "screens_follow_owner" "$out $(all_said)"
+    printf 'output "BOE 0x0BCA Unknown" scale 1.5\n' > "$HOME/.config/spark-shell/screens.conf"; PATH=$H/lx:$H/login-bin sh "$C/follow-stand-in" </dev/null >/dev/null 2>&1 || :
+    b_never; printf 'LOGIN=yes\n' >> "$HB/.config/spark-shell/config"; printf 'output "BOE 0x0BCA Unknown" scale 2\n' > "$HB/.config/spark-shell/screens.conf"; cp "$le/screens.conf" "$H/screens.before"
+    out=$(HOME=$HB XDG_CONFIG_HOME=$HB/.config XDG_STATE_HOME=$HB/.local/state XDG_DATA_HOME=$HB/.local/share PATH=$HB/bin:$H/lx:$H/login-bin sh "$C/follow-stand-in" </dev/null 2>&1 || :)
+    [ -z "$out" ] && cmp -s "$le/screens.conf" "$H/screens.before" && all_on \
+        && ok "second_account_screens_follow_keeps_the_screens: B's display change leaves the login screen's screens.conf, with no row" || bad "second_account_screens_follow_keeps_the_screens" "$out $(all_said)"
+    rm -f "$C/follow-stand-in"
+    # a typed off is a choice, also where the value was no already: B, who never chose, turns the quiet boot off and update-grub
+    # fails; B's check says it, and B's on finishes it
+    b_never; : > "$H/fail"; LB quiet boot off >/dev/null; rm -f "$H/fail"
+    out=$(LB check)
+    printf '%s\n' "$out" | grep -q '^FAIL   quiet ' && grep -qx 'QUIET_BOOT=no' "$HB/.config/spark-shell/config" \
+        && ok "typed_off_is_a_choice (check): B's quiet boot off is written, and its failed rebuild is a FAIL" || bad "typed_off_is_a_choice (check)" "$(printf '%s\n' "$out" | grep quiet) $(cat "$HB/.config/spark-shell/config")"
+    : > "$H/log"; out=$(LB on --yes)
+    grep -qx update-grub "$H/log" && [ ! -e "$HB/.local/state/spark-shell/boot-rebuild" ] && [ ! -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] \
+        && ok "typed_off_is_a_choice (on): B's on runs the failed update-grub again and the mark goes" || bad "typed_off_is_a_choice (on)" "$out $(cat "$H/log")"
 fi
 [ "$(grep -h '^PKG_LOGIN=' "$REPO"/distro/*.env | sort -u)" = 'PKG_LOGIN=greetd' ] && ! grep -q swayidle "$REPO"/distro/*.env && grep -q '^LOGIN_ACCOUNT=_greeter$' "$REPO/distro/void.env" && grep -q '^LOGIN_ACCOUNT=greeter$' "$REPO/distro/arch.env" && grep -q '^LOGIN_ACCOUNT=greetd$' "$REPO/distro/fedora.env" && grep -q '^LOGIN_ACCOUNT=greeter$' "$REPO/distro/opensuse.env" && grep -q '^LOGIN_ACCOUNT=_greetd$' "$REPO/distro/debian.env" \
     && ok "distro/*.env: greetd and each package's account for the login screen, no swayidle anywhere" || bad "distro login keys"

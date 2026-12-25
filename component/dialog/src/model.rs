@@ -613,6 +613,9 @@ pub struct Tool {
     pub destructive: bool,
     /// It puts a window in front (an app, a file, a terminal): the dialog steps aside at the click.
     pub opens: bool,
+    /// It says first whether it opens one (a file: lib/launch.py): the dialog steps aside at its word, not at the
+    /// click, so a refusal stands where it was asked and nothing blinks.
+    pub decides: bool,
     /// A person's step (a terminal, or sudo): it runs from its row alone, never from a plan (v0.129.2).
     pub person: bool,
     /// Exact human consent is required, including for a model proposal.
@@ -703,6 +706,7 @@ pub fn tools(v: &Value) -> Vec<Tool> {
                         read_only,
                         destructive,
                         opens: t.pointer("/_meta/spark-shell~1opens").and_then(Value::as_bool).unwrap_or(false),
+                        decides: t.pointer("/_meta/spark-shell~1decides").and_then(Value::as_bool).unwrap_or(false),
                         approval: t.pointer("/_meta/spark-shell~1approval").and_then(Value::as_bool).unwrap_or(false),
                         person: t.pointer("/_meta/spark-shell~1person").and_then(Value::as_bool).unwrap_or(false),
                     })

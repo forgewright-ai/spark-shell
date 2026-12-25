@@ -207,6 +207,22 @@
   plural.
 - A low battery notification says Battery at 15%, and at 5% plug in or
   save your work.
+- Home says what a program or package file is and does not run it; a
+  file with no app set says so. A script, and text whose type has no
+  app, opens in home's own view.
+- In files, a program shows the kind "program", a shell script
+  "script" and a .deb, .rpm or .xbps file "package".
+
+## v0.238.4
+
+- An update or `spark-shell on` from an account that never set up the
+  login screen, a quiet login or a quiet boot leaves them on, and the
+  login screen keeps the font, text size and screens of the account
+  that set it up.
+- In settings, display, choosing a time for idle screen or screen
+  lock changes it again. Since v0.177 the choice was refused with
+  "minutes is a whole number of minutes, 0 to 999" and the value stayed.
+
 ## v0.238.3
 
 - The first screen of `spark-shell on` in Portuguese and Spanish: a
