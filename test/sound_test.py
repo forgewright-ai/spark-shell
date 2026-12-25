@@ -399,6 +399,28 @@ class Sound(unittest.TestCase):
             r["kind"] = r["kind"].replace(":output", ":out").replace(":microphone", ":mic")
             f.write_text(json.dumps(r))
 
+    def test_the_update_writes_an_undo_of_v0237_in_todays_names_once(self):
+        # the update's own path (config_bar_words, before it reads git): the receipts and the journal take today's
+        # names, a restore whose receipt is gone and a step no tool takes are dropped, every line left runs, and a second
+        # update changes nothing. git here answers nothing, so the update stops there and moves no clone
+        self.assertEqual(self.shell("panel", "output", "volume", "50").returncode, 0)
+        self.as_v0237()
+        with self.journal().open("a") as j:
+            j.write("out\tlevel 40\tout at 40%%\nmic\tmute\tmic mute\nout\trestore %s\tout restored\nmic\tloud 3\tmic loud\n" % ("0" * 64))
+        token = self.journal().read_text().split("\t")[1].split()[1]
+        self.stub("git", "#!/bin/sh\nexit 1\n")
+        self.shell("update")
+        receipts = sorted((self.root / "state/spark-shell/operations").glob("*.json"))
+        self.assertEqual(self.journal().read_text(), "output\trestore %s\toutput restored\noutput\tvolume 40\toutput volume 40%%\n"
+                         "microphone\tmute\tmicrophone muted\n" % token)
+        self.assertEqual([json.loads(f.read_text())["kind"] for f in receipts], ["sound:output"])
+        kept = [self.journal().read_bytes()] + [f.read_bytes() for f in receipts]
+        self.shell("update")
+        self.assertEqual([self.journal().read_bytes()] + [f.read_bytes() for f in receipts], kept, "a second update changes nothing")
+        done = self.shell("panel", "undo", "all")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual((self.state()["nodes"]["55"]["vol"], self.state()["nodes"]["61"]["mute"]), (0.4, True))
+
     def test_an_out_restore_of_v0237_runs_after_the_update(self):
         for step in (["volume", "50"], ["use", "route:47:3"]):   # a receipt of sound:out, then one of sound-route:out
             done = self.shell("panel", "output", *step)
