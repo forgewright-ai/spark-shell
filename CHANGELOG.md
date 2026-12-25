@@ -11,6 +11,9 @@
   long label no longer runs into its text, and the columns follow the
   longest label. The line that asks for sudo is now whole in the
   person's language.
+- When the login screen takes the first console (tty1) but a later
+  step of it fails, `spark-shell on` still ends by saying to restart,
+  not to log in on tty1.
 - README: the install says to install git first, with the command for
   each Linux family and for a Mac.
 

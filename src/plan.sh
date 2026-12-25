@@ -177,7 +177,8 @@ plan_restart_can() {   # the offer to restart: a terminal on both ends, not root
 plan_end() {   # after the screen: one line of what was set up, then the one next step; with the login screen, the offer to restart
     echo
     plan_parts_said
-    if login_wanted && plan_part_in login; then
+    # a login screen that took tty1 keeps the restart line though a later step of it failed: its todo row says what is left (#504)
+    if login_wanted && { plan_part_in login || login_switched; }; then
         echo "$(tl 'Restart to reach the login screen.')"
         [ "$YES" = 0 ] && plan_restart_can || return 0   # --yes asks nothing
         printf '%s' "$(tl 'restart now? [Y/n] ')"

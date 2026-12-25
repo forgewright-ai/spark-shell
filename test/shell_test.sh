@@ -6709,6 +6709,14 @@ Set up: the terminal, the desktop and the login screen.
 Restart to reach the login screen.
 restart now? [Y/n] rc=0" ] && ok "restart offer: a restart logind refuses ends the run as finished, its reason then the way to restart, 0; a no ends as before" || bad "restart refused" "$_rs | $_rsn"
 rm -f "$H/rs0/systemctl"
+# #504: the login screen took tty1 and a later step of it failed (a todo row under login): the restart line still, never tty1's login
+_rsl() { env -u WAYLAND_DISPLAY -u DISPLAY -u SWAYSOCK REPO="$REPO" PATH="$H/rs0:$PATH" sh -c ". '$REPO/test/lang_fixture.sh'; . '$REPO/src/compositor.sh'; . '$REPO/src/setup.sh'; . '$REPO/src/plan.sh'; YES=1; plan_parts_said() { echo 'Set up: the terminal and the desktop.'; }; login_wanted() { :; }; desktop_wanted() { :; }; wm_session() { return 1; }; plan_part_in() { [ \"\$1\" != login ]; }; login_switched() { $1; }; plan_end" 2>&1; }
+_rs=$(_rsl true); _rsn=$(_rsl false)
+[ "$_rs" = "
+Set up: the terminal and the desktop.
+Restart to reach the login screen." ] && [ "$_rsn" = "
+Set up: the terminal and the desktop.
+Log out and log in on the first console (tty1) to start the desktop." ] && ok "ending: a login screen that took tty1 and failed a later step still says restart; one that never took it says tty1 (#504)" || bad "ending after a failed login step (#504)" "$_rs | $_rsn"
 
 rm -f "$H/sudo.log"
 fresh
