@@ -801,9 +801,12 @@ step_said() {   # step_said STEP -> KEY<tab>WORDS per key lib/step_root.sh says,
         discovery-finish "$(tl 'finish it on network')" \
         discovery-rule-left "$(tl 'network discovery stopped: the firewall rule stays')" \
         discovery-back "$(tl 'network discovery is off again')" \
-        discovery-kept "$(tl '%s was changed: it stays' @@)" \
+        discovery-kept "$(tl '%s was changed' @@)" \
+        discovery-kept-as "$(tl 'kept as %s' @@)" \
         discovery-theirs "$(tl 'a discovery service already runs: nothing was changed')" \
-        discovery-silent "$(tl '%s did not start' @@)"
+        discovery-silent "$(tl '%s did not start' @@)" \
+        discovery-stuck "$(tl '%s did not stop' @@)" \
+        discovery-still-on "$(tl 'network discovery is still on')"
 }
 help_keys() {   # -> SUBJECT<tab>WHAT<tab>ACTIONS[<tab>WORDS], a desktop key a row by its actions' names in the sway config (# action:); home.py help says the keys they have now
     printf '%s\n' \

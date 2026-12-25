@@ -197,10 +197,13 @@ ours_write() {   # ours_write PATH MODE WRITER -- root's, not writable by others
     mkdir -p "${1%/*}" && chmod 0755 "${1%/*}" && "$3" > "$1.new" && chmod "$2" "$1.new" \
         && { [ "$(id -u)" != 0 ] || chown root:root "$1.new"; } && mv -f "$1.new" "$1" || { rm -f "$1.new"; return 1; }
 }
-ours_remove() {   # ours_remove PATH WRITER -- a file we wrote goes; one changed since stays, and is said
+ours_remove() {   # ours_remove PATH WRITER -- a file we wrote goes; one changed since is moved aside as PATH.kept, never
+    # over an older one (PATH.kept.2 and on), and said: nothing of ours stays where it would start or open anything
     [ -e "$1" ] || [ -L "$1" ] || return 0
-    if [ -f "$1" ] && [ ! -L "$1" ] && [ "$("$2")" = "$(cat "$1")" ]; then rm -f "$1"; rmdir "${1%/*}" 2>/dev/null || :
-    else key discovery-kept "${1#"$R"}"; fi
+    if [ -f "$1" ] && [ ! -L "$1" ] && [ "$("$2")" = "$(cat "$1")" ]; then rm -f "$1"; rmdir "${1%/*}" 2>/dev/null || :; return 0; fi
+    _ork=$1.kept; _orn=2
+    while [ -e "$_ork" ] || [ -L "$_ork" ]; do _ork=$1.kept.$_orn; _orn=$((_orn + 1)); done
+    mv "$1" "$_ork" && key discovery-kept "${1#"$R"}" && key discovery-kept-as "${_ork#"$R"}"
 }
 avahi_running() { pgrep -x avahi-daemon >/dev/null 2>&1; }
 discovery_rule() {   # discovery_rule on|off [check] -> our firewall's answer: none, same, ready, confirmed, left (network
@@ -232,7 +235,9 @@ step_discovery_on() {   # step_discovery_on PM INIT PACKAGE... -- installed wher
     _drc=$(discovery_rule on check)
     case $_drc in old) key discovery-helper-old; key discovery-run-desktop; exit 1 ;; left|changed) discovery_pending "$_drc"; exit 1 ;; failed) key discovery-back; exit 1 ;; esac
     # the person's own avahi-daemon, linked or running: ours is not started and theirs is not changed
-    if avahi_running || { [ "$_init" = runit ] && { [ -e "$R/var/service/avahi-daemon" ] || [ -L "$R/var/service/avahi-daemon" ]; }; }; then key discovery-theirs; exit 1; fi
+    # (systemd: its socket alone active is theirs too, as the pages count it)
+    if avahi_running || { [ "$_init" = systemd ] && systemctl is-active -q avahi-daemon.socket 2>/dev/null; } \
+        || { [ "$_init" = runit ] && { [ -e "$R/var/service/avahi-daemon" ] || [ -L "$R/var/service/avahi-daemon" ]; }; }; then key discovery-theirs; exit 1; fi
     ours_write "$AVAHI_CONF" 0644 avahi_conf || exit 1
     if [ "$_init" = systemd ]; then   # the drop-in first: a package that starts the service at install starts it on our file
         { ours_write "$AVAHI_DROPIN" 0644 avahi_dropin && systemctl daemon-reload; } || discovery_failed
@@ -264,7 +269,7 @@ step_discovery_off() {   # step_discovery_off INIT -- the rule out, then the ser
     fi
     discovery_back "$_init"
     _t=0
-    while avahi_running; do [ "$_t" -lt "${STEP_SETTLE:-30}" ] || { key discovery-silent avahi-daemon; exit 1; }; sleep 1; _t=$((_t + 1)); done
+    while avahi_running; do [ "$_t" -lt "${STEP_SETTLE:-30}" ] || { key discovery-stuck avahi-daemon; key discovery-still-on; exit 1; }; sleep 1; _t=$((_t + 1)); done
 }
 step_discovery() {   # step_discovery on PM INIT PACKAGE... | off INIT
     _dw=${1:-}; [ "$#" -eq 0 ] || shift

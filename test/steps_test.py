@@ -927,12 +927,13 @@ class Printing(unittest.TestCase):
 # (is-active, pgrep) apart from what the root half does
 AVAHI_SYSTEMCTL = """#!/bin/sh
 case "$*" in
-    'is-active -q avahi-daemon.service'|'is-active -q avahi-daemon.socket') echo "systemctl $*" >> "$HOME/reads.log"; [ -e "$HOME/avahi-up" ]; exit ;;
+    'is-active -q avahi-daemon.service') echo "systemctl $*" >> "$HOME/reads.log"; [ -e "$HOME/avahi-up" ]; exit ;;
+    'is-active -q avahi-daemon.socket') echo "systemctl $*" >> "$HOME/reads.log"; [ -e "$HOME/avahi-up" ] || [ -e "$HOME/socket-up" ]; exit ;;
 esac
 echo "systemctl $*" >> "$HOME/root.log"
 case "$*" in
     'restart avahi-daemon.service') [ -e "$HOME/avahi-mute" ] || touch "$HOME/avahi-up" ;;
-    'disable --now avahi-daemon.socket avahi-daemon.service') rm -f "$HOME/avahi-up" ;;
+    'disable --now avahi-daemon.socket avahi-daemon.service') [ -e "$HOME/avahi-stuck" ] || rm -f "$HOME/avahi-up" "$HOME/socket-up" ;;
 esac
 exit 0
 """
@@ -1172,14 +1173,55 @@ class Discovery(unittest.TestCase):
         self.assertIn("systemctl disable --now avahi-daemon.socket avahi-daemon.service", self.log())
         self.assertFalse((self.h.root / "avahi-up").exists())
 
-    def test_a_file_of_ours_someone_changed_stays_and_is_said(self):
+    def test_a_settings_file_of_ours_someone_changed_is_moved_aside_and_said_so_nothing_reads_as_on(self):
         self.half("on", "apt", "systemd", "avahi-daemon")
         conf = self.native / "etc/spark-shell/avahi-daemon.conf"
-        conf.write_text(conf.read_text() + "# mine\n")
+        mine = conf.read_text() + "# mine\n"
+        conf.write_text(mine)
         run = self.half("off", "systemd")
-        self.assertIn("@discovery-kept /etc/spark-shell/avahi-daemon.conf", run.stdout.split("\n"))
-        self.assertTrue(conf.exists())
+        self.assertEqual(run.returncode, 0, run.stdout)
+        lines = run.stdout.split("\n")
+        self.assertIn("@discovery-kept /etc/spark-shell/avahi-daemon.conf", lines)
+        self.assertIn("@discovery-kept-as /etc/spark-shell/avahi-daemon.conf.kept", lines)
+        self.assertFalse(conf.exists())   # the firewall helper's switch (lib/firewall_root.py discovery_on) reads off
+        self.assertEqual((conf.parent / "avahi-daemon.conf.kept").read_text(), mine)
         self.assertFalse((self.native / "etc/systemd/system/avahi-daemon.service.d/spark-shell.conf").exists())
+
+    def test_a_changed_drop_in_is_moved_aside_so_it_cannot_start_avahi_on_a_missing_file(self):
+        self.half("on", "apt", "systemd", "avahi-daemon")
+        dropin = self.native / "etc/systemd/system/avahi-daemon.service.d/spark-shell.conf"
+        dropin.write_text(dropin.read_text() + "Restart=always\n")
+        run = self.half("off", "systemd")
+        lines = run.stdout.split("\n")
+        self.assertIn("@discovery-kept /etc/systemd/system/avahi-daemon.service.d/spark-shell.conf", lines)
+        self.assertIn("@discovery-kept-as /etc/systemd/system/avahi-daemon.service.d/spark-shell.conf.kept", lines)
+        self.assertEqual([p.name for p in dropin.parent.iterdir()], ["spark-shell.conf.kept"])   # systemd reads *.conf alone
+        self.assertFalse((self.native / "etc/spark-shell/avahi-daemon.conf").exists())
+
+    def test_an_older_kept_file_is_never_written_over(self):
+        conf = self.native / "etc/spark-shell/avahi-daemon.conf"
+        for n, mark in ((1, "# first\n"), (2, "# second\n")):
+            self.half("on", "apt", "systemd", "avahi-daemon")
+            conf.write_text(conf.read_text() + mark)
+            run = self.half("off", "systemd")
+            self.assertIn("@discovery-kept-as /etc/spark-shell/avahi-daemon.conf" + (".kept" if n == 1 else ".kept.2"), run.stdout.split("\n"))
+        self.assertTrue((conf.parent / "avahi-daemon.conf.kept").read_text().endswith("# first\n"))
+        self.assertTrue((conf.parent / "avahi-daemon.conf.kept.2").read_text().endswith("# second\n"))
+
+    def test_off_that_cannot_stop_the_service_says_it_did_not_stop_and_is_still_on(self):
+        self.half("on", "apt", "systemd", "avahi-daemon")
+        (self.h.root / "avahi-stuck").touch()
+        run = self.half("off", "systemd")
+        self.assertEqual(run.returncode, 1, run.stdout)
+        self.assertEqual(run.stdout.split("\n")[-3:], ["@discovery-stuck avahi-daemon", "@discovery-still-on", ""])
+        self.assertNotIn("@discovery-silent", run.stdout)
+
+    def test_the_system_s_own_socket_alone_active_is_theirs_and_not_touched(self):
+        (self.h.root / "socket-up").touch()
+        run = self.half("on", "apt", "systemd", "avahi-daemon")
+        self.assertEqual((run.returncode, run.stdout.split()), (1, ["@discovery-theirs"]))
+        self.assertEqual([l for l in self.log() if not l.startswith("firewall")], [])
+        self.assertFalse((self.native / "etc/spark-shell/avahi-daemon.conf").exists())
 
     def test_a_discovery_service_that_runs_already_is_not_touched(self):
         (self.h.root / "avahi-up").touch()
@@ -1226,6 +1268,18 @@ class Discovery(unittest.TestCase):
         self.assertFalse((self.native / "etc/sv/spark-shell-avahi").exists())
         self.assertFalse((self.native / "etc/spark-shell/avahi-daemon.conf").exists())
 
+    def test_void_a_changed_run_file_is_moved_aside_and_the_folder_link_is_gone(self):
+        self.runit()
+        code, out = self.on()
+        self.assertEqual(code, 0, out)
+        run = self.native / "etc/sv/spark-shell-avahi/run"
+        run.write_text(run.read_text() + "# mine\n")
+        half = self.half("off", "runit")
+        self.assertIn("@discovery-kept-as /etc/sv/spark-shell-avahi/run.kept", half.stdout.split("\n"))
+        self.assertFalse(run.exists())
+        self.assertTrue((run.parent / "run.kept").exists())
+        self.assertFalse(os.path.lexists(self.native / "var/service/spark-shell-avahi"))
+
     def test_void_with_the_person_s_own_service_linked_starts_nothing_and_changes_nothing(self):
         self.runit()
         (self.native / "var/service").mkdir(parents=True)
@@ -1235,6 +1289,29 @@ class Discovery(unittest.TestCase):
         self.assertEqual([l for l in self.log() if not l.startswith("firewall")], [])
         self.assertTrue(os.path.islink(self.native / "var/service/avahi-daemon"))
         self.assertFalse((self.native / "etc/sv/spark-shell-avahi").exists())
+
+    def stale(self, tool):
+        """TOOL called while the machine already reads what it asks: its answer, with no window opened"""
+        (self.h.root / "window").unlink(missing_ok=True)
+        with Provider(["sh", str(REPO / "spark-shell"), "provide", "printers"], self.h.env) as p:
+            got = p.call(tool)
+        self.assertFalse((self.h.root / "window").exists(), got)
+        self.assertEqual(self.log(), [])
+        return got["structuredContent"]
+
+    def test_on_asked_while_ours_runs_says_it_is_on_and_opens_no_window(self):
+        (self.h.root / "avahi-up").touch()
+        dropin = self.native / "etc/systemd/system/avahi-daemon.service.d/spark-shell.conf"
+        dropin.parent.mkdir(parents=True)
+        dropin.write_text("x\n")
+        self.assertEqual(self.stale("printers_discovery_on"), {"status": "failed", "receipt": "network discovery is already on"})
+
+    def test_on_asked_while_the_system_s_own_runs_says_it_is_on_and_opens_no_window(self):
+        (self.h.root / "avahi-up").touch()
+        self.assertEqual(self.stale("printers_discovery_on"), {"status": "failed", "receipt": "network discovery is already on"})
+
+    def test_off_asked_while_off_says_it_is_off_and_opens_no_window(self):
+        self.assertEqual(self.stale("printers_discovery_off"), {"status": "failed", "receipt": "network discovery is already off"})
 
     def test_the_root_half_refuses_what_it_does_not_take(self):
         for args in (["sideways"], ["on", "apt"], ["on", "apt", "upstart", "avahi"], ["off"], ["off", "systemd", "more"], ["on", "apt", "systemd", "a;b"]):

@@ -241,8 +241,12 @@ discovery_lost() {   # -> the printers added from the network's list, a name a l
     done | scrub_text
 }
 discovery_step() {   # discovery_step on|off -- the step in its terminal window, a person's alone
-    [ "$(discovery_step_state)" = step ] || { echo "$(tl 'not set up from here')"; return 1; }
-    case $1:$(discovery_state) in on:off|off:on|off:before) ;; *) echo "$(tl 'not set up from here')"; return 1 ;; esac
+    case $(discovery_step_state) in step) ;; admin) echo "$(tl 'needs an administrator')"; return 1 ;; *) echo "$(tl 'not set up from here')"; return 1 ;; esac
+    case $1:$(discovery_state) in   # a stale page or a direct call: what is so, and no window
+        on:off|off:on|off:before) ;;
+        on:*) echo "$(tl 'network discovery is already on')"; return 1 ;;
+        *) echo "$(tl 'network discovery is already off')"; return 1 ;;
+    esac
     if [ "$1" = on ]; then
         {
             printf 'say\t%s\n' "$(tl 'turn on network discovery')"

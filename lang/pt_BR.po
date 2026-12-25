@@ -13832,8 +13832,6 @@ msgstr "descoberta de rede parada: a regra do firewall fica"
 msgid "network discovery is off again"
 msgstr "a descoberta de rede está desativada de novo"
 
-msgid "%s was changed: it stays"
-msgstr "%s foi alterado: ele continua"
 
 msgid "a discovery service already runs: nothing was changed"
 msgstr "um serviço de descoberta já roda: nada foi alterado"
@@ -13848,3 +13846,21 @@ msgstr "descoberta de rede"
 # --- network discovery
 msgid "this computer's name is shown on the network"
 msgstr "o nome deste computador aparece na rede"
+
+msgid "network discovery is already on"
+msgstr "a descoberta de rede já está ativada"
+
+msgid "network discovery is already off"
+msgstr "a descoberta de rede já está desativada"
+
+msgid "%s was changed"
+msgstr "%s foi alterado"
+
+msgid "kept as %s"
+msgstr "mantido como %s"
+
+msgid "%s did not stop"
+msgstr "%s não parou"
+
+msgid "network discovery is still on"
+msgstr "a descoberta de rede continua ativada"

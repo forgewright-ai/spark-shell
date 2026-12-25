@@ -13828,8 +13828,6 @@ msgstr "detección de redes detenida: la regla del firewall queda"
 msgid "network discovery is off again"
 msgstr "la detección de redes vuelve a estar desactivada"
 
-msgid "%s was changed: it stays"
-msgstr "%s se cambió: se mantiene"
 
 msgid "a discovery service already runs: nothing was changed"
 msgstr "un servicio de detección ya funciona: no se cambió nada"
@@ -13844,3 +13842,21 @@ msgstr "detección de redes"
 # --- network discovery
 msgid "this computer's name is shown on the network"
 msgstr "el nombre de este equipo se muestra en la red"
+
+msgid "network discovery is already on"
+msgstr "la detección de redes ya está activada"
+
+msgid "network discovery is already off"
+msgstr "la detección de redes ya está desactivada"
+
+msgid "%s was changed"
+msgstr "%s se cambió"
+
+msgid "kept as %s"
+msgstr "guardado como %s"
+
+msgid "%s did not stop"
+msgstr "%s no se detuvo"
+
+msgid "network discovery is still on"
+msgstr "la detección de redes sigue activada"

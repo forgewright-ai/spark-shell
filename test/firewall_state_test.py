@@ -3,6 +3,7 @@
 import copy
 from pathlib import Path
 import sys
+import os
 import unittest
 from unittest.mock import Mock, patch
 
@@ -526,6 +527,19 @@ class Discovery(unittest.TestCase):
                 patch.object(state.Firewall, 'settle'):
             self.domain.change('apply', reference, 'b' * 64, candidate, 30, own)
         return compiled[-1]
+
+    def test_a_settings_file_moved_aside_at_off_reads_off_and_the_next_apply_holds_no_key(self):
+        import firewall_root, tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "avahi-daemon.conf"
+            with patch.object(firewall_root, "DISCOVERY", path):
+                self.assertFalse(firewall_root.discovery_on())   # gone: moved aside as .kept by the step's off
+                (Path(folder) / "avahi-daemon.conf.kept").write_text("# mine\n")
+                self.assertFalse(firewall_root.discovery_on())
+                path.write_text("# not root's\n")
+                self.assertEqual(firewall_root.discovery_on(), os.getuid() == 0)   # a file only root owns counts
+                path.unlink()
+                self.assertNotIn('discovery', self.apply_with(firewall_root.discovery_on(), self.on))
 
     def test_the_firewall_turned_on_after_discovery_takes_the_rule_and_without_it_none(self):
         self.assertEqual(self.apply_with(True, self.on).get('discovery'), True)
