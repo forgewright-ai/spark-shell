@@ -187,7 +187,7 @@ wm_exec_at() { SWAYSOCK=$1 swaymsg -- exec "$2"; }   # through another session's
 wm_workspace() { swaymsg -- workspace "$@"; }
 wm_output() { swaymsg -- output "$@"; }
 wm_input() { swaymsg -- input "$@"; }
-wm_input_value() { case $1 in *,*) printf '"%s"\n' "$1" ;; *) printf '%s\n' "$1" ;; esac; }   # wm_input_value VALUE -> as sway reads it: a comma ends a command, so a value holding one is quoted (two xkb options)
+wm_input_value() { case $1 in *,*|'') printf '"%s"\n' "$1" ;; *) printf '%s\n' "$1" ;; esac; }   # wm_input_value VALUE -> as sway reads it: a comma ends a command, so a value holding one is quoted (two xkb options); none is ""
 wm_input_type() { swaymsg -- input "type:$1" "$2" "$(wm_input_value "$3")"; }   # wm_input_type keyboard|pointer|touchpad COMMAND VALUE -- every device of the kind, a later one too
 wm_input_line() { printf 'input type:%s %s %s\n' "$1" "$2" "$(wm_input_value "$3")"; }   # wm_input_line TYPE COMMAND VALUE -> the config's line for it
 wm_event_input() { case $1 in *'"input":'*) return 0 ;; *) return 1 ;; esac; }   # wm_event_input EVENT -> 0 for a device's event, not a screen's

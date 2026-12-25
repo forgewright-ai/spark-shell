@@ -216,6 +216,41 @@ echo "ok: $_p, then $_m2"
 kill "$mpvpid" 2>/dev/null || :; wait "$mpvpid" 2>/dev/null || :
 trap 'kill "$swaypid" "$buspid" 2>/dev/null || :' EXIT
 
+echo "== the keyboard: set, add and remove reach an open desktop at once, read back from sway, its window kept (v0.236.2)"
+# a headless sway has no keyboard, and a virtual one keeps its client's keymap: a second sway nested in this one, on
+# wlroots' wayland backend, gets a real keyboard from this seat's (a wtype that sleeps) and gives it the layouts asked
+wtype -s 600000 x >/dev/null 2>&1 &
+kbpid=$!
+sleep 1
+printf 'input type:keyboard xkb_layout us\n' > "$HOME/nested.conf"
+env -u SWAYSOCK WLR_BACKENDS=wayland sway -c "$HOME/nested.conf" > "$HOME/nested.log" 2>&1 &
+nestpid=$!
+trap 'kill "$nestpid" "$kbpid" "$swaypid" "$buspid" 2>/dev/null || :' EXIT
+nsock="$XDG_RUNTIME_DIR/sway-ipc.$(id -u).$nestpid.sock"
+for _ in $(seq 1 30); do [ -S "$nsock" ] && break; sleep 0.5; done
+[ -S "$nsock" ] || { echo "FAIL: the nested sway gave no socket"; tail -20 "$HOME/nested.log"; exit 1; }
+kbread() { SWAYSOCK=$nsock swaymsg -t get_inputs | jq -r '[.[] | select(.type == "keyboard" and (.identifier | test("^0:0:wayland-keyboard")))][0] | (.xkb_layout_names // []) | join(",")'; }
+kbwin() { SWAYSOCK=$nsock swaymsg -t get_tree | jq -r '[.. | objects | select(.app_id? == "kb-window") | .id] | join(",")'; }
+for _ in $(seq 1 20); do [ "$(kbread)" = 'English (US)' ] && break; sleep 0.5; done
+[ "$(kbread)" = 'English (US)' ] || { echo "FAIL: the nested sway's keyboard is not on us: $(kbread)"; tail -20 "$HOME/nested.log"; exit 1; }
+SWAYSOCK=$nsock swaymsg exec 'foot --app-id kb-window' >/dev/null
+for _ in $(seq 1 30); do [ -n "$(kbwin)" ] && break; sleep 0.5; done
+win=$(kbwin); [ -n "$win" ] || { echo "FAIL: no window in the nested sway"; exit 1; }
+kbstep() {   # kbstep WANT ARGS...: desktop keyboard ARGS on the nested sway; its keyboard then has the layouts WANT, by sway's names
+    _want=$1; shift
+    _o=$(SWAYSOCK=$nsock sh "$REPO/spark-shell" desktop keyboard "$@" 2>&1) || { echo "FAIL: desktop keyboard $*: $_o"; exit 1; }
+    _k=$(kbread)
+    [ "$_k" = "$_want" ] || { echo "FAIL: desktop keyboard $* said \"$_o\" and sway's keyboard has $_k, not $_want"; exit 1; }
+    echo "ok: desktop keyboard $*: $_o; sway's keyboard now $_k"
+}
+kbstep 'English (US, intl., with dead keys)' us+intl
+kbstep 'English (US, intl., with dead keys),Portuguese (Brazil)' add br
+kbstep 'Portuguese (Brazil)' remove us+intl   # br takes no intl: the old variant had to go first
+[ "$(kbwin)" = "$win" ] && kill -0 "$nestpid" || { echo "FAIL: the nested sway or its window did not outlive the layout changes"; exit 1; }
+echo "ok: the window open before the layouts changed is the same one after, no reload"
+kill "$nestpid" "$kbpid" 2>/dev/null || :; wait "$nestpid" 2>/dev/null || :; wait "$kbpid" 2>/dev/null || :
+trap 'kill "$swaypid" "$buspid" 2>/dev/null || :' EXIT
+
 npid=$(jq -r '.pid // empty' "$nstate")
 swaymsg exit >/dev/null 2>&1 || true
 wait "$swaypid" 2>/dev/null || true

@@ -8531,6 +8531,9 @@ msgstr "não foi possível instalar %s"
 msgid "%s did not take %s"
 msgstr "%s não aceitou %s"
 
+msgid "%s did not take %s: it holds from your next login"
+msgstr "o %s não aceitou %s: entra em vigor no próximo login"
+
 msgid "%s does not answer"
 msgstr "%s não responde"
 

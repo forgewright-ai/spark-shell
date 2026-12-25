@@ -30,6 +30,11 @@
 - The tools are bar_show, pad_show, home_show and pad_header;
   bar_text, theme_glyphs, theme_icons and theme_spacing are gone.
 
+## v0.236.2
+
+- A keyboard layout set, added or removed in spark-shell reaches the
+  open desktop at once, no reload. Open windows stay as they are.
+
 ## v0.236.1
 
 - A theme that does not name a font, an icon set, a transparency or
