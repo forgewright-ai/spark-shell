@@ -256,7 +256,7 @@ login_files_differ() {   # -> the screen's files that differ from what spark-she
     done
     ! login_fonts_differ || printf ' fonts'   # Monaspace Neon's copy, when spark-shell installed it in your fonts
     if [ "$DISTRO" = void ]; then
-        sudoers_same || printf ' sudoers'
+        _sud=0; sudoers_same || _sud=$?; [ "$_sud" != 1 ] || printf ' sudoers'   # one it could not read is not said to differ
         cmp -s "$TMP/login/login-boot" "$ROOT/$LOGIN_LIB/login-boot" || printf ' login-boot'
     fi
 }
@@ -396,8 +396,20 @@ login_console_ground() {   # the tty behind sway, only on a managed graphical lo
     printf '\033]P020242b'
 }
 # /etc/sudoers.d is root's alone (0750): read as root, never asking (a
-# password asked for is the write's, after the would row)
-sudoers_same() { if [ -n "$ROOT" ]; then cmp -s "$TMP/login/sudoers" "$ROOT/$LOGIN_SUDOERS"; else sudo -n cmp -s "$TMP/login/sudoers" "/$LOGIN_SUDOERS" 2>/dev/null; fi; }
+# password asked for is the write's, after the would row). 0 the same, 1 it
+# differs or is missing, 2 it could not be read: sudo wants a password (#494)
+sudoers_same() {
+    _suf=$ROOT/$LOGIN_SUDOERS; _suh=$TMP/login/sudoers.has; _sur=0
+    if [ -n "$ROOT" ] || [ -r "$_suf" ]; then
+        [ -e "$_suf" ] || return 1
+        cmp -s "$TMP/login/sudoers" "$_suf" || _sur=$?
+        [ "$_sur" -le 1 ] || _sur=2; return "$_sur"
+    fi
+    rm -f "$_suh"
+    ( umask 077; sudo -n cat "$_suf" > "$_suh" ) 2>/dev/null || { rm -f "$_suh"; return 2; }
+    cmp -s "$TMP/login/sudoers" "$_suh" || _sur=$?
+    rm -f "$_suh"; [ "$_sur" -le 1 ] || _sur=2; return "$_sur"
+}
 status_login() {   # the login row of status
     if _s=$(login_na) && [ -n "$_s" ]; then _w=na
     elif [ "$LOGIN" != yes ]; then _w=console; _s="the console login on tty1 (spark-shell on login shows the login screen)"

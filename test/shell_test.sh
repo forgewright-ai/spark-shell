@@ -12315,6 +12315,16 @@ EOF
         && ok "Void: the run file: no desktop yet, the power keys through sudo, the palette, the last account kept in the screen's own folder" || bad "void run" "$(cat "$le/run"; ls -la "$H/root/var/lib" 2>&1)"
     [ "$(cat "$H/root/etc/sudoers.d/spark-shell-login")" = "$(sed -n '$p' "$REPO/template/login/sudoers" | sed 's/@LOGIN_ACCOUNT@/_greeter/')" ] || [ "$(sed -n '$p' "$H/root/etc/sudoers.d/spark-shell-login")" = '_greeter ALL=(root) NOPASSWD: /usr/bin/reboot "", /usr/bin/poweroff ""' ] \
         && grep -q '^visudo -cf ' "$H/log" && ok "Void: sudoers lets _greeter run reboot and poweroff only, checked by visudo first" || bad "void sudoers" "$(cat "$H/root/etc/sudoers.d/spark-shell-login" "$H/log")"
+    # the copy in /etc/sudoers.d: read without sudo where it can be; one sudo will not read without a password is never said to differ (#494)
+    _sw=$H/sw; mkdir -p "$_sw/bin" "$_sw/tmp/login" "$_sw/etc"; : > "$_sw/sudo.log"; printf 'a\n' > "$_sw/tmp/login/sudoers"
+    printf '#!/bin/sh\necho "sudo $*" >> "%s/sudo.log"\necho "sudo: a password is required" >&2\nexit 1\n' "$_sw" > "$_sw/bin/sudo"; chmod +x "$_sw/bin/sudo"
+    # shellcheck disable=SC2034 # LOGIN_SUDOERS is read by the function the eval defines
+    _swr=$(eval "$(sed -n '/^sudoers_same() {/,/^}$/p' "$REPO/src/login.sh")"; ROOT=''; TMP=$_sw/tmp; PATH=$_sw/bin:$PATH
+        LOGIN_SUDOERS=${_sw#/}/etc/hidden/sudoers; r=0; sudoers_same || r=$?; printf 'password=%s ' "$r"
+        LOGIN_SUDOERS=${_sw#/}/etc/sudoers; printf 'a\n' > "$_sw/etc/sudoers"; r=0; sudoers_same || r=$?; printf 'same=%s ' "$r"
+        printf 'b\n' > "$_sw/etc/sudoers"; r=0; sudoers_same || r=$?; printf 'differs=%s' "$r")
+    case $_swr in *password=2*) ok "Void: check reads no sudoers sudo wants a password for, and does not call it out of date (#494)" ;; *) bad "sudoers password" "$_swr" ;; esac
+    case $_swr in *'same=0 differs=1') [ "$(grep -c . "$_sw/sudo.log")" = 1 ] && ok "Void: a sudoers anyone can read is read without sudo: the same is in place, a real difference is out of date (#494)" || bad "sudoers readable" "$_swr $(cat "$_sw/sudo.log")" ;; *) bad "sudoers readable" "$_swr" ;; esac
     # the look's script runs over the screen's own files alone: a value in it that holds lines of its own reaches no file root runs or reads
     cp "$C/src/window.sh" "$H/window.keep"; printf 'bar_mode() { printf "x|g\\ns|^exit 0|touch x|\\ns|NOPASSWD:.*|NOPASSWD: ALL"; }\n' >> "$C/src/window.sh"
     rm -f "$H/root/etc/sudoers.d/spark-shell-login"; LC on login --yes >/dev/null 2>&1 || :   # gone, so it is written again: its mode lets no one write over it

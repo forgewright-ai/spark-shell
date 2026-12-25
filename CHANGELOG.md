@@ -4,6 +4,8 @@
 
 - `spark-shell check` no longer says the login screen is out of date
   after the first login with one screen, where sudo asks a password.
+- On Void, `spark-shell check` no longer says the login screen's
+  sudoers file is out of date when sudo asks a password to read it.
 
 ## v0.238.1
 
