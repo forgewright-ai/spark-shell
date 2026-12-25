@@ -5052,10 +5052,14 @@ fn a_new_note_no_app_opens_is_shown_in_home_s_view() {
     // notes answers a new note with the view (lib/launch.py: text whose type has no app): it shows here, as files'
     // answer does, and the dialog stays
     let (mut app, rx, tx) = app_with(&["notes", "files"]);
-    let tools = json!([{"name": "notes_new", "title": "notes new", "inputSchema": {"type": "object", "properties": {}}, "annotations": {"destructiveHint": false}}]);
+    let tools =
+        json!([{"name": "notes_new", "title": "notes new", "inputSchema": {"type": "object", "properties": {}}, "annotations": {"destructiveHint": false}}]);
     let rows = json!({"title": "notes", "rows": [{"id": "notes:new", "sign": "blank", "text": "new note", "tool": {"name": "notes_new", "arguments": {}}, "more": [], "columns": [], "children": null}], "short": []});
     let script = section_stub("notes", tools, rows, 0, |v, send| {
-        send(result(&v["id"], json!({"content": [{"type": "text", "text": "{}"}], "structuredContent": {"receipt": "2026-12-25 1200.md shown here", "view": "/srv/notes/2026-12-25 1200.md"}, "isError": false})));
+        send(result(
+            &v["id"],
+            json!({"content": [{"type": "text", "text": "{}"}], "structuredContent": {"receipt": "2026-12-25 1200.md shown here", "view": "/srv/notes/2026-12-25 1200.md"}, "isError": false}),
+        ));
     });
     app.servers.push(stub(0, "notes", script, tx.clone()));
     let files = json!({"title": "files", "rows": [], "short": []});
