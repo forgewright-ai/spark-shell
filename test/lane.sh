@@ -19,7 +19,8 @@
 #             suite on a dash row and a bash row, both as root in a container. The rest runs on main when
 #             it lands, before any tag.
 #   standard  a component, a template, a helper, a proof, the config's own module, anything this list does
-#             not name, and a fix too large for the fast lane. CI: every job.
+#             not name, and a fix too large for the fast lane. CI: every build, the suite and the desktop on
+#             Debian and Fedora; the other families run on the release branch and on main, before a tag.
 #   guarded   the supply chain (the workflows, the hooks, the signers, this gate and the tagging rule, the
 #             entry every verb passes through, the update path and what else reads a signature, what
 #             fetches a build, what a build is made by and takes from outside) and what acts as root (on and
@@ -31,7 +32,12 @@
 set -eu
 
 FAST_JOBS=' debian fedora '
-FULL_JOBS=' linux savers debian ubuntu arch void fedora opensuse desktop macos dialog-build dialog wallpaper wallpaper-deny winpad winpad-deny guard guard-deny ear ear-deny bar bar-deny touch vpn-native '
+FULL_JOBS=' linux savers debian ubuntu arch void fedora opensuse desktop desktop-more macos dialog-build dialog wallpaper wallpaper-deny winpad winpad-deny guard guard-deny ear ear-deny bar bar-deny touch vpn-native '
+# what a standard change leaves to the release branch and main: the suite on five systems, and the desktop on five
+# families more. Debian and Fedora stay whole, a dash row and a bash row, and linux, the plain user's row and the one that runs the
+# keepers', the glyphs' and the tree's checks (2026-12-25: a run took 32 minutes, ten at once)
+LEFT_JOBS=' ubuntu arch void opensuse macos desktop-more '
+BRANCH_JOBS=' '; for j in $FULL_JOBS; do case $LEFT_JOBS in *" $j "*) ;; *) BRANCH_JOBS="$BRANCH_JOBS$j " ;; esac; done
 FAST_LINES=400   # the most a fast fix changes outside test/ and the changelog
 
 base=''; at=HEAD; here=''; full=''; paths=''; taken_names=''; lines=''
@@ -271,7 +277,7 @@ if [ "$lane" = standard ]; then
             grew=1   # the jobs that use the component's build: a full job that needs one asked for
             while [ -n "$grew" ]; do
                 grew=''
-                for j in $FULL_JOBS; do
+                for j in $BRANCH_JOBS; do
                     for n in $(ci_job_needs "$j"); do case "$extra " in *" $n "*) add_job "$j" ;; esac; done
                 done
             done
@@ -285,5 +291,6 @@ case $lane in
     fast) case "$extra " in *" vpn-native "*) say fast "the VPN switch changed" "$FAST_JOBS${extra# } " ;; esac
         [ -z "$extra" ] || say fast "every path is the user's side of the shell, a test or the words, ${lines:-0} lines; and the jobs that alone run a test changed:$extra" "$FAST_JOBS${extra# } "
         say fast "every path is the user's side of the shell, a test or the words, ${lines:-0} lines" "$FAST_JOBS" ;;
+    standard) say standard "$why" "$BRANCH_JOBS" ;;   # not --full: main and a release branch ask for that by name
     *) say "$lane" "$why" "$FULL_JOBS" ;;
 esac

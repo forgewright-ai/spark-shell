@@ -769,13 +769,14 @@ check_login() {   # the login screen takes tty1 at boot
     if [ -n "$(login_na)" ] || [ "$LOGIN" != yes ]; then chk login ok "na (the console login, LOGIN=no)"
     elif ! greetd_here; then chk login fail "greetd is not installed" "spark-shell on login"
     else
-        login_render; _f=$(login_files_differ)
+        login_render; _f=$(login_files_differ); _lu=''
+        if [ -e "$TMP/login/sudoers.unread" ]; then _lg=$_f; _f=''; for _lw in $_lg; do [ "$_lw" = sudoers ] || _f="$_f $_lw"; done; _lu="; $(tl 'the sudoers file was not read')"; fi   # sudo asks a password to read it (#494)
         if [ -n "$_f" ]; then chk login fail "$(tl 'out of date:%s' "$_f")" "spark-shell on login"
         elif ! login_switched; then chk login fail "the login screen does not take tty1 at boot" "spark-shell on login"
         elif _lt=$(login_target) && [ -n "$_lt" ] && [ "$_lt" != graphical.target ]; then chk login fail "$(tl 'the login screen starts with graphical.target, and the default target is %s' "$_lt")" "spark-shell on login"
         elif [ "$DISTRO" = void ] && ! in_group _seatd "$LOGIN_ACCOUNT"; then chk login fail "$LOGIN_ACCOUNT is not in the _seatd group" "spark-shell on login"
         elif login_locale_lost; then chk login warn "the desktop starts without the language of the system: nothing in greetd's PAM stack reads /$LOGIN_LOCALE" "spark-shell on login"
-        else chk login ok "the login screen takes tty1 at boot, tty2 keeps the console login"; fi
+        else chk login ok "the login screen takes tty1 at boot, tty2 keeps the console login$_lu"; fi
     fi
 }
 check_dialog() {   # home runs only the build the release pins: said here, not at the key
