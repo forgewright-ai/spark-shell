@@ -3637,6 +3637,13 @@ rc=0; PATH=$H/esp:$H/lx:$PATH sh "$SH" quiet boot on --yes >/dev/null 2>&1 || rc
     && ok "quiet boot on (Arch UKI, vfat ESP): a failed chmod is no error, timeout 0 and mkinitcpio -P" || bad "uki vfat" "rc=$rc $(cat "$H/log")"
 PATH=$H/esp:$H/lx:$PATH sh "$SH" quiet boot off >/dev/null 2>&1
 [ ! -s "$H/root/boot/loader/loader.conf" ] && [ ! -e "$H/root/boot/loader/loader.conf.spark-shell-orig" ] && ok "quiet boot off (Arch UKI, vfat ESP): no timeout line of spark-shell's left" || bad "uki vfat off" "$(cat "$H/root/boot/loader/loader.conf")"
+# refused in one sentence: an Arch without a UKI, WSL, macOS
+rm -f "$H/root/etc/mkinitcpio.d/linux.preset"
+rc=0; out=$(L quiet boot on 2>&1) || rc=$?
+[ "$rc" = 1 ] && [ "$out" = "spark-shell quiet: This Arch has no unified kernel image, so its kernel line is the boot loader's and stays as it is." ] && grep -qx 'QUIET_BOOT=no' "$HOME/.config/spark-shell/config" \
+    && ok "quiet boot on (Arch, no UKI): one sentence, the config untouched" || bad "arch no uki" "rc=$rc $out"
+rc=0; out=$(WSL_DISTRO_NAME=Debian L quiet boot on 2>&1) || rc=$?
+[ "$rc" = 1 ] && [ "$out" = "spark-shell quiet: WSL has no boot of its own: Windows boots it." ] && ok "quiet boot on (WSL): one sentence" || bad "wsl boot" "rc=$rc $out"
 # --- the boot screen: quiet boot's new form (Debian), with stand-ins for every root tool
 screen_fixture() {   # screen_fixture [LANG] -- a Debian with systemd and GRUB, plymouth's tools, a plymouthd.conf of its own
     fresh; console_stubs Linux
@@ -3803,13 +3810,6 @@ for _gq in twice check; do
         && ok "boot screen: grub.cfg with our part $_gq: nothing hidden, everything put back, the row says so" || bad "boot screen grub.cfg $_gq" "$out $(printf '%s\n' "$_b0" | diff - "$(root_sums)")"
     rm -f "$H/fail-check" "$H/twice"
 done
-# refused in one sentence: an Arch without a UKI, WSL, macOS
-rm -f "$H/root/etc/mkinitcpio.d/linux.preset"
-rc=0; out=$(L quiet boot on 2>&1) || rc=$?
-[ "$rc" = 1 ] && [ "$out" = "spark-shell quiet: This Arch has no unified kernel image, so its kernel line is the boot loader's and stays as it is." ] && grep -qx 'QUIET_BOOT=no' "$HOME/.config/spark-shell/config" \
-    && ok "quiet boot on (Arch, no UKI): one sentence, the config untouched" || bad "arch no uki" "rc=$rc $out"
-rc=0; out=$(WSL_DISTRO_NAME=Debian L quiet boot on 2>&1) || rc=$?
-[ "$rc" = 1 ] && [ "$out" = "spark-shell quiet: WSL has no boot of its own: Windows boots it." ] && ok "quiet boot on (WSL): one sentence" || bad "wsl boot" "rc=$rc $out"
 # Fedora and openSUSE boot through GRUB 2 with grub2-mkconfig, which spark-shell does not run: one sentence, nothing run, status says na
 # (the system's tools alone on PATH: an Ubuntu runner has update-grub under /usr/sbin)
 fresh
@@ -6942,9 +6942,9 @@ rc=0; out=$(printf 'n\n' | A quiet boot on 2>&1) || rc=$?
 [ "$rc" = 1 ] && [ "$out" = "spark-shell quiet boot on changes how this machine starts:
 the boot menu is hidden, and the kernel and init are silent.
 a plain boot screen shows a loading line until the login screen
-It installs plymouth, plymouth-label, plymouth-themes,
+it installs plymouth, plymouth-label, plymouth-themes,
 adds a GRUB settings file, a GRUB script and a plymouth theme,
-and runs update-initramfs -u and update-grub (sudo).
+and runs update-initramfs -u and update-grub (sudo)
 spark-shell quiet boot off puts it back.
 
 Continue? [y/N] spark-shell: nothing was changed." ] && [ ! -e "$H/root/etc/default/grub.d" ] && ! grep -q 'QUIET_BOOT=yes' "$HOME/.config/spark-shell/config" \
