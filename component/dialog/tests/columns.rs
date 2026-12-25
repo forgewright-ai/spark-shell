@@ -290,8 +290,8 @@ fn a_rows_icon_ends_left_of_its_name_in_every_pane() {
     use spark_dialog::draw::Step;
     let mut screens = vec![(600.0, 834.0), (1200.0, 1920.0)];
     for (pw, ph) in [(1920.0, 1080.0), (1920.0, 1200.0), (2560.0, 1600.0)] {
-        for scale in [1.0, 1.25, 1.5, 1.75, 2.0] {
-            screens.push(((pw / scale as f64).round(), (ph / scale as f64).round()));
+        for scale in [1.0_f64, 1.25, 1.5, 1.75, 2.0] {
+            screens.push(((pw / scale).round(), (ph / scale).round()));
         }
     }
     let draw = |a: &mut App, m: &scene::Metrics, w: f64, h: f64| {
