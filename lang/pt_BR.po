@@ -11095,6 +11095,9 @@ msgstr "o terminal"
 msgid "the console"
 msgstr "o console"
 
+msgid "seatd for the desktop"
+msgstr "o seatd para a área de trabalho"
+
 msgid "the desktop's programs"
 msgstr "os programas da área de trabalho"
 
@@ -13177,3 +13180,6 @@ msgstr "o espaçamento do início é spark-shell home spacing none, groups ou ro
 
 msgid "four layouts at most -- remove one first"
 msgstr "quatro layouts no máximo -- remova um primeiro"
+
+msgid "boot: not updated -- spark-shell quiet boot %s"
+msgstr "boot: não atualizado -- spark-shell quiet boot %s"
