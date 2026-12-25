@@ -14828,7 +14828,7 @@ fi
 # Windows line end too, and on writes the file once. With the terminal part off no on runs: every command still reads
 # the config, and the next update writes it and says so before it says it is at the newest release. The old tree is
 # git archive of a tag of this clone: SPARK_SHELL_TEST_OLD_TAG names it, v0.236.1 when unset (v0.236.2 once it ships:
-# SPARK_SHELL_TEST_OLD_TAG=v0.236.2 sh test/shell_test.sh --parallel 24a). A clone with no tags (CI's checkout and the
+# SPARK_SHELL_TEST_OLD_TAG=v0.236.2 sh test/shell_test.sh --parallel art). A clone with no tags (CI's checkout and the
 # box's are one commit deep) runs a stand-in of that update: v0.236.1's exports, then this tree's on, as it execs it
 _ot=${SPARK_SHELL_TEST_OLD_TAG:-v0.236.1}; _bwreal=''
 git -C "$REPO" rev-parse -q --verify "refs/tags/$_ot^{commit}" >/dev/null 2>&1 && _bwreal=1
