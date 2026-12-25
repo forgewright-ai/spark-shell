@@ -162,6 +162,7 @@ cmd_on() {   # cmd_on [desktop|login|terminal]
     noun_ok on "$@"
     _ont=''; [ "${1:-}" != terminal ] || { _ont=1; shift; }   # the terminal, and only the parts the config already holds
     _onu=${SPARK_SHELL_UPDATING:-}; unset SPARK_SHELL_UPDATING   # update's on: nothing it starts inherits it
+    [ -z "$_ont" ] || [ "$YES" = 0 ] || boot_hold   # on terminal --yes is how update runs on, also from a release before the mark: it never writes or rebuilds the boot
     [ "${1:-}" != desktop ] || [ -z "$(desktop_na)" ] || refuse "$(desktop_na)"
     [ "${1:-}" != login ] || [ -z "$(login_na)" ] || refuse_in login "$(login_na)"
     config_load

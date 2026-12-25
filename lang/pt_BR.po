@@ -13174,3 +13174,6 @@ msgstr "o espaçamento do início é spark-shell home spacing none, groups ou ro
 
 msgid "four layouts at most -- remove one first"
 msgstr "quatro layouts no máximo -- remova um primeiro"
+
+msgid "boot: not updated -- spark-shell quiet boot %s"
+msgstr "boot: não atualizado -- spark-shell quiet boot %s"
