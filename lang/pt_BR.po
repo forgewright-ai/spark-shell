@@ -7979,6 +7979,15 @@ msgstr "a nova janela %s"
 msgid "the window is %s"
 msgstr "a janela está %s"
 
+msgid "minimized: a click or Super+minus restores it"
+msgstr "minimizada: um clique ou Super+minus a restaura"
+
+msgid "minimized and selected: Enter restores it, Esc leaves"
+msgstr "minimizada e selecionada: Enter a restaura, Esc sai"
+
+msgid "minimized with the windows beside it: a click or Super+minus restores them"
+msgstr "minimizada com as janelas ao lado: um clique ou Super+minus as restaura"
+
 msgid "the window is back, %s"
 msgstr "a janela voltou, %s"
 

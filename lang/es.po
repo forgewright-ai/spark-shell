@@ -7993,6 +7993,15 @@ msgstr "la ventana nueva %s"
 msgid "the window is %s"
 msgstr "la ventana está %s"
 
+msgid "minimized: a click or Super+minus restores it"
+msgstr "minimizada: un clic o Super+minus la restaura"
+
+msgid "minimized and selected: Enter restores it, Esc leaves"
+msgstr "minimizada y seleccionada: Enter la restaura, Esc sale"
+
+msgid "minimized with the windows beside it: a click or Super+minus restores them"
+msgstr "minimizada con las ventanas a su lado: un clic o Super+minus las restaura"
+
 msgid "the window is back, %s"
 msgstr "la ventana ha vuelto, %s"
 

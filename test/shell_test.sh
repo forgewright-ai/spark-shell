@@ -4960,7 +4960,7 @@ _wx="$_wt 1888 px height 1022 px, move absolute position 1216 42, mark --add _sp
 [ "$_wa" = "$_wx" ] && [ "$_wb" = "$_wx" ] && [ "$_wc" = "$_wx" ] \
     && ok "desktop window toggle: the fill on a tile, by its key or by its ID, and max leave the other tile tiled (v0.176)" || bad "window fill tile" "$_wa | $_wb | $_wc"
 win_edge 'left center'; win_tiles; win_run left
-[ "$(cat "$HOME/win.log")" = '-- [con_id=7] mark --add _spark-shell.min.tiled.7, move scratchpad' ] && [ "$out" = 'the window is on the pad, picked there: Enter brings it back, Esc leaves' ] \
+[ "$(cat "$HOME/win.log")" = '-- [con_id=7] mark --add _spark-shell.min.tiled.7, move scratchpad' ] && [ "$out" = 'the window is minimized and selected: Enter restores it, Esc leaves' ] \
     && ok "desktop window: the pad at the left edge: Left on the left tile minimizes it, marked tiled, its entry picked (v0.175)" || bad "window tile to pad" "$out $(cat "$HOME/win.log" 2>&1)"
 # the keys' short path reads the config as the rest of spark-shell does: a config from v0.142 names the pad's place
 # PAD_PLACE, and a place no pad takes is refused, nothing sent
@@ -4984,7 +4984,7 @@ win_at 2161 554 943 510; win_run up
 [ "$rc" = 0 ] && [ "$(cat "$HOME/win.log")" = "$_wq 944 px height 1022 px, move absolute position 2160 42, mark --add _spark-shell.place.RF.7, mark --add _spark-shell.area.1216.42.1888.1022.7" ] && [ "$out" = 'the window is on the right half' ] \
     && ok "desktop window: Super+Ctrl+Up on a bottom quarter, a pixel off, goes back to its half" || bad "window quarter up" "rc=$rc $out $(cat "$HOME/win.log" 2>&1)"
 win_at 1216 42 1886 504; win_run up
-[ "$(cat "$HOME/win.log")" = '-- [con_id=7] mark --add _spark-shell.min.FT.7, move scratchpad' ] && [ "$out" = 'the window is on the pad, picked there: Enter brings it back, Esc leaves' ] \
+[ "$(cat "$HOME/win.log")" = '-- [con_id=7] mark --add _spark-shell.min.FT.7, move scratchpad' ] && [ "$out" = 'the window is minimized and selected: Enter restores it, Esc leaves' ] \
     && ok "desktop window: the pad at the top: a terminal a few cells short of the top half is on it, and Up sends it to the pad with its place (v0.175)" || bad "window cells up" "$out $(cat "$HOME/win.log" 2>&1)"
 win_at 1216 42 1888 440; win_run up
 [ "$(cat "$HOME/win.log")" = "$_wq 1888 px height 511 px, move absolute position 1216 42, mark --add _spark-shell.place.FT.7, mark --add _spark-shell.area.1216.42.1888.1022.7" ] && ok "desktop window: a window much shorter than the top half is free: Up gives the top half (v0.175)" || bad "window short up" "$(cat "$HOME/win.log" 2>&1)"
@@ -5053,7 +5053,7 @@ win_padrun() { rm -f "$HOME/win.log" "$HOME/win.trees"; rc=0; out=$(XDG_RUNTIME_
 printf 'hidden 0\ncount 1\nedge HDMI-A-1 left\nkeys -\n' > "$_fps"
 win_at 1216 42 944 1022; win_padrun left
 _wpl=$(sed -n 1p "$HOME/win.log"); _wpk=$(grep -c '^-t send_tick spark-winpad\.keys\.7\.[0-9x]*$' "$HOME/win.log")
-[ "$rc" = 0 ] && [ "$_wpl" = '-- [con_id=7] mark --add _spark-shell.min.LF.7, move scratchpad' ] && [ "$_wpk" = 1 ] && [ "$out" = 'the window is on the pad, picked there: Enter brings it back, Esc leaves' ] \
+[ "$rc" = 0 ] && [ "$_wpl" = '-- [con_id=7] mark --add _spark-shell.min.LF.7, move scratchpad' ] && [ "$_wpk" = 1 ] && [ "$out" = 'the window is minimized and selected: Enter restores it, Esc leaves' ] \
     && ok "desktop window: the edge is the running pad's on that screen (the left, over the config's top): Left on the left half sends it to the pad, and the pad is told to give its entry the keyboard (v0.175)" || bad "pad edge from state" "rc=$rc $out | $(cat "$HOME/win.log" 2>&1)"
 # the pad has the keyboard, window 9's entry picked, at the top of HDMI-A-1: the arrows are the pad's
 printf '{"type":"root","nodes":[{"type":"output","name":"__i3","nodes":[{"type":"workspace","name":"__i3_scratch","nodes":[],"floating_nodes":[{"type":"floating_con","id":9,"marks":["_spark-shell.min.RB.9"],"nodes":[]}]}]},{"type":"output","name":"HDMI-A-1","current_workspace":"1","nodes":[{"type":"workspace","name":"1","rect":{"x":1216,"y":42,"width":1888,"height":1022},"nodes":[],"floating_nodes":[]}]}]}\n' > "$HOME/win-tree.json"
@@ -5100,7 +5100,7 @@ kill "$_fpid" 2>/dev/null || :; wait "$_fpid" 2>/dev/null || :; rm -f "$HOME/win
 # tiles it again
 win_atm() { printf '{"type":"root","nodes":[{"type":"output","name":"HDMI-A-1","nodes":[{"type":"workspace","id":3,"num":1,"rect":{"x":1216,"y":42,"width":1888,"height":1022},"nodes":[],"floating_nodes":[{"type":"floating_con","id":7,"focused":true,"fullscreen_mode":0,"marks":[%s],"rect":{"x":%s,"y":%s,"width":%s,"height":%s},"nodes":[]}]}]}]}\n' "$5" "$1" "$2" "$3" "$4" > "$HOME/win-tree.json"; }
 win_edge 'bottom center'; win_atm 1216 553 1888 511 '"_spark-shell.tiled.7"'; win_run down
-[ "$rc" = 0 ] && [ "$(cat "$HOME/win.log")" = '-- [con_id=7] unmark _spark-shell.tiled.7, mark --add _spark-shell.min.FB.7, move scratchpad' ] && [ "$out" = 'the window is on the pad, picked there: Enter brings it back, Esc leaves' ] \
+[ "$rc" = 0 ] && [ "$(cat "$HOME/win.log")" = '-- [con_id=7] unmark _spark-shell.tiled.7, mark --add _spark-shell.min.FB.7, move scratchpad' ] && [ "$out" = 'the window is minimized and selected: Enter restores it, Esc leaves' ] \
     && ok "desktop window: a window the keys took from the tiling goes to a pad at an edge with its place, the tiling's mark gone, and comes back there (v0.175)" || bad "window tiled min" "rc=$rc $out $(cat "$HOME/win.log" 2>&1)"
 win_edge 'top center'
 win_atm 2160 42 944 1022 '"_spark-shell.tiled.7"'; win_run down
@@ -5135,10 +5135,10 @@ nest_tree() { printf '{"type":"root","nodes":[{"type":"output","name":"__i3","no
 nest_win() { printf '{"type":"con","id":%s,"app_id":"%s","name":"%s","focused":%s,"fullscreen_mode":0,"marks":[%s],"rect":{"x":1216,"y":70,"width":944,"height":994},"nodes":[]}' "$1" "$2" "$3" "$4" "$5"; }   # nest_win ID APP TITLE FOCUSED MARKS
 nest_tree '' false "{\"type\":\"floating_con\",\"id\":8,\"marks\":[],\"layout\":\"tabbed\",\"nodes\":[$(nest_win 7 foot one true ''),$(nest_win 9 zed two false ''),{\"type\":\"con\",\"id\":11,\"marks\":[],\"nodes\":[$(nest_win 12 mpv three false '')]}]}"; win_run min
 [ "$rc" = 0 ] && [ "$(cat "$HOME/win.log")" = '-- [con_id=9] mark --add _spark-shell.min.float.9; [con_id=12] mark --add _spark-shell.min.float.12; [con_id=7] mark --add _spark-shell.min.float.7, move scratchpad' ] \
-    && [ "$out" = 'the window is on the pad with the windows beside it: a click or Super+minus brings them back' ] \
+    && [ "$out" = 'the window is minimized with the windows beside it: a click or Super+minus restores them' ] \
     && ok "desktop window min: a window in a floating container goes with it, every window in it marked (v0.149.1)" || bad "window min in a container" "rc=$rc $out $(cat "$HOME/win.log" 2>&1)"
 nest_tree '' false "{\"type\":\"floating_con\",\"id\":8,\"marks\":[],\"layout\":\"splith\",\"nodes\":[$(nest_win 7 foot one true ''),{\"type\":\"con\",\"id\":11,\"marks\":[],\"nodes\":[]}]}"; win_run min
-[ "$rc" = 0 ] && [ "$(cat "$HOME/win.log")" = '-- [con_id=7] mark --add _spark-shell.min.tiled.7, move scratchpad' ] && [ "$out" = 'the window is on the pad, picked there: Enter brings it back, Esc leaves' ] \
+[ "$rc" = 0 ] && [ "$(cat "$HOME/win.log")" = '-- [con_id=7] mark --add _spark-shell.min.tiled.7, move scratchpad' ] && [ "$out" = 'the window is minimized and selected: Enter restores it, Esc leaves' ] \
     && ok "desktop window min: a window alone in a floating container is one window on the pad (v0.149.1)" || bad "window min alone in a container" "rc=$rc $out $(cat "$HOME/win.log" 2>&1)"
 _ngs="{\"type\":\"floating_con\",\"id\":5,\"app_id\":\"foot\",\"name\":\"~\",\"marks\":[\"_spark-shell.min.FB.5\"],\"nodes\":[]},{\"type\":\"floating_con\",\"id\":8,\"marks\":[],\"nodes\":[$(nest_win 7 foot one false '"_spark-shell.min.tiled.7"')]}"
 nest_tree "$_ngs" true ''; win_run restore 7

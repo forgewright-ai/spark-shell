@@ -513,15 +513,15 @@ layout_window_do() {   # layout_window_do KIND -- the window _dwid names, else t
             elif [ "$_dn" = min ]; then
                 _dk=$_dp; [ "$_dk" != free ] || { _dk=float; [ "$3" = floating_con ] || _dk=tiled; }   # the place it leaves, else floating or tiled
                 [ "$_dt" = 0 ] || [ "$_dedge" != none ] || _dk=tiled   # floated from the tiling by a key: it tiles again when it comes back from a pad set free
-                _ds="on the pad: a click or Super+minus brings it back"; _dpad=1
-                [ -n "$_dwid" ] || { _dkeys=1; _ds="on the pad, picked there: Enter brings it back, Esc leaves"; }   # a key: the keyboard goes to its entry
+                _ds=$(tl 'minimized: a click or Super+minus restores it'); _dpad=1
+                [ -n "$_dwid" ] || { _dkeys=1; _ds=$(tl 'minimized and selected: Enter restores it, Esc leaves'); }   # a key: the keyboard goes to its entry
                 # a window inside a floating container (a split or tabs key on a placed window): the compositor sends the
                 # container whole, so each window in it is marked, and the group comes back floating as it left
                 _dgrp=$(layout_window_group "$2")
                 if [ -n "$_dgrp" ]; then
                     _dk=float
                     for _dg in $_dgrp; do _dpre="${_dpre}[con_id=$_dg] mark --add _spark-shell.min.float.$_dg; "; done
-                    _ds="on the pad with the windows beside it: a click or Super+minus brings them back"
+                    _ds=$(tl 'minimized with the windows beside it: a click or Super+minus restores them')
                 fi
                 _dc="${_dfs}${_du}${_dun}mark --add _spark-shell.min.$_dk.$2, move scratchpad"
             else
