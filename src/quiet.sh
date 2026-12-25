@@ -334,6 +334,9 @@ screen_family() {   # screen_family SHAPE -> the family the boot screen is built
 screen_image() {   # screen_image FAMILY -> the family's own rebuild of the early boot image
     case $1 in debian) echo 'update-initramfs -u' ;; esac
 }
+screen_readback() {   # screen_readback FAMILY -> the family's own tool that says the theme plymouth starts with
+    case $1 in debian) echo plymouth-set-default-theme ;; esac
+}
 screen_extras() {   # screen_extras FAMILY -> the family's own files the boot screen needs, a path a line
     case $1 in debian) echo etc/initramfs-tools/conf.d/zz-spark-shell-quiet ;; esac   # plymouth's framebuffer in the image
     [ "$(init_shape)" != systemd ] || echo etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-quiet.conf   # the loading line stays until the login screen draws
@@ -489,8 +492,9 @@ screen_put() {   # screen_put LANG WORDS FAMILY -- the theme, the GRUB lines, th
     { root_read "$_pc" || :; } > "$TMP/ply"
     ply_theme "$TMP/ply" "$SCREEN_NAME" > "$TMP/ply.new"; root_put "$TMP/ply.new" "$_pc"
     mkdir_private "$STATE_DIR"; cksum < "$TMP/ply.new" > "$SCREEN_LEFT"
-    if command -v plymouth-set-default-theme >/dev/null 2>&1; then   # read back by the distro's own tool
-        _rb=$(root_do plymouth-set-default-theme 2>/dev/null) || _rb=''
+    _rt=$(screen_readback "$3")   # read back by the family's own tool, before any rebuild
+    if [ -n "$_rt" ]; then
+        _rb=''; ! command -v "$_rt" >/dev/null 2>&1 || _rb=$(root_do "$_rt" 2>/dev/null) || _rb=''
         if [ "$_rb" != "$SCREEN_NAME" ]; then
             screen_back
             row todo quiet "$(tl 'boot screen: plymouth reads theme %s, all put back' "${_rb:-nothing}")"; acting=0; return 1
@@ -516,6 +520,7 @@ screen_back() {   # every file of the boot screen out, plymouthd.conf back: the 
 }
 screen_apply() {   # screen_apply SHAPE -- quiet boot's new form, whole; false when it is left alone (a row says why) and the plain form goes on
     _sw=$(screen_alone "$1"); [ -z "$_sw" ] || { row skip quiet "$_sw"; return 1; }
+    [ -n "$PM" ] || pm_detect
     _sfam=$(screen_family "$1"); _slang=$(screen_lang); _swords=$(screen_words)
     [ "$_swords" != unknown ] || { row skip quiet "$(tl 'boot screen: left alone, /etc/crypttab could not be read')"; return 1; }
     _shave=$(screen_whole "$1") || _shave=''
