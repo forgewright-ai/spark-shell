@@ -280,3 +280,57 @@ fn the_next_level_keeps_one_value_stop_as_its_page_does() {
     let (value, option) = stops(&s, third);
     assert_eq!(value, option, "the next level's one stop");
 }
+
+/// The owner's photo of v0.236.1: on his notebook at full screen, settings lit in home's list, each row's icon in the
+/// middle pane stood on the first letter of its name. In every pane of full screen a row's icon ends left of its name:
+/// home with each place lit, settings with each setting lit, a page of settings; on his three screens at each scale,
+/// and at the text's sizes, the window and the turned screen beside them.
+#[test]
+fn a_rows_icon_ends_left_of_its_name_in_every_pane() {
+    use spark_dialog::draw::Step;
+    let mut screens = vec![(600.0, 834.0), (1200.0, 1920.0)];
+    for (pw, ph) in [(1920.0, 1080.0), (1920.0, 1200.0), (2560.0, 1600.0)] {
+        for scale in [1.0, 1.25, 1.5, 1.75, 2.0] {
+            screens.push(((pw / scale as f64).round(), (ph / scale as f64).round()));
+        }
+    }
+    let draw = |a: &mut App, m: &scene::Metrics, w: f64, h: f64| {
+        (a.pane_fits, a.wide, a.wide3) = (scene::splits(m, w), scene::wide(m, w), scene::wide3(m, w));
+        a.size = scene::size(a, m, w, h);
+        scene::build(a, &nord(), m, w, h, &[])
+    };
+    let mut found = std::collections::BTreeMap::new();
+    for points in [10.0, 12.0, 13.0, 16.0, 18.0] {
+        let m = at_points(points);
+        for &(w, h) in &screens {
+            let mut a = bar_page();
+            let bar = a.view.clone();
+            let mut views = vec![(View::Home, vec![]), (View::Dest(SETTINGS_DEST), vec![View::Home])];
+            views.push((bar, vec![View::Home, View::Dest(SETTINGS_DEST)]));
+            for (view, came_from) in views {
+                (a.view, a.came_from) = (view.clone(), came_from);
+                for sel in 0..a.picks().len() {
+                    (a.in_list, a.sel) = (true, sel);
+                    let s = draw(&mut a, &m, w, h);
+                    for st in &s.steps {
+                        let Step::Sign { x, y, side, .. } = st else { continue };
+                        for t in &s.steps {
+                            let Step::Text { x: tx, y: ty, text, .. } = t else { continue };
+                            let beside = *ty < y + side && ty + m.ch > *y;
+                            if beside && *tx >= *x && *tx < x + side {
+                                let name = match &view {
+                                    View::Section(_) => "a page of settings".to_string(),
+                                    v => format!("{v:?}"),
+                                };
+                                found
+                                    .entry(format!("{name} {w}x{h} at {points} points"))
+                                    .or_insert_with(|| format!("{text:?} at {tx}, its icon {x} to {}", x + side));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(found.is_empty(), "names under their icons: {found:#?}");
+}

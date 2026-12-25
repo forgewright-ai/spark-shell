@@ -40,12 +40,15 @@ const PICTURE_NAME: f64 = 47.0;
 
 impl Pen<'_> {
     /// A row's icon in the margin (lines 063, 065): a drawing under the menu sign, the name where every name starts;
-    /// a picture from the margin line, the name at the picture's edge. How far past `x` the name starts.
+    /// a picture from the margin line, the name at the picture's edge. How far past `x` the name starts. A list whose
+    /// names start nearer its margin line than a list's pad (a page beside home's list) keeps the drawing that far
+    /// left of its names, in the margin before the line (the owner's photo of v0.236.1: icons over the names).
     fn margin_icon(&mut self, icon: &Icon, c: &Placed, side: f64) -> f64 {
         let m = *self.m;
         match icon {
             Icon::Drawn(_) => {
-                self.row_icon(icon, c.area.left, c.mid, 0.0, 0.0, c.on);
+                let at = c.area.left.min(c.x - m.px(Shape::LIST.pad)).max(c.area.from);
+                self.row_icon(icon, at, c.mid, 0.0, 0.0, c.on);
                 0.0
             }
             _ => {
