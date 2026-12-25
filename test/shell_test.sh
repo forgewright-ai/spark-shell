@@ -12327,7 +12327,7 @@ EOF
         PATH=$_sw/ok:$PATH; LOGIN_SUDOERS=${_sw#/}/etc/hidden/sudoers; r=0; sudoers_same || r=$?; printf 'missing=%s' "$r")
     case $_swr in *password=2*) ok "Void: check reads no sudoers sudo wants a password for, and does not call it out of date (#494)" ;; *) bad "sudoers password" "$_swr" ;; esac
     case $_swr in *'missing=1') ok "Void: a sudoers file root finds missing, where sudo asks nothing, is one to write (#494)" ;; *) bad "sudoers missing" "$_swr" ;; esac
-    case $_swr in *'same=0 differs=1 '*) [ "$(grep -c . "$_sw/sudo.log")" = 1 ] && ok "Void: a sudoers anyone can read is read without sudo: the same is in place, a real difference is out of date (#494)" || bad "sudoers readable" "$_swr $(cat "$_sw/sudo.log")" ;; *) bad "sudoers readable" "$_swr" ;; esac
+    case $_swr in *'same=0 differs=1 '*) ! grep -q 'etc/sudoers$' "$_sw/sudo.log" && ok "Void: a sudoers anyone can read is read without sudo: the same is in place, a real difference is out of date (#494)" || bad "sudoers readable" "$_swr $(cat "$_sw/sudo.log")" ;; *) bad "sudoers readable" "$_swr" ;; esac
     # the look's script runs over the screen's own files alone: a value in it that holds lines of its own reaches no file root runs or reads
     cp "$C/src/window.sh" "$H/window.keep"; printf 'bar_mode() { printf "x|g\\ns|^exit 0|touch x|\\ns|NOPASSWD:.*|NOPASSWD: ALL"; }\n' >> "$C/src/window.sh"
     rm -f "$H/root/etc/sudoers.d/spark-shell-login"; LC on login --yes >/dev/null 2>&1 || :   # gone, so it is written again: its mode lets no one write over it
@@ -12360,9 +12360,9 @@ EOF
     out=$(LC check 2>&1 || :); printf '%s\n' "$out" | grep -q '^ok     login        the login screen takes tty1 at boot, tty2 keeps the console login$' && ok "Void: check says the login screen is set up" || bad "void check" "$(printf '%s\n' "$out" | grep login)"
     # sudo asks a password to read the sudoers file (sudoers_same at 2): check says it was not read, on login writes it, missing or old (#494)
     cp "$C/src/login.sh" "$H/login.keep"; printf 'sudoers_same() { return 2; }\n' >> "$C/src/login.sh"
-    out=$(LC check 2>&1 || :); _swl=$(printf '%s\n' "$out" | grep '^[a-zA-Z]* *login ')
-    rm -f "$H/root/etc/sudoers.d/spark-shell-login"; LC on login --yes >/dev/null 2>&1 || :; _sw1=$(tail -1 "$H/root/etc/sudoers.d/spark-shell-login" 2>&1)
-    rm -f "$H/root/etc/sudoers.d/spark-shell-login"; echo '# old' > "$H/root/etc/sudoers.d/spark-shell-login"; LC on login --yes >/dev/null 2>&1 || :; _sw2=$(tail -1 "$H/root/etc/sudoers.d/spark-shell-login" 2>&1)
+    out=$(LC check 2>&1 || :); _swl=$(printf '%s\n' "$out" | grep '^[a-zA-Z]* *login ' || :)
+    rm -f "$H/root/etc/sudoers.d/spark-shell-login"; LC on login --yes >/dev/null 2>&1 || :; _sw1=$(tail -1 "$H/root/etc/sudoers.d/spark-shell-login" 2>&1 || :)
+    rm -f "$H/root/etc/sudoers.d/spark-shell-login"; echo '# old' > "$H/root/etc/sudoers.d/spark-shell-login"; LC on login --yes >/dev/null 2>&1 || :; _sw2=$(tail -1 "$H/root/etc/sudoers.d/spark-shell-login" 2>&1 || :)
     cp "$H/login.keep" "$C/src/login.sh"
     [ "$_swl" = 'ok     login        the login screen takes tty1 at boot, tty2 keeps the console login; the sudoers file was not read' ] \
         && ok "Void: check says the sudoers file was not read where sudo asks a password, and fails nothing (#494)" || bad "sudoers not read" "$_swl"
