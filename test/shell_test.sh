@@ -9628,10 +9628,10 @@ if [ "$(uname -s)" != Darwin ]; then
         "$(rq 20 resources/read "$(jq -cn --arg u "spark-shell://system/page/$(b64u system:check)" '{uri: $u}')")")   # a subshell: sh keeps a variable set before a function after it
     rows() { ans "$1" | jq -c '.result.contents[0].text | fromjson'; }
     said() { ans "$1" | jq -r '.result.content[0].text'; }
-    [ "$(rows 1 | jq -c '[.rows[] | [.id, .text, .children]]')" = '[["system:check","check","spark-shell://system/rows/check"],["system:updates","updates","spark-shell://system/rows/updates"],["system:space","space","spark-shell://system/rows/space"],["system:running","running","spark-shell://system/rows/running"],["system:software","software","spark-shell://system/rows/software"],["system:about","about","spark-shell://system/rows/details"]]' ] \
-        && [ "$(rows 1 | jq -r '.rows[0].columns[0], .rows[3].columns[0], .rows[0].line')" = "$(printf '3 problems\n9 processes\ncheck %s test the setup and fix problems' "$SEP")" ] \
+    [ "$(rows 1 | jq -c '[.rows[] | [.id, .text, .children]]')" = '[["system:check","check","spark-shell://system/rows/check"],["system:updates","updates","spark-shell://system/rows/updates"],["system:running","processes","spark-shell://system/rows/running"],["system:software","software","spark-shell://system/rows/software"],["system:about","about","spark-shell://system/rows/details"]]' ] \
+        && [ "$(rows 1 | jq -r '.rows[0].columns[0], .rows[2].columns[0], .rows[0].line')" = "$(printf '3 problems\n9 processes\nnull')" ] \
         && rows 1 | jq -e 'all(.rows[]; (.columns[0] | length) > 0)' >/dev/null \
-        && ok "provide system: what needs you first (check, updates, space), then running, software and about, each its state and its page as children; about holds the details of the machine (v0.169)" || bad "system rows" "$(rows 1)"
+        && ok "provide system: what needs you first (check, updates), then processes, software and about, each its state and its page as children, no line under a row; disk usage is storage's system disk (group four)" || bad "system rows" "$(rows 1)"
     rows 1 | jq -e --arg p "spark-shell://system/page/$(b64u system:check)" '.rows[0].page == $p and all(.rows[]; .page | startswith("spark-shell://system/page/"))' >/dev/null \
         && ans 20 | jq -r '.result.contents[0].text' | jq -e '.title == "check" and .lines[1] == "3 problems" and (.lines[3] | test("^checked +'"$(date -d "@$(sed -n 1p "$_ts/check.last")" +%H:%M)"'$"))
             and (.lines[4] | test("^problems +3$")) and (.lines[5] | test("^passed +1$")) and (. as $p | $p.bold | index($p.lines | index("problems"))) != null
@@ -9703,8 +9703,8 @@ for _vr in 'ACPI Non-volatile Storage:0' 'ACPI Non-volatile Storage:16' 'ACPI Ta
 done; _v6=$(vsay)
 # a card of its own beside a large reserved region for another reason (40 GB): not the card's size, so no share (red on #241)
 vfix 48 24 40; _v5=$(vsay); rm -rf "${_vd:?}"
-[ "$_v1" = 'Linux, 128 GB memory, 32 GB of it set aside for the GPU' ] && [ "$_v2" = 'Linux, about 126 GB memory, 32 GB of it set aside for the GPU' ] \
-    && [ "$_v3" = 'Linux, 94 GB memory' ] && [ "$_v4" = 'Linux, 94 GB memory' ] && [ "$_v5" = 'Linux, 94 GB memory' ] && [ "$_v6" = 'Linux, 128 GB memory, 32 GB of it set aside for the GPU' ] \
+[ "$_v1" = 'Linux, 128 gb memory, 32 gb of it set aside for the gpu' ] && [ "$_v2" = 'Linux, about 126 gb memory, 32 gb of it set aside for the gpu' ] \
+    && [ "$_v3" = 'Linux, 94 gb memory' ] && [ "$_v4" = 'Linux, 94 gb memory' ] && [ "$_v5" = 'Linux, 94 gb memory' ] && [ "$_v6" = 'Linux, 128 gb memory, 32 gb of it set aside for the gpu' ] \
     && ok "system details: an integrated GPU's share is said after the machine's total (the kernel's blocks and the share: 128 where MemTotal read 94), about where the blocks cannot be read; a card with memory of its own, or none, as it was" || bad "system details memory" "$_v1 | $_v2 | $_v3 | $_v4 | $_v5 | $_v6"
     _mgf=$(sh "$SH" panel system memory-guard off 2>&1) || :; _mgk=$(grep '^MEMORY_GUARD=' "$HOME/.config/spark-shell/config" || :)
     _mgt=$(SPARK_SHELL_PROC=$MG/proc SPARK_SHELL_GUARD=$MG/bin/spark-guard sh "$SH" panel system memory-guard on 2>&1) || :
@@ -9724,13 +9724,14 @@ vfix 48 24 40; _v5=$(vsay); rm -rf "${_vd:?}"
         && ans 21 | jq -e '.result.isError' >/dev/null && grep -qF '"$SYSTEM_KEEP"; }   # -> the keep list' "$REPO/src/memory.sh" && ! grep -q '^memory_keep.*TERM_OWN' "$REPO/src/memory.sh" \
         && grep -qF 'SYSTEM_KEEP="$WM_OWN $TERM_OWN spark-shell' "$REPO/src/system.sh" \
         && ok "system: end on the terminal is refused, by its row and by its name, with the way to go; the page's keep list and the memory guard's are one list" || bad "system end terminal" "$(said 21) | $(said 22)"
-    [ "$(rows 14 | jq -c '[.rows[] | .group] | unique')" != '[null]' ] && rows 14 | jq -e 'any(.rows[]; .id == "system:copy-details" and .tool.name == "system_copy_details") and all(.rows[]; .group == null or .group == "hardware" or .group == "operating system" or .group == "desktop")' >/dev/null \
+    [ "$(rows 14 | jq -c '[.rows[] | .group] | unique')" != '[null]' ] && rows 14 | jq -e 'any(.rows[]; .id == "system:copy-details" and .tool.name == "system_copy_details") and all(.rows[]; .group == null or .group == "spark-shell" or .group == "hardware" or .group == "operating system" or .group == "desktop")' >/dev/null \
+        && [ "$(rows 14 | jq -c '[.rows[] | select(.group == "spark-shell") | .id][0, -3, -2, -1]' | paste -sd ' ' -)" = '"system:fact:version" "system:project" "system:license" "system:credits"' ] \
         && rows 15 | jq -e '[.rows[] | .id] | index("system:update") != null' >/dev/null \
-        && ok "system details and updates: the facts under hardware, operating system and desktop, copy details; update spark-shell" || bad "system details" "$(rows 14) $(rows 15)"
-    # v0.182 to v0.235.1 printed the release twice, v0.2350.235 for 0.235
-    [ "$(rows 14 | jq -r '.rows[] | select(.id == "system:fact:spark-shell") | .columns[0]')" = v0.235.1 ] \
-        && rows 15 | jq -r '.rows[] | select(.id == "system:fact:spark-shell") | .columns[0]' | grep -qx 'v0\.235\.1\(, released .*\)\{0,1\}' \
-        && ok "system details and updates: spark-shell's release once, v0.235.1" || bad "system release" "$(rows 14 | jq -c '.rows[] | select(.id == "system:fact:spark-shell")') $(rows 15 | jq -c '.rows[0]')"
+        && ok "system details and updates: about's one page, spark-shell first (version to credits), then the facts under hardware, operating system and desktop, copy details; update spark-shell" || bad "system details" "$(rows 14) $(rows 15)"
+    # v0.182 to v0.235.1 printed the release twice, v0.2350.235 for 0.235; one format since group four, no v
+    [ "$(rows 14 | jq -r '.rows[] | select(.id == "system:fact:version") | .columns[0]')" = 0.235.1 ] \
+        && rows 15 | jq -r '.rows[] | select(.id == "system:fact:spark-shell") | .columns[0]' | grep -qx '0\.235\.1\(, released .*\)\{0,1\}' \
+        && ok "system details and updates: spark-shell's release once, 0.235.1" || bad "system release" "$(rows 14 | jq -c '.rows[] | select(.id == "system:fact:version")') $(rows 15 | jq -c '.rows[0]')"
     # a provider pins the release while the clone stays at its commit: an update moves the clone and leaves home running
     _pvc=$H/pvclone; rm -rf "$_pvc"; mkdir -p "$_pvc"; git -C "$_pvc" init -q; echo 0.235 > "$_pvc/v"; git -C "$_pvc" add v; git -C "$_pvc" -c user.name=t -c user.email=t@t commit -qm a
     _pvs=$(sh -c '. "$1/src/home.sh"; . "$1/src/dialog.sh"; REPO=$2; clone_tag() { echo "v$(cat "$REPO/v")"; }
@@ -11564,16 +11565,9 @@ theme_fixture '#ff5555'
 grep -q '^DIALOG_SHA256_X86_64_LINUX_GNU=[0-9a-f]\{64\}$' "$REPO/component/dialog/dialog.env" && ok "dialog.env: the x86_64 build pinned by its sha256" || bad "dialog.env" "$(cat "$REPO/component/dialog/dialog.env")"
 # the about provider: the template's key sentences, each combo a column, the splash's groups
 mcp_wire "$(rq 1 resources/read '{"uri":"spark-shell://about/rows"}')" | sh "$SH" provide about | jq -r 'select(.id == 1) | .result.contents[0].text' > "$H/about.json"
-# the facts as this clone has them: the tag's day (none in a clone without tags), the path, the count of credited projects
-_tag=$(cd "$REPO" && git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//'); _day=''
-[ -z "$_tag" ] || _day=$(cd "$REPO" && LC_ALL=C git log -1 --format=%cd --date=format:'%e %b %Y' "v$_tag" 2>/dev/null | sed 's/^ *//')
-_want=$(jq -cn --arg d "$_day" --arg p "$REPO" --arg n "$(grep -c '^- ' "$REPO/CREDITS.md")" --arg v "$_tag" '[["about:open", "version", (if $v == "" then ["release unknown here"] else [$v] end), null, null, "about_open", "opens"],
-     ["about:version", "version", (if $v == "" then ["release unknown here"] else [$v] end), null, null, null, "blank"]]
-    + (if $d == "" then [] else [["about:released", "released", [$d], null, null, null, "blank"]] end)
-    + [["about:installed", "installed", [$p], null, null, null, "blank"],
-       ["about:project", "project", ["github.com/forgewright-ai/spark-shell"], ["opens in the browser"], null, "about_site", "opens"],
-       ["about:license", "license", ["MIT"], ["MIT", "LICENSE in " + $p], "spark-shell://about/page/YWJvdXQ6bGljZW5zZQ", null, "blank"],
-       ["about:credits", "credits", [$n + " projects and their licenses"], [$n + " projects and their licenses", "CREDITS.md in " + $p], "spark-shell://about/page/YWJvdXQ6Y3JlZGl0cw", null, "blank"],
+# the release as this clone has it (its facts are system's about page since group four)
+_tag=$(cd "$REPO" && git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//')
+_want=$(jq -cn --arg v "$_tag" '[["about:open", "about", (if $v == "" then ["release unknown here"] else [$v] end), null, null, "about_open", "opens"],
        ["about:voice", "voice", [], null, null, null, "blank"]]')
 [ "$(jq -r '[.rows[] | select(.id | startswith("about:key:"))] | length' "$H/about.json")" = 24 ] \
     && [ "$(jq -c '[.rows[] | select(.id | startswith("about:key:")) | [.group, .text, .key]][0, 1, 2, 3, 4, 6, 7, 9, 16, 17]' "$H/about.json" | paste -sd ' ' -)" = '["windows","open a terminal","Super+Return"] ["windows","close the window","Super+q"] ["windows","focus a window","Super+arrow"] ["windows","place the window at a half, then a quarter, then minimize it","Super+Ctrl+arrow"] ["windows","send the window to the next screen","Super+Ctrl+arrow twice"] ["windows","maximize or restore the window","Super+Shift+f"] ["windows","minimize the window","Super+m"] ["windows","float or tile the window","Super+Shift+Space"] ["workspaces","previous or next workspace","Super+PageUp PageDown"] ["desktop","open home","Super+Space"]' ] \
@@ -11581,7 +11575,7 @@ _want=$(jq -cn --arg d "$_day" --arg p "$REPO" --arg n "$(grep -c '^- ' "$REPO/C
     && [ "$(jq -c '.short' "$H/about.json")" = '["about:open"]' ] && jq -e '.rows[] | select(.id == "about:open") | .tool.name == "about_open"' "$H/about.json" >/dev/null \
     && [ "$(jq -c '[.rows[] | select(.id | startswith("about:key") | not) | [.id, .text, .columns, .wide, .page, .tool.name, .sign]]' "$H/about.json")" = "$_want" ] \
     && [ "$(jq -r '.rows[] | select(.id == "about:voice") | .key' "$H/about.json")" = '' ] \
-    && ok "provide about: the row that opens the about for system and a search, then the facts by id (version, a fact in the about's own page, released, installed), project with its tool, license and credits with their pages, the short form that opens it; then help's 24 desktop rows, what you do with its key, under windows, workspaces and desktop, and voice's row with no key where voice is not set up (the dialog design notes, v0.129); with no sway config, the template's keys" || bad "about rows" "$(jq -c '[.rows[] | select(.id | startswith("about:key")) | [.text, .key]]' "$H/about.json")"
+    && ok "provide about: the row that opens the about (system's about page) for a search, its short form; then help's 24 desktop rows, what you do with its key, under windows, workspaces and desktop, and voice's row with no key where voice is not set up (the dialog design notes, v0.129); with no sway config, the template's keys" || bad "about rows" "$(jq -c '[.rows[] | select(.id | startswith("about:key")) | [.text, .key]]' "$H/about.json")"
 # help's keys are the ones sway binds now (v0.176): your sway config and the files it includes, in sway's order. A key
 # rebound in config.d shows its new key, an action unbound stays with no key (help says not bound, #a4-help), and a
 # key another binding takes leaves its row

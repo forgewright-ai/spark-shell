@@ -36,6 +36,7 @@ storage_part_words() {   # storage_part_words SIZE FSTYPE MOUNT -> "12 GB, ext4,
 udisks_here() { [ -z "${SPARK_SHELL_NO_UDISKS:-}" ] && command -v udisksctl >/dev/null 2>&1; }   # SPARK_SHELL_NO_UDISKS: for the tests
 storage_free() { df -Pk "$1" 2>/dev/null | awk 'NR == 2 { printf "%s", $4 }'; }   # storage_free MOUNT -> KB free
 storage_kb() { case ${1:-0} in *[!0-9]*) return 0 ;; esac; files_size $(( ${1:-0} * 1024 )); }   # storage_kb KB -> 3.1 GB; nothing for a word that is no number (df gives a column of another where a source has a space)
+storage_gb() { storage_kb "$1" | tr 'GMKB' 'gmkb'; }   # storage_gb KB -> 3.1 gb: a size as a page says it, its unit lowercase (decision 5 of group four)
 storage_here() { read_once storage.here storage_here_now; }   # -> "476.9 GB, 120.3 GB free"
 storage_here_now() {
     storage_df > "$TMP/df.here"

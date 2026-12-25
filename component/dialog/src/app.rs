@@ -368,6 +368,8 @@ pub const DESTS: [Dest; 9] = [
     },
 ];
 pub const SETTINGS_DEST: usize = 5;
+/// About's page: system's, its rows spark-shell's facts and the machine's (group four).
+pub const ABOUT_PAGE: &str = "spark-shell://system/rows/details";
 pub const HELP_DEST: usize = 7;
 pub const SYSTEM_DEST: usize = 6;
 pub const CALENDAR_DEST: usize = 4;
@@ -2319,6 +2321,13 @@ impl App {
                             if uri == crate::notes::FOLDER {
                                 self.notes_arrive(p);
                             }
+                        }
+                    }
+                    if self.view == View::About && self.providers[idx].label == "system" {
+                        // opened on the about (the first desktop start): system's about page, once its provider answers
+                        if let Some(View::Folder(p, uri)) = self.about_page() {
+                            self.view = View::Folder(p, uri.clone());
+                            self.read_folder(p, &uri);
                         }
                     }
                     if self.view == View::Section(idx) {
@@ -6376,6 +6385,9 @@ impl App {
             // the notes page: files' view of the notes folder, once its provider has made and named it (crate::notes)
             View::Section(p) if self.providers[p].label == "notes" && self.providers[p].ready => View::Folder(p, crate::notes::FOLDER.to_string()),
             View::Section(p) => self.files_root(p).map(|root| View::Folder(p, root)).unwrap_or(View::Section(p)),
+            // one about: system's about page, spark-shell's facts first (group four); the dialog's own about stands in
+            // only where no system provider runs
+            View::About => self.about_page().unwrap_or(View::About),
             other => other,
         };
         self.leave_plan();
@@ -7074,6 +7086,12 @@ impl App {
     }
 
     /// A row's children: a provider's own rows (its section), or one of its folders.
+    /// About's one page: system's about page (spark-shell's facts, then the machine's), where the system provider runs.
+    pub(crate) fn about_page(&self) -> Option<View> {
+        let q = self.providers.iter().position(|x| x.label == "system")?;
+        Some(View::Folder(q, ABOUT_PAGE.to_string()))
+    }
+
     pub(crate) fn open_children(&mut self, from: usize, uri: &str) {
         let rest = uri.strip_prefix("spark-shell://").unwrap_or("");
         let (label, tail) = rest.split_once('/').unwrap_or((rest, ""));

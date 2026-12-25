@@ -971,24 +971,6 @@ msgstr "em execução"
 msgid "software"
 msgstr "software"
 
-msgid "test the setup and fix problems"
-msgstr "testar a configuração e corrigir problemas"
-
-msgid "update spark-shell and the system"
-msgstr "atualizar o spark-shell e o sistema"
-
-msgid "see what uses the disk"
-msgstr "ver o que usa o disco"
-
-msgid "see what uses the cpu and memory"
-msgstr "ver o que usa a cpu e a memória"
-
-msgid "installed packages and their licenses"
-msgstr "pacotes instalados e suas licenças"
-
-msgid "the machine, the project, the license, the credits"
-msgstr "a máquina, o projeto, a licença, os créditos"
-
 msgid "no release named"
 msgstr "nenhuma versão indicada"
 
@@ -1082,22 +1064,28 @@ msgstr "colocar o teclado na barra"
 msgid "%s free"
 msgstr "%s livres"
 
-msgid "v%s, released %s"
-msgstr "v%s, lançada em %s"
+msgid "up to date"
+msgstr "atualizado"
+
+msgid "%s available"
+msgstr "%s disponível"
 
 msgid "the system disk"
 msgstr "o disco do sistema"
 
-msgid "%s of %s GB in use"
-msgstr "%s de %s GB em uso"
+msgid "%s of %s gb memory in use"
+msgstr "%s de %s gb de memória em uso"
 
 msgid "%s process"
 msgid_plural "%s processes"
 msgstr[0] "%s processo"
 msgstr[1] "%s processos"
 
-msgid "%s GB memory"
-msgstr "%s GB de memória"
+msgid "%s gb memory"
+msgstr "%s gb de memória"
+
+msgid "%s gb"
+msgstr "%s gb"
 
 msgid "no package list"
 msgstr "sem lista de pacotes"
@@ -3297,9 +3285,6 @@ msgstr "arquivos de configuração"
 msgid "copy details"
 msgstr "copiar detalhes"
 
-msgid "to the clipboard, for bug reports"
-msgstr "para a área de transferência, para relatórios de erros"
-
 msgid "license and credits"
 msgstr "licença e créditos"
 
@@ -3444,9 +3429,6 @@ msgstr "não definido aqui"
 msgid "no manager here takes its settings"
 msgstr "nenhum gerenciador aqui assume suas configurações"
 
-msgid "opens in the browser"
-msgstr "abre no navegador"
-
 msgid "%s passed"
 msgid_plural "%s passed"
 msgstr[0] "%s aprovado"
@@ -3486,17 +3468,19 @@ msgstr "gateway %s"
 msgid "name server %s"
 msgstr "servidor DNS %s"
 
-msgid "released %s"
-msgstr "lançada em %s"
+msgid "maximum capacity %s%%"
+msgstr "capacidade máxima %s%%"
 
-msgid "LICENSE in %s"
-msgstr "LICENSE em %s"
+msgid "install folder"
+msgstr "instalado em"
 
-msgid "%s projects and their licenses"
-msgstr "%s projetos e suas licenças"
+msgid "package manager"
+msgstr "pacotes"
 
-msgid "CREDITS.md in %s"
-msgstr "CREDITS.md em %s"
+msgid "%s project"
+msgid_plural "%s projects"
+msgstr[0] "%s projeto"
+msgstr[1] "%s projetos"
 
 msgid "%s work"
 msgstr "%s obra"
@@ -3515,9 +3499,6 @@ msgstr "%s exposições"
 
 msgid "%s cores"
 msgstr "%s núcleos"
-
-msgid "%s used"
-msgstr "%s em uso"
 
 msgid "login still quiet (QUIET_LOGIN=no)"
 msgstr "o login continua silencioso (QUIET_LOGIN=no)"
@@ -10946,11 +10927,11 @@ msgstr "spark-shell sbom: %s não respondeu em %s segundos; tente de novo"
 msgid "%s memory"
 msgstr "%s de memória"
 
-msgid "%s GB memory, %s GB of it set aside for the GPU"
-msgstr "%s GB de memória, %s GB reservados para a GPU"
+msgid "%s gb memory, %s gb of it set aside for the gpu"
+msgstr "%s gb de memória, %s gb reservados para a gpu"
 
-msgid "about %s GB memory, %s GB of it set aside for the GPU"
-msgstr "cerca de %s GB de memória, %s GB reservados para a GPU"
+msgid "about %s gb memory, %s gb of it set aside for the gpu"
+msgstr "cerca de %s gb de memória, %s gb reservados para a gpu"
 
 msgid "%s is the system itself and is never ended here"
 msgstr "%s é o próprio sistema e nunca é encerrado aqui"

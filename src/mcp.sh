@@ -561,7 +561,8 @@ provide_call() {   # provide_call ID PARAMS -- a tool call: the arguments checke
 }
 provide_borrowed() {   # provide_borrowed TOOL -- whether this page shows a row of another section's that runs TOOL: the low
     # battery switches stand on the battery's page, their tools power's (line 084); the language on time & language's
-    case $sec:$1 in bat:power_battery_warning|bat:power_battery_shutdown|clock:language_use) return 0 ;; esac
+    # about's project row stands on system's about page (group four)
+    case $sec:$1 in bat:power_battery_warning|bat:power_battery_shutdown|clock:language_use|system:about_site) return 0 ;; esac
     return 1
 }
 provide_call_run() {   # native preflight, execution and readback share one monitored lifetime
@@ -625,6 +626,7 @@ provide_call_listed() {   # provide_call_listed ID -- the rows the host has are 
         [ -s "$TMP/rows.last" ] || provide_rows "$PROVIDE_PAGE" > "$TMP/rows.last"
         cat "$TMP/rows.last" > "$TMP/rows.json"
         [ "$sec" != bar ] || provide_rows bar pad >> "$TMP/rows.json"   # the minimized windows' page counts too
+        [ "$PROVIDE_PAGE:$_name" != system:about_site ] || provide_system_page details >> "$TMP/rows.json"   # about's page: its project row
         if [ "$sec" = theme ]; then   # the wallpaper rows count too
             [ -s "$TMP/wall.last" ] || provide_wall_rows > "$TMP/wall.last"
             cat "$TMP/wall.last" >> "$TMP/rows.json"
