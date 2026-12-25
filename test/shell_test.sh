@@ -3604,6 +3604,44 @@ L off >/dev/null
 ( cd "$H/root" && find etc -type f | sort | while read -r f; do cksum "$f"; done ) > "$H/after"
 cmp -s "$H/before" "$H/after" && [ ! -e "$HOME/.config/spark/theme.env" ] && ok "off: every root file byte for byte as before, no copy, no unit, no drop-in" || bad "off console" "$(diff "$H/before" "$H/after")"
 
+# Debian: the scanner tools go in an install of their own, without their recommended packages; the rest of the list keeps
+# its recommends, and no apt line removes a package (avahi-daemon is installed here). apt's stand-ins: dpkg-query says
+# installed but for the names in $H/missing, apt-get logs each call's arguments one a line after a line "=="
+fresh
+console_stubs Linux
+printf 'ID=debian\n' > "$H/os-release"
+mkdir -p "$H/root/run/systemd/system" "$H/root/units"
+printf '#!/bin/sh\nfor a; do :; done\n! grep -qx -- "$a" "%s/missing" 2>/dev/null || exit 1\necho "install ok installed"\n' "$H" > "$H/lx/dpkg-query"
+printf '#!/bin/sh\n{ echo ==; printf "%%s\\n" "$@"; } >> "%s/apt.log"\n' "$H" > "$H/lx/apt-get"
+printf '#!/bin/sh\n[ "$1" != -n ] || shift\ncase $1 in true|env|apt-get) exec "$@" ;; esac\nexit 1\n' > "$H/lx/sudo"   # root for apt's stand-in alone
+chmod +x "$H/lx/dpkg-query" "$H/lx/apt-get" "$H/lx/sudo"
+printf 'sway\nsane-utils\nsane-airscan\n' > "$H/missing"
+apt_calls() { awk '/^==$/ { if (c != "") print c; c = ""; next } { c = (c == "" ? $0 : c " " $0) } END { if (c != "") print c }' "$H/apt.log" 2>/dev/null; }   # -> each call's arguments on a line
+L on desktop --yes </dev/null >/dev/null 2>&1 || :
+_ac=$(apt_calls)
+printf '%s\n' "$_ac" | grep -qx 'install -y -qq sway' && [ "$(printf '%s\n' "$_ac" | grep -c 'sane-')" = 1 ] \
+    && printf '%s\n' "$_ac" | grep -qx 'install -y -qq --no-install-recommends sane-utils sane-airscan' \
+    && ok "on desktop (Debian): the big call holds neither scanner package; one call of their own is --no-install-recommends with sane-utils and sane-airscan alone" || bad "debian scanner call" "$_ac"
+! grep -q -- '-$' "$H/apt.log" && ! grep -qxE 'remove|purge|autoremove' "$H/apt.log" && grep -q . "$H/apt.log" \
+    && ok "on desktop (Debian), avahi-daemon installed: no apt argument ends in -, no remove or purge call" || bad "debian no removal" "$(cat "$H/apt.log" 2>&1)"
+# what update runs after it moves the clone: on --yes, the desktop kept; a scanner package gone is put back alone the same way
+printf 'sane-utils\n' > "$H/missing"; : > "$H/apt.log"
+L on terminal --yes </dev/null >/dev/null 2>&1 || :
+_ac=$(apt_calls)
+printf '%s\n' "$_ac" | grep -qx 'install -y -qq --no-install-recommends sane-utils' && ! grep -q -- '-$' "$H/apt.log" && ! grep -qxE 'remove|purge|autoremove' "$H/apt.log" \
+    && ! grep -rqE 'apt-get[^|;]*(remove|purge|autoremove)|avahi-daemon-|ipp-usb-' "$REPO/src" \
+    && ok "on --yes as update runs it (Debian), avahi-daemon installed: the scanner package alone without recommends, no remove or purge; src has no such apt line" || bad "debian update no removal" "$_ac"
+# check: one row while avahi-daemon runs, information only; none when it does not run; the exit the same either way
+: > "$H/root/units/active-avahi-daemon"
+rc_on=0; ck=$(L check 2>&1) || rc_on=$?
+printf '%s\n' "$ck" | grep -qx "ok     avahi        avahi-daemon announces this computer's name on the network" && [ "$(printf '%s\n' "$ck" | grep -c '^[a-zA-Z]* *avahi ')" = 1 ] \
+    && ok "check (Debian), avahi-daemon active: one ok row says it announces this computer's name on the network" || bad "check avahi row" "$(printf '%s\n' "$ck" | grep -i avahi)"
+rm -f "$H/root/units/active-avahi-daemon"
+rc_off=0; ck=$(L check 2>&1) || rc_off=$?
+! printf '%s\n' "$ck" | grep -qi avahi && [ "$rc_on" = "$rc_off" ] \
+    && ok "check (Debian), avahi-daemon not active: no row; the exit is the same with the row or without it" || bad "check avahi none" "rc $rc_on $rc_off $(printf '%s\n' "$ck" | grep -i avahi)"
+unset -f apt_calls
+
 # Void: the terminal setup; the package names looked up through xbps
 fresh
 console_stubs Linux
@@ -12618,10 +12656,11 @@ fi
     && ok "distro/*.env: greetd and each package's account for the login screen, no swayidle anywhere" || bad "distro login keys"
 keys_bad=''
 for f in "$REPO"/distro/*.env; do
-    [ "$(grep -o '^[A-Z_]*=' "$f" | sort | paste -sd' ' -)" = 'LOGIN_ACCOUNT= PKG_CLI= PKG_CONSOLE= PKG_DESKTOP= PKG_LOGIN= PKG_SHELL= PKG_SOUND= PM=' ] || keys_bad="$keys_bad ${f##*/}"
+    [ "$(grep -o '^[A-Z_]*=' "$f" | grep -vx 'PKG_NO_RECOMMENDS=' | sort | paste -sd' ' -)" = 'LOGIN_ACCOUNT= PKG_CLI= PKG_CONSOLE= PKG_DESKTOP= PKG_LOGIN= PKG_SHELL= PKG_SOUND= PM=' ] || keys_bad="$keys_bad ${f##*/}"
+    for _nr in $(sed -n 's/^PKG_NO_RECOMMENDS=//p' "$f"); do grep '^PKG_' "$f" | grep -v '^PKG_NO_RECOMMENDS=' | sed 's/^[A-Z_]*=//' | tr ' ' '\n' | grep -qx "$_nr" || keys_bad="$keys_bad ${f##*/}:$_nr"; done
     grep -q '^PKG_DESKTOP=.*\(librsvg\|rsvg-convert\)' "$f" || keys_bad="$keys_bad ${f##*/}:rsvg"
 done
-[ -z "$keys_bad" ] && [ "$(ls "$REPO"/distro/*.env | wc -l | tr -d ' ')" = 5 ] && ok "distro/*.env: five families, the same eight keys in each, every desktop list with rsvg-convert's package" || bad "distro keys" "$keys_bad"
+[ -z "$keys_bad" ] && [ "$(ls "$REPO"/distro/*.env | wc -l | tr -d ' ')" = 5 ] && ok "distro/*.env: five families, the same eight keys in each (PKG_NO_RECOMMENDS beside them names packages of the lists), every desktop list with rsvg-convert's package" || bad "distro keys" "$keys_bad"
 # no browser, mail app or editor is any family's own, nor their language packs and dictionaries: foot and mpv are
 # spark-shell's apps
 ! grep -qi '^PKG_[A-Z]*=.*\(firefox\|thunderbird\|mousepad\|micro\|hunspell\|aspell\|myspell\|gspell\|dconf\)' "$REPO"/distro/*.env \
