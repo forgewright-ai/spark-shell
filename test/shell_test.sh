@@ -4705,9 +4705,10 @@ cat > "$_dk/spark-bar" <<DOCKBAR
 #!/bin/sh
 [ "\$1" = keyboard ] || exit 2
 # the room's height is written aside and renamed into place: the stand-in sway reads it at any moment, and once read
-# the file this had emptied and not yet written (a room of 0, "-32 pixels", Debian, 2026-12-16)
-echo \$\$ > "\$2"; printf '653' > "$_dk/area_h.new"; mv "$_dk/area_h.new" "$_dk/area_h"
+# the file this had emptied and not yet written (a room of 0, "-32 pixels", Debian, 2026-12-16). The trap first, then
+# the pid and the room: told of them, the caller may stop it at once, and a TERM before the trap left both (Debian, 2026-12-25)
 trap "printf 1044 > '$_dk/area_h.new'; mv '$_dk/area_h.new' '$_dk/area_h'; rm -f \"\$2\"; exit 0" TERM
+echo \$\$ > "\$2"; printf '653' > "$_dk/area_h.new"; mv "$_dk/area_h.new" "$_dk/area_h"
 while :; do sleep 0.2; done
 DOCKBAR
 chmod +x "$_dk/bin/swaymsg" "$_dk/spark-bar"
@@ -15025,9 +15026,11 @@ fi
 # the config, and the next update writes it and says so before it says it is at the newest release. The old tree is
 # git archive of a tag of this clone: SPARK_SHELL_TEST_OLD_TAG names it, v0.236.1 when unset (v0.236.2 once it ships:
 # SPARK_SHELL_TEST_OLD_TAG=v0.236.2 sh test/shell_test.sh --parallel art). A clone with no tags (CI's checkout and the
-# box's are one commit deep) runs a stand-in of that update: v0.236.1's exports, then this tree's on, as it execs it
+# box's are one commit deep) runs a stand-in of that update: v0.236.1's exports, then this tree's on, as it execs it. A tag that is named and not
+# here is a failure, never the stand-in: CI's linux row names it
 _ot=${SPARK_SHELL_TEST_OLD_TAG:-v0.236.1}; _bwreal=''
 git -C "$REPO" rev-parse -q --verify "refs/tags/$_ot^{commit}" >/dev/null 2>&1 && _bwreal=1
+[ -n "$_bwreal" ] || [ -z "${SPARK_SHELL_TEST_OLD_TAG:-}" ] || bad "bar words update: the release named" "SPARK_SHELL_TEST_OLD_TAG=$_ot is no tag of this clone"
 if command -v ssh-keygen >/dev/null 2>&1; then
     V=$(tmpd)
     export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t GIT_CONFIG_NOSYSTEM=1
