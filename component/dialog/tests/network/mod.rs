@@ -106,3 +106,91 @@ pub fn ip_address(a: &mut App) {
     }
     a.rest_light();
 }
+
+/// Every settings page typed on home by its name in the language, whole and by its first five letters: the page
+/// comes first ("energia" found nothing on a Debian install in Portuguese, 2026-12-25). The names it missed.
+pub fn pages_not_found_by_their_names() -> Vec<String> {
+    let mut a = settings(&[]);
+    a.view = View::Home;
+    a.came_from.clear();
+    let mut missed = vec![];
+    for i in a.settings() {
+        let name = spark_theme::lang::trc("setting", SETTINGS[i].1);
+        for typed in [name.clone(), name.chars().take(5).collect()] {
+            a.input = typed.clone();
+            let found = a.picks().iter().any(|it| matches!(it, Item::Setting(j) if *j == i));
+            // home's own place of the same name may stand first: power is a place and a settings page
+            let first = match a.picks().first() {
+                Some(Item::Setting(j)) => *j == i,
+                Some(Item::Dest(d)) => spark_theme::lang::tr(spark_dialog::app::DESTS[*d].name) == name,
+                _ => false,
+            };
+            if !found || (typed == name && !first) {
+                missed.push(format!("{typed} ({})", SETTINGS[i].0));
+            }
+        }
+    }
+    missed
+}
+
+/// The facts with long values at 600 wide, each on its page: the words cut, none wanted (a Debian install in
+/// Portuguese, 2026-12-25: "inicie o ..." cut). Wi-fi with no service, printing with no cups client.
+pub fn facts_cut_at_600() -> Vec<String> {
+    let states = [
+        (
+            "wi-fi",
+            "wifi",
+            serde_json::json!({"title": "wi-fi", "rows": [{"id": "wifi:fault", "sign": "blank", "text": "no wi-fi service is running",
+            "columns": ["start NetworkManager, iwd or wpa_supplicant"], "row_kind": "fact", "muted": true, "tool": null, "more": []}]}),
+        ),
+        (
+            "printing",
+            "printers",
+            serde_json::json!({"title": "printers", "rows": [{"id": "printers:why", "sign": "blank", "text": "printers",
+            "columns": ["cups client missing"], "row_kind": "fact", "muted": true, "tool": null, "more": []}]}),
+        ),
+    ];
+    let mut cut = vec![];
+    // and every settings page as recorded: a value in a value's ink, cut
+    let names: Vec<&str> = SETTINGS.iter().map(|s| s.1).collect();
+    for page in names {
+        let mut a = settings(&[]);
+        if !a.picks().iter().any(|it| matches!(it, Item::Setting(i) if SETTINGS[*i].1 == page)) {
+            continue;
+        }
+        open(&mut a, page);
+        let s = scene_of(&mut a);
+        cut.extend(
+            words(&s)
+                .into_iter()
+                .filter(|w| w.4 == VALUE && w.0.contains('\u{2026}') && w.0 != spark_theme::lang::tr("loading\u{2026}"))
+                .map(|w| format!("{page}: {}", w.0)),
+        );
+    }
+    for (page, label, rows) in states {
+        let mut a = settings(&[(label, rows)]);
+        open(&mut a, page);
+        let s = scene_of(&mut a);
+        cut.extend(
+            super::common::words(&s)
+                .into_iter()
+                .map(|w| w.0)
+                .filter(|w| w.contains('\u{2026}'))
+                .map(|w| format!("{page}: {w}")),
+        );
+    }
+    cut
+}
+
+/// Rows whose names are long in the language, each with a value, on a page at 600 wide: the names cut, none wanted
+/// (a Debian install in Portuguese, 2026-12-25: "caches de aplica...", "perguntar ao spa...").
+pub fn names_cut_at_600() -> Vec<String> {
+    let tr = spark_theme::lang::tr;
+    let rows = serde_json::json!({"title": "printers", "rows": [
+        {"id": "x:caches", "sign": "blank", "text": tr("app caches"), "columns": ["1.2 GB"], "tool": {"name": "printers_test", "arguments": {}}, "more": []},
+        {"id": "x:ask", "sign": "blank", "text": tr("ask spark"), "columns": [tr("spark is off")], "tool": {"name": "printers_test", "arguments": {}}, "more": []}]});
+    let mut a = settings(&[("printers", rows)]);
+    open(&mut a, "printing");
+    let s = scene_of(&mut a);
+    words(&s).into_iter().map(|w| w.0).filter(|w| w.contains('\u{2026}')).collect()
+}

@@ -3,7 +3,14 @@
 ## vnext
 
 - Typing a page's whole name on home finds that page first: wi-fi is
-  the wi-fi page, before the bar's wi-fi module.
+  the wi-fi page, before the bar's wi-fi module. A page is found by
+  its name in the language too: energia, almacenamiento.
+- A fact whose value is too long for the line beside its name takes
+  the lines under it, whole. A row's long name stays whole and its
+  value moves over, as far as the value still fits.
+- Network's page says the wired connection's state, as settings
+  does, never the firewall's. A firewall read polkit allowed with no
+  prompt says loading, never waiting for authorization.
 - Home starts wi-fi's page on Linux even with no radio, so a radio
   found after login opens it. With no radio the page says no adapter.
   A page that is not here is named as the page says it, never by its

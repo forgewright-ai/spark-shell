@@ -2252,7 +2252,16 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 } else if setting_fact(row) && row.key.is_none() {
                     // a fact: its name full, its value where a value stands, muted, on every page (the designer,
                     // 2026-12-24; the UI/UX manager, 2026-12-25: one look for a fact, no table of a page's own)
-                    (one, K::Stated(row.text.clone(), said(&row.columns)))
+                    // a value that cannot stand beside its name takes a line of its own under it, whole (a Debian
+                    // install in Portuguese, 2026-12-25: "inicie o ..." cut, what was missing unread)
+                    let value = said(&row.columns);
+                    let at = stop.unwrap_or(0.0).max((cells(&row.text) + 2) as f64 * m.cw);
+                    let lines = if at + cells(&value) as f64 * m.cw <= room {
+                        1
+                    } else {
+                        layout::fact_lines(m, &value, room - stop.unwrap_or(0.0))
+                    };
+                    (one + (lines.saturating_sub(1)) as f64 * m.ch * 1.2, K::Stated(row.text.clone(), value))
                 } else if app.screen_off(row) {
                     (one, of_row(&crate::model::Row { muted: true, ..row.clone() }))
                 } else {

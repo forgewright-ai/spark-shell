@@ -327,7 +327,7 @@ with tempfile.TemporaryDirectory(prefix='firewall-observer-pam-') as home:
     while True:
      result=send('resources/read',**uri)
      state=json.loads(result['contents'][0]['text'])['state']
-     if state!='waiting for authorization': break
+     if state not in ('waiting for authorization','loading\u2026'): break
      assert time.monotonic()<deadline
      time.sleep(.05)
     states.append(state)

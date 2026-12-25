@@ -365,3 +365,27 @@ fn a_found_printer_on_the_network_says_red_and_printing_is_impresion() {
     assert_eq!((rows[0].columns[0].as_str(), rows[1].columns[0].as_str()), ("red", "usb"));
     assert_eq!(common::tree_page("printers", 600.0, 834.0).title(), "impresi\u{f3}n");
 }
+
+/// Every settings page is found on home by its name in the language, and stands first when typed whole.
+#[test]
+fn every_page_is_found_by_its_name_in_the_language() {
+    spanish();
+    let missed = network::pages_not_found_by_their_names();
+    assert!(missed.is_empty(), "{missed:?}");
+}
+
+/// A fact's value is read whole at 600 wide: a long one takes the lines under its name.
+#[test]
+fn a_long_fact_value_is_whole_at_600_wide() {
+    spanish();
+    let cut = network::facts_cut_at_600();
+    assert!(cut.is_empty(), "{cut:?}");
+}
+
+/// A row's long name stands whole at 600 wide; its value moves over, and is the one cut.
+#[test]
+fn a_long_row_name_is_whole_at_600_wide() {
+    spanish();
+    let cut = network::names_cut_at_600();
+    assert!(cut.is_empty(), "{cut:?}");
+}

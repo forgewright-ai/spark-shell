@@ -329,10 +329,15 @@ root_try() { root_do mkdir -p "$(dirname "$2")" && cp "$1" "$2" && chmod "${3:-0
         self.assertEqual([row['text'] for row in page['rows']],
             ['set up the firewall', 'the firewall helper is missing or old'])
         # a helper that answered: what it waits for is the page, never the set-up row
-        for status, words in (('pending', 'waiting for authorization'), ('unconfirmed', 'going back not confirmed')):
+        # a read polkit allowed with no prompt is loading; one the person's Enter asked for waits for authorization
+        asked = self.fixture.base / 'firewall.asked'
+        for status, words, by in (('pending', 'loading\u2026', False), ('pending', 'waiting for authorization', True),
+                                  ('unconfirmed', 'going back not confirmed', False)):
+            asked.write_text('') if by else asked.unlink(missing_ok=True)
             state.write_text(json.dumps({'status': status, 'receipt': 'r' * 500}))
-            page = json.loads(self.said('firewall_unavailable', str(state)))
+            page = json.loads(self.said('firewall_unavailable', str(state), FIREWALL_TMP=str(self.fixture.base)))
             self.assertEqual((page['state'], len(page['rows'])), (words, 1))
+        asked.unlink(missing_ok=True)
         # set up, and a read that failed: the reason is the row's own words, whole (it was a column cut short)
         self.call()
         reason = 'native firewall authentication was denied or no agent is available'

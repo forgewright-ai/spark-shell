@@ -239,3 +239,20 @@ fn a_search_for_a_pages_whole_name_finds_the_page_first() {
         assert!(matches!(first, Some(Item::Setting(i)) if SETTINGS[i].0 == w.replace('-', "")), "{w}: {first:?}");
     }
 }
+
+/// The network page says what settings says of it, the wired connection's state, never the firewall's that opens it
+/// (a Debian install in Portuguese, 2026-12-25: "waiting for authorization" on the page, "connected" in settings).
+#[test]
+fn the_network_page_says_what_settings_says_of_it() {
+    let mut a = settings(&[]);
+    for p in a.providers.iter_mut() {
+        p.title = p.rows.state.clone().unwrap_or_default();
+        if p.label == "firewall" {
+            p.title = "loading\u{2026}".into();
+        }
+    }
+    let wired = a.providers.iter().find(|p| p.label == "wired").unwrap().title.clone();
+    assert!(wired.starts_with("connected"), "{wired}");
+    open(&mut a, "network");
+    assert_eq!(a.subtitle(), wired);
+}
