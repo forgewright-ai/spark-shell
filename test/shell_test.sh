@@ -507,7 +507,13 @@ EOF
 echo "grub-script-check \$*" >> "$H/log"
 [ ! -e "$H/fail-check" ]
 EOF
-    chmod +x "$H/lx/update-initramfs" "$H/lx/plymouth-set-default-theme" "$H/lx/cryptsetup" "$H/lx/grub-script-check"
+    cat > "$H/lx/dracut" <<EOF
+#!/bin/sh
+echo "dracut \$*" >> "$H/log"
+[ ! -e "$H/fail-image" ]
+EOF
+    printf '#!/bin/sh\nexit 0\n' > "$H/lx/xbps-query"   # every package there: nothing is installed
+    chmod +x "$H/lx/update-initramfs" "$H/lx/plymouth-set-default-theme" "$H/lx/cryptsetup" "$H/lx/grub-script-check" "$H/lx/dracut" "$H/lx/xbps-query"
 }
 L() { PATH=$H/lx:$PATH sh "$SH" "$@"; }   # spark-shell as the uname stub says
 
@@ -3810,6 +3816,59 @@ for _gq in twice check; do
         && ok "boot screen: grub.cfg with our part $_gq: nothing hidden, everything put back, the row says so" || bad "boot screen grub.cfg $_gq" "$out $(printf '%s\n' "$_b0" | diff - "$(root_sums)")"
     rm -f "$H/fail-check" "$H/twice"
 done
+# --- the boot screen on Void: dracut by the image's name, plymouth ended by one marked line of /etc/rc.local
+void_screen() {   # void_screen [RCLOCAL-TEXT] -- a Void with GRUB, runit, an executable rc.local of the person's own
+    fresh; console_stubs Linux
+    printf 'ID="void"\n' > "$H/os-release"
+    mkdir -p "$H/root/etc/default" "$H/root/etc/runit" "$H/root/etc/sv/agetty-tty1" "$H/root/etc/plymouth"
+    printf 'GRUB_DEFAULT=0\nGRUB_TIMEOUT=5\n' > "$H/root/etc/default/grub"
+    printf '# /etc/rc.conf\nKEYMAP="us"\n' > "$H/root/etc/rc.conf"; printf 'GETTY_ARGS="--noclear"\n' > "$H/root/etc/sv/agetty-tty1/conf"
+    if [ -n "${1:-}" ]; then printf '%s\n' "$1" > "$H/root/etc/rc.local"; else printf '# Default rc.local for void; add your custom commands here.\necho mine > /run/mine\n' > "$H/root/etc/rc.local"; fi
+    chmod 0750 "$H/root/etc/rc.local"
+    printf 'LANG=es_ES.UTF-8\n' > "$H/root/etc/locale.conf"
+    sd=$H/root/usr/share/plymouth/themes/spark-shell-quiet
+}
+vfiles() { (cd "$H/root" && find ./etc ./usr ./boot -type f ! -path ./boot/grub/grub.cfg 2>/dev/null | LC_ALL=C sort | while IFS= read -r _vf; do printf '%s %s\n' "$(cksum < "$_vf")" "$_vf"; done); }
+void_screen; _b0=$(vfiles); _m0=$(ls -l "$H/root/etc/rc.local" | cut -c1-10); _kv=$(uname -r)
+out=$(L quiet boot on --yes 2>&1 || :)
+sd_is es lock-unlock && [ -f "$H/root/etc/grub.d/42_spark_shell_quiet" ] && [ "$(cat "$H/root/etc/dracut.conf.d/zz-spark-shell-quiet.conf")" = 'add_dracutmodules+=" plymouth "' ] \
+    && [ ! -e "$H/root/etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-quiet.conf" ] && grep -qx 'Theme=spark-shell-quiet' "$H/root/etc/plymouth/plymouthd.conf" \
+    && [ "$(cat "$H/root/etc/rc.local")" = "$(printf '%s\n' '# Default rc.local for void; add your custom commands here.' 'echo mine > /run/mine' 'timeout 5 plymouth quit --retain-splash >/dev/null 2>&1 || : #spark-shell-quiet#')" ] \
+    && [ "$(ls -l "$H/root/etc/rc.local" | cut -c1-10)" = "$_m0" ] && [ "$(grep -E '^(dracut|update-grub)' "$H/log" | paste -sd, -)" = "dracut -f $H/root/boot/initramfs-$_kv.img $_kv,update-grub" ] \
+    && grep -q 'spark-shell-quiet#$' "$H/root/etc/default/grub" && [ "$(printf '%s\n' "$out" | tail -1)" = 'The boot is quiet from the next boot.' ] \
+    && ok "boot_screen_on_writes_exactly_the_listed_files (Void): es pictures, the dracut file, one marked line at the end of rc.local, its mode kept, dracut by the image's name then update-grub" || bad "boot screen on (Void)" "$out $(cat "$H/log") $(cat "$H/root/etc/rc.local")"
+[ "$(qrow)" = "ok     quiet        login loud, boot quiet, the boot screen, GRUB's messages hidden (spark-shell quiet boot off brings them back)" ] && ok "check_row_boot_screen_on (Void)" || bad "check_row_boot_screen_on (Void)" "$(qrow)"
+mkdir -p "$H/pq"; printf '#!/bin/sh\nexec sleep 30\n' > "$H/pq/plymouth"; chmod +x "$H/pq/plymouth"; _t0=$(date +%s)
+_rc=0; PATH=$H/pq:$PATH sh -c "$(sed -n 's/ #spark-shell-quiet#$//p' "$H/root/etc/rc.local"); echo services" > "$H/pq.out" 2>&1 || _rc=$?
+[ "$_rc" = 0 ] && [ "$(cat "$H/pq.out")" = services ] && [ $(( $(date +%s) - _t0 )) -lt 15 ] \
+    && ok "rc_local_line_with_a_plymouth_that_does_not_answer_still_starts_the_services: 5 s at most, never a failure" || bad "rc.local plymouth hangs" "rc=$_rc $(cat "$H/pq.out")"
+L quiet boot off >/dev/null 2>&1 || :
+[ "$(vfiles)" = "$_b0" ] && [ "$(ls -l "$H/root/etc/rc.local" | cut -c1-10)" = "$_m0" ] && [ ! -e "$sd" ] && [ "$(grep -c '^dracut' "$H/log")" = 2 ] \
+    && ok "rc_local_with_the_persons_own_lines_comes_back_the_same_after_off (Void): every file byte for byte, its mode, the image rebuilt" || bad "void off" "$(printf '%s\n' "$_b0" | diff - "$(vfiles)")"
+void_screen "$(printf '#!/bin/sh\necho mine\nexit 0')"; L quiet boot on --yes >/dev/null 2>&1 || :
+[ "$(cat "$H/root/etc/rc.local")" = "$(printf '%s\n' '#!/bin/sh' 'echo mine' 'timeout 5 plymouth quit --retain-splash >/dev/null 2>&1 || : #spark-shell-quiet#' 'exit 0')" ] \
+    && L quiet boot off >/dev/null 2>&1 && [ "$(cat "$H/root/etc/rc.local")" = "$(printf '#!/bin/sh\necho mine\nexit 0')" ] \
+    && ok "boot screen (Void): a last exit 0 in rc.local, our line before it and gone after off" || bad "void exit 0" "$(cat "$H/root/etc/rc.local")"
+void_screen "$(printf '#!/bin/sh\n[ -e /run/x ] || exit 0\necho mine')"
+out=$(L quiet boot on --yes 2>&1 || :); [ ! -e "$sd" ] && ! grep -q spark-shell-quiet "$H/root/etc/rc.local" && printf '%s\n' "$out" | grep -qx 'skip   quiet        boot screen: left alone, /etc/rc.local ends early with an exit' \
+    && ok "boot screen (Void): an rc.local that can end early is left alone, one row" || bad "void early exit" "$out"
+void_screen; chmod 0644 "$H/root/etc/rc.local"
+out=$(L quiet boot on --yes 2>&1 || :); [ ! -e "$sd" ] && ! grep -q spark-shell-quiet "$H/root/etc/rc.local" && printf '%s\n' "$out" | grep -qx 'skip   quiet        boot screen: left alone, /etc/rc.local is not executable' \
+    && ok "boot screen (Void): an rc.local runit does not run is left alone, one row" || bad "void rc.local not executable" "$out"
+void_screen; printf 'cryptroot UUID=0a1b none luks\n' > "$H/root/etc/crypttab"
+out=$(L quiet boot on --yes 2>&1 || :); [ ! -e "$sd" ] && printf '%s\n' "$out" | grep -qx 'skip   quiet        boot screen: left alone, an encrypted disk of this system is not proven with it yet' \
+    && ok "boot screen (Void): an encrypted disk of a shape not proven (void-dracut) is left alone, one row" || bad "void encrypted" "$out"
+void_screen; : > "$H/fail-image"; _b0=$(vfiles)
+out=$(L quiet boot on --yes 2>&1 || :)
+[ "$(vfiles)" = "$_b0" ] && grep -qx 'BOOT_SCREEN=no' "$HOME/.config/spark-shell/config" && printf '%s\n' "$out" | grep -qx 'todo   quiet        boot screen: the rebuild failed, all put back' \
+    && ok "a_failed_rebuild_restores_everything_and_the_state_says_off (Void): grub, rc.conf, the getty's conf and rc.local byte for byte" || bad "void failed rebuild" "$out $(printf '%s\n' "$_b0" | diff - "$(vfiles)")"
+# refused in one sentence: an Arch without a UKI, WSL, macOS
+rm -f "$H/root/etc/mkinitcpio.d/linux.preset"
+rc=0; out=$(L quiet boot on 2>&1) || rc=$?
+[ "$rc" = 1 ] && [ "$out" = "spark-shell quiet: This Arch has no unified kernel image, so its kernel line is the boot loader's and stays as it is." ] && grep -qx 'QUIET_BOOT=no' "$HOME/.config/spark-shell/config" \
+    && ok "quiet boot on (Arch, no UKI): one sentence, the config untouched" || bad "arch no uki" "rc=$rc $out"
+rc=0; out=$(WSL_DISTRO_NAME=Debian L quiet boot on 2>&1) || rc=$?
+[ "$rc" = 1 ] && [ "$out" = "spark-shell quiet: WSL has no boot of its own: Windows boots it." ] && ok "quiet boot on (WSL): one sentence" || bad "wsl boot" "rc=$rc $out"
 # Fedora and openSUSE boot through GRUB 2 with grub2-mkconfig, which spark-shell does not run: one sentence, nothing run, status says na
 # (the system's tools alone on PATH: an Ubuntu runner has update-grub under /usr/sbin)
 fresh

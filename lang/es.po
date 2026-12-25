@@ -13251,3 +13251,8 @@ msgstr "y ejecuta %s y update-grub (sudo)"
 
 msgid "boot screen: GRUB's new menu failed its check, all put back"
 msgstr "pantalla de arranque: el nuevo menú de GRUB no pasó la verificación, todo de vuelta"
+msgid "boot screen: left alone, /etc/rc.local is not executable"
+msgstr "pantalla de arranque: se deja como está, /etc/rc.local no es ejecutable"
+
+msgid "boot screen: left alone, /etc/rc.local ends early with an exit"
+msgstr "pantalla de arranque: se deja como está, /etc/rc.local termina antes con un exit"

@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --------------------------------------------------------- a quiet login
-# sets: BOOT_LOUD CMDLINE_DROPIN GETTY_CONF GRUB_DROPIN GRUB_TEXT_BLACK LOADER_CONF PLY_CONF SCREEN_DIR SCREEN_DISKS SCREEN_GRUB SCREEN_LEFT SCREEN_NAME UNAME_OFF
+# sets: BOOT_LOUD CMDLINE_DROPIN GETTY_CONF GRUB_DROPIN GRUB_TEXT_BLACK LOADER_CONF PLY_CONF RC_LOCAL SCREEN_DIR SCREEN_DISKS SCREEN_GRUB SCREEN_LEFT SCREEN_NAME UNAME_OFF
 # reads: CURSOR_ON DISTRO MODE OS PM QUIET_MARK QUIET_WORDS REBUILD REPO ROOT SPLASH_MARK STATE_DIR TMP
 # A bare `login:`: /etc/motd empty, update-motd.d/10-uname not executable,
 # /etc/issue the cursor-on escape alone (a console that lost its cursor
@@ -350,22 +350,41 @@ EOF
 screen_sum() { screen_sums | awk -v p="$1" '$2 == p { print $1 }'; }   # screen_sum PATH -> its pinned sha256
 os_id() { sed -n 's/^ID=//p' "${SPARK_OS_RELEASE:-/etc/os-release}" 2>/dev/null | tr -d '"' | head -1; }
 screen_family() {   # screen_family SHAPE -> the family the boot screen is built for, or nothing
-    [ "$1" = grub ] || return 0
-    case $(os_id) in debian) echo debian ;; esac
+    case $1 in grub|void) ;; *) return 0 ;; esac
+    case $(os_id):$1 in debian:grub) echo debian ;; void:void) echo void ;; esac
 }
 screen_image() {   # screen_image FAMILY -> the family's own rebuild of the early boot image
-    case $1 in debian) echo 'update-initramfs -u' ;; esac
+    case $1 in
+        debian) echo 'update-initramfs -u' ;;
+        void) _kv=$(uname -r); echo "dracut -f $ROOT/boot/initramfs-$_kv.img $_kv" ;;   # the running kernel's image, by its name
+    esac
 }
 screen_readback() {   # screen_readback FAMILY -> the family's own tool that says the theme plymouth starts with
-    case $1 in debian) echo plymouth-set-default-theme ;; esac
+    case $1 in debian|void) echo plymouth-set-default-theme ;; esac
 }
 screen_extras() {   # screen_extras FAMILY -> the family's own files the boot screen needs, a path a line
-    case $1 in debian) echo etc/initramfs-tools/conf.d/zz-spark-shell-quiet ;; esac   # plymouth's framebuffer in the image
+    case $1 in
+        debian) echo etc/initramfs-tools/conf.d/zz-spark-shell-quiet ;;   # plymouth's framebuffer in the image
+        void) echo etc/dracut.conf.d/zz-spark-shell-quiet.conf ;;   # plymouth in the image
+        all) printf '%s\n' etc/initramfs-tools/conf.d/zz-spark-shell-quiet etc/dracut.conf.d/zz-spark-shell-quiet.conf etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-quiet.conf; return 0 ;;
+    esac
     [ "$(init_shape)" != systemd ] || echo etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-quiet.conf   # the loading line stays until the login screen draws
+}
+RC_LOCAL=etc/rc.local
+rc_local_want() {   # Void: runit has no unit that ends plymouth, so rc.local does, before the services; a plymouth that does not answer holds it 5 s at most, and never fails the file
+    echo 'timeout 5 plymouth quit --retain-splash >/dev/null 2>&1 || :'
+}
+rc_local_why() {   # -> why /etc/rc.local cannot end plymouth: not run at boot, or an exit before its end; nothing when it can
+    [ -x "$ROOT/$RC_LOCAL" ] || { echo "$(tl 'boot screen: left alone, /etc/rc.local is not executable')"; return 0; }
+    # an exit other than a last `exit 0` ends the file before a line added at its end (or before that exit 0)
+    LC_ALL=C awk -v m="$QUIET_MARK" 'index($0, m) { next } /^[ \t]*$/ { next } { n++; l[n] = $0 }
+        END { for (i = 1; i <= n; i++) if (l[i] ~ /(^|[;&| \t])exit([ \t;]|$)/ && !(i == n && l[i] ~ /^[ \t]*exit 0[ \t]*$/)) { print "early"; exit } }' "$ROOT/$RC_LOCAL" | grep -q . || return 0
+    echo "$(tl 'boot screen: left alone, /etc/rc.local ends early with an exit')"
 }
 screen_extra_text() {   # screen_extra_text PATH -> its lines
     case $1 in
         */initramfs-tools/*) echo 'FRAMEBUFFER=y' ;;
+        */dracut.conf.d/*) echo 'add_dracutmodules+=" plymouth "' ;;
         */plymouth-quit.service.d/*) printf '%s\n' '[Service]' 'ExecStart=' 'ExecStart=-/usr/bin/plymouth quit --retain-splash' ;;
     esac
 }
@@ -409,6 +428,7 @@ screen_alone() {   # screen_alone SHAPE -> why the boot screen is left alone, re
     [ -n "$(screen_family "$1")" ] || { echo "$(tl 'boot screen: not set up on this system yet, the boot stays quiet as before')"; return 0; }
     _si=$(screen_image "$(screen_family "$1")"); command -v "${_si%% *}" >/dev/null 2>&1 || { echo "$(tl 'boot screen: left alone, %s is not here' "${_si%% *}")"; return 0; }
     if serial_named; then echo "$(tl 'boot screen: left alone, a serial console is named')"; return 0; fi
+    if [ "$1" = void ]; then _rw=$(rc_local_why); [ -z "$_rw" ] || { echo "$_rw"; return 0; }; fi
     _ds=$(disk_shape)
     case " none $SCREEN_DISKS " in *" $_ds "*) ;; *) echo "$(tl 'boot screen: left alone, an encrypted disk of this system is not proven with it yet')"; return 0 ;; esac
     crypt_lines | while read -r _cn _cd _ck _co; do crypt_typed "$_ck" "${_co:-}" || { echo "$(tl 'boot screen: left alone, a disk unlocks by itself')"; break; }; done
@@ -479,6 +499,7 @@ ply_theme_of() { sed -n '/^\[Daemon\]/,/^\[/s/^[ \t]*Theme[ \t]*=[ \t]*//p' "$1"
 screen_whole() {   # screen_whole SHAPE -> LANG WORDS of the boot screen in place, every file as released; false when one is not
     [ -f "$ROOT/$SCREEN_GRUB" ] && [ "$(ply_theme_of "$ROOT/$PLY_CONF")" = "$SCREEN_NAME" ] || return 1
     for _sx in $(screen_extras "$(screen_family "$1")"); do screen_extra_text "$_sx" > "$TMP/extra"; cmp -s "$TMP/extra" "$ROOT/$_sx" || return 1; done
+    [ "$1" != void ] || [ "$(marked "$ROOT/$RC_LOCAL" "$QUIET_MARK")" = "$(rc_local_want)" ] || return 1
     for _sf in spark-shell-quiet.plymouth entry.png bullet.png; do [ "$(sha256_of "$ROOT/$SCREEN_DIR/$_sf" 2>/dev/null)" = "$(screen_sum "$_sf")" ] || return 1; done
     for _sl in en pt_BR es; do
         [ "$(sha256_of "$ROOT/$SCREEN_DIR/throbber-0001.png" 2>/dev/null)" = "$(screen_sum "$_sl/throbber-0001.png")" ] || continue
@@ -495,7 +516,8 @@ screen_whole() {   # screen_whole SHAPE -> LANG WORDS of the boot screen in plac
 }
 screen_traces() {   # -> true when a file of the boot screen's is there (also one half made)
     [ -e "$ROOT/$SCREEN_DIR" ] || [ -L "$ROOT/$SCREEN_DIR" ] || [ -e "$ROOT/$SCREEN_GRUB" ] || [ -e "$ROOT/$PLY_CONF.spark-shell-orig" ] || [ -e "$ROOT/$PLY_CONF.spark-shell-none" ] && return 0
-    for _sx in $(screen_extras debian); do [ ! -e "$ROOT/$_sx" ] || return 0; done
+    for _sx in $(screen_extras all); do [ ! -e "$ROOT/$_sx" ] || return 0; done
+    [ -z "$(marked "$ROOT/$RC_LOCAL" "$QUIET_MARK")" ] || return 0
     return 1
 }
 screen_put() {   # screen_put LANG WORDS FAMILY -- the theme, the GRUB lines, the family's files and the Theme= line, each checked where root alone writes; false, all put back and said, when the theme read back is not ours
@@ -509,6 +531,9 @@ screen_put() {   # screen_put LANG WORDS FAMILY -- the theme, the GRUB lines, th
     root_swap "$REPO/asset/boot/$_lk" "$_sd/lock.png" 0644 "$(screen_sum "$_lk")"
     grub_screen "$1" > "$TMP/grubs"; root_swap "$TMP/grubs" "$ROOT/$SCREEN_GRUB" 0755 "$(sha256_of "$TMP/grubs")"
     for _sx in $(screen_extras "$3"); do screen_extra_text "$_sx" > "$TMP/extra"; root_swap "$TMP/extra" "$ROOT/$_sx" 0644 "$(sha256_of "$TMP/extra")"; done
+    if [ "$3" = void ]; then   # our one marked line, before a last exit 0; the file's other lines and its mode as they are
+        rc_local_want > "$TMP/l"; marked_text "$ROOT/$RC_LOCAL" "$QUIET_MARK" "$TMP/l" exit > "$TMP/f"; cmp -s "$TMP/f" "$ROOT/$RC_LOCAL" || root_put "$TMP/f" "$ROOT/$RC_LOCAL"
+    fi
     _pc=$ROOT/$PLY_CONF
     if root_exists "$_pc.spark-shell-orig" || root_exists "$_pc.spark-shell-none"; then :   # the first copy stays the first
     elif root_exists "$_pc"; then root_do cp -p "$_pc" "$_pc.spark-shell-orig"
@@ -528,7 +553,8 @@ screen_put() {   # screen_put LANG WORDS FAMILY -- the theme, the GRUB lines, th
 screen_back() {   # every file of the boot screen out, plymouthd.conf back: the first copy where it is as on left it, else its Theme= line alone
     root_do rm -rf "$ROOT/$SCREEN_DIR"
     root_do rm -f "$ROOT/$SCREEN_GRUB"
-    for _sx in $(screen_extras debian); do root_do rm -f "$ROOT/$_sx"; done
+    for _sx in $(screen_extras all); do root_do rm -f "$ROOT/$_sx"; done
+    if [ -n "$(marked "$ROOT/$RC_LOCAL" "$QUIET_MARK")" ]; then marked_text "$ROOT/$RC_LOCAL" "$QUIET_MARK" > "$TMP/f"; root_put "$TMP/f" "$ROOT/$RC_LOCAL"; fi
     _pc=$ROOT/$PLY_CONF
     if root_exists "$_pc.spark-shell-orig" || root_exists "$_pc.spark-shell-none"; then
         { root_read "$_pc" || :; } > "$TMP/ply"
@@ -555,7 +581,8 @@ screen_apply() {   # screen_apply SHAPE -- quiet boot's new form, whole; false w
     ! { ! boot_on "$1" && { desktop_wanted || login_wanted; } && gpu_held quiet; } || return 0
     changes=$((changes + 1))
     # shellcheck disable=SC2046
-    need quiet "boot: the boot screen: $(printf '%s, ' $PKG_BOOT)/$SCREEN_DIR, /$SCREEN_GRUB, /$GRUB_DROPIN, $(screen_extras "$_sfam" | sed 's|^|/|' | tr '\n' ' ')the Theme line of /$PLY_CONF; $(screen_image "$_sfam") and update-grub (sudo)" || return 0
+    _sfs=$( { plain_files "$1" | sed "s|^$ROOT||"; screen_extras "$_sfam" | sed 's|^|/|'; [ "$_sfam" != void ] || echo "a line of /$RC_LOCAL"; } | sed 's/$/, /' | tr -d '\n')
+    need quiet "boot: the boot screen: $(printf '%s, ' $PKG_BOOT)/$SCREEN_DIR, /$SCREEN_GRUB, $_sfs the Theme line of /$PLY_CONF; $(screen_image "$_sfam") and update-grub (sudo)" || return 0
     root_ready quiet || return 0
     _spk=''; for _sp in $PKG_BOOT; do pkg_installed "$_sp" || _spk="$_spk $_sp"; done
     # shellcheck disable=SC2086

@@ -13255,3 +13255,8 @@ msgstr "e executa %s e update-grub (sudo)"
 
 msgid "boot screen: GRUB's new menu failed its check, all put back"
 msgstr "tela de boot: o novo menu do GRUB falhou na verificação, tudo de volta"
+msgid "boot screen: left alone, /etc/rc.local is not executable"
+msgstr "tela de boot: deixada como está, /etc/rc.local não é executável"
+
+msgid "boot screen: left alone, /etc/rc.local ends early with an exit"
+msgstr "tela de boot: deixada como está, /etc/rc.local termina antes com um exit"
