@@ -6,6 +6,9 @@
   long label no longer runs into its text, and the columns follow the
   longest label. The line that asks for sudo is now whole in the
   person's language.
+- README: the install says to install git first, with the command for
+  each Linux family and for a Mac.
+
 ## v0.238.1
 
 - Two changes of the theme or a setting made at the same moment are
