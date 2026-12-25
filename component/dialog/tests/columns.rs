@@ -630,6 +630,8 @@ fn a_rows_icon_ends_left_of_its_name_in_every_pane() {
     };
     let mut found = std::collections::BTreeMap::new();
     let mut edges_seen = 0;
+    let time_page = spark_dialog::model::rows(&sub_fixture("clock-settings")).unwrap();
+    let pad_page = spark_dialog::model::rows(&sub_fixture("bar-pad")).unwrap();
     for points in [6.0, 10.0, 12.0, 13.0, 16.0, 18.0, 40.0] {
         let m = at_points(points);
         // the narrowest width each middle pane is drawn at: walked down a pixel at a time to where it goes
@@ -650,9 +652,34 @@ fn a_rows_icon_ends_left_of_its_name_in_every_pane() {
             let bar = a.view.clone();
             let mut views = vec![(View::Home, vec![]), (View::Dest(SETTINGS_DEST), vec![View::Home])];
             views.push((bar, vec![View::Home, View::Dest(SETTINGS_DEST)]));
+            // group one's pages: time & language (its facts), its time zone's list beside its rows, the minimized
+            // windows' page with four rows muted
+            let clock = a.providers.iter().position(|p| p.label == "clock").unwrap();
+            let bar_p = a.providers.iter().position(|p| p.label == "bar").unwrap();
+            let time = "spark-shell://clock/rows/settings".to_string();
+            let pad = "spark-shell://bar/rows/pad".to_string();
+            views.push((View::Folder(clock, time.clone()), vec![View::Home, View::Dest(SETTINGS_DEST)]));
+            views.push((View::Folder(clock, format!("{}clock:row:zone", spark_dialog::app::VALUES)), vec![]));
+            views.push((View::Folder(bar_p, pad.clone()), vec![View::Home, View::Dest(SETTINGS_DEST), View::Section(bar_p)]));
             for (view, came_from) in views {
                 (a.view, a.came_from) = (view.clone(), came_from);
-                for sel in 0..a.picks().len() {
+                if let View::Folder(p, uri) = &view {
+                    if uri.starts_with(spark_dialog::app::VALUES) {
+                        // the list as Enter on the time zone opens it, from time & language
+                        (a.view, a.came_from) = (View::Folder(*p, time.clone()), vec![View::Home, View::Dest(SETTINGS_DEST)]);
+                        a.folder = Some((*p, time.clone(), time_page.clone()));
+                        let zone = a.picks().iter().position(|it| matches!(it, spark_dialog::app::Item::Folder(i) if time_page.rows[*i].id == "clock:row:zone"));
+                        (a.in_list, a.sel) = (true, zone.expect("the time zone"));
+                        a.hint_key(spark_dialog::app::HintKey::Enter);
+                    } else {
+                        let rows = if *uri == pad { pad_page.clone() } else { time_page.clone() };
+                        a.folder = Some((*p, uri.clone(), rows));
+                    }
+                }
+                // a long list: its first rows and the one in use
+                let n = a.picks().len();
+                let sels: Vec<usize> = if n > 40 { (0..8).chain([a.sel]).collect() } else { (0..n).collect() };
+                for sel in sels {
                     (a.in_list, a.sel) = (true, sel);
                     let s = draw(&mut a, &m, w, h);
                     for st in &s.steps {
@@ -663,6 +690,7 @@ fn a_rows_icon_ends_left_of_its_name_in_every_pane() {
                             if beside && *tx >= *x && *tx < x + side {
                                 let name = match &view {
                                     View::Section(_) => "a page of settings".to_string(),
+                                    View::Folder(_, uri) => uri.clone(),
                                     v => format!("{v:?}"),
                                 };
                                 found

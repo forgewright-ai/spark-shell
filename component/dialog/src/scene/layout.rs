@@ -651,8 +651,10 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
     signed(pen, nx + w, base);
     w += mark_w;
     w += pen.text(nx + w, base, rest, Size::Main, ink, c.bold);
-    if !words.is_empty() {
-        let wx = wx.max(nx + w + m.air(VALUE_AIR));
+    // no room for a letter and the ellipsis before the row's end (a setting's words at 40 points in a small window):
+    // no words, never an ellipsis on the chevron, as a place's
+    let wx = wx.max(nx + w + m.air(VALUE_AIR));
+    if !words.is_empty() && e - wx >= 2.0 * m.sw {
         let words = pen.fit(words, Size::Small, e - wx);
         pen.text(wx, base, &words, Size::Small, if *accent { t.accent } else { small(t, on) }, false);
     }
