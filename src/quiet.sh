@@ -246,7 +246,7 @@ boot_off() {   # spark-shell's boot traces out, per shape found, then the rebuil
 }
 
 console_apply() {   # after the renders: the palette at boot, the font, a quiet login and boot; macOS: the profile
-    palette_boot
+    if palette_mine; then palette_boot; fi   # another account's palette at boot stays as it is, with no row; theme NAME takes it
     terminal_apply
     font_apply
     if [ "$QUIET_LOGIN" = yes ] || config_chose QUIET_LOGIN; then login_apply; fi   # an account that never chose leaves the computer's as it is, with no row

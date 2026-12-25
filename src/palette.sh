@@ -405,6 +405,10 @@ theme_files() {   # the three files, as THEME says
     done
 }
 
+palette_mine() {   # the palette at boot is this account's to write: none is set, or the unit or rc.local line names this account's file (#513)
+    _pbn=$({ sed -n 's|^ExecStart=/usr/bin/setvtrgb ||p' "$ROOT/$CONSOLE_UNIT" 2>/dev/null; marked "$ROOT/etc/rc.local" "$PALETTE_MARK" | sed -n "s/^\[ -f '\([^']*\)'.*/\1/p"; } | head -1)
+    [ -z "$_pbn" ] || [ "$_pbn" = "$CONSOLE_RGB" ]
+}
 palette_boot() {   # the boot palette, root's; the kernel's now
     [ -n "$THEME" ] && [ "$THEME" != none ] && [ -f "$CONSOLE_RGB" ] || return 0
     if ! console_linux; then

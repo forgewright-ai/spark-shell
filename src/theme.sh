@@ -1269,6 +1269,7 @@ check_theme() {
     if console_linux; then
         { cmp -s "$TMP/console-colors" "$CONSOLE_COLORS" && cmp -s "$TMP/console-colors.rgb" "$CONSOLE_RGB"; } \
             || { chk theme fail "$THEME: console-colors is not the palette's" "spark-shell on"; return; }
+        palette_mine || { chk theme ok "$THEME: theme.env and the console's palette are current"; return; }   # another account's palette at boot is not this one's to check
         case $(init_shape) in
             systemd) unit_render
                 { cmp -s "$TMP/unit" "$ROOT/$CONSOLE_UNIT" && unit_enabled spark-shell-console.service; } \
