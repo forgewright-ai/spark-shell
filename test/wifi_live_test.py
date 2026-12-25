@@ -1313,6 +1313,7 @@ ok() { printf 'ok %s: %s\n' "$1" "$2"; }
 need() { [ "$MODE" != dry ] || { printf 'would %s: %s\n' "$1" "$2"; return 1; }; }
 seat_root() { printf 'asked %s\n' "$1"; }
 root_do() { printf '%s\n' "$1" >> "$T/root.log"; "$@"; }
+root_wrote() { :; }   # on's closing list (src/core.sh): not this test's
 chk() { printf 'chk %s %s: %s%s\n' "$1" "$2" "$3" "${4:+ -- $4}"; }
 bar_wireless() { cat "$T/radio" 2>/dev/null || :; }   # this machine's radios, as src/bar.sh lists them
 python3() {   # the real one, but a look a test answers itself ($T/says-keys, $T/says-acl), and none at all ($T/no-python)

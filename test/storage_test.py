@@ -621,6 +621,7 @@ need() { [ "$MODE" != dry ] || { printf 'would %s: %s\n' "$1" "$2"; return 1; };
 seat_root() { printf 'asked\n'; : > "$T/asked"; }   # a password given: root answers without one from here
 as_root() { sudo "$@"; }
 root_do() { as_root "$@"; }
+root_wrote() { :; }   # on's closing list (src/core.sh): not this test's
 root_said() { printf '%s\n' "$1" | tail -1; }
 render_sed() { sed "$1" "$2"; }
 esc() { printf '%s' "$1"; }
