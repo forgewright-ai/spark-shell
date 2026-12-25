@@ -13,7 +13,7 @@ power_tool() {   # -> systemd | sudo | nothing
     elif [ -s "$STATE_DIR/power.sudoers" ] && command -v sudo >/dev/null 2>&1; then echo sudo; fi
 }
 power_sleeps() { grep -qwE 'mem|freeze' "$BAR_SYS/power/state" 2>/dev/null; }
-power_why() { if [ "$(init_shape)" = runit ]; then tl 'restart and shut down: spark-shell on desktop at a terminal sets them up (sudo once)'; else tl 'restart and shut down: no logind or sudo rule here'; fi; echo; }
+power_why() { if [ "$(init_shape)" = runit ]; then tl 'no restart or shut down -- finish setup'; else tl 'no restart or shut down: no logind or sudo rule'; fi; echo; }
 power_closes() {   # -> what logout, restart and shutdown close: "closes 2 windows: firefox, foot", "nothing open to close"
     wm_session || { tl 'closes everything open'; echo; return 0; }
     _pcj=$(win_facts | jq -r '[.windows[]? | .label | split(": ")[0]] as $a | ($a | length | tostring) + "\t" + ($a | unique | join(", "))' 2>/dev/null) || { tl 'closes every window'; echo; return 0; }

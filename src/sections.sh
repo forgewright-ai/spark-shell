@@ -54,7 +54,7 @@ panel_title() {   # panel_title SECTION -> the lines that say what opened the pa
             case ${_sn:-0} in 0) _sw=$(tl 'no drive plugged in') ;; 1) _sw=$(tl '1 drive') ;; *) _sw=$(tl '%s drives' "$_sn") ;; esac
             case ${_snn:-0} in 0) ;; 1) _sw="$_sw, $(tl '1 network drive')" ;; *) _sw="$_sw, $(tl '%s network drives' "$_snn")" ;; esac
             echo "$(panel_col storage)$_sw" ;;
-        power) _pu=$(power_up); echo "$(panel_col power)${_pu:-$(tl 'lock, suspend, restart')}" ;;
+        power) _pu=$(power_up); echo "$(panel_col power)${_pu:-$(tl 'lock, log out, shut down')}" ;;
         about) echo "$(panel_col about)spark-shell $(panel_version) $PANEL_SEP $(tl 'the project, the license, the credits')" ;;
         system) echo "$(panel_col system)$(system_check_state)" ;;
         layout) _n=$(ls -A "$LAYOUTS_DIR" 2>/dev/null | wc -l | tr -d ' '); _last=''; [ ! -f "$LAYOUT_LAST" ] || _last=$(layout_words "$LAYOUT_LAST")
@@ -278,26 +278,28 @@ panel_rows_sound() {   # panel_rows_sound output|microphone -- the devices, the 
 }
 panel_rows_bat() {   # the charge and its state, the time left, then health, cycles and power on Linux; on home's page each is a fact, a name and its value (line 154)
     if [ "$OS" = Darwin ]; then
-        _b=$(bar_power); [ -n "$_b" ] || { printf -- '-\tno battery reported by macOS\tshow\t||||none\n'; return 0; }
+        _b=$(bar_power); [ -n "$_b" ] || { printf -- '-\t%s\tshow\t||||none\n' "$(tl 'no battery')"; return 0; }
         bat_charge_rows "${_b%% *}" "${_b#* }"
         return 0
     fi
-    _d=$(bat_dir); [ -n "$_d" ] || { printf -- '-\tno battery\tshow\t||||none\n'; return 0; }
+    _d=$(bat_dir); [ -n "$_d" ] || { printf -- '-\t%s\tshow\t||||none\n' "$(tl 'no battery')"; return 0; }
     bat_charge_rows "$(bat_num capacity)" "$(panel_lower "$(bat_num status)")"
     _f=$(bat_num energy_full); _fd=$(bat_num energy_full_design); [ -n "$_f" ] || { _f=$(bat_num charge_full); _fd=$(bat_num charge_full_design); }
-    [ -z "$_f" ] || [ -z "$_fd" ] || [ "$_fd" -le 0 ] 2>/dev/null || bat_fact health "$(( _f * 100 / _fd ))% of new"
-    _cy=$(bat_num cycle_count); [ -z "$_cy" ] || bat_fact cycles "$_cy"
-    _r=$(bat_num power_now); [ -z "$_r" ] || [ "$_r" -le 0 ] 2>/dev/null || bat_fact power "$(lang_num "$(LC_ALL=C awk -v r="$_r" 'BEGIN { printf "%.1f", r / 1000000 }')") W"
+    [ -z "$_f" ] || [ -z "$_fd" ] || [ "$_fd" -le 0 ] 2>/dev/null || bat_fact capacity "$(( _f * 100 / _fd ))%" 'maximum capacity'
+    _cy=$(bat_num cycle_count); [ -z "$_cy" ] || bat_fact cycles "$_cy" 'charge cycles'
+    _r=$(bat_num power_now); [ -z "$_r" ] || [ "$_r" -le 0 ] 2>/dev/null || bat_fact power "$(lang_num "$(LC_ALL=C awk -v r="$_r" 'BEGIN { printf "%.1f", r / 1000000 }')") w" 'power draw'
 }
 bat_charge_rows() {   # bat_charge_rows PERCENT STATE -- the charge, its state, then the time left
-    if [ "${PANEL_FACTS:-}" = 1 ]; then bat_fact charge "$1%"; bat_fact state "$2"
-    else printf -- '-\tcharge %s%% %s %s\tshow\t||||charge\n' "$1" "$PANEL_SEP" "$2"; fi
-    _left=$(bat_left); [ -n "$_left" ] || return 0
-    _lv=${_left%% *}; _ln='time left'; [ "$_left" = "$(tl '%s left' "$_lv")" ] || _ln='time to full'
-    if [ "${PANEL_FACTS:-}" = 1 ]; then bat_fact left "$_lv" "$_ln"; else printf -- '-\t%s\tshow\t||||left\n' "$_left"; fi
+    _left=$(bat_left)
+    if [ "${PANEL_FACTS:-}" = 1 ]; then   # one row on power: "80% . discharging . 2:00", the time with no word (group four)
+        case $2 in charging|discharging|full|'not charging') _bst=$(tl "$2") ;; charged) _bst=$(tl full) ;; *) _bst=$(tl unknown) ;; esac
+        bat_fact charge "$1% $PANEL_SEP $_bst${_left:+ $PANEL_SEP ${_left%% *}}"; return 0
+    fi
+    printf -- '-\tcharge %s%% %s %s\tshow\t||||charge\n' "$1" "$PANEL_SEP" "$2"
+    [ -z "$_left" ] || printf -- '-\t%s\tshow\t||||left\n' "$_left"
 }
 bat_fact() {   # bat_fact KEY VALUE [NAME] -- on home's page (PANEL_FACTS) a fact, its name and its value; else the panel's line, the name before the value
-    if [ "${PANEL_FACTS:-}" = 1 ]; then printf -- '-\t%s\tshow\t|%s|||%s\n' "$(tl "${3:-$1}")" "$2" "$1"
+    if [ "${PANEL_FACTS:-}" = 1 ]; then printf -- '-\t%s\tshow\t%s|%s|||%s\n' "$(tl "${3:-$1}")" "${BAT_GROUP:-}" "$2" "$1"
     else printf -- '-\t%s %s\tshow\t||||%s\n' "$1" "$2" "$1"; fi
 }
 panel_rows_theme() {   # the look: the palettes, the saved themes, the custom rows, then the settings; one `more` row unless full
@@ -452,8 +454,9 @@ panel_rows_power() {   # two groups as KDE Plasma's Leave menu names them (v0.18
     [ -z "${WAYLAND_DISPLAY:-}" ] || printf -- '-\t%s\tlock\tsession|\n' "$(tl lock)"
     ! wm_session || printf -- '-\t%s\tlogout\tsession|%s\n' "$(tl 'log out')" "$_pc"
     if [ -n "$_pt" ] && power_sleeps; then printf -- '-\t%s\tsuspend\tsystem|\n' "$(tl suspend)"
-    elif [ -n "$_pt" ]; then printf -- '-\t%s\tshow\tsystem||||no-suspend\n' "$(tl 'suspend: this machine cannot suspend')"; fi
+    elif [ -n "$_pt" ]; then printf -- '-\t%s\tshow\tsystem||||no-suspend\n' "$(tl 'this computer cannot suspend')"; fi
     if [ -n "$_pt" ]; then printf -- '-\t%s\trestart\tsystem|%s\n-\t%s\tshutdown\tsystem|%s\n' "$(tl restart)" "$_pc" "$(tl 'shut down')" "$_pc"; else printf -- '-\t%s\tshow\tsystem||||none\n' "$(power_why)"; fi   # what the machine's buttons do is no step here
+    [ "${PANEL_FACTS:-}" != 1 ] || [ -z "$(bar_power)" ] || BAT_GROUP=battery panel_rows_bat   # home's page: the battery a group at the end, where there is one (group four)
     panel_rows_battery
 }
 panel_rows_notes() {   # a new note, the newest five notes (.md, from any folder) and a more row; a search from Home: the notes whose name or text holds every word

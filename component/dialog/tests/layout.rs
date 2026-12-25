@@ -65,7 +65,7 @@ fn pages() -> Vec<(&'static str, Value, Vec<&'static str>)> {
     let check = vec![
         fact(Some("problems"), "programs", "missing: fzf zoxide"),
         fact(Some("problems"), "desktop", "seatd does not start at boot (Void has no logind)"),
-        fact(Some("problems"), "power", "restart and shut down: no logind or sudo rule here"),
+        fact(Some("problems"), "power", "no restart or shut down: no logind or sudo rule"),
         gap("1"),
         fix,
         gap("2"),
@@ -126,7 +126,7 @@ fn pages() -> Vec<(&'static str, Value, Vec<&'static str>)> {
                 "problems",
                 "missing: fzf zoxide",
                 "seatd does not start at boot (Void has no logind)",
-                "restart and shut down: no logind or sudo rule here",
+                "no restart or shut down: no logind or sudo rule",
                 "fix",
                 "spark-shell on",
                 "17 passed",

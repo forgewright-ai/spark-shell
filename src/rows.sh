@@ -620,7 +620,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
     THEME_ENUM_NOW=''; [ "$1" != theme ] || THEME_ENUM_NOW=$(theme_enum)   # the palette names once for this read, not once a row
     WIFI_TOOL_READ=''; [ "$1" != wifi ] || { WIFI_TOOL_NOW=$(wifi_tool); WIFI_TOOL_READ=1; }   # the wifi manager once for this read
     ROWS_READ=$TMP/once; read_once_end   # asked once a read; none left from a read cut short
-    _pr_keys='{}'; case $1 in window|power) _pr_keys=$(python3 -I "$REPO/lib/home.py" map "$(wm_config_template)") ;; esac
+    _pr_keys='{}'; case $1 in window|power) _pr_keys=$(python3 -I "$REPO/lib/home.py" map "$(wm_config_template)" | jq -c 'map_values(split("+") | map(if . == "Escape" then "Esc" elif test("^[a-z]$") then ascii_upcase else . end) | join("+"))') ;; esac   # a chip spells a key as the key row does: Esc, a letter a capital (group four)
     case $1 in window|layout) win_facts > "$TMP/win.facts"; WIN_FACTS_READ=1 ;; esac   # the tree read once a read
     printf '{}' > "$TMP/rows.chips"; _pr_size=''; _pr_anim=''; _pr_trn=0; _pr_tr=''; _pr_given='{}'
     if [ "$1" = theme ]; then
@@ -649,7 +649,6 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
     fi
     _pr_time='{}'; [ "$1" != clock ] || _pr_time=$(jq -cn --arg format "$(time_pref CLOCK_FORMAT 24)" --arg week "$(time_pref WEEK_START sunday)" --arg zone "$(time_zone)" --arg auto "$(time_auto_now)" '{format: $format, week: $week, zone: $zone, auto: $auto}')
     _pr_hsz=''; [ "$1" != home ] || _pr_hsz=$(HOME_TEXT=auto home_size_now)   # auto's own size, on home's page alone
-    _pr_bat=''; [ "$1" != power ] || [ -z "$(bar_power)" ] || _pr_bat=$(provide_title bat)   # power's row that opens the battery (line 085)
     _pr_level=''; case $1 in output) _pr_level=$(snd_out | sed -n 2p) ;; microphone) _pr_level=$(snd_mic | sed -n 4p) ;; esac   # the volume's amount row (line 074)
     _pr_bar=''; [ "$1" != bar ] || { _pr_bar=$(BAR_TEXT=auto; bar_line_font "$(font_spec)"); _pr_bar=${_pr_bar##* }; _pr_bar=${_pr_bar%px}; _pr_bar=${_pr_bar%%.*}; }   # auto's own size, whatever size is in use
     _asks='[]'
@@ -669,7 +668,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
         done | jq -cs 'from_entries') ;;
     esac
     panel_rows "$1" | rows_plain | while IFS="$TAB" read -r _m _t _a _x; do case $1:$_a in 'layout:rename '*|'power:battery-'*) continue ;; esac; provide_row_line "$1" "$_m" "$_t" "$_a" "$_x"; done > "$TMP/rows.short"   # the short form, and a more row that opens the rest
-    { if [ -s "$_pr_full" ]; then rows_plain < "$_pr_full"; else panel_rows "$1" full | rows_plain; fi | while IFS="$TAB" read -r _m _t _a _x; do case $1:$_a in 'window:close '*|'layout:rename '*|'power:battery-'*) continue ;; esac; provide_row_line "$1" "$_m" "$_t" "$_a" "$_x"; done
+    { if [ -s "$_pr_full" ]; then rows_plain < "$_pr_full"; else panel_rows "$1" full | rows_plain; fi | while IFS="$TAB" read -r _m _t _a _x; do case $1:$_a in 'window:close '*|'layout:rename '*) continue ;; esac; provide_row_line "$1" "$_m" "$_t" "$_a" "$_x"; done
         [ "$1" != bat ] || panel_rows_battery | rows_plain | while IFS="$TAB" read -r _m _t _a _x; do provide_row_line power "$_m" "$_t" "$_a" "$(tl 'low battery')|"; done   # the low battery switches are the battery's page's, their tools power's (line 084)
         grep "^$1:more$US" "$TMP/rows.short" || :; } \
         | jq -Rn --arg s "$1" --arg u "spark-shell://$1/rows" --arg st "$(provide_title "$1")" --arg signal "$_pr_signal" --rawfile short "$TMP/rows.short" '
@@ -680,7 +679,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 + ((.[5] // "") | split("|") | .[5] // "" | if test("^[0-9]+$") then {signal: tonumber} else {} end)   # a Wi-Fi network: its signal, 0 to 100
                 + (if ($s == "notes" and .[3] == "notes_open") or ($s == "reminders" and ((.[5] // "") | split("|") | .[2] // "") != "") then {end: true, object: true} else {} end)   # a note, a reminder: its time at the end of its row (v0.169); an object, lit by a click (the click rule)
                 + (if .[3] == "window_focus" or .[3] == "layout_open" then {object: true} else {} end)   # a window, a layout: objects of the workspace place
-                + (if ($s == "power" or $s == "reminders" or (.[0] | endswith(":row:why")) or ($s == "wifi" and (.[0] | endswith(":row:looking")))) and .[3] == "" and .[1] == "blank" and .[0] != ($s + ":more") then {muted: true} else {} end)   # what cannot be done or is not there is said, muted
+                + (if (($s == "power" and ((.[5] // "") | startswith("battery|") | not)) or $s == "reminders" or (.[0] | endswith(":row:why")) or ($s == "wifi" and (.[0] | endswith(":row:looking")))) and .[3] == "" and .[1] == "blank" and .[0] != ($s + ":more") then {muted: true} else {} end)   # what cannot be done or is not there is said, muted
                 + (if $s == "media" and .[3] == "media_player" then (.[4] | fromjson) as $a | ((.[5] // "") | split("|") | .[3] // "") as $k
                     | {tool: {name: .[3], arguments: $a, said: $a.to}, more: [{name: .[3], arguments: ($a + {to: "stop"}), said: "stop"}], row_kind: "does"}
                     + (if $k == "skip" then {skip: {previous: {name: .[3], arguments: ($a + {to: "previous"})}, next: {name: .[3], arguments: ($a + {to: "next"})}}} else {} end)
@@ -691,7 +690,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                    else {} end)] as $rows
             | {title: $s, state: $st, rows: $rows, short: ($short | split("\n") | map(select(. != "") | split("\u001f")[0]))}
             + (if $signal == "" then {} else {signal: ($signal | tonumber)} end)' \
-        | jq -c --slurpfile T "$(lang_json)" --arg pt "${LANG_POINT:-.}" --argjson desktopkeys "$_pr_keys" --argjson speeds "$_pr_speeds" --argjson layouts "$_pr_layouts" --arg sub "${2:-}" --argjson zones "$_pr_zones" --argjson langs "$_pr_langs" --arg s "$1" --argjson asks "$_asks" --argjson network "$_pr_network" --arg types "$WALL_TYPES" --slurpfile chipf "$TMP/rows.chips" --arg size "$_pr_size" --arg anim "$_pr_anim" --arg pointer "${POINTER:-default}" --arg barshow "$BAR_SHOW" --arg own "${THEME_OWN:-}" --arg homeshow "$HOME_SHOW" --arg hometext "$HOME_TEXT" --arg homesize "$_pr_hsz" --arg spacing "$DIALOG_SPACING" --arg family "$GLYPH_FAMILY" --arg face "$(face_word "${FONT%%:*}" || :)" --arg motion "$WALLPAPER_MOTION" --argjson trn "$_pr_trn" --argjson given "$_pr_given" --arg tr "$_pr_tr" --arg bartext "$BAR_TEXT" --arg barws "$BAR_WORKSPACES" --arg barsize "$_pr_bar" --argjson input "$_pr_input" --arg tray "$BAR_TRAY" --arg trayedge "$_pr_tedge" --arg barmotion "$BAR_MOTION" --argjson pad "$_pr_pad" --argjson home "$_pr_home" --argjson time "$_pr_time" --arg level "$_pr_level" --arg bat "$_pr_bat" --arg tick "$PANEL_TICK" --argjson clock "$_pr_clock" --argjson barmods "$_pr_mods" --argjson type "$_pr_type" '
+        | jq -c --slurpfile T "$(lang_json)" --arg pt "${LANG_POINT:-.}" --argjson desktopkeys "$_pr_keys" --argjson speeds "$_pr_speeds" --argjson layouts "$_pr_layouts" --arg sub "${2:-}" --argjson zones "$_pr_zones" --argjson langs "$_pr_langs" --arg s "$1" --argjson asks "$_asks" --argjson network "$_pr_network" --arg types "$WALL_TYPES" --slurpfile chipf "$TMP/rows.chips" --arg size "$_pr_size" --arg anim "$_pr_anim" --arg pointer "${POINTER:-default}" --arg barshow "$BAR_SHOW" --arg own "${THEME_OWN:-}" --arg homeshow "$HOME_SHOW" --arg hometext "$HOME_TEXT" --arg homesize "$_pr_hsz" --arg spacing "$DIALOG_SPACING" --arg family "$GLYPH_FAMILY" --arg face "$(face_word "${FONT%%:*}" || :)" --arg motion "$WALLPAPER_MOTION" --argjson trn "$_pr_trn" --argjson given "$_pr_given" --arg tr "$_pr_tr" --arg bartext "$BAR_TEXT" --arg barws "$BAR_WORKSPACES" --arg barsize "$_pr_bar" --argjson input "$_pr_input" --arg tray "$BAR_TRAY" --arg trayedge "$_pr_tedge" --arg barmotion "$BAR_MOTION" --argjson pad "$_pr_pad" --argjson home "$_pr_home" --argjson time "$_pr_time" --arg level "$_pr_level" --arg tick "$PANEL_TICK" --argjson clock "$_pr_clock" --argjson barmods "$_pr_mods" --argjson type "$_pr_type" '
         def tr: ($T[0][.] // .);
         def trf($a): tr | sub("%s"; $a);
         # one choice on three pages (#a5-cascade, line 25 of the corrections): the name "show", one line, and three steps, icons, names and
@@ -860,6 +859,9 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
             | .rows |= map(if $s == "power" then   # a key for each step (v0.182): the desktop keys for lock and log out, F11 and F12 for restart and shut down
                 ({power_lock: $desktopkeys["desktop.desktop-lock"], power_logout: $desktopkeys["desktop.exit"], power_restart: "F11", power_shutdown: "F12"}[.tool.name // ""] // null) as $k
                 | if $k == null then . else .key = $k end
+                # no headings: lock and log out, air, then suspend, restart and shut down (group four); what a step closes is its sentence
+                | .group |= (if . == "session" then null elif . == "system" then "" else . end)
+                | if (.tool.name // "") | test("^power_(logout|restart|shutdown)$") then .line = (.columns[0] // null) | .columns = [] else . end
               else . end)
             | .rows |= map(({"home:row:app-spacing": ["DIALOG_SPACING", "home_spacing", "to"], "theme:row:dialog-motion": ["DIALOG_ANIMATION", "theme_animation", "to"], "theme:row:text-size": ["TEXT_SIZE", "theme_text", "size"], "theme:row:transparency": ["ALPHA", "theme_transparency", "amount"]}[.id]) as $o
                 | if $o != null and (($own | split(" ") | index($o[0])) != null) then .more = ((.more // []) + [{name: $o[1], arguments: {($o[2]): "theme"}, said: "the theme\u0027s"}]) else . end)   # a setting made yours: the way back to the theme (#a5-cascade); the show rows, the font and the icon set hold it as a value
@@ -869,14 +871,14 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
               elif $s == "clock" and (.tool.name // "") == "stopwatch_run" then . + {more: [{name: "stopwatch_lap", arguments: {}, said: "new lap", key: "F7"}, {name: "stopwatch_clear", arguments: {}, said: "clear"}]}
               else . end)
             | .rows |= map((.tool // {}) as $t | ($t.name // "") as $n   # a setting the panel turns over by a verb is a switch on a page: its own name, and the verb for a search (also)
-                | {notifications_do_not_disturb: "do not disturb", keyboard_osk: "show", keyboard_header: "header", power_battery_warning: "warning", power_battery_shutdown: "shut down",
+                | {notifications_do_not_disturb: "do not disturb", keyboard_osk: "show", keyboard_header: "header", power_battery_warning: "", power_battery_shutdown: "",
                    bt_power: "bluetooth", output_mute: "mute", output_unmute: "mute", microphone_mute: "mute", microphone_unmute: "mute"}[$n] as $w
                 | if $w == null then . else
                     (if ($t.arguments | has("state"))
                      then {on: ($t.arguments.state == "off"), turn_on: ($t | .arguments.state = "on"), turn_off: ($t | .arguments.state = "off")}
                      else ($n | sub("_(un)?mute$"; "")) as $d | {on: ($n | endswith("_unmute")), turn_on: {name: ($d + "_mute"), arguments: {}}, turn_off: {name: ($d + "_unmute"), arguments: {}}} end) as $sw
-                    | .also = .text | .text = ($w | tr) | .switch = $sw | .row_kind = "switch" | .tool = null | .sign = "blank" | .columns = []
-                    | ({power_battery_warning: "a notice at 15% and at 5%", power_battery_shutdown: "at 5%, a minute to cancel, then shut down"}[$n]) as $ln
+                    | .also = .text | .text = (if $w == "" then .text else ($w | tr) end) | .switch = $sw | .row_kind = "switch" | .tool = null | .sign = "blank" | .columns = []
+                    | ({power_battery_warning: "a notification at 15% and at 5%", power_battery_shutdown: "near empty, a minute to cancel, then shut down"}[$n]) as $ln
                     | (if $ln == null then . else .line = ($ln | tr) end)   # what it does, on the line above the keys (line 084)
                     | .id = ($s + ":switch:" + ($n | sub("^[^_]+_"; "") | ltrimstr("un")) + (if $t.arguments.adapter then ":" + $t.arguments.adapter else "" end)) end)
             | .rows |= map(if ($s == "output" or $s == "microphone" or $s == "language") and .switch == null then   # one of several: the check every list of choices has; a dot says a state (connected)
@@ -957,8 +959,6 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
             # a tick is never part of a name: a saved network says so in its summary, and where it is out of reach (line 155)
             | (if $s == "wifi" then (" " + $tick + " saved") as $sv | .rows |= map(if (.text | contains($sv)) then
                 .text = (.text | split($sv) | join("")) | .columns = [(if (.columns | index("not in reach")) then "saved, not in reach" else "saved" end) | tr] else . end) else . end)
-            | (if $s == "power" and $bat != "" then .rows += [{id: "power:row:battery", sign: "blank", text: ("battery" | tr), tool: null, more: [], columns: [$bat],
-                children: "spark-shell://bat/rows", group: ("battery" | tr), row_kind: "goes"}] else . end)   # the battery is a page of its own, gone to from power (line 085)
             | .rows |= map(if $s == "notes" and (.tool.name // "") == "notes_open" then .tool.said = "edit" else . end)' | provide_rows_more "$1" | provide_rows_place "$1" && _prs=0 || _prs=$?
     PANEL_FACTS=''; THEME_ENUM_NOW=''; WIFI_TOOL_READ=''; WIN_FACTS_READ=''   # the next read sees a palette saved, a manager started meanwhile
     read_once_end; ROWS_READ=''   # and a device plugged in meanwhile

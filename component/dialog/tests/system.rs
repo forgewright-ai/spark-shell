@@ -183,7 +183,11 @@ fn about_is_a_row_of_system_that_opens_the_about_and_esc_comes_back() {
     app.sel = app.picks().iter().position(|it| label(&app, it) == "about").expect("an about row");
     assert_eq!(app.selected_line().as_deref(), Some("about \u{b7} the project, the license, the credits"));
     app.enter();
-    assert_eq!(app.view, View::Folder(0, spark_dialog::app::ABOUT_PAGE.into()), "Enter on about opens system's about page");
+    assert_eq!(
+        app.view,
+        View::Folder(0, spark_dialog::app::ABOUT_PAGE.into()),
+        "Enter on about opens system's about page"
+    );
     app.escape();
     assert_eq!(app.view, View::Section(0), "Esc comes back to system");
 }

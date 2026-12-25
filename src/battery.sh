@@ -191,8 +191,8 @@ panel_rows_battery() {   # the power page's battery rows, where the machine has 
     [ "$OS" != Darwin ] && [ -n "$(bat_machine)" ] || return 0
     for _brk in warning shutdown; do
         _brs=$(bat_state "$_brk"); _brn=off; [ "$_brs" = on ] || _brn=on
-        _brt=$(tl 'low battery warning'); [ "$_brk" = warning ] || _brt=$(tl 'shut down at low battery')
-        if [ "$_brs" = on ]; then printf '%s\t%s\tbattery-%s off\tbattery|%s\n' "$PANEL_DOT" "$_brt" "$_brk" "$(tl on)"
-        else printf -- '-\t%s\tbattery-%s on\tbattery|%s\n' "$_brt" "$_brk" "$(tl off)"; fi
+        _brt=$(tl 'warn at %s%%' 15); [ "$_brk" = warning ] || _brt=$(tl 'shut down at %s%%' "$BATTERY_END_FLOOR")   # named with their charge (group four)
+        if [ "$_brs" = on ]; then printf '%s\t%s\tbattery-%s off\tlow battery|%s\n' "$PANEL_DOT" "$_brt" "$_brk" "$(tl on)"
+        else printf -- '-\t%s\tbattery-%s on\tlow battery|%s\n' "$_brt" "$_brk" "$(tl off)"; fi
     done
 }

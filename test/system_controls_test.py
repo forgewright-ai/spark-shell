@@ -140,6 +140,61 @@ class System(hc.Pages):
             self.assertTrue(p.call("notifications_restore", id="99").get("isError"), "not in the history")
         self.assertIn("Restore uint32:5", (self.root / "dbus.log").read_text())
 
+    # --- power
+    def power_here(self):
+        """A runit machine (the fixture's) that can suspend, its restart and shut down through sudo's rule (sudo a stub
+        that refuses: nothing here acts), in a session, with a battery at 80% that discharges."""
+        (self.root / "state/spark-shell").mkdir(parents=True, exist_ok=True)
+        (self.root / "state/spark-shell/power.sudoers").write_text("%wheel ALL=(root) NOPASSWD: /usr/bin/true\n")
+        (self.root / "sys/power").mkdir(parents=True, exist_ok=True)
+        (self.root / "sys/power/state").write_text("freeze mem disk\n")
+        b = self.root / "sys/class/power_supply/BAT0"
+        b.mkdir(parents=True, exist_ok=True)
+        for k, v in {"type": "Battery", "present": "1", "capacity": "80", "status": "Discharging", "energy_now": "40000000",
+                     "energy_full": "50000000", "energy_full_design": "60000000", "power_now": "20000000", "cycle_count": "123"}.items():
+            (b / k).write_text(v + "\n")
+        self.env.update({"WAYLAND_DISPLAY": "wayland-9", "SWAYSOCK": str(self.root / "run/no-sway.sock")})
+
+    def test_power_is_five_steps_with_no_headings_then_the_battery_and_its_two_switches(self):
+        self.power_here()
+        rows = self.rows("power")
+        self.assertEqual([(r["id"], r["text"], r.get("group")) for r in rows], [
+            ("power:lock", "lock", None), ("power:logout", "log out", None),
+            ("power:suspend", "suspend", ""), ("power:restart", "restart", ""), ("power:shutdown", "shut down", ""),
+            ("power:row:charge", "charge", "battery"), ("power:row:capacity", "maximum capacity", "battery"),
+            ("power:row:cycles", "charge cycles", "battery"), ("power:row:power", "power draw", "battery"),
+            ("power:switch:battery_warning", "warn at 15%", "low battery"), ("power:switch:battery_shutdown", "shut down at 3%", "low battery")])
+        by = self.by_id(rows)
+        self.assertEqual(by["power:row:charge"]["columns"], ["80% \u00b7 discharging \u00b7 2:00"])
+        self.assertEqual([by["power:row:" + k]["columns"] for k in ("capacity", "cycles", "power")], [["83%"], ["123"], ["20.0 w"]])
+        self.assertFalse(any(by["power:row:" + k].get("muted") for k in ("charge", "capacity", "cycles", "power")))
+        self.assertEqual([by["power:" + k].get("key") for k in ("lock", "logout", "restart", "shutdown")], ["Super+Esc", "Super+Shift+E", "F11", "F12"])
+        for k in ("logout", "restart", "shutdown"):   # what the step closes is its sentence, not a column
+            self.assertEqual((by["power:" + k]["columns"], by["power:" + k].get("line")), ([], "nothing open to close"), k)
+        self.assertNotIn("power:row:battery", by)
+
+    def test_power_s_low_battery_switches_walk_and_land_in_the_config(self):
+        self.power_here()
+        done, calls = self.walk("power", "")
+        self.assertEqual(done, ["power:switch:battery_warning", "power:switch:battery_shutdown"])
+        self.assertEqual([c[0] for c in calls], ["power_battery_warning", "power_battery_shutdown"])
+        conf = (self.root / "config/spark-shell/config").read_text()
+        self.assertIn("BATTERY_WARNING=no", conf)
+        self.assertIn("BATTERY_SHUTDOWN=no", conf)
+
+    def test_desktop_power_turns_the_low_battery_switches_as_the_page_does(self):
+        import subprocess
+        (self.root / "config/spark-shell/config").write_text("DESKTOP=sway\n")
+        run = lambda *a: subprocess.run(["sh", str(REPO / "spark-shell"), "desktop", "power", *a], env=self.env, capture_output=True, text=True, timeout=30)
+        off, bad = run("battery-shutdown", "off"), run("battery-warning", "maybe")
+        self.assertEqual((off.returncode, off.stdout.strip()), (0, "shut down at low battery off"), off.stderr)
+        self.assertEqual((bad.returncode, bad.stdout.strip()), (1, "it takes on or off"))
+        self.assertIn("BATTERY_SHUTDOWN=no", (self.root / "config/spark-shell/config").read_text())
+
+    def test_power_with_no_battery_has_no_battery_group(self):
+        rows = self.rows("power")
+        self.assertFalse([r for r in rows if r.get("group") in ("battery", "low battery")], rows)
+
     def config(self, text):
         (self.root / "config/spark-shell/config").write_text("DESKTOP=sway\n" + text)
 

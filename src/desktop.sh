@@ -827,7 +827,7 @@ layout_storage() {   # layout_storage [mount|unmount|open|eject NAME | connect|d
         *) refuse "$(tl "storage takes mount, unmount, open, eject, unlock or lock and a drive's name, or connect, disconnect, forget or login and a share's address")" ;;
     esac
 }
-layout_power() {   # layout_power [lock|suspend|logout|restart|shutdown]
+layout_power() {   # layout_power [lock|suspend|logout|restart|shutdown|battery-warning on|off|battery-shutdown on|off]
     [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS, which has its own power menu')"
     case ${1:-} in
         '') _pu=$(power_up); [ -z "$_pu" ] || echo "$_pu"
@@ -842,7 +842,8 @@ layout_power() {   # layout_power [lock|suspend|logout|restart|shutdown]
         lock-wake) power_lock_wake || exit 1 ;;   # on waking, from the watcher or the resume hook
         sleep-watch) power_sleep_watch ;;   # the session's own, under logind: the lock before a suspend
         battery-end) bat_end_run ;;   # the countdown to a clean shut down at the battery's last level, started by a look
-        *) refuse "$(tl 'power takes lock, suspend, logout, restart or shutdown')" ;;
+        battery-warning|battery-shutdown) bat_switch "${1#battery-}" "${2:-}" || exit 1 ;;   # the page's two low battery switches (group four)
+        *) refuse "$(tl 'power takes lock, suspend, logout, restart or shutdown, or battery-warning or battery-shutdown and on or off')" ;;
     esac
 }
 

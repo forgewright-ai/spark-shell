@@ -8156,7 +8156,7 @@ STUB
     [ "$st" -eq 1 ] && [ "$out" = 'spark-shell panel: HDMI has no volume control here' ] && [ "$st2" -eq 1 ] && [ "$out2" = "$out" ] \
         && ok "panel output mute and level on an output with no volume control (HDMI): why, in one line; never 'not on the panel now', never a level said that nothing took (#31)" || bad "no mixer" "st=$st $out | st2=$st2 $out2"
     out=$(sh "$SH" bar panel bat --list)
-    [ "$(printf '%s\n' "$out" | sed -n 1p)" = "bat        80% $SEP discharging $SEP 2:00 left" ] && printf '%s\n' "$out" | grep -q "^  bat        health 83% of new	bat show$" && printf '%s\n' "$out" | grep -q "^  bat        cycles 123	bat show$" && printf '%s\n' "$out" | grep -q "^  bat        power 20.0 W	bat show$" \
+    [ "$(printf '%s\n' "$out" | sed -n 1p)" = "bat        80% $SEP discharging $SEP 2:00 left" ] && printf '%s\n' "$out" | grep -q "^  bat        capacity 83%	bat show$" && printf '%s\n' "$out" | grep -q "^  bat        cycles 123	bat show$" && printf '%s\n' "$out" | grep -q "^  bat        power 20.0 w	bat show$" \
         && ok "panel bat: the charge, the time left from the kernel's numbers, the health, the cycles" || bad "panel bat" "$out"
     # a mouse's battery (scope Device), listed before the machine's own: the machine's is shown; alone, the machine has no battery
     _mb=$S/class/power_supply/AAA_mouse; mkdir -p "$_mb"; echo Battery > "$_mb/type"; echo Device > "$_mb/scope"; echo 55 > "$_mb/capacity"; echo Discharging > "$_mb/status"
@@ -16077,7 +16077,7 @@ STUB
     mkdir -p "$S/power" "$H/proc"; echo 'freeze mem disk' > "$S/power/state"; echo '273000.12 100.0' > "$H/proc/uptime"
     pw() { SPARK_SHELL_SYS=$S SPARK_SHELL_PROC=$H/proc WAYLAND_DISPLAY=wayland-1 SWAYSOCK=$H/sock "$@"; }
     out=$(pw sh "$SH" panel power --list 2>&1 | sed -n '1,3p')
-    [ "$out" = "$(printf 'power      up 3 days\n  power      lock\tpower lock\n  power      log out\tpower logout')" ] && pw sh "$SH" panel power --list 2>&1 | grep -qF 'restart and shut down: no logind or sudo rule here' \
+    [ "$out" = "$(printf 'power      up 3 days\n  power      lock\tpower lock\n  power      log out\tpower logout')" ] && pw sh "$SH" panel power --list 2>&1 | grep -qF 'no restart or shut down: no logind or sudo rule' \
         && ok "power: up 3 days; lock and log out always; restart and shut down where something does them, said when nothing does (#72)" || bad "power none" "$(pw sh "$SH" panel power --list 2>&1 | head -6)"
     mkdir -p "$H/root/run/systemd/system" "$H/root/etc/systemd" "$H/proc/acpi/button/lid/LID0"; printf '[Login]\nHandlePowerKey=ignore\n' > "$H/root/etc/systemd/logind.conf"; echo 'state: open' > "$H/proc/acpi/button/lid/LID0/state"
     pw sh -c 'sh "$1" provide power' _ "$SH" > "$H/mcp.out" 2>/dev/null <<EOF
@@ -16085,10 +16085,10 @@ $(mcp_wire)
 $(rq 1 resources/read '{"uri":"spark-shell://power/rows"}')
 EOF
     [ "$(ans 1 | jq -r '.result.contents[0].text' | jq -c '[.rows[] | .text]')" = '["lock","log out","suspend","restart","shut down"]' ] \
-        && ans 1 | jq -r '.result.contents[0].text' | jq -e '(.state == "up 3 days") and ([.rows[0:2][] | .group] | unique == ["session"])
-            and ([.rows[2:5][] | .group] | unique == ["system"]) and ([.rows[1,3,4] | .columns[0]] | all(test("^(closes |nothing open)")))
-            and ([.rows[] | .key] == ["Super+Escape", "Super+Shift+e", null, "F11", "F12"])' >/dev/null \
-        && ok "power rows with logind: session (lock, log out) and system (suspend, restart, shut down) as KDE names them; log out, restart and shut down say what they close; each key at its row's end, F11 and F12 for restart and shut down; the uptime the state (#143, v0.182)" || bad "power systemd rows" "$(cat "$H/mcp.out")"
+        && ans 1 | jq -r '.result.contents[0].text' | jq -e '(.state == "up 3 days") and ([.rows[0:2][] | .group] | unique == [null])
+            and ([.rows[2:5][] | .group] | unique == [""]) and ([.rows[1,3,4] | .line] | all(test("^(closes |nothing open)"))) and ([.rows[] | .columns] | unique == [[]])
+            and ([.rows[] | .key] == ["Super+Esc", "Super+Shift+E", null, "F11", "F12"])' >/dev/null \
+        && ok "power rows with logind: lock and log out, air, then suspend, restart and shut down, no headings; log out, restart and shut down say what they close as their sentence; each key at its row's end spelled as the key row spells it, F11 and F12 for restart and shut down; the uptime the state (#143, v0.182, group four)" || bad "power systemd rows" "$(cat "$H/mcp.out")"
     rm -f "$HOME/power.log" "$HOME/swaymsg.log"
     pw sh -c 'sh "$1" provide power' _ "$SH" > "$H/mcp.out" 2>/dev/null <<EOF
 $(mcp_wire)

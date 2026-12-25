@@ -194,8 +194,8 @@ msgstr "cortafuegos"
 msgid "storage"
 msgstr "almacenamiento"
 
-msgid "drives and free space"
-msgstr "unidades y espacio libre"
+msgid "drives, network drives, free space"
+msgstr "unidades, unidades de red, espacio libre"
 
 msgid "keyboard"
 msgstr "teclado"
@@ -215,11 +215,11 @@ msgstr "toque, desplazamiento y clics"
 msgid "notifications"
 msgstr "notificaciones"
 
-msgid "do not disturb, the last few"
-msgstr "no molestar, las últimas"
+msgid "do not disturb, history"
+msgstr "no molestar, historial"
 
-msgid "lock, suspend, restart"
-msgstr "bloquear, suspender, reiniciar"
+msgid "lock, log out, shut down"
+msgstr "bloquear, cerrar sesión, apagar"
 
 msgid "battery"
 msgstr "batería"
@@ -402,8 +402,8 @@ msgstr "cerrar sesión"
 msgid "suspend"
 msgstr "suspender"
 
-msgid "suspend: this machine cannot suspend"
-msgstr "suspender: este equipo no puede suspenderse"
+msgid "this computer cannot suspend"
+msgstr "este equipo no puede suspender"
 
 msgid "restart"
 msgstr "reiniciar"
@@ -896,8 +896,8 @@ msgstr "unidades de red"
 msgid "this computer"
 msgstr "este equipo"
 
-msgid "restart and shut down: spark-shell on desktop at a terminal sets them up (sudo once)"
-msgstr "reiniciar y apagar: spark-shell on desktop, en una terminal, los configura (sudo una vez)"
+msgid "no restart or shut down -- finish setup"
+msgstr "no se puede reiniciar ni apagar -- termina la configuración"
 
 msgid "no keyring"
 msgstr "sin llavero"
@@ -1198,8 +1198,8 @@ msgid_plural "closes %s windows: %s"
 msgstr[0] "cierra %s ventana: %s"
 msgstr[1] "cierra %s ventanas: %s"
 
-msgid "restart and shut down: no logind or sudo rule here"
-msgstr "reiniciar y apagar: aquí no hay regla de logind ni de sudo"
+msgid "no restart or shut down: no logind or sudo rule"
+msgstr "no se puede reiniciar ni apagar: no hay regla de logind ni de sudo"
 
 msgid "recent"
 msgstr "recientes"
@@ -2173,8 +2173,8 @@ msgstr "suspender, reiniciar y apagar desde el diálogo"
 msgid "restart and shut down from the dialog; this machine cannot suspend"
 msgstr "reiniciar y apagar desde el diálogo; este equipo no puede suspender"
 
-msgid "power takes lock, suspend, logout, restart or shutdown"
-msgstr "power admite lock, suspend, logout, restart o shutdown"
+msgid "power takes lock, suspend, logout, restart or shutdown, or battery-warning or battery-shutdown and on or off"
+msgstr "power admite lock, suspend, logout, restart o shutdown, o battery-warning o battery-shutdown y on u off"
 
 msgid "not on macOS, which has its own lock"
 msgstr "no en macOS, que tiene su propio bloqueo"
@@ -11900,11 +11900,11 @@ msgstr "tú"
 msgid "wired, VPN and firewall"
 msgstr "cable, VPN y cortafuegos"
 
-msgid "printers and scanners"
-msgstr "impresoras y escáneres"
+msgid "printers, scanners"
+msgstr "impresoras, escáneres"
 
-msgid "people, passwords, AI access"
-msgstr "personas, contraseñas y el acceso de la IA"
+msgid "users, passwords, ai access"
+msgstr "usuarios, contraseñas, acceso de la ia"
 
 msgid "tools, the model and talk"
 msgstr "herramientas, el modelo y hablar"
@@ -12073,17 +12073,35 @@ msgstr "batería baja"
 msgid "warning"
 msgstr "aviso"
 
-msgid "a notice at 15% and at 5%"
-msgstr "un aviso al 15% y al 5%"
+msgid "a notification at 15% and at 5%"
+msgstr "una notificación al 15% y al 5%"
 
-msgid "at 5%, a minute to cancel, then shut down"
-msgstr "al 5%, un minuto para cancelar y luego se apaga"
+msgid "near empty, a minute to cancel, then shut down"
+msgstr "casi vacía, un minuto para cancelar y luego se apaga"
 
 msgid "time left"
 msgstr "tiempo restante"
 
-msgid "time to full"
-msgstr "tiempo hasta la carga"
+msgid "charge cycles"
+msgstr "ciclos de carga"
+
+msgid "power draw"
+msgstr "consumo"
+
+msgid "warn at %s%%"
+msgstr "avisar al %s%%"
+
+msgid "shut down at %s%%"
+msgstr "apagar al %s%%"
+
+msgid "charging"
+msgstr "cargando"
+
+msgid "discharging"
+msgstr "descargando"
+
+msgid "not charging"
+msgstr "no se está cargando"
 
 msgid "health"
 msgstr "salud"

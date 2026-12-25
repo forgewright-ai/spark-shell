@@ -444,7 +444,7 @@ A	loading…
 6	pointer takes default, or a cursor theme's name and its size in pixels (Adwaita 32)
 6	portrait takes a picture, or none
 6	position takes two whole coordinates, -65535 to 65535
-6	power takes lock, suspend, logout, restart or shutdown
+6	power takes lock, suspend, logout, restart or shutdown, or battery-warning or battery-shutdown and on or off
 4	power-off was requested, but the device is still present; refresh the devices
 4	powering off this enclosure would affect another drive; disconnect its volumes using native controls
 6	preview takes a palette's name, or off
@@ -546,7 +546,7 @@ A	loading…
 6	storage: login takes a share's address and state on or off
 6	storage: restore takes a share's address, saved login, yes or no and connected yes or no
 10	suspend, restart and shut down from the dialog
-7	suspend: this machine cannot suspend
+7	this computer cannot suspend
 4	sway and %s; logging in on tty1 starts it
 6	takes the login screen away
 10	talk is a page of the dialog: spark-shell dialog talk

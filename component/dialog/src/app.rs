@@ -401,12 +401,12 @@ pub const SETTINGS: [(&str, &str, &str); 16] = [
     ("bt", "bluetooth", "devices nearby"),
     ("lan", "network", "wired, VPN and firewall"),
     ("output", "sound", "output, microphone, media"),
-    ("storage", "storage", "drives and free space"),
+    ("storage", "storage", "drives, network drives, free space"),
     ("keyboard", "input", "keyboard, mouse, touchpad"),
-    ("printers", "printing", "printers and scanners"),
-    ("notifications", "notifications", "do not disturb, the last few"),
-    ("power", "power", "lock, suspend, restart"),
-    ("accounts", "accounts", "people, passwords, AI access"),
+    ("printers", "printing", "printers, scanners"),
+    ("notifications", "notifications", "do not disturb, history"),
+    ("power", "power", "lock, log out, shut down"),
+    ("accounts", "accounts", "users, passwords, ai access"),
     // the clock's settings and the language on one page (the owner, 2026-12-24: "Why so many levels and the empty
     // screen?"), the page the Calendar's time row opens too
     ("clock", "time & language", "time zone, time format, language"),
