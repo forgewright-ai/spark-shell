@@ -103,13 +103,19 @@ storage_page_rows() {   # home's page of storage (group four): the system disk f
     ! netdrive_here || printf -- '-\t%s\tconnect\tnetwork drives||\n' "$(tl 'connect to server')"
 }
 provide_netdrive_page() {   # provide_netdrive_page ADDRESS -> a network drive's page: its address and user; a saved one connect at login as a switch, and forget
-    _ngr=$(netdrive_rows | ADDR=$1 awk -F '\037' '$1 == ENVIRON["ADDR"] { print; exit }'); [ -n "$_ngr" ] || return 1
-    printf '%s\n' "$_ngr" | jq -Rc --slurpfile T "$(lang_json)" '
+    netdrive_rows > "$TMP/netdrive.p"
+    _ngr=$(ADDR=$1 awk -F '\037' '$1 == ENVIRON["ADDR"] { print; exit }' "$TMP/netdrive.p"); [ -n "$_ngr" ] || return 1
+    # its title is its row's name: the share alone ("media"), the host only where two saved drives share it; the
+    # address fact says the server (the coordinator, 2026-12-25)
+    _ngn=$(printf '%s\n' "$_ngr" | awk -F '\037' '{ print $2 }')
+    _ngs=${_ngn% on *}
+    [ "$(S=$_ngs awk -F '\037' '$2 == ENVIRON["S"] || index($2, ENVIRON["S"] " on ") == 1 { c++ } END { print c + 0 }' "$TMP/netdrive.p")" -gt 1 ] || _ngn=$_ngs
+    printf '%s\n' "$_ngr" | jq -Rc --arg name "$_ngn" --slurpfile T "$(lang_json)" '
         def tr: ($T[0][.] // .);
         split("\u001f") | . as [$a, $n, $p, $u, $l]
         | def row: {sign: "blank", tool: null, more: [], columns: [], children: null, group: null} + .;
           def t($x; $s): {name: $x, arguments: ({address: $a} + $s)};
-        {title: $n, rows: ([{id: "storage:drive:address", text: ("address" | tr), columns: [$a], row_kind: "fact"} | row]
+        {title: $name, rows: ([{id: "storage:drive:address", text: ("address" | tr), columns: [$a], row_kind: "fact"} | row]
             + (if $u != "" then [{id: "storage:drive:user", text: ("user" | tr), columns: [$u], row_kind: "fact"} | row] else [] end)
             + (if $l != "" then [{id: "storage:drive:login", text: ("connect at login" | tr), row_kind: "switch",
                 switch: {on: ($l == "login"), turn_on: t("storage_login"; {state: "on"}), turn_off: t("storage_login"; {state: "off"})}} | row,

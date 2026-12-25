@@ -352,3 +352,19 @@ fn a_long_row_name_is_whole_at_600_wide() {
     let cut = network::names_cut_at_600();
     assert!(cut.is_empty(), "{cut:?}");
 }
+
+/// Power's battery facts stand at a row's pitch, each value whole on its line.
+#[test]
+fn battery_facts_are_one_fact_look() {
+    portuguese();
+    let (pitch, cut) = network::battery_facts();
+    assert_eq!(pitch, vec![44.0, 44.0]);
+    assert!(cut.is_empty(), "{cut:?}");
+}
+
+/// A drive's own name is the person's word, never translated.
+#[test]
+fn a_drives_own_name_is_never_translated() {
+    portuguese();
+    assert_eq!(network::drive_names(), ["media", "backup", "photos"]);
+}

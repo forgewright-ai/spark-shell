@@ -956,6 +956,8 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 and ([.columns[]? | strings | select(. != "")] | length > 0) then .muted = true | .row_kind = "fact" else . end) else . end)
             # find new devices stands apart from the devices: a group with no name is air before it
             | (if $s == "bluetooth" then .rows |= map(if .id == "bluetooth:scan" then .group = "" else . end) else . end)
+            # and join a hidden network from the networks, with the ip address after it (the designer, 2026-12-25)
+            | (if $s == "wifi" then .rows |= map(if (.tool.name // "") == "wifi_hidden" or (.id | startswith("wifi:network-settings")) then .group = "" else . end) else . end)
             | .rows |= map(if $s == "scanners" and (.id | startswith("scanners:row:scanner-")) then .children = ("spark-shell://scanners/rows/scanner/" + (.id | ltrimstr("scanners:row:scanner-"))) | .sign = "opens" else . end)   # a scanner opens its page (group four)
             | .rows |= map(if $s != "notifications" then .   # a history row: its app at the end of the row; clear all with nothing on the screen, dimmed in place (group four)
                 elif (.tool.name // "") == "notifications_restore" then .end = true

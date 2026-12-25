@@ -321,6 +321,8 @@ fn an_account_s_remove_asks_keep_or_delete_the_home_folder_and_enter_alone_remov
             (app.question_verb(), app.question_other()),
             ("remove, keep the home folder".into(), "remove and delete the home folder".into())
         );
+        // its path is the action, remove, never the answer's words (the coordinator, 2026-12-25: grace / remove)
+        assert_eq!(app.path().map(|p| p.here), Some("remove".to_string()));
     };
     ask(&mut app);
     app.enter();

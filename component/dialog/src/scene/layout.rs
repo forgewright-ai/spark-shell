@@ -625,7 +625,7 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
         if words.is_empty() || whole <= at {
             at
         } else {
-            let size = if c.shape.values && !words.contains(crate::ui::SEP) {
+            let size = if c.shape.values && words.matches(crate::ui::SEP).count() < 2 {
                 Size::Main
             } else {
                 Size::Small
@@ -690,9 +690,10 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
     let wx = wx.max(nx + w + m.air(VALUE_AIR));
     if !words.is_empty() && e - wx >= 2.0 * m.sw {
         // on a section's page and those it opens a row's one value is the text's size, as a fact's and a pick's
-        // beside it: a device's paired, ip address's dns (the UI/UX manager, 2026-12-25); in a list, home's finds,
-        // and a summary of several (a program's processes), the smaller text
-        let size = if c.shape.values && !*far && !words.contains(crate::ui::SEP) {
+        // beside it: a device's paired, ip address's dns, a vpn profile's kind and state (the UI/UX manager and the
+        // designer, 2026-12-25); in a list, home's finds, and a summary of three or more (a program's processes), the
+        // smaller text
+        let size = if c.shape.values && !*far && words.matches(crate::ui::SEP).count() < 2 {
             Size::Main
         } else {
             Size::Small

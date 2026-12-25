@@ -200,3 +200,38 @@ pub fn names_cut_at_600() -> Vec<String> {
         .filter(|w| w.contains('\u{2026}') && !w.starts_with("what does"))
         .collect()
 }
+
+/// Power's battery facts in the language: their pitch and each value on its line, whole (the coordinator,
+/// 2026-12-25: one look for a fact everywhere; "charge" wrapped at 30 pixels a row). The pitches and the cut words.
+pub fn battery_facts() -> (Vec<f64>, Vec<String>) {
+    let tr = spark_theme::lang::tr;
+    let f = |id: &str, t: &str, v: &str| serde_json::json!({"id": id, "text": tr(t), "columns": [v], "row_kind": "fact", "group": "battery", "sign": "blank", "tool": null, "more": []});
+    let charge = format!("80% \u{b7} {} \u{b7} 2:00", tr("discharging"));
+    let rows = serde_json::json!({"title": "power", "rows": [
+        {"id": "power:lock", "text": tr("lock"), "sign": "blank", "tool": {"name": "power_lock", "arguments": {}}, "more": []},
+        f("power:charge", "charge", &charge), f("power:health", "maximum capacity", "83%"), f("power:cycles", "charge cycles", "123")]});
+    let mut a = settings(&[("power", rows)]);
+    open(&mut a, "power");
+    let s = scene_of(&mut a);
+    let names: Vec<_> = words(&s)
+        .into_iter()
+        .filter(|w| w.1 == 48.0 && [tr("charge"), tr("maximum capacity"), tr("charge cycles")].contains(&w.0))
+        .map(|w| w.2)
+        .collect();
+    let pitch = names.windows(2).map(|p| p[1] - p[0]).collect();
+    let whole = words(&s).into_iter().any(|w| w.0 == charge);
+    (pitch, if whole { vec![] } else { vec![charge] })
+}
+
+/// A drive's and a network drive's own names on storage, as the language draws them: the person's words, never
+/// translated ("media" was "midia" in pt_BR, the coordinator, 2026-12-25).
+pub fn drive_names() -> Vec<String> {
+    let rows = serde_json::json!({"title": "storage", "rows": [
+        {"id": "storage:open fs:aa", "sign": "dot", "text": "media", "group": "ATA ST2000", "columns": ["12.4 gb free"], "tool": {"name": "storage_open", "arguments": {"id": "fs:aa"}}, "more": []},
+        {"id": "storage:connect nas:bb", "sign": "blank", "text": "backup", "group": "network drives", "columns": ["not connected"], "tool": {"name": "storage_connect", "arguments": {"id": "nas:bb"}}, "more": []},
+        {"id": "storage:mount fs:cc", "sign": "blank", "text": "photos", "group": "ATA ST2000", "columns": ["12.4 gb"], "tool": {"name": "storage_mount", "arguments": {"id": "fs:cc"}}, "more": []}]});
+    let mut a = settings(&[("storage", rows)]);
+    open(&mut a, "storage");
+    let p = a.providers.iter().position(|p| p.label == "storage").unwrap();
+    a.providers[p].rows.rows.iter().map(|r| r.text.clone()).collect()
+}

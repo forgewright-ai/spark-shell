@@ -8,6 +8,20 @@
 - A fact whose value is too long for the line beside its name takes
   the lines under it, whole. A row's long name stays whole and its
   value moves over, as far as the value still fits.
+- Wi-fi: an open network shows its signal alone, and join a hidden
+  network and the ip address stand apart from the networks.
+- A row's removal wears Delete, which removes the lit row as F8
+  does. While words are typed in the search, Delete edits them.
+- Every fact has one look: a row's pitch, its name whole, and its
+  value at the value column. Power's battery and about's hardware
+  facts too.
+- The ip address page with no network manager says why in one muted
+  phrase.
+- A vpn profile's kind and state stand at a row's size.
+- A drive's own name is never translated. A network drive's page is
+  titled by its row's name; its address says the server.
+- A question asked on a page of one thing says that page, then the
+  action: grace / remove.
 - Network's page says the wired connection's state, as settings
   does, never the firewall's. A firewall read polkit allowed with no
   prompt says loading, never waiting for authorization.

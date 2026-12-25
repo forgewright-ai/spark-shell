@@ -819,6 +819,28 @@ os.execv(sys.executable, [sys.executable, *flags, *sys.argv[1:]])
                     undo = result["structuredContent"]["undo"]
                     self.assertFalse(provider.call(undo["name"], **undo["arguments"]).get("isError"))
 
+    def test_an_open_network_shows_its_signal_alone_and_join_a_hidden_network_stands_apart(self):
+        # the designer, 2026-12-25: the lock tells a protected network, so "open" is no word; a gap before join a
+        # hidden network, as bluetooth has before find new devices
+        from display_test import Provider
+        native = Native()
+        native.observer.epoch = "b" * 32
+        for point in native.points.values():
+            point.update(Flags=False, RsnFlags=0)
+        state = {"active": "", "activation": "/", "ap": "/", "points": {p: {**v, "Ssid": v["Ssid"].hex()} for p, v in native.points.items()}}
+        self.fixture.write_text(json.dumps(state))
+        native.observer.close()
+        with Provider(self, section="wifi") as provider:
+            rows = provider.rows("spark-shell://wifi/rows")["rows"]
+        nets = [r for r in rows if (r.get("tool") or {}).get("name") == "wifi_connect"]
+        self.assertTrue(nets, rows)
+        for r in nets:
+            self.assertEqual([c for c in r.get("columns") or [] if c], [], r)
+            self.assertFalse(r.get("lock"), r)
+            self.assertNotEqual(r.get("group"), "", r)
+        hidden = next(r for r in rows if (r.get("tool") or {}).get("name") == "wifi_hidden")
+        self.assertEqual(hidden.get("group"), "", hidden)
+
     def test_rows_are_one_a_network_and_a_join_goes_through_one_exact_access_point(self):
         from display_test import Provider
         native = Native()

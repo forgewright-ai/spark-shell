@@ -2230,18 +2230,19 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             // a fact among facts: its label small, its value in the text's size at the facts' column, a long value on
             // lines under it, never cut (v0.182: updates' releases, about's machine, check's problems)
             Item::Row(..) | Item::Folder(_) | Item::Parent(_) if shape.facts && app.row_ref(it).is_some_and(fact) && among_facts(app, items, at) => {
-                if let Some(r) = app.row_ref(it) {
-                    // the value stands at the group's column, which is never past 55% of the list: its lines take the rest
-                    let n = (((room + m.px(24.0)).min(m.px(ROW_MAX)) * 0.45 - m.px(24.0)) / m.cw).floor().max(8.0) as usize;
-                    for (i, line) in crate::ui::wrap(&said(&r.columns), n).into_iter().enumerate() {
-                        out.push(Row {
-                            h: m.px(if i == 0 { 30.0 } else { 24.0 }),
-                            pick: None,
-                            k: K::Pair(if i == 0 { r.text.clone() } else { String::new() }, line),
-                        });
-                    }
-                }
-                None
+                // one look for a fact everywhere (the coordinator, 2026-12-25): a row's pitch, its name whole, its
+                // value at the value column, and a value too long for the line beside its name on the lines under it
+                app.row_ref(it).map(|r| {
+                    let value = said(&r.columns);
+                    let column = stop.unwrap_or_else(|| layout::value_stop(m));
+                    let at = column.max((cells(&r.text) + 2) as f64 * m.cw);
+                    let lines = if at + cells(&value) as f64 * m.cw <= room {
+                        1
+                    } else {
+                        layout::fact_lines(m, &value, room - column)
+                    };
+                    (one + (lines.saturating_sub(1)) as f64 * m.ch * 1.2, K::Stated(r.text.clone(), value))
+                })
             }
             Item::Row(..) | Item::Folder(_) | Item::Parent(_) if shape.c3 => app.row_ref(it).map(|row| {
                 if let Some(map) = &row.map {

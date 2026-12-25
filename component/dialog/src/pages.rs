@@ -100,8 +100,14 @@ impl App {
         }
         let title = self.title();
         let sub = self.subtitle();
+        // a question asked on a page of one thing says that page, then the action: grace / remove (the coordinator,
+        // 2026-12-25), never the place and the answer's words
         if let Mode::Confirm(_) = self.mode {
-            return path(title, sub);
+            let page = match &self.view {
+                View::Folder(..) => self.folder.as_ref().map(|(_, _, r)| r.title.trim().to_string()).filter(|t| !t.is_empty()),
+                _ => None,
+            };
+            return path(page.unwrap_or(title), sub);
         }
         if let Some(screen) = crate::appearance::modes_of(self) {
             return path(screen, sub);

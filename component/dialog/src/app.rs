@@ -1528,11 +1528,12 @@ impl App {
     pub fn key_rows(&self, rows: &mut [model::Row]) {
         key_new_rows(rows, self.cfg.keys.label(HintKey::New));
         key_settings_steps(rows, self.cfg.keys.label(HintKey::Open));
-        key_removals(rows, self.cfg.keys.label(HintKey::Trash));
+        key_removals(rows, self.cfg.keys.label(HintKey::Delete));
     }
 }
 
-/// The removal key worn by each row's own removal, so its actions show it.
+/// The removal key worn by each row's own removal, so its actions show it: Delete, which removes the lit row whenever
+/// the list has the keys (a bluetooth device's forget, the designer, 2026-12-25); F8 still does.
 fn key_removals(rows: &mut [model::Row], key: &str) {
     if key.is_empty() {
         return;
@@ -2332,7 +2333,7 @@ impl App {
                     }
                     key_new_rows(&mut rows.rows, self.cfg.keys.label(HintKey::New));
                     key_settings_steps(&mut rows.rows, self.cfg.keys.label(HintKey::Open));
-                    key_removals(&mut rows.rows, self.cfg.keys.label(HintKey::Trash));
+                    key_removals(&mut rows.rows, self.cfg.keys.label(HintKey::Delete));
                     // rows landing under a search move the list: the light follows the words, or the row a key lit (#339)
                     let before = self.searching().then(|| self.picks().get(self.sel).cloned()).flatten().map(|it| {
                         let key = self.prov_of(&it).zip(self.row_ref(&it).map(|r| r.id.clone()));
@@ -9296,7 +9297,7 @@ impl App {
         let mut rows = rows;
         key_new_rows(&mut rows.rows, self.cfg.keys.label(HintKey::New));
         key_settings_steps(&mut rows.rows, self.cfg.keys.label(HintKey::Open));
-        key_removals(&mut rows.rows, self.cfg.keys.label(HintKey::Trash));
+        key_removals(&mut rows.rows, self.cfg.keys.label(HintKey::Delete));
         self.providers[idx].rows = rows;
         self.providers[idx].dirty = false;
         self.providers[idx].last_read = Some(Instant::now());
@@ -9880,6 +9881,10 @@ impl App {
     pub fn subtitle(&self) -> String {
         // the question's page says its verb in the header: `power . shutdown`
         if let Mode::Confirm(s) = &self.mode {
+            // a remove whose answers say what becomes of the home folder is a remove in the path
+            if s.call.name == "accounts_remove" {
+                return spark_theme::lang::tr("remove");
+            }
             return self.question(s).verb;
         }
         match &self.view {
