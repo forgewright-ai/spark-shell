@@ -293,3 +293,26 @@ fn a_windows_page_lights_its_window_in_the_list_beside_it() {
         .cloned();
     assert!(matches!(item, Some(Item::Row(0, 1))), "{item:?} lit in {:?}", level.items);
 }
+
+#[test]
+fn the_turned_gallery_shows_the_poster_its_rows_and_their_actions() {
+    let mut a = landed("gallery", "spark-shell://theme/rows/gallery");
+    let (w, h) = (1200.0, 1920.0);
+    a.pane_fits = scene::splits(&M, w);
+    a.wide = scene::wide(&M, w);
+    a.wide3 = scene::wide3(&M, w);
+    let said = words(&frame(&mut a, w, h));
+    assert!(said.iter().any(|(t, _, _, s, _)| t == "Nord" && *s == spark_dialog::draw::Size::Lead), "the poster names the work");
+    assert!(said.iter().any(|(t, x, y, ..)| t == "open" && *x > 900.0 && *y < 1800.0), "the lit row's actions beside the rows");
+}
+
+#[test]
+fn a_turned_works_page_has_its_actions_beside_its_rows() {
+    let mut a = landed("a-theme", "spark-shell://theme/rows/gallery/rose-pine");
+    let (w, h) = (1200.0, 1920.0);
+    a.pane_fits = scene::splits(&M, w);
+    a.wide = scene::wide(&M, w);
+    a.wide3 = scene::wide3(&M, w);
+    let said = words(&frame(&mut a, w, h));
+    assert!(said.iter().any(|(t, x, y, ..)| t == "apply" && *x > 900.0 && *y < 1800.0), "{said:?}");
+}

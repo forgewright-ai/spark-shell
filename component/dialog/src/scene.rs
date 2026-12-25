@@ -3149,8 +3149,10 @@ fn page(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         return terminal_colors(app, pen, whole, shape);
     }
     let candidate = crate::appearance::poster(app).map(|(_, row)| row);
-    // full screen has the room: the gallery's lit work shows its poster as it is browsed (group five)
-    let candidate = if wide(&m, g.w) {
+    // full screen has the room, landscape or turned: the gallery's lit work shows its poster as it is browsed, and a
+    // turned screen's poster pages are framed too: the poster across the top, the rows and the actions under it
+    let turned = !wide(&m, g.w) && g.w >= m.px(900.0) && g.bottom - g.top > g.w && crate::appearance::gallery(&app.view);
+    let candidate = if wide(&m, g.w) || turned {
         candidate.or_else(|| {
             matches!(&app.view, View::Folder(_, uri) if uri == crate::appearance::GALLERY)
                 .then(|| crate::appearance::candidate(app).map(|(_, row)| row))
@@ -3159,7 +3161,7 @@ fn page(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     } else {
         candidate
     };
-    if wide(&m, g.w) {
+    if wide(&m, g.w) || (turned && (candidate.is_some() || crate::appearance::wallpaper(app).is_some())) {
         return page_framed(app, pen, g, items, shape, candidate);
     }
     let area = match (candidate, crate::appearance::wallpaper(app)) {
@@ -3231,6 +3233,9 @@ fn page_framed(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], shape: Shape, 
     // (group five): the rows once stood in a narrow column with a small poster at the right and the rest empty
     let turned = g.w < g.bottom - g.top && (candidate.is_some() || crate::appearance::wallpaper(app).is_some());
     if turned {
+        // one ground under the rows, from the left edge to the actions'
+        let panel = pen.t.panel;
+        pen.fill(f.list.to, g.top, f.acts.from - f.list.to, g.foot - g.top, panel);
         let whole = Area {
             left: g.inset,
             right: g.w - g.inset,
@@ -3247,6 +3252,9 @@ fn page_framed(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], shape: Shape, 
         let top = under.top + m.px(16.0);
         f.list.top = top;
         f.acts.top = top;
+        // the rows take the width up to the actions: no blank middle under the poster
+        f.list.right = f.acts.from - m.px(24.0);
+        f.list.to = f.acts.from;
     }
     let room = f.list.right - f.list.left - m.px(36.0);
     // a value at row size, as every page's: "ripples" was small beside "ripple" under includes (group five)
