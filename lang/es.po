@@ -13670,7 +13670,7 @@ msgid "would set up wi-fi in a terminal window"
 msgstr "configuraría el wi-fi en una ventana de terminal"
 
 msgid "wi-fi is not set up without a typed yes"
-msgstr "el wi-fi no se configura sin escribir yes"
+msgstr "el wi-fi no se configura sin escribir sí"
 
 msgid "managed by another program"
 msgstr "gestionado por otro programa"

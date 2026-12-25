@@ -13674,7 +13674,7 @@ msgid "would set up wi-fi in a terminal window"
 msgstr "configuraria o wi-fi em uma janela de terminal"
 
 msgid "wi-fi is not set up without a typed yes"
-msgstr "o wi-fi não é configurado sem digitar yes"
+msgstr "o wi-fi não é configurado sem digitar sim"
 
 msgid "managed by another program"
 msgstr "gerenciado por outro programa"

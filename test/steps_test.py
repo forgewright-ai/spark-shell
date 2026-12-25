@@ -397,6 +397,20 @@ class Wifi(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertLess(out.index("type yes to set up wi-fi: "), out.index("[sudo] password:"), out)
 
+    def test_the_prompt_the_word_and_the_refusal_agree_in_each_language(self):
+        for lang, prompt, word, no, refusal in (
+                ("pt_BR", "digite sim para configurar o wi-fi: ", "sim", "não", "o wi-fi não é configurado sem digitar sim"),
+                ("es", "escribe sí para configurar el wi-fi: ", "sí", "no", "el wi-fi no se configura sin escribir sí")):
+            self.h.env["SPARK_LANG"] = lang
+            (self.h.root / "root.log").unlink(missing_ok=True)
+            code, out = self.setup_step(no + "\n\n")
+            self.assertIn(prompt, out)
+            self.assertIn(refusal, out)
+            self.assertFalse((self.h.root / "root.log").exists(), out)
+            code, out = self.setup_step(word + "\n\n")
+            self.assertEqual(code, 0, out)
+            self.assertIn("enable --now NetworkManager", (self.h.root / "root.log").read_text())
+
     def test_no_and_an_empty_answer_install_nothing(self):
         for typed in ("no\n\n", "\n\n"):
             (self.h.root / "exec.log").unlink(missing_ok=True)
