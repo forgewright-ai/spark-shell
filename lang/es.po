@@ -13057,3 +13057,11 @@ msgstr "pista siguiente"
 
 msgid "previous track"
 msgstr "pista anterior"
+msgid "the bar's icons or names are spark-shell bar show icons, names or theme"
+msgstr "los iconos o nombres de la barra son spark-shell bar show icons, names o theme"
+
+msgid "home's icons or names are spark-shell home show icons, names or theme"
+msgstr "los iconos o nombres del inicio son spark-shell home show icons, names o theme"
+
+msgid "home's spacing is spark-shell home spacing none, groups or rows"
+msgstr "el espaciado del inicio es spark-shell home spacing none, groups o rows"

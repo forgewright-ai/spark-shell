@@ -272,7 +272,6 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 4	focus existing is unavailable here; choose application default in its details
 10	from the look in use
 6	gallery takes no word
-6	glyphs takes one word: signs or words
 10	help:spark-shell font FACE SIZE|none   set the console font, or use its own
 7	hide the on-screen keyboard
 6	hold takes start or stop, or nothing to say who holds the screen
@@ -300,7 +299,6 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 3	how much air stands between the apps.
 3	how much of the wallpaper shows through windows.
 3	how you talk to spark: a click on the mic, or off.
-6	icons takes one word: on or off
 6	idle takes off, or nothing: the idle screen now
 7	install NetworkManager
 6	install takes a gallery name of 40 letters at most
@@ -539,7 +537,6 @@ A	loading…
 4	some volumes were unmounted; drive ejection did not complete
 6	spacing takes none, groups or rows
 6	spacing takes none, groups, rows or theme
-6	spacing takes one word: none, groups or rows
 3,4	spark answers questions here; off, home only finds.
 3	spark's voice is off: spark voice clear turns it on.
 4	spark-shell %s is spark-shell %s now; the old words go in a later update
