@@ -14880,8 +14880,9 @@ if command -v ssh-keygen >/dev/null 2>&1; then
     fi
     release_tree "$V/w"; cp "$SH" "$V/w/spark-shell"
     _bws; BW add -A; BW commit -q -m new; BW tag -s -m v0.237 v0.237; BW push -q origin main v0.237; [ -z "$_bwreal" ] || BW push -q origin "$_ot"
+    _bwat=v0.237; [ -z "$_bwreal" ] || _bwat=$_ot
     # bwc NAME -> C: a clone at the old release (at the new one for the stand-in), in a fresh home
-    bwc() { fresh; git clone -q "$V/origin.git" "$V/$1"; git -C "$V/$1" -c advice.detachedHead=false checkout -q --detach "${_bwreal:+$_ot}${_bwreal:-v0.237}"; C=$V/$1/spark-shell; _bcf=$HOME/.config/spark-shell/config; mkdir -p "${_bcf%/*}"; }
+    bwc() { fresh; git clone -q "$V/origin.git" "$V/$1"; git -C "$V/$1" -c advice.detachedHead=false checkout -q --detach "$_bwat"; C=$V/$1/spark-shell; _bcf=$HOME/.config/spark-shell/config; mkdir -p "${_bcf%/*}"; }
     # bwup -> out, st: the old tree's update, or the stand-in: what v0.236.1's config_load exports (the file's bar keys, else
     # its defaults), then this tree's on as update execs it. _bwrd sets each line of _bwe; its heredoc stays out of the
     # $( ), where bash 5.3 drops the ";" after the heredoc's end and runs printf's words as export's
