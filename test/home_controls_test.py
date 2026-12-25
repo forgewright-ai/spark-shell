@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -183,6 +184,30 @@ class Pages(unittest.TestCase):
         self.assertEqual(set(done), {"home:row:size", "home:row:show", "home:row:app-spacing", "home:row:semantic", "home:row:previews",
                                      "home:row:clipboard", "home:row:attach", "home:row:types", "home:row:model"}, done)
         self.assertIn("DIALOG_ATTACH_TYPES=txt md pdf", (self.root / "config/spark-shell/config").read_text())
+
+    def test_a_typed_row_takes_only_its_asked_fields(self):
+        # the list's rule for a typed row (group six): the asked fields are left out on both sides, the rest must be the
+        # row's own. A fixed argument changed, or one argument more, is refused; a default the row holds for an asked
+        # field (gateway "none") never refuses what is typed in it. The rows are a fixture: no held page has such a row yet
+        rows = {"rows": [{"id": "dns", "text": "dns", "tool": {"name": "lan_dns", "arguments": {"device": "net:eth0:1", "servers": "auto"}, "ask": ["servers"]}},
+                         {"id": "address", "text": "address", "tool": {"name": "lan_address", "arguments": {"device": "net:eth0:1", "address": "", "gateway": "none"}, "ask": ["address", "gateway"]}}]}
+        (self.root / "lt").mkdir()
+        (self.root / "lt/rows.last").write_text(json.dumps(rows))
+        script = ('set -eu; . "$1/src/mcp.sh"; TMP=$2; sec=lan; _th=""; _name=$3; _plain=$4; _v=x; _arg=x; _act=x\n'
+                  'provide_in_use() { return 1; }; provide_refuse() { echo refused; }\n'
+                  'provide_call_listed 1 && echo listed')
+
+        def listed(name, arguments):
+            said = subprocess.run(["sh", "-c", script, "sh", str(REPO), str(self.root / "lt"), name, json.dumps(arguments)],
+                                  env={**self.env, "PROVIDE_SECTIONS": "lan"}, capture_output=True, text=True, timeout=30)
+            return said.stdout.strip()
+        for name, arguments, want in (
+                ("lan_dns", {"device": "net:eth0:1", "servers": "192.0.2.53"}, "listed"),
+                ("lan_dns", {"device": "net:eth9:1", "servers": "192.0.2.53"}, "refused"),
+                ("lan_dns", {"device": "net:eth0:1", "servers": "192.0.2.53", "gateway": "none"}, "refused"),
+                ("lan_address", {"device": "net:eth0:1", "address": "192.0.2.8/24", "gateway": "192.0.2.1"}, "listed"),
+                ("lan_address", {"device": "net:eth9:1", "address": "192.0.2.8/24", "gateway": "none"}, "refused")):
+            self.assertEqual(listed(name, arguments), want, (name, arguments))
 
     def test_the_home_dialog_without_spark_says_so_and_takes_no_call(self):
         # no spark: search by meaning, attach and the model chip say needs spark, as facts with no switch; file types is
