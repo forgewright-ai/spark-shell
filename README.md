@@ -30,7 +30,7 @@ boot screen, "loading operating system" in the system's language until
 the login screen, and in its place the question for a disk's password.
 It holds no name of the system or the machine. A serial console, a disk
 that unlocks by itself, or one not proven yet keeps the plain quiet boot.
-During a long disk check the line keeps moving; press Esc to see the
+During a long disk check the line keeps moving. Press Esc to see the
 messages.
 
 Each of these says what it will change and asks first. `--dry-run`
