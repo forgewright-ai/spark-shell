@@ -17,7 +17,7 @@
     {
       "id": "scanners:find",
       "sign": "blank",
-      "text": "look for scanners again",
+      "text": "find scanners",
       "tool": {
         "name": "scanners_find",
         "arguments": {}

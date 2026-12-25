@@ -162,7 +162,7 @@ provide_wait "$2" "$3"
         self.assertEqual(self.pauses("wifi", 5, own=looking), ["1"], "this watcher's last look saw it")
         self.assertEqual(self.pauses("wifi", 5, main=looking, own=listed), ["1"] * 5,
                          "the watcher's own look is the later one: a page not read again never keeps it hurried")
-        self.assertEqual(self.pauses("lan", 3, main=looking), ["3"], "another section's pause is its own")
+        self.assertEqual(self.pauses("wired", 3, main=looking), ["3"], "another section's pause is its own")
         self.assertEqual(self.pauses("wifi", ".1", poll=".1", main=looking), [".1"], "a set pause is kept as set")
 
 
@@ -177,11 +177,16 @@ PANEL_FACTS=${4:-}
 tl() { _t=$1; shift; if [ $# -eq 0 ]; then printf '%s' "$_t"; else printf "$_t" "$@"; fi; }   # lang.sh's tl, in English
 wifi_tool() { echo nmcli; }
 wifi_if() { echo wlan0; }
+wifi_radio() { echo on; }
+wifi_radio_way() { echo nmcli; }
+tln() { _n=$1; _o=$2; _m=$3; shift 3; if [ "$_n" = 1 ]; then printf "$_o" "$_n" "$@"; else printf "$_m" "$_n" "$@"; fi; }   # lang.sh's tln, in English
+bar_addr() { :; }
+lang_json() { echo "{}" > "$TMP/lang.json"; echo "$TMP/lang.json"; }
 wifi_interface() { echo '{}'; }
 wifi_profiles() { cat "$TMP/saved.json"; }
 wifi_access_points() { cat "$TMP/around.json"; }
 . "$REPO/src/sections.sh"
-panel_rows_wifi wifi "${3:-}"
+panel_rows_wifi wifi "${3:-}" | sed "/	network-settings /d"   # the switch first, then the networks; the ip address row is network_controls_test's
 """
 
     def lines(self, saved, around, full="", facts=""):
@@ -198,7 +203,7 @@ panel_rows_wifi wifi "${3:-}"
 
     def rows(self, saved, around, full=""):
         """The page's lines as (text, action, column) for SAVED profiles and the access points AROUND."""
-        lines = self.lines(saved, around, full)
+        lines = self.lines(saved, around, full)   # the first is the wi-fi switch
         return [(line[1], line[2], (line[3:] or [""])[0].split("|")[1] if len(line) > 3 and "|" in line[3] else "") for line in lines[1:]]
 
     @staticmethod
@@ -249,12 +254,13 @@ panel_rows_wifi wifi "${3:-}"
     def test_the_signal_is_a_plain_value_and_home_s_page_reads_it_apart_from_the_name(self):
         # The page drew a staircase of blocks after a name; the dialog now draws the bar's Wi-Fi icon from a number.
         # The panel's list and the model's brief keep the number in words; home's page gets the name alone and the
-        # number as a sixth field after the row's key, which provide_rows turns into the row's "signal".
+        # number as a sixth field after the row's key, which provide_rows turns into the row's "signal"; a seventh, lock,
+        # where a password guards a network it can join.
         saved, around = [self.profile("Home", ["wpa2"])], [self.point("Home", "wpa2", 71, "AA"), self.point("Cafe", "open", 30, "BB"),
                                                             self.point("Corp", "enterprise", 55, "CC", mutable=False)]
         self.assertEqual([row[0] for row in self.rows(saved, around)], ["Home 71% v saved", "forget Home", "Corp 55%", "Cafe 30%"])
         home = {line[1]: line[3:] for line in self.lines(saved, around, facts="1")[1:]}
-        self.assertEqual(home, {"Home v saved": ["|||||71"], "forget Home": [], "Corp": ["|enterprise|||near-" + "wifi-ap:CC"[-12:] + "|55"],
+        self.assertEqual(home, {"Home v saved": ["|||||71|lock"], "forget Home": [], "Corp": ["|wpa enterprise|||near-" + "wifi-ap:CC"[-12:] + "|55"],
                                 "Cafe": ["|open||||30"]})
         for extras in ("|||||71", "|open||||30"):
             self.assertEqual(len(extras.split("|")), 6, "GROUP|COLUMN|DATE|SUFFIX|KEY|SIGNAL")
@@ -276,13 +282,13 @@ provide_row_line wifi - Corp show '|enterprise|||near-abc'
 class AccessPoints(unittest.TestCase):
     def test_a_network_that_cannot_be_joined_here_says_why_in_a_word(self):
         self.assertEqual(wifi.why_not(True, True, True, "wpa2", object()), "")
-        self.assertEqual(wifi.why_not(True, True, True, "enterprise", object()), "enterprise")
-        self.assertEqual(wifi.why_not(True, True, True, "unsupported", object()), "unsupported security")
+        self.assertEqual(wifi.why_not(True, True, True, "enterprise", object()), "wpa enterprise")
+        self.assertEqual(wifi.why_not(True, True, True, "unsupported", object()), "security not supported")
         self.assertEqual(wifi.why_not(False, False, True, "wpa2", object()), "no name")
         self.assertEqual(wifi.why_not(False, True, False, "open", object()), "not an access point")
-        self.assertEqual(wifi.why_not(False, True, True, "enterprise", object()), "enterprise")
-        self.assertEqual(wifi.why_not(False, True, True, "unsupported", object()), "unsupported security")
-        self.assertEqual(wifi.why_not(False, True, True, "wpa3", None), "not ready to join")
+        self.assertEqual(wifi.why_not(False, True, True, "enterprise", object()), "wpa enterprise")
+        self.assertEqual(wifi.why_not(False, True, True, "unsupported", object()), "security not supported")
+        self.assertEqual(wifi.why_not(False, True, True, "wpa3", None), "not available now")
 
     def test_a_service_that_cannot_be_reached_is_named_as_a_person_knows_it(self):
         # The page shows this line. It names the service, never "the native Wi-Fi service".
@@ -440,12 +446,12 @@ class Profiles(unittest.TestCase):
         native = self.fixture("nmcli")
         native.active = native.entries[0]["path"]
         home = next(row for row in native.snapshot() if row["connected"])
-        self.assertEqual(native.act("disconnect", home["id"]), {"status": "succeeded", "receipt": "selected Wi-Fi profile disconnected"})
+        self.assertEqual(native.act("disconnect", home["id"]), {"status": "succeeded", "receipt": "disconnected"})
         path, interface, method, args = native.mutations[-1]
         self.assertEqual((path, interface, method, args), ("/org/freedesktop/NetworkManager", wifi.NM, "DeactivateConnection", ("/active",)))
         self.assertIs(type(args[0]), str, "an object path of its own, not the property's variant")
         self.assertEqual([row["connected"] for row in native.snapshot()], [False, False])
-        self.assertEqual(native.act("connect", home["id"]), {"status": "succeeded", "receipt": "selected Wi-Fi profile connected"})
+        self.assertEqual(native.act("connect", home["id"]), {"status": "succeeded", "receipt": "connected"})
         path, interface, method, args = native.mutations[-1]
         self.assertEqual((method, args), ("ActivateConnection", (home["path"], "/device/1", "/")))
         self.assertEqual([type(arg) for arg in args], [str, str, str])
@@ -465,7 +471,7 @@ class Profiles(unittest.TestCase):
                                    "org.freedesktop.DBus.Error.UnknownObject")
             return get(path, interface, name)
         with patch.object(native, "get", swapping), patch.object(wifi, "time", Clock()):
-            self.assertEqual(native.act("connect", target["id"]), {"status": "succeeded", "receipt": "selected Wi-Fi profile connected"})
+            self.assertEqual(native.act("connect", target["id"]), {"status": "succeeded", "receipt": "connected"})
         self.assertEqual(gone, ["/active"])
 
     def test_a_readback_that_never_comes_back_is_unconfirmed_at_the_deadline(self):

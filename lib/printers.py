@@ -342,8 +342,9 @@ def test_page(target):
     match = re.search(r"request id is (\S+)", out)
     if not match:
         raise Refused(tr("CUPS gave the test page no job number, so it is not confirmed"))
-    said = tr("test page sent to %s as job %s") % (target, match[1])
-    return {"receipt": said + (tr(", which waits while the printer is paused") if not queue["enabled"] else "")}
+    if not queue["enabled"]:
+        return {"receipt": tr("test page sent to paused %s as job %s, it waits") % (target, match[1])}
+    return {"receipt": tr("test page sent to %s as job %s") % (target, match[1])}
 
 
 def shown(key, value):

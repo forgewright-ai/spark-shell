@@ -22,7 +22,7 @@ const SECTIONS: &[&str] = &[
     "notifications",
     "output",
     "microphone",
-    "bt",
+    "bluetooth",
     "wifi",
     "storage",
     "theme",
