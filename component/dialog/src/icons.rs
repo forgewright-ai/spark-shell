@@ -267,7 +267,7 @@ const WIFI_NONE: &[Shape] = &[
 
 #[rustfmt::skip]
 const WIFI_OFF: &[Shape] = &[
-    Shape { ink: Ink::On, stroke: 1.3, path: &[Seg::M(8.0, 14.2), Seg::L(0.08, 6.28), Seg::C(2.18, 4.179, 5.029, 2.999, 8.0, 2.999), Seg::C(10.971, 2.999, 13.82, 4.179, 15.92, 6.28), Seg::Z] },
+    Shape { ink: Ink::On, stroke: 1.3, path: &[Seg::M(8.0, 14.2), Seg::L(0.222, 6.422), Seg::C(4.518, 2.126, 11.482, 2.126, 15.778, 6.422), Seg::Z] },
 ];
 
 #[rustfmt::skip]

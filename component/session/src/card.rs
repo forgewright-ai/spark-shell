@@ -645,7 +645,10 @@ mod tests {
         assert_eq!(at(&c, "keyboard br"), Some((WIDTH - INNER - 11.0, PROMPT)), "at the end of the question's row");
         assert_eq!(at(&c, "password"), Some((INNER, PROMPT)), "the question where it stood");
         l.another();
-        assert!(words(&login(&l, "09:41", WIDTH)).contains(&"keyboard br".to_string()), "a name typed is in the layout too");
+        assert!(
+            words(&login(&l, "09:41", WIDTH)).contains(&"keyboard br".to_string()),
+            "a name typed is in the layout too"
+        );
         // a card too narrow for both says the question alone
         let mut n = Login::new("void", "Void Linux", None);
         n.keyboard = "us+altgr-intl".into();

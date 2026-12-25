@@ -483,7 +483,9 @@ pub fn only_account(passwd: &str, login_defs: &str) -> Option<String> {
         let f: Vec<&str> = l.split(':').collect();
         let uid = f.get(2)?.parse::<u32>().ok()?;
         let shell = f.get(6).copied().unwrap_or("");
-        let shut = ["nologin", "false", "sync", "shutdown", "halt"].iter().any(|n| shell.rsplit('/').next() == Some(n));
+        let shut = ["nologin", "false", "sync", "shutdown", "halt"]
+            .iter()
+            .any(|n| shell.rsplit('/').next() == Some(n));
         (uid >= lo && uid <= hi && !shut && user_ok(f[0])).then(|| f[0].to_string())
     });
     let one = people.next()?;
@@ -757,11 +759,20 @@ mod tests {
     fn the_one_persons_account() {
         let sys = "root:x:0:0::/root:/bin/bash\n_greetd:x:901:901::/var/lib/greetd:/bin/false\nnobody:x:65534:65534::/:/usr/sbin/nologin\n";
         assert_eq!(only_account(&format!("{}ana:x:1000:1000:Ana:/h/a:/bin/bash\n", sys), ""), Some("ana".into()));
-        assert_eq!(only_account(&format!("{}ana:x:1000:1000::/h/a:/bin/bash\nbia:x:1001:1001::/h/b:/bin/sh\n", sys), ""), None);
+        assert_eq!(
+            only_account(&format!("{}ana:x:1000:1000::/h/a:/bin/bash\nbia:x:1001:1001::/h/b:/bin/sh\n", sys), ""),
+            None
+        );
         assert_eq!(only_account(sys, ""), None);
         // an account that cannot log in, or one outside the range login.defs gives, is no person's
-        assert_eq!(only_account(&format!("{}ana:x:1000:1000::/h/a:/bin/bash\nsvc:x:1001:1001::/:/usr/sbin/nologin\n", sys), ""), Some("ana".into()));
-        assert_eq!(only_account(&format!("{}ana:x:500:500::/h/a:/bin/bash\n", sys), "UID_MIN 500\nUID_MAX 60000\n"), Some("ana".into()));
+        assert_eq!(
+            only_account(&format!("{}ana:x:1000:1000::/h/a:/bin/bash\nsvc:x:1001:1001::/:/usr/sbin/nologin\n", sys), ""),
+            Some("ana".into())
+        );
+        assert_eq!(
+            only_account(&format!("{}ana:x:500:500::/h/a:/bin/bash\n", sys), "UID_MIN 500\nUID_MAX 60000\n"),
+            Some("ana".into())
+        );
         assert_eq!(only_account(&format!("{}ana:x:500:500::/h/a:/bin/bash\n", sys), ""), None);
         assert_eq!(only_account("ana bia:x:1000:1000::/h/a:/bin/sh\n", ""), None);
     }

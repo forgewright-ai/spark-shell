@@ -123,7 +123,7 @@ def wifi(form):
     """on: three bands; fair and weak: the outer bands faint, by the signal; none (on, no network): every band faint;
     off (the radio off): the fan as a hollow outline, no bands (the owner's sign A, 2026-12-24)."""
     if form == "off":
-        return path("M8,14.2 L%.3f,%.3f A11.2,11.2 0 0 1 %.3f,%.3f Z" % (8 - 11.2 * K, 14.2 - 11.2 * K, 8 + 11.2 * K, 14.2 - 11.2 * K), w=1.3)
+        return path("M8,14.2 L%.3f,%.3f A11,11 0 0 1 %.3f,%.3f Z" % (8 - 11 * K, 14.2 - 11 * K, 8 + 11 * K, 14.2 - 11 * K), w=1.3)
     faint = {"fair": (FAINT, ON, ON), "weak": (FAINT, FAINT, ON), "none": (FAINT, FAINT, FAINT)}.get(form, (ON, ON, ON))
     return band(8, 14.6, 9.2, 12.2, faint[0]) + band(8, 14.6, 4.6, 7.6, faint[1]) + band(8, 14.6, 0, 3.2, faint[2])
 
