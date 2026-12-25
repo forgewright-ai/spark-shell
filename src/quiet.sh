@@ -124,7 +124,8 @@ pending_drop() { [ -f "$REBUILD" ] || return 0; grep -vx "$1" "$REBUILD" > "$TMP
 boot_rebuild() {   # boot_rebuild grub|uki|image -- update-grub, mkinitcpio -P or the family's own image rebuild as root; the pending mark goes when it held
     case $1 in
         grub) set -- grub update-grub ;;
-        image) _bi=$(screen_image "$(screen_family "$(boot_shape)")"); [ -n "$_bi" ] || { pending_drop image; return 0; }
+        image) [ -e "$ROOT/$SCREEN_DIR" ] || { images_clear; return; }   # the theme gone: every image that still holds it
+            _bi=$(screen_image "$(screen_family "$(boot_shape)")"); [ -n "$_bi" ] || { pending_drop image; return 0; }
             # shellcheck disable=SC2086   # the family's command and its words
             set -- image $_bi ;;
         *) set -- uki mkinitcpio -P ;;
@@ -319,7 +320,7 @@ GRUB_TEXT_BLACK=yes
 GRUB_FAILED_WAIT=30
 screen_sums() {   # -> the sha256 of every file of the theme as released, and its path under asset/boot
     cat <<'EOF'
-e36763a235a46d1776bf353a4c28f501621f73487e7852ed633f2cf50041a938 spark-shell-quiet.plymouth
+48bcc26fe7990a3d433ea3f6508b35e8a64497133282da47158a581d64d10eb8 spark-shell-quiet.plymouth
 d53bc20900ef90098f012d534637405a9d880e5efeefc436ca3a15f05c31acc7 entry.png
 e46ae6c436bcceabb4a88f6b0bcc20fba1a0592cdbeaffc949c5027fd6acd450 bullet.png
 f33c5f191f5f048b1fdeee1dae3636d4b3a37bd4a9a514b2df102e2e90fa7cca en/grub.txt
@@ -366,6 +367,54 @@ screen_image() {   # screen_image FAMILY -> the family's own rebuild of the earl
         void) _kv=$(uname -r); echo "dracut -f $ROOT/boot/initramfs-$_kv.img $_kv" ;;   # the running kernel's image, by its name
     esac
 }
+screen_images() {   # screen_images FAMILY -> VERSION IMAGE, the early boot image of each installed kernel (its modules there), a line each
+    case $1 in
+        debian|ubuntu) set -- "$ROOT"/boot/initrd.img-* ;;
+        void) set -- "$ROOT"/boot/initramfs-*.img ;;
+        *) return 0 ;;
+    esac
+    for _ii in "$@"; do
+        [ -f "$_ii" ] || continue
+        _iv=${_ii##*/}; _iv=${_iv#initrd.img-}; _iv=${_iv#initramfs-}; _iv=${_iv%.img}
+        [ -d "$ROOT/lib/modules/$_iv" ] || [ -d "$ROOT/usr/lib/modules/$_iv" ] || continue
+        echo "$_iv $_ii"
+    done
+}
+screen_image_of() {   # screen_image_of FAMILY VERSION -> the family's own rebuild of that kernel's image alone
+    case $1 in
+        debian|ubuntu) echo "update-initramfs -u -k $2" ;;
+        void) echo "dracut -f $ROOT/boot/initramfs-$2.img $2" ;;
+    esac
+}
+screen_built() {   # screen_built FAMILY -> the image on's rebuild writes: the running kernel's on Void, the newest on Debian and Ubuntu (update-initramfs -u)
+    case $1 in
+        void) echo "$ROOT/boot/initramfs-$(uname -r).img" ;;
+        *) screen_images "$1" | sort -V | tail -1 | cut -d' ' -f2- ;;
+    esac
+}
+image_holds() {   # image_holds FAMILY IMAGE -- 0: the image holds our theme, 1: it does not, 2: it could not be read
+    case $1 in void) _il=lsinitrd ;; ubuntu) if dracut_here; then _il=lsinitrd; else _il=lsinitramfs; fi ;; *) _il=lsinitramfs ;; esac
+    command -v "$_il" >/dev/null 2>&1 || return 2
+    root_do "$_il" "$2" </dev/null > "$TMP/imglist" 2>/dev/null || return 2
+    grep -q "usr/share/plymouth/themes/$SCREEN_NAME/$SCREEN_NAME.plymouth" "$TMP/imglist" || return 1
+}
+images_clear() {   # every installed kernel's image that holds our theme, or could not be read, rebuilt one at a time (a kernel
+    # update packs the theme in by itself); the first that fails or still holds it stops the rest, the rebuild stays pending, the row names it
+    _cf=$(screen_family "$(boot_shape)"); [ -n "$_cf" ] || { pending_drop image; return 0; }
+    screen_images "$_cf" > "$TMP/images"
+    while read -r _cv _ci; do
+        _ch=0; image_holds "$_cf" "$_ci" || _ch=$?
+        [ "$_ch" != 1 ] || continue
+        _cc=$(screen_image_of "$_cf" "$_cv")
+        # shellcheck disable=SC2086   # the family's command and its words
+        if root_do $_cc </dev/null >/dev/null 2>&1; then
+            _ch=0; image_holds "$_cf" "$_ci" || _ch=$?
+            [ "$_ch" = 0 ] || continue
+        fi
+        row todo quiet "boot: $_cc failed -- spark-shell on runs it again"; acting=0; return 1
+    done < "$TMP/images"
+    pending_drop image
+}
 screen_readback() {   # screen_readback FAMILY -> the family's own tool that says the theme plymouth starts with
     case $1 in
         debian|void) echo plymouth-set-default-theme ;;
@@ -379,11 +428,19 @@ screen_extras() {   # screen_extras FAMILY -> the family's own files the boot sc
         ubuntu) if ubuntu_dracut; then echo etc/dracut.conf.d/zz-spark-shell-quiet.conf; else echo etc/initramfs-tools/conf.d/zz-spark-shell-quiet; fi ;;
         all) printf '%s\n' etc/initramfs-tools/conf.d/zz-spark-shell-quiet etc/dracut.conf.d/zz-spark-shell-quiet.conf etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-quiet.conf; return 0 ;;
     esac
-    [ "$(init_shape)" != systemd ] || echo etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-quiet.conf   # the loading line stays until the login screen draws
+    [ "$(init_shape)" != systemd ] || [ -z "$(ply_quit_line)" ] || echo etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-quiet.conf   # only where the distro's unit keeps the splash
+}
+ply_quit_line() {   # -> the distro's own plymouth-quit.service ExecStart line with --retain-splash taken out, when it has one; nothing when it
+    # quits plainly or is not there. A splash kept with nothing graphical after it leaves tty1 black (no login screen, or one that failed)
+    for _qu in "$ROOT/usr/lib/systemd/system/plymouth-quit.service" "$ROOT/lib/systemd/system/plymouth-quit.service"; do
+        [ -f "$_qu" ] || continue
+        grep '^[[:space:]]*ExecStart=.*--retain-splash' "$_qu" | head -1 | sed 's/[[:space:]]*--retain-splash//g'
+        return 0
+    done
 }
 RC_LOCAL=etc/rc.local
 rc_local_want() {   # Void: runit has no unit that ends plymouth, so rc.local does, before the services; a plymouth that does not answer holds it 5 s at most, and never fails the file
-    echo 'timeout 5 plymouth quit --retain-splash >/dev/null 2>&1 || :'
+    echo 'timeout 5 plymouth quit >/dev/null 2>&1 || :'   # a plain quit: tty1 back in text, also with no login screen or one that failed
 }
 rc_local_why() {   # -> why /etc/rc.local cannot end plymouth: not run at boot, or an exit before its end; nothing when it can
     [ -x "$ROOT/$RC_LOCAL" ] || { echo "$(tl 'boot screen: left alone, /etc/rc.local is not executable')"; return 0; }
@@ -409,7 +466,7 @@ screen_extra_text() {   # screen_extra_text PATH -> its lines
     case $1 in
         */initramfs-tools/*) echo 'FRAMEBUFFER=y' ;;
         */dracut.conf.d/*) if [ "$(os_id)" = ubuntu ]; then ubuntu_dracut_text; else echo 'add_dracutmodules+=" plymouth "'; fi ;;
-        */plymouth-quit.service.d/*) printf '%s\n' '[Service]' 'ExecStart=' 'ExecStart=-/usr/bin/plymouth quit --retain-splash' ;;
+        */plymouth-quit.service.d/*) printf '%s\n' '[Service]' 'ExecStart=' "$(ply_quit_line)" ;;
     esac
 }
 screen_lang() {   # -> en | pt_BR | es: the system's language; any other is English
@@ -527,6 +584,14 @@ ply_theme() {   # ply_theme FILE [NAME] -> FILE with the Theme= line of [Daemon]
         { print }
         END { if (!done && t != "") { if (!seen) print "[Daemon]"; else if (!d) print "[Daemon]"; print "Theme=" t } }' "$1"
 }
+ply_empty_out() {   # ply_empty_out FILE -> FILE without a [Daemon] section that holds no line (blank lines aside)
+    LC_ALL=C awk '
+        function flush() { if (held != "" && body) printf "%s", held; held = ""; body = 0 }
+        /^\[/ { flush(); if ($0 == "[Daemon]") { held = $0 "\n"; next } }
+        held != "" { held = held $0 "\n"; if ($0 !~ /^[ \t]*$/) body = 1; next }
+        { print }
+        END { flush() }' "$1"
+}
 ply_theme_of() { sed -n '/^\[Daemon\]/,/^\[/s/^[ \t]*Theme[ \t]*=[ \t]*//p' "$1" 2>/dev/null | head -1; }   # ply_theme_of FILE -> the theme it sets
 screen_whole() {   # screen_whole SHAPE -> LANG WORDS of the boot screen in place, every file as released; false when one is not
     [ -f "$ROOT/$SCREEN_GRUB" ] && [ "$(ply_theme_of "$ROOT/$PLY_CONF")" = "$SCREEN_NAME" ] || return 1
@@ -594,7 +659,9 @@ screen_back() {   # every file of the boot screen out, plymouthd.conf back: the 
             if root_exists "$_pc.spark-shell-none"; then root_do rm -f "$_pc"; else root_do cp -p "$_pc.spark-shell-orig" "$_pc"; fi
         elif [ "$(ply_theme_of "$TMP/ply")" = "$SCREEN_NAME" ]; then   # changed since, still ours: the theme line alone goes back
             { root_read "$_pc.spark-shell-orig" || :; } > "$TMP/ply.orig"
-            ply_theme "$TMP/ply" "$(ply_theme_of "$TMP/ply.orig")" > "$TMP/ply.new"; root_put "$TMP/ply.new" "$_pc"
+            ply_theme "$TMP/ply" "$(ply_theme_of "$TMP/ply.orig")" > "$TMP/ply.new"
+            if ! grep -q '^\[Daemon\]' "$TMP/ply.orig"; then ply_empty_out "$TMP/ply.new" > "$TMP/ply.out"; cp "$TMP/ply.out" "$TMP/ply.new"; fi   # our [Daemon] goes with our line
+            root_put "$TMP/ply.new" "$_pc"
         fi   # a theme picked since is the person's: the file stays as it is
         root_do rm -f "$_pc.spark-shell-orig" "$_pc.spark-shell-none"
     fi
@@ -629,7 +696,7 @@ screen_apply() {   # screen_apply SHAPE -- quiet boot's new form, whole; false w
     plain_keep "$1"; plain_put "$1"
     screen_put "$_slang" "$_swords" "$_sfam" || { screen_undo "$1" "$_sold" kept; return 0; }
     _sbad="$(tl 'boot screen: the rebuild failed, all put back')"
-    if boot_rebuild image && boot_rebuilt grub; then
+    if boot_rebuild image && _sib=$(screen_built "$_sfam") && [ -n "$_sib" ] && image_holds "$_sfam" "$_sib" && boot_rebuilt grub; then   # the image read back: our theme in it
         grub_holds && { ok quiet "boot: the boot screen after a reboot (Esc in its first two seconds opens the menu)"; return 0; }
         _sbad="$(tl "boot screen: GRUB's new menu failed its check, all put back")"
     fi

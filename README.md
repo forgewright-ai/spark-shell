@@ -134,7 +134,7 @@ start a rescue system. Then by hand, as root inside the installed one:
     rm /etc/default/grub.d/zz-spark-shell-quiet.cfg
     rm /etc/grub.d/99_spark_shell_quiet
     sed -i '/^Theme=spark-shell-quiet$/d' /etc/plymouth/plymouthd.conf
-    update-initramfs -u
+    update-initramfs -u -k all
     update-grub
     systemctl disable greetd
     systemctl enable getty@tty1

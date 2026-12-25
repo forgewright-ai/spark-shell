@@ -16,3 +16,12 @@ BackgroundEndColor=0x000000
 
 [boot-up]
 UseEndAnimation=false
+SuppressMessages=true
+
+[shutdown]
+UseAnimation=false
+SuppressMessages=true
+
+[reboot]
+UseAnimation=false
+SuppressMessages=true

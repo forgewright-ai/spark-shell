@@ -487,11 +487,20 @@ EOF
 }
 
 screen_stubs() {   # the boot screen's root tools, never the machine's: update-initramfs, plymouth-set-default-theme and cryptsetup, a log, and a failure or an answer on a file of $H
+    # an image is a list of what it packs: our theme's file while the theme is there (and $H/nopack is not), for lsinitramfs and lsinitrd to read back
+    cat > "$H/lx/pack-image" <<EOF
+#!/bin/sh
+mkdir -p "$H/root/usr/lib/modules/\$2" "\${1%/*}"
+[ ! -e "$H/fail-image" ] && [ ! -e "$H/fail-image-\$2" ] || exit 1
+{ echo usr/lib/modules; [ -e "$H/nopack" ] || [ ! -f "$H/root/usr/share/plymouth/themes/spark-shell-quiet/spark-shell-quiet.plymouth" ] || echo usr/share/plymouth/themes/spark-shell-quiet/spark-shell-quiet.plymouth; } > "\$1"
+EOF
     cat > "$H/lx/update-initramfs" <<EOF
 #!/bin/sh
 echo "update-initramfs \$*" >> "$H/log"
-[ ! -e "$H/fail-image" ]
+if [ "\${2:-}" = -k ]; then v=\$3; else v=\$(ls "$H/root/usr/lib/modules" 2>/dev/null | sort -V | tail -1); [ -n "\$v" ] || v=\$(uname -r); fi
+exec "$H/lx/pack-image" "$H/root/boot/initrd.img-\$v" "\$v"
 EOF
+    for _li in lsinitramfs lsinitrd; do printf '#!/bin/sh\ncat "$1"\n' > "$H/lx/$_li"; done
     cat > "$H/lx/plymouth-set-default-theme" <<EOF
 #!/bin/sh
 echo "plymouth-set-default-theme \$*" >> "$H/log"
@@ -510,10 +519,11 @@ EOF
     cat > "$H/lx/dracut" <<EOF
 #!/bin/sh
 echo "dracut \$*" >> "$H/log"
-[ ! -e "$H/fail-image" ]
+[ "\$1" = -f ] && [ \$# = 3 ] || { [ ! -e "$H/fail-image" ]; exit; }
+exec "$H/lx/pack-image" "\$2" "\$3"
 EOF
     printf '#!/bin/sh\nexit 0\n' > "$H/lx/xbps-query"   # every package there: nothing is installed
-    chmod +x "$H/lx/update-initramfs" "$H/lx/plymouth-set-default-theme" "$H/lx/cryptsetup" "$H/lx/grub-script-check" "$H/lx/dracut" "$H/lx/xbps-query"
+    chmod +x "$H/lx/pack-image" "$H/lx/update-initramfs" "$H/lx/lsinitramfs" "$H/lx/lsinitrd" "$H/lx/plymouth-set-default-theme" "$H/lx/cryptsetup" "$H/lx/grub-script-check" "$H/lx/dracut" "$H/lx/xbps-query"
 }
 L() { PATH=$H/lx:$PATH sh "$SH" "$@"; }   # spark-shell as the uname stub says
 
@@ -3677,8 +3687,8 @@ screen_fixture() {   # screen_fixture [LANG] -- a Debian with systemd and GRUB, 
     printf 'LANG=%s\n' "${1:-en_US.UTF-8}" > "$H/root/etc/default/locale"
     sd=$H/root/usr/share/plymouth/themes/spark-shell-quiet
 }
-boot_paths() { (cd "$H/root" && find ./etc/default ./etc/grub.d ./etc/plymouth ./etc/initramfs-tools ./etc/systemd/system ./etc/crypttab ./usr/share/plymouth ./boot -type f ! -path ./boot/grub/grub.cfg 2>/dev/null | LC_ALL=C sort); }
-root_files() { boot_paths; }   # the boot's files under the fixture's root, grub.cfg aside (the rebuild's)
+boot_paths() { (cd "$H/root" && find ./etc/default ./etc/grub.d ./etc/plymouth ./etc/initramfs-tools ./etc/systemd/system ./etc/crypttab ./usr/share/plymouth ./boot -type f ! -path ./boot/grub/grub.cfg ! -path './boot/initrd.img-*' ! -path './boot/initramfs-*' 2>/dev/null | LC_ALL=C sort); }
+root_files() { boot_paths; }   # the boot's files under the fixture's root, grub.cfg and the images aside (the rebuilds')
 root_sums() { boot_paths | while IFS= read -r _rf; do printf '%s %s\n' "$(cksum < "$H/root/$_rf")" "$_rf"; done; }
 sd_is() { cmp -s "$sd/throbber-0001.png" "$REPO/asset/boot/$1/throbber-0001.png" && cmp -s "$sd/throbber-0007.png" "$REPO/asset/boot/$1/throbber-0007.png" && cmp -s "$sd/lock.png" "$REPO/asset/boot/$1/$2.png"; }
 qrow() { L check 2>&1 | grep '^[A-Za-z]* *quiet  ' || :; }
@@ -3686,12 +3696,13 @@ screen_fixture
 _b0=$(root_sums); _f0=$(root_files)
 out=$(L quiet boot on --yes 2>&1 || :)
 _want="$(printf '%s\n' "$_f0" './etc/default/grub.d/zz-spark-shell-quiet.cfg' './etc/grub.d/99_spark_shell_quiet' './etc/initramfs-tools/conf.d/zz-spark-shell-quiet' \
-    './etc/plymouth/plymouthd.conf.spark-shell-orig' './etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-quiet.conf' \
+    './etc/plymouth/plymouthd.conf.spark-shell-orig' \
     "$(for _w in spark-shell-quiet.plymouth entry.png bullet.png lock.png throbber-0001.png throbber-0002.png throbber-0003.png throbber-0004.png throbber-0005.png throbber-0006.png throbber-0007.png; do echo "./usr/share/plymouth/themes/spark-shell-quiet/$_w"; done)" | LC_ALL=C sort)"
 [ "$(root_files)" = "$_want" ] && [ "$(cat "$H/root/etc/plymouth/plymouthd.conf")" = "$(printf '[Daemon]\n# the distro theme\nTheme=spark-shell-quiet\nShowDelay=0')" ] \
     && [ "$(grep -E '^(update-initramfs|update-grub)' "$H/log" | paste -sd, -)" = 'update-initramfs -u,update-grub' ] && grep -qx '### BEGIN /etc/grub.d/99_spark_shell_quiet ###' "$H/root/boot/grub/grub.cfg" \
     && sd_is en lock-unlock && grep -qx 'BOOT_SCREEN=yes' "$HOME/.config/spark-shell/config" && [ "$(printf '%s\n' "$out" | tail -1)" = 'The boot is quiet from the next boot.' ] \
-    && ok "boot_screen_on_writes_exactly_the_listed_files (Debian): the theme, the GRUB lines, two files of the family's, the Theme line alone, the image then update-grub" || bad "boot_screen_on_writes_exactly_the_listed_files" "$out $(root_files) $(cat "$H/log")"
+    && grep -qx 'usr/share/plymouth/themes/spark-shell-quiet/spark-shell-quiet.plymouth' "$H/root/boot/initrd.img-$(uname -r)" \
+    && ok "boot_screen_on_writes_exactly_the_listed_files (Debian): the theme, the GRUB lines, the family's framebuffer file (no quit drop-in: its unit quits plainly), the Theme line alone, the image read back then update-grub" || bad "boot_screen_on_writes_exactly_the_listed_files" "$out $(root_files) $(cat "$H/log")"
 _gs=$(sh "$H/root/etc/grub.d/99_spark_shell_quiet")
 printf '%s\n' "$_gs" | grep -qx 'if \[ "$recordfail" = 1 \]; then set spark_menu=2; fi' && printf '%s\n' "$_gs" | grep -qx 'if \[ -n "$menu_auto_hide" -a "$menu_hide_ok" = 0 \]; then set spark_menu=2; fi' && printf '%s\n' "$_gs" | grep -qx '    set timeout=30' && printf '%s\n' "$_gs" | grep -qx 'set pager=0' && printf '%s\n' "$_gs" | grep -qx 'set pager=$spark_pager' \
     && printf '%s\n' "$_gs" | grep -qx 'echo "loading operating system ."' && printf '%s\n' "$_gs" | grep -qx 'echo "press ESC for boot menu"' && printf '%s\n' "$_gs" | grep -qx '    set timeout=-1' \
@@ -3716,13 +3727,15 @@ _pc=$(cat "$H/root/etc/plymouth/plymouthd.conf"); L quiet boot off >/dev/null 2>
     && ok "boot screen: no plymouthd.conf before on, a [Daemon] and our Theme line, and none again after off" || bad "plymouthd none" "$_pc"
 # a rebuild that fails (a full /boot): everything back, the keys say off, never on
 screen_fixture; _b0=$(root_sums); : > "$H/fail-image"
+mkdir -p "$H/root/usr/lib/modules/0.0.1-old" "$H/root/boot"; echo usr/share/plymouth/themes/spark-shell-quiet/spark-shell-quiet.plymouth > "$H/root/boot/initrd.img-0.0.1-old"   # an older kernel's image that holds the theme
 out=$(L quiet boot on --yes 2>&1 || :)
 [ "$(root_sums)" = "$_b0" ] && grep -qx 'BOOT_SCREEN=no' "$HOME/.config/spark-shell/config" && grep -qx 'QUIET_BOOT=no' "$HOME/.config/spark-shell/config" \
     && printf '%s\n' "$out" | grep -qx 'todo   quiet        boot screen: the rebuild failed, all put back' \
     && ! printf '%s\n' "$out" | grep -q 'The boot is quiet' && ! printf '%s\n' "$out" | grep -q '^ok     quiet' && [ "$(L quiet 2>&1 | tail -1 | cut -c1-10)" = 'boot   off' ] \
     && ok "a_failed_rebuild_restores_everything_and_the_state_says_off: every file as before, BOOT_SCREEN and QUIET_BOOT no, one todo row" || bad "a_failed_rebuild_restores_everything" "$out $(printf '%s\n' "$_b0" | diff - "$(root_sums)")"
 rm -f "$H/fail-image"; : > "$H/log"; yes y | head -20 | A on terminal >/dev/null 2>&1 || :   # a person's on, with its question
-grep -qx 'update-initramfs -u' "$H/log" && [ ! -e "$HOME/.local/state/spark-shell/boot-rebuild" ] && [ ! -e "$sd" ] && ok "boot screen: the image the failed rebuild left pending is rebuilt at the next on, nothing of the screen comes back" || bad "boot screen pending image" "$(cat "$H/log")"
+grep -qx 'update-initramfs -u -k 0.0.1-old' "$H/log" && [ ! -e "$HOME/.local/state/spark-shell/boot-rebuild" ] && [ ! -e "$sd" ] && ! grep -q spark-shell-quiet "$H/root/boot/initrd.img-0.0.1-old" \
+    && ok "boot screen: the image the failed rebuild left pending is rebuilt at the next on, nothing of the screen comes back" || bad "boot screen pending image" "$(cat "$H/log")"
 # the theme read back by the distro's tool is not ours: all put back, and said
 screen_fixture; _b0=$(root_sums); echo bgrt > "$H/readback"
 out=$(L quiet boot on --yes 2>&1 || :)
@@ -3791,7 +3804,7 @@ screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :; printf 'GRUB_TERMINA
 [ "$(qrow)" = "FAIL   quiet        login loud, boot quiet, the boot screen no longer fits: left alone, a serial console is named -- spark-shell quiet boot on again, or off" ] \
     && ok "check_row_serial_added_since: one row, on again or off" || bad "check_row_serial_added_since" "$(qrow)"
 out=$(L quiet boot on --yes 2>&1 || :)
-[ ! -e "$sd" ] && [ -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] && grep -qx 'Theme=bgrt' "$H/root/etc/plymouth/plymouthd.conf" && grep -qx 'update-initramfs -u' "$H/log" \
+[ ! -e "$sd" ] && [ -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] && grep -qx 'Theme=bgrt' "$H/root/etc/plymouth/plymouthd.conf" && grep -qx "update-initramfs -u -k $(uname -r)" "$H/log" \
     && ok "boot screen: on again with a serial console added takes the screen out, the plain quiet boot stays" || bad "serial added on again" "$out"
 # not whole, and still there with BOOT_SCREEN=no
 screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :; rm -f "$sd/throbber-0004.png"
@@ -3871,12 +3884,12 @@ void_screen() {   # void_screen [RCLOCAL-TEXT] -- a Void with GRUB, runit, an ex
     printf 'LANG=es_ES.UTF-8\n' > "$H/root/etc/locale.conf"
     sd=$H/root/usr/share/plymouth/themes/spark-shell-quiet
 }
-vfiles() { (cd "$H/root" && find ./etc ./usr ./boot -type f ! -path ./boot/grub/grub.cfg 2>/dev/null | LC_ALL=C sort | while IFS= read -r _vf; do printf '%s %s\n' "$(cksum < "$_vf")" "$_vf"; done); }
+vfiles() { (cd "$H/root" && find ./etc ./usr ./boot -type f ! -path ./boot/grub/grub.cfg ! -path './boot/initramfs-*' 2>/dev/null | LC_ALL=C sort | while IFS= read -r _vf; do printf '%s %s\n' "$(cksum < "$_vf")" "$_vf"; done); }
 void_screen; _b0=$(vfiles); _m0=$(ls -l "$H/root/etc/rc.local" | cut -c1-10); _kv=$(uname -r)
 out=$(L quiet boot on --yes 2>&1 || :)
 sd_is es lock-unlock && [ -f "$H/root/etc/grub.d/99_spark_shell_quiet" ] && [ "$(cat "$H/root/etc/dracut.conf.d/zz-spark-shell-quiet.conf")" = 'add_dracutmodules+=" plymouth "' ] \
     && [ ! -e "$H/root/etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-quiet.conf" ] && grep -qx 'Theme=spark-shell-quiet' "$H/root/etc/plymouth/plymouthd.conf" \
-    && [ "$(cat "$H/root/etc/rc.local")" = "$(printf '%s\n' '# Default rc.local for void; add your custom commands here.' 'echo mine > /run/mine' 'timeout 5 plymouth quit --retain-splash >/dev/null 2>&1 || : #spark-shell-quiet#')" ] \
+    && [ "$(cat "$H/root/etc/rc.local")" = "$(printf '%s\n' '# Default rc.local for void; add your custom commands here.' 'echo mine > /run/mine' 'timeout 5 plymouth quit >/dev/null 2>&1 || : #spark-shell-quiet#')" ] \
     && [ "$(ls -l "$H/root/etc/rc.local" | cut -c1-10)" = "$_m0" ] && [ "$(grep -E '^(dracut|update-grub)' "$H/log" | paste -sd, -)" = "dracut -f $H/root/boot/initramfs-$_kv.img $_kv,update-grub" ] \
     && grep -q 'spark-shell-quiet#$' "$H/root/etc/default/grub" && [ "$(printf '%s\n' "$out" | tail -1)" = 'The boot is quiet from the next boot.' ] \
     && ok "boot_screen_on_writes_exactly_the_listed_files (Void): es pictures, the dracut file, one marked line at the end of rc.local, its mode kept, dracut by the image's name then update-grub" || bad "boot screen on (Void)" "$out $(cat "$H/log") $(cat "$H/root/etc/rc.local")"
@@ -3890,7 +3903,7 @@ L quiet boot off >/dev/null 2>&1 || :
 [ "$(vfiles)" = "$_b0" ] && [ "$(ls -l "$H/root/etc/rc.local" | cut -c1-10)" = "$_m0" ] && [ ! -e "$sd" ] && [ "$(grep -c '^dracut' "$H/log")" = 2 ] \
     && ok "rc_local_with_the_persons_own_lines_comes_back_the_same_after_off (Void): every file byte for byte, its mode, the image rebuilt" || bad "void off" "$(printf '%s\n' "$_b0" | diff - "$(vfiles)")"
 void_screen "$(printf '#!/bin/sh\necho mine\nexit 0')"; L quiet boot on --yes >/dev/null 2>&1 || :
-[ "$(cat "$H/root/etc/rc.local")" = "$(printf '%s\n' '#!/bin/sh' 'echo mine' 'timeout 5 plymouth quit --retain-splash >/dev/null 2>&1 || : #spark-shell-quiet#' 'exit 0')" ] \
+[ "$(cat "$H/root/etc/rc.local")" = "$(printf '%s\n' '#!/bin/sh' 'echo mine' 'timeout 5 plymouth quit >/dev/null 2>&1 || : #spark-shell-quiet#' 'exit 0')" ] \
     && L quiet boot off >/dev/null 2>&1 && [ "$(cat "$H/root/etc/rc.local")" = "$(printf '#!/bin/sh\necho mine\nexit 0')" ] \
     && ok "boot screen (Void): a last exit 0 in rc.local, our line before it and gone after off" || bad "void exit 0" "$(cat "$H/root/etc/rc.local")"
 void_screen "$(printf '#!/bin/sh\n[ -e /run/x ] || exit 0\necho mine')"
@@ -3919,6 +3932,64 @@ sed -i.bak 's/^Theme=spark-shell-quiet$/Theme=spinner/' "$H/root/etc/plymouth/pl
 L quiet boot off >/dev/null 2>&1 || :
 cmp -s "$H/ply.picked" "$H/root/etc/plymouth/plymouthd.conf" && [ ! -e "$H/root/etc/plymouth/plymouthd.conf.spark-shell-orig" ] && [ ! -e "$sd" ] \
     && ok "quiet boot off: a theme picked after on stays, the file as the person left it" || bad "off theme picked" "$(cat "$H/root/etc/plymouth/plymouthd.conf")"
+# off leaves no empty [Daemon] of ours: a plymouthd.conf with no [Daemon] of its own, changed after on
+screen_fixture; printf '# Administrator customizations go in this file\n#[Daemon]\n#Theme=fade-in\n' > "$H/root/etc/plymouth/plymouthd.conf"
+L quiet boot on --yes >/dev/null 2>&1 || :; sed -i.bak '1i\
+# mine' "$H/root/etc/plymouth/plymouthd.conf"; rm -f "$H/root/etc/plymouth/plymouthd.conf.bak"
+L quiet boot off >/dev/null 2>&1 || :
+[ "$(cat "$H/root/etc/plymouth/plymouthd.conf")" = "$(printf '# mine\n# Administrator customizations go in this file\n#[Daemon]\n#Theme=fade-in')" ] \
+    && ok "quiet boot off: no empty [Daemon] of ours left behind, the person's line kept" || bad "off empty daemon" "$(cat "$H/root/etc/plymouth/plymouthd.conf")"
+# plymouth quits plainly on every shape: a drop-in only where the distro's unit keeps the splash, and then a plain quit
+screen_fixture; mkdir -p "$H/root/usr/lib/systemd/system"
+printf '[Unit]\nDescription=Terminate Plymouth Boot Screen\n[Service]\nExecStart=-/usr/bin/plymouth quit --retain-splash\nType=oneshot\n' > "$H/root/usr/lib/systemd/system/plymouth-quit.service"
+L quiet boot on --yes >/dev/null 2>&1 || :
+_qd=$H/root/etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-quiet.conf
+[ "$(cat "$_qd" 2>/dev/null)" = "$(printf '[Service]\nExecStart=\nExecStart=-/usr/bin/plymouth quit')" ] && ! grep -rq retain-splash "$H/root/etc" \
+    && [ "$(qrow)" = "ok     quiet        login loud, boot quiet, the boot screen, GRUB's messages hidden (spark-shell quiet boot off brings them back)" ] \
+    && ok "plymouth_quits_plainly: a distro unit that keeps the splash gets a drop-in with its own line, --retain-splash out" || bad "plymouth quits plainly (drop-in)" "$(cat "$_qd" 2>&1)"
+L quiet boot off >/dev/null 2>&1 || :; [ ! -e "$_qd" ] && ok "plymouth_quits_plainly: off takes the drop-in out" || bad "quit drop-in off" "$(ls "$H/root/etc/systemd/system")"
+screen_fixture; mkdir -p "$H/root/lib/systemd/system"
+printf '[Service]\nExecStart=-/usr/bin/plymouth quit\nType=oneshot\n' > "$H/root/lib/systemd/system/plymouth-quit.service"
+L quiet boot on --yes >/dev/null 2>&1 || :
+[ ! -e "$_qd" ] && [ -d "$sd" ] && ! grep -rq retain-splash "$H/root/etc" && ok "plymouth_quits_plainly: no drop-in where the distro's unit already quits plainly" || bad "plymouth quits plainly (no drop-in)" "$(ls -R "$H/root/etc/systemd" 2>&1)"
+_qr=$(grep -n 'plymouth quit --retain-splash' "$REPO/src/quiet.sh" || :)
+[ -z "$_qr" ] && ok "plymouth_quits_plainly: quiet.sh writes --retain-splash nowhere (Void's rc.local line included)" || bad "retain-splash written" "$_qr"
+# the image read back: our theme must be in the image the rebuild wrote, else all put back
+screen_fixture; _b0=$(root_sums); : > "$H/nopack"
+out=$(L quiet boot on --yes 2>&1 || :)
+[ "$(root_sums)" = "$_b0" ] && [ ! -e "$sd" ] && grep -qx 'BOOT_SCREEN=no' "$HOME/.config/spark-shell/config" && printf '%s\n' "$out" | grep -qx 'todo   quiet        boot screen: the rebuild failed, all put back' \
+    && ! printf '%s\n' "$out" | grep -q '^ok     quiet        boot: the boot screen' \
+    && ok "image_read_back: an image the rebuild wrote without our theme (Ubuntu 24.04's dracut path) fails on, all put back" || bad "image read back" "$out $(printf '%s\n' "$_b0" | diff - "$(root_sums)")"
+# off rebuilds every installed kernel's image that holds the theme, one at a time; the first failure stops the rest, pending, named
+twok() {   # twok -- two kernels, their images without the theme; on, then a kernel update packs it into the older one too
+    screen_fixture; mkdir -p "$H/root/usr/lib/modules/5.1.0-a" "$H/root/usr/lib/modules/5.2.0-b" "$H/root/boot"
+    echo usr/lib/modules > "$H/root/boot/initrd.img-5.1.0-a"; echo usr/lib/modules > "$H/root/boot/initrd.img-5.2.0-b"
+    L quiet boot on --yes >/dev/null 2>&1 || :; PATH=$H/lx:$PATH update-initramfs -u -k 5.1.0-a; : > "$H/log"
+}
+twok
+grep -q spark-shell-quiet.plymouth "$H/root/boot/initrd.img-5.1.0-a" && grep -q spark-shell-quiet.plymouth "$H/root/boot/initrd.img-5.2.0-b" || bad "two kernels fixture" "$(cat "$H/root/boot/initrd.img-5.1.0-a")"
+L quiet boot off >/dev/null 2>&1 || :
+[ "$(grep '^update-initramfs' "$H/log" | paste -sd, -)" = 'update-initramfs -u -k 5.1.0-a,update-initramfs -u -k 5.2.0-b' ] && ! grep -q spark-shell-quiet "$H/root/boot/initrd.img-5.1.0-a" "$H/root/boot/initrd.img-5.2.0-b" \
+    && [ ! -e "$HOME/.local/state/spark-shell/boot-rebuild" ] \
+    && ok "off_rebuilds_every_kernel_that_holds_the_theme: two kernels, each rebuilt alone, both images free of our files" || bad "off two kernels" "$(cat "$H/log")"
+twok; : > "$H/fail-image-5.1.0-a"
+out=$(L quiet boot off 2>&1 || :)
+[ "$(grep '^update-initramfs' "$H/log" | paste -sd, -)" = 'update-initramfs -u -k 5.1.0-a' ] && grep -qx image "$HOME/.local/state/spark-shell/boot-rebuild" \
+    && printf '%s\n' "$out" | grep -qx 'todo   quiet        boot: update-initramfs -u -k 5.1.0-a failed -- spark-shell on runs it again' \
+    && ok "off_stops_at_the_first_kernel_whose_rebuild_fails: the rest not run, the rebuild pending, the row names the kernel" || bad "off kernel fails" "$out $(cat "$H/log")"
+rm -f "$H/fail-image-5.1.0-a"; : > "$H/log"; L quiet boot off >/dev/null 2>&1 || :
+[ "$(grep '^update-initramfs' "$H/log" | paste -sd, -)" = 'update-initramfs -u -k 5.1.0-a,update-initramfs -u -k 5.2.0-b' ] && [ ! -e "$HOME/.local/state/spark-shell/boot-rebuild" ] \
+    && ok "off again after a failed kernel rebuild: both images rebuilt, nothing pending" || bad "off again kernels" "$(cat "$H/log")"
+# Void: the image of each kernel by its own name
+void_screen; mkdir -p "$H/root/usr/lib/modules/6.12.1_1" "$H/root/boot"; echo usr/lib/modules > "$H/root/boot/initramfs-6.12.1_1.img"
+L quiet boot on --yes >/dev/null 2>&1 || :; PATH=$H/lx:$PATH dracut -f "$H/root/boot/initramfs-6.12.1_1.img" 6.12.1_1; : > "$H/log"
+L quiet boot off >/dev/null 2>&1 || :
+grep -qx "dracut -f $H/root/boot/initramfs-6.12.1_1.img 6.12.1_1" "$H/log" && grep -qx "dracut -f $H/root/boot/initramfs-$(uname -r).img $(uname -r)" "$H/log" && ! grep -q spark-shell-quiet "$H/root/boot"/initramfs-*.img \
+    && ok "off_rebuilds_every_kernel_that_holds_the_theme (Void): dracut by each image's name" || bad "off two kernels void" "$(cat "$H/log")"
+# shutdown and restart: the theme draws no loading line and no message there (two-step's own modes); the words are for the start alone
+_tm=$(awk -F= '/^\[/ { s = $0; next } s == "[shutdown]" || s == "[reboot]" { print s $1 "=" $2 } s == "[boot-up]" && $1 == "SuppressMessages" { print s $1 "=" $2 }' "$REPO/asset/boot/spark-shell-quiet.plymouth" | LC_ALL=C sort | paste -sd' ' -)
+[ "$_tm" = '[boot-up]SuppressMessages=true [reboot]SuppressMessages=true [reboot]UseAnimation=false [shutdown]SuppressMessages=true [shutdown]UseAnimation=false' ] \
+    && ok "boot screen theme: no loading line at shutdown and restart, no system message in any mode" || bad "theme modes" "$_tm"
 # --- the boot screen on Ubuntu: its dracut packs our theme, the plugins and plymouth's units by name; GRUB's text as it is
 screen_fixture; printf 'ID=ubuntu\nID_LIKE=debian\n' > "$H/os-release"
 mkdir -p "$H/root/usr/bin" "$H/root/usr/lib/x86_64-linux-gnu/plymouth/renderers" "$H/root/usr/lib/systemd/system/initrd-switch-root.target.wants"; printf '#!/bin/sh\n' > "$H/root/usr/bin/dracut"; chmod +x "$H/root/usr/bin/dracut"
