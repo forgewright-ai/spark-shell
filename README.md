@@ -403,8 +403,10 @@ unbound. The defaults:
     Super+Tab goes back to the window before, and again to the one before that.
     Super+Ctrl+arrow places the window at a half, a quarter, then minimizes it.
     Super+Ctrl+arrow twice quickly sends the window to the next screen.
-    Super+m minimizes the window; Super+minus focuses minimized windows.
-    There, Shift+arrow moves an icon; p or a right click pins its app.
+    Super+m minimizes the window; Super+minus puts the keys on
+      minimized windows.
+    Among minimized windows, Shift+arrow moves an icon; p or a right
+      click pins its app.
     Super+Shift+f fills the screen below the bar, or puts the window back.
     Super+Shift+space floats the window, or tiles it again.
     Super+Shift+arrow moves the window a place over, then to the next screen.
