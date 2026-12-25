@@ -932,9 +932,17 @@ class Opens(unittest.TestCase):
         self.assertFalse(self.opens(0o640, 0o027, 0o2755, group=another), "the folder's group is the file's")
         others = [g for g in os.getgroups() if g != Path(tempfile.gettempdir()).stat().st_gid] if os.getuid() else [54321]
         if others:
+            def takes(g):   # a group this account may give a file: in a user namespace (the box's sandbox) a group of its
+                # own outside it shows as the overflow group, and a chown to it fails with EINVAL (the box's red runs)
+                with tempfile.NamedTemporaryFile() as f:
+                    try:
+                        os.chown(f.name, -1, g)
+                        return True
+                    except OSError:
+                        return False
             with tempfile.TemporaryDirectory() as probe:   # the group a file made here gets, which the folder below hands down
                 handed = Path(probe).stat().st_gid
-            given = next((g for g in others if g != handed), None)
+            given = next((g for g in others if g != handed and takes(g)), None)
             if given is not None:
                 self.assertTrue(self.opens(0o640, 0o027, 0o2755, owned=given, group=given),
                                 "the folder hands down its own group, which is not the one that reads the file now")

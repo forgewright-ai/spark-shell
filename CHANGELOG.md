@@ -44,6 +44,25 @@
   plane.
 - The network pages' words are shorter, and each is in Spanish and
   Brazilian Portuguese.
+- A fact has one look on every page: its name and its value at the
+  row's size, the value muted. Wired's link speed, the address and
+  gateway while automatic, and the firewall not read are facts. A
+  row's value on a page of settings is at the row's size.
+- The path names the page back goes to: network / ip address, and
+  ip address / method on its list. "red" in Spanish is the network.
+- Enter always says what it does. On a pick's list it says choose; on
+  the firewall not read, check. A row Enter does nothing on shows no
+  Enter. A question says its lit answer: the verb or keep working.
+- The key row shows no change by the arrows where the lit row takes
+  none: a question, a pick, a switch, an actions panel. A key's word
+  is dropped only when the row cannot hold it.
+- In a row's actions, forget and the other removals stand last, after
+  a gap.
+- A vpn undo row says which change it undoes: ipv6 dns servers, add,
+  remove.
+- An old clone's lan and bt mcp servers are removed on update, as the
+  other old sections are.
+- The wi-fi and bluetooth rows say no how-to line under them.
 
 ## v0.238
 

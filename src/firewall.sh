@@ -154,7 +154,7 @@ firewall_unread() {   # the firewall not read: one row, no switch and no picks; 
     _fu_person=false; provide_person_ok && _fu_person=true
     jq -cn --arg said "$_fus" --argjson person "$_fu_person" --slurpfile T "$(lang_json)" 'def tr: ($T[0][.] // .);
         {title:("firewall"|tr),state:$said,
-         rows:[{id:"firewall:unread",sign:"blank",text:("firewall"|tr),columns:[$said],
+         rows:[{id:"firewall:unread",sign:"blank",text:("firewall"|tr),columns:[$said],row_kind:"fact",
                 tool:(if $person then {name:"firewall_read",arguments:{}} else null end),more:[]}],
          short:["firewall:unread"]}'
 }

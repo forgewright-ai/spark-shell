@@ -97,9 +97,16 @@ provide_vpn_recoveries() {   # [CURSOR] -- bounded history pages, including unco
         vpn_request > "$TMP/vpn.history"; then
         printf '%s\n' '{"rows":[],"unreadable":true,"next":null}' > "$TMP/vpn.history"
     fi
-    jq -c --slurpfile T "$(lang_json)" 'def clean: '"$SCRUB_JQ"'; def tr: ($T[0][.] // .); {title:("vpn changes" | tr),state:("changes you can undo" | tr),rows:
+    jq -c --slurpfile T "$(lang_json)" 'def clean: '"$SCRUB_JQ"'; def tr: ($T[0][.] // .);
+        # each change says which it was, in the words its step has on the profile (v0.238.1 said its action in English)
+        def change: (if (.family == 4 or .family == 6) then "ipv" + (.family | tostring) + " " else "" end) as $f
+            | if .action == "address" and $f != "" then $f + "addresses" elif .action == "route" and $f != "" then $f + "routes"
+              elif .action == "routing" and $f != "" then $f + "routing" elif .action == "dns" and $f != "" then $f + "dns servers"
+              else ({create:"add", connect:"connect", "connect-saved":"connect", authenticate:"connect", disconnect:"disconnect",
+                     remove:"remove", endpoint:"server", "allowed-ips":"allowed ips", address:"address", dns:"dns"}[.action // ""] // "") end | tr;
+        {title:("vpn changes" | tr),state:("changes you can undo" | tr),rows:
         ([.rows[] | {id:.id, text:.name,
-            columns:[((if .available then "can be undone" else "not confirmed -- reopen" end) | tr)], uuid:.uuid,
+            columns:([change | select(. != "")] + [((if .available then "can be undone" else "not confirmed -- reopen" end) | tr)]), uuid:.uuid,
             tool:(if .available then {name:"vpn_restore",arguments:{receipt:.id}} else null end),more:[]}]
         + (if .next!=null then [{id:("vpn:recovery-page:" + .next),text:("more" | tr),tool:null,more:[],columns:[],children:("spark-shell://vpn/rows/recoveries/" + .next)}] else [] end)
         + (if .unreadable then [{id:"vpn:recovery-unavailable",text:("some changes could not be read" | tr),tool:null,more:[],columns:[],muted:true}] else [] end))} |

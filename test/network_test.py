@@ -1083,7 +1083,7 @@ os.execv(sys.executable,[sys.executable,*flags,*sys.argv[1:]])
             self.assertTrue(selected.startswith("net:eth0:"))
             selected6 = next(r for r in controls if r["id"] == "ipv6:dns")["tool"]["arguments"]["device"]
             self.assertEqual(selected6, selected.replace("net:", "net6:", 1))
-            self.assertEqual({r["id"]: r["tool"]["ask"] for r in controls if r.get("row_kind") == "text"}, {"dns": ["servers"], "ipv6:dns": ["servers"]},
+            self.assertEqual({r["id"]: r["tool"]["ask"] for r in controls if r.get("row_kind") == "text" and not r.get("muted")}, {"dns": ["servers"], "ipv6:dns": ["servers"]},
                              "automatic: the address and the gateway are dimmed, the dns typed")
             result = rpc("tools/call", {"name": "wired_address", "arguments": {"device": selected, "address": "192.0.2.8/24", "gateway": "192.0.2.1"}})
             self.assertFalse(result["result"].get("isError"), result)
@@ -1187,8 +1187,10 @@ python3() {   # lib/network.py's answer for one family: its JSON on stdout, a re
             (None, "not set from here", "no network manager here")])
         self.assertEqual([row["id"] for row in page["rows"]],
             ["method", "address", "gateway", "dns", "ipv6:method", "ipv6:address", "ipv6:gateway", "ipv6:dns", "held"])
-        self.assertTrue(all(row.get("tool") is None and row.get("step") is None and not row.get("muted") for row in page["rows"][:-1]),
-                        "values, no row that refuses, and nothing called automatic that no manager here set")
+        # facts, as every page says one (the UI/UX manager, 2026-12-25): the name full, the value muted
+        self.assertTrue(all(row.get("tool") is None and row.get("step") is None and row.get("muted") and row.get("row_kind") == "fact"
+                            for row in page["rows"][:-1]),
+                        "facts, no row that refuses, and nothing called automatic that no manager here set")
         # the page's last row is its summary, which the dialog sets apart: that no change is taken here, and why
         self.assertEqual(page["rows"][-1], {"id": "held", "group": None, "text": "not set from here", "muted": True,
                                             "columns": ["no network manager here"]})
@@ -1312,7 +1314,7 @@ python3() {   # lib/network.py's answer for one family: its JSON on stdout, a re
         self.assertEqual(page["rows"][-1], {"id": "held", "group": None, "text": "not set from here", "muted": True,
                                             "columns": ["dhcpcd 10.5.2 can stop when asked to change"]},
                          "the last row, where the dialog sets a summary apart: the manager's own cause before any other")
-        self.assertEqual([row["id"] for row in page["rows"] if row.get("muted")], ["held"], "said once")
+        self.assertEqual([row["id"] for row in page["rows"] if row.get("muted") and row.get("row_kind") != "fact"], ["held"], "said once")
         self.assertFalse([row for row in page["rows"] if row.get("tool") or row.get("step")])
         # a refusal of the read is said in its own words, under that family's values
         self.write("show6.json", {"status": "unconfirmed"})
@@ -1324,7 +1326,7 @@ python3() {   # lib/network.py's answer for one family: its JSON on stdout, a re
         # refused for both: its words under each, and no line that guesses why
         (self.page / "show.json").write_text(json.dumps({"status": "unconfirmed"}))
         (self.page / "show.refused").write_text("the native network profile changed; refresh the page\n")
-        self.assertEqual([row["id"] for row in self.rows()[0]["rows"] if row.get("muted")], ["unread", "ipv6:unread"])
+        self.assertEqual([row["id"] for row in self.rows()[0]["rows"] if row.get("muted") and row.get("row_kind") != "fact"], ["unread", "ipv6:unread"])
 
     def test_networkmanager_with_no_connection_in_use_says_that_and_one_that_did_not_answer_says_so(self):
         # Wi-Fi off a network on a NetworkManager machine: its settings are a connection's, and none is in use.
@@ -1335,14 +1337,14 @@ python3() {   # lib/network.py's answer for one family: its JSON on stdout, a re
         page, rows = self.rows()
         self.assertEqual(page["rows"][-1], {"id": "held", "group": None, "text": "not set from here", "muted": True,
                                             "columns": ["no connection in use"]})
-        self.assertEqual([row["id"] for row in page["rows"] if row.get("muted")], ["held"])
+        self.assertEqual([row["id"] for row in page["rows"] if row.get("muted") and row.get("row_kind") != "fact"], ["held"])
         self.assertFalse([text for group, text in rows if "NetworkManager" in text or "native" in text])
         # NetworkManager that did not answer is said as that, under each family, with no line that guesses why.
         for action in ("show", "show6"):
             self.write(action + ".json", {"status": "failed"})
             (self.page / (action + ".refused")).write_text("NetworkManager did not answer; check the native connection\n")
         page, rows = self.rows()
-        self.assertEqual([(row["id"], row["text"]) for row in page["rows"] if row.get("muted")],
+        self.assertEqual([(row["id"], row["text"]) for row in page["rows"] if row.get("muted") and row.get("row_kind") != "fact"],
                          [("unread", "NetworkManager did not answer; check the native connection"),
                           ("ipv6:unread", "NetworkManager did not answer; check the native connection")])
 
@@ -1353,7 +1355,9 @@ python3() {   # lib/network.py's answer for one family: its JSON on stdout, a re
         self.assertEqual([row["id"] for row in page["rows"] if row["group"] == "ipv4" and (row.get("step") or row.get("tool"))], ["method", "dns"])
         self.assertEqual(page["rows"][-1], {"id": "ipv6:held", "group": "ipv6", "text": "not set from here", "muted": True,
                                             "columns": ["no network manager here"]})
-        self.assertEqual([row["id"] for row in page["rows"] if row.get("muted")], ["address", "gateway", "ipv6:held"], "dimmed while automatic, and the family said once")
+        self.assertEqual([row["id"] for row in page["rows"] if row.get("row_kind") == "fact"],
+                         ["address", "gateway", "ipv6:method", "ipv6:address", "ipv6:gateway", "ipv6:dns"], "facts while automatic and where nothing sets them")
+        self.assertEqual([row["id"] for row in page["rows"] if row.get("muted") and row.get("row_kind") != "fact"], ["ipv6:held"], "the family said once")
 
     def test_off_and_link_local_only_are_networkmanagers_and_the_gateway_waits_for_an_address(self):
         # decision 13 on dhcpcd: automatic and manual only, its file sets no off and no link-local only

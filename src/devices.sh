@@ -616,6 +616,10 @@ provide_network_rows() {   # SECTION DEVICE -> one connection's page, JSON: what
                   else [{id: "dns", text: ("dns" | tr), columns: [(if ($servers | length) > 0 and ($from | not) then ($servers | join(", ")) elif $sets then $said else ($servers | join(", ")) end)]}
                      + (if $sets then {tool: {name: ($s + "_dns"), arguments: {device: $target}, ask: ["servers"]}, row_kind: "text"} else {} end)] end)
              + (if $v == null and $why != "" then [{id: "unread", text: $why, muted: true}] else [] end)   # a read that was refused, in its own words
+             # what nothing here sets is a fact, its name full and its value muted, as the other pages say one; a typed row
+             # with no value yet that cannot be set is dimmed in place
+             | map(if .tool != null or .step != null or .id == "unread" then .
+                   elif ((.columns // []) | length) > 0 then .muted = true | .row_kind = "fact" else .muted = true | .row_kind = "text" end)
              | map(.group = $f | .id = ((if $f == "ipv4" then "" else "ipv6:" end) + .id) | if .tool then .tool.said = .text else . end)) as $rows
             # held: its manager is known and takes no change here, for the cause its reason names after the colon
             | {family: $f, rows: $rows,

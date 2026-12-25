@@ -538,7 +538,7 @@ provide_vpn_rows
     def test_a_profile_is_its_name_kind_and_state_and_its_uuid_is_no_word_on_the_page(self):
         self.write("list", [self.profile(), self.profile(id="vpn:" + "b" * 32, uuid="0" * 8 + self.UUID[8:], name="Home", type="openvpn",
                                                          connected=True, active=["/a/1"])])
-        self.write("recoveries", {"rows": [{"id": "vpn-undo:1", "uuid": self.UUID, "action": "dns", "name": "Office", "available": True},
+        self.write("recoveries", {"rows": [{"id": "vpn-undo:1", "uuid": self.UUID, "action": "dns", "name": "Office", "available": True, "family": 6},
                                            {"id": "vpn-undo:2", "uuid": self.UUID, "action": "remove", "name": "Office", "available": False}],
                                   "unreadable": True, "next": None})
         page = self.rows()
@@ -548,7 +548,9 @@ provide_vpn_rows
         self.assertEqual((office["text"], office["columns"], office["tool"]["name"]), ("Office", ["WireGuard", "not connected"], "vpn_connect"))
         self.assertEqual((home["text"], home["columns"], home["sign"], home["tool"]["name"]), ("Home", ["OpenVPN", "connected"], "on", "vpn_disconnect"))
         self.assertEqual(office["uuid"], self.UUID, "a proof finds its row by this field")
-        self.assertEqual((rows["vpn-undo:1"]["columns"], rows["vpn-undo:2"]["columns"]), (["can be undone"], ["not confirmed -- reopen"]))
+        # each change says which it was, as its step says it on the profile (v0.238.1 said "recover dns: Office")
+        self.assertEqual((rows["vpn-undo:1"]["columns"], rows["vpn-undo:2"]["columns"]),
+                         (["ipv6 dns servers", "can be undone"], ["remove", "not confirmed -- reopen"]))
         self.assertEqual(rows["vpn-undo:2"]["tool"], None)
         words = [row["text"] for row in page["rows"]] + [word for row in page["rows"] for word in row["columns"]]
         self.assertFalse([word for word in words if self.UUID[9:] in word], "v0.179 to v0.183 printed each profile's uuid beside its name")
