@@ -115,12 +115,13 @@ cmd_desktop() {
         storage) shift; layout_storage "$@"; return ;;
         power) shift; layout_power "$@"; return ;;
         --first)   # home at the first login, nothing at the later ones; it ends, and leaves no shell (#502). A sway config
-            # changed by hand may still run it in a terminal: there it ends in your shell, as before
+            # changed by hand may still run it in a terminal window: there, on a pts, it ends in your shell, as before. What
+            # sway starts holds sway's own stdin, the console (/dev/tty1), and that is no window
             if [ ! -f "$LAYOUT_SEEN" ]; then
                 { mkdir_private "$(dirname "$LAYOUT_SEEN")" && : > "$LAYOUT_SEEN"; } 2>/dev/null || true
                 if [ -n "${WAYLAND_DISPLAY:-}" ] && term_here; then bar_panel_open ''; fi
             fi
-            [ -t 0 ] || return 0
+            case $(tty 2>/dev/null) in /dev/pts/*) ;; *) return 0 ;; esac
             # the config's exports stay out of the shell (PROMPT is zsh's)
             # shellcheck disable=SC2086   # the -u words, split on purpose
             rm -rf "$TMP"; trap - EXIT; exec env $CONFIG_UNSET "${SHELL:-/bin/sh}" ;;

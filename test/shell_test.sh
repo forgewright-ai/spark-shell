@@ -2160,10 +2160,17 @@ _fw=0; while [ ! -s "$H/home.opened" ] && [ "$_fw" -lt 50 ]; do sleep 0.1; _fw=$
 st2=0; out2=$(WAYLAND_DISPLAY=wayland-1 PATH="$_fpy:$PATH" SHELL=$_fpy/shellstub sh "$SH" desktop --first 2>&1 </dev/null) || st2=$?; sleep 1
 [ "$st:$st2" = 0:0 ] && [ -z "$out$out2" ] && [ -f "$H/.local/state/spark-shell/desktop.seen" ] && [ ! -e "$H/shell.ran" ] && [ "$(grep -c opened "$H/home.opened" 2>/dev/null)" = 1 ] \
     && ok "desktop --first: the first login opens home and writes the stamp, the second opens nothing; neither starts a shell (#502)" || bad "desktop --first" "st=$st:$st2 $out | $out2 | $(cat "$H/home.opened" "$H/shell.ran" 2>&1)"
-# a sway config changed by hand still runs it in a terminal: there it ends in the shell, as before (the security review)
-st=0; out=$(WAYLAND_DISPLAY=wayland-1 SHELL=$_fpy/shellstub python3 -c 'import pty, sys; pty.spawn(sys.argv[1:])' sh "$SH" desktop --first 2>&1 </dev/null) || st=$?
-[ "$st" = 0 ] && [ "$(grep -c shell "$H/shell.ran" 2>/dev/null)" = 1 ] && [ "$(grep -c opened "$H/home.opened" 2>/dev/null)" = 1 ] \
-    && ok "desktop --first in a terminal: a hand-changed sway config's terminal ends in the shell, and home stays opened once" || bad "desktop --first in a terminal" "st=$st $out | $(cat "$H/shell.ran" 2>&1)"
+# a sway config changed by hand still runs it in a terminal window: on a pts it ends in the shell, as before. What sway
+# starts holds sway's own stdin, the console after a console login: a tty that is no pts gets no shell (the security
+# review). Both run on a real terminal; a tty that answers stands in for the name
+mkdir -p "$H/ttyc" "$H/ttyp"; printf '#!/bin/sh\necho /dev/tty1\n' > "$H/ttyc/tty"; printf '#!/bin/sh\necho /dev/pts/4\n' > "$H/ttyp/tty"; chmod +x "$H/ttyc/tty" "$H/ttyp/tty"
+st=0; out=$(PATH="$H/ttyc:$PATH" WAYLAND_DISPLAY=wayland-1 SHELL=$_fpy/shellstub python3 -c 'import pty, sys; pty.spawn(sys.argv[1:])' sh "$SH" desktop --first 2>&1 </dev/null) || st=$?
+_fsh1=$(grep -c shell "$H/shell.ran" 2>/dev/null) || _fsh1=0
+st2=0; out2=$(PATH="$H/ttyp:$PATH" WAYLAND_DISPLAY=wayland-1 SHELL=$_fpy/shellstub python3 -c 'import pty, sys; pty.spawn(sys.argv[1:])' sh "$SH" desktop --first 2>&1 </dev/null) || st2=$?
+_fsh2=$(grep -c shell "$H/shell.ran" 2>/dev/null) || _fsh2=0
+[ "$st:$st2" = 0:0 ] && [ "$_fsh1:$_fsh2" = 0:1 ] && [ "$(grep -c opened "$H/home.opened" 2>/dev/null)" = 1 ] \
+    && ok "desktop --first: on the console (/dev/tty1, sway's own stdin) it leaves no shell; in a terminal window (/dev/pts/4) it ends in the shell; home stays opened once" || bad "desktop --first in a terminal" "st=$st:$st2 shells=$_fsh1:$_fsh2 $out | $out2"
+rm -rf "$H/ttyc" "$H/ttyp"
 rm -rf "$_fpy" "$H/home.opened"
 fi
 
@@ -4641,7 +4648,7 @@ rc2=0; out2=$(SWAYSOCK=$H/sock SPARK_SHELL_XKB_LST=$H/xkb/seven.lst PATH="$H/lx:
 # /etc/default/keyboard as its installer wrote it in Portuguese with a Brazilian keyboard, and localectl's X11 file
 mkdir -p "$H/root/etc/default" "$H/root/etc/X11/xorg.conf.d" "$H/kbsway"; _kbd=$H/root/etc/default/keyboard; _kbx=$H/root/etc/X11/xorg.conf.d/00-keyboard.conf
 for _kbf in debian arch void; do printf 'ID=%s\n' "$_kbf" > "$H/os-$_kbf"; done
-printf '! layout\n  us  English (US)\n  br  Portuguese (Brazil)\n  de  German\n  ru  Russian\n  gr  Greek\n  rs  Serbian\n\n! variant\n  intl  us: English (US, intl.)\n  nodeadkeys  de: German (no dead keys)\n  phonetic  ru: Russian (phonetic)\n  latin  rs: Serbian (Latin)\n' > "$H/xkb/sys.lst"
+printf '! layout\n  us  English (US)\n  br  Portuguese (Brazil)\n  de  German\n  ru  Russian\n  gr  Greek\n  rs  Serbian\n  eg  Egyptian\n\n! variant\n  rus  us: Russian (US, phonetic)\n  ru  de: Russian (Germany, phonetic)\n  intl  us: English (US, intl.)\n  nodeadkeys  de: German (no dead keys)\n  phonetic  ru: Russian (phonetic)\n  latin  rs: Serbian (Latin)\n' > "$H/xkb/sys.lst"
 printf '# KEYBOARD CONFIGURATION FILE\n\n# Consult the keyboard(5) manual page.\n\nXKBMODEL="pc105"\nXKBLAYOUT="br"\nXKBVARIANT=""\nXKBOPTIONS=""\n\nBACKSPACE="guess"\n' > "$_kbd"
 printf '# Written by systemd-localed(8), read by systemd-localed and Xorg. It%ss\n# probably wise not to edit this file manually. Use localectl(1) to\n# update this file.\nSection "InputClass"\n        Identifier "system-keyboard"\n        MatchIsKeyboard "on"\n        Option "XkbLayout" "de"\n        Option "XkbModel" "pc105"\n        Option "XkbVariant" "nodeadkeys"\nEndSection\n' "'" > "$_kbx"
 printf '#!/bin/sh\nenv | grep "^XKB_DEFAULT_" | sort | paste -sd "|" - > "%s/kb.env"\n' "$H" > "$H/kbsway/sway"; chmod +x "$H/kbsway/sway"   # wm_start puts $HOME/.local/bin first, where the suite has a sway: it runs with a HOME of its own
@@ -4655,13 +4662,27 @@ _kbo2=$(_kbenv arch) || _kbo2=''; _kbs2=$(cat "$H/kb.env" 2>/dev/null) || _kbs2=
 # a first layout with no Latin letters goes after us, the variants kept in their places: the login screen has no
 # layout switch (the security review). ru, ru,us, gr and ru with a variant move; us,ru, rs latin and br stay
 cp "$_kbd" "$H/kbd.real"; _kblk=''
-for _kbl in 'ru::us,ru:' 'ru,us::us,ru:' 'gr::us,gr:' 'ru,de:phonetic,nodeadkeys:us,ru,de:,phonetic,nodeadkeys' 'us,ru::us,ru:' 'rs:latin:rs:latin' 'br::br:'; do
+for _kbl in 'ru::us,ru:' 'ru,us::us,ru:' 'gr::us,gr:' 'ru,de:phonetic,nodeadkeys:us,ru,de:,phonetic,nodeadkeys' 'us,ru::us,ru:' 'rs:latin:rs:latin' 'br::br:' \
+    'eg::us,eg:' 'us:rus:us,us:,rus' 'de:ru:us,de:,ru' 'de:nodeadkeys:de:nodeadkeys'; do
     _kbw=${_kbl#*:*:}; printf 'XKBLAYOUT="%s"\nXKBVARIANT="%s"\n' "${_kbl%%:*}" "$(printf '%s' "$_kbl" | cut -d: -f2)" > "$_kbd"
     _kbo=$(_kbenv debian) || _kbo=''
     [ "$_kbo" = "XKB_DEFAULT_LAYOUT=${_kbw%%:*}|XKB_DEFAULT_VARIANT=${_kbw#*:}" ] || _kblk="$_kblk [$_kbl: $_kbo]"
 done
 cp "$H/kbd.real" "$_kbd"
-[ -z "$_kblk" ] && ok "keyboard, the system's: a first layout with no Latin letters goes after us (ru, ru,us, gr, ru,de with variants), us,ru, rs latin and br stay as they are" || bad "keyboard system latin first" "$_kblk"
+[ -z "$_kblk" ] && ok "keyboard, the system's: a first layout with no Latin letters goes after us (ru, ru,us, gr, ru,de with variants, eg, us rus, de ru), us,ru, rs latin, br and de nodeadkeys stay as they are" || bad "keyboard system latin first" "$_kblk"
+# every first layout the security review found typing no Latin letter, from all of xkb's layouts and variants compiled
+# (2026-12-25): each goes after us. Dropping one from the reader's list fails here by name
+_kbnl=''
+for _kbl in af am ara bd bg brai bt by custom eg et ge gn gr il in iq ir kg kh kz la lk ma mk mm mn mv my np pk rs ru sy th tj tz ua uz \
+    al+veqilharxhi az+cyrillic br+rus ca+ike cn+mon_trad cn+mon_todo_galik cn+tib cn+tib_asciinum cn+ug cz+rus cz+ucw de+ru dz+ar dz+ber fr+geo \
+    id+melayu-phonetic id+melayu-phoneticx id+pegon-phonetic id+javanese ie+ogam it+geo jp+kana jp+mac lv+modern-cyr me+cyrillic me+cyrillicyz \
+    ph+capewell-dvorak-bay ph+qwerty-bay pl+ru_phonetic_dvorak se+rus se+swl us+chr us+rus; do
+    case $_kbl in *+*) printf 'XKBLAYOUT="%s"\nXKBVARIANT="%s"\n' "${_kbl%%+*}" "${_kbl#*+}" ;; *) printf 'XKBLAYOUT="%s"\nXKBVARIANT=""\n' "$_kbl" ;; esac > "$_kbd"
+    _kbo=$(sh -c '. "$1/template/login/keyboard"; keyboard_system "$2" /dev/null && printf "%s\n" "$KB_SYS_LAYOUT"' sh "$REPO" "$_kbd") || _kbo=''
+    case $_kbo in us,*) ;; *) _kbnl="$_kbnl $_kbl($_kbo)" ;; esac
+done
+cp "$H/kbd.real" "$_kbd"
+[ -z "$_kbnl" ] && ok "keyboard, the system's: every layout and variant xkb has with no Latin letters, as the security review listed them, goes after us" || bad "keyboard system no-Latin list" "$_kbnl"
 # a layout already in your environment (your profile, /etc/environment) is kept: the system's file is not read
 _kbo=$(_kbenv debian '' fr) || _kbo=''; _kbs=$(cat "$H/kb.env" 2>/dev/null) || _kbs=''
 [ -z "$_kbo" ] && [ "$_kbs" = 'XKB_DEFAULT_LAYOUT=fr' ] \
