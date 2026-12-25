@@ -1,12 +1,19 @@
 # Changelog
 
-## vnext
+## v0.238.2
 
 - `spark-shell on --yes` with no terminal to answer the package
   manager, such as over ssh, stops at the packages it could not
   install, names them and says to run `spark-shell on` at a terminal,
   and ends with an error. It no longer fetches the large downloads or
   says the desktop and the login screen are set up.
+- At its end `spark-shell on` names only the parts that are set up. A
+  part with a step left to do is no longer listed under "Set up", and
+  "Restart to reach the login screen" shows only once the login screen
+  is set up.
+- `spark-shell on` ends as finished when the restart it offers is
+  refused. It prints the reason, then "Restart to reach the login
+  screen."
 - `spark-shell check` no longer says the login screen is out of date
   after the first login with one screen, where sudo asks a password.
 - On Void, `spark-shell check` no longer says the login screen's
