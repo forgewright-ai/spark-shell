@@ -13743,3 +13743,12 @@ msgstr "comprobando que el wi-fi está disponible"
 
 msgid "NetworkManager runs, but wi-fi is not available"
 msgstr "NetworkManager está activo, pero el wi-fi no está disponible"
+
+msgid "adds you to the lpadmin group: you can add and remove printers without a password"
+msgstr "te añade al grupo lpadmin: puedes añadir y quitar impresoras sin contraseña"
+
+msgid "you are in the lpadmin group: you can add and remove printers without a password"
+msgstr "estás en el grupo lpadmin: puedes añadir y quitar impresoras sin contraseña"
+
+msgid "you could not be added to the lpadmin group: CUPS stays set up"
+msgstr "no se pudo añadirte al grupo lpadmin: CUPS sigue configurado"

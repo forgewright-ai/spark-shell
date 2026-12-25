@@ -227,13 +227,14 @@ panel_rows_wifi() {   # the radio first, a switch; then one row a network: the o
         esac; fi
         return 0
     }
-    # NetworkManager runs but has no wi-fi device it can use (the step's own check failed, or the radio's firmware is
-    # missing): one fact, never the step again; its cause is not said, as it is not known
-    if [ "$(wifi_tool)" = nmcli ] && LC_ALL=C nmcli -t -f DEVICE,STATE device 2>/dev/null | awk -F: -v d="$(wifi_if)" '$1 == d && $2 == "unavailable" { y = 1 } END { exit !y }'; then
-        net_fact wi-fi 'not available' service; return 0
-    fi
     if [ "$_wrs" = on ]; then
         if [ -n "$_wrw" ]; then printf -- '-\t%s\tpower off\n' "$(tl 'turn off')"; else net_fact wi-fi on power; fi
+    fi
+    # NetworkManager runs but has no wi-fi device it can use (the step's own check failed, firmware is missing, or the
+    # radio was just turned on and the supplicant has not answered yet): the fact under the radio's switch, never the
+    # step again; its cause is not said, as it is not known
+    if [ "$(wifi_tool)" = nmcli ] && LC_ALL=C nmcli -t -f DEVICE,STATE device 2>/dev/null | awk -F: -v d="$(wifi_if)" '$1 == d && $2 == "unavailable" { y = 1 } END { exit !y }'; then
+        net_fact wi-fi 'not available' service; return 0
     fi
     _device=$(wifi_interface | jq -er 'select(.mutable and .kind == "interface") | .id' 2>/dev/null) || _device=''
     wifi_networks "$@" || :

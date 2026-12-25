@@ -12581,10 +12581,10 @@ fi
     && ok "distro/*.env: greetd and each package's account for the login screen, no swayidle anywhere" || bad "distro login keys"
 keys_bad=''
 for f in "$REPO"/distro/*.env; do
-    [ "$(grep -o '^[A-Z_]*=' "$f" | sort | paste -sd' ' -)" = 'LOGIN_ACCOUNT= NAME_CHECK= PKG_CLI= PKG_CONSOLE= PKG_DESKTOP= PKG_LOGIN= PKG_PRINTING= PKG_SHELL= PKG_SOUND= PKG_WIFI= PM=' ] || keys_bad="$keys_bad ${f##*/}"
+    [ "$(grep -o '^[A-Z_]*=' "$f" | sort | paste -sd' ' -)" = 'LOGIN_ACCOUNT= NAME_CHECK= PKG_CLI= PKG_CONSOLE= PKG_DESKTOP= PKG_LOGIN= PKG_PRINTING= PKG_SHELL= PKG_SOUND= PKG_WIFI= PM= PRINT_GROUP=' ] || keys_bad="$keys_bad ${f##*/}"
     grep -q '^PKG_DESKTOP=.*\(librsvg\|rsvg-convert\)' "$f" || keys_bad="$keys_bad ${f##*/}:rsvg"
 done
-[ -z "$keys_bad" ] && [ "$(ls "$REPO"/distro/*.env | wc -l | tr -d ' ')" = 5 ] && ok "distro/*.env: five families, the same eleven keys in each, every desktop list with rsvg-convert's package" || bad "distro keys" "$keys_bad"
+[ -z "$keys_bad" ] && [ "$(ls "$REPO"/distro/*.env | wc -l | tr -d ' ')" = 5 ] && ok "distro/*.env: five families, the same twelve keys in each, every desktop list with rsvg-convert's package" || bad "distro keys" "$keys_bad"
 # no browser, mail app or editor is any family's own, nor their language packs and dictionaries: foot and mpv are
 # spark-shell's apps
 ! grep -qi '^PKG_[A-Z]*=.*\(firefox\|thunderbird\|mousepad\|micro\|hunspell\|aspell\|myspell\|gspell\|dconf\)' "$REPO"/distro/*.env \

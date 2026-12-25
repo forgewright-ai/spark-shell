@@ -35,6 +35,7 @@ system_step "$@"
 SUDO = '''#!/bin/sh
 if [ "$1" = -v ]; then echo '[sudo] password:'; [ ! -e "$HOME/refuse" ] || exit 1; exit 0; fi
 [ "$1" = -n ] && shift
+SUDO_USER=${SUDO_USER:-person}; export SUDO_USER   # as sudo says who ran it
 echo "$*" >> "$HOME/sudo.log"
 exec "$@"
 '''
@@ -204,6 +205,7 @@ NMCLI = """#!/bin/sh
 st=disconnected; [ ! -e "$HOME/wifi-unavailable" ] || st=unavailable
 case "$*" in
     '-t -f RUNNING general') echo running ;;
+    'radio wifi') echo enabled ;;
     '-g GENERAL.NM-MANAGED device show '*) echo yes ;;
     '-t -f TYPE,STATE device') printf 'ethernet:unmanaged\nwifi:%s\n' "$st" ;;
     '-t -f DEVICE,STATE device') printf 'eth0:unmanaged\nwlan0:%s\n' "$st" ;;
@@ -502,8 +504,21 @@ class Wifi(unittest.TestCase):
         log = (self.h.root / "root.log").read_text()
         self.assertNotIn("disable --now NetworkManager", log)   # the wired side is whole: nothing undone
         self.assertTrue((self.h.root / "native/etc/NetworkManager/conf.d/spark-shell-wired.conf").exists())
-        self.fact("service", "not available")   # NetworkManager holds it now: the fact, never the step again
-        self.assertEqual(self.row("pt_BR")["columns"], ["indisponível"])
+        self.radio_and_unavailable()   # NetworkManager holds it now: the fact, never the step again
+
+    def radio_and_unavailable(self, lang="en"):
+        """the radio's switch first, then the fact: two rows, so a page open stays open"""
+        with Provider(["sh", str(REPO / "spark-shell"), "provide", "wifi"], dict(self.h.env, SPARK_LANG=lang)) as p:
+            rows = p.rows("wifi")
+        self.assertEqual(len(rows), 2, rows)
+        self.assertEqual((rows[0].get("row_kind"), rows[0]["switch"]["on"] if rows[0].get("switch") else None), ("switch", True), rows[0])
+        self.assertEqual((rows[1].get("row_kind"), rows[1]["tool"], rows[1]["columns"]), ("fact", None, ["not available" if lang == "en" else "indisponível"]), rows[1])
+
+    def test_radio_on_and_the_device_unavailable_gives_the_switch_and_the_fact(self):
+        (self.h.root / "nm-running").touch()   # NetworkManager runs; its supplicant has not answered yet
+        (self.h.root / "wifi-unavailable").touch()
+        self.radio_and_unavailable()
+        self.radio_and_unavailable("pt_BR")
 
     def test_a_wired_link_of_ifupdown_has_our_file_too(self):
         (self.h.root / "native/etc/network/interfaces").write_text("auto eth0\niface eth0 inet dhcp\n")
@@ -725,6 +740,55 @@ class Printing(unittest.TestCase):
         self.assertLess(lines.index("installs cups sane-utils sane-airscan"), lines.index("[sudo] password:"), out)
         self.assertLess(lines.index("starts cups now and with the computer"), lines.index("[sudo] password:"), out)
         self.assertIn("add a printer", [r["text"] for r in self.rows()])
+
+    def lpadmin(self, system_group="root lpadmin"):
+        """Debian's CUPS after its install: the group lpadmin, and cups-files.conf giving printing to SYSTEM_GROUP"""
+        (self.h.root / "native/etc/group").write_text("root:x:0:\nsudo:x:27:person\nlpadmin:x:120:\n")
+        (self.h.root / "native/etc/cups/cups-files.conf").write_text("SystemGroup %s\n" % system_group)
+
+    def test_the_step_adds_the_person_who_ran_it_to_lpadmin_alone(self):
+        self.lpadmin()
+        code, out = self.setup_step()
+        self.assertEqual(code, 0, out)
+        self.assertEqual((self.h.root / "groups.log").read_text(), "usermod -aG lpadmin person\n")   # no other group
+        said = "adds you to the lpadmin group: you can add and remove printers without a password"
+        self.assertLess(out.index(said), out.index("[sudo] password:"), out)
+        self.assertIn("you are in the lpadmin group: you can add and remove printers without a password", out)
+        self.assertEqual((self.h.root / "native/etc/cups/cups-files.conf").read_text(), "SystemGroup root lpadmin\n")
+
+    def test_a_system_group_without_lpadmin_joins_nothing(self):
+        for group in ("root", "sys root wheel"):
+            (self.h.root / "cups-up").unlink(missing_ok=True)   # the step before started CUPS: it stands again silent
+            self.lpadmin(group)
+            code, out = self.setup_step()
+            self.assertEqual(code, 0, out)
+            self.assertFalse((self.h.root / "groups.log").exists(), group)
+            self.assertNotIn("you are in the lpadmin group", out)
+
+    def test_a_failed_join_is_said_and_cups_stays(self):
+        self.lpadmin()
+        stub(self.h.bins, "usermod", '#!/bin/sh\necho "usermod $*" >> "$HOME/groups.log"\nexit 6\n')
+        code, out = self.setup_step()
+        self.assertNotEqual(code, 0, out)
+        self.assertIn("you could not be added to the lpadmin group: CUPS stays set up", out)
+        log = (self.h.root / "root.log").read_text()
+        self.assertIn("systemctl enable --now cups", log)
+        self.assertNotIn("disable --now cups\n", log)
+
+    def test_cups_no_kept_for_the_session_is_asked_again_once_the_step_ends_well(self):
+        kept = self.h.root / "run/spark-shell-printers.admin"
+        kept.touch()
+        self.cups_installed()
+        (self.h.root / "cups-up").touch()   # CUPS answers, and said no to this account earlier in the session
+        self.assertIn("needs an administrator", [c for r in self.rows() for c in r["columns"]])
+        (self.h.root / "cups-up").unlink()   # CUPS stopped later in the session: the step stands again
+        for cached in self.h.root.rglob("printers.status*"):   # its ten seconds' answer forgotten, as time does
+            cached.unlink()
+        self.lpadmin()
+        code, out = self.setup_step()
+        self.assertEqual(code, 0, out)
+        self.assertFalse(kept.exists())
+        self.assertNotIn("needs an administrator", [c for r in self.rows() for c in r["columns"]])
 
     def test_the_step_from_the_scanners_page(self):
         self.cups_installed()   # CUPS there but silent: the scanners page holds the step beside the printers'

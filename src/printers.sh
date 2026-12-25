@@ -174,7 +174,8 @@ printer_page() {   # printer_page NAME -> the printer's facts beside its row: mo
     page_of "$(jq -r --slurpfile T "$(lang_json)" --arg n "$1" "$PRINTERS_JQ"'.queues | map(select(.name == $n))[0] | called' "$TMP/printers.json")" "printer" < "$TMP/printer.facts"
 }
 # Printing's step (the spec's R5): CUPS and the scanner tool by the family's package (PKG_PRINTING), CUPS started under
-# systemd or runit; no group is changed, cups-browsed is left out or off, and CUPS listens on this computer alone
+# systemd or runit; the person joins lpadmin where it is the family's printing group (PRINT_GROUP), no other group
+# changes, cups-browsed is left out or off, and CUPS listens on this computer alone
 # (lib/step_root.sh step_printing). Offered where the family's file names the packages and this account administers the
 # machine; the step's failure is kept (step.printing.failed) so a CUPS that still does not answer is a fact, and Enter
 # never loops on it
@@ -190,9 +191,12 @@ printers_step() {   # the step "set up printing" in its terminal window, a perso
     {
         printf 'say\t%s\n' "$(tl 'set up printing')" "$(tl 'installs %s' "$PKG_PRINTING")" "$(tl 'starts %s now and with the computer' "$_pss")" \
             "$(tl 'printers are not shared on the network')"
+        [ "$PRINT_GROUP" != lpadmin ] || in_group lpadmin "$(id -un)" \
+            || printf 'say\t%s\n' "$(tl 'adds you to the lpadmin group: you can add and remove printers without a password')"
         printf 'arg\t%s\n' "$PM" "$(init_shape)" $PKG_PRINTING
+        printf 'forget\t%s\n' "$(printers_admin_kept)"   # CUPS's no kept for this session: asked again once the step ends well
     } > "$TMP/step.plan"
     system_step printing "$TMP/step.plan"
 }
-printers_admin_kept() { printf '%s\n' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-printers.admin"; }   # CUPS said no to this account: until the session ends, a group joined takes a login
+printers_admin_kept() { printf '%s\n' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-printers.admin"; }   # CUPS said no to this account: kept for the session, forgotten when a step of printing ends well (CUPS reads the group on every request)
 printers_failed() { [ -f "$STATE_DIR/system/step.printing.failed" ]; }   # the step ran and CUPS still does not answer

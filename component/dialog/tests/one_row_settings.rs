@@ -123,3 +123,18 @@ fn every_way_to_the_page_lands_on_the_list_with_the_row_lit() {
         }
     }
 }
+
+/// The rule is for opening a page, never for closing one under a person's hands: an open page whose rows shrink to
+/// one fact (the radio just turned on, NetworkManager restarting) stays open (the security reviewer, 2026-12-25).
+#[test]
+fn an_open_page_whose_rows_become_one_fact_stays_open() {
+    let mut app = wifi(json!([
+        {"id": "wifi:row:power", "sign": "blank", "text": "wi-fi", "columns": ["on"], "more": [], "tool": null},
+        {"id": "wifi:row:net", "sign": "blank", "text": "home", "columns": [], "more": [], "tool": null}]));
+    app.hint_key(HintKey::Enter);
+    assert_eq!(app.view, View::Section(0));
+    app.providers[0].rows = model::rows(&json!({"title": "wifi", "rows": fact("not available")}).to_string()).unwrap();
+    app.hint_key(HintKey::Down);
+    app.hint_key(HintKey::Up);
+    assert_eq!(app.view, View::Section(0), "the page stays open");
+}

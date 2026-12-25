@@ -704,13 +704,15 @@ system_terminal() {   # system_terminal LINE [THEN] -- LINE in a terminal window
 # step is kept as failed for its page (step.STEP.failed). A refused password changes nothing and records nothing.
 system_step() {   # system_step STEP PLAN -> one line; PLAN: say<tab>LINE, the words before the password, the first the
     # step's name; arg<tab>WORD, the root half's arguments; ask<tab>LINE, the line said when no yes is typed: the window
-    # then asks a typed yes after the words, before the password (wi-fi's, the security reviewer's terms)
+    # then asks a typed yes after the words, before the password (wi-fi's, the security reviewer's terms); forget<tab>PATH,
+    # a file of this account's the window removes when the step ends well (printing's kept no from CUPS)
     case $1 in wifi|printing) ;; *) echo "$(tl '%s is not a step' "$1")"; return 1 ;; esac
     wm_up || { echo "$(tl 'a terminal window needs the desktop')"; return 1; }
-    _tsn=''; _tsa=''; _tsw=''; _tsy=''
+    _tsn=''; _tsa=''; _tsw=''; _tsy=''; _tsf=''
     while IFS="$TAB" read -r _tsk _tsv; do
         case $_tsk in
             ask) _tsy=$_tsv ;;
+            forget) _tsf=$_tsv ;;
             say) [ -n "$_tsn" ] || _tsn=$_tsv; _tsw="$_tsw${_tsw:+$NL}$_tsv" ;;
             arg) case $_tsv in ''|-*|*[!A-Za-z0-9._+-]*) echo "$(tl 'could not open a terminal')"; return 1 ;; esac; _tsa="$_tsa $_tsv" ;;
         esac
@@ -724,7 +726,7 @@ system_step() {   # system_step STEP PLAN -> one line; PLAN: say<tab>LINE, the w
         printf '%s=%s\n' ask "$(sh_word "${_tsy:+$(tl 'type yes to %s: ' "$_tsn")}")" no "$(sh_word "$_tsy")"
         printf '%s=%s\n' press "$(sh_word "$(tl 'press Enter to close')")" refused "$(sh_word "$(tl 'sudo refused: nothing was changed')")" \
             stopped "$(sh_word "$(tl 'the step stopped: earlier changes stay')")" root "$(sh_word "$REPO/lib/step_root.sh")" \
-            step "$1" args "$(sh_word "${_tsa# }")" failed "$(sh_word "$STATE_DIR/system/step.$1.failed")" logs "$(sh_word "$STATE_DIR/system/step.$1.XXXXXX")"
+            step "$1" args "$(sh_word "${_tsa# }")" failed "$(sh_word "$STATE_DIR/system/step.$1.failed")" forget "$(sh_word "$_tsf")" logs "$(sh_word "$STATE_DIR/system/step.$1.XXXXXX")"
         printf 'shown() { while IFS= read -r l; do case $l in\n'
         step_said "$1" | while IFS="$TAB" read -r _tsk _tsv; do
             _tsp=${_tsv%%@@*}; _tsq=${_tsv#*@@}; [ "$_tsq" != "$_tsv" ] || _tsq=''
@@ -755,7 +757,7 @@ while :; do
 done
 rc=$(cat "$log.rc" 2>/dev/null) || rc=1
 rm -f "$log" "$log.rc"
-[ "$rc" != 0 ] || { rm -f "$failed"; exit 0; }
+[ "$rc" != 0 ] || { rm -f "$failed" ${forget:+"$forget"}; exit 0; }
 echo "$rc" > "$failed"
 printf '\n%s\n' "$stopped"; end
 EOF
@@ -787,7 +789,9 @@ step_said() {   # step_said STEP -> KEY<tab>WORDS per key lib/step_root.sh says,
         wifi-unavailable "$(tl 'NetworkManager runs, but wi-fi is not available')" \
         cups-network "$(tl 'CUPS is set to listen on the network: it is not started')" \
         checking-cups "$(tl 'checking that CUPS answers')" \
-        cups-silent "$(tl 'CUPS does not answer')"
+        cups-silent "$(tl 'CUPS does not answer')" \
+        lpadmin-joined "$(tl 'you are in the lpadmin group: you can add and remove printers without a password')" \
+        lpadmin-failed "$(tl 'you could not be added to the lpadmin group: CUPS stays set up')"
 }
 help_keys() {   # -> SUBJECT<tab>WHAT<tab>ACTIONS[<tab>WORDS], a desktop key a row by its actions' names in the sway config (# action:); home.py help says the keys they have now
     printf '%s\n' \

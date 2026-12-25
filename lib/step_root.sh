@@ -154,6 +154,17 @@ step_printing() {   # step_printing PM INIT PACKAGE... -- CUPS and the scanner t
         [ "$_t" -lt "${STEP_SETTLE:-30}" ] || { key cups-silent; exit 1; }
         sleep 2; _t=$((_t + 2))
     done
+    printing_group
+}
+printing_group() {   # the person who ran the step joins lpadmin, where CUPS gives printing to that group (cups-files.conf
+    # SystemGroup) and it exists: no other group, and SystemGroup is never changed. CUPS reads the group on every
+    # request, so it holds at once, with no new login. A failed join is said; CUPS stays
+    _u=${SUDO_USER:-}
+    case $_u in ''|root|-*|*[!A-Za-z0-9._-]*) return 0 ;; esac
+    grep -q '^lpadmin:' "$R/etc/group" 2>/dev/null || return 0
+    awk 'tolower($1) == "systemgroup" { for (i = 2; i <= NF; i++) if ($i == "lpadmin") y = 1 } END { exit !y }' "$R/etc/cups/cups-files.conf" 2>/dev/null || return 0
+    ! id -nG "$_u" 2>/dev/null | tr ' ' '\n' | grep -qx lpadmin || return 0
+    if usermod -aG lpadmin "$_u"; then key lpadmin-joined; else key lpadmin-failed; exit 1; fi
 }
 [ "$#" -ge 1 ] || { key bad-argument; exit 2; }
 [ "$*" != cups-local ] || { cups_local; exit; }   # the check alone, as CI reads each family's own cupsd.conf

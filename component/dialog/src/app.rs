@@ -2341,12 +2341,6 @@ impl App {
                     self.providers[idx].rows = rows;
                     self.hold_rows(idx);
                     self.providers[idx].ready = true;
-                    // home started on a page (or standing on one) that its rows now make a page of one row: the list
-                    if let View::Section(q) = self.view {
-                        if self.alone_setting_of(q).is_some() {
-                            self.go(View::Section(q));
-                        }
-                    }
                     self.light_in_use();
                     if self.searching() {
                         self.relight(before);
