@@ -1818,7 +1818,7 @@ else: sys.exit(1)
         state.write_text(json.dumps({"level":30, "muted":False, "noop":True}))
         result = self.provider("output", call(1, "output_volume", volume=50))
         self.assertTrue(result[1]["result"]["isError"])
-        self.assertIn("at 30%", result[1]["result"]["content"][0]["text"])
+        self.assertIn("volume is 30%", result[1]["result"]["content"][0]["text"])
         self.assertEqual(json.loads(state.read_text())["level"], 30)
         state.write_text(json.dumps({"level":30, "muted":False, "round":1}))
         result = self.provider("output", call(1, "output_volume", volume=50))
@@ -1859,7 +1859,7 @@ else: sys.exit(1)
         state.write_text(json.dumps({"level":70, "muted":False}))
         cli = subprocess.run(["sh", str(PROGRAM), "panel", "output", "adjust", "-20"], env=self.env,
                              text=True, capture_output=True, timeout=15)
-        self.assertEqual((cli.returncode, cli.stdout.strip()), (0, "out at 50%"))
+        self.assertEqual((cli.returncode, cli.stdout.strip()), (0, "output volume 50%"))
         cli = subprocess.run(["sh", str(PROGRAM), "panel", "undo", "all"], env=self.env,
                              text=True, capture_output=True, timeout=15)
         self.assertEqual(cli.returncode, 0)
@@ -2102,24 +2102,24 @@ SND=fixture
 tool_spec() {
     _te=''; _tp=''
     case $1 in
-        microphone_mute) _ts=mic; _ta=mute ;;
-        output_volume) _ts=out; _ta=level; _tp=level ;;
-        output_use) _ts=out; _ta=use; _tp=name ;;
-        microphone_use) _ts=mic; _ta=use; _tp=name ;;
+        microphone_mute) _ts=microphone; _ta=mute ;;
+        output_volume) _ts=output; _ta=volume; _tp=volume ;;
+        output_use) _ts=output; _ta=use; _tp=name ;;
+        microphone_use) _ts=microphone; _ta=use; _tp=name ;;
         apps_open) _ts=apps; _ta=open; _tp=name ;;
         window_focus) _ts=window; _ta=focus; _tp=name ;;
         *) return 1 ;;
     esac
 }
 panel_gate() {
-    if [ "$KNOWN_REFUSED" = 1 ] && [ "$1:$2" = out:use ]; then echo 'output is owned by the sound configuration'; return 1; fi
+    if [ "$KNOWN_REFUSED" = 1 ] && [ "$1:$2" = output:use ]; then echo 'output is owned by the sound configuration'; return 1; fi
     case $1:$2 in
-        mic:use) case $3 in 'USB Mic A'|'USB Mic B') printf '%s\n' "$3" ;; *) echo 'target is not in the list'; return 1 ;; esac ;;
+        microphone:use) case $3 in 'USB Mic A'|'USB Mic B') printf '%s\n' "$3" ;; *) echo 'target is not in the list'; return 1 ;; esac ;;
         apps:open) case $3 in 'Editor A'|'Editor B') printf '%s\n' "$3" ;; *) echo 'target is not in the list'; return 1 ;; esac ;;
         window:focus) case $3 in 101|202) printf '%s\n' "$3" ;; *) echo 'target is not in the list'; return 1 ;; esac ;;
-        out:use) case ${3:-} in 'USB Headset A'|'USB Headset B') printf '%s\n' "$3" ;; *) echo 'target is not in the list'; return 1 ;; esac ;;
-        out:level) case ${3:-} in 20) echo 20 ;; *) echo 'level is outside its range'; return 1 ;; esac ;;
-        mic:mute) echo '' ;;
+        output:use) case ${3:-} in 'USB Headset A'|'USB Headset B') printf '%s\n' "$3" ;; *) echo 'target is not in the list'; return 1 ;; esac ;;
+        output:volume) case ${3:-} in 20) echo 20 ;; *) echo 'volume is outside its range'; return 1 ;; esac ;;
+        microphone:mute) echo '' ;;
     esac
 }
 : > "$TMP/plan"
@@ -2136,7 +2136,7 @@ cat "$TMP/plan"
             with self.subTest(field=field):
                 reply = dict(answer='synthetic-sensitive-value', refused=['synthetic-sensitive-value'], steps=[
                     dict(name='microphone_mute', arguments={}),
-                    dict(name='output_volume', arguments={'level': 20, field: 'synthetic-sensitive-value'},
+                    dict(name='output_volume', arguments={'volume': 20, field: 'synthetic-sensitive-value'},
                          line='synthetic-sensitive-value')])
                 plan = self.plan(reply)
                 self.assertEqual([row[0] for row in plan], ['no'])
@@ -2147,7 +2147,7 @@ cat "$TMP/plan"
         for value in ({'password': 'synthetic-sensitive-value'}, [{'entry': {'token': 'synthetic-sensitive-value'}}],
                       '{"password":"synthetic-sensitive-value"}'):
             reply = dict(refused=['synthetic-sensitive-value'], steps=[
-                dict(name='output_volume', arguments={'level': 20, 'options': value})])
+                dict(name='output_volume', arguments={'volume': 20, 'options': value})])
             plan = self.plan(reply)
             self.assertIn('secure input', str(plan))
             self.assertNotIn('synthetic-sensitive-value', str(plan))
@@ -2340,7 +2340,7 @@ want_context "$3"
 
     def test_a_complete_terminal_plan_keeps_both_changes(self):
         reply = {"answer": "", "steps": [{"name": "microphone_mute", "arguments": {}},
-                 {"name": "output_volume", "arguments": {"level": 20}}], "refused": []}
+                 {"name": "output_volume", "arguments": {"volume": 20}}], "refused": []}
         self.assertEqual([row[:3] for row in self.plan(reply)], [["step", "microphone", "mute"], ["step", "output", "volume"]])
 
     def test_a_clarification_cannot_accompany_a_terminal_action(self):
@@ -2668,7 +2668,7 @@ cmd_dialog "$2"
         valid = '@tool\t'+json.dumps({'name':'notes_append','arguments':{'name':'fixture.md','text':'Changed'}})+'\tundo\n'
         for invalid in ('system\tupdate\tforged\n',
                         '@tool\t'+json.dumps({'name':'system_update','arguments':{}})+'\tforged\n',
-                        '@tool\t'+json.dumps({'name':'output_volume','arguments':{'level':'wrong'}})+'\tinvalid\n'):
+                        '@tool\t'+json.dumps({'name':'output_volume','arguments':{'volume':'wrong'}})+'\tinvalid\n'):
             with self.subTest(entry=invalid):
                 journal.write_text(valid+invalid)
                 reply = self.provider('undo',call(1,'undo_all'))[1]['result']
@@ -2838,7 +2838,7 @@ al_write 1
         state = self.sound_fixture()
         state.write_text(json.dumps({"level":70,"muted":False,"fail":True}))
         result = self.want([{"name":"notes_append","arguments":{"name":path.name,"text":"first"}},
-                            {"name":"output_volume","arguments":{"level":30}},
+                            {"name":"output_volume","arguments":{"volume":30}},
                             {"name":"notes_append","arguments":{"name":path.name,"text":"last"}}])
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("partially completed: 1", result.stdout)
@@ -2852,13 +2852,13 @@ al_write 1
         code = code.replace(" if s.get('fail'): sys.exit(1)", " if s.get('hold'):\n  (p.parent/'worker.pid').write_text(str(os.getpid()))\n  time.sleep(30)\n if s.get('fail'): sys.exit(1)")
         fixture.write_text(code)
         state.write_text(json.dumps({"level":70,"muted":False,"hold":True}))
-        self.want([{"name":"output_volume","arguments":{"level":30}}], json_only=True)
+        self.want([{"name":"output_volume","arguments":{"volume":30}}], json_only=True)
         journal = self.home / "state/spark-shell/panel/undo"
         journal.parent.mkdir(parents=True, exist_ok=True)
         marker = self.home / "worker.pid"
         for argv in (["want","set output volume to 30 percent"], ["panel","undo","all"]):
             marker.unlink(missing_ok=True)
-            journal.write_text('@tool\t'+json.dumps({'name':'output_volume','arguments':{'level':30}})+'\tundo\n')
+            journal.write_text('@tool\t'+json.dumps({'name':'output_volume','arguments':{'volume':30}})+'\tundo\n')
             process = subprocess.Popen([str(PROGRAM),*argv], env=self.env,
                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
             try:
@@ -3390,7 +3390,7 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
         notes.mkdir()
         path = notes / "sample.md"
         path.write_text("# Original\n")
-        result = self.want([{"name":"output_volume","arguments":{"level":30}},
+        result = self.want([{"name":"output_volume","arguments":{"volume":30}},
                             {"name":"notes_append","arguments":{"name":"sample.md","text":"must not run"}}])
         self.assertNotEqual(result.returncode,0,result.stdout)
         self.assertEqual(path.read_text(),"# Original\n")

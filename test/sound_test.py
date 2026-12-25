@@ -286,7 +286,7 @@ class Sound(unittest.TestCase):
         self.assertEqual(self.shell("panel", "output", "use", "MB16FC").stdout, "output MB16FC (HDMI / DisplayPort 4)\n")
         done = self.shell("panel", "output", "use", "T24i-30")
         self.assertNotEqual(done.returncode, 0, "two ports have that screen's name")
-        self.assertIn("select one unique audio device", done.stdout + done.stderr)
+        self.assertIn("no single output device named T24i-30 -- select it in the list", done.stdout + done.stderr)
         self.assertEqual(self.default(), "alsa_output.hdmi-stereo-extra3", "nothing changed")
 
     def test_a_profile_whose_nodes_come_late_is_waited_for(self):
@@ -294,7 +294,7 @@ class Sound(unittest.TestCase):
         st["lag"] = 6
         (self.root / "pipewire.json").write_text(json.dumps(st))
         done = self.shell("panel", "output", "use", "route:47:1")
-        self.assertEqual((done.returncode, done.stdout), (0, "out T24i-30 (HDMI / DisplayPort 2)\n"), done.stderr)
+        self.assertEqual((done.returncode, done.stdout), (0, "output T24i-30 (HDMI / DisplayPort 2)\n"), done.stderr)
         self.assertEqual(self.default(), "alsa_output.hdmi-stereo-extra1")
 
     def test_a_port_that_never_comes_says_so_and_its_card_goes_back(self):
@@ -325,7 +325,7 @@ class Sound(unittest.TestCase):
         subprocess.run([str(self.bins / "pw-cli"), "set-param", "47", "Profile", "{ index: 5, save: true }"], env=self.env, check=True)   # another mixer's pick
         done = self.shell("panel", "undo", "all")
         self.assertNotEqual(done.returncode, 0)
-        self.assertIn("its card's profile changed; those changes are preserved", done.stdout + done.stderr)
+        self.assertIn("the card's profile changed, that change kept", done.stdout + done.stderr)
         self.assertEqual(self.state()["devices"]["47"]["profile"], 5)
 
     def test_a_card_that_refuses_the_profile_changes_nothing_it_did_not_say(self):
@@ -366,7 +366,7 @@ class Sound(unittest.TestCase):
         (self.root / "pipewire.json").write_text(json.dumps(st))
         self.assertIn("○ Built-in Audio (Microphone)\tmicrophone use route:40:1", self.page("microphone"))
         done = self.shell("panel", "microphone", "use", "Built-in Audio")
-        self.assertEqual((done.returncode, done.stdout), (0, "mic Built-in Audio (Microphone)\n"), done.stderr)
+        self.assertEqual((done.returncode, done.stdout), (0, "microphone Built-in Audio (Microphone)\n"), done.stderr)
         self.assertIn("pw-cli set-param 40 Profile { index: 2, save: true }", self.calls())
         self.assertEqual(self.default("Audio/Source"), "alsa_input.analog-stereo")
         done = self.shell("panel", "undo", "all")
@@ -423,18 +423,18 @@ class Sound(unittest.TestCase):
         self.assertIn("wpctl set-volume -l 1.0 55 50%", self.calls())
         self.assertNotEqual(self.shell("panel", "output", "volume", "120").returncode, 0, "a level is 0 to 100 when asked")
 
-    def test_the_volume_is_one_amount_that_leads_the_page(self):
-        # line 074 of the home redesign: the volume and mute lead the page, the devices under their heading; the volume
-        # keys' two steps stay the panel's, which the model reads
+    def test_each_heading_holds_the_device_the_volume_and_mute(self):
+        # the sound page (group two): under each heading the device, the volume and mute, each in its group; the
+        # volume keys' two steps stay the panel's, which the model reads
         for page in ("output", "microphone"):
             with Provider(self, page) as p:
                 rows = json.loads(p.ask("resources/read", {"uri": "spark-shell://%s/rows" % page})["result"]["contents"][0]["text"])["rows"]
-                self.assertEqual([r["row_kind"] for r in rows[:2]], ["amount", "switch"], rows[:2])
-                step = rows[0]["step"]
-                self.assertEqual((rows[0]["text"], step["set"]["name"]), ("volume", page + "_level"))
+                self.assertEqual([(r["text"], r["row_kind"]) for r in rows[:3]], [("device", "choice"), ("volume", "amount"), ("mute", "switch")], rows[:3])
+                step = rows[1]["step"]
+                self.assertEqual(step["set"]["name"], page + "_volume")
                 self.assertEqual(step["values"][step["at"]]["shown"], {"output": "40%", "microphone": "50%"}[page], "the level now, as the bar says it")
                 self.assertFalse([r for r in rows if (r.get("tool") or {}).get("name") == page + "_adjust"], "louder and quieter go")
-                self.assertTrue(all(r.get("group") for r in rows[2:]), rows[2:])
+                self.assertTrue(all(r.get("group") == page for r in rows[:3]), rows[:3])
         self.assertTrue(any(line.endswith("\toutput adjust 5") for line in self.page()), self.page())
 
     def test_the_page_steps_the_level_as_the_keys_do(self):

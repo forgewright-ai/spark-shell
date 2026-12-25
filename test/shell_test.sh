@@ -6938,7 +6938,7 @@ else
     [ "$(cat "$amlog" 2>/dev/null)" = "$(printf '%s\n' '-c 0 sset Master 60%' '-c 0 sset Master 65%' '-c 0 sset Master mute' '-c 0 sset Capture nocap' '-c 0 sset Capture 30%')" ] \
         && ok "clicks: a click at 60% of the gauge sets 60%, the wheel up adds 5, a right click mutes; the mic gauge mutes on a right click and sets 30% on a click" || bad "click actions" "$(cat "$amlog" 2>&1)"
     for _i in 1 2 3 4 5 6; do [ "$(wc -l 2>/dev/null < "$H/.local/state/foot.log" || echo 0)" -ge 3 ] && break; sleep 1; done   # three detached openers write the log
-    [ "$(sort "$H/.local/state/foot.log" 2>/dev/null | grep -v '^--version')" = "$(printf '%s\n' "--config $HOME/.config/foot/dialog.ini --app-id spark-dialog -e $REPO/spark-shell dialog lan | " "--config $HOME/.config/foot/dialog.ini --app-id spark-dialog -e $REPO/spark-shell dialog out | " "--config $HOME/.config/foot/dialog.ini --app-id spark-dialog -e $REPO/spark-shell dialog system | ")" ] \
+    [ "$(sort "$H/.local/state/foot.log" 2>/dev/null | grep -v '^--version')" = "$(printf '%s\n' "--config $HOME/.config/foot/dialog.ini --app-id spark-dialog -e $REPO/spark-shell dialog lan | " "--config $HOME/.config/foot/dialog.ini --app-id spark-dialog -e $REPO/spark-shell dialog output | " "--config $HOME/.config/foot/dialog.ini --app-id spark-dialog -e $REPO/spark-shell dialog system | ")" ] \
         && ok "a click on out or lan opens the panel with that block first, and one on a vital the system place (v0.176), in a foot window; no placement passed" || bad "panel open" "$(cat "$H/.local/state/foot.log" 2>&1); $(cat "$H/bar.err")"
     ! tail -1 "$H/bar.out" | grep -q '192\.0\.2\.' && ok "a click never puts an address in the bar" || bad "address in the bar" "$(tail -1 "$H/bar.out")"
     [ ! -e "$H/.local/state/spark-shell/bar.pid" ] && [ "$_cg" = gone ] && ok "bar status ended with its bar: the bar closed the pipe its clicks come on and the loop ended by itself (v0.176), its pid file gone" || bad "bar pid file stays" "${_cg:-the loop ran on after its pipe closed}"
@@ -7084,10 +7084,10 @@ else
     # of 0 the bar cannot set, so a pinned control keeps its cells; the label says why. Nothing else of a bare machine is there
     mv "$S" "$S.full"; mv "$P" "$P.full"; mkdir -p "$S" "$P"; line=$(sb); rm -rf "$S" "$P"; mv "$S.full" "$S"; mv "$P.full" "$P"
     [ "$(fnames "$line")" = 'look microphone volume time' ] && [ -z "$(fbad "$line")" ] \
-        && [ "$(frow volume)" = "volume|sound|$g_out_off||0|false|missing|0|false|true|output not available: no audio system found" ] && [ "$(frow microphone)" = "microphone|sound|$g_mic_off||0|false|missing|0|false|false|microphone not available: no audio system found" ] && [ "$(fics)" = 'microphone=mic-muted volume=out-muted time=' ] \
+        && [ "$(frow volume)" = "volume|sound|$g_out_off||0|false|missing|0|false|true|output not available: no audio system" ] && [ "$(frow microphone)" = "microphone|sound|$g_mic_off||0|false|missing|0|false|false|microphone not available: no audio system" ] && [ "$(fics)" = 'microphone=mic-muted volume=out-muted time=' ] \
         && ok "facts with no audio system: out and mic stay on the line, missing, hollow, a level of 0 that cannot be set, the label says why; a machine with no other hardware has them and the clock alone" || bad "facts missing" "$line"
     echo 'state: RUNNING' > "$P/asound/card1/pcm0p/sub0/status"; line=$(sb); l5=$(sh "$SH" bar status --once); echo closed > "$P/asound/card1/pcm0p/sub0/status"
-    [ "$(frow volume)" = "volume|sound|$g_out_off||0|false|missing|0|false|true|output not available: HDMI has no volume control here, so it cannot be muted or set" ] && [ "$(frow microphone)" = "microphone|sound|$g_mic||0|false|ok|50|true|false|microphone 50%" ] \
+    [ "$(frow volume)" = "volume|sound|$g_out_off||0|false|missing|0|false|true|output not available: HDMI has no volume control here" ] && [ "$(frow microphone)" = "microphone|sound|$g_mic||0|false|ok|50|true|false|microphone 50%" ] \
         && [ "$(printf '%s' "$l5" | jq -r '[.[] | select(.name == "volume") | .instance + "=" + .state] | join(" ")')" = 'name=unavailable' ] \
         && ok "a device with no volume control: missing on spark's bar, named in the label; sway's bar keeps its sign alone, unavailable" || bad "facts no control" "$line | $l5"
     # a direct change that fails: said on spark's bar's next line, out in state wrong; the next change that works clears
@@ -7130,7 +7130,7 @@ KBSWAY_STUB
     for _i in $(seq 1 200); do [ "$(wc -l 2>/dev/null < "$amlog" || echo 0)" -ge 7 ] && [ "$(grep -vc '^--version' "$H/.local/state/foot.log" 2>/dev/null || echo 0)" -ge 7 ] && break; sleep .1; done
     kill "$bp" 2>/dev/null || :; wait "$bp" 2>/dev/null || :
     [ "$(cat "$amlog" 2>/dev/null)" = "$(printf '%s\n' '-c 0 sset Master mute' '-c 0 sset Master 0%' '-c 0 sset Master 100%' '-c 0 sset Master 95%' '-c 0 sset Capture 50%' '-c 0 sset Capture 55%' '-c 0 sset Master 100%')" ] \
-        && [ "$(sort "$H/.local/state/foot.log" 2>/dev/null | grep -v '^--version' | sed "s|^--config $HOME/.config/foot/dialog.ini --app-id spark-dialog -e $REPO/spark-shell dialog ||; s/ | \$//" | paste -sd' ' -)" = 'clock display mic notifications out reminders wifi' ] \
+        && [ "$(sort "$H/.local/state/foot.log" 2>/dev/null | grep -v '^--version' | sed "s|^--config $HOME/.config/foot/dialog.ini --app-id spark-dialog -e $REPO/spark-shell dialog ||; s/ | \$//" | paste -sd' ' -)" = 'clock display microphone notifications output reminders wifi' ] \
         && [ "$(grep 'xkb_switch_layout' "$H/.local/state/swaymsg.log" 2>/dev/null | sort -u)" = 'input "1:1:kb" xkb_switch_layout next' ] && [ "$(grep -c 'xkb_switch_layout' "$H/.local/state/swaymsg.log")" = 2 ] \
         && ok "spark's bar, the clicks: out's sign toggles mute and opens nothing; a gauge sets, 0 and 100 at its ends, the mic's too; the wheel takes 5 on a number; out's number, the mic's sign, brightness's number (display), wifi's gauge, the flag, the time and a reminder due open their sections; the keyboard's sign and its text go to the next layout, on the real keyboard alone, never on the identifier the virtual ones share" || bad "facts clicks" "$(cat "$amlog" 2>&1); $(cat "$H/.local/state/foot.log" 2>&1); $(cat "$H/.local/state/swaymsg.log" 2>&1); $(cat "$H/bar.err")"
     # the same click with the two virtual keyboards alone on the seat, one that typed and one that never did, so with
@@ -7172,8 +7172,8 @@ KBSWAY_STUB
     st8=0; out8=$(SPARK_SHELL_NO_PLAYERCTL=1 sh "$SH" desktop media stop 2>&1) || st8=$?
     [ "$out" = "$(printf 'firefox: A paused page (paused)\nmpv: Nina Simone - Sinnerman (playing)')" ] && [ "$st" = 0 ] && [ "$out2" = "paused $dot mpv" ] && [ "$st3" = 0 ] && [ "$out3" = "next track $dot mpv" ] \
         && [ "$_a1" = '--no-messages --player mpv play-pause|--no-messages --player mpv next' ] && [ "$st4" = 0 ] && [ "$out4" = "playing $dot firefox" ] && [ "$_a2" = '--no-messages --player firefox.instance_1_42 play-pause' ] \
-        && [ "$st5" = 1 ] && [ "$out5" = 'nothing to pause: no player is running' ] && [ "$st6" = 0 ] && [ "$out6" = 'nothing is playing' ] && [ "$st7" = 1 ] && [ "$out7" = 'media takes play, pause, toggle, next, previous, stop' ] \
-        && [ "$st8" = 1 ] && [ "$out8" = 'playerctl is not installed (spark-shell on desktop)' ] \
+        && [ "$st5" = 1 ] && [ "$out5" = 'no player is running' ] && [ "$st6" = 0 ] && [ "$out6" = 'nothing is playing' ] && [ "$st7" = 1 ] && [ "$out7" = 'media takes play, pause, toggle, next, previous, stop' ] \
+        && [ "$st8" = 1 ] && [ "$out8" = 'playerctl is not installed -- run spark-shell on desktop' ] \
         && sh "$SH" -h | grep -qx '  spark-shell desktop media \[play|pause|toggle|next|previous|stop\]' \
         && ok "desktop media: what plays, a line a player; toggle and next reach the one that plays and say what was asked, the first paused one when none plays, by its instance; no player, a word that is no step and no playerctl are each said in one line; the help has the verb" || bad "media verb" "$out | $st $out2 | $st3 $out3 | $_a1 | $st4 $out4 | $_a2 | $st5 $out5 | $st6 $out6 | $st7 $out7 | $st8 $out8"
     # the bar's clicks: the sign and the text play or pause, the wheel skips, up to the next track and down to the one
@@ -7671,7 +7671,7 @@ DF
         && ok "config: BAR_PINS takes the levels in any order, none, or a line of v0.147; BAR_HIDE and BAR_OVERFLOW the line's modules, v0.147's overflow with the clock and the notifications too; another name, none beside a level, the workspaces, are refused in one line; config.example shows the keys, the overflow with the pad and without the time's two, and the help bar module and none of the old verbs" || bad "bar pins config" "$_br | $out | $out2"
     # the out page switches the card: ALSA's default for new programs, in spark-shell's own marked file, the ! form alsa.conf takes for a name
     st=0; out=$(sh "$SH" bar panel output use hdmi 2>&1) || st=$?
-    [ "$st" -eq 0 ] && [ "$out" = 'out HDMI for programs started from now' ] && [ "$(sed -n '2,3p' "$H/.config/alsa/asoundrc" 2>/dev/null | paste -sd ' ' -)" = 'defaults.pcm.!card HDMI defaults.ctl.!card HDMI' ] && head -1 "$H/.config/alsa/asoundrc" | grep -q '^# rendered by spark-shell' \
+    [ "$st" -eq 0 ] && [ "$out" = 'output HDMI, for apps opened from now' ] && [ "$(sed -n '2,3p' "$H/.config/alsa/asoundrc" 2>/dev/null | paste -sd ' ' -)" = 'defaults.pcm.!card HDMI defaults.ctl.!card HDMI' ] && head -1 "$H/.config/alsa/asoundrc" | grep -q '^# rendered by spark-shell' \
         && ok "bar panel output use hdmi: the HDMI card becomes ALSA's default for new programs, in spark-shell's own marked file, the ! form" || bad "asoundrc" "st=$st $out; $(cat "$H/.config/alsa/asoundrc" 2>&1)"
     rm -f "$H/.config/alsa/asoundrc"
     # a file of yours is never written over
@@ -7698,7 +7698,7 @@ DF
     printf '%s\n' "$out" | jq -r 'select(.id == 2) | .result.contents[0].text' | jq -e '[.rows[] | .text, .step.values[]?.shown] | index("MAJOR V") != null and index("Crafted") == null' >/dev/null \
         && ok "out on plain ALSA: a headset bluez-alsa offers is a value of the output beside the cards; a device whose address is no address is not" || bad "bt out row" "$(printf '%s\n' "$out" | tail -2 | cut -c1-400)"
     st=0; out=$(sh "$SH" bar panel output use major v 2>&1) || st=$?
-    [ "$st" -eq 0 ] && [ "$out" = 'out MAJOR V for programs started from now' ] && grep -qxF '    playback.pcm { type plug slave.pcm "bluealsa:DEV=00:25:D1:4A:C2:AA,PROFILE=a2dp" }' "$H/.config/alsa/asoundrc" \
+    [ "$st" -eq 0 ] && [ "$out" = 'output MAJOR V, for apps opened from now' ] && grep -qxF '    playback.pcm { type plug slave.pcm "bluealsa:DEV=00:25:D1:4A:C2:AA,PROFILE=a2dp" }' "$H/.config/alsa/asoundrc" \
         && grep -qxF '    capture.pcm "sysdefault"' "$H/.config/alsa/asoundrc" && grep -qx '# bluetooth out: MAJOR V' "$H/.config/alsa/asoundrc" && head -1 "$H/.config/alsa/asoundrc" | grep -q '^# rendered by spark-shell' \
         && ok "out use a headset: playing goes through bluez-alsa's A2DP for programs started from now, listening stays the card's, in spark-shell's own file" || bad "bt out use" "st=$st $out; $(cat "$H/.config/alsa/asoundrc" 2>&1)"
     line=$(sh "$SH" bar status --once)
@@ -7722,11 +7722,11 @@ DF
     mkdir -p "$HOME/.config/box"; printf 'pcm.!default { type hw card 1 }\n' > "$HOME/.config/box/box.conf"; printf '<~/.config/box/box.conf>\n' > "$HOME/.asoundrc"
     st=0; out=$(sh "$SH" bar panel output use hdmi 2>&1) || st=$?
     # shellcheck disable=SC2088   # the line as the user reads it, a tilde and all
-    [ "$st" -eq 1 ] && [ "$out" = 'spark-shell panel: ~/.config/box/box.conf picks the sound device, read by your ~/.asoundrc: spark-shell leaves it to that file' ] && [ ! -e "$H/.config/alsa/asoundrc" ] \
+    [ "$st" -eq 1 ] && [ "$out" = 'spark-shell panel: ~/.config/box/box.conf picks the device, through your ~/.asoundrc: spark-shell leaves it to that file' ] && [ ! -e "$H/.config/alsa/asoundrc" ] \
         && ok "out use when your own ~/.asoundrc sets the default, through a file it includes: one line names that file, nothing written" || bad "asoundrc theirs" "st=$st $out"
-    rows=$(sh "$SH" bar panel output --list 2>&1 | cut -f3 | sed -n '/^out /p')
+    rows=$(sh "$SH" bar panel output --list 2>&1 | cut -f3 | sed -n '/^output /p')
     # shellcheck disable=SC2088   # the line as the user reads it, a tilde and all
-    ! printf '%s\n' "$rows" | grep -q '^out use ' && sh "$SH" bar panel output --list 2>&1 | grep -q '~/.config/box/box.conf picks the sound device, read by your ~/.asoundrc' \
+    ! printf '%s\n' "$rows" | grep -q '^output use ' && sh "$SH" bar panel output --list 2>&1 | grep -q '~/.config/box/box.conf picks the device, through your ~/.asoundrc' \
         && ok "out rows when your own file picks the device: the devices shown with no pick that could only be refused, and one row names the file" || bad "asoundrc theirs rows" "$rows"
     rm -rf "$HOME/.asoundrc" "$HOME/.config/box"
     # PipeWire: the same bar through wpctl (the stub answers as WirePlumber 0.5 does), the volume keys and a pick of output
@@ -7786,7 +7786,7 @@ STUB
     out=$(sh "$SH" check || true)
     # shellcheck disable=SC2088   # the line as the user reads it, a tilde and all
     printf '%s\n' "$out" | grep -q '^warn   sound        bluez-alsa runs beside PipeWire, and only one of them can offer Bluetooth sound -- turn one of them off$' \
-        && printf '%s\n' "$out" | grep -q '^warn   sound        your ~/.asoundrc picks the sound device, so ALSA programs that use it skip PipeWire -- take the default out of it$' \
+        && printf '%s\n' "$out" | grep -q '^warn   sound        your ~/.asoundrc picks the device, so ALSA programs that use it skip PipeWire -- take the default out of it$' \
         && ok "check: bluez-alsa running and an ~/.asoundrc of yours with a default are said, each with its remedy" || bad "check wp warns" "$(printf '%s\n' "$out" | grep sound)"
     rm -f "$H/bluealsa-runs" "$HOME/.asoundrc" "$H/.local/bin/pgrep"
     printf '# a file with no default\npcm.mine { type hw card 1 }\n' > "$HOME/.asoundrc"
@@ -7853,7 +7853,7 @@ STUB
         && ok "panel lan: the lan section alone, never every other section after it: building them asked CUPS for a theme's list (#186)" || bad "panel lan rest" "$out"
     touch "$H/nm.on"   # native profile/AP fixture; labels never stand in for identities
     _d0=$(date '+%A %d %B'); out=$(sh "$SH" panel --list); _d1=$(date '+%A %d %B')   # the day before and after: a run across midnight has either
-    printf '%s\n' "$out" | sed -n 1p | grep -q -e "^$_d0 $SEP [0-9][0-9]:[0-9][0-9]$" -e "^$_d1 $SEP [0-9][0-9]:[0-9][0-9]$" && [ "$(printf '%s\n' "$out" | sed -n 2p)" = "wifi home $SEP bt $DOT MAJOR V $SEP out 40% $SEP mic 50% $SEP bat 80% $SEP no theme" ] && [ "$(printf '%s\n' "$out" | sed -n 3p)" = "$GO spark      chat	spark chat" ] && printf '%s\n' "$out" | grep -q "^$RING wifi       cafe .*	wifi connect wifi-ap:[a-f0-9:]*$" && ! printf '%s\n' "$out" | grep -q "	[a-z]* show$" \
+    printf '%s\n' "$out" | sed -n 1p | grep -q -e "^$_d0 $SEP [0-9][0-9]:[0-9][0-9]$" -e "^$_d1 $SEP [0-9][0-9]:[0-9][0-9]$" && [ "$(printf '%s\n' "$out" | sed -n 2p)" = "wifi home $SEP bt $DOT MAJOR V $SEP output 40% $SEP microphone 50% $SEP bat 80% $SEP no theme" ] && [ "$(printf '%s\n' "$out" | sed -n 3p)" = "$GO spark      chat	spark chat" ] && printf '%s\n' "$out" | grep -q "^$RING wifi       cafe .*	wifi connect wifi-ap:[a-f0-9:]*$" && ! printf '%s\n' "$out" | grep -q "	[a-z]* show$" \
         && ok "panel with nothing first (Super+d): the glance (the date and time, the bar's facts; a wire that is up says nothing), the chat row first, then everything it can do" || bad "panel bar" "$out"
     out=$(sh "$SH" panel spark --list)
     [ "$(printf '%s\n' "$out" | sed -n 1p)" = "spark      a conversation, in this window" ] && [ "$(printf '%s\n' "$out" | sed -n 2p)" = "$GO spark      chat	spark chat" ] && ok "panel spark --list: the one row that opens the conversation" || bad "panel spark" "$out"
@@ -7911,7 +7911,7 @@ STUB
     [ "$st" -eq 1 ] && [ "$out" = 'spark-shell panel: apps: no app named nowhere here' ] && ok "panel apps open: an app that is not here is refused in one line" || bad "apps open gate" "st=$st $out"
     # undo: a step's inverse is read before the act, kept in the journal, played back newest first
     rm -f "$amlog" "$journal/recent"; sh "$SH" panel output use hdmi >/dev/null
-    [ "$(sh "$SH" panel undo --list | sed -n 2p)" = "  undo       out restored	undo all" ] && [ "$(sh "$SH" panel --list | sed -n 3p)" = "  undo       out restored	undo all" ] && grep -q "^out	restore [0-9a-f]\{64\}	out restored$" "$journal/undo" \
+    [ "$(sh "$SH" panel undo --list | sed -n 2p)" = "  undo       output restored	undo all" ] && [ "$(sh "$SH" panel --list | sed -n 3p)" = "  undo       output restored	undo all" ] && grep -q "^output	restore [0-9a-f]\{64\}	output restored$" "$journal/undo" \
         && ok "undo: after out use hdmi the undo row says out Jabra, first in the list; the journal holds the inverse step" || bad "undo row" "$(sh "$SH" panel --list | sed -n 2,5p) | $(cat "$journal/undo" 2>&1)"
     st=0; out=$(sh "$SH" panel undo all 2>&1) || st=$?
     [ "$st" -eq 0 ] && [ "$out" = "$TICK output Jabra, for apps opened from now" ] && [ "$(sh "$SH" panel output --list | sed -n 1p)" = "output     Jabra $SEP 40%" ] && ! sh "$SH" panel --list | grep -q "^  undo       " \
@@ -8064,17 +8064,17 @@ STUB
     rm -f "$amlog"; sh "$SH" bar panel microphone mute >/dev/null && sh "$SH" bar panel output volume 35 >/dev/null
     [ "$(cat "$amlog")" = "$(printf '%s\n' '-c 0 sset Capture nocap' '-c 0 sset Master 35%')" ] && ok "panel microphone mute, out level 35: set, not toggled; the mic's capture switch by amixer's own word" || bad "panel sound actions" "$(cat "$amlog")"
     m1=$(sh "$SH" bar panel microphone --list | sed -n 1p); un=$(sh "$SH" bar panel microphone unmute); m2=$(sh "$SH" bar panel microphone --list | sed -n 1p)
-    [ "$m1" = "microphone  Jabra $SEP 50% $SEP muted" ] && [ "$un" = 'mic unmuted' ] && [ "$m2" = "microphone  Jabra $SEP 50%" ] \
+    [ "$m1" = "microphone  Jabra $SEP 50% $SEP muted" ] && [ "$un" = 'microphone unmuted' ] && [ "$m2" = "microphone  Jabra $SEP 50%" ] \
         && ok "panel microphone mute then unmute: the state read back from amixer, the title says muted in between" || bad "panel microphone read back" "$m1 | $un | $m2"
     sh "$SH" bar panel output volume 35 >/dev/null; u1=$(cat "$journal/undo" 2>/dev/null) || :
     touch "$H/muted"; st=0; out=$(sh "$SH" bar panel output mute 2>&1) || st=$?; u2=$(cat "$journal/undo" 2>/dev/null) || :
     rm -f "$H/muted"; st3=0; out3=$(sh "$SH" bar panel output unmute 2>&1) || st3=$?; u3=$(cat "$journal/undo" 2>/dev/null) || :; rm -f "$amlog"
-    [ "$st" -eq 0 ] && [ "$out" = 'out muted' ] && [ "$st3" -eq 0 ] && [ "$out3" = 'out unmuted' ] && [ -n "$u1" ] && [ "$u2" = "$u1" ] && [ "$u3" = "$u1" ] \
+    [ "$st" -eq 0 ] && [ "$out" = 'output muted' ] && [ "$st3" -eq 0 ] && [ "$out3" = 'output unmuted' ] && [ -n "$u1" ] && [ "$u2" = "$u1" ] && [ "$u3" = "$u1" ] \
         && ok "panel output mute when muted already, unmute when not: a receipt, never 'not on the panel now', and the undo before it stays (#31)" || bad "mute again" "st=$st $out | st3=$st3 $out3 | $u1 | $u2 | $u3"
     sh "$SH" bar panel output use HDMI >/dev/null
     st=0; out=$(sh "$SH" bar panel output mute 2>&1) || st=$?; st2=0; out2=$(sh "$SH" bar panel output volume 50 2>&1) || st2=$?
     sh "$SH" bar panel output use Jabra >/dev/null; rm -f "$amlog" "$HOME/level"
-    [ "$st" -eq 1 ] && [ "$out" = 'spark-shell panel: out: HDMI has no volume control here, so it cannot be muted or set' ] && [ "$st2" -eq 1 ] && [ "$out2" = "$out" ] \
+    [ "$st" -eq 1 ] && [ "$out" = 'spark-shell panel: HDMI has no volume control here' ] && [ "$st2" -eq 1 ] && [ "$out2" = "$out" ] \
         && ok "panel output mute and level on an output with no volume control (HDMI): why, in one line; never 'not on the panel now', never a level said that nothing took (#31)" || bad "no mixer" "st=$st $out | st2=$st2 $out2"
     out=$(sh "$SH" bar panel bat --list)
     [ "$(printf '%s\n' "$out" | sed -n 1p)" = "bat        80% $SEP discharging $SEP 2:00 left" ] && printf '%s\n' "$out" | grep -q "^  bat        health 83% of new	bat show$" && printf '%s\n' "$out" | grep -q "^  bat        cycles 123	bat show$" && printf '%s\n' "$out" | grep -q "^  bat        power 20.0 W	bat show$" \
@@ -8273,7 +8273,7 @@ EOF
         && ok "bar WORDS with an older spark: a protected step without local consent fails, with no Bluetooth mutation" || bad "bar valid want" "st=$st $out"
     rm -f "$H/bt-poff"   # the adapter on again, for what follows
     [ "$(cat "$amlog")" = "$(printf '%s\n' '-c 0 sset Master mute' '-c 0 sset Capture nocap')" ] && ! grep -qx 'power off' "$blog" && ok "bar WORDS: completed audio steps remain visible; denied Bluetooth is never applied" || bad "want steps" "$(cat "$amlog" "$blog" 2>&1)"
-    grep -q '^do this on the desktop: quiet please$' "$H/spark.argv" && grep -q "bt: disconnect $_btref, remove $_btref, pair $_btbud, power off adapter=$_btadapter, scan" "$H/spark.argv" && grep -q 'out: use id:card:1, mute, adjust 5, adjust -5, level N' "$H/spark.argv" && grep -q 'layout: new TASK' "$H/spark.argv" && grep -q 'theme: .*dracula, .*text bigger' "$H/spark.argv" && grep -q "What the bar shows now: lan connected $SEP 192.0.2.10; wifi .* home $SEP 192.0.2.20; bt $DOT MAJOR V; out Jabra $SEP 40%" "$H/spark.argv" \
+    grep -q '^do this on the desktop: quiet please$' "$H/spark.argv" && grep -q "bt: disconnect $_btref, remove $_btref, pair $_btbud, power off adapter=$_btadapter, scan" "$H/spark.argv" && grep -q 'output: use id:card:1, mute, adjust 5, adjust -5, volume N' "$H/spark.argv" && grep -q 'layout: new TASK' "$H/spark.argv" && grep -q 'theme: .*dracula, .*text bigger' "$H/spark.argv" && grep -q "What the bar shows now: lan connected $SEP 192.0.2.10; wifi .* home $SEP 192.0.2.20; bt $DOT MAJOR V; output Jabra $SEP 40%" "$H/spark.argv" \
         && ok "bar WORDS: spark gets the words, what the bar shows now (a question has its facts) and what each section offers, a new layout among them" || bad "want brief" "$(cat "$H/spark.argv")"
     printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "$HOME/spark.argv"; printf "{\\"why\\": \\"a question\\", \\"answer\\": \\"192.0.2.10 on the wire, 192.0.2.20 on wifi.\\", \\"steps\\": []}\\n"\n' > "$H/.local/bin/spark"; chmod +x "$H/.local/bin/spark"
     rm -f "$H/spark.argv"; st=0; out=$(SWAYSOCK=/tmp/x sh "$SH" panel Firefox please 2>&1) || st=$?
@@ -8323,7 +8323,7 @@ STUB
     # unmuted first: the want above muted the output, and a mute when muted is a receipt that keeps no undo (#31)
     chmod +x "$H/.local/bin/fzf"; rm -f "$H/fzf.calls" "$H/fzf.in."* "$H/fzf.args."* "$amlog" "$journal/undo" "$journal/recent" "$H/muted"
     st=0; out=$(SPARK_SHELL_TEST_TTY=1 sh "$SH" panel 2>&1 </dev/null) || st=$?
-    [ "$st" -eq 0 ] && [ "$(cat "$H/fzf.calls")" = 2 ] && sed "s/$(printf '\033')\[[0-9;]*m//g" "$H/fzf.in.2" | grep -q "^  $TICK output muted$" && printf '%s\n' "$out" | sed "s/$(printf '\033')\[[0-9;]*m//g" | grep -q "^    $(date '+%A %d %B') *$(printf '\342\235\257')$" && ! printf '%s\n' "$out" | grep -q 'not found' && grep -q "undo.*out restored	undo all$" "$H/fzf.in.2" && grep -q -- "--highlight-line --pointer  --marker  --padding 1,0,0,2 --header-lines=[0-9]* --bind change:reload(cat .*/head; if \[ -n {q} \]; then cat .*/rows.full; else cat .*/rows.short; fi) --bind resize:reload(cat .*/head; " "$H/fzf.args.2" && grep -q -- 'click-header:transform(if \[ "$FZF_CLICK_HEADER_LINE" = 1 \] && \[ "$FZF_CLICK_HEADER_COLUMN" -ge [0-9]* \]; then echo abort; fi)' "$H/fzf.args.2" && grep -qx -- '-c 0 sset Master mute' "$amlog" \
+    [ "$st" -eq 0 ] && [ "$(cat "$H/fzf.calls")" = 2 ] && sed "s/$(printf '\033')\[[0-9;]*m//g" "$H/fzf.in.2" | grep -q "^  $TICK output muted$" && printf '%s\n' "$out" | sed "s/$(printf '\033')\[[0-9;]*m//g" | grep -q "^    $(date '+%A %d %B') *$(printf '\342\235\257')$" && ! printf '%s\n' "$out" | grep -q 'not found' && grep -q "undo.*output restored	undo all$" "$H/fzf.in.2" && grep -q -- "--highlight-line --pointer  --marker  --padding 1,0,0,2 --header-lines=[0-9]* --bind change:reload(cat .*/head; if \[ -n {q} \]; then cat .*/rows.full; else cat .*/rows.short; fi) --bind resize:reload(cat .*/head; " "$H/fzf.args.2" && grep -q -- 'click-header:transform(if \[ "$FZF_CLICK_HEADER_LINE" = 1 \] && \[ "$FZF_CLICK_HEADER_COLUMN" -ge [0-9]* \]; then echo abort; fi)' "$H/fzf.args.2" && grep -qx -- '-c 0 sset Master mute' "$amlog" \
         && ok "the window: Enter on out mute plays the step, the receipt rides in fzf's first lines with a check, the next list opens with the undo row, fzf holds the glance (header lines, a reload with the head on a change and on a resize, the corner's click told by line and column); Esc ends it" || bad "window pick" "st=$st calls=$(cat "$H/fzf.calls" 2>&1) out=$(printf '%s' "$out" | tr -d '\033' | tr '\n' '|' | tail -c 400) in2=$(grep undo "$H/fzf.in.2" 2>&1)"
     plain=$(sed "s/$(printf '\033')\[[0-9;]*m//g" "$H/fzf.in.1")
     printf '%s\n' "$plain" | grep -q "^  $(date '+%A %d %B') *$(printf '\342\235\257')$" && printf '%s\n' "$plain" | grep -q "$B$B.*      .* Su  Mo  Tu  We  Th  Fr  Sa$" && [ "$(printf '%s\n' "$plain" | grep -c "$B$B")" -ge 5 ] && [ "$(grep -c "$B$B" "$H/fzf.in.2")" -ge 5 ] && ! printf '%s\n' "$plain" | grep -q "wifi home $SEP" && ! printf '%s\n' "$plain" | grep -q "output     Jabra" && grep -q "	about open$" "$H/fzf.in.1" && grep -q "pick an option, or say what you would like .* Esc .*closes" "$H/fzf.args.1" \
@@ -8397,12 +8397,12 @@ STUB
     out=$(PATH=$H/.local/bin:$H/no-pipewire sh "$SH" check || true); printf '%s\n' "$out" | grep -q '^warn   sound        no audio system found, so no out or mic block -- spark-shell on desktop$' \
         && ok "check: no audio system is a warn with the package to install, never a FAIL" || bad "check sound warn" "$out"
     # a fault in full ink over its muted reason: no audio system on out and mic, no keyring on passwords (a bus that answers nobody)
-    _fk=$(for _fs in out mic passwords; do
+    _fk=$(for _fs in output microphone passwords; do
         ( PATH=$H/.local/bin:$H/no-pipewire DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent/bus; export PATH DBUS_SESSION_BUS_ADDRESS
           mcp "$_fs" "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"resources/read\",\"params\":{\"uri\":\"spark-shell://$_fs/rows\"}}" )
         ans 1 | jq -r '.result.contents[0].text | fromjson | .rows[] | [(.id | sub(".*:"; "")), .text, (.muted // false)] | join("|")'; done)
-    _fr='fault|no audio system found|false
-why|spark-shell on desktop installs PipeWire|true'
+    _fr='fault|no audio system|false
+why|finish setup installs PipeWire|true'
     [ "$_fk" = "$_fr
 $_fr
 fault|no keyring here|false
@@ -8763,7 +8763,7 @@ for _mf in "$REPO"/lib/motion_*.py; do _mn=${_mf##*/motion_}; wall_n=${_mn%.py};
 [ -z "$_wb" ] && [ "$(ls "$REPO/gallery/wallpaper" | wc -l | tr -d ' ')" = 72 ] && ok "gallery/wallpaper/: the 18 drawings, each its SVG, its portrait and second landscape SVGs and a 3840 by 2160 PNG; lib/motion_NAME.py a script of a shipped one alone, lib/wallpaper.py the scenes'" || bad "wallpaper files" "$_wb $(ls "$REPO/gallery/wallpaper")"
 # every tool of every section: one name shape, one title shape, the hints spelled out, the destructive and read-only ones named
 : > "$H/tools.all"
-for s in lan wifi vpn firewall bt printers scanners out mic media bat clock theme window display keyboard mouse touchpad notifications storage power passwords accounts notes reminders bar home language layout apps system about undo files; do mcp_person "$s" "$(pinit spark-dialog)" "$(rq 1 tools/list)"; ans 1 | jq -c '.result.tools[]' >> "$H/tools.all"; done
+for s in lan wifi vpn firewall bt printers scanners output microphone media bat clock theme window display keyboard mouse touchpad notifications storage power passwords accounts notes reminders bar home language layout apps system about undo files; do mcp_person "$s" "$(pinit spark-dialog)" "$(rq 1 tools/list)"; ans 1 | jq -c '.result.tools[]' >> "$H/tools.all"; done
 # the dialog's own steps (PROVIDE_DIALOG_TOOLS, an archive job's look, stop and send away) are a person's alone: counted apart
 _dlg=$(sed -n "s/^PROVIDE_DIALOG_TOOLS='\([^']*\)'.*/\1/p" "$SRC")
 jq -c --arg d " $_dlg " '.name as $n | select($d | contains(" " + $n + " ") | not)' "$H/tools.all" > "$H/tools.mine" && mv "$H/tools.mine" "$H/tools.all"
@@ -11683,7 +11683,7 @@ STUB
     [ ! -e "$HOME/mcp.log" ] && sh "$C/spark-shell" check 2>&1 | grep -q "^warn   mcp          33 of 34 providers on spark's MCP list -- spark-shell on desktop$" \
         && ok "on desktop again: nothing asked of spark; check counts the providers on the list" || bad "mcp again" "$(cat "$HOME/mcp.log" 2>&1); $(sh "$C/spark-shell" check 2>&1 | grep mcp)"
     out=$(sh "$C/spark-shell" off desktop --dry-run 2>&1 || :)
-    printf '%s\n' "$out" | grep -q "^would  mcp          take lan wifi vpn firewall bt printers scanners out mic media bat clock theme window display keyboard mouse touchpad notifications storage power passwords accounts notes reminders bar home language layout apps system about undo off spark's MCP list$" \
+    printf '%s\n' "$out" | grep -q "^would  mcp          take lan wifi vpn firewall bt printers scanners output microphone media bat clock theme window display keyboard mouse touchpad notifications storage power passwords accounts notes reminders bar home language layout apps system about undo off spark's MCP list$" \
         && ok "off desktop --dry-run: the lines that are ours, by name; a server of yours is not among them" || bad "mcp off would" "$(printf '%s\n' "$out" | grep mcp)"
     st=0; out=$(sh "$C/spark-shell" off desktop 2>&1) || st=$?
     printf '%s\n' "$out" | grep -q "^ok     mcp          33 providers off spark's MCP list$" && [ "$(cat "$mcpf")" = 'MCP_SERVER_FILES="/opt/mine/files-server"' ] \
@@ -15399,6 +15399,8 @@ else
     # plays or pauses it by its name, Left and Right its previous and next track where it can skip, stop its action;
     # nothing playing and no playerctl are each the section's one row
     media_stub
+    # the bus's own stand-in kept aside for the notifications cases after these, and put back after them
+    [ ! -e "$H/.local/bin/dbus-send" ] || mv "$H/.local/bin/dbus-send" "$H/dbus-send.media"
     printf '#!/bin/sh\ncase "$*" in *firefox*) echo "   variant       boolean false" ;; *) echo "   variant       boolean true" ;; esac\n' > "$H/.local/bin/dbus-send"; chmod +x "$H/.local/bin/dbus-send"
     printf 'mpv\tmpv\tPlaying\tNina Simone\tSinnerman\n' > "$HOME/players"; rows media > "$H/m.json"
     printf 'mpv\tmpv\tPaused\tNina Simone\tSinnerman\n' > "$HOME/players"; rows media > "$H/m2.json"
@@ -15441,7 +15443,7 @@ else
         && ans 3 | jq -e '.error.message | test("to is one of play, pause")' >/dev/null \
         && ans 4 | jq -e '.result.structuredContent.receipt | startswith("next track ")' >/dev/null \
         && ok "media rows (group two): every player a row, the bar's first, each acted on by its name: play or pause, next, previous and stop; a name no player has or a step that is none is refused; a player that cannot skip has no skip" || bad "media players" "$(cut -c1-900 "$H/m4.json") | $_ma | $(cut -c1-600 "$H/mcp.out")"
-    rm -f "$H/.local/bin/dbus-send"
+    rm -f "$H/.local/bin/dbus-send"; [ ! -e "$H/dbus-send.media" ] || mv "$H/dbus-send.media" "$H/.local/bin/dbus-send"
     rm -f "$H/.local/state/spark-shell/media.players" "$H/m4.json"
     rm -f "$H/.local/bin/playerctl" "$HOME/players" "$HOME/players.asked"; printf '#!/bin/sh\nexit 1\n' > "$H/.local/bin/playerctl"; chmod +x "$H/.local/bin/playerctl"
     out=$(env -u DBUS_SESSION_BUS_ADDRESS SPARK_SHELL_NO_NOTIFY=1 sh "$SH" panel notifications --list 2>&1 | sed -n 2p)   # a runner has python3 and may have dbus-send: the switch, never PATH
@@ -16805,7 +16807,7 @@ STUB
     ( PATH=$H/mic-bin:$PATH; export PATH; mcp microphone "$(call 1 microphone_mute)" ); _mc1=$(_mcl 1)
     ( PATH=$H/mic-bin:$PATH; export PATH; mcp microphone "$(call 2 microphone_unmute)" ); _mc2=$(_mcl 2)
     _mcg=$(cat "$HOME/wpctl-mic.log" 2>/dev/null | paste -sd , -)
-    [ "$_mc1 / $_mc2 / $_mcg" = 'false true the microphone hears nothing until it is on again. / false false the microphone hears nothing until it is on again. / set-mute 52 1,set-mute 52 0' ] \
+    [ "$_mc1 / $_mc2 / $_mcg" = 'false true null / false false null / set-mute 52 1,set-mute 52 0' ] \
         && ok "provide: sound's page turns the microphone's mute on and off by mic's own tool, read back from what WirePlumber was told" \
         || bad "sound page's mic switch" "$_mc1 / $_mc2 / $_mcg"
     rm -rf "$H/mic-bin" "$HOME/wpctl-mic.log" "$HOME/wp-mic-muted"
