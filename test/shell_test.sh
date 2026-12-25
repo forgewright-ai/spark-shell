@@ -3481,6 +3481,74 @@ rm -f "$H/fail"; : > "$H/log"
 L on terminal --yes >/dev/null
 grep -qx update-grub "$H/log" && [ ! -e "$HOME/.local/state/spark-shell/boot-rebuild" ] && cmp -s "$H/root/etc/default/grub" "$H/grub.orig" \
     && ok "on: the pending update-grub runs again and the mark goes" || bad "rebuild retry" "$(cat "$H/log")"
+# update's on (update execs on terminal --yes with SPARK_SHELL_UPDATING=1) never writes a boot file or rebuilds: where the boot
+# is not as this release sets it, one row names the command; a person's own on still finishes it
+upd_on() { SPARK_SHELL_UPDATING=1 L on terminal --yes 2>&1 || :; }
+boot_sums() { for _bs; do if [ -e "$_bs" ]; then cksum < "$_bs"; else echo none; fi; done; }
+rebuilds() { grep -E '^(update-grub|mkinitcpio|dracut|update-initramfs)' "$H/log" || :; }
+left_row() { printf '%s\n' "$1" | grep -qx "todo   quiet        boot: not updated -- spark-shell quiet boot $2"; }
+rebuild_stubs() { for _rb in dracut update-initramfs; do printf '#!/bin/sh\necho "%s $*" >> "%s/log"\n' "$_rb" "$H" > "$H/lx/$_rb"; chmod +x "$H/lx/$_rb"; done; }
+fresh
+console_stubs Linux; rebuild_stubs
+printf 'ID=debian\n' > "$H/os-release"
+mkdir -p "$H/root/etc/default"; printf 'GRUB_DEFAULT=0\nGRUB_TIMEOUT=5\nGRUB_CMDLINE_LINUX_DEFAULT="quiet"\n' > "$H/root/etc/default/grub"
+L quiet boot on --yes >/dev/null; L on terminal --yes >/dev/null 2>&1 || :
+d=$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg
+sed 's/^GRUB_TIMEOUT=2$/GRUB_TIMEOUT=0/' "$d" > "$H/dropin.old"; cp "$H/dropin.old" "$d"   # as an older release wrote it
+_bf="$d $H/root/etc/default/grub $H/root/boot/grub/grub.cfg"; _b0=$(boot_sums $_bf); : > "$H/log"
+out=$(upd_on)
+[ "$(boot_sums $_bf)" = "$_b0" ] && [ -z "$(rebuilds)" ] && left_row "$out" on \
+    && ok "update_with_quiet_boot_on_leaves_every_boot_file_byte_for_byte (Debian): the drop-in, grub and grub.cfg as they were, no rebuild, one row" || bad "update_with_quiet_boot_on_leaves_every_boot_file_byte_for_byte (Debian)" "$out $(rebuilds)"
+sed -i.bak 's/^QUIET_BOOT=yes$/QUIET_BOOT=no/' "$HOME/.config/spark-shell/config"; : > "$H/log"
+out=$(upd_on)
+[ "$(boot_sums $_bf)" = "$_b0" ] && [ -z "$(rebuilds)" ] && left_row "$out" off \
+    && ok "update_with_quiet_boot_on_leaves_every_boot_file_byte_for_byte (Debian, off in the config): the drop-in stays, no rebuild, one row" || bad "update_with_quiet_boot_on_leaves_every_boot_file_byte_for_byte (Debian, off)" "$out $(rebuilds)"
+sed -i.bak 's/^QUIET_BOOT=no$/QUIET_BOOT=yes/' "$HOME/.config/spark-shell/config"; : > "$H/log"
+L on terminal --yes >/dev/null 2>&1 || :
+grep -qx 'GRUB_TIMEOUT=2' "$d" && grep -qx update-grub "$H/log" && [ ! -e "$HOME/.local/state/spark-shell/boot-rebuild" ] \
+    && ok "on_run_by_the_person_still_applies_quiet_boot (Debian): the drop-in as this release sets it, update-grub" || bad "on_run_by_the_person_still_applies_quiet_boot (Debian)" "$(cat "$d" "$H/log")"
+# a rebuild left pending by a failed on: update leaves it, the person's next on runs it
+cp "$H/dropin.old" "$d"; : > "$H/fail"
+L on terminal --yes >/dev/null 2>&1 || :
+rm -f "$H/fail"; grep -qx grub "$HOME/.local/state/spark-shell/boot-rebuild" || bad "a_pending_rebuild_is_not_finished_by_update" "no pending mark planted"
+_b0=$(boot_sums $_bf); : > "$H/log"
+out=$(upd_on)
+[ "$(boot_sums $_bf)" = "$_b0" ] && [ -z "$(rebuilds)" ] && grep -qx grub "$HOME/.local/state/spark-shell/boot-rebuild" && left_row "$out" on \
+    && ok "a_pending_rebuild_is_not_finished_by_update: no update-grub, the mark stays, one row" || bad "a_pending_rebuild_is_not_finished_by_update" "$out $(rebuilds)"
+L on terminal --yes >/dev/null 2>&1 || :
+grep -qx update-grub "$H/log" && [ ! -e "$HOME/.local/state/spark-shell/boot-rebuild" ] \
+    && ok "on_run_by_the_person_still_applies_quiet_boot (Debian, pending): the person's on runs update-grub, the mark goes" || bad "on_run_by_the_person_still_applies_quiet_boot (pending)" "$(cat "$H/log")"
+# Void: the marked lines in grub, rc.conf and the getty's conf
+fresh
+console_stubs Linux; rebuild_stubs
+printf 'ID="void"\n' > "$H/os-release"
+mkdir -p "$H/root/etc/default" "$H/root/etc/runit" "$H/root/etc/sv/agetty-tty1"
+printf 'GRUB_DEFAULT=0\nGRUB_TIMEOUT=5\n' > "$H/root/etc/default/grub"; printf '# /etc/rc.conf\nKEYMAP="us"\n' > "$H/root/etc/rc.conf"; printf 'GETTY_ARGS="--noclear"\n' > "$H/root/etc/sv/agetty-tty1/conf"
+L quiet boot on --yes >/dev/null; L on terminal --yes >/dev/null 2>&1 || :
+sed 's/^GRUB_TIMEOUT=2 #/GRUB_TIMEOUT=0 #/' "$H/root/etc/default/grub" > "$H/grub.old"; cp "$H/grub.old" "$H/root/etc/default/grub"
+_bf="$H/root/etc/default/grub $H/root/etc/rc.conf $H/root/etc/sv/agetty-tty1/conf $H/root/boot/grub/grub.cfg"; _b0=$(boot_sums $_bf); : > "$H/log"
+out=$(upd_on)
+[ "$(boot_sums $_bf)" = "$_b0" ] && [ -z "$(rebuilds)" ] && left_row "$out" on \
+    && ok "update_with_quiet_boot_on_leaves_every_boot_file_byte_for_byte (Void): grub, rc.conf, the getty's conf and grub.cfg as they were, no rebuild, one row" || bad "update_with_quiet_boot_on_leaves_every_boot_file_byte_for_byte (Void)" "$out $(rebuilds)"
+: > "$H/log"; L on terminal --yes >/dev/null 2>&1 || :
+grep -qx 'GRUB_TIMEOUT=2 #spark-shell-quiet#' "$H/root/etc/default/grub" && grep -qx update-grub "$H/log" \
+    && ok "on_run_by_the_person_still_applies_quiet_boot (Void): grub's marked lines as this release sets them, update-grub" || bad "on_run_by_the_person_still_applies_quiet_boot (Void)" "$(cat "$H/root/etc/default/grub" "$H/log")"
+# Arch with a unified kernel image: the cmdline drop-in, the preset and loader.conf
+fresh
+console_stubs Linux; rebuild_stubs
+printf 'ID=arch\n' > "$H/os-release"
+mkdir -p "$H/root/etc/mkinitcpio.d" "$H/root/boot/loader"
+printf 'ALL_kver="/boot/vmlinuz-linux"\ndefault_uki="/efi/EFI/Linux/arch-linux.efi"\ndefault_options="--splash /usr/share/systemd/bootctl/splash-arch.bmp"\n' > "$H/root/etc/mkinitcpio.d/linux.preset"
+printf 'timeout 3\n' > "$H/root/boot/loader/loader.conf"
+L quiet boot on --yes >/dev/null; L on terminal --yes >/dev/null 2>&1 || :
+printf 'quiet splash\n' > "$H/root/etc/cmdline.d/zz-spark-shell-quiet.conf"   # as an older release wrote it
+_bf="$H/root/etc/cmdline.d/zz-spark-shell-quiet.conf $H/root/etc/mkinitcpio.d/linux.preset $H/root/boot/loader/loader.conf $H/root/boot/loader/loader.conf.spark-shell-orig"; _b0=$(boot_sums $_bf); : > "$H/log"
+out=$(upd_on)
+[ "$(boot_sums $_bf)" = "$_b0" ] && [ -z "$(rebuilds)" ] && left_row "$out" on \
+    && ok "update_with_quiet_boot_on_leaves_every_boot_file_byte_for_byte (Arch UKI): the drop-in, the preset and loader.conf as they were, no mkinitcpio, one row" || bad "update_with_quiet_boot_on_leaves_every_boot_file_byte_for_byte (Arch UKI)" "$out $(rebuilds)"
+: > "$H/log"; L on terminal --yes >/dev/null 2>&1 || :
+[ "$(cat "$H/root/etc/cmdline.d/zz-spark-shell-quiet.conf")" = 'quiet splash loglevel=3 systemd.show_status=false udev.log_level=3 fbcon=nodefer' ] && grep -qx 'mkinitcpio -P' "$H/log" \
+    && ok "on_run_by_the_person_still_applies_quiet_boot (Arch UKI): the drop-in as this release sets it, mkinitcpio -P" || bad "on_run_by_the_person_still_applies_quiet_boot (Arch UKI)" "$(cat "$H/log")"
 # a graphics card the kernel has no driver for, on a desktop machine: a quiet boot not on yet is held back, one that is on is kept up to date
 nocard() {   # nocard WORDS... -- spark-shell on such a machine
     mkdir -p "$H/gsys/bus/pci/devices/0000:00:02.0"

@@ -66,7 +66,8 @@ login_off() {   # motd, issue and 10-uname back by spark-shell's own records; a 
 #         --splash marked off, loader.conf timeout 0 (its first copy kept);
 #         mkinitcpio -P
 # The rebuild is marked pending before a file changes and unmarked when it
-# held, so a failed rebuild runs again next time.
+# held, so a failed rebuild runs again at the next on of yours. Update's on
+# never writes a boot file or rebuilds: one row says what to run (boot_left).
 GRUB_DROPIN=etc/default/grub.d/zz-spark-shell-quiet.cfg
 CMDLINE_DROPIN=etc/cmdline.d/zz-spark-shell-quiet.conf
 LOADER_CONF=boot/loader/loader.conf
@@ -159,8 +160,9 @@ boot_apply() {
     shape=$(boot_shape); why=$(boot_refusal "$shape")
     if [ -n "$why" ]; then skip quiet "boot: $why"; return 0; fi
     kind=$(boot_kind "$shape")
+    if boot_quiet "$shape" && ! pending_has "$kind"; then ok quiet "boot: menu hidden, a quiet kernel line$( [ "$shape" != void ] || printf ", runit's lines off")"; return 0; fi
+    [ -z "${ON_UPDATE:-}" ] || { boot_left on; return 0; }
     if boot_quiet "$shape"; then
-        if ! pending_has "$kind"; then ok quiet "boot: menu hidden, a quiet kernel line$( [ "$shape" != void ] || printf ", runit's lines off")"; return 0; fi
         need quiet "boot: the last rebuild failed, run it again (sudo)" && root_ready quiet && boot_rebuilt "$kind" && ok quiet "boot: quiet after a reboot"
         return 0
     fi
@@ -191,6 +193,9 @@ boot_apply() {
     if [ "$kind" = uki ]; then ok quiet "boot: quiet after a reboot (hold Space at boot for the menu)"
     else ok quiet "boot: quiet after a reboot (Esc in its first two seconds opens the menu)"; fi
 }
+boot_left() {   # boot_left on|off -- update's on: the boot not as this release sets it is said, never changed
+    row todo quiet "$(tl 'boot: not updated -- spark-shell quiet boot %s' "$1")"; acting=0
+}
 boot_rebuilt() {   # boot_rebuilt grub|uki -- the rebuild, and for GRUB its artifact read back: grub.cfg carries the line
     boot_rebuild "$1" || return 1
     [ "$1" = grub ] || return 0
@@ -207,6 +212,7 @@ boot_off() {   # spark-shell's boot traces out, per shape found, then the rebuil
     case $_m in *"$ROOT/etc/default/grub"*) _g=1 ;; esac
     { [ -e "$ROOT/$CMDLINE_DROPIN" ] || grep -qs "^$SPLASH_MARK" "$ROOT"/etc/mkinitcpio.d/*.preset; } && _u=1
     [ "$_g$_u" != 00 ] || [ -n "$_m" ] || pending_has grub || pending_has uki || return 0
+    [ -z "${ON_UPDATE:-}" ] || { boot_left off; return 0; }
     if [ "$MODE" = dry ]; then row would quiet "boot: the boot menu and the kernel's messages back, spark-shell's boot lines removed (sudo)"; return 0; fi
     root_ready quiet || return 0
     [ "$_g" = 0 ] || pending_add grub
