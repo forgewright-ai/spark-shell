@@ -1,195 +1,98 @@
 # Changelog
 
-## vnext
+## v0.239
 
-- Typing a page's whole name on home finds that page first: wi-fi is
-  the wi-fi page, before the bar's wi-fi module. A page is found by
-  its name in the language too: energia, almacenamiento.
-- A fact whose value is too long for the line beside its name takes
-  the lines under it, whole. A row's long name stays whole and its
-  value moves over, as far as the value still fits.
-- Wi-fi: an open network shows its signal alone, and join a hidden
-  network and the ip address stand apart from the networks.
-- A row's removal wears Delete, which removes the lit row as F8
-  does. While words are typed in the search, Delete edits them.
-- Every fact has one look: a row's pitch, its name whole, and its
-  value at the value column. Power's battery and about's hardware
-  facts too. A row of words alone too long for one line takes two.
-- The ip address page with no network manager says why in one muted
-  phrase.
-- A vpn profile's kind and state stand at a row's size.
-- A drive's own name is never translated. A network drive's page is
-  titled by its row's name; its address says the server.
-- A question asked on a page of one thing says that page, then the
-  action: grace / remove.
-- Printing: a printer's value is its state alone; the default is the
-  pick. A failed add leaves no queue it made, and says so if that
-  queue could not be removed. Adding a printer found on the network
-  asks by its name, never its raw address. A printer or scanner
-  found more than one way is one row: the driverless printer, the
-  eSCL scanner. Two scanners of one name stay two rows, and a USB
-  printer joins a network one only by a serial number both give.
-- A value too long for its column keeps the row's size and wraps,
-  in the page and in the pane beside it; an address breaks at its
-  slashes, never cut.
-  The network page's line stands under the large title, not at the
-  path's end. Clear all stands where it does with or without a
-  history.
-- Network's page says the wired connection's state, as settings
-  does, never the firewall's. A firewall read polkit allowed with no
-  prompt says loading, never waiting for authorization.
-- Home starts wi-fi's page on Linux even with no radio, so a radio
-  found after login opens it. With no radio the page says no adapter.
-  A page that is not here is named as the page says it, never by its
-  code.
-- Wi-fi with no service running, and printing with no CUPS client or
-  CUPS not answering, are one fact each, the cause its muted value,
-  and no row to choose.
-- A dimmed pick's chevron is dimmed too.
-- Bluetooth: find new devices stands apart from the devices, a
-  device's forget wears its key, and on a turned screen a lit
-  device's actions show beside the page, as a printer's do.
-- Esc on a page opened from network says back, never the name of its
-  first section.
-- es and pt_BR: wired is a heading of its own words, the hardware
-  switch's value fits, a password ask says "not shown" as en does,
-  wi-fi is lowercase, and the actions pane says view in the language.
-- Network is one page: the firewall, wired and vpn. The firewall's own
-  page and its row a level down are gone: its switch stands first,
-  then inbound and outbound, each a pick of blocked or allowed, dimmed
-  while it is off. Network reads the firewall only when polkit says,
-  with no prompt, that it may. Else the firewall is one row, its last
-  known state or "not read", and Enter reads it. A read that was
-  refused, cancelled or ended stays so until the next Enter.
-- The firewall's defaults are refused while it is off or on trial,
-  before any password. spark-shell firewall defaults still works.
-- Wired shows the ip address, which opens its page, and the link
-  speed in mbit/s. The gateway and the dns are on that page.
-- The ip address page has a method pick (automatic, manual, off or
-  link-local only) and the address, the gateway and the dns as typed
-  rows. Off and link-local only are NetworkManager's, not dhcpcd's.
-  On automatic the address is dimmed and the gateway is a fact with
-  its value, or no row when none is known; on manual it is typed.
-  "ip settings" is "ip address" everywhere, and "fixed" is "manual".
+- Typing a page's whole name on home finds that page first, also by
+  its name in the language: wi-fi, energia, almacenamiento.
+- Every fact has one form on every page: its name whole and its value
+  muted at the value column. A long value keeps the row's size and
+  wraps, in the page and in the pane, and an address breaks at its
+  slashes. A dimmed pick's chevron is dimmed too.
+- Delete removes the selected row as F8 does, and removals stand last
+  in a row's actions, after a gap. Enter always says what it does, and
+  a row Enter does nothing on shows no Enter.
+- Network is one page: the firewall, wired and vpn. The firewall's
+  switch stands first, then inbound and outbound, each a pick of
+  blocked or allowed, dimmed while it is off. Where reading the
+  firewall needs a password, its row says "not read" and Enter reads
+  it. Its defaults are refused while it is off or on trial.
+- Wired shows the ip address and the link speed in mbit/s. The ip
+  address page has a method pick (automatic, manual, off or link-local
+  only), then the address, the gateway and the dns. "ip settings" is
+  "ip address", and "fixed" is "manual".
 - Wi-fi has a switch for its radio first, then the networks, join a
-  hidden network and the ip address. The switch turns the radio
-  through NetworkManager, iwd or rfkill. Where none of them can, the
-  radio's state is a fact. A radio off by a hardware switch says so.
-- Bluetooth has its switch first and no heading with one adapter. A
-  paired device that is not connected says paired. The page opens on
-  the device in use, as wi-fi opens on the network in use.
-- The sections lan and bt are wired and bluetooth: panel wired and
-  panel bluetooth. bt remove is bluetooth forget. The old words are
-  gone.
-- The tools lan_address, lan_auto, lan_dns and lan_restore are
+  hidden network and the ip address. The switch works through
+  NetworkManager, iwd or rfkill, and a radio off by a hardware switch
+  says so. With no radio the page says no adapter.
+- Bluetooth has its switch first, opens on the device in use, and
+  says paired for a paired device that is not connected. Find new
+  devices stands apart from the devices.
+- A vpn profile's kind and state stand at a row's size, and a vpn undo
+  row says which change it undoes.
+- On the bar, wi-fi not connected is its three bands faint, the radio
+  off is a hollow outline, and every radio off is the plane.
+- Accounts starts with the users, then add a user. A user's page holds
+  name, full name, account type, a switch for log in, set password,
+  groups and remove. Remove asks first: keep working, remove and keep
+  the home folder, or remove and delete it. Keyring is a switch, and
+  the saved passwords show while it is on.
+- Power has no headings: lock and log out, then suspend, restart and
+  shut down, each with its key. The battery is a group at its end:
+  charge, maximum capacity, charge cycles, power draw, then switches
+  to warn at 15% and shut down at 3%. A low battery notification says
+  Battery at 15%, and at 5% plug in or save your work.
+- Storage opens on the first plugged-in drive, else the system disk,
+  with its free space. A drive is one row and eject is its action, a
+  disk with partitions has a row for each, and lock is an action of
+  an unlocked encrypted volume. A network drive is named by its share,
+  says not connected when it is not, and opens a page with its
+  address, its user, connect at login and forget.
+- Printing starts with default printer, a pick. A printer's row says
+  its state and opens its page: print a test page, a switch for print,
+  color and two-sided as switches, print jobs and remove printer. A
+  printer found more than one way is one row, and a failed add leaves
+  no queue. Look for printers again is find printers.
+- Each scanner is one row that opens its page: scan a document or a
+  photo. A document being scanned stands under its scanner with add a
+  page, save and move to trash. Look for scanners again is find
+  scanners.
+- Notifications: do not disturb is a switch, then clear all, then the
+  history. Enter on one shows it on the screen again.
+- System has four rows: check, updates, processes and about. Updates
+  says up to date or the release available, and how long ago when the
+  last check is more than a day old. Processes says the memory in use
+  of the total. About is one page: spark-shell first, then the
+  computer.
+- Settings names each page's parts in its row: users, passwords, ai
+  access, or drives, network drives, free space.
+- Moved or gone from the pages: unmount is eject, disk usage is under
+  storage, use as default is the default printer pick, the firewall is
+  on network with no page of its own, battery is on power, screens
+  leave about, and what a user may do leaves accounts. An off or
+  link-local only method needs NetworkManager.
+- The network and system pages' words are shorter and in Spanish and
+  Brazilian Portuguese, counts take each language's plural, and the
+  text says computer, not machine.
+- Command words: the sections lan and bt are wired and bluetooth
+  (panel wired, panel bluetooth), bt remove is bluetooth forget, and
+  dialog bat and provide bat are refused. desktop power
+  battery-warning and battery-shutdown are new, and desktop
+  notifications restore takes a notification's id. The old words are
+  gone: a script that uses them must change.
+- Tools renamed: lan_address, lan_auto, lan_dns and lan_restore are
   wired_address, wired_auto, wired_dns and wired_restore. bt_connect,
   bt_disconnect, bt_pair, bt_scan and bt_power are bluetooth_connect,
   bluetooth_disconnect, bluetooth_pair, bluetooth_scan and
-  bluetooth_power, and bt_remove is bluetooth_forget. wifi_power is
-  new: it turns the wi-fi radio on or off. wired_method and
-  wifi_method are new: they set off or link-local only.
-  firewall_read is new: Enter on the firewall's row.
+  bluetooth_power, and bt_remove is bluetooth_forget.
+  A program that calls the old names must change.
+- Tools new: wifi_power turns the wi-fi radio on or off, wired_method
+  and wifi_method set off or link-local only, and firewall_read reads
+  the firewall. No tool is removed but by rename. An old clone's lan,
+  bt and bat mcp servers are removed on update, and wired and
+  bluetooth take their place.
 - An undo of a wired or bluetooth change made before the update still
   runs: the update writes it in the new names.
-- On the bar, wi-fi not connected is its three bands faint, the radio
-  turned off is the fan's hollow outline, and every radio off is the
-  plane.
-- The network pages' words are shorter, and each is in Spanish and
-  Brazilian Portuguese.
-- A fact has one look on every page: its name and its value at the
-  row's size, the value muted. Wired's link speed, the address and
-  gateway while automatic, and the firewall not read are facts. A
-  row's value on a page of settings is at the row's size.
-- The path names the page back goes to: network / ip address, and
-  ip address / method on its list. "red" in Spanish is the network.
-- Enter always says what it does. On a pick's list it says choose; on
-  the firewall not read, check. A row Enter does nothing on shows no
-  Enter. A question says its lit answer: the verb or keep working.
-- The key row shows no change by the arrows where the lit row takes
-  none: a question, a pick, a switch, an actions panel. A key's word
-  is dropped only when the row cannot hold it.
-- In a row's actions, forget and the other removals stand last, after
-  a gap.
-- A vpn undo row says which change it undoes: ipv6 dns servers, add,
-  remove.
-- An old clone's lan and bt mcp servers are removed on update, as the
-  other old sections are.
-- The wi-fi and bluetooth rows say no how-to line under them.
-- Updates says how long ago up to date was known when the last fetch
-  is more than a day old: up to date, 3 days ago.
-- The account type of a user asks for the password where sudo asks
-  one. Removing a user asks one question of three answers: keep
-  working, remove and keep the home folder, remove and delete it.
-- A printer's color and two-sided are switches where the printer only
-  turns them on and off.
-- About is one page under system that scrolls: spark-shell's version,
-  release date, install folder, project, license and credits first,
-  then the computer. Battery, screens and the dialog's own number
-  leave it; copy details still copies every fact.
-- System has four rows: check, updates, processes and about. Updates
-  says up to date or the release available; disk usage leaves it.
-- Processes says memory: 3.1 of 15 gb memory in use, the total the one
-  about shows.
-- Notifications: do not disturb is a switch, then clear all, dimmed
-  with nothing on the screen, then the history with each app at the
-  end of its row. Enter on one shows it on the screen again.
-- desktop notifications restore takes the id of a notification in the
-  history.
-- Power has no headings: lock and log out, then suspend, restart and
-  shut down, each with the windows it closes as its sentence and its
-  key spelled as the key row spells it (Super+Esc, Super+Shift+E).
-- The battery is a group at the end of power, not a page, and
-  spark-shell dialog bat and provide bat are refused: charge
-  (80%, discharging, 2:00), maximum capacity, charge cycles and
-  power draw, then the switches warn at 15% and shut down at 3%.
-- desktop power battery-warning and battery-shutdown turn the low
-  battery switches on or off.
-- Settings names its pages' parts as lists: users, passwords, ai
-  access; lock, log out, shut down; drives, network drives, free
-  space; printers, scanners; do not disturb, history.
-- Storage opens on the first plugged-in drive, else on the system disk,
-  its free space of its size, which opens disk usage. Each other disk inside is one row. A drive of one
-  volume is one row, and eject is its one action: unmount is gone from
-  the page. A disk of more than one partition has a row for each,
-  under its name. An unlocked encrypted volume has lock among its
-  actions; lock and unlock are no longer rows.
-- A network drive is named by its share, its host added only where two
-  share a name. One that is connected carries a dot, one that is not
-  says not connected. Its actions are view and disconnect; view opens
-  its page, with its address, its user, connect at login as a switch
-  and forget.
-- Printing starts with default printer, a pick of the printers, none
-  when no printer is the default. A
-  printer's row says its state and opens its page: print a test page,
-  print as a switch (it was enabled), its preferences, its print jobs
-  and remove printer. Use as default leaves the page.
-- Add a printer puts each printer's kind at the end of its row, and
-  look for printers again is find printers.
-- Each scanner is one row that opens its page: scan a document or a
-  photo there. A document being scanned stands under its scanner: add
-  a page with its count, save the document, move to trash. Look for
-  scanners again is find scanners on the page; scan as PNG is scan as
-  png.
-- Accounts starts with the users, then add a user; your account holds
-  ai access and change password, then groups, then passwords. A user's
-  row says its account type and opens its page: name, full name,
-  account type as a pick, log in as a switch, set password, groups and
-  remove. Your own page holds facts alone. What it may do leaves the
-  page.
-- Remove on a user's page asks first: keep working is lit, remove
-  keeps the home folder, and remove and delete the home folder deletes
-  it. Enter alone removes nothing.
-- Keyring is a switch, on when unlocked, and the passwords show while
-  it is on. Add a password and the saved ones stand under passwords
-  with no heading of their own.
-- The system group's terminal lines, refusals and tool descriptions
-  say the computer, not the machine; a fix for a missing part says
-  finish setup on a page and run
-  spark-shell on desktop in a terminal; counts of users, drives,
-  printers, scanners, problems and checks are said in each language's
-  plural.
-- A low battery notification says Battery at 15%, and at 5% plug in or
-  save your work.
+
 ## v0.238.4
 
 - An update or `spark-shell on` from an account that never set up the
