@@ -15,9 +15,9 @@ pm_detect() {
     # the family's file decides, whole, and a Linux of no family has no list: a desktop keeps the lists the release it
     # started under exported, and they outranked the file of the release that runs now (after an update a package the
     # new one added was never asked for until the next login; another family's fixture got this machine's lists)
-    unset PM PKG_SHELL PKG_CLI PKG_CONSOLE PKG_DESKTOP PKG_SOUND PKG_LOGIN LOGIN_ACCOUNT PKG_WIFI PKG_PRINTING PRINT_GROUP PRINT_SYSTEM_GROUP NAME_CHECK
+    unset PM PKG_SHELL PKG_CLI PKG_CONSOLE PKG_DESKTOP PKG_SOUND PKG_LOGIN PKG_NO_RECOMMENDS LOGIN_ACCOUNT PKG_WIFI PKG_PRINTING PRINT_GROUP PRINT_SYSTEM_GROUP NAME_CHECK
     [ -z "$DISTRO" ] || load_env "$REPO/distro/$DISTRO.env" || exit 1
-    : "${PM:=}" "${PKG_SHELL:=}" "${PKG_CLI:=}" "${PKG_CONSOLE:=}" "${PKG_DESKTOP:=}" "${PKG_SOUND:=}" "${PKG_LOGIN:=}" "${LOGIN_ACCOUNT:=}" "${PKG_WIFI:=}" "${PKG_PRINTING:=}" "${PRINT_GROUP:=}" "${PRINT_SYSTEM_GROUP:=}" "${NAME_CHECK:=}"
+    : "${PM:=}" "${PKG_SHELL:=}" "${PKG_CLI:=}" "${PKG_CONSOLE:=}" "${PKG_DESKTOP:=}" "${PKG_SOUND:=}" "${PKG_LOGIN:=}" "${PKG_NO_RECOMMENDS:=}" "${LOGIN_ACCOUNT:=}" "${PKG_WIFI:=}" "${PKG_PRINTING:=}" "${PRINT_GROUP:=}" "${PRINT_SYSTEM_GROUP:=}" "${NAME_CHECK:=}"
 }
 # the families, one distro/NAME.env each: ID first, then each ID_LIKE
 # word; FAMILIES_SAID is what a todo row says of a Linux none match
@@ -53,7 +53,14 @@ pkg_installed() {   # pkg_installed NAME -- the manager's own database; rpm coun
 }
 pkg_install() {   # pkg_install NAME... -- as root, the manager's own way
     case $PM in
-        apt) as_root apt-get update -qq && as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$@" ;;
+        apt) as_root apt-get update -qq || return $?
+            # the packages the family's PKG_NO_RECOMMENDS names go in a call of their own, without their recommended packages
+            _pkw=''; _pkn=''
+            for _pkp in "$@"; do case " $PKG_NO_RECOMMENDS " in *" $_pkp "*) _pkn="$_pkn $_pkp" ;; *) _pkw="$_pkw $_pkp" ;; esac; done
+            # shellcheck disable=SC2086
+            [ -z "$_pkw" ] || as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq $_pkw || return $?
+            # shellcheck disable=SC2086
+            [ -z "$_pkn" ] || as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends $_pkn ;;
         pacman) as_root pacman -S --needed --noconfirm "$@" ;;      # never -Sy alone: a rolling distro forbids the partial upgrade
         xbps) as_root xbps-install -Sy "$@" ;;                     # -S syncs the index; a stale xbps refuses (the todo names the upgrade)
         dnf) as_root dnf install -y "$@" ;;                        # dnf refreshes its own index when it is old

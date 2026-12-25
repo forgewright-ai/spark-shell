@@ -3209,6 +3209,9 @@ msgstr "un archivo rc no es de spark-shell"
 msgid "the rc files are spark-shell's"
 msgstr "los archivos rc son de spark-shell"
 
+msgid "avahi-daemon announces this computer's name on the network"
+msgstr "avahi-daemon anuncia el nombre de este equipo en la red"
+
 msgid "boot messages"
 msgstr "mensajes de arranque"
 
@@ -3412,6 +3415,9 @@ msgstr "el arranque sigue en silencio (QUIET_BOOT=no)"
 
 msgid "out of date:%s"
 msgstr "desactualizado:%s"
+
+msgid "the sudoers file was not read"
+msgstr "el archivo sudoers no se leyó"
 
 msgid "problems"
 msgstr "problemas"

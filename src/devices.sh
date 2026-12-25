@@ -223,6 +223,10 @@ firewall_check() {   # the firewall row of check
     if [ -n "$_fcn" ]; then chk firewall warn "the firewall is not set up: $_fcn" "spark-shell on desktop"
     else chk firewall ok "the firewall is read and changed through its helper"; fi
 }
+announce_check() {   # a row of check, only when avahi-daemon runs here: it is information and fails nothing
+    [ "$(init_shape)" = systemd ] && systemctl is-active avahi-daemon >/dev/null 2>&1 || return 0
+    chk avahi ok "avahi-daemon announces this computer's name on the network"
+}
 firewall_rule_needed() { [ ! -d "$ROOT/run/systemd/seats" ]; }   # no logind here (elogind makes the folder too): polkit sees no active session
 firewall_rule_apply() {   # the status read's rule where no logind says who sits at the screen; as storage_apply writes the drives' rule
     firewall_rule_needed || { firewall_rule_off on; return 0; }   # a logind is here now: the rule this code wrote goes, and its rows name on
