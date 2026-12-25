@@ -5048,6 +5048,29 @@ fn a_step_that_decides_first_steps_aside_only_at_its_word() {
 }
 
 #[test]
+fn a_new_note_no_app_opens_is_shown_in_home_s_view() {
+    // notes answers a new note with the view (lib/launch.py: text whose type has no app): it shows here, as files'
+    // answer does, and the dialog stays
+    let (mut app, rx, tx) = app_with(&["notes", "files"]);
+    let tools = json!([{"name": "notes_new", "title": "notes new", "inputSchema": {"type": "object", "properties": {}}, "annotations": {"destructiveHint": false}}]);
+    let rows = json!({"title": "notes", "rows": [{"id": "notes:new", "sign": "blank", "text": "new note", "tool": {"name": "notes_new", "arguments": {}}, "more": [], "columns": [], "children": null}], "short": []});
+    let script = section_stub("notes", tools, rows, 0, |v, send| {
+        send(result(&v["id"], json!({"content": [{"type": "text", "text": "{}"}], "structuredContent": {"receipt": "2026-12-25 1200.md shown here", "view": "/srv/notes/2026-12-25 1200.md"}, "isError": false})));
+    });
+    app.servers.push(stub(0, "notes", script, tx.clone()));
+    let files = json!({"title": "files", "rows": [], "short": []});
+    app.servers.push(stub(1, "files", section_stub("files", json!([]), files, 0, |_, _| {}), tx));
+    app.start();
+    assert!(pump(&mut app, &rx, |a| a.providers.iter().all(|p| p.ready) && !a.providers[0].tools.is_empty()));
+    app.providers[1].rooted = true;
+    app.plan(r#"{"answer": "", "steps": [{"name": "notes_new", "arguments": {}, "line": "notes new"}], "refusals": []}"#);
+    app.enter();
+    assert!(pump(&mut app, &rx, |a| a.running.is_none() && a.view == View::Preview));
+    assert_eq!(app.preview.as_ref().map(|p| p.row().text.clone()).as_deref(), Some("2026-12-25 1200.md"));
+    assert!(!app.hidden && app.quit.is_none());
+}
+
+#[test]
 fn a_provider_s_question_keeps_the_draft_and_ends_with_its_call() {
     // what was being typed when a provider asked was lost, and the cursor stayed where it had been
     let (mut app, rx, calls, _r) = started();
