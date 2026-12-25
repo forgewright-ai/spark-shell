@@ -12686,11 +12686,11 @@ EOF
     tu=$H/root/etc/systemd/system/spark-shell-text-login.service; td=$H/root/etc/systemd/system/greetd.service.d/spark-shell-text-login.conf
     cmp -s "$tu" "$REPO/template/login/text-login.service" && cmp -s "$td" "$REPO/template/login/text-login.conf" \
         && [ "$(grep -c '^ExecStart' "$tu")" = 1 ] && grep -qx 'ExecStart=-/usr/sbin/agetty --noclear tty1 linux' "$tu" && grep -qx 'Conflicts=greetd.service shutdown.target' "$tu" \
-        && grep -q 'is-failed --quiet greetd.service' "$tu" && grep -q 'ps -t tty1' "$tu" && grep -q '^ExecStartPre=.*echo 1 > /sys/module/vt/parameters/global_cursor_default' "$tu" \
-        && [ "$(grep -v '^#' "$td" | paste -sd '|' -)" = '[Unit]|StartLimitIntervalSec=120|StartLimitBurst=5|OnFailure=spark-shell-text-login.service' ] \
+        && grep -qx 'StartLimitIntervalSec=0' "$tu" && grep -q '^ExecStartPre=.*echo 1 > /sys/module/vt/parameters/global_cursor_default' "$tu" \
+        && [ "$(grep -v '^#' "$td" | paste -sd '|' -)" = '[Unit]|StartLimitIntervalSec=120|StartLimitBurst=5|OnFailure=spark-shell-text-login.service||[Service]|RestartMode=direct' ] \
         && grep -qx 'systemctl daemon-reload' "$H/log" && ! grep -q 'text-login' "$H/log" \
         && [ "$(grep -E '^systemctl (enable|disable|mask|unmask|edit|revert)' "$H/log" | paste -sd '|' -)" = 'systemctl enable greetd.service|systemctl disable getty@tty1.service' ] \
-        && ok "Debian: a failed login screen leaves a text login: our unit runs agetty on tty1 after greetd's 5 starts in 120 s, never enabled, no other unit touched" || bad "text login on" "$(ls -la "$tu" "$td" 2>&1; cat "$H/log")"
+        && ok "Debian: a failed login screen leaves a text login: our unit, with no start limit of its own, runs agetty on tty1 at greetd's limit of 5 starts in 120 s (RestartMode=direct), never enabled, no other unit touched" || bad "text login on" "$(ls -la "$tu" "$td" 2>&1; cat "$H/log")"
     ! grep -Eq -- '(^| )(-a|--autologin|-f|-n|--skip-login|-l|--login-program)( |=|$)|sulogin|/bin/sh -l|Exec.*bash' "$tu" \
         && ok "Debian: the text login asks a name and a password: no autologin, no other login program, no shell" || bad "text login autologin" "$(grep -n Exec "$tu")"
     _ow=$H/root/etc/systemd/system/greetd.service.d/zz-own.conf; printf '[Unit]\nOnFailure=own-alert.service\n' > "$_ow"
