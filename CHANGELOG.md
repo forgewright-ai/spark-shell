@@ -2,10 +2,11 @@
 
 ## vnext
 
-- `spark-shell update` never changes the boot: it writes no GRUB or
-  kernel command line file and rebuilds no boot image. Where a quiet
-  boot is not as the new release sets it, update says so in one row,
-  and `spark-shell quiet boot on` applies it.
+- `spark-shell update` and `spark-shell on terminal --yes` never
+  change the boot: they write no GRUB or kernel command line file and
+  rebuild no boot image. Where a quiet boot is not as the new release
+  sets it, they say so in one row, and `spark-shell quiet boot on`
+  applies it.
 
 ## v0.238.1
 

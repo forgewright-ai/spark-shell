@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- core: the paths, the rows, the flags, the temp folder and the traps
-# sets: CONFIG CONFIG_DIR LAYOUT_NOT_APPS LAYOUT_ON LAYOUT_SHELLS MODE NL OS PULSE ROOT SPARK_CONFIG_DIR STATE_DIR TAB THEME_ENV TMP VERBOSE YES
+# sets: CONFIG CONFIG_DIR LAYOUT_NOT_APPS LAYOUT_ON LAYOUT_SHELLS MODE NL ON_UPDATE OS PULSE ROOT SPARK_CONFIG_DIR STATE_DIR TAB THEME_ENV TMP VERBOSE YES
 # reads: REPO
 OS=$(uname -s)
 CONFIG_DIR=${XDG_CONFIG_HOME:-$HOME/.config}/spark-shell
@@ -54,6 +54,7 @@ NL='
 MODE=apply
 VERBOSE=0
 YES=0       # --yes: on, on desktop and quiet boot on go ahead without asking
+ON_UPDATE=''   # on terminal --yes, the way every release's update runs on: the boot is never written or rebuilt (boot_left); never read from the environment
 LAYOUT_ON=''   # where a layout opens: desktop | terminal, forced by --desktop | --terminal; else where you ask from
 todo=0
 would=0   # the would rows printed: a dry run's last line counts them

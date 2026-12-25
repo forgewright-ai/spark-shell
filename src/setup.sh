@@ -148,7 +148,8 @@ cmd_on() {   # cmd_on [desktop|login|terminal]
     on_warning "$@"
     noun_ok on "$@"
     _ont=''; [ "${1:-}" != terminal ] || { _ont=1; shift; }   # the terminal, and only the parts the config already holds
-    ON_UPDATE=${SPARK_SHELL_UPDATING:-}; unset SPARK_SHELL_UPDATING   # update's on: nothing it starts inherits it, and it never writes or rebuilds the boot (boot_left)
+    _onu=${SPARK_SHELL_UPDATING:-}; unset SPARK_SHELL_UPDATING   # update's on: nothing it starts inherits it
+    [ -z "$_ont" ] || [ "$YES" = 0 ] || ON_UPDATE=1   # on terminal --yes is how update runs on, also from a release before the mark: it never writes or rebuilds the boot
     [ "${1:-}" != desktop ] || [ -z "$(desktop_na)" ] || refuse "$(desktop_na)"
     [ "${1:-}" != login ] || [ -z "$(login_na)" ] || refuse_in login "$(login_na)"
     config_load
@@ -213,7 +214,7 @@ cmd_on() {   # cmd_on [desktop|login|terminal]
         if [ "$changes" -eq 0 ] && [ "$todo" -eq 0 ]; then echo "$(tl 'Nothing to do')"
         elif [ -n "$PLAN_SHOWN" ]; then plan_end
         else on_next "$@"; fi
-        [ -z "$ON_UPDATE" ] || on_update_builds
+        [ -z "$_onu" ] || on_update_builds
     fi
 }
 on_update_builds() {   # update's on, at its end: a build the release pins that is not in place fails the update, in one line
