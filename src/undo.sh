@@ -414,6 +414,10 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
             echo "$(tl '%s %s takes %s' "$1" "$2" "$(input_takes "$1" "$2")")"; return 1 ;;
         keyboard:add) case ${3:-} in *' '*|'') ;; *) if printf '%s\n' "$3" | grep -qE "$KB_RE" && kb_known "$3"; then echo "$3"; return 0; fi ;; esac
             echo "$(tl 'keyboard add takes one layout xkb knows: us, br, de, us+intl')"; return 1 ;;
+        keyboard:use) case ${3:-} in *' '*|'') ;; *) if printf '%s\n' "$3" | grep -qE "$KB_RE" && kb_known "$3"; then echo "$3"; return 0; fi ;; esac   # the layout pick: any layout xkb lists, one not yours added first
+            echo "$(tl '%s %s takes %s' keyboard use LAYOUT)"; return 1 ;;
+        keyboard:next) echo ''; return 0 ;;   # the layout after the one in use, of yours
+        language:use) echo "${3:-}"; return 0 ;;   # the language pick of time & language; lang_setting names what it refuses
         keyboard:osk) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "$(tl 'keyboard osk takes on or off')"; return 1 ;; esac ;;
         keyboard:remove) case " $KEYBOARD " in *" ${3:-?} "*) echo "$3"; return 0 ;; esac; echo "$(tl 'no layout %s to remove' "${3:-?}")"; return 1 ;;
         lan:address|lan:auto|lan:dns|lan:restore|wifi:address|wifi:auto|wifi:dns|wifi:restore)

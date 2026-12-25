@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- rows: a section as an MCP server on stdio
 # sets: PROVIDE_CLIENT PROVIDE_DIALOG_SECTIONS PROVIDE_DIALOG_TOOLS PROVIDE_LINE_MAX PROVIDE_PROTOCOL PROVIDE_SECTIONS PROVIDE_SECTIONS_OLD PROVIDE_TOOLS ROW_KINDS SCRUB_AWK SCRUB_JQ SCRUB_UNSEEN
-# reads: ANIMATION_NAMES BAR_ENUM_MODULES BAR_ENUM_MOVES BAR_ENUM_SETTINGS KEPT_LAYOUTS LANG_POINT LAYOUTS_DIR LAYOUT_LAST PANEL_CROSS PANEL_DOT PANEL_GO PANEL_RING PANEL_SEP PANEL_TICK POINTER_SPEEDS REPO ROOT SCREEN_CALLED_JQ TAB TERM_PALETTE_FORMATS THUMB_DIR TMP US WALL_MEDIA_TYPES WALL_TYPES
+# reads: ANIMATION_NAMES BAR_ENUM_MODULES BAR_ENUM_MOVES BAR_ENUM_SETTINGS KEPT_LAYOUTS LANG_NOW LANG_POINT LAYOUTS_DIR LAYOUT_LAST OS PANEL_CROSS PANEL_DOT PANEL_GO PANEL_RING PANEL_SEP PANEL_TICK POINTER_SPEEDS REPO ROOT SCREEN_CALLED_JQ TAB TERM_PALETTE_FORMATS THUMB_DIR TMP US WALL_MEDIA_TYPES WALL_TYPES
 # a section as an MCP server on stdio, JSON-RPC a line. Every JSON value
 # is built by jq with --arg, every request is parsed by jq; a method or a
 # tool name is matched by case, never run as a name
@@ -499,6 +499,7 @@ action_tool() {   # action_tool SECTION "ACTION [ARG]" -> _tool and _tv; false w
     _av=${2%% *}; _tv=''; [ "$_av" = "$2" ] || _tv=${2#* }
     case $1:$_av in apps:close|apps:focus) _tool=window_$_av; tool_spec "$_tool"; return ;; esac   # said of an app, done to its window
     case $1:$_av in bar:pad-place|bar:pad-show|bar:pad-header) _tool=pad_${_av#pad-}; tool_spec "$_tool"; return ;; bar:view|home:view) _tool=${1}_show; tool_spec "$_tool"; return ;; esac   # the pad's rows are the bar's (v0.193); a show's step is view, as a row's show is the dialog's own action
+    case $1:$_av in clock:zone|clock:auto|clock:date|clock:time|clock:format|clock:week) _tool=time_$_av; tool_spec "$_tool"; return ;; esac   # time & language's steps, the time tools
     case $1:$_av in clock:timer-*|clock:stopwatch-*) _tool=${_av%%-*}_${_av#*-}; tool_spec "$_tool"; return ;; esac   # the timers' and the stopwatch's steps are the clock's, by their own names (#a5-timer)
     _tool=${1}_$_av; while case $_tool in *-*) true ;; *) false ;; esac; do _tool=${_tool%%-*}_${_tool#*-}; done   # dashes as underscores, no process
     if tool_spec "$_tool" && [ "$_ts" = "$1" ] && [ "$_ta" = "$_av" ]; then return 0; fi
