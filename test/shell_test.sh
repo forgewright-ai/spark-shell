@@ -242,7 +242,7 @@ want() {   # want SECTION -- whether this run holds the section
 # the tree a case installs or releases from: whole, since on --yes needs the templates. A tar copy owned by this user: CI's
 # containers run as root over a checkout another user owns, git archive refuses it, and tar as root would keep that
 # owner, which git then refuses as dubious. Left out: a crate's build, hundreds of MB each, and the core works' pictures
-# and videos, 106 of the tree's 133 MB: no such case reads one, and in some seventeen copies at once they were most
+# and videos, 106 of the tree's 133 MB: a case that reads one puts it there itself, and in some seventeen copies at once they were most
 # of the suite's 2.8 GB of files (2026-12-25). The smallest of each kind stays, so a release still carries a real one
 release_tree() {   # release_tree DIR
     (cd "$REPO" && tar -cf - --exclude=.git --exclude=target --exclude=target2 --exclude='./gallery/core/*.mp4' --exclude='./gallery/core/*.webp' --exclude='./gallery/core/*.jpg' .) | tar -xf - --no-same-owner -C "$1"
@@ -11569,6 +11569,7 @@ else
     export SPARK_SHELL_VOICE_RUNTIME_URL=none SPARK_SHELL_VOICE_MODEL_URL=none SPARK_SHELL_VOICE_PUNCT_URL=none SPARK_SHELL_VOICE_REWRITE_URL=none   # no test reaches the engine's own release; the voice test below names its own files
     C=$H/clone; mkdir -p "$C"
     release_tree "$C"   # the files ours: git refuses a clone another user owns
+    cp "$REPO"/gallery/core/atlas-awakening/atlas-awakening-dialog-*.webp "$C/gallery/core/atlas-awakening/"   # a painted piece's own reels, which the transitions below name
     printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "$HOME/dialog.argv"\nexit "${DIALOG_EXIT:-0}"\n' > "$H/stub-dialog"
     sum256() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1; }
     sha=$(sum256 "$H/stub-dialog")
