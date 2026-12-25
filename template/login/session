@@ -16,8 +16,9 @@ if [ -z "${XDG_RUNTIME_DIR:-}" ]; then
     export XDG_RUNTIME_DIR
 fi
 # The keyboard layout the system's installer set, read at every start as text, never run (#502): this screen types
-# as the desktop will, and the card says the layout. A file that gives none keeps sway's own layout.
-if [ -n "@KEYBOARD_FILE@" ] && [ -r /@LOGIN_ETC@/keyboard ]; then
+# as the desktop will, and the card says the layout. A file that gives none keeps sway's own layout, and a layout
+# already in the environment (/etc/environment) is kept.
+if [ -n "@KEYBOARD_FILE@" ] && [ -z "${XKB_DEFAULT_LAYOUT:-}" ] && [ -r /@LOGIN_ETC@/keyboard ]; then
     . /@LOGIN_ETC@/keyboard
     if keyboard_system "@KEYBOARD_FILE@"; then
         XKB_DEFAULT_LAYOUT=$KB_SYS_LAYOUT XKB_DEFAULT_VARIANT=$KB_SYS_VARIANT

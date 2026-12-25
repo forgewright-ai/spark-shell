@@ -2155,11 +2155,15 @@ grep -q 'desktop-keys.json' "$REPO/README.md" && grep -q 'home-keys.json' "$REPO
 _fpy=$H/firstbin; mkdir -p "$_fpy"
 printf '#!/bin/sh\ncase "$*" in *home.py\\ open*) echo opened >> "$HOME/home.opened"; exit 0 ;; esac\nexec %s "$@"\n' "$(command -v python3)" > "$_fpy/python3"
 printf '#!/bin/sh\nexit 0\n' > "$_fpy/foot"; printf '#!/bin/sh\necho shell >> "$HOME/shell.ran"\n' > "$_fpy/shellstub"; chmod +x "$_fpy"/*
-st=0; out=$(WAYLAND_DISPLAY=wayland-1 PATH="$_fpy:$PATH" SHELL=$_fpy/shellstub sh "$SH" desktop --first 2>&1) || st=$?
+st=0; out=$(WAYLAND_DISPLAY=wayland-1 PATH="$_fpy:$PATH" SHELL=$_fpy/shellstub sh "$SH" desktop --first 2>&1 </dev/null) || st=$?
 _fw=0; while [ ! -s "$H/home.opened" ] && [ "$_fw" -lt 50 ]; do sleep 0.1; _fw=$((_fw + 1)); done
-st2=0; out2=$(WAYLAND_DISPLAY=wayland-1 PATH="$_fpy:$PATH" SHELL=$_fpy/shellstub sh "$SH" desktop --first 2>&1) || st2=$?; sleep 1
+st2=0; out2=$(WAYLAND_DISPLAY=wayland-1 PATH="$_fpy:$PATH" SHELL=$_fpy/shellstub sh "$SH" desktop --first 2>&1 </dev/null) || st2=$?; sleep 1
 [ "$st:$st2" = 0:0 ] && [ -z "$out$out2" ] && [ -f "$H/.local/state/spark-shell/desktop.seen" ] && [ ! -e "$H/shell.ran" ] && [ "$(grep -c opened "$H/home.opened" 2>/dev/null)" = 1 ] \
     && ok "desktop --first: the first login opens home and writes the stamp, the second opens nothing; neither starts a shell (#502)" || bad "desktop --first" "st=$st:$st2 $out | $out2 | $(cat "$H/home.opened" "$H/shell.ran" 2>&1)"
+# a sway config changed by hand still runs it in a terminal: there it ends in the shell, as before (the security review)
+st=0; out=$(WAYLAND_DISPLAY=wayland-1 SHELL=$_fpy/shellstub python3 -c 'import pty, sys; pty.spawn(sys.argv[1:])' sh "$SH" desktop --first 2>&1 </dev/null) || st=$?
+[ "$st" = 0 ] && [ "$(grep -c shell "$H/shell.ran" 2>/dev/null)" = 1 ] && [ "$(grep -c opened "$H/home.opened" 2>/dev/null)" = 1 ] \
+    && ok "desktop --first in a terminal: a hand-changed sway config's terminal ends in the shell, and home stays opened once" || bad "desktop --first in a terminal" "st=$st $out | $(cat "$H/shell.ran" 2>&1)"
 rm -rf "$_fpy" "$H/home.opened"
 fi
 
@@ -4637,17 +4641,31 @@ rc2=0; out2=$(SWAYSOCK=$H/sock SPARK_SHELL_XKB_LST=$H/xkb/seven.lst PATH="$H/lx:
 # /etc/default/keyboard as its installer wrote it in Portuguese with a Brazilian keyboard, and localectl's X11 file
 mkdir -p "$H/root/etc/default" "$H/root/etc/X11/xorg.conf.d" "$H/kbsway"; _kbd=$H/root/etc/default/keyboard; _kbx=$H/root/etc/X11/xorg.conf.d/00-keyboard.conf
 for _kbf in debian arch void; do printf 'ID=%s\n' "$_kbf" > "$H/os-$_kbf"; done
-printf '! layout\n  us  English (US)\n  br  Portuguese (Brazil)\n  de  German\n\n! variant\n  intl  us: English (US, intl.)\n  nodeadkeys  de: German (no dead keys)\n' > "$H/xkb/sys.lst"
+printf '! layout\n  us  English (US)\n  br  Portuguese (Brazil)\n  de  German\n  ru  Russian\n  gr  Greek\n  rs  Serbian\n\n! variant\n  intl  us: English (US, intl.)\n  nodeadkeys  de: German (no dead keys)\n  phonetic  ru: Russian (phonetic)\n  latin  rs: Serbian (Latin)\n' > "$H/xkb/sys.lst"
 printf '# KEYBOARD CONFIGURATION FILE\n\n# Consult the keyboard(5) manual page.\n\nXKBMODEL="pc105"\nXKBLAYOUT="br"\nXKBVARIANT=""\nXKBOPTIONS=""\n\nBACKSPACE="guess"\n' > "$_kbd"
 printf '# Written by systemd-localed(8), read by systemd-localed and Xorg. It%ss\n# probably wise not to edit this file manually. Use localectl(1) to\n# update this file.\nSection "InputClass"\n        Identifier "system-keyboard"\n        MatchIsKeyboard "on"\n        Option "XkbLayout" "de"\n        Option "XkbModel" "pc105"\n        Option "XkbVariant" "nodeadkeys"\nEndSection\n' "'" > "$_kbx"
 printf '#!/bin/sh\nenv | grep "^XKB_DEFAULT_" | sort | paste -sd "|" - > "$HOME/kb.env"\n' > "$H/kbsway/sway"; chmod +x "$H/kbsway/sway"
-_kbenv() { rm -f "$HOME/kb.env"; env -u XKB_DEFAULT_LAYOUT -u XKB_DEFAULT_VARIANT SPARK_OS_RELEASE="$H/os-$1" SPARK_SHELL_XKB_LST=$H/xkb/sys.lst PATH="$H/kbsway:$PATH" KB_SET="${2:-}" \
-    sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null; KEYBOARD=$KB_SET; kb_env | paste -sd "|" -; wm_start >/dev/null 2>&1' sh "$REPO"; }
+_kbenv() { rm -f "$HOME/kb.env"; env -u XKB_DEFAULT_LAYOUT -u XKB_DEFAULT_VARIANT SPARK_OS_RELEASE="$H/os-$1" SPARK_SHELL_XKB_LST=$H/xkb/sys.lst PATH="$H/kbsway:$PATH" KB_SET="${2:-}" KB_OWN="${3:-}" \
+    sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null; KEYBOARD=$KB_SET; [ -z "$KB_OWN" ] || export XKB_DEFAULT_LAYOUT=$KB_OWN; kb_env | paste -sd "|" -; wm_start >/dev/null 2>&1' sh "$REPO"; }
 _kbo=$(_kbenv debian) || _kbo=''; _kbs=$(cat "$HOME/kb.env" 2>/dev/null) || _kbs=''
 _kbo2=$(_kbenv arch) || _kbo2=''; _kbs2=$(cat "$HOME/kb.env" 2>/dev/null) || _kbs2=''
 [ "$_kbo" = 'XKB_DEFAULT_LAYOUT=br|XKB_DEFAULT_VARIANT=' ] && [ "$_kbs" = 'XKB_DEFAULT_LAYOUT=br|XKB_DEFAULT_VARIANT=' ] \
     && [ "$_kbo2" = 'XKB_DEFAULT_LAYOUT=de|XKB_DEFAULT_VARIANT=nodeadkeys' ] && [ "$_kbs2" = "$_kbo2" ] \
     && ok "keyboard, the system's (#502): with no layout of yours, the session gives sway the layout and variant of Debian's /etc/default/keyboard (br) and of the X11 keyboard file on Arch (de, nodeadkeys)" || bad "keyboard system exports" "$_kbo / $_kbs | $_kbo2 / $_kbs2"
+# a first layout with no Latin letters goes after us, the variants kept in their places: the login screen has no
+# layout switch (the security review). ru, ru,us, gr and ru with a variant move; us,ru, rs latin and br stay
+cp "$_kbd" "$H/kbd.real"; _kblk=''
+for _kbl in 'ru::us,ru:' 'ru,us::us,ru:' 'gr::us,gr:' 'ru,de:phonetic,nodeadkeys:us,ru,de:,phonetic,nodeadkeys' 'us,ru::us,ru:' 'rs:latin:rs:latin' 'br::br:'; do
+    _kbw=${_kbl#*:*:}; printf 'XKBLAYOUT="%s"\nXKBVARIANT="%s"\n' "${_kbl%%:*}" "$(printf '%s' "$_kbl" | cut -d: -f2)" > "$_kbd"
+    _kbo=$(_kbenv debian) || _kbo=''
+    [ "$_kbo" = "XKB_DEFAULT_LAYOUT=${_kbw%%:*}|XKB_DEFAULT_VARIANT=${_kbw#*:}" ] || _kblk="$_kblk [$_kbl: $_kbo]"
+done
+cp "$H/kbd.real" "$_kbd"
+[ -z "$_kblk" ] && ok "keyboard, the system's: a first layout with no Latin letters goes after us (ru, ru,us, gr, ru,de with variants), us,ru, rs latin and br stay as they are" || bad "keyboard system latin first" "$_kblk"
+# a layout already in your environment (your profile, /etc/environment) is kept: the system's file is not read
+_kbo=$(_kbenv debian '' fr) || _kbo=''; _kbs=$(cat "$HOME/kb.env" 2>/dev/null) || _kbs=''
+[ -z "$_kbo" ] && [ "$_kbs" = 'XKB_DEFAULT_LAYOUT=fr' ] \
+    && ok "keyboard, the system's: a layout in your environment is kept, and the system's file is not read" || bad "keyboard system own env" "$_kbo / $_kbs"
 _kbo=$(_kbenv void) || _kbo=''; _kbs=$(cat "$HOME/kb.env" 2>/dev/null) || _kbs=''; _kbo2=$(_kbenv debian 'us br') || _kbo2=''; _kbs2=$(cat "$HOME/kb.env" 2>/dev/null) || _kbs2=''
 [ -z "$_kbo$_kbs$_kbo2$_kbs2" ] \
     && ok "keyboard, the system's: Void reads no file and keeps sway's own layout; a layout of yours (KEYBOARD) wins over the system's, which then reaches sway not at all" || bad "keyboard system void or yours" "$_kbo / $_kbs | $_kbo2 / $_kbs2"
@@ -12486,10 +12504,14 @@ EOF
     rm -f "$HOME/login.kb"; env -u XKB_DEFAULT_LAYOUT -u XKB_DEFAULT_VARIANT XDG_RUNTIME_DIR=$kl PATH="$kl:$PATH" sh "$kl/session" </dev/null >/dev/null 2>&1 || :; _lk1=$(cat "$HOME/login.kb" 2>/dev/null) || _lk1=''
     printf 'XKBLAYOUT="$(touch %s/pwned)"\nXKBVARIANT=""\n' "$kl" > "$kl/keyboard"
     rm -f "$HOME/login.kb"; env -u XKB_DEFAULT_LAYOUT -u XKB_DEFAULT_VARIANT XDG_RUNTIME_DIR=$kl PATH="$kl:$PATH" sh "$kl/session" </dev/null >/dev/null 2>&1 || :; _lk2=$(cat "$HOME/login.kb" 2>/dev/null) || _lk2=''
-    grep -q '^if \[ -n "/etc/default/keyboard" \] && \[ -r /etc/spark-shell/login/keyboard \]; then$' "$le/session" && cmp -s "$le/keyboard" "$C/template/login/keyboard" \
+    grep -q '^if \[ -n "/etc/default/keyboard" \] && \[ -z "${XKB_DEFAULT_LAYOUT:-}" \] && \[ -r /etc/spark-shell/login/keyboard \]; then$' "$le/session" && cmp -s "$le/keyboard" "$C/template/login/keyboard" \
         && [ "$_lk1" = 'XKB_DEFAULT_LAYOUT=br|XKB_DEFAULT_VARIANT=' ] && [ -z "$_lk2" ] && [ ! -e "$kl/pwned" ] \
         && ok "Debian: the login screen's session reads /etc/default/keyboard at every start, as text, and its sway types br; a planted command gives sway's own layout and runs nothing (#502)" \
         || bad "login session keyboard" "$_lk1 | $_lk2 | $(grep -n keyboard "$le/session")"
+    # a layout already in the login screen's environment (/etc/environment) is kept, the file not read (the security review)
+    printf 'XKBLAYOUT="br"\nXKBVARIANT=""\n' > "$kl/keyboard"
+    rm -f "$HOME/login.kb"; env -u XKB_DEFAULT_VARIANT XKB_DEFAULT_LAYOUT=fr XDG_RUNTIME_DIR=$kl PATH="$kl:$PATH" sh "$kl/session" </dev/null >/dev/null 2>&1 || :; _lk3=$(cat "$HOME/login.kb" 2>/dev/null) || _lk3=''
+    [ "$_lk3" = 'XKB_DEFAULT_LAYOUT=fr' ] && ok "Debian: a layout already in the login screen's environment is kept, and the keyboard file is not read" || bad "login session own layout" "$_lk3"
     rm -rf "$kl" "$HOME/login.kb"
     out=$(LC off login 2>&1)
     [ -e "$H/root/units/getty@tty1.service" ] && [ ! -e "$H/root/units/greetd.service" ] && [ "$(grep -n 'enable getty@tty1' "$H/log" | cut -d: -f1)" -lt "$(grep -n 'disable greetd' "$H/log" | cut -d: -f1)" ] \

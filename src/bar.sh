@@ -471,7 +471,7 @@ bar_wifi_radio() {   # -> plane (every radio blocked, wi-fi and another), off (t
     _wr=$(bar_rfkill | awk '$1 == "wlan" { w++; wb += $2 } NF && $1 != "wlan" { o++; ob += $2 }
         END { if (w && wb == w) print (o && ob == o) ? "plane" : "off" }')
     if [ -n "$_wr" ]; then echo "$_wr"
-    elif command -v nmcli >/dev/null 2>&1 && [ "$(nmcli -t radio wifi 2>/dev/null)" = disabled ]; then echo off
+    elif command -v nmcli >/dev/null 2>&1 && [ "$(LC_ALL=C nmcli -t radio wifi 2>/dev/null)" = disabled ]; then echo off
     else echo on; fi
 }
 bar_wifi_sign() { _wfi=wifi; [ "$1" -ge 67 ] 2>/dev/null || _wfi=wifi-fair; [ "$1" -ge 34 ] 2>/dev/null || _wfi=wifi-weak; }   # bar_wifi_sign PERCENT -> _wfi, the icon: three bands from 67, two from 34, the tip alone below (the dialog's signal.rs reads these numbers)

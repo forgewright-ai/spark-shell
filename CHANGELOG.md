@@ -13,7 +13,12 @@
   desktop has, the system's among them, and keeps them.
 - The login screen types in the system's layout too, and shows the
   layout beside the password. An update brings this where it can ask
-  for sudo at a terminal; else `spark-shell on login` does.
+  for sudo at a terminal; else `spark-shell on login` does. If you
+  chose a layout in spark-shell other than the system's, the login
+  screen now types in the system's, and the card names it.
+- A system layout with no Latin letters, such as ru or gr, comes after
+  us, so a name and a password in Latin letters can be typed at the
+  login screen. A layout already set in your environment is kept.
 - No terminal opens at login. The first login opens home, later logins
   open nothing. Super+Space or the bar's first cell opens home.
 - The desktop's packages add the Liberation fonts (Sans, Serif and

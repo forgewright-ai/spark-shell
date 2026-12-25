@@ -114,12 +114,16 @@ cmd_desktop() {
         media) shift; layout_media "$@"; return ;;
         storage) shift; layout_storage "$@"; return ;;
         power) shift; layout_power "$@"; return ;;
-        --first)   # home at the first login, nothing at the later ones; it ends, and leaves no shell (#502)
+        --first)   # home at the first login, nothing at the later ones; it ends, and leaves no shell (#502). A sway config
+            # changed by hand may still run it in a terminal: there it ends in your shell, as before
             if [ ! -f "$LAYOUT_SEEN" ]; then
                 { mkdir_private "$(dirname "$LAYOUT_SEEN")" && : > "$LAYOUT_SEEN"; } 2>/dev/null || true
                 if [ -n "${WAYLAND_DISPLAY:-}" ] && term_here; then bar_panel_open ''; fi
             fi
-            return 0 ;;
+            [ -t 0 ] || return 0
+            # the config's exports stay out of the shell (PROMPT is zsh's)
+            # shellcheck disable=SC2086   # the -u words, split on purpose
+            rm -rf "$TMP"; trap - EXIT; exec env $CONFIG_UNSET "${SHELL:-/bin/sh}" ;;
         ''|-*) ;;
         *) layout_need "$@"; return ;;
     esac
@@ -577,8 +581,8 @@ kb_system() {   # -> KB_SYS_LAYOUT and KB_SYS_VARIANT from the family's file (br
     _kbf=$(kb_file); [ -n "$_kbf" ] || return 1
     keyboard_system "$ROOT$_kbf" "${SPARK_SHELL_XKB_LST:-/usr/share/X11/xkb/rules/evdev.lst}"
 }
-kb_env() {   # -> sway's environment words for the system's layout, where KEYBOARD holds none; nothing else
-    [ -z "${KEYBOARD:-}" ] && kb_system || return 0
+kb_env() {   # -> sway's environment words for the system's layout, where KEYBOARD holds none and the environment no layout of yours
+    [ -z "${KEYBOARD:-}" ] && [ -z "${XKB_DEFAULT_LAYOUT:-}" ] && kb_system || return 0
     printf 'XKB_DEFAULT_LAYOUT=%s\nXKB_DEFAULT_VARIANT=%s\n' "$KB_SYS_LAYOUT" "$KB_SYS_VARIANT"
 }
 kb_layouts() {   # -> the layouts in use as KEYBOARD's words (br us+intl): yours, else the session's, else the system's, else us
