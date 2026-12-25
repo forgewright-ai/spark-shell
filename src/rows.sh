@@ -6,10 +6,10 @@
 # is built by jq with --arg, every request is parsed by jq; a method or a
 # tool name is matched by case, never run as a name
 PROVIDE_PROTOCOL=2025-06-18
-PROVIDE_SECTIONS="lan wifi vpn firewall bt printers scanners output microphone media bat clock theme window display keyboard mouse touchpad notifications storage power passwords accounts notes reminders bar home language layout apps system about undo files"   # every panel section but spark, and files
+PROVIDE_SECTIONS="lan wifi vpn firewall bt printers scanners output microphone media clock theme window display keyboard mouse touchpad notifications storage power passwords accounts notes reminders bar home language layout apps system about undo files"   # every panel section but spark, and files
 PROVIDE_DIALOG_SECTIONS=clipboard   # the dialog's pages alone: never on spark's MCP list, so no model is offered one (A4)
 PROVIDE_DIALOG_TOOLS='clipboard_copy clipboard_remove clipboard_clear clipboard_restore files_job files_job_stop theme_online theme_keep theme_let_go theme_job theme_job_stop theme_device'   # their steps, a person's each
-PROVIDE_SECTIONS_OLD='tools pointer out mic'   # the names a section had before: tools is system since v0.153, pointer is mouse and touchpad since v0.169, out and mic are output and microphone since v0.238. A line spark's MCP list holds under one is ours to take off
+PROVIDE_SECTIONS_OLD='tools pointer out mic bat'   # the names a section had before: tools is system since v0.153, pointer is mouse and touchpad since v0.169, out and mic are output and microphone since v0.238, bat a group on power since group four. A line spark's MCP list holds under one is ours to take off
 PROVIDE_LINE_MAX=65536    # a request longer than this is refused whole
 PROVIDE_TOOLS="language_use firewall_enable firewall_disable firewall_defaults firewall_rule firewall_remove_rule firewall_confirm firewall_cancel firewall_undo firewall_reconcile firewall_adopt vpn_prepare_wireguard vpn_prepare_openvpn vpn_prepare_import vpn_import_create vpn_import_cancel vpn_connect vpn_authenticate vpn_connect_saved vpn_disconnect vpn_remove vpn_restore vpn_wireguard_endpoint vpn_openvpn_endpoint vpn_dns vpn_address vpn_route vpn_routing vpn_wireguard_routes printers_default printers_pause printers_resume printers_cancel printers_test printers_remove printers_option printers_add printers_find scanners_document scanners_page scanners_save scanners_discard scanners_photo scanners_find timer_start timer_pause timer_stop timer_add timer_restore timer_again stopwatch_run stopwatch_lap stopwatch_clear time_format time_week time_zone time_auto time_date time_time wifi_connect wifi_disconnect wifi_forget bt_connect bt_disconnect bt_pair bt_remove bt_scan bt_power output_restore output_use output_volume output_adjust output_mute output_unmute microphone_restore microphone_use microphone_volume microphone_adjust microphone_mute microphone_unmute media_play media_pause media_toggle media_next media_previous media_stop media_player theme_palette theme_copy_color theme_export_palette theme_save theme_delete theme_restore theme_rename theme_duplicate theme_export theme_publish theme_install theme_color theme_colors theme_pointer theme_clock theme_pair theme_portrait theme_panel theme_loop theme_reel theme_back theme_text theme_transparency theme_preview theme_animation theme_saver theme_family theme_face theme_motion theme_alpha theme_wallpaper theme_wallpaper_color theme_wallpaper_picture theme_picture theme_words window_split window_tabs window_stacked window_restore window_move window_place window_focus window_close window_end window_force window_capture notes_new notes_open notes_add notes_append notes_find reminders_add reminders_done reminders_snooze reminders_restore reminders_delete display_idle display_lock display_brightness display_scale display_mode display_position display_place display_transform display_restore display_keep display_back display_main display_on display_off display_vrr display_hdr display_mirror display_touch keyboard_use keyboard_osk keyboard_header keyboard_repeat_delay keyboard_repeat_rate keyboard_caps keyboard_compose keyboard_remove mouse_speed mouse_acceleration mouse_natural_scroll mouse_scroll_speed mouse_primary touchpad_speed touchpad_tap touchpad_natural_scroll touchpad_scroll_speed touchpad_right_click touchpad_typing_off touchpad_mouse_off notifications_do_not_disturb notifications_dismiss notifications_restore storage_mount storage_unmount storage_open storage_eject storage_unlock storage_lock storage_connect storage_disconnect storage_forget storage_login storage_restore power_lock power_suspend power_logout power_restart power_shutdown power_battery_warning power_battery_shutdown passwords_unlock passwords_lock passwords_add passwords_copy passwords_rename passwords_change passwords_remove accounts_ai accounts_own_password accounts_add accounts_role accounts_disable accounts_enable accounts_remove accounts_password accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove bar_on bar_off bar_top bar_bottom bar_left bar_right bar_size bar_show bar_tray bar_motion pad_place pad_show pad_header home_show home_size home_spacing home_semantic home_previews home_attach home_types home_model home_clipboard home_talk calc bar_workspaces bar_module bar_move bar_settings bar_restore layout_open layout_new layout_save layout_add layout_delete layout_restore layout_rename layout_back apps_open apps_terminal about_open about_site undo_all files_browse files_open files_app files_show files_attach files_reveal files_rename files_move files_copy files_extract files_compress files_trash files_restore files_purge files_empty files_new_folder files_new_text files_sort files_find files_say files_play files_stop lan_address lan_auto lan_dns lan_restore wifi_address wifi_auto wifi_dns wifi_restore wifi_setup wifi_hidden system_check system_fix system_copy_details system_update system_update_system system_export system_front system_end system_force system_measure system_memory_guard system_clean_packages"
 # the scrubber for every string a provider hands on: what can redraw or
@@ -78,24 +78,24 @@ tool_spec() {
 }
 tool_spec_accounts() {   # the accounts tools: a person's steps alone (p); a change runs through the accounts helper (accounts.sh), with the administrator's password where it is asked
     case $1 in
-        accounts_ai)           _ts=accounts _ta=ai _tp=level _tk='off|read|act' _th=ip _tt='accounts ai LEVEL' _td='How far the AI may act for your account: off, read only, or act with your approval.' ;;
-        accounts_own_password) _ts=accounts _ta=own-password _th=op _tt='accounts own password' _td='Change your own password in a terminal: passwd asks the one you have first.' ;;
-        accounts_add)          _ts=accounts _ta=add _tp=name _tk=string _tw='the new account, lowercase' _te='new_password:secret' _tq=password _th=p _tt='accounts add NAME' _td='Make a standard account with a password.' ;;
+        accounts_ai)           _ts=accounts _ta=ai _tp=level _tk='off|read|act' _th=ip _tt='accounts ai LEVEL' _td='How far the AI may act for your account: off, read only, or act after you approve.' ;;
+        accounts_own_password) _ts=accounts _ta=own-password _th=op _tt='accounts own password' _td='Change your password in a terminal: passwd asks for the old one first.' ;;
+        accounts_add)          _ts=accounts _ta=add _tp=name _tk=string _tw='the new account, lowercase' _te='new_password:secret' _tq=password _th=p _tt='accounts add NAME' _td='Add a standard user with a password.' ;;
         accounts_role)         _ts=accounts _ta=role _tp=name _tk=string _te='role:admin|standard' _tq=password _th=p _tt='accounts role NAME' _td='Make an account an administrator, or a standard one. The last administrator stays one.' ;;
         accounts_disable)      _ts=accounts _ta=disable _tp=name _tk=string _tq=password _th=dp _tt='accounts disable NAME' _td='Stop an account logging in; its files stay.' ;;
         accounts_enable)       _ts=accounts _ta=enable _tp=name _tk=string _tq=password _th=p _tt='accounts enable NAME' _td='Let a disabled account log in again.' ;;
         accounts_remove)       _ts=accounts _ta=remove _tp=name _tk=string _te='home:keep|delete' _tq=password _th=dp _tt='accounts remove NAME' _td='Remove an account, keeping or deleting its home folder.' ;;
         accounts_password)     _ts=accounts _ta=password _tp=name _tk=string _te='new_password:secret' _tq=password _th=p _tt='accounts password NAME' _td='Set a new password for an account. Its saved passwords keyring opens with the old one only.' ;;
-        accounts_group_add)    _ts=accounts _ta=group-add _tp=name _tk=string _tq=password _th=p _tt='accounts group add NAME' _td='Make a group of your own.' ;;
-        accounts_group_remove) _ts=accounts _ta=group-remove _tp=name _tk=string _tq=password _th=dp _tt='accounts group remove NAME' _td='Remove a group of your own; its members stay.' ;;
-        accounts_member_add)   _ts=accounts _ta=member-add _tp=name _tk=string _te='group:name' _tq=password _th=p _tt='accounts member add NAME' _td='Put an account in a group of your own.' ;;
-        accounts_member_remove) _ts=accounts _ta=member-remove _tp=name _tk=string _te='group:name' _tq=password _th=dp _tt='accounts member remove NAME' _td='Take an account out of a group of your own.' ;;
+        accounts_group_add)    _ts=accounts _ta=group-add _tp=name _tk=string _tq=password _th=p _tt='accounts group add NAME' _td='Add a group.' ;;
+        accounts_group_remove) _ts=accounts _ta=group-remove _tp=name _tk=string _tq=password _th=dp _tt='accounts group remove NAME' _td='Remove a group made here; its members stay.' ;;
+        accounts_member_add)   _ts=accounts _ta=member-add _tp=name _tk=string _te='group:name' _tq=password _th=p _tt='accounts member add NAME' _td='Add an account to a group made here.' ;;
+        accounts_member_remove) _ts=accounts _ta=member-remove _tp=name _tk=string _te='group:name' _tq=password _th=dp _tt='accounts member remove NAME' _td='Remove an account from a group made here.' ;;
         *) return 1 ;;
     esac
 }
 tool_spec_vault() {   # the passwords tools: every one a person's step, never a model's (p): the keyring's entries are no model's to see
     case $1 in
-        passwords_unlock) _ts=passwords _ta=unlock _tq=password _th=p _tt='passwords unlock' _td='Open the keyring with the login password.' ;;
+        passwords_unlock) _ts=passwords _ta=unlock _tq=password _th=p _tt='passwords unlock' _td='Unlock the keyring with the login password.' ;;
         passwords_lock)   _ts=passwords _ta=lock _th=ip _tt='passwords lock' _td='Lock the keyring: apps and the dialog ask for the password again.' ;;
         passwords_add)    _ts=passwords _ta=add _tp=name _tk=string _tw='what to call it: the site or the app' _tq=password _th=p _tt='passwords add NAME' _td='Save a password under a name; left blank, a strong one is made.' ;;
         passwords_copy)   _ts=passwords _ta=copy _tp=id _tk=string _th=p _tt='passwords copy ID' _td='Copy a saved password; the clipboard clears in 30 seconds.' ;;
@@ -168,7 +168,7 @@ tool_spec_printers() {   # the printers tools
         printers_test) _ts=printers _ta=test _tp=name _tk=string _th=a _tt='printers test NAME' _td='Print the CUPS test page on one configured printer. Requires human authorization.' ;;
         printers_remove) _ts=printers _ta=remove _tp=name _tk=string _th=da _tt='printers remove NAME' _td='Remove one configured printer from CUPS. Its settings cannot be restored; adding it again takes its defaults. CUPS administrators only. Requires human authorization.' ;;
         printers_option) _ts=printers _ta=option _tp=name _tk=string _te='setting:paper|type|source|sides|color|quality value:choice' _th=fi _tt='printers option NAME' _td="Set one of this account's printing preferences for a configured printer to a value its page lists: paper size, paper type, paper source, two-sided, color or quality." ;;
-        printers_add) _ts=printers _ta=add _tp=address _tk=string _tw='printer.local, its IP address, or a URI the add page lists' _te='name?:name driver?:ppd' _th=fa _tt='printers add ADDRESS' _td='Add a printer CUPS found, by the URI its add page lists, or one at an address the person gives: driverless IPP Everywhere first, else an installed driver made for its model. Never shared on the network. CUPS administrators only. Requires human authorization.' ;;
+        printers_add) _ts=printers _ta=add _tp=address _tk=string _tw='printer.local, an ip address or a uri' _te='name?:name driver?:ppd' _th=fa _tt='printers add ADDRESS' _td='Add a printer CUPS found, by the URI its add page lists, or one at an address the person gives: driverless IPP Everywhere first, else an installed driver made for its model. Never shared on the network. CUPS administrators only. Requires human authorization.' ;;
         printers_find) _ts=printers _ta=find _th=rf _tt='printers find' _td='Look again for printers on the network and on USB; the add page lists them.' ;;
         *) return 1 ;;
     esac
@@ -389,12 +389,12 @@ tool_spec_system() {   # the notifications, storage, power and bar tools
         storage_login)     _ts=storage _ta=login _tp=address _tk=string _te='state:on|off' _th=ia _tt='storage login ADDRESS' _td='Connect a saved network drive at each login, or stop.' ;;
         storage_restore)   _ts=storage _ta=restore _tp=address _tk=string _te='saved:login|yes|no connected:yes|no record?:forget' _th=fda _tt='storage restore ADDRESS' _td='Put a network drive back as it was before a step, the undo of connect, disconnect, forget and login: saved to connect at login, saved, or not saved; connected or not. The address carries the saved user.' ;;
         power_lock)        _ts=power _ta=lock _th=o _tt='power lock' _td='Lock the screen.' ;;
-        power_suspend)     _ts=power _ta=suspend _th='' _tt='power suspend' _td='Lock the screen and suspend the machine. The answer comes when it wakes.' ;;
+        power_suspend)     _ts=power _ta=suspend _th='' _tt='power suspend' _td='Lock the screen and suspend the computer. The answer comes when it wakes.' ;;
         power_logout)      _ts=power _ta=logout _th=d _tt='power logout' _td='Log out. Every window closes and the session ends.' ;;
-        power_restart)     _ts=power _ta=restart _th=d _tt='power restart' _td='Restart the machine. Everything open closes and it starts again.' ;;
-        power_shutdown)    _ts=power _ta=shutdown _th=d _tt='power shutdown' _td='Shut the machine down. Everything open closes and the machine turns off.' ;;
+        power_restart)     _ts=power _ta=restart _th=d _tt='power restart' _td='Restart the computer. Everything open closes and it starts again.' ;;
+        power_shutdown)    _ts=power _ta=shutdown _th=d _tt='power shutdown' _td='Shut down the computer. Everything open closes and it turns off.' ;;
         power_battery_warning) _ts=power _ta=battery-warning _tp=state _tk='on|off' _th=if _tt='power battery-warning STATE' _td='The low battery warning on or off: a notification at 15 percent and one at 5.' ;;
-        power_battery_shutdown) _ts=power _ta=battery-shutdown _tp=state _tk='on|off' _th=if _tt='power battery-shutdown STATE' _td='The shut down at low battery on or off: at the last level, a countdown of a minute that can be cancelled, then a clean shut down.' ;;
+        power_battery_shutdown) _ts=power _ta=battery-shutdown _tp=state _tk='on|off' _th=if _tt='power battery-shutdown STATE' _td='Shut down at low battery, on or off: near empty, a minute to cancel, then a clean shut down.' ;;
         bar_on)            _ts=bar _ta=on _th=if _tt='bar on' _td='Show the bar where it was: top, bottom, left or right.' ;;
         bar_off)           _ts=bar _ta=off _th=i _tt='bar off' _td='Hide the bar.' ;;
         bar_top)           _ts=bar _ta=top _th=i _tt='bar top' _td='Show the bar at the top of the screen.' ;;
@@ -444,7 +444,7 @@ tool_spec_desktop() {   # the layout, apps, about, system and undo tools
         layout_back)       _ts=layout _ta=back _th=f _tt='layout back' _td='The layout before this one, opened again.' ;;
         apps_open)         _ts=apps _ta=open _tp=name _tk=string _th=o _tt='apps open NAME' _td='Open an app on this workspace.' ;;
         apps_terminal)     _ts=apps _ta=terminal _th=o _tt='apps terminal' _td='Open a terminal window.' ;;
-        about_open)        _ts=about _ta=open _th=ri _tt='about' _td='The version, the project, the license and the credits.' ;;
+        about_open)        _ts=about _ta=open _th=ri _tt='about open' _td='The version, the license and the credits.' ;;
         about_site)        _ts=about _ta=site _th=o _tt='about site' _td='Open the project page in the browser.' ;;
         system_check)       _ts=system _ta=check _th=rf _tt='system check' _td='Run spark-shell check again and keep its result.' ;;
         system_fix)         _ts=system _ta=fix _tp=command _tk=string _th=ofp _tt='system fix COMMAND' _td='Run a fix the last check gave, a spark-shell command, in a terminal window.' ;;
@@ -456,8 +456,8 @@ tool_spec_desktop() {   # the layout, apps, about, system and undo tools
         system_measure)     _ts=system _ta=measure _th=rf _tt='system measure' _td='Measure what uses the disk again: your home by folder, the trash, the package cache and the app caches.' ;;
         system_memory_guard) _ts=system _ta=memory-guard _tp=state _tk='on|off' _th=p _tt='system memory-guard STATE' _td='The memory guard: when available memory falls under its floor it stops one of your programs, never the desktop, and says which (on, the default), or it does nothing (off). A person turns it on or off.' ;;
         system_clean_packages) _ts=system _ta=clean-packages _th=ofp _tt='system clean packages' _td='Run the package manager'"'"'s clean of its download cache in a terminal window.' ;;
-        system_end)         _ts=system _ta=end _tp=name _tk=string _th=df _tt='end NAME' _td='End a program: its processes and everything they started. Unsaved work is lost.' ;;
-        system_force)       _ts=system _ta=force _tp=name _tk=string _th=df _tt='force NAME' _td='Force what an end left running to end at once. Offered only after an end that did not finish. Unsaved work is lost.' ;;
+        system_end)         _ts=system _ta=end _tp=name _tk=string _th=df _tt='system end NAME' _td='End a program: its processes and everything they started. Unsaved work is lost.' ;;
+        system_force)       _ts=system _ta=force _tp=name _tk=string _th=df _tt='system force NAME' _td='Force what an end left running to end at once. Offered only after an end that did not finish. Unsaved work is lost.' ;;
         undo_all)          _ts=undo _ta=all _th='' _tt='undo' _td='Take the last thing done back.' ;;
         *) return 1 ;;
     esac
@@ -1072,8 +1072,9 @@ provide_rows_more() {   # provide_rows_more SECTION -- stdin: a rows resource ->
         | ([.rows[] | select(.tool.name == "bt_remove") | .tool.arguments.name]) as $paired
         | ([.rows[] | select(.tool.name == "storage_unmount") | .tool.arguments.name]) as $mounted
         | ([.rows[] | select(.tool.name == "storage_eject") | {key: .group, value: .tool.arguments}] | from_entries) as $drives
+        | ([.rows[] | select(.tool.name == "storage_lock" and $page) | {key: .text, value: .tool.arguments}] | from_entries) as $locks
         | ([.rows[] | select((.tool.name // "") | test("^storage_(disconnect|forget|login)$")) | {a: .tool.arguments.address, s: step(.tool.name; .tool.arguments;
-             (if .tool.name == "storage_login" then (if .tool.arguments.state == "on" then "connect at login" else "stop at login" end) else (.tool.name | ltrimstr("storage_")) end))}]) as $shares
+             (if .tool.name == "storage_login" then (if .tool.arguments.state == "on" then "connect at login" else "stop connecting at login" end) else (.tool.name | ltrimstr("storage_")) end))}]) as $shares
         | .rows |= map(
             (.tool.name // "") as $t | (.tool.arguments.name // "") as $n | (.group // "") as $g
             | if $s == "wifi" and $t == "wifi_forget" then
@@ -1083,13 +1084,15 @@ provide_rows_more() {   # provide_rows_more SECTION -- stdin: a rows resource ->
               elif $s == "bt" and $t == "bt_remove" then empty
               elif $s == "bt" and ($t == "bt_connect" or $t == "bt_disconnect") and ($paired | index([$n])) then .more += [step("bt_remove"; {name: $n}; "remove")]
               elif $s == "storage" and ($t == "storage_unmount" or $t == "storage_eject") then empty
+              elif $s == "storage" and $page and $t == "storage_lock" then empty
               elif $s == "storage" and ($t | test("^storage_(disconnect|forget|login)$")) then empty
               elif $s == "storage" and ($t == "storage_open" or $t == "storage_connect") and ((.tool.arguments.name // .tool.arguments.address // "") | test("^(smb|nfs)://")) then
                   (.tool.arguments.name // .tool.arguments.address) as $na
                   | if $page then .more += [{name: "storage_view", arguments: {}, said: "view", children: ("spark-shell://storage/rows/drive/" + ($na | b64))}] + [$shares[] | select(.a == $na) | .s] | .network = true   # its page holds the rest (group four)
                     else .more += [$shares[] | select(.a == $na) | .s] end
               elif $s == "storage" and $g != "" and ($drives | has($g)) and ($t == "storage_open" or $t == "storage_mount" or $t == "storage_unlock" or .tool == null) then
-                  .more += ((if $t == "storage_open" and ($mounted | index([$n])) and ($page | not) then [step("storage_unmount"; {name: $n}; "unmount")] else [] end) + [step("storage_eject"; $drives[$g]; "eject")])
+                  .more += ((if $t == "storage_open" and ($mounted | index([$n])) and ($page | not) then [step("storage_unmount"; {name: $n}; "unmount")] else [] end)
+                      + (if $locks | has($n) then [step("storage_lock"; $locks[$n]; "lock")] else [] end) + [step("storage_eject"; $drives[$g]; "eject")])
               else . end)
         | .rows |= map(
             if ($s == "apps" and .tool.name == "apps_open") or ($s == "reminders" and .date != null)

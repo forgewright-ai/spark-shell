@@ -66,6 +66,19 @@ fn name_of(call: &Call, rows: &[&Row]) -> Option<String> {
     }
 }
 
+/// The other answer a question has beside its verb, and the step it runs: an account's remove asks whether its home
+/// folder is kept or deleted, kept being the verb (page-changes, accounts 5).
+pub fn other(call: &Call) -> Option<(String, Call)> {
+    match call.name.as_str() {
+        "accounts_remove" if call.arguments.get("home").and_then(Value::as_str) != Some("delete") => {
+            let mut c = call.clone();
+            c.arguments.insert("home".into(), Value::String("delete".into()));
+            Some((tr("remove and delete the home folder"), c))
+        }
+        _ => None,
+    }
+}
+
 /// The question of a step on a page's rows. None where the step has no words here, or names something no row and no
 /// argument says in words: its line is shown then, so nothing runs unnamed.
 pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
@@ -210,6 +223,7 @@ pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
             tr("remove"),
             Some(tr("its files are deleted for good")),
         ),
+        // one remove, and its question asks what becomes of the home folder: kept first, as the row's own step
         "accounts_remove" => (trf("Remove the account %s?", n), tr("remove"), Some(tr("its home folder stays"))),
         "accounts_group_remove" => (trf("Remove the group %s?", n), tr("remove"), Some(tr("its members stay"))),
         "accounts_member_remove" => {

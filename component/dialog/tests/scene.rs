@@ -2907,7 +2907,7 @@ fn powers_page_names_the_windows_a_step_closes() {
     power.title = "up 2 days".into();
     power.tools = spark_dialog::model::tools(&json!({"tools": [
         {"name": "power_lock", "description": "Lock the screen."},
-        {"name": "power_shutdown", "description": "Shut the machine down. Everything open closes and the machine turns off."}
+        {"name": "power_shutdown", "description": "Shut down the computer. Everything open closes and it turns off."}
     ]}));
     power.rows = spark_dialog::model::rows(
         &json!({"title": "power", "rows": [

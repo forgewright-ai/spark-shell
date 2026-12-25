@@ -355,18 +355,6 @@ msgstr "%s en pantalla"
 msgid "no drive plugged in"
 msgstr "ninguna unidad conectada"
 
-msgid "1 drive"
-msgstr "1 unidad"
-
-msgid "%s drives"
-msgstr "%s unidades"
-
-msgid "1 network drive"
-msgstr "1 unidad de red"
-
-msgid "%s network drives"
-msgstr "%s unidades de red"
-
 msgid "%s saved"
 msgstr "%s guardadas"
 
@@ -533,12 +521,6 @@ msgstr "aún sin revisar"
 
 msgid "no problems"
 msgstr "sin problemas"
-
-msgid "1 problem"
-msgstr "1 problema"
-
-msgid "%s problems"
-msgstr "%s problemas"
 
 msgid "up %s"
 msgstr "activo %s"
@@ -884,9 +866,6 @@ msgstr "clic derecho"
 msgid "while typing"
 msgstr "al escribir"
 
-msgid "no session bus yet: notifications start at your next login"
-msgstr "aún no hay bus de sesión: las notificaciones empiezan en tu próximo inicio de sesión"
-
 msgid "connect to server"
 msgstr "conectar a un servidor"
 
@@ -919,11 +898,6 @@ msgstr "máxima"
 
 msgid "admin"
 msgstr "administrador"
-
-msgid "%s account"
-msgid_plural "%s accounts"
-msgstr[0] "%s cuenta"
-msgstr[1] "%s cuentas"
 
 msgid "shown at the top of the screen"
 msgstr "visible arriba en la pantalla"
@@ -1192,11 +1166,6 @@ msgstr "cierra todas las ventanas"
 
 msgid "nothing open to close"
 msgstr "nada abierto que cerrar"
-
-msgid "closes %s window: %s"
-msgid_plural "closes %s windows: %s"
-msgstr[0] "cierra %s ventana: %s"
-msgstr[1] "cierra %s ventanas: %s"
 
 msgid "no restart or shut down: no logind or sudo rule"
 msgstr "no se puede reiniciar ni apagar: no hay regla de logind ni de sudo"
@@ -1960,23 +1929,23 @@ msgid "move the lit app's category up or down"
 msgstr "subir o bajar la categoría de la aplicación marcada"
 
 # --- sh messages: the commands' refusals and answers (step 3)
-msgid "the accounts helper is not set up: spark-shell on desktop"
-msgstr "el asistente de cuentas no está configurado: spark-shell on desktop"
+msgid "no accounts helper -- run spark-shell on desktop"
+msgstr "sin asistente de cuentas -- ejecuta spark-shell on desktop"
 
 msgid "your password is needed for this change"
 msgstr "se necesita tu contraseña para este cambio"
 
-msgid "the AI setting is off, read or act"
-msgstr "el ajuste de IA está desactivado, léelo o cámbialo"
+msgid "ai access: off, read or act"
+msgstr "acceso de la ia: off, read o act"
 
-msgid "no terminal to change it in"
-msgstr "no hay terminal para cambiarlo"
+msgid "no terminal to run passwd"
+msgstr "no hay terminal para ejecutar passwd"
 
 msgid "could not open a terminal"
 msgstr "no se pudo abrir una terminal"
 
-msgid "passwd asks your password, then the new one, in its terminal"
-msgstr "passwd pide tu contraseña y luego la nueva, en su terminal"
+msgid "passwd asks for your password, then the new one"
+msgstr "passwd pide tu contraseña y luego la nueva"
 
 msgid "the bar is as it was"
 msgstr "la barra está como estaba"
@@ -2155,8 +2124,8 @@ msgstr "no molestar activado"
 msgid "do-not-disturb takes on or off"
 msgstr "no-molestar admite on u off"
 
-msgid "not on macOS, which has its own Finder"
-msgstr "no en macOS, que tiene su propio Finder"
+msgid "not on macOS -- use Finder"
+msgstr "no en macOS -- usa el Finder"
 
 msgid "login takes a saved share's address and on or off"
 msgstr "login admite la dirección de un recurso guardado y on u off"
@@ -2164,14 +2133,14 @@ msgstr "login admite la dirección de un recurso guardado y on u off"
 msgid "storage takes mount, unmount, open, eject, unlock or lock and a drive's name, or connect, disconnect, forget or login and a share's address"
 msgstr "storage admite mount, unmount, open, eject, unlock o lock y el nombre de una unidad, o connect, disconnect, forget o login y la dirección de un recurso"
 
-msgid "not on macOS, which has its own power menu"
-msgstr "no en macOS, que tiene su propio menú de energía"
+msgid "not on macOS -- use the Apple menu"
+msgstr "no en macOS -- usa el menú Apple"
 
-msgid "suspend, restart and shut down from the dialog"
-msgstr "suspender, reiniciar y apagar desde el diálogo"
+msgid "suspend, restart and shut down are in home"
+msgstr "suspender, reiniciar y apagar están en home"
 
-msgid "restart and shut down from the dialog; this machine cannot suspend"
-msgstr "reiniciar y apagar desde el diálogo; este equipo no puede suspender"
+msgid "restart and shut down are in home, and this computer cannot suspend"
+msgstr "reiniciar y apagar están en home, y este equipo no puede suspender"
 
 msgid "power takes lock, suspend, logout, restart or shutdown, or battery-warning or battery-shutdown and on or off"
 msgstr "power admite lock, suspend, logout, restart o shutdown, o battery-warning o battery-shutdown y on u off"
@@ -2566,9 +2535,6 @@ msgstr "no se pudo guardar la nota"
 msgid "the note changed before readback; the result is unconfirmed"
 msgstr "la nota cambió antes de la lectura; el resultado no está confirmado"
 
-msgid "do not disturb on: notifications wait out of sight"
-msgstr "no molestar activado: las notificaciones esperan fuera de la vista"
-
 msgid "do not disturb off"
 msgstr "no molestar desactivado"
 
@@ -2578,14 +2544,14 @@ msgstr "nada que descartar"
 msgid "nothing in the history"
 msgstr "nada en el historial"
 
-msgid "the last one is on the screen again"
-msgstr "la última vuelve a estar en pantalla"
+msgid "the last notification is on the screen again"
+msgstr "la última notificación vuelve a estar en pantalla"
 
-msgid "the last one stays in the list: nothing pops up now"
-msgstr "la última se queda en la lista: nada aparece ahora"
+msgid "the last notification could not be shown again"
+msgstr "no se pudo volver a mostrar la última notificación"
 
-msgid "nothing on the screen to open"
-msgstr "nada en pantalla que abrir"
+msgid "nothing on the screen"
+msgstr "nada en pantalla"
 
 msgid "the notifications have the keys"
 msgstr "las notificaciones tienen las teclas"
@@ -2674,13 +2640,10 @@ msgstr "abierto en el navegador"
 msgid "shuts down"
 msgstr "se apaga"
 
-msgid "this machine cannot suspend"
-msgstr "este equipo no puede suspender"
+msgid "not suspended: the screen did not lock"
+msgstr "no se suspendió: la pantalla no se bloqueó"
 
-msgid "the desktop could not be locked, so the machine did not suspend"
-msgstr "no se pudo bloquear el escritorio, así que el equipo no se suspendió"
-
-msgid "the machine did not suspend"
+msgid "the computer did not suspend"
 msgstr "el equipo no se suspendió"
 
 msgid "logging out"
@@ -2689,8 +2652,8 @@ msgstr "cerrando sesión"
 msgid "could not lock"
 msgstr "no se pudo bloquear"
 
-msgid "the lock did not come up"
-msgstr "el bloqueo no apareció"
+msgid "lock not confirmed"
+msgstr "bloqueo no confirmado"
 
 msgid "back from suspend"
 msgstr "de vuelta de la suspensión"
@@ -2935,8 +2898,8 @@ msgstr "nivel de sonido no válido"
 msgid "the bar has the keys: the arrows move, Enter acts, Esc leaves"
 msgstr "la barra tiene las teclas: las flechas mueven, Enter actúa, Esc sale"
 
-msgid "udisksctl is not installed (spark-shell on desktop)"
-msgstr "udisksctl no está instalado (spark-shell on desktop)"
+msgid "udisks is not installed -- run spark-shell on desktop"
+msgstr "udisks no está instalado -- ejecuta spark-shell on desktop"
 
 msgid "the mount point could not be confirmed"
 msgstr "no se pudo confirmar el punto de montaje"
@@ -3169,14 +3132,14 @@ msgstr "pantalla: brightness admite de 1 a 100, up o down"
 msgid "display: brightness takes a screen by its port"
 msgstr "pantalla: brightness admite una pantalla por su puerto"
 
-msgid "the dialog is not installed: nothing can hold the copy"
-msgstr "el diálogo no está instalado: nada puede guardar la copia"
+msgid "home is not installed, so nothing can hold the copy"
+msgstr "home no está instalado, así que nada puede guardar la copia"
 
 msgid "no such entry, or the keyring is locked"
 msgstr "no existe esa entrada, o el llavero está bloqueado"
 
-msgid "not copied: the clipboard's holder did not start"
-msgstr "no se copió: el titular del portapapeles no arrancó"
+msgid "not copied: the clipboard holder did not start"
+msgstr "no se copió: el programa que guarda el portapapeles no arrancó"
 
 msgid "voice: off"
 msgstr "voz: apagada"
@@ -3307,9 +3270,6 @@ msgstr "en una terminal: %s"
 
 msgid "the checks with no problem"
 msgstr "las comprobaciones sin problemas"
-
-msgid "%s not applicable"
-msgstr "%s no aplicables"
 
 msgid "check again"
 msgstr "comprobar de nuevo"
@@ -3446,18 +3406,6 @@ msgstr "no se define desde aquí"
 msgid "no manager here takes its settings"
 msgstr "ningún administrador de aquí toma sus ajustes"
 
-msgid "%s passed"
-msgid_plural "%s passed"
-msgstr[0] "%s superada"
-msgstr[1] "%s superadas"
-
-# --- pages: network, about, gallery, system facts (step 3)
-msgid "1 account"
-msgstr "1 cuenta"
-
-msgid "%s accounts"
-msgstr "%s cuentas"
-
 msgid "1 theme"
 msgstr "1 tema"
 
@@ -3493,11 +3441,6 @@ msgstr "instalado en"
 
 msgid "package manager"
 msgstr "gestor de paquetes"
-
-msgid "%s project"
-msgid_plural "%s projects"
-msgstr[0] "%s proyecto"
-msgstr[1] "%s proyectos"
 
 msgid "%s work"
 msgstr "%s obra"
@@ -6577,14 +6520,14 @@ msgstr "escanear una foto con %s"
 msgid "look for scanners again"
 msgstr "buscar escáneres de nuevo"
 
-msgid "add a page (%s so far)"
-msgstr "añadir una página (%s hasta ahora)"
+msgid "add a page, %d so far"
+msgstr "añadir una página, %d hasta ahora"
 
 msgid "save the document"
 msgstr "guardar el documento"
 
-msgid "throw the pages away"
-msgstr "descartar las páginas"
+msgid "move the document to the trash"
+msgstr "mover el documento a la papelera"
 
 msgid "scan as png"
 msgstr "escanear como png"
@@ -6593,7 +6536,7 @@ msgid "find scanners"
 msgstr "buscar escáneres"
 
 msgid "add a page"
-msgstr "añadir una página"
+msgstr "añadir página"
 
 msgid "scanners take document, page, save, discard, photo or find"
 msgstr "los escáneres admiten document, page, save, discard, photo o find"
@@ -7320,8 +7263,8 @@ msgstr "%s, %s%% de cpu"
 msgid "Enter reads every package and its license: apps, tools and parts, each a list, and an export as CycloneDX."
 msgstr "Intro lee cada paquete y su licencia: apps, herramientas y piezas, cada una en una lista, y una exportación como CycloneDX."
 
-msgid "Enter runs every test of the setup: the shell, the config files, the desktop, the login, and says what to fix."
-msgstr "Intro ejecuta cada prueba de la instalación: la shell, los archivos de configuración, el escritorio, el inicio de sesión, y dice qué arreglar."
+msgid "Enter tests the shell, the config files, the desktop and the login"
+msgstr "Enter prueba la shell, los archivos de configuración, el escritorio y el inicio de sesión"
 
 msgid "by memory"
 msgstr "por memoria"
@@ -7449,17 +7392,17 @@ msgstr "%s rechazó: output %s %s"
 msgid "%s shows another screen already"
 msgstr "%s ya muestra otra pantalla"
 
-msgid "%s takes a drive's name (spark-shell desktop storage lists them)"
-msgstr "%s toma el nombre de una unidad (spark-shell desktop storage las lista)"
+msgid "%s takes a drive's name -- run spark-shell desktop storage"
+msgstr "%s admite el nombre de una unidad -- ejecuta spark-shell desktop storage"
 
 msgid "%s takes a setting and its value: %s"
 msgstr "%s toma un ajuste y su valor: %s"
 
-msgid "%s takes a share's address (spark-shell desktop storage lists them)"
-msgstr "%s toma la dirección de un recurso compartido (spark-shell desktop storage los lista)"
+msgid "%s takes a share's address -- run spark-shell desktop storage"
+msgstr "%s admite la dirección de un recurso compartido -- ejecuta spark-shell desktop storage"
 
 msgid "%s takes on or off"
-msgstr "%s toma on u off"
+msgstr "%s admite on u off"
 
 msgid "a screen does not mirror itself"
 msgstr "una pantalla no se duplica a sí misma"
@@ -7590,8 +7533,8 @@ msgstr "%s no es algo que haga display"
 msgid "%s is not something layout does"
 msgstr "%s no es algo que haga layout"
 
-msgid "%s is not something power does"
-msgstr "%s no es algo que haga power"
+msgid "power: lock, suspend, logout, restart or shutdown"
+msgstr "power: lock, suspend, logout, restart o shutdown"
 
 msgid "%s is not something spark does here"
 msgstr "%s no es algo que haga spark aquí"
@@ -7638,14 +7581,11 @@ msgstr "alfa al %s"
 msgid "could not arrange this workspace: new workspaces will use %s"
 msgstr "no se pudo ordenar este espacio de trabajo: los nuevos usarán %s"
 
-msgid "could not: %s"
-msgstr "no se pudo: %s"
+msgid "could not restart: %s"
+msgstr "no se pudo reiniciar: %s"
 
 msgid "does nothing"
 msgstr "no hace nada"
-
-msgid "locks the screen"
-msgstr "bloquea la pantalla"
 
 msgid "no saved layout named %s"
 msgstr "no hay ninguna distribución guardada llamada %s"
@@ -7653,8 +7593,8 @@ msgstr "no hay ninguna distribución guardada llamada %s"
 msgid "saved %s %s spark-shell theme %s brings it back"
 msgstr "%s guardado %s spark-shell theme %s lo devuelve"
 
-msgid "the power button and the lid: acpid decides (/etc/acpi/handler.sh)%s"
-msgstr "el botón de encendido y la tapa: decide acpid (/etc/acpi/handler.sh)%s"
+msgid "power button and lid: acpid decides (/etc/acpi/handler.sh)"
+msgstr "botón de encendido y tapa: decide acpid (/etc/acpi/handler.sh)"
 
 msgid "the wallpaper is %s"
 msgstr "el fondo de pantalla es %s"
@@ -8031,8 +7971,8 @@ msgstr "no hay ninguna notificación %s en el historial"
 msgid "spark-shell %s"
 msgstr "spark-shell %s"
 
-msgid "storage discovery could not be confirmed"
-msgstr "no se pudo confirmar la detección de almacenamiento"
+msgid "the drives could not be read"
+msgstr "no se pudieron leer las unidades"
 
 msgid "the next layout"
 msgstr "la distribución siguiente"
@@ -8397,8 +8337,8 @@ msgstr "%s no es algo que haga bt"
 msgid "%s is not something notes does"
 msgstr "%s no es algo que haga notes"
 
-msgid "%s is not something notifications does"
-msgstr "%s no es algo que haga notifications"
+msgid "%s is not a notifications command: do-not-disturb, dismiss, restore, open"
+msgstr "%s no es un comando de notificaciones: do-not-disturb, dismiss, restore, open"
 
 msgid "%s shows the notifications here, not spark-shell"
 msgstr "%s muestra las notificaciones aquí, no spark-shell"
@@ -8456,9 +8396,6 @@ msgstr "elige un formato de paleta: %s"
 
 msgid "clipboard unavailable: %s"
 msgstr "portapapeles no disponible: %s"
-
-msgid "copied: the clipboard clears in %s seconds"
-msgstr "copiado: el portapapeles se borra en %s segundos"
 
 msgid "core"
 msgstr "base"
@@ -8670,8 +8607,8 @@ msgstr "detener"
 msgid "the %s service is missing"
 msgstr "falta el servicio %s"
 
-msgid "the AI here: %s"
-msgstr "la IA de aquí: %s"
+msgid "ai access: %s"
+msgstr "acceso de la ia: %s"
 
 msgid "the display target changed; recovery is unconfirmed"
 msgstr "el destino de pantalla cambió; la recuperación no está confirmada"
@@ -8892,8 +8829,8 @@ msgstr "CUPS no dio número de trabajo a la página de prueba, así que no se co
 msgid "test page sent to %s as job %s"
 msgstr "página de prueba enviada a %s como trabajo %s"
 
-msgid ", which waits while the printer is paused"
-msgstr ", que espera mientras la impresora está en pausa"
+msgid "test page sent to paused %s as job %s, it waits"
+msgstr "página de prueba enviada a la impresora en pausa %s como trabajo %s, queda en espera"
 
 msgid "%s offers no %s setting"
 msgstr "%s no ofrece el ajuste %s"
@@ -8943,20 +8880,14 @@ msgstr "impresoras admite status, find, options NOMBRE, o una acción y su desti
 msgid "no printer found"
 msgstr "no se encontró ninguna impresora"
 
-msgid "1 printer found"
-msgstr "1 impresora encontrada"
+msgid "printers add takes an address or a URI, no space"
+msgstr "printers add admite una dirección o un URI, sin espacios"
 
-msgid "%s printers found"
-msgstr "%s impresoras encontradas"
+msgid "printers add takes an address, then name= or driver="
+msgstr "printers add admite una dirección y luego name= o driver="
 
-msgid "printers: add takes an address, a name or a URI with no space"
-msgstr "impresoras: add admite una dirección, un nombre o un URI sin espacios"
-
-msgid "printers: add takes an address, then name= or driver="
-msgstr "impresoras: add admite una dirección y luego name= o driver="
-
-msgid "printers: option takes a printer, setting= and value="
-msgstr "impresoras: option admite una impresora, setting= y value="
+msgid "printers option takes a printer, setting= and value="
+msgstr "printers option admite una impresora, setting= y value="
 
 msgid "CUPS unavailable: start or reconnect to CUPS"
 msgstr "CUPS no disponible: inicia o reconecta CUPS"
@@ -8968,13 +8899,13 @@ msgid "cups does not answer"
 msgstr "cups no responde"
 
 msgid "CUPS client missing"
-msgstr "Falta el cliente CUPS"
+msgstr "falta el cliente CUPS"
 
 msgid "CUPS unsupported: use OS printer settings"
 msgstr "CUPS no compatible: usa los ajustes de impresión"
 
-msgid "no print service answers"
-msgstr "ningún servicio de impresión responde"
+msgid "CUPS does not answer"
+msgstr "CUPS no responde"
 
 msgid "default"
 msgstr "predeterminada"
@@ -9015,12 +8946,6 @@ msgstr "añadir %s"
 msgid "no printers"
 msgstr "sin impresoras"
 
-msgid "%s printers"
-msgstr "%s impresoras"
-
-msgid "1 printer"
-msgstr "1 impresora"
-
 msgid "print a test page"
 msgstr "imprimir una página de prueba"
 
@@ -9031,7 +8956,7 @@ msgid "resume"
 msgstr "reanudar"
 
 msgid "add a printer"
-msgstr "añadir una impresora"
+msgstr "añadir impresora"
 
 msgid "default printer"
 msgstr "impresora predeterminada"
@@ -9057,8 +8982,8 @@ msgstr ", quizá %s"
 msgid "added as %s"
 msgstr "añadida como %s"
 
-msgid "no printer found on the network or USB"
-msgstr "no se encontró ninguna impresora en la red ni por USB"
+msgid "no printer found on the network or usb"
+msgstr "no se encontró ninguna impresora en la red ni por usb"
 
 msgid "add by address"
 msgstr "añadir por dirección"
@@ -9195,9 +9120,6 @@ msgstr "se cierran todas las ventanas y termina la sesión"
 
 msgid "everything open closes and it starts again"
 msgstr "se cierra todo lo abierto y vuelve a iniciar"
-
-msgid "everything open closes and the machine turns off"
-msgstr "se cierra todo lo abierto y el equipo se apaga"
 
 msgid "delete for good a file or folder in the trash: item, a trash row"
 msgstr "borrar para siempre un archivo o carpeta de la papelera: elemento, una fila de la papelera"
@@ -9913,8 +9835,8 @@ msgstr "el historial del portapapeles se muestra solo en el diálogo"
 msgid "the clipboard's history ended and deleted"
 msgstr "el historial del portapapeles terminado y borrado"
 
-msgid "unlock takes an encrypted volume's name (spark-shell desktop storage lists them)"
-msgstr "unlock admite el nombre de un volumen cifrado (spark-shell desktop storage los lista)"
+msgid "unlock takes an encrypted volume's name -- run spark-shell desktop storage"
+msgstr "unlock admite el nombre de un volumen cifrado -- ejecuta spark-shell desktop storage"
 
 msgid "lock %s"
 msgstr "bloquear %s"
@@ -10727,8 +10649,8 @@ msgstr "El equipo despertó con la sesión abierta. Super+Escape la bloquea."
 msgid "could not hand back what spark-shell set up for micro"
 msgstr "no se pudo devolver lo que spark-shell configuró para micro"
 
-msgid "the notifications server did not answer: nothing changed"
-msgstr "el servidor de notificaciones no respondió: nada cambió"
+msgid "the notification server did not answer"
+msgstr "el servidor de notificaciones no respondió"
 
 msgid "notifications: the server restarted with this update"
 msgstr "notificaciones: el servidor se reinició con esta actualización"
@@ -10852,11 +10774,12 @@ msgstr "spark-winpad no está instalado -- spark-shell on desktop"
 msgid "workspace"
 msgstr "espacio de trabajo"
 
-msgid "Battery at %s percent"
-msgstr "Batería al %s por ciento"
+msgid "Battery at %d%%"
+msgstr "Batería al %d%%"
 
-msgid "Battery at %s percent: plug in or save your work"
-msgstr "Batería al %s por ciento: conecta el cargador o guarda tu trabajo"
+msgid "Battery at %d%% -- plug in or save your work"
+msgstr "Batería al %d%% -- conecta el cargador o guarda tu trabajo"
+
 msgid "starting %s"
 msgstr "iniciando %s"
 
@@ -10881,16 +10804,16 @@ msgstr "%s no abrió ninguna ventana"
 msgid "in 2 minutes"
 msgstr "en 2 minutos"
 
-msgid "Battery at %s percent: shutting down at %s"
-msgstr "Batería al %s por ciento: se apaga a las %s"
+msgid "Battery at %d%% -- shutting down at %s"
+msgstr "Batería al %d%% -- se apaga a las %s"
 
-msgid "Plug in to keep it on, or cancel."
-msgstr "Conecta el cargador para mantenerlo encendido, o cancela."
+msgid "Plug in to keep it on, or select cancel"
+msgstr "Conecta el cargador para mantenerlo encendido o selecciona cancelar"
 
-msgid "The machine stays on"
+msgid "The computer stays on"
 msgstr "El equipo sigue encendido"
 
-msgid "The machine could not shut down"
+msgid "The computer could not shut down"
 msgstr "El equipo no pudo apagarse"
 
 msgid "low battery warning"
@@ -10910,11 +10833,6 @@ msgstr "apagar con batería baja activado"
 
 msgid "shut down at low battery off"
 msgstr "apagar con batería baja desactivado"
-
-msgid "it takes on or off"
-msgstr "admite on u off"
-msgid "%s did not answer in %s seconds; open the page again to try once more"
-msgstr "%s no respondió en %s segundos; abre la página otra vez para intentarlo de nuevo"
 
 msgid "spark-shell sbom: %s did not answer in %s seconds; try again"
 msgstr "spark-shell sbom: %s no respondió en %s segundos; inténtalo de nuevo"
@@ -11668,8 +11586,8 @@ msgstr "es para miembros del grupo %s"
 msgid "no keyring here"
 msgstr "aquí no hay llavero"
 
-msgid "spark-shell on desktop installs gnome-keyring"
-msgstr "spark-shell on desktop instala gnome-keyring"
+msgid "finish setup to install gnome-keyring"
+msgstr "termina la configuración para instalar gnome-keyring"
 
 msgid "sway cannot draw on this graphics card with the drivers installed here"
 msgstr "sway no puede dibujar en esta tarjeta gráfica con los controladores instalados aquí"
@@ -11957,8 +11875,8 @@ msgstr "cómo hablas con spark: un clic en el micrófono, o apagado."
 msgid "look for devices nearby that can be paired."
 msgstr "buscar dispositivos cercanos que se puedan emparejar."
 
-msgid "look again for scanners on this computer and the network."
-msgstr "buscar otra vez escáneres en este equipo y en la red."
+msgid "on this computer and the network"
+msgstr "en este equipo y en la red"
 
 msgid "keep this look as a theme of yours, by a name."
 msgstr "guardar este aspecto como un tema tuyo, con un nombre."
@@ -12147,8 +12065,8 @@ msgstr "categorías"
 msgid "mappings"
 msgstr "asignaciones"
 
-msgid "checking this machine"
-msgstr "comprobando esta máquina"
+msgid "checking this computer"
+msgstr "comprobando este equipo"
 
 msgid "checking"
 msgstr "comprobando"
@@ -12167,8 +12085,8 @@ msgstr "arriba"
 msgid "at the bottom"
 msgstr "abajo"
 
-msgid "start at your next login"
-msgstr "empiezan en tu próximo inicio de sesión"
+msgid "notifications start at your next login"
+msgstr "las notificaciones empiezan en tu próximo inicio de sesión"
 
 msgid "synced"
 msgstr "sincronizado"
@@ -12327,9 +12245,6 @@ msgstr "idioma"
 
 msgid "on screen"
 msgstr "en pantalla"
-
-msgid "disks"
-msgstr "discos"
 
 msgid "Control"
 msgstr "Ctrl"
@@ -13131,7 +13046,7 @@ msgid "your account"
 msgstr "tu cuenta"
 
 msgid "add a user"
-msgstr "añadir un usuario"
+msgstr "añadir usuario"
 
 msgid "no accounts helper -- finish setup"
 msgstr "sin asistente de cuentas -- termina la configuración"
@@ -13143,13 +13058,13 @@ msgid "no members"
 msgstr "sin miembros"
 
 msgid "add a member"
-msgstr "añadir un miembro"
+msgstr "añadir miembro"
 
 msgid "remove group"
 msgstr "quitar grupo"
 
 msgid "add a group"
-msgstr "añadir un grupo"
+msgstr "añadir grupo"
 
 msgid "account type"
 msgstr "tipo de cuenta"
@@ -13165,3 +13080,162 @@ msgstr "llavero"
 
 msgid "add a password"
 msgstr "añadir contraseña"
+
+msgid "copied, the clipboard clears in %d second"
+msgid_plural "copied, the clipboard clears in %d seconds"
+msgstr[0] "copiado, el portapapeles se borra en %d segundo"
+msgstr[1] "copiado, el portapapeles se borra en %d segundos"
+
+msgid "this account only: passwords and accounts stay yours"
+msgstr "solo esta cuenta: las contraseñas y las cuentas siguen siendo tuyas"
+
+msgid "opens passwd in a terminal"
+msgstr "abre passwd en una terminal"
+
+msgid "opens with your login password"
+msgstr "se abre con tu contraseña de inicio de sesión"
+
+msgid "left blank, a strong one is made"
+msgstr "si se deja en blanco, se crea una segura"
+
+msgid "Enter copies it for 30 seconds"
+msgstr "Enter la copia durante 30 segundos"
+
+msgid "%d problem"
+msgid_plural "%d problems"
+msgstr[0] "%d problema"
+msgstr[1] "%d problemas"
+
+msgid "%d passed"
+msgid_plural "%d passed"
+msgstr[0] "%d superada"
+msgstr[1] "%d superadas"
+
+msgid "%d not applicable"
+msgid_plural "%d not applicable"
+msgstr[0] "%d no aplicable"
+msgstr[1] "%d no aplicables"
+
+msgid "%d project"
+msgid_plural "%d projects"
+msgstr[0] "%d proyecto"
+msgstr[1] "%d proyectos"
+
+msgid "closes %d window: %s"
+msgid_plural "closes %d windows: %s"
+msgstr[0] "cierra %d ventana: %s"
+msgstr[1] "cierra %d ventanas: %s"
+
+msgid "%d drive"
+msgid_plural "%d drives"
+msgstr[0] "%d unidad"
+msgstr[1] "%d unidades"
+
+msgid "%d network drive"
+msgid_plural "%d network drives"
+msgstr[0] "%d unidad de red"
+msgstr[1] "%d unidades de red"
+
+msgid "internal disks"
+msgstr "discos internos"
+
+msgid "connected, connects at login"
+msgstr "conectada, se conecta al iniciar sesión"
+
+msgid "not connected, connects at login"
+msgstr "sin conexión, se conecta al iniciar sesión"
+
+msgid "stop connecting at login"
+msgstr "dejar de conectar al iniciar sesión"
+
+msgid "%d printer found"
+msgid_plural "%d printers found"
+msgstr[0] "%d impresora encontrada"
+msgstr[1] "%d impresoras encontradas"
+
+msgid "%d printer"
+msgid_plural "%d printers"
+msgstr[0] "%d impresora"
+msgstr[1] "%d impresoras"
+
+msgid "%d scanner"
+msgid_plural "%d scanners"
+msgstr[0] "%d escáner"
+msgstr[1] "%d escáneres"
+
+msgid "%d on the screen"
+msgstr "%d en pantalla"
+
+msgid "usb"
+msgstr "usb"
+
+msgid "cleared"
+msgstr "quitada"
+
+msgid "python3 or dbus-send is not installed -- run spark-shell on desktop"
+msgstr "python3 o dbus-send no está instalado -- ejecuta spark-shell on desktop"
+
+msgid "python3 or dbus-send is not installed -- finish setup"
+msgstr "python3 o dbus-send no está instalado -- termina la configuración"
+
+msgid "printer.local, an ip address or a uri"
+msgstr "printer.local, una dirección ip o un uri"
+
+msgid "%d user"
+msgid_plural "%d users"
+msgstr[0] "%d usuario"
+msgstr[1] "%d usuarios"
+
+msgid "maximum capacity"
+msgstr "capacidad máxima"
+
+msgid "suspending"
+msgstr "suspendiendo"
+
+msgid "log out needs the desktop"
+msgstr "cerrar sesión necesita el escritorio"
+
+msgid "could not shut down: %s"
+msgstr "no se pudo apagar: %s"
+
+msgid "restarting"
+msgstr "reiniciando"
+
+msgid "shutting down"
+msgstr "apagando"
+
+msgid "power button: %s"
+msgstr "botón de encendido: %s"
+
+msgid "lid closed: %s"
+msgstr "tapa cerrada: %s"
+
+msgid "hibernate"
+msgstr "hibernar"
+
+msgid "nothing"
+msgstr "nada"
+
+msgid "the desktop locks before a suspend"
+msgstr "el escritorio se bloquea antes de suspender"
+
+msgid "connected at %s"
+msgstr "conectada en %s"
+
+msgid "connects at login"
+msgstr "se conecta al iniciar sesión"
+
+msgid "%s plugged in"
+msgstr "%s conectada"
+
+msgid "%s, not mounted"
+msgstr "%s, sin montar"
+
+msgid "open storage"
+msgstr "abrir almacenamiento"
+
+msgid "%s did not answer in %s seconds; open the page again to try once more"
+msgstr "%s no respondió en %s segundos; abre la página otra vez para intentarlo de nuevo"
+
+msgid "disks"
+msgstr "discos"

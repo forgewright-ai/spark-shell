@@ -42,7 +42,7 @@ system_check_start() {   # 0 when the kept check is fresh; 1 when one runs now, 
 system_check_waiting() {   # -> the check's page while it runs: one muted line, as wi-fi's looking for networks
     jq -cn --slurpfile T "$(lang_json)" 'def tr: ($T[0][.] // .);
         {title: "check", state: ("checking" | tr), short: [],
-         rows: [{id: "system:row:checking", sign: "blank", text: ("checking this machine" | tr), tool: null, more: [], columns: [], children: null, group: null, muted: true}]}'
+         rows: [{id: "system:row:checking", sign: "blank", text: ("checking this computer" | tr), tool: null, more: [], columns: [], children: null, group: null, muted: true}]}'
 }
 system_check_rows() {   # -> STATUS<tab>NAME<tab>LABEL<tab>DETAIL<tab>FIX, a row each of the kept check
     sed 1d "$SYSTEM_CHECK" 2>/dev/null | awk '
@@ -60,7 +60,7 @@ system_fix_command() {   # system_fix_command FIX -> the spark-shell command a r
 system_check_state() {   # -> "2 problems", "1 problem", "no problems", "not checked yet"
     [ -s "$SYSTEM_CHECK" ] || { tl 'not checked yet'; echo; return; }
     _tcn=$(sed 1d "$SYSTEM_CHECK" | grep -cE '^(warn|FAIL) ' || :)
-    case $_tcn in 0) tl 'no problems' ;; 1) tl '1 problem' ;; *) tl '%s problems' "$_tcn" ;; esac; echo
+    case $_tcn in 0) tl 'no problems' ;; *) tln "$_tcn" '%d problem' '%d problems' ;; esac; echo
 }
 system_menu() {   # -> NAME<tab>STATE, by what needs you first (v0.169): its health, then what it runs; disk usage is storage's system disk's
     printf 'check\t%s\n' "$(system_check_state)"
@@ -163,7 +163,7 @@ system_glance() {   # system_glance check|updates|space|running|software|about -
     esac
 }
 system_glance_check() {   # -> the last check's blocks: when, its problems each with what it says, its fix, what passed
-    [ -s "$SYSTEM_CHECK" ] || { printf 'text\t%s\n' "$(tl 'Enter runs every test of the setup: the shell, the config files, the desktop, the login, and says what to fix.')"; return 0; }
+    [ -s "$SYSTEM_CHECK" ] || { printf 'text\t%s\n' "$(tl 'Enter tests the shell, the config files, the desktop and the login')"; return 0; }
     system_check_rows > "$TMP/glance.check"
     _tga=$(sed -n 1p "$SYSTEM_CHECK"); _tgw=''
     case $_tga in ''|*[!0-9]*) ;; *) _tgw=$(date -d "@$_tga" '+%H:%M' 2>/dev/null || date -r "$_tga" '+%H:%M' 2>/dev/null || :) ;; esac
@@ -252,7 +252,7 @@ system_check_page() {   # -> the check's page: problems, fixes, passed, check ag
     _tcp=$(awk -F '\t' '$1 == "ok" && $4 !~ /^na( |$)/' "$TMP/check.rows" | grep -c . || :)
     _tcna=$(awk -F '\t' '$1 == "ok" && $4 ~ /^na( |$)/' "$TMP/check.rows" | grep -c . || :)
     jq -Rn --arg sep "$PANEL_SEP" --arg passed "$_tcp" --arg na "$_tcna" --arg when "$_tcw" --arg state "$(system_check_state)" --slurpfile T "$(lang_json)" \
-        --arg passedw "$(tln "$_tcp" '%s passed' '%s passed')" --arg naw "$(tl '%s not applicable' "$_tcna")" '
+        --arg passedw "$(tln "$_tcp" '%d passed' '%d passed')" --arg naw "$(tln "$_tcna" '%d not applicable' '%d not applicable')" '
         def tr: ($T[0][.] // .);
         def row($id; $text): {id: $id, sign: "blank", text: $text, tool: null, more: [], columns: [], children: null, group: null};
         def gap($n): row("system:gap:" + $n; "") | .muted = true;
@@ -322,7 +322,7 @@ system_project_facts() {   # -> GROUP<tab>LABEL<tab>VALUE: spark-shell's own, th
 system_details_page() {   # -> about's page, one page that scrolls: spark-shell (version, released, install folder, project, license, credits), the machine's facts in three groups, then copy details
     _tdn=$(grep -c '^- ' "$REPO/CREDITS.md" 2>/dev/null || echo 0)
     { system_project_facts; system_details_facts | awk -F '\t' '!($2 == "battery" || $2 == "screens" || $2 == "spark-shell" || $2 == "spark-dialog")'; } \
-        | scrub_text | system_rows_of | jq -c --arg credits "$(tln "$_tdn" '%s project' '%s projects')" '
+        | scrub_text | system_rows_of | jq -c --arg credits "$(tln "$_tdn" '%d project' '%d projects')" '
         def b64: @base64 | gsub("="; "") | gsub("[+]"; "-") | gsub("/"; "_");
         def row($id; $text): {id: $id, sign: "blank", text: $text, tool: null, more: [], columns: [], children: null, group: "spark-shell"};
         (map(select(.group == "spark-shell"))) as $own | (map(select(.group != "spark-shell"))) as $machine

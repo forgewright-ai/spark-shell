@@ -1078,6 +1078,9 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
             };
             pen.put(4, y, &words, pal.fg, false, lit);
         }
+        Item::QuestionOther => {
+            pen.put(4, y, &app.question_other(), pal.fg, false, lit);
+        }
         Item::Conn(k) => {
             if *k == 0 {
                 pen.put(4, y, app.glyphs.dot, pal.accent, false, false);

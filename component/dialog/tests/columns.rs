@@ -365,7 +365,7 @@ fn the_next_level_keeps_one_value_stop_as_its_page_does() {
 #[test]
 fn every_page_in_landscape_has_its_panes_and_its_own_title() {
     let (w, h) = (1920.0, 1080.0);
-    for (label, name) in [("about", "about"), ("undo", "undo"), ("bat", "battery"), ("firewall", "firewall")] {
+    for (label, name) in [("about", "about"), ("undo", "undo"), ("firewall", "firewall")] {
         let (_, rows) = page_fixtures().into_iter().find(|(l, _)| l == label).unwrap();
         let mut a = page_app(label, &rows, w, h);
         let s = at(&mut a, w, h);
@@ -382,15 +382,6 @@ fn every_page_in_landscape_has_its_panes_and_its_own_title() {
             words(&s).into_iter().filter(|t| t.1 > 696.0 && t.2 < 400.0).collect::<Vec<_>>()
         );
     }
-    // the battery with its parent at hand: power's list at the left, battery lit in it
-    let mut a = bar_page();
-    a.view = View::Section(a.providers.iter().position(|p| p.label == "bat").unwrap());
-    a.came_from = vec![View::Home, View::Dest(SETTINGS_DEST)];
-    let s = at(&mut a, w, h);
-    assert!(
-        words(&s).iter().any(|t| t.0 == "battery" && t.1 < 696.0 && t.2 > 90.0),
-        "battery in power's list"
-    );
 }
 
 /// Rule B 10 turned (cyan, 2026-12-24): the page, then one shaded pane under a rule in the accent, whatever row is
@@ -399,7 +390,7 @@ fn every_page_in_landscape_has_its_panes_and_its_own_title() {
 fn turned_every_page_has_one_shaded_pane_under_the_accent_rule() {
     let (w, h) = (1200.0, 1920.0);
     let accent = [0x88, 0xc0, 0xd0];
-    for label in ["system", "about", "keyboard", "firewall", "bat", "theme", "bar"] {
+    for label in ["system", "about", "keyboard", "firewall", "theme", "bar"] {
         let (_, rows) = page_fixtures().into_iter().find(|(l, _)| l == label).unwrap();
         let mut a = page_app(label, &rows, w, h);
         let s = at(&mut a, w, h);

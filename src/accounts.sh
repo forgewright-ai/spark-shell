@@ -41,7 +41,7 @@ ACCOUNTS_MARK='spark-shell accounts'   # the helper's stdin begins with it: what
 accounts_ready() { [ -x "$ROOT/$ACCOUNTS_HELPER" ]; }   # the sudo rule beside it is root's alone to read: sudo itself says when it is missing
 accounts_root() {   # accounts_root PASSWORD VERB ARG... -- the helper as root; the password, where sudo asks one, then what the verb reads, on stdin. Its last line out, and its status
     _arp=$1; shift
-    accounts_ready || { echo "$(tl 'the accounts helper is not set up: spark-shell on desktop')"; return 1; }
+    accounts_ready || { echo "$(tl 'no accounts helper -- run spark-shell on desktop')"; return 1; }
     if accounts_sudo_asks; then
         [ -n "$_arp" ] || { echo "$(tl 'your password is needed for this change')"; return 1; }
         _ars=0; { printf '%s\n%s\n' "$_arp" "$ACCOUNTS_MARK"; cat; } | sudo -S -k -p '' "/$ACCOUNTS_HELPER" "$@" > "$TMP/accounts.out" 2>&1 || _ars=$?   # under set -e: the status kept, never an exit
@@ -56,8 +56,8 @@ accounts_root() {   # accounts_root PASSWORD VERB ARG... -- the helper as root; 
 accounts_ai() { _aa=${AI_ACCESS:-act}; case $_aa in off|read|act) printf '%s\n' "$_aa" ;; *) echo act ;; esac; }   # -> this account's AI setting: off, read or act
 accounts_ai_words() { case $1 in off) echo "off" ;; read) echo "$(tl 'read only')" ;; *) echo "$(tl 'acts after you approve')" ;; esac; }
 accounts_ai_set() {   # accounts_ai_set off|read|act -- this account's own, in its config: a model never changes it
-    case $1 in off|read|act) ;; *) echo "$(tl 'the AI setting is off, read or act')"; return 1 ;; esac
-    config_set AI_ACCESS "$1" >/dev/null && echo "$(tl 'the AI here: %s' "$(accounts_ai_words "$1")")"
+    case $1 in off|read|act) ;; *) echo "$(tl 'ai access: off, read or act')"; return 1 ;; esac
+    config_set AI_ACCESS "$1" >/dev/null && echo "$(tl 'ai access: %s' "$(accounts_ai_words "$1")")"
 }
 panel_rows_accounts() {   # the terminal's panel: the people's accounts, each with its role
     accounts_people | cut -f1,3 | while IFS="$TAB" read -r _an _ar; do
@@ -70,7 +70,7 @@ provide_accounts_rows() {   # -> the accounts section's rows resource: the AI se
     _ap=''; ! provide_person_ok || _ap=1
     _aask='[]'; [ -z "$_ap" ] || ! accounts_sudo_asks || _aask='["password"]'
     _aok=''; ! accounts_ready || _aok=1
-    jq -Rn --slurpfile T "$(lang_json)" --arg me "$(id -un)" --arg ai "$(accounts_ai)" --arg person "$_ap" --argjson auth "$_aask" --arg ready "$_aok" --arg sep "$PANEL_SEP" --arg a1 "$(tl '1 account')" --arg an "$(tl '%s accounts')" \
+    jq -Rn --slurpfile T "$(lang_json)" --arg me "$(id -un)" --arg ai "$(accounts_ai)" --arg person "$_ap" --argjson auth "$_aask" --arg ready "$_aok" --arg sep "$PANEL_SEP" --arg count "$(tln "$(grep -c . "$TMP/accounts.people" || :)" '%d user' '%d users')" \
         --rawfile groups "$TMP/accounts.groups" '
         def tr: ($T[0][.] // .);
         def b64: @base64 | gsub("="; "") | gsub("[+]"; "-") | gsub("/"; "_");
@@ -99,7 +99,7 @@ provide_accounts_rows() {   # -> the accounts section's rows resource: the AI se
             + (if $ready == "" then [] else [{id: "accounts:group-new", sign: "blank", text: ("add a group" | tr), group: "groups", columns: [], more: [],
                 tool: {name: "accounts_group_add", arguments: {}, ask: (["name"] + $auth)}}] end)
           end) as $rows
-        | {title: "accounts", state: (($p | length) as $n | if $n == 1 then $a1 else ($an | sub("%s"; ($n | tostring))) end), rows: $rows, short: [$rows[].id], private: true}' < "$TMP/accounts.people"
+        | {title: "accounts", state: $count, rows: $rows, short: [$rows[].id], private: true}' < "$TMP/accounts.people"
 }
 provide_accounts_user_page() {   # provide_accounts_user_page NAME -> a user's page (group four): name, full name, account type a pick,
     # log in a switch, set password, groups, remove; your own holds facts alone (the helper refuses your own role, and you
@@ -122,19 +122,17 @@ provide_accounts_user_page() {   # provide_accounts_user_page NAME -> a user's p
             + (if $facts then [] else
                 [{id: ($id + "login"), text: ("log in" | tr), row_kind: "switch",
                   switch: {on: ($a[3] != "disabled"), turn_on: call("accounts_enable"; {name: $a[0]}; []), turn_off: call("accounts_disable"; {name: $a[0]}; [])}} | row,
-                 {id: ($id + "password"), text: ("set password" | tr), tool: call("accounts_password"; {name: $a[0]}; ["new_password"])} | row] end)
+                 {id: ($id + "password"), text: ("set password" | tr), row_kind: "does", tool: call("accounts_password"; {name: $a[0]}; ["new_password"])} | row] end)
             + [{id: ($id + "groups"), text: ("groups" | tr), columns: [($a[5] // "") | gsub(","; ", ")], row_kind: "fact"} | row]
             + (if $facts then [] else
-                [{id: ($id + "gap"), text: "", muted: true} | row,
-                 {id: ($id + "remove"), text: ("remove" | tr), tool: call("accounts_remove"; {name: $a[0], home: "keep"}; []),
-                  more: [call("accounts_remove"; {name: $a[0], home: "delete"}; []) + {said: ("remove and delete the home folder" | tr)}]} | row] end)),
+                [{id: ($id + "remove"), text: ("remove" | tr), group: "", row_kind: "does", tool: call("accounts_remove"; {name: $a[0], home: "keep"}; [])} | row] end)),   # one remove: its question asks keep or delete, kept first
            private: true}' < "$TMP/accounts.one"
 }
 accounts_own_password() {   # your own password, changed through the system's passwd in a terminal: it asks the one you have first
-    term_here || { echo "$(tl 'no terminal to change it in')"; return 1; }
-    term_window_cmd spark-passwd "" "" "" "" "passwd" > "$TMP/passwd.cmd" 2>/dev/null || { echo "$(tl 'no terminal to change it in')"; return 1; }
+    term_here || { echo "$(tl 'no terminal to run passwd')"; return 1; }
+    term_window_cmd spark-passwd "" "" "" "" "passwd" > "$TMP/passwd.cmd" 2>/dev/null || { echo "$(tl 'no terminal to run passwd')"; return 1; }
     wm_exec "$(cat "$TMP/passwd.cmd")" >/dev/null 2>&1 || { echo "$(tl 'could not open a terminal')"; return 1; }
-    echo "$(tl 'passwd asks your password, then the new one, in its terminal')"
+    echo "$(tl 'passwd asks for your password, then the new one')"
 }
 provide_accounts_call() {   # provide_accounts_call ID TOOL ARGUMENTS -- one change through the helper, or your own setting; the answer carries the rows as they are now
     _acn=$(printf '%s' "$3" | jq -r '.name // ""'); _acr=$(printf '%s' "$3" | jq -r '.role // ""'); _ach=$(printf '%s' "$3" | jq -r '.home // ""')

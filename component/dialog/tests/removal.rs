@@ -300,3 +300,43 @@ fn a_category_of_apps_goes_by_f8_and_every_one_comes_back_in_turn() {
     assert!(!app.undo_held());
     let _ = std::fs::remove_dir_all(&scratch);
 }
+
+/// An account's remove asks what becomes of its home folder (page-changes, accounts 5): keep working lit first, so
+/// Enter alone removes nothing; the verb keeps the home folder, the other answer deletes it.
+#[test]
+fn an_account_s_remove_asks_keep_or_delete_the_home_folder_and_enter_alone_removes_nothing() {
+    let (mut app, rx, calls) = section("accounts", "accounts_remove", true, None);
+    let ask = |app: &mut App| {
+        light(app, 0);
+        app.hint_key(HintKey::Trash);
+        assert!(matches!(app.mode, Mode::Confirm(_)), "{:?}", app.mode);
+        let picks: Vec<Item> = app.picks();
+        assert!(
+            matches!(&picks[..], [Item::Question(true), Item::QuestionOther, Item::Question(false)]),
+            "{picks:?}"
+        );
+        assert!(matches!(picks.get(app.sel), Some(Item::Question(false))), "keep working is lit first");
+        assert_eq!(
+            (app.question_verb(), app.question_other()),
+            ("remove".into(), "remove and delete the home folder".into())
+        );
+    };
+    ask(&mut app);
+    app.enter();
+    assert!(
+        matches!(app.mode, Mode::Normal) && calls.lock().unwrap().is_empty(),
+        "Enter alone removes nothing"
+    );
+    for (pick, home) in [(1, Some("delete")), (0, None)] {
+        ask(&mut app);
+        app.sel = pick;
+        let before = calls.lock().unwrap().len();
+        app.enter();
+        assert!(pump(&mut app, &rx, |a| calls.lock().unwrap().len() > before && a.running.is_none()));
+        let (name, args) = calls.lock().unwrap().last().cloned().unwrap();
+        assert_eq!(
+            (name.as_str(), args["name"].as_str(), args["home"].as_str()),
+            ("accounts_remove", Some("one"), home)
+        );
+    }
+}

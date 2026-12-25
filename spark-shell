@@ -11,7 +11,7 @@
 #   spark-shell on --yes              do not ask first: the screen's parts
 #   spark-shell on terminal           the terminal, no new part (asks first)
 #   spark-shell status                show what is set up
-#   spark-shell check                 test the setup (exit 0 when all is ok)
+#   spark-shell check                 test the setup, exit 0 when all is ok
 #   spark-shell firewall [status]     inspect the native managed firewall
 #   spark-shell firewall --help       exact authorized firewall operations
 #   spark-shell update                move to the newest signed release, then on
@@ -134,12 +134,13 @@
 #   spark-shell desktop pad header [on|off]
 #                                     a header that says how many wait
 #   spark-shell desktop voice [status|toggle|off]  the ear types what you say
-#   spark-shell desktop notifications [do-not-disturb on|off|dismiss|restore|open]
-#                                     do not disturb, the last few, and the
-#                                     keys on the ones on the screen
+#   spark-shell desktop notifications [do-not-disturb on|off|dismiss|open]
+#   spark-shell desktop notifications restore ID
+#                                     do not disturb, history, the keys on
+#                                     the notifications
 #   spark-shell desktop media [play|pause|toggle|next|previous|stop]
 #                                     what plays, or a step for it
-#   spark-shell desktop storage [mount|unmount|open|eject NAME]
+#   spark-shell desktop storage [mount|unmount|open|eject|unlock|lock NAME]
 #                                     the drives plugged in, the free space
 #   spark-shell desktop storage connect|disconnect|forget URL
 #                                     a network drive: smb://server/share,
@@ -191,7 +192,7 @@
 #   spark-shell want --json "WORDS"   the steps spark picks, as JSON; none run
 #   spark-shell want --attach FILE "WORDS"
 #                                     ask about a text file (txt md)
-#   spark-shell panel [SECTION]       the dialog's list as text, for scripts
+#   spark-shell panel [SECTION]       home's list as text, for scripts
 #   spark-shell panel output volume N|mute|unmute|use NAME
 #                                     output volume, mute, device
 #                                     (microphone the same)

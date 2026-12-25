@@ -558,8 +558,11 @@ p.write_text(json.dumps(data))
             done = provider.call("storage_unlock", name=target, password=CANARY)
             self.assertFalse(done["isError"], done)
             self.assertEqual(done["structuredContent"]["undo"]["name"], "storage_lock")
-            locker = next(r for r in self.rows(provider) if (r.get("tool") or {}).get("name") == "storage_lock")
-            self.assertFalse(provider.call("storage_lock", **locker["tool"]["arguments"])["isError"])
+            # group four: lock is among the volume's actions, never a row of its own
+            rows = self.rows(provider)
+            self.assertFalse([r for r in rows if (r.get("tool") or {}).get("name") == "storage_lock"], rows)
+            locker = next(m for r in rows for m in r.get("more") or [] if m["name"] == "storage_lock")
+            self.assertFalse(provider.call("storage_lock", **locker["arguments"])["isError"])
             self.assertTrue(any((r.get("tool") or {}).get("name") == "storage_unlock" for r in self.rows(provider)))
         for path in self.home.rglob("*"):
             if path.is_file():

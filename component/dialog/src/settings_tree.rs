@@ -14,7 +14,7 @@ const HELD: [(&str, &[&str]); 5] = [
 ];
 
 /// A section's own name, the heading it stands under on the page that holds it; the page's name is app::SETTINGS'.
-const HEADINGS: [(&str, &str); 14] = [
+const HEADINGS: [(&str, &str); 13] = [
     ("output", "output"),
     ("microphone", "microphone"),
     ("media", "media"),
@@ -28,7 +28,6 @@ const HEADINGS: [(&str, &str); 14] = [
     ("scanners", "scanners"),
     ("passwords", "passwords"),
     ("accounts", "accounts"),
-    ("bat", "battery"),
 ];
 
 /// Rows a page shows that are another section's: home's model and talk rows stand on spark's page (line 142).
@@ -43,9 +42,9 @@ pub fn below(section: &str) -> bool {
     BELOW.contains(&section)
 }
 
-/// The pages under a settings page, not on the settings list: battery under power (lines 085, 146), the firewall
-/// under network (line 138).
-pub const UNDER: [(&str, &str); 2] = [("bat", "power"), ("firewall", "lan")];
+/// The pages under a settings page, not on the settings list: the firewall under network (line 138). The battery is a
+/// group on power, no page (group four).
+pub const UNDER: [(&str, &str); 1] = [("firewall", "lan")];
 
 /// The sections a settings page shows, by its label: the page's own alone, but for a merged page.
 pub fn held(label: &str) -> Option<&'static [&'static str]> {
@@ -220,7 +219,6 @@ mod tests {
             "scanners",
             "notifications",
             "power",
-            "bat",
             "passwords",
             "accounts",
             "language",

@@ -36,7 +36,7 @@ temperature|vitals|level|-|bar_here_temp|bar_fact_temp|bar_click_vital|temperatu
 disk|vitals|level|-|bar_here_disk|bar_fact_disk|bar_click_vital|disk|how full the disk with your home folder is|-
 keyboard|time|-|toggle|bar_here_kb|bar_fact_kb|bar_click_kb|keyboard|the keyboard layout in use|keyboard
 osk|time|-|toggle|bar_here_osk|bar_fact_osk|bar_click_osk|on-screen keyboard|the on-screen keyboard, where a touchscreen is: a tap shows or hides it|-
-battery|time|-|-|bar_here_bat|bar_fact_bat|bar_click_open|battery|the battery|bat
+battery|time|-|-|bar_here_bat|bar_fact_bat|bar_click_open|battery|the battery|power
 timer|time|-|-|bar_here_always|bar_fact_timer|bar_click_timer|timer|the time left of the timer to end next|clock
 time|time|-|-|bar_here_always|bar_fact_clock|bar_click_open|time|the time|clock
 notifications|time|-|-|bar_here_notifications|bar_fact_notifications|bar_click_notifications|notifications|the notifications not seen; a moon in do not disturb|notifications'

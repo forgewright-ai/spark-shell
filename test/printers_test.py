@@ -76,7 +76,7 @@ class FakeCups:
                             "\tAlerts: " + (" ".join(q["alerts"]) or "none"), "\tLocation: " + q["location"]]
                 return (0, "\n".join(out) + "\n", "") if queues else (1, "", "lpstat: No destinations added.")
             if args == ["-d"]:
-                return 0, "system default destination: " + s["default"] + "\n", ""
+                return 0, ("system default destination: " + s["default"] if s["default"] else "no system default destination") + "\n", ""
             if args == ["-W", "not-completed", "-u"]:
                 return 0, "".join(job + " person 1024 today\n" for job in s["jobs"]), ""
             if args == ["-v"]:
@@ -288,7 +288,7 @@ class Printers(unittest.TestCase):
         self.assertEqual(got, {"receipt": "test page sent to Desk as job Desk-7"})
         self.assertIn("Desk-7", self.s["jobs"])
         self.s["queues"]["Desk"]["enabled"] = False
-        self.assertIn("waits while the printer is paused", printers.act("test", "Desk")["receipt"])
+        self.assertEqual(printers.act("test", "Desk")["receipt"], "test page sent to paused Desk as job Desk-8, it waits")
         with patch.object(printers, "TEST_PAGES", ("/nonexistent/a", "/nonexistent/b")), self.assertRaisesRegex(printers.Refused, "no test page"):
             printers.act("test", "Desk")
 
@@ -405,6 +405,17 @@ class Provider(unittest.TestCase):
         """
         result = subprocess.run(["/bin/sh", "-ec", script, "sh", str(bins)], cwd=REPO, capture_output=True, text=True, check=True)
         self.assertEqual([s for s in result.stdout.splitlines() if s in ("printers", "scanners")], ["printers", "scanners"])
+
+    def test_with_no_default_printer_the_pick_shows_no_value(self):
+        """No default set: the pick points at none (at null), never the first printer, and each printer is a choice."""
+        from display_test import Provider as Host
+        s = json.loads(self.state.read_text())
+        s["default"] = ""
+        self.state.write_text(json.dumps(s))
+        with Host(self, section="printers") as p:
+            pick = p.rows("spark-shell://printers/rows")["rows"][0]
+            self.assertEqual((pick["id"], pick["step"]["at"]), ("printers:default", None))
+            self.assertEqual([v["tool"]["arguments"]["name"] for v in pick["step"]["values"]], ["Desk", "Office"])
 
     def test_stopped_scheduler_explains_setup_instead_of_offering_a_queue(self):
         from display_test import Provider as Host

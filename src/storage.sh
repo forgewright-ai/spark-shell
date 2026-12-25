@@ -61,16 +61,29 @@ storage_page_rows() {   # home's page of storage (group four): the system disk f
     _ssp=$(storage_space_gb); [ -z "$_ssp" ] || printf -- '-\t%s\tshow\t|%s|||system-disk\n' "$(tl 'system disk')" "$_ssp"
     storage_disks > "$TMP/storage.k" || :
     _sroot=$(awk -F '\037' '$1 == "part" && $6 == "/" { print $3; exit }' "$TMP/storage.k")
-    awk -F '\037' -v r="$_sroot" '$1 == "disk" { d = $3; n[d] = $2; s[d] = $4; o[++k] = d } $1 == "part" && r != "" && index(r, d) == 1 { sys[d] = 1 }
-        END { for (i = 1; i <= k; i++) if (!sys[o[i]]) print n[o[i]] "\t" o[i] "\t" s[o[i]] }' "$TMP/storage.k" |
-        while IFS="$TAB" read -r _kn _kd _ks; do
-            printf -- '-\t%s\tshow\t|%s|||disk-%s\n' "$_kn" "$(files_size "$_ks" | tr 'GMKTB' 'gmktb')" "$(printf '%s' "${_kd#/dev/}" | tr -c 'A-Za-z0-9_-' '-')"
+    # another disk inside is one row by its label or model; one of more partitions with a file system has them apart,
+    # under its name (page-changes, storage 1): DISK<tab>DEV<tab>SIZE<tab>PART<tab>PDEV<tab>PSIZE<tab>MOUNT a line
+    awk -F '\037' -v r="$_sroot" '$1 == "disk" { d = $3; n[d] = $2; s[d] = $4; o[++k] = d; next }
+        $1 == "part" && index($3, d) == 1 { if (r != "" && $3 == r) sys[d] = 1; if ($5 != "" && $5 != "swap") { c[d]++; p[d, c[d]] = $2 "\t" $3 "\t" $4 "\t" $6 } }
+        END { for (i = 1; i <= k; i++) { x = o[i]; if (sys[x]) continue
+            if (c[x] > 1) for (j = 1; j <= c[x]; j++) print n[x] "\t" x "\t" s[x] "\t" p[x, j]; else print n[x] "\t" x "\t" s[x] } }' "$TMP/storage.k" |
+        while IFS="$TAB" read -r _kn _kd _ks _kpn _kpd _kps _kpm; do
+            if [ -z "$_kpd" ]; then printf -- '-\t%s\tshow\t|%s|||disk-%s\n' "$_kn" "$(files_size "$_ks" | tr 'GMKTB' 'gmktb')" "$(printf '%s' "${_kd#/dev/}" | tr -c 'A-Za-z0-9_-' '-')"
+            else
+                if [ -n "$_kpm" ]; then _kpv=$(tl '%s free' "$(storage_gb "$(read_once "free.${_kpd##*/}" storage_free "$_kpm")")"); else _kpv=$(files_size "$_kps" | tr 'GMKTB' 'gmktb'); fi
+                printf -- '-\t%s\tshow\t%s|%s|||disk-%s\n' "${_kpn:-${_kpd#/dev/}}" "$_kn" "$_kpv" "$(printf '%s' "${_kpd#/dev/}" | tr -c 'A-Za-z0-9_-' '-')"
+            fi
         done
-    storage_list > "$TMP/storage.l" || { printf -- '-\t%s\tshow\n' "$(tl 'storage discovery could not be confirmed')"; return 0; }
+    # an encrypted volume that is unlocked is locked from the volume it opened: "lock" is among that volume's actions,
+    # never a row (page-changes, storage); its row here says which volume, and rows.sh folds it in
+    storage_native 2>/dev/null | jq -r '.[] | select((.parent // "") != "") | .id + "\t" + .parent' > "$TMP/storage.p" 2>/dev/null || : > "$TMP/storage.p"
+    storage_list > "$TMP/storage.l" || { printf -- '-\t%s\tshow\n' "$(tl 'the drives could not be read')"; return 0; }
     awk -F '\037' '$1 == "drive" { print $2 "\t" $8 }' "$TMP/storage.l" > "$TMP/storage.d"
     while IFS="$TAB" read -r _sdn _sdi; do
         awk -F '\037' -v d="$_sdi" '$1 == "fs" && $9 == d' "$TMP/storage.l" | while IFS="$US" read -r _sk _sn _sd _ss _sm _sdr _sf _sid _sparent _slk; do
-            if [ "$_sf" = crypto_LUKS ] && [ "$_slk" = unlocked ]; then printf -- '-\t%s\tlock %s\t%s||\n' "$(tl 'lock %s' "$_sn")" "$_sid" "$_sdr"
+            if [ "$_sf" = crypto_LUKS ] && [ "$_slk" = unlocked ]; then
+                _sch=$(awk -F '\t' -v c="$_sid" '$2 == c { print $1; exit }' "$TMP/storage.p")
+                printf -- '-\t%s\tlock %s\t%s||\n' "${_sch:-$_sid}" "$_sid" "$_sdr"   # the text: the volume it opened, else itself
             elif [ "$_sf" = crypto_LUKS ]; then printf '%s\t%s\tunlock %s\t%s|%s|\n' "$PANEL_RING" "$(tl 'unlock %s' "$_sn")" "$_sid" "$_sdr" "$(tl 'encrypted, %s' "$(files_size "$_ss" | tr 'GMKTB' 'gmktb')")"
             elif [ -n "$_sm" ]; then printf '%s\t%s\topen %s\t%s|%s|\n' "$PANEL_DOT" "$_sn" "$_sid" "$_sdr" "$(tl '%s free' "$(storage_gb "$(read_once "free.${_sd##*/}" storage_free "$_sm")")")"
             else printf -- '-\t%s\tmount %s\t%s|%s|\n' "$_sn" "$_sid" "$_sdr" "$(files_size "$_ss" | tr 'GMKTB' 'gmktb')"; fi
@@ -100,7 +113,7 @@ provide_netdrive_page() {   # provide_netdrive_page ADDRESS -> a network drive's
 storage_find() { TARGET=$2 awk -F '\037' -v k="$1" '$1 == k && $8 == ENVIRON["TARGET"] { print }' "$TMP/storage.l"; }   # only an exact native selection, never a label
 storage_act() {   # storage_act mount|unmount|open|eject|unlock|lock ID -> verified native result (unlock reads PANEL_PASS); connect|disconnect|forget|login|restore ADDRESS and open ADDRESS: a network drive
     case $1:$2 in connect:*|disconnect:*|forget:*|login:*|restore:*|open:smb://*|open:nfs://*) netdrive_act "$@"; return ;; esac
-    udisks_here || { echo "$(tl 'udisksctl is not installed (spark-shell on desktop)')"; return 1; }
+    udisks_here || { echo "$(tl 'udisks is not installed -- run spark-shell on desktop')"; return 1; }
     _sr=0
     if [ "$1" = unlock ]; then printf '%s\n' "${PANEL_PASS:-}" | python3 -I "$REPO/lib/storage.py" unlock "$2" > "$TMP/storage.result" || _sr=$?   # the passphrase on stdin: never an argument, never a file
     else python3 -I "$REPO/lib/storage.py" "$1" "$2" > "$TMP/storage.result" || _sr=$?; fi
@@ -136,7 +149,7 @@ storage_notice() {   # a new drive, said once
         storage_drives > "$TMP/drives.now"
         if [ -n "${_storage_seen:-}" ] && [ -f "$STORAGE_SEEN" ]; then
             grep -vxF -f "$STORAGE_SEEN" "$TMP/drives.now" | while IFS="$TAB" read -r _d _s _n; do
-                notify_send device.added "$_n plugged in" "$(files_size "$_s"), not mounted" storage 'open Storage'
+                notify_send device.added "$(tl '%s plugged in' "$_n")" "$(tl '%s, not mounted' "$(files_size "$_s")")" storage "$(tl 'open storage')"
             done
         fi
         mkdir_private "$STATE_DIR" && cp "$TMP/drives.now" "$STORAGE_SEEN"

@@ -31,7 +31,11 @@ ROW_SENTENCES='{
   "touchpad:row:natural-scroll": "the page follows your fingers, as on a phone",
   "touchpad:row:right-click": "standard: the touchpad\u0027s default",
   "clock:row:language": "dates and numbers follow it, as do apps opened later",
-  "scanners:find": "look again for scanners on this computer and the network.",
+  "scanners:find": "on this computer and the network",
+  "accounts:ai": "this account only: passwords and accounts stay yours",
+  "accounts:password": "opens passwd in a terminal",
+  "passwords:keyring": "opens with your login password",
+  "passwords:new": "left blank, a strong one is made",
   "theme:save": "keep this look as a theme of yours, by a name.",
   "theme:row:wallpaper-motion": "the wallpaper moves where the theme has a moving one.",
   "theme:row:transparency": "how much of the wallpaper shows through windows.",
@@ -40,6 +44,7 @@ ROW_SENTENCES='{
 }'
 # By the start of the row's id, for rows that carry a device or a network in it.
 ROW_SENTENCE_STARTS='[
+  ["passwords:entry:", "Enter copies it for 30 seconds"],
   ["bt:switch:power:", "bluetooth on this computer; off, no device connects."],
   ["bt:disconnect ", "disconnect this device. it stays paired."],
   ["bt:pair ", "pair this device, then it connects."],

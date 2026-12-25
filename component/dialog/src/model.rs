@@ -435,7 +435,12 @@ fn step(v: Option<&Value>, names: bool) -> Option<Step> {
             })
         })
         .collect::<Option<_>>()?;
-    let at = usize::try_from(v.get("at")?.as_u64()?).ok()?;
+    // a pick with none of its values in use (a default printer where none is set) says null: its value is empty and
+    // no value is marked, every one a choice (group four)
+    let at = match v.get("at")? {
+        Value::Null if pick => values.len(),
+        a => usize::try_from(a.as_u64()?).ok()?,
+    };
     // a value with no name left (none, or nothing printable) is named as one, so it is listed and can be chosen
     for x in values.iter_mut().filter(|x| x.shown.is_empty()) {
         x.shown = spark_theme::lang::tr("device with no name");
@@ -452,7 +457,7 @@ fn step(v: Option<&Value>, names: bool) -> Option<Step> {
     };
     let ok = !values.is_empty()
         && values.len() <= if pick { PICK_MOST } else { 64 }
-        && at < values.len()
+        && (at < values.len() || (pick && at == values.len()))
         && values.iter().all(|v| {
             !v.shown.is_empty() && letters(&v.shown) <= SHOWN_MOST && !v.sent.is_empty() && v.sent.len() <= 32 && !v.sent.chars().any(char::is_control)
         })
@@ -1185,6 +1190,22 @@ mod tests {
         let text = text.replace(r#""at":0"#, r#""at":2"#);
         let st = rows(&text).unwrap().rows[0].step.clone().expect("the pick stays");
         assert_eq!((st.at, st.values[st.at].shown.as_str()), (2, "device with no name"));
+    }
+
+    /// A pick with none of its values in use says null (a default printer where none is set): its value is empty,
+    /// none is marked and each is a choice; a step of another kind with no value in use is no step.
+    #[test]
+    fn a_pick_with_none_in_use_shows_no_value() {
+        let one = |id: &str| format!(r#"{{"shown":"{id}","sent":"{id}","tool":{{"name":"printers_default","arguments":{{"name":"{id}"}}}}}}"#);
+        let text = format!(
+            r#"{{"rows":[{{"id":"printers:default","text":"default printer","step":{{"values":[{},{}],"at":null,"key":"","kind":"pick"}}}}]}}"#,
+            one("Desk"),
+            one("Office")
+        );
+        let st = rows(&text).unwrap().rows[0].step.clone().expect("the pick stays");
+        assert_eq!((st.at, st.value()), (2, ""));
+        assert!(st.call_at(0).is_some() && st.call_at(1).is_some());
+        assert!(rows(&text.replace(r#","kind":"pick""#, "")).unwrap().rows[0].step.is_none());
     }
 
     /// #a4-size-step: a step is what its kind says, whatever words it shows: a size in Spanish is a size, a list

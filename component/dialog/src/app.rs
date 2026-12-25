@@ -1173,6 +1173,8 @@ pub enum Item {
     /// A question's two rows (the dialog design notes, v0.127): the verb, which acts, and keep working, which lets the
     /// step go. The page stands in for the typed yes wherever a step is risky.
     Question(bool),
+    /// A question's other answer, between the verb and keep working: an account's remove with its home folder deleted.
+    QuestionOther,
     /// A row of help (the dialog design notes, v0.127): what you do, the key that does it, drawn as a chip, and the page
     /// its subject belongs to, which Enter opens; none for a reference row, drawn muted (#a4-help-rework).
     Key(String, String, Option<crate::help::Go>),
@@ -4360,7 +4362,11 @@ impl App {
         for l in q.note.iter().flat_map(|n| crate::ui::wrap(n, self.col_w().saturating_sub(8).max(10) as usize)) {
             list.push(Item::Text(format!("  {}", l), true));
         }
-        list.extend([Item::Blank, Item::Question(true), Item::Question(false)]);
+        list.extend([Item::Blank, Item::Question(true)]);
+        if crate::question::other(&step.call).is_some() {
+            list.push(Item::QuestionOther);
+        }
+        list.push(Item::Question(false));
         list
     }
 
@@ -4405,6 +4411,14 @@ impl App {
     }
 
     /// The verb's row of the question.
+    /// The other answer of the question asked now, where it has one (an account's remove, its home folder deleted).
+    pub fn question_other(&self) -> String {
+        match &self.mode {
+            Mode::Confirm(s) => crate::question::other(&s.call).map(|(w, _)| w).unwrap_or_default(),
+            _ => String::new(),
+        }
+    }
+
     pub fn question_verb(&self) -> String {
         match &self.mode {
             Mode::Confirm(s) => self.question(s).verb,
@@ -4443,7 +4457,7 @@ impl App {
                 .unwrap_or(false),
             Item::Model(i) => self.models.get(*i).map(|(_, s)| s == "serving" || s == "downloaded").unwrap_or(false),
             Item::TalkOpt => self.voice_on,
-            Item::ModelOpt | Item::Question(_) | Item::Key(..) | Item::HelpGo(..) | Item::HelpAll(..) => true,
+            Item::ModelOpt | Item::Question(_) | Item::QuestionOther | Item::Key(..) | Item::HelpGo(..) | Item::HelpAll(..) => true,
             Item::Planned(_) | Item::PlanUndo | Item::Sub(_) => true,
             Item::Hit(i) => self.hits.get(*i).is_some_and(|(_, r)| Self::pickable(r)),
             Item::Dest(_)
@@ -6552,11 +6566,18 @@ impl App {
         // the question's page (the dialog design notes, v0.127): Enter on the verb's row is the yes; on keep working, or
         // anywhere else, it keeps
         if matches!(self.mode, Mode::Confirm(_)) {
+            let other = self.in_list && matches!(self.picks().get(self.sel), Some(Item::QuestionOther));
             let verb = self.in_list && matches!(self.picks().get(self.sel), Some(Item::Question(true)));
-            if !verb {
+            if !verb && !other {
                 return self.escape();
             }
-            if let Mode::Confirm(step) = std::mem::replace(&mut self.mode, Mode::Normal) {
+            if let Mode::Confirm(mut step) = std::mem::replace(&mut self.mode, Mode::Normal) {
+                // the other answer runs its own step: the same tool, the argument it changes
+                if other {
+                    if let Some((_, c)) = crate::question::other(&step.call) {
+                        step.call = c;
+                    }
+                }
                 if self.is_logout(&step) {
                     self.mode = Mode::Confirm(step.clone());
                     self.approved(step);
@@ -8697,7 +8718,7 @@ impl App {
             // start: at rest, Up went to the prompt's recall and never reached the verb (A6's force quit proof)
             self.in_list = true;
             self.list_keys = true;
-            self.sel = 1;
+            self.sel = self.picks().iter().position(|it| matches!(it, Item::Question(false))).unwrap_or(1);
             self.chip_focus = None;
             self.reply = None;
             return;

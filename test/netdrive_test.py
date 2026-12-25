@@ -469,7 +469,7 @@ class StorageProvider(unittest.TestCase):
         got = self.shell("desktop", "storage", "login", "smb://nas/public", "on")
         self.assertEqual(got.stdout, "public on nas connects at login\n")
         listed = self.shell("desktop", "storage").stdout
-        self.assertIn("public on nas  connected at %s, at login  smb://nas/public\n" % (self.home / "gvfs/smb-share:server=nas,share=public"), listed)
+        self.assertIn("public on nas  connected at %s, connects at login  smb://nas/public\n" % (self.home / "gvfs/smb-share:server=nas,share=public"), listed)
         got = self.shell("desktop", "storage", "connect", "smb://fixture@nas/photos")
         self.assertEqual((got.returncode, got.stdout), (1, "photos on nas needs a user and password\n"))
         got = self.shell("desktop", "storage", "open", "smb://nas/photos")

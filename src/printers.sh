@@ -30,7 +30,7 @@ printer_act() {   # the panel's printers step: _a and _arg -> its receipt; 1 whe
     case $_a in
         find) panel_forget printers.found
             printer_found > "$TMP/printers.found" 2> "$TMP/printers.error" || { scrub_text < "$TMP/printers.error"; return 1; }
-            case $(jq '.printers | length' "$TMP/printers.found") in 0) echo "$(tl "no printer found")" ;; 1) echo "$(tl "1 printer found")" ;; *) echo "$(tl "%s printers found" "$(jq '.printers | length' "$TMP/printers.found")")" ;; esac ;;
+            _pfn=$(jq '.printers | length' "$TMP/printers.found"); case $_pfn in 0) echo "$(tl "no printer found")" ;; *) echo "$(tln "$_pfn" "%d printer found" "%d printers found")" ;; esac ;;
         *) panel_forget printers.status
             if PRINTERS_FOUND=$PANEL_CACHE/printers.found printer_py "$_a" "$_arg" > "$TMP/printers.result" 2> "$TMP/printers.error"; then
                 case $_a in add|remove) panel_forget printers.found ;; esac   # a found printer's added mark
@@ -41,9 +41,9 @@ printer_act() {   # the panel's printers step: _a and _arg -> its receipt; 1 whe
 printer_gate() {   # printer_gate ACTION ARG -> ARG when its shape is a printers step the rows cannot list (exit 0), else why not
     case $1 in
         find) echo ''; return 0 ;;
-        add) case ${2%% *} in ''|*[[:space:][:cntrl:]]*) echo "$(tl 'printers: add takes an address, a name or a URI with no space')"; return 1 ;; esac
-            [ -z "$(printf '%s' "${2#"${2%% *}"}" | tr ' ' '\n' | grep -v -e '^$' -e '^name=.' -e '^driver=.')" ] || { echo "$(tl 'printers: add takes an address, then name= or driver=')"; return 1; } ;;
-        option) case $2 in ?*' setting='?*' value='?*) ;; *) echo "$(tl 'printers: option takes a printer, setting= and value=')"; return 1 ;; esac ;;
+        add) case ${2%% *} in ''|*[[:space:][:cntrl:]]*) echo "$(tl 'printers add takes an address or a URI, no space')"; return 1 ;; esac
+            [ -z "$(printf '%s' "${2#"${2%% *}"}" | tr ' ' '\n' | grep -v -e '^$' -e '^name=.' -e '^driver=.')" ] || { echo "$(tl 'printers add takes an address, then name= or driver=')"; return 1; } ;;
+        option) case $2 in ?*' setting='?*' value='?*) ;; *) echo "$(tl 'printers option takes a printer, setting= and value=')"; return 1 ;; esac ;;
     esac
     printf '%s\n' "$2"
 }
@@ -65,9 +65,10 @@ panel_rows_printers() {   # the queues, each with its steps, the jobs, then the 
 }
 printer_summary() {   # -> the section's line: one printer by its name and state, else how many
     command -v lpstat >/dev/null 2>&1 || { tl "CUPS client missing"; echo; return 0; }
-    printer_status > "$TMP/printers.json" 2>/dev/null || { echo "$(tl "no print service answers")"; return 0; }
-    jq -r --slurpfile T "$(lang_json)" "$PRINTERS_JQ"'.default as $d | if (.queues | length) == 0 then "no printers" | tr
-        elif (.queues | length) == 1 then .queues[0] | called + ", " + said($d) else (.queues | length | tostring) as $c | ("%s printers" | trf($c)) end' "$TMP/printers.json" | scrub_text
+    printer_status > "$TMP/printers.json" 2>/dev/null || { echo "$(tl "CUPS does not answer")"; return 0; }
+    _ppn=$(jq '.queues // [] | length' "$TMP/printers.json")
+    jq -r --slurpfile T "$(lang_json)" --arg many "$(tln "${_ppn:-0}" '%d printer' '%d printers')" "$PRINTERS_JQ"'.default as $d | if (.queues | length) == 0 then "no printers" | tr
+        elif (.queues | length) == 1 then .queues[0] | called + ", " + said($d) else $many end' "$TMP/printers.json" | scrub_text
 }
 provide_printers_rows() {   # -> the printers section as the dialog shows it: a row a printer that opens its page, add a printer, the jobs
     _ppe=''
@@ -78,16 +79,17 @@ provide_printers_rows() {   # -> the printers section as the dialog shows it: a 
         [ -n "$_ppe" ] || _ppe=$(tl 'cups does not answer')
     fi
     [ -z "$_ppe" ] || echo '{}' > "$TMP/printers.json"
-    jq -c --slurpfile T "$(lang_json)" --arg error "$_ppe" "$PRINTERS_JQ"'
+    _ppn=$(jq '.queues // [] | length' "$TMP/printers.json")
+    jq -c --slurpfile T "$(lang_json)" --arg error "$_ppe" --arg count "$(tln "${_ppn:-0}" '%d printer' '%d printers')" "$PRINTERS_JQ"'
         def scrub: '"$SCRUB_JQ"';
         .default as $d | (.queues // []) as $qs
         | {title: ("printers" | tr),
-           state: (if $error != "" then "" elif ($qs | length) == 0 then "no printers" | tr elif ($qs | length) == 1 then "1 printer" | tr else ("%s printers" | trf($qs | length | tostring)) end),
+           state: (if $error != "" then "" elif ($qs | length) == 0 then "no printers" | tr else $count end),
            rows: (if $error != "" then [{id: "printers:why", text: $error, muted: true} | row]
                   # group four: the default printer a pick first, its list the printers; a printer row opens its page and nothing else
                   else (if ($qs | length) > 0 then [{id: "printers:default", text: ("default printer" | tr), row_kind: "choice",
                           step: {values: [$qs[] | {shown: (called | scrub), sent: .name, tool: tool("printers_default"; {name: .name})}],
-                                 at: ([$qs[].name] | index($d) // 0), kind: "pick"}} | row] else [] end)
+                                 at: ([$qs[].name] | index($d)), kind: "pick"}} | row] else [] end)   # none set: null, the value empty
                        + [$qs[] | .name as $n
                         | {id: ("printers:printer:" + $n), text: (called | scrub), sign: "opens", children: place, columns: [said("") | scrub]} | row]
                        + (if ($qs | length) == 0 then [{id: "printers:none", text: ("no printers added yet" | tr), muted: true} | row] else [] end)
@@ -123,17 +125,18 @@ provide_printers_page() {   # provide_printers_page NAME -> one printer's page: 
 }
 provide_printers_add() {   # -> add a printer: each printer found, add by address, find printers
     _ppe=''; printer_found > "$TMP/printers.found" 2> "$TMP/printers.error" || { _ppe=$(scrub_text < "$TMP/printers.error"); echo '{"printers": []}' > "$TMP/printers.found"; }
-    jq -c --slurpfile T "$(lang_json)" --arg error "$_ppe" "$PRINTERS_JQ"'
+    _ppn=$(jq '.printers // [] | length' "$TMP/printers.found")
+    jq -c --slurpfile T "$(lang_json)" --arg error "$_ppe" --arg count "$(tln "${_ppn:-0}" '%d printer found' '%d printers found')" "$PRINTERS_JQ"'
         def scrub: '"$SCRUB_JQ"';
-        def kind: (if .kind == "usb" then "USB" elif .driverless then "network, driverless" | tr else "network" | tr end) + (if .like != "" then (.like as $x | ", may be %s" | trf($x)) else "" end);
+        def kind: (if .kind == "usb" then "usb" elif .driverless then "network, driverless" | tr else "network" | tr end) + (if .like != "" then (.like as $x | ", may be %s" | trf($x)) else "" end);
         (.printers // []) as $ps | ($ps | length) as $n
         | {title: ("add a printer" | tr),
-           state: (if $error != "" then "" elif $n == 0 then "no printer found" | tr elif $n == 1 then "1 printer found" | tr else ("%s printers found" | trf($n | tostring)) end),
+           state: (if $error != "" then "" elif $n == 0 then "no printer found" | tr else $count end),
            rows: ((if $error != "" then [{id: "printers:found:why", text: $error, muted: true} | row] else [] end)
                   + [$ps[] | {id: ("printers:found:" + .uri), text: (.name | scrub)}
                      + (if .added != "" then {columns: [(.added as $x | "added as %s" | trf($x)) | scrub], muted: true}
                         else {columns: [kind | scrub], tool: tool("printers_add"; {address: .uri})} end) + {end: true} | row]   # its kind at the end of the row: a long name stays whole (group four)
-                  + (if $error == "" and ($ps | length) == 0 then [{id: "printers:found:none", text: ("no printer found on the network or USB" | tr), muted: true} | row] else [] end)
+                  + (if $error == "" and ($ps | length) == 0 then [{id: "printers:found:none", text: ("no printer found on the network or usb" | tr), muted: true} | row] else [] end)
                   + [({id: "printers:address", text: ("add by address" | tr), tool: {name: "printers_add", arguments: {}, ask: ["address"]}} | row),
                      ({id: "printers:find", text: ("find printers" | tr), tool: tool("printers_find"; {})} | row)])}' "$TMP/printers.found"
 }

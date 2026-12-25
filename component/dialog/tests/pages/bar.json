@@ -1521,7 +1521,7 @@
           "name": "bar_settings",
           "arguments": {
             "name": "battery",
-            "page": "bat"
+            "page": "power"
           },
           "said": "its settings"
         }

@@ -393,6 +393,7 @@ fn known(it: &Item) -> bool {
             | Item::HelpAll(..)
             | Item::StepOf(_)
             | Item::Question(_)
+            | Item::QuestionOther
             | Item::Model(_)
             | Item::ModelOpt
             | Item::TalkOpt
@@ -2293,6 +2294,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 };
                 Some((one, plain(&words, String::new())))
             }
+            Item::QuestionOther => Some((one, plain(&app.question_other(), String::new()))),
             Item::Model(i) => app.models.get(*i).map(|(name, state)| {
                 let (sign, said) = match state.as_str() {
                     "serving" => ("check", "in use"),

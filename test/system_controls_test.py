@@ -188,7 +188,7 @@ class System(hc.Pages):
         run = lambda *a: subprocess.run(["sh", str(REPO / "spark-shell"), "desktop", "power", *a], env=self.env, capture_output=True, text=True, timeout=30)
         off, bad = run("battery-shutdown", "off"), run("battery-warning", "maybe")
         self.assertEqual((off.returncode, off.stdout.strip()), (0, "shut down at low battery off"), off.stderr)
-        self.assertEqual((bad.returncode, bad.stdout.strip()), (1, "it takes on or off"))
+        self.assertEqual((bad.returncode, bad.stdout.strip()), (1, "battery-warning takes on or off"))
         self.assertIn("BATTERY_SHUTDOWN=no", (self.root / "config/spark-shell/config").read_text())
 
     def test_power_with_no_battery_has_no_battery_group(self):
@@ -197,7 +197,8 @@ class System(hc.Pages):
 
     # --- storage
     def storage_here(self):
-        """A machine of two disks inside (the system one, an nvme, and a WD) and a USB stick of one volume, mounted,
+        """A machine of three disks inside (the system one, an nvme; a WD of no partition; a Seagate of two, one mounted),
+        a USB stick of one volume, mounted, and an encrypted one unlocked and mounted,
         lsblk and df stubs that answer so; udisksctl a stub that refuses: nothing is mounted or ejected. Two network
         drives saved, one to connect at login; gvfs answers nothing here, so neither is connected."""
         import json
@@ -206,6 +207,12 @@ class System(hc.Pages):
           {"name": "/dev/nvme0n1", "path": "/dev/nvme0n1", "type": "disk", "rm": False, "hotplug": False, "size": 512110190592, "start": None, "model": "Samsung SSD 980", "vendor": None, "label": None, "fstype": None, "mountpoints": [None], "uuid": None, "partuuid": None, "maj:min": "259:0", "serial": "S1", "wwn": None,
            "children": [{"name": "/dev/nvme0n1p2", "path": "/dev/nvme0n1p2", "type": "part", "rm": False, "hotplug": False, "size": 511000000000, "start": 2048, "model": None, "vendor": None, "label": None, "fstype": "ext4", "mountpoints": ["/"], "uuid": "u1", "partuuid": "p1", "maj:min": "259:2", "serial": None, "wwn": None}]},
           {"name": "/dev/sda", "path": "/dev/sda", "type": "disk", "rm": False, "hotplug": False, "size": 1000204886016, "start": None, "model": "WDC WD10", "vendor": "ATA", "label": None, "fstype": None, "mountpoints": [None], "uuid": None, "partuuid": None, "maj:min": "8:0", "serial": "W1", "wwn": None, "children": []},
+          {"name": "/dev/sdd", "path": "/dev/sdd", "type": "disk", "rm": False, "hotplug": False, "size": 2000398934016, "start": None, "model": "ST2000", "vendor": "ATA", "label": None, "fstype": None, "mountpoints": [None], "uuid": None, "partuuid": None, "maj:min": "8:48", "serial": "S2", "wwn": None,
+           "children": [{"name": "/dev/sdd1", "path": "/dev/sdd1", "type": "part", "rm": False, "hotplug": False, "size": 1000000000000, "start": 2048, "model": None, "vendor": None, "label": "photos", "fstype": "ext4", "mountpoints": ["/srv/photos"], "uuid": "u4", "partuuid": "p4", "maj:min": "8:49", "serial": None, "wwn": None},
+                        {"name": "/dev/sdd2", "path": "/dev/sdd2", "type": "part", "rm": False, "hotplug": False, "size": 900000000000, "start": 1953125000, "model": None, "vendor": None, "label": None, "fstype": "ntfs", "mountpoints": [None], "uuid": "u5", "partuuid": "p5", "maj:min": "8:50", "serial": None, "wwn": None}]},
+          {"name": "/dev/sdc", "path": "/dev/sdc", "type": "disk", "rm": True, "hotplug": True, "size": 31000000000, "start": None, "model": "Safe", "vendor": "USB", "label": None, "fstype": None, "mountpoints": [None], "uuid": None, "partuuid": None, "maj:min": "8:32", "serial": "U2", "wwn": None,
+           "children": [{"name": "/dev/sdc1", "path": "/dev/sdc1", "type": "part", "rm": True, "hotplug": True, "size": 30900000000, "start": 2048, "model": None, "vendor": None, "label": None, "fstype": "crypto_LUKS", "mountpoints": [None], "uuid": "u6", "partuuid": "p6", "maj:min": "8:33", "serial": None, "wwn": None,
+             "children": [{"name": "/dev/mapper/luks-u6", "path": "/dev/mapper/luks-u6", "type": "crypt", "rm": True, "hotplug": True, "size": 30880000000, "start": None, "model": None, "vendor": None, "label": "SAFE", "fstype": "ext4", "mountpoints": ["/run/media/ada/SAFE"], "uuid": "u7", "partuuid": None, "maj:min": "254:0", "serial": None, "wwn": None}]}]},
           {"name": "/dev/sdb", "path": "/dev/sdb", "type": "disk", "rm": True, "hotplug": True, "size": 15500000000, "start": None, "model": "Flash", "vendor": "USB", "label": None, "fstype": None, "mountpoints": [None], "uuid": None, "partuuid": None, "maj:min": "8:16", "serial": "U1", "wwn": None,
            "children": [{"name": "/dev/sdb1", "path": "/dev/sdb1", "type": "part", "rm": True, "hotplug": True, "size": 15400000000, "start": 2048, "model": None, "vendor": None, "label": "STICK", "fstype": "vfat", "mountpoints": ["/run/media/ada/STICK"], "uuid": "u2", "partuuid": "p2", "maj:min": "8:17", "serial": None, "wwn": None}]}]}
         (self.root / "lsblk.json").write_text(json.dumps(blk))
@@ -223,11 +230,15 @@ class System(hc.Pages):
         rows = self.rows("storage")
         self.assertEqual([(r["text"], r.get("group"), r.get("columns")) for r in rows], [
             ("system disk", None, ["190.7 gb free of 476.8 gb"]), ("ATA WDC WD10", None, ["931.5 gb"]),
-            ("STICK", None, ["12.4 gb free"]),
+            ("photos", "ATA ST2000", ["12.4 gb free"]), ("sdd2", "ATA ST2000", ["838.2 gb"]),   # partitions apart where a disk has two
+            ("SAFE", None, ["12.4 gb free"]), ("STICK", None, ["12.4 gb free"]),
             ("media on nas.local", "network drives", ["not connected"]), ("backup on nas.local", "network drives", ["not connected"]),
             ("connect to server", "network drives", [])])
-        disk, _, stick, media = rows[:4]
+        disk, safe, stick, media = rows[0], rows[4], rows[5], rows[6]
         self.assertEqual(disk["children"], "spark-shell://system/rows/space")
+        # an unlocked encrypted volume: lock is among its actions, never a row of its own beside unlock
+        self.assertEqual([m["name"] for m in safe["more"]], ["storage_lock", "storage_eject"])
+        self.assertFalse([r for r in rows if r["text"].startswith(("lock ", "unlock "))], rows)
         self.assertEqual([m["name"] for m in stick["more"]], ["storage_eject"], "eject is a drive's one action")
         self.assertEqual(stick["sign"], "dot")
         self.assertEqual([(m["name"], m.get("said")) for m in media["more"]], [("storage_view", "view")])
@@ -301,9 +312,17 @@ class System(hc.Pages):
             page = lambda: read(rows["grace"]["children"])
             self.assertEqual([(r["text"], r.get("columns"), r.get("row_kind")) for r in page()], [
                 ("name", ["grace"], "fact"), ("full name", ["Grace Hopper"], "fact"), ("account type", [], "choice"), ("log in", [], "switch"),
-                ("set password", [], None), ("groups", ["grace, family"], "fact"), ("", [], None), ("remove", [], None)])
+                ("set password", [], "does"), ("groups", ["grace, family"], "fact"), ("remove", [], "does")])
             remove = page()[-1]
-            self.assertEqual((remove["tool"]["arguments"], [m["arguments"]["home"] for m in remove["more"]]), ({"name": "grace", "home": "keep"}, ["delete"]))
+            self.assertEqual((remove["tool"], remove["more"]), ({"name": "accounts_remove", "arguments": {"name": "grace", "home": "keep"}, "ask": []}, []))
+            # one remove: the dialog asks before it runs (destructive), keep working lit first, so Enter alone removes
+            # nothing (component/dialog/tests/removal.rs); its two answers do what they say
+            spec = next(t for t in p.ask("tools/list")["result"]["tools"] if t["name"] == "accounts_remove")
+            self.assertTrue(spec["annotations"]["destructiveHint"])
+            self.assertNotIn("remove grace", (self.root / "sudo.log").read_text() if (self.root / "sudo.log").exists() else "")
+            for home in ("delete", "keep"):
+                p.call("accounts_remove", name="linus", home=home)
+                self.assertIn("remove linus %s" % home, (self.root / "sudo.log").read_text())
             from mcp_client import walk_controls
             done = walk_controls(self, p, "accounts", page=page)
             self.assertEqual(done, ["accounts:user:grace:type", "accounts:user:grace:login"])

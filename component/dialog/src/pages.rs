@@ -235,12 +235,10 @@ mod tests {
         let bar = PageId::of_section("bar").unwrap();
         assert_eq!(bar.trail(), vec![PageId::Home, PageId::Place(SETTINGS_DEST), bar]);
         assert_eq!(bar.group(), Some("appearance"));
-        // the merges (lines 137-143): a section taken in is on its page; battery and the firewall a level under one
+        // the merges (lines 137-143): a section taken in is on its page; the firewall a level under one
         let mic = PageId::of_section("microphone").unwrap();
         assert_eq!(mic.name(), "sound");
-        let bat = PageId::of_section("bat").unwrap();
-        assert_eq!(bat.parent(), PageId::of_section("power"));
-        assert_eq!(bat.trail().len(), 4);
+        assert!(PageId::of_section("bat").is_none(), "the battery is a group on power, no page");
         assert_eq!(PageId::of_section("firewall").unwrap().parent(), PageId::of_section("vpn"));
     }
 }

@@ -18,7 +18,8 @@
 - Power has no headings: lock and log out, then suspend, restart and
   shut down, each with the windows it closes as its sentence and its
   key spelled as the key row spells it (Super+Esc, Super+Shift+E).
-- The battery is a group at the end of power, not a page: charge
+- The battery is a group at the end of power, not a page, and
+  spark-shell dialog bat and provide bat are refused: charge
   (80%, discharging, 2:00), maximum capacity, charge cycles and
   power draw, then the switches warn at 15% and shut down at 3%.
 - desktop power battery-warning and battery-shutdown turn the low
@@ -29,12 +30,15 @@
 - Storage opens on the system disk, its free space of its size, which
   opens disk usage. Each other disk inside is one row. A drive of one
   volume is one row, and eject is its one action: unmount is gone from
-  the page.
+  the page. A disk of more than one partition has a row for each,
+  under its name. An unlocked encrypted volume has lock among its
+  actions; lock and unlock are no longer rows.
 - A network drive that is connected carries a dot, one that is not
   says not connected. Its actions are view and disconnect; view opens
   its page, with its address, its user, connect at login as a switch
   and forget.
-- Printing starts with default printer, a pick of the printers. A
+- Printing starts with default printer, a pick of the printers, empty
+  when no printer is the default. A
   printer's row says its state and opens its page: print a test page,
   print as a switch (it was enabled), its preferences, its print jobs
   and remove printer. Use as default leaves the page.
@@ -51,11 +55,20 @@
   account type as a pick, log in as a switch, set password, groups and
   remove. Your own page holds facts alone. What it may do leaves the
   page.
-- Remove keeps the home folder; remove and delete the home folder is
-  among its actions.
+- Remove on a user's page asks first: keep working is lit, remove
+  keeps the home folder, and remove and delete the home folder deletes
+  it. Enter alone removes nothing.
 - Keyring is a switch, on when unlocked, and the passwords show while
   it is on. Add a password and the saved ones stand under passwords
   with no heading of their own.
+- The system group's terminal lines, refusals and tool descriptions
+  say the computer, not the machine; a fix for a missing part says
+  finish setup on a page and run
+  spark-shell on desktop in a terminal; counts of users, drives,
+  printers, scanners, problems and checks are said in each language's
+  plural.
+- A low battery notification says Battery at 15%, and at 5% plug in or
+  save your work.
 
 ## v0.238
 
