@@ -39,7 +39,7 @@ appearance_gallery_entries() {   # the colors and the index go by file: a thousa
                   .rows += [{id: ("theme:entry:" + $id), text: ($mine // $titles[$id] // $label), _label: ($mine // $label), _kind: $kind, _room: $group, _twin: ($mine != null),
                       group: (if $kind == "core" and ($multiple | not) then null elif $kind == "local" then ($group | gsub("-";" ")) else $group end),
                       children: ("spark-shell://theme/rows/gallery/" + $id), page: ("spark-shell://theme/preview/" + $id), chip: $chips[$id],
-                      sign: (if $id == $current then "check" else "opens" end)}]
+                      sign: (if $id == $current then "dot" else "opens" end)}]   # the theme worn: the dot, and its chevron as every work
               end)
         | {title: "theme gallery", state: ((.rows | length) as $n | if $n == 1 then $tw1 else ($twn | sub("%s"; ($n | tostring))) end), rows: .rows, short: []}'
 }
@@ -57,13 +57,13 @@ def onview($name): (($c[0].dispositions // {})[$name].status // "exhibited") == 
 def works($names): [$names[] as $name | $all[] | select(._label == $name)];
 def lead($lead; $works): ([$works[] | select(._label == ($lead // ""))] + [$works[] | select(onview(._label))] + $works)[0];
 def count($works): (($works | length) as $n | ((if $n == 1 then "%s work" else "%s works" end) | trf($n | tostring)));
-def words($k): ($idx[0][$k] // null) as $a
+def words($k; $now): ($idx[0][$k] // null) as $a   # the poster kind: the medium and the variant, and in use on the theme worn (group five)
     | if $a == null then null
-      else ({vector: "vector", illustration: "illustrated scene", cinematic: "cinematic illustration", pixel: "pixel scene", picture: "picture", color: "background"}[$a.media] // "background")
-           + " " + $sep + " " + $a.variant + ([$a.variants | keys[] | select(. != $a.variant) | " " + $sep + " has a " + . + " variant"] | join(""))
+      else ([({vector: "vector", illustration: "illustrated scene", cinematic: "cinematic illustration", pixel: "pixel scene", picture: "picture", color: "background"}[$a.media] // "background") | tr,
+             ($T[0]["theme|" + $a.variant] // $a.variant)] + (if $now then ["in use" | tr] else [] end)) | join(" " + $sep + " ")
       end;
 def keptrooms: [$kept | split("\n")[] | select(. != "") | split("\t")] as $k | [$k[] | .[0]] | unique | map(. as $i | {id: $i, title: ([$k[] | select(.[0] == $i) | .[1]][0]), works: [$k[] | select(.[0] == $i) | .[2]]});
-def shown: del(._kind, ._room, ._label, ._twin) | .group = null | words(.id | ltrimstr("theme:entry:")) as $w | if $w == null then del(.line) else .line = $w end;
+def shown: del(._kind, ._room, ._label, ._twin) | .group = null | words(.id | ltrimstr("theme:entry:"); .sign == "dot") as $w | if $w == null then del(.line) else .line = $w end;
 def under($title): [.[] | shown | .group = $title];
 def collection($title; $state; $works):
     ([$works[] | select(onview(._label))] | length) as $nv
@@ -277,41 +277,63 @@ appearance_detail() {
     _ad_anim=$(theme_animation_for "$1" "$_ad_dir")   # the theme's own piece, whatever plays now
     _ad_chip=$(palette_chip "$1") || return 1
     theme_titles > "$TMP/theme.titles"
-    jq -cn --arg name "$1" --arg title "$(theme_title "$1")" --arg ref "$(palette_reference "$1")" --arg current "${THEME:-none}" --arg chip "$_ad_chip" \
+    jq -cn --slurpfile T "$(lang_json)" --arg name "$1" --arg title "$(theme_title "$1")" --arg ref "$(appearance_palette_source "$1")" --arg current "${THEME:-none}" --arg chip "$_ad_chip" \
         --arg wall "$_ad_wall" --arg anim "$_ad_anim" --arg face "$_ad_face" --arg family "$_ad_family" --arg alpha "$_ad_alpha" --arg size "$_ad_size" \
         --arg sep "$PANEL_SEP" --rawfile t "$TMP/theme.titles" --argjson art "$(art_of "$1")" \
         --arg source "$(theme_source "$1")" \
         --argjson mine "$([ "$_ad_kind" = saved ] && echo true || echo false)" --argjson folder "$([ -n "$_ad_dir" ] && echo true || echo false)" \
         --argjson desktop "$([ "$OS" != Darwin ] && [ "$DESKTOP" = sway ] && echo true || echo false)" '
+        def tr: ($T[0][.] // .);
         ($t | split("\n") | map(select(. != "") | split("\t") | {(.[0]): .[1]}) | add // {}) as $titles
         | def titled($n): $titles[$n] // $titles["core-" + $n] // ($n | ltrimstr("core-"));
           def fact($id; $label; $value): {id: ("theme:detail:" + $id), group: "includes", text: $label, columns: [$value]};
         ({vector: "vector", illustration: "illustrated scene", cinematic: "cinematic illustration", pixel: "pixel scene", picture: "picture", color: "background"}[$art.media] // "background") as $medium
+        | ($name == $current) as $worn
         | ([$face, $size] | map(select(. != "")) | join(" ")) as $type
-        | {title: $title, short: [], rows: ([
-            {id: ("theme:apply:" + $name), text: (if $name == $current then "in use" else "apply theme" end),
-             sign: (if $name == $current then "check" else "blank" end), chip: ($chip | split(" ")), line: ($medium + " " + $sep + " " + $art.variant),
-             quiet: ($name == $current), page: ("spark-shell://theme/preview/" + $name), tool: {name:"theme_palette",arguments:{name:$name}}},
-            {id:"theme:terminal-palette", text:"terminal palette", sign:"opens", columns:[$ref], children:("spark-shell://theme/rows/palette/"+$name)}]
-            + (if $desktop then [{id: "theme:compositions", text: "wallpaper per screen", sign: "opens",
-                  columns: [if ($art.screens | length) > 1 then "panels for " + ($art.screens[1:] | map(tostring) | join(" and ")) + " screens too" else "landscape and portrait" end],
+        # the poster kind: the medium, the variant, in use on the theme worn; carried by the first row, which the poster reads
+        | ([($medium | tr), ($T[0]["theme|" + $art.variant] // $art.variant)] + (if $worn then ["in use" | tr] else [] end) | join(" " + $sep + " ")) as $kind
+        | {title: $title, short: [], rows: (
+            (if $worn then [] else [{id: ("theme:apply:" + $name), text: "apply theme", sign: "blank", chip: ($chip | split(" ")), line: $kind,
+                 page: ("spark-shell://theme/preview/" + $name), tool: {name:"theme_palette",arguments:{name:$name}}}] end)   # the theme worn has no apply: its kind says in use
+            + [{id:"theme:terminal-palette", text:"terminal palette", sign:"opens", columns:[$ref | select(. != "")], children:("spark-shell://theme/rows/palette/"+$name)}
+               + (if $worn then {chip: ($chip | split(" ")), line: $kind, page: ("spark-shell://theme/preview/" + $name)} else {} end)]
+            + (if $desktop then [{id: "theme:compositions", text: "wallpaper", sign: "opens", columns: [$wall | select(. != "")],   # the wallpaper, and on each setup of screens
                   children: ("spark-shell://theme/rows/gallery/" + $name + "/art")}] else [] end)
             + [$art.variants | to_entries[] | select(.key != $art.variant)
                | {id: ("theme:variant:" + .key), text: (.key + " variant"), sign: "opens", columns: [titled(.value)], children: ("spark-shell://theme/rows/gallery/" + .value)}]
-            + [(if $source != "" then fact("source"; "source"; $source) else empty end),
-               (if $desktop and $wall != "" then fact("wallpaper"; "wallpaper"; $wall + (if $art.motion == "ambient" then ", moving" else "" end)) else empty end),
+            + [(if $source != "" then fact("source"; "source"; (if $source == "yours" then ($T[0]["source|yours"] // "yours") else ($source | ascii_downcase) end)) else empty end),
                (if $type != "" then fact("type"; "font"; $type) else empty end),
                (if $family != "" then fact("glyphs"; "icon set"; $family) else empty end),
                (if $anim != "" then fact("motion"; "dialog motion"; (if $anim == "own" then "its own" else $anim end)) else empty end),
-               (if $alpha != "" then fact("windows"; "windows"; (($alpha | tonumber? // 1) * 100 | round) as $p | if $p >= 100 then "solid" else "\($p)% solid" end) else empty end)]
+               (if $alpha != "" then fact("transparency"; "transparency"; ((1 - ($alpha | tonumber? // 1)) * 100 | round) as $p | if $p <= 0 then "off" else "\($p)%" end) else empty end)]   # one name with interface
             + (if $mine then
                  [{id: "theme:manage:rename", group: "manage", text: "rename", tool: {name: "theme_rename", arguments: {name: $name}, ask: ["to"]}},
                   {id: "theme:manage:duplicate", group: "manage", text: "duplicate", tool: {name: "theme_duplicate", arguments: {name: $name}, ask: ["to"]}},
                   {id: "theme:manage:delete", group: "manage", text: "remove", tool: {name: "theme_delete", arguments: {name: $name}}}]
-               else [{id: "theme:manage:duplicate", group: "manage", text: "duplicate as yours", tool: {name: "theme_duplicate", arguments: {name: $name}, ask: ["to"]}}] end)
-            + (if $folder then [{id: "theme:manage:export", group: "manage", text: "export", columns: ["a theme file in Downloads"], tool: {name: "theme_export", arguments: {name: $name}}}] else [] end)
-            + (if $source == "yours" and $folder then [{id: "theme:manage:publish", group: "manage", text: "publish to the Gallery", sign: "opens", columns: ["public, under your GitHub name"],
+               else [{id: "theme:manage:duplicate", group: "manage", text: "duplicate", tool: {name: "theme_duplicate", arguments: {name: $name}, ask: ["to"]}}] end)
+            + (if $folder then [{id: "theme:manage:export", group: "manage", text: "export", tool: {name: "theme_export", arguments: {name: $name}}}] else [] end)
+            + (if $source == "yours" and $folder then [{id: "theme:manage:publish", group: "manage", text: "publish", sign: "opens",
                   children: ("spark-shell://theme/rows/publish/" + $name)}] else [] end))}'
+}
+appearance_palette_source() {   # appearance_palette_source THEME -> where its terminal palette comes from, when not the theme's own: custom, from the wallpaper, from words, or another theme's name
+    _aps_pal=$(palette_file "$1") || return 0
+    _aps_dir=$(theme_dir "$1"); _aps_from=''; [ -z "$_aps_dir" ] || _aps_from=$(look_get "$_aps_dir" PALETTE)
+    case $_aps_from in
+        handpicked) echo custom; return ;;
+        words) echo 'from words'; return ;;
+        picture) echo 'from the wallpaper'; return ;;
+    esac
+    _aps_key=${_aps_from:-$(theme_label "$1")}
+    case $_aps_key in ''|.*|*[!A-Za-z0-9._-]*) echo custom; return ;; esac
+    _aps_stock=$REPO/gallery/theme/$_aps_key.env
+    if [ -f "$_aps_stock" ] && { [ "$_aps_pal" = "$_aps_stock" ] || awk -F= -v keys="$THEME_KEYS" '
+            {v=$2; gsub(/["\r]/,"",v); values[FILENAME,$1]=tolower(v)}
+            END {n=split(keys,k," "); for(i=1;i<=n;i++) if (!((ARGV[1],k[i]) in values) || values[ARGV[1],k[i]]!=values[ARGV[2],k[i]]) exit 1}' "$_aps_stock" "$_aps_pal"; }; then
+        [ -n "$_aps_from" ] && [ "$_aps_from" != "$1" ] && [ "$_aps_from" != "$(theme_label "$1")" ] || return 0   # its own palette: no value
+        theme_title "$_aps_from"; echo; return
+    fi
+    [ -z "$_aps_dir" ] && [ -z "$_aps_from" ] && return 0   # a palette of its own, with no stock beside it
+    echo custom
 }
 appearance_publish() {   # appearance_publish THEME -> what publishing a theme of yours means, said before anything is written or opened, then the one step that does it
     [ "$(theme_source "$1")" = yours ] && [ -n "$(theme_dir "$1")" ] || return 1

@@ -5159,7 +5159,7 @@ impl App {
         }
         let Some(own) = self.cfg.keys.typed(key) else { return false };
         if self.list_holds_keys()
-            && (matches!(key, Rename | Actions) || self.files_pane_view().is_some() || (key == Open && crate::appearance::terminal_palette(self).is_some()))
+            && (matches!(key, Rename | Actions) || self.files_pane_view().is_some())
         {
             return false;
         }
@@ -5322,9 +5322,6 @@ impl App {
             return self.enter();
         }
         if key == HintKey::Open {
-            if let Some((p, uri)) = crate::appearance::terminal_palette(self) {
-                return self.open_children(p, &uri);
-            }
             if self.module_settings_key() {
                 return;
             }
@@ -10191,16 +10188,6 @@ impl App {
                     add(&mut v, "Remove", &[HintKey::Delete]);
                 }
             }
-            View::Section(p)
-                if self.providers[*p].label == "theme"
-                    && self.input.is_empty()
-                    && self.providers[*p].rows.rows.iter().any(|r| r.id.starts_with("theme:settings:")) =>
-            {
-                add(&mut v, "Open", &[HintKey::Enter]);
-                if crate::appearance::candidate(self).is_some() {
-                    add(&mut v, "Preview", &[HintKey::View]);
-                }
-            }
             View::Folder(_, uri) if crate::appearance::gallery(&self.view) && crate::appearance::candidate(self).is_some() => {
                 if uri == crate::appearance::GALLERY {
                     add(&mut v, "Explore", &[HintKey::Enter]);
@@ -10221,10 +10208,7 @@ impl App {
                 } else if crate::appearance::candidate(self).is_some_and(|(_, r)| r.sign != "check") {
                     add(&mut v, "Apply", &[HintKey::Enter]);
                 }
-                add(&mut v, "Preview", &[HintKey::View]);
-                if crate::appearance::terminal_palette(self).is_some() {
-                    add(&mut v, "Palette", &[HintKey::Open]);
-                }
+                add(&mut v, "View", &[HintKey::View]);   // the terminal palette is a row of the work's page, F4 no more (group five)
             }
             // the palette, its exports and the colors: Enter's word while a row is lit, the row's own. It stood there
             // with none lit, when Enter answered that nothing was (v0.172)
@@ -10251,7 +10235,7 @@ impl App {
                     add(&mut v, word, &[HintKey::Enter]);
                 }
                 if self.lit_has_page() {
-                    add(&mut v, "Preview", &[HintKey::View]);
+                    add(&mut v, "View", &[HintKey::View]);
                 }
             }
             View::Folder(_, uri) if uri == crate::appearance::COLORS => {
@@ -10276,7 +10260,7 @@ impl App {
                 if rows.iter().any(|r| r.page.is_some()) {
                     add(
                         &mut v,
-                        if crate::appearance::gallery(&self.view) { "Wallpaper" } else { "View" },
+                        "View",
                         &[HintKey::View],
                     );
                 }
@@ -11390,7 +11374,7 @@ impl App {
                 pv.at = 0;
             }
             let viewed = &mut pv.files[pv.at];
-            if viewed.id.starts_with("theme:apply:") {
+            if crate::appearance::work_row(viewed) {
                 viewed.text.clone_from(&place);
             } else if viewed.id == "theme:gallery:open" {
                 if let Some(name) = viewed.columns.first() {

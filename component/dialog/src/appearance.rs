@@ -10,6 +10,12 @@ pub(crate) fn device(view: &View) -> bool {
 pub(crate) const COLORS: &str = "spark-shell://theme/rows/colors";
 const LISTS: &str = "spark-shell://theme/rows/";
 
+/// The row a work's own page reads its poster from: apply, or the terminal palette on the theme worn, which has no
+/// apply (group five).
+pub(crate) fn work_row(r: &Row) -> bool {
+    r.id.starts_with("theme:apply:") || (r.id == "theme:terminal-palette" && r.page.is_some())
+}
+
 pub(crate) fn gallery(view: &View) -> bool {
     matches!(view, View::Folder(_, uri) if uri == GALLERY || uri.strip_prefix(GALLERY).is_some_and(|tail| tail.starts_with('/')))
 }
@@ -73,15 +79,6 @@ pub(crate) fn poster_lit(app: &App) -> bool {
     gallery(&app.view) && candidate(app).is_some_and(|(_, r)| matches!(&app.view, View::Folder(_, uri) if browsing(uri)) || r.line.is_some())
 }
 
-pub(crate) fn terminal_palette(app: &App) -> Option<(usize, String)> {
-    let (p, row) = candidate(app)?;
-    if row.id.starts_with("theme:room:") {
-        return None; // a collection poster is not a single palette
-    }
-    let page = row.page.as_ref()?.strip_prefix("spark-shell://theme/preview/")?;
-    let name = page.split('/').next().filter(|n| !n.is_empty())?; // a composition's page names its work first
-    Some((p, format!("{PALETTES}{name}")))
-}
 
 /// A list keeps its geometry while its selection moves. F3 still inspects
 /// the focused candidate even when automatic previews are disabled.
@@ -112,7 +109,10 @@ pub(crate) fn candidate(app: &App) -> Option<(usize, &Row)> {
                 };
                 rows.get(id).filter(|r| r.page.is_some()).map(|r| (*p, r))
             } else {
-                rows.first().filter(|r| r.id.starts_with("theme:apply:") && r.page.is_some()).map(|r| (*p, r))
+                // a work's poster is its first row's: apply, or the terminal palette on the theme worn, which has no apply
+                rows.first()
+                    .filter(|r| work_row(r) && r.page.is_some())
+                    .map(|r| (*p, r))
             }
         }
         _ => None,

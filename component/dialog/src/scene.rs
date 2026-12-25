@@ -2961,7 +2961,7 @@ fn theme_poster(app: &App, pen: &mut Pen, whole: Area, row: &crate::model::Row) 
     }
     let name = if row.id == "theme:gallery:open" {
         row.columns.first().map(String::as_str).unwrap_or(&row.text)
-    } else if row.id.starts_with("theme:apply:") {
+    } else if crate::appearance::work_row(row) {
         app.folder.as_ref().map(|f| f.2.title.as_str()).unwrap_or(&row.text)
     } else {
         &row.text
@@ -2985,7 +2985,7 @@ fn theme_poster(app: &App, pen: &mut Pen, whole: Area, row: &crate::model::Row) 
     pen.text_end(right, base, &caption, Size::Small, pen.t.muted, false);
     let mut bottom = base;
     // a work's own page says its kind under its name where its row has the words (v0.172), as the list before it did
-    if !row.id.starts_with("theme:apply:") || row.line.as_ref().is_some_and(|l| !l.is_empty()) {
+    if !crate::appearance::work_row(row) || row.line.as_ref().is_some_and(|l| !l.is_empty()) {
         bottom += m.px(23.0);
         // a collection's description, a work's kind (pixel scene, dark): the lit row's line is the poster's;
         // the theme in use, with none, says its palette
@@ -3009,7 +3009,7 @@ fn theme_poster(app: &App, pen: &mut Pen, whole: Area, row: &crate::model::Row) 
             bottom += m.px(18.0);
         }
     }
-    let palette = row.id.starts_with("theme:entry:") || row.id.starts_with("theme:apply:");
+    let palette = row.id.starts_with("theme:entry:") || crate::appearance::work_row(row);
     let strip = if palette { m.px(8.0) } else { 0.0 };
     pen.hit(left, top, w, h - strip, Target::Key(HintKey::View));
     if palette {
