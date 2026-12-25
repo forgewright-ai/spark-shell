@@ -7,7 +7,7 @@
   boot is not as the new release sets it, update says so in one row,
   and `spark-shell quiet boot on` applies it.
 - `spark-shell quiet boot on` now sets up a plain boot screen on
-  Debian and Void: "loading operating system" with dots at the top left, "press
+  Debian, Ubuntu and Void: "loading operating system" with dots at the top left, "press
   ESC for boot menu" for two seconds, and "disk password:" where a disk
   asks for one. It is in English, Portuguese or Spanish, from the
   system's language, and names no system or machine. It uses the

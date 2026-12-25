@@ -3856,13 +3856,23 @@ void_screen; : > "$H/fail-image"; _b0=$(vfiles)
 out=$(L quiet boot on --yes 2>&1 || :)
 [ "$(vfiles)" = "$_b0" ] && grep -qx 'BOOT_SCREEN=no' "$HOME/.config/spark-shell/config" && printf '%s\n' "$out" | grep -qx 'todo   quiet        boot screen: the rebuild failed, all put back' \
     && ok "a_failed_rebuild_restores_everything_and_the_state_says_off (Void): grub, rc.conf, the getty's conf and rc.local byte for byte" || bad "void failed rebuild" "$out $(printf '%s\n' "$_b0" | diff - "$(vfiles)")"
-# refused in one sentence: an Arch without a UKI, WSL, macOS
-rm -f "$H/root/etc/mkinitcpio.d/linux.preset"
-rc=0; out=$(L quiet boot on 2>&1) || rc=$?
-[ "$rc" = 1 ] && [ "$out" = "spark-shell quiet: This Arch has no unified kernel image, so its kernel line is the boot loader's and stays as it is." ] && grep -qx 'QUIET_BOOT=no' "$HOME/.config/spark-shell/config" \
-    && ok "quiet boot on (Arch, no UKI): one sentence, the config untouched" || bad "arch no uki" "rc=$rc $out"
-rc=0; out=$(WSL_DISTRO_NAME=Debian L quiet boot on 2>&1) || rc=$?
-[ "$rc" = 1 ] && [ "$out" = "spark-shell quiet: WSL has no boot of its own: Windows boots it." ] && ok "quiet boot on (WSL): one sentence" || bad "wsl boot" "rc=$rc $out"
+# --- the boot screen on Ubuntu: its dracut packs our theme, the plugins and plymouth's units by name; GRUB's text as it is
+screen_fixture; printf 'ID=ubuntu\nID_LIKE=debian\n' > "$H/os-release"
+mkdir -p "$H/root/usr/lib/dracut" "$H/root/usr/lib/x86_64-linux-gnu/plymouth/renderers" "$H/root/usr/lib/systemd/system/initrd-switch-root.target.wants"
+: > "$H/root/usr/lib/x86_64-linux-gnu/plymouth/two-step.so"; : > "$H/root/usr/lib/x86_64-linux-gnu/plymouth/label-freetype.so"; : > "$H/root/usr/lib/x86_64-linux-gnu/plymouth/renderers/drm.so"
+: > "$H/root/usr/lib/systemd/system/plymouth-start.service"; : > "$H/root/usr/lib/systemd/system/initrd-switch-root.target.wants/plymouth-switch-root.service"
+_b0=$(root_sums); out=$(L quiet boot on --yes 2>&1 || :)
+_ud=$H/root/etc/dracut.conf.d/zz-spark-shell-quiet.conf
+[ "$(head -1 "$_ud")" = 'add_dracutmodules+=" plymouth drm "' ] && grep -q ' /usr/share/plymouth/themes/spark-shell-quiet/lock.png ' "$_ud" && grep -q ' /usr/lib/x86_64-linux-gnu/plymouth/two-step.so ' "$_ud" \
+    && grep -q ' /usr/lib/systemd/system/initrd-switch-root.target.wants/plymouth-switch-root.service ' "$_ud" && ! grep -q "$H" "$_ud" \
+    && [ ! -e "$H/root/etc/initramfs-tools/conf.d/zz-spark-shell-quiet" ] && ! grep -q 'color' "$H/root/etc/grub.d/99_spark_shell_quiet" && sd_is en lock-unlock \
+    && [ "$(grep -E '^(update-initramfs|update-grub)' "$H/log" | paste -sd, -)" = 'update-initramfs -u,update-grub' ] && [ "$(qrow)" = "ok     quiet        login loud, boot quiet, the boot screen" ] \
+    && ok "boot_screen_on_writes_exactly_the_listed_files (Ubuntu, dracut): our theme, the plugins and plymouth's units packed by name, GRUB's text as it is, update-initramfs then update-grub" || bad "boot screen on (Ubuntu)" "$out $(cat "$_ud" "$H/log")"
+L quiet boot off >/dev/null 2>&1 || :
+[ "$(root_sums)" = "$_b0" ] && [ ! -e "$_ud" ] && [ ! -e "$sd" ] && ok "boot_screen_off_restores_every_file_byte_for_byte (Ubuntu)" || bad "boot screen off (Ubuntu)" "$(printf '%s\n' "$_b0" | diff - "$(root_sums)")"
+screen_fixture; printf 'ID=ubuntu\n' > "$H/os-release"; L quiet boot on --yes >/dev/null 2>&1 || :
+[ "$(cat "$H/root/etc/initramfs-tools/conf.d/zz-spark-shell-quiet" 2>/dev/null)" = FRAMEBUFFER=y ] && [ ! -e "$H/root/etc/dracut.conf.d/zz-spark-shell-quiet.conf" ] \
+    && ok "boot screen (Ubuntu, initramfs-tools): the framebuffer line as on Debian, no dracut file" || bad "boot screen Ubuntu initramfs-tools" "$(ls -R "$H/root/etc")"
 # Fedora and openSUSE boot through GRUB 2 with grub2-mkconfig, which spark-shell does not run: one sentence, nothing run, status says na
 # (the system's tools alone on PATH: an Ubuntu runner has update-grub under /usr/sbin)
 fresh

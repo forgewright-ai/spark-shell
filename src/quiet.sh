@@ -353,21 +353,25 @@ screen_sum() { screen_sums | awk -v p="$1" '$2 == p { print $1 }'; }   # screen_
 os_id() { sed -n 's/^ID=//p' "${SPARK_OS_RELEASE:-/etc/os-release}" 2>/dev/null | tr -d '"' | head -1; }
 screen_family() {   # screen_family SHAPE -> the family the boot screen is built for, or nothing
     case $1 in grub|void) ;; *) return 0 ;; esac
-    case $(os_id):$1 in debian:grub) echo debian ;; void:void) echo void ;; esac
+    case $(os_id):$1 in debian:grub) echo debian ;; ubuntu:grub) echo ubuntu ;; void:void) echo void ;; esac
 }
 screen_image() {   # screen_image FAMILY -> the family's own rebuild of the early boot image
     case $1 in
-        debian) echo 'update-initramfs -u' ;;
+        debian|ubuntu) echo 'update-initramfs -u' ;;
         void) _kv=$(uname -r); echo "dracut -f $ROOT/boot/initramfs-$_kv.img $_kv" ;;   # the running kernel's image, by its name
     esac
 }
 screen_readback() {   # screen_readback FAMILY -> the family's own tool that says the theme plymouth starts with
-    case $1 in debian|void) echo plymouth-set-default-theme ;; esac
+    case $1 in
+        debian|void) echo plymouth-set-default-theme ;;
+        ubuntu) ! command -v plymouth-set-default-theme >/dev/null 2>&1 || echo plymouth-set-default-theme ;;   # where its plymouth still has it
+    esac
 }
 screen_extras() {   # screen_extras FAMILY -> the family's own files the boot screen needs, a path a line
     case $1 in
         debian) echo etc/initramfs-tools/conf.d/zz-spark-shell-quiet ;;   # plymouth's framebuffer in the image
         void) echo etc/dracut.conf.d/zz-spark-shell-quiet.conf ;;   # plymouth in the image
+        ubuntu) if ubuntu_dracut; then echo etc/dracut.conf.d/zz-spark-shell-quiet.conf; else echo etc/initramfs-tools/conf.d/zz-spark-shell-quiet; fi ;;
         all) printf '%s\n' etc/initramfs-tools/conf.d/zz-spark-shell-quiet etc/dracut.conf.d/zz-spark-shell-quiet.conf etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-quiet.conf; return 0 ;;
     esac
     [ "$(init_shape)" != systemd ] || echo etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-quiet.conf   # the loading line stays until the login screen draws
@@ -383,10 +387,22 @@ rc_local_why() {   # -> why /etc/rc.local cannot end plymouth: not run at boot, 
         END { for (i = 1; i <= n; i++) if (l[i] ~ /(^|[;&| \t])exit([ \t;]|$)/ && !(i == n && l[i] ~ /^[ \t]*exit 0[ \t]*$/)) { print "early"; exit } }' "$ROOT/$RC_LOCAL" | grep -q . || return 0
     echo "$(tl 'boot screen: left alone, /etc/rc.local ends early with an exit')"
 }
+ubuntu_dracut() { [ -d "$ROOT/usr/lib/dracut" ]; }   # Ubuntu 25.10 and later build the image with dracut
+ubuntu_dracut_text() {   # Ubuntu's dracut packs only the default theme and none of plymouth's units: ours by name, the plugins and the units as installed
+    printf '%s\n' 'add_dracutmodules+=" plymouth drm "'
+    _ui=''
+    for _uf in "$SCREEN_NAME.plymouth" entry.png bullet.png lock.png throbber-0001.png throbber-0002.png throbber-0003.png throbber-0004.png throbber-0005.png throbber-0006.png throbber-0007.png; do _ui="$_ui /$SCREEN_DIR/$_uf"; done
+    for _uf in "$ROOT"/usr/lib/*/plymouth/two-step.so "$ROOT"/usr/lib/*/plymouth/label*.so "$ROOT"/usr/lib/*/plymouth/renderers/*.so \
+        "$ROOT"/usr/lib/systemd/system/plymouth-start.service "$ROOT"/usr/lib/systemd/system/plymouth-switch-root.service \
+        "$ROOT"/usr/lib/systemd/system/*.wants/plymouth-start.service "$ROOT"/usr/lib/systemd/system/*.wants/plymouth-switch-root.service; do
+        [ ! -e "$_uf" ] || _ui="$_ui ${_uf#"$ROOT"}"
+    done
+    printf 'install_items+="%s "\n' "$_ui"
+}
 screen_extra_text() {   # screen_extra_text PATH -> its lines
     case $1 in
         */initramfs-tools/*) echo 'FRAMEBUFFER=y' ;;
-        */dracut.conf.d/*) echo 'add_dracutmodules+=" plymouth "' ;;
+        */dracut.conf.d/*) if [ "$(os_id)" = ubuntu ]; then ubuntu_dracut_text; else echo 'add_dracutmodules+=" plymouth "'; fi ;;
         */plymouth-quit.service.d/*) printf '%s\n' '[Service]' 'ExecStart=' 'ExecStart=-/usr/bin/plymouth quit --retain-splash' ;;
     esac
 }
