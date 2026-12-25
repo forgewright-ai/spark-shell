@@ -50,7 +50,7 @@ row_wrap() {   # row_wrap HEAD COLUMN WORDS... -- HEAD, its words from COLUMN on
 }
 warn_wrap() {   # warn_wrap LABEL WORDS... -- one row of a list, its words at column 2 + WARN_W (13 unless the list set it: label_width)
     _l=$1; shift
-    if [ -n "${LANG_FN:-}" ]; then _lgt="row|$_l"; ! _tr "$_lgt" || _l=$_lgt; fi   # the label in the person's language, as a row says it (#514)
+    if [ -n "${LANG_FN:-}" ]; then _lgt="part|$_l"; ! _tr "$_lgt" || _l=$_lgt; fi   # the label in the person's language, as a row says it (#514)
     row_wrap "  $_l" $((2 + ${WARN_W:-13})) "$@"
 }
 on_warning_fetches() {   # the rows of what on desktop fetches besides the packages, each with its size, then what they come to: no download is a surprise

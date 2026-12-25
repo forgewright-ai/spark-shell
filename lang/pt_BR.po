@@ -13172,7 +13172,7 @@ msgstr "o espaçamento do início é spark-shell home spacing none, groups ou ro
 msgid "four layouts at most -- remove one first"
 msgstr "quatro layouts no máximo -- remova um primeiro"
 
-# the rows of on, off and check: their status words and labels, said where a row is printed (#514)
+# the rows of on, off and check: their status words and the parts they name, said where a row is printed (#514)
 msgctxt "status"
 msgid "ok"
 msgstr "ok"
@@ -13187,7 +13187,7 @@ msgstr "faria"
 
 msgctxt "status"
 msgid "skip"
-msgstr "pular"
+msgstr "ignora"
 
 msgctxt "status"
 msgid "fetch"
@@ -13199,7 +13199,7 @@ msgstr "gera"
 
 msgctxt "status"
 msgid "link"
-msgstr "liga"
+msgstr "vincula"
 
 msgctxt "status"
 msgid "back"
@@ -13213,270 +13213,270 @@ msgctxt "status"
 msgid "FAIL"
 msgstr "FALHA"
 
-msgctxt "row"
+msgctxt "part"
 msgid "accounts"
 msgstr "contas"
 
-msgctxt "row"
+msgctxt "part"
 msgid "apps"
 msgstr "aplicativos"
 
-msgctxt "row"
+msgctxt "part"
 msgid "art"
 msgstr "arte"
 
-msgctxt "row"
+msgctxt "part"
 msgid "back up"
 msgstr "cópia"
 
-msgctxt "row"
+msgctxt "part"
 msgid "up"
 msgstr "de segurança"
 
-msgctxt "row"
+msgctxt "part"
 msgid "bar"
 msgstr "barra"
 
-msgctxt "row"
+msgctxt "part"
 msgid "bluetooth"
 msgstr "bluetooth"
 
-msgctxt "row"
+msgctxt "part"
 msgid "boot"
 msgstr "inicialização"
 
-msgctxt "row"
+msgctxt "part"
 msgid "builds"
 msgstr "binários"
 
-msgctxt "row"
+msgctxt "part"
 msgid "clipboard"
 msgstr "área de transferência"
 
-msgctxt "row"
+msgctxt "part"
 msgid "compositor"
 msgstr "compositor"
 
-msgctxt "row"
+msgctxt "part"
 msgid "config"
 msgstr "configuração"
 
-msgctxt "row"
+msgctxt "part"
 msgid "desktop"
 msgstr "área de trabalho"
 
-msgctxt "row"
+msgctxt "part"
 msgid "drives"
 msgstr "unidades"
 
-msgctxt "row"
+msgctxt "part"
 msgid "faces"
 msgstr "variantes"
 
-msgctxt "row"
+msgctxt "part"
 msgid "files"
 msgstr "arquivos"
 
-msgctxt "row"
+msgctxt "part"
 msgid "firewall"
 msgstr "firewall"
 
-msgctxt "row"
+msgctxt "part"
 msgid "folders"
 msgstr "pastas"
 
-msgctxt "row"
+msgctxt "part"
 msgid "font"
 msgstr "fonte"
 
-msgctxt "row"
+msgctxt "part"
 msgid "graphics"
 msgstr "gráficos"
 
-msgctxt "row"
+msgctxt "part"
 msgid "groups"
 msgstr "grupos"
 
-msgctxt "row"
+msgctxt "part"
 msgid "guard"
 msgstr "guarda"
 
-msgctxt "row"
+msgctxt "part"
 msgid "hold"
-msgstr "retenção"
+msgstr "inibição"
 
-msgctxt "row"
+msgctxt "part"
 msgid "in all"
 msgstr "no total"
 
-msgctxt "row"
+msgctxt "part"
 msgid "keep"
 msgstr "manter"
 
-msgctxt "row"
+msgctxt "part"
 msgid "light"
 msgstr "brilho"
 
-msgctxt "row"
+msgctxt "part"
 msgid "lock"
 msgstr "bloqueio"
 
-msgctxt "row"
+msgctxt "part"
 msgid "login"
 msgstr "login"
 
-msgctxt "row"
+msgctxt "part"
 msgid "look"
 msgstr "aparência"
 
-msgctxt "row"
+msgctxt "part"
 msgid "machine"
 msgstr "computador"
 
-msgctxt "row"
+msgctxt "part"
 msgid "mcp"
 msgstr "mcp"
 
-msgctxt "row"
+msgctxt "part"
 msgid "media"
 msgstr "mídia"
 
-msgctxt "row"
+msgctxt "part"
 msgid "memory"
 msgstr "memória"
 
-msgctxt "row"
+msgctxt "part"
 msgid "motion"
 msgstr "movimento"
 
-msgctxt "row"
+msgctxt "part"
 msgid "network"
 msgstr "rede"
 
-msgctxt "row"
+msgctxt "part"
 msgid "notes"
 msgstr "notas"
 
-msgctxt "row"
+msgctxt "part"
 msgid "notify"
 msgstr "notificações"
 
-msgctxt "row"
+msgctxt "part"
 msgid "packages"
 msgstr "pacotes"
 
-msgctxt "row"
+msgctxt "part"
 msgid "pad"
 msgstr "pad"
 
-msgctxt "row"
+msgctxt "part"
 msgid "palette"
 msgstr "paleta"
 
-msgctxt "row"
+msgctxt "part"
 msgid "pictures"
 msgstr "imagens"
 
-msgctxt "row"
+msgctxt "part"
 msgid "pointer"
 msgstr "ponteiro"
 
-msgctxt "row"
+msgctxt "part"
 msgid "portals"
 msgstr "portais"
 
-msgctxt "row"
+msgctxt "part"
 msgid "power"
 msgstr "energia"
 
-msgctxt "row"
+msgctxt "part"
 msgid "private"
 msgstr "privado"
 
-msgctxt "row"
+msgctxt "part"
 msgid "programs"
 msgstr "programas"
 
-msgctxt "row"
+msgctxt "part"
 msgid "prompt"
 msgstr "prompt"
 
-msgctxt "row"
+msgctxt "part"
 msgid "quiet"
 msgstr "silêncio"
 
-msgctxt "row"
+msgctxt "part"
 msgid "rc"
 msgstr "rc"
 
-msgctxt "row"
+msgctxt "part"
 msgid "restore"
 msgstr "restaurar"
 
-msgctxt "row"
+msgctxt "part"
 msgid "saver"
 msgstr "protetor de tela"
 
-msgctxt "row"
+msgctxt "part"
 msgid "search"
 msgstr "pesquisa"
 
-msgctxt "row"
+msgctxt "part"
 msgid "semantic"
 msgstr "semântica"
 
-msgctxt "row"
+msgctxt "part"
 msgid "services"
 msgstr "serviços"
 
-msgctxt "row"
+msgctxt "part"
 msgid "sound"
 msgstr "som"
 
-msgctxt "row"
+msgctxt "part"
 msgid "stills"
 msgstr "quadros"
 
-msgctxt "row"
+msgctxt "part"
 msgid "storage"
 msgstr "armazenamento"
 
-msgctxt "row"
+msgctxt "part"
 msgid "terminal"
 msgstr "terminal"
 
-msgctxt "row"
+msgctxt "part"
 msgid "theme"
 msgstr "tema"
 
-msgctxt "row"
+msgctxt "part"
 msgid "tools"
 msgstr "ferramentas"
 
-msgctxt "row"
+msgctxt "part"
 msgid "top"
 msgstr "superior"
 
-msgctxt "row"
+msgctxt "part"
 msgid "upgrade"
 msgstr "atualização"
 
-msgctxt "row"
+msgctxt "part"
 msgid "voice"
 msgstr "voz"
 
-msgctxt "row"
+msgctxt "part"
 msgid "wallpaper"
 msgstr "papel de parede"
 
-msgctxt "row"
+msgctxt "part"
 msgid "wifi"
 msgstr "wifi"
 
-msgctxt "row"
+msgctxt "part"
 msgid "dialog"
 msgstr "diálogo"
 
-msgctxt "row"
+msgctxt "part"
 msgid "root"
 msgstr "root"

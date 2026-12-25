@@ -6579,7 +6579,7 @@ for _r5v in dry check; do
 check in English: exit $_r5erc, its record says $_r5f: $(grep '^FAIL ' "$_r5d/en.record" | head -2)"
     awk 'NR > 0 && $1 ~ /^(ok|todo|would|skip|fetch|render|link|back|warn|FAIL)$/ && length($0) > 20 { print substr($0, 21) }' "$_r5d/en.$_r5v" > "$_r5d/en.texts"
     for _r5l in pt_BR es; do
-        awk '/^msgctxt "(row|status)"$/ { c = substr($2, 2, length($2) - 2); next }
+        awk '/^msgctxt "(part|status)"$/ { c = substr($2, 2, length($2) - 2); next }
              c != "" && /^msgid "/ { m = substr($0, 8, length($0) - 8); next }
              c != "" && /^msgstr "/ { printf "%s\t%s\t%s\n", c, m, substr($0, 9, length($0) - 9); c = "" }' "$REPO/lang/$_r5l.po" > "$_r5d/words"
         _r5rc=0
@@ -6589,7 +6589,7 @@ check in English: exit $_r5erc, its record says $_r5f: $(grep '^FAIL ' "$_r5d/en
 $_r5l: check ended $_r5rc, in English $_r5erc"
         [ "$_r5v" = dry ] || { sed 1d "$_r5h/.local/state/spark-shell/check.last" 2>/dev/null | cmp -s - "$_r5d/en.record" || _r5b="$_r5b
 $_r5l: check's record is not the English one: $(sed 1d "$_r5h/.local/state/spark-shell/check.last" 2>/dev/null | diff "$_r5d/en.record" - | head -4)"; }
-        _r5r=$(LC_ALL=C awk -v W="$_r5d/words" -v T="$_r5d/en.texts" -v K="$REPO/test/rows_lang.known" '
+        _r5r=$(LC_ALL=C awk -v W="$_r5d/words" -v T="$_r5d/en.texts" -v K="$REPO/test/rows_lang.known" "$_u48c"'
             BEGIN { while ((getline l < W) > 0) { split(l, f, "\t")
                         if (f[1] == "status") { K1[f[3]] = 1; K1[f[2]] = 1; if (f[2] != f[3]) EK[f[2]] = 1 }
                         else { TL[f[3]] = f[2]; if (f[2] != f[3]) EL[f[2]] = 1 } }
@@ -6605,16 +6605,22 @@ $_r5l: check's record is not the English one: $(sed 1d "$_r5h/.local/state/spark
               e = ""; for (x in EL) if (length(x) > length(e) && (r == x || index(r, x " ") == 1)) e = x
               if (e != "" && length(e) >= length(t)) { print "label: " $0; next }
               if (t == "") next
+              lc = clen(substr($0, 1, length($0) - length(r))); LC[lc]++; ln[NR] = lc; line[NR] = $0
               w = substr(r, length(t) + 1); sub(/^ +/, "", w)
+              if (w != "") { p = substr($0, 1, length($0) - length(w)); tc[NR] = clen(p); TC[tc[NR]]++; one[NR] = (p ~ /[^ ] $/) }
               if ((w in ET) && english(w) && !(TL[t] in KN)) print "words (" TL[t] " is not in test/rows_lang.known): " $0 }
-            END { print "rows " rows + 0 }' "$_r5d/out" || :)
+            END { for (c in LC) if (LC[c] > LC[L] || L == "") L = c
+                  for (c in TC) if (TC[c] > TC[C] || C == "") C = c
+                  for (i in ln) if (ln[i] != L) print "label at column " ln[i] ", the others at " L ": " line[i]
+                  for (i in tc) if (tc[i] != C && !(tc[i] > C && one[i])) print "words at column " tc[i] ", the others at " C ": " line[i]
+                  print "rows " rows + 0 }' "$_r5d/out" || :)
         _r5n="$_r5n $_r5l/$_r5v:${_r5r##*rows }"
         _r5r=${_r5r%rows *}; [ "${_r5n##*:}" -ge 8 ] || _r5r="$_r5r too few rows to read: $(head -5 "$_r5d/out")"
         [ -z "$(printf '%s' "$_r5r" | tr -d '\n')" ] || _r5b="$_r5b
 $_r5l $_r5c: $_r5r"
     done
 done
-[ -z "$_r5b" ] && ok "on desktop --dry-run and check in pt_BR and es: no status word or label in English, words only under a label of test/rows_lang.known, check's record English and its exit the record's in each language (#514;$_r5n)" || bad "rows in pt_BR and es (#514)" "$_r5b"
+[ -z "$_r5b" ] && ok "on desktop --dry-run and check in pt_BR and es: no status word or label in English, words only under a label of test/rows_lang.known, the labels and the words each at one column (a longer label keeps one space), check's record English and its exit the record's in each language (#514;$_r5n)" || bad "rows in pt_BR and es (#514)" "$_r5b"
 unset -f _r5
 # on --yes and --dry-run take the screen's marks, unseen (the owner, 2026-12-15): on a new machine the designed
 # experience, the login screen among it; on terminal the terminal alone; a machine set up before keeps what it has. Dry

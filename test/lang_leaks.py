@@ -487,7 +487,7 @@ def pieces_covered(s):
 
 
 # The rows of on, off and check (#514): the helper, then where its status word, label and words stand among its arguments.
-# row and chk translate the status word and the label themselves (contexts status and row); the words are the call's own
+# row and chk translate the status word and the label themselves (contexts status and part); the words are the call's own
 ROW_ARGS = {"row": ("kind", "label", "text"), "ok": ("label", "text"), "skip": ("label", "text"), "need": ("label", "text"),
             "fetching": ("label", "text"), "write_failed": ("label", "text"), "chk": ("label", "status", "text", "remedy"),
             "warn_wrap": ("label", "text"), "packages_stop": ("text",), "seat_root": ("verb", "text"), "root_sudo_once": ("text",),
@@ -550,7 +550,7 @@ def row_literal(tok):
 
 
 def row_leaks(code):
-    """The words of the rows' helpers a catalog does not say: a status word with no status| entry, a label with no row|
+    """The words of the rows' helpers a catalog does not say: a status word with no status| entry, a label with no part|
     entry, and the words of a row that are not through tl (a command as a remedy aside)."""
     out = []
     for m in ROW_CALL.finditer(code):
@@ -581,8 +581,8 @@ def row_leaks(code):
                 out.append("status|" + s)
             elif role == "status" and s in CHK_STATUS and ("status|" + CHK_STATUS[s]) not in FORMS:
                 out.append("status|" + CHK_STATUS[s])
-            elif role == "label" and LABEL_WORD.match(s) and ("row|" + s) not in FORMS:
-                out.append("row|" + s)
+            elif role == "label" and LABEL_WORD.match(s) and ("part|" + s) not in FORMS:
+                out.append("part|" + s)
     return out
 
 

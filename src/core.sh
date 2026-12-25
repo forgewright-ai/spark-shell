@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- core: the paths, the rows, the flags, the temp folder and the traps
 # sets: CONFIG CONFIG_DIR LAYOUT_NOT_APPS LAYOUT_ON LAYOUT_SHELLS MODE NL OS PULSE ROOT SPARK_CONFIG_DIR STATE_DIR TAB THEME_ENV TMP VERBOSE YES
-# reads: LANG_FN REPO
+# reads: LANG_DIR LANG_FN LANG_NOW LETTERS_AWK REPO
 OS=$(uname -s)
 CONFIG_DIR=${XDG_CONFIG_HOME:-$HOME/.config}/spark-shell
 CONFIG=$CONFIG_DIR/config
@@ -85,9 +85,21 @@ wrap_text() {   # wrap_text WIDTH -> stdin's lines broken at spaces, WIDTH chara
           print out }'
 }
 row_pad() { _rp=$1; text_width "$1"; while [ "$_tw" -lt "$2" ]; do _rp="$_rp "; _tw=$((_tw + 1)); done; }   # row_pad TEXT WIDTH -> _rp, TEXT and spaces to WIDTH letters: printf's %-12s pads bytes in dash
-row_said() {   # row_said KIND LABEL -> _rsk and _rsl, the status word and the label in the person's language (contexts status and row), padded to 6 and 12 letters (#514)
-    _lgt="status|$1"; _tr "$_lgt" || _lgt=$1; row_pad "$_lgt" 6; _rsk=$_rp
-    _lgt="row|$2"; _tr "$_lgt" || _lgt=$2; row_pad "$_lgt" 12; _rsl=$_rp
+row_widths() {   # -> _rswk and _rswl, the language's columns: its longest status word and label (contexts status and part), 16 letters at most (a longer label keeps one space before its words), read once from its catalog
+    _rsw=$LANG_NOW
+    # shellcheck disable=SC2046   # two numbers
+    set -- $(LC_ALL=C awk "$LETTERS_AWK"'
+        /^msgctxt "(part|status)"$/ { c = $2; next }
+        c != "" && /^msgstr "/ { n = clen(substr($0, 9, length($0) - 9))
+            if (c == "\"status\"") { if (n > k) k = n } else if (n > l) l = n
+            c = "" }
+        END { print k, (l > 16 ? 16 : l) }' "$LANG_DIR/$LANG_NOW.po" 2>/dev/null)
+    _rswk=${1:-6}; _rswl=${2:-12}
+}
+row_said() {   # row_said KIND LABEL -> _rsk and _rsl, the status word and the label in the person's language (contexts status and part), padded to the language's columns (#514)
+    [ "${_rsw:-}" = "$LANG_NOW" ] || row_widths
+    _lgt="status|$1"; _tr "$_lgt" || _lgt=$1; row_pad "$_lgt" "$_rswk"; _rsk=$_rp
+    _lgt="part|$2"; _tr "$_lgt" || _lgt=$2; row_pad "$_lgt" "$_rswl"; _rsl=$_rp
 }
 row() {   # row KIND LABEL [WORDS] -- one row of on, off and the verbs: in English as it always was, else its status word and label from the catalog
     if [ -z "${LANG_FN:-}" ]; then printf '%-6s %-12s %s\n' "$1" "$2" "${3:-}"; else row_said "$1" "$2"; printf '%s %s %s\n' "$_rsk" "$_rsl" "${3:-}"; fi
