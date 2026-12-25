@@ -6708,7 +6708,7 @@ $_r5l $_r5c: $_r5r"
 done
 _r5k=$(awk '{ print $2 }' "$_r5d/en.record" | sort -u | tr '\n' ' ')
 [ -z "$_r5b" ] && ok "on desktop --dry-run and check in pt_BR and es: no status word or label in English, words only under a label of test/rows_lang.known, the labels and the words each at one column (a longer label keeps one space), check's record English and its exit the record's in each language (#514;$_r5n; checks read: $_r5k)" || bad "rows in pt_BR and es (#514)" "$_r5b"
-unset -f _r5
+unset -f _r5; rm -f "$H/sudo.log"   # on terminal --yes asked the sudo stand-in (sudo -n true): the cases below count a stopped run's
 # #514: in_english gives a command's words in English and the language back on every way out (a return, a failure), so
 # the next row is the person's again; a check's words given through it stay English in the record, its row says the rest
 _r5u=$(tmpd)
@@ -7085,6 +7085,7 @@ _rnb=''
 _rnl() { printf '%s\n' "$1" | awk '$1 == "would" { print $2 }' | sort -u | paste -sd' ' -; }   # _rnl OUT -> the steps with a would row
 for _rnf in clean_debian void_sound; do
     $_rnf
+    [ "$_rnf" != void_sound ] || mkdir -p "$H/root/etc/sv/dbus" "$H/root/etc/sv/bluetoothd"   # bluez's services, as its package brings them: with the tools the step has its rows
     for _rnv in 'on desktop' 'on login' on; do
         # shellcheck disable=SC2086   # the verb's words
         _rnw=$(L $_rnv --dry-run </dev/null 2>&1) || :; printf '%s\n' "$_rnw" > "$H/with.$(printf '%s' "$_rnv" | tr ' ' _)"
