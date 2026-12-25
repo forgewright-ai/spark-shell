@@ -30,13 +30,14 @@ pub fn date_said(fmt: &str, weekday: usize, day: u32, month: usize, year: i32) -
         ],
     )
 }
-/// A short month name, 0 for January: the catalog holds the twelve as one message, English the key.
+/// A short month name, 0 for January, lowercase as every word the dialog says (group six): the catalog holds the
+/// twelve as one message, English the key.
 pub fn month_short(i: usize) -> String {
-    short_names("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec", i % 12)
+    short_names("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec", i % 12).to_lowercase()
 }
 /// A short weekday name, 0 for Sunday.
 pub fn weekday_short(i: usize) -> String {
-    short_names("Sun Mon Tue Wed Thu Fri Sat", i % 7)
+    short_names("Sun Mon Tue Wed Thu Fri Sat", i % 7).to_lowercase()
 }
 fn short_names(msg: &str, i: usize) -> String {
     let words = spark_theme::lang::tr(msg);
@@ -48,15 +49,15 @@ fn short_names(msg: &str, i: usize) -> String {
 }
 /// A month's name, 0 for January, in the person's language as it is now: the English ones are the catalog's keys.
 pub fn month(i: usize) -> String {
-    spark_theme::lang::tr(MONTHS[i % 12])
+    spark_theme::lang::tr(MONTHS[i % 12]).to_lowercase()
 }
 /// A weekday's short head, 0 for Sunday.
 pub fn day_head(i: usize) -> String {
-    spark_theme::lang::tr(DAYS[i % 7])
+    spark_theme::lang::tr(DAYS[i % 7]).to_lowercase()
 }
 /// A weekday's name, 0 for Sunday.
 pub fn weekday_name(i: usize) -> String {
-    spark_theme::lang::tr(WEEKDAYS[i % 7])
+    spark_theme::lang::tr(WEEKDAYS[i % 7]).to_lowercase()
 }
 
 pub fn leap(y: i32) -> bool {

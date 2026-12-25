@@ -1119,12 +1119,12 @@ fn the_calendar_shows_the_time_in_large_figures() {
 fn the_calendar_draws_this_month_and_the_next_side_by_side() {
     let app = calendar_app(true);
     let (_, _, rows) = drawn(&app);
-    let y = rows.iter().position(|r| r.starts_with("  October 2026")).expect("this month");
+    let y = rows.iter().position(|r| r.starts_with("  october 2026")).expect("this month");
     let top = spark_dialog::ui::head(&app).content as usize;
     assert_eq!(y, top + 5 + 1, "under the head: the time's five rows of figures, a row of air, then the months");
-    assert_eq!(at(&rows[y], "November 2026"), Some(32), "the next month on the same row");
-    assert_eq!(at(&rows[y + 1], "Su"), Some(2));
-    assert_eq!(rows[y + 1].matches("Su").count(), 2, "a weekday line under each month");
+    assert_eq!(at(&rows[y], "november 2026"), Some(32), "the next month on the same row");
+    assert_eq!(at(&rows[y + 1], "su"), Some(2));
+    assert_eq!(rows[y + 1].matches("su").count(), 2, "a weekday line under each month");
     // November 2026 is five weeks, all of it inside the 60 columns
     assert!(rows[y + 2..y + 7].iter().any(|r| r.trim_end().ends_with("30") && r.chars().count() <= 60));
 }
@@ -1132,7 +1132,7 @@ fn the_calendar_draws_this_month_and_the_next_side_by_side() {
 #[test]
 fn a_day_with_a_reminder_is_in_the_accent_and_today_is_a_chip() {
     let (b, p, rows) = drawn(&calendar_app(true));
-    let y = rows.iter().position(|r| r.starts_with("  October 2026")).unwrap() as u16;
+    let y = rows.iter().position(|r| r.starts_with("  october 2026")).unwrap() as u16;
     // October 2026: the 23rd is a Friday of the fourth week, column 2 + 5 * 4
     let (x, wk) = (22u16, y + 2 + 3);
     assert_eq!(format!("{}{}", b[(x, wk)].symbol(), b[(x + 1, wk)].symbol()), "23");
@@ -1181,8 +1181,8 @@ fn the_reminders_under_the_months_are_rows_to_pick_in_their_groups() {
 #[test]
 fn the_calendar_with_no_reminders_is_the_two_months() {
     let (b, p, rows) = drawn(&calendar_app(false));
-    let y = rows.iter().position(|r| r.starts_with("  October 2026")).unwrap();
-    assert_eq!(at(&rows[y], "November 2026"), Some(32));
+    let y = rows.iter().position(|r| r.starts_with("  october 2026")).unwrap();
+    assert_eq!(at(&rows[y], "november 2026"), Some(32));
     let last = rows.iter().rposition(|r| r.contains("31")).unwrap();
     assert!(rows[last + 1..last + 6].iter().all(|r| r.trim().is_empty()));
     // no day in the accent

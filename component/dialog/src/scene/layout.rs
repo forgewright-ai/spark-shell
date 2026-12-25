@@ -303,7 +303,9 @@ fn more_line(pen: &mut Pen, rows: &[Row], area: Area, shape: Shape, off: f64) {
             (K::Words(text, ..), _) if text.is_empty() => true,
             (K::Words(..), Some(K::Words(before, ..))) => under && !before.is_empty(),
             (K::Pair(label, _), Some(K::Pair(..))) => under && label.is_empty(),
-            _ => false,
+            // a wrapped name's next line is the same row, lit and clicked as it (group six: "61 more" in pt_BR where
+            // en said "51 more" over the same rows)
+            _ => r.pick.is_some() && at.checked_sub(1).is_some_and(|b| rows[b].pick == r.pick),
         };
         if y > area.bottom + 0.5 && !goes_on && !matches!(r.k, K::Gap(_) | K::Rule | K::Head(..)) {
             cut.push(match &r.k {
@@ -409,6 +411,12 @@ fn draw_row(pen: &mut Pen, k: &K, c: &Placed) {
         K::Pair(label, value) => pair(pen, c, label, value),
         K::Fact(label, value) => fact(pen, c, label, value),
         K::Stated(name, value) => stated(pen, c, name, value),
+        K::Link(name, value) => {
+            let (m, t) = (*pen.m, pen.t);
+            pen.opens_at(c.end, c.mid, t.muted);
+            let _ = m;
+            stated(pen, c, name, value);
+        }
         K::Aside(inner, word) => {
             let (m, t) = (*pen.m, pen.t);
             let base = c.mid + m.px(BASELINE);

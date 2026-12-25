@@ -623,16 +623,17 @@ fn the_check_in_the_actions_column_stands_clear_of_its_value() {
 /// Rule 4 in full screen: a look does not open, so its pane says its name and its sentence and lists nothing (its
 /// sizes read "12 10 12 14 16", the check on the first).
 #[test]
-fn a_look_lit_in_full_screen_says_its_name_and_sentence_and_lists_nothing() {
+fn a_look_of_sizes_lit_in_full_screen_lists_its_sizes() {
     for (w, h, pane) in [(1920.0, 1080.0, 1480.0), (1200.0, 1920.0, 640.0)] {
         let s = frame(&mut lit("home", "text size"), w, h);
         let ws: Vec<_> = words(&s).into_iter().filter(|x| x.1 >= pane).collect();
-        assert!(!ws.iter().any(|x| x.0 == "\u{2713}" || x.0 == "14" || x.0 == "16"), "{w}x{h}: {ws:?}");
-        // home's rows have no sentence (group six): a name alone says nothing the page does not, so the pane is empty
-        assert!(
-            !ws.iter().any(|x| x.0.starts_with("text") || x.0.starts_with("how large the words")),
-            "{w}x{h}: nothing: {ws:?}"
-        );
+        // a look of sizes lists them in its pane, as a pick its values (group six, built: home dialog's text size)
+        assert!(ws.iter().any(|x| x.0 == "\u{2713}"), "{w}x{h}: the size in use checked: {ws:?}");
+        for size in ["auto 12", "10", "12", "14", "16"] {
+            assert_eq!(ws.iter().filter(|x| x.0 == size).count(), 1, "{w}x{h}: {size} once: {ws:?}");
+        }
+        // home's rows have no sentence (group six): the pane says the name and the sizes, nothing more
+        assert!(!ws.iter().any(|x| x.0.starts_with("how large the words")), "{w}x{h}: {ws:?}");
     }
 }
 

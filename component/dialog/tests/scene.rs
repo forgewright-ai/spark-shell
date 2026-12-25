@@ -745,7 +745,8 @@ fn right_goes_in_a_level_and_left_goes_back_one() {
 fn the_app_spacing_setting_sets_an_apps_row() {
     use spark_dialog::preferences::Spacing;
     let mut a = apps();
-    for (spacing, h) in [(Spacing::None, 44.0), (Spacing::Groups, 50.0), (Spacing::Rows, 56.0)] {
+    // group six: an app is a row as every page's; "groups" sets the groups apart, "rows" the rows too
+    for (spacing, h) in [(Spacing::None, 44.0), (Spacing::Groups, 44.0), (Spacing::Rows, 56.0)] {
         a.apps.spacing = spacing;
         let s = scene(&mut a, 600.0, 800.0);
         assert_eq!(word(&s, "foot").1 - word(&s, "bwatch").1, h, "{spacing:?}");
@@ -1380,21 +1381,21 @@ fn the_calendar_is_today_large_and_the_months_side_by_side() {
     assert_eq!(kind(&a), Kind::Calendar);
     let s = scene(&mut a, 600.0, 800.0);
     assert!(!words(&s).iter().any(|w| w.0 == "19:21"), "no clock: the bar has the time");
-    assert_eq!(word(&s, "Saturday").2, Size::Small);
-    assert_eq!(word(&s, "21 November 2026").2, Size::Title3);
+    assert_eq!(word(&s, "saturday").2, Size::Small);
+    assert_eq!(word(&s, "21 november 2026").2, Size::Title3);
     assert!(
-        !words(&s).iter().any(|w| w.0 == "November 2026"),
+        !words(&s).iter().any(|w| w.0 == "november 2026"),
         "one month under the date, which says it (group six)"
     );
     let today = words(&s).into_iter().find(|w| w.0 == "21" && w.4).expect("today, bold");
     assert!(fills(&s, ACCENT).iter().any(|f| f.1 > today.2 && f.3 == 2.0), "today underlined");
-    assert!(!words(&s).iter().any(|w| w.0 == "December 2026"), "one month at the start size");
+    assert!(!words(&s).iter().any(|w| w.0 == "december 2026"), "one month at the start size");
     // full screen (v0.174): the frame, the month large in the page, a week a line, today underlined; beside it a new
     // reminder and the months before and after
     let wide = scene(&mut a, 1920.0, 1080.0);
-    assert_eq!(word(&wide, "November 2026"), (792.0, 97.0 + 115.0 - M.big[2].1, Size::Title, false));
-    assert_eq!(word(&wide, "today, Saturday 21 November").2, Size::Lead);
-    assert!(!words(&wide).iter().any(|w| w.0 == "December 2026"), "one month, large");
+    assert_eq!(word(&wide, "november 2026"), (792.0, 97.0 + 115.0 - M.big[2].1, Size::Title, false));
+    assert_eq!(word(&wide, "today, saturday 21 november").2, Size::Lead);
+    assert!(!words(&wide).iter().any(|w| w.0 == "december 2026"), "one month, large");
     let today = words(&wide).into_iter().find(|w| w.0 == "21" && w.4).expect("today, bold");
     assert!(today.1 > 792.0 && today.1 < 1432.0, "in the page: {today:?}");
     assert!(fills(&wide, ACCENT).iter().any(|f| f.1 > today.2 && f.3 == 2.0), "today underlined");
@@ -1407,7 +1408,7 @@ fn the_calendar_is_today_large_and_the_months_side_by_side() {
     );
     // turned (group six): three months named side by side, and the actions beside the rows
     let turned = scene(&mut a, 1200.0, 1920.0);
-    for month in ["November 2026", "December 2026", "January 2027"] {
+    for month in ["november 2026", "december 2026", "january 2027"] {
         assert_eq!(word(&turned, month).2, Size::Small, "{month}");
     }
     assert!(word(&turned, "previous month").0 > 600.0, "the actions beside the rows");
@@ -4204,4 +4205,55 @@ fn full_screen_and_turned_files_show_the_lit_item_and_its_actions_without_f9() {
     (a.in_list, a.sel, a.list_keys) = (true, 3, true);
     a.files_follow();
     assert!(!a.files.pane);
+}
+
+/// Group six, built (points 13 to 17): F1 opens help / keys under help; at full screen a key has no pane, so each
+/// task is said once; no foot line repeats the lit row; the more line counts a wrapped task once.
+#[test]
+fn help_keys_is_a_level_under_help_with_no_pane_and_no_foot_line() {
+    let mut a = home();
+    a.hint_key(HintKey::Help);
+    assert!(matches!(&a.view, View::HelpPart(k) if k == "keys"), "{:?}", a.view);
+    let path = a.path().expect("a path line");
+    assert_eq!((path.parent.as_str(), path.here.as_str()), ("help", "keys"));
+    (a.wide, a.wide3, a.pane_fits) = (true, true, true);
+    let s = scene(&mut a, 1920.0, 1080.0);
+    let said: Vec<String> = words(&s).into_iter().map(|w| w.0).collect();
+    let lit = said.iter().find(|w| w.as_str() == "open the selected row").cloned().expect("the lit task");
+    assert_eq!(said.iter().filter(|w| **w == lit).count(), 1, "the lit task once, no pane repeats it: {said:?}");
+    assert!(!said.iter().any(|w| w == "groups" || w.contains('\u{b7}')), "no pane, no foot line: {said:?}");
+    assert!(!said.iter().any(|w| w.contains('\u{2026}')), "no task cut: {said:?}");
+}
+
+/// Group six, built (point 9): an app's icon stands in the gutter left of its name: the icons' clip takes the
+/// window's width, so a picture there is whole.
+#[test]
+fn an_apps_icon_in_the_gutter_is_inside_the_icons_clip() {
+    let mut a = apps();
+    let s = scene(&mut a, 600.0, 800.0);
+    assert_eq!((s.icon_clip.0, s.icon_clip.2), (0.0, 600.0));
+}
+
+/// Group six, built (point 3): a fact's name too long for its column wraps under itself, never cut.
+#[test]
+fn a_facts_long_name_wraps_never_cut() {
+    let mut a = home();
+    a.view = View::Section(0);
+    let mut p = Provider::new("home");
+    p.ready = true;
+    p.rows = spark_dialog::model::rows(
+        &json!({"title":"home dialog","rows":[
+            {"id":"home:meaning","text":"search by what it means across every page","columns":["needs spark"],"kind":"fact","muted":true},
+            {"id":"home:other","text":"attach","columns":["needs spark"],"kind":"fact","muted":true},
+            {"id":"home:clip","text":"clipboard history","switch":{"on":true,"turn_on":{"name":"home_set","arguments":{}},"turn_off":{"name":"home_set","arguments":{}}}}
+        ]})
+        .to_string(),
+    )
+    .unwrap();
+    a.providers = vec![p];
+    a.rest_light();
+    let s = scene(&mut a, 600.0, 800.0);
+    let said: Vec<String> = words(&s).into_iter().map(|w| w.0).collect();
+    assert!(!said.iter().any(|w| w.contains('\u{2026}')), "{said:?}");
+    assert!(said.iter().any(|w| w == "needs spark"), "{said:?}");
 }

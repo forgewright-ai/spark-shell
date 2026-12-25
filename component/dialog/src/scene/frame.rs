@@ -833,8 +833,10 @@ pub(super) fn shown(app: &App, items: &[Item]) -> Option<(usize, Item)> {
 pub(super) fn place(app: &App, pen: &Pen, f: &Frame, items: &[Item]) -> Look {
     let room = f.page.right - f.page.left;
     let Some((n, it)) = shown(app, items) else { return Look::default() };
-    if let Item::Key(words, key, _) = &it {
-        return help(app, pen, items, n, words, key);
+    // a key has no actions: no pane, the page with its lit row alone (group six)
+    if let Item::Key(..) = &it {
+        let _ = n;
+        return Look::default();
     }
     match (app.prov_of(&it), app.row_ref(&it)) {
         (Some(p), Some(r)) => place_row(app, pen, p, r, room),
@@ -1127,82 +1129,6 @@ fn workspace(app: &App, pen: &Pen, p: usize, r: &model::Row, room: f64) -> Look 
             pick: None,
             k: K::Desk(Box::new(desk)),
         });
-    }
-    look
-}
-
-/// Help's page of a key: the key in large type, what it does under it, then the keys of its group, the lit one marked;
-/// beside it the groups, a click away.
-fn help(app: &App, pen: &Pen, items: &[Item], n: usize, words: &str, key: &str) -> Look {
-    let m = *pen.m;
-    let mut group = String::new();
-    let mut groups: Vec<(String, Option<usize>)> = vec![];
-    let mut mine: Vec<(String, String, bool)> = vec![];
-    let mut pick = 0;
-    let mut current = String::new();
-    for it in items {
-        match it {
-            Item::Heading(h) => {
-                current = h.clone();
-                groups.push((h.clone(), None));
-            }
-            Item::Key(w, k, _) => {
-                if let Some(g) = groups.last_mut().filter(|g| g.1.is_none()) {
-                    g.1 = Some(pick);
-                }
-                let lit = pick == n;
-                if lit {
-                    group = current.clone();
-                }
-                mine.push((current.clone(), format!("{w}\u{1f}{k}"), lit));
-            }
-            _ => {}
-        }
-        if app.pickable_item(it) {
-            pick += 1;
-        }
-    }
-    let mut look = Look {
-        name: if key.is_empty() { words.to_string() } else { key.to_string() },
-        what: if key.is_empty() { String::new() } else { words.to_string() },
-        ..Look::default()
-    };
-    if !group.is_empty() {
-        look.body.push(head(&m, &group));
-        for (g, wk, lit) in mine.into_iter().filter(|(g, ..)| *g == group) {
-            let _ = g;
-            let (w, k) = wk.split_once('\u{1f}').unwrap_or((&wk, ""));
-            look.body.push(Row {
-                h: m.px(36.0),
-                pick: None,
-                k: K::One {
-                    icon: None,
-                    sign: if lit { "dot" } else { "blank" },
-                    swatch: vec![],
-                    name: w.to_string(),
-                    muted: !lit,
-                    words: String::new(),
-                    end: End::None,
-                    tail: false,
-                    accent: false,
-                    key: k.to_string(),
-                    signal: None,
-                    far: false,
-                },
-            });
-        }
-    }
-    look.acts.push(Act::Head("groups".to_string()));
-    for (g, first) in groups {
-        if let Some(first) = first {
-            look.acts.push(Act::Do {
-                words: g.clone(),
-                key: String::new(),
-                value: String::new(),
-                on: g == group,
-                target: Some(Target::Pick(first)),
-            });
-        }
     }
     look
 }

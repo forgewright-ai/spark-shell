@@ -106,6 +106,9 @@ impl Choice {
 /// A row's control before it is laid.
 enum Control {
     Pick(String),
+    /// A typed value (group six: home dialog's file types): at the stop as a pick's value, with no chevron, since
+    /// Enter asks for the value and opens no list.
+    Typed(String),
     Look(Vec<Opt>),
     Gauge(Gauge),
     Switch(bool),
@@ -222,6 +225,11 @@ fn control(app: &App, row: &model::Row) -> Option<Control> {
     if row.step.is_none() && row.kind == Some(crate::row_kind::RowKind::Choice) {
         return Some(Control::Pick(row.columns.first().cloned().unwrap_or_default()));
     }
+    // a typed row with its value: the value at the stop
+    if row.step.is_none() && crate::row_kind::of(row) == crate::row_kind::RowKind::Text {
+        let value = row.columns.join(" ");
+        return (!value.trim().is_empty()).then_some(Control::Typed(value));
+    }
     let st = row.step.as_ref()?;
     let control = match st.kind {
         StepKind::Pick => Control::Pick(st.value().to_string()),
@@ -259,6 +267,7 @@ pub(crate) fn in_cells(app: &App, row: &model::Row) -> Option<Shown> {
     Some(match control(app, row)? {
         Control::Switch(on) => Shown::Switch(on),
         Control::Pick(v) => Shown::Words(cut(&v), true),
+        Control::Typed(v) => Shown::Words(cut(&v), false),
         Control::Look(opts) => {
             let on = opts.into_iter().find(|o| o.on)?;
             Shown::Words(if on.caption.is_empty() { on.word } else { on.caption }, false)
@@ -287,10 +296,29 @@ pub(crate) fn in_cells(app: &App, row: &model::Row) -> Option<Shown> {
 /// captions; a pick's and an amount's values each by its own words.
 pub(super) fn opts(app: &App, item: &Item) -> Vec<(String, usize, bool)> {
     match parts(app, item) {
-        Some((_, Control::Look(samples))) => samples
-            .into_iter()
-            .map(|o| (if o.caption.is_empty() { o.word } else { o.caption }, o.k, o.on))
-            .collect(),
+        Some((_, Control::Look(samples))) => {
+            // a list says each value whole: "auto" keeps its word with the size it gives, where its sample's caption
+            // is the size alone
+            let shown = |k: usize| {
+                app.row_ref(item)
+                    .and_then(|r| r.step.as_ref())
+                    .and_then(|st| st.values.get(k))
+                    .map(|v| v.shown.clone())
+            };
+            samples
+                .into_iter()
+                .map(|o| {
+                    let words = if o.word == "auto" {
+                        shown(o.k).unwrap_or(o.word)
+                    } else if o.caption.is_empty() {
+                        o.word
+                    } else {
+                        o.caption
+                    };
+                    (words, o.k, o.on)
+                })
+                .collect()
+        }
         Some((_, Control::Pick(_) | Control::Gauge(_))) => app
             .row_ref(item)
             .and_then(|r| r.step.as_ref())
@@ -350,6 +378,7 @@ pub(super) fn of(app: &App, m: &Metrics, item: &Item, room: f64, column: f64) ->
     Some(match control {
         Control::Switch(on) => (target + lines, laid(Laid::Switch(on), m.px(28.0))),
         Control::Pick(value) => (target + lines, laid(Laid::Pick(cut(&value), true), m.px(28.0))),
+        Control::Typed(value) => (target + lines, laid(Laid::Pick(cut(&value), false), m.px(28.0))),
         Control::Look(samples) => {
             // each sample as wide as it, or as its caption and two letters (rule B 4, the slot line): a long caption
             // ("the theme's") widens its own sample alone and never runs into the next

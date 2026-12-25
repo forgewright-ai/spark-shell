@@ -77,6 +77,16 @@
 - A color's contrast, a file's page count and the page shown, a
   picture turned, a sound's time and a palette's name are said in
   your language.
+- Home dialog: file types shows its value at the right, and text
+  size lists its sizes beside the page at full screen.
+- Calendar and files: days and months are lower case, and the
+  calendar no longer repeats the lit row at its foot.
+- Clock: a synced clock is said as synced in every language.
+- Apps: each app row is as tall as other rows, names stand in one
+  column, and icons are whole.
+- Help: keys sits under help with its count of shortcuts, a task
+  is said once with no side panel, and the more line counts rows,
+  not lines.
 
 ## v0.238.2
 

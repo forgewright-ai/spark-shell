@@ -121,6 +121,8 @@ impl App {
                 here: pv.row().text.clone(),
             }),
             View::Found(_, _) => path(tr("home"), title),
+            // a part of help is a level under help: "help / keys" (group six)
+            View::HelpPart(_) => path(tr("help"), title),
             _ => path(self.parent_page().map_or_else(|| tr("home"), PageId::name), title),
         }
     }

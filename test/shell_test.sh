@@ -16983,6 +16983,11 @@ rm -f "$HOME/.local/state/spark-shell/panel/time_sync"   # the probe's minute, f
 out=$(L desktop time); L desktop time >/dev/null
 printf '%s' "$out" | grep -qx 'clock synced by chrony' && [ "$(cat "$HOME/chronyc.args")" = '-n tracking' ] \
     && ok "time: native sync is read from chrony with no name lookup (-n), once a minute: a lookup that times out held every clock row 5 s (#97)" || bad "time sync" "$out $(cat "$HOME/chronyc.args" 2>&1)"
+# the minute's cache keeps a code: read in another language within the minute, the clock is still synced (group six:
+# en said "UTC, synced" and pt_BR "UTC, nao sincronizado" on one machine)
+out=$(export SPARK_LANG=pt_BR; L desktop time)
+[ "$(sed -n 2p "$HOME/.local/state/spark-shell/panel/time_sync")" = synced-chrony ] && printf '%s' "$out" | grep -q 'sincronizado pelo chrony' \
+    && ok "time: the sync kept for a minute is a code, so another language says it synced in its own words" || bad "time sync language" "$out"
 L desktop time zone Etc/UTC --yes --dry-run >/dev/null
 [ "$(readlink "$H/root/etc/localtime")" = "$H/root/usr/share/zoneinfo/Etc/GMT" ] && ok "time: dry-run does not change the native zone" || bad "time dry-run"
 # runit with two sync services installed: off takes down the one enabled, and on brings back that one, its link as it was

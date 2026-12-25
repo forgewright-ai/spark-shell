@@ -370,7 +370,7 @@ fn files_sheet_speaks_spanish() {
 #[test]
 fn apps_page_speaks_spanish() {
     spanish();
-    common::apps_page_is_said_in_the_language(&["sistema", "aplicaciones ocultas", "ninguna", "abrir", "detalles", "ocultar", "mover"]);
+    common::apps_page_is_said_in_the_language(&["sistema", "ocultas", "ninguna", "abrir", "detalles", "ocultar", "mover"]);
 }
 
 /// Help (group six): its parts whole, a long name wrapped, the count once at full screen.

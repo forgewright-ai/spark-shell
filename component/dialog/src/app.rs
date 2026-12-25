@@ -10056,6 +10056,10 @@ impl App {
                 }
             }
         }
+        // help's reference rows open nothing: no dim Enter with no word (group six)
+        if matches!(self.view, View::Help | View::HelpPart(_)) && !places.enter.live {
+            places.enter.key.clear();
+        }
         if self.view == View::Preview && self.preview.as_ref().is_some_and(|pv| pv.origin.is_some()) {
             if !places.actions.live {
                 places.actions.key.clear();

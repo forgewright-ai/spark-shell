@@ -248,34 +248,45 @@ clock_set_rows() {   # the time rows: automatic time, a switch; the date and the
     if [ "$_csa" = on ]; then printf -- '-\t%s\tshow\t|%s|||date\n-\t%s\tshow\t|%s|||time\n' "$(tl 'date')" "$(date +%Y-%m-%d)" "$(tl 'time')" "$(clock_text)"
     else printf -- '-\t%s\tdate\t|%s|||date\n-\t%s\ttime\t|%s|||time\n' "$(tl 'date')" "$(date +%Y-%m-%d)" "$(tl 'time')" "$(clock_text)"; fi
 }
-time_sync() { panel_cache time_sync 60 time_sync_probe; }   # once a minute: a probe can wait on the network
-time_sync_probe() {
+time_sync_state() { panel_cache time_sync 60 time_sync_probe; }   # once a minute: a probe can wait on the network
+time_sync() {   # -> the clock's sync in words, in the language now: the cache keeps a code, so a language change never reads another's words
+    case $(time_sync_state) in
+        synced) tl 'clock synced' ;;
+        unsynced) tl 'clock not synced' ;;
+        synced-chrony) tl 'clock synced by chrony' ;;
+        unsynced-chrony) tl 'clock not synced by chrony' ;;
+        synced-ntpd) tl 'clock synced by ntpd' ;;
+        unsynced-ntpd) tl 'clock not synced by ntpd' ;;
+        *) tl 'clock sync is not reported' ;;
+    esac
+    echo
+}
+time_sync_probe() {   # -> synced, unsynced, synced-chrony, unsynced-chrony, synced-ntpd, unsynced-ntpd or unknown
     if command -v timedatectl >/dev/null 2>&1; then
         _sync=$(timedatectl show -p NTPSynchronized --value 2>/dev/null || :)
-        case $_sync in yes) echo "$(tl 'clock synced')"; return ;; no) echo "$(tl 'clock not synced')"; return ;; esac
+        case $_sync in yes) echo synced; return ;; no) echo unsynced; return ;; esac
     fi
     if command -v chronyc >/dev/null 2>&1; then
         _sync=$(LC_ALL=C chronyc -n tracking 2>/dev/null || :)   # -n: no name lookup of the reference server, which can hang 5 s
         if printf '%s\n' "$_sync" | grep -q '^Leap status'; then
-            if printf '%s\n' "$_sync" | grep -qE '^Leap status *: Normal'; then echo "$(tl 'clock synced by chrony')"; else echo "$(tl 'clock not synced by chrony')"; fi; return
+            if printf '%s\n' "$_sync" | grep -qE '^Leap status *: Normal'; then echo synced-chrony; else echo unsynced-chrony; fi; return
         fi
     fi
     if command -v ntpctl >/dev/null 2>&1; then
         _sync=$(LC_ALL=C ntpctl -s status 2>/dev/null || :)
-        case $_sync in *'clock synced'*) echo "$(tl 'clock synced by ntpd')"; return ;; *'clock unsynced'*) echo 'clock not synced by ntpd'; return ;; esac
+        case $_sync in *'clock synced'*) echo synced-ntpd; return ;; *'clock unsynced'*) echo unsynced-ntpd; return ;; esac
     fi
     if command -v ntpq >/dev/null 2>&1; then
         _sync=$(LC_ALL=C ntpq -pn 2>/dev/null || :)
-        if printf '%s\n' "$_sync" | grep -q '^\*'; then echo 'clock synced by ntpd'; return; fi
-        [ -z "$_sync" ] || { echo "$(tl 'clock not synced by ntpd')"; return; }
+        if printf '%s\n' "$_sync" | grep -q '^\*'; then echo synced-ntpd; return; fi
+        [ -z "$_sync" ] || { echo unsynced-ntpd; return; }
     fi
-    echo "$(tl 'clock sync is not reported')"
+    echo unknown
 }
 time_sync_short() {   # -> "synced", "not synced", or nothing where no clock service says: the clock page's state in a word
-    _tss=$(time_sync)
-    case $_tss in
-        "$(tl 'clock sync is not reported')") ;;
-        "$(tl 'clock synced')"|"$(tl 'clock synced by chrony')"|"$(tl 'clock synced by ntpd')"|'clock synced by ntpd') tl synced; echo ;;
+    case $(time_sync_state) in
+        unknown) ;;
+        synced*) tl synced; echo ;;
         *) tl 'not synced'; echo ;;
     esac
 }

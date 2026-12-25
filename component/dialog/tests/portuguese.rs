@@ -331,7 +331,7 @@ fn apps_page_speaks_portuguese() {
     common::apps_page_is_said_in_the_language(&[
         "utilit\u{e1}rios",
         "sistema",
-        "aplicativos ocultos",
+        "ocultos",
         "nenhum",
         "atualizar aplicativos",
         "abrir",

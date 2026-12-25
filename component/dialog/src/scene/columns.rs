@@ -66,7 +66,8 @@ fn lit_options(app: &App) -> Option<(String, String, Vec<Act>)> {
     // a muted pick lists nothing: its pane says its name and its reason, as a look's says its name and sentence
     if row.muted
         || crate::row_kind::of(row) != crate::row_kind::RowKind::Choice
-        || row.step.as_ref().is_none_or(|s| matches!(s.kind, crate::model::StepKind::Look(_)))
+        // a look of sizes lists them, as a pick (group six: home dialog's text size); any other look does not open
+        || row.step.as_ref().is_none_or(|s| matches!(s.kind, crate::model::StepKind::Look(l) if l != crate::model::Look::Size))
     {
         return None;
     }
@@ -85,8 +86,15 @@ fn title(app: &App, pen: &Pen, level: &crate::levels::Level) -> Option<(String, 
     // the light is a row's pick, as parent_list draws it
     let shape = if level.settings { SETTINGS_SHAPE } else { Shape::PLACE };
     let rows = rows_of(app, pen, &level.items, shape, pen.m.px(600.0));
+    // help's keys say what the count is of under their title: "58 shortcuts", never a bare number (group six)
+    let keys = level
+        .lit
+        .and_then(|n| level.items.iter().filter(|it| app.pickable_item(it)).nth(n))
+        .is_some_and(|it| matches!(it, crate::app::Item::HelpPart(k) if k == "keys"));
     rows.into_iter().find(|r| r.pick.is_some() && r.pick == level.lit).and_then(|r| match r.k {
         K::One { name, words, .. } | K::App(name, words, ..) | K::Dest(name, words, _) => Some((name, words)),
+        K::Link(name, count) if keys => Some((name, spark_theme::lang::trf("%s shortcuts", &count))),
+        K::Link(name, count) => Some((name, count)),
         _ => None,
     })
 }

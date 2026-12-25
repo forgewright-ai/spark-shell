@@ -935,7 +935,8 @@ pub fn build(app: &App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrol
         path(app, &mut pen, &g, &items, k);
     }
     let mut scene = Scene {
-        icon_clip: (g.inset, g.top, w - 2.0 * g.inset, g.bottom - g.top),
+        // the body's height, the window's width: an app's icon stands in the gutter left of its name (group six)
+        icon_clip: (0.0, g.top, w, g.bottom - g.top),
         ..Scene::default()
     };
     let in_columns = columns::draw(app, &mut pen, &g, &items, k);
@@ -1459,6 +1460,9 @@ fn message(app: &App, k: Kind) -> Option<Message> {
         // a list of files says the lit file in its row and in its details: the line says the selection alone
         let note = app.target_label().or_else(|| match k {
             Kind::Apps => None,
+            // the calendar and help say the lit row in the row itself: no foot line repeats it (group six)
+            Kind::Calendar => None,
+            _ if matches!(app.view, View::Help | View::HelpPart(_)) => None,
             Kind::Files => app.files_checked_line(),
             _ if crate::appearance::poster_lit(app) => None,
             _ => app.selected_line(),
@@ -1660,6 +1664,8 @@ enum K {
     /// A fact among settings (time & language's date while it is set automatically): its name as every setting's
     /// stands, its value at the settings' value column in the size of every value, muted.
     Stated(String, String),
+    /// A link with a value (group six: help's parts and their counts): a fact's look, its chevron at the row's end.
+    Link(String, String),
     /// A fact of a page (v0.174): its label in the smaller text, its value at a column beside it.
     Pair(String, String),
     /// The app a page is about: its picture, its name, what it is.
@@ -1907,21 +1913,31 @@ fn help_task(m: &Metrics, room: f64, words: &str, key: &str, muted: bool, pick: 
     let lines = crate::ui::wrap(words, n);
     let first = lines.first().cloned().unwrap_or_default();
     let beside = cells(&first) as f64 * m.cw + key_w <= text;
-    for line in lines.iter().skip(1) {
-        after.push(Row {
-            h: m.px(26.0),
-            pick,
-            k: help_row(line, "", muted),
-        });
-    }
+    let mut more: Vec<K> = lines.iter().skip(1).map(|line| help_row(line, "", muted)).collect();
     if !beside && !key.is_empty() {
+        more.push(help_row("", key, muted));
+    }
+    lines_apart(m, help_row(&first, if beside { key } else { "" }, muted), more, pick, after)
+}
+
+/// A row whose words take more than one line (group six): its first line in a row a little shorter, each line after it
+/// 24 px under the one before, as a name wraps on every page; the lines after the first go to `after`, lit and clicked
+/// as the row is. One line alone is a row.
+fn lines_apart(m: &Metrics, first: K, more: Vec<K>, pick: Option<usize>, after: &mut Vec<Row>) -> (f64, K) {
+    if more.is_empty() {
+        return (m.row(), first);
+    }
+    let line = m.px(24.0);
+    let lift = (m.row() - line) / 2.0;
+    let n = more.len();
+    for (i, k) in more.into_iter().enumerate() {
         after.push(Row {
-            h: m.px(30.0),
+            h: if i + 1 == n { line + lift } else { line },
             pick,
-            k: help_row("", key, muted),
+            k,
         });
     }
-    (m.row(), help_row(&first, if beside { key } else { "" }, muted))
+    (m.row() - lift, first)
 }
 
 fn help_row(words: &str, key: &str, muted: bool) -> K {
@@ -2281,9 +2297,10 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             // a topic too long for its row beside its key takes two lines, whole (line 164)
             // group six: a task takes the row's width and wraps, never squeezed for its key; the key stands at the
             // right of its first line, or under the task at the right where that line cannot hold both
-            Item::Key(words, key, go) => {
+            Item::Key(words, key, _) => {
                 let p = if shape.still { None } else { pick(at) };
-                Some(help_task(m, room, words, key, go.is_none(), p, &mut after))
+                // a task's name at full strength; its key is the muted part (group six)
+                Some(help_task(m, room, words, key, false, p, &mut after))
             }
             // a row of help that opens a page (#a4-help): its words, and its key where the task is one
             Item::HelpGo(_, words, key) => {
@@ -2296,15 +2313,15 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 let n = ((layout::value_stop(m) - m.px(16.0)) / m.cw).floor().max(8.0) as usize;
                 let mut lines = crate::ui::wrap(&name, n).into_iter();
                 let first = if cells(&name) > n { lines.next().unwrap_or_default() } else { name.clone() };
-                if cells(&name) > n {
-                    let p = if shape.still { None } else { pick(at) };
-                    after.extend(lines.map(|line| Row {
-                        h: m.px(26.0),
-                        pick: p,
-                        k: plain(&line, String::new()),
-                    }));
-                }
-                Some((one, plain(&first, app.help_part_count(k).map(|n| n.to_string()).unwrap_or_default())))
+                let p = if shape.still { None } else { pick(at) };
+                let more: Vec<K> = if cells(&name) > n {
+                    lines.map(|line| plain(&line, String::new())).collect()
+                } else {
+                    vec![]
+                };
+                let count = app.help_part_count(k).map(|n| n.to_string()).unwrap_or_default();
+                // its count is a link's value: muted, at row size (group six)
+                Some(lines_apart(m, K::Link(first, count), more, p, &mut after))
             }
             Item::Fact(name, value) => Some((one, K::Stated(name.clone(), value.clone()))),
             // a step of spark's plan: the row it changes as it will be, or an action in its words (crate::plan)
@@ -2320,7 +2337,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             Item::PlanUndo => Some((one, plain(&spark_theme::lang::tr("undo"), app.plan_undo_words()))),
             // a setting in a plain list (home's finds) is drawn by choice, at the stop, as on its page
             Item::Hit(_) | Item::Row(..) | Item::Parent(_) => app.row_ref(it).map(|r| {
-                (r.step.is_some() || r.switch.is_some())
+                (r.step.is_some() || r.switch.is_some() || (row_kind::of(r) == RowKind::Text && !r.columns.is_empty()))
                     .then(|| choice::of(app, m, it, room - end_room(app, m, it), layout::value_stop(m)))
                     .flatten()
                     .map_or_else(|| (one, of_row(r)), |(h, c)| (h, K::Choice(c)))
@@ -2427,8 +2444,12 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                     if shape.two {
                         Some((app_row(m, app.apps.spacing), K::App(name, role(a), l.icon.clone(), a.id.clone())))
                     } else {
-                        // one line an app, its height the apps' spacing where apps are listed (group six)
-                        let h = if app.view == View::Apps { app_row(m, app.apps.spacing) } else { one };
+                        // one line an app, a row as every page's (group six); the spacing "rows" alone sets them apart
+                        let h = if app.view == View::Apps && app.apps.spacing == Spacing::Rows {
+                            app_row(m, app.apps.spacing)
+                        } else {
+                            one
+                        };
                         Some((
                             h,
                             K::One {
@@ -2531,7 +2552,20 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             }
             _ => None,
         };
-        if let Some((h, mut kind)) = made {
+        if let Some((mut h, mut kind)) = made {
+            // a fact's name too long for its column wraps under itself, never cut (group six: "pesquisar por
+            // significado" without spark)
+            if let K::Stated(name, value) = &kind {
+                let n = ((layout::value_stop(m) - m.px(16.0)) / m.cw).floor().max(8.0) as usize;
+                if cells(name) > n && h <= one {
+                    let mut lines = crate::ui::wrap(name, n).into_iter();
+                    let first = lines.next().unwrap_or_default();
+                    let more: Vec<K> = lines.map(|line| plain(&line, String::new())).collect();
+                    let p = if shape.still { None } else { pick(at) };
+                    let (fh, fk) = lines_apart(m, K::Stated(first, value.clone()), more, p, &mut after);
+                    (h, kind) = (fh, fk);
+                }
+            }
             // the chevron says what Enter does, never what the row is made of (App::opens_page)
             if let K::One { tail, .. } = &mut kind {
                 *tail = app.opens_page(it);
@@ -2779,7 +2813,6 @@ fn apps_framed(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         let shape = Shape { facts: true, ..Shape::LIST };
         let rows = rows_of(app, pen, items, shape, page.right - page.left - m.px(48.0));
         let key = format!("apps\u{1f}framed\u{1f}{:?}\u{1f}{}", app.apps.page, app.input);
-        pen.column = Some(apps_column(&m, &rows, shape));
         list(
             pen,
             &rows,
@@ -2821,7 +2854,6 @@ fn apps_framed(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         ..f.page
     };
     let rows = rows_of(app, pen, items, shape, page.right - page.left - m.px(36.0));
-    pen.column = Some(apps_column(&m, &rows, shape));
     list(
         pen,
         &rows,
@@ -3121,9 +3153,6 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         }
         _ => {
             let rows = rows_of(app, pen, items, full, room(whole));
-            if listing {
-                pen.column = Some(apps_column(&m, &rows, full));
-            }
             list(
                 pen,
                 &rows,
@@ -4148,19 +4177,6 @@ fn calendar(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
 }
 
 /// Where what a setting is set to stands: one column for every group, past the longest name.
-/// The apps' value stop (group six): past the longest name of an app or a fact, so "hidden apps" is never cut in a
-/// language that says it long; never short of the page's own stop.
-fn apps_column(m: &Metrics, rows: &[Row], shape: Shape) -> f64 {
-    let names = rows
-        .iter()
-        .filter_map(|r| match &r.k {
-            K::One { name, .. } | K::Stated(name, _) => Some(cells(name) as f64 * m.cw),
-            _ => None,
-        })
-        .fold(0.0, f64::max);
-    (m.px(shape.pad) + names + m.px(24.0)).max(m.px(shape.pad) + layout::value_stop(m))
-}
-
 fn settings_column(m: &Metrics, rows: &[Row]) -> f64 {
     let names = rows
         .iter()
