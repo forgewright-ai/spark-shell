@@ -65,8 +65,8 @@ native_permissions_apply() {   # install one of the two fixed native helper sets
     case ${MODE:-}:$_np_domain:$(pkexec_lack) in   # a dry run: the package this run installs brings it, so the step follows it (#514)
         dry:network:polkit) need network "$(tl 'the native network helper and polkit policy, once polkit is installed (the packages, sudo)')" || :; return 0 ;;
         dry:network:pkexec) need network "$(tl 'the native network helper and polkit policy, once pkexec is installed (the packages, sudo)')" || :; return 0 ;;
-        dry:firewall:polkit) need firewall "$(tl 'the native firewall helper and polkit policy, once polkit is installed (the packages, sudo)')" || :; return 0 ;;
-        dry:firewall:pkexec) need firewall "$(tl 'the native firewall helper and polkit policy, once pkexec is installed (the packages, sudo)')" || :; return 0 ;;
+        dry:firewall:polkit) need firewall "$(tl 'the native firewall helper and polkit policy, once polkit is installed (the packages, sudo)')" || :; _np_would=firewall; return 0 ;;   # its rule follows, named by its path
+        dry:firewall:pkexec) need firewall "$(tl 'the native firewall helper and polkit policy, once pkexec is installed (the packages, sudo)')" || :; _np_would=firewall; return 0 ;;   # its rule follows, named by its path
     esac
     case $_np_domain:$(pkexec_lack) in
         network:polkit) row todo network "$(tl 'native network operations need polkit')"; return 0 ;;
@@ -201,7 +201,9 @@ FIREWALL_RULE=etc/polkit-1/rules.d/50-spark-shell-firewall.rules
 firewall_permissions_apply() {
     [ "$OS" = Linux ] || return 0
     if ! command -v nft >/dev/null 2>&1; then   # a dry run: nftables comes with this run's packages, and the step follows it (#514)
-        if [ "$MODE" = dry ]; then need firewall "$(tl 'the native firewall helper and polkit policy, once nftables is installed (the packages, sudo)')" || :
+        if [ "$MODE" = dry ]; then   # the helper's rule, which lets you read the firewall's status, is named by its path (#514)
+            need firewall "$(tl 'the native firewall helper and polkit policy, once nftables is installed (the packages, sudo)')" || :
+            _np_would=firewall; firewall_rule_apply
         else row todo firewall 'the firewall needs the nftables package, which is not installed'; fi
         return 0
     fi

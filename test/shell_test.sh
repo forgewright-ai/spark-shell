@@ -6973,7 +6973,6 @@ _rcmap='/etc/sudoers.d/spark-shell-accounts accounts
 /etc/pam.d/spark-shell-lock lock
 /usr/libexec/spark-shell/ firewall network
 /usr/share/polkit-1/actions/* firewall network
-/etc/polkit-1/rules.d/50-spark-shell-firewall.rules firewall
 /etc/polkit-1/rules.d/50-spark-shell-storage* storage
 /etc/sudoers.d/spark-shell-power power
 /var/service/seatd desktop
