@@ -302,8 +302,14 @@ fn the_turned_gallery_shows_the_poster_its_rows_and_their_actions() {
     a.wide = scene::wide(&M, w);
     a.wide3 = scene::wide3(&M, w);
     let said = words(&frame(&mut a, w, h));
-    assert!(said.iter().any(|(t, _, _, s, _)| t == "Nord" && *s == spark_dialog::draw::Size::Lead), "the poster names the work");
-    assert!(said.iter().any(|(t, x, y, ..)| t == "open" && *x > 900.0 && *y < 1800.0), "the lit row's actions beside the rows");
+    assert!(
+        said.iter().any(|(t, _, _, s, _)| t == "Nord" && *s == spark_dialog::draw::Size::Lead),
+        "the poster names the work"
+    );
+    assert!(
+        said.iter().any(|(t, x, y, ..)| t == "open" && *x > 900.0 && *y < 1800.0),
+        "the lit row's actions beside the rows"
+    );
 }
 
 #[test]
@@ -315,4 +321,61 @@ fn a_turned_works_page_has_its_actions_beside_its_rows() {
     a.wide3 = scene::wide3(&M, w);
     let said = words(&frame(&mut a, w, h));
     assert!(said.iter().any(|(t, x, y, ..)| t == "apply" && *x > 900.0 && *y < 1800.0), "{said:?}");
+}
+
+#[test]
+fn export_palette_lit_lists_its_formats_in_the_pane() {
+    // one key, one word (group five): the pane lists the five formats, the key row says the first's word on Enter
+    let mut a = landed("terminal-palette", "spark-shell://theme/rows/palette/rose-pine");
+    let (w, h) = (1920.0, 1080.0);
+    a.pane_fits = scene::splits(&M, w);
+    a.wide = scene::wide(&M, w);
+    a.wide3 = scene::wide3(&M, w);
+    assert_eq!(lit(&a), "theme:palette:export");
+    let said: Vec<String> = words(&frame(&mut a, w, h)).into_iter().map(|(t, ..)| t).collect();
+    for f in ["spark-shell .env", "foot .ini", "kitty .conf", "Ghostty theme file", "Alacritty .toml"] {
+        assert!(said.iter().any(|t| t == f), "{f} in {said:?}");
+    }
+    assert!(!said.iter().any(|t| t == "open"), "{said:?}");
+}
+
+#[test]
+fn wallpapers_rows_say_view_on_enter_and_nothing_under_the_poster() {
+    // group five: Enter views a screen's wallpaper, in F3's word, with no second key for one job; no palette line
+    let mut a = landed("wallpaper", "spark-shell://theme/rows/art/rose-pine");
+    let (w, h) = (1920.0, 1080.0);
+    a.pane_fits = scene::splits(&M, w);
+    a.wide = scene::wide(&M, w);
+    a.wide3 = scene::wide3(&M, w);
+    let said: Vec<String> = words(&frame(&mut a, w, h)).into_iter().map(|(t, ..)| t).collect();
+    assert!(said.iter().any(|t| t == "view"), "{said:?}");
+    assert!(!said.iter().any(|t| t == "open" || t == "F3" || t.starts_with("Palette")), "{said:?}");
+}
+
+#[test]
+fn a_windows_page_opens_on_its_workspace() {
+    // group five: the pane holds the workspaces at full screen
+    let uri = "spark-shell://window/rows/window/21";
+    let mut a = App::new(Config::default(), &[]);
+    let mut p = Provider::new("window");
+    p.ready = true;
+    a.providers.push(p);
+    let rows = spark_dialog::model::rows(
+        &serde_json::json!({"title": "foot", "rows": [
+            {"id": "window:page:front", "text": "put in front", "tool": {"name": "window_focus", "arguments": {"name": "21"}}},
+            {"id": "window:page:workspace", "text": "workspace", "row_kind": "choice", "step": {"values": [{"shown": "1", "sent": "1"}, {"shown": "2", "sent": "2"}],
+             "at": 0, "set": {"name": "window_move", "arguments": {"name": "21"}}, "key": "to", "words": ["back", "next"], "kind": "pick"}}]})
+        .to_string(),
+    )
+    .unwrap();
+    a.view = View::Folder(0, uri.into());
+    a.came_from = vec![View::Home, View::Dest(spark_dialog::app::WORKSPACE_DEST)];
+    a.folder = Some((0, uri.into(), rows));
+    a.folder_opens_on();
+    assert!(a.in_list);
+    let id = match a.picks().get(a.sel) {
+        Some(Item::Folder(i)) => a.folder.as_ref().unwrap().2.rows[*i].id.clone(),
+        other => format!("{other:?}"),
+    };
+    assert_eq!(id, "window:page:workspace");
 }

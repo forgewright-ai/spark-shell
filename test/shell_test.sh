@@ -9031,7 +9031,7 @@ fi
 # the names: a row's that names what its step acts on, the gallery's works, collections, pointers and formats, a key, a
 # device of the fixture's; an acronym too (ANSI, HDMI)
 _wb=$(jq -rs --slurpfile cur "$REPO/gallery/core/curation.json" '
-    ([.[] | select(.f == "name" or (.f == "text" and (.id | test("^theme:(entry|room|pointer|export|pair|colors):")))) | .t]
+    ([.[] | select(.f == "name" or (.f == "text" and (.id | test("^theme:(entry|room|pointer|export|pair|colors):"))) or (.f == "said" and .id == "theme:palette:export")) | .t]
      + [$cur[0] | .title, .sections[].title, (.exhibitions // [])[].title]) as $names
     | ["Jabra", "Buds", "English", "Super+K"] as $kept
     | [.[] | select(.t | test("^[A-Z]")) | select(.t | test("^[A-Z][A-Z0-9-]+( |$)") | not) | .t as $t

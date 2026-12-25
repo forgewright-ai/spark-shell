@@ -75,6 +75,18 @@
   it.
 - Brazilian Portuguese: a workspace is espaco de trabalho throughout,
   and the search line says pesquisar followed by the page.
+- On a turned screen, the gallery and a theme's pages put the poster
+  across the top, the rows under it and the lit row's actions beside
+  them.
+- At full screen a screen's resolution lists its sizes in the pane, and
+  terminal palette's export lists its five formats there.
+- A layout's page speaks your language and names F2 for rename.
+  Wallpaper's screens say view on Enter, and the palette line under
+  its poster is gone.
+- Workspaces: the lit window's line at the foot is gone, F3 opens a
+  window's page, and that page opens on its workspace.
+- Spanish: refresh rate is frecuencia, and variable refresh rate
+  frecuencia variable; Brazilian Portuguese says atualizacao variavel.
 - Workspaces: in Spanish, the layouts heading has its own word, apart
   from the keyboard layouts.
 - Typing a page's whole name on home finds that page first: wi-fi is

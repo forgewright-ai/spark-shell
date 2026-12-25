@@ -155,7 +155,14 @@ provide_screen_rows() {   # provide_screen_rows NAME -> one screen's settings as
         | ($s.current_mode | if . == null then "" else said end) as $res
         | (if $live then [
              ({id: ($id + "resolution"), text: "resolution", columns: [$s.current_mode | select(. != null) | "\(.width)x\(.height)"]}
-                + (if ($s.modes // [] | length) > 0 then {sign: "opens", choice: true, row_kind: "choice", children: (place($n) + "/modes")} else {muted: true} end) | row),
+                + (if ($s.modes // [] | length) > 0 then {sign: "opens", choice: true, row_kind: "choice", children: (place($n) + "/modes")}
+                     + (($s.current_mode // {}) as $cm   # its sizes come with it, as the modes page lists them, so its pane holds them (group five)
+                        | ([$s.modes[] | select((.width | type) == "number" and (.height | type) == "number")] | group_by([.width, .height])
+                           | map(([.[] | select(((.refresh // 0) - ($cm.refresh // 0)) | fabs < 10)][0] // max_by(.refresh // 0)) | {size: "\(.width)x\(.height)", sent: sent, area: [(.width * .height), .width]})
+                           | sort_by(.area) | reverse) as $sizes
+                        | ([$sizes[] | select(.size == "\($cm.width)x\($cm.height)") | .sent][0]) as $now
+                        | if $now == null or ($sizes | length) < 2 then {} else {step: (step([$sizes[] | {shown: .size, sent}]; $now; "display_mode"; {screen: $n}; "mode"; ["back", "next"]) + {kind: "pick"})} end)
+                   else {muted: true} end) | row),
              ($s.current_mode | select(. != null and (.refresh // 0) > 0) | . as $cm | sent as $now   # the rates of the size in use, two a hundredth of a Hz apart one
                 | ([$s.modes // [] | .[] | select(.width == $cm.width and .height == $cm.height and (.refresh // 0) > 0) | {hz: (.refresh / 10 | round / 100), sent: sent}]
                    | group_by(.hz) | map((map(select(.sent == $now)) + .)[0]) | sort_by(.hz)) as $rates

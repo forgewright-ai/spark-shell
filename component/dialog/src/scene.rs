@@ -3040,16 +3040,9 @@ fn theme_poster(app: &App, pen: &mut Pen, whole: Area, row: &crate::model::Row) 
     // a work's own page says its kind under its name where its row has the words (v0.172), as the list before it did
     if !crate::appearance::work_row(row) || row.line.as_ref().is_some_and(|l| !l.is_empty()) {
         bottom += m.px(23.0);
-        // a collection's description, a work's kind (pixel scene, dark): the lit row's line is the poster's;
-        // the theme in use, with none, says its palette
-        // a palette whose reference is its own title says it once, in the name over this line (v0.172)
-        let line = row.line.clone().filter(|l| !l.is_empty()).or_else(|| {
-            (!room)
-                .then(|| page.and_then(|pg| pg.facts.get(1)))
-                .flatten()
-                .filter(|reference| reference.as_str() != name)
-                .map(|reference| format!("Palette  {reference}"))
-        });
+        // a collection's description, a work's kind (pixel scene, dark): the lit row's line is the poster's; a row
+        // with none says nothing more (group five: "Palette Rose Pine, main" under wallpaper's poster repeated the path)
+        let line = row.line.clone().filter(|l| !l.is_empty());
         // two lines where one is short: a collection's description was cut mid-word (v0.176.3). A described row keeps
         // the second line's place, one line or two, so the list under the poster stands still as the row lit changes
         if let Some(line) = line {

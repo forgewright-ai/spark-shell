@@ -65,7 +65,8 @@ fn page_of(at: &str) -> Value {
     }
     json!({"title": "T24i-30", "state": "1920x1080 60 Hz", "rows": [
         {"id": "s:on", "text": "use this screen", "switch": {"on": true, "turn_on": {"name": "display_on", "arguments": a}, "turn_off": {"name": "display_off", "arguments": a}}},
-        {"id": "s:mode", "text": "resolution", "sign": "opens", "columns": ["1920x1080 60 Hz"], "children": format!("{}/modes", uri(name)), "choice": true, "row_kind": "choice"},
+        {"id": "s:mode", "text": "resolution", "sign": "opens", "columns": ["1920x1080"], "children": format!("{}/modes", uri(name)), "choice": true, "row_kind": "choice",
+         "step": {"values": [{"shown": "1920x1080", "sent": "1920x1080@60Hz"}, {"shown": "1280x720", "sent": "1280x720@60Hz"}], "at": 0, "set": {"name": "display_mode", "arguments": a}, "key": "mode", "words": ["back", "next"], "kind": "pick"}},
         {"id": "s:scale", "text": "scale", "step": {"values": values(&["75%", "100%", "125%", "150%", "200%"]), "at": 1, "set": {"name": "display_scale", "arguments": a}, "key": "scale", "words": ["smaller", "larger"]}},
         {"id": "s:turn", "text": "orientation", "step": {"values": values(&["upright", "right", "upside down", "left"]), "at": 0, "set": {"name": "display_transform", "arguments": a}, "key": "transform", "words": ["back", "next"], "kind": "pick"}},
         {"id": "s:beside", "text": "this screen", "group": "MB16FC", "step": {"values": values(&["left", "right", "above", "below"]), "at": 1, "set": {"name": "display_place", "arguments": a}, "key": "side", "words": ["back", "next"], "kind": "pick"}}
@@ -580,7 +581,7 @@ fn a_screens_page_is_its_settings_on_one_column() {
     let s = frame(&mut a, 600.0, 800.0);
     // a switch's two cells stand at the column, its word three cells on (line 046)
     let column = word(&s, "on").0 - 3.0 * M.cw;
-    for w in ["1920x1080 60 Hz", "upright"] {
+    for w in ["1920x1080", "upright"] {
         assert_eq!(word(&s, w).0, column, "{w}");
     }
     // the scale is an amount: the family's gauge from the column, the value after it (v0.190)
@@ -592,7 +593,7 @@ fn a_screens_page_is_its_settings_on_one_column() {
     }
     assert_eq!(word(&s, "right").0, column, "beside its value");
     // the resolution in use is the one in use, and its whole row opens the list behind it
-    let mode = word(&s, "1920x1080 60 Hz");
+    let mode = word(&s, "1920x1080");
     assert_eq!((mode.2, mode.3), (Size::Main, ACCENT));
     let n = a
         .picks()
@@ -602,9 +603,8 @@ fn a_screens_page_is_its_settings_on_one_column() {
     assert_eq!(s.hit(mode.0 + 5.0, mode.1 + 5.0), Some(&Target::Pick(n)));
     a.sel = n;
     a.hint_key(HintKey::Enter);
-    let modes = format!("{}/modes", uri("HDMI-A-1"));
-    assert_eq!(a.view, View::Folder(0, modes.clone()));
-    a.folder = Some((0, modes.clone(), spark_dialog::model::rows(&page_of(&modes).to_string()).unwrap()));
+    // its sizes come with it (group five): Enter opens them as every pick's list
+    assert_eq!(a.view, View::Folder(0, "spark-dialog://values/s:mode".into()));
     let s = frame(&mut a, 600.0, 800.0);
     let names: Vec<String> = words(&s)
         .into_iter()
@@ -950,4 +950,57 @@ fn no_target_on_the_display_page_is_under_a_fingers_size() {
             assert!(small.is_empty(), "at {points} in {w}x{h}: {small:#?}");
         }
     }
+}
+
+/// Group five: the resolution lit at full screen lists its sizes in the pane, the one in use on, as main screen lists
+/// the screens; Enter still opens its list, where a size is tried.
+#[test]
+fn the_resolution_lit_at_full_screen_lists_its_sizes() {
+    let (mut a, _rx, _log) = served(Box::new(|_, _| json!({})));
+    let page = page_of(&uri("HDMI-A-1")).to_string();
+    a.view = View::Folder(0, uri("HDMI-A-1"));
+    a.came_from = vec![View::Home, View::Section(0)];
+    a.folder = Some((0, uri("HDMI-A-1"), spark_dialog::model::rows(&page).unwrap()));
+    let (w, h) = (1920.0, 1080.0);
+    a.pane_fits = spark_dialog::scene::splits(&M, w);
+    a.wide = spark_dialog::scene::wide(&M, w);
+    a.wide3 = spark_dialog::scene::wide3(&M, w);
+    let n = a
+        .picks()
+        .iter()
+        .position(|it| matches!(it, Item::Folder(i) if a.folder.as_ref().unwrap().2.rows[*i].id == "s:mode"))
+        .unwrap();
+    (a.in_list, a.sel) = (true, n);
+    let s = frame(&mut a, w, h);
+    let pane: Vec<String> = words(&s).into_iter().filter(|w| w.1 > 1300.0).map(|w| w.0).collect();
+    assert!(pane.iter().any(|t| t == "1280x720"), "{pane:?}");
+    assert!(!pane.iter().any(|t| t == "open"), "{pane:?}");
+    a.hint_key(HintKey::Enter);
+    assert_eq!(a.view, View::Folder(0, "spark-dialog://values/s:mode".into()));
+}
+
+/// A size picked from the resolution's own list is tried, as one from its page was.
+#[test]
+fn a_size_picked_from_the_resolutions_list_is_tried() {
+    let (mut a, rx, log) = served(keep_or_back());
+    let page = page_of(&uri("HDMI-A-1")).to_string();
+    a.view = View::Folder(0, uri("HDMI-A-1"));
+    a.came_from = vec![View::Home, View::Section(0)];
+    a.folder = Some((0, uri("HDMI-A-1"), spark_dialog::model::rows(&page).unwrap()));
+    let n = a
+        .picks()
+        .iter()
+        .position(|it| matches!(it, Item::Folder(i) if a.folder.as_ref().unwrap().2.rows[*i].id == "s:mode"))
+        .unwrap();
+    (a.in_list, a.sel) = (true, n);
+    a.hint_key(HintKey::Enter);
+    let n = a.picks().len() - 1;
+    (a.in_list, a.sel) = (true, n);
+    a.hint_key(HintKey::Enter);
+    assert!(pump(&mut a, &rx, |a| a.trial_card().is_some()), "{:?}", log.lock().unwrap());
+    assert!(
+        log.lock().unwrap().iter().any(|c| c["arguments"]["mode"] == "1280x720@60Hz"),
+        "{:?}",
+        log.lock().unwrap()
+    );
 }

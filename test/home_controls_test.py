@@ -264,6 +264,15 @@ class Pages(unittest.TestCase):
         self.assertEqual(set(done), {"theme:colors:from", "theme:colors:pair"}, done)
         self.assertEqual({c[0] for c in calls}, {"theme_colors", "theme_pair"})
 
+    def test_export_palette_holds_its_five_formats(self):
+        # one key, one word: its formats are its steps, so the pane lists them and Enter exports the first (group five)
+        row = json.loads(self.read("theme", "spark-shell://theme/rows/palette/nord", "THEME=nord\n"))["rows"][0]
+        steps = [row["tool"]] + row["more"]
+        self.assertEqual(row["text"], "export palette")
+        self.assertNotIn("children", row)
+        self.assertEqual([c["arguments"]["format"] for c in steps], ["env", "foot", "kitty", "ghostty", "alacritty"])
+        self.assertEqual({c["name"] for c in steps}, {"theme_export_palette"})
+
     def test_every_control_of_interface_sets_as_home_sets_it(self):
         # pointer and dialog motion are picks whose lists are pages of their own: transparency is the one amount
         done, _ = self.walk("theme", "THEME=nord\n", uri="spark-shell://theme/rows/settings/interface")
@@ -374,6 +383,18 @@ class Pages(unittest.TestCase):
             said = p.call(gone["name"], **gone["arguments"])
             self.assertFalse(said.get("isError") or "error" in said, said)
             self.assertFalse((layouts / "drafts").exists())
+
+    def test_a_layouts_page_speaks_the_language(self):
+        self.sway()
+        layouts = self.root / "config/spark-shell/layouts"
+        layouts.mkdir(parents=True)
+        (layouts / "writing").write_text(json.dumps({"words": "writing", "main": {"app": "foot"}, "side": [{"app": "firefox"}]}))
+        for lang, want in (("pt_BR", ["abrir", "na frente", "ao lado", "renomear", "remover"]), ("es", ["abrir", "al frente", "al lado", "renombrar", "quitar"])):
+            with self.subTest(lang):
+                (self.root / "config/spark-shell/config").write_text("DESKTOP=sway\nLANG_UI=%s\n" % lang)
+                with Provider(["sh", str(REPO / "spark-shell"), "provide", "layout"], self.env) as p:
+                    page = json.loads(p.ask("resources/read", {"uri": "spark-shell://layout/rows/layout/d3JpdGluZw"})["result"]["contents"][0]["text"])
+                self.assertEqual([r["text"] for r in page["rows"]], want)
 
     def test_every_control_of_fonts_and_icons_sets_as_home_sets_it(self):
         done, _ = self.walk("theme", "THEME=nord\n", uri="spark-shell://theme/rows/settings/type")

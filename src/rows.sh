@@ -1062,8 +1062,9 @@ provide_window_rows() {   # provide_window_rows URI -> a picker as a rows resour
 provide_layout_page() {   # provide_layout_page NAME -> a saved layout's page (group five): open, what it puts in front and beside, rename, remove
     case $1 in ''|.*|*/*) return 1 ;; esac
     [ -f "$LAYOUTS_DIR/$1" ] || return 1
-    jq -c --arg n "$1" --arg label "$(layout_label "$LAYOUTS_DIR/$1")" '
-        def row: {sign: "blank", tool: null, more: [], columns: [], children: null, group: null} + .;
+    jq -c --slurpfile T "$(lang_json)" --arg n "$1" --arg label "$(layout_label "$LAYOUTS_DIR/$1")" '
+        def tr: ($T[0][.] // .);
+        def row: {sign: "blank", tool: null, more: [], columns: [], children: null, group: null} + . | .text |= tr;
         {title: $label, state: (.why // "" | gsub("[\n\r]"; " ")), rows: ([
             {id: "layout:page:open", text: "open", tool: {name: "layout_open", arguments: {name: $n}, said: "open"}},
             {id: "layout:page:front", text: "in front", columns: [.main.app // ""], muted: true, row_kind: "fact"},

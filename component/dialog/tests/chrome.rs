@@ -591,14 +591,10 @@ fn an_objects_row_is_selected_by_a_click_and_acts_on_a_second_while_a_menus_row_
     app.clicked(terminal, t0);
     assert!(app.in_list && app.sel == terminal, "selected");
     assert!(app.reply.is_none() && app.running.is_none(), "nothing acted on the first click");
-    let (buf, _, pal) = draw(&mut app, 60, 40);
+    let (buf, _, _) = draw(&mut app, 60, 40);
     let status = text(&buf, ui::status_y(40));
-    assert!(
-        status.contains("terminal") && status.contains("~/projects"),
-        "the selected object's line: {:?}",
-        status
-    );
-    assert_eq!(buf[(4, ui::status_y(40))].fg, pal.muted, "muted");
+    // a window's row and its heading say what it is: no line repeats them (group five)
+    assert!(!status.contains("~/projects"), "no line for a window: {:?}", status);
     app.clicked(terminal, t0 + Duration::from_millis(200));
     // the step ran: here it is a risky one, so it waits for the typed yes, as it would from Enter
     assert!(

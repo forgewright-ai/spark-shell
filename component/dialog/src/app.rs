@@ -610,6 +610,11 @@ pub fn verb_of(tool: &str) -> &'static str {
 }
 
 /// A step's words before the person's language: the provider's own, else its verb; a page shown is "view".
+/// A step that shows its row's page (a window's, a saved layout's, a volume's): its key is F3, as a page's is.
+pub(crate) fn view_step(call: &Call) -> bool {
+    call.said.as_deref() == Some("view") && call.children.is_some()
+}
+
 fn step_verb(call: &Call) -> String {
     if call.name.ends_with("_preview") {
         "view".to_string()
@@ -4920,11 +4925,21 @@ impl App {
             return;
         }
         let yours = uri == "spark-shell://theme/rows/yours";
-        if !yours && !crate::appearance::gallery(&self.view) {
+        // a window's page on its workspace, so the pane holds the workspaces at full screen
+        let window = uri.starts_with("spark-shell://window/rows/window/");
+        if !yours && !window && !crate::appearance::gallery(&self.view) {
             return;
         }
         let picks = self.picks();
-        let want = |r: &model::Row| if yours { r.id.starts_with("theme:entry:") } else { r.sign == "dot" };
+        let want = |r: &model::Row| {
+            if yours {
+                r.id.starts_with("theme:entry:")
+            } else if window {
+                r.id == "window:page:workspace"
+            } else {
+                r.sign == "dot"
+            }
+        };
         if let Some(i) = picks.iter().position(|it| self.row_ref(it).is_some_and(want)) {
             self.sel = i;
             self.in_list = true;
@@ -5052,6 +5067,22 @@ impl App {
     }
 
     /// The lit row is a file with a page of its own: Space can show it (#120).
+    /// The lit row's step that shows its page, said "view" with a page behind it: the provider and the page.
+    pub(crate) fn lit_view_step(&self) -> Option<(usize, String)> {
+        if !self.in_list {
+            return None;
+        }
+        let it = self.picks().get(self.sel)?.clone();
+        let p = self.prov_of(&it)?;
+        let r = self.row_ref(&it)?;
+        r.tool
+            .iter()
+            .chain(r.more.iter())
+            .find(|c| view_step(c))
+            .and_then(|c| c.children.clone())
+            .map(|u| (p, u))
+    }
+
     fn lit_has_page(&self) -> bool {
         self.in_list && self.picks().get(self.sel).and_then(|it| self.row_ref(it)).is_some_and(|r| r.page.is_some())
     }
@@ -5201,6 +5232,12 @@ impl App {
         }
         if free && !self.files_page_open() && self.lit_has_page() && self.open_preview() {
             return;
+        }
+        // a row whose page is one of its steps (a window's, a saved layout's, a volume's: group five): F3 opens it
+        if free && !self.files_page_open() {
+            if let Some((p, uri)) = self.lit_view_step() {
+                return self.open_children(p, &uri);
+            }
         }
         if let Some(key) = own {
             return self.prompt_takes(key);
@@ -9597,6 +9634,10 @@ impl App {
             }
             Item::Folder(_) | Item::Row(..) | Item::Hit(_) if self.object_pick(self.sel) => {
                 let r = self.row_ref(&it).filter(|r| r.map.is_none())?; // the map says its screens itself
+                                                                        // a window on workspaces: its row says it, its heading the rest (group five)
+                if r.tool.as_ref().is_some_and(|t| t.name == "window_focus") {
+                    return None;
+                }
                 if let Some(line) = &r.line {
                     return Some(line.clone());
                 }
@@ -10512,7 +10553,7 @@ impl App {
                     add(&mut v, "Open", &[HintKey::Enter]);
                 }
                 // the function keys in their order, each with its one word (v0.169): view, new, actions
-                if rows.iter().any(|r| r.page.is_some()) {
+                if rows.iter().any(|r| r.page.is_some()) || self.lit_view_step().is_some() {
                     add(&mut v, "View", &[HintKey::View]);
                 }
                 let new = self.cfg.keys.label(HintKey::New).to_string();
@@ -11458,6 +11499,10 @@ impl App {
         let word = if r.pick.is_some() && r.switch.is_none() {
             // a file to choose from the files' page (v0.174.1)
             "choose".to_string()
+        } else if r.id.starts_with("theme:art:") && r.page.is_some() && r.tool.is_none() && r.children.is_none() {
+            // wallpaper's screens, each only a picture to see (group five, the words file): Enter views it in the
+            // word F3 has elsewhere (enter_said makes a view "open" where a page opens too)
+            return Some(spark_theme::lang::trc("hint", "view"));
         } else if self.row_opens(r) {
             "open".to_string()
         } else if let Some(t) = &r.tool {

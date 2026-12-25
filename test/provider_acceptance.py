@@ -743,7 +743,9 @@ wait $!
         detail, colors, formats = [json.loads(reply[i]["result"]["contents"][0]["text"])["rows"] for i in (1, 2, 3)]
         self.assertEqual(detail[1]["children"], req[1]["params"]["uri"])
         self.assertEqual(detail[1]["columns"], ["custom"])   # its colors handpicked: the terminal palette says where they come from (group five)
-        self.assertEqual(colors[0]["children"], req[2]["params"]["uri"])   # no reference row: export first, then the colors
+        # no reference row: export first, its five formats in its own steps as the exports page lists them (group five)
+        self.assertEqual([c["arguments"] for c in [colors[0]["tool"]] + colors[0]["more"]], [r["tool"]["arguments"] for r in formats])
+        self.assertEqual([c["said"] for c in [colors[0]["tool"]] + colors[0]["more"]], [r["text"] for r in formats])
         self.assertEqual(len(colors[1:]), 20)
         self.assertEqual([r["swatch"] for r in colors[1:]], [r["columns"][0] for r in colors[1:]])
         self.assertEqual((self.home/"clipboard").read_text(), colors[-1]["swatch"])

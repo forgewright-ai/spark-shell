@@ -359,7 +359,7 @@ appearance_art() {   # appearance_art THEME -> its wallpaper on each setup of sc
 
 appearance_palette() (
     _colors=$(palette_export "$1" env) || return 1
-    printf '%s\n' "$_colors" | jq -Rn --slurpfile T "$(lang_json)" --arg name "$1" --arg label "$(theme_title "$1")" '
+    printf '%s\n' "$_colors" | jq -Rn --slurpfile T "$(lang_json)" --arg name "$1" --arg label "$(theme_title "$1")" --arg native "$TERM_NAME" '
         ["black","red","green","yellow","blue","magenta","cyan","white"] as $names
         | {BG:"background",FG:"text",ACCENT:"accent",MUTED:"muted"} as $roles
         | [inputs | select(startswith("THEME_")) | split("=") | (.[0] | ltrimstr("THEME_")) as $k | .[1] as $hex
@@ -368,8 +368,9 @@ appearance_palette() (
                group:(if $i==null then (if $k=="BG" or $k=="FG" then "base colors" else "accents" end) elif $i<8 then "ansi regular" else "ansi bright" end),
                swatch:$hex, columns:[$hex], tool:{name:"theme_copy_color",arguments:{name:$name,key:$k}}}] as $colors
         | {title:"terminal palette",state:$label,rows:([
-           {id:"theme:palette:export",text:"export palette",sign:"opens",
-           children:("spark-shell://theme/rows/exports/"+$name)}]+$colors)}'
+           ([["env","spark-shell .env"],[$native,($native+" .ini")],["kitty","kitty .conf"],["ghostty","Ghostty theme file"],["alacritty","Alacritty .toml"]]
+            | map({name:"theme_export_palette",arguments:{name:$name,format:.[0]},said:.[1]}) as $f   # its five formats in its pane, the first on Enter (group five)
+            | {id:"theme:palette:export",text:"export palette",tool:$f[0],more:$f[1:]})]+$colors)}'
 )
 
 appearance_exports() {

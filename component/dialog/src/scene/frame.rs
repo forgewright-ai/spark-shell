@@ -528,6 +528,9 @@ pub(super) fn step_key(app: &App, c: &model::Call) -> String {
     if c.name.ends_with("_rename") {
         return app.cfg.keys.label(HintKey::Rename).to_string();
     }
+    if crate::app::view_step(c) {
+        return app.cfg.keys.label(HintKey::View).to_string();
+    }
     c.key.clone().unwrap_or_default()
 }
 
@@ -537,8 +540,15 @@ pub(super) fn row_acts(app: &App, r: &model::Row) -> Vec<Act> {
     let enter = keys.label(HintKey::Enter).to_string();
     if let Some(word) = app.enter_word(r) {
         out.push(Act::key(&word, &enter, Target::Key(HintKey::Enter)));
+        // a row whose step is a rename names F2 too, as a rename among a row's steps does (a layout's page, group five)
+        if r.tool.as_ref().is_some_and(|c| c.name.ends_with("_rename")) {
+            out.push(Act::key(&word, keys.label(HintKey::Rename), Target::Key(HintKey::Rename)));
+        }
     }
-    if r.page.is_some() {
+    let viewed = out
+        .first()
+        .is_some_and(|a| matches!(a, Act::Do { words, .. } if *words == spark_theme::lang::trc("hint", "view")));
+    if r.page.is_some() && !viewed {
         out.push(Act::key(
             &spark_theme::lang::trc("hint", "view"),
             keys.label(HintKey::View),

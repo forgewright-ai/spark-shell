@@ -167,7 +167,7 @@ fn the_list_stands_in_order_with_the_bar_on_the_window_in_front() {
     assert_eq!(app.title(), "workspaces");
     assert_eq!(app.subtitle(), "4 windows");
     assert_eq!(lit_text(&app), "foot", "the bar is on the window that was in front");
-    assert_eq!(app.selected_line().unwrap(), "foot \u{b7} stat \u{b7} workspace 2 \u{b7} floating");
+    assert_eq!(app.selected_line(), None, "the row and its heading say it (group five)");
     golden(&mut app, "workspace-list", 60, 40);
     golden(&mut app, "workspace-wide", 130, 40);
     let order: Vec<String> = app
@@ -209,11 +209,7 @@ fn a_window_and_a_layout_are_objects_and_the_rest_a_menus_rows() {
     let firefox = pick_of(&app, "firefox");
     app.clicked(firefox, t0);
     assert_eq!(app.mode, Mode::Normal);
-    assert_eq!(
-        app.selected_line().unwrap(),
-        "firefox \u{b7} claude code \u{b7} workspace 1 \u{b7} tiled",
-        "one click selects"
-    );
+    assert_eq!(lit_text(&app), "firefox", "one click selects");
     assert!(app.running.is_none(), "nothing acted on the first click");
     // a menu's row acts on the first click: arrange opens its list, here with no provider to read it from
     let t1 = t0 + Duration::from_secs(5);
@@ -511,4 +507,29 @@ fn words_search_the_titles_and_the_apps_of_a_layout() {
         app.typed(c);
     }
     assert!(app.picks().iter().any(|it| matches!(it, Item::Row(1, 2))), "a layout's apps are searched");
+}
+
+/// A window as `provide window` writes it since group five: its page a step said view, no line of its own.
+fn window_now(id: &str, app: &str, title: &str, group: &str) -> Value {
+    json!({"id": format!("window:focus {id}"), "sign": "opens", "text": app, "group": group, "columns": [title], "children": null, "object": true,
+    "tool": {"name": "window_focus", "arguments": {"name": id}, "said": "put in front"},
+    "more": [
+        {"name": "window_view", "arguments": {"name": id}, "said": "view", "children": format!("spark-shell://window/rows/window/{id}")},
+        {"name": "window_capture", "arguments": {"what": "window", "name": id}, "said": "capture this window"},
+        {"name": "window_close", "arguments": {"name": id}, "said": "close"}
+    ]})
+}
+
+#[test]
+fn a_windows_view_is_f3_and_its_row_says_no_line_at_the_foot() {
+    // group five: the line at the foot repeated the lit row; view is F3, named in the key row
+    let mut app = app_with("1 window", json!([window_now("21", "foot", "stat", ONE)]), json!([save_row()]));
+    at_workspace(&mut app);
+    let n = pick_of(&app, "foot");
+    (app.in_list, app.sel) = (true, n);
+    assert_eq!(app.selected_line(), None);
+    let hint = app.hint();
+    assert!(hint.windows(2).any(|p| p[0].0.trim() == "View" && p[1].0 == "F3"), "{hint:?}");
+    app.hint_key(HintKey::View);
+    assert_eq!(app.view, View::Folder(0, "spark-shell://window/rows/window/21".into()));
 }

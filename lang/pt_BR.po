@@ -9242,7 +9242,7 @@ msgid "refresh rate"
 msgstr "taxa de atualização"
 
 msgid "variable refresh rate"
-msgstr "taxa de atualização variável"
+msgstr "atualização variável"
 
 msgid "touch"
 msgstr "toque"

@@ -357,7 +357,13 @@ class Display(unittest.TestCase):
         self.assertEqual((use["text"], use["switch"]), ("use this screen", {"on": True, "turn_on": {"name": "display_on", "arguments": {"screen": "HDMI-A-1"}},
                                                                    "turn_off": {"name": "display_off", "arguments": {"screen": "HDMI-A-1"}}}))
         self.assertFalse(any("main" in r["text"] for r in page["rows"] + other["rows"]), "the main screen is a pick on display (group five)")
-        self.assertEqual((res["text"], res["columns"], res["choice"], res["children"]), ("resolution", ["1920x1080"], True, ROWS + "/screen/HDMI-A-1/modes"))
+        # its sizes are a pick, as the modes page lists them, so its pane holds them (group five)
+        self.assertEqual((res["text"], res["columns"], res["row_kind"], res["step"]["kind"], res["step"]["set"]),
+                         ("resolution", ["1920x1080"], "choice", "pick", {"name": "display_mode", "arguments": {"screen": "HDMI-A-1"}}))
+        self.assertEqual(res["children"], ROWS + "/screen/HDMI-A-1/modes", "Enter still opens the list, its trial as before")
+        self.assertEqual([v["shown"] for v in res["step"]["values"]], [r["text"] for r in modes_page["rows"]])
+        self.assertEqual(res["step"]["values"][res["step"]["at"]]["shown"], "1920x1080")
+        self.assertEqual([v["sent"] for v in res["step"]["values"]], [r["tool"]["arguments"]["mode"] if r.get("tool") else res["step"]["values"][res["step"]["at"]]["sent"] for r in modes_page["rows"]])
         self.assertEqual((rate["text"], rate["step"]["values"], rate["step"]["at"], rate["step"]["set"], rate["step"]["key"]),
                          ("refresh rate", [{"shown": "59.94 Hz", "sent": "1920x1080@59.94Hz"}, {"shown": "60 Hz", "sent": "1920x1080@60Hz"}], 1,
                           {"name": "display_mode", "arguments": {"screen": "HDMI-A-1"}}, "mode"), "the rates of the size in use, apart from the sizes")
@@ -376,7 +382,8 @@ class Display(unittest.TestCase):
 
     # group five: every control of display and of a screen's page set as home sets it (mcp_client.walk_controls). A
     # change home makes is tried: the walk keeps each one, as the person does with Enter on keep, before the next
-    def walk(self, p, uri=ROWS):
+    def walk(self, p, uri=ROWS, only=None):
+        # a screen's resolution changes the rates the refresh rate offers, so it is walked on its own (only)
         from mcp_client import walk_controls
         call = p.call
 
@@ -387,7 +394,16 @@ class Display(unittest.TestCase):
                 self.assertFalse(call(trial["keep"]["name"], **trial["keep"]["arguments"]).get("isError"), trial)
             return said
         p.call = kept
-        return walk_controls(self, p, "display", page=lambda: p.rows(uri)["rows"])
+        keep = (lambda r: r["id"].endswith(":resolution")) if only == "resolution" else (lambda r: not r["id"].endswith(":resolution"))
+        return walk_controls(self, p, "display", page=lambda: [r for r in p.rows(uri)["rows"] if keep(r)])
+
+    def test_a_screens_resolution_sets_from_its_pick_as_home_sets_it(self):
+        # its sizes come with it (group five): one picked as home picks it, kept through its trial, read back
+        self.put(screen("HDMI-A-1", "Example", "T24i-30", "2", more=((1280, 720, 60000),)))
+        with Provider(self) as p:
+            done = self.walk(p, ROWS + "/screen/HDMI-A-1", only="resolution")
+        self.assertEqual(done, ["display:HDMI-A-1:resolution"])
+        self.assertEqual(self.out("HDMI-A-1")["current_mode"]["width"], 1280)
 
     def test_every_control_of_display_sets_as_home_sets_it(self):
         self.ddc(("DP-3", 11, "AUS:MB16FC:1", 47), ("HDMI-A-1", 1, "LEN:T24i-30:2", 80))

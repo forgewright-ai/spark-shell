@@ -9271,10 +9271,10 @@ msgid "terminal palette"
 msgstr "paleta de terminal"
 
 msgid "refresh rate"
-msgstr "frecuencia de actualización"
+msgstr "frecuencia"
 
 msgid "variable refresh rate"
-msgstr "frecuencia de actualización variable"
+msgstr "frecuencia variable"
 
 msgid "touch"
 msgstr "táctil"
