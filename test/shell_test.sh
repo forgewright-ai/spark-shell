@@ -3687,7 +3687,7 @@ screen_fixture() {   # screen_fixture [LANG] -- a Debian with systemd and GRUB, 
     printf 'LANG=%s\n' "${1:-en_US.UTF-8}" > "$H/root/etc/default/locale"
     sd=$H/root/usr/share/plymouth/themes/spark-shell-quiet
 }
-boot_paths() { (cd "$H/root" && find ./etc/default ./etc/grub.d ./etc/plymouth ./etc/initramfs-tools ./etc/systemd/system ./etc/crypttab ./usr/share/plymouth ./boot -type f ! -path ./boot/grub/grub.cfg ! -path './boot/initrd.img-*' ! -path './boot/initramfs-*' 2>/dev/null | LC_ALL=C sort); }
+boot_paths() { (cd "$H/root" && find ./etc/default ./etc/grub.d ./etc/plymouth ./etc/initramfs-tools ./etc/systemd/system ./etc/crypttab ./usr/share/plymouth ./boot -type f ! -path ./boot/grub/grub.cfg ! -path ./boot/grub2/grub.cfg ! -path './boot/initrd.img-*' ! -path './boot/initramfs-*' ! -path './boot/initrd-*' 2>/dev/null | LC_ALL=C sort); }
 root_files() { boot_paths; }   # the boot's files under the fixture's root, grub.cfg and the images aside (the rebuilds')
 root_sums() { boot_paths | while IFS= read -r _rf; do printf '%s %s\n' "$(cksum < "$H/root/$_rf")" "$_rf"; done; }
 sd_is() { cmp -s "$sd/throbber-0001.png" "$REPO/asset/boot/$1/throbber-0001.png" && cmp -s "$sd/throbber-0007.png" "$REPO/asset/boot/$1/throbber-0007.png" && cmp -s "$sd/lock.png" "$REPO/asset/boot/$1/$2.png"; }
@@ -4008,7 +4008,193 @@ screen_fixture; printf 'ID=ubuntu\n' > "$H/os-release"; mkdir -p "$H/root/usr/li
 L quiet boot on --yes >/dev/null 2>&1 || :
 [ "$(cat "$H/root/etc/initramfs-tools/conf.d/zz-spark-shell-quiet" 2>/dev/null)" = FRAMEBUFFER=y ] && [ ! -e "$H/root/etc/dracut.conf.d/zz-spark-shell-quiet.conf" ] \
     && ok "boot screen (Ubuntu 24.04, initramfs-tools with dracut-install's folder): the framebuffer line as on Debian, no dracut file" || bad "boot screen Ubuntu initramfs-tools" "$(ls -R "$H/root/etc")"
-# Fedora and openSUSE boot through GRUB 2 with grub2-mkconfig, which spark-shell does not run: one sentence, nothing run, status says na
+# --- the boot screen, stage 2: Arch with GRUB, openSUSE with classic GRUB, Fedora with grubby
+cfg_stub() {   # cfg_stub NAME -- grub-mkconfig or grub2-mkconfig: grub.cfg at -o, the quiet line where our marked lines are (not with $H/nowords), our part where our file is
+    cat > "$H/lx/$1" <<EOF
+#!/bin/sh
+[ "\$1" != --help ] || { echo '  --no-grubenv-update  do not update variables in the grubenv file'; exit 0; }
+echo "$1 \$*" >> "$H/log"
+[ ! -e "$H/fail" ] || exit 1
+while [ \$# -gt 0 ]; do [ "\$1" != -o ] || o=\$2; shift; done
+mkdir -p "\${o%/*}"
+if { grep -q 'spark-shell-quiet#\$' "$H/root/etc/default/grub" || [ -e "$H/words-in-entries" ]; } && [ ! -e "$H/nowords" ]; then echo 'linux /vmlinuz quiet loglevel=3'; else echo 'linux /vmlinuz'; fi > "\$o"
+if [ -x "$H/root/etc/grub.d/99_spark_shell_quiet" ]; then echo '### BEGIN /etc/grub.d/99_spark_shell_quiet ###' >> "\$o"; sh "$H/root/etc/grub.d/99_spark_shell_quiet" >> "\$o"; fi
+EOF
+    chmod +x "$H/lx/$1"
+}
+grub_ours() { printf '%s\n' 'GRUB_TIMEOUT=2 #spark-shell-quiet#' 'GRUB_TIMEOUT_STYLE=hidden #spark-shell-quiet#' 'GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT quiet splash loglevel=3 systemd.show_status=false udev.log_level=3 fbcon=nodefer" #spark-shell-quiet#'; }
+mode_of() { ls -ln "$1" | awk '{ print $1 }'; }
+arch_screen() {   # arch_screen [HOOKS] -- an Arch with GRUB, systemd, mkinitcpio and one preset, plymouth's tools; stand-ins for pacman, grub-mkconfig, mkinitcpio, lsinitcpio
+    fresh; console_stubs Linux
+    printf 'ID=arch\n' > "$H/os-release"
+    mkdir -p "$H/root/etc/default" "$H/root/etc/plymouth" "$H/root/etc/mkinitcpio.d" "$H/root/run/systemd/system" "$H/root/boot/grub"
+    printf 'GRUB_DEFAULT=0\nGRUB_TIMEOUT=5\nGRUB_CMDLINE_LINUX_DEFAULT="loglevel=3 quiet"\n' > "$H/root/etc/default/grub"; chmod 0640 "$H/root/etc/default/grub"
+    printf 'GRUB_TIMEOUT=5\n' > "$H/root/etc/default/grub.pacnew"
+    printf '# vim:set ft=sh\nMODULES=()\nHOOKS=(%s)\n' "${1:-base udev autodetect microcode modconf kms keyboard keymap consolefont block filesystems fsck}" > "$H/root/etc/mkinitcpio.conf"
+    printf "PRESETS=('default')\nALL_kver=\"/boot/vmlinuz-linux\"\ndefault_image=\"/boot/initramfs-linux.img\"\n" > "$H/root/etc/mkinitcpio.d/linux.preset"
+    printf '[Daemon]\nTheme=bgrt\n' > "$H/root/etc/plymouth/plymouthd.conf"; printf 'LANG=en_US.UTF-8\n' > "$H/root/etc/locale.conf"
+    rm -f "$H/lx/update-grub"; cfg_stub grub-mkconfig
+    printf '#!/bin/sh\nexit 0\n' > "$H/lx/pacman"; printf '#!/bin/sh\ncat "$1"\n' > "$H/lx/lsinitcpio"
+    cat > "$H/lx/mkinitcpio" <<EOF
+#!/bin/sh
+echo "mkinitcpio \$*" >> "$H/log"
+for p in "$H/root/etc/mkinitcpio.d/"*.preset; do
+    n=\${p##*/}; n=\${n%.preset}
+    [ "\$1" = -P ] || [ "\${2:-}" = "\$n" ] || continue
+    for i in \$(sed -n 's/^[a-z_]*_image="\(.*\)"\$/\1/p' "\$p"); do "$H/lx/pack-image" "$H/root\$i" "\$n" || exit 1; done
+done
+EOF
+    chmod +x "$H/lx/pacman" "$H/lx/lsinitcpio" "$H/lx/mkinitcpio"
+    sd=$H/root/usr/share/plymouth/themes/spark-shell-quiet
+}
+tools_run() { grep -E '^(grubby|dracut|grub2?-mkconfig|mkinitcpio|update-grub|update-initramfs)' "$H/log" || :; }
+arch_screen; _a0=$(cat "$H/root/etc/default/grub"); _b0=$(root_sums); _m0=$(mode_of "$H/root/etc/default/grub"); _k0=$(cksum < "$H/root/etc/mkinitcpio.conf")
+ah=$H/root/etc/mkinitcpio.conf.d/zz-spark-shell-quiet.conf
+out=$(L quiet boot on --yes 2>&1 || :)
+[ "$(head -3 "$H/root/etc/default/grub")" = "$_a0" ] && [ "$(tail -n +4 "$H/root/etc/default/grub")" = "$(grub_ours)" ] && [ "$(mode_of "$H/root/etc/default/grub")" = "$_m0" ] \
+    && [ "$(cat "$ah" 2>/dev/null)" = 'HOOKS=(base udev plymouth autodetect microcode modconf kms keyboard keymap consolefont block filesystems fsck)' ] && [ "$(cksum < "$H/root/etc/mkinitcpio.conf")" = "$_k0" ] \
+    && [ "$(grep -E '^(mkinitcpio|grub-mkconfig|update-grub)' "$H/log" | paste -sd, -)" = "mkinitcpio -P,grub-mkconfig -o $H/root/boot/grub/grub.cfg" ] \
+    && grep -qx 'usr/share/plymouth/themes/spark-shell-quiet/spark-shell-quiet.plymouth' "$H/root/boot/initramfs-linux.img" && grep -qx 'Theme=spark-shell-quiet' "$H/root/etc/plymouth/plymouthd.conf" \
+    && [ -x "$H/root/etc/grub.d/99_spark_shell_quiet" ] && grep -q 'loglevel=3' "$H/root/boot/grub/grub.cfg" && [ "$(printf '%s\n' "$out" | tail -1)" = 'The boot is quiet from the next boot.' ] \
+    && [ "$(qrow)" = "ok     quiet        login loud, boot quiet, the boot screen, GRUB's messages hidden (spark-shell quiet boot off brings them back)" ] \
+    && ok "boot_screen_on (Arch, GRUB): marked lines at the end of /etc/default/grub, the rest and its mode as they were, plymouth after udev in HOOKS by a file of ours, mkinitcpio -P then grub-mkconfig, read back in the image and grub.cfg" || bad "boot screen on (Arch)" "$out $(cat "$H/log") $(cat "$H/root/etc/default/grub")"
+L quiet boot off >/dev/null 2>&1 || :
+[ "$(root_sums)" = "$_b0" ] && [ "$(mode_of "$H/root/etc/default/grub")" = "$_m0" ] && [ ! -e "$ah" ] && [ ! -e "$sd" ] && grep -qx 'mkinitcpio -p linux' "$H/log" && ! grep -q spark-shell-quiet "$H/root/boot/initramfs-linux.img" \
+    && ! grep -q 'loglevel=3' "$H/root/boot/grub/grub.cfg" && ! grep -q update-grub "$H/log" \
+    && ok "boot_screen_off (Arch): /etc/default/grub byte for byte and its mode, grub.pacnew untouched, our HOOKS file gone, each preset's image rebuilt free of the theme" || bad "boot screen off (Arch)" "$(printf '%s\n' "$_b0" | diff - "$(root_sums)") $(cat "$H/log")"
+arch_screen 'base systemd autodetect microcode modconf kms keyboard sd-vconsole block sd-encrypt filesystems fsck'; L quiet boot on --yes >/dev/null 2>&1 || :
+[ "$(cat "$ah" 2>/dev/null)" = 'HOOKS=(base systemd plymouth autodetect microcode modconf kms keyboard sd-vconsole block sd-encrypt filesystems fsck)' ] \
+    && ok "arch_hooks: plymouth right after systemd, before sd-encrypt" || bad "arch hooks systemd" "$(cat "$ah" 2>&1)"
+for _hk in 'base udev mything filesystems' 'base encrypt udev filesystems' 'base udev encrypt plymouth filesystems' 'base udev systemd filesystems'; do
+    arch_screen "$_hk"; out=$(L quiet boot on --yes 2>&1 || :)
+    [ ! -e "$sd" ] && [ ! -e "$ah" ] && [ "$(tail -n +4 "$H/root/etc/default/grub")" = "$(grub_ours)" ] \
+        && printf '%s\n' "$out" | grep -qx 'skip   quiet        boot screen: left alone, the HOOKS line of /etc/mkinitcpio.conf is not one spark-shell knows' \
+        && ok "arch_hooks: an unknown HOOKS line is refused ($_hk): the screen left alone, one row, the plain quiet boot" || bad "arch hooks unknown $_hk" "$out"
+done
+arch_screen; mkdir -p "$H/root/etc/mkinitcpio.conf.d"; printf 'HOOKS=(base udev filesystems)\n' > "$H/root/etc/mkinitcpio.conf.d/mine.conf"; out=$(L quiet boot on --yes 2>&1 || :)
+[ ! -e "$sd" ] && printf '%s\n' "$out" | grep -qx 'skip   quiet        boot screen: left alone, the HOOKS line of /etc/mkinitcpio.conf is not one spark-shell knows' \
+    && ok "arch_hooks: HOOKS set by another file of mkinitcpio.conf.d is refused" || bad "arch hooks conf.d" "$out"
+# /etc/default/grub a link, or a file sh cannot parse: refused, nothing changed
+arch_screen; mv "$H/root/etc/default/grub" "$H/root/etc/default/grub.real"; ln -s grub.real "$H/root/etc/default/grub"; _g0=$(cksum < "$H/root/etc/default/grub.real")
+rc=0; out=$(L quiet boot on 2>&1) || rc=$?
+[ "$rc" = 1 ] && [ "$out" = "spark-shell quiet: /etc/default/grub is a link or a file sh cannot read, so the boot stays as it is" ] && [ "$(cksum < "$H/root/etc/default/grub.real")" = "$_g0" ] && [ -z "$(tools_run)" ] \
+    && ok "grub_file_ok (Arch): /etc/default/grub a link is refused, nothing changed" || bad "grub link" "rc=$rc $out"
+arch_screen; printf 'GRUB_TIMEOUT=$(\n' >> "$H/root/etc/default/grub"; _g0=$(cksum < "$H/root/etc/default/grub")
+rc=0; out=$(L quiet boot on 2>&1) || rc=$?
+[ "$rc" = 1 ] && [ "$out" = "spark-shell quiet: /etc/default/grub is a link or a file sh cannot read, so the boot stays as it is" ] && [ "$(cksum < "$H/root/etc/default/grub")" = "$_g0" ] \
+    && ok "grub_file_ok (Arch): a /etc/default/grub sh cannot parse is refused, nothing changed" || bad "grub unparseable" "rc=$rc $out"
+# a line of ours a person edited (its mark gone) is theirs: off leaves it, check says so
+arch_screen; L quiet boot on --yes >/dev/null 2>&1 || :
+sed -i.bak 's/^\(GRUB_CMDLINE_LINUX_DEFAULT=.*\) #spark-shell-quiet#$/\1/' "$H/root/etc/default/grub"; rm -f "$H/root/etc/default/grub.bak"; _el=$(tail -1 "$H/root/etc/default/grub")
+L quiet boot off >/dev/null 2>&1 || :
+[ "$(tail -1 "$H/root/etc/default/grub")" = "$_el" ] && ! grep -q 'spark-shell-quiet#$' "$H/root/etc/default/grub" \
+    && [ "$(qrow)" = "warn   quiet        login loud, boot loud, a quiet line in /etc/default/grub lost spark-shell's mark and stays as yours -- edit or remove it in /etc/default/grub" ] \
+    && ok "off_removes_only_marked_lines: a line whose mark you took off stays, check says it is yours" || bad "edited line" "$(cat "$H/root/etc/default/grub") $(qrow)"
+# a grub.cfg that does not carry the words, an image rebuild that fails: everything back
+for _af in nowords fail-image; do
+    arch_screen; _b0=$(root_sums); : > "$H/$_af"
+    out=$(L quiet boot on --yes 2>&1 || :)
+    [ "$(root_sums)" = "$_b0" ] && [ ! -e "$ah" ] && [ ! -e "$sd" ] && grep -qx 'BOOT_SCREEN=no' "$HOME/.config/spark-shell/config" && printf '%s\n' "$out" | grep -qx 'todo   quiet        boot screen: the rebuild failed, all put back' \
+        && ok "boot screen (Arch): $_af puts /etc/default/grub back byte for byte, our HOOKS file gone, one row" || bad "arch $_af" "$out $(printf '%s\n' "$_b0" | diff - "$(root_sums)")"
+done
+arch_screen; L quiet boot on --yes >/dev/null 2>&1 || :; rm -f "$sd/throbber-0003.png"; _b0=$(root_sums); : > "$H/log"; out=$(upd_on)
+[ "$(root_sums)" = "$_b0" ] && [ -z "$(tools_run)" ] && left_row "$out" on && ok "update_with_the_boot_screen_on (Arch): no file, no rebuild, one row" || bad "arch update" "$out $(cat "$H/log")"
+# openSUSE, classic GRUB only
+suse_screen() {   # suse_screen [LOADER_TYPE] -- a Tumbleweed with classic GRUB in /boot/grub2, systemd, dracut; stand-ins for rpm, grub2-mkconfig, dracut, lsinitrd
+    fresh; console_stubs Linux
+    printf 'ID="opensuse-tumbleweed"\nID_LIKE="opensuse suse"\n' > "$H/os-release"
+    mkdir -p "$H/root/etc/default" "$H/root/etc/plymouth" "$H/root/etc/sysconfig" "$H/root/run/systemd/system" "$H/root/boot/grub2" "$H/root/usr/lib/modules/$(uname -r)"
+    printf 'GRUB_DISTRIBUTOR=\nGRUB_DEFAULT=saved\nGRUB_TIMEOUT=8\nGRUB_CMDLINE_LINUX_DEFAULT="splash=silent quiet mitigations=auto"' > "$H/root/etc/default/grub"   # no last newline
+    printf 'GRUB_TIMEOUT=8\n' > "$H/root/etc/default/grub.rpmnew"; printf 'GRUB_TIMEOUT=1\n' > "$H/root/etc/default/grub.rpmsave"
+    printf 'LOADER_TYPE="%s"\n' "${1:-grub2-efi}" > "$H/root/etc/sysconfig/bootloader"
+    printf '[Daemon]\nTheme=bgrt\n' > "$H/root/etc/plymouth/plymouthd.conf"; printf 'LANG=pt_BR.UTF-8\n' > "$H/root/etc/locale.conf"
+    rm -f "$H/lx/update-grub"; cfg_stub grub2-mkconfig
+    printf '#!/bin/sh\nexit 0\n' > "$H/lx/rpm"; cp "$H/lx/grub-script-check" "$H/lx/grub2-script-check"; chmod +x "$H/lx/rpm" "$H/lx/grub2-script-check"
+    sd=$H/root/usr/share/plymouth/themes/spark-shell-quiet
+}
+suse_screen; _a0=$(cat "$H/root/etc/default/grub"); cp "$H/root/etc/default/grub" "$H/grub.orig"; _b0=$(root_sums); _kv=$(uname -r)
+out=$(L quiet boot on --yes 2>&1 || :)
+[ "$(head -4 "$H/root/etc/default/grub")" = "$_a0" ] && [ "$(tail -n +5 "$H/root/etc/default/grub")" = "$(grub_ours)" ] && sd_is pt_BR lock-unlock \
+    && [ "$(cat "$H/root/etc/dracut.conf.d/zz-spark-shell-quiet.conf")" = 'add_dracutmodules+=" plymouth "' ] \
+    && [ "$(grep -E '^(dracut|grub2-mkconfig|update-grub)' "$H/log" | paste -sd, -)" = "dracut -f $H/root/boot/initrd-$_kv $_kv,grub2-mkconfig -o $H/root/boot/grub2/grub.cfg" ] \
+    && grep -q spark-shell-quiet.plymouth "$H/root/boot/initrd-$_kv" && grep -q 'loglevel=3' "$H/root/boot/grub2/grub.cfg" \
+    && [ "$(qrow)" = "ok     quiet        login loud, boot quiet, the boot screen, GRUB's messages hidden (spark-shell quiet boot off brings them back)" ] \
+    && ok "boot_screen_on (openSUSE, classic GRUB): marked lines after a last line with no newline, the dracut file, dracut by the image's name, grub2-mkconfig into /boot/grub2" || bad "boot screen on (openSUSE)" "$out $(cat "$H/log") $(cat "$H/root/etc/default/grub")"
+L quiet boot off >/dev/null 2>&1 || :
+[ "$(root_sums)" = "$_b0" ] && cmp -s "$H/grub.orig" "$H/root/etc/default/grub" && ! grep -q spark-shell-quiet "$H/root/boot/initrd-$_kv" && [ ! -e "$sd" ] \
+    && ok "boot_screen_off (openSUSE): /etc/default/grub byte for byte (its last line without a newline again), grub.rpmnew and grub.rpmsave untouched, the image free of the theme" || bad "boot screen off (openSUSE)" "$(printf '%s\n' "$_b0" | diff - "$(root_sums)")"
+for _lt in systemd-boot grub2-bls; do
+    suse_screen "$_lt"; rc=0; out=$(L quiet boot on 2>&1) || rc=$?
+    [ "$rc" = 1 ] && [ "$out" = "spark-shell quiet: this openSUSE does not boot through classic GRUB, so the boot stays as it is" ] && [ -z "$(tools_run)" ] \
+        && ok "openSUSE with $_lt is refused, nothing run" || bad "suse $_lt" "rc=$rc $out"
+done
+suse_screen; L quiet boot on --yes >/dev/null 2>&1 || :; printf 'GRUB_DEFAULT=saved\nGRUB_TIMEOUT=8\n' > "$H/root/etc/default/grub"   # YaST wrote the file again
+[ "$(qrow)" = "FAIL   quiet        login loud, boot loud, the boot screen -- spark-shell on (sudo once)" ] && ok "check (openSUSE): our lines gone after YaST wrote the file, boot loud" || bad "suse yast" "$(qrow)"
+# Fedora: grubby, the words recorded first, only names not there yet
+fedora_screen() {   # fedora_screen [GRUB_CMDLINE_LINUX] -- a Fedora with BLS entries (one with the person's loglevel=7), systemd, dracut; stand-ins for rpm, grubby, grub2-mkconfig, dracut, lsinitrd
+    fresh; console_stubs Linux
+    printf 'ID=fedora\n' > "$H/os-release"
+    mkdir -p "$H/root/etc/default" "$H/root/etc/plymouth" "$H/root/run/systemd/system" "$H/root/boot/grub2" "$H/root/boot/loader/entries" "$H/root/usr/lib/modules/$(uname -r)"
+    printf 'GRUB_TIMEOUT=5\nGRUB_DISTRIBUTOR="$(sed '"'"'s, release .*$,,g'"'"' /etc/system-release)"\nGRUB_CMDLINE_LINUX="%s"\nGRUB_ENABLE_BLSCFG=true\n' "${1-rhgb quiet}" > "$H/root/etc/default/grub"
+    printf 'title Fedora Linux (6.17.1)\nversion 6.17.1\nlinux /vmlinuz-6.17.1\ninitrd /initramfs-6.17.1.img\noptions root=UUID=1 ro rhgb quiet\n' > "$H/root/boot/loader/entries/a.conf"
+    printf 'title Fedora Linux (6.16.9)\nversion 6.16.9\nlinux /vmlinuz-6.16.9\ninitrd /initramfs-6.16.9.img\noptions root=UUID=1 ro rhgb quiet loglevel=7\n' > "$H/root/boot/loader/entries/b.conf"
+    printf '[Daemon]\nTheme=bgrt\n' > "$H/root/etc/plymouth/plymouthd.conf"; printf 'LANG=en_US.UTF-8\n' > "$H/root/etc/locale.conf"
+    rm -f "$H/lx/update-grub"; cfg_stub grub2-mkconfig
+    printf '#!/bin/sh\nexit 0\n' > "$H/lx/rpm"; cp "$H/lx/grub-script-check" "$H/lx/grub2-script-check"
+    cat > "$H/lx/grubby" <<EOF
+#!/bin/sh
+echo "grubby \$*" >> "$H/log"
+[ ! -e "$H/fail-grubby" ] || exit 1
+case \$2 in --args=*) a=\${2#--args=}; m=add ;; --remove-args=*) a=\${2#--remove-args=}; m=rm ;; *) exit 2 ;; esac
+edit() {   # edit PREFIX FILE -- the words of PREFIX's lines: a word of the same name goes, then ours at the end; or ours out
+    awk -v pre="\$1" -v a="\$a" -v m="\$m" -v x="\$(cat "$H/grubby-extra" 2>/dev/null)" '
+        index(\$0, pre) == 1 { r = substr(\$0, length(pre) + 1); q = ""; if (r ~ /^".*"\$/) { q = "\""; r = substr(r, 2, length(r) - 2) }
+            n = split(r, w, " "); k = split(a, y, " "); o = ""
+            for (i = 1; i <= n; i++) { keep = 1; split(w[i], wn, "=")
+                for (j = 1; j <= k; j++) { split(y[j], yn, "="); if ((m == "add" && wn[1] == yn[1]) || (m == "rm" && w[i] == y[j])) keep = 0 }
+                if (keep) o = o (o == "" ? "" : " ") w[i] }
+            if (m == "add") { o = o " " a; if (x != "") o = o " " x }
+            print pre q o q; next }
+        { print }' "\$2" > "\$2.new" && cat "\$2.new" > "\$2" && rm -f "\$2.new"
+}
+for e in "$H/root/boot/loader/entries/"*.conf; do edit 'options ' "\$e"; done
+! grep -q '^GRUB_CMDLINE_LINUX=".' "$H/root/etc/default/grub" || edit 'GRUB_CMDLINE_LINUX=' "$H/root/etc/default/grub"
+mkdir -p "$H/root/etc/kernel"; sed -n 's/^options //p' "$H/root/boot/loader/entries/a.conf" > "$H/root/etc/kernel/cmdline"
+EOF
+    chmod +x "$H/lx/rpm" "$H/lx/grub2-script-check" "$H/lx/grubby"
+    sd=$H/root/usr/share/plymouth/themes/spark-shell-quiet
+}
+kw=$HOME/.local/state/spark-shell/kernel-words
+fedora_screen; _b0=$(root_sums); _a0=$(cat "$H/root/etc/default/grub"); _kv=$(uname -r); kw=$HOME/.local/state/spark-shell/kernel-words
+out=$(L quiet boot on --yes 2>&1 || :)
+[ "$(cat "$kw" 2>/dev/null)" = 'splash systemd.show_status=false udev.log_level=3 fbcon=nodefer' ] && grep -qx 'grubby --update-kernel=ALL --args=splash systemd.show_status=false udev.log_level=3 fbcon=nodefer' "$H/log" \
+    && grep -qx 'options root=UUID=1 ro rhgb quiet loglevel=7 splash systemd.show_status=false udev.log_level=3 fbcon=nodefer' "$H/root/boot/loader/entries/b.conf" \
+    && grep -qx 'options root=UUID=1 ro rhgb quiet splash systemd.show_status=false udev.log_level=3 fbcon=nodefer' "$H/root/boot/loader/entries/a.conf" \
+    && ! grep -q 'spark-shell-quiet#' "$H/root/etc/default/grub" && ! grep -q 'console=' "$H/log" && [ -e "$HOME/.local/state/spark-shell/kernel-cmdline.made" ] \
+    && grep -qx "grub2-mkconfig --no-grubenv-update -o $H/root/boot/grub2/grub.cfg" "$H/log" && grep -qx "dracut -f $H/root/boot/initramfs-$_kv.img $_kv" "$H/log" \
+    && [ -x "$H/root/etc/grub.d/99_spark_shell_quiet" ] && ! grep -q color "$H/root/etc/grub.d/99_spark_shell_quiet" && [ "$(qrow)" = "ok     quiet        login loud, boot quiet, the boot screen" ] \
+    && ok "boot_screen_on (Fedora, grubby): only words whose name no entry has (the person's loglevel=7 and Fedora's quiet kept), recorded first, no line in /etc/default/grub, grub2-mkconfig --no-grubenv-update, dracut by the image's name" || bad "boot screen on (Fedora)" "$out $(cat "$H/log") $(cat "$H/root/boot/loader/entries/b.conf")"
+: > "$H/log"; L quiet boot off >/dev/null 2>&1 || :
+[ "$(root_sums)" = "$_b0" ] && [ ! -e "$H/root/etc/kernel/cmdline" ] && [ ! -e "$kw" ] && grep -qx 'grubby --update-kernel=ALL --remove-args=splash systemd.show_status=false udev.log_level=3 fbcon=nodefer' "$H/log" \
+    && grep -q 'rhgb quiet loglevel=7$' "$H/root/boot/loader/entries/b.conf" && [ ! -e "$sd" ] \
+    && ok "boot_screen_off (Fedora): the recorded words alone removed, rhgb, quiet and loglevel=7 kept, every entry and /etc/default/grub byte for byte, /etc/kernel/cmdline grubby made gone" || bad "boot screen off (Fedora)" "$(printf '%s\n' "$_b0" | diff - "$(root_sums)") $(cat "$H/log")"
+for _fx in 'rhgb quiet $X' 'rhgb `id` quiet'; do
+    fedora_screen "$_fx"; _b0=$(root_sums); rc=0; out=$(L quiet boot on 2>&1) || rc=$?
+    [ "$rc" = 1 ] && [ "$out" = 'spark-shell quiet: the GRUB_CMDLINE_LINUX line of /etc/default/grub holds a $ or a backtick, so the boot stays as it is' ] && [ "$(root_sums)" = "$_b0" ] && [ -z "$(tools_run)" ] \
+        && ok "Fedora: GRUB_CMDLINE_LINUX holding a \$ or a backtick is refused, nothing run ($_fx)" || bad "fedora expands $_fx" "rc=$rc $out"
+done
+fedora_screen; _b0=$(root_sums); echo extra=1 > "$H/grubby-extra"
+out=$(L quiet boot on --yes 2>&1 || :)
+[ "$(root_sums)" = "$_b0" ] && [ ! -e "$H/root/etc/kernel/cmdline" ] && [ ! -e "$kw" ] && [ ! -e "$sd" ] && grep -qx 'BOOT_SCREEN=no' "$HOME/.config/spark-shell/config" \
+    && printf '%s\n' "$out" | grep -qx "todo   quiet        boot: the change touched more than spark-shell's words, all put back" \
+    && ok "Fedora: grubby changing more than our words puts every entry, /etc/default/grub and /etc/kernel/cmdline back, the record gone" || bad "fedora grubby extra" "$out $(printf '%s\n' "$_b0" | diff - "$(root_sums)")"
+fedora_screen ''; L quiet boot on --yes >/dev/null 2>&1 || :
+grep -qx 'GRUB_CMDLINE_LINUX=""' "$H/root/etc/default/grub" || bad "fedora empty cmdline fixture" "$(cat "$H/root/etc/default/grub")"
+for _e in "$H/root/boot/loader/entries/"*.conf; do sed -i.bak 's/ splash systemd.show_status=false udev.log_level=3 fbcon=nodefer$//' "$_e"; rm -f "$_e.bak"; done   # a rebuild from the empty GRUB_CMDLINE_LINUX dropped them
+[ "$(qrow)" = "FAIL   quiet        login loud, boot loud, the boot screen -- spark-shell on (sudo once)" ] && ok "check (Fedora): our words gone from the entries after a rebuild (an empty GRUB_CMDLINE_LINUX), boot loud" || bad "fedora words gone" "$(qrow)"
+fedora_screen; L quiet boot on --yes >/dev/null 2>&1 || :; rm -f "$sd/throbber-0003.png"; _b0=$(root_sums); : > "$H/log"; out=$(upd_on)
+[ "$(root_sums)" = "$_b0" ] && [ -z "$(tools_run)" ] && left_row "$out" on && ok "update_with_the_boot_screen_on (Fedora): the entries and every file as they were, no grubby, no rebuild" || bad "fedora update" "$out $(cat "$H/log")"
+# a Fedora without grubby's entries (or another GRUB 2 Linux) boots through grub2-mkconfig, which spark-shell does not run: one sentence, nothing run, status says na
 # (the system's tools alone on PATH: an Ubuntu runner has update-grub under /usr/sbin)
 fresh
 console_stubs Linux
@@ -4017,9 +4203,9 @@ printf 'ID=fedora\n' > "$H/os-release"
 mkdir -p "$H/root/etc/default"; printf 'GRUB_TIMEOUT=5\nGRUB_CMDLINE_LINUX="rhgb quiet"\n' > "$H/root/etc/default/grub"; cp "$H/root/etc/default/grub" "$H/grub.orig"
 ( PATH=$H/lx:$sys without_tools "$H/grub2-only" update-grub grub-mkconfig )
 rc=0; out=$(PATH=$H/grub2-only sh "$SH" quiet boot on 2>&1) || rc=$?
-[ "$rc" = 1 ] && [ "$out" = "spark-shell quiet: This Linux boots through grub2-mkconfig, whose boot entries spark-shell does not edit, so the boot stays as it is (Fedora and openSUSE boot quiet already)." ] \
+[ "$rc" = 1 ] && [ "$out" = "spark-shell quiet: this Linux boots through grub2-mkconfig, whose boot entries spark-shell does not edit, so the boot stays as it is" ] \
     && cmp -s "$H/root/etc/default/grub" "$H/grub.orig" && ! grep -q grub2-mkconfig "$H/log" && ok "quiet boot on (Fedora, grub2-mkconfig): one sentence, nothing run, nothing written" || bad "grub2 boot" "rc=$rc $out"
-out=$(PATH=$H/grub2-only sh "$SH" quiet); printf '%s\n' "$out" | grep -q '^boot   na: This Linux boots through grub2-mkconfig' && ok "quiet (Fedora): boot na, the sentence" || bad "grub2 quiet" "$out"
+out=$(PATH=$H/grub2-only sh "$SH" quiet); printf '%s\n' "$out" | grep -q '^boot   na: this Linux boots through grub2-mkconfig' && ok "quiet (Fedora): boot na, the sentence" || bad "grub2 quiet" "$out"
 st=$(PATH=$H/grub2-only sh "$SH" status); printf '%s\n' "$st" | grep -q '^  quiet login off  *boot na ' && ok "status (Fedora): boot na" || bad "grub2 status" "$(printf '%s\n' "$st" | grep quiet)"
 # WSL 2 (Ubuntu): the terminal seat alone; the desktop and the login screen are refused in one sentence, nothing written
 fresh

@@ -140,12 +140,14 @@ boot_warning() {   # boot_warning SHAPE -- before quiet boot on: what it changes
         echo "$(tl 'a plain boot screen shows a loading line until the login screen')"
         echo "$(tl 'it installs %s,' "$(printf '%s' "$PKG_BOOT" | sed 's/ /, /g')")"
         echo "$(tl 'adds a GRUB settings file, a GRUB script and a plymouth theme,')"
-        echo "$(tl 'and runs %s and update-grub (sudo)' "$(screen_image "$(screen_family "$1")")")"
+        echo "$(tl 'and runs %s and %s (sudo)' "$(screen_image "$(screen_family "$1")")" "$(grub_mkconfig "$1")")"
     else
         case $1 in
             grub) echo "$(tl 'It adds a GRUB settings file and runs update-grub (sudo).')" ;;
             uki) echo "$(tl 'It edits the kernel command line and runs mkinitcpio -P (sudo).')" ;;
             void) echo "$(tl 'It edits the GRUB settings and the runit boot files (sudo).')" ;;
+            archgrub|suse) echo "$(tl 'it adds lines at the end of the GRUB settings and runs %s (sudo)' "$(grub_mkconfig "$1")")" ;;
+            fedora) echo "$(tl 'it adds quiet words to every boot entry with grubby (sudo)')" ;;
         esac
         [ "$1" != uki ] || echo "$_bws."
     fi

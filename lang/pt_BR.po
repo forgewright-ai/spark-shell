@@ -2789,8 +2789,8 @@ msgstr "o WSL não tem inicialização própria: o Windows a inicia."
 msgid "This Arch has no unified kernel image, so its kernel line is the boot loader's and stays as it is."
 msgstr "Este Arch não tem imagem unificada do kernel, então a linha do kernel é a do gerenciador de inicialização e fica como está."
 
-msgid "This Linux boots through grub2-mkconfig, whose boot entries spark-shell does not edit, so the boot stays as it is (Fedora and openSUSE boot quiet already)."
-msgstr "Este Linux inicia com grub2-mkconfig, cujas entradas de inicialização o spark-shell não edita, então a inicialização fica como está (Fedora e openSUSE já iniciam em silêncio)."
+msgid "this Linux boots through grub2-mkconfig, whose boot entries spark-shell does not edit, so the boot stays as it is"
+msgstr "este Linux inicia com grub2-mkconfig, cujas entradas de inicialização o spark-shell não edita, então a inicialização fica como está"
 
 msgid "There is no GRUB with update-grub here, so the boot loader stays as it is."
 msgstr "Não há GRUB com update-grub aqui, então o gerenciador de inicialização fica como está."
@@ -13253,8 +13253,8 @@ msgstr "instala %s,"
 msgid "adds a GRUB settings file, a GRUB script and a plymouth theme,"
 msgstr "adiciona um arquivo de configurações do GRUB, um script do GRUB e um tema do plymouth,"
 
-msgid "and runs %s and update-grub (sudo)"
-msgstr "e executa %s e update-grub (sudo)"
+msgid "and runs %s and %s (sudo)"
+msgstr "e executa %s e %s (sudo)"
 
 msgid "boot screen: GRUB's new menu failed its check, all put back"
 msgstr "tela de boot: o novo menu do GRUB falhou na verificação, tudo de volta"
@@ -13269,3 +13269,27 @@ msgstr "uma linha de %s"
 
 msgid "boot screen: left alone, a boot image built with dracut is not proven with it yet"
 msgstr "tela de boot: deixada como está, uma imagem de boot feita com dracut ainda não foi provada com ela"
+
+msgid "this openSUSE does not boot through classic GRUB, so the boot stays as it is"
+msgstr "este openSUSE não inicia pelo GRUB clássico, então a inicialização fica como está"
+
+msgid "/etc/default/grub is a link or a file sh cannot read, so the boot stays as it is"
+msgstr "/etc/default/grub é um link ou um arquivo que o sh não consegue ler, então a inicialização fica como está"
+
+msgid "the GRUB_CMDLINE_LINUX line of /etc/default/grub holds a $ or a backtick, so the boot stays as it is"
+msgstr "a linha GRUB_CMDLINE_LINUX de /etc/default/grub tem um $ ou uma crase, então a inicialização fica como está"
+
+msgid "boot screen: left alone, the HOOKS line of /etc/mkinitcpio.conf is not one spark-shell knows"
+msgstr "tela de boot: deixada como está, o spark-shell não conhece a linha HOOKS de /etc/mkinitcpio.conf"
+
+msgid "it adds lines at the end of the GRUB settings and runs %s (sudo)"
+msgstr "adiciona linhas ao fim das configurações do GRUB e executa %s (sudo)"
+
+msgid "it adds quiet words to every boot entry with grubby (sudo)"
+msgstr "adiciona palavras de inicialização silenciosa a cada entrada de boot com o grubby (sudo)"
+
+msgid "a quiet line in /etc/default/grub lost spark-shell's mark and stays as yours"
+msgstr "uma linha silenciosa em /etc/default/grub perdeu a marca do spark-shell e fica como sua"
+
+msgid "edit or remove it in /etc/default/grub"
+msgstr "edite ou remova a linha em /etc/default/grub"
