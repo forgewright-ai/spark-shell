@@ -733,6 +733,9 @@ panel_undo_locked() {
     while IFS="$TAB" read -r pg step _; do
         panel_undo_call "$pg" "$step" >> "$TMP/undo.calls" || return 1
     done < "$TMP/undo"
+    # the converted steps are the journal before any runs: one the conversion dropped would leave it a line behind,
+    # and a step that fails later would run a finished one again
+    cmp -s "$TMP/undo" "$PANEL_CACHE/undo" || write_whole "$PANEL_CACHE/undo" cat "$TMP/undo" || { echo "$(tl 'recovery ran, but its journal could not be updated')"; return 1; }
     WANT_JOURNAL=off
     while IFS= read -r step; do
         _un=$(printf '%s' "$step" | jq -r .name); _ua=$(printf '%s' "$step" | jq -c .arguments)
