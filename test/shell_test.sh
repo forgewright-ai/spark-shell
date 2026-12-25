@@ -12417,6 +12417,14 @@ EOF
     printf '%s\n' "$out" | grep -q '^todo   login        systemctl could not enable greetd -- another display manager may hold tty1$' && [ "$(cat "$H/root/units/default")" = multi-user.target ] \
         && [ ! -e "$le/target" ] && ! grep -q 'set-default' "$H/log" && ok "Fedora: greetd cannot be enabled: the default target stays multi-user.target, nothing recorded" || bad "fedora target enable fails" "$out $(cat "$H/log")"
     rm -f "$H/root/units/refuse-greetd.service"
+    # a run stopped after a record and before its change: off login finds nothing to put back, and the records go
+    printf 'multi-user.target\n' > "$le/target"; mkdir -p "$lv"; printf '#%%PAM-1.0\nauth substack system-auth\n' > "$lv/greetd"; cp "$lv/greetd" "$H/greetd.pam"
+    cksum < "$lv/greetd" > "$le/pam.made"; rm -f "$H/root/etc/pam.d/greetd"; : > "$H/log"; out=$(LC off login 2>&1)
+    [ "$(cat "$H/root/units/default")" = multi-user.target ] && ! grep -q 'set-default' "$H/log" && [ ! -e "$le" ] \
+        && ok "Fedora: a target record with no change behind it: off login sets no default target and drops the record" || bad "fedora target record only" "$out $(cat "$H/log")"
+    [ ! -e "$H/root/etc/pam.d/greetd" ] && cmp -s "$lv/greetd" "$H/greetd.pam" && [ ! -e "$le" ] \
+        && ok "Fedora: a pam.made record with no copy in /etc: off login removes nothing and drops the record" || bad "fedora pam record only" "$out $(ls "$H/root/etc/pam.d" 2>&1)"
+    rm -f "$lv/greetd"
     login_root void; mkdir -p "$H/root/etc/runit/runsvdir/default" "$H/root/etc/sv/greetd" "$H/root/etc/sv/agetty-tty1"; : > "$H/root/usr/bin/greetd"
     LC on login --yes >/dev/null 2>&1 || :
     [ -d "$H/root/etc/spark-shell/login" ] && ! grep -q -- '-default' "$H/log" && ok "Void: on login neither reads nor sets a default target (runit has none)" || bad "void target" "$(cat "$H/log")"

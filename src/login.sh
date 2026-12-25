@@ -479,10 +479,15 @@ login_target_apply() {
     _lt=$(login_target)
     case $_lt in ''|graphical.target) return 0 ;; esac
     need login "$(tl 'graphical.target as the default target, which starts the login screen (now %s, sudo)' "$_lt")" && login_root on || return 0
+    # the record first, the first one kept: a run stopped between the two leaves a record of a change not made, which off
+    # login reads as nothing to put back (the default is not graphical.target)
+    _ltn=0; login_rec target || { printf '%s\n' "$_lt" > "$TMP/target"; root_put "$TMP/target" "$ROOT/$LOGIN_ETC/target"; _ltn=1; }
     if root_do systemctl set-default graphical.target >/dev/null 2>&1; then
-        login_rec target || { printf '%s\n' "$_lt" > "$TMP/target"; root_put "$TMP/target" "$ROOT/$LOGIN_ETC/target"; }   # the first one: a second on keeps it
         ok login "$(tl 'the default target is graphical.target from the next boot (it was %s)' "$_lt")"
-    else row todo login "$(tl 'the default target was not set -- spark-shell on login')"; acting=0; fi
+    else
+        [ "$_ltn" = 0 ] || login_unrecord target
+        row todo login "$(tl 'the default target was not set -- spark-shell on login')"; acting=0
+    fi
 }
 login_target_off() {   # by the record, on systemd
     login_rec target || return 0
@@ -519,9 +524,10 @@ login_pam_lines() {   # -> greetd's PAM file (/etc's, else the package's), its l
 }
 login_pam_put() {   # login_pam_put RECORD -- $TMP/greetd.pam onto /etc/pam.d/greetd, RECORD kept; false when it could not be written. Where
     # only the package's file was there, the one in /etc is spark-shell's: pam.made holds the cksum of that file
-    _lpp=$(pam_file greetd)
-    root_try "$TMP/greetd.pam" "$ROOT/$GREETD_PAM" || return 1
-    if [ "$_lpp" != "$GREETD_PAM" ] && [ -n "$_lpp" ]; then cksum < "$ROOT/$_lpp" > "$TMP/pam.made"; root_put "$TMP/pam.made" "$ROOT/$LOGIN_ETC/pam.made"; fi
+    # the record before the copy: a run stopped between the two leaves no copy, which off login reads as nothing to take away
+    _lpp=$(pam_file greetd); _lpn=0
+    if [ "$_lpp" != "$GREETD_PAM" ] && [ -n "$_lpp" ]; then cksum < "$ROOT/$_lpp" > "$TMP/pam.made"; root_put "$TMP/pam.made" "$ROOT/$LOGIN_ETC/pam.made"; _lpn=1; fi
+    root_try "$TMP/greetd.pam" "$ROOT/$GREETD_PAM" || { [ "$_lpn" = 0 ] || login_unrecord pam.made; return 1; }
     login_record "$1"
 }
 login_pam_missing() {   # one line where greetd has no PAM file: nothing to add lines to, and the run goes on
