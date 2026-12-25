@@ -311,7 +311,7 @@ jobs:
       - name: the three releases the hand-back's fixture is checked against
         run: git fetch --no-tags --depth=1 origin tag v0.235 tag v0.235.1 tag v0.235.2
       - name: the idle screen's savers
-        timeout-minutes: 14   # 7:45 at v0.237, 9:59 when the 10-minute limit cut it, about 9:15 now with 90 s of new cases; a hang here is named here, not as the job's whole time
+        timeout-minutes: 16   # 7:45 at v0.237, 9:59 when the 10-minute limit cut it, about 9:15 with 90 s of new cases; 14 cut it at group five's four theme walks (home_controls_test, 97 s); a hang here is named here, not as the job's whole time
         env:
           SPARK_SHELL_RELEASE_TAGS: '1'   # mozilla_hand_back_test fails, not skips, without the tags fetched above
         run: |
