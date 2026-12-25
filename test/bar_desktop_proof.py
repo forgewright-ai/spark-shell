@@ -4277,7 +4277,7 @@ def rails(d):
 def docks(d):
     """The on-screen keyboard docks at once (#a5-touch-home): turned on with no event sent after it, the windows' area
     is shorter by its strip within a second, and whole again once it is off. It waited for a first event before."""
-    enter("docks", "the on-screen keyboard docked within a second of spark-shell keyboard screen on, with no event sent")
+    enter("docks", "the on-screen keyboard docked within a second of spark-shell keyboard osk on, with no event sent")
     space = d.focused_space()
     at = time.time()   # the bar's own strip docked first: the area without the keyboard is the one under the bar
     while time.time() - at < 20 and (d.area(space) or (0, 0, 0, 0))[1] == 0:
@@ -4290,13 +4290,13 @@ def docks(d):
                                 env=d.env, cwd=str(d.work), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     d.children.append(terminal)
     target = wait_for(lambda: heard.exists() and (d.node(terminal.pid) or {}).get("focused") and d.sway_focus(), "the proof input window")
-    said = d.shell("desktop", "keyboard", "screen", "on")
+    said = d.shell("desktop", "keyboard", "osk", "on")
     if said.returncode != 0:   # the keyboard's own words from sway's log, beside the verb's
         try:
             said.said += " | sway's log: " + " / ".join(l.strip() for l in (d.work / "sway.log").read_text(errors="replace").splitlines() if "keyboard" in l)[-600:]
         except OSError:
             pass
-    ok(said.returncode == 0, "spark-shell desktop keyboard screen on", said.said[-800:])
+    ok(said.returncode == 0, "spark-shell desktop keyboard osk on", said.said[-800:])
     at = time.time()
     while time.time() - at < 5 and (d.area(space) or before)[3] > before[3] - 100:   # the strip: hundreds of pixels
         time.sleep(0.05)
@@ -4365,11 +4365,11 @@ def docks(d):
             ok(repeated and heard.stat().st_size == size, "a held letter repeats and stops on release", size)
             d.click(1460, top + strip // 2)
             ok(settle(lambda: d.area(space) == before) and d.sway_focus() == target, "hide restores the workspace without taking focus", d.sway_focus())
-    said = d.shell("desktop", "keyboard", "screen", "off")
+    said = d.shell("desktop", "keyboard", "osk", "off")
     at = time.time()
     while time.time() - at < 10 and d.area(space) != before:
         time.sleep(0.05)
-    ok(said.returncode == 0 and d.area(space) == before, "spark-shell desktop keyboard screen off: the windows' area whole again", (said.said[-200:], d.area(space)))
+    ok(said.returncode == 0 and d.area(space) == before, "spark-shell desktop keyboard osk off: the windows' area whole again", (said.said[-200:], d.area(space)))
 
 
 def more_docked(d):
@@ -4384,7 +4384,7 @@ def more_docked(d):
         d.sway("output", OUT, "mode", "%dx%d" % (width, height))
         d.space = width, height
         d.until(lambda s: s.status == "ok" and s.bar().edge == edge and s.find("more"), "More on " + edge)
-        d.shell("desktop", "keyboard", "screen", "on")
+        d.shell("desktop", "keyboard", "osk", "on")
         area = wait_for(lambda: d.area() if d.area() and d.area()[3] < height - 100 else None, "docked keyboard")
         x, y, w, h = area
         dock = height - h - (0 if side else BAR)
@@ -4443,7 +4443,7 @@ def more_docked(d):
             d.key("Return")
         ok(settle(lambda: any(cmd.endswith("spark-shell dialog bar") for cmd in d.opened()[before:])),
            edge + " More opens Home's Bar settings", d.opened()[before:])
-        d.shell("desktop", "keyboard", "screen", "off")
+        d.shell("desktop", "keyboard", "osk", "off")
         d.sway("output", OUT, "mode", "%dx%d" % (W, H))
         d.space = W, H
         wait_for(lambda: d.area() and d.area()[3] == (H if side else H - BAR), "keyboard gone")
