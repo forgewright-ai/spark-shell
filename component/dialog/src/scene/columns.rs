@@ -114,6 +114,15 @@ fn own_title(app: &App, pen: &Pen, level: Option<&crate::levels::Level>) -> (Str
     if !what.is_empty() {
         return (name, what);
     }
+    // a page a pick opens (the minimized windows'): what its row says it is set to, as the row says it
+    let picked = level
+        .and_then(|l| l.lit.and_then(|n| l.items.iter().filter(|it| app.pickable_item(it)).nth(n)))
+        .and_then(|it| app.row_ref(it))
+        .filter(|r| r.choice && matches!(app.view, View::Folder(..)))
+        .map(|r| r.columns.join(crate::ui::SEP));
+    if let Some(words) = picked.filter(|w| !w.is_empty()) {
+        return (name, words);
+    }
     // a page of the dialog's own (spark's): its row's words, where its row says its name
     let found = level.and_then(|l| title(app, pen, l)).filter(|t| t.0 == name);
     (name, found.map(|t| t.1).unwrap_or_default())

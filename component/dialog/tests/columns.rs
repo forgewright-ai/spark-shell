@@ -458,7 +458,7 @@ fn a_long_list_a_pick_opens_fills_its_pane() {
         let ws = words(&s);
         let more = ws.iter().find(|x| x.0.ends_with(" more")).unwrap_or_else(|| panic!("{w}x{h}: no more line"));
         // the list's own names: the column the more line stands in
-        let names: Vec<_> = ws.iter().filter(|x| x.0.starts_with("city ") && x.1 == more.1).collect();
+        let names: Vec<_> = ws.iter().filter(|x| x.0.starts_with("city ") && x.1 == more.1 && x.3 != Size::Lead).collect();
         let last = names.iter().map(|x| x.2).fold(0.0, f64::max);
         let n: usize = more.0.trim_end_matches(" more").parse().unwrap();
         assert_eq!(names.len() + n, 600, "{w}x{h}: {} drawn and {n} more", names.len());

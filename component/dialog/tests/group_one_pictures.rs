@@ -38,6 +38,18 @@ fn settings(w: f64, h: f64) -> App {
         p.rows = spark_dialog::model::rows(&rows_of(&label)).unwrap();
         a.providers.push(p);
     }
+    // the bar's row says the place its page has: the recorded bar page beside the provider's own minimized windows
+    let pad = spark_dialog::model::rows(&rows_of("bar-pad")).unwrap();
+    let place = pad
+        .rows
+        .iter()
+        .find(|r| r.id == "bar:row:pad-place")
+        .and_then(|r| r.step.as_ref().map(|st| st.values[st.at].shown.clone()));
+    if let (Some(bar), Some(place)) = (a.providers.iter_mut().find(|p| p.label == "bar"), place) {
+        for r in bar.rows.rows.iter_mut().filter(|r| r.id == "bar:row:pad") {
+            r.columns = vec![place.clone()];
+        }
+    }
     a.view = View::Dest(SETTINGS_DEST);
     a.came_from = vec![View::Home];
     a.pixels = true;
