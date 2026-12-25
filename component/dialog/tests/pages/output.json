@@ -139,7 +139,8 @@
           "quieter",
           "louder"
         ],
-        "kind": "amount"
+        "kind": "amount",
+        "number": true
       }
     },
     {

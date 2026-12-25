@@ -872,7 +872,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 ($level | tonumber) as $lv | ([range(0; 101; 5)] + [$lv] | unique) as $v
                 | .rows |= ([.[] | select(.id != ($s + ":switch:mute") and (.tool.name // "") != ($s + "_adjust"))]
                     + [{id: ($s + ":row:volume"), sign: "blank", text: ("volume" | tr), tool: null, more: [], columns: [], group: ($s | tr), row_kind: "amount",
-                              step: {values: [$v[] | {shown: "\(.)%", sent: tostring}], at: ($v | index($lv)), set: {name: ($s + "_volume"), arguments: {}}, key: "volume", words: ["quieter", "louder"], kind: "amount"}}]
+                              step: {values: [$v[] | {shown: "\(.)%", sent: tostring}], at: ($v | index($lv)), set: {name: ($s + "_volume"), arguments: {}}, key: "volume", words: ["quieter", "louder"], number: true, kind: "amount"}}]
                     + map(select(.id == ($s + ":switch:mute"))))
               else . end)
             # one pick from rows of one choice each (rule B 7): the device, the language. Each value the own tool of its row;
