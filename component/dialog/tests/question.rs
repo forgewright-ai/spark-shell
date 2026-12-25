@@ -193,27 +193,3 @@ fn a_printers_add_names_the_printer_as_a_person_reads_it() {
         "the address used stays the raw one"
     );
 }
-
-/// A scanner is added by the address typed, and the question names only that (the coordinator, 2026-12-25); one added
-/// so is forgotten as a network is.
-#[test]
-fn a_scanners_add_names_the_address_typed_and_its_forget_asks_as_forget() {
-    let add = call("scanners_add", json!({"address": "192.0.2.40:8080"}));
-    let q = of(&add, &[]).unwrap();
-    assert_eq!((q.heading.as_str(), q.verb.as_str()), ("Add the scanner 192.0.2.40:8080?", "add"));
-    let forget = call("scanners_forget", json!({"scanner": "escl:http://192.0.2.40:8080"}));
-    let row: spark_dialog::model::Rows = spark_dialog::model::rows(
-        &json!({"title": "printing", "rows": [{"id": "scanners:row:scanner-x", "text": "192.0.2.40:8080", "children": "spark-shell://scanners/rows/scanner/x",
-            "more": [{"name": "scanners_forget", "arguments": {"scanner": "escl:http://192.0.2.40:8080"}, "said": "forget"}]}]})
-        .to_string(),
-    )
-    .unwrap();
-    let rows: Vec<_> = row.rows.iter().collect();
-    let q = of(&forget, &rows).unwrap();
-    assert_eq!((q.heading.as_str(), q.verb.as_str()), ("Forget the scanner 192.0.2.40:8080?", "forget"));
-    assert_eq!(
-        row.rows[0].delete.as_ref().map(|c| c.name.as_str()),
-        Some("scanners_forget"),
-        "Delete forgets it"
-    );
-}

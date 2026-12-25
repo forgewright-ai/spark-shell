@@ -28,10 +28,6 @@
   asks by its name, never its raw address. A printer or scanner
   found more than one way is one row: the driverless printer, the
   eSCL scanner.
-- Printing: a network scanner is added by its address, as a printer
-  is: a network name or an IP address, a port if it needs one. It is
-  kept in your own settings, says "not answering" when off, and
-  Delete forgets it.
 - A value too long for its column keeps the row's size and wraps.
   The network page's line stands under the large title, not at the
   path's end. Clear all stands where it does with or without a

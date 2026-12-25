@@ -246,11 +246,8 @@ pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
         "bluetooth_pair" => (trf("Pair with %s?", n), tr("pair"), None),
         "bluetooth_connect" | "vpn_connect_saved" | "vpn_authenticate" | "vpn_connect" | "storage_connect" => (trf("Connect to %s?", n), tr("connect"), None),
         "bluetooth_disconnect" | "vpn_disconnect" | "storage_disconnect" => (trf("Disconnect from %s?", n), tr("disconnect"), None),
-        "scanners_forget" => (trf("Forget the scanner %s?", n), tr("forget"), Some(tr("add it again by its address"))),
         "bluetooth_forget" => (trf("Forget the device %s?", n), tr("forget"), Some(tr("pair it again to connect"))),
         "printers_add" => (trf("Add the printer %s?", n), tr("add"), None),
-        // the address as typed, nothing more: the step builds the device from it
-        "scanners_add" => (trf("Add the scanner %s?", n), tr("add"), None),
         "printers_remove" => (trf("Remove the printer %s?", n), tr("remove"), Some(tr("its settings are lost"))),
         "printers_test" => (trf("Print a test page on %s?", n), tr("print"), None),
         "printers_cancel" => (trf("Cancel printing %s?", n), tr("cancel printing"), never()),

@@ -285,8 +285,7 @@ panel_act() {   # panel_act SECTION ACTION [ARG] -> one line; exit 1 when not do
                 _sf=''; case $_a:$_arg in photo:*' format=png'|photo:*' format=jpeg') _sf=${_arg##* format=}; _arg=${_arg% format=*} ;; esac   # a photo's step: PNG
                 scanner_run "$_a" "$_arg" ${_sf:+"$_sf"} ;;
             save|discard) scanner_run "$_a" ;;
-            add|forget) panel_forget scanners.status; scanner_run "$_a" "$_arg" ;;   # a scanner at the address typed: kept in the person's config, never a system file
-            *) tl "scanners take document, page, save, discard, photo, add, forget or find"; echo; return 1 ;;
+            *) tl "scanners take document, page, save, discard, photo or find"; echo; return 1 ;;
             esac ;;
         output|microphone) panel_act_sound ;;
         theme) [ "$MODE" != dry ] || { echo "theme: a step takes no --dry-run, so nothing was done"; return 1; }

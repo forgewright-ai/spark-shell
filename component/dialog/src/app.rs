@@ -271,9 +271,8 @@ pub const OWN_PICK: [&str; 13] = [
 
 /// The steps that remove the object a row is, by their exact names: F8 and Delete run the row's own, the first its
 /// steps name, so an account keeps its home folder and a group goes whole. Files and notes trash by files' own step.
-pub const REMOVALS: [&str; 17] = [
+pub const REMOVALS: [&str; 16] = [
     "layout_delete",
-    "scanners_forget",
     "reminders_delete",
     "theme_delete",
     "storage_forget",

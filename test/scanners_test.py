@@ -89,9 +89,6 @@ class Library(unittest.TestCase):
         if args[0].startswith("--formatted-device-list="):
             return Run(stdout=formatted(args[0].partition("=")[2], self.listed))
         if "--all-options" in args:
-            device = next(a.partition("=")[2] for a in args if a.startswith("--device-name="))
-            if getattr(self, "answers", None) is not None and device not in self.answers:
-                return Run(1, stderr="scanimage: open of device %s failed: Invalid argument\n" % device)
             return Run(stdout=self.options + (FEEDER_OPTION if self.feeder is not None else ""))
         self.scans += 1
         if any(a.startswith("--batch=") for a in args):
@@ -153,54 +150,6 @@ class Library(unittest.TestCase):
         self.assertEqual([s["id"] for s in scanners.status()["scanners"]], ["escl:http://192.0.2.40:8080"], "eSCL before WSD")
         self.listed = [wsd]
         self.assertEqual([s["id"] for s in scanners.status()["scanners"]], ["airscan:w1:Impressora Teste"], "WSD alone stays")
-
-    def test_a_scanner_address_is_a_host_or_an_ip_with_a_port_always_in_the_device(self):
-        # the VM machine, Debian 13, 2026-12-25: escl takes a device with its port; without one, "Invalid argument"
-        self.assertEqual(scanners.addresses("192.0.2.40"),
-                         ["escl:http://192.0.2.40:80", "escl:https://192.0.2.40:443", "escl:http://192.0.2.40:8080"])
-        self.assertEqual(scanners.addresses("192.0.2.40:8080"), ["escl:http://192.0.2.40:8080", "escl:https://192.0.2.40:8080"])
-        self.assertEqual(scanners.addresses("scanner.local"),
-                         ["escl:http://scanner.local:80", "escl:https://scanner.local:443", "escl:http://scanner.local:8080"])
-        self.assertEqual(scanners.addresses("[2001:db8::40]:8080")[0], "escl:http://[2001:db8::40]:8080")
-        self.assertEqual(scanners.addresses("2001:db8::40")[0], "escl:http://[2001:db8::40]:80")
-        for bad in ("", "a b", "scanner.local;reboot", "http://scanner.local", "scanner.local/eSCL", "net:evil.example:pixma",
-                    "scanner.local:0", "scanner.local:70000", "-x", "../etc", "scanner.local:80:90", "scan\nner"):
-            with self.subTest(bad=bad), self.assertRaisesRegex(scanners.Refused, "a scanner's address"):
-                scanners.add(bad)
-        self.assertEqual(self.calls, [], "a refused address never reaches scanimage")
-
-    def test_an_added_scanner_is_the_first_form_that_answers_kept_in_the_persons_config(self):
-        self.listed = [LISTED[3]]
-        self.answers = {"escl:http://192.0.2.40:8080"}
-        got = scanners.add("192.0.2.40")
-        self.assertEqual(got, {"receipt": "added 192.0.2.40", "id": "escl:http://192.0.2.40:8080"})
-        self.assertEqual([a[0] for a in self.calls], ["--device-name=escl:http://192.0.2.40:80", "--device-name=escl:https://192.0.2.40:443",
-                                                      "--device-name=escl:http://192.0.2.40:8080"])
-        kept = self.home / ".config/spark-shell/scanners.json"
-        self.assertEqual(json.loads(kept.read_text()), [{"id": "escl:http://192.0.2.40:8080", "name": "192.0.2.40"}])
-        self.assertEqual(scanners.status()["scanners"], [{"id": "pixma:04A91912_123", "name": "CANON CanoScan LiDE 400"},
-                         {"id": "escl:http://192.0.2.40:8080", "name": "192.0.2.40", "kept": True, "answers": True}])
-        self.assertEqual(scanners.prepare("document", "escl:http://192.0.2.40:8080")["device"], "escl:http://192.0.2.40:8080")
-        with self.assertRaisesRegex(scanners.Refused, "added already"):
-            scanners.add("192.0.2.40")
-        # off: a fact on its row, never a failure of the list
-        self.answers = set()
-        self.assertEqual(scanners.status()["scanners"][1]["answers"], False)
-        with self.assertRaisesRegex(scanners.Refused, "^no scanner answered at 192.0.2.41$"):
-            scanners.add("192.0.2.41")
-        self.assertEqual(len(json.loads(kept.read_text())), 1, "a scanner that never answered is not kept")
-        # forget: only one added by address
-        with self.assertRaisesRegex(scanners.Refused, "not added by its address"):
-            scanners.forget("pixma:04A91912_123")
-        self.assertEqual(scanners.forget("escl:http://192.0.2.40:8080"), {"receipt": "forgot 192.0.2.40"})
-        self.assertEqual(json.loads(kept.read_text()), [])
-
-    def test_a_kept_list_someone_else_wrote_opens_no_other_backend(self):
-        kept = self.home / ".config/spark-shell/scanners.json"
-        kept.parent.mkdir(parents=True)
-        kept.write_text(json.dumps([{"id": "net:evil.example:pixma", "name": "x"}, {"id": "escl:http://192.0.2.40:80/x", "name": "y"},
-                                    {"id": "escl:http://192.0.2.40:80", "name": "ok"}]))
-        self.assertEqual([item["id"] for item in scanners.added()], ["escl:http://192.0.2.40:80"])
 
     def test_a_name_cannot_add_a_scanner_and_an_unseen_letter_leaves_one_out(self):
         for name in ("Lobby\nnet:attacker.example:pixma\tCanon\tLiDE x\nz", "Lobby\u2028net:attacker.example:pixma\tCanon\tLiDE",
@@ -437,9 +386,7 @@ if a[0].startswith("--formatted-device-list="):
     import time; time.sleep(float(os.environ.get("SCAN_TEST_SLEEP", "0")))
     for d in ("test:0", "Noname", "frontend-tester"), ("v4l:/dev/video0", "Noname", "cam"):
         sys.stdout.write(a[0].split("=", 1)[1].replace("%d", d[0]).replace("%v", d[1]).replace("%m", d[2]).replace("%n", "\\n"))
-elif "--all-options" in a:
-    if os.environ.get("SCAN_TEST_OFF") and any(os.environ["SCAN_TEST_OFF"] in x for x in a): sys.exit(1)
-    print("    --mode Gray|Color [Gray]\\n    --resolution 1..1200dpi (in steps of 1) [50]")
+elif "--all-options" in a: print("    --mode Gray|Color [Gray]\\n    --resolution 1..1200dpi (in steps of 1) [50]")
 else: Path(next(x.split("=", 1)[1] for x in a if x.startswith("--output-file="))).write_bytes(PNG_PAGE if "--format=png" in a else GRAY_PAGE)
 '''.replace("GRAY_PAGE", repr(GRAY_PAGE)).replace("PNG_PAGE", repr(PNG_PAGE)))
         for path in bin_dir.iterdir():
@@ -495,14 +442,12 @@ else: Path(next(x.split("=", 1)[1] for x in a if x.startswith("--output-file="))
             home, log, env = self.fixture(Path(tmp))
             rpc = lambda method, params: self.rpc(env, method, params)
             tools = {t["name"]: t for t in rpc("tools/list", {})["result"]["tools"]}
-            self.assertEqual(sorted(tools), ["scanners_add", "scanners_discard", "scanners_document", "scanners_find", "scanners_forget", "scanners_page",
-                                             "scanners_photo", "scanners_save"])
+            self.assertEqual(sorted(tools), ["scanners_discard", "scanners_document", "scanners_find", "scanners_page", "scanners_photo", "scanners_save"])
             self.assertTrue(tools["scanners_find"]["annotations"]["readOnlyHint"])
             self.assertFalse(tools["scanners_document"]["annotations"]["readOnlyHint"])
             rows = json.loads(rpc("resources/read", {"uri": "spark-shell://scanners/rows"})["result"]["contents"][0]["text"])["rows"]
             said = [r["text"] for r in rows]   # group four: a row a scanner, its page asks what to scan
-            self.assertEqual(said, ["frontend-tester", "add by address", "find scanners"])
-            self.assertEqual(rows[1]["tool"], {"name": "scanners_add", "arguments": {}, "ask": ["address"]})   # as a printer's
+            self.assertEqual(said, ["frontend-tester", "find scanners"])
             self.assertEqual((rows[0]["tool"], rows[0]["children"]), (None, "spark-shell://scanners/rows/scanner/dGVzdDow"))
             page = json.loads(rpc("resources/read", {"uri": rows[0]["children"]})["result"]["contents"][0]["text"])
             self.assertEqual((page["title"], [(r["text"], r["tool"]) for r in page["rows"]]), ("frontend-tester", [
@@ -513,9 +458,6 @@ else: Path(next(x.split("=", 1)[1] for x in a if x.startswith("--output-file="))
             self.assertIn("1 scanner found", json.dumps(found))
             asked = rpc("tools/call", {"name": "scanners_document", "arguments": {"scanner": "test:0"}})
             self.assertIn("authorization", json.dumps(asked), "a model's scan waits for a person")
-            asked = rpc("tools/call", {"name": "scanners_add", "arguments": {"address": "192.0.2.40"}})
-            self.assertIn("authorization", json.dumps(asked), "a model's add waits for a person")
-            self.assertFalse((home / ".config/spark-shell/scanners.json").exists())
             self.assertFalse((home / "documents/scans").exists())
             out = subprocess.run([str(REPO / "spark-shell"), "panel", "scanners", "document", "test:0"], text=True,
                                  capture_output=True, env=env, timeout=30)
@@ -535,38 +477,8 @@ else: Path(next(x.split("=", 1)[1] for x in a if x.startswith("--output-file="))
             self.assertIn("could not be listed", json.dumps(found))
             for _ in range(2):
                 rows = json.loads(rpc("resources/read", {"uri": "spark-shell://scanners/rows"})["result"]["contents"][0]["text"])["rows"]
-                self.assertEqual([r["text"] for r in rows], ["the scanners could not be listed", "add by address", "find scanners"])
+                self.assertEqual([r["text"] for r in rows], ["the scanners could not be listed", "find scanners"])
             self.assertEqual(asked(), before + 1, "a failed list is kept as the list is: the dialog's reads never ask SANE again")
-
-    def test_a_scanner_added_by_address_opens_says_when_off_and_is_forgotten(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            home, log, env = self.fixture(Path(tmp))
-            (Path(tmp) / "run").mkdir(mode=0o700)
-            panel = lambda *words: subprocess.run([str(REPO / "spark-shell"), "panel", "scanners", *words], text=True,
-                                                  capture_output=True, env=env, timeout=30)
-            rows = lambda: json.loads(self.rpc(env, "resources/read", {"uri": "spark-shell://scanners/rows"})["result"]["contents"][0]["text"])["rows"]
-            env["SCAN_TEST_OFF"] = ":80"   # http on 80 is not it, https on 443 answers
-            out = panel("add", "192.0.2.40")
-            self.assertEqual((out.returncode, out.stdout.strip()), (0, "added 192.0.2.40"), out.stderr)
-            self.assertEqual(json.loads((home / ".config/spark-shell/scanners.json").read_text()),
-                             [{"id": "escl:https://192.0.2.40:443", "name": "192.0.2.40"}])
-            self.assertFalse(any("sudo" in line or "pkexec" in line for line in log.read_text().splitlines()))
-            got = rows()
-            self.assertEqual([r["text"] for r in got], ["frontend-tester", "192.0.2.40", "add by address", "find scanners"])
-            kept = got[1]
-            self.assertEqual((kept["children"] is not None, kept["more"]), (True, [{"name": "scanners_forget", "arguments": {"scanner": "escl:https://192.0.2.40:443"}, "said": "forget"}]))
-            # off: a fact on its row, forget beside it, no failure of the list
-            env["SCAN_TEST_OFF"] = "192.0.2.40"
-            self.assertEqual(panel("find").returncode, 0)
-            kept = rows()[1]
-            self.assertEqual((kept["text"], kept["columns"], kept.get("children"), kept["row_kind"], kept["more"][0]["name"]),
-                             ("192.0.2.40", ["not answering"], None, "fact", "scanners_forget"))
-            out = panel("forget", "escl:https://192.0.2.40:443")
-            self.assertEqual((out.returncode, out.stdout.strip()), (0, "forgot 192.0.2.40"), out.stderr)
-            self.assertEqual([r["text"] for r in rows()], ["frontend-tester", "add by address", "find scanners"])
-            out = panel("add", "192.0.2.40; reboot")
-            self.assertEqual(out.returncode, 1)
-            self.assertIn("a scanner's address", out.stdout + out.stderr)
 
     def test_the_page_rows_and_the_photos_png_step(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -594,7 +506,7 @@ else: Path(next(x.split("=", 1)[1] for x in a if x.startswith("--output-file="))
             doc = next((home / "documents/scans").iterdir())
             self.assertEqual(scanners.page_count(doc.read_bytes()), 2)
             self.assertIn("2 pages", panel("save").stdout)
-            self.assertEqual([r["text"] for r in rows()], ["frontend-tester", "add by address", "find scanners"], "a saved document leaves the page rows")
+            self.assertEqual([r["text"] for r in rows()], ["frontend-tester", "find scanners"], "a saved document leaves the page rows")
 
 
 def stuck_sane():
