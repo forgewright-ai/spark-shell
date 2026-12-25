@@ -79,7 +79,6 @@ pub(crate) fn poster_lit(app: &App) -> bool {
     gallery(&app.view) && candidate(app).is_some_and(|(_, r)| matches!(&app.view, View::Folder(_, uri) if browsing(uri)) || r.line.is_some())
 }
 
-
 /// A list keeps its geometry while its selection moves. F3 still inspects
 /// the focused candidate even when automatic previews are disabled.
 pub(crate) fn poster(app: &App) -> Option<(usize, &Row)> {
@@ -110,9 +109,7 @@ pub(crate) fn candidate(app: &App) -> Option<(usize, &Row)> {
                 rows.get(id).filter(|r| r.page.is_some()).map(|r| (*p, r))
             } else {
                 // a work's poster is its first row's: apply, or the terminal palette on the theme worn, which has no apply
-                rows.first()
-                    .filter(|r| work_row(r) && r.page.is_some())
-                    .map(|r| (*p, r))
+                rows.first().filter(|r| work_row(r) && r.page.is_some()).map(|r| (*p, r))
             }
         }
         _ => None,

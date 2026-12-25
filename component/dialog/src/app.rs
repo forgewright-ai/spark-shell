@@ -5159,9 +5159,7 @@ impl App {
             return false;
         }
         let Some(own) = self.cfg.keys.typed(key) else { return false };
-        if self.list_holds_keys()
-            && (matches!(key, Rename | Actions) || self.files_pane_view().is_some())
-        {
+        if self.list_holds_keys() && (matches!(key, Rename | Actions) || self.files_pane_view().is_some()) {
             return false;
         }
         self.prompt_takes(own);
@@ -5322,10 +5320,8 @@ impl App {
             self.in_list = true;
             return self.enter();
         }
-        if key == HintKey::Open {
-            if self.module_settings_key() {
-                return;
-            }
+        if key == HintKey::Open && self.module_settings_key() {
+            return;
         }
         match key {
             HintKey::Rename => self.rename_key(),
@@ -10262,11 +10258,7 @@ impl App {
                 }
                 // the function keys in their order, each with its one word (v0.169): view, new, actions
                 if rows.iter().any(|r| r.page.is_some()) {
-                    add(
-                        &mut v,
-                        "View",
-                        &[HintKey::View],
-                    );
+                    add(&mut v, "View", &[HintKey::View]);
                 }
                 let new = self.cfg.keys.label(HintKey::New).to_string();
                 // the lit row's own new, a step that wears the key (the stopwatch's new lap), in its words

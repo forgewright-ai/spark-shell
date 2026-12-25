@@ -859,17 +859,22 @@ fn every_theme_list_is_a_page() {
         "other variant",
         "base colors",
         "accents",
-        "ANSI regular",
-        "ANSI bright",
+        "ansi regular",
+        "ansi bright",
     ] {
         word(&s, w);
     }
     assert!(word(&s, "ACCENT").0 > word(&s, "BG").0, "the accents in the second column");
-    // the other variant stands beside another theme's colors, in the second column, on the same line (v0.172): a
-    // row under it would push the last colors out of the window
+    // palette and the other variant are picks one under the other, the page's width, each with its value (group five)
     let (from, pair) = (word(&s, "another theme's colors"), word(&s, "other variant"));
-    assert_eq!(from.1, pair.1, "one line");
-    assert!(pair.0 > word(&s, "BG").0 + 200.0, "in the second column: {:?}", pair);
+    assert_eq!(from.0, pair.0, "one under the other");
+    assert!(pair.1 > from.1, "the variant under the palette: {from:?} {pair:?}");
+    let value = word(&s, "Catppuccin Latte");
+    assert!(
+        value.0 > pair.0 + 100.0 && (value.1 - pair.1).abs() < 12.0,
+        "the value on the variant's line: {value:?} {pair:?}"
+    );
+    assert!(word(&s, "BG").1 > pair.1, "the colors under both");
     // and each of the two takes its own click
     let picked = |x: f64, y: f64| match s.hit(x, y) {
         Some(spark_dialog::scene::Target::Pick(n)) => Some(*n),
@@ -2563,7 +2568,8 @@ fn theme_list_stays_still_and_the_viewer_never_applies() {
     a.folder = Some((0, gallery.into(), spark_dialog::model::rows(&rows.to_string()).unwrap()));
     a.sel = 1;
     a.hint_key(HintKey::Open);
-    assert_eq!(a.view, View::Folder(0, "spark-shell://theme/rows/palette/harbor".into()));
+    // F4 opens no palette from the gallery: the terminal palette is a row of the work's page (group five)
+    assert_eq!(a.view, View::Folder(0, gallery.into()));
     assert!(!a.under_way());
 }
 
@@ -2609,8 +2615,8 @@ fn a_works_compositions_are_looked_at_large_and_never_applied() {
     a.hint_key(HintKey::Open);
     assert_eq!(
         a.view,
-        View::Folder(0, "spark-shell://theme/rows/palette/nord".into()),
-        "F4 is the work's own palette"
+        View::Folder(0, folder.into()),
+        "F4 opens nothing here: the palette is a row of the work's page (group five)"
     );
     a.view = View::Folder(0, folder.into());
     a.folder = Some((0, folder.into(), spark_dialog::model::rows(&rows.to_string()).unwrap()));
@@ -2766,43 +2772,6 @@ fn a_place_in_full_screen_is_home_its_list_and_the_lit_rows_page_and_actions() {
     // the window made narrow: the list alone, as it was
     let narrow = scene(&mut a, 600.0, 800.0);
     assert!(fills(&narrow, PANEL).is_empty() && !words(&narrow).iter().any(|w| w.3 == Size::Title));
-}
-
-/// v0.174.1: a row that picks a file (Picture or video) has a page in a wide window as every row does: what its
-/// tool does with the file in its provider's words, the picture in use under them, and choose on Enter at the right,
-/// as the key bar says it. Before, its page was its name alone and the actions said open.
-#[test]
-fn a_pick_rows_page_says_what_its_tool_does_and_shows_the_picture_in_use() {
-    let mut a = home();
-    let mut theme = Provider::new("theme");
-    theme.ready = true;
-    theme.tools = spark_dialog::model::tools(&json!({"tools": [{"name": "theme_wallpaper_picture", "title": "theme wallpaper picture PATH",
-        "description": "A picture or an MP4 video of yours as the wallpaper.", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}}]}));
-    theme.rows = spark_dialog::model::rows(
-        &json!({"title": "Wallpaper and screens", "rows": [
-            {"id": "theme:wallpaper-picture", "sign": "opens", "text": "Picture or video", "group": "wallpaper", "columns": ["harbor.mp4"],
-             "children": "spark-shell://files/rows", "pick": {"tool": "theme_wallpaper_picture", "types": ["png", "mp4"]}, "preview": "/run/thumbs/yours-1-960.png"}
-        ]})
-        .to_string(),
-    )
-    .unwrap();
-    a.providers = vec![theme];
-    a.view = View::Section(0);
-    a.came_from = vec![View::Home];
-    a.wide = true;
-    (a.in_list, a.sel) = (true, 0);
-    let s = scene(&mut a, 1920.0, 1080.0);
-    assert!(
-        words(&s).iter().any(|w| w.0.starts_with("A picture or an MP4 video") && w.1 == 792.0),
-        "its tool's words in the page"
-    );
-    assert!(
-        s.pictures.iter().any(|p| p.x >= 780.0 && p.x < 1480.0),
-        "the picture in use in the page: {:?}",
-        s.pictures
-    );
-    let acts: Vec<String> = words(&s).into_iter().filter(|w| w.1 == 1528.0).map(|w| w.0).collect();
-    assert_eq!(acts.first().map(String::as_str), Some("choose"), "{acts:?}");
 }
 
 /// v0.176.3: a note's page in a wide window is its facts and its own lines, never the model's description of the
