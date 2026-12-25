@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.238.4
+
+- An update or `spark-shell on` from an account that never set up the
+  login screen, a quiet login or a quiet boot leaves them on, and the
+  login screen keeps the font, text size and screens of the account
+  that set it up.
+- In settings, display, choosing a time for idle screen or screen
+  lock changes it again. Since v0.177 the choice was refused with
+  "minutes is a whole number of minutes, 0 to 999" and the value stayed.
+
 ## v0.238.3
 
 - The first screen of `spark-shell on` in Portuguese and Spanish: a
