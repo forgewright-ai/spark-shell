@@ -25,7 +25,11 @@ files and the settings of the tools it sets up (yours are saved as
 also at boot. On a Mac it sets a terminal profile instead.
 `spark-shell on desktop` makes a login on tty1 start the desktop.
 `spark-shell on login` puts a login screen on tty1 from the next boot.
-`spark-shell quiet boot on` changes how the machine boots.
+`spark-shell quiet boot on` changes how the machine boots: a plain
+boot screen, "loading operating system" in the system's language until
+the login screen, and in its place the question for a disk's password.
+It holds no name of the system or the machine. A serial console, a disk
+that unlocks by itself, or one not proven yet keeps the plain quiet boot.
 
 Each of these says what it will change and asks first. `--dry-run`
 shows every change and changes nothing. `spark-shell off` undoes it
@@ -128,6 +132,7 @@ for GRUB's menu and take the recovery entry under Advanced options, or
 start a rescue system. Then by hand, as root inside the installed one:
 
     rm /etc/default/grub.d/zz-spark-shell-quiet.cfg
+    rm /etc/grub.d/42_spark_shell_quiet
     update-grub
     systemctl disable greetd
     systemctl enable getty@tty1

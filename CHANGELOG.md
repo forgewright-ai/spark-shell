@@ -6,6 +6,19 @@
   kernel command line file and rebuilds no boot image. Where a quiet
   boot is not as the new release sets it, update says so in one row,
   and `spark-shell quiet boot on` applies it.
+- `spark-shell quiet boot on` now sets up a plain boot screen on
+  Debian: "loading operating system" with dots at the top left, "press
+  ESC for boot menu" for two seconds, and "disk password:" where a disk
+  asks for one. It is in English, Portuguese or Spanish, from the
+  system's language, and names no system or machine. It uses the
+  distribution's own plymouth and rebuilds the boot image;
+  `spark-shell quiet boot off` puts every file back. A serial console,
+  a disk that unlocks by itself and an encrypted disk not tested with it
+  keep the plain quiet boot, and one row says why.
+- A rebuild of the boot image that fails puts every boot file back,
+  and quiet boot stays off.
+- `spark-shell check` says in its quiet row when the boot screen is not
+  whole, or no longer fits the disks or a serial console.
 
 ## v0.238.1
 
