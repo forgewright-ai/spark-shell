@@ -137,6 +137,20 @@ class Library(unittest.TestCase):
                          ["airscan:e0:HP DeskJet 2800 series [0A1B2C]", "escl:https://192.0.2.30:443"],
                          "an eSCL scanner airscan did not find stays")
 
+    def test_one_scanner_found_three_ways_is_one_row_escl_first(self):
+        # a Debian VM, 2026-12-25: scanimage -L listed one test scanner by airscan's eSCL and WSD and by SANE's eSCL
+        #   device `airscan:w1:Impressora Teste' is a WSD Impressora Teste ip=192.0.2.40 scanner
+        #   device `airscan:e0:Impressora Teste' is a eSCL Impressora Teste ip=192.0.2.40 scanner
+        #   device `escl:http://192.0.2.40:8080' is a Impressora Teste flatbed scanner
+        wsd, escl_airscan = ("airscan:w1:Impressora Teste", "WSD", "Impressora Teste"), ("airscan:e0:Impressora Teste", "eSCL", "Impressora Teste")
+        sane_escl = ("escl:http://192.0.2.40:8080", "Impressora", "Impressora Teste")
+        self.listed = [wsd, escl_airscan, sane_escl, LISTED[3]]
+        self.assertEqual([s["id"] for s in scanners.status()["scanners"]], ["airscan:e0:Impressora Teste", "pixma:04A91912_123"])
+        self.listed = [wsd, sane_escl]
+        self.assertEqual([s["id"] for s in scanners.status()["scanners"]], ["escl:http://192.0.2.40:8080"], "eSCL before WSD")
+        self.listed = [wsd]
+        self.assertEqual([s["id"] for s in scanners.status()["scanners"]], ["airscan:w1:Impressora Teste"], "WSD alone stays")
+
     def test_a_name_cannot_add_a_scanner_and_an_unseen_letter_leaves_one_out(self):
         for name in ("Lobby\nnet:attacker.example:pixma\tCanon\tLiDE x\nz", "Lobby\u2028net:attacker.example:pixma\tCanon\tLiDE",
                      "Lobby\rnet:attacker.example:pixma\tCanon\tLiDE\x1ez", "Office\u00adScan", "Office\ufffdScan"):

@@ -27,7 +27,9 @@
 - Printing: a printer's value is its state alone; the default is the
   pick. A failed add leaves no queue it made, and says so if that
   queue could not be removed. Adding a printer found on the network
-  asks by its name, never its raw address.
+  asks by its name, never its raw address. A printer or scanner
+  found more than one way is one row: the driverless printer, the
+  eSCL scanner.
 - Network's page says the wired connection's state, as settings
   does, never the firewall's. A firewall read polkit allowed with no
   prompt says loading, never waiting for authorization.

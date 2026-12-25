@@ -261,6 +261,22 @@ class Printers(unittest.TestCase):
         with self.assertRaisesRegex(printers.Refused, "; the queue 192_0_2_78 it made could not be removed"):
             printers.add("192.0.2.78")
 
+    def test_an_add_that_made_no_queue_says_its_reason_alone(self):
+        # the security reviewer, 2026-12-25: a refused account read "the queue it made could not be removed", and there was none
+        for case in ("refused", "unreachable"):
+            with self.subTest(case=case):
+                self.s["calls"].clear()
+                if case == "refused":
+                    self.s["admin"] = False
+                    with self.assertRaises(printers.Refused) as said:
+                        printers.add("192.0.2.9")
+                    self.assertEqual(str(said.exception), printers.ADMIN)
+                    self.s["admin"] = True
+                else:
+                    with self.assertRaisesRegex(printers.Refused, "^the printer did not answer as a driverless printer; check that it is on, or add it from the list$"):
+                        printers.add("ipp://unreachable.local/ipp/print")
+                self.assertFalse(any(c[:2] == ["lpadmin", "-x"] for c in self.s["calls"]), "no queue was made, so none is removed")
+
     def test_a_queue_there_before_the_add_is_never_removed(self):
         before = dict(self.s["queues"])
         name = next(iter(before))
@@ -268,6 +284,24 @@ class Printers(unittest.TestCase):
             printers.add("192.0.2.79", name=name)
         self.assertEqual(set(self.s["queues"]), set(before))
         self.assertFalse(any(c[:2] == ["lpadmin", "-x"] for c in self.s["calls"]), "no removal of a queue it did not make")
+
+    def test_one_printer_found_by_more_than_one_way_is_one_row_the_driverless_one(self):
+        # a Debian VM, 2026-12-25: lpinfo -l -v listed one network printer by dnssd's IPP, by its raw port and by the
+        # driverless backend; home showed it twice, "rede" and "rede, sem driver"
+        self.s["devices"] = [
+            {"uri": "dnssd://Impressora%20Teste._ipp._tcp.local/?uuid=6b2bd61f-0d2c-3f4e-a8f5-1e2d3c4b5a69", "class": "network",
+             "info": "Impressora Teste", "make-and-model": "Example Printer 1.0"},
+            {"uri": "dnssd://Impressora%20Teste._pdl-datastream._tcp.local/", "class": "network",
+             "info": "Impressora Teste", "make-and-model": "Unknown"},
+            {"uri": "ipp://Impressora%20Teste._ipp._tcp.local/", "class": "network",
+             "info": "Impressora Teste (driverless)", "make-and-model": "Example Printer 1.0"},
+            {"uri": "socket://192.0.2.41", "class": "network", "info": "Impressora Teste", "make-and-model": "Unknown"}]
+        listed = printers.discover()["printers"]
+        self.assertEqual([(p["name"], p["driverless"]) for p in listed], [("Impressora Teste", True)])
+        self.assertTrue(listed[0]["uri"].startswith("dnssd://Impressora%20Teste._ipp._tcp"))
+        # two printers of one model on the network stay two
+        self.s["devices"] = self.s["devices"][:1] + [dict(self.s["devices"][0], uri="dnssd://Sala._ipp._tcp.local/", info="Sala")]
+        self.assertEqual([p["name"] for p in printers.discover()["printers"]], ["Impressora Teste", "Sala"])
 
     def test_addresses_a_person_types(self):
         self.assertEqual(printers.address("printer.local"), "ipp://printer.local/ipp/print")
