@@ -282,10 +282,10 @@ cmd_quiet() {   # quiet [login|boot [on|off]]
     fi
     if [ "$2" = on ]; then val=yes; else val=no; fi
     if [ "$what" = login ]; then
-        [ "$MODE" = dry ] || [ "$QUIET_LOGIN" = "$val" ] || config_set QUIET_LOGIN "$val"
+        [ "$MODE" = dry ] || { [ "$QUIET_LOGIN" = "$val" ] && config_chose QUIET_LOGIN; } || config_set QUIET_LOGIN "$val"   # typed: a choice, also when it was no already (#513)
         QUIET_LOGIN=$val; export QUIET_LOGIN; login_apply
     else
-        [ "$MODE" = dry ] || [ "$QUIET_BOOT" = "$val" ] || config_set QUIET_BOOT "$val"
+        [ "$MODE" = dry ] || { [ "$QUIET_BOOT" = "$val" ] && config_chose QUIET_BOOT; } || config_set QUIET_BOOT "$val"   # typed: a choice, also when it was no already (#513)
         QUIET_BOOT=$val; export QUIET_BOOT; boot_apply
     fi
     case $what$val in

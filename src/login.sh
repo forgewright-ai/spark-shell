@@ -163,6 +163,7 @@ login_owner() {   # -> the account the owner record names, or nothing
     _low=$(head -c 64 "$ROOT/$LOGIN_ETC/owner" 2>/dev/null) || _low=''
     case $_low in ''|-*|*[!A-Za-z0-9._-]*) return 0 ;; esac
     [ "${#_low}" -le 32 ] || return 0
+    id -u "$_low" >/dev/null 2>&1 || return 0   # an account no longer here owns nothing: the next one to set it up does
     printf '%s' "$_low"
 }
 login_mine() { _lom=$(login_owner); [ -z "$_lom" ] || [ "$_lom" = "$(id -un)" ]; }   # the font, text size and screens of the login screen are this account's to write

@@ -12709,7 +12709,7 @@ EOF
     LC on login --yes >/dev/null 2>&1 || :
     HB=$H/b; mkdir -p "$HB/.config/spark-shell" "$HB/.local/share/spark-shell"; cp "$H/stub-dialog" "$HB/.local/share/spark-shell/spark-dialog"; chmod 755 "$HB/.local/share/spark-shell/spark-dialog"
     b_never() { printf 'FONT=Monaspace Neon:size=9\n' > "$HB/.config/spark-shell/config"; printf 'output "BOE 0x0BCA Unknown" scale 1\n' > "$HB/.config/spark-shell/screens.conf"; }
-    mkdir -p "$HB/bin"; printf '#!/bin/sh\n[ "$*" != -un ] || { echo second; exit 0; }\nexec %s "$@"\n' "$(command -v id)" > "$HB/bin/id"; chmod +x "$HB/bin/id"   # B is an account of its own name
+    mkdir -p "$HB/bin"; printf '#!/bin/sh\n[ "$*" != -un ] || { echo second; exit 0; }\n[ "$*" != "-u second" ] || { echo 4242; exit 0; }\nexec %s "$@"\n' "$(command -v id)" > "$HB/bin/id"; chmod +x "$HB/bin/id"   # B is an account of its own name
     LB() { HOME=$HB XDG_CONFIG_HOME=$HB/.config XDG_STATE_HOME=$HB/.local/state XDG_DATA_HOME=$HB/.local/share PATH=$HB/bin:$H/lx:$H/login-bin sh "$C/spark-shell" "$@" </dev/null 2>&1 || :; }
     me=$(id -un)
     all_on() {   # the login screen on tty1, a quiet login, a quiet boot, the screen's font, size and screens as A set them, the record A's
@@ -12759,6 +12759,31 @@ EOF
         all_on || bad "owner_record_read_as_data ($_rec)" "$(all_said)"
     done
     all_on && ok "owner_record_read_as_data: a record of two lines, a leading dash, a space or 40 letters reads as none, and A's on writes its own" || :
+    # a record naming an account no longer here reads as none: the owner's on writes its own name and its look
+    printf 'gone513\n' > "$le/owner"; sed -i.bak 's/size=14/size=16/' "$HOME/.config/spark-shell/config"; out=$(LC on --yes 2>&1 || :)
+    grep -q '^font=.*:size=16' "$le/foot.ini" && [ "$(cat "$le/owner")" = "$me" ] \
+        && ok "owner_record_of_a_gone_account_reads_as_none: a record naming no account here locks nothing; A's on writes its font and its name" || bad "owner_record_of_a_gone_account_reads_as_none" "$out $(all_said)"
+    sed -i.bak 's/size=16/size=14/' "$HOME/.config/spark-shell/config"; LC on --yes >/dev/null 2>&1 || :
+    # the screens follow of a display change, as its last step: A's goes to the login screen, B's (not the owner) writes nothing and says nothing
+    sed '$d' "$C/spark-shell" > "$C/follow-stand-in"; printf 'config_load\nlogin_screens_follow\n' >> "$C/follow-stand-in"
+    printf 'output "BOE 0x0BCA Unknown" scale 1.25\n' > "$HOME/.config/spark-shell/screens.conf"
+    out=$(PATH=$H/lx:$H/login-bin sh "$C/follow-stand-in" </dev/null 2>&1 || :)
+    grep -qxF 'output "BOE 0x0BCA Unknown" scale 1.25' "$le/screens.conf" && ok "screens_follow_owner: A's display change goes to the login screen's screens.conf" || bad "screens_follow_owner" "$out $(all_said)"
+    printf 'output "BOE 0x0BCA Unknown" scale 1.5\n' > "$HOME/.config/spark-shell/screens.conf"; PATH=$H/lx:$H/login-bin sh "$C/follow-stand-in" </dev/null >/dev/null 2>&1 || :
+    b_never; printf 'LOGIN=yes\n' >> "$HB/.config/spark-shell/config"; printf 'output "BOE 0x0BCA Unknown" scale 2\n' > "$HB/.config/spark-shell/screens.conf"; cp "$le/screens.conf" "$H/screens.before"
+    out=$(HOME=$HB XDG_CONFIG_HOME=$HB/.config XDG_STATE_HOME=$HB/.local/state XDG_DATA_HOME=$HB/.local/share PATH=$HB/bin:$H/lx:$H/login-bin sh "$C/follow-stand-in" </dev/null 2>&1 || :)
+    [ -z "$out" ] && cmp -s "$le/screens.conf" "$H/screens.before" && all_on \
+        && ok "second_account_screens_follow_keeps_the_screens: B's display change leaves the login screen's screens.conf, with no row" || bad "second_account_screens_follow_keeps_the_screens" "$out $(all_said)"
+    rm -f "$C/follow-stand-in"
+    # a typed off is a choice, also where the value was no already: B, who never chose, turns the quiet boot off and update-grub
+    # fails; B's check says it, and B's on finishes it
+    b_never; : > "$H/fail"; LB quiet boot off >/dev/null; rm -f "$H/fail"
+    out=$(LB check)
+    printf '%s\n' "$out" | grep -q '^FAIL   quiet ' && grep -qx 'QUIET_BOOT=no' "$HB/.config/spark-shell/config" \
+        && ok "typed_off_is_a_choice (check): B's quiet boot off is written, and its failed rebuild is a FAIL" || bad "typed_off_is_a_choice (check)" "$(printf '%s\n' "$out" | grep quiet) $(cat "$HB/.config/spark-shell/config")"
+    : > "$H/log"; out=$(LB on --yes)
+    grep -qx update-grub "$H/log" && [ ! -e "$HB/.local/state/spark-shell/boot-rebuild" ] && [ ! -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] \
+        && ok "typed_off_is_a_choice (on): B's on runs the failed update-grub again and the mark goes" || bad "typed_off_is_a_choice (on)" "$out $(cat "$H/log")"
 fi
 [ "$(grep -h '^PKG_LOGIN=' "$REPO"/distro/*.env | sort -u)" = 'PKG_LOGIN=greetd' ] && ! grep -q swayidle "$REPO"/distro/*.env && grep -q '^LOGIN_ACCOUNT=_greeter$' "$REPO/distro/void.env" && grep -q '^LOGIN_ACCOUNT=greeter$' "$REPO/distro/arch.env" && grep -q '^LOGIN_ACCOUNT=greetd$' "$REPO/distro/fedora.env" && grep -q '^LOGIN_ACCOUNT=greeter$' "$REPO/distro/opensuse.env" && grep -q '^LOGIN_ACCOUNT=_greetd$' "$REPO/distro/debian.env" \
     && ok "distro/*.env: greetd and each package's account for the login screen, no swayidle anywhere" || bad "distro login keys"
