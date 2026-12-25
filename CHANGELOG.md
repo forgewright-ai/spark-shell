@@ -8,6 +8,8 @@
   stay put, in every language.
 - Settings in Spanish and Portuguese use each language's standard
   terms.
+- In Spanish and Portuguese, the home page in settings has home's
+  own name.
 - Full screen follows files: shaded panes and a large title.
 - The bar page lists all five places, everything the bar shows as
   a pick of hidden, shown, number or gauge, and reset bar order last.
