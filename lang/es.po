@@ -13164,3 +13164,18 @@ msgstr "el espaciado del inicio es spark-shell home spacing none, groups o rows"
 
 msgid "four layouts at most -- remove one first"
 msgstr "cuatro distribuciones como máximo -- quita una primero"
+
+msgid "%s is not a step"
+msgstr "%s no es un paso"
+
+msgid "sudo refused: nothing was changed"
+msgstr "sudo lo rechazó: no se cambió nada"
+
+msgid "the step stopped there: what it did before stays"
+msgstr "el paso se detuvo ahí: lo que hizo antes se queda"
+
+msgid "the step was given something it does not take: nothing was changed"
+msgstr "el paso recibió algo que no acepta: no se cambió nada"
+
+msgid "installing %s"
+msgstr "instalando %s"

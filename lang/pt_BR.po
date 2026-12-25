@@ -13168,3 +13168,18 @@ msgstr "o espaçamento do início é spark-shell home spacing none, groups ou ro
 
 msgid "four layouts at most -- remove one first"
 msgstr "quatro layouts no máximo -- remova um primeiro"
+
+msgid "%s is not a step"
+msgstr "%s não é uma etapa"
+
+msgid "sudo refused: nothing was changed"
+msgstr "o sudo recusou: nada foi alterado"
+
+msgid "the step stopped there: what it did before stays"
+msgstr "a etapa parou aí: o que ela já fez continua"
+
+msgid "the step was given something it does not take: nothing was changed"
+msgstr "a etapa recebeu algo que não aceita: nada foi alterado"
+
+msgid "installing %s"
+msgstr "instalando %s"

@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the system provider: the machine as the system place shows it (named tools through v0.152)
 # sets: SYSTEM_CHECK SYSTEM_CHECK_FRESH SYSTEM_CHECK_LONGEST SYSTEM_KEEP SYSTEM_SBOM SYSTEM_SPACE SYSTEM_SPACE_FRESH SYSTEM_SPACE_SHOWN SYSTEM_SPACE_WAIT
-# reads: BAR_PROC BAR_SYS LANG_POINT PANEL_SEP PM REPO SBOM_JSON SBOM_SECONDS STATE_DIR TAB TERM_OWN TMP WM_OWN
+# reads: BAR_PROC BAR_SYS LANG_POINT NL PANEL_SEP PM REPO SBOM_JSON SBOM_SECONDS STATE_DIR TAB TERM_OWN TMP WM_OWN
 system_state_names() {   # the section opens (provide, panel): what it kept under tools, its name through v0.152, moves to its name, once; its kept package count goes, a new one is read
     [ ! -d "$STATE_DIR/tools" ] || [ -e "$STATE_DIR/system" ] || mv "$STATE_DIR/tools" "$STATE_DIR/system" 2>/dev/null || :
     [ ! -e "$STATE_DIR/panel/tools.packages" ] || rm -f "$STATE_DIR/panel/tools.packages" 2>/dev/null || :
@@ -682,6 +682,75 @@ system_terminal() {   # system_terminal LINE [THEN] -- LINE in a terminal window
     [ "$_wr" -ne 2 ] || { rm -f "$_tts"; echo "$(tl 'could not open a terminal')"; return 1; }
     [ "$_wr" -eq 0 ] || { echo "$(tl 'the terminal opened no window')"; return 1; }
     : > "$TMP/opened"; echo "$(tl 'opened a terminal: %s' "$1")"
+}
+# A root step a person started from its row (wifi_setup, printers_setup): one tool each, no argument, the step's name a
+# literal of its caller. Its terminal window says what is installed and which service starts, then sudo asks the
+# password; sudo is never run to find something out. The work runs as root in lib/step_root.sh apart from the window:
+# a window closed after the password cuts nothing in half, and one closed before it changes nothing. The window closes
+# by itself when the step ends well, and the page reads the new state; it stays open with the error when not, and the
+# step is kept as failed for its page (step.STEP.failed). A refused password changes nothing and records nothing.
+system_step() {   # system_step STEP PLAN -> one line; PLAN: say<tab>LINE, the words before the password, the first the
+    # step's name; arg<tab>WORD, the root half's arguments
+    case $1 in wifi|printing) ;; *) echo "$(tl '%s is not a step' "$1")"; return 1 ;; esac
+    wm_up || { echo "$(tl 'a terminal window needs the desktop')"; return 1; }
+    _tsn=''; _tsa=''; _tsw=''
+    while IFS="$TAB" read -r _tsk _tsv; do
+        case $_tsk in
+            say) [ -n "$_tsn" ] || _tsn=$_tsv; _tsw="$_tsw${_tsw:+$NL}$_tsv" ;;
+            arg) case $_tsv in ''|-*|*[!A-Za-z0-9._+-]*) echo "$(tl 'could not open a terminal')"; return 1 ;; esac; _tsa="$_tsa $_tsv" ;;
+        esac
+    done < "$2"
+    [ -n "$_tsn" ] || { echo "$(tl 'could not open a terminal')"; return 1; }
+    mkdir_private "$STATE_DIR/system"
+    _tts=$(mktemp "$STATE_DIR/system/run.XXXXXX") || { echo "$(tl 'could not open a terminal')"; return 1; }
+    {
+        printf '#!/bin/sh\nrm -f "$0"\n'
+        printf 'said=%s\n' "$(sh_word "$_tsw")"
+        printf '%s=%s\n' press "$(sh_word "$(tl 'press Enter to close')")" refused "$(sh_word "$(tl 'sudo refused: nothing was changed')")" \
+            stopped "$(sh_word "$(tl 'the step stopped there: what it did before stays')")" root "$(sh_word "$REPO/lib/step_root.sh")" \
+            step "$1" args "$(sh_word "${_tsa# }")" failed "$(sh_word "$STATE_DIR/system/step.$1.failed")" logs "$(sh_word "$STATE_DIR/system/step.$1.XXXXXX")"
+        printf 'shown() { while IFS= read -r l; do case $l in\n'
+        step_said "$1" | while IFS="$TAB" read -r _tsk _tsv; do
+            _tsp=${_tsv%%@@*}; _tsq=${_tsv#*@@}; [ "$_tsq" != "$_tsv" ] || _tsq=''
+            printf '%s\n' "    '@$_tsk'|'@$_tsk '*) a=\${l#@$_tsk}; printf '%s%s%s\\n' $(sh_word "$_tsp") \"\${a# }\" $(sh_word "$_tsq") ;;"
+        done
+        cat <<'EOF'
+    @*) ;;
+    *) printf '%s\n' "$l" ;;
+esac; done; }
+end() { printf '\n%s\n' "$press"; read -r _; exit 1; }
+printf '%s\n\n' "$said"
+s=; [ "$(id -u)" -eq 0 ] || s="sudo -n"
+[ -z "$s" ] || sudo -v || { printf '\n%s\n' "$refused"; end; }
+log=$(mktemp "$logs") || exit 1
+( $s sh "$root" "$step" $args </dev/null >>"$log" 2>&1; echo "$?" > "$log.rc" ) &
+w=$!; n=0
+while :; do
+    e=; kill -0 "$w" 2>/dev/null || e=1
+    m=$(wc -l < "$log"); m=$((m + 0))
+    [ "$m" -le "$n" ] || { sed -n "$((n + 1)),${m}p" "$log" | shown; n=$m; }
+    [ -z "$e" ] || break
+    sleep 0.5
+done
+rc=$(cat "$log.rc" 2>/dev/null) || rc=1
+rm -f "$log" "$log.rc"
+[ "$rc" != 0 ] || { rm -f "$failed"; exit 0; }
+echo "$rc" > "$failed"
+printf '\n%s\n' "$stopped"; end
+EOF
+    } > "$_tts"
+    _wr=0; win_exec "$(term_run_bare "sh $_tts")" || _wr=$?
+    [ "$_wr" -ne 2 ] || { rm -f "$_tts"; echo "$(tl 'could not open a terminal')"; return 1; }
+    [ "$_wr" -eq 0 ] || { echo "$(tl 'the terminal opened no window')"; return 1; }
+    : > "$TMP/opened"; echo "$(tl 'opened a terminal: %s' "$_tsn")"
+}
+sh_word() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }   # sh_word TEXT -> TEXT as one shell word
+step_said() {   # step_said STEP -> KEY<tab>WORDS per key lib/step_root.sh says, @@ where its value goes
+    printf '%s\t%s\n' \
+        bad-argument "$(tl 'the step was given something it does not take: nothing was changed')" \
+        installing "$(tl 'installing %s' @@)" \
+        starting "$(tl 'starting %s' @@)" \
+        no-service "$(tl 'the %s service is missing' @@)"
 }
 help_keys() {   # -> SUBJECT<tab>WHAT<tab>ACTIONS[<tab>WORDS], a desktop key a row by its actions' names in the sway config (# action:); home.py help says the keys they have now
     printf '%s\n' \
