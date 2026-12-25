@@ -173,7 +173,7 @@ class Install(unittest.TestCase):
         self.bins.mkdir()
         # An allowlist keeps host services, downloads and package managers unreachable.
         for name in ("sh", "dirname", "sed", "tr", "grep", "sort", "paste", "cut", "awk",
-                     "mktemp", "rm", "mkdir", "cat", "date", "readlink", "jq", "ln", "chmod",
+                     "mktemp", "rm", "mkdir", "cat", "date", "readlink", "jq", "ln", "link", "chmod",
                      "env", "head", "tail", "wc", "basename", "cp", "mv", "find", "cmp",
                      "touch", "rmdir", "python3", "cksum", "printf", "ls", "tee"):
             if path := shutil.which(name):
