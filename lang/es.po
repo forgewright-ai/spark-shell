@@ -8010,8 +8010,8 @@ msgstr "pantalla %s %s apagada"
 msgid "screensaver %s"
 msgstr "protector de pantalla %s"
 
-msgid "restore takes the id of a notification in the history"
-msgstr "restore admite el id de una notificación del historial"
+msgid "usage: spark-shell desktop notifications restore ID"
+msgstr "uso: spark-shell desktop notifications restore ID"
 
 msgid "no notification %s in the history"
 msgstr "no hay ninguna notificación %s en el historial"

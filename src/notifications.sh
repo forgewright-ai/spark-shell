@@ -217,7 +217,7 @@ notify_act() {   # notify_act do-not-disturb on|off | dismiss | restore ID | ope
             notify_call "$NOTIFY_OWN.Dismiss" "array:uint32:$_nai" >/dev/null || { echo "$(tl 'the notifications server did not answer: nothing changed')"; return 1; }
             bar_redraw; echo "dismissed" ;;
         restore) [ -n "$(notify_list_now history)" ] || { echo "$(tl 'nothing in the history')"; return 1; }
-            case ${2:-} in ''|*[!0-9]*) echo "$(tl 'restore takes the id of a notification in the history')"; return 1 ;; esac
+            case ${2:-} in ''|*[!0-9]*) echo "$(tl 'usage: spark-shell desktop notifications restore ID')"; return 1 ;; esac
             notify_list_now history | cut -d "$US" -f1 | grep -qx "$2" || { echo "$(tl 'no notification %s in the history' "$2")"; return 1; }
             _nar=$(notify_call "$NOTIFY_OWN.Restore" "uint32:$2") || { echo "$(tl 'the notifications server did not answer: nothing changed')"; return 1; }
             case $_nar in

@@ -7996,8 +7996,8 @@ msgstr "tela %s %s desligada"
 msgid "screensaver %s"
 msgstr "protetor de tela %s"
 
-msgid "restore takes the id of a notification in the history"
-msgstr "restore aceita o id de uma notificação do histórico"
+msgid "usage: spark-shell desktop notifications restore ID"
+msgstr "uso: spark-shell desktop notifications restore ID"
 
 msgid "no notification %s in the history"
 msgstr "nenhuma notificação %s no histórico"

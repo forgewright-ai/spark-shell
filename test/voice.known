@@ -225,8 +225,6 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 10	dialog
 4	dictation; the speech models, %s
 3	disconnect this device. it stays paired.
-7	dismiss the %s on the screen
-7	dismiss the one on the screen
 6	display %s takes a connected screen and its trial token
 6	display %s takes minutes, 0 to 999 (0: never)
 4	display configuration changed during apply; those changes are preserved
@@ -514,7 +512,6 @@ A	loading…
 6	settings takes one module: $(printf '%s' "$BAR_ENUM_SETTINGS" | sed 's/|/, /g')
 6	show takes icons, names or theme
 6	show takes no word
-7	show the last one again
 3	shutting down.
 6	size takes auto, a size from 6 to 40, bigger or smaller
 4	some volumes were unmounted; drive ejection did not complete
