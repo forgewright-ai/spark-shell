@@ -31,9 +31,9 @@ fn help_app(voice: Option<&str>) -> App {
         "wifi",
         "theme",
         "clipboard",
-        "out",
+        "output",
         "lan",
-        "mic",
+        "microphone",
         "window",
         "system",
     ];
@@ -391,8 +391,8 @@ fn every_task_and_check_opens_its_page_by_reads_alone_and_esc_comes_back_to_its_
         "scanners",
         "theme",
         "clipboard",
-        "out",
-        "mic",
+        "output",
+        "microphone",
         "lan",
         "window",
         "system",
@@ -459,7 +459,7 @@ fn a_click_on_a_check_opens_its_page_and_the_pointer_says_what_one_click_does() 
         .position(|it| matches!(it, Item::HelpGo(_, w, _) if w == "no sound: check the output and its level"))
         .unwrap();
     app.clicked(n, std::time::Instant::now());
-    assert_eq!(app.view, View::Section(idx(&app, "out")), "one click opens a check");
+    assert_eq!(app.view, View::Section(idx(&app, "output")), "one click opens a check");
     let click = spark_dialog::help::pointer().into_iter().find(|(g, _)| *g == "click").unwrap().1;
     assert!(click.starts_with("open the row under it"), "{click}");
 }

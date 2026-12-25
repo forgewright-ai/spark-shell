@@ -148,12 +148,12 @@ fn ctrl_z_runs_the_undo_at_hand_and_the_key_bar_shows_it_only_while_one_is_held(
 fn picks_page() -> (App, std::sync::mpsc::Receiver<spark_dialog::mcp::Incoming>) {
     use serde_json::json;
     // each value with a tool of its own, whose set is taken back as a move is
-    let value = |shown: &str, sent: &str| json!({"shown": shown, "sent": sent, "tool": {"name": "clock_format", "arguments": {"value": sent}}});
+    let value = |shown: &str, sent: &str| json!({"shown": shown, "sent": sent, "tool": {"name": "time_format", "arguments": {"value": sent}}});
     let pick = json!({"id": "clock:row:format", "sign": "blank", "text": "format", "tool": null, "row_kind": "choice",
         "step": {"values": [value("12 hour", "12"), value("24 hour", "24")], "at": 0, "kind": "pick"}});
     let week = json!({"id": "clock:week", "sign": "blank", "text": "week starts on", "columns": ["Sunday"]});
     let rows = json!({"title": "clock", "rows": [pick, week], "short": []});
-    let tools = json!([{"name": "clock_format", "title": "clock format", "inputSchema": {"type": "object", "properties": {"value": {"type": "string"}}},
+    let tools = json!([{"name": "time_format", "title": "clock format", "inputSchema": {"type": "object", "properties": {"value": {"type": "string"}}},
         "annotations": {"destructiveHint": false}}]);
     let (mut app, rx, tx) = app_with(&["clock"]);
     let script: Script = Box::new(move |v, send| {
@@ -161,7 +161,7 @@ fn picks_page() -> (App, std::sync::mpsc::Receiver<spark_dialog::mcp::Incoming>)
             return send(r);
         }
         if v.get("method").and_then(serde_json::Value::as_str) == Some("tools/call") {
-            let sc = json!({"receipt": "24 hour", "undo": {"name": "clock_format", "arguments": {"value": "12"}}});
+            let sc = json!({"receipt": "24 hour", "undo": {"name": "time_format", "arguments": {"value": "12"}}});
             send(result(
                 &v["id"],
                 json!({"content": [{"type": "text", "text": "24 hour"}], "structuredContent": sc, "isError": false}),
@@ -192,7 +192,7 @@ fn a_pick_set_in_place_puts_a_removals_undo_by_and_never_writes_over_it() {
     let (mut app, rx) = picks_page();
     choose_beside(&mut app, true);
     assert!(
-        pump(&mut app, &rx, |a| a.undo.as_ref().is_some_and(|u| u.call.name == "clock_format")),
+        pump(&mut app, &rx, |a| a.undo.as_ref().is_some_and(|u| u.call.name == "time_format")),
         "the pick's undo is at hand"
     );
     assert_eq!(app.older.len(), 1, "the file's restore is put by, not lost");
@@ -200,6 +200,6 @@ fn a_pick_set_in_place_puts_a_removals_undo_by_and_never_writes_over_it() {
     let (mut app, rx) = picks_page();
     app.files.undo_more = app.undo.clone().into_iter().collect();
     choose_beside(&mut app, true);
-    assert!(pump(&mut app, &rx, |a| a.undo.as_ref().is_some_and(|u| u.call.name == "clock_format")));
+    assert!(pump(&mut app, &rx, |a| a.undo.as_ref().is_some_and(|u| u.call.name == "time_format")));
     assert!(app.files.undo_more.is_empty() && app.older.len() == 1, "the batch's restores are put by whole");
 }

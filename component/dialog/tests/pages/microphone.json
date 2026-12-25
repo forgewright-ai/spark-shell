@@ -1,15 +1,36 @@
 {
-  "title": "mic",
+  "title": "microphone",
   "state": "Jabra \u00b7 50%",
   "rows": [
     {
-      "id": "mic:row:volume",
+      "id": "microphone:row:device",
+      "sign": "blank",
+      "text": "device",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "microphone",
+      "row_kind": "choice",
+      "step": {
+        "values": [
+          {
+            "shown": "Jabra",
+            "sent": "0"
+          }
+        ],
+        "at": 0,
+        "kind": "pick"
+      }
+    },
+    {
+      "id": "microphone:row:volume",
       "sign": "blank",
       "text": "volume",
       "tool": null,
       "more": [],
       "columns": [],
-      "group": null,
+      "group": "microphone",
       "row_kind": "amount",
       "step": {
         "values": [
@@ -100,66 +121,44 @@
         ],
         "at": 10,
         "set": {
-          "name": "mic_level",
+          "name": "microphone_volume",
           "arguments": {}
         },
-        "key": "level",
+        "key": "volume",
         "words": [
           "quieter",
           "louder"
         ],
-        "number": true,
-        "kind": "amount"
+        "kind": "amount",
+        "number": true
       }
     },
     {
-      "id": "mic:switch:mute",
+      "id": "microphone:switch:mute",
       "sign": "blank",
       "text": "mute",
       "tool": null,
       "more": [],
       "columns": [],
       "children": null,
-      "group": null,
+      "group": "microphone",
       "also": "mute",
       "switch": {
         "on": false,
         "turn_on": {
-          "name": "mic_mute",
+          "name": "microphone_mute",
           "arguments": {}
         },
         "turn_off": {
-          "name": "mic_unmute",
+          "name": "microphone_unmute",
           "arguments": {}
         }
       },
-      "row_kind": "switch",
-      "line": "the microphone hears nothing until it is on again."
-    },
-    {
-      "id": "mic:row:input",
-      "sign": "blank",
-      "text": "input",
-      "tool": null,
-      "more": [],
-      "columns": [],
-      "children": null,
-      "group": "input",
-      "row_kind": "choice",
-      "step": {
-        "values": [
-          {
-            "shown": "Jabra",
-            "sent": "0"
-          }
-        ],
-        "at": 0,
-        "kind": "pick"
-      }
+      "row_kind": "switch"
     }
   ],
   "short": [
-    "mic:row:input",
-    "mic:mute"
+    "microphone:row:device",
+    "microphone:mute"
   ]
 }

@@ -62,15 +62,15 @@ fn every_step_that_can_ask_has_its_question_in_plain_words() {
 /// The clock's own steps say the value they set, and turning set automatically off says so.
 #[test]
 fn the_clock_steps_say_what_they_set() {
-    let q = of(&call("clock_date", json!({"date": "2026-12-24"})), &[]).unwrap();
+    let q = of(&call("time_date", json!({"date": "2026-12-24"})), &[]).unwrap();
     assert_eq!((q.heading.as_str(), q.verb.as_str()), ("Set the date to 2026-12-24?", "change"));
-    let q = of(&call("clock_time", json!({"time": "2:05 pm"})), &[]).unwrap();
+    let q = of(&call("time_time", json!({"time": "2:05 pm"})), &[]).unwrap();
     assert_eq!(q.heading, "Set the time to 2:05 pm?");
     assert_eq!(
-        of(&call("clock_auto", json!({"state": "on"})), &[]).unwrap().heading,
+        of(&call("time_auto", json!({"state": "on"})), &[]).unwrap().heading,
         "Set the time automatically?"
     );
-    assert_eq!(of(&call("clock_auto", json!({"state": "off"})), &[]).unwrap().heading, "Set the time by hand?");
+    assert_eq!(of(&call("time_auto", json!({"state": "off"})), &[]).unwrap().heading, "Set the time by hand?");
 }
 
 #[test]

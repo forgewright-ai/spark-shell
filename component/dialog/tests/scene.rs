@@ -400,7 +400,7 @@ fn a_place_of_the_grids_is_drawn_in_the_least_window() {
 fn no_heading_and_no_stepper_takes_a_click_outside_its_list() {
     // the values the words find at home
     let mut levels = home();
-    levels.providers = ["power", "theme", "out", "system"]
+    levels.providers = ["power", "theme", "output", "system"]
         .map(|label| {
             let values = json!([{"shown": "1", "sent": "1"}, {"shown": "2", "sent": "2"}, {"shown": "3", "sent": "3"}]);
             let row = |n: u8| {
@@ -885,7 +885,7 @@ fn every_theme_list_is_a_page() {
 #[test]
 fn settings_are_rows_of_one_line_under_their_groups() {
     let mut a = home();
-    a.providers = ["out", "wifi", "theme", "home", "notifications", "power"]
+    a.providers = ["output", "wifi", "theme", "home", "notifications", "power"]
         .iter()
         .map(|l| {
             let mut p = Provider::new(l);
@@ -3608,7 +3608,7 @@ fn the_settings_values_stand_in_one_column() {
     for (points, w, h) in [(12.0, 1000.0, 1400.0), (12.0, 1920.0, 1400.0), (18.0, 1000.0, 2000.0), (18.0, 1920.0, 2000.0)] {
         let m = common::at_points(points);
         let mut a = home();
-        a.providers = ["out", "wifi", "keyboard", "notifications"]
+        a.providers = ["output", "wifi", "keyboard", "notifications"]
             .iter()
             .map(|label| {
                 let mut p = Provider::new(label);
@@ -3623,7 +3623,7 @@ fn the_settings_values_stand_in_one_column() {
         (a.pane_fits, a.wide, a.wide3) = (w > 1500.0, w > 1500.0, w > 1500.0);
         a.size = size(&a, &m, w, h);
         let s = build(&a, &nord(), &m, w, h, &[]);
-        let at: Vec<f64> = ["out state", "wifi state", "keyboard state", "notifications state"]
+        let at: Vec<f64> = ["output state", "wifi state", "keyboard state", "notifications state"]
             .iter()
             .map(|said| words(&s).iter().find(|x| x.0 == *said).unwrap_or_else(|| panic!("{said} at {w}")).1)
             .collect();
@@ -3637,15 +3637,15 @@ fn the_settings_values_stand_in_one_column() {
 fn a_switch_among_checked_rows_starts_with_them() {
     let m = common::at_points(12.0);
     let mut a = home();
-    let mut p = Provider::new("out");
+    let mut p = Provider::new("output");
     p.ready = true;
     let call = |name: &str| json!({"name": name, "arguments": {}});
     p.rows = spark_dialog::model::rows(
         &json!({"title": "sound", "rows": [
-        {"id": "out:use:1", "sign": "blank", "text": "speakers", "tool": call("out_use")},
-        {"id": "out:show:2", "sign": "check", "text": "screen"},
-        {"id": "out:switch:mute", "sign": "blank", "text": "mute", "switch": {"on": false, "turn_on": call("out_mute"), "turn_off": call("out_unmute")}},
-        {"id": "out:louder", "sign": "blank", "text": "louder", "tool": call("out_adjust")}]})
+        {"id": "output:use:1", "sign": "blank", "text": "speakers", "tool": call("output_use")},
+        {"id": "output:show:2", "sign": "check", "text": "screen"},
+        {"id": "output:switch:mute", "sign": "blank", "text": "mute", "switch": {"on": false, "turn_on": call("output_mute"), "turn_off": call("output_unmute")}},
+        {"id": "output:louder", "sign": "blank", "text": "louder", "tool": call("output_adjust")}]})
         .to_string(),
     )
     .unwrap();

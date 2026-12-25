@@ -108,6 +108,10 @@ impl App {
         }
         match &self.view {
             View::Apps => self.apps_path(),
+            // a merged page's list: under the page, the sound page's device (sound / output . device)
+            View::Folder(p, uri) if uri.starts_with(crate::app::VALUES) && self.merged(*p) => {
+                path(tr(crate::settings_tree::page_name(&self.providers[*p].label)), self.list_name(*p))
+            }
             View::Folder(p, uri) if uri.starts_with(crate::app::VALUES) => path(title, self.list_name(*p)),
             View::Folder(..) | View::Steps(_) if !sub.trim().is_empty() => path(title, sub),
             // a workspace shown alone is a level under the place
@@ -137,11 +141,27 @@ impl App {
     /// place" (line 037). A row named by its own group stands alone: the bar's "place" (bar-opened-en.png).
     fn list_name(&self, p: usize) -> String {
         let Some((_, row)) = &self.values_row else { return self.subtitle() };
+        if let Some(name) = self.merged_pick_name(p, row) {
+            return name;
+        }
         let twice = self.providers[p].rows.rows.iter().filter(|r| r.text == row.text).count() > 1;
         match row.group.as_deref().filter(|g| twice && *g != row.text) {
             Some(group) => format!("{group} {}", row.text),
             None => row.text.clone(),
         }
+    }
+
+    /// A pick on a merged page whose name another of its sections' rows has too, named with its group: the sound
+    /// page's two devices, output . device and microphone . device. None anywhere else.
+    pub(crate) fn merged_pick_name(&self, p: usize, row: &crate::model::Row) -> Option<String> {
+        if !self.merged(p) {
+            return None;
+        }
+        let page = crate::settings_tree::page_of(&self.providers[p].label);
+        let rows = self.providers.iter().filter(|q| crate::settings_tree::page_of(&q.label) == page);
+        let twice = rows.flat_map(|q| q.rows.rows.iter()).filter(|r| r.text == row.text).count() > 1;
+        let group = row.group.as_deref().filter(|g| twice && !g.is_empty() && *g != row.text)?;
+        Some(format!("{group}{}{}", crate::ui::SEP, row.text))
     }
 
     /// The pages of apps: each under the one a person came down through (lines 037-039).
@@ -216,7 +236,7 @@ mod tests {
         assert_eq!(bar.trail(), vec![PageId::Home, PageId::Place(SETTINGS_DEST), bar]);
         assert_eq!(bar.group(), Some("appearance"));
         // the merges (lines 137-143): a section taken in is on its page; battery and the firewall a level under one
-        let mic = PageId::of_section("mic").unwrap();
+        let mic = PageId::of_section("microphone").unwrap();
         assert_eq!(mic.name(), "sound");
         let bat = PageId::of_section("bat").unwrap();
         assert_eq!(bat.parent(), PageId::of_section("power"));

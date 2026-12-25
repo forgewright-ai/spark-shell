@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- lang: the person's words, from lang/CODE.po (English is the key: a message with no entry says itself)
-# reads: CONFIG MODE OS PANEL_DOT REPO STATE_DIR
+# reads: CONFIG MODE OS REPO STATE_DIR
 # sets: LANG_DIR LANG_FN LANG_NOW LANG_PICK LANG_POINT
 # The language is, in order: SPARK_LANG (a process's own word, as the suite sets it), LANG_UI in the config (en, es,
 # pt_BR or auto), then the first of LC_ALL, LC_MESSAGES, LANGUAGE and LANG that names a language with a catalog (a
@@ -144,15 +144,6 @@ lang_date() {   # lang_date FORMAT [DATE ARGS] -> date's words in the language: 
 lang_name() {   # lang_name CODE -> the language's own name: English capitalized as English writes it, the others lowercase but a country's (the bytes of n with a tilde and e with a
     # circumflex kept out of the source); Brasil keeps its capital, the owner's word of 2026-12-06
     case $1 in en) echo English ;; es) printf 'espa\303\261ol\n' ;; pt_BR) printf 'portugu\303\252s (Brasil)\n' ;; *) echo "$1" ;; esac
-}
-lang_rows() {   # the language page: one row a language, the one in use marked, then follow the system
-    for _lgc in en $(lang_codes | grep -vx en); do
-        if [ "$_lgc" = "$LANG_NOW" ] && [ "${LANG_UI:-auto}" != auto ]; then _lgm=$PANEL_DOT; else _lgm=-; fi
-        printf '%s\t%s\tuse %s\n' "$_lgm" "$(lang_name "$_lgc")" "$_lgc"
-    done
-    if [ "${LANG_UI:-auto}" = auto ]; then _lgm=$PANEL_DOT; else _lgm=-; fi
-    printf '%s\t%s\tuse auto\n' "$_lgm" "$(tl 'follow the system')"
-    printf -- '-\t%s\tshow\n' "$(tl 'dates, numbers and sizes follow the language')"
 }
 lang_setting() {   # lang_setting use CODE -- keep the language in the config; windows opened after it speak it
     case $1 in use) ;; *) echo "$(tl 'language takes use')"; return 1 ;; esac

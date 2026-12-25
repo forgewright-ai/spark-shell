@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the config: the readers of the settings and the theme
 # sets: ANIMATION_NAMES ANIM_PAINTED ANIM_PAIRED BAR_OLD_WORDS CONFIG_BAD CONFIG_MEND CONFIG_UNSET GLYPH_FAMILIES KB_RE LOOK_KEYS PATH_REFUSED PATH_SAID SAVER_NAMES SAVER_OWN SHOW_KEYS THEME_KEYS THEME_OWN_KEYS
-# reads: BAR_LEVELS BAR_MODULES CONFIG CONFIG_DIR INPUT_KEYS LOOKS_DIR MODE OS PALETTE_DIR PANEL_CACHE REPO TAB TERM_NAME
+# reads: BAR_LEVELS BAR_MODULES CONFIG CONFIG_DIR INPUT_KEYS LOOKS_DIR MODE OS PALETTE_DIR PANEL_CACHE REPO STATE_DIR TAB TERM_NAME TMP
 GLYPH_FAMILIES='stone star banner'
 # load_env FILE [env] -> each KEY=value exported; the file wins over the
 # environment (sway's children inherit login's keys), `env` keeps a set key
@@ -316,7 +316,8 @@ config_bar_codes() {   # the bar's five keys as config_load has them, from the f
 }
 config_bar_worded() {   # config_bar_worded FILE -> FILE's lines, each old code in the bar's five keys, or in a bar restore of the undo, in today's word;
     # the undo's steps of verbs that are gone as the steps of today's: pad-view and pad-band as pad-show and pad-header, the bar's
-    # labels and text and theme glyphs as its view and size, home icons and theme icons as home's view, theme spacing as home's;
+    # labels and text and theme glyphs as its view and size, home icons and theme icons as home's view, theme spacing as home's,
+    # keyboard band as keyboard header, mouse and touchpad scroll as natural-scroll, touchpad click as right-click (v0.237);
     # a step of theme glyphs or icons with a value they never took goes, as it could not be taken back. A Windows line end is read past
     awk -v map="$BAR_OLD_WORDS" -v tab="$TAB" '
         BEGIN { n = split(map, p, " "); for (i = 1; i <= n; i++) { split(p[i], kv, ":"); m[kv[1]] = kv[2] }
@@ -341,17 +342,84 @@ config_bar_worded() {   # config_bar_worded FILE -> FILE's lines, each old code 
         f[1] == "theme" && a == "glyphs" { if (v in gly) step("bar", "view " gly[v]); next }
         f[1] == "theme" && a == "icons" { if (v in ico) step("home", "view " ico[v]); next }
         f[1] == "theme" && a == "spacing" { step("home", "spacing " v); next }
+        f[1] == "keyboard" && a == "band" { step("keyboard", "header " v); next }
+        f[1] == "mouse" && a == "scroll" { step("mouse", "natural-scroll " v); next }
+        f[1] == "touchpad" && a == "scroll" { step("touchpad", "natural-scroll " v); next }
+        f[1] == "touchpad" && a == "click" { step("touchpad", "right-click " v); next }
         { print }' "$1"
 }
-config_bar_words() {   # spark-shell on: the bar's settings and its undo in today's words, once
-    _cbw=''; _cbu=$PANEL_CACHE/undo
-    for _cbf in "$CONFIG" "$_cbu"; do
-        [ -f "$_cbf" ] && ! config_bar_worded "$_cbf" | cmp -s - "$_cbf" && _cbw="$_cbw $_cbf"
+# a sound change of v0.237 or before: its receipt kept as sound:out or sound-route:mic, its undo as out and mic with
+# level N. Both take today's names once (group two): the receipts first, then each journal line its new section,
+# step and words; a restore whose receipt is gone, or a step no tool takes now, is dropped, so no undo is offered that
+# cannot run. Lines of other sections stay as they are
+sound_receipts_worded() {
+    for _srf in "$STATE_DIR"/operations/*.json; do
+        [ -f "$_srf" ] || continue
+        case $(jq -r '.kind // empty' "$_srf" 2>/dev/null) in sound:out|sound:mic|sound-route:out|sound-route:mic) ;; *) continue ;; esac
+        write_whole "$_srf" jq -c '.kind |= (sub(":out$"; ":output") | sub(":mic$"; ":microphone"))' "$_srf" || return 1
     done
+}
+sound_worded() {   # stdin: an undo journal -> the same, its out and mic lines in today's words
+    while IFS= read -r _swl; do
+        _sws=${_swl%%"$TAB"*}; _swc=${_swl#*"$TAB"}; _swc=${_swc%%"$TAB"*}
+        case $_sws in out) _swn=output ;; mic) _swn=microphone ;; *) printf '%s\n' "$_swl"; continue ;; esac
+        case $_swn:$_swc in
+            *:"level "*) _swv=${_swc#level }; case $_swv in ''|*[!0-9]*) continue ;; esac
+                _swc="volume $_swv"; if [ "$_swn" = output ]; then _sww=$(tl 'output volume %d%%' "$_swv"); else _sww=$(tl 'microphone volume %d%%' "$_swv"); fi ;;
+            output:mute) _sww=$(tl 'output muted') ;; output:unmute) _sww=$(tl 'output unmuted') ;;
+            microphone:mute) _sww=$(tl 'microphone muted') ;; microphone:unmute) _sww=$(tl 'microphone unmuted') ;;
+            *:"use "?*) if [ "$_swn" = output ]; then _sww=$(tl 'output %s' "${_swc#use }"); else _sww=$(tl 'microphone %s' "${_swc#use }"); fi ;;
+            *:"restore "*) { receipt_get "${_swc#restore }" "sound:$_swn" || receipt_get "${_swc#restore }" "sound-route:$_swn"; } >/dev/null || continue
+                _sww="$_swn restored" ;;
+            *) continue ;;
+        esac
+        printf '%s\t%s\t%s\n' "$_swn" "$_swc" "$_sww"
+    done
+}
+# the tools v0.237 named that have another name now (sound's in group two, the clock's and input's in group one): old
+# name, new name, and an argument that changed its key, old and new. A change asked of spark in words is kept in the
+# journal as an @tool line with the tool's name: it takes the new one, and a line whose tool is gone now is dropped
+undo_tool_names() { printf '%s' '{"out_restore":["output_restore"],"mic_restore":["microphone_restore"],"out_use":["output_use"],"mic_use":["microphone_use"],
+"out_adjust":["output_adjust"],"mic_adjust":["microphone_adjust"],"out_mute":["output_mute"],"out_unmute":["output_unmute"],
+"mic_mute":["microphone_mute"],"mic_unmute":["microphone_unmute"],"out_level":["output_volume","level","volume"],"mic_level":["microphone_volume","level","volume"],
+"clock_auto":["time_auto"],"clock_date":["time_date"],"clock_format":["time_format"],"clock_time":["time_time"],"clock_week":["time_week"],"clock_zone":["time_zone"],
+"keyboard_band":["keyboard_header"],"keyboard_screen":["keyboard_osk"],"keyboard_use":["keyboard_use","name","layout"],
+"mouse_scroll":["mouse_natural_scroll"],"touchpad_scroll":["touchpad_natural_scroll"],"touchpad_click":["touchpad_right_click"]}'; }
+undo_tools_worded() {   # stdin: an undo journal -> the same, each @tool line by today's tool name and argument, one whose tool is gone dropped
+    while IFS= read -r _utl; do
+        case $_utl in "@tool$TAB"*) ;; *) printf '%s\n' "$_utl"; continue ;; esac
+        _utc=${_utl#"@tool$TAB"}; _utr=''
+        case $_utc in *"$TAB"*) _utr=${_utc#*"$TAB"}; _utc=${_utc%%"$TAB"*} ;; esac
+        _utc=$(printf '%s' "$_utc" | jq -c --argjson t "$(undo_tool_names)" '($t[.name] // null) as $m | if $m == null then . else .name = $m[0]
+            | if ($m | length) == 3 and (.arguments | has($m[1])) then .arguments |= (.[$m[2]] = .[$m[1]] | del(.[$m[1]])) else . end end' 2>/dev/null) || continue
+        _utn=$(printf '%s' "$_utc" | jq -r '.name // empty' 2>/dev/null) || continue
+        { [ -n "$_utn" ] && [ "$_utn" != undo_all ] && tool_spec "$_utn"; } || continue   # no such tool now: no undo is offered that cannot run
+        printf '@tool\t%s%s\n' "$_utc" "${_utr:+$TAB$_utr}"
+    done
+}
+undo_worded() {   # undo_worded FILE -> the journal in today's steps, the bar's, sound's and the renamed tools'; 1, and nothing, where a
+    # step of it fails or it gives nothing for a journal that held lines: a failure never stands for an empty journal
+    config_bar_worded "$1" > "$TMP/undo.w1" && sound_worded < "$TMP/undo.w1" > "$TMP/undo.w2" && undo_tools_worded < "$TMP/undo.w2" > "$TMP/undo.w3" || return 1
+    [ -s "$TMP/undo.w3" ] || [ ! -s "$1" ] || return 1
+    cat "$TMP/undo.w3"
+}
+sound_undo_words() {   # spark-shell on and update: the receipts and the undo of a sound change before group two in today's names, once
+    [ "$MODE" != dry ] || return 0
+    sound_receipts_worded || return 0
+    _suu=$PANEL_CACHE/undo
+    [ -f "$_suu" ] && ! sound_worded < "$_suu" | cmp -s - "$_suu" || return 0
+    locked "$_suu.lock" undo 5 write_whole "$_suu" sound_undo_file "$_suu" || :
+}
+sound_undo_file() { sound_worded < "$1"; }   # sound_undo_file FILE -> FILE's journal in today's words, for write_whole
+config_bar_words() {   # spark-shell on: the bar's settings and its undo in today's words, once
+    sound_undo_words
+    _cbw=''; _cbu=$PANEL_CACHE/undo
+    [ -f "$CONFIG" ] && ! config_bar_worded "$CONFIG" | cmp -s - "$CONFIG" && _cbw=" $CONFIG"
+    [ -f "$_cbu" ] && undo_worded "$_cbu" > "$TMP/undo.now" && ! cmp -s "$TMP/undo.now" "$_cbu" && _cbw="$_cbw $_cbu"   # a conversion that fails leaves the journal as it was
     [ -n "$_cbw" ] || return 0
     need config "$(tl "bar settings updated (%s)" "$CONFIG")" || return 0
     case $_cbw in *" $CONFIG"*) config_locked config_put config_bar_worded "$CONFIG" || exit 1 ;; esac
-    case $_cbw in *" $_cbu"*) locked "$_cbu.lock" undo 5 write_whole "$_cbu" config_bar_worded "$_cbu" || exit 1 ;; esac
+    case $_cbw in *" $_cbu"*) locked "$_cbu.lock" undo 5 write_whole "$_cbu" undo_worded "$_cbu" || exit 1 ;; esac
     ok config "$(tl "bar settings updated (%s)" "$CONFIG")"
 }
 config_renames() {   # spark-shell on: the pad's settings a config from v0.142 or before names PAD_*, written once under their WINPAD_* names

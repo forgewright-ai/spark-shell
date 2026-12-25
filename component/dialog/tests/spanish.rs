@@ -251,7 +251,15 @@ fn the_bar_page_says_its_values_and_names_in_spanish() {
     spanish();
     assert_eq!(
         common::bar_page_words(),
-        ["oculta", "oculto", "n\u{fa}mero", "encabezado", "n\u{fa}m. de minimizadas"].map(String::from)
+        [
+            "oculta",
+            "oculto",
+            "n\u{fa}mero",
+            "encabezado",
+            "n\u{fa}m. de minimizadas",
+            "ventanas minimizadas"
+        ]
+        .map(String::from)
     );
 }
 
@@ -277,4 +285,39 @@ fn every_row_keeps_its_control_in_spanish() {
 fn an_open_network_is_said_as_open_not_to_open_in_spanish() {
     spanish();
     assert_eq!(common::open_said(), ("abierta".to_string(), "abrir".to_string()));
+}
+
+/// Time & language's name and line, and the minimized windows' search, in the catalog's words (the designer,
+/// 2026-12-24: Spanish said them in English, its catalog lacked both).
+#[test]
+fn time_and_language_and_minimized_windows_say_their_names_in_spanish() {
+    spanish();
+    let (_, name, line) = spark_dialog::app::SETTINGS
+        .iter()
+        .find(|s| s.1 == "time & language")
+        .copied()
+        .expect("the setting");
+    assert_ne!(tr(name), name, "the name");
+    assert_ne!(tr(line), line, "the line");
+    let mut a = home();
+    let mut p = Provider::new("bar");
+    p.ready = true;
+    a.providers.push(p);
+    let uri = "spark-shell://bar/rows/pad".to_string();
+    a.view = View::Folder(0, uri.clone());
+    a.folder = Some((
+        0,
+        uri,
+        spark_dialog::model::rows(&json!({"title": "minimized windows", "rows": []}).to_string()).unwrap(),
+    ));
+    assert_eq!(a.placeholder(), trf("search %s", &tr("minimized windows")));
+    assert_ne!(tr("minimized windows"), "minimized windows");
+}
+
+/// A player's row in Spanish, at 12 and 16 points in the window: the title up to the name at the row's end.
+#[test]
+fn a_players_title_takes_the_row_up_to_its_name_in_spanish() {
+    spanish();
+    let found: Vec<String> = [12.0, 16.0].into_iter().flat_map(common::player_rows_hold).collect();
+    assert!(found.is_empty(), "{found:#?}");
 }
