@@ -431,6 +431,10 @@ class Sound(unittest.TestCase):
                 self.assertEqual((rows[0]["text"], step["set"]["name"]), ("volume", page + "_level"))
                 self.assertEqual(step["values"][step["at"]]["shown"], {"out": "40%", "mic": "50%"}[page], "the level now, as the bar says it")
                 self.assertFalse([r for r in rows if (r.get("tool") or {}).get("name") == page + "_adjust"], "louder and quieter go")
+                # home sends a value as text unless the step says number, and the tool takes a number alone
+                sent = step["values"][step["at"] + 1]["sent"]
+                said = p.call(step["set"]["name"], **{step["key"]: int(sent) if step.get("number") else sent})
+                self.assertEqual(said.get("structuredContent", {}).get("effect", {}).get("level"), int(sent), said)
                 self.assertTrue(all(r.get("group") for r in rows[2:]), rows[2:])
         self.assertTrue(any(line.endswith("\tout adjust 5") for line in self.page()), self.page())
 

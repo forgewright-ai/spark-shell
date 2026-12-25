@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- The volume of the output and the microphone changes from its row in
+  home again. Since v0.229 the row refused every new level.
+
 ## v0.236.2
 
 - A keyboard layout set, added or removed in spark-shell reaches the
