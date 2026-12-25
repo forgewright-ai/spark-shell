@@ -12645,7 +12645,8 @@ EOF
     LC on login --yes >/dev/null 2>&1 || :
     HB=$H/b; mkdir -p "$HB/.config/spark-shell" "$HB/.local/share/spark-shell"; cp "$H/stub-dialog" "$HB/.local/share/spark-shell/spark-dialog"; chmod 755 "$HB/.local/share/spark-shell/spark-dialog"
     b_never() { printf 'FONT=Monaspace Neon:size=9\n' > "$HB/.config/spark-shell/config"; printf 'output "BOE 0x0BCA Unknown" scale 1\n' > "$HB/.config/spark-shell/screens.conf"; }
-    LB() { HOME=$HB XDG_CONFIG_HOME=$HB/.config XDG_STATE_HOME=$HB/.local/state XDG_DATA_HOME=$HB/.local/share LC "$@" 2>&1 || :; }
+    mkdir -p "$HB/bin"; printf '#!/bin/sh\n[ "$*" != -un ] || { echo second; exit 0; }\nexec %s "$@"\n' "$(command -v id)" > "$HB/bin/id"; chmod +x "$HB/bin/id"   # B is an account of its own name
+    LB() { HOME=$HB XDG_CONFIG_HOME=$HB/.config XDG_STATE_HOME=$HB/.local/state XDG_DATA_HOME=$HB/.local/share PATH=$HB/bin:$H/lx:$H/login-bin sh "$C/spark-shell" "$@" </dev/null 2>&1 || :; }
     me=$(id -un)
     all_on() {   # the login screen on tty1, a quiet login, a quiet boot, the screen's font, size and screens as A set them, the record A's
         [ -e "$H/root/units/greetd.service" ] && [ ! -e "$H/root/units/getty@tty1.service" ] && [ ! -s "$H/root/etc/motd" ] \
@@ -12677,7 +12678,7 @@ EOF
     [ ! -e "$H/root/units/greetd.service" ] && [ -e "$H/root/units/getty@tty1.service" ] && [ ! -e "$le/owner" ] && [ ! -s "$H/root/etc/motd" ] \
         && ok "second_account_off_login_takes_it_away: B's off login gives tty1 back, the record goes; the quiet login stays" || bad "second_account_off_login_takes_it_away" "$out $(all_said)"
     out=$(LB on login --yes)
-    [ -e "$H/root/units/greetd.service" ] && [ "$(cat "$le/owner")" = "$me" ] && grep -q '^font=.*:size=9' "$le/foot.ini" && grep -qxF 'output "BOE 0x0BCA Unknown" scale 1' "$le/screens.conf" \
+    [ -e "$H/root/units/greetd.service" ] && [ "$(cat "$le/owner")" = second ] && grep -q '^font=.*:size=9' "$le/foot.ini" && grep -qxF 'output "BOE 0x0BCA Unknown" scale 1' "$le/screens.conf" \
         && ok "taken_over_by_off_login_then_on_login: B's on login after its off login sets it up in B's look, the record B's" || bad "taken_over_by_off_login_then_on_login" "$out $(all_said)"
     LB off login >/dev/null; LC on login --yes >/dev/null 2>&1 || :; all_on || bad "two accounts: A sets up a third time" "$(all_said)"
     b_never; out=$(LB off)
