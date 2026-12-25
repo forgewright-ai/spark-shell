@@ -10725,6 +10725,15 @@ _sx1=$(sh "$SH" panel undo all 2>&1) || :; _sxu=$(cat "$_swu/undo" 2>&1); _sx2=$
     && ! printf '%s\n' "$_sx2" | grep -q 'home shows' && grep -qx 'HOME_SHOW=names' "$_ocf" \
     && ok "bar words undo: a journal of v0.236.1 is written in today's steps before any runs, so with a dropped line and a second step that fails, the next undo runs the failed step alone, never the finished one" || bad "undo journal converted first" "$_sx1 | $_sxu | $_sx2 | $(cat "$_ocf")"
 rm -f "$_swu/undo"
+# a journal that cannot be written before the first step: nothing ran, and the line says so, never that recovery ran
+if [ "$(id -u)" != 0 ]; then   # root writes a read-only file, so it is a user's case only
+    printf 'DESKTOP=sway\nHOME_SHOW=icons\n' > "$_ocf"
+    printf 'theme\tglyphs maybe\tthe bar shows names\nhome\ticons off\thome shows names\n' > "$_swu/undo"; chmod 444 "$_swu/undo"; cp "$_swu/undo" "$H/undo.ro"
+    st=0; _sx1=$(sh "$SH" panel undo all 2>&1) || st=$?; chmod 644 "$_swu/undo"
+    [ "$st" != 0 ] && [ "$_sx1" = 'the undo journal could not be written; no recovery was started' ] && cmp -s "$_swu/undo" "$H/undo.ro" && grep -qx 'HOME_SHOW=icons' "$_ocf" \
+        && ok "undo: a journal that cannot be written before the first step says nothing was started, and nothing was: the config and the journal as they were" || bad "undo journal unwritable" "$st $_sx1 | $(cat "$_ocf")"
+    rm -f "$_swu/undo" "$H/undo.ro"
+fi
 # no theme ever set the pad's view, so a WINPAD_VIEW line is the person's (red, #201): before spark-shell on, at it with a
 # THEME_OWN line and without one, a theme that gives PAD_SHOW=icons leaves the pad in names
 printf 'FORMAT=2\nPALETTE=nord\nPAD_SHOW=icons\n' > "$_oth/look.env"; _sw=''

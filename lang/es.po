@@ -2791,6 +2791,9 @@ msgstr "la recuperación no puede tomar credenciales de un registro"
 msgid "the undo journal has invalid arguments; no recovery was started"
 msgstr "el registro de deshacer tiene argumentos no válidos; no se inició ninguna recuperación"
 
+msgid "the undo journal could not be written; no recovery was started"
+msgstr "no se pudo escribir el registro de deshacer; no se inició ninguna recuperación"
+
 msgid "the dialog's window is not found"
 msgstr "no se encuentra la ventana del diálogo"
 

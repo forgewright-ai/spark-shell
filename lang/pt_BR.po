@@ -2780,6 +2780,9 @@ msgstr "a recuperação não pode obter credenciais de um registro"
 msgid "the undo journal has invalid arguments; no recovery was started"
 msgstr "o registro de desfazer tem argumentos inválidos; nenhuma recuperação foi iniciada"
 
+msgid "the undo journal could not be written; no recovery was started"
+msgstr "não foi possível gravar o registro de desfazer; nenhuma recuperação foi iniciada"
+
 msgid "the dialog's window is not found"
 msgstr "a janela do diálogo não foi encontrada"
 

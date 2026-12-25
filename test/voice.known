@@ -765,6 +765,7 @@ A	loading…
 4	the tray could not start; the previous setting was restored
 4	the tray needs swaybar; the bar stays where it is
 4	the undo journal contains an invalid call; no recovery was started
+4	the undo journal could not be written; no recovery was started
 4	the undo journal has invalid arguments; no recovery was started
 4	the undo journal names an unavailable operation; no recovery was started
 4	the volume has multiple mount points; choose one in the native file manager
