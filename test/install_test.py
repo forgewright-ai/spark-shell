@@ -387,8 +387,8 @@ fi
         result = self.plain_on_over_ssh()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertFalse(self.transactions())
-        self.assertIn("ok     packages     installed", result.stdout)
-        self.assertRegex(result.stdout, r"\nSet up: the terminal, the desktop[^\n]*\.\n")
+        self.assertTrue(result.stdout.endswith("\nSet up: the terminal, the desktop and the login screen.\n"
+                                               "Restart to reach the login screen.\n"), result.stdout)
         self.assertTrue((self.root / ".bash_profile").exists())
 
     def test_no_terminal_dry_run_says_and_stops_nothing(self):

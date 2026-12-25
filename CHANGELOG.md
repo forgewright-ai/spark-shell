@@ -1,5 +1,13 @@
 # Changelog
 
+## vnext
+
+- `spark-shell on --yes` with no terminal to answer the package
+  manager, such as over ssh, stops at the packages it could not
+  install, names them and says to run `spark-shell on` at a terminal,
+  and ends with an error. It no longer fetches the large downloads or
+  says the desktop and the login screen are set up.
+
 ## v0.238.1
 
 - Two changes of the theme or a setting made at the same moment are
