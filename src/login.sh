@@ -90,7 +90,7 @@ sound_check() {   # the sound rows of check, on a desktop machine
     if snd_chip_silent; then _scw=$(snd_firmware_why); chk sound warn "${_scw%%"$NL"*}" "${_scw#*"$NL"}"; fi
     if ! command -v pipewire >/dev/null 2>&1; then
         case $(snd_tool) in
-            '') chk sound warn "no audio system found, so no out or mic block" "spark-shell on desktop" ;;
+            '') chk sound warn "no audio system" "spark-shell on desktop" ;;
             pactl) chk sound warn "PipeWire is not installed: the bar reads PulseAudio" "spark-shell on desktop" ;;
             *) chk sound warn "PipeWire is not installed: the bar reads plain ALSA" "spark-shell on desktop" ;;
         esac

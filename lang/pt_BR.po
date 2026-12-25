@@ -2930,9 +2930,6 @@ msgstr "o ALSA recusou o arquivo"
 msgid "ALSA refused the file; recovery could not be confirmed"
 msgstr "o ALSA recusou o arquivo; não foi possível confirmar a recuperação"
 
-msgid "no audio system found"
-msgstr "nenhum sistema de áudio encontrado"
-
 msgid "invalid sound level"
 msgstr "nível de som inválido"
 
