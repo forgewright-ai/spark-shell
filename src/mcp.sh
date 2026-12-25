@@ -814,9 +814,6 @@ provide_quick() {   # provide_quick SECTION TOOL VALUE -> 0 when the rows always
         theme_transparency) case ${3%\%} in more|less|[0-9]|[1-4][0-9]|50) return 0 ;; *) return 1 ;; esac ;;
         theme_preview) [ "$3" = off ] || case $(theme_kind "$3") in shipped|yours) return 0 ;; *) return 1 ;; esac ;;
         theme_animation) case " next back none own $ANIMATION_NAMES " in *" $3 "*) return 0 ;; *) return 1 ;; esac ;;
-        theme_glyphs) case $3 in signs|words) return 0 ;; *) return 1 ;; esac ;;
-        theme_icons) case $3 in on|off) return 0 ;; *) return 1 ;; esac ;;
-        theme_spacing) case $3 in none|groups|rows) return 0 ;; *) return 1 ;; esac ;;
         theme_family) case " $GLYPH_FAMILIES " in *" ${3:-none} "*) return 0 ;; *) return 1 ;; esac ;;
         theme_face) case " $FONT_FACES " in *" ${3:-none} "*) return 0 ;; *) return 1 ;; esac ;;
         theme_motion|theme_online) case $3 in on|off) return 0 ;; *) return 1 ;; esac ;;

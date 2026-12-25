@@ -65,7 +65,11 @@ cmd_theme() {   # cmd_theme [NAME|none|show|list|WORD ARG...|"WORDS"]
         install) shift; [ -n "${LOGIN_ACCOUNT+set}" ] || pm_detect; theme_install "$@"; return ;;   # a newer one of the theme in use is worn again, the login screen too, whose step reads its account
         screens) shift; theme_screens "$@"; return ;;
         workspaces) refuse_in theme "the glyph family names the workspaces now -- spark-shell theme family stone, star or banner" ;;   # not a theme name
-        rename|duplicate|restore|color|colors|pointer|clock|pair|portrait|panel|loop|reel|back|wallpaper|text|transparency|animation|saver|glyphs|icons|spacing|family|face|motion|picture|variant)
+        # the words of v0.193's moves are gone: refused with the verb of today, never a palette's name or words for the model
+        glyphs) refuse_in theme "the bar's icons or names are spark-shell bar show icons, names or theme" ;;
+        icons) refuse_in theme "home's icons or names are spark-shell home show icons, names or theme" ;;
+        spacing) refuse_in theme "home's spacing is spark-shell home spacing none, groups or rows" ;;
+        rename|duplicate|restore|color|colors|pointer|clock|pair|portrait|panel|loop|reel|back|wallpaper|text|transparency|animation|saver|family|face|motion|picture|variant)
             # a theme of yours named saver (before v0.193 made it a word): the bare word applies it; with a name, the screensaver
             if [ "$1:$#" = saver:1 ] && theme_at saver && case $_tak in saved|look|yours) true ;; *) false ;; esac; then theme_locked theme_apply saver; return; fi
             if [ $# -gt 1 ] || [ "$1" = back ]; then theme_locked theme_change "$@"; else theme_change "$@"; fi   # bare, it is a question
@@ -94,9 +98,6 @@ theme_change() {   # theme_change WORD ARG... -- one of the theme's words that c
         transparency) shift; theme_transparency "$@" ;;
         animation) shift; theme_animation "$@" ;;
         saver) shift; theme_saver "$@" ;;
-        glyphs) shift; theme_glyphs "$@" ;;
-        icons) shift; theme_icons "$@" ;;
-        spacing) shift; theme_spacing "$@" ;;
         family) shift; theme_family "$@" ;;
         face) shift; theme_face "$@" ;;
         motion) shift; theme_motion "$@" ;;
@@ -927,25 +928,6 @@ theme_saver() {   # theme_saver [NAME] -- what the idle screen shows behind its 
     saver_step "$1" || exit 1   # the idle window reads it at start: nothing to restart
 }
 verb_moved() { printf '%s\n' "$(tl 'spark-shell %s is spark-shell %s now; the old words go in a later update' "$1" "$2")" >&2; }   # verb_moved OLD NEW -- a verb that moved (v0.193) still answers, and says where it went
-theme_glyphs() {   # theme_glyphs [signs|words] -- the bar's; bar labels since v0.193
-    verb_moved 'theme glyphs' 'bar show'
-    [ -n "${1:-}" ] || { echo "$(tl 'the bar shows %s' "$(tl "$BAR_SHOW")")"; return; }
-    [ $# -eq 1 ] || refuse_in theme "glyphs takes one word: signs or words"
-    case $1 in words) set -- on ;; signs) set -- off ;; *) echo "$(tl 'glyphs takes signs or words')"; exit 1 ;; esac
-    bar_labels_step "$1" || exit 1
-}
-theme_icons() {   # theme_icons [on|off] -- home's app icons; home icons since v0.193
-    verb_moved 'theme icons' 'home show'
-    [ -n "${1:-}" ] || { echo "$(tl 'home shows %s' "$(tl "$HOME_SHOW")")"; return; }
-    [ $# -eq 1 ] || refuse_in theme "icons takes one word: on or off"
-    home_icons_step "$1" || exit 1
-}
-theme_spacing() {   # theme_spacing [none|groups|rows] -- home's apps; home spacing since v0.193
-    verb_moved 'theme spacing' 'home spacing'
-    [ -n "${1:-}" ] || { echo "$(tl 'app spacing %s %s none, groups or rows' "$DIALOG_SPACING" "$PANEL_SEP")"; return; }
-    [ $# -eq 1 ] || refuse_in theme "spacing takes one word: none, groups or rows"
-    home_spacing_step "$1" || exit 1
-}
 # the loop cache; a player of yours is never stopped
 MOTION_DIR=${XDG_CACHE_HOME:-$HOME/.cache}/spark-shell/motion
 motion_names() { for _ms in "$REPO"/lib/motion_*.py; do [ -f "$_ms" ] || continue; _ms=${_ms##*/motion_}; printf '%s\n' "${_ms%.py}"; done; printf '%s\n' $WALL_SCENES; }   # -> the moving wallpapers, one a line

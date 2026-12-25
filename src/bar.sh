@@ -385,9 +385,11 @@ bar_look() {
 }
 # bar_sign GLYPH WORD [ICON] -> _bg, a module's sign: its glyph, or its word where the bar is in words; and _bi, its
 # icon's name, which spark's bar draws in the glyph's place (component/bar/icons.py has the drawings); none in words
-bar_word() {   # bar_word WORD -> _lgt, a bar word in the language, no process; 'light' is the catalog's 'brightness' (its own 'light' is the theme's)
+bar_word() {   # bar_word WORD -> _lgt, a bar word in the language, no process; 'light' is the catalog's 'brightness' (its own 'light' is the theme's).
+    # The bar's own short word (context bar) first, where another page shares the word: media, timer, notes, brightness
     _lgt=$1; [ -n "$LANG_FN" ] || return 0
-    if [ "$1" = light ]; then _lgt=brightness; _tr brightness || _lgt=light; else _tr "$1" || :; fi
+    [ "$1" != light ] || _lgt=brightness
+    _bwk=$_lgt; _tr "bar|$_bwk" || _tr "$_bwk" || _lgt=$1
 }
 bar_sign() { _bg=$1; _bi=${3:-}; [ -z "$_bw" ] || { bar_word "$2"; _bg=$_lgt; _bi=''; }; }
 # a fact, one module's object: SIGN and the icon bar_sign named last, then TEXT in the CELLS kept for it, its widest;
@@ -1033,7 +1035,6 @@ bar_show_step() {   # bar_show_step icons|names|theme -> the receipt; 1 when ref
     own_keep BAR_SHOW BAR_SHOW "$1" || return 1; BAR_SHOW=$1; export BAR_SHOW; bar_redraw   # yours now: a theme leaves it
     echo "$(tl 'the bar shows %s' "$(tl "$1")")"
 }
-bar_labels_step() { case $1 in on) bar_show_step names ;; off) bar_show_step icons ;; *) bar_show_step "$1" ;; esac; }   # bar labels on|off|theme, before bar show (#a5-cascade): on is names
 bar_motion_step() {   # bar_motion_step on|off -> the receipt; 1 when refused: a number flowing to its new level, or changing at once (BAR_MOTION)
     case $1 in on) _bmw=yes ;; off) _bmw=no ;; *) echo "$(tl 'motion takes on or off')"; return 1 ;; esac
     ! config_is BAR_MOTION "$_bmw" || { echo "$(tl 'bar motion is %s already' "$(tl "$1")")"; return 1; }
@@ -1095,7 +1096,7 @@ bar_move_verb() {   # bar_move_verb WORD... -> 0 where the words are a move's: d
 cmd_bar() {   # cmd_bar [on|off] [--terminal|--desktop] | top|bottom|left|right | size [auto|N|bigger|smaller] | motion [on|off] | tray [on|off] | workspaces [COUNT] | show icons|names|theme | module [MODULE [hidden|shown|number|gauge]] | move NAME WHERE [OTHER] | settings MODULE | keys | start | again | status [--once] | due | volume up|down|mute|mic | panel [PAGE] ... | WORDS
     case ${1:-} in show) config_mend ;; esac   # show sets BAR_SHOW again: a bad value of it does not stop it
     config_load
-    # show icons, names or theme: the bar's one choice (#a5-cascade); show with other words is a sentence, below
+    # show icons, names or theme: the bar's one choice (#a5-cascade); show with other words is refused, below
     if [ "${1:-}" = show ] && [ $# = 2 ]; then case $2 in icons|names|theme) bar_desktop_here; bar_show_step "$2" || exit 1; return ;; esac; fi
     # move is a verb before its own words alone: a module's or a group's name and its place. A sentence that begins with
     # it (move the bar down) is words, below
@@ -1121,7 +1122,9 @@ cmd_bar() {   # cmd_bar [on|off] [--terminal|--desktop] | top|bottom|left|right 
         seen) return 0 ;;   # v0.169's mako config says it at each one it shows, until that mako ends: the server counts them now
         again) [ "$OS" = Darwin ] || { [ "${2:-}" = font ] && sparkbar_has_font; } || { sparkbar_again; layout_refit_soon; }; return 0 ;;   # the status loop's, apart from it: a new font, which a verb may have given the bar already
         on|off|'') ;;
-        -*) refuse_in bar "$(tl '%s is not a bar command: on, off, top, bottom, left, right, size, show, motion, tray, workspaces, module, move, settings, keys, status, volume, panel, or words for what you want' "$1")" ;;
+        # an option, or a verb that is gone (pin, hide and gauge are bar module's values; labels and text, show and size), with
+        # its words or a sentence after it: refused, as a script or a key that runs it would act on the model's guess
+        -*|pin|unpin|hide|gauge|labels|text|show) refuse_in bar "$(tl '%s is not a bar command: on, off, top, bottom, left, right, size, show, motion, tray, workspaces, module, move, settings, keys, status, volume, panel, or words for what you want' "$1")" ;;
         *) [ "$OS" != Darwin ] || refuse_in bar "not on macOS, which has its own desktop"; bar_want "$*"; return ;;
     esac
     case ${LAYOUT_ON:-} in
