@@ -631,6 +631,14 @@ class Provider(unittest.TestCase):
             got = p.call("printers_add", address="other.local")
             self.assertTrue(got.get("isError") or "error" in got, got)
             self.assertNotIn("other_local", self.cups()["queues"])
+        # the status is kept ten seconds: an alert read in English is said in the language asked next
+        with Host(self, section="printers") as p:   # read in English, kept ten seconds
+            p.rows("spark-shell://printers/rows")
+        (self.home / "config/spark-shell/config").write_text("DESKTOP=sway\nLANG_UI=pt_BR\n")
+        with Host(self, section="printers") as p:
+            desk = next(r for r in p.rows("spark-shell://printers/rows")["rows"] if r["id"] == "printers:printer:Desk")
+            self.assertEqual((desk["columns"], p.rows("spark-shell://printers/rows")["rows"][0]["text"]), (["pausada, sem papel, pouca tinta"], "impressora padr\u00e3o"))
+        (self.home / "config/spark-shell/config").write_text("DESKTOP=sway\nLANG_UI=en\n")
 
 
 if __name__ == "__main__":

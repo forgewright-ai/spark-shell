@@ -14,7 +14,7 @@ def tr: ($T[0][.] // .);
 def fill($a): reduce (split("%%")[] | split("%d") | join("%s") | split("%s")) as $p ({o: "", i: 0, n: 0}; (if .n > 0 then .o += "%" else . end) | .o += $p[0] | reduce $p[1:][] as $q (.; .o += (($a[.i] // "%s") | tostring) + $q | .i += 1) | .n += 1) | .o;
 def trf($a): tr | fill([$a]);
 def called: if (.description // "") != "" then .description else .name end;
-def said($d): ((if .state == "printing" then ["printing" | tr] elif (.enabled | not) then ["paused" | tr] elif .fault then [] else ["ready" | tr] end) + (.alerts // [])) | join(", ");   # the state alone: the default is the pick (decision 3a)
+def said($d): ((if .state == "printing" then ["printing" | tr] elif (.enabled | not) then ["paused" | tr] elif .fault then [] else ["ready" | tr] end) + ((.alerts // []) | map(tr))) | join(", ");   # the state alone: the default is the pick (decision 3a); an alert kept from a read in another language is said in this one
 def place: "spark-shell://printers/rows/printer/" + .name;
 def jobrows($queues): [.jobs[]? as $j | select($queues | any(.name == $j.queue)) | ($queues | map(select(.name == $j.queue))[0]) as $q
     | {id: ("printers:job:" + $j.id), text: ("cancel job %s on %s" | tr | fill([$j.number, ($q | called)])), group: "print jobs",
