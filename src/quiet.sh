@@ -583,24 +583,25 @@ images_ours() {   # images_ours FAMILY -- every image on's rebuild wrote holds o
     screen_built "$1" > "$TMP/built"; [ -s "$TMP/built" ] || return 1
     while IFS= read -r _ib; do image_holds "$1" "$_ib" || return 1; done < "$TMP/built"
 }
-image_holds() {   # image_holds FAMILY IMAGE -- 0: the image holds our theme or a file of ours (initramfs-tools' conf.d), 1: it does not, 2: it could not be read
+image_holds() {   # image_holds FAMILY IMAGE [any] -- 0: the image holds our theme (any: or a file of ours, initramfs-tools' conf.d), 1: it does not, 2: it could not be read
     case $1 in void|fedora|opensuse) _il=lsinitrd ;; arch) _il=lsinitcpio ;; ubuntu) if dracut_here; then _il=lsinitrd; else _il=lsinitramfs; fi ;; *) _il=lsinitramfs ;; esac
     command -v "$_il" >/dev/null 2>&1 || return 2
     root_do "$_il" "$2" </dev/null > "$TMP/imglist" 2>/dev/null || return 2
-    grep -qE "usr/share/plymouth/themes/$SCREEN_NAME/$SCREEN_NAME\.plymouth|(^|/)zz-$SCREEN_NAME(\.conf)?\$" "$TMP/imglist" || return 1
+    if [ "${3:-}" = any ]; then grep -qE "usr/share/plymouth/themes/$SCREEN_NAME/$SCREEN_NAME\.plymouth|(^|/)zz-$SCREEN_NAME(\.conf)?\$" "$TMP/imglist" || return 1
+    else grep -q "usr/share/plymouth/themes/$SCREEN_NAME/$SCREEN_NAME.plymouth" "$TMP/imglist" || return 1; fi
 }
 images_clear() {   # every installed kernel's image that holds our theme, or could not be read, rebuilt one at a time (a kernel
     # update packs the theme in by itself); the first that fails or still holds it stops the rest, the rebuild stays pending, the row names it
     _cf=$(screen_family "$(boot_shape system)"); [ -n "$_cf" ] || { pending_drop image; return 0; }
     screen_images "$_cf" > "$TMP/images"
     while read -r _cv _ci; do
-        _ch=0; image_holds "$_cf" "$_ci" || _ch=$?
+        _ch=0; image_holds "$_cf" "$_ci" any || _ch=$?
         # an image on wrote ($TMP/screen.redo) is rebuilt all the same: its plymouthd.conf may name our theme, which no listing shows
         [ "$_ch" != 1 ] || grep -qxF -- "$_ci" "$TMP/screen.redo" 2>/dev/null || continue
         _cc=$(screen_image_of "$_cf" "$_cv")
         # shellcheck disable=SC2086   # the family's command and its words
         if root_do $_cc </dev/null >/dev/null 2>&1; then
-            _ch=0; image_holds "$_cf" "$_ci" || _ch=$?
+            _ch=0; image_holds "$_cf" "$_ci" any || _ch=$?
             [ "$_ch" != 1 ] || continue
         fi
         row todo quiet "boot: $_cc failed -- spark-shell on runs it again"; acting=0; return 1
@@ -921,11 +922,12 @@ screen_apply() {   # screen_apply SHAPE -- quiet boot's new form, whole; false w
     plain_put "$1" || { screen_undo "$1" "$_sold" kept; row todo quiet "boot: the change touched more than spark-shell's words, all put back"; acting=0; return 0; }
     screen_put "$_slang" "$_swords" "$_sfam" || { screen_undo "$1" "$_sold" kept; return 0; }
     _sbad="$(tl 'boot screen: the rebuild failed, all put back')"
-    if boot_rebuild image && images_ours "$_sfam" && boot_rebuilt grub; then   # the image read back: our theme in it
+    _sim=0
+    if boot_rebuild image && _sim=1 && images_ours "$_sfam" && boot_rebuilt grub; then   # the image read back: our theme in it
         grub_holds && { ok quiet "boot: the boot screen after a reboot (Esc in its first two seconds opens the menu)"; return 0; }
         _sbad="$(tl "boot screen: GRUB's new menu failed its check, all put back")"
     fi
-    screen_built "$_sfam" > "$TMP/screen.redo" 2>/dev/null || :   # the images on wrote: rebuilt without our files and read back
+    rm -f "$TMP/screen.redo"; [ "$_sim" = 0 ] || screen_built "$_sfam" > "$TMP/screen.redo" 2>/dev/null || :   # the images on wrote: rebuilt without our files and read back
     screen_back; screen_undo "$1" "$_sold" || { rm -f "$TMP/screen.redo"; return 0; }   # the rebuild failed: its row says what stays
     rm -f "$TMP/screen.redo"; row todo quiet "$_sbad"; acting=0
 }
