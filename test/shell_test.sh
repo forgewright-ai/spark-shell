@@ -10029,7 +10029,7 @@ jq -e -s '[.[] | select(.method == "notifications/progress")] | length > 0 and a
     && ok "provide: progress only grows and the step's answer contains its rows (#196)" || bad "provide progress and inline rows" "$(cat "$H/mcp.out")"
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
 st=0; out=$(sh "$SH" provide spark 2>&1 >/dev/null) || st=$?
-[ "$st" -eq 1 ] && [ "$out" = 'spark-shell provide: spark is not one: lan, wifi, vpn, firewall, bt, printers, scanners, out, mic, media, bat, clock, theme, window, display, keyboard, mouse, touchpad, notifications, storage, power, passwords, accounts, notes, reminders, bar, home, language, layout, apps, system, about, undo, files, clipboard' ] && ok "provide spark: no provider (the dialog holds the chat itself), the list on stderr, exit 1" || bad "provide spark" "st=$st $out"
+[ "$st" -eq 1 ] && [ "$out" = 'spark-shell provide: spark is not one: lan, wifi, vpn, firewall, bt, printers, scanners, output, microphone, media, bat, clock, theme, window, display, keyboard, mouse, touchpad, notifications, storage, power, passwords, accounts, notes, reminders, bar, home, language, layout, apps, system, about, undo, files, clipboard' ] && ok "provide spark: no provider (the dialog holds the chat itself), the list on stderr, exit 1" || bad "provide spark" "st=$st $out"
 st=0; out=$(sh "$SH" provide theme wifi 2>&1 >/dev/null) || st=$?
 [ "$st" -eq 1 ] && printf '%s\n' "$out" | grep -q '^spark-shell provide: one section: lan, ' && ok "provide with two words: one section, refused on stderr" || bad "provide two" "st=$st $out"
 # the dialog exits without waiting for its providers (#60): an answer that finds the reader gone (SIGPIPE)
@@ -11205,7 +11205,7 @@ if [ "$(uname -s)" != Darwin ]; then
     sh "$SH" bar panel output use HDMI >/dev/null; st2=0; out2=$(sh "$SH" want --json hush the room 2>&1) || st2=$?
     sh "$SH" bar panel output use Jabra >/dev/null; rm -f "$HOME/.config/alsa/asoundrc"
     [ "$st" -eq 0 ] && printf '%s' "$out" | jq -e '.steps == [{name: "output_mute", arguments: {}, line: "output mute"}] and .refused == []' >/dev/null \
-        && [ "$st2" -eq 0 ] && printf '%s' "$out2" | jq -e --arg x "$x" '.steps == [] and .refused == [$x + " out: HDMI has no volume control here, so it cannot be muted or set"]' >/dev/null \
+        && [ "$st2" -eq 0 ] && printf '%s' "$out2" | jq -e --arg x "$x" '.steps == [] and .refused == [$x + " HDMI has no volume control here"]' >/dev/null \
         && ok "want with spark steps: output_mute is planned where the output has a volume, and said why where it has none (#31)" || bad "want mute" "st=$st $out | st2=$st2 $out2"
     st=0; out=$(sh "$SH" want --json dim the room 2>&1) || st=$?
     [ "$st" -eq 0 ] && printf '%s' "$out" | jq -e '.steps == [{name: "display_brightness", arguments: {level: "down"}, line: "display brightness down"}, {name: "display_brightness", arguments: {level: "30"}, line: "display brightness 30"}] and .refused == []' >/dev/null \
