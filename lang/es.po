@@ -13254,8 +13254,11 @@ msgstr "pantalla de arranque: el nuevo menú de GRUB no pasó la verificación, 
 msgid "boot screen: left alone, /etc/rc.local is not executable"
 msgstr "pantalla de arranque: se deja como está, /etc/rc.local no es ejecutable"
 
-msgid "boot screen: left alone, /etc/rc.local ends early with an exit"
-msgstr "pantalla de arranque: se deja como está, /etc/rc.local termina antes con un exit"
+msgid "boot screen: left alone, /etc/rc.local can end early (an exit or an exec)"
+msgstr "pantalla de arranque: se deja como está, /etc/rc.local puede terminar antes (un exit o un exec)"
 
 msgid "a line of %s"
 msgstr "una línea de %s"
+
+msgid "boot screen: left alone, a boot image built with dracut is not proven with it yet"
+msgstr "pantalla de arranque: se deja como está, una imagen de arranque hecha con dracut aún no está probada con ella"

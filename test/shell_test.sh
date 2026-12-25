@@ -3726,18 +3726,31 @@ grep -qx 'update-initramfs -u' "$H/log" && [ ! -e "$HOME/.local/state/spark-shel
 # the theme read back by the distro's tool is not ours: all put back, and said
 screen_fixture; _b0=$(root_sums); echo bgrt > "$H/readback"
 out=$(L quiet boot on --yes 2>&1 || :)
-[ "$(root_sums | grep -v 'zz-spark-shell-quiet.cfg$')" = "$_b0" ] && printf '%s\n' "$out" | grep -qx 'todo   quiet        boot screen: plymouth reads theme bgrt, all put back' && ! grep -q '^update-initramfs' "$H/log" \
+[ "$(root_sums)" = "$_b0" ] && printf '%s\n' "$out" | grep -qx 'todo   quiet        boot screen: plymouth reads theme bgrt, all put back' && ! grep -q '^update-initramfs' "$H/log" \
     && ok "boot screen: a theme read back that is not ours puts everything back before any rebuild, and says so" || bad "boot screen read back" "$out $(printf '%s\n' "$_b0" | diff - "$(root_sums)")"
-# the language and /etc/crypttab pick the pictures and the words, once, at on
+# the language and /etc/crypttab pick the pictures and the words, once, at on. No encrypted start is proven at this
+# code yet (SCREEN_DISKS is empty): a copy of the tree whose list names debian-initramfs stands in for one that is
+listed_repo() {
+    _lr=$H/listed; rm -rf "$_lr"; mkdir -p "$_lr"
+    for _le in "$REPO"/* "$REPO"/.[!.]*; do [ -e "$_le" ] || continue; case ${_le##*/} in src|spark-shell) ;; *) ln -s "$_le" "$_lr/" ;; esac; done
+    cp "$REPO/spark-shell" "$_lr/"; cp -R "$REPO/src" "$_lr/src"
+    sed "s/^SCREEN_DISKS=''$/SCREEN_DISKS='debian-initramfs'/" "$REPO/src/quiet.sh" > "$_lr/src/quiet.sh"
+}
+LD() { PATH=$H/lx:$PATH sh "$H/listed/spark-shell" "$@"; }
+qrowd() { LD check 2>&1 | grep '^[A-Za-z]* *quiet  ' || :; }
 screen_fixture pt_BR.UTF-8; printf 'croot UUID=0a1b none luks,discard\n' > "$H/root/etc/crypttab"; printf 'LUKS header information\nVersion: 2\nTokens:\nDigests:\n  0: pbkdf2\n' > "$H/luks"
-L quiet boot on --yes >/dev/null 2>&1 || :
+out=$(L quiet boot on --yes 2>&1 || :)
+[ ! -e "$sd" ] && ! grep -q luksDump "$H/log" && printf '%s\n' "$out" | grep -qx 'skip   quiet        boot screen: left alone, an encrypted disk of this system is not proven with it yet' \
+    && ok "boot screen: an encrypted Debian is left alone until its start passes on the VMs at this code (SCREEN_DISKS empty), its header not read" || bad "encrypted not listed" "$out"
+screen_fixture pt_BR.UTF-8; listed_repo; printf 'croot UUID=0a1b none luks,discard\n' > "$H/root/etc/crypttab"; printf 'LUKS header information\nVersion: 2\nTokens:\nDigests:\n  0: pbkdf2\n' > "$H/luks"
+LD quiet boot on --yes >/dev/null 2>&1 || :
 sd_is pt_BR lock && grep -qx 'echo "carregando o sistema operacional ."' "$H/root/etc/grub.d/99_spark_shell_quiet" && grep -q 'luksDump .*/dev/disk/by-uuid/0a1b$' "$H/log" \
     && ok "the_language_picks_the_right_picture_set and crypttab_picks_the_right_words: pt_BR, one disk with a typed password, its header read once: disk password" || bad "language pt_BR" "$(ls "$sd" 2>&1; cat "$H/log")"
 printf 'croot UUID=0a1b none luks\nchome UUID=2c3d none luks\n' > "$H/root/etc/crypttab"
-[ "$(qrow)" = "FAIL   quiet        login loud, boot quiet, the boot screen's disk words no longer fit /etc/crypttab -- spark-shell quiet boot on again, or off" ] \
-    && ok "check_row_words_no_longer_fit: a second disk after on" || bad "check_row_words_no_longer_fit" "$(qrow)"
-screen_fixture es_MX.UTF-8; printf 'croot UUID=0a1b none luks\nchome UUID=2c3d none luks\n' > "$H/root/etc/crypttab"; printf 'Version: 2\nTokens:\nDigests:\n' > "$H/luks"
-L quiet boot on --yes >/dev/null 2>&1 || :
+[ "$(qrowd)" = "FAIL   quiet        login loud, boot quiet, the boot screen's disk words no longer fit /etc/crypttab -- spark-shell quiet boot on again, or off" ] \
+    && ok "check_row_words_no_longer_fit: a second disk after on" || bad "check_row_words_no_longer_fit" "$(qrowd)"
+screen_fixture es_MX.UTF-8; listed_repo; printf 'croot UUID=0a1b none luks\nchome UUID=2c3d none luks\n' > "$H/root/etc/crypttab"; printf 'Version: 2\nTokens:\nDigests:\n' > "$H/luks"
+LD quiet boot on --yes >/dev/null 2>&1 || :
 sd_is es lock-unlock && grep -qx 'echo "presione ESC para el men'"$(printf '\303\272')"' de arranque"' "$H/root/etc/grub.d/99_spark_shell_quiet" \
     && ok "the_language_picks_the_right_picture_set (es) and crypttab_picks_the_right_words: two disks, unlock disk" || bad "language es" "$(ls "$sd" 2>&1)"
 screen_fixture de_DE.UTF-8; L quiet boot on --yes >/dev/null 2>&1 || :
@@ -3747,11 +3760,26 @@ alone() { [ ! -e "$sd" ] && [ ! -e "$H/root/etc/grub.d/99_spark_shell_quiet" ] &
 screen_fixture; printf 'croot UUID=0a1b /etc/keys/root.key luks\n' > "$H/root/etc/crypttab"
 out=$(L quiet boot on --yes 2>&1 || :); alone "$out" 'a disk unlocks by itself' && [ -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] && ! grep -q luksDump "$H/log" \
     && ok "a_self_unlocking_disk_is_left_alone (a key file): one row, nothing of the screen, the plain quiet boot" || bad "self unlocking key file" "$out"
-screen_fixture; printf 'croot UUID=0a1b none luks\n' > "$H/root/etc/crypttab"; printf 'Version: 2\nTokens:\n  0: systemd-tpm2\n\ttpm2-hash-pcrs: 7\nDigests:\n' > "$H/luks"
-out=$(L quiet boot on --yes 2>&1 || :); alone "$out" 'a disk unlocks by itself or its header could not be read' \
-    && ok "a_self_unlocking_disk_is_left_alone (a TPM token in its header): one row, nothing of the screen" || bad "self unlocking token" "$out"
-rm -f "$H/luks"; out=$(L quiet boot on --yes 2>&1 || :); alone "$out" 'a disk unlocks by itself or its header could not be read' \
+# the header is read before anything is installed: a disk left alone gets no plymouth
+screen_fixture; listed_repo; printf 'croot UUID=0a1b none luks\n' > "$H/root/etc/crypttab"; printf 'Version: 2\nTokens:\n  0: systemd-tpm2\n\ttpm2-hash-pcrs: 7\nDigests:\n' > "$H/luks"
+printf '#!/bin/sh\nexit 1\n' > "$H/lx/dpkg-query"; printf '#!/bin/sh\necho "apt-get $*" >> "%s/log"\n' "$H" > "$H/lx/apt-get"; chmod +x "$H/lx/dpkg-query" "$H/lx/apt-get"
+out=$(LD quiet boot on --yes 2>&1 || :); alone "$out" 'a disk unlocks by itself or its header could not be read' && grep -q luksDump "$H/log" && ! grep -q '^apt-get' "$H/log" \
+    && ok "a_self_unlocking_disk_is_left_alone (a TPM token in its header): one row, the header read before any package, nothing installed" || bad "self unlocking token" "$out $(cat "$H/log")"
+printf '#!/bin/sh\necho "install ok installed"\n' > "$H/lx/dpkg-query"; rm -f "$H/lx/apt-get"
+rm -f "$H/luks"; out=$(LD quiet boot on --yes 2>&1 || :); alone "$out" 'a disk unlocks by itself or its header could not be read' \
     && ok "a_self_unlocking_disk_is_left_alone (a header that could not be read): one row, nothing of the screen" || bad "header unread" "$out"
+# cryptsetup gets no input of the loop's: a tool that reads it would hide the second disk
+screen_fixture; listed_repo; printf 'croot UUID=0a1b none luks\nchome UUID=2c3d none luks\n' > "$H/root/etc/crypttab"
+printf 'Version: 2\nTokens:\nDigests:\n' > "$H/luks.0a1b"; printf 'Version: 2\nTokens:\n  0: clevis\nDigests:\n' > "$H/luks.2c3d"
+cat > "$H/lx/cryptsetup" <<EOF
+#!/bin/sh
+echo "cryptsetup \$*" >> "$H/log"
+cat > /dev/null
+cat "$H/luks.\${2##*/}"
+EOF
+chmod +x "$H/lx/cryptsetup"
+out=$(LD quiet boot on --yes 2>&1 || :); alone "$out" 'a disk unlocks by itself or its header could not be read' && [ "$(grep -c luksDump "$H/log")" = 2 ] \
+    && ok "screen_header: each disk's header read with its input closed, so the second disk's token is seen" || bad "header input" "$out $(cat "$H/log")"
 screen_fixture; printf 'croot UUID=0a1b none tpm2-device=auto\n' > "$H/root/etc/crypttab"
 out=$(L quiet boot on --yes 2>&1 || :); alone "$out" 'a disk unlocks by itself' && ok "a_self_unlocking_disk_is_left_alone (tpm2-device in crypttab)" || bad "self unlocking tpm2 option" "$out"
 screen_fixture; mkdir -p "$H/root/proc"; echo 'BOOT_IMAGE=/vmlinuz ro quiet console=ttyS0,115200' > "$H/root/proc/cmdline"
@@ -3866,8 +3894,11 @@ void_screen "$(printf '#!/bin/sh\necho mine\nexit 0')"; L quiet boot on --yes >/
     && L quiet boot off >/dev/null 2>&1 && [ "$(cat "$H/root/etc/rc.local")" = "$(printf '#!/bin/sh\necho mine\nexit 0')" ] \
     && ok "boot screen (Void): a last exit 0 in rc.local, our line before it and gone after off" || bad "void exit 0" "$(cat "$H/root/etc/rc.local")"
 void_screen "$(printf '#!/bin/sh\n[ -e /run/x ] || exit 0\necho mine')"
-out=$(L quiet boot on --yes 2>&1 || :); [ ! -e "$sd" ] && ! grep -q spark-shell-quiet "$H/root/etc/rc.local" && printf '%s\n' "$out" | grep -qx 'skip   quiet        boot screen: left alone, /etc/rc.local ends early with an exit' \
+out=$(L quiet boot on --yes 2>&1 || :); [ ! -e "$sd" ] && ! grep -q spark-shell-quiet "$H/root/etc/rc.local" && printf '%s\n' "$out" | grep -qx 'skip   quiet        boot screen: left alone, /etc/rc.local can end early (an exit or an exec)' \
     && ok "boot screen (Void): an rc.local that can end early is left alone, one row" || bad "void early exit" "$out"
+void_screen "$(printf '#!/bin/sh\nexec /usr/local/bin/mine')"
+out=$(L quiet boot on --yes 2>&1 || :); [ ! -e "$sd" ] && printf '%s\n' "$out" | grep -qx 'skip   quiet        boot screen: left alone, /etc/rc.local can end early (an exit or an exec)' \
+    && ok "boot screen (Void): an rc.local that ends with an exec is left alone, one row" || bad "void exec" "$out"
 void_screen; chmod 0644 "$H/root/etc/rc.local"
 out=$(L quiet boot on --yes 2>&1 || :); [ ! -e "$sd" ] && ! grep -q spark-shell-quiet "$H/root/etc/rc.local" && printf '%s\n' "$out" | grep -qx 'skip   quiet        boot screen: left alone, /etc/rc.local is not executable' \
     && ok "boot screen (Void): an rc.local runit does not run is left alone, one row" || bad "void rc.local not executable" "$out"
@@ -3878,9 +3909,19 @@ void_screen; : > "$H/fail-image"; _b0=$(vfiles)
 out=$(L quiet boot on --yes 2>&1 || :)
 [ "$(vfiles)" = "$_b0" ] && grep -qx 'BOOT_SCREEN=no' "$HOME/.config/spark-shell/config" && printf '%s\n' "$out" | grep -qx 'todo   quiet        boot screen: the rebuild failed, all put back' \
     && ok "a_failed_rebuild_restores_everything_and_the_state_says_off (Void): grub, rc.conf, the getty's conf and rc.local byte for byte" || bad "void failed rebuild" "$out $(printf '%s\n' "$_b0" | diff - "$(vfiles)")"
+# Debian whose image is built with dracut: left alone until a VM proves it
+screen_fixture; mkdir -p "$H/root/usr/bin"; printf '#!/bin/sh\n' > "$H/root/usr/bin/dracut"; chmod +x "$H/root/usr/bin/dracut"
+out=$(L quiet boot on --yes 2>&1 || :); alone "$out" 'a boot image built with dracut is not proven with it yet' && [ -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] \
+    && ok "boot screen: Debian with dracut is left alone with one row, the plain quiet boot" || bad "debian dracut" "$out"
+# off keeps a theme the person picked after on
+screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :
+sed -i.bak 's/^Theme=spark-shell-quiet$/Theme=spinner/' "$H/root/etc/plymouth/plymouthd.conf"; cp "$H/root/etc/plymouth/plymouthd.conf" "$H/ply.picked"
+L quiet boot off >/dev/null 2>&1 || :
+cmp -s "$H/ply.picked" "$H/root/etc/plymouth/plymouthd.conf" && [ ! -e "$H/root/etc/plymouth/plymouthd.conf.spark-shell-orig" ] && [ ! -e "$sd" ] \
+    && ok "quiet boot off: a theme picked after on stays, the file as the person left it" || bad "off theme picked" "$(cat "$H/root/etc/plymouth/plymouthd.conf")"
 # --- the boot screen on Ubuntu: its dracut packs our theme, the plugins and plymouth's units by name; GRUB's text as it is
 screen_fixture; printf 'ID=ubuntu\nID_LIKE=debian\n' > "$H/os-release"
-mkdir -p "$H/root/usr/lib/dracut" "$H/root/usr/lib/x86_64-linux-gnu/plymouth/renderers" "$H/root/usr/lib/systemd/system/initrd-switch-root.target.wants"
+mkdir -p "$H/root/usr/bin" "$H/root/usr/lib/x86_64-linux-gnu/plymouth/renderers"; printf '#!/bin/sh\n' > "$H/root/usr/bin/dracut"; chmod +x "$H/root/usr/bin/dracut" "$H/root/usr/lib/systemd/system/initrd-switch-root.target.wants"
 : > "$H/root/usr/lib/x86_64-linux-gnu/plymouth/two-step.so"; : > "$H/root/usr/lib/x86_64-linux-gnu/plymouth/label-freetype.so"; : > "$H/root/usr/lib/x86_64-linux-gnu/plymouth/renderers/drm.so"
 : > "$H/root/usr/lib/systemd/system/plymouth-start.service"; : > "$H/root/usr/lib/systemd/system/initrd-switch-root.target.wants/plymouth-switch-root.service"
 _b0=$(root_sums); out=$(L quiet boot on --yes 2>&1 || :)
@@ -3892,9 +3933,10 @@ _ud=$H/root/etc/dracut.conf.d/zz-spark-shell-quiet.conf
     && ok "boot_screen_on_writes_exactly_the_listed_files (Ubuntu, dracut): our theme, the plugins and plymouth's units packed by name, GRUB's text as it is, update-initramfs then update-grub" || bad "boot screen on (Ubuntu)" "$out $(cat "$_ud" "$H/log")"
 L quiet boot off >/dev/null 2>&1 || :
 [ "$(root_sums)" = "$_b0" ] && [ ! -e "$_ud" ] && [ ! -e "$sd" ] && ok "boot_screen_off_restores_every_file_byte_for_byte (Ubuntu)" || bad "boot screen off (Ubuntu)" "$(printf '%s\n' "$_b0" | diff - "$(root_sums)")"
-screen_fixture; printf 'ID=ubuntu\n' > "$H/os-release"; L quiet boot on --yes >/dev/null 2>&1 || :
+screen_fixture; printf 'ID=ubuntu\n' > "$H/os-release"; mkdir -p "$H/root/usr/lib/dracut"; : > "$H/root/usr/lib/dracut/dracut-install"   # 24.04: dracut-install, by way of initramfs-tools-core
+L quiet boot on --yes >/dev/null 2>&1 || :
 [ "$(cat "$H/root/etc/initramfs-tools/conf.d/zz-spark-shell-quiet" 2>/dev/null)" = FRAMEBUFFER=y ] && [ ! -e "$H/root/etc/dracut.conf.d/zz-spark-shell-quiet.conf" ] \
-    && ok "boot screen (Ubuntu, initramfs-tools): the framebuffer line as on Debian, no dracut file" || bad "boot screen Ubuntu initramfs-tools" "$(ls -R "$H/root/etc")"
+    && ok "boot screen (Ubuntu 24.04, initramfs-tools with dracut-install's folder): the framebuffer line as on Debian, no dracut file" || bad "boot screen Ubuntu initramfs-tools" "$(ls -R "$H/root/etc")"
 # Fedora and openSUSE boot through GRUB 2 with grub2-mkconfig, which spark-shell does not run: one sentence, nothing run, status says na
 # (the system's tools alone on PATH: an Ubuntu runner has update-grub under /usr/sbin)
 fresh

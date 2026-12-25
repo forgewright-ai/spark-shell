@@ -133,9 +133,16 @@ start a rescue system. Then by hand, as root inside the installed one:
 
     rm /etc/default/grub.d/zz-spark-shell-quiet.cfg
     rm /etc/grub.d/99_spark_shell_quiet
+    sed -i '/^Theme=spark-shell-quiet$/d' /etc/plymouth/plymouthd.conf
+    update-initramfs -u
     update-grub
     systemctl disable greetd
     systemctl enable getty@tty1
+
+To start once without the boot screen, press Esc for GRUB's menu, press
+e on the entry, and add `plymouth.enable=0` to the line that starts with
+`linux`. `spark-shell quiet boot off` leaves the plymouth packages
+installed.
 
 ## Commands
 

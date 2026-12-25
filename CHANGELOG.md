@@ -14,7 +14,8 @@
   system's language, and names no system or machine. It uses the
   distribution's own plymouth and rebuilds the boot image;
   `spark-shell quiet boot off` puts every file back. A serial console,
-  a disk that unlocks by itself and an encrypted disk not tested with it
+  a disk that unlocks by itself, an encrypted disk not tested with it
+  and a Debian whose boot image dracut builds
   keep the plain quiet boot, and one row says why. On Void, one line of
   spark-shell's in `/etc/rc.local` ends plymouth before the services; an
   rc.local that is not executable or can end early keeps the plain

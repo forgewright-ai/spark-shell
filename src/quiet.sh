@@ -306,10 +306,11 @@ SCREEN_DIR=usr/share/plymouth/themes/$SCREEN_NAME
 SCREEN_GRUB=etc/grub.d/99_spark_shell_quiet   # last: it sees a password or colors any file before it sets, and adds no entry
 PLY_CONF=etc/plymouth/plymouthd.conf
 SCREEN_LEFT=$STATE_DIR/plymouthd.left   # the cksum of plymouthd.conf as on left it: off puts the first copy back only over that
-# the encrypted starts whose break cases passed on the VMs with this branch's code (disk_shape's words); any other
-# is left alone. Tested with the prototype, waiting for this code: ubuntu-dracut-systemd, opensuse-dracut-systemd,
-# arch-sd-encrypt (Arch's systemd and sd-encrypt hooks), void-dracut. All: LUKS2, one disk, /boot outside it
-SCREEN_DISKS='debian-initramfs fedora-dracut-systemd'
+# the encrypted starts whose break cases passed on the VMs with this branch's final code (disk_shape's words); any
+# other is left alone. Tested with the prototype, waiting for this code: debian-initramfs, ubuntu-dracut-systemd,
+# fedora-dracut-systemd, opensuse-dracut-systemd, arch-sd-encrypt (Arch's systemd and sd-encrypt hooks),
+# void-dracut. All: LUKS2, one disk, /boot outside it
+SCREEN_DISKS=''
 # GRUB's own text black after our last line, so "Loading Linux ..." never shows: the owner's word (2026-12-25), on the
 # reviewer's terms: only over GRUB's default light gray and with no password, checked at start time; the menu keeps its color
 GRUB_TEXT_BLACK=yes
@@ -386,12 +387,13 @@ rc_local_want() {   # Void: runit has no unit that ends plymouth, so rc.local do
 }
 rc_local_why() {   # -> why /etc/rc.local cannot end plymouth: not run at boot, or an exit before its end; nothing when it can
     [ -x "$ROOT/$RC_LOCAL" ] || { echo "$(tl 'boot screen: left alone, /etc/rc.local is not executable')"; return 0; }
-    # an exit other than a last `exit 0` ends the file before a line added at its end (or before that exit 0)
+    # an exit other than a last `exit 0`, or an exec, ends the file before a line added at its end (or before that exit 0)
     LC_ALL=C awk -v m="$QUIET_MARK" 'index($0, m) { next } /^[ \t]*$/ { next } { n++; l[n] = $0 }
-        END { for (i = 1; i <= n; i++) if (l[i] ~ /(^|[;&| \t])exit([ \t;]|$)/ && !(i == n && l[i] ~ /^[ \t]*exit 0[ \t]*$/)) { print "early"; exit } }' "$ROOT/$RC_LOCAL" | grep -q . || return 0
-    echo "$(tl 'boot screen: left alone, /etc/rc.local ends early with an exit')"
+        END { for (i = 1; i <= n; i++) if (l[i] ~ /(^|[;&| \t])(exit|exec)([ \t;]|$)/ && !(i == n && l[i] ~ /^[ \t]*exit 0[ \t]*$/)) { print "early"; exit } }' "$ROOT/$RC_LOCAL" | grep -q . || return 0
+    echo "$(tl 'boot screen: left alone, /etc/rc.local can end early (an exit or an exec)')"
 }
-ubuntu_dracut() { [ -d "$ROOT/usr/lib/dracut" ]; }   # Ubuntu 25.10 and later build the image with dracut
+dracut_here() { [ -x "$ROOT/usr/bin/dracut" ] || [ -x "$ROOT/usr/sbin/dracut" ]; }   # dracut itself: /usr/lib/dracut also comes with initramfs-tools, by way of dracut-install
+ubuntu_dracut() { dracut_here; }   # Ubuntu 25.10 and later build the image with dracut
 ubuntu_dracut_text() {   # Ubuntu's dracut packs only the default theme and none of plymouth's units: ours by name, the plugins and the units as installed
     printf '%s\n' 'add_dracutmodules+=" plymouth drm "'
     _ui=''
@@ -449,11 +451,13 @@ screen_alone() {   # screen_alone SHAPE -> why the boot screen is left alone, re
     [ "$1" != uki ] || { echo "$(tl 'boot screen: not set up with a unified kernel image, the boot stays quiet as before')"; return 0; }
     [ -n "$(screen_family "$1")" ] || { echo "$(tl 'boot screen: not set up on this system yet, the boot stays quiet as before')"; return 0; }
     _si=$(screen_image "$(screen_family "$1")"); command -v "${_si%% *}" >/dev/null 2>&1 || { echo "$(tl 'boot screen: left alone, %s is not here' "${_si%% *}")"; return 0; }
+    if [ "$(screen_family "$1")" = debian ] && dracut_here; then echo "$(tl 'boot screen: left alone, a boot image built with dracut is not proven with it yet')"; return 0; fi
     if serial_named; then echo "$(tl 'boot screen: left alone, a serial console is named')"; return 0; fi
     if [ "$1" = void ]; then _rw=$(rc_local_why); [ -z "$_rw" ] || { echo "$_rw"; return 0; }; fi
+    _su=$(crypt_lines | while read -r _cn _cd _ck _co; do crypt_typed "$_ck" "${_co:-}" || { echo "$(tl 'boot screen: left alone, a disk unlocks by itself')"; break; }; done)
+    [ -z "$_su" ] || { echo "$_su"; return 0; }
     _ds=$(disk_shape)
-    case " none $SCREEN_DISKS " in *" $_ds "*) ;; *) echo "$(tl 'boot screen: left alone, an encrypted disk of this system is not proven with it yet')"; return 0 ;; esac
-    crypt_lines | while read -r _cn _cd _ck _co; do crypt_typed "$_ck" "${_co:-}" || { echo "$(tl 'boot screen: left alone, a disk unlocks by itself')"; break; }; done
+    case " none $SCREEN_DISKS " in *" $_ds "*) ;; *) echo "$(tl 'boot screen: left alone, an encrypted disk of this system is not proven with it yet')" ;; esac
 }
 crypt_device() {   # crypt_device DEVICE -> the device crypttab names, as a path
     case $1 in UUID=*) echo "$ROOT/dev/disk/by-uuid/${1#UUID=}" ;; PARTUUID=*) echo "$ROOT/dev/disk/by-partuuid/${1#PARTUUID=}" ;; LABEL=*) echo "$ROOT/dev/disk/by-label/${1#LABEL=}" ;; *) echo "$ROOT$1" ;; esac
@@ -461,7 +465,7 @@ crypt_device() {   # crypt_device DEVICE -> the device crypttab names, as a path
 screen_header() {   # -> why the boot screen is left alone after one read of each disk's header as root (a token: clevis, TPM, a security key; or no answer); nothing when none
     crypt_lines > "$TMP/crypt" 2>/dev/null || :
     while read -r _cn _cd _ck _co; do
-        _hd=$(root_do cryptsetup luksDump "$(crypt_device "$_cd")" 2>/dev/null) && printf '%s\n' "$_hd" | grep -q '^Tokens:' \
+        _hd=$(root_do cryptsetup luksDump "$(crypt_device "$_cd")" </dev/null 2>/dev/null) && printf '%s\n' "$_hd" | grep -q '^Tokens:' \
             && ! printf '%s\n' "$_hd" | sed -n '/^Tokens:/,/^[A-Z]/p' | grep -qE '^[[:space:]]+[0-9]+:' && continue
         echo "$(tl 'boot screen: left alone, a disk unlocks by itself or its header could not be read')"; return 0
     done < "$TMP/crypt"
@@ -588,10 +592,10 @@ screen_back() {   # every file of the boot screen out, plymouthd.conf back: the 
         { root_read "$_pc" || :; } > "$TMP/ply"
         if [ -f "$SCREEN_LEFT" ] && [ "$(cksum < "$TMP/ply")" = "$(cat "$SCREEN_LEFT")" ]; then
             if root_exists "$_pc.spark-shell-none"; then root_do rm -f "$_pc"; else root_do cp -p "$_pc.spark-shell-orig" "$_pc"; fi
-        else   # changed since: the theme line alone goes back
+        elif [ "$(ply_theme_of "$TMP/ply")" = "$SCREEN_NAME" ]; then   # changed since, still ours: the theme line alone goes back
             { root_read "$_pc.spark-shell-orig" || :; } > "$TMP/ply.orig"
             ply_theme "$TMP/ply" "$(ply_theme_of "$TMP/ply.orig")" > "$TMP/ply.new"; root_put "$TMP/ply.new" "$_pc"
-        fi
+        fi   # a theme picked since is the person's: the file stays as it is
         root_do rm -f "$_pc.spark-shell-orig" "$_pc.spark-shell-none"
     fi
     rm -f "$SCREEN_LEFT"
@@ -612,10 +616,10 @@ screen_apply() {   # screen_apply SHAPE -- quiet boot's new form, whole; false w
     _sfs=$( { plain_files "$1" | sed "s|^$ROOT||"; screen_extras "$_sfam" | sed 's|^|/|'; [ "$_sfam" != void ] || echo "$(tl 'a line of %s' "/$RC_LOCAL")"; } | sed 's/$/, /' | tr -d '\n')
     need quiet "boot: the boot screen: $(printf '%s, ' $PKG_BOOT)/$SCREEN_DIR, /$SCREEN_GRUB, $_sfs the Theme line of /$PLY_CONF; $(screen_image "$_sfam") and update-grub (sudo)" || return 0
     root_ready quiet || return 0
+    _sw=$(screen_header); [ -z "$_sw" ] || { row skip quiet "$_sw"; return 1; }   # before anything is installed: left alone means nothing of it
     _spk=''; for _sp in $PKG_BOOT; do pkg_installed "$_sp" || _spk="$_spk $_sp"; done
     # shellcheck disable=SC2086
     if [ -n "$_spk" ] && ! pkg_install_on $_spk; then row todo quiet "$(tl 'boot screen: the packages could not be installed (%s)' "${_spk# }")"; acting=0; return 0; fi
-    _sw=$(screen_header); [ -z "$_sw" ] || { row skip quiet "$_sw"; return 1; }
     for _sf in spark-shell-quiet.plymouth entry.png bullet.png "$_slang/grub.txt" "$_slang/lock.png" "$_slang/lock-unlock.png" "$_slang/throbber-0001.png" "$_slang/throbber-0002.png" "$_slang/throbber-0003.png" "$_slang/throbber-0004.png" "$_slang/throbber-0005.png" "$_slang/throbber-0006.png" "$_slang/throbber-0007.png"; do
         [ "$(sha256_of "$REPO/asset/boot/$_sf" 2>/dev/null)" = "$(screen_sum "$_sf")" ] && continue
         row todo quiet "$(tl 'boot screen: asset/boot/%s is not as released' "$_sf")"; acting=0; return 0

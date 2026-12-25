@@ -13258,8 +13258,11 @@ msgstr "tela de boot: o novo menu do GRUB falhou na verificação, tudo de volta
 msgid "boot screen: left alone, /etc/rc.local is not executable"
 msgstr "tela de boot: deixada como está, /etc/rc.local não é executável"
 
-msgid "boot screen: left alone, /etc/rc.local ends early with an exit"
-msgstr "tela de boot: deixada como está, /etc/rc.local termina antes com um exit"
+msgid "boot screen: left alone, /etc/rc.local can end early (an exit or an exec)"
+msgstr "tela de boot: deixada como está, /etc/rc.local pode terminar antes (um exit ou um exec)"
 
 msgid "a line of %s"
 msgstr "uma linha de %s"
+
+msgid "boot screen: left alone, a boot image built with dracut is not proven with it yet"
+msgstr "tela de boot: deixada como está, uma imagem de boot feita com dracut ainda não foi provada com ela"
