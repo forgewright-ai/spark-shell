@@ -12785,10 +12785,10 @@ msgid "%s is not a step"
 msgstr "%s não é uma etapa"
 
 msgid "sudo refused: nothing was changed"
-msgstr "o sudo recusou: nada foi alterado"
+msgstr "sudo recusado: nada foi alterado"
 
-msgid "the step stopped there: what it did before stays"
-msgstr "a etapa parou aí: o que ela já fez continua"
+msgid "the step stopped: earlier changes stay"
+msgstr "a etapa parou: as alterações anteriores continuam"
 
 msgid "the step was given something it does not take: nothing was changed"
 msgstr "a etapa recebeu algo que não aceita: nada foi alterado"
@@ -12817,8 +12817,8 @@ msgstr "Esquecer o dispositivo %s?"
 msgid "Get the address automatically?"
 msgstr "Obter o endereço automaticamente?"
 
-msgid "Install NetworkManager?"
-msgstr "Instalar o NetworkManager?"
+msgid "Set up wi-fi?"
+msgstr "Configurar o wi-fi?"
 
 msgid "the PIN is 1 to 16 characters"
 msgstr "o PIN tem de 1 a 16 caracteres"
@@ -12988,8 +12988,6 @@ msgstr "servidores dns ipv4"
 msgid "it goes back unless you keep it"
 msgstr "é revertido se você não o mantiver"
 
-msgid "it starts now and with the computer"
-msgstr "ele inicia agora e com o computador"
 
 msgid "its result is not confirmed, nothing replays"
 msgstr "o resultado não foi confirmado, nada é reaplicado"
@@ -13064,7 +13062,7 @@ msgid "no network manager here"
 msgstr "nenhum gerenciador de rede aqui"
 
 msgid "no wi-fi service is running"
-msgstr "nenhum serviço de wi-fi está em execução"
+msgstr "nenhum serviço de wi-fi ativo"
 
 msgid "no wired adapter"
 msgstr "nenhum adaptador de rede cabeada"
@@ -13662,17 +13660,17 @@ msgstr "configurar o wi-fi"
 msgid "installs %s"
 msgstr "instala %s"
 
-msgid "starts %s, now and at every start"
-msgstr "inicia o %s, agora e a cada início"
+msgid "starts %s now and with the computer"
+msgstr "inicia o %s agora e com o computador"
 
-msgid "keeps NetworkManager off the wired links: writes %s"
-msgstr "mantém o NetworkManager longe das conexões com fio: grava %s"
+msgid "keeps NetworkManager off the wired connections: writes %s"
+msgstr "mantém o NetworkManager fora das conexões cabeadas: grava %s"
 
-msgid "adds you to the group network"
+msgid "adds you to the network group"
 msgstr "adiciona você ao grupo network"
 
-msgid "if the wired link or name lookup is lost, it turns NetworkManager off again"
-msgstr "se a conexão com fio ou a resolução de nomes cair, desliga o NetworkManager de novo"
+msgid "if the wired connection or name lookup is lost, it turns NetworkManager off again"
+msgstr "se a conexão cabeada ou a resolução de nomes cair, desliga o NetworkManager de novo"
 
 msgid "would set up wi-fi in a terminal window"
 msgstr "configuraria o wi-fi em uma janela de terminal"
@@ -13680,29 +13678,29 @@ msgstr "configuraria o wi-fi em uma janela de terminal"
 msgid "wi-fi is not set up without a typed yes"
 msgstr "o wi-fi não é configurado sem digitar yes"
 
-msgid "run by another program"
-msgstr "usado por outro programa"
+msgid "managed by another program"
+msgstr "gerenciado por outro programa"
 
-msgid "run by %s"
-msgstr "usado por %s"
+msgid "managed by %s"
+msgstr "gerenciado por %s"
 
-msgid "kept off by a setting"
-msgstr "bloqueado por uma configuração"
+msgid "excluded by a setting"
+msgstr "excluído por uma configuração"
 
-msgid "%s already keeps devices from NetworkManager: nothing was changed"
-msgstr "%s já mantém dispositivos fora do NetworkManager: nada foi alterado"
+msgid "%s already sets unmanaged devices: nothing was changed"
+msgstr "%s já define dispositivos não gerenciados: nada foi alterado"
 
-msgid "writing %s: NetworkManager leaves the wired links alone"
-msgstr "gravando %s: o NetworkManager deixa as conexões com fio em paz"
+msgid "writing %s: NetworkManager does not manage the wired connections"
+msgstr "gravando %s: o NetworkManager não gerencia as conexões cabeadas"
 
-msgid "you are in the group %s from your next login"
-msgstr "você entra no grupo %s no próximo login"
+msgid "the %s group applies at your next login"
+msgstr "o grupo %s vale a partir do seu próximo login"
 
-msgid "checking the wired link and name lookup"
-msgstr "verificando a conexão com fio e a resolução de nomes"
+msgid "checking the wired connection and name lookup"
+msgstr "verificando a conexão cabeada e a resolução de nomes"
 
 msgid "lost: the wired address %s"
-msgstr "perdido: o endereço com fio %s"
+msgstr "perdido: o endereço da rede cabeada %s"
 
 msgid "lost: the default route through %s"
 msgstr "perdida: a rota padrão por %s"
@@ -13711,21 +13709,18 @@ msgid "lost: name lookup (%s)"
 msgstr "perdida: a resolução de nomes (%s)"
 
 msgid "turning NetworkManager off and removing its wired setting"
-msgstr "desligando o NetworkManager e removendo a configuração de rede com fio"
+msgstr "desligando o NetworkManager e removendo a configuração de rede cabeada"
 
 msgid "the network is back as it was: NetworkManager is installed and off"
 msgstr "a rede voltou ao que era: o NetworkManager está instalado e desligado"
 
-msgid "the network is not back as it was: check the wired link"
-msgstr "a rede não voltou ao que era: verifique a conexão com fio"
+msgid "the network is not back as it was: check the wired connection"
+msgstr "a rede não voltou ao que era: verifique a conexão cabeada"
 
 msgctxt "hint"
 msgid "set up"
 msgstr "configurar"
 
-msgctxt "step"
-msgid "scanners find"
-msgstr "procurando scanners"
 
 msgid "printing is not set up from here on this computer"
 msgstr "a impressão não é configurada daqui neste computador"
@@ -13733,8 +13728,8 @@ msgstr "a impressão não é configurada daqui neste computador"
 msgid "set up printing"
 msgstr "configurar a impressão"
 
-msgid "printing stays on this computer: nothing listens on the network"
-msgstr "a impressão fica neste computador: nada escuta na rede"
+msgid "printers are not shared on the network"
+msgstr "as impressoras não são compartilhadas na rede"
 
 msgid "no scanner tool"
 msgstr "nenhuma ferramenta de scanner"
@@ -13744,3 +13739,6 @@ msgstr "o CUPS está configurado para escutar na rede: ele não é iniciado"
 
 msgid "checking that CUPS answers"
 msgstr "verificando se o CUPS responde"
+
+msgid "a terminal says what it installs and starts"
+msgstr "um terminal mostra o que ele instala e inicia"

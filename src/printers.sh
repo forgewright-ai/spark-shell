@@ -188,8 +188,8 @@ printers_step() {   # the step "set up printing" in its terminal window, a perso
     [ "$(printers_step_state)" = step ] || { echo "$(tl 'printing is not set up from here on this computer')"; return 1; }
     _pss=cups; [ "$(init_shape)" = systemd ] || _pss=cupsd
     {
-        printf 'say\t%s\n' "$(tl 'set up printing')" "$(tl 'installs %s' "$PKG_PRINTING")" "$(tl 'starts %s, now and at every start' "$_pss")" \
-            "$(tl 'printing stays on this computer: nothing listens on the network')"
+        printf 'say\t%s\n' "$(tl 'set up printing')" "$(tl 'installs %s' "$PKG_PRINTING")" "$(tl 'starts %s now and with the computer' "$_pss")" \
+            "$(tl 'printers are not shared on the network')"
         printf 'arg\t%s\n' "$PM" "$(init_shape)" $PKG_PRINTING
     } > "$TMP/step.plan"
     system_step printing "$TMP/step.plan"

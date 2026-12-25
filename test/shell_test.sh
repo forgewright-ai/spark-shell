@@ -11498,7 +11498,7 @@ if [ "$(uname -s)" != Darwin ]; then
     mcp wifi "$(rq 3 resources/read '{"uri":"spark-shell://wifi/rows"}')"
     # which fact is test/steps_test.py's, state by state, against stand-ins of what holds the radio
     ans 3 | jq -r '.result.contents[0].text' | jq -e '.rows | length == 1 and .[0].text == "wi-fi" and .[0].row_kind == "fact" and .[0].tool == null
-            and (.[0].columns[0] | test("^(run by .+|no wi-fi service is running|kept off by a setting|needs an administrator)$"))' >/dev/null \
+            and (.[0].columns[0] | test("^(managed by .+|no wi-fi service is running|excluded by a setting|needs an administrator)$"))' >/dev/null \
         && ok "provide wifi rows: with no service answering and no step here, the page says why in one fact, no command named" || bad "wifi no service" "$(ans 3 | head -c 900)"
     mkdir -p "$H/noradio/class/net/eth0"; _nrs=$SPARK_SHELL_SYS; export SPARK_SHELL_SYS="$H/noradio"
     mcp wifi "$(rq 3 resources/read '{"uri":"spark-shell://wifi/rows"}')"; export SPARK_SHELL_SYS="$_nrs"; rm -rf "$H/noradio"

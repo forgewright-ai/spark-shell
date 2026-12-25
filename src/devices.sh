@@ -320,19 +320,19 @@ wifi_step_state() {   # -> step | admin | family | setting | held NAME
     step_admin || { echo admin; return 0; }
     echo step
 }
-wifi_wired_file() {   # -> yes where something but ifupdown or networkd holds a wired link: the step first keeps NetworkManager off them
-    python3 -I "$REPO/lib/netowner.py" wired 2>/dev/null | awk -F '\t' '$2 != "ifupdown" && $2 != "systemd-networkd" { y = 1 } END { print (y ? "yes" : "no") }'
+wifi_wired_file() {   # -> yes where anything holds a wired link: the step first keeps NetworkManager off them, never trusting the package's own managed=false
+    python3 -I "$REPO/lib/netowner.py" wired 2>/dev/null | awk -F '\t' '$2 != "" { y = 1 } END { print (y ? "yes" : "no") }'
 }
 wifi_step() {   # the step "set up wi-fi" in its terminal window: a person's, from its row or at a terminal, never a model's or on --yes
     [ "$(wifi_step_state)" = step ] || { echo "$(tl 'wi-fi is not set up from here on this computer')"; return 1; }
     _wsw=$(wifi_wired_file); _wsi=$(init_shape)
     case $_wsi in systemd|runit) ;; *) echo "$(tl 'wi-fi is not set up from here on this computer')"; return 1 ;; esac
     {
-        printf 'say\t%s\n' "$(tl 'set up wi-fi')" "$(tl 'installs %s' "$PKG_WIFI")" "$(tl 'starts %s, now and at every start' NetworkManager)"
-        [ "$_wsw" != yes ] || printf 'say\t%s\n' "$(tl 'keeps NetworkManager off the wired links: writes %s' /etc/NetworkManager/conf.d/spark-shell-wired.conf)"
+        printf 'say\t%s\n' "$(tl 'set up wi-fi')" "$(tl 'installs %s' "$PKG_WIFI")" "$(tl 'starts %s now and with the computer' NetworkManager)"
+        [ "$_wsw" != yes ] || printf 'say\t%s\n' "$(tl 'keeps NetworkManager off the wired connections: writes %s' /etc/NetworkManager/conf.d/spark-shell-wired.conf)"
         # Void's NetworkManager is run by the group network: the step adds you to it (Void is not on the list yet)
-        ! grep -q '^network:' "$ROOT/etc/group" 2>/dev/null || in_group network "$(id -un)" || printf 'say\t%s\n' "$(tl 'adds you to the group network')"
-        printf 'say\t%s\n' "$(tl 'if the wired link or name lookup is lost, it turns NetworkManager off again')"
+        ! grep -q '^network:' "$ROOT/etc/group" 2>/dev/null || in_group network "$(id -un)" || printf 'say\t%s\n' "$(tl 'adds you to the network group')"
+        printf 'say\t%s\n' "$(tl 'if the wired connection or name lookup is lost, it turns NetworkManager off again')"
         printf 'arg\t%s\n' "$PM" "$_wsi" $PKG_WIFI "$_wsw" "${NAME_CHECK:-localhost}"
     } > "$TMP/step.plan"
     system_step wifi "$TMP/step.plan"

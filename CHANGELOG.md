@@ -13,9 +13,9 @@
   and no row to choose.
 - Wi-fi with nothing holding its radio has the step set up wi-fi, on
   Debian for now: a terminal says what it installs and starts, then
-  asks the password. It keeps NetworkManager off a wired link another
-  program holds, and undoes itself where the wired link, the route or
-  name lookup is lost. Held by another program, the page names it. The
+  asks the password. It keeps NetworkManager off the wired connections,
+  and undoes itself where the wired connection, the route or name
+  lookup is lost. Held by another program, the page names it. The
   row install NetworkManager is gone, and network setup takes a typed
   yes, never --yes.
 - Printing with no CUPS, and scanners with no scanner tool, have the

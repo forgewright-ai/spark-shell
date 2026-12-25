@@ -44,9 +44,9 @@ stops() {   # stops INIT SERVICE -- off now and at every start; nothing when it 
 net_now() {   # net_now NAME -> what the step must not lose, a line each: a wired link's address, the default route, NAME resolving
     for _d in "${SPARK_SHELL_SYS:-/sys}"/class/net/*; do
         [ -e "$_d/device" ] && [ ! -d "$_d/wireless" ] && [ "$(cat "$_d/type" 2>/dev/null)" = 1 ] || continue
-        ip -o addr show dev "${_d##*/}" scope global 2>/dev/null | awk '{ print "address", $2, $4 }'
+        LC_ALL=C ip -o addr show dev "${_d##*/}" scope global 2>/dev/null | awk '{ print "address", $2, $4 }'
     done
-    ip route show default 2>/dev/null | awk '$1 == "default" { print "route", $3, $5; exit }'
+    LC_ALL=C ip route show default 2>/dev/null | awk '$1 == "default" { print "route", $3, $5; exit }'
     ! getent hosts "$1" >/dev/null 2>&1 || echo "names $1"
 }
 net_lost() { printf '%s\n' "$1" | while IFS= read -r _l; do [ -z "$_l" ] || printf '%s\n' "$2" | grep -qxF -- "$_l" || printf '%s\n' "$_l"; done; }   # net_lost BEFORE AFTER -> the lines of BEFORE that AFTER lacks
@@ -59,9 +59,32 @@ wifi_setting() {   # -> the file that already sets unmanaged-devices, ours aside
     done
     return 1
 }
-wifi_back() {   # NetworkManager off and our file gone: as before the step, the package aside
+RESOLV=$R/etc/resolv.conf
+resolv_keep() {   # resolv_keep -- /etc/resolv.conf as it is before the install, a link or a file, kept in $_kept
+    _kept=$(mktemp -d "${TMPDIR:-/tmp}/spark-shell-step.XXXXXX") || return 1
+    if [ -L "$RESOLV" ]; then readlink "$RESOLV" > "$_kept/link"
+    elif [ -f "$RESOLV" ]; then cp -p "$RESOLV" "$_kept/file"
+    else : > "$_kept/none"; fi
+}
+resolv_back() {   # resolv_back -- /etc/resolv.conf as resolv_keep found it, where NetworkManager changed it
+    [ -n "${_kept:-}" ] && [ -d "$_kept" ] || return 0
+    if [ -f "$_kept/link" ]; then
+        [ -L "$RESOLV" ] && [ "$(readlink "$RESOLV")" = "$(cat "$_kept/link")" ] || { rm -f "$RESOLV"; ln -s "$(cat "$_kept/link")" "$RESOLV"; }
+    elif [ -f "$_kept/file" ]; then
+        { [ ! -L "$RESOLV" ] && cmp -s "$_kept/file" "$RESOLV"; } || { rm -f "$RESOLV"; cp -p "$_kept/file" "$RESOLV"; }
+    fi
+}
+wifi_back() {   # NetworkManager off, our file gone and resolv.conf as it was: as before the step, the package aside
     stops "$1" NetworkManager
     rm -f "$WIRED"
+    resolv_back
+}
+wifi_undo() {   # wifi_undo INIT BEFORE NAME -- back as before the step, then the check again; says whether all came back
+    key undoing
+    wifi_back "$1"
+    _t=0; _left=$(net_lost "$2" "$(net_now "$3")")
+    while [ -n "$_left" ] && [ "$_t" -lt "${STEP_SETTLE:-30}" ]; do sleep 2; _t=$((_t + 2)); _left=$(net_lost "$2" "$(net_now "$3")"); done
+    if [ -z "$_left" ]; then key back; else net_said "$_left"; key not-back; fi
 }
 step_wifi() {   # step_wifi PM INIT PACKAGE WIRED NAME -- NetworkManager installed and started; WIRED yes: our file first. Undone where a wired link, the route or NAME is lost
     [ "$#" -eq 5 ] || { key bad-argument; exit 2; }
@@ -73,42 +96,50 @@ step_wifi() {   # step_wifi PM INIT PACKAGE WIRED NAME -- NetworkManager install
         mkdir -p "${WIRED%/*}" && printf '[keyfile]\nunmanaged-devices=type:ethernet\n' > "$WIRED.new" && chmod 0644 "$WIRED.new" \
             && { [ "$(id -u)" != 0 ] || chown root:root "$WIRED.new"; } && mv -f "$WIRED.new" "$WIRED" || { rm -f "$WIRED.new"; exit 1; }
     fi
-    installs "$1" "$3" || { rm -f "$WIRED"; exit 1; }
-    if [ "$2" = runit ]; then starts runit dbus || { wifi_back runit; exit 1; }; fi
-    starts "$2" NetworkManager || { wifi_back "$2"; exit 1; }
+    resolv_keep || { rm -f "$WIRED"; exit 1; }
+    trap 'rm -rf "$_kept"' EXIT
+    # a failed install may have started NetworkManager already (Debian's package does): undone and checked as a loss is
+    installs "$1" "$3" || { wifi_undo "$2" "$_before" "$5"; exit 1; }
+    if [ "$2" = runit ]; then starts runit dbus || { wifi_undo runit "$_before" "$5"; exit 1; }; fi
+    starts "$2" NetworkManager || { wifi_undo "$2" "$_before" "$5"; exit 1; }
     # Void's NetworkManager answers the group network: the person who asked joins it (Void is not on the list yet)
     if [ -n "${SUDO_USER:-}" ] && grep -q '^network:' "$R/etc/group" 2>/dev/null && ! id -nG "$SUDO_USER" 2>/dev/null | tr ' ' '\n' | grep -qx network; then
         usermod -aG network "$SUDO_USER" && key group network
     fi
+    # whole for STEP_WHOLE seconds in a row before it counts (a route or names lost a few seconds on is caught); a loss
+    # gets STEP_SETTLE seconds to come back
     key checking
-    _t=0; _lost=$(net_lost "$_before" "$(net_now "$5")")
-    while [ -n "$_lost" ] && [ "$_t" -lt "${STEP_SETTLE:-30}" ]; do sleep 2; _t=$((_t + 2)); _lost=$(net_lost "$_before" "$(net_now "$5")"); done
-    [ -n "$_lost" ] || exit 0
+    _t=0; _whole=0
+    while :; do
+        _lost=$(net_lost "$_before" "$(net_now "$5")")
+        if [ -z "$_lost" ]; then [ "$_whole" -lt "${STEP_WHOLE:-10}" ] || exit 0; _whole=$((_whole + 2))
+        else _whole=0; [ "$_t" -lt "${STEP_SETTLE:-30}" ] || break; fi
+        sleep 2; _t=$((_t + 2))
+    done
     net_said "$_lost"
-    key undoing
-    wifi_back "$2"
-    _t=0; _left=$(net_lost "$_before" "$(net_now "$5")")
-    while [ -n "$_left" ] && [ "$_t" -lt "${STEP_SETTLE:-30}" ]; do sleep 2; _t=$((_t + 2)); _left=$(net_lost "$_before" "$(net_now "$5")"); done
-    if [ -z "$_left" ]; then key back; else net_said "$_left"; key not-back; fi
+    wifi_undo "$2" "$_before" "$5"
     exit 1
 }
-cups_local() {   # cupsd.conf listens on this computer alone: Listen a loopback name or address, or a socket's path; no Port
+cups_local() {   # cupsd.conf listens on this computer alone: Listen and SSLListen a loopback name or address, or a socket's path; no Port or SSLPort
     [ -r "$R/etc/cups/cupsd.conf" ] || return 1
-    awk 'BEGIN { bad = 0 } { k = tolower($1) } k == "port" { bad = 1 }
-        k == "listen" { v = $2; if (v ~ /^\//) next; sub(/:[0-9]+$/, "", v); if (v != "localhost" && v != "127.0.0.1" && v != "[::1]") bad = 1 }
+    awk 'BEGIN { bad = 0 } { k = tolower($1) } k == "port" || k == "sslport" { bad = 1 }
+        k == "listen" || k == "ssllisten" { v = $2; if (v ~ /^\//) next; sub(/:[0-9]+$/, "", v); if (v != "localhost" && v != "127.0.0.1" && v != "[::1]") bad = 1 }
         END { exit bad }' "$R/etc/cups/cupsd.conf"
 }
 step_printing() {   # step_printing PM INIT PACKAGE... -- CUPS and the scanner tool installed, CUPS started listening on this computer alone; cups-browsed off; no group changed
     [ "$#" -ge 3 ] || { key bad-argument; exit 2; }
     case $2 in systemd) _svc=cups ;; runit) _svc=cupsd ;; *) key bad-argument; exit 2 ;; esac
     _pm=$1; _init=$2; shift 2
+    # a cupsd.conf here already that listens on the network is the person's own setup: nothing is installed or stopped
+    [ ! -e "$R/etc/cups/cupsd.conf" ] || cups_local || { key cups-network; exit 1; }
     installs "$_pm" "$@" || exit 1
     stops "$_init" cups-browsed   # it would listen on the network for printers to share: never started here
-    cups_local || { key cups-network; stops "$_init" "$_svc"; exit 1; }
+    # the package's own listens on the network: CUPS off, and what starts it on demand too (systemd's socket and path)
+    cups_local || { key cups-network; stops "$_init" "$_svc"; [ "$_init" != systemd ] || { stops systemd cups.socket; stops systemd cups.path; }; exit 1; }
     starts "$_init" "$_svc" || exit 1
     key checking-cups
     _t=0
-    until lpstat -r 2>/dev/null | grep -qx 'scheduler is running'; do
+    until LC_ALL=C lpstat -r 2>/dev/null | grep -qx 'scheduler is running'; do   # the C locale: CUPS translates the line
         [ "$_t" -lt "${STEP_SETTLE:-30}" ] || { key cups-silent; exit 1; }
         sleep 2; _t=$((_t + 2))
     done

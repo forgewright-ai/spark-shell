@@ -44,6 +44,12 @@ def processes():
         pids = [p for p in os.listdir(PROC) if p.isdigit()]
     except OSError as e:
         raise Unread(PROC) from e
+    # /proc mounted hidepid, or pid 1 another account's to read: other accounts' processes are not all listed, so a
+    # manager may run unseen. Cannot tell is held
+    try:
+        open(f"{PROC}/1/cmdline", "rb").read()
+    except OSError as e:
+        raise Unread(f"{PROC}/1") from e
     out = []
     for pid in pids:
         try:

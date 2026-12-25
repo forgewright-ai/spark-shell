@@ -215,11 +215,11 @@ panel_rows_wifi() {   # the radio first, a switch; then one row a network: the o
         else _wst=$(wifi_step_state); case $_wst in
             step) printf -- '-\t%s\tsetup\t||||setup\n' "$(tl 'set up wi-fi')" ;;
             admin) net_fact wi-fi 'needs an administrator' power ;;
-            'held unknown') net_fact wi-fi 'run by another program' service ;;
+            'held unknown') net_fact wi-fi 'managed by another program' service ;;
             held\ *) _wsh=${_wst#held }
-                if [ "${PANEL_FACTS:-}" = 1 ]; then printf -- '-\t%s\tshow\t|%s|||service\n' "$(tl wi-fi)" "$(tl 'run by %s' "$(printf '%s' "$_wsh" | cut -c1-20)")"
-                else printf -- '-\t%s\tshow\t||||service\n' "$(tl 'run by %s' "$(printf '%s' "$_wsh" | cut -c1-20)")"; fi ;;
-            setting) net_fact wi-fi 'kept off by a setting' service ;;
+                if [ "${PANEL_FACTS:-}" = 1 ]; then printf -- '-\t%s\tshow\t|%s|||service\n' "$(tl wi-fi)" "$(tl 'managed by %s' "$(printf '%s' "$_wsh" | cut -c1-15)")"
+                else printf -- '-\t%s\tshow\t||||service\n' "$(tl 'managed by %s' "$(printf '%s' "$_wsh" | cut -c1-15)")"; fi ;;
+            setting) net_fact wi-fi 'excluded by a setting' service ;;
             *) net_fact wi-fi 'no wi-fi service is running' service ;;
         esac; fi
         return 0

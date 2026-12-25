@@ -720,7 +720,7 @@ system_step() {   # system_step STEP PLAN -> one line; PLAN: say<tab>LINE, the w
         printf '#!/bin/sh\nrm -f "$0"\n'
         printf 'said=%s\n' "$(sh_word "$_tsw")"
         printf '%s=%s\n' press "$(sh_word "$(tl 'press Enter to close')")" refused "$(sh_word "$(tl 'sudo refused: nothing was changed')")" \
-            stopped "$(sh_word "$(tl 'the step stopped there: what it did before stays')")" root "$(sh_word "$REPO/lib/step_root.sh")" \
+            stopped "$(sh_word "$(tl 'the step stopped: earlier changes stay')")" root "$(sh_word "$REPO/lib/step_root.sh")" \
             step "$1" args "$(sh_word "${_tsa# }")" failed "$(sh_word "$STATE_DIR/system/step.$1.failed")" logs "$(sh_word "$STATE_DIR/system/step.$1.XXXXXX")"
         printf 'shown() { while IFS= read -r l; do case $l in\n'
         step_said "$1" | while IFS="$TAB" read -r _tsk _tsv; do
@@ -764,16 +764,16 @@ step_said() {   # step_said STEP -> KEY<tab>WORDS per key lib/step_root.sh says,
         installing "$(tl 'installing %s' @@)" \
         starting "$(tl 'starting %s' @@)" \
         no-service "$(tl 'the %s service is missing' @@)" \
-        setting "$(tl '%s already keeps devices from NetworkManager: nothing was changed' @@)" \
-        wired "$(tl 'writing %s: NetworkManager leaves the wired links alone' @@)" \
-        group "$(tl 'you are in the group %s from your next login' @@)" \
-        checking "$(tl 'checking the wired link and name lookup')" \
+        setting "$(tl '%s already sets unmanaged devices: nothing was changed' @@)" \
+        wired "$(tl 'writing %s: NetworkManager does not manage the wired connections' @@)" \
+        group "$(tl 'the %s group applies at your next login' @@)" \
+        checking "$(tl 'checking the wired connection and name lookup')" \
         lost-address "$(tl 'lost: the wired address %s' @@)" \
         lost-route "$(tl 'lost: the default route through %s' @@)" \
         lost-names "$(tl 'lost: name lookup (%s)' @@)" \
         undoing "$(tl 'turning NetworkManager off and removing its wired setting')" \
         back "$(tl 'the network is back as it was: NetworkManager is installed and off')" \
-        not-back "$(tl 'the network is not back as it was: check the wired link')" \
+        not-back "$(tl 'the network is not back as it was: check the wired connection')" \
         cups-network "$(tl 'CUPS is set to listen on the network: it is not started')" \
         checking-cups "$(tl 'checking that CUPS answers')" \
         cups-silent "$(tl 'CUPS does not answer')"

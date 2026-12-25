@@ -10721,12 +10721,6 @@ impl App {
     pub(crate) fn step_line(&self, p: usize, call: &Call, row_text: &str) -> String {
         let tool = self.providers[p].tools.iter().find(|t| t.name == call.name);
         let title = tool.map(|t| t.title.clone()).unwrap_or_default();
-        // a step with no value whose line the catalog says in words, under the context step: scanners find, drawn at
-        // the top of the page while it looks, in the person's language
-        let worded = spark_theme::lang::trc("step", &title);
-        if !title.is_empty() && call.arguments.is_empty() && worded != spark_theme::lang::tr(&title) {
-            return worded;
-        }
         if !title.is_empty() && model::title_ok(&title) {
             let schema = tool.map(|t| t.schema.clone()).unwrap_or(Value::Null);
             let mut args = call

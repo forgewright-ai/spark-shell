@@ -12781,10 +12781,10 @@ msgid "%s is not a step"
 msgstr "%s no es un paso"
 
 msgid "sudo refused: nothing was changed"
-msgstr "sudo lo rechazó: no se cambió nada"
+msgstr "sudo rechazado: no se cambió nada"
 
-msgid "the step stopped there: what it did before stays"
-msgstr "el paso se detuvo ahí: lo que hizo antes se queda"
+msgid "the step stopped: earlier changes stay"
+msgstr "el paso se detuvo: los cambios anteriores se mantienen"
 
 msgid "the step was given something it does not take: nothing was changed"
 msgstr "el paso recibió algo que no acepta: no se cambió nada"
@@ -12813,8 +12813,8 @@ msgstr "¿Olvidar el dispositivo %s?"
 msgid "Get the address automatically?"
 msgstr "¿Obtener la dirección automáticamente?"
 
-msgid "Install NetworkManager?"
-msgstr "¿Instalar NetworkManager?"
+msgid "Set up wi-fi?"
+msgstr "¿Configurar el wi-fi?"
 
 msgid "the PIN is 1 to 16 characters"
 msgstr "el PIN tiene de 1 a 16 caracteres"
@@ -12984,8 +12984,6 @@ msgstr "servidores dns ipv4"
 msgid "it goes back unless you keep it"
 msgstr "se revierte si no lo conservas"
 
-msgid "it starts now and with the computer"
-msgstr "se inicia ahora y con el equipo"
 
 msgid "its result is not confirmed, nothing replays"
 msgstr "su resultado no está confirmado, nada se vuelve a aplicar"
@@ -13060,7 +13058,7 @@ msgid "no network manager here"
 msgstr "no hay gestor de red aquí"
 
 msgid "no wi-fi service is running"
-msgstr "no hay ningún servicio de wi-fi en ejecución"
+msgstr "sin servicio de wi-fi activo"
 
 msgid "no wired adapter"
 msgstr "ningún adaptador de red cableada"
@@ -13658,16 +13656,16 @@ msgstr "configurar el wi-fi"
 msgid "installs %s"
 msgstr "instala %s"
 
-msgid "starts %s, now and at every start"
-msgstr "inicia %s, ahora y en cada inicio"
+msgid "starts %s now and with the computer"
+msgstr "inicia %s ahora y con el equipo"
 
-msgid "keeps NetworkManager off the wired links: writes %s"
+msgid "keeps NetworkManager off the wired connections: writes %s"
 msgstr "mantiene NetworkManager fuera de las conexiones por cable: escribe %s"
 
-msgid "adds you to the group network"
+msgid "adds you to the network group"
 msgstr "te añade al grupo network"
 
-msgid "if the wired link or name lookup is lost, it turns NetworkManager off again"
+msgid "if the wired connection or name lookup is lost, it turns NetworkManager off again"
 msgstr "si se pierde la conexión por cable o la resolución de nombres, vuelve a apagar NetworkManager"
 
 msgid "would set up wi-fi in a terminal window"
@@ -13676,29 +13674,29 @@ msgstr "configuraría el wi-fi en una ventana de terminal"
 msgid "wi-fi is not set up without a typed yes"
 msgstr "el wi-fi no se configura sin escribir yes"
 
-msgid "run by another program"
-msgstr "usado por otro programa"
+msgid "managed by another program"
+msgstr "gestionado por otro programa"
 
-msgid "run by %s"
-msgstr "usado por %s"
+msgid "managed by %s"
+msgstr "gestionado por %s"
 
-msgid "kept off by a setting"
-msgstr "bloqueado por un ajuste"
+msgid "excluded by a setting"
+msgstr "excluido por un ajuste"
 
-msgid "%s already keeps devices from NetworkManager: nothing was changed"
-msgstr "%s ya mantiene dispositivos fuera de NetworkManager: no se cambió nada"
+msgid "%s already sets unmanaged devices: nothing was changed"
+msgstr "%s ya define dispositivos no gestionados: no se cambió nada"
 
-msgid "writing %s: NetworkManager leaves the wired links alone"
-msgstr "escribiendo %s: NetworkManager deja en paz las conexiones por cable"
+msgid "writing %s: NetworkManager does not manage the wired connections"
+msgstr "escribiendo %s: NetworkManager no gestiona las conexiones por cable"
 
-msgid "you are in the group %s from your next login"
-msgstr "estarás en el grupo %s desde tu próximo inicio de sesión"
+msgid "the %s group applies at your next login"
+msgstr "el grupo %s se aplica en tu próximo inicio de sesión"
 
-msgid "checking the wired link and name lookup"
+msgid "checking the wired connection and name lookup"
 msgstr "comprobando la conexión por cable y la resolución de nombres"
 
 msgid "lost: the wired address %s"
-msgstr "perdido: la dirección por cable %s"
+msgstr "perdida: la dirección de la red cableada %s"
 
 msgid "lost: the default route through %s"
 msgstr "perdida: la ruta predeterminada por %s"
@@ -13707,21 +13705,18 @@ msgid "lost: name lookup (%s)"
 msgstr "perdida: la resolución de nombres (%s)"
 
 msgid "turning NetworkManager off and removing its wired setting"
-msgstr "apagando NetworkManager y quitando su ajuste de cable"
+msgstr "apagando NetworkManager y quitando su ajuste de red cableada"
 
 msgid "the network is back as it was: NetworkManager is installed and off"
-msgstr "la red volvió a como estaba: NetworkManager está instalado y apagado"
+msgstr "la red quedó como estaba: NetworkManager está instalado y apagado"
 
-msgid "the network is not back as it was: check the wired link"
-msgstr "la red no volvió a como estaba: revisa la conexión por cable"
+msgid "the network is not back as it was: check the wired connection"
+msgstr "la red no quedó como estaba: revisa la conexión por cable"
 
 msgctxt "hint"
 msgid "set up"
 msgstr "configurar"
 
-msgctxt "step"
-msgid "scanners find"
-msgstr "buscando escáneres"
 
 msgid "printing is not set up from here on this computer"
 msgstr "la impresión no se configura desde aquí en este equipo"
@@ -13729,8 +13724,8 @@ msgstr "la impresión no se configura desde aquí en este equipo"
 msgid "set up printing"
 msgstr "configurar la impresión"
 
-msgid "printing stays on this computer: nothing listens on the network"
-msgstr "la impresión se queda en este equipo: nada escucha en la red"
+msgid "printers are not shared on the network"
+msgstr "las impresoras no se comparten en la red"
 
 msgid "no scanner tool"
 msgstr "ninguna herramienta de escáner"
@@ -13740,3 +13735,6 @@ msgstr "CUPS está configurado para escuchar en la red: no se inicia"
 
 msgid "checking that CUPS answers"
 msgstr "comprobando que CUPS responde"
+
+msgid "a terminal says what it installs and starts"
+msgstr "una terminal muestra lo que instala e inicia"
