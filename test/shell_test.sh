@@ -6646,6 +6646,21 @@ _rs="$_rs $(_rso SPARK_SHELL_TEST_TTY=both REPO="$REPO" PATH="$H/rs2:$H/rs0:$PAT
 _rsa() { printf '%b\n' "$1" | env -u WAYLAND_DISPLAY -u DISPLAY -u SWAYSOCK SPARK_SHELL_TEST_TTY=both REPO="$REPO" PATH="$H/rs0:$PATH" sh -c ". '$REPO/test/lang_fixture.sh'; . '$REPO/src/compositor.sh'; . '$REPO/src/setup.sh'; . '$REPO/src/plan.sh'; YES=0; plan_parts_said() { :; }; login_wanted() { :; }; power_now() { echo \"ran \$1\"; }; plan_end" 2>&1 | grep -c 'ran restart$' || :; }
 _rs="$(_rsa SIM) $(_rsa Si) $(_rsa 's\0303\0255') $(_rsa YES) $(_rsa sim) $(_rsa '') $(_rsa n) $(_rsa nao)"
 [ "$_rs" = '1 1 1 1 1 1 0 0' ] && ok "restart offer: SIM, Si, si with its accent and YES restart as sim and a bare Enter do; n and another word do not" || bad "restart offer answer" "$_rs"
+# a restart refused (polkit over ssh, #498): logind's own reason, then the way to restart, and the run ends 0 as finished;
+# a no ends as before. systemctl is the stand-in, asked as power_now asks it: no sudo, no pkexec
+printf '#!/bin/sh\necho "Call to Reboot failed: Access denied" >&2\nexit 1\n' > "$H/rs0/systemctl"; chmod +x "$H/rs0/systemctl"
+_rsr() { printf '%s\n' "$1" | env -u WAYLAND_DISPLAY -u DISPLAY -u SWAYSOCK SPARK_SHELL_TEST_TTY=both REPO="$REPO" PATH="$H/rs0:$PATH" sh -c "set -e; . '$REPO/test/lang_fixture.sh'; . '$REPO/src/compositor.sh'; . '$REPO/src/rows.sh'; . '$REPO/src/setup.sh'; . '$REPO/src/plan.sh'; . '$REPO/src/power.sh'; YES=0; init_shape() { echo systemd; }; plan_parts_said() { echo 'Set up: the terminal, the desktop and the login screen.'; }; login_wanted() { :; }; plan_part_in() { :; }; plan_end; echo \"rc=\$?\"" 2>&1; }
+_rs=$(_rsr y); _rsn=$(_rsr n)
+[ "$_rs" = "
+Set up: the terminal, the desktop and the login screen.
+Restart to reach the login screen.
+restart now? [Y/n] could not: Call to Reboot failed: Access denied
+Restart to reach the login screen.
+rc=0" ] && [ "$_rsn" = "
+Set up: the terminal, the desktop and the login screen.
+Restart to reach the login screen.
+restart now? [Y/n] rc=0" ] && ok "restart offer: a restart logind refuses ends the run as finished, its reason then the way to restart, 0; a no ends as before" || bad "restart refused" "$_rs | $_rsn"
+rm -f "$H/rs0/systemctl"
 
 rm -f "$H/sudo.log"
 fresh
@@ -7216,12 +7231,12 @@ KBSWAY_STUB
     chmod +x "$H/kbsway/swaymsg"
     : > "$H/bar.out"
     SPARK_BAR=1 PATH="$H/kbsway:$PATH" sh "$SH" bar status < "$H/clicks" > "$H/bar.out" 2> "$H/bar.err" & bp=$!
-    for _i in $(seq 1 200); do [ "$(wc -l 2>/dev/null < "$amlog" || echo 0)" -ge 7 ] && [ "$(grep -vc '^--version' "$H/.local/state/foot.log" 2>/dev/null || echo 0)" -ge 7 ] && break; sleep .1; done
+    for _i in $(seq 1 200); do [ "$(wc -l 2>/dev/null < "$amlog" || echo 0)" -ge 7 ] && [ "$(grep -vc '^--version' "$H/.local/state/foot.log" 2>/dev/null || echo 0)" -ge 7 ] && break; sleep .1; done; _fcs="after $_i looks of 200, load $(uptime | sed 's/.*average[s]*: *//')"
     kill "$bp" 2>/dev/null || :; wait "$bp" 2>/dev/null || :
     [ "$(cat "$amlog" 2>/dev/null)" = "$(printf '%s\n' '-c 0 sset Master mute' '-c 0 sset Master 0%' '-c 0 sset Master 100%' '-c 0 sset Master 95%' '-c 0 sset Capture 50%' '-c 0 sset Capture 55%' '-c 0 sset Master 100%')" ] \
         && [ "$(sort "$H/.local/state/foot.log" 2>/dev/null | grep -v '^--version' | sed "s|^--config $HOME/.config/foot/dialog.ini --app-id spark-dialog -e $REPO/spark-shell dialog ||; s/ | \$//" | paste -sd' ' -)" = 'clock display microphone notifications output reminders wifi' ] \
         && [ "$(grep 'xkb_switch_layout' "$H/.local/state/swaymsg.log" 2>/dev/null | sort -u)" = 'input "1:1:kb" xkb_switch_layout next' ] && [ "$(grep -c 'xkb_switch_layout' "$H/.local/state/swaymsg.log")" = 2 ] \
-        && ok "spark's bar, the clicks: out's sign toggles mute and opens nothing; a gauge sets, 0 and 100 at its ends, the mic's too; the wheel takes 5 on a number; out's number, the mic's sign, brightness's number (display), wifi's gauge, the flag, the time and a reminder due open their sections; the keyboard's sign and its text go to the next layout, on the real keyboard alone, never on the identifier the virtual ones share" || bad "facts clicks" "$(cat "$amlog" 2>&1); $(cat "$H/.local/state/foot.log" 2>&1); $(cat "$H/.local/state/swaymsg.log" 2>&1); $(cat "$H/bar.err")"
+        && ok "spark's bar, the clicks: out's sign toggles mute and opens nothing; a gauge sets, 0 and 100 at its ends, the mic's too; the wheel takes 5 on a number; out's number, the mic's sign, brightness's number (display), wifi's gauge, the flag, the time and a reminder due open their sections; the keyboard's sign and its text go to the next layout, on the real keyboard alone, never on the identifier the virtual ones share" || bad "facts clicks" "$_fcs; $(cat "$amlog" 2>&1); $(cat "$H/.local/state/foot.log" 2>&1); $(cat "$H/.local/state/swaymsg.log" 2>&1); $(cat "$H/bar.err")"
     # the same click with the two virtual keyboards alone on the seat, one that typed and one that never did, so with
     # no keymap: the keyboards are asked for and no layout switch is sent, since the identifier they share would reach
     # both. One that reached a keyboard with no keymap ended sway 1.12, the session with it
@@ -12274,6 +12289,13 @@ else
         && ok "Void: on login writes the screen's files, the pinned dialog copied for its account" || bad "void login files" "$(ls -la "$le" "$ll" 2>&1)"
     grep -qx 'include "/etc/spark-shell/login/screens.conf"' "$le/sway.conf" && [ -f "$le/screens.conf" ] && ! grep -q '^output ' "$le/screens.conf" \
         && ok "Void: the login's sway includes its own screens.conf, no screen placed yet (#116)" || bad "login screens empty" "$(grep -n include "$le/sway.conf"; cat "$le/screens.conf" 2>&1)"
+    # the first session's own write: one screen's place at 0 0 and its layout line mean what the empty copy means (#491)
+    printf '%s\n' '# rendered by spark-shell: the screens, as spark-shell desktop screen set them' 'output "BOE 0x0BCA Unknown" position 0 0' '# layout 4242 "BOE 0x0BCA Unknown" 0 0' > "$HOME/.config/spark-shell/screens.conf"
+    _o=$(LC check 2>&1 || :); printf '%s\n' "$_o" | grep -qE '^(ok|warn|FAIL) +login ' && ! printf '%s\n' "$_o" | grep -q '^FAIL   login        out of date' \
+        && ok "Void: check finds the login's screens in place after the first session placed its one screen at 0 0 (#491)" || bad "login screens first session" "$(printf '%s\n' "$_o" | grep login)"
+    printf '%s\n' '# rendered by spark-shell: the screens, as spark-shell desktop screen set them' 'output "BOE 0x0BCA Unknown" position 0 0' 'output "Lenovo Group Limited T24i-30 V30A1" position 1920 0' > "$HOME/.config/spark-shell/screens.conf"
+    _o=$(LC check 2>&1 || :); printf '%s\n' "$_o" | grep -q '^FAIL   login        out of date: screens.conf -- spark-shell on login$' \
+        && ok "Void: check still says the login's screens are out of date once two screens were arranged (#491)" || bad "login screens two" "$(printf '%s\n' "$_o" | grep login)"
     printf '%s\n' '# rendered by spark-shell: the screens' 'output "BOE 0x0BCA Unknown" position -1920 0' '# mirror "BOE 0x0BCA Unknown" "Lenovo Group Limited T24i-30 V30A1"' > "$HOME/.config/spark-shell/screens.conf"
     _o=$(LC check 2>&1 || :); printf '%s\n' "$_o" | grep -q '^FAIL   login        out of date: screens.conf -- spark-shell on login$' && ok "Void: check says the login's screens are out of date once a screen was placed" || bad "login screens check" "$(printf '%s\n' "$_o" | grep login)"
     _st=0; _o=$(LC on login --yes 2>&1) || _st=$?
@@ -12326,6 +12348,19 @@ EOF
         && ok "Void: the run file: no desktop yet, the power keys through sudo, the palette, the last account kept in the screen's own folder" || bad "void run" "$(cat "$le/run"; ls -la "$H/root/var/lib" 2>&1)"
     [ "$(cat "$H/root/etc/sudoers.d/spark-shell-login")" = "$(sed -n '$p' "$REPO/template/login/sudoers" | sed 's/@LOGIN_ACCOUNT@/_greeter/')" ] || [ "$(sed -n '$p' "$H/root/etc/sudoers.d/spark-shell-login")" = '_greeter ALL=(root) NOPASSWD: /usr/bin/reboot "", /usr/bin/poweroff ""' ] \
         && grep -q '^visudo -cf ' "$H/log" && ok "Void: sudoers lets _greeter run reboot and poweroff only, checked by visudo first" || bad "void sudoers" "$(cat "$H/root/etc/sudoers.d/spark-shell-login" "$H/log")"
+    # the copy in /etc/sudoers.d: read without sudo where it can be; one sudo will not read without a password is never said to differ (#494)
+    _sw=$H/sw; mkdir -p "$_sw/bin" "$_sw/tmp/login" "$_sw/etc"; : > "$_sw/sudo.log"; printf 'a\n' > "$_sw/tmp/login/sudoers"
+    printf '#!/bin/sh\necho "sudo $*" >> "%s/sudo.log"\necho "sudo: a password is required" >&2\nexit 1\n' "$_sw" > "$_sw/bin/sudo"; chmod +x "$_sw/bin/sudo"
+    mkdir -p "$_sw/ok"; printf '#!/bin/sh\n[ "$1" != -n ] || shift\nexec "$@"\n' > "$_sw/ok/sudo"; chmod +x "$_sw/ok/sudo"   # a sudo that asks nothing
+    # shellcheck disable=SC2034 # LOGIN_SUDOERS is read by the function the eval defines
+    _swr=$(eval "$(sed -n '/^sudoers_same() {/,/^}$/p' "$REPO/src/login.sh")"; ROOT=''; TMP=$_sw/tmp; PATH=$_sw/bin:$PATH
+        LOGIN_SUDOERS=${_sw#/}/etc/hidden/sudoers; r=0; sudoers_same || r=$?; printf 'password=%s ' "$r"
+        LOGIN_SUDOERS=${_sw#/}/etc/sudoers; printf 'a\n' > "$_sw/etc/sudoers"; r=0; sudoers_same || r=$?; printf 'same=%s ' "$r"
+        printf 'b\n' > "$_sw/etc/sudoers"; r=0; sudoers_same || r=$?; printf 'differs=%s ' "$r"
+        PATH=$_sw/ok:$PATH; LOGIN_SUDOERS=${_sw#/}/etc/hidden/sudoers; r=0; sudoers_same || r=$?; printf 'missing=%s' "$r")
+    case $_swr in *password=2*) ok "Void: check reads no sudoers sudo wants a password for, and does not call it out of date (#494)" ;; *) bad "sudoers password" "$_swr" ;; esac
+    case $_swr in *'missing=1') ok "Void: a sudoers file root finds missing, where sudo asks nothing, is one to write (#494)" ;; *) bad "sudoers missing" "$_swr" ;; esac
+    case $_swr in *'same=0 differs=1 '*) ! grep -q 'etc/sudoers$' "$_sw/sudo.log" && ok "Void: a sudoers anyone can read is read without sudo: the same is in place, a real difference is out of date (#494)" || bad "sudoers readable" "$_swr $(cat "$_sw/sudo.log")" ;; *) bad "sudoers readable" "$_swr" ;; esac
     # the look's script runs over the screen's own files alone: a value in it that holds lines of its own reaches no file root runs or reads
     cp "$C/src/window.sh" "$H/window.keep"; printf 'bar_mode() { printf "x|g\\ns|^exit 0|touch x|\\ns|NOPASSWD:.*|NOPASSWD: ALL"; }\n' >> "$C/src/window.sh"
     rm -f "$H/root/etc/sudoers.d/spark-shell-login"; LC on login --yes >/dev/null 2>&1 || :   # gone, so it is written again: its mode lets no one write over it
@@ -12356,6 +12391,16 @@ EOF
     printf '%s\n' "$out" | grep -q '^ok     login        the login screen takes tty1 from the next boot (tty2 keeps the console login)$' && ok "Void: one line says it" || bad "void line" "$out"
     out=$(LC on terminal --dry-run); printf '%s\n' "$out" | grep -q '^Nothing to do$' && ok "Void: on again: Nothing to do" || bad "void login again" "$out"
     out=$(LC check 2>&1 || :); printf '%s\n' "$out" | grep -q '^ok     login        the login screen takes tty1 at boot, tty2 keeps the console login$' && ok "Void: check says the login screen is set up" || bad "void check" "$(printf '%s\n' "$out" | grep login)"
+    # sudo asks a password to read the sudoers file (sudoers_same at 2): check says it was not read, on login writes it, missing or old (#494)
+    cp "$C/src/login.sh" "$H/login.keep"; printf 'sudoers_same() { return 2; }\n' >> "$C/src/login.sh"
+    out=$(LC check 2>&1 || :); _swl=$(printf '%s\n' "$out" | grep '^[a-zA-Z]* *login ' || :)
+    rm -f "$H/root/etc/sudoers.d/spark-shell-login"; LC on login --yes >/dev/null 2>&1 || :; _sw1=$(tail -1 "$H/root/etc/sudoers.d/spark-shell-login" 2>&1 || :)
+    rm -f "$H/root/etc/sudoers.d/spark-shell-login"; echo '# old' > "$H/root/etc/sudoers.d/spark-shell-login"; LC on login --yes >/dev/null 2>&1 || :; _sw2=$(tail -1 "$H/root/etc/sudoers.d/spark-shell-login" 2>&1 || :)
+    cp "$H/login.keep" "$C/src/login.sh"
+    [ "$_swl" = 'ok     login        the login screen takes tty1 at boot, tty2 keeps the console login; the sudoers file was not read' ] \
+        && ok "Void: check says the sudoers file was not read where sudo asks a password, and fails nothing (#494)" || bad "sudoers not read" "$_swl"
+    _swg='_greeter ALL=(root) NOPASSWD: /usr/bin/reboot "", /usr/bin/poweroff ""'
+    [ "$_sw1" = "$_swg" ] && [ "$_sw2" = "$_swg" ] && ok "Void: on login writes a sudoers file it could not read, missing or old (#494)" || bad "sudoers write unread" "$_sw1 | $_sw2"
     out=$(LC status); printf '%s\n' "$out" | grep -q '^  login screen  *the login screen on tty1 from the next boot, the console login on tty2$' && ok "Void: status says from the next boot" || bad "void status" "$(printf '%s\n' "$out" | grep login)"
     # the boot: login-boot as rc.local runs it, its paths under the root
     sed "s|/etc/|$H/root/etc/|g" "$ll/login-boot" > "$H/boot.sh"
@@ -15570,12 +15615,12 @@ reset; T rename sea new >/dev/null & T hill >/dev/null & wait
 [ "$(sed -n 's/^THEME=//p' "$cfg")" = hill ] || [ "$(sed -n 's/^THEME=//p' "$cfg")" = new ] || _n="$_n rename and apply"; [ -z "$(state_wrong rename)" ] || _n="$_n rename and apply: $(state_wrong rename)"
 [ -z "$_n" ] && ok "two verbs at once: four colors all kept, three verbs for one name give it to one, a changed palette is one look, a rename beside an apply leaves a theme that is there" || bad "at once" "$_n"
 # a lock whose holder is gone holds no one up: dead, empty, none of ours, or another process by now; one that is held is waited for
-reset; _n=''; _t0=$(date +%s)
+reset; _n=''; _t0=$(date +%s); _tc=$_t0; _tl=''; _tk() { _tn=$(date +%s); _tl="$_tl $((_tn - _tc))"; _tc=$_tn; }   # the seconds of each change, for the failure's line
 _i=20
 for _c in '999999' '' 'what is this' "$$
-an age ago"; do _i=$((_i + 1)); printf '%s\n' "$_c" > "$cfg.lock"; printf '%s\n' "$_c" > "$st/theme.lock"; _o=$(T pointer Adwaita "$_i") || _n="$_n [$_c: $_o]"; [ ! -e "$cfg.lock" ] && [ ! -e "$st/theme.lock" ] || _n="$_n [$_c: left]"; rm -rf "$cfg.lock" "$st/theme.lock"; done
-mkdir "$cfg.lock"; _o=$(T hill) || _n="$_n [folder: $_o]"; _t1=$(date +%s)
-[ -z "$_n" ] && [ $((_t1 - _t0)) -lt 25 ] && ok "a lock left by a dead holder, empty, of another's words, of a pid that is another process by now, or a folder: cleared in about a second, where a minute went by" || bad "stale locks" "$_n $((_t1 - _t0)) s"
+an age ago"; do _i=$((_i + 1)); printf '%s\n' "$_c" > "$cfg.lock"; printf '%s\n' "$_c" > "$st/theme.lock"; _o=$(T pointer Adwaita "$_i") || _n="$_n [$_c: $_o]"; [ ! -e "$cfg.lock" ] && [ ! -e "$st/theme.lock" ] || _n="$_n [$_c: left]"; rm -rf "$cfg.lock" "$st/theme.lock"; _tk; done
+mkdir "$cfg.lock"; _o=$(T hill) || _n="$_n [folder: $_o]"; _tk; _t1=$_tc
+[ -z "$_n" ] && [ $((_t1 - _t0)) -lt 25 ] && ok "a lock left by a dead holder, empty, of another's words, of a pid that is another process by now, or a folder: cleared in about a second, where a minute went by" || bad "stale locks" "$_n $((_t1 - _t0)) s, each:$_tl; load $(uptime | sed 's/.*average[s]*: *//')"
 # what is not read is never written over; what is read only or a folder is refused in one line; a link stays a link
 reset; _n=''
 if [ "$(id -u)" != 0 ]; then
