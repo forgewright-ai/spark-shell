@@ -284,7 +284,8 @@ fn the_next_level_keeps_one_value_stop_as_its_page_does() {
 /// The owner's photo of v0.236.1: on his notebook at full screen, settings lit in home's list, each row's icon in the
 /// middle pane stood on the first letter of its name. In every pane of full screen a row's icon ends left of its name:
 /// home with each place lit, settings with each setting lit, a page of settings; on his three screens at each scale,
-/// and at the text's sizes, the window and the turned screen beside them.
+/// the window and the turned screen, at the text's sizes from 6 to 40 (theme.sh's limits). At each size also the
+/// narrowest width where a middle pane appears (home's frame, the settings' columns, files' three) and one pixel over.
 #[test]
 fn a_rows_icon_ends_left_of_its_name_in_every_pane() {
     use spark_dialog::draw::Step;
@@ -300,9 +301,23 @@ fn a_rows_icon_ends_left_of_its_name_in_every_pane() {
         scene::build(a, &nord(), m, w, h, &[])
     };
     let mut found = std::collections::BTreeMap::new();
-    for points in [10.0, 12.0, 13.0, 16.0, 18.0] {
+    let mut edges_seen = 0;
+    for points in [6.0, 10.0, 12.0, 13.0, 16.0, 18.0, 40.0] {
         let m = at_points(points);
-        for &(w, h) in &screens {
+        // the narrowest width each middle pane is drawn at: walked down a pixel at a time to where it goes
+        let panes: [&dyn Fn(f64) -> bool; 3] = [&|w| scene::wide(&m, w), &|w| scene::columns(&m, w) >= 2, &|w| scene::wide3(&m, w)];
+        let mut sizes = screens.clone();
+        for on in panes {
+            let mut w = 8000.0;
+            assert!(on(w), "a middle pane at {points} points by 8000");
+            while on(w - 1.0) {
+                w -= 1.0;
+            }
+            let h = (w * 0.625_f64).round().max(834.0);
+            sizes.extend([(w, h), (w + 1.0, h)]);
+            edges_seen += 1;
+        }
+        for (w, h) in sizes {
             let mut a = bar_page();
             let bar = a.view.clone();
             let mut views = vec![(View::Home, vec![]), (View::Dest(SETTINGS_DEST), vec![View::Home])];
@@ -332,5 +347,6 @@ fn a_rows_icon_ends_left_of_its_name_in_every_pane() {
             }
         }
     }
+    assert_eq!(edges_seen, 21, "three edges at each of seven sizes");
     assert!(found.is_empty(), "names under their icons: {found:#?}");
 }

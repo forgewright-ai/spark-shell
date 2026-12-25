@@ -542,8 +542,11 @@ fn dest(pen: &mut Pen, c: &Placed, name: &str, words: &str, icon: &'static str) 
     // every place opens a page: the chevron at the row's end, the words before it
     let end = c.end - pen.opens_at(c.end, c.mid, t.muted) - m.air(END_AIR);
     let wx = c.area.left + c.column;
-    let words = pen.fit(words, Size::Small, end - wx);
-    pen.text(wx, base, &words, Size::Small, small(t, on), false);
+    // no room for a letter and the ellipsis (40 points in a small window): no words, never an ellipsis on the chevron
+    if end - wx >= 2.0 * m.sw {
+        let words = pen.fit(words, Size::Small, end - wx);
+        pen.text(wx, base, &words, Size::Small, small(t, on), false);
+    }
 }
 
 fn app_row(pen: &mut Pen, c: &Placed, name: &str, role: &str, icon: Option<&Icon>, id: &str) {
