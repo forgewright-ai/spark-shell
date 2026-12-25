@@ -7211,8 +7211,23 @@ else
     rm -rf "$H/bt-none" "$H/btoff"; echo up > "$S/class/net/wlan0/operstate"; echo 80 > "$S/class/power_supply/BAT0/capacity"; echo Discharging > "$S/class/power_supply/BAT0/status"
     [ "$_f1" = "bluetooth|network|$g_bt||0|false|missing|-|false|false|bluetooth on/wifi|network|$g_wifi||0|false|off|-|false|false|wifi not connected/battery|time||10%|4|false|wrong|-|false|false|battery 10% low" ] \
         && [ "$_f2" = "bluetooth|network|$g_bt_off||0|false|off|-|false|false|bluetooth off/battery|time||10%|4|false|ok|-|false|false|battery 10% charging/" ] \
-        && [ "$_f3" = 'wired=lan bluetooth=bt-idle wifi=wifi-off microphone=mic volume=out battery=battery-low time=' ] && [ "$_f4" = 'wired=lan bluetooth=bt-off wifi=wifi-off microphone=mic volume=out battery=battery-charging time=' ] \
-        && ok "facts: bluetooth on with nothing connected is the solid star in state missing, never the look of a device connected, its icon with no dots; off is the hollow star in state off, the icon thin; wifi not connected is off with no level, its icon's tip hollow; a battery at 10 is wrong, the low icon, and ok with the bolt while it charges" || bad "facts states" "$_f1 | $_f2 | $_f3 | $_f4"
+        && [ "$_f3" = 'wired=lan bluetooth=bt-idle wifi=wifi-none microphone=mic volume=out battery=battery-low time=' ] && [ "$_f4" = 'wired=lan bluetooth=bt-off wifi=wifi-none microphone=mic volume=out battery=battery-charging time=' ] \
+        && ok "facts: bluetooth on with nothing connected is the solid star in state missing, never the look of a device connected, its icon with no dots; off is the hollow star in state off, the icon thin; wifi not connected is off with no level, its icon's bands none lit; a battery at 10 is wrong, the low icon, and ok with the bolt while it charges" || bad "facts states" "$_f1 | $_f2 | $_f3 | $_f4"
+    # the wi-fi radio (#502): blocked in rfkill, by software or by the machine's own key, the fan is a hollow outline in
+    # state off, "wifi off"; wi-fi and bluetooth both blocked, the plane stands in the wi-fi cell, "every radio off";
+    # NetworkManager's radio turned off is off too. Read from a stand-in /sys, and a stand-in nmcli
+    rf=$S/class/rfkill; mkdir -p "$rf/rfkill0" "$rf/rfkill1" "$H/nmoff"; echo down > "$S/class/net/wlan0/operstate"
+    printf 'wlan\n' > "$rf/rfkill0/type"; printf 'bluetooth\n' > "$rf/rfkill1/type"; for _rf in 0 1; do echo 0 > "$rf/rfkill$_rf/soft"; echo 0 > "$rf/rfkill$_rf/hard"; done
+    fwi() { printf '%s' "$line" | jq -r '.[1:][] | select(.name == "wifi") | [.icon, .state, (.level // "-"), .label] | join("|")' || echo unread; }
+    printf '#!/bin/sh\n[ "$*" = "-t radio wifi" ] && echo disabled\n' > "$H/nmoff/nmcli"; chmod +x "$H/nmoff/nmcli"
+    line=$(sb); _r0=$(fwi)
+    echo 1 > "$rf/rfkill0/soft"; line=$(sb); _r1=$(fwi)
+    echo 0 > "$rf/rfkill0/soft"; echo 1 > "$rf/rfkill0/hard"; line=$(sb); _r2=$(fwi)
+    echo 1 > "$rf/rfkill1/soft"; line=$(sb); _r3=$(fwi)
+    echo 0 > "$rf/rfkill0/hard"; echo 0 > "$rf/rfkill1/soft"; line=$(PATH="$H/nmoff:$PATH" SPARK_BAR=1 sh "$SH" bar status --once); _r4=$(fwi)
+    rm -rf "$rf" "$H/nmoff"; echo up > "$S/class/net/wlan0/operstate"
+    [ "$_r0" = 'wifi-none|off|-|wifi not connected' ] && [ "$_r1" = 'wifi-off|off|-|wifi off' ] && [ "$_r2" = "$_r1" ] && [ "$_r3" = 'plane|off|-|every radio off' ] && [ "$_r4" = "$_r1" ] \
+        && ok "facts, the wi-fi radio: on with no network, no band lit; blocked by software or by its key, the hollow fan, wifi off; wi-fi and bluetooth both blocked, the plane, every radio off; NetworkManager's radio off, wifi off (#502)" || bad "facts wifi radio" "$_r0 | $_r1 | $_r2 | $_r3 | $_r4"
     # no audio system, and a device with no volume control: out and mic stay on the line, missing, the hollow sign, a level
     # of 0 the bar cannot set, so a pinned control keeps its cells; the label says why. Nothing else of a bare machine is there
     mv "$S" "$S.full"; mv "$P" "$P.full"; mkdir -p "$S" "$P"; line=$(sb); rm -rf "$S" "$P"; mv "$S.full" "$S"; mv "$P.full" "$P"

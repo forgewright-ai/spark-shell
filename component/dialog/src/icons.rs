@@ -5,7 +5,7 @@
 pub use spark_session::icons::{Ink, Seg, Shape, BOX};
 
 /// Every drawing's name: an icon, or an icon and its form.
-pub const NAMES: [&str; 94] = [
+pub const NAMES: [&str; 95] = [
     "menu",
     "lan",
     "bt",
@@ -14,6 +14,7 @@ pub const NAMES: [&str; 94] = [
     "wifi",
     "wifi-fair",
     "wifi-weak",
+    "wifi-none",
     "wifi-off",
     "out",
     "out-muted",
@@ -113,6 +114,7 @@ pub fn shapes(name: &str) -> Option<&'static [Shape]> {
         "wifi" => WIFI,
         "wifi-fair" => WIFI_FAIR,
         "wifi-weak" => WIFI_WEAK,
+        "wifi-none" => WIFI_NONE,
         "wifi-off" => WIFI_OFF,
         "out" => OUT,
         "out-muted" => OUT_MUTED,
@@ -257,10 +259,15 @@ const WIFI_WEAK: &[Shape] = &[
 ];
 
 #[rustfmt::skip]
+const WIFI_NONE: &[Shape] = &[
+    Shape { ink: Ink::Faint, stroke: 0.0, path: &[Seg::M(-0.627, 5.973), Seg::C(1.661, 3.685, 4.764, 2.399, 8.0, 2.399), Seg::C(11.236, 2.399, 14.339, 3.685, 16.627, 5.973), Seg::L(14.505, 8.095), Seg::C(10.912, 4.503, 5.088, 4.503, 1.495, 8.095), Seg::Z] },
+    Shape { ink: Ink::Faint, stroke: 0.0, path: &[Seg::M(2.626, 9.226), Seg::C(5.594, 6.258, 10.406, 6.258, 13.374, 9.226), Seg::L(11.253, 11.347), Seg::C(10.39, 10.484, 9.22, 9.999, 8.0, 9.999), Seg::C(6.78, 9.999, 5.61, 10.484, 4.747, 11.347), Seg::Z] },
+    Shape { ink: Ink::Faint, stroke: 0.0, path: &[Seg::M(8.0, 14.6), Seg::L(5.737, 12.337), Seg::C(6.337, 11.737, 7.151, 11.399, 8.0, 11.399), Seg::C(8.849, 11.399, 9.663, 11.737, 10.263, 12.337), Seg::Z] },
+];
+
+#[rustfmt::skip]
 const WIFI_OFF: &[Shape] = &[
-    Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(-0.627, 5.973), Seg::C(1.661, 3.685, 4.764, 2.399, 8.0, 2.399), Seg::C(11.236, 2.399, 14.339, 3.685, 16.627, 5.973), Seg::L(14.505, 8.095), Seg::C(10.912, 4.503, 5.088, 4.503, 1.495, 8.095), Seg::Z] },
-    Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(2.626, 9.226), Seg::C(5.594, 6.258, 10.406, 6.258, 13.374, 9.226), Seg::L(11.253, 11.347), Seg::C(10.39, 10.484, 9.22, 9.999, 8.0, 9.999), Seg::C(6.78, 9.999, 5.61, 10.484, 4.747, 11.347), Seg::Z] },
-    Shape { ink: Ink::On, stroke: 1.1, path: &[Seg::M(8.0, 14.0), Seg::L(6.162, 12.162), Seg::C(7.177, 11.147, 8.823, 11.147, 9.838, 12.162), Seg::Z] },
+    Shape { ink: Ink::On, stroke: 1.3, path: &[Seg::M(8.0, 14.2), Seg::L(0.08, 6.28), Seg::C(2.18, 4.179, 5.029, 2.999, 8.0, 2.999), Seg::C(10.971, 2.999, 13.82, 4.179, 15.92, 6.28), Seg::Z] },
 ];
 
 #[rustfmt::skip]

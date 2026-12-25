@@ -18,7 +18,12 @@
   open nothing. Super+Space or the bar's first cell opens home.
 - The desktop's packages add the Liberation fonts (Sans, Serif and
   Mono), one package a family: about 4.3 MB on Debian and Ubuntu and
-  4.4 MB on Arch @VOIDSIZE@.
+  4.4 MB on Arch.
+- The bar tells the wi-fi radio's states apart. Turned off, or off by
+  the machine's own key, it is the hollow fan. On with no network, the
+  three bands stand with none lit. With every radio off, a plane takes
+  the wi-fi cell. Before, a radio turned off looked the same as no
+  network.
 - On a machine with one person's account, the login screen is for
   that account and asks for its password. Tab still types another.
 

@@ -6847,6 +6847,12 @@ msgstr "wifi %s%%"
 msgid "wifi not connected"
 msgstr "wifi desconectado"
 
+msgid "wifi off"
+msgstr "wifi desligado"
+
+msgid "every radio off"
+msgstr "todos os rádios desligados"
+
 msgid "paused: %s"
 msgstr "em pausa: %s"
 

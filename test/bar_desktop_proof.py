@@ -2611,6 +2611,27 @@ def states(d):
        saw)
     d.shot("states-not-well")
     waits.terminate()
+    # the wi-fi radio (#502): on with no network, no band lit; blocked, the fan as a hollow outline; wi-fi and bluetooth
+    # both blocked, the plane in the wi-fi cell. Each a drawing the bar has, said in its words, read from the stand-in /sys
+    rf = d.work / "sys" / "class/rfkill"
+
+    def radios(wlan, bt):
+        for n, (kind, soft) in enumerate((("wlan", wlan), ("bluetooth", bt))):
+            (rf / ("rfkill%d" % n)).mkdir(parents=True, exist_ok=True)
+            d.machine("class/rfkill/rfkill%d/type" % n, kind + "\n")
+            d.machine("class/rfkill/rfkill%d/soft" % n, "1\n" if soft else "0\n")
+            d.machine("class/rfkill/rfkill%d/hard" % n, "0\n")
+    radio_said = {}
+    for state, blocked, word in (("wifi-none", (False, False), tl("wifi not connected")), ("wifi-off", (True, False), tl("wifi off")), ("plane", (True, True), tl("every radio off"))):
+        radios(*blocked)
+        icon = next((m.get("icon") for m in d.line()[1:] if m.get("name") == "wifi"), None)
+        drawn = d.told(lambda s, w=word: s.named("wifi.name") == w, "the bar to say %s" % word)
+        radio_said[state] = (icon, icon in ICONS, drawn.find("wifi.name").state)
+        d.shot("wifi-" + state)
+    shutil.rmtree(rf)
+    d.told(lambda s: s.named("wifi.name") == tl("wifi not connected"), "the bar to say wifi not connected again")
+    ok(radio_said == {k: (k, True, "off") for k in ("wifi-none", "wifi-off", "plane")},
+       "the wi-fi radio: on with no network the bands none lit, blocked the hollow fan, every radio blocked the plane in the wi-fi cell; each a drawing the bar has, in state off, said in its words", radio_said)
     # what asks: a reminder that is due, and a window that wants attention; and bluetooth on with nothing connected, and
     # the notifications held back
     d.rest()

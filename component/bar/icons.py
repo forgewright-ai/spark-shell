@@ -120,9 +120,12 @@ def bt(form):
 
 
 def wifi(form):
-    """on: three bands; fair and weak: the outer bands faint, by the signal; off: the tip hollow."""
-    tip = path("M8,14 L%.3f,%.3f A2.6,2.6 0 0 1 %.3f,%.3f Z" % (8 - 2.6 * K, 14 - 2.6 * K, 8 + 2.6 * K, 14 - 2.6 * K), w=1.1) if form == "off" else band(8, 14.6, 0, 3.2)
-    return band(8, 14.6, 9.2, 12.2, FAINT if form in ("fair", "weak") else ON) + band(8, 14.6, 4.6, 7.6, FAINT if form == "weak" else ON) + tip
+    """on: three bands; fair and weak: the outer bands faint, by the signal; none (on, no network): every band faint;
+    off (the radio off): the fan as a hollow outline, no bands (the owner's sign A, 2026-12-24)."""
+    if form == "off":
+        return path("M8,14.2 L%.3f,%.3f A11.2,11.2 0 0 1 %.3f,%.3f Z" % (8 - 11.2 * K, 14.2 - 11.2 * K, 8 + 11.2 * K, 14.2 - 11.2 * K), w=1.3)
+    faint = {"fair": (FAINT, ON, ON), "weak": (FAINT, FAINT, ON), "none": (FAINT, FAINT, FAINT)}.get(form, (ON, ON, ON))
+    return band(8, 14.6, 9.2, 12.2, faint[0]) + band(8, 14.6, 4.6, 7.6, faint[1]) + band(8, 14.6, 0, 3.2, faint[2])
 
 
 def out(muted):
@@ -302,7 +305,7 @@ def menu():
 
 ICONS = {
     "menu": menu(), "lan": lan(), "bt": bt("linked"), "bt-idle": bt("idle"), "bt-off": bt("off"),
-    "wifi": wifi("on"), "wifi-fair": wifi("fair"), "wifi-weak": wifi("weak"), "wifi-off": wifi("off"),
+    "wifi": wifi("on"), "wifi-fair": wifi("fair"), "wifi-weak": wifi("weak"), "wifi-none": wifi("none"), "wifi-off": wifi("off"),
     "out": out(False), "out-muted": out(True), "mic": mic(False), "mic-muted": mic(True),
     "media": media(False), "media-paused": media(True),
     "light": light(), "kb": kb(),
