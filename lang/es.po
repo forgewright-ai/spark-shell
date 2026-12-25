@@ -8677,6 +8677,9 @@ msgstr "no se pudo instalar %s"
 msgid "%s did not take %s"
 msgstr "%s no tomó %s"
 
+msgid "%s did not take %s: it holds from your next login"
+msgstr "%s no aceptó %s: surte efecto en tu próximo inicio de sesión"
+
 msgid "%s does not answer"
 msgstr "%s no responde"
 
