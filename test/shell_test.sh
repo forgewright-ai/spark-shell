@@ -12255,6 +12255,13 @@ else
         && ok "Void: on login writes the screen's files, the pinned dialog copied for its account" || bad "void login files" "$(ls -la "$le" "$ll" 2>&1)"
     grep -qx 'include "/etc/spark-shell/login/screens.conf"' "$le/sway.conf" && [ -f "$le/screens.conf" ] && ! grep -q '^output ' "$le/screens.conf" \
         && ok "Void: the login's sway includes its own screens.conf, no screen placed yet (#116)" || bad "login screens empty" "$(grep -n include "$le/sway.conf"; cat "$le/screens.conf" 2>&1)"
+    # the first session's own write: one screen's place at 0 0 and its layout line mean what the empty copy means (#491)
+    printf '%s\n' '# rendered by spark-shell: the screens, as spark-shell desktop screen set them' 'output "BOE 0x0BCA Unknown" position 0 0' '# layout 4242 "BOE 0x0BCA Unknown" 0 0' > "$HOME/.config/spark-shell/screens.conf"
+    _o=$(LC check 2>&1 || :); printf '%s\n' "$_o" | grep -qE '^(ok|warn|FAIL) +login ' && ! printf '%s\n' "$_o" | grep -q '^FAIL   login        out of date' \
+        && ok "Void: check finds the login's screens in place after the first session placed its one screen at 0 0 (#491)" || bad "login screens first session" "$(printf '%s\n' "$_o" | grep login)"
+    printf '%s\n' '# rendered by spark-shell: the screens, as spark-shell desktop screen set them' 'output "BOE 0x0BCA Unknown" position 0 0' 'output "Lenovo Group Limited T24i-30 V30A1" position 1920 0' > "$HOME/.config/spark-shell/screens.conf"
+    _o=$(LC check 2>&1 || :); printf '%s\n' "$_o" | grep -q '^FAIL   login        out of date: screens.conf -- spark-shell on login$' \
+        && ok "Void: check still says the login's screens are out of date once two screens were arranged (#491)" || bad "login screens two" "$(printf '%s\n' "$_o" | grep login)"
     printf '%s\n' '# rendered by spark-shell: the screens' 'output "BOE 0x0BCA Unknown" position -1920 0' '# mirror "BOE 0x0BCA Unknown" "Lenovo Group Limited T24i-30 V30A1"' > "$HOME/.config/spark-shell/screens.conf"
     _o=$(LC check 2>&1 || :); printf '%s\n' "$_o" | grep -q '^FAIL   login        out of date: screens.conf -- spark-shell on login$' && ok "Void: check says the login's screens are out of date once a screen was placed" || bad "login screens check" "$(printf '%s\n' "$_o" | grep login)"
     _st=0; _o=$(LC on login --yes 2>&1) || _st=$?

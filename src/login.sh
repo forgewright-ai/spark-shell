@@ -205,11 +205,18 @@ login_screens() {   # -> the login screen's screens.conf: the screens sit and tu
     echo '# rendered by spark-shell from your screens.conf -- the screens as the desktop has them; spark-shell off login removes it'
     [ ! -f "$SCREENS_CONF" ] || grep -E "$LOGIN_SCREEN_LINES" "$SCREENS_CONF" || :
 }
+login_screens_meant() {   # < a login screens.conf -> the lines its sway acts on: no comment, and no lone screen's place at 0 0, where sway puts one screen itself
+    grep -v '^#' | awk '{ l[NR] = $0 } END { if (NR == 1 && l[1] ~ /^output "[^"]*" position 0 0$/) exit; for (i = 1; i <= NR; i++) print l[i] }'
+}
+login_screens_same() {   # the login screen's copy means what $TMP/login/screens.conf means: the first session's place for its one screen asks no sudo (#491)
+    login_screens_meant < "$TMP/login/screens.conf" > "$TMP/login/screens.meant" && login_screens_meant < "$ROOT/$LOGIN_ETC/screens.conf" > "$TMP/login/screens.has" \
+        && cmp -s "$TMP/login/screens.meant" "$TMP/login/screens.has"
+}
 login_screens_follow() {   # only display geometry, never an account's artwork
     login_wanted && [ -f "$ROOT/$LOGIN_ETC/sway.conf" ] || return 0
     row_part=login
     mkdir -p "$TMP/login"; login_screens > "$TMP/login/screens.conf"
-    ! cmp -s "$TMP/login/screens.conf" "$ROOT/$LOGIN_ETC/screens.conf" || return 0
+    ! login_screens_same 2>/dev/null || return 0
     if [ -n "$ROOT" ] || [ "$(id -u)" -eq 0 ] || sudo -n true 2>/dev/null; then root_put "$TMP/login/screens.conf" "$ROOT/$LOGIN_ETC/screens.conf"
     else echo "$(tl 'the login screen takes the screens at spark-shell on login (sudo)')"; fi
 }
@@ -238,6 +245,7 @@ login_fonts_put() {   # the copy under /usr/share/fonts, where the login screen'
 }
 login_files_differ() {   # -> the screen's files that differ from what spark-shell would write, by name
     for f in $LOGIN_FILES; do
+        if [ "$f" = screens.conf ]; then login_screens_same 2>/dev/null || printf ' %s' "$f"; continue; fi
         cmp -s "$TMP/login/$f" "$ROOT/$LOGIN_ETC/$f" || printf ' %s' "$f"
     done
     cmp -s "$DIALOG_BIN" "$ROOT/$LOGIN_LIB/spark-dialog" || printf ' spark-dialog'

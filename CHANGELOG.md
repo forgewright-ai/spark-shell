@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- `spark-shell check` no longer says the login screen is out of date
+  after the first login with one screen, where sudo asks a password.
+
 ## v0.238.1
 
 - Two changes of the theme or a setting made at the same moment are
