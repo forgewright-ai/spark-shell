@@ -442,7 +442,6 @@ A	loading…
 10	pad place: the height is pixels, 0 to 9999 (0: as many rows as needed)
 10	pad place: the width at a side is pixels, 36 to 9999
 10	pad place: the width is pixels, 0 to 9999 (0: as wide as the screen allows)
-10	pad show
 6,10	pad show takes icons, names or theme
 6,10	pad takes keys, toggle, place PLACE WIDTH SIDE [HEIGHT], band on|off or show icons|names|theme
 6,10	pad takes keys, toggle, place PLACE WIDTH SIDE [HEIGHT], header on|off or show icons|names|theme
