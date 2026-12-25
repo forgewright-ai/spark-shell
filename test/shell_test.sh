@@ -4128,20 +4128,20 @@ case $l3a in '--daemonize --config /dev/null --color '*) ;; *) l3="$l3 $l3a" ;; 
 # what it shows keeps no screen open: past 3 seconds the lock that reads a picture is ended, and one of a plain color is up; said to be locked only when swaylock says so
 cat > "$H/lx/swaylock" <<'STUB'
 #!/bin/sh
-echo "$$ $*" >> "$HOME/swaylock.calls"
+date +%s >> "$HOME/swaylock.at"; echo "$$ $*" >> "$HOME/swaylock.calls"
 case $(cat "$HOME/swaylock.how"):$* in hung:*--image*) exec sleep 60 ;; dies:*--image*) exit 1 ;; slow:*) sleep 1 ;; never:*) exit 1 ;; esac
 STUB
 lockhow() {   # lockhow HOW -- a lock asked for with a swaylock that does so: rc, its calls, whether the first is gone, in time
-    echo "$1" > "$HOME/swaylock.how"; rm -f "$HOME/swaylock.calls" "$HOME/locked"; _lt=$(date +%s)
+    echo "$1" > "$HOME/swaylock.how"; rm -f "$HOME/swaylock.calls" "$HOME/swaylock.at" "$HOME/locked"; _lt=$(date +%s)
     rc=0; XDG_RUNTIME_DIR=$H/run WAYLAND_DISPLAY=wayland-1 PATH="$H/lx:$PATH" sh "$SH" desktop lock >/dev/null 2>&1 || rc=$?
     _ls=$(($(date +%s) - _lt)); _lf=$(sed -n '1s/ .*//p' "$HOME/swaylock.calls"); _lg=gone; ! lives "$_lf" || _lg=here
-    lh="$rc $(awk '{ printf "%s%s", (NR > 1 ? "," : ""), (/--image/ ? "picture" : / --config .dev.null --color [0-9a-f]+ / ? "plain" : "other") }' "$HOME/swaylock.calls") $_lg $([ "$_ls" -le 5 ] && echo soon || echo late)"
+    lh="$rc $(awk '{ printf "%s%s", (NR > 1 ? "," : ""), (/--image/ ? "picture" : / --config .dev.null --color [0-9a-f]+ / ? "plain" : "other") }' "$HOME/swaylock.calls") $_lg $([ "$_ls" -le 5 ] && echo soon || echo "late: ended after $_ls s, swaylock called after $(awk -v t="$_lt" '{ printf "%s%d", (NR > 1 ? " and " : ""), $1 - t }' "$HOME/swaylock.at") s, load $(uptime | sed 's/.*average[s]*: *//')")"
 }
 lockhow fine; k1=$lh; lockhow dies; k3=$lh; lockhow slow; k4=$lh; lockhow never; k5=$lh
 if [ -n "$sys_timeout" ]; then lockhow hung; k2=$lh; else k2='0 picture,plain gone soon'; fi   # macOS has no timeout to end one, and no desktop to lock
 [ "$k1" = '0 picture gone soon' ] && [ "$k2" = '0 picture,plain gone soon' ] && [ "$k3" = '0 picture,plain gone soon' ] && [ "$k4" = '0 picture gone soon' ] && [ "$k5" = '1 picture,plain gone soon' ] \
     && ok "desktop lock: a swaylock that hangs on a picture, or ends on one, gives way to one of a plain color within 5 seconds, never two at once; a slow one is waited for; none that locks: said so" || bad "lock pictures" "$k1 | $k2 | $k3 | $k4 | $k5"
-rm -rf "$HOME/locked" "$HOME/swaylock.how" "$HOME/swaylock.calls" "$H/lproc"
+rm -rf "$HOME/locked" "$HOME/swaylock.how" "$HOME/swaylock.calls" "$HOME/swaylock.at" "$H/lproc"
 # the native lock (A2): spark-dialog's own once spark-shell on desktop wrote its PAM service, with the palette, the
 # ground, the wallpaper and each screen's own still; 0 only when it says the session is locked, swaylock never asked
 mkdir -p "$H/nroot/etc/pam.d" "$XDG_DATA_HOME/spark-shell"; : > "$H/nroot/etc/pam.d/spark-shell-lock"
