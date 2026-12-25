@@ -3539,6 +3539,9 @@ msgstr "el arranque sigue en silencio (QUIET_BOOT=no)"
 msgid "out of date:%s"
 msgstr "desactualizado:%s"
 
+msgid "the sudoers file was not read"
+msgstr "el archivo sudoers no se leyó"
+
 msgid "problems"
 msgstr "problemas"
 

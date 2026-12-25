@@ -31,6 +31,11 @@
   network.
 - On a machine with one person's account, the login screen is for
   that account and asks for its password. Tab still types another.
+- `spark-shell check` no longer says the login screen is out of date
+  after the first login with one screen, where sudo asks a password.
+- On Void, `spark-shell check` no longer says the login screen's
+  sudoers file is out of date when sudo asks a password to read it.
+  Its login row says the file was not read.
 
 ## v0.238.1
 
