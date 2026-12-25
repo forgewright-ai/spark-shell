@@ -33,6 +33,8 @@
   bar_text, theme_glyphs, theme_icons and theme_spacing are gone.
 - The volume of the output and the microphone changes from its row in
   home again. Since v0.229 the row refused every new level.
+- The width, side width and height of minimized windows change from
+  their rows in home; each row refused every new size.
 
 ## v0.236.3
 
