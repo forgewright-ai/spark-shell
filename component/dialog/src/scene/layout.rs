@@ -710,7 +710,7 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
         let ink = if *accent { t.accent } else { small(t, on) };
         if extra > 0 && size == Size::Main {
             // pt_BR "administrador, com sessao iniciada": whole, on the lines the row was given
-            let lines = crate::ui::wrap(words, ((e - wx) / m.cw).floor().max(8.0) as usize);
+            let lines = value_lines(words, ((e - wx) / m.cw).floor().max(8.0) as usize);
             for (i, l) in lines.iter().take(extra + 1).enumerate() {
                 let l = pen.fit(l, size, e - wx);
                 pen.text(wx, base + i as f64 * line, &l, size, ink, false);
@@ -776,8 +776,43 @@ fn fact(pen: &mut Pen, c: &Placed, label: &str, value: &str) {
 }
 
 /// The lines a fact's value takes under its name when it cannot stand beside it: wrapped at the value column's room.
+/// A value's lines of `n` cells at most: at its spaces, and a word longer than a line (an address,
+/// github.com/forgewright-ai/spark-shell) after a slash, a dot or a dash where one falls, else at the line's end.
+pub(super) fn value_lines(value: &str, n: usize) -> Vec<String> {
+    let n = n.max(1);
+    // its words, a word longer than a line in pieces that fit
+    // (a piece, whether it goes on from the one before with no space)
+    let mut pieces: Vec<(String, bool)> = vec![];
+    for word in value.split_whitespace() {
+        let mut rest: Vec<char> = word.chars().collect();
+        let mut glued = false;
+        while rest.len() > n {
+            let cut = rest[..n].iter().rposition(|c| matches!(c, '/' | '.' | '-')).map_or(n, |i| i + 1);
+            pieces.push((rest[..cut].iter().collect(), glued));
+            rest.drain(..cut);
+            glued = true;
+        }
+        pieces.push((rest.into_iter().collect(), glued));
+    }
+    let mut out: Vec<String> = vec![];
+    let mut line = String::new();
+    for (p, glued) in pieces {
+        let gap = usize::from(!glued);
+        if !line.is_empty() && line.chars().count() + gap + p.chars().count() > n {
+            out.push(std::mem::take(&mut line));
+        } else if !line.is_empty() && !glued {
+            line.push(' ');
+        }
+        line.push_str(&p);
+    }
+    if !line.is_empty() {
+        out.push(line);
+    }
+    out
+}
+
 pub(super) fn fact_lines(m: &super::Metrics, value: &str, room: f64) -> usize {
-    1 + crate::ui::wrap(value, (room / m.cw).floor().max(8.0) as usize).len()
+    1 + value_lines(value, (room / m.cw).floor().max(8.0) as usize).len()
 }
 
 /// A fact among settings: its name in the text's size and ink, its value at the value column in the same size, muted.
@@ -787,7 +822,7 @@ fn stated(pen: &mut Pen, c: &Placed, name: &str, value: &str) {
     let vx = (c.area.left + c.column).max(x);
     let line = m.ch * 1.2;
     if c.h > m.row() + 1.0 {
-        let lines = crate::ui::wrap(value, ((c.end - vx) / m.cw).floor().max(8.0) as usize);
+        let lines = value_lines(value, ((c.end - vx) / m.cw).floor().max(8.0) as usize);
         // the name's line and the value's, centered on the row: line k's middle at top + (k + 0.5) lines
         let top = c.mid - (lines.len() + 1) as f64 * line / 2.0;
         let at = |k: usize| (top + (k as f64 + 0.5) * line).round() + m.px(BASELINE);

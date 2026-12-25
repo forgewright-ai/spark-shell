@@ -260,3 +260,33 @@ pub fn drive_names() -> Vec<String> {
     names.push(a.subpage_title().unwrap_or_default());
     names
 }
+
+/// About opened from system at 600 wide: the words cut, none wanted (the designer, 2026-12-25: "project" was drawn
+/// small, then cut; a value keeps the row's size and wraps).
+pub fn about_cut_at_600() -> Vec<String> {
+    let mut a = settings(&[]);
+    let p = a.providers.iter().position(|p| p.label == "system").unwrap();
+    let uri = "spark-shell://system/rows/details".to_string();
+    let tr = spark_theme::lang::tr;
+    let row = |id: &str, t: &str, v: &str| serde_json::json!({"id": id, "sign": "blank", "text": tr(t), "tool": null, "more": [], "columns": [v], "children": null, "group": "spark-shell", "row_kind": "fact"});
+    // as system_details_page says it (src/system.sh)
+    let about = serde_json::json!({"title": "about", "state": "", "rows": [
+        row("system:version", "version", &tr("no version given")), row("system:folder", "install folder", "/var/tmp/u41pics4/repo"),
+        {"id": "system:project", "sign": "blank", "text": tr("project"), "tool": {"name": "about_site", "arguments": {}, "said": "open"}, "more": [],
+         "columns": ["github.com/forgewright-ai/spark-shell"], "children": null, "group": "spark-shell", "row_kind": "does"},
+        {"id": "system:license", "sign": "blank", "text": tr("license"), "tool": null, "more": [], "columns": ["mit"], "children": null, "group": "spark-shell",
+         "page": "spark-shell://system/page/x", "row_kind": "goes"},
+        row("system:cpu", "processor", "Linux")]});
+    a.folder = Some((p, uri.clone(), spark_dialog::model::rows(&about.to_string()).unwrap()));
+    a.view = View::Folder(p, uri);
+    a.came_from = vec![View::Section(p)];
+    let mut cut = vec![];
+    for lit in [None, Some("system:project")] {
+        if let Some(id) = lit {
+            light(&mut a, id);
+        }
+        let s = scene_of(&mut a);
+        cut.extend(words(&s).into_iter().map(|w| w.0).filter(|w| w.contains('\u{2026}')));
+    }
+    cut
+}
