@@ -1237,3 +1237,11 @@ fn a_players_row_says_pause_or_play_and_skips() {
     let a = lit("media", "A lecture on maps");
     assert_eq!(a.key_places(1).unwrap().enter.word, "play");
 }
+
+/// A player's row in the window, at 12 and 16 points: its title takes the width up to the player's name, which ends
+/// at the row's end; they never touch (the sound page, group two).
+#[test]
+fn a_players_title_takes_the_row_up_to_its_name() {
+    let found: Vec<String> = [12.0, 16.0].into_iter().flat_map(common::player_rows_hold).collect();
+    assert!(found.is_empty(), "{found:#?}");
+}

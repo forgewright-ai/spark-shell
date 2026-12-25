@@ -753,3 +753,90 @@ pub fn open_said() -> (String, String) {
     let rows = spark_dialog::model::rows(&page.to_string()).expect("the rows").rows;
     (rows[0].columns[0].clone(), rows[1].columns[0].clone())
 }
+
+/// The sound page's player rows in the window (600 px) at `points`, each lit in turn, one with a title too long for
+/// the row: what is wrong with them, none where a title takes the width up to its player's name (past the value
+/// column when it needs the room), the name ends at the row's end, and the two never touch.
+pub fn player_rows_hold(points: f64) -> Vec<String> {
+    use spark_dialog::app::Item;
+    let m = at_points(points);
+    let (w, h) = (600.0, 834.0);
+    let mut found = vec![];
+    for (id, long) in [
+        ("media:row:mpv", false),
+        ("media:row:firefox.instance_1_42", false),
+        ("media:row:firefox.instance_1_42", true),
+    ] {
+        let mut a = tree_page("output", w, h);
+        a.pane_fits = scene::splits(&m, w);
+        a.wide = scene::wide(&m, w);
+        a.wide3 = scene::wide3(&m, w);
+        a.size = scene::size(&a, &m, w, h);
+        let media = a.providers.iter().position(|p| p.label == "media").expect("media");
+        let r = a.providers[media].rows.rows.iter().position(|r| r.id == id).unwrap_or_else(|| panic!("{id}"));
+        if long {
+            a.providers[media].rows.rows[r].text = "A lecture on maps and the people who drew them, recorded live in Lisbon".into();
+        }
+        let row = a.providers[media].rows.rows[r].clone();
+        let at = a
+            .picks()
+            .iter()
+            .position(|it| matches!(it, Item::Row(p, q) if *p == media && *q == r))
+            .expect("the player");
+        (a.in_list, a.sel, a.list_keys) = (true, at, true);
+        let s = scene::build(&a, &nord(), &m, w, h, &[]);
+        let texts: Vec<(f64, f64, f64, String)> = s
+            .steps
+            .iter()
+            .filter_map(|st| match st {
+                Step::Text { x, y, text, size, .. } => {
+                    let adv = face_adv(points, *size);
+                    let lead = (text.len() - text.trim_start().len()) as f64 * adv;
+                    Some((x + lead, x + lead + text.trim().chars().count() as f64 * adv, *y, text.trim().to_string()))
+                }
+                _ => None,
+            })
+            .collect();
+        let Some(column) = texts.iter().find(|t| t.3 == "Jabra").map(|t| t.0) else {
+            found.push(format!("{points} pt: no device value drawn"));
+            continue;
+        };
+        let player = row.columns[0].clone();
+        let head: String = row.text.chars().take(8).collect();
+        // the name, then the title on its line
+        let pair = texts.iter().filter(|n| n.3 == player).find_map(|n| {
+            texts
+                .iter()
+                .find(|t| (t.2 - n.2).abs() < m.row() / 2.0 && t.3.starts_with(&head))
+                .map(|t| (t, n))
+        });
+        let Some((title, name)) = pair else {
+            found.push(format!("{points} pt: {player}: its title and name are not drawn on one line"));
+            continue;
+        };
+        let adv = face_adv(points, Size::Main);
+        let needs = title.0 + row.text.chars().count() as f64 * adv > column;
+        if !long && title.3 != row.text {
+            found.push(format!("{points} pt: {player}: {:?} cut though it fits", title.3));
+        }
+        if long && !title.3.ends_with('\u{2026}') {
+            found.push(format!("{points} pt: {player}: a title too long is not cut: {:?}", title.3));
+        }
+        if needs && title.1 <= column {
+            found.push(format!(
+                "{points} pt: {player}: the title ends at {:.0}, at or before the value column {column:.0}",
+                title.1
+            ));
+        }
+        if title.1 + face_adv(points, Size::Small) > name.0 {
+            found.push(format!(
+                "{points} pt: {player}: the title ends at {:.0}, touching the name at {:.0}",
+                title.1, name.0
+            ));
+        }
+        if name.1 < w - 4.0 * m.cw {
+            found.push(format!("{points} pt: {player}: the name ends at {:.0}, short of the row's end", name.1));
+        }
+    }
+    found
+}

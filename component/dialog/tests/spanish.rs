@@ -278,3 +278,11 @@ fn an_open_network_is_said_as_open_not_to_open_in_spanish() {
     spanish();
     assert_eq!(common::open_said(), ("abierta".to_string(), "abrir".to_string()));
 }
+
+/// A player's row in Spanish, at 12 and 16 points in the window: the title up to the name at the row's end.
+#[test]
+fn a_players_title_takes_the_row_up_to_its_name_in_spanish() {
+    spanish();
+    let found: Vec<String> = [12.0, 16.0].into_iter().flat_map(common::player_rows_hold).collect();
+    assert!(found.is_empty(), "{found:#?}");
+}
