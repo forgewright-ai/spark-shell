@@ -8,7 +8,8 @@
   sets it, they say so in one row, and `spark-shell quiet boot on`
   applies it.
 - `spark-shell quiet boot on` now sets up a plain boot screen on
-  Debian, Ubuntu and Void: "loading operating system" with dots at the top left, "press
+  Debian, Ubuntu, Void, Arch with GRUB, openSUSE with classic GRUB and
+  Fedora: "loading operating system" with dots at the top left, "press
   ESC for boot menu" for two seconds, and "disk password:" where a disk
   asks for one. It is in English, Portuguese or Spanish, from the
   system's language, and names no system or machine. It uses the
@@ -23,12 +24,18 @@
   rc.local that is not executable or can end early keeps the plain
   quiet boot.
 - With the boot screen, GRUB's own "Loading Linux" text is hidden on
-  Debian and Void. Esc in the first two seconds opens a readable menu, and
+  Debian, Void, Arch and openSUSE. Esc in the first two seconds opens a readable menu, and
   GRUB's text stays as it is where it has a password or colors of its
   own. After the rebuild, `on` checks the new GRUB menu and puts
   everything back if it fails.
 - A rebuild of the boot image that fails puts every boot file back,
   and quiet boot stays off.
+- Quiet boot now works on Arch with GRUB and openSUSE with classic
+  GRUB, by lines of its own at the end of `/etc/default/grub` that
+  `spark-shell quiet boot off` removes, and on Fedora by `grubby`, which
+  adds only the quiet words no boot entry has yet. A
+  `/etc/default/grub` that is a link or that sh cannot read is left
+  as it is.
 - `spark-shell check` says in its quiet row when the boot screen is not
   whole, or no longer fits the disks or a serial console.
 
