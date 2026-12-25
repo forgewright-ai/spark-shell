@@ -6538,7 +6538,7 @@ for _u48aw in $_u48aws; do
             /^  [^ 0-9]/ { for (l in list) { h = "  " l; if (substr($0, 1, length(h)) != h) continue
                     t = substr($0, length(h) + 1); if (t !~ /^ /) print "label touches: " $0
                     match(t, /^ */); lists++; lc[clen(h) + RLENGTH] = 1 } }
-            { if (clen($0) > 79) print "past 79: " $0 }
+            /^  / { if (clen($0) > 79) print "past 79: " $0 }   # the rows; the prompt line runs on with the answer
             END { for (c in rc) nr++; for (c in lc) nl++
                   if (rows != 7 || nr != 1) print "rows " rows ", columns " nr
                   if (lists < 3 || nl != 1) print "list rows " lists ", columns " nl }')
