@@ -25,6 +25,8 @@
 - An undo kept from v0.237 with a keyboard band, mouse scroll,
   touchpad scroll or touchpad click step takes the new names at update
   and runs again.
+- With no layout saved, choosing or adding the default layout no
+  longer saves it twice.
 
 ## v0.237
 

@@ -631,8 +631,9 @@ layout_keyboard() {   # layout_keyboard [use LAYOUT | next | add LAYOUT | remove
             esac ;;
         header) [ "$#" = 2 ] || refuse "$(tl '%s: %s takes on or off (keyboard header)' keyboard header)"; screen_keyboard_band "$2" || exit 1 ;;
         add) [ "$#" = 2 ] || refuse "$(tl 'keyboard add takes one layout: us, br, de+nodeadkeys')"
-            case " $KEYBOARD " in *" $2 "*) kb_said $KEYBOARD; return 0 ;; esac
-            layout_keyboard ${KEYBOARD:-${XKB_DEFAULT_LAYOUT:-us}} "$2" ;;   # sway's own layout stays, the new one beside it
+            _kl=${KEYBOARD:-${XKB_DEFAULT_LAYOUT:-us}}   # the layouts in use: the default where none is saved
+            case " $_kl " in *" $2 "*) kb_said $_kl; return 0 ;; esac
+            layout_keyboard $_kl "$2" ;;   # sway's own layout stays, the new one beside it
         remove) [ "$#" = 2 ] || refuse "$(tl 'keyboard remove takes one layout')"
             case " $KEYBOARD " in *" $2 "*) ;; *) refuse "$(tl '%s is not one of your layouts: %s' "$2" "${KEYBOARD:-${XKB_DEFAULT_LAYOUT:-us}}")" ;; esac
             _kr=$(printf '%s\n' $KEYBOARD | grep -vxF -- "$2" | tr '\n' ' ' | sed 's/ $//')
@@ -642,7 +643,7 @@ layout_keyboard() {   # layout_keyboard [use LAYOUT | next | add LAYOUT | remove
             _a=$(kb_names | cut -f1); _i=0
             for _x in $KEYBOARD; do if [ "$_i" = "${_a:-0}" ]; then echo "$PANEL_TICK $_x"; else echo "  $_x"; fi; _i=$((_i + 1)); done ;;
         use) [ "$#" = 2 ] || refuse "$(tl '%s %s takes %s' keyboard use LAYOUT)"
-            case " $KEYBOARD " in *" $2 "*) ;; *) layout_keyboard add "$2" >/dev/null ;; esac   # not yours yet: added, then switched to
+            case " ${KEYBOARD:-${XKB_DEFAULT_LAYOUT:-us}} " in *" $2 "*) ;; *) layout_keyboard add "$2" >/dev/null ;; esac   # not yours yet: added, then switched to
             wm_up || refuse "$(tl 'a layout switch needs the desktop')"
             _i=$(printf '%s\n' $KEYBOARD | awk -v n="$2" '$0 == n {print NR - 1; exit}')
             kb_switch "${_i:-0}" || refuse "$(tl '%s did not switch the layout' "$WM_NAME")"

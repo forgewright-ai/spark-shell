@@ -4608,6 +4608,15 @@ rc2=0; out2=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" bar panel keyboard re
 kb2=$(sed -n 's/^KEYBOARD=//p' "$HOME/.config/spark-shell/config" | tr -d '"')
 [ "$rc$rc2" = 00 ] && [ "$kb1" = "${kb0:-us} de" ] && [ "$kb2" = "${kb0:-us}" ] \
     && [ "$out" = 'layout de' ] && ok "keyboard: a layout not among yours, picked, is added beside them and typed in; remove takes it off" || bad "keyboard add and remove" "rc=$rc$rc2 $out | $out2 | $kb0 | $kb1 | $kb2"
+# the layouts in use where none is saved are the default: use and add of the default save nothing (the security review)
+printf '! layout\n  us  English (US)\n  br  Portuguese (Brazil)\n  de  German\n  fr  French\n  gb  English (UK)\n  es  Spanish\n  it  Italian\n' > "$H/xkb/seven.lst"
+_kbc=$HOME/.config/spark-shell/config; cp "$_kbc" "$H/cfg.kb"
+_kbr() { grep -v '^KEYBOARD=' "$H/cfg.kb" > "$_kbc" || :; }
+_kbr; rc=0; out=$(SWAYSOCK=$H/sock SPARK_SHELL_XKB_LST=$H/xkb/seven.lst PATH="$H/lx:$PATH" sh "$SH" bar panel keyboard use us 2>&1) || rc=$?
+rc2=0; out2=$(SWAYSOCK=$H/sock SPARK_SHELL_XKB_LST=$H/xkb/seven.lst PATH="$H/lx:$PATH" sh "$SH" desktop keyboard add us 2>&1) || rc2=$?
+[ "$rc$rc2" = 00 ] && ! grep -q '^KEYBOARD=' "$_kbc" \
+    && ok "keyboard: with no KEYBOARD saved, use and add of the default layout save nothing (never KEYBOARD=us us)" || bad "keyboard default layout" "rc=$rc$rc2 $out | $out2 | $(grep '^KEYBOARD' "$_kbc")"
+cp "$H/cfg.kb" "$_kbc"; rm -f "$H/cfg.kb" "$H/xkb/seven.lst"
 # the on-screen keyboard (A3.2): shown and hidden by the verb, the step and the tool; spark-bar's keyboard job started
 # through sway with the bar's look, once, and ended by TERM. A stand-in job writes its pid as the real one does
 mkdir -p "$H/osk/bin" "$H/osk/run"
