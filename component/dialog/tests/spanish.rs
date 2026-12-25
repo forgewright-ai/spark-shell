@@ -372,3 +372,10 @@ fn apps_page_speaks_spanish() {
     spanish();
     common::apps_page_is_said_in_the_language(&["sistema", "aplicaciones ocultas", "ninguna", "abrir", "detalles", "ocultar", "mover"]);
 }
+
+/// Help (group six): its parts whole, a long name wrapped, the count once at full screen.
+#[test]
+fn help_is_whole_in_spanish() {
+    spanish();
+    common::help_is_whole_in_the_language(&["teclas"]);
+}

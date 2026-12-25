@@ -1095,3 +1095,31 @@ pub fn apps_page_is_said_in_the_language(want: &[&str]) {
         assert!(!said.iter().any(|w| w.contains('\u{2026}')), "{w}x{h}: a word is cut: {said:?}");
     }
 }
+
+/// Help, as Enter on home's help opens it (group six): its parts whole, a long one wrapped under itself; at full screen
+/// the count once, under the title, and the lit part's tasks in the pane whole, never cut for a key.
+pub fn help_is_whole_in_the_language(want: &[&str]) {
+    for (w, h) in PAGE_SIZES {
+        let mut a = App::new(spark_dialog::app::Config::default(), &[]);
+        a.view = spark_dialog::app::View::Help;
+        a.came_from = vec![spark_dialog::app::View::Home];
+        a.pixels = true;
+        a.pane_fits = spark_dialog::scene::splits(&M, w);
+        a.wide = spark_dialog::scene::wide(&M, w);
+        a.tall2 = spark_dialog::scene::two_columns(&M, w);
+        a.rest_light();
+        a.size = spark_dialog::scene::size(&a, &M, w, h);
+        let s = spark_dialog::scene::build(&a, &nord(), &M, w, h, &[]);
+        let said: Vec<String> = words(&s).into_iter().map(|w| w.0).collect();
+        assert!(!said.iter().any(|w| w.contains('\u{2026}')), "{w}x{h}: a word is cut: {said:?}");
+        for word in want {
+            assert!(said.iter().any(|s| s == word), "{w}x{h}: {word:?} not said in {said:?}");
+        }
+        if w == 1920.0 {
+            // the path line holds no count: the title's line says it
+            let tail = spark_theme::lang::trf("%s shortcuts", "0")[2..].to_string();
+            let on_path: Vec<_> = words(&s).into_iter().filter(|w| w.0.ends_with(&tail) && w.2 < 100.0).collect();
+            assert!(on_path.is_empty(), "the count is said under the title, not on the path line: {on_path:?}");
+        }
+    }
+}

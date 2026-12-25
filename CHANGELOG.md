@@ -53,6 +53,12 @@
   their title and count, and the lit app's actions at the right.
 - Apps on a turned screen: the list, then the lit app's actions
   beside it.
+- Help: a long part name wraps instead of being cut; at full screen
+  the count stands under the title only, and a task in the pane
+  takes the full width with its key beside its first line or under
+  it, never cut.
+- Calendar at full screen: view is said in your language, and new
+  is no longer listed beside the row that holds it.
 - Apps: the lit app's actions are open, details, hide and move,
   each with its key; category names and hidden apps are said in
   your language and no longer cut.

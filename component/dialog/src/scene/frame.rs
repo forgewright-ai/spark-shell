@@ -561,7 +561,11 @@ pub(super) fn row_acts(app: &App, r: &model::Row) -> Vec<Act> {
         out.push(Act::key(&word, &enter, Target::Key(HintKey::Enter)));
     }
     if r.page.is_some() {
-        out.push(Act::key("view", keys.label(HintKey::View), Target::Key(HintKey::View)));
+        out.push(Act::key(
+            &spark_theme::lang::trc("hint", "view"),
+            keys.label(HintKey::View),
+            Target::Key(HintKey::View),
+        ));
     }
     let first = usize::from(r.tool.is_some());
     for (k, c) in r.more.iter().enumerate() {
@@ -799,6 +803,11 @@ pub(super) fn bar_acts(app: &App) -> Vec<Act> {
             continue;
         };
         if words.is_empty() || matches!(action, HintKey::Escape | HintKey::Help | HintKey::Up | HintKey::Down | HintKey::Actions) {
+            continue;
+        }
+        // new where a row of the list wears its key (calendar's "new reminder F7", group six): the row says it
+        let new = app.cfg.keys.label(HintKey::New);
+        if action == HintKey::New && !new.is_empty() && app.picks().iter().any(|it| app.row_ref(it).is_some_and(|r| r.key.as_deref() == Some(new))) {
             continue;
         }
         // Enter's word as the key row says it (cyan, v0.231: "explore Enter" beside "open Enter")

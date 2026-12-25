@@ -340,3 +340,10 @@ fn apps_page_speaks_portuguese() {
         "mover",
     ]);
 }
+
+/// Help (group six): its parts whole, a long name wrapped, the count once at full screen.
+#[test]
+fn help_is_whole_in_portuguese() {
+    portuguese();
+    common::help_is_whole_in_the_language(&["aplicativos e", "janelas", "teclas"]);
+}

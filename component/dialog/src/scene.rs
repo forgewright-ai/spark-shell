@@ -1320,6 +1320,8 @@ fn path(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) {
                 .unwrap_or_default();
             [count, order].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(crate::ui::SEP)
         }
+        // full screen's frame says it under help's title (group six)
+        (View::Help, _) if columns::count(&m, g.w) == 3 => String::new(),
         (View::Help, _) => spark_theme::lang::trf("%s shortcuts", &app.shortcuts().to_string()),
         _ => String::new(),
     };
@@ -1891,21 +1893,34 @@ fn name_lines(m: &Metrics, name: &str, room: f64, most: usize) -> Vec<String> {
     out
 }
 
-/// The most lines a topic of help takes.
-const HELP_LINES: usize = 4;
-
-/// A row of help: what you do, and its key at the row's end, or none.
-/// A help row's height: one row, or a row a line where its words and its key do not fit the row together (line 164):
-/// two, or as many as the words need in the room the row draws them in, so they stand whole.
-fn help_h(m: &Metrics, room: f64, words: &str, key: &str) -> f64 {
-    let key_w = if key.is_empty() { 0.0 } else { cells(key) as f64 * m.sw + m.px(28.0) };
-    let need = cells(words) as f64 * m.cw + key_w + m.px(48.0);
-    if need <= room {
-        return m.row();
+/// A task of help in `room` (group six's layout rule): one row where the task and its key fit; else the task wrapped
+/// at the row's width, its key at the right of the first line where that line holds both, or on a line of its own under
+/// the task, at the right. The lines past the first go to `after`, lit and clicked as the task is.
+fn help_task(m: &Metrics, room: f64, words: &str, key: &str, muted: bool, pick: Option<usize>, after: &mut Vec<Row>) -> (f64, K) {
+    let key_w = if key.is_empty() { 0.0 } else { (cells(key) + 4) as f64 * m.sw };
+    let text = room.min(m.px(ROW_MAX)) - m.px(48.0);
+    if cells(words) as f64 * m.cw + key_w <= text {
+        return (m.row(), help_row(words, key, muted));
     }
-    // the row's words end at ROW_MAX from the list's edge, before the key and the chevron's room
-    let drawn = room.min(m.px(ROW_MAX - 24.0)) - key_w - m.px(20.0);
-    name_lines(m, words, drawn, HELP_LINES).len().max(2) as f64 * m.row()
+    let n = (text / m.cw).floor().max(8.0) as usize;
+    let lines = crate::ui::wrap(words, n);
+    let first = lines.first().cloned().unwrap_or_default();
+    let beside = cells(&first) as f64 * m.cw + key_w <= text;
+    for line in lines.iter().skip(1) {
+        after.push(Row {
+            h: m.px(26.0),
+            pick,
+            k: help_row(line, "", muted),
+        });
+    }
+    if !beside && !key.is_empty() {
+        after.push(Row {
+            h: m.px(30.0),
+            pick,
+            k: help_row("", key, muted),
+        });
+    }
+    (m.row(), help_row(&first, if beside { key } else { "" }, muted))
 }
 
 fn help_row(words: &str, key: &str, muted: bool) -> K {
@@ -2263,14 +2278,33 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             // a key of help (v0.162): what you do, the key at the row's end in the smaller text; muted where it opens
             // nothing (#a4-help-rework)
             // a topic too long for its row beside its key takes two lines, whole (line 164)
-            Item::Key(words, key, go) => Some((help_h(m, room, words, key), help_row(words, key, go.is_none()))),
+            // group six: a task takes the row's width and wraps, never squeezed for its key; the key stands at the
+            // right of its first line, or under the task at the right where that line cannot hold both
+            Item::Key(words, key, go) => {
+                let p = if shape.still { None } else { pick(at) };
+                Some(help_task(m, room, words, key, go.is_none(), p, &mut after))
+            }
             // a row of help that opens a page (#a4-help): its words, and its key where the task is one
-            Item::HelpGo(_, words, key) => Some((help_h(m, room, words, key), help_row(words, key, false))),
-            // a part of help (group six): its name, and how many rows it opens to
-            Item::HelpPart(k) => Some((
-                one,
-                plain(&spark_theme::lang::tr(k), app.help_part_count(k).map(|n| n.to_string()).unwrap_or_default()),
-            )),
+            Item::HelpGo(_, words, key) => {
+                let p = if shape.still { None } else { pick(at) };
+                Some(help_task(m, room, words, key, false, p, &mut after))
+            }
+            // a part of help (group six): its name, and how many rows it opens to; a long name wraps under itself
+            Item::HelpPart(k) => {
+                let name = spark_theme::lang::tr(k).to_string();
+                let n = ((layout::value_stop(m) - m.px(16.0)) / m.cw).floor().max(8.0) as usize;
+                let mut lines = crate::ui::wrap(&name, n).into_iter();
+                let first = if cells(&name) > n { lines.next().unwrap_or_default() } else { name.clone() };
+                if cells(&name) > n {
+                    let p = if shape.still { None } else { pick(at) };
+                    after.extend(lines.map(|line| Row {
+                        h: m.px(26.0),
+                        pick: p,
+                        k: plain(&line, String::new()),
+                    }));
+                }
+                Some((one, plain(&first, app.help_part_count(k).map(|n| n.to_string()).unwrap_or_default())))
+            }
             Item::Fact(name, value) => Some((one, K::Stated(name.clone(), value.clone()))),
             // a step of spark's plan: the row it changes as it will be, or an action in its words (crate::plan)
             Item::Planned(n) => Some(match app.planned_row(it) {
@@ -2299,8 +2333,9 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 // a name takes the room to its key, then wraps on rows of its own, lit and clicked as it is: never
                 // cut (group six: "abrir no aplicat..." in pt_BR)
                 if let Some((_, K::One { name, key, .. })) = &mut made {
-                    let keyed = if key.is_empty() { 0.0 } else { (cells(key) + 4) as f64 * m.sw };
-                    let n = ((room - keyed - m.px(24.0)) / m.cw).floor().max(8.0) as usize;
+                    // the key's chip, its air, and the chevron's room the keys keep where a row has both
+                    let keyed = if key.is_empty() { 0.0 } else { cells(key) as f64 * m.sw + m.px(60.0) };
+                    let n = ((room - keyed - m.px(shape.pad) - m.px(12.0)) / m.cw).floor().max(8.0) as usize;
                     if cells(name) > n {
                         let mut lines = crate::ui::wrap(name, n).into_iter();
                         *name = lines.next().unwrap_or_default();
@@ -5271,35 +5306,45 @@ mod tests {
         assert_eq!(more(88.0 + 100.0 + 30.0 + 24.0).as_deref(), Some("2 more"));
     }
 
-    /// December review, dialog-scene-4: a topic of help too long for two lines beside its key takes a third, whole;
-    /// its second line was cut where the word break left it more than the room.
+    /// December review, dialog-scene-4, and group six's layout rule: a topic of help takes as many lines as it needs,
+    /// whole, at the row's width; its key stands at the right of the first line where that line holds both, else on a
+    /// line of its own under the task. A task is never squeezed for its key.
     #[test]
     fn a_help_topic_takes_as_many_lines_as_it_needs() {
         let m = Metrics::SHEET;
         let long = "open the row under it; a file, a window or a copied entry is lit first, and a second click opens it";
-        let two = "move the light to the next row of the list, or the next list";
-        let lines_of = |words: &str, w: f64| {
-            let h = help_h(&m, w - 36.0, words, "click");
+        let lines_of = |words: &str, key: &str, w: f64| {
+            let mut after = vec![];
+            let (h, k) = help_task(&m, w - 36.0, words, key, false, Some(0), &mut after);
+            let mut rows = vec![Row { h, pick: Some(0), k }];
+            rows.append(&mut after);
+            let keyed: Vec<usize> = rows
+                .iter()
+                .enumerate()
+                .filter(|(_, r)| matches!(&r.k, K::One { key: k, .. } if !k.is_empty()))
+                .map(|(i, _)| i)
+                .collect();
             let mut p = pen();
-            let row = Row {
-                h,
-                pick: None,
-                k: help_row(words, "click", false),
-            };
-            layout::list(&mut p, &[row], spec(area(w, 400.0), Shape::PLACE.still()));
-            let lines: Vec<String> = said(&p).into_iter().map(|w| w.0).filter(|w| w != "click").collect();
-            (h / m.row(), lines)
+            layout::list(&mut p, &rows, spec(area(w, 400.0), Shape::PLACE.still()));
+            let lines: Vec<String> = said(&p).into_iter().map(|w| w.0).filter(|w| w != key).collect();
+            (rows.len(), lines, keyed)
         };
         for w in [640.0, 600.0, 480.0] {
-            let (rows, lines) = lines_of(long, w);
+            let (rows, lines, keyed) = lines_of(long, "click", w);
             assert_eq!(lines.join(" "), long, "{w}: whole, on {rows} rows");
-            assert_eq!(rows, lines.len() as f64, "{w}: a row a line");
+            assert!(
+                keyed.len() == 1 && (keyed[0] == 0 || keyed[0] == rows - 1),
+                "{w}: the key once, on the first line or under"
+            );
         }
-        assert_eq!(lines_of(long, 600.0).0, 3.0);
-        // a topic that two lines hold keeps its two rows and its break
-        let (rows, lines) = lines_of(two, 600.0);
-        assert_eq!((rows, lines.join(" ").as_str(), lines.len()), (2.0, two, 2));
-        assert_eq!(help_h(&m, 564.0, "undo", "Ctrl+z"), m.row());
+        // a key too long for the first line stands under the task, on a line of its own
+        let (rows, lines, keyed) = lines_of("snap a window to a half or a quarter of its screen", "Super+Ctrl+arrow", 380.0);
+        assert_eq!(
+            (lines.join(" ").as_str(), keyed),
+            ("snap a window to a half or a quarter of its screen", vec![rows - 1])
+        );
+        // one that fits keeps its row
+        assert_eq!(lines_of("undo", "Ctrl+z", 600.0).0, 1);
     }
 
     #[test]
