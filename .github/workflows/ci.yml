@@ -501,7 +501,7 @@ jobs:
     needs: [lint, plan]   # no build: they start at lint's end, not every build's (CI's cut, 2026-12-19)
     if: contains(format(' {0} ', needs.plan.outputs.jobs), ' fedora ')
     runs-on: ubuntu-latest
-    container: mirror.gcr.io/library/fedora:44@sha256:43b29f65a41eb9c35e1cd5323e3bdf3b655c2357a9f4f1ff2f9c2798e5045d80   # a versioned release: pinned, bump the digest with the next Fedora
+    container: mirror.gcr.io/library/fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c   # a versioned release: pinned, bump the digest with the next Fedora
     timeout-minutes: 32   # the suite cuts itself at 25 (1500 s)
     # its parts in two runners, as Arch's are: with bash as sh and the eight side by side on one, the longest part
     # took 1219 s of the 1500 on 2026-12-13 (run 49152774179; 743 s three days before), one slow day from a cut with
@@ -617,19 +617,19 @@ jobs:
             prep: apt-get -o Acquire::Retries=3 update -qq && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq git jq diffutils >/dev/null
             install: DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq
             proof: dbus keepassxc qtwayland5
-          # an Ubuntu container fetches from azure.archive.ubuntu.com, the mirror inside GitHub's network, and apt
-          # tries three times: archive.ubuntu.com failed to connect from the runners three times in an hour (v0.133)
+          # an Ubuntu container has three mirrors, and apt tries each three times: archive.ubuntu.com, the image's own,
+          # failed to connect from the runners three times in an hour (v0.133). Their order: at APT_BOUND below
           - family: ubuntu   # the Debian family's file: Ubuntu says ID_LIKE=debian
             distro: debian
             bar_lang: es_ES.UTF-8   # the bar's proof in Spanish on this row, its words read from lang/es.po; English on the others
             image: ubuntu:24.04@sha256:68ee22004a9109b44973313b02ff7b1de250f1de0f5ecb628d73f579aaff33ac
-            prep: printf 'http://azure.archive.ubuntu.com/ubuntu/\tpriority:1\nhttp://mirrors.edge.kernel.org/ubuntu/\tpriority:2\nhttp://archive.ubuntu.com/ubuntu/\tpriority:3\n' > /etc/apt/mirrors.txt && sed -i -E 's|^(URIs:) .*|\1 mirror+file:/etc/apt/mirrors.txt|' /etc/apt/sources.list.d/ubuntu.sources && printf '%s' "$APT_BOUND" > /usr/local/bin/apt-bound && chmod 755 /usr/local/bin/apt-bound && apt-bound 60 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o APT::Update::Error-Mode=any update -qq && apt-bound 60 env DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq --download-only git jq diffutils && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq git jq diffutils >/dev/null
+            prep: printf 'http://mirrors.edge.kernel.org/ubuntu/\tpriority:1\nhttp://archive.ubuntu.com/ubuntu/\tpriority:2\nhttp://azure.archive.ubuntu.com/ubuntu/\tpriority:3\n' > /etc/apt/mirrors.txt && sed -i -E 's|^(URIs:) .*|\1 mirror+file:/etc/apt/mirrors.txt|' /etc/apt/sources.list.d/ubuntu.sources && printf '%s' "$APT_BOUND" > /usr/local/bin/apt-bound && chmod 755 /usr/local/bin/apt-bound && apt-bound 60 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o APT::Update::Error-Mode=any update -qq && apt-bound 60 env DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq --download-only git jq diffutils && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq git jq diffutils >/dev/null
             install: DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq
             proof: dbus keepassxc qtwayland5
           - family: ubuntu-26.04   # sudo-rs and uutils' coreutils (#107)
             distro: debian
             image: ubuntu:26.04@sha256:6a06111c3b0a8600feadb270aec771dc239bf407b25625f93f44ab00e11f4d3c
-            prep: printf 'http://azure.archive.ubuntu.com/ubuntu/\tpriority:1\nhttp://mirrors.edge.kernel.org/ubuntu/\tpriority:2\nhttp://archive.ubuntu.com/ubuntu/\tpriority:3\n' > /etc/apt/mirrors.txt && sed -i -E 's|^(URIs:) .*|\1 mirror+file:/etc/apt/mirrors.txt|' /etc/apt/sources.list.d/ubuntu.sources && printf '%s' "$APT_BOUND" > /usr/local/bin/apt-bound && chmod 755 /usr/local/bin/apt-bound && apt-bound 60 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o APT::Update::Error-Mode=any update -qq && apt-bound 60 env DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq --download-only git jq diffutils && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq git jq diffutils >/dev/null
+            prep: printf 'http://mirrors.edge.kernel.org/ubuntu/\tpriority:1\nhttp://archive.ubuntu.com/ubuntu/\tpriority:2\nhttp://azure.archive.ubuntu.com/ubuntu/\tpriority:3\n' > /etc/apt/mirrors.txt && sed -i -E 's|^(URIs:) .*|\1 mirror+file:/etc/apt/mirrors.txt|' /etc/apt/sources.list.d/ubuntu.sources && printf '%s' "$APT_BOUND" > /usr/local/bin/apt-bound && chmod 755 /usr/local/bin/apt-bound && apt-bound 60 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o APT::Update::Error-Mode=any update -qq && apt-bound 60 env DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq --download-only git jq diffutils && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq git jq diffutils >/dev/null
             install: DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq
             proof: dbus keepassxc qtwayland5
           - family: arch
@@ -647,7 +647,7 @@ jobs:
             proof: dbus keepassxc qt6-wayland
           - family: fedora
             distro: fedora
-            image: fedora:44@sha256:43b29f65a41eb9c35e1cd5323e3bdf3b655c2357a9f4f1ff2f9c2798e5045d80
+            image: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
             # dnf leaves a mirror slower than 100 KB/s for 30 s for the next one (#290, two silent 10-minute stalls)
             prep: printf 'minrate=100k\ntimeout=30\n' >> /etc/dnf/dnf.conf && dnf install -y -q git jq diffutils shadow-utils util-linux >/dev/null
             install: dnf install -y -q
@@ -670,6 +670,8 @@ jobs:
       INSTALL: ${{ matrix.install }}
       PROOF: ${{ matrix.proof }}
       BAR_LANG: ${{ matrix.bar_lang || 'C.UTF-8' }}
+      # The order: mirrors.edge.kernel.org, archive.ubuntu.com, azure.archive.ubuntu.com. azure's, inside GitHub's
+      # network, stood first until it was dropped 9 times in 26 jobs on 2026-12-23, a minute or four each
       # Ubuntu's rows (#448): apt leaves a mirror that fails, not one that answers slowly, and a slow first mirror ran
       # the prep past 10 minutes and the install past 20 on 2026-12-23. apt-bound LIMIT CMD... runs CMD with LIMIT
       # seconds a try; when they run out, the first line of /etc/apt/mirrors.txt goes, said by name, and CMD runs again,
@@ -689,9 +691,9 @@ jobs:
         exit "$rc"
     steps:
       # the container's own start: its package lists and git. Under a minute as a rule. On Ubuntu it reads three
-      # mirrors in order, the one inside GitHub's network first: apt moves on from a mirror that does not resolve or
-      # answer, but not from one that answers slowly, and with mirrors.edge.kernel.org first a slow day there took
-      # this step the job's whole 25 minutes (2026-12-13, run 49059282034) and the packages 14 (2026-12-12)
+      # mirrors in order: apt moves on from one that does not resolve or answer, but not from one that answers slowly.
+      # With mirrors.edge.kernel.org first, as now, and no apt-bound yet, a slow day there took this step the job's
+      # whole 25 minutes (2026-12-13, run 49059282034) and the packages 14 (2026-12-12); apt-bound now drops it
       - name: the container's start, its package lists and git (the family's prep)
         timeout-minutes: 10   # a mirror slower than this fails here, by name
         run: sh -c "$PREP"
@@ -717,6 +719,8 @@ jobs:
       - name: the install timed, the packages alone, in this container
         run: |
           echo "install on $FAMILY: $(( $(date +%s) - $(cat /tmp/install.t0) )) s for the packages" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: pkexec is there after the packages (the firewall's and the network's native operations ask it)
+        run: command -v pkexec >/dev/null || { echo "no pkexec on $FAMILY after its packages"; exit 1; }
       - name: a document from the feeder, a JPEG and a PNG photo scanned through this family's SANE, from its test scanner
         run: python3 -I test/scanners_test.py -v RealSane
       - name: the proof's own (a session bus for the headless sway, which a machine's login makes; wtype, the pad proof's keyboard)

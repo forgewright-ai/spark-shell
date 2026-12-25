@@ -622,19 +622,20 @@ EOF
 }
 # One window key at a time: sway starts each press's run at once, and two runs that read the tree together would
 # both take the same step. A press waits for the one before it to act, a second and a half at most; a lock its
-# run left behind (refused, ended) is taken over at once
+# run left behind (refused, ended) is taken over at once. A lock that cannot be made refuses the press
 layout_key_lockfile() { printf '%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-window.lock"; }
 layout_key_lock() {
     _klf=$(layout_key_lockfile); _kli=0
-    until lock_take "$_klf"; do
-        _klp=$(cat "$_klf" 2>/dev/null) || _klp=''
-        case $_klp in ''|*[!0-9]*) ;; *) kill -0 "$_klp" 2>/dev/null || { lock_drop "$_klf"; continue; } ;; esac
+    while :; do
+        _klr=0; lock_make "$_klf" "$$" || _klr=$?
+        case $_klr in 0) break ;; 2) echo "$(tl "spark-shell: the %s's lock could not be written, so nothing was (%s)" window "$_klf")"; exit 1 ;; esac
+        [ "$(lock_state "$_klf")" != gone ] || ! lock_clear "$_klf" gone "$$" || continue
         _kli=$((_kli + 1)); [ "$_kli" -lt 75 ] || { lock_drop "$_klf"; _kli=0; }
         sleep 0.02
     done
-    echo "$$" > "$_klf"; _klock=1
+    _klock=1
 }
-layout_key_unlock() { [ -n "${_klock:-}" ] || return 0; _klock=''; [ "$(cat "$(layout_key_lockfile)" 2>/dev/null)" != "$$" ] || lock_drop "$(layout_key_lockfile)"; }
+layout_key_unlock() { [ -n "${_klock:-}" ] || return 0; _klock=''; _klp=''; { read -r _klp < "$(layout_key_lockfile)"; } 2>/dev/null || :; [ "$_klp" != "$$" ] || lock_drop "$(layout_key_lockfile)"; }
 # Super+Ctrl+arrow as the default binding sends it (the table of 2026-11-28): where a screen is that way, two taps
 # of the same arrow within LAYOUT_TAP_CS send the window there at once, and a tap alone acts when that time is up;
 # where none is, a tap acts at once. One tap waits at a time, for the window or the pad's entry that had the keyboard:
