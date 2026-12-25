@@ -15,7 +15,7 @@ VPN WPA2 WPA3 DNS DHCP OpenVPN WireGuard NetworkManager DBus
 ALSA CUPS CMYK
 
 # systems, programs and makers
-AI WSL Linux Flatpak Python Adobe GRUB
+AI WSL Linux Flatpak Python Adobe GRUB Ghostty
 
 # the tree's own files and config keys, as written
 CREDITS LICENSE LOGIN QUIET_BOOT

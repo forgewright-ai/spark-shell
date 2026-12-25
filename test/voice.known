@@ -281,11 +281,9 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 6	home: size takes auto, a size from 6 to 40, bigger or smaller
 6	home: spacing takes none, groups or rows
 6	home: types takes file endings: txt md
-3	how large the words are in terminals and home.
 3	how large the words in home are.
 3	how long the screen stays on when nobody uses it.
 3	how much air stands between the apps.
-3	how much of the wallpaper shows through windows.
 3	how you talk to spark: a click on the mic, or off.
 6	idle takes off, or nothing: the idle screen now
 7	install NetworkManager
@@ -471,7 +469,7 @@ A	loading…
 10	readme:Login and unlock use the same keys in a fixed panel. A PIN prompt
 10	readme:Login draws the same keys in its own window and keeps a number pad for a
 10	readme:The dialog, bar and winpad share the Rust library in `component/theme`.
-10	readme:To offer a theme of yours to everyone, choose "publish to the Gallery" on
+10	readme:To offer a theme of yours to everyone, choose "publish" on
 10	readme:a home of its own with sudo refused. `sh test/lane.sh` names the jobs
 10	readme:alone. The clone checks by its own copy of that rule's list,
 10	readme:as your theme. **Theme's own** puts the theme you wear on the login
@@ -737,7 +735,6 @@ A	loading…
 4	the selected volume changed or disappeared; refresh the devices
 4	the selected volume's mounts changed; refresh the devices
 4	the side bar or its tray could not start; the previous placement was restored
-3,7	the signs the bar and home draw: Stone, Star or Banner.
 4	the structured result does not match its declared schema; the action may have happened
 10	the theme plays its own opening and closing
 4	the tray could not start; the previous setting was restored
@@ -748,7 +745,6 @@ A	loading…
 4	the undo journal names an unavailable operation; no recovery was started
 4	the volume has multiple mount points; choose one in the native file manager
 4	the volume is unlocked; it holds LVM volumes, use the native tools
-3	the wallpaper moves where the theme has a moving one.
 6	theme: %s takes a word
 6	theme: alpha takes 0 to 1
 6	theme: animation takes none, %s, next or back
@@ -801,6 +797,7 @@ A:es	turn off "set automatically" first
 6	volume takes up, down, mute or mic
 10	wallpaper: %s is not a file of yours
 10	wear a theme first
+10	dialog motion
 3	when it is on, click the mic to talk.
 6	window %s takes left, right, up or down
 6	window resize takes left or right
