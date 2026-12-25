@@ -454,8 +454,14 @@ class Provider(unittest.TestCase):
         with Host(self, section="printers") as p:
             rows = p.rows("spark-shell://printers/rows")["rows"]
             self.assertEqual([row["id"] for row in rows], ["printers:why"])
-            self.assertIn("start or reconnect to CUPS", rows[0]["text"])
+            self.assertIn("start or reconnect to cups", rows[0]["text"])
             self.assertIsNone(rows[0]["tool"])
+        # in Portuguese and Spanish too, lowercase on the page (a clean install in pt_BR said "CUPS indisponivel")
+        config = self.home / "config/spark-shell/config"
+        for lang, said in (("pt_BR", "cups indispon\u00edvel: inicie ou reconecte o cups"), ("es", "cups no disponible: inicia o reconecta cups")):
+            config.write_text("DESKTOP=sway\nLANG_UI=%s\n" % lang)
+            with Host(self, section="printers") as p:
+                self.assertEqual(p.rows("spark-shell://printers/rows")["rows"][0]["text"], said, lang)
 
     def test_unsupported_print_service_hands_off_to_system_settings(self):
         from display_test import Provider as Host
@@ -463,7 +469,7 @@ class Provider(unittest.TestCase):
         with Host(self, section="printers") as p:
             rows = p.rows("spark-shell://printers/rows")["rows"]
             self.assertEqual([row["id"] for row in rows], ["printers:why"])
-            self.assertIn("use OS printer settings", rows[0]["text"])
+            self.assertIn("use os printer settings", rows[0]["text"])
 
     def test_pages_steps_and_tools(self):
         from display_test import Provider as Host

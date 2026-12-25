@@ -75,7 +75,7 @@ provide_printers_rows() {   # -> the printers section as the dialog shows it: a 
     if ! command -v lpstat >/dev/null 2>&1; then
         _ppe=$(tl 'cups client missing')
     elif ! printer_status > "$TMP/printers.json" 2> "$TMP/printers.error"; then
-        _ppe=$(scrub_text < "$TMP/printers.error")
+        _ppe=$(scrub_text < "$TMP/printers.error" | tr 'A-Z' 'a-z')   # a row of the page: lowercase, cups too, as the terminal's line is not
         [ -n "$_ppe" ] || _ppe=$(tl 'cups does not answer')
     fi
     [ -z "$_ppe" ] || echo '{}' > "$TMP/printers.json"
