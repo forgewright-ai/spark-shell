@@ -97,7 +97,7 @@ screen_keyboard_undock_home() {   # the keyboard home opened goes; home's size a
     else echo "$(tl 'home stays where it was put')"; fi
 }
 screen_keyboard_band() {
-    case $1 in on|off) ;; *) echo "$(tl '%s: %s takes on or off' keyboard band)"; return 1 ;; esac
+    case $1 in on|off) ;; *) echo "$(tl '%s: %s takes on or off (keyboard header)' keyboard header)"; return 1 ;; esac
     if [ "$KEYBOARD_BAND" != "$1" ]; then
         config_set KEYBOARD_BAND "$1" >/dev/null || return 1
         KEYBOARD_BAND=$1
@@ -105,7 +105,7 @@ screen_keyboard_band() {
             case $1 in on) kill -USR1 "$_skp" ;; off) kill -USR2 "$_skp" ;; esac 2>/dev/null || :
         fi
     fi
-    echo "$(tl 'keyboard band %s' "$1")"
+    echo "$(tl '%s: %s' "$(tl 'keyboard header')" "$(tl "$1")")"
 }
 screen_keyboard_set() {   # screen_keyboard_set on|off|toggle -> what it did
     case ${1:-} in

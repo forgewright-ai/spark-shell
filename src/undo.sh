@@ -21,8 +21,8 @@ panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORD
         layout:rename) _n=$(layout_name_of "${_arg#* to=}"); [ -z "$_n" ] || pair_row "$(printf 'rename %s to=%s' "$_n" "${_arg%% *}")" "$(tl '%s has its name again' "${_arg%% *}")" ;;
         display:touch) _tcd=${_arg%% *}; [ -z "$(touch_mapped "$_tcd")" ] || return 0   # back to automatic; from a screen, the step's receipt takes it back (none for one off or unplugged)
             _tcn=$(touch_devices | awk -F '\t' -v d="$_tcd" '$1 == d { print $2; exit }'); [ -z "$_tcn" ] || pair_row "$(printf 'touch %s screen=auto' "$_tcd")" "$(tl '%s automatic' "$_tcn")" ;;
-        clock:format) pair_row "$(printf 'format %s' "$(time_pref CLOCK_FORMAT 24)")" "$(tl 'clock format restored')" ;;
-        clock:week) pair_row "$(printf 'week %s' "$(time_pref WEEK_START sunday)")" "$(tl 'first weekday restored')" ;;
+        clock:format) pair_row "$(printf 'format %s' "$(time_pref CLOCK_FORMAT 24)")" "$(tl 'time format restored')" ;;
+        clock:week) pair_row "$(printf 'week %s' "$(time_pref WEEK_START sunday)")" "$(tl 'first day of week restored')" ;;
         clock:zone) _z=$(time_zone); time_zone_valid "$_z" && pair_row "$(printf 'zone %s' "$_z")" "$(tl 'time zone restored')" ;;
         clock:auto) case $(time_auto_now) in on) pair_row 'auto on' "$(time_auto_said on)" ;; off) pair_row 'auto off' "$(time_auto_said off)" ;; esac ;;
         clock:date|clock:time) [ "$(time_auto_now)" != off ] || pair_row 'auto on' "$(time_auto_said on)" ;;   # the time before is gone: undo sets it automatically again
@@ -30,7 +30,7 @@ panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORD
         mouse:*|touchpad:*|keyboard:repeat-delay|keyboard:repeat-rate|keyboard:caps|keyboard:compose)
             input_spec "$_p" "$_a" || return 0
             eval "_old=\$$input_key"
-            pair_row "$(printf '%s %s' "$_a" "$_old")" "$(printf '%s %s %s' "$_p" "$_a" "$_old")" ;;
+            pair_row "$(printf '%s %s' "$_a" "$_old")" "$(tl '%s: %s' "$(input_label "$_p" "$_a")" "$(input_word "$input_key" "$_old")")" ;;
         out:mute|mic:mute|out:unmute|mic:unmute) SND=${SND:-$(snd_tool)}; if [ "$_p" = out ]; then _mu=$(snd_out | sed -n 3p); else _mu=$(snd_mic | sed -n 3p); fi
             case $_a:$_mu in mute:0) pair_row "unmute" "$(tl '%s unmute' "$_p")" ;; unmute:1) pair_row "mute" "$(tl '%s mute' "$_p")" ;; esac ;;   # already as asked: no inverse, so the undo before it stays
         out:level|mic:level|out:adjust|mic:adjust) if [ "$_p" = out ]; then _lv=$(snd_out | sed -n 2p); else _lv=$(snd_mic | sed -n 4p); fi
@@ -62,7 +62,7 @@ panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORD
         bar:motion) _bmo=on; [ "$BAR_MOTION" != no ] || _bmo=off; pair_row "$(printf 'motion %s' "$_bmo")" "$(tl 'bar motion %s' "$(tl "$_bmo")")" ;;
         bar:pad-place) pair_row "$(printf 'pad-place %s width=%s side=%s height=%s' "${WINPAD_PLACE:-bar}" "${WINPAD_WIDTH:-0}" "${WINPAD_SIDE_WIDTH:-36}" "${WINPAD_HEIGHT:-0}")" "$(tl 'minimized windows as they were')" ;;
         bar:pad-show) pair_row "$(printf 'pad-show %s' "${PAD_SHOW:-icons}")" "$(tl 'minimized windows show %s' "$(tl "${PAD_SHOW:-icons}")")" ;;
-        keyboard:band) pair_row "band $KEYBOARD_BAND" "$(tl 'keyboard band %s' "$KEYBOARD_BAND")" ;;
+        keyboard:header) pair_row "header $KEYBOARD_BAND" "$(tl '%s: %s' "$(tl 'keyboard header')" "$(tl "$KEYBOARD_BAND")")" ;;
         bar:pad-header) pair_row "$(printf 'pad-header %s' "${WINPAD_BAND:-off}")" "$(tl 'header %s' "${WINPAD_BAND:-off}")" ;;
         home:view) pair_row "$(printf 'view %s' "$HOME_SHOW")" "$(tl 'home shows %s' "$(tl "$HOME_SHOW")")" ;;
         home:spacing) pair_row "$(printf 'spacing %s' "$DIALOG_SPACING")" "$(tl 'app spacing %s' "$DIALOG_SPACING")" ;;
@@ -241,14 +241,15 @@ time_set_now() {   # time_set_now STAMP -- the system clock and the hardware clo
     ! command -v hwclock >/dev/null 2>&1 || root_do hwclock -w >/dev/null 2>&1 || :   # the next boot keeps it; a machine with no RTC has none
 }
 time_auto_said() { case $1 in on) tl 'the time is set automatically' ;; *) tl 'the time is set by hand' ;; esac; echo; }
-clock_set_rows() {   # the clock page's time rows: set automatically, a switch; the date and the time typed where it is off or cannot sync
+clock_set_rows() {   # the time rows: automatic time, a switch; the date and the time, typed where it is off or cannot sync, shown while it is on
     _csa=$(time_auto_now)
     case $_csa in
-        on) printf -- '-\t%s\tauto off\t||||auto\n' "$(tl 'set automatically')" ;;
-        off) printf -- '-\t%s\tauto on\t||||auto\n' "$(tl 'set automatically')" ;;
-        *) printf -- '-\t%s\tshow\t|%s|||auto\n' "$(tl 'set automatically')" "$(tl 'no way to sync here')" ;;
+        on) printf -- '-\t%s\tauto off\t||||auto\n' "$(tl 'automatic time')" ;;
+        off) printf -- '-\t%s\tauto on\t||||auto\n' "$(tl 'automatic time')" ;;
+        *) printf -- '-\t%s\tshow\t|%s|||auto\n' "$(tl 'automatic time')" "$(tl 'no time sync here')" ;;
     esac
-    [ "$_csa" = on ] || printf -- '-\t%s\tdate\t|%s|||date\n-\t%s\ttime\t|%s|||time\n' "$(tl 'date')" "$(date +%Y-%m-%d)" "$(tl 'time')" "$(clock_text)"
+    if [ "$_csa" = on ]; then printf -- '-\t%s\tshow\t|%s|||date\n-\t%s\tshow\t|%s|||time\n' "$(tl 'date')" "$(date +%Y-%m-%d)" "$(tl 'time')" "$(clock_text)"
+    else printf -- '-\t%s\tdate\t|%s|||date\n-\t%s\ttime\t|%s|||time\n' "$(tl 'date')" "$(date +%Y-%m-%d)" "$(tl 'time')" "$(clock_text)"; fi
 }
 time_sync() { panel_cache time_sync 60 time_sync_probe; }   # once a minute: a probe can wait on the network
 time_sync_probe() {
@@ -410,11 +411,11 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
             echo "$3"; return 0 ;;
         mouse:*|touchpad:*|keyboard:repeat-delay|keyboard:repeat-rate|keyboard:caps|keyboard:compose)
             if input_spec "$1" "$2" && input_valid "$input_key" "${3:-}"; then echo "$3"; return 0; fi
-            echo "$(tl '%s: invalid %s value' "$1" "$2")"; return 1 ;;
+            echo "$(tl '%s %s takes %s' "$1" "$2" "$(input_takes "$1" "$2")")"; return 1 ;;
         keyboard:add) case ${3:-} in *' '*|'') ;; *) if printf '%s\n' "$3" | grep -qE "$KB_RE" && kb_known "$3"; then echo "$3"; return 0; fi ;; esac
-            echo "keyboard: add takes one layout xkb knows (us, br, de, us+intl)"; return 1 ;;
-        keyboard:screen) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "$(tl 'keyboard: screen takes on or off')"; return 1 ;; esac ;;
-        keyboard:remove) case " $KEYBOARD " in *" ${3:-?} "*) echo "$3"; return 0 ;; esac; echo "$(tl 'keyboard: no layout %s to remove' "${3:-?}")"; return 1 ;;
+            echo "$(tl 'keyboard add takes one layout xkb knows: us, br, de, us+intl')"; return 1 ;;
+        keyboard:osk) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "$(tl 'keyboard osk takes on or off')"; return 1 ;; esac ;;
+        keyboard:remove) case " $KEYBOARD " in *" ${3:-?} "*) echo "$3"; return 0 ;; esac; echo "$(tl 'no layout %s to remove' "${3:-?}")"; return 1 ;;
         lan:address|lan:auto|lan:dns|lan:restore|wifi:address|wifi:auto|wifi:dns|wifi:restore)
             case $2:${3:-} in restore:wifi-join:*) ;; *)   # network_action holds a join receipt to wifi
                 case $1 in lan) _ifs=$(bar_wired) ;; wifi) _ifs=$(bar_wireless) ;; esac
@@ -512,7 +513,7 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         media:play|media:pause|media:toggle|media:next|media:previous|media:stop) echo ''; return 0 ;;   # the player says what it takes
         home:size) case ${3:-} in auto|bigger|smaller|[6-9]|[1-3][0-9]|40) echo "$3"; return 0 ;; *) echo "$(tl 'home: size takes auto, a size from 6 to 40, bigger or smaller')"; return 1 ;; esac ;;
         bar:text|bar:size) case ${3:-} in auto|bigger|smaller|[6-9]|[1-3][0-9]|40) echo "$3"; return 0 ;; *) echo "$(tl 'bar: size takes auto, a size from 6 to 40, bigger or smaller')"; return 1 ;; esac ;;
-        keyboard:band|bar:motion|bar:pad-header|home:semantic|home:attach|home:model) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "$(tl '%s: %s takes on or off' "$1" "$2")"; return 1 ;; esac ;;
+        keyboard:header|bar:motion|bar:pad-header|home:semantic|home:attach|home:model) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "$(tl '%s: %s takes on or off' "$1" "$2")"; return 1 ;; esac ;;
         bar:pad-show) case ${3:-} in icons|names|theme) echo "$3"; return 0 ;; *) echo "$(tl 'bar: pad show takes icons, names or theme')"; return 1 ;; esac ;;
         bar:view|home:view) case ${3:-} in icons|names|theme) echo "$3"; return 0 ;; *) echo "$(tl '%s: show takes icons, names or theme' "$1")"; return 1 ;; esac ;;
         bar:pad-place) winpad_place_ok "${3%% width=*}" && { echo "$3"; return 0; }; echo "$(tl 'pad place: bar, or top, bottom, left or right and center, start, end or pixels along that edge, or free X Y')"; return 1 ;;

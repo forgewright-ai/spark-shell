@@ -152,7 +152,6 @@ lang_rows() {   # the language page: one row a language, the one in use marked, 
     done
     if [ "${LANG_UI:-auto}" = auto ]; then _lgm=$PANEL_DOT; else _lgm=-; fi
     printf '%s\t%s\tuse auto\n' "$_lgm" "$(tl 'follow the system')"
-    printf -- '-\t%s\tshow\n' "$(tl 'dates, numbers and sizes follow the language')"
 }
 lang_setting() {   # lang_setting use CODE -- keep the language in the config; windows opened after it speak it
     case $1 in use) ;; *) echo "$(tl 'language takes use')"; return 1 ;; esac

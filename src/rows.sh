@@ -11,7 +11,7 @@ PROVIDE_DIALOG_SECTIONS=clipboard   # the dialog's pages alone: never on spark's
 PROVIDE_DIALOG_TOOLS='clipboard_copy clipboard_remove clipboard_clear clipboard_restore files_job files_job_stop theme_online theme_keep theme_let_go theme_job theme_job_stop theme_device'   # their steps, a person's each
 PROVIDE_SECTIONS_OLD='tools pointer'   # the names a section had before: tools is system since v0.153, pointer is mouse and touchpad since v0.169. A line spark's MCP list holds under one is ours to take off
 PROVIDE_LINE_MAX=65536    # a request longer than this is refused whole
-PROVIDE_TOOLS="language_use firewall_enable firewall_disable firewall_defaults firewall_rule firewall_remove_rule firewall_confirm firewall_cancel firewall_undo firewall_reconcile firewall_adopt vpn_prepare_wireguard vpn_prepare_openvpn vpn_prepare_import vpn_import_create vpn_import_cancel vpn_connect vpn_authenticate vpn_connect_saved vpn_disconnect vpn_remove vpn_restore vpn_wireguard_endpoint vpn_openvpn_endpoint vpn_dns vpn_address vpn_route vpn_routing vpn_wireguard_routes printers_default printers_pause printers_resume printers_cancel printers_test printers_remove printers_option printers_add printers_find scanners_document scanners_page scanners_save scanners_discard scanners_photo scanners_find timer_start timer_pause timer_stop timer_add timer_restore timer_again stopwatch_run stopwatch_lap stopwatch_clear clock_format clock_week clock_zone clock_auto clock_date clock_time wifi_connect wifi_disconnect wifi_forget bt_connect bt_disconnect bt_pair bt_remove bt_scan bt_power out_restore out_use out_level out_adjust out_mute out_unmute mic_restore mic_use mic_level mic_adjust mic_mute mic_unmute media_play media_pause media_toggle media_next media_previous media_stop media_player theme_palette theme_copy_color theme_export_palette theme_save theme_delete theme_restore theme_rename theme_duplicate theme_export theme_publish theme_install theme_color theme_colors theme_pointer theme_clock theme_pair theme_portrait theme_panel theme_loop theme_reel theme_back theme_text theme_transparency theme_preview theme_animation theme_saver theme_family theme_face theme_motion theme_alpha theme_wallpaper theme_wallpaper_color theme_wallpaper_picture theme_picture theme_words window_split window_tabs window_stacked window_restore window_move window_place window_focus window_close window_end window_force window_capture notes_new notes_open notes_add notes_append notes_find reminders_add reminders_done reminders_snooze reminders_restore reminders_delete display_idle display_lock display_brightness display_scale display_mode display_position display_place display_transform display_restore display_keep display_back display_main display_on display_off display_vrr display_hdr display_mirror display_touch keyboard_use keyboard_screen keyboard_band keyboard_next keyboard_repeat_delay keyboard_repeat_rate keyboard_caps keyboard_compose keyboard_add keyboard_remove mouse_speed mouse_acceleration mouse_scroll mouse_scroll_speed mouse_primary touchpad_speed touchpad_tap touchpad_scroll touchpad_scroll_speed touchpad_click touchpad_typing_off touchpad_mouse_off notifications_do_not_disturb notifications_dismiss notifications_restore storage_mount storage_unmount storage_open storage_eject storage_unlock storage_lock storage_connect storage_disconnect storage_forget storage_login storage_restore power_lock power_suspend power_logout power_restart power_shutdown power_battery_warning power_battery_shutdown passwords_unlock passwords_lock passwords_add passwords_copy passwords_rename passwords_change passwords_remove accounts_ai accounts_own_password accounts_add accounts_role accounts_disable accounts_enable accounts_remove accounts_password accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove bar_on bar_off bar_top bar_bottom bar_left bar_right bar_size bar_show bar_tray bar_motion pad_place pad_show pad_header home_show home_size home_spacing home_semantic home_previews home_attach home_types home_model home_clipboard home_talk calc bar_workspaces bar_module bar_move bar_settings bar_restore layout_open layout_new layout_save layout_add layout_delete layout_restore layout_rename layout_back apps_open apps_terminal about_open about_site undo_all files_browse files_open files_app files_show files_attach files_reveal files_rename files_move files_copy files_extract files_compress files_trash files_restore files_purge files_empty files_new_folder files_new_text files_sort files_find files_say files_play files_stop lan_address lan_auto lan_dns lan_restore wifi_address wifi_auto wifi_dns wifi_restore wifi_setup wifi_hidden system_check system_fix system_copy_details system_update system_update_system system_export system_front system_end system_force system_measure system_memory_guard system_clean_packages"
+PROVIDE_TOOLS="language_use firewall_enable firewall_disable firewall_defaults firewall_rule firewall_remove_rule firewall_confirm firewall_cancel firewall_undo firewall_reconcile firewall_adopt vpn_prepare_wireguard vpn_prepare_openvpn vpn_prepare_import vpn_import_create vpn_import_cancel vpn_connect vpn_authenticate vpn_connect_saved vpn_disconnect vpn_remove vpn_restore vpn_wireguard_endpoint vpn_openvpn_endpoint vpn_dns vpn_address vpn_route vpn_routing vpn_wireguard_routes printers_default printers_pause printers_resume printers_cancel printers_test printers_remove printers_option printers_add printers_find scanners_document scanners_page scanners_save scanners_discard scanners_photo scanners_find timer_start timer_pause timer_stop timer_add timer_restore timer_again stopwatch_run stopwatch_lap stopwatch_clear time_format time_week time_zone time_auto time_date time_time wifi_connect wifi_disconnect wifi_forget bt_connect bt_disconnect bt_pair bt_remove bt_scan bt_power out_restore out_use out_level out_adjust out_mute out_unmute mic_restore mic_use mic_level mic_adjust mic_mute mic_unmute media_play media_pause media_toggle media_next media_previous media_stop media_player theme_palette theme_copy_color theme_export_palette theme_save theme_delete theme_restore theme_rename theme_duplicate theme_export theme_publish theme_install theme_color theme_colors theme_pointer theme_clock theme_pair theme_portrait theme_panel theme_loop theme_reel theme_back theme_text theme_transparency theme_preview theme_animation theme_saver theme_family theme_face theme_motion theme_alpha theme_wallpaper theme_wallpaper_color theme_wallpaper_picture theme_picture theme_words window_split window_tabs window_stacked window_restore window_move window_place window_focus window_close window_end window_force window_capture notes_new notes_open notes_add notes_append notes_find reminders_add reminders_done reminders_snooze reminders_restore reminders_delete display_idle display_lock display_brightness display_scale display_mode display_position display_place display_transform display_restore display_keep display_back display_main display_on display_off display_vrr display_hdr display_mirror display_touch keyboard_use keyboard_osk keyboard_header keyboard_repeat_delay keyboard_repeat_rate keyboard_caps keyboard_compose keyboard_remove mouse_speed mouse_acceleration mouse_natural_scroll mouse_scroll_speed mouse_primary touchpad_speed touchpad_tap touchpad_natural_scroll touchpad_scroll_speed touchpad_right_click touchpad_typing_off touchpad_mouse_off notifications_do_not_disturb notifications_dismiss notifications_restore storage_mount storage_unmount storage_open storage_eject storage_unlock storage_lock storage_connect storage_disconnect storage_forget storage_login storage_restore power_lock power_suspend power_logout power_restart power_shutdown power_battery_warning power_battery_shutdown passwords_unlock passwords_lock passwords_add passwords_copy passwords_rename passwords_change passwords_remove accounts_ai accounts_own_password accounts_add accounts_role accounts_disable accounts_enable accounts_remove accounts_password accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove bar_on bar_off bar_top bar_bottom bar_left bar_right bar_size bar_show bar_tray bar_motion pad_place pad_show pad_header home_show home_size home_spacing home_semantic home_previews home_attach home_types home_model home_clipboard home_talk calc bar_workspaces bar_module bar_move bar_settings bar_restore layout_open layout_new layout_save layout_add layout_delete layout_restore layout_rename layout_back apps_open apps_terminal about_open about_site undo_all files_browse files_open files_app files_show files_attach files_reveal files_rename files_move files_copy files_extract files_compress files_trash files_restore files_purge files_empty files_new_folder files_new_text files_sort files_find files_say files_play files_stop lan_address lan_auto lan_dns lan_restore wifi_address wifi_auto wifi_dns wifi_restore wifi_setup wifi_hidden system_check system_fix system_copy_details system_update system_update_system system_export system_front system_end system_force system_measure system_memory_guard system_clean_packages"
 # the scrubber for every string a provider hands on: what can redraw or
 # reorder a screen goes
 #   C0 but the tab, DEL and C1            \u0000-\u0008 \u000b-\u001f \u007f-\u009f
@@ -341,39 +341,37 @@ tool_spec_display() {   # the display and clock tools
         stopwatch_run)     _ts=clock _ta=stopwatch-run _th=p _tt='stopwatch run' _td='Start the stopwatch from where it stands, or stop it.' ;;
         stopwatch_lap)     _ts=clock _ta=stopwatch-lap _th=p _tt='stopwatch lap' _td='Mark a lap at the time run; 99 at most.' ;;
         stopwatch_clear)   _ts=clock _ta=stopwatch-clear _th=p _tt='stopwatch clear' _td='Clear the stopwatch and its laps.' ;;
-        clock_format) _ts=clock _ta=format _tp=format _tk='12|24' _th=if _tt='clock format' _td='Show a 12 or 24 hour clock on the bar, Calendar and idle screen.' ;;
-        clock_week) _ts=clock _ta=week _tp=day _tk='sunday|monday' _th=if _tt='first weekday' _td='Start the Calendar week on Sunday or Monday.' ;;
-        clock_zone) _ts=clock _ta=zone _tp=zone _tk=string _th=ifd _tt='time zone' _td='Change the machine time zone through its native settings; undo puts the one before back. Requires system permission.' ;;
-        clock_auto) _ts=clock _ta=auto _tp=state _tk='on|off' _th=ifd _tt='time set automatically' _td='Let the machine set its own time from the network (on, it syncs again), or set it by hand (off). Requires system permission.' ;;
-        clock_date) _ts=clock _ta=date _tp=date _tk=string _tw='YYYY-MM-DD' _th=fd _tt='date' _td='Set the machine date by hand while set automatically is off; undo sets it automatically again. Requires system permission.' ;;
-        clock_time) _ts=clock _ta=time _tp=time _tk=string _tw='HH:MM, or h:MM am|pm on a 12 hour clock' _th=fd _tt='time' _td='Set the machine time by hand while set automatically is off; undo sets it automatically again. Requires system permission.' ;;
+        time_format) _ts=clock _ta=format _tp=format _tk='12|24' _th=if _tt='time format' _td='Show a 12 or 24 hour clock on the bar, Calendar and idle screen.' ;;
+        time_week) _ts=clock _ta=week _tp=day _tk='sunday|monday' _th=if _tt='first day of week' _td='Start the Calendar week on Sunday or Monday.' ;;
+        time_zone) _ts=clock _ta=zone _tp=zone _tk=string _th=ifd _tt='time zone' _td='Change the machine time zone through its native settings; undo puts the one before back. Requires system permission.' ;;
+        time_auto) _ts=clock _ta=auto _tp=state _tk='on|off' _th=ifd _tt='automatic time' _td='Let the machine set its own time from the network (on, it syncs again), or set it by hand (off). Requires system permission.' ;;
+        time_date) _ts=clock _ta=date _tp=date _tk=string _tw='YYYY-MM-DD' _th=fd _tt='date' _td='Set the machine date by hand while automatic time is off; undo sets it automatically again. Requires system permission.' ;;
+        time_time) _ts=clock _ta=time _tp=time _tk=string _tw='HH:MM, or h:MM am or pm' _th=fd _tt='time' _td='Set the machine time by hand while automatic time is off; undo sets it automatically again. Requires system permission.' ;;
         *) return 1 ;;
     esac
 }
 tool_spec_input() {   # the keyboard and pointer tools
     case $1 in
-        keyboard_band)     _ts=keyboard _ta=band _tp=state _tk='on|off' _th=i _tt='keyboard band STATE' _td='Show or hide the band for dragging the floating keyboard.' ;;
-        keyboard_screen)   _ts=keyboard _ta=screen _tp=state _tk='on|off' _th=i _tt='keyboard screen STATE' _td='Show or hide the on-screen keyboard, which types into the focused app.' ;;
-        keyboard_use)      _ts=keyboard _ta=use _tp=name _tk=string _th=i _tt='keyboard use NAME' _td='Type in another of the keyboard layouts.' ;;
+        keyboard_header)   _ts=keyboard _ta=header _tp=state _tk='on|off' _th=i _tt='keyboard header STATE' _td='Show or hide the header for dragging the floating keyboard.' ;;
+        keyboard_osk)      _ts=keyboard _ta=osk _tp=state _tk='on|off' _th=i _tt='keyboard osk STATE' _td='Show or hide the on-screen keyboard, which types into the focused app.' ;;
+        keyboard_use)      _ts=keyboard _ta=use _tp=layout _tk=string _th=i _tt='keyboard use LAYOUT' _td='Type in a keyboard layout by its xkb name (br, de, us+intl); one not among yours is added first.' ;;
         mouse_speed)       _ts=mouse _ta=speed _tp=value _tk=speed _th=if _tt='mouse speed N' _td='Set the mouse speed, -1 to 1; 0 is the default.' ;;
         mouse_acceleration) _ts=mouse _ta=acceleration _tp=profile _tk='adaptive|flat' _th=if _tt='mouse acceleration PROFILE' _td='Speed the mouse up with a quick move (adaptive), or keep one speed (flat).' ;;
-        mouse_scroll)      _ts=mouse _ta=scroll _tp=state _tk='on|off' _th=if _tt='mouse scroll STATE' _td='Natural scrolling for the mouse: the content follows the wheel.' ;;
+        mouse_natural_scroll) _ts=mouse _ta=natural-scroll _tp=state _tk='on|off' _th=if _tt='mouse natural-scroll STATE' _td='Natural scrolling for the mouse: the content follows the wheel.' ;;
         mouse_scroll_speed) _ts=mouse _ta=scroll-speed _tp=value _tk='0.5|1|1.5|2|3' _th=if _tt='mouse scroll-speed N' _td='How far one notch of the wheel scrolls: 1 is the default.' ;;
         mouse_primary)     _ts=mouse _ta=primary _tp=button _tk='left|right' _th=if _tt='mouse primary BUTTON' _td='The primary button: right swaps the buttons, for the left hand.' ;;
         touchpad_speed)    _ts=touchpad _ta=speed _tp=value _tk=speed _th=if _tt='touchpad speed N' _td='Set the touchpad speed, -1 to 1; 0 is the default.' ;;
         touchpad_tap)      _ts=touchpad _ta=tap _tp=state _tk='on|off' _th=if _tt='touchpad tap STATE' _td='Tap the touchpad to click.' ;;
-        touchpad_scroll)   _ts=touchpad _ta=scroll _tp=state _tk='on|off' _th=if _tt='touchpad scroll STATE' _td='Natural scrolling for the touchpad: the content follows the fingers.' ;;
+        touchpad_natural_scroll) _ts=touchpad _ta=natural-scroll _tp=state _tk='on|off' _th=if _tt='touchpad natural-scroll STATE' _td='Natural scrolling for the touchpad: the content follows the fingers.' ;;
         touchpad_scroll_speed) _ts=touchpad _ta=scroll-speed _tp=value _tk='0.5|1|1.5|2|3' _th=if _tt='touchpad scroll-speed N' _td='How far two fingers scroll: 1 is the default.' ;;
-        touchpad_click)    _ts=touchpad _ta=click _tp=method _tk='standard|fingers|corners' _th=if _tt='touchpad click METHOD' _td='A right click as the touchpad gives it (standard), by two fingers on the pad, or by its lower right corner.' ;;
-        touchpad_typing_off) _ts=touchpad _ta=typing-off _tp=state _tk='on|off' _th=if _tt='touchpad typing-off STATE' _td='Ignore the touchpad while you type.' ;;
-        touchpad_mouse_off) _ts=touchpad _ta=mouse-off _tp=state _tk='on|off' _th=if _tt='touchpad mouse-off STATE' _td='Turn the touchpad off while a mouse is plugged in.' ;;
+        touchpad_right_click) _ts=touchpad _ta=right-click _tp=method _tk='standard|fingers|corners' _th=if _tt='touchpad right-click METHOD' _td='A right click as the touchpad gives it (standard), by two fingers on the pad, or by its bottom right corner.' ;;
+        touchpad_typing_off) _ts=touchpad _ta=typing-off _tp=state _tk='on|off' _th=if _tt='touchpad typing-off STATE' _td='Pause the touchpad while you type (on).' ;;
+        touchpad_mouse_off) _ts=touchpad _ta=mouse-off _tp=state _tk='on|off' _th=if _tt='touchpad mouse-off STATE' _td='Pause the touchpad while a mouse is plugged in (on).' ;;
         keyboard_repeat_delay) _ts=keyboard _ta=repeat-delay _tp=value _tk=delay _th=if _tt='keyboard repeat-delay N' _td='Milliseconds before a held key repeats, 100 to 2000.' ;;
         keyboard_repeat_rate) _ts=keyboard _ta=repeat-rate _tp=value _tk=level _th=if _tt='keyboard repeat-rate N' _td='Key repeats per second, 0 to 100; 0 disables repeat.' ;;
         keyboard_compose)  _ts=keyboard _ta=compose _tp=key _tk='none|ralt|menu|rwin' _th=if _tt='keyboard compose KEY' _td='A key that composes accents on any layout (right Alt, Menu or right Super), or none.' ;;
-        keyboard_add)      _ts=keyboard _ta=add _tp=layout _tk=string _tw='a layout by its xkb name: br, de, us+intl' _th=if _tt='keyboard add LAYOUT' _td='Add a keyboard layout by its xkb name (br, de, fr, us+intl); Super+Space moves between them.' ;;
         keyboard_remove)   _ts=keyboard _ta=remove _tp=layout _tk=string _th=d _tt='keyboard remove LAYOUT' _td='Remove a keyboard layout; the last one stays.' ;;
         keyboard_caps)     _ts=keyboard _ta=caps _tp=key _tk='caps|control|escape' _th=if _tt='keyboard caps KEY' _td='Use Caps Lock as itself, Control or Escape.' ;;
-        keyboard_next)     _ts=keyboard _ta=next _th='' _tt='keyboard next' _td='Go to the next keyboard layout.' ;;
         *) return 1 ;;
     esac
 }
@@ -636,11 +634,21 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
     fi
     [ "$1" != theme ] || [ -s "$TMP/theme.type" ] || appearance_type > "$TMP/theme.type"   # what each typeface and family looks like: once for the provider's life
     _pr_type='{}'; [ ! -s "$TMP/theme.type" ] || IFS= read -r _pr_type < "$TMP/theme.type"
+    _pr_layouts='{"values":[],"at":0}'; [ "$1" != keyboard ] || _pr_layouts=$(kb_values) || _pr_layouts='{"values":[],"at":0}'   # the layout pick's values: every layout here
     _pr_input='{}'; _pr_speeds='{}'; case $1 in keyboard|mouse|touchpad) _pr_input=$(input_json); _pr_speeds=$(jq -cn --arg s "$POINTER_SPEEDS" '[$s | split(" ")[] | split(":") | {key: .[0], value: .[1]}] | from_entries') ;; esac   # the input settings now, for their rows' steps
     _pr_mods='{}'; [ "$1" != bar ] || [ -n "$(sparkbar_no_pins number)" ] || _pr_mods=$(arrange_rows | jq -Rn '[inputs | split("\t") | {key: ("bar:row:module-" + .[0]), value: {name: .[0], value: .[3], level: (.[4] == "1"), movable: (.[5] == "1"), page: (.[6] // "")}}] | from_entries') || _pr_mods='{}'   # the bar's modules, by their rows
     _pr_pad='{}'; [ "$1" != bar ] || _pr_pad=$(jq -cn --arg place "${WINPAD_PLACE:-bar}" --arg width "${WINPAD_WIDTH:-0}" --arg side "${WINPAD_SIDE_WIDTH:-36}" --arg height "${WINPAD_HEIGHT:-0}" --arg view "${PAD_SHOW:-icons}" --arg band "${WINPAD_BAND:-off}" '{place: $place, width: $width, side: $side, height: $height, view: $view, band: $band}')   # the pad's keys, for its rows' steps
     _pr_home='{}'; [ "$1" != home ] || _pr_home=$(jq -cn --arg semantic "$DIALOG_SEMANTIC" --arg attach "$DIALOG_ATTACH" --arg types "$DIALOG_ATTACH_TYPES" --arg model "$DIALOG_MODEL" --arg clipboard "$CLIPBOARD_HISTORY" --arg previews "$DIALOG_PREVIEWS" --arg spark "$(spark_bin)" '{semantic: $semantic, attach: $attach, types: $types, model: $model, clipboard: $clipboard, previews: $previews, spark: $spark}')
     _pr_clock=false; [ "$1" != theme ] || [ "$DISPLAY_SAVER" != art ] || [ "$(art_of "${THEME:-none}" | jq -r .clock 2>/dev/null)" = false ] || _pr_clock=true   # the clock over the art, as idle_clock reads it
+    _pr_zones='{"values":[],"at":0}'; _pr_langs='[]'
+    if [ "$1" = clock ]; then   # the time zone's values, every zone here (lib/clock.py), and the languages, each by its own name
+        [ "$OS" = Darwin ] || _pr_zones=$(python3 -I "$REPO/lib/clock.py" zones "${ROOT:-/}" "$(time_pref CLOCK_FORMAT 24)" "$(time_zone)" 2>/dev/null) || _pr_zones='{"values":[],"at":0}'
+        [ -n "$_pr_zones" ] || _pr_zones='{"values":[],"at":0}'
+        _pr_langs=$(for _lgc in en $(lang_codes | grep -vx en) auto; do
+            if [ "$_lgc" = auto ]; then _lgn=$(tl 'follow the system'); [ "${LANG_UI:-auto}" = auto ] && _lgo=1 || _lgo=0
+            else _lgn=$(lang_name "$_lgc"); [ "$_lgc" = "$LANG_NOW" ] && [ "${LANG_UI:-auto}" != auto ] && _lgo=1 || _lgo=0; fi
+            printf '%s\t%s\t%s\n' "$_lgc" "$_lgn" "$_lgo"; done | jq -Rcn '[inputs | split("\t") | {sent: .[0], shown: .[1], now: (.[2] == "1")}]')
+    fi
     _pr_time='{}'; [ "$1" != clock ] || _pr_time=$(jq -cn --arg format "$(time_pref CLOCK_FORMAT 24)" --arg week "$(time_pref WEEK_START sunday)" --arg zone "$(time_zone)" --arg auto "$(time_auto_now)" '{format: $format, week: $week, zone: $zone, auto: $auto}')
     _pr_hsz=''; [ "$1" != home ] || _pr_hsz=$(HOME_TEXT=auto home_size_now)   # auto's own size, on home's page alone
     _pr_bat=''; [ "$1" != power ] || [ -z "$(bar_power)" ] || _pr_bat=$(provide_title bat)   # power's row that opens the battery (line 085)
@@ -674,14 +682,14 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 + ((.[5] // "") | split("|") | .[5] // "" | if test("^[0-9]+$") then {signal: tonumber} else {} end)   # a Wi-Fi network: its signal, 0 to 100
                 + (if ($s == "notes" and .[3] == "notes_open") or ($s == "reminders" and ((.[5] // "") | split("|") | .[2] // "") != "") then {end: true, object: true} else {} end)   # a note, a reminder: its time at the end of its row (v0.169); an object, lit by a click (the click rule)
                 + (if .[3] == "window_focus" or .[3] == "layout_open" then {object: true} else {} end)   # a window, a layout: objects of the workspace place
-                + (if ($s == "power" or $s == "reminders" or (($s == "mouse" or $s == "touchpad") and (.[2] | startswith("no "))) or (.[0] | endswith(":row:why")) or ($s == "wifi" and (.[0] | endswith(":row:looking")))) and .[3] == "" and .[1] == "blank" and .[0] != ($s + ":more") then {muted: true} else {} end)   # what cannot be done or is not there is said, muted
+                + (if ($s == "power" or $s == "reminders" or (.[0] | endswith(":row:why")) or ($s == "wifi" and (.[0] | endswith(":row:looking")))) and .[3] == "" and .[1] == "blank" and .[0] != ($s + ":more") then {muted: true} else {} end)   # what cannot be done or is not there is said, muted
                 + (if $s == "scanners" and .[3] == "scanners_photo" then {more: [{name: "scanners_photo", arguments: ((.[4] | fromjson) + {format: "png"}), said: "scan as PNG"}]} else {} end)   # the PNG of a photo is a step; Enter keeps the JPEG
                 + (if $s == "reminders" then ((.[5] // "") | split("|") | .[3] // "") as $id |
                     if ($id | startswith("spark-shell-")) then {more: ((if .[3] == "reminders_done" then [] else [{name:"reminders_done", arguments:{name:$id}, said:"done"}] end) + [{name:"reminders_snooze", arguments:{name:$id}, said:"again in 10 minutes"}, {name:"reminders_delete", arguments:{name:$id}, said:"remove"}])} else {} end   # done once: a row whose Enter is done lists it there
                    else {} end)] as $rows
             | {title: $s, state: $st, rows: $rows, short: ($short | split("\n") | map(select(. != "") | split("\u001f")[0]))}
             + (if $signal == "" then {} else {signal: ($signal | tonumber)} end)' \
-        | jq -c --slurpfile T "$(lang_json)" --arg pt "${LANG_POINT:-.}" --argjson desktopkeys "$_pr_keys" --argjson speeds "$_pr_speeds" --arg s "$1" --argjson asks "$_asks" --argjson network "$_pr_network" --arg types "$WALL_TYPES" --slurpfile chipf "$TMP/rows.chips" --arg size "$_pr_size" --arg anim "$_pr_anim" --arg pointer "${POINTER:-default}" --arg barshow "$BAR_SHOW" --arg own "${THEME_OWN:-}" --arg homeshow "$HOME_SHOW" --arg hometext "$HOME_TEXT" --arg homesize "$_pr_hsz" --arg spacing "$DIALOG_SPACING" --arg family "$GLYPH_FAMILY" --arg face "$(face_word "${FONT%%:*}" || :)" --arg motion "$WALLPAPER_MOTION" --argjson trn "$_pr_trn" --argjson given "$_pr_given" --arg tr "$_pr_tr" --arg bartext "$BAR_TEXT" --arg barws "$BAR_WORKSPACES" --arg barsize "$_pr_bar" --argjson input "$_pr_input" --arg tray "$BAR_TRAY" --arg barmotion "$BAR_MOTION" --argjson pad "$_pr_pad" --argjson home "$_pr_home" --argjson time "$_pr_time" --arg level "$_pr_level" --arg bat "$_pr_bat" --arg tick "$PANEL_TICK" --argjson clock "$_pr_clock" --argjson barmods "$_pr_mods" --argjson type "$_pr_type" '
+        | jq -c --slurpfile T "$(lang_json)" --arg pt "${LANG_POINT:-.}" --argjson desktopkeys "$_pr_keys" --argjson speeds "$_pr_speeds" --argjson layouts "$_pr_layouts" --arg sub "${2:-}" --argjson zones "$_pr_zones" --argjson langs "$_pr_langs" --arg s "$1" --argjson asks "$_asks" --argjson network "$_pr_network" --arg types "$WALL_TYPES" --slurpfile chipf "$TMP/rows.chips" --arg size "$_pr_size" --arg anim "$_pr_anim" --arg pointer "${POINTER:-default}" --arg barshow "$BAR_SHOW" --arg own "${THEME_OWN:-}" --arg homeshow "$HOME_SHOW" --arg hometext "$HOME_TEXT" --arg homesize "$_pr_hsz" --arg spacing "$DIALOG_SPACING" --arg family "$GLYPH_FAMILY" --arg face "$(face_word "${FONT%%:*}" || :)" --arg motion "$WALLPAPER_MOTION" --argjson trn "$_pr_trn" --argjson given "$_pr_given" --arg tr "$_pr_tr" --arg bartext "$BAR_TEXT" --arg barws "$BAR_WORKSPACES" --arg barsize "$_pr_bar" --argjson input "$_pr_input" --arg tray "$BAR_TRAY" --arg barmotion "$BAR_MOTION" --argjson pad "$_pr_pad" --argjson home "$_pr_home" --argjson time "$_pr_time" --arg level "$_pr_level" --arg bat "$_pr_bat" --arg tick "$PANEL_TICK" --argjson clock "$_pr_clock" --argjson barmods "$_pr_mods" --argjson type "$_pr_type" '
         def tr: ($T[0][.] // .);
         def trf($a): tr | sub("%s"; $a);
         # one choice on three pages (#a5-cascade, line 25 of the corrections): the name "show", one line, and three steps, icons, names and
@@ -773,7 +781,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                      | .step = {values: [$v[] | {shown: (if . == "1" then "standard" | tr else (. + "x" | sub("[.]"; $pt)) end), sent: .}], at: (($v | index($input[($s | ascii_upcase) + "_SCROLL_SPEED"])) // 1),
                                 set: {name: ($s + "_scroll_speed"), arguments: {}}, key: "value", words: ["less", "more"], kind: "amount"} | .row_kind = "amount"
                    elif ($s == "mouse" or $s == "touchpad") and .id == ($s + ":row:natural-scroll") then
-                     .switch = {on: ($input[($s | ascii_upcase) + "_SCROLL"] == "on"), turn_on: {name: ($s + "_scroll"), arguments: {state: "on"}}, turn_off: {name: ($s + "_scroll"), arguments: {state: "off"}}} | .row_kind = "switch"
+                     .switch = {on: ($input[($s | ascii_upcase) + "_SCROLL"] == "on"), turn_on: {name: ($s + "_natural_scroll"), arguments: {state: "on"}}, turn_off: {name: ($s + "_natural_scroll"), arguments: {state: "off"}}} | .row_kind = "switch"
                    elif $s == "mouse" and .id == "mouse:row:acceleration" then
                      (["adaptive", "flat"]) as $v
                      | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($input.MOUSE_ACCEL)) // 0), set: {name: "mouse_acceleration", arguments: {}}, key: "profile", words: ["back", "next"], kind: "pick"} | .row_kind = "choice"
@@ -784,28 +792,28 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                      .switch = {on: ($input.TOUCHPAD_TAP == "on"), turn_on: {name: "touchpad_tap", arguments: {state: "on"}}, turn_off: {name: "touchpad_tap", arguments: {state: "off"}}} | .row_kind = "switch"
                    elif $s == "touchpad" and .id == "touchpad:row:right-click" then
                      (["standard", "fingers", "corners"]) as $v
-                     | .step = {values: [{shown: "standard", sent: "standard"}, {shown: "two fingers", sent: "fingers"}, {shown: "the corner", sent: "corners"}], at: (($v | index($input.TOUCHPAD_CLICK)) // 0),
-                                set: {name: "touchpad_click", arguments: {}}, key: "method", words: ["back", "next"], kind: "pick"} | .row_kind = "choice"
+                     | .step = {values: [{shown: "standard", sent: "standard"}, {shown: "two fingers", sent: "fingers"}, {shown: "bottom right corner", sent: "corners"}], at: (($v | index($input.TOUCHPAD_CLICK)) // 0),
+                                set: {name: "touchpad_right_click", arguments: {}}, key: "method", words: ["back", "next"], kind: "pick"} | .row_kind = "choice"
                    elif $s == "touchpad" and .id == "touchpad:row:off-while-typing" then
-                     .switch = {on: ($input.TOUCHPAD_TYPING_OFF != "on"), turn_on: {name: "touchpad_typing_off", arguments: {state: "off"}}, turn_off: {name: "touchpad_typing_off", arguments: {state: "on"}}} | .row_kind = "switch"   # the touchpad state while you type: on is the setting off
+                     .switch = {on: ($input.TOUCHPAD_TYPING_OFF == "on"), turn_on: {name: "touchpad_typing_off", arguments: {state: "on"}}, turn_off: {name: "touchpad_typing_off", arguments: {state: "off"}}} | .row_kind = "switch"   # pause while typing: on is the setting on
                    elif $s == "touchpad" and .id == "touchpad:row:off-with-mouse" then
-                     .switch = {on: ($input.TOUCHPAD_MOUSE_OFF != "on"), turn_on: {name: "touchpad_mouse_off", arguments: {state: "off"}}, turn_off: {name: "touchpad_mouse_off", arguments: {state: "on"}}} | .row_kind = "switch"   # the same with a mouse plugged in
+                     .switch = {on: ($input.TOUCHPAD_MOUSE_OFF == "on"), turn_on: {name: "touchpad_mouse_off", arguments: {state: "on"}}, turn_off: {name: "touchpad_mouse_off", arguments: {state: "off"}}} | .row_kind = "switch"   # the same with a mouse plugged in
                    elif $s == "keyboard" and .id == "keyboard:row:repeat-delay" then
                      ($input.KEY_REPEAT_DELAY | tonumber? // 600) as $cur | (([250, 400, 600, 1000] + [$cur]) | unique) as $v
                      | .step = {values: [$v[] | {shown: (tostring as $t | "%s ms" | trf($t)), sent: tostring}], at: ($v | index($cur)), set: {name: "keyboard_repeat_delay", arguments: {}}, key: "value", words: ["sooner", "later"], number: true, kind: "amount"} | .row_kind = "amount"
                    elif $s == "keyboard" and .id == "keyboard:row:repeat-rate" then
                      ($input.KEY_REPEAT_RATE | tonumber? // 25) as $cur | (([0, 15, 25, 40, 60] + [$cur]) | unique) as $v
-                     | .step = {values: [$v[] | {shown: (if . == 0 then "off" else "\(.)/s" end), sent: tostring}], at: ($v | index($cur)), set: {name: "keyboard_repeat_rate", arguments: {}}, key: "value", words: ["slower", "faster"], number: true, kind: "amount"} | .row_kind = "amount"
+                     | .step = {values: [$v[] | {shown: (if . == 0 then "off" | tr else "\(.)/s" end), sent: tostring}], at: ($v | index($cur)), set: {name: "keyboard_repeat_rate", arguments: {}}, key: "value", words: ["slower", "faster"], number: true, kind: "amount"} | .row_kind = "amount"
                    elif $s == "keyboard" and .id == "keyboard:row:caps-lock" then
                      (["caps", "control", "escape"]) as $v
-                     | .step = {values: [{shown: "Caps Lock", sent: "caps"}, {shown: "Control", sent: "control"}, {shown: "Escape", sent: "escape"}], at: (($v | index($input.KEY_CAPS)) // 0),
+                     | .step = {values: [{shown: "caps lock", sent: "caps"}, {shown: "ctrl", sent: "control"}, {shown: "esc", sent: "escape"}], at: (($v | index($input.KEY_CAPS)) // 0),
                                 set: {name: "keyboard_caps", arguments: {}}, key: "key", words: ["back", "next"], kind: "pick"} | .row_kind = "choice"
                    elif $s == "keyboard" and .id == "keyboard:row:compose-key" then
                      (["none", "ralt", "menu", "rwin"]) as $v
-                     | .step = {values: [{shown: "none", sent: "none"}, {shown: "right Alt", sent: "ralt"}, {shown: "Menu", sent: "menu"}, {shown: "right Super", sent: "rwin"}], at: (($v | index($input.KEY_COMPOSE)) // 0),
+                     | .step = {values: [{shown: "none", sent: "none"}, {shown: "right alt", sent: "ralt"}, {shown: "menu", sent: "menu"}, {shown: "right super", sent: "rwin"}], at: (($v | index($input.KEY_COMPOSE)) // 0),
                                 set: {name: "keyboard_compose", arguments: {}}, key: "key", words: ["back", "next"], kind: "pick"} | .row_kind = "choice"
-                   elif $s == "keyboard" and .group == "layouts" and (.sign == "check" or (.tool.name // "") == "keyboard_use") then   # a layout: removed among its steps
-                     .more += [{name: "keyboard_remove", arguments: {layout: .text}, said: "remove"}]
+                   elif $s == "keyboard" and .id == "keyboard:row:layout" then   # every layout here, yours first; one not yours is added as it is picked, one of yours removed among its steps
+                     .step = {values: $layouts.values, at: $layouts.at, set: {name: "keyboard_use", arguments: {}}, key: "layout", kind: "pick"} | .row_kind = "choice" | .columns = []
                    else . end)
                 # the minimized windows on the bar take its height and its length and draw no band: their sizes and band do
                 # nothing there (the want of winpad), muted, each keeping its control; the reason is its sentence
@@ -813,13 +821,21 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                        then .muted = true | .line = ("minimized windows are on the bar" | tr) else . end)
                 | (if $s == "home" and $home.spark == "" and (.id | test("^home:row:(semantic|attach|types|model|talk)$"))
                        then .muted = true | (if .switch then .switch = null | del(.row_kind) | .tool = null | .columns = [("needs spark" | tr)] else . end) else . end))   # what needs spark, muted where spark is not; a switch that cannot act says why in place of its two words
+            # the minimized windows: one row on the bar page, their place its value, that opens their own page of six rows
+            | (if $s == "bar" and $sub == "pad" then .rows |= map(select(.id | startswith("bar:row:pad-")) | .group = null) | .short = [.rows[].id] | .title = ("minimized windows" | tr)
+               elif $s == "bar" and any(.rows[]; .id == "bar:row:pad-place") then
+                 (.rows[] | select(.id == "bar:row:pad-place") | .step | .values[.at].shown | tr) as $at
+                 | ([.rows[].id] | index("bar:row:pad-place")) as $i
+                 | .rows |= (.[:$i] + [{id: "bar:row:pad", sign: "blank", text: ($T[0]["row|minimized windows"] // "minimized windows"), tool: null, more: [], columns: [$at],
+                                        children: "spark-shell://bar/rows/pad", group: null, row_kind: "goes"}] + [.[$i:][] | select(.id | startswith("bar:row:pad-") | not)])
+                 | .short |= (map(if startswith("bar:row:pad-") then "bar:row:pad" else . end) | reduce .[] as $x ([]; if index([$x]) then . else . + [$x] end))
+               else . end)
             | (if $s == "theme" then .look_back = {name: "theme_preview", arguments: {name: "off"}}
                  | .rows += [{id:"theme:gallery:open", text:"the gallery", sign:"opens", choice:true, row_kind:"choice", columns:[.state],
                               children:"spark-shell://theme/rows/gallery", chip:($chips[.state] // [])}]
                else . end)
             | .rows |= map(
                 if $s == "theme" and (.tool.name // "") == "theme_save" then .tool.ask = ["name"]
-                elif $s == "keyboard" and (.tool.name // "") == "keyboard_add" then .tool.ask = ["layout"] | .tool.arguments = {}
                 elif $s == "theme" and .id == "theme:picture" then .children = "spark-shell://files/rows" | .pick = {tool: "theme_picture", types: ($types | split(" "))}
                 elif $s == "theme" and .id == "theme:wallpaper" then .children = "spark-shell://theme/rows/wallpapers" | .tool = null
                 elif $s == "theme" and .id == "theme:row:dialog-motion" then .children = "spark-shell://theme/rows/animations" | .tool = null | .columns = [$anim]
@@ -830,8 +846,8 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 elif (.tool.name // "") == "layout_rename" then .tool.ask = ["to"]
                 elif $s == "layout" and .group == "recent" then .more = [{name: "layout_rename", arguments: {name: .tool.arguments.name}, ask: ["to"], said: "save as"}, {name: "layout_delete", arguments: {name: .tool.arguments.name}, said: "forget"}]
                 elif $s == "layout" and (.tool.name // "") == "layout_open" then .more = [{name: "layout_rename", arguments: {name: .tool.arguments.name}, ask: ["to"], said: "rename"}, {name: "layout_delete", arguments: {name: .tool.arguments.name}, said: "remove"}]
-                elif (.tool.name // "") == "clock_date" then .tool.ask = ["date"]
-                elif (.tool.name // "") == "clock_time" then .tool.ask = ["time"]
+                elif (.tool.name // "") == "time_date" then .tool.ask = ["date"]
+                elif (.tool.name // "") == "time_time" then .tool.ask = ["time"]
                 elif (.tool.name // "") == "storage_connect" and (.tool.arguments.address // "") == "" then .tool.ask = ["address", "user", "password"] | .tool.arguments = {}   # connect to server
                 elif (.tool.name // "") == "storage_unlock" then .tool.ask = ["password"]   # the passphrase: the person types it, masked
                 elif (.tool.name // "") == "reminders_add" then .tool.ask = ["words"]
@@ -850,7 +866,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
               elif $s == "clock" and (.tool.name // "") == "stopwatch_run" then . + {more: [{name: "stopwatch_lap", arguments: {}, said: "new lap", key: "F7"}, {name: "stopwatch_clear", arguments: {}, said: "clear"}]}
               else . end)
             | .rows |= map((.tool // {}) as $t | ($t.name // "") as $n   # a setting the panel turns over by a verb is a switch on a page: its own name, and the verb for a search (also)
-                | {notifications_do_not_disturb: "do not disturb", keyboard_screen: "on-screen keyboard", keyboard_band: "floating keyboard band", power_battery_warning: "warning", power_battery_shutdown: "shut down",
+                | {notifications_do_not_disturb: "do not disturb", keyboard_osk: "show", keyboard_header: "header", power_battery_warning: "warning", power_battery_shutdown: "shut down",
                    bt_power: "bluetooth", out_mute: "mute", out_unmute: "mute", mic_mute: "mute", mic_unmute: "mute"}[$n] as $w
                 | if $w == null then . else
                     (if ($t.arguments | has("state"))
@@ -900,25 +916,31 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                     + map(select(.group != "place")))
                 | [$p[].id] as $ids | .short |= reduce (.[] | . as $i | if ($ids | index([$i])) then "bar:row:place" else $i end) as $x ([]; if index([$x]) then . else . + [$x] end)
               else . end)
-            # the clock: the panel lists a line for each of its two pairs, the page one row for a pair, its two sides beside the name
-            | (if $s == "clock" then any(.rows[]; (.tool.name // "") == "clock_zone") as $zc | .rows |= [.[]
-                | if (.tool.name // "") == "clock_format" then (if .tool.arguments.format == "12" then
-                    {id: "clock:row:format", sign: "blank", text: ("clock" | tr), tool: null, more: [], columns: [], group: null, row_kind: "choice",
-                     step: {values: [{shown: ("12 hour" | tr), sent: "12"}, {shown: ("24 hour" | tr), sent: "24"}], at: (["12", "24"] | index($time.format) // 1),
-                            set: {name: "clock_format", arguments: {}}, key: "format", words: ["back", "next"], kind: "pick"}} else empty end)
-                  elif (.tool.name // "") == "clock_week" then (if .tool.arguments.day == "sunday" then
-                    {id: "clock:row:week", sign: "blank", text: ("week starts" | tr), tool: null, more: [], columns: [], group: null, row_kind: "choice",
-                     step: {values: [{shown: ("sunday" | tr), sent: "sunday"}, {shown: ("monday" | tr), sent: "monday"}], at: (["sunday", "monday"] | index($time.week) // 0),
-                            set: {name: "clock_week", arguments: {}}, key: "day", words: ["back", "next"], kind: "pick"}} else empty end)
-                  # the zone is one row, its name and the zone in use, its change behind it (line 081)
-                  elif .id == "clock:row:zone" and $zc then empty
-                  elif (.tool.name // "") == "clock_zone" then .text = ("time zone" | tr) | .columns = [$time.zone]
-                    | .sign = "opens" | .tool = null | .children = "spark-shell://clock/rows/zones"   # every zone here, narrowed as you type, the one in use checked
-                  elif .id == "clock:row:auto" and (.tool.name // "") == "clock_auto" then
-                    .switch = {on: ($time.auto == "on"), turn_on: {name: "clock_auto", arguments: {state: "on"}}, turn_off: {name: "clock_auto", arguments: {state: "off"}}}
-                    | .row_kind = "switch" | .tool = null | .columns = []
-                  elif .id == "clock:row:auto" then .muted = true   # no way to sync here: said, and the date and the time still set
-                  else . end] | .rows = ([.rows[] | select(.id != "clock:row:sync")] + [.rows[] | select(.id == "clock:row:sync")]) | .short = [.rows[].id] else . end)
+            # time & language (page-changes, 2026-12-24): the time zone, automatic time, the date and the time, the time format,
+            # the first day of the week and the language, one level; the timers after them, apart. The time zone and the
+            # language are picks; the date and the time stay in place, muted while automatic time is on
+            | (if $s == "clock" then
+                [.rows[] | select(.id | startswith("clock:row:timer-"))] as $timers
+                | .rows |= ([.[] | select(.id == "clock:row:zone")
+                      | .text = ("time zone" | tr) | .tool = null | .columns = [] | .row_kind = "choice"
+                      | if ($zones.values | length) > 0 then .step = {values: $zones.values, at: $zones.at, set: {name: "time_zone", arguments: {}}, key: "zone", kind: "pick"}
+                        else .columns = [$time.zone] | .muted = true | .line = ("no time zones on this computer" | tr) | del(.row_kind) end]
+                    + [.[] | select(.id == "clock:row:auto")
+                      | if (.tool.name // "") == "time_auto" then
+                          .switch = {on: ($time.auto == "on"), turn_on: {name: "time_auto", arguments: {state: "on"}}, turn_off: {name: "time_auto", arguments: {state: "off"}}}
+                          | .row_kind = "switch" | .tool = null | .columns = [] | .line = ("needs your password" | tr)
+                        else .muted = true end]   # no time sync here: said, and the date and the time still set
+                    + [.[] | select(.id == "clock:row:date" or .id == "clock:row:time") | if .tool == null then .muted = true else . end]
+                    + [{id: "clock:row:format", sign: "blank", text: ("time format" | tr), tool: null, more: [], columns: [], group: null, row_kind: "choice",
+                        step: {values: [{shown: ("12-hour" | tr), sent: "12"}, {shown: ("24-hour" | tr), sent: "24"}], at: (["12", "24"] | index($time.format) // 1),
+                               set: {name: "time_format", arguments: {}}, key: "format", words: ["back", "next"], kind: "pick"}},
+                       {id: "clock:row:week", sign: "blank", text: ("first day of week" | tr), tool: null, more: [], columns: [], group: null, row_kind: "choice",
+                        step: {values: [{shown: ("sunday" | tr), sent: "sunday"}, {shown: ("monday" | tr), sent: "monday"}], at: (["sunday", "monday"] | index($time.week) // 0),
+                               set: {name: "time_week", arguments: {}}, key: "day", words: ["back", "next"], kind: "pick"}}]
+                    + (if ($langs | length) > 0 then [{id: "clock:row:language", sign: "blank", text: ("language" | tr), tool: null, more: [], columns: [], group: null, row_kind: "choice",
+                        step: {values: [$langs[] | {shown: .shown, sent: .sent, tool: {name: "language_use", arguments: {language: .sent}}}], at: ([$langs[].now] | index(true) // 0), kind: "pick"}}] else [] end)
+                    + $timers)
+                | .short = [.rows[].id] else . end)
             # a row that only says something names its kind. A fault is something the page needs that should work here and
             # does not (no keyring, no audio system, a read that failed): row:fault, in full ink over its reason, row:why.
             # A state is an empty list, a choice or a limit of this machine (nothing playing, no battery, a VPN where no
@@ -1168,11 +1190,6 @@ provide_clock_rows() {   # the calendar's clock: the timers and the stopwatch (#
                 | if .id == "clock:row:timer-stopwatch" and $since != null then .since = $since else . end]
             + [{id: "clock:settings", sign: "opens", text: "time", tool: null, more: [], columns: [$state], children: "spark-shell://clock/rows/settings", group: null}])}
         | .short = [.rows[].id]'
-}
-provide_zone_rows() {   # the time zone's list: every zone tzdata has here, the one in use checked, the time there beside each; Enter sets it
-    python3 -I "$REPO/lib/clock.py" zones "${ROOT:-/}" "$(time_pref CLOCK_FORMAT 24)" "$(time_zone)" 2>/dev/null \
-        | jq -c --arg t "$(tl 'time zone')" --arg z "$(time_zone)" --arg none "$(tl 'no time zones on this machine')" '{title: $t, state: $z, short: [],
-            rows: (if length > 0 then . else [{id: "clock:row:none", sign: "blank", text: $none, tool: null, more: [], columns: [], children: null, muted: true}] end)}'
 }
 provide_title() { [ "$1" != about ] || return 0; [ "$1" != system ] || return 0; [ "$1" != files ] || { files_home_state; return; }; [ "$1" != display ] || { display_state; return; }; panel_title "$1" | sed -n 1p | sed "s/^$1 *//" | scrub_text; }
 

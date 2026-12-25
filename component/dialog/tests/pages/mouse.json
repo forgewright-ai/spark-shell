@@ -97,13 +97,13 @@
       "switch": {
         "on": false,
         "turn_on": {
-          "name": "mouse_scroll",
+          "name": "mouse_natural_scroll",
           "arguments": {
             "state": "on"
           }
         },
         "turn_off": {
-          "name": "mouse_scroll",
+          "name": "mouse_natural_scroll",
           "arguments": {
             "state": "off"
           }

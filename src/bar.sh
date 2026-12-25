@@ -731,7 +731,7 @@ bar_click_light() {   # a gauge sets the brightness, the wheel steps it, on the 
         *:1) bar_panel_open display ;;
     esac
 }
-bar_click_osk() { [ "$3" != 1 ] || sh "$REPO/spark-shell" desktop keyboard screen toggle >/dev/null 2>&1 || :; }
+bar_click_osk() { [ "$3" != 1 ] || sh "$REPO/spark-shell" desktop keyboard osk toggle >/dev/null 2>&1 || :; }
 bar_click_kb() { [ "$3" != 1 ] || kb_switch next || :; }
 bar_click_vital() { [ "$3" != 1 ] || bar_panel_open system; }   # a vital, any part of it: home's system place, what uses the processor, the memory and the disk
 bar_click_notifications() { [ "$3" != 1 ] || { notify_seen; bar_panel_open notifications; }; }

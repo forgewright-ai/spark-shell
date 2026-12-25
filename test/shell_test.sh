@@ -4493,7 +4493,7 @@ rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop keyboard next 2
 rc2=0; out2=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" bar panel keyboard next 2>&1) || rc2=$?
 rc3=0; out3=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" bar panel keyboard use br 2>&1) || rc3=$?
 rm -f "$HOME/kb-virtual-only"
-[ "$rc" = 1 ] && [ "$out" = 'spark-shell desktop: sway took no layout switch' ] && [ "$rc2" = 1 ] && [ "$out2" = 'sway took no layout switch' ] && [ "$rc3" = 1 ] && [ "$out3" = "$out2" ] \
+[ "$rc" = 1 ] && [ "$out" = 'spark-shell desktop: sway did not switch the layout' ] && [ "$rc2" = 1 ] && [ "$out2" = 'sway did not switch the layout' ] && [ "$rc3" = 1 ] && [ "$out3" = "$out2" ] \
     && [ "$(grep -c -- '-t get_inputs' "$HOME/swaymsg.log")" -ge 3 ] && ! grep -q 'xkb_switch_layout' "$HOME/swaymsg.log" \
     && ok "a virtual keyboard with no keymap alone: desktop keyboard next, the dialog's next and its layout by name each ask for the keyboards and send no layout switch at all; each says so in one line" || bad "keyboard next, virtual alone" "rc=$rc $out | $rc2 $out2 | $rc3 $out3 | $(cat "$HOME/swaymsg.log" 2>&1)"
 rc=0; out=$(SPARK_SHELL_XKB_LST=$H/xkb/evdev.lst PATH="$H/lx:$PATH" sh "$SH" desktop keyboard us us+intl br 2>&1) || rc=$?
@@ -4514,14 +4514,14 @@ rm -f "$HOME/swaymsg.log"
 rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop mouse speed 0.5 2>&1) || rc=$?
 [ "$(sh "$SH" panel mouse --list | sed -n 1p)" = "mouse      speed fast $(printf '\302\267') natural scroll off" ] \
     && ok "mouse: the status says the speed's word, as its row does" || bad "mouse status" "$(sh "$SH" panel mouse --list | sed -n 1p)"
-[ "$rc" = 0 ] && [ "$out" = 'mouse speed 0.5' ] && grep -qx 'MOUSE_SPEED=0.5' "$HOME/.config/spark-shell/config" \
+[ "$rc" = 0 ] && [ "$out" = 'mouse speed: fast' ] && grep -qx 'MOUSE_SPEED=0.5' "$HOME/.config/spark-shell/config" \
     && grep -qx -- '-- input type:pointer pointer_accel 0.5' "$HOME/swaymsg.log" && ! grep -q -- 'type:touchpad pointer_accel' "$HOME/swaymsg.log" \
     && grep -qx 'input type:pointer pointer_accel 0.5' "$swc" && grep -qx 'input type:touchpad pointer_accel 0' "$swc" \
     && ok "mouse speed: the mouse alone takes it, now and at login; the touchpad keeps its own" || bad "mouse speed" "rc=$rc $out"
 rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop touchpad tap off 2>&1) || rc=$?
 [ "$rc" = 0 ] && grep -qx 'TOUCHPAD_TAP=off' "$HOME/.config/spark-shell/config" && grep -qx 'input type:touchpad tap disabled' "$swc" \
     && ok "touchpad tap: disabled, saved for the next login" || bad "touchpad tap" "rc=$rc $out"
-rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop touchpad click corners 2>&1) || rc=$?
+rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop touchpad right-click corners 2>&1) || rc=$?
 rc2=0; out2=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop touchpad mouse-off on 2>&1) || rc2=$?
 rc3=0; out3=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop mouse primary right 2>&1) || rc3=$?
 rc4=0; out4=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop mouse acceleration flat 2>&1) || rc4=$?
@@ -4531,13 +4531,13 @@ rc4=0; out4=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop mouse acceler
     && ok "touchpad and mouse: a corner's right click, off with a mouse, the primary button on the right, flat acceleration, each in sway's own words" \
     || bad "touchpad and mouse words" "rc=$rc$rc2$rc3$rc4 $out | $out2 | $out3 | $out4 | $(grep '^input' "$swc")"
 rm -f "$HOME/swaymsg.log"
-rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop touchpad click standard 2>&1) || rc=$?
+rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop touchpad right-click standard 2>&1) || rc=$?
 [ "$rc" = 0 ] && grep -qx 'TOUCHPAD_CLICK=standard' "$HOME/.config/spark-shell/config" && ! grep -q 'click_method' "$swc" && grep -qx 'reload' "$HOME/swaymsg.log" \
-    && ok "touchpad click standard after corners: live, sway reloads and resets the touchpad to its own, which no command names" || bad "touchpad click standard" "rc=$rc $out $(cat "$HOME/swaymsg.log")"
+    && ok "touchpad right-click standard after corners: live, sway reloads and resets the touchpad to its own, which no command names" || bad "touchpad click standard" "rc=$rc $out $(cat "$HOME/swaymsg.log")"
 _wis=$(grep -n 'type:\(keyboard\|pointer\|touchpad\|\$\)\|"type:' "$REPO"/src/*.sh "$REPO"/lib/* 2>/dev/null | grep -v '^[^:]*/src/compositor\.sh:' || :)
 [ -z "$_wis" ] && ok "sway's input words are the compositor adapter's alone: no other module writes input type:" || bad "input syntax outside the adapter" "$_wis"
 rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop pointer speed 0.5 2>&1) || rc=$?
-[ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'desktop mouse or touchpad' && ok "desktop pointer: says where its settings went" || bad "pointer verb" "rc=$rc $out"
+[ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'no pointer command -- run spark-shell desktop mouse' && ok "desktop pointer: says where its settings went" || bad "pointer verb" "rc=$rc $out"
 before=$(cksum < "$HOME/.config/spark-shell/config")
 rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop mouse speed 2 2>&1) || rc=$?
 rc2=0; out2=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop touchpad scroll-speed 9 2>&1) || rc2=$?
@@ -4546,7 +4546,7 @@ mkdir -p "$H/inputfail"
 printf '#!/bin/sh\ncase "$*" in "-- input type:pointer pointer_accel 1") exit 1 ;; esac\nexec "%s" "$@"\n' "$H/lx/swaymsg" > "$H/inputfail/swaymsg"
 chmod +x "$H/inputfail/swaymsg"
 rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/inputfail:$H/lx:$PATH" sh "$SH" desktop mouse speed 1 2>&1) || rc=$?
-[ "$rc" != 0 ] && [ "$before" = "$(cksum < "$HOME/.config/spark-shell/config")" ] && printf '%s' "$out" | grep -q 'saved setting is unchanged' \
+[ "$rc" != 0 ] && [ "$before" = "$(cksum < "$HOME/.config/spark-shell/config")" ] && printf '%s' "$out" | grep -q 'did not apply mouse speed, setting unchanged' \
     && ok "mouse: native refusal leaves the saved preference alone" || bad "mouse native refusal" "rc=$rc $out"
 rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop keyboard repeat-delay 400 2>&1) || rc=$?
 [ "$rc" = 0 ] && grep -qx 'KEY_REPEAT_DELAY=400' "$HOME/.config/spark-shell/config" && grep -qx 'input type:keyboard repeat_delay 400' "$swc" \
@@ -4568,12 +4568,12 @@ rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop keyboard compos
     && grep -qx -- '-- input type:keyboard xkb_options "caps:escape,compose:ralt"' "$HOME/swaymsg.log" \
     && ok "keyboard compose: the right Alt composes, beside what Caps Lock is, live and kept; the two options quoted, as a comma ends a sway command" || bad "keyboard compose" "rc=$rc $out | $(grep xkb_options "$swc")"
 kb0=$(sed -n 's/^KEYBOARD=//p' "$HOME/.config/spark-shell/config" | tr -d '"')
-rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" bar panel keyboard add de 2>&1) || rc=$?
+rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" bar panel keyboard use de 2>&1) || rc=$?
 kb1=$(sed -n 's/^KEYBOARD=//p' "$HOME/.config/spark-shell/config" | tr -d '"')
 rc2=0; out2=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" bar panel keyboard remove de 2>&1) || rc2=$?
 kb2=$(sed -n 's/^KEYBOARD=//p' "$HOME/.config/spark-shell/config" | tr -d '"')
 [ "$rc$rc2" = 00 ] && [ "$kb1" = "${kb0:-us} de" ] && [ "$kb2" = "${kb0:-us}" ] \
-    && ok "keyboard: the dialog adds a layout beside the ones there are, and removes it" || bad "keyboard add and remove" "rc=$rc$rc2 $out | $out2 | $kb0 | $kb1 | $kb2"
+    && [ "$out" = 'layout de' ] && ok "keyboard: a layout not among yours, picked, is added beside them and typed in; remove takes it off" || bad "keyboard add and remove" "rc=$rc$rc2 $out | $out2 | $kb0 | $kb1 | $kb2"
 # the on-screen keyboard (A3.2): shown and hidden by the verb, the step and the tool; spark-bar's keyboard job started
 # through sway with the bar's look, once, and ended by TERM. A stand-in job writes its pid as the real one does
 mkdir -p "$H/osk/bin" "$H/osk/run"
@@ -4581,30 +4581,30 @@ printf '#!/bin/sh\ncase $1 in -t) echo "{\\"human_readable\\":\\"1.10\\"}" ;; --
 printf '#!/bin/sh\n[ "$1" = keyboard ] || exit 2\ntrap "touch \\"$2.off\\"" USR2\ntrap "rm -f \\"$2\\"; exit 0" TERM\necho $$ > "$2"\nwhile :; do sleep 0.2; done\n' > "$H/osk/spark-bar"
 chmod +x "$H/osk/bin/swaymsg" "$H/osk/spark-bar"
 osk() { SWAYSOCK=$H/osk/sock XDG_RUNTIME_DIR=$H/osk/run SPARK_SHELL_BAR=$H/osk/spark-bar PATH="$H/osk/bin:$H/lx:$PATH" sh "$SH" "$@" 2>&1; }
-rc=0; out=$(osk desktop keyboard screen on) || rc=$?
-out2=$(osk desktop keyboard screen on); _okp=$(cat "$H/osk/run/spark-shell-bar.keyboard" 2>/dev/null) || :
-_okr=$(osk bar panel keyboard | grep -c 'hide the on-screen keyboard')
+rc=0; out=$(osk desktop keyboard osk on) || rc=$?
+out2=$(osk desktop keyboard osk on); _okp=$(cat "$H/osk/run/spark-shell-bar.keyboard" 2>/dev/null) || :
+_okr=$(osk bar panel keyboard | grep -c 'on-screen keyboard')
 [ "$rc" = 0 ] && [ "$out" = 'the on-screen keyboard is on' ] && [ "$out2" = 'the on-screen keyboard is on' ] && kill -0 "${_okp:-0}" 2>/dev/null \
     && [ "$(grep -c . "$H/osk/exec.log")" = 1 ] && grep -q "^env BAR_FONT='.*' BAR_FG=[0-9a-f]* .* '$H/osk/spark-bar' keyboard '$H/osk/run/spark-shell-bar.keyboard'$" "$H/osk/exec.log" && [ "$_okr" = 1 ] \
-    && ok "keyboard screen on: spark-bar's keyboard job started once through sway, with the bar's look; the page offers to hide it" || bad "keyboard screen on" "rc=$rc $out | $out2 | $_okr | $(cat "$H/osk/exec.log")"
-_ob=$(osk bar panel keyboard band off) || :
+    && ok "keyboard osk on: spark-bar's keyboard job started once through sway, with the bar's look; the page names it" || bad "keyboard osk on" "rc=$rc $out | $out2 | $_okr | $(cat "$H/osk/exec.log")"
+_ob=$(osk bar panel keyboard header off) || :
 _ow=0; while [ ! -e "$H/osk/run/spark-shell-bar.keyboard.off" ] && [ "$_ow" -lt 30 ]; do sleep 0.1; _ow=$((_ow+1)); done
-[ "$_ob" = 'keyboard band off' ] && grep -q 'BAR_KEYBOARD_BAND=[a-f0-9]\{6\} KEYBOARD_BAND=on ' "$H/osk/exec.log" \
+[ "$_ob" = 'keyboard header: off' ] && grep -q 'BAR_KEYBOARD_BAND=[a-f0-9]\{6\} KEYBOARD_BAND=on ' "$H/osk/exec.log" \
     && [ -e "$H/osk/run/spark-shell-bar.keyboard.off" ] && [ "$_okp" = "$(cat "$H/osk/run/spark-shell-bar.keyboard")" ] \
-    && grep -qx 'KEYBOARD_BAND=off' "$HOME/.config/spark-shell/config" && ! osk bar panel keyboard band invalid >/dev/null \
-    && ok "the floating keyboard band starts on and can be turned off while open" || bad "keyboard band" "$_ob"
-rc=0; out=$(osk bar panel keyboard screen off) || rc=$?; _okg=0; lives "${_okp:-0}" || _okg=1
-_okr=$(osk bar panel keyboard | grep -c 'show the on-screen keyboard')
+    && grep -qx 'KEYBOARD_BAND=off' "$HOME/.config/spark-shell/config" && ! osk bar panel keyboard header invalid >/dev/null \
+    && ok "the floating keyboard's header starts on and can be turned off while open" || bad "keyboard header" "$_ob"
+rc=0; out=$(osk bar panel keyboard osk off) || rc=$?; _okg=0; lives "${_okp:-0}" || _okg=1
+_okr=$(osk bar panel keyboard | grep -c 'on-screen keyboard')
 [ "$rc" = 0 ] && [ "$out" = 'the on-screen keyboard is off' ] && [ "$_okg" = 1 ] && [ ! -e "$H/osk/run/spark-shell-bar.keyboard" ] && [ "$_okr" = 1 ] \
-    && ok "keyboard screen off: the step ends the job, and the page offers to show it again" || bad "keyboard screen off" "rc=$rc $out | $_okg | $_okr"
-# the layout in use is ticked, the default one too ("us (default)" stood unticked though it types)
+    && ok "keyboard osk off: the step ends the job, and the page still names it" || bad "keyboard osk off" "rc=$rc $out | $_okg | $_okr"
+# the layout row names the one in use, the default one too, beside it
 _okd=$(KEYBOARD='' XKB_DEFAULT_LAYOUT=us sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null; KEYBOARD=; panel_rows_keyboard' sh "$REPO" 2>/dev/null | sed -n 1p)
-[ "$_okd" = "$(printf '\342\234\223\tus (default)\tshow\tlayouts||||own-layout')" ] && ok "keyboard: the default layout, in use, is ticked" || bad "keyboard default tick" "$_okd"
-out=$(osk desktop keyboard screen toggle); _okp=$(cat "$H/osk/run/spark-shell-bar.keyboard" 2>/dev/null) || :; out2=$(osk desktop keyboard screen toggle)
-rc=0; out3=$(osk desktop keyboard screen up) || rc=$?
+[ "$_okd" = "$(printf -- '-\tlayout\tshow\t|us|||layout')" ] && ok "keyboard: the layout row names the default layout, in use" || bad "keyboard default layout" "$_okd"
+out=$(osk desktop keyboard osk toggle); _okp=$(cat "$H/osk/run/spark-shell-bar.keyboard" 2>/dev/null) || :; out2=$(osk desktop keyboard osk toggle)
+rc=0; out3=$(osk desktop keyboard osk up) || rc=$?
 [ "$out" = 'the on-screen keyboard is on' ] && [ "$out2" = 'the on-screen keyboard is off' ] && ! lives "${_okp:-0}" && [ "$rc" != 0 ] \
-    && [ "$(osk desktop keyboard screen off)" = 'the on-screen keyboard is off' ] \
-    && ok "keyboard screen toggle: Super+k's, on then off; a word that is no state is refused" || bad "keyboard screen toggle" "$out | $out2 | rc=$rc $out3"
+    && [ "$(osk desktop keyboard osk off)" = 'the on-screen keyboard is off' ] \
+    && ok "keyboard osk toggle: Super+k's, on then off; a word that is no state is refused" || bad "keyboard osk toggle" "$out | $out2 | rc=$rc $out3"
 # home above the docked keyboard (#a5-touch-home): sway moves no floating window out of a layer's room, so dock-home turns
 # the keyboard on, fits home's height to the room above its strip and centres it; undock-home turns off the keyboard it
 # opened and gives home its size and place back, unless the person moved it; too little room is status 3, the keyboard
@@ -4637,14 +4637,14 @@ DOCKBAR
 chmod +x "$_dk/bin/swaymsg" "$_dk/spark-bar"
 dock() { SWAYSOCK=$_dk/sock XDG_RUNTIME_DIR=$_dk/run SPARK_SHELL_BAR=$_dk/spark-bar PATH="$_dk/bin:$H/lx:$PATH" sh "$SH" "$@" 2>&1; }
 _dko=''
-rc=0; out=$(dock desktop keyboard screen dock-home 200) || rc=$?; _dkp=$(cat "$_dk/run/spark-shell-bar.keyboard" 2>/dev/null) || :
+rc=0; out=$(dock desktop keyboard osk dock-home 200) || rc=$?; _dkp=$(cat "$_dk/run/spark-shell-bar.keyboard" 2>/dev/null) || :
 { [ "$rc" = 0 ] && [ "$out" = 'home is above the on-screen keyboard' ] && kill -0 "${_dkp:-0}" 2>/dev/null && [ "$(cat "$_dk/home")" = '658 52 604 621' ]; } || _dko="$_dko [dock: rc=$rc $out $(cat "$_dk/home")]"
-rc=0; out=$(dock desktop keyboard screen undock-home) || rc=$?
+rc=0; out=$(dock desktop keyboard osk undock-home) || rc=$?
 { [ "$rc" = 0 ] && ! lives "${_dkp:-0}" && [ "$(cat "$_dk/home")" = '658 158 604 764' ] && [ ! -e "$_dk/run/spark-shell-bar.keyboard.home" ]; } || _dko="$_dko [undock: rc=$rc $out $(cat "$_dk/home")]"
-dock desktop keyboard screen dock-home 200 >/dev/null; printf '700 300 604 500' > "$_dk/home"   # the person moved and sized it meanwhile
-dock desktop keyboard screen undock-home >/dev/null; [ "$(cat "$_dk/home")" = '700 300 604 500' ] || _dko="$_dko [moved: $(cat "$_dk/home")]"
+dock desktop keyboard osk dock-home 200 >/dev/null; printf '700 300 604 500' > "$_dk/home"   # the person moved and sized it meanwhile
+dock desktop keyboard osk undock-home >/dev/null; [ "$(cat "$_dk/home")" = '700 300 604 500' ] || _dko="$_dko [moved: $(cat "$_dk/home")]"
 printf '658 158 604 764' > "$_dk/home"
-rc=0; out=$(dock desktop keyboard screen dock-home 700) || rc=$?
+rc=0; out=$(dock desktop keyboard osk dock-home 700) || rc=$?
 # the stand-in keyboard ends in its TERM trap, run once its sleep is over: spark-shell waits two seconds for it, and on
 # a loaded machine it wrote its room and let go of its pid file after that (Fedora, the box, 2026-12-18), so wait for it
 _dki=0; while [ "$_dki" -lt 50 ] && { [ -s "$_dk/run/spark-shell-bar.keyboard" ] || [ "$(cat "$_dk/area_h")" != 1044 ]; }; do sleep 0.1; _dki=$((_dki + 1)); done
@@ -4653,33 +4653,33 @@ _dki=0; while [ "$_dki" -lt 50 ] && { [ -s "$_dk/run/spark-shell-bar.keyboard" ]
 # The stand-in removes its pid file when stopped. Check that the same one still runs on systems without /proc too.
 dock_keyboard_still_on() { [ "$(cat "$_dk/run/spark-shell-bar.keyboard" 2>/dev/null)" = "$_dkp" ] && kill -0 "$_dkp" 2>/dev/null; }
 # A floating keyboard occupies y=36..336 without a sway strip. Home uses the clear space below it.
-dock desktop keyboard screen on >/dev/null
+dock desktop keyboard osk on >/dev/null
 _dkp=$(cat "$_dk/run/spark-shell-bar.keyboard")
 printf '%s 0 300\n' "$_dkp" > "$_dk/run/spark-shell-bar.keyboard.bounds"
 printf '1044' > "$_dk/area_h"
 printf '658 158 604 764' > "$_dk/home"
-dock desktop keyboard screen dock-home 200 >/dev/null
+dock desktop keyboard osk dock-home 200 >/dev/null
 _dkfit=$(cat "$_dk/home")
-dock desktop keyboard screen undock-home >/dev/null
+dock desktop keyboard osk undock-home >/dev/null
 [ "$_dkfit" = '658 352 604 712' ] && dock_keyboard_still_on && [ "$(cat "$_dk/home")" = '658 158 604 764' ] \
     && ok "home keeps its first match clear of a floating keyboard and leaves it in place" || bad "floating keyboard" "$_dkfit"
 printf '%s 345 354\n' "$_dkp" > "$_dk/run/spark-shell-bar.keyboard.bounds"
-dock desktop keyboard screen dock-home 440 >/dev/null
+dock desktop keyboard osk dock-home 440 >/dev/null
 _dkfit=$(cat "$_dk/home")
-dock desktop keyboard screen undock-home >/dev/null
+dock desktop keyboard osk undock-home >/dev/null
 [ "$_dkfit" = '658 52 604 440' ] && dock_keyboard_still_on \
     && ok "a float in the middle leaves the search and the first match above it" || bad "middle keyboard" "$_dkfit"
-dock desktop keyboard screen off >/dev/null
+dock desktop keyboard osk off >/dev/null
 if [ -r /proc/self/cmdline ]; then   # a pid file left by a job that is gone, its pid another program's now: that one is never ended
     sleep 300 & _oks=$!; echo "$_oks" > "$H/osk/run/spark-shell-bar.keyboard"
-    out=$(osk desktop keyboard screen off); _okg=0; kill -0 "$_oks" 2>/dev/null && _okg=1; kill -9 "$_oks" 2>/dev/null; wait "$_oks" 2>/dev/null || :   # wait gives the killed sleep's 137, and set -e would end the suite
+    out=$(osk desktop keyboard osk off); _okg=0; kill -0 "$_oks" 2>/dev/null && _okg=1; kill -9 "$_oks" 2>/dev/null; wait "$_oks" 2>/dev/null || :   # wait gives the killed sleep's 137, and set -e would end the suite
     [ "$out" = 'the on-screen keyboard is off' ] && [ "$_okg" = 1 ] \
-        && ok "keyboard screen off: a stale pid file's process, another program now, is left alone" || bad "keyboard screen stale pid" "$out | $_okg"
+        && ok "keyboard osk off: a stale pid file's process, another program now, is left alone" || bad "keyboard osk stale pid" "$out | $_okg"
 else noproc
 fi
-grep -qx 'bindsym $mod+k exec @REPO@/spark-shell desktop keyboard screen toggle' "$REPO/template/.config/sway/config" \
+grep -qx 'bindsym $mod+k exec @REPO@/spark-shell desktop keyboard osk toggle' "$REPO/template/.config/sway/config" \
     && grep -qx 'bindsym $mod+Up exec @REPO@/spark-shell desktop window focus up' "$REPO/template/.config/sway/config" \
-    && ok "Super+k shows and hides the on-screen keyboard; Super+Up still moves the focus up" || bad "keyboard screen key" "$(grep 'mod+k' "$REPO/template/.config/sway/config")"
+    && ok "Super+k shows and hides the on-screen keyboard; Super+Up still moves the focus up" || bad "keyboard osk key" "$(grep 'mod+k' "$REPO/template/.config/sway/config")"
 # a config written before v0.169 keeps its pointer settings, for the mouse and the touchpad both
 mkdir -p "$H/oldptr/.config/spark-shell"
 printf 'POINTER_TAP=off\nPOINTER_SCROLL=on\nPOINTER_SPEED=0.25\n' > "$H/oldptr/.config/spark-shell/config"
@@ -6031,10 +6031,10 @@ rows=$(SPARK_SHELL_SYS=$H/sysb SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" bar 
 printf '%s\n' "$rows" | grep -q 'idle screen after 10 minutes	display show$' && printf '%s\n' "$rows" | grep -q 'lock screen after 15 minutes	display show$' && printf '%s\n' "$rows" | grep -q 'brighter	display brightness up$' && printf '%s\n' "$rows" | grep -qF "screen HDMI-A-1 $(printf '\302\267') T24i-30 $(printf '\302\267') 1920x1080 $(printf '\302\267') scale 1	display show" \
     && ok "the dialog's display section: the minutes now, brighter and dimmer, a row per screen" || bad "display rows" "$rows"
 rows=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" bar panel keyboard --list 2>&1)
-printf '%s\n' "$rows" | grep -q 'br	keyboard use br$' && printf '%s\n' "$rows" | grep -q 'the next layout	keyboard next$' && ok "the dialog's keyboard section: the layouts, the one in use ticked, the others one Enter away, and the next" || bad "keyboard rows" "$rows"
+printf '%s\n' "$rows" | grep -q 'layout	keyboard show$' && ! printf '%s\n' "$rows" | grep -q 'keyboard next$\|keyboard add$' && ok "the dialog's keyboard section: one layout row, no next and no add" || bad "keyboard rows" "$rows"
 rm -f "$HOME/swaymsg.log"
 rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" bar panel keyboard use br 2>&1) || rc=$?
-[ "$rc" = 0 ] && [ "$out" = 'the keyboard is br' ] && [ "$(grep 'xkb_switch_layout' "$HOME/swaymsg.log")" = '-- input "1:1:AT_Translated_Set_2_keyboard" xkb_switch_layout 2' ] && ok "the dialog: keyboard use br switches to its index (2), on the keyboard that has layouts alone" || bad "keyboard use" "rc=$rc $out $(cat "$HOME/swaymsg.log")"
+[ "$rc" = 0 ] && [ "$out" = 'layout br' ] && [ "$(grep 'xkb_switch_layout' "$HOME/swaymsg.log")" = '-- input "1:1:AT_Translated_Set_2_keyboard" xkb_switch_layout 2' ] && ok "the dialog: keyboard use br switches to its index (2), on the keyboard that has layouts alone" || bad "keyboard use" "rc=$rc $out $(cat "$HOME/swaymsg.log")"
 rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" bar panel display idle 5 2>&1) || rc=$?
 [ "$rc" = 0 ] && [ "$out" = 'idle screen after 5 minutes' ] && grep -qx 'DISPLAY_IDLE=5' "$HOME/.config/spark-shell/config" && ok "the dialog: display idle 5 sets it, and says the idle screen, as the command does (#68)" || bad "display idle from dialog" "rc=$rc $out"
 rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" bar panel display lock 20 2>&1) || rc=$?
@@ -6254,7 +6254,7 @@ printf 'START=$(touch %s/ran)\n' "$_tmd" > "$_tmd/stopwatch"; _tb=$(tmr stopwatc
 [ "$(tmr stopwatch_clear)" = 'the stopwatch is cleared' ] && [ ! -e "$_tmd/stopwatch" ] || _tm="$_tm [clear]"
 [ -z "$_tm" ] && ok "timer and stopwatch (#a5-timer): lengths by rule, 24 hours and five at most, two started in one second kept apart; pause, go on, five minutes more, stop and its undo; a file that does not read named and never run; each end rung once by the bar's tick, its wait capped and stopped by a clock set back, the last minute's seconds said alone on the line drawn before, a late one saying how late; done; the stopwatch's laps and its 99th, a stop, a clock set back shows zero, a file that does not read, clear" || bad "timer" "$_tm"
 # the calendar's timers through the clock's provider, as the dialog reads and calls them: a start from the typed words, its row
-# with its steps, a stop whose undo is its own; the timers are the calendar's rows, not the time's settings page
+# with its steps, a stop whose undo is its own; the timers are the calendar's rows, and time & language's last
 rm -rf "$HOME/.local/state/spark-shell/timers"
 tpc() { printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' "$@" | SPARK_SHELL_NO_CHIME=1 sh "$SH" provide clock 2>/dev/null; }
 j=$(tpc '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"timer_start","arguments":{"length":"5m soup"}}}' '{"jsonrpc":"2.0","id":3,"method":"resources/read","params":{"uri":"spark-shell://clock/rows"}}' '{"jsonrpc":"2.0","id":4,"method":"resources/read","params":{"uri":"spark-shell://clock/rows/settings"}}')
@@ -6263,9 +6263,9 @@ _tps=$(tpc "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{
 printf '%s\n' "$j" | jq -r 'select(.id == 2) | .result.structuredContent.receipt' | grep -q '^a timer of 5 min' \
     && printf '%s\n' "$j" | jq -r 'select(.id == 3) | .result.contents[0].text' | jq -e --arg i "$_tpi" '[.rows[] | .id] == ["clock:row:timer-new", ("clock:row:timer-" + $i), "clock:row:timer-stopwatch", "clock:settings"]
         and (.rows[1] | .text == "soup" and .columns == ["5 min left"] and (.until | type) == "number" and .tool == {name: "timer_pause", arguments: {name: $i}} and ([.more[] | .name + ":" + .said + ":" + (.arguments.minutes // "")] == ["timer_stop:stop:", "timer_add:one minute more:1", "timer_add:five minutes more:5"]))' >/dev/null \
-    && printf '%s\n' "$j" | jq -r 'select(.id == 4) | .result.contents[0].text' | jq -e '[.rows[] | select(.id | startswith("clock:row:timer-"))] == []' >/dev/null \
+    && printf '%s\n' "$j" | jq -r 'select(.id == 4) | .result.contents[0].text' | jq -e '[.rows[] | select(.id | startswith("clock:row:timer-"))] as $t | ($t | length) == 3 and all($t[]; .group == "") and (.rows[-3:] == $t)' >/dev/null \
     && [ "$_tps" = "[\"the timer is stopped\",{\"name\":\"timer_restore\",\"arguments\":{\"name\":\"$_tpi\"}}]" ] \
-    && ok "provide clock: timer_start takes the typed length and words; the timer's row, its time left a column with its end to count down to, pauses, its steps stop and add one or five minutes; a stop's undo is timer_restore; the settings page holds no timer (#a5-timer)" \
+    && ok "provide clock: timer_start takes the typed length and words; the timer's row, its time left a column with its end to count down to, pauses, its steps stop and add one or five minutes; a stop's undo is timer_restore; time & language holds the timers last, apart, under no heading (#a5-timer)" \
     || bad "provide clock timers" "$_tpi $_tps $(printf '%s\n' "$j" | tr '\n' ' ' | cut -c1-600)"
 j=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://reminders/rows"}}' "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"reminders_delete\",\"arguments\":{\"name\":\"$u2\"}}}" "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"reminders_restore\",\"arguments\":{\"name\":\"$u2\"}}}" | SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" provide reminders 2>/dev/null)
 printf '%s\n' "$j" | jq -r 'select(.id == 2) | .result.contents[0].text' | jq -e --arg u "$u2" '.rows[] | select(.text == "test the garden hose") | .sign == "ring" and .tool == {name: "reminders_done", arguments: {name: $u}} and ([.more[] | .name + ":" + .said] == ["reminders_snooze:again in 10 minutes", "reminders_delete:remove"])' >/dev/null \
@@ -8898,10 +8898,15 @@ STUB
         ans 1 | jq -r '.result.contents[0].text' | jq -a . | sed -E -e "s|$H|~|g" -e "s|$REPO|~/.spark-shell|g" \
             -e 's/([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}/XX:XX:XX:XX:XX:XX/g' > "$_pg/$s.json"
     done
+    mkdir -p "$_pg/sub"   # the pages a row opens: time & language, a bar's minimized windows
+    for _su in clock/rows/settings bar/rows/pad; do
+        ( PATH=$_pg/bin:$PATH; mcp "${_su%%/*}" "$(rq 1 resources/read "$(jq -cn --arg u "spark-shell://$_su" '{uri: $u}')")" ) || :
+        ans 1 | jq -r '.result.contents[0].text' | jq -a . | sed -E -e "s|$H|~|g" -e "s|$REPO|~/.spark-shell|g" > "$_pg/sub/${_su%%/*}-${_su##*/}.json"
+    done
     rm -f "$SPARK_SHELL_ROOT/etc/resolv.conf"
     _pa=$(grep -E '^(scanimage|lpinfo|lpadmin|avahi-browse) |--rescan (yes|auto)|^(wpa_cli|iwctl|nmcli|bluetoothctl|python3) (.* )?(scan|rescan|find|connect|disconnect|pair|remove|forget|power|trust|up|down|delete|modify|add_network|enable_network|select_network|reassociate|reconnect|document|photo)( |$)' "$_pg/calls" | sort -u | head -8 | tr '\n' ';')
-    _pe=$(for _pf in "$_pg"/*.json; do jq -e '.rows | type == "array"' "$_pf" >/dev/null 2>&1 || printf '%s ' "${_pf##*/}"; done)
-    if [ -z "$_pa" ] && [ -z "$_pe" ]; then mkdir -p "$SPARK_SHELL_PAGES" && cp "$_pg"/*.json "$SPARK_SHELL_PAGES/"
+    _pe=$(for _pf in "$_pg"/*.json "$_pg"/sub/*.json; do jq -e '.rows | type == "array"' "$_pf" >/dev/null 2>&1 || printf '%s ' "${_pf##*/}"; done)
+    if [ -z "$_pa" ] && [ -z "$_pe" ]; then mkdir -p "$SPARK_SHELL_PAGES/sub" && cp "$_pg"/*.json "$SPARK_SHELL_PAGES/" && cp "$_pg"/sub/*.json "$SPARK_SHELL_PAGES/sub/"
         ok "pages: every section's rows recorded under the stand-ins, no read looked around or acted ($(grep -c '' "$_pg/calls") calls)"
     else bad "pages: a read looked around or acted, or gave no page; nothing recorded" "$_pa $_pe"; fi
 fi
@@ -8910,7 +8915,7 @@ fi
 _wb=$(jq -rs --slurpfile cur "$REPO/gallery/core/curation.json" '
     ([.[] | select(.f == "name" or (.f == "text" and (.id | test("^theme:(entry|room|pointer|export|pair|colors):")))) | .t]
      + [$cur[0] | .title, .sections[].title, (.exhibitions // [])[].title]) as $names
-    | ["Caps Lock", "Control", "Escape", "Menu", "Jabra", "Buds", "English"] as $kept
+    | ["Jabra", "Buds", "English", "Super+K"] as $kept
     | [.[] | select(.t | test("^[A-Z]")) | select(.t | test("^[A-Z][A-Z0-9-]+( |$)") | not) | .t as $t
         | select(any($names[]; . == $t) | not) | select([$kept[] | . as $k | $t == $k or ($t | startswith($k + " "))] | any | not) | "\(.s): \(.t)"]
     | unique | join(" | ")' "$H/words.all")
@@ -8945,8 +8950,8 @@ if [ "$(uname -s)" = Linux ]; then
         | SWAYSOCK=$H/wake196/sock XDG_RUNTIME_DIR=$H/wake196/run PATH="$H/wake196/bin:$PATH" SPARK_SHELL_PROVIDE_POLL=30 sh "$SH" provide mouse > "$H/mcp.out" 2> "$H/mcp.err"
     _wsl=$(( $(cat "$H/wake196/seen") - $(cat "$H/wake196/at") ))
     [ "$_wsl" -le 3 ] && jq -e -s 'any(.method == "notifications/resources/updated")' "$H/mcp.out" >/dev/null \
-        && ans 0 | jq -r '.result.contents[0].text' | jq -e 'any(.rows[]; .text | startswith("no mouse plugged in"))' >/dev/null \
-        && ans 2 | jq -r '.result.contents[0].text' | jq -e 'all(.rows[]; .text | startswith("no mouse plugged in") | not)' >/dev/null \
+        && ans 0 | jq -r '.result.contents[0].text' | jq -e 'any(.rows[]; .id == "mouse:row:none" and .text == "not connected" and .muted)' >/dev/null \
+        && ans 2 | jq -r '.result.contents[0].text' | jq -e 'all(.rows[]; .id != "mouse:row:none")' >/dev/null \
         && ok "provide: an open mouse page shows a mouse plugged in within a second or so of the device's event (${_wsl} s), not at its next pause" || bad "devices wake" "${_wsl} s $(head -c 600 "$H/mcp.out")"
     rm -rf "$H/wake196"
 else
@@ -9164,7 +9169,7 @@ mcp theme "$(rq 1 initialize '{"protocolVersion":"2025-06-18","capabilities":{},
 jq -e -s 'all(.[]; (.name | test("^[a-z][a-z0-9_]{0,63}$")) and (.title | test("^[a-z][a-z-]*( [a-z-]+| [A-Z]+)*$")) and (.title | length) <= 60)' "$H/tools.all" >/dev/null \
     && ok "provide: every tool name is lower case with underscores, every title a sentence of plain words with its argument in capitals, 60 at most" || bad "tool shapes" "$(jq -r '.name + " | " + .title' "$H/tools.all")"
 jq -e -s 'all(.[]; .annotations | (.readOnlyHint | type) == "boolean" and (.destructiveHint | type) == "boolean" and (.idempotentHint | type) == "boolean" and .openWorldHint == false)' "$H/tools.all" >/dev/null \
-    && [ "$(jq -r 'select(.annotations.destructiveHint) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_disable accounts_group_remove accounts_member_remove accounts_remove bt_remove clock_auto clock_date clock_time clock_zone files_empty files_purge firewall_defaults firewall_disable firewall_enable firewall_remove_rule firewall_rule firewall_undo keyboard_remove lan_address lan_auto lan_dns lan_restore passwords_remove power_logout power_restart power_shutdown printers_cancel printers_remove storage_forget storage_restore system_end system_force theme_delete vpn_remove wifi_address wifi_auto wifi_dns wifi_forget wifi_hidden wifi_restore wifi_setup window_close window_end window_force' ] \
+    && [ "$(jq -r 'select(.annotations.destructiveHint) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_disable accounts_group_remove accounts_member_remove accounts_remove bt_remove files_empty files_purge firewall_defaults firewall_disable firewall_enable firewall_remove_rule firewall_rule firewall_undo keyboard_remove lan_address lan_auto lan_dns lan_restore passwords_remove power_logout power_restart power_shutdown printers_cancel printers_remove storage_forget storage_restore system_end system_force theme_delete time_auto time_date time_time time_zone vpn_remove wifi_address wifi_auto wifi_dns wifi_forget wifi_hidden wifi_restore wifi_setup window_close window_end window_force' ] \
     && [ "$(jq -r 'select(.annotations.readOnlyHint) | .name' "$H/tools.all" | paste -sd ' ' -)" = 'printers_find scanners_find notes_find bar_settings home_talk calc system_check system_measure about_open files_show files_attach files_find files_say' ] \
     && ok "provide: every hint spelled out (the spec's default is destructive); destructive where something is lost (#112): forget, close, remove, delete, delete for good and empty the trash (#130), the power steps, a print job cancelled or a printer removed, the network manager installed, a program ended (v0.129), a network drive forgotten or put back as it was; and where the typed verb asks for a yes: the network's address and DNS, a hidden network, the time zone and the time set by hand or automatically; the printer settings carry undo instead; read only: printers find, scanners find, notes find, home talk, the check and the measure of system, about, files show, attach, find and say" || bad "tool hints" "$(jq -c '[.name, .annotations]' "$H/tools.all")"
 [ "$(jq -r 'select(._meta["spark-shell/opens"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'about_site accounts_own_password apps_open apps_terminal files_app files_browse files_open files_reveal notes_open power_lock storage_open system_clean_packages system_fix system_front system_update system_update_system theme_publish window_focus' ] \
@@ -11236,7 +11241,7 @@ printf '%s\n' "$out" | grep -q "type yes to theme delete work: $x theme delete w
     && ok "want at the terminal: a risky step (its destructive hint, or this machine's list) asks for yes, and with no terminal is kept; the steps after it are not run" || bad "want risky" "$out | $out2"
 if [ "$(uname -s)" != Darwin ]; then
     mkdir -p "$H/root/usr/share/zoneinfo/Etc" "$H/root/etc"; printf 'TZif2' > "$H/root/usr/share/zoneinfo/Etc/Proof"
-    sed -i.bak "s|^    steps) .*|    steps) cat > /dev/null; printf '{\"answer\": \"\", \"steps\": [{\"name\": \"clock_zone\", \"arguments\": {\"zone\": \"Etc/Proof\"}}], \"refused\": []}\\\\n' ;;|" "$H/.local/bin/spark"; rm -f "$H/.local/bin/spark.bak"
+    sed -i.bak "s|^    steps) .*|    steps) cat > /dev/null; printf '{\"answer\": \"\", \"steps\": [{\"name\": \"time_zone\", \"arguments\": {\"zone\": \"Etc/Proof\"}}], \"refused\": []}\\\\n' ;;|" "$H/.local/bin/spark"; rm -f "$H/.local/bin/spark.bak"
     st=0; out=$(echo no | SPARK_SHELL_TEST_TTY=1 sh "$SH" want be in the proof zone 2>&1) || st=$?; out2=$(sh "$SH" want be in the proof zone </dev/null 2>&1) || :
     [ "$st" = 1 ] && [ "$out" = "$x spark planned a tool that was not offered" ] && [ "$out2" = "$out" ] && [ ! -e "$H/root/etc/localtime" ] \
         && ok "want: a model cannot propose a native-only time zone change, even at a terminal" || bad "want zone" "$out | $out2"
@@ -14227,7 +14232,8 @@ if [ "$(uname -s)" != Darwin ]; then
     # the bar's own section: where it sits, one pick, each place its own tool, the one in use at its stop (B); its text
     # size a value left and right change, auto first with its own size, then every size, one list whatever is in use
     # (v0.166); the tray a switch, off
-    mcp bar "$(rq 1 resources/read '{"uri":"spark-shell://bar/rows"}')"; ans 1 | jq -r '.result.contents[0].text' > "$H/brows.json"
+    mcp bar "$(rq 1 resources/read '{"uri":"spark-shell://bar/rows"}')" "$(rq 2 resources/read '{"uri":"spark-shell://bar/rows/pad"}')"
+    ans 1 | jq -r '.result.contents[0].text' > "$H/brows.json"; ans 2 | jq -r '.result.contents[0].text' > "$H/prows.json"
     jq -e '(.rows[0] | .id == "bar:row:place" and .text == "place" and .group == "place" and .tool == null and .step.kind == "pick" and .step.at == 0 and .step.key == "place" and .step.set == null
             and ([.step.values[] | [.shown, .sent, .tool.name]] == [["top", "top", "bar_top"], ["bottom", "bottom", "bar_bottom"], ["left", "left", "bar_left"], ["right", "right", "bar_right"], ["hidden", "off", "bar_off"]]))
         and ([.rows[] | select(.group == "place")] | length == 1) and .short[0] == "bar:row:place"
@@ -14235,31 +14241,33 @@ if [ "$(uname -s)" != Darwin ]; then
             and .step.values[1].sent == "6" and .step.values[35].sent == "40" and .step.set == {name: "bar_size", arguments: {}} and .step.key == "size")
         and (.rows[] | select(.id == "bar:row:show") | .text == "show" and .step == {values: [{shown: "icons", sent: "icons"}, {shown: "names", sent: "names"}, {shown: "the theme\u0027s", sent: "theme"}], at: 1, set: {name: "bar_show", arguments: {}}, key: "to", words: ["back", "next"], kind: "pick"} and .more == [] and .columns == [])
         and (.rows[] | select(.id == "bar:row:motion") | .switch.on == true and .switch.turn_off == {name: "bar_motion", arguments: {state: "off"}})
-        and ([.rows[] | select(.group == "minimized windows") | .id] == ["bar:row:pad-place", "bar:row:pad-width", "bar:row:pad-side", "bar:row:pad-height", "bar:row:pad-show", "bar:row:pad-band"])
-        and (.rows[] | select(.id == "bar:row:pad-place") | .step.values[.step.at].sent == "bar" and .step.set.name == "pad_place")
-        and ([.rows[] | select(.id | test("^bar:row:pad-(width|side|height|band)$")) | .muted == true and (.step != null or .switch != null) and .line == "minimized windows are on the bar"] | length == 4 and all)
+        and ([.rows[] | select(.id | startswith("bar:row:pad"))] == [.rows[6]] and .rows[6].id == "bar:row:pad" and .rows[6].text == "minimized windows" and .rows[6].columns == ["on the bar"]
+            and .rows[6].children == "spark-shell://bar/rows/pad" and .rows[6].row_kind == "goes" and .rows[6].group == null)
         and ([.rows[] | select(.group == "appearance")] | length == 0)
         and (.rows[] | select(.id == "bar:row:workspaces") | (.step.values | length) == 10 and .step.at == 4 and .step.values[4].sent == "5"
             and .step.set == {name: "bar_workspaces", arguments: {}} and .step.key == "count")
         and (.rows[] | select(.id == "bar:row:tray") | .switch == {on: false, turn_on: {name: "bar_tray", arguments: {state: "on"}}, turn_off: {name: "bar_tray", arguments: {state: "off"}}})' "$H/brows.json" >/dev/null \
-        && ok "provide bar rows (B): the place one pick at the top, each place its own tool, its key place (no argument, the context of its words); under no heading the size a step, auto first with its own size, then 6 to 40; the workspaces 1 to 10, at 5; show, names (theme set words above), the theme's its third step; the tray a switch, off; motion on; the six rows of minimized windows, its place on the bar, so its sizes and band muted, each keeping its control, the reason its sentence; no group named appearance" || bad "bar section rows" "$(cut -c1-600 "$H/brows.json")"
+        && jq -e '([.rows[] | .id] == ["bar:row:pad-place", "bar:row:pad-width", "bar:row:pad-side", "bar:row:pad-height", "bar:row:pad-show", "bar:row:pad-band"]) and all(.rows[]; .group == null and .row_kind != null)
+        and (.rows[] | select(.id == "bar:row:pad-place") | .step.values[.step.at].sent == "bar" and .step.set.name == "pad_place")
+        and ([.rows[] | select(.id | test("^bar:row:pad-(width|side|height|band)$")) | .muted == true and (.step != null or .switch != null) and .line == "minimized windows are on the bar"] | length == 4 and all)' "$H/prows.json" >/dev/null \
+        && ok "provide bar rows (B): the place one pick at the top, each place its own tool, its key place (no argument, the context of its words); under no heading the size a step, auto first with its own size, then 6 to 40; the workspaces 1 to 10, at 5; show, names (theme set words above), the theme's its third step; the tray a switch, off; motion on; minimized windows the seventh row, their place its value, that opens their page of six rows, its place on the bar, so its sizes and band muted, each keeping its control, the reason its sentence; no group named appearance" || bad "bar section rows" "$(cut -c1-600 "$H/brows.json")"
     # the page's words (bar words rows 5 to 46): each row's sentence the approved one, or none where the row and its
     # values say it; the minimized windows' band is their header
-    jq -e '(.rows[] | select(.id == "bar:row:place") | .line == "hidden: Super+Space still opens home")
+    jq -e '(.rows[] | select(.id == "bar:row:place") | has("line") | not)
         and (.rows[] | select(.id == "bar:row:size") | .line == "auto: the text size, larger on a tall screen")
         and (.rows[] | select(.id == "bar:row:workspaces") | has("line") | not)
         and (.rows[] | select(.id == "bar:row:tray") | .line == "icons apps put on the bar, such as chat")
         and (.rows[] | select(.id == "bar:row:motion") | .line == "numbers roll and long text scrolls")
-        and (.rows[] | select(.id == "bar:row:pad-place") | .line == "a drag on their grip sets this too")
-        and (.rows[] | select(.id == "bar:row:pad-band") | .text == "header")
         and ([.rows[] | select(.text == "band")] | length == 0)' "$H/brows.json" >/dev/null \
-        && ok "provide bar rows, the approved words: place, size, tray, motion and the minimized windows' place say their new sentences, workspaces none; the band row is named header" \
+        && jq -e '(.rows[] | select(.id == "bar:row:pad-place") | .line == "a drag on their grip sets this too")
+        and (.rows[] | select(.id == "bar:row:pad-band") | .text == "header")' "$H/prows.json" >/dev/null \
+        && ok "provide bar rows, the approved words: size, tray, motion and the minimized windows' place say their sentences, place and workspaces none; the band row is named header" \
         || bad "bar page words" "$(jq -c '[.rows[] | {id, text, line}]' "$H/brows.json" | cut -c1-900)"
     # a muted row takes no call (the security review of the home controls): with the minimized windows on the bar their
     # band and sizes are refused as not in the list, the config as it was; their place, live, still moves them
-    _mw=$(jq -c '.rows[] | select(.id == "bar:row:pad-width") | .step as $s | $s.set | .arguments[$s.key] = ($s.values | map(select(.sent != $s.values[$s.at].sent))[0].sent)' "$H/brows.json")
-    _mb=$(jq -c '.rows[] | select(.id == "bar:row:pad-band") | if .switch.on then .switch.turn_off else .switch.turn_on end' "$H/brows.json")
-    _mp=$(jq -c '.rows[] | select(.id == "bar:row:pad-place") | .step as $s | ($s.values | map(select(.sent != "bar"))[0]) as $v | if $v.tool != null then $v.tool else ($s.set | .arguments[$s.key] = $v.sent) end' "$H/brows.json")
+    _mw=$(jq -c '.rows[] | select(.id == "bar:row:pad-width") | .step as $s | $s.set | .arguments[$s.key] = ($s.values | map(select(.sent != $s.values[$s.at].sent))[0].sent)' "$H/prows.json")
+    _mb=$(jq -c '.rows[] | select(.id == "bar:row:pad-band") | if .switch.on then .switch.turn_off else .switch.turn_on end' "$H/prows.json")
+    _mp=$(jq -c '.rows[] | select(.id == "bar:row:pad-place") | .step as $s | ($s.values | map(select(.sent != "bar"))[0]) as $v | if $v.tool != null then $v.tool else ($s.set | .arguments[$s.key] = $v.sent) end' "$H/prows.json")
     cp "$cfg" "$H/cfg.muted"
     mcp bar "$(call 1 "$(printf '%s' "$_mb" | jq -r .name)" "$(printf '%s' "$_mb" | jq -c .arguments)")" "$(call 2 "$(printf '%s' "$_mw" | jq -r .name)" "$(printf '%s' "$_mw" | jq -c .arguments)")"
     _mr1=$(ans 1 | jq -r '.error.message // .result.structuredContent.receipt // ""'); _mr2=$(ans 2 | jq -r '.error.message // .result.structuredContent.receipt // ""')
@@ -14561,9 +14569,9 @@ done
 # with no step, a list of its own; an amount a step of amounts; a switch on or off with both its calls. A row the sheet
 # does not cover would draw as nothing the sheet proves (B6, 2026-12-23). A page this machine cannot read is skipped
 _sk=''; _sn=0
-for _sp in "$REPO"/component/dialog/tests/pages/*.json; do
-    _sp=${_sp##*/}; _sp=${_sp%.json}
-    mcp "$_sp" "$(rq 1 resources/read "{\"uri\":\"spark-shell://$_sp/rows\"}")" >/dev/null 2>&1 || continue
+for _sp in "$REPO"/component/dialog/tests/pages/*.json "$REPO"/component/dialog/tests/pages/sub/*.json; do
+    case $_sp in */sub/*) _sp=${_sp##*/}; _sp=${_sp%.json}; _su="spark-shell://${_sp%%-*}/rows/${_sp#*-}"; _sp=${_sp%%-*} ;; *) _sp=${_sp##*/}; _sp=${_sp%.json}; _su="spark-shell://$_sp/rows" ;; esac   # a page a row opens: SECTION-PAGE
+    mcp "$_sp" "$(rq 1 resources/read "{\"uri\":\"$_su\"}")" >/dev/null 2>&1 || continue
     _sj=$(ans 1 | jq -c '.result.contents[0].text | fromjson? | .rows // empty' 2>/dev/null) || continue
     [ -n "$_sj" ] || continue
     _sn=$((_sn + 1))
@@ -16458,23 +16466,29 @@ out=$(L desktop time)
 printf '%s' "$out" | grep -qx 'format 12' && printf '%s' "$out" | grep -qx 'week monday' && grep -qx 'CLOCK_FORMAT=12' "$HOME/.config/spark-shell/config"     && ok "time: clock format and first weekday are saved and read together" || bad "time preferences" "$out"
 out=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}' \
     '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://clock/rows/settings"}}' | L provide clock 2>/dev/null \
-    | jq -r 'select(.id == 2) | .result.contents[0].text | fromjson | . as $p | .rows[] | select(.step) | [.text, (.step.values | map(.shown) | join("/")), .step.values[.step.at].sent, .step.set.name, .step.key, (.id as $i | $p.short | index($i) != null)] | map(tostring) | join("|")')
-[ "$out" = "clock|12 hour/24 hour|12|clock_format|format|true
-week starts|sunday/monday|monday|clock_week|day|true" ] \
-    && ok "provide clock: the clock's two pairs are a row each, its two sides beside the name and the one in use marked, as every choice is" || bad "clock pairs" "$out"
-# the time zone's list (the owner, 2026-12-23): every zone under zoneinfo here, the one in use checked with no step
+    | jq -r 'select(.id == 2) | .result.contents[0].text | fromjson | . as $p | .rows[] | select(.step.set.name == "time_format" or .step.set.name == "time_week") | [.text, (.step.values | map(.shown) | join("/")), .step.values[.step.at].sent, .step.set.name, .step.key, (.id as $i | $p.short | index($i) != null)] | map(tostring) | join("|")')
+[ "$out" = "time format|12-hour/24-hour|12|time_format|format|true
+first day of week|sunday/monday|monday|time_week|day|true" ] \
+    && ok "provide clock: the time format and the first day of week are a pick each, the one in use marked, as every choice is" || bad "clock pairs" "$out"
+# time & language (2026-12-24): the rows in the order of its name, the time zone a pick of every zone here, the one in
+# use its stop; the language a pick, each its own language_use; the timers last, apart
 _ci='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}'
-out=$(printf '%s\n' "$_ci" '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://clock/rows/zones"}}' | L provide clock 2>/dev/null \
-    | jq -r 'select(.id == 2) | .result.contents[0].text | fromjson | .rows[] | [.id, .sign, (.tool.arguments.zone // "-")] | join("|")')
-[ "$out" = "clock:zone:Etc/GMT|blank|Etc/GMT
-clock:zone:Etc/UTC|check|-" ] && ok "provide clock: the time zone opens a list of the zones here, the one in use checked, a step on each other" || bad "clock zones" "$out"
+out=$(printf '%s\n' "$_ci" '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://clock/rows/settings"}}' | L provide clock 2>/dev/null \
+    | jq -c 'select(.id == 2) | .result.contents[0].text | fromjson')
+printf '%s' "$out" | jq -e '[.rows[] | .id] == ["clock:row:zone", "clock:row:auto", "clock:row:date", "clock:row:time", "clock:row:format", "clock:row:week", "clock:row:language", "clock:row:timer-new", "clock:row:timer-stopwatch"]
+    and (.rows[0] | .text == "time zone" and .row_kind == "choice" and .step.kind == "pick" and .step.set == {name: "time_zone", arguments: {}} and .step.key == "zone"
+        and ([.step.values[] | [.shown, .sent, .group]] == [["GMT", "Etc/GMT", "Etc"], ["UTC", "Etc/UTC", "Etc"]]) and .step.values[.step.at].sent == "Etc/UTC")
+    and (.rows[6] | .text == "language" and .step.kind == "pick" and .step.values[0] == {shown: "English", sent: "en", tool: {name: "language_use", arguments: {language: "en"}}}
+        and .step.values[-1].sent == "auto" and .step.values[.step.at].sent == "auto" and .line == "dates and numbers follow it, as do apps opened later")
+    and all(.rows[7:][]; .group == "") and all(.rows[]; .row_kind != null or .muted == true)' >/dev/null \
+    && ok "provide clock: time & language, its rows in order, the time zone and the language picks, the timers last and apart" || bad "time and language rows" "$(printf '%s' "$out" | cut -c1-1500)"
 # no way to sync (no systemd, no runit): the row says so, and the date and the time are still typed
 out=$(printf '%s\n' "$_ci" '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://clock/rows/settings"}}' | L provide clock 2>/dev/null \
     | jq -r 'select(.id == 2) | .result.contents[0].text | fromjson | .rows[] | select(.id | test("^clock:row:(auto|date|time)$")) | [.id, (.muted // false), (.columns | join(",")), (.tool.ask // [] | join(","))] | map(tostring) | join("|")')
 [ "$(printf '%s\n' "$out" | cut -d'|' -f1,2,4)" = "clock:row:auto|true|
 clock:row:date|false|date
-clock:row:time|false|time" ] && printf '%s\n' "$out" | grep -qx 'clock:row:auto|true|no way to sync here|' \
-    && ok "provide clock: where nothing syncs the clock, set automatically says so and the date and the time are typed" || bad "clock no sync" "$out"
+clock:row:time|false|time" ] && printf '%s\n' "$out" | grep -qx 'clock:row:auto|true|no time sync here|' \
+    && ok "provide clock: where nothing syncs the clock, automatic time says so and the date and the time are typed" || bad "clock no sync" "$out"
 rc=0; out=$(L desktop time date 2026-02-30 --yes 2>&1) || rc=$?; rc2=0; out2=$(L desktop time time 14:05 --yes 2>&1) || rc2=$?
 [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'no such date: 2026-02-30$' && [ "$rc2" = 1 ] && printf '%s' "$out2" | grep -q 'type the time as 2:05 pm$' \
     && ok "time: a date that is no day and a time without am or pm on a 12 hour clock are refused in words" || bad "time typed refusals" "$rc $out | $rc2 $out2"
@@ -16484,6 +16498,11 @@ printf '#!/bin/sh\necho "$*" >> "$HOME/timedatectl.args"\ncase "$*" in *CanNTP*)
 rc=0; out=$(L panel clock time '2:05 pm' 2>&1) || rc=$?
 [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -q 'turn off "set automatically" first' && ! grep -q set-time "$HOME/timedatectl.args" \
     && ok "time: the time is not set by hand while it is set automatically" || bad "time while synced" "$rc $out"
+out=$(printf '%s\n' "$_ci" '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://clock/rows/settings"}}' | L provide clock 2>/dev/null \
+    | jq -r 'select(.id == 2) | .result.contents[0].text | fromjson | .rows[] | select(.id | test("^clock:row:(auto|date|time)$")) | [.id, (.muted // false), .tool == null, (.switch.on // "-")] | map(tostring) | join("|")')
+[ "$out" = "clock:row:auto|false|true|true
+clock:row:date|true|true|-
+clock:row:time|true|true|-" ] && ok "provide clock: while automatic time is on, the date and the time stay on the page, muted, with no step" || bad "date and time muted" "$out"
 _tj=$HOME/.local/state/spark-shell/panel/undo; rm -f "$_tj"
 L panel clock auto off >/dev/null 2>&1 || :
 grep -qx 'set-ntp false' "$HOME/timedatectl.args" && grep -q "^clock	auto on	" "$_tj" \

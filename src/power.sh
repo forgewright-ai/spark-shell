@@ -466,20 +466,13 @@ panel_act_display() {   # the display steps: the idle and lock minutes, the brig
         *) echo "$(tl '%s is not something display does' "$_a")"; return 1 ;;
     esac
 }
-panel_act_keyboard() {   # the keyboard steps: the repeat and caps settings, the next layout, one by name
+panel_act_keyboard() {   # the keyboard steps: the repeat and caps settings, the on-screen keyboard, a layout by name, one less
     case $_a in
         repeat-delay|repeat-rate|caps|compose) input_setting keyboard "$_a" "$_arg" ;;
-        screen) screen_keyboard_set "$_arg" ;;
-        band) screen_keyboard_band "$_arg" ;;
-        add|remove) _kr=$(layout_keyboard "$_a" "$_arg" 2>&1) || { printf '%s\n' "$_kr" | tail -1; return 1; }; printf '%s\n' "$_kr" | tail -1 ;;
-        next) wm_up || { echo "$(tl 'a layout switch needs the desktop')"; return 1; }
-            kb_switch next || { echo "$(tl '%s took no layout switch' "$WM_NAME")"; return 1; }
-            bar_redraw; echo "$(tl 'the keyboard is %s' "$(kb_active)")" ;;
-        use) wm_up || { echo "$(tl 'a layout switch needs the desktop')"; return 1; }
-            _i=$(printf '%s\n' $KEYBOARD | awk -v n="$(panel_lower "$_arg")" 'tolower($0) == n {print NR - 1; exit}'); [ -n "$_i" ] || { echo "$(tl 'no layout %s in KEYBOARD (%s)' "$_arg" "$KEYBOARD")"; return 1; }
-            kb_switch "$_i" || { echo "$(tl '%s took no layout switch' "$WM_NAME")"; return 1; }
-            bar_redraw; echo "$(tl 'the keyboard is %s' "$_arg")" ;;
-        *) echo "$(tl '%s is not something keyboard does' "$_a")"; return 1 ;;
+        osk) screen_keyboard_set "$_arg" ;;
+        header) screen_keyboard_band "$_arg" ;;
+        use|remove|next) _kr=$(layout_keyboard "$_a" ${_arg:+"$_arg"} 2>&1) || { printf '%s\n' "$_kr" | tail -1 | sed 's/^spark-shell [a-z]*: //'; return 1; }; printf '%s\n' "$_kr" | tail -1 ;;   # the refusal without the command's name
+        *) echo "$(tl '%s is not a keyboard command: use, next, add, remove, repeat-delay, repeat-rate, caps, compose, osk, header' "$_a")"; return 1 ;;
     esac
 }
 panel_act_bar() {   # the bar steps: off, on, the place, the size, the text labels, the tray, the motion, the workspaces, the pad; a module's value, a move, an arrangement put back

@@ -97,10 +97,10 @@ cmd_desktop() {
         display) shift; layout_display "$@"; return ;;
         keyboard) shift; layout_keyboard "$@"; return ;;
         mouse|touchpad) _di=$1; shift
-            [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS, which has its own %s settings' "$_di")"
+            [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS -- use System Settings')"
             if [ "$#" = 0 ]; then panel_title "$_di"; else [ "$#" = 2 ] || refuse "$(tl '%s takes a setting and its value: %s' "$_di" "$(input_said "$_di")")"; input_setting "$_di" "$1" "$2"; fi
             return ;;
-        pointer) refuse "$(tl "the pointer's settings are the mouse's and the touchpad's: spark-shell desktop mouse or touchpad")" ;;
+        pointer) refuse "$(tl 'no pointer command -- run spark-shell desktop mouse')" ;;
         portals) layout_portals; return ;;
         --machine) case ${2:-all} in all|now|tick) machine_write "${2:-all}"; return ;; *) refuse "--machine takes all, now or tick" ;; esac ;;   # the tests' door to machine_write
         screen|screens) shift; layout_screen "$@"; return ;;
@@ -341,14 +341,14 @@ input_spec() {
     case $1:$2 in
         mouse:speed) input_key=MOUSE_SPEED; input_targets=pointer; input_command=pointer_accel ;;
         mouse:acceleration) input_key=MOUSE_ACCEL; input_targets=pointer; input_command=accel_profile ;;
-        mouse:scroll) input_key=MOUSE_SCROLL; input_targets=pointer; input_command=natural_scroll ;;
+        mouse:natural-scroll) input_key=MOUSE_SCROLL; input_targets=pointer; input_command=natural_scroll ;;
         mouse:scroll-speed) input_key=MOUSE_SCROLL_SPEED; input_targets=pointer; input_command=scroll_factor ;;
         mouse:primary) input_key=MOUSE_PRIMARY; input_targets=pointer; input_command=left_handed ;;
         touchpad:speed) input_key=TOUCHPAD_SPEED; input_targets=touchpad; input_command=pointer_accel ;;
         touchpad:tap) input_key=TOUCHPAD_TAP; input_targets=touchpad; input_command=tap ;;
-        touchpad:scroll) input_key=TOUCHPAD_SCROLL; input_targets=touchpad; input_command=natural_scroll ;;
+        touchpad:natural-scroll) input_key=TOUCHPAD_SCROLL; input_targets=touchpad; input_command=natural_scroll ;;
         touchpad:scroll-speed) input_key=TOUCHPAD_SCROLL_SPEED; input_targets=touchpad; input_command=scroll_factor ;;
-        touchpad:click) input_key=TOUCHPAD_CLICK; input_targets=touchpad; input_command=click_method ;;
+        touchpad:right-click) input_key=TOUCHPAD_CLICK; input_targets=touchpad; input_command=click_method ;;
         touchpad:typing-off) input_key=TOUCHPAD_TYPING_OFF; input_targets=touchpad; input_command=dwt ;;
         touchpad:mouse-off) input_key=TOUCHPAD_MOUSE_OFF; input_targets=touchpad; input_command=events ;;
         keyboard:repeat-delay) input_key=KEY_REPEAT_DELAY; input_targets=keyboard; input_command=repeat_delay ;;
@@ -361,10 +361,11 @@ input_spec() {
 input_json() {   # -> the input settings as JSON, KEY: value, for the rows' steps and switches
     for _ij in $INPUT_KEYS; do eval "_iv=\${$_ij:-}"; printf '%s\t%s\n' "$_ij" "$_iv"; done | jq -Rn '[inputs | split("\t") | {(.[0]): .[1]}] | add // {}'
 }
-input_said() {   # input_said mouse|touchpad -> what its verb takes, for a refusal
+input_said() {   # input_said mouse|touchpad|keyboard -> what its verbs take, for a refusal
     case $1 in
-        mouse) echo 'speed -1 to 1, acceleration adaptive|flat, scroll on|off, scroll-speed 0.5|1|1.5|2|3, primary left|right' ;;
-        *) echo 'speed -1 to 1, tap on|off, scroll on|off, scroll-speed 0.5|1|1.5|2|3, click standard|fingers|corners, typing-off on|off, mouse-off on|off' ;;
+        mouse) echo 'speed -1 to 1, acceleration adaptive|flat, natural-scroll on|off, scroll-speed 0.5|1|1.5|2|3, primary left|right' ;;
+        keyboard) echo 'repeat-delay 100 to 2000, repeat-rate 0 to 100, caps caps|control|escape, compose none|ralt|menu|rwin' ;;
+        *) echo 'speed -1 to 1, tap on|off, natural-scroll on|off, scroll-speed 0.5|1|1.5|2|3, right-click standard|fingers|corners, typing-off on|off, mouse-off on|off' ;;
     esac
 }
 input_valid() {
@@ -383,6 +384,29 @@ input_valid() {
             else [ "$2" -le 100 ] && return 0; fi ;;
     esac
     return 1
+}
+input_label() {   # input_label SECTION VERB -> the setting's name in a done or an undo line, its section first: touchpad right click
+    case $1:$2 in
+        mouse:speed) tl 'mouse speed' ;; mouse:acceleration) tl 'mouse acceleration' ;; mouse:natural-scroll) tl 'mouse natural scroll' ;;
+        mouse:scroll-speed) tl 'mouse scroll speed' ;; mouse:primary) tl 'mouse primary button' ;;
+        touchpad:speed) tl 'touchpad speed' ;; touchpad:tap) tl 'touchpad tap to click' ;; touchpad:natural-scroll) tl 'touchpad natural scroll' ;;
+        touchpad:scroll-speed) tl 'touchpad scroll speed' ;; touchpad:right-click) tl 'touchpad right click' ;;
+        touchpad:typing-off) tl 'touchpad pause while typing' ;; touchpad:mouse-off) tl 'touchpad pause with a mouse' ;;
+        keyboard:repeat-delay) tl 'keyboard repeat delay' ;; keyboard:repeat-rate) tl 'keyboard repeat rate' ;;
+        keyboard:caps) tl 'keyboard caps lock key' ;; keyboard:compose) tl 'keyboard compose key' ;;
+        *) printf '%s %s' "$1" "$2" ;;
+    esac
+}
+input_word() {   # input_word KEY VALUE -> the value as the page says it: standard, two fingers, 600 ms, 25/s
+    case $1:$2 in
+        MOUSE_SPEED:*|TOUCHPAD_SPEED:*) _iw=$(pointer_speed_word "$2"); if [ "$_iw" = "$2" ]; then lang_num "$2"; else tl "$_iw"; fi ;;
+        *_SCROLL_SPEED:1) tl 'standard' ;; *_SCROLL_SPEED:*) lang_num "${2}x" ;;
+        KEY_REPEAT_DELAY:*) tl '%s ms' "$2" ;; KEY_REPEAT_RATE:0) tl 'off' ;; KEY_REPEAT_RATE:*) printf '%s/s' "$2" ;;
+        KEY_CAPS:caps) tl 'caps lock' ;; KEY_CAPS:control) tl 'ctrl' ;; KEY_CAPS:escape) tl 'esc' ;;
+        KEY_COMPOSE:ralt) tl 'right alt' ;; KEY_COMPOSE:rwin) tl 'right super' ;;
+        TOUCHPAD_CLICK:fingers) tl 'two fingers' ;; TOUCHPAD_CLICK:corners) tl 'bottom right corner' ;;
+        *) tl "$2" ;;
+    esac
 }
 input_caps() { case $1 in control) echo ctrl:nocaps ;; escape) echo caps:escape ;; *) echo caps:capslock ;; esac; }
 POINTER_SPEEDS='-1:slowest -0.5:slow 0:standard 0.5:fast 1:fastest'   # a speed and its word, for the rows and the status
@@ -413,20 +437,23 @@ input_live() {
 }
 input_setting() {
     [ "$OS" != Darwin ] && [ "$DESKTOP" = sway ] || { echo "$(tl 'input settings need the sway desktop')"; return 1; }
-    input_spec "$1" "$2" && input_valid "$input_key" "$3" || { echo "$(tl '%s: invalid %s value' "$1" "$2")"; return 1; }
+    input_spec "$1" "$2" && input_valid "$input_key" "$3" || { echo "$(tl '%s %s takes %s' "$1" "$2" "$(input_takes "$1" "$2")")"; return 1; }
     input_old=
     eval "input_old=\$$input_key"
     if wm_session; then
         if ! input_live "$input_key" "$3"; then
             input_live "$input_key" "$input_old" || :
-            echo "$(tl '%s did not apply %s %s; the saved setting is unchanged' "$WM_NAME" "$1" "$2")"; return 1
+            echo "$(tl '%s did not apply %s %s, setting unchanged' "$WM_NAME" "$1" "$2")"; return 1
         fi
     fi
     config_set "$input_key" "$3" >/dev/null
     export "$input_key=$3"
     desktop_file_apply
     [ -n "$(input_sway "$input_key" "$3")" ] || ! wm_session || desktop_reload   # the device's own has no command: a reload resets each device, then gives it the config's lines
-    echo "$(tl "$1 $2") $(tl "$3")"
+    echo "$(tl '%s: %s' "$(input_label "$1" "$2")" "$(input_word "$input_key" "$3")")"
+}
+input_takes() {   # input_takes SECTION VERB -> what it takes, as input_said says it: on|off
+    input_said "$1" | tr ',' '\n' | sed 's/^ //' | awk -v v="$2" '$1 == v { $1 = ""; sub(/^ /, ""); print; exit }'
 }
 
 # TOUCH: a touchscreen or a pen tablet, each on the screen screens.conf maps it to by its id (sway's map_to_output, read at
@@ -578,38 +605,52 @@ kb_name() {   # kb_name LAYOUT -> its name, as xkb's own list says it (br: Portu
     _lst=${SPARK_SHELL_XKB_LST:-/usr/share/X11/xkb/rules/evdev.lst}
     [ ! -r "$_lst" ] || awk -v n="${1%%+*}" '/^! layout/ {on = 1; next} /^!/ {on = 0} on && $1 == n {sub(/^ *[^ ]+ +/, ""); gsub(/[|\t]/, " "); print; exit}' "$_lst"
 }
-layout_keyboard() {   # layout_keyboard [next | add LAYOUT | remove LAYOUT | LAYOUT...]
-    [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS, which has its own keyboard settings')"
+kb_values() {   # -> the layout pick's values as JSON: yours first, the one in use their at, then every layout xkb lists, in the language
+    _kva=$(kb_active); _kvm=${KEYBOARD:-${XKB_DEFAULT_LAYOUT:-us}}
+    python3 -I "$REPO/lib/layouts.py" "${SPARK_SHELL_XKB_LST:-/usr/share/X11/xkb/rules/evdev.lst}" "${LANG_NOW:-en}" "${SPARK_SHELL_XKB_LOCALE:-/usr/share/locale}" "$_kvm" "${_kva:-${_kvm%% *}}"
+}
+kb_said() {   # kb_said LAYOUT... -> the done line: layout us, layouts us br
+    if [ "$#" = 1 ]; then tl 'layout %s' "$1"; else tl 'layouts %s' "$*"; fi; echo
+}
+layout_keyboard() {   # layout_keyboard [use LAYOUT | next | add LAYOUT | remove LAYOUT | LAYOUT...]
+    [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS -- use System Settings')"
     case ${1:-} in
         repeat-delay|repeat-rate|caps|compose) [ "$#" = 2 ] || refuse "$(tl 'keyboard %s takes one value' "$1")"; input_setting keyboard "$1" "$2" ;;
-        screen) case ${2:-}:$# in
+        osk) case ${2:-}:$# in
                 dock-home:3) case $3 in ''|*[!0-9]*) refuse "$(tl 'dock-home takes the pixels home needs')" ;; esac; screen_keyboard_dock_home "$3" || exit $? ;;
                 undock-home:2) screen_keyboard_undock_home || exit 1 ;;
                 *:2) screen_keyboard_set "$2" || exit 1 ;;
-                *) refuse "$(tl 'keyboard screen takes on, off or toggle')" ;;
+                *) refuse "$(tl 'keyboard osk takes on, off or toggle')" ;;
             esac ;;
-        add) [ "$#" = 2 ] || refuse "keyboard add takes one layout (us, br, de+nodeadkeys)"
-            case " $KEYBOARD " in *" $2 "*) echo "keyboard $KEYBOARD"; return 0 ;; esac
+        header) [ "$#" = 2 ] || refuse "$(tl '%s: %s takes on or off (keyboard header)' keyboard header)"; screen_keyboard_band "$2" || exit 1 ;;
+        add) [ "$#" = 2 ] || refuse "$(tl 'keyboard add takes one layout: us, br, de+nodeadkeys')"
+            case " $KEYBOARD " in *" $2 "*) kb_said $KEYBOARD; return 0 ;; esac
             layout_keyboard ${KEYBOARD:-${XKB_DEFAULT_LAYOUT:-us}} "$2" ;;   # sway's own layout stays, the new one beside it
         remove) [ "$#" = 2 ] || refuse "$(tl 'keyboard remove takes one layout')"
-            case " $KEYBOARD " in *" $2 "*) ;; *) refuse "$(tl 'no layout %s in KEYBOARD (%s)' "$2" "${KEYBOARD:-none}")" ;; esac
+            case " $KEYBOARD " in *" $2 "*) ;; *) refuse "$(tl '%s is not one of your layouts: %s' "$2" "${KEYBOARD:-${XKB_DEFAULT_LAYOUT:-us}}")" ;; esac
             _kr=$(printf '%s\n' $KEYBOARD | grep -vxF -- "$2" | tr '\n' ' ' | sed 's/ $//')
-            [ -n "$_kr" ] || refuse "$(tl '%s is the only layout: add another first' "$2")"
+            [ -n "$_kr" ] || refuse "$(tl '%s is the only layout -- add another first' "$2")"
             layout_keyboard $_kr ;;
-        '') if [ -z "$KEYBOARD" ]; then echo "$(tl 'keyboard: %s (default; spark-shell desktop keyboard us br sets some)' "${XKB_DEFAULT_LAYOUT:-us}")"; return 0; fi
+        '') if [ -z "$KEYBOARD" ]; then echo "$(tl 'keyboard %s (default) -- run spark-shell desktop keyboard us br' "${XKB_DEFAULT_LAYOUT:-us}")"; return 0; fi
             _a=$(kb_names | cut -f1); _i=0
             for _x in $KEYBOARD; do if [ "$_i" = "${_a:-0}" ]; then echo "$PANEL_TICK $_x"; else echo "  $_x"; fi; _i=$((_i + 1)); done ;;
-        next) wm_up || refuse "switches the desktop's keyboard: run it inside it (Super+Ctrl+space)"
-            kb_switch next || refuse "$(tl '%s took no layout switch' "$WM_NAME")"
-            bar_redraw; kb_names | awk -F '\t' '{print "keyboard " $($1 + 2)}' ;;
+        use) [ "$#" = 2 ] || refuse "$(tl '%s %s takes %s' keyboard use LAYOUT)"
+            case " $KEYBOARD " in *" $2 "*) ;; *) layout_keyboard add "$2" >/dev/null ;; esac   # not yours yet: added, then switched to
+            wm_up || refuse "$(tl 'a layout switch needs the desktop')"
+            _i=$(printf '%s\n' $KEYBOARD | awk -v n="$2" '$0 == n {print NR - 1; exit}')
+            kb_switch "${_i:-0}" || refuse "$(tl '%s did not switch the layout' "$WM_NAME")"
+            bar_redraw; kb_said "$2" ;;
+        next) wm_up || refuse "$(tl 'a layout switch needs the desktop')"
+            kb_switch next || refuse "$(tl '%s did not switch the layout' "$WM_NAME")"
+            bar_redraw; kb_said "$(kb_active)" ;;
         *) [ "$DESKTOP" = sway ] || refuse "DESKTOP=$DESKTOP -- spark-shell on desktop first"
             _w=$(printf '%s ' "$@" | sed 's/ $//')
-            printf '%s\n' "$_w" | grep -qE "$KB_RE" || refuse "$_w: layouts by their xkb names, a space between, a variant after a plus (us us+intl)"
-            for _x in $_w; do kb_known "$_x" || refuse "$(tl '%s is no keyboard layout xkb knows (the two-letter names: us, br, de, fr, gb)' "$_x")"; done
+            printf '%s\n' "$_w" | grep -qE "$KB_RE" || refuse "$(tl '%s: layouts by their xkb names, a space between, a variant after a plus (us us+intl)' "$_w")"
+            for _x in $_w; do kb_known "$_x" || refuse "$(tl '%s is not an xkb layout: us, br, de, fr, gb' "$_x")"; done
             config_set KEYBOARD "$_w" >/dev/null; KEYBOARD=$_w; export KEYBOARD
             config_set KEYBOARD_INDEX 0 >/dev/null; KEYBOARD_INDEX=0   # a new list: sway starts it on its first
             desktop_file_apply; bar_redraw
-            echo "keyboard $_w" ;;
+            kb_said $_w ;;
     esac
 }
 

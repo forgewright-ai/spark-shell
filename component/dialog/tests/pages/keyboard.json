@@ -218,13 +218,13 @@
       "switch": {
         "on": false,
         "turn_on": {
-          "name": "keyboard_screen",
+          "name": "keyboard_osk",
           "arguments": {
             "state": "on"
           }
         },
         "turn_off": {
-          "name": "keyboard_screen",
+          "name": "keyboard_osk",
           "arguments": {
             "state": "off"
           }

@@ -5,7 +5,6 @@
 # sets: ROW_SAID ROW_SENTENCES ROW_SENTENCE_STARTS
 # By the row's id. An apostrophe is written \u0027: the table is one quoted word of sh.
 ROW_SENTENCES='{
-  "bar:row:place": "hidden: Super+Space still opens home",
   "bar:row:size": "auto: the text size, larger on a tall screen",
   "bar:row:tray": "icons apps put on the bar, such as chat",
   "bar:row:motion": "numbers roll and long text scrolls",
@@ -30,24 +29,15 @@ ROW_SENTENCES='{
   "mic:adjust 5": "the microphone a step more sensitive.",
   "mic:adjust -5": "the microphone a step less sensitive.",
   "bt:scan": "look for devices nearby that can be paired.",
-  "keyboard:add": "another layout, to switch to while you type.",
-  "keyboard:row:repeat-delay": "how long a key is held before it repeats.",
-  "keyboard:row:repeat-rate": "how fast a held key repeats.",
-  "keyboard:row:caps-lock": "what the Caps Lock key does.",
-  "keyboard:row:compose-key": "the key that starts an accent or a symbol.",
-  "keyboard:switch:screen": "a keyboard on the screen, for a touch screen.",
-  "mouse:row:speed": "how fast the pointer moves.",
-  "mouse:row:acceleration": "whether a quick move takes the pointer further.",
-  "mouse:row:natural-scroll": "the page follows your finger, as on a phone.",
-  "mouse:row:scroll-speed": "how far one turn of the wheel scrolls.",
-  "mouse:row:primary-button": "the button that clicks: left, or right for the left hand.",
-  "touchpad:row:speed": "how fast the pointer moves.",
-  "touchpad:row:tap-to-click": "a tap on the touchpad clicks.",
-  "touchpad:row:natural-scroll": "the page follows your fingers, as on a phone.",
-  "touchpad:row:scroll-speed": "how far one stroke of two fingers scrolls.",
-  "touchpad:row:right-click": "how a right click is made: two fingers, or the corner.",
-  "touchpad:row:off-while-typing": "the touchpad works while you type.",
-  "touchpad:row:off-with-mouse": "the touchpad works while a mouse is plugged in.",
+  "keyboard:row:compose-key": "press it, then two keys, for an accent or symbol",
+  "keyboard:switch:osk": "Super+K shows or hides it too",
+  "keyboard:switch:header": "drag it to move the floating keyboard",
+  "mouse:row:acceleration": "adaptive: a quick move goes further",
+  "mouse:row:natural-scroll": "reverses the wheel, as on a phone",
+  "mouse:row:primary-button": "right: for the left hand",
+  "touchpad:row:natural-scroll": "the page follows your fingers, as on a phone",
+  "touchpad:row:right-click": "standard: the touchpad\u0027s default",
+  "clock:row:language": "dates and numbers follow it, as do apps opened later",
   "scanners:find": "look again for scanners on this computer and the network.",
   "theme:save": "keep this look as a theme of yours, by a name.",
   "theme:row:wallpaper-motion": "the wallpaper moves where the theme has a moving one.",
@@ -61,8 +51,7 @@ ROW_SENTENCE_STARTS='[
   ["bt:disconnect ", "disconnect this device. it stays paired."],
   ["bt:pair ", "pair this device, then it connects."],
   ["wifi:hidden", "join a network that hides its name. you type the name and the password."],
-  ["out:use ", "play the sound here."],
-  ["language:use ", "home and the desktop in this language."]
+  ["out:use ", "play the sound here."]
 ]'
 # ROW_SAID: a jq definition, sentenced($t), that gives each row with no line of its own its sentence in the language
 # whose words $t holds (lang_json's catalog). A section's read runs it in the jq that writes its answer, after kinded.

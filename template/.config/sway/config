@@ -184,7 +184,7 @@ bindsym $mod+h focus left
 # action: default.focus-down
 bindsym $mod+j focus down
 # action: default.focus-up
-bindsym $mod+k exec @REPO@/spark-shell desktop keyboard screen toggle
+bindsym $mod+k exec @REPO@/spark-shell desktop keyboard osk toggle
 # action: default.focus-right
 bindsym $mod+l focus right
 # action: default.focus-left.left

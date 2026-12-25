@@ -369,9 +369,9 @@ in the dialog, a tap on any line brings it, for a request or an answer.
 Super+k, the bar's keyboard button and the keyboard page show or hide the
 on-screen keyboard. It starts at the foot of the screen. Tap **float**
 to lift it, **redock** to return it to the foot or **hide** to put it
-away. Drag the grip or the floating keyboard's band to move it. Hold
-near an edge to see where it will snap. Turn **floating keyboard band**
-off in **settings > keyboard** to use the grip alone.
+away. Drag the grip or the floating keyboard's header to move it. Hold
+near an edge to see where it will snap. Turn **header** off under
+**on-screen keyboard** in **settings > input** to use the grip alone.
 It remembers the last place that fits until you log out.
 Login and unlock use the same keys in a fixed panel. A PIN prompt
 starts with a number pad. Both screens handle input locally.
@@ -443,7 +443,7 @@ lists every key with its default, and the commands write them.
 
 ## Language
 
-Open **settings > language & region** to choose English, Spanish, Brazilian
+Open **settings > time & language** to choose English, Spanish, Brazilian
 Portuguese or the system's language. Spark-shell reads `SPARK_LANG`, then
 `LANG_UI` in the config, then the first of `LC_ALL`, `LC_MESSAGES`,
 `LANGUAGE` and `LANG` that names a language it has. A locale's region comes

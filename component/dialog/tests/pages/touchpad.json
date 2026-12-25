@@ -89,13 +89,13 @@
       "switch": {
         "on": false,
         "turn_on": {
-          "name": "touchpad_scroll",
+          "name": "touchpad_natural_scroll",
           "arguments": {
             "state": "on"
           }
         },
         "turn_off": {
-          "name": "touchpad_scroll",
+          "name": "touchpad_natural_scroll",
           "arguments": {
             "state": "off"
           }
@@ -177,7 +177,7 @@
         ],
         "at": 0,
         "set": {
-          "name": "touchpad_click",
+          "name": "touchpad_right_click",
           "arguments": {}
         },
         "key": "method",

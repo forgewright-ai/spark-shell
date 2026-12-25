@@ -874,7 +874,7 @@ msgid "add a layout"
 msgstr "adicionar um layout"
 
 msgid "repeat delay"
-msgstr "atraso da repetição"
+msgstr "atraso ao repetir"
 
 msgid "typing"
 msgstr "digitação"
@@ -886,7 +886,7 @@ msgid "Caps Lock"
 msgstr "Caps Lock"
 
 msgid "compose key"
-msgstr "tecla de composição"
+msgstr "tecla compose"
 
 msgid "speed"
 msgstr "velocidade"
@@ -898,7 +898,7 @@ msgid "natural scroll"
 msgstr "rolagem natural"
 
 msgid "scroll speed"
-msgstr "velocidade de rolagem"
+msgstr "rapidez de rolagem"
 
 msgid "primary button"
 msgstr "botão principal"
@@ -11711,10 +11711,10 @@ msgstr[0] "%s selecionado"
 msgstr[1] "%s selecionados"
 
 msgid "mouse speed"
-msgstr "velocidade do mouse:"
+msgstr "velocidade do mouse"
 
 msgid "mouse acceleration"
-msgstr "aceleração do mouse:"
+msgstr "aceleração do mouse"
 
 msgid "mouse scroll"
 msgstr "rolagem natural do mouse:"
@@ -11726,7 +11726,7 @@ msgid "mouse primary"
 msgstr "botão principal do mouse:"
 
 msgid "touchpad speed"
-msgstr "velocidade do touchpad:"
+msgstr "velocidade do touchpad"
 
 msgid "touchpad tap"
 msgstr "tocar para clicar:"
@@ -12531,7 +12531,7 @@ msgid "types into %s"
 msgstr "digita em %s"
 
 msgid "home fits around the floating keyboard"
-msgstr "a tela inicial se ajusta ao teclado flutuante"
+msgstr "o início se ajusta ao teclado flutuante"
 
 msgid "a side needs spark-bar; the bar stays where it is"
 msgstr "a barra lateral requer spark-bar. A barra continua no mesmo lugar"
@@ -12741,7 +12741,7 @@ msgid "row|header"
 msgstr "cabeçalho"
 
 msgid "row|minimized count"
-msgstr "contagem de minimizadas"
+msgstr "nº de minimizadas"
 
 msgid "keyboard, battery, time, notifications"
 msgstr "teclado, bateria, hora, notificações"
@@ -12991,3 +12991,214 @@ msgstr "aberta"
 
 msgid "bar settings updated (%s)"
 msgstr "configurações da barra atualizadas (%s)"
+
+
+msgid "keyboard, mouse, touchpad"
+msgstr "teclado, mouse, touchpad"
+
+msgid "layout"
+msgstr "layout"
+
+msgid "caps lock key"
+msgstr "tecla caps lock"
+
+msgid "caps lock"
+msgstr "caps lock"
+
+msgid "press it, then two keys, for an accent or symbol"
+msgstr "pressione-a e depois duas teclas, para um acento ou símbolo"
+
+msgid "right alt"
+msgstr "alt direito"
+
+msgid "menu"
+msgstr "menu"
+
+msgid "right super"
+msgstr "super direito"
+
+msgid "Super+K shows or hides it too"
+msgstr "Super+K também o mostra ou oculta"
+
+msgid "header"
+msgstr "cabeçalho"
+
+msgid "drag it to move the floating keyboard"
+msgstr "arraste-o para mover o teclado flutuante"
+
+msgid "adaptive: a quick move goes further"
+msgstr "adaptativa: um movimento rápido vai mais longe"
+
+msgid "reverses the wheel, as on a phone"
+msgstr "inverte o sentido da roda, como num celular"
+
+msgid "right: for the left hand"
+msgstr "direito: para a mão esquerda"
+
+msgid "the page follows your fingers, as on a phone"
+msgstr "a página segue os seus dedos, como num celular"
+
+msgid "standard: the touchpad's default"
+msgstr "padrão: o comportamento de fábrica do touchpad"
+
+msgid "bottom right corner"
+msgstr "canto inferior direito"
+
+msgid "pause while typing"
+msgstr "pausar ao digitar"
+
+msgid "pause with a mouse"
+msgstr "pausar com mouse"
+
+msgid "dates and numbers follow it, as do apps opened later"
+msgstr "as datas e os números seguem o idioma, assim como os aplicativos abertos depois"
+
+msgid "mouse natural scroll"
+msgstr "rolagem natural do mouse"
+
+msgid "mouse scroll speed"
+msgstr "rapidez de rolagem do mouse"
+
+msgid "mouse primary button"
+msgstr "botão principal do mouse"
+
+msgid "touchpad tap to click"
+msgstr "tocar para clicar"
+
+msgid "touchpad natural scroll"
+msgstr "rolagem natural do touchpad"
+
+msgid "touchpad scroll speed"
+msgstr "rapidez de rolagem do touchpad"
+
+msgid "touchpad right click"
+msgstr "clique direito do touchpad"
+
+msgid "touchpad pause while typing"
+msgstr "pausar o touchpad ao digitar"
+
+msgid "touchpad pause with a mouse"
+msgstr "pausar o touchpad com mouse"
+
+msgid "keyboard repeat delay"
+msgstr "atraso do teclado ao repetir"
+
+msgid "keyboard repeat rate"
+msgstr "taxa de repetição do teclado"
+
+msgid "keyboard caps lock key"
+msgstr "tecla caps lock"
+
+msgid "keyboard compose key"
+msgstr "tecla compose"
+
+msgid "%s did not apply %s %s, setting unchanged"
+msgstr "%s não aplicou %s %s, configuração inalterada"
+
+msgid "not on macOS -- use System Settings"
+msgstr "não no macOS -- use os Ajustes do Sistema"
+
+msgid "no pointer command -- run spark-shell desktop mouse"
+msgstr "não há comando pointer -- execute spark-shell desktop mouse"
+
+msgid "keyboard osk takes on, off or toggle"
+msgstr "keyboard osk aceita on, off ou toggle"
+
+msgid "keyboard add takes one layout: us, br, de+nodeadkeys"
+msgstr "keyboard add aceita um layout: us, br, de+nodeadkeys"
+
+msgid "%s is not one of your layouts: %s"
+msgstr "%s não é um dos seus layouts: %s"
+
+msgid "%s is the only layout -- add another first"
+msgstr "%s é o único layout -- adicione outro primeiro"
+
+msgid "keyboard %s (default) -- run spark-shell desktop keyboard us br"
+msgstr "teclado %s (padrão) -- execute spark-shell desktop keyboard us br"
+
+msgid "%s did not switch the layout"
+msgstr "%s não trocou o layout"
+
+msgid "%s: layouts by their xkb names, a space between, a variant after a plus (us us+intl)"
+msgstr "%s: layouts pelo nome xkb, separados por espaço, com a variante após um sinal de mais (us us+intl)"
+
+msgid "%s is not an xkb layout: us, br, de, fr, gb"
+msgstr "%s não é um layout do xkb: us, br, de, fr, gb"
+
+msgid "layout %s"
+msgstr "layout %s"
+
+msgid "%s is not a keyboard command: use, next, add, remove, repeat-delay, repeat-rate, caps, compose, osk, header"
+msgstr "%s não é um comando do teclado: use, next, add, remove, repeat-delay, repeat-rate, caps, compose, osk, header"
+
+msgid "the on-screen keyboard needs spark-bar -- run spark-shell on desktop"
+msgstr "o teclado na tela precisa do spark-bar -- execute spark-shell on desktop"
+
+msgid "%s: %s takes on or off (keyboard header)"
+msgstr "%s: %s aceita on ou off (keyboard header)"
+
+msgid "keyboard header"
+msgstr "cabeçalho do teclado"
+
+msgid "the on-screen keyboard takes on, off or toggle"
+msgstr "o teclado na tela aceita on, off ou toggle"
+
+msgid "keyboard add takes one layout xkb knows: us, br, de, us+intl"
+msgstr "keyboard add aceita um layout que o xkb conheça: us, br, de, us+intl"
+
+msgid "keyboard osk takes on or off"
+msgstr "keyboard osk aceita on ou off"
+
+msgid "no layout %s to remove"
+msgstr "nenhum layout %s para remover"
+
+msgid "%s %s takes %s"
+msgstr "%s %s aceita %s"
+
+msgid "layouts %s"
+msgstr "layouts %s"
+
+msgid "time zone %s"
+msgstr "fuso horário %s"
+
+msgid "%s-hour clock"
+msgstr "relógio de %s horas"
+
+msgid "automatic time"
+msgstr "hora automática"
+
+msgid "no time sync here"
+msgstr "sem sincronização da hora aqui"
+
+msgid "time format"
+msgstr "formato de hora"
+
+msgid "12-hour"
+msgstr "12 horas"
+
+msgid "24-hour"
+msgstr "24 horas"
+
+msgid "first day of week"
+msgstr "início da semana"
+
+msgid "no time zones on this computer"
+msgstr "nenhum fuso horário neste computador"
+
+msgid "time format restored"
+msgstr "formato de hora restaurado"
+
+msgid "first day of week restored"
+msgstr "primeiro dia da semana restaurado"
+
+msgid "needs your password"
+msgstr "precisa da sua senha"
+
+msgid "row|minimized windows"
+msgstr "minimizadas"
+
+msgid "time & language"
+msgstr "hora e idioma"
+
+msgid "time zone, time format, language"
+msgstr "fuso horário, formato de hora, idioma"
