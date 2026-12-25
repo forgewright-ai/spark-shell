@@ -63,10 +63,10 @@ native_permissions_apply() {   # install one of the two fixed native helper sets
     case $1 in network|firewall) _np_domain=$1 ;; *) return 1 ;; esac
     _np_would=''   # the domain whose helper this run puts in place: a dry run says the rule that follows it (#514)
     case ${MODE:-}:$_np_domain:$(pkexec_lack) in   # a dry run: the package this run installs brings it, so the step follows it (#514)
-        dry:network:polkit) need network "$(tl 'the native network helper and polkit policy, once polkit is installed (the packages, sudo)')"; return 0 ;;
-        dry:network:pkexec) need network "$(tl 'the native network helper and polkit policy, once pkexec is installed (the packages, sudo)')"; return 0 ;;
-        dry:firewall:polkit) need firewall "$(tl 'the native firewall helper and polkit policy, once polkit is installed (the packages, sudo)')"; return 0 ;;
-        dry:firewall:pkexec) need firewall "$(tl 'the native firewall helper and polkit policy, once pkexec is installed (the packages, sudo)')"; return 0 ;;
+        dry:network:polkit) need network "$(tl 'the native network helper and polkit policy, once polkit is installed (the packages, sudo)')" || :; return 0 ;;
+        dry:network:pkexec) need network "$(tl 'the native network helper and polkit policy, once pkexec is installed (the packages, sudo)')" || :; return 0 ;;
+        dry:firewall:polkit) need firewall "$(tl 'the native firewall helper and polkit policy, once polkit is installed (the packages, sudo)')" || :; return 0 ;;
+        dry:firewall:pkexec) need firewall "$(tl 'the native firewall helper and polkit policy, once pkexec is installed (the packages, sudo)')" || :; return 0 ;;
     esac
     case $_np_domain:$(pkexec_lack) in
         network:polkit) row todo network "$(tl 'native network operations need polkit')"; return 0 ;;
@@ -201,7 +201,7 @@ FIREWALL_RULE=etc/polkit-1/rules.d/50-spark-shell-firewall.rules
 firewall_permissions_apply() {
     [ "$OS" = Linux ] || return 0
     if ! command -v nft >/dev/null 2>&1; then   # a dry run: nftables comes with this run's packages, and the step follows it (#514)
-        if [ "$MODE" = dry ]; then need firewall "$(tl 'the native firewall helper and polkit policy, once nftables is installed (the packages, sudo)')"
+        if [ "$MODE" = dry ]; then need firewall "$(tl 'the native firewall helper and polkit policy, once nftables is installed (the packages, sudo)')" || :
         else row todo firewall 'the firewall needs the nftables package, which is not installed'; fi
         return 0
     fi
@@ -239,7 +239,7 @@ firewall_rule_needed() { [ ! -d "$ROOT/run/systemd/seats" ]; }   # no logind her
 firewall_rule_apply() {   # the status read's rule where no logind says who sits at the screen; as storage_apply writes the drives' rule
     firewall_rule_needed || { firewall_rule_off on; return 0; }   # a logind is here now: the rule this code wrote goes, and its rows name on
     if [ ! -d "$STATE_DIR/firewall.helper" ]; then   # the helper it lets you ask is not here: a dry run that puts it in place says the rule too, unlooked at (#514)
-        [ "$MODE:${_np_would:-}" != dry:firewall ] || need firewall "let $(id -un) read the firewall's status: /$FIREWALL_RULE (polkit, sudo)"
+        [ "$MODE:${_np_would:-}" != dry:firewall ] || need firewall "let $(id -un) read the firewall's status: /$FIREWALL_RULE (polkit, sudo)" || :
         return 0
     fi
     render_sed "s|@USER@|$(esc "$(id -un)")|g" "$REPO/template/$FIREWALL_RULE" > "$TMP/firewall.rules"; _fr=$(cksum < "$TMP/firewall.rules")
@@ -634,7 +634,7 @@ bt_check() {   # no adapter: nothing to check, and nothing on desktop could chan
 }
 bt_apply() {   # the distribution's bluetooth service enabled and started
     if ! command -v bluetoothctl >/dev/null 2>&1; then   # a dry run: bluez comes with this run's packages, and the step follows it (#514)
-        if [ "$MODE" = dry ]; then need bluetooth "$(tl 'the native bluetooth service, once bluez is installed (the packages, sudo)')"
+        if [ "$MODE" = dry ]; then need bluetooth "$(tl 'the native bluetooth service, once bluez is installed (the packages, sudo)')" || :
         else skip bluetooth "bluez is not installed yet"; fi
         return
     fi
