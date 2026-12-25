@@ -11751,7 +11751,7 @@ msgid "wired status unavailable"
 msgstr "estado da rede cabeada indisponível"
 
 msgid "home dialog"
-msgstr "diálogo de início"
+msgstr "início"
 
 msgid "the VPN profiles could not be read"
 msgstr "não foi possível ler os perfis de VPN"
@@ -11766,7 +11766,7 @@ msgid "%s: spark-shell on desktop sets it up"
 msgstr "%s: spark-shell on desktop configura"
 
 msgid "clipboard history is off: settings > home dialog turns it on"
-msgstr "o histórico da área de transferência está desligado: configurações > diálogo de início o liga"
+msgstr "o histórico da área de transferência está desligado: configurações > início o liga"
 
 msgctxt "hint"
 msgid "put back"

@@ -11749,7 +11749,7 @@ msgid "wired status unavailable"
 msgstr "estado de la red cableada no disponible"
 
 msgid "home dialog"
-msgstr "diálogo de inicio"
+msgstr "inicio"
 
 msgid "the VPN profiles could not be read"
 msgstr "no se pudieron leer los perfiles de VPN"
@@ -11764,7 +11764,7 @@ msgid "%s: spark-shell on desktop sets it up"
 msgstr "%s: spark-shell on desktop lo configura"
 
 msgid "clipboard history is off: settings > home dialog turns it on"
-msgstr "el historial del portapapeles está apagado: configuración > diálogo de inicio lo enciende"
+msgstr "el historial del portapapeles está apagado: configuración > inicio lo enciende"
 
 msgctxt "hint"
 msgid "put back"
