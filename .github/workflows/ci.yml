@@ -317,6 +317,7 @@ jobs:
           python3 -I test/launch_test.py
           python3 -I test/office_test.py
           python3 -I test/clock_test.py
+          python3 -I test/layouts_test.py
           python3 -I test/network_test.py
           python3 -I test/install_test.py
           python3 -I test/dhcp_test.py
