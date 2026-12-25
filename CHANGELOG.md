@@ -24,6 +24,10 @@
   titled by its row's name; its address says the server.
 - A question asked on a page of one thing says that page, then the
   action: grace / remove.
+- Printing: a printer's value is its state alone; the default is the
+  pick. A failed add leaves no queue it made, and says so if that
+  queue could not be removed. Adding a printer found on the network
+  asks by its name, never its raw address.
 - Network's page says the wired connection's state, as settings
   does, never the firewall's. A firewall read polkit allowed with no
   prompt says loading, never waiting for authorization.

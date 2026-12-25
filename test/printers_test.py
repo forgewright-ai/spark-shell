@@ -66,6 +66,8 @@ class FakeCups:
         s["calls"].append([program, *args])
         queues = s["queues"]
         if program == "lpstat":
+            if args == ["-l", "-p"] and s.pop("read_fails", False):
+                return 1, "", "lpstat: Bad file descriptor"
             if args == ["-l", "-p"]:
                 out = []
                 for name, q in queues.items():
@@ -109,6 +111,8 @@ class FakeCups:
         if program == "lpadmin":
             if not s["admin"]:
                 return 1, "", "lpadmin: Forbidden"
+            if args[:1] == ["-x"] and s.get("remove_fails"):
+                return 1, "", "lpadmin: Server busy"
             if args[:1] == ["-x"] and args[1] in queues:
                 del queues[args[1]]
                 return 0, "", ""
@@ -119,6 +123,9 @@ class FakeCups:
                 queues[args[1]] = {"enabled": True, "description": opts.get("-D", args[1]), "location": "", "alerts": [],
                                    "model": opts["-m"], "levels": [], "uri": opts["-v"], "shared": opts["-o"] != "printer-is-shared=false",
                                    "options": {"PageSize": [["Letter", "A4"], "Letter"]}}
+                if s.pop("enable_fails", False):   # the queue made, its enable refused: as CUPS can do
+                    return 1, "", "lpadmin: Unable to enable printer"
+                s["read_fails"] = s.pop("read_fails_after_add", False)
                 return 0, "", ""
         if program == "lp" and args[:1] == ["-d"] and args[1] in queues and args[2:4] == ["-t", "test page"] and os.path.isfile(args[4]):
             job = "%s-%d" % (args[1], s["next"])
@@ -234,6 +241,33 @@ class Printers(unittest.TestCase):
         self.assertFalse(self.s["queues"][name]["shared"])
         with self.assertRaisesRegex(printers.Refused, "added already, as " + name):
             printers.add(DNSSD)
+
+    def test_a_failed_add_leaves_no_queue_and_a_second_try_works(self):
+        # a real Debian, 2026-12-25: the add failed and its queue stayed, so the next try was refused
+        for fail in ("enable_fails", "read_fails_after_add"):
+            with self.subTest(fail=fail):
+                before = set(self.s["queues"])
+                self.s[fail] = True
+                with self.assertRaises(printers.Refused) as said:
+                    printers.add("192.0.2.77")
+                self.assertEqual(set(self.s["queues"]), before, "no queue left")
+                self.assertNotIn("could not be removed", str(said.exception))
+                got = printers.add("192.0.2.77")
+                self.assertIn(got["name"], self.s["queues"])
+                printers.remove(got["name"])
+
+    def test_a_failed_add_says_when_its_queue_could_not_be_removed(self):
+        self.s["enable_fails"] = self.s["remove_fails"] = True
+        with self.assertRaisesRegex(printers.Refused, "; the queue 192_0_2_78 it made could not be removed"):
+            printers.add("192.0.2.78")
+
+    def test_a_queue_there_before_the_add_is_never_removed(self):
+        before = dict(self.s["queues"])
+        name = next(iter(before))
+        with self.assertRaisesRegex(printers.Refused, "there already"):
+            printers.add("192.0.2.79", name=name)
+        self.assertEqual(set(self.s["queues"]), set(before))
+        self.assertFalse(any(c[:2] == ["lpadmin", "-x"] for c in self.s["calls"]), "no removal of a queue it did not make")
 
     def test_addresses_a_person_types(self):
         self.assertEqual(printers.address("printer.local"), "ipp://printer.local/ipp/print")

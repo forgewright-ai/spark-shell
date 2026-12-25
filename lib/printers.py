@@ -306,14 +306,29 @@ def add(value, name="", driver=""):
     args = ["-p", name, "-E", "-v", uri, "-m", model, "-o", "printer-is-shared=false"]
     if listed:
         args += ["-D", listed["name"]]
+    made = name.lower() not in queues   # checked above: a queue there before this call is never this add's to remove
+
+    def failed(reason):
+        """A failed add leaves no queue it made: lpadmin -x on the name only this call took. Its reason said once,
+        and a removal that fails said after it."""
+        if made:
+            try:
+                native("lpadmin", "-x", name, seconds=30)
+            except Refused as exc:
+                return Refused("%s; %s" % (reason, tr("the queue %s it made could not be removed: %s") % (name, exc)))
+        return Refused(reason)
     try:
         native("lpadmin", *args, seconds=90)
     except Refused as exc:
         if str(exc) == ADMIN or model != "everywhere":
-            raise
-        raise Refused(tr("the printer did not answer as a driverless printer; check that it is on, or add it from the list")) from exc
-    if not any(queue["name"] == name for queue in status()["queues"]):
-        raise Refused(tr("CUPS did not list the new printer, so the add is not confirmed"))
+            raise failed(str(exc)) from exc
+        raise failed(tr("the printer did not answer as a driverless printer; check that it is on, or add it from the list")) from exc
+    try:
+        listed_now = any(queue["name"] == name for queue in status()["queues"])
+    except Refused as exc:
+        raise failed(str(exc)) from exc
+    if not listed_now:
+        raise failed(tr("CUPS did not list the new printer, so the add is not confirmed"))
     return {"receipt": tr("added %s") % name, "name": name}
 
 
