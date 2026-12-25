@@ -14,6 +14,8 @@
   with the desktop's packages.
 - `spark-shell check` says na for Bluetooth on a machine with no
   Bluetooth adapter, and no longer offers a fix that changes nothing.
+- Where pkexec is missing but polkit is installed, the network and
+  firewall rows now say pkexec is missing, not polkit.
 
 ## v0.236.3
 

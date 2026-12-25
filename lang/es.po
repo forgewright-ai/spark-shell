@@ -13000,5 +13000,20 @@ msgstr "el destino predeterminado no volvió -- spark-shell off login"
 msgid "the login screen starts with graphical.target, and the default target is %s"
 msgstr "la pantalla de inicio de sesión se inicia con graphical.target, y el destino predeterminado es %s"
 
+msgid "native network operations need polkit"
+msgstr "las operaciones nativas de red necesitan polkit"
+
+msgid "native network operations need pkexec"
+msgstr "las operaciones nativas de red necesitan pkexec"
+
+msgid "native firewall operations need polkit"
+msgstr "las operaciones nativas del cortafuegos necesitan polkit"
+
+msgid "native firewall operations need pkexec"
+msgstr "las operaciones nativas del cortafuegos necesitan pkexec"
+
+msgid "pkexec is not installed"
+msgstr "pkexec no está instalado"
+
 msgid "na (no Bluetooth adapter)"
 msgstr "na (sin adaptador Bluetooth)"

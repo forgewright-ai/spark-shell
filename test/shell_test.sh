@@ -16562,6 +16562,23 @@ printf '%s\n' "$out" | grep -q '^warn   bluetooth    bluetoothd is not running -
 out=$(SPARK_SHELL_SYS=$H/btnone L check || :)
 printf '%s\n' "$out" | grep -qx 'ok     bluetooth    na (no Bluetooth adapter)' && ! printf '%s\n' "$out" | grep -q 'bluetoothd is not running' \
     && ok "bluetooth: no adapter: check says na, no problem and no remedy" || bad "bluetooth no adapter" "$(printf '%s\n' "$out" | grep bluetooth)"
+# pkexec alone missing (a package of its own on openSUSE) is named, as polkit is where polkitd is missing too: the
+# firewall's check line and the network's and the firewall's rows of on
+cat > "$H/pk.sh" <<'PKEOF'
+REPO=$1; . "$REPO/src/devices.sh"
+ROOT=$2; STATE_DIR=$2/state; TMP=$2
+tl() { printf '%s' "$1"; }; row() { printf '%s %s %s\n' "$1" "$2" "$3"; }
+native_permissions_current() { return 0; }; firewall_rule_needed() { return 1; }
+firewall_setup_need; native_permissions_apply network; native_permissions_apply firewall
+PKEOF
+mkdir -p "$H/pkb" "$H/pkr"; printf '#!/bin/sh\nexit 0\n' > "$H/pkb/nft"; chmod +x "$H/pkb/nft"; without_tools "$H/pkp" pkexec pkaction
+_pk1=$(PATH=$H/pkb:$H/pkp sh "$H/pk.sh" "$REPO" "$H/pkr" 2>&1) || :
+mkdir -p "$H/pkr/usr/lib/polkit-1"; printf '#!/bin/sh\n' > "$H/pkr/usr/lib/polkit-1/polkitd"; chmod +x "$H/pkr/usr/lib/polkit-1/polkitd"
+_pk2=$(PATH=$H/pkb:$H/pkp sh "$H/pk.sh" "$REPO" "$H/pkr" 2>&1) || :
+[ "$_pk1" = "$(printf 'polkit is not installed\ntodo network native network operations need polkit\ntodo firewall native firewall operations need polkit')" ] \
+    && ok "firewall and network: with neither polkit nor pkexec, each says polkit" || bad "polkit missing" "$_pk1"
+[ "$_pk2" = "$(printf 'pkexec is not installed\ntodo network native network operations need pkexec\ntodo firewall native firewall operations need pkexec')" ] \
+    && ok "firewall and network: polkit there and pkexec not, each says pkexec" || bad "pkexec missing" "$_pk2"
 rm -rf "$H"
 
 # --- the credits: each tool's licence is distro/licenses' (#106) ---------
