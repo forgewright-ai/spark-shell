@@ -3288,6 +3288,9 @@ msgstr "um arquivo rc não é do spark-shell"
 msgid "the rc files are spark-shell's"
 msgstr "os arquivos rc são do spark-shell"
 
+msgid "avahi-daemon announces this computer's name on the network"
+msgstr "o avahi-daemon anuncia o nome deste computador na rede"
+
 msgid "boot messages"
 msgstr "mensagens de inicialização"
 

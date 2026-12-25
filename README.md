@@ -216,7 +216,8 @@ documents/scans, a photo in color to a JPEG or a PNG in pictures/scans.
 A document takes every sheet in the feeder, else the page on the glass;
 add a page puts more in the same PDF until it is saved. A network
 scanner is found through sane-airscan, as GNOME's Document Scanner does,
-and a person allows each scan a model asks for.
+and a person allows each scan a model asks for. On a new Debian or
+Ubuntu install a network scanner may not be found.
 `spark-shell panel scanners` lists them.
 
 Providers use MCP 2025-06-18 over stdio. Initialize, then send
