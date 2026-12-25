@@ -928,7 +928,7 @@ screen_apply() {   # screen_apply SHAPE -- quiet boot's new form, whole; false w
         _sbad="$(tl "boot screen: GRUB's new menu failed its check, all put back")"
     fi
     rm -f "$TMP/screen.redo"; [ "$_sim" = 0 ] || screen_built "$_sfam" > "$TMP/screen.redo" 2>/dev/null || :   # the images on wrote: rebuilt without our files and read back
-    screen_back; screen_undo "$1" "$_sold" || { rm -f "$TMP/screen.redo"; return 0; }   # the rebuild failed: its row says what stays
+    screen_back; screen_undo "$1" "$_sold" || :   # an image rebuild that fails here has its own row: what stays pending
     rm -f "$TMP/screen.redo"; row todo quiet "$_sbad"; acting=0
 }
 grub_holds() {   # the new grub.cfg holds our part exactly once and passes GRUB's own script check
