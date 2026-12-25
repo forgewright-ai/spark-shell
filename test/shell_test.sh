@@ -7024,7 +7024,7 @@ else
     [ "$(cat "$amlog" 2>/dev/null)" = "$(printf '%s\n' '-c 0 sset Master 60%' '-c 0 sset Master 65%' '-c 0 sset Master mute' '-c 0 sset Capture nocap' '-c 0 sset Capture 30%')" ] \
         && ok "clicks: a click at 60% of the gauge sets 60%, the wheel up adds 5, a right click mutes; the mic gauge mutes on a right click and sets 30% on a click" || bad "click actions" "$(cat "$amlog" 2>&1)"
     for _i in 1 2 3 4 5 6; do [ "$(wc -l 2>/dev/null < "$H/.local/state/foot.log" || echo 0)" -ge 3 ] && break; sleep 1; done   # three detached openers write the log
-    [ "$(sort "$H/.local/state/foot.log" 2>/dev/null | grep -v '^--version')" = "$(printf '%s\n' "--config $HOME/.config/foot/dialog.ini --app-id spark-dialog -e $REPO/spark-shell dialog output | " "--config $HOME/.config/foot/dialog.ini --app-id spark-dialog -e $REPO/spark-shell dialog wired | " "--config $HOME/.config/foot/dialog.ini --app-id spark-dialog -e $REPO/spark-shell dialog system | ")" ] \
+    [ "$(sort "$H/.local/state/foot.log" 2>/dev/null | grep -v '^--version')" = "$(printf '%s\n' "--config $HOME/.config/foot/dialog.ini --app-id spark-dialog -e $REPO/spark-shell dialog output | " "--config $HOME/.config/foot/dialog.ini --app-id spark-dialog -e $REPO/spark-shell dialog system | " "--config $HOME/.config/foot/dialog.ini --app-id spark-dialog -e $REPO/spark-shell dialog wired | ")" ] \
         && ok "a click on out or wired opens the panel with that block first, and one on a vital the system place (v0.176), in a foot window; no placement passed" || bad "panel open" "$(cat "$H/.local/state/foot.log" 2>&1); $(cat "$H/bar.err")"
     ! tail -1 "$H/bar.out" | grep -q '192\.0\.2\.' && ok "a click never puts an address in the bar" || bad "address in the bar" "$(tail -1 "$H/bar.out")"
     [ ! -e "$H/.local/state/spark-shell/bar.pid" ] && [ "$_cg" = gone ] && ok "bar status ended with its bar: the bar closed the pipe its clicks come on and the loop ended by itself (v0.176), its pid file gone" || bad "bar pid file stays" "${_cg:-the loop ran on after its pipe closed}"
@@ -8870,8 +8870,8 @@ _fjm=$(ans 1 | jq -r '[.result.tools[].name | select(startswith("files_job"))] |
 mcp_person files "$(pinit spark-dialog)" "$(rq 1 tools/list)"
 [ "$_fjm" = 0 ] && [ "$(ans 1 | jq -c '[.result.tools[] | select(.name | startswith("files_job")) | .name]')" = '["files_job","files_job_stop"]' ] \
     && ok "provide: an archive job's look and stop are a person's steps, never offered to a model (#a4-archive-jobs)" || bad "files job tools" "model: $_fjm $(ans 1 | jq -c '[.result.tools[].name]')"
-[ "$(grep -c '' "$H/tools.all")" = 307 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
-    && ok "provide: the thirty-five sections hold the 307 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
+[ "$(grep -c '' "$H/tools.all")" = 308 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
+    && ok "provide: the thirty-five sections hold the 308 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
 # the bar page's tools by their new names alone (bar words, test 6): an old name is not listed, and a call by it is
 # refused like any unknown tool, the config as it was
 _on=$(jq -rs '[.[].name] as $n | (["bar_show", "pad_show", "home_show", "pad_header"] - $n) + ($n - ($n - ["bar_view", "pad_view", "home_view", "pad_band", "bar_labels", "home_icons"])) | join(" ")' "$H/tools.all")
@@ -9150,7 +9150,7 @@ STUB
     }
     _ob=''; _os=''
     for c in 'output:wpctl status' 'output:wpctl get-volume @DEFAULT_AUDIO_SINK@' 'microphone:wpctl get-volume @DEFAULT_AUDIO_SOURCE@' 'microphone:pw-dump' \
-        'bt:dbus-send' 'bt:bluetoothctl show' 'bt:bluetoothctl devices Connected' 'storage:lsblk' 'storage:df -Pk /$' 'storage:df -Pk /run/media/ada/STICK' \
+        'bluetooth:dbus-send' 'bluetooth:bluetoothctl show' 'bluetooth:bluetoothctl devices Connected' 'storage:lsblk' 'storage:df -Pk /$' 'storage:df -Pk /run/media/ada/STICK' \
         'keyboard:swaymsg -t get_inputs' \
         'display:swaymsg -t get_outputs' 'display:brightnessctl' 'reminders:stat -c %n %s %Y'; do
         _n=$(asks "${c%%:*}" "${c#*:}"); [ "$_n" = 2 ] || _ob="$_ob [$c] $_n"

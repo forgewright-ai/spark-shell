@@ -327,7 +327,7 @@ root_try() { root_do mkdir -p "$(dirname "$2")" && cp "$1" "$2" && chmod "${3:-0
         self.assertEqual([(row['id'], row.get('children')) for row in page['rows']],
             [('firewall:setup', 'spark-shell://system/rows/check'), ('firewall:unavailable', None)])
         self.assertEqual([row['text'] for row in page['rows']],
-            ['set up the firewall', 'the firewall helper is missing or old: spark-shell on desktop sets it up'])
+            ['set up the firewall', 'the firewall helper is missing or old'])
         # a helper that answered: what it waits for is the page, never the set-up row
         for status, words in (('pending', 'waiting for authorization'), ('unconfirmed', 'going back not confirmed')):
             state.write_text(json.dumps({'status': status, 'receipt': 'r' * 500}))
@@ -363,7 +363,8 @@ root_try() { root_do mkdir -p "$(dirname "$2")" && cp "$1" "$2" && chmod "${3:-0
         rows = json.loads(self.said('firewall_rows', str(state)))['rows']
         said = {row['id']: [row['step']['values'][row['step']['at']]['shown']] for row in rows if row['id'] in ('ref:inbound', 'ref:outbound')}
         self.assertEqual(said, {'ref:inbound': ['blocked'], 'ref:outbound': ['allowed']})
-        defaults = next(step for step in rows[0]['more'] if step['name'] == 'firewall_defaults')
+        inbound = next(row for row in rows if row['id'] == 'ref:inbound')['step']
+        defaults = inbound['values'][inbound['at']]['tool']   # the value in use: the defaults as they are
         self.assertEqual((defaults['arguments']['inbound'], defaults['arguments']['outbound']), ('drop', 'accept'))
 
     def test_a_rule_reads_its_protocol_and_port_then_its_way_and_verdict_in_the_persons_words(self):

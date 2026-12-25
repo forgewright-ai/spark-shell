@@ -2449,7 +2449,7 @@ raise SystemExit(1)
                 time.sleep(.03)
             for _ in range(3):
                 value = send('resources/read', **uri)
-                self.assertEqual(json.loads(value['contents'][0]['text'])['state'], 'recovery unconfirmed')
+                self.assertEqual(json.loads(value['contents'][0]['text'])['state'], 'going back not confirmed')
             self.assertEqual(history(), ['authorized', 'closed'] * 2, 'expired polling cannot reauthenticate')
             send('resources/unsubscribe', **uri)
             ended.unlink()
