@@ -1740,7 +1740,7 @@ bar${_tb}pad-header on${_tb}header on" ] && cmp -s "$_bu" "$H/undo.bw" \
         || bad "pad undo conversion" "$_cbu | $(cat "$_bu")"
     # the input steps in an undo of v0.237 take today's verbs once, so no step of the journal is refused as an unavailable
     # operation; the clock's format and week, whose verbs stay, are kept as they were
-    printf 'keyboard\tband on\tkeyboard band on\nmouse\tscroll off\tmouse scroll off\ntouchpad\tscroll on\ttouchpad scroll on\ntouchpad\tclick clickfinger\ttouchpad click clickfinger\nclock\tformat 12\ttime format restored\nclock\tweek monday\tfirst day of week restored\n' > "$_bu"
+    printf 'keyboard\tband on\tkeyboard band on\nmouse\tscroll off\tmouse scroll off\ntouchpad\tscroll on\ttouchpad scroll on\ntouchpad\tclick fingers\ttouchpad click fingers\nclock\tformat 12\ttime format restored\nclock\tweek monday\tfirst day of week restored\n' > "$_bu"
     padon >/dev/null 2>&1 || :; _cbu=$(cat "$_bu"); cp "$_bu" "$H/undo.bw"; padon >/dev/null 2>&1 || :
     _cbl() { printf '%s\n' "$_cbu" | sed -n "${1}p"; }
     [ "$(_cbl 1)" = "keyboard${_tb}header on${_tb}keyboard band on" ] \
@@ -1749,7 +1749,7 @@ bar${_tb}pad-header on${_tb}header on" ] && cmp -s "$_bu" "$H/undo.bw" \
         && ok "update's on: an undo step of v0.237's mouse scroll off reads mouse natural-scroll off after it" || bad "mouse scroll undo conversion" "$_cbu"
     [ "$(_cbl 3)" = "touchpad${_tb}natural-scroll on${_tb}touchpad scroll on" ] \
         && ok "update's on: an undo step of v0.237's touchpad scroll on reads touchpad natural-scroll on after it" || bad "touchpad scroll undo conversion" "$_cbu"
-    [ "$(_cbl 4)" = "touchpad${_tb}right-click clickfinger${_tb}touchpad click clickfinger" ] && [ "$(_cbl 5)" = "clock${_tb}format 12${_tb}time format restored" ] \
+    [ "$(_cbl 4)" = "touchpad${_tb}right-click fingers${_tb}touchpad click fingers" ] && [ "$(_cbl 5)" = "clock${_tb}format 12${_tb}time format restored" ] \
         && [ "$(_cbl 6)" = "clock${_tb}week monday${_tb}first day of week restored" ] && cmp -s "$_bu" "$H/undo.bw" \
         && ok "update's on: an undo step of v0.237's touchpad click reads touchpad right-click after it; the clock's format and week stay; a second on changes nothing" \
         || bad "touchpad click undo conversion" "$_cbu | $(cat "$_bu")"

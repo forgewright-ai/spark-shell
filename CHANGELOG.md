@@ -27,6 +27,9 @@
 - An undo kept from v0.237 with a keyboard band, mouse scroll,
   touchpad scroll or touchpad click step takes the new names at update
   and runs again.
+- A change asked of spark in words before the update can be undone
+  after it: its tool takes the new name, and a step whose tool is gone
+  is dropped.
 - With no layout saved, choosing or adding the default layout no
   longer saves it twice.
 - Four keyboard layouts at most, as xkb switches between four: a

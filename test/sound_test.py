@@ -421,6 +421,49 @@ class Sound(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertEqual((self.state()["nodes"]["55"]["vol"], self.state()["nodes"]["61"]["mute"]), (0.4, True))
 
+    def at_tool(self, name, arguments):   # an undo line of a change asked of spark in words, as v0.237 kept it
+        return "@tool\t%s\tundo\n" % json.dumps({"name": name, "arguments": arguments}, separators=(",", ":"))
+
+    def update_twice(self):   # the update's own path, git answering nothing; the journal after it, and a second changes nothing
+        self.stub("git", "#!/bin/sh\nexit 1\n")
+        self.shell("update")
+        once = self.journal().read_bytes()
+        self.shell("update")
+        self.assertEqual(self.journal().read_bytes(), once, "a second update changes nothing")
+        return once.decode()
+
+    def test_an_at_tool_out_restore_of_v0237_runs_after_the_update(self):
+        self.assertEqual(self.shell("panel", "output", "volume", "50").returncode, 0)
+        self.as_v0237()
+        token = self.journal().read_text().split("\t")[1].split()[1]
+        self.journal().write_text(self.at_tool("out_restore", {"receipt": token}))
+        self.assertEqual(self.update_twice(), self.at_tool("output_restore", {"receipt": token}))
+        done = self.shell("panel", "undo", "all")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(self.state()["nodes"]["55"]["vol"], 0.4)
+
+    def test_an_at_tool_of_a_renamed_clock_tool_runs_and_a_gone_tool_is_dropped(self):
+        self.journal().parent.mkdir(parents=True, exist_ok=True)
+        self.journal().write_text(self.at_tool("clock_format", {"format": "12"}) + self.at_tool("keyboard_next", {}) + self.at_tool("mic_level", {"level": 30}))
+        self.assertEqual(self.update_twice(), self.at_tool("time_format", {"format": "12"}) + self.at_tool("microphone_volume", {"volume": 30}))
+        done = self.shell("panel", "undo", "all")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("CLOCK_FORMAT=12", (self.root / "config/spark-shell/config").read_text().splitlines())
+        self.assertNotIn("keyboard_next", done.stdout + done.stderr)
+
+    def test_the_update_writes_the_input_steps_of_v0237_in_todays_verbs_once(self):
+        # keyboard band, mouse scroll, touchpad scroll and touchpad click, as v0.237 kept them; each runs after it
+        self.journal().parent.mkdir(parents=True, exist_ok=True)
+        self.journal().write_text("keyboard\tband off\tkeyboard band off\nmouse\tscroll on\tmouse scroll on\n"
+                                  "touchpad\tscroll on\ttouchpad scroll on\ntouchpad\tclick fingers\ttouchpad click fingers\n")
+        self.assertEqual(self.update_twice(), "keyboard\theader off\tkeyboard band off\nmouse\tnatural-scroll on\tmouse scroll on\n"
+                                              "touchpad\tnatural-scroll on\ttouchpad scroll on\ntouchpad\tright-click fingers\ttouchpad click fingers\n")
+        done = self.shell("panel", "undo", "all")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        config = (self.root / "config/spark-shell/config").read_text().splitlines()
+        for line in ("KEYBOARD_BAND=off", "MOUSE_SCROLL=on", "TOUCHPAD_SCROLL=on", "TOUCHPAD_CLICK=fingers"):
+            self.assertIn(line, config)
+
     def test_an_out_restore_of_v0237_runs_after_the_update(self):
         for step in (["volume", "50"], ["use", "route:47:3"]):   # a receipt of sound:out, then one of sound-route:out
             done = self.shell("panel", "output", *step)

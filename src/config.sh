@@ -376,7 +376,28 @@ sound_worded() {   # stdin: an undo journal -> the same, its out and mic lines i
         printf '%s\t%s\t%s\n' "$_swn" "$_swc" "$_sww"
     done
 }
-undo_worded() { config_bar_worded "$1" | sound_worded; }   # undo_worded FILE -> the journal in today's steps, the bar's and sound's
+# the tools v0.237 named that have another name now (sound's in group two, the clock's and input's in group one): old
+# name, new name, and an argument that changed its key, old and new. A change asked of spark in words is kept in the
+# journal as an @tool line with the tool's name: it takes the new one, and a line whose tool is gone now is dropped
+undo_tool_names() { printf '%s' '{"out_restore":["output_restore"],"mic_restore":["microphone_restore"],"out_use":["output_use"],"mic_use":["microphone_use"],
+"out_adjust":["output_adjust"],"mic_adjust":["microphone_adjust"],"out_mute":["output_mute"],"out_unmute":["output_unmute"],
+"mic_mute":["microphone_mute"],"mic_unmute":["microphone_unmute"],"out_level":["output_volume","level","volume"],"mic_level":["microphone_volume","level","volume"],
+"clock_auto":["time_auto"],"clock_date":["time_date"],"clock_format":["time_format"],"clock_time":["time_time"],"clock_week":["time_week"],"clock_zone":["time_zone"],
+"keyboard_band":["keyboard_header"],"keyboard_screen":["keyboard_osk"],"keyboard_use":["keyboard_use","name","layout"],
+"mouse_scroll":["mouse_natural_scroll"],"touchpad_scroll":["touchpad_natural_scroll"],"touchpad_click":["touchpad_right_click"]}'; }
+undo_tools_worded() {   # stdin: an undo journal -> the same, each @tool line by today's tool name and argument, one whose tool is gone dropped
+    while IFS= read -r _utl; do
+        case $_utl in "@tool$TAB"*) ;; *) printf '%s\n' "$_utl"; continue ;; esac
+        _utc=${_utl#"@tool$TAB"}; _utr=''
+        case $_utc in *"$TAB"*) _utr=${_utc#*"$TAB"}; _utc=${_utc%%"$TAB"*} ;; esac
+        _utc=$(printf '%s' "$_utc" | jq -c --argjson t "$(undo_tool_names)" '($t[.name] // null) as $m | if $m == null then . else .name = $m[0]
+            | if ($m | length) == 3 and (.arguments | has($m[1])) then .arguments |= (.[$m[2]] = .[$m[1]] | del(.[$m[1]])) else . end end' 2>/dev/null) || continue
+        _utn=$(printf '%s' "$_utc" | jq -r '.name // empty' 2>/dev/null) || continue
+        { [ -n "$_utn" ] && [ "$_utn" != undo_all ] && tool_spec "$_utn"; } || continue   # no such tool now: no undo is offered that cannot run
+        printf '@tool\t%s%s\n' "$_utc" "${_utr:+$TAB$_utr}"
+    done
+}
+undo_worded() { config_bar_worded "$1" | sound_worded | undo_tools_worded; }   # undo_worded FILE -> the journal in today's steps, the bar's, sound's and the renamed tools'
 sound_undo_words() {   # spark-shell on and update: the receipts and the undo of a sound change before group two in today's names, once
     [ "$MODE" != dry ] || return 0
     sound_receipts_worded || return 0
@@ -388,13 +409,12 @@ sound_undo_file() { sound_worded < "$1"; }   # sound_undo_file FILE -> FILE's jo
 config_bar_words() {   # spark-shell on: the bar's settings and its undo in today's words, once
     sound_undo_words
     _cbw=''; _cbu=$PANEL_CACHE/undo
-    for _cbf in "$CONFIG" "$_cbu"; do
-        [ -f "$_cbf" ] && ! config_bar_worded "$_cbf" | cmp -s - "$_cbf" && _cbw="$_cbw $_cbf"
-    done
+    [ -f "$CONFIG" ] && ! config_bar_worded "$CONFIG" | cmp -s - "$CONFIG" && _cbw=" $CONFIG"
+    [ -f "$_cbu" ] && ! undo_worded "$_cbu" | cmp -s - "$_cbu" && _cbw="$_cbw $_cbu"
     [ -n "$_cbw" ] || return 0
     need config "$(tl "bar settings updated (%s)" "$CONFIG")" || return 0
     case $_cbw in *" $CONFIG"*) config_locked config_put config_bar_worded "$CONFIG" || exit 1 ;; esac
-    case $_cbw in *" $_cbu"*) locked "$_cbu.lock" undo 5 write_whole "$_cbu" config_bar_worded "$_cbu" || exit 1 ;; esac
+    case $_cbw in *" $_cbu"*) locked "$_cbu.lock" undo 5 write_whole "$_cbu" undo_worded "$_cbu" || exit 1 ;; esac
     ok config "$(tl "bar settings updated (%s)" "$CONFIG")"
 }
 config_renames() {   # spark-shell on: the pad's settings a config from v0.142 or before names PAD_*, written once under their WINPAD_* names
