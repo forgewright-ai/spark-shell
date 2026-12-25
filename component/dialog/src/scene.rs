@@ -1897,8 +1897,9 @@ fn name_lines(m: &Metrics, name: &str, room: f64, most: usize) -> Vec<String> {
 /// at the row's width, its key at the right of the first line where that line holds both, or on a line of its own under
 /// the task, at the right. The lines past the first go to `after`, lit and clicked as the task is.
 fn help_task(m: &Metrics, room: f64, words: &str, key: &str, muted: bool, pick: Option<usize>, after: &mut Vec<Row>) -> (f64, K) {
-    let key_w = if key.is_empty() { 0.0 } else { (cells(key) + 4) as f64 * m.sw };
-    let text = room.min(m.px(ROW_MAX)) - m.px(48.0);
+    // the key's chip and its air; the text runs from the row's pad to the chevron's room
+    let key_w = if key.is_empty() { 0.0 } else { cells(key) as f64 * m.sw + m.px(24.0) };
+    let text = room.min(m.px(ROW_MAX)) - m.px(36.0);
     if cells(words) as f64 * m.cw + key_w <= text {
         return (m.row(), help_row(words, key, muted));
     }
@@ -2366,7 +2367,12 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                     .map(|f| spark_theme::lang::trf("%s gb", &spark_theme::lang::num(&f[0])))
                     .unwrap_or_default();
                 let sign = if state == "serving" { "check" } else { "blank" };
-                (one, signed(sign, name, state == "-", size))
+                // its size at the row's end (group six), so a long name keeps the room up to it
+                let mut k = signed(sign, name, state == "-", String::new());
+                if let K::One { end, .. } = &mut k {
+                    *end = if size.is_empty() { End::None } else { End::Words(size) };
+                }
+                (one, k)
             }),
             // spark's page (group six): what cannot act here is a fact that says why, as every fact
             Item::TalkOpt if app.own_switch(it).is_none() => {
@@ -3974,7 +3980,16 @@ const MONTH_AIR: f64 = 48.0;
 
 /// Where the Calendar's rows start: under the time and the day, and under the months.
 fn calendar_top(app: &App, m: &Metrics, g: &Geo) -> f64 {
-    g.top + if app.today.is_some() { m.px(DAY_H) } else { 0.0 } + m.px(MONTH_H) + m.px(20.0) - month_named(app, m, g)
+    // one month alone keeps the room of its own weeks, so the rows under it start where its last week ends (group six:
+    // seven of the ten rows fit the window)
+    let unused = match app.today {
+        Some((ty, tm, _)) if month_named(app, m, g) > 0.0 => {
+            let (yr, mo) = crate::calendar::shift(ty, tm, app.month_offset);
+            6usize.saturating_sub(crate::calendar::weeks_from(yr, mo, app.monday_first).len()) as f64 * m.px(34.0)
+        }
+        _ => 0.0,
+    };
+    g.top + if app.today.is_some() { m.px(DAY_H) } else { 0.0 } + m.px(MONTH_H) + m.px(20.0) - month_named(app, m, g) - unused
 }
 
 /// The room of a month's name over its days: none where one month stands under the date, which says it (group six)

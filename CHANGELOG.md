@@ -59,6 +59,10 @@
   it, never cut.
 - Calendar at full screen: view is said in your language, and new
   is no longer listed beside the row that holds it.
+- Calendar in a window: the rows start under the month's last week,
+  so a month of five weeks leaves room for one more row.
+- Spark's model list: each model's size stands at the row's end, so
+  a long model name is no longer cut.
 - Apps: the lit app's actions are open, details, hide and move,
   each with its key; category names and hidden apps are said in
   your language and no longer cut.
