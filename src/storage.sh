@@ -92,7 +92,11 @@ storage_page_rows() {   # home's page of storage (group four): the system disk f
         printf -- '-\teject %s\teject %s\t%s||\n' "$_sdn" "$_sdi" "$_sdn"
     done < "$TMP/storage.d"
     netdrive_rows > "$TMP/netdrive.r"   # a connected one carries the dot and no words, one not connected says so; its page holds the rest
+    # a drive is named by its share alone ("media"), its address on its page; where two saved drives share a name, the
+    # host tells them apart ("media on nas.local"), as partitions are (page-changes, storage 4a)
+    _ntw=$(while IFS="$US" read -r _ _nn _; do printf '%s\n' "${_nn% on *}"; done < "$TMP/netdrive.r" | sort | uniq -d)
     while IFS="$US" read -r _na _nn _np _nu _nl _; do
+        printf '%s\n' "$_ntw" | grep -qxF -- "${_nn% on *}" || _nn=${_nn% on *}
         if [ -n "$_np" ]; then printf '%s\t%s\topen %s\tnetwork drives||\n-\tdisconnect %s\tdisconnect %s\tnetwork drives||\n' "$PANEL_DOT" "$_nn" "$_na" "$_nn" "$_na"
         else printf -- '-\t%s\tconnect %s\tnetwork drives|%s|\n' "$_nn" "$_na" "$(tl 'not connected')"; fi
     done < "$TMP/netdrive.r"

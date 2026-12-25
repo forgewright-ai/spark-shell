@@ -113,22 +113,31 @@ provide_printers_page() {   # provide_printers_page NAME -> one printer's page: 
         def scrub: '"$SCRUB_JQ"';
         .default as $d | (.queues | map(select(.name == $n))[0]) as $q | ("printers:" + $n + ":") as $id
         | {title: ($q | called | scrub), state: ($q | said($d) | scrub),
-           rows: ([({id: ($id + "test"), text: ("print a test page" | tr), tool: tool("printers_test"; {name: $n})} | row),
+           rows: ([({id: ($id + "test"), text: ("print a test page" | tr), row_kind: "does", tool: (tool("printers_test"; {name: $n}) + {said: "print"})} | row),
                    ({id: ($id + "enabled"), text: ("print" | tr), row_kind: "switch", switch: {on: $q.enabled, turn_on: tool("printers_resume"; {name: $n}), turn_off: tool("printers_pause"; {name: $n})}} | row)]
                   + [$options[0].settings[]? | . as $s
                      | {id: ($id + "setting:" + .setting), text: .label, group: ("preferences" | tr)}
-                       + (if (.values | length) > 1 and (.values | map(.sent) | index([$s.now])) != null
+                       # color or black and white, two-sided or not: a switch, on its own words; more than two, a pick
+                       + ((.values | map(.sent)) as $v
+                          | (if ($v | length) != 2 or ($v | index([$s.now])) == null then null
+                             elif .setting == "color" then ([$v[] | select(. == "RGB" or . == "DeviceRGB" or . == "AdobeRGB" or . == "CMYK")] | first)
+                             elif .setting == "sides" and ($v | index(["None"])) != null then ([$v[] | select(. != "None")] | first)
+                             else null end) as $on
+                          | if $on != null then ([$v[] | select(. != $on)] | first) as $off
+                              | {row_kind: "switch", switch: {on: ($s.now == $on), turn_on: tool("printers_option"; {name: $n, setting: .setting, value: $on}),
+                                                              turn_off: tool("printers_option"; {name: $n, setting: .setting, value: $off})}}
+                            elif (.values | length) > 1 and (.values | map(.sent) | index([$s.now])) != null
                           then {row_kind: "choice", step: {values: (.values | map(.shown |= scrub)), at: (.values | map(.sent) | index([$s.now])), set: tool("printers_option"; {name: $n, setting: .setting}), key: "value", words: ["back" | tr, "next" | tr], kind: "pick"}}
                           else {columns: [(.values | map(select(.sent == $s.now))[0].shown // $s.now) | scrub], muted: true} end) | row]
                   + (jobrows([$q]) | map(.text |= scrub))
-                  + [{id: ($id + "remove"), text: ("remove printer" | tr), tool: tool("printers_remove"; {name: $n})} | row])}' "$TMP/printers.json"
+                  + [{id: ($id + "remove"), text: ("remove printer" | tr), group: "", row_kind: "does", tool: tool("printers_remove"; {name: $n})} | row])}' "$TMP/printers.json"   # a gap before remove, as on a user page
 }
 provide_printers_add() {   # -> add a printer: each printer found, add by address, find printers
     _ppe=''; printer_found > "$TMP/printers.found" 2> "$TMP/printers.error" || { _ppe=$(scrub_text < "$TMP/printers.error"); echo '{"printers": []}' > "$TMP/printers.found"; }
     _ppn=$(jq '.printers // [] | length' "$TMP/printers.found")
     jq -c --slurpfile T "$(lang_json)" --arg error "$_ppe" --arg count "$(tln "${_ppn:-0}" '%d printer found' '%d printers found')" "$PRINTERS_JQ"'
         def scrub: '"$SCRUB_JQ"';
-        def kind: (if .kind == "usb" then "usb" elif .driverless then "network, driverless" | tr else "network" | tr end) + (if .like != "" then (.like as $x | ", may be %s" | trf($x)) else "" end);
+        def kind: (if .kind == "usb" then "usb" elif .driverless then "network, driverless" | tr else "network" end) + (if .like != "" then (.like as $x | ", may be %s" | trf($x)) else "" end);
         (.printers // []) as $ps | ($ps | length) as $n
         | {title: ("add a printer" | tr),
            state: (if $error != "" then "" elif $n == 0 then "no printer found" | tr else $count end),

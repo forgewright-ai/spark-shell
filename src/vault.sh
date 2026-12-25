@@ -19,7 +19,7 @@ vault_close() {   # the desktop locked: the keyring with it, its PAM opens it ag
 }
 panel_rows_passwords() {   # the terminal's panel: the keyring's state alone; the entries are the dialog's
     case $(vault_state) in
-        none) printf -- '-\tno keyring here\tshow\t||||fault\n-\tfinish setup to install gnome-keyring\tshow\t||||why\n' ;;
+        none) printf -- '-\tfinish setup to install gnome-keyring\tshow\t||||fault\n' ;;   # one row: none here, and its fix
         *) printf -- '-\t%s\tshow\n' "$(tl 'the keyring is %s' "$(vault_state)")" ;;
     esac
 }
@@ -35,8 +35,7 @@ provide_vault_rows() {   # -> the passwords section's rows resource: the keyring
     _vp=''; ! provide_person_ok || _vp=1
     jq -Rn --arg st "$_vst" --arg said "$(vault_words "$_vst")" --arg person "$_vp" --arg sep "$PANEL_SEP" --argjson others "$_vot" '
         [inputs | split("\t") | select(length >= 2)] as $e
-        | ([if $st == "none" then {id: "passwords:fault", sign: "blank", text: "no keyring here", tool: null, more: [], columns: []},
-                {id: "passwords:why", sign: "blank", text: "finish setup to install gnome-keyring", tool: null, more: [], columns: [], muted: true}
+        | ([if $st == "none" then {id: "passwords:fault", sign: "blank", text: "finish setup to install gnome-keyring", tool: null, more: [], columns: []}   # one row says both: none here, and its fix
             elif $person == "" then {id: "passwords:keyring", sign: "blank", text: "keyring", columns: [$said], more: [], tool: null}
             else {id: "passwords:keyring", sign: "blank", text: "keyring", columns: [], more: [], tool: null, row_kind: "switch",   # on when unlocked; the passwords show while it is (group four)
                 switch: {on: ($st == "unlocked"), turn_on: {name: "passwords_unlock", arguments: {}, ask: ["password"]}, turn_off: {name: "passwords_lock", arguments: {}}}} end]

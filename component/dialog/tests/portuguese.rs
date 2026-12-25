@@ -278,3 +278,22 @@ fn a_players_title_takes_the_row_up_to_its_name_in_portuguese() {
     let found: Vec<String> = [12.0, 16.0].into_iter().flat_map(common::player_rows_hold).collect();
     assert!(found.is_empty(), "{found:#?}");
 }
+
+/// A settings page is named as its row names it, under the setting context: printing is "impressao", never the
+/// printer's state word "imprimindo", which the catalog holds under the same English word. The other pages of the
+/// system group have no second entry and read their one word.
+#[test]
+fn the_system_group_s_pages_are_named_as_their_rows_in_portuguese() {
+    portuguese();
+    for (label, name) in [
+        ("printers", "impress\u{e3}o"),
+        ("storage", "armazenamento"),
+        ("notifications", "notifica\u{e7}\u{f5}es"),
+        ("power", "energia"),
+        ("accounts", "contas"),
+    ] {
+        let a = common::tree_page(label, 600.0, 834.0);
+        assert_eq!(a.title(), name, "{label}");
+    }
+    assert_eq!(tr("printing"), "imprimindo", "the state word stays the printer's");
+}

@@ -11583,8 +11583,6 @@ msgstr "es solo para root"
 msgid "it is for members of the group %s"
 msgstr "es para miembros del grupo %s"
 
-msgid "no keyring here"
-msgstr "aquí no hay llavero"
 
 msgid "finish setup to install gnome-keyring"
 msgstr "termina la configuración para instalar gnome-keyring"
@@ -13256,3 +13254,10 @@ msgstr "bat no es una sección: la batería está en energía"
 msgctxt "printer"
 msgid "none"
 msgstr "ninguna"
+
+msgid "remove, keep the home folder"
+msgstr "quitar, conservar la carpeta personal"
+
+msgctxt "printer"
+msgid "network"
+msgstr "red"

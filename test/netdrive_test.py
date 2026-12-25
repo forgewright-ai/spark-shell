@@ -317,7 +317,7 @@ class StorageProvider(unittest.TestCase):
             self.assertEqual(self.saved.read_text(), "smb://nas/photos\tfixture\t-\tphotos on nas\n")
             share = self.rows(p)[0]
             self.assertEqual((share["text"], share["sign"], share["tool"], share["columns"]),
-                             ("photos on nas", "dot", {"name": "storage_open", "arguments": {"name": "smb://nas/photos"}}, []))
+                             ("photos", "dot", {"name": "storage_open", "arguments": {"name": "smb://nas/photos"}}, []))
             # group four: connected is the dot alone; its page holds its address, user, connect at login and forget
             self.assertEqual([(m["name"], m["said"]) for m in share["more"]], [("storage_view", "view"), ("storage_disconnect", "disconnect")])
             page = json.loads(p.ask("resources/read", {"uri": share["more"][0]["children"]})["result"]["contents"][0]["text"])

@@ -406,6 +406,23 @@ class Provider(unittest.TestCase):
         result = subprocess.run(["/bin/sh", "-ec", script, "sh", str(bins)], cwd=REPO, capture_output=True, text=True, check=True)
         self.assertEqual([s for s in result.stdout.splitlines() if s in ("printers", "scanners")], ["printers", "scanners"])
 
+    def test_two_sided_on_or_off_is_a_switch_and_color_of_more_ways_a_pick(self):
+        """Two-sided where the printer only turns it on and off is a switch; color of more than two ways stays a pick."""
+        from display_test import Provider as Host
+        s = json.loads(self.state.read_text())
+        s["queues"]["Desk"]["options"]["Duplex"] = [["None", "DuplexNoTumble"], "None"]
+        s["queues"]["Desk"]["options"]["ColorModel"] = [["RGB", "Gray", "CMYK"], "RGB"]
+        self.state.write_text(json.dumps(s))
+        with Host(self, section="printers") as p:
+            page = p.rows("spark-shell://printers/rows/printer/Desk")
+            sides = next(r for r in page["rows"] if r["text"] == "two-sided")
+            self.assertEqual((sides["row_kind"], sides["switch"]["on"]), ("switch", False))
+            self.assertEqual(sides["switch"]["turn_on"]["arguments"], {"name": "Desk", "setting": "sides", "value": "DuplexNoTumble"})
+            self.ok(p.call("printers_option", **sides["switch"]["turn_on"]["arguments"]))
+            self.assertEqual(self.cups()["queues"]["Desk"]["options"]["Duplex"][1], "DuplexNoTumble")
+            color = next(r for r in page["rows"] if r["text"] == "color")
+            self.assertEqual((color["row_kind"], [v["shown"] for v in color["step"]["values"]]), ("choice", ["color", "grayscale", "CMYK"]))
+
     def test_with_no_default_printer_the_pick_says_none(self):
         """No default set: the pick points at none (at null), never the first printer, each printer a choice, and its
         value is the word for none as a printer takes it: es ninguna, pt_BR nenhuma (feminine, the printer context)."""
@@ -475,6 +492,17 @@ class Provider(unittest.TestCase):
             self.ok(got)
             self.assertEqual(self.cups()["queues"]["Desk"]["options"]["Duplex"][1], "None")
             self.assertTrue(p.call("printers_option", name="Desk", setting="sides", value="Sideways").get("isError"))
+            # color or grayscale: a switch named color, on in color; two-sided of three ways stays a pick
+            color = next(r for r in page["rows"] if r["text"] == "color")
+            self.assertEqual((color["row_kind"], color["switch"]["on"], color.get("step")), ("switch", True, None))
+            self.assertEqual(color["switch"]["turn_off"], {"name": "printers_option", "arguments": {"name": "Desk", "setting": "color", "value": "Gray"}})
+            self.ok(p.call("printers_option", **color["switch"]["turn_off"]["arguments"]))
+            self.assertEqual(self.cups()["queues"]["Desk"]["options"]["ColorModel"][1], "Gray")
+            self.assertEqual(next(r for r in page["rows"] if r["text"] == "two-sided")["row_kind"], "choice")
+            # a gap before remove printer, and print a test page says its step's word
+            self.assertEqual((page["rows"][-1]["text"], page["rows"][-1]["group"]), ("remove printer", ""))
+            self.assertEqual(page["rows"][0]["tool"]["said"], "print")
+
             self.assertIsNone(p.rows("spark-shell://printers/rows/printer/Nobody"))
             found = p.rows("spark-shell://printers/rows/add")
             self.assertEqual(found["state"], "4 printers found")

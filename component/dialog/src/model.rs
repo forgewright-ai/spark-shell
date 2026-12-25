@@ -781,6 +781,9 @@ fn said_by(r: &mut Row, tr: &dyn Fn(&str) -> String) {
         // a network's security "open" is an adjective under its own context; the plain "open" is the verb
         *c = if r.id.starts_with("wifi:") && c == "open" {
             spark_theme::lang::trc("security", c)
+        } else if r.id.starts_with("printers:found:") {
+            // a found printer's kind: the network it is on, never a color ("red" is es for network, and en for rojo)
+            spark_theme::lang::trc("printer", c)
         } else {
             tr(c)
         };

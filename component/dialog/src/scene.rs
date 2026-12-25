@@ -1971,7 +1971,9 @@ fn of_row(r: &crate::model::Row) -> K {
 
 /// A fact a settings page states (the date while the time is set automatically): muted, nothing to set, a value.
 fn setting_fact(r: &crate::model::Row) -> bool {
-    r.muted
+    r.signal.is_none()
+        && r.more.is_empty()
+        && matches!(r.sign.as_str(), "" | "blank")
         && r.step.is_none()
         && r.switch.is_none()
         && r.tool.is_none()
@@ -2214,7 +2216,8 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             // lines under it, never cut (v0.182: updates' releases, about's machine, check's problems)
             Item::Row(..) | Item::Folder(_) | Item::Parent(_) if shape.facts && app.row_ref(it).is_some_and(fact) && among_facts(app, items, at) => {
                 if let Some(r) = app.row_ref(it) {
-                    let n = (((room + m.px(24.0)).min(m.px(ROW_MAX)) - m.px(192.0)) / m.cw).floor().max(8.0) as usize;
+                    // the value stands at the group's column, which is never past 55% of the list: its lines take the rest
+                    let n = (((room + m.px(24.0)).min(m.px(ROW_MAX)) * 0.45 - m.px(24.0)) / m.cw).floor().max(8.0) as usize;
                     for (i, line) in crate::ui::wrap(&said(&r.columns), n).into_iter().enumerate() {
                         out.push(Row {
                             h: m.px(if i == 0 { 30.0 } else { 24.0 }),
@@ -2231,8 +2234,9 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 } else if let Some((h, c)) = stop.and_then(|column| choice::of(app, m, it, room - end_room(app, m, it), column)) {
                     // its options keep clear of the page's word at its end (lines 116 and 120)
                     (h, K::Choice(c))
-                } else if setting_fact(row) && items.iter().any(|x| app.row_ref(x).is_some_and(|r| r.step.is_some() || r.switch.is_some())) {
-                    // a fact among settings: its name full, its value where theirs stand, muted (the designer, 2026-12-24)
+                } else if setting_fact(row) && row.key.is_none() {
+                    // a fact: its name full, its value where a value stands, muted, on every page (the designer,
+                    // 2026-12-24; the UI/UX manager, 2026-12-25: one look for a fact, no table of a page's own)
                     (one, K::Stated(row.text.clone(), said(&row.columns)))
                 } else if app.screen_off(row) {
                     (one, of_row(&crate::model::Row { muted: true, ..row.clone() }))

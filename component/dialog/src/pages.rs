@@ -109,9 +109,10 @@ impl App {
         match &self.view {
             View::Apps => self.apps_path(),
             // a merged page's list: under the page, the sound page's device (sound / output . device)
-            View::Folder(p, uri) if uri.starts_with(crate::app::VALUES) && self.merged(*p) => {
-                path(tr(crate::settings_tree::page_name(&self.providers[*p].label)), self.list_name(*p))
-            }
+            View::Folder(p, uri) if uri.starts_with(crate::app::VALUES) && self.merged(*p) => path(
+                spark_theme::lang::trc("setting", crate::settings_tree::page_name(&self.providers[*p].label)),
+                self.list_name(*p),
+            ),
             View::Folder(p, uri) if uri.starts_with(crate::app::VALUES) => path(title, self.list_name(*p)),
             View::Folder(..) | View::Steps(_) if !sub.trim().is_empty() => path(title, sub),
             // a workspace shown alone is a level under the place

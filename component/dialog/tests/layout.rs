@@ -278,7 +278,8 @@ fn every_system_page_is_homes_rows_in_every_size() {
                 b.x,
                 b.x + b.w
             );
-            // a heading in the accent, small; a fact's label small and its value main size
+            // a heading in the accent, small; a fact's name and value both main size, the value muted (one look for a
+            // fact, the UI/UX manager, 2026-12-25)
             for heading in ["problems", "cleanup", "hardware"] {
                 if let Some(hd) = words(&s).into_iter().find(|w| w.0 == heading && w.1 < b.x + b.w) {
                     assert_eq!((hd.3, hd.4), (Size::Small, ACCENT), "{at}: the heading {heading:?}");
@@ -287,7 +288,7 @@ fn every_system_page_is_homes_rows_in_every_size() {
             if name == "updates" {
                 let label = words(&s).into_iter().find(|w| w.0 == "spark-dialog").unwrap();
                 let value = words(&s).into_iter().find(|w| w.0 == "v0.182.0").unwrap();
-                assert_eq!((label.3, value.3), (Size::Small, Size::Main), "{at}: a fact's label and value");
+                assert_eq!((label.3, value.3), (Size::Main, Size::Main), "{at}: a fact's label and value");
                 assert!((label.2 - value.2).abs() < M.px(8.0), "{at}: a fact's label and value share a line");
             }
         }

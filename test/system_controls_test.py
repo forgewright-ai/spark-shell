@@ -190,6 +190,14 @@ class System(hc.Pages):
         self.assertEqual((bad.returncode, bad.stdout.strip()), (1, "battery-warning takes on or off"))
         self.assertIn("BATTERY_SHUTDOWN=no", (self.root / "config/spark-shell/config").read_text())
 
+    def test_the_charge_says_its_time_left_in_every_language(self):
+        """The charge row's time left is the time alone, in en, es and pt_BR (es and pt_BR put their word first)."""
+        self.power_here()
+        for lang, state in (("en", "discharging"), ("es", "descargando"), ("pt_BR", "descarregando")):
+            rows = self.rows("power", config="LANG_UI=%s\n" % lang)
+            charge = next(r for r in rows if r["id"] == "power:row:charge")
+            self.assertEqual(charge["columns"][0].split(" \u00b7 "), ["80%", state, "2:00"], lang)
+
     def test_power_with_no_battery_has_no_battery_group(self):
         rows = self.rows("power")
         self.assertFalse([r for r in rows if r.get("group") in ("battery", "low battery")], rows)
@@ -231,7 +239,7 @@ class System(hc.Pages):
             ("system disk", None, ["190.7 gb free of 476.8 gb"]), ("ATA WDC WD10", None, ["931.5 gb"]),
             ("photos", "ATA ST2000", ["12.4 gb free"]), ("sdd2", "ATA ST2000", ["838.2 gb"]),   # partitions apart where a disk has two
             ("SAFE", None, ["12.4 gb free"]), ("STICK", None, ["12.4 gb free"]),
-            ("media on nas.local", "network drives", ["not connected"]), ("backup on nas.local", "network drives", ["not connected"]),
+            ("media", "network drives", ["not connected"]), ("backup", "network drives", ["not connected"]),   # by the share alone
             ("connect to server", "network drives", [])])
         disk, safe, stick, media = rows[0], rows[4], rows[5], rows[6]
         self.assertEqual(disk["children"], "spark-shell://system/rows/space")
@@ -262,7 +270,7 @@ class System(hc.Pages):
 
     def test_a_network_drive_s_page_is_its_address_user_connect_at_login_and_forget(self):
         self.storage_here()
-        uri = next(r for r in self.rows("storage") if r["text"] == "media on nas.local")["more"][0]["children"]
+        uri = next(r for r in self.rows("storage") if r["text"] == "media")["more"][0]["children"]
         rows = self.rows("storage", uri)
         self.assertEqual([(r["text"], r.get("columns"), (r.get("switch") or {}).get("on")) for r in rows], [
             ("address", ["smb://nas.local/media"], None), ("user", ["ada"], None), ("connect at login", [], True), ("forget", [], None)])
@@ -270,6 +278,17 @@ class System(hc.Pages):
         self.assertEqual(done, ["storage:drive:login"])
         self.assertEqual([(c[0], c[1]) for c in calls], [("storage_login", {"address": "smb://nas.local/media", "state": "off"})])
         self.assertNotIn("login", (self.root / "config/spark-shell/netdrives").read_text().split("smb://nas.local/media")[1].splitlines()[0])
+
+    def test_two_drives_of_one_share_name_are_told_apart_by_their_host(self):
+        """A drive is named by its share alone; where two saved drives have the same share name, the host tells them
+        apart, as partitions are. One not connected says so, with no dot."""
+        import subprocess
+        self.storage_here()
+        subprocess.run(["python3", "-I", str(REPO / "lib/netdrive.py"), "save", str(self.root / "config/spark-shell/netdrives"), "smb://backup.local/media", "--user=ada", "--login=-"], check=True, capture_output=True)
+        rows = [r for r in self.rows("storage") if r.get("group") == "network drives"]
+        self.assertEqual([(r["text"], r.get("sign"), r.get("columns")) for r in rows], [
+            ("media on nas.local", "blank", ["not connected"]), ("backup", "blank", ["not connected"]),
+            ("media on backup.local", "blank", ["not connected"]), ("connect to server", "blank", [])])
 
     def test_updates_says_how_old_up_to_date_is_past_a_day_since_the_last_fetch(self):
         """Up to date is known as of the clone's last fetch (git's FETCH_HEAD): within a day it says so, past a day with

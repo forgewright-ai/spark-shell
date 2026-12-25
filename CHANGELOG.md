@@ -2,6 +2,15 @@
 
 ## vnext
 
+- A fact reads the same on every page: its name and its value at row
+  size, the value muted.
+- Updates says how long ago up to date was known when the last fetch
+  is more than a day old: up to date, 3 days ago.
+- The account type of a user asks for the password where sudo asks
+  one. Removing a user asks one question of three answers: keep
+  working, remove and keep the home folder, remove and delete it.
+- A printer's color and two-sided are switches where the printer only
+  turns them on and off.
 - About is one page under system that scrolls: spark-shell's version,
   release date, install folder, project, license and credits first,
   then the computer. Battery, screens and the dialog's own number
@@ -27,17 +36,18 @@
 - Settings names its pages' parts as lists: users, passwords, ai
   access; lock, log out, shut down; drives, network drives, free
   space; printers, scanners; do not disturb, history.
-- Storage opens on the system disk, its free space of its size, which
-  opens disk usage. Each other disk inside is one row. A drive of one
+- Storage opens on the first plugged-in drive, else on the system disk,
+  its free space of its size, which opens disk usage. Each other disk inside is one row. A drive of one
   volume is one row, and eject is its one action: unmount is gone from
   the page. A disk of more than one partition has a row for each,
   under its name. An unlocked encrypted volume has lock among its
   actions; lock and unlock are no longer rows.
-- A network drive that is connected carries a dot, one that is not
+- A network drive is named by its share, its host added only where two
+  share a name. One that is connected carries a dot, one that is not
   says not connected. Its actions are view and disconnect; view opens
   its page, with its address, its user, connect at login as a switch
   and forget.
-- Printing starts with default printer, a pick of the printers, empty
+- Printing starts with default printer, a pick of the printers, none
   when no printer is the default. A
   printer's row says its state and opens its page: print a test page,
   print as a switch (it was enabled), its preferences, its print jobs

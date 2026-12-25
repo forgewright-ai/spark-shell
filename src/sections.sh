@@ -299,7 +299,8 @@ bat_charge_rows() {   # bat_charge_rows PERCENT STATE -- the charge, its state, 
     _left=$(bat_left)
     if [ "${PANEL_FACTS:-}" = 1 ]; then   # one row on power: "80% . discharging . 2:00", the time with no word (group four)
         case $2 in charging|discharging|full|'not charging') _bst=$(tl "$2") ;; charged) _bst=$(tl full) ;; *) _bst=$(tl unknown) ;; esac
-        bat_fact charge "$1% $PANEL_SEP $_bst${_left:+ $PANEL_SEP ${_left%% *}}"; return 0
+        _left=$(printf '%s' "$_left" | sed -n 's/.*\([0-9][0-9]*:[0-9][0-9]\).*/\1/p')   # the time alone, wherever the language puts its word
+        bat_fact charge "$1% $PANEL_SEP $_bst${_left:+ $PANEL_SEP $_left}"; return 0
     fi
     printf -- '-\tcharge %s%% %s %s\tshow\t||||charge\n' "$1" "$PANEL_SEP" "$2"
     [ -z "$_left" ] || printf -- '-\t%s\tshow\t||||left\n' "$_left"

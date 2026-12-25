@@ -8495,9 +8495,8 @@ STUB
 why|finish setup installs PipeWire|true'
     [ "$_fk" = "$_fr
 $_fr
-fault|no keyring here|false
-why|finish setup to install gnome-keyring|true" ] \
-        && ok "provide output, mic, passwords: what the page needs and is not there is a fault, in full ink over its muted reason" || bad "fault rows" "$_fk"
+fault|finish setup to install gnome-keyring|false" ] \
+        && ok "provide output, mic, passwords: what the page needs and is not there is a fault, in full ink over its muted reason; no keyring is one row, its fix" || bad "fault rows" "$_fk"
     printf 'DESKTOP_BAR=maybe\n' > "$HOME/.config/spark-shell/config"
     sh "$SH" status >/dev/null 2>&1 && bad "DESKTOP_BAR=maybe accepted" || ok "config: DESKTOP_BAR=maybe is refused"
     _br=''; for _bk in BAR_TEXT=5 BAR_TEXT=big BAR_TRAY=maybe BAR_WORKSPACES=0 BAR_WORKSPACES=11; do printf '%s\n' "$_bk" > "$HOME/.config/spark-shell/config"; ! sh "$SH" status >/dev/null 2>&1 || _br="$_br $_bk"; done

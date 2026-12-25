@@ -1096,6 +1096,7 @@ provide_rows_more() {   # provide_rows_more SECTION -- stdin: a rows resource ->
                   .more += ((if $t == "storage_open" and ($mounted | index([$n])) and ($page | not) then [step("storage_unmount"; {name: $n}; "unmount")] else [] end)
                       + (if $locks | has($n) then [step("storage_lock"; $locks[$n]; "lock")] else [] end) + [step("storage_eject"; $drives[$g]; "eject")])
               else . end)
+        | .rows |= map(if $s == "storage" and (.tool.name // "") == "storage_unlock" then .row_kind = "does" else . end)   # unlock is a step: its value muted as a step value is; it asks a password in its form
         | .rows |= map(
             if ($s == "apps" and .tool.name == "apps_open") or ($s == "reminders" and .date != null)
                or ($s == "window" and .tool.name == "window_focus") or ($s == "layout" and .tool.name == "layout_open")

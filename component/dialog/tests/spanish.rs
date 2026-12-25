@@ -321,3 +321,16 @@ fn a_players_title_takes_the_row_up_to_its_name_in_spanish() {
     let found: Vec<String> = [12.0, 16.0].into_iter().flat_map(common::player_rows_hold).collect();
     assert!(found.is_empty(), "{found:#?}");
 }
+
+/// A found printer's kind is the network it is on: "red" in Spanish, never the color "rojo", which the catalog holds
+/// for the English word red; and printing's page is "impresion", never the state word "imprimiendo".
+#[test]
+fn a_found_printer_on_the_network_says_red_and_printing_is_impresion() {
+    spanish();
+    let rows = serde_json::json!({"rows": [
+        {"id": "printers:found:socket://198.51.100.30:9100", "text": "Brother", "columns": ["network"], "end": true},
+        {"id": "printers:found:usb://Zebra", "text": "Zebra", "columns": ["usb"], "end": true}]});
+    let rows = spark_dialog::model::rows(&rows.to_string()).unwrap().rows;
+    assert_eq!((rows[0].columns[0].as_str(), rows[1].columns[0].as_str()), ("red", "usb"));
+    assert_eq!(common::tree_page("printers", 600.0, 834.0).title(), "impresi\u{f3}n");
+}
