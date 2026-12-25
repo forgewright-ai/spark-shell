@@ -28,6 +28,8 @@
 - `spark-shell on` ends with a short list of the files it wrote as
   root and the groups it added an account to, also when it stops
   halfway. A dry run lists none and still shows every change.
+- `spark-shell on --dry-run` now names the polkit rule that lets you
+  read the firewall's status, when the run would write it.
 
 ## v0.238.1
 

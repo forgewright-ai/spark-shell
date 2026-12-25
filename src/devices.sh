@@ -61,6 +61,7 @@ pkexec_lack() {   # -> what the native helpers lack: polkit, or pkexec alone (a 
 }
 native_permissions_apply() {   # install one of the two fixed native helper sets
     case $1 in network|firewall) _np_domain=$1 ;; *) return 1 ;; esac
+    _np_would=''   # the domain whose helper this run puts in place: a dry run says the rule that follows it (#514)
     case $_np_domain:$(pkexec_lack) in
         network:polkit) row todo network "$(tl 'native network operations need polkit')"; return 0 ;;
         network:pkexec) row todo network "$(tl 'native network operations need pkexec')"; return 0 ;;
@@ -77,6 +78,7 @@ native_permissions_apply() {   # install one of the two fixed native helper sets
         [ ! -f "$STATE_DIR/$_np_domain.helper/${_np_dst##*/}.intent" ] || _np_change=1
     done < "$TMP/$_np_domain.permissions"
     [ -n "$_np_change" ] || { ok "$_np_domain" "native $_np_domain changes use administrator authentication"; return 0; }
+    _np_would=$_np_domain
     need "$_np_domain" "install the fixed native $_np_domain helper and polkit policy (sudo)" && seat_root on "the $_np_domain helper" || return 0
     network_permission_directories "$_np_domain" || { row todo "$_np_domain" 'the native helper directories need administrator review; existing permissions are preserved'; return 1; }
     mkdir_private "$STATE_DIR/$_np_domain.helper"
@@ -226,7 +228,7 @@ firewall_check() {   # the firewall row of check
 firewall_rule_needed() { [ ! -d "$ROOT/run/systemd/seats" ]; }   # no logind here (elogind makes the folder too): polkit sees no active session
 firewall_rule_apply() {   # the status read's rule where no logind says who sits at the screen; as storage_apply writes the drives' rule
     firewall_rule_needed || { firewall_rule_off on; return 0; }   # a logind is here now: the rule this code wrote goes, and its rows name on
-    [ -d "$STATE_DIR/firewall.helper" ] || return 0   # the helper it lets you ask is not here
+    [ -d "$STATE_DIR/firewall.helper" ] || [ "$MODE:${_np_would:-}" = dry:firewall ] || return 0   # the helper it lets you ask is not here, nor would be
     render_sed "s|@USER@|$(esc "$(id -un)")|g" "$REPO/template/$FIREWALL_RULE" > "$TMP/firewall.rules"; _fr=$(cksum < "$TMP/firewall.rules")
     _recorded=$(cat "$STATE_DIR/firewall.polkit" 2>/dev/null) || _recorded=''
     _frs=$(rule_standing "$ROOT/$FIREWALL_RULE" "$_recorded" "$_fr")

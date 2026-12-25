@@ -6568,14 +6568,18 @@ fi
 _r5h=$(tmpd); _r5d=$(tmpd)
 _r5() { _r5x=$1; shift; HOME=$_r5h XDG_CONFIG_HOME=$_r5h/.config XDG_STATE_HOME=$_r5h/.local/state XDG_DATA_HOME=$_r5h/.local/share SPARK_LANG=$_r5x L "$@" </dev/null 2>&1; }   # _r5 LANG WORDS -> what spark-shell WORDS prints in LANG
 _r5b=''; _r5n=''
-for _r5v in dry check; do
-    case $_r5v in dry) _r5c='on desktop --dry-run' ;; *) _r5c='check -v' ;; esac
+# each as a person runs it, plain (the cut's few rows), and with -v (every row); on --yes from the same home each time
+for _r5v in dry check checkv on; do
+    case $_r5v in dry) _r5c='on desktop --dry-run' ;; check) _r5c=check ;; checkv) _r5c='check -v' ;; on) _r5c='on terminal --yes' ;; esac
+    case $_r5v in dry|checkv) _r5m=8 ;; check) _r5m=1 ;; on) _r5m=0 ;; esac   # the fewest rows the run must show
+    [ "$_r5v" != on ] || { rm -rf "${_r5d:?}/home"; cp -Rp "$_r5h" "$_r5d/home"; }
     _r5erc=0
     # shellcheck disable=SC2086   # the verb's words
     _r5 en $_r5c > "$_r5d/en.$_r5v" || _r5erc=$?
     sed 1d "$_r5h/.local/state/spark-shell/check.last" > "$_r5d/en.record" 2>/dev/null || :
     _r5f=0; ! grep -q '^FAIL ' "$_r5d/en.record" || _r5f=1   # the exit the record says
-    [ "$_r5v" = dry ] || [ "$_r5erc" = "$_r5f" ] || _r5b="$_r5b
+    case $_r5v in check*) ;; *) _r5f=$_r5erc ;; esac
+    [ "$_r5erc" = "$_r5f" ] || _r5b="$_r5b
 check in English: exit $_r5erc, its record says $_r5f: $(grep '^FAIL ' "$_r5d/en.record" | head -2)"
     awk 'NR > 0 && $1 ~ /^(ok|todo|would|skip|fetch|render|link|back|warn|FAIL)$/ && length($0) > 20 { print substr($0, 21) }' "$_r5d/en.$_r5v" > "$_r5d/en.texts"
     for _r5l in pt_BR es; do
@@ -6583,11 +6587,12 @@ check in English: exit $_r5erc, its record says $_r5f: $(grep '^FAIL ' "$_r5d/en
              c != "" && /^msgid "/ { m = substr($0, 8, length($0) - 8); next }
              c != "" && /^msgstr "/ { printf "%s\t%s\t%s\n", c, m, substr($0, 9, length($0) - 9); c = "" }' "$REPO/lang/$_r5l.po" > "$_r5d/words"
         _r5rc=0
+        [ "$_r5v" != on ] || { rm -rf "${_r5h:?}"; cp -Rp "$_r5d/home" "$_r5h"; }
         # shellcheck disable=SC2086
         _r5 "$_r5l" $_r5c > "$_r5d/out" || _r5rc=$?
         [ "$_r5v" = dry ] || [ "$_r5rc" = "$_r5erc" ] || _r5b="$_r5b
-$_r5l: check ended $_r5rc, in English $_r5erc"
-        [ "$_r5v" = dry ] || { sed 1d "$_r5h/.local/state/spark-shell/check.last" 2>/dev/null | cmp -s - "$_r5d/en.record" || _r5b="$_r5b
+$_r5l: $_r5c ended $_r5rc, in English $_r5erc"
+        case $_r5v in check*) ;; *) false ;; esac && { sed 1d "$_r5h/.local/state/spark-shell/check.last" 2>/dev/null | cmp -s - "$_r5d/en.record" || _r5b="$_r5b
 $_r5l: check's record is not the English one: $(sed 1d "$_r5h/.local/state/spark-shell/check.last" 2>/dev/null | diff "$_r5d/en.record" - | head -4)"; }
         _r5r=$(LC_ALL=C awk -v W="$_r5d/words" -v T="$_r5d/en.texts" -v K="$REPO/test/rows_lang.known" "$_u48c"'
             BEGIN { while ((getline l < W) > 0) { split(l, f, "\t")
@@ -6615,7 +6620,7 @@ $_r5l: check's record is not the English one: $(sed 1d "$_r5h/.local/state/spark
                   for (i in tc) if (tc[i] != C && !(tc[i] > C && one[i])) print "words at column " tc[i] ", the others at " C ": " line[i]
                   print "rows " rows + 0 }' "$_r5d/out" || :)
         _r5n="$_r5n $_r5l/$_r5v:${_r5r##*rows }"
-        _r5r=${_r5r%rows *}; [ "${_r5n##*:}" -ge 8 ] || _r5r="$_r5r too few rows to read: $(head -5 "$_r5d/out")"
+        _r5r=${_r5r%rows *}; [ "${_r5n##*:}" -ge "$_r5m" ] || _r5r="$_r5r too few rows to read: $(head -5 "$_r5d/out")"
         [ -z "$(printf '%s' "$_r5r" | tr -d '\n')" ] || _r5b="$_r5b
 $_r5l $_r5c: $_r5r"
     done
@@ -6943,8 +6948,7 @@ printf '%s\n' "$out" | grep -q '^changed as root:' && _rcb="a closing list"
 while IFS= read -r _rcf; do
     [ -n "$_rcf" ] || continue
     case $_rcf in
-        # the firewall's status rule follows its helper, which a dry run has not put in place: the helper's row names it
-        /usr/libexec/spark-shell/|/usr/share/polkit-1/actions/*|/etc/polkit-1/rules.d/50-spark-shell-firewall.rules) printf '%s\n' "$out" | grep -qE '^would  (network|firewall) +install the fixed native (network|firewall) helper and polkit policy \(sudo\)$' || _rcb="$_rcb; no would row for $_rcf" ;;
+        /usr/libexec/spark-shell/|/usr/share/polkit-1/actions/*) printf '%s\n' "$out" | grep -qE '^would  (network|firewall) +install the fixed native (network|firewall) helper and polkit policy \(sudo\)$' || _rcb="$_rcb; no would row for $_rcf" ;;
         /*) printf '%s\n' "$out" | grep '^would ' | grep -qF "$_rcf" || _rcb="$_rcb; no would row for $_rcf" ;;
         *) printf '%s\n' "$out" | grep -qF "would  light        add $me to the ${_rcf%%:*} group" || _rcb="$_rcb; no would row for the group ${_rcf%%:*}" ;;
     esac
