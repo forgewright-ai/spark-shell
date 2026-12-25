@@ -7231,12 +7231,12 @@ KBSWAY_STUB
     chmod +x "$H/kbsway/swaymsg"
     : > "$H/bar.out"
     SPARK_BAR=1 PATH="$H/kbsway:$PATH" sh "$SH" bar status < "$H/clicks" > "$H/bar.out" 2> "$H/bar.err" & bp=$!
-    for _i in $(seq 1 200); do [ "$(wc -l 2>/dev/null < "$amlog" || echo 0)" -ge 7 ] && [ "$(grep -vc '^--version' "$H/.local/state/foot.log" 2>/dev/null || echo 0)" -ge 7 ] && break; sleep .1; done
+    for _i in $(seq 1 200); do [ "$(wc -l 2>/dev/null < "$amlog" || echo 0)" -ge 7 ] && [ "$(grep -vc '^--version' "$H/.local/state/foot.log" 2>/dev/null || echo 0)" -ge 7 ] && break; sleep .1; done; _fcs="after $_i looks of 200, load $(uptime | sed 's/.*average[s]*: *//')"
     kill "$bp" 2>/dev/null || :; wait "$bp" 2>/dev/null || :
     [ "$(cat "$amlog" 2>/dev/null)" = "$(printf '%s\n' '-c 0 sset Master mute' '-c 0 sset Master 0%' '-c 0 sset Master 100%' '-c 0 sset Master 95%' '-c 0 sset Capture 50%' '-c 0 sset Capture 55%' '-c 0 sset Master 100%')" ] \
         && [ "$(sort "$H/.local/state/foot.log" 2>/dev/null | grep -v '^--version' | sed "s|^--config $HOME/.config/foot/dialog.ini --app-id spark-dialog -e $REPO/spark-shell dialog ||; s/ | \$//" | paste -sd' ' -)" = 'clock display microphone notifications output reminders wifi' ] \
         && [ "$(grep 'xkb_switch_layout' "$H/.local/state/swaymsg.log" 2>/dev/null | sort -u)" = 'input "1:1:kb" xkb_switch_layout next' ] && [ "$(grep -c 'xkb_switch_layout' "$H/.local/state/swaymsg.log")" = 2 ] \
-        && ok "spark's bar, the clicks: out's sign toggles mute and opens nothing; a gauge sets, 0 and 100 at its ends, the mic's too; the wheel takes 5 on a number; out's number, the mic's sign, brightness's number (display), wifi's gauge, the flag, the time and a reminder due open their sections; the keyboard's sign and its text go to the next layout, on the real keyboard alone, never on the identifier the virtual ones share" || bad "facts clicks" "$(cat "$amlog" 2>&1); $(cat "$H/.local/state/foot.log" 2>&1); $(cat "$H/.local/state/swaymsg.log" 2>&1); $(cat "$H/bar.err")"
+        && ok "spark's bar, the clicks: out's sign toggles mute and opens nothing; a gauge sets, 0 and 100 at its ends, the mic's too; the wheel takes 5 on a number; out's number, the mic's sign, brightness's number (display), wifi's gauge, the flag, the time and a reminder due open their sections; the keyboard's sign and its text go to the next layout, on the real keyboard alone, never on the identifier the virtual ones share" || bad "facts clicks" "$_fcs; $(cat "$amlog" 2>&1); $(cat "$H/.local/state/foot.log" 2>&1); $(cat "$H/.local/state/swaymsg.log" 2>&1); $(cat "$H/bar.err")"
     # the same click with the two virtual keyboards alone on the seat, one that typed and one that never did, so with
     # no keymap: the keyboards are asked for and no layout switch is sent, since the identifier they share would reach
     # both. One that reached a keyboard with no keymap ended sway 1.12, the session with it
@@ -15597,12 +15597,12 @@ reset; T rename sea new >/dev/null & T hill >/dev/null & wait
 [ "$(sed -n 's/^THEME=//p' "$cfg")" = hill ] || [ "$(sed -n 's/^THEME=//p' "$cfg")" = new ] || _n="$_n rename and apply"; [ -z "$(state_wrong rename)" ] || _n="$_n rename and apply: $(state_wrong rename)"
 [ -z "$_n" ] && ok "two verbs at once: four colors all kept, three verbs for one name give it to one, a changed palette is one look, a rename beside an apply leaves a theme that is there" || bad "at once" "$_n"
 # a lock whose holder is gone holds no one up: dead, empty, none of ours, or another process by now; one that is held is waited for
-reset; _n=''; _t0=$(date +%s)
+reset; _n=''; _t0=$(date +%s); _tc=$_t0; _tl=''; _tk() { _tn=$(date +%s); _tl="$_tl $((_tn - _tc))"; _tc=$_tn; }   # the seconds of each change, for the failure's line
 _i=20
 for _c in '999999' '' 'what is this' "$$
-an age ago"; do _i=$((_i + 1)); printf '%s\n' "$_c" > "$cfg.lock"; printf '%s\n' "$_c" > "$st/theme.lock"; _o=$(T pointer Adwaita "$_i") || _n="$_n [$_c: $_o]"; [ ! -e "$cfg.lock" ] && [ ! -e "$st/theme.lock" ] || _n="$_n [$_c: left]"; rm -rf "$cfg.lock" "$st/theme.lock"; done
-mkdir "$cfg.lock"; _o=$(T hill) || _n="$_n [folder: $_o]"; _t1=$(date +%s)
-[ -z "$_n" ] && [ $((_t1 - _t0)) -lt 25 ] && ok "a lock left by a dead holder, empty, of another's words, of a pid that is another process by now, or a folder: cleared in about a second, where a minute went by" || bad "stale locks" "$_n $((_t1 - _t0)) s"
+an age ago"; do _i=$((_i + 1)); printf '%s\n' "$_c" > "$cfg.lock"; printf '%s\n' "$_c" > "$st/theme.lock"; _o=$(T pointer Adwaita "$_i") || _n="$_n [$_c: $_o]"; [ ! -e "$cfg.lock" ] && [ ! -e "$st/theme.lock" ] || _n="$_n [$_c: left]"; rm -rf "$cfg.lock" "$st/theme.lock"; _tk; done
+mkdir "$cfg.lock"; _o=$(T hill) || _n="$_n [folder: $_o]"; _tk; _t1=$_tc
+[ -z "$_n" ] && [ $((_t1 - _t0)) -lt 25 ] && ok "a lock left by a dead holder, empty, of another's words, of a pid that is another process by now, or a folder: cleared in about a second, where a minute went by" || bad "stale locks" "$_n $((_t1 - _t0)) s, each:$_tl; load $(uptime | sed 's/.*average[s]*: *//')"
 # what is not read is never written over; what is read only or a folder is refused in one line; a link stays a link
 reset; _n=''
 if [ "$(id -u)" != 0 ]; then
