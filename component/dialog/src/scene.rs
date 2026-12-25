@@ -3159,8 +3159,7 @@ fn page(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     } else {
         candidate
     };
-    // a turned screen puts the poster across the top and the rows under it, as a window does (group five)
-    if wide(&m, g.w) && g.w >= g.bottom - g.top {
+    if wide(&m, g.w) {
         return page_framed(app, pen, g, items, shape, candidate);
     }
     let area = match (candidate, crate::appearance::wallpaper(app)) {
@@ -3227,7 +3226,28 @@ fn page_in(app: &App, pen: &mut Pen, area: Area, items: &[Item], poster: bool) {
 /// steps, the keys the bar names for it.
 fn page_framed(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], shape: Shape, candidate: Option<&crate::model::Row>) {
     let m = *pen.m;
-    let f = frame::Frame::new(pen, g);
+    let mut f = frame::Frame::new(pen, g);
+    // turned, a poster page puts the poster across the top, the rows at the left under it and the actions beside them
+    // (group five): the rows once stood in a narrow column with a small poster at the right and the rest empty
+    let turned = g.w < g.bottom - g.top && (candidate.is_some() || crate::appearance::wallpaper(app).is_some());
+    if turned {
+        let whole = Area {
+            left: g.inset,
+            right: g.w - g.inset,
+            top: g.top + m.px(20.0),
+            bottom: g.bottom,
+            from: 0.0,
+            to: g.w,
+        };
+        let under = match (candidate, crate::appearance::wallpaper(app)) {
+            (Some(r), _) => theme_poster(app, pen, whole, r),
+            (None, Some(r)) => wall_poster(app, pen, whole, r),
+            (None, None) => whole,
+        };
+        let top = under.top + m.px(16.0);
+        f.list.top = top;
+        f.acts.top = top;
+    }
     let room = f.list.right - f.list.left - m.px(36.0);
     // a value at row size, as every page's: "ripples" was small beside "ripple" under includes (group five)
     let shape = Shape { values: true, ..shape };
@@ -3282,6 +3302,10 @@ fn page_framed(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], shape: Shape, 
             look.acts = opts;
         }
     }
+    if turned {
+        frame::acts(app, pen, &f, frame::bar_acts(app), &key);
+        return;
+    }
     let below = Area {
         top: f.page.top + m.px(20.0),
         ..f.page
@@ -3305,7 +3329,6 @@ fn page_framed(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], shape: Shape, 
         frame::acts(app, pen, &f, frame::bar_acts(app), &key);
         return;
     }
-    let mut f = f;
     if let Some(mut map) = map {
         let h = (page_w * 0.56).min(m.px(440.0)).round();
         map.h = h;
@@ -3470,7 +3493,6 @@ fn picker(app: &App, pen: &mut Pen, whole: Area, p: &crate::picker::Picker) {
 /// Pair normal and bright terminal colors so the same ANSI hue lines up across columns.
 fn terminal_colors(app: &App, pen: &mut Pen, whole: Area, shape: Shape) {
     let m = *pen.m;
-    let shape = Shape { pad: 8.0, ..shape };
     let mid = ((whole.left + whole.right) / 2.0).round();
     let head = |s: &str| Row {
         h: m.px(32.0),

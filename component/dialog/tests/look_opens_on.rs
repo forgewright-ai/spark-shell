@@ -247,3 +247,18 @@ fn a_turned_screen_puts_a_works_poster_over_its_rows() {
     let poster = y("Rose Pine, main", spark_dialog::draw::Size::Lead);
     assert!(y("apply theme", spark_dialog::draw::Size::Main) > poster, "the rows under the poster's name");
 }
+
+#[test]
+fn a_looks_values_stand_in_the_pane_at_full_screen() {
+    // fonts and icons lit on font: the pane lists the six fonts, the sixth too, one checked (group five)
+    let mut a = landed("fonts-and-icons", "spark-shell://theme/rows/settings/type");
+    let (w, h) = (1920.0, 1080.0);
+    a.pane_fits = scene::splits(&M, w);
+    a.wide = scene::wide(&M, w);
+    a.wide3 = scene::wide3(&M, w);
+    let said = words(&frame(&mut a, w, h));
+    let pane: Vec<&str> = said.iter().filter(|(_, x, ..)| *x > 1480.0).map(|(t, ..)| t.as_str()).collect();
+    for font in ["the theme's", "neon", "krypton"] {
+        assert!(pane.contains(&font), "{font} in the pane: {pane:?}");
+    }
+}

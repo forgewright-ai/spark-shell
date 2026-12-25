@@ -6,7 +6,7 @@
 //! place lists. Theme, the gallery, the wallpaper picker and the calendar keep their own bodies (line 135).
 
 use super::frame::{self, Act, Frame};
-use super::{list, page_in, place_in, rows_of, settings_in, Area, Geo, Kind, ListSpec, Metrics, Pen, Row, Shape, K, SETTINGS_SHAPE};
+use super::{list, page_in, place_in, rows_of, settings_in, Area, Geo, Kind, ListSpec, Metrics, Pen, Row, Shape, Target, K, SETTINGS_SHAPE};
 use crate::app::{App, Item, Mode, View};
 use crate::draw::Size;
 
@@ -59,6 +59,28 @@ fn lit_options(app: &App) -> Option<(String, String, Vec<Act>)> {
     let n = app.shown_pick()?;
     let it = app.picks().get(n)?.clone();
     let row = app.row_ref(&it)?;
+    // the theme's own pages list a look's values and an amount's in the pane too, a check on the one in use (group
+    // five: fonts and icons, interface): each value a click away, as a pick's
+    let theme = matches!(&app.view, View::Folder(_, uri) if uri.starts_with("spark-shell://theme/rows/"));
+    if let Some(st) = row
+        .step
+        .as_ref()
+        .filter(|st| theme && !row.muted && matches!(st.kind, crate::model::StepKind::Look(_) | crate::model::StepKind::Amount))
+    {
+        let opts: Vec<Act> = st
+            .values
+            .iter()
+            .enumerate()
+            .map(|(k, v)| Act::Do {
+                words: v.shown.clone(),
+                key: String::new(),
+                value: String::new(),
+                on: k == st.at,
+                target: Some(Target::Option(n, k)),
+            })
+            .collect();
+        return Some((row.text.clone(), st.value().to_string(), opts));
+    }
     // a muted pick lists nothing: its pane says its name and its reason, as a look's says its name and sentence
     if row.muted
         || crate::row_kind::of(row) != crate::row_kind::RowKind::Choice

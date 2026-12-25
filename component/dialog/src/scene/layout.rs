@@ -459,10 +459,11 @@ fn draw_row(pen: &mut Pen, k: &K, c: &Placed) {
 }
 
 fn color_row(pen: &mut Pen, c: &Placed, name: &str, hex: &str, color: [u8; 3]) {
+    // the swatch stands in the sign's column and the name where every row's name starts (group five: x 48, not 32)
     let (m, t, x, mid) = (*pen.m, pen.t, c.x, c.mid);
-    let chip = m.px(22.0);
-    pen.fill(x, mid - chip / 2.0, chip, chip, color);
-    let label = x + chip + m.px(10.0);
+    let chip = m.px(18.0);
+    pen.fill(c.area.left, (mid - chip / 2.0).round(), chip, chip, color);
+    let label = x;
     let bound = c.right - m.px(8.0);
     let word = pen.fit(name, Size::Main, bound - label - m.sw * 8.0);
     pen.text(label, mid + m.up / 2.0, &word, Size::Main, t.ink, false);
