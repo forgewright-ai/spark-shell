@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --------------------------------------------------------- a quiet login
-# sets: ARCH_HOOKS ARCH_KNOWN BOOT_LOUD CMDLINE_DROPIN GETTY_CONF GRUB_DROPIN GRUB_FAILED_WAIT GRUB_OPEN GRUB_TEXT_BLACK KERNEL_MADE KERNEL_WORDS LOADER_CONF ON_UPDATE PLY_ALT PLY_CONF PLY_POWEROFF PLY_REBOOT RC_LOCAL SCREEN_DIR SCREEN_DISKS SCREEN_GRUB SCREEN_LEFT SCREEN_NAME UNAME_OFF
+# sets: ARCH_HOOKS ARCH_KNOWN BOOT_LOUD CMDLINE_DROPIN GETTY_CONF GRUB_DROPIN GRUB_FAILED_WAIT GRUB_OPEN GRUB_TEXT_BLACK KERNEL_MADE KERNEL_WORDS LOADER_CONF ON_UPDATE PLY_ALT PLY_CONF RC_LOCAL SCREEN_DIR SCREEN_DISKS SCREEN_GRUB SCREEN_LEFT SCREEN_NAME UNAME_OFF
 # reads: CURSOR_ON DISTRO MODE OS PM QUIET_MARK QUIET_WORDS REBUILD REPO ROOT SPLASH_MARK STATE_DIR TMP
 # A bare `login:`: /etc/motd empty, update-motd.d/10-uname not executable,
 # /etc/issue the cursor-on escape alone (a console that lost its cursor
@@ -622,14 +622,11 @@ screen_extras() {   # screen_extras FAMILY -> the family's own files the boot sc
         debian) echo etc/initramfs-tools/conf.d/zz-spark-shell-quiet ;;   # plymouth's framebuffer in the image
         void|opensuse|fedora) echo etc/dracut.conf.d/zz-spark-shell-quiet.conf ;;   # plymouth in the image
         arch) [ -n "$(arch_hooks_have plymouth)" ] || echo "$ARCH_HOOKS" ;;   # plymouth in HOOKS, where it is not yet
-        ubuntu) if ubuntu_dracut; then echo etc/dracut.conf.d/zz-spark-shell-quiet.conf; else echo etc/initramfs-tools/conf.d/zz-spark-shell-quiet; fi
-            printf '%s\n' "$PLY_REBOOT" "$PLY_POWEROFF" ;;   # no plymouth at restart and power off while the theme is there
-        all) printf '%s\n' etc/initramfs-tools/conf.d/zz-spark-shell-quiet etc/dracut.conf.d/zz-spark-shell-quiet.conf "$ARCH_HOOKS" etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-quiet.conf "$PLY_REBOOT" "$PLY_POWEROFF"; return 0 ;;
+        ubuntu) if ubuntu_dracut; then echo etc/dracut.conf.d/zz-spark-shell-quiet.conf; else echo etc/initramfs-tools/conf.d/zz-spark-shell-quiet; fi ;;
+        all) printf '%s\n' etc/initramfs-tools/conf.d/zz-spark-shell-quiet etc/dracut.conf.d/zz-spark-shell-quiet.conf "$ARCH_HOOKS" etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-quiet.conf; return 0 ;;
     esac
     [ "$(init_shape)" != systemd ] || [ -z "$(ply_quit_line)" ] || echo etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-quiet.conf   # only where the distro's unit keeps the splash
 }
-PLY_REBOOT=etc/systemd/system/plymouth-reboot.service.d/zz-spark-shell-quiet.conf
-PLY_POWEROFF=etc/systemd/system/plymouth-poweroff.service.d/zz-spark-shell-quiet.conf
 ply_quit_line() {   # -> the distro's own plymouth-quit.service ExecStart line with --retain-splash taken out, when it has one; nothing when it
     # quits plainly or is not there. A splash kept with nothing graphical after it leaves tty1 black (no login screen, or one that failed)
     for _qu in "$ROOT/usr/lib/systemd/system/plymouth-quit.service" "$ROOT/lib/systemd/system/plymouth-quit.service"; do
@@ -696,7 +693,6 @@ screen_extra_text() {   # screen_extra_text PATH -> its lines
         */dracut.conf.d/*) if [ "$(os_id)" = ubuntu ]; then ubuntu_dracut_text; else echo 'add_dracutmodules+=" plymouth "'; fi ;;
         */mkinitcpio.conf.d/*) arch_hooks_want ;;
         */plymouth-quit.service.d/*) printf '%s\n' '[Service]' 'ExecStart=' "$(ply_quit_line)" ;;
-        */plymouth-reboot.service.d/*|*/plymouth-poweroff.service.d/*) printf '%s\n' '[Unit]' "ConditionPathExists=!/$SCREEN_DIR" ;;
     esac
 }
 # Ubuntu with initramfs-tools: its plymouth hook packs the theme default.plymouth names, not plymouthd.conf's. On registers

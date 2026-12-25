@@ -4033,15 +4033,6 @@ screen_fixture; printf 'ID=ubuntu\n' > "$H/os-release"; mkdir -p "$H/root/usr/li
 L quiet boot on --yes >/dev/null 2>&1 || :
 [ "$(cat "$H/root/etc/initramfs-tools/conf.d/zz-spark-shell-quiet" 2>/dev/null)" = FRAMEBUFFER=y ] && [ ! -e "$H/root/etc/dracut.conf.d/zz-spark-shell-quiet.conf" ] \
     && ok "boot screen (Ubuntu 24.04, initramfs-tools with dracut-install's folder): the framebuffer line as on Debian, no dracut file" || bad "boot screen Ubuntu initramfs-tools" "$(ls -R "$H/root/etc")"
-# restart and power off on Ubuntu: plymouth's own units stand down while our theme is there, by a drop-in each (no mask); off takes both out
-_pr=$H/root/etc/systemd/system/plymouth-reboot.service.d/zz-spark-shell-quiet.conf; _pp=$H/root/etc/systemd/system/plymouth-poweroff.service.d/zz-spark-shell-quiet.conf
-_pw=$(printf '[Unit]\nConditionPathExists=!/usr/share/plymouth/themes/spark-shell-quiet')
-[ "$(cat "$_pr" 2>/dev/null)" = "$_pw" ] && [ "$(cat "$_pp" 2>/dev/null)" = "$_pw" ] && [ "$(qrow)" = "ok     quiet        login loud, boot quiet, the boot screen" ] \
-    && ok "plymouth_reboot_poweroff_dropins_on (Ubuntu): a drop-in for plymouth-reboot and plymouth-poweroff, the theme folder's condition alone" || bad "plymouth reboot dropins on" "$(cat "$_pr" "$_pp" 2>&1)"
-L quiet boot off >/dev/null 2>&1 || :
-[ ! -e "$_pr" ] && [ ! -e "$_pp" ] && ok "plymouth_reboot_poweroff_dropins_off (Ubuntu): both gone after off" || bad "plymouth reboot dropins off" "$(ls -R "$H/root/etc/systemd" 2>&1)"
-screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :
-[ -d "$sd" ] && [ ! -e "$_pr" ] && [ ! -e "$_pp" ] && ok "plymouth_reboot_poweroff_dropins: none on another family (Debian)" || bad "plymouth reboot dropins debian" "$(ls -R "$H/root/etc/systemd" 2>&1)"
 # Ubuntu 24.04 with initramfs-tools: its plymouth hook packs the theme default.plymouth names. On records the choice, registers
 # ours at the lowest priority and sets it; off and a failed on put the choice back while ours is still it, then remove ours
 alt_fixture() {   # alt_fixture [auto|manual PATH] -- Ubuntu 24.04, default.plymouth with bgrt (110) and spinner (70)
@@ -4085,7 +4076,8 @@ screen_fixture; printf '110 /usr/share/plymouth/themes/bgrt/bgrt.plymouth\n' > "
 _an="$_an$(grep -E 'update-alternatives --(install|set|remove)' "$H/log" || :)"
 [ -z "$_an" ] && ok "default_plymouth_untouched: Ubuntu without default.plymouth, and Debian (another family) with it: no update-alternatives change" || bad "default.plymouth untouched" "$_an"
 # check: another installed kernel whose image still has the distro's splash (on rebuilds the newest alone) is not red
-screen_fixture; mkdir -p "$H/root/usr/lib/modules/0.0.1-old" "$H/root/boot"; printf 'usr/lib/modules\nusr/share/plymouth/themes/bgrt/bgrt.plymouth\n' > "$H/root/boot/initrd.img-0.0.1-old"
+screen_fixture; mkdir -p "$H/root/usr/lib/modules/0.0.1-old" "$H/root/usr/lib/modules/9.9.9-new" "$H/root/boot"; printf 'usr/lib/modules\nusr/share/plymouth/themes/bgrt/bgrt.plymouth\n' > "$H/root/boot/initrd.img-0.0.1-old"
+echo usr/lib/modules > "$H/root/boot/initrd.img-9.9.9-new"   # the newest: the one on rebuilds
 L quiet boot on --yes >/dev/null 2>&1 || :
 grep -q bgrt "$H/root/boot/initrd.img-0.0.1-old" && [ "$(qrow)" = "ok     quiet        login loud, boot quiet, the boot screen, GRUB's messages hidden (spark-shell quiet boot off brings them back)" ] \
     && ok "check_another_kernel_with_the_distro_splash_is_not_red: an older kernel's image with bgrt, check ok" || bad "check other kernel" "$(qrow)"

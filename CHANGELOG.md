@@ -19,8 +19,7 @@
   quiet boot.
 - On Ubuntu 24.04 the boot screen is also set as plymouth's
   `default.plymouth` choice, and `spark-shell quiet boot off` puts the
-  earlier choice back. On Ubuntu, plymouth does not start at restart
-  and power off while the boot screen is on.
+  earlier choice back.
 - With the boot screen, GRUB's own "Loading Linux" text is hidden on
   Debian, Void, Arch and openSUSE. Esc in the first two seconds opens a readable menu, and
   GRUB's text stays as it is where it has a password or colors of its
