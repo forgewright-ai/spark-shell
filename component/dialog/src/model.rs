@@ -707,7 +707,7 @@ fn filled(c: &Call, args: Option<&Map<String, Value>>) -> Call {
 /// Rows whose words are the person's own or the machine's (a note, a file, an app, a network, a bluetooth device, a
 /// player's title, a sound device, a printer, a keyboard layout, a window, a copy): never translated. Only our own words
 /// are, so a network named "home" stays home. The rows of a section's fixed words keep other ids (wifi:row:looking).
-const OWN_WORDS: [&str; 25] = [
+const OWN_WORDS: [&str; 24] = [
     "notes:",
     "files:",
     "window:",
@@ -725,7 +725,6 @@ const OWN_WORDS: [&str; 25] = [
     "bt:connect ",
     "bt:disconnect ",
     "bt:pair ",
-    "media:show:",
     "output:show:",
     "output:use ",
     "microphone:show:",
@@ -738,10 +737,16 @@ const OWN_WORDS: [&str; 25] = [
 /// Picks whose values are the machine's names (the sound devices): never translated, as their rows were not.
 const OWN_VALUES: [&str; 4] = ["output:row:device", "microphone:row:device", "keyboard:row:layout", "clock:row:zone"];
 
+/// A row whose text is the person's own words: one of OWN_WORDS, or a player's row on the sound page, its track's
+/// title (media:row:NAME, with a tool; the row that says nothing plays has none and is said in the language).
+fn own_words(r: &Row) -> bool {
+    OWN_WORDS.iter().any(|p| r.id.starts_with(p)) || (r.id.starts_with("media:row:") && r.tool.is_some())
+}
+
 /// A row's fixed words in the person's language: its text (unless the row is the person's own), its columns and its group.
 fn said(r: &mut Row) {
     // a row's name may have words of its own, apart from the same English elsewhere (pt_BR's bar workspaces)
-    let text = (!OWN_WORDS.iter().any(|p| r.id.starts_with(p))).then(|| spark_theme::lang::trc("row", &r.text));
+    let text = (!own_words(r)).then(|| spark_theme::lang::trc("row", &r.text));
     said_by(r, &|words| spark_theme::lang::tr(words));
     if let Some(t) = text {
         r.text = t;
@@ -751,7 +756,7 @@ fn said(r: &mut Row) {
 /// The same, by any catalog. A key row of the desktop's keeps its group in English: help matches a subject by its
 /// English name in every language (the page it opens) and translates it where it is drawn.
 fn said_by(r: &mut Row, tr: &dyn Fn(&str) -> String) {
-    if !OWN_WORDS.iter().any(|p| r.id.starts_with(p)) {
+    if !own_words(r) {
         r.text = tr(&r.text);
     }
     for c in r.columns.iter_mut() {

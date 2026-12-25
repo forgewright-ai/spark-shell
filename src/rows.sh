@@ -205,7 +205,7 @@ tool_spec_media() {   # the media tools: what a player is asked
         media_next)        _ts=media _ta=next _th=f _tt='media next' _td='Skip to the next track.' ;;
         media_previous)    _ts=media _ta=previous _th=f _tt='media previous' _td='Go back to the previous track.' ;;
         media_stop)        _ts=media _ta=stop _th=if _tt='media stop' _td='Stop what plays.' ;;
-        media_player)      _ts=media _ta=player _tp=player _tk=string _te='to:play|pause|next|previous|stop' _th=if _tt='media player NAME' _td='Play or pause one player by its name, as its row on the sound page does. The bar and the media keys stay with the newest player to start.' ;;
+        media_player)      _ts=media _ta=player _tp=player _tk=string _te='to:play|pause|next|previous|stop' _th=if _tt='media player NAME' _td='Play, pause, stop or skip one player by its name, as its row on the sound page does: to is play, pause, next (the next track), previous (the track before) or stop. The bar and the media keys stay with the newest player to start.' ;;
         *) return 1 ;;
     esac
 }

@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the config: the readers of the settings and the theme
 # sets: ANIMATION_NAMES ANIM_PAINTED ANIM_PAIRED BAR_OLD_WORDS CONFIG_BAD CONFIG_MEND CONFIG_UNSET GLYPH_FAMILIES KB_RE LOOK_KEYS PATH_REFUSED PATH_SAID SAVER_NAMES SAVER_OWN SHOW_KEYS THEME_KEYS THEME_OWN_KEYS
-# reads: BAR_LEVELS BAR_MODULES CONFIG CONFIG_DIR INPUT_KEYS LOOKS_DIR MODE OS PALETTE_DIR PANEL_CACHE REPO TAB TERM_NAME
+# reads: BAR_LEVELS BAR_MODULES CONFIG CONFIG_DIR INPUT_KEYS LOOKS_DIR MODE OS PALETTE_DIR PANEL_CACHE REPO STATE_DIR TAB TERM_NAME
 GLYPH_FAMILIES='stone star banner'
 # load_env FILE [env] -> each KEY=value exported; the file wins over the
 # environment (sway's children inherit login's keys), `env` keeps a set key
@@ -348,7 +348,45 @@ config_bar_worded() {   # config_bar_worded FILE -> FILE's lines, each old code 
         f[1] == "touchpad" && a == "click" { step("touchpad", "right-click " v); next }
         { print }' "$1"
 }
+# a sound change of v0.237 or before: its receipt kept as sound:out or sound-route:mic, its undo as out and mic with
+# level N. Both take today's names once (group two): the receipts first, then each journal line its new section,
+# step and words; a restore whose receipt is gone, or a step no tool takes now, is dropped, so no undo is offered that
+# cannot run. Lines of other sections stay as they are
+sound_receipts_worded() {
+    for _srf in "$STATE_DIR"/operations/*.json; do
+        [ -f "$_srf" ] || continue
+        case $(jq -r '.kind // empty' "$_srf" 2>/dev/null) in sound:out|sound:mic|sound-route:out|sound-route:mic) ;; *) continue ;; esac
+        write_whole "$_srf" jq -c '.kind |= (sub(":out$"; ":output") | sub(":mic$"; ":microphone"))' "$_srf" || return 1
+    done
+}
+sound_worded() {   # stdin: an undo journal -> the same, its out and mic lines in today's words
+    while IFS= read -r _swl; do
+        _sws=${_swl%%"$TAB"*}; _swc=${_swl#*"$TAB"}; _swc=${_swc%%"$TAB"*}
+        case $_sws in out) _swn=output ;; mic) _swn=microphone ;; *) printf '%s\n' "$_swl"; continue ;; esac
+        case $_swn:$_swc in
+            *:"level "*) _swv=${_swc#level }; case $_swv in ''|*[!0-9]*) continue ;; esac
+                _swc="volume $_swv"; if [ "$_swn" = output ]; then _sww=$(tl 'output volume %d%%' "$_swv"); else _sww=$(tl 'microphone volume %d%%' "$_swv"); fi ;;
+            output:mute) _sww=$(tl 'output muted') ;; output:unmute) _sww=$(tl 'output unmuted') ;;
+            microphone:mute) _sww=$(tl 'microphone muted') ;; microphone:unmute) _sww=$(tl 'microphone unmuted') ;;
+            *:"use "?*) if [ "$_swn" = output ]; then _sww=$(tl 'output %s' "${_swc#use }"); else _sww=$(tl 'microphone %s' "${_swc#use }"); fi ;;
+            *:"restore "*) { receipt_get "${_swc#restore }" "sound:$_swn" || receipt_get "${_swc#restore }" "sound-route:$_swn"; } >/dev/null || continue
+                _sww="$_swn restored" ;;
+            *) continue ;;
+        esac
+        printf '%s\t%s\t%s\n' "$_swn" "$_swc" "$_sww"
+    done
+}
+undo_worded() { config_bar_worded "$1" | sound_worded; }   # undo_worded FILE -> the journal in today's steps, the bar's and sound's
+sound_undo_words() {   # spark-shell on and update: the receipts and the undo of a sound change before group two in today's names, once
+    [ "$MODE" != dry ] || return 0
+    sound_receipts_worded || return 0
+    _suu=$PANEL_CACHE/undo
+    [ -f "$_suu" ] && ! sound_worded < "$_suu" | cmp -s - "$_suu" || return 0
+    locked "$_suu.lock" undo 5 write_whole "$_suu" sound_undo_file "$_suu" || :
+}
+sound_undo_file() { sound_worded < "$1"; }   # sound_undo_file FILE -> FILE's journal in today's words, for write_whole
 config_bar_words() {   # spark-shell on: the bar's settings and its undo in today's words, once
+    sound_undo_words
     _cbw=''; _cbu=$PANEL_CACHE/undo
     for _cbf in "$CONFIG" "$_cbu"; do
         [ -f "$_cbf" ] && ! config_bar_worded "$_cbf" | cmp -s - "$_cbf" && _cbw="$_cbw $_cbf"
