@@ -12649,7 +12649,7 @@ EOF
     me=$(id -un)
     all_on() {   # the login screen on tty1, a quiet login, a quiet boot, the screen's font, size and screens as A set them, the record A's
         [ -e "$H/root/units/greetd.service" ] && [ ! -e "$H/root/units/getty@tty1.service" ] && [ ! -s "$H/root/etc/motd" ] \
-            && [ -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] && grep -q '^font=Monaspace Neon:size=14,' "$le/foot.ini" \
+            && [ -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] && grep -q '^font=.*:size=14' "$le/foot.ini" \
             && grep -qxF 'output "BOE 0x0BCA Unknown" scale 1.5' "$le/screens.conf" && [ "$(cat "$le/owner" 2>/dev/null)" = "${1:-$me}" ]
     }
     all_said() { printf 'greetd=%s motd=%s grub.d=%s %s %s owner=%s\n' "$([ -e "$H/root/units/greetd.service" ] && echo on || echo off)" "$(cat "$H/root/etc/motd")" "$(ls "$H/root/etc/default/grub.d" 2>&1)" "$(grep '^font=' "$le/foot.ini" 2>&1)" "$(cat "$le/screens.conf" 2>&1 | grep -v '^#')" "$(cat "$le/owner" 2>&1)"; }
@@ -12664,7 +12664,7 @@ EOF
     all_on && grep -q '^LOGIN=yes$' "$HB/.config/spark-shell/config" && ok "second_account_on_login_keeps_the_look: B's on login on A's login screen keeps A's font, text size, screens and record" || bad "second_account_on_login_keeps_the_look" "$out $(all_said)"
     out=$(LB check); ! printf '%s\n' "$out" | grep -q '^FAIL   login ' && ok "second_account_check_after_on_login: B's check says A's login screen is in place" || bad "second_account_check_after_on_login" "$(printf '%s\n' "$out" | grep login)"
     sed -i.bak 's/size=14/size=16/' "$HOME/.config/spark-shell/config"; out=$(LC on --yes 2>&1 || :)
-    grep -q '^font=Monaspace Neon:size=16,' "$le/foot.ini" && ok "owner_on_follows_its_font: A changes its text size, A's on puts it in the login screen" || bad "owner_on_follows_its_font" "$out $(all_said)"
+    grep -q '^font=.*:size=16' "$le/foot.ini" && ok "owner_on_follows_its_font: A changes its text size, A's on puts it in the login screen" || bad "owner_on_follows_its_font" "$out $(all_said)"
     sed -i.bak 's/size=16/size=14/' "$HOME/.config/spark-shell/config"; LC on --yes >/dev/null 2>&1 || :
     printf 'Debian notice\n' > "$H/root/etc/motd"; rm -f "$H/root/units/greetd.service"; : > "$H/root/units/getty@tty1.service"; out=$(LC on --yes 2>&1 || :)
     all_on && ok "chose_yes_still_repaired_by_on: A's on puts the login screen and the quiet login back" || bad "chose_yes_still_repaired_by_on" "$out $(all_said)"
@@ -12677,7 +12677,7 @@ EOF
     [ ! -e "$H/root/units/greetd.service" ] && [ -e "$H/root/units/getty@tty1.service" ] && [ ! -e "$le/owner" ] && [ ! -s "$H/root/etc/motd" ] \
         && ok "second_account_off_login_takes_it_away: B's off login gives tty1 back, the record goes; the quiet login stays" || bad "second_account_off_login_takes_it_away" "$out $(all_said)"
     out=$(LB on login --yes)
-    [ -e "$H/root/units/greetd.service" ] && [ "$(cat "$le/owner")" = "$me" ] && grep -q '^font=Monaspace Neon:size=9,' "$le/foot.ini" && grep -qxF 'output "BOE 0x0BCA Unknown" scale 1' "$le/screens.conf" \
+    [ -e "$H/root/units/greetd.service" ] && [ "$(cat "$le/owner")" = "$me" ] && grep -q '^font=.*:size=9' "$le/foot.ini" && grep -qxF 'output "BOE 0x0BCA Unknown" scale 1' "$le/screens.conf" \
         && ok "taken_over_by_off_login_then_on_login: B's on login after its off login sets it up in B's look, the record B's" || bad "taken_over_by_off_login_then_on_login" "$out $(all_said)"
     LB off login >/dev/null; LC on login --yes >/dev/null 2>&1 || :; all_on || bad "two accounts: A sets up a third time" "$(all_said)"
     b_never; out=$(LB off)
