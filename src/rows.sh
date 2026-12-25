@@ -684,7 +684,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                     | {tool: {name: .[3], arguments: $a, said: $a.to}, more: [{name: .[3], arguments: ($a + {to: "stop"}), said: "stop"}], row_kind: "does"}
                     + (if $k == "skip" then {skip: {previous: {name: .[3], arguments: ($a + {to: "previous"})}, next: {name: .[3], arguments: ($a + {to: "next"})}}} else {} end)
                   else {} end)   # a player: Enter plays or pauses it, Left and Right skip where it can, stop is an action (group two)
-                + (if $s == "scanners" and .[3] == "scanners_photo" then {more: [{name: "scanners_photo", arguments: ((.[4] | fromjson) + {format: "png"}), said: "scan as PNG"}]} else {} end)   # the PNG of a photo is a step; Enter keeps the JPEG
+                + (if $s == "scanners" and .[3] == "scanners_photo" then {more: [{name: "scanners_photo", arguments: ((.[4] | fromjson) + {format: "png"}), said: "scan as png"}]} else {} end)   # the PNG of a photo is a step; Enter keeps the JPEG
                 + (if $s == "reminders" then ((.[5] // "") | split("|") | .[3] // "") as $id |
                     if ($id | startswith("spark-shell-")) then {more: ((if .[3] == "reminders_done" then [] else [{name:"reminders_done", arguments:{name:$id}, said:"done"}] end) + [{name:"reminders_snooze", arguments:{name:$id}, said:"again in 10 minutes"}, {name:"reminders_delete", arguments:{name:$id}, said:"remove"}])} else {} end   # done once: a row whose Enter is done lists it there
                    else {} end)] as $rows
@@ -952,6 +952,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
             # A state is an empty list, a choice or a limit of this machine (nothing playing, no battery, a VPN where no
             # NetworkManager runs): row:none, muted, with its reason or the way to set it up.
             | .rows |= map(if .id == $s + ":row:none" then .muted = true else . end)
+            | .rows |= map(if $s == "scanners" and (.id | startswith("scanners:row:scanner-")) then .children = ("spark-shell://scanners/rows/scanner/" + (.id | ltrimstr("scanners:row:scanner-"))) | .sign = "opens" else . end)   # a scanner opens its page (group four)
             | .rows |= map(if $s != "notifications" then .   # a history row: its app at the end of the row; clear all with nothing on the screen, dimmed in place (group four)
                 elif (.tool.name // "") == "notifications_restore" then .end = true
                 elif .id == "notifications:row:clear-all" and .tool == null then .muted = true else . end)

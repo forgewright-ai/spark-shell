@@ -6575,8 +6575,14 @@ msgstr "salvar o documento"
 msgid "throw the pages away"
 msgstr "descartar as páginas"
 
-msgid "scan as PNG"
-msgstr "digitalizar como PNG"
+msgid "scan as png"
+msgstr "digitalizar como png"
+
+msgid "find scanners"
+msgstr "procurar scanners"
+
+msgid "add a page"
+msgstr "adicionar uma página"
 
 msgid "scanners take document, page, save, discard, photo or find"
 msgstr "scanners aceitam document, page, save, discard, photo ou find"
@@ -8932,11 +8938,11 @@ msgstr "impressoras: option aceita uma impressora, setting= e value="
 msgid "CUPS unavailable: start or reconnect to CUPS"
 msgstr "CUPS indisponível: inicie ou reconecte o CUPS"
 
-msgid "CUPS tools missing: install the CUPS client"
-msgstr "Faltam ferramentas: instale o cliente CUPS"
+msgid "cups client missing"
+msgstr "cliente cups ausente"
 
-msgid "CUPS unavailable: check OS printer settings"
-msgstr "CUPS indisponível: confira os ajustes de impressão"
+msgid "cups does not answer"
+msgstr "o cups não responde"
 
 msgid "CUPS client missing"
 msgstr "Cliente CUPS ausente"
@@ -8992,9 +8998,6 @@ msgstr "%s impressoras"
 msgid "1 printer"
 msgstr "1 impressora"
 
-msgid "use as default"
-msgstr "usar como padrão"
-
 msgid "print a test page"
 msgstr "imprimir uma página de teste"
 
@@ -9009,6 +9012,9 @@ msgstr "adicionar uma impressora"
 
 msgid "default printer"
 msgstr "impressora padrão"
+
+msgid "print jobs"
+msgstr "fila de impressão"
 
 msgid "enabled"
 msgstr "ativada"
@@ -9034,8 +9040,8 @@ msgstr "nenhuma impressora encontrada na rede ou por USB"
 msgid "add by address"
 msgstr "adicionar por endereço"
 
-msgid "look for printers again"
-msgstr "procurar impressoras de novo"
+msgid "find printers"
+msgstr "procurar impressoras"
 
 msgid "location"
 msgstr "local"

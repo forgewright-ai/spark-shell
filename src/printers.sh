@@ -18,7 +18,7 @@ def said($d): ([if .name == $d then "default" | tr else empty end]
     + (if .state == "printing" then ["printing" | tr] elif (.enabled | not) then ["paused" | tr] elif .fault then [] else ["ready" | tr] end) + (.alerts // [])) | join(", ");
 def place: "spark-shell://printers/rows/printer/" + .name;
 def jobrows($queues): [.jobs[]? as $j | select($queues | any(.name == $j.queue)) | ($queues | map(select(.name == $j.queue))[0]) as $q
-    | {id: ("printers:job:" + $j.id), text: ("cancel job %s on %s" | tr | fill([$j.number, ($q | called)])), group: "jobs",
+    | {id: ("printers:job:" + $j.id), text: ("cancel job %s on %s" | tr | fill([$j.number, ($q | called)])), group: "print jobs",
        tool: tool("printers_cancel"; {job: $j.id})} | row];
 '
 printer_py() { python3 -I "$REPO/lib/printers.py" "$@"; }
@@ -72,10 +72,10 @@ printer_summary() {   # -> the section's line: one printer by its name and state
 provide_printers_rows() {   # -> the printers section as the dialog shows it: a row a printer that opens its page, add a printer, the jobs
     _ppe=''
     if ! command -v lpstat >/dev/null 2>&1; then
-        _ppe=$(tl 'CUPS tools missing: install the CUPS client')
+        _ppe=$(tl 'cups client missing')
     elif ! printer_status > "$TMP/printers.json" 2> "$TMP/printers.error"; then
         _ppe=$(scrub_text < "$TMP/printers.error")
-        [ -n "$_ppe" ] || _ppe=$(tl 'CUPS unavailable: check OS printer settings')
+        [ -n "$_ppe" ] || _ppe=$(tl 'cups does not answer')
     fi
     [ -z "$_ppe" ] || echo '{}' > "$TMP/printers.json"
     jq -c --slurpfile T "$(lang_json)" --arg error "$_ppe" "$PRINTERS_JQ"'
@@ -84,18 +84,26 @@ provide_printers_rows() {   # -> the printers section as the dialog shows it: a 
         | {title: ("printers" | tr),
            state: (if $error != "" then "" elif ($qs | length) == 0 then "no printers" | tr elif ($qs | length) == 1 then "1 printer" | tr else ("%s printers" | trf($qs | length | tostring)) end),
            rows: (if $error != "" then [{id: "printers:why", text: $error, muted: true} | row]
-                  else [$qs[] | .name as $n
-                        | {id: ("printers:printer:" + $n), text: (called | scrub), sign: "opens", children: place, columns: [said($d) | scrub],
-                           page: ("spark-shell://printers/page/" + ("printers:printer:" + $n | b64)),
-                           more: ((if $n == $d then [] else [step("printers_default"; {name: $n}; ("use as default" | tr))] end)
-                                  + [step("printers_test"; {name: $n}; ("print a test page" | tr)),
-                                     (if .enabled then step("printers_pause"; {name: $n}; ("pause" | tr)) else step("printers_resume"; {name: $n}; ("resume" | tr)) end),
-                                     step("printers_remove"; {name: $n}; ("remove" | tr))])} | row]
+                  # group four: the default printer a pick first, its list the printers; a printer row opens its page and nothing else
+                  else (if ($qs | length) > 0 then [{id: "printers:default", text: ("default printer" | tr), row_kind: "choice",
+                          step: {values: [$qs[] | {shown: (called | scrub), sent: .name, tool: tool("printers_default"; {name: .name})}],
+                                 at: ([$qs[].name] | index($d) // 0), kind: "pick"}} | row] else [] end)
+                       + [$qs[] | .name as $n
+                        | {id: ("printers:printer:" + $n), text: (called | scrub), sign: "opens", children: place, columns: [said("") | scrub]} | row]
                        + (if ($qs | length) == 0 then [{id: "printers:none", text: ("no printers added yet" | tr), muted: true} | row] else [] end)
                        + [{id: "printers:add", text: ("add a printer" | tr), sign: "opens", children: "spark-shell://printers/rows/add"} | row]
                        + (jobrows($qs) | map(.text |= scrub)) end)}' "$TMP/printers.json"
 }
-provide_printers_page() {   # provide_printers_page NAME -> one printer's page: default, test page, enabled, its preferences, its jobs, remove; false for no such printer
+provide_scanner_page() {   # provide_scanner_page ID -> a scanner's page: what to scan, a document or a photo (group four); false for none
+    scanner_status > "$TMP/scanners.json" 2>/dev/null || return 1
+    jq -ce --slurpfile T "$(lang_json)" --arg id "$1" "$PRINTERS_JQ"'
+        def scrub: '"$SCRUB_JQ"';
+        (.scanners[]? | select(.id == $id)) as $s | ($s.name | scrub) as $n
+        | {title: $n, rows: [({id: ("scanners:scan:document"), text: ("scan a document with %s" | trf($n)), tool: tool("scanners_document"; {scanner: $id})} | row),
+            ({id: ("scanners:scan:photo"), text: ("scan a photo with %s" | trf($n)), tool: tool("scanners_photo"; {scanner: $id}),
+              more: [step("scanners_photo"; {scanner: $id, format: "png"}; "scan as png")]} | row)]}' "$TMP/scanners.json"
+}
+provide_printers_page() {   # provide_printers_page NAME -> one printer's page: test page, print (on or off), its preferences, its jobs, remove; false for no such printer
     printer_status > "$TMP/printers.json" 2>/dev/null || return 1
     jq -e --arg n "$1" 'any(.queues[]?; .name == $n)' "$TMP/printers.json" >/dev/null || return 1
     printer_py options "$1" > "$TMP/printers.options" 2>/dev/null || echo '{"settings": []}' > "$TMP/printers.options"
@@ -103,10 +111,8 @@ provide_printers_page() {   # provide_printers_page NAME -> one printer's page: 
         def scrub: '"$SCRUB_JQ"';
         .default as $d | (.queues | map(select(.name == $n))[0]) as $q | ("printers:" + $n + ":") as $id
         | {title: ($q | called | scrub), state: ($q | said($d) | scrub),
-           rows: ([(if $n == $d then {id: ($id + "default"), text: ("default printer" | tr), columns: ["this one" | tr], muted: true}
-                    else {id: ($id + "default"), text: ("use as default" | tr), tool: tool("printers_default"; {name: $n})} end | row),
-                   ({id: ($id + "test"), text: ("print a test page" | tr), tool: tool("printers_test"; {name: $n})} | row),
-                   ({id: ($id + "enabled"), text: ("enabled" | tr), row_kind: "switch", switch: {on: $q.enabled, turn_on: tool("printers_resume"; {name: $n}), turn_off: tool("printers_pause"; {name: $n})}} | row)]
+           rows: ([({id: ($id + "test"), text: ("print a test page" | tr), tool: tool("printers_test"; {name: $n})} | row),
+                   ({id: ($id + "enabled"), text: ("print" | tr), row_kind: "switch", switch: {on: $q.enabled, turn_on: tool("printers_resume"; {name: $n}), turn_off: tool("printers_pause"; {name: $n})}} | row)]
                   + [$options[0].settings[]? | . as $s
                      | {id: ($id + "setting:" + .setting), text: .label, group: ("preferences" | tr)}
                        + (if (.values | length) > 1 and (.values | map(.sent) | index([$s.now])) != null
@@ -115,7 +121,7 @@ provide_printers_page() {   # provide_printers_page NAME -> one printer's page: 
                   + (jobrows([$q]) | map(.text |= scrub))
                   + [{id: ($id + "remove"), text: ("remove printer" | tr), tool: tool("printers_remove"; {name: $n})} | row])}' "$TMP/printers.json"
 }
-provide_printers_add() {   # -> add a printer: each printer found, add by address, look again
+provide_printers_add() {   # -> add a printer: each printer found, add by address, find printers
     _ppe=''; printer_found > "$TMP/printers.found" 2> "$TMP/printers.error" || { _ppe=$(scrub_text < "$TMP/printers.error"); echo '{"printers": []}' > "$TMP/printers.found"; }
     jq -c --slurpfile T "$(lang_json)" --arg error "$_ppe" "$PRINTERS_JQ"'
         def scrub: '"$SCRUB_JQ"';
@@ -126,10 +132,10 @@ provide_printers_add() {   # -> add a printer: each printer found, add by addres
            rows: ((if $error != "" then [{id: "printers:found:why", text: $error, muted: true} | row] else [] end)
                   + [$ps[] | {id: ("printers:found:" + .uri), text: (.name | scrub)}
                      + (if .added != "" then {columns: [(.added as $x | "added as %s" | trf($x)) | scrub], muted: true}
-                        else {columns: [kind | scrub], tool: tool("printers_add"; {address: .uri})} end) | row]
+                        else {columns: [kind | scrub], tool: tool("printers_add"; {address: .uri})} end) + {end: true} | row]   # its kind at the end of the row: a long name stays whole (group four)
                   + (if $error == "" and ($ps | length) == 0 then [{id: "printers:found:none", text: ("no printer found on the network or USB" | tr), muted: true} | row] else [] end)
                   + [({id: "printers:address", text: ("add by address" | tr), tool: {name: "printers_add", arguments: {}, ask: ["address"]}} | row),
-                     ({id: "printers:find", text: ("look for printers again" | tr), tool: tool("printers_find"; {})} | row)])}' "$TMP/printers.found"
+                     ({id: "printers:find", text: ("find printers" | tr), tool: tool("printers_find"; {})} | row)])}' "$TMP/printers.found"
 }
 printer_page() {   # printer_page NAME -> the printer's facts beside its row: model, state, supplies, where it is, jobs
     printer_status > "$TMP/printers.json" 2>/dev/null || return 1

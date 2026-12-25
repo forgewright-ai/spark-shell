@@ -68,6 +68,17 @@
   says not connected. Its actions are view and disconnect; view opens
   its page, with its address, its user, connect at login as a switch
   and forget.
+- Printing starts with default printer, a pick of the printers. A
+  printer's row says its state and opens its page: print a test page,
+  print as a switch (it was enabled), its preferences, its print jobs
+  and remove printer. Use as default leaves the page.
+- Add a printer puts each printer's kind at the end of its row, and
+  look for printers again is find printers.
+- Each scanner is one row that opens its page: scan a document or a
+  photo there. A document being scanned stands under its scanner: add
+  a page with its count, save the document, move to trash. Look for
+  scanners again is find scanners on the page; scan as PNG is scan as
+  png.
 
 ## v0.237
 

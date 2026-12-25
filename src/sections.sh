@@ -155,6 +155,12 @@ panel_rows_scanners() {   # each scanner's two scans, a document and a photo, th
 $(scanner_batch)
 EOF
             jq -r '.scanners[] | [.id, (.name | '"$SCRUB_JQ"')] | @tsv' "$TMP/scanners.json" | while IFS="$TAB" read -r _sid _sn; do
+                if [ "${PANEL_FACTS:-}" = 1 ]; then   # home's page (group four): a row a scanner, its page asks what to scan; a document being scanned under it
+                    printf -- '-\t%s\tshow\t||||scanner-%s\n' "$_sn" "$(printf '%s' "$_sid" | base64 | tr -d '\n=' | tr '+/' '-_')"
+                    [ "$_bs" = "$_sid" ] || continue
+                    printf -- '-\t%s\tpage %s\t|%s|\n-\t%s\tsave\n-\t%s\tdiscard\n' "$(tl 'add a page')" "$_sid" "$_bp" "$(tl 'save the document')" "$(tl 'move to trash')"
+                    continue
+                fi
                 printf -- '-\t%s\tdocument %s\n' "$(tl 'scan a document with %s' "$_sn")" "$_sid"
                 printf -- '-\t%s\tphoto %s\n' "$(tl 'scan a photo with %s' "$_sn")" "$_sid"
                 [ "$_bs" = "$_sid" ] || continue
@@ -164,7 +170,7 @@ EOF
             done
         fi
     else printf -- '-\t%s\tshow\n' "$(scrub_text < "$TMP/scanners.error")"; fi
-    printf -- '-\t%s\tfind\n' "$(tl 'look for scanners again')"
+    if [ "${PANEL_FACTS:-}" = 1 ]; then printf -- '-\t%s\tfind\n' "$(tl 'find scanners')"; else printf -- '-\t%s\tfind\n' "$(tl 'look for scanners again')"; fi
 }
 panel_rows_lan() {   # the first wired interface: its settings row, then the address, speed, gateway and name server
     [ "$OS" = Linux ] || { printf -- '-\t%s\tshow\t||||unsupported\n' "$(tl 'wired LAN unsupported on this system')"; return 0; }

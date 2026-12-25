@@ -433,16 +433,23 @@ class Provider(unittest.TestCase):
             main = p.rows("spark-shell://printers/rows")
             self.assertEqual(main["state"], "2 printers")
             desk = next(r for r in main["rows"] if r["id"] == "printers:printer:Desk")
-            self.assertEqual((desk["text"], desk["columns"], desk["sign"]), ("Front desk", ["default, out of paper, ink low"], "opens"))   # not ready while out of paper
-            self.assertEqual([m["said"] for m in desk["more"]], ["print a test page", "pause", "remove"])
+            # group four: the default printer a pick first; a printer's value its state alone, its row opens its page and nothing else
+            self.assertEqual((desk["text"], desk["columns"], desk["sign"], desk.get("more") or [], desk.get("page")), ("Front desk", ["out of paper, ink low"], "opens", [], None))   # not ready while out of paper
+            pick = main["rows"][0]
+            self.assertEqual((pick["id"], pick["text"], pick["step"]["kind"], pick["step"]["at"]), ("printers:default", "default printer", "pick", 0))
+            self.assertEqual([(v["shown"], v["tool"]) for v in pick["step"]["values"]],
+                             [("Front desk", {"name": "printers_default", "arguments": {"name": "Desk"}}), ("Office", {"name": "printers_default", "arguments": {"name": "Office"}})])
             office = next(r for r in main["rows"] if r["id"] == "printers:printer:Office")
-            self.assertEqual(office["text"], "Office")
-            self.assertEqual(office["more"][0], {"name": "printers_default", "arguments": {"name": "Office"}, "said": "use as default"})
-            self.assertEqual([r["text"] for r in main["rows"][2:]], ["add a printer", "cancel job 42 on Office"])
+            self.assertEqual((office["text"], office.get("more") or []), ("Office", []))
+            self.assertEqual([r["text"] for r in main["rows"][3:]], ["add a printer", "cancel job 42 on Office"])
             page = p.rows(desk["children"])
             self.assertEqual(page["title"], "Front desk")
-            self.assertEqual([r["text"] for r in page["rows"]], ["default printer", "print a test page", "enabled", "paper size", "paper type",
+            self.assertEqual([r["text"] for r in page["rows"]], ["print a test page", "print", "paper size", "paper type",
                                                                  "two-sided", "color", "quality", "remove printer"])
+            from mcp_client import walk_controls   # every control as home sets it: the default pick, then the page's print switch and picks
+            self.assertEqual(walk_controls(self, p, "printers", page=lambda: p.rows("spark-shell://printers/rows")["rows"]), ["printers:default"])
+            self.assertEqual(p.rows("spark-shell://printers/rows")["rows"][0]["step"]["at"], 1)
+            p.call("printers_default", name="Desk")
             sides = next(r for r in page["rows"] if r["text"] == "two-sided")["step"]
             self.assertEqual(sides["set"], {"name": "printers_option", "arguments": {"name": "Desk", "setting": "sides"}})
             got = p.call("printers_option", name="Desk", setting="sides", value="DuplexTumble")
@@ -473,6 +480,9 @@ class Provider(unittest.TestCase):
             self.ok(got)
             self.assertNotIn("Office", self.cups()["queues"])
             self.assertEqual(p.call("printers_find")["structuredContent"]["receipt"], "4 printers found")
+            walked = walk_controls(self, p, "printers", page=lambda: p.rows(desk["children"])["rows"])
+            self.assertEqual(walked[0], "printers:Desk:enabled")
+            self.assertEqual(len(walked), 6, walked)
         with Host(self, section="printers", authorized=False) as p:
             got = p.call("printers_add", address="other.local")
             self.assertTrue(got.get("isError") or "error" in got, got)

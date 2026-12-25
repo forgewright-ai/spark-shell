@@ -445,6 +445,9 @@ provide_resource_special() {   # provide_resource_special ID METHOD URI -- one s
             else rpc_error "$1" -32002 "$(tl "no network interface at that uri")"; fi ;;
         printers:resources/read:spark-shell://printers/rows/add)
             provide_printers_add > "$TMP/printers.page"; rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/printers.page")" ;;
+        scanners:resources/read:spark-shell://scanners/rows/scanner/?*)   # a scanner's page (group four)
+            if _sci=$(files_unb64 "${3#spark-shell://scanners/rows/scanner/}") && provide_scanner_page "$_sci" > "$TMP/scanners.page"; then rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/scanners.page")"
+            else rpc_error "$1" -32002 "no scanner at that uri"; fi ;;
         storage:resources/read:spark-shell://storage/rows/drive/?*)   # a network drive's page (group four)
             if _nda=$(files_unb64 "${3#spark-shell://storage/rows/drive/}") && provide_netdrive_page "$_nda" > "$TMP/storage.page"; then rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/storage.page")"
             else rpc_error "$1" -32002 "no network drive at that uri"; fi ;;
@@ -630,6 +633,10 @@ provide_call_listed() {   # provide_call_listed ID -- the rows the host has are 
         cat "$TMP/rows.last" > "$TMP/rows.json"
         [ "$sec" != bar ] || provide_rows bar pad >> "$TMP/rows.json"   # the minimized windows' page counts too
         [ "$PROVIDE_PAGE:$_name" != system:about_site ] || provide_system_page details >> "$TMP/rows.json"   # about's page: its project row
+        case $PROVIDE_PAGE:$_name in printers:printers_test|printers:printers_pause|printers:printers_resume|printers:printers_remove)   # a printer's page
+            printer_status 2>/dev/null | jq -r '.queues[]?.name' 2>/dev/null | while IFS= read -r _pqn; do provide_printers_page "$_pqn"; done >> "$TMP/rows.json" ;; esac
+        case $PROVIDE_PAGE:$_name in scanners:scanners_document|scanners:scanners_photo)   # a scanner's page
+            scanner_status 2>/dev/null | jq -r '.scanners[]?.id' 2>/dev/null | while IFS= read -r _sci; do provide_scanner_page "$_sci"; done >> "$TMP/rows.json" ;; esac
         case $PROVIDE_PAGE:$_name in storage:storage_login|storage:storage_forget) netdrive_rows | cut -d "$US" -f1 | while IFS= read -r _nda; do provide_netdrive_page "$_nda"; done >> "$TMP/rows.json" ;; esac   # a network drive's page
         if [ "$sec" = theme ]; then   # the wallpaper rows count too
             [ -s "$TMP/wall.last" ] || provide_wall_rows > "$TMP/wall.last"
