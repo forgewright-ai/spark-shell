@@ -86,7 +86,7 @@ with tempfile.TemporaryDirectory(prefix='spark-shell-audio-native-') as temp:
         packets = [{'jsonrpc':'2.0','id':0,'method':'initialize','params':{'protocolVersion':'2025-06-18','capabilities':{},'clientInfo':{'name':'native-proof','version':'0'}}},
                    {'jsonrpc':'2.0','method':'notifications/initialized'},
                    {'jsonrpc':'2.0','id':1,'method':'tools/call','params':{'name':name,'arguments':arguments}}]
-        proc = subprocess.run([program,'provide','out'], env=env, input=''.join(json.dumps(x)+'\n' for x in packets), text=True, capture_output=True, timeout=30)
+        proc = subprocess.run([program,'provide','output'], env=env, input=''.join(json.dumps(x)+'\n' for x in packets), text=True, capture_output=True, timeout=30)
         assert proc.returncode == 0, proc.stderr
         return next(json.loads(line)['result'] for line in proc.stdout.splitlines() if json.loads(line).get('id') == 1)
     try:
@@ -110,15 +110,15 @@ with tempfile.TemporaryDirectory(prefix='spark-shell-audio-native-') as temp:
             time.sleep(.1)
             before=run('wpctl','get-volume','@DEFAULT_AUDIO_SINK@').strip()
         assert before.startswith('Volume:'), 'the private default sink did not become readable'
-        run(program,'panel','out','level','45')
+        run(program,'panel','output','volume','45')
         assert '0.45' in run('wpctl','get-volume','@DEFAULT_AUDIO_SINK@')
-        result=call('out_level',{'level':30})
+        result=call('output_volume',{'level':30})
         assert not result['isError'], result
         undo=result['structuredContent']['undo']
         result=call(undo['name'],undo['arguments'])
         assert not result['isError'],result
         assert '0.45' in run('wpctl','get-volume','@DEFAULT_AUDIO_SINK@')
-        changed=call('out_level',{'level':30})
+        changed=call('output_volume',{'level':30})
         undo=changed['structuredContent']['undo']
         run('wpctl','set-volume','@DEFAULT_AUDIO_SINK@','55%')
         refused=call(undo['name'],undo['arguments'])
@@ -134,9 +134,9 @@ with tempfile.TemporaryDirectory(prefix='spark-shell-audio-native-') as temp:
             restored=run('wpctl','get-volume','@DEFAULT_AUDIO_SINK@')
             assert '0.55' in restored and '[MUTED]' not in restored, restored
         # the page's steps, as the volume keys take them
-        page=run(program,'panel','out')
-        assert 'out        louder\tout adjust 5' in page and 'out        quieter\tout adjust -5' in page, page
-        assert run(program,'panel','out','adjust','5').strip()=='out at 60%'
+        page=run(program,'panel','output')
+        assert 'output     louder\toutput adjust 5' in page and 'output     quieter\toutput adjust -5' in page, page
+        assert run(program,'panel','output','adjust','5').strip()=='output volume 60%'
         # a level another mixer set above 100: a step up keeps it, a step down lowers it
         run('wpctl','set-volume','@DEFAULT_AUDIO_SINK@','1.2')
         run(program,'bar','volume','up')
@@ -146,10 +146,10 @@ with tempfile.TemporaryDirectory(prefix='spark-shell-audio-native-') as temp:
         # a second output: picked from the list by the row's own tool, and taken back by its receipt
         run('pw-cli','create-node','adapter','{ factory.name=support.null-audio-sink node.name=arc-phones node.description="Arc Phones" media.class=Audio/Sink object.linger=true audio.position=[ FL FR ] }')
         end=time.monotonic()+10
-        while 'Arc Phones' not in run(program,'panel','out') and time.monotonic()<end:
+        while 'Arc Phones' not in run(program,'panel','output') and time.monotonic()<end:
             time.sleep(.1)
-        row=next(line for line in run(program,'panel','out').splitlines() if line.startswith('○') and 'Arc Phones' in line)
-        picked=call('out_use',{'name':row.split('\tout use ')[1]})
+        row=next(line for line in run(program,'panel','output').splitlines() if line.startswith('○') and 'Arc Phones' in line)
+        picked=call('output_use',{'name':row.split('\toutput use ')[1]})
         assert not picked['isError'], picked
         assert '* ' in next(line for line in run('wpctl','status').splitlines() if 'Arc Phones' in line), run('wpctl','status')
         back=call(picked['structuredContent']['undo']['name'],picked['structuredContent']['undo']['arguments'])
@@ -158,26 +158,26 @@ with tempfile.TemporaryDirectory(prefix='spark-shell-audio-native-') as temp:
         # what records: a stream on the mic shows on its page while it runs
         run('pw-cli','create-node','adapter','{ factory.name=support.null-audio-sink node.name=arc-mic node.description="Arc Mic" media.class=Audio/Source/Virtual object.linger=true audio.position=[ FL FR ] }')
         end=time.monotonic()+10
-        while 'Arc Mic' not in run(program,'panel','mic') and time.monotonic()<end:
+        while 'Arc Mic' not in run(program,'panel','microphone') and time.monotonic()<end:
             time.sleep(.1)
         recorder=start(['pw-record','--target','arc-mic','/dev/null'])
         end=time.monotonic()+10
-        while 'recording' not in run(program,'panel','mic') and time.monotonic()<end:
+        while 'recording' not in run(program,'panel','microphone') and time.monotonic()<end:
             time.sleep(.1)
-        assert 'recording' in run(program,'panel','mic'), run(program,'panel','mic')
+        assert 'recording' in run(program,'panel','microphone'), run(program,'panel','microphone')
         recorder.terminate(); recorder.wait(timeout=5)
         # unplugged: the default goes to what is left, and with nothing left, Dummy Output is no device to pick
         ids={o['info']['props'].get('node.name'):o['id'] for o in json.loads(run('pw-dump')) if o.get('type')=='PipeWire:Interface:Node'}
         run('pw-cli','destroy',str(ids['arc-fixture']))
         end=time.monotonic()+10
-        while 'Arc Fixture' in run(program,'panel','out') and time.monotonic()<end:
+        while 'Arc Fixture' in run(program,'panel','output') and time.monotonic()<end:
             time.sleep(.1)
-        assert run(program,'panel','out').splitlines()[0].startswith('out        Arc Phones'), run(program,'panel','out')
+        assert run(program,'panel','output').splitlines()[0].startswith('output     Arc Phones'), run(program,'panel','output')
         run('pw-cli','destroy',str(ids['arc-phones']))
         end=time.monotonic()+10
-        while 'Arc Phones' in run(program,'panel','out') and time.monotonic()<end:
+        while 'Arc Phones' in run(program,'panel','output') and time.monotonic()<end:
             time.sleep(.1)
-        assert run(program,'panel','out').splitlines()==['out        nothing found','  out        no output found\tout show'], run(program,'panel','out')
+        assert run(program,'panel','output').splitlines()==['output     no device','  output     no output device\toutput show'], run(program,'panel','output')
         assert subprocess.run([program,'bar','volume','up'],env=env,capture_output=True,timeout=20).returncode!=0
         print(json.dumps({'private_runtime':True,'hardware_monitoring':False,'initial':before,'cli_level':45,'mcp_level':30,'verified_undo':45,'external_level_preserved':55,'page_steps':True,'above_100_kept':True,'output_picked_and_undone':True,'recording_seen':True,'unplug_and_dummy':True,'local_planner_execution_and_undo':bool(args.spark),'result':'passed'}))
     except BaseException:

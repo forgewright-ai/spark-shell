@@ -287,7 +287,7 @@ panel_act() {   # panel_act SECTION ACTION [ARG] -> one line; exit 1 when not do
             save|discard) scanner_run "$_a" ;;
             *) tl "scanners take document, page, save, discard, photo or find"; echo; return 1 ;;
             esac ;;
-        out|mic) panel_act_sound ;;
+        output|microphone) panel_act_sound ;;
         theme) [ "$MODE" != dry ] || { echo "theme: a step takes no --dry-run, so nothing was done"; return 1; }
             case $_a in preview|export|publish|install) panel_act_theme ;; *) theme_locked panel_act_theme ;; esac ;;   # an install fetches first, and takes the lock itself
         layout) panel_act_layout ;;
@@ -345,17 +345,18 @@ panel_act_wifi() {   # the wifi steps: setup, hidden, connect (a password asked 
         *) echo "$(tl '%s is not something wifi does' "$_a")"; return 1 ;;
     esac
 }
-panel_act_sound() {   # the out and mic steps: the device, the level, mute and unmute; the bar's next line says the change at once
+panel_act_sound() {   # the output and microphone steps: the device, the volume, mute and unmute; the bar's next line says the change at once
     case $_a in
         use) snd_use "$_p" "$_arg" ;;
-        level) snd_apply "$_p" "$_arg" ;;
+        volume) snd_apply "$_p" "$_arg" ;;
         restore) snd_apply "$_p" "restore:$_arg" ;;
         adjust) snd_adjust "$_p" "$_arg" ;;
         mute) snd_apply "$_p" muted ;;
         unmute) snd_apply "$_p" unmuted ;;
-        *) echo "$(tl '%s is not something %s does' "$_a" "$_p")"; return 1 ;;
+        *) if [ "$_p" = output ]; then echo "$(tl '%s is not an output command: use, volume, adjust, mute, unmute' "$_a")"; else echo "$(tl '%s is not a microphone command: use, volume, adjust, mute, unmute' "$_a")"; fi; return 1 ;;
     esac || return 1
-    bar_redraw   # as after the bar's own keys: without it the bar showed the level at its next line, up to 15 s later
+    bar_redraw
+   # as after the bar's own keys: without it the bar showed the level at its next line, up to 15 s later
 }
 panel_act_theme() {   # the theme steps: the text, the wallpaper, save, delete, back, a picture, words, the settings, else a palette's name
     case $_a in

@@ -23,12 +23,6 @@ ROW_SENTENCES='{
   "home:row:types": "the kinds of file that can go with a question.",
   "home:row:model": "spark answers questions here; off, home only finds.",
   "home:row:talk": "how you talk to spark: a click on the mic, or off.",
-  "out:switch:mute": "no sound from this output until it is on again.",
-  "out:adjust 5": "the sound a step louder.",
-  "out:adjust -5": "the sound a step quieter.",
-  "mic:switch:mute": "the microphone hears nothing until it is on again.",
-  "mic:adjust 5": "the microphone a step more sensitive.",
-  "mic:adjust -5": "the microphone a step less sensitive.",
   "bt:scan": "look for devices nearby that can be paired.",
   "keyboard:add": "another layout, to switch to while you type.",
   "keyboard:row:repeat-delay": "how long a key is held before it repeats.",
@@ -61,7 +55,6 @@ ROW_SENTENCE_STARTS='[
   ["bt:disconnect ", "disconnect this device. it stays paired."],
   ["bt:pair ", "pair this device, then it connects."],
   ["wifi:hidden", "join a network that hides its name. you type the name and the password."],
-  ["out:use ", "play the sound here."],
   ["language:use ", "home and the desktop in this language."]
 ]'
 # ROW_SAID: a jq definition, sentenced($t), that gives each row with no line of its own its sentence in the language

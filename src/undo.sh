@@ -31,11 +31,12 @@ panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORD
             input_spec "$_p" "$_a" || return 0
             eval "_old=\$$input_key"
             pair_row "$(printf '%s %s' "$_a" "$_old")" "$(printf '%s %s %s' "$_p" "$_a" "$_old")" ;;
-        out:mute|mic:mute|out:unmute|mic:unmute) SND=${SND:-$(snd_tool)}; if [ "$_p" = out ]; then _mu=$(snd_out | sed -n 3p); else _mu=$(snd_mic | sed -n 3p); fi
-            case $_a:$_mu in mute:0) pair_row "unmute" "$(tl '%s unmute' "$_p")" ;; unmute:1) pair_row "mute" "$(tl '%s mute' "$_p")" ;; esac ;;   # already as asked: no inverse, so the undo before it stays
-        out:level|mic:level|out:adjust|mic:adjust) if [ "$_p" = out ]; then _lv=$(snd_out | sed -n 2p); else _lv=$(snd_mic | sed -n 4p); fi
-            case $_lv in ''|-) ;; *) pair_row "$(printf 'level %s' "$_lv")" "$(tl '%s at %s%%' "$_p" "$_lv")" ;; esac ;;
-        out:use|mic:use) _cur=$(snd_devices "$_p" | awk -F '\t' '$2 == 1 && !d {print $1; d = 1}'); [ -z "$_cur" ] || pair_row "$(printf 'use %s' "$_cur")" "$(printf '%s %s' "$_p" "$_cur")" ;;   # the whole list read: no broken pipe
+        output:mute|microphone:mute|output:unmute|microphone:unmute) SND=${SND:-$(snd_tool)}; if [ "$_p" = output ]; then _mu=$(snd_out | sed -n 3p); else _mu=$(snd_mic | sed -n 3p); fi
+            case $_p:$_a:$_mu in output:mute:0) pair_row "unmute" "$(tl 'output unmuted')" ;; output:unmute:1) pair_row "mute" "$(tl 'output muted')" ;;
+                microphone:mute:0) pair_row "unmute" "$(tl 'microphone unmuted')" ;; microphone:unmute:1) pair_row "mute" "$(tl 'microphone muted')" ;; esac ;;   # already as asked: no inverse, so the undo before it stays
+        output:volume|microphone:volume|output:adjust|microphone:adjust) if [ "$_p" = output ]; then _lv=$(snd_out | sed -n 2p); else _lv=$(snd_mic | sed -n 4p); fi
+            case $_p:$_lv in *:|*:-) ;; output:*) pair_row "$(printf 'volume %s' "$_lv")" "$(tl 'output volume %d%%' "$_lv")" ;; *) pair_row "$(printf 'volume %s' "$_lv")" "$(tl 'microphone volume %d%%' "$_lv")" ;; esac ;;
+        output:use|microphone:use) _cur=$(snd_devices "$_p" | awk -F '\t' '$2 == 1 && !d {print $1; d = 1}'); [ -z "$_cur" ] || if [ "$_p" = output ]; then pair_row "$(printf 'use %s' "$_cur")" "$(tl 'output %s' "$_cur")"; else pair_row "$(printf 'use %s' "$_cur")" "$(tl 'microphone %s' "$_cur")"; fi ;;   # the whole list read: no broken pipe
         theme:text|theme:font) case $_arg in bigger) pair_row "text smaller" "$(tl 'text smaller')" ;; smaller) pair_row "text bigger" "$(tl 'text bigger')" ;; *) pair_row "$(printf 'text %s' "$(look_font_size)")" "$(tl 'text %s' "$(look_font_size)")" ;; esac ;;
         theme:alpha|theme:transparency|theme:see-through) pair_row "$(printf 'alpha %s' "$ALPHA")" "$(tl 'transparency %s%%' "$(transparency_of "$ALPHA")")" ;;
         theme:animation) pair_row "$(printf 'animation %s' "$(anim_now)")" "$(tl 'animation %s' "$(anim_now)")" ;;
@@ -379,7 +380,7 @@ look_font_size() { case $FONT in *size=[0-9]*) _lfs=${FONT##*size=}; printf '%s'
 # --- the gate
 panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0), or why not (exit 1)
     [ "$1:$2" != theme:see-through ] || set -- theme transparency "${3:-}"   # synonym
-    case $1:$2 in out:use|mic:use) SND=${SND:-$(snd_tool)}; if [ "$SND" = alsa ] && _tf=$(al_theirs); then echo "$(tl '%s: spark-shell leaves it to that file' "$(al_theirs_said "$_tf")")"; return 1; fi ;; esac   # your own ALSA file picks the device
+    case $1:$2 in output:use|microphone:use) SND=${SND:-$(snd_tool)}; if [ "$SND" = alsa ] && _tf=$(al_theirs); then echo "$(tl '%s: spark-shell leaves it to that file' "$(al_theirs_said "$_tf")")"; return 1; fi ;; esac   # your own ALSA file picks the device
     if ! panel_section_ok "$1" || [ "$1" = glance ] || [ "$1" = chat ]; then if [ -n "$1" ]; then echo "$(tl 'no %s here' "$1")"; else echo "$(tl 'a step with no section')"; fi; return 1; fi
     case $1:$2 in
         display:scale|display:mode|display:position|display:place|display:transform|display:screen-on|display:screen-off|display:main|display:vrr|display:hdr|display:mirror)
@@ -391,7 +392,7 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
             touch_devices | cut -f1 | grep -qxF -- "$_tcd" || { echo "$(tl 'no touchscreen or pen has the id %s' "$_tcd")"; return 1; }   # its exact id: a name is the device's own words
             [ "$_tcs" = auto ] || { screen_port_ok "$_tcs" && screen_is_port "$_tcs"; } || { echo "$(tl 'no connected screen on port %s' "$_tcs")"; return 1; }
             printf '%s\n' "$3"; return 0 ;;
-        out:restore|mic:restore|display:restore)
+        output:restore|microphone:restore|display:restore)
             case ${3:-} in ''|*[!0-9a-f]*) echo "$(tl 'choose an operation receipt')"; return 1 ;; esac
             [ "${#3}" = 64 ] || { echo "$(tl 'choose an operation receipt')"; return 1; }
             echo "$3"; return 0 ;;
@@ -463,9 +464,9 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         layout:restore) _n=$(layout_name_of "${3:-}"); [ -n "$_n" ] && { echo "$_n"; return 0; }; echo "$(tl 'layout: restore takes the name')"; return 1 ;;
         window:end|window:force) _n=$(win_named "${3:-}") || { echo "$(tl 'that window is no longer open')"; return 1; }; win_end_gate "$2" "$_n"; return ;;
         window:close|window:focus|apps:close|apps:focus) if _n=$(win_named "${3:-}"); then echo "$_n"; return 0; fi; echo "$(tl 'window: no unique window named %s is open; select it in Workspace' "${3:-?}")"; return 1 ;;
-        out:level|mic:level) case $3 in [0-9]|[1-9][0-9]|100) snd_settable "$1" || return 1; echo "$3"; return 0 ;; *) echo "$(tl '%s: level takes 0 to 100' "$1")"; return 1 ;; esac ;;
-        out:adjust|mic:adjust) case $3 in [0-9]|[1-9][0-9]|100|-[0-9]|-[1-9][0-9]|-100) snd_settable "$1" || return 1; echo "$3"; return 0 ;; *) echo "$(tl '%s: adjust takes a whole number of percentage points, -100 to 100' "$1")"; return 1 ;; esac ;;
-        out:mute|out:unmute|mic:mute|mic:unmute) snd_settable "$1" || return 1; echo ''; return 0 ;;   # the step sets, never toggles: mute when muted is a receipt
+        output:volume|microphone:volume) case $3 in [0-9]|[1-9][0-9]|100) snd_settable "$1" || return 1; echo "$3"; return 0 ;; *) echo "$(tl '%s: level takes 0 to 100' "$1")"; return 1 ;; esac ;;
+        output:adjust|microphone:adjust) case $3 in [0-9]|[1-9][0-9]|100|-[0-9]|-[1-9][0-9]|-100) snd_settable "$1" || return 1; echo "$3"; return 0 ;; *) echo "$(tl '%s: adjust takes a whole number of percentage points, -100 to 100' "$1")"; return 1 ;; esac ;;
+        output:mute|output:unmute|microphone:mute|microphone:unmute) snd_settable "$1" || return 1; echo ''; return 0 ;;   # the step sets, never toggles: mute when muted is a receipt
         theme:picture) _lpy=$(look_picks "${3:-}") || { echo "theme: $_lpy"; return 1; }; look_picks "${3:-}"   # the picture's path, then the picks the words asked for
             _pp=$(wall_picture_ok "$_lpr") || { echo "$_pp"; return 1; }
             echo "$_pp${_lp_face:+ face=$_lp_face}${_lp_family:+ family=$_lp_family}${_lp_animation:+ animation=$_lp_animation}"; return 0 ;;
@@ -496,9 +497,9 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         layout:rename) _ro=${3%% *}; layout_kept_file "$_ro" >/dev/null && { echo "$3"; return 0; }; echo "$(tl 'layout: no saved or recent layout named %s' "${_ro:-?}")"; return 1 ;;
         layout:back) [ -s "$(kept_hist layout)" ] && { echo ''; return 0; }; echo "$(tl 'layout: no layout before this one')"; return 1 ;;
         theme:alpha) case $3 in 1|1.0|0|0.[0-9]|0.[0-9][0-9]) echo "$3"; return 0 ;; *) echo "$(tl 'theme: alpha takes 0 to 1')"; return 1 ;; esac ;;
-        out:use|mic:use)
+        output:use|microphone:use)
             _choice=$(snd_choice "$1" "${3:-}") && { printf '%s' "$_choice" | jq -r .ref; return 0; }
-            echo "$(tl '%s: select one unique audio device from the list' "$1")"; return 1 ;;
+            if [ "$1" = output ]; then echo "$(tl 'no single output device named %s -- select it in the list' "${3:-}")"; else echo "$(tl 'no single microphone named %s -- select it in the list' "${3:-}")"; fi; return 1 ;;
         notes:new) echo ''; return 0 ;;
         notes:open|notes:append) notes_note "${3:-}" >/dev/null && { printf '%s\n' "$3"; return 0; }; echo "notes: $(tl 'no note is called %s in ~/notes' "${3:-?}")"; return 1 ;;
         reminders:done|reminders:snooze|reminders:delete) _n=$(rem_find "${3:-}" | cut -f2); [ -n "$_n" ] && { echo "$_n"; return 0; }; echo "$(tl 'reminders: no unique reminder named %s; select it in Calendar' "${3:-?}")"; return 1 ;;

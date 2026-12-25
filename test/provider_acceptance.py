@@ -1786,78 +1786,78 @@ elif a[0]=='get-volume': print('Volume: 0.70')
 else: sys.exit(1)
 """)
         program.chmod(0o700)
-        result = self.provider("out", call(1, "out_use", name="USB Headset"))
+        result = self.provider("output", call(1, "output_use", name="USB Headset"))
         self.assertTrue(result[1].get("error") or result[1]["result"]["isError"])
         self.assertEqual(json.loads(state.read_text())["default"], "10")
-        changed = self.provider("out", call(1, "out_use", name="id:11"))[1]["result"]
+        changed = self.provider("output", call(1, "output_use", name="id:11"))[1]["result"]
         self.assertFalse(changed.get("isError"), changed)
         self.assertEqual(json.loads(state.read_text())["default"], "11")
         undo = changed["structuredContent"]["undo"]
-        restored = self.provider("out", call(1, undo["name"], **undo["arguments"]))[1]["result"]
+        restored = self.provider("output", call(1, undo["name"], **undo["arguments"]))[1]["result"]
         self.assertFalse(restored.get("isError"), restored)
         self.assertEqual(json.loads(state.read_text())["default"], "10")
         state.write_text(json.dumps({"default":"12"}))
-        refused = self.provider("out", call(1, undo["name"], **undo["arguments"]))[1]["result"]
+        refused = self.provider("output", call(1, undo["name"], **undo["arguments"]))[1]["result"]
         self.assertTrue(refused["isError"])
         self.assertEqual(json.loads(state.read_text())["default"], "12")
         state.write_text(json.dumps({"default":"10", "noop":True}))
-        result = self.provider("out", call(1, "out_use", name="id:11"))[1]["result"]
+        result = self.provider("output", call(1, "output_use", name="id:11"))[1]["result"]
         self.assertTrue(result["isError"])
 
     def test_sound_reports_native_state_and_backend_failure(self):
         state = self.sound_fixture()
-        result = self.provider("out", call(1, "out_level", level=30), call(2, "out_mute"))
+        result = self.provider("output", call(1, "output_volume", volume=30), call(2, "output_mute"))
         first, second = [result[n]["result"]["structuredContent"] for n in (1, 2)]
         self.assertEqual(first["effect"]["level"], 30)
-        self.assertEqual(first["undo"]["name"], "out_restore")
+        self.assertEqual(first["undo"]["name"], "output_restore")
         self.assertTrue(second["effect"]["muted"])
         state.write_text(json.dumps({"level":30, "muted":True, "fail":True}))
-        result = self.provider("out", call(1, "out_level", level=50))
+        result = self.provider("output", call(1, "output_volume", volume=50))
         self.assertTrue(result[1]["result"]["isError"])
         self.assertEqual(json.loads(state.read_text())["level"], 30)
         state.write_text(json.dumps({"level":30, "muted":False, "noop":True}))
-        result = self.provider("out", call(1, "out_level", level=50))
+        result = self.provider("output", call(1, "output_volume", volume=50))
         self.assertTrue(result[1]["result"]["isError"])
         self.assertIn("at 30%", result[1]["result"]["content"][0]["text"])
         self.assertEqual(json.loads(state.read_text())["level"], 30)
         state.write_text(json.dumps({"level":30, "muted":False, "round":1}))
-        result = self.provider("out", call(1, "out_level", level=50))
+        result = self.provider("output", call(1, "output_volume", volume=50))
         self.assertEqual(result[1]["result"]["structuredContent"]["effect"]["level"], 49)
         self.assertIn("49%", result[1]["result"]["structuredContent"]["receipt"])
 
     def test_sound_relative_change_uses_native_level_and_exact_undo(self):
         state = self.sound_fixture()
-        tools = self.provider("out", rpc(1, "tools/list"))[1]["result"]["tools"]
-        relative = next(t for t in tools if t["name"] == "out_adjust")
+        tools = self.provider("output", rpc(1, "tools/list"))[1]["result"]["tools"]
+        relative = next(t for t in tools if t["name"] == "output_adjust")
         self.assertEqual(relative["inputSchema"]["properties"]["delta"], {"type":"integer", "minimum":-100, "maximum":100})
         self.assertFalse(relative["annotations"]["idempotentHint"])
-        result = self.provider("out", call(1, "out_adjust", delta=-20))
+        result = self.provider("output", call(1, "output_adjust", delta=-20))
         content = result[1]["result"]["structuredContent"]
         self.assertEqual(content["effect"]["level"], 50)
         self.assertEqual(json.loads(state.read_text())["level"], 50)
-        self.assertEqual(content["undo"]["name"], "out_restore")
+        self.assertEqual(content["undo"]["name"], "output_restore")
         undo = content["undo"]
-        self.provider("out", call(1, undo["name"], **undo["arguments"]))
+        self.provider("output", call(1, undo["name"], **undo["arguments"]))
         self.assertEqual(json.loads(state.read_text())["level"], 70)
         # Another client changed the volume; the next change reads it afresh.
         state.write_text(json.dumps({"level":35, "muted":False}))
-        result = self.provider("out", call(1, "out_adjust", delta=10))
+        result = self.provider("output", call(1, "output_adjust", delta=10))
         self.assertEqual(result[1]["result"]["structuredContent"]["effect"]["level"], 45)
-        result = self.provider("mic", call(1, "mic_adjust", delta=-20))
+        result = self.provider("microphone", call(1, "microphone_adjust", delta=-20))
         self.assertEqual(result[1]["result"]["structuredContent"]["effect"]["level"], 25)
         self.assertEqual(json.loads(state.read_text())["lastTarget"], "20")
         for invalid in (101, -101, 1.5, "-20"):
-            result = self.provider("out", call(1, "out_adjust", delta=invalid))
+            result = self.provider("output", call(1, "output_adjust", delta=invalid))
             self.assertEqual(result[1]["error"]["code"], -32602)
         self.assertEqual(json.loads(state.read_text())["level"], 25)
-        result = self.provider("out", call(1, "out_adjust", delta=-100), call(2, "out_adjust", delta=100))
+        result = self.provider("output", call(1, "output_adjust", delta=-100), call(2, "output_adjust", delta=100))
         self.assertEqual([result[n]["result"]["structuredContent"]["effect"]["level"] for n in (1, 2)], [0, 100])
         state.write_text(json.dumps({"level":70, "muted":False, "noop":True}))
-        result = self.provider("out", call(1, "out_adjust", delta=-20))
+        result = self.provider("output", call(1, "output_adjust", delta=-20))
         self.assertTrue(result[1]["result"]["isError"])
         self.assertEqual(json.loads(state.read_text())["level"], 70)
         state.write_text(json.dumps({"level":70, "muted":False}))
-        cli = subprocess.run(["sh", str(PROGRAM), "panel", "out", "adjust", "-20"], env=self.env,
+        cli = subprocess.run(["sh", str(PROGRAM), "panel", "output", "adjust", "-20"], env=self.env,
                              text=True, capture_output=True, timeout=15)
         self.assertEqual((cli.returncode, cli.stdout.strip()), (0, "out at 50%"))
         cli = subprocess.run(["sh", str(PROGRAM), "panel", "undo", "all"], env=self.env,
@@ -2089,9 +2089,9 @@ scrub_text() { cat; }
 cut_chars() { cut -c "1-$1"; }
 panel_facts() { echo 'synthetic desktop'; }
 action_tool() { return 1; }
-want_tools() { printf '%s\n' '{"tools":[{"name":"mic_mute"},{"name":"out_level","inputSchema":{"properties":{"entry":{"type":"string","format":"password"},"alternative":{"type":"string","anyOf":[{"type":"string","format":"password"}]}}}},{"name":"out_use"},{"name":"mic_use"},{"name":"apps_open"},{"name":"window_focus"}]}'; }
+want_tools() { printf '%s\n' '{"tools":[{"name":"microphone_mute"},{"name":"output_volume","inputSchema":{"properties":{"entry":{"type":"string","format":"password"},"alternative":{"type":"string","anyOf":[{"type":"string","format":"password"}]}}}},{"name":"output_use"},{"name":"microphone_use"},{"name":"apps_open"},{"name":"window_focus"}]}'; }
 tool_args_bad() { :; }
-want_name_rows() { printf 'out_use\tUSB Headset A\nout_use\tUSB Headset B\nmic_use\tUSB Mic A\nmic_use\tUSB Mic B\napps_open\tEditor A\napps_open\tEditor B\nwindow_focus\t101\tEditor\nwindow_focus\t202\tEditor\n'; }
+want_name_rows() { printf 'output_use\tUSB Headset A\nout_use\tUSB Headset B\nmic_use\tUSB Mic A\nmic_use\tUSB Mic B\napps_open\tEditor A\napps_open\tEditor B\nwindow_focus\t101\tEditor\nwindow_focus\t202\tEditor\n'; }
 spark_bin() { echo "$HOME/model"; }
 accounts_ai() { echo act; }
 want_names_app() { echo 'Editor A'; }
@@ -2102,10 +2102,10 @@ SND=fixture
 tool_spec() {
     _te=''; _tp=''
     case $1 in
-        mic_mute) _ts=mic; _ta=mute ;;
-        out_level) _ts=out; _ta=level; _tp=level ;;
-        out_use) _ts=out; _ta=use; _tp=name ;;
-        mic_use) _ts=mic; _ta=use; _tp=name ;;
+        microphone_mute) _ts=mic; _ta=mute ;;
+        output_volume) _ts=out; _ta=level; _tp=level ;;
+        output_use) _ts=out; _ta=use; _tp=name ;;
+        microphone_use) _ts=mic; _ta=use; _tp=name ;;
         apps_open) _ts=apps; _ta=open; _tp=name ;;
         window_focus) _ts=window; _ta=focus; _tp=name ;;
         *) return 1 ;;
@@ -2135,8 +2135,8 @@ cat "$TMP/plan"
         for field in ('password', 'passphrase', 'psk', 'token', 'secret', 'pin', 'code', 'entry', 'alternative'):
             with self.subTest(field=field):
                 reply = dict(answer='synthetic-sensitive-value', refused=['synthetic-sensitive-value'], steps=[
-                    dict(name='mic_mute', arguments={}),
-                    dict(name='out_level', arguments={'level': 20, field: 'synthetic-sensitive-value'},
+                    dict(name='microphone_mute', arguments={}),
+                    dict(name='output_volume', arguments={'level': 20, field: 'synthetic-sensitive-value'},
                          line='synthetic-sensitive-value')])
                 plan = self.plan(reply)
                 self.assertEqual([row[0] for row in plan], ['no'])
@@ -2147,7 +2147,7 @@ cat "$TMP/plan"
         for value in ({'password': 'synthetic-sensitive-value'}, [{'entry': {'token': 'synthetic-sensitive-value'}}],
                       '{"password":"synthetic-sensitive-value"}'):
             reply = dict(refused=['synthetic-sensitive-value'], steps=[
-                dict(name='out_level', arguments={'level': 20, 'options': value})])
+                dict(name='output_volume', arguments={'level': 20, 'options': value})])
             plan = self.plan(reply)
             self.assertIn('secure input', str(plan))
             self.assertNotIn('synthetic-sensitive-value', str(plan))
@@ -2182,14 +2182,14 @@ want_names
             result = subprocess.run(["sh", "-c", script, "target-facts", str(REPO), directory],
                                     capture_output=True, text=True, timeout=10)
             self.assertEqual(result.returncode, 0, result.stderr)
-            for row in ("out_use\tid:10\tUSB Headset A", "out_use\tid:11\tUSB Headset B", "mic_use\tid:20\tDesk Mic A", "mic_use\tid:21\tDesk Mic B",
+            for row in ("output_use\tid:10\tUSB Headset A", "output_use\tid:11\tUSB Headset B", "microphone_use\tid:20\tDesk Mic A", "microphone_use\tid:21\tDesk Mic B",
                         "window_focus\t101\tEditor One", "window_move\t101\tEditor One", "window_place\t101\tEditor One",
                         "window_close\t101\tEditor One", "apps_open\tEditor App"):
                 self.assertIn(row, result.stdout)
             self.assertIn("window_focus: Editor One / Project Notes (name: 101)", result.stdout)
 
     def test_a_refused_part_leaves_no_terminal_action(self):
-        reply = {"answer": "", "steps": [{"name": "mic_mute", "arguments": {}}],
+        reply = {"answer": "", "steps": [{"name": "microphone_mute", "arguments": {}}],
                  "refused": ["volume change unavailable"]}
         rows = self.plan(reply)
         self.assertFalse(any(row[0] == "step" for row in rows), rows)
@@ -2297,8 +2297,8 @@ want_context "$3"
                     self.assertNotIn("wifi-ap:", context, "no incomplete native identifier")
 
     def test_an_unresolved_target_keeps_the_whole_terminal_plan(self):
-        reply = {"answer": "", "steps": [{"name": "mic_mute", "arguments": {}},
-                 {"name": "out_use", "arguments": {"name": "USB Headset"}}], "refused": []}
+        reply = {"answer": "", "steps": [{"name": "microphone_mute", "arguments": {}},
+                 {"name": "output_use", "arguments": {"name": "USB Headset"}}], "refused": []}
         rows = self.plan(reply)
         self.assertFalse(any(row[0] == "step" for row in rows), rows)
         self.assertTrue(any("which output" in str(row) and "USB Headset A" in str(row)
@@ -2306,12 +2306,12 @@ want_context "$3"
 
     def test_a_valid_model_name_does_not_settle_an_ambiguous_request(self):
         for tool, name, words, explicit, noun in (
-                ("out_use", "USB Headset A", "switch to the USB headset", "use USB Headset A", "output"),
-                ("mic_use", "USB Mic A", "use the USB mic", "use USB Mic A", "microphone"),
+                ("output_use", "USB Headset A", "switch to the USB headset", "use USB Headset A", "output"),
+                ("microphone_use", "USB Mic A", "use the USB mic", "use USB Mic A", "microphone"),
                 ("apps_open", "Editor A", "open Editor", "open Editor A", "app"),
                 ("window_focus", "101", "focus Editor", "focus 101", "window")):
             with self.subTest(tool=tool):
-                reply = {"answer":"", "steps":[{"name":"mic_mute", "arguments":{}},
+                reply = {"answer":"", "steps":[{"name":"microphone_mute", "arguments":{}},
                          {"name":tool, "arguments":{"name":name}}], "refused":[]}
                 rows = self.plan(reply, words="mute the microphone and " + words)
                 self.assertFalse(any(row[0] == "step" for row in rows), rows)
@@ -2320,17 +2320,17 @@ want_context "$3"
                 self.assertEqual(sum(row[0] == "step" for row in rows), 2, rows)
 
     def test_every_target_domain_offers_current_choices(self):
-        for tool, name, noun, choices in (("mic_use", "USB Mic", "microphone", ("USB Mic A", "USB Mic B")),
+        for tool, name, noun, choices in (("microphone_use", "USB Mic", "microphone", ("USB Mic A", "USB Mic B")),
                                           ("apps_open", "Editor", "app", ("Editor A", "Editor B")),
                                           ("window_focus", "Editor", "window", ("Editor (101)", "Editor (202)"))):
             with self.subTest(tool=tool):
-                rows = self.plan({"answer":"", "steps":[{"name":"mic_mute", "arguments":{}},
+                rows = self.plan({"answer":"", "steps":[{"name":"microphone_mute", "arguments":{}},
                                   {"name":tool, "arguments":{"name":name}}], "refused":[]})
                 self.assertFalse(any(row[0] == "step" for row in rows), rows)
                 self.assertTrue(any("which " + noun in str(row) and all(c in str(row) for c in choices) for row in rows), rows)
 
     def test_known_target_keeps_the_real_failure_reason(self):
-        rows = self.plan({"answer":"", "steps":[{"name":"out_use", "arguments":{"name":"USB Headset A"}}], "refused":[]}, known_refused=True)
+        rows = self.plan({"answer":"", "steps":[{"name":"output_use", "arguments":{"name":"USB Headset A"}}], "refused":[]}, known_refused=True)
         self.assertTrue(any("owned by the sound configuration" in str(row) for row in rows), rows)
         self.assertNotIn("which", str(rows))
 
@@ -2339,12 +2339,12 @@ want_context "$3"
         self.assertEqual(rows, [["say", "which Editor?"]])
 
     def test_a_complete_terminal_plan_keeps_both_changes(self):
-        reply = {"answer": "", "steps": [{"name": "mic_mute", "arguments": {}},
-                 {"name": "out_level", "arguments": {"level": 20}}], "refused": []}
-        self.assertEqual([row[:3] for row in self.plan(reply)], [["step", "mic", "mute"], ["step", "out", "level"]])
+        reply = {"answer": "", "steps": [{"name": "microphone_mute", "arguments": {}},
+                 {"name": "output_volume", "arguments": {"level": 20}}], "refused": []}
+        self.assertEqual([row[:3] for row in self.plan(reply)], [["step", "microphone", "mute"], ["step", "output", "volume"]])
 
     def test_a_clarification_cannot_accompany_a_terminal_action(self):
-        reply = {"answer": "which output?", "steps": [{"name": "mic_mute", "arguments": {}}], "refused": []}
+        reply = {"answer": "which output?", "steps": [{"name": "microphone_mute", "arguments": {}}], "refused": []}
         self.assertFalse(any(row[0] == "step" for row in self.plan(reply)))
 
 
@@ -2668,7 +2668,7 @@ cmd_dialog "$2"
         valid = '@tool\t'+json.dumps({'name':'notes_append','arguments':{'name':'fixture.md','text':'Changed'}})+'\tundo\n'
         for invalid in ('system\tupdate\tforged\n',
                         '@tool\t'+json.dumps({'name':'system_update','arguments':{}})+'\tforged\n',
-                        '@tool\t'+json.dumps({'name':'out_level','arguments':{'level':'wrong'}})+'\tinvalid\n'):
+                        '@tool\t'+json.dumps({'name':'output_volume','arguments':{'level':'wrong'}})+'\tinvalid\n'):
             with self.subTest(entry=invalid):
                 journal.write_text(valid+invalid)
                 reply = self.provider('undo',call(1,'undo_all'))[1]['result']
@@ -2838,7 +2838,7 @@ al_write 1
         state = self.sound_fixture()
         state.write_text(json.dumps({"level":70,"muted":False,"fail":True}))
         result = self.want([{"name":"notes_append","arguments":{"name":path.name,"text":"first"}},
-                            {"name":"out_level","arguments":{"level":30}},
+                            {"name":"output_volume","arguments":{"level":30}},
                             {"name":"notes_append","arguments":{"name":path.name,"text":"last"}}])
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("partially completed: 1", result.stdout)
@@ -2852,13 +2852,13 @@ al_write 1
         code = code.replace(" if s.get('fail'): sys.exit(1)", " if s.get('hold'):\n  (p.parent/'worker.pid').write_text(str(os.getpid()))\n  time.sleep(30)\n if s.get('fail'): sys.exit(1)")
         fixture.write_text(code)
         state.write_text(json.dumps({"level":70,"muted":False,"hold":True}))
-        self.want([{"name":"out_level","arguments":{"level":30}}], json_only=True)
+        self.want([{"name":"output_volume","arguments":{"level":30}}], json_only=True)
         journal = self.home / "state/spark-shell/panel/undo"
         journal.parent.mkdir(parents=True, exist_ok=True)
         marker = self.home / "worker.pid"
         for argv in (["want","set output volume to 30 percent"], ["panel","undo","all"]):
             marker.unlink(missing_ok=True)
-            journal.write_text('@tool\t'+json.dumps({'name':'out_level','arguments':{'level':30}})+'\tundo\n')
+            journal.write_text('@tool\t'+json.dumps({'name':'output_volume','arguments':{'level':30}})+'\tundo\n')
             process = subprocess.Popen([str(PROGRAM),*argv], env=self.env,
                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
             try:
@@ -3304,31 +3304,31 @@ os.replace(sys.argv[4] + ".new", sys.argv[4])
 
     def test_sound_undo_preserves_a_later_level_and_independent_mute(self):
         state = self.sound_fixture()
-        changed = self.provider("out",call(1,"out_level",level=30))[1]["result"]["structuredContent"]
-        self.provider("out",call(1,"out_mute"))
-        undone = self.provider("out",call(1, changed["undo"]["name"], **changed["undo"]["arguments"]))[1]["result"]
+        changed = self.provider("output",call(1,"output_volume",volume=30))[1]["result"]["structuredContent"]
+        self.provider("output",call(1,"output_mute"))
+        undone = self.provider("output",call(1, changed["undo"]["name"], **changed["undo"]["arguments"]))[1]["result"]
         self.assertFalse(undone["isError"],undone)
         self.assertEqual((json.loads(state.read_text())["level"],json.loads(state.read_text())["muted"]),(70,True))
-        changed = self.provider("out",call(1,"out_level",level=30))[1]["result"]["structuredContent"]
+        changed = self.provider("output",call(1,"output_volume",volume=30))[1]["result"]["structuredContent"]
         before = dict(json.loads(state.read_text()),level=55)
         state.write_text(json.dumps(before))
-        refused = self.provider("out",call(1, changed["undo"]["name"], **changed["undo"]["arguments"]))[1]["result"]
+        refused = self.provider("output",call(1, changed["undo"]["name"], **changed["undo"]["arguments"]))[1]["result"]
         self.assertTrue(refused["isError"])
         self.assertEqual(json.loads(state.read_text()),before)
 
     def test_audio_identity_requires_the_serial_and_refuses_a_recycled_id(self):
         state = self.sound_fixture()
-        reply = self.provider("out", call(1, "out_level", level=30))[1]["result"]
+        reply = self.provider("output", call(1, "output_volume", volume=30))[1]["result"]
         undo = reply["structuredContent"]["undo"]
         current = json.loads(state.read_text())
         current["serial"] = "999"
         state.write_text(json.dumps(current))
-        result = self.provider("out", call(2, undo["name"], **undo["arguments"]))[2]["result"]
+        result = self.provider("output", call(2, undo["name"], **undo["arguments"]))[2]["result"]
         self.assertTrue(result["isError"])
         self.assertEqual(json.loads(state.read_text())["level"], 30)
         current["serial"] = ""
         state.write_text(json.dumps(current))
-        result = self.provider("out", call(3, "out_level", level=50))[3]["result"]
+        result = self.provider("output", call(3, "output_volume", volume=50))[3]["result"]
         self.assertTrue(result["isError"])
         self.assertEqual(json.loads(state.read_text())["level"], 30)
 
@@ -3339,7 +3339,7 @@ os.replace(sys.argv[4] + ".new", sys.argv[4])
         path = notes / "sample.md"
         path.write_text("# Original\n")
         with ThreadPoolExecutor(max_workers=2) as pool:
-            audio = list(pool.map(lambda _: self.provider("out", call(1, "out_adjust", delta=5)), range(2)))
+            audio = list(pool.map(lambda _: self.provider("output", call(1, "output_adjust", delta=5)), range(2)))
             texts = ["first  text\nwith a line", "second\ttext"]
             appended = list(pool.map(lambda text: self.provider("notes", call(1, "notes_append", name=path.name, text=text)), texts))
         for result in audio + appended:
@@ -3390,7 +3390,7 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
         notes.mkdir()
         path = notes / "sample.md"
         path.write_text("# Original\n")
-        result = self.want([{"name":"out_level","arguments":{"level":30}},
+        result = self.want([{"name":"output_volume","arguments":{"level":30}},
                             {"name":"notes_append","arguments":{"name":"sample.md","text":"must not run"}}])
         self.assertNotEqual(result.returncode,0,result.stdout)
         self.assertEqual(path.read_text(),"# Original\n")
@@ -3400,7 +3400,7 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
         packets = [rpc(1,"tools/list"), rpc(2,"initialize",protocolVersion="future-version",capabilities={},clientInfo={"name":"test","version":"0"}),
                    rpc(3,"tools/list"), {"jsonrpc":"2.0","method":"notifications/initialized"}, rpc(4,"tools/list")]
         wire = "x" * (1024 * 1024) + "\n" + "".join(json.dumps(p)+"\n" for p in packets)
-        result = subprocess.run([str(PROGRAM),"provide","out"],env=self.env,input=wire,text=True,capture_output=True,timeout=20)
+        result = subprocess.run([str(PROGRAM),"provide","output"],env=self.env,input=wire,text=True,capture_output=True,timeout=20)
         replies = {p.get("id"):p for p in map(json.loads,result.stdout.splitlines())}
         self.assertEqual(replies[None]["error"]["code"],-32600)
         self.assertIn("error",replies[1])
@@ -3731,7 +3731,7 @@ while IFS= read -r line; do provide_input_portable_line "$line"; done
                     wrapper.chmod(0o700)
                 else:
                     wrapper.unlink(missing_ok=True)
-                process = subprocess.Popen([str(PROGRAM),'provide','out'], env=dict(self.env,SPARK_SHELL_CALL_TIMEOUT='2' if probe else '10'),
+                process = subprocess.Popen([str(PROGRAM),'provide','output'], env=dict(self.env,SPARK_SHELL_CALL_TIMEOUT='2' if probe else '10'),
                     text=True,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
                 messages = queue.Queue()
                 reader = threading.Thread(target=lambda: [messages.put(json.loads(line)) for line in process.stdout], daemon=True)
@@ -3743,7 +3743,7 @@ while IFS= read -r line; do provide_input_portable_line "$line"; done
                     self.assertEqual(messages.get(timeout=10)['id'], 0)
                     state.write_text(json.dumps({'level':70,'muted':False,'probe':probe}))
                     send({'jsonrpc':'2.0','method':'notifications/initialized'})
-                    send(call(1,'out_level',level=30))
+                    send(call(1,'output_volume',volume=30))
                     until = time.monotonic()+5
                     while not marker.exists() and time.monotonic()<until:
                         time.sleep(.02)
@@ -3752,7 +3752,7 @@ while IFS= read -r line; do provide_input_portable_line "$line"; done
                         result = messages.get(timeout=5)
                         self.assertEqual(result['result']['structuredContent']['status'],'unconfirmed')
                     else:
-                        queued = rpc(2,'resources/read',uri='spark-shell://out/rows')
+                        queued = rpc(2,'resources/read',uri='spark-shell://output/rows')
                         queued['params']['_meta'] = {'padding':'x'*60000}
                         send(queued)
                         send({'jsonrpc':'2.0','method':'notifications/cancelled','params':{'requestId':1}})
@@ -3805,7 +3805,7 @@ printf '%s\\0' "$_field1" "$_field2" "$_field3" "$_field4" "$_field5"
                 # Cancellation is sent after the native worker starts. A short
                 # timeout must not win that separate test before cancel arrives.
                 env = dict(self.env, SPARK_SHELL_CALL_TIMEOUT="10" if cancel else "2")
-                process = subprocess.Popen([str(PROGRAM),"provide","out"],env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+                process = subprocess.Popen([str(PROGRAM),"provide","output"],env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
                 messages = queue.Queue()
                 def receive():
                     for line in process.stdout:
@@ -3820,7 +3820,7 @@ printf '%s\\0' "$_field1" "$_field2" "$_field3" "$_field4" "$_field5"
                     self.assertEqual(messages.get(timeout=10)["id"],0)
                     send({"jsonrpc":"2.0","method":"notifications/initialized"})
                     called_at = time.monotonic()
-                    send(call(1.0,"out_level",level=30))
+                    send(call(1.0,"output_volume",volume=30))
                     end = time.monotonic()+10
                     while not marker.exists() and time.monotonic()<end:
                         time.sleep(0.02)

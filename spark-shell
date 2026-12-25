@@ -134,7 +134,7 @@
 #                                     do not disturb, the last few, and the
 #                                     keys on the ones on the screen
 #   spark-shell desktop media [play|pause|toggle|next|previous|stop]
-#                                     what plays, and its controls
+#                                     what plays, or a step for it
 #   spark-shell desktop storage [mount|unmount|open|eject NAME]
 #                                     the drives plugged in, the free space
 #   spark-shell desktop storage connect|disconnect|forget URL
@@ -146,6 +146,9 @@
 #                                     connect a saved one at each login
 #   spark-shell desktop power [lock|suspend|logout|restart|shutdown]
 #                                     lock, log out, suspend, restart, shut down
+#   spark-shell bar volume up|down|mute|mic
+#                                     the volume keys; mic mutes the
+#                                     microphone
 #   spark-shell bar on|off            show or hide the desktop bar
 #   spark-shell bar top|bottom|left|right
 #                                     where the bar stands
@@ -185,6 +188,9 @@
 #   spark-shell want --attach FILE "WORDS"
 #                                     ask about a text file (txt md)
 #   spark-shell panel [SECTION]       the dialog's list as text, for scripts
+#   spark-shell panel output volume N|mute|unmute|use NAME
+#                                     output volume, mute, device
+#                                     (microphone the same)
 #   spark-shell provide SECTION       a dialog section as an MCP server on stdio
 #   spark-shell sbom [NAME]           list the installed software, or one
 #   spark-shell sbom --json           write the list as a CycloneDX 1.5 file

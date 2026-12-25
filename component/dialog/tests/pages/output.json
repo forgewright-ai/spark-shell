@@ -1,15 +1,46 @@
 {
-  "title": "out",
+  "title": "output",
   "state": "Jabra \u00b7 40%",
   "rows": [
     {
-      "id": "out:row:volume",
+      "id": "output:row:device",
+      "sign": "blank",
+      "text": "device",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "output",
+      "row_kind": "choice",
+      "step": {
+        "values": [
+          {
+            "shown": "Jabra",
+            "sent": "0"
+          },
+          {
+            "shown": "HDMI",
+            "sent": "1",
+            "tool": {
+              "name": "output_use",
+              "arguments": {
+                "name": "id:card:1"
+              }
+            }
+          }
+        ],
+        "at": 0,
+        "kind": "pick"
+      }
+    },
+    {
+      "id": "output:row:volume",
       "sign": "blank",
       "text": "volume",
       "tool": null,
       "more": [],
       "columns": [],
-      "group": null,
+      "group": "output",
       "row_kind": "amount",
       "step": {
         "values": [
@@ -100,10 +131,10 @@
         ],
         "at": 8,
         "set": {
-          "name": "out_level",
+          "name": "output_volume",
           "arguments": {}
         },
-        "key": "level",
+        "key": "volume",
         "words": [
           "quieter",
           "louder"
@@ -112,63 +143,31 @@
       }
     },
     {
-      "id": "out:switch:mute",
+      "id": "output:switch:mute",
       "sign": "blank",
       "text": "mute",
       "tool": null,
       "more": [],
       "columns": [],
       "children": null,
-      "group": null,
+      "group": "output",
       "also": "mute",
       "switch": {
         "on": false,
         "turn_on": {
-          "name": "out_mute",
+          "name": "output_mute",
           "arguments": {}
         },
         "turn_off": {
-          "name": "out_unmute",
+          "name": "output_unmute",
           "arguments": {}
         }
       },
-      "row_kind": "switch",
-      "line": "no sound from this output until it is on again."
-    },
-    {
-      "id": "out:row:output",
-      "sign": "blank",
-      "text": "output",
-      "tool": null,
-      "more": [],
-      "columns": [],
-      "children": null,
-      "group": "output",
-      "row_kind": "choice",
-      "step": {
-        "values": [
-          {
-            "shown": "Jabra",
-            "sent": "0"
-          },
-          {
-            "shown": "HDMI",
-            "sent": "1",
-            "tool": {
-              "name": "out_use",
-              "arguments": {
-                "name": "id:card:1"
-              }
-            }
-          }
-        ],
-        "at": 0,
-        "kind": "pick"
-      }
+      "row_kind": "switch"
     }
   ],
   "short": [
-    "out:row:output",
-    "out:mute"
+    "output:row:device",
+    "output:mute"
   ]
 }

@@ -342,15 +342,15 @@ kb_active_now() {
 
 # --- the line
 bar_kw() { _kw=1; [ -z "$_bw" ] || { text_width "$1"; _kw=$_tw; }; }   # bar_kw SIGN -> _kw, its cells: one for a sign, its letters for a word
-bar_failed() { printf '%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-bar.failed.$1"; }   # bar_failed out|mic -> the mark that its last direct change failed; the next line says so, on spark's bar
-bar_snd() { if snd_apply "$@" >/dev/null; then rm -f "$(bar_failed "$1")"; else mkdir_private "${XDG_RUNTIME_DIR:-$STATE_DIR}"; : > "$(bar_failed "$1")"; return 1; fi; }   # bar_snd out|mic CHANGE -- a click's or a key's change; one that failed is marked, the next that works clears it
+bar_failed() { printf '%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-bar.failed.$1"; }   # bar_failed output|microphone -> the mark that its last direct change failed; the next line says so, on spark's bar
+bar_snd() { if snd_apply "$@" >/dev/null; then rm -f "$(bar_failed "$1")"; else mkdir_private "${XDG_RUNTIME_DIR:-$STATE_DIR}"; : > "$(bar_failed "$1")"; return 1; fi; }   # bar_snd output|microphone CHANGE -- a click's or a key's change; one that failed is marked, the next that works clears it
 # sound, read for either bar: _au its lines (nothing: no device), _aul the level (nothing: none to read), m 1 when
 # muted, live 1 while something records, _auy why it cannot be muted or set (nothing: it can), _aut its label
-bar_audio_read() {   # bar_audio_read out|mic
-    if [ "$1" = out ]; then _aun=output; _au=$(snd_out); _aul=$(printf '%s\n' "$_au" | sed -n 2p); m=$(printf '%s\n' "$_au" | sed -n 3p); live=0
+bar_audio_read() {   # bar_audio_read output|microphone
+    if [ "$1" = output ]; then _aun=output; _au=$(snd_out); _aul=$(printf '%s\n' "$_au" | sed -n 2p); m=$(printf '%s\n' "$_au" | sed -n 3p); live=0
     else _aun=microphone; _au=$(snd_mic); live=$(printf '%s\n' "$_au" | sed -n 2p); m=$(printf '%s\n' "$_au" | sed -n 3p); _aul=$(printf '%s\n' "$_au" | sed -n 4p); fi
     case $_aul in ''|-|*[!0-9]*) _aul='' ;; esac
-    if [ "$1" = out ]; then
+    if [ "$1" = output ]; then
         _aut=$(tl 'output %s%%' "$_aul"); [ "$m" != 1 ] || _aut=$(tl 'output muted')
         _auy=$(snd_why "$1" "$_au"); [ -z "$_auy" ] || _aut=$(tl 'output not available: %s' "$_auy")
     else
@@ -359,10 +359,10 @@ bar_audio_read() {   # bar_audio_read out|mic
     fi
     [ "$live" != 1 ] || _aut="$_aut$(tl ', recording')"
 }
-bar_audio() {   # bar_audio out|mic -- its blocks on sway's bar: the sign when there is a device, the gauge when it has a level
+bar_audio() {   # bar_audio output|microphone -- its blocks on sway's bar: the sign when there is a device, the gauge when it has a level
     bar_audio_read "$1"; [ -n "$_au" ] || return 0
-    if [ "$1" = out ]; then k=$k_out; _auo=$k_out_off; _aum=volume; else k=$k_mic; _auo=$k_mic_off; _aum=microphone; fi
-    bar_kw "$k"; _auw=$_kw; [ "$1" != mic ] || [ -z "$_bw" ] || _auw=$((_kw + 2))   # mic in words: the dot beside it while it records
+    if [ "$1" = output ]; then k=$k_out; _auo=$k_out_off; _aum=volume; else k=$k_mic; _auo=$k_mic_off; _aum=microphone; fi
+    bar_kw "$k"; _auw=$_kw; [ "$1" != microphone ] || [ -z "$_bw" ] || _auw=$((_kw + 2))   # mic in words: the dot beside it while it records
     c=$HEX_ACCENT; [ "$m" != 1 ] || { k=$_auo; c=$HEX_MUTED; }
     _aus=ok; [ -z "$_auy" ] || _aus=unavailable
     [ "$live" != 1 ] || { c=$HEX_ANSI_1; k=$PANEL_DOT; [ -z "$_bw" ] || k="mic $PANEL_DOT"; }   # recording: a red dot
@@ -478,21 +478,22 @@ bar_fact_media() {
 # sound's two are always on the line, with a level, 0 where none is read, so a pinned control keeps its cells: the hollow
 # sign while muted, and in words, where no word is hollow, off, so the tone says it; missing with no device or no level
 # to set; the dot while something records; wrong after a change that failed
-bar_fact_audio() {   # bar_fact_audio out|mic
+bar_fact_audio() {   # bar_fact_audio output|microphone
     bar_audio_read "$1"
-    if [ "$1" = out ]; then _aug=$BAR_OUT; _auo=$BAR_OUT_OFF; else _aug=$BAR_MIC; _auo=$BAR_MIC_OFF; fi
-    _aus=ok; _auc=true; _aui=$1
-    [ "$m" != 1 ] || { _aus=muted; _aug=$_auo; _aui=$1-muted; [ -z "$_bw" ] || _aus=off; }
-    [ -z "$_auy" ] || { _aus=missing; _aug=$_auo; _aui=$1-muted; _auc=false; }
-    [ "$live" != 1 ] || { _aus=records; _aug=$PANEL_DOT; _aui=$1; }   # the icon stays the microphone, in red
-    [ ! -e "$(bar_failed "$1")" ] || { _aus=wrong; if [ "$1" = out ]; then _aut=$(tl 'output could not be changed'); else _aut=$(tl 'microphone could not be changed'); fi; }
-    _auw=$1; [ "$1" != out ] || _auw=vol   # the volume's word: vol, the industry's short form
+    _auk=mic; [ "$1" != output ] || _auk=out   # the icons' own names
+    if [ "$1" = output ]; then _aug=$BAR_OUT; _auo=$BAR_OUT_OFF; else _aug=$BAR_MIC; _auo=$BAR_MIC_OFF; fi
+    _aus=ok; _auc=true; _aui=$_auk
+    [ "$m" != 1 ] || { _aus=muted; _aug=$_auo; _aui=$_auk-muted; [ -z "$_bw" ] || _aus=off; }
+    [ -z "$_auy" ] || { _aus=missing; _aug=$_auo; _aui=$_auk-muted; _auc=false; }
+    [ "$live" != 1 ] || { _aus=records; _aug=$PANEL_DOT; _aui=$_auk; }   # the icon stays the microphone, in red
+    [ ! -e "$(bar_failed "$1")" ] || { _aus=wrong; if [ "$1" = output ]; then _aut=$(tl 'output could not be changed'); else _aut=$(tl 'microphone could not be changed'); fi; }
+    _auw=mic; [ "$1" != output ] || _auw=vol   # the volume's word: vol, the industry's short form
     bar_sign "$_aug" "$_auw" "$_aui"
-    _aum=volume; [ "$1" = out ] || _aum=microphone   # the module's name, as the bar's table has it
+    _aum=volume; [ "$1" = output ] || _aum=microphone   # the module's name, as the bar's table has it
     bar_fact "$_aum" "$_bg" '' 0 "$_aus" "$_aut" "${_aul:-0}" "$_auc"
 }
-bar_fact_out() { bar_fact_audio out; }
-bar_fact_mic() { bar_fact_audio mic; }
+bar_fact_out() { bar_fact_audio output; }
+bar_fact_mic() { bar_fact_audio microphone; }
 bar_fact_due() {   # a reminder due: its sign alone, asking
     due=$(rem_due 2>/dev/null || :); [ -n "$due" ] || return 0
     bar_sign "$BAR_DUE" remind due
@@ -628,8 +629,8 @@ bar_line() {   # -> a refresh's JSON array: the facts for spark's bar, the block
     elif [ -n "$(bar_wireless)" ]; then bar_add "$(bar_block wifi name "$(bar_span "$HEX_MUTED" "$k_wifi")" "$_kw" "$(tl 'wifi not connected')")"; fi
     bar_group
     # sound
-    bar_audio out
-    bar_audio mic
+    bar_audio output
+    bar_audio microphone
     bar_group
     # a reminder due
     due=$(rem_due 2>/dev/null || :)
@@ -712,10 +713,10 @@ bar_click_media() {   # the sign and the text play or pause; the wheel skips, up
     case $3 in 1) media_act toggle >/dev/null 2>&1 || : ;; 4) media_act next >/dev/null 2>&1 || : ;; 5) media_act previous >/dev/null 2>&1 || : ;; esac
 }
 bar_click_sound() {   # the volume and the microphone: a gauge sets the level, the wheel takes five, the middle button mutes; the right one too on sway's bar, where it opens nothing (bar_click)
-    _bcs=out; [ "$1" != microphone ] || _bcs=mic   # its sound, and its section of home
+    _bcs=output; [ "$1" != microphone ] || _bcs=microphone   # its sound, and its section of home
     case $2:$3 in
         gauge:1) bar_click_level "$4" "$5" || return 0; bar_snd "$_bcs" "$l" ;;
-        name:1) if [ "$_bcs" = out ] && [ -n "${SPARK_BAR:-}" ]; then bar_snd out mute; else bar_panel_open "$_bcs"; fi ;;   # on spark's bar the volume's icon mutes and its number opens the section
+        name:1) if [ "$_bcs" = output ] && [ -n "${SPARK_BAR:-}" ]; then bar_snd output mute; else bar_panel_open "$_bcs"; fi ;;   # on spark's bar the volume's icon mutes and its number opens the section
         *:4) bar_snd "$_bcs" +5 ;;
         *:5) bar_snd "$_bcs" -5 ;;
         *:2|*:3) bar_snd "$_bcs" mute ;;
@@ -855,7 +856,7 @@ bar_status_lines() {   # the lines, one every 15 s and one when asked, in a proc
             if load_env "$BAR_PALETTE" 2>/dev/null && [ -z "${SPARK_BAR:-}" ]; then bar_recolor "$_line" || break; fi
         fi
         [ "$(theme_sum)" = "$_ts" ] || { _ts=$(theme_sum); config_load; for _k in $THEME_KEYS; do unset "$_k"; done; theme_load; }   # the theme changed elsewhere: read again
-        [ "$_mts" = 1 ] || rm -f "$(bar_failed out)" "$(bar_failed mic)"   # a failed change is said until the next timed line
+        [ "$_mts" = 1 ] || rm -f "$(bar_failed output)" "$(bar_failed microphone)"   # a failed change is said until the next timed line
         _line=$(bar_line) || break
         printf '%s\n' "$_line" || break
         bar_font_follow
@@ -927,7 +928,7 @@ bar_recolor() {   # bar_recolor LINE -> _old's colors swapped for the palette's
 }
 bar_volume_key() {   # bar_volume_key up|down|mute|mic
     _volume_status=0
-    case $1 in up) bar_snd out +5 ;; down) bar_snd out -5 ;; mute) bar_snd out mute ;; mic) bar_snd mic mute ;;
+    case $1 in up) bar_snd output +5 ;; down) bar_snd output -5 ;; mute) bar_snd output mute ;; mic) bar_snd microphone mute ;;
         *) refuse_in bar "volume takes up, down, mute or mic" ;; esac || _volume_status=$?
     bar_redraw
     return "$_volume_status"

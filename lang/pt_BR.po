@@ -165,9 +165,6 @@ msgstr "microfone"
 msgid "media"
 msgstr "mídia"
 
-msgid "what plays, and its controls"
-msgstr "o que está tocando e seus controles"
-
 msgid "wi-fi"
 msgstr "wi-fi"
 
@@ -2552,12 +2549,6 @@ msgstr "lado a lado"
 msgid "in tabs"
 msgstr "em abas"
 
-msgid "a player is asked to play or pause"
-msgstr "um reprodutor é solicitado a reproduzir ou pausar"
-
-msgid "not on macOS, which has its own media keys"
-msgstr "não no macOS, que tem suas próprias teclas de mídia"
-
 msgid "the network drive could not be connected"
 msgstr "não foi possível conectar a unidade de rede"
 
@@ -2957,15 +2948,6 @@ msgstr "spark-shell: os pacotes não estão instalados; a configuração parou a
 msgid "spark-shell: package installation failed; setup stopped before changing shell or desktop files."
 msgstr "spark-shell: falha na instalação dos pacotes; a configuração parou antes de alterar arquivos do shell ou da área de trabalho."
 
-msgid "its card's record is not one of ours; nothing changed"
-msgstr "o registro da placa não é um dos nossos; nada foi alterado"
-
-msgid "its card's profile changed; those changes are preserved"
-msgstr "o perfil da placa mudou; essas alterações foram preservadas"
-
-msgid "its card did not take its profile back; nothing changed"
-msgstr "a placa não recuperou seu perfil; nada foi alterado"
-
 msgid "asoundrc is yours"
 msgstr "asoundrc é seu"
 
@@ -2981,41 +2963,8 @@ msgstr "o ALSA recusou o arquivo; não foi possível confirmar a recuperação"
 msgid "no audio system found"
 msgstr "nenhum sistema de áudio encontrado"
 
-msgid "no output found"
-msgstr "nenhuma saída encontrada"
-
-msgid "that sound receipt is not available"
-msgstr "esse recibo de som não está disponível"
-
-msgid "sound changed since this receipt; those changes are preserved"
-msgstr "o som mudou desde este recibo; essas alterações foram preservadas"
-
 msgid "invalid sound level"
 msgstr "nível de som inválido"
-
-msgid "sound recovery record could not be written; nothing changed"
-msgstr "não foi possível gravar o registro de recuperação do som; nada foi alterado"
-
-msgid "sound changed before apply; inspect it again"
-msgstr "o som mudou antes de aplicar; verifique de novo"
-
-msgid "the audio target changed during apply; the result is unconfirmed"
-msgstr "o destino de áudio mudou durante a aplicação; o resultado não foi confirmado"
-
-msgid "sound changed, but its recovery record could not be completed"
-msgstr "o som mudou, mas não foi possível concluir seu registro de recuperação"
-
-msgid "on plain ALSA the mic follows the output's card"
-msgstr "no ALSA simples o microfone segue a placa da saída"
-
-msgid "the current audio device is not available"
-msgstr "o dispositivo de áudio atual não está disponível"
-
-msgid "the audio devices changed before apply"
-msgstr "os dispositivos de áudio mudaram antes de aplicar"
-
-msgid "the selected audio device could not be confirmed"
-msgstr "não foi possível confirmar o dispositivo de áudio selecionado"
 
 msgid "the bar has the keys: the arrows move, Enter acts, Esc leaves"
 msgstr "a barra tem as teclas: as setas movem, Enter age, Esc sai"
@@ -6992,7 +6941,7 @@ msgid "output %s%%"
 msgstr "saída %s%%"
 
 msgid "output muted"
-msgstr "saída sem som"
+msgstr "saída silenciada"
 
 msgid "output not available: %s"
 msgstr "saída indisponível: %s"
@@ -7001,7 +6950,7 @@ msgid "microphone %s%%"
 msgstr "microfone %s%%"
 
 msgid "microphone muted"
-msgstr "microfone sem som"
+msgstr "microfone silenciado"
 
 msgid "microphone not available: %s"
 msgstr "microfone indisponível: %s"
@@ -7070,9 +7019,6 @@ msgstr "restam %s"
 msgid "%s to full"
 msgstr "%s para carregar"
 
-msgid "%s at %s%%"
-msgstr "%s a %s%%"
-
 msgid "%s automatic"
 msgstr "%s automático"
 
@@ -7091,23 +7037,14 @@ msgstr "%s não está mais na lista"
 msgid "%s mounted"
 msgstr "%s montado"
 
-msgid "%s mute"
-msgstr "%s silenciado"
-
 msgid "%s restored"
 msgstr "%s restaurado"
 
 msgid "%s unmounted"
 msgstr "%s desmontado"
 
-msgid "%s unmute"
-msgstr "%s com som"
-
 msgid "%s: invalid %s value"
 msgstr "%s: valor de %s inválido"
-
-msgid "%s: select one unique audio device from the list"
-msgstr "%s: escolha um único dispositivo de áudio da lista"
 
 msgid "bluetooth adapter off"
 msgstr "adaptador Bluetooth desligado"
@@ -7709,9 +7646,6 @@ msgstr "%s em tela cheia"
 msgid "%s is a layout already: rename it, or delete it first"
 msgstr "%s já é um layout: renomeie-o ou exclua-o primeiro"
 
-msgid "%s is not something %s does"
-msgstr "%s não é algo que %s faz"
-
 msgid "%s is not something about does"
 msgstr "%s não é algo que about faz"
 
@@ -8000,27 +7934,6 @@ msgstr "a janela %s não está no pad"
 msgid "window %s takes left, right, up or down"
 msgstr "window %s recebe left, right, up ou down"
 
-msgid "%s changed, but its current state could not be verified"
-msgstr "%s mudou, mas não foi possível verificar seu estado atual"
-
-msgid "%s changed, but its level could not be read back"
-msgstr "%s mudou, mas não foi possível reler seu nível"
-
-msgid "%s could not be changed; check its current state"
-msgstr "não foi possível alterar %s; verifique seu estado atual"
-
-msgid "%s has no volume control here, so it cannot be muted or set"
-msgstr "%s não tem controle de volume aqui, então não pode ser silenciado nem ajustado"
-
-msgid "%s is at %s%%, not the requested %s%%; the audio system did not take that level"
-msgstr "%s está em %s%%, não nos %s%% solicitados; o sistema de áudio não aceitou esse nível"
-
-msgid "%s is not %s: the audio system did not take it"
-msgstr "%s não está %s: o sistema de áudio não aceitou"
-
-msgid "%s: current audio target could not be read; nothing changed"
-msgstr "%s: não foi possível ler o destino de áudio atual; nada mudou"
-
 msgid "%s: level takes 0 to 100"
 msgstr "%s: level recebe de 0 a 100"
 
@@ -8042,20 +7955,8 @@ msgstr "um gerenciador de login definiu o diretório de execução (%s)"
 msgid "its card did not take the profile %s needs; nothing changed"
 msgstr "sua placa não aceitou o perfil de que %s precisa; nada mudou"
 
-msgid "no microphone found"
-msgstr "nenhum microfone encontrado"
-
-msgid "no unique %s named %s; select its device in the list"
-msgstr "nenhum %s único chamado %s; escolha o dispositivo dele na lista"
-
 msgid "spark's supervisor is not here (%s/sv)"
 msgstr "o supervisor do spark não está aqui (%s/sv)"
-
-msgid "that %s is gone; pick one in the list"
-msgstr "esse %s não existe mais; escolha um da lista"
-
-msgid "the selected audio device changed; those changes are preserved"
-msgstr "o dispositivo de áudio selecionado mudou; essas alterações foram preservadas"
 
 msgid "at the %s edge"
 msgstr "na borda %s"
@@ -8537,9 +8438,6 @@ msgstr "não é possível ler %s"
 msgid "%s could not be installed"
 msgstr "não foi possível instalar %s"
 
-msgid "%s did not take %s"
-msgstr "%s não aceitou %s"
-
 msgid "%s does not answer"
 msgstr "%s não responde"
 
@@ -8708,9 +8606,6 @@ msgstr "nenhuma nota diz %s"
 msgid "no palette named %s (spark-shell theme list)"
 msgstr "nenhuma paleta chamada %s (spark-shell theme list)"
 
-msgid "no player named %s is running"
-msgstr "nenhum player chamado %s está em execução"
-
 msgid "not copied: %s"
 msgstr "não copiado: %s"
 
@@ -8720,9 +8615,6 @@ msgstr "não no WSL, onde o Windows desenha a área de trabalho"
 msgid "not on WSL, which has no tty1 for a login screen"
 msgstr "não no WSL, que não tem tty1 para uma tela de login"
 
-msgid "nothing to %s: no player is running"
-msgstr "nada para %s: nenhum player está em execução"
-
 msgid "oldest first"
 msgstr "mais antigo primeiro"
 
@@ -8731,9 +8623,6 @@ msgstr "abrir um novo shell (exec $SHELL)"
 
 msgid "palettes"
 msgstr "paletas"
-
-msgid "playerctl is not installed (spark-shell on desktop)"
-msgstr "playerctl não está instalado (spark-shell on desktop)"
 
 msgid "portrait"
 msgstr "retrato"
@@ -11910,27 +11799,6 @@ msgstr "sem chaveiro aqui"
 msgid "spark-shell on desktop installs gnome-keyring"
 msgstr "spark-shell on desktop instala o gnome-keyring"
 
-msgid "spark-shell on desktop installs PipeWire"
-msgstr "spark-shell on desktop instala o PipeWire"
-
-msgid "intel sound hardware and no sound card: its firmware is likely older than the chip"
-msgstr "há hardware de som intel e nenhuma placa de som: o firmware dele provavelmente é mais antigo que o chip"
-
-msgid "install a newer %s than your release came with, and restart"
-msgstr "instale um %s mais novo que o da sua versão, e reinicie"
-
-msgid "update the system, %s and the kernel with it, and restart"
-msgstr "atualize o sistema, com o %s e o kernel, e reinicie"
-
-msgid "intel sound hardware and no sound card: its firmware is likely missing"
-msgstr "há hardware de som intel e nenhuma placa de som: o firmware dele provavelmente está faltando"
-
-msgid "install %s and restart"
-msgstr "instale o %s e reinicie"
-
-msgid "install your system's Sound Open Firmware package and restart"
-msgstr "instale o pacote do Sound Open Firmware do seu sistema e reinicie"
-
 msgid "sway cannot draw on this graphics card with the drivers installed here"
 msgstr "o sway não consegue desenhar nesta placa de vídeo com os drivers instalados aqui"
 
@@ -12164,9 +12032,6 @@ msgstr "você"
 msgid "wired, VPN and firewall"
 msgstr "cabo, VPN e firewall"
 
-msgid "output, microphone and media"
-msgstr "saída, microfone e mídia"
-
 msgid "keyboard, mouse and touchpad"
 msgstr "teclado, mouse e touchpad"
 
@@ -12229,24 +12094,6 @@ msgstr "o spark responde perguntas aqui; desligado, o início só encontra."
 
 msgid "how you talk to spark: a click on the mic, or off."
 msgstr "como você fala com o spark: um clique no microfone, ou desligado."
-
-msgid "no sound from this output until it is on again."
-msgstr "nenhum som desta saída até ligar de novo."
-
-msgid "the sound a step louder."
-msgstr "o som um passo mais alto."
-
-msgid "the sound a step quieter."
-msgstr "o som um passo mais baixo."
-
-msgid "the microphone hears nothing until it is on again."
-msgstr "o microfone não ouve nada até ligar de novo."
-
-msgid "the microphone a step more sensitive."
-msgstr "o microfone um passo mais sensível."
-
-msgid "the microphone a step less sensitive."
-msgstr "o microfone um passo menos sensível."
 
 msgid "look for devices nearby that can be paired."
 msgstr "procurar dispositivos próximos que possam ser pareados."
@@ -12331,9 +12178,6 @@ msgstr "parear este dispositivo; depois ele conecta."
 
 msgid "join a network that hides its name. you type the name and the password."
 msgstr "entrar numa rede que esconde o nome. você digita o nome e a senha."
-
-msgid "play the sound here."
-msgstr "tocar o som aqui."
 
 msgid "home and the desktop in this language."
 msgstr "o início e a área de trabalho neste idioma."
@@ -12991,3 +12835,222 @@ msgstr "aberta"
 
 msgid "bar settings updated (%s)"
 msgstr "configurações da barra atualizadas (%s)"
+
+msgid "output, microphone, media"
+msgstr "saída, microfone, mídia"
+
+msgid "no device"
+msgstr "nenhum dispositivo"
+
+msgid "device"
+msgstr "dispositivo"
+
+msgid "no audio system"
+msgstr "nenhum sistema de áudio"
+
+msgid "finish setup installs PipeWire"
+msgstr "concluir a configuração instala o PipeWire"
+
+msgid "no output device"
+msgstr "nenhum dispositivo de saída"
+
+msgid "no microphone"
+msgstr "nenhum microfone"
+
+msgid "no sound card: Intel chip firmware likely too old"
+msgstr "nenhuma placa de som: o firmware do chip Intel provavelmente é antigo demais"
+
+msgid "no sound card: Intel chip firmware likely missing"
+msgstr "nenhuma placa de som: o firmware do chip Intel provavelmente está faltando"
+
+msgid "install a newer %s than your release has, then restart"
+msgstr "instale um %s mais novo que o da sua versão e depois reinicie"
+
+msgid "update the system, %s and the kernel, then restart"
+msgstr "atualize o sistema, o %s e o kernel, e depois reinicie"
+
+msgid "install %s, then restart"
+msgstr "instale o %s e depois reinicie"
+
+msgid "install Sound Open Firmware, then restart"
+msgstr "instale o Sound Open Firmware e depois reinicie"
+
+msgid "your ~/.asoundrc picks the device"
+msgstr "o seu ~/.asoundrc escolhe o dispositivo"
+
+msgid "%s picks the device, through your ~/.asoundrc"
+msgstr "%s escolhe o dispositivo, por meio do seu ~/.asoundrc"
+
+msgid "playerctl is not installed -- finish setup"
+msgstr "playerctl não está instalado -- concluir a configuração"
+
+msgid "output device"
+msgstr "dispositivo de saída"
+
+msgid "no output device here"
+msgstr "nenhum dispositivo de saída aqui"
+
+msgid "no microphone here"
+msgstr "nenhum microfone aqui"
+
+msgid "%s is not an output command: use, volume, adjust, mute, unmute"
+msgstr "%s não é um comando de saída: use, volume, adjust, mute, unmute"
+
+msgid "%s is not a microphone command: use, volume, adjust, mute, unmute"
+msgstr "%s não é um comando do microfone: use, volume, adjust, mute, unmute"
+
+msgid "%s has no volume control here"
+msgstr "%s não tem controle de volume aqui"
+
+msgid "output not changed -- check it"
+msgstr "saída inalterada -- verifique-a"
+
+msgid "microphone not changed -- check it"
+msgstr "microfone inalterado -- verifique-o"
+
+msgid "output changed, not confirmed"
+msgstr "saída alterada, não confirmada"
+
+msgid "microphone changed, not confirmed"
+msgstr "microfone alterado, não confirmado"
+
+msgid "output changed, volume not confirmed"
+msgstr "saída alterada, volume não confirmado"
+
+msgid "microphone changed, volume not confirmed"
+msgstr "microfone alterado, volume não confirmado"
+
+msgid "output still not muted"
+msgstr "a saída ainda não está silenciada"
+
+msgid "output still muted"
+msgstr "a saída continua silenciada"
+
+msgid "microphone still not muted"
+msgstr "o microfone ainda não está silenciado"
+
+msgid "microphone still muted"
+msgstr "o microfone continua silenciado"
+
+msgid "output volume is %d%%, not %d%% -- the audio system kept it"
+msgstr "o volume de saída é %d%%, não %d%% -- o sistema de áudio o manteve"
+
+msgid "microphone volume is %d%%, not %d%% -- the audio system kept it"
+msgstr "o volume do microfone é %d%%, não %d%% -- o sistema de áudio o manteve"
+
+msgid "output volume %d%%"
+msgstr "volume de saída %d%%"
+
+msgid "output unmuted"
+msgstr "som de saída ativado"
+
+msgid "microphone volume %d%%"
+msgstr "volume do microfone %d%%"
+
+msgid "microphone unmuted"
+msgstr "microfone ativado"
+
+msgid "output %s"
+msgstr "saída %s"
+
+msgid "output %s, for apps opened from now"
+msgstr "saída %s, para os aplicativos abertos a partir de agora"
+
+msgid "microphone %s"
+msgstr "microfone %s"
+
+msgid "microphone %s, for apps opened from now"
+msgstr "microfone %s, para os aplicativos abertos a partir de agora"
+
+msgid "no single output device named %s -- select it in the list"
+msgstr "não há um único dispositivo de saída chamado %s -- selecione-o na lista"
+
+msgid "no single microphone named %s -- select it in the list"
+msgstr "não há um único microfone chamado %s -- selecione-o na lista"
+
+msgid "on plain ALSA the microphone follows the output's card"
+msgstr "no ALSA simples o microfone segue a placa da saída"
+
+msgid "device not available now"
+msgstr "dispositivo indisponível agora"
+
+msgid "device changed, its change kept"
+msgstr "o dispositivo mudou, essa mudança foi mantida"
+
+msgid "devices changed -- try again"
+msgstr "os dispositivos mudaram -- tente de novo"
+
+msgid "device not confirmed"
+msgstr "dispositivo não confirmado"
+
+msgid "output not read, nothing changed"
+msgstr "saída não lida, nada foi alterado"
+
+msgid "microphone not read, nothing changed"
+msgstr "microfone não lido, nada foi alterado"
+
+msgid "no such undo"
+msgstr "desfazer indisponível"
+
+msgid "sound changed since, that change kept"
+msgstr "o som mudou desde então, essa mudança foi mantida"
+
+msgid "undo record not written, nothing changed"
+msgstr "registro de desfazer não gravado, nada foi alterado"
+
+msgid "sound changed meanwhile -- try again"
+msgstr "o som mudou nesse meio-tempo -- tente de novo"
+
+msgid "device changed meanwhile, not confirmed"
+msgstr "o dispositivo mudou nesse meio-tempo, não confirmado"
+
+msgid "sound changed, undo record not complete"
+msgstr "o som mudou, registro de desfazer incompleto"
+
+msgid "not a spark-shell record, nothing changed"
+msgstr "não é um registro do spark-shell, nada foi alterado"
+
+msgid "the card's profile changed, that change kept"
+msgstr "o perfil da placa mudou, essa mudança foi mantida"
+
+msgid "the card kept its profile, nothing changed"
+msgstr "a placa manteve o perfil, nada foi alterado"
+
+msgid "that output device is gone -- select one in the list"
+msgstr "esse dispositivo de saída não existe mais -- selecione um na lista"
+
+msgid "that microphone is gone -- select one in the list"
+msgstr "esse microfone não existe mais -- selecione um na lista"
+
+msgid "volume takes up, down, mute or mic"
+msgstr "volume aceita up, down, mute ou mic"
+
+msgid "not on macOS -- use its media keys"
+msgstr "não no macOS -- use as teclas de mídia dele"
+
+msgid "playing"
+msgstr "tocando"
+
+msgid "playerctl is not installed -- run spark-shell on desktop"
+msgstr "playerctl não está instalado -- execute spark-shell on desktop"
+
+msgid "no player %s is running"
+msgstr "nenhum reprodutor %s está em execução"
+
+msgid "no player is running"
+msgstr "nenhum reprodutor está em execução"
+
+msgid "%s did not respond"
+msgstr "%s não respondeu"
+
+msgid "Which output device?"
+msgstr "Qual dispositivo de saída?"
+
+msgid "Which microphone?"
+msgstr "Qual microfone?"
+
+msgid "next track"
+msgstr "próxima faixa"
+
+msgid "previous track"
+msgstr "faixa anterior"

@@ -137,8 +137,8 @@ start a rescue system. Then by hand, as root inside the installed one:
 `spark-shell -h` lists every command. `spark-shell status` says what is
 set up, and `spark-shell check` tests it.
 
-`spark-shell want "WORDS"` asks spark for a plan. An unresolved output,
-microphone, app or window gets a choice from the current list. A model's
+`spark-shell want "WORDS"` asks spark for a plan. An unresolved output
+device, microphone, app or window gets a choice from the current list. A model's
 guess does not settle a name shared by several current targets. If any
 proposed step fails a check, the whole plan is held. In home, a proposal
 waits for Enter; `want --json` returns it without running it. A failure
@@ -183,11 +183,11 @@ or pen goes on one screen and turns with it; left automatic, a built-in
 one stays on the built-in screen and any other spans them all.
 `spark-shell desktop touch` lists them.
 
-The sound page lists every output and input a sound card offers, each
-named by its device and its port: a screen's speakers over HDMI or
-DisplayPort, headphones, a laptop's mic. A card plays through one
+The sound page lists every output device and microphone a sound card
+offers, each named by its device and port: a screen's speakers over HDMI
+or DisplayPort, headphones, a laptop's mic. A card plays through one
 profile at a time, so picking a port of another profile switches the
-card, and undo switches it back. Louder and quieter are on the page too.
+card, and undo switches it back. The volume is on the page too.
 
 Files reads an archive as a folder: what it holds by kind, the newest
 and the largest. Enter extracts it beside it and Alt+F5 compresses to a
@@ -426,7 +426,7 @@ unbound. The defaults:
     Print captures the screen, Shift+Print an area, Super+Print the window.
     Super+Ctrl+space goes to the next keyboard layout, kept across a restart.
     Super+k shows or hides the on-screen keyboard; Super+Up moves the focus up.
-    The volume and mute keys set the sound, and the mic mute key the mic.
+    The volume and mute keys set the volume, and the microphone mute key mutes the microphone.
     The media keys play, pause, skip and stop what plays.
     The brightness keys set the brightness of the screen in focus.
     Super+equal puts the keyboard on the bar: arrows move and set, Enter acts.
