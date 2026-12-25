@@ -641,7 +641,7 @@ cmd_status() {
 
 cmd_check() {   # the setup's tests, a line each in the person's language; their record, in English, kept for system's check, and the exit read from it (#514)
     : > "$TMP/check.out"; rm -f "$TMP/check.rc"
-    { cmd_check_lines; echo $? > "$TMP/check.rc"; } | cat   # a pipe's part, as before: a check that stops the shell stops this part alone
+    { cmd_check_lines; echo $? > "$TMP/check.rc"; } | cat   # a subshell, as before: a check that ends the shell (set -e, exit) ends it alone and the record is still kept. The exit is never the pipe's: it is read below
     [ ! -s "$TMP/check.out" ] || system_check_keep "$TMP/check.out"
     if [ -s "$TMP/check.rc" ] && ! grep -q '^FAIL ' "$TMP/check.out"; then return 0; fi
     return 1

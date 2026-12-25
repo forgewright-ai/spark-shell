@@ -6570,16 +6570,23 @@ _r5() { _r5x=$1; shift; HOME=$_r5h XDG_CONFIG_HOME=$_r5h/.config XDG_STATE_HOME=
 _r5b=''; _r5n=''
 for _r5v in dry check; do
     case $_r5v in dry) _r5c='on desktop --dry-run' ;; *) _r5c=check ;; esac
+    _r5erc=0
     # shellcheck disable=SC2086   # the verb's words
-    _r5 en $_r5c > "$_r5d/en.$_r5v" || :
+    _r5 en $_r5c > "$_r5d/en.$_r5v" || _r5erc=$?
     sed 1d "$_r5h/.local/state/spark-shell/check.last" > "$_r5d/en.record" 2>/dev/null || :
+    _r5f=0; ! grep -q '^FAIL ' "$_r5d/en.record" || _r5f=1   # the exit the record says
+    [ "$_r5v" = dry ] || [ "$_r5erc" = "$_r5f" ] || _r5b="$_r5b
+check in English: exit $_r5erc, its record says $_r5f: $(grep '^FAIL ' "$_r5d/en.record" | head -2)"
     awk 'NR > 0 && $1 ~ /^(ok|todo|would|skip|fetch|render|link|back|warn|FAIL)$/ && length($0) > 20 { print substr($0, 21) }' "$_r5d/en.$_r5v" > "$_r5d/en.texts"
     for _r5l in pt_BR es; do
         awk '/^msgctxt "(row|status)"$/ { c = substr($2, 2, length($2) - 2); next }
              c != "" && /^msgid "/ { m = substr($0, 8, length($0) - 8); next }
              c != "" && /^msgstr "/ { printf "%s\t%s\t%s\n", c, m, substr($0, 9, length($0) - 9); c = "" }' "$REPO/lang/$_r5l.po" > "$_r5d/words"
+        _r5rc=0
         # shellcheck disable=SC2086
-        _r5 "$_r5l" $_r5c > "$_r5d/out" || :
+        _r5 "$_r5l" $_r5c > "$_r5d/out" || _r5rc=$?
+        [ "$_r5v" = dry ] || [ "$_r5rc" = "$_r5erc" ] || _r5b="$_r5b
+$_r5l: check ended $_r5rc, in English $_r5erc"
         [ "$_r5v" = dry ] || { sed 1d "$_r5h/.local/state/spark-shell/check.last" 2>/dev/null | cmp -s - "$_r5d/en.record" || _r5b="$_r5b
 $_r5l: check's record is not the English one: $(sed 1d "$_r5h/.local/state/spark-shell/check.last" 2>/dev/null | diff "$_r5d/en.record" - | head -4)"; }
         _r5r=$(LC_ALL=C awk -v W="$_r5d/words" -v T="$_r5d/en.texts" -v K="$REPO/test/rows_lang.known" '
@@ -6607,7 +6614,7 @@ $_r5l: check's record is not the English one: $(sed 1d "$_r5h/.local/state/spark
 $_r5l $_r5c: $_r5r"
     done
 done
-[ -z "$_r5b" ] && ok "on desktop --dry-run and check in pt_BR and es: no status word or label in English, words only under a label of test/rows_lang.known, check's record English (#514;$_r5n)" || bad "rows in pt_BR and es (#514)" "$_r5b"
+[ -z "$_r5b" ] && ok "on desktop --dry-run and check in pt_BR and es: no status word or label in English, words only under a label of test/rows_lang.known, check's record English and its exit the record's in each language (#514;$_r5n)" || bad "rows in pt_BR and es (#514)" "$_r5b"
 unset -f _r5
 # on --yes and --dry-run take the screen's marks, unseen (the owner, 2026-12-15): on a new machine the designed
 # experience, the login screen among it; on terminal the terminal alone; a machine set up before keeps what it has. Dry

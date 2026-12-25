@@ -764,7 +764,7 @@ def main():
         if new:
             print("lang_leaks: %d new leaks: put the words through tl, or name why in test/lang_leaks.allow" % len(new))
             return 1
-        print("lang_leaks: no new leak (%d known, %d gone from the list)" % (len(known), len(gone)))
+        print("lang_leaks: no new leak; %d English strings left to translate (%d known, %d gone from the list)" % (len(found), len(known), len(gone)))
     return 0
 
 
