@@ -118,8 +118,16 @@ pub struct Row {
     pub kind: Option<crate::row_kind::RowKind>,
     /// A pick's page summary once it is the one in use: said at the key, before its provider reads the page again.
     pub state: Option<String>,
-    /// A Wi-Fi network's signal, 0 to 100: the bar's icon for it after the name (crate::signal).
-    pub signal: Option<u8>,
+    /// A Wi-Fi network's signal, 0 to 100, and its lock: the bar's icon for it after the name (crate::signal).
+    pub signal: Option<Signal>,
+}
+
+/// A Wi-Fi network's signal as its row draws it: its level, 0 to 100, and whether the network asks a password (the
+/// lock after the signal).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Signal {
+    pub level: u8,
+    pub lock: bool,
 }
 
 impl Row {
@@ -722,9 +730,9 @@ const OWN_WORDS: [&str; 24] = [
     "wifi:saved ",
     "wifi:row:saved-",
     "wifi:row:near-",
-    "bt:connect ",
-    "bt:disconnect ",
-    "bt:pair ",
+    "bluetooth:connect ",
+    "bluetooth:disconnect ",
+    "bluetooth:pair ",
     "output:show:",
     "output:use ",
     "microphone:show:",
@@ -876,7 +884,10 @@ pub fn rows(text: &str) -> Option<Rows> {
                 .map(scrub)
                 .filter(|t| !t.is_empty())
                 .map(|t| spark_theme::lang::tr(&t)),
-            signal: signal(r),
+            signal: signal(r).map(|level| Signal {
+                level,
+                lock: r.get("lock").and_then(Value::as_bool) == Some(true),
+            }),
         })
         .collect::<Vec<Row>>();
     let mut rows = rows;

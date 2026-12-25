@@ -935,9 +935,9 @@ panel_gate "$2" restore "$3"
             def gate(section):
                 return subprocess.run(["sh", "-c", script, "gate", str(REPO), section, token], env={**os.environ, "STATE_DIR": tmp},
                                       capture_output=True, text=True, timeout=10)
-            wifi, lan = gate("wifi"), gate("lan")
+            wifi, wired = gate("wifi"), gate("wired")
             self.assertEqual((wifi.returncode, wifi.stdout.strip(), wifi.stderr), (1, "that receipt's interface is not a wifi interface here", ""))
-            self.assertEqual((lan.returncode, lan.stdout.strip(), lan.stderr), (0, token, "checked lan\n"))
+            self.assertEqual((wired.returncode, wired.stdout.strip(), wired.stderr), (0, token, "checked wired\n"))
 
     def test_setup_uses_native_services_and_never_replaces_an_owner(self):
         for family, package, manager in (("debian", "network-manager", "apt-get"),
@@ -990,7 +990,7 @@ panel_gate "$2" restore "$3"
                 (bins / "dhcpcd").chmod(0o755)
                 refused = run("--yes")
                 self.assertNotEqual(refused.returncode, 0)
-                self.assertIn("a network manager already runs this machine", refused.stdout)
+                self.assertIn("a network manager is already installed", refused.stdout)
                 self.assertEqual((root / "native.log").read_text(), log)
 
     def test_native_profile_rows_mutation_receipt_and_guarded_undo(self):
@@ -1062,39 +1062,37 @@ os.execv(sys.executable,[sys.executable,*flags,*sys.argv[1:]])
                 try:
                     if method == "tools/call":
                         consent.approve(1, params["name"], params.get("arguments", {}))
-                    process = consent.spawn([str(REPO / "spark-shell"), "provide", "lan"], env,
+                    process = consent.spawn([str(REPO / "spark-shell"), "provide", "wired"], env,
                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
                     output, error = process.communicate(json.dumps({"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"0"}}}) + "\n" + '{"jsonrpc":"2.0","method":"notifications/initialized"}\n' + payload + "\n", timeout=20)
                     self.assertEqual(process.returncode, 0, error)
                     return next(json.loads(line) for line in output.splitlines() if json.loads(line).get("id") == 1)
                 finally:
                     consent.close()
-            rows = rpc("resources/read", {"uri": "spark-shell://lan/rows"})
+            rows = rpc("resources/read", {"uri": "spark-shell://wired/rows"})
             listed = json.loads(rows["result"]["contents"][0]["text"])["rows"]
-            self.assertTrue(any(r.get("children") == "spark-shell://lan/rows/network/eth0" for r in listed), listed)
-            settings = rpc("resources/read", {"uri": "spark-shell://lan/rows/network/eth0"})
+            opens = next(r for r in listed if r.get("children") == "spark-shell://wired/rows/network/eth0")
+            self.assertEqual(opens["more"], [], "the ip address row opens its page, which holds every change")
+            settings = rpc("resources/read", {"uri": "spark-shell://wired/rows/network/eth0"})
             controls = json.loads(settings["result"]["contents"][0]["text"])["rows"]
-            self.assertTrue(any(r.get("tool", {}).get("ask") == ["address", "gateway"] for r in controls))
-            selected = next(r["tool"]["arguments"]["device"] for r in controls if r.get("tool", {}).get("name") == "lan_address")
+            method = next(r for r in controls if r["id"] == "method")
+            self.assertEqual([v["sent"] for v in method["step"]["values"]], ["automatic", "manual"])
+            selected = method["step"]["values"][0]["tool"]["arguments"]["device"]
             self.assertTrue(selected.startswith("net:eth0:"))
-            root_controls = next(r["more"] for r in listed if r.get("children") == "spark-shell://lan/rows/network/eth0")
-            self.assertEqual({c["name"] for c in root_controls}, {"lan_address", "lan_auto", "lan_dns"})
-            selected6 = next(r["tool"]["arguments"]["device"] for r in controls if r.get("id") == "ipv6:set-address")
+            selected6 = next(r for r in controls if r["id"] == "ipv6:dns")["tool"]["arguments"]["device"]
             self.assertEqual(selected6, selected.replace("net:", "net6:", 1))
-            self.assertEqual(len(root_controls), 6)
-            self.assertEqual({c["arguments"]["device"] for c in root_controls}, {selected, selected6})
-            self.assertTrue(all("ipv" in c["said"] for c in root_controls))
-            self.assertEqual(next(c["ask"] for c in root_controls if c["name"] == "lan_address"), ["address", "gateway"])
-            result = rpc("tools/call", {"name": "lan_address", "arguments": {"device": selected, "address": "192.0.2.8/24", "gateway": "192.0.2.1"}})
+            self.assertEqual({r["id"]: r["tool"]["ask"] for r in controls if r.get("row_kind") == "text"}, {"dns": ["servers"], "ipv6:dns": ["servers"]},
+                             "automatic: the address and the gateway are dimmed, the dns typed")
+            result = rpc("tools/call", {"name": "wired_address", "arguments": {"device": selected, "address": "192.0.2.8/24", "gateway": "192.0.2.1"}})
             self.assertFalse(result["result"].get("isError"), result)
             undo = result["result"]["structuredContent"]["undo"]
-            self.assertEqual(undo["name"], "lan_restore")
+            self.assertEqual(undo["name"], "wired_restore")
             self.assertEqual(json.loads((root / "profile.json").read_text())["ipv4.addresses"], "192.0.2.8/24")
             result = rpc("tools/call", undo)
             self.assertFalse(result["result"].get("isError"), result)
             self.assertEqual(json.loads((root / "profile.json").read_text()), original)
-            for name, values in (("lan_address", {"address": "2001:db8::8/64", "gateway": "fe80::1"}),
-                                 ("lan_dns", {"servers": "2001:db8::53,2001:db8::54"})):
+            for name, values in (("wired_address", {"address": "2001:db8::8/64", "gateway": "fe80::1"}),
+                                 ("wired_dns", {"servers": "2001:db8::53,2001:db8::54"})):
                 result = rpc("tools/call", {"name": name, "arguments": {"device": selected6, **values}})
                 self.assertFalse(result["result"].get("isError"), result)
                 current = json.loads((root / "profile.json").read_text())
@@ -1103,9 +1101,9 @@ os.execv(sys.executable,[sys.executable,*flags,*sys.argv[1:]])
                 restored = rpc("tools/call", undo)
                 self.assertFalse(restored["result"].get("isError"), restored)
                 self.assertEqual(json.loads((root / "profile.json").read_text()), original)
-            rejected = rpc("tools/call", {"name": "lan_address", "arguments": {"device": selected6, "address": "192.0.2.8/24", "gateway": "none"}})
+            rejected = rpc("tools/call", {"name": "wired_address", "arguments": {"device": selected6, "address": "192.0.2.8/24", "gateway": "none"}})
             self.assertTrue(rejected["result"].get("isError"), rejected)
-            bad = rpc("tools/call", {"name": "lan_dns", "arguments": {"device": selected, "servers": "192.0.2.53;exec"}})
+            bad = rpc("tools/call", {"name": "wired_dns", "arguments": {"device": selected, "servers": "192.0.2.53;exec"}})
             self.assertIn("error", bad)
             self.assertEqual(json.loads((root / "profile.json").read_text()), original)
 
@@ -1163,7 +1161,15 @@ python3() {   # lib/network.py's answer for one family: its JSON on stdout, a re
         self.assertEqual(result.returncode, expected, result.stderr)
         return json.loads(result.stdout) if result.stdout.strip() else None
 
-    def rows(self, section="lan", device="eth0"):
+    @staticmethod
+    def said(page):
+        """The page as a person reads it: each row's group, name and value."""
+        def value(row):
+            step = row.get("step")
+            return step["values"][step["at"]]["shown"] if step else (row.get("columns") or [""])[0]
+        return [(row["group"], row["text"], value(row)) for row in page["rows"]]
+
+    def rows(self, section="wired", device="eth0"):
         page = self.call("provide_network_rows", section, device)
         self.assertEqual(page["short"], [row["id"] for row in page["rows"]])
         return page, [(row["group"], row["text"]) for row in page["rows"]]
@@ -1172,22 +1178,22 @@ python3() {   # lib/network.py's answer for one family: its JSON on stdout, a re
         # systemd-networkd, ifupdown, a dhcp client without its socket: v0.181 opened a blank page with three
         # rows that refused, and "this IPv6 interface needs an active native NetworkManager profile".
         page, rows = self.rows()
-        self.assertEqual((page["title"], page["state"]), ("network eth0", "connected"))
-        self.assertEqual(rows, [
-            ("ipv4", "ipv4 automatic"), ("ipv4", "address 192.0.2.9/24"), ("ipv4", "gateway 192.0.2.1"), ("ipv4", "DNS 192.0.2.53"),
-            ("ipv6", "ipv6 automatic"), ("ipv6", "address 2001:db8::9/64"), ("ipv6", "gateway fe80::1"), ("ipv6", "DNS 2001:db8::53"),
-            (None, "not set from here")])
+        self.assertEqual((page["title"], page["state"]), ("ip address", "eth0 \u00b7 connected"))
+        self.assertEqual(self.said(page), [
+            ("ipv4", "method", "automatic"), ("ipv4", "address", "192.0.2.9/24"), ("ipv4", "gateway", "192.0.2.1"), ("ipv4", "dns", "192.0.2.53"),
+            ("ipv6", "method", "automatic"), ("ipv6", "address", "2001:db8::9/64"), ("ipv6", "gateway", "fe80::1"), ("ipv6", "dns", "2001:db8::53"),
+            (None, "not set from here", "no network manager here")])
         self.assertEqual([row["id"] for row in page["rows"]],
             ["method", "address", "gateway", "dns", "ipv6:method", "ipv6:address", "ipv6:gateway", "ipv6:dns", "held"])
-        self.assertTrue(all(row.get("tool") is None and not row.get("muted") and "columns" not in row for row in page["rows"][:-1]),
+        self.assertTrue(all(row.get("tool") is None and row.get("step") is None and not row.get("muted") for row in page["rows"][:-1]),
                         "values, no row that refuses, and nothing called automatic that no manager here set")
         # the page's last row is its summary, which the dialog sets apart: that no change is taken here, and why
         self.assertEqual(page["rows"][-1], {"id": "held", "group": None, "text": "not set from here", "muted": True,
-                                            "columns": ["no manager here takes its settings"]})
-        # two servers a family: a row each, so none is cut at the window's width
+                                            "columns": ["no network manager here"]})
+        # two servers a family: one row, the servers one after the other
         (self.page / "root/etc/resolv.conf").write_text("nameserver 192.0.2.53\nnameserver 192.0.2.54\nnameserver 2001:db8::53\n")
-        self.assertEqual([(row["id"], row["text"]) for row in self.rows()[0]["rows"] if row["id"].startswith("dns")],
-                         [("dns", "DNS 192.0.2.53"), ("dns-2", "DNS 192.0.2.54")])
+        self.assertEqual([(row["id"], row["columns"]) for row in self.rows()[0]["rows"] if row["id"].startswith("dns")],
+                         [("dns", ["192.0.2.53, 192.0.2.54"])])
 
     def test_what_the_interface_holds_is_named_in_a_persons_words(self):
         live = self.call("network_live", "eth0")
@@ -1201,16 +1207,18 @@ python3() {   # lib/network.py's answer for one family: its JSON on stdout, a re
             {"family": "inet6", "local": "fe80::9", "prefixlen": 64, "scope": "link"}]}])
         self.write("route6.json", [])
         page, rows = self.rows()
-        self.assertEqual(page["state"], "not connected")
-        self.assertEqual(rows[0], ("ipv4", "ipv4 fixed"))
-        self.assertEqual([text for group, text in rows if group == "ipv6"], ["ipv6 link-local only", "address fe80::9/64", "DNS 2001:db8::53"])
+        self.assertEqual(page["state"], "eth0 \u00b7 not connected")
+        self.assertEqual(self.said(page)[0], ("ipv4", "method", "manual"))
+        self.assertEqual([(text, value) for group, text, value in self.said(page) if group == "ipv6"],
+                         [("method", "link-local only"), ("address", "fe80::9/64"), ("dns", "2001:db8::53")])
         # nothing held at all, and the kernel's tool not answering: said, never a failed page
         self.write("addr.json", [{"ifname": "eth0", "operstate": "DOWN", "addr_info": []}])
         self.write("route4.json", [])
         (self.page / "root/etc/resolv.conf").unlink()
-        self.assertEqual(self.rows()[1], [("ipv4", "ipv4 no address"), ("ipv6", "ipv6 no address"), (None, "not set from here")])
+        nothing = [("ipv4", "method", "no address"), ("ipv6", "method", "no address"), (None, "not set from here", "no network manager here")]
+        self.assertEqual(self.said(self.rows()[0]), nothing)
         (self.page / "addr.json").write_text("not json")
-        self.assertEqual(self.rows()[1], [("ipv4", "ipv4 no address"), ("ipv6", "ipv6 no address"), (None, "not set from here")])
+        self.assertEqual(self.said(self.rows()[0]), nothing)
 
     def test_an_answer_that_is_not_json_says_nothing_where_sigpipe_is_ignored(self):
         # A service manager and GitHub's runners start a program with SIGPIPE ignored: a write into a pipe whose
@@ -1249,29 +1257,30 @@ python3() {   # lib/network.py's answer for one family: its JSON on stdout, a re
                 link = {"ifname": "eth0", "operstate": state, "addr_info": address}
                 self.write("addr.json", [link if flags is None else {**link, "flags": flags}])
                 self.assertEqual(self.call("network_live", "eth0")["up"], up)
-                self.assertEqual(self.rows()[0]["state"], "connected" if up else "not connected")
+                self.assertEqual(self.rows()[0]["state"], "eth0 \u00b7 " + ("connected" if up else "not connected"))
 
     def shown(self, family, **more):
         settings = {family + ".method": "auto", family + ".addresses": "", family + ".gateway": "", family + ".dns": "",
                     family + ".ignore-auto-dns": "no"}
         return {"target": ("net:" if family == "ipv4" else "net6:") + "a" * 64, "settings": settings, **more}
 
-    def test_a_manager_that_takes_changes_adds_the_three_rows_with_their_exact_target(self):
+    def test_a_manager_that_takes_changes_makes_the_method_a_pick_and_the_values_typed_rows(self):
+        # decisions 9 and 13: the method a pick of what this machine sets (automatic, manual), the address, the gateway
+        # and the dns typed rows, each with its exact target; the address and the gateway dimmed while it is automatic
         self.write("show.json", self.shown("ipv4"))
         self.write("show6.json", self.shown("ipv6"))
         page, rows = self.rows("wifi", "wlan0")
-        self.assertEqual([text for group, text in rows if group == "ipv4"], [
-            "ipv4 automatic", "address 192.0.2.9/24", "gateway 192.0.2.1", "DNS 192.0.2.53",
-            "set a fixed ipv4 address", "use automatic ipv4 address", "set ipv4 DNS servers"])
-        self.assertEqual({row["id"]: row.get("columns") for row in page["rows"] if "dns" in row["id"] and not row.get("tool")},
-                         {"dns": ["automatic"], "ipv6:dns": ["automatic"]})
-        tools = {row["id"]: row["tool"] for row in page["rows"] if row.get("tool")}
-        self.assertEqual(sorted(tools), ["automatic", "ipv6:automatic", "ipv6:set-address", "ipv6:set-dns", "set-address", "set-dns"])
-        self.assertEqual(tools["set-address"], {"name": "wifi_address", "arguments": {"device": "net:" + "a" * 64, "address": "", "gateway": "none"},
-            "ask": ["address", "gateway"], "said": "set a fixed ipv4 address"})
-        self.assertEqual(tools["ipv6:automatic"], {"name": "wifi_auto", "arguments": {"device": "net6:" + "a" * 64}, "said": "use automatic ipv6 address"})
-        self.assertEqual(tools["ipv6:set-dns"]["arguments"], {"device": "net6:" + "a" * 64, "servers": "auto"})
-        # a fixed profile whose link is down still shows what was typed, and DNS typed by hand is not called automatic
+        self.assertEqual([(text, value) for group, text, value in self.said(page) if group == "ipv4"],
+                         [("method", "automatic"), ("address", "192.0.2.9/24"), ("gateway", "192.0.2.1"), ("dns", "automatic")])
+        method = next(row for row in page["rows"] if row["id"] == "method")
+        self.assertEqual((method["row_kind"], method["step"]["kind"], [v["sent"] for v in method["step"]["values"]]), ("choice", "pick", ["automatic", "manual"]))
+        self.assertEqual(method["step"]["values"][0]["tool"], {"name": "wifi_auto", "arguments": {"device": "net:" + "a" * 64}, "said": "automatic"})
+        self.assertEqual(method["step"]["values"][1]["tool"], {"name": "wifi_address", "arguments": {"device": "net:" + "a" * 64, "address": "192.0.2.9/24",
+                                                               "gateway": "192.0.2.1"}, "said": "manual"})
+        self.assertEqual([row["id"] for row in page["rows"] if row.get("muted")], ["address", "gateway", "ipv6:address", "ipv6:gateway"])
+        dns = next(row for row in page["rows"] if row["id"] == "ipv6:dns")
+        self.assertEqual((dns["row_kind"], dns["tool"]), ("text", {"name": "wifi_dns", "arguments": {"device": "net6:" + "a" * 64}, "ask": ["servers"], "said": "dns"}))
+        # a manual profile whose link is down still shows what was typed, each value a typed row, and dns typed by hand is not called automatic
         fixed = self.shown("ipv4")
         fixed["settings"].update({"ipv4.method": "manual", "ipv4.addresses": "192.0.2.77/24, 192.0.2.78/24", "ipv4.gateway": "192.0.2.1",
                                   "ipv4.dns": "192.0.2.5", "ipv4.ignore-auto-dns": "yes"})
@@ -1279,24 +1288,28 @@ python3() {   # lib/network.py's answer for one family: its JSON on stdout, a re
         self.write("addr.json", [{"ifname": "eth0", "operstate": "DOWN", "addr_info": []}])
         self.write("route4.json", [])
         page, rows = self.rows()
-        self.assertEqual([text for group, text in rows if group == "ipv4"][:5],
-            ["ipv4 fixed", "address 192.0.2.77/24", "address 192.0.2.78/24", "gateway 192.0.2.1", "DNS 192.0.2.53"])
-        self.assertNotIn("columns", next(row for row in page["rows"] if row["id"] == "dns"))
+        self.assertEqual([(text, value) for group, text, value in self.said(page) if group == "ipv4"],
+                         [("method", "manual"), ("address", "192.0.2.77/24"), ("address", "192.0.2.78/24"), ("gateway", "192.0.2.1"), ("dns", "192.0.2.53")])
+        typed = {row["id"]: row["tool"] for row in page["rows"] if row.get("row_kind") == "text" and row["group"] == "ipv4"}
+        self.assertEqual(typed, {
+            "address": {"name": "wired_address", "arguments": {"device": "net:" + "a" * 64, "gateway": "192.0.2.1"}, "ask": ["address"], "said": "address"},
+            "gateway": {"name": "wired_address", "arguments": {"device": "net:" + "a" * 64, "address": "192.0.2.77/24"}, "ask": ["gateway"], "said": "gateway"},
+            "dns": {"name": "wired_dns", "arguments": {"device": "net:" + "a" * 64}, "ask": ["servers"], "said": "dns"}})
         (self.page / "root/etc/resolv.conf").unlink()
-        self.assertIn(("ipv4", "DNS 192.0.2.5"), self.rows()[1])
+        self.assertIn(("ipv4", "dns", "192.0.2.5"), self.said(self.rows()[0]))
 
     def test_a_manager_that_cannot_take_a_change_says_why_once_and_offers_no_row_that_refuses(self):
         # dhcpcd 10.5.x, as on Void: the values, then one muted line for the page, no edit row (v0.181: three rows that refused)
         why = "a fixed address or DNS is not set from here: dhcpcd 10.5.2 can stop when asked to change"
         self.write("show.json", self.shown("ipv4", mutable=False, why=why))
         page, rows = self.rows()
-        self.assertEqual([text for group, text in rows if group == "ipv4"],
-            ["ipv4 automatic", "address 192.0.2.9/24", "gateway 192.0.2.1", "DNS 192.0.2.53"])
+        self.assertEqual([(text, value) for group, text, value in self.said(page) if group == "ipv4"],
+            [("method", "automatic"), ("address", "192.0.2.9/24"), ("gateway", "192.0.2.1"), ("dns", "192.0.2.53")])
         self.assertEqual(page["rows"][-1], {"id": "held", "group": None, "text": "not set from here", "muted": True,
                                             "columns": ["dhcpcd 10.5.2 can stop when asked to change"]},
                          "the last row, where the dialog sets a summary apart: the manager's own cause before any other")
         self.assertEqual([row["id"] for row in page["rows"] if row.get("muted")], ["held"], "said once")
-        self.assertFalse([row for row in page["rows"] if row.get("tool")])
+        self.assertFalse([row for row in page["rows"] if row.get("tool") or row.get("step")])
         # a refusal of the read is said in its own words, under that family's values
         self.write("show6.json", {"status": "unconfirmed"})
         (self.page / "show6.refused").write_text("the native network profile changed; refresh the page\n")
@@ -1317,7 +1330,7 @@ python3() {   # lib/network.py's answer for one family: its JSON on stdout, a re
             (self.page / (action + ".refused")).write_text("this interface has no active NetworkManager profile; its native manager keeps control\n")
         page, rows = self.rows()
         self.assertEqual(page["rows"][-1], {"id": "held", "group": None, "text": "not set from here", "muted": True,
-                                            "columns": ["no connection is in use"]})
+                                            "columns": ["no connection in use"]})
         self.assertEqual([row["id"] for row in page["rows"] if row.get("muted")], ["held"])
         self.assertFalse([text for group, text in rows if "NetworkManager" in text or "native" in text])
         # NetworkManager that did not answer is said as that, under each family, with no line that guesses why.
@@ -1333,14 +1346,13 @@ python3() {   # lib/network.py's answer for one family: its JSON on stdout, a re
         # an older dhcpcd sets IPv4 and nothing here sets IPv6: the page still ends in what it takes, or in why not
         self.write("show.json", self.shown("ipv4"))
         page, rows = self.rows()
-        self.assertEqual([text for group, text in rows if group == "ipv4"][-3:],
-                         ["set a fixed ipv4 address", "use automatic ipv4 address", "set ipv4 DNS servers"])
-        self.assertEqual(page["rows"][-1], {"id": "ipv6:held", "group": "ipv6", "text": "ipv6 is not set from here", "muted": True,
-                                            "columns": ["no manager here takes its settings"]})
-        self.assertEqual([row["id"] for row in page["rows"] if row.get("muted")], ["ipv6:held"])
+        self.assertEqual([row["id"] for row in page["rows"] if row["group"] == "ipv4" and (row.get("step") or row.get("tool"))], ["method", "dns"])
+        self.assertEqual(page["rows"][-1], {"id": "ipv6:held", "group": "ipv6", "text": "not set from here", "muted": True,
+                                            "columns": ["no network manager here"]})
+        self.assertEqual([row["id"] for row in page["rows"] if row.get("muted")], ["address", "gateway", "ipv6:held"], "dimmed while automatic, and the family said once")
 
     def test_only_this_sections_own_interface_has_a_page(self):
-        self.call("provide_network_rows", "lan", "wlan0", expected=1)
+        self.call("provide_network_rows", "wired", "wlan0", expected=1)
         self.call("provide_network_rows", "wifi", "eth0", expected=1)
         self.call("provide_network_rows", "vpn", "eth0", expected=1)
 

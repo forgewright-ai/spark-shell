@@ -246,19 +246,20 @@ pub fn ai_access() -> &'static str {
 /// Steps this machine counts as risky whatever their provider says (the hint is the provider's word,
 /// the risk is decided here): a saved password gone, a window closed with its work, a layout written
 /// over, a new device trusted.
-pub const LOCAL_RISK: [&str; 3] = ["wifi_forget", "window_close", "bt_pair"];
+pub const LOCAL_RISK: [&str; 3] = ["wifi_forget", "window_close", "bluetooth_pair"];
 
 /// Steps a person's own pick runs with no question, though their provider asks for a person's grant: a network
 /// or a device connected or let go, a radio's power, a drive mounted, opened or ejected, a network drive
 /// connected, let go or set to connect at login. They asked nothing until v0.179 (a network drive, new in
 /// v0.183, asked after its password) and ask nothing on any desktop: the pick is the yes, and the grant goes
 /// with it. A plan's step and an undo of the same tools still wait for their question.
-pub const OWN_PICK: [&str; 12] = [
+pub const OWN_PICK: [&str; 13] = [
+    "wifi_power",
     "wifi_connect",
     "wifi_disconnect",
-    "bt_connect",
-    "bt_disconnect",
-    "bt_power",
+    "bluetooth_connect",
+    "bluetooth_disconnect",
+    "bluetooth_power",
     "storage_mount",
     "storage_unmount",
     "storage_open",
@@ -277,7 +278,7 @@ pub const REMOVALS: [&str; 16] = [
     "storage_forget",
     "clipboard_remove",
     "wifi_forget",
-    "bt_remove",
+    "bluetooth_forget",
     "keyboard_remove",
     "printers_remove",
     "vpn_remove",
@@ -396,8 +397,8 @@ pub const SETTINGS: [(&str, &str, &str); 16] = [
     ("bar", "bar", "the status bar"),
     ("home", "home dialog", "apps, search and ask"),
     ("wifi", "wi-fi", "networks"),
-    ("bt", "bluetooth", "devices nearby"),
-    ("lan", "network", "wired, VPN and firewall"),
+    ("bluetooth", "bluetooth", "devices nearby"),
+    ("wired", "network", "wired, vpn, firewall"),
     ("output", "sound", "output, microphone, media"),
     ("storage", "storage", "drives and free space"),
     ("keyboard", "input", "keyboard, mouse, touchpad"),
@@ -418,11 +419,23 @@ pub const PRIVATE_SECTIONS: [&str; 3] = ["passwords", "accounts", CLIPBOARD_SECT
 /// The clipboard's history (A4): its entries show on its own page alone, never among Home's finds.
 pub const CLIPBOARD_SECTION: &str = "clipboard";
 
+/// A network target's two sentences, whole for the catalogs: none in the list, and which one of those listed.
+const NETWORK_ASKS: [(&str, &str, &str); 8] = [
+    ("network", "no network here", "Which network?"),
+    ("bluetooth device", "no bluetooth device here", "Which bluetooth device?"),
+    ("bluetooth adapter", "no bluetooth adapter here", "Which bluetooth adapter?"),
+    ("vpn profile", "no vpn profile here", "Which vpn profile?"),
+    ("vpn change", "no vpn change here", "Which vpn change?"),
+    ("network adapter", "no network adapter here", "Which network adapter?"),
+    ("firewall", "no firewall here", "Which firewall?"),
+    ("firewall rule", "no firewall rule here", "Which firewall rule?"),
+];
+
 /// The group a row of Settings sits under, its heading (#137).
 pub fn setting_group(label: &str) -> &'static str {
     match label {
         "theme" | "display" | "bar" | "home" => "appearance",
-        "wifi" | "bt" | "lan" => "connect",
+        "wifi" | "bluetooth" | "wired" => "connect",
         "output" | "storage" | "keyboard" | "printers" => "devices",
         _ => "you",
     }
@@ -499,7 +512,7 @@ pub fn thing_of(label: &str) -> &'static str {
         "window" => "Window",
         "layout" => "Layout",
         "wifi" => "Network",
-        "bt" => "Device",
+        "bluetooth" => "Device",
         "storage" => "Drive",
         "theme" => "Theme",
         _ => "File",
@@ -1369,6 +1382,8 @@ pub struct App {
     /// The row a value was just changed on: the light stays on it while the list around it changes
     /// (the receipt and the Undo row come in above it), until a key moves it.
     pub keep_lit: Option<String>,
+    /// A page just opened that lights its row in use once its rows are read: wi-fi's network, bluetooth's device.
+    pub arrive: Option<usize>,
     /// Where the bar stood when a question's page opened (its sel, in the list or not): put back when the question
     /// is answered or let go, so keep working comes back to the row it was asked from (v0.129).
     pub question_back: Option<(usize, bool)>,
@@ -1648,6 +1663,7 @@ impl App {
             palette: None,
             last_view: None,
             keep_lit: None,
+            arrive: None,
             question_back: None,
             list_keys: false,
             pixels: false,
@@ -2157,12 +2173,12 @@ impl App {
         let active = self
             .running
             .as_ref()
-            .is_some_and(|(provider, _, step)| *provider == idx && step.call.name == "bt_pair");
+            .is_some_and(|(provider, _, step)| *provider == idx && step.call.name == "bluetooth_pair");
         let native = !self.cfg.spark_shell.is_empty()
             && self
                 .servers
                 .iter()
-                .any(|s| s.idx == idx && s.argv == [self.cfg.spark_shell.clone(), "provide".into(), "bt".into()]);
+                .any(|s| s.idx == idx && s.argv == [self.cfg.spark_shell.clone(), "provide".into(), "bluetooth".into()]);
         let kind = p.get("kind").and_then(Value::as_str).unwrap_or("");
         if active && native && kind == "dismiss" {
             if matches!(&self.mode, Mode::Pair { prov, kind, .. } if *prov == idx && kind == "display") {
@@ -2309,6 +2325,7 @@ impl App {
                     self.providers[idx].rows = rows;
                     self.hold_rows(idx);
                     self.providers[idx].ready = true;
+                    self.light_in_use();
                     if self.searching() {
                         self.relight(before);
                     }
@@ -2859,7 +2876,7 @@ impl App {
         if rows.is_empty() {
             return;
         }
-        if heading {
+        if heading && !crate::settings_tree::bare(&self.providers[p].label) {
             if !out.is_empty() {
                 out.push(Item::Blank);
             }
@@ -6411,7 +6428,39 @@ impl App {
         if let View::Folder(p, uri) = self.view.clone() {
             self.read_folder(p, &uri);
         }
+        self.arrive = None;
+        if let View::Section(p) = self.view {
+            if !self.in_list && matches!(self.providers[p].label.as_str(), "wifi" | "bluetooth") {
+                self.arrive = Some(p);
+                self.light_in_use();
+            }
+        }
         self.workspace_arrive();
+    }
+
+    /// Wi-fi and bluetooth open on the row in use (the owner, 2026-12-24): the network or device connected; on
+    /// bluetooth with none, the first paired device, else the switch. Once, when the page's rows are there.
+    fn light_in_use(&mut self) {
+        let Some(p) = self.arrive else { return };
+        if self.view != View::Section(p) || !self.providers[p].ready || self.providers[p].rows.rows.is_empty() {
+            return;
+        }
+        self.arrive = None;
+        let picks = self.picks();
+        let row = |want: &dyn Fn(&crate::model::Row) -> bool| {
+            picks
+                .iter()
+                .position(|it| matches!(it, Item::Row(q, _) if *q == p) && self.row_ref(it).is_some_and(want))
+        };
+        let at = row(&|r| r.sign == "dot").or_else(|| {
+            (self.providers[p].label == "bluetooth")
+                .then(|| row(&|r| r.tool.as_ref().is_some_and(|t| t.name == "bluetooth_connect")).or_else(|| row(&|r| r.switch.is_some())))
+                .flatten()
+        });
+        if let Some(i) = at {
+            self.sel = i;
+            self.in_list = true;
+        }
     }
 
     /// A word typed alone that names a place: its view. "calendar" and "settings" are places, and
@@ -7934,8 +7983,8 @@ impl App {
             "firewall_rule" | "firewall_remove_rule" => "rule",
             "firewall_enable" | "firewall_disable" | "firewall_defaults" | "firewall_confirm" | "firewall_cancel" | "firewall_undo" | "firewall_reconcile"
             | "firewall_adopt" => "target",
-            "lan_address" | "lan_auto" | "lan_dns" | "wifi_address" | "wifi_auto" | "wifi_dns" => "device",
-            "bt_power" => "adapter",
+            "wired_address" | "wired_auto" | "wired_dns" | "wifi_address" | "wifi_auto" | "wifi_dns" => "device",
+            "bluetooth_power" => "adapter",
             "vpn_restore" => "receipt",
             "vpn_connect"
             | "vpn_authenticate"
@@ -7954,7 +8003,7 @@ impl App {
     }
 
     fn native_target(tool: &str) -> bool {
-        Self::target_noun(tool).is_some() && matches!(tool.split('_').next(), Some("wifi" | "lan" | "bt" | "storage" | "vpn" | "firewall"))
+        Self::target_noun(tool).is_some() && matches!(tool.split('_').next(), Some("wifi" | "wired" | "bluetooth" | "storage" | "vpn" | "firewall"))
     }
 
     fn target_reference(tool: &str, value: &str) -> bool {
@@ -7962,10 +8011,10 @@ impl App {
         match (tool.split('_').next(), Self::target_key(tool)) {
             (Some("firewall"), "rule") => value.len() == 32 && value.bytes().all(|c| c.is_ascii_hexdigit()),
             (Some("firewall"), _) => value.starts_with("firewall:"),
-            (Some("lan" | "wifi"), "device") => value.starts_with("net:") || value.starts_with("net6:"),
+            (Some("wired" | "wifi"), "device") => value.starts_with("net:") || value.starts_with("net6:"),
             (Some("wifi"), _) => ["wifi:", "wifi-ap:", "wifi-device:"].iter().any(|prefix| value.starts_with(prefix)),
-            (Some("bt"), "adapter") => value.starts_with("bt-adapter:"),
-            (Some("bt"), _) => value.starts_with("bt:"),
+            (Some("bluetooth"), "adapter") => value.starts_with("bt-adapter:"),
+            (Some("bluetooth"), _) => value.starts_with("bt:"),
             (Some("storage"), _) => value.starts_with("storage:"),
             (Some("vpn"), "profile") => value.starts_with("vpn:"),
             (Some("vpn"), "receipt") => ["vpn-recovery:", "vpn-connection:", "vpn-created:"]
@@ -7979,12 +8028,12 @@ impl App {
         match tool {
             "firewall_rule" | "firewall_remove_rule" => Some("firewall rule"),
             "firewall_enable" | "firewall_disable" | "firewall_defaults" | "firewall_confirm" | "firewall_cancel" | "firewall_undo" | "firewall_reconcile"
-            | "firewall_adopt" => Some("managed firewall policy"),
+            | "firewall_adopt" => Some("firewall"),
             "output_use" => Some("output device"),
             "microphone_use" => Some("microphone"),
             "apps_open" => Some("app"),
             "wifi_connect" | "wifi_disconnect" | "wifi_forget" => Some("network"),
-            "vpn_restore" => Some("VPN recovery"),
+            "vpn_restore" => Some("vpn change"),
             "vpn_connect"
             | "vpn_authenticate"
             | "vpn_connect_saved"
@@ -7996,11 +8045,11 @@ impl App {
             | "vpn_address"
             | "vpn_route"
             | "vpn_routing"
-            | "vpn_wireguard_routes" => Some("VPN profile"),
-            "bt_connect" | "bt_disconnect" | "bt_remove" => Some("Bluetooth device"),
-            "bt_power" => Some("Bluetooth adapter"),
+            | "vpn_wireguard_routes" => Some("vpn profile"),
+            "bluetooth_connect" | "bluetooth_disconnect" | "bluetooth_forget" => Some("bluetooth device"),
+            "bluetooth_power" => Some("bluetooth adapter"),
             "storage_mount" | "storage_unmount" | "storage_open" | "storage_eject" => Some("drive"),
-            "lan_address" | "lan_auto" | "lan_dns" | "wifi_address" | "wifi_auto" | "wifi_dns" => Some("network interface"),
+            "wired_address" | "wired_auto" | "wired_dns" | "wifi_address" | "wifi_auto" | "wifi_dns" => Some("network adapter"),
             "window_focus" | "window_close" | "window_move" | "window_place" => Some("window"),
             _ => None,
         }
@@ -8136,9 +8185,7 @@ impl App {
                     && (Self::target_key(&call.name) != "rule" || offered.arguments.get("rule").and_then(Value::as_str) == Some(target))
             });
             if !current || (!explicit.is_empty() && !explicit.contains(&policy)) {
-                return Some(spark_theme::lang::tr(
-                    "the selected firewall policy or rule is no longer current; refresh and select it again",
-                ));
+                return Some(spark_theme::lang::tr("that rule changed -- reopen the firewall"));
             }
         }
         if Self::names_in(rows, &call.name, Self::target_key(&call.name)).iter().any(|n| n == target)
@@ -8158,6 +8205,15 @@ impl App {
                     "{} {names}",
                     spark_theme::lang::tr(if output { "Which output device?" } else { "Which microphone?" })
                 )
+            });
+        }
+        // a network target: one sentence a noun, in the person's language (group three's words)
+        if let Some((_, none, which)) = NETWORK_ASKS.iter().find(|(n, ..)| *n == noun) {
+            return Some(if choices.is_empty() {
+                spark_theme::lang::tr(none)
+            } else {
+                let names = choices.iter().take(6).cloned().collect::<Vec<_>>().join(", ");
+                format!("{} {names}", spark_theme::lang::tr(which))
             });
         }
         if choices.is_empty() {

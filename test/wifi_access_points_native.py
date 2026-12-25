@@ -90,7 +90,7 @@ def main(exercise=None, hidden=False):
             points = []
             for attempt in range(150):
                 rows = call()
-                if rows == {"status": "failed", "receipt": "native access points changed during discovery; refresh the networks"}:
+                if rows == {"status": "failed", "receipt": "native access points changed during discovery -- reopen wi-fi"}:
                     time.sleep(.2)
                     continue
                 assert isinstance(rows, list), rows

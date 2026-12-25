@@ -24,8 +24,8 @@ time|keyboard, battery, time, notifications'
 BAR_TABLE='pad|now|-|toggle|bar_here_always|bar_fact_pad|bar_click_pad|minimized count|how many windows are minimized|-
 reminder|now|-|-|bar_here_always|bar_fact_due|bar_click_due|reminder due|a reminder that is due|reminders
 media|now|-|toggle|bar_here_media|bar_fact_media|bar_click_media|now playing|now playing: a click plays or pauses it, the wheel skips|media
-wired|network|-|-|bar_here_lan|bar_fact_lan|bar_click_open|wired network|the wired network|lan
-bluetooth|network|-|-|bar_here_bt|bar_fact_bt|bar_click_open|bluetooth|bluetooth|bt
+wired|network|-|-|bar_here_lan|bar_fact_lan|bar_click_open|wired network|the wired network|wired
+bluetooth|network|-|-|bar_here_bt|bar_fact_bt|bar_click_open|bluetooth|bluetooth|bluetooth
 wifi|network|level|-|bar_here_wifi|bar_fact_wifi|bar_click_open|wi-fi|wi-fi and its signal|wifi
 brightness|screen|level|-|bar_here_light|bar_fact_light|bar_click_light|brightness|the brightness of the screen the bar is on|display
 microphone|sound|level|-|bar_here_always|bar_fact_mic|bar_click_sound|microphone|the microphone, a red dot while something records|sound

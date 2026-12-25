@@ -42,33 +42,35 @@ provide_vpn_rows() {
     if printf '%s\n' '{"action":"list","target":null,"value":null}' | vpn_request > "$TMP/vpn.profiles"; then
         provide_vpn_recoveries > "$TMP/vpn.recoveries"
         provide_vpn_drafts > "$TMP/vpn.drafts"
-        jq -c --arg person "${PROVIDE_PERSON:-}" --slurpfile recovery "$TMP/vpn.recoveries" --slurpfile drafts "$TMP/vpn.drafts" 'def clean: '"$SCRUB_JQ"'; {title:"vpn", state:(if any(.[]; .connected) then "connected" elif length==0 then "no profiles" else "not connected" end), rows:[.[] | . as $profile | {
+        jq -c --arg person "${PROVIDE_PERSON:-}" --slurpfile recovery "$TMP/vpn.recoveries" --slurpfile drafts "$TMP/vpn.drafts" --slurpfile T "$(lang_json)" 'def clean: '"$SCRUB_JQ"'; def tr: ($T[0][.] // .);
+            def fam($w; $f): ($f + " " + $w | tr);   # one msgid a family: "ipv4 dns servers", "ipv6 dns servers"
+            {title:"vpn", state:((if any(.[]; .connected) then "connected" elif length==0 then "no profiles" else "not connected" end) | tr), rows:[.[] | . as $profile | {
             id:.id, text:.name, sign:(if .connected then "on" else "blank" end),
-            columns:[({wireguard:"WireGuard",openvpn:"OpenVPN"}[.type] // .type), (if .connected then "connected" elif (.active|length)>0 then "changing" else "disconnected" end)],
+            columns:[({wireguard:"WireGuard",openvpn:"OpenVPN"}[.type] // .type), ((if .connected then "connected" elif (.active|length)>0 then "changing" else "not connected" end) | tr)],
             uuid:.uuid,   # for a proof to find the row by; a person reads the name, the kind and the state
             tool:(if .mutable then {name:(if (.active|length)>0 then "vpn_disconnect" else "vpn_connect" end), arguments:{profile:.id}} else null end),
             more:(if .mutable and (.active|length)==0 then
-                [{name:"vpn_remove", arguments:{profile:.id}, said:"remove saved profile"}]
+                [{name:"vpn_remove", arguments:{profile:.id}, said:("remove" | tr)}]
                 + (if .type=="openvpn" and $person=="1" then
-                    [{name:"vpn_authenticate",arguments:{profile:.id},ask:["password","certificate_password"],said:"connect with private credentials"},
-                     {name:"vpn_connect_saved",arguments:{profile:.id},said:"connect with saved keyring credentials"}] else [] end)
+                    [{name:"vpn_authenticate",arguments:{profile:.id},ask:["password","certificate_password"],said:("connect with a password" | tr)},
+                     {name:"vpn_connect_saved",arguments:{profile:.id},said:("connect with the saved password" | tr)}] else [] end)
                 + (if .type=="wireguard" then [.peers[] | select(.public_key!="unavailable") |
-                    {name:"vpn_wireguard_endpoint", arguments:{profile:$profile.id,peer:.public_key}, ask:["host","port"], said:("peer endpoint " + .endpoint)}]
-                   else [{name:"vpn_openvpn_endpoint", arguments:{profile:.id,transport:.transport}, ask:["host","port"], said:("server " + .endpoint)}] end)
-                + ["ipv4","ipv6" | {name:"vpn_dns", arguments:{profile:$profile.id,family:.,servers:"auto"},ask:["servers"],said:(. + " DNS servers")}]
+                    {name:"vpn_wireguard_endpoint", arguments:{profile:$profile.id,peer:.public_key}, ask:["host","port"], said:(.endpoint as $e | "endpoint %s" | tr | sub("%s"; $e))}]
+                   else [{name:"vpn_openvpn_endpoint", arguments:{profile:.id,transport:.transport}, ask:["host","port"], said:(.endpoint as $e | "server %s" | tr | sub("%s"; $e))}] end)
+                + ["ipv4","ipv6" | {name:"vpn_dns", arguments:{profile:$profile.id,family:.,servers:"auto"},ask:["servers"],said:fam("dns servers"; .)}]
                 + ["ipv4","ipv6" | . as $family |
-                    {name:"vpn_address",arguments:{profile:$profile.id,family:$family},ask:["method","addresses","gateway"],said:($family + " addresses")},
-                    {name:"vpn_route",arguments:{profile:$profile.id,family:$family},ask:["destination","gateway","metric","present"],said:($family + " static route")},
-                    {name:"vpn_routing",arguments:{profile:$profile.id,family:$family},ask:["automatic","default_route"],said:($family + " routing policy")}]
+                    {name:"vpn_address",arguments:{profile:$profile.id,family:$family},ask:["method","addresses","gateway"],said:fam("addresses"; $family)},
+                    {name:"vpn_route",arguments:{profile:$profile.id,family:$family},ask:["destination","gateway","metric","present"],said:fam("routes"; $family)},
+                    {name:"vpn_routing",arguments:{profile:$profile.id,family:$family},ask:["automatic","default_route"],said:fam("routing"; $family)}]
                 + (if .type=="wireguard" then [.peers[] | select(.public_key!="unavailable") |
-                    {name:"vpn_wireguard_routes",arguments:{profile:$profile.id,peer:.public_key,networks:(if (.allowed_ips|length)==0 then "none" else .allowed_ips|join(",") end)},ask:["networks"],said:"peer allowed networks"}] else [] end)
+                    {name:"vpn_wireguard_routes",arguments:{profile:$profile.id,peer:.public_key,networks:(if (.allowed_ips|length)==0 then "none" else .allowed_ips|join(",") end)},ask:["networks"],said:("allowed ips" | tr)}] else [] end)
                 else [] end)
         }]} | .rows += $recovery[0].rows + $drafts[0].rows |
         .short=[.rows[].id] | walk(if type=="string" then clean else . end)' "$TMP/vpn.profiles"
     elif vpn_here; then   # NetworkManager is here and did not answer this read
-        provide_vpn_unavailable "$(tl 'not read')" "$(tl 'the VPN profiles could not be read')"
+        provide_vpn_unavailable "$(tl 'not read')" "$(tl 'vpn profiles could not be read')"
     else   # a direct provider read, or the manager stopped after discovery
-        provide_vpn_unavailable "$(tl 'not available here')" "$(tl 'VPN needs access to NetworkManager')"
+        provide_vpn_unavailable "$(tl 'not available')" "$(tl 'needs NetworkManager')"
     fi
 }
 provide_vpn_unavailable() {   # STATE TEXT -- the one quiet row, in the person's language; jq quotes the words
@@ -77,16 +79,16 @@ provide_vpn_unavailable() {   # STATE TEXT -- the one quiet row, in the person's
 provide_vpn_drafts() {
     if ! provide_person_ok; then printf '%s\n' '{"rows":[]}'; return; fi
     if ! printf '%s\n' '{"action":"prepared-list","target":null,"value":null}' | vpn_request > "$TMP/vpn.pending"; then
-        printf '%s\n' '{"rows":[{"id":"vpn:drafts-unavailable","text":"prepared profiles could not be read","columns":[],"tool":null,"more":[],"muted":true}]}'
+        jq -cn --arg t "$(tl 'drafts could not be read')" '{rows:[{id:"vpn:drafts-unavailable",text:$t,columns:[],tool:null,more:[],muted:true}]}'
         return
     fi
-    jq -c 'def clean: '"$SCRUB_JQ"'; {rows:([.[] | {id:.prepared,text:("review prepared " + .name),columns:[({wireguard:"WireGuard",openvpn:"OpenVPN"}[.type] // .type),"not saved"],
-        tool:null,more:[{name:"vpn_import_cancel",arguments:{prepared:.prepared},said:"cancel prepared profile"}],
+    jq -c --slurpfile T "$(lang_json)" 'def clean: '"$SCRUB_JQ"'; def tr: ($T[0][.] // .); {rows:([.[] | {id:.prepared,text:(.name as $n | "review %s" | tr | sub("%s"; $n)),columns:[({wireguard:"WireGuard",openvpn:"OpenVPN"}[.type] // .type),("not saved" | tr)],
+        tool:null,more:[{name:"vpn_import_cancel",arguments:{prepared:.prepared},said:("discard" | tr)}],
         children:("spark-shell://vpn/rows/prepared/" + .prepared),sign:"opens"}]
-        + [{id:"vpn:import",text:"import VPN profile",columns:[],more:[],tool:{name:"vpn_prepare_import",arguments:{},ask:["protocol","source","name"]}},
-           {id:"vpn:create-wireguard",text:"create WireGuard profile",columns:[],more:[],tool:{name:"vpn_prepare_wireguard",arguments:{},
+        + [{id:"vpn:import",text:("import a vpn profile" | tr),columns:[],more:[],tool:{name:"vpn_prepare_import",arguments:{},ask:["protocol","source","name"]}},
+           {id:"vpn:create-wireguard",text:("add a WireGuard profile" | tr),columns:[],more:[],tool:{name:"vpn_prepare_wireguard",arguments:{},
             ask:["name","host","port","address","allowed_ips","peer","private_key","preshared_key"]}},
-           {id:"vpn:create-openvpn",text:"create OpenVPN profile",columns:[],more:[],tool:{name:"vpn_prepare_openvpn",arguments:{},
+           {id:"vpn:create-openvpn",text:("add an OpenVPN profile" | tr),columns:[],more:[],tool:{name:"vpn_prepare_openvpn",arguments:{},
             ask:["name","host","port","transport","authentication","username","ca","certificate","private_key_file"]}}])} |
         walk(if type=="string" then clean else . end)' "$TMP/vpn.pending"
 }
@@ -95,21 +97,21 @@ provide_vpn_recoveries() {   # [CURSOR] -- bounded history pages, including unco
         vpn_request > "$TMP/vpn.history"; then
         printf '%s\n' '{"rows":[],"unreadable":true,"next":null}' > "$TMP/vpn.history"
     fi
-    jq -c 'def clean: '"$SCRUB_JQ"'; {title:"vpn recovery",state:"changes that can be taken back",rows:
-        ([.rows[] | {id:.id, text:("recover " + .action + ": " + .name),
-            columns:[(if .available then "can be taken back" else "not confirmed: refresh the profile" end)], uuid:.uuid,
+    jq -c --slurpfile T "$(lang_json)" 'def clean: '"$SCRUB_JQ"'; def tr: ($T[0][.] // .); {title:("vpn changes" | tr),state:("changes you can undo" | tr),rows:
+        ([.rows[] | {id:.id, text:.name,
+            columns:[((if .available then "can be undone" else "not confirmed -- reopen" end) | tr)], uuid:.uuid,
             tool:(if .available then {name:"vpn_restore",arguments:{receipt:.id}} else null end),more:[]}]
-        + (if .next!=null then [{id:("vpn:recovery-page:" + .next),text:"more recovery history",tool:null,more:[],columns:[],children:("spark-shell://vpn/rows/recoveries/" + .next)}] else [] end)
-        + (if .unreadable then [{id:"vpn:recovery-unavailable",text:"some recovery history could not be read",tool:null,more:[],columns:[],muted:true}] else [] end))} |
+        + (if .next!=null then [{id:("vpn:recovery-page:" + .next),text:("more" | tr),tool:null,more:[],columns:[],children:("spark-shell://vpn/rows/recoveries/" + .next)}] else [] end)
+        + (if .unreadable then [{id:"vpn:recovery-unavailable",text:("some changes could not be read" | tr),tool:null,more:[],columns:[],muted:true}] else [] end))} |
         .short=[.rows[].id] | walk(if type=="string" then clean else . end)' "$TMP/vpn.history"
 }
 provide_vpn_prepared() {   # REFERENCE -- private draft, revalidated before every review
     provide_person_ok || return 1
     jq -cn --arg reference "$1" '{action:"prepared-show",target:$reference,value:null}' |
         vpn_request > "$TMP/vpn.review" || return 1
-    jq -c --arg reference "$1" 'def clean: '"$SCRUB_JQ"';
-        def detail($name; $values): {text:$name,columns:$values,tool:null,more:[],muted:true};
-        {title:"review VPN profile",state:"not saved; no connection will be made",rows:
+    jq -c --arg reference "$1" --slurpfile T "$(lang_json)" 'def clean: '"$SCRUB_JQ"'; def tr: ($T[0][.] // .);
+        def detail($name; $values): {text:($name | tr),columns:$values,tool:null,more:[],muted:true};
+        {title:("review vpn profile" | tr),state:("not saved, not connected" | tr),rows:
             ([detail("name";[.name]),detail("type";[.type])]
             + (if .interface!="" then [detail("interface";[.interface])] else [] end)
             + (if .type=="openvpn" then [detail("server";[.endpoint,.transport]),detail("authentication";[.authentication])]
@@ -118,12 +120,12 @@ provide_vpn_prepared() {   # REFERENCE -- private draft, revalidated before ever
             + (. as $review | ["ipv4","ipv6" | . as $family | $review[$family] |
                 if (has("addresses") and has("routes") and has("dns") and has("gateway") and has("allow_default_route") and has("automatic_routes")) then
                 detail($family + " addressing";[.method] + .addresses + (if .gateway!="" then ["gateway " + .gateway] else [] end)),
-                detail($family + " DNS";[(if .automatic_dns then "automatic DNS allowed" else "explicit DNS only" end)] + .dns),
-                detail($family + " routes";[(if .allow_default_route then "default route allowed" else "no default route" end),
-                    (if .automatic_routes then "automatic routes allowed" else "explicit routes only" end)] + .routes)
-                else detail($family;["native configuration unavailable"]) end])
-            + [{text:"save disconnected profile",columns:[],tool:{name:"vpn_import_create",arguments:{prepared:$reference}},more:[]},
-               {text:"cancel prepared profile",columns:[],tool:{name:"vpn_import_cancel",arguments:{prepared:$reference}},more:[]}])} |
+                detail($family + " dns";[((if .automatic_dns then "automatic dns" else "listed dns only" end) | tr)] + .dns),
+                detail($family + " routes";[((if .allow_default_route then "default route" else "no default route" end) | tr),
+                    ((if .automatic_routes then "automatic routes" else "listed routes only" end) | tr)] + .routes)
+                else detail($family;["not available" | tr]) end])
+            + [{text:("save" | tr),columns:[],tool:{name:"vpn_import_create",arguments:{prepared:$reference}},more:[]},
+               {text:("discard" | tr),columns:[],tool:{name:"vpn_import_cancel",arguments:{prepared:$reference}},more:[]}])} |
         .rows |= to_entries | .rows |= map(.value + {id:($reference + ":" + (.key|tostring))}) |
         .short=[.rows[].id] | walk(if type=="string" then clean else . end)' "$TMP/vpn.review"
 }

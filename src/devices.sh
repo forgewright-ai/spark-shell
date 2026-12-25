@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- devices: wifi, bluetooth and sound, as their tools answer
 # sets: FIREWALL_RULE WIFI_KEYS_ACL WIFI_KEYS_FOLDER
-# reads: DISTRO MODE OS REPO ROOT STATE_DIR TAB TMP YES
+# reads: BAR_SYS DISTRO MODE OS REPO ROOT STATE_DIR TAB TMP YES
 panel_lower() { printf '%s\n' "$*" | awk '{ print tolower($0) }'; }   # as awk lowers a list's names, so a name outside ASCII matches its own row
 network_permission_files() {   # fixed source/destination pairs; receipts never supply a root path
     printf '%s\n' \
@@ -196,10 +196,10 @@ native_permissions_current() {   # native_permissions_current DOMAIN -> 0 when e
     done
 }
 firewall_setup_need() {   # -> what the firewall still needs from spark-shell on desktop, in a few words; nothing when it is set up
-    command -v nft >/dev/null 2>&1 || { echo "$(tl 'the nftables package is not installed')"; return 0; }
+    command -v nft >/dev/null 2>&1 || { echo "$(tl 'nftables is not installed')"; return 0; }
     command -v pkexec >/dev/null 2>&1 || { echo "$(tl 'polkit is not installed')"; return 0; }
-    native_permissions_current firewall || { echo "$(tl 'its helper is missing or out of date')"; return 0; }
-    ! firewall_rule_needed || [ -s "$STATE_DIR/firewall.polkit" ] || echo 'its status needs a polkit rule here'
+    native_permissions_current firewall || { echo "$(tl 'the firewall helper is missing or old')"; return 0; }
+    ! firewall_rule_needed || [ -s "$STATE_DIR/firewall.polkit" ] || echo "$(tl 'reading it needs a polkit rule')"
 }
 firewall_check() {   # the firewall row of check
     _fcn=$(firewall_setup_need)
@@ -272,19 +272,21 @@ wifi_tool() {   # -> nmcli | iwctl | wpa_cli | nothing; asked once a rows read
     elif command -v wpa_cli >/dev/null 2>&1 && wpa_cli -i "$_i" status >/dev/null 2>&1; then echo wpa_cli
     fi
 }
-wifi_why() {   # -> two lines: why no Wi-Fi service answers this account, and whose it is
-    _wy=$(wifi_if)
+wifi_may_not() {   # -> 0 where wpa_supplicant runs the radio for a group this user is not in (the page's "needs an administrator")
     for _wyd in "$ROOT/run/wpa_supplicant" "$ROOT/var/run/wpa_supplicant"; do
         [ -d "$_wyd" ] || continue
-        if [ ! -x "$_wyd" ] || { [ -S "$_wyd/$_wy" ] && [ ! -w "$_wyd/$_wy" ]; }; then   # wpa_supplicant runs it, for its group alone
-            _wyg=$(ls -ld "$_wyd" 2>/dev/null | awk '{ print $4 }')
-            echo "$(tl 'this account may not manage wi-fi')"
-            case $_wyg in root|'') echo "$(tl 'it is for root alone')" ;; *) echo "$(tl 'it is for members of the group %s' "$_wyg")" ;; esac
-            return 0
-        fi
+        if [ ! -x "$_wyd" ] || { [ -S "$_wyd/$(wifi_if)" ] && [ ! -w "$_wyd/$(wifi_if)" ]; }; then _wyg=$(ls -ld "$_wyd" 2>/dev/null | awk '{ print $4 }'); return 0; fi
     done
-    echo 'wi-fi is not available: no service is running'
-    echo 'NetworkManager, iwd or wpa_supplicant'
+    return 1
+}
+wifi_why() {   # -> two lines: why no Wi-Fi service answers this account, and whose it is
+    if wifi_may_not; then
+        echo "$(tl 'this user cannot manage wi-fi')"
+        case $_wyg in root|'') echo "$(tl 'only root can')" ;; *) echo "$(tl 'only the group %s can' "$_wyg")" ;; esac
+        return 0
+    fi
+    echo "$(tl 'no wi-fi service is running')"
+    echo "$(tl 'start NetworkManager, iwd or wpa_supplicant')"
 }
 wifi_owner() {   # -> the network manager here, or nothing
     for _cmd in nmcli iwctl wpa_cli NetworkManager iwd wpa_supplicant dhcpcd connmand wicked; do
@@ -303,9 +305,9 @@ wifi_offer() {
     esac
 }
 wifi_setup() {
-    _package=$(wifi_offer) || { echo "$(tl 'a network manager already runs this machine; another is not installed over it')"; return 1; }
+    _package=$(wifi_offer) || { echo "$(tl 'a network manager is already installed')"; return 1; }
     if [ "$MODE" = dry ]; then echo "$(tl 'would install %s and start its service' "$_package")"; return; fi
-    root_can || { echo "$(tl 'network setup needs system permission: run spark-shell desktop network setup at a terminal')"; return 1; }
+    root_can || { echo "$(tl 'network setup needs administrator rights -- run spark-shell desktop network setup')"; return 1; }
     pkg_install "$_package" || { echo "$(tl '%s could not be installed' "$_package")"; return 1; }
     case $(init_shape) in
         systemd) root_do systemctl enable --now NetworkManager || return 1 ;;
@@ -318,11 +320,11 @@ wifi_setup() {
             done
             if grep -q '^network:' "$ROOT/etc/group" 2>/dev/null && ! in_group network "$(id -un)"; then
                 root_do usermod -aG network "$(id -un)" || return 1
-                echo "$(tl 'network group membership takes effect at the next login')"
+                echo "$(tl 'the network group applies at your next login')"
             fi ;;
-        *) echo "$(tl 'installed; enable NetworkManager with the native service manager')"; return 1 ;;
+        *) echo "$(tl 'installed -- start NetworkManager with your service manager')"; return 1 ;;
     esac
-    echo "$(tl 'the native network manager is installed and running')"
+    echo "$(tl 'NetworkManager installed and running')"
 }
 wifi_level() { case $1 in ''|-|*[!0-9-]*|?*-*) echo 0; return ;; esac; _l=$(( ($1 + 100) * 2 )); [ "$_l" -ge 0 ] || _l=0; [ "$_l" -le 100 ] || _l=100; echo $(( (_l + 12) / 25 )); }   # wifi_level DBM -> 0..4
 wifi_strip() { sed 's/\x1b\[[0-9;]*m//g; s/^[ >]*//; s/ *$//'; }   # iwctl's colors and marks off
@@ -423,12 +425,33 @@ wifi_disconnect() {   # -> one line
         wpa_cli) wpa_cli -i "$_i" disconnect >/dev/null 2>&1 ;;
         *) wifi_why | sed -n 1p; return 1 ;;
     esac || { echo "$(tl 'could not disconnect')"; return 1; }
-    [ -z "$(wifi_connected)" ] || { echo "$(tl 'the wifi disconnect could not be confirmed')"; return 1; }
-    echo "disconnected${_c:+ from $_c}"
+    [ -z "$(wifi_connected)" ] || { echo "$(tl 'disconnect not confirmed')"; return 1; }
+    if [ -n "$_c" ]; then echo "$(tl 'disconnected from %s' "$_c")"; else echo "$(tl 'disconnected')"; fi
 }
 wifi_forget() {   # an exact native profile from discovery, never a label
-    wifi_is_ref "$1" || { echo "$(tl 'select the exact saved Wi-Fi profile from the current networks')"; return 1; }
+    wifi_is_ref "$1" || { echo "$(tl 'select a wi-fi network from the list')"; return 1; }
     wifi_profile_act forget "$1"
+}
+
+# the wi-fi radio, as the page's first row reads it: on, off, key where a switch of the machine blocks it (rfkill's hard
+# block: no program turns it), or none where no manager here turns it (only NetworkManager's radio is turned from here)
+wifi_radio() {
+    for _wrf in "$BAR_SYS"/class/rfkill/rfkill*; do
+        [ "$(cat "$_wrf/type" 2>/dev/null)" = wlan ] && [ "$(cat "$_wrf/hard" 2>/dev/null)" = 1 ] && { echo key; return 0; }
+    done
+    [ "$(wifi_tool)" = nmcli ] || { echo none; return 0; }
+    case $(nmcli radio wifi 2>/dev/null) in enabled) echo on ;; disabled) echo off ;; *) echo none ;; esac
+}
+wifi_power() {   # on|off -- the radio turned, read back
+    case $1 in on|off) ;; *) echo "$(tl 'wifi power: on or off')"; return 1 ;; esac
+    case $(wifi_radio) in
+        key) echo "$(tl 'off by its key')"; return 1 ;;
+        none) echo "$(tl 'no wi-fi service is running')"; return 1 ;;
+    esac
+    [ "$MODE" != dry ] || { echo "$(tl 'would turn wi-fi %s' "$1")"; return 0; }
+    nmcli radio wifi "$1" >/dev/null 2>&1 || { echo "$(tl 'wi-fi could not be turned %s' "$1")"; return 1; }
+    panel_forget wifi.scan; WIFI_TOOL_READ=''
+    case $1:$(wifi_radio) in on:on) echo "$(tl 'wi-fi on')" ;; off:off) echo "$(tl 'wi-fi off')" ;; *) echo "$(tl 'wi-fi could not be turned %s' "$1")"; return 1 ;; esac
 }
 
 # --- the network settings
@@ -497,7 +520,7 @@ network_live() {   # IF -> what the interface holds now, JSON: {up, ipv4: {addre
 }
 provide_network_rows() {   # SECTION DEVICE -> one connection's page, JSON: what it holds now, then the changes this machine's manager takes
     _ns=$1; _ni=$2
-    case $_ns in lan) _interfaces=$(bar_wired) ;; wifi) _interfaces=$(bar_wireless) ;; *) return 1 ;; esac
+    case $_ns in wired) _interfaces=$(bar_wired) ;; wifi) _interfaces=$(bar_wireless) ;; *) return 1 ;; esac
     printf '%s\n' "$_interfaces" | grep -qxF -- "$_ni" || return 1
     network_live "$_ni" > "$TMP/network.live"
     : > "$TMP/network.families"
@@ -508,7 +531,7 @@ provide_network_rows() {   # SECTION DEVICE -> one connection's page, JSON: what
             # NetworkManager does and no connection is in use (idle). Any other refusal is said in its own words.
             case $(jq -r '.status // empty' "$TMP/network.show" 2>/dev/null) in
                 absent) ;;
-                idle) _nidle='no connection is in use' ;;
+                idle) _nidle=$(tl 'no connection in use') ;;
                 *) _nw=$(cat "$TMP/network.error" | scrub_text) ;;
             esac
             echo null > "$TMP/network.show"
@@ -518,23 +541,38 @@ provide_network_rows() {   # SECTION DEVICE -> one connection's page, JSON: what
             . as $shown | $live[0] as $live | $live[$f] as $now |
             (if $shown then $shown.settings else null end) as $v |
             (if $shown then $shown.target else null end) as $target |
-            (if $v == null then (if ($now.addresses | length) == 0 then "no address" elif $now.local then "link-local only" elif $now.dynamic then "automatic" else "fixed" end)
-             else ({auto: "automatic", dhcp: "automatic", manual: "fixed", disabled: "off", ignore: "off", "link-local": "link-local only"}[$v[$f + ".method"]] // $v[$f + ".method"]) end) as $method |
+            (if $v == null then (if ($now.addresses | length) == 0 then "no address" elif $now.local then "link-local only" elif $now.dynamic then "automatic" else "manual" end)
+             else ({auto: "automatic", dhcp: "automatic", manual: "manual", disabled: "off", ignore: "off", "link-local": "link-local only"}[$v[$f + ".method"]] // $v[$f + ".method"]) end) as $method |
             (if ($now.addresses | length) > 0 then $now.addresses
              elif $v != null then [($v[$f + ".addresses"] // "") | split(",")[] | gsub("^ +| +$"; "") | select(length > 0)] else [] end) as $addresses |
             (if $now.gateway != "" then $now.gateway elif $v != null then ($v[$f + ".gateway"] // "") else "" end) as $gateway |
-            ([{id: "method", text: ($f + " " + ($method | tr))}]
-             + [$addresses | to_entries[] | {id: (if .key == 0 then "address" else "address-" + (.key + 1 | tostring) end), text: ("address " + .value)}]
-             + (if $gateway != "" then [{id: "gateway", text: ("gateway " + $gateway)}] else [] end)
+            # the page of an ip family (decisions 9 and 13): the method a pick of the values this machine sets here, the one in
+            # use among them; the address, the gateway and the dns typed rows, the value at the stop. A row that cannot be set in
+            # this state is dimmed in place: the address and the gateway while the method is automatic
+            ($v != null and $shown.mutable != false) as $sets |
+            ($addresses[0] // "") as $first |
+            $method as $use |
+            ([{sent: "automatic", tool: {name: ($s + "_auto"), arguments: {device: $target}}}]
+             + (if $first != "" then [{sent: "manual", tool: {name: ($s + "_address"), arguments: {device: $target, address: $first, gateway: (if $gateway == "" then "none" else $gateway end)}}}] else [] end)) as $set |
+            (if ($set | map(.sent) | index($use)) == null then $set + [{sent: $use}] else $set end) as $values |
+            ($use == "automatic" or $first == "") as $auto |
+            ([(if $sets then {id: "method", text: ("method" | tr), columns: [], row_kind: "choice",
+                    step: {values: [$values[] | {shown: (("ip|" + .sent) | tr | if startswith("ip|") then (.[3:] | tr) else . end), sent: .sent} + (if .tool then {tool: (.tool + {said: .sent})} else {} end)],
+                           at: ($values | map(.sent) | index($use)), kind: "pick"}}
+               else {id: "method", text: ("method" | tr), columns: [("ip|" + $use) | tr | if startswith("ip|") then (.[3:] | tr) else . end]} end)]
+             + [$addresses | to_entries[] | {id: (if .key == 0 then "address" else "address-" + (.key + 1 | tostring) end), text: ("address" | tr), columns: [.value]}
+                 + (if .key == 0 and $sets and ($auto | not) then {tool: {name: ($s + "_address"), arguments: {device: $target, gateway: (if $gateway == "" then "none" else $gateway end)}, ask: ["address"]}, row_kind: "text"}
+                    elif .key == 0 and $sets then {muted: true} else {} end)]
+             + (if $gateway != "" or $sets then [{id: "gateway", text: ("gateway" | tr), columns: (if $gateway != "" then [$gateway] else [] end)}
+                 + (if $sets and ($auto | not) then {tool: {name: ($s + "_address"), arguments: {device: $target, address: $first}, ask: ["gateway"]}, row_kind: "text"}
+                    elif $sets then {muted: true} else {} end)] else [] end)
              + ((if ($live.dns[$f] | length) > 0 then $live.dns[$f]
                  elif $v != null then [($v[$f + ".dns"] // "") | split(",")[] | gsub("^ +| +$"; "") | select(length > 0)] else [] end) as $servers
-                | (if ($live.dns[$f] | length) > 0 and $v != null and $v[$f + ".ignore-auto-dns"] != "yes" then {columns: ["automatic"]} else {} end) as $how
-                | [$servers | to_entries[] | {id: (if .key == 0 then "dns" else "dns-" + (.key + 1 | tostring) end), text: ("DNS " + .value)} + $how])
-             + (if $v != null and $shown.mutable != false then
-                    [{id: "set-address", text: ("set a fixed " + $f + " address"), tool: {name: ($s + "_address"), arguments: {device: $target, address: "", gateway: "none"}, ask: ["address", "gateway"]}},
-                     {id: "automatic", text: ("use automatic " + $f + " address"), tool: {name: ($s + "_auto"), arguments: {device: $target}}},
-                     {id: "set-dns", text: ("set " + $f + " DNS servers"), tool: {name: ($s + "_dns"), arguments: {device: $target, servers: "auto"}, ask: ["servers"]}}]
-                else [] end)
+                | (($live.dns[$f] | length) > 0 and $v != null and $v[$f + ".ignore-auto-dns"] != "yes") as $from
+                | (if ($servers | length) == 0 or $from then ("ip|automatic" | tr | if startswith("ip|") then ("automatic" | tr) else . end) else ($servers | join(", ")) end) as $said
+                | if ($servers | length) == 0 and ($sets | not) then []
+                  else [{id: "dns", text: ("dns" | tr), columns: [(if ($servers | length) > 0 and ($from | not) then ($servers | join(", ")) elif $sets then $said else ($servers | join(", ")) end)]}
+                     + (if $sets then {tool: {name: ($s + "_dns"), arguments: {device: $target}, ask: ["servers"]}, row_kind: "text"} else {} end)] end)
              + (if $v == null and $why != "" then [{id: "unread", text: $why, muted: true}] else [] end)   # a read that was refused, in its own words
              | map(.group = $f | .id = ((if $f == "ipv4" then "" else "ipv6:" end) + .id) | if .tool then .tool.said = .text else . end)) as $rows
             # held: its manager is known and takes no change here, for the cause its reason names after the colon
@@ -546,33 +584,33 @@ provide_network_rows() {   # SECTION DEVICE -> one connection's page, JSON: what
     # page's last plain row apart as its summary, and a DNS server is no summary.
     jq -cs --arg i "$_ni" --slurpfile live "$TMP/network.live" --slurpfile T "$(lang_json)" '
         def tr: ($T[0][.] // .);
-        def why: if .cause != "" then .cause else "no manager here takes its settings" end;
+        def why: if .cause != "" then .cause else ("no network manager here" | tr) end;
         (map(.takes == "changes") | any) as $some
-        | {title: ("network %s" | tr | sub("%s"; $i)), state: (if $live[0].up then "connected" else "not connected" end),
+        | {title: ("ip address" | tr), state: ($i + " \u00b7 " + ((if $live[0].up then "connected" else "not connected" end) | tr)),
            rows: ((map(.rows + (if $some and (.takes == "none" or .takes == "nothing") then
-                        [{id: ((if .family == "ipv4" then "" else "ipv6:" end) + "held"), group: .family, text: (.family + " is not set from here"), columns: [why], muted: true}]
+                        [{id: ((if .family == "ipv4" then "" else "ipv6:" end) + "held"), group: .family, text: ("not set from here" | tr), columns: [why], muted: true}]
                     else [] end)) | add)
                   + (if $some or all(.[]; .takes == "unread") then [] else
-                        [{id: "held", group: null, text: "not set from here", columns: [(map(select(.takes == "none")) + map(select(.takes == "nothing"))) | first | why], muted: true}] end))}
+                        [{id: "held", group: null, text: ("not set from here" | tr), columns: [(map(select(.takes == "none")) + map(select(.takes == "nothing"))) | first | why], muted: true}] end))}
         | .short = [.rows[].id]' "$TMP/network.families"
 }
 layout_network() {
-    [ "$OS" != Darwin ] || refuse "$(tl 'macOS owns its network settings')"
+    [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS -- use System Settings')"
     _network_family=''; _network_show=show
     case ${1:-} in ipv4|ipv6) _network_family=$1; [ "$1" != ipv6 ] || _network_show=show6; shift ;; esac
     case ${1:-} in
         setup)
-            if [ "$MODE" != dry ] && [ "$YES" != 1 ]; then step_yes "install NetworkManager" || refuse 'network setup unchanged (use --yes to confirm)'; fi
+            if [ "$MODE" != dry ] && [ "$YES" != 1 ]; then step_yes "install NetworkManager" || refuse "$(tl 'network setup unchanged -- run it again with --yes')"; fi
             wifi_setup; return ;;
         show) [ "$#" = 2 ] || refuse "$(tl 'network show takes an interface')"; python3 -I "$REPO/lib/network.py" --state "$STATE_DIR/network" "$_network_show" "$2"; return ;;
-        address) [ "$#" = 4 ] || refuse "$(tl 'network address takes an interface, address with prefix and gateway (or none)')"; _nv="$2 address=$3 gateway=$4" ;;
-        dns) [ "$#" = 3 ] || refuse "$(tl 'network dns takes an interface and servers (comma separated, or auto)')"; _nv="$2 servers=$3" ;;
+        address) [ "$#" = 4 ] || refuse "$(tl 'network address: an interface, address/prefix and a gateway or none')"; _nv="$2 address=$3 gateway=$4" ;;
+        dns) [ "$#" = 3 ] || refuse "$(tl 'network dns: an interface and servers, comma separated, or auto')"; _nv="$2 servers=$3" ;;
         auto|restore) [ "$#" = 2 ] || refuse "$(tl 'network %s takes one value' "$1")"; _nv=$2 ;;
         *) refuse "$(tl 'network takes setup, show, address, auto, dns or restore')" ;;
     esac
     if [ "$1" != restore ]; then
         _nd=${_nv%% *}
-        case $_network_family:$_nd in ipv6:net:*|ipv4:net6:*) refuse "$(tl 'the selected native connection belongs to a different IP family')" ;; esac
+        case $_network_family:$_nd in ipv6:net:*|ipv4:net6:*) refuse "$(tl 'that connection is of the other ip family')" ;; esac
         case $_nd in net:*:*|net6:*:*) ;; *)
             _nt=$(python3 -I "$REPO/lib/network.py" --state "$STATE_DIR/network" "$_network_show" "$_nd" | jq -er .target) || return 1
             _nv=$_nt${_nv#"$_nd"} ;;
@@ -580,9 +618,9 @@ layout_network() {
         _ni=${_nv%% *}; _ni=${_ni#*:}; _ni=${_ni%:*}
     else case $_nv in *[!0-9a-f]*) _ni='' ;; *) _ni=$(jq -r '.device // empty' "$STATE_DIR/network/$_nv.json" 2>/dev/null) || _ni='' ;; esac; fi
     # the undo is replayed through the gate of the section journaled, which holds a receipt to its own interfaces
-    _nsec=lan; if [ -n "$_ni" ] && bar_wireless | grep -qxF -- "$_ni"; then _nsec=wifi; fi
+    _nsec=wired; if [ -n "$_ni" ] && bar_wireless | grep -qxF -- "$_ni"; then _nsec=wifi; fi
     network_action "$1" "$_nv" check || return 1
-    if [ "$MODE" != dry ] && [ "$YES" != 1 ]; then step_yes "change native network settings (the connection may drop)" || refuse 'network settings unchanged (use --yes to confirm)'; fi
+    if [ "$MODE" != dry ] && [ "$YES" != 1 ]; then step_yes "$(tl 'change the ip address, the connection may drop')" || refuse "$(tl 'ip address unchanged -- run it again with --yes')"; fi
     panel_group_begin; panel_step "$_nsec" "$1" "$_nv"; _rc=$?; panel_group_end; return "$_rc"
 }
 
@@ -646,18 +684,18 @@ bt_target_act() {   # ACTION EXACT-REF [VALUE] -- BlueZ revalidates adapter and 
     _btr=0
     python3 -I "$REPO/lib/bluetooth.py" devices "$@" --bridge "${BT_BRIDGE:-}" > "$TMP/bt.result" || _btr=$?
     jq -r '.status // "unconfirmed"' "$TMP/bt.result" > "$TMP/action.status"
-    jq -r '.receipt // "the Bluetooth result could not be confirmed"' "$TMP/bt.result"
+    jq -r '.receipt // "bluetooth result not confirmed"' "$TMP/bt.result"
     panel_forget bt.list
     return "$_btr"
 }
 bt_act() {
     case $1 in
-        connect|disconnect|pair|remove)
-            case $2 in bt:*) ;; *) echo "$(tl 'select one exact Bluetooth device and adapter from the current list')"; return 1 ;; esac
-            bt_target_act "$1" "$2" ;;
+        connect|disconnect|pair|forget)
+            case $2 in bt:*) ;; *) echo "$(tl 'select a bluetooth device from the list')"; return 1 ;; esac
+            case $1 in forget) bt_target_act remove "$2" ;; *) bt_target_act "$1" "$2" ;; esac ;;
         power) case $2 in *' adapter='*) bt_target_act power "${2##* adapter=}" "${2%% *}" ;;
-                *) echo "$(tl 'select the Bluetooth adapter from the current list')"; return 1 ;; esac ;;
+                *) echo "$(tl 'select a bluetooth adapter from the list')"; return 1 ;; esac ;;
         scan) bt_target_act scan ;;
-        *) echo "$(tl '%s is not something bt does' "$1")"; return 1 ;;
+        *) echo "$(tl '%s is not a bluetooth command: connect, disconnect, pair, forget, power, scan' "$1")"; return 1 ;;
     esac
 }

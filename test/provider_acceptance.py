@@ -2039,7 +2039,7 @@ cat "$TMP/plan"
     def test_duplicate_native_labels_cannot_choose_a_profile_or_firewall_rule(self):
         for step, words, expected in (
             (dict(name='vpn_dns', arguments=dict(profile='vpn:' + 'a'*32 + ':' + 'b'*64, family='ipv4', servers='auto')),
-             'change office DNS', 'which VPN profile'),
+             'change office DNS', 'which vpn profile'),
             (dict(name='firewall_remove_rule', arguments=dict(target='firewall:' + 'c'*64, rule='d'*32)),
              'remove firewall input accept tcp port 22', 'which firewall rule')):
             with self.subTest(tool=step['name']):
@@ -2220,7 +2220,7 @@ panel_rows() {
         storage) printf -- '-\tDocuments\tmount %s\n' "$DRIVE" ;;
     esac
 }
-provide_network_rows() { jq -cn --arg id "$NETWORK" '{rows:[{tool:{name:"lan_auto",arguments:{device:$id}}}]}'; }
+provide_network_rows() { jq -cn --arg id "$NETWORK" '{rows:[{tool:{name:"wired_auto",arguments:{device:$id}}}]}'; }
 provide_vpn_rows() { jq -cn --arg id "$VPN" '{rows:[{text:"Office",columns:["wireguard"],tool:{name:"vpn_connect",arguments:{profile:$id}},more:[{name:"vpn_dns",arguments:{profile:$id}}]}]}'; }
 provide_firewall_rows() { echo status >> "$TMP/firewall.reads"; jq -cn --arg id "$FIREWALL" '{rows:[{text:"input accept tcp",columns:["port 22"],tool:{name:"firewall_rule",arguments:{target:$id,rule:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}},more:[{name:"firewall_confirm",arguments:{target:$id}},{name:"firewall_remove_rule",arguments:{target:$id,rule:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}]}]}'; }
 want_name_rows 'change the volume' > "$TMP/unrelated.names"
@@ -2252,10 +2252,10 @@ done
             self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
             for row in ("wifi_connect\t" + first + "\tCafe / 02:00:00:00:00:01\tname",
                         "wifi_connect\t" + second + "\tcafe / 02:00:00:00:00:02\tname",
-                        "bt_connect\t" + bluetooth + "\tHeadset / USB adapter\tname",
-                        "bt_power\t" + adapter + "\tUSB adapter\tadapter",
+                        "bluetooth_connect\t" + bluetooth + "\tHeadset / USB adapter\tname",
+                        "bluetooth_power\t" + adapter + "\tUSB adapter\tadapter",
                         "storage_mount\t" + drive + "\tDocuments\tname",
-                        "lan_auto\t" + network + "\teth0 IPv4\tdevice",
+                        "wired_auto\t" + network + "\teth0 IPv4\tdevice",
                         "firewall_rule\t" + firewall + "\tinput accept tcp / port 22\ttarget",
                         "firewall_rule\t" + "a" * 32 + "\tinput accept tcp / port 22\trule\t" + firewall,
                         "vpn_connect\t" + vpn + "\tOffice / wireguard\tprofile",
@@ -2516,7 +2516,7 @@ echo running
                         home, rest = out.stdout.split('legacy\n')
                         panel, planner = rest.split('planner\n')
                         self.assertEqual(home.splitlines().count('vpn'), int(nm == 'running'))
-                        self.assertEqual('lan' in home.splitlines(), wired)
+                        self.assertEqual('wired' in home.splitlines(), wired)
                         self.assertEqual('wifi' in home.splitlines(), wireless)
                         for other in (panel, planner):
                             self.assertEqual('vpn' in other.splitlines(), nm == 'running')

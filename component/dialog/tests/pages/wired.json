@@ -1,0 +1,36 @@
+{
+  "title": "wired",
+  "state": "connected \u00b7 192.0.2.10",
+  "rows": [
+    {
+      "id": "wired:network-settings eth0",
+      "sign": "opens",
+      "text": "ip address",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "192.0.2.10"
+      ],
+      "children": "spark-shell://wired/rows/network/eth0",
+      "group": null,
+      "row_kind": "goes"
+    },
+    {
+      "id": "wired:row:speed",
+      "sign": "blank",
+      "text": "link speed",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "1000 mbit/s"
+      ],
+      "children": null,
+      "group": null,
+      "row_kind": "fact"
+    }
+  ],
+  "short": [
+    "wired:network-settings eth0",
+    "wired:row:speed"
+  ]
+}

@@ -5725,8 +5725,8 @@ fill 464 563 1 19 aeb5c2
 fill 563 563 1 19 aeb5c2
 text 472 565 Small d8dee9 false "Super+Return"
 text 48 561 Main d8dee9 false "abrir um terminal"
-text 48 621 Main d8dee9 false "velocidade"
-text 248 625 Small aeb5c2 false "1000 Mb/s"
+text 48 621 Main d8dee9 false "velocidade do link"
+text 248 625 Small aeb5c2 false "1000 mbit/s"
 fill 0 653 600 44 4c525e
 fill 0 653 3 44 88c0d0
 text 48 665 Main d8dee9 true "terminal"
@@ -5799,8 +5799,8 @@ fill 464 467 1 19 aeb5c2
 fill 563 467 1 19 aeb5c2
 text 472 469 Small d8dee9 false "Super+Return"
 text 48 465 Main d8dee9 false "abrir um terminal"
-text 48 525 Main d8dee9 false "velocidade"
-text 248 529 Small aeb5c2 false "1000 Mb/s"
+text 48 525 Main d8dee9 false "velocidade do link"
+text 248 529 Small aeb5c2 false "1000 mbit/s"
 text 48 569 Main d8dee9 false "terminal"
 text 48 629 Small 88c0d0 true "outros"
 fill 0 653 600 44 4c525e
@@ -5866,8 +5866,8 @@ fill 464 287 1 19 aeb5c2
 fill 563 287 1 19 aeb5c2
 text 472 289 Small d8dee9 false "Super+Return"
 text 48 285 Main d8dee9 false "abrir um terminal"
-text 48 345 Main d8dee9 false "velocidade"
-text 248 349 Small aeb5c2 false "1000 Mb/s"
+text 48 345 Main d8dee9 false "velocidade do link"
+text 248 349 Small aeb5c2 false "1000 mbit/s"
 text 48 389 Main d8dee9 false "terminal"
 text 48 449 Small 88c0d0 true "outros"
 text 48 485 Main d8dee9 false "firefox"
@@ -5943,8 +5943,8 @@ fill 464 235 1 19 aeb5c2
 fill 563 235 1 19 aeb5c2
 text 472 237 Small d8dee9 false "Super+Return"
 text 48 233 Main d8dee9 false "abrir um terminal"
-text 48 293 Main d8dee9 false "velocidade"
-text 248 297 Small aeb5c2 false "1000 Mb/s"
+text 48 293 Main d8dee9 false "velocidade do link"
+text 248 297 Small aeb5c2 false "1000 mbit/s"
 text 48 337 Main d8dee9 false "terminal"
 text 48 397 Small 88c0d0 true "outros"
 text 48 433 Main d8dee9 false "firefox"
@@ -6019,8 +6019,8 @@ fill 464 199 1 19 aeb5c2
 fill 563 199 1 19 aeb5c2
 text 472 201 Small d8dee9 false "Super+Return"
 text 48 197 Main d8dee9 false "abrir um terminal"
-text 48 257 Main d8dee9 false "velocidade"
-text 248 261 Small aeb5c2 false "1000 Mb/s"
+text 48 257 Main d8dee9 false "velocidade do link"
+text 248 261 Small aeb5c2 false "1000 mbit/s"
 text 48 301 Main d8dee9 false "terminal"
 text 48 361 Small 88c0d0 true "outros"
 text 48 397 Main d8dee9 false "firefox"
@@ -6096,8 +6096,8 @@ fill 464 147 1 19 aeb5c2
 fill 563 147 1 19 aeb5c2
 text 472 149 Small d8dee9 false "Super+Return"
 text 48 145 Main d8dee9 false "abrir um terminal"
-text 48 205 Main d8dee9 false "velocidade"
-text 248 209 Small aeb5c2 false "1000 Mb/s"
+text 48 205 Main d8dee9 false "velocidade do link"
+text 248 209 Small aeb5c2 false "1000 mbit/s"
 text 48 249 Main d8dee9 false "terminal"
 text 48 309 Small 88c0d0 true "outros"
 text 48 345 Main d8dee9 false "firefox"
@@ -6169,8 +6169,8 @@ text 48 70 Small 88c0d0 false "início"
 text 90 70 Small aeb5c2 false " / "
 text 111 70 Small d8dee9 false "linhas"
 fill 24 96 552 1 4c525e
-text 48 109 Main d8dee9 false "velocidade"
-text 248 113 Small aeb5c2 false "1000 Mb/s"
+text 48 109 Main d8dee9 false "velocidade do link"
+text 248 113 Small aeb5c2 false "1000 mbit/s"
 text 48 153 Main d8dee9 false "terminal"
 text 48 213 Small 88c0d0 true "outros"
 text 48 249 Main d8dee9 false "firefox"

@@ -2006,7 +2006,7 @@ fn row_words(row: &crate::model::Row) -> std::borrow::Cow<'_, str> {
     match row.signal {
         Some(v) => {
             let (name, rest) = crate::signal::around(&row.text);
-            format!("{name} {}{rest}", crate::signal::bars(v)).into()
+            format!("{name} {}{rest}", crate::signal::bars(v.level)).into()
         }
         None => row.text.as_str().into(),
     }

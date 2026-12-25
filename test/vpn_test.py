@@ -545,10 +545,10 @@ provide_vpn_rows
         self.assertEqual((page["title"], page["state"]), ("vpn", "connected"))
         rows = {row["id"]: row for row in page["rows"]}
         office, home = rows["vpn:" + "a" * 32], rows["vpn:" + "b" * 32]
-        self.assertEqual((office["text"], office["columns"], office["tool"]["name"]), ("Office", ["WireGuard", "disconnected"], "vpn_connect"))
+        self.assertEqual((office["text"], office["columns"], office["tool"]["name"]), ("Office", ["WireGuard", "not connected"], "vpn_connect"))
         self.assertEqual((home["text"], home["columns"], home["sign"], home["tool"]["name"]), ("Home", ["OpenVPN", "connected"], "on", "vpn_disconnect"))
         self.assertEqual(office["uuid"], self.UUID, "a proof finds its row by this field")
-        self.assertEqual((rows["vpn-undo:1"]["columns"], rows["vpn-undo:2"]["columns"]), (["can be taken back"], ["not confirmed: refresh the profile"]))
+        self.assertEqual((rows["vpn-undo:1"]["columns"], rows["vpn-undo:2"]["columns"]), (["can be undone"], ["not confirmed -- reopen"]))
         self.assertEqual(rows["vpn-undo:2"]["tool"], None)
         words = [row["text"] for row in page["rows"]] + [word for row in page["rows"] for word in row["columns"]]
         self.assertFalse([word for word in words if self.UUID[9:] in word], "v0.179 to v0.183 printed each profile's uuid beside its name")
@@ -561,17 +561,17 @@ provide_vpn_rows
         self.write("prepared-list", [{"prepared": "vpn-draft:1", "name": "Office", "type": "openvpn"}])
         rows = self.rows(person="1")["rows"]
         self.assertEqual([(row["text"], row["columns"]) for row in rows], [
-            ("review prepared Office", ["OpenVPN", "not saved"]), ("import VPN profile", []),
-            ("create WireGuard profile", []), ("create OpenVPN profile", [])])
+            ("review Office", ["OpenVPN", "not saved"]), ("import a vpn profile", []),
+            ("add a WireGuard profile", []), ("add an OpenVPN profile", [])])
 
     def test_a_read_that_fails_is_said_once_and_a_machine_without_networkmanager_says_whose_profiles_they_are(self):
         page = self.rows()
         self.assertEqual((page["state"], [(row["text"], row["muted"]) for row in page["rows"]]),
-                         ("not read", [("the VPN profiles could not be read", True)]))
+                         ("not read", [("vpn profiles could not be read", True)]))
         (self.page / "nm").unlink()
         page = self.rows()
-        self.assertEqual((page["state"], [(row["text"], row["muted"]) for row in page["rows"]]), ("not available here", [
-            ("VPN needs access to NetworkManager", True)]))
+        self.assertEqual((page["state"], [(row["text"], row["muted"]) for row in page["rows"]]), ("not available", [
+            ("needs NetworkManager", True)]))
         self.assertEqual([(row["tool"], row["more"]) for row in page["rows"]], [(None, [])])
 
 

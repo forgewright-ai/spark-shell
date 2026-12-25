@@ -59,7 +59,6 @@ A	1 change · nothing done yet
 4	; set DNS explicitly for this static connection
 4	; the connection changed again, so inspect it in the native manager
 4	; the feeder stopped there: put the sheets left back and add a page
-4	; the previous connection was restored
 2,4	A number and Enter changes its row; Enter alone goes on: 
 4	ALSA refused the file; recovery could not be confirmed
 2	Application request must be an object
@@ -142,7 +141,6 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 4	WireGuard needs manual addresses; OpenVPN accepts automatic or manual addressing
 3	a file can go with a question to spark.
 6	a full-screen window covers the bar: it takes no keys there
-4	a network manager already runs this machine; another is not installed over it
 4	a new iwd profile for this network exists; its origin is unproven, so it was preserved
 4	a picture is read through rsvg-convert (the %s package), which is not installed; a PNG is read without it
 6	a power takes a whole number
@@ -187,12 +185,6 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 6	bar: size takes auto, a size from 6 to 40, bigger or smaller
 6	bar: tray takes on or off
 6	bar: workspaces takes a count from 1 to 10
-4	bluetooth discovery changed; refresh the devices
-3,4	bluetooth on this computer; off, no device connects.
-4	bluetooth operation interrupted; refresh the devices
-4	bluetooth pairing failed; check the native service and permissions
-4	bluetooth restarted; choose the device again
-4	bluetooth restarted; refresh the devices
 4	brightness changed before apply; inspect it again
 4	brightness changed since this receipt; those changes are preserved
 4	brightness could not be read; nothing changed
@@ -210,7 +202,6 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 6	compress takes the items of one folder
 6	connect takes a share's address: smb://server/share, smb://user@server/share or nfs://server/path
 4	connected %s; it has no folder on this computer (gvfs-fuse)
-7	connection settings
 7	could not be written now: tried again at the next on, update or login
 4	could not create a private reminder identity; nothing saved
 10	could not hand back what spark-shell set up for micro
@@ -225,7 +216,6 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 4	desktop entry; package metadata unavailable
 10	dialog
 4	dictation; the speech models, %s
-3	disconnect this device. it stays paired.
 7	dismiss the %s on the screen
 7	dismiss the one on the screen
 6	display %s takes a connected screen and its trial token
@@ -292,7 +282,6 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 6	install takes a gallery name of 40 letters at most
 6	install takes a gallery name: lowercase letters, digits and -
 3	installation changed or ownership unclear. review it in Software.
-4	installed; enable NetworkManager with the native service manager
 10	invalid terminal launch
 10	it holds a file that is none of its own: %s
 10	it holds a hard link to its own folder
@@ -304,8 +293,6 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 4	iwd cannot confirm WPA3 on a hidden network; choose WPA2 or join it with iwctl
 6	iwd takes a passphrase of 8 to 63 characters, not a 64 digit key
 7	join a hidden network
-3,7	join a network that hides its name. you type the name and the password.
-6	joining it again takes its password
 10	just now
 3,10	keep this look as a theme of yours, by a name.
 10	keeping %s, the look as it was
@@ -329,7 +316,6 @@ A	loading…
 6	login takes a saved share's address and on or off
 6	login takes on or off
 3,7	look again for scanners on this computer and the network.
-3	look for devices nearby that can be paired.
 7	look for scanners again
 6	loop $1 takes an MP4, or none
 3	macOS has no boot menu or kernel line to quiet.
@@ -359,9 +345,7 @@ A	loading…
 4	native Wi-Fi changed before persistence; refresh the networks
 4	native Wi-Fi changed; refresh the networks
 4	native Wi-Fi networks changed since the join; their settings were preserved
-4	native Wi-Fi profiles changed during discovery; refresh the networks
 4	native Wi-Fi settings changed during persistence; they were preserved
-4	native access points changed during discovery; refresh the networks
 4	native address attributes changed again; inspect recovery in the native manager
 4	native address attributes changed since this receipt; undo leaves them alone
 4	native address attributes changed; recovery leaves them alone
@@ -381,9 +365,6 @@ A	loading…
 4	native settings changed before this operation; recovery leaves them alone
 4	native storage discovery was incomplete; refresh the devices
 6	network %s takes one value
-6	network address takes an interface, address with prefix and gateway (or none)
-6	network dns takes an interface and servers (comma separated, or auto)
-6	network group membership takes effect at the next login
 4	network settings changed since this receipt; recovery leaves them alone
 4	network settings changed since this receipt; undo leaves those changes alone
 6	network show takes an interface
@@ -394,14 +375,12 @@ A	loading…
 10	no Wayland compositor here: the dialog opens no window of its own
 4	no document is being scanned; scan a document first
 4	no installed driver prints to %s; add it from its driverless entry, or install its driver from the distribution
-6	no manager here takes its settings
 4	no saved credential matches this VPN; use private human entry
 10	no theme of yours named $_rnf
 4	no unique note named $*; use its filename (spark-shell notes lists them)
 4	no unique reminder done named %s; use its UID
 4	no unique reminder named %s; select it in Calendar
 10	no window opened just now
-7	no wired network here
 6	none takes no word
 4	not declared by desktop entries; this does not imply a sandbox or unrestricted access
 3	not measured yet: Enter measures what uses the disk, your home folder by folder, and what can be cleaned.
@@ -437,7 +416,6 @@ A	loading…
 6,10	pad takes keys, toggle, place PLACE WIDTH SIDE [HEIGHT], band on|off or show icons|names|theme
 6,10	pad takes keys, toggle, place PLACE WIDTH SIDE [HEIGHT], header on|off or show icons|names|theme
 6	pair takes a theme in the other light, or none
-3	pair this device, then it connects.
 6,10	panel $1 takes a picture, or none
 6,10	panel takes 2 or 3, then a picture or none
 4,13	partially completed: %s action(s) completed; the remaining actions were not completed
@@ -561,7 +539,6 @@ A	loading…
 4	that display trial is no longer current; inspect the screen again
 4	that scanner is no longer found; look for scanners again
 10	the %s screen has no picture of its own: it shows the wallpaper
-4	the Bluetooth bus restarted; choose the device again
 4	the OpenVPN profile contains an unsupported option; hooks cannot be imported
 4	the VPN activation was not acknowledged; select its current native state before disconnecting
 4	the VPN devices changed; recovery preserves the current activation
@@ -643,7 +620,6 @@ A	loading…
 4	the native Wi-Fi interface changed; recovery needs a current selection
 4	the native Wi-Fi interface changed; refresh the networks
 4	the native Wi-Fi profile changed; refresh the networks
-4	the native Wi-Fi service restarted; refresh the networks
 4	the native activation was replaced; its state is unconfirmed
 4	the native base connection changed; refresh the VPN profiles
 4	the native connection changed; read its settings again
@@ -710,7 +686,6 @@ A	loading…
 4	the screens could not be placed edge to edge; inspect them before keeping it
 4	the screens could not be placed edge to edge; inspect them before retrying
 4	the screens could not be placed edge to edge; the trial went back
-4	the selected Bluetooth target changed or disappeared; refresh the devices
 4	the selected VPN activation ended; a later native activation was preserved
 4	the selected VPN activation is still changing; refresh its status
 4	the selected VPN file changed; select it again
@@ -719,13 +694,9 @@ A	loading…
 4	the selected VPN profile was removed; a recreated native profile was preserved
 4	the selected VPN recovery is unavailable; refresh its state
 4	the selected Wi-Fi interface changed; refresh the networks
-4	the selected Wi-Fi network is unavailable; refresh the networks
 4	the selected Wi-Fi profile can no longer be read; the change is unconfirmed
-4	the selected Wi-Fi profile changed or disappeared; refresh the networks
 4	the selected Wi-Fi profile changed; refresh the networks
-4	the selected connection changed; refresh the networks
 4	the selected drive changed in UDisks; refresh the devices
-4	the selected firewall policy or rule is no longer current; refresh and select it again
 4	the selected firewall state changed; refresh its policy
 4	the selected item is no longer available; select it again
 4	the selected native VPN route is ambiguous or has custom attributes; preserve it in the native manager
@@ -733,7 +704,6 @@ A	loading…
 4	the selected native interface changed; refresh its settings
 4	the selected native network owner or interface changed; refresh its settings
 4	the selected network did not connect, and the previous Wi-Fi state was not confirmed; refresh the networks
-4	the selected profile is no longer connected; refresh the networks
 4	the selected volume changed or disappeared; refresh the devices
 4	the selected volume's mounts changed; refresh the devices
 4	the side bar or its tray could not start; the previous placement was restored
@@ -808,8 +778,6 @@ A:es	turn off "set automatically" first
 6	window takes a window's ID, its digits, after the word
 6	window takes float, left, right, up, down, max, min, toggle, restore, move, focus, tap, resize, back or refit
 4	window: no unique window named %s is open; select it in Workspace
-7	wire %s: status unavailable
-7	wired LAN unsupported on this system
 3	wrong password.
 3	wrong user name or password.
 4	your shell files and the prompt in your colors; the console colors; Monaspace, %s

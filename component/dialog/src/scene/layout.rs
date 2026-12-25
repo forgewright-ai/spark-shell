@@ -618,8 +618,9 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
         (c.area.left + c.column).max(nx)
     };
     // a Wi-Fi network's signal: the bar's icon after the name, a space after it, as tall as the text stands
-    let mark = signal.map(|v| (crate::signal::icon(v), m.up.round()));
-    let mark_w = mark.map_or(0.0, |(_, side)| m.cw + side);
+    let mark = signal.map(|v| (crate::signal::icon(v.level), m.up.round()));
+    let lock = signal.is_some_and(|v| v.lock);
+    let mark_w = mark.map_or(0.0, |(_, side)| (m.cw + side) * if lock { 2.0 } else { 1.0 });
     let room = if words.is_empty() {
         e - nx
     } else {
@@ -628,7 +629,11 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
     let ink = if *muted { t.muted } else { t.ink };
     let signed = |pen: &mut Pen, x: f64, base: f64| {
         if let Some((drawing, side)) = mark {
-            pen.drawn(drawing, x + m.cw, (base - m.px(BASELINE) - side / 2.0).round(), side, ink);
+            let y = (base - m.px(BASELINE) - side / 2.0).round();
+            pen.drawn(drawing, x + m.cw, y, side, ink);
+            if lock {
+                pen.drawn("lock", x + 2.0 * m.cw + side, y, side, ink);
+            }
         }
     };
     // a row two rows high or more holds a name too long for one: cut at a word, the rest under it, a line a row

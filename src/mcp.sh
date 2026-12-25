@@ -440,8 +440,8 @@ provide_resource_special() {   # provide_resource_special ID METHOD URI -- one s
             _psn=${3#spark-shell://display/rows/screen/}
             if case $_psn in */modes) provide_screen_modes "${_psn%/modes}" ;; *) provide_screen_rows "$_psn" ;; esac > "$TMP/screen.json"; then rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/screen.json")"
             else rpc_error "$1" -32002 "no screen at that uri"; fi ;;
-        lan:resources/read:spark-shell://lan/rows/network/?*|wifi:resources/read:spark-shell://wifi/rows/network/?*)
-            if provide_network_rows "$sec" "${3##*/}" > "$TMP/network.rows"; then rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/network.rows")"
+        wired:resources/read:spark-shell://wired/rows/network/?*|wifi:resources/read:spark-shell://wifi/rows/network/?*)
+            if provide_network_rows "$sec" "${3##*/}" > "$TMP/network.rows"; then rpc_result "$1" "$(jq -c --arg u "$3" "$ROW_KINDS"' kinded | {contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/network.rows")"
             else rpc_error "$1" -32002 "$(tl "no network interface at that uri")"; fi ;;
         printers:resources/read:spark-shell://printers/rows/add)
             provide_printers_add > "$TMP/printers.page"; rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/printers.page")" ;;
@@ -752,7 +752,7 @@ provide_wait_call() {   # ID -- monitor the existing worker; no reply after a ca
 }
 provide_call_step() {   # provide_call_step ID -- the step in a child, progress and pairing questions relayed meanwhile; _rc and _out its result; false after a refusal
     BT_BRIDGE=''
-    if [ "$_name" = bt_pair ]; then
+    if [ "$_name" = bluetooth_pair ]; then
         [ -n "$CLIENT_PAIRING" ] || { provide_refuse "$1" "pairing needs a client that supports native pairing questions"; return 1; }
         BT_BRIDGE=$TMP
         rm -f "$TMP/bt.cancel" "$TMP/bt.ask"

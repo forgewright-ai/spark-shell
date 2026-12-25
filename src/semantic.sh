@@ -170,7 +170,7 @@ cmd_dialog() {   # cmd_dialog [SECTION|about|chat] -- home, its conversation, or
     done
     case " $* " in *" provide files "*) ;; *) set -- "$@" --provider "$REPO/spark-shell provide files" ;; esac
     # Keep Network reachable even with no wired device. The provider explains its state.
-    case " $* " in *" provide lan "*) ;; *) [ "$OS" != Linux ] || set -- "$@" --provider "$REPO/spark-shell provide lan" ;; esac
+    case " $* " in *" provide wired "*) ;; *) [ "$OS" != Linux ] || set -- "$@" --provider "$REPO/spark-shell provide wired" ;; esac
     case " $* " in *" provide clock "*) ;; *) set -- "$@" --provider "$REPO/spark-shell provide clock" ;; esac   # clock: the calendar opens from any view
     [ "$DESKTOP" != sway ] || set -- "$@" --provider "$REPO/spark-shell provide clipboard"   # the history's page: Super+Shift+V, on or off
     case $_first in '') ;; *) set -- "$@" --home "$_first" ;; esac

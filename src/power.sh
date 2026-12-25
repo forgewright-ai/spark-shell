@@ -272,10 +272,10 @@ look_apply() {   # look_apply [DONE] -- a look change, on the screen now; one li
 panel_act() {   # panel_act SECTION ACTION [ARG] -> one line; exit 1 when not done. The steps read _p, _a and _arg
     _p=$1; _a=$2; shift 2; _arg=$*
     case $_a in show) return 0 ;; esac
-    case $_p:$_a in lan:address|lan:auto|lan:dns|lan:restore|wifi:address|wifi:auto|wifi:dns|wifi:restore) network_action "$_a" "$_arg" '' "$_p"; return ;; esac
+    case $_p:$_a in wired:address|wired:auto|wired:dns|wired:restore|wifi:address|wifi:auto|wifi:dns|wifi:restore) network_action "$_a" "$_arg" '' "$_p"; return ;; esac
     case $_p in
         wifi) panel_act_wifi ;;
-        bt) bt_act "$_a" "$_arg" ;;
+        bluetooth) bt_act "$_a" "$_arg" ;;
         printers) printer_act ;;
         scanners) case $_a in
             find) panel_forget scanners.status
@@ -314,7 +314,7 @@ panel_act() {   # panel_act SECTION ACTION [ARG] -> one line; exit 1 when not do
         *) echo "$(tl '%s takes no action' "$_p")"; return 1 ;;
     esac
 }
-panel_act_wifi() {   # the wifi steps: setup, hidden, connect (a password asked for when the network needs one), disconnect, forget
+panel_act_wifi() {   # the wifi steps: setup, hidden, connect (a password asked for when the network needs one), disconnect, forget, power
     case $_a in
         setup) wifi_setup ;;
         hidden)
@@ -327,22 +327,23 @@ panel_act_wifi() {   # the wifi steps: setup, hidden, connect (a password asked 
             fi
             wifi_profile_act hidden "$_device" "$_pw" "$_ssid" "$_security" ;;
         connect)
-            wifi_is_ref "$_arg" || { echo "$(tl 'select an exact native Wi-Fi target from the current networks')"; return 1; }
+            wifi_is_ref "$_arg" || { echo "$(tl 'select a wi-fi network from the list')"; return 1; }
             case $_arg in
                 wifi-ap:*)
                     _sec=$(wifi_profile_selected "$_arg" | jq -er '.security') || return 1
                     [ "$MODE" != dry ] || { wifi_profile_act join "$_arg"; return; }
                     _pw=${PANEL_PASS:-}
                     if [ "$_sec" != open ]; then
-                        [ -n "$_pw" ] || _pw=$(panel_secret 'password for the selected Wi-Fi network: ')
-                        [ -n "$_pw" ] || { echo "$(tl 'no password given, so not connected')"; return 1; }
+                        [ -n "$_pw" ] || _pw=$(panel_secret "$(tl 'password:') ")
+                        [ -n "$_pw" ] || { echo "$(tl 'not connected: no password')"; return 1; }
                     fi
                     wifi_connect "$_arg" "$_pw" ;;
                 *) wifi_profile_act connect "$_arg" ;;
             esac ;;
         disconnect) wifi_disconnect "$_arg" ;;
         forget) wifi_forget "$_arg" ;;
-        *) echo "$(tl '%s is not something wifi does' "$_a")"; return 1 ;;
+        power) wifi_power "$_arg" ;;
+        *) echo "$(tl '%s is not a wifi command: setup, hidden, connect, disconnect, forget, power' "$_a")"; return 1 ;;
     esac
 }
 panel_act_sound() {   # the output and microphone steps: the device, the volume, mute and unmute; the bar's next line says the change at once

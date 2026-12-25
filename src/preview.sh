@@ -52,7 +52,7 @@ provide_page() {   # provide_page SECTION ROW-ID -> the row's page
         window:'window:focus '?*) win_page "${2#window:focus }" ;;
         layout:'layout:open '?*) layout_page "${2#layout:open }" ;;
         wifi:wifi:*) wifi_page "$2" ;;
-        bt:'bt:'*' '?*) bt_page "${2#bt:* }" ;;
+        bluetooth:'bluetooth:'*' '?*) bt_page "${2#bluetooth:* }" ;;
         storage:'storage:'*' '?*) storage_page "${2#storage:* }" ;;
         printers:printers:printer:?*) printer_page "${2#printers:printer:}" ;;
         system:system:check|system:system:updates|system:system:space|system:system:running|system:system:software|system:system:about) system_glance "${2#system:}" ;;
@@ -129,9 +129,9 @@ wifi_page() {   # wifi_page ROW-ID -> a network's page
     _wpt=$(printf '%s' "$_wpp" | jq -r .name | scrub_text)
     printf '%s' "$_wpp" | jq -r '
         "in use\t" + (if .connected then "yes" else "no" end),
-        "native identity\t" + .native, "security\t" + .security,
+        "id\t" + .native, "security\t" + .security,
         (if .kind == "access-point" then "signal\t" + (.strength | tostring) + "%", "saved\tno"
-         else "saved\tyes", "network\t" + .ssid end)' | scrub_text | page_of "$_wpt" "$(tl 'a wi-fi network')"
+         else "saved\tyes", "name\t" + .ssid end)' | scrub_text | page_of "$_wpt" "$(tl 'a wi-fi network')"
 
 }
 bt_page() {   # an exact native reference, including its adapter

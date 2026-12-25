@@ -2150,7 +2150,7 @@ def behavior(d):
     # what opens
     dialog = "--config %s/.config/foot/dialog.ini --app-id spark-dialog -e %s dialog" % (d.home, d.shell_path)
     changes, got = len(d.log()), []
-    doors = (("volume.pct", "output"), ("microphone.name", "microphone"), ("wired.name", "lan"), ("bluetooth.name", "bt"), ("wifi.name", "wifi"), ("battery.text", "bat"), ("time.text", "clock"),
+    doors = (("volume.pct", "output"), ("microphone.name", "microphone"), ("wired.name", "wired"), ("bluetooth.name", "bluetooth"), ("wifi.name", "wifi"), ("battery.text", "bat"), ("time.text", "clock"),
              ("notifications.name", "notifications"), ("menu", ""))
     for ident, section in doors:
         n = len(d.opened())

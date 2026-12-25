@@ -21,7 +21,7 @@ ROW_SENTENCES='{
   "home:row:types": "the kinds of file that can go with a question.",
   "home:row:model": "spark answers questions here; off, home only finds.",
   "home:row:talk": "how you talk to spark: a click on the mic, or off.",
-  "bt:scan": "look for devices nearby that can be paired.",
+  "bluetooth:scan": "searches for 8 seconds",
   "keyboard:row:compose-key": "press it, then two keys, for an accent or symbol",
   "keyboard:switch:osk": "Super+K shows or hides it too",
   "keyboard:switch:header": "drag it to move the floating keyboard",
@@ -40,10 +40,10 @@ ROW_SENTENCES='{
 }'
 # By the start of the row's id, for rows that carry a device or a network in it.
 ROW_SENTENCE_STARTS='[
-  ["bt:switch:power:", "bluetooth on this computer; off, no device connects."],
-  ["bt:disconnect ", "disconnect this device. it stays paired."],
-  ["bt:pair ", "pair this device, then it connects."],
-  ["wifi:hidden", "join a network that hides its name. you type the name and the password."]
+  ["bluetooth:switch:power:", "off, no device can connect"],
+  ["bluetooth:disconnect ", "stays paired when disconnected"],
+  ["bluetooth:pair ", "pairs, then connects"],
+  ["wifi:hidden", "asks for its name, security and password"]
 ]'
 # ROW_SAID: a jq definition, sentenced($t), that gives each row with no line of its own its sentence in the language
 # whose words $t holds (lang_json's catalog). A section's read runs it in the jq that writes its answer, after kinded.

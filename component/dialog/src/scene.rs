@@ -810,8 +810,8 @@ fn setting_icon(label: &str) -> Option<&'static str> {
         "home" => "menu",
         "output" => "out",
         "wifi" => "wifi",
-        "bt" => "bt",
-        "lan" => "lan",
+        "bluetooth" => "bt",
+        "wired" => "lan",
         "storage" => "harddisk",
         "keyboard" => "kb",
         "printers" => "printer",
@@ -1638,8 +1638,8 @@ enum K {
         /// Its words are a value a person typed, in the accent (line 050).
         accent: bool,
         key: String,
-        /// A Wi-Fi network's signal: the bar's icon for it after the name.
-        signal: Option<u8>,
+        /// A Wi-Fi network's signal: the bar's icon for it after the name, then the lock of one that asks a password.
+        signal: Option<crate::model::Signal>,
         /// Its words stand at a gauge's value, past the gauge's cells, not at the second words' column.
         far: bool,
     },

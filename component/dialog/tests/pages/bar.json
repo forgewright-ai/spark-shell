@@ -638,7 +638,7 @@
           "name": "bar_settings",
           "arguments": {
             "name": "wired",
-            "page": "lan"
+            "page": "wired"
           },
           "said": "its settings"
         },
@@ -715,7 +715,7 @@
           "name": "bar_settings",
           "arguments": {
             "name": "bluetooth",
-            "page": "bt"
+            "page": "bluetooth"
           },
           "said": "its settings"
         },

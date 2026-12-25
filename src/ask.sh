@@ -125,18 +125,18 @@ want_name_rows() {   # [WORDS] -> TOOL<tab>TARGET[<tab>LABEL<tab>ARGUMENT] per c
                 ([$row.text] + $row.columns | join(" / ")) as $label |
                 [.name, .arguments.target, $label, "target"],
                 (if .arguments.rule!=null then [.name,.arguments.rule,$label,"rule",.arguments.target] else empty end) | @tsv' ;;
-            wifi|bt|storage|lan)
+            wifi|bluetooth|storage|wired)
                 panel_rows "$p" full | while IFS="$TAB" read -r _sign _label _act _extra; do
                     action_tool "$p" "$_act" || continue
                     case $_th in *p*) continue ;; esac
                     case $_tool in
-                        bt_power) printf '%s\t%s\t%s\tadapter\n' "$_tool" "${_tv##* adapter=}" "$_extra" ;;
+                        bluetooth_power) printf '%s\t%s\t%s\tadapter\n' "$_tool" "${_tv##* adapter=}" "$_extra" ;;
                         *) [ "$_tp" = name ] && [ -n "$_tv" ] || continue
-                            case $_extra in *'|'?*) _label="$_label / ${_extra#*|}" ;; *) [ "$p" != bt ] || _label="$_label / $_extra" ;; esac
+                            case $_extra in *'|'?*) _label="$_label / ${_extra#*|}" ;; *) [ "$p" != bluetooth ] || _label="$_label / $_extra" ;; esac
                             printf '%s\t%s\t%s\tname\n' "$_tool" "$_tv" "$_label" ;;
                     esac
                 done
-                case $p in lan) _interfaces=$(bar_wired) ;; wifi) _interfaces=$(bar_wireless) ;; *) _interfaces='' ;; esac
+                case $p in wired) _interfaces=$(bar_wired) ;; wifi) _interfaces=$(bar_wireless) ;; *) _interfaces='' ;; esac
                 for _interface in $_interfaces; do
                     provide_network_rows "$p" "$_interface" | jq -r --arg label "$_interface" \
                         '.rows[]? | .tool // empty | select(.arguments.device != null) | [.name, .arguments.device, ($label + (if (.arguments.device | startswith("net6:")) then " IPv6" else " IPv4" end)), "device"] | @tsv'
@@ -267,15 +267,15 @@ want_target_question() {   # want_target_question SECTION ACTION ARG -> a choice
         apps:open) _wn=app ;;
         window:focus|window:close|window:move|window:place) _wn=window; _wt=${_wt%% *} ;;
         wifi:connect|wifi:disconnect|wifi:forget) _wn=network ;;
-        vpn:connect|vpn:disconnect|vpn:remove|vpn:wireguard-endpoint|vpn:openvpn-endpoint|vpn:dns|vpn:address|vpn:route|vpn:routing|vpn:wireguard-routes) _wn='VPN profile'; _wt=${_wt%% *} ;;
-        vpn:restore) _wn='VPN recovery' ;;
+        vpn:connect|vpn:disconnect|vpn:remove|vpn:wireguard-endpoint|vpn:openvpn-endpoint|vpn:dns|vpn:address|vpn:route|vpn:routing|vpn:wireguard-routes) _wn='vpn profile'; _wt=${_wt%% *} ;;
+        vpn:restore) _wn='vpn change' ;;
         firewall:enable|firewall:disable|firewall:defaults|firewall:rule|firewall:remove-rule|firewall:cancel|firewall:undo)
-            _wn='managed firewall policy'; _wt=${_wt%% *}; _wf=target
+            _wn=firewall; _wt=${_wt%% *}; _wf=target
             if [ "${5:-}" = rule ]; then _wn='firewall rule'; _wf=rule; fi ;;
-        bt:connect|bt:disconnect|bt:remove) _wn='Bluetooth device' ;;
-        bt:power) _wn='Bluetooth adapter'; _wt=${_wt##* adapter=} ;;
+        bluetooth:connect|bluetooth:disconnect|bluetooth:forget) _wn='bluetooth device' ;;
+        bluetooth:power) _wn='bluetooth adapter'; _wt=${_wt##* adapter=} ;;
         storage:mount|storage:unmount|storage:open|storage:eject) _wn=drive ;;
-        lan:address|lan:auto|lan:dns|wifi:address|wifi:auto|wifi:dns) _wn='network interface'; _wt=${_wt%% *} ;;
+        wired:address|wired:auto|wired:dns|wifi:address|wifi:auto|wifi:dns) _wn='network adapter'; _wt=${_wt%% *} ;;
         *) return 1 ;;
     esac
     [ -f "$TMP/want.names" ] || return 1
@@ -290,10 +290,10 @@ want_target_question() {   # want_target_question SECTION ACTION ARG -> a choice
             function norm(s) { s = tolower(s); gsub(/[^[:alnum:]]+/, " ", s); sub(/^ +/, "", s); sub(/ +$/, "", s); return s }
             function reference(s) {
                 s = tolower(s)
-                if (t ~ /^(lan|wifi)_(address|auto|dns)$/) return s ~ /^net6?:/
+                if (t ~ /^(wired|wifi)_(address|auto|dns)$/) return s ~ /^net6?:/
                 if (t ~ /^wifi_/) return s ~ /^wifi(-ap|-device)?:/
-                if (t == "bt_power") return s ~ /^bt-adapter:/
-                if (t ~ /^bt_/) return s ~ /^bt:/
+                if (t == "bluetooth_power") return s ~ /^bt-adapter:/
+                if (t ~ /^bluetooth_/) return s ~ /^bt:/
                 if (t ~ /^storage_/) return s ~ /^storage:/
                 if (t == "vpn_restore") return s ~ /^vpn-(recovery|connection|created):/
                 if (t ~ /^vpn_/) return s ~ /^vpn:/
@@ -389,7 +389,7 @@ want_step() {   # want_step SECTION ACTION ARG [WORDS] -- check the target and h
 }
 # the steps that wait for a typed yes whatever a tool's hint says;
 # the dialog keeps the same list
-LOCAL_RISK="wifi_forget window_close bt_pair"
+LOCAL_RISK="wifi_forget window_close bluetooth_pair"
 step_risky() {   # step_risky SECTION ACTION [ARG] -> 0 when the step waits for a typed yes: its tool's destructive hint, or LOCAL_RISK
     action_tool "$1" "$2${3:+ $3}" || return 1
     tool_spec "$_tool" || return 1

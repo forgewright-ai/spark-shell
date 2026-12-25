@@ -6220,14 +6220,14 @@ lan_rows() {
         bar_wired() { echo eth0; }
         bar_addr() { :; }
         ip() { :; }
-        panel_rows_lan' sh "$REPO" "$_lan" "$1"
+        panel_rows_wired' sh "$REPO" "$_lan" "$1"
 }
 lan_rows Darwin | grep -q unsupported && lan_rows Linux | grep -q unavailable \
-    && ok "wired LAN distinguishes unsupported systems and unreadable carrier status" || bad "LAN availability"
+    && ok "wired distinguishes unsupported systems and unreadable carrier status" || bad "wired availability"
 echo 0 > "$_lan/class/net/eth0/carrier"
-lan_rows Linux | grep -q 'no carrier' && ok "wired LAN shows a disconnected link" || bad "LAN disconnected"
+lan_rows Linux | grep -q 'cable unplugged' && ok "wired shows a cable unplugged" || bad "wired unplugged"
 echo 1 > "$_lan/class/net/eth0/carrier"
-lan_rows Linux | grep -q 'wired link.*|connected|' && ok "wired LAN reports the connected link" || bad "LAN connected"
+lan_rows Linux | grep -q '^-	ip address	network-settings eth0	' && ok "wired: a connected link is its ip address row, which opens its page" || bad "wired connected"
 # the timer and the stopwatch (#a5-timer): a length by rule; five at once and 24 hours at most; pause, more time, stop and its
 # undo; a file that does not read named and left; an end rung once by the bar's tick, saying how late; the stopwatch's laps, its
 # last, a clock set back and a file that does not read
@@ -7153,8 +7153,16 @@ else
     rm -rf "$H/bt-none" "$H/btoff"; echo up > "$S/class/net/wlan0/operstate"; echo 80 > "$S/class/power_supply/BAT0/capacity"; echo Discharging > "$S/class/power_supply/BAT0/status"
     [ "$_f1" = "bluetooth|network|$g_bt||0|false|missing|-|false|false|bluetooth on/wifi|network|$g_wifi||0|false|off|-|false|false|wifi not connected/battery|time||10%|4|false|wrong|-|false|false|battery 10% low" ] \
         && [ "$_f2" = "bluetooth|network|$g_bt_off||0|false|off|-|false|false|bluetooth off/battery|time||10%|4|false|ok|-|false|false|battery 10% charging/" ] \
-        && [ "$_f3" = 'wired=lan bluetooth=bt-idle wifi=wifi-off microphone=mic volume=out battery=battery-low time=' ] && [ "$_f4" = 'wired=lan bluetooth=bt-off wifi=wifi-off microphone=mic volume=out battery=battery-charging time=' ] \
-        && ok "facts: bluetooth on with nothing connected is the solid star in state missing, never the look of a device connected, its icon with no dots; off is the hollow star in state off, the icon thin; wifi not connected is off with no level, its icon's tip hollow; a battery at 10 is wrong, the low icon, and ok with the bolt while it charges" || bad "facts states" "$_f1 | $_f2 | $_f3 | $_f4"
+        && [ "$_f3" = 'wired=lan bluetooth=bt-idle wifi=wifi-none microphone=mic volume=out battery=battery-low time=' ] && [ "$_f4" = 'wired=lan bluetooth=bt-off wifi=wifi-none microphone=mic volume=out battery=battery-charging time=' ] \
+        && ok "facts: bluetooth on with nothing connected is the solid star in state missing, never the look of a device connected, its icon with no dots; off is the hollow star in state off, the icon thin; wifi not connected is off with no level, its icon's three bands faint; a battery at 10 is wrong, the low icon, and ok with the bolt while it charges" || bad "facts states" "$_f1 | $_f2 | $_f3 | $_f4"
+    # the wi-fi radio turned off (rfkill): the fan's hollow outline, wi-fi off; every radio off: the plane
+    mkdir -p "$S/class/rfkill/rfkill0" "$S/class/rfkill/rfkill1"; echo wlan > "$S/class/rfkill/rfkill0/type"; echo bluetooth > "$S/class/rfkill/rfkill1/type"
+    echo 0 > "$S/class/rfkill/rfkill0/hard"; echo 0 > "$S/class/rfkill/rfkill1/hard"; echo 1 > "$S/class/rfkill/rfkill0/soft"; echo 0 > "$S/class/rfkill/rfkill1/soft"
+    echo down > "$S/class/net/wlan0/operstate"; line=$(sb); _f5="$(frow wifi)/$(printf '%s' "$line" | jq -r '.[1:][] | select(.name == "wifi") | .icon')"
+    echo 1 > "$S/class/rfkill/rfkill1/soft"; line=$(sb); _f6=$(printf '%s' "$line" | jq -r '.[1:][] | select(.name == "wifi") | .icon')
+    rm -rf "$S/class/rfkill/rfkill0" "$S/class/rfkill/rfkill1"; echo up > "$S/class/net/wlan0/operstate"
+    [ "$_f5" = "wifi|network|$g_wifi||0|false|off|-|false|false|wi-fi off/wifi-off" ] && [ "$_f6" = plane ] \
+        && ok "facts: the wi-fi radio turned off is wi-fi off with the fan's hollow outline; every radio off is the plane" || bad "facts radio off" "$_f5 | $_f6"
     # no audio system, and a device with no volume control: out and mic stay on the line, missing, the hollow sign, a level
     # of 0 the bar cannot set, so a pinned control keeps its cells; the label says why. Nothing else of a bare machine is there
     mv "$S" "$S.full"; mv "$P" "$P.full"; mkdir -p "$S" "$P"; line=$(sb); rm -rf "$S" "$P"; mv "$S.full" "$S"; mv "$P.full" "$P"
@@ -7922,17 +7930,17 @@ STUB
     # the panel as text (no terminal): the title line restates what opened it, then ONE list in sections -- the first section's rows, then what every other section can do; each row wears a sign, names its section and carries its action
     DOT=$(printf '\342\227\217'); RING=$(printf '\342\227\213'); TICK=$(printf '\342\234\223'); CROSS=$(printf '\342\234\227'); GO=$(printf '\342\226\270'); SEP=$(printf '\302\267')
     journal=$H/.local/state/spark-shell/panel; rm -f "$journal/undo" "$journal/recent"   # the lists below in their plain order: nothing picked yet
-    out=$(sh "$SH" bar panel lan --list)
-    [ "$(printf '%s\n' "$out" | sed -n 1p)" = "lan        connected $SEP 192.0.2.10" ] && [ "$(printf '%s\n' "$out" | sed -n 3p)" = "  lan        address 192.0.2.10	lan show" ] && printf '%s\n' "$out" | grep -q "^  lan        speed 1000 Mb/s	lan show$" && printf '%s\n' "$out" | grep -q "^  lan        gateway 192.0.2.1	lan show$" \
-        && ok "panel lan: the address, the speed and the gateway, a look only, first (the old bar panel spelling)" || bad "panel lan" "$out"
-    touch "$HOME/eth0.noaddress"; _ln=$(sh "$SH" panel lan --list); rm -f "$HOME/eth0.noaddress"
-    [ "$(printf '%s\n' "$_ln" | sed -n 1p)" = 'lan        connected' ] && ! printf '%s\n' "$_ln" | grep -q 'address' && printf '%s\n' "$_ln" | grep -q 'speed 1000 Mb/s' \
-        && ok "panel lan with no address yet: the status says up alone, and no bare address row" || bad "panel lan no address" "$_ln"
-    printf '%s\n' "$out" | awk 'NR > 1 && index($0, " lan ") == 0 { bad = 1 } END { exit bad }' \
-        && ok "panel lan: the lan section alone, never every other section after it: building them asked CUPS for a theme's list (#186)" || bad "panel lan rest" "$out"
+    out=$(sh "$SH" bar panel wired --list)
+    [ "$(printf '%s\n' "$out" | sed -n 1p)" = "wired      connected $SEP 192.0.2.10" ] && printf '%s\n' "$out" | grep -q "^  wired      ip address 192.0.2.10	wired network-settings eth0$" && printf '%s\n' "$out" | grep -q "^  wired      link speed 1000 mbit/s	wired show$" && ! printf '%s\n' "$out" | grep -q gateway \
+        && ok "panel wired: the ip address, which opens its page, and the link speed; the gateway is on that page (the old bar panel spelling)" || bad "panel wired" "$out"
+    touch "$HOME/eth0.noaddress"; _ln=$(sh "$SH" panel wired --list); rm -f "$HOME/eth0.noaddress"
+    [ "$(printf '%s\n' "$_ln" | sed -n 1p)" = 'wired      connected' ] && printf '%s\n' "$_ln" | grep -q "^  wired      ip address	wired network-settings eth0$" && printf '%s\n' "$_ln" | grep -q 'link speed 1000 mbit/s' \
+        && ok "panel wired with no address yet: the status says connected alone, the ip address row no value" || bad "panel wired no address" "$_ln"
+    printf '%s\n' "$out" | awk 'NR > 1 && index($0, " wired ") == 0 { bad = 1 } END { exit bad }' \
+        && ok "panel wired: the wired section alone, never every other section after it: building them asked CUPS for a theme's list (#186)" || bad "panel wired rest" "$out"
     touch "$H/nm.on"   # native profile/AP fixture; labels never stand in for identities
     _d0=$(date '+%A %d %B'); out=$(sh "$SH" panel --list); _d1=$(date '+%A %d %B')   # the day before and after: a run across midnight has either
-    printf '%s\n' "$out" | sed -n 1p | grep -q -e "^$_d0 $SEP [0-9][0-9]:[0-9][0-9]$" -e "^$_d1 $SEP [0-9][0-9]:[0-9][0-9]$" && [ "$(printf '%s\n' "$out" | sed -n 2p)" = "wifi home $SEP bt $DOT MAJOR V $SEP output 40% $SEP microphone 50% $SEP bat 80% $SEP no theme" ] && [ "$(printf '%s\n' "$out" | sed -n 3p)" = "$GO spark      chat	spark chat" ] && printf '%s\n' "$out" | grep -q "^$RING wifi       cafe .*	wifi connect wifi-ap:[a-f0-9:]*$" && ! printf '%s\n' "$out" | grep -q "	[a-z]* show$" \
+    printf '%s\n' "$out" | sed -n 1p | grep -q -e "^$_d0 $SEP [0-9][0-9]:[0-9][0-9]$" -e "^$_d1 $SEP [0-9][0-9]:[0-9][0-9]$" && [ "$(printf '%s\n' "$out" | sed -n 2p)" = "wifi home $SEP bluetooth $DOT MAJOR V $SEP output 40% $SEP microphone 50% $SEP bat 80% $SEP no theme" ] && [ "$(printf '%s\n' "$out" | sed -n 3p)" = "$GO spark      chat	spark chat" ] && printf '%s\n' "$out" | grep -q "^$RING wifi       cafe .*	wifi connect wifi-ap:[a-f0-9:]*$" && ! printf '%s\n' "$out" | grep -q "	[a-z]* show$" \
         && ok "panel with nothing first (Super+d): the glance (the date and time, the bar's facts; a wire that is up says nothing), the chat row first, then everything it can do" || bad "panel bar" "$out"
     out=$(sh "$SH" panel spark --list)
     [ "$(printf '%s\n' "$out" | sed -n 1p)" = "spark      a conversation, in this window" ] && [ "$(printf '%s\n' "$out" | sed -n 2p)" = "$GO spark      chat	spark chat" ] && ok "panel spark --list: the one row that opens the conversation" || bad "panel spark" "$out"
@@ -7959,7 +7967,7 @@ STUB
     printf '%s\n' "$_wo" | grep -q "^$RING wifi       cafe .*	wifi connect wifi-ap:" && ! printf '%s\n' "$_wo" | grep -q stale \
         && ok "panel wifi: current native observations replace stale label-only cached choices" || bad "wifi stale cache" "$_wo"
     st=0; _wo=$(sh "$SH" panel wifi connect "$_stale_ref" 2>&1) || st=$?
-    [ "$st" = 1 ] && [ ! -s "$H/wifi.mutations" ] && printf '%s\n' "$_wo" | grep -q 'refresh the networks' \
+    [ "$st" = 1 ] && [ ! -s "$H/wifi.mutations" ] && printf '%s\n' "$_wo" | grep -q 'reopen wi-fi' \
         && ok "panel wifi: a removed AP selection cannot mutate the replacement at its native path" || bad "wifi stale target" "$_wo"
     rm -f "$cache/wifi.scan"
     printf '%s\n' "$out" | grep -q "^  theme      no theme $SEP more	theme more$" && [ "$(printf '%s\n' "$out" | grep -c "^. theme      ")" = 1 ] && sh "$SH" panel theme --list > "$H/theme.list" && grep -q "^  theme      wallpaper	theme wallpaper$" "$H/theme.list" && grep -q "^  theme      dracula	theme dracula$" "$H/theme.list" && grep -q "^  theme      text size	theme show$" "$H/theme.list" && grep -q "^  theme      transparency	theme show$" "$H/theme.list" \
@@ -8062,61 +8070,61 @@ STUB
     [ "$st" = 1 ] && [ ! -s "$H/wifi.mutations" ] \
         && ok "hidden wifi: a name alone cannot replace a selected interface and explicit security" || bad "wifi hidden label" "$out"
     st=0; out=$(sh "$SH" bar panel wifi forget "$_old" 2>&1) || st=$?
-    [ "$st" = 0 ] && [ "$out" = 'selected Wi-Fi profile removed' ] && jq -e '.profiles["/profile/old"] == null and .profiles["/profile/previous"] != null' "$H/wifi.native.json" >/dev/null \
+    [ "$st" = 0 ] && [ "$out" = 'network forgotten' ] && jq -e '.profiles["/profile/old"] == null and .profiles["/profile/previous"] != null' "$H/wifi.native.json" >/dev/null \
         && ok "panel wifi: deletion verifies the selected native profile is gone and preserves its sibling" || bad "wifi forget exact" "$out"
     st=0; out=$(sh "$SH" bar panel wifi connect nowhere 2>&1) || st=$?
     [ "$st" = 1 ] && [ "$out" = 'spark-shell panel: select the exact network or saved profile from the current networks' ] \
         && ok "panel: an action with no current native target is refused in one line" || bad "panel gate" "st=$st $out"
     rm -f "$H/nm.on"
-    out=$(sh "$SH" bar panel bt --list); blog=$H/.local/state/bt.log
+    out=$(sh "$SH" bar panel bluetooth --list); blog=$H/.local/state/bt.log
     _btdata=$(python3 "$REPO/lib/bluetooth.py" devices list)
     _btref=$(printf '%s' "$_btdata" | jq -r '.devices[] | select(.address == "00:25:D1:4A:C2:AA") | .id')
     _btbud=$(printf '%s' "$_btdata" | jq -r '.devices[] | select(.name == "Buds") | .id')
     _btadapter=$(printf '%s' "$_btdata" | jq -r '.adapters[0].id')
-    [ "$(printf '%s\n' "$out" | sed -n 1p)" = "bt         $DOT MAJOR V" ] && [ "$(printf '%s\n' "$out" | sed -n 2p)" = "$DOT bt         MAJOR V	bt disconnect $_btref" ] && printf '%s\n' "$out" | grep -q "^$RING bt         Buds	bt pair $_btbud$" && printf '%s\n' "$out" | grep -q "^  bt         find new devices	bt scan$" && printf '%s\n' "$out" | grep -q "^  bt         turn off	bt power off adapter=$_btadapter$" \
-        && ok "panel bt: the connected device, a new one to pair, a row that scans, and off" || bad "panel bt" "$out"
-    mcp bt "$(rq 1 resources/read '{"uri":"spark-shell://bt/rows"}')" "$(rq 2 resources/read "{\"uri\":\"spark-shell://bt/page/$(b64u "bt:disconnect $_btref")\"}")"
-    ans 1 | jq -r '.result.contents[0].text' | jq -e --arg target "$_btref" '([.rows[] | select(.tool.name == "bt_remove")] == []) and ([.rows[] | select(.text == "MAJOR V")][0] | .more == [{name: "bt_remove", arguments: {name: $target}, said: "remove"}] and .page != null)' >/dev/null \
+    [ "$(printf '%s\n' "$out" | sed -n 1p)" = "bluetooth  $DOT MAJOR V" ] && [ "$(printf '%s\n' "$out" | sed -n 2p)" = "  bluetooth  turn off	bluetooth power off adapter=$_btadapter" ] && printf '%s\n' "$out" | grep -q "^$DOT bluetooth  MAJOR V	bluetooth disconnect $_btref$" && printf '%s\n' "$out" | grep -q "^$RING bluetooth  Buds	bluetooth pair $_btbud$" && printf '%s\n' "$out" | grep -q "^  bluetooth  find new devices	bluetooth scan$" \
+        && ok "panel bluetooth: the switch first, the connected device, a new one to pair, a row that scans" || bad "panel bluetooth" "$out"
+    mcp bluetooth "$(rq 1 resources/read '{"uri":"spark-shell://bluetooth/rows"}')" "$(rq 2 resources/read "{\"uri\":\"spark-shell://bluetooth/page/$(b64u "bluetooth:disconnect $_btref")\"}")"
+    ans 1 | jq -r '.result.contents[0].text' | jq -e --arg target "$_btref" '([.rows[] | select(.tool.name == "bluetooth_forget")] == []) and ([.rows[] | select(.text == "MAJOR V")][0] | .more == [{name: "bluetooth_forget", arguments: {name: $target}, said: "forget"}] and .page != null)' >/dev/null \
         && ans 2 | jq -r '.result.contents[0].text' | jq -e '.lines[0] == "MAJOR V" and (.lines | index("connected   yes")) and (.lines | index("address     00:25:D1:4A:C2:AA"))' >/dev/null \
-        && ok "provide bt: remove is behind a paired device, no row of its own; Space shows a device, connected, paired, its address (#169)" || bad "bt remove behind" "$(head -c 1200 "$H/mcp.out")"
+        && ok "provide bluetooth: forget is behind a paired device, no row of its own; Space shows a device, connected, paired, its address (#169)" || bad "bluetooth forget behind" "$(head -c 1200 "$H/mcp.out")"
     ans 1 | jq -r '.result.contents[0].text' | jq -e --arg a "$_btadapter" '[.rows[] | select(.switch)] | length == 1 and (.[0] | .text == "bluetooth" and .also == "turn off" and .tool == null
-            and .switch == {on: true, turn_on: {name: "bt_power", arguments: {state: "on", adapter: $a}}, turn_off: {name: "bt_power", arguments: {state: "off", adapter: $a}}})' >/dev/null \
-        && ok "provide bt: the adapter's power is a switch, both its calls with the adapter" || bad "bt switch" "$(head -c 1200 "$H/mcp.out")"
-    rm -f "$blog"; st=0; out=$(sh "$SH" bar panel bt disconnect "$_btref" 2>&1) || st=$?
-    [ "$st" -eq 0 ] && [ "$out" = 'selected Bluetooth device disconnected' ] && grep -qx 'disconnect 00:25:D1:4A:C2:AA' "$blog" && [ -e "$H/bt-none" ] \
-        && ok "panel bt disconnect NAME: the device's address told to bluetoothctl, and done because the device is connected no more, whatever sentence bluetoothctl says (v0.170.1)" || bad "bt disconnect" "st=$st $out; $(cat "$blog" 2>&1)"
+            and .switch == {on: true, turn_on: {name: "bluetooth_power", arguments: {state: "on", adapter: $a}}, turn_off: {name: "bluetooth_power", arguments: {state: "off", adapter: $a}}})' >/dev/null \
+        && ok "provide bluetooth: the adapter's power is a switch, both its calls with the adapter" || bad "bluetooth switch" "$(head -c 1200 "$H/mcp.out")"
+    rm -f "$blog"; st=0; out=$(sh "$SH" bar panel bluetooth disconnect "$_btref" 2>&1) || st=$?
+    [ "$st" -eq 0 ] && [ "$out" = 'disconnected' ] && grep -qx 'disconnect 00:25:D1:4A:C2:AA' "$blog" && [ -e "$H/bt-none" ] \
+        && ok "panel bluetooth disconnect NAME: the device's address told to bluetoothctl, and done because the device is connected no more, whatever sentence bluetoothctl says (v0.170.1)" || bad "bt disconnect" "st=$st $out; $(cat "$blog" 2>&1)"
     # a step is judged by the device's state: one that bluetoothctl calls done and that did not happen is not done
-    rm -f "$H/bt-none"; touch "$H/bt-stuck"; st=0; out=$(sh "$SH" bar panel bt disconnect "$_btref" 2>&1) || st=$?
-    st2=0; out2=$(sh "$SH" bar panel bt remove "$_btref" 2>&1) || st2=$?
-    touch "$H/bt-none"; st3=0; out3=$(sh "$SH" bar panel bt connect "$_btref" 2>&1) || st3=$?
-    rm -f "$H/bt-stuck"; st4=0; out4=$(sh "$SH" bar panel bt connect "$_btref" 2>&1) || st4=$?
+    rm -f "$H/bt-none"; touch "$H/bt-stuck"; st=0; out=$(sh "$SH" bar panel bluetooth disconnect "$_btref" 2>&1) || st=$?
+    st2=0; out2=$(sh "$SH" bar panel bluetooth forget "$_btref" 2>&1) || st2=$?
+    touch "$H/bt-none"; st3=0; out3=$(sh "$SH" bar panel bluetooth connect "$_btref" 2>&1) || st3=$?
+    rm -f "$H/bt-stuck"; st4=0; out4=$(sh "$SH" bar panel bluetooth connect "$_btref" 2>&1) || st4=$?
     [ "$st" -ne 0 ] && [ "$out" = 'the native Bluetooth state did not confirm the request' ] && [ "$st2" -ne 0 ] && [ "$out2" = 'the native Bluetooth state did not confirm the request' ] && [ "$st3" -ne 0 ] && [ "$out3" = 'the native Bluetooth state did not confirm the request' ] \
-        && [ "$st4" -eq 0 ] && [ "$out4" = 'selected Bluetooth device connected' ] && [ ! -e "$H/bt-none" ] \
-        && ok "bt connect, disconnect and remove: each is done when bluez lists the device so, and not done when it does not, in its own words" || bad "bt steps by state" "$st $out | $st2 $out2 | $st3 $out3 | $st4 $out4"
-    st=0; out=$(sh "$SH" bar panel bt remove "$_btref" 2>&1) || st=$?; rm -f "$H/bt-gone" "$H/bt-none"
-    [ "$st" -eq 0 ] && [ "$out" = 'selected Bluetooth pairing removed' ] && ok "bt remove NAME: done when the device is paired no more, though bluez still lists it among all, as it does one that calls to be paired" || bad "bt remove" "st=$st $out"
+        && [ "$st4" -eq 0 ] && [ "$out4" = 'connected' ] && [ ! -e "$H/bt-none" ] \
+        && ok "bluetooth connect, disconnect and forget: each is done when bluez lists the device so, and not done when it does not, in its own words" || bad "bt steps by state" "$st $out | $st2 $out2 | $st3 $out3 | $st4 $out4"
+    st=0; out=$(sh "$SH" bar panel bluetooth forget "$_btref" 2>&1) || st=$?; rm -f "$H/bt-gone" "$H/bt-none"
+    [ "$st" -eq 0 ] && [ "$out" = 'device forgotten' ] && ok "bluetooth forget NAME: done when the device is paired no more, though bluez still lists it among all, as it does one that calls to be paired" || bad "bluetooth forget" "st=$st $out"
     # the adapter's power, by what the adapter says; and not done when it does not change
-    st=0; out=$(sh "$SH" bar panel bt power off "adapter=$_btadapter" 2>&1) || st=$?; _p1=$([ ! -e "$H/bt-poff" ] || echo off)
-    touch "$H/bt-stuck"; st2=0; out2=$(sh "$SH" bar panel bt power on "adapter=$_btadapter" 2>&1) || st2=$?; rm -f "$H/bt-stuck"
-    st3=0; out3=$(sh "$SH" bar panel bt power on "adapter=$_btadapter" 2>&1) || st3=$?
-    [ "$st" -eq 0 ] && [ "$out" = 'selected Bluetooth adapter off' ] && [ "$_p1" = off ] && [ "$st2" -ne 0 ] && [ "$out2" = 'the native Bluetooth state did not confirm the request' ] && [ "$st3" -eq 0 ] && [ "$out3" = 'selected Bluetooth adapter on' ] && [ ! -e "$H/bt-poff" ] \
-        && ok "bt power on and off: done when the adapter says so, not done when it stays as it was" || bad "bt power" "$st $out $_p1 | $st2 $out2 | $st3 $out3"
+    st=0; out=$(sh "$SH" bar panel bluetooth power off "adapter=$_btadapter" 2>&1) || st=$?; _p1=$([ ! -e "$H/bt-poff" ] || echo off)
+    touch "$H/bt-stuck"; st2=0; out2=$(sh "$SH" bar panel bluetooth power on "adapter=$_btadapter" 2>&1) || st2=$?; rm -f "$H/bt-stuck"
+    st3=0; out3=$(sh "$SH" bar panel bluetooth power on "adapter=$_btadapter" 2>&1) || st3=$?
+    [ "$st" -eq 0 ] && [ "$out" = 'bluetooth off' ] && [ "$_p1" = off ] && [ "$st2" -ne 0 ] && [ "$out2" = 'the native Bluetooth state did not confirm the request' ] && [ "$st3" -eq 0 ] && [ "$out3" = 'bluetooth on' ] && [ ! -e "$H/bt-poff" ] \
+        && ok "bluetooth power on and off: done when the adapter says so, not done when it stays as it was" || bad "bt power" "$st $out $_p1 | $st2 $out2 | $st3 $out3"
     # two devices of one name are told apart by the end of their address, and a step is told its own device's
-    touch "$H/bt-twin"; rm -f "$blog"; btfresh; out=$(sh "$SH" bar panel bt --list)
-    st=0; out2=$(sh "$SH" bar panel bt disconnect "$_btref" 2>&1) || st=$?; rm -f "$H/bt-twin" "$H/bt-none"
-    printf '%s\n' "$out" | grep -q "MAJOR V (00:25:D1:4A:C2:AA)	bt disconnect $_btref$" && printf '%s\n' "$out" | grep -q "MAJOR V (77:88:99:AA:BB:CC).*bt pair bt:" \
-        && [ "$st" -eq 0 ] && [ "$out2" = 'selected Bluetooth device disconnected' ] && grep -qx 'disconnect 00:25:D1:4A:C2:AA' "$blog" \
-        && ok "bt: two devices of one name each say the end of their address, and a step is told its own device's" || bad "bt twins" "$out | $st $out2 | $(cat "$blog" 2>&1)"
+    touch "$H/bt-twin"; rm -f "$blog"; btfresh; out=$(sh "$SH" bar panel bluetooth --list)
+    st=0; out2=$(sh "$SH" bar panel bluetooth disconnect "$_btref" 2>&1) || st=$?; rm -f "$H/bt-twin" "$H/bt-none"
+    printf '%s\n' "$out" | grep -q "MAJOR V (00:25:D1:4A:C2:AA)	bluetooth disconnect $_btref$" && printf '%s\n' "$out" | grep -q "MAJOR V (77:88:99:AA:BB:CC).*bluetooth pair bt:" \
+        && [ "$st" -eq 0 ] && [ "$out2" = 'disconnected' ] && grep -qx 'disconnect 00:25:D1:4A:C2:AA' "$blog" \
+        && ok "bluetooth: two devices of one name each say the end of their address, and a step is told its own device's" || bad "bt twins" "$out | $st $out2 | $(cat "$blog" 2>&1)"
     # a name outside ASCII, with a backslash in it, matches its own row; one with an escape in it reaches no terminal whole
     _ru=$(printf '\320\232\320\276\320\273\320\276\320\275\320\272\320\260')   # a speaker's name in Cyrillic, said in bytes: this file is ASCII
-    printf '%s AC\\DC\n' "$_ru" > "$H/bt-name"; btfresh; st=0; out=$(sh "$SH" bar panel bt disconnect "$_btref" 2>&1) || st=$?; rm -f "$H/bt-none"
-    printf 'bad\033[2Jname\n' > "$H/bt-name"; btfresh; out2=$(sh "$SH" bar panel bt --list 2>&1 | sed -n 1p); rm -f "$H/bt-name"; btfresh
-    [ "$st" -eq 0 ] && [ "$out" = 'selected Bluetooth device disconnected' ] && ! printf '%s' "$out2" | LC_ALL=C grep -q "$(printf '\033')" && printf '%s' "$out2" | grep -q 'bad\[2Jname' \
-        && ok "bt: a name outside ASCII with a backslash matches its own row, and a name with an escape in it is said without the escape" || bad "bt names" "st=$st $out | $(printf '%s' "$out2" | od -c | head -3)"
+    printf '%s AC\\DC\n' "$_ru" > "$H/bt-name"; btfresh; st=0; out=$(sh "$SH" bar panel bluetooth disconnect "$_btref" 2>&1) || st=$?; rm -f "$H/bt-none"
+    printf 'bad\033[2Jname\n' > "$H/bt-name"; btfresh; out2=$(sh "$SH" bar panel bluetooth --list 2>&1 | sed -n 1p); rm -f "$H/bt-name"; btfresh
+    [ "$st" -eq 0 ] && [ "$out" = 'disconnected' ] && ! printf '%s' "$out2" | LC_ALL=C grep -q "$(printf '\033')" && printf '%s' "$out2" | grep -q 'bad\[2Jname' \
+        && ok "bluetooth: a name outside ASCII with a backslash matches its own row, and a name with an escape in it is said without the escape" || bad "bt names" "st=$st $out | $(printf '%s' "$out2" | od -c | head -3)"
     # bluetoothd down: the bar says off at once, and bluetoothctl, which would wait for it, is not asked
     mv "$H/.local/bin/dbus-send" "$H/dbus-send.keep"; printf '#!/bin/sh\nexit 1\n' > "$H/.local/bin/dbus-send"; chmod +x "$H/.local/bin/dbus-send"; rm -f "$blog"
     printf '#!/bin/sh\necho "$*" >> "%s/bt.asked"\nexec "%s/bluetoothctl.real" "$@"\n' "$H" "$H" > "$H/bt.wrap"; cp "$H/.local/bin/bluetoothctl" "$H/bluetoothctl.real"; cp "$H/bt.wrap" "$H/.local/bin/bluetoothctl"; chmod +x "$H/.local/bin/bluetoothctl" "$H/bluetoothctl.real"
-    out=$(sh "$SH" bar panel bt --list 2>&1 | sed -n 1p); _asked=$(cat "$H/bt.asked" 2>/dev/null || :)
+    out=$(sh "$SH" bar panel bluetooth --list 2>&1 | sed -n 1p); _asked=$(cat "$H/bt.asked" 2>/dev/null || :)
     mv "$H/bluetoothctl.real" "$H/.local/bin/bluetoothctl"; mv "$H/dbus-send.keep" "$H/.local/bin/dbus-send"; rm -f "$H/bt.wrap" "$H/bt.asked"
     case $out in *' off') : ;; *) false ;; esac && [ -z "$_asked" ] && ok "bluetoothd down: bluetooth is said off at once, and bluetoothctl is asked nothing" || bad "bt down" "$out | $_asked"
     out=$(sh "$SH" bar panel output --list)
@@ -8338,21 +8346,21 @@ STUB
     cat > "$H/.local/bin/spark" <<'EOF'
 #!/bin/sh
 printf '%s\n' "$@" > "$HOME/spark.argv"
-printf '{"why": "quiet: no sound out, no mic, no bluetooth", "steps": [{"page": "output", "action": "mute"}, {"page": "microphone", "action": "mute"}, {"page": "bt", "action": "power", "arg": "off adapter=%s"}, {"page": "bt", "action": "dance", "arg": "x"}, {"page": "theme", "action": "alpha", "arg": "7"}, {"page": "desktop", "action": "lights", "arg": "low"}]}\n' "$(cat "$HOME/bt-adapter-ref")"
+printf '{"why": "quiet: no sound out, no mic, no bluetooth", "steps": [{"page": "output", "action": "mute"}, {"page": "microphone", "action": "mute"}, {"page": "bluetooth", "action": "power", "arg": "off adapter=%s"}, {"page": "bluetooth", "action": "dance", "arg": "x"}, {"page": "theme", "action": "alpha", "arg": "7"}, {"page": "desktop", "action": "lights", "arg": "low"}]}\n' "$(cat "$HOME/bt-adapter-ref")"
 EOF
     chmod +x "$H/.local/bin/spark"; rm -f "$amlog" "$blog"
     st=0; out=$(sh "$SH" bar quiet please 2>&1) || st=$?
     [ "$st" -eq 1 ] && [ "$out" = "$(printf '%s\n' 'panel> quiet please' "  $CROSS x is not in the list now" "  $CROSS theme: alpha takes 0 to 1" "  $CROSS no desktop here")" ] && [ ! -e "$amlog" ] && [ ! -e "$blog" ] \
         && ok "bar WORDS with an older spark: the refused steps are said, and the whole plan stays unplayed" || bad "bar want" "st=$st $out"
     # A valid plan still requires human authorization for its protected step.
-    sed 's/, {"page": "bt", "action": "dance".*}]}\\n/]}\\n/' "$H/.local/bin/spark" > "$H/valid-spark"
+    sed 's/, {"page": "bluetooth", "action": "dance".*}]}\\n/]}\\n/' "$H/.local/bin/spark" > "$H/valid-spark"
     mv "$H/valid-spark" "$H/.local/bin/spark"; chmod +x "$H/.local/bin/spark"
     st=0; out=$(sh "$SH" bar quiet please 2>&1) || st=$?
     [ "$st" -ne 0 ] && printf '%s\n' "$out" | grep -q 'authorization requires an interactive terminal' && [ ! -e "$H/bt-poff" ] \
         && ok "bar WORDS with an older spark: a protected step without local consent fails, with no Bluetooth mutation" || bad "bar valid want" "st=$st $out"
     rm -f "$H/bt-poff"   # the adapter on again, for what follows
     [ "$(cat "$amlog")" = "$(printf '%s\n' '-c 0 sset Master mute' '-c 0 sset Capture nocap')" ] && ! grep -qx 'power off' "$blog" && ok "bar WORDS: completed audio steps remain visible; denied Bluetooth is never applied" || bad "want steps" "$(cat "$amlog" "$blog" 2>&1)"
-    grep -q '^do this on the desktop: quiet please$' "$H/spark.argv" && grep -q "bt: disconnect $_btref, remove $_btref, pair $_btbud, power off adapter=$_btadapter, scan" "$H/spark.argv" && grep -q 'output: use id:card:1, mute, adjust 5, adjust -5, volume N' "$H/spark.argv" && grep -q 'layout: new TASK' "$H/spark.argv" && grep -q 'theme: .*dracula, .*text bigger' "$H/spark.argv" && grep -q "What the bar shows now: lan connected $SEP 192.0.2.10; wifi .* home $SEP 192.0.2.20; bt $DOT MAJOR V; output Jabra $SEP 40%" "$H/spark.argv" \
+    grep -q '^do this on the desktop: quiet please$' "$H/spark.argv" && grep -q "bluetooth: power off adapter=$_btadapter, disconnect $_btref, forget $_btref, pair $_btbud, scan" "$H/spark.argv" && grep -q 'output: use id:card:1, mute, adjust 5, adjust -5, volume N' "$H/spark.argv" && grep -q 'layout: new TASK' "$H/spark.argv" && grep -q 'theme: .*dracula, .*text bigger' "$H/spark.argv" && grep -q "What the bar shows now: lan connected $SEP 192.0.2.10; wifi .* home $SEP 192.0.2.20; bt $DOT MAJOR V; output Jabra $SEP 40%" "$H/spark.argv" \
         && ok "bar WORDS: spark gets the words, what the bar shows now (a question has its facts) and what each section offers, a new layout among them" || bad "want brief" "$(cat "$H/spark.argv")"
     printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "$HOME/spark.argv"; printf "{\\"why\\": \\"a question\\", \\"answer\\": \\"192.0.2.10 on the wire, 192.0.2.20 on wifi.\\", \\"steps\\": []}\\n"\n' > "$H/.local/bin/spark"; chmod +x "$H/.local/bin/spark"
     rm -f "$H/spark.argv"; st=0; out=$(SWAYSOCK=/tmp/x sh "$SH" panel Firefox please 2>&1) || st=$?
@@ -9248,12 +9256,12 @@ mcp theme "$(rq 1 initialize '{"protocolVersion":"2025-06-18","capabilities":{},
 jq -e -s 'all(.[]; (.name | test("^[a-z][a-z0-9_]{0,63}$")) and (.title | test("^[a-z][a-z-]*( [a-z-]+| [A-Z]+)*$")) and (.title | length) <= 60)' "$H/tools.all" >/dev/null \
     && ok "provide: every tool name is lower case with underscores, every title a sentence of plain words with its argument in capitals, 60 at most" || bad "tool shapes" "$(jq -r '.name + " | " + .title' "$H/tools.all")"
 jq -e -s 'all(.[]; .annotations | (.readOnlyHint | type) == "boolean" and (.destructiveHint | type) == "boolean" and (.idempotentHint | type) == "boolean" and .openWorldHint == false)' "$H/tools.all" >/dev/null \
-    && [ "$(jq -r 'select(.annotations.destructiveHint) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_disable accounts_group_remove accounts_member_remove accounts_remove bt_remove files_empty files_purge firewall_defaults firewall_disable firewall_enable firewall_remove_rule firewall_rule firewall_undo keyboard_remove lan_address lan_auto lan_dns lan_restore passwords_remove power_logout power_restart power_shutdown printers_cancel printers_remove storage_forget storage_restore system_end system_force theme_delete time_auto time_date time_time time_zone vpn_remove wifi_address wifi_auto wifi_dns wifi_forget wifi_hidden wifi_restore wifi_setup window_close window_end window_force' ] \
+    && [ "$(jq -r 'select(.annotations.destructiveHint) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_disable accounts_group_remove accounts_member_remove accounts_remove bluetooth_forget files_empty files_purge firewall_defaults firewall_disable firewall_enable firewall_remove_rule firewall_rule firewall_undo keyboard_remove passwords_remove power_logout power_restart power_shutdown printers_cancel printers_remove storage_forget storage_restore system_end system_force theme_delete time_auto time_date time_time time_zone vpn_remove wifi_address wifi_auto wifi_dns wifi_forget wifi_hidden wifi_restore wifi_setup window_close window_end window_force wired_address wired_auto wired_dns wired_restore' ] \
     && [ "$(jq -r 'select(.annotations.readOnlyHint) | .name' "$H/tools.all" | paste -sd ' ' -)" = 'printers_find scanners_find notes_find bar_settings home_talk calc system_check system_measure about_open files_show files_attach files_find files_say' ] \
     && ok "provide: every hint spelled out (the spec's default is destructive); destructive where something is lost (#112): forget, close, remove, delete, delete for good and empty the trash (#130), the power steps, a print job cancelled or a printer removed, the network manager installed, a program ended (v0.129), a network drive forgotten or put back as it was; and where the typed verb asks for a yes: the network's address and DNS, a hidden network, the time zone and the time set by hand or automatically; the printer settings carry undo instead; read only: printers find, scanners find, notes find, home talk, the check and the measure of system, about, files show, attach, find and say" || bad "tool hints" "$(jq -c '[.name, .annotations]' "$H/tools.all")"
 [ "$(jq -r 'select(._meta["spark-shell/opens"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'about_site accounts_own_password apps_open apps_terminal files_app files_browse files_open files_reveal notes_open power_lock storage_open system_clean_packages system_fix system_front system_update system_update_system theme_publish window_focus' ] \
     && jq -se 'all(.[]; (._meta // {}) | to_entries | all(.[]; (.key == "spark-shell/opens" or .key == "spark-shell/person" or .key == "spark-shell/approval") and .value == true))' "$H/tools.all" >/dev/null \
-    && [ "$(jq -r 'select(._meta["spark-shell/person"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_add accounts_ai accounts_disable accounts_enable accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove accounts_own_password accounts_password accounts_remove accounts_role bt_pair display_back display_keep firewall_adopt firewall_confirm firewall_reconcile home_clipboard passwords_add passwords_change passwords_copy passwords_lock passwords_remove passwords_rename passwords_unlock stopwatch_clear stopwatch_lap stopwatch_run storage_unlock system_clean_packages system_fix system_memory_guard system_update system_update_system theme_install theme_publish timer_again timer_restore vpn_authenticate vpn_connect_saved vpn_import_cancel vpn_import_create vpn_prepare_import vpn_prepare_openvpn vpn_prepare_wireguard wifi_hidden wifi_setup' ] \
+    && [ "$(jq -r 'select(._meta["spark-shell/person"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_add accounts_ai accounts_disable accounts_enable accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove accounts_own_password accounts_password accounts_remove accounts_role bluetooth_pair display_back display_keep firewall_adopt firewall_confirm firewall_reconcile home_clipboard passwords_add passwords_change passwords_copy passwords_lock passwords_remove passwords_rename passwords_unlock stopwatch_clear stopwatch_lap stopwatch_run storage_unlock system_clean_packages system_fix system_memory_guard system_update system_update_system theme_install theme_publish timer_again timer_restore vpn_authenticate vpn_connect_saved vpn_import_cancel vpn_import_create vpn_prepare_import vpn_prepare_openvpn vpn_prepare_wireguard wifi_hidden wifi_setup' ] \
     && ok "provide: window opening, human-only steps and exact local approval have explicit metadata; every flag is true and unknown flags are refused" || bad "tool opens" "$(jq -c 'select(._meta) | [.name, ._meta]' "$H/tools.all")"
 # the clipboard's history (A4): the dialog's page alone. Never a section of spark's MCP list; a client that is not the
 # person's dialog sees no tool and no entry; the person copies one back, removes one, clears them and puts them back
@@ -9498,9 +9506,9 @@ except OSError:
     pass
 print(len(removed))' "$REPO/test" 2>&1)
 [ "$_mpr" = 1 ] && ok "memory proof: a setup that fails after its cgroup is made removes the cgroup" || bad "memory proof cgroup left" "$_mpr"
-mcp bt "$(call 1 bt_connect '{"name":"bt:x"}')"
-[ "$(ans 1 | jq -r .error.message)" = 'bt_connect requires local human authorization for this call' ] \
-    && ok "provide bt: connecting a device moves the sound and the microphone, so a call without a person's consent is refused" || bad "bt connect consent" "$(ans 1)"
+mcp bluetooth "$(call 1 bluetooth_connect '{"name":"bt:x"}')"
+[ "$(ans 1 | jq -r .error.message)" = 'bluetooth_connect requires local human authorization for this call' ] \
+    && ok "provide bluetooth: connecting a device moves the sound and the microphone, so a call without a person's consent is refused" || bad "bluetooth connect consent" "$(ans 1)"
 mkdir -p "$H/contract-crash"
 cat > "$H/contract-crash/python3" <<EOF
 #!/bin/sh
@@ -9909,7 +9917,7 @@ EOF
 fi
 jq -e -s 'all(.[]; .inputSchema.type == "object" and .inputSchema.additionalProperties == false and .outputSchema.type == "object")' "$H/tools.all" >/dev/null \
     && [ "$(jq -c 'select(.name == "wifi_connect") | .inputSchema.properties.password' "$H/tools.all")" = '{"type":"string","format":"password","maxLength":256}' ] \
-    && [ "$(jq -c 'select(.name == "bt_power") | .inputSchema.properties.state.enum' "$H/tools.all")" = '["on","off"]' ] && [ "$(jq -c 'select(.name == "output_volume") | .inputSchema.properties.volume' "$H/tools.all")" = '{"type":"integer","minimum":0,"maximum":100}' ] \
+    && [ "$(jq -c 'select(.name == "bluetooth_power") | .inputSchema.properties.state.enum' "$H/tools.all")" = '["on","off"]' ] && [ "$(jq -c 'select(.name == "output_volume") | .inputSchema.properties.volume' "$H/tools.all")" = '{"type":"integer","minimum":0,"maximum":100}' ] \
     && ok "provide: every input schema closed (no other argument), a password a masked string, a closed set an enum, a level 0 to 100" || bad "tool schemas" "$(jq -c '[.name, .inputSchema]' "$H/tools.all" | head -5)"
 # the rows resource, a call, its undo, the refusals
 mcp theme "$(rq 1 resources/list)" "$(rq 2 resources/read '{"uri":"spark-shell://theme/rows"}')" "$(rq 3 resources/read '{"uri":"spark-shell://wifi/rows"}')"
@@ -11348,11 +11356,11 @@ if [ "$(uname -s)" != Darwin ]; then
         && ok "want: a model cannot propose a native-only time zone change, even at a terminal" || bad "want zone" "$out | $out2"
 fi
 rm -f "$HOME/.config/spark-shell/layouts/work"
-grep -q '^LOCAL_RISK="wifi_forget window_close bt_pair"$' "$SRC" && grep -q 'pub const LOCAL_RISK: \[&str; 3\] = \["wifi_forget", "window_close", "bt_pair"\];' "$REPO/component/dialog/src/app.rs" \
+grep -q '^LOCAL_RISK="wifi_forget window_close bluetooth_pair"$' "$SRC" && grep -q 'pub const LOCAL_RISK: \[&str; 3\] = \["wifi_forget", "window_close", "bluetooth_pair"\];' "$REPO/component/dialog/src/app.rs" \
     && ok "the shell and the dialog hold one list of risky steps" || bad "risk lists" "$(grep -n LOCAL_RISK "$SRC" "$REPO/component/dialog/src/app.rs")"
 _rk=$(. "$REPO/src/rows.sh"; . "$REPO/src/ask.sh"
     step_risky wifi forget wifi:x || echo 'wifi forget'; step_risky wifi address net:x || echo 'wifi address'
-    step_risky wifi restore wifi-join:x || echo 'wifi restore'; step_risky lan dns net:x || echo 'lan dns')
+    step_risky wifi restore wifi-join:x || echo 'wifi restore'; step_risky wired dns net:x || echo 'wired dns')
 [ -z "$_rk" ] && ok "a home row's destructive step waits for a typed yes, also one whose model call the authorization host confirms" || bad "risky authorized steps" "$_rk"
 # a character no screen shows makes two names look one: U+00AD, 061C, 115F, 1160, 180E, 2061 to 2064, 3164, FFA0, FFF9 to FFFB and the tag block leave a row, a file's
 # name and a step's argument; an emoji's variation selector stays
@@ -11477,8 +11485,8 @@ if [ "$(uname -s)" != Darwin ]; then
     printf '#!/bin/sh\n[ "$1" != -I ] || case $2 in */lib/wifi_profiles.py) exit 1 ;; esac\ncase $1 in */lib/wifi_profiles.py) exit 1 ;; esac\nexec "%s" "$@"\n' "$H/python3.keep" > "$H/.local/bin/python3"
     mcp wifi "$(rq 3 resources/read '{"uri":"spark-shell://wifi/rows"}')"
     mv "$H/python3.keep" "$H/.local/bin/python3"; rm -f "$H/.local/state/spark-shell/panel/wifi.scan"
-    ans 3 | jq -r '.result.contents[0].text' | jq -e '[.rows[] | [.text, .tool]] == [["connection settings", null], ["the saved networks could not be read", null]]' >/dev/null \
-        && ok "provide wifi rows: a read that ends without a word is named (the saved networks could not be read), never a blank row" || bad "wifi unread" "$(ans 3 | head -c 700)"
+    ans 3 | jq -r '.result.contents[0].text' | jq -e '[.rows[] | [.text, .tool]] | index([["saved networks could not be read", null]]) != null and all(.[]; .[0] != "")' >/dev/null \
+        && ok "provide wifi rows: a read that ends without a word is named (saved networks could not be read), never a blank row" || bad "wifi unread" "$(ans 3 | head -c 700)"
     # Debian keeps wpa_cli, iw and nft in /usr/sbin, off a person's PATH: a tool there answers all the same. This
     # machine's own wpa_cli, where it has one, is off the PATH of this read too: it would answer first, for its real radio
     mkdir -p "$H/root/usr/sbin"; mv "$H/.local/bin/wpa_cli" "$H/root/usr/sbin/wpa_cli"
@@ -11488,14 +11496,14 @@ if [ "$(uname -s)" != Darwin ]; then
     mv "$H/root/usr/sbin/wpa_cli" "$H/.local/bin/wpa_cli"; rm -rf "$H/no-wpa-cli"; rm -f "$H/.local/state/spark-shell/panel/wifi.scan"
     ans 3 | jq -r '.result.contents[0].text' | jq -e 'any(.rows[]; .text == "home" and .sign == "dot")' >/dev/null \
         && ok "provide wifi rows: a tool kept in the system's sbin, off a person's PATH (Debian), is found" || bad "wifi sbin" "$(ans 3 | head -c 600)"
-    # network holds VPN, and the firewall as one row that opens its page (#a6-home-redesign, line 138; red's condition):
-    # reading network's rows runs no firewall program and no authorization helper. Each stands in, logging its call
+    # network holds the firewall, wired and vpn (decision 11, 2026-12-24); the firewall is read by its own provider only:
+    # reading wired's and vpn's rows runs no firewall program and no authorization helper. Each stands in, logging its call
     _fwl=$H/firewall.calls; : > "$_fwl"; mkdir -p "$H/fw-bin"
     for _fwb in pkexec nft ufw firewall-cmd; do printf '#!/bin/sh\necho "%s $*" >> "%s"\nexit 1\n' "$_fwb" "$_fwl" > "$H/fw-bin/$_fwb"; done
     _fwp=$(command -v python3)
     printf '#!/bin/sh\ncase "$*" in *firewall_*) echo "python3 $*" >> "%s" ;; esac\nexec "%s" "$@"\n' "$_fwl" "$_fwp" > "$H/fw-bin/python3"
     chmod +x "$H/fw-bin/"*
-    ( PATH=$H/fw-bin:$PATH; export PATH; mcp lan "$(rq 1 resources/read '{"uri":"spark-shell://lan/rows"}')"; mcp vpn "$(rq 1 resources/read '{"uri":"spark-shell://vpn/rows"}')" )
+    ( PATH=$H/fw-bin:$PATH; export PATH; mcp wired "$(rq 1 resources/read '{"uri":"spark-shell://wired/rows"}')"; mcp vpn "$(rq 1 resources/read '{"uri":"spark-shell://vpn/rows"}')" )
     [ ! -s "$_fwl" ] && ok "provide: network's rows (wired and VPN) run no firewall program and no authorization helper" || bad "network read the firewall" "$(cat "$_fwl")"
     rm -rf "$H/fw-bin" "$_fwl"
     # Credential prompts now use observed AP references. wifi_join_test.py
@@ -14434,7 +14442,7 @@ if [ "$(uname -s)" != Darwin ]; then
     jq -e '([.rows[] | select(.step.set.name == "bar_module")]) as $m
         | ($m[] | select(.step.set.arguments.name == "volume") | .more[1:] == [(.place.up + {said: "move earlier"}), (.place.down + {said: "move later"})] and .more[0:1] == [{name: "bar_settings", arguments: {name: "volume", page: "sound"}, said: "its settings"}])
         and ($m[] | select(.step.set.arguments.name == "time") | .more == [{name: "bar_settings", arguments: {name: "time", page: "clock"}, said: "its settings"}])
-        and ($m[] | select(.step.set.arguments.name == "wired") | (.more | map(.arguments.page // empty)) == ["lan"])
+        and ($m[] | select(.step.set.arguments.name == "wired") | (.more | map(.arguments.page // empty)) == ["wired"])
         and ([$m[] | select(.step.set.arguments.name | IN("pad", "cpu", "memory", "temperature", "disk", "osk")) | ((.more // []) | map(select(.name=="bar_settings")) | length)] | all(. == 0))' "$H/brows.json" >/dev/null \
         && ok "provide bar rows, a module's own settings (#a5-bar-module-row): the volume's row has the step that opens the sound page, the time's the clock, the wire's its page; the pad, the vitals and the on-screen keyboard have none" || bad "bar module rows: the settings step"
     a8() { jq -c --argjson i "$1" 'select(.id == $i)' "$H/mcp.arr"; }

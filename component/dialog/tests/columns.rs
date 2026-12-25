@@ -361,11 +361,11 @@ fn the_next_level_keeps_one_value_stop_as_its_page_does() {
 
 /// Rule B 10 on every page (cyan, 2026-12-24): landscape draws the frame whether or not the parent's list is at hand,
 /// and the large title is the page's own, not its row found in the parent's list. about and undo had no title, the
-/// battery no parent list and the firewall no panes at all.
+/// battery no parent list and the firewall no panes at all; the firewall is on network now, its title.
 #[test]
 fn every_page_in_landscape_has_its_panes_and_its_own_title() {
     let (w, h) = (1920.0, 1080.0);
-    for (label, name) in [("about", "about"), ("undo", "undo"), ("bat", "battery"), ("firewall", "firewall")] {
+    for (label, name) in [("about", "about"), ("undo", "undo"), ("bat", "battery"), ("firewall", "network")] {
         let (_, rows) = page_fixtures().into_iter().find(|(l, _)| l == label).unwrap();
         let mut a = page_app(label, &rows, w, h);
         let s = at(&mut a, w, h);

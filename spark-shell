@@ -12,8 +12,8 @@
 #   spark-shell on terminal           the terminal, no new part (asks first)
 #   spark-shell status                show what is set up
 #   spark-shell check                 test the setup (exit 0 when all is ok)
-#   spark-shell firewall [status]     inspect the native managed firewall
-#   spark-shell firewall --help       exact authorized firewall operations
+#   spark-shell firewall [status]     the firewall's state and rules
+#   spark-shell firewall --help       the firewall's commands
 #   spark-shell update                move to the newest signed release, then on
 #   spark-shell theme NAME|none       set the colors and the look, or none
 #   spark-shell theme export NAME [FORMAT]  print a palette for a terminal
@@ -148,6 +148,10 @@
 #                                     to the keyring
 #   spark-shell desktop storage login URL on|off
 #                                     connect a saved one at each login
+#   spark-shell desktop network [ipv4|ipv6] show|auto|restore IF
+#                                     a connection's ip address
+#   spark-shell desktop network address IF IP GW|dns IF DNS
+#                                     a manual address or dns servers
 #   spark-shell desktop power [lock|suspend|logout|restart|shutdown]
 #                                     lock, log out, suspend, restart, shut down
 #   spark-shell bar volume up|down|mute|mic
@@ -195,6 +199,8 @@
 #   spark-shell panel output volume N|mute|unmute|use NAME
 #                                     output volume, mute, device
 #                                     (microphone the same)
+#   spark-shell panel wifi|bluetooth|vpn
+#                                     wi-fi, bluetooth, vpn as text
 #   spark-shell provide SECTION       a dialog section as an MCP server on stdio
 #   spark-shell sbom [NAME]           list the installed software, or one
 #   spark-shell sbom --json           write the list as a CycloneDX 1.5 file

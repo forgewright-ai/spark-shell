@@ -148,7 +148,14 @@ fn the_firewall_page_says_its_rules_and_defaults_in_portuguese() {
         .iter()
         .map(|r| format!("{}|{}|{}", r.text, r.columns.join(","), r.group.as_deref().unwrap_or("")))
         .collect();
-    assert_eq!(said, ["entrada|bloqueado|", "sa\u{ed}da|permitido|", "adicionar uma regra||regras"]);
+    assert_eq!(
+        said,
+        [
+            "tr\u{e1}fego de entrada|bloqueado|",
+            "tr\u{e1}fego de sa\u{ed}da|permitido|",
+            "adicionar uma regra||regras"
+        ]
+    );
 }
 
 /// The sign-in and lock cards say every word in the language, the PAM question too, and the day in

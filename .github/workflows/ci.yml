@@ -339,6 +339,7 @@ jobs:
           python3 -I test/display_test.py
           python3 -I test/sound_test.py
           python3 -I test/home_controls_test.py
+          python3 -I test/network_controls_test.py
           python3 -I test/layout_test.py
           python3 -I test/home_test.py
           python3 -I test/wifi_test.py

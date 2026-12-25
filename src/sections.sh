@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- the sections: a title, the rows and the act each
-# reads: APPS BAR_SYS FILES_FOUND_MAX LANG_NOW LAYOUTS_DIR LAYOUT_LAST OS PANEL_CACHE PANEL_DOT PANEL_GO PANEL_MARK PANEL_RING PANEL_SEP PANEL_TICK PANEL_WARN ROOT SCRUB_JQ TAB TMP US WALL_GROUND_SAID
+# reads: APPS BAR_SYS FILES_FOUND_MAX LANG_NOW LAYOUTS_DIR LAYOUT_LAST OS PANEL_CACHE PANEL_DOT PANEL_GO PANEL_MARK PANEL_RING PANEL_SEP PANEL_TICK PANEL_WARN SCRUB_JQ TAB TMP US WALL_GROUND_SAID
 # a row is MARK<tab>TEXT<tab>ACTION [ARG]: the mark a sign or -, a
 # look-only row carries `show`
 panel_title() {   # panel_title SECTION -> the lines that say what opened the panel; glance: the date, the facts, an alarm line
@@ -12,14 +12,14 @@ panel_title() {   # panel_title SECTION -> the lines that say what opened the pa
                 _n=$(printf '%s' "$_ss" | jq '.scanners | length')
                 case $_n in 0) echo "$(panel_col scanners)$(tl 'no scanner found')" ;; *) echo "$(panel_col scanners)$(tln "$_n" '%s scanner' '%s scanners')" ;; esac
             else echo "$(panel_col scanners)$(tl 'no scanner answers')"; fi ;;
-        lan) _l=$(bar_lan detail); case $_l in unknown) echo "$(panel_col lan)$(tl 'wired status unavailable')" ;; up*) _l=${_l#up }; echo "$(panel_col lan)$(tl 'connected')${_l:+ $PANEL_SEP $_l}" ;; down) echo "$(panel_col lan)$PANEL_WARN $(tl 'down: no carrier on the wire')" ;; *) echo "$(panel_col lan)$(tl 'no wire')" ;; esac ;;
+        wired) _l=$(bar_lan detail); case $_l in unknown) echo "$(panel_col wired)$(tl 'not available now')" ;; up*) _l=${_l#up }; echo "$(panel_col wired)$(tl 'connected')${_l:+ $PANEL_SEP $_l}" ;; down) echo "$(panel_col wired)$PANEL_WARN $(tl 'cable unplugged')" ;; *) echo "$(panel_col wired)$(tl 'no wired adapter')" ;; esac ;;
         wifi) _t=$(wifi_tool); _c=$(wifi_connected); _w=$(bar_wifi_pct)
             if [ -z "$_t" ]; then echo "$(panel_col wifi)$(tl 'not available')"
             elif [ -z "$_c" ]; then echo "$(panel_col wifi)$(tl 'not connected')"
             else case $_w in *' '*) _a=${_w#* } ;; *) _a='' ;; esac
                 [ -z "${_w%% *}" ] || [ "${PANEL_FACTS:-}" = 1 ] || _c="${_w%% *}% $_c"   # the signal in words; home's page draws the bar's icon from the rows' signal
                 echo "$(panel_col wifi)$_c${_a:+ $PANEL_SEP $_a}"; fi ;;
-        bt) _b=$(bar_bt); case $_b in name*) echo "$(panel_col bt)$PANEL_DOT ${_b#name }" ;; on) echo "$(panel_col bt)$(tl on) $PANEL_SEP $(tl 'nothing connected')" ;; off) echo "$(panel_col bt)$(tl off)" ;; *) echo "$(panel_col bt)$(tl 'no controller')" ;; esac ;;
+        bluetooth) _b=$(bar_bt); case $_b in name*) echo "$(panel_col bluetooth)$PANEL_DOT ${_b#name }" ;; on) echo "$(panel_col bluetooth)$(tl on) $PANEL_SEP $(tl 'nothing connected')" ;; off) echo "$(panel_col bluetooth)$(tl off)" ;; *) echo "$(panel_col bluetooth)$(tl 'no adapter')" ;; esac ;;
         output|microphone) if [ "$1" = output ]; then _o=$(snd_out); else _o=$(snd_mic); fi
             [ -n "$_o" ] || { echo "$(panel_col "$1")$(tl 'no device')"; return 0; }
             _n=$(printf '%s\n' "$_o" | sed -n 1p); _lv=$(printf '%s\n' "$_o" | sed -n 2p); _m=$(printf '%s\n' "$_o" | sed -n 3p); _live=0
@@ -78,9 +78,9 @@ panel_facts_short() {   # -> the bar's facts in a few words each, one line
     _s=''
     for p in $(panel_blocks_here); do
         case $p in
-            lan) _l=$(bar_lan); case $_l in up*) continue ;; down) _w=$(tl 'lan down') ;; *) continue ;; esac ;;   # a wire that is up says nothing
+            wired) _l=$(bar_lan); case $_l in up*) continue ;; down) _w=$(tl 'lan down') ;; *) continue ;; esac ;;   # a wire that is up says nothing
             wifi) _c=$(wifi_connected); [ -n "$_c" ] || continue; _w="$(tl wifi) $_c" ;;
-            bt) _b=$(bar_bt); case $_b in name*) _w="$(tl bt) $PANEL_DOT ${_b#name }" ;; on|off) _w="$(tl bt) $(tl "$_b")" ;; *) continue ;; esac ;;
+            bluetooth) _b=$(bar_bt); case $_b in name*) _w="$(tl bt) $PANEL_DOT ${_b#name }" ;; on|off) _w="$(tl bt) $(tl "$_b")" ;; *) continue ;; esac ;;
             output|microphone) if [ "$p" = output ]; then _o=$(snd_out); _lv=$(printf '%s\n' "$_o" | sed -n 2p); else _o=$(snd_mic); _lv=$(printf '%s\n' "$_o" | sed -n 4p); fi
                 [ -n "$_o" ] || continue
                 if [ "$(printf '%s\n' "$_o" | sed -n 3p)" = 1 ]; then _w="$(tl "$p") $(tl muted)"; elif [ "$_lv" = - ] || [ -z "$_lv" ]; then _w="$(tl "$p") $(tl on)"; else _w="$(tl "$p") $_lv%"; fi ;;
@@ -96,7 +96,7 @@ panel_alarms() {   # -> the alarms the bar shows in red, on one line with the wa
     _a=''
     for p in $(panel_blocks_here); do
         case $p in
-            lan) case $(bar_lan) in down) _a="${_a:+$_a $PANEL_SEP }$PANEL_WARN $(tl 'lan down')" ;; esac ;;
+            wired) case $(bar_lan) in down) _a="${_a:+$_a $PANEL_SEP }$PANEL_WARN $(tl 'lan down')" ;; esac ;;
             bat) _b=$(bar_power); [ "${_b%% *}" -ge 15 ] 2>/dev/null || [ "$(panel_lower "${_b#* }")" = charging ] || _a="${_a:+$_a $PANEL_SEP }$PANEL_WARN $(tl 'battery %s%%' "${_b%% *}")" ;;
             microphone) [ "$(snd_mic | sed -n 2p)" != 1 ] || _a="${_a:+$_a $PANEL_SEP }$PANEL_DOT $(tl 'mic recording')" ;;
         esac
@@ -111,9 +111,9 @@ panel_rows() {   # panel_rows SECTION [full] -> the rows; without `full` a long 
         vpn|firewall) printf '%s\t%s\topen\n' "$PANEL_GO" "$(tl 'open %s settings' "$1")" ;;
         printers) panel_rows_printers "$@" ;;
         scanners) panel_rows_scanners ;;
-        lan) panel_rows_lan "$@" ;;
+        wired) panel_rows_wired "$@" ;;
         wifi) panel_rows_wifi "$@" ;;
-        bt) panel_rows_bt "$@" ;;
+        bluetooth) panel_rows_bluetooth "$@" ;;
         output|microphone) panel_rows_sound "$@" ;;
         bat) panel_rows_bat "$@" ;;
         clock) timer_rows   # the timers and the stopwatch first, under their heading (#a5-timer)
@@ -166,43 +166,54 @@ EOF
     else printf -- '-\t%s\tshow\n' "$(scrub_text < "$TMP/scanners.error")"; fi
     printf -- '-\t%s\tfind\n' "$(tl 'look for scanners again')"
 }
-panel_rows_lan() {   # the first wired interface: its settings row, then the address, speed, gateway and name server
-    [ "$OS" = Linux ] || { printf -- '-\t%s\tshow\t||||unsupported\n' "$(tl 'wired LAN unsupported on this system')"; return 0; }
-    [ -n "$(bar_wired)" ] || { printf -- '-\t%s\tshow\t||||none\n' "$(tl 'no wired network here')"; return 0; }   # why the page is empty (line 162)
+panel_rows_wired() {   # the first wired adapter: its ip address, which opens its page, then its link speed; gateway and dns are on that page
+    [ "$OS" = Linux ] || { printf -- '-\t%s\tshow\t||||unsupported\n' "$(tl 'not on macOS')"; return 0; }
+    [ -n "$(bar_wired)" ] || { printf -- '-\t%s\tshow\t||||none\n' "$(tl 'no wired adapter')"; return 0; }   # why the page is empty (line 162)
     for i in $(bar_wired); do
-        printf -- '-\t%s\tnetwork-settings %s\n' "$(tl 'settings for %s' "$i")" "$i"
         case $(cat "$BAR_SYS/class/net/$i/carrier" 2>/dev/null) in
-            1) [ "${PANEL_FACTS:-}" != 1 ] || lan_fact link 'wired link' "$(tl connected)" '' ;;
-            0) printf -- '-\t%s\tshow\t||||carrier\n' "$(tl 'wire %s: no carrier' "$i")"; continue ;;
-            *) printf -- '-\t%s\tshow\t||||unavailable\n' "$(tl 'wire %s: status unavailable' "$i")"; continue ;;
+            1) ;;
+            0) lan_fact carrier 'cable unplugged' "$i" "$(tl 'cable unplugged') $PANEL_SEP $i"; continue ;;
+            *) lan_fact unavailable 'status not available' "$i" "$(tl 'status not available') $PANEL_SEP $i"; continue ;;
         esac
-        _ad=$(bar_addr "$i"); [ -z "$_ad" ] || lan_fact address 'address' "$_ad" "$(tl 'address %s' "$_ad")"
-        _sp=$(cat "$BAR_SYS/class/net/$i/speed" 2>/dev/null); [ -z "$_sp" ] || [ "$_sp" -le 0 ] 2>/dev/null || lan_fact speed 'speed' "$_sp Mb/s" "$(tl 'speed %s Mb/s' "$_sp")"
-        _gw=$(ip -4 route show default dev "$i" 2>/dev/null | awk '{print $3; exit}'); [ -z "$_gw" ] || lan_fact gateway 'gateway' "$_gw" "$(tl 'gateway %s' "$_gw")"
-        _ns=$(awk '$1 == "nameserver" {print $2; exit}' "$ROOT/etc/resolv.conf" 2>/dev/null); [ -z "$_ns" ] || lan_fact name-server 'name server' "$_ns" "$(tl 'name server %s' "$_ns")"
+        _ad=$(bar_addr "$i")
+        if [ "${PANEL_FACTS:-}" = 1 ]; then printf -- '-\t%s\tnetwork-settings %s\t|%s|||\n' "$(tl 'ip address')" "$i" "$_ad"
+        else printf -- '-\t%s\tnetwork-settings %s\n' "$(tl 'ip address')${_ad:+ $_ad}" "$i"; fi
+        _sp=$(cat "$BAR_SYS/class/net/$i/speed" 2>/dev/null); [ -z "$_sp" ] || [ "$_sp" -le 0 ] 2>/dev/null || lan_fact speed 'link speed' "$_sp mbit/s" "$(tl 'link speed %s mbit/s' "$_sp")"
         break
     done
 }
 lan_fact() {   # lan_fact KEY NAME VALUE LINE -- on home's page (PANEL_FACTS) a fact, its name and its value (line 154); else the panel's LINE
     if [ "${PANEL_FACTS:-}" = 1 ]; then printf -- '-\t%s\tshow\t|%s|||%s\n' "$(tl "$2")" "$3" "$1"; else printf -- '-\t%s\tshow\t||||%s\n' "$4" "$1"; fi
 }
-panel_rows_wifi() {   # one row a network: the one in use, the saved ones in reach, the strongest others (three unless full), then the saved ones out of reach (a hidden one is joined from there)
+panel_rows_wifi() {   # the radio first, a switch; then one row a network: the one in use, the saved ones in range, the strongest others (three unless full), the saved ones out of range; then join a hidden network and the ip address
     [ -n "$(wifi_tool)" ] || {
         if _package=$(wifi_offer); then printf -- '-\t%s\tsetup\n' "$(tl 'install NetworkManager')"
+        elif wifi_may_not; then net_fact wi-fi 'needs an administrator' power   # this user may not: one fact
         else wifi_why | { IFS= read -r _wa; IFS= read -r _wb; printf -- '-\t%s\tshow\t||||fault\n-\t%s\tshow\t||||why\n' "$_wa" "$_wb"; }; fi
         return 0
     }
+    case $(wifi_radio) in   # a radio off says so and nothing else: no network joins while it is off
+        key) net_fact wi-fi 'off by its key' power; return 0 ;;
+        off) printf -- '-\t%s\tpower on\n' "$(tl 'turn on')"; return 0 ;;
+        on) printf -- '-\t%s\tpower off\n' "$(tl 'turn off')" ;;
+    esac
     _device=$(wifi_interface | jq -er 'select(.mutable and .kind == "interface") | .id' 2>/dev/null) || _device=''
+    wifi_networks "$@" || :
     [ -z "$_device" ] || printf -- '-\t%s\thidden %s\n' "$(tl 'join a hidden network')" "$_device"
-    [ -z "$(wifi_if)" ] || printf -- '-\t%s\tnetwork-settings %s\n' "$(tl 'connection settings')" "$(wifi_if)"
+    [ -n "$(wifi_if)" ] || return 0
+    _wad=$(bar_addr "$(wifi_if)")
+    if [ "${PANEL_FACTS:-}" = 1 ]; then printf -- '-\t%s\tnetwork-settings %s\t|%s|||\n' "$(tl 'ip address')" "$(wifi_if)" "$_wad"
+    else printf -- '-\t%s\tnetwork-settings %s\n' "$(tl 'ip address')${_wad:+ $_wad}" "$(wifi_if)"; fi
+}
+wifi_networks() {   # wifi_networks [full] -> the networks' rows; 1 where the saved ones could not be read (their reason the row)
     if ! wifi_profiles > "$TMP/wifi.profiles"; then   # its own words; a read that ended without any (a crash) still gets a name, never a blank row
         _wpe=$(jq -rs '.[0].receipt // empty' "$TMP/wifi.profiles" 2>/dev/null | scrub_text) || _wpe=''
-        printf -- '-\t%s\tshow\n' "${_wpe:-the saved networks could not be read}"; return 0
+        printf -- '-\t%s\tshow\n' "${_wpe:-$(tl 'saved networks could not be read')}"; return 0
     fi
     _wpe=''
     wifi_access_points > "$TMP/wifi.points" || {   # the saved ones still act; the reason is the last row
         _wpe=$(jq -rs '.[0].receipt // empty' "$TMP/wifi.points" 2>/dev/null | scrub_text) || _wpe=''
-        [ -n "$_wpe" ] || _wpe='the networks in reach could not be read'; echo '[]' > "$TMP/wifi.points"
+        [ -n "$_wpe" ] || _wpe=$(tl 'networks in range could not be read'); echo '[]' > "$TMP/wifi.points"
     }
     # A network is its name and security, as a person sees it: its strongest access point stands for it, and a saved one is
     # its profile, never a second row to join it again. An access point is a saved profile's when it has its name and offers
@@ -211,21 +222,25 @@ panel_rows_wifi() {   # one row a network: the one in use, the saved ones in rea
     # A network's signal is a plain value: words after its name ("Cafe 80%") for the panel's list and the model's brief; on
     # home's page (PANEL_FACTS) a sixth field after the row's KEY, the rows' "signal", which the dialog draws as the bar's icon
     jq -r --slurpfile points "$TMP/wifi.points" --arg dot "$PANEL_DOT" --arg ring "$PANEL_RING" --arg tick "$PANEL_TICK" \
-        --arg full "${2:-}" --arg failed "$_wpe" --arg facts "${PANEL_FACTS:-}" '
+        --arg full "${2:-}" --arg failed "$_wpe" --arg facts "${PANEL_FACTS:-}" --slurpfile T "$(lang_json)" \
+        --arg unnamed "$(tl 'unnamed network')" --arg looking "$(tl 'looking for networks')" --arg more "$(tl '%s more')" '
         def clean: '"$SCRUB_JQ"' | gsub("[\t\n\r]"; " ");
+        def tr: ($T[0][.] // .);
         def step: ((. + 12) / 25) | floor | if . > 4 then 4 elif . < 0 then 0 else . end;   # a signal that wavers inside a step moves no row
         def said: if $facts == "1" then "" else " " + (round | tostring) + "%" end;
         def signal($e; $v): if $facts == "1" then $e + ("|" * (4 - ([($e | split("|") | length) - 1, 0] | max)) // "") + "|" + ($v | round | tostring) else $e end;
+        def locked($e; $v; $lock): if $facts == "1" and $lock then signal($e; $v) + "|lock" else signal($e; $v) end;   # a network that asks a password: the lock after its signal, a seventh field
         def key: .id[-12:];
         def fits($p): .ssid_hex == $p.ssid_hex and ($p.modes == null or .security == "unsupported"
             or any(((.security_modes // []) + [.security])[]; . as $m | $p.modes | index($m) != null));
+        def asks($p; $ar): if ($p.modes // null) != null then ($p.modes | any(. != "open")) else ($ar | any(fits($p) and .security != "open")) end;
         . as $saved | ($points[0] | map(select(.kind == "access-point" and (.ssid_hex | test("^(00)*$") | not)))) as $around
-        | [$saved[] | . as $p | (.name | clean | if . == "" then "unnamed network" else . end) as $n
+        | [$saved[] | . as $p | (.name | clean | if . == "" then $unnamed else . end) as $n
             | ($around | map(select(fits($p)) | .strength) | max) as $level
             | {rank: (if $p.connected then 0 elif $level != null or $failed != "" then 1 else 3 end), level: ($level // 0), name: $n,
                lines: (if ($p.mutable | not) then [[(if $p.connected then $dot else "-" end), $n + (if $p.connected then "" else " " + $tick + " saved" end), "show", "||||saved-" + ($p | key)]]
-                       elif $p.connected then [[$dot, $n, "disconnect " + $p.id], ["-", "forget " + $n, "forget " + $p.id]]
-                       elif $level != null then [[$ring, $n + ($level | said) + " " + $tick + " saved", "connect " + $p.id, signal(""; $level)], ["-", "forget " + $n, "forget " + $p.id]]
+                       elif $p.connected then [[$dot, $n, "disconnect " + $p.id] + (if $level != null then [locked(""; $level; asks($p; $around))] else [] end), ["-", "forget " + $n, "forget " + $p.id]]
+                       elif $level != null then [[$ring, $n + ($level | said) + " " + $tick + " saved", "connect " + $p.id, locked(""; $level; asks($p; $around))], ["-", "forget " + $n, "forget " + $p.id]]
                        elif $failed != "" then [[$ring, $n + " " + $tick + " saved", "connect " + $p.id], ["-", "forget " + $n, "forget " + $p.id]]
                        else [["-", $n + " " + $tick + " saved", "connect " + $p.id, "|not in reach"], ["-", "forget " + $n, "forget " + $p.id]] end)}] as $known
         | ($around | map(select((.connected | not) and (. as $a | any($saved[]; . as $p | $a | fits($p)) | not)))
@@ -233,28 +248,42 @@ panel_rows_wifi() {   # one row a network: the one in use, the saved ones in rea
         | (if $full == "full" then $near else $near[:3] end) as $shown
         | ($known | map(select(.rank < 3)) | sort_by(.rank, -(.level | step), .name) | .[].lines[]),
           ($shown[] | (.name | clean) as $n
-            | if .mutable then [$ring, $n + (.strength | said), "connect " + .id, signal(if .security == "open" then "|open" else "" end; .strength)]
-              else ["-", $n + (.strength | said), "show", signal("|" + (if (.why // "") != "" then .why elif .security == "enterprise" then "enterprise" elif .security == "unsupported" then "unsupported security" else "" end) + "|||near-" + key; .strength)] end),
-          (if ($near | length) == 0 and ($points[0] | any(.kind == "looking")) then ["-", "looking for networks", "show", "||||looking"] else empty end),
-          (if ($near | length) > ($shown | length) then ["-", (($near | length) - ($shown | length) | tostring) + " more", "more"] else empty end),
+            | if .mutable then [$ring, $n + (.strength | said), "connect " + .id, locked(if .security == "open" then "|open" else "" end; .strength; .security != "open")]
+              else ["-", $n + (.strength | said), "show", signal("|" + ((if (.why // "") != "" then .why elif .security == "enterprise" then "wpa enterprise" elif .security == "unsupported" then "security not supported" else "" end) | tr) + "|||near-" + key; .strength)] end),
+          (if ($near | length) == 0 and ($points[0] | any(.kind == "looking")) then ["-", $looking, "show", "||||looking"] else empty end),
+          (if ($near | length) > ($shown | length) then ["-", ($more | sub("%s"; (($near | length) - ($shown | length)) | tostring)), "more"] else empty end),
           ($known | map(select(.rank == 3)) | sort_by(.name) | .[].lines[]),
           (if $failed != "" then ["-", $failed, "show"] else empty end)
         | join("\t")' "$TMP/wifi.profiles"
 }
-panel_rows_bt() {   # native adapter and device references survive every row action
+panel_rows_bluetooth() {   # the switch first, then the devices, then find new devices; a page that cannot list says why in one fact
+    # Four states say only themselves (the owner, 2026-12-24): bluetooth's service did not start, a switch of the
+    # machine holds its radio off (rfkill's hard block: no program turns it), no adapter, every adapter off (the switch)
+    bt_running || { net_fact bluetooth 'did not start' service; return 0; }
+    for _brf in "$BAR_SYS"/class/rfkill/rfkill*; do
+        [ "$(cat "$_brf/type" 2>/dev/null)" = bluetooth ] && [ "$(cat "$_brf/hard" 2>/dev/null)" = 1 ] && { net_fact bluetooth 'off by its key' power; return 0; }
+    done
     if ! bt_targets > "$TMP/bt.targets"; then
-        printf -- '-\t%s\tshow\n' "$(jq -r '.receipt // "bluetooth discovery failed"' "$TMP/bt.targets" | scrub_text)"; return 0
+        printf -- '-\t%s\tshow\n' "$(jq -r '.receipt // empty' "$TMP/bt.targets" 2>/dev/null | scrub_text | grep . || tl 'bluetooth devices could not be read')"; return 0
     fi
-    jq -r --arg dot "$PANEL_DOT" --arg ring "$PANEL_RING" '
-        . as $all | .adapters[] | . as $adapter
-        | ($adapter.name + " (" + $adapter.address + ")") as $group
-        | ($all.devices[] | select(.adapter == $adapter.id) | . as $d
-            | (.name + (if ([$all.devices[] | select(.name == $d.name and .adapter == $adapter.id)] | length) > 1 then " (" + .address + ")" else "" end)) as $name
-            | ([ (if .connected then $dot else $ring end), $name, ((if .connected then "disconnect " elif .paired then "connect " else "pair " end) + .id), $group ]),
-              (if .paired then ["-", "remove " + $name, "remove " + .id, $group] else empty end)),
-          (["-", (if .powered then "turn off" else "turn on" end), ("power " + (if .powered then "off" else "on" end) + " adapter=" + .id), $group])
-        | map(gsub("[\u0000-\u001f\u007f|]"; " ")) | @tsv' "$TMP/bt.targets"
+    [ "$(jq '.adapters | length' "$TMP/bt.targets")" -gt 0 ] || { net_fact bluetooth 'no adapter' adapter; return 0; }
+    # one adapter: no heading; two or more: each under its name and address, the machine's own words
+    jq -r --arg dot "$PANEL_DOT" --arg ring "$PANEL_RING" --arg on "$(tl 'turn off')" --arg off "$(tl 'turn on')" --arg paired "$(tl 'paired')" '
+        def c: gsub("[\u0000-\u001f\u007f|]"; " ");   # a name keeps out of the line'"'"'s fields
+        . as $all | (.adapters | length > 1) as $many | .adapters[] | . as $adapter
+        | (if $many then ($adapter.name + " (" + $adapter.address + ")" | c) else "" end) as $group
+        | (["-", (if .powered then $on else $off end), ("power " + (if .powered then "off" else "on" end) + " adapter=" + .id), $group]),
+          (if $adapter.powered then ($all.devices[] | select(.adapter == $adapter.id) | . as $d
+            | (.name + (if ([$all.devices[] | select(.name == $d.name and .adapter == $adapter.id)] | length) > 1 then " (" + .address + ")" else "" end) | c) as $name
+            | ([ (if .connected then $dot else $ring end), $name, ((if .connected then "disconnect " elif .paired then "connect " else "pair " end) + (.id | c)),
+                 $group + (if .paired and (.connected | not) then "|" + $paired else "" end) ]),
+              (if .paired then ["-", "forget " + $name, "forget " + .id, $group] else empty end)) else empty end)
+        | map(gsub("[\u0000-\u001f\u007f]"; " ")) | @tsv' "$TMP/bt.targets"
+    jq -e 'any(.adapters[]; .powered)' "$TMP/bt.targets" >/dev/null || return 0   # all off: the switch alone
     printf -- '-\t%s\tscan\n' "$(tl 'find new devices')"
+}
+net_fact() {   # net_fact NAME VALUE KEY -- a page that says one state: on home's page a fact, its name and its value; else the panel's line
+    if [ "${PANEL_FACTS:-}" = 1 ]; then printf -- '-\t%s\tshow\t|%s|||%s\n' "$(tl "$1")" "$(tl "$2")" "$3"; else printf -- '-\t%s\tshow\t||||%s\n' "$(tl "$2")" "$3"; fi
 }
 panel_rows_sound() {   # panel_rows_sound output|microphone -- the devices, the one in use marked, then mute or unmute
     [ -n "${SND:-}" ] || { printf -- '-\t%s\tshow\t||||fault\n-\t%s\tshow\t||||why\n' "$(tl 'no audio system')" "$(tl 'finish setup installs PipeWire')"; return 0; }

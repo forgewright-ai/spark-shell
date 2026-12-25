@@ -80,19 +80,17 @@ pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
         "power_restart" => Some((tr("Restart the machine?"), tr("restart"), Some(tr("everything open closes")))),
         "power_logout" => Some((tr("Log out?"), tr("log out"), Some(tr("every window closes")))),
         "files_empty" => Some((tr("Empty the trash?"), tr("empty the trash"), Some(tr("everything in it is deleted for good")))),
-        "wifi_setup" => Some((
-            tr("Set up Wi-Fi on this machine?"),
-            tr("set up"),
-            Some(tr("the network manager is installed and turned on")),
-        )),
+        "wifi_setup" => Some((tr("Install NetworkManager?"), tr("install"), Some(tr("it starts now and with the computer")))),
         "time_auto" if arg("state") == Some("off") => Some((tr("Set the time by hand?"), tr("turn off"), None)),
         "time_auto" => Some((tr("Set the time automatically?"), tr("turn on"), Some(tr("the clock syncs again")))),
-        "bt_power" if arg("state") == Some("off") => Some((tr("Turn Bluetooth off?"), tr("turn off"), None)),
-        "bt_power" => Some((tr("Turn Bluetooth on?"), tr("turn on"), None)),
-        "lan_auto" | "wifi_auto" => Some((tr("Get the network address automatically?"), tr("change"), drops())),
-        "lan_restore" | "wifi_restore" => Some((tr("Put the network settings back as they were?"), trc("hint", "put back"), drops())),
-        "firewall_enable" => Some((tr("Turn the firewall on?"), tr("turn on"), Some(tr("you keep it or it goes back by itself")))),
-        "firewall_disable" => Some((tr("Turn the firewall off?"), tr("turn off"), Some(tr("you keep it or it goes back by itself")))),
+        "wifi_power" if arg("state") == Some("off") => Some((tr("Turn off wi-fi?"), tr("turn off"), None)),
+        "wifi_power" => Some((tr("Turn on wi-fi?"), tr("turn on"), None)),
+        "bluetooth_power" if arg("state") == Some("off") => Some((tr("Turn off bluetooth?"), tr("turn off"), None)),
+        "bluetooth_power" => Some((tr("Turn on bluetooth?"), tr("turn on"), None)),
+        "wired_auto" | "wifi_auto" => Some((tr("Get the address automatically?"), tr("change"), drops())),
+        "wired_restore" | "wifi_restore" => Some((tr("Put the ip address back as it was?"), trc("hint", "put back"), drops())),
+        "firewall_enable" => Some((tr("Turn the firewall on?"), tr("turn on"), Some(tr("it goes back unless you keep it")))),
+        "firewall_disable" => Some((tr("Turn the firewall off?"), tr("turn off"), Some(tr("it goes back unless you keep it")))),
         "firewall_reconcile" | "firewall_adopt" => Some((
             tr("Take the firewall as it is now?"),
             tr("take it"),
@@ -100,7 +98,7 @@ pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
         )),
         "firewall_confirm" => Some((tr("Keep the firewall as it is now?"), tr("keep it"), None)),
         "firewall_cancel" | "firewall_undo" => Some((tr("Put the firewall back as it was?"), trc("hint", "put back"), None)),
-        "vpn_restore" => Some((tr("Put the VPN back as it was?"), trc("hint", "put back"), drops())),
+        "vpn_restore" => Some((tr("Put the vpn back as it was?"), trc("hint", "put back"), drops())),
         "scanners_discard" => Some((tr("Throw the scanned pages away?"), tr("throw away"), never())),
         _ => None,
     };
@@ -151,14 +149,14 @@ pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
         });
     }
     // the addresses: what will be set is the question
-    if let ("lan_address" | "wifi_address" | "lan_dns" | "wifi_dns", Some(to)) = (call.name.as_str(), arg("address").or_else(|| arg("servers"))) {
+    if let ("wired_address" | "wifi_address" | "wired_dns" | "wifi_dns", Some(to)) = (call.name.as_str(), arg("address").or_else(|| arg("servers"))) {
         let heading = match call.name.ends_with("_dns") {
-            true if to == "auto" => tr("Use the network's own DNS servers?"),
-            true => trf("Use the DNS servers %s?", to),
-            false => trf("Set the network address to %s?", to),
+            true if to == "auto" => tr("Use automatic dns servers?"),
+            true => trf("Use the dns servers %s?", to),
+            false => trf("Set the address to %s?", to),
         };
         let note = match arg("gateway") {
-            Some(g) => Some(format!("{}. {}", trf("gateway %s", g), tr("the connection may drop"))),
+            Some(g) => Some(trf("gateway %s, the connection may drop", g)),
             None => drops(),
         };
         return Some(Question {
@@ -177,11 +175,11 @@ pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
         "wifi_connect" => (trf("Connect to the network %s?", n), tr("connect"), None),
         "wifi_hidden" => (trf("Connect to the hidden network %s?", n), tr("connect"), drops()),
         "wifi_disconnect" => (trf("Disconnect from the network %s?", n), tr("disconnect"), None),
-        "wifi_forget" => (trf("Forget the network %s?", n), tr("forget"), Some(tr("joining it again takes its password"))),
-        "bt_pair" => (trf("Pair with %s?", n), tr("pair"), None),
-        "bt_connect" | "vpn_connect_saved" | "vpn_authenticate" | "vpn_connect" | "storage_connect" => (trf("Connect to %s?", n), tr("connect"), None),
-        "bt_disconnect" | "vpn_disconnect" | "storage_disconnect" => (trf("Disconnect from %s?", n), tr("disconnect"), None),
-        "bt_remove" => (trf("Remove the device %s?", n), tr("remove"), Some(tr("pair it again to connect"))),
+        "wifi_forget" => (trf("Forget the network %s?", n), tr("forget"), Some(tr("joining again needs its password"))),
+        "bluetooth_pair" => (trf("Pair with %s?", n), tr("pair"), None),
+        "bluetooth_connect" | "vpn_connect_saved" | "vpn_authenticate" | "vpn_connect" | "storage_connect" => (trf("Connect to %s?", n), tr("connect"), None),
+        "bluetooth_disconnect" | "vpn_disconnect" | "storage_disconnect" => (trf("Disconnect from %s?", n), tr("disconnect"), None),
+        "bluetooth_forget" => (trf("Forget the device %s?", n), tr("forget"), Some(tr("pair it again to connect"))),
         "printers_add" => (trf("Add the printer %s?", n), tr("add"), None),
         "printers_remove" => (trf("Remove the printer %s?", n), tr("remove"), Some(tr("its settings are lost"))),
         "printers_test" => (trf("Print a test page on %s?", n), tr("print"), None),

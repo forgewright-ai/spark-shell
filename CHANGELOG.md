@@ -36,6 +36,38 @@
   fifth is refused with a line that says to remove one first. A config
   that holds more still loads. A layout chosen while the desktop is
   down is refused before anything is saved.
+- Network is one page: the firewall, wired and vpn. The firewall's own
+  page and its row a level down are gone: its switch stands first,
+  then inbound and outbound, each a pick of blocked or allowed, dimmed
+  while it is off. Network reads the firewall while it is shown, which
+  may ask for authorization.
+- Wired shows the ip address, which opens its page, and the link
+  speed in mbit/s. The gateway and the dns are on that page.
+- The ip address page has a method pick (automatic or manual) and the
+  address, the gateway and the dns as typed rows. The address and the
+  gateway are dimmed while the method is automatic. "ip settings" is
+  "ip address" everywhere, and "fixed" is "manual".
+- Wi-fi has a switch for its radio first, then the networks, join a
+  hidden network and the ip address. A radio off by its key says so.
+- Bluetooth has its switch first and no heading with one adapter. A
+  paired device that is not connected says paired. The page opens on
+  the device in use, as wi-fi opens on the network in use.
+- The sections lan and bt are wired and bluetooth: panel wired and
+  panel bluetooth. bt remove is bluetooth forget. The old words are
+  gone.
+- The tools lan_address, lan_auto, lan_dns and lan_restore are
+  wired_address, wired_auto, wired_dns and wired_restore. bt_connect,
+  bt_disconnect, bt_pair, bt_scan and bt_power are bluetooth_connect,
+  bluetooth_disconnect, bluetooth_pair, bluetooth_scan and
+  bluetooth_power, and bt_remove is bluetooth_forget. wifi_power is
+  new: it turns the wi-fi radio on or off.
+- An undo of a wired or bluetooth change made before the update still
+  runs: the update writes it in the new names.
+- On the bar, wi-fi not connected is its three bands faint, the radio
+  turned off is the fan's hollow outline, and every radio off is the
+  plane.
+- The network pages' words are shorter, and each is in Spanish and
+  Brazilian Portuguese.
 
 ## v0.237
 
