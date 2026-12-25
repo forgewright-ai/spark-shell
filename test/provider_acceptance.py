@@ -847,7 +847,8 @@ wait $!
             self.assertEqual(compositions[0]["children"], base + "/core-tokyonight-day/art")
         # every theme is three pictures (the owner's rule): the drawing's own portrait and its second landscape
         self.assertEqual([r["id"] for r in art["rows"]], ["theme:art:landscape", "theme:art:portrait", "theme:art:panels-2"])
-        self.assertEqual([r["columns"] for r in art["rows"]], [["landscape"], ["its own composition"], ["its second landscape"]])
+        self.assertEqual([(r["text"], r.get("columns")) for r in art["rows"]],
+                         [("landscape screen", None), ("portrait screen", None), ("two screens", None)])   # no values or chips (group five)
         self.assertTrue(all(not r.get("tool") and not r.get("look") and r["page"].startswith("spark-shell://theme/preview/core-tokyonight-day")
                             for r in art["rows"]))
         self.assertEqual(portrait["facts"][0], "the illustration drawn for a portrait screen")
