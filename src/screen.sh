@@ -111,7 +111,7 @@ provide_display_rows() {   # -> the display section as the dialog shows it: the 
         def minutes($id; $text; $now; $tool): ($now | tonumber) as $n
             | (([5, 10, 15, 30, 60] + [$n | select(. > 0)] | unique) + [0]) as $v
             | {id: ("display:" + $id), text: $text, group: "idle and lock",
-               row_kind: "amount", step: step([$v[] | {shown: (if . == 0 then ("never" | tr) else (tostring as $t | "%s min" | trf($t)) end), sent: tostring}]; ($n | tostring); $tool; {}; "minutes"; ["sooner", "later"])} | row;
+               row_kind: "amount", step: (step([$v[] | {shown: (if . == 0 then ("never" | tr) else (tostring as $t | "%s min" | trf($t)) end), sent: tostring}]; ($n | tostring); $tool; {}; "minutes"; ["sooner", "later"]) + {number: true})} | row;   # minutes is an integer: home sends a number
         ($pictures | split("\n") | map(select(. != "") | split("\t") | {(.[0]): .[1]}) | add // {}) as $pic
         | ([outs[] | select(on)] | sort_by(.rect.x, .rect.y)) as $on
         | ($on + ([outs[] | select(on | not)] | sort_by(.name))) as $all

@@ -2,6 +2,7 @@
 """Every control of home's settings pages set the way home sets it (mcp_client.walk_controls): the rows the provider
 emits now, a value beside the one in use sent as component/dialog/src/model.rs sends it, read back from the page read
 afresh; a muted row's control refused. A new row is walked with no new case."""
+import base64
 import json
 import os
 from pathlib import Path
@@ -50,6 +51,25 @@ elif a[:1] == ["--"]:
 elif "subscribe" in a: sys.exit(2)
 else: print("[]")
 '''
+
+# a desk of two screens: workspace 1 on HDMI-A-1 with firefox (11) and foot (21), focused on foot; workspace 2 on eDP-1
+DESK = {"outputs": [
+    {"name": "HDMI-A-1", "make": "Dell", "model": "U2723QE", "serial": "1", "active": True, "scale": 1, "transform": "normal",
+     "rect": {"x": 0, "y": 0, "width": 2560, "height": 1440}, "current_mode": {"width": 2560, "height": 1440, "refresh": 60000},
+     "modes": [{"width": 2560, "height": 1440, "refresh": 60000}, {"width": 1920, "height": 1080, "refresh": 60000}]},
+    {"name": "eDP-1", "make": "BOE", "model": "0x0BCA", "serial": "", "active": True, "scale": 1.25, "transform": "normal",
+     "rect": {"x": 2560, "y": 0, "width": 1536, "height": 864}, "current_mode": {"width": 1920, "height": 1080, "refresh": 60000},
+     "modes": [{"width": 1920, "height": 1080, "refresh": 60000}]}],
+    "tree": {"type": "root", "id": 1, "nodes": [
+        {"type": "output", "name": "__i3", "nodes": [{"type": "workspace", "name": "__i3_scratch", "num": -1, "nodes": [], "floating_nodes": []}]},
+        {"type": "output", "name": "HDMI-A-1", "rect": {"x": 0, "y": 0, "width": 2560, "height": 1440}, "nodes": [
+            {"type": "workspace", "id": 10, "num": 1, "name": "1", "layout": "splith", "focus": [21, 11], "rect": {"x": 0, "y": 0, "width": 2560, "height": 1440},
+             "nodes": [{"type": "con", "id": 11, "pid": 1, "app_id": "org.mozilla.firefox", "name": "Mozilla Firefox", "rect": {"x": 0, "y": 0, "width": 1280, "height": 1440}, "nodes": [], "floating_nodes": []},
+                       {"type": "con", "id": 21, "pid": 2, "app_id": "foot", "name": "stat", "focused": True, "rect": {"x": 1280, "y": 0, "width": 1280, "height": 1440}, "nodes": [], "floating_nodes": []}],
+             "floating_nodes": []}]},
+        {"type": "output", "name": "eDP-1", "rect": {"x": 2560, "y": 0, "width": 1536, "height": 864}, "nodes": [
+            {"type": "workspace", "id": 20, "num": 2, "name": "2", "layout": "splith", "focus": [], "rect": {"x": 2560, "y": 0, "width": 1536, "height": 864},
+             "nodes": [], "floating_nodes": []}]}]}}
 
 
 class Pages(unittest.TestCase):
@@ -241,6 +261,74 @@ class Pages(unittest.TestCase):
         # pointer and dialog motion are picks whose lists are pages of their own: transparency is the one amount
         done, _ = self.walk("theme", "THEME=nord\n", uri="spark-shell://theme/rows/settings/interface")
         self.assertEqual(set(done), {"theme:row:transparency"}, done)
+
+    # group five, workspaces: a compositor stand-in (test/sway_stand_in.py) keeps the outputs and the tree in one file
+    def sway(self):
+        sway = self.root / "bin/swaymsg"
+        sway.write_text("#!/bin/sh\nexec %s -I %s \"$@\"\n" % (sys.executable, REPO / "test/sway_stand_in.py"))
+        sway.chmod(0o755)
+        self.env["SWAYSOCK"] = str(self.root / "run/sway-ipc.sock")
+        self.env["SWAY_STAND_IN"] = str(self.root / "sway.json")
+        (self.root / "sway.json").write_text(json.dumps(DESK))
+
+    def window(self, cid):
+        def nodes(n):
+            yield n
+            for k in (n.get("nodes") or []) + (n.get("floating_nodes") or []):
+                yield from nodes(k)
+        tree = json.loads((self.root / "sway.json").read_text())["tree"]
+        for out in tree["nodes"]:
+            for ws in out["nodes"]:
+                for n in nodes(ws):
+                    if n.get("id") == cid:
+                        return ws["num"], n["type"]
+
+    def test_every_control_of_a_windows_page_sets_as_home_sets_it(self):
+        # the workspace a pick of the workspaces, the placement a pick of eight: each set and read back from the tree
+        self.sway()
+        done, calls = self.walk("window", "", uri="spark-shell://window/rows/window/21")
+        self.assertEqual(done, ["window:page:workspace", "window:page:placement"])
+        self.assertEqual([c[0] for c in calls], ["window_move", "window_place"])
+        self.assertEqual(self.window(21), (2, "floating_con"), "foot moved to workspace 2, floating there")
+
+    def test_workspaces_arrange_and_a_windows_steps_take_as_home_sends_them(self):
+        # workspaces has no pick of its own: a window row's steps and arrange windows' list, each sent as home sends it
+        self.sway()
+        (self.root / "config/spark-shell/config").write_text("DESKTOP=sway\n")
+        with Provider(["sh", str(REPO / "spark-shell"), "provide", "window"], self.env) as p:
+            read = lambda uri: json.loads(p.ask("resources/read", {"uri": uri})["result"]["contents"][0]["text"])["rows"]
+            row = next(r for r in read("spark-shell://window/rows") if r["id"] == "window:focus 21")
+            self.assertEqual([m["said"] for m in row["more"]][:3], ["view", "capture this window", "close"])
+            self.assertEqual(row["more"][0]["children"], "spark-shell://window/rows/window/21")
+            for want in ("tabs", "stacked", "split"):
+                pick = next(r for r in read("spark-shell://window/rows/arrange") if r["id"] == "window:arrange:" + want)
+                said = p.call(pick["tool"]["name"], **pick["tool"].get("arguments", {}))
+                self.assertFalse(said.get("isError") or "error" in said, said)
+                lit = [r["id"] for r in read("spark-shell://window/rows/arrange") if r["sign"] == "check"]
+                self.assertEqual(lit, ["window:arrange:" + want], "arrange windows read afresh after %s" % want)
+
+    def test_a_layouts_page_opens_renames_and_removes_as_home_sends_it(self):
+        # a saved layout's page: open and remove are its tools, rename asks one field (to) as home asks it
+        self.sway()
+        layouts = self.root / "config/spark-shell/layouts"
+        layouts.mkdir(parents=True)
+        (layouts / "writing").write_text(json.dumps({"words": "writing", "main": {"app": "foot"}, "side": [{"app": "firefox"}], "why": "the novel"}))
+        (self.root / "config/spark-shell/config").write_text("DESKTOP=sway\n")
+        uri = lambda n: "spark-shell://layout/rows/layout/" + base64.urlsafe_b64encode(n.encode()).decode().rstrip("=")
+        with Provider(["sh", str(REPO / "spark-shell"), "provide", "layout"], self.env) as p:
+            read = lambda u: json.loads(p.ask("resources/read", {"uri": u})["result"]["contents"][0]["text"])
+            page = read(uri("writing"))
+            self.assertEqual([(r["id"], r.get("columns")) for r in page["rows"]],
+                             [("layout:page:open", []), ("layout:page:front", ["foot"]), ("layout:page:beside", ["firefox"]),
+                              ("layout:page:rename", []), ("layout:page:remove", [])])
+            rename = page["rows"][3]["tool"]
+            said = p.call(rename["name"], **dict(rename["arguments"], **{rename["ask"][0]: "drafts"}))
+            self.assertFalse(said.get("isError") or "error" in said, said)
+            self.assertTrue((layouts / "drafts").exists() and not (layouts / "writing").exists())
+            gone = read(uri("drafts"))["rows"][4]["tool"]
+            said = p.call(gone["name"], **gone["arguments"])
+            self.assertFalse(said.get("isError") or "error" in said, said)
+            self.assertFalse((layouts / "drafts").exists())
 
     def test_every_control_of_fonts_and_icons_sets_as_home_sets_it(self):
         done, _ = self.walk("theme", "THEME=nord\n", uri="spark-shell://theme/rows/settings/type")

@@ -374,6 +374,47 @@ class Display(unittest.TestCase):
         self.assertEqual([r["tool"] and r["tool"]["arguments"]["mode"] for r in modes_page["rows"]], ["2560x1440@59.951Hz", None, "1280x720@60Hz"],
                          "a size at the rate in use where it has it, else its fastest")
 
+    # group five: every control of display and of a screen's page set as home sets it (mcp_client.walk_controls). A
+    # change home makes is tried: the walk keeps each one, as the person does with Enter on keep, before the next
+    def walk(self, p, uri=ROWS):
+        from mcp_client import walk_controls
+        call = p.call
+
+        def kept(tool, /, **arguments):
+            said = call(tool, **arguments)
+            trial = said.get("structuredContent", {}).get("trial")
+            if trial:
+                self.assertFalse(call(trial["keep"]["name"], **trial["keep"]["arguments"]).get("isError"), trial)
+            return said
+        p.call = kept
+        return walk_controls(self, p, "display", page=lambda: p.rows(uri)["rows"])
+
+    def test_every_control_of_display_sets_as_home_sets_it(self):
+        self.ddc(("DP-3", 11, "AUS:MB16FC:1", 47), ("HDMI-A-1", 1, "LEN:T24i-30:2", 80))
+        with Provider(self) as p:
+            done = self.walk(p)
+        self.assertEqual(set(done), {"display:main", "display:brightness:DP-3", "display:brightness:HDMI-A-1", "display:idle", "display:lock"}, done)
+        self.assertIn('workspace 1 output "Example T24i-30 2"', self.calls(), "the main screen, the one of workspace 1, moved to the other")
+
+    def test_every_control_of_a_screens_page_sets_as_home_sets_it(self):
+        # each screen's page walked from the screens as they came: use this screen is last, so the screen goes off last
+        for name, others in (("HDMI-A-1", "DP-3"), ("DP-3", "HDMI-A-1")):
+            with self.subTest(name):
+                self.setUp()
+                with Provider(self) as p:
+                    done = self.walk(p, ROWS + "/screen/" + name)
+                self.assertEqual(set(done), {"display:%s:%s" % (name, k) for k in ("scale", "orientation", "beside:" + others, "on")}
+                                 | ({"display:HDMI-A-1:refresh"} if name == "HDMI-A-1" else set()), done)
+                self.assertFalse(self.out(name)["active"], "use this screen, walked last, turned it off")
+
+    def test_every_control_of_the_only_screen_sets_as_home_sets_it(self):
+        # one screen: its rows are display's own, with no use this screen; the rates of its size are the step
+        self.put(screen("eDP-1", "BOE", "0x0BCA", "", more=((1920, 1080, 48000),)))
+        with Provider(self) as p:
+            done = self.walk(p)
+        self.assertEqual(set(done), {"display:eDP-1:refresh", "display:eDP-1:scale", "display:eDP-1:orientation", "display:idle", "display:lock"}, done)
+        self.assertEqual(self.live()["eDP-1"][1:3], (1.25, "90"), "the scale and the turn beside the ones in use, kept")
+
     def test_a_scale_of_its_own_a_mirrored_turn_places_and_a_screen_off(self):
         for scale, shown, sent in ((1.2000000476837158, "120%", "1.2"), (1.3333333730697632, "133%", "1.3333"), (1.25, "125%", "1.25"), (3, "300%", "3")):
             self.put(screen("DP-3", "Example", "MB16FC", "1", scale=scale))
