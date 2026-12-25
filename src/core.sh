@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- core: the paths, the rows, the flags, the temp folder and the traps
 # sets: CONFIG CONFIG_DIR LAYOUT_NOT_APPS LAYOUT_ON LAYOUT_SHELLS MODE NL OS PULSE ROOT SPARK_CONFIG_DIR STATE_DIR TAB THEME_ENV TMP VERBOSE YES
-# reads: REPO
+# reads: LANG_FN REPO
 OS=$(uname -s)
 CONFIG_DIR=${XDG_CONFIG_HOME:-$HOME/.config}/spark-shell
 CONFIG=$CONFIG_DIR/config
@@ -84,8 +84,13 @@ wrap_text() {   # wrap_text WIDTH -> stdin's lines broken at spaces, WIDTH chara
           }
           print out }'
 }
-row() {
-    printf '%-6s %-12s %s\n' "$1" "$2" "${3:-}"
+row_pad() { _rp=$1; text_width "$1"; while [ "$_tw" -lt "$2" ]; do _rp="$_rp "; _tw=$((_tw + 1)); done; }   # row_pad TEXT WIDTH -> _rp, TEXT and spaces to WIDTH letters: printf's %-12s pads bytes in dash
+row_said() {   # row_said KIND LABEL -> _rsk and _rsl, the status word and the label in the person's language (contexts status and row), padded to 6 and 12 letters (#514)
+    _lgt="status|$1"; _tr "$_lgt" || _lgt=$1; row_pad "$_lgt" 6; _rsk=$_rp
+    _lgt="row|$2"; _tr "$_lgt" || _lgt=$2; row_pad "$_lgt" 12; _rsl=$_rp
+}
+row() {   # row KIND LABEL [WORDS] -- one row of on, off and the verbs: in English as it always was, else its status word and label from the catalog
+    if [ -z "${LANG_FN:-}" ]; then printf '%-6s %-12s %s\n' "$1" "$2" "${3:-}"; else row_said "$1" "$2"; printf '%s %s %s\n' "$_rsk" "$_rsl" "${3:-}"; fi
     [ "$1" != would ] || would=$((would + 1))
     [ "$1" != todo ] || { todos=$((todos + 1)); [ -z "${TMP:-}" ] || printf '%s\n' "$2" 2>/dev/null >> "$TMP/todo.parts" || :; }   # the parts left to the person: on's ending names only the rest (plan_part_in)
 }

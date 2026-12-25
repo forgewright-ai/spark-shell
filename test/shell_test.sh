@@ -6562,6 +6562,53 @@ $_u48l rc=$rc: ${_u48w:-$out}"
     mv "$H/sudo.kept" "$H/lx/sudo"; rm -f "$H/sudo.log"
     [ -z "$_u48b" ] && ok "on: the sudo line is whole in pt_BR and es, no English word in its list (#499)" || bad "sudo line in pt_BR and es (#499)" "$_u48b"
 fi
+# #514: what a person reads of on desktop --dry-run and check in pt_BR and es: no row says its status word or label in
+# English where the catalog has other words; a row whose words are still English needs its label in
+# test/rows_lang.known (stage 3 empties it). check's record stays English: the system page reads the same rows and remedies
+_r5h=$(tmpd); _r5d=$(tmpd)
+_r5() { _r5x=$1; shift; HOME=$_r5h XDG_CONFIG_HOME=$_r5h/.config XDG_STATE_HOME=$_r5h/.local/state XDG_DATA_HOME=$_r5h/.local/share SPARK_LANG=$_r5x L "$@" </dev/null 2>&1; }   # _r5 LANG WORDS -> what spark-shell WORDS prints in LANG
+_r5b=''; _r5n=''
+for _r5v in dry check; do
+    case $_r5v in dry) _r5c='on desktop --dry-run' ;; *) _r5c=check ;; esac
+    # shellcheck disable=SC2086   # the verb's words
+    _r5 en $_r5c > "$_r5d/en.$_r5v" || :
+    sed 1d "$_r5h/.local/state/spark-shell/check.last" > "$_r5d/en.record" 2>/dev/null || :
+    awk 'NR > 0 && $1 ~ /^(ok|todo|would|skip|fetch|render|link|back|warn|FAIL)$/ && length($0) > 20 { print substr($0, 21) }' "$_r5d/en.$_r5v" > "$_r5d/en.texts"
+    for _r5l in pt_BR es; do
+        awk '/^msgctxt "(row|status)"$/ { c = substr($2, 2, length($2) - 2); next }
+             c != "" && /^msgid "/ { m = substr($0, 8, length($0) - 8); next }
+             c != "" && /^msgstr "/ { printf "%s\t%s\t%s\n", c, m, substr($0, 9, length($0) - 9); c = "" }' "$REPO/lang/$_r5l.po" > "$_r5d/words"
+        # shellcheck disable=SC2086
+        _r5 "$_r5l" $_r5c > "$_r5d/out" || :
+        [ "$_r5v" = dry ] || { sed 1d "$_r5h/.local/state/spark-shell/check.last" 2>/dev/null | cmp -s - "$_r5d/en.record" || _r5b="$_r5b
+$_r5l: check's record is not the English one: $(sed 1d "$_r5h/.local/state/spark-shell/check.last" 2>/dev/null | diff "$_r5d/en.record" - | head -4)"; }
+        _r5r=$(LC_ALL=C awk -v W="$_r5d/words" -v T="$_r5d/en.texts" -v K="$REPO/test/rows_lang.known" '
+            BEGIN { while ((getline l < W) > 0) { split(l, f, "\t")
+                        if (f[1] == "status") { K1[f[3]] = 1; K1[f[2]] = 1; if (f[2] != f[3]) EK[f[2]] = 1 }
+                        else { TL[f[3]] = f[2]; if (f[2] != f[3]) EL[f[2]] = 1 } }
+                    while ((getline l < T) > 0) ET[l] = 1
+                    while ((getline l < K) > 0) if (l !~ /^#/) KN[l] = 1 }
+            function english(s,  n, i, w, a) { n = split(s, a, " ")
+                for (i = 1; i <= n; i++) { w = a[i]; gsub(/^[(]+|[),.:;]+$/, "", w); if (w ~ /^[a-z][a-z]+$/ && length(w) >= 3) return 1 }
+                return 0 }
+            !($1 in K1) { next }
+            { rows++; if ($1 in EK) { print "status word: " $0; next }
+              r = substr($0, length($1) + 1); sub(/^ +/, "", r)
+              t = ""; for (x in TL) if (length(x) > length(t) && (r == x || index(r, x " ") == 1)) t = x
+              e = ""; for (x in EL) if (length(x) > length(e) && (r == x || index(r, x " ") == 1)) e = x
+              if (e != "" && length(e) >= length(t)) { print "label: " $0; next }
+              if (t == "") next
+              w = substr(r, length(t) + 1); sub(/^ +/, "", w)
+              if ((w in ET) && english(w) && !(TL[t] in KN)) print "words (" TL[t] " is not in test/rows_lang.known): " $0 }
+            END { print "rows " rows + 0 }' "$_r5d/out" || :)
+        _r5n="$_r5n $_r5l/$_r5v:${_r5r##*rows }"
+        _r5r=${_r5r%rows *}; [ "${_r5n##*:}" -ge 8 ] || _r5r="$_r5r too few rows to read: $(head -5 "$_r5d/out")"
+        [ -z "$(printf '%s' "$_r5r" | tr -d '\n')" ] || _r5b="$_r5b
+$_r5l $_r5c: $_r5r"
+    done
+done
+[ -z "$_r5b" ] && ok "on desktop --dry-run and check in pt_BR and es: no status word or label in English, words only under a label of test/rows_lang.known, check's record English (#514;$_r5n)" || bad "rows in pt_BR and es (#514)" "$_r5b"
+unset -f _r5
 # on --yes and --dry-run take the screen's marks, unseen (the owner, 2026-12-15): on a new machine the designed
 # experience, the login screen among it; on terminal the terminal alone; a machine set up before keeps what it has. Dry
 # runs alone: nothing here is set up for real

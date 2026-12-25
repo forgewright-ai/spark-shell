@@ -611,7 +611,7 @@ bt_running_now() {
     else pgrep -x bluetoothd >/dev/null 2>&1; fi
 }
 bt_check() {   # no adapter: nothing to check, and nothing on desktop could change
-    if ! bar_here_bt; then chk bluetooth ok "$(tl 'na (no Bluetooth adapter)')"
+    if ! bar_here_bt; then chk -t bluetooth ok 'na (no Bluetooth adapter)'
     elif ! command -v bluetoothctl >/dev/null 2>&1; then chk bluetooth warn "bluez is not installed" "spark-shell on desktop"
     elif ! bt_running; then chk bluetooth warn "bluetoothd is not running" "spark-shell on desktop"
     elif ! python3 -I -c 'import dbus; from gi.repository import GLib' >/dev/null 2>&1; then chk bluetooth warn "pairing needs the native Python D-Bus bindings" "spark-shell on desktop"

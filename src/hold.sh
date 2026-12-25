@@ -77,7 +77,7 @@ check_hold() {   # check's row: who holds, or what keeps a hold from working
     if [ "$OS" = Darwin ] || [ "$DESKTOP" = none ]; then chk hold ok "na (no desktop)"; return 0; fi
     if ! hold_can; then chk hold warn "a video cannot hold the idle screen: the dialog, a session bus or python3's D-Bus bindings are missing" "spark-shell on desktop"; return 0; fi
     if [ -z "${WAYLAND_DISPLAY:-}" ]; then chk hold ok "a program that plays a video holds the idle screen and the lock on the desktop"; return 0; fi
-    hold_pid >/dev/null || { chk hold ok "$(tl 'nothing holds the screen')"; return 0; }   # the bus starts the service at the first ask
+    hold_pid >/dev/null || { chk -t hold ok 'nothing holds the screen'; return 0; }   # the bus starts the service at the first ask
     _chw=$(hold_helper)
     if [ -n "$_chw" ]; then chk hold warn "$(hold_said | paste -sd ';' - | sed 's/;/; /g')" "spark-shell desktop hold"
     else chk hold ok "$(hold_said | paste -sd ';' - | sed 's/;/; /g')"; fi

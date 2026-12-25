@@ -2,6 +2,8 @@
 
 ## vnext
 
+- In Portuguese and Spanish, `spark-shell on` and `spark-shell check`
+  say their rows' status words and labels in the person's language.
 - `spark-shell on --yes` with no terminal to answer the package
   manager, such as over ssh, stops at the packages it could not
   install, names them and says to run `spark-shell on` at a terminal,

@@ -13167,3 +13167,312 @@ msgstr "el espaciado del inicio es spark-shell home spacing none, groups o rows"
 
 msgid "four layouts at most -- remove one first"
 msgstr "cuatro distribuciones como máximo -- quita una primero"
+
+# the rows of on, off and check: their status words and labels, said where a row is printed (#514)
+msgctxt "status"
+msgid "ok"
+msgstr "ok"
+
+msgctxt "status"
+msgid "todo"
+msgstr "falta"
+
+msgctxt "status"
+msgid "would"
+msgstr "haría"
+
+msgctxt "status"
+msgid "skip"
+msgstr "omitir"
+
+msgctxt "status"
+msgid "fetch"
+msgstr "descarga"
+
+msgctxt "status"
+msgid "render"
+msgstr "genera"
+
+msgctxt "status"
+msgid "link"
+msgstr "enlaza"
+
+msgctxt "status"
+msgid "back"
+msgstr "copia"
+
+msgctxt "status"
+msgid "warn"
+msgstr "aviso"
+
+msgctxt "status"
+msgid "FAIL"
+msgstr "FALLO"
+
+msgctxt "row"
+msgid "accounts"
+msgstr "cuentas"
+
+msgctxt "row"
+msgid "apps"
+msgstr "aplicaciones"
+
+msgctxt "row"
+msgid "art"
+msgstr "arte"
+
+msgctxt "row"
+msgid "back up"
+msgstr "copia"
+
+msgctxt "row"
+msgid "up"
+msgstr "de seguridad"
+
+msgctxt "row"
+msgid "bar"
+msgstr "barra"
+
+msgctxt "row"
+msgid "bluetooth"
+msgstr "bluetooth"
+
+msgctxt "row"
+msgid "boot"
+msgstr "arranque"
+
+msgctxt "row"
+msgid "builds"
+msgstr "binarios"
+
+msgctxt "row"
+msgid "clipboard"
+msgstr "portapapeles"
+
+msgctxt "row"
+msgid "compositor"
+msgstr "compositor"
+
+msgctxt "row"
+msgid "config"
+msgstr "configuración"
+
+msgctxt "row"
+msgid "desktop"
+msgstr "escritorio"
+
+msgctxt "row"
+msgid "drives"
+msgstr "unidades"
+
+msgctxt "row"
+msgid "faces"
+msgstr "variantes"
+
+msgctxt "row"
+msgid "files"
+msgstr "archivos"
+
+msgctxt "row"
+msgid "firewall"
+msgstr "cortafuegos"
+
+msgctxt "row"
+msgid "folders"
+msgstr "carpetas"
+
+msgctxt "row"
+msgid "font"
+msgstr "fuente"
+
+msgctxt "row"
+msgid "graphics"
+msgstr "gráficos"
+
+msgctxt "row"
+msgid "groups"
+msgstr "grupos"
+
+msgctxt "row"
+msgid "guard"
+msgstr "guardia"
+
+msgctxt "row"
+msgid "hold"
+msgstr "retención"
+
+msgctxt "row"
+msgid "in all"
+msgstr "en total"
+
+msgctxt "row"
+msgid "keep"
+msgstr "conservar"
+
+msgctxt "row"
+msgid "light"
+msgstr "brillo"
+
+msgctxt "row"
+msgid "lock"
+msgstr "bloqueo"
+
+msgctxt "row"
+msgid "login"
+msgstr "sesión"
+
+msgctxt "row"
+msgid "look"
+msgstr "apariencia"
+
+msgctxt "row"
+msgid "machine"
+msgstr "equipo"
+
+msgctxt "row"
+msgid "mcp"
+msgstr "mcp"
+
+msgctxt "row"
+msgid "media"
+msgstr "multimedia"
+
+msgctxt "row"
+msgid "memory"
+msgstr "memoria"
+
+msgctxt "row"
+msgid "motion"
+msgstr "movimiento"
+
+msgctxt "row"
+msgid "network"
+msgstr "red"
+
+msgctxt "row"
+msgid "notes"
+msgstr "notas"
+
+msgctxt "row"
+msgid "notify"
+msgstr "notificaciones"
+
+msgctxt "row"
+msgid "packages"
+msgstr "paquetes"
+
+msgctxt "row"
+msgid "pad"
+msgstr "pad"
+
+msgctxt "row"
+msgid "palette"
+msgstr "paleta"
+
+msgctxt "row"
+msgid "pictures"
+msgstr "imágenes"
+
+msgctxt "row"
+msgid "pointer"
+msgstr "puntero"
+
+msgctxt "row"
+msgid "portals"
+msgstr "portales"
+
+msgctxt "row"
+msgid "power"
+msgstr "energía"
+
+msgctxt "row"
+msgid "private"
+msgstr "privado"
+
+msgctxt "row"
+msgid "programs"
+msgstr "programas"
+
+msgctxt "row"
+msgid "prompt"
+msgstr "prompt"
+
+msgctxt "row"
+msgid "quiet"
+msgstr "silencio"
+
+msgctxt "row"
+msgid "rc"
+msgstr "rc"
+
+msgctxt "row"
+msgid "restore"
+msgstr "restaurar"
+
+msgctxt "row"
+msgid "saver"
+msgstr "salvapantallas"
+
+msgctxt "row"
+msgid "search"
+msgstr "búsqueda"
+
+msgctxt "row"
+msgid "semantic"
+msgstr "semántica"
+
+msgctxt "row"
+msgid "services"
+msgstr "servicios"
+
+msgctxt "row"
+msgid "sound"
+msgstr "sonido"
+
+msgctxt "row"
+msgid "stills"
+msgstr "fotogramas"
+
+msgctxt "row"
+msgid "storage"
+msgstr "almacenamiento"
+
+msgctxt "row"
+msgid "terminal"
+msgstr "terminal"
+
+msgctxt "row"
+msgid "theme"
+msgstr "tema"
+
+msgctxt "row"
+msgid "tools"
+msgstr "herramientas"
+
+msgctxt "row"
+msgid "top"
+msgstr "arriba"
+
+msgctxt "row"
+msgid "upgrade"
+msgstr "actualización"
+
+msgctxt "row"
+msgid "voice"
+msgstr "voz"
+
+msgctxt "row"
+msgid "wallpaper"
+msgstr "fondo de pantalla"
+
+msgctxt "row"
+msgid "wifi"
+msgstr "wifi"
+
+msgctxt "row"
+msgid "dialog"
+msgstr "diálogo"
+
+msgctxt "row"
+msgid "root"
+msgstr "root"
