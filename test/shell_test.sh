@@ -6620,8 +6620,23 @@ $_r5l: check's record is not the English one: $(sed 1d "$_r5h/.local/state/spark
 $_r5l $_r5c: $_r5r"
     done
 done
-[ -z "$_r5b" ] && ok "on desktop --dry-run and check in pt_BR and es: no status word or label in English, words only under a label of test/rows_lang.known, the labels and the words each at one column (a longer label keeps one space), check's record English and its exit the record's in each language (#514;$_r5n)" || bad "rows in pt_BR and es (#514)" "$_r5b"
+_r5k=$(awk '{ print $2 }' "$_r5d/en.record" | sort -u | tr '\n' ' ')
+[ -z "$_r5b" ] && ok "on desktop --dry-run and check in pt_BR and es: no status word or label in English, words only under a label of test/rows_lang.known, the labels and the words each at one column (a longer label keeps one space), check's record English and its exit the record's in each language (#514;$_r5n; checks read: $_r5k)" || bad "rows in pt_BR and es (#514)" "$_r5b"
 unset -f _r5
+# #514: in_english gives a command's words in English and the language back on every way out (a return, a failure), so
+# the next row is the person's again; a check's words given through it stay English in the record, its row says the rest
+_r5u=$(tmpd)
+_r5o=$(SPARK_LANG=pt_BR HOME=$_r5u sh -c "set -eu; REPO='$REPO'; . '$REPO/src/core.sh'; . '$REPO/test/lang_fixture.sh'; . '$REPO/src/compositor.sh'; . '$REPO/src/rows.sh'; . '$REPO/src/setup.sh'
+    fails=0; : > \"\$TMP/check.out\"
+    said() { tl 'nothing holds the screen'; }
+    broken() { tl 'nothing holds the screen' >/dev/null; false; echo past; return 3; }
+    rc=0; in_english broken || rc=\$?; echo \"rc=\$rc\"
+    row ok hold 'a'
+    chk hold ok \"\$(in_english said)\"
+    echo record; cat \"\$TMP/check.out\"" 2>&1 || :)
+_r5e=$(printf 'rc=3\nok      inibi\303\247\303\243o         a\nok      inibi\303\247\303\243o         nothing holds the screen\nrecord\nok     hold         nothing holds the screen')
+[ "$_r5o" = "past
+$_r5e" ] && ok "in_english: the words English, the language back after a failure or a return, the next row in pt_BR, the record English (#514)" || bad "in_english (#514)" "$_r5o"
 # on --yes and --dry-run take the screen's marks, unseen (the owner, 2026-12-15): on a new machine the designed
 # experience, the login screen among it; on terminal the terminal alone; a machine set up before keeps what it has. Dry
 # runs alone: nothing here is set up for real
