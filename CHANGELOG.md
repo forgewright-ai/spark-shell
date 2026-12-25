@@ -2,18 +2,39 @@
 
 ## vnext
 
+- `spark-shell check` in an account that never chose a quiet login or
+  a quiet boot says whether the computer has them on, and never fails
+  on them.
+
+## v0.238.4
+
+- An update or `spark-shell on` from an account that never set up the
+  login screen, a quiet login or a quiet boot leaves them on, and the
+  login screen keeps the font, text size and screens of the account
+  that set it up.
+- In settings, display, choosing a time for idle screen or screen
+  lock changes it again. Since v0.177 the choice was refused with
+  "minutes is a whole number of minutes, 0 to 999" and the value stayed.
+
+## v0.238.3
+
+- The first screen of `spark-shell on` in Portuguese and Spanish: a
+  long label no longer runs into its text, and the columns follow the
+  longest label. The line that asks for sudo is now whole in the
+  person's language.
+- When the login screen takes the first console (tty1) but a later
+  step of it fails, `spark-shell on` still ends by saying to restart,
+  not to log in on tty1.
+- README: the install says to install git first, with the command for
+  each Linux family and for a Mac.
 - `spark-shell update` and `spark-shell on terminal --yes` never
   change the boot: they write no GRUB or kernel command line file and
   rebuild no boot image. Where a quiet boot is not as the new release
   sets it, they say so in one row, and `spark-shell quiet boot on`
   applies it.
-- An update or `spark-shell on` from an account that never set up the
-  login screen, a quiet login or a quiet boot leaves them on, and the
-  login screen keeps the font, text size and screens of the account
-  that set it up.
-- `spark-shell check` in an account that never chose a quiet login or
-  a quiet boot says whether the computer has them on, and never fails
-  on them.
+- Pairing a Bluetooth device that asks two things one after the other
+  shows both questions. The second could be lost, and the pairing then
+  waited up to two minutes.
 
 ## v0.238.2
 
