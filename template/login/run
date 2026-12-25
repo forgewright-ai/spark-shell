@@ -6,4 +6,4 @@ if [ -r /@LOGIN_ETC@/device ]; then
     device_read /@LOGIN_ETC@
     device_lang /@LOGIN_ETC@
 fi
-exec /@LOGIN_LIB@/spark-dialog login "$@" --font "@BAR_FONT@" --desktop @LOGIN_DESKTOP@@LOGIN_ARGS@
+exec /@LOGIN_LIB@/spark-dialog login "$@" --font "@BAR_FONT@" --desktop @LOGIN_DESKTOP@ --shown "/@LOGIN_ETC@/window --shown"@LOGIN_ARGS@

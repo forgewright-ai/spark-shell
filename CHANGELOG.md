@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- The login screen appears in one step: no color or pointer before the
+  card.
+
 ## v0.238.4
 
 - An update or `spark-shell on` from an account that never set up the

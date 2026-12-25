@@ -11445,9 +11445,9 @@ st=0; out=$(PROVE_DIR=$_pd sh "$REPO/test/prove.sh" 2>&1) || st=$?
 st=0; out=$(PROVE_DIR=$_pd/kept/p1/run sh "$REPO/test/prove.sh" 2>&1) || st=$?
 case $out in *'another run'*) st=0 ;; esac
 [ "$st" -eq 2 ] && [ ! -e "$_pd/kept/p1" ] && [ "$(cat "$_pd/kept" 2>/dev/null)" = mine ] || _lb="$_lb [a folder that cannot be made: st=$st $out]"
-# seventeen of the desktop job's, old-server (this tree's shell against the release before the own steps' name, v0.219.2) and
+# eighteen of the desktop job's, old-server (this tree's shell against the release before the own steps' name, v0.219.2) and
 # notify-update (an update with the session running)
-[ "$(sh "$REPO/test/prove.sh" --list | grep -c '^proof ')" = 19 ] && sh "$REPO/test/prove.sh" --list | grep -qx 'proof old-server' && sh "$REPO/test/prove.sh" --list | grep -qx 'proof notify-update' && sh "$REPO/test/prove.sh" --list | grep -qx 'suite as root' || _lb="$_lb [the steps: $(sh "$REPO/test/prove.sh" --list | tr '\n' ',')]"
+[ "$(sh "$REPO/test/prove.sh" --list | grep -c '^proof ')" = 20 ] && sh "$REPO/test/prove.sh" --list | grep -qx 'proof old-server' && sh "$REPO/test/prove.sh" --list | grep -qx 'proof notify-update' && sh "$REPO/test/prove.sh" --list | grep -qx 'suite as root' || _lb="$_lb [the steps: $(sh "$REPO/test/prove.sh" --list | tr '\n' ',')]"
 [ -z "$_lb" ] && ok "test/prove.sh: every proof of ci.yml's desktop job is in it, with the gate and the suite as you and as CI's root; a folder it did not make is not touched, and one that cannot be made is said" || bad "prove" "$_lb"
 # the want verb: one entry for words, the plan as JSON, a file asked about
 cat > "$H/.local/bin/spark" <<'STUB'
@@ -12927,7 +12927,8 @@ PY
 then ok "template/login/session: on a tty the words stay until Enter or greetd's signal, in sh and in bash; that signal ends sway too, and sway keeps the tty as its input"
 else bad "login session held"; fi
 printf '#!/bin/sh\necho "sway $*"\n' > "$ls_d/bin/sway"
-# A tty shows the login ground between sessions, even when color zero of the shell is dark.
+# Before sway takes the screen the tty is cleared and its cursor hidden, its colors left as they are: black at boot, never the
+# login ground before the card (the window's watcher gives the tty that ground once sway holds the screen, below)
 sed "s|@LOGIN_ETC@|${ls_d#/}|g" "$REPO/template/login/session" > "$ls_d/session"
 if "$fixture_python" - "$ls_d" <<'PY'
 import os, pathlib, pty, select, subprocess, sys
@@ -12940,12 +12941,12 @@ for color in ("fdf6e3", "2e3440", "invalid"):
         subprocess.run(["sh", str(root/"session")], env=env, stdout=slave, check=True, timeout=30)
         # bounded, so a session that writes nothing fails here in seconds instead of waiting on the pty
         got = os.read(master, 128) if select.select([master], [], [], 5)[0] else b"(nothing in 5 s)"
-        assert got == b"\033]P020242b\033[2J\033[H\033[?25l", (color, got)
+        assert got == b"\033[2J\033[H\033[?25l", (color, got)
     finally:
         os.close(master)
         os.close(slave)
 PY
-then ok "the login tty stays on one safe ground after a light, dark or damaged previous profile"; else bad "login tty ground"; fi
+then ok "template/login/session: before sway the tty is cleared and its cursor hidden, its colors untouched, after a light, dark or damaged previous profile"; else bad "login tty ground"; fi
 rm -rf "$ls_d"
 # sign-in on a machine set up before own themes: the root step and its reader read as you (no link, a
 # regular file) and handed to root as bytes; root writes both, then renames both, then runs the step on the picture.
@@ -13018,6 +13019,37 @@ XDG_RUNTIME_DIR="$lw_d/rt" PATH="$lw_d/bin:$PATH" sh "$lw_d/window" >/dev/null 2
 XDG_RUNTIME_DIR="$lw_d/rt" PATH="$lw_d/bin:$PATH" sh "$lw_d/window" >/dev/null 2>&1; _lw2=$(sed -n 1p "$lw_d/log")
 [ "$_lw1" = 'swaymsg focus output "Lenovo Group Limited T24i-30 V30A1"' ] && [ "$_lw2" = 'swaymsg focus output "HDMI-A-1"' ] \
     && ok "template/login/window: the main screen by its name; a name no line may hold is not read" || bad "login window names" "$_lw1 | $_lw2"
+# the login screen in one step: sway starts with no pointer, keys or touch on its seat and no ground of its own; the card draws its
+# ground in its first frame, and once it is on a screen the dialog runs the window's --shown step: the seat gets its devices, the
+# other screens the ground. The terminal form gets them before it opens. The pictures are test/login_screen_proof.py's
+printf '#!/bin/sh\necho "swaybg $*" >> "%s/log"\n' "$lw_d" > "$lw_d/bin/swaybg"; chmod +x "$lw_d/bin/swaybg"
+cp "$REPO/template/login/device" "/$lw_etc/device"; rm -f "/$lw_etc/screens.conf"
+lw_bg() { _lwn=0; while ! grep -q '^swaybg ' "$lw_d/log" && [ "$_lwn" -lt 50 ]; do sleep 0.1; _lwn=$((_lwn + 1)); done; }   # swaybg is started in the background: its line, waited for
+: > "$lw_d/log"; XDG_RUNTIME_DIR="$lw_d/rt" PATH="$lw_d/bin:$PATH" sh "$lw_d/window" --shown >/dev/null 2>&1; lw_bg; _lws1=$(sort "$lw_d/log") || _lws1=''
+: > "$lw_d/log"; echo 3 > "$lw_d/exit"; XDG_RUNTIME_DIR="$lw_d/rt" PATH="$lw_d/bin:$PATH" sh "$lw_d/window" >/dev/null 2>&1; rm -f "$lw_d/exit"; lw_bg
+_lws2=$(grep -v '^swaymsg focus' "$lw_d/log" | sed -n 2p) || _lws2=''; _lwsf=$(grep -n '^foot ' "$lw_d/log" | cut -d: -f1) || _lwsf=''; _lwss=$(grep -n '^swaymsg seat ' "$lw_d/log" | cut -d: -f1) || _lwss=''
+grep -qx 'seat seat0 fallback false' "$REPO/template/login/sway.conf" && ! grep -v '^#' "$REPO/template/login/sway.conf" | grep -q 'swaybg\|output .* bg ' \
+    && grep -q -- '--desktop @LOGIN_DESKTOP@ --shown "/@LOGIN_ETC@/window --shown"@LOGIN_ARGS@$' "$REPO/template/login/run" \
+    && [ "$_lws1" = "$(printf 'swaybg -c #20242b\nswaymsg seat seat0 fallback true')" ] && [ "$_lws2" = 'swaymsg seat seat0 fallback true' ] \
+    && [ -n "$_lwsf" ] && [ -n "$_lwss" ] && [ "$_lwss" -lt "$_lwsf" ] && grep -qx 'swaybg -c #20242b' "$lw_d/log" \
+    && ok "template/login: sway starts with no pointer and no ground; the card's --shown step gives the seat its devices and the other screens the ground, and the terminal form gets them before it opens" || bad "login one step" "$_lws1 | $(cat "$lw_d/log")"
+if "$fixture_python" - "$lw_d" "$lw_etc" <<'PY'
+import os, pathlib, pty, select, subprocess, sys
+root = pathlib.Path(sys.argv[1])
+env = dict(os.environ, XDG_RUNTIME_DIR=str(root/"rt"), PATH=str(root/"bin")+":"+os.environ["PATH"])
+(root/"log").write_text("")
+master, slave = pty.openpty()
+try:
+    # the watcher runs with sway's input, the tty greetd gave the session: sway holds the screen by then, so the ground is not seen until it ends
+    subprocess.run(["sh", str(root/"window"), "--watch"], env=env, stdin=slave, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True, timeout=30)
+    got = os.read(master, 128) if select.select([master], [], [], 5)[0] else b"(nothing in 5 s)"
+    assert got == b"\033]P020242b\033[2J\033[H\033[?25l", got
+    assert "swaybg" not in (root/"log").read_text(), (root/"log").read_text()
+finally:
+    os.close(master)
+    os.close(slave)
+PY
+then ok "template/login/window: the watcher gives sway's tty the login ground, which shows between this screen and the desktop, and starts no ground of its own"; else bad "login watch ground"; fi
 rm -rf "$lw_d"
 bp=$REPO/template/linux/.bash_profile
 grep -q 'SPARK_SHELL_SESSION:-}" != shell' "$bp" && ok ".bash_profile: the login screen's shell session never starts the desktop" || bad ".bash_profile shell session"

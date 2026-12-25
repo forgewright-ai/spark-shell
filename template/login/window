@@ -8,14 +8,27 @@ recover() {
     port=$(swaymsg -t get_outputs 2>/dev/null | jq -r -f /@LOGIN_ETC@/recover.jq 2>/dev/null) || return 0
     [ -z "$port" ] || swaymsg -- output "$port" enable >/dev/null 2>&1 || :
 }
-if [ "${1:-}" = --watch ]; then
-    # Other outputs keep the machine ground. Never show a standalone
-    # wallpaper while the first actionable card is being prepared.
+# The card is on the screen (spark-dialog login --shown runs this, and the
+# terminal form before it opens): the pointer and the keys come to the seat
+# now, never before, and the other screens take the machine ground. The
+# card draws its own ground, so nothing is drawn before it.
+shown() {
+    swaymsg 'seat seat0 fallback true' >/dev/null 2>&1 || :
     if [ -r /@LOGIN_ETC@/device ]; then
         . /@LOGIN_ETC@/device
         device_read /@LOGIN_ETC@
-        swaybg -c "#$HEX_BG" &
+        swaybg -c "#$HEX_BG" </dev/null >/dev/null 2>&1 &
     fi
+}
+if [ "${1:-}" = --shown ]; then
+    shown
+    exit 0
+fi
+if [ "${1:-}" = --watch ]; then
+    # The console behind sway gets the login ground now that sway holds the
+    # screen: it shows between this screen and the desktop, and never before
+    # the card at boot.
+    if [ -t 0 ]; then printf '\033]P020242b\033[2J\033[H\033[?25l' >&0; fi
     swaymsg -r -t subscribe -m '["output"]' 2>/dev/null | while IFS= read -r _; do recover; done
     exit 0
 fi
@@ -33,6 +46,6 @@ export SPARK_LOGIN_OUTPUT="$main"
 # the way out begins no other sign-in. The mark goes first: one left from before suppresses nothing
 mark=$XDG_RUNTIME_DIR/signed-in
 rm -f "$mark"
-/@LOGIN_ETC@/run --window --signed-in "$mark" || [ -e "$mark" ] || foot -c /@LOGIN_ETC@/foot.ini -a spark-login /@LOGIN_ETC@/run --signed-in "$mark"
+/@LOGIN_ETC@/run --window --signed-in "$mark" || [ -e "$mark" ] || { shown; foot -c /@LOGIN_ETC@/foot.ini -a spark-login /@LOGIN_ETC@/run --signed-in "$mark"; }
 rm -f "$mark"
 swaymsg exit
