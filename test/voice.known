@@ -526,7 +526,6 @@ A	loading…
 4	selected Wi-Fi network connected; wpa_supplicant keeps it until it restarts, as its file was changed outside
 4	selected Wi-Fi network connected; wpa_supplicant keeps it until it restarts, as saving could open its file of keys to other accounts
 6	selected Wi-Fi profile removed until wpa_supplicant restarts, as its file takes no changes
-10	send a window to the pad and bring it back
 6	settings takes one module: $(printf '%s' "$BAR_ENUM_SETTINGS" | sed 's/|/, /g')
 6	show takes icons, names or theme
 6	show takes no word

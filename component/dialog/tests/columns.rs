@@ -481,3 +481,154 @@ fn a_long_list_a_pick_opens_fills_its_pane() {
         assert!(names.len() > 12, "{w}x{h}: {} names", names.len());
     }
 }
+
+/// The owner's photo of v0.236.1: on his notebook at full screen, settings lit in home's list, each row's icon in the
+/// middle pane stood on the first letter of its name. In every pane of full screen a row's icon ends left of its name:
+/// home with each place lit, settings with each setting lit, a page of settings; on his three screens at each scale,
+/// the window and the turned screen, at the text's sizes from 6 to 40 (theme.sh's limits). At each size also the
+/// narrowest width where a middle pane appears (home's frame, the settings' columns, files' three) and one pixel over.
+#[test]
+fn a_rows_icon_ends_left_of_its_name_in_every_pane() {
+    use spark_dialog::draw::Step;
+    let mut screens = vec![(600.0, 834.0), (1200.0, 1920.0)];
+    for (pw, ph) in [(1920.0, 1080.0), (1920.0, 1200.0), (2560.0, 1600.0)] {
+        for scale in [1.0_f64, 1.25, 1.5, 1.75, 2.0] {
+            screens.push(((pw / scale).round(), (ph / scale).round()));
+        }
+    }
+    let draw = |a: &mut App, m: &scene::Metrics, w: f64, h: f64| {
+        (a.pane_fits, a.wide, a.wide3) = (scene::splits(m, w), scene::wide(m, w), scene::wide3(m, w));
+        a.size = scene::size(a, m, w, h);
+        scene::build(a, &nord(), m, w, h, &[])
+    };
+    let mut found = std::collections::BTreeMap::new();
+    let mut edges_seen = 0;
+    for points in [6.0, 10.0, 12.0, 13.0, 16.0, 18.0, 40.0] {
+        let m = at_points(points);
+        // the narrowest width each middle pane is drawn at: walked down a pixel at a time to where it goes
+        let panes: [&dyn Fn(f64) -> bool; 3] = [&|w| scene::wide(&m, w), &|w| scene::columns(&m, w) >= 2, &|w| scene::wide3(&m, w)];
+        let mut sizes = screens.clone();
+        for on in panes {
+            let mut w = 8000.0;
+            assert!(on(w), "a middle pane at {points} points by 8000");
+            while on(w - 1.0) {
+                w -= 1.0;
+            }
+            let h = (w * 0.625_f64).round().max(834.0);
+            sizes.extend([(w, h), (w + 1.0, h)]);
+            edges_seen += 1;
+        }
+        for (w, h) in sizes {
+            let mut a = bar_page();
+            let bar = a.view.clone();
+            let mut views = vec![(View::Home, vec![]), (View::Dest(SETTINGS_DEST), vec![View::Home])];
+            views.push((bar, vec![View::Home, View::Dest(SETTINGS_DEST)]));
+            for (view, came_from) in views {
+                (a.view, a.came_from) = (view.clone(), came_from);
+                for sel in 0..a.picks().len() {
+                    (a.in_list, a.sel) = (true, sel);
+                    let s = draw(&mut a, &m, w, h);
+                    for st in &s.steps {
+                        let Step::Sign { x, y, side, .. } = st else { continue };
+                        for t in &s.steps {
+                            let Step::Text { x: tx, y: ty, text, .. } = t else { continue };
+                            let beside = *ty < y + side && ty + m.ch > *y;
+                            if beside && *tx >= *x && *tx < x + side {
+                                let name = match &view {
+                                    View::Section(_) => "a page of settings".to_string(),
+                                    v => format!("{v:?}"),
+                                };
+                                found
+                                    .entry(format!("{name} {w}x{h} at {points} points"))
+                                    .or_insert_with(|| format!("{text:?} at {tx}, its icon {x} to {}", x + side));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert_eq!(edges_seen, 21, "three edges at each of seven sizes");
+    assert!(found.is_empty(), "names under their icons: {found:#?}");
+}
+
+/// The 40-point fix leaves a place's words out only when no letter fits before the chevron: at 12 and 16 points, in
+/// the window and at full screen, every place home shows says its words, cut where they run long but never to nothing.
+#[test]
+fn a_places_words_stay_whole_at_12_and_16_points() {
+    use spark_dialog::app::{Item, DESTS};
+    for points in [12.0, 16.0] {
+        let m = at_points(points);
+        for (w, h) in [(600.0, 834.0), (1920.0, 1080.0)] {
+            let mut a = bar_page();
+            (a.view, a.came_from) = (View::Home, vec![]);
+            (a.in_list, a.sel) = (true, 0);
+            (a.pane_fits, a.wide, a.wide3) = (scene::splits(&m, w), scene::wide(&m, w), scene::wide3(&m, w));
+            a.size = scene::size(&a, &m, w, h);
+            let s = scene::build(&a, &nord(), &m, w, h, &[]);
+            let all = words(&s);
+            let mut said = 0;
+            for it in a.picks() {
+                let Item::Dest(d) = it else { continue };
+                let Some(name) = all.iter().find(|t| t.0 == DESTS[d].name && t.3 == Size::Main) else {
+                    continue;
+                };
+                // the nearest small words right of its name on its line: the actions' column further right is not its own
+                let beside = all
+                    .iter()
+                    .filter(|t| t.3 == Size::Small && t.1 > name.1 && (t.2 - name.2).abs() < m.ch)
+                    .min_by(|x, y| x.1.total_cmp(&y.1));
+                assert!(
+                    beside.is_some_and(|b| b.0.trim_end_matches('\u{2026}').chars().count() >= 1),
+                    "{} at {points} points in {w}x{h}: its words {beside:?}",
+                    DESTS[d].name
+                );
+                said += 1;
+            }
+            assert!(said >= 5, "the places drawn at {points} points in {w}x{h}: {said}");
+        }
+    }
+}
+
+/// The sound page (group two) at the sizes the icon test walks: with each of its rows lit, in the window, the turned
+/// screen and full screen on his three screens, from 6 to 40 points, no title, value or player's name has a letter
+/// on a chevron or an icon.
+#[test]
+fn the_sound_pages_words_stand_clear_of_its_chevrons_and_icons() {
+    use spark_dialog::draw::Step;
+    let mut screens = vec![(600.0, 834.0), (1200.0, 1920.0)];
+    for (pw, ph) in [(1920.0, 1080.0), (1920.0, 1200.0), (2560.0, 1600.0)] {
+        for scale in [1.0_f64, 1.25, 1.5, 1.75, 2.0] {
+            screens.push(((pw / scale).round(), (ph / scale).round()));
+        }
+    }
+    let mut found = std::collections::BTreeMap::new();
+    for points in [6.0, 10.0, 12.0, 13.0, 16.0, 18.0, 40.0] {
+        let m = at_points(points);
+        for &(w, h) in &screens {
+            let mut a = tree_page("output", w, h);
+            (a.pane_fits, a.wide, a.wide3) = (scene::splits(&m, w), scene::wide(&m, w), scene::wide3(&m, w));
+            a.size = scene::size(&a, &m, w, h);
+            for sel in 0..a.picks().len() {
+                (a.in_list, a.sel, a.list_keys) = (true, sel, true);
+                let s = scene::build(&a, &nord(), &m, w, h, &[]);
+                for st in &s.steps {
+                    let Step::Sign { x, y, side, .. } = st else { continue };
+                    for t in &s.steps {
+                        let Step::Text { x: tx, y: ty, text, size, .. } = t else { continue };
+                        let adv = face_adv(points, *size);
+                        let lead = (text.len() - text.trim_start().len()) as f64 * adv;
+                        let (from, to) = (tx + lead, tx + lead + text.trim().chars().count() as f64 * adv);
+                        let beside = *ty < y + side && ty + m.ch > *y;
+                        if beside && !text.trim().is_empty() && from < x + side && to > *x {
+                            found
+                                .entry(format!("{w}x{h} at {points} points"))
+                                .or_insert_with(|| format!("{:?} from {from} to {to}, a sign {x} to {}", text.trim(), x + side));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(found.is_empty(), "words on a chevron or an icon: {found:#?}");
+}

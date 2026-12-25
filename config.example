@@ -231,7 +231,7 @@ WINPAD_SIDE_WIDTH=36
 
 # The most height minimized windows take, in pixels, which sets their
 # rows of icons; 0 is as many rows as they need. When there is too
-# little room, the windows of one app fold into one icon, until the
+# little space, the windows of one app fold into one icon, until the
 # icons fit.
 WINPAD_HEIGHT=0
 

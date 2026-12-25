@@ -182,3 +182,31 @@ fn files() -> App {
     a.framed = true;
     a
 }
+
+/// The owner's photo of v0.236.1: home at full screen, settings lit, its page in the middle pane, at 1920 by 1200
+/// scaled 1.25 (where the icons stood on the names) and scaled 1.75 (where they did not).
+#[test]
+fn home_with_settings_lit() {
+    use spark_dialog::app::Item;
+    let mut a = tree();
+    a.view = View::Home;
+    a.in_list = true;
+    a.sel = a.picks().iter().position(|it| matches!(it, Item::Dest(d) if *d == SETTINGS_DEST)).unwrap();
+    for (w, h) in [(1536.0, 960.0), (1097.0, 686.0)] {
+        shot(&mut a, w, h, "icons-home-settings");
+    }
+}
+
+/// Home at 40 points, the largest text, 960 wide as 1920 by 1080 scaled 2 is, tall enough to show its rows: a place's
+/// words that have no room before the chevron are left out, never an ellipsis on it.
+#[test]
+fn home_at_40_points() {
+    let mut a = tree();
+    let m = at_points(40.0);
+    let (w, h) = (960.0, 900.0);
+    a.view = View::Home;
+    (a.in_list, a.sel) = (true, 0);
+    (a.pane_fits, a.wide, a.wide3) = (scene::splits(&m, w), scene::wide(&m, w), scene::wide3(&m, w));
+    a.size = scene::size(&a, &m, w, h);
+    picture_at(&a, &m, 40.0, w, h, "icons-home-40pt-960x900");
+}
