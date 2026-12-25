@@ -6708,7 +6708,7 @@ $_r5l $_r5c: $_r5r"
 done
 _r5k=$(awk '{ print $2 }' "$_r5d/en.record" | sort -u | tr '\n' ' ')
 [ -z "$_r5b" ] && ok "on desktop --dry-run and check in pt_BR and es: no status word or label in English, words only under a label of test/rows_lang.known, the labels and the words each at one column (a longer label keeps one space), check's record English and its exit the record's in each language (#514;$_r5n; checks read: $_r5k)" || bad "rows in pt_BR and es (#514)" "$_r5b"
-unset -f _r5; rm -f "$H/sudo.log"   # on terminal --yes asked the sudo stand-in (sudo -n true): the cases below count a stopped run's
+unset -f _r5
 # #514: in_english gives a command's words in English and the language back on every way out (a return, a failure), so
 # the next row is the person's again; a check's words given through it stay English in the record, its row says the rest
 _r5u=$(tmpd)
@@ -6792,6 +6792,7 @@ printf '%s\n' "$_oyh" | grep -qx 'skip   desktop      no screen is connected her
 rm -rf "$_oy" "$_oyn"; unset -f _oyrows; rm -f "$H/root/usr/sbin/update-grub" "$H/root/etc/default/grub"
 # the desktop: the distro's PKG_DESKTOP, the login, Void's two lines
 printf 'ID=arch\n' > "$H/os-release"
+rm -f "$H/sudo.log"   # the #514 pt_BR and es case's on terminal --yes asked the sudo stand-in (sudo -n true): this case counts its own run's alone
 rc=0; out=$(printf 'n\n' | A on desktop -v 2>&1) || rc=$?
 # what it fetches besides the packages is read apart: the release has programs and voice for x86_64 alone, so those two rows follow the machine
 _wf=$(printf '%s\n' "$out" | sed -n '/^  font /,/^  in all /p'); out=$(printf '%s\n' "$out" | sed '/^  font /,/^  in all /d')

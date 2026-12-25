@@ -240,7 +240,7 @@ fi
     def assert_rows_tidy(self, said):
         """No row ends in a space or holds two in its words (past the two padded columns)."""
         for line in said.splitlines():
-            if line.endswith("[y/N] "):   # a question: a person's answer ends the line, which a pipe does not echo
+            if line == "Continue? [y/N] ":   # the question alone: a person's answer ends its line, which a pipe does not echo
                 continue
             self.assertEqual(line, line.rstrip(), "a line ends in a space: %r" % line)
             if line[:5] in ("todo ", "ok   ", "would", "skip "):

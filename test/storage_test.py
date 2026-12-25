@@ -621,7 +621,7 @@ need() { [ "$MODE" != dry ] || { printf 'would %s: %s\n' "$1" "$2"; return 1; };
 seat_root() { printf 'asked\n'; : > "$T/asked"; }   # a password given: root answers without one from here
 as_root() { sudo "$@"; }
 root_do() { as_root "$@"; }
-root_wrote() { :; }   # on's closing list (src/core.sh): not this test's
+eval "$(sed -n '/^root_wrote() {/,/^}/p' "$REPO/src/core.sh")"   # the real one (src/core.sh, which this harness does not load): what on's closing list records
 root_said() { printf '%s\n' "$1" | tail -1; }
 render_sed() { sed "$1" "$2"; }
 esc() { printf '%s' "$1"; }
