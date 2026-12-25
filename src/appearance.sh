@@ -145,7 +145,7 @@ appearance_colors() {   # the 20 colors of the theme in use, each with the color
                       + [$c[] | .[0] as $w | .[1] as $k | .[2] as $hex | ($k | ltrimstr("ANSI_") | tonumber? // null) as $i
                          | (if $k == "BG" then $ink elif $k == "ANSI_0" or $k == "ANSI_8" then "" else $ground end) as $on
                          | {id: ("theme:color:" + $k), group: (if $i == null then (if $k == "BG" or $k == "FG" then "base colors" else "accents" end) elif $i < 8 then "ansi regular" else "ansi bright" end),   # as the terminal palette has them
-                            text: (if $i == null then $w else "\($i)  \($names[$i % 8] | $T[0][.] // .)" end),   # the number, then the name in the language: no catalog holds the two
+                            text: (if $i == null then ($T[0]["color|" + $w] // $w) else "\($i)  \($names[$i % 8] | $T[0][.] // .)" end),   # the number, then the name in the language: no catalog holds the two
                             swatch: $hex, columns: [$hex], tool: {name: "theme_color", arguments: {word: $w}, ask: ["color"]}}
                            + (if ($on | test("^#[0-9A-Fa-f]{6}$")) then {against: $on} else {} end)])}'
 }
@@ -339,7 +339,7 @@ appearance_palette() (
         | {BG:"background",FG:"text",ACCENT:"accent",MUTED:"muted"} as $roles
         | [inputs | select(startswith("THEME_")) | split("=") | (.[0] | ltrimstr("THEME_")) as $k | .[1] as $hex
             | (if $roles[$k] then null else ($k|ltrimstr("ANSI_")|tonumber) end) as $i
-            | {id:("theme:color:"+$k), text:($roles[$k] // ("\($i)  "+($names[$i%8] | $T[0][.] // .))),
+            | {id:("theme:color:"+$k), text:(if $roles[$k] then ($T[0]["color|" + $roles[$k]] // $roles[$k]) else ("\($i)  "+($names[$i%8] | $T[0][.] // .)) end),
                group:(if $i==null then (if $k=="BG" or $k=="FG" then "base colors" else "accents" end) elif $i<8 then "ansi regular" else "ansi bright" end),
                swatch:$hex, columns:[$hex], tool:{name:"theme_copy_color",arguments:{name:$name,key:$k}}}] as $colors
         | {title:"terminal palette",state:$label,rows:([
