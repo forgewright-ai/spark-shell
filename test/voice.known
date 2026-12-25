@@ -30,7 +30,6 @@ A	%s changes · nothing done yet
 4	%s is starting; a card shows until its window opens
 4	%s monitoring ended; refresh the networks
 4,10	%s no bar of ours runs, so it cannot ring; the calendar shows the time left
-10	%s on the pad
 6	%s takes %s
 6	%s takes a drive's name (spark-shell desktop storage lists them)
 6	%s takes a name: lowercase letters, digits and -
@@ -207,7 +206,6 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 4	brightness readback failed; the result is unconfirmed
 6	brightness takes 1 to 100, up or down
 6	brightness takes a screen by its port
-10	bring back a window from the pad
 3	cancelled. nothing started.
 4	cannot reliably order matching windows in separate groups; choose a window in Workspace or use Application default
 6	capture takes screen, area or window
@@ -278,7 +276,6 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 10	from the look in use
 6	gallery takes no word
 6	glyphs takes one word: signs or words
-6	glyphs takes signs or words
 10	help:spark-shell font FACE SIZE|none   set the console font, or use its own
 7	hide the on-screen keyboard
 6	hold takes start or stop, or nothing to say who holds the screen
@@ -306,7 +303,6 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 3	how much air stands between the apps.
 3	how much of the wallpaper shows through windows.
 3	how you talk to spark: a click on the mic, or off.
-6	icons takes on or off
 6	icons takes one word: on or off
 6	idle takes off, or nothing: the idle screen now
 7	install NetworkManager
@@ -803,15 +799,12 @@ A	loading…
 6	theme: animation takes none, %s, next or back
 6	theme: face takes neon, argon, xenon, radon or krypton
 6	theme: family takes stone, star or banner
-6	theme: glyphs takes signs or words
-6	theme: icons takes on or off
 6	theme: motion takes on or off
 10	theme: no theme of yours named %s
 6	theme: online takes on or off
 6	theme: preview takes a palette's name, or off
 6	theme: restore takes the name
 6	theme: save takes a name
-6	theme: spacing takes none, groups or rows
 6	theme: text takes bigger or smaller, or a size from 6 to 40
 6	theme: transparency takes more or less, or a percent from 0 to 50
 3	this Linux has no console-setup, vconsole.conf or rc.conf.
@@ -856,7 +849,6 @@ A:es	turn off "set automatically" first
 3	what the Caps Lock key does.
 3	when it is on, click the mic to talk.
 3,6	whether a quick move takes the pointer further.
-10	window %s is not on the pad
 6	window %s takes left, right, up or down
 6	window resize takes left or right
 6	window restore takes a screen's name

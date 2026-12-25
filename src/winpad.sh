@@ -279,7 +279,7 @@ pad_show_step() {   # pad_show_step icons|names|theme -> the receipt; 1 when ref
     echo "$(tl 'minimized windows show %s %s %s%s' "$(tl "$1")" "$PANEL_SEP" "$(winpad_view_words "$1")" "$(winpad_kept)")"
 }
 winpad_view_words() { if [ "$1" = names ]; then echo "$(tl 'a slot a window, its icon, its app and its title')"; else echo "$(tl 'one icon a window, its title beside it on hover')"; fi; }   # winpad_view_words icons|titles -> how the pad shows its windows, in words
-layout_pad() {   # layout_pad [keys|toggle|place PLACE WIDTH SIDE [HEIGHT]|header [on|off]|view [icons|titles]|pin ID|unpin ID|start|again] -- the pad
+layout_pad() {   # layout_pad [keys|toggle|place PLACE WIDTH SIDE [HEIGHT]|header [on|off]|show [icons|names|theme]|pin ID|unpin ID|start|again] -- minimized windows
     [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS, which has the Dock')"
     case ${1:-} in
         pin|unpin) [ "$#" = 2 ] || refuse "$(tl 'pad %s takes one app id' "$1")"
