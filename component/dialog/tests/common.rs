@@ -573,6 +573,10 @@ pub fn desk() -> Palette {
 #[cfg(not(target_os = "linux"))]
 pub fn picture(_: &App, _: f64, _: f64, _: &str) {}
 
+/// The same picture with the text at `points`, its measures `m` (at_points).
+#[cfg(not(target_os = "linux"))]
+pub fn picture_at(_: &App, _: &Metrics, _: f64, _: f64, _: f64, _: &str) {}
+
 /// The app's frame as a picture in the desk look, in PICTURES=DIR, named `name`, for people to read against a
 /// drawing; nothing without it.
 #[cfg(target_os = "linux")]
@@ -590,6 +594,26 @@ pub fn picture(a: &App, w: f64, h: f64, name: &str) {
         color: [0x1c, 0x2a, 0x24],
     }];
     steps.extend(scene::build(a, &desk(), &M, w, h, &[]).steps);
+    std::fs::create_dir_all(&dir).unwrap();
+    assert!(paint::png(&lib, &font, w as i32, h as i32, &steps, &format!("{dir}/{name}.png")));
+}
+
+/// The same picture with the text at `points`, its measures `m` (at_points).
+#[cfg(target_os = "linux")]
+pub fn picture_at(a: &App, m: &Metrics, points: f64, w: f64, h: f64, name: &str) {
+    use spark_dialog::draw::Step;
+    use spark_dialog::paint::{self, Font, Lib};
+    let Ok(dir) = std::env::var("PICTURES") else { return };
+    let lib = Lib::open().expect("cairo and pango");
+    let font = Font::new(&lib, &format!("Monaspace Krypton {points}"), 1.0).expect("the font");
+    let mut steps = vec![Step::Fill {
+        x: 0.0,
+        y: 0.0,
+        w,
+        h,
+        color: [0x1c, 0x2a, 0x24],
+    }];
+    steps.extend(scene::build(a, &desk(), m, w, h, &[]).steps);
     std::fs::create_dir_all(&dir).unwrap();
     assert!(paint::png(&lib, &font, w as i32, h as i32, &steps, &format!("{dir}/{name}.png")));
 }

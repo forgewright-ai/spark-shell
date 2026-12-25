@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.236.3
+
+- Home at full screen: the icons of the page beside home's list stand
+  left of their names, no longer over the first letter.
+- Home at the largest text sizes: a place whose words do not fit
+  before its arrow shows none, no longer a dot run into the arrow.
+
 ## v0.236.2
 
 - A keyboard layout set, added or removed in spark-shell reaches the
