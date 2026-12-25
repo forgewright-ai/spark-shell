@@ -10883,9 +10883,9 @@ fi
 # the palette's own said, each with its folder in the palette in use (none with none), Enter the step that sets it
 mcp theme "$(rq 1 initialize '{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}')" "$(rq 2 resources/read '{"uri":"spark-shell://theme/rows/animations"}')"
 ans 2 | jq -r '.result.contents[0].text' > "$H/anims.json"
-[ "$(jq -r '[.rows[] | select(.id | startswith("theme:animation:")) | .text + ":" + .sign + ":" + (.columns | join(","))] | join("|")' "$H/anims.json")" = "moon:check:the palette's own|ripple:blank:|tide:blank:|embers:blank:|sun:blank:|flight:blank:|atlas:blank:|none:blank:no motion" ] \
+[ "$(jq -r '[.rows[] | select(.id | startswith("theme:animation:")) | .text + ":" + .sign + ":" + (.columns | join(","))] | join("|")' "$H/anims.json")" = "moon:check:the palette's own|ripple:blank:|tide:blank:|embers:blank:|sun:blank:|flight:blank:|atlas:blank:|none:blank:" ] \
     && jq -e --arg d "$REPO/gallery/animation" --arg a "$REPO/gallery/core/atlas-awakening" '[.rows[] | select(.id | startswith("theme:animation:"))] as $p | ($p[0].film == ($d + "/moon/tokyonight-night")) and ($p[6].film == ($a + "/atlas-awakening-dialog")) and ($p[-1] | has("film") | not) and all($p[]; .tool.name == "theme_animation" and .tool.arguments.to == .text and .quiet == true)' "$H/anims.json" >/dev/null \
-    && ok "provide theme: the animation list: the six and none, the one in use checked, the palette's own said, each piece's folder in the palette in use, Enter sets it in place (#132, #191)" || bad "animation list" "$(cat "$H/anims.json")"
+    && ok "provide theme: the animation list: the six and none (no column of its own), the one in use checked, the palette's own said, each piece's folder in the palette in use, Enter sets it in place (#132, #191)" || bad "animation list" "$(cat "$H/anims.json")"
 # the page is the dialog's motion whole (v0.172): its title says so, and under the pieces the theme's own opening and closing are
 # picked from your files, each saying the piece that plays while the theme has none of its own
 _dm=$(jq -r '.title + "|" + ([.rows[] | select(.group == "the theme'"'"'s own") | .id + "=" + .text + "=" + .columns[0] + ":" + .pick.tool + ":" + .pick.arguments.which + ":" + (.pick.types | join(",")) + ":" + .children + ":" + ((.more // []) | length | tostring)] | join("|"))' "$H/anims.json")
@@ -10903,7 +10903,7 @@ a1=$(sed -n 's/^DIALOG_ANIMATION=//p' "$HOME/.config/spark-shell/config")
 [ "$o1" = "animation ripple $(printf '\302\267') none, moon, ripple, tide, embers, sun, flight, atlas" ] && [ "$a1" = moon ] \
     && [ "$(ans 2 | jq -r '.result.structuredContent.receipt')" = "animation moon $(printf '\302\267') from the dialog's next opening" ] \
     && [ "$(ans 2 | jq -r '.result.structuredContent.transitions')" = 'draw:moon' ] \
-    && [ "$(jq -r '[.rows[] | select(.id | startswith("theme:animation:")) | .text + ":" + .sign + ":" + (.columns | join(","))] | join("|")' "$H/anims.json")" = "moon:check:|ripple:blank:|tide:blank:|embers:blank:|sun:blank:|flight:blank:|atlas:blank:|none:blank:no motion" ] \
+    && [ "$(jq -r '[.rows[] | select(.id | startswith("theme:animation:")) | .text + ":" + .sign + ":" + (.columns | join(","))] | join("|")' "$H/anims.json")" = "moon:check:|ripple:blank:|tide:blank:|embers:blank:|sun:blank:|flight:blank:|atlas:blank:|none:blank:" ] \
     && jq -e 'all(.rows[] | select(.id | startswith("theme:animation:")); has("film") == (.text == "atlas"))' "$H/anims.json" >/dev/null \
     && { [ "$(uname -s)" = Darwin ] || jq -e '.rows[] | select(.id == "theme:row:dialog-motion") | .columns == ["moon"] and .children == "spark-shell://theme/rows/animations" and .tool == null' "$H/trows.json" >/dev/null; } \
     && ok "theme animation, a palette with no pieces drawn ahead (#247): every piece in its list, the one set kept and played, none its own; the step names draw:moon for the dialog to draw" \
@@ -14351,7 +14351,7 @@ sh "$SH" theme text 12 >/dev/null 2>&1; sh "$SH" theme transparency 15 >/dev/nul
 # the transparency made yours: a plain scale at its amount, and the way back to the theme its action, as the text size has
 mcp theme "$(rq 1 resources/read '{"uri":"spark-shell://theme/rows"}')"
 ans 1 | jq -r '.result.contents[0].text' | jq -e '.rows[] | select(.id == "theme:row:transparency") | .step.values[.step.at] == {shown: "15%", sent: "15"} and .step.values[0].sent == "0"
-    and ([.step.values[].sent] | index("theme")) == null and (.more | index({name: "theme_transparency", arguments: {amount: "theme"}, said: "the theme\u0027s"})) != null and (.line | startswith("the theme gives") | not)' >/dev/null \
+    and ([.step.values[].sent] | index("theme")) == null and (.more | index({name: "theme_transparency", arguments: {amount: "theme"}, said: "the theme\u0027s"})) != null and ((.line // "") | startswith("the theme gives") | not)' >/dev/null \
     && ok "provide theme: the transparency made yours is a plain scale at 15%, the theme's its action as the text size has it, no stop of the gauge" || bad "transparency yours" "$(ans 1 | cut -c1-300)"
 if [ "$(uname -s)" != Darwin ]; then
     jq -e '(.rows[] | select(.id == "theme:settings:wallpaper") | .text == "wallpaper" and .columns == ["dunes"] and .tool == null and .children == "spark-shell://theme/rows/wallpapers")

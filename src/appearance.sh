@@ -531,7 +531,7 @@ appearance_sections() {   # stdin: the theme section's rows -> the same with the
     if [ "$_ask" = look ]; then _asc=$(palette_chip "$THEME" 2>/dev/null) || _asc=''; _asy='not saved'; fi
     _device=$(device_read "$ROOT/$LOGIN_ETC"; printf '%s' "$DEVICE_CHOICE")
     _asdv=''; case $_device in colors.?*) _asdv=$(theme_title "${_device#colors.}") ;; esac   # the palette in use there, by the gallery's name
-    _asad=false; ! device_admin || _asad=true   # a standard account reads the login screen, a fact
+    _asad=false; [ "$OS" = Darwin ] || ! device_admin || _asad=true   # a standard account reads the login screen, a fact; a Mac has no login screen row
     _asmw=$(motion_why 2>/dev/null || :)   # the moving wallpaper cannot play here: its switch, while off, is dimmed, as theme_motion refuses it
     jq -c --slurpfile T "$(lang_json)" --arg mwhy "$_asmw" --arg device "$_device" --arg dtitle "$_asdv" --argjson admin "$_asad" --arg os "$OS" --arg label "$(theme_title "${THEME:-none}")" --arg yours "$_asy" --arg chip "$_asc" --arg active "${THEME:-none}" '
         .rows as $rows

@@ -335,8 +335,9 @@ w, h = int.from_bytes(b[16:20], "big"), int.from_bytes(b[20:24], "big")
 if len(b) > 16777216 or b[:8] != b"\x89PNG\r\n\x1a\n" or b[12:16] != b"IHDR" or not (0 < w <= 3840 and 0 < h <= 3840 and w * h <= 3840 * 2160): sys.exit(1)
 open(sys.argv[2] + ".new", "wb").write(b); os.replace(sys.argv[2] + ".new", sys.argv[2])' "$1" "$2" 2>/dev/null
 }
-device_admin() {   # root, or a member of wheel, sudo or admin: the plain refusal before sudo, which still decides
-    [ "$(id -u)" = 0 ] || id -nG 2>/dev/null | tr ' ' '\n' | grep -qx -e wheel -e sudo -e admin
+device_admin() {   # root, or a member of wheel, sudo or admin: the plain refusal before sudo, which still decides. One process for an administrator: theme's page reads it on every read
+    case " $(id -nG 2>/dev/null) " in *" wheel "*|*" sudo "*|*" admin "*) return 0 ;; esac
+    [ "$(id -u)" = 0 ]
 }
 # DEVICE_REFRESH, root's script under that one sudo: ETC "NAMES" APPLY DEVICE COMMAND... -- each of NAMES (apply.py and
 # device alone) written into ETC from its bytes, given as an argument (standard input is the picture's): both .new files
