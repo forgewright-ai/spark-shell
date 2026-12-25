@@ -423,7 +423,7 @@ palette_boot() {   # the boot palette, root's; the kernel's now
         elif need palette "write /$CONSOLE_UNIT and enable it (sudo)" && root_ready palette; then
             root_put "$TMP/unit" "$ROOT/$CONSOLE_UNIT"
             root_do systemctl daemon-reload >/dev/null 2>&1 || true
-            root_do systemctl enable spark-shell-console.service >/dev/null 2>&1 || true
+            if root_do systemctl enable spark-shell-console.service >/dev/null 2>&1; then root_turned spark-shell-console.service on; fi
             ok palette "spark-shell-console.service sets it at boot"
         fi
     else
@@ -460,7 +460,7 @@ palette_off() {   # palette_off all|ours -- VGA again, the files gone
         elif root_ready palette; then
             cp "$TMP/console-colors" "$TMP/vga-colors"; CONSOLE_NOW=$TMP/vga-colors
             if [ "$_unit" = 1 ]; then
-                root_do systemctl disable spark-shell-console.service >/dev/null 2>&1 || true
+                if root_do systemctl disable spark-shell-console.service >/dev/null 2>&1; then root_turned spark-shell-console.service off; fi
                 root_do rm -f "$ROOT/$CONSOLE_UNIT" && root_do systemctl daemon-reload >/dev/null 2>&1 || true
                 [ ! -e "$ROOT/$CONSOLE_UNIT" ] || held=0
             fi

@@ -178,13 +178,25 @@ root_joined() {   # root_joined GROUP ACCOUNT -- an account this run added to a 
     [ "$MODE" = apply ] && [ -n "${TMP:-}" ] || return 0
     grep -qxF "g $1 $2" "$TMP/root.done" 2>/dev/null || printf 'g %s %s\n' "$1" "$2" >> "$TMP/root.done"
 }
+root_turned() {   # root_turned UNIT on|off -- a service, or the default target, this run turned on or off as root; the last word counts
+    [ "$MODE" = apply ] && [ -n "${TMP:-}" ] || return 0
+    printf 's %s %s\n' "$1" "$2" >> "$TMP/root.done"
+}
+root_removed() {   # the login screen this run removed
+    [ "$MODE" = apply ] && [ -n "${TMP:-}" ] || return 0
+    grep -qx 'r login' "$TMP/root.done" 2>/dev/null || printf 'r login\n' >> "$TMP/root.done"
+}
 rows_quiet() { [ "$MODE" = dry ] || [ "$VERBOSE" = 1 ] || ROWS_QUIET=1; }   # an on that acts: the rows of its steps go unsaid; -v says them, a dry run says each
-root_list() {   # an on's closing list: the root files it wrote and the groups it added an account to, once each; nothing when it wrote none, or with -v (each row said it)
+root_list() {   # an on's closing list: the root files it wrote, the groups it added an account to, the services it turned on or off and a login screen it removed, once each; nothing when it changed none, or with -v (each row said it)
     [ -n "${ROWS_QUIET:-}" ] && [ -s "${TMP:-}/root.done" ] || return 0
     printf '\n%s\n' "$(tl 'changed as root:')"
     sed -n 's/^f /  /p' "$TMP/root.done"
     awk '$1 == "g" { if (!($2 in a)) { o[++n] = $2; a[$2] = $3 } else a[$2] = a[$2] ", " $3 }
          END { for (i = 1; i <= n; i++) printf "  %s: %s\n", o[i], a[o[i]] }' "$TMP/root.done"
+    _rlon=$(tl on); _rloff=$(tl off)   # a unit's name is never translated, its state is
+    awk -v on="$_rlon" -v off="$_rloff" '$1 == "s" { if (!($2 in s)) o[++n] = $2; s[$2] = $3 }
+         END { for (i = 1; i <= n; i++) printf "  %s: %s\n", o[i], (s[o[i]] == "on" ? on : off) }' "$TMP/root.done"
+    ! grep -qx 'r login' "$TMP/root.done" || printf '  %s: %s\n' "$(tl 'login screen')" "$(tl removed)"
     : > "$TMP/root.done"
 }
 root_stop() {   # root_stop PATH -- a write as root failed, root_why its reason: one row says it and the run ends there. Nothing is undone and nothing more is tried: what is half done is the person's to see, with the ways on

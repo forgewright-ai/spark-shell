@@ -644,6 +644,7 @@ bt_apply() {   # the distribution's bluetooth service enabled and started
         if systemctl is-enabled bluetooth >/dev/null 2>&1 && systemctl is-active bluetooth >/dev/null 2>&1; then ok bluetooth "the native service is enabled and running"; return; fi
         need bluetooth "enable and start the native bluetooth service (sudo)" && seat_root on bluetooth || return 0
         root_do systemctl enable --now bluetooth || { row todo bluetooth "the native service could not start"; acting=0; return; }
+        root_turned bluetooth.service on
     elif [ "$(init_shape)" = runit ]; then
         for _svc in dbus bluetoothd; do
             [ -d "$ROOT/etc/sv/$_svc" ] || { row todo bluetooth "the native $_svc service is missing"; continue; }

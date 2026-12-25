@@ -26,8 +26,12 @@
   failures and what is left to do still show. Add `-v` to see every
   row and the old lists.
 - `spark-shell on` ends with a short list of the files it wrote as
-  root and the groups it added an account to, also when it stops
-  halfway. A dry run lists none and still shows every change.
+  root, the groups it added an account to, the services it turned on
+  or off and a login screen it removed, also when it stops halfway. A
+  dry run lists none and still shows every change.
+- `spark-shell on login --dry-run` now names every change after the
+  login screen's files too: the PAM lines, the login screen's own
+  folder, the tty1 switch and the default target.
 - `spark-shell on --dry-run` now names the polkit rule that lets you
   read the firewall's status, when the run would write it. When
   nftables, pkexec, polkit, bluez or PipeWire is not installed yet, it

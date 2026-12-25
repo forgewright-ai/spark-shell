@@ -471,7 +471,7 @@ st=${SPARK_SHELL_ROOT:-$HOME/root}/units
 mkdir -p "$st"
 echo "systemctl $*" >> "$HOME/log"
 case $1 in
-    enable) [ ! -e "$st/refuse-$2" ] || exit 1; touch "$st/$2" ;;
+    enable) [ "$2" != --now ] || { shift; touch "$st/active-$2"; }; [ ! -e "$st/refuse-$2" ] || exit 1; touch "$st/$2" ;;
     disable) rm -f "$st/$2" ;;
     is-enabled) [ -e "$st/$2" ] ;;
     is-active) [ -e "$st/active-$2" ] ;;
@@ -484,6 +484,87 @@ EOF
 }
 
 L() { PATH=$H/lx:$PATH sh "$SH" "$@"; }   # spark-shell as the uname stub says
+
+# #514: an on's closing list ("changed as root:") against what it wrote, and its dry run against the list
+root_listed() { printf '%s\n' "$1" | awk '/^changed as root:$/ { f = 1; next } f && /^  / { print substr($0, 3); next } { f = 0 }'; }   # root_listed OUTPUT -> the closing list's entries
+root_snap() { ( cd "$H/root" && find . \( -type f -o -type l \) ! -path './units/*' ! -path './sys/*' ! -path './proc/*' ! -path './dev/*' ! -path './boot/*' ! -path './run/*' ! -path ./etc/group -print | LC_ALL=C sort | while IFS= read -r _rsf; do printf '%s %s\n' "${_rsf#.}" "$(cksum 2>/dev/null < "$_rsf" || readlink "$_rsf")"; done ); }   # the root's files, each with its bytes' sum
+_rcunlisted() {   # _rcunlisted LIST -> each file new or changed between $H/root.before and $H/root.after that LIST does not name: by its path, or by a folder it is in. A package's own file kept beside it (.spark-shell-orig) is not on the list (root_wrote)
+    diff "$H/root.before" "$H/root.after" | sed -n 's/^> \([^ ]*\) .*/\1/p' | sort -u | while IFS= read -r _rcf; do
+        case $_rcf in ''|*.spark-shell-orig) continue ;; esac
+        printf '%s\n' "$1" | awk -v f="$_rcf" '{ e = $0; sub(/\/$/, "", e) } e != "" && (f == e || index(f, e "/") == 1) { y = 1 } END { exit !y }' || echo "$_rcf"
+    done
+}
+# a dry run names every root change the --yes run then lists, by its path or, for a step that waits on a package this run
+# installs, by that step's own row (in a dry run the package is not there yet, so its files are not known); a service, the
+# default target and a login screen removed by the row of their step.
+# _rcwalk DRY LIST -> each listed path, group, service or login screen the dry run does not name. The map: what each step writes
+_rcmap='/etc/sudoers.d/spark-shell-accounts accounts
+/usr/local/lib/spark-shell/ accounts login
+/etc/pam.d/spark-shell-lock lock
+/usr/libexec/spark-shell/ firewall network
+/usr/share/polkit-1/actions/* firewall network
+/etc/polkit-1/rules.d/50-spark-shell-storage* storage
+/etc/sudoers.d/spark-shell-power power
+/var/service/seatd desktop
+/var/service/* bluetooth
+/etc/alsa/conf.d/* sound
+/etc/spark-shell/ login
+/etc/greetd/config.toml login
+/usr/share/fonts/spark-shell/ login
+/usr/share/icons/* login
+/etc/sudoers.d/spark-shell-login login
+/etc/rc.local login
+video:* light
+i2c:* light
+_seatd:* desktop login
+audio:* sound
+bluetooth:* bluetooth
+greetd.service:* login
+getty@tty1.service:* login
+*.target:* login
+login?screen:* login
+spark-shell-console.service:* palette
+bluetooth.service:* bluetooth'
+_rcwalk() {
+    printf '%s\n' "$2" | while IFS= read -r _rwe; do
+        [ -n "$_rwe" ] || continue
+        case $_rwe in
+            /*) ! printf '%s\n' "$1" | grep '^would ' | grep -qF "$_rwe" || continue ;;
+            *': on'|*': off'|*': removed') ;;   # a service, the default target, a login screen: by their step's row
+            *) _rwm=1   # a group: each account added to it
+               for _rwa in $(printf '%s\n' "${_rwe#*: }" | tr ',' ' '); do
+                   printf '%s\n' "$1" | grep -qE "^would .*add $_rwa to the (native )?${_rwe%%:*} group" || _rwm=''
+               done
+               [ -z "$_rwm" ] || continue ;;
+        esac
+        # shellcheck disable=SC2254   # the map's patterns are globs
+        _rws=$(printf '%s\n' "$_rcmap" | while read -r _rwp _rwl; do case $_rwe in ($_rwp) echo "$_rwl"; break ;; esac; done)
+        _rwf=''
+        for _rwl in $_rws; do
+            case $_rwl:$_rwe in   # the steps whose row names their change without the path
+                firewall:/usr/libexec/*|network:/usr/libexec/*|firewall:/usr/share/*|network:/usr/share/*) printf '%s\n' "$1" | grep -qE "^would  $_rwl +install the fixed native $_rwl helper and polkit policy \(sudo\)\$" && _rwf=1 ;;
+                bluetooth:/var/service/*) printf '%s\n' "$1" | grep -qE "^would  bluetooth +enable the native ${_rwe##*/} service \(sudo\)\$" && _rwf=1 ;;
+                sound:/etc/alsa/*) printf '%s\n' "$1" | grep -qE "^would  sound +ALSA programs play through PipeWire: link .*${_rwe##*/}.* into /etc/alsa/conf.d \(sudo\)\$" && _rwf=1 ;;
+                desktop:/var/service/seatd) printf '%s\n' "$1" | grep -q '^would  desktop      seatd: link /etc/sv/seatd into /var/service' && _rwf=1 ;;
+                login:/etc/rc.local) printf '%s\n' "$1" | grep -qE '^would  login +the login screen on tty1 from the next boot' && _rwf=1 ;;
+                login:/*)   # the login screen's files row names each by its own name
+                    case $_rwe in
+                        /etc/greetd/*) _rww=config.toml ;; /usr/share/fonts/*) _rww=fonts ;; /usr/share/icons/*) _rww=${_rwe##*/} ;;
+                        /etc/sudoers.d/*) _rww=sudoers ;; /usr/local/lib/*) _rww='spark-dialog|login-boot' ;; *) _rww='[^ ]+' ;;
+                    esac
+                    printf '%s\n' "$1" | grep -qE "^would  login +write the login screen's files:.* ($_rww) " && _rwf=1 ;;
+                login:greetd.service:*|login:getty@tty1.service:*) printf '%s\n' "$1" | grep -qE '^would  login +the (normal )?(console login|login screen) on tty1 from the next boot' && _rwf=1 ;;
+                login:*.target:*) printf '%s\n' "$1" | grep '^would  login ' | grep -qF -e "${_rwe%%:*} as the default target" -e 'the console login on tty1 from the next boot' && _rwf=1 ;;
+                login:login?screen:*) printf '%s\n' "$1" | grep -qE '^would  login +the (normal )?console login on tty1 from the next boot.* files removed' && _rwf=1 ;;
+                palette:spark-shell-console.service:*) printf '%s\n' "$1" | grep -qE "^would  palette +(write /etc/systemd/system/spark-shell-console.service and enable it|the console's default colors again)" && _rwf=1 ;;
+                bluetooth:bluetooth.service:*) printf '%s\n' "$1" | grep -qE '^would  bluetooth +enable and start the native bluetooth service \(sudo\)$' && _rwf=1 ;;
+            esac
+            # the step's own row, when it waits on a package this run installs
+            printf '%s\n' "$1" | awk -v l="$_rwl" '$1 == "would" && $2 == l && /, once .* (is|are) installed \(the packages/ { f = 1 } END { exit !f }' && _rwf=1
+        done
+        [ -n "$_rwf" ] || echo "$_rwe"
+    done
+}
 
 palette_fixture() {   # palette_fixture NAME ACCENT -- a palette of yours, gruvbox's sixteen
     mkdir -p "$HOME/.config/spark-shell/themes"
@@ -6899,8 +6980,6 @@ awk -F: -v OFS=: -v g="$2" -v u="$3" '$1 == g { $4 = ($4 == "" ? u : $4 "," u) }
 EOF
     chmod +x "$H/lx"/*
 }
-root_listed() { printf '%s\n' "$1" | awk '/^changed as root:$/ { f = 1; next } f && /^  / { print substr($0, 3); next } { f = 0 }'; }   # root_listed OUTPUT -> the closing list's entries
-root_snap() { ( cd "$H/root" && find . \( -type f -o -type l \) ! -path './units/*' ! -path './sys/*' ! -path './proc/*' ! -path './dev/*' ! -path './boot/*' ! -path './run/*' ! -path ./etc/group -print | LC_ALL=C sort | while IFS= read -r _rsf; do printf '%s %s\n' "${_rsf#.}" "$(cksum 2>/dev/null < "$_rsf" || readlink "$_rsf")"; done ); }   # the root's files, each with its bytes' sum
 clean_debian
 rc=0; out=$(printf 'y\n' | A on desktop 2>&1) || rc=$?
 _rcl=$(printf '%s\n' "$out" | grep -c '') ; _rcn=$(root_listed "$out" | grep -c '' || :)
@@ -6940,72 +7019,23 @@ done < "$H/root.new"
 # a run that wrote nothing as root says no list
 rc=0; out=$(L on desktop --yes </dev/null 2>&1) || rc=$?
 [ "$rc" = 0 ] && ! printf '%s\n' "$out" | grep -q '^changed as root:' && ok "on desktop again: nothing written as root, no closing list (#514)" || bad "no closing list when nothing was written (#514)" "rc=$rc $out"
-# a dry run: no closing list, and a would row for every root file and group the run writes
+# a dry run: no closing list, and a would row for every root file, group and service the run writes or turns on
 clean_debian
 rc=0; out=$(L on desktop --dry-run </dev/null 2>&1) || rc=$?
 _rcb=''
 printf '%s\n' "$out" | grep -q '^changed as root:' && _rcb="a closing list"
-while IFS= read -r _rcf; do
-    [ -n "$_rcf" ] || continue
-    case $_rcf in
-        /usr/libexec/spark-shell/|/usr/share/polkit-1/actions/*) printf '%s\n' "$out" | grep -qE '^would  (network|firewall) +install the fixed native (network|firewall) helper and polkit policy \(sudo\)$' || _rcb="$_rcb; no would row for $_rcf" ;;
-        /*) printf '%s\n' "$out" | grep '^would ' | grep -qF "$_rcf" || _rcb="$_rcb; no would row for $_rcf" ;;
-        *) printf '%s\n' "$out" | grep -qF "would  light        add $me to the ${_rcf%%:*} group" || _rcb="$_rcb; no would row for the group ${_rcf%%:*}" ;;
-    esac
-done <<EOF
-$_rcs
-EOF
-[ "$rc" = 0 ] && [ -z "$_rcb" ] && ok "on desktop --dry-run: no closing list, a would row for each root file and group the run writes (#514)" || bad "dry run keeps every root row (#514)" "rc=$rc $_rcb | $out"
+_rcg=$(_rcwalk "$out" "$_rcs"); [ -z "$_rcg" ] || _rcb="$_rcb; no would row for: $(printf '%s' "$_rcg" | paste -sd' ' -)"
+[ "$rc" = 0 ] && [ -z "$_rcb" ] && ok "on desktop --dry-run: no closing list, a would row for each root file, group and service the run writes or turns on (#514)" || bad "dry run keeps every root row (#514)" "rc=$rc $_rcb | $out"
 # a run that fails after its second write as root (a group joined, then a file): it stops, and its list names those two
 clean_debian
 printf 'root:x:0:\nvideo:x:44:\n' > "$H/root/etc/group"
 printf '#!/bin/sh\nfor a; do last=$a; done\ncase $last in "%s"/root/*) n=$(cat "%s/tee.n" 2>/dev/null || echo 0); n=$((n + 1)); echo $n > "%s/tee.n"\n    if [ "$n" -gt 1 ]; then echo "tee: $last: Read-only file system" >&2; exit 1; fi; echo "$last" >> "%s/tee.ok" ;; esac\nexec %s "$@"\n' "$H" "$H" "$H" "$H" "$(command -v tee)" > "$H/lx/tee"; chmod +x "$H/lx/tee"
 rc=0; out=$(L on desktop --yes </dev/null 2>&1) || rc=$?
-_rcw=$(sed -e "s|^$H/root||" -e 's/\.spark-shell-new$//' -e 's:^\(.*/spark-shell\)/.*:\1/:' "$H/tee.ok" 2>/dev/null; printf 'video: %s' "$me")
+_rcw=$(sed -e "s|^$H/root||" -e 's/\.spark-shell-new$//' -e 's:^\(.*/spark-shell\)/.*:\1/:' "$H/tee.ok" 2>/dev/null; printf 'video: %s' "$me"
+    ! grep -qx 'systemctl enable --now bluetooth' "$H/log" || printf '\nbluetooth.service: on')   # the service bluetooth's step turned on before them
 _rcs=$(root_listed "$out")
-[ "$rc" = 1 ] && [ "$(grep -c '' "$H/tee.ok" 2>/dev/null)" = 1 ] && [ "$(printf '%s\n' "$_rcs" | grep -c '')" = 2 ] && [ "$_rcs" = "$_rcw" ] && printf '%s\n' "$out" | grep -q '^spark-shell on desktop: stopped there' \
-    && ok "on desktop that stops after two writes as root: the closing list names those two, then the ways on (#514)" || bad "closing list after a stop (#514)" "rc=$rc listed: $_rcs | written: $_rcw | $(printf '%s\n' "$out" | tail -n 12)"
-# #514: a dry run names every root change the --yes run then lists, by its path or, for a step that waits on a package
-# this run installs, by that step's own row (in a dry run the package is not there yet, so its files are not known).
-# _rcwalk DRY LIST -> each listed path or group the dry run does not name. The map: what each step writes
-_rcmap='/etc/sudoers.d/spark-shell-accounts accounts
-/usr/local/lib/spark-shell/ accounts
-/etc/pam.d/spark-shell-lock lock
-/usr/libexec/spark-shell/ firewall network
-/usr/share/polkit-1/actions/* firewall network
-/etc/polkit-1/rules.d/50-spark-shell-storage* storage
-/etc/sudoers.d/spark-shell-power power
-/var/service/seatd desktop
-/var/service/* bluetooth
-/etc/alsa/conf.d/* sound
-video:* light
-i2c:* light
-_seatd:* desktop
-audio:* sound
-bluetooth:* bluetooth'
-_rcwalk() {
-    printf '%s\n' "$2" | while IFS= read -r _rwe; do
-        [ -n "$_rwe" ] || continue
-        case $_rwe in
-            /*) ! printf '%s\n' "$1" | grep '^would ' | grep -qF "$_rwe" || continue ;;
-            *) ! printf '%s\n' "$1" | grep -qE "^would .*add $me to the (native )?${_rwe%%:*} group" || continue ;;
-        esac
-        # shellcheck disable=SC2254   # the map's patterns are globs
-        _rws=$(printf '%s\n' "$_rcmap" | while read -r _rwp _rwl; do case $_rwe in ($_rwp) echo "$_rwl"; break ;; esac; done)
-        _rwf=''
-        for _rwl in $_rws; do
-            case $_rwl:$_rwe in   # the steps whose row names their change without the path
-                firewall:/usr/libexec/*|network:/usr/libexec/*|firewall:/usr/share/*|network:/usr/share/*) printf '%s\n' "$1" | grep -qE "^would  $_rwl +install the fixed native $_rwl helper and polkit policy \(sudo\)\$" && _rwf=1 ;;
-                bluetooth:/var/service/*) printf '%s\n' "$1" | grep -qE "^would  bluetooth +enable the native ${_rwe##*/} service \(sudo\)\$" && _rwf=1 ;;
-                sound:/etc/alsa/*) printf '%s\n' "$1" | grep -qE "^would  sound +ALSA programs play through PipeWire: link .*${_rwe##*/}.* into /etc/alsa/conf.d \(sudo\)\$" && _rwf=1 ;;
-                desktop:/var/service/seatd) printf '%s\n' "$1" | grep -q '^would  desktop      seatd: link /etc/sv/seatd into /var/service' && _rwf=1 ;;
-            esac
-            # the step's own row, when it waits on a package this run installs
-            printf '%s\n' "$1" | awk -v l="$_rwl" '$1 == "would" && $2 == l && /, once .* (is|are) installed \(the packages/ { f = 1 } END { exit !f }' && _rwf=1
-        done
-        [ -n "$_rwf" ] || echo "$_rwe"
-    done
-}
+[ "$rc" = 1 ] && [ "$(grep -c '' "$H/tee.ok" 2>/dev/null)" = 1 ] && [ "$(printf '%s\n' "$_rcs" | grep -c '')" = "$(printf '%s\n' "$_rcw" | grep -c '')" ] && [ "$_rcs" = "$_rcw" ] && printf '%s\n' "$out" | grep -q '^spark-shell on desktop: stopped there' \
+    && ok "on desktop that stops after two writes as root: the closing list names those two and a service turned on before them, then the ways on (#514)" || bad "closing list after a stop (#514)" "rc=$rc listed: $_rcs | written: $_rcw | $(printf '%s\n' "$out" | tail -n 12)"
 # a clean Debian with the packages not in yet: nftables, pkexec and bluez come with the run (apt-get is a stand-in that
 # puts their commands in place, as root through a sudo stand-in); a dry run names each step that waits on them
 clean_debian
@@ -7048,7 +7078,6 @@ printf '%s\n' "$_rcs" | grep -q '^/etc/polkit-1/rules.d/50-spark-shell-storage' 
 [ "$rc:$rc2" = 0:0 ] && [ -z "$_rcg" ] && [ -z "$_rcv" ] \
     && ok "Void: on desktop --dry-run names every path and group the --yes run lists: seatd, PipeWire's ALSA links, _seatd, audio and bluetooth, the power and drives rules, the bluetooth services (#514)" \
     || bad "Void dry run names the closing list (#514)" "rc=$rc/$rc2 not named: $(printf '%s' "$_rcg" | paste -sd' ' -) | not listed:$_rcv | listed: $(printf '%s' "$_rcs" | paste -sd' ' -) | $(printf '%s\n' "$outd" | grep -E '^(would|todo|skip) ')"
-unset -f _rcwalk
 # a dry run with none of the tools its steps wait on (nftables, pkexec, polkit, bluez, PipeWire, greetd): every step
 # says its row, the same steps as with the tools there, and the run ends on its count, rc 0; a false need as a step's
 # last command once ended it there (#514)
@@ -7072,7 +7101,7 @@ $_rnf $_rnv --dry-run: rc $_rnr, steps $(_rnl "$_rno") (with the tools: $(_rnl "
 done
 unset -f _rnl
 [ -z "$_rnb" ] && ok "on, on desktop and on login --dry-run with none of the tools the steps wait on (Debian, Void): rc 0, a would row for each step that has one with the tools, the run's count last (#514)" || bad "dry run with no tools (#514)" "$_rnb"
-unset -f clean_debian root_listed root_snap
+unset -f clean_debian
 # macOS: the Terminal.app colors, and the font
 fresh
 console_stubs Darwin
@@ -12831,7 +12860,7 @@ EOF
     lp=$H/root/etc/pam.d/greetd; mkdir -p "$H/root/etc/pam.d" "$H/root/etc/default"; printf 'LANG="pt_PT.UTF-8"\n' > "$H/root/etc/default/locale"
     printf '#%%PAM-1.0\nauth requisite pam_nologin.so\nsession required pam_env.so readenv=1\n#session required pam_env.so readenv=1 envfile=/etc/default/locale\n@include common-auth\n' > "$lp"; cp "$lp" "$H/greetd.pam"
     printf 'auth required pam_unix.so\n' > "$H/root/etc/pam.d/common-auth"
-    mv "$H/root/etc/default/locale" "$H/locale.keep"; LC on login --yes >/dev/null 2>&1 || :; mv "$H/locale.keep" "$H/root/etc/default/locale"   # the screen's files in place first: a dry run ends at them
+    mv "$H/root/etc/default/locale" "$H/locale.keep"; LC on login --yes >/dev/null 2>&1 || :; mv "$H/locale.keep" "$H/root/etc/default/locale"   # the screen's files in place first
     out=$(LC on login --dry-run 2>&1); printf '%s\n' "$out" | grep -q '^would  login        the desktop has the language of the system: one line in /etc/pam.d/greetd (sudo)$' && cmp -s "$lp" "$H/greetd.pam" \
         && ok "Debian: a greetd PAM stack that reads no locale: on login --dry-run says the line, writes nothing" || bad "login locale dry" "$out"
     printf '#!/bin/sh\nexit 0\n' > "$H/lx/gnome-keyring-daemon"; chmod +x "$H/lx/gnome-keyring-daemon"   # beside the keyring's two
@@ -12931,6 +12960,64 @@ EOF
     out=$(LC on login --yes 2>&1 || :); printf '%s\n' "$out" | grep -q '^todo   login        the login screen knows Debian, Ubuntu, Arch, Void, Fedora and openSUSE$' && ok "an unknown family: a todo row, nothing written" || bad "login unknown" "$out"
     login_root void; mkdir -p "$H/root/etc/runit"
     out=$(LC on login --yes 2>&1 || :); printf '%s\n' "$out" | grep -q '^todo   login        greetd is not installed -- spark-shell on login (the packages)$' && [ ! -e "$H/root/etc/spark-shell" ] && ok "Void without greetd: a todo row, nothing written" || bad "login no greetd" "$out"
+    # #514: on login's closing list against what it wrote, and its dry run against the list, on Debian (systemd) and Void
+    # (runit). Both with gnome-keyring, Monaspace Neon in your fonts and the pointer drawn: the PAM lines, greetd-greeter,
+    # the fonts' and the pointer's copies; Debian sets the default target, Void writes sudoers and its rc.local line
+    login_rows_fixture() {   # login_rows_fixture ID -- a login root with greetd, its PAM stack, a keyring, your fonts and the pointer
+        login_root "$1"
+        mkdir -p "$H/root/etc/pam.d"
+        if [ "$1" = void ]; then
+            mkdir -p "$H/root/etc/runit/runsvdir/default" "$H/root/etc/sv/greetd" "$H/root/etc/sv/agetty-tty1"
+            ln -s /etc/sv/agetty-tty1 "$H/root/etc/runit/runsvdir/default/agetty-tty1"; : > "$H/root/usr/bin/greetd"
+            printf '#%%PAM-1.0\nauth include system-auth\nsession include system-auth\n' > "$H/root/etc/pam.d/greetd"
+            printf '#%%PAM-1.0\nauth required pam_unix.so\n' > "$H/root/etc/pam.d/system-auth"
+        else
+            mkdir -p "$H/root/run/systemd/system" "$H/root/units" "$H/root/etc/default"; : > "$H/root/units/getty@tty1.service"; : > "$H/root/usr/sbin/greetd"
+            printf 'multi-user.target\n' > "$H/root/units/default"; printf 'LANG="pt_PT.UTF-8"\n' > "$H/root/etc/default/locale"
+            printf '#%%PAM-1.0\n@include common-auth\n' > "$H/root/etc/pam.d/greetd"; printf 'auth required pam_unix.so\n' > "$H/root/etc/pam.d/common-auth"
+        fi
+        printf '#%%PAM-1.0\nauth required pam_unix.so\n' > "$H/root/etc/pam.d/login"
+        printf '#!/bin/sh\nexit 0\n' > "$H/lx/gnome-keyring-daemon"; chmod +x "$H/lx/gnome-keyring-daemon"
+        _lrn=$HOME/.local/share/fonts/monaspace-neon; mkdir -p "$_lrn"
+        for _lrf in Regular Bold Italic BoldItalic; do printf 'face %s\n' "$_lrf" > "$_lrn/MonaspaceNeon-$_lrf.otf"; done
+        for _lrf in spark-white spark-black; do mkdir -p "$HOME/.local/share/icons/$_lrf/cursors"; echo 1 > "$HOME/.local/share/icons/$_lrf/version"; : > "$HOME/.local/share/icons/$_lrf/cursors/default"; done
+    }
+    login_rows_run() {   # login_rows_run VERB... -- a dry run, then --yes, on the same root: _lrr the codes, _lrd and _lry what they said, _lrs the list, _lrg what the dry run does not name, _lru what was written and not listed
+        root_snap > "$H/root.before"
+        _lr1=0; _lrd=$(LC "$@" --dry-run 2>&1) || _lr1=$?
+        _lr2=0; _lry=$(LC "$@" --yes 2>&1) || _lr2=$?
+        root_snap > "$H/root.after"
+        _lrr=$_lr1:$_lr2; _lrs=$(root_listed "$_lry"); _lrg=$(_rcwalk "$_lrd" "$_lrs"); _lru=$(_rcunlisted "$_lrs")
+    }
+    login_rows_said() { printf 'rc=%s not named: %s | written, not listed: %s | not listed:%s | listed: %s | %s' "$_lrr" "$(printf '%s' "$_lrg" | paste -sd' ' -)" "$(printf '%s' "$_lru" | paste -sd' ' -)" "$1" "$(printf '%s' "$_lrs" | paste -sd' ' -)" "$(printf '%s\n' "$_lrd" | grep -E '^(would|todo|skip) ' | paste -sd'|' -)"; }
+    for _lrid in debian void; do
+        login_rows_fixture "$_lrid"
+        login_rows_run on login
+        _lrv=''
+        if [ "$_lrid" = void ]; then _lrw="/etc/sudoers.d/spark-shell-login /etc/rc.local"; else _lrw="greetd.service:_on getty@tty1.service:_off graphical.target:_on"; fi
+        for _lre in /etc/spark-shell/ /usr/local/lib/spark-shell/ /etc/greetd/config.toml /etc/pam.d/greetd /etc/pam.d/greetd-greeter /usr/share/fonts/spark-shell/ /usr/share/icons/spark-white /usr/share/icons/spark-black /var/lib/spark-shell-login $_lrw; do
+            _lre=$(printf '%s' "$_lre" | tr _ ' ')
+            printf '%s\n' "$_lrs" | grep -qxF "$_lre" || _lrv="$_lrv $_lre"
+        done
+        [ "$_lrid" != void ] || printf '%s\n' "$_lrs" | grep -qxF '_seatd: _greeter' || _lrv="$_lrv _seatd"
+        [ "$_lrr" = 0:0 ] && [ -z "$_lrg" ] && [ -z "$_lru" ] && [ -z "$_lrv" ] \
+            && ok "$_lrid: on login --yes lists every file it wrote as root (PAM, greetd's config, the fonts' and the pointer's copies$([ "$_lrid" = void ] && printf ', sudoers, the _seatd group' || printf ', the services and the default target')), and its dry run names each (#514)" \
+            || bad "$_lrid: on login's closing list and its dry run (#514)" "$(login_rows_said "$_lrv")"
+    done
+    # Debian: LOGIN=no, and a plain on takes the login screen away: its list names getty@tty1 on, greetd off, the default target put back and the login screen removed, each named
+    # first by its dry run
+    login_rows_fixture debian
+    LC on login --yes >/dev/null 2>&1 || :
+    sed 's/^LOGIN=yes$/LOGIN=no/' "$HOME/.config/spark-shell/config" > "$H/config.no" && cat "$H/config.no" > "$HOME/.config/spark-shell/config"
+    login_rows_run on
+    _lrs=$(printf '%s\n' "$_lrs" | grep -E ': (on|off|removed)$' || :); _lrg=$(_rcwalk "$_lrd" "$_lrs")
+    [ "$_lrr" = 0:0 ] && [ "$_lrs" = 'getty@tty1.service: on
+greetd.service: off
+multi-user.target: on
+login screen: removed' ] && [ -z "$_lrg" ] && [ -e "$H/root/units/getty@tty1.service" ] && [ ! -e "$H/root/units/greetd.service" ] \
+        && ok "Debian: a plain on with LOGIN=no takes the login screen away; its list says getty@tty1.service on, greetd.service off, multi-user.target on and the login screen removed, and its dry run names each (#514)" \
+        || bad "the login screen removed by an on (#514)" "$(login_rows_said '')"
+    unset -f login_rows_fixture login_rows_run login_rows_said
 fi
 [ "$(grep -h '^PKG_LOGIN=' "$REPO"/distro/*.env | sort -u)" = 'PKG_LOGIN=greetd' ] && ! grep -q swayidle "$REPO"/distro/*.env && grep -q '^LOGIN_ACCOUNT=_greeter$' "$REPO/distro/void.env" && grep -q '^LOGIN_ACCOUNT=greeter$' "$REPO/distro/arch.env" && grep -q '^LOGIN_ACCOUNT=greetd$' "$REPO/distro/fedora.env" && grep -q '^LOGIN_ACCOUNT=greeter$' "$REPO/distro/opensuse.env" && grep -q '^LOGIN_ACCOUNT=_greetd$' "$REPO/distro/debian.env" \
     && ok "distro/*.env: greetd and each package's account for the login screen, no swayidle anywhere" || bad "distro login keys"

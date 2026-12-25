@@ -128,14 +128,15 @@ old_greetd_off() {
     if ! root_can; then row todo login "the old login screen stays -- spark-shell on at a terminal (sudo once)"; acting=0; return 0; fi
     root_sudo_once "the login screen on tty1" || { row todo login "sudo refused -- spark-shell on at a terminal (sudo once)"; acting=0; return 0; }
     # getty first: tty1 never loses its login
-    root_do systemctl enable getty@tty1.service >/dev/null 2>&1 || true
-    root_do systemctl disable greetd.service >/dev/null 2>&1 || true
+    if root_do systemctl enable getty@tty1.service >/dev/null 2>&1; then root_turned getty@tty1.service on; fi
+    if root_do systemctl disable greetd.service >/dev/null 2>&1; then root_turned greetd.service off; fi
     conf=$ROOT/$OLD_GREETD_CONF
     if [ -e "$conf.spark-orig" ]; then root_do mv "$conf.spark-orig" "$conf"
     else root_do rm -f "$conf"; fi
     for rel in $OLD_GREETD_FILES; do [ ! -e "$ROOT/$rel" ] || root_do rm -f "$ROOT/$rel"; done
     for d in $OLD_GREETD_DIRS; do [ -d "$ROOT/$d" ] && root_do rmdir "$ROOT/$d" 2>/dev/null || true; done
     root_do systemctl daemon-reload >/dev/null 2>&1 || true
+    root_removed
     ok login "the normal console login is back on tty1 from the next boot: the login screen is off, its packages stay"
 }
 
@@ -438,7 +439,7 @@ login_screen_apply() {   # the login rows of `on` with LOGIN=yes
             root_swap "$TMP/login/login-boot" "$ROOT/$LOGIN_LIB/login-boot" 0755
         fi
         ok login "the login screen's files are written (/$LOGIN_ETC)"
-    else return 0
+    else [ "$MODE" = dry ] || return 0   # a dry run goes on: the rows after it name the root changes the run makes once the files are in (#514)
     fi
     login_keyring_apply
     login_locale_apply
@@ -459,9 +460,9 @@ login_screen_apply() {   # the login rows of `on` with LOGIN=yes
         # greetd first: tty1 never loses its login
         if ! unit_enabled greetd.service; then
             root_do systemctl enable greetd.service >/dev/null 2>&1 || { row todo login "systemctl could not enable greetd -- another display manager may hold tty1"; acting=0; return 0; }
-            login_record greetd.on
+            login_record greetd.on; root_turned greetd.service on
         fi
-        if unit_enabled getty@tty1.service; then root_do systemctl disable getty@tty1.service >/dev/null 2>&1 && login_record getty.off; fi
+        if unit_enabled getty@tty1.service && root_do systemctl disable getty@tty1.service >/dev/null 2>&1; then login_record getty.off; root_turned getty@tty1.service off; fi
     else
         printf 'on\n' > "$TMP/login/boot"
         root_put "$TMP/login/boot" "$ROOT/$LOGIN_ETC/boot"
@@ -484,6 +485,7 @@ login_target_apply() {
     # login reads as nothing to put back (the default is not graphical.target)
     _ltn=0; login_rec target || { printf '%s\n' "$_lt" > "$TMP/target"; root_put "$TMP/target" "$ROOT/$LOGIN_ETC/target"; _ltn=1; }
     if root_do systemctl set-default graphical.target >/dev/null 2>&1; then
+        root_turned graphical.target on
         ok login "$(tl 'the default target is graphical.target from the next boot (it was %s)' "$_lt")"
     else
         [ "$_ltn" = 0 ] || login_unrecord target
@@ -494,7 +496,7 @@ login_target_off() {   # by the record, on systemd
     login_rec target || return 0
     _lto=$(cat "$ROOT/$LOGIN_ETC/target"); case $_lto in *[!A-Za-z0-9@._-]*) _lto='' ;; esac
     [ "$(login_target)" = graphical.target ] && [ -n "$_lto" ] || { login_unrecord target; return 0; }   # changed since: the administrator's
-    if root_do systemctl set-default "$_lto" >/dev/null 2>&1; then login_unrecord target; ok login "$(tl 'the default target is %s again from the next boot' "$_lto")"
+    if root_do systemctl set-default "$_lto" >/dev/null 2>&1; then login_unrecord target; root_turned "$_lto" on; ok login "$(tl 'the default target is %s again from the next boot' "$_lto")"
     else row todo login "$(tl 'the default target is not back -- spark-shell off login')"; acting=0; fi
 }
 # The vault opens with the login password: greetd's PAM file takes gnome-keyring's module where its stack does not
@@ -577,7 +579,8 @@ login_locale_apply() {   # on login's language row: greetd's PAM reads the syste
 GREETD_GREETER_PAM=etc/pam.d/greetd-greeter
 login_greeter_pam_apply() {
     [ -z "$(pam_file greetd-greeter)" ] || return 0
-    login_keyring_in || return 0   # no keyring in greetd's stack: the login screen starts none
+    # no keyring in greetd's stack: the login screen starts none. A dry run whose keyring row would add it says this one too (#514)
+    login_keyring_in || { [ "$MODE" = dry ] && command -v gnome-keyring-daemon >/dev/null 2>&1 && [ -n "$(pam_file greetd)" ]; } || return 0
     [ -n "$(pam_file login)" ] || return 0
     need login "the login screen's own session with its own PAM stack, no keyring for its account: /$GREETD_GREETER_PAM (sudo)" && login_root on || return 0
     printf '#%%PAM-1.0\n# written by spark-shell -- spark-shell off login removes it\n# the login screen'"'"'s own session: the system'"'"'s login stack, and no keyring for its account\nauth     include login\naccount  include login\npassword include login\nsession  include login\n' > "$TMP/greetd-greeter.pam"
@@ -624,8 +627,8 @@ login_screen_off() {   # by the records alone: the boot back to getty, the scree
     login_root off || return 0
     if [ "$(init_shape)" = systemd ]; then
         # getty first: tty1 never loses its login
-        if login_rec getty.off; then root_do systemctl enable getty@tty1.service >/dev/null 2>&1 && login_unrecord getty.off; fi
-        if login_rec greetd.on; then root_do systemctl disable greetd.service >/dev/null 2>&1 && login_unrecord greetd.on; fi
+        if login_rec getty.off && root_do systemctl enable getty@tty1.service >/dev/null 2>&1; then login_unrecord getty.off; root_turned getty@tty1.service on; fi
+        if login_rec greetd.on && root_do systemctl disable greetd.service >/dev/null 2>&1; then login_unrecord greetd.on; root_turned greetd.service off; fi
         login_target_off
         _pending=0
     else
@@ -659,6 +662,7 @@ login_screen_off() {   # by the records alone: the boot back to getty, the scree
     root_do rm -rf "$ROOT/$LOGIN_FONTS"
     root_do rm -f "$ROOT/$LOGIN_LIB/spark-dialog" "$ROOT/$LOGIN_LIB/login-boot" "$ROOT/$LOGIN_STATE/last" "$ROOT/$LOGIN_STATE/last.new"
     for d in "$LOGIN_ETC" etc/spark-shell "$LOGIN_LIB" "$LOGIN_STATE"; do [ ! -d "$ROOT/$d" ] || root_do rmdir "$ROOT/$d" 2>/dev/null || true; done
+    root_removed
     row ok login "the console login is back on tty1 from the next boot, the login screen's files are gone (its package stays)"
 }
 
