@@ -351,6 +351,46 @@ fi
                 self.assertFalse((self.root / ".bash_profile").exists())
                 self.assertFalse((self.root / ".config/sway/config").exists())
 
+    def plain_on_over_ssh(self, *, sudo_once=False):
+        """A plain on --yes over ssh (#493): no terminal, a screen connected, so the desktop and the login screen are
+        kept; anything fetched is recorded. sudo_once: a person who is not root, and sudo wants a password."""
+        status = self.root / "sys/class/drm/card0-HDMI-A-1/status"
+        status.parent.mkdir(parents=True, exist_ok=True)
+        status.write_text("connected\n")
+        for fetcher in ("curl", "wget"):
+            self.stub(fetcher, 'printf "%s\\n" "$*" >> "$HOME/fetches"; exit 1')
+        if sudo_once:
+            self.stub("id", 'case "$1" in -u) echo 1000 ;; *) echo fixture ;; esac')
+            self.stub("sudo", "exit 1")
+        return self.run_shell("on", "--yes", terminal=False, SPARK_SHELL_SYS=str(self.root / "sys"), SPARK_SHELL_TEST_TTY="")
+
+    def assert_stopped_at_the_packages(self, result, why):
+        said = result.stdout + result.stderr
+        self.assertEqual(result.returncode, 1, said)
+        self.assertFalse(self.transactions(), "nobody can answer the package manager")
+        row = next(line for line in result.stdout.splitlines() if line.startswith("todo   packages"))
+        self.assertRegex(row, r"^todo   packages     still to install: \S")
+        self.assertTrue(row.endswith(" -- spark-shell on at a terminal (%s)" % why), row)
+        self.assertIn("spark-shell: the packages are not in; setup stopped before changing shell or desktop files.", result.stderr)
+        for never in ("Set up:", "Restart to reach the login screen", "the large downloads", "open a new shell", "Log out and log in"):
+            self.assertNotIn(never, said)
+        self.assertFalse((self.root / "fetches").exists(), "nothing is fetched for a run that cannot finish")
+        self.assertFalse(self.config.exists(), "a choice was saved")
+        self.assertFalse((self.root / ".bash_profile").exists())
+        self.assertFalse((self.root / ".config/sway/config").exists())
+
+    def test_no_terminal_plain_on_stops_at_its_packages_and_says_nothing_set_up(self):
+        self.assert_stopped_at_the_packages(self.plain_on_over_ssh(), "pacman asks before it upgrades")
+
+    def test_no_terminal_plain_on_with_its_packages_in_ends_as_before(self):
+        (self.root / "installed").touch()
+        result = self.plain_on_over_ssh()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse(self.transactions())
+        self.assertIn("ok     packages     installed", result.stdout)
+        self.assertRegex(result.stdout, r"\nSet up: the terminal, the desktop[^\n]*\.\n")
+        self.assertTrue((self.root / ".bash_profile").exists())
+
     def test_no_terminal_dry_run_says_and_stops_nothing(self):
         result = self.run_shell("on", "desktop", "--dry-run", terminal=False)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -546,6 +586,20 @@ printf '%s\\n' "$*" >> "$HOME/services"
                 result = self.run_shell("on", "desktop", "--yes", terminal=False)
                 self.assert_nothing_done(result)
                 self.assertFalse(self.transactions())
+
+    def test_no_terminal_plain_on_off_arch_stops_at_its_packages_and_says_nothing_set_up(self):
+        for name in self.STUBS:
+            with self.subTest(family=name):
+                self.setUp()
+                self.family(name)
+                self.assert_stopped_at_the_packages(self.plain_on_over_ssh(sudo_once=True), "sudo once")
+                self.setUp()
+                self.family(name)
+                (self.root / "installed").touch()
+                result = self.plain_on_over_ssh(sudo_once=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertFalse(self.transactions())
+                self.assertRegex(result.stdout, r"\nSet up: the terminal[^\n]*\.\n")
 
 
 for _name in [n for n in vars(Install) if n.startswith("test_")]:
