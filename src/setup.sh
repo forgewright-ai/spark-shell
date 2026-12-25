@@ -677,6 +677,7 @@ cmd_check_lines() {   # the checks, a row each; false when one fails
     check_bar
     check_top
     memory_check
+    [ "$OS" = Darwin ] || announce_check
     if [ "$OS" != Darwin ] && [ "$DESKTOP" = sway ]; then check_graphics; sound_check; media_check; notify_check; portal_check; bt_check; storage_check; wifi_keys_check; firewall_check; power_check; fi
     [ "$fails" = 0 ]
 }

@@ -6,12 +6,12 @@
 # is built by jq with --arg, every request is parsed by jq; a method or a
 # tool name is matched by case, never run as a name
 PROVIDE_PROTOCOL=2025-06-18
-PROVIDE_SECTIONS="lan wifi vpn firewall bt printers scanners output microphone media bat clock theme window display keyboard mouse touchpad notifications storage power passwords accounts notes reminders bar home language layout apps system about undo files"   # every panel section but spark, and files
+PROVIDE_SECTIONS="wired wifi vpn firewall bluetooth printers scanners output microphone media clock theme window display keyboard mouse touchpad notifications storage power passwords accounts notes reminders bar home language layout apps system about undo files"   # every panel section but spark, and files
 PROVIDE_DIALOG_SECTIONS=clipboard   # the dialog's pages alone: never on spark's MCP list, so no model is offered one (A4)
 PROVIDE_DIALOG_TOOLS='clipboard_copy clipboard_remove clipboard_clear clipboard_restore files_job files_job_stop theme_online theme_keep theme_let_go theme_job theme_job_stop theme_device'   # their steps, a person's each
-PROVIDE_SECTIONS_OLD='tools pointer out mic'   # the names a section had before: tools is system since v0.153, pointer is mouse and touchpad since v0.169, out and mic are output and microphone since v0.238. A line spark's MCP list holds under one is ours to take off
+PROVIDE_SECTIONS_OLD='tools pointer out mic lan bt bat'   # the names a section had before: tools is system since v0.153, pointer is mouse and touchpad since v0.169, out and mic are output and microphone since v0.238, lan and bt are wired and bluetooth since group three, bat a group on power since group four. A line spark's MCP list holds under one is ours to take off
 PROVIDE_LINE_MAX=65536    # a request longer than this is refused whole
-PROVIDE_TOOLS="language_use firewall_enable firewall_disable firewall_defaults firewall_rule firewall_remove_rule firewall_confirm firewall_cancel firewall_undo firewall_reconcile firewall_adopt vpn_prepare_wireguard vpn_prepare_openvpn vpn_prepare_import vpn_import_create vpn_import_cancel vpn_connect vpn_authenticate vpn_connect_saved vpn_disconnect vpn_remove vpn_restore vpn_wireguard_endpoint vpn_openvpn_endpoint vpn_dns vpn_address vpn_route vpn_routing vpn_wireguard_routes printers_default printers_pause printers_resume printers_cancel printers_test printers_remove printers_option printers_add printers_find scanners_document scanners_page scanners_save scanners_discard scanners_photo scanners_find timer_start timer_pause timer_stop timer_add timer_restore timer_again stopwatch_run stopwatch_lap stopwatch_clear time_format time_week time_zone time_auto time_date time_time wifi_connect wifi_disconnect wifi_forget bt_connect bt_disconnect bt_pair bt_remove bt_scan bt_power output_restore output_use output_volume output_adjust output_mute output_unmute microphone_restore microphone_use microphone_volume microphone_adjust microphone_mute microphone_unmute media_play media_pause media_toggle media_next media_previous media_stop media_player theme_palette theme_copy_color theme_export_palette theme_save theme_delete theme_restore theme_rename theme_duplicate theme_export theme_publish theme_install theme_color theme_colors theme_pointer theme_clock theme_pair theme_portrait theme_panel theme_loop theme_reel theme_back theme_text theme_transparency theme_preview theme_animation theme_saver theme_family theme_face theme_motion theme_alpha theme_wallpaper theme_wallpaper_color theme_wallpaper_picture theme_picture theme_words window_split window_tabs window_stacked window_restore window_move window_place window_focus window_close window_end window_force window_capture notes_new notes_open notes_add notes_append notes_find reminders_add reminders_done reminders_snooze reminders_restore reminders_delete display_idle display_lock display_brightness display_scale display_mode display_position display_place display_transform display_restore display_keep display_back display_main display_on display_off display_vrr display_hdr display_mirror display_touch keyboard_use keyboard_osk keyboard_header keyboard_repeat_delay keyboard_repeat_rate keyboard_caps keyboard_compose keyboard_remove mouse_speed mouse_acceleration mouse_natural_scroll mouse_scroll_speed mouse_primary touchpad_speed touchpad_tap touchpad_natural_scroll touchpad_scroll_speed touchpad_right_click touchpad_typing_off touchpad_mouse_off notifications_do_not_disturb notifications_dismiss notifications_restore storage_mount storage_unmount storage_open storage_eject storage_unlock storage_lock storage_connect storage_disconnect storage_forget storage_login storage_restore power_lock power_suspend power_logout power_restart power_shutdown power_battery_warning power_battery_shutdown passwords_unlock passwords_lock passwords_add passwords_copy passwords_rename passwords_change passwords_remove accounts_ai accounts_own_password accounts_add accounts_role accounts_disable accounts_enable accounts_remove accounts_password accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove bar_on bar_off bar_top bar_bottom bar_left bar_right bar_size bar_show bar_tray bar_motion pad_place pad_show pad_header home_show home_size home_spacing home_semantic home_previews home_attach home_types home_model home_clipboard home_talk calc bar_workspaces bar_module bar_move bar_settings bar_restore layout_open layout_new layout_save layout_add layout_delete layout_restore layout_rename layout_back apps_open apps_terminal about_open about_site undo_all files_browse files_open files_app files_show files_attach files_reveal files_rename files_move files_copy files_extract files_compress files_trash files_restore files_purge files_empty files_new_folder files_new_text files_sort files_find files_say files_play files_stop lan_address lan_auto lan_dns lan_restore wifi_address wifi_auto wifi_dns wifi_restore wifi_setup wifi_hidden system_check system_fix system_copy_details system_update system_update_system system_export system_front system_end system_force system_measure system_memory_guard system_clean_packages"
+PROVIDE_TOOLS="language_use firewall_read firewall_enable firewall_disable firewall_defaults firewall_rule firewall_remove_rule firewall_confirm firewall_cancel firewall_undo firewall_reconcile firewall_adopt vpn_prepare_wireguard vpn_prepare_openvpn vpn_prepare_import vpn_import_create vpn_import_cancel vpn_connect vpn_authenticate vpn_connect_saved vpn_disconnect vpn_remove vpn_restore vpn_wireguard_endpoint vpn_openvpn_endpoint vpn_dns vpn_address vpn_route vpn_routing vpn_wireguard_routes printers_default printers_pause printers_resume printers_cancel printers_test printers_remove printers_option printers_add printers_find printers_setup printers_discovery_on printers_discovery_off scanners_document scanners_page scanners_save scanners_discard scanners_photo scanners_find timer_start timer_pause timer_stop timer_add timer_restore timer_again stopwatch_run stopwatch_lap stopwatch_clear time_format time_week time_zone time_auto time_date time_time wifi_power wifi_connect wifi_disconnect wifi_forget bluetooth_connect bluetooth_disconnect bluetooth_pair bluetooth_forget bluetooth_scan bluetooth_power output_restore output_use output_volume output_adjust output_mute output_unmute microphone_restore microphone_use microphone_volume microphone_adjust microphone_mute microphone_unmute media_play media_pause media_toggle media_next media_previous media_stop media_player theme_palette theme_copy_color theme_export_palette theme_save theme_delete theme_restore theme_rename theme_duplicate theme_export theme_publish theme_install theme_color theme_colors theme_pointer theme_clock theme_pair theme_portrait theme_panel theme_loop theme_reel theme_back theme_text theme_transparency theme_preview theme_animation theme_saver theme_family theme_face theme_motion theme_alpha theme_wallpaper theme_wallpaper_color theme_wallpaper_picture theme_picture theme_words window_split window_tabs window_stacked window_restore window_move window_place window_focus window_close window_end window_force window_capture notes_new notes_open notes_add notes_append notes_find reminders_add reminders_done reminders_snooze reminders_restore reminders_delete display_idle display_lock display_brightness display_scale display_mode display_position display_place display_transform display_restore display_keep display_back display_main display_on display_off display_vrr display_hdr display_mirror display_touch keyboard_use keyboard_osk keyboard_header keyboard_repeat_delay keyboard_repeat_rate keyboard_caps keyboard_compose keyboard_remove mouse_speed mouse_acceleration mouse_natural_scroll mouse_scroll_speed mouse_primary touchpad_speed touchpad_tap touchpad_natural_scroll touchpad_scroll_speed touchpad_right_click touchpad_typing_off touchpad_mouse_off notifications_do_not_disturb notifications_dismiss notifications_restore storage_mount storage_unmount storage_open storage_eject storage_unlock storage_lock storage_connect storage_disconnect storage_forget storage_login storage_restore power_lock power_suspend power_logout power_restart power_shutdown power_battery_warning power_battery_shutdown passwords_unlock passwords_lock passwords_add passwords_copy passwords_rename passwords_change passwords_remove accounts_ai accounts_own_password accounts_add accounts_role accounts_disable accounts_enable accounts_remove accounts_password accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove bar_on bar_off bar_top bar_bottom bar_left bar_right bar_size bar_show bar_tray bar_motion pad_place pad_show pad_header home_show home_size home_spacing home_semantic home_previews home_attach home_types home_model home_clipboard home_talk calc bar_workspaces bar_module bar_move bar_settings bar_restore layout_open layout_new layout_save layout_add layout_delete layout_restore layout_rename layout_back apps_open apps_terminal about_open about_site undo_all files_browse files_open files_app files_show files_attach files_reveal files_rename files_move files_copy files_extract files_compress files_trash files_restore files_purge files_empty files_new_folder files_new_text files_sort files_find files_say files_play files_stop wired_address wired_auto wired_method wired_dns wired_restore wifi_address wifi_auto wifi_method wifi_dns wifi_restore wifi_setup wifi_hidden system_check system_fix system_copy_details system_update system_update_system system_export system_front system_end system_force system_measure system_memory_guard system_clean_packages"
 # the scrubber for every string a provider hands on: what can redraw or
 # reorder a screen goes
 #   C0 but the tab, DEL and C1            \u0000-\u0008 \u000b-\u001f \u007f-\u009f
@@ -48,12 +48,12 @@ scrub_text() {   # stdin -> the same lines scrubbed, a tab kept; where there is 
 tool_spec() {
     _tp=''; _tk=''; _tq=''; _tw=''; _te=''
     case ${1%%_*} in
-        lan|wifi) tool_spec_network "$1" ;;
+        wired|wifi) tool_spec_network "$1" ;;
         vpn) tool_spec_vpn "$1" ;;
         firewall) tool_spec_firewall "$1" ;;
         printers) tool_spec_printers "$1" ;;
         scanners) tool_spec_scanners "$1" ;;
-        bt) tool_spec_bt "$1" ;;
+        bluetooth) tool_spec_bt "$1" ;;
         output|microphone) tool_spec_sound "$1" ;;
         media) tool_spec_media "$1" ;;
         theme) tool_spec_theme "$1" ;;
@@ -78,24 +78,24 @@ tool_spec() {
 }
 tool_spec_accounts() {   # the accounts tools: a person's steps alone (p); a change runs through the accounts helper (accounts.sh), with the administrator's password where it is asked
     case $1 in
-        accounts_ai)           _ts=accounts _ta=ai _tp=level _tk='off|read|act' _th=ip _tt='accounts ai LEVEL' _td='How far the AI may act for your account: off, read only, or act with your approval.' ;;
-        accounts_own_password) _ts=accounts _ta=own-password _th=op _tt='accounts own password' _td='Change your own password in a terminal: passwd asks the one you have first.' ;;
-        accounts_add)          _ts=accounts _ta=add _tp=name _tk=string _tw='the new account, lowercase' _te='new_password:secret' _tq=password _th=p _tt='accounts add NAME' _td='Make a standard account with a password.' ;;
+        accounts_ai)           _ts=accounts _ta=ai _tp=level _tk='off|read|act' _th=ip _tt='accounts ai LEVEL' _td='How far the AI may act for your account: off, read only, or act after you approve.' ;;
+        accounts_own_password) _ts=accounts _ta=own-password _th=op _tt='accounts own password' _td='Change your password in a terminal: passwd asks for the old one first.' ;;
+        accounts_add)          _ts=accounts _ta=add _tp=name _tk=string _tw='the new account, lowercase' _te='new_password:secret' _tq=password _th=p _tt='accounts add NAME' _td='Add a standard user with a password.' ;;
         accounts_role)         _ts=accounts _ta=role _tp=name _tk=string _te='role:admin|standard' _tq=password _th=p _tt='accounts role NAME' _td='Make an account an administrator, or a standard one. The last administrator stays one.' ;;
         accounts_disable)      _ts=accounts _ta=disable _tp=name _tk=string _tq=password _th=dp _tt='accounts disable NAME' _td='Stop an account logging in; its files stay.' ;;
         accounts_enable)       _ts=accounts _ta=enable _tp=name _tk=string _tq=password _th=p _tt='accounts enable NAME' _td='Let a disabled account log in again.' ;;
         accounts_remove)       _ts=accounts _ta=remove _tp=name _tk=string _te='home:keep|delete' _tq=password _th=dp _tt='accounts remove NAME' _td='Remove an account, keeping or deleting its home folder.' ;;
         accounts_password)     _ts=accounts _ta=password _tp=name _tk=string _te='new_password:secret' _tq=password _th=p _tt='accounts password NAME' _td='Set a new password for an account. Its saved passwords keyring opens with the old one only.' ;;
-        accounts_group_add)    _ts=accounts _ta=group-add _tp=name _tk=string _tq=password _th=p _tt='accounts group add NAME' _td='Make a group of your own.' ;;
-        accounts_group_remove) _ts=accounts _ta=group-remove _tp=name _tk=string _tq=password _th=dp _tt='accounts group remove NAME' _td='Remove a group of your own; its members stay.' ;;
-        accounts_member_add)   _ts=accounts _ta=member-add _tp=name _tk=string _te='group:name' _tq=password _th=p _tt='accounts member add NAME' _td='Put an account in a group of your own.' ;;
-        accounts_member_remove) _ts=accounts _ta=member-remove _tp=name _tk=string _te='group:name' _tq=password _th=dp _tt='accounts member remove NAME' _td='Take an account out of a group of your own.' ;;
+        accounts_group_add)    _ts=accounts _ta=group-add _tp=name _tk=string _tq=password _th=p _tt='accounts group add NAME' _td='Add a group.' ;;
+        accounts_group_remove) _ts=accounts _ta=group-remove _tp=name _tk=string _tq=password _th=dp _tt='accounts group remove NAME' _td='Remove a group made here; its members stay.' ;;
+        accounts_member_add)   _ts=accounts _ta=member-add _tp=name _tk=string _te='group:name' _tq=password _th=p _tt='accounts member add NAME' _td='Add an account to a group made here.' ;;
+        accounts_member_remove) _ts=accounts _ta=member-remove _tp=name _tk=string _te='group:name' _tq=password _th=dp _tt='accounts member remove NAME' _td='Remove an account from a group made here.' ;;
         *) return 1 ;;
     esac
 }
 tool_spec_vault() {   # the passwords tools: every one a person's step, never a model's (p): the keyring's entries are no model's to see
     case $1 in
-        passwords_unlock) _ts=passwords _ta=unlock _tq=password _th=p _tt='passwords unlock' _td='Open the keyring with the login password.' ;;
+        passwords_unlock) _ts=passwords _ta=unlock _tq=password _th=p _tt='passwords unlock' _td='Unlock the keyring with the login password.' ;;
         passwords_lock)   _ts=passwords _ta=lock _th=ip _tt='passwords lock' _td='Lock the keyring: apps and the dialog ask for the password again.' ;;
         passwords_add)    _ts=passwords _ta=add _tp=name _tk=string _tw='what to call it: the site or the app' _tq=password _th=p _tt='passwords add NAME' _td='Save a password under a name; left blank, a strong one is made.' ;;
         passwords_copy)   _ts=passwords _ta=copy _tp=id _tk=string _th=p _tt='passwords copy ID' _td='Copy a saved password; the clipboard clears in 30 seconds.' ;;
@@ -105,17 +105,19 @@ tool_spec_vault() {   # the passwords tools: every one a person's step, never a 
         *) return 1 ;;
     esac
 }
-tool_spec_network() {   # the lan and wifi tools
+tool_spec_network() {   # the wired and wifi tools
     case $1 in
-        lan_address|wifi_address) _ts=${1%%_*} _ta=address _tp=device _tk=string _te='address:net gateway:net' _th=fda _tt="$_ts address DEVICE" _td='Set a fixed address and gateway (or none) for the selected IPv4 or IPv6 native connection. Use its exact current reference; the other IP family stays unchanged. The connection may drop.' ;;
-        lan_auto|wifi_auto) _ts=${1%%_*} _ta=auto _tp=device _tk=string _th=fda _tt="$_ts auto DEVICE" _td='Use automatic addressing for the selected IPv4 or IPv6 native connection, including DHCP and IPv6 router advertisements. Use its exact current reference. The connection may drop.' ;;
-        lan_dns|wifi_dns) _ts=${1%%_*} _ta=dns _tp=device _tk=string _te='servers:net' _th=fda _tt="$_ts dns DEVICE" _td='Set DNS servers for the selected IPv4 or IPv6 native connection, or auto for its native default. Use its exact current reference. A wrong server stops sites from loading.' ;;
-        lan_restore|wifi_restore) _ts=${1%%_*} _ta=restore _tp=receipt _tk=string _th=fda _tt="$_ts restore RECEIPT" _td='Restore native network settings or the previous Wi-Fi connection from its guarded receipt, preserving unrelated native changes. The connection may drop.' ;;
-        wifi_setup)        _ts=wifi _ta=setup _th=dp _tt='wifi setup' _td='Install and enable the native network manager only when none is already installed or configured.' ;;
+        wired_address|wifi_address) _ts=${1%%_*} _ta=address _tp=device _tk=string _te='address:net gateway:net' _th=fda _tt="$_ts address DEVICE" _td='Set a manual address and gateway (or none) for the selected ipv4 or ipv6 connection. Use its exact current reference. The other ip family stays unchanged. The connection may drop.' ;;
+        wired_auto|wifi_auto) _ts=${1%%_*} _ta=auto _tp=device _tk=string _th=fda _tt="$_ts auto DEVICE" _td='Use automatic addressing for the selected ipv4 or ipv6 connection, including DHCP and ipv6 router advertisements. Use its exact current reference. The connection may drop.' ;;
+        wired_method|wifi_method) _ts=${1%%_*} _ta=method _tp=device _tk=string _te='method:off|link-local' _th=fda _tt="$_ts method DEVICE" _td='Turn the selected ipv4 or ipv6 connection off, or give it a link-local address only, with no lease and no router. Use its exact current reference. The connection may drop.' ;;
+        wired_dns|wifi_dns) _ts=${1%%_*} _ta=dns _tp=device _tk=string _te='servers:net' _th=fda _tt="$_ts dns DEVICE" _td='Set dns servers for the selected ipv4 or ipv6 connection, or auto for automatic dns servers. Use its exact current reference. A wrong server stops sites from loading.' ;;
+        wired_restore|wifi_restore) _ts=${1%%_*} _ta=restore _tp=receipt _tk=string _th=fda _tt="$_ts restore RECEIPT" _td='Undo an ip address change or a wi-fi join from its receipt, keeping other changes. The connection may drop.' ;;
+        wifi_setup)        _ts=wifi _ta=setup _th=op _tt='wifi setup' _td='Set up wi-fi in a terminal window: install and start NetworkManager, where nothing holds the wi-fi interface. A person starts it.' ;;
         wifi_hidden)       _ts=wifi _ta=hidden _tp=device _tk=string _te='name:name security:open|wpa2|wpa3' _tq=password _th=fdpa _tt='wifi hidden DEVICE' _td='Join a hidden network on the exact observed Wi-Fi interface, with its case-sensitive name and explicit security. Protected networks need human secure input. Guarded recovery preserves the previous native profile.' ;;
         wifi_connect)      _ts=wifi _ta=connect _tp=name _tk=string _tq=password _th=a _tt='wifi connect ID' _td='Connect to an exact native access point or saved profile from the current Wi-Fi rows. New profiles require human secure input when protected.' ;;
         wifi_disconnect)   _ts=wifi _ta=disconnect _tp=name _tk=string _th=ia _tt='wifi disconnect ID' _td='Disconnect the exact connected native profile from the current Wi-Fi rows.' ;;
-        wifi_forget)       _ts=wifi _ta=forget _tp=name _tk=string _th=dia _tt='wifi forget ID' _td='Remove the exact saved native profile from the current Wi-Fi rows and verify deletion.' ;;
+        wifi_forget)       _ts=wifi _ta=forget _tp=name _tk=string _th=dia _tt='wifi forget ID' _td='Forget the exact saved network from the current wi-fi rows and check it is gone.' ;;
+        wifi_power)        _ts=wifi _ta=power _tp=state _tk='on|off' _th=ia _tt='wifi power STATE' _td='Turn wi-fi on or off. Off, no network can connect.' ;;
         *) return 1 ;;
     esac
 }
@@ -131,6 +133,7 @@ tool_spec_firewall() {
         firewall_cancel) _ta=cancel _th=fa _tt='firewall cancel TARGET' _td='Cancel the exact live firewall trial and verify return to its previous managed policy. Preserve other native policies. Requires human authorization.' ;;
         firewall_reconcile) _ta=reconcile _th=fpa _tt="firewall reconcile TARGET" _td="Acknowledge verified native absence after an interrupted operation, retaining its unresolved receipt. Never replay or activate policy. Human only." ;;
         firewall_adopt) _ta=adopt _th=fpa _tt="firewall adopt TARGET" _td="Adopt the freshly verified current policy as a new baseline after an interrupted operation. Retain the old receipt as unconfirmed; no historical undo, native write or activation. Human only." ;;
+        firewall_read) _ta=read _tp='' _tk='' _th=p _tt='firewall read' _td='Read the firewall state for the person who pressed Enter on it. Polkit may ask for a password.' ;;
         firewall_undo) _ta=undo _tt='firewall undo TARGET' _td='Trial the previous policy of the exact confirmed firewall change. Preserve unrelated native policy and require a fresh human authorization.' ;;
         *) return 1 ;;
     esac
@@ -168,8 +171,11 @@ tool_spec_printers() {   # the printers tools
         printers_test) _ts=printers _ta=test _tp=name _tk=string _th=a _tt='printers test NAME' _td='Print the CUPS test page on one configured printer. Requires human authorization.' ;;
         printers_remove) _ts=printers _ta=remove _tp=name _tk=string _th=da _tt='printers remove NAME' _td='Remove one configured printer from CUPS. Its settings cannot be restored; adding it again takes its defaults. CUPS administrators only. Requires human authorization.' ;;
         printers_option) _ts=printers _ta=option _tp=name _tk=string _te='setting:paper|type|source|sides|color|quality value:choice' _th=fi _tt='printers option NAME' _td="Set one of this account's printing preferences for a configured printer to a value its page lists: paper size, paper type, paper source, two-sided, color or quality." ;;
-        printers_add) _ts=printers _ta=add _tp=address _tk=string _tw='printer.local, its IP address, or a URI the add page lists' _te='name?:name driver?:ppd' _th=fa _tt='printers add ADDRESS' _td='Add a printer CUPS found, by the URI its add page lists, or one at an address the person gives: driverless IPP Everywhere first, else an installed driver made for its model. Never shared on the network. CUPS administrators only. Requires human authorization.' ;;
+        printers_add) _ts=printers _ta=add _tp=address _tk=string _tw='printer.local, an ip address or a uri' _te='name?:name driver?:ppd' _th=fa _tt='printers add ADDRESS' _td='Add a printer CUPS found, by the URI its add page lists, or one at an address the person gives: driverless IPP Everywhere first, else an installed driver made for its model. Never shared on the network. CUPS administrators only. Requires human authorization.' ;;
         printers_find) _ts=printers _ta=find _th=rf _tt='printers find' _td='Look again for printers on the network and on USB; the add page lists them.' ;;
+        printers_setup) _ts=printers _ta=setup _th=op _tt='printers setup' _td='Set up printing in a terminal window: install CUPS and the scanner tool and start CUPS, listening on this computer alone. A person starts it.' ;;
+        printers_discovery_on) _ts=printers _ta=discovery-on _th=op _tt='printers discovery-on' _td='Turn on network discovery in a terminal window: avahi-daemon finds printers and scanners and does not announce this computer. A person starts it.' ;;
+        printers_discovery_off) _ts=printers _ta=discovery-off _th=op _tt='printers discovery-off' _td='Turn off network discovery in a terminal window: avahi-daemon and its socket stop, also after a restart. A person starts it.' ;;
         *) return 1 ;;
     esac
 }
@@ -187,12 +193,12 @@ tool_spec_scanners() {   # the scanners tools
 }
 tool_spec_bt() {   # the bluetooth tools
     case $1 in
-        bt_connect)        _ts=bt _ta=connect _tp=name _tk=string _th=ia _tt='bt connect ID' _td='Connect the exact native device and adapter from the current Bluetooth rows.' ;;
-        bt_disconnect)     _ts=bt _ta=disconnect _tp=name _tk=string _th=ia _tt='bt disconnect ID' _td='Disconnect the exact native device and adapter from the current Bluetooth rows.' ;;
-        bt_remove)         _ts=bt _ta=remove _tp=name _tk=string _th=ida _tt='bt remove ID' _td='Remove the selected native pairing and saved trust. Pair it again to reconnect.' ;;
-        bt_pair)           _ts=bt _ta=pair _tp=name _tk=string _th=p _tt='bt pair ID' _td='Pair the selected native device on its selected adapter and connect it.' ;;
-        bt_scan)           _ts=bt _ta=scan _th='' _tt='bt scan' _td='Look for new devices nearby.' ;;
-        bt_power)          _ts=bt _ta=power _tp=state _tk='on|off' _te='adapter:port' _th=ia _tt='bt power STATE ADAPTER' _td='Turn the selected native Bluetooth adapter on or off.' ;;
+        bluetooth_connect)    _ts=bluetooth _ta=connect _tp=name _tk=string _th=ia _tt='bluetooth connect ID' _td='Connect the exact device and adapter from the current bluetooth rows.' ;;
+        bluetooth_disconnect) _ts=bluetooth _ta=disconnect _tp=name _tk=string _th=ia _tt='bluetooth disconnect ID' _td='Disconnect the exact device and adapter from the current bluetooth rows. It stays paired.' ;;
+        bluetooth_forget)     _ts=bluetooth _ta=forget _tp=name _tk=string _th=ida _tt='bluetooth forget ID' _td='Forget the selected device, its pairing and its trust. Pair it again to connect.' ;;
+        bluetooth_pair)       _ts=bluetooth _ta=pair _tp=name _tk=string _th=p _tt='bluetooth pair ID' _td='Pair the selected device on its selected adapter and connect it.' ;;
+        bluetooth_scan)       _ts=bluetooth _ta=scan _th='' _tt='bluetooth scan' _td='Look for new devices nearby for 8 seconds.' ;;
+        bluetooth_power)      _ts=bluetooth _ta=power _tp=state _tk='on|off' _te='adapter:port' _th=ia _tt='bluetooth power STATE ADAPTER' _td='Turn the selected bluetooth adapter on or off.' ;;
         *) return 1 ;;
     esac
 }
@@ -376,7 +382,7 @@ tool_spec_system() {   # the notifications, storage, power and bar tools
     case $1 in
         notifications_do_not_disturb) _ts=notifications _ta=do-not-disturb _tp=state _tk='on|off' _th=if _tt='notifications do-not-disturb STATE' _td='Keep notifications out of sight, or show them again; a critical one always shows.' ;;
         notifications_dismiss) _ts=notifications _ta=dismiss _th=i _tt='notifications dismiss' _td='Dismiss the notifications on the screen.' ;;
-        notifications_restore) _ts=notifications _ta=restore _th='' _tt='notifications restore' _td='Show the last notification again.' ;;
+        notifications_restore) _ts=notifications _ta=restore _tp=id _tk=string _th='' _tt='notifications restore ID' _td='Show a notification of the history on the screen again, by its id on the notifications page.' ;;
         storage_mount)     _ts=storage _ta=mount _tp=name _tk=string _th=ia _tt='storage mount ID' _td='Mount the exact native volume identity from the current storage rows. Labels and device paths are not identities.' ;;
         storage_unmount)   _ts=storage _ta=unmount _tp=name _tk=string _th=ia _tt='storage unmount ID' _td='Unmount the exact native volume identity from the current storage rows.' ;;
         storage_open)      _ts=storage _ta=open _tp=name _tk=string _th=foa _tt='storage open ID' _td='Open a drive in the file manager, mounted first when it is not; a network drive by its address, connected first.' ;;
@@ -389,12 +395,12 @@ tool_spec_system() {   # the notifications, storage, power and bar tools
         storage_login)     _ts=storage _ta=login _tp=address _tk=string _te='state:on|off' _th=ia _tt='storage login ADDRESS' _td='Connect a saved network drive at each login, or stop.' ;;
         storage_restore)   _ts=storage _ta=restore _tp=address _tk=string _te='saved:login|yes|no connected:yes|no record?:forget' _th=fda _tt='storage restore ADDRESS' _td='Put a network drive back as it was before a step, the undo of connect, disconnect, forget and login: saved to connect at login, saved, or not saved; connected or not. The address carries the saved user.' ;;
         power_lock)        _ts=power _ta=lock _th=o _tt='power lock' _td='Lock the screen.' ;;
-        power_suspend)     _ts=power _ta=suspend _th='' _tt='power suspend' _td='Lock the screen and suspend the machine. The answer comes when it wakes.' ;;
+        power_suspend)     _ts=power _ta=suspend _th='' _tt='power suspend' _td='Lock the screen and suspend the computer. The answer comes when it wakes.' ;;
         power_logout)      _ts=power _ta=logout _th=d _tt='power logout' _td='Log out. Every window closes and the session ends.' ;;
-        power_restart)     _ts=power _ta=restart _th=d _tt='power restart' _td='Restart the machine. Everything open closes and it starts again.' ;;
-        power_shutdown)    _ts=power _ta=shutdown _th=d _tt='power shutdown' _td='Shut the machine down. Everything open closes and the machine turns off.' ;;
+        power_restart)     _ts=power _ta=restart _th=d _tt='power restart' _td='Restart the computer. Everything open closes and it starts again.' ;;
+        power_shutdown)    _ts=power _ta=shutdown _th=d _tt='power shutdown' _td='Shut down the computer. Everything open closes and it turns off.' ;;
         power_battery_warning) _ts=power _ta=battery-warning _tp=state _tk='on|off' _th=if _tt='power battery-warning STATE' _td='The low battery warning on or off: a notification at 15 percent and one at 5.' ;;
-        power_battery_shutdown) _ts=power _ta=battery-shutdown _tp=state _tk='on|off' _th=if _tt='power battery-shutdown STATE' _td='The shut down at low battery on or off: at the last level, a countdown of a minute that can be cancelled, then a clean shut down.' ;;
+        power_battery_shutdown) _ts=power _ta=battery-shutdown _tp=state _tk='on|off' _th=if _tt='power battery-shutdown STATE' _td='Shut down at low battery, on or off: near empty, a minute to cancel, then a clean shut down.' ;;
         bar_on)            _ts=bar _ta=on _th=if _tt='bar on' _td='Show the bar where it was: top, bottom, left or right.' ;;
         bar_off)           _ts=bar _ta=off _th=i _tt='bar off' _td='Hide the bar.' ;;
         bar_top)           _ts=bar _ta=top _th=i _tt='bar top' _td='Show the bar at the top of the screen.' ;;
@@ -444,7 +450,7 @@ tool_spec_desktop() {   # the layout, apps, about, system and undo tools
         layout_back)       _ts=layout _ta=back _th=f _tt='layout back' _td='The layout before this one, opened again.' ;;
         apps_open)         _ts=apps _ta=open _tp=name _tk=string _th=o _tt='apps open NAME' _td='Open an app on this workspace.' ;;
         apps_terminal)     _ts=apps _ta=terminal _th=o _tt='apps terminal' _td='Open a terminal window.' ;;
-        about_open)        _ts=about _ta=open _th=ri _tt='about' _td='The version, the project, the license and the credits.' ;;
+        about_open)        _ts=about _ta=open _th=ri _tt='about open' _td='The version, the license and the credits.' ;;
         about_site)        _ts=about _ta=site _th=o _tt='about site' _td='Open the project page in the browser.' ;;
         system_check)       _ts=system _ta=check _th=rf _tt='system check' _td='Run spark-shell check again and keep its result.' ;;
         system_fix)         _ts=system _ta=fix _tp=command _tk=string _th=ofp _tt='system fix COMMAND' _td='Run a fix the last check gave, a spark-shell command, in a terminal window.' ;;
@@ -456,8 +462,8 @@ tool_spec_desktop() {   # the layout, apps, about, system and undo tools
         system_measure)     _ts=system _ta=measure _th=rf _tt='system measure' _td='Measure what uses the disk again: your home by folder, the trash, the package cache and the app caches.' ;;
         system_memory_guard) _ts=system _ta=memory-guard _tp=state _tk='on|off' _th=p _tt='system memory-guard STATE' _td='The memory guard: when available memory falls under its floor it stops one of your programs, never the desktop, and says which (on, the default), or it does nothing (off). A person turns it on or off.' ;;
         system_clean_packages) _ts=system _ta=clean-packages _th=ofp _tt='system clean packages' _td='Run the package manager'"'"'s clean of its download cache in a terminal window.' ;;
-        system_end)         _ts=system _ta=end _tp=name _tk=string _th=df _tt='end NAME' _td='End a program: its processes and everything they started. Unsaved work is lost.' ;;
-        system_force)       _ts=system _ta=force _tp=name _tk=string _th=df _tt='force NAME' _td='Force what an end left running to end at once. Offered only after an end that did not finish. Unsaved work is lost.' ;;
+        system_end)         _ts=system _ta=end _tp=name _tk=string _th=df _tt='system end NAME' _td='End a program: its processes and everything they started. Unsaved work is lost.' ;;
+        system_force)       _ts=system _ta=force _tp=name _tk=string _th=df _tt='system force NAME' _td='Force what an end left running to end at once. Offered only after an end that did not finish. Unsaved work is lost.' ;;
         undo_all)          _ts=undo _ta=all _th='' _tt='undo' _td='Take the last thing done back.' ;;
         *) return 1 ;;
     esac
@@ -517,7 +523,7 @@ tool_json() {   # tool_json NAME -> the tool as tools/list says it
     tool_spec "$1" || return 1
     provide_person_ok || _tq=''   # credentials are never offered to the model
     _natives=null
-    case $_ts in vpn|firewall)   # the contract's schemas once for a list of its tools, kept while the list is made
+    case $1:$_ts in firewall_read:*) ;; *:vpn|*:firewall)   # the contract's schemas once for a list of its tools, kept while the list is made
         [ "${_natives_of:-}" = "$_ts" ] || { _natives_all=$(python3 -I "$REPO/lib/${_ts}_contract.py" schemas) || return 1; _natives_of=$_ts; }
         _natives=$_natives_all ;;
     esac
@@ -620,7 +626,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
     THEME_ENUM_NOW=''; [ "$1" != theme ] || THEME_ENUM_NOW=$(theme_enum)   # the palette names once for this read, not once a row
     WIFI_TOOL_READ=''; [ "$1" != wifi ] || { WIFI_TOOL_NOW=$(wifi_tool); WIFI_TOOL_READ=1; }   # the wifi manager once for this read
     ROWS_READ=$TMP/once; read_once_end   # asked once a read; none left from a read cut short
-    _pr_keys='{}'; case $1 in window|power) _pr_keys=$(python3 -I "$REPO/lib/home.py" map "$(wm_config_template)") ;; esac
+    _pr_keys='{}'; case $1 in window|power) _pr_keys=$(python3 -I "$REPO/lib/home.py" map "$(wm_config_template)" | jq -c 'map_values(split("+") | map(if . == "Escape" then "Esc" elif test("^[a-z]$") then ascii_upcase else . end) | join("+"))') ;; esac   # a chip spells a key as the key row does: Esc, a letter a capital (group four)
     case $1 in window|layout) win_facts > "$TMP/win.facts"; WIN_FACTS_READ=1 ;; esac   # the tree read once a read
     printf '{}' > "$TMP/rows.chips"; _pr_size=''; _pr_anim=''; _pr_trn=0; _pr_tr=''; _pr_given='{}'
     if [ "$1" = theme ]; then
@@ -649,7 +655,6 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
     fi
     _pr_time='{}'; [ "$1" != clock ] || _pr_time=$(jq -cn --arg format "$(time_pref CLOCK_FORMAT 24)" --arg week "$(time_pref WEEK_START sunday)" --arg zone "$(time_zone)" --arg auto "$(time_auto_now)" '{format: $format, week: $week, zone: $zone, auto: $auto}')
     _pr_hsz=''; [ "$1" != home ] || _pr_hsz=$(HOME_TEXT=auto home_size_now)   # auto's own size, on home's page alone
-    _pr_bat=''; [ "$1" != power ] || [ -z "$(bar_power)" ] || _pr_bat=$(provide_title bat)   # power's row that opens the battery (line 085)
     _pr_level=''; case $1 in output) _pr_level=$(snd_out | sed -n 2p) ;; microphone) _pr_level=$(snd_mic | sed -n 4p) ;; esac   # the volume's amount row (line 074)
     _pr_bar=''; [ "$1" != bar ] || { _pr_bar=$(BAR_TEXT=auto; bar_line_font "$(font_spec)"); _pr_bar=${_pr_bar##* }; _pr_bar=${_pr_bar%px}; _pr_bar=${_pr_bar%%.*}; }   # auto's own size, whatever size is in use
     _asks='[]'
@@ -659,18 +664,11 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
     _pr_signal=''; if [ "$1" = wifi ] && [ -n "$(wifi_tool)" ] && [ -n "$(wifi_connected)" ]; then _pr_signal=$(bar_wifi_pct); _pr_signal=${_pr_signal%% *}; fi   # the network in use: its signal, the header's icon
     PANEL_FACTS=1   # a fact is a name and its value on home's page; the panel's list and the model's brief keep their lines (line 154)
     _pr_network='{}'; _pr_full=$TMP/rows.network; rm -f "$_pr_full"
-    case $1 in lan|wifi)   # the whole list read once: its settings rows' tools from it, then its rows (nmcli, ip each time)
-        ( panel_rows "$1" full ) > "$_pr_full" || :   # as the pipelines it replaced: its own shell, its status not ours
-        _pr_network=$(cut -f3 "$_pr_full" | while IFS= read -r _network_row; do
-            if [ "${_network_row#network-settings }" != "$_network_row" ]; then
-                provide_network_rows "$1" "${_network_row#network-settings }" |
-                    jq -c --arg key "$1:$_network_row" '{key:$key,value:[.rows[]?.tool // empty]}'
-            fi
-        done | jq -cs 'from_entries') ;;
+    case $1 in wired|wifi)   # the whole list read once: the short form and the page from it (nmcli, ip each time)
+        ( panel_rows "$1" full ) > "$_pr_full" || : ;;   # as the pipelines it replaced: its own shell, its status not ours
     esac
     panel_rows "$1" | rows_plain | while IFS="$TAB" read -r _m _t _a _x; do case $1:$_a in 'layout:rename '*|'power:battery-'*) continue ;; esac; provide_row_line "$1" "$_m" "$_t" "$_a" "$_x"; done > "$TMP/rows.short"   # the short form, and a more row that opens the rest
-    { if [ -s "$_pr_full" ]; then rows_plain < "$_pr_full"; else panel_rows "$1" full | rows_plain; fi | while IFS="$TAB" read -r _m _t _a _x; do case $1:$_a in 'window:close '*|'layout:rename '*|'power:battery-'*) continue ;; esac; provide_row_line "$1" "$_m" "$_t" "$_a" "$_x"; done
-        [ "$1" != bat ] || panel_rows_battery | rows_plain | while IFS="$TAB" read -r _m _t _a _x; do provide_row_line power "$_m" "$_t" "$_a" "$(tl 'low battery')|"; done   # the low battery switches are the battery's page's, their tools power's (line 084)
+    { if [ -s "$_pr_full" ]; then rows_plain < "$_pr_full"; else panel_rows "$1" full | rows_plain; fi | while IFS="$TAB" read -r _m _t _a _x; do case $1:$_a in 'window:close '*|'layout:rename '*) continue ;; esac; provide_row_line "$1" "$_m" "$_t" "$_a" "$_x"; done
         grep "^$1:more$US" "$TMP/rows.short" || :; } \
         | jq -Rn --arg s "$1" --arg u "spark-shell://$1/rows" --arg st "$(provide_title "$1")" --arg signal "$_pr_signal" --rawfile short "$TMP/rows.short" '
             [inputs | split("\u001f") | {id: .[0], sign: .[1], text: .[2], tool: (if .[3] == "" then null else {name: .[3], arguments: (.[4] | fromjson)} end), more: [],
@@ -678,20 +676,21 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 children: (if .[0] == ($s + ":more") then $u else null end), group: ((.[5] // "") | split("|") | .[0] | if . == "" or . == null then null else . end)}
                 + ((.[5] // "") | split("|") | .[2] // "" | if . == "" then {} else {date: .} end)
                 + ((.[5] // "") | split("|") | .[5] // "" | if test("^[0-9]+$") then {signal: tonumber} else {} end)   # a Wi-Fi network: its signal, 0 to 100
+                + ((.[5] // "") | split("|") | .[6] // "" | if . == "lock" then {lock: true} else {} end)   # and the lock of one that asks a password
                 + (if ($s == "notes" and .[3] == "notes_open") or ($s == "reminders" and ((.[5] // "") | split("|") | .[2] // "") != "") then {end: true, object: true} else {} end)   # a note, a reminder: its time at the end of its row (v0.169); an object, lit by a click (the click rule)
                 + (if .[3] == "window_focus" or .[3] == "layout_open" then {object: true} else {} end)   # a window, a layout: objects of the workspace place
-                + (if ($s == "power" or $s == "reminders" or (.[0] | endswith(":row:why")) or ($s == "wifi" and (.[0] | endswith(":row:looking")))) and .[3] == "" and .[1] == "blank" and .[0] != ($s + ":more") then {muted: true} else {} end)   # what cannot be done or is not there is said, muted
+                + (if (($s == "power" and ((.[5] // "") | startswith("battery|") | not)) or $s == "reminders" or (.[0] | endswith(":row:why")) or ($s == "wifi" and (.[0] | endswith(":row:looking")))) and .[3] == "" and .[1] == "blank" and .[0] != ($s + ":more") then {muted: true} else {} end)   # what cannot be done or is not there is said, muted
                 + (if $s == "media" and .[3] == "media_player" then (.[4] | fromjson) as $a | ((.[5] // "") | split("|") | .[3] // "") as $k
                     | {tool: {name: .[3], arguments: $a, said: $a.to}, more: [{name: .[3], arguments: ($a + {to: "stop"}), said: "stop"}], row_kind: "does"}
                     + (if $k == "skip" then {skip: {previous: {name: .[3], arguments: ($a + {to: "previous"})}, next: {name: .[3], arguments: ($a + {to: "next"})}}} else {} end)
                   else {} end)   # a player: Enter plays or pauses it, Left and Right skip where it can, stop is an action (group two)
-                + (if $s == "scanners" and .[3] == "scanners_photo" then {more: [{name: "scanners_photo", arguments: ((.[4] | fromjson) + {format: "png"}), said: "scan as PNG"}]} else {} end)   # the PNG of a photo is a step; Enter keeps the JPEG
+                + (if $s == "scanners" and .[3] == "scanners_photo" then {more: [{name: "scanners_photo", arguments: ((.[4] | fromjson) + {format: "png"}), said: "scan as png"}]} else {} end)   # the PNG of a photo is a step; Enter keeps the JPEG
                 + (if $s == "reminders" then ((.[5] // "") | split("|") | .[3] // "") as $id |
                     if ($id | startswith("spark-shell-")) then {more: ((if .[3] == "reminders_done" then [] else [{name:"reminders_done", arguments:{name:$id}, said:"done"}] end) + [{name:"reminders_snooze", arguments:{name:$id}, said:"again in 10 minutes"}, {name:"reminders_delete", arguments:{name:$id}, said:"remove"}])} else {} end   # done once: a row whose Enter is done lists it there
                    else {} end)] as $rows
             | {title: $s, state: $st, rows: $rows, short: ($short | split("\n") | map(select(. != "") | split("\u001f")[0]))}
             + (if $signal == "" then {} else {signal: ($signal | tonumber)} end)' \
-        | jq -c --slurpfile T "$(lang_json)" --arg pt "${LANG_POINT:-.}" --argjson desktopkeys "$_pr_keys" --argjson speeds "$_pr_speeds" --argjson layouts "$_pr_layouts" --arg sub "${2:-}" --argjson zones "$_pr_zones" --argjson langs "$_pr_langs" --arg s "$1" --argjson asks "$_asks" --argjson network "$_pr_network" --arg types "$WALL_TYPES" --slurpfile chipf "$TMP/rows.chips" --arg size "$_pr_size" --arg anim "$_pr_anim" --arg pointer "${POINTER:-default}" --arg barshow "$BAR_SHOW" --arg own "${THEME_OWN:-}" --arg homeshow "$HOME_SHOW" --arg hometext "$HOME_TEXT" --arg homesize "$_pr_hsz" --arg spacing "$DIALOG_SPACING" --arg family "$GLYPH_FAMILY" --arg face "$(face_word "${FONT%%:*}" || :)" --arg motion "$WALLPAPER_MOTION" --argjson trn "$_pr_trn" --argjson given "$_pr_given" --arg tr "$_pr_tr" --arg bartext "$BAR_TEXT" --arg barws "$BAR_WORKSPACES" --arg barsize "$_pr_bar" --argjson input "$_pr_input" --arg tray "$BAR_TRAY" --arg trayedge "$_pr_tedge" --arg barmotion "$BAR_MOTION" --argjson pad "$_pr_pad" --argjson home "$_pr_home" --argjson time "$_pr_time" --arg level "$_pr_level" --arg bat "$_pr_bat" --arg tick "$PANEL_TICK" --argjson clock "$_pr_clock" --argjson barmods "$_pr_mods" --argjson type "$_pr_type" '
+        | jq -c --slurpfile T "$(lang_json)" --arg pt "${LANG_POINT:-.}" --argjson desktopkeys "$_pr_keys" --argjson speeds "$_pr_speeds" --argjson layouts "$_pr_layouts" --arg sub "${2:-}" --argjson zones "$_pr_zones" --argjson langs "$_pr_langs" --arg s "$1" --argjson asks "$_asks" --argjson network "$_pr_network" --arg types "$WALL_TYPES" --slurpfile chipf "$TMP/rows.chips" --arg size "$_pr_size" --arg anim "$_pr_anim" --arg pointer "${POINTER:-default}" --arg barshow "$BAR_SHOW" --arg own "${THEME_OWN:-}" --arg homeshow "$HOME_SHOW" --arg hometext "$HOME_TEXT" --arg homesize "$_pr_hsz" --arg spacing "$DIALOG_SPACING" --arg family "$GLYPH_FAMILY" --arg face "$(face_word "${FONT%%:*}" || :)" --arg motion "$WALLPAPER_MOTION" --argjson trn "$_pr_trn" --argjson given "$_pr_given" --arg tr "$_pr_tr" --arg bartext "$BAR_TEXT" --arg barws "$BAR_WORKSPACES" --arg barsize "$_pr_bar" --argjson input "$_pr_input" --arg tray "$BAR_TRAY" --arg trayedge "$_pr_tedge" --arg barmotion "$BAR_MOTION" --argjson pad "$_pr_pad" --argjson home "$_pr_home" --argjson time "$_pr_time" --arg level "$_pr_level" --arg tick "$PANEL_TICK" --argjson clock "$_pr_clock" --argjson barmods "$_pr_mods" --argjson type "$_pr_type" '
         def tr: ($T[0][.] // .);
         def trf($a): tr | sub("%s"; $a);
         # one choice on three pages (#a5-cascade, line 25 of the corrections): the name "show", one line, and three steps, icons, names and
@@ -843,7 +842,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 elif $s == "theme" and .id == "theme:wallpaper" then .children = "spark-shell://theme/rows/wallpapers" | .tool = null
                 elif $s == "theme" and .id == "theme:row:dialog-motion" then .children = "spark-shell://theme/rows/animations" | .tool = null | .columns = [$anim]
                 elif $s == "theme" and .id == "theme:row:pointer" then .children = "spark-shell://theme/rows/pointers" | .tool = null | .columns = [$pointer]
-                elif ($s == "lan" or $s == "wifi") and (.id | startswith($s + ":network-settings")) then .sign = "opens" | .children = ("spark-shell://" + $s + "/rows/network/" + (.id | split(":network-settings ")[1])) | .more = ($network[.id] // [])
+                elif ($s == "wired" or $s == "wifi") and (.id | startswith($s + ":network-settings")) then .sign = "opens" | .children = ("spark-shell://" + $s + "/rows/network/" + (.id | split(":network-settings ")[1])) | .more = []   # its page holds the settings: the row only opens it
                 elif $s == "window" and (.tool.name // "") == "window_capture" then .key = ($desktopkeys["desktop.desktop-capture-" + .tool.arguments.what] // null)
                 elif (.tool.name // "") == "layout_save" then .tool.ask = ["name"]
                 elif (.tool.name // "") == "layout_rename" then .tool.ask = ["to"]
@@ -860,6 +859,9 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
             | .rows |= map(if $s == "power" then   # a key for each step (v0.182): the desktop keys for lock and log out, F11 and F12 for restart and shut down
                 ({power_lock: $desktopkeys["desktop.desktop-lock"], power_logout: $desktopkeys["desktop.exit"], power_restart: "F11", power_shutdown: "F12"}[.tool.name // ""] // null) as $k
                 | if $k == null then . else .key = $k end
+                # no headings: lock and log out, air, then suspend, restart and shut down (group four); what a step closes is its sentence
+                | .group |= (if . == "session" then null elif . == "system" then "" else . end)
+                | if (.tool.name // "") | test("^power_(logout|restart|shutdown)$") then .line = (.columns[0] // null) | .columns = [] else . end
               else . end)
             | .rows |= map(({"home:row:app-spacing": ["DIALOG_SPACING", "home_spacing", "to"], "theme:row:dialog-motion": ["DIALOG_ANIMATION", "theme_animation", "to"], "theme:row:text-size": ["TEXT_SIZE", "theme_text", "size"], "theme:row:transparency": ["ALPHA", "theme_transparency", "amount"]}[.id]) as $o
                 | if $o != null and (($own | split(" ") | index($o[0])) != null) then .more = ((.more // []) + [{name: $o[1], arguments: {($o[2]): "theme"}, said: "the theme\u0027s"}]) else . end)   # a setting made yours: the way back to the theme (#a5-cascade); the show rows, the font and the icon set hold it as a value
@@ -869,14 +871,14 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
               elif $s == "clock" and (.tool.name // "") == "stopwatch_run" then . + {more: [{name: "stopwatch_lap", arguments: {}, said: "new lap", key: "F7"}, {name: "stopwatch_clear", arguments: {}, said: "clear"}]}
               else . end)
             | .rows |= map((.tool // {}) as $t | ($t.name // "") as $n   # a setting the panel turns over by a verb is a switch on a page: its own name, and the verb for a search (also)
-                | {notifications_do_not_disturb: "do not disturb", keyboard_osk: "show", keyboard_header: "header", power_battery_warning: "warning", power_battery_shutdown: "shut down",
-                   bt_power: "bluetooth", output_mute: "mute", output_unmute: "mute", microphone_mute: "mute", microphone_unmute: "mute"}[$n] as $w
+                | {notifications_do_not_disturb: "do not disturb", keyboard_osk: "show", keyboard_header: "header", power_battery_warning: "", power_battery_shutdown: "",
+                   bluetooth_power: "bluetooth", wifi_power: "wi-fi", output_mute: "mute", output_unmute: "mute", microphone_mute: "mute", microphone_unmute: "mute"}[$n] as $w
                 | if $w == null then . else
                     (if ($t.arguments | has("state"))
                      then {on: ($t.arguments.state == "off"), turn_on: ($t | .arguments.state = "on"), turn_off: ($t | .arguments.state = "off")}
                      else ($n | sub("_(un)?mute$"; "")) as $d | {on: ($n | endswith("_unmute")), turn_on: {name: ($d + "_mute"), arguments: {}}, turn_off: {name: ($d + "_unmute"), arguments: {}}} end) as $sw
-                    | .also = .text | .text = ($w | tr) | .switch = $sw | .row_kind = "switch" | .tool = null | .sign = "blank" | .columns = []
-                    | ({power_battery_warning: "a notice at 15% and at 5%", power_battery_shutdown: "at 5%, a minute to cancel, then shut down"}[$n]) as $ln
+                    | .also = .text | .text = (if $w == "" then .text else ($w | tr) end) | .switch = $sw | .row_kind = "switch" | .tool = null | .sign = "blank" | .columns = []
+                    | ({power_battery_warning: "a notification at 15% and at 5%", power_battery_shutdown: "near empty, a minute to cancel, then shut down"}[$n]) as $ln
                     | (if $ln == null then . else .line = ($ln | tr) end)   # what it does, on the line above the keys (line 084)
                     | .id = ($s + ":switch:" + ($n | sub("^[^_]+_"; "") | ltrimstr("un")) + (if $t.arguments.adapter then ":" + $t.arguments.adapter else "" end)) end)
             | .rows |= map(if ($s == "output" or $s == "microphone" or $s == "language") and .switch == null then   # one of several: the check every list of choices has; a dot says a state (connected)
@@ -950,13 +952,26 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
             # A state is an empty list, a choice or a limit of this machine (nothing playing, no battery, a VPN where no
             # NetworkManager runs): row:none, muted, with its reason or the way to set it up.
             | .rows |= map(if .id == $s + ":row:none" then .muted = true else . end)
+            # a fact on the network pages (a link speed, a radio off by its hardware switch, a service stopped): its name
+            # full and its value muted, as time & language says one (the UI/UX manager, 2026-12-25)
+            | (if ($s == "wifi" or $s == "bluetooth" or $s == "wired") then .rows |= map(if .tool == null and .step == null and .switch == null
+                and .children == null and ((.more // []) | length == 0) and .page == null and .signal == null
+                and ([.columns[]? | strings | select(. != "")] | length > 0) then .muted = true | .row_kind = "fact" else . end) else . end)
+            # find new devices stands apart from the devices: a group with no name is air before it
+            | (if $s == "bluetooth" then .rows |= map(if .id == "bluetooth:scan" then .group = "" else . end) else . end)
+            # and join a hidden network from the networks, with the ip address after it (the designer, 2026-12-25)
+            | (if $s == "wifi" then .rows |= map(if (.tool.name // "") == "wifi_hidden" or (.id | startswith("wifi:network-settings")) then .group = "" else . end) else . end)
+            | .rows |= map(if $s == "scanners" and (.id | startswith("scanners:row:scanner-")) then .children = ("spark-shell://scanners/rows/scanner/" + (.id | ltrimstr("scanners:row:scanner-"))) | .sign = "opens" else . end)   # a scanner opens its page (group four)
+            | .rows |= map(if $s != "notifications" then .   # a history row: its app at the end of the row; clear all with nothing on the screen, dimmed in place (group four)
+                elif (.tool.name // "") == "notifications_restore" then .end = true
+                elif .id == "notifications:row:clear-all" and .tool == null then .muted = true | .row_kind = "does" else . end)   # an action dimmed in place, no note apart
 
             # a tick is never part of a name: a saved network says so in its summary, and where it is out of reach (line 155)
             | (if $s == "wifi" then (" " + $tick + " saved") as $sv | .rows |= map(if (.text | contains($sv)) then
-                .text = (.text | split($sv) | join("")) | .columns = [(if (.columns | index("not in reach")) then "saved, not in reach" else "saved" end) | tr] else . end) else . end)
-            | (if $s == "power" and $bat != "" then .rows += [{id: "power:row:battery", sign: "blank", text: ("battery" | tr), tool: null, more: [], columns: [$bat],
-                children: "spark-shell://bat/rows", group: ("battery" | tr), row_kind: "goes"}] else . end)   # the battery is a page of its own, gone to from power (line 085)
-            | .rows |= map(if $s == "notes" and (.tool.name // "") == "notes_open" then .tool.said = "edit" else . end)' | provide_rows_more "$1" | provide_rows_place "$1" && _prs=0 || _prs=$?
+                .text = (.text | split($sv) | join("")) | .columns = [(if (.columns | index("not in reach")) then "saved, out of range" | tr else ("network|saved" | tr | if . == "network|saved" then "saved" else . end) end)] else . end) else . end)
+            | .rows |= map(if $s == "notes" and (.tool.name // "") == "notes_open" then .tool.said = "edit" else . end)
+            | .rows |= map(if (.tool.name // "") == "wifi_setup" then .tool.said = "set up" else . end)
+            | .rows |= map(if .id == "scanners:row:setup" then .tool = {name: "printers_setup", arguments: {}, said: "set up"} | .row_kind = "does" else . end)' | provide_rows_more "$1" | provide_rows_place "$1" && _prs=0 || _prs=$?
     PANEL_FACTS=''; THEME_ENUM_NOW=''; WIFI_TOOL_READ=''; WIN_FACTS_READ=''   # the next read sees a palette saved, a manager started meanwhile
     read_once_end; ROWS_READ=''   # and a device plugged in meanwhile
     return "$_prs"
@@ -1060,37 +1075,53 @@ provide_rows_layout() {   # stdin: the layout section's rows -> the same with ea
           | map(select(.group == "also open")) + map(select(.group != "also open")))'
 }
 provide_rows_more() {   # provide_rows_more SECTION -- stdin: a rows resource -> the same with one row a thing, its other steps in more, and its page
-    jq -c --arg s "$1" '
+    jq -c --arg s "$1" --argjson page "$([ "${PANEL_FACTS:-}" = 1 ] && echo true || echo false)" '
         def step($n; $a; $w): {name: $n, arguments: $a, said: $w};
         def b64: @base64 | gsub("="; "") | gsub("[+]"; "-") | gsub("/"; "_");
         ([.rows[] | select(.tool.name == "wifi_connect" or .tool.name == "wifi_disconnect") | .tool.arguments.name]) as $around
         | ([.rows[] | select(.tool.name == "wifi_forget") | .tool.arguments.name]) as $saved
-        | ([.rows[] | select(.tool.name == "bt_remove") | .tool.arguments.name]) as $paired
+        | ([.rows[] | select(.tool.name == "bluetooth_forget") | .tool.arguments.name]) as $paired
         | ([.rows[] | select(.tool.name == "storage_unmount") | .tool.arguments.name]) as $mounted
         | ([.rows[] | select(.tool.name == "storage_eject") | {key: .group, value: .tool.arguments}] | from_entries) as $drives
+        | ([.rows[] | select(.tool.name == "storage_lock" and $page) | {key: .text, value: .tool.arguments}] | from_entries) as $locks
+        | ([.rows[] | select((.group // "") as $g | $g != "" and ($drives | has($g)) and (.tool == null or ((.tool.name // "") | test("^storage_(open|mount|unlock)$")))) | .tool.arguments.name // empty]) as $hosts
         | ([.rows[] | select((.tool.name // "") | test("^storage_(disconnect|forget|login)$")) | {a: .tool.arguments.address, s: step(.tool.name; .tool.arguments;
-             (if .tool.name == "storage_login" then (if .tool.arguments.state == "on" then "connect at login" else "stop at login" end) else (.tool.name | ltrimstr("storage_")) end))}]) as $shares
+             (if .tool.name == "storage_login" then (if .tool.arguments.state == "on" then "connect at login" else "stop connecting at login" end) else (.tool.name | ltrimstr("storage_")) end))}]) as $shares
         | .rows |= map(
             (.tool.name // "") as $t | (.tool.arguments.name // "") as $n | (.group // "") as $g
             | if $s == "wifi" and $t == "wifi_forget" then
                 (if ($around | index([$n])) then empty
-                 else {id: ("wifi:saved " + $n), sign: "blank", text: (.text | sub("^forget "; "")), tool: null, more: [step("wifi_forget"; {name: $n}; "forget")], columns: ["saved, not around"], children: null, group: null} end)
+                 else {id: ("wifi:saved " + $n), sign: "blank", text: (.text | sub("^forget "; "")), tool: null, more: [step("wifi_forget"; {name: $n}; "forget")], columns: ["saved, out of range"], children: null, group: null} end)
               elif $s == "wifi" and ($t == "wifi_connect" or $t == "wifi_disconnect") and ($saved | index([$n])) then .more += [step("wifi_forget"; {name: $n}; "forget")]
-              elif $s == "bt" and $t == "bt_remove" then empty
-              elif $s == "bt" and ($t == "bt_connect" or $t == "bt_disconnect") and ($paired | index([$n])) then .more += [step("bt_remove"; {name: $n}; "remove")]
+              elif $s == "bluetooth" and $t == "bluetooth_forget" then empty
+              elif $s == "bluetooth" and ($t == "bluetooth_connect" or $t == "bluetooth_disconnect") and ($paired | index([$n])) then .more += [step("bluetooth_forget"; {name: $n}; "forget")]
               elif $s == "storage" and ($t == "storage_unmount" or $t == "storage_eject") then empty
+              elif $s == "storage" and $page and $t == "storage_lock" then
+                  (.text as $tx | if ($hosts | index([$tx])) then empty   # the volume it opened takes lock among its actions
+                   else .tool as $lk | .tool = null | .more = [step("storage_lock"; $lk.arguments; "lock")] + (if $drives | has($g) then [step("storage_eject"; $drives[$g]; "eject")] else [] end) end)   # none listed: its own row keeps lock and eject
               elif $s == "storage" and ($t | test("^storage_(disconnect|forget|login)$")) then empty
               elif $s == "storage" and ($t == "storage_open" or $t == "storage_connect") and ((.tool.arguments.name // .tool.arguments.address // "") | test("^(smb|nfs)://")) then
-                  (.tool.arguments.name // .tool.arguments.address) as $na | .more += [$shares[] | select(.a == $na) | .s]
+                  (.tool.arguments.name // .tool.arguments.address) as $na
+                  | if $page then .more += [{name: "storage_view", arguments: {}, said: "view", children: ("spark-shell://storage/rows/drive/" + ($na | b64))}] + [$shares[] | select(.a == $na) | .s] | .network = true   # its page holds the rest (group four)
+                    else .more += [$shares[] | select(.a == $na) | .s] end
               elif $s == "storage" and $g != "" and ($drives | has($g)) and ($t == "storage_open" or $t == "storage_mount" or $t == "storage_unlock" or .tool == null) then
-                  .more += ((if $t == "storage_open" and ($mounted | index([$n])) then [step("storage_unmount"; {name: $n}; "unmount")] else [] end) + [step("storage_eject"; $drives[$g]; "eject")])
+                  .more += ((if $t == "storage_open" and ($mounted | index([$n])) and ($page | not) then [step("storage_unmount"; {name: $n}; "unmount")] else [] end)
+                      + (if $locks | has($n) then [step("storage_lock"; $locks[$n]; "lock")] else [] end) + [step("storage_eject"; $drives[$g]; "eject")])
               else . end)
+        | .rows |= map(if $s == "storage" and (.tool.name // "") == "storage_unlock" then .row_kind = "does" else . end)   # unlock is a step: its value muted as a step value is; it asks a password in its form
         | .rows |= map(
             if ($s == "apps" and .tool.name == "apps_open") or ($s == "reminders" and .date != null)
                or ($s == "window" and .tool.name == "window_focus") or ($s == "layout" and .tool.name == "layout_open")
                or ($s == "wifi" and (.tool.name == "wifi_connect" or .tool.name == "wifi_disconnect" or (.id | startswith("wifi:saved "))))
-               or ($s == "bt" and ((.tool.name // "") | test("^bt_(connect|disconnect|pair)$"))) or ($s == "storage" and (((.tool.name // "") | test("^storage_(open|mount)$")) or (.tool.name == "storage_connect" and (.tool.arguments.address // "") != "")))
-            then .page = ("spark-shell://" + $s + "/page/" + (.id | b64)) else . end)'
+               or ($s == "bluetooth" and ((.tool.name // "") | test("^bluetooth_(connect|disconnect|pair)$"))) or ($s == "storage" and (((.tool.name // "") | test("^storage_(open|mount)$")) or (.tool.name == "storage_connect" and (.tool.arguments.address // "") != "")))
+            then (if .network then . else .page = ("spark-shell://" + $s + "/page/" + (.id | b64)) end) else . end | del(.network))
+        # home page of storage (group four): a drive of one volume has no heading, its volume stands alone; the system
+        # disk opens disk usage
+        | if $s == "storage" and $page then
+            ([.rows[] | .group // empty] | group_by(.) | map({key: .[0], value: length}) | from_entries) as $count
+            | .rows |= map(if (.group // "") != "" and .group != "network drives" and $count[.group] == 1 then .group = null else . end
+                | if .id == "storage:row:system-disk" then .children = "spark-shell://system/rows/space" else . end)
+          else . end'
 }
 provide_wall_rows() {   # -> the wallpaper list as a rows resource: the drawings with a preview each, a picture of yours, a color, the ground
     _tp=$(thumb_palette)
@@ -1197,7 +1228,7 @@ provide_clock_rows() {   # the calendar's clock: the timers and the stopwatch (#
 provide_title() { [ "$1" != about ] || return 0; [ "$1" != system ] || return 0; [ "$1" != files ] || { files_home_state; return; }; [ "$1" != display ] || { display_state; return; }; panel_title "$1" | sed -n 1p | sed "s/^$1 *//" | scrub_text; }
 
 tool_args_bad() {   # tool_args_bad ARGUMENTS -> why they do not fit the tool (tool_spec's _tp, _tk, _tq and _te), nothing when they do
-    case $_ts in vpn|firewall)
+    case $_ts:$_ta in firewall:read) ;; vpn:*|firewall:*)
         _cb=$(printf '%s' "$1" | python3 -I "$REPO/lib/${_ts}_contract.py" check "${_ts}_$(printf '%s' "$_ta" | tr - _)") && [ -z "$_cb" ] && return
         printf '%s\n' "${_cb:-the arguments could not be checked}"   # a checker that ends without a reason refuses too
         return ;;

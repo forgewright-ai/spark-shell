@@ -148,6 +148,7 @@ cmd_dialog() {   # cmd_dialog [SECTION|about|chat] -- home, its conversation, or
     # at once and falls back to the terminal's window
     [ "$_dwin" != own ] || [ -n "${WAYLAND_DISPLAY:-}" ] || { echo "$(tl 'no Wayland compositor here: the dialog opens no window of its own')"; return 1; }
     config_load
+    case ${1:-} in bat) refuse_in dialog "$(tl 'bat is not a section: the battery is on power')" ;; esac   # a bar block with no page: the battery is a group on power (group four)
     [ "$OS" != Darwin ] || refuse_in dialog "the dialog is the Linux desktop's; in a terminal here, spark-shell panel"
     command -v jq >/dev/null 2>&1 || refuse_in dialog "jq is not installed (spark-shell on)"
     pm_detect; theme_load; SND=$(snd_tool)
@@ -170,7 +171,9 @@ cmd_dialog() {   # cmd_dialog [SECTION|about|chat] -- home, its conversation, or
     done
     case " $* " in *" provide files "*) ;; *) set -- "$@" --provider "$REPO/spark-shell provide files" ;; esac
     # Keep Network reachable even with no wired device. The provider explains its state.
-    case " $* " in *" provide lan "*) ;; *) [ "$OS" != Linux ] || set -- "$@" --provider "$REPO/spark-shell provide lan" ;; esac
+    case " $* " in *" provide wired "*) ;; *) [ "$OS" != Linux ] || set -- "$@" --provider "$REPO/spark-shell provide wired" ;; esac
+    # wi-fi too: a radio the bar notices after home started opens its page, never "this computer has no wi-fi page"
+    case " $* " in *" provide wifi "*) ;; *) [ "$OS" != Linux ] || set -- "$@" --provider "$REPO/spark-shell provide wifi" ;; esac
     case " $* " in *" provide clock "*) ;; *) set -- "$@" --provider "$REPO/spark-shell provide clock" ;; esac   # clock: the calendar opens from any view
     [ "$DESKTOP" != sway ] || set -- "$@" --provider "$REPO/spark-shell provide clipboard"   # the history's page: Super+Shift+V, on or off
     case $_first in '') ;; *) set -- "$@" --home "$_first" ;; esac

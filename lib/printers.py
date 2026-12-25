@@ -22,8 +22,7 @@ class Refused(Exception):
     pass
 
 
-ADMIN = tr("CUPS lets only its administrators change printers, and this account is not one of them "
-         "(the lpadmin group on most systems)")
+ADMIN = tr("needs an administrator")   # CUPS changes printers for its administrators alone: the page's fact (src/printers.sh)
 SCHEMES = ("dnssd", "ipp", "ipps", "http", "https", "socket", "lpd", "usb")
 IPP = ("ipp", "ipps", "http", "https")
 TEST_PAGES = ("/usr/share/cups/data/default-testpage.pdf", "/usr/share/cups/data/testprint")
@@ -186,7 +185,7 @@ def discover():
             current[match[1]] = clean(match[2])
     added = queue_uris()
     models = {queue["model"].lower(): queue["name"] for queue in status()["queues"] if queue["model"]}
-    seen = {}
+    groups = []   # [names and models, entries]: one printer each
     for device in devices:
         uri = device["uri"]
         if not uri_ok(uri):
@@ -196,11 +195,17 @@ def discover():
         name = re.sub(r" \(driverless\)$", "", device.get("info", "")) or model
         if not name:
             continue
-        key = (model or name).lower()
-        seen.setdefault(key, []).append({"uri": uri, "name": name, "model": model,
-                                          "kind": "usb" if uri.startswith("usb:") else "network",
-                                          "driverless": rank(uri) <= 1, "rank": rank(uri),
-                                          "added": added.get(uri, ""), "like": models.get(model.lower(), "") if model else ""})
+        # one printer found by more than one way (dnssd's IPP and its raw port, the driverless backend, SNMP) is one
+        # row: entries that share a model or a name are one printer (a Debian VM, 2026-12-25, listed one twice)
+        keys = {name.lower(), model.lower()} - {""}
+        joined = [group for group in groups if keys & group[0]]
+        group = [keys.union(*(g[0] for g in joined)), [entry for g in joined for entry in g[1]]]
+        groups = [g for g in groups if all(g is not j for j in joined)] + [group]
+        group[1].append({"uri": uri, "name": name, "model": model,
+                         "kind": "usb" if uri.startswith("usb:") else "network",
+                         "driverless": rank(uri) <= 1, "rank": rank(uri),
+                         "added": added.get(uri, ""), "like": models.get(model.lower(), "") if model else ""})
+    seen = {i: g[1] for i, g in enumerate(groups)}
     printers, uris = [], set()
     for group in seen.values():
         best = min(item["rank"] for item in group)
@@ -306,14 +311,37 @@ def add(value, name="", driver=""):
     args = ["-p", name, "-E", "-v", uri, "-m", model, "-o", "printer-is-shared=false"]
     if listed:
         args += ["-D", listed["name"]]
+    made = name.lower() not in queues   # checked above: a queue there before this call is never this add's to remove
+
+    def failed(reason):
+        """A failed add leaves no queue it made: lpadmin -x on the name only this call took. Its reason said once,
+        and a removal that fails said after it."""
+        if not made:
+            return Refused(reason)
+        try:
+            there = any(queue["name"] == name for queue in status()["queues"])
+        except Refused:
+            there = None   # the queues could not be read: try the removal, but never say a queue was made
+        if there is False:
+            return Refused(reason)
+        try:
+            native("lpadmin", "-x", name, seconds=30)
+        except Refused as exc:
+            if there:
+                return Refused("%s; %s" % (reason, tr("the queue %s it made could not be removed: %s") % (name, exc)))
+        return Refused(reason)
     try:
         native("lpadmin", *args, seconds=90)
     except Refused as exc:
         if str(exc) == ADMIN or model != "everywhere":
-            raise
-        raise Refused(tr("the printer did not answer as a driverless printer; check that it is on, or add it from the list")) from exc
-    if not any(queue["name"] == name for queue in status()["queues"]):
-        raise Refused(tr("CUPS did not list the new printer, so the add is not confirmed"))
+            raise failed(str(exc)) from exc
+        raise failed(tr("the printer did not answer as a driverless printer; check that it is on, or add it from the list")) from exc
+    try:
+        listed_now = any(queue["name"] == name for queue in status()["queues"])
+    except Refused as exc:
+        raise failed(str(exc)) from exc
+    if not listed_now:
+        raise failed(tr("CUPS did not list the new printer, so the add is not confirmed"))
     return {"receipt": tr("added %s") % name, "name": name}
 
 
@@ -342,8 +370,9 @@ def test_page(target):
     match = re.search(r"request id is (\S+)", out)
     if not match:
         raise Refused(tr("CUPS gave the test page no job number, so it is not confirmed"))
-    said = tr("test page sent to %s as job %s") % (target, match[1])
-    return {"receipt": said + (tr(", which waits while the printer is paused") if not queue["enabled"] else "")}
+    if not queue["enabled"]:
+        return {"receipt": tr("test page sent to paused %s as job %s, it waits") % (target, match[1])}
+    return {"receipt": tr("test page sent to %s as job %s") % (target, match[1])}
 
 
 def shown(key, value):

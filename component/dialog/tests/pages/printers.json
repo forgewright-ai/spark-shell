@@ -29,7 +29,7 @@
         }
       ],
       "columns": [
-        "default, ready"
+        "ready"
       ],
       "children": "spark-shell://printers/rows/printer/Office",
       "group": null,

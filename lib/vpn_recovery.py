@@ -82,8 +82,11 @@ def discover(native, folder=None, after=""):
                 eligible = available(record)
             except Refused:
                 eligible = False
+            # the family a change of addresses, routes or dns was made to, for the page to say which change it undoes
+            value = record.get("value")
+            family = value.get("family") if isinstance(value, dict) and value.get("family") in (4, 6) else None
             rows.append({"id": token, "name": profile["name"], "uuid": profile["uuid"],
-                         "action": record["action"], "phase": record["phase"], "available": eligible})
+                         "action": record["action"], "phase": record["phase"], "available": eligible, "family": family})
     native.check()
     return {"rows": sorted(rows, key=lambda row: row["id"]), "complete": not (next_page or invalid),
             "unreadable": invalid, "next": next_page}

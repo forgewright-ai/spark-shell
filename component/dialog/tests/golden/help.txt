@@ -10,7 +10,7 @@
                                                             
   when something is wrong                                   
     no sound: check the output and its level             ▸  
-    no network: check the wire or the Wi-Fi              ▸  
+    no network: check the wire or the wi-fi              ▸  
     a screen is wrong: check its size, scale and place   ▸  
     the bar is missing: check that it is shown           ▸  
     voice does not hear: check the microphone and its…   ▸  

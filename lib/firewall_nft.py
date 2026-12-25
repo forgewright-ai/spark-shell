@@ -417,6 +417,24 @@ class Nft:
             self._expression(rule, 'immediate', ((1, 0), (3, 1)))
             return self._rule_message(rule)
 
+    def mdns(self, chain, family, direction):
+        """Network discovery's rule: UDP port 5353 sent to the local mDNS group, 224.0.0.251 or ff02::fb, alone."""
+        if family not in (4, 6) or type(family) is not int or direction not in ('input', 'output'):
+            raise Refused('choose a native network discovery traffic direction')
+        group = bytes([224, 0, 0, 251]) if family == 4 else bytes.fromhex('ff0200000000000000000000000000fb')
+        with self._rule(chain, None) as rule:
+            self._expression(rule, 'meta', ((1, 15), (2, 1)))  # NFT_META_NFPROTO
+            self._expression(rule, 'cmp', ((1, 1), (2, 0)), blobs=((3, bytes([2 if family == 4 else 10])),))
+            self._expression(rule, 'meta', ((1, 16), (2, 1)))  # NFT_META_L4PROTO
+            self._expression(rule, 'cmp', ((1, 1), (2, 0)), blobs=((3, bytes([17])),))
+            # network header destination address: IPv4 at 16, four bytes; IPv6 at 24, sixteen
+            self._expression(rule, 'payload', ((1, 1), (2, 1), (3, 16 if family == 4 else 24), (4, len(group))))
+            self._expression(rule, 'cmp', ((1, 1), (2, 0)), blobs=((3, group),))
+            self._expression(rule, 'payload', ((1, 1), (2, 2), (3, 2), (4, 2)))  # transport destination port
+            self._expression(rule, 'cmp', ((1, 1), (2, 0)), blobs=((3, struct.pack('!H', 5353)),))
+            self._expression(rule, 'immediate', ((1, 0), (3, 1)))
+            return self._rule_message(rule)
+
 
 def sys_linux():
     import sys

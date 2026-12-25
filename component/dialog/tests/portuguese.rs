@@ -2,6 +2,7 @@
 // which a process reads once, so these tests stand alone in their own process and set it before anything is said.
 mod common;
 mod grid;
+mod network;
 mod pictures;
 mod sheet;
 use serde_json::json;
@@ -148,7 +149,14 @@ fn the_firewall_page_says_its_rules_and_defaults_in_portuguese() {
         .iter()
         .map(|r| format!("{}|{}|{}", r.text, r.columns.join(","), r.group.as_deref().unwrap_or("")))
         .collect();
-    assert_eq!(said, ["entrada|bloqueado|", "sa\u{ed}da|permitido|", "adicionar uma regra||regras"]);
+    assert_eq!(
+        said,
+        [
+            "tr\u{e1}fego de entrada|bloqueado|",
+            "tr\u{e1}fego de sa\u{ed}da|permitido|",
+            "adicionar uma regra||regras"
+        ]
+    );
 }
 
 /// The sign-in and lock cards say every word in the language, the PAM question too, and the day in
@@ -277,4 +285,94 @@ fn a_players_title_takes_the_row_up_to_its_name_in_portuguese() {
     portuguese();
     let found: Vec<String> = [12.0, 16.0].into_iter().flat_map(common::player_rows_hold).collect();
     assert!(found.is_empty(), "{found:#?}");
+}
+
+/// The network pages at 600 wide: no word of ours cut, and the network named as the network, never a color (the UI/UX
+/// manager, 2026-12-25).
+#[test]
+fn the_network_pages_cut_none_of_our_words_at_600_wide() {
+    portuguese();
+    for page in ["network", "wi-fi", "bluetooth", "ip address"] {
+        let mut a = network::settings(&[]);
+        if page == "ip address" {
+            network::ip_address(&mut a);
+        } else {
+            network::open(&mut a, page);
+        }
+        let s = network::scene_of(&mut a);
+        let cut: Vec<String> = common::words(&s).into_iter().map(|w| w.0).filter(|w| w.contains('\u{2026}')).collect();
+        assert!(cut.is_empty(), "{page}: {cut:?}");
+        let all: Vec<String> = common::words(&s).into_iter().map(|w| w.0).collect();
+        assert!(
+            !all.iter().any(|w| w.contains("rojo") || w.contains("vermelh")),
+            "{page}: the network as a color: {all:?}"
+        );
+    }
+}
+
+/// A settings page is named as its row names it, under the setting context: printing is "impressao", never the
+/// printer's state word "imprimindo", which the catalog holds under the same English word. The other pages of the
+/// system group have no second entry and read their one word.
+#[test]
+fn the_system_group_s_pages_are_named_as_their_rows_in_portuguese() {
+    portuguese();
+    for (label, name) in [
+        ("printers", "impress\u{e3}o"),
+        ("storage", "armazenamento"),
+        ("notifications", "notifica\u{e7}\u{f5}es"),
+        ("power", "energia"),
+        ("accounts", "contas"),
+    ] {
+        let a = common::tree_page(label, 600.0, 834.0);
+        assert_eq!(a.title(), name, "{label}");
+    }
+    assert_eq!(tr("printing"), "imprimindo", "the state word stays the printer's");
+}
+
+/// Every settings page is found on home by its name in the language, and stands first when typed whole.
+#[test]
+fn every_page_is_found_by_its_name_in_the_language() {
+    portuguese();
+    let missed = network::pages_not_found_by_their_names();
+    assert!(missed.is_empty(), "{missed:?}");
+}
+
+/// A fact's value is read whole at 600 wide: a long one takes the lines under its name.
+#[test]
+fn a_long_fact_value_is_whole_at_600_wide() {
+    portuguese();
+    let cut = network::facts_cut_at_600();
+    assert!(cut.is_empty(), "{cut:?}");
+}
+
+/// A row's long name stands whole at 600 wide; its value moves over, and is the one cut.
+#[test]
+fn a_long_row_name_is_whole_at_600_wide() {
+    portuguese();
+    let cut = network::names_cut_at_600();
+    assert!(cut.is_empty(), "{cut:?}");
+}
+
+/// About's values stand whole at 600 wide: a long one wraps at the row's size, never drawn small or cut.
+#[test]
+fn about_is_whole_at_600_wide() {
+    portuguese();
+    let cut = network::about_cut_at_600();
+    assert!(cut.is_empty(), "{cut:?}");
+}
+
+/// Power's battery facts stand at a row's pitch, each value whole on its line.
+#[test]
+fn battery_facts_are_one_fact_look() {
+    portuguese();
+    let (pitch, cut) = network::battery_facts();
+    assert_eq!(pitch, vec![44.0, 44.0]);
+    assert!(cut.is_empty(), "{cut:?}");
+}
+
+/// A drive's own name is the person's word, never translated.
+#[test]
+fn a_drives_own_name_is_never_translated() {
+    portuguese();
+    assert_eq!(network::drive_names(), ["media", "backup", "photos", "media"]);
 }

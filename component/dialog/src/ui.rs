@@ -1078,6 +1078,9 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
             };
             pen.put(4, y, &words, pal.fg, false, lit);
         }
+        Item::QuestionOther => {
+            pen.put(4, y, &app.question_other(), pal.fg, false, lit);
+        }
         Item::Conn(k) => {
             if *k == 0 {
                 pen.put(4, y, app.glyphs.dot, pal.accent, false, false);
@@ -2006,13 +2009,30 @@ fn row_words(row: &crate::model::Row) -> std::borrow::Cow<'_, str> {
     match row.signal {
         Some(v) => {
             let (name, rest) = crate::signal::around(&row.text);
-            format!("{name} {}{rest}", crate::signal::bars(v)).into()
+            format!("{name} {}{rest}", crate::signal::bars(v.level)).into()
         }
         None => row.text.as_str().into(),
     }
 }
 
+/// What the settings list says beside setting LABEL's name: its state, a page of one row's step word or fact, else
+/// its purpose.
+pub fn setting_words_of(app: &App, label: &str) -> String {
+    crate::app::SETTINGS
+        .iter()
+        .find(|s| s.0 == label)
+        .map_or_else(String::new, |s| setting_words(app, s.0, s.2))
+}
+
 pub(crate) fn setting_words(app: &App, label: &str, purpose: &str) -> String {
+    // a page of one row: its step's word (the hint, never the state's word) or its fact's value, in the line's place
+    if let Some((p, r)) = crate::app::SETTINGS.iter().position(|s| s.0 == label).and_then(|i| app.setting_alone(i)) {
+        let row = &app.providers[p].rows.rows[r];
+        return match &row.tool {
+            Some(_) => app.enter_word(row).unwrap_or_default(),
+            None => row.columns.first().cloned().unwrap_or_else(|| row.text.clone()),
+        };
+    }
     let state = if label == "talk" {
         Some(spark_theme::lang::tr(if app.talk == Talk::Off { "off" } else { "click the mic" }))
     } else {

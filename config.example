@@ -120,8 +120,8 @@ TOUCHPAD_CLICK=standard
 TOUCHPAD_TYPING_OFF=on
 TOUCHPAD_MOUSE_OFF=off
 
-# Do not disturb: yes keeps the desktop's notifications out of sight (a
-# critical one still shows) until you turn it off, logins included.
+# Do not disturb: yes keeps notifications out of sight, a critical one
+# still shows, until you turn it off, logins included.
 # spark-shell desktop notifications do-not-disturb on or off sets this.
 DO_NOT_DISTURB=no
 
@@ -132,20 +132,20 @@ DO_NOT_DISTURB=no
 # this.
 MEMORY_GUARD=yes
 
-# The low battery warning: one notification when the machine's battery
+# The low battery warning: one notification when the computer's battery
 # falls to 15 percent and one more at 5, which stays until dismissed.
 # Never while it charges, and never for a mouse or a keyboard.
 BATTERY_WARNING=yes
 
 # At the battery's last level (3 percent, or above where upower acts),
-# a card counts down a minute and the machine shuts down cleanly,
-# unless it is plugged in or the card is cancelled. The power page
+# a card counts down a minute and the computer shuts down cleanly,
+# unless it is plugged in or the card is cancelled. settings > power
 # turns both on or off.
 BATTERY_SHUTDOWN=yes
 
 # The bar on the desktop's screen: yes (shown) or no (hidden). It shows
 # the workspaces, then minimized windows, a reminder that is due,
-# what plays, lan, bluetooth, wifi, sound out and mic, brightness, the
+# what plays, wired, bluetooth, wi-fi, sound out and mic, brightness, the
 # keyboard's layout, battery, cpu, memory, temperature and disk (hidden
 # until shown), the time and the notifications, each only when this
 # machine has it. spark-shell bar on|off --desktop sets this.

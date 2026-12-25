@@ -246,19 +246,20 @@ pub fn ai_access() -> &'static str {
 /// Steps this machine counts as risky whatever their provider says (the hint is the provider's word,
 /// the risk is decided here): a saved password gone, a window closed with its work, a layout written
 /// over, a new device trusted.
-pub const LOCAL_RISK: [&str; 3] = ["wifi_forget", "window_close", "bt_pair"];
+pub const LOCAL_RISK: [&str; 3] = ["wifi_forget", "window_close", "bluetooth_pair"];
 
 /// Steps a person's own pick runs with no question, though their provider asks for a person's grant: a network
 /// or a device connected or let go, a radio's power, a drive mounted, opened or ejected, a network drive
 /// connected, let go or set to connect at login. They asked nothing until v0.179 (a network drive, new in
 /// v0.183, asked after its password) and ask nothing on any desktop: the pick is the yes, and the grant goes
 /// with it. A plan's step and an undo of the same tools still wait for their question.
-pub const OWN_PICK: [&str; 12] = [
+pub const OWN_PICK: [&str; 13] = [
+    "wifi_power",
     "wifi_connect",
     "wifi_disconnect",
-    "bt_connect",
-    "bt_disconnect",
-    "bt_power",
+    "bluetooth_connect",
+    "bluetooth_disconnect",
+    "bluetooth_power",
     "storage_mount",
     "storage_unmount",
     "storage_open",
@@ -277,7 +278,7 @@ pub const REMOVALS: [&str; 16] = [
     "storage_forget",
     "clipboard_remove",
     "wifi_forget",
-    "bt_remove",
+    "bluetooth_forget",
     "keyboard_remove",
     "printers_remove",
     "vpn_remove",
@@ -368,6 +369,8 @@ pub const DESTS: [Dest; 9] = [
     },
 ];
 pub const SETTINGS_DEST: usize = 5;
+/// About's page: system's, its rows spark-shell's facts and the machine's (group four).
+pub const ABOUT_PAGE: &str = "spark-shell://system/rows/details";
 pub const HELP_DEST: usize = 7;
 pub const SYSTEM_DEST: usize = 6;
 pub const CALENDAR_DEST: usize = 4;
@@ -396,15 +399,15 @@ pub const SETTINGS: [(&str, &str, &str); 16] = [
     ("bar", "bar", "the status bar"),
     ("home", "home dialog", "apps, search and ask"),
     ("wifi", "wi-fi", "networks"),
-    ("bt", "bluetooth", "devices nearby"),
-    ("lan", "network", "wired, VPN and firewall"),
+    ("bluetooth", "bluetooth", "devices nearby"),
+    ("wired", "network", "wired, vpn, firewall"),
     ("output", "sound", "output, microphone, media"),
-    ("storage", "storage", "drives and free space"),
+    ("storage", "storage", "drives, network drives, free space"),
     ("keyboard", "input", "keyboard, mouse, touchpad"),
-    ("printers", "printing", "printers and scanners"),
-    ("notifications", "notifications", "do not disturb, the last few"),
-    ("power", "power", "lock, suspend, restart"),
-    ("accounts", "accounts", "people, passwords, AI access"),
+    ("printers", "printing", "printers, scanners"),
+    ("notifications", "notifications", "do not disturb, history"),
+    ("power", "power", "lock, log out, shut down"),
+    ("accounts", "accounts", "users, passwords, ai access"),
     // the clock's settings and the language on one page (the owner, 2026-12-24: "Why so many levels and the empty
     // screen?"), the page the Calendar's time row opens too
     ("clock", "time & language", "time zone, time format, language"),
@@ -418,11 +421,23 @@ pub const PRIVATE_SECTIONS: [&str; 3] = ["passwords", "accounts", CLIPBOARD_SECT
 /// The clipboard's history (A4): its entries show on its own page alone, never among Home's finds.
 pub const CLIPBOARD_SECTION: &str = "clipboard";
 
+/// A network target's two sentences, whole for the catalogs: none in the list, and which one of those listed.
+const NETWORK_ASKS: [(&str, &str, &str); 8] = [
+    ("network", "no network here", "Which network?"),
+    ("bluetooth device", "no bluetooth device here", "Which bluetooth device?"),
+    ("bluetooth adapter", "no bluetooth adapter here", "Which bluetooth adapter?"),
+    ("vpn profile", "no vpn profile here", "Which vpn profile?"),
+    ("vpn change", "no vpn change here", "Which vpn change?"),
+    ("network adapter", "no network adapter here", "Which network adapter?"),
+    ("firewall", "no firewall here", "Which firewall?"),
+    ("firewall rule", "no firewall rule here", "Which firewall rule?"),
+];
+
 /// The group a row of Settings sits under, its heading (#137).
 pub fn setting_group(label: &str) -> &'static str {
     match label {
         "theme" | "display" | "bar" | "home" => "appearance",
-        "wifi" | "bt" | "lan" => "connect",
+        "wifi" | "bluetooth" | "wired" => "connect",
         "output" | "storage" | "keyboard" | "printers" => "devices",
         _ => "you",
     }
@@ -499,7 +514,7 @@ pub fn thing_of(label: &str) -> &'static str {
         "window" => "Window",
         "layout" => "Layout",
         "wifi" => "Network",
-        "bt" => "Device",
+        "bluetooth" => "Device",
         "storage" => "Drive",
         "theme" => "Theme",
         _ => "File",
@@ -547,6 +562,8 @@ pub fn verb_of(tool: &str) -> &'static str {
         "open" | "terminal" | "focus" | "new" => "Open",
         "connect" | "pair" => "Connect",
         "disconnect" => "Disconnect",
+        // the firewall not read: Enter checks it (the UI/UX manager, 2026-12-25)
+        "read" => "Check",
         "forget" => "Forget",
         "close" => "Close",
         "mute" => "Mute",
@@ -1171,6 +1188,8 @@ pub enum Item {
     /// A question's two rows (the dialog design notes, v0.127): the verb, which acts, and keep working, which lets the
     /// step go. The page stands in for the typed yes wherever a step is risky.
     Question(bool),
+    /// A question's other answer, between the verb and keep working: an account's remove with its home folder deleted.
+    QuestionOther,
     /// A row of help (the dialog design notes, v0.127): what you do, the key that does it, drawn as a chip, and the page
     /// its subject belongs to, which Enter opens; none for a reference row, drawn muted (#a4-help-rework).
     Key(String, String, Option<crate::help::Go>),
@@ -1369,6 +1388,8 @@ pub struct App {
     /// The row a value was just changed on: the light stays on it while the list around it changes
     /// (the receipt and the Undo row come in above it), until a key moves it.
     pub keep_lit: Option<String>,
+    /// A page just opened that lights its row in use once its rows are read: wi-fi's network, bluetooth's device.
+    pub arrive: Option<usize>,
     /// Where the bar stood when a question's page opened (its sel, in the list or not): put back when the question
     /// is answered or let go, so keep working comes back to the row it was asked from (v0.129).
     pub question_back: Option<(usize, bool)>,
@@ -1501,7 +1522,18 @@ fn key_settings_steps(rows: &mut [model::Row], key: &str) {
     }
 }
 
-/// The removal key worn by each row's own removal, so its actions show it.
+impl App {
+    /// A provider's rows as a read gives them their keys: new, a setting's open and the removal's key, each worn by its
+    /// step. A test or a picture that sets rows by hand calls it so its rows show what a read's show.
+    pub fn key_rows(&self, rows: &mut [model::Row]) {
+        key_new_rows(rows, self.cfg.keys.label(HintKey::New));
+        key_settings_steps(rows, self.cfg.keys.label(HintKey::Open));
+        key_removals(rows, self.cfg.keys.label(HintKey::Delete));
+    }
+}
+
+/// The removal key worn by each row's own removal, so its actions show it: Delete, which removes the lit row whenever
+/// the list has the keys (a bluetooth device's forget, the designer, 2026-12-25); F8 still does.
 fn key_removals(rows: &mut [model::Row], key: &str) {
     if key.is_empty() {
         return;
@@ -1648,6 +1680,7 @@ impl App {
             palette: None,
             last_view: None,
             keep_lit: None,
+            arrive: None,
             question_back: None,
             list_keys: false,
             pixels: false,
@@ -2157,12 +2190,12 @@ impl App {
         let active = self
             .running
             .as_ref()
-            .is_some_and(|(provider, _, step)| *provider == idx && step.call.name == "bt_pair");
+            .is_some_and(|(provider, _, step)| *provider == idx && step.call.name == "bluetooth_pair");
         let native = !self.cfg.spark_shell.is_empty()
             && self
                 .servers
                 .iter()
-                .any(|s| s.idx == idx && s.argv == [self.cfg.spark_shell.clone(), "provide".into(), "bt".into()]);
+                .any(|s| s.idx == idx && s.argv == [self.cfg.spark_shell.clone(), "provide".into(), "bluetooth".into()]);
         let kind = p.get("kind").and_then(Value::as_str).unwrap_or("");
         if active && native && kind == "dismiss" {
             if matches!(&self.mode, Mode::Pair { prov, kind, .. } if *prov == idx && kind == "display") {
@@ -2300,7 +2333,7 @@ impl App {
                     }
                     key_new_rows(&mut rows.rows, self.cfg.keys.label(HintKey::New));
                     key_settings_steps(&mut rows.rows, self.cfg.keys.label(HintKey::Open));
-                    key_removals(&mut rows.rows, self.cfg.keys.label(HintKey::Trash));
+                    key_removals(&mut rows.rows, self.cfg.keys.label(HintKey::Delete));
                     // rows landing under a search move the list: the light follows the words, or the row a key lit (#339)
                     let before = self.searching().then(|| self.picks().get(self.sel).cloned()).flatten().map(|it| {
                         let key = self.prov_of(&it).zip(self.row_ref(&it).map(|r| r.id.clone()));
@@ -2309,6 +2342,7 @@ impl App {
                     self.providers[idx].rows = rows;
                     self.hold_rows(idx);
                     self.providers[idx].ready = true;
+                    self.light_in_use();
                     if self.searching() {
                         self.relight(before);
                     }
@@ -2319,6 +2353,13 @@ impl App {
                             if uri == crate::notes::FOLDER {
                                 self.notes_arrive(p);
                             }
+                        }
+                    }
+                    if self.view == View::About && self.providers[idx].label == "system" {
+                        // opened on the about (the first desktop start): system's about page, once its provider answers
+                        if let Some(View::Folder(p, uri)) = self.about_page() {
+                            self.view = View::Folder(p, uri.clone());
+                            self.read_folder(p, &uri);
                         }
                     }
                     if self.view == View::Section(idx) {
@@ -2852,18 +2893,26 @@ impl App {
             .iter()
             .rposition(|it| matches!(it, Item::Row(_, r) if Self::pickable(&self.providers[p].rows.rows[*r])))
         {
-            if matches!(rows.get(last + 1), Some(Item::Row(..))) {
+            // but a fact the provider names one stands among the rows, as on every page of settings: wired's link
+            // speed under its ip address (the UI/UX manager, 2026-12-25)
+            // and an action dimmed in place stands where it does when it works: clear all with no history (the designer)
+            let named = |it: &Item| matches!(it, Item::Row(_, r) if matches!(self.providers[p].rows.rows[*r].kind, Some(crate::row_kind::RowKind::Fact | crate::row_kind::RowKind::Does)));
+            if matches!(rows.get(last + 1), Some(Item::Row(..))) && !rows[last + 1..].iter().all(named) {
                 rows.insert(last + 1, Item::Blank);
             }
         }
         if rows.is_empty() {
             return;
         }
-        if heading {
+        // a section whose rows begin in a group with no name stands under no heading of its own: the users on accounts
+        // (group four); nor does a bare one, the firewall on network (group three)
+        let unnamed = self.providers[p].rows.rows.first().is_some_and(|r| r.group.as_deref() == Some(""));
+        if heading && !unnamed && !crate::settings_tree::bare(&self.providers[p].label) {
             if !out.is_empty() {
                 out.push(Item::Blank);
             }
-            out.push(Item::Heading(section_name(&self.providers[p].label)));
+            // in the heading's own words: network's "wired" is cableada / cabeada, the bar's cable / cabo (the words file)
+            out.push(Item::Heading(spark_theme::lang::trc("heading", &section_name(&self.providers[p].label))));
             // its first group's rows follow its name: no second heading over them (input's keyboard, then layouts)
             if matches!(rows.first(), Some(Item::Heading(_))) {
                 rows.remove(0);
@@ -3209,7 +3258,8 @@ impl App {
         let lacks = |app: &mut Self, what: &str| {
             app.reply(
                 Mark::Note,
-                &spark_theme::lang::trf("this computer has no %s page", &spark_theme::lang::tr(what)),
+                // a page by its name, never its code ("wi-fi", not "wifi")
+                &spark_theme::lang::trf("this computer has no %s page", &spark_theme::lang::tr(&section_name(what))),
             );
         };
         match go {
@@ -3671,7 +3721,21 @@ impl App {
                     }
                     // what was typed, found, in groups of a kind each (#169): the best few of each, then a row that opens the rest
                     let all = self.found(self.query());
-                    for k in FOUND {
+                    // a page the words name whole stands first: "wi-fi" is the wi-fi page before the bar's wi-fi module
+                    // (a Debian install in Portuguese, 2026-12-24)
+                    let typed = self.query().trim().to_lowercase();
+                    let whole = |n: &str| {
+                        n.to_lowercase() == typed
+                            || spark_theme::lang::trc("setting", n).to_lowercase() == typed
+                            || spark_theme::lang::tr(n).to_lowercase() == typed
+                    };
+                    let named = all.iter().any(|(_, it)| match it {
+                        Item::Setting(i) => whole(SETTINGS[*i].1) || SETTINGS[*i].0 == typed,
+                        Item::Dest(d) => whole(DESTS[*d].name),
+                        _ => false,
+                    });
+                    let order = FOUND.iter().copied().filter(|k| !named || *k != Found::Pages);
+                    for k in named.then_some(Found::Pages).into_iter().chain(order) {
                         let of: Vec<Item> = all.iter().filter(|(f, _)| *f == k).map(|(_, it)| it.clone()).collect();
                         if of.is_empty() {
                             continue;
@@ -3980,14 +4044,20 @@ impl App {
                 .or_else(|| search::score(&words, also))
                 .or_else(|| search::score(&words, purpose).map(|_| search::NEAR))
         };
+        // a page by its name in the language too: "energia" is power, as the page names itself (a Debian install in
+        // Portuguese, 2026-12-25: the names with a context were searched in English alone)
+        let said = |name: &str| spark_theme::lang::trc("setting", name);
         for d in self.dests() {
-            if let Some(sc) = named(DESTS[d].name, "", DESTS[d].purpose) {
+            if let Some(sc) = named(DESTS[d].name, "", DESTS[d].purpose).or_else(|| search::score(&words, &spark_theme::lang::tr(DESTS[d].name))) {
                 add(Found::Pages, sc, DESTS[d].name, Item::Dest(d), &mut all);
             }
         }
         for i in self.settings() {
             let (_, name, purpose) = SETTINGS[i];
-            if let Some(sc) = named(name, &crate::settings_tree::also(i), purpose) {
+            if let Some(sc) = named(name, &crate::settings_tree::also(i), purpose)
+                .or_else(|| search::score(&words, &said(name)))
+                .or_else(|| search::score(&words, &spark_theme::lang::tr(purpose)).map(|_| search::NEAR))
+            {
                 add(Found::Pages, sc, name, Item::Setting(i), &mut all);
             }
         }
@@ -4348,7 +4418,14 @@ impl App {
         for l in q.note.iter().flat_map(|n| crate::ui::wrap(n, self.col_w().saturating_sub(8).max(10) as usize)) {
             list.push(Item::Text(format!("  {}", l), true));
         }
-        list.extend([Item::Blank, Item::Question(true), Item::Question(false)]);
+        list.push(Item::Blank);
+        // a question of three answers (an account's remove) is a list as a pick's values are: keep working first, then
+        // the two verbs (the UI/UX manager, 2026-12-25); a question of two keeps its verb first
+        if crate::question::other(&step.call).is_some() {
+            list.extend([Item::Question(false), Item::Question(true), Item::QuestionOther]);
+        } else {
+            list.extend([Item::Question(true), Item::Question(false)]);
+        }
         list
     }
 
@@ -4393,6 +4470,14 @@ impl App {
     }
 
     /// The verb's row of the question.
+    /// The other answer of the question asked now, where it has one (an account's remove, its home folder deleted).
+    pub fn question_other(&self) -> String {
+        match &self.mode {
+            Mode::Confirm(s) => crate::question::other(&s.call).map(|(w, _)| w).unwrap_or_default(),
+            _ => String::new(),
+        }
+    }
+
     pub fn question_verb(&self) -> String {
         match &self.mode {
             Mode::Confirm(s) => self.question(s).verb,
@@ -4431,7 +4516,7 @@ impl App {
                 .unwrap_or(false),
             Item::Model(i) => self.models.get(*i).map(|(_, s)| s == "serving" || s == "downloaded").unwrap_or(false),
             Item::TalkOpt => self.voice_on,
-            Item::ModelOpt | Item::Question(_) | Item::Key(..) | Item::HelpGo(..) | Item::HelpAll(..) => true,
+            Item::ModelOpt | Item::Question(_) | Item::QuestionOther | Item::Key(..) | Item::HelpGo(..) | Item::HelpAll(..) => true,
             Item::Planned(_) | Item::PlanUndo | Item::Sub(_) => true,
             Item::Hit(i) => self.hits.get(*i).is_some_and(|(_, r)| Self::pickable(r)),
             Item::Dest(_)
@@ -4800,6 +4885,19 @@ impl App {
                 self.sel = self.sel.min(n - 1);
             }
         }
+    }
+
+    /// The row a page opens on, among its picks: storage on its first plugged-in drive (the first row that ejects),
+    /// else on its first row, the system disk (page-changes storage 4); every other page on its first row.
+    pub(crate) fn opens_on(&self) -> usize {
+        let View::Section(p) = self.view else { return 0 };
+        if self.providers.get(p).is_none_or(|x| x.label != "storage") {
+            return 0;
+        }
+        self.picks()
+            .iter()
+            .position(|it| matches!(it, Item::Row(q, r) if self.providers[*q].rows.rows[*r].more.iter().any(|m| m.name == "storage_eject")))
+            .unwrap_or(0)
     }
 
     /// The first row that can be lit shows with the page at its top. A page of facts taller than the window (about)
@@ -6369,6 +6467,16 @@ impl App {
     }
 
     pub(crate) fn go(&mut self, v: View) {
+        // a page of one step or one fact never opens: the settings list does, its row lit (search, the bar, a link)
+        if let View::Section(p) = v {
+            if let Some(i) = self.alone_setting_of(p) {
+                self.go(View::Dest(SETTINGS_DEST));
+                if let Some(at) = self.picks().iter().position(|it| matches!(it, Item::Setting(k) if *k == i)) {
+                    (self.sel, self.in_list, self.list_keys) = (at, true, true);
+                }
+                return;
+            }
+        }
         self.notes_leave(&v);
         self.spark_said = None;
         let v = match v {
@@ -6376,6 +6484,9 @@ impl App {
             // the notes page: files' view of the notes folder, once its provider has made and named it (crate::notes)
             View::Section(p) if self.providers[p].label == "notes" && self.providers[p].ready => View::Folder(p, crate::notes::FOLDER.to_string()),
             View::Section(p) => self.files_root(p).map(|root| View::Folder(p, root)).unwrap_or(View::Section(p)),
+            // one about: system's about page, spark-shell's facts first (group four); the dialog's own about stands in
+            // only where no system provider runs
+            View::About => self.about_page().unwrap_or(View::About),
             other => other,
         };
         self.leave_plan();
@@ -6395,7 +6506,7 @@ impl App {
         self.view = v;
         self.files_on_view();
         self.prompt_arrive();
-        self.sel = 0;
+        self.sel = self.opens_on();
         self.in_list = false;
         self.scroll = 0;
         self.month_offset = 0;
@@ -6411,7 +6522,39 @@ impl App {
         if let View::Folder(p, uri) = self.view.clone() {
             self.read_folder(p, &uri);
         }
+        self.arrive = None;
+        if let View::Section(p) = self.view {
+            if !self.in_list && matches!(self.providers[p].label.as_str(), "wifi" | "bluetooth") {
+                self.arrive = Some(p);
+                self.light_in_use();
+            }
+        }
         self.workspace_arrive();
+    }
+
+    /// Wi-fi and bluetooth open on the row in use (the owner, 2026-12-24): the network or device connected; on
+    /// bluetooth with none, the first paired device, else the switch. Once, when the page's rows are there.
+    fn light_in_use(&mut self) {
+        let Some(p) = self.arrive else { return };
+        if self.view != View::Section(p) || !self.providers[p].ready || self.providers[p].rows.rows.is_empty() {
+            return;
+        }
+        self.arrive = None;
+        let picks = self.picks();
+        let row = |want: &dyn Fn(&crate::model::Row) -> bool| {
+            picks
+                .iter()
+                .position(|it| matches!(it, Item::Row(q, _) if *q == p) && self.row_ref(it).is_some_and(want))
+        };
+        let at = row(&|r| r.sign == "dot").or_else(|| {
+            (self.providers[p].label == "bluetooth")
+                .then(|| row(&|r| r.tool.as_ref().is_some_and(|t| t.name == "bluetooth_connect")).or_else(|| row(&|r| r.switch.is_some())))
+                .flatten()
+        });
+        if let Some(i) = at {
+            self.sel = i;
+            self.in_list = true;
+        }
     }
 
     /// A word typed alone that names a place: its view. "calendar" and "settings" are places, and
@@ -6537,11 +6680,18 @@ impl App {
         // the question's page (the dialog design notes, v0.127): Enter on the verb's row is the yes; on keep working, or
         // anywhere else, it keeps
         if matches!(self.mode, Mode::Confirm(_)) {
+            let other = self.in_list && matches!(self.picks().get(self.sel), Some(Item::QuestionOther));
             let verb = self.in_list && matches!(self.picks().get(self.sel), Some(Item::Question(true)));
-            if !verb {
+            if !verb && !other {
                 return self.escape();
             }
-            if let Mode::Confirm(step) = std::mem::replace(&mut self.mode, Mode::Normal) {
+            if let Mode::Confirm(mut step) = std::mem::replace(&mut self.mode, Mode::Normal) {
+                // the other answer runs its own step: the same tool, the argument it changes
+                if other {
+                    if let Some((_, c)) = crate::question::other(&step.call) {
+                        step.call = c;
+                    }
+                }
                 if self.is_logout(&step) {
                     self.mode = Mode::Confirm(step.clone());
                     self.approved(step);
@@ -6908,6 +7058,15 @@ impl App {
                 self.go(v);
             }
             Item::Setting(i) => {
+                // a page of one row is not opened: its step runs from the list's row, a fact does nothing
+                if let Some((p, r)) = self.setting_alone(i) {
+                    let row = &self.providers[p].rows.rows[r];
+                    if let Some(call) = row.tool.clone() {
+                        let text = row.text.clone();
+                        self.pick_step(p, call, &text);
+                    }
+                    return;
+                }
                 if let Some(v) = self.setting_view(i) {
                     self.go(v);
                 }
@@ -7074,6 +7233,12 @@ impl App {
     }
 
     /// A row's children: a provider's own rows (its section), or one of its folders.
+    /// About's one page: system's about page (spark-shell's facts, then the machine's), where the system provider runs.
+    pub(crate) fn about_page(&self) -> Option<View> {
+        let q = self.providers.iter().position(|x| x.label == "system")?;
+        Some(View::Folder(q, ABOUT_PAGE.to_string()))
+    }
+
     pub(crate) fn open_children(&mut self, from: usize, uri: &str) {
         let rest = uri.strip_prefix("spark-shell://").unwrap_or("");
         let (label, tail) = rest.split_once('/').unwrap_or((rest, ""));
@@ -7934,8 +8099,8 @@ impl App {
             "firewall_rule" | "firewall_remove_rule" => "rule",
             "firewall_enable" | "firewall_disable" | "firewall_defaults" | "firewall_confirm" | "firewall_cancel" | "firewall_undo" | "firewall_reconcile"
             | "firewall_adopt" => "target",
-            "lan_address" | "lan_auto" | "lan_dns" | "wifi_address" | "wifi_auto" | "wifi_dns" => "device",
-            "bt_power" => "adapter",
+            "wired_address" | "wired_auto" | "wired_method" | "wired_dns" | "wifi_address" | "wifi_auto" | "wifi_method" | "wifi_dns" => "device",
+            "bluetooth_power" => "adapter",
             "vpn_restore" => "receipt",
             "vpn_connect"
             | "vpn_authenticate"
@@ -7954,7 +8119,7 @@ impl App {
     }
 
     fn native_target(tool: &str) -> bool {
-        Self::target_noun(tool).is_some() && matches!(tool.split('_').next(), Some("wifi" | "lan" | "bt" | "storage" | "vpn" | "firewall"))
+        Self::target_noun(tool).is_some() && matches!(tool.split('_').next(), Some("wifi" | "wired" | "bluetooth" | "storage" | "vpn" | "firewall"))
     }
 
     fn target_reference(tool: &str, value: &str) -> bool {
@@ -7962,10 +8127,10 @@ impl App {
         match (tool.split('_').next(), Self::target_key(tool)) {
             (Some("firewall"), "rule") => value.len() == 32 && value.bytes().all(|c| c.is_ascii_hexdigit()),
             (Some("firewall"), _) => value.starts_with("firewall:"),
-            (Some("lan" | "wifi"), "device") => value.starts_with("net:") || value.starts_with("net6:"),
+            (Some("wired" | "wifi"), "device") => value.starts_with("net:") || value.starts_with("net6:"),
             (Some("wifi"), _) => ["wifi:", "wifi-ap:", "wifi-device:"].iter().any(|prefix| value.starts_with(prefix)),
-            (Some("bt"), "adapter") => value.starts_with("bt-adapter:"),
-            (Some("bt"), _) => value.starts_with("bt:"),
+            (Some("bluetooth"), "adapter") => value.starts_with("bt-adapter:"),
+            (Some("bluetooth"), _) => value.starts_with("bt:"),
             (Some("storage"), _) => value.starts_with("storage:"),
             (Some("vpn"), "profile") => value.starts_with("vpn:"),
             (Some("vpn"), "receipt") => ["vpn-recovery:", "vpn-connection:", "vpn-created:"]
@@ -7979,12 +8144,12 @@ impl App {
         match tool {
             "firewall_rule" | "firewall_remove_rule" => Some("firewall rule"),
             "firewall_enable" | "firewall_disable" | "firewall_defaults" | "firewall_confirm" | "firewall_cancel" | "firewall_undo" | "firewall_reconcile"
-            | "firewall_adopt" => Some("managed firewall policy"),
+            | "firewall_adopt" => Some("firewall"),
             "output_use" => Some("output device"),
             "microphone_use" => Some("microphone"),
             "apps_open" => Some("app"),
             "wifi_connect" | "wifi_disconnect" | "wifi_forget" => Some("network"),
-            "vpn_restore" => Some("VPN recovery"),
+            "vpn_restore" => Some("vpn change"),
             "vpn_connect"
             | "vpn_authenticate"
             | "vpn_connect_saved"
@@ -7996,11 +8161,13 @@ impl App {
             | "vpn_address"
             | "vpn_route"
             | "vpn_routing"
-            | "vpn_wireguard_routes" => Some("VPN profile"),
-            "bt_connect" | "bt_disconnect" | "bt_remove" => Some("Bluetooth device"),
-            "bt_power" => Some("Bluetooth adapter"),
+            | "vpn_wireguard_routes" => Some("vpn profile"),
+            "bluetooth_connect" | "bluetooth_disconnect" | "bluetooth_forget" => Some("bluetooth device"),
+            "bluetooth_power" => Some("bluetooth adapter"),
             "storage_mount" | "storage_unmount" | "storage_open" | "storage_eject" => Some("drive"),
-            "lan_address" | "lan_auto" | "lan_dns" | "wifi_address" | "wifi_auto" | "wifi_dns" => Some("network interface"),
+            "wired_address" | "wired_auto" | "wired_method" | "wired_dns" | "wifi_address" | "wifi_auto" | "wifi_method" | "wifi_dns" => {
+                Some("network adapter")
+            }
             "window_focus" | "window_close" | "window_move" | "window_place" => Some("window"),
             _ => None,
         }
@@ -8136,9 +8303,7 @@ impl App {
                     && (Self::target_key(&call.name) != "rule" || offered.arguments.get("rule").and_then(Value::as_str) == Some(target))
             });
             if !current || (!explicit.is_empty() && !explicit.contains(&policy)) {
-                return Some(spark_theme::lang::tr(
-                    "the selected firewall policy or rule is no longer current; refresh and select it again",
-                ));
+                return Some(spark_theme::lang::tr("that rule changed -- reopen the firewall"));
             }
         }
         if Self::names_in(rows, &call.name, Self::target_key(&call.name)).iter().any(|n| n == target)
@@ -8158,6 +8323,15 @@ impl App {
                     "{} {names}",
                     spark_theme::lang::tr(if output { "Which output device?" } else { "Which microphone?" })
                 )
+            });
+        }
+        // a network target: one sentence a noun, in the person's language (group three's words)
+        if let Some((_, none, which)) = NETWORK_ASKS.iter().find(|(n, ..)| *n == noun) {
+            return Some(if choices.is_empty() {
+                spark_theme::lang::tr(none)
+            } else {
+                let names = choices.iter().take(6).cloned().collect::<Vec<_>>().join(", ");
+                format!("{} {names}", spark_theme::lang::tr(which))
             });
         }
         if choices.is_empty() {
@@ -8676,7 +8850,7 @@ impl App {
             // start: at rest, Up went to the prompt's recall and never reached the verb (A6's force quit proof)
             self.in_list = true;
             self.list_keys = true;
-            self.sel = 1;
+            self.sel = self.picks().iter().position(|it| matches!(it, Item::Question(false))).unwrap_or(1);
             self.chip_focus = None;
             self.reply = None;
             return;
@@ -9143,7 +9317,7 @@ impl App {
         let mut rows = rows;
         key_new_rows(&mut rows.rows, self.cfg.keys.label(HintKey::New));
         key_settings_steps(&mut rows.rows, self.cfg.keys.label(HintKey::Open));
-        key_removals(&mut rows.rows, self.cfg.keys.label(HintKey::Trash));
+        key_removals(&mut rows.rows, self.cfg.keys.label(HintKey::Delete));
         self.providers[idx].rows = rows;
         self.providers[idx].dirty = false;
         self.providers[idx].last_read = Some(Instant::now());
@@ -9365,6 +9539,7 @@ impl App {
             };
         }
         match it {
+            Item::Setting(i) if self.setting_alone(*i).is_some() => false,
             Item::Dest(_) | Item::Setting(_) | Item::Below(_) | Item::OpenModels | Item::More(..) | Item::HelpGo(..) | Item::HelpAll(..) => true,
             Item::Key(_, _, go) => go.is_some(),
             Item::StepOf(k) => self.step_call(*k).is_some_and(|c| Self::step_opens(&c)),
@@ -9667,6 +9842,11 @@ impl App {
             .as_ref()
             .map(|(_, _, rows)| rows.title.trim().to_string())
             .filter(|t| !t.is_empty())?;
+        // a network drive's page is titled by its own name, the person's word: never translated ("media"); model.rs
+        // keeps it as the provider said it
+        if uri.starts_with("spark-shell://storage/rows/drive/") {
+            return Some(title);
+        }
         Some(spark_theme::lang::tr(&title))
     }
 
@@ -9683,7 +9863,9 @@ impl App {
             View::Dest(d) => DESTS[*d].name.to_lowercase(),
             View::Folder(..) if self.notes_here().is_some() => "notes".into(),
             View::Section(p) | View::Folder(p, _) | View::Steps(p) if matches!(self.providers[*p].label.as_str(), "window" | "layout") => "workspaces".into(),
-            View::Section(p) if self.merged(*p) => crate::settings_tree::page_name(&self.providers[*p].label).to_string(),
+            // a merged page and the pages under it say the page's name, not a heading of it: "printing / Front desk",
+            // "network / ip address" (groups three and four, the UI/UX manager, 2026-12-25)
+            View::Section(p) | View::Folder(p, _) | View::Steps(p) if self.merged(*p) => crate::settings_tree::page_name(&self.providers[*p].label).to_string(),
             View::Section(p) | View::Folder(p, _) | View::Steps(p) => section_name(&self.providers[*p].label).to_lowercase(),
             View::About => "about".into(),
             View::Models => "model".into(),
@@ -9692,6 +9874,11 @@ impl App {
             View::Preview => "view".into(),
             View::Found(k, _) => k.name().into(),
         };
+        // a settings page's name is said as its row says it, under its context: "printing" is a page, not a printer's
+        // state (pt_BR impressao, not imprimindo)
+        if SETTINGS.iter().any(|(_, n, _)| *n == title) {
+            return spark_theme::lang::trc("setting", &title);
+        }
         spark_theme::lang::tr(&title)
     }
 
@@ -9720,6 +9907,10 @@ impl App {
     pub fn subtitle(&self) -> String {
         // the question's page says its verb in the header: `power . shutdown`
         if let Mode::Confirm(s) = &self.mode {
+            // a remove whose answers say what becomes of the home folder is a remove in the path
+            if s.call.name == "accounts_remove" {
+                return spark_theme::lang::tr("remove");
+            }
             return self.question(s).verb;
         }
         match &self.view {
@@ -9760,7 +9951,25 @@ impl App {
                         .unwrap_or_else(|| "no desktop".into())
                 })
             }
-            View::Section(p) => self.providers[*p].title.clone(),
+            // a merged page opened by a section not its own says what settings says of it: network is the wired
+            // connection, never the firewall's state that opens it (a Debian install in Portuguese, 2026-12-25: "waiting for
+            // authorization" here, "connected" in settings)
+            View::Section(p) => match App::setting_of(&self.providers[*p].label) {
+                Some(i)
+                    if SETTINGS[i].0 != self.providers[*p].label
+                        && crate::settings_tree::held(SETTINGS[i].0).and_then(|h| h.first()) == Some(&self.providers[*p].label.as_str()) =>
+                {
+                    // its state alone: the page's line ("wired, vpn, firewall") stands under the large title at full
+                    // screen, never at the path's end in a window, where no page shows it (the designer, 2026-12-25)
+                    let words = crate::ui::setting_words(self, SETTINGS[i].0, SETTINGS[i].2);
+                    if words == spark_theme::lang::tr(SETTINGS[i].2) {
+                        String::new()
+                    } else {
+                        words
+                    }
+                }
+                _ => self.providers[*p].title.clone(),
+            },
             View::Folder(..) => {
                 use crate::files::Page;
                 match &self.files.page {
@@ -9923,12 +10132,34 @@ impl App {
         // "open", the dialog's own (a page of settings, spark's model) too; a switch's turns it
         use crate::row_kind::RowKind;
         let opens = lit.as_ref().is_some_and(|it| self.enter_opens(it));
+        // a pick's list: Enter chooses the lit value, whatever its step is called (the UI/UX manager, 2026-12-25)
+        let in_values = matches!(&self.view, View::Folder(_, uri) if uri.starts_with(VALUES));
+        let enter_answer = match lit {
+            Some(Item::Question(true)) => Some(key_row::enter_said(&self.question_verb())),
+            Some(Item::Question(false)) => Some(key_row::enter_said(&spark_theme::lang::tr("keep working"))),
+            _ => None,
+        };
+        // a settings row that carries a page of one step: Enter says the step's word (its hint), a fact's none
+        let alone = match &lit {
+            Some(Item::Setting(i)) => self.setting_alone(*i).map(|(p, r)| &self.providers[p].rows.rows[r]),
+            _ => None,
+        };
         let enter = match row {
+            _ if alone.is_some() && self.mode == Mode::Normal => alone.filter(|r| r.tool.is_some()).and_then(|r| self.enter_word(r)),
+            // a question is a list of its answers: Enter says the lit one
+            _ if matches!(self.mode, Mode::Confirm(_)) => match lit {
+                Some(Item::Question(true)) => Some(key_row::enter_said(&self.question_verb())),
+                Some(Item::Question(false)) => Some(key_row::enter_said(&spark_theme::lang::tr("keep working"))),
+                _ => None,
+            },
             _ if self.mode != Mode::Normal => None,
             // a muted setting: its Enter dimmed with its change (rule B 5)
             Some(r) if muted_setting(r) => None,
+            Some(r) if in_values && r.tool.is_some() => Some(spark_theme::lang::trc("hint", "choose")),
             Some(r) if rows_page || opens => match kind {
                 Some(RowKind::Goes | RowKind::Does | RowKind::Text | RowKind::Switch) => self.enter_word(r),
+                // a fact Enter acts on: the firewall's last state, which Enter reads
+                Some(RowKind::Fact) if r.tool.is_some() => self.enter_word(r),
                 _ if opens => Some(spark_theme::lang::trc("hint", "open")),
                 _ => None,
             },
@@ -9936,6 +10167,23 @@ impl App {
             _ => None,
         };
         let mut places = key_row::Places::of(crate::ui::key_groups(self, pages), |k| self.cfg.keys.label(k).to_string(), takes, enter);
+        // Enter with no word is never shown: on a fact, or with nothing lit, the key row holds no Enter (the UI/UX
+        // manager, 2026-12-25)
+        if rows_page && self.files_pane_view().is_none() && places.enter.word.is_empty() && places.enter.actions.is_empty() {
+            places.enter.key.clear();
+        }
+        // a question is a list of its answers: Up and Down move between them, no arrow changes one in place; and a
+        // change the lit row does not take is not shown dimmed: a pick, a switch, a panel's action have no arrows
+        // (the UI/UX manager, 2026-12-25)
+        let arrows = places.third.actions.is_empty() || places.third.actions == [HintKey::Left, HintKey::Right];
+        if matches!(self.mode, Mode::Confirm(_)) || (!places.third.live && arrows) {
+            places.third.key.clear();
+            places.third.word.clear();
+        }
+        // a question's Enter says its lit answer, whatever its builders named
+        if let (Mode::Confirm(_), Some(word)) = (&self.mode, enter_answer) {
+            places.enter.word = word;
+        }
         if self.mode == Mode::Normal && self.chip_focus.is_none() && !self.staged_now() && self.panel.is_none() {
             let chip = |word: &str, action| key_row::Place {
                 word: spark_theme::lang::trc("hint", word),
@@ -11087,7 +11335,10 @@ impl App {
         match view_named(&self.providers, page) {
             Some(v) => self.go(v),
             None => {
-                let name = self.lit_row().map(|(_, r)| r.text).unwrap_or_else(|| page.to_string());
+                let name = self
+                    .lit_row()
+                    .map(|(_, r)| r.text)
+                    .unwrap_or_else(|| spark_theme::lang::tr(&section_name(page)));
                 self.reply(Mark::Note, &spark_theme::lang::trf("this computer has no %s page", &name));
             }
         }

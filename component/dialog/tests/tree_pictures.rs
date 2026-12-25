@@ -50,7 +50,7 @@ fn pictures() {
         ("settings", View::Dest(SETTINGS_DEST), 2),
         ("bar", View::Section(bar), 0),
         ("sound", View::Section(at(&a, "output")), 0),
-        ("network", View::Section(at(&a, "lan")), 0),
+        ("network", View::Section(at(&a, "wired")), 0),
         ("input", View::Section(at(&a, "keyboard")), 1),
         ("printing", View::Section(at(&a, "printers")), 0),
         ("accounts", View::Section(at(&a, "passwords")), 0),

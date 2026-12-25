@@ -1,10 +1,10 @@
 {
   "title": "vpn",
-  "state": "not available here",
+  "state": "not available",
   "rows": [
     {
       "id": "vpn:unavailable",
-      "text": "VPN needs access to NetworkManager",
+      "text": "needs NetworkManager",
       "muted": true,
       "tool": null,
       "more": [],
