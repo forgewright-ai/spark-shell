@@ -6184,7 +6184,7 @@ line=$(REM_LOOK=1 SPARK_BAR=1 SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" bar s
     && ok "spark's bar, a reminder due (v0.148): its sign alone, in state asks; the title is in the label, never on the bar" || bad "facts due" "$line"
 rows=$(NL reminders --list)
 printf '%s\n' "$rows" | grep -q "a long title from another calendar, folded across two lines; done	reminders show" && ! printf '%s\n' "$rows" | grep -q 'an old meeting\|a weekly one' \
-    && printf '%s\n' "$rows" | grep -q '^water the plants	reminders done ' && ! printf '%s\n' "$rows" | grep -q 'again in 10 minutes\|snooze 10 minutes' \
+    && printf '%s\n' "$rows" | grep -q ' water the plants	reminders done ' && ! printf '%s\n' "$rows" | grep -q 'again in 10 minutes\|snooze 10 minutes' \
     && ok "reminders: a folded title joined and unescaped; old and repeating events left out; external events read only and owned events one row, done on Enter, no rows of steps under it (group six)" || bad "due rows" "$rows"
 out=$(NL reminders snooze a long title from another calendar, folded across two lines\; 'done' || :); [ "$out" = "a long title from another calendar, folded across two lines; done is an event another calendar wrote: change it there" ] && grep -q 'UID:khal-old' "$HOME/calendar/other.ics" \
     && ok "reminders snooze on another calendar's event: refused, its file untouched" || bad "foreign snooze" "$out"

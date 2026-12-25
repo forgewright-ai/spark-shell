@@ -267,7 +267,7 @@ impl State {
                 // with nothing hidden the row is a fact, muted, and opens nothing
                 let hidden = self.hidden().len();
                 if hidden == 0 {
-                    l.row("", &spark_theme::lang::tr("hidden apps"), "none", None);
+                    l.row("", &spark_theme::lang::tr("hidden apps"), &spark_theme::lang::tr("none"), None);
                 } else {
                     l.choice(&spark_theme::lang::tr("hidden apps"), &hidden.to_string(), Action::Hidden);
                 }

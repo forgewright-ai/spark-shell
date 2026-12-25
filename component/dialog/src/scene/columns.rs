@@ -270,7 +270,7 @@ fn wide(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind, level: Optio
 }
 
 /// The parent's list, still: it shows where the page stands, and the page's own keys and clicks stay the page's.
-fn parent_list(app: &App, pen: &mut Pen, area: Area, level: &crate::levels::Level) {
+pub(super) fn parent_list(app: &App, pen: &mut Pen, area: Area, level: &crate::levels::Level) {
     let m = *pen.m;
     let shape = if level.settings { SETTINGS_SHAPE } else { Shape::PLACE };
     let rows = rows_of(app, pen, &level.items, shape, area.right - area.left - m.px(36.0));

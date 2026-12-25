@@ -479,6 +479,45 @@ fn the_cursor_is_as_wide_as_the_character_it_stands_on() {
     );
 }
 
+/// Full screen takes the frame (group six): home's list at the left with apps lit, the apps under their title and
+/// count, one row an app, the lit app's actions in the pane under its name; nothing lit, the pane is empty.
+#[test]
+fn full_screen_apps_take_the_frame_the_lit_apps_actions_in_the_pane() {
+    let mut a = apps();
+    let s = scene(&mut a, 1920.0, 1080.0);
+    assert!(
+        words(&s).iter().any(|w| w.0 == "apps" && w.3 == Size::Title && w.1 > 696.0),
+        "the page's title in the page"
+    );
+    assert_eq!(word(&s, "10 apps").2, Size::Lead, "its count under it, once: not on the path line");
+    assert_eq!(words(&s).iter().filter(|w| w.0 == "10 apps").count(), 1);
+    assert!(word(&s, "files").0 < 696.0, "home's list at the left");
+    assert!(word(&s, "bwatch").0 > 696.0, "the apps in the page");
+    a.down();
+    a.down(); // the heading, then its first app
+    let s = scene(&mut a, 1920.0, 1080.0);
+    assert!(word(&s, "open").0 > 1480.0, "the lit app's actions in the pane");
+    assert_eq!(words(&s).iter().filter(|w| w.0 == "bwatch").count(), 2, "its name over its actions too");
+    let _ = std::fs::remove_dir_all(a.apps.path.parent().unwrap());
+}
+
+/// No app hidden: "hidden apps" is a fact, its value at the stop in the language (group six).
+#[test]
+fn hidden_apps_is_a_fact_with_none_hidden() {
+    let mut a = apps();
+    a.apps.spacing = spark_dialog::preferences::Spacing::None;
+    for _ in 0..30 {
+        a.down();
+    }
+    let s = scene(&mut a, 600.0, 800.0);
+    let (nx, ny, size, _) = word(&s, "hidden apps");
+    let (vx, vy, vsize, _) = word(&s, "none");
+    assert_eq!((nx, size), (48.0, Size::Main), "the name at row size");
+    assert_eq!((vx, vsize), (248.0, Size::Main), "the value at the stop, at row size");
+    assert!((ny - vy).abs() < 1.0);
+    let _ = std::fs::remove_dir_all(a.apps.path.parent().unwrap());
+}
+
 #[test]
 fn what_home_finds_wears_homes_rows_an_app_with_its_picture() {
     let mut a = apps();
@@ -488,14 +527,14 @@ fn what_home_finds_wears_homes_rows_an_app_with_its_picture() {
     assert_eq!(kind(&a), Kind::Home);
     let s = scene(&mut a, 600.0, 800.0);
     assert!(s.grid.is_none(), "the finds are drawn in pixels");
-    // the kind's heading, then the app: a row of one line, its picture before its name, what it is beside it
+    // the kind's heading, then the app: a row of one line, its picture in the gutter, what it is beside it
     let (hx, hy, size, bold) = word(&s, "apps");
     assert_eq!((hx, hy, size, bold), (48.0, 72.0 + 24.0 - M.sup, Size::Small, true));
     let (x, y, size, _) = word(&s, "foot");
     assert_eq!(
         (x, y, size),
-        (71.0, 72.0 + 36.0 + 28.0 - M.up, Size::Main),
-        "its picture from the margin, its name at 71"
+        (48.0, 72.0 + 36.0 + 28.0 - M.up, Size::Main),
+        "its picture in the gutter, its name in the column every page has (group six)"
     );
     assert_eq!(word(&s, "terminal").1, 72.0 + 36.0 + 28.0 - M.sup, "on the name's baseline");
     assert_eq!(s.hit(300.0, 72.0 + 36.0 + 10.0), Some(&Target::Pick(0)));
@@ -542,7 +581,7 @@ fn the_grid_keeps_its_rows_inside_the_frame_for_a_place_not_drawn_yet() {
 }
 
 #[test]
-fn apps_are_rows_of_two_lines_under_their_categories_named_small() {
+fn apps_are_rows_of_one_line_under_their_categories_named_small() {
     let mut a = apps();
     assert_eq!(kind(&a), Kind::Apps);
     let s = scene(&mut a, 600.0, 800.0);
@@ -553,8 +592,9 @@ fn apps_are_rows_of_two_lines_under_their_categories_named_small() {
     let (x, _, size, _) = word(&s, "10 apps");
     assert_eq!((x + 7.0 * M.sw, size), (576.0, Size::Small));
     assert!(fills(&s, LIT).contains(&(24.0, 96.0, 552.0, 1.0)), "the rule under it");
-    // v0.169: a category is 44 pixels, as a finger hits, its name small and bold in the accent with air over it, and no count stands
-    // beside it (the total is on the line that says where you are); an app is 56: its name over what it is
+    // a category is 44 pixels, its name small and bold in the accent with air over it, and no count stands beside it;
+    // an app is one row (group six): its tile in the gutter, its name in the one column, what it is at the stop in
+    // the size of every value, the row as tall as the apps' spacing says (rows: 56)
     assert_eq!(word(&s, "system"), (48.0, 97.0 + 32.0 - M.sup, Size::Small, true));
     assert!(
         !s.steps.iter().any(|st| matches!(st, Step::Text { text, .. } if text == "4")),
@@ -562,18 +602,21 @@ fn apps_are_rows_of_two_lines_under_their_categories_named_small() {
     );
     assert_eq!(
         word(&s, "bwatch"),
-        (71.0, 97.0 + 44.0 + 23.0 - M.up, Size::Main, false),
-        "its picture from the margin, its name at 71"
+        (48.0, 97.0 + 44.0 + 34.0 - M.up, Size::Main, false),
+        "its name in the column"
     );
-    assert_eq!(word(&s, "system monitor"), (71.0, 97.0 + 44.0 + 44.0 - M.sup, Size::Small, false));
-    assert_eq!(word(&s, "foot").1, 97.0 + 44.0 + 56.0 + 23.0 - M.up);
+    assert_eq!(word(&s, "b").0, 21.0, "its tile in the gutter, left of the name");
+    assert_eq!(
+        word(&s, "system monitor"),
+        (248.0, 97.0 + 44.0 + 34.0 - M.sup, Size::Small, false),
+        "at the stop"
+    );
+    assert_eq!(word(&s, "foot").1, 97.0 + 44.0 + 56.0 + 34.0 - M.up);
     assert_eq!(
         word(&s, "web"),
         (48.0, 97.0 + 44.0 + 4.0 * 56.0 + 12.0 + 32.0 - M.sup, Size::Small, true),
         "air over a group's name"
     );
-    // a description has the row's width: never cut by a column
-    word(&s, "application for managing and playing games on steam");
     // the list runs past its box, and no bar says so: nothing is drawn at its edge, and the fills reach it
     assert!(!fills(&s, LIT).iter().any(|f| f.2 == 3.0), "no scrollbar: {:?}", fills(&s, LIT));
     assert_eq!((s.lists.len(), s.lists[0].at.off), (1, 0.0));

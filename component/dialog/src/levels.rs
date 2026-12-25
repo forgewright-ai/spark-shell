@@ -37,6 +37,8 @@ impl App {
             }
             View::Dest(d) => self.home_level(Some(*d)),
             View::Help => self.home_level(Some(crate::app::HELP_DEST)),
+            // the apps' list at full screen (group six): home's list, apps lit
+            View::Apps if matches!(self.apps.page, crate::apps::Page::List | crate::apps::Page::Hidden) => self.home_level(Some(0)),
             View::HelpPart(k) => {
                 let mut items = vec![];
                 self.help_items_whole(&mut items);

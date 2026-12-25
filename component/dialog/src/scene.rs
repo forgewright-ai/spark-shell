@@ -1278,11 +1278,13 @@ fn path(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) {
     // the whole line goes up a level, for a finger (line 147): its count, its names and its chevron are targets over it
     pen.touch(g.inset, tap_top, g.w - 2.0 * g.inset, m.px(TAP), Target::Up);
     let crumbs = if k == Kind::Files { crumbs(app) } else { None };
-    let apps = |n: usize| format!("{} {}", n, if n == 1 { "app" } else { "apps" });
+    let apps = |n: usize| spark_theme::lang::trn(n as u64, "%s app", "%s apps");
     let launches = |l: &crate::apps::Line| matches!(l.action, Some(Action::Launch(_)));
     // an app's details beside the list: the list is the place still, and its count stands
     let beside = app.view == View::Apps && app.apps.pane && splits(&m, g.w) && app.apps.subject().is_some() && app.apps.root_lists();
     let count = match (&app.view, &app.apps.page) {
+        // full screen's frame says the count under the page's title (group six)
+        (View::Apps, Page::List | Page::Hidden) if columns::count(&m, g.w) == 3 && !app.apps.pane => String::new(),
         (View::Apps, Page::List | Page::Hidden) => apps(items.iter().filter(|it| matches!(it, Item::Apps(l) if launches(l))).count()),
         (View::Apps, _) if beside => {
             let (root, query) = app
@@ -2340,7 +2342,11 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 // an app's row where apps are listed: a list of apps, home's finds. On a page about one app the
                 // same action is the page's own row (open)
                 let launch = match &l.action {
-                    Some(Action::Launch(id)) if shape.two || app.view != View::Apps => app.apps.entry(id),
+                    Some(Action::Launch(id))
+                        if shape.two || app.view != View::Apps || (!shape.narrow && matches!(app.apps.page, Page::List | Page::Hidden)) =>
+                    {
+                        app.apps.entry(id)
+                    }
                     _ => None,
                 };
                 if blank {
@@ -2354,8 +2360,10 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                     if shape.two {
                         Some((app_row(m, app.apps.spacing), K::App(name, role(a), l.icon.clone(), a.id.clone())))
                     } else {
+                        // one line an app, its height the apps' spacing where apps are listed (group six)
+                        let h = if app.view == View::Apps { app_row(m, app.apps.spacing) } else { one };
                         Some((
-                            one,
+                            h,
                             K::One {
                                 icon: l.icon.clone(),
                                 sign: "",
@@ -2429,7 +2437,11 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                         value = format!("{} {}", value, n.value).trim().to_string();
                         k += 1;
                     }
-                    if (cells(&l.label) + cells(&value) + 2) as f64 * m.sw <= room {
+                    if shape.facts && !l.label.is_empty() && !value.is_empty() {
+                        // a fact's one look where apps are listed (group six): name and value at row size, the value
+                        // muted at the stop
+                        Some((one, K::Stated(l.label.clone(), value)))
+                    } else if (cells(&l.label) + cells(&value) + 2) as f64 * m.sw <= room {
                         Some((m.px(28.0), K::Fact(l.label.clone(), value)))
                     } else {
                         if !l.label.is_empty() {
@@ -2681,6 +2693,87 @@ fn home(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
 }
 
 /// Apps: the list, a page of its own, or an app's details beside the list where the window holds both.
+/// The apps at full screen (group six): the frame, home's list at the left with apps lit, the apps under their title
+/// and their count, one row an app, and the lit app's actions in the pane under its name, as F9 lists them.
+fn apps_framed(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
+    let m = *pen.m;
+    let f = frame::Frame::new(pen, g);
+    let n = items
+        .iter()
+        .filter(|it| matches!(it, Item::Apps(l) if matches!(l.action, Some(Action::Launch(_)))))
+        .count();
+    let look = frame::Look {
+        name: spark_theme::lang::tr("apps"),
+        what: spark_theme::lang::trn(n as u64, "%s app", "%s apps"),
+        ..Default::default()
+    };
+    let key = format!("apps\u{1f}framed\u{1f}{:?}\u{1f}{}", app.apps.page, app.input);
+    let shape = Shape { facts: true, ..Shape::PAGE };
+    let page = Area {
+        left: f.page.left + m.px(frame::STILL.pad) - m.px(shape.pad),
+        top: (f.page.top + frame::head_h(&m, &look)).min(f.page.bottom),
+        ..f.page
+    };
+    let rows = rows_of(app, pen, items, shape, page.right - page.left - m.px(36.0));
+    list(
+        pen,
+        &rows,
+        ListSpec {
+            area: page,
+            lit: lit(app),
+            shape,
+            scroll: app.scroll,
+            key: key.clone(),
+        },
+    );
+    if let Some(level) = app.parent_level() {
+        columns::parent_list(app, pen, f.list, &level);
+    }
+    frame::page(pen, &f, &look, &key);
+    // the lit app's actions, as its F9 panel lists them, still: F9 moves into them
+    let lit_id = app.picks().get(app.sel).filter(|_| app.in_list).and_then(|it| match it {
+        Item::Apps(l) => match &l.action {
+            Some(Action::Launch(id)) => Some(id.clone()),
+            _ => None,
+        },
+        _ => None,
+    });
+    let Some(id) = lit_id else { return };
+    let Some(entry) = app.apps.entry(&id) else { return };
+    let about = Page::Details(id.clone());
+    let acts: Vec<Item> = app
+        .apps
+        .lines_of(&about, 60, "", 0)
+        .into_iter()
+        .map(|l| app.apps_item(l))
+        .filter(|it| app.pickable_item(it))
+        .collect();
+    let area = Area {
+        left: f.acts.left - m.px(Shape::PAGE.pad),
+        ..f.acts
+    };
+    let still = Shape::DETAILS.still();
+    let mut rows = vec![Row {
+        h: m.px(36.0),
+        pick: None,
+        k: K::Head(app.apps.label(entry).to_lowercase(), None),
+    }];
+    rows.extend(rows_of(app, pen, &acts, still, area.right - area.left - m.px(36.0)));
+    let mark = pen.hits.len();
+    list(
+        pen,
+        &rows,
+        ListSpec {
+            area,
+            lit: None,
+            shape: still,
+            scroll: 0,
+            key: key + "\u{1f}acts",
+        },
+    );
+    pen.hits.truncate(mark);
+}
+
 fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     // a window: an app's details are the actions panel over the list (line 113)
     if app.apps_panel() {
@@ -2696,7 +2789,13 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         to: g.w,
     };
     let listing = matches!(app.apps.page, Page::List | Page::Hidden);
-    let full = Shape { two: listing, ..Shape::LIST };
+    // an app one row: its name, and what it is at the stop, as every value (group six); a fact its row's look
+    let full = Shape { facts: true, ..Shape::LIST };
+    // full screen takes the frame (group six): home's list with apps lit, the apps under their title and count, the lit
+    // app's actions in the pane
+    if listing && columns::count(&m, g.w) == 3 && !app.apps.pane {
+        return apps_framed(app, pen, g, items);
+    }
     // the details beside the list: the list a narrow column of names, the details the rest
     let beside = app.apps.pane && splits(&m, g.w);
     let subject = app.apps.subject().map(str::to_string);

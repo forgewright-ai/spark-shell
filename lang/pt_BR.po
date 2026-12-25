@@ -13192,3 +13192,8 @@ msgstr "próximo mês"
 
 msgid "ahead"
 msgstr "pendentes"
+
+msgid "%s app"
+msgid_plural "%s apps"
+msgstr[0] "%s aplicativo"
+msgstr[1] "%s aplicativos"

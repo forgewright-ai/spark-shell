@@ -13188,3 +13188,8 @@ msgstr "mes siguiente"
 
 msgid "ahead"
 msgstr "pendientes"
+
+msgid "%s app"
+msgid_plural "%s apps"
+msgstr[0] "%s aplicación"
+msgstr[1] "%s aplicaciones"

@@ -587,8 +587,13 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
     let (m, t, x, mid, on) = (*pen.m, pen.t, c.x, c.mid, c.on);
     let base = mid + m.px(BASELINE);
     let mut nx = x;
-    if let Some(icon) = icon {
-        nx += pen.margin_icon(icon, c, m.px(24.0));
+    match icon {
+        // an app's tile in the gutter, 8 px clear of the name, which stays in the column every page has (group six)
+        Some(pic @ (Icon::Picture(..) | Icon::Letter(..))) => {
+            pen.row_icon(pic, x - m.px(8.0 + 28.0), mid, m.px(28.0), 0.0, on);
+        }
+        Some(icon) => nx += pen.margin_icon(icon, c, m.px(24.0)),
+        None => {}
     }
     pen.margin_sign(sign, c, base);
     if !swatch.is_empty() {

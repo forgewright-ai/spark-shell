@@ -45,6 +45,12 @@
 - Calendar in a window: the month's name over its days is gone, as
   the date above says it. Turned, the lit reminder's actions stand
   beside the rows. The actions are previous month and next month.
+- Apps: an app is one row, its name and what it is beside it; with
+  icons on, its icon stands left of the name, which keeps the
+  column every page has. Hidden apps with none hidden says none in
+  your language, and the count of apps is said in your language.
+- Apps at full screen: home's list at the left, the apps under
+  their title and count, and the lit app's actions at the right.
 - A color's contrast, a file's page count and the page shown, a
   picture turned, a sound's time and a palette's name are said in
   your language.
