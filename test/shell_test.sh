@@ -3921,7 +3921,7 @@ cmp -s "$H/ply.picked" "$H/root/etc/plymouth/plymouthd.conf" && [ ! -e "$H/root/
     && ok "quiet boot off: a theme picked after on stays, the file as the person left it" || bad "off theme picked" "$(cat "$H/root/etc/plymouth/plymouthd.conf")"
 # --- the boot screen on Ubuntu: its dracut packs our theme, the plugins and plymouth's units by name; GRUB's text as it is
 screen_fixture; printf 'ID=ubuntu\nID_LIKE=debian\n' > "$H/os-release"
-mkdir -p "$H/root/usr/bin" "$H/root/usr/lib/x86_64-linux-gnu/plymouth/renderers"; printf '#!/bin/sh\n' > "$H/root/usr/bin/dracut"; chmod +x "$H/root/usr/bin/dracut" "$H/root/usr/lib/systemd/system/initrd-switch-root.target.wants"
+mkdir -p "$H/root/usr/bin" "$H/root/usr/lib/x86_64-linux-gnu/plymouth/renderers" "$H/root/usr/lib/systemd/system/initrd-switch-root.target.wants"; printf '#!/bin/sh\n' > "$H/root/usr/bin/dracut"; chmod +x "$H/root/usr/bin/dracut"
 : > "$H/root/usr/lib/x86_64-linux-gnu/plymouth/two-step.so"; : > "$H/root/usr/lib/x86_64-linux-gnu/plymouth/label-freetype.so"; : > "$H/root/usr/lib/x86_64-linux-gnu/plymouth/renderers/drm.so"
 : > "$H/root/usr/lib/systemd/system/plymouth-start.service"; : > "$H/root/usr/lib/systemd/system/initrd-switch-root.target.wants/plymouth-switch-root.service"
 _b0=$(root_sums); out=$(L quiet boot on --yes 2>&1 || :)
