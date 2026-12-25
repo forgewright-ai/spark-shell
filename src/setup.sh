@@ -284,14 +284,15 @@ on_packages() {   # on_packages [desktop|login] -- the packages row: the lists i
         _again="spark-shell on${*:+ $*}"
         if [ -z "$missing" ]; then ok packages "installed"
         elif pkg_nobody; then
-            # nobody to type a password: a desktop or a login asked for waits
-            # for its packages; anything else goes on, as update must
+            # nobody to type a password: on, on desktop and on login wait for
+            # their packages, before the font, the renders and the large
+            # downloads (#493); on terminal goes on, as update must
             _why='sudo once'; [ "$PM" != pacman ] || _why='pacman asks before it upgrades'
-            case ${1:-} in desktop|login) if [ "$MODE" != dry ]; then
+            if [ "$MODE" != dry ] && [ -z "$_ont" ]; then
                 row todo packages "still to install:$missing -- $_again at a terminal ($_why)"
                 echo "$(tl 'spark-shell: the packages are not in; setup stopped before changing shell or desktop files.')" >&2
                 return 1
-            fi ;; esac
+            fi
             row todo packages "still to install:$missing -- $_again at a terminal ($_why); the links and renders need no root, so they go on"
         else
             _install="install$missing ($PM, sudo)"
@@ -765,13 +766,14 @@ check_login() {   # the login screen takes tty1 at boot
     if [ -n "$(login_na)" ] || [ "$LOGIN" != yes ]; then chk login ok "na (the console login, LOGIN=no)"
     elif ! greetd_here; then chk login fail "greetd is not installed" "spark-shell on login"
     else
-        login_render; _f=$(login_files_differ)
+        login_render; _f=$(login_files_differ); _lu=''
+        if [ -e "$TMP/login/sudoers.unread" ]; then _lg=$_f; _f=''; for _lw in $_lg; do [ "$_lw" = sudoers ] || _f="$_f $_lw"; done; _lu="; $(tl 'the sudoers file was not read')"; fi   # sudo asks a password to read it (#494)
         if [ -n "$_f" ]; then chk login fail "$(tl 'out of date:%s' "$_f")" "spark-shell on login"
         elif ! login_switched; then chk login fail "the login screen does not take tty1 at boot" "spark-shell on login"
         elif _lt=$(login_target) && [ -n "$_lt" ] && [ "$_lt" != graphical.target ]; then chk login fail "$(tl 'the login screen starts with graphical.target, and the default target is %s' "$_lt")" "spark-shell on login"
         elif [ "$DISTRO" = void ] && ! in_group _seatd "$LOGIN_ACCOUNT"; then chk login fail "$LOGIN_ACCOUNT is not in the _seatd group" "spark-shell on login"
         elif login_locale_lost; then chk login warn "the desktop starts without the language of the system: nothing in greetd's PAM stack reads /$LOGIN_LOCALE" "spark-shell on login"
-        else chk login ok "the login screen takes tty1 at boot, tty2 keeps the console login"; fi
+        else chk login ok "the login screen takes tty1 at boot, tty2 keeps the console login$_lu"; fi
     fi
 }
 check_dialog() {   # home runs only the build the release pins: said here, not at the key
