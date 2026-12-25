@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.238
 
 - Sound in settings has three headings: output and microphone, each
   with its device, volume and mute, and media, one row for each app
@@ -9,7 +9,7 @@
 - The sections out and mic are output and microphone: panel output
   and panel microphone, with volume N in place of level N. The old
   words are gone.
-- The tools are output_* and microphone_*; output_level and
+- The tools are output_* and microphone_*; out_level and
   mic_level are output_volume and microphone_volume, which take
   volume. media_player also takes next, previous and stop.
 - An undo of a sound change made before the update still runs: the
@@ -36,6 +36,15 @@
   fifth is refused with a line that says to remove one first. A config
   that holds more still loads. A layout chosen while the desktop is
   down is refused before anything is saved.
+- Command words renamed under desktop: keyboard screen is keyboard
+  osk, mouse scroll and touchpad scroll are natural-scroll, and
+  touchpad click is right-click. keyboard header is new. The old
+  words are gone.
+- Tools renamed: clock_* are time_*, keyboard_screen is keyboard_osk,
+  keyboard_band is keyboard_header, mouse_scroll and touchpad_scroll
+  are mouse_natural_scroll and touchpad_natural_scroll, and
+  touchpad_click is touchpad_right_click. keyboard_use takes layout.
+  keyboard_add and keyboard_next are gone.
 
 ## v0.237
 
