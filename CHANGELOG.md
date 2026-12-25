@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.236.3
+
+- Home at full screen: the icons of the page beside home's list stand
+  left of their names, no longer over the first letter.
+
 ## v0.236.1
 
 - A theme that does not name a font, an icon set, a transparency or
