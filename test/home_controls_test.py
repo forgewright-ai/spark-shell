@@ -17,6 +17,18 @@ from mcp_client import Provider, walk_controls  # noqa: E402
 PAD = "spark-shell://bar/rows/pad"   # minimized windows' page
 PAD_ROWS = ("bar:row:pad-width", "bar:row:pad-side", "bar:row:pad-height", "bar:row:pad-band")   # muted while on the bar
 CLOCK = "spark-shell://clock/rows/settings"   # time & language
+# the system clock: date -s keeps the stamp it is set to, and a +FORMAT says that stamp, as the machine's clock would
+CLOCK_STAND_IN = '''#!/usr/bin/env python3
+import datetime, os, sys
+from pathlib import Path
+kept, a = Path(os.environ["HOME"]) / "clock", sys.argv[1:]
+if a[:1] == ["-s"] and len(a) == 2:
+    kept.write_text(str(datetime.datetime.strptime(a[1], "%Y-%m-%d %H:%M:%S")))
+elif kept.exists() and len(a) == 1 and a[0].startswith("+") and a[0] != "+%s":   # %s: the provider's deadline where no /proc/uptime is
+    print(datetime.datetime.strptime(kept.read_text(), "%Y-%m-%d %H:%M:%S").strftime(a[0][1:]))
+else:
+    os.execv("/bin/date", ["date"] + a)
+'''
 # a sway that answers for the keyboard's layouts: its layouts and the one in use are a file, as the compositor keeps them
 SWAY = '''#!/usr/bin/env python3
 import json, os, subprocess, sys
@@ -96,7 +108,7 @@ class Pages(unittest.TestCase):
             except ProcessLookupError:
                 pass
 
-    def walk(self, section, config, uri=None, leave=()):
+    def walk(self, section, config, uri=None, leave=(), typed=None):
         """Walk SECTION's page, or the page at URI, with CONFIG; LEAVE: ids kept out of the walk, each with its reason
         where it is named. Returns the ids set and every call made, with the config before and after it."""
         conf = self.root / "config/spark-shell/config"
@@ -115,7 +127,7 @@ class Pages(unittest.TestCase):
                 def page():
                     rows = json.loads(p.ask("resources/read", {"uri": uri or "spark-shell://%s/rows" % section})["result"]["contents"][0]["text"])["rows"]
                     return [r for r in rows if r["id"] not in leave]
-            return walk_controls(self, p, section, page), calls
+            return walk_controls(self, p, section, page, typed), calls
 
     def muted_left_alone(self, rows, calls):
         """The first calls are the muted rows' (walk_controls walks them first): each refused, the config as it was."""
@@ -168,6 +180,26 @@ class Pages(unittest.TestCase):
         done, _ = self.walk("keyboard", "KEYBOARD=us br\n")
         self.assertEqual(set(done), {"keyboard:row:layout", "keyboard:row:repeat-delay", "keyboard:row:repeat-rate", "keyboard:row:caps-lock",
                                      "keyboard:row:compose-key", "keyboard:switch:osk", "keyboard:switch:header"}, done)
+
+    def test_the_date_and_the_time_set_as_home_types_them(self):
+        # automatic time off (the sync service installed, not linked): the date and the time are typed rows, each sent
+        # as text under the one field its tool asks, as home sends what is typed; the clock is a stand-in (date -s)
+        (self.root / "native/var/service/chronyd").unlink()
+        clock = self.root / "bin/date"
+        clock.write_text(CLOCK_STAND_IN)
+        clock.chmod(0o755)
+        rest = ("clock:row:zone", "clock:row:auto", "clock:row:format", "clock:row:week", "clock:row:language")
+        done, _ = self.walk("clock", "CLOCK_FORMAT=24\n", uri=CLOCK, leave=rest,
+                            typed={"clock:row:date": "2031-03-04", "clock:row:time": "14:05"})
+        self.assertEqual(done, ["clock:row:date", "clock:row:time"])
+        # a date that does not exist and an hour past 23 are refused, the clock as it was
+        kept = (self.root / "clock").read_text()
+        (self.root / "config/spark-shell/config").write_text("DESKTOP=sway\nCLOCK_FORMAT=24\n")
+        with Provider(["sh", str(REPO / "spark-shell"), "provide", "clock"], self.env) as p:
+            for tool, arguments in (("time_date", {"date": "2031-02-30"}), ("time_time", {"time": "25:00"})):
+                said = p.call(tool, **arguments)
+                self.assertTrue(said.get("isError") or "error" in said, "%s %s was taken: %s" % (tool, arguments, said))
+                self.assertEqual((self.root / "clock").read_text(), kept, "%s %s changed the clock" % (tool, arguments))
 
     def test_every_control_of_the_mouse_sets_as_home_sets_it(self):
         done, _ = self.walk("mouse", "")
