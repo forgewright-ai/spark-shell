@@ -24,8 +24,8 @@
 - Printing with no CUPS, and scanners with no scanner tool, have the
   step set up printing: one password installs CUPS and the scanner
   tool and starts CUPS, which listens on this computer alone. On
-  Debian it adds you to the lpadmin group, so add a printer works at
-  once. CUPS still silent after it is a fact. An account CUPS refuses
+  Debian and Void it adds you to the lpadmin group, so add a printer
+  works at once. openSUSE has no step: only root adds printers there. CUPS still silent after it is a fact. An account CUPS refuses
   reads needs an administrator.
 - The firewall off dims its rules and add a rule, and refuses them
   before any password. A dimmed pick's chevron is dimmed too.

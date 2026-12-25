@@ -98,6 +98,7 @@ provide_printers_rows() {   # -> the printers section as the dialog shows it: a 
            # reviewer, 2026-12-25: no row offers a step that is not there yet)
            rows: (if $error != "" and $step == "step" then [{id: "printers:setup", text: ("set up printing" | tr), tool: {name: "printers_setup", arguments: {}, said: "set up"}, row_kind: "does"} | row]
                   elif $error != "" and $step == "admin" then [{id: "printers:why", text: ("printers" | tr), columns: ["needs an administrator" | tr], muted: true, row_kind: "fact"} | row]
+                  elif $error != "" and $step == "root" then [{id: "printers:why", text: ("printers" | tr), columns: ["not set up from here" | tr], muted: true, row_kind: "fact"} | row]
                   elif $error != "" then [{id: "printers:why", text: ("printers" | tr), columns: [$error], muted: true, row_kind: "fact"} | row]
                   # group four: the default printer a pick first, its list the printers; a printer row opens its page and nothing else
                   else (if ($qs | length) > 0 then [{id: "printers:default", text: ("default printer" | tr), row_kind: "choice",
@@ -179,8 +180,11 @@ printer_page() {   # printer_page NAME -> the printer's facts beside its row: mo
 # (lib/step_root.sh step_printing). Offered where the family's file names the packages and this account administers the
 # machine; the step's failure is kept (step.printing.failed) so a CUPS that still does not answer is a fact, and Enter
 # never loops on it
-printers_step_state() {   # -> step | admin | family
+printers_step_state() {   # -> step | admin | family | root
     [ -n "${PKG_PRINTING:-}" ] && [ "$OS" = Linux ] || { echo family; return 0; }
+    # no group to give a person (PRINT_GROUP) and a SystemGroup of root alone (openSUSE's): nobody but root could add a
+    # printer after it, so there is no step (the security reviewer, 2026-12-25)
+    [ -n "${PRINT_GROUP:-}" ] || [ -n "$(printf '%s\n' ${PRINT_SYSTEM_GROUP:-root} | grep -vx root)" ] || { echo root; return 0; }
     case $(init_shape) in systemd|runit) ;; *) echo family; return 0 ;; esac
     step_admin || { echo admin; return 0; }
     echo step

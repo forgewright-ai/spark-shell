@@ -729,8 +729,10 @@ jobs:
         run: |
           g=$(sed -n 's/^PRINT_GROUP=//p' "distro/$DISTRO.env")
           s=$(awk 'tolower($1) == "systemgroup" { $1 = ""; print }' /etc/cups/cups-files.conf)
-          echo "$DISTRO SystemGroup [$s] PRINT_GROUP [$g]" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "$DISTRO SystemGroup [$s] PRINT_GROUP [$g] PRINT_SYSTEM_GROUP [$(sed -n 's/^PRINT_SYSTEM_GROUP=//p' "distro/$DISTRO.env")]" | tee -a "$GITHUB_STEP_SUMMARY"
           case " $s " in *" lpadmin "*) [ "$g" = lpadmin ] ;; *) [ -z "$g" ] ;; esac || { echo "PRINT_GROUP does not match $DISTRO's SystemGroup"; exit 1; }
+          w=$(sed -n 's/^PRINT_SYSTEM_GROUP=//p' "distro/$DISTRO.env")
+          [ "$(printf '%s\n' $w | sort | paste -sd' ' -)" = "$(printf '%s\n' $s | sort | paste -sd' ' -)" ] || { echo "PRINT_SYSTEM_GROUP [$w] is not $DISTRO's SystemGroup"; exit 1; }
       - name: pkexec is there after the packages (the firewall's and the network's native operations ask it)
         run: command -v pkexec >/dev/null || { echo "no pkexec on $FAMILY after its packages"; exit 1; }
       - name: a document from the feeder, a JPEG and a PNG photo scanned through this family's SANE, from its test scanner

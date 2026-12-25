@@ -733,6 +733,7 @@ system_step() {   # system_step STEP PLAN -> one line; PLAN: say<tab>LINE, the w
             printf '%s\n' "    '@$_tsk'|'@$_tsk '*) a=\${l#@$_tsk}; printf '%s%s%s\\n' $(sh_word "$_tsp") \"\${a# }\" $(sh_word "$_tsq") ;;"
         done
         cat <<'EOF'
+    @keep) : > "$log.keep" ;;
     @*) ;;
     *) printf '%s\n' "$l" ;;
 esac; done; }
@@ -756,8 +757,8 @@ while :; do
     sleep 0.5
 done
 rc=$(cat "$log.rc" 2>/dev/null) || rc=1
-rm -f "$log" "$log.rc"
-[ "$rc" != 0 ] || { rm -f "$failed" ${forget:+"$forget"}; exit 0; }
+rm -f "$log" "$log.rc"   # $log.keep: a line the person must read before the window closes (@keep)
+[ "$rc" != 0 ] || { rm -f "$failed" ${forget:+"$forget"}; [ ! -e "$log.keep" ] || { rm -f "$log.keep"; printf '\n%s\n' "$press"; read -r _; }; exit 0; }
 echo "$rc" > "$failed"
 printf '\n%s\n' "$stopped"; end
 EOF

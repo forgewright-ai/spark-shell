@@ -758,18 +758,34 @@ class Printing(unittest.TestCase):
         self.assertIn("you are in the lpadmin group: you can add and remove printers without a password", out)
         self.assertEqual((self.h.root / "native/etc/cups/cups-files.conf").read_text(), "SystemGroup root lpadmin\n")
 
-    def test_a_system_group_without_lpadmin_joins_nothing(self):
-        for group in ("root", "sys root wheel"):
+    def test_a_system_group_without_lpadmin_joins_nothing_and_says_who_adds_where_none_holds_the_person(self):
+        for group, mine, line in (("sys root wheel", "sudo wheel", False), ("sys root wheel", "sudo", True), ("lpadmin sys root", "sudo", True)):
             (self.h.root / "cups-up").unlink(missing_ok=True)   # the step before started CUPS: it stands again silent
             for kept in [*self.h.root.rglob("printers.status*"), *self.h.root.rglob("step.printing.failed")]:
                 kept.unlink()
             self.lpadmin(group)
+            if group.startswith("lpadmin"):   # Void's, its group missing: never sys or root for a person
+                (self.h.root / "native/etc/group").write_text("root:x:0:\nsudo:x:27:person\n")
+            (self.h.root / "groups").write_text(mine + "\n")
             code, out = self.setup_step()
+            self.assertEqual(code, 0, out)   # CUPS is set up: the step ends well
             self.assertFalse((self.h.root / "groups.log").exists(), group)
-            self.assertNotIn("you are in the lpadmin group", out)
-            # wheel may add (Arch, Fedora); root alone (openSUSE) never ends as if the person could
-            self.assertEqual((code == 0, "only an administrator can add printers" in out), (group != "root", group == "root"), out)
-        self.assertIn("systemctl enable --now cups", (self.h.root / "root.log").read_text())   # CUPS stays
+            said = "CUPS is set up, but only an administrator can add printers on this computer"
+            self.assertEqual(said in out, line, (group, mine, out))
+            if line:   # the window waits for it to be read
+                self.assertLess(out.index(said), out.rindex("press Enter to close"), out)
+
+    def test_a_family_whose_cups_lets_root_alone_add_has_no_step_and_one_fact(self):
+        (self.h.root / "os-release").write_text('ID=opensuse-tumbleweed\nID_LIKE="opensuse suse"\n')
+        rows = self.rows()
+        self.assertEqual(len(rows), 1, rows)
+        self.fact(rows[0], "printers:why", "printers", "not set up from here")
+        self.assertEqual(self.rows("scanners"), [])   # printing's page is that one fact, which the settings list carries
+        self.assertEqual(self.rows(lang="pt_BR")[0]["columns"], ["não se configura por aqui"])
+        with Provider(["sh", str(REPO / "spark-shell"), "provide", "printers"], self.h.env) as p:
+            got = p.call("printers_setup")
+        self.assertNotEqual(got.get("structuredContent", {}).get("status"), "succeeded", got)
+        self.assertFalse((self.h.root / "exec.log").exists())   # no window: nothing installed
 
     def test_runit_s_service_is_started_once_its_supervise_folder_is_there(self):
         sv = self.h.root / "native/etc/sv/cupsd"
@@ -782,11 +798,22 @@ class Printing(unittest.TestCase):
         late = subprocess.Popen(["/bin/sh", "-c", 'sleep 2; mkdir -p "$1/supervise"; : > "$1/supervise/control"', "late", str(sv)])
         try:
             run = subprocess.run(["/bin/sh", str(REPO / "lib/step_root.sh"), "printing", "xbps", "runit", "cups", "cups-filters"],
-                                 env=dict(self.h.env, STEP_SETTLE="10"), capture_output=True, text=True, timeout=30)
+                                 env=self.h.env, capture_output=True, text=True, timeout=30)
         finally:
             late.wait()
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         self.assertIn("sv up", (self.h.root / "root.log").read_text())
+
+    def test_runit_s_service_never_picked_up_fails_after_its_seconds(self):
+        (self.h.root / "native/etc/sv/cupsd").mkdir(parents=True)
+        stub(self.h.bins, "xbps-install", '#!/bin/sh\necho "xbps-install $*" >> "$HOME/root.log"\n')
+        stub(self.h.bins, "sv", '#!/bin/sh\n[ -e "$SPARK_SHELL_ROOT/etc/sv/cupsd/supervise/control" ] || { echo "fail: unable to open supervise/control" >&2; exit 1; }\n')
+        start = time.monotonic()
+        run = subprocess.run(["/bin/sh", str(REPO / "lib/step_root.sh"), "printing", "xbps", "runit", "cups", "cups-filters"],
+                             env=dict(self.h.env, STEP_RUNIT="2"), capture_output=True, text=True, timeout=30)
+        self.assertNotEqual(run.returncode, 0, run.stdout)
+        self.assertLess(time.monotonic() - start, 10)
+        self.assertIn("@starting cupsd", run.stdout)
 
     def test_a_failed_join_is_said_and_cups_stays(self):
         self.lpadmin()

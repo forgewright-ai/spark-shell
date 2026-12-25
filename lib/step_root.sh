@@ -33,7 +33,7 @@ starts() {   # starts INIT SERVICE -- on now and at every start
         runit) [ -d "$R/etc/sv/$2" ] || { key no-service "$2"; return 1; }
             mkdir -p "$R/var/service" && { [ -e "$R/var/service/$2" ] || ln -s "/etc/sv/$2" "$R/var/service/$2"; } || return 1
             # runsvdir takes a new link within seconds: sv answers only once its supervise folder is there
-            _st=0; until [ -e "$R/etc/sv/$2/supervise/control" ]; do [ "$_st" -lt "${STEP_SETTLE:-30}" ] || break; sleep 1; _st=$((_st + 1)); done
+            _st=0; until [ -e "$R/etc/sv/$2/supervise/control" ]; do [ "$_st" -lt "${STEP_RUNIT:-10}" ] || break; sleep 1; _st=$((_st + 1)); done
             sv up "$R/var/service/$2" ;;
         *) key bad-argument; return 2 ;;
     esac
@@ -160,9 +160,10 @@ step_printing() {   # step_printing PM INIT PACKAGE... -- CUPS and the scanner t
     printing_group
 }
 printing_group() {   # the person who ran the step joins lpadmin, where CUPS gives printing to that group (cups-files.conf
-    # SystemGroup) and it exists: no other group, and SystemGroup is never changed. CUPS reads the group on every
-    # request, so it holds at once, with no new login. A failed join is said; CUPS stays. Where no group of
-    # SystemGroup's holds the person (openSUSE's is root alone), the step never ends as if they could add a printer
+    # SystemGroup) and it exists: no other group (never sys or root), and SystemGroup is never changed. CUPS reads the
+    # group on every request, so it holds at once, with no new login. A failed join is said; CUPS stays. Where no
+    # group of SystemGroup's holds the person (Arch's and Fedora's sys root wheel, for one not in wheel), the step ends
+    # well and says an administrator adds printers; the window waits for it to be read
     _u=${SUDO_USER:-}
     case $_u in ''|root|-*|*[!A-Za-z0-9._-]*) return 0 ;; esac
     _sg=$(awk 'tolower($1) == "systemgroup" { for (i = 2; i <= NF; i++) print $i }' "$R/etc/cups/cups-files.conf" 2>/dev/null)
@@ -170,8 +171,8 @@ printing_group() {   # the person who ran the step joins lpadmin, where CUPS giv
     if printf '%s\n' "$_sg" | grep -qx lpadmin && grep -q '^lpadmin:' "$R/etc/group" 2>/dev/null && ! printf '%s\n' "$_ug" | grep -qx lpadmin; then
         if usermod -aG lpadmin "$_u"; then key lpadmin-joined; return 0; else key lpadmin-failed; exit 1; fi
     fi
-    for _g in $_ug; do printf '%s\n' "$_sg" | grep -qxF -- "$_g" && return 0; done
-    key printing-admin-only; exit 1
+    for _g in $_ug; do [ "$_g" = root ] || ! printf '%s\n' "$_sg" | grep -qxF -- "$_g" || return 0; done
+    key printing-admin-only; key keep
 }
 [ "$#" -ge 1 ] || { key bad-argument; exit 2; }
 [ "$*" != cups-local ] || { cups_local; exit; }   # the check alone, as CI reads each family's own cupsd.conf
