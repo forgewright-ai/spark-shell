@@ -59,19 +59,21 @@ def main():
         d.shell("desktop", "home")   # home's window, as Super+Space opens it (journeys.py's open_home)
         d.until(lambda: d.dialog() and d.dialog().get("focused"), "home open, with the keys")
         d.key("-k", "F1")
-        d.until(lambda: "help" in title(), "Help open by F1")
+        d.until(lambda: "keys" in title(), "help / keys open by F1")
+        d.key("-k", "Escape")   # help's own page (group six)
+        d.until(lambda: "help" in title(), "Help by Esc from its keys")
         time.sleep(1.5)
         r = d.dialog()["rect"]
         d.sh("grim", str(out / "help.png"))
-        # Help's first task row, "open an app", under the filter, the crumb and the group's heading: at the default
-        # size the row's middle stands 157 px under the window's top (help_line's rows, the dialog's metrics)
+        # Help's first part, "apps and windows", under the filter, the crumb and the heading common tasks: at the
+        # default size the row's middle stands 157 px under the window's top (the dialog's metrics)
         finger.tap(r["x"] + r["width"] // 2, r["y"] + 157)
         try:
-            d.until(lambda: "apps" in title(), "a tap on Help's first task to open apps", 10)
+            d.until(lambda: "apps and windows" in title(), "a tap on Help's first part to open it", 10)
         except desk.NotRun:
             pass
         d.sh("grim", str(out / "tapped.png"))
-        ok("apps" in title(), "a tap on a task row of Help opens its page, as a click does", title())
+        ok("apps and windows" in title(), "a tap on a row of Help opens it, as a click does", title())
         # the key bar's back chip, at the window's bottom left: a tap there is Esc, back to Help's row
         r = d.dialog()["rect"]
         finger.tap(r["x"] + 50, r["y"] + r["height"] - 21)

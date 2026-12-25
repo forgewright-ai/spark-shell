@@ -456,8 +456,8 @@ def arrange(d):
 
 
 def help(d):
-    """Help (#a4-help) by its keys, with pictures: F1 from home, a task found by a few letters opened by Enter and Esc
-    back to help with its words and its row, F1 from files with files' keys first. The click and the tap are the
+    """Help (#a4-help) by its keys, with pictures: F1 from home opens help / keys and Esc help itself, a task found by a few letters opened by Enter and Esc
+    back to help with its words and its row, F1 from files with files' keys first (group six). The click and the tap are the
     dialog's tests (tests/help.rs): the row is a pick where it is drawn, and a touch is the click's own down and up. A
     click of the proof's virtual pointer did not reach the dialog's list here: a card of its own."""
     def titled(words, kind=Broken):
@@ -469,6 +469,8 @@ def help(d):
 
     open_home(d, "1")
     d.key("-k", "F1")
+    titled("keys")   # F1 opens help / keys (group six); Esc gives help's own page
+    d.key("-k", "Escape")
     titled("help")
     shot("help-home")
     d.key("theme")
@@ -482,7 +484,7 @@ def help(d):
     d.shell("desktop", "home", "files")
     titled("files", NotRun)
     d.key("-k", "F1")
-    titled("help")
+    titled("keys")
     shot("help-files")
     d.key("-k", "Escape")
     d.whole()
