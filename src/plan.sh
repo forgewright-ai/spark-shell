@@ -182,7 +182,8 @@ plan_end() {   # after the screen: one line of what was set up, then the one nex
         [ "$YES" = 0 ] && plan_restart_can || return 0   # --yes asks nothing
         printf '%s' "$(tl 'restart now? [Y/n] ')"
         IFS= read -r _per || { echo; return 0; }
-        if [ -z "$_per" ] || answer_yes "$_per"; then power_now restart; fi
+        # a restart refused (polkit over ssh) or failed leaves a finished setup: its line, then the way to restart (#498)
+        if [ -z "$_per" ] || answer_yes "$_per"; then power_now restart || echo "$(tl 'Restart to reach the login screen.')"; fi
     elif desktop_wanted && plan_part_in desktop && ! wm_session; then echo "$(tl 'Log out and log in on the first console (tty1) to start the desktop.')"
     else echo "$(tl 'open a new shell (exec $SHELL): it reads your new shell files')"; fi
 }
