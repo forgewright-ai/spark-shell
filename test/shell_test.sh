@@ -3530,7 +3530,7 @@ old_on() { L on terminal --yes 2>&1 || :; }   # a release before the mark
 boot_sums() { for _bs; do if [ -e "$_bs" ]; then cksum < "$_bs"; else echo none; fi; done; }
 rebuilds() { grep -E '^(update-grub|mkinitcpio|dracut|update-initramfs)' "$H/log" || :; }
 left_row() { printf '%s\n' "$1" | grep -qx "todo   quiet        boot: not updated -- spark-shell quiet boot $2"; }
-rebuild_stubs() { for _rb in dracut update-initramfs; do printf '#!/bin/sh\necho "%s $*" >> "%s/log"\n' "$_rb" "$H" > "$H/lx/$_rb"; chmod +x "$H/lx/$_rb"; done; }
+rebuild_stubs() { screen_stubs; }   # the image rebuilds log and pack an image the boot screen reads back (console_stubs has them already)
 left_alone() {   # left_alone WAY SHAPE ON|OFF -- WAY's run (upd_on or old_on) changes none of $_bf and rebuilds nothing, and says the row
     : > "$H/log"; _b0=$(boot_sums $_bf); out=$($1)
     [ "$(boot_sums $_bf)" = "$_b0" ] && [ -z "$(rebuilds)" ] && left_row "$out" "$3" \
