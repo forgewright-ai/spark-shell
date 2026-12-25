@@ -19,6 +19,8 @@
 - The desktop's packages add the Liberation fonts (Sans, Serif and
   Mono), one package a family: about 4.3 MB on Debian and Ubuntu and
   4.4 MB on Arch @VOIDSIZE@.
+- On a machine with one person's account, the login screen is for
+  that account and asks for its password. Tab still types another.
 
 ## v0.238.1
 
