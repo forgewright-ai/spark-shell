@@ -4257,3 +4257,28 @@ fn a_facts_long_name_wraps_never_cut() {
     assert!(!said.iter().any(|w| w.contains('\u{2026}')), "{said:?}");
     assert!(said.iter().any(|w| w == "needs spark"), "{said:?}");
 }
+
+/// Group six, built (point 1): a typed value stands at the stop as every value does, in the row's size, with no
+/// chevron: Enter asks for it.
+#[test]
+fn a_typed_value_stands_at_the_stop() {
+    let mut a = home();
+    a.view = View::Section(0);
+    let mut p = Provider::new("home");
+    p.ready = true;
+    p.rows = spark_dialog::model::rows(
+        &json!({"title":"home dialog","rows":[
+            {"id":"home:row:attach","text":"attach","switch":{"on":true,"turn_on":{"name":"home_attach","arguments":{}},"turn_off":{"name":"home_attach","arguments":{}}}},
+            {"id":"home:row:types","text":"file types","columns":["txt md"],"end":true,"row_kind":"text","tool":{"name":"home_types","arguments":{},"ask":["types"]}}
+        ]})
+        .to_string(),
+    )
+    .unwrap();
+    a.providers = vec![p];
+    a.rest_light();
+    let s = scene(&mut a, 600.0, 800.0);
+    let on = word(&s, "on");
+    let types = word(&s, "txt md");
+    assert_eq!(types.2, on.2, "the value in the row's size");
+    assert!(types.0 < 400.0, "at the stop, not the row's end: {types:?} {on:?}");
+}
