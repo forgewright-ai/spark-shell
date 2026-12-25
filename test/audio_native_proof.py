@@ -112,13 +112,13 @@ with tempfile.TemporaryDirectory(prefix='spark-shell-audio-native-') as temp:
         assert before.startswith('Volume:'), 'the private default sink did not become readable'
         run(program,'panel','output','volume','45')
         assert '0.45' in run('wpctl','get-volume','@DEFAULT_AUDIO_SINK@')
-        result=call('output_volume',{'level':30})
+        result=call('output_volume',{'volume':30})
         assert not result['isError'], result
         undo=result['structuredContent']['undo']
         result=call(undo['name'],undo['arguments'])
         assert not result['isError'],result
         assert '0.45' in run('wpctl','get-volume','@DEFAULT_AUDIO_SINK@')
-        changed=call('output_volume',{'level':30})
+        changed=call('output_volume',{'volume':30})
         undo=changed['structuredContent']['undo']
         run('wpctl','set-volume','@DEFAULT_AUDIO_SINK@','55%')
         refused=call(undo['name'],undo['arguments'])
