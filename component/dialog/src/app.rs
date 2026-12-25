@@ -1529,11 +1529,12 @@ impl App {
     pub fn key_rows(&self, rows: &mut [model::Row]) {
         key_new_rows(rows, self.cfg.keys.label(HintKey::New));
         key_settings_steps(rows, self.cfg.keys.label(HintKey::Open));
-        key_removals(rows, self.cfg.keys.label(HintKey::Trash));
+        key_removals(rows, self.cfg.keys.label(HintKey::Delete));
     }
 }
 
-/// The removal key worn by each row's own removal, so its actions show it.
+/// The removal key worn by each row's own removal, so its actions show it: Delete, which removes the lit row whenever
+/// the list has the keys (a bluetooth device's forget, the designer, 2026-12-25); F8 still does.
 fn key_removals(rows: &mut [model::Row], key: &str) {
     if key.is_empty() {
         return;
@@ -2333,7 +2334,7 @@ impl App {
                     }
                     key_new_rows(&mut rows.rows, self.cfg.keys.label(HintKey::New));
                     key_settings_steps(&mut rows.rows, self.cfg.keys.label(HintKey::Open));
-                    key_removals(&mut rows.rows, self.cfg.keys.label(HintKey::Trash));
+                    key_removals(&mut rows.rows, self.cfg.keys.label(HintKey::Delete));
                     // rows landing under a search move the list: the light follows the words, or the row a key lit (#339)
                     let before = self.searching().then(|| self.picks().get(self.sel).cloned()).flatten().map(|it| {
                         let key = self.prov_of(&it).zip(self.row_ref(&it).map(|r| r.id.clone()));
@@ -3723,7 +3724,11 @@ impl App {
                     // a page the words name whole stands first: "wi-fi" is the wi-fi page before the bar's wi-fi module
                     // (a Debian install in Portuguese, 2026-12-24)
                     let typed = self.query().trim().to_lowercase();
-                    let whole = |n: &str| n.to_lowercase() == typed || spark_theme::lang::tr(n).to_lowercase() == typed;
+                    let whole = |n: &str| {
+                        n.to_lowercase() == typed
+                            || spark_theme::lang::trc("setting", n).to_lowercase() == typed
+                            || spark_theme::lang::tr(n).to_lowercase() == typed
+                    };
                     let named = all.iter().any(|(_, it)| match it {
                         Item::Setting(i) => whole(SETTINGS[*i].1) || SETTINGS[*i].0 == typed,
                         Item::Dest(d) => whole(DESTS[*d].name),
@@ -4039,14 +4044,20 @@ impl App {
                 .or_else(|| search::score(&words, also))
                 .or_else(|| search::score(&words, purpose).map(|_| search::NEAR))
         };
+        // a page by its name in the language too: "energia" is power, as the page names itself (a Debian install in
+        // Portuguese, 2026-12-25: the names with a context were searched in English alone)
+        let said = |name: &str| spark_theme::lang::trc("setting", name);
         for d in self.dests() {
-            if let Some(sc) = named(DESTS[d].name, "", DESTS[d].purpose) {
+            if let Some(sc) = named(DESTS[d].name, "", DESTS[d].purpose).or_else(|| search::score(&words, &spark_theme::lang::tr(DESTS[d].name))) {
                 add(Found::Pages, sc, DESTS[d].name, Item::Dest(d), &mut all);
             }
         }
         for i in self.settings() {
             let (_, name, purpose) = SETTINGS[i];
-            if let Some(sc) = named(name, &crate::settings_tree::also(i), purpose) {
+            if let Some(sc) = named(name, &crate::settings_tree::also(i), purpose)
+                .or_else(|| search::score(&words, &said(name)))
+                .or_else(|| search::score(&words, &spark_theme::lang::tr(purpose)).map(|_| search::NEAR))
+            {
                 add(Found::Pages, sc, name, Item::Setting(i), &mut all);
             }
         }
@@ -9307,7 +9318,7 @@ impl App {
         let mut rows = rows;
         key_new_rows(&mut rows.rows, self.cfg.keys.label(HintKey::New));
         key_settings_steps(&mut rows.rows, self.cfg.keys.label(HintKey::Open));
-        key_removals(&mut rows.rows, self.cfg.keys.label(HintKey::Trash));
+        key_removals(&mut rows.rows, self.cfg.keys.label(HintKey::Delete));
         self.providers[idx].rows = rows;
         self.providers[idx].dirty = false;
         self.providers[idx].last_read = Some(Instant::now());
@@ -9831,6 +9842,11 @@ impl App {
             .as_ref()
             .map(|(_, _, rows)| rows.title.trim().to_string())
             .filter(|t| !t.is_empty())?;
+        // a network drive's page is titled by its own name, the person's word: never translated ("media"); model.rs
+        // keeps it as the provider said it
+        if uri.starts_with("spark-shell://storage/rows/drive/") {
+            return Some(title);
+        }
         Some(spark_theme::lang::tr(&title))
     }
 
@@ -9891,6 +9907,10 @@ impl App {
     pub fn subtitle(&self) -> String {
         // the question's page says its verb in the header: `power . shutdown`
         if let Mode::Confirm(s) = &self.mode {
+            // a remove whose answers say what becomes of the home folder is a remove in the path
+            if s.call.name == "accounts_remove" {
+                return spark_theme::lang::tr("remove");
+            }
             return self.question(s).verb;
         }
         match &self.view {
@@ -9931,7 +9951,18 @@ impl App {
                         .unwrap_or_else(|| "no desktop".into())
                 })
             }
-            View::Section(p) => self.providers[*p].title.clone(),
+            // a merged page opened by a section not its own says what settings says of it: network is the wired
+            // connection, never the firewall's state that opens it (a Debian install in Portuguese, 2026-12-25: "waiting for
+            // authorization" here, "connected" in settings)
+            View::Section(p) => match App::setting_of(&self.providers[*p].label) {
+                Some(i)
+                    if SETTINGS[i].0 != self.providers[*p].label
+                        && crate::settings_tree::held(SETTINGS[i].0).and_then(|h| h.first()) == Some(&self.providers[*p].label.as_str()) =>
+                {
+                    crate::ui::setting_words(self, SETTINGS[i].0, SETTINGS[i].2)
+                }
+                _ => self.providers[*p].title.clone(),
+            },
             View::Folder(..) => {
                 use crate::files::Page;
                 match &self.files.page {

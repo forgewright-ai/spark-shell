@@ -183,6 +183,7 @@ tln() { _n=$1; _o=$2; _m=$3; shift 3; if [ "$_n" = 1 ]; then printf "$_o" "$_n" 
 bar_addr() { :; }
 lang_json() { echo "{}" > "$TMP/lang.json"; echo "$TMP/lang.json"; }
 wifi_interface() { echo '{}'; }
+bar_wireless() { echo wlan0; }   # an adapter is here: without one the page is the fact "no adapter"
 wifi_profiles() { cat "$TMP/saved.json"; }
 wifi_access_points() { cat "$TMP/around.json"; }
 . "$REPO/src/sections.sh"
@@ -231,7 +232,7 @@ panel_rows_wifi wifi "${3:-}" | sed "/	network-settings /d"   # the switch first
         # The first rows dropped every access point named as a saved profile: an open Cafe beside a saved
         # protected one was on no row, and could not be joined.
         saved = [self.profile("Cafe", ["wpa2"])]
-        open_cafe, kept = ("Cafe 80%", "connect wifi-ap:AA", "open"), "Cafe v saved"
+        open_cafe, kept = ("Cafe 80%", "connect wifi-ap:AA", ""), "Cafe v saved"
         self.assertEqual(self.rows(saved, [self.point("Cafe", "open", 80, "AA")]),
                          [open_cafe, (kept, "connect wifi:Cafe", "not in reach"), ("forget Cafe", "forget wifi:Cafe", "")])
         # Its own access point in reach too: the saved one first, by its profile, and the open one still to join.
@@ -261,7 +262,7 @@ panel_rows_wifi wifi "${3:-}" | sed "/	network-settings /d"   # the switch first
         self.assertEqual([row[0] for row in self.rows(saved, around)], ["Home 71% v saved", "forget Home", "Corp 55%", "Cafe 30%"])
         home = {line[1]: line[3:] for line in self.lines(saved, around, facts="1")[1:]}
         self.assertEqual(home, {"Home v saved": ["|||||71|lock"], "forget Home": [], "Corp": ["|wpa enterprise|||near-" + "wifi-ap:CC"[-12:] + "|55"],
-                                "Cafe": ["|open||||30"]})
+                                "Cafe": ["|||||30"]})
         for extras in ("|||||71", "|open||||30"):
             self.assertEqual(len(extras.split("|")), 6, "GROUP|COLUMN|DATE|SUFFIX|KEY|SIGNAL")
 

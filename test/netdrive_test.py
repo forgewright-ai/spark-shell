@@ -322,7 +322,8 @@ class StorageProvider(unittest.TestCase):
             self.assertEqual([(m["name"], m["said"]) for m in share["more"]], [("storage_view", "view"), ("storage_disconnect", "disconnect")])
             page = json.loads(p.ask("resources/read", {"uri": share["more"][0]["children"]})["result"]["contents"][0]["text"])
             self.assertEqual((page["title"], [(r["text"], r["columns"]) for r in page["rows"]]),
-                             ("photos on nas", [("address", ["smb://nas/photos"]), ("user", ["fixture"]), ("connect at login", []), ("forget", [])]))
+                             ("photos", [("address", ["smb://nas/photos"]), ("user", ["fixture"]), ("connect at login", []), ("forget", [])]),
+                             "its page's title is its row's name; the server is in the address (the coordinator, 2026-12-25)")
             got = p.call("storage_connect", address="", user="", password="")   # the form left empty but for nothing
             self.assertTrue(got.get("isError") or "error" in got, got)
             got = p.call("storage_connect", address="smb://nas/public", user="", password="")   # a guest share from the form

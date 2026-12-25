@@ -2457,7 +2457,7 @@ raise SystemExit(1)
             send('resources/subscribe', **uri)
             started = time.monotonic()
             for _ in range(3):
-                self.assertEqual(state(send), 'waiting for authorization')
+                self.assertEqual(state(send), 'loading\u2026')   # polkit allowed the read with no prompt
             send('resources/unsubscribe', **uri)
             self.assertLess(time.monotonic() - started, 3, 'closing a view must not wait for native credentials')
             self.assertEqual(history(), ['authorized', 'closed'])

@@ -733,10 +733,14 @@ fn filled(c: &Call, args: Option<&Map<String, Value>>) -> Call {
 /// Rows whose words are the person's own or the machine's (a note, a file, an app, a network, a bluetooth device, a
 /// player's title, a sound device, a printer, a keyboard layout, a window, a copy): never translated. Only our own words
 /// are, so a network named "home" stays home. The rows of a section's fixed words keep other ids (wifi:row:looking).
-const OWN_WORDS: [&str; 27] = [
+const OWN_WORDS: [&str; 30] = [
     "notes:",
     // a disk's model or a partition's label, the machine's name for it
     "storage:row:disk-",
+    // a drive's or a network drive's own name, the person's word: "media" is never "midia" (the coordinator, 2026-12-25)
+    "storage:open ",
+    "storage:mount ",
+    "storage:connect ",
     "files:",
     "window:",
     "layout:",
@@ -939,8 +943,10 @@ pub fn rows(text: &str) -> Option<Rows> {
         .and_then(Value::as_array)
         .map(|a| a.iter().filter_map(Value::as_str).map(scrub).map(|t| spark_theme::lang::tr(&t)).collect())
         .unwrap_or_default();
+    // a network drive's page is titled by its own name, the person's word ("media"): never translated
+    let own_title = !rows.is_empty() && rows.iter().all(|r| r.id.starts_with("storage:drive:"));
     Some(Rows {
-        title: spark_theme::lang::tr(&s(&v, "title")),
+        title: if own_title { s(&v, "title") } else { spark_theme::lang::tr(&s(&v, "title")) },
         signal: signal(&v),
         state: v
             .get("state")

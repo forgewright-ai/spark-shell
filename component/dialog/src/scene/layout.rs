@@ -618,7 +618,26 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
     let wx = if *far && !words.is_empty() {
         e - pen.width(words, Size::Small).min((e - nx - 6.0 * m.cw - m.air(VALUE_AIR)).max(4.0 * m.sw))
     } else {
-        (c.area.left + c.column).max(nx)
+        // a long name (pt "caches de aplicativos", "perguntar ao spark") puts its words further, as far as they
+        // still stand whole; a name past half the row is cut, as a process's long name is (a Debian install, 2026-12-25)
+        let at = (c.area.left + c.column).max(nx);
+        let whole = nx + pen.width(name, Size::Main) + m.air(VALUE_AIR) + if signal.is_some() { 2.0 * (m.cw + m.up.round()) } else { 0.0 };
+        if words.is_empty() || whole <= at {
+            at
+        } else {
+            let size = if c.shape.values && words.matches(crate::ui::SEP).count() < 2 {
+                Size::Main
+            } else {
+                Size::Small
+            };
+            // a name of half the row or less is a label and stays whole (ask spark, what was typed cut after it)
+            let keep = if whole - nx <= (e - nx) / 2.0 {
+                pen.width(words, size).min(8.0 * m.cw)
+            } else {
+                pen.width(words, size)
+            };
+            whole.min(e - keep).max(at)
+        }
     };
     // a Wi-Fi network's signal: the bar's icon after the name, a space after it, as tall as the text stands
     let mark = signal.map(|v| (crate::signal::icon(v.level), m.up.round()));
@@ -671,9 +690,12 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
     let wx = wx.max(nx + w + m.air(VALUE_AIR));
     if !words.is_empty() && e - wx >= 2.0 * m.sw {
         // on a section's page and those it opens a row's one value is the text's size, as a fact's and a pick's
-        // beside it: a device's paired, ip address's dns (the UI/UX manager, 2026-12-25); in a list, home's finds,
-        // and a summary of several (a program's processes), the smaller text
-        let size = if c.shape.values && !*far && !words.contains(crate::ui::SEP) {
+        // beside it: a device's paired, ip address's dns, a vpn profile's kind and state (the UI/UX manager and the
+        // designer, 2026-12-25); in a list, home's finds, and a summary of three or more (a program's processes), the
+        // smaller text
+        // a value too long for the row's size at its column takes the small size before it is cut (pt_BR
+        // "administrador, com sessao iniciada", the designer, 2026-12-25)
+        let size = if c.shape.values && !*far && words.matches(crate::ui::SEP).count() < 2 && pen.width(words, Size::Main) <= e - wx {
             Size::Main
         } else {
             Size::Small
@@ -736,11 +758,30 @@ fn fact(pen: &mut Pen, c: &Placed, label: &str, value: &str) {
     pen.text_end(c.end, base, &cut_middle(value, n), Size::Small, t.ink, false);
 }
 
+/// The lines a fact's value takes under its name when it cannot stand beside it: wrapped at the value column's room.
+pub(super) fn fact_lines(m: &super::Metrics, value: &str, room: f64) -> usize {
+    1 + crate::ui::wrap(value, (room / m.cw).floor().max(8.0) as usize).len()
+}
+
 /// A fact among settings: its name in the text's size and ink, its value at the value column in the same size, muted.
+/// A value too long for the line beside the name takes the lines under it, whole, at the value column.
 fn stated(pen: &mut Pen, c: &Placed, name: &str, value: &str) {
     let (m, t, x) = (*pen.m, pen.t, c.x);
-    let base = c.mid + m.px(BASELINE);
     let vx = (c.area.left + c.column).max(x);
+    let line = m.ch * 1.2;
+    if c.h > m.row() + 1.0 {
+        let lines = crate::ui::wrap(value, ((c.end - vx) / m.cw).floor().max(8.0) as usize);
+        // the name's line and the value's, centered on the row: line k's middle at top + (k + 0.5) lines
+        let top = c.mid - (lines.len() + 1) as f64 * line / 2.0;
+        let at = |k: usize| (top + (k as f64 + 0.5) * line).round() + m.px(BASELINE);
+        let name = pen.fit(name, Size::Main, c.end - x);
+        pen.text(x, at(0), &name, Size::Main, t.ink, c.bold);
+        for (i, l) in lines.iter().enumerate() {
+            pen.text(vx, at(i + 1), l, Size::Main, t.muted, false);
+        }
+        return;
+    }
+    let base = c.mid + m.px(BASELINE);
     // the name is our word, whole where the row holds it: a long one (es "velocidad del enlace") puts its value
     // further, and the value is cut, never the name (the UI/UX manager, 2026-12-25)
     let value_w = pen.width(value, Size::Main).min(8.0 * m.cw);

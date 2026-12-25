@@ -8594,6 +8594,9 @@ msgstr "a impressora não respondeu como impressora sem driver; verifique se est
 msgid "CUPS did not list the new printer, so the add is not confirmed"
 msgstr "o CUPS não listou a nova impressora, então a adição não foi confirmada"
 
+msgid "the queue %s it made could not be removed: %s"
+msgstr "não foi possível remover a fila %s que ela criou: %s"
+
 msgid "added %s"
 msgstr "%s adicionada"
 

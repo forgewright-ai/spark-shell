@@ -106,3 +106,143 @@ pub fn ip_address(a: &mut App) {
     }
     a.rest_light();
 }
+
+/// Every settings page typed on home by its name in the language, whole and by its first five letters: the page
+/// comes first ("energia" found nothing on a Debian install in Portuguese, 2026-12-25). The names it missed.
+pub fn pages_not_found_by_their_names() -> Vec<String> {
+    let mut a = settings(&[]);
+    a.view = View::Home;
+    a.came_from.clear();
+    let mut missed = vec![];
+    for i in a.settings() {
+        let name = spark_theme::lang::trc("setting", SETTINGS[i].1);
+        for typed in [name.clone(), name.chars().take(5).collect()] {
+            a.input = typed.clone();
+            let found = a.picks().iter().any(|it| matches!(it, Item::Setting(j) if *j == i));
+            // home's own place of the same name may stand first: power is a place and a settings page
+            let first = match a.picks().first() {
+                Some(Item::Setting(j)) => *j == i,
+                Some(Item::Dest(d)) => spark_theme::lang::tr(spark_dialog::app::DESTS[*d].name) == name,
+                _ => false,
+            };
+            if !found || (typed == name && !first) {
+                missed.push(format!("{typed} ({})", SETTINGS[i].0));
+            }
+        }
+    }
+    missed
+}
+
+/// The facts with long values at 600 wide, each on its page: the words cut, none wanted (a Debian install in
+/// Portuguese, 2026-12-25: "inicie o ..." cut). Wi-fi with no service, printing with no cups client.
+pub fn facts_cut_at_600() -> Vec<String> {
+    let states = [
+        (
+            "wi-fi",
+            "wifi",
+            serde_json::json!({"title": "wi-fi", "rows": [{"id": "wifi:fault", "sign": "blank", "text": "no wi-fi service is running",
+            "columns": ["start NetworkManager, iwd or wpa_supplicant"], "row_kind": "fact", "muted": true, "tool": null, "more": []}]}),
+        ),
+        (
+            "printing",
+            "printers",
+            serde_json::json!({"title": "printers", "rows": [{"id": "printers:why", "sign": "blank", "text": "printers",
+            "columns": ["cups client missing"], "row_kind": "fact", "muted": true, "tool": null, "more": []}]}),
+        ),
+    ];
+    let mut cut = vec![];
+    // and every settings page as recorded: a value in a value's ink, cut
+    let names: Vec<&str> = SETTINGS.iter().map(|s| s.1).collect();
+    for page in names {
+        let mut a = settings(&[]);
+        if !a.picks().iter().any(|it| matches!(it, Item::Setting(i) if SETTINGS[*i].1 == page)) {
+            continue;
+        }
+        open(&mut a, page);
+        let s = scene_of(&mut a);
+        cut.extend(
+            words(&s)
+                .into_iter()
+                .filter(|w| w.4 == VALUE && w.0.contains('\u{2026}') && w.0 != spark_theme::lang::tr("loading\u{2026}"))
+                .map(|w| format!("{page}: {}", w.0)),
+        );
+    }
+    for (page, label, rows) in states {
+        let mut a = settings(&[(label, rows)]);
+        open(&mut a, page);
+        let s = scene_of(&mut a);
+        cut.extend(
+            super::common::words(&s)
+                .into_iter()
+                .map(|w| w.0)
+                .filter(|w| w.contains('\u{2026}'))
+                .map(|w| format!("{page}: {w}")),
+        );
+    }
+    cut
+}
+
+/// Rows whose names are long in the language, each with a value, on a page at 600 wide: the names cut, none wanted
+/// (a Debian install in Portuguese, 2026-12-25: "caches de aplica...", "perguntar ao spa..."); and a long value
+/// beside a chevron and a fault's long fix (the designer: "administrador, com sessao in...", "gnome-keyri...").
+pub fn names_cut_at_600() -> Vec<String> {
+    let tr = spark_theme::lang::tr;
+    let rows = serde_json::json!({"title": "printers", "rows": [
+        {"id": "x:caches", "sign": "blank", "text": tr("app caches"), "columns": ["1.2 GB"], "tool": {"name": "printers_test", "arguments": {}}, "more": []},
+        {"id": "x:ask", "sign": "blank", "text": tr("ask spark"), "columns": [tr("spark is off")], "tool": {"name": "printers_test", "arguments": {}}, "more": []},
+        {"id": "x:admin", "sign": "blank", "text": "w", "columns": [spark_theme::lang::trf("%s, logged in", &tr("administrator"))], "tool": null, "more": [], "children": "spark-shell://printers/rows/x"},
+        {"id": "x:fault", "sign": "blank", "text": tr("finish setup to install gnome-keyring"), "columns": [], "tool": null, "more": []},
+        {"id": "x:typed", "sign": "blank", "text": tr("ask spark"), "columns": ["what does the firewall do when it is off and a rule is added to it"], "tool": {"name": "printers_test", "arguments": {}}, "more": []}]});
+    let mut a = settings(&[("printers", rows)]);
+    open(&mut a, "printing");
+    let s = scene_of(&mut a);
+    // what was typed after ask spark is the one cut wanted
+    words(&s)
+        .into_iter()
+        .map(|w| w.0)
+        .filter(|w| w.contains('\u{2026}') && !w.starts_with("what does"))
+        .collect()
+}
+
+/// Power's battery facts in the language: their pitch and each value on its line, whole (the coordinator,
+/// 2026-12-25: one look for a fact everywhere; "charge" wrapped at 30 pixels a row). The pitches and the cut words.
+pub fn battery_facts() -> (Vec<f64>, Vec<String>) {
+    let tr = spark_theme::lang::tr;
+    let f = |id: &str, t: &str, v: &str| serde_json::json!({"id": id, "text": tr(t), "columns": [v], "row_kind": "fact", "group": "battery", "sign": "blank", "tool": null, "more": []});
+    let charge = format!("80% \u{b7} {} \u{b7} 2:00", tr("discharging"));
+    let rows = serde_json::json!({"title": "power", "rows": [
+        {"id": "power:lock", "text": tr("lock"), "sign": "blank", "tool": {"name": "power_lock", "arguments": {}}, "more": []},
+        f("power:charge", "charge", &charge), f("power:health", "maximum capacity", "83%"), f("power:cycles", "charge cycles", "123")]});
+    let mut a = settings(&[("power", rows)]);
+    open(&mut a, "power");
+    let s = scene_of(&mut a);
+    let names: Vec<_> = words(&s)
+        .into_iter()
+        .filter(|w| w.1 == 48.0 && [tr("charge"), tr("maximum capacity"), tr("charge cycles")].contains(&w.0))
+        .map(|w| w.2)
+        .collect();
+    let pitch = names.windows(2).map(|p| p[1] - p[0]).collect();
+    let whole = words(&s).into_iter().any(|w| w.0 == charge);
+    (pitch, if whole { vec![] } else { vec![charge] })
+}
+
+/// A drive's and a network drive's own names on storage, as the language draws them: the person's words, never
+/// translated ("media" was "midia" in pt_BR, the coordinator, 2026-12-25).
+pub fn drive_names() -> Vec<String> {
+    let rows = serde_json::json!({"title": "storage", "rows": [
+        {"id": "storage:open fs:aa", "sign": "dot", "text": "media", "group": "ATA ST2000", "columns": ["12.4 gb free"], "tool": {"name": "storage_open", "arguments": {"id": "fs:aa"}}, "more": []},
+        {"id": "storage:connect nas:bb", "sign": "blank", "text": "backup", "group": "network drives", "columns": ["not connected"], "tool": {"name": "storage_connect", "arguments": {"id": "nas:bb"}}, "more": []},
+        {"id": "storage:mount fs:cc", "sign": "blank", "text": "photos", "group": "ATA ST2000", "columns": ["12.4 gb"], "tool": {"name": "storage_mount", "arguments": {"id": "fs:cc"}}, "more": []}]});
+    let mut a = settings(&[("storage", rows)]);
+    open(&mut a, "storage");
+    let p = a.providers.iter().position(|p| p.label == "storage").unwrap();
+    let mut names: Vec<String> = a.providers[p].rows.rows.iter().map(|r| r.text.clone()).collect();
+    // and a network drive's page, titled by its name
+    let uri = "spark-shell://storage/rows/drive/c21iOi8vbmFzL21lZGlh".to_string();
+    let page =
+        serde_json::json!({"title": "media", "rows": [{"id": "storage:drive:address", "text": "address", "columns": ["smb://nas/media"], "row_kind": "fact"}]});
+    a.folder = Some((p, uri.clone(), spark_dialog::model::rows(&page.to_string()).unwrap()));
+    a.view = View::Folder(p, uri);
+    names.push(a.subpage_title().unwrap_or_default());
+    names
+}

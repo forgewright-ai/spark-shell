@@ -21,6 +21,8 @@ firewall_session_start() {   # [asked] -- the observing helper, when the read ma
     [ ! -f "${FIREWALL_TMP:-$TMP}/firewall.held" ] || return 0
     [ "${1:-}" = asked ] || firewall_may_read || return 0
     : > "${FIREWALL_TMP:-$TMP}/firewall.open"
+    # a read polkit allowed with no prompt is loading, never waiting for authorization (a Debian install, 2026-12-25)
+    [ "${1:-}" != asked ] || : > "${FIREWALL_TMP:-$TMP}/firewall.asked"
     ( provide_close_authority; exec python3 -B -I "$REPO/lib/firewall_session.py" serve "${FIREWALL_TMP:-$TMP}" "$$" ) </dev/null >/dev/null 2>&1 3>&- 4<&- 5>&- 6<&- 7<&- 8>&- & FIREWALL_SESSION_PID=$!
     _fst=0
     while [ ! -f "${FIREWALL_TMP:-$TMP}/firewall.session" ] && kill -0 "$FIREWALL_SESSION_PID" 2>/dev/null && [ "$_fst" -lt 50 ]; do sleep .1; _fst=$((_fst + 1)); done
@@ -36,7 +38,7 @@ firewall_session_stop() {
         wait "$FIREWALL_SESSION_PID" 2>/dev/null || :
     fi
     FIREWALL_SESSION_PID=''
-    rm -f "${FIREWALL_TMP:-$TMP}/firewall.open" "${FIREWALL_TMP:-$TMP}/firewall.session"
+    rm -f "${FIREWALL_TMP:-$TMP}/firewall.open" "${FIREWALL_TMP:-$TMP}/firewall.session" "${FIREWALL_TMP:-$TMP}/firewall.asked"
 }
 firewall_read_start() {   # the person's Enter on the firewall row: a new read, which may ask, on the helper while network is on screen
     rm -f "${FIREWALL_TMP:-$TMP}/firewall.held"
@@ -173,13 +175,15 @@ firewall_unavailable() {   # A failed call cannot trigger another native authent
         pending|unconfirmed) _fun='' ;;   # its helper answered: what it waits for is the page
         *) _fun=$(firewall_setup_need) ;;   # the row above it, set up the firewall, is the fix
     esac
-    jq -c --arg need "$_fun" --slurpfile T "$(lang_json)" 'def clean: '"$SCRUB_JQ"'; def tr: ($T[0][.] // .);
+    _fua=false; [ ! -f "${FIREWALL_TMP:-$TMP}/firewall.asked" ] || _fua=true
+    jq -c --arg need "$_fun" --argjson asked "$_fua" --slurpfile T "$(lang_json)" 'def clean: '"$SCRUB_JQ"'; def tr: ($T[0][.] // .);
         (if (.receipt|type)=="string" then .receipt[:400]|clean else ("the firewall did not answer"|tr) end) as $why |
-        {title:("firewall"|tr),state:((if $need!="" then "not set up" elif .status=="pending" then "waiting for authorization" elif .status=="unconfirmed" then "going back not confirmed" else "not available" end)|tr),
+        (if $asked then "waiting for authorization" else "loading\u2026" end) as $wait |
+        {title:("firewall"|tr),state:((if $need!="" then "not set up" elif .status=="pending" then $wait elif .status=="unconfirmed" then "going back not confirmed" else "not available" end)|tr),
          rows:(if $need!="" then
                 [{id:"firewall:setup",sign:"opens",text:("set up the firewall"|tr),columns:[],tool:null,more:[],children:"spark-shell://system/rows/check",group:null},
                  {id:"firewall:unavailable",text:$need,columns:[],tool:null,more:[],muted:true}]
-               else [{id:"firewall:unavailable",text:(if .status=="pending" then ("waiting for authorization"|tr) else $why end),columns:[],tool:null,more:[],muted:true}] end)} |
+               else [{id:"firewall:unavailable",text:(if .status=="pending" then ($wait|tr) else $why end),columns:[],tool:null,more:[],muted:true}] end)} |
         .short=[.rows[].id]' "$1" 2>/dev/null ||
         printf '%s\n' '{"title":"firewall","state":"unavailable","rows":[],"short":[]}'
 }

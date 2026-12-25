@@ -48,7 +48,36 @@
 - A layout's page: open, what it puts in front and beside, rename and
   remove.
 - Typing a page's whole name on home finds that page first: wi-fi is
-  the wi-fi page, before the bar's wi-fi module.
+  the wi-fi page, before the bar's wi-fi module. A page is found by
+  its name in the language too: energia, almacenamiento.
+- A fact whose value is too long for the line beside its name takes
+  the lines under it, whole. A row's long name stays whole and its
+  value moves over, as far as the value still fits.
+- Wi-fi: an open network shows its signal alone, and join a hidden
+  network and the ip address stand apart from the networks.
+- A row's removal wears Delete, which removes the lit row as F8
+  does. While words are typed in the search, Delete edits them.
+- Every fact has one look: a row's pitch, its name whole, and its
+  value at the value column. Power's battery and about's hardware
+  facts too. A row of words alone too long for one line takes two,
+  and a value too long at a row's size takes the small size before
+  it is cut.
+- The ip address page with no network manager says why in one muted
+  phrase.
+- A vpn profile's kind and state stand at a row's size.
+- A drive's own name is never translated. A network drive's page is
+  titled by its row's name; its address says the server.
+- A question asked on a page of one thing says that page, then the
+  action: grace / remove.
+- Printing: a printer's value is its state alone; the default is the
+  pick. A failed add leaves no queue it made, and says so if that
+  queue could not be removed. Adding a printer found on the network
+  asks by its name, never its raw address. A printer or scanner
+  found more than one way is one row: the driverless printer, the
+  eSCL scanner.
+- Network's page says the wired connection's state, as settings
+  does, never the firewall's. A firewall read polkit allowed with no
+  prompt says loading, never waiting for authorization.
 - Home starts wi-fi's page on Linux even with no radio, so a radio
   found after login opens it. With no radio the page says no adapter.
   A page that is not here is named as the page says it, never by its
