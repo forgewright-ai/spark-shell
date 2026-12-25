@@ -256,7 +256,8 @@ login_files_differ() {   # -> the screen's files that differ from what spark-she
     done
     ! login_fonts_differ || printf ' fonts'   # Monaspace Neon's copy, when spark-shell installed it in your fonts
     if [ "$DISTRO" = void ]; then
-        _sud=0; sudoers_same || _sud=$?; [ "$_sud" != 1 ] || printf ' sudoers'   # one it could not read is not said to differ
+        rm -f "$TMP/login/sudoers.unread"; _sud=0; sudoers_same || _sud=$?
+        [ "$_sud" = 0 ] || printf ' sudoers'; [ "$_sud" != 2 ] || : > "$TMP/login/sudoers.unread"   # not read: on login writes it, check says so
         cmp -s "$TMP/login/login-boot" "$ROOT/$LOGIN_LIB/login-boot" || printf ' login-boot'
     fi
 }
@@ -397,7 +398,8 @@ login_console_ground() {   # the tty behind sway, only on a managed graphical lo
 }
 # /etc/sudoers.d is root's alone (0750): read as root, never asking (a
 # password asked for is the write's, after the would row). 0 the same, 1 it
-# differs or is missing, 2 it could not be read: sudo wants a password (#494)
+# differs or is missing, 2 it could not be read: sudo wants a password (#494).
+# on login writes on 1 or 2; check says 2 as not read, never as out of date
 sudoers_same() {
     _suf=$ROOT/$LOGIN_SUDOERS; _suh=$TMP/login/sudoers.has; _sur=0
     if [ -n "$ROOT" ] || [ -r "$_suf" ]; then
@@ -406,7 +408,9 @@ sudoers_same() {
         [ "$_sur" -le 1 ] || _sur=2; return "$_sur"
     fi
     rm -f "$_suh"
-    ( umask 077; sudo -n cat "$_suf" > "$_suh" ) 2>/dev/null || { rm -f "$_suh"; return 2; }
+    if ! ( umask 077; sudo -n cat "$_suf" > "$_suh" ) 2>/dev/null; then   # sudo refused, or root found no file to read
+        rm -f "$_suh"; sudo -n true 2>/dev/null && return 1; return 2
+    fi
     cmp -s "$TMP/login/sudoers" "$_suh" || _sur=$?
     rm -f "$_suh"; [ "$_sur" -le 1 ] || _sur=2; return "$_sur"
 }
