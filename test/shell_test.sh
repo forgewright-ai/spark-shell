@@ -16555,8 +16555,13 @@ rc=0; out=$(L on desktop --yes 2>&1) || rc=$?
 [ -L "$H/root/var/service/dbus" ] && [ -L "$H/root/var/service/bluetoothd" ] && printf '%s\n' "$out" | grep -q '^ok     bluetooth    the native services are enabled' \
     && ok "bluetooth: a service that does not start at once does not end on: both are enabled and the row is said" || bad "bluetooth sv refuses" "rc=$rc $(printf '%s\n' "$out" | grep -e bluetooth -e FAIL)"
 printf '#!/bin/sh\necho "$*" >> "$HOME/bt.service.log"\n' > "$H/lx/sv"
-out=$(L check || :)
-printf '%s' "$out" | grep -q '^warn *bluetooth *bluetoothd is not running'     && ok "bluetooth: check names a stopped daemon" || bad "bluetooth check stopped" "$out"
+# an adapter (a fixture /sys) with bluetoothd stopped is a problem with its remedy; no adapter is na, and no remedy
+mkdir -p "$H/btsys/class/bluetooth/hci0" "$H/btnone/class"
+out=$(SPARK_SHELL_SYS=$H/btsys L check || :)
+printf '%s\n' "$out" | grep -q '^warn   bluetooth    bluetoothd is not running -- spark-shell on desktop$'     && ok "bluetooth: check names a stopped daemon on a machine with an adapter, and its remedy" || bad "bluetooth check stopped" "$out"
+out=$(SPARK_SHELL_SYS=$H/btnone L check || :)
+printf '%s\n' "$out" | grep -qx 'ok     bluetooth    na (no Bluetooth adapter)' && ! printf '%s\n' "$out" | grep -q 'bluetoothd is not running' \
+    && ok "bluetooth: no adapter: check says na, no problem and no remedy" || bad "bluetooth no adapter" "$(printf '%s\n' "$out" | grep bluetooth)"
 rm -rf "$H"
 
 # --- the credits: each tool's licence is distro/licenses' (#106) ---------

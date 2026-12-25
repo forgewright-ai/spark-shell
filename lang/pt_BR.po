@@ -13001,3 +13001,6 @@ msgstr "o destino padrão não voltou -- spark-shell off login"
 
 msgid "the login screen starts with graphical.target, and the default target is %s"
 msgstr "a tela de login inicia com graphical.target, e o destino padrão é %s"
+
+msgid "na (no Bluetooth adapter)"
+msgstr "na (sem adaptador Bluetooth)"

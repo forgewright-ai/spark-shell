@@ -12,6 +12,8 @@
   `spark-shell check` says when the default target is another.
 - openSUSE: network and firewall settings work. pkexec is installed
   with the desktop's packages.
+- `spark-shell check` says na for Bluetooth on a machine with no
+  Bluetooth adapter, and no longer offers a fix that changes nothing.
 
 ## v0.236.3
 

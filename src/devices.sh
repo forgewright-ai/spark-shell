@@ -593,8 +593,9 @@ bt_running_now() {
         dbus-send --system --print-reply --reply-timeout=2000 --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.NameHasOwner string:org.bluez 2>/dev/null | grep -q 'boolean true'
     else pgrep -x bluetoothd >/dev/null 2>&1; fi
 }
-bt_check() {
-    if ! command -v bluetoothctl >/dev/null 2>&1; then chk bluetooth warn "bluez is not installed" "spark-shell on desktop"
+bt_check() {   # no adapter: nothing to check, and nothing on desktop could change
+    if ! bar_here_bt; then chk bluetooth ok "$(tl 'na (no Bluetooth adapter)')"
+    elif ! command -v bluetoothctl >/dev/null 2>&1; then chk bluetooth warn "bluez is not installed" "spark-shell on desktop"
     elif ! bt_running; then chk bluetooth warn "bluetoothd is not running" "spark-shell on desktop"
     elif ! python3 -I -c 'import dbus; from gi.repository import GLib' >/dev/null 2>&1; then chk bluetooth warn "pairing needs the native Python D-Bus bindings" "spark-shell on desktop"
     else chk bluetooth ok "bluetoothd runs; native pairing questions are available"; fi
