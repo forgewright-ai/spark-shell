@@ -239,6 +239,17 @@ want() {   # want SECTION -- whether this run holds the section
 # --- the helpers the sections share, defined before any part runs --------
 # (each was defined in the section that first needed it; a part that
 # skips that section still needs them, so they stand here)
+# the tree a case installs or releases from: whole, since on --yes needs the templates. A tar copy owned by this user: CI's
+# containers run as root over a checkout another user owns, git archive refuses it, and tar as root would keep that
+# owner, which git then refuses as dubious. Left out: a crate's build, hundreds of MB each, and the core works' pictures
+# and videos, 106 of the tree's 133 MB: no such case reads one, and in some seventeen copies at once they were most
+# of the suite's 2.8 GB of files (2026-12-25). The smallest of each kind stays, so a release still carries a real one
+release_tree() {   # release_tree DIR
+    (cd "$REPO" && tar -cf - --exclude=.git --exclude=target --exclude=target2 --exclude='./gallery/core/*.mp4' --exclude='./gallery/core/*.webp' --exclude='./gallery/core/*.jpg' .) | tar -xf - --no-same-owner -C "$1"
+    for _rte in mp4 webp jpg; do
+        _rtf=$(cd "$REPO" && ls -S gallery/core/*/*."$_rte" | tail -1); cp "$REPO/$_rtf" "$1/$_rtf"
+    done
+}
 esc=$(printf '\033')
 me=$(id -un)
 kids_of() {   # kids_of PID -> its children's pids, as the kernel lists them: pgrep is a stub in some sections and missing in some of CI's images
@@ -1612,7 +1623,7 @@ EOF
     # since v0.136 the code is in src/: a bar older than a module, after an update that changed src/ alone (v0.150.1 did), is
     # started again too. In a copy of the tree, so only the copy's files take the times; its first on renders sway's file for
     # the copy, so the next runs have no other cause to reload
-    bt=$H/bartree; mkdir -p "$bt"; (cd "$REPO" && tar --exclude=.git --exclude=target --exclude=target2 -cf - .) | (cd "$bt" && tar --no-same-owner -xf -)
+    bt=$H/bartree; mkdir -p "$bt"; release_tree "$bt"
     SWAYSOCK=/nonexistent sh "$bt/spark-shell" on terminal --yes > /dev/null 2>&1 || :
     find "$bt/spark-shell" "$bt/src" -exec touch -t 201001010000 {} +; printf '%s\n' "$fakebar" > "$bpid"; touch -t 202001010000 "$bpid"
     out=$(SWAYSOCK=/nonexistent sh "$bt/spark-shell" on terminal --yes 2>&1 || :)
@@ -11557,7 +11568,7 @@ else
     chmod +x "$H/.local/bin/uname"
     export SPARK_SHELL_VOICE_RUNTIME_URL=none SPARK_SHELL_VOICE_MODEL_URL=none SPARK_SHELL_VOICE_PUNCT_URL=none SPARK_SHELL_VOICE_REWRITE_URL=none   # no test reaches the engine's own release; the voice test below names its own files
     C=$H/clone; mkdir -p "$C"
-    (cd "$REPO" && tar --exclude=.git --exclude=target --exclude=target2 -cf - .) | (cd "$C" && tar --no-same-owner -xf -)   # the files ours: git refuses a clone another user owns
+    release_tree "$C"   # the files ours: git refuses a clone another user owns
     printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "$HOME/dialog.argv"\nexit "${DIALOG_EXIT:-0}"\n' > "$H/stub-dialog"
     sum256() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1; }
     sha=$(sum256 "$H/stub-dialog")
@@ -12090,7 +12101,7 @@ if [ "$(uname -s)" = Darwin ]; then
 else
     login_clone() {   # login_clone -- $C: this tree, a tag signed by a key in its allowed-signers, the stub dialog pinned and in place
         C=$H/clone; mkdir -p "$C"
-        (cd "$REPO" && tar --exclude=.git --exclude=target --exclude=target2 -cf - .) | (cd "$C" && tar --no-same-owner -xf -)
+        release_tree "$C"
         printf '#!/bin/sh\nexit 0\n' > "$H/stub-dialog"
         sha=$(if command -v sha256sum >/dev/null 2>&1; then sha256sum "$H/stub-dialog"; else shasum -a 256 "$H/stub-dialog"; fi | cut -d' ' -f1)
         sed "s/^DIALOG_SHA256_X86_64_LINUX_GNU=.*/DIALOG_SHA256_X86_64_LINUX_GNU=$sha/" "$REPO/component/dialog/dialog.env" > "$C/component/dialog/dialog.env"
@@ -14654,17 +14665,6 @@ if [ "$(uname -s)" != Darwin ]; then
     rm -f "$H/answer.json"
 fi
 
-# the tree the cases below release from: whole, since on --yes needs the templates. A tar copy owned by this user: CI's
-# containers run as root over a checkout another user owns, git archive refuses it, and tar as root would keep that
-# owner, which git then refuses as dubious. Left out: a crate's build, hundreds of MB each, and the core works' pictures
-# and videos, 106 of the tree's 133 MB: no case here reads one, and in a dozen checkouts at once they were 2.5 of the
-# suite's 2.8 GB of files (2026-12-25). The smallest of each kind stays, so a release still carries a real one
-release_tree() {   # release_tree DIR
-    (cd "$REPO" && tar -cf - --exclude=.git --exclude=target --exclude=target2 --exclude='./gallery/core/*.mp4' --exclude='./gallery/core/*.webp' --exclude='./gallery/core/*.jpg' .) | tar -xf - --no-same-owner -C "$1"
-    for _rte in mp4 webp jpg; do
-        _rtf=$(cd "$REPO" && ls -S gallery/core/*/*."$_rte" | tail -1); cp "$REPO/$_rtf" "$1/$_rtf"
-    done
-}
 # --- update: the clone moves to the newest signed tag, never a plain pull (#30)
 # A bare origin and a scratch key stand in for GitHub and the release key;
 # the user's clone is at v9.0. Newer tags: one signed by the key, one
@@ -15103,7 +15103,7 @@ if command -v ssh-keygen >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; 
     U=$(tmpd)
     export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t GIT_CONFIG_NOSYSTEM=1
     ssh-keygen -q -t ed25519 -N '' -C t -f "$U/key"; ssh-keygen -q -t ed25519 -N '' -C o -f "$U/other"
-    mkdir -p "$U/c"; (cd "$REPO" && tar -cf - --exclude=.git --exclude=target .) | tar -xf - --no-same-owner -C "$U/c"; cp "$SH" "$U/c/spark-shell"
+    mkdir -p "$U/c"; release_tree "$U/c"; cp "$SH" "$U/c/spark-shell"
     printf 'spark-shell-release namespaces="git" %s\n' "$(cut -d' ' -f1,2 "$U/key.pub")" > "$U/c/allowed-signers"
     printf 'spark-shell-patch namespaces="git" %s\n' "$(cut -d' ' -f1,2 "$U/other.pub")" >> "$U/c/allowed-signers"   # a patch key vouches for a patch release alone, never for the gallery
     G=$U/gallery; mkdir -p "$G/themes/harbor" "$G/wallpapers"
