@@ -287,7 +287,7 @@ wifi_networks() {   # wifi_networks [full] -> the networks' rows; 1 where the sa
         | (if $full == "full" then $near else $near[:3] end) as $shown
         | ($known | map(select(.rank < 3)) | sort_by(.rank, -(.level | step), .name) | .[].lines[]),
           ($shown[] | (.name | clean) as $n
-            | if .mutable then [$ring, $n + (.strength | said), "connect " + .id, locked(if .security == "open" then "|open" else "" end; .strength; .security != "open")]
+            | if .mutable then [$ring, $n + (.strength | said), "connect " + .id, locked(""; .strength; .security != "open")]
               else ["-", $n + (.strength | said), "show", signal("|" + ((if (.why // "") != "" then .why elif .security == "enterprise" then "wpa enterprise" elif .security == "unsupported" then "security not supported" else "" end) | tr) + "|||near-" + key; .strength)] end),
           (if ($near | length) == 0 and ($points[0] | any(.kind == "looking")) then ["-", $looking, "show", "||||looking"] else empty end),
           (if ($near | length) > ($shown | length) then ["-", "@more " + ((($near | length) - ($shown | length)) | tostring), "more"] else empty end),

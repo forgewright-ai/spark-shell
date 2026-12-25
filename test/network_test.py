@@ -1173,7 +1173,7 @@ python3() {   # lib/network.py's answer for one family: its JSON on stdout, a re
         self.assertEqual(self.said(page), [
             ("ipv4", "method", "automatic"), ("ipv4", "address", "192.0.2.9/24"), ("ipv4", "gateway", "192.0.2.1"), ("ipv4", "dns", "192.0.2.53"),
             ("ipv6", "method", "automatic"), ("ipv6", "address", "2001:db8::9/64"), ("ipv6", "gateway", "fe80::1"), ("ipv6", "dns", "2001:db8::53"),
-            (None, "not set from here", "no network manager here")])
+            (None, "no network manager here", "")])
         self.assertEqual([row["id"] for row in page["rows"]],
             ["method", "address", "gateway", "dns", "ipv6:method", "ipv6:address", "ipv6:gateway", "ipv6:dns", "held"])
         # facts, as every page says one (the UI/UX manager, 2026-12-25): the name full, the value muted
@@ -1181,8 +1181,7 @@ python3() {   # lib/network.py's answer for one family: its JSON on stdout, a re
                             for row in page["rows"][:-1]),
                         "facts, no row that refuses, and nothing called automatic that no manager here set")
         # the page's last row is its summary, which the dialog sets apart: that no change is taken here, and why
-        self.assertEqual(page["rows"][-1], {"id": "held", "group": None, "text": "not set from here", "muted": True,
-                                            "columns": ["no network manager here"]})
+        self.assertEqual(page["rows"][-1], {"id": "held", "group": None, "text": "no network manager here", "muted": True})
         # two servers a family: one row, the servers one after the other
         (self.page / "root/etc/resolv.conf").write_text("nameserver 192.0.2.53\nnameserver 192.0.2.54\nnameserver 2001:db8::53\n")
         self.assertEqual([(row["id"], row["columns"]) for row in self.rows()[0]["rows"] if row["id"].startswith("dns")],
@@ -1208,7 +1207,7 @@ python3() {   # lib/network.py's answer for one family: its JSON on stdout, a re
         self.write("addr.json", [{"ifname": "eth0", "operstate": "DOWN", "addr_info": []}])
         self.write("route4.json", [])
         (self.page / "root/etc/resolv.conf").unlink()
-        nothing = [("ipv4", "method", "no address"), ("ipv6", "method", "no address"), (None, "not set from here", "no network manager here")]
+        nothing = [("ipv4", "method", "no address"), ("ipv6", "method", "no address"), (None, "no network manager here", "")]
         self.assertEqual(self.said(self.rows()[0]), nothing)
         (self.page / "addr.json").write_text("not json")
         self.assertEqual(self.said(self.rows()[0]), nothing)
@@ -1300,8 +1299,7 @@ python3() {   # lib/network.py's answer for one family: its JSON on stdout, a re
         page, rows = self.rows()
         self.assertEqual([(text, value) for group, text, value in self.said(page) if group == "ipv4"],
             [("method", "automatic"), ("address", "192.0.2.9/24"), ("gateway", "192.0.2.1"), ("dns", "192.0.2.53")])
-        self.assertEqual(page["rows"][-1], {"id": "held", "group": None, "text": "not set from here", "muted": True,
-                                            "columns": ["dhcpcd 10.5.2 can stop when asked to change"]},
+        self.assertEqual(page["rows"][-1], {"id": "held", "group": None, "text": "dhcpcd 10.5.2 can stop when asked to change", "muted": True},
                          "the last row, where the dialog sets a summary apart: the manager's own cause before any other")
         self.assertEqual([row["id"] for row in page["rows"] if row.get("muted") and row.get("row_kind") != "fact"], ["held"], "said once")
         self.assertFalse([row for row in page["rows"] if row.get("tool") or row.get("step")])
@@ -1311,7 +1309,7 @@ python3() {   # lib/network.py's answer for one family: its JSON on stdout, a re
         page, rows = self.rows()
         self.assertEqual([(row["id"], row["text"], row.get("muted")) for row in page["rows"] if row["group"] == "ipv6"][-1],
                          ("ipv6:unread", "the native network profile changed; refresh the page", True))
-        self.assertEqual(page["rows"][-1]["columns"], ["dhcpcd 10.5.2 can stop when asked to change"])
+        self.assertEqual(page["rows"][-1]["text"], "dhcpcd 10.5.2 can stop when asked to change")
         # refused for both: its words under each, and no line that guesses why
         (self.page / "show.json").write_text(json.dumps({"status": "unconfirmed"}))
         (self.page / "show.refused").write_text("the native network profile changed; refresh the page\n")
@@ -1324,8 +1322,7 @@ python3() {   # lib/network.py's answer for one family: its JSON on stdout, a re
             self.write(action + ".json", {"status": "idle"})
             (self.page / (action + ".refused")).write_text("this interface has no active NetworkManager profile; its native manager keeps control\n")
         page, rows = self.rows()
-        self.assertEqual(page["rows"][-1], {"id": "held", "group": None, "text": "not set from here", "muted": True,
-                                            "columns": ["no connection in use"]})
+        self.assertEqual(page["rows"][-1], {"id": "held", "group": None, "text": "no connection in use", "muted": True})
         self.assertEqual([row["id"] for row in page["rows"] if row.get("muted") and row.get("row_kind") != "fact"], ["held"])
         self.assertFalse([text for group, text in rows if "NetworkManager" in text or "native" in text])
         # NetworkManager that did not answer is said as that, under each family, with no line that guesses why.
@@ -1342,8 +1339,7 @@ python3() {   # lib/network.py's answer for one family: its JSON on stdout, a re
         self.write("show.json", self.shown("ipv4"))
         page, rows = self.rows()
         self.assertEqual([row["id"] for row in page["rows"] if row["group"] == "ipv4" and (row.get("step") or row.get("tool"))], ["method", "dns"])
-        self.assertEqual(page["rows"][-1], {"id": "ipv6:held", "group": "ipv6", "text": "not set from here", "muted": True,
-                                            "columns": ["no network manager here"]})
+        self.assertEqual(page["rows"][-1], {"id": "ipv6:held", "group": "ipv6", "text": "no network manager here", "muted": True})
         self.assertEqual([row["id"] for row in page["rows"] if row.get("row_kind") == "fact"],
                          ["address", "gateway", "ipv6:method", "ipv6:address", "ipv6:gateway", "ipv6:dns"], "facts while automatic and where nothing sets them")
         self.assertEqual([row["id"] for row in page["rows"] if row.get("muted") and row.get("row_kind") != "fact"], ["ipv6:held"], "the family said once")

@@ -66,6 +66,48 @@ fn name_of(call: &Call, rows: &[&Row]) -> Option<String> {
     }
 }
 
+/// A printer's address as the question shows it, for display only. A service found on the network
+/// (ipps://Impressora%20Teste._ipps._tcp.local/) is its name: the host's percent codes decoded, the scheme, the path and
+/// the service suffix gone. Any other address is shown as typed. Control and direction characters go after decoding,
+/// so no code can turn or hide the words around it (the security reviewer, 2026-12-25).
+pub fn printer_shown(address: &str) -> String {
+    let service = address.split_once("://").and_then(|(_, rest)| {
+        let host = rest.split(['/', '?', '#']).next().unwrap_or(rest);
+        let host = decoded(host);
+        let at = host
+            .find("._ipp")
+            .or_else(|| host.find("._pdl-datastream"))
+            .or_else(|| host.find("._printer"))?;
+        host[at..].contains("._tcp").then(|| host[..at].to_string())
+    });
+    let bidi = |c: &char| matches!(*c as u32, 0x061C | 0x200E | 0x200F | 0x202A..=0x202E | 0x2066..=0x2069);
+    service
+        .unwrap_or_else(|| address.to_string())
+        .chars()
+        .filter(|c| !c.is_control() && !bidi(c))
+        .collect()
+}
+
+/// Percent codes decoded as UTF-8; a code that is not one stays as it was.
+fn decoded(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        let hex = |c: u8| (c as char).to_digit(16);
+        if b[i] == b'%' && i + 2 < b.len() {
+            if let (Some(h), Some(l)) = (hex(b[i + 1]), hex(b[i + 2])) {
+                out.push((h * 16 + l) as u8);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
 /// The other answer a question has beside its verb, and the step it runs: an account's remove asks whether its home
 /// folder is kept or deleted, kept being the verb (page-changes, accounts 5).
 pub fn other(call: &Call) -> Option<(String, Call)> {
@@ -187,6 +229,9 @@ pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
         });
     }
     let name = name_of(call, rows)?;
+    // a printer found on the network is named as a person reads it, never its raw address (a real Debian, 2026-12-25);
+    // the call keeps its address as it was
+    let name = if call.name == "printers_add" { printer_shown(&name) } else { name };
     let n = name.as_str();
     let (heading, verb, note) = match call.name.as_str() {
         "window_close" => (trf("Close %s?", n), tr("close"), never()),

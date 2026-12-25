@@ -8611,6 +8611,9 @@ msgstr "la impresora no respondió como impresora sin controlador; comprueba que
 msgid "CUPS did not list the new printer, so the add is not confirmed"
 msgstr "CUPS no listó la impresora nueva, así que no se confirma que se añadiera"
 
+msgid "the queue %s it made could not be removed: %s"
+msgstr "no se pudo quitar la cola %s que creó: %s"
+
 msgid "added %s"
 msgstr "%s añadida"
 

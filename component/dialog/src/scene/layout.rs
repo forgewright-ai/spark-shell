@@ -585,7 +585,16 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
     else {
         return;
     };
-    let (m, t, x, mid, on) = (*pen.m, pen.t, c.x, c.mid, c.on);
+    let (m, t, x, on) = (*pen.m, pen.t, c.x, c.on);
+    // a value too long for its column keeps the row's size and takes the lines under its first, at the column: the
+    // row is that much taller, its name, chevron and key on the first line (the designer, 2026-12-25)
+    let line = m.ch * 1.2;
+    let extra = if !words.is_empty() && c.h > m.row() + 1.0 {
+        ((c.h - m.row()) / line).round() as usize
+    } else {
+        0
+    };
+    let mid = c.mid - extra as f64 * line / 2.0;
     let base = mid + m.px(BASELINE);
     let mut nx = x;
     if let Some(icon) = icon {
@@ -618,7 +627,26 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
     let wx = if *far && !words.is_empty() {
         e - pen.width(words, Size::Small).min((e - nx - 6.0 * m.cw - m.air(VALUE_AIR)).max(4.0 * m.sw))
     } else {
-        (c.area.left + c.column).max(nx)
+        // a long name (pt "caches de aplicativos", "perguntar ao spark") puts its words further, as far as they
+        // still stand whole; a name past half the row is cut, as a process's long name is (a Debian install, 2026-12-25)
+        let at = (c.area.left + c.column).max(nx);
+        let whole = nx + pen.width(name, Size::Main) + m.air(VALUE_AIR) + if signal.is_some() { 2.0 * (m.cw + m.up.round()) } else { 0.0 };
+        if words.is_empty() || whole <= at {
+            at
+        } else {
+            let size = if c.shape.values && words.matches(crate::ui::SEP).count() < 2 {
+                Size::Main
+            } else {
+                Size::Small
+            };
+            // a name of half the row or less is a label and stays whole (ask spark, what was typed cut after it)
+            let keep = if whole - nx <= (e - nx) / 2.0 {
+                pen.width(words, size).min(8.0 * m.cw)
+            } else {
+                pen.width(words, size)
+            };
+            whole.min(e - keep).max(at)
+        }
     };
     // a Wi-Fi network's signal: the bar's icon after the name, a space after it, as tall as the text stands
     let mark = signal.map(|v| (crate::signal::icon(v.level), m.up.round()));
@@ -671,15 +699,26 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
     let wx = wx.max(nx + w + m.air(VALUE_AIR));
     if !words.is_empty() && e - wx >= 2.0 * m.sw {
         // on a section's page and those it opens a row's one value is the text's size, as a fact's and a pick's
-        // beside it: a device's paired, ip address's dns (the UI/UX manager, 2026-12-25); in a list, home's finds,
-        // and a summary of several (a program's processes), the smaller text
-        let size = if c.shape.values && !*far && !words.contains(crate::ui::SEP) {
+        // beside it: a device's paired, ip address's dns, a vpn profile's kind and state (the UI/UX manager and the
+        // designer, 2026-12-25); in a list, home's finds, and a summary of three or more (a program's processes), the
+        // smaller text
+        let size = if c.shape.values && !*far && words.matches(crate::ui::SEP).count() < 2 {
             Size::Main
         } else {
             Size::Small
         };
-        let words = pen.fit(words, size, e - wx);
-        pen.text(wx, base, &words, size, if *accent { t.accent } else { small(t, on) }, false);
+        let ink = if *accent { t.accent } else { small(t, on) };
+        if extra > 0 && size == Size::Main {
+            // pt_BR "administrador, com sessao iniciada": whole, on the lines the row was given
+            let lines = value_lines(words, ((e - wx) / m.cw).floor().max(8.0) as usize);
+            for (i, l) in lines.iter().take(extra + 1).enumerate() {
+                let l = pen.fit(l, size, e - wx);
+                pen.text(wx, base + i as f64 * line, &l, size, ink, false);
+            }
+        } else {
+            let words = pen.fit(words, size, e - wx);
+            pen.text(wx, base, &words, size, ink, false);
+        }
     }
 }
 
@@ -736,11 +775,65 @@ fn fact(pen: &mut Pen, c: &Placed, label: &str, value: &str) {
     pen.text_end(c.end, base, &cut_middle(value, n), Size::Small, t.ink, false);
 }
 
+/// The lines a fact's value takes under its name when it cannot stand beside it: wrapped at the value column's room.
+/// A value's lines of `n` cells at most: at its spaces, and a word longer than a line (an address,
+/// github.com/forgewright-ai/spark-shell) after a slash, a dot or a dash where one falls, else at the line's end.
+pub(super) fn value_lines(value: &str, n: usize) -> Vec<String> {
+    let n = n.max(1);
+    // its words, a word longer than a line in pieces that fit
+    // (a piece, whether it goes on from the one before with no space)
+    let mut pieces: Vec<(String, bool)> = vec![];
+    for word in value.split_whitespace() {
+        let mut rest: Vec<char> = word.chars().collect();
+        let mut glued = false;
+        while rest.len() > n {
+            let cut = rest[..n].iter().rposition(|c| matches!(c, '/' | '.' | '-')).map_or(n, |i| i + 1);
+            pieces.push((rest[..cut].iter().collect(), glued));
+            rest.drain(..cut);
+            glued = true;
+        }
+        pieces.push((rest.into_iter().collect(), glued));
+    }
+    let mut out: Vec<String> = vec![];
+    let mut line = String::new();
+    for (p, glued) in pieces {
+        let gap = usize::from(!glued);
+        if !line.is_empty() && line.chars().count() + gap + p.chars().count() > n {
+            out.push(std::mem::take(&mut line));
+        } else if !line.is_empty() && !glued {
+            line.push(' ');
+        }
+        line.push_str(&p);
+    }
+    if !line.is_empty() {
+        out.push(line);
+    }
+    out
+}
+
+pub(super) fn fact_lines(m: &super::Metrics, value: &str, room: f64) -> usize {
+    1 + value_lines(value, (room / m.cw).floor().max(8.0) as usize).len()
+}
+
 /// A fact among settings: its name in the text's size and ink, its value at the value column in the same size, muted.
+/// A value too long for the line beside the name takes the lines under it, whole, at the value column.
 fn stated(pen: &mut Pen, c: &Placed, name: &str, value: &str) {
     let (m, t, x) = (*pen.m, pen.t, c.x);
-    let base = c.mid + m.px(BASELINE);
     let vx = (c.area.left + c.column).max(x);
+    let line = m.ch * 1.2;
+    if c.h > m.row() + 1.0 {
+        let lines = value_lines(value, ((c.end - vx) / m.cw).floor().max(8.0) as usize);
+        // the name's line and the value's, centered on the row: line k's middle at top + (k + 0.5) lines
+        let top = c.mid - (lines.len() + 1) as f64 * line / 2.0;
+        let at = |k: usize| (top + (k as f64 + 0.5) * line).round() + m.px(BASELINE);
+        let name = pen.fit(name, Size::Main, c.end - x);
+        pen.text(x, at(0), &name, Size::Main, t.ink, c.bold);
+        for (i, l) in lines.iter().enumerate() {
+            pen.text(vx, at(i + 1), l, Size::Main, t.muted, false);
+        }
+        return;
+    }
+    let base = c.mid + m.px(BASELINE);
     // the name is our word, whole where the row holds it: a long one (es "velocidad del enlace") puts its value
     // further, and the value is cut, never the name (the UI/UX manager, 2026-12-25)
     let value_w = pen.width(value, Size::Main).min(8.0 * m.cw);

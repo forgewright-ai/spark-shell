@@ -328,3 +328,51 @@ fn the_system_group_s_pages_are_named_as_their_rows_in_portuguese() {
     }
     assert_eq!(tr("printing"), "imprimindo", "the state word stays the printer's");
 }
+
+/// Every settings page is found on home by its name in the language, and stands first when typed whole.
+#[test]
+fn every_page_is_found_by_its_name_in_the_language() {
+    portuguese();
+    let missed = network::pages_not_found_by_their_names();
+    assert!(missed.is_empty(), "{missed:?}");
+}
+
+/// A fact's value is read whole at 600 wide: a long one takes the lines under its name.
+#[test]
+fn a_long_fact_value_is_whole_at_600_wide() {
+    portuguese();
+    let cut = network::facts_cut_at_600();
+    assert!(cut.is_empty(), "{cut:?}");
+}
+
+/// A row's long name stands whole at 600 wide; its value moves over, and is the one cut.
+#[test]
+fn a_long_row_name_is_whole_at_600_wide() {
+    portuguese();
+    let cut = network::names_cut_at_600();
+    assert!(cut.is_empty(), "{cut:?}");
+}
+
+/// About's values stand whole at 600 wide: a long one wraps at the row's size, never drawn small or cut.
+#[test]
+fn about_is_whole_at_600_wide() {
+    portuguese();
+    let cut = network::about_cut_at_600();
+    assert!(cut.is_empty(), "{cut:?}");
+}
+
+/// Power's battery facts stand at a row's pitch, each value whole on its line.
+#[test]
+fn battery_facts_are_one_fact_look() {
+    portuguese();
+    let (pitch, cut) = network::battery_facts();
+    assert_eq!(pitch, vec![44.0, 44.0]);
+    assert!(cut.is_empty(), "{cut:?}");
+}
+
+/// A drive's own name is the person's word, never translated.
+#[test]
+fn a_drives_own_name_is_never_translated() {
+    portuguese();
+    assert_eq!(network::drive_names(), ["media", "backup", "photos", "media"]);
+}

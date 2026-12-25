@@ -117,7 +117,7 @@ class System(hc.Pages):
         self.assertEqual([r["id"] for r in rows], ["notifications:switch:do_not_disturb", "notifications:row:clear-all"], rows)
         self.assertEqual(rows[0]["text"], "do not disturb")
         self.assertFalse(rows[0].get("line"), rows[0])
-        self.assertEqual((rows[1]["text"], rows[1].get("muted")), ("clear all", True))
+        self.assertEqual((rows[1]["text"], rows[1].get("muted"), rows[1].get("row_kind")), ("clear all", True, "does"))   # in place, not a note apart
         done, _ = self.walk("notifications", "")
         self.assertEqual(done, ["notifications:switch:do_not_disturb"])
         self.assertIn("DO_NOT_DISTURB=yes", (self.root / "config/spark-shell/config").read_text())

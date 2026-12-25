@@ -21,6 +21,8 @@ firewall_session_start() {   # [asked] -- the observing helper, when the read ma
     [ ! -f "${FIREWALL_TMP:-$TMP}/firewall.held" ] || return 0
     [ "${1:-}" = asked ] || firewall_may_read || return 0
     : > "${FIREWALL_TMP:-$TMP}/firewall.open"
+    # a read polkit allowed with no prompt is loading, never waiting for authorization (a Debian install, 2026-12-25)
+    [ "${1:-}" != asked ] || : > "${FIREWALL_TMP:-$TMP}/firewall.asked"
     ( provide_close_authority; exec python3 -B -I "$REPO/lib/firewall_session.py" serve "${FIREWALL_TMP:-$TMP}" "$$" ) </dev/null >/dev/null 2>&1 3>&- 4<&- 5>&- 6<&- 7<&- 8>&- & FIREWALL_SESSION_PID=$!
     _fst=0
     while [ ! -f "${FIREWALL_TMP:-$TMP}/firewall.session" ] && kill -0 "$FIREWALL_SESSION_PID" 2>/dev/null && [ "$_fst" -lt 50 ]; do sleep .1; _fst=$((_fst + 1)); done
@@ -36,7 +38,7 @@ firewall_session_stop() {
         wait "$FIREWALL_SESSION_PID" 2>/dev/null || :
     fi
     FIREWALL_SESSION_PID=''
-    rm -f "${FIREWALL_TMP:-$TMP}/firewall.open" "${FIREWALL_TMP:-$TMP}/firewall.session"
+    rm -f "${FIREWALL_TMP:-$TMP}/firewall.open" "${FIREWALL_TMP:-$TMP}/firewall.session" "${FIREWALL_TMP:-$TMP}/firewall.asked"
 }
 firewall_read_start() {   # the person's Enter on the firewall row: a new read, which may ask, on the helper while network is on screen
     rm -f "${FIREWALL_TMP:-$TMP}/firewall.held"
@@ -105,13 +107,10 @@ firewall_rows() {   # STATE_FILE -- project verified public state, retaining exa
                           (.verdict | said | tr)] + (if .interface==null then [] else [.interface] end) | join(" \u00b7 ")],
                 tool:(if $normal then {name:"firewall_rule",arguments:{target:$target,rule:.id,direction:.direction,verdict:.verdict,protocol:.protocol,port:(.port // 0),interface:(.interface // "")},
                     ask:["direction","verdict","protocol","port","interface"]} else null end),
-                more:(if $normal then [{name:"firewall_remove_rule",arguments:{target:$target,rule:$rule.id},said:("remove"|tr)}] else [] end)}
-                # off: the rules and add a rule dimmed with the picks; their steps are refused all the same
-                + (if $policy.enabled then {} else {muted:true} end)]
+                more:(if $normal then [{name:"firewall_remove_rule",arguments:{target:$target,rule:$rule.id},said:("remove"|tr)}] else [] end)}]
             + (if $normal then [{id:($target+":add"),text:("add a rule"|tr),columns:[],
                 tool:{name:"firewall_rule",arguments:{target:$target,rule:"new",direction:"input",verdict:"accept",protocol:"tcp",port:0,interface:""},
-                      ask:["direction","verdict","protocol","port","interface"]},more:[]}
-                + (if $policy.enabled then {} else {muted:true} end)] else [] end)
+                      ask:["direction","verdict","protocol","port","interface"]},more:[]}] else [] end)
             + (if ($others|length)>0 then [{id:($target+":others"),text:("also active: %s"|tr|sub("%s"; $others|join(", "))),
                 columns:[],tool:null,more:[],muted:true}] else [] end))} |
         .short=[.rows[].id] | walk(if type=="string" then clean else . end)' "$1"
@@ -176,13 +175,15 @@ firewall_unavailable() {   # A failed call cannot trigger another native authent
         pending|unconfirmed) _fun='' ;;   # its helper answered: what it waits for is the page
         *) _fun=$(firewall_setup_need) ;;   # the row above it, set up the firewall, is the fix
     esac
-    jq -c --arg need "$_fun" --slurpfile T "$(lang_json)" 'def clean: '"$SCRUB_JQ"'; def tr: ($T[0][.] // .);
+    _fua=false; [ ! -f "${FIREWALL_TMP:-$TMP}/firewall.asked" ] || _fua=true
+    jq -c --arg need "$_fun" --argjson asked "$_fua" --slurpfile T "$(lang_json)" 'def clean: '"$SCRUB_JQ"'; def tr: ($T[0][.] // .);
         (if (.receipt|type)=="string" then .receipt[:400]|clean else ("the firewall did not answer"|tr) end) as $why |
-        {title:("firewall"|tr),state:((if $need!="" then "not set up" elif .status=="pending" then "waiting for authorization" elif .status=="unconfirmed" then "going back not confirmed" else "not available" end)|tr),
+        (if $asked then "waiting for authorization" else "loading\u2026" end) as $wait |
+        {title:("firewall"|tr),state:((if $need!="" then "not set up" elif .status=="pending" then $wait elif .status=="unconfirmed" then "going back not confirmed" else "not available" end)|tr),
          rows:(if $need!="" then
                 [{id:"firewall:setup",sign:"opens",text:("set up the firewall"|tr),columns:[],tool:null,more:[],children:"spark-shell://system/rows/check",group:null},
                  {id:"firewall:unavailable",text:$need,columns:[],tool:null,more:[],muted:true}]
-               else [{id:"firewall:unavailable",text:(if .status=="pending" then ("waiting for authorization"|tr) else $why end),columns:[],tool:null,more:[],muted:true}] end)} |
+               else [{id:"firewall:unavailable",text:(if .status=="pending" then ($wait|tr) else $why end),columns:[],tool:null,more:[],muted:true}] end)} |
         .short=[.rows[].id]' "$1" 2>/dev/null ||
         printf '%s\n' '{"title":"firewall","state":"unavailable","rows":[],"short":[]}'
 }
@@ -193,8 +194,9 @@ provide_firewall_call() {   # ID TOOL ARGUMENTS -- the host already consumed the
         rpc_result "$1" "$(jq -c '{content:[{type:"text",text:.state}],structuredContent:{status:"succeeded",receipt:.state,rows:.},isError:false}' "$TMP/firewall.rows")"
         return 0
     fi
-    case $2 in firewall_defaults|firewall_rule|firewall_remove_rule) _fwo=1 ;; *) _fwo='' ;; esac
-    if [ -n "$_fwo" ]; then   # a muted row's step (the defaults, a rule, add a rule): judged by a fresh read, before any password
+    # the defaults, dimmed while off: judged by a fresh read, before any password. A rule is added, changed and removed
+    # while off too, the safe order (allow ssh, then turn the firewall on; the product owner, 2026-12-25)
+    if [ "$2" = firewall_defaults ]; then
         if [ -f "${FIREWALL_TMP:-$TMP}/firewall.held" ] || ! { [ -f "${FIREWALL_TMP:-$TMP}/firewall.open" ] || firewall_may_read; } || ! firewall_status > "$TMP/firewall.state"; then
             provide_refuse "$1" "$(tl 'not read')"; return 0
         fi

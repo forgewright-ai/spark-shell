@@ -113,7 +113,7 @@ fn enter_says_the_kinds_word_and_no_arrow_changes() {
     // a page of facts alone lights none and shows no Enter without a word
     let held = json!({"title": "ip address", "rows": [
         {"id": "method", "group": "ipv4", "text": "method", "columns": ["automatic"], "muted": true, "row_kind": "fact"},
-        {"id": "held", "group": null, "text": "not set from here", "columns": ["no network manager here"], "muted": true}], "short": []});
+        {"id": "held", "group": null, "text": "no network manager here", "muted": true}], "short": []});
     let mut a2 = settings(&[]);
     ip_address(&mut a2);
     if let Some((_, _, rows)) = a2.folder.as_mut() {
@@ -184,7 +184,17 @@ fn forget_stands_apart_at_the_end_of_a_devices_actions() {
         .into_iter()
         .find(|x| x.1 > 300.0 && (x.2 - forget).abs() < 8.0 && x.0 != "forget")
         .map(|x| x.0);
-    assert_eq!(key.as_deref(), Some(a.cfg.keys.label(HintKey::Trash)), "forget's key");
+    assert_eq!(key.as_deref(), Some("Delete"), "forget's key (the designer, 2026-12-25: Delete, not F8)");
+    // and Delete on the lit device does what F8 does there, its removal, never an edit of the search words
+    let after = |k: HintKey| {
+        let mut b = settings(&[]);
+        open(&mut b, "bluetooth");
+        b.list_keys = true;
+        b.hint_key(k);
+        (format!("{:?}", b.mode), b.input.clone(), b.reply.is_some())
+    };
+    let (delete, trash) = (after(HintKey::Delete), after(HintKey::Trash));
+    assert_eq!(delete, trash, "Delete is F8 on a lit device");
 }
 
 /// e. Find new devices stands apart from the devices: air before it, none between the devices.
@@ -238,4 +248,71 @@ fn a_search_for_a_pages_whole_name_finds_the_page_first() {
         let first = a.picks().first().cloned();
         assert!(matches!(first, Some(Item::Setting(i)) if SETTINGS[i].0 == w.replace('-', "")), "{w}: {first:?}");
     }
+}
+
+/// The network page says what settings says of it, the wired connection's state, never the firewall's that opens it
+/// (a Debian install in Portuguese, 2026-12-25: "waiting for authorization" on the page, "connected" in settings).
+#[test]
+fn the_network_page_says_what_settings_says_of_it() {
+    let mut a = settings(&[]);
+    for p in a.providers.iter_mut() {
+        p.title = p.rows.state.clone().unwrap_or_default();
+        if p.label == "firewall" {
+            p.title = "loading\u{2026}".into();
+        }
+    }
+    let wired = a.providers.iter().find(|p| p.label == "wired").unwrap().title.clone();
+    assert!(wired.starts_with("connected"), "{wired}");
+    open(&mut a, "network");
+    assert_eq!(a.subtitle(), wired);
+    // with no state, the page's line is not at the path's end in a window: no page shows it there (the designer)
+    for p in a.providers.iter_mut() {
+        p.title.clear();
+    }
+    assert_eq!(a.subtitle(), "");
+}
+
+/// A vpn profile's kind and state stand at row size beside it, as every value on network does (the designer,
+/// 2026-12-25: "WireGuard . not connected" was the small text).
+#[test]
+fn a_vpn_profiles_value_is_at_row_size() {
+    let vpn = json!({"title": "vpn", "state": "not connected", "rows": [{"id": "vpn:office", "text": "Office", "sign": "blank",
+        "columns": ["WireGuard", "not connected"], "tool": {"name": "vpn_connect", "arguments": {"profile": "vpn:office"}},
+        "more": [{"name": "vpn_remove", "arguments": {"profile": "vpn:office"}, "said": "remove"}]}]});
+    let mut a = settings(&[("vpn", vpn)]);
+    open(&mut a, "network");
+    let s = scene_of(&mut a);
+    let vpn: Vec<_> = words(&s)
+        .into_iter()
+        .filter(|w| w.0.starts_with("WireGuard") || w.0.starts_with("OpenVPN"))
+        .collect();
+    assert!(!vpn.is_empty() && vpn.iter().all(|w| w.3 == Size::Main), "{vpn:?}");
+}
+
+/// Clear all stands at one place whether the history is empty or not: no wider gap before it when it is dimmed (the
+/// designer, 2026-12-25).
+#[test]
+fn clear_all_stands_at_one_place_with_or_without_history() {
+    let page = |history: bool| {
+        let mut rows = vec![
+            json!({"id": "notifications:row:dnd", "text": "do not disturb", "sign": "blank", "switch": false,
+                   "tool": {"name": "notifications_dnd", "arguments": {"state": "on"}}, "more": []}),
+            if history {
+                json!({"id": "notifications:row:clear-all", "text": "clear all", "sign": "blank", "tool": {"name": "notifications_clear", "arguments": {}}, "more": []})
+            } else {
+                json!({"id": "notifications:row:clear-all", "text": "clear all", "sign": "blank", "tool": null, "muted": true, "row_kind": "does", "more": []})
+            },
+        ];
+        if history {
+            rows.push(
+                json!({"id": "notifications:row:1", "text": "Build finished", "group": "history", "sign": "blank", "columns": ["foot"],
+                             "tool": {"name": "notifications_restore", "arguments": {"id": "1"}}, "more": []}),
+            );
+        }
+        let mut a = settings(&[("notifications", json!({"title": "notifications", "rows": rows}))]);
+        open(&mut a, "notifications");
+        let s = scene_of(&mut a);
+        word(&s, "clear all").1
+    };
+    assert_eq!(page(false), page(true));
 }

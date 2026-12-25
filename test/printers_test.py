@@ -66,6 +66,8 @@ class FakeCups:
         s["calls"].append([program, *args])
         queues = s["queues"]
         if program == "lpstat":
+            if args == ["-l", "-p"] and s.pop("read_fails", False):
+                return 1, "", "lpstat: Bad file descriptor"
             if args == ["-l", "-p"]:
                 out = []
                 for name, q in queues.items():
@@ -109,6 +111,8 @@ class FakeCups:
         if program == "lpadmin":
             if not s["admin"]:
                 return 1, "", "lpadmin: Forbidden"
+            if args[:1] == ["-x"] and s.get("remove_fails"):
+                return 1, "", "lpadmin: Server busy"
             if args[:1] == ["-x"] and args[1] in queues:
                 del queues[args[1]]
                 return 0, "", ""
@@ -119,6 +123,9 @@ class FakeCups:
                 queues[args[1]] = {"enabled": True, "description": opts.get("-D", args[1]), "location": "", "alerts": [],
                                    "model": opts["-m"], "levels": [], "uri": opts["-v"], "shared": opts["-o"] != "printer-is-shared=false",
                                    "options": {"PageSize": [["Letter", "A4"], "Letter"]}}
+                if s.pop("enable_fails", False):   # the queue made, its enable refused: as CUPS can do
+                    return 1, "", "lpadmin: Unable to enable printer"
+                s["read_fails"] = s.pop("read_fails_after_add", False)
                 return 0, "", ""
         if program == "lp" and args[:1] == ["-d"] and args[1] in queues and args[2:4] == ["-t", "test page"] and os.path.isfile(args[4]):
             job = "%s-%d" % (args[1], s["next"])
@@ -234,6 +241,67 @@ class Printers(unittest.TestCase):
         self.assertFalse(self.s["queues"][name]["shared"])
         with self.assertRaisesRegex(printers.Refused, "added already, as " + name):
             printers.add(DNSSD)
+
+    def test_a_failed_add_leaves_no_queue_and_a_second_try_works(self):
+        # a real Debian, 2026-12-25: the add failed and its queue stayed, so the next try was refused
+        for fail in ("enable_fails", "read_fails_after_add"):
+            with self.subTest(fail=fail):
+                before = set(self.s["queues"])
+                self.s[fail] = True
+                with self.assertRaises(printers.Refused) as said:
+                    printers.add("192.0.2.77")
+                self.assertEqual(set(self.s["queues"]), before, "no queue left")
+                self.assertNotIn("could not be removed", str(said.exception))
+                got = printers.add("192.0.2.77")
+                self.assertIn(got["name"], self.s["queues"])
+                printers.remove(got["name"])
+
+    def test_a_failed_add_says_when_its_queue_could_not_be_removed(self):
+        self.s["enable_fails"] = self.s["remove_fails"] = True
+        with self.assertRaisesRegex(printers.Refused, "; the queue 192_0_2_78 it made could not be removed"):
+            printers.add("192.0.2.78")
+
+    def test_an_add_that_made_no_queue_says_its_reason_alone(self):
+        # the security reviewer, 2026-12-25: a refused account read "the queue it made could not be removed", and there was none
+        for case in ("refused", "unreachable"):
+            with self.subTest(case=case):
+                self.s["calls"].clear()
+                if case == "refused":
+                    self.s["admin"] = False
+                    with self.assertRaises(printers.Refused) as said:
+                        printers.add("192.0.2.9")
+                    self.assertEqual(str(said.exception), printers.ADMIN)
+                    self.s["admin"] = True
+                else:
+                    with self.assertRaisesRegex(printers.Refused, "^the printer did not answer as a driverless printer; check that it is on, or add it from the list$"):
+                        printers.add("ipp://unreachable.local/ipp/print")
+                self.assertFalse(any(c[:2] == ["lpadmin", "-x"] for c in self.s["calls"]), "no queue was made, so none is removed")
+
+    def test_a_queue_there_before_the_add_is_never_removed(self):
+        before = dict(self.s["queues"])
+        name = next(iter(before))
+        with self.assertRaisesRegex(printers.Refused, "there already"):
+            printers.add("192.0.2.79", name=name)
+        self.assertEqual(set(self.s["queues"]), set(before))
+        self.assertFalse(any(c[:2] == ["lpadmin", "-x"] for c in self.s["calls"]), "no removal of a queue it did not make")
+
+    def test_one_printer_found_by_more_than_one_way_is_one_row_the_driverless_one(self):
+        # a Debian VM, 2026-12-25: lpinfo -l -v listed one network printer by dnssd's IPP, by its raw port and by the
+        # driverless backend; home showed it twice, "rede" and "rede, sem driver"
+        self.s["devices"] = [
+            {"uri": "dnssd://Impressora%20Teste._ipp._tcp.local/?uuid=6b2bd61f-0d2c-3f4e-a8f5-1e2d3c4b5a69", "class": "network",
+             "info": "Impressora Teste", "make-and-model": "Example Printer 1.0"},
+            {"uri": "dnssd://Impressora%20Teste._pdl-datastream._tcp.local/", "class": "network",
+             "info": "Impressora Teste", "make-and-model": "Unknown"},
+            {"uri": "ipp://Impressora%20Teste._ipp._tcp.local/", "class": "network",
+             "info": "Impressora Teste (driverless)", "make-and-model": "Example Printer 1.0"},
+            {"uri": "socket://192.0.2.41", "class": "network", "info": "Impressora Teste", "make-and-model": "Unknown"}]
+        listed = printers.discover()["printers"]
+        self.assertEqual([(p["name"], p["driverless"]) for p in listed], [("Impressora Teste", True)])
+        self.assertTrue(listed[0]["uri"].startswith("dnssd://Impressora%20Teste._ipp._tcp"))
+        # two printers of one model on the network stay two
+        self.s["devices"] = self.s["devices"][:1] + [dict(self.s["devices"][0], uri="dnssd://Sala._ipp._tcp.local/", info="Sala")]
+        self.assertEqual([p["name"] for p in printers.discover()["printers"]], ["Impressora Teste", "Sala"])
 
     def test_addresses_a_person_types(self):
         self.assertEqual(printers.address("printer.local"), "ipp://printer.local/ipp/print")
@@ -508,6 +576,7 @@ class Provider(unittest.TestCase):
             self.assertEqual([r["text"] for r in main["rows"][3:]], ["add a printer", "cancel job 42 on Office"])
             page = p.rows(desk["children"])
             self.assertEqual(page["title"], "Front desk")
+            self.assertNotIn("default", page["state"], "the default is the pick, never a word of a printer's state (decision 3a)")
             self.assertEqual([r["text"] for r in page["rows"]], ["print a test page", "print", "paper size", "paper type",
                                                                  "two-sided", "color", "quality", "remove printer"])
             from mcp_client import walk_controls   # every control as home sets it: the default pick, then the page's print switch and picks
@@ -562,6 +631,14 @@ class Provider(unittest.TestCase):
             got = p.call("printers_add", address="other.local")
             self.assertTrue(got.get("isError") or "error" in got, got)
             self.assertNotIn("other_local", self.cups()["queues"])
+        # the status is kept ten seconds: an alert read in English is said in the language asked next
+        with Host(self, section="printers") as p:   # read in English, kept ten seconds
+            p.rows("spark-shell://printers/rows")
+        (self.home / "config/spark-shell/config").write_text("DESKTOP=sway\nLANG_UI=pt_BR\n")
+        with Host(self, section="printers") as p:
+            desk = next(r for r in p.rows("spark-shell://printers/rows")["rows"] if r["id"] == "printers:printer:Desk")
+            self.assertEqual((desk["columns"], p.rows("spark-shell://printers/rows")["rows"][0]["text"]), (["pausada, sem papel, pouca tinta"], "impressora padr\u00e3o"))
+        (self.home / "config/spark-shell/config").write_text("DESKTOP=sway\nLANG_UI=en\n")
 
 
 if __name__ == "__main__":

@@ -169,3 +169,27 @@ fn a_question_fills_its_names_in_one_pass() {
         assert_eq!(q.heading, format!("Take {who} out of the group {group}?"));
     }
 }
+
+/// A printer found on the network is asked about by its name, decoded for display alone; the call keeps the address
+/// (a real Debian, 2026-12-25: "Adicionar a impressora ipps://Impressora%20Teste._ipps._tcp.local/?").
+#[test]
+fn a_printers_add_names_the_printer_as_a_person_reads_it() {
+    use spark_dialog::question::printer_shown;
+    assert_eq!(printer_shown("ipps://Impressora%20Teste._ipps._tcp.local/"), "Impressora Teste");
+    assert_eq!(
+        printer_shown("dnssd://Impressora%20S%C3%A3o%20Jo%C3%A3o%20(n%C2%BA%202)._ipp._tcp.local/?uuid=1"),
+        "Impressora S\u{e3}o Jo\u{e3}o (n\u{ba} 2)"
+    );
+    // codes that decode to control or direction characters show without them
+    assert_eq!(printer_shown("ipp://Evil%E2%80%AEtxt.exe%0A%1B[2J._ipp._tcp.local/"), "Eviltxt.exe[2J");
+    // a typed address, as typed
+    assert_eq!(printer_shown("ipp://192.0.2.20/ipp/print"), "ipp://192.0.2.20/ipp/print");
+    assert_eq!(printer_shown("printer.local"), "printer.local");
+    let call = call("printers_add", json!({"address": "ipps://Impressora%20Teste._ipps._tcp.local/"}));
+    let q = of(&call, &[]).unwrap();
+    assert!(q.heading.contains("Impressora Teste") && !q.heading.contains("%20"), "{}", q.heading);
+    assert_eq!(
+        call.arguments["address"], "ipps://Impressora%20Teste._ipps._tcp.local/",
+        "the address used stays the raw one"
+    );
+}

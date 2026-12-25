@@ -1538,9 +1538,9 @@ class Language(unittest.TestCase):
 
     def test_spanish_is_said_in_spanish(self):
         self.assertEqual(self.said(SPARK_UI_LANG="es"), [
-            "únete a una red desde una sesión Wi-Fi nativa en vivo",
-            "red Wi-Fi elegida conectada y guardada",
-            "red Wi-Fi elegida conectada; wpa_supplicant la conserva hasta que se reinicie, porque su archivo no admite cambios",
+            "únete a una red desde una sesión wi-fi nativa en vivo",
+            "red wi-fi elegida conectada y guardada",
+            "red wi-fi elegida conectada; wpa_supplicant la conserva hasta que se reinicie, porque su archivo no admite cambios",
             "ajustes de red nativos aplicados a eth0; define el DNS de forma explícita para esta conexión estática"])
 
     def test_portuguese_has_every_sentence_too(self):

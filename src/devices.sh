@@ -643,18 +643,19 @@ provide_network_rows() {   # SECTION DEVICE -> one connection's page, JSON: what
                takes: (if $v != null and $shown.mutable != false then "changes" elif $v != null then "none" elif $why != "" then "unread" else "nothing" end),
                cause: (if $v != null and $shown.mutable == false then (($shown.why // "") | split(": ") | last) else $idle end)}' "$TMP/network.show" >> "$TMP/network.families"
     done
-    # The page ends in the changes it takes. Where it takes none, one muted line says so and why: the dialog sets a
-    # page's last plain row apart as its summary, and a DNS server is no summary.
+    # The page ends in the changes it takes. Where it takes none, one muted phrase says why (the designer, 2026-12-25:
+    # "not set from here | no network manager here" said one thing twice): the dialog sets a page's last plain row
+    # apart as its summary, and a DNS server is no summary.
     jq -cs --arg i "$_ni" --slurpfile live "$TMP/network.live" --slurpfile T "$(lang_json)" '
         def tr: ($T[0][.] // .);
         def why: if .cause != "" then .cause else ("no network manager here" | tr) end;
         (map(.takes == "changes") | any) as $some
         | {title: ("ip address" | tr), state: ($i + " \u00b7 " + ((if $live[0].up then "connected" else "not connected" end) | tr)),
            rows: ((map(.rows + (if $some and (.takes == "none" or .takes == "nothing") then
-                        [{id: ((if .family == "ipv4" then "" else "ipv6:" end) + "held"), group: .family, text: ("not set from here" | tr), columns: [why], muted: true}]
+                        [{id: ((if .family == "ipv4" then "" else "ipv6:" end) + "held"), group: .family, text: why, muted: true}]
                     else [] end)) | add)
                   + (if $some or all(.[]; .takes == "unread") then [] else
-                        [{id: "held", group: null, text: ("not set from here" | tr), columns: [(map(select(.takes == "none")) + map(select(.takes == "nothing"))) | first | why], muted: true}] end))}
+                        [{id: "held", group: null, text: ((map(select(.takes == "none")) + map(select(.takes == "nothing"))) | first | why), muted: true}] end))}
         | .short = [.rows[].id]' "$TMP/network.families"
 }
 layout_network() {
