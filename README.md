@@ -426,7 +426,8 @@ unbound. The defaults:
     Print captures the screen, Shift+Print an area, Super+Print the window.
     Super+Ctrl+space goes to the next keyboard layout, kept across a restart.
     Super+k shows or hides the on-screen keyboard; Super+Up moves the focus up.
-    The volume and mute keys set the volume, and the microphone mute key mutes the microphone.
+    The volume and mute keys set the volume, and the microphone mute key
+    mutes the microphone.
     The media keys play, pause, skip and stop what plays.
     The brightness keys set the brightness of the screen in focus.
     Super+equal puts the keyboard on the bar: arrows move and set, Enter acts.

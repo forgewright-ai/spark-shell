@@ -2091,7 +2091,7 @@ panel_facts() { echo 'synthetic desktop'; }
 action_tool() { return 1; }
 want_tools() { printf '%s\n' '{"tools":[{"name":"microphone_mute"},{"name":"output_volume","inputSchema":{"properties":{"entry":{"type":"string","format":"password"},"alternative":{"type":"string","anyOf":[{"type":"string","format":"password"}]}}}},{"name":"output_use"},{"name":"microphone_use"},{"name":"apps_open"},{"name":"window_focus"}]}'; }
 tool_args_bad() { :; }
-want_name_rows() { printf 'output_use\tUSB Headset A\nout_use\tUSB Headset B\nmic_use\tUSB Mic A\nmic_use\tUSB Mic B\napps_open\tEditor A\napps_open\tEditor B\nwindow_focus\t101\tEditor\nwindow_focus\t202\tEditor\n'; }
+want_name_rows() { printf 'output_use\tUSB Headset A\noutput_use\tUSB Headset B\nmicrophone_use\tUSB Mic A\nmicrophone_use\tUSB Mic B\napps_open\tEditor A\napps_open\tEditor B\nwindow_focus\t101\tEditor\nwindow_focus\t202\tEditor\n'; }
 spark_bin() { echo "$HOME/model"; }
 accounts_ai() { echo act; }
 want_names_app() { echo 'Editor A'; }
@@ -2160,18 +2160,18 @@ set -eu
 . "$1/src/ask.sh"
 tl() { _t=$1; shift; if [ $# -eq 0 ]; then printf '%s' "$_t"; else printf "$_t" "$@"; fi; }   # lang.sh's tl, in English
 TMP=$2; TAB=$(printf '\t'); PANEL_DOT=dot; PANEL_RING=ring
-panel_brief_sections() { printf 'out\nmic\nwindow\napps\n'; }
+panel_brief_sections() { printf 'output\nmicrophone\nwindow\napps\n'; }
 panel_apps_known() { echo 'Editor App'; }
 snd_choices() {
     case $1 in
-        out) printf 'USB Headset A\t1\tid:10\nUSB Headset B\t0\tid:11\n' ;;
-        mic) printf 'Desk Mic A\t1\tid:20\nDesk Mic B\t0\tid:21\n' ;;
+        output) printf 'USB Headset A\t1\tid:10\nUSB Headset B\t0\tid:11\n' ;;
+        microphone) printf 'Desk Mic A\t1\tid:20\nDesk Mic B\t0\tid:21\n' ;;
     esac
 }
 panel_rows() {
     case $1 in
-        out) printf 'dot\tUSB Headset A\tshow\nring\tUSB Headset B\tuse USB Headset B\n-\tmute\tmute\n' ;;
-        mic) printf 'dot\tDesk Mic A\tshow\nring\tDesk Mic B\tuse Desk Mic B\n' ;;
+        output) printf 'dot\tUSB Headset A\tshow\nring\tUSB Headset B\tuse USB Headset B\n-\tmute\tmute\n' ;;
+        microphone) printf 'dot\tDesk Mic A\tshow\nring\tDesk Mic B\tuse Desk Mic B\n' ;;
         window) printf -- '-\tEditor One\tfocus 101\t1|Project Notes\n-\tclose Editor One\tclose 101\n' ;;
     esac
 }

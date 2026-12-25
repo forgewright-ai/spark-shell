@@ -9046,7 +9046,7 @@ STUB
         echo $(( $(grep -c -- "$2" "$HOME/once.log" 2>/dev/null || :) - ${_ab:-0} ))
     }
     _ob=''; _os=''
-    for c in 'out:wpctl status' 'out:wpctl get-volume @DEFAULT_AUDIO_SINK@' 'mic:wpctl get-volume @DEFAULT_AUDIO_SOURCE@' 'mic:pw-dump' \
+    for c in 'output:wpctl status' 'output:wpctl get-volume @DEFAULT_AUDIO_SINK@' 'microphone:wpctl get-volume @DEFAULT_AUDIO_SOURCE@' 'microphone:pw-dump' \
         'bt:dbus-send' 'bt:bluetoothctl show' 'bt:bluetoothctl devices Connected' 'storage:lsblk' 'storage:df -Pk /$' 'storage:df -Pk /run/media/ada/STICK' \
         'keyboard:swaymsg -t get_inputs' \
         'display:swaymsg -t get_outputs' 'display:brightnessctl' 'reminders:stat -c %n %s %Y'; do
@@ -16137,7 +16137,7 @@ STUB
     printf '# my hidden words\nmore of them\n' > "$HOME/notes/alpha.md"; printf 'x\n' > "$HOME/notes/beta.md"
     printf 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:r1\r\nDTSTART:20991231T090000\r\nSUMMARY:call the dentist\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n' > "$HOME/calendar/r1.ics"
     printf '{"words": "write", "main": {"app": "micro"}}\n' > "$HOME/.config/spark-shell/layouts/writing"
-    printf 'MCP_SERVER_OUT="%s/spark-shell provide output"\n' "$REPO" > "$HOME/.config/spark/mcp.env"
+    printf 'MCP_SERVER_OUTPUT="%s/spark-shell provide output"\n' "$REPO" > "$HOME/.config/spark/mcp.env"
     MW() { SPARK_MACHINE_DIR=$M SWAYSOCK=$H/sock sh "$SH" desktop --machine 2>&1; }   # the writer, now
     rc=0; out=$(MW) || rc=$?
     [ "$rc" = 0 ] && [ -z "$out" ] && [ "$(ls -ld "$M" | cut -c1-10)" = drwx------ ] && [ "$(ls -l "$mf" | cut -c1-10)" = -rw------- ] && [ "$(ls -l "$mn" | cut -c1-10)" = -rw------- ] \
