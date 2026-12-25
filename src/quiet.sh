@@ -369,7 +369,7 @@ boot_rebuilt() {   # boot_rebuilt grub|uki -- the rebuild, and for GRUB its arti
     if [ "$_rs" = fedora ]; then fedora_words_in && return 0
     else root_do grep -q 'loglevel=3' "$(grub_cfg "$_rs")" 2>/dev/null && return 0; fi
     pending_add grub   # the rebuild did not hold
-    row todo quiet "boot: grub.cfg does not carry the quiet line -- spark-shell on runs update-grub again"; acting=0; return 1
+    row todo quiet "boot: grub.cfg does not carry the quiet line -- spark-shell on rebuilds it again"; acting=0; return 1
 }
 boot_off() {   # spark-shell's boot traces out, per shape found, then the rebuild; a failed one stays pending
     [ "$OS" != Darwin ] || return 0
