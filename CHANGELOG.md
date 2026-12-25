@@ -1,5 +1,11 @@
 # Changelog
 
+## vnext
+
+- In settings, display, choosing a time for idle screen or screen
+  lock changes it again. Since v0.177 the choice was refused with
+  "minutes is a whole number of minutes, 0 to 999" and the value stayed.
+
 ## v0.238.2
 
 - `spark-shell on --yes` with no terminal to answer the package
