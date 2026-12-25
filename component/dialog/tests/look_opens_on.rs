@@ -192,3 +192,58 @@ fn the_gallery_at_full_screen_shows_the_lit_works_poster() {
     let nord: Vec<f64> = words(&s).into_iter().filter(|(t, ..)| t == "Nord").map(|(_, x, ..)| x).collect();
     assert!(nord.iter().any(|x| *x > 700.0), "the poster names the work in the middle: {nord:?}");
 }
+
+#[test]
+fn a_themes_pane_never_calls_its_wallpaper_a_size() {
+    // your themes lit on evening: its columns are its wallpaper and its source, not a file's size and time
+    let mut a = landed("your-themes", "spark-shell://theme/rows/yours");
+    let (w, h) = (1920.0, 1080.0);
+    a.pane_fits = scene::splits(&M, w);
+    a.wide = scene::wide(&M, w);
+    a.wide3 = scene::wide3(&M, w);
+    let page = spark_dialog::preview::page(
+        "spark-shell://theme/preview/evening",
+        r#"{"title":"evening","facts":["ripples","Rose Pine, main"],"full":false}"#,
+    );
+    a.files.peek = Some(spark_dialog::files::Peek {
+        uri: "spark-shell://theme/preview/evening".into(),
+        page,
+    });
+    let said: Vec<String> = words(&frame(&mut a, w, h)).into_iter().map(|(t, ..)| t).collect();
+    assert!(!said.iter().any(|t| t == "size" || t == "changed"), "{said:?}");
+}
+
+#[test]
+fn colors_says_the_palette_in_use_under_its_title() {
+    let mut a = landed("colors", "spark-shell://theme/rows/colors");
+    let (w, h) = (1920.0, 1080.0);
+    a.pane_fits = scene::splits(&M, w);
+    a.wide = scene::wide(&M, w);
+    a.wide3 = scene::wide3(&M, w);
+    let said = words(&frame(&mut a, w, h));
+    let title = said
+        .iter()
+        .find(|(t, _, _, size, _)| t == "colors" && *size == spark_dialog::draw::Size::Title)
+        .expect("the title")
+        .clone();
+    let under = said.iter().find(|(t, x, y, ..)| t == "Nord" && (*x - title.1).abs() < 1.0 && *y > title.2);
+    assert!(under.is_some(), "Nord under the title: {said:?}");
+}
+
+#[test]
+fn a_turned_screen_puts_a_works_poster_over_its_rows() {
+    let mut a = landed("a-theme", "spark-shell://theme/rows/gallery/rose-pine");
+    let (w, h) = (1200.0, 1920.0);
+    a.pane_fits = scene::splits(&M, w);
+    a.wide = scene::wide(&M, w);
+    a.wide3 = scene::wide3(&M, w);
+    let said = words(&frame(&mut a, w, h));
+    let y = |word: &str, size: spark_dialog::draw::Size| {
+        said.iter()
+            .find(|(t, _, _, s, _)| t == word && *s == size)
+            .map(|w| w.2)
+            .unwrap_or_else(|| panic!("{word}: {said:?}"))
+    };
+    let poster = y("Rose Pine, main", spark_dialog::draw::Size::Lead);
+    assert!(y("apply theme", spark_dialog::draw::Size::Main) > poster, "the rows under the poster's name");
+}

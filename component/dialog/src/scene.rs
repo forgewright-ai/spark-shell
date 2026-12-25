@@ -2946,7 +2946,8 @@ fn theme_poster(app: &App, pen: &mut Pen, whole: Area, row: &crate::model::Row) 
     let m = *pen.m;
     let width = whole.right - whole.left;
     let height = whole.bottom - whole.top;
-    let side = whole.from == 0.0 && width >= m.px(760.0);
+    // turned, the poster goes across the top and the rows under it (group five)
+    let side = whole.from == 0.0 && width >= m.px(760.0) && width >= height;
     if height < m.px(180.0) && !side {
         return whole;
     }
@@ -3148,13 +3149,18 @@ fn page(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         return terminal_colors(app, pen, whole, shape);
     }
     let candidate = crate::appearance::poster(app).map(|(_, row)| row);
-    if wide(&m, g.w) {
-        // full screen has the room: the gallery's lit work shows its poster in the middle as it is browsed (group five)
-        let candidate = candidate.or_else(|| {
+    // full screen has the room: the gallery's lit work shows its poster as it is browsed (group five)
+    let candidate = if wide(&m, g.w) {
+        candidate.or_else(|| {
             matches!(&app.view, View::Folder(_, uri) if uri == crate::appearance::GALLERY)
                 .then(|| crate::appearance::candidate(app).map(|(_, row)| row))
                 .flatten()
-        });
+        })
+    } else {
+        candidate
+    };
+    // a turned screen puts the poster across the top and the rows under it, as a window does (group five)
+    if wide(&m, g.w) && g.w >= g.bottom - g.top {
         return page_framed(app, pen, g, items, shape, candidate);
     }
     let area = match (candidate, crate::appearance::wallpaper(app)) {
@@ -3223,6 +3229,8 @@ fn page_framed(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], shape: Shape, 
     let m = *pen.m;
     let f = frame::Frame::new(pen, g);
     let room = f.list.right - f.list.left - m.px(36.0);
+    // a value at row size, as every page's: "ripples" was small beside "ripple" under includes (group five)
+    let shape = Shape { values: true, ..shape };
     let mut rows = rows_of(app, pen, items, shape, room);
     if shape.c3 {
         pen.column = Some(m.px(shape.pad) + layout::value_stop(&m));

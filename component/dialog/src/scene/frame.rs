@@ -600,7 +600,9 @@ pub(super) fn row(app: &App, pen: &Pen, p: usize, r: &model::Row, room: f64) -> 
             } else {
                 // a file's page: its facts are its kind, its size and its day, the last two always there
                 let n = pg.facts.len();
-                for (i, fact) in pg.facts.iter().enumerate() {
+                // a theme's page says its wallpaper and what it came from, not a size and a day ("size fjord", group five)
+                let theme = r.page.as_deref().is_some_and(|u| u.starts_with("spark-shell://theme/"));
+                for (i, fact) in pg.facts.iter().enumerate().filter(|_| !theme) {
                     let label = match n - i {
                         1 => "changed",
                         2 => "size",

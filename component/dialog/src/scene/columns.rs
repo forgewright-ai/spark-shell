@@ -122,8 +122,17 @@ fn own_title(app: &App, pen: &Pen, level: Option<&crate::levels::Level>) -> (Str
         return (name, words);
     }
     // a page of the dialog's own (spark's): its row's words, where its row says its name
-    let found = level.and_then(|l| title(app, pen, l)).filter(|t| t.0 == name);
-    (name, found.map(|t| t.1).unwrap_or_default())
+    let found = level
+        .and_then(|l| title(app, pen, l))
+        .filter(|t| t.0 == name)
+        .map(|t| t.1)
+        .filter(|w| !w.is_empty());
+    // else what the page's rows say it is set to: colors says the palette in use (group five)
+    let state = || match (&app.view, &app.folder) {
+        (View::Folder(_, uri), Some((_, u, rows))) if u == uri => rows.state.clone().unwrap_or_default(),
+        _ => String::new(),
+    };
+    (name, found.unwrap_or_else(state))
 }
 
 /// A place's words, as its row on home says them.
