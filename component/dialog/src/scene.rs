@@ -1963,7 +1963,7 @@ fn of_row(r: &crate::model::Row) -> K {
         icon: row_drawing(&r.id).map(Icon::Drawn),
         sign,
         // a work's apply and terminal palette carry no strip: the poster's strip shows the palette (group five)
-        swatch: if r.id.starts_with("theme:apply:") || r.id == "theme:terminal-palette" {
+        swatch: if r.id.starts_with("theme:apply:") || r.id == "theme:terminal-palette" || r.id == "theme:gallery:open" {
             vec![]
         } else {
             r.swatch.map(|c| vec![c]).unwrap_or_else(|| r.chip.clone())

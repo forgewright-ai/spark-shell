@@ -1077,10 +1077,9 @@ fn workspace(app: &App, pen: &Pen, p: usize, r: &model::Row, room: f64) -> Look 
     if window {
         look.name = r.text.to_lowercase();
         look.body.clear();
-        // the workspace's number is said once
-        for (_, v) in look.facts.iter_mut() {
-            *v = super::heading_words(v);
-        }
+        // the lines that repeat the row and its heading go: the pane keeps the map of the screens and the actions (group five)
+        look.what.clear();
+        look.facts.clear();
     }
     let desk = Desk::of(app, window.then_some(r.id.as_str()));
     if !desk.screens.is_empty() {
