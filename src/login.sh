@@ -450,9 +450,9 @@ login_screen_apply() {   # the login rows of `on` with LOGIN=yes
             else row todo login "usermod could not add $LOGIN_ACCOUNT to _seatd -- spark-shell on login again"; acting=0; fi
         fi
     fi
-    login_target_apply
-    if login_switched; then ok login "the login screen takes tty1 at boot (tty2 keeps the console login)"; return 0; fi
-    need login "the login screen on tty1 from the next boot, tty2 keeps the console login (sudo)" || return 0
+    # the default target only once greetd has tty1: where its enable fails (another display manager), the boot stays as it was
+    if login_switched; then ok login "the login screen takes tty1 at boot (tty2 keeps the console login)"; login_target_apply; return 0; fi
+    need login "the login screen on tty1 from the next boot, tty2 keeps the console login (sudo)" || { login_target_apply; return 0; }   # a dry run says both
     login_root on || return 0
     if [ "$(init_shape)" = systemd ]; then
         # greetd first: tty1 never loses its login
@@ -469,6 +469,7 @@ login_screen_apply() {   # the login rows of `on` with LOGIN=yes
         root_put "$TMP/rc.local" "$ROOT/etc/rc.local" 0755
     fi
     ok login "the login screen takes tty1 from the next boot (tty2 keeps the console login)"
+    login_target_apply
 }
 # systemd starts a display manager (Fedora's greetd.service is display-manager.service) from graphical.target alone: a
 # system that boots to multi-user.target never shows the login screen. on login makes graphical.target the default, the

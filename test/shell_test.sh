@@ -460,7 +460,7 @@ st=${SPARK_SHELL_ROOT:-$HOME/root}/units
 mkdir -p "$st"
 echo "systemctl $*" >> "$HOME/log"
 case $1 in
-    enable) touch "$st/$2" ;;
+    enable) [ ! -e "$st/refuse-$2" ] || exit 1; touch "$st/$2" ;;
     disable) rm -f "$st/$2" ;;
     is-enabled) [ -e "$st/$2" ] ;;
     is-active) [ -e "$st/active-$2" ] ;;
@@ -12412,6 +12412,11 @@ EOF
     out=$(LC check 2>&1 || :); printf '%s\n' "$out" | grep -q '^ok     login        the login screen takes tty1 at boot, tty2 keeps the console login$' && ok "Fedora: check is ok once graphical.target is the default" || bad "fedora target check ok" "$(printf '%s\n' "$out" | grep login)"
     out=$(LC off login 2>&1)
     [ "$(cat "$H/root/units/default")" = multi-user.target ] && [ ! -e "$le" ] && ok "Fedora: off login puts multi-user.target back as the default target" || bad "fedora target off" "$out $(cat "$H/root/units/default")"
+    # another display manager holds greetd's name: its enable fails, and the boot stays in text, with nothing recorded
+    : > "$H/root/units/refuse-greetd.service"; : > "$H/log"; out=$(LC on login --yes 2>&1 || :)
+    printf '%s\n' "$out" | grep -q '^todo   login        systemctl could not enable greetd -- another display manager may hold tty1$' && [ "$(cat "$H/root/units/default")" = multi-user.target ] \
+        && [ ! -e "$le/target" ] && ! grep -q 'set-default' "$H/log" && ok "Fedora: greetd cannot be enabled: the default target stays multi-user.target, nothing recorded" || bad "fedora target enable fails" "$out $(cat "$H/log")"
+    rm -f "$H/root/units/refuse-greetd.service"
     login_root void; mkdir -p "$H/root/etc/runit/runsvdir/default" "$H/root/etc/sv/greetd" "$H/root/etc/sv/agetty-tty1"; : > "$H/root/usr/bin/greetd"
     LC on login --yes >/dev/null 2>&1 || :
     [ -d "$H/root/etc/spark-shell/login" ] && ! grep -q -- '-default' "$H/log" && ok "Void: on login neither reads nor sets a default target (runit has none)" || bad "void target" "$(cat "$H/log")"
