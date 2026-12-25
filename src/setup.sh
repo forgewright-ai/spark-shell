@@ -163,6 +163,7 @@ cmd_on() {   # cmd_on [desktop|login|terminal]
     noun_ok on "$@"
     _ont=''; [ "${1:-}" != terminal ] || { _ont=1; shift; }   # the terminal, and only the parts the config already holds
     _onu=${SPARK_SHELL_UPDATING:-}; unset SPARK_SHELL_UPDATING   # update's on: nothing it starts inherits it
+    [ -z "$_ont" ] || [ "$YES" = 0 ] || boot_hold   # on terminal --yes is how update runs on, also from a release before the mark: it never writes or rebuilds the boot
     [ "${1:-}" != desktop ] || [ -z "$(desktop_na)" ] || refuse "$(desktop_na)"
     [ "${1:-}" != login ] || [ -z "$(login_na)" ] || refuse_in login "$(login_na)"
     config_load
@@ -783,13 +784,14 @@ check_login() {   # the login screen takes tty1 at boot
     if [ -n "$(login_na)" ] || [ "$LOGIN" != yes ]; then chk login ok "na (the console login, LOGIN=no)"
     elif ! greetd_here; then chk login fail "greetd is not installed" "spark-shell on login"
     else
-        login_render; _f=$(login_files_differ)
+        login_render; _f=$(login_files_differ); _lu=''
+        if [ -e "$TMP/login/sudoers.unread" ]; then _lg=$_f; _f=''; for _lw in $_lg; do [ "$_lw" = sudoers ] || _f="$_f $_lw"; done; _lu="; $(in_english tl 'the sudoers file was not read')"; fi   # sudo asks a password to read it (#494); check's record is English (#514)
         if [ -n "$_f" ]; then chk -t login fail 'out of date:%s' "spark-shell on login" "$_f"
         elif ! login_switched; then chk login fail "the login screen does not take tty1 at boot" "spark-shell on login"
         elif _lt=$(login_target) && [ -n "$_lt" ] && [ "$_lt" != graphical.target ]; then chk -t login fail 'the login screen starts with graphical.target, and the default target is %s' "spark-shell on login" "$_lt"
         elif [ "$DISTRO" = void ] && ! in_group _seatd "$LOGIN_ACCOUNT"; then chk login fail "$LOGIN_ACCOUNT is not in the _seatd group" "spark-shell on login"
         elif login_locale_lost; then chk login warn "the desktop starts without the language of the system: nothing in greetd's PAM stack reads /$LOGIN_LOCALE" "spark-shell on login"
-        else chk login ok "the login screen takes tty1 at boot, tty2 keeps the console login"; fi
+        else chk login ok "the login screen takes tty1 at boot, tty2 keeps the console login$_lu"; fi
     fi
 }
 check_dialog() {   # home runs only the build the release pins: said here, not at the key

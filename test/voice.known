@@ -714,7 +714,7 @@ A	loading…
 10	the login screen needs spark-dialog -- the dialog row says why
 6	the login screen takes the screens at spark-shell on login (sudo)
 6	the login screen takes tty1 at boot (tty2 keeps the console login)
-6	the login screen takes tty1 at boot, tty2 keeps the console login
+6	the login screen takes tty1 at boot, tty2 keeps the console login$_lu
 6	the login screen takes tty1 from the next boot (tty2 keeps the console login)
 10	the login screen's own session has its own PAM stack, with no keyring (/$GREETD_GREETER_PAM)
 10	the login screen's own session with its own PAM stack, no keyring for its account: /$GREETD_GREETER_PAM (sudo)
