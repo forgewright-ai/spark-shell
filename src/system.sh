@@ -783,6 +783,8 @@ step_said() {   # step_said STEP -> KEY<tab>WORDS per key lib/step_root.sh says,
         back "$(tl 'the network is back as it was: NetworkManager is installed and off')" \
         back-only "$(tl 'the network is back as it was')" \
         not-back "$(tl 'the network is not back as it was: check the wired connection')" \
+        checking-wifi "$(tl 'checking that wi-fi is available')" \
+        wifi-unavailable "$(tl 'NetworkManager runs, but wi-fi is not available')" \
         cups-network "$(tl 'CUPS is set to listen on the network: it is not started')" \
         checking-cups "$(tl 'checking that CUPS answers')" \
         cups-silent "$(tl 'CUPS does not answer')"

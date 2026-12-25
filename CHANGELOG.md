@@ -15,9 +15,12 @@
   Debian for now: one Enter opens a terminal that says what it
   installs and starts, then takes a typed yes and the password. It
   keeps NetworkManager off the wired connections, and undoes itself
-  where the wired connection, the route or name lookup is lost. Held
-  by another program, the page names it. The row install
-  NetworkManager is gone, and --yes never stands for the typed yes.
+  where the wired connection, the route or name lookup is lost. It
+  installs wpasupplicant too, and says so when wi-fi is still not
+  available. Held by another program, the page names it. A page of
+  one step or one fact opens no more: the settings list's row holds
+  it. The row install NetworkManager is gone, and --yes never stands
+  for the typed yes.
 - Printing with no CUPS, and scanners with no scanner tool, have the
   step set up printing: one password installs CUPS and the scanner
   tool and starts CUPS, which listens on this computer alone. CUPS

@@ -13741,3 +13741,9 @@ msgstr "verificando se o CUPS responde"
 
 msgid "the network is back as it was"
 msgstr "a rede voltou ao que era"
+
+msgid "checking that wi-fi is available"
+msgstr "verificando se o wi-fi está disponível"
+
+msgid "NetworkManager runs, but wi-fi is not available"
+msgstr "o NetworkManager está ativo, mas o wi-fi não está disponível"

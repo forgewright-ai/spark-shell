@@ -336,7 +336,7 @@ wifi_step() {   # the step "set up wi-fi" in its terminal window: a person's, fr
         # Void's NetworkManager is run by the group network: the step adds you to it (Void is not on the list yet)
         ! grep -q '^network:' "$ROOT/etc/group" 2>/dev/null || in_group network "$(id -un)" || printf 'say\t%s\n' "$(tl 'adds you to the network group')"
         printf 'say\t%s\n' "$(tl 'if the wired connection or name lookup is lost, it turns NetworkManager off again')"
-        printf 'arg\t%s\n' "$PM" "$_wsi" $PKG_WIFI "$_wsw" "${NAME_CHECK:-localhost}"
+        printf 'arg\t%s\n' "$PM" "$_wsi" "$_wsw" "${NAME_CHECK:-localhost}" $PKG_WIFI   # the packages last, a word each
         printf 'ask\t%s\n' "$(tl 'wi-fi is not set up without a typed yes')"
     } > "$TMP/step.plan"
     system_step wifi "$TMP/step.plan"

@@ -1,5 +1,5 @@
-//! The wi-fi and printing pages where a step stands (first-hour steps): reached from settings as a person reaches them,
-//! at the window's width. PICTURES=DIR writes them; SPARK_LANG and SPARK_LANG_DIR set their language; PICTURE_ROWS=DIR
+//! The wi-fi and printing settings where a step stands (first-hour steps): the settings list with the row lit where the
+//! page would hold one row, else the page, at the window's width. PICTURES=DIR writes them; SPARK_LANG and SPARK_LANG_DIR set their language; PICTURE_ROWS=DIR
 //! reads the providers' rows from DIR (wifi.json, printers.json) in place of the recorded pages. Cairo and pango, so
 //! Linux. Nothing is checked here.
 #![cfg(target_os = "linux")]
@@ -44,6 +44,10 @@ fn settings(w: f64, h: f64) -> App {
     a
 }
 
+fn at_setting(name: &str) -> usize {
+    SETTINGS.iter().position(|s| s.1 == name).unwrap()
+}
+
 #[test]
 fn pictures() {
     use spark_dialog::paint::{self, Font, Lib};
@@ -61,7 +65,10 @@ fn pictures() {
             .position(|it| matches!(it, Item::Setting(i) if SETTINGS[*i].1 == setting))
             .unwrap_or_else(|| panic!("no {setting} among {:?}", a.picks()));
         (a.in_list, a.sel, a.list_keys) = (true, at, true);
-        a.hint_key(HintKey::Enter);
+        // a page of one row stays on the list, its row lit (no page of one row); any other opens
+        if a.opens_page(&Item::Setting(at_setting(setting))) {
+            a.hint_key(HintKey::Enter);
+        }
         a.size = scene::size(&a, &M, w, h);
         let mut steps = vec![spark_dialog::draw::Step::Fill {
             x: 0.0,

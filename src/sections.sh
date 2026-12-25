@@ -149,6 +149,9 @@ panel_rows() {   # panel_rows SECTION [full] -> the rows; without `full` a long 
 }
 panel_rows_scanners() {   # each scanner's two scans, a document and a photo, the document being scanned under its scanner, then the row that looks for them again
     command -v scanimage >/dev/null 2>&1 || {   # no scanner tool: printing's step, which installs it, else one fact (src/printers.sh)
+        # with no CUPS either, the printers' row already holds that step or fact: nothing here, so printing's page is
+        # that one row, which the settings list carries (cyan's ruling, 2026-12-25: no page of one row)
+        command -v lpstat >/dev/null 2>&1 || return 0
         case $(printers_step_state) in
             step) printf -- '-\t%s\tshow\t||||setup\n' "$(tl 'set up printing')" ;;
             admin) net_fact scanners 'needs an administrator' why ;;
@@ -224,6 +227,11 @@ panel_rows_wifi() {   # the radio first, a switch; then one row a network: the o
         esac; fi
         return 0
     }
+    # NetworkManager runs but has no wi-fi device it can use (the step's own check failed, or the radio's firmware is
+    # missing): one fact, never the step again; its cause is not said, as it is not known
+    if [ "$(wifi_tool)" = nmcli ] && LC_ALL=C nmcli -t -f DEVICE,STATE device 2>/dev/null | awk -F: -v d="$(wifi_if)" '$1 == d && $2 == "unavailable" { y = 1 } END { exit !y }'; then
+        net_fact wi-fi 'not available' service; return 0
+    fi
     if [ "$_wrs" = on ]; then
         if [ -n "$_wrw" ]; then printf -- '-\t%s\tpower off\n' "$(tl 'turn off')"; else net_fact wi-fi on power; fi
     fi

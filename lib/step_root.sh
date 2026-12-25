@@ -86,12 +86,16 @@ wifi_undo() {   # wifi_undo INIT BEFORE NAME -- back as before the step, then th
     while [ -n "$_left" ] && [ "$_t" -lt "${STEP_SETTLE:-30}" ]; do sleep 2; _t=$((_t + 2)); _left=$(net_lost "$2" "$(net_now "$3")"); done
     if [ -z "$_left" ]; then key "${4:-back}"; else net_said "$_left"; key not-back; fi
 }
-step_wifi() {   # step_wifi PM INIT PACKAGE WIRED NAME -- NetworkManager installed and started; WIRED yes: our file first. Undone where a wired link, the route or NAME is lost
-    [ "$#" -eq 5 ] || { key bad-argument; exit 2; }
-    case $2:$4 in systemd:yes|systemd:no|runit:yes|runit:no) ;; *) key bad-argument; exit 2 ;; esac
+wifi_ready() {   # -> 0 where NetworkManager has a wi-fi device it can use: not "unavailable" (no supplicant, no firmware, the radio off) and not unmanaged
+    LC_ALL=C nmcli -t -f TYPE,STATE device 2>/dev/null | awk -F: '$1 == "wifi" && $2 != "unavailable" && $2 != "unmanaged" { y = 1 } END { exit !y }'
+}
+step_wifi() {   # step_wifi PM INIT WIRED NAME PACKAGE... -- NetworkManager and what it needs installed and started; WIRED yes: our file first. Undone where a wired link, the route or NAME is lost
+    [ "$#" -ge 5 ] || { key bad-argument; exit 2; }
+    case $2:$3 in systemd:yes|systemd:no|runit:yes|runit:no) ;; *) key bad-argument; exit 2 ;; esac
+    _pm=$1; _init=$2; _wired=$3; _name=$4; shift 4   # the packages last, a word each (word checked them all)
     ! wifi_setting >/dev/null || { key setting "$(wifi_setting)"; exit 1; }
-    _before=$(net_now "$5")
-    if [ "$4" = yes ]; then
+    _before=$(net_now "$_name")
+    if [ "$_wired" = yes ]; then
         key wired "${WIRED#"$R"}"
         mkdir -p "${WIRED%/*}" && printf '[keyfile]\nunmanaged-devices=type:ethernet\n' > "$WIRED.new" && chmod 0644 "$WIRED.new" \
             && { [ "$(id -u)" != 0 ] || chown root:root "$WIRED.new"; } && mv -f "$WIRED.new" "$WIRED" || { rm -f "$WIRED.new"; exit 1; }
@@ -99,9 +103,9 @@ step_wifi() {   # step_wifi PM INIT PACKAGE WIRED NAME -- NetworkManager install
     resolv_keep || { rm -f "$WIRED"; exit 1; }
     trap 'rm -rf "$_kept"' EXIT
     # a failed install may have started NetworkManager already (Debian's package does): undone and checked as a loss is
-    installs "$1" "$3" || { wifi_undo "$2" "$_before" "$5" back-only; exit 1; }   # what the package left installed is not known: said as the network alone
-    if [ "$2" = runit ]; then starts runit dbus || { wifi_undo runit "$_before" "$5"; exit 1; }; fi
-    starts "$2" NetworkManager || { wifi_undo "$2" "$_before" "$5"; exit 1; }
+    installs "$_pm" "$@" || { wifi_undo "$_init" "$_before" "$_name" back-only; exit 1; }   # what the package left installed is not known: said as the network alone
+    if [ "$_init" = runit ]; then starts runit dbus || { wifi_undo runit "$_before" "$_name"; exit 1; }; fi
+    starts "$_init" NetworkManager || { wifi_undo "$_init" "$_before" "$_name"; exit 1; }
     # Void's NetworkManager answers the group network: the person who asked joins it (Void is not on the list yet)
     if [ -n "${SUDO_USER:-}" ] && grep -q '^network:' "$R/etc/group" 2>/dev/null && ! id -nG "$SUDO_USER" 2>/dev/null | tr ' ' '\n' | grep -qx network; then
         usermod -aG network "$SUDO_USER" && key group network
@@ -111,14 +115,21 @@ step_wifi() {   # step_wifi PM INIT PACKAGE WIRED NAME -- NetworkManager install
     key checking
     _t=0; _whole=0
     while :; do
-        _lost=$(net_lost "$_before" "$(net_now "$5")")
-        if [ -z "$_lost" ]; then [ "$_whole" -lt "${STEP_WHOLE:-10}" ] || exit 0; _whole=$((_whole + 2))
+        _lost=$(net_lost "$_before" "$(net_now "$_name")")
+        if [ -z "$_lost" ]; then [ "$_whole" -lt "${STEP_WHOLE:-10}" ] || break; _whole=$((_whole + 2))
         else _whole=0; [ "$_t" -lt "${STEP_SETTLE:-30}" ] || break; fi
         sleep 2; _t=$((_t + 2))
     done
-    net_said "$_lost"
-    wifi_undo "$2" "$_before" "$5"
-    exit 1
+    [ -z "$_lost" ] || { net_said "$_lost"; wifi_undo "$_init" "$_before" "$_name"; exit 1; }
+    # the wired side is whole; wi-fi itself must work too: a device NetworkManager can use, given the seconds it takes
+    # after the start. Not undone where it never does: the person has lost nothing, and the cause is not said (a missing
+    # supplicant, missing firmware and a radio turned off by a key all look alike here)
+    key checking-wifi
+    _t=0
+    until wifi_ready; do
+        [ "$_t" -lt "${STEP_SETTLE:-30}" ] || { key wifi-unavailable; exit 1; }
+        sleep 2; _t=$((_t + 2))
+    done
 }
 cups_local() {   # cupsd.conf listens on this computer alone: Listen and SSLListen a loopback name or address, or a socket's path; no Port or SSLPort
     [ -r "$R/etc/cups/cupsd.conf" ] || return 1
