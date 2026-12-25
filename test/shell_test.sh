@@ -4062,9 +4062,9 @@ L quiet boot off >/dev/null 2>&1 || :
 [ "$(root_sums)" = "$_b0" ] && [ "$(mode_of "$H/root/etc/default/grub")" = "$_m0" ] && [ ! -e "$ah" ] && [ ! -e "$sd" ] && grep -qx 'mkinitcpio -p linux' "$H/log" && ! grep -q spark-shell-quiet "$H/root/boot/initramfs-linux.img" \
     && ! grep -q 'loglevel=3' "$H/root/boot/grub/grub.cfg" && ! grep -q update-grub "$H/log" \
     && ok "boot_screen_off (Arch): /etc/default/grub byte for byte and its mode, grub.pacnew untouched, our HOOKS file gone, each preset's image rebuilt free of the theme" || bad "boot screen off (Arch)" "$(printf '%s\n' "$_b0" | diff - "$(root_sums)") $(cat "$H/log")"
-arch_screen 'base systemd autodetect microcode modconf kms keyboard sd-vconsole block sd-encrypt filesystems fsck'; L quiet boot on --yes >/dev/null 2>&1 || :
+arch_screen 'base systemd autodetect microcode modconf kms keyboard sd-vconsole block sd-encrypt filesystems fsck'; out=$(L quiet boot on --yes 2>&1 || :)
 [ "$(cat "$ah" 2>/dev/null)" = 'HOOKS=(base systemd plymouth autodetect microcode modconf kms keyboard sd-vconsole block sd-encrypt filesystems fsck)' ] \
-    && ok "arch_hooks: plymouth right after systemd, before sd-encrypt" || bad "arch hooks systemd" "$(cat "$ah" 2>&1)"
+    && ok "arch_hooks: plymouth right after systemd, before sd-encrypt" || bad "arch hooks systemd" "$out $(cat "$ah" 2>&1) $(cat "$H/log")"
 for _hk in 'base udev mything filesystems' 'base encrypt udev filesystems' 'base udev encrypt plymouth filesystems' 'base udev systemd filesystems'; do
     arch_screen "$_hk"; out=$(L quiet boot on --yes 2>&1 || :)
     [ ! -e "$sd" ] && [ ! -e "$ah" ] && [ "$(tail -n +4 "$H/root/etc/default/grub")" = "$(grub_ours)" ] \
@@ -4129,7 +4129,7 @@ for _lt in systemd-boot grub2-bls; do
         && ok "openSUSE with $_lt is refused, nothing run" || bad "suse $_lt" "rc=$rc $out"
 done
 suse_screen; L quiet boot on --yes >/dev/null 2>&1 || :; printf 'GRUB_DEFAULT=saved\nGRUB_TIMEOUT=8\n' > "$H/root/etc/default/grub"   # YaST wrote the file again
-[ "$(qrow)" = "FAIL   quiet        login loud, boot loud, the boot screen -- spark-shell on (sudo once)" ] && ok "check (openSUSE): our lines gone after YaST wrote the file, boot loud" || bad "suse yast" "$(qrow)"
+[ "$(qrow)" = "FAIL   quiet        login loud, boot loud, the boot screen, GRUB's messages hidden (spark-shell quiet boot off brings them back) -- spark-shell on (sudo once)" ] && ok "check (openSUSE): our lines gone after YaST wrote the file, boot loud" || bad "suse yast" "$(qrow)"
 # Fedora: grubby, the words recorded first, only names not there yet
 fedora_screen() {   # fedora_screen [GRUB_CMDLINE_LINUX] -- a Fedora with BLS entries (one with the person's loglevel=7), systemd, dracut; stand-ins for rpm, grubby, grub2-mkconfig, dracut, lsinitrd
     fresh; console_stubs Linux
@@ -4158,7 +4158,7 @@ edit() {   # edit PREFIX FILE -- the words of PREFIX's lines: a word of the same
         { print }' "\$2" > "\$2.new" && cat "\$2.new" > "\$2" && rm -f "\$2.new"
 }
 for e in "$H/root/boot/loader/entries/"*.conf; do edit 'options ' "\$e"; done
-! grep -q '^GRUB_CMDLINE_LINUX=".' "$H/root/etc/default/grub" || edit 'GRUB_CMDLINE_LINUX=' "$H/root/etc/default/grub"
+! grep -q '^GRUB_CMDLINE_LINUX="[^"]' "$H/root/etc/default/grub" || edit 'GRUB_CMDLINE_LINUX=' "$H/root/etc/default/grub"
 mkdir -p "$H/root/etc/kernel"; sed -n 's/^options //p' "$H/root/boot/loader/entries/a.conf" > "$H/root/etc/kernel/cmdline"
 EOF
     chmod +x "$H/lx/rpm" "$H/lx/grub2-script-check" "$H/lx/grubby"
