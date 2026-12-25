@@ -1,5 +1,18 @@
 # Changelog
 
+## vnext
+
+- Fedora 45 and openSUSE Tumbleweed: `spark-shell on` no longer stops
+  at the login screen. spark-shell reads greetd's PAM file from
+  /usr/lib/pam.d where /etc/pam.d has none, writes its lines to a
+  copy in /etc, and `spark-shell off login` takes that copy away.
+- The login screen starts on a system that booted in text mode. On
+  systemd, `spark-shell on login` makes graphical.target the default
+  target, `spark-shell off login` puts the old one back, and
+  `spark-shell check` says when the default target is another.
+- openSUSE: network and firewall settings work. pkexec is installed
+  with the desktop's packages.
+
 ## v0.236.3
 
 - Home at full screen: the icons of the page beside home's list stand
