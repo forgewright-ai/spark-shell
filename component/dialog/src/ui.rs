@@ -12,6 +12,7 @@ use crate::page::Line as PageLine;
 use crate::palette::Palette;
 use crate::progress;
 use crate::reply::Mark;
+use crate::scene::{control_cells, Shown};
 use crate::scrub::{cells, cut, cut_middle, cut_words};
 use crate::sixel::Viewport;
 
@@ -972,13 +973,13 @@ fn said_line(pen: &mut Pen, s: &Sign, text: &str, first: bool, y: u16, lit: bool
 }
 
 /// One content row: what it shows, lit when it is the row picked.
-/// A list's columns: their widths, which line up on their right edge, whether rows carry a sample, a chip, a
-/// control, and the column the rows' words start at (4, or 6 after a sign that means something).
-type Cols<'a> = (&'a [usize], &'a [bool], bool, bool, bool, u16);
+/// A list's columns: their widths, which line up on their right edge, whether rows carry a sample or a chip, and the
+/// column the rows' words start at (4, or 6 after a sign that means something).
+type Cols<'a> = (&'a [usize], &'a [bool], bool, bool, u16);
 
 /// One item of a list; a value row gives back where its arrows are drawn (#175).
 fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols) -> Option<(u16, u16)> {
-    let (widths, right, samples, chips, controls, base) = cols;
+    let (widths, right, samples, chips, base) = cols;
     let pal = pen.pal.clone();
     let w = pen.w;
     let mut arrows = None;
@@ -1118,28 +1119,22 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
             pen.put(x, y, &cut(&format!("{}{}", SEP, at), (w.saturating_sub(x + 4)) as usize), pal.muted, false, lit);
         }
         Item::Row(p, r) => {
-            arrows = row_line(
-                pen,
-                &app.providers[*p].rows.rows[*r],
-                y,
-                lit,
-                (widths, right, samples, chips, controls, base),
-                opens,
-            )
+            let row = &app.providers[*p].rows.rows[*r];
+            arrows = row_line(pen, row, y, lit, (widths, right, samples, chips, base), opens, control_cells(app, row))
         }
         Item::Folder(i) => {
             if let Some(row) = app.folder.as_ref().and_then(|(_, _, rows)| rows.rows.get(*i)) {
                 if pen.pane || app.files.wide_names && app.files_pane_view().is_some() {
                     pane_row(pen, row, y, lit, base, panes_wide(app), app.files.wide_names);
                 } else {
-                    arrows = row_line(pen, row, y, lit, (widths, right, samples, chips, controls, base), opens);
+                    arrows = row_line(pen, row, y, lit, (widths, right, samples, chips, base), opens, control_cells(app, row));
                 }
                 file_mark(pen, row, y, lit, base, app.files_checks_shown());
             }
         }
         Item::Hit(i) => {
             if let Some((_, row)) = app.hits.get(*i) {
-                arrows = row_line(pen, row, y, lit, (widths, right, samples, chips, controls, base), opens);
+                arrows = row_line(pen, row, y, lit, (widths, right, samples, chips, base), opens, control_cells(app, row));
             }
         }
         Item::More(_, n) => {
@@ -1738,7 +1733,6 @@ fn content(app: &App, pen: &mut Pen, top: u16, bottom: u16, drawn: &mut Drawn) -
         .map(|r| r.group.clone())
         .collect();
     // a list of settings: each control ends where the rows' arrows stand (#183)
-    let controls = items.iter().any(|it| row_of(app, it).is_some_and(|r| r.step.is_some() || r.switch.is_some()));
     for (k, it) in items.iter().enumerate().filter(|(k, _)| rows[*k] >= first && rows[*k] < first + room) {
         let y = top + (rows[k] - first) as u16;
         // Hovering a shared shortcut changes its visual emphasis, not the
@@ -1772,7 +1766,7 @@ fn content(app: &App, pen: &mut Pen, top: u16, bottom: u16, drawn: &mut Drawn) -
         let (w, r) = cols_at(k);
         // a value's arrows take a click, each with a cell of air on either side so it is easy to hit (#175)
         if let (Some((less, more)), Some(n)) = (
-            item_line(app, pen, it, y, lit, (&w, &r, samples, chips, controls, base)),
+            item_line(app, pen, it, y, lit, (&w, &r, samples, chips, base)),
             picks.iter().position(|i| *i == k),
         ) {
             drawn.steps.push((less.saturating_sub(1), less + 2, y, n, false));
@@ -2113,8 +2107,8 @@ fn switch_cells(pen: &mut Pen, x: u16, y: u16, on: bool, lit: bool) {
 /// A row: its sign at 4, its text at 6, or at 9 in a list where rows carry a color's sample, the sample at 6.
 /// A value row gives back the cells of its two arrows (#175). In a list of settings a control ends where the rows'
 /// arrows stand (#183): a value between its arrows, a switch, a choice's name before its arrow.
-fn row_line(pen: &mut Pen, row: &crate::model::Row, y: u16, lit: bool, cols: Cols, opens: bool) -> Option<(u16, u16)> {
-    let (widths, right, samples, chips, controls, base) = cols;
+fn row_line(pen: &mut Pen, row: &crate::model::Row, y: u16, lit: bool, cols: Cols, opens: bool, control: Option<Shown>) -> Option<(u16, u16)> {
+    let (widths, right, samples, chips, base) = cols;
     let pal = pen.pal.clone();
     // a sign that means something keeps its column before the words; the one that said a row opens is gone (the dialog
     // design notes)
@@ -2147,39 +2141,22 @@ fn row_line(pen: &mut Pen, row: &crate::model::Row, y: u16, lit: bool, cols: Col
     let name_end = tx + widths.first().copied().unwrap_or(0) as u16;
     // a control's last cell is where the rows' arrows stand
     let end = pen.end(y).saturating_sub(2);
-    // what stands after the name is read from the row's kind, as the window reads it (line 019)
-    use crate::row_kind::RowKind;
-    match (crate::row_kind::of(row), &row.step, &row.switch) {
-        (RowKind::Amount | RowKind::Choice, Some(st), _) => {
-            // a value is changed on its own control: Left and Right step it, no arrows drawn beside it (line 029); it
-            // keeps the room of its widest, so the name stands still as it changes
-            let wv = st.width() as u16;
-            let x0 = if controls { end.saturating_sub(wv) } else { name_end + 2 };
-            let v = st.value_fit();
-            pen.put(
-                x0 + wv.saturating_sub(cells(&v) as u16),
-                y,
-                &v,
-                if lit { pal.accent } else { pal.fg },
-                false,
-                lit,
-            );
+    // the control after the name, from the window's own list of controls (rule B 4): at the stop, two cells after the
+    // longest name; a pick's chevron where the rows' arrows stand
+    match control {
+        Some(Shown::Switch(on)) => {
+            switch_cells(pen, name_end + 2, y, on, lit);
             return None;
         }
-        (RowKind::Switch, _, Some(sw)) => {
-            let (on, off) = (spark_theme::lang::tr("on"), spark_theme::lang::tr("off"));
-            let room = cells(&on).max(cells(&off)) as u16 + 3; // two cells, a cell, and the longer word
-            let x0 = if controls { end.saturating_sub(room) } else { name_end + 2 };
-            switch_cells(pen, x0, y, sw.on, lit);
+        Some(Shown::Words(v, chevron)) => {
+            pen.put(name_end + 2, y, &v, pal.accent, false, lit);
+            // a row that opens a page has its arrow already
+            if chevron && !opens {
+                pen.put(end, y, "\u{203a}", pal.muted, false, lit);
+            }
             return None;
         }
-        _ => {}
-    }
-    if (controls || row.choice) && row.children.is_some() && !columns.is_empty() {
-        // a choice among settings: its name, then its arrow where the rows' arrows stand (#183)
-        let v = cut(&columns[0], 16);
-        pen.put(end.saturating_sub(cells(&v) as u16 + 2), y, &v, pal.muted, false, lit);
-        return None;
+        None => {}
     }
     if !row.chip.is_empty() {
         chip(pen, name_end.max(x) + 2, y, &row.chip); // after the name, whatever the list's columns are

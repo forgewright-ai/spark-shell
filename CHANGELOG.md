@@ -17,6 +17,42 @@
 - Where pkexec is missing but polkit is installed, the network and
   firewall rows now say pkexec is missing, not polkit.
 
+## v0.237
+
+- Every setting in home draws one of four controls at one stop:
+  a pick (its value and a chevron, Enter opens its list), a look
+  (five samples), a gauge or a switch. Names wrap; the controls
+  stay put, in every language.
+- Settings in Spanish and Portuguese use each language's standard
+  terms.
+- In Spanish and Portuguese, the home page in settings has home's
+  own name.
+- Full screen follows files: shaded panes and a large title.
+- The bar page lists all five places, everything the bar shows as
+  a pick of hidden, shown, number or gauge, and reset bar order last.
+  An item moves and has actions only where it can.
+- With minimized windows on the bar, their width, height and header
+  rows are dim and say why.
+- What the theme gives is the first sample of the font and the
+  icon set, and each row says what that is.
+- Sound's output and input and the language are one row each.
+- A search in home ends a setting with its heading, so the two
+  place rows read apart.
+- A pick takes Enter; Left goes back.
+- The bar's module names are volume, microphone, wired, bluetooth,
+  brightness, temperature, keyboard, battery, time and reminder,
+  in the group vitals. The config is converted once at update.
+- New command words: bar module NAME hidden|shown|number|gauge,
+  desktop pad header, bar show and home show. The old ones (bar
+  pin, unpin, hide, gauge, labels, text, home icons, desktop pad
+  band and view, theme glyphs, icons and spacing) are gone.
+- The tools are bar_show, pad_show, home_show and pad_header;
+  bar_text, theme_glyphs, theme_icons and theme_spacing are gone.
+- The volume of the output and the microphone changes from its row in
+  home again. Since v0.229 the row refused every new level.
+- The width, side width and height of minimized windows change from
+  their rows in home; each row refused every new size.
+
 ## v0.236.3
 
 - Home at full screen: the icons of the page beside home's list stand

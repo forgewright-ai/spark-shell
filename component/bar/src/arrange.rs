@@ -228,12 +228,12 @@ mod tests {
     }
 
     const BAR: [(&str, &str); 6] = [
-        ("lan", "network"),
+        ("wired", "network"),
         ("wifi", "network"),
-        ("out", "sound"),
-        ("mic", "sound"),
-        ("light", "screen"),
-        ("kb", "screen"),
+        ("volume", "sound"),
+        ("microphone", "sound"),
+        ("brightness", "screen"),
+        ("keyboard", "screen"),
     ];
 
     fn mv(what: &str, side: Side, other: &str, group: bool) -> Option<Move> {
@@ -253,34 +253,40 @@ mod tests {
     fn a_module_let_go_inside_its_group_takes_a_place_there() {
         let s = status(&BAR);
         // the microphone left of the volume's middle: before it; where it stands, and right of it: nothing moves
-        assert_eq!(landing(&s, "mic", at(&s, "out") - 1, 20), mv("mic", Side::Before, "out", false));
-        assert_eq!(landing(&s, "mic", at(&s, "mic"), 20), None);
         assert_eq!(
-            landing(&s, "mic", at(&s, "mic") + 14, 20),
+            landing(&s, "microphone", at(&s, "volume") - 1, 20),
+            mv("microphone", Side::Before, "volume", false)
+        );
+        assert_eq!(landing(&s, "microphone", at(&s, "microphone"), 20), None);
+        assert_eq!(
+            landing(&s, "microphone", at(&s, "microphone") + 14, 20),
             None,
             "inside the reach past its group's end: still its own place"
         );
         // the volume right of the microphone's middle: after it
-        assert_eq!(landing(&s, "out", at(&s, "mic") + 1, 20), mv("out", Side::After, "mic", false));
-        assert_eq!(landing(&s, "out", at(&s, "out"), 20), None);
+        assert_eq!(
+            landing(&s, "volume", at(&s, "microphone") + 1, 20),
+            mv("volume", Side::After, "microphone", false)
+        );
+        assert_eq!(landing(&s, "volume", at(&s, "volume"), 20), None);
     }
 
     #[test]
     fn a_group_held_by_its_grip_goes_among_the_groups_wherever_it_is_let_go() {
         let s = status(&BAR);
         // sound left of network's middle: before it; past screen's middle: after it; between the two: where it is
-        assert_eq!(landing_group(&s, "sound", at(&s, "lan")), mv("sound", Side::Before, "network", true));
-        assert_eq!(landing_group(&s, "sound", at(&s, "kb")), mv("sound", Side::After, "screen", true));
-        assert_eq!(landing_group(&s, "sound", at(&s, "out")), None);
+        assert_eq!(landing_group(&s, "sound", at(&s, "wired")), mv("sound", Side::Before, "network", true));
+        assert_eq!(landing_group(&s, "sound", at(&s, "keyboard")), mv("sound", Side::After, "screen", true));
+        assert_eq!(landing_group(&s, "sound", at(&s, "volume")), None);
         assert_eq!(
-            landing_group(&s, "sound", at(&s, "lan") + 30),
+            landing_group(&s, "sound", at(&s, "wired") + 30),
             None,
             "inside the reach of a module's own group too"
         );
         // network past sound's middle lands between sound and screen
-        assert_eq!(landing_group(&s, "network", at(&s, "mic")), mv("network", Side::Before, "screen", true));
+        assert_eq!(landing_group(&s, "network", at(&s, "microphone")), mv("network", Side::Before, "screen", true));
         // the line stands where a grip would: in the middle of the room between two groups
-        let mv = landing_group(&s, "sound", at(&s, "lan")).unwrap();
+        let mv = landing_group(&s, "sound", at(&s, "wired")).unwrap();
         assert_eq!(line(&s, &mv, 20), Some(80));
         assert_eq!(landing_group(&s, "nothing", 0), None);
     }
@@ -289,47 +295,47 @@ mod tests {
     fn a_module_let_go_past_its_group_moves_the_whole_group() {
         let s = status(&BAR);
         // brightness dragged left of sound: screen stands before sound; farther, before network
-        assert_eq!(landing(&s, "light", at(&s, "out") - 30, 20), mv("screen", Side::Before, "sound", true));
-        assert_eq!(landing(&s, "light", 0, 20), mv("screen", Side::Before, "network", true));
+        assert_eq!(landing(&s, "brightness", at(&s, "volume") - 30, 20), mv("screen", Side::Before, "sound", true));
+        assert_eq!(landing(&s, "brightness", 0, 20), mv("screen", Side::Before, "network", true));
         // the wire dragged past everything: network after the last group
-        assert_eq!(landing(&s, "lan", 10_000, 20), mv("network", Side::After, "screen", true));
+        assert_eq!(landing(&s, "wired", 10_000, 20), mv("network", Side::After, "screen", true));
         // sound dragged a little into the room at its side: nothing
         assert_eq!(
-            landing(&s, "out", at(&s, "wifi") + 16, 20),
+            landing(&s, "volume", at(&s, "wifi") + 16, 20),
             None,
             "past its reach, yet not past the next group's middle"
         );
         // a module that is not on the bar, and a status of one module
-        assert_eq!(landing(&s, "bat", 0, 20), None);
-        assert_eq!(landing(&status(&[("out", "sound")]), "out", 0, 20), None);
+        assert_eq!(landing(&s, "battery", 0, 20), None);
+        assert_eq!(landing(&status(&[("volume", "sound")]), "volume", 0, 20), None);
     }
 
     #[test]
     fn a_step_passes_the_module_beside_it_and_from_the_groups_end_the_next_group() {
         let s = status(&BAR);
-        assert_eq!(step(&s, "mic", true), mv("mic", Side::Before, "out", false));
-        assert_eq!(step(&s, "out", false), mv("out", Side::After, "mic", false));
+        assert_eq!(step(&s, "microphone", true), mv("microphone", Side::Before, "volume", false));
+        assert_eq!(step(&s, "volume", false), mv("volume", Side::After, "microphone", false));
         assert_eq!(
-            step(&s, "out", true),
+            step(&s, "volume", true),
             mv("sound", Side::Before, "network", true),
             "first in its group: the group goes"
         );
-        assert_eq!(step(&s, "mic", false), mv("sound", Side::After, "screen", true));
-        assert_eq!(step(&s, "lan", true), None, "the status's left end");
-        assert_eq!(step(&s, "kb", false), None, "the status's right end");
-        assert_eq!(step(&s, "bat", true), None);
+        assert_eq!(step(&s, "microphone", false), mv("sound", Side::After, "screen", true));
+        assert_eq!(step(&s, "wired", true), None, "the status's left end");
+        assert_eq!(step(&s, "keyboard", false), None, "the status's right end");
+        assert_eq!(step(&s, "battery", true), None);
     }
 
     #[test]
     fn the_landings_line_stands_in_the_room_beside_what_it_lands_by() {
         let s = status(&BAR);
-        let before = mv("mic", Side::Before, "out", false).unwrap();
+        let before = mv("microphone", Side::Before, "volume", false).unwrap();
         assert_eq!(line(&s, &before, 10), Some(s[2].x - 10));
         let after = mv("network", Side::After, "screen", true).unwrap();
         assert_eq!(line(&s, &after, 20), Some(s[5].right + 20));
         let group = mv("screen", Side::Before, "sound", true).unwrap();
         assert_eq!(line(&s, &group, 20), Some(s[2].x - 20), "a group's edge is its first module's");
-        assert_eq!(line(&s, &mv("mic", Side::Before, "bat", false).unwrap(), 10), None);
+        assert_eq!(line(&s, &mv("microphone", Side::Before, "battery", false).unwrap(), 10), None);
     }
 
     fn module(name: &str, group: &str) -> Module {
@@ -384,24 +390,30 @@ mod tests {
 
     #[test]
     fn a_move_leaves_the_bars_own_modules_where_they_stand() {
-        let line: Vec<Module> = [("room", "pad"), ("lan", "network"), ("out", "sound"), ("mic", "sound"), ("clock", "time")]
-            .iter()
-            .map(|(n, g)| module(n, g))
-            .collect();
+        let line: Vec<Module> = [
+            ("room", "pad"),
+            ("wired", "network"),
+            ("volume", "sound"),
+            ("microphone", "sound"),
+            ("time", "time"),
+        ]
+        .iter()
+        .map(|(n, g)| module(n, g))
+        .collect();
         let m = mv("sound", Side::Before, "network", true).unwrap();
         let after = moved(&line, &m);
         assert_eq!(
             after.iter().map(|m| m.name.as_str()).collect::<Vec<_>>(),
-            ["room", "out", "mic", "lan", "clock"]
+            ["room", "volume", "microphone", "wired", "time"]
         );
         // the order a bar holds is said without the room: the shell's line has it wherever the pad's module stands
-        assert_eq!(names(&after), ["out", "mic", "lan", "clock"]);
-        let shells: Vec<String> = ["out", "mic", "room", "lan", "clock"].iter().map(|n| n.to_string()).collect();
+        assert_eq!(names(&after), ["volume", "microphone", "wired", "time"]);
+        let shells: Vec<String> = ["volume", "microphone", "room", "wired", "time"].iter().map(|n| n.to_string()).collect();
         assert!(agrees(&names(&after), &shells));
         // a move that names what the line does not have changes nothing
-        let m = mv("bat", Side::Before, "lan", false).unwrap();
+        let m = mv("battery", Side::Before, "wired", false).unwrap();
         assert_eq!(moved(&line, &m), line);
-        let m = mv("out", Side::After, "bat", false).unwrap();
+        let m = mv("volume", Side::After, "battery", false).unwrap();
         assert_eq!(moved(&line, &m), line);
     }
 
@@ -415,6 +427,6 @@ mod tests {
         );
         assert!(agrees(&n("lan out mic"), &n("lan mic")), "nor one that went");
         assert!(!agrees(&n("lan mic out"), &n("lan out mic")), "the order before the drop is another");
-        assert!(agrees(&n(""), &n("lan")));
+        assert!(agrees(&n(""), &n("wired")));
     }
 }

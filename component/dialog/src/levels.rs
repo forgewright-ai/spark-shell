@@ -101,7 +101,7 @@ impl App {
     }
 
     /// The place of home that holds section `p`.
-    fn dest_of(&self, p: usize) -> Option<usize> {
+    pub(crate) fn dest_of(&self, p: usize) -> Option<usize> {
         let label = self.providers[p].label.as_str();
         DESTS.iter().position(|d| d.sections.contains(&label))
     }

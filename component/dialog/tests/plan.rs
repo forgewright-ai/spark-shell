@@ -18,8 +18,8 @@ fn asked(words: &str) -> App {
         {"name": "bar_tray", "title": "bar tray", "inputSchema": {"type": "object",
             "properties": {"state": {"type": "string", "enum": ["on", "off"]}}, "required": ["state"]},
             "annotations": {"destructiveHint": false}},
-        {"name": "bar_view", "title": "bar view", "inputSchema": {"type": "object",
-            "properties": {"state": {"type": "string", "enum": ["icons", "names", "theme"]}}, "required": ["state"]},
+        {"name": "bar_show", "title": "bar show", "inputSchema": {"type": "object",
+            "properties": {"to": {"type": "string", "enum": ["icons", "names", "theme"]}}, "required": ["to"]},
             "annotations": {"destructiveHint": false}},
         {"name": "bar_restart", "title": "bar restart", "inputSchema": {"type": "object", "properties": {}},
             "annotations": {"destructiveHint": false}}
@@ -33,7 +33,7 @@ fn plan(a: &mut App) {
     a.plan(
         &json!({"answer": "", "steps": [
             {"name": "bar_tray", "arguments": {"state": "on"}, "line": "bar tray on"},
-            {"name": "bar_view", "arguments": {"state": "names"}, "line": "bar view names"},
+            {"name": "bar_show", "arguments": {"to": "names"}, "line": "bar show names"},
             {"name": "bar_restart", "arguments": {}, "line": "restart the bar"}
         ]})
         .to_string(),
@@ -107,7 +107,7 @@ fn after_a_plan_its_rows_stay_live_with_their_page_and_one_undo() {
     // the undo sets what was: the tray off, the view the theme's
     let back: Vec<_> = cs.iter().map(|c| (c.back.name.clone(), c.back.arguments.clone())).collect();
     assert_eq!(back[0], ("bar_tray".into(), json!({"state": "off"}).as_object().unwrap().clone()));
-    assert_eq!(back[1], ("bar_view".into(), json!({"state": "theme"}).as_object().unwrap().clone()));
+    assert_eq!(back[1], ("bar_show".into(), json!({"to": "theme"}).as_object().unwrap().clone()));
     a.running = None;
     a.queue.clear();
     let items = a.items();

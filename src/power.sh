@@ -389,9 +389,6 @@ panel_act_theme() {   # the theme steps: the text, the wallpaper, save, delete, 
         preview) theme_preview "$_arg" ;;
         animation) anim_step "$_arg" ;;
         saver) saver_step "$_arg" ;;   # the screensaver: display's before v0.193
-        glyphs) case $_arg in words) bar_labels_step on ;; signs) bar_labels_step off ;; *) echo "$(tl 'glyphs takes signs or words')"; return 1 ;; esac ;;   # bar labels since v0.193: the name before, for one update
-        icons) home_icons_step "$_arg" ;;   # home icons since v0.193
-        spacing) home_spacing_step "$_arg" ;;   # home spacing since v0.193
         family) family_step "$_arg" ;;
         face) face_step "$_arg" ;;
         motion) motion_step "$_arg" ;;
@@ -487,18 +484,17 @@ panel_act_bar() {   # the bar steps: off, on, the place, the size, the text labe
         module) arrange_module "$_arg" ;;
         move) arrange_step "$_arg" ;;
         restore) arrange_restore "$_arg" ;;
-        off) bar_desktop off desktop >/dev/null || return 1; echo "$(tl 'bar hidden') $PANEL_SEP $(tl '%s opens the dialog' "$(panel_keys "$(layout_keys | awk '$2 == "home.open." {print $1; exit}')")")" ;;
+        off) bar_desktop off desktop >/dev/null || return 1; echo "$(tl 'bar hidden') $PANEL_SEP $(tl '%s opens home' "$(panel_keys "$(layout_keys | awk '$2 == "home.open." {print $1; exit}')")")" ;;
         on) bar_desktop on desktop >/dev/null || return 1; echo "$(tl 'bar shown')" ;;
         top|bottom|left|right) bar_where "$_a" >/dev/null || return 1; echo "$(tl 'bar %s' "$(bar_place_words "$_a")")" ;;
-        size|text) bar_size_step "$_arg" ;;   # text: bar size's name before v0.193
-        labels) bar_labels_step "$_arg" ;;
+        size) bar_size_step "$_arg" ;;
         motion) bar_motion_step "$_arg" ;;
         pad-place) _pdp=${_arg%% width=*}; _pdr=${_arg#"$_pdp"}   # the place, then width=, side= and height=, as the pad's verb takes them
             _pdw=$(printf '%s' "$_pdr" | sed -n 's/.* width=\([^ ]*\).*/\1/p'); _pds=$(printf '%s' "$_pdr" | sed -n 's/.* side=\([^ ]*\).*/\1/p'); _pdh=$(printf '%s' "$_pdr" | sed -n 's/.* height=\([^ ]*\).*/\1/p')
             ( REFUSE_AS=desktop; layout_pad place "$_pdp" "${_pdw:-$WINPAD_WIDTH}" "${_pds:-$WINPAD_SIDE_WIDTH}" "${_pdh:-$WINPAD_HEIGHT}" ) ;;   # a drag writes the same four keys
-        pad-view) case $_arg in titles) pad_show_step names ;; *) pad_show_step "$_arg" ;; esac ;;   # the pad's show (#a5-cascade): icons, names or theme; titles, the old word, is names
+        pad-show) pad_show_step "$_arg" ;;   # the pad's show (#a5-cascade): icons, names or theme
         view) bar_show_step "$_arg" ;;   # the bar's show: icons, names or theme (a row's show is the dialog's own action)
-        pad-band) ( REFUSE_AS=desktop; layout_pad band "$_arg" ) ;;
+        pad-header) ( REFUSE_AS=desktop; layout_pad header "$_arg" ) ;;
         tray) case $_arg in on|off) bar_tray_step "$_arg" ;; *) echo "$(tl 'tray takes on or off')"; return 1 ;; esac ;;
         workspaces) bar_workspaces_step "$_arg" ;;
         *) echo "$(tl '%s is not something bar does' "$_a")"; return 1 ;;
@@ -506,7 +502,6 @@ panel_act_bar() {   # the bar steps: off, on, the place, the size, the text labe
 }
 panel_act_home() {   # home's steps (v0.193): the apps' icons and spacing, search by meaning, attach and its types, the model
     case $_a in
-        icons) home_icons_step "$_arg" ;;   # before home show (#a5-cascade)
         view) home_show_step "$_arg" ;;   # home's show: icons, names or theme
         size) home_size_step "$_arg" ;;   # Home's own text size (#a5-cascade part b)
         spacing) home_spacing_step "$_arg" ;;
@@ -607,7 +602,7 @@ win_place() {   # win_place ID tiled|floating|full|left|right|up|down
             case $2 in up) _wpw=top ;; down) _wpw=bottom ;; *) _wpw=$2 ;; esac
             echo "$(tl '%s on the %s half' "$_wpn" "$_wpw")" ;;
         min) _wpr=$( REFUSE_AS=window; layout_window min "$1" ) || { echo "${_wpr#spark-shell window: }"; return 1; }
-            echo "$(tl '%s on the pad' "$_wpn")" ;;
+            echo "$(tl '%s minimized' "$_wpn")" ;;
     esac
     [ "$2" = full ] || [ "$(win_aside)" != "$1" ] || : > "$SPARK_SHELL_ASIDE"   # placed: it stays so
 }
@@ -731,13 +726,16 @@ panel_undo() {   # retain uncompleted inverses; failure stops the recovery plan
 }
 panel_undo_locked() {
     [ -s "$PANEL_CACHE/undo" ] || { echo "$(tl 'nothing to undo')"; return 1; }
-    cp "$PANEL_CACHE/undo" "$TMP/undo" || return 1
+    config_bar_worded "$PANEL_CACHE/undo" > "$TMP/undo" || return 1   # one of v0.236 that no on has written yet, in today's steps
     : > "$TMP/undo.calls"
     # A journal is persisted data, never authority or executable shell.
     # Validate every inverse before changing anything, including old journals.
     while IFS="$TAB" read -r pg step _; do
         panel_undo_call "$pg" "$step" >> "$TMP/undo.calls" || return 1
     done < "$TMP/undo"
+    # the converted steps are the journal before any runs: one the conversion dropped would leave it a line behind,
+    # and a step that fails later would run a finished one again
+    cmp -s "$TMP/undo" "$PANEL_CACHE/undo" || write_whole "$PANEL_CACHE/undo" cat "$TMP/undo" || { echo "$(tl 'recovery ran, but its journal could not be updated')"; return 1; }
     WANT_JOURNAL=off
     while IFS= read -r step; do
         _un=$(printf '%s' "$step" | jq -r .name); _ua=$(printf '%s' "$step" | jq -c .arguments)

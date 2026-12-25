@@ -3,26 +3,17 @@
 # lowercase voice, never its tool's description. The dialog says it on the line above the keys and in full screen's
 # third column. A row whose provider says a line of its own keeps it.
 # sets: ROW_SAID ROW_SENTENCES ROW_SENTENCE_STARTS
-# By the row's id. No sentence holds an apostrophe: the table is one quoted word of sh.
+# By the row's id. An apostrophe is written \u0027: the table is one quoted word of sh.
 ROW_SENTENCES='{
-  "bar:bottom": "the bar along the bottom of the screen.",
-  "bar:move default": "the bar as it came: its order, its hidden modules, its pins and its gauges.",
-  "bar:off": "no bar: the whole screen is for your windows. Super still opens home.",
-  "bar:row:size": "how large the words and signs on the bar are; auto follows the text.",
-  "bar:row:workspaces": "how many workspaces the bar shows a number for.",
-  "bar:row:show": "the places on the bar as icons, as names, or as the theme draws them.",
-  "bar:row:tray": "the icons other apps put on the bar, such as a chat app.",
-  "bar:row:motion": "the bar moves as things change: a gauge fills, a sign fades.",
-  "bar:row:pad-place": "where the pad of minimized windows stands.",
-  "bar:row:pad-width": "how wide the pad is along its edge.",
-  "bar:row:pad-side": "how wide the pad is when it stands at a side.",
-  "bar:row:pad-height": "how tall the pad is.",
-  "bar:row:pad-show": "the windows on the pad as icons, as names, or as the theme draws them.",
-  "bar:row:pad-band": "a band of the theme color behind the pad.",
+  "bar:row:size": "auto: the text size, larger on a tall screen",
+  "bar:row:tray": "icons apps put on the bar, such as chat",
+  "bar:row:motion": "numbers roll and long text scrolls",
+  "bar:row:pad-width": "at the top or the bottom, or free",
+  "bar:row:pad-height": "too short, an app\u0027s windows share one icon",
+  "bar:row:pad-band": "how many wait, or the title under the pointer",
   "display:idle": "how long the screen stays on when nobody uses it.",
   "display:lock": "how long without use before the lock screen",
   "home:row:size": "how large the words in home are.",
-  "home:row:show": "apps as icons, as names, or both.",
   "home:row:app-spacing": "how much air stands between the apps.",
   "home:row:semantic": "search finds what words mean, not only the words.",
   "home:row:clipboard": "home keeps what you copy, to paste it again later.",

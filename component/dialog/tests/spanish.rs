@@ -147,20 +147,15 @@ fn a_pointer_pages_header_is_never_cut_inside_a_word() {
             }
         }
     }
-    // the mouse's whole header fits at the window's own width
+    // the mouse's header keeps its first setting whole at the window's own width; the second, longer since the
+    // localizer's names, may go
     let mut a = page(
         "mouse",
         &format!("{} \u{b7} {}", trf("speed %s", &tr("standard")), trf("natural scroll %s", &off)),
         json!([]),
     );
     let s = scene(&mut a, 540.0, 800.0);
-    assert!(
-        texts(&s)
-            .iter()
-            .any(|t| t.0.starts_with("velocidad est\u{e1}ndar") && !t.0.ends_with('\u{2026}')),
-        "{:?}",
-        texts(&s)
-    );
+    assert!(texts(&s).iter().any(|t| t.0.starts_with("velocidad est\u{e1}ndar")), "{:?}", texts(&s));
 }
 
 /// #a4-space-hint: the select chip in Spanish, its key the binding's.
@@ -205,6 +200,13 @@ fn the_sheet_in_spanish_draws_each_kind_as_kept() {
     sheet::as_kept("es");
 }
 
+/// Each pick on the sheet draws the control it draws in English, at the stop (rule B 2).
+#[test]
+fn each_pick_in_spanish_draws_the_english_control() {
+    spanish();
+    sheet::controls_kept("es");
+}
+
 /// Every page as a picture at the three sizes (PAGE_PICTURES=DIR, Linux; line 008).
 #[test]
 fn every_page_in_spanish_as_a_picture() {
@@ -226,4 +228,53 @@ fn the_firewall_page_says_its_rules_and_defaults_in_spanish() {
         .map(|r| format!("{}|{}|{}", r.text, r.columns.join(","), r.group.as_deref().unwrap_or("")))
         .collect();
     assert_eq!(said, ["entrada|bloqueado|", "salida|permitido|", "a\u{f1}adir una regla||reglas"]);
+}
+
+/// The speed at its fastest, in the catalog's own spelling: the gauge keeps its control and its stop.
+#[test]
+fn the_fastest_speed_in_spanish_keeps_its_gauge() {
+    spanish();
+    sheet::fastest_in_use("muy r\u{e1}pida");
+}
+
+/// A network, a bluetooth device, a player's title and a sound device keep their names; our own value words are said.
+#[test]
+fn names_from_the_machine_stay_in_spanish() {
+    spanish();
+    common::names_stay_and_our_words_are_said("desactivado", "oculto");
+}
+
+/// The bar's page in Spanish: the place's hidden agrees with the bar (oculta), a module's hidden with itself (oculto),
+/// and a module's number, the header and the minimized count say the localizer's words.
+#[test]
+fn the_bar_page_says_its_values_and_names_in_spanish() {
+    spanish();
+    assert_eq!(
+        common::bar_page_words(),
+        ["oculta", "oculto", "n\u{fa}mero", "encabezado", "n\u{fa}m. de minimizadas"].map(String::from)
+    );
+}
+
+/// A heading is translated once (the owner, 2026-12-24): the bar's network modules sit under "red", never "rojo" (red
+/// said again, the colour).
+#[test]
+fn the_bar_pages_network_heading_reads_red_once() {
+    spanish();
+    let s = common::page_scene("bar", include_str!("pages/bar.json"), 600.0, 3000.0);
+    let heads: Vec<String> = common::words(&s).into_iter().map(|w| w.0).collect();
+    assert!(heads.iter().any(|w| w == "red") && !heads.iter().any(|w| w == "rojo"), "{heads:?}");
+}
+
+/// The same pages draw the same control on every row in Spanish as in English (an amount is always a gauge).
+#[test]
+fn every_row_keeps_its_control_in_spanish() {
+    spanish();
+    common::every_row_keeps_its_control();
+}
+
+/// A network's security "open" says the adjective in Spanish; the plain "open" stays the verb.
+#[test]
+fn an_open_network_is_said_as_open_not_to_open_in_spanish() {
+    spanish();
+    assert_eq!(common::open_said(), ("abierta".to_string(), "abrir".to_string()));
 }

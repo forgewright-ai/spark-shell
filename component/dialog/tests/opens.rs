@@ -29,7 +29,7 @@ fn call(name: &str) -> Value {
 
 fn step(values: usize) -> Value {
     let values: Vec<Value> = (0..values).map(|i| json!({"shown": format!("name {i}"), "sent": format!("n{i}")})).collect();
-    json!({"values": values, "at": 0, "set": {"name": "t_set", "arguments": {}}, "key": "to", "words": ["back", "next"], "kind": "names"})
+    json!({"values": values, "at": 0, "set": {"name": "t_set", "arguments": {}}, "key": "to", "words": ["back", "next"], "kind": "pick"})
 }
 
 /// Each kind of row a section's list can hold, and whether its chevron stands.

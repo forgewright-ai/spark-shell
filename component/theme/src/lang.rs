@@ -309,6 +309,12 @@ pub fn tr(msg: &str) -> String {
     catalog().and_then(|c| c.get(msg).map(str::to_string)).unwrap_or_else(|| msg.to_string())
 }
 
+/// Whether `text` is already in the person's language: a word the catalog gives for some message. A heading said once
+/// (a row's group, translated with its row) is never said again: es "network" is "red", and "red" again is "rojo".
+pub fn is_said(text: &str) -> bool {
+    catalog().is_some_and(|c| c.forms.values().any(|f| f.iter().any(|s| s == text)))
+}
+
 /// A message said under a context: the catalog may hold "context|message" where one English word needs two words in
 /// another language (the group network and the wired connection's row); without it, the plain message.
 pub fn trc(ctx: &str, msg: &str) -> String {

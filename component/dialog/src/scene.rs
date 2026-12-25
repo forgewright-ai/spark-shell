@@ -19,6 +19,7 @@ use layout::{list, ListSpec};
 
 pub(crate) mod card;
 mod choice;
+pub(crate) use choice::{in_cells as control_cells, Shown};
 mod columns;
 mod frame;
 mod layout;
@@ -515,7 +516,7 @@ impl Geo {
         let trial = app.trial_card().is_some();
         // in full screen's columns the lit row's sentence stands in its column: the foot says only a reply (line 133)
         let n = columns::count(m, w);
-        let beside = n > 1 && columns::takes(app, k) && app.reply.is_none() && !columns::in_place(app, n, &app.list_items());
+        let beside = n > 1 && columns::takes(app, k, n) && app.reply.is_none() && !columns::in_place(app, n, &app.list_items());
         let status = k == Kind::Grid || trial || (message(app, k).is_some() && !beside);
         let top = if path { m.px(PATH_RULE) + 1.0 } else { m.px(HEAD) };
         // a list cut at its bottom keeps air over the message (v0.176.3: its words stood 8 px under the cut row)
@@ -940,7 +941,7 @@ pub fn build(app: &App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrol
             let hits = pen.hits.len();
             let room = f.list.right - f.list.left - m.px(36.0);
             let rows = rows_of(app, &pen, items, Shape::PAGE, room);
-            pen.column = Some(m.px(Shape::PAGE.pad) + choice::rhythm(app, m, items, room).column);
+            pen.column = Some(m.px(Shape::PAGE.pad) + layout::value_stop(m));
             list(
                 &mut pen,
                 &rows,
@@ -1608,8 +1609,6 @@ enum End {
     Words(String),
     /// A switch: on, or off.
     Switch(bool),
-    /// A value a step changes: the value, the room of its widest.
-    Stepper(String, usize),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1925,8 +1924,9 @@ fn of_row(r: &crate::model::Row) -> K {
         "cross" => "cross",
         _ => "",
     };
+    // a step's control is choice's, at the stop (one drawer): where a list has no room for it, its value alone
     let end = if let Some(st) = &r.step {
-        End::Stepper(st.value_fit(), st.width())
+        End::Words(st.value_fit())
     } else if let Some(sw) = &r.switch {
         End::Switch(sw.on)
     } else if r.end && !r.columns.is_empty() {
@@ -2013,7 +2013,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
     let picks: Vec<usize> = items.iter().enumerate().filter(|(_, it)| app.pickable_item(it)).map(|(i, _)| i).collect();
     let pick = |k: usize| picks.iter().position(|p| *p == k);
     let one = m.row();
-    let rhythm = shape.c3.then(|| choice::rhythm(app, m, items, room));
+    let stop = shape.c3.then(|| layout::value_stop(m));
     // the room a row's second words have past the longest name, as the list sets their column: a place's rows say
     // their wide words only where these hold them
     let wide_room = match shape.facts.then(|| wide_column(app, m, items, room + m.px(36.0))).flatten() {
@@ -2063,7 +2063,11 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 gap(&mut out, m.px(16.0));
                 None
             }
-            Item::Heading(h) => Some((m.px(36.0), K::Head(spark_theme::lang::tr(h), None))),
+            // a heading the rows' words already said stays as it is: translated once (es network, red, never rojo)
+            Item::Heading(h) => Some((
+                m.px(36.0),
+                K::Head(if spark_theme::lang::is_said(h) { h.clone() } else { spark_theme::lang::tr(h) }, None),
+            )),
             Item::Dest(d) => {
                 let words = app.dest_state(*d).unwrap_or_else(|| spark_theme::lang::tr(DESTS[*d].purpose));
                 // the about's help row stands among rows with no icon: none in its margin either (#395)
@@ -2199,7 +2203,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             Item::Row(..) | Item::Folder(_) if shape.c3 => app.row_ref(it).map(|row| {
                 if let Some(map) = &row.map {
                     (screens::height(m, 0.0), K::Map(Box::new(screens::Shown::of(app, map))))
-                } else if let Some((h, c)) = rhythm.as_ref().and_then(|r| choice::of(app, m, it, room - end_room(app, m, it), r)) {
+                } else if let Some((h, c)) = stop.and_then(|column| choice::of(app, m, it, room - end_room(app, m, it), column)) {
                     // its options keep clear of the page's word at its end (lines 116 and 120)
                     (h, K::Choice(c))
                 } else if app.screen_off(row) {
@@ -2230,16 +2234,21 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             // a step of spark's plan: the row it changes as it will be, or an action in its words (crate::plan)
             Item::Planned(n) => Some(match app.planned_row(it) {
                 // its options keep clear of what it was, at the row's end: a list that does not fit shows its value alone
-                Some(row) => rhythm
-                    .as_ref()
-                    .and_then(|r| choice::of(app, m, it, room - end_room(app, m, it), r))
+                Some(row) => stop
+                    .and_then(|column| choice::of(app, m, it, room - end_room(app, m, it), column))
                     .map(|(h, c)| (h, K::Choice(c.still())))
                     .unwrap_or_else(|| (one, of_row(row))),
                 None => (one, plain(&app.planned_line(*n).unwrap_or_default(), String::new())),
             }),
             Item::Sub(s) => Some((one, plain(&s.name(app), String::new()))),
             Item::PlanUndo => Some((one, plain(&spark_theme::lang::tr("undo"), app.plan_undo_words()))),
-            Item::Hit(_) | Item::Row(..) => app.row_ref(it).map(|r| (one, of_row(r))),
+            // a setting in a plain list (home's finds) is drawn by choice, at the stop, as on its page
+            Item::Hit(_) | Item::Row(..) => app.row_ref(it).map(|r| {
+                (r.step.is_some() || r.switch.is_some())
+                    .then(|| choice::of(app, m, it, room - end_room(app, m, it), layout::value_stop(m)))
+                    .flatten()
+                    .map_or_else(|| (one, of_row(r)), |(h, c)| (h, K::Choice(c)))
+            }),
             Item::Folder(_) => app.row_ref(it).map(|r| (one, file_row(r, app.files_checks_shown(), app.files.wide_names))),
             Item::Files(l) => {
                 let made = files_line(m, l);
@@ -2267,7 +2276,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             }),
             // a switch of the dialog's own, drawn as every switch is; talk while spark's voice is off only says so
             Item::TalkOpt if !app.voice_on => Some((one, signed("", &spark_theme::lang::tr("talk"), true, spark_theme::lang::tr("off").to_string()))),
-            Item::ModelOpt | Item::TalkOpt => choice::of(app, m, it, room, &choice::rhythm(app, m, items, room)).map(|(h, c)| (h, K::Choice(c))),
+            Item::ModelOpt | Item::TalkOpt => choice::of(app, m, it, room, layout::value_stop(m)).map(|(h, c)| (h, K::Choice(c))),
             Item::Conn(0) => {
                 let at = match &app.server {
                     Some(s) => spark_theme::lang::trf("your spark server, %s", s),
@@ -3082,8 +3091,7 @@ fn page_in(app: &App, pen: &mut Pen, area: Area, items: &[Item], poster: bool) {
     }
     if shape.c3 {
         // one value stop a page (line 066): a row with no options says its words at the options' column
-        let room = area.right - area.left - m.px(36.0);
-        pen.column = Some(m.px(shape.pad) + choice::rhythm(app, &m, items, room).column);
+        pen.column = Some(m.px(shape.pad) + layout::value_stop(&m));
     }
     if !poster && crate::appearance::gallery(&app.view) && app.input.is_empty() {
         if let Some((_, _, folder)) = &app.folder {
@@ -3122,7 +3130,7 @@ fn page_framed(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], shape: Shape, 
     let room = f.list.right - f.list.left - m.px(36.0);
     let mut rows = rows_of(app, pen, items, shape, room);
     if shape.c3 {
-        pen.column = Some(m.px(shape.pad) + choice::rhythm(app, &m, items, room).column);
+        pen.column = Some(m.px(shape.pad) + layout::value_stop(&m));
     }
     if candidate.is_none() && crate::appearance::gallery(&app.view) && app.input.is_empty() {
         if let Some((_, _, folder)) = &app.folder {

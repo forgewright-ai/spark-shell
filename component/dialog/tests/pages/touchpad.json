@@ -44,7 +44,8 @@
           "slower",
           "faster"
         ],
-        "number": true
+        "number": true,
+        "kind": "amount"
       },
       "row_kind": "amount",
       "line": "how fast the pointer moves."
@@ -144,7 +145,8 @@
         "words": [
           "less",
           "more"
-        ]
+        ],
+        "kind": "amount"
       },
       "row_kind": "amount",
       "line": "how far one stroke of two fingers scrolls."
@@ -183,7 +185,7 @@
           "back",
           "next"
         ],
-        "kind": "list"
+        "kind": "pick"
       },
       "row_kind": "choice",
       "line": "how a right click is made: two fingers, or the corner."

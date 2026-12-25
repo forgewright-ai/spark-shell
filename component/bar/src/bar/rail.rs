@@ -19,7 +19,7 @@ pub(super) fn arrange(mut l: Layout, scene: &Scene, prefs: &Prefs, m: &Metrics, 
     l.width = w;
     l.height = h;
     let want_pad = scene.modules.iter().any(|p| p.name == PAD_ROOM);
-    let warnings = |p: &Piece| matches!((p.m.name.as_str(), p.m.state), ("mic", State::Records) | ("bat", State::Wrong));
+    let warnings = |p: &Piece| matches!((p.m.name.as_str(), p.m.state), ("microphone", State::Records) | ("battery", State::Wrong));
     let essential = (2 + pieces.iter().filter(|p| warnings(p)).count() as i32) * (row + gap);
     let pad = if want_pad && h >= essential + 4 * row { 2 * row } else { 0 };
     let reserve = pad + essential;

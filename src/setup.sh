@@ -144,6 +144,7 @@ boot_warning() {   # boot_warning SHAPE -- before quiet boot on: what it changes
     ask_continue
 }
 cmd_on() {   # cmd_on [desktop|login|terminal]
+    config_bar_words   # before any read of the config, which refuses the old codes: update's on comes here first
     on_warning "$@"
     noun_ok on "$@"
     _ont=''; [ "${1:-}" != terminal ] || { _ont=1; shift; }   # the terminal, and only the parts the config already holds

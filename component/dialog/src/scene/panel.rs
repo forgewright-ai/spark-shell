@@ -148,7 +148,7 @@ pub(super) fn draw_at(app: &App, pen: &mut Pen, g: &Geo, at: Place) {
         Sheet {
             shows,
             shown,
-            name: app.lit_choice_name().unwrap_or(look.name),
+            name: look.name,
             facts,
             actions: actions.into_iter().chain(keys).collect(),
             shape: frame::STILL,

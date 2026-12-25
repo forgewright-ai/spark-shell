@@ -16,8 +16,8 @@ fn every_section_has_its_page() {
 fn a_choices_value_stands_in_the_value_column() {
     let rows = serde_json::json!({"title": "look", "rows": [
         {"id": "x:wallpaper", "text": "wallpaper", "columns": ["ripples"]},
-        {"id": "x:saver", "text": "screensaver", "sign": "opens", "choice": true, "columns": ["clock"], "children": "spark-shell://x/rows/saver"},
-        {"id": "x:yours", "text": "your themes", "sign": "opens", "choice": true, "columns": ["none"], "children": "spark-shell://x/rows/yours"}
+        {"id": "x:saver", "text": "screensaver", "sign": "opens", "choice": true, "row_kind": "choice", "columns": ["clock"], "children": "spark-shell://x/rows/saver"},
+        {"id": "x:yours", "text": "your themes", "sign": "opens", "choice": true, "row_kind": "choice", "columns": ["none"], "children": "spark-shell://x/rows/yours"}
     ]});
     for (w, h) in PAGE_SIZES {
         let s = page_scene("x", &rows.to_string(), w, h);

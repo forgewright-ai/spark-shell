@@ -119,3 +119,9 @@ fn a_keys_chip_holds_its_words_with_even_air() {
     }
     assert!(found.is_empty(), "{} chips: {found:#?}", found.len());
 }
+
+/// Every page draws the control its provider sent on every row in English, as in Spanish and Portuguese.
+#[test]
+fn every_row_keeps_its_control_in_english() {
+    common::every_row_keeps_its_control();
+}

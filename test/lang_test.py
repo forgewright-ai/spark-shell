@@ -13,6 +13,11 @@ import sys
 import tempfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# names a translation keeps capitalized as their owners write them: a key's label (the localizer's names of
+# 2026-12-23); the rest is lowercase in every language (the owner)
+PROPER = {"right Alt", "right Super"}
+# messages every language says as English does: auto is the industry word in each (the product review, 2026-12-24)
+KEPT = {"auto %s"}
 sys.path.insert(0, os.path.join(REPO, "lib"))
 import spark_lang  # noqa: E402
 
@@ -50,7 +55,7 @@ def used():
                 add(m.group(1), where)
             for m in re.finditer(r"""\blang_date '([^']+)'""", line):   # the format is a message: its order and its words are the language's
                 add(m.group(1), where)
-    for w in ("lan", "bt", "bt off", "wifi", "out", "mic", "brightness", "kb", "due", "pad", "cpu", "temp", "quiet", "new", "media", "notes", "memory", "disk"):
+    for w in ("wired", "bt", "bt off", "wi-fi", "vol", "mic", "brightness", "kb", "osk", "remind", "mini", "cpu", "temp", "quiet", "new", "media", "notes", "memory", "disk"):
         add(w, "src/bar.sh bar_word: the words a bar in words draws")
     rust = [p for p in glob.glob(os.path.join(REPO, "component", "*", "src", "**", "*.rs"), recursive=True)]
     for path in sorted(rust) + sorted(glob.glob(os.path.join(REPO, "lib", "*.py"))):
@@ -219,15 +224,18 @@ def check_po(code):
             fail("%s: empty msgstr for %r" % (path, current))
     # a translation that is its message word for word, two English words or more: left untranslated;
     # these few are command words and names, the same in every language
-    same_ok = {"animation %s %s none, %s", "pad band %s %s %s%s", "spark-shell %s", "spark-shell panel: %s"}
+    same_ok = {"animation %s %s none, %s", "spark-shell %s", "spark-shell panel: %s"}
     for msgid, strs in forms.items():
         if strs == [msgid] and msgid not in same_ok and len(re.findall(r"\b[a-z]{3,}\b", re.sub(r"%[A-Za-z]", " ", msgid))) >= 2:
             fail("%s: %r is not translated: its msgstr is the message" % (path, msgid))
+    for msgid in KEPT:
+        if msgid in forms and forms[msgid] != [msgid]:
+            fail("%s: %r is said as English says it, its msgstr: %r" % (path, msgid, forms[msgid]))
     for msgid, strs in forms.items():
         if "msgid_plural" in text and len(strs) > 1 and len(strs) != nplurals:
             fail("%s: %r has %d forms, the header says %d" % (path, msgid, len(strs), nplurals))
         for s in strs:
-            if msgid[:1].islower() and s[:1].isupper():
+            if msgid[:1].islower() and s[:1].isupper() and msgid not in PROPER:
                 fail("%s: %r starts in lowercase and its translation does not: %r" % (path, msgid, s))
             why = unsafe(msgid, s)
             if why:
@@ -239,6 +247,7 @@ def check_po(code):
 # Messages no source file says whole, because the code builds them while it runs; each with where it is built
 BUILT = {
     "shown at the top of the screen": "src/facts.sh and src/bar.sh: shown, then bar_place_words; the dialog says the line",
+    "too short, an app's windows share one icon": "src/sentences.sh: bar:row:pad-height, its apostrophe written \\u0027",
 }
 
 
@@ -266,15 +275,6 @@ def unused(forms, text):
         if tail not in text and tail.replace("\n", "\\n") not in text and m not in BUILT:
             stale.append(m)
     return sorted(stale)
-
-
-def one_line_names():
-    """The names of the touchpad's settings, as its page writes them, and AI access on accounts."""
-    rows = re.search(r"panel_rows_touchpad\(\) \{\n.*\n(.*)\n", read("src/sections.sh")).group(1)
-    names = re.findall(r"-\\t([^\\|]+)\\tshow", rows)
-    assert len(names) >= 7, rows
-    names += ["a model answers", "week starts on"]
-    return names + ["AI access"]
 
 
 def po_text(s):
@@ -513,11 +513,6 @@ def main():
                                      capture_output=True, text=True, check=True).stdout.split()
                 if got[:2] != ["0", "1"] or got[2] != "%s|%s" % (forms[m][0], forms[m][1]) and "|".join(forms[m][:2]) not in " ".join(got[2:]):
                     fail("lang/%s.po: the shell catalog's plural of %r is %r" % (code, m, got))
-        # a name beside its value stands on one line in the window: 16 cells at the text's usual size (scene/choice.rs)
-        for m in one_line_names():
-            said = forms.get(m, [m])[0]
-            if len(m) > 16 or len(said) > 16:
-                fail("lang/%s.po: %r is %r, past the 16 letters a name has beside its value" % (code, m, said))
     for code in codes:   # every catalog holds the same messages: one with a message another lacks says it in English there
         for other in codes:
             for m in sorted(keys.get(code, set()) - keys.get(other, set()))[:40]:

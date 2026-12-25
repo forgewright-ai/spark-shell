@@ -107,7 +107,9 @@
         "words": [
           "quieter",
           "louder"
-        ]
+        ],
+        "number": true,
+        "kind": "amount"
       }
     },
     {
@@ -135,37 +137,39 @@
       "line": "no sound from this output until it is on again."
     },
     {
-      "id": "out:show:Jabra",
-      "sign": "check",
-      "text": "Jabra",
+      "id": "out:row:output",
+      "sign": "blank",
+      "text": "output",
       "tool": null,
       "more": [],
       "columns": [],
       "children": null,
       "group": "output",
-      "row_kind": "fact"
-    },
-    {
-      "id": "out:use id:card:1",
-      "sign": "blank",
-      "text": "HDMI",
-      "tool": {
-        "name": "out_use",
-        "arguments": {
-          "name": "id:card:1"
-        }
-      },
-      "more": [],
-      "columns": [],
-      "children": null,
-      "group": "output",
-      "row_kind": "does",
-      "line": "play the sound here."
+      "row_kind": "choice",
+      "step": {
+        "values": [
+          {
+            "shown": "Jabra",
+            "sent": "0"
+          },
+          {
+            "shown": "HDMI",
+            "sent": "1",
+            "tool": {
+              "name": "out_use",
+              "arguments": {
+                "name": "id:card:1"
+              }
+            }
+          }
+        ],
+        "at": 0,
+        "kind": "pick"
+      }
     }
   ],
   "short": [
-    "out:show:Jabra",
-    "out:use id:card:1",
+    "out:row:output",
     "out:mute"
   ]
 }
