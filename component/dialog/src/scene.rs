@@ -1730,6 +1730,9 @@ struct Shape {
     facts: bool,
     /// The foot under a cut list names the rows it cut, when they fit on its line: settings' pages (line 136).
     names_cut: bool,
+    /// A row's one value is in the text's size, as a fact's and a pick's beside it: a section's page and the pages it
+    /// opens (the UI/UX manager, 2026-12-25), never home's finds.
+    values: bool,
 }
 
 /// The shapes a list takes.
@@ -1743,12 +1746,17 @@ impl Shape {
         c3: false,
         facts: false,
         names_cut: false,
+        values: false,
     };
     /// A page of settings: each setting one row, its options side by side.
     const PAGE: Shape = Shape { c3: true, ..Shape::LIST };
     /// A place's page (v0.169, as home's): a row one line, its name and what it holds now in a column, a setting one
     /// row, a fact its label and its value, a key at the row's end in the smaller text with no box.
-    const PLACE: Shape = Shape { facts: true, ..Shape::PAGE };
+    const PLACE: Shape = Shape {
+        facts: true,
+        values: true,
+        ..Shape::PAGE
+    };
     /// The apps listed beside an app's details: two lines a row, no count beside a heading.
     const APPS_BESIDE: Shape = Shape {
         two: true,
@@ -3116,7 +3124,7 @@ fn page(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
 /// A section's page in an area: the window's whole body, or full screen's middle column (line 126).
 fn page_in(app: &App, pen: &mut Pen, area: Area, items: &[Item], poster: bool) {
     let m = *pen.m;
-    let shape = Shape::PAGE;
+    let shape = Shape { values: true, ..Shape::PAGE };
     // a work's page shows the rows its provider gives, each one (v0.172). It once left out what a theme keeps as
     // it is, and with those every row that had no second words: Duplicate was no longer drawn and still took the
     // keys, so the row lit was not the row Enter ran, and a click on Export duplicated the theme
@@ -3890,6 +3898,7 @@ const SETTINGS_SHAPE: Shape = Shape {
     c3: false,
     facts: false,
     names_cut: true,
+    values: false,
 };
 
 /// Settings (v0.169, as home): its groups named small, a setting one line, its name and what it is set to now in a
@@ -4164,6 +4173,7 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
         c3: false,
         facts: false,
         names_cut: false,
+        values: false,
     };
     let lines: Vec<Item> = if details {
         items.to_vec()
@@ -4479,6 +4489,7 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         c3: false,
         facts: false,
         names_cut: false,
+        values: false,
     };
     let room = |a: Area, s: Shape| a.right - a.left - m.px(s.pad) - m.px(12.0);
     // a page over the list (the actions, a conflict): the items are its lines, and the list stands as it stood
@@ -4563,6 +4574,7 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                 c3: false,
                 facts: false,
                 names_cut: false,
+                values: false,
             };
             let rows = page_rows(pen, shape, act);
             list(
@@ -4680,6 +4692,7 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             c3: false,
             facts: false,
             names_cut: false,
+            values: false,
         };
         let lines: Vec<Item> = if details {
             items.to_vec()
@@ -4767,6 +4780,7 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             c3: false,
             facts: false,
             names_cut: false,
+            values: false,
         };
         let rows = page_rows(pen, shape, whole);
         list(

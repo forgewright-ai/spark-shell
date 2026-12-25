@@ -105,10 +105,13 @@ firewall_rows() {   # STATE_FILE -- project verified public state, retaining exa
                           (.verdict | said | tr)] + (if .interface==null then [] else [.interface] end) | join(" \u00b7 ")],
                 tool:(if $normal then {name:"firewall_rule",arguments:{target:$target,rule:.id,direction:.direction,verdict:.verdict,protocol:.protocol,port:(.port // 0),interface:(.interface // "")},
                     ask:["direction","verdict","protocol","port","interface"]} else null end),
-                more:(if $normal then [{name:"firewall_remove_rule",arguments:{target:$target,rule:$rule.id},said:("remove"|tr)}] else [] end)}]
+                more:(if $normal then [{name:"firewall_remove_rule",arguments:{target:$target,rule:$rule.id},said:("remove"|tr)}] else [] end)}
+                # off: the rules and add a rule dimmed with the picks; their steps are refused all the same
+                + (if $policy.enabled then {} else {muted:true} end)]
             + (if $normal then [{id:($target+":add"),text:("add a rule"|tr),columns:[],
                 tool:{name:"firewall_rule",arguments:{target:$target,rule:"new",direction:"input",verdict:"accept",protocol:"tcp",port:0,interface:""},
-                      ask:["direction","verdict","protocol","port","interface"]},more:[]}] else [] end)
+                      ask:["direction","verdict","protocol","port","interface"]},more:[]}
+                + (if $policy.enabled then {} else {muted:true} end)] else [] end)
             + (if ($others|length)>0 then [{id:($target+":others"),text:("also active: %s"|tr|sub("%s"; $others|join(", "))),
                 columns:[],tool:null,more:[],muted:true}] else [] end))} |
         .short=[.rows[].id] | walk(if type=="string" then clean else . end)' "$1"
@@ -190,7 +193,8 @@ provide_firewall_call() {   # ID TOOL ARGUMENTS -- the host already consumed the
         rpc_result "$1" "$(jq -c '{content:[{type:"text",text:.state}],structuredContent:{status:"succeeded",receipt:.state,rows:.},isError:false}' "$TMP/firewall.rows")"
         return 0
     fi
-    if [ "$2" = firewall_defaults ]; then   # a muted row's step: judged by a fresh read, before any password
+    case $2 in firewall_defaults|firewall_rule|firewall_remove_rule) _fwo=1 ;; *) _fwo='' ;; esac
+    if [ -n "$_fwo" ]; then   # a muted row's step (the defaults, a rule, add a rule): judged by a fresh read, before any password
         if [ -f "${FIREWALL_TMP:-$TMP}/firewall.held" ] || ! { [ -f "${FIREWALL_TMP:-$TMP}/firewall.open" ] || firewall_may_read; } || ! firewall_status > "$TMP/firewall.state"; then
             provide_refuse "$1" "$(tl 'not read')"; return 0
         fi

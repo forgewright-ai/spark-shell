@@ -72,7 +72,8 @@ impl Panel {
             parts.collect::<Vec<_>>().join(" ")
         };
         let key = group.iter().find_map(|(_, _, a)| a.first().copied())?;
-        Some((said(false).to_lowercase(), said(true), key))
+        // its words in the language, as the key row says them: es and pt_BR "ver" (the UI/UX manager, 2026-12-25)
+        Some((spark_theme::lang::trc("hint", &said(false).to_lowercase()), said(true), key))
     }
 }
 

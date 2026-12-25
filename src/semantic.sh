@@ -171,6 +171,8 @@ cmd_dialog() {   # cmd_dialog [SECTION|about|chat] -- home, its conversation, or
     case " $* " in *" provide files "*) ;; *) set -- "$@" --provider "$REPO/spark-shell provide files" ;; esac
     # Keep Network reachable even with no wired device. The provider explains its state.
     case " $* " in *" provide wired "*) ;; *) [ "$OS" != Linux ] || set -- "$@" --provider "$REPO/spark-shell provide wired" ;; esac
+    # wi-fi too: a radio the bar notices after home started opens its page, never "this computer has no wi-fi page"
+    case " $* " in *" provide wifi "*) ;; *) [ "$OS" != Linux ] || set -- "$@" --provider "$REPO/spark-shell provide wifi" ;; esac
     case " $* " in *" provide clock "*) ;; *) set -- "$@" --provider "$REPO/spark-shell provide clock" ;; esac   # clock: the calendar opens from any view
     [ "$DESKTOP" != sway ] || set -- "$@" --provider "$REPO/spark-shell provide clipboard"   # the history's page: Super+Shift+V, on or off
     case $_first in '') ;; *) set -- "$@" --home "$_first" ;; esac

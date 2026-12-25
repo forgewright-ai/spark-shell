@@ -953,6 +953,8 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
             | (if ($s == "wifi" or $s == "bluetooth" or $s == "wired") then .rows |= map(if .tool == null and .step == null and .switch == null
                 and .children == null and ((.more // []) | length == 0) and .page == null and .signal == null
                 and ([.columns[]? | strings | select(. != "")] | length > 0) then .muted = true | .row_kind = "fact" else . end) else . end)
+            # find new devices stands apart from the devices: a group with no name is air before it
+            | (if $s == "bluetooth" then .rows |= map(if .id == "bluetooth:scan" then .group = "" else . end) else . end)
 
             # a tick is never part of a name: a saved network says so in its summary, and where it is out of reach (line 155)
             | (if $s == "wifi" then (" " + $tick + " saved") as $sv | .rows |= map(if (.text | contains($sv)) then

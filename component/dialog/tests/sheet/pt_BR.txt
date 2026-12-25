@@ -4558,7 +4558,7 @@ fill 0 133 600 44 4c525e
 fill 0 133 3 44 88c0d0
 sign 552 147 16 aeb5c2 opens
 text 48 145 Main d8dee9 true "papel de parede"
-text 248 149 Small d8dee9 false "ripples"
+text 248 145 Main d8dee9 false "ripples"
 text 48 189 Main d8dee9 false "reiniciar"
 fill 499 234 65 21 4c525e
 fill 499 234 65 1 aeb5c2
@@ -4591,7 +4591,7 @@ text 48 617 Small 88c0d0 true "facts and lists"
 text 48 653 Main d8dee9 false "computer name"
 text 248 653 Main 88c0d0 false "ada-desk"
 text 48 697 Main d8dee9 false "velocidade"
-text 248 701 Small aeb5c2 false "1000 Mb/s"
+text 248 697 Main aeb5c2 false "1000 Mb/s"
 text 48 767 Small aeb5c2 false "mais 19"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
@@ -4645,7 +4645,7 @@ fill 0 133 600 44 4c525e
 fill 0 133 3 44 88c0d0
 sign 552 147 16 aeb5c2 opens
 text 48 145 Main d8dee9 true "papel de parede"
-text 248 149 Small d8dee9 false "ripples"
+text 248 145 Main d8dee9 false "ripples"
 text 48 189 Main d8dee9 false "reiniciar"
 fill 499 234 65 21 4c525e
 fill 499 234 65 1 aeb5c2
@@ -4678,7 +4678,7 @@ text 48 617 Small 88c0d0 true "facts and lists"
 text 48 653 Main d8dee9 false "computer name"
 text 248 653 Main 88c0d0 false "ada-desk"
 text 48 697 Main d8dee9 false "velocidade"
-text 248 701 Small aeb5c2 false "1000 Mb/s"
+text 248 697 Main aeb5c2 false "1000 Mb/s"
 text 48 767 Small aeb5c2 false "mais 19"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
@@ -4730,7 +4730,7 @@ fill 24 96 552 1 4c525e
 text 48 109 Small 88c0d0 true "goes and does"
 sign 552 147 16 aeb5c2 opens
 text 48 145 Main d8dee9 false "papel de parede"
-text 248 149 Small aeb5c2 false "ripples"
+text 248 145 Main aeb5c2 false "ripples"
 fill 0 177 600 44 4c525e
 fill 0 177 3 44 88c0d0
 text 48 189 Main d8dee9 true "reiniciar"
@@ -4765,7 +4765,7 @@ text 48 617 Small 88c0d0 true "facts and lists"
 text 48 653 Main d8dee9 false "computer name"
 text 248 653 Main 88c0d0 false "ada-desk"
 text 48 697 Main d8dee9 false "velocidade"
-text 248 701 Small aeb5c2 false "1000 Mb/s"
+text 248 697 Main aeb5c2 false "1000 Mb/s"
 text 48 767 Small aeb5c2 false "mais 19"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
@@ -4817,7 +4817,7 @@ fill 24 96 552 1 4c525e
 text 48 109 Small 88c0d0 true "goes and does"
 sign 552 147 16 aeb5c2 opens
 text 48 145 Main d8dee9 false "papel de parede"
-text 248 149 Small aeb5c2 false "ripples"
+text 248 145 Main aeb5c2 false "ripples"
 text 48 189 Main d8dee9 false "reiniciar"
 fill 0 221 600 44 4c525e
 fill 0 221 3 44 88c0d0
@@ -4852,7 +4852,7 @@ text 48 617 Small 88c0d0 true "facts and lists"
 text 48 653 Main d8dee9 false "computer name"
 text 248 653 Main 88c0d0 false "ada-desk"
 text 48 697 Main d8dee9 false "velocidade"
-text 248 701 Small aeb5c2 false "1000 Mb/s"
+text 248 697 Main aeb5c2 false "1000 Mb/s"
 text 48 767 Small aeb5c2 false "mais 19"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
@@ -4904,7 +4904,7 @@ fill 24 96 552 1 4c525e
 text 48 109 Small 88c0d0 true "goes and does"
 sign 552 147 16 aeb5c2 opens
 text 48 145 Main d8dee9 false "papel de parede"
-text 248 149 Small aeb5c2 false "ripples"
+text 248 145 Main aeb5c2 false "ripples"
 text 48 189 Main d8dee9 false "reiniciar"
 fill 499 234 65 21 4c525e
 fill 499 234 65 1 aeb5c2
@@ -4939,7 +4939,7 @@ text 48 617 Small 88c0d0 true "facts and lists"
 text 48 653 Main d8dee9 false "computer name"
 text 248 653 Main 88c0d0 false "ada-desk"
 text 48 697 Main d8dee9 false "velocidade"
-text 248 701 Small aeb5c2 false "1000 Mb/s"
+text 248 697 Main aeb5c2 false "1000 Mb/s"
 text 48 767 Small aeb5c2 false "mais 19"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
@@ -4991,7 +4991,7 @@ fill 24 96 552 1 4c525e
 text 48 109 Small 88c0d0 true "goes and does"
 sign 552 147 16 aeb5c2 opens
 text 48 145 Main d8dee9 false "papel de parede"
-text 248 149 Small aeb5c2 false "ripples"
+text 248 145 Main aeb5c2 false "ripples"
 text 48 189 Main d8dee9 false "reiniciar"
 fill 499 234 65 21 4c525e
 fill 499 234 65 1 aeb5c2
@@ -5026,7 +5026,7 @@ text 48 617 Small 88c0d0 true "facts and lists"
 text 48 653 Main d8dee9 false "computer name"
 text 248 653 Main 88c0d0 false "ada-desk"
 text 48 697 Main d8dee9 false "velocidade"
-text 248 701 Small aeb5c2 false "1000 Mb/s"
+text 248 697 Main aeb5c2 false "1000 Mb/s"
 text 48 767 Small aeb5c2 false "mais 19"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
@@ -5078,7 +5078,7 @@ fill 24 96 552 1 4c525e
 text 48 109 Small 88c0d0 true "goes and does"
 sign 552 147 16 aeb5c2 opens
 text 48 145 Main d8dee9 false "papel de parede"
-text 248 149 Small aeb5c2 false "ripples"
+text 248 145 Main aeb5c2 false "ripples"
 text 48 189 Main d8dee9 false "reiniciar"
 fill 499 234 65 21 4c525e
 fill 499 234 65 1 aeb5c2
@@ -5113,7 +5113,7 @@ text 48 617 Small 88c0d0 true "facts and lists"
 text 48 653 Main d8dee9 false "computer name"
 text 248 653 Main 88c0d0 false "ada-desk"
 text 48 697 Main d8dee9 false "velocidade"
-text 248 701 Small aeb5c2 false "1000 Mb/s"
+text 248 697 Main aeb5c2 false "1000 Mb/s"
 text 48 767 Small aeb5c2 false "mais 19"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
@@ -5165,7 +5165,7 @@ fill 24 96 552 1 4c525e
 text 48 109 Small 88c0d0 true "goes and does"
 sign 552 147 16 aeb5c2 opens
 text 48 145 Main d8dee9 false "papel de parede"
-text 248 149 Small aeb5c2 false "ripples"
+text 248 145 Main aeb5c2 false "ripples"
 text 48 189 Main d8dee9 false "reiniciar"
 fill 499 234 65 21 4c525e
 fill 499 234 65 1 aeb5c2
@@ -5200,7 +5200,7 @@ text 48 617 Small 88c0d0 true "facts and lists"
 text 48 653 Main d8dee9 false "computer name"
 text 248 653 Main 88c0d0 false "ada-desk"
 text 48 697 Main d8dee9 false "velocidade"
-text 248 701 Small aeb5c2 false "1000 Mb/s"
+text 248 697 Main aeb5c2 false "1000 Mb/s"
 text 48 767 Small aeb5c2 false "mais 19"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
@@ -5252,7 +5252,7 @@ fill 24 96 552 1 4c525e
 text 48 109 Small 88c0d0 true "goes and does"
 sign 552 147 16 aeb5c2 opens
 text 48 145 Main d8dee9 false "papel de parede"
-text 248 149 Small aeb5c2 false "ripples"
+text 248 145 Main aeb5c2 false "ripples"
 text 48 189 Main d8dee9 false "reiniciar"
 fill 499 234 65 21 4c525e
 fill 499 234 65 1 aeb5c2
@@ -5287,7 +5287,7 @@ text 48 617 Small 88c0d0 true "facts and lists"
 text 48 653 Main d8dee9 false "computer name"
 text 248 653 Main 88c0d0 false "ada-desk"
 text 48 697 Main d8dee9 false "velocidade"
-text 248 701 Small aeb5c2 false "1000 Mb/s"
+text 248 697 Main aeb5c2 false "1000 Mb/s"
 text 48 767 Small aeb5c2 false "mais 19"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
@@ -5339,7 +5339,7 @@ fill 24 96 552 1 4c525e
 text 48 109 Small 88c0d0 true "goes and does"
 sign 552 147 16 aeb5c2 opens
 text 48 145 Main d8dee9 false "papel de parede"
-text 248 149 Small aeb5c2 false "ripples"
+text 248 145 Main aeb5c2 false "ripples"
 text 48 189 Main d8dee9 false "reiniciar"
 fill 499 234 65 21 4c525e
 fill 499 234 65 1 aeb5c2
@@ -5374,7 +5374,7 @@ fill 0 641 3 44 88c0d0
 text 48 653 Main d8dee9 true "computer name"
 text 248 653 Main 88c0d0 false "ada-desk"
 text 48 697 Main d8dee9 false "velocidade"
-text 248 701 Small aeb5c2 false "1000 Mb/s"
+text 248 697 Main aeb5c2 false "1000 Mb/s"
 text 48 767 Small aeb5c2 false "mais 19"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
@@ -5425,7 +5425,7 @@ text 111 70 Small d8dee9 false "linhas"
 fill 24 96 552 1 4c525e
 sign 552 111 16 aeb5c2 opens
 text 48 109 Main d8dee9 false "papel de parede"
-text 248 113 Small aeb5c2 false "ripples"
+text 248 109 Main aeb5c2 false "ripples"
 text 48 153 Main d8dee9 false "reiniciar"
 fill 499 198 65 21 4c525e
 fill 499 198 65 1 aeb5c2
@@ -5458,12 +5458,12 @@ text 48 581 Small 88c0d0 true "facts and lists"
 text 48 617 Main d8dee9 false "computer name"
 text 248 617 Main 88c0d0 false "ada-desk"
 text 48 661 Main d8dee9 false "velocidade"
-text 248 665 Small aeb5c2 false "1000 Mb/s"
+text 248 661 Main aeb5c2 false "1000 Mb/s"
 fill 0 693 600 44 4c525e
 fill 0 693 3 44 88c0d0
 text 27 705 Main 88c0d0 false "●"
 text 48 705 Main d8dee9 true "home-5G"
-text 248 709 Small d8dee9 false "conectado"
+text 248 705 Main d8dee9 false "conectado"
 text 48 767 Small aeb5c2 false "mais 18"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
@@ -5536,10 +5536,10 @@ text 48 449 Small 88c0d0 true "facts and lists"
 text 48 485 Main d8dee9 false "computer name"
 text 248 485 Main 88c0d0 false "ada-desk"
 text 48 529 Main d8dee9 false "velocidade"
-text 248 533 Small aeb5c2 false "1000 Mb/s"
+text 248 529 Main aeb5c2 false "1000 Mb/s"
 text 27 573 Main 88c0d0 false "●"
 text 48 573 Main d8dee9 false "home-5G"
-text 248 577 Small aeb5c2 false "conectado"
+text 248 573 Main aeb5c2 false "conectado"
 fill 0 605 600 92 4c525e
 fill 0 605 3 92 88c0d0
 text 48 617 Main d8dee9 true "keep the screen on"
@@ -5600,10 +5600,10 @@ text 48 125 Small 88c0d0 true "facts and lists"
 text 48 161 Main d8dee9 false "computer name"
 text 248 161 Main 88c0d0 false "ada-desk"
 text 48 205 Main d8dee9 false "velocidade"
-text 248 209 Small aeb5c2 false "1000 Mb/s"
+text 248 205 Main aeb5c2 false "1000 Mb/s"
 text 27 249 Main 88c0d0 false "●"
 text 48 249 Main d8dee9 false "home-5G"
-text 248 253 Small aeb5c2 false "conectado"
+text 248 249 Main aeb5c2 false "conectado"
 text 48 293 Main d8dee9 false "keep the screen on"
 text 48 317 Main d8dee9 false "while a video"
 text 48 341 Main d8dee9 false "plays full screen"
@@ -5621,7 +5621,7 @@ fill 563 563 1 19 aeb5c2
 text 472 565 Small d8dee9 false "Super+Return"
 text 48 561 Main d8dee9 false "abrir um terminal"
 text 48 621 Main d8dee9 false "velocidade do link"
-text 248 625 Small aeb5c2 false "1000 mbit/s"
+text 248 621 Main aeb5c2 false "1000 mbit/s"
 fill 0 653 600 44 4c525e
 fill 0 653 3 44 88c0d0
 text 48 665 Main d8dee9 true "terminal"
@@ -5674,10 +5674,10 @@ text 90 70 Small aeb5c2 false " / "
 text 111 70 Small d8dee9 false "linhas"
 fill 24 96 552 1 4c525e
 text 48 109 Main d8dee9 false "velocidade"
-text 248 113 Small aeb5c2 false "1000 Mb/s"
+text 248 109 Main aeb5c2 false "1000 Mb/s"
 text 27 153 Main 88c0d0 false "●"
 text 48 153 Main d8dee9 false "home-5G"
-text 248 157 Small aeb5c2 false "conectado"
+text 248 153 Main aeb5c2 false "conectado"
 text 48 197 Main d8dee9 false "keep the screen on"
 text 48 221 Main d8dee9 false "while a video"
 text 48 245 Main d8dee9 false "plays full screen"
@@ -5695,7 +5695,7 @@ fill 563 467 1 19 aeb5c2
 text 472 469 Small d8dee9 false "Super+Return"
 text 48 465 Main d8dee9 false "abrir um terminal"
 text 48 525 Main d8dee9 false "velocidade do link"
-text 248 529 Small aeb5c2 false "1000 mbit/s"
+text 248 525 Main aeb5c2 false "1000 mbit/s"
 text 48 569 Main d8dee9 false "terminal"
 text 48 629 Small 88c0d0 true "outros"
 fill 0 653 600 44 4c525e
@@ -5762,22 +5762,22 @@ fill 563 287 1 19 aeb5c2
 text 472 289 Small d8dee9 false "Super+Return"
 text 48 285 Main d8dee9 false "abrir um terminal"
 text 48 345 Main d8dee9 false "velocidade do link"
-text 248 349 Small aeb5c2 false "1000 mbit/s"
+text 248 345 Main aeb5c2 false "1000 mbit/s"
 text 48 389 Main d8dee9 false "terminal"
 text 48 449 Small 88c0d0 true "outros"
 text 48 485 Main d8dee9 false "firefox"
 text 48 545 Small 88c0d0 true "discos"
 text 48 581 Main d8dee9 false "sda1"
-text 248 585 Small aeb5c2 false "476.9 GB, ext4, mounted at /, 190.7 GB free"
+text 248 581 Main aeb5c2 false "476.9 GB, ext4, mounted at /, …"
 fill 0 629 600 44 4c525e
 fill 0 629 3 44 88c0d0
 sign 552 643 16 aeb5c2 opens
 text 48 641 Main d8dee9 true "licença"
-text 248 645 Small d8dee9 false "MIT"
+text 248 641 Main d8dee9 false "MIT"
 sign 24 687 16 aeb5c2 check
 sign 552 687 16 aeb5c2 opens
 text 48 685 Main d8dee9 false "verificar"
-text 248 689 Small aeb5c2 false "10 problems"
+text 248 685 Main aeb5c2 false "10 problems"
 text 48 727 Small aeb5c2 false "mais 9"
 text 48 764 Small aeb5c2 false "licença · MIT · LICENSE in ~/.spark-shell"
 fill 24 786 552 1 4c525e
@@ -5839,22 +5839,22 @@ fill 563 235 1 19 aeb5c2
 text 472 237 Small d8dee9 false "Super+Return"
 text 48 233 Main d8dee9 false "abrir um terminal"
 text 48 293 Main d8dee9 false "velocidade do link"
-text 248 297 Small aeb5c2 false "1000 mbit/s"
+text 248 293 Main aeb5c2 false "1000 mbit/s"
 text 48 337 Main d8dee9 false "terminal"
 text 48 397 Small 88c0d0 true "outros"
 text 48 433 Main d8dee9 false "firefox"
 text 48 493 Small 88c0d0 true "discos"
 text 48 529 Main d8dee9 false "sda1"
-text 248 533 Small aeb5c2 false "476.9 GB, ext4, mounted at /, 190.7 GB free"
+text 248 529 Main aeb5c2 false "476.9 GB, ext4, mounted at /, …"
 sign 552 591 16 aeb5c2 opens
 text 48 589 Main d8dee9 false "licença"
-text 248 593 Small aeb5c2 false "MIT"
+text 248 589 Main aeb5c2 false "MIT"
 fill 0 621 600 44 4c525e
 fill 0 621 3 44 88c0d0
 sign 24 635 16 88c0d0 check
 sign 552 635 16 aeb5c2 opens
 text 48 633 Main d8dee9 true "verificar"
-text 248 637 Small d8dee9 false "10 problems"
+text 248 633 Main d8dee9 false "10 problems"
 text 48 727 Small aeb5c2 false "mais 9"
 text 48 764 Small aeb5c2 false "check · test the setup and fix problems"
 fill 24 786 552 1 4c525e
@@ -5915,20 +5915,20 @@ fill 563 199 1 19 aeb5c2
 text 472 201 Small d8dee9 false "Super+Return"
 text 48 197 Main d8dee9 false "abrir um terminal"
 text 48 257 Main d8dee9 false "velocidade do link"
-text 248 261 Small aeb5c2 false "1000 mbit/s"
+text 248 257 Main aeb5c2 false "1000 mbit/s"
 text 48 301 Main d8dee9 false "terminal"
 text 48 361 Small 88c0d0 true "outros"
 text 48 397 Main d8dee9 false "firefox"
 text 48 457 Small 88c0d0 true "discos"
 text 48 493 Main d8dee9 false "sda1"
-text 248 497 Small aeb5c2 false "476.9 GB, ext4, mounted at /, 190.7 GB free"
+text 248 493 Main aeb5c2 false "476.9 GB, ext4, mounted at /, …"
 sign 552 555 16 aeb5c2 opens
 text 48 553 Main d8dee9 false "licença"
-text 248 557 Small aeb5c2 false "MIT"
+text 248 553 Main aeb5c2 false "MIT"
 sign 24 599 16 aeb5c2 check
 sign 552 599 16 aeb5c2 opens
 text 48 597 Main d8dee9 false "verificar"
-text 248 601 Small aeb5c2 false "10 problems"
+text 248 597 Main aeb5c2 false "10 problems"
 text 48 657 Small 88c0d0 true "bateria"
 fill 0 681 600 44 4c525e
 fill 0 681 3 44 88c0d0
@@ -5992,20 +5992,20 @@ fill 563 147 1 19 aeb5c2
 text 472 149 Small d8dee9 false "Super+Return"
 text 48 145 Main d8dee9 false "abrir um terminal"
 text 48 205 Main d8dee9 false "velocidade do link"
-text 248 209 Small aeb5c2 false "1000 mbit/s"
+text 248 205 Main aeb5c2 false "1000 mbit/s"
 text 48 249 Main d8dee9 false "terminal"
 text 48 309 Small 88c0d0 true "outros"
 text 48 345 Main d8dee9 false "firefox"
 text 48 405 Small 88c0d0 true "discos"
 text 48 441 Main d8dee9 false "sda1"
-text 248 445 Small aeb5c2 false "476.9 GB, ext4, mounted at /, 190.7 GB free"
+text 248 441 Main aeb5c2 false "476.9 GB, ext4, mounted at /, …"
 sign 552 503 16 aeb5c2 opens
 text 48 501 Main d8dee9 false "licença"
-text 248 505 Small aeb5c2 false "MIT"
+text 248 501 Main aeb5c2 false "MIT"
 sign 24 547 16 aeb5c2 check
 sign 552 547 16 aeb5c2 opens
 text 48 545 Main d8dee9 false "verificar"
-text 248 549 Small aeb5c2 false "10 problems"
+text 248 545 Main aeb5c2 false "10 problems"
 text 48 605 Small 88c0d0 true "bateria"
 sign 552 643 16 aeb5c2 opens
 text 48 641 Main d8dee9 false "bateria"
@@ -6014,7 +6014,7 @@ fill 0 689 600 44 4c525e
 fill 0 689 3 44 88c0d0
 sign 552 703 16 aeb5c2 opens
 text 48 701 Main d8dee9 true "Office laser"
-text 248 705 Small d8dee9 false "default, ready"
+text 248 701 Main d8dee9 false "default, ready"
 text 48 767 Small aeb5c2 false "mais 7"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
@@ -6065,27 +6065,27 @@ text 90 70 Small aeb5c2 false " / "
 text 111 70 Small d8dee9 false "linhas"
 fill 24 96 552 1 4c525e
 text 48 109 Main d8dee9 false "velocidade do link"
-text 248 113 Small aeb5c2 false "1000 mbit/s"
+text 248 109 Main aeb5c2 false "1000 mbit/s"
 text 48 153 Main d8dee9 false "terminal"
 text 48 213 Small 88c0d0 true "outros"
 text 48 249 Main d8dee9 false "firefox"
 text 48 309 Small 88c0d0 true "discos"
 text 48 345 Main d8dee9 false "sda1"
-text 248 349 Small aeb5c2 false "476.9 GB, ext4, mounted at /, 190.7 GB free"
+text 248 345 Main aeb5c2 false "476.9 GB, ext4, mounted at /, …"
 sign 552 407 16 aeb5c2 opens
 text 48 405 Main d8dee9 false "licença"
-text 248 409 Small aeb5c2 false "MIT"
+text 248 405 Main aeb5c2 false "MIT"
 sign 24 451 16 aeb5c2 check
 sign 552 451 16 aeb5c2 opens
 text 48 449 Main d8dee9 false "verificar"
-text 248 453 Small aeb5c2 false "10 problems"
+text 248 449 Main aeb5c2 false "10 problems"
 text 48 509 Small 88c0d0 true "bateria"
 sign 552 547 16 aeb5c2 opens
 text 48 545 Main d8dee9 false "bateria"
 text 248 549 Small aeb5c2 false "80% · discharging · 2:00 left"
 sign 552 607 16 aeb5c2 opens
 text 48 605 Main d8dee9 false "Office laser"
-text 248 609 Small aeb5c2 false "default, ready"
+text 248 605 Main aeb5c2 false "default, ready"
 text 48 665 Small 88c0d0 true "timers"
 fill 0 689 600 44 4c525e
 fill 0 689 3 44 88c0d0
@@ -6143,21 +6143,21 @@ text 48 109 Small 88c0d0 true "outros"
 text 48 145 Main d8dee9 false "firefox"
 text 48 205 Small 88c0d0 true "discos"
 text 48 241 Main d8dee9 false "sda1"
-text 248 245 Small aeb5c2 false "476.9 GB, ext4, mounted at /, 190.7 GB free"
+text 248 241 Main aeb5c2 false "476.9 GB, ext4, mounted at /, …"
 sign 552 303 16 aeb5c2 opens
 text 48 301 Main d8dee9 false "licença"
-text 248 305 Small aeb5c2 false "MIT"
+text 248 301 Main aeb5c2 false "MIT"
 sign 24 347 16 aeb5c2 check
 sign 552 347 16 aeb5c2 opens
 text 48 345 Main d8dee9 false "verificar"
-text 248 349 Small aeb5c2 false "10 problems"
+text 248 345 Main aeb5c2 false "10 problems"
 text 48 405 Small 88c0d0 true "bateria"
 sign 552 443 16 aeb5c2 opens
 text 48 441 Main d8dee9 false "bateria"
 text 248 445 Small aeb5c2 false "80% · discharging · 2:00 left"
 sign 552 503 16 aeb5c2 opens
 text 48 501 Main d8dee9 false "Office laser"
-text 248 505 Small aeb5c2 false "default, ready"
+text 248 501 Main aeb5c2 false "default, ready"
 text 48 561 Small 88c0d0 true "timers"
 text 48 597 Main d8dee9 false "cronômetro"
 text 48 657 Small 88c0d0 true "escuros"
@@ -6221,21 +6221,21 @@ fill 24 96 552 1 4c525e
 text 48 109 Main d8dee9 false "firefox"
 text 48 169 Small 88c0d0 true "discos"
 text 48 205 Main d8dee9 false "sda1"
-text 248 209 Small aeb5c2 false "476.9 GB, ext4, mounted at /, 190.7 GB free"
+text 248 205 Main aeb5c2 false "476.9 GB, ext4, mounted at /, …"
 sign 552 267 16 aeb5c2 opens
 text 48 265 Main d8dee9 false "licença"
-text 248 269 Small aeb5c2 false "MIT"
+text 248 265 Main aeb5c2 false "MIT"
 sign 24 311 16 aeb5c2 check
 sign 552 311 16 aeb5c2 opens
 text 48 309 Main d8dee9 false "verificar"
-text 248 313 Small aeb5c2 false "10 problems"
+text 248 309 Main aeb5c2 false "10 problems"
 text 48 369 Small 88c0d0 true "bateria"
 sign 552 407 16 aeb5c2 opens
 text 48 405 Main d8dee9 false "bateria"
 text 248 409 Small aeb5c2 false "80% · discharging · 2:00 left"
 sign 552 467 16 aeb5c2 opens
 text 48 465 Main d8dee9 false "Office laser"
-text 248 469 Small aeb5c2 false "default, ready"
+text 248 465 Main aeb5c2 false "default, ready"
 text 48 525 Small 88c0d0 true "timers"
 text 48 561 Main d8dee9 false "cronômetro"
 text 48 621 Small 88c0d0 true "escuros"
@@ -6309,7 +6309,7 @@ text 48 161 Main d8dee9 false "bateria"
 text 248 165 Small aeb5c2 false "80% · discharging · 2:00 left"
 sign 552 223 16 aeb5c2 opens
 text 48 221 Main d8dee9 false "Office laser"
-text 248 225 Small aeb5c2 false "default, ready"
+text 248 221 Main aeb5c2 false "default, ready"
 text 48 281 Small 88c0d0 true "timers"
 text 48 317 Main d8dee9 false "cronômetro"
 text 48 377 Small 88c0d0 true "escuros"
@@ -6384,7 +6384,7 @@ text 111 70 Small d8dee9 false "linhas"
 fill 24 96 552 1 4c525e
 sign 552 156 16 aeb5c2 opens
 text 48 154 Main d8dee9 false "Office laser"
-text 248 158 Small aeb5c2 false "default, ready"
+text 248 154 Main aeb5c2 false "default, ready"
 text 48 214 Small 88c0d0 true "timers"
 text 48 250 Main d8dee9 false "cronômetro"
 text 48 310 Small 88c0d0 true "escuros"

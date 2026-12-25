@@ -11483,8 +11483,12 @@ if [ "$(uname -s)" != Darwin ]; then
     # no service answers this account: said in a person's words, never as a list of tools; a socket kept to a group names the group
     mv "$H/.local/bin/wpa_cli" "$H/wpa_cli.keep"; printf '#!/bin/sh\nexit 1\n' > "$H/.local/bin/wpa_cli"; chmod +x "$H/.local/bin/wpa_cli"
     mcp wifi "$(rq 3 resources/read '{"uri":"spark-shell://wifi/rows"}')"
-    ans 3 | jq -r '.result.contents[0].text' | jq -e '[.rows[] | [.text, (.muted // false), .tool]] == [["no wi-fi service is running", false, null], ["start NetworkManager, iwd or wpa_supplicant", true, null]]' >/dev/null \
-        && ok "provide wifi rows: with no service answering, the page says so and names the three services in a muted line, not their tools" || bad "wifi no service" "$(ans 3 | head -c 900)"
+    ans 3 | jq -r '.result.contents[0].text' | jq -e '[.rows[] | [.text, .columns, .row_kind, .tool]] == [["no wi-fi service is running", ["start NetworkManager, iwd or wpa_supplicant"], "fact", null]]' >/dev/null \
+        && ok "provide wifi rows: with no service answering, the page says so in one fact, the three services its muted value, no step" || bad "wifi no service" "$(ans 3 | head -c 900)"
+    mkdir -p "$H/noradio/class/net/eth0"; _nrs=$SPARK_SHELL_SYS; export SPARK_SHELL_SYS="$H/noradio"
+    mcp wifi "$(rq 3 resources/read '{"uri":"spark-shell://wifi/rows"}')"; export SPARK_SHELL_SYS="$_nrs"; rm -rf "$H/noradio"
+    ans 3 | jq -r '.result.contents[0].text' | jq -e '[.rows[] | [.text, .columns, .row_kind, .tool]] == [["wi-fi", ["no adapter"], "fact", null]]' >/dev/null \
+        && ok "provide wifi rows: with no radio the page is one fact, wi-fi and no adapter" || bad "wifi no adapter" "$(ans 3 | head -c 900)"
     if [ "$(id -u)" != 0 ]; then   # root opens every folder, so a closed one is a user's case only
         mkdir -p "$H/root/run/wpa_supplicant"; chmod 000 "$H/root/run/wpa_supplicant"
         mcp wifi "$(rq 3 resources/read '{"uri":"spark-shell://wifi/rows"}')"
@@ -11866,6 +11870,10 @@ STUB
         && ok "dialog about: the about first, and no logo on it (#40)" || bad "dialog about" "$(cat "$HOME/dialog.argv")"
     sh "$C/spark-shell" dialog wifi >/dev/null 2>&1; [ "$(grep -A1 -x -- --home "$HOME/dialog.argv" | tail -1)" = wifi ] && [ "$(grep -x -- "--provider" "$HOME/dialog.argv" | wc -l)" -ge 3 ] && [ "$(grep -A1 -x -- --provider "$HOME/dialog.argv" | sed -n 2p)" = "$C/spark-shell provide wifi" ] \
         && ok "dialog wifi: the section that opened it first" || bad "dialog wifi" "$(cat "$HOME/dialog.argv")"
+    mkdir -p "$H/noradio/class/net/eth0"; _nrs=${SPARK_SHELL_SYS:-}; export SPARK_SHELL_SYS="$H/noradio"
+    sh "$C/spark-shell" dialog >/dev/null 2>&1; _nrw=$(grep -cx -- "$C/spark-shell provide wifi" "$HOME/dialog.argv" || :)
+    if [ -n "$_nrs" ]; then export SPARK_SHELL_SYS="$_nrs"; else unset SPARK_SHELL_SYS; fi; rm -rf "$H/noradio"
+    [ "$_nrw" = 1 ] && ok "dialog: wi-fi's page is started with no radio yet, so one found after login opens it" || bad "dialog wifi no radio" "$_nrw $(cat "$HOME/dialog.argv")"
     sh "$C/spark-shell" dialog undo >/dev/null 2>&1; u1="$(grep -A1 -x -- --home "$HOME/dialog.argv" | tail -1) $(grep -cx -- "$C/spark-shell provide undo" "$HOME/dialog.argv" || :)"
     sh "$C/spark-shell" dialog spark >/dev/null 2>&1; u2="$(grep -A1 -x -- --home "$HOME/dialog.argv" | tail -1) $(grep -c 'provide spark$\|provide undo$' "$HOME/dialog.argv" || :)"
     [ "$u1" = 'undo 1' ] && [ "$u2" = 'spark 0' ] \

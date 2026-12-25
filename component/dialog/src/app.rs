@@ -1518,6 +1518,16 @@ fn key_settings_steps(rows: &mut [model::Row], key: &str) {
     }
 }
 
+impl App {
+    /// A provider's rows as a read gives them their keys: new, a setting's open and the removal's key, each worn by its
+    /// step. A test or a picture that sets rows by hand calls it so its rows show what a read's show.
+    pub fn key_rows(&self, rows: &mut [model::Row]) {
+        key_new_rows(rows, self.cfg.keys.label(HintKey::New));
+        key_settings_steps(rows, self.cfg.keys.label(HintKey::Open));
+        key_removals(rows, self.cfg.keys.label(HintKey::Trash));
+    }
+}
+
 /// The removal key worn by each row's own removal, so its actions show it.
 fn key_removals(rows: &mut [model::Row], key: &str) {
     if key.is_empty() {
@@ -2871,7 +2881,10 @@ impl App {
             .iter()
             .rposition(|it| matches!(it, Item::Row(_, r) if Self::pickable(&self.providers[p].rows.rows[*r])))
         {
-            if matches!(rows.get(last + 1), Some(Item::Row(..))) {
+            // but a fact the provider names one stands among the rows, as on every page of settings: wired's link
+            // speed under its ip address (the UI/UX manager, 2026-12-25)
+            let named = |it: &Item| matches!(it, Item::Row(_, r) if self.providers[p].rows.rows[*r].kind == Some(crate::row_kind::RowKind::Fact));
+            if matches!(rows.get(last + 1), Some(Item::Row(..))) && !rows[last + 1..].iter().all(named) {
                 rows.insert(last + 1, Item::Blank);
             }
         }
@@ -2882,7 +2895,8 @@ impl App {
             if !out.is_empty() {
                 out.push(Item::Blank);
             }
-            out.push(Item::Heading(section_name(&self.providers[p].label)));
+            // in the heading's own words: network's "wired" is cableada / cabeada, the bar's cable / cabo (the words file)
+            out.push(Item::Heading(spark_theme::lang::trc("heading", &section_name(&self.providers[p].label))));
             // its first group's rows follow its name: no second heading over them (input's keyboard, then layouts)
             if matches!(rows.first(), Some(Item::Heading(_))) {
                 rows.remove(0);
@@ -3228,7 +3242,8 @@ impl App {
         let lacks = |app: &mut Self, what: &str| {
             app.reply(
                 Mark::Note,
-                &spark_theme::lang::trf("this computer has no %s page", &spark_theme::lang::tr(what)),
+                // a page by its name, never its code ("wi-fi", not "wifi")
+                &spark_theme::lang::trf("this computer has no %s page", &spark_theme::lang::tr(&section_name(what))),
             );
         };
         match go {
@@ -3690,7 +3705,17 @@ impl App {
                     }
                     // what was typed, found, in groups of a kind each (#169): the best few of each, then a row that opens the rest
                     let all = self.found(self.query());
-                    for k in FOUND {
+                    // a page the words name whole stands first: "wi-fi" is the wi-fi page before the bar's wi-fi module
+                    // (a Debian install in Portuguese, 2026-12-24)
+                    let typed = self.query().trim().to_lowercase();
+                    let whole = |n: &str| n.to_lowercase() == typed || spark_theme::lang::tr(n).to_lowercase() == typed;
+                    let named = all.iter().any(|(_, it)| match it {
+                        Item::Setting(i) => whole(SETTINGS[*i].1) || SETTINGS[*i].0 == typed,
+                        Item::Dest(d) => whole(DESTS[*d].name),
+                        _ => false,
+                    });
+                    let order = FOUND.iter().copied().filter(|k| !named || *k != Found::Pages);
+                    for k in named.then_some(Found::Pages).into_iter().chain(order) {
                         let of: Vec<Item> = all.iter().filter(|(f, _)| *f == k).map(|(_, it)| it.clone()).collect();
                         if of.is_empty() {
                             continue;
@@ -11181,7 +11206,10 @@ impl App {
         match view_named(&self.providers, page) {
             Some(v) => self.go(v),
             None => {
-                let name = self.lit_row().map(|(_, r)| r.text).unwrap_or_else(|| page.to_string());
+                let name = self
+                    .lit_row()
+                    .map(|(_, r)| r.text)
+                    .unwrap_or_else(|| spark_theme::lang::tr(&section_name(page)));
                 self.reply(Mark::Note, &spark_theme::lang::trf("this computer has no %s page", &name));
             }
         }

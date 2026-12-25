@@ -188,6 +188,8 @@ lan_fact() {   # lan_fact KEY NAME VALUE LINE -- on home's page (PANEL_FACTS) a 
 panel_rows_wifi() {   # the radio first, a switch; then one row a network: the one in use, the saved ones in range, the strongest others (three unless full), the saved ones out of range; then join a hidden network and the ip address
     # a radio off says so and nothing else: no network joins while it is off. Where nothing here turns it without
     # root (wifi_radio_way), its state is a fact, never a switch that does nothing
+    # no radio yet: home starts wi-fi's page with no radio, so one that comes later (a driver, a dongle) is found here
+    [ -n "$(bar_wireless)" ] || { net_fact wi-fi 'no adapter' none; return 0; }
     _wrs=$(wifi_radio); _wrw=$(wifi_radio_way)
     case $_wrs in
         key) net_fact wi-fi 'off by hardware switch' power; return 0 ;;
@@ -196,6 +198,8 @@ panel_rows_wifi() {   # the radio first, a switch; then one row a network: the o
     [ -n "$(wifi_tool)" ] || {
         if _package=$(wifi_offer); then printf -- '-\t%s\tsetup\n' "$(tl 'install NetworkManager')"
         elif wifi_may_not; then net_fact wi-fi 'needs an administrator' power   # this user may not: one fact
+        # one fact, no step: what is missing, and its value muted (the security reviewer, 2026-12-25)
+        elif [ "${PANEL_FACTS:-}" = 1 ]; then wifi_why | { IFS= read -r _wa; IFS= read -r _wb; printf -- '-\t%s\tshow\t|%s|||fault\n' "$_wa" "$_wb"; }
         else wifi_why | { IFS= read -r _wa; IFS= read -r _wb; printf -- '-\t%s\tshow\t||||fault\n-\t%s\tshow\t||||why\n' "$_wa" "$_wb"; }; fi
         return 0
     }

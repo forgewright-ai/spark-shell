@@ -202,11 +202,17 @@ impl App {
             View::Help => tr("help"),
             View::About => tr("about"),
             View::Dest(d) => tr(DESTS[*d].name),
+            // a merged page by its own name (network, never its first section's, firewall)
+            View::Section(p) if self.merged(*p) => tr(crate::settings_tree::page_name(&self.providers.get(*p)?.label)),
             View::Section(p) => crate::app::section_name(&self.providers.get(*p)?.label).to_lowercase(),
             _ => return None,
         };
         let parent = self.path().map(|p| p.parent);
-        let own = matches!((from, &self.view), (View::Section(a), View::Folder(b, _) | View::Steps(b)) if a == b);
+        // a page opened from the page that holds it is its own: ip address from network, wherever its row's section
+        // stands there (the UI/UX manager, 2026-12-25: es Esc said "de vuelta a firewall")
+        let page_of = |q: usize| self.providers.get(q).map(|x| crate::settings_tree::page_of(&x.label));
+        let own =
+            matches!((from, &self.view), (View::Section(a), View::Folder(b, _) | View::Steps(b)) if a == b || (self.merged(*a) && page_of(*a) == page_of(*b)));
         let page = matches!(self.view, View::Section(_) | View::Folder(..) | View::Dest(_));
         (page && !own && parent.as_deref() != Some(name.as_str())).then_some(name)
     }

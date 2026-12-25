@@ -6,7 +6,7 @@ mod network;
 use common::*;
 use network::*;
 use serde_json::json;
-use spark_dialog::app::{HintKey, Item, Mode};
+use spark_dialog::app::{HintKey, Item, Mode, SETTINGS};
 use spark_dialog::draw::Size;
 
 /// Wi-fi with its network in use as the provider sends it: a row that disconnects.
@@ -179,4 +179,63 @@ fn forget_stands_apart_at_the_end_of_a_devices_actions() {
     let (disconnect, view, forget) = (at("disconnect"), at("view"), at("forget"));
     assert!(disconnect < view && view < forget, "forget last: {disconnect} {view} {forget}");
     assert!(forget - view > view - disconnect, "a gap before it");
+    // and it wears its key, as its row's Delete runs it
+    let key = words(&s)
+        .into_iter()
+        .find(|x| x.1 > 300.0 && (x.2 - forget).abs() < 8.0 && x.0 != "forget")
+        .map(|x| x.0);
+    assert_eq!(key.as_deref(), Some(a.cfg.keys.label(HintKey::Trash)), "forget's key");
+}
+
+/// e. Find new devices stands apart from the devices: air before it, none between the devices.
+#[test]
+fn find_new_devices_stands_apart() {
+    let mut a = settings(&[]);
+    open(&mut a, "bluetooth");
+    let s = scene_of(&mut a);
+    let y = |w: &str| word(&s, w).1;
+    let (major, buds, find) = (y("MAJOR V"), y("Buds"), y("find new devices"));
+    assert!(find - buds > buds - major, "a gap before find new devices: {major} {buds} {find}");
+}
+
+/// b. Esc on ip address goes back to network and says back, turned too: never "back to firewall", the first of the
+/// sections network holds.
+#[test]
+fn esc_on_ip_address_says_back_turned_too() {
+    let (w, h) = (1200.0, 1920.0);
+    let mut a = settings(&[]);
+    ip_address(&mut a);
+    a.pane_fits = spark_dialog::scene::splits(&M, w);
+    a.size = spark_dialog::scene::size(&a, &M, w, h);
+    let s = spark_dialog::scene::build(&a, &nord(), &M, w, h, &[]);
+    let esc: Vec<String> = words(&s).into_iter().filter(|x| x.2 > h - 60.0).map(|x| x.0).take(2).collect();
+    assert_eq!(esc, ["back", "Esc"]);
+}
+
+/// e. Turned, a device lit: its actions in the pane beside the page, as a printer's and a wi-fi network's are.
+#[test]
+fn turned_a_lit_devices_actions_show_beside_the_page() {
+    let (w, h) = (1200.0, 1920.0);
+    let mut a = settings(&[]);
+    a.pane_fits = spark_dialog::scene::splits(&M, w);
+    a.wide = spark_dialog::scene::wide(&M, w);
+    a.wide3 = spark_dialog::scene::wide3(&M, w);
+    open(&mut a, "bluetooth");
+    a.size = spark_dialog::scene::size(&a, &M, w, h);
+    let s = spark_dialog::scene::build(&a, &nord(), &M, w, h, &[]);
+    let right: Vec<String> = words(&s).into_iter().filter(|x| x.1 > 640.0 && x.2 < h - 60.0).map(|x| x.0).collect();
+    assert!(right.iter().any(|x| x == "forget") && right.iter().any(|x| x == "disconnect"), "{right:?}");
+}
+
+/// B1. "wi-fi" typed on home: the wi-fi page first, before the bar's wi-fi module and the page's own rows.
+#[test]
+fn a_search_for_a_pages_whole_name_finds_the_page_first() {
+    let mut a = settings(&[]);
+    a.view = spark_dialog::app::View::Home;
+    a.came_from.clear();
+    for w in ["wi-fi", "wifi", "bluetooth"] {
+        a.input = w.into();
+        let first = a.picks().first().cloned();
+        assert!(matches!(first, Some(Item::Setting(i)) if SETTINGS[i].0 == w.replace('-', "")), "{w}: {first:?}");
+    }
 }

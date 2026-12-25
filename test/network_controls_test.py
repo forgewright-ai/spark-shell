@@ -197,12 +197,13 @@ class Network(unittest.TestCase):
         return read
 
     def test_the_ip_address_page_sets_its_method_and_types_its_values(self):
-        # automatic: the method a pick of automatic and manual, the dns typed, the address and the gateway dimmed
-        # with nothing to call; manual: the address and the gateway typed as well. ipv4 and ipv6 alike
+        # automatic: the method a pick of automatic and manual, the dns typed, the address a fact and no gateway
+        # known; manual: the address and the gateway typed as well. ipv4 and ipv6 alike
         uri = "spark-shell://wired/rows/network/eth0"
         with self.provider("wired") as p:
             read = self.page(p, uri)
-            self.assertEqual([r["id"] for r in read() if r.get("muted")], ["address", "gateway", "ipv6:address", "ipv6:gateway"])
+            # no gateway known while automatic: no row (a row never shows dimmed and empty)
+            self.assertEqual([r["id"] for r in read() if r.get("muted")], ["address", "ipv6:address"])
             done = walk_controls(self, p, "wired", read, {"dns": "192.0.2.53", "ipv6:dns": "2001:db8::53"})
             self.assertEqual(done, ["method", "dns", "ipv6:method", "ipv6:dns"])
             done = walk_controls(self, p, "wired", self.page(p, uri, leave=("method", "ipv6:method")),
@@ -399,6 +400,23 @@ class Network(unittest.TestCase):
             self.firewall(p)
             before = self.pkexec_calls()
             said = p.call("firewall_defaults", target=FIREWALL["reference"], inbound="accept", outbound="accept")
+        self.assertTrue(said.get("isError"), said)
+        self.assertEqual(said["structuredContent"]["receipt"], "turn on the firewall first")
+        self.assertEqual(self.pkexec_calls(), before, "refused before any password")
+        self.assertEqual(json.loads((self.root / "firewall.json").read_text()), state)
+
+    def test_a_rule_is_refused_and_add_a_rule_dimmed_while_off_with_no_pkexec_call(self):
+        # firewall off: add a rule is dimmed with the picks, and the provider refuses it all the same (dimming is never
+        # the guard; the UI/UX manager, 2026-12-25)
+        state = dict(FIREWALL, policy=dict(FIREWALL["policy"], enabled=False))
+        (self.root / "firewall.json").write_text(json.dumps(state))
+        with self.provider("firewall") as p:
+            p.ask("resources/subscribe", {"uri": self.FIREWALL_URI})
+            page = self.firewall(p)
+            add = next(r for r in page["rows"] if r["id"].endswith(":add"))
+            self.assertTrue(add.get("muted"), add)
+            before = self.pkexec_calls()
+            said = p.call(add["tool"]["name"], **{**add["tool"]["arguments"], "port": 22})
         self.assertTrue(said.get("isError"), said)
         self.assertEqual(said["structuredContent"]["receipt"], "turn on the firewall first")
         self.assertEqual(self.pkexec_calls(), before, "refused before any password")

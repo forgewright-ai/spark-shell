@@ -611,6 +611,7 @@ provide_network_rows() {   # SECTION DEVICE -> one connection's page, JSON: what
                                          {sent: "link-local only", tool: {name: ($s + "_method"), arguments: {device: $target, method: "link-local"}}}] end)) as $set |
             (if ($set | map(.sent) | index($use)) == null then $set + [{sent: $use}] else $set end) as $values |
             ($use == "automatic" and $first != "") as $auto |
+            ($sets and ($auto | not) and $first != "" and $use != "link-local only") as $typed |
             ([(if $sets then {id: "method", text: ("method" | tr), columns: [], row_kind: "choice",
                     step: {values: [$values[] | {shown: (("ip|" + .sent) | tr | if startswith("ip|") then (.[3:] | tr) else . end), sent: .sent} + (if .tool then {tool: (.tool + {said: .sent})} else {} end)],
                            at: ($values | map(.sent) | index($use)), kind: "pick"}}
@@ -621,9 +622,10 @@ provide_network_rows() {   # SECTION DEVICE -> one connection's page, JSON: what
              # no address held: the address is still typed where a change is taken, the way to a manual one
              + (if ($addresses | length) == 0 and $sets then [{id: "address", text: ("address" | tr), columns: [], row_kind: "text",
                    tool: {name: ($s + "_address"), arguments: {device: $target, gateway: (if $gateway == "" then "none" else $gateway end)}, ask: ["address"]}}] else [] end)
-             + (if $gateway != "" or $sets then [{id: "gateway", text: ("gateway" | tr), columns: (if $gateway != "" then [$gateway] else [] end)}
-                 # the gateway goes with an address set here: dimmed until one is set, never refused after typing
-                 + (if $sets and ($auto | not) and $first != "" and $use != "link-local only" then {tool: {name: ($s + "_address"), arguments: {device: $target, address: $first}, ask: ["gateway"]}, row_kind: "text"}
+             # the gateway goes with an address set here, typed on manual; else a fact with its value, and no row when none
+             # is known: a row never shows dimmed and empty (the UI/UX manager, 2026-12-25)
+             + (if $gateway != "" or $typed then [{id: "gateway", text: ("gateway" | tr), columns: (if $gateway != "" then [$gateway] else [] end)}
+                 + (if $typed then {tool: {name: ($s + "_address"), arguments: {device: $target, address: $first}, ask: ["gateway"]}, row_kind: "text"}
                     elif $sets then {muted: true} else {} end)] else [] end)
              + ((if ($live.dns[$f] | length) > 0 then $live.dns[$f]
                  elif $v != null then [($v[$f + ".dns"] // "") | split(",")[] | gsub("^ +| +$"; "") | select(length > 0)] else [] end) as $servers

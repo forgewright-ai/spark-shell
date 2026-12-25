@@ -599,7 +599,8 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
     }
     let mut e = c.end;
     if *tail {
-        e -= pen.opens_at(e, mid, t.muted) + m.air(END_AIR);
+        // a dimmed row's chevron is dimmed with it
+        e -= pen.opens_at(e, mid, if *muted { t.dim } else { t.muted }) + m.air(END_AIR);
     } else if c.beside && !key.is_empty() {
         e -= (m.px(CHEVRON) * 12.0 / 16.0).round() + m.air(END_AIR);
     }
@@ -667,10 +668,10 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
     // no words, never an ellipsis on the chevron, as a place's
     let wx = wx.max(nx + w + m.air(VALUE_AIR));
     if !words.is_empty() && e - wx >= 2.0 * m.sw {
-        // on a page of settings a row's one value is the text's size, as a fact's and a pick's beside it, and so is
-        // a typed value on a page one opens (ip address's dns) (the UI/UX manager, 2026-12-25); in a list, and a
-        // summary of several (a program's processes), the smaller text
-        let size = if c.shape.c3 && (c.shape.facts || *accent) && !words.contains(crate::ui::SEP) {
+        // on a section's page and those it opens a row's one value is the text's size, as a fact's and a pick's
+        // beside it: a device's paired, ip address's dns (the UI/UX manager, 2026-12-25); in a list, home's finds,
+        // and a summary of several (a program's processes), the smaller text
+        let size = if c.shape.values && !*far && !words.contains(crate::ui::SEP) {
             Size::Main
         } else {
             Size::Small

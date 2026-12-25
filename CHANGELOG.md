@@ -2,6 +2,24 @@
 
 ## vnext
 
+- Typing a page's whole name on home finds that page first: wi-fi is
+  the wi-fi page, before the bar's wi-fi module.
+- Home starts wi-fi's page on Linux even with no radio, so a radio
+  found after login opens it. With no radio the page says no adapter.
+  A page that is not here is named as the page says it, never by its
+  code.
+- Wi-fi with no service running is one fact, its value muted, and no
+  row to choose.
+- The firewall off dims its rules and add a rule, and refuses them
+  before any password. A dimmed pick's chevron is dimmed too.
+- Bluetooth: find new devices stands apart from the devices, a
+  device's forget wears its key, and on a turned screen a lit
+  device's actions show beside the page, as a printer's do.
+- Esc on a page opened from network says back, never the name of its
+  first section.
+- es and pt_BR: wired is a heading of its own words, the hardware
+  switch's value fits, a password ask says "not shown" as en does,
+  wi-fi is lowercase, and the actions pane says view in the language.
 - Network is one page: the firewall, wired and vpn. The firewall's own
   page and its row a level down are gone: its switch stands first,
   then inbound and outbound, each a pick of blocked or allowed, dimmed
@@ -16,8 +34,8 @@
 - The ip address page has a method pick (automatic, manual, off or
   link-local only) and the address, the gateway and the dns as typed
   rows. Off and link-local only are NetworkManager's, not dhcpcd's.
-  The address and the gateway are dimmed while the method is
-  automatic, and the gateway until an address is set. "ip settings" is
+  On automatic the address is dimmed and the gateway is a fact with
+  its value, or no row when none is known; on manual it is typed. "ip settings" is
   "ip address" everywhere, and "fixed" is "manual".
 - Wi-fi has a switch for its radio first, then the networks, join a
   hidden network and the ip address. The switch turns the radio

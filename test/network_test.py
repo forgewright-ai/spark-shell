@@ -1364,7 +1364,8 @@ python3() {   # lib/network.py's answer for one family: its JSON on stdout, a re
         self.write("show.json", self.shown("ipv4", profile="dhcpcd:eth0"))
         method = next(row for row in self.rows()[0]["rows"] if row["id"] == "method")
         self.assertEqual([v["sent"] for v in method["step"]["values"]], ["automatic", "manual"])
-        # off, no address: the address typed, the gateway dimmed until an address is set (never refused once typed)
+        # off, no address: the address typed, and no gateway row until an address is set: a row never shows dimmed and
+        # empty (the UI/UX manager, 2026-12-25)
         off = self.shown("ipv4")
         off["settings"]["ipv4.method"] = "disabled"
         self.write("show.json", off)
@@ -1375,7 +1376,7 @@ python3() {   # lib/network.py's answer for one family: its JSON on stdout, a re
         self.assertEqual(rows["method"]["step"]["values"][rows["method"]["step"]["at"]]["sent"], "off")
         self.assertEqual([v["sent"] for v in rows["method"]["step"]["values"]], ["automatic", "off", "link-local only"], "manual needs an address")
         self.assertEqual((rows["address"]["columns"], rows["address"]["row_kind"]), ([], "text"), "no address held: one to type")
-        self.assertTrue(rows["gateway"].get("muted") and not rows["gateway"].get("tool"), rows["gateway"])
+        self.assertNotIn("gateway", rows, "no gateway known and none to type")
         # link-local only: the link's own address, no gateway to type and no manual made of it
         self.write("addr.json", [{"ifname": "eth0", "operstate": "UP", "addr_info": [
             {"family": "inet", "local": "169.254.7.9", "prefixlen": 16, "scope": "link"}]}])
@@ -1386,7 +1387,7 @@ python3() {   # lib/network.py's answer for one family: its JSON on stdout, a re
         self.assertEqual([v["sent"] for v in rows["method"]["step"]["values"]], ["automatic", "off", "link-local only"])
         self.assertEqual(rows["method"]["step"]["values"][rows["method"]["step"]["at"]]["sent"], "link-local only")
         self.assertEqual(rows["address"]["row_kind"], "text")
-        self.assertTrue(rows["gateway"].get("muted") and not rows["gateway"].get("tool"))
+        self.assertNotIn("gateway", rows, "link-local only: no gateway")
 
     def test_only_this_sections_own_interface_has_a_page(self):
         self.call("provide_network_rows", "wired", "wlan0", expected=1)

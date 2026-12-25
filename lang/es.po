@@ -2229,10 +2229,10 @@ msgid "could not disconnect"
 msgstr "no se pudo desconectar"
 
 msgid "a Wi-Fi join receipt belongs to Wi-Fi recovery"
-msgstr "un recibo de conexión Wi-Fi pertenece a la recuperación del Wi-Fi"
+msgstr "un recibo de conexión wi-fi pertenece a la recuperación del wi-fi"
 
 msgid "would recover the selected native Wi-Fi connection"
-msgstr "recuperaría la conexión Wi-Fi nativa elegida"
+msgstr "recuperaría la conexión wi-fi nativa elegida"
 
 msgid "choose a native network interface"
 msgstr "elige una interfaz de red nativa"
@@ -3123,7 +3123,7 @@ msgid "invalid display trial token"
 msgstr "token de prueba de pantalla no válido"
 
 msgid "the selected Wi-Fi profile changed; refresh the networks"
-msgstr "el perfil Wi-Fi elegido cambió; actualiza las redes"
+msgstr "el perfil wi-fi elegido cambió; actualiza las redes"
 
 msgid "select the exact network or saved profile from the current networks"
 msgstr "elige la red o el perfil guardado exactos de las redes actuales"
@@ -3132,7 +3132,7 @@ msgid "a hidden network needs an exact interface, a 1 to 32 byte name and explic
 msgstr "una red oculta necesita una interfaz exacta, un nombre de 1 a 32 bytes y seguridad explícita: abierta, WPA2 o WPA3"
 
 msgid "the selected Wi-Fi interface changed; refresh the networks"
-msgstr "la interfaz Wi-Fi elegida cambió; actualiza las redes"
+msgstr "la interfaz wi-fi elegida cambió; actualiza las redes"
 
 msgid "display: brightness takes 1 to 100, up or down"
 msgstr "pantalla: brightness admite de 1 a 100, up o down"
@@ -6056,19 +6056,19 @@ msgid "select a profile from this live VPN session"
 msgstr "elige un perfil de esta sesión de VPN en vivo"
 
 msgid "the native Wi-Fi interface changed; recovery needs a current selection"
-msgstr "la interfaz Wi-Fi nativa cambió; la recuperación necesita una selección actual"
+msgstr "la interfaz wi-fi nativa cambió; la recuperación necesita una selección actual"
 
 msgid "the native Wi-Fi interface changed; refresh the networks"
-msgstr "la interfaz Wi-Fi nativa cambió; actualiza las redes"
+msgstr "la interfaz wi-fi nativa cambió; actualiza las redes"
 
 msgid "join a network from a live native Wi-Fi session"
-msgstr "únete a una red desde una sesión Wi-Fi nativa en vivo"
+msgstr "únete a una red desde una sesión wi-fi nativa en vivo"
 
 msgid "select a current supported native access point"
 msgstr "elige un punto de acceso nativo compatible y actual"
 
 msgid "the native Wi-Fi connection is still changing; refresh the networks"
-msgstr "la conexión Wi-Fi nativa sigue cambiando; actualiza las redes"
+msgstr "la conexión wi-fi nativa sigue cambiando; actualiza las redes"
 
 msgid "iwd already saved this network; connect to its saved profile"
 msgstr "iwd ya guardó esta red; conéctate a su perfil guardado"
@@ -6089,7 +6089,7 @@ msgid "WPA2 needs an 8 to 63 character passphrase or a 64 digit hexadecimal key"
 msgstr "WPA2 necesita una frase de contraseña de 8 a 63 caracteres o una clave hexadecimal de 64 dígitos"
 
 msgid "native Wi-Fi changed; refresh the networks"
-msgstr "el Wi-Fi nativo cambió; actualiza las redes"
+msgstr "el wi-fi nativo cambió; actualiza las redes"
 
 msgid "the new iwd profile's origin was not confirmed"
 msgstr "no se confirmó el origen del nuevo perfil de iwd"
@@ -6098,19 +6098,19 @@ msgid "the hidden network is open, not protected"
 msgstr "la red oculta es abierta, no protegida"
 
 msgid "the selected native Wi-Fi connection was not confirmed"
-msgstr "no se confirmó la conexión Wi-Fi nativa elegida"
+msgstr "no se confirmó la conexión wi-fi nativa elegida"
 
 msgid "a new iwd profile for this network exists; its origin is unproven, so it was preserved"
 msgstr "existe un perfil iwd nuevo para esta red; su origen no está probado, así que se conservó"
 
 msgid "the joined Wi-Fi profile's removal was not confirmed"
-msgstr "no se confirmó la eliminación del perfil Wi-Fi al que te uniste"
+msgstr "no se confirmó la eliminación del perfil wi-fi al que te uniste"
 
 msgid "the previous Wi-Fi network is unavailable; reconnect it from the networks"
-msgstr "la red Wi-Fi anterior no está disponible; vuelve a conectarla desde las redes"
+msgstr "la red wi-fi anterior no está disponible; vuelve a conectarla desde las redes"
 
 msgid "the previous Wi-Fi state was not confirmed"
-msgstr "no se confirmó el estado Wi-Fi anterior"
+msgstr "no se confirmó el estado wi-fi anterior"
 
 msgid "the new iwd profile did not settle"
 msgstr "el nuevo perfil de iwd no se estabilizó"
@@ -6125,22 +6125,22 @@ msgid "the selected network did not connect"
 msgstr "la red elegida no se conectó"
 
 msgid "choose an exact Wi-Fi recovery receipt"
-msgstr "elige un recibo exacto de recuperación de Wi-Fi"
+msgstr "elige un recibo exacto de recuperación de wi-fi"
 
 msgid "use an existing native profile for this network's authentication"
 msgstr "usa un perfil nativo existente para la autenticación de esta red"
 
 msgid "the native Wi-Fi settings are invalid"
-msgstr "los ajustes Wi-Fi nativos no son válidos"
+msgstr "los ajustes wi-fi nativos no son válidos"
 
 msgid "a hidden network needs a 1 to 32 byte name and explicit open, WPA2 or WPA3 security"
 msgstr "una red oculta necesita un nombre de 1 a 32 bytes y seguridad abierta, WPA2 o WPA3 explícita"
 
 msgid "the native Wi-Fi profile changed; refresh the networks"
-msgstr "el perfil Wi-Fi nativo cambió; actualiza las redes"
+msgstr "el perfil wi-fi nativo cambió; actualiza las redes"
 
 msgid "the created Wi-Fi profile identity is ambiguous"
-msgstr "la identidad del perfil Wi-Fi creado es ambigua"
+msgstr "la identidad del perfil wi-fi creado es ambigua"
 
 msgid "the new profile's native path was not confirmed; refresh before removing it"
 msgstr "no se confirmó la ruta nativa del perfil nuevo; actualiza antes de quitarlo"
@@ -6149,10 +6149,10 @@ msgid "the created native profile was replaced; refresh the networks"
 msgstr "el perfil nativo creado fue reemplazado; actualiza las redes"
 
 msgid "the created Wi-Fi profile changed; its native settings were preserved"
-msgstr "el perfil Wi-Fi creado cambió; se conservaron sus ajustes nativos"
+msgstr "el perfil wi-fi creado cambió; se conservaron sus ajustes nativos"
 
 msgid "this Wi-Fi recovery receipt belongs to another network manager"
-msgstr "este recibo de recuperación de Wi-Fi pertenece a otro gestor de red"
+msgstr "este recibo de recuperación de wi-fi pertenece a otro gestor de red"
 
 msgid "another native activation now uses the created profile; recovery preserved it"
 msgstr "otra activación nativa usa ahora el perfil creado; la recuperación lo conservó"
@@ -6161,13 +6161,13 @@ msgid "another native connection is now active; recovery left it unchanged"
 msgstr "ahora hay otra conexión nativa activa; la recuperación la dejó como estaba"
 
 msgid "the private Wi-Fi recovery receipt is unavailable"
-msgstr "el recibo privado de recuperación de Wi-Fi no está disponible"
+msgstr "el recibo privado de recuperación de wi-fi no está disponible"
 
 msgid "an open network takes no password"
 msgstr "una red abierta no lleva contraseña"
 
 msgid "the new native Wi-Fi profile changed before ownership was established"
-msgstr "el nuevo perfil Wi-Fi nativo cambió antes de establecer la propiedad"
+msgstr "el nuevo perfil wi-fi nativo cambió antes de establecer la propiedad"
 
 msgid "the native persistence result is inconsistent"
 msgstr "el resultado de persistencia nativo es incoherente"
@@ -6176,34 +6176,34 @@ msgid "native connectivity changed after recovery; the created profile was prese
 msgstr "la conectividad nativa cambió después de la recuperación; se conservó el perfil creado"
 
 msgid "the temporary Wi-Fi profile removal was not confirmed"
-msgstr "no se confirmó la eliminación del perfil Wi-Fi temporal"
+msgstr "no se confirmó la eliminación del perfil wi-fi temporal"
 
 msgid "the active native Wi-Fi connection changed; refresh the networks"
-msgstr "la conexión Wi-Fi nativa activa cambió; actualiza las redes"
+msgstr "la conexión wi-fi nativa activa cambió; actualiza las redes"
 
 msgid "the native service returned a different Wi-Fi profile"
-msgstr "el servicio nativo devolvió un perfil Wi-Fi distinto"
+msgstr "el servicio nativo devolvió un perfil wi-fi distinto"
 
 msgid "native Wi-Fi changed before activation; refresh the networks"
-msgstr "el Wi-Fi nativo cambió antes de la activación; actualiza las redes"
+msgstr "el wi-fi nativo cambió antes de la activación; actualiza las redes"
 
 msgid "the native activation was replaced"
 msgstr "la activación nativa fue reemplazada"
 
 msgid "the native Wi-Fi activation revision was not confirmed"
-msgstr "no se confirmó la revisión de la activación Wi-Fi nativa"
+msgstr "no se confirmó la revisión de la activación wi-fi nativa"
 
 msgid "the native Wi-Fi profile changed before persistence"
-msgstr "el perfil Wi-Fi nativo cambió antes de la persistencia"
+msgstr "el perfil wi-fi nativo cambió antes de la persistencia"
 
 msgid "native Wi-Fi changed before persistence; refresh the networks"
-msgstr "el Wi-Fi nativo cambió antes de la persistencia; actualiza las redes"
+msgstr "el wi-fi nativo cambió antes de la persistencia; actualiza las redes"
 
 msgid "native Wi-Fi settings changed during persistence; they were preserved"
-msgstr "los ajustes Wi-Fi nativos cambiaron durante la persistencia; se conservaron"
+msgstr "los ajustes wi-fi nativos cambiaron durante la persistencia; se conservaron"
 
 msgid "native Wi-Fi persistence was not confirmed"
-msgstr "no se confirmó la persistencia del Wi-Fi nativo"
+msgstr "no se confirmó la persistencia del wi-fi nativo"
 
 msgid "the native activation changed after persistence"
 msgstr "la activación nativa cambió después de la persistencia"
@@ -6215,13 +6215,13 @@ msgid "a different access point became active"
 msgstr "pasó a estar activo otro punto de acceso"
 
 msgid "the previous native Wi-Fi identity changed; recovery preserved it"
-msgstr "la identidad Wi-Fi nativa anterior cambió; la recuperación la conservó"
+msgstr "la identidad wi-fi nativa anterior cambió; la recuperación la conservó"
 
 msgid "the previous native Wi-Fi profile changed; recovery preserved it"
-msgstr "el perfil Wi-Fi nativo anterior cambió; la recuperación lo conservó"
+msgstr "el perfil wi-fi nativo anterior cambió; la recuperación lo conservó"
 
 msgid "native Wi-Fi changed during recovery"
-msgstr "el Wi-Fi nativo cambió durante la recuperación"
+msgstr "el wi-fi nativo cambió durante la recuperación"
 
 msgid "the created native profile changed during recovery"
 msgstr "el perfil nativo creado cambió durante la recuperación"
@@ -6230,124 +6230,124 @@ msgid "native connectivity changed during recovery"
 msgstr "la conectividad nativa cambió durante la recuperación"
 
 msgid "Wi-Fi disconnection recovery was not confirmed"
-msgstr "no se confirmó la recuperación de la desconexión Wi-Fi"
+msgstr "no se confirmó la recuperación de la desconexión wi-fi"
 
 msgid "the joined Wi-Fi network is no longer known as this join's; forget it from the networks"
-msgstr "la red Wi-Fi a la que te uniste ya no se conoce como de esta unión; olvídala desde las redes"
+msgstr "la red wi-fi a la que te uniste ya no se conoce como de esta unión; olvídala desde las redes"
 
 msgid "native Wi-Fi networks changed since the join; their settings were preserved"
-msgstr "las redes Wi-Fi nativas cambiaron desde la unión; se conservaron sus ajustes"
+msgstr "las redes wi-fi nativas cambiaron desde la unión; se conservaron sus ajustes"
 
 msgid "the network did not accept the connection"
 msgstr "la red no aceptó la conexión"
 
 msgid "the native service returned a different Wi-Fi network"
-msgstr "el servicio nativo devolvió una red Wi-Fi distinta"
+msgstr "el servicio nativo devolvió una red wi-fi distinta"
 
 msgid "the joined Wi-Fi network's removal was not confirmed"
-msgstr "no se confirmó la eliminación de la red Wi-Fi a la que te uniste"
+msgstr "no se confirmó la eliminación de la red wi-fi a la que te uniste"
 
 msgid "the joined Wi-Fi network was removed until wpa_supplicant restarts; forget it from the networks to take it out of its file"
-msgstr "la red Wi-Fi a la que te uniste se quitó hasta que wpa_supplicant se reinicie; olvídala desde las redes para quitarla de su archivo"
+msgstr "la red wi-fi a la que te uniste se quitó hasta que wpa_supplicant se reinicie; olvídala desde las redes para quitarla de su archivo"
 
 msgid "the saved networks changed when their file was read again; refresh the networks"
 msgstr "las redes guardadas cambiaron al volver a leer su archivo; actualiza las redes"
 
 msgid "the selected network did not connect, and the previous Wi-Fi state was not confirmed; refresh the networks"
-msgstr "la red elegida no se conectó y no se confirmó el estado Wi-Fi anterior; actualiza las redes"
+msgstr "la red elegida no se conectó y no se confirmó el estado wi-fi anterior; actualiza las redes"
 
 msgid "choose a native Wi-Fi interface"
-msgstr "elige una interfaz Wi-Fi nativa"
+msgstr "elige una interfaz wi-fi nativa"
 
 msgid "native access-point discovery is not available for this manager"
 msgstr "la detección de puntos de acceso nativos no está disponible para este gestor"
 
 msgid "the native Wi-Fi interface identity is unavailable"
-msgstr "la identidad de la interfaz Wi-Fi nativa no está disponible"
+msgstr "la identidad de la interfaz wi-fi nativa no está disponible"
 
 msgid "native hidden-network configuration is unavailable for this manager"
 msgstr "la configuración de redes ocultas nativa no está disponible para este gestor"
 
 msgid "choose a supported Wi-Fi profile operation"
-msgstr "elige una operación de perfil Wi-Fi compatible"
+msgstr "elige una operación de perfil wi-fi compatible"
 
 msgid "a new connection needs the native join operation"
 msgstr "una conexión nueva necesita la operación de unión nativa"
 
 msgid "refresh the networks in a live Wi-Fi session"
-msgstr "actualiza las redes en una sesión Wi-Fi en vivo"
+msgstr "actualiza las redes en una sesión wi-fi en vivo"
 
 msgid "hidden-network configuration needs an explicit name and security"
 msgstr "la configuración de una red oculta necesita un nombre y una seguridad explícitos"
 
 msgid "use a live native Wi-Fi session for this operation"
-msgstr "usa una sesión Wi-Fi nativa en vivo para esta operación"
+msgstr "usa una sesión wi-fi nativa en vivo para esta operación"
 
 msgid "Python's D-Bus module is not installed"
 msgstr "el módulo D-Bus de Python no está instalado"
 
 msgid "the native Wi-Fi service did not confirm the request"
-msgstr "el servicio Wi-Fi nativo no confirmó la solicitud"
+msgstr "el servicio wi-fi nativo no confirmó la solicitud"
 
 msgid "native access-point discovery was incomplete"
 msgstr "la detección de puntos de acceso nativos quedó incompleta"
 
 msgid "the selected Wi-Fi profile can no longer be read; the change is unconfirmed"
-msgstr "el perfil Wi-Fi elegido ya no se puede leer; el cambio no está confirmado"
+msgstr "el perfil wi-fi elegido ya no se puede leer; el cambio no está confirmado"
 
 msgid "the native Wi-Fi state did not confirm the request"
-msgstr "el estado Wi-Fi nativo no confirmó la solicitud"
+msgstr "el estado wi-fi nativo no confirmó la solicitud"
 
 msgid "the native Wi-Fi service denied permission"
-msgstr "el servicio Wi-Fi nativo denegó el permiso"
+msgstr "el servicio wi-fi nativo denegó el permiso"
 
 msgid "Wi-Fi changed, but native readback was unavailable"
-msgstr "el Wi-Fi cambió, pero la lectura nativa no estaba disponible"
+msgstr "el wi-fi cambió, pero la lectura nativa no estaba disponible"
 
 msgid "the Wi-Fi credential is too large"
-msgstr "la credencial Wi-Fi es demasiado grande"
+msgstr "la credencial wi-fi es demasiado grande"
 
 msgid "invalid native session domain"
 msgstr "dominio de sesión nativo no válido"
 
 msgid "invalid Wi-Fi session reference"
-msgstr "referencia de sesión Wi-Fi no válida"
+msgstr "referencia de sesión wi-fi no válida"
 
 msgid "the private Wi-Fi runtime directory is unavailable"
-msgstr "la carpeta privada de ejecución de Wi-Fi no está disponible"
+msgstr "la carpeta privada de ejecución de wi-fi no está disponible"
 
 msgid "the Wi-Fi request is too large"
-msgstr "la solicitud de Wi-Fi es demasiado grande"
+msgstr "la solicitud de wi-fi es demasiado grande"
 
 msgid "invalid Wi-Fi session locator"
-msgstr "localizador de sesión Wi-Fi no válido"
+msgstr "localizador de sesión wi-fi no válido"
 
 msgid "the Wi-Fi request ended"
-msgstr "la solicitud de Wi-Fi terminó"
+msgstr "la solicitud de wi-fi terminó"
 
 msgid "the Wi-Fi interface changed; refresh the networks"
-msgstr "la interfaz Wi-Fi cambió; actualiza las redes"
+msgstr "la interfaz wi-fi cambió; actualiza las redes"
 
 msgid "the Wi-Fi request was cancelled; refresh its observed state"
-msgstr "la solicitud de Wi-Fi se canceló; actualiza su estado observado"
+msgstr "la solicitud de wi-fi se canceló; actualiza su estado observado"
 
 msgid "the Wi-Fi request timed out; refresh its observed state"
-msgstr "se agotó el tiempo de la solicitud de Wi-Fi; actualiza su estado observado"
+msgstr "se agotó el tiempo de la solicitud de wi-fi; actualiza su estado observado"
 
 msgid "invalid Wi-Fi operation"
-msgstr "operación de Wi-Fi no válida"
+msgstr "operación de wi-fi no válida"
 
 msgid "select a profile from this live Wi-Fi session"
-msgstr "elige un perfil de esta sesión Wi-Fi en vivo"
+msgstr "elige un perfil de esta sesión wi-fi en vivo"
 
 msgid "profile discovery takes no target"
 msgstr "la detección de perfiles no admite un destino"
 
 msgid "the native Wi-Fi request could not be dispatched"
-msgstr "no se pudo enviar la solicitud Wi-Fi nativa"
+msgstr "no se pudo enviar la solicitud wi-fi nativa"
 
 msgid "the Wi-Fi credential is invalid"
-msgstr "la credencial Wi-Fi no es válida"
+msgstr "la credencial wi-fi no es válida"
 
 msgid "the control socket is unavailable"
 msgstr "el socket de control no está disponible"
@@ -6458,13 +6458,13 @@ msgstr "los escáneres admiten document, page, save, discard, photo o find"
 
 # --- python messages built with values
 msgid "the Wi-Fi join was not confirmed; inspect recovery receipt %s before retrying"
-msgstr "no se confirmó la unión a la red Wi-Fi; revisa el recibo de recuperación %s antes de reintentar"
+msgstr "no se confirmó la unión a la red wi-fi; revisa el recibo de recuperación %s antes de reintentar"
 
 msgid "the network did not accept the connection (check its password)"
 msgstr "la red no aceptó la conexión (revisa su contraseña)"
 
 msgid "the Wi-Fi join failed"
-msgstr "falló la unión a la red Wi-Fi"
+msgstr "falló la unión a la red wi-fi"
 
 msgid "the native network state could not be confirmed"
 msgstr "no se pudo confirmar el estado de red nativo"
@@ -6476,61 +6476,61 @@ msgid "the VPN session ended; refresh its native state before retrying"
 msgstr "la sesión de VPN terminó; actualiza su estado nativo antes de reintentar"
 
 msgid "the Wi-Fi session ended; refresh its native state before retrying"
-msgstr "la sesión de Wi-Fi terminó; actualiza su estado nativo antes de reintentar"
+msgstr "la sesión de wi-fi terminó; actualiza su estado nativo antes de reintentar"
 
 msgid "Wi-Fi is disconnected; the created profile was removed"
-msgstr "Wi-Fi está desconectado; se quitó el perfil creado"
+msgstr "wi-fi está desconectado; se quitó el perfil creado"
 
 msgid "previous Wi-Fi profile is active; the created profile was removed"
-msgstr "el perfil Wi-Fi anterior está activo; se quitó el perfil creado"
+msgstr "el perfil wi-fi anterior está activo; se quitó el perfil creado"
 
 msgid "the joined Wi-Fi profile was forgotten"
-msgstr "se olvidó el perfil Wi-Fi de la red a la que te uniste"
+msgstr "se olvidó el perfil wi-fi de la red a la que te uniste"
 
 msgid "previous Wi-Fi network is active; the joined profile was forgotten"
-msgstr "la red Wi-Fi anterior está activa; se olvidó el perfil de la red a la que te uniste"
+msgstr "la red wi-fi anterior está activa; se olvidó el perfil de la red a la que te uniste"
 
 msgid "the joined Wi-Fi network was removed"
-msgstr "se quitó la red Wi-Fi a la que te uniste"
+msgstr "se quitó la red wi-fi a la que te uniste"
 
 msgid "previous Wi-Fi network is active; the joined network was removed"
-msgstr "la red Wi-Fi anterior está activa; se quitó la red a la que te uniste"
+msgstr "la red wi-fi anterior está activa; se quitó la red a la que te uniste"
 
 msgid "this Wi-Fi recovery was already completed"
-msgstr "esta recuperación de Wi-Fi ya se completó"
+msgstr "esta recuperación de wi-fi ya se completó"
 
 msgid "selected Wi-Fi profile removed"
-msgstr "perfil Wi-Fi elegido quitado"
+msgstr "perfil wi-fi elegido quitado"
 
 msgid "selected Wi-Fi network connected; iwd saved it"
-msgstr "red Wi-Fi elegida conectada; iwd la guardó"
+msgstr "red wi-fi elegida conectada; iwd la guardó"
 
 msgid "selected Wi-Fi profile removed until wpa_supplicant restarts, as saving could open its file of keys to other accounts"
-msgstr "perfil Wi-Fi elegido quitado hasta que wpa_supplicant se reinicie, porque guardar podría abrir su archivo de claves a otras cuentas"
+msgstr "perfil wi-fi elegido quitado hasta que wpa_supplicant se reinicie, porque guardar podría abrir su archivo de claves a otras cuentas"
 
 msgid "selected Wi-Fi profile removed until wpa_supplicant restarts, as its file cannot be looked at"
-msgstr "perfil Wi-Fi elegido quitado hasta que wpa_supplicant se reinicie, porque su archivo no se puede leer"
+msgstr "perfil wi-fi elegido quitado hasta que wpa_supplicant se reinicie, porque su archivo no se puede leer"
 
 msgid "selected Wi-Fi profile removed until wpa_supplicant restarts, as its file was changed outside"
-msgstr "perfil Wi-Fi elegido quitado hasta que wpa_supplicant se reinicie, porque su archivo se cambió desde fuera"
+msgstr "perfil wi-fi elegido quitado hasta que wpa_supplicant se reinicie, porque su archivo se cambió desde fuera"
 
 msgid "selected Wi-Fi profile removed until wpa_supplicant restarts, as its file takes no changes"
-msgstr "perfil Wi-Fi elegido quitado hasta que wpa_supplicant se reinicie, porque su archivo no admite cambios"
+msgstr "perfil wi-fi elegido quitado hasta que wpa_supplicant se reinicie, porque su archivo no admite cambios"
 
 msgid "selected Wi-Fi network connected; wpa_supplicant keeps it until it restarts, as saving could open its file of keys to other accounts"
-msgstr "red Wi-Fi elegida conectada; wpa_supplicant la conserva hasta que se reinicie, porque guardar podría abrir su archivo de claves a otras cuentas"
+msgstr "red wi-fi elegida conectada; wpa_supplicant la conserva hasta que se reinicie, porque guardar podría abrir su archivo de claves a otras cuentas"
 
 msgid "selected Wi-Fi network connected; wpa_supplicant keeps it until it restarts, as its file cannot be looked at"
-msgstr "red Wi-Fi elegida conectada; wpa_supplicant la conserva hasta que se reinicie, porque su archivo no se puede leer"
+msgstr "red wi-fi elegida conectada; wpa_supplicant la conserva hasta que se reinicie, porque su archivo no se puede leer"
 
 msgid "selected Wi-Fi network connected; wpa_supplicant keeps it until it restarts, as its file was changed outside"
-msgstr "red Wi-Fi elegida conectada; wpa_supplicant la conserva hasta que se reinicie, porque su archivo se cambió desde fuera"
+msgstr "red wi-fi elegida conectada; wpa_supplicant la conserva hasta que se reinicie, porque su archivo se cambió desde fuera"
 
 msgid "selected Wi-Fi network connected; wpa_supplicant keeps it until it restarts, as its file takes no changes"
-msgstr "red Wi-Fi elegida conectada; wpa_supplicant la conserva hasta que se reinicie, porque su archivo no admite cambios"
+msgstr "red wi-fi elegida conectada; wpa_supplicant la conserva hasta que se reinicie, porque su archivo no admite cambios"
 
 msgid "selected Wi-Fi network connected and saved"
-msgstr "red Wi-Fi elegida conectada y guardada"
+msgstr "red wi-fi elegida conectada y guardada"
 
 msgid "the network did not accept its saved key"
 msgstr "la red no aceptó su clave guardada"
@@ -8523,7 +8523,7 @@ msgid "when"
 msgstr "cuándo"
 
 msgid "would %s the selected native Wi-Fi target"
-msgstr "haría %s en el destino Wi-Fi nativo elegido"
+msgstr "haría %s en el destino wi-fi nativo elegido"
 
 msgid "would change native network settings for %s"
 msgstr "cambiaría los ajustes de red nativos de %s"
@@ -8787,7 +8787,7 @@ msgid "CUPS unavailable: start or reconnect to CUPS"
 msgstr "CUPS no disponible: inicia o reconecta CUPS"
 
 msgid "CUPS tools missing: install the CUPS client"
-msgstr "Faltan herramientas: instala el cliente CUPS"
+msgstr "faltan herramientas: instala el cliente CUPS"
 
 msgid "CUPS unavailable: check OS printer settings"
 msgstr "CUPS no disponible: revisa los ajustes de impresión"
@@ -9412,10 +9412,10 @@ msgid "the %s"
 msgstr "%s"
 
 msgid "the %s, not shown"
-msgstr "%s (no se muestra)"
+msgstr "%s, no se muestra"
 
 msgid "the %s for %s, not shown"
-msgstr "%s de %s (no se muestra)"
+msgstr "%s de %s, no se muestra"
 
 msgid "hint|view"
 msgstr "ver"
@@ -9996,8 +9996,8 @@ msgstr "copiar o mover un archivo"
 msgid "move a window to another screen"
 msgstr "mover una ventana a otra pantalla"
 
-msgid "join a Wi-Fi network"
-msgstr "conectarse a una red Wi-Fi"
+msgid "join a wi-fi network"
+msgstr "conectarse a una red wi-fi"
 
 msgid "change the theme"
 msgstr "cambiar el tema"
@@ -10014,8 +10014,8 @@ msgstr "encontrar algo que copiaste"
 msgid "no sound: check the output and its level"
 msgstr "sin sonido: revisa la salida y su nivel"
 
-msgid "no network: check the wire or the Wi-Fi"
-msgstr "sin red: revisa el cable o el Wi-Fi"
+msgid "no network: check the wire or the wi-fi"
+msgstr "sin red: revisa el cable o el wi-fi"
 
 msgid "a screen is wrong: check its size, scale and place"
 msgstr "una pantalla se ve mal: revisa su tamaño, escala y posición"
@@ -12213,6 +12213,10 @@ msgstr "record"
 msgid "wired"
 msgstr "cable"
 
+msgctxt "heading"
+msgid "wired"
+msgstr "cableada"
+
 msgid "vol"
 msgstr "vol"
 
@@ -13097,10 +13101,10 @@ msgid "keep the change"
 msgstr "conservar el cambio"
 
 msgid "link speed"
-msgstr "velocidad del enlace"
+msgstr "velocidad"
 
 msgid "link speed %s mbit/s"
-msgstr "velocidad del enlace %s mbit/s"
+msgstr "velocidad %s mbit/s"
 
 msgid "listed dns only"
 msgstr "solo dns de la lista"
@@ -13442,7 +13446,7 @@ msgid "service stopped"
 msgstr "servicio detenido"
 
 msgid "off by hardware switch"
-msgstr "desactivado por interruptor físico"
+msgstr "interruptor apagado"
 
 msgid "wpa enterprise"
 msgstr "wpa empresarial"

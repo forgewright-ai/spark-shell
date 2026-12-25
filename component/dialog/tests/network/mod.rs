@@ -24,6 +24,7 @@ pub fn settings(swap: &[(&str, serde_json::Value)]) -> App {
         p.ready = true;
         let rows = swap.iter().find(|(l, _)| *l == label).map_or(rows, |(_, v)| v.to_string());
         p.rows = spark_dialog::model::rows(&rows).unwrap();
+        a.key_rows(&mut p.rows.rows);
         a.providers.push(p);
     }
     a.view = View::Dest(SETTINGS_DEST);
