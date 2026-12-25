@@ -13296,6 +13296,9 @@ msgstr "edítala o quítala en /etc/default/grub"
 msgid "boot: root found no entry in /boot/loader/entries"
 msgstr "boot: root no encontró ninguna entrada en /boot/loader/entries"
 
+msgid "quiet words (the boot entries not read without root)"
+msgstr "palabras de arranque silencioso (las entradas de arranque no se leen sin root)"
+
 msgid "boot entries not read"
 msgstr "entradas de arranque no leídas"
 

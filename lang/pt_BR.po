@@ -13300,6 +13300,9 @@ msgstr "edite ou remova a linha em /etc/default/grub"
 msgid "boot: root found no entry in /boot/loader/entries"
 msgstr "boot: o root não encontrou entrada em /boot/loader/entries"
 
+msgid "quiet words (the boot entries not read without root)"
+msgstr "palavras de inicialização silenciosa (as entradas de boot não são lidas sem root)"
+
 msgid "boot entries not read"
 msgstr "entradas de boot não lidas"
 

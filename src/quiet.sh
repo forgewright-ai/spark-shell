@@ -239,7 +239,7 @@ boot_apply() {
         void) need quiet "boot: lines added at the end of /etc/default/grub, /etc/rc.conf and /$GETTY_CONF; update-grub (sudo)" || return 0 ;;
         uki) need quiet "boot: /$CMDLINE_DROPIN, the preset's --splash turned off, loader.conf timeout 0; mkinitcpio -P (sudo)" || return 0 ;;
         archgrub|suse) need quiet "boot: lines added at the end of /etc/default/grub; $(grub_mkconfig "$shape") (sudo)" || return 0 ;;
-        fedora) need quiet "boot: $(if fedora_entries >/dev/null; then fedora_new_words; else echo 'quiet words (the boot entries not read without root)'; fi) on every boot entry by grubby; $(grub_mkconfig "$shape") (sudo)" || return 0 ;;
+        fedora) need quiet "boot: $(if fedora_entries >/dev/null; then fedora_new_words; else tl 'quiet words (the boot entries not read without root)'; fi) on every boot entry by grubby; $(grub_mkconfig "$shape") (sudo)" || return 0 ;;
     esac
     root_ready quiet || return 0
     [ "$shape" != fedora ] || fedora_ready || return 0
