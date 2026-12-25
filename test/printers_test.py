@@ -423,6 +423,16 @@ class Provider(unittest.TestCase):
             color = next(r for r in page["rows"] if r["text"] == "color")
             self.assertEqual((color["row_kind"], [v["shown"] for v in color["step"]["values"]]), ("choice", ["color", "grayscale", "CMYK"]))
 
+    def test_color_of_two_color_modes_is_a_pick_never_a_switch(self):
+        """RGB and CMYK both print in color: off would print in color still, so color is a pick there, at CMYK too."""
+        from display_test import Provider as Host
+        s = json.loads(self.state.read_text())
+        s["queues"]["Desk"]["options"]["ColorModel"] = [["RGB", "CMYK"], "CMYK"]
+        self.state.write_text(json.dumps(s))
+        with Host(self, section="printers") as p:
+            color = next(r for r in p.rows("spark-shell://printers/rows/printer/Desk")["rows"] if r["text"] == "color")
+            self.assertEqual((color["row_kind"], color["step"]["at"]), ("choice", 1))
+
     def test_with_no_default_printer_the_pick_says_none(self):
         """No default set: the pick points at none (at null), never the first printer, each printer a choice, and its
         value is the word for none as a printer takes it: es ninguna, pt_BR nenhuma (feminine, the printer context)."""

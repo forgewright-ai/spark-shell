@@ -25,12 +25,16 @@ tag_floor() {   # tag_floor [TEST] -> the newest signed tag at or behind HEAD, o
     done
     return 1
 }
+release_fetch_kept() { mkdir -p "$STATE_DIR" 2>/dev/null && date +%s > "$STATE_DIR/release.fetched" 2>/dev/null || :; }   # a fetch that worked: when, for updates' age
 release_fetched() { git -C "$REPO" tag -l 'v[0-9]*.[0-9]*' --sort=-v:refname 2>/dev/null | sed -n 1p; }   # -> the newest release tag this clone has fetched: system's updates row (here, where git is guarded)
-release_fetch_time() {   # -> when this clone last fetched, in seconds since the epoch: git's FETCH_HEAD (update writes it), else its refs as cloned
+release_fetch_time() {   # -> when this clone last fetched, in seconds since the epoch: update's stamp of a fetch that worked, else git's
+    # FETCH_HEAD where it holds lines (git empties it before it connects, so a failed fetch leaves it empty), else its refs as cloned
+    _rfs=$(sed -n 1p "$STATE_DIR/release.fetched" 2>/dev/null) || _rfs=""   # none yet: a bare failure would end the provider under set -e
+    case $_rfs in ''|*[!0-9]*) ;; *) echo "$_rfs"; return 0 ;; esac
     for _rft in FETCH_HEAD packed-refs HEAD; do
         _rff=$(git -C "$REPO" rev-parse --git-path "$_rft" 2>/dev/null) || continue
         case $_rff in /*) ;; *) _rff=$REPO/$_rff ;; esac
-        [ -f "$_rff" ] || continue
+        [ -s "$_rff" ] || continue
         stat -c %Y "$_rff" 2>/dev/null || stat -f %m "$_rff" 2>/dev/null || continue; return 0
     done
     date +%s
@@ -92,7 +96,7 @@ cmd_update() {   # the clone moves forward to the newest signed tag that holds i
     git -C "$REPO" rev-parse --git-dir >/dev/null 2>&1 || refuse "$(tl '%s is not a git clone' "$REPO")"
     [ "$(git -C "$REPO" rev-parse --is-shallow-repository 2>/dev/null)" != true ] || refuse "the clone is shallow, and a release is checked against its history -- nothing moved; git -C $REPO fetch --unshallow gets it"
     # a tag moved on origin fails the whole fetch: it stays as first seen, and is said
-    _fo=$(LC_ALL=C git -C "$REPO" fetch origin 'refs/tags/*:refs/tags/*' 2>&1) || {
+    _fo=$(LC_ALL=C git -C "$REPO" fetch origin 'refs/tags/*:refs/tags/*' 2>&1) && release_fetch_kept || {
         _moved=$(printf '%s\n' "$_fo" | sed -n 's/.*\[rejected\] *\([^ ]*\) .*would clobber existing tag.*/\1/p' | paste -sd' ' -)
         [ -n "$_moved" ] || refuse "$(tl 'could not fetch the tags from origin')"
         echo "$(tl 'spark-shell update: %s moved on origin: the copy here stays' "$_moved")"
@@ -150,7 +154,7 @@ on_move() {   # before the screen of a plain on: a clean clone moves to the newe
     [ "$(git -C "$REPO" rev-parse --is-shallow-repository 2>/dev/null)" != true ] || { echo "$(tl 'spark-shell: the clone is shallow: %s' "$_mstay")"; return 0; }
     [ -z "$(git -C "$REPO" status --porcelain --untracked-files=no 2>/dev/null)" ] || { echo "$(tl 'spark-shell: the clone has changes of its own: %s' "$_mstay")"; return 0; }
     [ -n "$(git -C "$REPO" for-each-ref --contains HEAD refs/remotes refs/tags 2>/dev/null)" ] || { echo "$(tl 'spark-shell: the clone has commits of its own: %s' "$_mstay")"; return 0; }
-    LC_ALL=C git -C "$REPO" fetch -q origin '+refs/heads/*:refs/remotes/origin/*' 'refs/tags/*:refs/tags/*' >/dev/null 2>&1 || { echo "$(tl 'spark-shell: could not fetch the releases from origin: %s' "$_mstay")"; return 0; }
+    LC_ALL=C git -C "$REPO" fetch -q origin '+refs/heads/*:refs/remotes/origin/*' 'refs/tags/*:refs/tags/*' >/dev/null 2>&1 && release_fetch_kept || { echo "$(tl 'spark-shell: could not fetch the releases from origin: %s' "$_mstay")"; return 0; }
     _mto=$(release_newest) || { echo "$(tl 'spark-shell: no release signed by a key in allowed-signers: %s' "$_mstay")"; return 0; }
     if _mfl=$(tag_floor tag_trusted) && ! tag_behind "refs/tags/$_mfl" "refs/tags/$_mto"; then   # never below the release this clone already holds
         echo "$(tl 'spark-shell: origin offers %s, older than %s, which this clone holds: %s' "$_mto" "$_mfl" "$_mstay")"; return 0

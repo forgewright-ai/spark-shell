@@ -120,7 +120,8 @@ provide_printers_page() {   # provide_printers_page NAME -> one printer's page: 
                        # color or black and white, two-sided or not: a switch, on its own words; more than two, a pick
                        + ((.values | map(.sent)) as $v
                           | (if ($v | length) != 2 or ($v | index([$s.now])) == null then null
-                             elif .setting == "color" then ([$v[] | select(. == "RGB" or . == "DeviceRGB" or . == "AdobeRGB" or . == "CMYK")] | first)
+                             elif .setting == "color" then ([$v[] | select(. == "RGB" or . == "DeviceRGB" or . == "AdobeRGB" or . == "CMYK" or . == "DeviceCMYK")]
+                                 | if length == 1 then first else null end)   # a switch only where off is gray: RGB and CMYK are two colors, a pick
                              elif .setting == "sides" and ($v | index(["None"])) != null then ([$v[] | select(. != "None")] | first)
                              else null end) as $on
                           | if $on != null then ([$v[] | select(. != $on)] | first) as $off

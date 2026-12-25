@@ -291,8 +291,9 @@ class System(hc.Pages):
             ("media on backup.local", "blank", ["not connected"]), ("connect to server", "blank", [])])
 
     def test_updates_says_how_old_up_to_date_is_past_a_day_since_the_last_fetch(self):
-        """Up to date is known as of the clone's last fetch (git's FETCH_HEAD): within a day it says so, past a day with
-        its age in the firewall's words ("up to date, 3 days ago"). A clone of one release, here."""
+        """Up to date is known as of the clone's last fetch that worked (update's stamp, else git's FETCH_HEAD where it
+        holds lines): within a day it says so, past a day with its age in the firewall's words ("up to date, 3 days
+        ago"); a fetch that failed leaves the age as it was. A clone of one release, here."""
         import subprocess
         import time
         clone = self.root / "clone"
@@ -302,8 +303,9 @@ class System(hc.Pages):
         git("commit", "-q", "--allow-empty", "-m", "one")
         git("tag", "v0.1")
         fetched = clone / ".git/FETCH_HEAD"
-        fetched.write_text("")
-        said = lambda: subprocess.run(["sh", "-c", ". src/dialog.sh; . src/system.sh\n"
+        fetched.write_text("0000000000000000000000000000000000000000\t\ttag 'v0.1' of origin\n")
+        state = self.root / "fetch-state"
+        said = lambda: subprocess.run(["sh", "-c", "STATE_DIR=%s; . src/dialog.sh; . src/system.sh\n" % state +
                                        "tl() { _f=$1; shift; printf \"$_f\" \"$@\"; }\n"
                                        "tln() { if [ \"$1\" = 1 ]; then printf \"$2\" \"$1\"; else printf \"$3\" \"$1\"; fi; }\n"
                                        "panel_version() { echo 0.1; }\nsystem_updates_state"],
@@ -313,6 +315,13 @@ class System(hc.Pages):
         self.assertEqual(said(), "up to date, 3 days ago")
         os.utime(fetched, (time.time() - 86400 - 60,) * 2)
         self.assertEqual(said(), "up to date, 1 day ago")
+        # a fetch that worked keeps its time; one that failed empties FETCH_HEAD and keeps nothing: the age stays
+        subprocess.run(["sh", "-c", "STATE_DIR=%s; . src/dialog.sh; release_fetch_kept" % state], cwd=str(REPO), check=True)
+        (state / "release.fetched").write_text("%d\n" % (time.time() - 5 * 86400 - 60))
+        git("remote", "add", "origin", str(self.root / "gone"))
+        subprocess.run(["git", "-C", str(clone), "fetch", "-q", "origin"], capture_output=True)
+        self.assertEqual(fetched.stat().st_size, 0, "git empties FETCH_HEAD before it connects")
+        self.assertEqual(said(), "up to date, 5 days ago")
 
     # --- accounts
     def accounts_here(self):
