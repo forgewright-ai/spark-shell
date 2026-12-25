@@ -158,7 +158,7 @@ system_glance() {   # system_glance check|updates|space|running|software|about -
         check) system_glance_check | page_blocks check "$(system_check_state)" ;;
         updates) system_glance_updates | page_blocks updates "$(system_updates_state)" ;;
         space) system_glance_space | page_blocks space "$(system_space_state)" ;;
-        running) system_glance_running | page_blocks running "$(system_running_state)" ;;
+        running) system_glance_running | page_blocks processes "$(system_running_state)" ;;
         software) system_glance_software | page_blocks software "$(system_software_state)" ;;
         about) system_details_facts | scrub_text | awk -F '\t' '$3 != "" { if ($1 != g) { print "head\t" $1; g = $1 } printf "pair\t%s\t%s\n", $2, $3 }' | page_blocks about "$(system_details_state)" ;;
         *) return 1 ;;
@@ -539,7 +539,7 @@ system_running_page() {   # -> every program, the busiest first, with put in fro
             columns: [($guard | tr)], wide: ([($guard | tr)] + (if $guard == "on" and $floor != "" then [$floor] else [] end)),
             line: ([("memory guard" | tr), ($guard | tr)] + (if $guard == "on" and $floor != "" then [$floor] else [] end) | join(" " + $sep + " ")),
             tool: null, row_kind: "switch", switch: {on: ($guard == "on"), turn_on: {name: "system_memory_guard", arguments: {state: "on"}}, turn_off: {name: "system_memory_guard", arguments: {state: "off"}}}}]
-        | {title: "running", state: $state, rows: ., short: []}' < "$TMP/running.tsv"
+        | {title: "processes", state: $state, rows: ., short: []}' < "$TMP/running.tsv"
 }
 system_program() {   # system_program NAME -> its line of the last read (read now when there is none)
     [ -s "$TMP/running.tsv" ] || system_running_read
