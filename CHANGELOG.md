@@ -1,5 +1,33 @@
 # Changelog
 
+## vnext
+
+- Settings, theme: wallpaper, wallpaper motion, screensaver, the clock
+  over the art and the login screen are rows of the theme page. The
+  wallpaper, screensaver and login screen pages are gone.
+- The login screen is one list: none, the theme's own, then the
+  approved palettes. A standard account sees which one is in use.
+- Theme pages show no lines that explain a row, such as "the theme
+  gives 5%".
+- Theme, colors: palette and the light or dark variant are picks, one
+  under the other, each with its value. The colors have their names in
+  your language.
+- The gallery shows a dot on the theme in use and says its medium,
+  its variant and in use.
+- A theme's page: apply theme is gone for the theme in use. Terminal
+  palette says where its colors come from when they are not the
+  theme's own. Wallpaper opens its pictures for a landscape screen, a
+  portrait screen and two or three screens. Transparency is under
+  includes.
+- Your themes: a theme opens its page, which has rename, duplicate and
+  remove. Terminal default colors is the last row.
+- Publish has one step, export and open the gallery.
+- F3 is view on every theme page. F4 no longer opens the palette.
+- The wallpaper motion switch is dimmed when this computer cannot play
+  a moving wallpaper.
+- Fonts and icons: choosing the font or icon set the theme already
+  gives now keeps it as yours.
+
 ## v0.238.1
 
 - Two changes of the theme or a setting made at the same moment are

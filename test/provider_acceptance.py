@@ -377,7 +377,7 @@ while :; do sleep 1; done
         for worn, stored in (("solarized-light", "own.solarized-light"), ("core-dracula", "own.core-dracula"),
                              ("atlas-awakening", "own.atlas-awakening"), ("nightswim", "own.nightswim"), ("mine", "own.mine")):
             config.write_text(f"THEME={worn}\n")
-            own = self.device_rows()[0][2]
+            own = self.device_rows()[0][1]
             self.assertEqual(own["text"], "theme's own")
             self.assertNotIn("children", own, worn)   # no list behind it
             self.assertNotEqual(own["sign"], "opens", worn)   # no >
@@ -385,7 +385,7 @@ while :; do sleep 1; done
             self.assertEqual(own["page"], "spark-shell://theme/device/" + stored)
             self.assertEqual(own["tool"], {"name":"theme_device","arguments":{"name":stored,"expected":empty}})
         config.write_text("THEME=none\n")   # no theme worn: the row says why it cannot act, as a muted row does
-        own = self.device_rows()[0][2]
+        own = self.device_rows()[0][1]
         self.assertEqual((own.get("muted"), own["columns"], own.get("tool")), (True, ["wear a theme first"], None))
         rows, replies = self.device_rows(rpc(2, "resources/read", uri="spark-shell://theme/rows/device/theme"))
         self.assertIn("error", replies[2])   # the list that row opened is gone
@@ -399,7 +399,7 @@ while :; do sleep 1; done
         colors = "2e3440 d8dee9 88c0d0 4c566a bf616a a3be8c ebcb8b 3d434f 4c525e 4f626f aeb5c2"
         (machine / "appearance").write_text(f"theme.nord {colors} {sha}\n")
         config.write_text("THEME=dracula\n")   # worn later: the machine keeps nord until the row is picked again
-        own = self.device_rows()[0][2]
+        own = self.device_rows()[0][1]
         self.assertEqual((own["sign"], own["columns"], own["tool"]["arguments"]["name"]), ("check", ["nord"], "own.dracula"))
 
     def test_device_refuses_a_person_who_is_not_an_administrator(self):

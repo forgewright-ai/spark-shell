@@ -185,7 +185,8 @@ appearance_device() (
             | {title:"login screen",state:"",short:[],
                rows: ([{id:"theme:device:none",text:($T[0]["login screen|none"] // "none"),sign:(if $current=="none" then "check" else "blank" end),
                         page:"spark-shell://theme/device/none",object:true,tool:{name:"theme_device",arguments:{name:"none",expected:$rev}}},
-                       ({id:"theme:device:theme",text:"theme\u0027s own",sign:(if $mine then "check" else "blank" end)}
+                       ({id:"theme:device:theme",text:"theme\u0027s own",sign:(if $mine then "check" else "blank" end),
+                         columns:[(if $mine then $current else $own end) | select(. != "") | split(".")[1]]}   # the theme it holds, or would
                         + (if $own != "" then {page:("spark-shell://theme/device/"+$own),object:true,tool:{name:"theme_device",arguments:{name:$own,expected:$rev}}}
                            elif $mine then {} else {muted:true,columns:[$ownw]} end))]
                       + .rows)}' "$TMP/device.colors" ;;
@@ -290,7 +291,8 @@ appearance_detail() {
         | {title: $title, short: [], rows: (
             (if $worn then [] else [{id: ("theme:apply:" + $name), text: "apply theme", sign: "blank", chip: ($chip | split(" ")), line: $kind,
                  page: ("spark-shell://theme/preview/" + $name), tool: {name:"theme_palette",arguments:{name:$name}}}] end)   # the theme worn has no apply: its kind says in use
-            + [{id:"theme:terminal-palette", text:"terminal palette", sign:"opens", columns:[$ref | select(. != "")], children:("spark-shell://theme/rows/palette/"+$name)}
+            + [{id:"theme:terminal-palette", text:"terminal palette", sign:"opens", children:("spark-shell://theme/rows/palette/"+$name),
+                columns:[$ref | select(. != "") | if . == "custom" then ($T[0]["palette|custom"] // .) else . end]}
                + (if $worn then {chip: ($chip | split(" ")), line: $kind, page: ("spark-shell://theme/preview/" + $name)} else {} end)]
             + (if $desktop then [{id: "theme:compositions", text: "wallpaper", sign: "opens", columns: [$wall | select(. != "")],   # the wallpaper, and on each setup of screens
                   children: ("spark-shell://theme/rows/gallery/" + $name + "/art")}] else [] end)
@@ -530,7 +532,8 @@ appearance_sections() {   # stdin: the theme section's rows -> the same with the
     _device=$(device_read "$ROOT/$LOGIN_ETC"; printf '%s' "$DEVICE_CHOICE")
     _asdv=''; case $_device in colors.?*) _asdv=$(theme_title "${_device#colors.}") ;; esac   # the palette in use there, by the gallery's name
     _asad=false; ! device_admin || _asad=true   # a standard account reads the login screen, a fact
-    jq -c --slurpfile T "$(lang_json)" --arg device "$_device" --arg dtitle "$_asdv" --argjson admin "$_asad" --arg os "$OS" --arg label "$(theme_title "${THEME:-none}")" --arg yours "$_asy" --arg chip "$_asc" --arg active "${THEME:-none}" '
+    _asmw=$(motion_why 2>/dev/null || :)   # the moving wallpaper cannot play here: its switch, while off, is dimmed, as theme_motion refuses it
+    jq -c --slurpfile T "$(lang_json)" --arg mwhy "$_asmw" --arg device "$_device" --arg dtitle "$_asdv" --argjson admin "$_asad" --arg os "$OS" --arg label "$(theme_title "${THEME:-none}")" --arg yours "$_asy" --arg chip "$_asc" --arg active "${THEME:-none}" '
         .rows as $rows
         | ($chip | split(" ") | map(select(test("^#[0-9A-Fa-f]{6}$")))) as $own
         | def section($id;$text;$ids):
@@ -549,7 +552,7 @@ appearance_sections() {   # stdin: the theme section's rows -> the same with the
         | .rows += ([$rows[] | select(.id == "theme:wallpaper")
                      | {id: "theme:settings:wallpaper", text: "wallpaper", sign: "opens", choice: true, row_kind: "choice", group: null,
                         columns: [.columns[0] // "" | if . == "default" or . == "" then "background" else . end], children: "spark-shell://theme/rows/wallpapers"}]   # a pick: its list is the wallpapers
-                    + moved("theme:row:wallpaper-motion"; "theme:settings:motion")
+                    + [moved("theme:row:wallpaper-motion"; "theme:settings:motion")[] | if $mwhy != "" and (.switch.on | not) then .muted = true else . end]
                     + (if ($savers | length) > 0 then
                          [{id: "theme:settings:saver", text: "screensaver", sign: "blank", group: null, row_kind: "choice",
                            step: {values: [$savers[] | {shown: .text, sent: .tool.arguments.name}], at: ([$savers[] | .sign == "check"] | index(true) // 0),

@@ -108,9 +108,10 @@ class Pages(unittest.TestCase):
             except ProcessLookupError:
                 pass
 
-    def walk(self, section, config, uri=None, leave=(), typed=None):
+    def walk(self, section, config, uri=None, leave=(), typed=None, only=""):
         """Walk SECTION's page, or the page at URI, with CONFIG; LEAVE: ids kept out of the walk, each with its reason
-        where it is named. Returns the ids set and every call made, with the config before and after it."""
+        where it is named; ONLY: the prefix of the ids the page shows, where the provider sends more rows than it draws.
+        Returns the ids set and every call made, with the config before and after it."""
         conf = self.root / "config/spark-shell/config"
         conf.write_text("DESKTOP=sway\n" + config)
         with Provider(["sh", str(REPO / "spark-shell"), "provide", section], self.env) as p:
@@ -123,10 +124,10 @@ class Pages(unittest.TestCase):
                 return said
             p.call = logged
             page = None
-            if uri or leave:
+            if uri or leave or only:
                 def page():
                     rows = json.loads(p.ask("resources/read", {"uri": uri or "spark-shell://%s/rows" % section})["result"]["contents"][0]["text"])["rows"]
-                    return [r for r in rows if r["id"] not in leave]
+                    return [r for r in rows if r["id"] not in leave and r["id"].startswith(only)]
             return walk_controls(self, p, section, page, typed), calls
 
     def muted_left_alone(self, rows, calls):
@@ -221,6 +222,29 @@ class Pages(unittest.TestCase):
         # the walk turned automatic time off: the date and the time are typed now, each with its own tool
         self.assertEqual({i: (r.get("muted"), r["row_kind"], (r.get("tool") or {}).get("name")) for i, r in typed().items()},
                          {"clock:row:date": (None, "text", "time_date"), "clock:row:time": (None, "text", "time_time")})
+
+    # group five, the look pages. SPARK_SHELL_NO_APPLY keeps every theme, wallpaper and font change in the scratch config
+    def test_every_control_of_the_theme_page_sets_as_home_sets_it(self):
+        # the root's own rows: wallpaper motion a switch, the screensaver a pick of five; the clock over the art is no
+        # row while clock is the screensaver. The gallery, wallpaper, login screen and the pages are links or lists.
+        # This machine has no player for a moving wallpaper: its switch is dimmed, and walked first as refused
+        done, calls = self.walk("theme", "THEME=nord\nDISPLAY_SAVER=clock\n", only="theme:settings:")
+        self.assertEqual(set(done), {"theme:settings:saver"}, done)
+        self.assertEqual(calls[0][0], "theme_motion")
+        self.muted_left_alone(["theme:settings:motion"], calls)
+
+    def test_the_clock_over_the_art_is_a_switch_while_art_is_the_screensaver(self):
+        done, _ = self.walk("theme", "THEME=nord\nDISPLAY_SAVER=art\n", only="theme:settings:", leave=("theme:settings:saver",))
+        self.assertEqual(set(done), {"theme:settings:clock"}, done)
+
+    def test_every_control_of_interface_sets_as_home_sets_it(self):
+        # pointer and dialog motion are picks whose lists are pages of their own: transparency is the one amount
+        done, _ = self.walk("theme", "THEME=nord\n", uri="spark-shell://theme/rows/settings/interface")
+        self.assertEqual(set(done), {"theme:row:transparency"}, done)
+
+    def test_every_control_of_fonts_and_icons_sets_as_home_sets_it(self):
+        done, _ = self.walk("theme", "THEME=nord\n", uri="spark-shell://theme/rows/settings/type")
+        self.assertEqual(set(done), {"theme:row:font", "theme:row:text-size", "theme:row:icon-set"}, done)
 
 
 if __name__ == "__main__":

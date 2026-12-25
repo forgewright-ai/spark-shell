@@ -12806,16 +12806,16 @@ mcp theme "$(rq 1 resources/read '{"uri":"spark-shell://theme/rows"}')" "$(rq 2 
 # a page that came back with no text (once on macOS, 2026-12-14: jq stopped the suite) is an empty page here, and
 # the failure prints the four answers as they came
 y1=$(ans 1 | jq -r '(.result.contents[0].text // "{\"rows\":[]}") | fromjson | [.rows[] | select(.id | startswith("theme:settings:")) | .text] | join("|")')
-_settings='wallpaper|screensaver|login screen|fonts and icons|interface|colors|your themes'   # a Mac has no managed desktop
+_settings='wallpaper|wallpaper motion|screensaver|login screen|fonts and icons|interface|colors|your themes'   # a Mac has no managed desktop
 [ "$(uname -s)" != Darwin ] || _settings='fonts and icons|interface|colors|your themes'
 y2=$(ans 2 | jq -r '(.result.contents[0].text // "{\"rows\":[]}") | fromjson | [.rows[] | .group + ":" + .text + ":" + ((.more // []) | map(.said) | join(","))] | join("|")')
 y3=$(ans 3 | jq -r '(.result.contents[0].text // "{\"rows\":[]}") | fromjson | [.rows[] | select(.group == "manage" and .tool) | .tool.name] | join(" ")')
 y4=$(ans 4 | jq -r '(.result.contents[0].text // "{\"rows\":[]}") | fromjson | [.rows[] | select(.group == "manage") | .text] | join(" ")')
 [ "$y1" = "$_settings" ] \
-    && printf '%s' "$y2" | grep -q '^new theme:from the look in use:|new theme:from a picture:|new theme:from a theme file:|new theme:a copy of [a-z-]*:|' \
-    && printf '%s' "$y2" | grep -q '|no theme:terminal default colors:|' && printf '%s' "$y2" | grep -q 'yours:sea-two:rename,duplicate,remove' && [ "$y3" = 'theme_rename theme_duplicate theme_delete theme_export' ] && [ "$y4" = 'duplicate as yours' ] \
+    && printf '%s' "$y2" | grep -q '^new theme:from the look in use:|new theme:from a picture:|new theme:from a theme file:|yours:' \
+    && printf '%s' "$y2" | grep -q '|:terminal default colors:$' && printf '%s' "$y2" | grep -q '|yours:sea-two:|' && [ "$y3" = 'theme_rename theme_duplicate theme_delete theme_export' ] && [ "$y4" = 'duplicate' ] \
     && ans 5 | jq -e '.result.isError == false and .result.structuredContent.undo.name == "theme_rename"' >/dev/null && [ -d "$th_dir/nord-two" ] \
-    && ok "provide theme: Your themes in place of Manage themes: the ways to make one, the way back to no theme, then each theme of yours with rename, duplicate and delete; its page has them too, a bundled one Duplicate as yours; rename from the dialog, its undo the name back" \
+    && ok "provide theme: Your themes: the ways to make one, each theme of yours opening its page, which holds rename, duplicate and remove, then the way back to no theme last; a bundled one has duplicate; rename from the dialog, its undo the name back" \
     || bad "your themes" "$y1 | $y2 | $y3 | $y4 | $(ans 5 | head -c 300) | answers: $(for _ya in 1 2 3 4; do printf '%s: %s; ' "$_ya" "$(ans "$_ya" | head -c 200)"; done)"
 # a theme of yours under a bundled work's name (one imported before a release bundled it, or saved so) is a
 # row of Your themes that says it is yours, its steps by its own name; the row counts what its page lists. A list that
@@ -12828,7 +12828,7 @@ n2=$(ans 2 | jq -r '.result.contents[0].text | fromjson | [.rows[] | select(.gro
 n3=$(ans 2 | jq -r '.result.contents[0].text | fromjson | [.rows[] | select(.group == "yours")] | length')
 n4=$(ans 2 | jq -r '.result.contents[0].text | fromjson | .state')
 n5=0; for _yd in "$th_dir"/*/palette.env; do [ ! -f "$_yd" ] || n5=$((n5 + 1)); done   # the folders: as many as the page lists
-n6=$(ans 2 | jq -r '.result.contents[0].text | fromjson | .rows[] | select(.text == "the-sounding-gate (yours)") | [.more[].arguments.name] | unique | join(" ")')
+n6=$(ans 2 | jq -r '.result.contents[0].text | fromjson | .rows[] | select(.text == "the-sounding-gate (yours)") | .children | ltrimstr("spark-shell://theme/rows/gallery/")')   # its page, by its own name
 n7=$(ans 3 | jq -r '.result.contents[0].text | fromjson | [.rows[].id] | length - (unique | length)')
 n8=$(ans 4 | jq -r '.result.contents[0].text | fromjson | [.rows[] | select(.group == "Cinematic Worlds")] | length')   # the gallery's works under their collections (line 144)
 n9=$(ans 4 | jq -r '.result.contents[0].text | fromjson | [.rows[] | select(.group == "saved themes")] | length')   # the gallery has it once, as that work
@@ -12883,8 +12883,7 @@ _fbg=$(sed -n 's/^THEME_BG=//p' "$_fl/palette.env"); _ffg=$(sed -n 's/^THEME_FG=
 f1=$(page 1 | jq -r '[(.rows | length), .rows[0].children, (.rows[1] | .id + "=" + .columns[0] + ">" + .children), (.rows[4] | .id + " " + .text + "=" + .swatch + ":" + .tool.name + ":" + .tool.arguments.word), (.rows[14] | .id + " " + .text)] | map(tostring) | join(" ")')
 f1a=$(page 1 | jq -r '[.rows[] | select(.id | startswith("theme:color:")) | (.id | ltrimstr("theme:color:")) + "=" + (.against // "-")] | (.[0:5] + .[12:13]) | join(" ")')
 f2=$(page 2 | jq -r '(.title // "") + "|" + ([.rows[] | .group + "/" + .id + ":" + (.pick.tool // "")] | join(" "))')
-f2w='wallpaper|/theme:wallpaper: /theme:wallpaper-color: /theme:wallpaper-picture:theme_wallpaper_picture /theme:row:wallpaper-motion: animated wallpapers/theme:screens:loop:landscape-1:theme_loop animated wallpapers/theme:screens:loop:landscape-2:theme_loop animated wallpapers/theme:screens:loop:landscape-3:theme_loop animated wallpapers/theme:screens:loop:portrait:theme_loop'
-[ "$(uname -s)" != Darwin ] || f2w='|'   # a Mac has no wallpaper of spark-shell's: no such page
+f2w='|'   # the wallpaper's page is gone (group five): wallpaper is a pick on the theme's own page, its motion a switch there
 f3=$(page 3 | jq -r '[.rows[] | select(.id | startswith("theme:settings:")) | .text] | join("|")')
 f3a=$(page 3 | jq -r '.state + "|" + ([.rows[] | select(.id == "theme:gallery:open") | .columns[0] + "/" + (.chip | length | tostring) + "/" + (.page // "")] | first) + "|" + ([.rows[] | select(.id == "theme:settings:yours") | .columns[0]] | first)')
 f6=$(page 6 | jq -r '[.title, .rows[0].id, ([.rows[] | select(.id == "theme:pair:solarized-light") | .text] | first)] | join("|")')
@@ -12897,9 +12896,9 @@ f9=$(page 9 | jq -r '[.rows[] | select(.group == "this look") | .id + "=" + .tex
     && [ "$f2" = "$f2w" ] && [ "$f3" = "$_settings" ] \
     && ans 4 | jq -e '.result.isError == false and .result.structuredContent.undo == {"name": "theme_color", "arguments": {"word": "accent", "color": "#c88850"}}' >/dev/null \
     && ans 5 | jq -e '.result.isError == false' >/dev/null && jq -e '.variants.dark.panels["3"] | length == 3 and .[2].landscape == .[0].landscape and .[1].landscape != .[0].landscape' "$_fl/family.json" >/dev/null \
-    && ok "provide theme: Colors (20, each with the color it is read against, none for the two blacks; another theme's; the other variant by its title); the wallpaper's page holds the loops, its first rows under no heading, the clock the screensaver's; a color's undo its value before; a third screen's picture taken away leaves the second its own" \
+    && ok "provide theme: Colors (20, each with the color it is read against, none for the two blacks; another theme's; the other variant by its title); no wallpaper page; a color's undo its value before; a third screen's picture taken away leaves the second its own" \
     || bad "theme fields provide" "$f1 | $f1a | $f2 | $f3 | $(ans 4 | head -c 300) | $(ans 5 | head -c 200) $(jq -c '.variants.dark.panels' "$_fl/family.json" 2>&1)"
-[ "$f6" = 'other variant|theme:pair:none|Solarized light' ] && ans 7 | jq -e '.error != null' >/dev/null && [ "$f8" = "$f8w" ] && [ "$f8a" = "$f8aw" ] \
+[ "$f6" = 'light variant|theme:pair:none|Solarized light' ] && ans 7 | jq -e '.error != null' >/dev/null && [ "$f8" = "$f8w" ] && [ "$f8a" = "$f8aw" ] \
     && ok "provide theme: the other variant's list is under Colors, the dialog's motion under Interface, and Screens and art is no page any more" \
     || bad "theme pages moved" "$f6 | $(ans 7 | head -c 200) | $f8 | $f8a"
 # a look kept to change (v0.172): home says it by the theme it came from, its poster and colors stand, and Your themes offers to
@@ -12921,7 +12920,7 @@ g1=$(page 1 | jq -r '[.rows[] | (.id | ltrimstr("theme:entry:")) + "=" + .text +
 g1k=$(page 1 | jq -r '[.rows[] | keys[] | select(startswith("_"))] | length')
 g2=$(page 2 | jq -r '.title + "|" + .rows[0].line + "|" + ([.rows[] | select(.id != "theme:compositions" and .id != "theme:detail:wallpaper") | (.group // "-") + "/" + (.id | ltrimstr("theme:")) + "=" + ((.columns // [])[0] // "")] | join("|"))')
 g2d=$(page 2 | jq -r '[.rows[] | select(.id == "theme:compositions" or .id == "theme:detail:wallpaper") | (.group // "-") + "/" + .text + "=" + .columns[0]] | join("|")')
-g2w='-/wallpaper per screen=panels for 2 screens too|includes/wallpaper=landscape 1, moving'; [ "$(uname -s)" != Darwin ] || g2w=''
+g2w='-/wallpaper=landscape 1'; [ "$(uname -s)" != Darwin ] || g2w=''
 g3=$(page 3 | jq -r '[.rows[] | select(.id == "theme:entry:core-dracula" or .id == "theme:entry:tokyonight-night" or .id == "theme:entry:nord") | .text] | sort | join("|")')
 g4=$(page 4 | jq -r .title); g5=$(page 5 | jq -r .title); g6=$(page 6 | jq -r '.state + "|" + ([.rows[] | select(.id == "theme:gallery:open") | .columns[0]] | first)')
 g7=$(page 7 | jq -r '.title + "|" + ([.rows[] | select(.group == "includes") | .text] | join(","))')
@@ -12929,7 +12928,7 @@ g7=$(page 7 | jq -r '.title + "|" + ([.rows[] | select(.group == "includes") | .
     && [ "$g3" = 'Dracula|Nord|Tokyo Night, night style' ] && [ "$g4" = 'Amber Drizzle' ] && [ "$g5" = 'Mars Conquest' ] && [ "$g6" = 'Nord|Nord' ] \
     && ok "provide theme: a theme is said by its title in the gallery, on its page, on its poster and at the root (Mars Conquest, Tokyo Night, Amber Drizzle), and its id and uri keep its name" \
     || bad "theme titles" "$g1 | $g1k | $g3 | $g4 | $g5 | $g6"
-[ "$g2" = "Mars Conquest|cinematic illustration $(printf '\302\267') dark|-/apply:mars-conquest=|-/terminal-palette=Mars Conquest (handpicked)|includes/detail:type=krypton|includes/detail:glyphs=stone|includes/detail:motion=its own|includes/detail:windows=80% solid|manage/manage:duplicate=|manage/manage:export=a theme file in Downloads" ] \
+[ "$g2" = "Mars Conquest|cinematic illustration $(printf '\302\267') dark|-/apply:mars-conquest=|-/terminal-palette=custom|includes/detail:type=krypton|includes/detail:glyphs=stone|includes/detail:motion=its own|includes/detail:transparency=20%|manage/manage:duplicate=|manage/manage:export=" ] \
     && [ "$g2d" = "$g2w" ] && printf '%s' "$g7" | grep -q '^Nord|' && ! printf '%s' "$g7" | grep -q 'font\|icon set\|windows' \
     && ok "provide theme: a theme's page is apply (its kind and light said), its palette, its compositions, what it brings only where it sets it (a palette says nothing of the type) and what can be done with it" \
     || bad "theme page rows" "$g2 | $g2d | $g7"
@@ -13208,10 +13207,10 @@ _pg=${p14#saved }; _pg=${_pg%% and opened*}; _pn=0; while [ "$(wc -l < "$H/pub/o
     && [ "$p4f" = 'spark-shell theme: shore came from a theme file: only a theme you made can be published' ] && [ "$p4g" = 'spark-shell theme: pub-kept came from the Gallery: only a theme you made can be published' ] && [ "$p4n" = 1 ] \
     && ok "theme publish NAME: the terminal says what publishing means, five lines, and asks; a no, and no terminal, write and open nothing; a yes writes the theme file to Downloads, which passes theme check, and opens the Gallery's upload page once and nothing else; a palette, a theme that came from a file and one that came from the Gallery are each refused in one line, nothing more opened" \
     || bad "theme publish" "$rc0 $p0 $_pb $rcn | $p1s | $rc $p1 | $p2 | $rc3 $p3 | $rc4 $p4 | $p4f | $p4g | $p4n"
-[ "$p5" = 'it becomes public|your GitHub name is shown as its author|you state it is your own work|you give it to the public domain (CC0 1.0)|it appears after a check and a review|write the theme file' ] \
-    && [ "$p6" = '[["theme:publish:go","theme_publish","opens"]]' ] && [ "$p12" = 'a theme file=0|yours=1|the Gallery=0' ] && [ "$p13" = '-32002 -32002' ] && [ "$p8" = '[true,true]' ] && [ "$p9" = -32002 ] \
+[ "$p5" = 'it becomes public|your GitHub name is shown as its author|you state it is your own work|you give it to the public domain (CC0 1.0)|it appears after a check and a review|export and open the gallery' ] \
+    && [ "$p6" = '[["theme:publish:go","theme_publish",null]]' ] && [ "$p12" = 'a theme file=0|yours=1|the gallery=0' ] && [ "$p13" = '-32002 -32002' ] && [ "$p8" = '[true,true]' ] && [ "$p9" = -32002 ] \
     && [ "$p10" = true ] && printf '%s' "$p11" | grep -q 'requires local human authorization' \
-    && ok "provide theme: publishing's page says its five lines before its one step, which opens; the step is a person's (a model is not offered theme_publish and its call is refused); a theme's page says where it came from, and only one made here has the publish row and its page" \
+    && ok "provide theme: publishing's page says its five lines before its one step; the step is a person's (a model is not offered theme_publish and its call is refused); a theme's page says where it came from, and only one made here has the publish row and its page" \
     || bad "theme publish provide" "$p5 | $p6 | $p12 | $p13 | $p8 | $p9 | $p10 | $p11"
 rm -rf "$th_dir/pub-mine" "$th_dir/pub-kept" "${_xf%/*}"/pub-mine*.spark-theme
 sh "$SH" theme delete shore >/dev/null 2>&1 </dev/null || :
@@ -14010,12 +14009,12 @@ jq -e --arg dw "$([ "$(uname -s)" = Darwin ] && echo default || echo fjord)" '(.
         and .step.set == {name: "theme_text", arguments: {}} and .step.key == "size" and .step.words == ["smaller", "bigger"] and .group == "text and bar" and .tool == null)
     and (.rows[] | select(.id == "theme:row:transparency") | .step.values[0] == {shown: "off", sent: "0"} and ([.step.values[].sent] | index("theme")) == null and ([.step.values[].sent] | index("5")) != null and .step.values[-1].shown == "50%"
         and .step.key == "amount" and .group == "screen" and ([.more[]? | select(.name == "theme_transparency")] | length) == 0
-        and .line == ("the theme gives " + .step.values[.step.at].shown))
-    and ([.rows[] | select(.id == "theme:row:icon-set" or (.id == "theme:row:font" and .step != null)) | .line | startswith("the theme gives ")] | length > 0 and all)
+        and (.line // "") == "")
+    and ([.rows[] | select(.id == "theme:row:icon-set" or .id == "theme:row:font") | .line // "" | startswith("the theme gives ")] | any | not)
     and (has("side_by_side") | not) and .look_back == {name: "theme_preview", arguments: {name: "off"}}
     and ([.rows[] | .group] | index("dark") < index("custom") and index("custom") < index("screen"))
     and ([.rows[] | select(.text | test("^(text bigger|text smaller|more transparency|less transparency)"))] | length == 0) and (.short == ["theme:more"])' "$H/trows.json" >/dev/null \
-    && ok "provide theme rows (#36, #183, #192): the palettes first, dark then light in one column, each its own step kept in place with a look, its chip and no drawing; custom: the saved theme, the save row that asks a name; then the settings: the text size and the transparency, each with every value it takes and the one in use; while they follow the theme the transparency, the icon set and the font say what it gives as their sentence; no back rows" || bad "theme rows" "$(head -c 900 "$H/trows.json")"
+    && ok "provide theme rows (#36, #183, #192): the palettes first, dark then light in one column, each its own step kept in place with a look, its chip and no drawing; custom: the saved theme, the save row that asks a name; then the settings: the text size and the transparency, each with every value it takes and the one in use; no line says what the theme gives (group five); no back rows" || bad "theme rows" "$(head -c 900 "$H/trows.json")"
 # #a4-size-step: a step says its kind in every language, so the dialog never reads the words it shows: the text size and the
 # bar size are looks of sizes, the glyph family a look of signs (rule B 6)
 _kd=""
@@ -14169,53 +14168,22 @@ printf 'DESKTOP=sway\nTHEME=atlas-awakening\nWALLPAPER=%s\n' "$_aw/atlas-awakeni
     && ok "theme wallpaper NAME: a theme's own landscape picture by its role (landscape-2); the one chosen shows on the landscape screen, by its name; the list says each role; a portrait is no wallpaper; an old name in the config becomes the theme's picture" \
     || bad "theme own pictures" "$s8 | $s9 | $w9 | $r9 | $st $o10 | $s11 $w11"
 sh "$SH" theme nord >/dev/null 2>&1   # the look the tests below read
-# Wallpaper and screens (v0.172): one row for each connected screen that is not simply the first landscape one showing the
-# wallpaper, by the name display gives it, with what it shows now, never "none"; a turned screen takes a picture beside a
-# drawing, a scene or a picture, a second or third landscape screen beside a picture; any other row opens the wallpaper list
+# a screen's own picture (v0.172), set by its tool: the wallpaper's page that listed each screen went in group five
 mcp_scr() { ( SWAYSOCK=$H/sock; PATH="$H/scr:$PATH"; export SWAYSOCK PATH; mcp "$@" ); }
-wp_rows() { ans "$1" | jq -r '.result.contents[0].text | fromjson | [.rows[] | select(.id | startswith("theme:screen:")) | (.id | ltrimstr("theme:screen:")) + "/" + .text + "=" + .columns[0] + ":" + (.pick.tool // "") + ((.pick.arguments.n // "") | tostring) + ":" + (.children | ltrimstr("spark-shell://")) + ":" + ((.more // []) | map(.said + " " + (.arguments | tojson)) | join(","))] | join("|")'; }
-wp_page='{"uri":"spark-shell://theme/rows/settings/wallpaper"}'
 cp "$cfg" "$H/cfg-before-wp"; cp "$st_dir/theme.history" "$H/hist-before-wp" 2>/dev/null || rm -f "$H/hist-before-wp"
 _wl=${XDG_STATE_HOME:-$HOME/.local/state}/spark-shell/looks; _wa=$REPO/gallery/core/atlas-awakening; _wp=$H/pics172; mkdir -p "$_wp"
 cp "$_wa/atlas-awakening-landscape-2.jpg" "$_wp/Wide.JPG"; cp "$_wa/atlas-awakening-portrait.jpg" "$_wp/tall.jpg"; testpng 64 36 "$_wp/side.png"; testpng 64 36 "$_wp/photo.png"
-printf 'DESKTOP=sway\nTHEME=nord\nWALLPAPER=fjord\n' > "$cfg"
-echo 1 > "$HOME/screens"; mcp_scr theme "$(rq 1 resources/read "$wp_page")"; w1=$(wp_rows 1)
-w1g=$(ans 1 | jq -r '.result.contents[0].text | fromjson | .title + ": " + ([.rows[] | .group + "/" + .id] | join(" "))')
-plainc() { ans "$1" | jq -r '.result.contents[0].text | fromjson | .rows[] | select(.id == "theme:wallpaper-color") | [.text, .columns[0], .tool.name, (.tool.ask | join(",")), .swatch] + (.chip // []) | join("|")'; }
-w1c=$(plainc 1)
-pic_magic_png() { [ "$(od -An -tx1 -N8 2>/dev/null < "$1" | tr -d ' \n')" = 89504e470d0a1a0a ]; }   # a whole PNG's first bytes: what the dialog decodes
-mediac() { ans "$1" | jq -r '.result.contents[0].text | fromjson | .rows[] | select(.id == "theme:wallpaper-picture") | [.text, .columns[0], .pick.tool, (.pick.types | join(",")), .children] | join("|")'; }
-w1m=$(mediac 1)
-echo 2 > "$HOME/screens"; mcp_scr theme "$(rq 1 resources/read "$wp_page")"; w2=$(wp_rows 1)
-printf 'DESKTOP=sway\nTHEME=nord\nWALLPAPER=watch\n' > "$cfg"; mcp_scr theme "$(rq 1 resources/read "$wp_page")"; w3=$(wp_rows 1)
-printf 'DESKTOP=sway\nTHEME=nord\nWALLPAPER=#224466\n' > "$cfg"; mcp_scr theme "$(rq 1 resources/read "$wp_page")"; w4=$(wp_rows 1); w4c=$(plainc 1)
-printf 'DESKTOP=sway\nTHEME=nord\nWALLPAPER=%s\n' "$_wp/photo.png" > "$cfg"; mcp_scr theme "$(rq 1 resources/read "$wp_page")"; w4m=$(mediac 1)
-w4p=$(ans 1 | jq -r '.result.contents[0].text | fromjson | .rows[] | select(.id == "theme:wallpaper-picture") | .preview // ""')
-printf 'DESKTOP=sway\nTHEME=nord\nWALLPAPER=default\n' > "$cfg"; mcp_scr theme "$(rq 1 resources/read "$wp_page")"; w5=$(wp_rows 1)
-printf 'DESKTOP=sway\nTHEME=nord\nWALLPAPER=fjord\n' > "$cfg"; echo ww > "$HOME/screens"; mcp_scr theme "$(rq 1 resources/read "$wp_page")"; w6=$(wp_rows 1)
-sh "$SH" theme atlas-awakening >/dev/null 2>&1; mcp_scr theme "$(rq 1 resources/read "$wp_page")"; w7=$(wp_rows 1)
-echo 3 > "$HOME/screens"; mcp_scr theme "$(rq 1 resources/read "$wp_page")"; w8=$(wp_rows 1)
-[ "$w1" = '' ] && [ "$w1g" = 'wallpaper: /theme:wallpaper /theme:wallpaper-color /theme:wallpaper-picture /theme:row:wallpaper-motion' ] \
-    && [ "$w1c" = 'plain color|a name or #rrggbb|theme_wallpaper_color|color|#21252d' ] && [ "$w4c" = 'plain color|#224466|theme_wallpaper_color|color|#224466|#224466' ] \
-    && [ "$w1m" = 'picture or video|jpg, jpeg, png, webp, mp4|theme_wallpaper_picture|jpg,jpeg,png,webp,mp4|spark-shell://files/rows' ] && [ "$w4m" = 'picture or video|photo.png|theme_wallpaper_picture|jpg,jpeg,png,webp,mp4|spark-shell://files/rows' ] \
-    && { [ -z "$w4p" ] || case $w4p in */spark-shell/thumbs/yours-[0-9]*-960.png) pic_magic_png "$w4p" ;; *) false ;; esac; } \
-    && [ "$w2" = 'DP-3/Test Tall (portrait)=fjord, drawn for a portrait screen:theme_portrait:files/rows:' ] && [ "$w3" = 'DP-3/Test Tall (portrait)=watch, drawn for a portrait screen:theme_portrait:files/rows:' ] \
-    && [ "$w4" = 'DP-3/Test Tall (portrait)=#224466::theme/rows/wallpapers:' ] && [ "$w5" = 'DP-3/Test Tall (portrait)=background::theme/rows/wallpapers:' ] \
-    && [ "$w6" = 'DP-4/Test Side=fjord, its second view::theme/rows/wallpapers:' ] \
-    && [ "$w7" = 'DP-4/Test Side=landscape 2:theme_panel2:files/rows:take it away {"n":"2","path":"none"}' ] \
-    && [ "$w8" = 'DP-3/Test Tall (portrait)=portrait:theme_portrait:files/rows:take it away {"path":"none"}|DP-4/Test Side=landscape 2:theme_panel2:files/rows:take it away {"n":"2","path":"none"}' ] \
-    && ok "provide theme: the wallpaper page (v0.193) holds a plain color under no heading, its picker on the color in use or the ground, then a picture or video to pick from the files, one of yours by its name and its picture; it lists each screen that shows something of its own by its name and what it shows (fitted, drawn for a turned screen, a role), never none: one plain screen has no row; a color or the ground and a drawing on a second screen open the wallpaper list; a turned screen picks its picture, a second or third landscape one beside a picture, counted among the landscape screens alone" \
-    || bad "wallpaper and screens rows" "$w1 | $w1g | $w1c | $w4c | $w1m | $w4m $w4p | $w2 | $w3 | $w4 | $w5 | $w6 | $w7 | $w8"
 # the picks leave the picture on that screen: a third screen of a bundled work; a turned screen beside a palette's drawing; a
 # second screen beside a picture of yours, which the look takes under a name a family can say; a turned screen of a saved
 # theme whose wallpaper in use is a picture outside its folder; a third screen with no second of its own
+printf 'DESKTOP=sway\nTHEME=nord\nWALLPAPER=fjord\n' > "$cfg"; sh "$SH" theme atlas-awakening >/dev/null 2>&1
 echo www > "$HOME/screens"; mcp_scr theme "$(call 1 theme_panel "$(jq -cn --arg p "$_wp/side.png" '{n: "3", path: $p}')")"; p1=$(ans 1 | jq -r '.result.structuredContent.receipt // .result.content[0].text')
 p1s=$(scr theme screens 2>&1 | tail -2 | sed 's/^[^:]*: //' | paste -sd '|' -); p1o=$(sed -n 's/^ORIGIN=//p' "$_wl/atlas-awakening-changed/look.env" 2>/dev/null)
 sh "$SH" theme nord >/dev/null 2>&1; rm -rf "$_wl/atlas-awakening-changed"; printf 'DESKTOP=sway\nTHEME=nord\nWALLPAPER=fjord\n' > "$cfg"; echo 2 > "$HOME/screens"
-mcp_scr theme "$(call 1 theme_portrait "$(jq -cn --arg p "$_wp/tall.jpg" '{path: $p}')")" "$(rq 2 resources/read "$wp_page")"; p2=$(ans 1 | jq -r '.result.structuredContent.receipt // .result.content[0].text'); p2r=$(wp_rows 2)
+mcp_scr theme "$(call 1 theme_portrait "$(jq -cn --arg p "$_wp/tall.jpg" '{path: $p}')")"; p2=$(ans 1 | jq -r '.result.structuredContent.receipt // .result.content[0].text')
 p2s=$(scr theme screens 2>&1 | head -1 | sed 's/^[^:]*: //'); p2t=$(sed -n 's/^THEME=//p' "$cfg")
 sh "$SH" theme nord >/dev/null 2>&1; rm -rf "$_wl/nord-changed"; printf 'DESKTOP=sway\nTHEME=nord\nWALLPAPER=%s\n' "$_wp/Wide.JPG" > "$cfg"; echo ww > "$HOME/screens"
-mcp_scr theme "$(rq 1 resources/read "$wp_page")" "$(call 2 theme_panel "$(jq -cn --arg p "$_wp/side.png" '{n: "2", path: $p}')")"; p3r=$(wp_rows 1); p3=$(ans 2 | jq -r '.result.structuredContent.receipt // .result.content[0].text')
+mcp_scr theme "$(call 2 theme_panel "$(jq -cn --arg p "$_wp/side.png" '{n: "2", path: $p}')")"; p3=$(ans 2 | jq -r '.result.structuredContent.receipt // .result.content[0].text')
 p3s=$(scr theme screens 2>&1 | sed 's/^[^:]*: //' | paste -sd '|' -); p3f=$(ls "$_wl/nord-changed" 2>/dev/null | paste -sd ' ' -); p3w=$(sed -n 's/^WALLPAPER=//p' "$cfg")
 echo www > "$HOME/screens"; mcp_scr theme "$(call 1 theme_panel '{"n":"2","path":"none"}')" "$(call 2 theme_panel "$(jq -cn --arg p "$_wp/side.png" '{n: "3", path: $p}')")"
 p4=$(ans 2 | jq -r '.result.structuredContent.receipt // .result.content[0].text'); p4s=$(scr theme screens 2>&1 | sed 's/^[^:]*: //' | paste -sd '|' -)
@@ -14225,15 +14193,14 @@ mcp_scr theme "$(call 1 theme_portrait "$(jq -cn --arg p "$_wp/tall.jpg" '{path:
 p5s=$(scr theme screens 2>&1 | head -1 | sed 's/^[^:]*: //'); p5l=$(grep -E '^(WALLPAPER|PICTURE)=' "$th_dir/mine-172/look.env" | sort | paste -sd ' ' -); p5w=$(sed -n 's/^WALLPAPER=//p' "$cfg")
 [ "$p1" = 'the second and the third landscape screen have their own pictures' ] && [ "$p1s" = 'panel 2 of 3 (atlas-awakening-changed-landscape-2.jpg)|panel 3 of 3 (atlas-awakening-changed-landscape-3.png)' ] && [ "$p1o" = atlas-awakening ] \
     && [ "$p2" = 'a portrait screen shows nord-changed-portrait.jpg' ] && [ "$p2s" = 'its portrait (nord-changed-portrait.jpg)' ] && [ "$p2t" = nord-changed ] \
-    && [ "$p2r" = 'DP-3/Test Tall (portrait)=portrait:theme_portrait:files/rows:take it away {"path":"none"}' ] \
-    && [ "$p3r" = 'DP-4/Test Side=Wide.JPG:theme_panel2:files/rows:' ] && [ "$p3" = 'the second landscape screen has its own picture' ] \
+    && [ "$p3" = 'the second landscape screen has its own picture' ] \
     && [ "$p3s" = 'panel 1 of 2 (nord-changed-landscape-1.jpg)|panel 2 of 2 (nord-changed-landscape-2.png)' ] \
     && [ "$p3f" = 'family.json look.env nord-changed-landscape-1.jpg nord-changed-landscape-2.png palette.env' ] && [ "$p3w" = "$_wl/nord-changed/nord-changed-landscape-1.jpg" ] \
     && [ "$p4" = 'the third landscape screen has its own picture' ] && [ "$p4s" = 'panel 1 of 3 (nord-changed-landscape-1.jpg)|panel 2 of 3 (nord-changed-landscape-1.jpg)|panel 3 of 3 (nord-changed-landscape-3.png)' ] \
     && [ "$p5" = 'a portrait screen shows mine-172-portrait.jpg' ] && [ "$p5s" = 'its portrait (mine-172-portrait.jpg)' ] \
     && [ "$p5l" = 'PICTURE=mine-172-landscape-1.png WALLPAPER=picture' ] && [ "$p5w" = "$th_dir/mine-172/mine-172-landscape-1.png" ] \
     && ok "theme panel and portrait from the dialog: the picture picked is on that screen for a bundled work's third screen (the look keeps the theme it came from), a turned screen beside a palette's drawing, a second screen beside a picture of yours (taken in as NAME-landscape-1), a third with no second of its own, and a saved theme whose wallpaper in use was a picture outside its folder" \
-    || bad "screens picks" "$p1 | $p1s | $p1o || $p2 | $p2s | $p2t | $p2r || $p3r | $p3 | $p3s | $p3f | $p3w || $p4 | $p4s || $p5 | $p5s | $p5l | $p5w"
+    || bad "screens picks" "$p1 | $p1s | $p1o || $p2 | $p2s | $p2t || $p3 | $p3s | $p3f | $p3w || $p4 | $p4s || $p5 | $p5s | $p5l | $p5w"
 # refused in words a person can act on in home, and nothing kept to change for it
 sh "$SH" theme nord >/dev/null 2>&1; sh "$SH" theme delete mine-172 >/dev/null 2>&1 </dev/null; rm -rf "$_wl/nord-changed"
 printf 'DESKTOP=sway\nTHEME=nord\nWALLPAPER=fjord\n' > "$cfg"; rc1=0; r1=$(sh "$SH" theme panel 2 "$_wp/side.png" 2>&1) || rc1=$?
@@ -14387,17 +14354,17 @@ ans 1 | jq -r '.result.contents[0].text' | jq -e '.rows[] | select(.id == "theme
     and ([.step.values[].sent] | index("theme")) == null and (.more | index({name: "theme_transparency", arguments: {amount: "theme"}, said: "the theme\u0027s"})) != null and (.line | startswith("the theme gives") | not)' >/dev/null \
     && ok "provide theme: the transparency made yours is a plain scale at 15%, the theme's its action as the text size has it, no stop of the gauge" || bad "transparency yours" "$(ans 1 | cut -c1-300)"
 if [ "$(uname -s)" != Darwin ]; then
-    jq -e '(.rows[] | select(.id == "theme:wallpaper") | .text == "wallpaper" and .columns == ["dunes"] and .tool == null and .children == "spark-shell://theme/rows/wallpapers")
+    jq -e '(.rows[] | select(.id == "theme:settings:wallpaper") | .text == "wallpaper" and .columns == ["dunes"] and .tool == null and .children == "spark-shell://theme/rows/wallpapers")
         and (.rows[] | select(.id == "theme:picture") | .text == "a theme from a picture" and .children == "spark-shell://files/rows" and .pick == {tool: "theme_picture", types: ["jpg", "jpeg", "png", "webp"]})' "$H/trows.json" >/dev/null \
-        && jq -e --arg th "$HOME/.local/state/spark-shell/thumbs" '.title == "wallpaper" and (.rows[] | select(.id == "theme:wallpaper skyline") | .group == "illustrations" and .columns == ["for Tokyo Night, night style"] and .preview == ($th + "/skyline-dracula-960.png") and .tool == {name: "theme_wallpaper", arguments: {name: "skyline"}} and .quiet == true)
-            and (.rows[] | select(.id == "theme:wallpaper-picture") | .group == "custom" and .text == "a picture or video" and (has("quiet") | not) and .children == "spark-shell://files/rows" and .pick.tool == "theme_wallpaper_picture" and .pick.types == ["jpg", "jpeg", "png", "webp", "mp4"])
+        && jq -e --arg th "$HOME/.local/state/spark-shell/thumbs" '.title == "wallpaper" and (.rows[] | select(.id == "theme:wallpaper skyline") | .group == "illustrations" and .columns == ["Tokyo Night, night style"] and .preview == ($th + "/skyline-dracula-960.png") and .tool == {name: "theme_wallpaper", arguments: {name: "skyline"}} and .quiet == true)
+            and (.rows[] | select(.id == "theme:wallpaper-picture") | .group == "yours" and .text == "a picture or video" and (has("quiet") | not) and .children == "spark-shell://files/rows" and .pick.tool == "theme_wallpaper_picture" and .pick.types == ["jpg", "jpeg", "png", "webp", "mp4"])
             and (.rows[] | select(.id == "theme:wallpaper-color") | .text == "a color" and .tool.name == "theme_wallpaper_color" and .tool.ask == ["color"] and (.swatch | test("^#[0-9a-f]{6}$")))
-            and (.rows[] | select(.id == "theme:wallpaper default") | .text == "background" and .group == "custom" and .quiet == true and (.chip | length) == 1) and ([.rows[] | select(.text == "none" or .group == "colors")] | length == 0)
+            and (.rows[] | select(.id == "theme:wallpaper default") | .text == "background" and .group == "yours" and .quiet == true and (.chip | length) == 1) and ([.rows[] | select(.text == "none" or .group == "colors")] | length == 0)
             and (.rows[] | select(.id == "theme:wallpaper dunes") | .sign == "check" and .quiet == true and .tool.arguments.name == "dunes") and .rows[0].id == "theme:wallpaper skyline"' "$H/wrows.json" >/dev/null \
-        && ok "provide theme: the wallpaper row opens the list resource (#36): the drawings first, each with the palette it was drawn for and its picture in this palette, each kept in place (#191); custom: a picture or a video to pick, a color asked for, the ground with its color; no none, no color rows; dunes checked, its step kept" || bad "wallpaper rows" "$(head -c 700 "$H/trows.json"; head -c 900 "$H/wrows.json")"
-    jq -e --arg th "$HOME/.local/state/spark-shell/thumbs" '(.rows[] | select(.id == "theme:wallpaper watch") | .group == "illustrations" and .columns == ["moves, in any palette"] and .preview == ($th + "/watch-dracula-960.png") and .quiet == true)
+        && ok "provide theme: the wallpaper row opens the list resource (#36): the drawings first, each with the palette it was drawn for by its name alone and its picture in this palette, each kept in place (#191); yours: a picture or a video to pick, a color asked for, the ground with its color; no none, no color rows; dunes checked, its step kept" || bad "wallpaper rows" "$(head -c 700 "$H/trows.json"; head -c 900 "$H/wrows.json")"
+    jq -e --arg th "$HOME/.local/state/spark-shell/thumbs" '(.rows[] | select(.id == "theme:wallpaper watch") | .group == "illustrations" and ((.columns // []) | map(select(. != "")) == []) and .preview == ($th + "/watch-dracula-960.png") and .quiet == true)
         and ([.rows[] | select(.group == "illustrations") | .text] | index("watch") > index("embers")) and ([.rows[] | .text, (.columns[]?)] | map(select(test("^(cozy|night)$"))) | length == 0)' "$H/wrows.json" >/dev/null \
-        && ok "provide theme: the scenes are wallpapers after the drawings, each moving in any palette, its picture drawn in this one; no collection named (#188)" || bad "scene rows" "$(jq -c '[.rows[] | select(.text == "watch")]' "$H/wrows.json")"
+        && ok "provide theme: the scenes are wallpapers after the drawings, any palette's with no name at its end, its picture drawn in this one; no collection named (#188)" || bad "scene rows" "$(jq -c '[.rows[] | select(.text == "watch")]' "$H/wrows.json")"
     # the list's pictures (v0.172): made apart at 960 wide under names of their own (the lit row's is the poster over the list), the
     # 480 ones of before removed; the provider is told at the first one made, so an open list shows it without a key; where
     # nobody was subscribed the word is held and said at the next subscription, never lost
@@ -14713,8 +14680,8 @@ if [ "$(uname -s)" != Darwin ]; then
     rm -f "$th_dir/saver.env"; cp "$H/cfg.saver" "$cfg"; sh "$SH" theme dracula >/dev/null 2>&1
     # the moving wallpaper (#180): a switch in Settings > theme that Enter turns; a step with its undo, the same value
     # again a refusal; yours whatever the theme (a saved theme neither keeps nor brings it, v0.174.1); refused in one line where the tools are not here; a wrong word in the config refused
-    jq -e '.rows[] | select(.id == "theme:row:wallpaper-motion") | .switch == {on: false, turn_on: {name: "theme_motion", arguments: {to: "on"}}, turn_off: {name: "theme_motion", arguments: {to: "off"}}} and .tool == null and .group == "screen"' "$H/trows.json" >/dev/null \
-        && ok "provide theme rows (#180, #183): the moving wallpaper, a switch" || bad "motion row" "$(jq -c '[.rows[] | select(.id | test("Moving"))]' "$H/trows.json")"
+    jq -e '.rows[] | select(.id == "theme:settings:motion") | .switch == {on: false, turn_on: {name: "theme_motion", arguments: {to: "on"}}, turn_off: {name: "theme_motion", arguments: {to: "off"}}} and .tool == null and .group == null' "$H/trows.json" >/dev/null \
+        && ok "provide theme rows (#180, #183): the moving wallpaper, a switch on the theme's own page" || bad "motion row" "$(jq -c '[.rows[] | select(.id | test("Moving"))]' "$H/trows.json")"
     mkdir -p "$H/mot"; for t in python3 rsvg-convert mpv spark-wallpaper; do printf '#!/bin/sh\nexit 0\n' > "$H/mot/$t"; chmod +x "$H/mot/$t"; done
     ( PATH=$H/mot:$PATH; SPARK_SHELL_WALLPAPER=$H/mot/spark-wallpaper; export SPARK_SHELL_WALLPAPER; mcp theme "$(call 1 theme_motion '{"to":"on"}')" "$(call 2 theme_motion '{"to":"on"}')" )
     ans 1 | jq -r '.result.structuredContent.receipt' | grep -q '^moving wallpaper on .* dunes is still; 13 wallpapers move$' && ans 1 | jq -e '.result.structuredContent.undo | .name == "theme_motion" and .arguments.to == "off"' >/dev/null \
