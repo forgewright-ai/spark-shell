@@ -236,7 +236,7 @@ esac
 ID = """#!/bin/sh
 case "$*" in
     -u) [ -f "$HOME/uid" ] && cat "$HOME/uid" || /usr/bin/id -u ;;
-    -nG|-Gn) [ -f "$HOME/groups" ] && cat "$HOME/groups" || echo sudo ;;
+    -nG|-Gn|"-nG "*) [ -f "$HOME/groups" ] && cat "$HOME/groups" || echo sudo ;;
     *) exec /usr/bin/id "$@" ;;
 esac
 """
@@ -643,6 +643,8 @@ class Printing(unittest.TestCase):
         (native / "run/systemd/system").mkdir(parents=True)
         (native / "etc/cups").mkdir(parents=True)
         (native / "etc/cups/cupsd.conf").write_text("LogLevel warn\nListen localhost:631\nListen /run/cups/cups.sock\nBrowsing No\n")
+        (native / "etc/cups/cups-files.conf").write_text("SystemGroup sys root wheel\n")   # Arch's and Fedora's: wheel may add
+        (h.root / "groups").write_text("sudo wheel\n")
         (h.root / "os-release").write_text("ID=debian\n")
         (h.root / "run").mkdir(mode=0o700)
         (h.root / "config/spark-shell").mkdir(parents=True)
@@ -759,11 +761,32 @@ class Printing(unittest.TestCase):
     def test_a_system_group_without_lpadmin_joins_nothing(self):
         for group in ("root", "sys root wheel"):
             (self.h.root / "cups-up").unlink(missing_ok=True)   # the step before started CUPS: it stands again silent
+            for kept in [*self.h.root.rglob("printers.status*"), *self.h.root.rglob("step.printing.failed")]:
+                kept.unlink()
             self.lpadmin(group)
             code, out = self.setup_step()
-            self.assertEqual(code, 0, out)
             self.assertFalse((self.h.root / "groups.log").exists(), group)
             self.assertNotIn("you are in the lpadmin group", out)
+            # wheel may add (Arch, Fedora); root alone (openSUSE) never ends as if the person could
+            self.assertEqual((code == 0, "only an administrator can add printers" in out), (group != "root", group == "root"), out)
+        self.assertIn("systemctl enable --now cups", (self.h.root / "root.log").read_text())   # CUPS stays
+
+    def test_runit_s_service_is_started_once_its_supervise_folder_is_there(self):
+        sv = self.h.root / "native/etc/sv/cupsd"
+        sv.mkdir(parents=True)
+        stub(self.h.bins, "xbps-install", '#!/bin/sh\necho "xbps-install $*" >> "$HOME/root.log"\n')
+        # sv answers only once runsvdir has made the folder, a second or two after the link
+        stub(self.h.bins, "sv", '#!/bin/sh\n[ -e "$SPARK_SHELL_ROOT/etc/sv/cupsd/supervise/control" ] || { echo "fail: unable to open supervise/control" >&2; exit 1; }\n'
+                                'echo "sv $*" >> "$HOME/root.log"; touch "$HOME/cups-up"\n')
+        self.cups_installed()
+        late = subprocess.Popen(["/bin/sh", "-c", 'sleep 2; mkdir -p "$1/supervise"; : > "$1/supervise/control"', "late", str(sv)])
+        try:
+            run = subprocess.run(["/bin/sh", str(REPO / "lib/step_root.sh"), "printing", "xbps", "runit", "cups", "cups-filters"],
+                                 env=dict(self.h.env, STEP_SETTLE="10"), capture_output=True, text=True, timeout=30)
+        finally:
+            late.wait()
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        self.assertIn("sv up", (self.h.root / "root.log").read_text())
 
     def test_a_failed_join_is_said_and_cups_stays(self):
         self.lpadmin()

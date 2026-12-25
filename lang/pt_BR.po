@@ -13756,3 +13756,6 @@ msgstr "você está no grupo lpadmin: você pode adicionar e remover impressoras
 
 msgid "you could not be added to the lpadmin group: CUPS stays set up"
 msgstr "não foi possível adicionar você ao grupo lpadmin: o CUPS continua configurado"
+
+msgid "CUPS is set up, but only an administrator can add printers on this computer"
+msgstr "o CUPS está configurado, mas só um administrador pode adicionar impressoras neste computador"

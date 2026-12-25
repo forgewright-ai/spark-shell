@@ -275,9 +275,9 @@ class Printers(unittest.TestCase):
         with self.assertRaisesRegex(printers.Refused, "did not answer as a driverless printer"):
             printers.add("unreachable.local")
         self.s["admin"] = False
-        with self.assertRaisesRegex(printers.Refused, "only its administrators"):
+        with self.assertRaisesRegex(printers.Refused, "needs an administrator"):
             printers.add("printer.local")
-        with self.assertRaisesRegex(printers.Refused, "only its administrators"):
+        with self.assertRaisesRegex(printers.Refused, "needs an administrator"):
             printers.remove("Desk")
         self.assertNotIn("printer", self.s["queues"])
 
@@ -338,7 +338,7 @@ class Printers(unittest.TestCase):
         with tempfile.TemporaryDirectory() as bins:
             (Path(bins) / "lpadmin").write_text("#!/bin/sh\necho 'lpadmin: Forbidden' >&2\nexit 1\n")
             (Path(bins) / "lpadmin").chmod(0o755)
-            with patch.dict(os.environ, {"PATH": bins + os.pathsep + os.environ["PATH"]}), self.assertRaisesRegex(real.Refused, "only its administrators"):
+            with patch.dict(os.environ, {"PATH": bins + os.pathsep + os.environ["PATH"]}), self.assertRaisesRegex(real.Refused, "needs an administrator"):
                 real.native("lpadmin", "-x", "Desk")
             # lpstat reads an empty LPDEST as a printer with no name; the empty one never reaches CUPS
             (Path(bins) / "lpstat").write_text("#!/bin/sh\necho \"LPDEST=${LPDEST-unset} PRINTER=${PRINTER-unset}\"\n")

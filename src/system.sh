@@ -791,7 +791,8 @@ step_said() {   # step_said STEP -> KEY<tab>WORDS per key lib/step_root.sh says,
         checking-cups "$(tl 'checking that CUPS answers')" \
         cups-silent "$(tl 'CUPS does not answer')" \
         lpadmin-joined "$(tl 'you are in the lpadmin group: you can add and remove printers without a password')" \
-        lpadmin-failed "$(tl 'you could not be added to the lpadmin group: CUPS stays set up')"
+        lpadmin-failed "$(tl 'you could not be added to the lpadmin group: CUPS stays set up')" \
+        printing-admin-only "$(tl 'CUPS is set up, but only an administrator can add printers on this computer')"
 }
 help_keys() {   # -> SUBJECT<tab>WHAT<tab>ACTIONS[<tab>WORDS], a desktop key a row by its actions' names in the sway config (# action:); home.py help says the keys they have now
     printf '%s\n' \
