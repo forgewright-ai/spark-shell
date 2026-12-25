@@ -2,6 +2,11 @@
 
 ## vnext
 
+- `spark-shell on --yes` with no terminal to answer the package
+  manager, such as over ssh, stops at the packages it could not
+  install, names them and says to run `spark-shell on` at a terminal,
+  and ends with an error. It no longer fetches the large downloads or
+  says the desktop and the login screen are set up.
 - The first screen of `spark-shell on` in Portuguese and Spanish: a
   long label no longer runs into its text, and the columns follow the
   longest label. The line that asks for sudo is now whole in the

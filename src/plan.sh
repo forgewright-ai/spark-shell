@@ -156,14 +156,17 @@ plan_step() {   # plan_step WORDS -- after the screen, the line before a group: 
     printf '\n%s\n' "$(tl 'step %s of %s: %s' "$PLAN_STEP" "$_psn" "$*")"
 }
 plan_system_said() { if desktop_wanted || login_wanted || [ "${QUIET_BOOT:-no}" = yes ]; then echo "$(tl 'the steps that need sudo, the login screen and quiet boot last')"; else echo "$(tl 'the console')"; fi; }   # -> the system step's words
-plan_parts_said() {   # -> what this run set up, in one line: "Set up: the terminal, the desktop and quiet boot."
-    _pps=$(tl 'the terminal')
-    ! desktop_wanted || _pps="$_pps|$(tl 'the desktop')"
-    ! login_wanted || _pps="$_pps|$(tl 'the login screen')"
-    [ "${QUIET_BOOT:-no}" != yes ] || [ -n "$(boot_refusal "$(boot_shape)")" ] || _pps="$_pps|$(tl 'quiet boot')"
-    ! desktop_wanted || [ "$VOICE" = no ] || ! wallpaper_target >/dev/null 2>&1 || _pps="$_pps|$(tl 'voice input')"
+plan_part_in() { ! grep -qx "$1" "$TMP/todo.parts" 2>/dev/null; }   # plan_part_in ROW -> true when this run printed no todo row under ROW, the part's own: terminal, desktop, login, quiet, voice
+plan_parts_said() {   # -> what this run set up, in one line: "Set up: the terminal, the desktop and quiet boot."; nothing when no part is in. A part with a todo row of its own is not in: its row says what is left
+    _pps=''
+    ! plan_part_in terminal || _pps="|$(tl 'the terminal')"
+    ! desktop_wanted || ! plan_part_in desktop || _pps="$_pps|$(tl 'the desktop')"
+    ! login_wanted || ! plan_part_in login || _pps="$_pps|$(tl 'the login screen')"
+    [ "${QUIET_BOOT:-no}" != yes ] || [ -n "$(boot_refusal "$(boot_shape)")" ] || ! plan_part_in quiet || _pps="$_pps|$(tl 'quiet boot')"
+    ! desktop_wanted || [ "$VOICE" = no ] || ! wallpaper_target >/dev/null 2>&1 || ! plan_part_in voice || _pps="$_pps|$(tl 'voice input')"
+    [ -n "$_pps" ] || return 0
     _ppa=$(tl and)
-    echo "$(tl 'Set up: %s.' "$(printf '%s\n' "$_pps" | awk -F'|' -v a="$_ppa" '{ s = $1; for (i = 2; i <= NF; i++) s = s (i == NF ? " " a " " : ", ") $i; print s }')")"
+    echo "$(tl 'Set up: %s.' "$(printf '%s\n' "${_pps#|}" | awk -F'|' -v a="$_ppa" '{ s = $1; for (i = 2; i <= NF; i++) s = s (i == NF ? " " a " " : ", ") $i; print s }')")"
 }
 plan_restart_can() {   # the offer to restart: a terminal on both ends, not root, nobody else logged in, no graphical session
     { [ -t 0 ] && [ -t 1 ]; } || [ "${SPARK_SHELL_TEST_TTY:-}" = both ] || return 1
@@ -174,13 +177,14 @@ plan_restart_can() {   # the offer to restart: a terminal on both ends, not root
 plan_end() {   # after the screen: one line of what was set up, then the one next step; with the login screen, the offer to restart
     echo
     plan_parts_said
-    if login_wanted; then
+    if login_wanted && plan_part_in login; then
         echo "$(tl 'Restart to reach the login screen.')"
         [ "$YES" = 0 ] && plan_restart_can || return 0   # --yes asks nothing
         printf '%s' "$(tl 'restart now? [Y/n] ')"
         IFS= read -r _per || { echo; return 0; }
-        if [ -z "$_per" ] || answer_yes "$_per"; then power_now restart; fi
-    elif desktop_wanted && ! wm_session; then echo "$(tl 'Log out and log in on the first console (tty1) to start the desktop.')"
+        # a restart refused (polkit over ssh) or failed leaves a finished setup: its line, then the way to restart (#498)
+        if [ -z "$_per" ] || answer_yes "$_per"; then power_now restart || echo "$(tl 'Restart to reach the login screen.')"; fi
+    elif desktop_wanted && plan_part_in desktop && ! wm_session; then echo "$(tl 'Log out and log in on the first console (tty1) to start the desktop.')"
     else echo "$(tl 'open a new shell (exec $SHELL): it reads your new shell files')"; fi
 }
 plan_write() {   # after the packages: the values the screen changed, written to the config

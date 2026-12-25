@@ -87,7 +87,7 @@ wrap_text() {   # wrap_text WIDTH -> stdin's lines broken at spaces, WIDTH chara
 row() {
     printf '%-6s %-12s %s\n' "$1" "$2" "${3:-}"
     [ "$1" != would ] || would=$((would + 1))
-    [ "$1" != todo ] || todos=$((todos + 1))
+    [ "$1" != todo ] || { todos=$((todos + 1)); [ -z "${TMP:-}" ] || printf '%s\n' "$2" 2>/dev/null >> "$TMP/todo.parts" || :; }   # the parts left to the person: on's ending names only the rest (plan_part_in)
 }
 size_mb() { echo "$(( ($1 + 500000) / 1000000 )) MB"; }   # size_mb BYTES -> "310 MB": decimal megabytes, as a download says them
 fetching() {   # fetching PART WHAT [BYTES] -- the row a fetch prints as it starts, so no step is silent for minutes; none in a dry run, whose would row says it

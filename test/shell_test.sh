@@ -6694,6 +6694,21 @@ _rs="$_rs $(_rso SPARK_SHELL_TEST_TTY=both REPO="$REPO" PATH="$H/rs2:$H/rs0:$PAT
 _rsa() { printf '%b\n' "$1" | env -u WAYLAND_DISPLAY -u DISPLAY -u SWAYSOCK SPARK_SHELL_TEST_TTY=both REPO="$REPO" PATH="$H/rs0:$PATH" sh -c ". '$REPO/test/lang_fixture.sh'; . '$REPO/src/compositor.sh'; . '$REPO/src/setup.sh'; . '$REPO/src/plan.sh'; YES=0; plan_parts_said() { :; }; login_wanted() { :; }; power_now() { echo \"ran \$1\"; }; plan_end" 2>&1 | grep -c 'ran restart$' || :; }
 _rs="$(_rsa SIM) $(_rsa Si) $(_rsa 's\0303\0255') $(_rsa YES) $(_rsa sim) $(_rsa '') $(_rsa n) $(_rsa nao)"
 [ "$_rs" = '1 1 1 1 1 1 0 0' ] && ok "restart offer: SIM, Si, si with its accent and YES restart as sim and a bare Enter do; n and another word do not" || bad "restart offer answer" "$_rs"
+# a restart refused (polkit over ssh, #498): logind's own reason, then the way to restart, and the run ends 0 as finished;
+# a no ends as before. systemctl is the stand-in, asked as power_now asks it: no sudo, no pkexec
+printf '#!/bin/sh\necho "Call to Reboot failed: Access denied" >&2\nexit 1\n' > "$H/rs0/systemctl"; chmod +x "$H/rs0/systemctl"
+_rsr() { printf '%s\n' "$1" | env -u WAYLAND_DISPLAY -u DISPLAY -u SWAYSOCK SPARK_SHELL_TEST_TTY=both REPO="$REPO" PATH="$H/rs0:$PATH" sh -c "set -e; . '$REPO/test/lang_fixture.sh'; . '$REPO/src/compositor.sh'; . '$REPO/src/rows.sh'; . '$REPO/src/setup.sh'; . '$REPO/src/plan.sh'; . '$REPO/src/power.sh'; YES=0; init_shape() { echo systemd; }; plan_parts_said() { echo 'Set up: the terminal, the desktop and the login screen.'; }; login_wanted() { :; }; plan_part_in() { :; }; plan_end; echo \"rc=\$?\"" 2>&1; }
+_rs=$(_rsr y); _rsn=$(_rsr n)
+[ "$_rs" = "
+Set up: the terminal, the desktop and the login screen.
+Restart to reach the login screen.
+restart now? [Y/n] could not: Call to Reboot failed: Access denied
+Restart to reach the login screen.
+rc=0" ] && [ "$_rsn" = "
+Set up: the terminal, the desktop and the login screen.
+Restart to reach the login screen.
+restart now? [Y/n] rc=0" ] && ok "restart offer: a restart logind refuses ends the run as finished, its reason then the way to restart, 0; a no ends as before" || bad "restart refused" "$_rs | $_rsn"
+rm -f "$H/rs0/systemctl"
 
 rm -f "$H/sudo.log"
 fresh

@@ -287,14 +287,15 @@ on_packages() {   # on_packages [desktop|login] -- the packages row: the lists i
         _again="spark-shell on${*:+ $*}"
         if [ -z "$missing" ]; then ok packages "installed"
         elif pkg_nobody; then
-            # nobody to type a password: a desktop or a login asked for waits
-            # for its packages; anything else goes on, as update must
+            # nobody to type a password: on, on desktop and on login wait for
+            # their packages, before the font, the renders and the large
+            # downloads (#493); on terminal goes on, as update must
             _why='sudo once'; [ "$PM" != pacman ] || _why='pacman asks before it upgrades'
-            case ${1:-} in desktop|login) if [ "$MODE" != dry ]; then
+            if [ "$MODE" != dry ] && [ -z "$_ont" ]; then
                 row todo packages "still to install:$missing -- $_again at a terminal ($_why)"
                 echo "$(tl 'spark-shell: the packages are not in; setup stopped before changing shell or desktop files.')" >&2
                 return 1
-            fi ;; esac
+            fi
             row todo packages "still to install:$missing -- $_again at a terminal ($_why); the links and renders need no root, so they go on"
         else
             _install="install$missing ($PM, sudo)"
