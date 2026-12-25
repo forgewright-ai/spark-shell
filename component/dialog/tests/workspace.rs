@@ -55,7 +55,7 @@ fn layout(name: &str, apps: &str, why: &str) -> Value {
 }
 
 fn save_row() -> Value {
-    json!({"id": "layout:save", "sign": "opens", "text": "save this workspace", "columns": [], "more": [], "children": null, "group": null,
+    json!({"id": "layout:save", "sign": "opens", "text": "save as a layout", "columns": [], "more": [], "children": null, "group": null,
         "tool": {"name": "layout_save", "arguments": {}, "ask": ["name"]}})
 }
 
@@ -189,7 +189,7 @@ fn the_list_stands_in_order_with_the_bar_on_the_window_in_front() {
             "capture the screen",
             "capture an area",
             "arrange windows",
-            "save this workspace"
+            "save as a layout"
         ],
         "windows, then layouts, then a menu's rows"
     );
@@ -202,7 +202,7 @@ fn a_window_and_a_layout_are_objects_and_the_rest_a_menus_rows() {
     for name in ["firefox", "writing"] {
         assert!(app.object_pick(pick_of(&app, name)), "{name}");
     }
-    for name in ["capture the screen", "arrange windows", "save this workspace", "stat"] {
+    for name in ["capture the screen", "arrange windows", "save as a layout", "stat"] {
         assert!(!app.object_pick(pick_of(&app, name)), "{name}");
     }
     let t0 = Instant::now();
@@ -323,7 +323,7 @@ fn f2_renames_a_layout_from_its_name_and_a_window_has_none() {
 fn saving_is_a_form_in_the_prompt() {
     let mut app = busy();
     at_workspace(&mut app);
-    app.sel = pick_of(&app, "save this workspace");
+    app.sel = pick_of(&app, "save as a layout");
     app.in_list = true;
     app.enter();
     assert!(matches!(app.mode, Mode::Ask { .. }), "{:?}", app.mode);
@@ -388,7 +388,7 @@ fn f3_previews_a_window_or_a_layout_and_no_letter_or_space_does() {
 
     // a menu's row has no page: F3 does nothing and types nothing
     app.set_draft("");
-    app.sel = pick_of(&app, "save this workspace");
+    app.sel = pick_of(&app, "save as a layout");
     app.in_list = true;
     app.hint_key(HintKey::View);
     assert_eq!(app.view, View::Dest(WORKSPACE_DEST));
@@ -425,7 +425,7 @@ fn preview_bound_to_a_letter_stays_that_letter_in_the_words() {
     assert_eq!(app.view, View::Dest(WORKSPACE_DEST), "with words typed it opens nothing");
     assert_eq!(app.input, "ap", "it is the letter of the search");
     app.set_draft("");
-    app.sel = pick_of(&app, "save this workspace");
+    app.sel = pick_of(&app, "save as a layout");
     app.in_list = true;
     app.hint_key(HintKey::View);
     assert_eq!(app.input, "p", "on a row with no page it is the letter too");
@@ -433,9 +433,9 @@ fn preview_bound_to_a_letter_stays_that_letter_in_the_words() {
 
 fn none_saved() -> Value {
     json!([
-        {"id": "layout:row:none-saved", "sign": "blank", "text": "none saved: save this workspace to keep one", "tool": null, "more": [], "columns": [],
+        {"id": "layout:row:none-saved", "sign": "blank", "text": "none saved", "tool": null, "more": [], "columns": [],
          "children": null, "group": "layouts", "muted": true},
-        {"id": "layout:save", "sign": "opens", "text": "save this workspace", "tool": null, "more": [], "columns": [], "children": null, "group": null, "muted": true}
+        {"id": "layout:save", "sign": "opens", "text": "save as a layout", "tool": null, "more": [], "columns": [], "children": null, "group": null, "muted": true}
     ])
 }
 
@@ -464,7 +464,7 @@ fn nothing_open_and_nothing_saved() {
         app.model_on = on;
         let shown = screen(&mut app);
         assert_eq!(shown.matches("none saved").count(), 1, "one note: {shown}");
-        assert!(shown.contains("none saved: save this workspace to keep one"), "{shown}");
+        assert!(shown.contains("none saved"), "{shown}");
     }
 }
 

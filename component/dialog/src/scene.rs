@@ -2111,7 +2111,17 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             // a heading the rows' words already said stays as it is: translated once (es network, red, never rojo)
             Item::Heading(h) => Some((
                 m.px(36.0),
-                K::Head(if spark_theme::lang::is_said(h) { h.clone() } else { spark_theme::lang::tr(h) }, None),
+                // workspaces' saved layouts have their own word, apart from the keyboard's (es diseños, never distribuciones)
+                K::Head(
+                    if spark_theme::lang::is_said(h) {
+                        h.clone()
+                    } else if h == "layouts" && app.view == View::Dest(crate::app::WORKSPACE_DEST) {
+                        spark_theme::lang::trc("workspaces", h)
+                    } else {
+                        spark_theme::lang::tr(h)
+                    },
+                    None,
+                ),
             )),
             Item::Dest(d) => {
                 let words = app.dest_state(*d).unwrap_or_else(|| spark_theme::lang::tr(DESTS[*d].purpose));

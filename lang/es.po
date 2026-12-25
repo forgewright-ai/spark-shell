@@ -148,6 +148,10 @@ msgstr "ventanas"
 msgid "layouts"
 msgstr "distribuciones"
 
+msgctxt "workspaces"
+msgid "layouts"
+msgstr "diseños"
+
 msgid "cancel"
 msgstr "cancelar"
 

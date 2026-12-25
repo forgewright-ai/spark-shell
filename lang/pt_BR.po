@@ -149,6 +149,10 @@ msgstr "janelas"
 msgid "layouts"
 msgstr "layouts"
 
+msgctxt "workspaces"
+msgid "layouts"
+msgstr "layouts"
+
 msgid "cancel"
 msgstr "cancelar"
 

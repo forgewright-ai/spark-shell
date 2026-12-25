@@ -64,12 +64,11 @@ fn page_of(at: &str) -> Value {
         ]});
     }
     json!({"title": "T24i-30", "state": "1920x1080 60 Hz", "rows": [
-        {"id": "s:on", "text": "in use", "switch": {"on": true, "turn_on": {"name": "display_on", "arguments": a}, "turn_off": {"name": "display_off", "arguments": a}}},
-        {"id": "s:main", "text": "main screen", "columns": ["this one"], "muted": true},
+        {"id": "s:on", "text": "use this screen", "switch": {"on": true, "turn_on": {"name": "display_on", "arguments": a}, "turn_off": {"name": "display_off", "arguments": a}}},
         {"id": "s:mode", "text": "resolution", "sign": "opens", "columns": ["1920x1080 60 Hz"], "children": format!("{}/modes", uri(name)), "choice": true, "row_kind": "choice"},
         {"id": "s:scale", "text": "scale", "step": {"values": values(&["75%", "100%", "125%", "150%", "200%"]), "at": 1, "set": {"name": "display_scale", "arguments": a}, "key": "scale", "words": ["smaller", "larger"]}},
         {"id": "s:turn", "text": "orientation", "step": {"values": values(&["upright", "right", "upside down", "left"]), "at": 0, "set": {"name": "display_transform", "arguments": a}, "key": "transform", "words": ["back", "next"], "kind": "pick"}},
-        {"id": "s:beside", "text": "beside MB16FC", "step": {"values": values(&["left", "right", "above", "below"]), "at": 1, "set": {"name": "display_place", "arguments": a}, "key": "side", "words": ["back", "next"], "kind": "pick"}}
+        {"id": "s:beside", "text": "this screen", "group": "MB16FC", "step": {"values": values(&["left", "right", "above", "below"]), "at": 1, "set": {"name": "display_place", "arguments": a}, "key": "side", "words": ["back", "next"], "kind": "pick"}}
     ]})
 }
 
@@ -581,14 +580,14 @@ fn a_screens_page_is_its_settings_on_one_column() {
     let s = frame(&mut a, 600.0, 800.0);
     // a switch's two cells stand at the column, its word three cells on (line 046)
     let column = word(&s, "on").0 - 3.0 * M.cw;
-    for w in ["this one", "1920x1080 60 Hz", "upright"] {
+    for w in ["1920x1080 60 Hz", "upright"] {
         assert_eq!(word(&s, w).0, column, "{w}");
     }
     // the scale is an amount: the family's gauge from the column, the value after it (v0.190)
     let gauge = words(&s).into_iter().find(|w| w.0.starts_with('\u{25b0}')).unwrap();
     assert_eq!((gauge.1, gauge.4), (column, ACCENT), "the scale's gauge");
     // a pick is the value in use at the column, on its name's line (B)
-    for (name, now) in [("scale", "100%"), ("orientation", "upright"), ("beside MB16FC", "right")] {
+    for (name, now) in [("scale", "100%"), ("orientation", "upright"), ("this screen", "right")] {
         assert_eq!(word(&s, name).1, word(&s, now).1, "{name}");
     }
     assert_eq!(word(&s, "right").0, column, "beside its value");
@@ -910,7 +909,7 @@ fn a_setting_of_names_opens_as_a_list_and_a_pick_sets_it() {
     a.hint_key(HintKey::Enter);
     assert_eq!(a.view, View::Folder(0, format!("{}s:beside", spark_dialog::app::VALUES)));
     let rows = &a.folder.as_ref().unwrap().2;
-    assert_eq!((rows.title.as_str(), rows.state.as_deref()), ("beside MB16FC", Some("right")));
+    assert_eq!((rows.title.as_str(), rows.state.as_deref()), ("this screen", Some("right")));
     let names: Vec<(&str, &str)> = rows.rows.iter().map(|r| (r.text.as_str(), r.sign.as_str())).collect();
     assert_eq!(names, [("left", "blank"), ("right", "check"), ("above", "blank"), ("below", "blank")]);
     word(&frame(&mut a, 600.0, 800.0), "above");
