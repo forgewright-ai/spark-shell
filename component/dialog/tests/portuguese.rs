@@ -279,7 +279,7 @@ fn a_players_title_takes_the_row_up_to_its_name_in_portuguese() {
     assert!(found.is_empty(), "{found:#?}");
 }
 
-/// A place's name longer than its column keeps a space before its words ("espaços de trabalho").
+/// A place's name longer than its column keeps a space before its words ("espacos de trabalho").
 #[test]
 fn every_place_of_home_keeps_a_space_after_its_name() {
     portuguese();

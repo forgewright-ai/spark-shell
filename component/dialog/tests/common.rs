@@ -879,7 +879,7 @@ pub fn picture_at(a: &App, m: &Metrics, points: f64, w: f64, h: f64, name: &str)
 }
 
 /// Every place of home, its name then at least a space before its words, in the language set: in the window and full
-/// screen, and in the terminal (a pt_BR install drew "espaços de trabalho" into its words, 2026-12-25).
+/// screen, and in the terminal (a pt_BR install drew "espacos de trabalho" into its words, 2026-12-25).
 pub fn home_names_keep_a_space() {
     use spark_dialog::app::{Item, DESTS};
     let mut app = App::new(Config::default(), &[]);
