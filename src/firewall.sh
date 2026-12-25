@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- fixed firewall domain operations and exact MCP selections
-# reads: FIREWALL_TMP REPO SCRUB_JQ STATE_DIR TMP
+# reads: REPO SCRUB_JQ STATE_DIR TMP
 # The firewall's read on network (the security ruling of 2026-12-25): a read nobody asked for never asks for a
 # password. Before it, pkcheck asks polkit, with no prompt, whether this provider may read the firewall's status; only
 # its 0 starts the read. A read the person's Enter started may ask; one that was refused, cancelled or ended stays so
