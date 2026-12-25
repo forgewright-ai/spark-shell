@@ -347,7 +347,7 @@ def main():
             n, got = settled()
             ws = workspace_of(n["id"])["name"]
             if where == "minimized":
-                ok(ws == "__i3_scratch" and "on the pad" in said, "%s: foot is minimized, on the pad" % word, (ws, said))
+                ok(ws == "__i3_scratch" and said.startswith("the window is minimized"), "%s: foot is minimized" % word, (ws, said))
             else:
                 ok(ws != "__i3_scratch" and fills(got, place[where]) and where in said,
                    "%s: foot is %s, %s" % (word, "maximized" if where == "maximized" else "on the " + where, got),
@@ -914,7 +914,7 @@ def main():
             n = node(k)
             ws = workspace_of(k)["name"]
             if where == "minimized":
-                ok(ws == "__i3_scratch" and "on the pad" in said, "pad on top, %s: foot is on the pad" % word, (ws, said))
+                ok(ws == "__i3_scratch" and said.startswith("the window is minimized"), "pad on top, %s: foot is minimized" % word, (ws, said))
             else:
                 ok(ws != "__i3_scratch" and fills(rect(n), top[where]),
                    "pad on top, %s: foot is %s, never the pad past the bottom" % (word, where), (rect(n), said))

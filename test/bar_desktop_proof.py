@@ -3489,7 +3489,7 @@ def pad(d):
         d.padded = True
         good, saw = shown()
         env, node = environ_of(pid), d.node(waits.pid) or {}
-        ok(said.returncode == 0 and said.said.startswith(tl("the window is %s", "on the pad")) and d.space_of(waits.pid) == "__i3_scratch"
+        ok(said.returncode == 0 and said.said == tl("the window is %s", tl("minimized: a click or Super+minus restores it")) and d.space_of(waits.pid) == "__i3_scratch"
            and any(mark.startswith("_spark-shell.min.") for mark in node.get("marks", [])) and env.get("WINPAD_PLACE") == "bar" and env.get("WINPAD_BAR_STATE") == str(d.state_file),
            "spark-shell desktop window min: the window waits in the scratchpad under spark-shell's mark, and spark-winpad is started for it, the build SPARK_SHELL_WINPAD names, its place the bar, the default, with the bar's state file named to it",
            (said.said, node.get("marks"), cmdline(pid), env.get("WINPAD_PLACE"), env.get("WINPAD_BAR_STATE")))
