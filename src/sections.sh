@@ -55,7 +55,7 @@ panel_title() {   # panel_title SECTION -> the lines that say what opened the pa
             [ "${_snn:-0}" = 0 ] || _sw="$_sw, $(tln "$_snn" '%d network drive' '%d network drives')"
             echo "$(panel_col storage)$_sw" ;;
         power) _pu=$(power_up); echo "$(panel_col power)${_pu:-$(tl 'lock, log out, shut down')}" ;;
-        about) echo "$(panel_col about)spark-shell $(panel_version) $PANEL_SEP $(tl 'the project, the license, the credits')" ;;
+        about) echo "$(panel_col about)spark-shell $(panel_version) $PANEL_SEP $(tl 'license, credits, keys')" ;;
         system) echo "$(panel_col system)$(system_check_state)" ;;
         layout) _n=$(ls -A "$LAYOUTS_DIR" 2>/dev/null | wc -l | tr -d ' '); _last=''; [ ! -f "$LAYOUT_LAST" ] || _last=$(layout_words "$LAYOUT_LAST")
             if [ "$_n" -eq 0 ]; then echo "$(panel_col layout)$(tl 'none saved')"

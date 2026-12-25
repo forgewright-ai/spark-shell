@@ -266,8 +266,8 @@ msgstr "una conversación, en esta ventana"
 msgid "the last thing done, taken back"
 msgstr "lo último que se hizo, deshecho"
 
-msgid "the project, the license, the credits"
-msgstr "el proyecto, la licencia, los créditos"
+msgid "license, credits, keys"
+msgstr "licencia, créditos, teclas"
 
 msgid "down: no carrier on the wire"
 msgstr "sin conexión: no hay señal en el cable"

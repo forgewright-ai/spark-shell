@@ -267,8 +267,8 @@ msgstr "uma conversa, nesta janela"
 msgid "the last thing done, taken back"
 msgstr "a última ação, desfeita"
 
-msgid "the project, the license, the credits"
-msgstr "o projeto, a licença, os créditos"
+msgid "license, credits, keys"
+msgstr "licença, créditos, teclas"
 
 msgid "down: no carrier on the wire"
 msgstr "inativo: sem sinal no cabo"
