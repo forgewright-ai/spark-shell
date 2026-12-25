@@ -85,8 +85,8 @@
 - Apps: each app row is as tall as other rows, names stand in one
   column, and icons are whole.
 - Help: keys sits under help with its count of shortcuts, a task
-  is said once with no side panel, and the more line counts rows,
-  not lines.
+  is said once with no side panel, the more line counts rows, not
+  lines, and a name on two lines has them 24 px apart.
 
 ## v0.238.2
 

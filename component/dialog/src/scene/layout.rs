@@ -203,8 +203,14 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
             right: area.right,
             top,
             h,
-            // on a whole pixel: a row of an odd height would set its words half a pixel down, blurred
-            mid: (top + h / 2.0).floor(),
+            // on a whole pixel: a row of an odd height would set its words half a pixel down, blurred. A name on
+            // several lines (scene::lines_apart) sets each line 24 px under the one before: its first line at the
+            // foot of its row, the lines after it at the head of theirs
+            mid: match lines_of(rows, at) {
+                Lines::First => (top + h - m.px(12.0)).floor(),
+                Lines::After => (top + m.px(12.0)).floor(),
+                Lines::Alone => (top + h / 2.0).floor(),
+            },
             column,
             pick: row.pick,
             on,
@@ -220,6 +226,23 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
         more_line(pen, rows, area, shape, off);
     }
     off
+}
+
+enum Lines {
+    Alone,
+    First,
+    After,
+}
+
+/// Where a row stands among the lines of one name (scene::lines_apart): the lines after its first are K::Then.
+fn lines_of(rows: &[Row], at: usize) -> Lines {
+    if matches!(rows[at].k, K::Then(_)) {
+        Lines::After
+    } else if rows.get(at + 1).is_some_and(|next| matches!(next.k, K::Then(_))) {
+        Lines::First
+    } else {
+        Lines::Alone
+    }
 }
 
 /// The room of the "N more" line: a list cut at its foot ends on one muted line that says how many rows follow (line
@@ -305,7 +328,7 @@ fn more_line(pen: &mut Pen, rows: &[Row], area: Area, shape: Shape, off: f64) {
             (K::Pair(label, _), Some(K::Pair(..))) => under && label.is_empty(),
             // a wrapped name's next line is the same row, lit and clicked as it (group six: "61 more" in pt_BR where
             // en said "51 more" over the same rows)
-            _ => r.pick.is_some() && at.checked_sub(1).is_some_and(|b| rows[b].pick == r.pick),
+            _ => matches!(r.k, K::Then(_)),
         };
         if y > area.bottom + 0.5 && !goes_on && !matches!(r.k, K::Gap(_) | K::Rule | K::Head(..)) {
             cut.push(match &r.k {
@@ -397,6 +420,7 @@ fn small(t: super::Tones, on: bool) -> super::Rgb {
 fn draw_row(pen: &mut Pen, k: &K, c: &Placed) {
     match k {
         K::Gap(_) => {}
+        K::Then(line) => draw_row(pen, line, c),
         K::Rule => {
             let (m, lit) = (*pen.m, pen.t.lit);
             pen.fill(c.area.left, c.top + m.px(8.0), c.right - c.area.left, 1.0, lit);

@@ -475,6 +475,8 @@ fn about(app: &App, pen: &Pen, it: &Item, area: Area, k: Kind, items: &[Item]) -
     }
     let row = app.prov_of(it).zip(app.row_ref(it));
     let look = match row {
+        // a key of help is said whole on its row: no pane repeats it (group six, built)
+        _ if matches!(it, crate::app::Item::Key(..)) => return (vec![], vec![]),
         _ if k == Kind::Place => frame::place(app, pen, &f, items),
         Some((p, r)) => frame::row(app, pen, p, r, room),
         None => return (vec![], vec![]),

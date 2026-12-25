@@ -4217,6 +4217,9 @@ fn help_keys_is_a_level_under_help_with_no_pane_and_no_foot_line() {
     let path = a.path().expect("a path line");
     assert_eq!((path.parent.as_str(), path.here.as_str()), ("help", "keys"));
     (a.wide, a.wide3, a.pane_fits) = (true, true, true);
+    // lit in the list, as a person's arrow leaves it: the pane once said "open the selected row . Enter" again
+    a.in_list = true;
+    a.rest_light();
     let s = scene(&mut a, 1920.0, 1080.0);
     let said: Vec<String> = words(&s).into_iter().map(|w| w.0).collect();
     let lit = said.iter().find(|w| w.as_str() == "open the selected row").cloned().expect("the lit task");
@@ -4256,6 +4259,11 @@ fn a_facts_long_name_wraps_never_cut() {
     let said: Vec<String> = words(&s).into_iter().map(|w| w.0).collect();
     assert!(!said.iter().any(|w| w.contains('\u{2026}')), "{said:?}");
     assert!(said.iter().any(|w| w == "needs spark"), "{said:?}");
+    // its lines 24 px apart, as a name wraps on every page (group six, built: point 12)
+    let ws = words(&s);
+    let first = ws.iter().find(|w| w.0.starts_with("search by")).expect("the first line");
+    let next = ws.iter().find(|w| w.0.starts_with("means")).expect("the second line");
+    assert_eq!(next.2 - first.2, 24.0, "{first:?} {next:?}");
 }
 
 /// Group six, built (point 1): a typed value stands at the stop as every value does, in the row's size, with no

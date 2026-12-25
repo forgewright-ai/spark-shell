@@ -1628,6 +1628,8 @@ enum End {
 #[derive(Clone, Debug, PartialEq)]
 enum K {
     Gap(f64),
+    /// A line after a name's first, drawn as the line it holds (scene::lines_apart): 24 px under the one before.
+    Then(Box<K>),
     Rule,
     Palette(String, Vec<Rgb>),
     Color(String, String, Rgb),
@@ -1934,7 +1936,7 @@ fn lines_apart(m: &Metrics, first: K, more: Vec<K>, pick: Option<usize>, after: 
         after.push(Row {
             h: if i + 1 == n { line + lift } else { line },
             pick,
-            k,
+            k: K::Then(Box::new(k)),
         });
     }
     (m.row() - lift, first)
@@ -5352,7 +5354,10 @@ mod tests {
             let keyed: Vec<usize> = rows
                 .iter()
                 .enumerate()
-                .filter(|(_, r)| matches!(&r.k, K::One { key: k, .. } if !k.is_empty()))
+                .filter(|(_, r)| {
+                    let k = if let K::Then(line) = &r.k { line.as_ref() } else { &r.k };
+                    matches!(k, K::One { key: k, .. } if !k.is_empty())
+                })
                 .map(|(i, _)| i)
                 .collect();
             let mut p = pen();
