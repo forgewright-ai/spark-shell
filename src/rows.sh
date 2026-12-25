@@ -112,7 +112,7 @@ tool_spec_network() {   # the wired and wifi tools
         wired_method|wifi_method) _ts=${1%%_*} _ta=method _tp=device _tk=string _te='method:off|link-local' _th=fda _tt="$_ts method DEVICE" _td='Turn the selected ipv4 or ipv6 connection off, or give it a link-local address only, with no lease and no router. Use its exact current reference. The connection may drop.' ;;
         wired_dns|wifi_dns) _ts=${1%%_*} _ta=dns _tp=device _tk=string _te='servers:net' _th=fda _tt="$_ts dns DEVICE" _td='Set dns servers for the selected ipv4 or ipv6 connection, or auto for automatic dns servers. Use its exact current reference. A wrong server stops sites from loading.' ;;
         wired_restore|wifi_restore) _ts=${1%%_*} _ta=restore _tp=receipt _tk=string _th=fda _tt="$_ts restore RECEIPT" _td='Undo an ip address change or a wi-fi join from its receipt, keeping other changes. The connection may drop.' ;;
-        wifi_setup)        _ts=wifi _ta=setup _th=dp _tt='wifi setup' _td='Install and start NetworkManager, only where no network manager is installed or configured.' ;;
+        wifi_setup)        _ts=wifi _ta=setup _th=dop _tt='wifi setup' _td='Set up wi-fi in a terminal window: install and start NetworkManager, where nothing holds the wi-fi interface. A person starts it.' ;;
         wifi_hidden)       _ts=wifi _ta=hidden _tp=device _tk=string _te='name:name security:open|wpa2|wpa3' _tq=password _th=fdpa _tt='wifi hidden DEVICE' _td='Join a hidden network on the exact observed Wi-Fi interface, with its case-sensitive name and explicit security. Protected networks need human secure input. Guarded recovery preserves the previous native profile.' ;;
         wifi_connect)      _ts=wifi _ta=connect _tp=name _tk=string _tq=password _th=a _tt='wifi connect ID' _td='Connect to an exact native access point or saved profile from the current Wi-Fi rows. New profiles require human secure input when protected.' ;;
         wifi_disconnect)   _ts=wifi _ta=disconnect _tp=name _tk=string _th=ia _tt='wifi disconnect ID' _td='Disconnect the exact connected native profile from the current Wi-Fi rows.' ;;
@@ -964,7 +964,8 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
             # a tick is never part of a name: a saved network says so in its summary, and where it is out of reach (line 155)
             | (if $s == "wifi" then (" " + $tick + " saved") as $sv | .rows |= map(if (.text | contains($sv)) then
                 .text = (.text | split($sv) | join("")) | .columns = [(if (.columns | index("not in reach")) then "saved, out of range" | tr else ("network|saved" | tr | if . == "network|saved" then "saved" else . end) end)] else . end) else . end)
-            | .rows |= map(if $s == "notes" and (.tool.name // "") == "notes_open" then .tool.said = "edit" else . end)' | provide_rows_more "$1" | provide_rows_place "$1" && _prs=0 || _prs=$?
+            | .rows |= map(if $s == "notes" and (.tool.name // "") == "notes_open" then .tool.said = "edit" else . end)
+            | .rows |= map(if (.tool.name // "") == "wifi_setup" then .tool.said = "set up" else . end)' | provide_rows_more "$1" | provide_rows_place "$1" && _prs=0 || _prs=$?
     PANEL_FACTS=''; THEME_ENUM_NOW=''; WIFI_TOOL_READ=''; WIN_FACTS_READ=''   # the next read sees a palette saved, a manager started meanwhile
     read_once_end; ROWS_READ=''   # and a device plugged in meanwhile
     return "$_prs"

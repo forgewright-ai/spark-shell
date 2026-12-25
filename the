@@ -1,0 +1,1 @@
+{"title":"wifi","state":"not available","rows":[{"id":"wifi:row:setup","sign":"blank","text":"set up wi-fi","tool":{"name":"wifi_setup","arguments":{},"said":"set up"},"more":[],"columns":[],"children":null,"group":null}],"short":["wifi:row:setup"]}

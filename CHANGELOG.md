@@ -11,6 +11,13 @@
 - Wi-fi with no service running, and printing with no CUPS client or
   CUPS not answering, are one fact each, the cause its muted value,
   and no row to choose.
+- Wi-fi with nothing holding its radio has the step set up wi-fi, on
+  Debian for now: a terminal says what it installs and starts, then
+  asks the password. It keeps NetworkManager off a wired link another
+  program holds, and undoes itself where the wired link, the route or
+  name lookup is lost. Held by another program, the page names it. The
+  row install NetworkManager is gone, and network setup takes a typed
+  yes, never --yes.
 - The firewall off dims its rules and add a rule, and refuses them
   before any password. A dimmed pick's chevron is dimmed too.
 - Bluetooth: find new devices stands apart from the devices, a

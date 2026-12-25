@@ -202,11 +202,18 @@ panel_rows_wifi() {   # the radio first, a switch; then one row a network: the o
         off) if [ -n "$_wrw" ]; then printf -- '-\t%s\tpower on\n' "$(tl 'turn on')"; else net_fact wi-fi off power; fi; return 0 ;;
     esac
     [ -n "$(wifi_tool)" ] || {
-        if _package=$(wifi_offer); then printf -- '-\t%s\tsetup\n' "$(tl 'install NetworkManager')"
-        elif wifi_may_not; then net_fact wi-fi 'needs an administrator' power   # this user may not: one fact
-        # one fact, no step: what is missing, and its value muted (the security reviewer, 2026-12-25)
-        elif [ "${PANEL_FACTS:-}" = 1 ]; then wifi_why | { IFS= read -r _wa; IFS= read -r _wb; printf -- '-\t%s\tshow\t|%s|||fault\n' "$_wa" "$_wb"; }
-        else wifi_why | { IFS= read -r _wa; IFS= read -r _wb; printf -- '-\t%s\tshow\t||||fault\n-\t%s\tshow\t||||why\n' "$_wa" "$_wb"; }; fi
+        # one row: the step "set up wi-fi", or a fact (src/devices.sh wifi_step_state): never a line that names a command
+        if wifi_may_not; then net_fact wi-fi 'needs an administrator' power   # this user may not: one fact
+        else _wst=$(wifi_step_state); case $_wst in
+            step) printf -- '-\t%s\tsetup\t||||setup\n' "$(tl 'set up wi-fi')" ;;
+            admin) net_fact wi-fi 'needs an administrator' power ;;
+            'held unknown') net_fact wi-fi 'run by another program' service ;;
+            held\ *) _wsh=${_wst#held }
+                if [ "${PANEL_FACTS:-}" = 1 ]; then printf -- '-\t%s\tshow\t|%s|||service\n' "$(tl wi-fi)" "$(tl 'run by %s' "$(printf '%s' "$_wsh" | cut -c1-20)")"
+                else printf -- '-\t%s\tshow\t||||service\n' "$(tl 'run by %s' "$(printf '%s' "$_wsh" | cut -c1-20)")"; fi ;;
+            setting) net_fact wi-fi 'kept off by a setting' service ;;
+            *) net_fact wi-fi 'no wi-fi service is running' service ;;
+        esac; fi
         return 0
     }
     if [ "$_wrs" = on ]; then

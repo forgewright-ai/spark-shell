@@ -7741,9 +7741,6 @@ msgstr "borrar todo"
 msgid "find new devices"
 msgstr "buscar dispositivos nuevos"
 
-msgid "install NetworkManager"
-msgstr "instalar NetworkManager"
-
 msgid "join a hidden network"
 msgstr "unirse a una red oculta"
 
@@ -8125,9 +8122,6 @@ msgstr "%s %s elige una opción, o di lo que quieres %s %s cierra"
 msgid "%s cannot be read"
 msgstr "no se puede leer %s"
 
-msgid "%s could not be installed"
-msgstr "no se pudo instalar %s"
-
 msgid "%s did not take %s"
 msgstr "%s no tomó %s"
 
@@ -8451,9 +8445,6 @@ msgstr "haría %s en el destino wi-fi nativo elegido"
 
 msgid "would change native network settings for %s"
 msgstr "cambiaría los ajustes de red nativos de %s"
-
-msgid "would install %s and start its service"
-msgstr "instalaría %s e iniciaría su servicio"
 
 msgid "would set language %s"
 msgstr "se pondría el idioma %s"
@@ -12828,9 +12819,6 @@ msgstr "¿Obtener la dirección automáticamente?"
 msgid "Install NetworkManager?"
 msgstr "¿Instalar NetworkManager?"
 
-msgid "NetworkManager installed and running"
-msgstr "NetworkManager instalado y en ejecución"
-
 msgid "the PIN is 1 to 16 characters"
 msgstr "el PIN tiene de 1 a 16 caracteres"
 
@@ -12854,9 +12842,6 @@ msgstr "¿Usar servidores dns automáticos?"
 
 msgid "Use the dns servers %s?"
 msgstr "¿Usar los servidores dns %s?"
-
-msgid "a network manager is already installed"
-msgstr "ya hay un gestor de red instalado"
 
 msgid "add a WireGuard profile"
 msgstr "añadir un perfil de WireGuard"
@@ -12984,9 +12969,6 @@ msgstr "tráfico entrante"
 msgid "install"
 msgstr "instalar"
 
-msgid "installed -- start NetworkManager with your service manager"
-msgstr "instalado -- inicia NetworkManager con tu gestor de servicios"
-
 msgid "ip address"
 msgstr "dirección ip"
 
@@ -13052,12 +13034,6 @@ msgstr "network dns: una interfaz y servidores, separados por comas, o auto"
 
 msgid "network forgotten"
 msgstr "red olvidada"
-
-msgid "network setup needs administrator rights -- run spark-shell desktop network setup"
-msgstr "la configuración de red necesita permisos de administrador -- ejecuta spark-shell desktop network setup"
-
-msgid "network setup unchanged -- run it again with --yes"
-msgstr "network setup sin cambios -- ejecútalo de nuevo con --yes"
 
 msgid "networks in range could not be read"
 msgstr "no se pudieron leer las redes al alcance"
@@ -13223,9 +13199,6 @@ msgstr "esa regla cambió -- vuelve a abrir el cortafuegos"
 
 msgid "the firewall helper is missing or old"
 msgstr "falta el programa auxiliar del cortafuegos o es antiguo"
-
-msgid "the network group applies at your next login"
-msgstr "el grupo network se aplica en tu próximo inicio de sesión"
 
 msgid "the next change records it"
 msgstr "el próximo cambio lo registra"
@@ -13678,3 +13651,73 @@ msgstr "red"
 
 msgid "cups client missing"
 msgstr "falta el cliente cups"
+
+msgid "wi-fi is not set up from here on this computer"
+msgstr "el wi-fi no se configura desde aquí en este equipo"
+
+msgid "set up wi-fi"
+msgstr "configurar el wi-fi"
+
+msgid "installs %s"
+msgstr "instala %s"
+
+msgid "starts NetworkManager, now and at every start"
+msgstr "inicia NetworkManager, ahora y en cada inicio"
+
+msgid "keeps NetworkManager off the wired links: writes %s"
+msgstr "mantiene NetworkManager fuera de las conexiones por cable: escribe %s"
+
+msgid "adds you to the group network"
+msgstr "te añade al grupo network"
+
+msgid "if the wired link or name lookup is lost, it turns NetworkManager off again"
+msgstr "si se pierde la conexión por cable o la resolución de nombres, vuelve a apagar NetworkManager"
+
+msgid "would set up wi-fi in a terminal window"
+msgstr "configuraría el wi-fi en una ventana de terminal"
+
+msgid "wi-fi is not set up without a typed yes"
+msgstr "el wi-fi no se configura sin escribir yes"
+
+msgid "run by another program"
+msgstr "usado por otro programa"
+
+msgid "run by %s"
+msgstr "usado por %s"
+
+msgid "kept off by a setting"
+msgstr "bloqueado por un ajuste"
+
+msgid "%s already keeps devices from NetworkManager: nothing was changed"
+msgstr "%s ya mantiene dispositivos fuera de NetworkManager: no se cambió nada"
+
+msgid "writing %s: NetworkManager leaves the wired links alone"
+msgstr "escribiendo %s: NetworkManager deja en paz las conexiones por cable"
+
+msgid "you are in the group %s from your next login"
+msgstr "estarás en el grupo %s desde tu próximo inicio de sesión"
+
+msgid "checking the wired link and name lookup"
+msgstr "comprobando la conexión por cable y la resolución de nombres"
+
+msgid "lost: the wired address %s"
+msgstr "perdido: la dirección por cable %s"
+
+msgid "lost: the default route through %s"
+msgstr "perdida: la ruta predeterminada por %s"
+
+msgid "lost: name lookup (%s)"
+msgstr "perdida: la resolución de nombres (%s)"
+
+msgid "turning NetworkManager off and removing its wired setting"
+msgstr "apagando NetworkManager y quitando su ajuste de cable"
+
+msgid "the network is back as it was: NetworkManager is installed and off"
+msgstr "la red volvió a como estaba: NetworkManager está instalado y apagado"
+
+msgid "the network is not back as it was: check the wired link"
+msgstr "la red no volvió a como estaba: revisa la conexión por cable"
+
+msgctxt "hint"
+msgid "set up"
+msgstr "configurar"

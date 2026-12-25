@@ -763,7 +763,17 @@ step_said() {   # step_said STEP -> KEY<tab>WORDS per key lib/step_root.sh says,
         bad-argument "$(tl 'the step was given something it does not take: nothing was changed')" \
         installing "$(tl 'installing %s' @@)" \
         starting "$(tl 'starting %s' @@)" \
-        no-service "$(tl 'the %s service is missing' @@)"
+        no-service "$(tl 'the %s service is missing' @@)" \
+        setting "$(tl '%s already keeps devices from NetworkManager: nothing was changed' @@)" \
+        wired "$(tl 'writing %s: NetworkManager leaves the wired links alone' @@)" \
+        group "$(tl 'you are in the group %s from your next login' @@)" \
+        checking "$(tl 'checking the wired link and name lookup')" \
+        lost-address "$(tl 'lost: the wired address %s' @@)" \
+        lost-route "$(tl 'lost: the default route through %s' @@)" \
+        lost-names "$(tl 'lost: name lookup (%s)' @@)" \
+        undoing "$(tl 'turning NetworkManager off and removing its wired setting')" \
+        back "$(tl 'the network is back as it was: NetworkManager is installed and off')" \
+        not-back "$(tl 'the network is not back as it was: check the wired link')"
 }
 help_keys() {   # -> SUBJECT<tab>WHAT<tab>ACTIONS[<tab>WORDS], a desktop key a row by its actions' names in the sway config (# action:); home.py help says the keys they have now
     printf '%s\n' \
