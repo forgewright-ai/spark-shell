@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --------------------------------------------------------- a quiet login
-# sets: ARCH_HOOKS ARCH_KNOWN BOOT_LOUD CMDLINE_DROPIN GETTY_CONF GRUB_DROPIN GRUB_FAILED_WAIT GRUB_OPEN GRUB_TEXT_BLACK KERNEL_MADE KERNEL_WORDS LOADER_CONF ON_UPDATE PLY_CONF RC_LOCAL SCREEN_DIR SCREEN_DISKS SCREEN_GRUB SCREEN_LEFT SCREEN_NAME UNAME_OFF
+# sets: ARCH_HOOKS ARCH_KNOWN BOOT_LOUD CMDLINE_DROPIN GETTY_CONF GRUB_DROPIN GRUB_FAILED_WAIT GRUB_OPEN GRUB_TEXT_BLACK KERNEL_MADE KERNEL_WORDS LOADER_CONF ON_UPDATE PLY_ALT PLY_CONF PLY_POWEROFF PLY_REBOOT RC_LOCAL SCREEN_DIR SCREEN_DISKS SCREEN_GRUB SCREEN_LEFT SCREEN_NAME UNAME_OFF
 # reads: CURSOR_ON DISTRO MODE OS PM QUIET_MARK QUIET_WORDS REBUILD REPO ROOT SPLASH_MARK STATE_DIR TMP
 # A bare `login:`: /etc/motd empty, update-motd.d/10-uname not executable,
 # /etc/issue the cursor-on escape alone (a console that lost its cursor
@@ -622,11 +622,14 @@ screen_extras() {   # screen_extras FAMILY -> the family's own files the boot sc
         debian) echo etc/initramfs-tools/conf.d/zz-spark-shell-quiet ;;   # plymouth's framebuffer in the image
         void|opensuse|fedora) echo etc/dracut.conf.d/zz-spark-shell-quiet.conf ;;   # plymouth in the image
         arch) [ -n "$(arch_hooks_have plymouth)" ] || echo "$ARCH_HOOKS" ;;   # plymouth in HOOKS, where it is not yet
-        ubuntu) if ubuntu_dracut; then echo etc/dracut.conf.d/zz-spark-shell-quiet.conf; else echo etc/initramfs-tools/conf.d/zz-spark-shell-quiet; fi ;;
-        all) printf '%s\n' etc/initramfs-tools/conf.d/zz-spark-shell-quiet etc/dracut.conf.d/zz-spark-shell-quiet.conf "$ARCH_HOOKS" etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-quiet.conf; return 0 ;;
+        ubuntu) if ubuntu_dracut; then echo etc/dracut.conf.d/zz-spark-shell-quiet.conf; else echo etc/initramfs-tools/conf.d/zz-spark-shell-quiet; fi
+            printf '%s\n' "$PLY_REBOOT" "$PLY_POWEROFF" ;;   # no plymouth at restart and power off while the theme is there
+        all) printf '%s\n' etc/initramfs-tools/conf.d/zz-spark-shell-quiet etc/dracut.conf.d/zz-spark-shell-quiet.conf "$ARCH_HOOKS" etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-quiet.conf "$PLY_REBOOT" "$PLY_POWEROFF"; return 0 ;;
     esac
     [ "$(init_shape)" != systemd ] || [ -z "$(ply_quit_line)" ] || echo etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-quiet.conf   # only where the distro's unit keeps the splash
 }
+PLY_REBOOT=etc/systemd/system/plymouth-reboot.service.d/zz-spark-shell-quiet.conf
+PLY_POWEROFF=etc/systemd/system/plymouth-poweroff.service.d/zz-spark-shell-quiet.conf
 ply_quit_line() {   # -> the distro's own plymouth-quit.service ExecStart line with --retain-splash taken out, when it has one; nothing when it
     # quits plainly or is not there. A splash kept with nothing graphical after it leaves tty1 black (no login screen, or one that failed)
     for _qu in "$ROOT/usr/lib/systemd/system/plymouth-quit.service" "$ROOT/lib/systemd/system/plymouth-quit.service"; do
@@ -693,7 +696,40 @@ screen_extra_text() {   # screen_extra_text PATH -> its lines
         */dracut.conf.d/*) if [ "$(os_id)" = ubuntu ]; then ubuntu_dracut_text; else echo 'add_dracutmodules+=" plymouth "'; fi ;;
         */mkinitcpio.conf.d/*) arch_hooks_want ;;
         */plymouth-quit.service.d/*) printf '%s\n' '[Service]' 'ExecStart=' "$(ply_quit_line)" ;;
+        */plymouth-reboot.service.d/*|*/plymouth-poweroff.service.d/*) printf '%s\n' '[Unit]' "ConditionPathExists=!/$SCREEN_DIR" ;;
     esac
+}
+# Ubuntu with initramfs-tools: its plymouth hook packs the theme default.plymouth names, not plymouthd.conf's. On registers
+# ours there at the lowest priority and sets it, the choice it found recorded first; off and a failed on put it back
+PLY_ALT=$STATE_DIR/plymouth-alternative   # "auto|manual PATH": default.plymouth as on found it
+ply_alt_ours() { echo "$ROOT/$SCREEN_DIR/$SCREEN_NAME.plymouth"; }
+ply_alt_query() { command -v update-alternatives >/dev/null 2>&1 && update-alternatives --query default.plymouth 2>/dev/null; }   # -> its Link, Status, Value and each Alternative; false when it is not there
+ply_alt_field() { sed -n "s/^$1: //p" "$TMP/alt" | head -1; }   # ply_alt_field NAME -> that line of the last query
+ply_alt_put() {   # ply_alt_put FAMILY -- ours registered and set where the alternative is there; false when it does not read back as ours
+    [ "$1" = ubuntu ] && ! ubuntu_dracut || return 0
+    ply_alt_query > "$TMP/alt" || return 0
+    _ao=$(ply_alt_ours); _al=$(ply_alt_field Link) || _al=''; _as=$(ply_alt_field Status) || _as=''; _av=$(ply_alt_field Value) || _av=''
+    if [ "$_av" != "$_ao" ] || [ ! -f "$PLY_ALT" ]; then   # on again while ours is set: the first record stays
+        [ "$_av" != "$_ao" ] || { _as=auto; _av=''; }
+        mkdir_private "$STATE_DIR"; printf '%s %s\n' "$_as" "$_av" > "$PLY_ALT"
+    fi
+    root_do update-alternatives --install "${_al:-/usr/share/plymouth/themes/default.plymouth}" default.plymouth "$_ao" 0 >/dev/null 2>&1 \
+        && root_do update-alternatives --set default.plymouth "$_ao" >/dev/null 2>&1 || :
+    ply_alt_query > "$TMP/alt" || :
+    _av=$(ply_alt_field Value) || _av=''
+    [ "$_av" = "$_ao" ] && return 0
+    _rb=${_av##*/}; _rb=${_rb%.plymouth}; return 1
+}
+ply_alt_back() {   # default.plymouth as on found it, while ours is still its choice; then ours out of it (auto comes back by itself)
+    _ao=$(ply_alt_ours)
+    if ply_alt_query > "$TMP/alt" && grep -qxF "Alternative: $_ao" "$TMP/alt"; then
+        _am=''; _av=''; [ ! -f "$PLY_ALT" ] || read -r _am _av < "$PLY_ALT" || :
+        if [ "$(ply_alt_field Value)" = "$_ao" ] && [ "$_am" = manual ] && [ -n "$_av" ] && grep -qxF "Alternative: $_av" "$TMP/alt"; then
+            root_do update-alternatives --set default.plymouth "$_av" >/dev/null 2>&1 || :
+        fi
+        root_do update-alternatives --remove default.plymouth "$_ao" >/dev/null 2>&1 || :
+    fi
+    rm -f "$PLY_ALT"
 }
 screen_lang() {   # -> en | pt_BR | es: the system's language; any other is English
     _sl=$(sed -n 's/^LANG=//p' "$ROOT/etc/locale.conf" "$ROOT/etc/default/locale" 2>/dev/null | tr -d '"' | head -1)
@@ -842,6 +878,7 @@ screen_traces() {   # -> true when a file of the boot screen's is there (also on
     [ -e "$ROOT/$SCREEN_DIR" ] || [ -L "$ROOT/$SCREEN_DIR" ] || [ -e "$ROOT/$SCREEN_GRUB" ] || [ -e "$ROOT/$PLY_CONF.spark-shell-orig" ] || [ -e "$ROOT/$PLY_CONF.spark-shell-none" ] && return 0
     for _sx in $(screen_extras all); do [ ! -e "$ROOT/$_sx" ] || return 0; done
     [ -z "$(marked "$ROOT/$RC_LOCAL" "$QUIET_MARK")" ] || return 0
+    [ ! -f "$PLY_ALT" ] || return 0
     return 1
 }
 screen_put() {   # screen_put LANG WORDS FAMILY -- the theme, the GRUB lines, the family's files and the Theme= line, each checked where root alone writes; false, all put back and said, when the theme read back is not ours
@@ -865,6 +902,11 @@ screen_put() {   # screen_put LANG WORDS FAMILY -- the theme, the GRUB lines, th
     { root_read "$_pc" || :; } > "$TMP/ply"
     ply_theme "$TMP/ply" "$SCREEN_NAME" > "$TMP/ply.new"; root_put "$TMP/ply.new" "$_pc"
     mkdir_private "$STATE_DIR"; cksum < "$TMP/ply.new" > "$SCREEN_LEFT"
+    _rb=''
+    if ! ply_alt_put "$3"; then
+        screen_back
+        row todo quiet "$(tl 'boot screen: plymouth reads theme %s, all put back' "${_rb:-nothing}")"; acting=0; return 1
+    fi
     _rt=$(screen_readback "$3")   # read back by the family's own tool, before any rebuild
     if [ -n "$_rt" ]; then
         _rb=''; ! command -v "$_rt" >/dev/null 2>&1 || _rb=$(root_do "$_rt" 2>/dev/null) || _rb=''
@@ -875,6 +917,7 @@ screen_put() {   # screen_put LANG WORDS FAMILY -- the theme, the GRUB lines, th
     fi
 }
 screen_back() {   # every file of the boot screen out, plymouthd.conf back: the first copy where it is as on left it, else its Theme= line alone
+    ply_alt_back   # before our theme folder goes
     root_do rm -rf "$ROOT/$SCREEN_DIR"
     root_do rm -f "$ROOT/$SCREEN_GRUB"
     for _sx in $(screen_extras all); do root_do rm -f "$ROOT/$_sx"; done

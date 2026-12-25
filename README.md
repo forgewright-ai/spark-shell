@@ -27,9 +27,9 @@ also at boot. On a Mac it sets a terminal profile instead.
 `spark-shell on login` puts a login screen on tty1 from the next boot.
 `spark-shell quiet boot on` changes how the machine boots: a plain
 boot screen, "loading operating system" in the system's language until
-the login screen, and in its place the question for a disk's password.
-It holds no name of the system or the machine. A serial console, a disk
-that unlocks by itself, or one not proven yet keeps the plain quiet boot.
+the login screen. It holds no name of the system or the machine. A
+computer with an encrypted disk or a serial console keeps the plain
+quiet boot.
 During a long disk check the line keeps moving. Press Esc to see the
 messages.
 
@@ -142,6 +142,8 @@ start a rescue system. Then by hand, as root inside the installed one:
     rm /etc/default/grub.d/zz-spark-shell-quiet.cfg
     rm /etc/grub.d/99_spark_shell_quiet
     sed -i '/^Theme=spark-shell-quiet$/d' /etc/plymouth/plymouthd.conf
+    update-alternatives --remove default.plymouth \
+        /usr/share/plymouth/themes/spark-shell-quiet/spark-shell-quiet.plymouth
     update-initramfs -u -k all
     update-grub
     systemctl disable greetd

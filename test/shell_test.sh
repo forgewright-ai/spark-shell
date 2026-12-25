@@ -525,7 +525,27 @@ echo "dracut \$*" >> "$H/log"
 exec "$H/lx/pack-image" "\$2" "\$3"
 EOF
     printf '#!/bin/sh\nexit 0\n' > "$H/lx/xbps-query"   # every package there: nothing is installed
-    chmod +x "$H/lx/pack-image" "$H/lx/update-initramfs" "$H/lx/lsinitramfs" "$H/lx/lsinitrd" "$H/lx/plymouth-set-default-theme" "$H/lx/cryptsetup" "$H/lx/grub-script-check" "$H/lx/dracut" "$H/lx/xbps-query"
+    # default.plymouth as dpkg's update-alternatives keeps it: $H/alt.list (PRIORITY PATH a line) and $H/alt.mode (auto, or
+    # manual PATH); no $H/alt.list: no such alternative. $H/fail-alt: --install and --set refuse
+    cat > "$H/lx/update-alternatives" <<EOF
+#!/bin/sh
+echo "update-alternatives \$*" >> "$H/log"
+l=$H/alt.list; m=$H/alt.mode
+[ -f "\$l" ] || { echo "update-alternatives: error: no alternatives for default.plymouth" >&2; exit 2; }
+best() { sort -n "\$l" | tail -1 | cut -d' ' -f2-; }
+has() { cut -d' ' -f2- "\$l" | grep -qxF -- "\$1"; }
+drop() { awk -v p="\$1" '{ q = \$0; sub(/^[^ ]* /, "", q) } q != p' "\$l" > "\$l.new"; mv "\$l.new" "\$l"; }
+md=auto; mv=''; [ ! -f "\$m" ] || read -r md mv < "\$m" || :
+case \$1 in
+    --query) v=\$mv; [ "\$md" = manual ] || v=\$(best)
+        printf 'Name: default.plymouth\nLink: /usr/share/plymouth/themes/default.plymouth\nStatus: %s\nBest: %s\nValue: %s\n' "\$md" "\$(best)" "\$v"
+        while read -r p a; do printf '\nAlternative: %s\nPriority: %s\n' "\$a" "\$p"; done < "\$l" ;;
+    --install) [ ! -e "$H/fail-alt" ] || exit 2; drop "\$4"; echo "\$5 \$4" >> "\$l" ;;
+    --set) [ ! -e "$H/fail-alt" ] && has "\$3" || exit 2; echo "manual \$3" > "\$m" ;;
+    --remove) drop "\$3"; [ "\$mv" != "\$3" ] || echo auto > "\$m" ;;
+esac
+EOF
+    chmod +x "$H/lx/pack-image" "$H/lx/update-initramfs" "$H/lx/lsinitramfs" "$H/lx/lsinitrd" "$H/lx/plymouth-set-default-theme" "$H/lx/cryptsetup" "$H/lx/grub-script-check" "$H/lx/dracut" "$H/lx/xbps-query" "$H/lx/update-alternatives"
 }
 L() { PATH=$H/lx:$PATH sh "$SH" "$@"; }   # spark-shell as the uname stub says
 
@@ -4013,6 +4033,76 @@ screen_fixture; printf 'ID=ubuntu\n' > "$H/os-release"; mkdir -p "$H/root/usr/li
 L quiet boot on --yes >/dev/null 2>&1 || :
 [ "$(cat "$H/root/etc/initramfs-tools/conf.d/zz-spark-shell-quiet" 2>/dev/null)" = FRAMEBUFFER=y ] && [ ! -e "$H/root/etc/dracut.conf.d/zz-spark-shell-quiet.conf" ] \
     && ok "boot screen (Ubuntu 24.04, initramfs-tools with dracut-install's folder): the framebuffer line as on Debian, no dracut file" || bad "boot screen Ubuntu initramfs-tools" "$(ls -R "$H/root/etc")"
+# restart and power off on Ubuntu: plymouth's own units stand down while our theme is there, by a drop-in each (no mask); off takes both out
+_pr=$H/root/etc/systemd/system/plymouth-reboot.service.d/zz-spark-shell-quiet.conf; _pp=$H/root/etc/systemd/system/plymouth-poweroff.service.d/zz-spark-shell-quiet.conf
+_pw=$(printf '[Unit]\nConditionPathExists=!/usr/share/plymouth/themes/spark-shell-quiet')
+[ "$(cat "$_pr" 2>/dev/null)" = "$_pw" ] && [ "$(cat "$_pp" 2>/dev/null)" = "$_pw" ] && [ "$(qrow)" = "ok     quiet        login loud, boot quiet, the boot screen" ] \
+    && ok "plymouth_reboot_poweroff_dropins_on (Ubuntu): a drop-in for plymouth-reboot and plymouth-poweroff, the theme folder's condition alone" || bad "plymouth reboot dropins on" "$(cat "$_pr" "$_pp" 2>&1)"
+L quiet boot off >/dev/null 2>&1 || :
+[ ! -e "$_pr" ] && [ ! -e "$_pp" ] && ok "plymouth_reboot_poweroff_dropins_off (Ubuntu): both gone after off" || bad "plymouth reboot dropins off" "$(ls -R "$H/root/etc/systemd" 2>&1)"
+screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :
+[ -d "$sd" ] && [ ! -e "$_pr" ] && [ ! -e "$_pp" ] && ok "plymouth_reboot_poweroff_dropins: none on another family (Debian)" || bad "plymouth reboot dropins debian" "$(ls -R "$H/root/etc/systemd" 2>&1)"
+# Ubuntu 24.04 with initramfs-tools: its plymouth hook packs the theme default.plymouth names. On records the choice, registers
+# ours at the lowest priority and sets it; off and a failed on put the choice back while ours is still it, then remove ours
+alt_fixture() {   # alt_fixture [auto|manual PATH] -- Ubuntu 24.04, default.plymouth with bgrt (110) and spinner (70)
+    screen_fixture; printf 'ID=ubuntu\n' > "$H/os-release"; mkdir -p "$H/root/usr/lib/dracut"; : > "$H/root/usr/lib/dracut/dracut-install"
+    printf '110 /usr/share/plymouth/themes/bgrt/bgrt.plymouth\n70 /usr/share/plymouth/themes/spinner/spinner.plymouth\n' > "$H/alt.list"; cp "$H/alt.list" "$H/alt.list0"
+    echo "${1:-auto}" > "$H/alt.mode"
+    ours=$H/root/usr/share/plymouth/themes/spark-shell-quiet/spark-shell-quiet.plymouth; arec=$HOME/.local/state/spark-shell/plymouth-alternative
+}
+alt_back() { cmp -s "$H/alt.list" "$H/alt.list0" && [ "$(cat "$H/alt.mode")" = "$1" ] && [ ! -e "$arec" ]; }   # alt_back MODE -- the list as before, the mode MODE, no record
+alt_fixture
+out=$(L quiet boot on --yes 2>&1 || :)
+[ "$(cat "$H/alt.mode")" = "manual $ours" ] && grep -qx "0 $ours" "$H/alt.list" && [ "$(cat "$arec" 2>/dev/null)" = 'auto /usr/share/plymouth/themes/bgrt/bgrt.plymouth' ] \
+    && [ "$(grep -E '^(update-alternatives --(install|set)|update-initramfs)' "$H/log" | paste -sd, -)" = "update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth $ours 0,update-alternatives --set default.plymouth $ours,update-initramfs -u" ] \
+    && [ "$(printf '%s\n' "$out" | tail -1)" = 'The boot is quiet from the next boot.' ] \
+    && ok "default_plymouth_on_registers_and_sets: the choice recorded first (auto), ours at priority 0 and set, before the image's rebuild" || bad "default.plymouth on" "$out $(cat "$H/log" "$H/alt.mode" "$arec" 2>&1)"
+: > "$H/log"; L quiet boot off >/dev/null 2>&1 || :
+alt_back auto && ! grep -q -- '--set' "$H/log" && [ "$(grep -n 'update-alternatives --remove\|update-initramfs' "$H/log" | head -1 | cut -d: -f2-)" = "update-alternatives --remove default.plymouth $ours" ] \
+    && ok "default_plymouth_off_from_auto: ours removed before the image's rebuild, auto again, no --set" || bad "default.plymouth off auto" "$(cat "$H/log" "$H/alt.mode" "$H/alt.list")"
+alt_fixture 'manual /usr/share/plymouth/themes/spinner/spinner.plymouth'; L quiet boot on --yes >/dev/null 2>&1 || :; L quiet boot off >/dev/null 2>&1 || :
+alt_back 'manual /usr/share/plymouth/themes/spinner/spinner.plymouth' && grep -qx 'update-alternatives --set default.plymouth /usr/share/plymouth/themes/spinner/spinner.plymouth' "$H/log" \
+    && ok "default_plymouth_off_from_a_manual_choice: the person's spinner set again, then ours removed" || bad "default.plymouth off manual" "$(cat "$H/log" "$H/alt.mode")"
+alt_fixture 'manual /usr/share/plymouth/themes/spinner/spinner.plymouth'; L quiet boot on --yes >/dev/null 2>&1 || :
+printf '110 /usr/share/plymouth/themes/bgrt/bgrt.plymouth\n0 %s\n' "$ours" > "$H/alt.list"; printf '110 /usr/share/plymouth/themes/bgrt/bgrt.plymouth\n' > "$H/alt.list0"   # spinner removed since
+: > "$H/log"; L quiet boot off >/dev/null 2>&1 || :
+alt_back auto && ! grep -q -- '--set' "$H/log" && ok "default_plymouth_off_from_a_manual_choice_gone_since: no --set, ours removed, auto again" || bad "default.plymouth off manual gone" "$(cat "$H/log" "$H/alt.mode")"
+alt_fixture; L quiet boot on --yes >/dev/null 2>&1 || :; PATH=$H/lx:$PATH update-alternatives --set default.plymouth /usr/share/plymouth/themes/spinner/spinner.plymouth; : > "$H/log"
+L quiet boot off >/dev/null 2>&1 || :
+alt_back 'manual /usr/share/plymouth/themes/spinner/spinner.plymouth' && ! grep -q -- '--set' "$H/log" && grep -qx "update-alternatives --remove default.plymouth $ours" "$H/log" \
+    && ok "default_plymouth_off_after_the_person_picked_another: only ours removed, their spinner stays" || bad "default.plymouth off picked" "$(cat "$H/log" "$H/alt.mode")"
+alt_fixture 'manual /usr/share/plymouth/themes/spinner/spinner.plymouth'; : > "$H/fail-image"; _b0=$(root_sums)
+out=$(L quiet boot on --yes 2>&1 || :)
+alt_back 'manual /usr/share/plymouth/themes/spinner/spinner.plymouth' && [ "$(root_sums)" = "$_b0" ] && printf '%s\n' "$out" | grep -qx 'todo   quiet        boot screen: the rebuild failed, all put back' \
+    && ok "default_plymouth_a_failed_on_puts_it_back: a rebuild that fails, the person's spinner set again, ours removed, every file as before" || bad "default.plymouth failed on" "$out $(cat "$H/log" "$H/alt.mode")"
+alt_fixture; : > "$H/fail-alt"; _b0=$(root_sums)
+out=$(L quiet boot on --yes 2>&1 || :)
+alt_back auto && [ "$(root_sums)" = "$_b0" ] && [ ! -e "$sd" ] && printf '%s\n' "$out" | grep -qx 'todo   quiet        boot screen: plymouth reads theme bgrt, all put back' && ! grep -q '^update-initramfs -u$' "$H/log" \
+    && ok "default_plymouth_a_failed_on_puts_it_back: ours refused by update-alternatives, all put back before any rebuild, one row" || bad "default.plymouth refused" "$out $(cat "$H/log")"
+alt_fixture; rm -f "$H/alt.list" "$H/alt.list0"; L quiet boot on --yes >/dev/null 2>&1 || :; L quiet boot off >/dev/null 2>&1 || :
+_an=$(grep -E 'update-alternatives --(install|set|remove)' "$H/log" || :)
+screen_fixture; printf '110 /usr/share/plymouth/themes/bgrt/bgrt.plymouth\n' > "$H/alt.list"; echo auto > "$H/alt.mode"; L quiet boot on --yes >/dev/null 2>&1 || :; L quiet boot off >/dev/null 2>&1 || :
+_an="$_an$(grep -E 'update-alternatives --(install|set|remove)' "$H/log" || :)"
+[ -z "$_an" ] && ok "default_plymouth_untouched: Ubuntu without default.plymouth, and Debian (another family) with it: no update-alternatives change" || bad "default.plymouth untouched" "$_an"
+# check: another installed kernel whose image still has the distro's splash (on rebuilds the newest alone) is not red
+screen_fixture; mkdir -p "$H/root/usr/lib/modules/0.0.1-old" "$H/root/boot"; printf 'usr/lib/modules\nusr/share/plymouth/themes/bgrt/bgrt.plymouth\n' > "$H/root/boot/initrd.img-0.0.1-old"
+L quiet boot on --yes >/dev/null 2>&1 || :
+grep -q bgrt "$H/root/boot/initrd.img-0.0.1-old" && [ "$(qrow)" = "ok     quiet        login loud, boot quiet, the boot screen, GRUB's messages hidden (spark-shell quiet boot off brings them back)" ] \
+    && ok "check_another_kernel_with_the_distro_splash_is_not_red: an older kernel's image with bgrt, check ok" || bad "check other kernel" "$(qrow)"
+# boot_tools: a tool the comparison needs missing is said before anything changes
+screen_fixture; _b0=$(root_sums)
+( PATH=$H/lx:$PATH without_tools "$H/no-cmp" cmp )
+out=$(PATH=$H/no-cmp sh "$SH" quiet boot on --yes 2>&1 || :)
+[ "$(root_sums)" = "$_b0" ] && [ -z "$(rebuilds)" ] && [ ! -e "$sd" ] && printf '%s\n' "$out" | grep -qx 'todo   quiet        boot: cmp is not here, so the boot stays as it is' \
+    && ok "boot_tools_no_cmp: on without cmp says so in one row, nothing written, nothing rebuilt" || bad "boot_tools no cmp" "$out $(rebuilds)"
+# an image with our two settings (the framebuffer file, our Theme line) and no theme: clean after the undo and after off
+screen_fixture; : > "$H/nopack"; L quiet boot on --yes >/dev/null 2>&1 || :
+_ni=$H/root/boot/initrd.img-$(uname -r); _iu=$(cat "$_ni" 2>/dev/null || :)
+rm -f "$H/nopack"; mkdir -p "$H/root/usr/lib/modules/0.0.1-old"; printf 'usr/lib/modules\nconf/conf.d/zz-spark-shell-quiet\nplymouthd.conf Theme=spark-shell-quiet\n' > "$H/root/boot/initrd.img-0.0.1-old"
+L quiet boot on --yes >/dev/null 2>&1 || :; L quiet boot off >/dev/null 2>&1 || :
+_io=$(cat "$H/root/boot/initrd.img-0.0.1-old")
+printf '%s\n' "$_iu" | grep -qx 'plymouthd.conf Theme=bgrt' && ! printf '%s\n%s\n' "$_iu" "$_io" | grep -q 'spark-shell-quiet' && printf '%s\n' "$_io" | grep -qx 'plymouthd.conf Theme=bgrt' \
+    && ok "image_with_our_two_settings_and_no_theme: clean after the undo of a failed on, and an older kernel's such image clean after off" || bad "image two settings" "undo: $_iu // off: $_io"
 # --- the boot screen, stage 2: Arch with GRUB, openSUSE with classic GRUB, Fedora with grubby
 cfg_stub() {   # cfg_stub NAME -- grub-mkconfig or grub2-mkconfig: grub.cfg at -o, the quiet line where our marked lines are (not with $H/nowords), our part where our file is
     cat > "$H/lx/$1" <<EOF

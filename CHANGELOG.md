@@ -4,20 +4,23 @@
 
 - `spark-shell quiet boot on` now sets up a plain boot screen on
   Debian, Ubuntu, Void, Arch with GRUB, openSUSE with classic GRUB and
-  Fedora: "loading operating system" with dots at the top left, "press
-  ESC for boot menu" for two seconds, and "disk password:" where a disk
-  asks for one. It is in English, Portuguese or Spanish, from the
+  Fedora: "loading operating system" with dots at the top left, and
+  "press ESC for boot menu" for two seconds. It is in English,
+  Portuguese or Spanish, from the
   system's language, and names no system or machine. It uses the
   distribution's own plymouth and rebuilds the boot image;
   `spark-shell quiet boot off` puts every file back and rebuilds the
   image of every installed kernel that holds the screen. Shutdown and
-  restart show no words. A serial console,
-  a disk that unlocks by itself, an encrypted disk not tested with it
-  and a Debian whose boot image dracut builds
-  keep the plain quiet boot, and one row says why. On Void, one line of
+  restart show no words. A computer with an encrypted disk, a serial
+  console and a Debian whose boot image dracut builds keep the plain
+  quiet boot, and one row says why. On Void, one line of
   spark-shell's in `/etc/rc.local` ends plymouth before the services; an
   rc.local that is not executable or can end early keeps the plain
   quiet boot.
+- On Ubuntu 24.04 the boot screen is also set as plymouth's
+  `default.plymouth` choice, and `spark-shell quiet boot off` puts the
+  earlier choice back. On Ubuntu, plymouth does not start at restart
+  and power off while the boot screen is on.
 - With the boot screen, GRUB's own "Loading Linux" text is hidden on
   Debian, Void, Arch and openSUSE. Esc in the first two seconds opens a readable menu, and
   GRUB's text stays as it is where it has a password or colors of its
