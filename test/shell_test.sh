@@ -11060,6 +11060,24 @@ for _lt in $(grep -oE 'test/[A-Za-z0-9_]+\.(py|sh)' "$REPO/.github/workflows/ci.
     done
 done
 [ -z "$_lb" ] && ok "test/lane.sh: for every test ci.yml names, each job asked for comes with every job of the full list it needs" || bad "lane needs" "$_lb"
+# a standard change on a branch leaves these six to the release branch and main, by name: one more left out, or a build
+# or a check among them, fails here. A guarded change and --full leave none
+_lleft='ubuntu arch void opensuse macos desktop-more'; _lbranch=$_lfull
+for _j in $_lleft; do case $_lbranch in *" $_j "*) ;; *) _lb="$_lb [$_j is no job of the full list]" ;; esac; _lbranch=$(printf '%s\n' "$_lbranch" | sed "s/ $_j / /"); done
+[ "$(printf 'lib/home.py\n' | sh "$REPO/test/lane.sh" --paths | sed -n 's/^jobs=//p')" = "$_lbranch" ] || _lb="$_lb [a standard change]"
+[ "$(printf 'spark-shell\nlib/home.py\n' | sh "$REPO/test/lane.sh" --paths | sed -n 's/^jobs=//p')" = "$_lfull" ] || _lb="$_lb [a guarded change]"
+[ "$(sh "$REPO/test/lane.sh" --full | sed -n 's/^jobs=//p')" = "$_lfull" ] || _lb="$_lb [--full]"
+[ -z "$_lb" ] && ok "test/lane.sh: a standard change runs every build, the plain user's suite, the suite and the desktop on Debian and Fedora; the other families, by name, are left to the release branch and main; a guarded one leaves none" || bad "lane branch" "$_lb"
+# and it leaves out no test: each one ci.yml runs is run by lint or by a job a standard change asks for, so a break shows on
+# the branch. test/deadline.py alone is macOS's, which has no timeout of its own
+_lb=''; _ln=0; _lsj=$(printf 'lib/home.py\n' | sh "$REPO/test/lane.sh" --paths | sed -n 's/^jobs=//p')
+for _lt in $(sed -E 's/(^|[[:space:]])#.*//' "$REPO/.github/workflows/ci.yml" | grep -oE 'test/[A-Za-z0-9_]+\.(py|sh)' | sort -u); do
+    [ "$_lt" != test/deadline.py ] || continue
+    _ln=$((_ln + 1)); _lj=$(sed -E 's/(^|[[:space:]])#.*//' "$REPO/.github/workflows/ci.yml" | awk -v p="$_lt" '/^jobs:/ { f = 1; next } f && /^  [a-z][a-z0-9-]*:[[:space:]]*$/ { j = $1; sub(/:$/, "", j); next } f && index($0, p) { print j }' | sort -u)
+    _lg=''; for _j in $_lj; do case " lint$_lsj" in *" $_j "*) _lg=1 ;; esac; done
+    [ -n "$_lg" ] || _lb="$_lb [$_lt: $(printf '%s' "$_lj" | tr '\n' ' ')alone]"
+done
+[ -z "$_lb" ] && [ "$_ln" -ge 40 ] && ok "test/lane.sh: every test ci.yml runs is run by a job of a standard change, but macOS's own deadline" || bad "lane leaves a test out" "$_ln tests$_lb"
 # a standard change of one area asks for that area's jobs, not all 35 (CI's cut of 2026-12-19): one proof its own rows; one
 # leaf component, its pin line alone too, the fast rows, its build, its deny and what uses its build. A component beside the shell's
 # catalogs, two components, a shared crate, a proof no job names or a helper every proof takes ask for every job
@@ -11086,22 +11104,22 @@ _lj=$(_la component/dialog/src/main.rs); _lhas "$_lj" "debian fedora dialog dial
 _lb=''
 for _lc in "component/dialog/src/main.rs lang/es.po" test/desk.py component/theme/src/lib.rs "component/bar/src/main.rs component/ear/src/main.rs" test/touchscreen.py "test/bar_desktop_proof.py lib/apps.py"; do
     # shellcheck disable=SC2086   # the paths, a word each
-    [ "$(_la $_lc)" = "$_lfull" ] || _lb="$_lb [$_lc: $(_la $_lc)]"
+    [ "$(_la $_lc)" = "$_lbranch" ] || _lb="$_lb [$_lc: $(_la $_lc)]"
 done
-[ -z "$_lb" ] && ok "test/lane.sh: the dialog beside the shell's catalogs, a helper every proof takes, a shared crate, two components and a proof no job names ask for every job" || bad "lane stays whole" "$_lb"
+[ -z "$_lb" ] && ok "test/lane.sh: the dialog beside the shell's catalogs, a helper every proof takes, a shared crate, two components and a proof no job names ask for every job of a standard change" || bad "lane stays whole" "$_lb"
 # a fast path beside one area keeps the fast lane's rules: over its size every job, and a changed test no fast row runs
 # asks for the job that does. A proof lint alone reads is no area: no job runs it, so every job
 _ln() { _ll=$1; shift; printf '%s\n' "$@" | sh "$REPO/test/lane.sh" --paths --lines "$_ll" | sed -n 's/^jobs=//p'; }
 _lb=''
-[ "$(_ln 401 src/bar.sh test/bar_desktop_proof.py)" = "$_lfull" ] || _lb="$_lb [401 lines beside a proof: $(_ln 401 src/bar.sh test/bar_desktop_proof.py)]"
+[ "$(_ln 401 src/bar.sh test/bar_desktop_proof.py)" = "$_lbranch" ] || _lb="$_lb [401 lines beside a proof: $(_ln 401 src/bar.sh test/bar_desktop_proof.py)]"
 _lj=$(_ln 400 src/bar.sh test/bar_desktop_proof.py); _lhas "$_lj" 'debian fedora desktop touch' && _lnot "$_lj" 'linux macos' || _lb="$_lb [400 lines beside a proof: $_lj]"
 _lj=$(_ln 401 test/bar_desktop_proof.py); _lhas "$_lj" 'desktop touch' && _lnot "$_lj" 'linux macos' || _lb="$_lb [a proof alone, 401 lines: $_lj]"
 _lj=$(_la test/saver_test.py test/journeys.py); _lhas "$_lj" 'debian fedora savers desktop' && _lnot "$_lj" 'linux macos' || _lb="$_lb [a test beside a proof: $_lj]"
 for _lc in test/wifi_proof.sh "src/bar.sh test/wifi_proof.sh" test/dhcp_proof.sh test/login_upgrade_proof.sh; do
     # shellcheck disable=SC2086   # the paths, a word each
-    [ "$(_la $_lc)" = "$_lfull" ] || _lb="$_lb [$_lc: $(_la $_lc)]"
+    [ "$(_la $_lc)" = "$_lbranch" ] || _lb="$_lb [$_lc: $(_la $_lc)]"
 done
-[ -z "$_lb" ] && ok "test/lane.sh: a fast path beside one area keeps the fast lane's size and runs a changed test's own job; a proof lint alone reads asks for every job" || bad "lane beside an area" "$_lb"
+[ -z "$_lb" ] && ok "test/lane.sh: a fast path beside one area keeps the fast lane's size and runs a changed test's own job; a proof lint alone reads asks for every job of a standard change" || bad "lane beside an area" "$_lb"
 # lint, plan, pins and green are never the lane's to skip: no one's if: reads the jobs the plan asks for, so a narrowed
 # lane keeps them (pins holds a moved pin line to its build)
 _lb=''
