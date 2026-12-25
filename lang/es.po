@@ -13292,3 +13292,15 @@ msgstr "una línea silenciosa en /etc/default/grub perdió la marca de spark-she
 
 msgid "edit or remove it in /etc/default/grub"
 msgstr "edítala o quítala en /etc/default/grub"
+
+msgid "boot: root found no entry in /boot/loader/entries"
+msgstr "boot: root no encontró ninguna entrada en /boot/loader/entries"
+
+msgid "boot entries not read"
+msgstr "entradas de arranque no leídas"
+
+msgid "a boot entry lost a quiet word of spark-shell's and stays as yours"
+msgstr "una entrada de arranque perdió una palabra silenciosa de spark-shell y queda como tuya"
+
+msgid "edit it with grubby"
+msgstr "edítala con grubby"

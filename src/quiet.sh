@@ -107,23 +107,25 @@ suse_classic() {   # openSUSE with classic GRUB and its grub.cfg: not systemd-bo
 grub_file_ok() {   # /etc/default/grub is a plain file sh can parse: marked lines go at its end
     [ ! -L "$ROOT/etc/default/grub" ] && [ -f "$ROOT/etc/default/grub" ] && sh -n "$ROOT/etc/default/grub" 2>/dev/null
 }
-boot_shape() {   # -> grub | void | archgrub | suse | fedora | uki, or a refusal word: mac | wsl | arch | grub2 | nogrub | suse-bls | grubfile | fedora-expands
+fedora_expands() { grep -qsE '^[[:space:]]*(export[[:space:]]+)?GRUB_CMDLINE_LINUX=.*[$`]' "$ROOT/etc/default/grub"; }   # grubby would write it back expanded
+boot_shape() {   # boot_shape [system] -> grub | void | archgrub | suse | fedora | uki, or a refusal word: mac | wsl | arch | grub2 | nogrub | suse-bls | grubfile | fedora-expands
+    # (system: the system's own shape whatever /etc/default/grub became since: what a rebuild or off runs)
     if [ "$OS" = Darwin ]; then echo mac
     elif is_wsl; then echo wsl
     elif uki_here; then echo uki
     elif [ "$DISTRO" = arch ]; then
-        if [ -f "$ROOT/etc/default/grub" ] && have_tool grub-mkconfig; then if grub_file_ok; then echo archgrub; else echo grubfile; fi
+        if [ -f "$ROOT/etc/default/grub" ] && have_tool grub-mkconfig; then if [ "${1:-}" = system ] || grub_file_ok; then echo archgrub; else echo grubfile; fi
         else echo arch; fi
     elif [ -f "$ROOT/etc/default/grub" ] && have_grub2_mkconfig && case $(os_id) in opensuse*|fedora) ;; *) false ;; esac; then
         case $(os_id) in
-            opensuse*) if ! suse_classic; then echo suse-bls; elif grub_file_ok; then echo suse; else echo grubfile; fi ;;
+            opensuse*) if ! suse_classic; then echo suse-bls; elif [ "${1:-}" = system ] || grub_file_ok; then echo suse; else echo grubfile; fi ;;
             fedora)   # grubby writes every boot entry (BLS); a GRUB_CMDLINE_LINUX that expands would be written back expanded
                 if ! have_tool grubby || [ ! -d "$ROOT/boot/loader/entries" ]; then echo grub2
-                elif grep -qsE '^[[:space:]]*(export[[:space:]]+)?GRUB_CMDLINE_LINUX=.*[$`]' "$ROOT/etc/default/grub"; then echo fedora-expands
+                elif [ "${1:-}" != system ] && fedora_expands; then echo fedora-expands
                 else echo fedora; fi ;;
         esac
     elif [ -f "$ROOT/etc/default/grub" ] && have_update_grub; then
-        if [ "$DISTRO" != void ]; then echo grub; elif grub_file_ok; then echo void; else echo grubfile; fi
+        if [ "$DISTRO" != void ]; then echo grub; elif [ "${1:-}" = system ] || grub_file_ok; then echo void; else echo grubfile; fi
     elif [ -f "$ROOT/etc/default/grub" ] && have_grub2_mkconfig; then echo grub2
     else echo nogrub; fi
 }
@@ -155,11 +157,11 @@ pending_add() { pending_has "$1" && return 0; mkdir_private "$STATE_DIR"; printf
 pending_drop() { [ -f "$REBUILD" ] || return 0; grep -vx "$1" "$REBUILD" > "$TMP/pending" || true; if [ -s "$TMP/pending" ]; then cp "$TMP/pending" "$REBUILD"; else rm -f "$REBUILD"; fi; }
 boot_rebuild() {   # boot_rebuild grub|uki|image -- update-grub, mkinitcpio -P or the family's own image rebuild as root; the pending mark goes when it held
     case $1 in
-        grub) _bg=$(grub_mkconfig "$(boot_shape)")
+        grub) _bg=$(grub_mkconfig "$(boot_shape system)")
             # shellcheck disable=SC2086   # the family's command and its words
             set -- grub $_bg ;;
         image) [ -e "$ROOT/$SCREEN_DIR" ] || { images_clear; return; }   # the theme gone: every image that still holds it
-            _bi=$(screen_image "$(screen_family "$(boot_shape)")"); [ -n "$_bi" ] || { pending_drop image; return 0; }
+            _bi=$(screen_image "$(screen_family "$(boot_shape system)")"); [ -n "$_bi" ] || { pending_drop image; return 0; }
             # shellcheck disable=SC2086   # the family's command and its words
             set -- image $_bi ;;
         *) set -- uki mkinitcpio -P ;;
@@ -230,9 +232,10 @@ boot_apply() {
         void) need quiet "boot: lines added at the end of /etc/default/grub, /etc/rc.conf and /$GETTY_CONF; update-grub (sudo)" || return 0 ;;
         uki) need quiet "boot: /$CMDLINE_DROPIN, the preset's --splash turned off, loader.conf timeout 0; mkinitcpio -P (sudo)" || return 0 ;;
         archgrub|suse) need quiet "boot: lines added at the end of /etc/default/grub; $(grub_mkconfig "$shape") (sudo)" || return 0 ;;
-        fedora) need quiet "boot: $(fedora_new_words) on every boot entry by grubby; $(grub_mkconfig "$shape") (sudo)" || return 0 ;;
+        fedora) need quiet "boot: $(if fedora_entries >/dev/null; then fedora_new_words; else echo 'quiet words (the boot entries not read without root)'; fi) on every boot entry by grubby; $(grub_mkconfig "$shape") (sudo)" || return 0 ;;
     esac
     root_ready quiet || return 0
+    [ "$shape" != fedora ] || fedora_ready || return 0
     pending_add "$kind"   # before a file changes
     case $shape in
         grub|void|archgrub|suse|fedora) plain_keep "$shape"; plain_put "$shape" || { pending_drop "$kind"; row todo quiet "boot: the change touched more than spark-shell's words, all put back"; acting=0; return 0; } ;;
@@ -254,7 +257,7 @@ plain_files() {   # plain_files SHAPE -> the files the plain quiet boot writes o
         grub) echo "$ROOT/$GRUB_DROPIN" ;;
         void) printf '%s\n' "$ROOT/etc/default/grub" "$ROOT/etc/rc.conf" "$ROOT/$GETTY_CONF" ;;
         archgrub|suse) echo "$ROOT/etc/default/grub" ;;
-        fedora) printf '%s\n' "$ROOT/etc/default/grub" "$ROOT/etc/kernel/cmdline"; fedora_entries ;;
+        fedora) printf '%s\n' "$ROOT/etc/default/grub" "$ROOT/etc/kernel/cmdline"; fedora_entries || : ;;
     esac
 }
 GRUB_OPEN=$STATE_DIR/grub.open   # /etc/default/grub had no newline after its last line before our lines: off takes the one ours needed out again
@@ -303,8 +306,24 @@ plain_restore() {   # plain_restore SHAPE -- each file plain_put may have writte
 # GRUB_CMDLINE_LINUX has yet (it drops a word of the same name first: a person's loglevel=7 would go), never console=;
 # the words added are recorded before the change, and off removes those alone. Fedora's own rhgb and quiet stay.
 KERNEL_WORDS=$STATE_DIR/kernel-words   # the words grubby added, one line
-KERNEL_MADE=$STATE_DIR/kernel-cmdline.made   # /etc/kernel/cmdline was not there before: grubby made it
-fedora_entries() { for _fe in "$ROOT"/boot/loader/entries/*.conf; do [ -f "$_fe" ] && echo "$_fe"; done; }
+KERNEL_MADE=$STATE_DIR/kernel-cmdline.made   # the cksum of /etc/kernel/cmdline as grubby made it at on (none there before): off removes only that file
+# grubby makes /boot/loader/entries root's alone (0700): root lists and reads it. Without a password (a dry run, check)
+# a closed folder is not read, never taken as empty
+root_free() { if [ -n "$ROOT" ] && [ -z "${SPARK_SHELL_TEST_SUDO:-}" ]; then return 0; fi; [ "$(id -u)" -eq 0 ] || sudo -n true 2>/dev/null; }
+fedora_entries() {   # -> each boot entry; false when none was found or the folder could not be read (root asked only after fedora_ready)
+    _fd=$ROOT/boot/loader/entries
+    if [ -r "$_fd" ] && [ -x "$_fd" ]; then _fl=$(for _fe in "$_fd"/*.conf; do [ -f "$_fe" ] && echo "$_fe"; done; :)
+    elif [ -n "${FEDORA_ROOT:-}" ] || root_free; then
+        _fl=$(root_do sh -c 'for f in "$1"/*.conf; do [ -f "$f" ] && echo "$f"; done; :' sh "$_fd" 2>/dev/null) || _fl=''
+    else return 1; fi
+    [ -n "$_fl" ] || return 1
+    printf '%s\n' "$_fl"
+}
+fedora_ready() {   # after root_ready: root lists the boot entries; none found is a refusal
+    FEDORA_ROOT=1
+    fedora_entries >/dev/null && return 0
+    row todo quiet "$(tl 'boot: root found no entry in /boot/loader/entries')"; acting=0; return 1
+}
 fedora_has() {   # -> every word of the kernel lines now: each entry's options, /etc/kernel/cmdline, GRUB_CMDLINE_LINUX
     { for _fe in $(fedora_entries); do root_read "$_fe" | sed -n 's/^options[[:space:]]//p'; done
       root_read "$ROOT/etc/kernel/cmdline" 2>/dev/null || :
@@ -317,46 +336,63 @@ fedora_new_words() {   # -> the quiet words whose name is not on the kernel line
         awk -F= -v n="${_fw%%=*}" '$1 == n { f = 1 } END { exit !f }' "$TMP/khas" || printf '%s ' "$_fw"
     done | sed 's/ $//'
 }
-fedora_words_in() {   # every boot entry carries every word we recorded
-    _fr=$(cat "$KERNEL_WORDS" 2>/dev/null) || return 1
-    for _fe in $(fedora_entries); do
+fedora_state() {   # -> in (every entry carries every recorded word), gone (none carries any), theirs (a person took one off an
+    # entry or changed its value: that entry is theirs), unread (no entry could be read)
+    _fr=$(cat "$KERNEL_WORDS" 2>/dev/null) || { echo gone; return 0; }
+    _fl=$(fedora_entries) || { echo unread; return 0; }
+    _fin=0; _fout=0
+    for _fe in $_fl; do
         root_read "$_fe" | sed -n 's/^options[[:space:]]//p' | tr ' \t' '\n\n' > "$TMP/kopt"
-        for _fw in $_fr; do grep -qx "$_fw" "$TMP/kopt" || return 1; done
+        for _fw in $_fr; do if grep -qxF -- "$_fw" "$TMP/kopt"; then _fin=1; else _fout=1; fi; done
     done
+    if [ "$_fout" = 0 ]; then echo in; elif [ "$_fin" = 0 ]; then echo gone; else echo theirs; fi
 }
+fedora_words_in() { case $(fedora_state) in in|theirs) return 0 ;; *) return 1 ;; esac; }   # on is done: every entry carries our words, or the person's own change of them
 kwords_out() {   # kwords_out FILE WORDS... -> FILE's words, quotes apart, WORDS taken out: what must match before and after grubby
     _kf=$1; shift
     tr -s ' \t' '  ' < "$_kf" | sed 's/"/ " /g' | awk -v w=" $* " '{ o = ""; for (i = 1; i <= NF; i++) if (index(w, " " $i " ") == 0) o = o " " $i; print o }'
 }
-fedora_put() {   # the words grubby adds, recorded first; every copy compared after: only our words may differ, else all back and false
-    _fn=$(fedora_new_words)
-    rm -f "$TMP/kwords.old" "$TMP/kmade.old"; mkdir_private "$STATE_DIR"
-    [ ! -f "$KERNEL_WORDS" ] || cp "$KERNEL_WORDS" "$TMP/kwords.old"; [ ! -f "$KERNEL_MADE" ] || : > "$TMP/kmade.old"
-    [ -e "$ROOT/etc/kernel/cmdline" ] || : > "$KERNEL_MADE"
-    printf '%s\n' "$(cat "$TMP/kwords.old" 2>/dev/null) $_fn" | tr -s ' ' | sed 's/^ //; s/ $//' > "$KERNEL_WORDS"   # recorded before the change, with the words of an earlier on
-    [ -n "$_fn" ] || return 0
-    root_do grubby --update-kernel=ALL --args="$_fn" </dev/null >/dev/null 2>&1 || { plain_restore fedora; fedora_back; return 1; }
+fedora_held() {   # fedora_held WORDS -- after grubby: each file plain_keep copied differs from its copy only by WORDS
     _pk=0
     for _pf in $(plain_files fedora); do
         _pk=$((_pk + 1))
-        [ -e "$TMP/keep.$_pk" ] || continue   # not there before: grubby's own (/etc/kernel/cmdline, recorded)
+        [ -e "$TMP/keep.$_pk" ] || continue   # not there before: grubby's own /etc/kernel/cmdline
         root_read "$_pf" > "$TMP/kafter" 2>/dev/null || : > "$TMP/kafter"
         # shellcheck disable=SC2086   # the words
-        [ "$(kwords_out "$TMP/kafter" $_fn)" = "$(kwords_out "$TMP/keep.$_pk" $_fn)" ] || { plain_restore fedora; fedora_back; return 1; }
+        [ "$(kwords_out "$TMP/kafter" $1)" = "$(kwords_out "$TMP/keep.$_pk" $1)" ] || return 1
     done
+}
+fedora_put() {   # the words grubby adds, recorded first; every copy compared after: only our words may differ, else all back and false
+    _fn=$(fedora_new_words)
+    rm -f "$TMP/kwords.old" "$TMP/kmade.old"; mkdir_private "$STATE_DIR"
+    [ ! -f "$KERNEL_WORDS" ] || cp "$KERNEL_WORDS" "$TMP/kwords.old"; [ ! -f "$KERNEL_MADE" ] || cp "$KERNEL_MADE" "$TMP/kmade.old"
+    printf '%s\n' "$(cat "$TMP/kwords.old" 2>/dev/null) $_fn" | tr -s ' ' | sed 's/^ //; s/ $//' > "$KERNEL_WORDS"   # recorded before the change, with the words of an earlier on
+    [ -n "$_fn" ] || return 0
+    root_do grubby --update-kernel=ALL --args="$_fn" </dev/null >/dev/null 2>&1 || { plain_restore fedora; fedora_back; return 1; }
+    fedora_held "$_fn" || { plain_restore fedora; fedora_back; return 1; }
+    # /etc/kernel/cmdline grubby made now (none before), or made at an earlier on and written again now: its sum, for off
+    if { [ -e "$TMP/keep.2.none" ] || [ -f "$TMP/kmade.old" ]; } && root_exists "$ROOT/etc/kernel/cmdline"; then root_read "$ROOT/etc/kernel/cmdline" | cksum > "$KERNEL_MADE"; fi
 }
 fedora_forget() { rm -f "$KERNEL_WORDS" "$KERNEL_MADE"; }
 fedora_back() {   # the records as this run found them, after its grubby change was put back
     if [ -f "$TMP/kwords.old" ]; then cp "$TMP/kwords.old" "$KERNEL_WORDS"; else rm -f "$KERNEL_WORDS"; fi
-    [ -f "$TMP/kmade.old" ] || rm -f "$KERNEL_MADE"
+    if [ -f "$TMP/kmade.old" ]; then cp "$TMP/kmade.old" "$KERNEL_MADE"; else rm -f "$KERNEL_MADE"; fi
 }
-fedora_off() {   # the recorded words out of every entry, /etc/kernel/cmdline gone where grubby made it
+fedora_off() {   # the recorded words out of every entry, checked as on checks; /etc/kernel/cmdline gone only if still the one grubby made
     [ -f "$KERNEL_WORDS" ] || return 0
-    _fr=$(cat "$KERNEL_WORDS")
-    if [ -n "$_fr" ] && ! root_do grubby --update-kernel=ALL --remove-args="$_fr" </dev/null >/dev/null 2>&1; then
-        row todo quiet "boot: grubby --remove-args failed -- spark-shell quiet boot off runs it again"; acting=0; return 1
+    FEDORA_ROOT=1
+    if fedora_expands; then row todo quiet "boot: $(boot_refusal fedora-expands)"; acting=0; return 1; fi
+    fedora_entries >/dev/null || { row todo quiet "$(tl 'boot: root found no entry in /boot/loader/entries')"; acting=0; return 1; }
+    _fr=$(cat "$KERNEL_WORDS"); _fmade=''
+    if [ -f "$KERNEL_MADE" ] && root_exists "$ROOT/etc/kernel/cmdline" && [ "$(root_read "$ROOT/etc/kernel/cmdline" | cksum)" = "$(cat "$KERNEL_MADE")" ]; then _fmade=1; fi
+    if [ -n "$_fr" ]; then
+        plain_keep fedora
+        if ! root_do grubby --update-kernel=ALL --remove-args="$_fr" </dev/null >/dev/null 2>&1; then
+            row todo quiet "boot: grubby --remove-args failed -- spark-shell quiet boot off runs it again"; acting=0; return 1
+        fi
+        fedora_held "$_fr" || { plain_restore fedora; row todo quiet "boot: the change touched more than spark-shell's words, all put back"; acting=0; return 1; }
     fi
-    [ ! -f "$KERNEL_MADE" ] || root_do rm -f "$ROOT/etc/kernel/cmdline"
+    [ -z "$_fmade" ] || root_do rm -f "$ROOT/etc/kernel/cmdline"
     fedora_forget
 }
 boot_left() {   # boot_left on|off -- on terminal --yes (update's on): the boot not as this release sets it is said, never changed
@@ -365,7 +401,7 @@ boot_left() {   # boot_left on|off -- on terminal --yes (update's on): the boot 
 boot_rebuilt() {   # boot_rebuilt grub|uki -- the rebuild, and for GRUB its artifact read back: grub.cfg carries the line (Fedora: every boot entry its words)
     boot_rebuild "$1" || return 1
     [ "$1" = grub ] || return 0
-    _rs=$(boot_shape)
+    _rs=$(boot_shape system)
     if [ "$_rs" = fedora ]; then fedora_words_in && return 0
     else root_do grep -q 'loglevel=3' "$(grub_cfg "$_rs")" 2>/dev/null && return 0; fi
     pending_add grub   # the rebuild did not hold
@@ -547,7 +583,7 @@ image_holds() {   # image_holds FAMILY IMAGE -- 0: the image holds our theme, 1:
 }
 images_clear() {   # every installed kernel's image that holds our theme, or could not be read, rebuilt one at a time (a kernel
     # update packs the theme in by itself); the first that fails or still holds it stops the rest, the rebuild stays pending, the row names it
-    _cf=$(screen_family "$(boot_shape)"); [ -n "$_cf" ] || { pending_drop image; return 0; }
+    _cf=$(screen_family "$(boot_shape system)"); [ -n "$_cf" ] || { pending_drop image; return 0; }
     screen_images "$_cf" > "$TMP/images"
     while read -r _cv _ci; do
         _ch=0; image_holds "$_cf" "$_ci" || _ch=$?
@@ -630,8 +666,13 @@ arch_hooks() {   # -> the words of HOOKS in /etc/mkinitcpio.conf, or nothing whe
     printf '%s\n' "$_aw"
 }
 arch_hooks_have() { case " $(arch_hooks) " in *" $1 "*) echo "$1" ;; esac; }   # arch_hooks_have WORD -> WORD when HOOKS has it
-arch_hooks_want() {   # -> our HOOKS line: the words of /etc/mkinitcpio.conf, plymouth right after udev or systemd
-    printf 'HOOKS=(%s)\n' "$(for _aw in $(arch_hooks); do printf '%s ' "$_aw"; case $_aw in udev|systemd) printf 'plymouth ' ;; esac; done | sed 's/ $//')"
+arch_hooks_want() {   # -> our mkinitcpio.conf.d file: bash, read after the person's files, plymouth after udev or systemd in HOOKS as it is then
+    cat <<'HOOKS_FILE'
+case " ${HOOKS[*]} " in
+    *" plymouth "*) ;;
+    *) _ss=(); for _sh in "${HOOKS[@]}"; do _ss+=("$_sh"); case $_sh in udev|systemd) _ss+=(plymouth) ;; esac; done; HOOKS=("${_ss[@]}"); unset _ss _sh ;;
+esac
+HOOKS_FILE
 }
 screen_extra_text() {   # screen_extra_text PATH -> its lines
     case $1 in
@@ -856,6 +897,7 @@ screen_apply() {   # screen_apply SHAPE -- quiet boot's new form, whole; false w
     _sfs=$( { plain_files "$1" | sed "s|^$ROOT||"; screen_extras "$_sfam" | sed 's|^|/|'; [ "$_sfam" != void ] || echo "$(tl 'a line of %s' "/$RC_LOCAL")"; } | sed 's/$/, /' | tr -d '\n')
     need quiet "boot: the boot screen: $(printf '%s, ' $PKG_BOOT)/$SCREEN_DIR, /$SCREEN_GRUB, $_sfs the Theme line of /$PLY_CONF; $(screen_image "$_sfam") and $(grub_mkconfig "$1") (sudo)" || return 0
     root_ready quiet || return 0
+    [ "$1" != fedora ] || fedora_ready || return 0
     _sw=$(screen_header); [ -z "$_sw" ] || { row skip quiet "$_sw"; return 1; }   # before anything is installed: left alone means nothing of it
     _spk=''; for _sp in $PKG_BOOT; do pkg_installed "$_sp" || _spk="$_spk $_sp"; done
     # shellcheck disable=SC2086
@@ -975,8 +1017,10 @@ check_quiet() {
             nogrub) say="$say, boot na (no GRUB)" ;;
             suse-bls|grubfile|fedora-expands) say="$say, boot na" ;;
             *)
-                if ! boot_quiet "$shape"; then say="$say, boot loud"; st=fail
+                if [ "$shape" = fedora ] && [ -f "$KERNEL_WORDS" ] && [ "$(fedora_state)" = unread ]; then say="$say, $(tl 'boot entries not read')"; [ "$st" = fail ] || { st=warn; wrem=$(tl 'spark-shell check as root reads it'); }
+                elif ! boot_quiet "$shape"; then say="$say, boot loud"; st=fail
                 elif pending_has "$kind" || pending_has image; then say="$say, boot quiet but its rebuild failed"; st=fail
+                elif [ "$shape" = fedora ] && [ "$(fedora_state)" = theirs ]; then say="$say, $(tl "a boot entry lost a quiet word of spark-shell's and stays as yours")"; [ "$st" = fail ] || { st=warn; wrem=$(tl 'edit it with grubby'); }
                 elif [ "$kind" = grub ] && [ "$shape" != fedora ] && [ -r "$(grub_cfg "$shape")" ] && ! grep -q 'loglevel=3' "$(grub_cfg "$shape")"; then say="$say, boot loud (grub.cfg lacks the quiet line)"; st=fail
                 elif _cl=loglevel=3 && { [ "$shape" != fedora ] || _cl=$(cut -d' ' -f1 "$KERNEL_WORDS"); } && [ -n "$_cl" ] && [ -r "$ROOT/proc/cmdline" ] && ! grep -q -- "$_cl" "$ROOT/proc/cmdline"; then
                     say="$say, boot quiet after a reboot"; [ "$st" = fail ] || st=warn
