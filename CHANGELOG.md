@@ -59,8 +59,7 @@
   printer works at once. openSUSE has no step: only root adds printers
   there. CUPS still silent after it is a fact. An account CUPS refuses
   reads needs an administrator.
-- A dimmed pick's chevron is dimmed too. Rules are added, changed and
-  removed while the firewall is off, as v0.238.1 did.
+- A dimmed pick's chevron is dimmed too.
 - Bluetooth: find new devices stands apart from the devices, a
   device's forget wears its key, and on a turned screen a lit
   device's actions show beside the page, as a printer's do.
