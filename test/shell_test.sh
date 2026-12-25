@@ -3478,9 +3478,77 @@ out=$(L quiet boot off)
 ck=$(L check || true)
 printf '%s\n' "$ck" | grep -q '^FAIL   quiet        login loud, boot still quiet (QUIET_BOOT=no) -- spark-shell on (sudo once)$' && ok "check: a pending rebuild is a FAIL" || bad "check pending" "$(printf '%s\n' "$ck" | grep quiet)"
 rm -f "$H/fail"; : > "$H/log"
-L on terminal --yes >/dev/null
+L quiet boot off >/dev/null
 grep -qx update-grub "$H/log" && [ ! -e "$HOME/.local/state/spark-shell/boot-rebuild" ] && cmp -s "$H/root/etc/default/grub" "$H/grub.orig" \
-    && ok "on: the pending update-grub runs again and the mark goes" || bad "rebuild retry" "$(cat "$H/log")"
+    && ok "quiet boot off again: the pending update-grub runs again and the mark goes" || bad "rebuild retry" "$(cat "$H/log")"
+# on terminal --yes, the way update runs on (v0.236.1 on with SPARK_SHELL_UPDATING=1, older releases without it), never writes a
+# boot file or rebuilds: where the boot is not as this release sets it, one row names the command; a person's own command finishes it
+upd_on() { SPARK_SHELL_UPDATING=1 L on terminal --yes 2>&1 || :; }
+old_on() { L on terminal --yes 2>&1 || :; }   # a release before the mark
+boot_sums() { for _bs; do if [ -e "$_bs" ]; then cksum < "$_bs"; else echo none; fi; done; }
+rebuilds() { grep -E '^(update-grub|mkinitcpio|dracut|update-initramfs)' "$H/log" || :; }
+left_row() { printf '%s\n' "$1" | grep -qx "todo   quiet        boot: not updated -- spark-shell quiet boot $2"; }
+rebuild_stubs() { for _rb in dracut update-initramfs; do printf '#!/bin/sh\necho "%s $*" >> "%s/log"\n' "$_rb" "$H" > "$H/lx/$_rb"; chmod +x "$H/lx/$_rb"; done; }
+left_alone() {   # left_alone WAY SHAPE ON|OFF -- WAY's run (upd_on or old_on) changes none of $_bf and rebuilds nothing, and says the row
+    : > "$H/log"; _b0=$(boot_sums $_bf); out=$($1)
+    [ "$(boot_sums $_bf)" = "$_b0" ] && [ -z "$(rebuilds)" ] && left_row "$out" "$3" \
+        && ok "update_with_quiet_boot_on_leaves_every_boot_file_byte_for_byte ($2, $1): no file changed, no rebuild, one row" || bad "update_with_quiet_boot_on_leaves_every_boot_file_byte_for_byte ($2, $1)" "$out $(rebuilds)"
+}
+fresh
+console_stubs Linux; rebuild_stubs
+printf 'ID=debian\n' > "$H/os-release"
+mkdir -p "$H/root/etc/default"; printf 'GRUB_DEFAULT=0\nGRUB_TIMEOUT=5\nGRUB_CMDLINE_LINUX_DEFAULT="quiet"\n' > "$H/root/etc/default/grub"
+L quiet boot on --yes >/dev/null; L on terminal --yes >/dev/null 2>&1 || :
+d=$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg
+sed 's/^GRUB_TIMEOUT=2$/GRUB_TIMEOUT=0/' "$d" > "$H/dropin.old"; cp "$H/dropin.old" "$d"   # as an older release wrote it
+_bf="$d $H/root/etc/default/grub $H/root/boot/grub/grub.cfg"
+left_alone upd_on Debian on; left_alone old_on Debian on
+sed -i.bak 's/^QUIET_BOOT=yes$/QUIET_BOOT=no/' "$HOME/.config/spark-shell/config"
+left_alone upd_on "Debian, off in the config" off; left_alone old_on "Debian, off in the config" off
+sed -i.bak 's/^QUIET_BOOT=no$/QUIET_BOOT=yes/' "$HOME/.config/spark-shell/config"; : > "$H/log"
+L quiet boot on --yes >/dev/null 2>&1 || :
+grep -qx 'GRUB_TIMEOUT=2' "$d" && grep -qx update-grub "$H/log" && [ ! -e "$HOME/.local/state/spark-shell/boot-rebuild" ] \
+    && ok "on_run_by_the_person_still_applies_quiet_boot (Debian): quiet boot on --yes, the drop-in as this release sets it, update-grub" || bad "on_run_by_the_person_still_applies_quiet_boot (Debian)" "$(cat "$d" "$H/log")"
+# a rebuild left pending by a failed run: update leaves it, the person's next command runs it
+cp "$H/dropin.old" "$d"; : > "$H/fail"
+L quiet boot on --yes >/dev/null 2>&1 || :
+rm -f "$H/fail"; grep -qx grub "$HOME/.local/state/spark-shell/boot-rebuild" || bad "a_pending_rebuild_is_not_finished_by_update" "no pending mark planted"
+for _w in upd_on old_on; do
+    : > "$H/log"; _b0=$(boot_sums $_bf); out=$($_w)
+    [ "$(boot_sums $_bf)" = "$_b0" ] && [ -z "$(rebuilds)" ] && grep -qx grub "$HOME/.local/state/spark-shell/boot-rebuild" && left_row "$out" on \
+        && ok "a_pending_rebuild_is_not_finished_by_update ($_w): no update-grub, the mark stays, one row" || bad "a_pending_rebuild_is_not_finished_by_update ($_w)" "$out $(rebuilds)"
+done
+L quiet boot on --yes >/dev/null 2>&1 || :
+grep -qx update-grub "$H/log" && [ ! -e "$HOME/.local/state/spark-shell/boot-rebuild" ] \
+    && ok "on_run_by_the_person_still_applies_quiet_boot (Debian, pending): quiet boot on --yes runs update-grub, the mark goes" || bad "on_run_by_the_person_still_applies_quiet_boot (pending)" "$(cat "$H/log")"
+# Void: the marked lines in grub, rc.conf and the getty's conf
+fresh
+console_stubs Linux; rebuild_stubs
+printf '#!/bin/sh\nexit 0\n' > "$H/lx/xbps-query"; chmod +x "$H/lx/xbps-query"   # every package in: a root runner would run xbps-install
+printf 'ID="void"\n' > "$H/os-release"
+mkdir -p "$H/root/etc/default" "$H/root/etc/runit" "$H/root/etc/sv/agetty-tty1"
+printf 'GRUB_DEFAULT=0\nGRUB_TIMEOUT=5\n' > "$H/root/etc/default/grub"; printf '# /etc/rc.conf\nKEYMAP="us"\n' > "$H/root/etc/rc.conf"; printf 'GETTY_ARGS="--noclear"\n' > "$H/root/etc/sv/agetty-tty1/conf"
+L quiet boot on --yes >/dev/null; L on terminal --yes >/dev/null 2>&1 || :
+sed 's/^GRUB_TIMEOUT=2 #/GRUB_TIMEOUT=0 #/' "$H/root/etc/default/grub" > "$H/grub.old"; cp "$H/grub.old" "$H/root/etc/default/grub"
+_bf="$H/root/etc/default/grub $H/root/etc/rc.conf $H/root/etc/sv/agetty-tty1/conf $H/root/boot/grub/grub.cfg"
+left_alone upd_on Void on; left_alone old_on Void on
+: > "$H/log"; L quiet boot on --yes >/dev/null 2>&1 || :
+grep -qx 'GRUB_TIMEOUT=2 #spark-shell-quiet#' "$H/root/etc/default/grub" && grep -qx update-grub "$H/log" \
+    && ok "on_run_by_the_person_still_applies_quiet_boot (Void): grub's marked lines as this release sets them, update-grub" || bad "on_run_by_the_person_still_applies_quiet_boot (Void)" "$(cat "$H/root/etc/default/grub" "$H/log")"
+# Arch with a unified kernel image: the cmdline drop-in, the preset and loader.conf
+fresh
+console_stubs Linux; rebuild_stubs
+printf 'ID=arch\n' > "$H/os-release"
+mkdir -p "$H/root/etc/mkinitcpio.d" "$H/root/boot/loader"
+printf 'ALL_kver="/boot/vmlinuz-linux"\ndefault_uki="/efi/EFI/Linux/arch-linux.efi"\ndefault_options="--splash /usr/share/systemd/bootctl/splash-arch.bmp"\n' > "$H/root/etc/mkinitcpio.d/linux.preset"
+printf 'timeout 3\n' > "$H/root/boot/loader/loader.conf"
+L quiet boot on --yes >/dev/null; L on terminal --yes >/dev/null 2>&1 || :
+printf 'quiet splash\n' > "$H/root/etc/cmdline.d/zz-spark-shell-quiet.conf"   # as an older release wrote it
+_bf="$H/root/etc/cmdline.d/zz-spark-shell-quiet.conf $H/root/etc/mkinitcpio.d/linux.preset $H/root/boot/loader/loader.conf $H/root/boot/loader/loader.conf.spark-shell-orig"
+left_alone upd_on "Arch UKI" on; left_alone old_on "Arch UKI" on
+: > "$H/log"; L quiet boot on --yes >/dev/null 2>&1 || :
+[ "$(cat "$H/root/etc/cmdline.d/zz-spark-shell-quiet.conf")" = 'quiet splash loglevel=3 systemd.show_status=false udev.log_level=3 fbcon=nodefer' ] && grep -qx 'mkinitcpio -P' "$H/log" \
+    && ok "on_run_by_the_person_still_applies_quiet_boot (Arch UKI): the drop-in as this release sets it, mkinitcpio -P" || bad "on_run_by_the_person_still_applies_quiet_boot (Arch UKI)" "$(cat "$H/log")"
 # a graphics card the kernel has no driver for, on a desktop machine: a quiet boot not on yet is held back, one that is on is kept up to date
 nocard() {   # nocard WORDS... -- spark-shell on such a machine
     mkdir -p "$H/gsys/bus/pci/devices/0000:00:02.0"
@@ -3489,6 +3557,23 @@ nocard() {   # nocard WORDS... -- spark-shell on such a machine
     SPARK_SHELL_SYS=$H/gsys L "$@" 2>&1 || :
 }
 held_back() { printf '%s\n' "$1" | grep -q '^todo   quiet        not turned on: the kernel has no driver running for this graphics card (8086:fd80) -- '; }
+# a card with no driver on a desktop machine, a quiet boot asked for and not there yet: update's on gives the real reason, no boot row
+fresh
+console_stubs Linux; rebuild_stubs
+printf 'ID=debian\n' > "$H/os-release"
+mkdir -p "$H/root/etc/default" "$HOME/.config/spark-shell"; printf 'GRUB_DEFAULT=0\nGRUB_TIMEOUT=5\n' > "$H/root/etc/default/grub"
+printf 'QUIET_BOOT=yes\n' >> "$HOME/.config/spark-shell/config"; : > "$H/log"
+out=$(SPARK_SHELL_UPDATING=1 nocard on terminal --yes)
+held_back "$out" && ! left_row "$out" on && [ ! -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] && [ -z "$(rebuilds)" ] \
+    && ok "update_with_a_card_with_no_driver_keeps_the_held_reason: the held row, no boot row, no file, no rebuild" || bad "update_with_a_card_with_no_driver_keeps_the_held_reason" "$out"
+sed -i.bak '/^DESKTOP=/d' "$HOME/.config/spark-shell/config"
+# ON_UPDATE left in the environment is not update's on: a person's quiet boot on and off act
+: > "$H/log"; out=$(ON_UPDATE=1 L quiet boot on --yes 2>&1) || :
+[ -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] && grep -qx update-grub "$H/log" && ! left_row "$out" on \
+    && ok "a_stray_on_update_does_not_stop_quiet_boot (on): the drop-in, update-grub" || bad "a_stray_on_update_does_not_stop_quiet_boot (on)" "$out"
+: > "$H/log"; out=$(ON_UPDATE=1 L quiet boot off 2>&1) || :
+[ ! -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] && grep -qx update-grub "$H/log" && ! left_row "$out" off \
+    && ok "a_stray_on_update_does_not_stop_quiet_boot (off): the drop-in gone, update-grub" || bad "a_stray_on_update_does_not_stop_quiet_boot (off)" "$out"
 # quiet boot, Void: marked lines at the end of three files, byte for byte back
 fresh
 console_stubs Linux
@@ -3594,9 +3679,9 @@ printf 'GRUB_TIMEOUT=5\n' > "$H/root/etc/default/grub"; printf 'motd\n' > "$H/ro
 ( cd "$H/root" && find etc -type f | sort | while read -r f; do cksum "$f"; done ) > "$H/before"
 palette_fixture test '#fe8019'
 printf 'THEME=test\nCONSOLE_FONT=Terminus 16x32\nQUIET_LOGIN=yes\nQUIET_BOOT=yes\n' > "$HOME/.config/spark-shell/config"
-L on terminal --yes >/dev/null
+L on terminal --yes >/dev/null; L quiet boot on --yes >/dev/null   # on terminal --yes, update's way, leaves the boot to quiet boot on
 ck=$(L check || true)
-[ "$(printf '%s\n' "$ck" | grep -cE '^ok     (theme|font|quiet) ')" = 3 ] && ok "on: THEME, CONSOLE_FONT and QUIET_* applied from the config, three ok rows" || bad "on console" "$(printf '%s\n' "$ck" | grep -E 'theme|font|quiet')"
+[ "$(printf '%s\n' "$ck" | grep -cE '^ok     (theme|font|quiet) ')" = 3 ] && ok "on: THEME, CONSOLE_FONT and QUIET_LOGIN applied from the config, quiet boot on the boot, three ok rows" || bad "on console" "$(printf '%s\n' "$ck" | grep -E 'theme|font|quiet')"
 st=$(L status)
 printf '%s\n' "$st" | grep -q '^  font  Terminus 16x32 ' && printf '%s\n' "$st" | grep -q '^  quiet login on  *boot on (' && printf '%s\n' "$st" | grep -q '^  theme test ' \
     && ok "status: the theme, font and quiet rows" || bad "status console" "$st"
@@ -4203,9 +4288,12 @@ lockhow() {   # lockhow HOW -- a lock asked for with a swaylock that does so: rc
     echo "$1" > "$HOME/swaylock.how"; rm -f "$HOME/swaylock.calls" "$HOME/swaylock.at" "$HOME/locked"; _lt=$(date +%s)
     rc=0; XDG_RUNTIME_DIR=$H/run WAYLAND_DISPLAY=wayland-1 PATH="$H/lx:$PATH" sh "$SH" desktop lock >/dev/null 2>&1 || rc=$?
     _ls=$(($(date +%s) - _lt)); _lf=$(sed -n '1s/ .*//p' "$HOME/swaylock.calls"); _lg=gone; ! lives "$_lf" || _lg=here
-    lh="$rc $(awk '{ printf "%s%s", (NR > 1 ? "," : ""), (/--image/ ? "picture" : / --config .dev.null --color [0-9a-f]+ / ? "plain" : "other") }' "$HOME/swaylock.calls") $_lg $([ "$_ls" -le 5 ] && echo soon || echo "late: ended after $_ls s, swaylock called after $(awk -v t="$_lt" '{ printf "%s%d", (NR > 1 ? " and " : ""), $1 - t }' "$HOME/swaylock.at") s, load $(uptime | sed 's/.*average[s]*: *//')")"
+    lh="$rc $(awk '{ printf "%s%s", (NR > 1 ? "," : ""), (/--image/ ? "picture" : / --config .dev.null --color [0-9a-f]+ / ? "plain" : "other") }' "$HOME/swaylock.calls") $_lg $([ "$_ls" -le $((5 + lockbase)) ] && echo soon || echo "late: ended after $_ls s, swaylock called after $(awk -v t="$_lt" '{ printf "%s%d", (NR > 1 ? " and " : ""), $1 - t }' "$HOME/swaylock.at") s, load $(uptime | sed 's/.*average[s]*: *//')")"
 }
-lockhow fine; k1=$lh; lockhow dies; k3=$lh; lockhow slow; k4=$lh; lockhow never; k5=$lh
+# five seconds, the start with it, where the lock is real. macOS has no desktop to lock, and a loaded runner needed more for the
+# start alone (2026-12-25): there they are counted from what a lock that comes at once takes. The machine's own uname, no stand-in's
+lockbase=0; _mac=''; [ "$(PATH=/usr/bin:/bin uname -s)" != Darwin ] || { _mac=1; lockbase=15; }
+lockhow fine; k1=$lh; [ -z "$_mac" ] || lockbase=$_ls; lockhow dies; k3=$lh; lockhow slow; k4=$lh; lockhow never; k5=$lh
 if [ -n "$sys_timeout" ]; then lockhow hung; k2=$lh; else k2='0 picture,plain gone soon'; fi   # macOS has no timeout to end one, and no desktop to lock
 [ "$k1" = '0 picture gone soon' ] && [ "$k2" = '0 picture,plain gone soon' ] && [ "$k3" = '0 picture,plain gone soon' ] && [ "$k4" = '0 picture gone soon' ] && [ "$k5" = '1 picture,plain gone soon' ] \
     && ok "desktop lock: a swaylock that hangs on a picture, or ends on one, gives way to one of a plain color within 5 seconds, never two at once; a slow one is waited for; none that locks: said so" || bad "lock pictures" "$k1 | $k2 | $k3 | $k4 | $k5"
@@ -4769,6 +4857,8 @@ _dki=0; while [ "$_dki" -lt 50 ] && { [ -s "$_dk/run/spark-shell-bar.keyboard" ]
 dock_keyboard_still_on() { [ "$(cat "$_dk/run/spark-shell-bar.keyboard" 2>/dev/null)" = "$_dkp" ] && kill -0 "$_dkp" 2>/dev/null; }
 # A floating keyboard occupies y=36..336 without a sway strip. Home uses the clear space below it.
 dock desktop keyboard osk on >/dev/null
+# the stand-in writes its pid file first and its room after: written late, its 653 took the place of the 1044 below (Void, 2026-12-25)
+_dki=0; while [ "$_dki" -lt 50 ] && [ "$(cat "$_dk/area_h")" != 653 ]; do sleep 0.1; _dki=$((_dki + 1)); done
 _dkp=$(cat "$_dk/run/spark-shell-bar.keyboard")
 printf '%s 0 300\n' "$_dkp" > "$_dk/run/spark-shell-bar.keyboard.bounds"
 printf '1044' > "$_dk/area_h"
@@ -6551,6 +6641,55 @@ printf '%s\n' "$out" | grep -q '^  4     quiet boot  ' && ok "screen: a quiet bo
 rm -f "$HOME/.config/spark-shell/config"
 rm -f "$snap_a" "$snap_b"
 [ ! -e "$H/sudo.log" ] && ok "warning: a refused or stopped on asks sudo nothing" || bad "warning sudo" "$(cat "$H/sudo.log")"
+# #499: in Portuguese and Spanish every label of the first screen has a space after it and the columns stay in line,
+# under each awk the machine has (Debian's is mawk, which counts bytes); the sudo line holds no English word
+_u48c='BEGIN { for (b = 128; b < 192; b++) CONT[sprintf("%c", b)] = 1 }
+function clen(s,  i, n) { n = 0; for (i = 1; i <= length(s); i++) if (!(substr(s, i, 1) in CONT)) n++; return n }'
+_u48aws='awk'; ! command -v mawk >/dev/null 2>&1 || _u48aws="$_u48aws mawk"; ! command -v gawk >/dev/null 2>&1 || _u48aws="$_u48aws gawk"
+! busybox awk 'BEGIN {}' >/dev/null 2>&1 || _u48aws="$_u48aws busybox"
+_u48b=''
+for _u48aw in $_u48aws; do
+    _u48p=$(tmpd)
+    case $_u48aw in awk) ;; busybox) printf '#!/bin/sh\nexec busybox awk "$@"\n' > "$_u48p/awk"; chmod +x "$_u48p/awk" ;;
+        *) printf '#!/bin/sh\nexec %s "$@"\n' "$(command -v "$_u48aw")" > "$_u48p/awk"; chmod +x "$_u48p/awk" ;; esac
+    for _u48l in pt_BR es; do
+        _u48k=$(SPARK_LANG=$_u48l sh -c "REPO='$REPO'; . '$REPO/test/lang_fixture.sh'; n=1
+            for m in terminal desktop 'login screen' 'quiet boot' 'voice input' 'local AI' \"the AI's voice\"; do printf '%s\t%s\n' \$n \"\$(tl \"\$m\")\"; n=\$((n + 1)); done
+            for m in utilities 'in all' password 'way back'; do printf 'L\t%s\n' \"\$(tl \"\$m\")\"; done")
+        out=$(printf 'n\n' | PATH=$_u48p:$PATH SPARK_LANG=$_u48l A on 2>&1) || :
+        _u48r=$(printf '%s\n' "$out" | K=$_u48k LC_ALL=C awk "$_u48c"'
+            BEGIN { n = split(ENVIRON["K"], ks, "\n"); for (i = 1; i <= n; i++) { split(ks[i], f, "\t"); if (f[1] == "L") list[f[2]] = 1; else row[f[1]] = f[2] } }
+            /^  [1-7] / { r = substr($0, 3, 1); h = substr($0, 1, 8) row[r]
+                if (substr($0, 1, length(h)) != h) { print "row " r " has no label: " $0; next }
+                t = substr($0, length(h) + 1); if (t !~ /^ /) print "row " r " touches: " $0
+                match(t, /^ */); rows++; rc[clen(h) + RLENGTH] = 1 }
+            /^  [^ 0-9]/ { for (l in list) { h = "  " l; if (substr($0, 1, length(h)) != h) continue
+                    t = substr($0, length(h) + 1); if (t !~ /^ /) print "label touches: " $0
+                    match(t, /^ */); lists++; lc[clen(h) + RLENGTH] = 1 } }
+            /^  / { if (clen($0) > 79) print "past 79: " $0 }   # the rows; the prompt line runs on with the answer
+            END { for (c in rc) nr++; for (c in lc) nl++
+                  if (rows != 7 || nr != 1) print "rows " rows ", columns " nr
+                  if (lists < 3 || nl != 1) print "list rows " lists ", columns " nl }')
+        [ -z "$_u48r" ] || _u48b="$_u48b
+$_u48aw $_u48l: $_u48r"
+    done
+done
+[ -z "$_u48b" ] && ok "screen: in pt_BR and es every label has a space after it and the columns stay in line, under $_u48aws (#499)" || bad "screen labels in pt_BR and es (#499)" "$_u48b"
+if [ "$(id -u)" -ne 0 ]; then
+    cp "$H/lx/sudo" "$H/sudo.kept"; printf '#!/bin/sh\ncase $1 in -n|-v) exit 1 ;; esac\nexit 0\n' > "$H/lx/sudo"
+    _u48b=''
+    for _u48l in pt_BR es; do
+        _u48s=$(SPARK_LANG=$_u48l sh -c "REPO='$REPO'; . '$REPO/test/lang_fixture.sh'; tl 'spark-shell needs sudo once, now: %s.' ''")
+        _u48s=${_u48s%.}
+        _u48h=$(tmpd)   # a home of its own: where the line is not asked (main before #499), on goes on and sets up there
+        rc=0; out=$(printf '\ny\n' | HOME=$_u48h XDG_CONFIG_HOME=$_u48h/.config XDG_STATE_HOME=$_u48h/.local/state XDG_DATA_HOME=$_u48h/.local/share SPARK_SHELL_TEST_TTY=sudo SPARK_LANG=$_u48l L on 2>&1) || rc=$?
+        _u48w=$(printf '%s\n' "$out" | grep -F "$_u48s" || :)
+        { [ "$rc" = 1 ] && [ -n "$_u48w" ] && ! printf '%s\n' "$_u48w" | sed "s/^.*$_u48s//" | grep -qE '(^| )(the|packages|and|for)( |[.]|$)|login screen'; } || _u48b="$_u48b
+$_u48l rc=$rc: ${_u48w:-$out}"
+    done
+    mv "$H/sudo.kept" "$H/lx/sudo"; rm -f "$H/sudo.log"
+    [ -z "$_u48b" ] && ok "on: the sudo line is whole in pt_BR and es, no English word in its list (#499)" || bad "sudo line in pt_BR and es (#499)" "$_u48b"
+fi
 # on --yes and --dry-run take the screen's marks, unseen (the owner, 2026-12-15): on a new machine the designed
 # experience, the login screen among it; on terminal the terminal alone; a machine set up before keeps what it has. Dry
 # runs alone: nothing here is set up for real
@@ -6699,6 +6838,14 @@ Set up: the terminal, the desktop and the login screen.
 Restart to reach the login screen.
 restart now? [Y/n] rc=0" ] && ok "restart offer: a restart logind refuses ends the run as finished, its reason then the way to restart, 0; a no ends as before" || bad "restart refused" "$_rs | $_rsn"
 rm -f "$H/rs0/systemctl"
+# #504: the login screen took tty1 and a later step of it failed (a todo row under login): the restart line still, never tty1's login
+_rsl() { env -u WAYLAND_DISPLAY -u DISPLAY -u SWAYSOCK REPO="$REPO" PATH="$H/rs0:$PATH" sh -c ". '$REPO/test/lang_fixture.sh'; . '$REPO/src/compositor.sh'; . '$REPO/src/setup.sh'; . '$REPO/src/plan.sh'; YES=1; plan_parts_said() { echo 'Set up: the terminal and the desktop.'; }; login_wanted() { :; }; desktop_wanted() { :; }; wm_session() { return 1; }; plan_part_in() { [ \"\$1\" != login ]; }; login_switched() { $1; }; plan_end" 2>&1; }
+_rs=$(_rsl true); _rsn=$(_rsl false)
+[ "$_rs" = "
+Set up: the terminal and the desktop.
+Restart to reach the login screen." ] && [ "$_rsn" = "
+Set up: the terminal and the desktop.
+Log out and log in on the first console (tty1) to start the desktop." ] && ok "ending: a login screen that took tty1 and failed a later step still says restart; one that never took it says tty1 (#504)" || bad "ending after a failed login step (#504)" "$_rs | $_rsn"
 
 rm -f "$H/sudo.log"
 fresh
@@ -10514,7 +10661,7 @@ STUB
 cat > "$H/pvb/mpv" <<'STUB'
 #!/bin/sh
 echo "$*" >> "$HOME/mpv.log"; us=$(printf '\037')
-case $* in *--lavfi-complex=*) [ -z "${SLOW_WAVE:-}" ] || sleep 8.25 ;; esac   # a long sound's waveform (#124); a time no other test sleeps, to find it by
+case $* in *--lavfi-complex=*) [ -z "${SLOW_WAVE:-}" ] || sleep 60.25 ;; esac   # a long sound's waveform (#124); a time no other test sleeps, to find it by
 for a; do case $a in --vo-image-outdir=*) cp "$REPO_PNG" "${a#*=}/00000001.png" ;; --no-video) exec sleep 41 ;; esac; done
 for a; do f=$a; done
 case $* in *--wayland-app-id=spark-preview*) [ -z "${VIDEO_PLAYS:-}" ] || sleep "$VIDEO_PLAYS" ;; esac   # a video that plays on (#172)
@@ -10615,15 +10762,15 @@ mcpv "$(call 2 files_play "$(jq -cn --arg p "$PVR/song.flac" '{path: $p, at: 12.
     && [ "$(ans 4 | jq -r '.result.content[0].text')" = 'files: plan.md is no sound mpv plays here' ] && [ "$(ans 5 | jq -r '.error.message')" = 'files_play: at is a number of seconds, 0 to 86400' ] \
     && ! ps -A -o args= 2>/dev/null | grep -q '^sleep 41$' \
     && ok "provide files: a sound plays here from a point and stops; anything else, or a point that is no time, is refused; nothing plays on past the provider (#120)" || bad "preview play" "$(ans 2) $(ans 3) $(ans 4) $(ans 5) $(cat "$F2/mpv.log" 2>&1)"
-# #124: a long sound's page answers at once, its waveform drawn aside (the stand-in takes 8 s over it; the page is in well before, a slow runner's start included), the picture named for the dialog to read when it comes
+# #124: a long sound's page answers at once, its waveform drawn aside (the stand-in takes a minute over it, and the page has half of one: with 8 s and 5, a loaded Mac's own start failed it, 2026-12-25), the picture named for the dialog to read when it comes
 _t0=$(date +%s); ( SLOW_WAVE=1 mcpv "$(pvr 2 "$PVR/song.flac")" ); _t1=$(date +%s)
-page 2 | jq -e '(.sound.picture | endswith("-sound.png")) and .sound.wave == 160 and .play.name == "files_play" and .seconds == 20.5' >/dev/null && [ $((_t1 - _t0)) -le 5 ] \
+page 2 | jq -e '(.sound.picture | endswith("-sound.png")) and .sound.wave == 160 and .play.name == "files_play" and .seconds == 20.5' >/dev/null && [ $((_t1 - _t0)) -le 30 ] \
     && ok "provide files: a long sound's page comes at once with its facts and Play, its waveform drawn aside at an idle priority and named for the dialog to draw when it is there (#124)" || bad "preview sound aside" "$((_t1 - _t0)) s $(page 2)"
 # the tool drawing it ends with its provider: only the shell around it was ended, so mpv drew on under init for its whole
 # time, 300 s for a real sound, with nobody to read the picture (v0.203)
-_i=0; while [ "$_i" -lt 10 ] && ps -A -o args= 2>/dev/null | grep -q '^sleep 8\.25$'; do sleep 0.1; _i=$((_i + 1)); done
-! ps -A -o args= 2>/dev/null | grep -q '^sleep 8\.25$' \
-    && ok "provide files: a sound's picture still being drawn when its provider ends is ended with it, and all it started, within a second" || bad "sound tool runs on" "$(ps -A -o pid=,args= 2>/dev/null | grep 'sleep 8\.25\|[m]pv ' | head -5)"
+_i=0; while [ "$_i" -lt 10 ] && ps -A -o args= 2>/dev/null | grep -q '^sleep 60\.25$'; do sleep 0.1; _i=$((_i + 1)); done
+! ps -A -o args= 2>/dev/null | grep -q '^sleep 60\.25$' \
+    && ok "provide files: a sound's picture still being drawn when its provider ends is ended with it, and all it started, within a second" || bad "sound tool runs on" "$(ps -A -o pid=,args= 2>/dev/null | grep 'sleep 60\.25\|[m]pv ' | head -5)"
 # a picture stopped before it is drawn takes its folder with it: mpv's folder stayed in the temp folder, the picture in it, each time
 _st=$(tmpd); rm -rf "$F2/.cache/spark-shell"; ( TMPDIR=$_st SLOW_WAVE=1 mcpv "$(pvr 2 "$PVR/song.flac")" )
 _i=0; while [ "$_i" -lt 100 ] && [ -n "$(ls -A "$_st")" ]; do sleep 0.1; _i=$((_i + 1)); done   # ten seconds: a loaded runner took more than three (Void's row, 2026-11-26)

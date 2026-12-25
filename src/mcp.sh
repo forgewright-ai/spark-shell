@@ -707,6 +707,12 @@ provide_stop_ticks() {   # the call's clock has no descendants and never outlive
     [ -z "${CALL_TICKER:-}" ] || { kill -KILL "$CALL_TICKER" 2>/dev/null || :; wait "$CALL_TICKER" 2>/dev/null || :; CALL_TICKER=''; }
     exec 7<&-
 }
+# a question of the step's, taken aside before it is read: one published while the last is on its way keeps its name and
+# goes with the next look. Read and then removed, it was removed unread, and its step waited two minutes for an answer
+provide_send_ask() {   # provide_send_ask FILE -- no process where there is none: it is asked ten times a second
+    [ -f "$1" ] && mv "$1" "$1.sent" 2>/dev/null || return 0
+    rpc_send "$(cat "$1.sent")"; rm -f "$1.sent"
+}
 provide_wait_call() {   # ID -- monitor the existing worker; no reply after a cancellation
     CALL_WORKER=$_w
     _timeout=${SPARK_SHELL_CALL_TIMEOUT:-120}
@@ -729,8 +735,7 @@ provide_wait_call() {   # ID -- monitor the existing worker; no reply after a ca
         if [ "$PROVIDE_SECONDS" -ge "$_deadline" ]; then
             _stopped=unconfirmed; provide_stop_worker "$_w"; break
         fi
-        if [ -f "$TMP/call.ask" ]; then rpc_send "$(cat "$TMP/call.ask")"; rm -f "$TMP/call.ask"; fi
-        if [ -f "$TMP/bt.ask" ]; then rpc_send "$(cat "$TMP/bt.ask")"; rm -f "$TMP/bt.ask"; fi
+        provide_send_ask "$TMP/call.ask"; provide_send_ask "$TMP/bt.ask"
         if [ -n "$_tok" ] && [ $((_i % 5)) -eq 0 ]; then rpc_note notifications/progress "$(jq -cn --argjson t "$_tok" --argjson p "$_i" --arg s "$sec" '{progressToken:$t,progress:$p,message:($s + ": working")}')"
         fi
         _i=$((_i + 1))

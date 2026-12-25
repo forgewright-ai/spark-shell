@@ -127,11 +127,12 @@ sudo_upfront() {
     [ "$OS" = Darwin ] && return 0              # brew never needs root
     command -v sudo >/dev/null 2>&1 || return 0
     sudo -n true 2>/dev/null && return 0
-    [ -t 0 ] || return 0
-    what="the packages"
-    if desktop_wanted; then pm_detect; seat_needed && what="the packages and seatd for the desktop"; fi
-    if login_wanted; then what="$what and the login screen"; fi
-    if [ -n "$THEME$CONSOLE_FONT" ] || [ "$QUIET_LOGIN$QUIET_BOOT" != nono ]; then what="$what and the console"; fi
+    [ -t 0 ] || [ "${SPARK_SHELL_TEST_TTY:-}" = sudo ] || return 0   # the suite asks with a sudo stub of its own
+    # what for, a list in the person's language: whole names from the catalog, a comma between them (#499)
+    what=$(tl 'the packages')
+    if desktop_wanted; then pm_detect; ! seat_needed || what="$what, $(tl 'seatd for the desktop')"; fi
+    if login_wanted; then what="$what, $(tl 'the login screen')"; fi
+    if [ -n "$THEME$CONSOLE_FONT" ] || [ "$QUIET_LOGIN$QUIET_BOOT" != nono ]; then what="$what, $(tl 'the console')"; fi
     printf '%s\n' "$(tl 'spark-shell needs sudo once, now: %s.' "$what")"
     sudo -v || { echo "$(tl 'spark-shell: sudo refused. Nothing was changed.')" >&2; exit 1; }
 }

@@ -10786,6 +10786,9 @@ msgstr "el terminal"
 msgid "the console"
 msgstr "la consola"
 
+msgid "seatd for the desktop"
+msgstr "seatd para el escritorio"
+
 msgid "the desktop's programs"
 msgstr "los programas del escritorio"
 
@@ -13770,3 +13773,5 @@ msgstr "no se configura desde aquí"
 
 msgid "printing is not set up without a typed yes"
 msgstr "la impresión no se configura sin escribir sí"
+msgid "boot: not updated -- spark-shell quiet boot %s"
+msgstr "boot: no actualizado -- spark-shell quiet boot %s"

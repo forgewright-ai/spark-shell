@@ -35,6 +35,12 @@ asks first.
 
 ## Install
 
+The lines below need git. Where it is missing, install it as root:
+`apt install git` (Debian, Ubuntu), `dnf install git` (Fedora),
+`zypper install git` (openSUSE), `pacman -S git` (Arch) or
+`xbps-install git` (Void). On a Mac, git comes with the developer
+tools: `xcode-select --install`.
+
     git clone https://github.com/forgewright-ai/spark-shell ~/.spark-shell
     cd ~/.spark-shell
     git checkout -q "$(git describe --abbrev=0)"
