@@ -35,6 +35,8 @@ if script.endswith("/lib/network.py"):   # NetworkManager's profile is profile.j
     m.reapply = lambda device, *_: m.native("device", "reapply", device)
     m.identity = lambda *_: dict(bus="a" * 32, owner=":1.7", interface="eth0", device="/device/1", active="/active/1", connection="/profile/1", uuid="00000000-1111-2222-3333-444444444444")
     sys.argv = sys.argv[1:]; sys.exit(m.main())
+if script.endswith("/lib/authorization.py") and len(sys.argv) == 2 and (root / "grant.yes").exists():   # the person's grant, given
+    sys.stdin.read(); print("authorized"); sys.exit(0)
 if script.endswith("/lib/firewall_service.py"):   # the firewall's managed policy is firewall.json, taken at once (no trial)
     import subprocess
     state = json.loads((root / "firewall.json").read_text())
@@ -337,7 +339,7 @@ class Network(unittest.TestCase):
             time.sleep(1.2)   # the sampling is now a second apart
             target = FIREWALL["reference"]
             said = p.call("firewall_defaults", target=target, inbound="accept", outbound="drop")
-            self.assertFalse(said.get("isError"), said)
+            self.assertFalse(said.get("isError") or "error" in said, said)
             rows = {r["id"]: r for r in self.page(p, self.FIREWALL_URI)()}
             step = rows[target + ":inbound"]["step"]
             self.assertEqual(step["values"][step.get("at") or 0]["sent"], "accept", rows[target + ":inbound"])
@@ -355,8 +357,9 @@ class Network(unittest.TestCase):
             (self.root / "observe.lag").write_text("1")
             import time
             time.sleep(1.2)
+            (self.root / "grant.yes").touch()   # keep is the person's own step: their grant, as home asks it
             said = p.call("firewall_confirm", target=FIREWALL["reference"])
-            self.assertFalse(said.get("isError"), said)
+            self.assertFalse(said.get("isError") or "error" in said, said)
             page = json.loads(p.ask("resources/read", {"uri": self.FIREWALL_URI})["result"]["contents"][0]["text"])
             self.assertEqual(page["state"], "on", page)
 
@@ -366,7 +369,7 @@ class Network(unittest.TestCase):
             self.firewall(p)
             (self.root / "observe.stuck").touch()
             said = p.call("firewall_defaults", target=FIREWALL["reference"], inbound="accept", outbound="drop")
-            self.assertFalse(said.get("isError"), said)
+            self.assertFalse(said.get("isError") or "error" in said, said)
             import time
             began = time.monotonic()
             rows = {r["id"]: r for r in self.page(p, self.FIREWALL_URI)()}
