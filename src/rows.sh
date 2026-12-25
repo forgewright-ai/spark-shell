@@ -826,7 +826,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                elif $s == "bar" and any(.rows[]; .id == "bar:row:pad-place") then
                  (.rows[] | select(.id == "bar:row:pad-place") | .step | .values[.at].shown | tr) as $at
                  | ([.rows[].id] | index("bar:row:pad-place")) as $i
-                 | .rows |= (.[:$i] + [{id: "bar:row:pad", sign: "blank", text: ($T[0]["row|minimized windows"] // "minimized windows"), tool: null, more: [], columns: [$at],
+                 | .rows |= (.[:$i] + [{id: "bar:row:pad", sign: "blank", text: "minimized windows", tool: null, more: [], columns: [$at],
                                         children: "spark-shell://bar/rows/pad", group: null, row_kind: "goes"}] + [.[$i:][] | select(.id | startswith("bar:row:pad-") | not)])
                  | .short |= (map(if startswith("bar:row:pad-") then "bar:row:pad" else . end) | reduce .[] as $x ([]; if index([$x]) then . else . + [$x] end))
                else . end)
