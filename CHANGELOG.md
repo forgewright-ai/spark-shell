@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.238.3
 
 - The first screen of `spark-shell on` in Portuguese and Spanish: a
   long label no longer runs into its text, and the columns follow the
@@ -16,6 +16,9 @@
   rebuild no boot image. Where a quiet boot is not as the new release
   sets it, they say so in one row, and `spark-shell quiet boot on`
   applies it.
+- Pairing a Bluetooth device that asks two things one after the other
+  shows both questions. The second could be lost, and the pairing then
+  waited up to two minutes.
 
 ## v0.238.2
 
