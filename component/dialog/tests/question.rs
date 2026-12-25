@@ -204,6 +204,15 @@ fn a_found_printer_s_question_shows_its_address_under_the_name() {
     let listed: Vec<&Row> = found.iter().collect();
     let q = of(&call("printers_add", json!({"address": uri})), &listed).unwrap();
     assert_eq!(q.note.as_deref(), Some("address: HP DeskJet 2800 series [A6D4D3]._ipp._tcp.local"));
+    // the question names the row's printer, and a socket's address is the line under it alone
+    let sock = rows(json!([{"id": "printers:found:s", "text": "Brother HL-L2350DW series",
+        "tool": {"name": "printers_add", "arguments": {"address": "socket://198.51.100.30:9100"}}}]));
+    let listed_sock: Vec<&Row> = sock.iter().collect();
+    let q = of(&call("printers_add", json!({"address": "socket://198.51.100.30:9100"})), &listed_sock).unwrap();
+    assert_eq!(
+        (q.heading.as_str(), q.note.as_deref()),
+        ("Add the printer Brother HL-L2350DW series?", Some("address: 198.51.100.30:9100"))
+    );
     let q = of(&call("printers_add", json!({"address": "ipp://192.0.2.20/ipp/print"})), &listed).unwrap();
     assert_eq!(q.note, None, "typed: no address line");
     // a name from the network cannot turn or hide the words: control and direction characters go

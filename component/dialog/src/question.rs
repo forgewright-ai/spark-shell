@@ -137,12 +137,17 @@ pub fn other(call: &Call) -> Option<(String, Call)> {
 /// The address line under a found printer's name: its row's own address, none for one typed.
 fn found_at(call: &Call, rows: &[&Row]) -> Option<String> {
     let address = call.arguments.get("address").and_then(Value::as_str)?;
-    let listed = rows.iter().any(|r| {
+    found(call, rows).map(|_| trf("address: %s", &printer_address(address)))
+}
+
+/// The row of the add page that lists this printer: its name is the question's, its address the line under it.
+fn found<'a>(call: &Call, rows: &[&'a Row]) -> Option<&'a Row> {
+    let address = call.arguments.get("address").and_then(Value::as_str)?;
+    rows.iter().copied().find(|r| {
         r.tool
             .as_ref()
             .is_some_and(|t| t.name == "printers_add" && t.arguments.get("address").and_then(Value::as_str) == Some(address))
-    });
-    listed.then(|| trf("address: %s", &printer_address(address)))
+    })
 }
 
 pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
@@ -253,7 +258,10 @@ pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
     let name = name_of(call, rows)?;
     // a printer found on the network is named as a person reads it, never its raw address (a real Debian, 2026-12-25);
     // the call keeps its address as it was
-    let name = if call.name == "printers_add" { printer_shown(&name) } else { name };
+    let name = match call.name.as_str() {
+        "printers_add" => printer_shown(found(call, rows).map(|r| r.text.as_str()).unwrap_or(&name)),
+        _ => name,
+    };
     let n = name.as_str();
     let (heading, verb, note) = match call.name.as_str() {
         "window_close" => (trf("Close %s?", n), tr("close"), never()),
