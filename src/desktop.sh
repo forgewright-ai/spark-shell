@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # on_console -> 0 on /dev/tty1 and up (not XDG_VTNR: Void has no logind)
-# sets: IDLE_ALPHA IDLE_APP IDLE_FROM IDLE_HUSH IDLE_STILL INPUT_KEYS LOCK_SIDE_MOST LOCK_WAIT POINTER_SPEEDS
+# sets: IDLE_ALPHA IDLE_APP IDLE_FROM IDLE_HUSH IDLE_STILL INPUT_KEYS KB_MAX LOCK_SIDE_MOST LOCK_WAIT POINTER_SPEEDS
 # reads: BAR_PROC BAR_SYS BAR_WS_ORDER CONFIG_UNSET CONSOLE_COLORS KB_RE LANG_NOW LAYOUT_PENDING LAYOUT_SEEN OS PANEL_SEP PANEL_TICK REPO SAVER_NAMES SAVER_OWN SCREENS_CONF STATE_DIR TAB TERM_NAME TMP US VAULT_PY WALL_CACHE WM_NAME
 on_console() { case $(tty 2>/dev/null) in /dev/tty[1-9]*) return 0 ;; *) return 1 ;; esac; }
 # runtime_dir -- XDG_RUNTIME_DIR when unset (Void has no logind)
@@ -619,6 +619,7 @@ kb_values() {   # -> the layout pick's values as JSON: yours first, the one in u
 kb_said() {   # kb_said LAYOUT... -> the done line: layout us, layouts us br
     if [ "$#" = 1 ]; then tl 'layout %s' "$1"; else tl 'layouts %s' "$*"; fi; echo
 }
+KB_MAX=4   # xkb switches between four layouts at most
 layout_keyboard() {   # layout_keyboard [use LAYOUT | next | add LAYOUT | remove LAYOUT | LAYOUT...]
     [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS -- use System Settings')"
     case ${1:-} in
@@ -633,6 +634,7 @@ layout_keyboard() {   # layout_keyboard [use LAYOUT | next | add LAYOUT | remove
         add) [ "$#" = 2 ] || refuse "$(tl 'keyboard add takes one layout: us, br, de+nodeadkeys')"
             _kl=${KEYBOARD:-${XKB_DEFAULT_LAYOUT:-us}}   # the layouts in use: the default where none is saved
             case " $_kl " in *" $2 "*) kb_said $_kl; return 0 ;; esac
+            [ "$(printf '%s\n' $_kl | grep -c .)" -lt "$KB_MAX" ] || refuse "$(tl 'four layouts at most -- remove one first')"
             layout_keyboard $_kl "$2" ;;   # sway's own layout stays, the new one beside it
         remove) [ "$#" = 2 ] || refuse "$(tl 'keyboard remove takes one layout')"
             case " $KEYBOARD " in *" $2 "*) ;; *) refuse "$(tl '%s is not one of your layouts: %s' "$2" "${KEYBOARD:-${XKB_DEFAULT_LAYOUT:-us}}")" ;; esac
@@ -643,8 +645,11 @@ layout_keyboard() {   # layout_keyboard [use LAYOUT | next | add LAYOUT | remove
             _a=$(kb_names | cut -f1); _i=0
             for _x in $KEYBOARD; do if [ "$_i" = "${_a:-0}" ]; then echo "$PANEL_TICK $_x"; else echo "  $_x"; fi; _i=$((_i + 1)); done ;;
         use) [ "$#" = 2 ] || refuse "$(tl '%s %s takes %s' keyboard use LAYOUT)"
-            case " ${KEYBOARD:-${XKB_DEFAULT_LAYOUT:-us}} " in *" $2 "*) ;; *) layout_keyboard add "$2" >/dev/null ;; esac   # not yours yet: added, then switched to
-            wm_up || refuse "$(tl 'a layout switch needs the desktop')"
+            wm_up || refuse "$(tl 'a layout switch needs the desktop')"   # before anything is saved
+            _kl=${KEYBOARD:-${XKB_DEFAULT_LAYOUT:-us}}
+            case " $_kl " in *" $2 "*) ;; *)   # not yours yet: added, then switched to; a fifth is refused in its own words
+                [ "$(printf '%s\n' $_kl | grep -c .)" -lt "$KB_MAX" ] || refuse "$(tl 'four layouts at most -- remove one first')"
+                layout_keyboard add "$2" >/dev/null ;; esac
             _i=$(printf '%s\n' $KEYBOARD | awk -v n="$2" '$0 == n {print NR - 1; exit}')
             kb_switch "${_i:-0}" || refuse "$(tl '%s did not switch the layout' "$WM_NAME")"
             bar_redraw; kb_said "$2" ;;
@@ -655,6 +660,8 @@ layout_keyboard() {   # layout_keyboard [use LAYOUT | next | add LAYOUT | remove
             _w=$(printf '%s ' "$@" | sed 's/ $//')
             printf '%s\n' "$_w" | grep -qE "$KB_RE" || refuse "$(tl '%s: layouts by their xkb names, a space between, a variant after a plus (us us+intl)' "$_w")"
             for _x in $_w; do kb_known "$_x" || refuse "$(tl '%s is not an xkb layout: us, br, de, fr, gb' "$_x")"; done
+            _kn=$(printf '%s\n' $_w | grep -c .)   # more than four only where a config already held more and loses one
+            [ "$_kn" -le "$KB_MAX" ] || [ "$_kn" -lt "$(printf '%s\n' $KEYBOARD | grep -c .)" ] || refuse "$(tl 'four layouts at most -- remove one first')"
             config_set KEYBOARD "$_w" >/dev/null; KEYBOARD=$_w; export KEYBOARD
             config_set KEYBOARD_INDEX 0 >/dev/null; KEYBOARD_INDEX=0   # a new list: sway starts it on its first
             desktop_file_apply

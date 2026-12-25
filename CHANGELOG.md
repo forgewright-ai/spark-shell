@@ -27,6 +27,10 @@
   and runs again.
 - With no layout saved, choosing or adding the default layout no
   longer saves it twice.
+- Four keyboard layouts at most, as xkb switches between four: a
+  fifth is refused with a line that says to remove one first. A config
+  that holds more still loads. A layout chosen while the desktop is
+  down is refused before anything is saved.
 
 ## v0.237
 

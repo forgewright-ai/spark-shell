@@ -13126,3 +13126,6 @@ msgstr "los iconos o nombres del inicio son spark-shell home show icons, names o
 
 msgid "home's spacing is spark-shell home spacing none, groups or rows"
 msgstr "el espaciado del inicio es spark-shell home spacing none, groups o rows"
+
+msgid "four layouts at most -- remove one first"
+msgstr "cuatro distribuciones como máximo -- quita una primero"

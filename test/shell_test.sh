@@ -4611,11 +4611,29 @@ kb2=$(sed -n 's/^KEYBOARD=//p' "$HOME/.config/spark-shell/config" | tr -d '"')
 # the layouts in use where none is saved are the default: use and add of the default save nothing (the security review)
 printf '! layout\n  us  English (US)\n  br  Portuguese (Brazil)\n  de  German\n  fr  French\n  gb  English (UK)\n  es  Spanish\n  it  Italian\n' > "$H/xkb/seven.lst"
 _kbc=$HOME/.config/spark-shell/config; cp "$_kbc" "$H/cfg.kb"
-_kbr() { grep -v '^KEYBOARD=' "$H/cfg.kb" > "$_kbc" || :; }
+_kbr() { grep -v '^KEYBOARD=' "$H/cfg.kb" > "$_kbc"; [ -z "${1:-}" ] || printf 'KEYBOARD="%s"\n' "$1" >> "$_kbc"; }
 _kbr; rc=0; out=$(SWAYSOCK=$H/sock SPARK_SHELL_XKB_LST=$H/xkb/seven.lst PATH="$H/lx:$PATH" sh "$SH" bar panel keyboard use us 2>&1) || rc=$?
 rc2=0; out2=$(SWAYSOCK=$H/sock SPARK_SHELL_XKB_LST=$H/xkb/seven.lst PATH="$H/lx:$PATH" sh "$SH" desktop keyboard add us 2>&1) || rc2=$?
 [ "$rc$rc2" = 00 ] && ! grep -q '^KEYBOARD=' "$_kbc" \
     && ok "keyboard: with no KEYBOARD saved, use and add of the default layout save nothing (never KEYBOARD=us us)" || bad "keyboard default layout" "rc=$rc$rc2 $out | $out2 | $(grep '^KEYBOARD' "$_kbc")"
+# four layouts at most (xkb switches between four): a fifth is refused in one line before anything is saved
+_kbr 'us br de fr'; _kb0=$(cksum < "$_kbc")
+rc=0; out=$(SWAYSOCK=$H/sock SPARK_SHELL_XKB_LST=$H/xkb/seven.lst PATH="$H/lx:$PATH" sh "$SH" bar panel keyboard use gb 2>&1) || rc=$?
+rc2=0; out2=$(SWAYSOCK=$H/sock SPARK_SHELL_XKB_LST=$H/xkb/seven.lst PATH="$H/lx:$PATH" sh "$SH" desktop keyboard add gb 2>&1) || rc2=$?
+[ "$rc" != 0 ] && [ "$rc2" != 0 ] && printf '%s\n' "$out" | grep -q 'four layouts at most -- remove one first$' && printf '%s\n' "$out2" | grep -q 'four layouts at most -- remove one first$' \
+    && [ "$(cksum < "$_kbc")" = "$_kb0" ] \
+    && ok "keyboard: a fifth layout, picked or added, is refused with four layouts at most -- remove one first, the config unchanged" || bad "keyboard fifth layout" "rc=$rc$rc2 $out | $out2"
+# a config that already holds six still loads, lists them, and loses one
+_kbr 'us br de fr gb es'
+rc=0; out=$(SWAYSOCK=$H/sock SPARK_SHELL_XKB_LST=$H/xkb/seven.lst PATH="$H/lx:$PATH" sh "$SH" desktop keyboard 2>&1) || rc=$?
+rc2=0; out2=$(SWAYSOCK=$H/sock SPARK_SHELL_XKB_LST=$H/xkb/seven.lst PATH="$H/lx:$PATH" sh "$SH" desktop keyboard remove es 2>&1) || rc2=$?
+[ "$rc$rc2" = 00 ] && [ "$(printf '%s\n' "$out" | grep -c .)" = 6 ] && [ "$(sed -n 's/^KEYBOARD=//p' "$_kbc" | tr -d '"')" = 'us br de fr gb' ] \
+    && ok "keyboard: a config with six layouts loads, lists the six, and remove takes one off" || bad "keyboard six layouts" "rc=$rc$rc2 $out | $out2 | $(grep '^KEYBOARD' "$_kbc")"
+# use with the desktop down is refused before anything is saved
+_kbr 'us br'; _kb0=$(cksum < "$_kbc")
+rc=0; out=$(env -u SWAYSOCK SPARK_SHELL_XKB_LST=$H/xkb/seven.lst PATH="$H/lx:$PATH" sh "$SH" bar panel keyboard use it 2>&1) || rc=$?
+[ "$rc" != 0 ] && printf '%s\n' "$out" | grep -q 'a layout switch needs the desktop' && [ "$(cksum < "$_kbc")" = "$_kb0" ] \
+    && ok "keyboard: use with the desktop down is refused and leaves the config unchanged" || bad "keyboard use, desktop down" "rc=$rc $out | $(grep '^KEYBOARD' "$_kbc")"
 cp "$H/cfg.kb" "$_kbc"; rm -f "$H/cfg.kb" "$H/xkb/seven.lst"
 # the on-screen keyboard (A3.2): shown and hidden by the verb, the step and the tool; spark-bar's keyboard job started
 # through sway with the bar's look, once, and ended by TERM. A stand-in job writes its pid as the real one does
