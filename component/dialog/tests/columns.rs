@@ -660,7 +660,10 @@ fn a_rows_icon_ends_left_of_its_name_in_every_pane() {
             let pad = "spark-shell://bar/rows/pad".to_string();
             views.push((View::Folder(clock, time.clone()), vec![View::Home, View::Dest(SETTINGS_DEST)]));
             views.push((View::Folder(clock, format!("{}clock:row:zone", spark_dialog::app::VALUES)), vec![]));
-            views.push((View::Folder(bar_p, pad.clone()), vec![View::Home, View::Dest(SETTINGS_DEST), View::Section(bar_p)]));
+            views.push((
+                View::Folder(bar_p, pad.clone()),
+                vec![View::Home, View::Dest(SETTINGS_DEST), View::Section(bar_p)],
+            ));
             for (view, came_from) in views {
                 (a.view, a.came_from) = (view.clone(), came_from);
                 if let View::Folder(p, uri) = &view {
@@ -668,7 +671,10 @@ fn a_rows_icon_ends_left_of_its_name_in_every_pane() {
                         // the list as Enter on the time zone opens it, from time & language
                         (a.view, a.came_from) = (View::Folder(*p, time.clone()), vec![View::Home, View::Dest(SETTINGS_DEST)]);
                         a.folder = Some((*p, time.clone(), time_page.clone()));
-                        let zone = a.picks().iter().position(|it| matches!(it, spark_dialog::app::Item::Folder(i) if time_page.rows[*i].id == "clock:row:zone"));
+                        let zone = a
+                            .picks()
+                            .iter()
+                            .position(|it| matches!(it, spark_dialog::app::Item::Folder(i) if time_page.rows[*i].id == "clock:row:zone"));
                         (a.in_list, a.sel) = (true, zone.expect("the time zone"));
                         a.hint_key(spark_dialog::app::HintKey::Enter);
                     } else {
