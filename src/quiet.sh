@@ -192,11 +192,7 @@ boot_apply() {
     root_ready quiet || return 0
     pending_add "$kind"   # before a file changes
     case $shape in
-        grub) grub_want > "$TMP/dropin"; root_put "$TMP/dropin" "$ROOT/$GRUB_DROPIN" ;;
-        void)
-            grub_want > "$TMP/l"; marked_text "$ROOT/etc/default/grub" "$QUIET_MARK" "$TMP/l" > "$TMP/f"; root_put "$TMP/f" "$ROOT/etc/default/grub"
-            rc_want > "$TMP/l"; marked_text "$ROOT/etc/rc.conf" "$QUIET_MARK" "$TMP/l" > "$TMP/f"; root_put "$TMP/f" "$ROOT/etc/rc.conf"
-            getty_want > "$TMP/l"; marked_text "$ROOT/$GETTY_CONF" "$QUIET_MARK" "$TMP/l" > "$TMP/f"; root_put "$TMP/f" "$ROOT/$GETTY_CONF" ;;
+        grub|void) plain_put "$shape" ;;
         uki)
             printf '%s\n' "$QUIET_WORDS" > "$TMP/dropin"; root_put "$TMP/dropin" "$ROOT/$CMDLINE_DROPIN"
             for p in "$ROOT"/etc/mkinitcpio.d/*.preset; do
@@ -208,6 +204,33 @@ boot_apply() {
     boot_rebuilt "$kind" || return 0
     if [ "$kind" = uki ]; then ok quiet "boot: quiet after a reboot (hold Space at boot for the menu)"
     else ok quiet "boot: quiet after a reboot (Esc in its first two seconds opens the menu)"; fi
+}
+plain_files() {   # plain_files SHAPE -> the files the plain quiet boot writes on GRUB
+    case $1 in grub) echo "$ROOT/$GRUB_DROPIN" ;; void) printf '%s\n' "$ROOT/etc/default/grub" "$ROOT/etc/rc.conf" "$ROOT/$GETTY_CONF" ;; esac
+}
+plain_put() {   # plain_put grub|void -- the plain quiet boot's lines, each file written only where it is not as wanted
+    case $1 in
+        grub) grub_want > "$TMP/dropin"; cmp -s "$TMP/dropin" "$ROOT/$GRUB_DROPIN" || root_put "$TMP/dropin" "$ROOT/$GRUB_DROPIN" ;;
+        void)
+            grub_want > "$TMP/l"; marked_text "$ROOT/etc/default/grub" "$QUIET_MARK" "$TMP/l" > "$TMP/f"; cmp -s "$TMP/f" "$ROOT/etc/default/grub" || root_put "$TMP/f" "$ROOT/etc/default/grub"
+            rc_want > "$TMP/l"; marked_text "$ROOT/etc/rc.conf" "$QUIET_MARK" "$TMP/l" > "$TMP/f"; cmp -s "$TMP/f" "$ROOT/etc/rc.conf" || root_put "$TMP/f" "$ROOT/etc/rc.conf"
+            getty_want > "$TMP/l"; marked_text "$ROOT/$GETTY_CONF" "$QUIET_MARK" "$TMP/l" > "$TMP/f"; cmp -s "$TMP/f" "$ROOT/$GETTY_CONF" || root_put "$TMP/f" "$ROOT/$GETTY_CONF" ;;
+    esac
+}
+plain_keep() {   # plain_keep SHAPE -- a copy of each file plain_put may write, as it is now, for plain_restore
+    _pk=0
+    for _pf in $(plain_files "$1"); do
+        _pk=$((_pk + 1)); rm -f "$TMP/keep.$_pk" "$TMP/keep.$_pk.none"
+        if [ -e "$_pf" ]; then cp "$_pf" "$TMP/keep.$_pk"; else : > "$TMP/keep.$_pk.none"; fi
+    done
+}
+plain_restore() {   # plain_restore SHAPE -- each file plain_put may have written, back as plain_keep found it
+    _pk=0
+    for _pf in $(plain_files "$1"); do
+        _pk=$((_pk + 1))
+        if [ -e "$TMP/keep.$_pk.none" ]; then root_do rm -f "$_pf"
+        elif [ -e "$TMP/keep.$_pk" ] && ! cmp -s "$TMP/keep.$_pk" "$_pf"; then root_put "$TMP/keep.$_pk" "$_pf"; fi
+    done
 }
 boot_left() {   # boot_left on|off -- update's on: the boot not as this release sets it is said, never changed
     row todo quiet "$(tl 'boot: not updated -- spark-shell quiet boot %s' "$1")"; acting=0
@@ -543,19 +566,19 @@ screen_apply() {   # screen_apply SHAPE -- quiet boot's new form, whole; false w
     done
     _sold=0; ! boot_on "$1" || _sold=1
     pending_add image; pending_add grub   # before a file changes
-    grub_want > "$TMP/dropin"; cmp -s "$TMP/dropin" "$ROOT/$GRUB_DROPIN" || root_put "$TMP/dropin" "$ROOT/$GRUB_DROPIN"
-    screen_put "$_slang" "$_swords" "$_sfam" || { screen_undo "$_sold" kept; return 0; }
+    plain_keep "$1"; plain_put "$1"
+    screen_put "$_slang" "$_swords" "$_sfam" || { screen_undo "$1" "$_sold" kept; return 0; }
     if boot_rebuild image && boot_rebuilt grub && root_do grep -q "^### BEGIN /$SCREEN_GRUB ###" "$ROOT/boot/grub/grub.cfg" 2>/dev/null; then
         ok quiet "boot: the boot screen after a reboot (Esc in its first two seconds opens the menu)"; return 0
     fi
-    screen_back; screen_undo "$_sold"
+    screen_back; screen_undo "$1" "$_sold"
     row todo quiet "$(tl 'boot screen: the rebuild failed, all put back')"; acting=0
 }
-screen_undo() {   # screen_undo OLD [kept] -- after a boot screen that did not hold: the plain form's drop-in out unless it was there before, the keys say off, the boot rebuilt as it was (kept: nothing was rebuilt yet, nothing to rebuild)
-    [ "$1" = 1 ] || root_do rm -f "$ROOT/$GRUB_DROPIN"
+screen_undo() {   # screen_undo SHAPE OLD [kept] -- after a boot screen that did not hold: the plain form's files as they were, the keys say off (QUIET_BOOT too where no quiet boot was there before), the boot rebuilt as it was (kept: nothing was rebuilt yet)
+    plain_restore "$1"
     config_set BOOT_SCREEN no; BOOT_SCREEN=no
-    [ "$1" = 1 ] || { config_set QUIET_BOOT no; QUIET_BOOT=no; }
-    if [ "${2:-}" = kept ]; then pending_drop image; pending_drop grub; return 0; fi
+    [ "$2" = 1 ] || { config_set QUIET_BOOT no; QUIET_BOOT=no; }
+    if [ "${3:-}" = kept ]; then pending_drop image; pending_drop grub; return 0; fi
     boot_rebuild image || :; boot_rebuild grub || :
 }
 
