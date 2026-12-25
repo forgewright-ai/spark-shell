@@ -37,15 +37,15 @@ panel_colors() {   # the SGRs from our own render; a pipe gets none
 }
 
 # --- the sections
-PANEL_ORDER="undo spark apps printers scanners layout notes reminders window display keyboard mouse touchpad notifications media output microphone bt lan wifi vpn firewall storage theme bar home language power passwords accounts system about"   # by use; undo only while there is one
-PANEL_BLOCKS="lan wifi bt output microphone bat clock theme"      # the bar's blocks in the bar's order, and the palette
-PANEL_LOOKS="lan bat clock"                            # blocks with nothing to set: shown only when they opened the panel
+PANEL_ORDER="undo spark apps printers scanners layout notes reminders window display keyboard mouse touchpad notifications media output microphone bluetooth wired wifi vpn firewall storage theme bar home language power passwords accounts system about"   # by use; undo only while there is one
+PANEL_BLOCKS="wired wifi bluetooth output microphone bat clock theme"      # the bar's blocks in the bar's order, and the palette
+PANEL_LOOKS="wired bat clock"                            # blocks with nothing to set: shown only when they opened the panel
 panel_blocks_here() {   # -> the bar's blocks this machine has, in the bar's order
     for p in $PANEL_BLOCKS; do
         case $p in
-            lan) [ -n "$(bar_wired)" ] || continue ;;
+            wired) [ -n "$(bar_wired)" ] || continue ;;
             wifi) [ -n "$(bar_wireless)" ] || continue ;;
-            bt) ls -d "$BAR_SYS"/class/bluetooth/hci* >/dev/null 2>&1 || continue ;;
+            bluetooth) ls -d "$BAR_SYS"/class/bluetooth/hci* >/dev/null 2>&1 || continue ;;
             output|microphone) [ -n "${SND:-}" ] || continue ;;
             bat) [ -n "$(bar_power)" ] || continue ;;
         esac
@@ -66,7 +66,7 @@ panel_sections() {   # panel_sections [FIRST] [dialog] -> the sections in order,
     done
 }
 panel_cost() {   # panel_cost SECTION -> instant | fast | slow: what its rows cost to know
-    case $1 in wifi|scanners) echo slow ;; bt|printers|output|microphone|media|apps|display|notifications|storage) echo fast ;; *) echo instant ;; esac
+    case $1 in wifi|scanners) echo slow ;; bluetooth|printers|output|microphone|media|apps|display|notifications|storage) echo fast ;; *) echo instant ;; esac
 }
 panel_slow_fresh() { case $1 in wifi) panel_fresh wifi.scan 60 ;; scanners) panel_fresh scanners.status 300 ;; *) false ;; esac; }   # panel_slow_fresh SECTION -> 0 when a slow section's probe would answer from its cache
 panel_section_ok() { case " glance chat $PANEL_ORDER $PANEL_BLOCKS " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }   # panel_section_ok WORD

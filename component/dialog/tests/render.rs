@@ -86,12 +86,12 @@ fn base() -> App {
         json!([]),
     );
     let bt = provider(
-        "bt",
+        "bluetooth",
         "MAJOR V",
-        json!({"title": "bt", "rows": [
-        row("bt:disconnect MAJOR V", "dot", "MAJOR V", Some(("bt_disconnect", json!({"name": "MAJOR V"}))), None),
-        row("bt:connect Buds", "ring", "Buds", Some(("bt_connect", json!({"name": "Buds"}))), None)
-    ], "short": ["bt:disconnect MAJOR V", "bt:connect Buds"]}),
+        json!({"title": "bluetooth", "rows": [
+        row("bluetooth:disconnect MAJOR V", "dot", "MAJOR V", Some(("bluetooth_disconnect", json!({"name": "MAJOR V"}))), None),
+        row("bluetooth:connect Buds", "ring", "Buds", Some(("bluetooth_connect", json!({"name": "Buds"}))), None)
+    ], "short": ["bluetooth:disconnect MAJOR V", "bluetooth:connect Buds"]}),
         json!([]),
     );
     let about_rows: serde_json::Value = serde_json::from_str(include_str!("golden/about-rows.json")).unwrap();
@@ -507,7 +507,7 @@ fn root_settings_says_the_look_and_the_screens_never_network_details() {
         app.providers
             .insert(0, provider("wifi", wifi, json!({"title": "wifi", "rows": [], "short": []}), json!([])));
         app.providers
-            .insert(1, provider("lan", lan, json!({"title": "lan", "rows": [], "short": []}), json!([])));
+            .insert(1, provider("wired", lan, json!({"title": "wired", "rows": [], "short": []}), json!([])));
         app.about_idx = Some(app.providers.len() - 1);
         app.dest_state(spark_dialog::app::SETTINGS_DEST).unwrap_or_default()
     };
@@ -1560,7 +1560,7 @@ fn full_screen_settings_write_each_state_whole() {
     app.sel = app
         .picks()
         .iter()
-        .position(|i| matches!(i, spark_dialog::app::Item::Setting(k) if spark_dialog::app::SETTINGS[*k].0 == "bt"))
+        .position(|i| matches!(i, spark_dialog::app::Item::Setting(k) if spark_dialog::app::SETTINGS[*k].0 == "bluetooth"))
         .unwrap();
     render_at(&app, "full-settings", WIDE.0, WIDE.1);
 }
@@ -1937,8 +1937,8 @@ fn power_is_five_verbs_and_the_uptime() {
             {"name": "power_lock", "title": "power lock", "description": "Lock the screen.", "inputSchema": {"type": "object", "properties": {}}, "annotations": {"destructiveHint": false}},
             {"name": "power_suspend", "title": "power suspend", "description": "Lock the screen and suspend the machine.", "inputSchema": {"type": "object", "properties": {}}, "annotations": {"destructiveHint": false}},
             {"name": "power_logout", "title": "power logout", "description": "Log out. Every window closes and the session ends.", "inputSchema": {"type": "object", "properties": {}}},
-            {"name": "power_restart", "title": "power restart", "description": "Restart the machine. Everything open closes and it starts again.", "inputSchema": {"type": "object", "properties": {}}},
-            {"name": "power_shutdown", "title": "power shutdown", "description": "Shut the machine down. Everything open closes and the machine turns off.", "inputSchema": {"type": "object", "properties": {}}}
+            {"name": "power_restart", "title": "power restart", "description": "Restart the computer. Everything open closes and it starts again.", "inputSchema": {"type": "object", "properties": {}}},
+            {"name": "power_shutdown", "title": "power shutdown", "description": "Shut down the computer. Everything open closes and it turns off.", "inputSchema": {"type": "object", "properties": {}}}
         ]),
     );
     p.version = "v0.126".into();
@@ -2034,7 +2034,7 @@ fn an_open_home_asked_for_a_page_it_has_not_says_so_and_stays() {
         app.reply.take().map(|r| r.text).unwrap_or_default()
     };
     assert_eq!(said(&mut app, "undo"), "nothing to undo");
-    assert_eq!(said(&mut app, "vpn"), "this computer has no VPN page");
+    assert_eq!(said(&mut app, "vpn"), "this computer has no vpn page");
     assert_eq!(app.view, View::Home);
     app.go_to("spark");
     assert_eq!(app.view, View::Conversation);

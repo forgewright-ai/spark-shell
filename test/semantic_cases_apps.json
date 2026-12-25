@@ -10,7 +10,7 @@
 ["volume up", ["output_adjust", "page:settings/output"]],
 ["louder", ["output_adjust", "page:settings/output"]],
 ["connect wifi", ["page:settings/wifi", "wifi_connect"]],
-["bluetooth", ["page:settings/bt"]],
+["bluetooth", ["page:settings/bluetooth"]],
 ["brightness", ["display_brightness", "page:settings/display"]],
 ["keyboard layout", ["keyboard_use", "page:settings/keyboard"]],
 ["lock", ["power_lock"]],

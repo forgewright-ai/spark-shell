@@ -1,11 +1,11 @@
 {
   "title": "notifications",
-  "state": "start at your next login",
+  "state": "notifications start at your next login",
   "rows": [
     {
       "id": "notifications:row:none",
       "sign": "blank",
-      "text": "start at your next login",
+      "text": "notifications start at your next login",
       "tool": null,
       "more": [],
       "columns": [],
