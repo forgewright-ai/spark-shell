@@ -36,6 +36,30 @@
   fifth is refused with a line that says to remove one first. A config
   that holds more still loads. A layout chosen while the desktop is
   down is refused before anything is saved.
+- About is one page under system that scrolls: spark-shell's version,
+  release date, install folder, project, license and credits first,
+  then the computer. Battery, screens and the dialog's own number
+  leave it; copy details still copies every fact.
+- System has four rows: check, updates, processes and about. Updates
+  says up to date or the release available; disk usage leaves it.
+- Processes says memory: 3.1 of 15 gb memory in use, the total the one
+  about shows.
+- Notifications: do not disturb is a switch, then clear all, dimmed
+  with nothing on the screen, then the history with each app at the
+  end of its row. Enter on one shows it on the screen again.
+- desktop notifications restore takes the id of a notification in the
+  history.
+- Power has no headings: lock and log out, then suspend, restart and
+  shut down, each with the windows it closes as its sentence and its
+  key spelled as the key row spells it (Super+Esc, Super+Shift+E).
+- The battery is a group at the end of power, not a page: charge
+  (80%, discharging, 2:00), maximum capacity, charge cycles and
+  power draw, then the switches warn at 15% and shut down at 3%.
+- desktop power battery-warning and battery-shutdown turn the low
+  battery switches on or off.
+- Settings names its pages' parts as lists: users, passwords, ai
+  access; lock, log out, shut down; drives, network drives, free
+  space; printers, scanners; do not disturb, history.
 
 ## v0.237
 
