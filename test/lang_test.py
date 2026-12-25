@@ -249,6 +249,8 @@ BUILT = {
     "shown at the top of the screen": "src/facts.sh and src/bar.sh: shown, then bar_place_words; the dialog says the line",
     "too short, an app's windows share one icon": "src/sentences.sh: bar:row:pad-height, its apostrophe written \\u0027",
     "standard: the touchpad's default": "src/sentences.sh: touchpad:row:right-click, its apostrophe written \\u0027",
+    "landscape 1": "src/art.sh art_label: a theme's own picture by its role, landscape-1 as the wallpapers list says it",
+    "landscape 2": "src/art.sh art_label: a theme's own picture by its role, landscape-2 as the wallpapers list says it",
 }
 
 

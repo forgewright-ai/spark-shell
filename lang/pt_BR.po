@@ -9499,22 +9499,16 @@ msgid "picture or video"
 msgstr "imagem ou vídeo"
 
 msgid "wallpaper motion"
-msgstr "movimento do papel de parede"
+msgstr "papel animado"
 
 msgid "clock over the art"
-msgstr "relógio sobre a arte"
+msgstr "relógio na imagem"
 
 msgid "drawn for a portrait screen"
 msgstr "feito para tela em retrato"
 
-msgid "its second view"
-msgstr "sua segunda visualização"
-
 msgid "fitted"
 msgstr "ajustada"
-
-msgid "a name or #rrggbb"
-msgstr "um nome ou #rrggbb"
 
 msgid "animated wallpapers"
 msgstr "papéis de parede animados"
@@ -12000,18 +11994,6 @@ msgstr "procurar de novo scanners neste computador e na rede."
 msgid "keep this look as a theme of yours, by a name."
 msgstr "guardar este visual como um tema seu, com um nome."
 
-msgid "the wallpaper moves where the theme has a moving one."
-msgstr "o papel de parede se move onde o tema tem um em movimento."
-
-msgid "how much of the wallpaper shows through windows."
-msgstr "quanto do papel de parede aparece pelas janelas."
-
-msgid "how large the words are in terminals and home."
-msgstr "o tamanho das palavras nos terminais e no início."
-
-msgid "the signs the bar and home draw: Stone, Star or Banner."
-msgstr "os sinais que a barra e o início desenham: Stone, Star ou Banner."
-
 msgid "bluetooth on this computer; off, no device connects."
 msgstr "bluetooth neste computador; desligado, nenhum dispositivo conecta."
 
@@ -12241,7 +12223,7 @@ msgid "greetd is not running"
 msgstr "o greetd não está em execução"
 
 msgid "theme's own"
-msgstr "arte do tema"
+msgstr "própria do tema"
 
 msgid "another theme's colors"
 msgstr "cores de outro tema"
@@ -12714,7 +12696,6 @@ msgstr "aberta"
 msgid "bar settings updated (%s)"
 msgstr "configurações da barra atualizadas (%s)"
 
-
 msgid "keyboard, mouse, touchpad"
 msgstr "teclado, mouse, touchpad"
 
@@ -13168,3 +13149,153 @@ msgstr "o espaçamento do início é spark-shell home spacing none, groups ou ro
 
 msgid "four layouts at most -- remove one first"
 msgstr "quatro layouts no máximo -- remova um primeiro"
+
+# --- group five, the look pages (look-words.tsv, look-words-l10n.tsv)
+msgid "background"
+msgstr "fundo"
+
+msgctxt "color"
+msgid "background"
+msgstr "fundo"
+
+msgctxt "login screen"
+msgid "none"
+msgstr "nenhuma"
+
+msgid "illustrations"
+msgstr "ilustrações"
+
+msgid "a color"
+msgstr "uma cor"
+
+msgid "landscape 1"
+msgstr "paisagem 1"
+
+msgid "landscape 2"
+msgstr "paisagem 2"
+
+msgid "yours"
+msgstr "seus"
+
+msgctxt "source"
+msgid "yours"
+msgstr "seu"
+
+msgid "pointer"
+msgstr "ponteiro"
+
+msgid "dialog motion"
+msgstr "movimento"
+
+msgid "light variant"
+msgstr "variante clara"
+
+msgid "dark variant"
+msgstr "variante escura"
+
+msgctxt "variant"
+msgid "none"
+msgstr "nenhuma"
+
+msgid "accents"
+msgstr "cores de destaque"
+
+msgid "ansi regular"
+msgstr "ansi normal"
+
+msgid "ansi bright"
+msgstr "ansi brilhante"
+
+msgctxt "color"
+msgid "text"
+msgstr "texto"
+
+msgctxt "color"
+msgid "accent"
+msgstr "destaque"
+
+msgctxt "color"
+msgid "muted"
+msgstr "atenuado"
+
+msgid "black"
+msgstr "preto"
+
+msgid "white"
+msgstr "branco"
+
+msgid "apply theme"
+msgstr "aplicar tema"
+
+msgid "includes"
+msgstr "inclui"
+
+msgid "manage"
+msgstr "gerenciar"
+
+msgid "publish"
+msgstr "publicar"
+
+msgctxt "hint"
+msgid "publish"
+msgstr "publicar"
+
+msgid "vector"
+msgstr "vetor"
+
+msgid "illustrated scene"
+msgstr "cena ilustrada"
+
+msgid "cinematic illustration"
+msgstr "ilustração cinematográfica"
+
+msgid "pixel scene"
+msgstr "cena em pixels"
+
+msgid "picture"
+msgstr "imagem"
+
+msgctxt "theme"
+msgid "dark"
+msgstr "escuro"
+
+msgctxt "theme"
+msgid "light"
+msgstr "claro"
+
+msgctxt "palette"
+msgid "custom"
+msgstr "personalizada"
+
+msgid "from the wallpaper"
+msgstr "do papel de parede"
+
+msgid "from words"
+msgstr "de palavras"
+
+msgid "landscape screen"
+msgstr "tela em paisagem"
+
+msgid "Ghostty theme file"
+msgstr "arquivo de tema do Ghostty"
+
+msgid "publishing means"
+msgstr "publicar significa"
+
+msgid "it becomes public"
+msgstr "ele se torna público"
+
+msgid "your GitHub name is shown as its author"
+msgstr "seu nome no GitHub aparece como autor dele"
+
+msgid "you state it is your own work"
+msgstr "você declara que ele é obra sua"
+
+msgid "you give it to the public domain (CC0 1.0)"
+msgstr "você o dedica ao domínio público (CC0 1.0)"
+
+msgid "it appears after a check and a review"
+msgstr "ele aparece após uma verificação e uma revisão"
+
+msgid "export and open the gallery"
+msgstr "exportar e abrir a galeria"

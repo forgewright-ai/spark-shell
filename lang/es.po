@@ -775,7 +775,7 @@ msgid "save this look as"
 msgstr "guardar esta apariencia como"
 
 msgid "terminal default colors"
-msgstr "colores de la terminal"
+msgstr "colores predeterminados de la terminal"
 
 msgid "transparency"
 msgstr "transparencia"
@@ -9531,22 +9531,16 @@ msgid "picture or video"
 msgstr "imagen o video"
 
 msgid "wallpaper motion"
-msgstr "movimiento del fondo"
+msgstr "fondo animado"
 
 msgid "clock over the art"
-msgstr "reloj sobre la imagen"
+msgstr "reloj en la imagen"
 
 msgid "drawn for a portrait screen"
 msgstr "dibujado para pantalla vertical"
 
-msgid "its second view"
-msgstr "su segunda vista"
-
 msgid "fitted"
 msgstr "ajustada"
-
-msgid "a name or #rrggbb"
-msgstr "un nombre o #rrggbb"
 
 msgid "animated wallpapers"
 msgstr "fondos animados"
@@ -9564,7 +9558,7 @@ msgid "wallpaper per screen"
 msgstr "fondo por pantalla"
 
 msgid "terminal palette"
-msgstr "paleta de la terminal"
+msgstr "paleta de terminal"
 
 msgid "refresh rate"
 msgstr "frecuencia de actualización"
@@ -11988,18 +11982,6 @@ msgstr "buscar otra vez escáneres en este equipo y en la red."
 msgid "keep this look as a theme of yours, by a name."
 msgstr "guardar este aspecto como un tema tuyo, con un nombre."
 
-msgid "the wallpaper moves where the theme has a moving one."
-msgstr "el fondo se mueve donde el tema tiene uno en movimiento."
-
-msgid "how much of the wallpaper shows through windows."
-msgstr "cuánto del fondo se ve a través de las ventanas."
-
-msgid "how large the words are in terminals and home."
-msgstr "qué tan grandes son las palabras en las terminales y el inicio."
-
-msgid "the signs the bar and home draw: Stone, Star or Banner."
-msgstr "los signos que dibujan la barra y el inicio: Stone, Star o Banner."
-
 msgid "bluetooth on this computer; off, no device connects."
 msgstr "bluetooth en este equipo; apagado, ningún dispositivo se conecta."
 
@@ -12229,7 +12211,7 @@ msgid "greetd is not running"
 msgstr "greetd no está en marcha"
 
 msgid "theme's own"
-msgstr "arte del tema"
+msgstr "propia del tema"
 
 msgid "another theme's colors"
 msgstr "colores de otro tema"
@@ -12710,7 +12692,6 @@ msgstr "abierta"
 msgid "bar settings updated (%s)"
 msgstr "configuración de la barra actualizada (%s)"
 
-
 msgid "keyboard, mouse, touchpad"
 msgstr "teclado, ratón, panel táctil"
 
@@ -13164,3 +13145,153 @@ msgstr "el espaciado del inicio es spark-shell home spacing none, groups o rows"
 
 msgid "four layouts at most -- remove one first"
 msgstr "cuatro distribuciones como máximo -- quita una primero"
+
+# --- group five, the look pages (look-words.tsv, look-words-l10n.tsv)
+msgid "background"
+msgstr "color de fondo"
+
+msgctxt "color"
+msgid "background"
+msgstr "color de fondo"
+
+msgctxt "login screen"
+msgid "none"
+msgstr "ninguna"
+
+msgid "illustrations"
+msgstr "ilustraciones"
+
+msgid "a color"
+msgstr "un color"
+
+msgid "landscape 1"
+msgstr "horizontal 1"
+
+msgid "landscape 2"
+msgstr "horizontal 2"
+
+msgid "yours"
+msgstr "tuyos"
+
+msgctxt "source"
+msgid "yours"
+msgstr "tuyo"
+
+msgid "pointer"
+msgstr "puntero"
+
+msgid "dialog motion"
+msgstr "movimiento"
+
+msgid "light variant"
+msgstr "variante clara"
+
+msgid "dark variant"
+msgstr "variante oscura"
+
+msgctxt "variant"
+msgid "none"
+msgstr "ninguna"
+
+msgid "accents"
+msgstr "colores de énfasis"
+
+msgid "ansi regular"
+msgstr "ansi normal"
+
+msgid "ansi bright"
+msgstr "ansi brillante"
+
+msgctxt "color"
+msgid "text"
+msgstr "texto"
+
+msgctxt "color"
+msgid "accent"
+msgstr "énfasis"
+
+msgctxt "color"
+msgid "muted"
+msgstr "atenuado"
+
+msgid "black"
+msgstr "negro"
+
+msgid "white"
+msgstr "blanco"
+
+msgid "apply theme"
+msgstr "aplicar tema"
+
+msgid "includes"
+msgstr "incluye"
+
+msgid "manage"
+msgstr "administrar"
+
+msgid "publish"
+msgstr "publicar"
+
+msgctxt "hint"
+msgid "publish"
+msgstr "publicar"
+
+msgid "vector"
+msgstr "vector"
+
+msgid "illustrated scene"
+msgstr "escena ilustrada"
+
+msgid "cinematic illustration"
+msgstr "ilustración cinematográfica"
+
+msgid "pixel scene"
+msgstr "escena en píxeles"
+
+msgid "picture"
+msgstr "imagen"
+
+msgctxt "theme"
+msgid "dark"
+msgstr "oscuro"
+
+msgctxt "theme"
+msgid "light"
+msgstr "claro"
+
+msgctxt "palette"
+msgid "custom"
+msgstr "personalizada"
+
+msgid "from the wallpaper"
+msgstr "del fondo de pantalla"
+
+msgid "from words"
+msgstr "de palabras"
+
+msgid "landscape screen"
+msgstr "pantalla apaisada"
+
+msgid "Ghostty theme file"
+msgstr "archivo de tema de Ghostty"
+
+msgid "publishing means"
+msgstr "publicar significa"
+
+msgid "it becomes public"
+msgstr "se hace público"
+
+msgid "your GitHub name is shown as its author"
+msgstr "tu nombre de GitHub aparece como su autor"
+
+msgid "you state it is your own work"
+msgstr "declaras que es obra tuya"
+
+msgid "you give it to the public domain (CC0 1.0)"
+msgstr "lo dedicas al dominio público (CC0 1.0)"
+
+msgid "it appears after a check and a review"
+msgstr "aparece tras una comprobación y una revisión"
+
+msgid "export and open the gallery"
+msgstr "exportar y abrir la galería"
