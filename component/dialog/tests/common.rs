@@ -471,6 +471,41 @@ pub fn page_app(label: &str, rows: &str, w: f64, h: f64) -> App {
     a
 }
 
+/// A section's page among every recorded section as a running provider, as the dialog runs them all: the settings
+/// list, a parent's page and its title are at hand, as the box draws them (cyan, 2026-12-24: one provider alone left
+/// two entries on the settings list).
+pub fn tree_page(label: &str, w: f64, h: f64) -> App {
+    let mut a = App::new(
+        Config {
+            band: false,
+            ..Config::default()
+        },
+        &[],
+    );
+    for (l, rows) in page_fixtures() {
+        let mut p = spark_dialog::app::Provider::new(&l);
+        p.ready = true;
+        p.rows = spark_dialog::model::rows(&rows).unwrap_or_else(|| panic!("{l}: its rows"));
+        a.providers.push(p);
+    }
+    let at = a
+        .providers
+        .iter()
+        .position(|p| p.label == label)
+        .unwrap_or_else(|| panic!("{label}: no record"));
+    a.view = spark_dialog::app::View::Section(at);
+    a.came_from = vec![spark_dialog::app::View::Home];
+    a.pixels = true;
+    a.window_focused = true;
+    a.rest_light();
+    a.framed = true;
+    a.pane_fits = scene::splits(&M, w);
+    a.wide = scene::wide(&M, w);
+    a.wide3 = scene::wide3(&M, w);
+    a.size = scene::size(&a, &M, w, h);
+    a
+}
+
 /// A section's page at the text size `m` (line 072).
 pub fn page_scene_at(label: &str, rows: &str, w: f64, h: f64, m: &Metrics) -> Scene {
     let mut a = App::new(
@@ -596,6 +631,131 @@ pub fn picture(a: &App, w: f64, h: f64, name: &str) {
     steps.extend(scene::build(a, &desk(), &M, w, h, &[]).steps);
     std::fs::create_dir_all(&dir).unwrap();
     assert!(paint::png(&lib, &font, w as i32, h as i32, &steps, &format!("{dir}/{name}.png")));
+}
+
+/// Names from the machine are never translated, our own words are (the designer's read: under pt_BR the networks
+/// home and open read "in\u{ed}cio" and "abrir"). Networks, bluetooth devices, a player's title and the sound devices
+/// of a pick keep their names; a pick's off and a module's hidden still say the catalog's words, given as `off` and `hidden`.
+pub fn names_stay_and_our_words_are_said(off: &str, hidden: &str) {
+    let net = |id: &str, text: &str| json!({"id": id, "sign": "blank", "text": text, "tool": null, "columns": []});
+    let device = |name: &str, sent: &str| json!({"shown": name, "sent": sent, "tool": {"name": "out_use", "arguments": {"name": sent}}});
+    let page = json!({"title": "wifi", "rows": [
+        net("wifi:row:saved-b2b35068120a", "home"),
+        net("wifi:row:near-dc71b9439001", "open"),
+        net("wifi:connect wifi:1", "home"),
+        net("wifi:disconnect wifi:2", "open"),
+        net("wifi:saved home", "home"),
+        net("bt:pair bt:09", "open"),
+        net("bt:connect bt:8d", "home"),
+        net("bt:disconnect bt:7a", "open"),
+        net("media:show:home", "home"),
+        {"id": "out:row:output", "sign": "blank", "text": "output", "tool": null, "row_kind": "choice",
+         "step": {"values": [device("home", "0"), device("open", "1")], "at": 0, "kind": "pick"}},
+        {"id": "mic:row:input", "sign": "blank", "text": "input", "tool": null, "row_kind": "choice",
+         "step": {"values": [device("open", "0"), device("home", "1")], "at": 0, "kind": "pick"}},
+        {"id": "keyboard:row:repeat-rate", "sign": "blank", "text": "repeat rate", "tool": null, "row_kind": "amount",
+         "step": {"values": [{"shown": "off", "sent": "0"}, {"shown": "15/s", "sent": "15"}], "at": 0,
+                  "set": {"name": "keyboard_repeat_rate", "arguments": {}}, "key": "value", "words": ["slower", "faster"], "number": true, "kind": "amount"}},
+        {"id": "bar:row:module-cpu", "sign": "blank", "text": "cpu", "tool": null, "row_kind": "choice",
+         "step": {"values": [{"shown": "hidden", "sent": "hidden"}, {"shown": "shown", "sent": "shown"}], "at": 0,
+                  "set": {"name": "bar_module", "arguments": {"name": "cpu"}}, "key": "to", "words": ["back", "next"], "kind": "pick"}}
+    ]});
+    let rows = spark_dialog::model::rows(&page.to_string()).unwrap().rows;
+    let texts: Vec<&str> = rows[..9].iter().map(|r| r.text.as_str()).collect();
+    assert_eq!(
+        texts,
+        ["home", "open", "home", "open", "home", "open", "home", "open", "home"],
+        "networks, devices and a title keep their names"
+    );
+    let values = |k: usize| {
+        rows[k]
+            .step
+            .as_ref()
+            .expect("the step stays")
+            .values
+            .iter()
+            .map(|v| v.shown.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        (values(9), values(10)),
+        (vec!["home".to_string(), "open".into()], vec!["open".to_string(), "home".into()]),
+        "a pick of sound devices keeps their names"
+    );
+    assert_ne!(rows[9].text, "output", "the pick's own name is ours, and said");
+    assert_eq!(values(11)[0], off, "an amount's off is ours");
+    assert_eq!(values(12)[0], hidden, "a module's hidden is ours");
+}
+
+/// A lit pick's value beside the one in use, chosen as a person chooses it: Enter opens its list, the one in use lit,
+/// Down or Up goes to the next or the one before, and Enter chooses it. A pick has one key, Enter (the arrows change
+/// nothing on it).
+pub fn choose_beside(a: &mut App, next: bool) {
+    use spark_dialog::app::HintKey;
+    a.hint_key(HintKey::Enter);
+    a.hint_key(if next { HintKey::Down } else { HintKey::Up });
+    a.hint_key(HintKey::Enter);
+}
+
+/// The bar's page as its provider sends it (tests/pages/bar.json), its words as the catalog says them: the place's
+/// hidden, a module's hidden and number, the minimized windows' header and the minimized count's row name. One English
+/// word, hidden, is two in Spanish and Portuguese: the place agrees with the bar, a module with itself.
+pub fn bar_page_words() -> [String; 5] {
+    let page = include_str!("pages/bar.json");
+    let rows = spark_dialog::model::rows(page).expect("the bar's page").rows;
+    let row = |id: &str| rows.iter().find(|r| r.id == id).unwrap_or_else(|| panic!("{id} on the bar's page"));
+    let shown = |id: &str, sent: &str| {
+        let st = row(id).step.as_ref().unwrap_or_else(|| panic!("{id} keeps its step"));
+        st.values
+            .iter()
+            .find(|v| v.sent == sent)
+            .unwrap_or_else(|| panic!("{sent} on {id}"))
+            .shown
+            .clone()
+    };
+    [
+        shown("bar:row:place", "off"),
+        shown("bar:row:module-cpu", "hidden"),
+        shown("bar:row:module-cpu", "number"),
+        row("bar:row:pad-band").text.clone(),
+        row("bar:row:module-pad").text.clone(),
+    ]
+}
+
+/// Every page draws the control its provider sent on every row, in the language in use (the owner, 2026-12-24: an
+/// amount is always a gauge, in every language): a step of the same kind, a switch as a switch. The keyboard's page
+/// comes also as a provider in another language says it, its repeat rate in long words ("25 por segundo"), where an
+/// amount past 12 letters once lost its gauge.
+pub fn every_row_keeps_its_control() {
+    let mut pages = page_fixtures();
+    let keyboard = pages.iter().find(|(l, _)| l == "keyboard").expect("the keyboard's page").1.clone();
+    pages.push(("keyboard".into(), keyboard.replace("/s\"", " por segundo\"")));
+    let mut amounts = 0;
+    for (label, text) in pages {
+        let sent: Value = serde_json::from_str(&text).unwrap_or_else(|e| panic!("{label}: {e}"));
+        let rows = spark_dialog::model::rows(&text).unwrap_or_else(|| panic!("{label}: its rows")).rows;
+        for r in sent["rows"].as_array().into_iter().flatten() {
+            let id = r["id"].as_str().unwrap_or("");
+            let Some(got) = rows.iter().find(|x| x.id == id) else { continue };
+            if let Some(kind) = r["step"]["kind"].as_str() {
+                let st = got.step.as_ref().unwrap_or_else(|| panic!("{label} {id}: its {kind} dropped"));
+                assert_eq!(st.amount(), kind == "amount", "{label} {id}: a {kind}");
+                amounts += usize::from(kind == "amount");
+            }
+            assert_eq!(got.switch.is_some(), r.get("switch").is_some_and(|v| !v.is_null()), "{label} {id}: its switch");
+        }
+    }
+    assert!(amounts >= 10, "the pages' amounts: {amounts}");
+}
+
+/// A network's security "open" and the verb "open" as the page says them: the wi-fi row's column, then another row's.
+pub fn open_said() -> (String, String) {
+    let page = json!({"rows": [
+        {"id": "wifi:connect cafe", "sign": "ring", "text": "Cafe", "columns": ["open"]},
+        {"id": "files:row:a", "sign": "blank", "text": "a", "columns": ["open"]}
+    ]});
+    let rows = spark_dialog::model::rows(&page.to_string()).expect("the rows").rows;
+    (rows[0].columns[0].clone(), rows[1].columns[0].clone())
 }
 
 /// The same picture with the text at `points`, its measures `m` (at_points).

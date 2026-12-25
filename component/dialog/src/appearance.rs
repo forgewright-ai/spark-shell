@@ -56,11 +56,6 @@ pub(crate) fn screen(view: &View) -> bool {
     matches!(view, View::Folder(_, uri) if uri.starts_with(SCREENS))
 }
 
-/// The display section, and a screen's pages: their groups are named small, as a theme list's are.
-pub(crate) fn display(app: &App) -> bool {
-    screen(&app.view) || matches!(&app.view, View::Section(p) if app.providers.get(*p).is_some_and(|x| x.label == "display"))
-}
-
 /// The screen a list of resolutions is of, as the list says it: the place above it.
 pub(crate) fn modes_of(app: &App) -> Option<String> {
     let View::Folder(_, uri) = &app.view else { return None };

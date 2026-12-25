@@ -402,7 +402,7 @@ fn no_heading_and_no_stepper_takes_a_click_outside_its_list() {
     let mut levels = home();
     levels.providers = ["power", "theme", "out", "system"]
         .map(|label| {
-            let values = json!([{"shown": "low", "sent": "low"}, {"shown": "high", "sent": "high"}]);
+            let values = json!([{"shown": "1", "sent": "1"}, {"shown": "2", "sent": "2"}, {"shown": "3", "sent": "3"}]);
             let row = |n: u8| {
                 json!({"id": format!("{label}:level {n}"), "sign": "blank", "text": format!("level {n}"), "tool": null,
                     "step": {"values": values, "at": 0, "set": {"name": "level", "arguments": {}}, "key": "to", "words": ["less", "more"]}})
@@ -848,7 +848,7 @@ fn every_theme_list_is_a_page() {
         "spark-shell://theme/rows/colors",
         json!({"title": "Colors", "rows": [
             {"id": "theme:colors:from", "text": "another theme's colors", "sign": "opens", "children": "spark-shell://theme/rows/colors/from"},
-            {"id": "theme:colors:pair", "text": "other variant", "sign": "opens", "choice": true, "columns": ["Catppuccin Latte"], "children": "spark-shell://theme/rows/colors/pair"},
+            {"id": "theme:colors:pair", "text": "other variant", "sign": "opens", "choice": true, "row_kind": "choice", "columns": ["Catppuccin Latte"], "children": "spark-shell://theme/rows/colors/pair"},
             color("BG", "#1c2526"), color("FG", "#e2d6c8"), color("ACCENT", "#d08a52"), color("MUTED", "#8197a0"),
             color("ANSI_0", "#2a3638"), color("ANSI_8", "#64777a")
         ]}),
@@ -924,22 +924,23 @@ fn settings_are_rows_of_one_line_under_their_groups() {
     assert_eq!(s.hit(300.0, 97.0 + 36.0 + 10.0), Some(&Target::Pick(0)));
 }
 
-/// C3 and T3 (v0.161): a setting is one row on its page, its options side by side, the one in use in the accent, a
-/// target each a finger hits. A group of short picks is one row named by its group; a switch is on and off; a size is
-/// auto and an A at each size; Left and Right change the row in place, and a click on an option takes it.
+/// C3 (v0.161) and B's rule (2026-12-23): a setting is one row on its page, its control at the stop. A group of check
+/// rows is one pick named by its group, the one in use at the stop in the accent and the chevron of its list; a switch
+/// is on and off; a size is auto and an A at each size; Enter opens a pick's list.
 #[test]
-fn a_setting_is_one_row_its_options_side_by_side() {
+fn a_setting_is_one_row_its_control_at_the_stop() {
     let mut a = home();
     let mut p = Provider::new("bar");
     p.ready = true;
     let sizes = bar_sizes();
     p.rows = spark_dialog::model::rows(
         &json!({"title": "bar", "rows": [
-            {"id": "bar:show:top", "sign": "check", "text": "top", "tool": null, "group": "place"},
-            {"id": "bar:bottom", "sign": "blank", "text": "bottom", "tool": {"name": "bar_bottom", "arguments": {}}, "group": "place"},
-            {"id": "bar:off", "sign": "blank", "text": "hidden", "tool": {"name": "bar_off", "arguments": {}}, "group": "place"},
+            {"id": "bar:row:place", "sign": "blank", "text": "place", "tool": null, "group": "place", "row_kind": "choice",
+             "step": {"values": [{"shown": "top", "sent": "top", "tool": {"name": "bar_top", "arguments": {}}},
+                                 {"shown": "bottom", "sent": "bottom", "tool": {"name": "bar_bottom", "arguments": {}}},
+                                 {"shown": "hidden", "sent": "off", "tool": {"name": "bar_off", "arguments": {}}}], "at": 0, "kind": "pick"}},
             {"id": "bar:row:text-size", "sign": "blank", "text": "text size", "tool": null, "group": "appearance",
-             "step": {"values": sizes, "at": 0, "set": {"name": "bar_text", "arguments": {}}, "key": "size", "words": ["smaller", "bigger"], "kind": "size"}},
+             "step": {"values": sizes, "at": 0, "set": {"name": "bar_text", "arguments": {}}, "key": "size", "words": ["smaller", "bigger"], "kind": "look", "look": "size"}},
             {"id": "bar:row:tray", "sign": "blank", "text": "app icons", "tool": null, "group": "appearance",
              "switch": {"on": false, "turn_on": {"name": "bar_tray", "arguments": {"state": "on"}}, "turn_off": {"name": "bar_tray", "arguments": {"state": "off"}}}}
         ]})
@@ -947,7 +948,7 @@ fn a_setting_is_one_row_its_options_side_by_side() {
     )
     .unwrap();
     let tool = |n: &str| json!({"name": n, "title": n, "description": n, "inputSchema": {"type": "object", "properties": {}}, "annotations": {"destructiveHint": false}});
-    p.tools = spark_dialog::model::tools(&json!({"tools": [tool("bar_bottom"), tool("bar_off"), tool("bar_text"), tool("bar_tray")]}));
+    p.tools = spark_dialog::model::tools(&json!({"tools": [tool("bar_top"), tool("bar_bottom"), tool("bar_off"), tool("bar_text"), tool("bar_tray")]}));
     a.providers = vec![p];
     a.view = View::Section(0);
     a.came_from = vec![View::Home];
@@ -955,24 +956,14 @@ fn a_setting_is_one_row_its_options_side_by_side() {
     assert_eq!(kind(&a), Kind::Page);
     let s = scene(&mut a, 600.0, 800.0);
     assert!(s.grid.is_none(), "a section's page is drawn in pixels");
-    // the place: one row named by its group, no heading over it, its three picks side by side from a column
+    // the place: one row named by its group, no heading over it, the one in use at the stop and no other value
     assert!(!words(&s).iter().any(|w| w.0 == "place" && w.3 == Size::Head), "no heading over the one row");
     let place = word(&s, "place");
     assert_eq!((place.0, place.2), (48.0, Size::Main));
     let top = word(&s, "top");
-    let bottom = word(&s, "bottom");
-    assert!(
-        top.0 >= 248.0 && bottom.0 > top.0 && top.1 == place.1,
-        "side by side on the row's line: {top:?} {bottom:?}"
-    );
-    assert!(
-        fills(&s, ACCENT).iter().any(|f| f.0 == top.0 && f.3 == 2.0),
-        "the one in use underlined in the accent"
-    );
-    // a target a finger hits: 44 pixels at least each way
-    let hits: Vec<_> = s.hits.iter().filter(|h| matches!(h.target, Target::Option(0, _))).collect();
-    assert_eq!(hits.len(), 3);
-    assert!(hits.iter().all(|h| h.w >= 44.0 && h.h >= 44.0), "{hits:?}");
+    assert_eq!((top.0, top.1), (248.0, place.1), "the one in use at the stop on the name's line");
+    assert!(!words(&s).iter().any(|w| w.0 == "bottom" || w.0 == "hidden"), "no words on the row");
+    assert!(!s.hits.iter().any(|h| matches!(h.target, Target::Option(0, _))), "the row opens its list");
     // the size: auto, then an A at each size, larger and larger, and the size in use after them
     let aa: Vec<_> = words(&s).into_iter().filter(|w| w.0 == "A").map(|w| w.3).collect();
     assert_eq!(aa, [Size::Small, Size::Main, Size::Lead, Size::Head]);
@@ -984,24 +975,19 @@ fn a_setting_is_one_row_its_options_side_by_side() {
         words(&s).iter().any(|w| w.0 == "\u{25b1}" && w.2 == off.1 && w.1 < off.0),
         "two cells before the word"
     );
-    // Right on the place takes the pick beside the one in use; the light stays on the row
-    a.right();
-    assert_eq!(a.keep_lit.as_deref(), Some("bar:bottom"));
+    // the place's list, Enter on the one beside the one in use: it is taken, and the light stays on the row
+    common::choose_beside(&mut a, true);
+    assert_eq!(a.keep_lit.as_deref(), Some("bar:row:place"));
     // its step goes to the provider (none runs here, so the dialog says the part that does it stopped)
     assert_eq!(a.mode, spark_dialog::app::Mode::Normal, "no question for a setting");
     assert!(a.reply.as_ref().is_some_and(|r| r.text.contains("stopped")), "{:?}", a.reply);
 }
 
-/// A pick of a group moves with the key, as a switch's side does: Right on the place underlines bottom and the
-/// page's summary says it before the provider answers. Cyan's live run saw the old pick for more than 1.5 seconds
-/// while the bar had already moved. A refusal puts the old pick and summary back and says why.
+/// A pick moves with the key: bottom chosen in the place's list shows at the stop before the provider answers. Cyan's live run
+/// saw the old pick for more than 1.5 seconds while the bar had already moved. A refusal says why, and the rows read
+/// again put the pick in use back.
 #[test]
 fn a_pick_shows_at_once_and_a_refusal_puts_it_back() {
-    refused_pick(false);
-}
-
-#[test]
-fn a_refusal_restores_the_check_when_the_provider_replaces_the_old_id() {
     refused_pick(true);
 }
 
@@ -1012,16 +998,17 @@ fn refused_pick(replace_id: bool) {
     p.title = "shown at the top of the screen".into();
     p.rows = spark_dialog::model::rows(
         &json!({"title": "bar", "state": "shown at the top of the screen", "rows": [
-            {"id": "bar:show:top", "sign": "check", "text": "top", "tool": null, "group": "place"},
-            {"id": "bar:bottom", "sign": "blank", "text": "bottom", "tool": {"name": "bar_bottom", "arguments": {}}, "group": "place",
-             "state": "shown at the bottom of the screen"},
-            {"id": "bar:off", "sign": "blank", "text": "hidden", "tool": {"name": "bar_off", "arguments": {}}, "group": "place", "state": "hidden"}
+            {"id": "bar:row:place", "sign": "blank", "text": "place", "tool": null, "group": "place", "row_kind": "choice",
+             "step": {"values": [{"shown": "top", "sent": "top", "tool": {"name": "bar_top", "arguments": {}}},
+                                 {"shown": "bottom", "sent": "bottom", "tool": {"name": "bar_bottom", "arguments": {}}},
+                                 {"shown": "hidden", "sent": "off", "tool": {"name": "bar_off", "arguments": {}}}], "at": 0, "kind": "pick"}},
+            {"id": "bar:row:tray", "sign": "blank", "text": "system tray", "switch": {"on": false, "turn_on": {"name": "bar_tray", "arguments": {"state": "on"}}, "turn_off": {"name": "bar_tray", "arguments": {"state": "off"}}}}
         ]})
         .to_string(),
     )
     .unwrap();
     let tool = |n: &str| json!({"name": n, "title": n, "description": n, "inputSchema": {"type": "object", "properties": {}}, "annotations": {"destructiveHint": false}});
-    p.tools = spark_dialog::model::tools(&json!({"tools": [tool("bar_bottom"), tool("bar_off")]}));
+    p.tools = spark_dialog::model::tools(&json!({"tools": [tool("bar_top"), tool("bar_bottom"), tool("bar_off")]}));
     a.providers = vec![p];
     let (tx, rx) = std::sync::mpsc::sync_channel(256);
     a.servers.push(common::stub(
@@ -1030,11 +1017,11 @@ fn refused_pick(replace_id: bool) {
         Box::new(move |v, send| {
             if replace_id && v["method"] == "resources/read" {
                 let page = json!({"title":"bar", "rows":[
-                    {"id":"bar:bottom","sign":"blank","text":"bottom","group":"place",
-                     "tool":{"name":"bar_bottom","arguments":{}}},
-                    {"id":"bar:new:top","sign":"check","text":"top","group":"place"},
-                    {"id":"bar:off","sign":"blank","text":"hidden","group":"place",
-                     "tool":{"name":"bar_off","arguments":{}}}
+                    {"id": "bar:row:place", "sign": "blank", "text": "place", "tool": null, "group": "place", "row_kind": "choice",
+             "step": {"values": [{"shown": "top", "sent": "top", "tool": {"name": "bar_top", "arguments": {}}},
+                                 {"shown": "bottom", "sent": "bottom", "tool": {"name": "bar_bottom", "arguments": {}}},
+                                 {"shown": "hidden", "sent": "off", "tool": {"name": "bar_off", "arguments": {}}}], "at": 0, "kind": "pick"}},
+                    {"id": "bar:row:tray", "sign": "blank", "text": "system tray", "switch": {"on": false, "turn_on": {"name": "bar_tray", "arguments": {"state": "on"}}, "turn_off": {"name": "bar_tray", "arguments": {"state": "off"}}}}
                 ]});
                 send(common::result(&v["id"], json!({"contents":[{"text":page.to_string()}]})));
             }
@@ -1050,59 +1037,52 @@ fn refused_pick(replace_id: bool) {
     a.view = View::Section(0);
     a.came_from = vec![View::Home];
     (a.in_list, a.sel) = (true, 0);
-    let underlined = |s: &Scene, w: &str| {
-        let at = word(s, w);
-        fills(s, ACCENT).iter().any(|f| f.0 == at.0 && f.3 == 2.0)
-    };
+    let at_stop = |s: &Scene| words(s).into_iter().find(|w| w.0 != "place" && w.1 == 248.0).map(|w| w.0);
     if replace_id {
         // A read already in flight lands after the optimistic choice, before the refusal.
         use spark_dialog::mcp::{Kind, T_READ};
         a.providers[0].read_id = a.servers[0].request("resources/read", json!({"uri":"spark-shell://bar/rows"}), Kind::Read, T_READ);
         a.providers[0].reading = true;
     }
-    a.right();
-    // the next frame, before any answer: the new pick underlined, the summary its own
+    common::choose_beside(&mut a, true);
+    // the next frame, before any answer: the new pick at the stop
     let s = scene(&mut a, 600.0, 800.0);
-    assert!(underlined(&s, "bottom") && !underlined(&s, "top"), "bottom underlined at the key");
-    assert_eq!(a.subtitle(), "shown at the bottom of the screen");
+    assert_eq!(at_stop(&s).as_deref(), Some("bottom"), "bottom at the key");
     assert!(a.reply.is_none(), "nothing said yet: {:?}", a.reply);
-    if replace_id {
-        assert!(common::pump(&mut a, &rx, |a| a.providers[0].rows.rows[1].id == "bar:new:top"));
-        assert!(a.reply.is_none());
-        assert_eq!(a.providers[0].rows.rows[0].sign, "check");
-        assert!(a.choice_group(0, 1).is_some(), "still one control after the refreshed rows");
-    }
-    // the provider refuses: the old pick and its summary come back, and the page says why
+    // the provider refuses: the page says why, and the rows read again have the pick in use, under its new id
     assert!(common::pump(&mut a, &rx, |a| a.reply.is_some()), "the refusal comes");
-    if replace_id {
-        let rows = &a.providers[0].rows.rows;
-        assert_eq!(rows[1].id, "bar:new:top");
-        assert_eq!(rows[1].sign, "check");
-        assert_eq!(rows.iter().filter(|r| r.sign == "check").count(), 1);
-    }
+    let in_use = |a: &App| a.providers[0].rows.rows.iter().find_map(|r| r.step.as_ref().map(|st| st.value().to_string()));
+    assert!(common::pump(&mut a, &rx, |a| in_use(a).as_deref() == Some("top")), "{:?}", in_use(&a));
+    let pick = a.providers[0].rows.rows.iter().find(|r| r.step.is_some()).unwrap();
+    assert_eq!(pick.step.as_ref().unwrap().values[pick.step.as_ref().unwrap().at].sent, "top");
     let s = scene(&mut a, 600.0, 800.0);
-    assert!(underlined(&s, "top") && !underlined(&s, "bottom"), "top underlined again");
-    assert_eq!(a.subtitle(), "shown at the top of the screen");
+    assert_eq!(at_stop(&s).as_deref(), Some("top"), "top again");
     assert!(a.reply.as_ref().is_some_and(|r| r.text.contains("sway did not take the move")), "{:?}", a.reply);
 }
 
-/// A module of the bar's page (v0.176.1): one with a level (hidden, shown, pinned, gauge) draws its options as one
-/// without does (hidden, shown). Its provider said "pinned with gauge", over the twelve letters a value may have, and
-/// the row drew none, the vitals' too.
+/// A module of the bar's page (v0.176.1): one with a level (hidden, shown, pinned, gauge) draws as one without does
+/// (hidden, shown), a pick: the value in use at the stop (B). Its provider said "pinned with gauge", over the twelve
+/// letters a value may have, and the row drew none, the vitals' too.
 #[test]
 fn a_bar_module_with_a_level_draws_its_options() {
     let mut a = home();
     let mut p = Provider::new("bar");
     p.ready = true;
     let module = |name: &str, level: bool| {
+        if !level && name == "bt" {
+            // a module of two values is a switch, as rows.sh sends it
+            let to = |t: &str| json!({"name": "bar_module", "arguments": {"name": name, "to": t}});
+            return json!({"id": "bar:row:module-bt", "sign": "blank", "text": name, "tool": null, "group": "power and health",
+                "switch": {"on": true, "turn_on": to("shown"), "turn_off": to("hidden")}});
+        }
         let v: Vec<&str> = if level {
-            vec!["hidden", "shown", "pinned", "gauge"]
+            vec!["hidden", "shown", "number", "gauge"]
         } else {
             vec!["hidden", "shown"]
         };
         let values: Vec<_> = v.iter().map(|s| json!({"shown": s, "sent": s})).collect();
         json!({"id": format!("bar:row:module-{name}"), "sign": "blank", "text": name, "tool": null, "group": "power and health",
-            "step": {"values": values, "at": 1, "set": {"name": "bar_module", "arguments": {"name": name}}, "key": "to", "words": ["less", "more"]},
+            "row_kind": "choice", "step": {"values": values, "at": 1, "set": {"name": "bar_module", "arguments": {"name": name}}, "key": "to", "words": ["back", "next"], "kind": "pick"},
             "place": {"up": {"name": "bar_move", "arguments": {"name": name, "to": "left"}}, "down": {"name": "bar_move", "arguments": {"name": name, "to": "right"}}}})
     };
     p.rows = spark_dialog::model::rows(
@@ -1111,7 +1091,7 @@ fn a_bar_module_with_a_level_draws_its_options() {
     .unwrap();
     let tool = |n: &str, props: serde_json::Value| json!({"name": n, "title": n, "description": n, "inputSchema": {"type": "object", "properties": props}, "annotations": {"destructiveHint": false}});
     p.tools = spark_dialog::model::tools(&json!({"tools": [
-        tool("bar_module", json!({"name": {"type": "string", "enum": ["bat", "cpu","wifi","bt"]}, "to": {"type": "string", "enum": ["hidden", "shown", "pinned", "gauge"]}})),
+        tool("bar_module", json!({"name": {"type": "string", "enum": ["bat", "cpu","wifi","bt"]}, "to": {"type": "string", "enum": ["hidden", "shown", "number", "gauge"]}})),
         tool("bar_move", json!({"name": {"type": "string"}, "to": {"type": "string"}}))]}));
     a.providers = vec![p];
     a.view = View::Section(0);
@@ -1119,8 +1099,9 @@ fn a_bar_module_with_a_level_draws_its_options() {
     (a.in_list, a.sel) = (true, 0);
     let s = scene(&mut a, 600.0, 800.0);
     let opts = |row: usize| s.hits.iter().filter(|h| matches!(h.target, Target::Option(r, _) if r == row)).count();
-    assert_eq!(opts(0), 2, "the battery: hidden and shown");
-    assert_eq!(opts(1), 4, "the processor: hidden, shown, pinned and gauge");
+    assert_eq!((opts(0), opts(1)), (0, 0), "a pick opens its list");
+    let shown: Vec<_> = words(&s).into_iter().filter(|w| w.0 == "shown").map(|w| w.1).collect();
+    assert_eq!(shown, [248.0, 248.0, 248.0], "the battery, the processor and wi-fi: the one in use at the stop");
     let bt = a.providers[0].rows.rows[2].switch.as_ref().unwrap();
     assert!(bt.on);
     assert_eq!(bt.turn_off.arguments["to"], "hidden");
@@ -1136,8 +1117,8 @@ fn bar_sizes() -> Vec<serde_json::Value> {
 }
 
 /// The bar's text size (the owner's report of 2026-11-23): the A's stand still at 10, 12, 14 and 16 whatever size is in
-/// use, each over its number; a size in use that is none of these stands after them, in the accent as any option in
-/// use is (v0.167). Right and Left step one size, from auto the size beside auto's own, and Left from the smallest is
+/// use, each over its number; a size in use that is none of these stands in for the nearest, in the accent as any
+/// sample in use is (v0.167; B: five samples, the one in use always among them). Right and Left step one size, from auto the size beside auto's own, and Left from the smallest is
 /// auto. A step held while it is set stays on the size it sent: the list keeps one shape.
 #[test]
 fn the_bars_text_size_stands_still_and_steps_one_size() {
@@ -1148,7 +1129,7 @@ fn the_bars_text_size_stands_still_and_steps_one_size() {
         p.rows = spark_dialog::model::rows(
             &json!({"title": "bar", "rows": [
                 {"id": "bar:row:text-size", "sign": "blank", "text": "text size", "tool": null, "group": "appearance",
-                 "step": {"values": bar_sizes(), "at": at, "set": {"name": "bar_text", "arguments": {}}, "key": "size", "words": ["smaller", "bigger"], "kind": "size"}}
+                 "step": {"values": bar_sizes(), "at": at, "set": {"name": "bar_text", "arguments": {}}, "key": "size", "words": ["smaller", "bigger"], "kind": "look", "look": "size"}}
             ]})
             .to_string(),
         )
@@ -1184,16 +1165,13 @@ fn the_bars_text_size_stands_still_and_steps_one_size() {
         let s = scene(&mut a, 600.0, 800.0);
         let drawn = a_s(&s);
         assert_eq!(drawn[..4], a_s(&at_auto)[..], "at {size} the A's moved");
-        assert_eq!(drawn.len(), if size == "12" { 4 } else { 5 });
+        assert_eq!(drawn.len(), 4, "auto and four A's, the one in use among them");
         let caption = word(&s, size);
         assert!(
             fills(&s, ACCENT).iter().any(|f| f.0 == caption.0 && f.3 == 2.0),
             "{size} is the one in use: its A wears the line"
         );
         assert_eq!(drawn.iter().filter(|a| a.0 == caption.0).count(), 1, "one option, its number under it");
-        if drawn.len() == 5 {
-            assert!(caption.0 > drawn[3].0, "after the four");
-        }
     }
     // the option an A takes is its own size
     let hits: Vec<usize> = at_auto
@@ -1225,9 +1203,9 @@ fn theme_subpages_show_every_short_choice_as_a_touch_target() {
     let uri = "spark-shell://theme/rows/settings/type";
     let row = |name: &str, values: &[&str], words: [&str; 2]| {
         let values: Vec<_> = values.iter().map(|v| json!({"shown":v,"sent":v})).collect();
-        let kind = if words == ["smaller", "bigger"] { "size" } else { "list" };
+        let kind = if words == ["smaller", "bigger"] { "look" } else { "pick" };
         json!({"id":name, "text":name, "step":{"values":values, "at":0,
-               "set":{"name":"theme_face","arguments":{}}, "key":"to", "words":words, "kind":kind}})
+               "set":{"name":"theme_face","arguments":{}}, "key":"to", "words":words, "kind":kind, "look":"size"}})
     };
     let rows = json!({"title":"Type and glyphs", "rows":[
         row("Typeface", &["neon","argon","xenon","radon","krypton"], ["back","next"]),
@@ -1239,8 +1217,8 @@ fn theme_subpages_show_every_short_choice_as_a_touch_target() {
     for width in [360.0, 600.0, 1060.0] {
         let s = scene(&mut a, width, 860.0);
         let hits: Vec<_> = s.hits.iter().filter(|h| matches!(h.target, Target::Option(..))).collect();
-        // five typefaces are a list behind the one in use (line 047): the sizes and the families are the options
-        assert_eq!(hits.len(), 7, "{:?}", hits.iter().map(|h| &h.target).collect::<Vec<_>>());
+        // a typeface and a family sent as words are picks, the one in use and its list (B): the sizes are the samples
+        assert_eq!(hits.len(), 4, "{:?}", hits.iter().map(|h| &h.target).collect::<Vec<_>>());
         for h in hits {
             assert!(h.w >= 44.0 && h.h >= 44.0 && h.x >= 0.0 && h.x + h.w <= width);
             assert_eq!(s.hit(h.x + 1.0, h.y + 1.0), Some(&h.target));
@@ -1248,14 +1226,16 @@ fn theme_subpages_show_every_short_choice_as_a_touch_target() {
         }
         assert!(!s.hits.iter().any(|h| matches!(h.target, Target::Step(..))));
         assert_eq!(words(&s).into_iter().filter(|w| w.0 == "A").count(), 4);
-        for name in ["neon", "stone", "star", "banner"] {
+        for name in ["neon", "stone"] {
             word(&s, name);
         }
+        assert!(!words(&s).iter().any(|w| w.0 == "star" || w.0 == "banner"), "no words on a row");
     }
 }
 
-/// Settings in full screen (#a6-home-redesign, lines 126 and 130): home's places, the settings' list, then the lit
-/// setting's page as its rows, its options a click away and a click elsewhere on it opening it; nothing in large type.
+/// Settings in full screen (#a6-home-redesign, lines 126 and 130; rule B 10): home's places, the settings' list under
+/// its name in large type, then the lit setting's page as its rows, its options a click away and a click elsewhere on
+/// it opening it; no setting in large type.
 #[test]
 fn settings_in_full_screen_are_home_the_list_and_the_lit_settings_page() {
     let mut a = home();
@@ -1263,9 +1243,11 @@ fn settings_in_full_screen_are_home_the_list_and_the_lit_settings_page() {
     p.ready = true;
     p.rows = spark_dialog::model::rows(
         &json!({"title": "bar", "rows": [
-            {"id": "bar:show:top", "sign": "check", "text": "top", "tool": null, "group": "place"},
-            {"id": "bar:bottom", "sign": "blank", "text": "bottom", "tool": {"name": "bar_bottom", "arguments": {}}, "group": "place"},
-            {"id": "bar:off", "sign": "blank", "text": "hidden", "tool": {"name": "bar_off", "arguments": {}}, "group": "place"}
+            {"id": "bar:row:place", "sign": "blank", "text": "place", "tool": null, "group": "place", "row_kind": "choice",
+             "step": {"values": [{"shown": "top", "sent": "top", "tool": {"name": "bar_top", "arguments": {}}},
+                                 {"shown": "bottom", "sent": "bottom", "tool": {"name": "bar_bottom", "arguments": {}}},
+                                 {"shown": "hidden", "sent": "off", "tool": {"name": "bar_off", "arguments": {}}}], "at": 0, "kind": "pick"}},
+            {"id": "bar:row:tray", "sign": "blank", "text": "system tray", "switch": {"on": false, "turn_on": {"name": "bar_tray", "arguments": {"state": "on"}}, "turn_off": {"name": "bar_tray", "arguments": {"state": "off"}}}}
         ]})
         .to_string(),
     )
@@ -1275,18 +1257,19 @@ fn settings_in_full_screen_are_home_the_list_and_the_lit_settings_page() {
     a.came_from = vec![View::Home];
     (a.in_list, a.sel) = (true, 0);
     let s = scene(&mut a, 1920.0, 1080.0);
-    assert!(!words(&s).iter().any(|w| w.3 == Size::Title), "no setting repeated in large letters");
-    assert!(word(&s, "calendar").1 < 518.0, "home's places in the first column");
+    let large: Vec<_> = words(&s).into_iter().filter(|w| w.3 == Size::Title).map(|w| w.0).collect();
+    assert_eq!(large, ["settings"], "the page's name alone in large letters");
+    assert!(word(&s, "calendar").1 < 696.0, "home's places in the first column");
     assert!(
-        fills(&s, LIT).iter().any(|f| f.0 == 518.0 && f.2 == 720.0 && f.3 == 44.0),
+        fills(&s, LIT).iter().any(|f| f.0 == 696.0 && f.2 == 784.0 && f.3 == 44.0),
         "the list in the middle, a setting one line: {:?}",
         fills(&s, LIT)
     );
     let place = words(&s)
         .into_iter()
-        .find(|w| w.0 == "place" && w.1 > 1240.0)
+        .find(|w| w.0 == "place" && w.1 > 1480.0)
         .expect("the place row in the third column");
-    assert!(words(&s).iter().any(|w| w.0 == "bottom" && w.1 > place.1 && w.2 == place.2));
+    assert!(words(&s).iter().any(|w| w.0 == "top" && w.1 == place.1 + 200.0 && w.2 == place.2));
     assert!(
         s.hits.iter().any(|h| matches!(h.target, Target::Option(..))),
         "an option takes a click beside the list"
@@ -1295,7 +1278,7 @@ fn settings_in_full_screen_are_home_the_list_and_the_lit_settings_page() {
 }
 
 /// v0.162: help in the new type: its groups named large, what you do, its key in a box at the row's end. Full screen
-/// (line 126): home, then help's keys, then the lit key's group beside them, nothing in large type.
+/// (line 126, rule B 10): home, then help's keys under its name in large type, then the lit key's group beside them.
 #[test]
 fn help_is_its_keys_by_group_and_its_group_beside_it_in_full_screen() {
     let mut a = home();
@@ -1315,13 +1298,14 @@ fn help_is_its_keys_by_group_and_its_group_beside_it_in_full_screen() {
     assert_eq!(enter.3, Size::Small);
     assert!(fills(&s, LIT).iter().any(|f| f.3 == 21.0 && f.1 < 700.0), "a box around a key in the list");
     let wide = scene(&mut a, 1920.0, 1080.0);
-    assert!(!words(&wide).iter().any(|w| w.3 == Size::Title), "nothing in large type");
+    let large: Vec<_> = words(&wide).into_iter().filter(|w| w.3 == Size::Title).map(|w| w.0).collect();
+    assert_eq!(large, ["help"], "help's name alone in large type");
     assert!(
-        words(&wide).iter().any(|w| w.0 == "Enter" && w.3 == Size::Small && w.1 < 1240.0),
+        words(&wide).iter().any(|w| w.0 == "Enter" && w.3 == Size::Small && w.1 < 1480.0),
         "the key in the list"
     );
-    assert!(words(&wide).iter().any(|w| w.0 == "help" && w.1 < 518.0), "help lit among home's places");
-    assert!(words(&wide).iter().any(|w| w.1 > 1240.0), "the lit key's page in the third column");
+    assert!(words(&wide).iter().any(|w| w.0 == "help" && w.1 < 696.0), "help lit among home's places");
+    assert!(words(&wide).iter().any(|w| w.1 > 1480.0), "the lit key's page in the third column");
 }
 
 /// v0.169: the Calendar starts with today, its weekday small in the accent over its date in large type (the bar
@@ -1665,11 +1649,11 @@ fn an_apps_hidden_is_set_as_every_switch_is() {
     assert!(!hidden(&a), "off");
     (a.in_list, a.sel) = (true, hide);
     a.right();
-    assert!(hidden(&a), "Right: on");
-    a.left();
-    assert!(!hidden(&a), "Left: off");
+    assert!(!hidden(&a), "Right does nothing on a switch");
+    a.enter();
+    assert!(hidden(&a), "Enter: on");
     a.typed(' ');
-    assert!(hidden(&a), "Space flips it");
+    assert!(!hidden(&a), "Space flips it");
     assert!(matches!(a.apps.page, Page::Details(_)) && a.sel == hide, "the page and the light stay");
     let _ = std::fs::remove_dir_all(a.apps.path.parent().unwrap());
 }
@@ -2750,23 +2734,24 @@ fn a_place_in_full_screen_is_home_its_list_and_the_lit_rows_page_and_actions() {
     assert_eq!(kind(&a), Kind::Place);
     let s = scene(&mut a, 1920.0, 1080.0);
     let grounds = fills(&s, PANEL);
-    assert!(grounds.iter().any(|f| f.0 == 0.0 && f.1 == 97.0 && f.2 == 518.0), "home's ground: {grounds:?}");
+    assert!(grounds.iter().any(|f| f.0 == 0.0 && f.1 == 97.0 && f.2 == 696.0), "home's ground: {grounds:?}");
     // nothing lit: the page of the first row that has one
     assert!(!word(&s, "Trip to Lisbon").3, "nothing lit: the list row is not bold");
-    assert!(!words(&s).iter().any(|w| w.3 == Size::Title), "nothing in large type (line 130)");
+    let large: Vec<_> = words(&s).into_iter().filter(|w| w.3 == Size::Title).map(|w| w.0).collect();
+    assert_eq!(large, ["notes"], "the place's name alone in large type (rule B 10)");
     let name = words(&s)
         .into_iter()
-        .find(|w| w.0 == "Trip to Lisbon" && w.1 > 1240.0)
+        .find(|w| w.0 == "Trip to Lisbon" && w.1 > 1480.0)
         .expect("its name in the third column");
     assert_eq!(name.3, Size::Small, "small, in the accent");
     let size = words(&s).into_iter().find(|w| w.0 == "size").expect("its size");
     assert!(words(&s).iter().any(|w| w.0 == "changed" && w.2 == size.2), "its facts side by side");
     let flights = words(&s).into_iter().find(|w| w.0 == "Flights on 12 March.").expect("the note's text");
-    assert!(flights.1 > 1240.0 && flights.3 == Size::Main);
-    assert!(heading(&s, "To see").0 > 1240.0);
+    assert!(flights.1 > 1480.0 && flights.3 == Size::Main);
+    assert!(heading(&s, "To see").0 > 1480.0);
     // its actions: its tool on Enter, its page on F3, its steps
     for (act, key) in [("open", "Enter"), ("view", "F3"), ("rename", "F2")] {
-        let w = words(&s).into_iter().find(|w| w.0 == act && w.1 > 1240.0).unwrap_or_else(|| panic!("{act}"));
+        let w = words(&s).into_iter().find(|w| w.0 == act && w.1 > 1480.0).unwrap_or_else(|| panic!("{act}"));
         assert!(
             words(&s)
                 .iter()
@@ -2774,9 +2759,9 @@ fn a_place_in_full_screen_is_home_its_list_and_the_lit_rows_page_and_actions() {
             "{key}"
         );
     }
-    let trash = words(&s).into_iter().find(|w| w.0 == "trash" && w.1 > 1240.0).expect("trash");
+    let trash = words(&s).into_iter().find(|w| w.0 == "trash" && w.1 > 1480.0).expect("trash");
     assert_eq!(s.hit(trash.1 + 4.0, trash.2 + 8.0), Some(&Target::Act(2)), "the step after the tool and rename");
-    let view = words(&s).into_iter().find(|w| w.0 == "view" && w.1 > 1240.0).unwrap();
+    let view = words(&s).into_iter().find(|w| w.0 == "view" && w.1 > 1480.0).unwrap();
     assert_eq!(s.hit(view.1 + 4.0, view.2 + 8.0), Some(&Target::Key(HintKey::View)));
     // the window made narrow: the list alone, as it was
     let narrow = scene(&mut a, 600.0, 800.0);
@@ -2948,9 +2933,13 @@ fn powers_page_names_the_windows_a_step_closes() {
     (a.in_list, a.sel) = (true, 1);
     let s = scene(&mut a, 1920.0, 1080.0);
     // full screen's third column (line 126); the tool's description is the model's, never said there (lines 131, 157)
-    assert!(!words(&s)
-        .iter()
-        .any(|w| w.0.contains("Everything open closes") || w.0.contains("Shut the machine down")));
+    assert!(
+        !words(&s)
+            .iter()
+            .any(|w| w.0.contains("Everything open closes") || w.0.contains("Shut the machine down")),
+        "{:?}",
+        words(&s).iter().filter(|w| w.1 > 696.0).collect::<Vec<_>>()
+    );
     let col = heading(&s, "closes").0;
     assert!(col > 1240.0, "{col}");
     for (name, title) in [("firefox", "the news"), ("foot", "~/src")] {
@@ -3782,7 +3771,7 @@ fn a_value_alone_on_its_row_is_whole() {
     let a = section_of(
         "accounts",
         json!([{"id": "accounts:ai", "sign": "blank", "text": "AI access", "step": {"values": [{"shown": "off", "sent": "off"}, {"shown": "read only", "sent": "read"},
-            {"shown": "acts with your approval", "sent": "act"}], "at": 2, "set": {"name": "accounts_ai", "arguments": {}}, "key": "level", "words": ["less", "more"]}}]),
+            {"shown": "acts with your approval", "sent": "act"}], "at": 2, "set": {"name": "accounts_ai", "arguments": {}}, "key": "level", "words": ["back", "next"], "kind": "pick"}}]),
     );
     let s = build(&a, &nord(), &m, 600.0, 760.0, &[]);
     let said: Vec<String> = words(&s).into_iter().map(|w| w.0).collect();
@@ -3859,10 +3848,9 @@ fn the_dialogs_own_switches_are_drawn_and_set_as_every_switch_is() {
     }
 }
 
-/// A switch's arrows follow its cells, off then on (line 046): Right turns it on, Left turns it off, and the arrow toward
-/// the side in use does nothing. One arrow each, so the order is pinned.
+/// A switch has one key, Enter, that turns it on or off (the owner, 2026-12-24): Right does nothing on it, on or off.
 #[test]
-fn a_switchs_right_arrow_turns_it_on_and_left_turns_it_off() {
+fn a_switchs_right_does_nothing_and_enter_turns_it() {
     let set = |to: &str| json!({"name": "battery_warning", "arguments": {"state": to}});
     let switch = |on: bool| {
         let mut a = section_of(
@@ -3877,18 +3865,34 @@ fn a_switchs_right_arrow_turns_it_on_and_left_turns_it_off() {
         a
     };
     let on = |a: &App| a.providers[0].rows.rows[0].switch.as_ref().unwrap().on;
-    let mut a = switch(false);
-    a.right();
-    assert!(on(&a), "Right on an off switch turns it on");
-    let mut a = switch(true);
-    a.left();
-    assert!(!on(&a), "Left on an on switch turns it off");
-    let mut a = switch(true);
-    a.right();
-    assert!(on(&a), "Right on an on switch keeps it on");
-    let mut a = switch(false);
-    a.left();
-    assert!(!on(&a), "Left on an off switch keeps it off");
+    for was in [false, true] {
+        let mut a = switch(was);
+        a.right();
+        assert_eq!(on(&a), was, "Right leaves a switch {was} as it is");
+        a.enter();
+        assert_eq!(on(&a), !was, "Enter turns it");
+    }
+}
+
+/// Enter on a switch found by words turns it in place and keeps the words that found it (the owner, 2026-12-24).
+#[test]
+fn a_switch_found_by_words_turns_and_keeps_them() {
+    let set = |to: &str| json!({"name": "battery_warning", "arguments": {"state": to}});
+    let mut a = section_of(
+        "battery",
+        json!([{"id": "bat:row:warn", "sign": "blank", "text": "warning", "switch": {"on": false, "turn_on": set("on"), "turn_off": set("off")}}]),
+    );
+    a.providers[0].tools = spark_dialog::model::tools(
+        &json!({"tools": [{"name": "battery_warning", "annotations": {"readOnlyHint": false, "destructiveHint": false},
+        "inputSchema": {"type": "object", "properties": {"state": {"type": "string", "enum": ["on", "off"]}}, "required": ["state"]}}]}),
+    );
+    for c in "warn".chars() {
+        a.typed(c);
+    }
+    a.light(0);
+    a.enter();
+    assert!(a.providers[0].rows.rows[0].switch.as_ref().unwrap().on, "Enter turns it");
+    assert_eq!(a.input, "warn", "the words stay");
 }
 
 /// A switch whose step asks first (the firewall's) puts its question, by Enter and by a click on its other side; the side

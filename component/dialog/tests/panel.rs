@@ -272,7 +272,7 @@ fn bar(more: serde_json::Value) -> App {
     rows.push(module);
     rows.extend(more.as_array().cloned().unwrap_or_default());
     let mut a = page_app("bar", &page.to_string(), W, H);
-    a.sel = row_pick(&a, "top");
+    a.sel = row_pick(&a, "place");
     a
 }
 

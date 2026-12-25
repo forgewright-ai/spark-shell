@@ -11,10 +11,12 @@ pub fn every_page(sizes: &[(f64, f64)], tag: &str) {
     let lib = Lib::open().expect("cairo and pango");
     let font = Font::new(&lib, "Monaspace Krypton 12", 1.0).expect("the font");
     let tail = if tag.is_empty() { String::new() } else { format!(".{tag}") };
-    for (label, rows) in super::common::page_fixtures() {
+    for (label, _) in super::common::page_fixtures() {
         for &(w, h) in sizes {
             let file = format!("{dir}/{label}-{w}x{h}{tail}.png");
-            let s = super::common::page_scene(&label, &rows, w, h);
+            // among every recorded section, as the dialog runs them: the settings list whole, a page's parent at hand
+            let a = super::common::tree_page(&label, w, h);
+            let s = spark_dialog::scene::build(&a, &super::common::nord(), &super::common::M, w, h, &[]);
             // the window's own ground under the page, as the compositor shows it (the palette's PANEL_BG)
             let mut steps = vec![spark_dialog::draw::Step::Fill {
                 x: 0.0,

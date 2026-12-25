@@ -99,8 +99,8 @@ client.urgent           #@HEX_ANSI_1@ #@HEX_ANSI_1@ #@PANEL_INK_URGENT@ #@HEX_AN
 # opens the section. The keyboard's sign goes to the next layout, the
 # pad's hides the pad or shows it; a click on any other sign opens its
 # section.
-# spark-shell bar pin and unpin put a level's gauge and number on the
-# bar or take them off, bar hide and show choose its modules, bar
+# spark-shell bar module NAME hidden, shown, number or gauge chooses
+# how much of a module the bar shows, bar
 # top|bottom moves it, bar off --desktop hides it, in the running
 # session too, with no reload. Its motion is off with BAR_MOTION=no. Its
 # text is BAR_TEXT's size, or the text size made larger on a screen of
@@ -204,9 +204,9 @@ bindsym $mod+Tab exec @REPO@/spark-shell desktop window back
 # bottom left quarter. Toward the pad, a half at that edge or its quarters go to the pad, and the
 # window's entry there takes the keyboard: Enter, or Super+Ctrl+arrow away from the pad, brings it
 # back; Esc leaves it there. Two quick taps of one arrow send the window to the screen that way.
-# key: Super+Ctrl+arrow places the window at a half, a quarter, then on the pad.
+# key: Super+Ctrl+arrow places the window at a half, a quarter, then minimizes it.
 # key: Super+Ctrl+arrow twice quickly sends the window to the next screen.
-# key: Super+m minimizes the window; Super+minus puts the keyboard on the pad.
+# key: Super+m minimizes the window; Super+minus puts the keys on minimized windows.
 # key: Super+Shift+f fills the screen below the bar, or puts the window back.
 # key: Super+Shift+space floats the window, or tiles it again.
 # action: desktop.desktop-window-left

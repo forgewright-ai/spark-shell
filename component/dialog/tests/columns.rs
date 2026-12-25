@@ -31,6 +31,18 @@ fn bar_page() -> App {
     a
 }
 
+/// The shaded panes: grounds taller than the body's half and wider than a rule, each with its left edge, width and color.
+fn panes(s: &scene::Scene) -> Vec<(f64, f64, [u8; 3])> {
+    use spark_dialog::draw::Step;
+    s.steps
+        .iter()
+        .filter_map(|st| match st {
+            Step::Fill { x, y, w, h, color } if *h > 800.0 && *w > 100.0 && *y > 60.0 => Some((*x, *w, *color)),
+            _ => None,
+        })
+        .collect()
+}
+
 fn at(a: &mut App, w: f64, h: f64) -> scene::Scene {
     a.pane_fits = scene::splits(&M, w);
     a.wide = scene::wide(&M, w);
@@ -47,14 +59,26 @@ fn body(s: &scene::Scene, h: f64) -> Vec<(String, f64, f64)> {
         .collect()
 }
 
-/// cyan, v0.231: on the turned screen, Enter on a setting whose page has no level under it leaves the two columns
-/// where they stood, the settings' list and the page; only the light moves into the page. The page jumped left and
-/// the right half stood empty.
+/// The bar's page with its switches alone: no row with a level under it, no pick or look.
+fn switches_only(a: &mut App) {
+    let View::Section(p) = a.view else { panic!("the bar's page") };
+    let switch = |name: &str| {
+        serde_json::json!({"id": format!("bar:row:{name}"), "sign": "blank", "text": name, "row_kind": "switch",
+        "switch": {"on": true, "turn_on": {"name": "bar_tray", "arguments": {"state": "on"}}, "turn_off": {"name": "bar_tray", "arguments": {"state": "off"}}}})
+    };
+    let rows = serde_json::json!({"title": "bar", "rows": [switch("place"), switch("size"), switch("workspaces")]});
+    a.providers[p].rows = spark_dialog::model::rows(&rows.to_string()).unwrap();
+}
+
+/// cyan, v0.231: on the turned screen, Enter on a setting whose page has no level under it and no control with options
+/// leaves the two columns where they stood, the settings' list and the page; only the light moves into the page. The
+/// page jumped left and the right half stood empty.
 #[test]
 fn on_the_turned_screen_a_page_with_no_third_column_opens_in_place() {
     use spark_dialog::app::Item;
     let (w, h) = (1200.0, 1920.0);
     let mut a = bar_page();
+    switches_only(&mut a);
     let bar = a.view.clone();
     a.view = View::Dest(SETTINGS_DEST);
     a.came_from = vec![View::Home];
@@ -88,41 +112,104 @@ fn the_window_is_one_column_two_from_1200_three_from_1600() {
     }
 }
 
-/// Lines 126 and 127: on the wide screen the settings' list, the bar's page, then its lit row's level or sentence; on
-/// the turned screen the settings' list and the page beside it, as they stood before Enter (cyan, v0.231), since no
-/// row of the bar's page has a level under it. Each page's list is the first drawn.
+/// Rule B 10, as bar-wide2 and bar-tall2 draw it. Landscape is files' full screen: the settings' list in the shaded left
+/// pane, bar lit in it; the page's name large over its sentence, then its controls, names at 792 and the stop at 992;
+/// the lit place's options in the shaded right pane, the one in use checked. The turned screen: the page, then a pane
+/// headed by the control's name and where it stands ("bar", a dot, "top"), then its options. Each page's list is the first drawn.
 #[test]
 fn full_screen_is_the_parents_list_the_page_and_the_next_level() {
     let mut a = bar_page();
     let wide = at(&mut a, 1920.0, 1080.0);
     let page = &wide.lists[0];
-    assert_eq!((page.x, page.w), (518.0, 720.0), "the page in the middle");
+    assert_eq!((page.x, page.w), (696.0, 784.0), "the page in the middle");
+    let shades = panes(&wide);
+    assert_eq!(shades.len(), 2, "{shades:?}");
+    assert_eq!((shades[0].0, shades[0].1), (0.0, 696.0), "the left pane");
+    assert_eq!(
+        (shades[1].0, shades[1].1, shades[0].2),
+        (1480.0, 440.0, shades[1].2),
+        "the right pane, the same shade"
+    );
     let bar = words(&wide)
         .into_iter()
-        .find(|w| w.0 == "bar" && w.1 < 518.0 && w.2 > page.y)
+        .find(|w| w.0 == "bar" && w.1 < 696.0 && w.2 > 90.0)
         .expect("bar in the settings' list");
     assert!(
         fills(&wide, LIT)
             .iter()
-            .any(|f| f.0 == 0.0 && f.2 == 518.0 && f.1 <= bar.2 && f.1 + f.3 > bar.2),
+            .any(|f| f.0 == 0.0 && f.2 == 696.0 && f.1 <= bar.2 && f.1 + f.3 > bar.2),
         "bar lit there"
     );
-    assert!(words(&wide).iter().any(|w| w.0 == "language & region" && w.1 < 518.0), "the settings' list");
+    assert!(words(&wide).iter().any(|w| w.0 == "language & region" && w.1 < 696.0), "the settings' list");
+    let title = words(&wide).into_iter().find(|w| w.0 == "bar" && w.1 > 696.0).unwrap_or_else(|| {
+        panic!(
+            "the page's name: {:?}",
+            words(&wide).into_iter().filter(|w| w.1 > 696.0 && w.2 < 400.0).collect::<Vec<_>>()
+        )
+    });
+    assert!(matches!(title.3, Size::Title | Size::Title2 | Size::Title3), "large: {title:?}");
+    assert!(
+        words(&wide).iter().any(|w| w.0 == "the status bar" && w.1 == title.1 && w.2 > title.2),
+        "its sentence under it"
+    );
+    let place = words(&wide)
+        .into_iter()
+        .find(|w| w.0 == "place" && w.1 > 696.0 && w.1 < 1480.0)
+        .expect("the place");
+    assert_eq!(place.1, 792.0, "names at 792");
+    assert!(words(&wide).iter().any(|w| w.0 == "top" && w.1 == 992.0 && w.2 == place.2), "the stop at 992");
+    let opts: Vec<_> = words(&wide)
+        .into_iter()
+        .filter(|w| w.1 > 1480.0 && ["top", "bottom", "hidden"].contains(&w.0.as_str()))
+        .collect();
+    assert_eq!(
+        opts.iter().map(|w| w.0.as_str()).collect::<Vec<_>>(),
+        ["top", "bottom", "hidden"],
+        "the options at the right"
+    );
+    // rule B 10 (cyan, 2026-12-24): the pane says the control's name over its options, as every row's pane does
+    assert!(words(&wide).iter().any(|w| w.1 > 1480.0 && w.0 == "place"), "its name heads the right pane");
     let tall = at(&mut a, 1200.0, 1920.0);
     let page = &tall.lists[0];
-    assert_eq!((page.x, page.w), (640.0, 560.0), "the page beside the settings' list");
-    assert!(
-        words(&tall).iter().any(|w| w.0 == "language & region" && w.1 < 640.0),
-        "the settings' list first on the turned screen"
+    assert_eq!((page.x, page.w), (0.0, 640.0), "the page first");
+    let shades = panes(&tall);
+    assert_eq!(
+        (shades.len(), shades[0].0, shades[0].1, shades[0].2),
+        (1, 640.0, 560.0, panes(&wide)[0].2),
+        "a shaded pane beside it"
     );
-    // every row of the bar's page shows without a scroll (line 127)
-    let rows = a.items().len();
-    let drawn = words(&tall).into_iter().filter(|w| w.1 >= 640.0 && w.2 > page.y).count();
-    assert!(drawn >= rows / 2, "{drawn} words for {rows} rows");
-    assert!(!words(&tall).iter().any(|w| w.0.ends_with(" more")), "nothing cut");
+    let head = words(&tall).into_iter().find(|w| w.0 == "place" && w.1 > 640.0).expect("the control's name");
+    assert_eq!(head.3, Size::Small, "small");
+    let at_ = words(&tall).into_iter().find(|w| w.0 == "bar \u{b7} top").expect("where it stands");
+    assert!(at_.2 > head.2 && at_.1 == head.1);
+    let opts: Vec<_> = words(&tall)
+        .into_iter()
+        .filter(|w| w.1 > 640.0 && w.2 > at_.2 && ["top", "bottom", "hidden"].contains(&w.0.as_str()))
+        .collect();
+    assert_eq!(opts.len(), 3, "its options under it");
+    // the bar's own rows and the minimized windows' show without a scroll (line 127); its 19 modules go on below
+    let first: Vec<_> = words(&tall).into_iter().filter(|w| w.1 < 640.0 && w.2 > page.y).collect();
+    for name in [
+        "place",
+        "size",
+        "workspaces",
+        "show",
+        "system tray",
+        "motion",
+        "width",
+        "width at a side",
+        "height",
+        "header",
+    ] {
+        assert!(
+            first.iter().any(|w| w.0 == name),
+            "{name}: {:?}",
+            first.iter().map(|w| &w.0).collect::<Vec<_>>()
+        );
+    }
 }
 
-/// Lines 126 and 131: a row with no level under it says its sentence in the third column, written for a person,
+/// Lines 126 and 131: a row with no level under it and no options says its sentence in the third column, written for a person,
 /// never the tool's description; the window's foot says nothing of it in full screen (line 133).
 #[test]
 fn a_rows_sentence_stands_in_the_third_column_never_its_tools_description() {
@@ -130,7 +217,8 @@ fn a_rows_sentence_stands_in_the_third_column_never_its_tools_description() {
     let bar = a.providers.iter().position(|p| p.label == "bar").unwrap();
     a.providers[bar].tools = spark_dialog::model::tools(&serde_json::json!({"tools": [
         {"name": "bar_top", "description": "Put the bar at the top edge. Requires human authorization."}]}));
-    let place = a.providers[bar].rows.rows.iter().position(|r| r.text == "place").expect("the place row");
+    // a switch: no options, so its sentence stands where a pick's options would
+    let place = a.providers[bar].rows.rows.iter().position(|r| r.text == "system tray").expect("the tray row");
     a.providers[bar].rows.rows[place].line = Some("Where the bar sits on the screen.".into());
     let lit = a
         .picks()
@@ -279,6 +367,119 @@ fn the_next_level_keeps_one_value_stop_as_its_page_does() {
     let third = s.lists.iter().map(|l| l.x).fold(0.0, f64::max);
     let (value, option) = stops(&s, third);
     assert_eq!(value, option, "the next level's one stop");
+}
+
+/// Rule B 10 on every page (cyan, 2026-12-24): landscape draws the frame whether or not the parent's list is at hand,
+/// and the large title is the page's own, not its row found in the parent's list. about and undo had no title, the
+/// battery no parent list and the firewall no panes at all.
+#[test]
+fn every_page_in_landscape_has_its_panes_and_its_own_title() {
+    let (w, h) = (1920.0, 1080.0);
+    for (label, name) in [("about", "about"), ("undo", "undo"), ("bat", "battery"), ("firewall", "firewall")] {
+        let (_, rows) = page_fixtures().into_iter().find(|(l, _)| l == label).unwrap();
+        let mut a = page_app(label, &rows, w, h);
+        let s = at(&mut a, w, h);
+        let shades = panes(&s);
+        assert!(
+            shades.iter().any(|p| p.0 == 0.0) && shades.iter().any(|p| p.0 == 1480.0),
+            "{label}: the left and right panes: {shades:?}"
+        );
+        assert!(
+            words(&s)
+                .iter()
+                .any(|t| t.0 == name && t.1 > 696.0 && t.1 < 1480.0 && matches!(t.3, Size::Title | Size::Title2 | Size::Title3)),
+            "{label}: its name large: {:?}",
+            words(&s).into_iter().filter(|t| t.1 > 696.0 && t.2 < 400.0).collect::<Vec<_>>()
+        );
+    }
+    // the battery with its parent at hand: power's list at the left, battery lit in it
+    let mut a = bar_page();
+    a.view = View::Section(a.providers.iter().position(|p| p.label == "bat").unwrap());
+    a.came_from = vec![View::Home, View::Dest(SETTINGS_DEST)];
+    let s = at(&mut a, w, h);
+    assert!(
+        words(&s).iter().any(|t| t.0 == "battery" && t.1 < 696.0 && t.2 > 90.0),
+        "battery in power's list"
+    );
+}
+
+/// Rule B 10 turned (cyan, 2026-12-24): the page, then one shaded pane under a rule in the accent, whatever row is
+/// lit; it was flat with a grey rule but for a pick or a look, and the theme had no pane at all.
+#[test]
+fn turned_every_page_has_one_shaded_pane_under_the_accent_rule() {
+    let (w, h) = (1200.0, 1920.0);
+    let accent = [0x88, 0xc0, 0xd0];
+    for label in ["system", "about", "keyboard", "firewall", "bat", "theme", "bar"] {
+        let (_, rows) = page_fixtures().into_iter().find(|(l, _)| l == label).unwrap();
+        let mut a = page_app(label, &rows, w, h);
+        let s = at(&mut a, w, h);
+        let shades = panes(&s);
+        assert!(shades.iter().any(|p| p.0 == 640.0 && p.1 == 560.0), "{label}: the shaded pane: {shades:?}");
+        assert!(
+            fills(&s, accent).iter().any(|f| f.0 == 640.0 && f.2 == 1.0 && f.3 > 800.0),
+            "{label}: the accent rule beside it"
+        );
+    }
+}
+
+/// The pictures draw a page among every recorded section, as the box runs them (cyan, 2026-12-24): the bar's settings
+/// list held two entries, this page and spark, where the live list holds every settings page under its four groups.
+#[test]
+fn a_page_drawn_among_every_section_lists_every_settings_page() {
+    let (w, h) = (1920.0, 1080.0);
+    let mut a = tree_page("bar", w, h);
+    let s = at(&mut a, w, h);
+    let left: Vec<String> = words(&s).into_iter().filter(|t| t.1 < 696.0 && t.2 > 90.0).map(|t| t.0).collect();
+    for name in ["appearance", "theme", "display", "bar", "connect", "devices", "sound", "you", "power"] {
+        assert!(left.iter().any(|t| t == name), "{name} in the settings list: {left:?}");
+    }
+}
+
+/// A long list a pick opens fills the pane it stands in (the owner, 2026-12-24, turned: twelve names and "589 more"
+/// over a pane two-thirds empty): in full screen, landscape and turned, its names run down to the list's foot, and "N
+/// more" counts only the names past it.
+#[test]
+fn a_long_list_a_pick_opens_fills_its_pane() {
+    const ZONES: &str = "spark-shell://clock/rows/zones";
+    let zones: Vec<serde_json::Value> = (0..600)
+        .map(|k| {
+            serde_json::json!({"id": format!("clock:zone:R{}/C{k:03}", k / 50), "sign": if k == 0 { "check" } else { "blank" },
+                "text": format!("city {k:03}"), "also": format!("R{}/C{k:03}", k / 50), "group": format!("region {}", k / 50),
+                "columns": ["10:00"], "more": [], "children": null, "back": true,
+                "tool": if k == 0 { serde_json::Value::Null } else { serde_json::json!({"name": "clock_zone", "arguments": {"zone": format!("{k}")}}) }})
+        })
+        .collect();
+    let zones = spark_dialog::model::rows(&serde_json::json!({"title": "time zone", "rows": zones}).to_string()).unwrap();
+    for (w, h) in [(1920.0, 1080.0), (1200.0, 1920.0)] {
+        let mut a = bar_page();
+        let clock = a.providers.iter().position(|p| p.label == "clock").unwrap();
+        a.providers[clock].rows = spark_dialog::model::rows(
+            &serde_json::json!({"title": "clock", "rows": [
+                {"id": "clock:row:zone", "sign": "opens", "text": "time zone", "children": ZONES, "choice": true, "row_kind": "choice", "columns": ["city 000"]}
+            ]})
+            .to_string(),
+        )
+        .unwrap();
+        a.came_from = vec![View::Home, View::Dest(SETTINGS_DEST), View::Section(clock)];
+        a.view = View::Folder(clock, ZONES.to_string());
+        a.folder = Some((clock, ZONES.to_string(), zones.clone()));
+        (a.in_list, a.sel, a.list_keys) = (true, 0, true);
+        let s = at(&mut a, w, h);
+        let ws = words(&s);
+        let more = ws.iter().find(|x| x.0.ends_with(" more")).unwrap_or_else(|| panic!("{w}x{h}: no more line"));
+        // the list's own names: the column the more line stands in
+        let names: Vec<_> = ws.iter().filter(|x| x.0.starts_with("city ") && x.1 == more.1).collect();
+        let last = names.iter().map(|x| x.2).fold(0.0, f64::max);
+        let n: usize = more.0.trim_end_matches(" more").parse().unwrap();
+        assert_eq!(names.len() + n, 600, "{w}x{h}: {} drawn and {n} more", names.len());
+        assert!(more.2 > h - 120.0, "{w}x{h}: the more line at the list's foot, {} of {h}", more.2);
+        assert!(
+            more.2 - last < 2.0 * 44.0,
+            "{w}x{h}: the names run to the foot: the last at {last}, more at {}",
+            more.2
+        );
+        assert!(names.len() > 12, "{w}x{h}: {} names", names.len());
+    }
 }
 
 /// The owner's photo of v0.236.1: on his notebook at full screen, settings lit in home's list, each row's icon in the

@@ -611,7 +611,10 @@ provide_call_value() {   # provide_call_value ID -- _v the value, _plain the arg
     fi
     return 0
 }
-provide_call_listed() {   # provide_call_listed ID -- the rows the host has are the allowlist, unless the tool is free; false after a refusal
+provide_call_listed() {   # provide_call_listed ID -- the rows the host has are the allowlist, unless the tool is free; false after a refusal.
+    # A pick's value is its own tool where it has one (the bar's place, output, input, language), else the step's setter.
+    # A muted row offers only its more and its moves: its tool, step, switch and look do nothing now (the minimized
+    # windows' sizes on the bar, what needs spark where spark is not)
     PANEL_ROW_MATCHED=''
     case $_th in *f*) return 0 ;; esac
     provide_quick "$sec" "$_name" "$_v" && _quick=1 || _quick=''
@@ -622,7 +625,7 @@ provide_call_listed() {   # provide_call_listed ID -- the rows the host has are 
             [ -s "$TMP/wall.last" ] || provide_wall_rows > "$TMP/wall.last"
             cat "$TMP/wall.last" >> "$TMP/rows.json"
         fi
-        jq -e -s --arg n "$_name" --argjson a "$_plain" 'any(.[] | ((.rows // [])[] | .tool, (.more // [])[], (.step // empty | . as $s | $s.values[] | . as $v | $s.set | .arguments[$s.key] = $v.sent), .switch.turn_on, .switch.turn_off, .place.up, .place.down, .look), .look_back | select(. != null); .name == $n and .arguments == $a)' "$TMP/rows.json" >/dev/null 2>&1 \
+        jq -e -s --arg n "$_name" --argjson a "$_plain" 'any(.[] | ((.rows // [])[] | (if .muted then {more, place} else . end) | .tool, (.more // [])[], (.step // empty | . as $s | $s.values[] | . as $v | if $v.tool != null then $v.tool elif $s.set != null then ($s.set | .arguments[$s.key] = $v.sent) else empty end), .switch.turn_on, .switch.turn_off, .place.up, .place.down, .look), .look_back | select(. != null); .name == $n and .arguments == $a)' "$TMP/rows.json" >/dev/null 2>&1 \
             && PANEL_ROW_MATCHED=1
     fi
     [ -n "$_quick$PANEL_ROW_MATCHED" ] || provide_in_use "$sec" "$_name" "${_arg:-$_act}" \
@@ -801,7 +804,7 @@ provide_quick() {   # provide_quick SECTION TOOL VALUE -> 0 when the rows always
             wifi_is_ref "$3" || return 1
             wifi_profile_selected "$3" | jq -e --arg tool "$2" '.mutable and .kind != "interface" and ($tool == "wifi_connect" or .kind != "access-point") and ($tool != "wifi_disconnect" or .connected)' >/dev/null
             return ;;
-        home:home_types) return 0 ;;   # typed in its own row: home_types_step checks it
+        home:home_types) [ -n "$(spark_bin)" ] ;;   # typed in its own row: home_types_step checks it; muted, and no call, where spark is not
     esac
     [ "$1" = theme ] || return 1
     case $2 in
@@ -811,9 +814,6 @@ provide_quick() {   # provide_quick SECTION TOOL VALUE -> 0 when the rows always
         theme_transparency) case ${3%\%} in more|less|[0-9]|[1-4][0-9]|50) return 0 ;; *) return 1 ;; esac ;;
         theme_preview) [ "$3" = off ] || case $(theme_kind "$3") in shipped|yours) return 0 ;; *) return 1 ;; esac ;;
         theme_animation) case " next back none own $ANIMATION_NAMES " in *" $3 "*) return 0 ;; *) return 1 ;; esac ;;
-        theme_glyphs) case $3 in signs|words) return 0 ;; *) return 1 ;; esac ;;
-        theme_icons) case $3 in on|off) return 0 ;; *) return 1 ;; esac ;;
-        theme_spacing) case $3 in none|groups|rows) return 0 ;; *) return 1 ;; esac ;;
         theme_family) case " $GLYPH_FAMILIES " in *" ${3:-none} "*) return 0 ;; *) return 1 ;; esac ;;
         theme_face) case " $FONT_FACES " in *" ${3:-none} "*) return 0 ;; *) return 1 ;; esac ;;
         theme_motion|theme_online) case $3 in on|off) return 0 ;; *) return 1 ;; esac ;;

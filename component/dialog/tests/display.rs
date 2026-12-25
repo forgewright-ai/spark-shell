@@ -37,7 +37,7 @@ fn rows_of(screens: Value) -> Value {
     let levels: Vec<String> = (1..21).map(|n| (n * 5).to_string()).collect();
     let levels: Vec<Value> = levels.iter().map(|n| json!({"shown": format!("{n}%"), "sent": n})).collect();
     let step = |name: &str, values: Vec<Value>, words: [&str; 2]| {
-        let kind = if words == ["back", "next"] { "list" } else { "" };
+        let kind = if words == ["back", "next"] { "pick" } else { "amount" };
         json!({"values": values, "at": 1, "set": {"name": name, "arguments": {}}, "key": "to", "words": words, "kind": kind})
     };
     let one = |name: &str, text: &str, words: &str| json!({"id": format!("display:screen:{name}"), "text": text, "sign": "opens", "columns": [words], "children": uri(name), "group": "screens"});
@@ -66,10 +66,10 @@ fn page_of(at: &str) -> Value {
     json!({"title": "T24i-30", "state": "1920x1080 60 Hz", "rows": [
         {"id": "s:on", "text": "in use", "switch": {"on": true, "turn_on": {"name": "display_on", "arguments": a}, "turn_off": {"name": "display_off", "arguments": a}}},
         {"id": "s:main", "text": "main screen", "columns": ["this one"], "muted": true},
-        {"id": "s:mode", "text": "resolution", "sign": "opens", "columns": ["1920x1080 60 Hz"], "children": format!("{}/modes", uri(name)), "choice": true},
+        {"id": "s:mode", "text": "resolution", "sign": "opens", "columns": ["1920x1080 60 Hz"], "children": format!("{}/modes", uri(name)), "choice": true, "row_kind": "choice"},
         {"id": "s:scale", "text": "scale", "step": {"values": values(&["75%", "100%", "125%", "150%", "200%"]), "at": 1, "set": {"name": "display_scale", "arguments": a}, "key": "scale", "words": ["smaller", "larger"]}},
-        {"id": "s:turn", "text": "orientation", "step": {"values": values(&["upright", "right", "upside down", "left"]), "at": 0, "set": {"name": "display_transform", "arguments": a}, "key": "transform", "words": ["back", "next"], "kind": "list"}},
-        {"id": "s:beside", "text": "beside MB16FC", "step": {"values": values(&["left", "right", "above", "below"]), "at": 1, "set": {"name": "display_place", "arguments": a}, "key": "side", "words": ["back", "next"], "kind": "list"}}
+        {"id": "s:turn", "text": "orientation", "step": {"values": values(&["upright", "right", "upside down", "left"]), "at": 0, "set": {"name": "display_transform", "arguments": a}, "key": "transform", "words": ["back", "next"], "kind": "pick"}},
+        {"id": "s:beside", "text": "beside MB16FC", "step": {"values": values(&["left", "right", "above", "below"]), "at": 1, "set": {"name": "display_place", "arguments": a}, "key": "side", "words": ["back", "next"], "kind": "pick"}}
     ]})
 }
 
@@ -587,12 +587,11 @@ fn a_screens_page_is_its_settings_on_one_column() {
     // the scale is an amount: the family's gauge from the column, the value after it (v0.190)
     let gauge = words(&s).into_iter().find(|w| w.0.starts_with('\u{25b0}')).unwrap();
     assert_eq!((gauge.1, gauge.4), (column, ACCENT), "the scale's gauge");
-    let side = words(&s).into_iter().filter(|w| w.0 == "left").map(|w| w.1).fold(f64::MAX, f64::min);
-    assert_eq!(side, column, "beside its left");
-    // each setting on its own line in the regular window, the longest list too
-    for (name, last) in [("scale", "100%"), ("orientation", "upside down"), ("beside MB16FC", "below")] {
-        assert_eq!(word(&s, name).1, word(&s, last).1, "{name}");
+    // a pick is the value in use at the column, on its name's line (B)
+    for (name, now) in [("scale", "100%"), ("orientation", "upright"), ("beside MB16FC", "right")] {
+        assert_eq!(word(&s, name).1, word(&s, now).1, "{name}");
     }
+    assert_eq!(word(&s, "right").0, column, "beside its value");
     // the resolution in use is the one in use, and its whole row opens the list behind it
     let mode = word(&s, "1920x1080 60 Hz");
     assert_eq!((mode.2, mode.3), (Size::Main, ACCENT));
@@ -783,19 +782,29 @@ fn a_value_set_in_place_requires_an_explicit_answer_before_another_change() {
             .iter()
             .position(|it| matches!(it, Item::Folder(i) if a.folder.as_ref().unwrap().2.rows[*i].id == id))
             .unwrap();
-        (a.in_list, a.sel) = (true, n);
+        (a.in_list, a.sel, a.list_keys) = (true, n, true);
     };
     open(&mut a, "s:scale");
     a.hint_key(HintKey::Right);
     assert!(pump(&mut a, &rx, |a| a.trial_card().is_some_and(|c| c.0 == "scale 125%")));
+    // a pick has one key, Enter, and Enter keeps the trial: the orientation's list opens by a tap, and a tap chooses
     open(&mut a, "s:turn");
-    a.hint_key(HintKey::Right);
+    let tap = |a: &mut App, id: &str, secs: u64| {
+        let n = a
+            .picks()
+            .iter()
+            .position(|it| matches!(it, Item::Folder(i) if a.folder.as_ref().unwrap().2.rows[*i].id == id))
+            .unwrap();
+        a.clicked(n, Instant::now() + Duration::from_secs(secs));
+    };
+    tap(&mut a, "s:turn", 0);
+    tap(&mut a, "s:turn:value:right", 10);
     assert!(pump(&mut a, &rx, |a| a.reply.as_ref().is_some_and(|r| r.mark == Mark::Refused)));
     assert!(a.trial_card().is_some_and(|c| c.0 == "scale 125%"));
     a.trial_end(true);
     assert!(pump(&mut a, &rx, |a| a.trial_card().is_none()));
     open(&mut a, "s:turn");
-    a.hint_key(HintKey::Right);
+    choose_beside(&mut a, true);
     assert!(pump(&mut a, &rx, |a| a.trial_card().is_some_and(|c| c.0 == "turned right")));
     // a setting that is no change of a screen leaves the card
     let n = calls(&log).len();

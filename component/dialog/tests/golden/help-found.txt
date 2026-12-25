@@ -7,7 +7,7 @@
     switch between windows                               ▸  
     move a window to another screen                      ▸  
     place a window at a half or a quarter                ▸  
-    send a window to the pad and bring it back           ▸  
+    minimize a window and restore it                     ▸  
                                                             
   mouse and touch                                           
     open the row under it; a file, a window or…    click    

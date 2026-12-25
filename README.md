@@ -3,7 +3,7 @@
 A minimal desktop for Linux, and a terminal setup for Linux, macOS and
 Windows under WSL 2. One command sets up either. The desktop has home
 (Super+Space) for apps, files, windows, notes, the calendar and the
-settings, a pad for minimized windows, a bar, a lock screen and a login
+settings, a bar, minimized windows, a lock screen and a login
 screen. The terminal gets the everyday tools, a prompt and a color
 theme. With a local AI installed, you can ask for things in words;
 everything else works without one.
@@ -401,10 +401,12 @@ unbound. The defaults:
     Super+Shift+e leaves the desktop.
     Super+arrow moves the focus to the window in sight, and Super+h/j/k/l too.
     Super+Tab goes back to the window before, and again to the one before that.
-    Super+Ctrl+arrow places the window at a half, a quarter, then on the pad.
+    Super+Ctrl+arrow places the window at a half, a quarter, then minimizes it.
     Super+Ctrl+arrow twice quickly sends the window to the next screen.
-    Super+m minimizes the window; Super+minus puts the keyboard on the pad.
-    On the pad, Shift+arrow moves an icon; p or a right click pins its app.
+    Super+m minimizes the window; Super+minus puts the keys on
+      minimized windows.
+    Among minimized windows, Shift+arrow moves an icon; p or a right
+      click pins its app.
     Super+Shift+f fills the screen below the bar, or puts the window back.
     Super+Shift+space floats the window, or tiles it again.
     Super+Shift+arrow moves the window a place over, then to the next screen.
@@ -433,7 +435,7 @@ unbound. The defaults:
     Drag a dotted grip to move a group or module. Escape cancels the move.
     Ctrl+Left moves earlier and Ctrl+Right later, including on a side bar.
     On a side bar Up and Down navigate. Left and Right adjust a level.
-    Choose the edge in Settings > Bar or with spark-shell bar top, bottom,
+    Choose the place in settings > bar or with spark-shell bar top, bottom,
     left or right. On a side the system tray stays at the last horizontal edge.
 
 ## Config
@@ -603,7 +605,9 @@ Every word a person reads follows this rule. English is plain ASCII.
 Spanish and Portuguese use their own letters and accents.
 
 1. One fact a line, present tense. Software is not a person.
-2. Lowercase. A question, a name and a key take a capital.
+2. Lowercase. A question, a name and a key take a capital. Labels and
+   values stay lowercase, key names, bluetooth and wi-fi included; a key
+   drawn as a key and a shortcut to press keep the key's spelling.
 3. No final period outside docs.
 4. No semicolons.
 5. Cause, then " -- fix" if you can act. Cuts drop the fix, never the

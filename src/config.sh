@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the config: the readers of the settings and the theme
-# sets: ANIMATION_NAMES ANIM_PAINTED ANIM_PAIRED CONFIG_BAD CONFIG_MEND CONFIG_UNSET GLYPH_FAMILIES KB_RE LOOK_KEYS PATH_REFUSED PATH_SAID SAVER_NAMES SAVER_OWN SHOW_KEYS THEME_KEYS THEME_OWN_KEYS
-# reads: BAR_LEVELS BAR_MODULES CONFIG CONFIG_DIR INPUT_KEYS LOOKS_DIR MODE OS PALETTE_DIR REPO TERM_NAME
+# sets: ANIMATION_NAMES ANIM_PAINTED ANIM_PAIRED BAR_OLD_WORDS CONFIG_BAD CONFIG_MEND CONFIG_UNSET GLYPH_FAMILIES KB_RE LOOK_KEYS PATH_REFUSED PATH_SAID SAVER_NAMES SAVER_OWN SHOW_KEYS THEME_KEYS THEME_OWN_KEYS
+# reads: BAR_LEVELS BAR_MODULES CONFIG CONFIG_DIR INPUT_KEYS LOOKS_DIR MODE OS PALETTE_DIR PANEL_CACHE REPO TAB TERM_NAME
 GLYPH_FAMILIES='stone star banner'
 # load_env FILE [env] -> each KEY=value exported; the file wins over the
 # environment (sway's children inherit login's keys), `env` keeps a set key
@@ -124,6 +124,7 @@ config_load() {
     CONFIG_BAD=''
     load_env "$CONFIG" || exit 1
     config_pad_names; config_show_names   # v0.142's PAD_VIEW, then WINPAD_VIEW, read as PAD_SHOW
+    config_bar_codes   # v0.236's module codes read as today's words, from the file or from an older tree's update
     : "${PROMPT:=starship}"
     : "${PROMPT_STYLE:=minimal}"
     : "${DESKTOP:=none}"
@@ -137,9 +138,9 @@ config_load() {
     : "${HOME_TEXT:=auto}"                 # Home's text size (#a5-cascade part b, Decided 1): auto (the text size) or 6 to 40
     : "${BAR_TRAY:=no}"                    # the apps' own icons (the tray) at the bar's end: yes or no
     : "${BAR_WORKSPACES:=5}"               # the workspaces that always have a place on the bar: 1 to 10
-    : "${BAR_PINS:=out}"                   # the levels whose control is on the bar, a space between, or none; a line that names a module with no level is v0.147's (bar_shown)
+    : "${BAR_PINS:=volume}"                   # the levels whose control is on the bar, a space between, or none; a line that names a module with no level is v0.147's (bar_shown)
     : "${BAR_HIDE:=}"                      # the modules hidden from the bar, a space between
-    : "${BAR_OVERFLOW:=media due pad light bt lan wifi kb bat mic out}"   # the modules that leave a bar short of width, the first first; the time and the notifications never leave
+    : "${BAR_OVERFLOW:=media reminder pad brightness bluetooth wired wifi keyboard battery microphone volume}"   # the modules that leave a bar short of width, the first first; the time and the notifications never leave
     : "${BAR_MOTION:=yes}"                 # the bar's motion, a number's digits flowing to a new level: yes or no
     : "${WINDOWS:=split}"                  # how new windows sit on a workspace: split (side by side), tabs or stacked
     : "${LOGIN:=no}"                       # the login screen on tty1: yes or no
@@ -293,6 +294,66 @@ anim_now() {   # -> the piece the dialog plays: none with no palette, else the o
 SAVER_NAMES='spark starfield drift'   # lib/saver.py's list, in its order: what DISPLAY_SAVER takes besides the two drawn here
 SAVER_OWN='clock art'   # drawn here, no python3: the clock alone, and the art with the clock over it
 KB_RE='^[a-z]{2,10}(\+[a-z0-9_-]{1,24})?( [a-z]{2,10}(\+[a-z0-9_-]{1,24})?){0,7}$'   # one to eight layouts, a variant after a plus: us us+intl
+# the bar's settings of v0.236 and before name the modules by their old codes (out, mic, lan ...). The first spark-shell on
+# of a newer tree, the one update runs, writes them once in today's words, and the bar's undo too; a config with no old
+# code is not touched, so a second run changes nothing. Until then every read takes an old code as its word: v0.236's
+# update hands the new tree's on its own read of the config, old codes and defaults, and a file on wins no race for, or
+# one with the terminal part off, is read the same way (config_bar_codes, arrange_read, panel_undo)
+BAR_OLD_WORDS='due:reminder lan:wired bt:bluetooth light:brightness mic:microphone out:volume temp:temperature kb:keyboard bat:battery clock:time'
+bar_worded() {   # bar_worded WORDS -> _ocd: WORDS, each old code (BAR_OLD_WORDS) as today's word, a space between; no process
+    _ocd=''
+    for _ocw in $1; do
+        for _ocp in $BAR_OLD_WORDS; do [ "${_ocp%%:*}" != "$_ocw" ] || { _ocw=${_ocp#*:}; break; }; done
+        _ocd="${_ocd:+$_ocd }$_ocw"
+    done
+}
+config_bar_codes() {   # the bar's five keys as config_load has them, from the file or the environment, in today's words
+    for _cbk in BAR_ORDER BAR_HIDE BAR_PINS BAR_GAUGES BAR_OVERFLOW; do
+        eval "_cbv=\${$_cbk:-}"; [ -n "$_cbv" ] || continue
+        bar_worded "$_cbv"; [ "$_ocd" != "$_cbv" ] || continue
+        eval "$_cbk=\$_ocd"; export "${_cbk?}"
+    done
+}
+config_bar_worded() {   # config_bar_worded FILE -> FILE's lines, each old code in the bar's five keys, or in a bar restore of the undo, in today's word;
+    # the undo's steps of verbs that are gone as the steps of today's: pad-view and pad-band as pad-show and pad-header, the bar's
+    # labels and text and theme glyphs as its view and size, home icons and theme icons as home's view, theme spacing as home's;
+    # a step of theme glyphs or icons with a value they never took goes, as it could not be taken back. A Windows line end is read past
+    awk -v map="$BAR_OLD_WORDS" -v tab="$TAB" '
+        BEGIN { n = split(map, p, " "); for (i = 1; i <= n; i++) { split(p[i], kv, ":"); m[kv[1]] = kv[2] }
+                lab["on"] = "names"; lab["off"] = "icons"; lab["theme"] = "theme"; ico["on"] = "icons"; ico["off"] = "names"; ico["theme"] = "theme"
+                gly["signs"] = "icons"; gly["words"] = "names" }
+        function words(s, sep,   a, k, i, o, w) { k = split(s, a, sep); o = ""; for (i = 1; i <= k; i++) { w = a[i]; if (w in m) { w = m[w]; hit = 1 } o = o (i > 1 ? sep : "") w }; return o }
+        function parts(s,   a, k, i, o) { k = split(s, a, "/"); o = ""; for (i = 1; i <= k; i++) o = o (i > 1 ? "/" : "") words(a[i], ","); return o }
+        function step(sec, st,   o, i) { o = sec tab st; for (i = 3; i in f; i++) o = o tab f[i]; print o }   # the line with its section and step new, its words as they were
+        /^BAR_(ORDER|HIDE|PINS|GAUGES|OVERFLOW)=/ {
+            hit = 0; l = $0; sub(/\r$/, "", l); k = l; sub(/=.*/, "", k); v = substr(l, length(k) + 2); q = ""
+            if (v ~ /^".*"$/ || v ~ /^\047.*\047$/) { q = substr(v, 1, 1); v = substr(v, 2, length(v) - 2) }
+            gsub(/[ \t]+/, " ", v); sub(/^ /, "", v); sub(/ $/, "", v); w = words(v, " ")
+            if (hit) print k "=" q w q; else print; next
+        }
+        { split($0, f, tab); a = f[2]; sub(/ .*/, "", a); v = substr(f[2], length(a) + 2) }
+        f[1] == "bar" && a == "restore" { hit = 0; r = parts(v); if (!hit) { print; next }; step("bar", "restore " r); next }
+        f[1] == "bar" && a == "pad-view" { sub(/^titles/, "names", v); step("bar", "pad-show " v); next }
+        f[1] == "bar" && a == "pad-band" { step("bar", "pad-header " v); next }
+        f[1] == "bar" && a == "labels" { if (v in lab) step("bar", "view " lab[v]); next }
+        f[1] == "bar" && a == "text" { step("bar", "size " v); next }
+        f[1] == "home" && a == "icons" { if (v in ico) step("home", "view " ico[v]); next }
+        f[1] == "theme" && a == "glyphs" { if (v in gly) step("bar", "view " gly[v]); next }
+        f[1] == "theme" && a == "icons" { if (v in ico) step("home", "view " ico[v]); next }
+        f[1] == "theme" && a == "spacing" { step("home", "spacing " v); next }
+        { print }' "$1"
+}
+config_bar_words() {   # spark-shell on: the bar's settings and its undo in today's words, once
+    _cbw=''; _cbu=$PANEL_CACHE/undo
+    for _cbf in "$CONFIG" "$_cbu"; do
+        [ -f "$_cbf" ] && ! config_bar_worded "$_cbf" | cmp -s - "$_cbf" && _cbw="$_cbw $_cbf"
+    done
+    [ -n "$_cbw" ] || return 0
+    need config "$(tl "bar settings updated (%s)" "$CONFIG")" || return 0
+    case $_cbw in *" $CONFIG"*) config_locked config_put config_bar_worded "$CONFIG" || exit 1 ;; esac
+    case $_cbw in *" $_cbu"*) locked "$_cbu.lock" undo 5 write_whole "$_cbu" config_bar_worded "$_cbu" || exit 1 ;; esac
+    ok config "$(tl "bar settings updated (%s)" "$CONFIG")"
+}
 config_renames() {   # spark-shell on: the pad's settings a config from v0.142 or before names PAD_*, written once under their WINPAD_* names
     [ -f "$CONFIG" ] && _crn=$(grep -cE '^PAD_(PLACE|WIDTH|SIDE_WIDTH|HEIGHT|VIEW|BAND)=' "$CONFIG") || return 0
     need config "$_crn settings of the pad take their WINPAD_ names, PAD_ before ($CONFIG)" || return 0
