@@ -725,8 +725,10 @@ fn filled(c: &Call, args: Option<&Map<String, Value>>) -> Call {
 /// Rows whose words are the person's own or the machine's (a note, a file, an app, a network, a bluetooth device, a
 /// player's title, a sound device, a printer, a keyboard layout, a window, a copy): never translated. Only our own words
 /// are, so a network named "home" stays home. The rows of a section's fixed words keep other ids (wifi:row:looking).
-const OWN_WORDS: [&str; 24] = [
+const OWN_WORDS: [&str; 25] = [
     "notes:",
+    // a disk's model or a partition's label, the machine's name for it
+    "storage:row:disk-",
     "files:",
     "window:",
     "layout:",

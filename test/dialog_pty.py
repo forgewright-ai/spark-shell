@@ -848,11 +848,11 @@ def tools_walk(binary, env, home):
                 return " ".join(f.read().split())
         except OSError:
             return "no state"
-    os.write(fd, b"running")
+    os.write(fd, b"processes")
     time.sleep(0.5)
     os.write(fd, b"\r")
-    if not wait_for(lambda: "system \u00b7 running" in scr.text()):
-        return stop("running opens")
+    if not wait_for(lambda: "system \u00b7 processes" in scr.text()):
+        return stop("processes opens")
     typed_on = page()
     os.write(fd, b"spark-pty")
     if not wait_for(lambda: re.search(r"spark-pty-sleeper \u00b7 \d+% cpu", scr.text())):

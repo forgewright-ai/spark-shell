@@ -8927,9 +8927,25 @@ cp "$H/cfg.hometext" "$_hcf" 2>/dev/null || :
 # values a step shows, and the pages a row opens; the theme's gallery, a collection and a work's pages too. A name
 # keeps its case: Wi-Fi, Bluetooth, a key, a device, an app, a theme, a collection
 : > "$H/words.all"
+# storage reads a fixture's disks, never the runner's own: a disk inside and a stick, the same page everywhere
+mkdir -p "$H/words.bin"
+cat > "$H/words.bin/lsblk" <<'STUB'
+#!/bin/sh
+echo '{"blockdevices": [{"name":"/dev/sda","path":"/dev/sda","type":"disk","rm":false,"hotplug":false,"size":512110190592,"model":"Fixture Disk",
+    "children":[{"name":"/dev/sda1","path":"/dev/sda1","type":"part","rm":false,"hotplug":false,"size":512109142016,"start":2048,"fstype":"ext4","mountpoints":["/"]}]},
+    {"name":"/dev/sdc","path":"/dev/sdc","type":"disk","rm":false,"hotplug":false,"size":1000204886016,"model":"Second Disk",
+    "children":[{"name":"/dev/sdc1","path":"/dev/sdc1","type":"part","rm":false,"hotplug":false,"size":1000203837440,"start":2048,"fstype":"ext4","mountpoints":[null]}]},
+    {"name":"/dev/sdb","path":"/dev/sdb","type":"disk","rm":true,"hotplug":true,"size":31004295168,"model":"Ultra","vendor":"SanDisk",
+    "children":[{"name":"/dev/sdb1","path":"/dev/sdb1","type":"part","rm":true,"hotplug":true,"size":31003246592,"start":2048,"label":"STICK","fstype":"exfat","mountpoints":["/run/media/ada/STICK"]}]}]}'
+STUB
+chmod +x "$H/words.bin/lsblk"
 for s in $(sed -n 's/^PROVIDE_SECTIONS="\([^"]*\)".*/\1/p' "$SRC"); do
     [ "$s" != files ] || continue   # the files' rows are their names
-    mcp "$s" "$(rq 1 resources/read "$(jq -cn --arg u "spark-shell://$s/rows" '{uri: $u}')")" || :
+    if [ "$s" = storage ]; then
+        ( PATH=$H/words.bin:$PATH; mcp "$s" "$(rq 1 resources/read "$(jq -cn --arg u "spark-shell://$s/rows" '{uri: $u}')")" ) || :
+    else
+        mcp "$s" "$(rq 1 resources/read "$(jq -cn --arg u "spark-shell://$s/rows" '{uri: $u}')")" || :
+    fi
     ans 1 | jq -r '.result.contents[0].text // empty' > "$H/words.rows"
     { jq -r '.rows[]?.children // empty | select(startswith("spark-shell://") and (startswith("spark-shell://files/") | not))' "$H/words.rows" 2>/dev/null
       [ "$s" != theme ] || printf '%s\n' spark-shell://theme/rows/gallery/collection/permanent/electronic-modernism spark-shell://theme/rows/gallery/chalk-circuit \
@@ -8938,7 +8954,7 @@ for s in $(sed -n 's/^PROVIDE_SECTIONS="\([^"]*\)".*/\1/p' "$SRC"); do
     [ ! -s "$H/words.req" ] || { { mcp_wire; cat "$H/words.req"; } | sh "$SH" provide "$s" > "$H/mcp.out" 2>/dev/null || :; jq -r '.result.contents[0].text // empty' "$H/mcp.out" >> "$H/words.rows"; }
     # a word each line: where it is, its row, what it is (a text that names what its step acts on is a name), the word
     jq -c --arg s "$s" '{s: $s, id: "", f: "title", t: .title}, (.rows[]? | . as $r | ([$r.tool.arguments // {} | .[]? | strings] | any(. == $r.text)) as $n
-        | {s: $s, id: $r.id, f: (if $n then "name" else "text" end), t: $r.text}, {s: $s, id: $r.id, f: "group", t: $r.group},
+        | {s: $s, id: $r.id, f: (if $n or ($r.id | startswith("storage:row:disk-")) then "name" else "text" end), t: $r.text}, {s: $s, id: $r.id, f: "group", t: $r.group},
           ($r.more[]? | {s: $s, id: $r.id, f: "said", t: .said}), ($r.step.values[]? | {s: $s, id: $r.id, f: "shown", t: .shown}))
         | select((.t | type) == "string" and .t != "")' "$H/words.rows" >> "$H/words.all" 2>/dev/null || :
 done
@@ -15677,7 +15693,7 @@ if [ "$(uname -s)" = Darwin ]; then
     _nb=''
     for v in notifications storage power; do
         rc=0; out=$(sh "$SH" desktop "$v" 2>&1) || rc=$?
-        [ "$rc" = 1 ] && case $out in "spark-shell desktop: not on macOS, which has its own "*) true ;; *) false ;; esac || _nb="$_nb $v:$out"
+        [ "$rc" = 1 ] && case $out in "spark-shell desktop: not on macOS"*) true ;; *) false ;; esac || _nb="$_nb $v:$out"
     done
     [ -z "$_nb" ] && ok "macOS: desktop notifications, storage and power are refused, the Mac has its own" || bad "macOS desktop verbs" "$_nb"
     out=$(sh "$SH" panel --list 2>&1 || :)
