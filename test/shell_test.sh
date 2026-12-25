@@ -3524,6 +3524,7 @@ grep -qx update-grub "$H/log" && [ ! -e "$HOME/.local/state/spark-shell/boot-reb
 # Void: the marked lines in grub, rc.conf and the getty's conf
 fresh
 console_stubs Linux; rebuild_stubs
+printf '#!/bin/sh\nexit 0\n' > "$H/lx/xbps-query"; chmod +x "$H/lx/xbps-query"   # every package in: a root runner would run xbps-install
 printf 'ID="void"\n' > "$H/os-release"
 mkdir -p "$H/root/etc/default" "$H/root/etc/runit" "$H/root/etc/sv/agetty-tty1"
 printf 'GRUB_DEFAULT=0\nGRUB_TIMEOUT=5\n' > "$H/root/etc/default/grub"; printf '# /etc/rc.conf\nKEYMAP="us"\n' > "$H/root/etc/rc.conf"; printf 'GETTY_ARGS="--noclear"\n' > "$H/root/etc/sv/agetty-tty1/conf"
