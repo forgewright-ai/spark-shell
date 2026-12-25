@@ -41,9 +41,10 @@
   found after login opens it. With no radio the page says no adapter.
   A page that is not here is named as the page says it, never by its
   code.
-- Wi-fi with no service running, and printing with no CUPS client or
-  CUPS not answering, are one fact each, the cause its muted value,
-  and no row to choose.
+- Wi-fi with no service running, and printing with no CUPS, are the
+  steps set up wi-fi and set up printing where the system has one.
+  Where it has none, as printing on openSUSE, they are one fact, not
+  set up from here, with no row to choose.
 - Wi-fi with nothing holding its radio has the step set up wi-fi, on
   Debian for now: one Enter opens a terminal that says what it
   installs and starts, then takes a typed yes and the password. It
