@@ -4224,20 +4224,37 @@ chmod 755 "$H/root/boot/loader/entries"; "\$@"; rc=\$?; chmod 000 "$H/root/boot/
 EOF
     chmod +x "$H/lx/sudo"; chmod 000 "$H/root/boot/loader/entries"
 }
-fedora_screen; closed_sudo; export SPARK_SHELL_TEST_SUDO=1
+fedora_screen; closed_sudo; export SPARK_SHELL_TEST_SUDO="$H/lx/sudo"
 out=$(L quiet boot on --yes 2>&1 || :)
 chmod 755 "$H/root/boot/loader/entries"
 [ "$(cat "$kw" 2>/dev/null)" = 'splash systemd.show_status=false udev.log_level=3 fbcon=nodefer' ] && grep -q 'rhgb quiet loglevel=7 splash' "$H/root/boot/loader/entries/b.conf" && ! grep -q 'loglevel=3' "$H/root/boot/loader/entries/b.conf" \
     && grep -qx 'options root=UUID=1 ro rhgb quiet splash systemd.show_status=false udev.log_level=3 fbcon=nodefer' "$H/root/boot/loader/entries/a.conf" \
     && ok "fedora_entries: a closed /boot/loader/entries is listed and read by root, the person's loglevel=7 kept, no loglevel=3 added" || bad "fedora closed on" "$out $(cat "$kw" 2>&1) $(cat "$H/root/boot/loader/entries/b.conf")"
 chmod 000 "$H/root/boot/loader/entries"; : > "$H/sudo.log"
-[ "$(qrow)" = "warn   quiet        login loud, boot entries not read, the boot screen, GRUB's messages hidden (spark-shell quiet boot off brings them back) -- spark-shell check as root reads it" ] || [ "$(qrow)" = "warn   quiet        login loud, boot entries not read, the boot screen -- spark-shell check as root reads it" ]
-_fq=$?; _fs=$(grep -v '^sudo -n ' "$H/sudo.log" || :)
+if [ "$(id -u)" != 0 ]; then   # root opens a folder of mode 000, so a closed one is a user's case only: CI's containers run as root, the box proves it
+_fq=0; [ "$(qrow)" = "warn   quiet        login loud, boot entries not read, the boot screen, GRUB's messages hidden (spark-shell quiet boot off brings them back) -- spark-shell check as root reads it" ] || [ "$(qrow)" = "warn   quiet        login loud, boot entries not read, the boot screen -- spark-shell check as root reads it" ] || _fq=1
+_fs=$(grep -v '^sudo -n ' "$H/sudo.log" || :)
 out=$(L quiet boot off --dry-run 2>&1 || :); _fs2=$(grep -v '^sudo -n ' "$H/sudo.log" || :)
 [ "$_fq" = 0 ] && [ -z "$_fs$_fs2" ] && ok "check and a dry run with the entries closed and no password: not read, said so, sudo asked nothing" || bad "fedora closed check" "$(qrow) // $_fs$_fs2"
-SPARK_SHELL_TEST_SUDO=1 L quiet boot off >/dev/null 2>&1 || :; chmod 755 "$H/root/boot/loader/entries"
+else printf '  skip check and a dry run with the entries closed and no password (the suite runs as root, which opens a closed folder)\n'; fi
+SPARK_SHELL_TEST_SUDO="$H/lx/sudo" L quiet boot off >/dev/null 2>&1 || :; chmod 755 "$H/root/boot/loader/entries"
 ! grep -q 'splash' "$H/root/boot/loader/entries/a.conf" && [ ! -e "$kw" ] && ok "fedora_off: the closed entries read by root, our words out" || bad "fedora closed off" "$(cat "$H/root/boot/loader/entries/a.conf")"
 unset SPARK_SHELL_TEST_SUDO
+# the test hook SPARK_SHELL_TEST_SUDO: the full path of a stand-in, looked at only with SPARK_SHELL_ROOT; never a sudo found by name
+_hk=$(tmpd); mkdir -p "$_hk/bin"
+printf '#!/bin/sh\necho "sudo $*" >> "%s/byname"\n' "$_hk" > "$_hk/bin/sudo"; printf '#!/bin/sh\necho "stand-in $*" >> "%s/marked"\n' "$_hk" > "$_hk/stand-in"; chmod +x "$_hk/bin/sudo" "$_hk/stand-in"
+{ sed -n '/^as_root() /p' "$REPO/src/core.sh"; sed -n '/^root_do() {/,/^}/p' "$REPO/src/core.sh"; sed -n '/^root_free() {/,/^}/p' "$REPO/src/quiet.sh"; printf '%s\n' 'ROOT=$1' 'root_do true one || :' 'root_free || :'; } > "$_hk/hook.sh"
+_hn=''
+PATH="$_hk/bin:$PATH" SPARK_SHELL_TEST_SUDO="$_hk/stand-in" sh "$_hk/hook.sh" '' || _hn="$_hn [no root: exit]"
+[ ! -e "$_hk/marked" ] || _hn="$_hn [no root: the stand-in ran]"
+rm -f "$_hk/byname"; PATH="$_hk/bin:$PATH" SPARK_SHELL_TEST_SUDO="$_hk/stand-in" sh "$_hk/hook.sh" "$_hk/root" || _hn="$_hn [root: exit]"
+[ "$(cat "$_hk/marked" 2>/dev/null)" = "$(printf 'stand-in true one\nstand-in -n true')" ] && [ ! -e "$_hk/byname" ] || _hn="$_hn [root: $(cat "$_hk/marked" "$_hk/byname" 2>&1)]"
+rm -f "$_hk/marked"; PATH="$_hk/bin:$PATH" SPARK_SHELL_TEST_SUDO=sudo sh "$_hk/hook.sh" "$_hk/root" || _hn="$_hn [by name: exit]"
+[ ! -e "$_hk/marked" ] && [ ! -e "$_hk/byname" ] || _hn="$_hn [by name: a sudo ran]"
+[ -z "$_hn" ] && ok "test_sudo_hook: the stand-in runs by its full path with SPARK_SHELL_ROOT alone; with no root it is never run; a name runs no sudo" || bad "test_sudo_hook" "$_hn"
+_ts=$(grep -rl --exclude-dir=.git --exclude-dir=target --exclude-dir=test --exclude-dir=tests SPARK_SHELL_TEST_SUDO "$REPO" | grep -v -e '/src/core\.sh$' -e '/src/quiet\.sh$' -e '/CHANGELOG\.md$' || :)
+_ts="$_ts$(grep -n 'SPARK_SHELL_TEST_SUDO=' "$REPO/src/core.sh" "$REPO/src/quiet.sh" || :)"
+[ -z "$_ts" ] && ok "test_sudo_hook: no shipped file sets SPARK_SHELL_TEST_SUDO" || bad "SPARK_SHELL_TEST_SUDO set outside the tests" "$_ts"
 fedora_screen; rm -f "$H/root/boot/loader/entries/"*.conf; _b0=$(root_sums)
 out=$(L quiet boot on --yes 2>&1 || :)
 [ "$(root_sums)" = "$_b0" ] && [ ! -e "$kw" ] && [ -z "$(tools_run)" ] && printf '%s\n' "$out" | grep -qx 'todo   quiet        boot: root found no entry in /boot/loader/entries' \

@@ -142,7 +142,11 @@ ROOT=${SPARK_SHELL_ROOT:-}
 # Debian keeps the administrator's tools (nft, wpa_cli, iw, rfkill) in sbin, off a person's PATH: without them the
 # firewall's helper was never installed there and Wi-Fi found no tool. They go last, so a tool of yours still answers first.
 [ "$OS" != Linux ] || case :$PATH: in *:"$ROOT/usr/sbin":*) ;; *) PATH=$PATH:$ROOT/usr/sbin:$ROOT/sbin; export PATH ;; esac
-root_do() { if [ -n "$ROOT" ] && [ -z "${SPARK_SHELL_TEST_SUDO:-}" ]; then "$@"; else as_root "$@"; fi; }   # SPARK_SHELL_TEST_SUDO (tests): through the suite's sudo all the same
+# SPARK_SHELL_TEST_SUDO (tests, with ROOT alone): the full path of the suite's stand-in sudo, never a sudo found by name
+root_do() {
+    [ -n "$ROOT" ] || { as_root "$@"; return; }
+    case ${SPARK_SHELL_TEST_SUDO:-} in '') "$@" ;; /*) "$SPARK_SHELL_TEST_SUDO" "$@" ;; *) return 1 ;; esac
+}
 root_said() { printf '%s\n' "$1" | tail -1 | sed 's/.*: //'; }   # root_said TEXT -> what a program said last, without its own name and the path before it
 root_stop() {   # root_stop PATH -- a write as root failed, root_why its reason: one row says it and the run ends there. Nothing is undone and nothing more is tried: what is half done is the person's to see, with the ways on
     row todo "${row_part:-root}" "$1 could not be written${root_why:+: $root_why}"

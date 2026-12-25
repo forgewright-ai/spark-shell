@@ -316,7 +316,10 @@ KERNEL_WORDS=$STATE_DIR/kernel-words   # the words grubby added, one line
 KERNEL_MADE=$STATE_DIR/kernel-cmdline.made   # the cksum of /etc/kernel/cmdline as grubby made it at on (none there before): off removes only that file
 # grubby makes /boot/loader/entries root's alone (0700): root lists and reads it. Without a password (a dry run, check)
 # a closed folder is not read, never taken as empty
-root_free() { if [ -n "$ROOT" ] && [ -z "${SPARK_SHELL_TEST_SUDO:-}" ]; then return 0; fi; [ "$(id -u)" -eq 0 ] || sudo -n true 2>/dev/null; }
+root_free() {   # root without a password now; with ROOT (tests) the stand-in at SPARK_SHELL_TEST_SUDO's full path answers, never a sudo by name
+    if [ -n "$ROOT" ]; then case ${SPARK_SHELL_TEST_SUDO:-} in '') return 0 ;; /*) "$SPARK_SHELL_TEST_SUDO" -n true 2>/dev/null; return ;; *) return 1 ;; esac; fi
+    [ "$(id -u)" -eq 0 ] || sudo -n true 2>/dev/null
+}
 fedora_entries() {   # -> each boot entry; false when none was found or the folder could not be read (root asked only after fedora_ready)
     _fd=$ROOT/boot/loader/entries
     if [ -r "$_fd" ] && [ -x "$_fd" ]; then _fl=$(for _fe in "$_fd"/*.conf; do [ -f "$_fe" ] && echo "$_fe"; done; :)
