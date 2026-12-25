@@ -4731,6 +4731,8 @@ _dki=0; while [ "$_dki" -lt 50 ] && { [ -s "$_dk/run/spark-shell-bar.keyboard" ]
 dock_keyboard_still_on() { [ "$(cat "$_dk/run/spark-shell-bar.keyboard" 2>/dev/null)" = "$_dkp" ] && kill -0 "$_dkp" 2>/dev/null; }
 # A floating keyboard occupies y=36..336 without a sway strip. Home uses the clear space below it.
 dock desktop keyboard osk on >/dev/null
+# the stand-in writes its pid file first and its room after: written late, its 653 took the place of the 1044 below (Void, 2026-12-25)
+_dki=0; while [ "$_dki" -lt 50 ] && [ "$(cat "$_dk/area_h")" != 653 ]; do sleep 0.1; _dki=$((_dki + 1)); done
 _dkp=$(cat "$_dk/run/spark-shell-bar.keyboard")
 printf '%s 0 300\n' "$_dkp" > "$_dk/run/spark-shell-bar.keyboard.bounds"
 printf '1044' > "$_dk/area_h"
