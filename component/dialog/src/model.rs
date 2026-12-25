@@ -215,6 +215,9 @@ pub struct Step {
     pub number: bool,
     /// What it is, as the shell says it (#a4-size-step): a size, a list, or an amount.
     pub kind: StepKind,
+    /// A pick with none of its values in use says this word as its value, in the provider's words ("none" for a
+    /// default printer where none is set, group four); empty where every pick has one in use.
+    pub none: String,
 }
 
 /// What a step is, by the line's `kind` (#a4-size-step), never by the words it shows: a pick of words or names, a look
@@ -251,7 +254,7 @@ impl StepKind {
 impl Step {
     /// The value in use, as shown.
     pub fn value(&self) -> &str {
-        self.values.get(self.at).map(|v| v.shown.as_str()).unwrap_or("")
+        self.values.get(self.at).map(|v| v.shown.as_str()).unwrap_or(self.none.as_str())
     }
 
     /// The value in use in the room a row gives it: a name past STEP_CELLS ends in an ellipsis there, and its list
@@ -465,12 +468,22 @@ fn step(v: Option<&Value>, names: bool) -> Option<Step> {
     if !ok {
         return None;
     }
+    let values_len = values.len();
     let mut st = Step {
         values,
         at,
         set,
         key,
         words: (word(0, "less"), word(1, "more")),
+        none: if at == values_len {
+            v.get("none")
+                .and_then(Value::as_str)
+                .map(scrub)
+                .filter(|w| letters(w) <= SHOWN_MOST)
+                .unwrap_or_default()
+        } else {
+            String::new()
+        },
         number: v.get("number").and_then(Value::as_bool).unwrap_or(false),
         kind: StepKind::of(v.get("kind").and_then(Value::as_str), v.get("look").and_then(Value::as_str)),
     };
@@ -1195,15 +1208,15 @@ mod tests {
     /// A pick with none of its values in use says null (a default printer where none is set): its value is empty,
     /// none is marked and each is a choice; a step of another kind with no value in use is no step.
     #[test]
-    fn a_pick_with_none_in_use_shows_no_value() {
+    fn a_pick_with_none_in_use_says_none() {
         let one = |id: &str| format!(r#"{{"shown":"{id}","sent":"{id}","tool":{{"name":"printers_default","arguments":{{"name":"{id}"}}}}}}"#);
         let text = format!(
-            r#"{{"rows":[{{"id":"printers:default","text":"default printer","step":{{"values":[{},{}],"at":null,"key":"","kind":"pick"}}}}]}}"#,
+            r#"{{"rows":[{{"id":"printers:default","text":"default printer","step":{{"values":[{},{}],"at":null,"none":"ninguna","key":"","kind":"pick"}}}}]}}"#,
             one("Desk"),
             one("Office")
         );
         let st = rows(&text).unwrap().rows[0].step.clone().expect("the pick stays");
-        assert_eq!((st.at, st.value()), (2, ""));
+        assert_eq!((st.at, st.value()), (2, "ninguna"), "the provider's word for none, no value marked");
         assert!(st.call_at(0).is_some() && st.call_at(1).is_some());
         assert!(rows(&text.replace(r#","kind":"pick""#, "")).unwrap().rows[0].step.is_none());
     }

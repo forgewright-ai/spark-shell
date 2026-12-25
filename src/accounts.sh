@@ -118,7 +118,7 @@ provide_accounts_user_page() {   # provide_accounts_user_page NAME -> a user's p
             + [if $facts then {id: ($id + "type"), text: ("account type" | tr), columns: [if $a[2] == "admin" then "administrator" | tr else "standard" | tr end], row_kind: "fact"} | row
                else {id: ($id + "type"), text: ("account type" | tr), row_kind: "choice",
                      step: {values: [{shown: "administrator", sent: "admin"}, {shown: "standard", sent: "standard"}], at: (if $a[2] == "admin" then 0 else 1 end),
-                            set: {name: "accounts_role", arguments: {name: $a[0]}}, key: "role", kind: "pick"}} | row end]
+                            set: call("accounts_role"; {name: $a[0]}; []), key: "role", kind: "pick"}} | row end]
             + (if $facts then [] else
                 [{id: ($id + "login"), text: ("log in" | tr), row_kind: "switch",
                   switch: {on: ($a[3] != "disabled"), turn_on: call("accounts_enable"; {name: $a[0]}; []), turn_off: call("accounts_disable"; {name: $a[0]}; [])}} | row,

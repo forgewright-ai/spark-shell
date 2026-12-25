@@ -89,7 +89,7 @@ provide_printers_rows() {   # -> the printers section as the dialog shows it: a 
                   # group four: the default printer a pick first, its list the printers; a printer row opens its page and nothing else
                   else (if ($qs | length) > 0 then [{id: "printers:default", text: ("default printer" | tr), row_kind: "choice",
                           step: {values: [$qs[] | {shown: (called | scrub), sent: .name, tool: tool("printers_default"; {name: .name})}],
-                                 at: ([$qs[].name] | index($d)), kind: "pick"}} | row] else [] end)   # none set: null, the value empty
+                                 at: ([$qs[].name] | index($d)), none: ($T[0]["printer|none"] // "none"), kind: "pick"}} | row] else [] end)   # none set: null, the value "none" (the printer context: es ninguna, pt_BR nenhuma)
                        + [$qs[] | .name as $n
                         | {id: ("printers:printer:" + $n), text: (called | scrub), sign: "opens", children: place, columns: [said("") | scrub]} | row]
                        + (if ($qs | length) == 0 then [{id: "printers:none", text: ("no printers added yet" | tr), muted: true} | row] else [] end)

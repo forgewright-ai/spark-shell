@@ -83,7 +83,8 @@ storage_page_rows() {   # home's page of storage (group four): the system disk f
         awk -F '\037' -v d="$_sdi" '$1 == "fs" && $9 == d' "$TMP/storage.l" | while IFS="$US" read -r _sk _sn _sd _ss _sm _sdr _sf _sid _sparent _slk; do
             if [ "$_sf" = crypto_LUKS ] && [ "$_slk" = unlocked ]; then
                 _sch=$(awk -F '\t' -v c="$_sid" '$2 == c { print $1; exit }' "$TMP/storage.p")
-                printf -- '-\t%s\tlock %s\t%s||\n' "${_sch:-$_sid}" "$_sid" "$_sdr"   # the text: the volume it opened, else itself
+                [ -z "$_sch" ] || awk -F '\037' -v c="$_sch" '$1 == "fs" && $8 == c { f = 1 } END { exit !f }' "$TMP/storage.l" || _sch=''   # listed, or no row takes lock
+                printf -- '-\t%s\tlock %s\t%s||\n' "${_sch:-$_sn}" "$_sid" "$_sdr"   # the text: the volume it opened, whose row takes lock; else its own name, a row with lock and eject
             elif [ "$_sf" = crypto_LUKS ]; then printf '%s\t%s\tunlock %s\t%s|%s|\n' "$PANEL_RING" "$(tl 'unlock %s' "$_sn")" "$_sid" "$_sdr" "$(tl 'encrypted, %s' "$(files_size "$_ss" | tr 'GMKTB' 'gmktb')")"
             elif [ -n "$_sm" ]; then printf '%s\t%s\topen %s\t%s|%s|\n' "$PANEL_DOT" "$_sn" "$_sid" "$_sdr" "$(tl '%s free' "$(storage_gb "$(read_once "free.${_sd##*/}" storage_free "$_sm")")")"
             else printf -- '-\t%s\tmount %s\t%s|%s|\n' "$_sn" "$_sid" "$_sdr" "$(files_size "$_ss" | tr 'GMKTB' 'gmktb')"; fi

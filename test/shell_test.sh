@@ -14687,7 +14687,7 @@ for _sp in "$REPO"/component/dialog/tests/pages/*.json "$REPO"/component/dialog/
     _sb=$(printf '%s' "$_sj" | jq -r --arg p "$_sp" '
         def pick: .step.kind == "pick" or .step.kind == "look";
         def values: (.step.values | type) == "array" and (.step.values | length) > 0 and all(.step.values[]; (.shown | type) == "string" and .sent != null)
-            and (((.step.at | type) == "number" and .step.at >= 0 and .step.at < (.step.values | length)) or (.step.kind == "pick" and .step.at == null));   # a pick with none in use: null (a default printer where none is set)
+            and (((.step.at | type) == "number" and .step.at >= 0 and .step.at < (.step.values | length)) or (.step.kind == "pick" and .step.at == null and (.step.none | type) == "string" and (.step.none | length) > 0));   # a pick with none in use: null, and the word it says for none (a default printer where none is set)
         .[] | select(
             (.row_kind | IN("goes", "does", "switch", "choice", "amount", "text", "fact", "head", "note") | not)
             or (.step != null and ((values | not) or (.step.kind | IN("pick", "look", "amount") | not) or (.row_kind | IN("choice", "amount") | not)))
@@ -15759,7 +15759,7 @@ else
     notify_state '[]' '[[12, "firefox", "Saved"]]'; touch "$HOME/bus.held"; st3=0; out3=$(sh "$SH" desktop notifications restore 12 2>&1) || st3=$?; rm -f "$HOME/bus.held"
     st6=0; out6=$(sh "$SH" desktop notifications restore 99 2>&1) || st6=$?
     st4=0; out4=$(sh "$SH" desktop notifications open 2>&1) || st4=$?; notify_state '[[12, "firefox", "Saved"]]' '[]'; rm -f "$HOME/bus.asked"; st5=0; out5=$(sh "$SH" desktop notifications open 2>&1) || st5=$?
-    [ "$st" = 0 ] && [ "$out" = 'the last notification is on the screen again' ] && [ "$_r1" = '[[12],[]]' ] && [ "$st2" = 1 ] && [ "$out2" = 'nothing in the history' ] && [ "$st3" = 1 ] && [ "$out3" = 'the last notification could not be shown again' ] \
+    [ "$st" = 0 ] && [ "$out" = 'the notification is on the screen again' ] && [ "$_r1" = '[[12],[]]' ] && [ "$st2" = 1 ] && [ "$out2" = 'nothing in the history' ] && [ "$st3" = 1 ] && [ "$out3" = 'the notification could not be shown again' ] \
         && [ "$st4" = 1 ] && [ "$out4" = 'nothing on the screen' ] && [ "$st5" = 0 ] && [ "$out5" = 'the notifications have the keys' ] && grep -q 'SparkShell.Notifications.Open$' "$HOME/bus.asked" \
         && [ "$st6" = 1 ] && [ "$out6" = 'no notification 99 in the history' ] \
         && ok "desktop notifications restore ID and open: that one of the history is on the screen again, asked by its id; with none, one not in the history, or with nothing popping up, said in one line; open hands the keys to the ones on the screen, and with none says so" || bad "notifications restore open" "$st $out $_r1 | $st2 $out2 | $st3 $out3 | $st4 $out4 | $st5 $out5 | $st6 $out6"

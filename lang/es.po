@@ -2544,11 +2544,11 @@ msgstr "nada que descartar"
 msgid "nothing in the history"
 msgstr "nada en el historial"
 
-msgid "the last notification is on the screen again"
-msgstr "la última notificación vuelve a estar en pantalla"
+msgid "the notification is on the screen again"
+msgstr "la notificación vuelve a estar en pantalla"
 
-msgid "the last notification could not be shown again"
-msgstr "no se pudo volver a mostrar la última notificación"
+msgid "the notification could not be shown again"
+msgstr "no se pudo volver a mostrar la notificación"
 
 msgid "nothing on the screen"
 msgstr "nada en pantalla"
@@ -13252,3 +13252,7 @@ msgstr "contraseña cambiada por una generada"
 
 msgid "bat is not a section: the battery is on power"
 msgstr "bat no es una sección: la batería está en energía"
+
+msgctxt "printer"
+msgid "none"
+msgstr "ninguna"

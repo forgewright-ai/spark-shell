@@ -80,8 +80,7 @@ class System(hc.Pages):
         self.assertEqual([r["text"] for r in rows], ["check", "updates", "processes", "software", "about"])
         self.assertTrue(all(not r.get("line") for r in rows), rows)
         got = self.by_id(rows)
-        self.assertIn(got["system:updates"]["columns"][0], ("up to date", "no release named") + tuple(
-            c for c in got["system:updates"]["columns"] if c.endswith(" available")))
+        self.assertRegex(got["system:updates"]["columns"][0], r"^(up to date(, \d+ days? ago)?|no release named|\S+ available)$")
         self.assertFalse(got["system:updates"]["columns"][0].startswith("v"), got["system:updates"])
 
     def test_processes_says_memory_in_gb_of_the_total_about_shows(self):
@@ -245,6 +244,22 @@ class System(hc.Pages):
         self.assertTrue(media["more"][0]["children"].startswith("spark-shell://storage/rows/drive/"))
         self.assertNotIn("page", media)
 
+    def test_an_unlocked_volume_with_no_file_system_inside_keeps_its_row_lock_and_eject(self):
+        """Unlocked, but nothing listed inside it (no file system yet): no row takes its lock, so its own row stays,
+        lock and eject its actions; the drive never vanishes (v0.238 said "lock sdc1")."""
+        import json
+        self.storage_here()
+        blk = json.loads((self.root / "lsblk.json").read_text())
+        inner = next(d for d in blk["blockdevices"] if d["name"] == "/dev/sdc")["children"][0]["children"][0]
+        inner.update(fstype=None, label=None, mountpoints=[None], uuid=None)
+        (self.root / "lsblk.json").write_text(json.dumps(blk))
+        rows = self.rows("storage")
+        self.assertEqual([r["text"] for r in rows if r.get("group") is None], ["system disk", "ATA WDC WD10", "sdc1", "STICK"])
+        safe = next(r for r in rows if r["text"] == "sdc1")
+        self.assertEqual([(m["name"], m["said"]) for m in safe["more"]], [("storage_lock", "lock"), ("storage_eject", "eject")], safe)
+        self.assertTrue(safe["more"][0]["arguments"]["name"].startswith("fs:"))
+        self.assertIsNone(safe.get("tool"))
+
     def test_a_network_drive_s_page_is_its_address_user_connect_at_login_and_forget(self):
         self.storage_here()
         uri = next(r for r in self.rows("storage") if r["text"] == "media on nas.local")["more"][0]["children"]
@@ -255,6 +270,30 @@ class System(hc.Pages):
         self.assertEqual(done, ["storage:drive:login"])
         self.assertEqual([(c[0], c[1]) for c in calls], [("storage_login", {"address": "smb://nas.local/media", "state": "off"})])
         self.assertNotIn("login", (self.root / "config/spark-shell/netdrives").read_text().split("smb://nas.local/media")[1].splitlines()[0])
+
+    def test_updates_says_how_old_up_to_date_is_past_a_day_since_the_last_fetch(self):
+        """Up to date is known as of the clone's last fetch (git's FETCH_HEAD): within a day it says so, past a day with
+        its age in the firewall's words ("up to date, 3 days ago"). A clone of one release, here."""
+        import subprocess
+        import time
+        clone = self.root / "clone"
+        clone.mkdir()
+        git = lambda *a: subprocess.run(["git", "-C", str(clone), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True)
+        git("init", "-q")
+        git("commit", "-q", "--allow-empty", "-m", "one")
+        git("tag", "v0.1")
+        fetched = clone / ".git/FETCH_HEAD"
+        fetched.write_text("")
+        said = lambda: subprocess.run(["sh", "-c", ". src/dialog.sh; . src/system.sh\n"
+                                       "tl() { _f=$1; shift; printf \"$_f\" \"$@\"; }\n"
+                                       "tln() { if [ \"$1\" = 1 ]; then printf \"$2\" \"$1\"; else printf \"$3\" \"$1\"; fi; }\n"
+                                       "panel_version() { echo 0.1; }\nsystem_updates_state"],
+                                      cwd=str(REPO), env=dict(self.env, REPO=str(clone)), capture_output=True, text=True, check=True).stdout.strip()
+        self.assertEqual(said(), "up to date")
+        os.utime(fetched, (time.time() - 3 * 86400 - 60,) * 2)
+        self.assertEqual(said(), "up to date, 3 days ago")
+        os.utime(fetched, (time.time() - 86400 - 60,) * 2)
+        self.assertEqual(said(), "up to date, 1 day ago")
 
     # --- accounts
     def accounts_here(self):
@@ -331,6 +370,31 @@ class System(hc.Pages):
         said = (self.root / "sudo.log").read_text()
         self.assertIn("role grace admin", said)
         self.assertIn("disable grace", said)
+
+    def test_where_sudo_asks_the_account_type_pick_asks_the_password_and_changes_with_it(self):
+        """sudo that asks for a password (no NOPASSWD rule): the account type pick carries the password request, as
+        log in, set password and remove do; with the password the role changes, without it nothing does."""
+        me = self.accounts_here()
+        sudo = self.root / "bin/sudo"
+        kept = sudo.read_text()
+        # -n: sudo would have to ask, so it refuses; -S: the first line in is the password, s3cret or a refusal
+        sudo.write_text(kept.replace('echo "$*" >> "$HOME/sudo.log"\n',
+                                     'echo "$*" >> "$HOME/sudo.log"\ncase " $* " in *" -n "*) exit 1 ;; esac\n'
+                                     'IFS= read -r pw; [ "$pw" = s3cret ] || { echo "Sorry, try again." >&2; exit 1; }\n', 1))
+        self.config("")
+        with Provider(["sh", str(REPO / "spark-shell"), "provide", "accounts"], self.env) as p:
+            rows = {r["text"]: r for r in p.rows("accounts")}
+            page = json.loads(p.ask("resources/read", {"uri": rows["grace"]["children"]})["result"]["contents"][0]["text"])["rows"]
+            kind = {r["text"]: r for r in page}
+            self.assertEqual(kind["account type"]["step"]["set"]["ask"], ["password"])
+            self.assertEqual(kind["log in"]["switch"]["turn_off"]["ask"], ["password"])
+            self.assertEqual(kind["remove"]["tool"]["ask"], ["password"])
+            bare = p.call("accounts_role", name="grace", role="admin")
+            self.assertTrue(bare["isError"], bare)
+            self.assertNotIn("grace", (self.root / "group").read_text().split("wheel:x:10:")[1])
+            done = p.call("accounts_role", name="grace", role="admin", password="s3cret")
+            self.assertFalse(done["isError"], done)
+            self.assertIn("grace", (self.root / "group").read_text().split("wheel:x:10:")[1])
 
     def config(self, text):
         (self.root / "config/spark-shell/config").write_text("DESKTOP=sway\n" + text)

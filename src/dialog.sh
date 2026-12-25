@@ -26,6 +26,15 @@ tag_floor() {   # tag_floor [TEST] -> the newest signed tag at or behind HEAD, o
     return 1
 }
 release_fetched() { git -C "$REPO" tag -l 'v[0-9]*.[0-9]*' --sort=-v:refname 2>/dev/null | sed -n 1p; }   # -> the newest release tag this clone has fetched: system's updates row (here, where git is guarded)
+release_fetch_time() {   # -> when this clone last fetched, in seconds since the epoch: git's FETCH_HEAD (update writes it), else its refs as cloned
+    for _rft in FETCH_HEAD packed-refs HEAD; do
+        _rff=$(git -C "$REPO" rev-parse --git-path "$_rft" 2>/dev/null) || continue
+        case $_rff in /*) ;; *) _rff=$REPO/$_rff ;; esac
+        [ -f "$_rff" ] || continue
+        stat -c %Y "$_rff" 2>/dev/null || stat -f %m "$_rff" 2>/dev/null || continue; return 0
+    done
+    date +%s
+}
 clone_tag() { tag_floor || git -C "$REPO" describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*' 2>/dev/null; }   # -> the release this clone is at: the signed tag, else the nearest
 clone_commit() { git -C "$REPO" rev-parse -q --verify HEAD 2>/dev/null || :; }   # -> the commit the clone is at
 release_day() { _rdt=$(git -C "$REPO" log -1 --format=%ct "v$1" 2>/dev/null) && [ -n "$_rdt" ] || return 0; { lang_date '%e %b %Y' -d "@$_rdt" 2>/dev/null || lang_date '%e %b %Y' -r "$_rdt" 2>/dev/null; } | sed 's/^ *//'; }   # release_day VERSION -> the day of its tag's commit, or nothing

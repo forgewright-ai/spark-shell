@@ -406,16 +406,20 @@ class Provider(unittest.TestCase):
         result = subprocess.run(["/bin/sh", "-ec", script, "sh", str(bins)], cwd=REPO, capture_output=True, text=True, check=True)
         self.assertEqual([s for s in result.stdout.splitlines() if s in ("printers", "scanners")], ["printers", "scanners"])
 
-    def test_with_no_default_printer_the_pick_shows_no_value(self):
-        """No default set: the pick points at none (at null), never the first printer, and each printer is a choice."""
+    def test_with_no_default_printer_the_pick_says_none(self):
+        """No default set: the pick points at none (at null), never the first printer, each printer a choice, and its
+        value is the word for none as a printer takes it: es ninguna, pt_BR nenhuma (feminine, the printer context)."""
         from display_test import Provider as Host
         s = json.loads(self.state.read_text())
         s["default"] = ""
         self.state.write_text(json.dumps(s))
-        with Host(self, section="printers") as p:
-            pick = p.rows("spark-shell://printers/rows")["rows"][0]
-            self.assertEqual((pick["id"], pick["step"]["at"]), ("printers:default", None))
-            self.assertEqual([v["tool"]["arguments"]["name"] for v in pick["step"]["values"]], ["Desk", "Office"])
+        config = self.home / "config/spark-shell/config"
+        for lang, none in (("en", "none"), ("es", "ninguna"), ("pt_BR", "nenhuma")):
+            config.write_text("DESKTOP=sway\nLANG_UI=%s\n" % lang)
+            with Host(self, section="printers") as p:
+                pick = p.rows("spark-shell://printers/rows")["rows"][0]
+                self.assertEqual((pick["id"], pick["step"]["at"], pick["step"]["none"]), ("printers:default", None, none), lang)
+                self.assertEqual([v["tool"]["arguments"]["name"] for v in pick["step"]["values"]], ["Desk", "Office"])
 
     def test_stopped_scheduler_explains_setup_instead_of_offering_a_queue(self):
         from display_test import Provider as Host

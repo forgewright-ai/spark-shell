@@ -221,8 +221,8 @@ notify_act() {   # notify_act do-not-disturb on|off | dismiss | restore ID | ope
             notify_list_now history | cut -d "$US" -f1 | grep -qx "$2" || { echo "$(tl 'no notification %s in the history' "$2")"; return 1; }
             _nar=$(notify_call "$NOTIFY_OWN.Restore" "uint32:$2") || { echo "$(tl 'the notification server did not answer')"; return 1; }
             case $_nar in
-                *'boolean true') echo "$(tl 'the last notification is on the screen again')" ;;
-                *) echo "$(tl 'the last notification could not be shown again')"; return 1 ;;
+                *'boolean true') echo "$(tl 'the notification is on the screen again')" ;;
+                *) echo "$(tl 'the notification could not be shown again')"; return 1 ;;
             esac ;;
         open) [ -n "$(notify_list_now list)" ] || { echo "$(tl 'nothing on the screen')"; return 1; }
             notify_call "$NOTIFY_OWN.Open" >/dev/null || { echo "$(tl 'the notification server did not answer')"; return 1; }

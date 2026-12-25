@@ -2533,11 +2533,11 @@ msgstr "nada a dispensar"
 msgid "nothing in the history"
 msgstr "nada no histórico"
 
-msgid "the last notification is on the screen again"
-msgstr "a última notificação está na tela novamente"
+msgid "the notification is on the screen again"
+msgstr "a notificação está na tela novamente"
 
-msgid "the last notification could not be shown again"
-msgstr "não foi possível mostrar de novo a última notificação"
+msgid "the notification could not be shown again"
+msgstr "não foi possível mostrar de novo a notificação"
 
 msgid "nothing on the screen"
 msgstr "nada na tela"
@@ -13256,3 +13256,7 @@ msgstr "senha alterada para uma gerada"
 
 msgid "bat is not a section: the battery is on power"
 msgstr "bat não é uma seção: a bateria está em energia"
+
+msgctxt "printer"
+msgid "none"
+msgstr "nenhuma"

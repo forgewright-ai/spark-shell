@@ -564,10 +564,9 @@ provide_call() {   # provide_call ID PARAMS -- a tool call: the arguments checke
     provide_special "$1" provide_call_run "$1"
     sec=$PROVIDE_PAGE
 }
-provide_borrowed() {   # provide_borrowed TOOL -- whether this page shows a row of another section's that runs TOOL: the low
-    # battery switches stand on the battery's page, their tools power's (line 084); the language on time & language's
-    # about's project row stands on system's about page (group four)
-    case $sec:$1 in bat:power_battery_warning|bat:power_battery_shutdown|clock:language_use|system:about_site) return 0 ;; esac
+provide_borrowed() {   # provide_borrowed TOOL -- whether this page shows a row of another section's that runs TOOL: the language
+    # on time & language's; about's project row stands on system's about page (group four)
+    case $sec:$1 in clock:language_use|system:about_site) return 0 ;; esac
     return 1
 }
 provide_call_run() {   # native preflight, execution and readback share one monitored lifetime
@@ -634,8 +633,6 @@ provide_call_listed() {   # provide_call_listed ID -- the rows the host has are 
         [ "$PROVIDE_PAGE:$_name" != system:about_site ] || provide_system_page details >> "$TMP/rows.json"   # about's page: its project row
         case $PROVIDE_PAGE:$_name in printers:printers_test|printers:printers_pause|printers:printers_resume|printers:printers_remove)   # a printer's page
             printer_status 2>/dev/null | jq -r '.queues[]?.name' 2>/dev/null | while IFS= read -r _pqn; do provide_printers_page "$_pqn"; done >> "$TMP/rows.json" ;; esac
-        case $PROVIDE_PAGE:$_name in accounts:accounts_role|accounts:accounts_enable|accounts:accounts_disable|accounts:accounts_password|accounts:accounts_remove)   # a user's page
-            ! provide_person_ok || accounts_people | cut -f1 | while IFS= read -r _apn; do provide_accounts_user_page "$_apn"; done >> "$TMP/rows.json" ;; esac
         case $PROVIDE_PAGE:$_name in scanners:scanners_document|scanners:scanners_photo)   # a scanner's page
             scanner_status 2>/dev/null | jq -r '.scanners[]?.id' 2>/dev/null | while IFS= read -r _sci; do provide_scanner_page "$_sci"; done >> "$TMP/rows.json" ;; esac
         case $PROVIDE_PAGE:$_name in storage:storage_login|storage:storage_forget) netdrive_rows | cut -d "$US" -f1 | while IFS= read -r _nda; do provide_netdrive_page "$_nda"; done >> "$TMP/rows.json" ;; esac   # a network drive's page

@@ -68,10 +68,12 @@ system_menu() {   # -> NAME<tab>STATE, by what needs you first (v0.169): its hea
     printf 'running\t%s\n' "$(system_running_state)"
     printf 'software\t%s\n' "$(system_software_state)"
 }
-system_updates_state() {   # -> "up to date", or "0.232 available": a newer release tag this clone has fetched; the version itself is about's
+system_updates_state() {   # -> "up to date", "up to date, 3 days ago" past a day since the last fetch, or "0.232 available": from the release tags this clone has fetched; the version itself is about's
     _tuv=$(panel_version); [ -n "$_tuv" ] || { tl 'no release named'; echo; return 0; }
     _tun=$(release_fetched); _tun=${_tun#v}
-    if [ -n "$_tun" ] && [ "$_tun" != "$_tuv" ] && [ "$(printf '%s\n%s\n' "$_tuv" "$_tun" | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)" = "$_tun" ]; then tl '%s available' "$_tun"; else tl 'up to date'; fi; echo
+    if [ -n "$_tun" ] && [ "$_tun" != "$_tuv" ] && [ "$(printf '%s\n%s\n' "$_tuv" "$_tun" | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)" = "$_tun" ]; then tl '%s available' "$_tun"; echo; return 0; fi
+    _tud=$(( ($(date +%s) - $(release_fetch_time)) / 86400 ))   # known only as of the last fetch: past a day, how long ago, as the firewall's last state says it
+    if [ "$_tud" -ge 1 ]; then printf '%s, %s\n' "$(tl 'up to date')" "$(tln "$_tud" '%s day ago' '%s days ago')"; else tl 'up to date'; echo; fi
 }
 system_os() { sed -n "s/^$1=//p" "${SPARK_OS_RELEASE:-/etc/os-release}" 2>/dev/null | head -1 | tr -d '"'; }   # system_os KEY -> os-release's value
 system_space_state() { _tsh=$(storage_here); case $_tsh in *', '*) printf '%s\n' "${_tsh#*, }" ;; *) tl 'the system disk'; echo ;; esac; }   # -> "120.3 GB free"

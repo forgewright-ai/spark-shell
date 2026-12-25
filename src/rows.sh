@@ -669,7 +669,6 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
     esac
     panel_rows "$1" | rows_plain | while IFS="$TAB" read -r _m _t _a _x; do case $1:$_a in 'layout:rename '*|'power:battery-'*) continue ;; esac; provide_row_line "$1" "$_m" "$_t" "$_a" "$_x"; done > "$TMP/rows.short"   # the short form, and a more row that opens the rest
     { if [ -s "$_pr_full" ]; then rows_plain < "$_pr_full"; else panel_rows "$1" full | rows_plain; fi | while IFS="$TAB" read -r _m _t _a _x; do case $1:$_a in 'window:close '*|'layout:rename '*) continue ;; esac; provide_row_line "$1" "$_m" "$_t" "$_a" "$_x"; done
-        [ "$1" != bat ] || panel_rows_battery | rows_plain | while IFS="$TAB" read -r _m _t _a _x; do provide_row_line power "$_m" "$_t" "$_a" "$(tl 'low battery')|"; done   # the low battery switches are the battery's page's, their tools power's (line 084)
         grep "^$1:more$US" "$TMP/rows.short" || :; } \
         | jq -Rn --arg s "$1" --arg u "spark-shell://$1/rows" --arg st "$(provide_title "$1")" --arg signal "$_pr_signal" --rawfile short "$TMP/rows.short" '
             [inputs | split("\u001f") | {id: .[0], sign: .[1], text: .[2], tool: (if .[3] == "" then null else {name: .[3], arguments: (.[4] | fromjson)} end), more: [],
@@ -1073,6 +1072,7 @@ provide_rows_more() {   # provide_rows_more SECTION -- stdin: a rows resource ->
         | ([.rows[] | select(.tool.name == "storage_unmount") | .tool.arguments.name]) as $mounted
         | ([.rows[] | select(.tool.name == "storage_eject") | {key: .group, value: .tool.arguments}] | from_entries) as $drives
         | ([.rows[] | select(.tool.name == "storage_lock" and $page) | {key: .text, value: .tool.arguments}] | from_entries) as $locks
+        | ([.rows[] | select((.group // "") as $g | $g != "" and ($drives | has($g)) and (.tool == null or ((.tool.name // "") | test("^storage_(open|mount|unlock)$")))) | .tool.arguments.name // empty]) as $hosts
         | ([.rows[] | select((.tool.name // "") | test("^storage_(disconnect|forget|login)$")) | {a: .tool.arguments.address, s: step(.tool.name; .tool.arguments;
              (if .tool.name == "storage_login" then (if .tool.arguments.state == "on" then "connect at login" else "stop connecting at login" end) else (.tool.name | ltrimstr("storage_")) end))}]) as $shares
         | .rows |= map(
@@ -1084,7 +1084,9 @@ provide_rows_more() {   # provide_rows_more SECTION -- stdin: a rows resource ->
               elif $s == "bt" and $t == "bt_remove" then empty
               elif $s == "bt" and ($t == "bt_connect" or $t == "bt_disconnect") and ($paired | index([$n])) then .more += [step("bt_remove"; {name: $n}; "remove")]
               elif $s == "storage" and ($t == "storage_unmount" or $t == "storage_eject") then empty
-              elif $s == "storage" and $page and $t == "storage_lock" then empty
+              elif $s == "storage" and $page and $t == "storage_lock" then
+                  (.text as $tx | if ($hosts | index([$tx])) then empty   # the volume it opened takes lock among its actions
+                   else .tool as $lk | .tool = null | .more = [step("storage_lock"; $lk.arguments; "lock")] + (if $drives | has($g) then [step("storage_eject"; $drives[$g]; "eject")] else [] end) end)   # none listed: its own row keeps lock and eject
               elif $s == "storage" and ($t | test("^storage_(disconnect|forget|login)$")) then empty
               elif $s == "storage" and ($t == "storage_open" or $t == "storage_connect") and ((.tool.arguments.name // .tool.arguments.address // "") | test("^(smb|nfs)://")) then
                   (.tool.arguments.name // .tool.arguments.address) as $na
