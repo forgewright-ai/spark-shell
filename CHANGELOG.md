@@ -64,6 +64,8 @@
   starts.
 - At full screen fonts and icons and interface list the lit row's
   values in the pane, the one in use checked.
+- A window's page names its screen by its model, as display does,
+  never by its port. A window's pane no longer repeats its row.
 - Workspaces: in Spanish, the layouts heading has its own word, apart
   from the keyboard layouts.
 - Typing a page's whole name on home finds that page first: wi-fi is

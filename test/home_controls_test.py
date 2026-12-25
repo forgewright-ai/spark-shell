@@ -290,6 +290,12 @@ class Pages(unittest.TestCase):
         self.assertEqual(done, ["window:page:workspace", "window:page:placement"])
         self.assertEqual([c[0] for c in calls], ["window_move", "window_place"])
         self.assertEqual(self.window(21), (2, "floating_con"), "foot moved to workspace 2, floating there")
+        # its screen is named by its model, as display names it, never by its port
+        (self.root / "config/spark-shell/config").write_text("DESKTOP=sway\n")
+        with Provider(["sh", str(REPO / "spark-shell"), "provide", "window"], self.env) as p:
+            page = json.loads(p.ask("resources/read", {"uri": "spark-shell://window/rows/window/11"})["result"]["contents"][0]["text"])
+        screen = next(r for r in page["rows"] if r["id"] == "window:page:screen")
+        self.assertEqual(screen["columns"], ["Dell U2723QE"])
 
     def test_workspaces_arrange_and_a_windows_steps_take_as_home_sends_them(self):
         # workspaces has no pick of its own: a window row's steps and arrange windows' list, each sent as home sends it

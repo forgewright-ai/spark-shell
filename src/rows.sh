@@ -1005,7 +1005,10 @@ provide_window_rows() {   # provide_window_rows URI -> a picker as a rows resour
     _pwk=$(python3 -I "$REPO/lib/home.py" map "$(wm_config_template)")
     family_set "$(bar_style GLYPH_FAMILY stone)"
     _pwm=$(for _n in 1 2 3 4 5 6 7 8 9 10; do bar_ws_label "$_n"; echo; done | jq -R . | jq -cs .)   # the bar's labels, one a line
-    jq -cn --slurpfile facts "$TMP/win.facts" --argjson keys "$_pwk" --argjson marks "$_pwm" --argjson places "${BAR_WORKSPACES:-5}" --arg uri "${1#spark-shell://window/rows/}" '
+    screens_json | jq -c 'if type == "array" then . else [] end' > "$TMP/win.screens" 2>/dev/null || echo '[]' > "$TMP/win.screens"   # a window's screen by its model (group five)
+    jq -cn --slurpfile T "$(lang_json)" --slurpfile screens "$TMP/win.screens" --slurpfile facts "$TMP/win.facts" --argjson keys "$_pwk" --argjson marks "$_pwm" --argjson places "${BAR_WORKSPACES:-5}" --arg uri "${1#spark-shell://window/rows/}" '
+        def outs: $screens[0] // [] | map(select(type == "object" and (.name | type) == "string"));
+        '"$SCREEN_CALLED_JQ"'
         def pick($id; $text; $on; $tool; $key; $group): {id: $id, sign: (if $on then "check" else "blank" end), text: $text, tool: (if $on then null else $tool end), more: [], columns: [], children: null, group: $group, back: true}
             + (if $key == null then {} else {key: $key} end);
         ($facts[0] // {windows: [], spaces: []}) as $f
@@ -1029,7 +1032,7 @@ provide_window_rows() {   # provide_window_rows URI -> a picker as a rows resour
                  step: {values: [$nums[] | {shown: tostring, sent: tostring}], at: ($nums | index([$w.ws]) // 0), set: {name: "window_move", arguments: {name: $id}}, key: "to", words: ["back", "next"], kind: "pick"}},
                 {id: "window:page:placement", sign: "blank", text: "placement", tool: null, more: [], columns: [], children: null, group: null, row_kind: "choice",
                  step: {values: [$how[] | {shown: .t, sent: .h}], at: ([$how[].t] | index([$w.placed]) // 0), set: {name: "window_place", arguments: {name: $id}}, key: "how", words: ["back", "next"], kind: "pick"}},
-                {id: "window:page:screen", sign: "blank", text: "screen", tool: null, more: [], columns: [$w.screen // ""], children: null, group: null, muted: true, row_kind: "fact"},
+                {id: "window:page:screen", sign: "blank", text: "screen", tool: null, more: [], columns: [($w.screen // "") as $o | (first(outs[] | select(.name == $o) | called) // $o)], children: null, group: null, muted: true, row_kind: "fact"},
                 {id: "window:page:size", sign: "blank", text: "size", tool: null, more: [], columns: [$w.size // ""], children: null, group: null, muted: true, row_kind: "fact"},
                 {id: "window:page:capture", sign: "blank", text: "capture this window", tool: {name: "window_capture", arguments: {what: "window", name: $id}, said: "capture this window"}, more: [], columns: [], children: null, group: null}
                 + (if $keys["desktop.desktop-capture-window"] then {key: $keys["desktop.desktop-capture-window"]} else {} end),

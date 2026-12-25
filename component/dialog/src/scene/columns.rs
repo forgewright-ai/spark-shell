@@ -488,7 +488,14 @@ fn about(app: &App, pen: &Pen, it: &Item, area: Area, k: Kind, items: &[Item]) -
     } else {
         row.and_then(|(_, r)| r.line.clone())
     };
-    let said = line.as_deref().map(str::trim).filter(|l| !l.is_empty());
+    // a line that says only what the row says (a window's "foot . stat") is not said twice (group five)
+    let echo = row.map(|(_, r)| {
+        std::iter::once(r.text.as_str())
+            .chain(r.columns.iter().map(String::as_str))
+            .collect::<Vec<_>>()
+            .join(crate::ui::SEP)
+    });
+    let said = line.as_deref().map(str::trim).filter(|l| !l.is_empty() && echo.as_deref() != Some(*l));
     let cols = (room / m.cw).floor().max(10.0) as usize;
     if let Some(said) = said {
         rows.extend(sentence(&m, crate::ui::wrap(said, cols)));
