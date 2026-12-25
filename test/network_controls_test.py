@@ -65,7 +65,8 @@ if script.endswith("/lib/firewall_session.py") and sys.argv[2:3] == ["serve"]:  
             if not helper.stdout.readline():
                 raise m.Refused("native firewall authentication was cancelled", "cancelled" if helper.wait() == 126 else "failed")
             while helper.poll() is None:
-                check(); publish(json.loads((root / "firewall.json").read_text())); time.sleep(.1)
+                check(); publish(json.loads((root / "firewall.json").read_text()))
+                time.sleep(float((root / "observe.lag").read_text()) if (root / "observe.lag").exists() else .1)   # its sampling
             raise m.Refused("firewall observation ended; reopen firewall to refresh", "unconfirmed")
         finally:
             helper.stdin.close(); helper.terminate(); helper.wait()
@@ -320,6 +321,24 @@ class Network(unittest.TestCase):
             rows = {r["id"]: r for r in read()}
             self.assertTrue(rows[target + ":inbound"].get("muted") and rows[target + ":outbound"].get("muted"), rows)
             self.assertEqual(rows[target + ":inbound"]["step"]["values"][rows[target + ":inbound"]["step"]["at"]]["sent"], "accept")
+
+    def test_a_read_after_a_change_waits_for_the_helpers_snapshot_of_it(self):
+        # a CI runner, 2026-12-25: the page read just after inbound was set to accept still said drop, the observing
+        # helper's snapshot from before the change; it samples every second here, so a read that does not wait fails
+        with self.provider("firewall") as p:
+            p.ask("resources/subscribe", {"uri": self.FIREWALL_URI})
+            self.firewall(p)
+            (self.root / "observe.lag").write_text("1")
+            import time
+            time.sleep(1.2)   # the sampling is now a second apart
+            target = FIREWALL["reference"]
+            said = p.call("firewall_defaults", target=target, inbound="accept", outbound="drop")
+            self.assertFalse(said.get("isError"), said)
+            rows = {r["id"]: r for r in self.page(p, self.FIREWALL_URI)()}
+            step = rows[target + ":inbound"]["step"]
+            self.assertEqual(step["values"][step.get("at") or 0]["sent"], "accept", rows[target + ":inbound"])
+            step = rows[target + ":outbound"]["step"]
+            self.assertEqual(step["values"][step.get("at") or 0]["sent"], "drop", rows[target + ":outbound"])
 
     def test_pkcheck_answering_0_reads_the_firewall_with_no_prompt(self):
         with self.provider("firewall") as p:

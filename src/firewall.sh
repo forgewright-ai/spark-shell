@@ -48,7 +48,19 @@ firewall_read_start() {   # the person's Enter on the firewall row: a new read, 
 firewall_status() {   # the state now: the observing helper's while it runs, else one read (the caller judged it may start)
     if [ -f "${FIREWALL_TMP:-$TMP}/firewall.open" ]; then
         _fss=''; [ ! -f "${FIREWALL_TMP:-$TMP}/firewall.session" ] || IFS= read -r _fss < "${FIREWALL_TMP:-$TMP}/firewall.session" || :
-        SPARK_SHELL_FIREWALL_SESSION=$_fss python3 -B -I "$REPO/lib/firewall_session.py" read
+        # after a change, the helper's snapshot may still be the one before it (it samples, it is not told): wait up to
+        # 3 seconds for a snapshot of the policy the change made, then say whatever it reads (a CI runner, 2026-12-25,
+        # read inbound "drop" just after it was set to "accept")
+        _fwxw=0
+        while :; do
+            _fwxo=$(SPARK_SHELL_FIREWALL_SESSION=$_fss python3 -B -I "$REPO/lib/firewall_session.py" read) && _fwxr=0 || _fwxr=$?
+            [ -f "$TMP/firewall.expect" ] && [ "$_fwxr" = 0 ] && [ "$_fwxw" -lt 30 ] || break
+            [ "$(printf '%s' "$_fwxo" | jq -c '.policy' 2>/dev/null)" != "$(cat "$TMP/firewall.expect")" ] || break
+            sleep .1; _fwxw=$((_fwxw + 1))
+        done
+        rm -f "$TMP/firewall.expect"
+        printf '%s\n' "$_fwxo"
+        return "$_fwxr"
     else python3 -B -I "$REPO/lib/firewall_service.py" status; fi
 }
 cmd_firewall() {
@@ -213,6 +225,7 @@ provide_firewall_call() {   # ID TOOL ARGUMENTS -- the host already consumed the
     fi
     if jq -e '.status=="succeeded" and .state!=null' "$TMP/firewall.result" >/dev/null; then
         jq .state "$TMP/firewall.result" > "$TMP/firewall.state"
+        jq -c '.state.policy' "$TMP/firewall.result" > "$TMP/firewall.expect"   # the next read waits for it, at most 3 s
         firewall_rows "$TMP/firewall.state" > "$TMP/firewall.rows"
     else
         firewall_unavailable "$TMP/firewall.result" > "$TMP/firewall.rows"
