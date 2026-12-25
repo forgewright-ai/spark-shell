@@ -12,13 +12,13 @@
 10	$_sw, so the dialog keeps its word search
 10	$_tpl is the theme's own picture, which leads: it is no panel $1 beside itself
 10	${WALLPAPER##*/} is the theme's own picture, which leads: it is no panel $1 beside itself
+6	%s %s takes %s
 6	%s %s: cancelled (it takes a typed yes)
 A	%s changes · nothing done yet
 4	%s could not be changed; check its current state
 10	%s could not be let go
 4	%s could not install: %s. %s brings this system up to its repository; run it now? [y/N] 
 4	%s did not answer in %s seconds; open the page again to try once more
-4	%s did not apply %s %s; the saved setting is unchanged
 4	%s is at %s%%, not the requested %s%%; the audio system did not take that level
 7	%s is connected and gives no sound: disconnect it and connect it again
 4	%s is connected; it has no folder on this computer (gvfs-fuse)
@@ -44,6 +44,7 @@ A	%s changes · nothing done yet
 A	%s tools · this computer, from spark-shell
 4	%s was requested, but the window state did not confirm it; check the window before trying again
 6	%s: %s takes on or off
+6	%s: %s takes on or off (keyboard header)
 6	%s: %s takes the words
 6	%s: adjust takes a whole number of percentage points, -100 to 100
 4	%s: current audio target could not be read; nothing changed
@@ -146,7 +147,6 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 4	WireGuard needs manual addresses; OpenVPN accepts automatic or manual addressing
 3	a file can go with a question to spark.
 6	a full-screen window covers the bar: it takes no keys there
-3	a keyboard on the screen, for a touch screen.
 4	a network manager already runs this machine; another is not installed over it
 4	a new iwd profile for this network exists; its origin is unproven, so it was preserved
 4	a picture is read through rsvg-convert (the %s package), which is not installed; a PNG is read without it
@@ -159,7 +159,6 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 4	a saved iwd profile for this network exists again; it was preserved
 4	a selected VPN file is unavailable; select it again
 4	a side needs spark-bar; the bar stays where it is
-3	a tap on the touchpad clicks.
 7	a theme from a picture
 6	a timer takes one minute or five more
 7	add a page (%s so far)
@@ -175,7 +174,6 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 6	animation takes none, %s, next, back or theme
 6	animation takes one word
 4	another client activated this VPN; preserve its current state
-3	another layout, to switch to while you type.
 4	another native activation now uses the created profile; recovery preserved it
 4	another native connection is now active; recovery left it unchanged
 4	another native network is now active; recovery left it unchanged
@@ -273,18 +271,15 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 4	firewall: native service preset verification is unavailable; package installation stopped
 4	firewall: native service presets could not be verified; package installation stopped
 4	firewall: package installed, but native service inactivity could not be verified; inspect nftables.service before continuing (native changes are preserved)
-7	floating keyboard band
 4	focus existing is unavailable here; choose application default in its details
 10	from the look in use
 6	gallery takes no word
 6	glyphs takes one word: signs or words
 6	glyphs takes signs or words
 10	help:spark-shell font FACE SIZE|none   set the console font, or use its own
-7	hide the on-screen keyboard
 6	hold takes start or stop, or nothing to say who holds the screen
 3	holding a key for voice input needs a newer spark.
 6	home --file takes one file
-3	home and the desktop in this language.
 10	home dialog
 4,10	home did not map; the incomplete launch was stopped
 3	home keeps what you copy, to paste it again later.
@@ -294,14 +289,8 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 6	home: size takes auto, a size from 6 to 40, bigger or smaller
 6	home: spacing takes none, groups or rows
 6	home: types takes file endings: txt md
-3,7	how a right click is made: two fingers, or the corner.
-3	how far one stroke of two fingers scrolls.
-3	how far one turn of the wheel scrolls.
-3	how fast a held key repeats.
-3	how fast the pointer moves.
 3	how large the words are in terminals and home.
 3	how large the words in home are.
-3	how long a key is held before it repeats.
 3	how long the screen stays on when nobody uses it.
 3	how much air stands between the apps.
 3	how much of the wallpaper shows through windows.
@@ -334,10 +323,11 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 3,10	keep this look as a theme of yours, by a name.
 10	keeping %s, the look as it was
 6	keyboard %s takes one value
+6	keyboard add takes one layout xkb knows: us, br, de, us+intl
+6	keyboard add takes one layout: us, br, de+nodeadkeys
+6	keyboard osk takes on or off
+6	keyboard osk takes on, off or toggle
 6	keyboard remove takes one layout
-6	keyboard screen takes on, off or toggle
-4	keyboard: %s (default; spark-shell desktop keyboard us br sets some)
-6	keyboard: screen takes on or off
 6	language takes use
 10	launch
 6	layout: new takes the words for it
@@ -430,12 +420,10 @@ A	loading…
 6	none takes no word
 4	not declared by desktop entries; this does not imply a sandbox or unrestricted access
 3	not measured yet: Enter measures what uses the disk, your home folder by folder, and what can be cleaned.
-10	not on macOS, which has its own %s settings
 10	not on macOS, which has its own Finder
 10	not on macOS, which has its own desktop
 10	not on macOS, which has its own dictation
 10	not on macOS, which has its own display settings
-10	not on macOS, which has its own keyboard settings
 10	not on macOS, which has its own lock
 10	not on macOS, which has its own login screen
 10	not on macOS, which has its own media keys
@@ -547,7 +535,6 @@ A	loading…
 6	show takes icons, names or theme
 6	show takes no word
 7	show the last one again
-7	show the on-screen keyboard
 3	shutting down.
 6	size takes auto, a size from 6 to 40, bigger or smaller
 4	some volumes were unmounted; drive ejection did not complete
@@ -620,7 +607,6 @@ A	loading…
 4	the audio configuration changed; those changes are preserved
 4	the audio target changed during apply; the result is unconfirmed
 6	the bar takes no keys here: spark-bar is not running (spark-shell on desktop)
-3,7	the button that clicks: left, or right for the left hand.
 10	the clipboard's history shows in the dialog alone
 4	the committed firewall journal changed; preserve the newer record
 4	the controls are still loading; press Enter when they appear
@@ -658,7 +644,6 @@ A	loading…
 4	the joined Wi-Fi network is no longer known as this join's; forget it from the networks
 4	the joined Wi-Fi network was removed until wpa_supplicant restarts; forget it from the networks to take it out of its file
 4	the kernel disk identity is unavailable; refresh the devices
-3	the key that starts an accent or a symbol.
 3	the kinds of file that can go with a question.
 4	the layout did not finish; some windows may already be open
 6	the login screen takes the screens at spark-shell on login (sudo)
@@ -709,7 +694,7 @@ A	loading…
 4	the note changed before readback; the result is unconfirmed
 4	the note changed during editing; those changes are preserved
 4	the notifications not seen; a moon in do not disturb
-6	the on-screen keyboard takes on or off
+6	the on-screen keyboard takes on, off or toggle
 4	the operation changed; select it again
 4	the operation changed; select it again before entering credentials
 4	the original VPN activation ended; a later native activation was preserved
@@ -728,8 +713,6 @@ A	loading…
 4	the original disconnection is not confirmed or a later VPN is active; preserve its current state
 4	the original native device or profile changed; recovery leaves the current connection alone
 4	the other screen changed before apply; inspect it again
-3	the page follows your finger, as on a phone.
-3	the page follows your fingers, as on a phone.
 4	the pending firewall journal changed; preserve the newer record
 4	the prepared VPN files changed; prepare the import again
 4	the previous Wi-Fi network is unavailable; reconnect it from the networks
@@ -788,8 +771,6 @@ A	loading…
 3	the sound a step quieter.
 4	the structured result does not match its declared schema; the action may have happened
 10	the theme plays its own opening and closing
-3	the touchpad works while a mouse is plugged in.
-3	the touchpad works while you type.
 4	the tray could not start; the previous setting was restored
 4	the tray needs swaybar; the bar stays where it is
 4	the undo journal contains an invalid call; no recovery was started
@@ -853,9 +834,7 @@ A:es	turn off "set automatically" first
 6	volume takes up, down, mute or mic
 10	wallpaper: %s is not a file of yours
 10	wear a theme first
-3	what the Caps Lock key does.
 3	when it is on, click the mic to talk.
-3,6	whether a quick move takes the pointer further.
 10	window %s is not on the pad
 6	window %s takes left, right, up or down
 6	window resize takes left or right

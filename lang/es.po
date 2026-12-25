@@ -239,15 +239,6 @@ msgstr "cuentas"
 msgid "language & region"
 msgstr "idioma y región"
 
-msgid "words, dates and units"
-msgstr "palabras, fechas y unidades"
-
-msgid "date & time"
-msgstr "fecha y hora"
-
-msgid "time zone and the time"
-msgstr "zona horaria y la hora"
-
 msgid "voice input"
 msgstr "entrada de voz"
 
@@ -273,9 +264,6 @@ msgstr "spark"
 # --- the language page
 msgid "follow the system"
 msgstr "seguir el sistema"
-
-msgid "dates, numbers and sizes follow the language"
-msgstr "formatos del idioma"
 
 # --- the pages' titles and rows
 msgid "a conversation, in this window"
@@ -401,9 +389,6 @@ msgstr "todas las aplicaciones permitidas"
 msgid "zone %s"
 msgstr "zona %s"
 
-msgid "%s hour clock"
-msgstr "reloj de %s horas"
-
 msgid "week starts on %s"
 msgstr "la semana empieza el %s"
 
@@ -412,9 +397,6 @@ msgstr "domingo"
 
 msgid "monday"
 msgstr "lunes"
-
-msgid "change time zone"
-msgstr "cambiar la zona horaria"
 
 # --- power
 msgid "lock"
@@ -868,9 +850,6 @@ msgstr "deriva"
 
 msgid "sway's own layout"
 msgstr "la distribución propia de sway"
-
-msgid "add a layout"
-msgstr "añadir una distribución"
 
 msgid "repeat delay"
 msgstr "retardo al repetir"
@@ -2107,9 +2086,6 @@ msgstr "nada que hacer"
 msgid "spark-shell: sudo refused. Nothing was changed."
 msgstr "spark-shell: sudo rechazado. No se cambió nada."
 
-msgid "the pointer's settings are the mouse's and the touchpad's: spark-shell desktop mouse or touchpad"
-msgstr "los ajustes del puntero son los del ratón y del panel táctil: spark-shell desktop mouse o touchpad"
-
 msgid "idle takes off, or nothing: the idle screen now"
 msgstr "idle admite off o nada: la pantalla de inactividad ahora"
 
@@ -2167,14 +2143,8 @@ msgstr "falló la lectura de la pantalla; el resultado no está confirmado"
 msgid "display changed, but its recovery record is unconfirmed"
 msgstr "la pantalla cambió, pero su registro de recuperación no está confirmado"
 
-msgid "not on macOS, which has its own keyboard settings"
-msgstr "no en macOS, que tiene sus propios ajustes de teclado"
-
 msgid "keyboard remove takes one layout"
 msgstr "keyboard remove admite una distribución"
-
-msgid "keyboard: %s (default; spark-shell desktop keyboard us br sets some)"
-msgstr "teclado: %s (predeterminado; spark-shell desktop keyboard us br establece algunas)"
 
 msgid "not on macOS, which has its own display settings"
 msgstr "no en macOS, que tiene sus propios ajustes de pantalla"
@@ -3232,9 +3202,6 @@ msgstr "la hora se ajusta manualmente"
 msgid "set automatically"
 msgstr "ajustar automáticamente"
 
-msgid "no way to sync here"
-msgstr "no se puede sincronizar aquí"
-
 msgid "date"
 msgstr "fecha"
 
@@ -3249,9 +3216,6 @@ msgstr "primero desactiva «ajustar automáticamente»"
 
 msgid "time set to %s"
 msgstr "hora ajustada a %s"
-
-msgid "no time zones on this machine"
-msgstr "no hay zonas horarias en esta máquina"
 
 msgid "choose an operation receipt"
 msgstr "elige un recibo de operación"
@@ -7114,9 +7078,6 @@ msgstr "%s desmontado"
 msgid "%s unmute"
 msgstr "%s con sonido"
 
-msgid "%s: invalid %s value"
-msgstr "%s: valor de %s no válido"
-
 msgid "%s: select one unique audio device from the list"
 msgstr "%s: elige un solo dispositivo de audio de la lista"
 
@@ -7156,9 +7117,6 @@ msgstr "bluetooth %s"
 msgid "bt %s off"
 msgstr "bluetooth %s apagado"
 
-msgid "clock format restored"
-msgstr "formato del reloj restaurado"
-
 msgid "display %s needs the person who sees the screen"
 msgstr "pantalla %s necesita a quien ve la pantalla"
 
@@ -7167,9 +7125,6 @@ msgstr "pantalla %s toma una pantalla conectada y su código de prueba"
 
 msgid "do not disturb %s"
 msgstr "no molestar %s"
-
-msgid "first weekday restored"
-msgstr "primer día de la semana restaurado"
 
 msgid "font %s"
 msgstr "fuente %s"
@@ -7543,17 +7498,11 @@ msgstr "%s  montado en %s"
 msgid "%s  %s  %s  scale %s  at %s,%s%s%s"
 msgstr "%s  %s  %s  scale %s  en %s,%s%s%s"
 
-msgid "%s did not apply %s %s; the saved setting is unchanged"
-msgstr "%s no aplicó %s %s; el ajuste guardado no cambia"
-
 msgid "%s has an id %s cannot be told"
 msgstr "%s tiene un id que %s no puede distinguir"
 
 msgid "%s has no %s"
 msgstr "%s no tiene %s"
-
-msgid "%s is no keyboard layout xkb knows (the two-letter names: us, br, de, fr, gb)"
-msgstr "%s no es una distribución de teclado que xkb conozca (los nombres de dos letras: us, br, de, fr, gb)"
 
 msgid "%s is off: a screen off has no place"
 msgstr "%s está apagada: una pantalla apagada no tiene lugar"
@@ -7569,9 +7518,6 @@ msgstr "%s está apagada: enciéndela para duplicar otra pantalla"
 
 msgid "%s is the main screen: workspace 1 and the login screen go to it from the next start"
 msgstr "%s es la pantalla principal: el espacio de trabajo 1 y la pantalla de inicio de sesión van a ella desde el próximo arranque"
-
-msgid "%s is the only layout: add another first"
-msgstr "%s es la única distribución: agrega otra primero"
 
 msgid "%s is the only screen on: it stays on"
 msgstr "%s es la única pantalla encendida: sigue encendida"
@@ -7596,9 +7542,6 @@ msgstr "%s toma la dirección de un recurso compartido (spark-shell desktop stor
 
 msgid "%s takes on or off"
 msgstr "%s toma on u off"
-
-msgid "%s took no layout switch"
-msgstr "%s no tomó ningún cambio de distribución"
 
 msgid "a screen does not mirror itself"
 msgstr "una pantalla no se duplica a sí misma"
@@ -7630,9 +7573,6 @@ msgstr "la pantalla de inactividad muestra %s"
 msgid "keyboard %s takes one value"
 msgstr "keyboard %s toma un valor"
 
-msgid "no layout %s in KEYBOARD (%s)"
-msgstr "no hay distribución %s en KEYBOARD (%s)"
-
 msgid "no screen named %s (spark-shell desktop screen lists them)"
 msgstr "no hay ninguna pantalla llamada %s (spark-shell desktop screen las lista)"
 
@@ -7641,9 +7581,6 @@ msgstr "no hay pantalla táctil ni lápiz %s (spark-shell desktop touch los list
 
 msgid "not installed:%s (spark-shell on)"
 msgstr "no instalado:%s (spark-shell on)"
-
-msgid "not on macOS, which has its own %s settings"
-msgstr "no en macOS, que tiene sus propios ajustes de %s"
 
 msgid "on %s, unplugged: off till it is back"
 msgstr "en %s, desconectada: apagada hasta que vuelva"
@@ -7735,9 +7672,6 @@ msgstr "%s no es algo que haga apps"
 msgid "%s is not something display does"
 msgstr "%s no es algo que haga display"
 
-msgid "%s is not something keyboard does"
-msgstr "%s no es algo que haga keyboard"
-
 msgid "%s is not something layout does"
 msgstr "%s no es algo que haga layout"
 
@@ -7803,9 +7737,6 @@ msgstr "no hay ninguna distribución guardada llamada %s"
 
 msgid "saved %s %s spark-shell theme %s brings it back"
 msgstr "%s guardado %s spark-shell theme %s lo devuelve"
-
-msgid "the keyboard is %s"
-msgstr "el teclado es %s"
 
 msgid "the power button and the lid: acpid decides (/etc/acpi/handler.sh)%s"
 msgstr "el botón de encendido y la tapa: decide acpid (/etc/acpi/handler.sh)%s"
@@ -8262,9 +8193,6 @@ msgstr "reloj sincronizado por chrony"
 
 msgid "display: %s takes minutes, 0 to 999"
 msgstr "display: %s toma minutos, de 0 a 999"
-
-msgid "keyboard: no layout %s to remove"
-msgstr "keyboard: no hay distribución %s que quitar"
 
 msgid "layout: %s was not suggested for the last layout"
 msgstr "layout: %s no se sugirió para la última distribución"
@@ -9800,12 +9728,6 @@ msgstr "ver"
 msgid "hint|trash"
 msgstr "enviar a la papelera"
 
-msgid "no mouse plugged in: these apply when one is"
-msgstr "no hay un ratón conectado: estos ajustes valen cuando haya uno"
-
-msgid "no touchpad here: these apply when one is"
-msgstr "no hay un panel táctil: estos ajustes valen cuando haya uno"
-
 msgid "decimal point"
 msgstr ","
 
@@ -9823,9 +9745,6 @@ msgstr "en"
 
 msgid "no network interface at that uri"
 msgstr "no hay una interfaz de red en esa dirección"
-
-msgid "a layout by its xkb name: br, de, us+intl"
-msgstr "nombre xkb: br, de, us+intl"
 
 msgid "set up"
 msgstr "configurado"
@@ -10082,17 +10001,11 @@ msgstr "teclado en pantalla, visible"
 msgid "on-screen keyboard"
 msgstr "teclado en pantalla"
 
-msgid "keyboard screen takes on, off or toggle"
-msgstr "keyboard screen acepta on, off o toggle"
-
 msgid "the on-screen keyboard is on"
 msgstr "el teclado en pantalla está visible"
 
 msgid "the on-screen keyboard needs the desktop"
 msgstr "el teclado en pantalla necesita el escritorio"
-
-msgid "the on-screen keyboard needs spark-bar (spark-shell on desktop)"
-msgstr "el teclado en pantalla necesita spark-bar (spark-shell on desktop)"
 
 msgid "the on-screen keyboard did not start"
 msgstr "el teclado en pantalla no se abrió"
@@ -10103,19 +10016,11 @@ msgstr "el teclado en pantalla está oculto"
 msgid "the on-screen keyboard did not close"
 msgstr "el teclado en pantalla no se cerró"
 
-msgid "the on-screen keyboard takes on or off"
-msgstr "el teclado en pantalla acepta on u off"
-
 msgid "hide the on-screen keyboard"
 msgstr "ocultar el teclado en pantalla"
 
 msgid "show the on-screen keyboard"
 msgstr "mostrar el teclado en pantalla"
-
-msgid "keyboard: screen takes on or off"
-msgstr "keyboard: screen acepta on u off"
-msgid "clipboard"
-msgstr "portapapeles"
 
 msgid "clipboard history"
 msgstr "historial del portapapeles"
@@ -12155,9 +12060,6 @@ msgstr "cable, VPN y cortafuegos"
 msgid "output, microphone and media"
 msgstr "salida, micrófono y multimedia"
 
-msgid "keyboard, mouse and touchpad"
-msgstr "teclado, ratón y panel táctil"
-
 msgid "printers and scanners"
 msgstr "impresoras y escáneres"
 
@@ -12239,57 +12141,6 @@ msgstr "el micrófono un paso menos sensible."
 msgid "look for devices nearby that can be paired."
 msgstr "buscar dispositivos cercanos que se puedan emparejar."
 
-msgid "another layout, to switch to while you type."
-msgstr "otra distribución, para cambiar mientras escribes."
-
-msgid "how long a key is held before it repeats."
-msgstr "cuánto se mantiene una tecla antes de que se repita."
-
-msgid "how fast a held key repeats."
-msgstr "qué tan rápido se repite una tecla mantenida."
-
-msgid "what the Caps Lock key does."
-msgstr "qué hace la tecla Bloq Mayús."
-
-msgid "the key that starts an accent or a symbol."
-msgstr "la tecla que empieza un acento o un símbolo."
-
-msgid "a keyboard on the screen, for a touch screen."
-msgstr "un teclado en la pantalla, para una pantalla táctil."
-
-msgid "how fast the pointer moves."
-msgstr "qué tan rápido se mueve el puntero."
-
-msgid "whether a quick move takes the pointer further."
-msgstr "si un movimiento rápido lleva el puntero más lejos."
-
-msgid "the page follows your finger, as on a phone."
-msgstr "la página sigue a tu dedo, como en un teléfono."
-
-msgid "how far one turn of the wheel scrolls."
-msgstr "cuánto desplaza un giro de la rueda."
-
-msgid "the button that clicks: left, or right for the left hand."
-msgstr "el botón que hace clic: el izquierdo, o el derecho para la mano izquierda."
-
-msgid "a tap on the touchpad clicks."
-msgstr "un toque en el panel táctil hace clic."
-
-msgid "the page follows your fingers, as on a phone."
-msgstr "la página sigue a tus dedos, como en un teléfono."
-
-msgid "how far one stroke of two fingers scrolls."
-msgstr "cuánto desplaza un trazo de dos dedos."
-
-msgid "how a right click is made: two fingers, or the corner."
-msgstr "cómo se hace un clic derecho: dos dedos, o la esquina."
-
-msgid "the touchpad works while you type."
-msgstr "el panel táctil funciona mientras escribes."
-
-msgid "the touchpad works while a mouse is plugged in."
-msgstr "el panel táctil funciona mientras hay un ratón conectado."
-
 msgid "look again for scanners on this computer and the network."
 msgstr "buscar otra vez escáneres en este equipo y en la red."
 
@@ -12322,9 +12173,6 @@ msgstr "unirse a una red que oculta su nombre. escribes el nombre y la contrase�
 
 msgid "play the sound here."
 msgstr "reproducir el sonido aquí."
-
-msgid "home and the desktop in this language."
-msgstr "el inicio y el escritorio en este idioma."
 
 msgid "preview"
 msgstr "vista previa"
@@ -12542,15 +12390,6 @@ msgstr "bandeja del sistema %s"
 msgid "greetd is not running"
 msgstr "greetd no está en marcha"
 
-msgid "floating keyboard band"
-msgstr "barra del teclado flotante"
-
-msgid "keyboard band %s"
-msgstr "barra del teclado %s"
-
-msgid "keyboard band STATE"
-msgstr "barra del teclado ESTADO"
-
 msgid "Show or hide the band for dragging the floating keyboard."
 msgstr "Muestra u oculta la barra para arrastrar el teclado flotante."
 
@@ -12701,10 +12540,6 @@ msgstr "espacios de trabajo"
 msgctxt "width"
 msgid "full"
 msgstr "completo"
-
-# --- the bar page's words: its rows, values and sentences, the shell's bar and minimized windows (bar-words.tsv)
-msgid "hidden: Super+Space still opens home"
-msgstr "oculta: Super+Space sigue abriendo home"
 
 msgid "auto: the text size, larger on a tall screen"
 msgstr "auto: el tamaño del texto, mayor en una pantalla alta"
