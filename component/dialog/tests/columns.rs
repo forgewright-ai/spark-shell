@@ -350,3 +350,39 @@ fn a_rows_icon_ends_left_of_its_name_in_every_pane() {
     assert_eq!(edges_seen, 21, "three edges at each of seven sizes");
     assert!(found.is_empty(), "names under their icons: {found:#?}");
 }
+
+/// The 40-point fix leaves a place's words out only when no letter fits before the chevron: at 12 and 16 points, in
+/// the window and at full screen, every place home shows says its words, cut where they run long but never to nothing.
+#[test]
+fn a_places_words_stay_whole_at_12_and_16_points() {
+    use spark_dialog::app::{Item, DESTS};
+    for points in [12.0, 16.0] {
+        let m = at_points(points);
+        for (w, h) in [(600.0, 834.0), (1920.0, 1080.0)] {
+            let mut a = bar_page();
+            (a.view, a.came_from) = (View::Home, vec![]);
+            (a.in_list, a.sel) = (true, 0);
+            (a.pane_fits, a.wide, a.wide3) = (scene::splits(&m, w), scene::wide(&m, w), scene::wide3(&m, w));
+            a.size = scene::size(&a, &m, w, h);
+            let s = scene::build(&a, &nord(), &m, w, h, &[]);
+            let all = words(&s);
+            let mut said = 0;
+            for it in a.picks() {
+                let Item::Dest(d) = it else { continue };
+                let Some(name) = all.iter().find(|t| t.0 == DESTS[d].name && t.3 == Size::Main) else { continue };
+                // the nearest small words right of its name on its line: the actions' column further right is not its own
+                let beside = all
+                    .iter()
+                    .filter(|t| t.3 == Size::Small && t.1 > name.1 && (t.2 - name.2).abs() < m.ch)
+                    .min_by(|x, y| x.1.total_cmp(&y.1));
+                assert!(
+                    beside.is_some_and(|b| b.0.trim_end_matches('\u{2026}').chars().count() >= 1),
+                    "{} at {points} points in {w}x{h}: its words {beside:?}",
+                    DESTS[d].name
+                );
+                said += 1;
+            }
+            assert!(said >= 5, "the places drawn at {points} points in {w}x{h}: {said}");
+        }
+    }
+}
