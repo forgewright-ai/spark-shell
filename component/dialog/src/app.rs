@@ -2832,7 +2832,8 @@ impl App {
                 // a group of one row that its name says needs no heading: a pick named by its group (the bar's place)
                 let all = &self.providers[p].rows.rows;
                 let named = r.step.is_some() && r.group.as_ref() == Some(&r.text) && all.get(i + 1).is_none_or(|n| n.group != r.group);
-                if let Some(g) = r.group.as_ref().filter(|_| !named) {
+                // a group with no name is air alone
+                if let Some(g) = r.group.as_ref().filter(|g| !named && !g.is_empty()) {
                     rows.push(Item::Heading(g.clone()));
                 }
                 group = r.group.clone();

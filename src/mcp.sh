@@ -465,9 +465,9 @@ provide_resource_special() {   # provide_resource_special ID METHOD URI -- one s
         bar:resources/read:spark-shell://bar/rows/pad)   # the minimized windows, the bar page's subpage
             provide_rows bar pad > "$TMP/rows.last"
             rpc_result "$1" "$(jq -c --arg u "$3" --slurpfile T "$(lang_json)" "$ROW_KINDS$ROW_SAID"' kinded | sentenced($T[0]) | {contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/rows.last")" ;;
-        clock:resources/read:spark-shell://clock/rows/settings)   # time & language: the timers after the settings, apart, under no heading
+        clock:resources/read:spark-shell://clock/rows/settings)   # time & language: the timers after the settings, apart, under no heading; no title of its own, so the path says settings / time & language
             provide_rows clock settings > "$TMP/rows.last"
-            rpc_result "$1" "$(jq -c --arg u "$3" --slurpfile T "$(lang_json)" "$ROW_KINDS$ROW_SAID"' .rows |= map(if (.id | startswith("clock:row:timer-")) then .group = "" else . end) | kinded | sentenced($T[0]) | {contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/rows.last")" ;;
+            rpc_result "$1" "$(jq -c --arg u "$3" --slurpfile T "$(lang_json)" "$ROW_KINDS$ROW_SAID"' .rows |= map(if (.id | startswith("clock:row:timer-")) then .group = "" else . end) | .title = "" | kinded | sentenced($T[0]) | {contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/rows.last")" ;;
         *:resources/read:"spark-shell://$sec/page/"?*)
             if _pid=$(files_unb64 "${3#"spark-shell://$sec/page/"}") && provide_page "$sec" "$_pid" > "$TMP/rowpage.json" 2>/dev/null && [ -s "$TMP/rowpage.json" ]; then rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/rowpage.json")"
             else rpc_error "$1" -32002 "no page at that uri"; fi ;;

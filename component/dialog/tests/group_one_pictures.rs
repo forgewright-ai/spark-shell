@@ -1,15 +1,13 @@
 //! Group one's pictures for the owner to set beside the approved drawings (2026-12-24): input, its layout list, time &
-//! language, the bar and its minimized windows, at the window and both full screens. PICTURES=DIR writes them;
-//! SPARK_LANG and SPARK_LANG_DIR set their language; PICTURE_ROWS=DIR reads the providers' rows from DIR (keyboard.json,
-//! clock-settings.json, ...) in place of the recorded pages. Cairo and pango, so Linux. Nothing is checked here.
+//! language, its time zone list, the bar and its minimized windows, at the window and both full screens, each reached
+//! from settings as a person reaches it. PICTURES=DIR writes them; SPARK_LANG and SPARK_LANG_DIR set their language;
+//! PICTURE_ROWS=DIR reads the providers' rows from DIR (keyboard.json, clock-settings.json, ...) in place of the
+//! recorded pages. Cairo and pango, so Linux. Nothing is checked here.
 #![cfg(target_os = "linux")]
 mod common;
 use common::*;
-use spark_dialog::app::{App, Config, Item, Provider, View, SETTINGS_DEST};
+use spark_dialog::app::{App, Config, HintKey, Item, Provider, View, SETTINGS, SETTINGS_DEST};
 use spark_dialog::scene;
-
-const SETTINGS_URI: &str = "spark-shell://clock/rows/settings";
-const PAD_URI: &str = "spark-shell://bar/rows/pad";
 
 /// A recorded page, or the provider's own from PICTURE_ROWS.
 fn rows_of(name: &str) -> String {
@@ -17,16 +15,16 @@ fn rows_of(name: &str) -> String {
         .ok()
         .and_then(|d| std::fs::read_to_string(format!("{d}/{name}.json")).ok());
     own.unwrap_or_else(|| {
-        let file = if name.contains('-') {
-            format!("tests/pages/sub/{name}.json")
+        if name.contains('-') {
+            sub_fixture(name)
         } else {
-            format!("tests/pages/{name}.json")
-        };
-        std::fs::read_to_string(file).unwrap_or_else(|_| panic!("no rows for {name}"))
+            std::fs::read_to_string(format!("{PAGES}/{name}.json")).unwrap()
+        }
     })
 }
 
-fn tree() -> App {
+/// Settings, every section's rows at hand, in a window of `w` by `h`.
+fn settings(w: f64, h: f64) -> App {
     let mut a = App::new(
         Config {
             band: false,
@@ -40,23 +38,39 @@ fn tree() -> App {
         p.rows = spark_dialog::model::rows(&rows_of(&label)).unwrap();
         a.providers.push(p);
     }
+    a.view = View::Dest(SETTINGS_DEST);
+    a.came_from = vec![View::Home];
     a.pixels = true;
     a.window_focused = true;
     a.rest_light();
     a.framed = true;
+    a.pane_fits = scene::splits(&M, w);
+    a.wide = scene::wide(&M, w);
+    a.wide3 = scene::wide3(&M, w);
+    a.size = scene::size(&a, &M, w, h);
     a
 }
 
-/// The pick that shows the row of this id, on what the app shows now.
-fn lit(a: &App, id: &str) -> usize {
-    a.picks()
-        .iter()
-        .position(|it| match it {
-            Item::Row(p, r) => a.providers[*p].rows.rows[*r].id == id,
-            Item::Folder(i) => a.folder.as_ref().is_some_and(|f| f.2.rows.get(*i).is_some_and(|r| r.id == id)),
-            _ => false,
-        })
-        .unwrap_or(0)
+/// Light the item `is` names, in the list.
+fn light(a: &mut App, is: impl Fn(&App, &Item) -> bool) {
+    let at = a.picks().iter().position(|it| is(a, it)).unwrap_or_else(|| panic!("not among {:?}", a.picks()));
+    (a.in_list, a.sel, a.list_keys) = (true, at, true);
+}
+
+fn light_row(a: &mut App, id: &str) {
+    light(a, |a, it| match it {
+        Item::Row(p, r) => a.providers[*p].rows.rows[*r].id == id,
+        Item::Folder(i) => a.folder.as_ref().is_some_and(|f| f.2.rows.get(*i).is_some_and(|r| r.id == id)),
+        _ => false,
+    });
+}
+
+/// Enter on the lit row; a page it opens gets the provider's rows, as their read brings them.
+fn enter(a: &mut App, sub: Option<&str>) {
+    a.hint_key(HintKey::Enter);
+    if let (Some(name), View::Folder(p, uri)) = (sub, a.view.clone()) {
+        a.folder = Some((p, uri, spark_dialog::model::rows(&rows_of(name)).unwrap()));
+    }
 }
 
 #[test]
@@ -65,40 +79,46 @@ fn pictures() {
     let Ok(dir) = std::env::var("PICTURES") else { return };
     let lib = Lib::open().expect("cairo and pango");
     let font = Font::new(&lib, "Monaspace Krypton 12", 1.0).expect("the font");
-    // (name, section, the folder it opens with its rows, the row lit, Enter on it)
-    let pages: [(&str, &str, Option<(&str, &str)>, &str, bool); 6] = [
-        ("input", "keyboard", None, "keyboard:row:layout", false),
-        ("input-list", "keyboard", None, "keyboard:row:layout", true),
-        ("time-language", "clock", Some((SETTINGS_URI, "clock-settings")), "clock:row:zone", false),
-        ("time-language-list", "clock", Some((SETTINGS_URI, "clock-settings")), "clock:row:zone", true),
-        ("bar", "bar", None, "bar:row:pad", false),
-        ("minimized-windows", "bar", Some((PAD_URI, "bar-pad")), "bar:row:pad-place", false),
-    ];
-    for (name, section, folder, row, enter) in pages {
-        for &(w, h) in &PAGE_SIZES {
-            let mut a = tree();
-            let p = a.providers.iter().position(|x| x.label == section).unwrap();
-            a.came_from = vec![View::Home, View::Dest(SETTINGS_DEST)];
-            match folder {
-                Some((uri, rows)) => {
-                    if uri == PAD_URI {
-                        a.came_from.push(View::Section(p));
-                    }
-                    a.view = View::Folder(p, uri.into());
-                    a.folder = Some((p, uri.into(), spark_dialog::model::rows(&rows_of(rows)).unwrap()));
-                }
-                None => a.view = View::Section(p),
-            }
-            a.pane_fits = scene::splits(&M, w);
-            a.wide = scene::wide(&M, w);
-            a.wide3 = scene::wide3(&M, w);
-            (a.in_list, a.sel) = (true, lit(&a, row));
-            if enter && w < 1000.0 {
-                a.enter(); // the window: Enter opens the list as its own page; full screen shows it in the lit row's pane
-            }
-            let s = frame(&mut a, w, h);
-            let file = format!("{dir}/{name}-{w}x{h}.png");
-            assert!(paint::png(&lib, &font, w as i32, h as i32, &s.steps, &file), "{file}");
-        }
+    let setting = |name: &'static str| move |_: &App, it: &Item| matches!(it, Item::Setting(i) if SETTINGS[*i].1 == name);
+    let shoot = |name: &str, a: &mut App, w: f64, h: f64| {
+        a.size = scene::size(a, &M, w, h);
+        let s = scene::build(a, &nord(), &M, w, h, &[]);
+        let mut steps = vec![spark_dialog::draw::Step::Fill {
+            x: 0.0,
+            y: 0.0,
+            w,
+            h,
+            color: [0x3d, 0x43, 0x4f],
+        }];
+        steps.extend(s.steps);
+        let file = format!("{dir}/{name}-{w}x{h}.png");
+        assert!(paint::png(&lib, &font, w as i32, h as i32, &steps, &file), "{file}");
+    };
+    for &(w, h) in &PAGE_SIZES {
+        // input, the layout row lit; then its list
+        let mut a = settings(w, h);
+        light(&mut a, setting("input"));
+        enter(&mut a, None);
+        light_row(&mut a, "keyboard:row:layout");
+        shoot("input", &mut a, w, h);
+        enter(&mut a, None);
+        shoot("input-list", &mut a, w, h);
+        // time & language, the time zone lit; then its list
+        let mut a = settings(w, h);
+        light(&mut a, setting("time & language"));
+        enter(&mut a, Some("clock-settings"));
+        light_row(&mut a, "clock:row:zone");
+        shoot("time-language", &mut a, w, h);
+        enter(&mut a, None);
+        shoot("time-language-list", &mut a, w, h);
+        // the bar, its minimized windows lit; then their page, the place lit
+        let mut a = settings(w, h);
+        light(&mut a, setting("bar"));
+        enter(&mut a, None);
+        light_row(&mut a, "bar:row:pad");
+        shoot("bar", &mut a, w, h);
+        enter(&mut a, Some("bar-pad"));
+        light_row(&mut a, "bar:row:pad-place");
+        shoot("minimized-windows", &mut a, w, h);
     }
 }

@@ -402,7 +402,8 @@
       ],
       "children": "spark-shell://bar/rows/pad",
       "group": null,
-      "row_kind": "goes"
+      "row_kind": "choice",
+      "choice": true
     },
     {
       "id": "bar:row:module-pad",

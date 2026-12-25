@@ -804,7 +804,12 @@ pub fn rows(text: &str) -> Option<Rows> {
                 .map(|a| a.iter().map(|c| scrub(c.as_str().unwrap_or(""))).collect())
                 .unwrap_or_default(),
             children: r.get("children").and_then(Value::as_str).map(scrub),
-            group: r.get("group").and_then(Value::as_str).map(scrub).filter(|g| !g.is_empty()),
+            // an empty group is air with no heading (the timers on time & language); a page of files says nothing by it
+            group: r
+                .get("group")
+                .and_then(Value::as_str)
+                .map(scrub)
+                .filter(|g| !g.is_empty() || !s(r, "id").starts_with("files:")),
             swatch: swatch(r.get("swatch")),
             against: swatch(r.get("against")),
             pick: pick(r.get("pick")),

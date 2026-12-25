@@ -14242,7 +14242,7 @@ if [ "$(uname -s)" != Darwin ]; then
         and (.rows[] | select(.id == "bar:row:show") | .text == "show" and .step == {values: [{shown: "icons", sent: "icons"}, {shown: "names", sent: "names"}, {shown: "the theme\u0027s", sent: "theme"}], at: 1, set: {name: "bar_show", arguments: {}}, key: "to", words: ["back", "next"], kind: "pick"} and .more == [] and .columns == [])
         and (.rows[] | select(.id == "bar:row:motion") | .switch.on == true and .switch.turn_off == {name: "bar_motion", arguments: {state: "off"}})
         and ([.rows[] | select(.id | startswith("bar:row:pad"))] == [.rows[6]] and .rows[6].id == "bar:row:pad" and .rows[6].text == "minimized windows" and .rows[6].columns == ["on the bar"]
-            and .rows[6].children == "spark-shell://bar/rows/pad" and .rows[6].row_kind == "goes" and .rows[6].group == null)
+            and .rows[6].children == "spark-shell://bar/rows/pad" and .rows[6].row_kind == "choice" and .rows[6].choice == true and .rows[6].group == null)
         and ([.rows[] | select(.group == "appearance")] | length == 0)
         and (.rows[] | select(.id == "bar:row:workspaces") | (.step.values | length) == 10 and .step.at == 4 and .step.values[4].sent == "5"
             and .step.set == {name: "bar_workspaces", arguments: {}} and .step.key == "count")
