@@ -1,0 +1,2 @@
+loading operating system
+press ESC for boot menu

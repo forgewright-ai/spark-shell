@@ -13171,3 +13171,84 @@ msgstr "quatro layouts no máximo -- remova um primeiro"
 
 msgid "boot: not updated -- spark-shell quiet boot %s"
 msgstr "boot: não atualizado -- spark-shell quiet boot %s"
+
+msgid "boot screen: not set up with a unified kernel image, the boot stays quiet as before"
+msgstr "tela de boot: não configurada com uma imagem de kernel unificada, o boot segue silencioso como antes"
+
+msgid "boot screen: not set up on this system yet, the boot stays quiet as before"
+msgstr "tela de boot: ainda não configurada neste sistema, o boot segue silencioso como antes"
+
+msgid "boot screen: left alone, %s is not here"
+msgstr "tela de boot: deixada como está, %s não está aqui"
+
+msgid "boot screen: left alone, a serial console is named"
+msgstr "tela de boot: deixada como está, há um console serial"
+
+msgid "boot screen: left alone, an encrypted disk of this system is not proven with it yet"
+msgstr "tela de boot: deixada como está, um disco criptografado deste sistema ainda não foi testado com ela"
+
+msgid "boot screen: left alone, a disk unlocks by itself"
+msgstr "tela de boot: deixada como está, um disco se desbloqueia sozinho"
+
+msgid "boot screen: left alone, a disk unlocks by itself or its header could not be read"
+msgstr "tela de boot: deixada como está, um disco se desbloqueia sozinho ou seu cabeçalho não pôde ser lido"
+
+msgid "boot screen: plymouth reads theme %s, all put back"
+msgstr "tela de boot: o plymouth lê o tema %s, tudo de volta"
+
+msgid "boot screen: left alone, /etc/crypttab could not be read"
+msgstr "tela de boot: deixada como está, /etc/crypttab não pôde ser lido"
+
+msgid "boot screen: the packages could not be installed (%s)"
+msgstr "tela de boot: os pacotes não puderam ser instalados (%s)"
+
+msgid "boot screen: asset/boot/%s is not as released"
+msgstr "tela de boot: asset/boot/%s não está como foi lançado"
+
+msgid "boot screen: the rebuild failed, all put back"
+msgstr "tela de boot: a reconstrução falhou, tudo de volta"
+
+msgid "boot   on: the boot screen, no boot menu, no kernel messages"
+msgstr "boot   on: a tela de boot, sem menu de inicialização e sem mensagens do kernel"
+
+msgid "the boot screen no longer fits: %s"
+msgstr "a tela de boot não cabe mais: %s"
+
+msgid "spark-shell quiet boot on again, or off"
+msgstr "spark-shell quiet boot on de novo, ou off"
+
+msgid "the boot screen not read"
+msgstr "a tela de boot não foi lida"
+
+msgid "spark-shell check as root reads it"
+msgstr "spark-shell check como root a lê"
+
+msgid "the boot screen not whole"
+msgstr "a tela de boot incompleta"
+
+msgid "the boot screen, /etc/crypttab not read"
+msgstr "a tela de boot, /etc/crypttab não foi lido"
+
+msgid "the boot screen's disk words no longer fit /etc/crypttab"
+msgstr "as palavras do disco na tela de boot não combinam mais com /etc/crypttab"
+
+msgid "the boot screen"
+msgstr "a tela de boot"
+
+msgid "GRUB's messages hidden (spark-shell quiet boot off brings them back)"
+msgstr "mensagens do GRUB ocultas (spark-shell quiet boot off as traz de volta)"
+
+msgid "the boot screen still on (BOOT_SCREEN=no)"
+msgstr "a tela de boot ainda ativa (BOOT_SCREEN=no)"
+
+msgid "a plain boot screen shows a loading line until the login screen"
+msgstr "uma tela de boot simples mostra uma linha de carregamento até a tela de login"
+
+msgid "it installs %s,"
+msgstr "instala %s,"
+
+msgid "adds a GRUB settings file, a GRUB script and a plymouth theme,"
+msgstr "adiciona um arquivo de configurações do GRUB, um script do GRUB e um tema do plymouth,"
+
+msgid "and runs %s and update-grub (sudo)"
+msgstr "e executa %s e update-grub (sudo)"

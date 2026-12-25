@@ -135,11 +135,20 @@ boot_warning() {   # boot_warning SHAPE -- before quiet boot on: what it changes
     ask_terminal
     printf '%s\n' 'spark-shell quiet boot on changes how this machine starts:' \
         'the boot menu is hidden, and the kernel and init are silent.'
-    case $1 in
-        grub) echo "$(tl 'It adds a GRUB settings file and runs update-grub (sudo).')" ;;
-        uki) echo "$(tl 'It edits the kernel command line and runs mkinitcpio -P (sudo).')" ;;
-        void) echo "$(tl 'It edits the GRUB settings and the runit boot files (sudo).')" ;;
-    esac
+    _bws=$(screen_alone "$1")
+    if [ -z "$_bws" ]; then
+        echo "$(tl 'a plain boot screen shows a loading line until the login screen')"
+        echo "$(tl 'it installs %s,' "$(printf '%s' "$PKG_BOOT" | sed 's/ /, /g')")"
+        echo "$(tl 'adds a GRUB settings file, a GRUB script and a plymouth theme,')"
+        echo "$(tl 'and runs %s and update-grub (sudo)' "$(screen_image "$(screen_family "$1")")")"
+    else
+        case $1 in
+            grub) echo "$(tl 'It adds a GRUB settings file and runs update-grub (sudo).')" ;;
+            uki) echo "$(tl 'It edits the kernel command line and runs mkinitcpio -P (sudo).')" ;;
+            void) echo "$(tl 'It edits the GRUB settings and the runit boot files (sudo).')" ;;
+        esac
+        [ "$1" != uki ] || echo "$_bws."
+    fi
     echo "$(tl 'spark-shell quiet boot off puts it back.')"
     ask_continue
 }
@@ -424,7 +433,7 @@ cmd_off() {   # cmd_off [desktop|login]
     [ "$OS" = Darwin ] || clipboard_off
     machine_off
     pm_detect
-    off_boot_keys LOGIN QUIET_LOGIN QUIET_BOOT
+    off_boot_keys LOGIN QUIET_LOGIN QUIET_BOOT BOOT_SCREEN
     off_desktop_key
     off_voice_key
     console_off   # the palette, the font, the login screen and the boot, as they were
@@ -535,7 +544,7 @@ off_would() {   # off_would [desktop|login]
     power_sleep_off
     lock_pam_off
     accounts_off
-    if [ "${1:-}" != desktop ]; then off_boot_keys LOGIN QUIET_LOGIN QUIET_BOOT; off_desktop_key; off_voice_key; pm_detect; console_off; fi
+    if [ "${1:-}" != desktop ]; then off_boot_keys LOGIN QUIET_LOGIN QUIET_BOOT BOOT_SCREEN; off_desktop_key; off_voice_key; pm_detect; console_off; fi
     dry_close
 }
 

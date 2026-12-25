@@ -461,6 +461,7 @@ mkdir -p "$H/root/boot/grub"
 if [ -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] || grep -q 'spark-shell-quiet' "$H/root/etc/default/grub" 2>/dev/null; then
     echo 'linux /vmlinuz quiet loglevel=3' > "$H/root/boot/grub/grub.cfg"
 else echo 'linux /vmlinuz' > "$H/root/boot/grub/grub.cfg"; fi
+if [ -x "$H/root/etc/grub.d/42_spark_shell_quiet" ]; then echo '### BEGIN /etc/grub.d/42_spark_shell_quiet ###' >> "$H/root/boot/grub/grub.cfg"; sh "$H/root/etc/grub.d/42_spark_shell_quiet" >> "$H/root/boot/grub/grub.cfg"; fi
 EOF
     printf '#!/bin/sh\necho "mkinitcpio $*" >> "%s/log"\n[ ! -e "%s/fail" ]\n' "$H" "$H" > "$H/lx/mkinitcpio"
     # the helper: has-profile fails once $H/gone is there, remove once $H/stuck is
@@ -480,9 +481,28 @@ case $1 in
 esac
 EOF
     chmod +x "$H/lx"/*
+    screen_stubs
     : > "$H/log"
 }
 
+screen_stubs() {   # the boot screen's root tools, never the machine's: update-initramfs, plymouth-set-default-theme and cryptsetup, a log, and a failure or an answer on a file of $H
+    cat > "$H/lx/update-initramfs" <<EOF
+#!/bin/sh
+echo "update-initramfs \$*" >> "$H/log"
+[ ! -e "$H/fail-image" ]
+EOF
+    cat > "$H/lx/plymouth-set-default-theme" <<EOF
+#!/bin/sh
+echo "plymouth-set-default-theme \$*" >> "$H/log"
+if [ -e "$H/readback" ]; then cat "$H/readback"; else sed -n 's/^Theme=//p' "$H/root/etc/plymouth/plymouthd.conf"; fi
+EOF
+    cat > "$H/lx/cryptsetup" <<EOF
+#!/bin/sh
+echo "cryptsetup \$*" >> "$H/log"
+[ "\$1" = luksDump ] && [ -e "$H/luks" ] && cat "$H/luks"
+EOF
+    chmod +x "$H/lx/update-initramfs" "$H/lx/plymouth-set-default-theme" "$H/lx/cryptsetup"
+}
 L() { PATH=$H/lx:$PATH sh "$SH" "$@"; }   # spark-shell as the uname stub says
 
 palette_fixture() {   # palette_fixture NAME ACCENT -- a palette of yours, gruvbox's sixteen
@@ -3467,10 +3487,10 @@ GRUB_CMDLINE_LINUX_DEFAULT=\"\$GRUB_CMDLINE_LINUX_DEFAULT quiet splash loglevel=
 out=$(L quiet boot on --dry-run)
 [ "$(printf '%s\n' "$out" | tail -1)" = "Nothing to do" ] && ! printf '%s\n' "$out" | grep -q '^would' && ok "quiet boot on again: Nothing to do" || bad "quiet boot idempotent" "$out"
 ck=$(L check || true)
-printf '%s\n' "$ck" | grep -q '^ok     quiet        login loud, boot quiet$' && ok "check: boot quiet" || bad "check boot quiet" "$(printf '%s\n' "$ck" | grep quiet)"
+printf '%s\n' "$ck" | grep -q "^ok     quiet        login loud, boot quiet, the boot screen, GRUB's messages hidden (spark-shell quiet boot off brings them back)$" && ok "check: boot quiet" || bad "check boot quiet" "$(printf '%s\n' "$ck" | grep quiet)"
 mkdir -p "$H/root/proc"; echo 'BOOT_IMAGE=/vmlinuz ro quiet' > "$H/root/proc/cmdline"
 ck=$(L check || true)
-printf '%s\n' "$ck" | grep -q '^warn   quiet        login loud, boot quiet after a reboot -- reboot: the next boot is quiet$' && ok "check: a running kernel without the line is a warn" || bad "check boot warn" "$(printf '%s\n' "$ck" | grep quiet)"
+printf '%s\n' "$ck" | grep -q "^warn   quiet        login loud, boot quiet after a reboot, the boot screen, GRUB's messages hidden (spark-shell quiet boot off brings them back) -- reboot: the next boot is quiet$" && ok "check: a running kernel without the line is a warn" || bad "check boot warn" "$(printf '%s\n' "$ck" | grep quiet)"
 : > "$H/fail"
 out=$(L quiet boot off)
 [ ! -e "$d" ] && grep -qx grub "$HOME/.local/state/spark-shell/boot-rebuild" && printf '%s\n' "$out" | grep -q '^todo   quiet        boot: update-grub failed -- spark-shell on runs it again$' \
@@ -3611,6 +3631,148 @@ rc=0; PATH=$H/esp:$H/lx:$PATH sh "$SH" quiet boot on --yes >/dev/null 2>&1 || rc
     && ok "quiet boot on (Arch UKI, vfat ESP): a failed chmod is no error, timeout 0 and mkinitcpio -P" || bad "uki vfat" "rc=$rc $(cat "$H/log")"
 PATH=$H/esp:$H/lx:$PATH sh "$SH" quiet boot off >/dev/null 2>&1
 [ ! -s "$H/root/boot/loader/loader.conf" ] && [ ! -e "$H/root/boot/loader/loader.conf.spark-shell-orig" ] && ok "quiet boot off (Arch UKI, vfat ESP): no timeout line of spark-shell's left" || bad "uki vfat off" "$(cat "$H/root/boot/loader/loader.conf")"
+# --- the boot screen: quiet boot's new form (Debian), with stand-ins for every root tool
+screen_fixture() {   # screen_fixture [LANG] -- a Debian with systemd and GRUB, plymouth's tools, a plymouthd.conf of its own
+    fresh; console_stubs Linux
+    printf 'ID=debian\n' > "$H/os-release"
+    mkdir -p "$H/root/etc/default" "$H/root/etc/plymouth" "$H/root/run/systemd/system"
+    printf 'GRUB_DEFAULT=0\nGRUB_TIMEOUT=5\nGRUB_CMDLINE_LINUX_DEFAULT="quiet"\n' > "$H/root/etc/default/grub"
+    printf '[Daemon]\n# the distro theme\nTheme=bgrt\nShowDelay=0\n' > "$H/root/etc/plymouth/plymouthd.conf"
+    printf 'LANG=%s\n' "${1:-en_US.UTF-8}" > "$H/root/etc/default/locale"
+    sd=$H/root/usr/share/plymouth/themes/spark-shell-quiet
+}
+boot_paths() { (cd "$H/root" && find ./etc/default ./etc/grub.d ./etc/plymouth ./etc/initramfs-tools ./etc/systemd/system ./etc/crypttab ./usr/share/plymouth ./boot -type f ! -path ./boot/grub/grub.cfg 2>/dev/null | LC_ALL=C sort); }
+root_files() { boot_paths; }   # the boot's files under the fixture's root, grub.cfg aside (the rebuild's)
+root_sums() { boot_paths | while IFS= read -r _rf; do printf '%s %s\n' "$(cksum < "$H/root/$_rf")" "$_rf"; done; }
+sd_is() { cmp -s "$sd/throbber-0001.png" "$REPO/asset/boot/$1/throbber-0001.png" && cmp -s "$sd/throbber-0007.png" "$REPO/asset/boot/$1/throbber-0007.png" && cmp -s "$sd/lock.png" "$REPO/asset/boot/$1/$2.png"; }
+qrow() { L check 2>&1 | grep '^[A-Za-z]* *quiet  ' || :; }
+screen_fixture
+_b0=$(root_sums); _f0=$(root_files)
+out=$(L quiet boot on --yes 2>&1 || :)
+_want="$(printf '%s\n' "$_f0" './etc/default/grub.d/zz-spark-shell-quiet.cfg' './etc/grub.d/42_spark_shell_quiet' './etc/initramfs-tools/conf.d/zz-spark-shell-quiet' \
+    './etc/plymouth/plymouthd.conf.spark-shell-orig' './etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-quiet.conf' \
+    "$(for _w in spark-shell-quiet.plymouth entry.png bullet.png lock.png throbber-0001.png throbber-0002.png throbber-0003.png throbber-0004.png throbber-0005.png throbber-0006.png throbber-0007.png; do echo "./usr/share/plymouth/themes/spark-shell-quiet/$_w"; done)" | LC_ALL=C sort)"
+[ "$(root_files)" = "$_want" ] && [ "$(cat "$H/root/etc/plymouth/plymouthd.conf")" = "$(printf '[Daemon]\n# the distro theme\nTheme=spark-shell-quiet\nShowDelay=0')" ] \
+    && [ "$(grep -E '^(update-initramfs|update-grub)' "$H/log" | paste -sd, -)" = 'update-initramfs -u,update-grub' ] && grep -qx '### BEGIN /etc/grub.d/42_spark_shell_quiet ###' "$H/root/boot/grub/grub.cfg" \
+    && sd_is en lock-unlock && grep -qx 'BOOT_SCREEN=yes' "$HOME/.config/spark-shell/config" && [ "$(printf '%s\n' "$out" | tail -1)" = 'The boot is quiet from the next boot.' ] \
+    && ok "boot_screen_on_writes_exactly_the_listed_files (Debian): the theme, the GRUB lines, two files of the family's, the Theme line alone, the image then update-grub" || bad "boot_screen_on_writes_exactly_the_listed_files" "$out $(root_files) $(cat "$H/log")"
+_gs=$(sh "$H/root/etc/grub.d/42_spark_shell_quiet")
+printf '%s\n' "$_gs" | grep -qx 'if \[ "$timeout_style" = hidden \]; then' && printf '%s\n' "$_gs" | grep -qx 'set pager=0' && printf '%s\n' "$_gs" | grep -qx 'set pager=$spark_pager' \
+    && printf '%s\n' "$_gs" | grep -qx 'echo "loading operating system ."' && printf '%s\n' "$_gs" | grep -qx 'echo "press ESC for boot menu"' && printf '%s\n' "$_gs" | grep -qx '    set timeout=-1' \
+    && [ "$(printf '%s\n' "$_gs" | tail -2 | paste -sd' ' -)" = 'set pager=$spark_pager fi' ] && printf '%s\n' "$_gs" | grep -qx '    set color_normal=black/black' \
+    && ok "boot screen: GRUB's two lines where its menu is hidden, the pager off for them and back before the menu, its own text black after ours (Debian)" || bad "boot screen grub lines" "$_gs"
+out=$(L quiet boot on --dry-run)
+[ "$(printf '%s\n' "$out" | tail -1)" = "Nothing to do" ] && ok "boot screen on again: Nothing to do" || bad "boot screen idempotent" "$out"
+[ "$(qrow)" = "ok     quiet        login loud, boot quiet, the boot screen, GRUB's messages hidden (spark-shell quiet boot off brings them back)" ] \
+    && ok "check_row_boot_screen_on: one row, the boot screen and GRUB's messages hidden" || bad "check_row_boot_screen_on" "$(qrow)"
+out=$(L quiet boot off 2>&1 || :)
+[ "$(root_sums)" = "$_b0" ] && ! grep -q 42_spark_shell_quiet "$H/root/boot/grub/grub.cfg" && grep -qx 'BOOT_SCREEN=no' "$HOME/.config/spark-shell/config" && [ ! -e "$HOME/.local/state/spark-shell/boot-rebuild" ] \
+    && [ "$(qrow)" = "ok     quiet        login loud, boot loud" ] \
+    && ok "boot_screen_off_restores_every_file_byte_for_byte (Debian): plymouthd.conf, grub and every other file as before, ours gone, the image and grub.cfg rebuilt; check: boot loud" || bad "boot_screen_off_restores_every_file_byte_for_byte" "$out $(printf '%s\n' "$_b0" | diff - "$(root_sums)")"
+# plymouthd.conf changed by someone after on: off puts the Theme line alone back; a plymouthd.conf that was not there goes again
+L quiet boot on --yes >/dev/null 2>&1 || :; printf 'DeviceTimeout=8\n' >> "$H/root/etc/plymouth/plymouthd.conf"
+L quiet boot off >/dev/null 2>&1 || :
+[ "$(cat "$H/root/etc/plymouth/plymouthd.conf")" = "$(printf '[Daemon]\n# the distro theme\nTheme=bgrt\nShowDelay=0\nDeviceTimeout=8')" ] && [ ! -e "$H/root/etc/plymouth/plymouthd.conf.spark-shell-orig" ] \
+    && ok "plymouthd_conf_restored_only_if_unchanged: changed since on, off sets its Theme line back and keeps your line" || bad "plymouthd_conf_restored_only_if_unchanged" "$(cat "$H/root/etc/plymouth/plymouthd.conf")"
+rm -f "$H/root/etc/plymouth/plymouthd.conf"; L quiet boot on --yes >/dev/null 2>&1 || :
+_pc=$(cat "$H/root/etc/plymouth/plymouthd.conf"); L quiet boot off >/dev/null 2>&1 || :
+[ "$_pc" = "$(printf '[Daemon]\nTheme=spark-shell-quiet')" ] && [ ! -e "$H/root/etc/plymouth/plymouthd.conf" ] && [ ! -e "$H/root/etc/plymouth/plymouthd.conf.spark-shell-none" ] \
+    && ok "boot screen: no plymouthd.conf before on, a [Daemon] and our Theme line, and none again after off" || bad "plymouthd none" "$_pc"
+# a rebuild that fails (a full /boot): everything back, the keys say off, never on
+screen_fixture; _b0=$(root_sums); : > "$H/fail-image"
+out=$(L quiet boot on --yes 2>&1 || :)
+[ "$(root_sums)" = "$_b0" ] && grep -qx 'BOOT_SCREEN=no' "$HOME/.config/spark-shell/config" && grep -qx 'QUIET_BOOT=no' "$HOME/.config/spark-shell/config" \
+    && printf '%s\n' "$out" | grep -qx 'todo   quiet        boot screen: the rebuild failed, all put back' \
+    && ! printf '%s\n' "$out" | grep -q 'The boot is quiet' && ! printf '%s\n' "$out" | grep -q '^ok     quiet' && [ "$(L quiet 2>&1 | tail -1 | cut -c1-10)" = 'boot   off' ] \
+    && ok "a_failed_rebuild_restores_everything_and_the_state_says_off: every file as before, BOOT_SCREEN and QUIET_BOOT no, one todo row" || bad "a_failed_rebuild_restores_everything" "$out $(printf '%s\n' "$_b0" | diff - "$(root_sums)")"
+rm -f "$H/fail-image"; : > "$H/log"; L on terminal --yes >/dev/null 2>&1 || :
+grep -qx 'update-initramfs -u' "$H/log" && [ ! -e "$HOME/.local/state/spark-shell/boot-rebuild" ] && [ ! -e "$sd" ] && ok "boot screen: the image the failed rebuild left pending is rebuilt at the next on, nothing of the screen comes back" || bad "boot screen pending image" "$(cat "$H/log")"
+# the theme read back by the distro's tool is not ours: all put back, and said
+screen_fixture; _b0=$(root_sums); echo bgrt > "$H/readback"
+out=$(L quiet boot on --yes 2>&1 || :)
+[ "$(root_sums | grep -v 'zz-spark-shell-quiet.cfg$')" = "$_b0" ] && printf '%s\n' "$out" | grep -qx 'todo   quiet        boot screen: plymouth reads theme bgrt, all put back' && ! grep -q '^update-initramfs' "$H/log" \
+    && ok "boot screen: a theme read back that is not ours puts everything back before any rebuild, and says so" || bad "boot screen read back" "$out $(printf '%s\n' "$_b0" | diff - "$(root_sums)")"
+# the language and /etc/crypttab pick the pictures and the words, once, at on
+screen_fixture pt_BR.UTF-8; printf 'croot UUID=0a1b none luks,discard\n' > "$H/root/etc/crypttab"; printf 'LUKS header information\nVersion: 2\nTokens:\nDigests:\n  0: pbkdf2\n' > "$H/luks"
+L quiet boot on --yes >/dev/null 2>&1 || :
+sd_is pt_BR lock && grep -qx 'echo "carregando o sistema operacional ."' "$H/root/etc/grub.d/42_spark_shell_quiet" && grep -q 'luksDump .*/dev/disk/by-uuid/0a1b$' "$H/log" \
+    && ok "the_language_picks_the_right_picture_set and crypttab_picks_the_right_words: pt_BR, one disk with a typed password, its header read once: disk password" || bad "language pt_BR" "$(ls "$sd" 2>&1; cat "$H/log")"
+printf 'croot UUID=0a1b none luks\nchome UUID=2c3d none luks\n' > "$H/root/etc/crypttab"
+[ "$(qrow)" = "FAIL   quiet        login loud, boot quiet, the boot screen's disk words no longer fit /etc/crypttab -- spark-shell quiet boot on again, or off" ] \
+    && ok "check_row_words_no_longer_fit: a second disk after on" || bad "check_row_words_no_longer_fit" "$(qrow)"
+screen_fixture es_MX.UTF-8; printf 'croot UUID=0a1b none luks\nchome UUID=2c3d none luks\n' > "$H/root/etc/crypttab"; printf 'Version: 2\nTokens:\nDigests:\n' > "$H/luks"
+L quiet boot on --yes >/dev/null 2>&1 || :
+sd_is es lock-unlock && grep -qx 'echo "presione ESC para el men'"$(printf '\303\272')"' de arranque"' "$H/root/etc/grub.d/42_spark_shell_quiet" \
+    && ok "the_language_picks_the_right_picture_set (es) and crypttab_picks_the_right_words: two disks, unlock disk" || bad "language es" "$(ls "$sd" 2>&1)"
+screen_fixture de_DE.UTF-8; L quiet boot on --yes >/dev/null 2>&1 || :
+sd_is en lock-unlock && ok "the_language_picks_the_right_picture_set: any other language is English" || bad "language other" "$(ls "$sd" 2>&1)"
+# left alone, with one row: a disk that unlocks by itself, a header with a token or none read, a serial console
+alone() { [ ! -e "$sd" ] && [ ! -e "$H/root/etc/grub.d/42_spark_shell_quiet" ] && [ "$(cat "$H/root/etc/plymouth/plymouthd.conf")" = "$(printf '[Daemon]\n# the distro theme\nTheme=bgrt\nShowDelay=0')" ] && printf '%s\n' "$1" | grep -qx "skip   quiet        boot screen: left alone, $2"; }
+screen_fixture; printf 'croot UUID=0a1b /etc/keys/root.key luks\n' > "$H/root/etc/crypttab"
+out=$(L quiet boot on --yes 2>&1 || :); alone "$out" 'a disk unlocks by itself' && [ -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] && ! grep -q luksDump "$H/log" \
+    && ok "a_self_unlocking_disk_is_left_alone (a key file): one row, nothing of the screen, the plain quiet boot" || bad "self unlocking key file" "$out"
+screen_fixture; printf 'croot UUID=0a1b none luks\n' > "$H/root/etc/crypttab"; printf 'Version: 2\nTokens:\n  0: systemd-tpm2\n\ttpm2-hash-pcrs: 7\nDigests:\n' > "$H/luks"
+out=$(L quiet boot on --yes 2>&1 || :); alone "$out" 'a disk unlocks by itself or its header could not be read' \
+    && ok "a_self_unlocking_disk_is_left_alone (a TPM token in its header): one row, nothing of the screen" || bad "self unlocking token" "$out"
+rm -f "$H/luks"; out=$(L quiet boot on --yes 2>&1 || :); alone "$out" 'a disk unlocks by itself or its header could not be read' \
+    && ok "a_self_unlocking_disk_is_left_alone (a header that could not be read): one row, nothing of the screen" || bad "header unread" "$out"
+screen_fixture; printf 'croot UUID=0a1b none tpm2-device=auto\n' > "$H/root/etc/crypttab"
+out=$(L quiet boot on --yes 2>&1 || :); alone "$out" 'a disk unlocks by itself' && ok "a_self_unlocking_disk_is_left_alone (tpm2-device in crypttab)" || bad "self unlocking tpm2 option" "$out"
+screen_fixture; mkdir -p "$H/root/proc"; echo 'BOOT_IMAGE=/vmlinuz ro quiet console=ttyS0,115200' > "$H/root/proc/cmdline"
+out=$(L quiet boot on --yes 2>&1 || :); alone "$out" 'a serial console is named' && ok "a_serial_console_is_left_alone (the kernel line): one row" || bad "serial kernel line" "$out"
+screen_fixture; mkdir -p "$H/root/etc/systemd/system/getty.target.wants"; ln -s /lib/systemd/system/serial-getty@.service "$H/root/etc/systemd/system/getty.target.wants/serial-getty@ttyS0.service"
+out=$(L quiet boot on --yes 2>&1 || :); alone "$out" 'a serial console is named' && ok "a_serial_console_is_left_alone (a login on a serial line): one row" || bad "serial login" "$out"
+# a serial console added after on: check's row says it no longer fits; on again takes the screen out and keeps the plain form
+screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :; printf 'GRUB_TERMINAL="console serial"\n' >> "$H/root/etc/default/grub"
+[ "$(qrow)" = "FAIL   quiet        login loud, boot quiet, the boot screen no longer fits: left alone, a serial console is named -- spark-shell quiet boot on again, or off" ] \
+    && ok "check_row_serial_added_since: one row, on again or off" || bad "check_row_serial_added_since" "$(qrow)"
+out=$(L quiet boot on --yes 2>&1 || :)
+[ ! -e "$sd" ] && [ -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] && grep -qx 'Theme=bgrt' "$H/root/etc/plymouth/plymouthd.conf" && grep -qx 'update-initramfs -u' "$H/log" \
+    && ok "boot screen: on again with a serial console added takes the screen out, the plain quiet boot stays" || bad "serial added on again" "$out"
+# not whole, and still there with BOOT_SCREEN=no
+screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :; rm -f "$sd/throbber-0004.png"
+[ "$(qrow)" = "FAIL   quiet        login loud, boot quiet, the boot screen not whole -- spark-shell on (sudo once)" ] && ok "check_row_not_whole: a picture gone" || bad "check_row_not_whole" "$(qrow)"
+sed -i.bak 's/^BOOT_SCREEN=yes$/BOOT_SCREEN=no/' "$HOME/.config/spark-shell/config"
+[ "$(qrow)" = "FAIL   quiet        login loud, boot quiet, the boot screen still on (BOOT_SCREEN=no) -- spark-shell on (sudo once)" ] && ok "check_row_screen_still_on: BOOT_SCREEN=no with the screen there" || bad "check_row_screen_still_on" "$(qrow)"
+# update never touches it, also with a picture gone
+sed -i.bak 's/^BOOT_SCREEN=no$/BOOT_SCREEN=yes/' "$HOME/.config/spark-shell/config"; _b0=$(root_sums); _g0=$(cksum < "$H/root/boot/grub/grub.cfg"); : > "$H/log"
+out=$(upd_on)
+[ "$(root_sums)" = "$_b0" ] && [ "$(cksum < "$H/root/boot/grub/grub.cfg")" = "$_g0" ] && [ -z "$(rebuilds)" ] && left_row "$out" on \
+    && ok "update_with_the_boot_screen_on_leaves_every_boot_file_byte_for_byte: no file, no rebuild, one row" || bad "update_with_the_boot_screen_on" "$out $(rebuilds)"
+# a plain on --yes never moves quiet boot to the new form; the new form to the plain one and off leave nothing of the other
+screen_fixture; mkdir -p "$HOME/.config/spark-shell"; printf 'QUIET_BOOT=yes\n' >> "$HOME/.config/spark-shell/config"
+L on terminal --yes >/dev/null 2>&1 || :; _b0=$(root_sums); : > "$H/log"
+L on terminal --yes >/dev/null 2>&1 || :
+[ "$(root_sums)" = "$_b0" ] && [ -z "$(rebuilds)" ] && [ ! -e "$sd" ] && [ -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] && ! grep -q '^BOOT_SCREEN=' "$HOME/.config/spark-shell/config" \
+    && ok "plain_on_yes_does_not_move_quiet_boot_to_the_new_form: without the key the boot stays as it is, no rebuild" || bad "plain_on_yes_does_not_move_quiet_boot_to_the_new_form" "$(cat "$H/log")"
+L quiet boot on --yes >/dev/null 2>&1 || :; [ -e "$sd" ] || bad "old to new" "no screen"
+sed -i.bak 's/^BOOT_SCREEN=yes$/BOOT_SCREEN=no/' "$HOME/.config/spark-shell/config"; L on terminal --yes >/dev/null 2>&1 || :
+[ "$(root_sums)" = "$_b0" ] && ok "old_form_to_new_and_back: BOOT_SCREEN=no takes every file of the screen out, the plain quiet boot byte for byte" || bad "new to old" "$(printf '%s\n' "$_b0" | diff - "$(root_sums)")"
+L quiet boot on --yes >/dev/null 2>&1 || :; L quiet boot off >/dev/null 2>&1 || :
+[ ! -e "$sd" ] && [ ! -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] && [ ! -e "$H/root/etc/grub.d/42_spark_shell_quiet" ] && grep -qx 'Theme=bgrt' "$H/root/etc/plymouth/plymouthd.conf" \
+    && ok "old_form_to_new_and_off_leave_nothing_of_the_other" || bad "old_form_to_new_and_off" "$(root_files)"
+# the pinned sums: every file of asset/boot but draw.py, each as released
+cat > "$H/sums.sh" <<'SUMEOF'
+REPO=$1; . "$REPO/src/quiet.sh"
+sha256_of() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi; }
+screen_sums | while read -r _s _p; do [ "$(sha256_of "$REPO/asset/boot/$_p")" = "$_s" ] || echo "$_p"; done
+[ "$(screen_sums | wc -l)" = "$(cd "$REPO/asset/boot" && find . -type f ! -name draw.py | wc -l)" ] || echo count
+SUMEOF
+_bad=$(sh "$H/sums.sh" "$REPO" 2>&1)
+[ -z "$_bad" ] && ok "boot screen: every file of asset/boot pinned by its sha256 in screen_sums" || bad "boot screen sums" "$_bad"
+# GRUB's own text black: only where GRUB prints its line, never over a password or colors of yours, and the switch's off
+cat > "$H/black.sh" <<'BLEOF'
+REPO=$1; ROOT=$2; . "$REPO/src/quiet.sh"; GRUB_TEXT_BLACK=${3:-yes}; grub_text_black
+BLEOF
+_bl() { SPARK_OS_RELEASE=$H/os-black sh "$H/black.sh" "$REPO" "$H/broot" "$@"; }
+mkdir -p "$H/broot/etc/default" "$H/broot/etc/grub.d"; : > "$H/broot/etc/default/grub"; printf '#!/bin/sh\nexec tail -n +3 $0\n' > "$H/broot/etc/grub.d/40_custom"
+_bok=''
+for _bi in debian arch void opensuse-tumbleweed; do printf 'ID=%s\n' "$_bi" > "$H/os-black"; [ "$(_bl)" = '    set color_normal=black/black' ] || _bok="$_bok $_bi"; done
+for _bi in ubuntu fedora; do printf 'ID=%s\n' "$_bi" > "$H/os-black"; [ -z "$(_bl)" ] || _bok="$_bok $_bi"; done
+printf 'ID=debian\n' > "$H/os-black"; [ -z "$(_bl no)" ] || _bok="$_bok switch-off"
+printf 'set superusers="root"\npassword_pbkdf2 root grub.pbkdf2.sha512.10000.AA\n' >> "$H/broot/etc/grub.d/40_custom"; [ -z "$(_bl)" ] || _bok="$_bok password"
+printf '#!/bin/sh\nexec tail -n +3 $0\n' > "$H/broot/etc/grub.d/40_custom"; echo 'GRUB_COLOR_NORMAL="green/black"' > "$H/broot/etc/default/grub"; [ -z "$(_bl)" ] || _bok="$_bok colors"
+[ -z "$_bok" ] && ok "grub_text_black: Debian, Arch, Void and openSUSE; never Ubuntu or Fedora, a GRUB with a password or text colors of yours, or with the switch off" || bad "grub_text_black" "$_bok"
 # refused in one sentence: an Arch without a UKI, WSL, macOS
 rm -f "$H/root/etc/mkinitcpio.d/linux.preset"
 rc=0; out=$(L quiet boot on 2>&1) || rc=$?
@@ -6749,7 +6911,10 @@ rc=0; out=$(L quiet boot on </dev/null 2>&1) || rc=$?
 rc=0; out=$(printf 'n\n' | A quiet boot on 2>&1) || rc=$?
 [ "$rc" = 1 ] && [ "$out" = "spark-shell quiet boot on changes how this machine starts:
 the boot menu is hidden, and the kernel and init are silent.
-It adds a GRUB settings file and runs update-grub (sudo).
+a plain boot screen shows a loading line until the login screen
+It installs plymouth, plymouth-label, plymouth-themes,
+adds a GRUB settings file, a GRUB script and a plymouth theme,
+and runs update-initramfs -u and update-grub (sudo).
 spark-shell quiet boot off puts it back.
 
 Continue? [y/N] spark-shell: nothing was changed." ] && [ ! -e "$H/root/etc/default/grub.d" ] && ! grep -q 'QUIET_BOOT=yes' "$HOME/.config/spark-shell/config" \
@@ -12623,10 +12788,10 @@ fi
     && ok "distro/*.env: greetd and each package's account for the login screen, no swayidle anywhere" || bad "distro login keys"
 keys_bad=''
 for f in "$REPO"/distro/*.env; do
-    [ "$(grep -o '^[A-Z_]*=' "$f" | sort | paste -sd' ' -)" = 'LOGIN_ACCOUNT= PKG_CLI= PKG_CONSOLE= PKG_DESKTOP= PKG_LOGIN= PKG_SHELL= PKG_SOUND= PM=' ] || keys_bad="$keys_bad ${f##*/}"
+    [ "$(grep -o '^[A-Z_]*=' "$f" | sort | paste -sd' ' -)" = 'LOGIN_ACCOUNT= PKG_BOOT= PKG_CLI= PKG_CONSOLE= PKG_DESKTOP= PKG_LOGIN= PKG_SHELL= PKG_SOUND= PM=' ] || keys_bad="$keys_bad ${f##*/}"
     grep -q '^PKG_DESKTOP=.*\(librsvg\|rsvg-convert\)' "$f" || keys_bad="$keys_bad ${f##*/}:rsvg"
 done
-[ -z "$keys_bad" ] && [ "$(ls "$REPO"/distro/*.env | wc -l | tr -d ' ')" = 5 ] && ok "distro/*.env: five families, the same eight keys in each, every desktop list with rsvg-convert's package" || bad "distro keys" "$keys_bad"
+[ -z "$keys_bad" ] && [ "$(ls "$REPO"/distro/*.env | wc -l | tr -d ' ')" = 5 ] && ok "distro/*.env: five families, the same nine keys in each, every desktop list with rsvg-convert's package" || bad "distro keys" "$keys_bad"
 # no browser, mail app or editor is any family's own, nor their language packs and dictionaries: foot and mpv are
 # spark-shell's apps
 ! grep -qi '^PKG_[A-Z]*=.*\(firefox\|thunderbird\|mousepad\|micro\|hunspell\|aspell\|myspell\|gspell\|dconf\)' "$REPO"/distro/*.env \

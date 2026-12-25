@@ -1,0 +1,2 @@
+cargando el sistema operativo
+presione ESC para el menú de arranque

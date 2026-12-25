@@ -13167,3 +13167,84 @@ msgstr "cuatro distribuciones como máximo -- quita una primero"
 
 msgid "boot: not updated -- spark-shell quiet boot %s"
 msgstr "boot: no actualizado -- spark-shell quiet boot %s"
+
+msgid "boot screen: not set up with a unified kernel image, the boot stays quiet as before"
+msgstr "pantalla de arranque: no se configura con una imagen de kernel unificada, el arranque sigue silencioso como antes"
+
+msgid "boot screen: not set up on this system yet, the boot stays quiet as before"
+msgstr "pantalla de arranque: aún no se configura en este sistema, el arranque sigue silencioso como antes"
+
+msgid "boot screen: left alone, %s is not here"
+msgstr "pantalla de arranque: se deja como está, %s no está aquí"
+
+msgid "boot screen: left alone, a serial console is named"
+msgstr "pantalla de arranque: se deja como está, hay una consola serie"
+
+msgid "boot screen: left alone, an encrypted disk of this system is not proven with it yet"
+msgstr "pantalla de arranque: se deja como está, un disco cifrado de este sistema aún no se probó con ella"
+
+msgid "boot screen: left alone, a disk unlocks by itself"
+msgstr "pantalla de arranque: se deja como está, un disco se desbloquea solo"
+
+msgid "boot screen: left alone, a disk unlocks by itself or its header could not be read"
+msgstr "pantalla de arranque: se deja como está, un disco se desbloquea solo o no se pudo leer su cabecera"
+
+msgid "boot screen: plymouth reads theme %s, all put back"
+msgstr "pantalla de arranque: plymouth lee el tema %s, todo de vuelta"
+
+msgid "boot screen: left alone, /etc/crypttab could not be read"
+msgstr "pantalla de arranque: se deja como está, no se pudo leer /etc/crypttab"
+
+msgid "boot screen: the packages could not be installed (%s)"
+msgstr "pantalla de arranque: no se pudieron instalar los paquetes (%s)"
+
+msgid "boot screen: asset/boot/%s is not as released"
+msgstr "pantalla de arranque: asset/boot/%s no está como se publicó"
+
+msgid "boot screen: the rebuild failed, all put back"
+msgstr "pantalla de arranque: la reconstrucción falló, todo de vuelta"
+
+msgid "boot   on: the boot screen, no boot menu, no kernel messages"
+msgstr "boot   on: la pantalla de arranque, sin menú de arranque ni mensajes del kernel"
+
+msgid "the boot screen no longer fits: %s"
+msgstr "la pantalla de arranque ya no encaja: %s"
+
+msgid "spark-shell quiet boot on again, or off"
+msgstr "spark-shell quiet boot on de nuevo, u off"
+
+msgid "the boot screen not read"
+msgstr "la pantalla de arranque no se leyó"
+
+msgid "spark-shell check as root reads it"
+msgstr "spark-shell check como root la lee"
+
+msgid "the boot screen not whole"
+msgstr "la pantalla de arranque incompleta"
+
+msgid "the boot screen, /etc/crypttab not read"
+msgstr "la pantalla de arranque, /etc/crypttab no se leyó"
+
+msgid "the boot screen's disk words no longer fit /etc/crypttab"
+msgstr "las palabras del disco en la pantalla de arranque ya no encajan con /etc/crypttab"
+
+msgid "the boot screen"
+msgstr "la pantalla de arranque"
+
+msgid "GRUB's messages hidden (spark-shell quiet boot off brings them back)"
+msgstr "mensajes de GRUB ocultos (spark-shell quiet boot off los trae de vuelta)"
+
+msgid "the boot screen still on (BOOT_SCREEN=no)"
+msgstr "la pantalla de arranque sigue activa (BOOT_SCREEN=no)"
+
+msgid "a plain boot screen shows a loading line until the login screen"
+msgstr "una pantalla de arranque simple muestra una línea de carga hasta la pantalla de inicio"
+
+msgid "it installs %s,"
+msgstr "instala %s,"
+
+msgid "adds a GRUB settings file, a GRUB script and a plymouth theme,"
+msgstr "agrega un archivo de ajustes de GRUB, un script de GRUB y un tema de plymouth,"
+
+msgid "and runs %s and update-grub (sudo)"
+msgstr "y ejecuta %s y update-grub (sudo)"
