@@ -2868,7 +2868,10 @@ impl App {
         if rows.is_empty() {
             return;
         }
-        if heading {
+        // a section whose rows begin in a group with no name stands under no heading of its own: the users on accounts
+        // (group four)
+        let unnamed = self.providers[p].rows.rows.first().is_some_and(|r| r.group.as_deref() == Some(""));
+        if heading && !unnamed {
             if !out.is_empty() {
                 out.push(Item::Blank);
             }

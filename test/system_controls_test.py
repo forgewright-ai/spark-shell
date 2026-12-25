@@ -245,8 +245,82 @@ class System(hc.Pages):
         self.assertEqual([(c[0], c[1]) for c in calls], [("storage_login", {"address": "smb://nas.local/media", "state": "off"})])
         self.assertNotIn("login", (self.root / "config/spark-shell/netdrives").read_text().split("smb://nas.local/media")[1].splitlines()[0])
 
+    # --- accounts
+    def accounts_here(self):
+        """A fake world of three accounts: getent, id and pgrep read files of this home, and sudo is a stub that never
+        runs anything: for the helper's role, enable and disable it edits those files, as the helper would, and logs
+        every other step. Nothing of this machine's accounts is read or changed. The person running is ada."""
+        import getpass
+        me = getpass.getuser()
+        homes = str(self.root / "homes")
+        (self.root / "passwd").write_text("%s:x:1000:1000:Ada Lovelace,,,:%s/%s:/bin/bash\ngrace:x:1001:1001:Grace Hopper:%s/grace:/bin/bash\n"
+                                          "linus:x:1002:1002::%s/linus:/usr/sbin/nologin\n" % (me, homes, me, homes, homes))
+        (self.root / "group").write_text("%s:x:1000:\ngrace:x:1001:\nlinus:x:1002:\nfamily:x:1003:%s,grace\nwheel:x:10:%s\n" % (me, me, me))
+        b = self.root / "bin"
+        stubs = {
+            "getent": 'case $1 in passwd) cat "$HOME/passwd" ;; group) cat "$HOME/group" ;; *) exit 2 ;; esac',
+            "id": '[ "$1" = -nG ] || exec /usr/bin/id "$@"\nawk -F: -v n="$2" \'$1 == n { g = $1 } { split($4, m, ","); for (i in m) if (m[i] == n) g = g " " $1 } END { print g }\' "$HOME/group"',
+            "pgrep": '[ "$2" = "%s" ]' % me,
+            "sudo": 'echo "$*" >> "$HOME/sudo.log"\nwhile [ "${1#-}" != "$1" ]; do [ "$1" != -p ] || shift; shift; done\nshift\ncat > /dev/null\n'
+                    'case $1 in\n  check) exit 0 ;;\n'
+                    '  role) if [ "$3" = admin ]; then sed -i.b "s/^wheel:x:10:\\(.*\\)$/wheel:x:10:\\1,$2/" "$HOME/group"; else sed -i.b "/^wheel:/s/,$2//" "$HOME/group"; fi ;;\n'
+                    '  disable) sed -i.b "/^$2:/s#:/bin/bash\\$#:/usr/sbin/nologin#" "$HOME/passwd" ;;\n'
+                    '  enable) sed -i.b "/^$2:/s#:/usr/sbin/nologin\\$#:/bin/bash#" "$HOME/passwd" ;;\n'
+                    'esac\necho "accounts: done"'}
+        for name, text in stubs.items():
+            (b / name).write_text("#!/bin/sh\n" + text + "\n")
+            (b / name).chmod(0o755)
+        helper = self.root / "native/usr/local/lib/spark-shell/accounts"
+        helper.parent.mkdir(parents=True, exist_ok=True)
+        helper.write_text("#!/bin/sh\nexit 1\n")
+        helper.chmod(0o755)
+        return me
+
+
+    def test_accounts_is_the_users_first_then_your_account_and_groups(self):
+        me = self.accounts_here()
+        self.config("")
+        with Provider(["sh", str(REPO / "spark-shell"), "provide", "accounts"], self.env) as p:
+            rows = p.rows("accounts")
+        users = sorted([("grace", "", ["standard"]), (me, "", ["administrator, logged in"]), ("linus", "", ["standard, disabled"])])   # by name
+        self.assertEqual([(r["text"], r.get("group"), r.get("columns")) for r in rows], users + [
+            ("add a user", "", []), ("ai access", "your account", []), ("change password", "your account", []),
+            ("family", "groups", ["%s, grace" % me]), ("add a group", "groups", [])])
+        grace = next(r for r in rows if r["text"] == "grace")
+        self.assertEqual((grace["sign"], grace.get("tool"), grace.get("more"), grace.get("page")), ("opens", None, [], None))
+        self.assertTrue(grace["children"].startswith("spark-shell://accounts/rows/user/"))
+        self.assertEqual([v["shown"] for v in rows[4]["step"]["values"]], ["off", "read only", "acts after you approve"])
+        self.assertEqual(walk_controls_ids(self, Provider, self.env), ["accounts:ai"])
+
+    def test_a_user_s_page_walks_its_account_type_and_log_in_your_own_is_facts(self):
+        me = self.accounts_here()
+        self.config("")
+        with Provider(["sh", str(REPO / "spark-shell"), "provide", "accounts"], self.env) as p:
+            rows = {r["text"]: r for r in p.rows("accounts")}
+            read = lambda uri: json.loads(p.ask("resources/read", {"uri": uri})["result"]["contents"][0]["text"])["rows"]
+            page = lambda: read(rows["grace"]["children"])
+            self.assertEqual([(r["text"], r.get("columns"), r.get("row_kind")) for r in page()], [
+                ("name", ["grace"], "fact"), ("full name", ["Grace Hopper"], "fact"), ("account type", [], "choice"), ("log in", [], "switch"),
+                ("set password", [], None), ("groups", ["grace, family"], "fact"), ("", [], None), ("remove", [], None)])
+            remove = page()[-1]
+            self.assertEqual((remove["tool"]["arguments"], [m["arguments"]["home"] for m in remove["more"]]), ({"name": "grace", "home": "keep"}, ["delete"]))
+            from mcp_client import walk_controls
+            done = walk_controls(self, p, "accounts", page=page)
+            self.assertEqual(done, ["accounts:user:grace:type", "accounts:user:grace:login"])
+            own = [(r["text"], r.get("row_kind")) for r in read(rows[me]["children"])]
+            self.assertEqual(own, [("name", "fact"), ("full name", "fact"), ("account type", "fact"), ("groups", "fact")])
+        said = (self.root / "sudo.log").read_text()
+        self.assertIn("role grace admin", said)
+        self.assertIn("disable grace", said)
+
     def config(self, text):
         (self.root / "config/spark-shell/config").write_text("DESKTOP=sway\n" + text)
+
+
+def walk_controls_ids(test, provider, env):   # the accounts page walked as home walks it: ai access, its one control
+    from mcp_client import walk_controls
+    with provider(["sh", str(REPO / "spark-shell"), "provide", "accounts"], env) as p:
+        return walk_controls(test, p, "accounts")
 
 
 def load_tests(loader, tests, pattern):   # group four's cases alone: the pages Pages walks run in home_controls_test

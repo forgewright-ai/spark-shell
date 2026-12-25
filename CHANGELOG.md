@@ -79,6 +79,17 @@
   a page with its count, save the document, move to trash. Look for
   scanners again is find scanners on the page; scan as PNG is scan as
   png.
+- Accounts starts with the users, then add a user; your account holds
+  ai access and change password, then groups, then passwords. A user's
+  row says its account type and opens its page: name, full name,
+  account type as a pick, log in as a switch, set password, groups and
+  remove. Your own page holds facts alone. What it may do leaves the
+  page.
+- Remove keeps the home folder; remove and delete the home folder is
+  among its actions.
+- Keyring is a switch, on when unlocked, and the passwords show while
+  it is on. Add a password and the saved ones stand under passwords
+  with no heading of their own.
 
 ## v0.237
 

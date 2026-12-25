@@ -8430,9 +8430,6 @@ msgstr "un recordatorio"
 msgid "a terminal"
 msgstr "una terminal"
 
-msgid "acts with your approval"
-msgstr "actúa con tu aprobación"
-
 msgid "added to %s"
 msgstr "agregado a %s"
 
@@ -8696,9 +8693,6 @@ msgstr "wallpaper: %s no es un archivo tuyo"
 
 msgid "wallpaper: %s is not a file that can be read"
 msgstr "wallpaper: %s no es un archivo que se pueda leer"
-
-msgid "what it may do"
-msgstr "lo que puede hacer"
 
 msgid "when"
 msgstr "cuándo"
@@ -9096,8 +9090,8 @@ msgstr "seleccionar"
 msgid "capture this window"
 msgstr "capturar esta ventana"
 
-msgid "change the password"
-msgstr "cambiar la contraseña"
+msgid "change password"
+msgstr "cambiar contraseña"
 
 msgid "eject"
 msgstr "expulsar"
@@ -9241,17 +9235,8 @@ msgstr "activa"
 msgid "logged in"
 msgstr "con sesión iniciada"
 
-msgid "logged in now"
-msgstr "con sesión iniciada ahora"
-
 msgid "name"
 msgstr "nombre"
-
-msgid "make standard"
-msgstr "hacer estándar"
-
-msgid "make administrator"
-msgstr "hacer administrador"
 
 msgid "less"
 msgstr "menos"
@@ -11577,9 +11562,6 @@ msgstr "pasa a ser %s"
 msgid "with a mouse"
 msgstr "con un ratón"
 
-msgid "AI access"
-msgstr "acceso de la IA"
-
 msgid "rename app"
 msgstr "cambiar nombre de la aplicación"
 
@@ -13137,3 +13119,49 @@ msgstr "el espaciado del inicio es spark-shell home spacing none, groups o rows"
 
 msgid "four layouts at most -- remove one first"
 msgstr "cuatro distribuciones como máximo -- quita una primero"
+
+
+msgid "ai access"
+msgstr "acceso de la ia"
+
+msgid "acts after you approve"
+msgstr "actúa tras tu aprobación"
+
+msgid "your account"
+msgstr "tu cuenta"
+
+msgid "add a user"
+msgstr "añadir un usuario"
+
+msgid "no accounts helper -- finish setup"
+msgstr "sin asistente de cuentas -- termina la configuración"
+
+msgid "%s, logged in"
+msgstr "%s, con sesión iniciada"
+
+msgid "no members"
+msgstr "sin miembros"
+
+msgid "add a member"
+msgstr "añadir un miembro"
+
+msgid "remove group"
+msgstr "quitar grupo"
+
+msgid "add a group"
+msgstr "añadir un grupo"
+
+msgid "account type"
+msgstr "tipo de cuenta"
+
+msgid "set password"
+msgstr "definir contraseña"
+
+msgid "remove and delete the home folder"
+msgstr "quitar y eliminar la carpeta personal"
+
+msgid "keyring"
+msgstr "llavero"
+
+msgid "add a password"
+msgstr "añadir contraseña"

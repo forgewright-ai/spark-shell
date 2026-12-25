@@ -10,7 +10,7 @@ const HELD: [(&str, &[&str]); 5] = [
     ("lan", &["lan", "vpn", "firewall"]),
     ("keyboard", &["keyboard", "mouse", "touchpad"]),
     ("printers", &["printers", "scanners"]),
-    ("accounts", &["passwords", "accounts"]),
+    ("accounts", &["accounts", "passwords"]),
 ];
 
 /// A section's own name, the heading it stands under on the page that holds it; the page's name is app::SETTINGS'.
@@ -244,7 +244,7 @@ mod tests {
         assert_eq!(held("lan"), Some(&["lan", "vpn", "firewall"][..]));
         assert_eq!(held("keyboard"), Some(&["keyboard", "mouse", "touchpad"][..]));
         assert_eq!(held("printers"), Some(&["printers", "scanners"][..]));
-        assert_eq!(held("accounts"), Some(&["passwords", "accounts"][..]));
+        assert_eq!(held("accounts"), Some(&["accounts", "passwords"][..]));
         assert_eq!(page_of("microphone"), "output");
         assert_eq!(page_of("wifi"), "wifi");
         assert_eq!(page_of("language"), "clock", "a row of time & language");

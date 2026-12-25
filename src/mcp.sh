@@ -456,12 +456,11 @@ provide_resource_special() {   # provide_resource_special ID METHOD URI -- one s
             else rpc_error "$1" -32002 "no printer at that uri"; fi ;;
         window:resources/read:spark-shell://window/rows/?*)
             rpc_result "$1" "$(provide_window_rows "$3" | jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}')" ;;
-        accounts:resources/read:spark-shell://accounts/page/?*)
+        accounts:resources/read:spark-shell://accounts/rows/user/?*)   # a user's page (group four)
             provide_person_ok || { rpc_error "$1" -32002 "an account's page is the person's"; return 0; }
-            _apn=$(jq -rn --arg s "${3#spark-shell://accounts/page/}" '$s | gsub("-"; "+") | gsub("_"; "/") | . + ("=" * ((4 - (length % 4)) % 4)) | @base64d' 2>/dev/null) || _apn=''
-            case $_apn in accounts:?*) _apn=${_apn#accounts:} ;; *) _apn='' ;; esac
+            _apn=$(files_unb64 "${3#spark-shell://accounts/rows/user/}") || _apn=''
             case $_apn in ''|*[!a-z0-9_-]*) rpc_error "$1" -32002 "no account at that uri"; return 0 ;; esac
-            if accounts_page "$_apn" > "$TMP/accounts.page"; then rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/accounts.page")"
+            if provide_accounts_user_page "$_apn" > "$TMP/accounts.page"; then rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/accounts.page")"
             else rpc_error "$1" -32002 "no account at that uri"; fi ;;
         system:resources/read:spark-shell://system/rows/?*)
             if provide_system_page "${3#spark-shell://system/rows/}" > "$TMP/system.page" 2>/dev/null && [ -s "$TMP/system.page" ]; then
@@ -635,6 +634,8 @@ provide_call_listed() {   # provide_call_listed ID -- the rows the host has are 
         [ "$PROVIDE_PAGE:$_name" != system:about_site ] || provide_system_page details >> "$TMP/rows.json"   # about's page: its project row
         case $PROVIDE_PAGE:$_name in printers:printers_test|printers:printers_pause|printers:printers_resume|printers:printers_remove)   # a printer's page
             printer_status 2>/dev/null | jq -r '.queues[]?.name' 2>/dev/null | while IFS= read -r _pqn; do provide_printers_page "$_pqn"; done >> "$TMP/rows.json" ;; esac
+        case $PROVIDE_PAGE:$_name in accounts:accounts_role|accounts:accounts_enable|accounts:accounts_disable|accounts:accounts_password|accounts:accounts_remove)   # a user's page
+            ! provide_person_ok || accounts_people | cut -f1 | while IFS= read -r _apn; do provide_accounts_user_page "$_apn"; done >> "$TMP/rows.json" ;; esac
         case $PROVIDE_PAGE:$_name in scanners:scanners_document|scanners:scanners_photo)   # a scanner's page
             scanner_status 2>/dev/null | jq -r '.scanners[]?.id' 2>/dev/null | while IFS= read -r _sci; do provide_scanner_page "$_sci"; done >> "$TMP/rows.json" ;; esac
         case $PROVIDE_PAGE:$_name in storage:storage_login|storage:storage_forget) netdrive_rows | cut -d "$US" -f1 | while IFS= read -r _nda; do provide_netdrive_page "$_nda"; done >> "$TMP/rows.json" ;; esac   # a network drive's page

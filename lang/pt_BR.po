@@ -8404,9 +8404,6 @@ msgstr "um lembrete"
 msgid "a terminal"
 msgstr "um terminal"
 
-msgid "acts with your approval"
-msgstr "age com a sua aprovação"
-
 msgid "added to %s"
 msgstr "adicionado a %s"
 
@@ -8667,9 +8664,6 @@ msgstr "wallpaper: %s não é um arquivo seu"
 
 msgid "wallpaper: %s is not a file that can be read"
 msgstr "wallpaper: %s não é um arquivo que possa ser lido"
-
-msgid "what it may do"
-msgstr "o que pode fazer"
 
 msgid "when"
 msgstr "quando"
@@ -9067,8 +9061,8 @@ msgstr "selecionar"
 msgid "capture this window"
 msgstr "capturar esta janela"
 
-msgid "change the password"
-msgstr "alterar a senha"
+msgid "change password"
+msgstr "alterar senha"
 
 msgid "eject"
 msgstr "ejetar"
@@ -9209,17 +9203,8 @@ msgstr "ativa"
 msgid "logged in"
 msgstr "com sessão iniciada"
 
-msgid "logged in now"
-msgstr "com sessão iniciada agora"
-
 msgid "name"
 msgstr "nome"
-
-msgid "make standard"
-msgstr "tornar padrão"
-
-msgid "make administrator"
-msgstr "tornar administrador"
 
 msgid "less"
 msgstr "menos"
@@ -11579,9 +11564,6 @@ msgstr "passa a ser %s"
 msgid "with a mouse"
 msgstr "com um mouse"
 
-msgid "AI access"
-msgstr "acesso da IA"
-
 msgid "rename app"
 msgstr "renomear aplicativo"
 
@@ -13141,3 +13123,49 @@ msgstr "o espaçamento do início é spark-shell home spacing none, groups ou ro
 
 msgid "four layouts at most -- remove one first"
 msgstr "quatro layouts no máximo -- remova um primeiro"
+
+
+msgid "ai access"
+msgstr "acesso da ia"
+
+msgid "acts after you approve"
+msgstr "age após sua aprovação"
+
+msgid "your account"
+msgstr "sua conta"
+
+msgid "add a user"
+msgstr "adicionar usuário"
+
+msgid "no accounts helper -- finish setup"
+msgstr "sem auxiliar de contas -- conclua a configuração"
+
+msgid "%s, logged in"
+msgstr "%s, com sessão iniciada"
+
+msgid "no members"
+msgstr "sem membros"
+
+msgid "add a member"
+msgstr "adicionar membro"
+
+msgid "remove group"
+msgstr "remover grupo"
+
+msgid "add a group"
+msgstr "adicionar um grupo"
+
+msgid "account type"
+msgstr "tipo de conta"
+
+msgid "set password"
+msgstr "definir senha"
+
+msgid "remove and delete the home folder"
+msgstr "remover e excluir a pasta pessoal"
+
+msgid "keyring"
+msgstr "chaveiro"
+
+msgid "add a password"
+msgstr "adicionar senha"

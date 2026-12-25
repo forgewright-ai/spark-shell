@@ -37,18 +37,19 @@ provide_vault_rows() {   # -> the passwords section's rows resource: the keyring
         [inputs | split("\t") | select(length >= 2)] as $e
         | ([if $st == "none" then {id: "passwords:fault", sign: "blank", text: "no keyring here", tool: null, more: [], columns: []},
                 {id: "passwords:why", sign: "blank", text: "spark-shell on desktop installs gnome-keyring", tool: null, more: [], columns: [], muted: true}
-            else {id: "passwords:keyring", sign: "blank", text: "the keyring", columns: [$said], more: [],
-                tool: (if $person == "" then null elif $st == "locked" then {name: "passwords_unlock", arguments: {}, ask: ["password"]} else {name: "passwords_lock", arguments: {}} end)} end]
+            elif $person == "" then {id: "passwords:keyring", sign: "blank", text: "keyring", columns: [$said], more: [], tool: null}
+            else {id: "passwords:keyring", sign: "blank", text: "keyring", columns: [], more: [], tool: null, row_kind: "switch",   # on when unlocked; the passwords show while it is (group four)
+                switch: {on: ($st == "unlocked"), turn_on: {name: "passwords_unlock", arguments: {}, ask: ["password"]}, turn_off: {name: "passwords_lock", arguments: {}}}} end]
           + (if $person == "" or $st != "unlocked" then [] else
-              [{id: "passwords:new", sign: "opens", text: "new password", columns: [], more: [], group: "saved",
+              [{id: "passwords:new", sign: "blank", text: "add a password", columns: [], more: [],
                 tool: {name: "passwords_add", arguments: {}, ask: ["name", "password"]}}]
-              + [$e[] | {id: ("passwords:entry:" + .[0]), sign: "blank", text: .[1], group: "saved",
+              + [$e[] | {id: ("passwords:entry:" + .[0]), sign: "blank", text: .[1],
                   columns: [[.[2], .[3]] | map(select(. != "")) | join(" " + $sep + " ")] | map(select(. != "")),
                   tool: {name: "passwords_copy", arguments: {id: .[0]}},
                   more: [{name: "passwords_rename", arguments: {id: .[0]}, ask: ["name"], said: "rename"},
-                         {name: "passwords_change", arguments: {id: .[0]}, ask: ["password"], said: "change the password"},
+                         {name: "passwords_change", arguments: {id: .[0]}, ask: ["password"], said: "change password"},
                          {name: "passwords_remove", arguments: {id: .[0]}, said: "remove"}]}]
-              + (if $others > 0 then [{id: "passwords:apps", sign: "blank", text: "\($others) saved by apps, kept as they are", tool: null, more: [], columns: [], muted: true, group: "saved"}] else [] end)
+              + (if $others > 0 then [{id: "passwords:apps", sign: "blank", text: "\($others) saved by apps, kept as they are", tool: null, more: [], columns: [], muted: true}] else [] end)
             end)) as $rows
         | {title: "passwords", state: $said, rows: $rows, short: [$rows[].id], private: true}' < "$TMP/vault.list"
     rm -f "$TMP/vault.list" "$TMP/vault.all"
