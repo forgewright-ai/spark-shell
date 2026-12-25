@@ -1,0 +1,216 @@
+{
+  "title": "ip address",
+  "state": "eth0 \u00b7 connected",
+  "rows": [
+    {
+      "id": "method",
+      "text": "method",
+      "columns": [],
+      "row_kind": "choice",
+      "step": {
+        "values": [
+          {
+            "shown": "automatic",
+            "sent": "automatic",
+            "tool": {
+              "name": "wired_auto",
+              "arguments": {
+                "device": "net:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              },
+              "said": "automatic"
+            }
+          },
+          {
+            "shown": "manual",
+            "sent": "manual",
+            "tool": {
+              "name": "wired_address",
+              "arguments": {
+                "device": "net:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "address": "192.0.2.9/24",
+                "gateway": "192.0.2.1"
+              },
+              "said": "manual"
+            }
+          },
+          {
+            "shown": "off",
+            "sent": "off",
+            "tool": {
+              "name": "wired_method",
+              "arguments": {
+                "device": "net:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "method": "off"
+              },
+              "said": "off"
+            }
+          },
+          {
+            "shown": "link-local only",
+            "sent": "link-local only",
+            "tool": {
+              "name": "wired_method",
+              "arguments": {
+                "device": "net:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "method": "link-local"
+              },
+              "said": "link-local only"
+            }
+          }
+        ],
+        "at": 0,
+        "kind": "pick"
+      },
+      "group": "ipv4"
+    },
+    {
+      "id": "address",
+      "text": "address",
+      "columns": [
+        "192.0.2.9/24"
+      ],
+      "muted": true,
+      "row_kind": "fact",
+      "group": "ipv4"
+    },
+    {
+      "id": "gateway",
+      "text": "gateway",
+      "columns": [
+        "192.0.2.1"
+      ],
+      "muted": true,
+      "row_kind": "fact",
+      "group": "ipv4"
+    },
+    {
+      "id": "dns",
+      "text": "dns",
+      "columns": [
+        "automatic"
+      ],
+      "tool": {
+        "name": "wired_dns",
+        "arguments": {
+          "device": "net:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "ask": [
+          "servers"
+        ],
+        "said": "dns"
+      },
+      "row_kind": "text",
+      "group": "ipv4"
+    },
+    {
+      "id": "ipv6:method",
+      "text": "method",
+      "columns": [],
+      "row_kind": "choice",
+      "step": {
+        "values": [
+          {
+            "shown": "automatic",
+            "sent": "automatic",
+            "tool": {
+              "name": "wired_auto",
+              "arguments": {
+                "device": "net6:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              },
+              "said": "automatic"
+            }
+          },
+          {
+            "shown": "manual",
+            "sent": "manual",
+            "tool": {
+              "name": "wired_address",
+              "arguments": {
+                "device": "net6:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "address": "2001:db8::9/64",
+                "gateway": "fe80::1"
+              },
+              "said": "manual"
+            }
+          },
+          {
+            "shown": "off",
+            "sent": "off",
+            "tool": {
+              "name": "wired_method",
+              "arguments": {
+                "device": "net6:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "method": "off"
+              },
+              "said": "off"
+            }
+          },
+          {
+            "shown": "link-local only",
+            "sent": "link-local only",
+            "tool": {
+              "name": "wired_method",
+              "arguments": {
+                "device": "net6:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "method": "link-local"
+              },
+              "said": "link-local only"
+            }
+          }
+        ],
+        "at": 0,
+        "kind": "pick"
+      },
+      "group": "ipv6"
+    },
+    {
+      "id": "ipv6:address",
+      "text": "address",
+      "columns": [
+        "2001:db8::9/64"
+      ],
+      "muted": true,
+      "row_kind": "fact",
+      "group": "ipv6"
+    },
+    {
+      "id": "ipv6:gateway",
+      "text": "gateway",
+      "columns": [
+        "fe80::1"
+      ],
+      "muted": true,
+      "row_kind": "fact",
+      "group": "ipv6"
+    },
+    {
+      "id": "ipv6:dns",
+      "text": "dns",
+      "columns": [
+        "automatic"
+      ],
+      "tool": {
+        "name": "wired_dns",
+        "arguments": {
+          "device": "net6:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "ask": [
+          "servers"
+        ],
+        "said": "dns"
+      },
+      "row_kind": "text",
+      "group": "ipv6"
+    }
+  ],
+  "short": [
+    "method",
+    "address",
+    "gateway",
+    "dns",
+    "ipv6:method",
+    "ipv6:address",
+    "ipv6:gateway",
+    "ipv6:dns"
+  ]
+}

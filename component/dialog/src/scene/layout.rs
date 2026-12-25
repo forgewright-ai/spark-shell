@@ -351,6 +351,8 @@ fn group_column(pen: &Pen, rows: &[Row], at: usize, area: Area, said: Option<f64
                     },
             ),
             K::Dest(name, words, _) if !words.is_empty() => Some(cells(name) as f64 * m.cw),
+            K::Stated(name, _) => Some(cells(name) as f64 * m.cw),
+            K::Pair(name, _) if !name.is_empty() => Some(cells(&spark_theme::lang::tr(name)) as f64 * m.cw),
             K::File { name, dir, .. } => Some((cells(name) + usize::from(*dir)).min(30) as f64 * m.cw + m.px(DRAWN + DRAWN_AIR)),
             _ => None,
         })
@@ -599,7 +601,8 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
     }
     let mut e = c.end;
     if *tail {
-        e -= pen.opens_at(e, mid, t.muted) + m.air(END_AIR);
+        // a dimmed row's chevron is dimmed with it
+        e -= pen.opens_at(e, mid, if *muted { t.dim } else { t.muted }) + m.air(END_AIR);
     } else if c.beside && !key.is_empty() {
         e -= (m.px(CHEVRON) * 12.0 / 16.0).round() + m.air(END_AIR);
     }
@@ -618,8 +621,9 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
         (c.area.left + c.column).max(nx)
     };
     // a Wi-Fi network's signal: the bar's icon after the name, a space after it, as tall as the text stands
-    let mark = signal.map(|v| (crate::signal::icon(v), m.up.round()));
-    let mark_w = mark.map_or(0.0, |(_, side)| m.cw + side);
+    let mark = signal.map(|v| (crate::signal::icon(v.level), m.up.round()));
+    let lock = signal.is_some_and(|v| v.lock);
+    let mark_w = mark.map_or(0.0, |(_, side)| (m.cw + side) * if lock { 2.0 } else { 1.0 });
     let room = if words.is_empty() {
         e - nx
     } else {
@@ -628,7 +632,11 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
     let ink = if *muted { t.muted } else { t.ink };
     let signed = |pen: &mut Pen, x: f64, base: f64| {
         if let Some((drawing, side)) = mark {
-            pen.drawn(drawing, x + m.cw, (base - m.px(BASELINE) - side / 2.0).round(), side, ink);
+            let y = (base - m.px(BASELINE) - side / 2.0).round();
+            pen.drawn(drawing, x + m.cw, y, side, ink);
+            if lock {
+                pen.drawn("lock", x + 2.0 * m.cw + side, y, side, ink);
+            }
         }
     };
     // a row two rows high or more holds a name too long for one: cut at a word, the rest under it, a line a row
@@ -662,8 +670,16 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
     // no words, never an ellipsis on the chevron, as a place's
     let wx = wx.max(nx + w + m.air(VALUE_AIR));
     if !words.is_empty() && e - wx >= 2.0 * m.sw {
-        let words = pen.fit(words, Size::Small, e - wx);
-        pen.text(wx, base, &words, Size::Small, if *accent { t.accent } else { small(t, on) }, false);
+        // on a section's page and those it opens a row's one value is the text's size, as a fact's and a pick's
+        // beside it: a device's paired, ip address's dns (the UI/UX manager, 2026-12-25); in a list, home's finds,
+        // and a summary of several (a program's processes), the smaller text
+        let size = if c.shape.values && !*far && !words.contains(crate::ui::SEP) {
+            Size::Main
+        } else {
+            Size::Small
+        };
+        let words = pen.fit(words, size, e - wx);
+        pen.text(wx, base, &words, size, if *accent { t.accent } else { small(t, on) }, false);
     }
 }
 
@@ -698,14 +714,16 @@ fn words(pen: &mut Pen, c: &Placed, text: &str, size: Size, muted: bool, bold: b
     pen.text(c.x, base, &text, size, if muted { t.muted } else { t.ink }, bold);
 }
 
+/// A fact of a page: one look with every fact (the UI/UX manager, 2026-12-25), its name in the text's size and ink, its
+/// value at the value column in the same size, muted; a long value's next lines under it at that column.
 fn pair(pen: &mut Pen, c: &Placed, label: &str, value: &str) {
+    if !label.is_empty() {
+        return stated(pen, c, &spark_theme::lang::tr(label), value);
+    }
     let (m, t, x) = (*pen.m, pen.t, c.x);
-    let base = c.mid + m.px(BASELINE);
-    let label = pen.fit(&spark_theme::lang::tr(label), Size::Small, m.px(150.0));
-    pen.text(x, base, &label, Size::Small, t.muted, false);
-    let vx = x + m.px(168.0);
+    let vx = (c.area.left + c.column).max(x);
     let value = pen.fit(value, Size::Main, (c.end - vx).max(4.0 * m.cw));
-    pen.text(vx, base, &value, Size::Main, t.ink, false);
+    pen.text(vx, c.mid + m.px(BASELINE), &value, Size::Main, t.muted, false);
 }
 
 fn fact(pen: &mut Pen, c: &Placed, label: &str, value: &str) {
@@ -723,7 +741,14 @@ fn stated(pen: &mut Pen, c: &Placed, name: &str, value: &str) {
     let (m, t, x) = (*pen.m, pen.t, c.x);
     let base = c.mid + m.px(BASELINE);
     let vx = (c.area.left + c.column).max(x);
-    let name = pen.fit(name, Size::Main, (vx - m.air(VALUE_AIR) - x).max(6.0 * m.cw));
+    // the name is our word, whole where the row holds it: a long one (es "velocidad del enlace") puts its value
+    // further, and the value is cut, never the name (the UI/UX manager, 2026-12-25)
+    let value_w = pen.width(value, Size::Main).min(8.0 * m.cw);
+    let name = pen.fit(
+        name,
+        Size::Main,
+        (c.end - x - m.air(VALUE_AIR) - value_w).max(vx - m.air(VALUE_AIR) - x).max(6.0 * m.cw),
+    );
     let w = pen.text(x, base, &name, Size::Main, t.ink, c.bold);
     let vx = vx.max(x + w + m.air(VALUE_AIR));
     let value = pen.fit(value, Size::Main, c.end - vx);

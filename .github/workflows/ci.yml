@@ -323,6 +323,7 @@ jobs:
           python3 -I test/session_lang_test.py
           python3 -I test/mpv_test.py
           python3 -I test/printers_test.py
+          python3 -I test/system_controls_test.py -v   # group four's pages, each case by name
           python3 -I test/scanners_test.py
           python3 -I test/storage_test.py -v   # each test by name, so a new one shows its own ok line
           python3 -I test/netdrive_test.py
@@ -347,6 +348,7 @@ jobs:
           python3 -I test/display_test.py
           python3 -I test/sound_test.py
           python3 -I test/home_controls_test.py
+          python3 -I test/network_controls_test.py
           python3 -I test/layout_test.py
           python3 -I test/home_test.py
           python3 -I test/wifi_test.py
@@ -751,6 +753,7 @@ jobs:
           name: spark-guard-x86_64-linux-gnu
           path: guard-build
       - name: spark-shell on as a plain user, the config read by sway, a headless sway with a foot in it
+        id: proofs
         # sway's package on Arch, Void and Fedora sets cap_sys_nice on the
         # binary; a container's bounding set lacks it, so a plain user's
         # execve of that file says EPERM. A copy carries no capability.
@@ -759,51 +762,57 @@ jobs:
           useradd -m -s /bin/bash ada
           chmod -R a+rX "$GITHUB_WORKSPACE"
           mkdir -p /opt/nocap && cp "$(command -v sway)" /opt/nocap/sway && chmod 755 /opt/nocap/sway
+          # every proof runs, and the step fails at its end with the name of each that failed: one stopped at the first
+          # hid 650 of 737 checks behind an old word (2026-12-24). What prepares them still ends the step at once
+          red=''
+          ada() { su ada -c "$1" || { rc=$?; name=$(printf '%s' "$1" | grep -oE '[a-z0-9_]+[.](py|sh)' | tail -1); red="$red $name"; echo "::error::$name failed (exit $rc)"; }; }
           cp test/desktop_proof.sh /tmp/desktop_proof.sh
           chmod 755 /tmp/desktop_proof.sh
-          su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH python3 -I '$GITHUB_WORKSPACE/test/layout_desktop_proof.py'"
+          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH python3 -I '$GITHUB_WORKSPACE/test/layout_desktop_proof.py'"
           chmod 755 winpad-build/spark-winpad bar-build/spark-bar
           # the window keys with the pad's build: its strip changes the space on every family, swaybar or not (openSUSE has none)
-          su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_WINPAD='$GITHUB_WORKSPACE/winpad-build/spark-winpad' python3 -I '$GITHUB_WORKSPACE/test/window_desktop_proof.py'"
-          su ada -c "SPARK_SHELL_FENCE=ci REPO='$GITHUB_WORKSPACE' SWAY_NOCAP=/opt/nocap sh /tmp/desktop_proof.sh"
+          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_WINPAD='$GITHUB_WORKSPACE/winpad-build/spark-winpad' python3 -I '$GITHUB_WORKSPACE/test/window_desktop_proof.py'"
+          ada "SPARK_SHELL_FENCE=ci REPO='$GITHUB_WORKSPACE' SWAY_NOCAP=/opt/nocap sh /tmp/desktop_proof.sh"
           # the pad on this family's sway: windows on the pad by the keys, a click and Super+minus bring them back, the bar's block, hide
-          su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_WINPAD='$GITHUB_WORKSPACE/winpad-build/spark-winpad' python3 -I '$GITHUB_WORKSPACE/test/winpad_desktop_proof.py' \$HOME/proof/pad"
+          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_WINPAD='$GITHUB_WORKSPACE/winpad-build/spark-winpad' python3 -I '$GITHUB_WORKSPACE/test/winpad_desktop_proof.py' \$HOME/proof/pad"
           # the voice on this family's sway: a stand-in engine's words typed into a terminal at its prompt, the mic on its band and the meter at the band's right end
           chmod 755 ear-build/spark-ear; ear-build/spark-ear --version
-          su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_WINPAD='$GITHUB_WORKSPACE/winpad-build/spark-winpad' python3 -I '$GITHUB_WORKSPACE/test/voice_desktop_proof.py' \$HOME/proof/voice"
+          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_WINPAD='$GITHUB_WORKSPACE/winpad-build/spark-winpad' python3 -I '$GITHUB_WORKSPACE/test/voice_desktop_proof.py' \$HOME/proof/voice"
           # the bar on this family's sway: the frame, the framed workspaces, the pins, the audio controls by pointer and by key, both edges, two screens; and the pad on the bar
           bar-build/spark-bar --version
-          su ada -c "LANG=$BAR_LANG SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_WINPAD='$GITHUB_WORKSPACE/winpad-build/spark-winpad' SPARK_SHELL_BAR='$GITHUB_WORKSPACE/bar-build/spark-bar' python3 -I '$GITHUB_WORKSPACE/test/bar_desktop_proof.py' \$HOME/proof/bar"
+          ada "LANG=$BAR_LANG SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_WINPAD='$GITHUB_WORKSPACE/winpad-build/spark-winpad' SPARK_SHELL_BAR='$GITHUB_WORKSPACE/bar-build/spark-bar' python3 -I '$GITHUB_WORKSPACE/test/bar_desktop_proof.py' \$HOME/proof/bar"
           # the clipboard's history on this family's own wl-clipboard: a copy kept, a password manager's hint (the dialog's clip) and wl-copy --sensitive left out, the watcher started again, off leaves nothing
           chmod 755 dialog-build/spark-dialog
-          su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/clipboard_desktop_proof.py'"
+          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/clipboard_desktop_proof.py'"
           # the notifications server's signals over a private session bus: each Notify closes once, nothing after its close, no app's word on another's id
-          su ada -c "HOME=\$(mktemp -d) SPARK_SHELL_FENCE=ci python3 -I -W ignore::DeprecationWarning '$GITHUB_WORKSPACE/test/notifications_bus_test.py'"   # a scratch HOME, as the test refuses the real one
+          ada "HOME=\$(mktemp -d) SPARK_SHELL_FENCE=ci python3 -I -W ignore::DeprecationWarning '$GITHUB_WORKSPACE/test/notifications_bus_test.py'"   # a scratch HOME, as the test refuses the real one
           # sign-in, lock & idle: the root step's checks, the picture's, and a cinematic work's picture made a PNG by this family's rsvg-convert
-          su ada -c "HOME=\$(mktemp -d) python3 -I '$GITHUB_WORKSPACE/test/device_test.py' -v"
+          ada "HOME=\$(mktemp -d) python3 -I '$GITHUB_WORKSPACE/test/device_test.py' -v"
           # the lock before a sleep under logind, against a stand-in manager on a private bus: the lock runs before the delay is let go, and a lock that hangs is cut at its wait
-          su ada -c "SPARK_SHELL_FENCE=ci python3 -I '$GITHUB_WORKSPACE/test/sleep_lock_test.py'"
+          ada "SPARK_SHELL_FENCE=ci python3 -I '$GITHUB_WORKSPACE/test/sleep_lock_test.py'"
           # the lock for real on this family's sway: no key reaches the session while it is up, a wrong password and a killed lock leave it locked, the right password through PAM unlocks. This container's PAM service for the lock asks for the proof's own word, written here and nowhere else
           python3 -I "$GITHUB_WORKSPACE/test/lock_desktop_proof.py" --pam > /etc/pam.d/spark-shell-lock
           python3 -I "$GITHUB_WORKSPACE/test/lock_desktop_proof.py" --pam-word > /usr/local/bin/spark-shell-lock-proof && chmod 755 /usr/local/bin/spark-shell-lock-proof
-          su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/lock_desktop_proof.py' \$HOME/proof/lock"
+          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/lock_desktop_proof.py' \$HOME/proof/lock"
           # S1 on this family's sway: the memory guard's last word over a full-screen terminal, which keeps the keys and a click beside the card; another app's critical card under it; not over the lock
-          su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_BAR='$GITHUB_WORKSPACE/bar-build/spark-bar' SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/s1_desktop_proof.py' \$HOME/proof/s1"
+          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_BAR='$GITHUB_WORKSPACE/bar-build/spark-bar' SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/s1_desktop_proof.py' \$HOME/proof/s1"
           # the timer on this family's sway (#a5-timer): two typed over the calendar, one paused by Enter, the stopwatch's new laps by F7, the time left on the bar, an end rung within a second; pictures in proof/timer
-          su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_BAR='$GITHUB_WORKSPACE/bar-build/spark-bar' SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/timer_desktop_proof.py' \$HOME/proof/timer"
+          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_BAR='$GITHUB_WORKSPACE/bar-build/spark-bar' SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/timer_desktop_proof.py' \$HOME/proof/timer"
           # the login screen's card on this family's sway, speaking greetd's protocol to a stand-in in the proof's own folder: it draws, a wrong password is refused and the card stays, the right one asks for the user's login shell. The card and the protocol, not PAM
-          su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/login_card_proof.py' \$HOME/proof/login"
+          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/login_card_proof.py' \$HOME/proof/login"
           # the screen's hold on this family's sway and bus. On a bus of the test's own, the service: a hold by its cookie, let go by its own caller alone, gone with a caller that leaves, sixteen a caller, the helper counted when it dies. Then for real: a caller holds through the screen saver name and the dialog's idle watcher does not fire; it fires again from zero when the caller lets go, leaves the bus, or the service is killed
-          su ada -c "HOME=\$(mktemp -d) python3 -I '$GITHUB_WORKSPACE/test/screen_hold_test.py'"
-          su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/hold_desktop_proof.py' \$HOME/proof/hold"
+          ada "HOME=\$(mktemp -d) python3 -I '$GITHUB_WORKSPACE/test/screen_hold_test.py'"
+          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/hold_desktop_proof.py' \$HOME/proof/hold"
           # force quit by the keys on this family's sway: Super+q twice on a window that stays opens home at the windows; its row's close, then end;
           # on System's running page end, then force, on a program that ignores TERM; each through the question page, a picture of each state
-          su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/force_quit_proof.py' \$HOME/proof/quit"
+          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/force_quit_proof.py' \$HOME/proof/quit"
           # an app opened with Enter from home's apps takes the screen and home steps aside, foot and a slow app (the owner, v0.221); pictures in proof/launch
-          su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/launch_desktop_proof.py' \$HOME/proof/launch"
+          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/launch_desktop_proof.py' \$HOME/proof/launch"
           # a theme's picture preview where no thumbnailer is: Mars Conquest's page, a planted square thumb gone, the preview 960 wide in the photo's shape (the owner, v0.221); a picture in proof/preview
-          su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/preview_desktop_proof.py' \$HOME/proof/preview"
+          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/preview_desktop_proof.py' \$HOME/proof/preview"
+          [ -z "$red" ] || { echo "failed:$red"; exit 1; }
       - name: the memory guard under real pressure, in a 256 MB cgroup of its own (test/memory_proof.py)
+        if: ${{ !cancelled() && steps.proofs.conclusion != 'skipped' }}   # a desktop proof that failed hides neither this nor the journeys
         # root makes the cgroup; the guard, spark-shell and everything in the
         # cgroup run as the plain user. Three hogs are stopped before the
         # kernel's own killer acts, stand-ins named sway and foot live, and the
@@ -820,7 +829,7 @@ jobs:
         # narrow turned screen: what stands, what is seen, what runs. A verdict
         # of NOT-RUN fails too, by its own name: nothing was said of the tree.
         # One family a push, two on main: the desktop is the same programs
-        if: matrix.family == 'void' || (github.ref == 'refs/heads/main' && matrix.family == 'debian')
+        if: ${{ !cancelled() && steps.proofs.conclusion != 'skipped' && (matrix.family == 'void' || (github.ref == 'refs/heads/main' && matrix.family == 'debian')) }}
         run: |
           chmod 755 dialog-build/spark-dialog
           rc=0

@@ -37,13 +37,14 @@ fn ink(s: &spark_dialog::scene::Scene, points: f64, word: &str) -> Option<(f64, 
     })
 }
 
-/// The scenes of the firewall and window pages at `points`, in the window.
+/// The scenes of the power and window pages at `points`, in the window: power under settings (the firewall is on
+/// network and the battery a group on power since groups three and four, so no page here stands a level lower).
 fn scenes(points: f64) -> (spark_dialog::scene::Scene, spark_dialog::scene::Scene) {
     let pages = common::page_fixtures();
     let rows = |label: &str| pages.iter().find(|(l, _)| l == label).map(|(_, r)| r.clone()).expect("the page");
     let m = common::at_points(points);
     (
-        common::page_scene_at("firewall", &rows("firewall"), 600.0, 834.0, &m),
+        common::page_scene_at("power", &rows("power"), 600.0, 834.0, &m),
         common::page_scene_at("window", &rows("window"), 600.0, 834.0, &m),
     )
 }
@@ -61,18 +62,14 @@ fn every_gap_grows_with_the_text() {
             Some(g) if g >= least => {}
             g => found.push(format!("{what} at {p} points: {g:?}, under {least:.2}")),
         };
-        let (firewall, window) = scenes(p);
-        let slash = ink(&firewall, p, "/");
+        let (power, window) = scenes(p);
+        let slash = ink(&power, p, "/");
         check(
-            "network to its slash",
-            ink(&firewall, p, "network").zip(slash).map(|(n, s)| s.0 - n.1),
+            "settings to its slash",
+            ink(&power, p, "settings").zip(slash).map(|(n, s)| s.0 - n.1),
             least(7.0),
         );
-        check(
-            "the slash to firewall",
-            slash.zip(ink(&firewall, p, "firewall")).map(|(s, f)| f.0 - s.1),
-            least(7.0),
-        );
+        check("the slash to power", slash.zip(ink(&power, p, "power")).map(|(s, f)| f.0 - s.1), least(7.0));
         let note = ink(&window, p, "current");
         check(
             "workspace 3 to its note",

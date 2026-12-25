@@ -413,7 +413,7 @@ class Joins(unittest.TestCase):
             with self.subTest(change=change), self.assertRaisesRegex(wifi.Refused, "receipt is unavailable"):
                 join.load(self.folder, token)
 
-    def turned(self, pattern="the network did not accept the connection \\(check its password\\); the previous connection was restored$"):
+    def turned(self, pattern="the network did not accept the connection \\(check its password\\), the network in use before is back$"):
         """A join the network turns down: what it says, in how many waits."""
         self.native.turned, waits = True, []
         with patch.object(join.time, "sleep", waits.append), self.assertRaisesRegex(wifi.Refused, "^" + pattern) as failure:
@@ -453,13 +453,13 @@ class Joins(unittest.TestCase):
     def test_an_open_network_that_does_not_connect_names_no_password(self):
         self.native.points["/ap/0"].update(Flags=0, RsnFlags=0)
         self.target, self.password = self.native.around()[0]["id"], ""
-        self.turned("the Wi-Fi join failed; the previous connection was restored$")
+        self.turned("the Wi-Fi join failed, the network in use before is back$")
 
     def test_a_hidden_network_that_does_not_connect_names_what_to_check(self):
         # NetworkManager gives up a name no network answers to as it does a key the network turns down
         self.native.turned = True
         interface = self.native.interface()["id"]
-        restored = "; the previous connection was restored$"
+        restored = ", the network in use before is back$"
         for security, password, told in (("wpa2", self.password, "the hidden network did not connect \\(check its name and password\\)"),
                                          ("open", "", "the hidden network did not connect \\(check its name\\)")):
             with self.subTest(security=security), self.assertRaisesRegex(wifi.Refused, "^" + told + restored) as failure:
@@ -469,7 +469,7 @@ class Joins(unittest.TestCase):
 
     def test_a_join_this_account_is_not_allowed_says_so(self):
         # an account polkit gives no right to change NetworkManager's profiles (VM: over ssh, no local session):
-        # it said only "the Wi-Fi join failed; the previous connection was restored"
+        # it said only "the Wi-Fi join failed, the network in use before is back"
         self.native.forbidden = True
         with self.assertRaisesRegex(wifi.Refused, "^NetworkManager denied this account permission to join a network$") as failure:
             self.connect()

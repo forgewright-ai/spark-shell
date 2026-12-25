@@ -142,6 +142,9 @@ pub(super) fn in_place(app: &App, n: usize, items: &[Item]) -> bool {
         && app.came_from.last().is_some_and(|v| *v != View::Home)
         && app.parent_level().is_some()
         && !items.iter().any(|it| app.next_level(it).is_some())
+        // nor one whose items have actions of their own beside Enter's: a device's disconnect and forget show in the pane, as a wi-fi
+        // network's and a printer's do (the UI/UX manager, 2026-12-25)
+        && !items.iter().any(|it| app.row_ref(it).is_some_and(|r| r.tool.is_some() && r.step.is_none() && r.switch.is_none() && !r.more.is_empty()))
 }
 
 /// The columns drawn, when the window is wide enough and the page takes them; false leaves the page to its body.

@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the wire: the MCP server on stdio, one process on fd 3
 # sets: PROVIDE_POLL PROVIDE_WATCHED WANT_UNDO
-# reads: ANIMATION_NAMES CONFIG FONT_FACES GLYPH_FAMILIES LOGIN_ETC NL OS PROVIDE_DIALOG_SECTIONS PROVIDE_LINE_MAX PROVIDE_PROTOCOL PROVIDE_SECTIONS REPO ROOT ROW_KINDS ROW_SAID SYSTEM_CHECK TAB THEME_ENV THEME_KEYS THUMB_DIR TMP
+# reads: ANIMATION_NAMES CONFIG FONT_FACES GLYPH_FAMILIES LOGIN_ETC NL OS PROVIDE_DIALOG_SECTIONS PROVIDE_LINE_MAX PROVIDE_PROTOCOL PROVIDE_SECTIONS REPO ROOT ROW_KINDS ROW_SAID SYSTEM_CHECK TAB THEME_ENV THEME_KEYS THUMB_DIR TMP US
 # only MCP on the wire: fd 1 goes to stderr; the loop alone writes fd 3
 rpc_send() { ( printf '%s\n' "$1" >&3 ) 2>/dev/null || :; }   # a subshell: a closed wire ends it, never the provider
 rpc_result_file() {   # ID [FILE] -- a result from a file or stdin, without copying it through a shell argument
@@ -154,7 +154,7 @@ provide_main() {   # provide_main SECTION
     # read -t where a timeout says so with a status over 128: bash from 4 on. bash 3.2 (macOS's sh) answers 1, as the
     # clock's end does, and dash has no -t; both read as before
     PROVIDE_TICK_WAIT=''; [ "${BASH_VERSINFO:-0}" -lt 4 ] || PROVIDE_TICK_WAIT='-t 1'
-    PROVIDE_INITIALIZED=''; PROVIDE_READY=''; CLIENT_ELICITATION=''; WATCH=''; READER=''; CALL_WORKER=''; CALL_TICKER=''; SUBSCRIBED=''; POKE_HELD=''; PLOCK=$TMP/in.lock; PROOTS=$TMP/roots; CLIENT_ROOTS=''; CLIENT_PAIRING=''; : > "$PROOTS"; : > "$TMP/subscriptions"
+    PROVIDE_INITIALIZED=''; PROVIDE_READY=''; CLIENT_ELICITATION=''; WATCH=''; READER=''; CALL_WORKER=''; CALL_TICKER=''; SUBSCRIBED=''; POKE_HELD=''; PLOCK=$TMP/in.lock; FIREWALL_TMP=$TMP; PROOTS=$TMP/roots; CLIENT_ROOTS=''; CLIENT_PAIRING=''; : > "$PROOTS"; : > "$TMP/subscriptions"
     _subscription_index=0
     REM_DELETED=$TMP/deleted   # kept for undo until the provider ends
     LAYOUT_DELETED=$TMP/deleted-layouts
@@ -439,22 +439,27 @@ provide_resource_special() {   # provide_resource_special ID METHOD URI -- one s
             _psn=${3#spark-shell://display/rows/screen/}
             if case $_psn in */modes) provide_screen_modes "${_psn%/modes}" ;; *) provide_screen_rows "$_psn" ;; esac > "$TMP/screen.json"; then rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/screen.json")"
             else rpc_error "$1" -32002 "no screen at that uri"; fi ;;
-        lan:resources/read:spark-shell://lan/rows/network/?*|wifi:resources/read:spark-shell://wifi/rows/network/?*)
-            if provide_network_rows "$sec" "${3##*/}" > "$TMP/network.rows"; then rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/network.rows")"
+        wired:resources/read:spark-shell://wired/rows/network/?*|wifi:resources/read:spark-shell://wifi/rows/network/?*)
+            if provide_network_rows "$sec" "${3##*/}" > "$TMP/network.rows"; then rpc_result "$1" "$(jq -c --arg u "$3" "$ROW_KINDS"' kinded | {contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/network.rows")"
             else rpc_error "$1" -32002 "$(tl "no network interface at that uri")"; fi ;;
         printers:resources/read:spark-shell://printers/rows/add)
             provide_printers_add > "$TMP/printers.page"; rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/printers.page")" ;;
+        scanners:resources/read:spark-shell://scanners/rows/scanner/?*)   # a scanner's page (group four)
+            if _sci=$(files_unb64 "${3#spark-shell://scanners/rows/scanner/}") && provide_scanner_page "$_sci" > "$TMP/scanners.page"; then rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/scanners.page")"
+            else rpc_error "$1" -32002 "no scanner at that uri"; fi ;;
+        storage:resources/read:spark-shell://storage/rows/drive/?*)   # a network drive's page (group four)
+            if _nda=$(files_unb64 "${3#spark-shell://storage/rows/drive/}") && provide_netdrive_page "$_nda" > "$TMP/storage.page"; then rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/storage.page")"
+            else rpc_error "$1" -32002 "no network drive at that uri"; fi ;;
         printers:resources/read:spark-shell://printers/rows/printer/?*)
             if provide_printers_page "${3#spark-shell://printers/rows/printer/}" > "$TMP/printers.page"; then rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/printers.page")"
             else rpc_error "$1" -32002 "no printer at that uri"; fi ;;
         window:resources/read:spark-shell://window/rows/?*)
             rpc_result "$1" "$(provide_window_rows "$3" | jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}')" ;;
-        accounts:resources/read:spark-shell://accounts/page/?*)
+        accounts:resources/read:spark-shell://accounts/rows/user/?*)   # a user's page (group four)
             provide_person_ok || { rpc_error "$1" -32002 "an account's page is the person's"; return 0; }
-            _apn=$(jq -rn --arg s "${3#spark-shell://accounts/page/}" '$s | gsub("-"; "+") | gsub("_"; "/") | . + ("=" * ((4 - (length % 4)) % 4)) | @base64d' 2>/dev/null) || _apn=''
-            case $_apn in accounts:?*) _apn=${_apn#accounts:} ;; *) _apn='' ;; esac
+            _apn=$(files_unb64 "${3#spark-shell://accounts/rows/user/}") || _apn=''
             case $_apn in ''|*[!a-z0-9_-]*) rpc_error "$1" -32002 "no account at that uri"; return 0 ;; esac
-            if accounts_page "$_apn" > "$TMP/accounts.page"; then rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/accounts.page")"
+            if provide_accounts_user_page "$_apn" > "$TMP/accounts.page"; then rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/accounts.page")"
             else rpc_error "$1" -32002 "no account at that uri"; fi ;;
         system:resources/read:spark-shell://system/rows/?*)
             if provide_system_page "${3#spark-shell://system/rows/}" > "$TMP/system.page" 2>/dev/null && [ -s "$TMP/system.page" ]; then
@@ -551,6 +556,7 @@ provide_call() {   # provide_call ID PARAMS -- a tool call: the arguments checke
     [ "$sec" != passwords ] || { provide_special "$1" provide_vault_call "$1" "$_name" "$_args"; return 0; }   # the keyring: its own steps, a person's alone
     [ "$sec" != accounts ] || { provide_special "$1" provide_accounts_call "$1" "$_name" "$_args"; return 0; }   # the accounts: the root helper's steps, a person's alone
     [ "$sec" != vpn ] || { provide_special "$1" provide_vpn_call "$1" "$_name" "$_args"; return 0; }
+    [ "$sec:$_name" != firewall:firewall_read ] || firewall_read_start   # here, not in the call's own process: the helper outlives it
     [ "$sec" != firewall ] || { provide_special "$1" provide_firewall_call "$1" "$_name" "$_args"; return 0; }
     # a tool another section owns, on this page (provide_borrowed): it runs as its own section's, and the answer is this
     # page's rows
@@ -558,9 +564,9 @@ provide_call() {   # provide_call ID PARAMS -- a tool call: the arguments checke
     provide_special "$1" provide_call_run "$1"
     sec=$PROVIDE_PAGE
 }
-provide_borrowed() {   # provide_borrowed TOOL -- whether this page shows a row of another section's that runs TOOL: the low
-    # battery switches stand on the battery's page, their tools power's (line 084); the language on time & language's
-    case $sec:$1 in bat:power_battery_warning|bat:power_battery_shutdown|clock:language_use) return 0 ;; esac
+provide_borrowed() {   # provide_borrowed TOOL -- whether this page shows a row of another section's that runs TOOL: the language
+    # on time & language's; about's project row stands on system's about page (group four)
+    case $sec:$1 in clock:language_use|system:about_site) return 0 ;; esac
     return 1
 }
 provide_call_run() {   # native preflight, execution and readback share one monitored lifetime
@@ -624,6 +630,12 @@ provide_call_listed() {   # provide_call_listed ID -- the rows the host has are 
         [ -s "$TMP/rows.last" ] || provide_rows "$PROVIDE_PAGE" > "$TMP/rows.last"
         cat "$TMP/rows.last" > "$TMP/rows.json"
         [ "$sec" != bar ] || provide_rows bar pad >> "$TMP/rows.json"   # the minimized windows' page counts too
+        [ "$PROVIDE_PAGE:$_name" != system:about_site ] || provide_system_page details >> "$TMP/rows.json"   # about's page: its project row
+        case $PROVIDE_PAGE:$_name in printers:printers_test|printers:printers_pause|printers:printers_resume|printers:printers_remove)   # a printer's page
+            printer_status 2>/dev/null | jq -r '.queues[]?.name' 2>/dev/null | while IFS= read -r _pqn; do provide_printers_page "$_pqn"; done >> "$TMP/rows.json" ;; esac
+        case $PROVIDE_PAGE:$_name in scanners:scanners_document|scanners:scanners_photo)   # a scanner's page
+            scanner_status 2>/dev/null | jq -r '.scanners[]?.id' 2>/dev/null | while IFS= read -r _sci; do provide_scanner_page "$_sci"; done >> "$TMP/rows.json" ;; esac
+        case $PROVIDE_PAGE:$_name in storage:storage_login|storage:storage_forget) netdrive_rows | cut -d "$US" -f1 | while IFS= read -r _nda; do provide_netdrive_page "$_nda"; done >> "$TMP/rows.json" ;; esac   # a network drive's page
         if [ "$sec" = theme ]; then   # the wallpaper rows count too
             [ -s "$TMP/wall.last" ] || provide_wall_rows > "$TMP/wall.last"
             cat "$TMP/wall.last" >> "$TMP/rows.json"
@@ -751,7 +763,7 @@ provide_wait_call() {   # ID -- monitor the existing worker; no reply after a ca
 }
 provide_call_step() {   # provide_call_step ID -- the step in a child, progress and pairing questions relayed meanwhile; _rc and _out its result; false after a refusal
     BT_BRIDGE=''
-    if [ "$_name" = bt_pair ]; then
+    if [ "$_name" = bluetooth_pair ]; then
         [ -n "$CLIENT_PAIRING" ] || { provide_refuse "$1" "pairing needs a client that supports native pairing questions"; return 1; }
         BT_BRIDGE=$TMP
         rm -f "$TMP/bt.cancel" "$TMP/bt.ask"

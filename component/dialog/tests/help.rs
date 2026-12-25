@@ -32,7 +32,7 @@ fn help_app(voice: Option<&str>) -> App {
         "theme",
         "clipboard",
         "output",
-        "lan",
+        "wired",
         "microphone",
         "window",
         "system",
@@ -229,7 +229,7 @@ fn a_filter_finds_in_every_part_and_says_so_when_nothing_is_found() {
 fn a_task_opens_its_page_and_esc_comes_back_to_its_row() {
     let mut app = help_app(None);
     in_help(&mut app, View::Home);
-    let n = open(&mut app, "join a Wi-Fi network");
+    let n = open(&mut app, "join a wi-fi network");
     assert_eq!(app.view, View::Section(idx(&app, "wifi")));
     app.escape();
     assert_eq!((app.view.clone(), app.sel), (View::Help, n), "back at that row");
@@ -384,7 +384,7 @@ fn every_task_and_check_opens_its_page_by_reads_alone_and_esc_comes_back_to_its_
         "display",
         "bar",
         "wifi",
-        "bt",
+        "bluetooth",
         "vpn",
         "storage",
         "printers",
@@ -393,7 +393,7 @@ fn every_task_and_check_opens_its_page_by_reads_alone_and_esc_comes_back_to_its_
         "clipboard",
         "output",
         "microphone",
-        "lan",
+        "wired",
         "window",
         "system",
         "power",

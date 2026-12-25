@@ -1368,7 +1368,8 @@ fn a_places_row_is_one_line_its_words_in_a_column() {
     let s = scene(&mut a, 600.0, 800.0);
     let (nx, ny, ..) = word(&s, "check");
     let (wx, wy, ws, _) = word(&s, "not checked yet");
-    assert_eq!((nx, wx, ws), (48.0, 248.0, Size::Small), "its words at the value stop, 249 (line 066)");
+    // the value in the text's size, as a fact's and a setting's (the UI/UX manager, 2026-12-25)
+    assert_eq!((nx, wx, ws), (48.0, 248.0, Size::Main), "its words at the value stop, 249 (line 066)");
     assert_eq!(drawn(&s, "check"), [(24.0, 97.0 + 14.0, 16.0, ACCENT)], "system's check, lit, in the margin");
     assert_eq!(drawn(&s, "space").len(), 1);
     assert!((wy - ny).abs() < 8.0, "on the name's line: {ny} {wy}");
@@ -2876,7 +2877,7 @@ fn powers_page_names_the_windows_a_step_closes() {
     power.title = "up 2 days".into();
     power.tools = spark_dialog::model::tools(&json!({"tools": [
         {"name": "power_lock", "description": "Lock the screen."},
-        {"name": "power_shutdown", "description": "Shut the machine down. Everything open closes and the machine turns off."}
+        {"name": "power_shutdown", "description": "Shut down the computer. Everything open closes and it turns off."}
     ]}));
     power.rows = spark_dialog::model::rows(
         &json!({"title": "power", "rows": [

@@ -7,19 +7,19 @@ use crate::app::{App, View, SETTINGS};
 /// then every section it shows, in order.
 const HELD: [(&str, &[&str]); 5] = [
     ("output", &["output", "microphone", "media"]),
-    ("lan", &["lan", "vpn", "firewall"]),
+    ("wired", &["firewall", "wired", "vpn"]),
     ("keyboard", &["keyboard", "mouse", "touchpad"]),
     ("printers", &["printers", "scanners"]),
-    ("accounts", &["passwords", "accounts"]),
+    ("accounts", &["accounts", "passwords"]),
 ];
 
 /// A section's own name, the heading it stands under on the page that holds it; the page's name is app::SETTINGS'.
-const HEADINGS: [(&str, &str); 14] = [
+const HEADINGS: [(&str, &str); 13] = [
     ("output", "output"),
     ("microphone", "microphone"),
     ("media", "media"),
-    ("lan", "wired LAN"),
-    ("vpn", "VPN"),
+    ("wired", "wired"),
+    ("vpn", "vpn"),
     ("firewall", "firewall"),
     ("keyboard", "keyboard"),
     ("mouse", "mouse"),
@@ -28,24 +28,37 @@ const HEADINGS: [(&str, &str); 14] = [
     ("scanners", "scanners"),
     ("passwords", "passwords"),
     ("accounts", "accounts"),
-    ("bat", "battery"),
 ];
 
 /// Rows a page shows that are another section's: home's model and talk rows stand on spark's page (line 142).
 pub const MOVED: [(&str, &str); 2] = [("home:row:model", "connections"), ("home:row:talk", "connections")];
 
-/// The sections a merged page holds as one row that opens their own page, so their rows are read only there: the
-/// firewall's read may ask for authorization (the coordinator and red, 2026-12-18).
-const BELOW: [&str; 1] = ["firewall"];
+/// The sections a merged page holds as one row that opens their own page, so their rows are read only there. None
+/// since the firewall's switch and defaults moved onto network (the owner, 2026-12-24). The firewall's read follows the
+/// security ruling of 2026-12-25: its provider first asks polkit with pkcheck, which never prompts, and reads only on
+/// its 0; else the row is one fact, its last known state and age or "not read", with no switch and no picks, and only
+/// the person's Enter on it reads, which may ask for a password. A refused, cancelled or ended read stays so until the
+/// next Enter: no timer, redraw, return of focus or search starts it again. Searching settings from home and the
+/// settings list beside a page never read it; the observing helper lives while network is on screen and ends when
+/// it is left.
+const BELOW: [&str; 0] = [];
+
+/// The section that leads its page under no heading: the firewall's switch is network's first row.
+const BARE: [&str; 1] = ["firewall"];
+
+/// Whether a section stands on its merged page under no heading.
+pub fn bare(section: &str) -> bool {
+    BARE.contains(&section)
+}
 
 /// Whether a section stands on its page as one row that opens it.
 pub fn below(section: &str) -> bool {
     BELOW.contains(&section)
 }
 
-/// The pages under a settings page, not on the settings list: battery under power (lines 085, 146), the firewall
-/// under network (line 138).
-pub const UNDER: [(&str, &str); 2] = [("bat", "power"), ("firewall", "lan")];
+/// The pages under a settings page, not on the settings list: none since the firewall is on network (group three) and
+/// the battery a group on power (group four).
+pub const UNDER: [(&str, &str); 0] = [];
 
 /// The sections a settings page shows, by its label: the page's own alone, but for a merged page.
 pub fn held(label: &str) -> Option<&'static [&'static str]> {
@@ -208,8 +221,8 @@ mod tests {
             "microphone",
             "media",
             "wifi",
-            "bt",
-            "lan",
+            "bluetooth",
+            "wired",
             "vpn",
             "firewall",
             "storage",
@@ -220,7 +233,6 @@ mod tests {
             "scanners",
             "notifications",
             "power",
-            "bat",
             "passwords",
             "accounts",
             "language",
@@ -241,10 +253,11 @@ mod tests {
     #[test]
     fn the_merges_are_the_founders() {
         assert_eq!(held("output"), Some(&["output", "microphone", "media"][..]));
-        assert_eq!(held("lan"), Some(&["lan", "vpn", "firewall"][..]));
+        assert_eq!(held("wired"), Some(&["firewall", "wired", "vpn"][..]));
+        assert!(bare("firewall") && !below("firewall"), "the firewall leads network, read while it is on screen");
         assert_eq!(held("keyboard"), Some(&["keyboard", "mouse", "touchpad"][..]));
         assert_eq!(held("printers"), Some(&["printers", "scanners"][..]));
-        assert_eq!(held("accounts"), Some(&["passwords", "accounts"][..]));
+        assert_eq!(held("accounts"), Some(&["accounts", "passwords"][..]));
         assert_eq!(page_of("microphone"), "output");
         assert_eq!(page_of("wifi"), "wifi");
         assert_eq!(page_of("language"), "clock", "a row of time & language");

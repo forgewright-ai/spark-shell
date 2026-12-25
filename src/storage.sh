@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the storage
 # sets: STORAGE_RULE STORAGE_SEEN
-# reads: BAR_SYS MODE NL REPO ROOT STATE_DIR TAB TMP
+# reads: BAR_SYS MODE NL PANEL_DOT PANEL_RING REPO ROOT STATE_DIR TAB TMP US
 STORAGE_SEEN=$STATE_DIR/storage.seen   # a new drive is said once
 STORAGE_RULE=etc/polkit-1/rules.d/50-spark-shell-storage.rules
 storage_native() { read_once storage.native storage_native_now; }   # -> lib/storage.py's list, read once a rows read
@@ -36,6 +36,7 @@ storage_part_words() {   # storage_part_words SIZE FSTYPE MOUNT -> "12 GB, ext4,
 udisks_here() { [ -z "${SPARK_SHELL_NO_UDISKS:-}" ] && command -v udisksctl >/dev/null 2>&1; }   # SPARK_SHELL_NO_UDISKS: for the tests
 storage_free() { df -Pk "$1" 2>/dev/null | awk 'NR == 2 { printf "%s", $4 }'; }   # storage_free MOUNT -> KB free
 storage_kb() { case ${1:-0} in *[!0-9]*) return 0 ;; esac; files_size $(( ${1:-0} * 1024 )); }   # storage_kb KB -> 3.1 GB; nothing for a word that is no number (df gives a column of another where a source has a space)
+storage_gb() { storage_kb "$1" | tr 'GMKB' 'gmkb'; }   # storage_gb KB -> 3.1 gb: a size as a page says it, its unit lowercase (decision 5 of group four)
 storage_here() { read_once storage.here storage_here_now; }   # -> "476.9 GB, 120.3 GB free"
 storage_here_now() {
     storage_df > "$TMP/df.here"
@@ -49,10 +50,75 @@ storage_space() {   # -> "120.3 GB free of 476.9 GB": the system disk's free spa
     read -r _sst _ssf 2>/dev/null < "$TMP/df.space" && [ -n "${_ssf:-}" ] || return 0
     tl '%s free of %s' "$(storage_kb "$_ssf")" "$(storage_kb "$_sst")"; echo
 }
+storage_space_gb() {   # -> "190.7 gb free of 476.8 gb": the system disk, the filesystem's sizes, as a page says them
+    storage_df > "$TMP/df.space"
+    read -r _sst _ssf 2>/dev/null < "$TMP/df.space" && [ -n "${_ssf:-}" ] || return 0
+    tl '%s free of %s' "$(storage_gb "$_ssf")" "$(storage_gb "$_sst")"; echo
+}
+storage_page_rows() {   # home's page of storage (group four): the system disk first, a row a disk inside, a row a drive's
+    # volume (a drive of one volume has no heading, of more its name), eject its one action; then the network drives
+    udisks_here || printf -- '-\t%s\tshow\t||||no-udisks\n' "$(tl 'udisks is not installed -- finish setup')"
+    _ssp=$(storage_space_gb); [ -z "$_ssp" ] || printf -- '-\t%s\tshow\t|%s|||system-disk\n' "$(tl 'system disk')" "$_ssp"
+    storage_disks > "$TMP/storage.k" || :
+    _sroot=$(awk -F '\037' '$1 == "part" && $6 == "/" { print $3; exit }' "$TMP/storage.k")
+    # another disk inside is one row by its label or model; one of more partitions with a file system has them apart,
+    # under its name (page-changes, storage 1): DISK<tab>DEV<tab>SIZE<tab>PART<tab>PDEV<tab>PSIZE<tab>MOUNT a line
+    awk -F '\037' -v r="$_sroot" '$1 == "disk" { d = $3; n[d] = $2; s[d] = $4; o[++k] = d; next }
+        $1 == "part" && index($3, d) == 1 { if (r != "" && $3 == r) sys[d] = 1; if ($5 != "" && $5 != "swap") { c[d]++; p[d, c[d]] = $2 "\t" $3 "\t" $4 "\t" $6 } }
+        END { for (i = 1; i <= k; i++) { x = o[i]; if (sys[x]) continue
+            if (c[x] > 1) for (j = 1; j <= c[x]; j++) print n[x] "\t" x "\t" s[x] "\t" p[x, j]; else print n[x] "\t" x "\t" s[x] } }' "$TMP/storage.k" |
+        while IFS="$TAB" read -r _kn _kd _ks _kpn _kpd _kps _kpm; do
+            if [ -z "$_kpd" ]; then printf -- '-\t%s\tshow\t|%s|||disk-%s\n' "$_kn" "$(files_size "$_ks" | tr 'GMKTB' 'gmktb')" "$(printf '%s' "${_kd#/dev/}" | tr -c 'A-Za-z0-9_-' '-')"
+            else
+                if [ -n "$_kpm" ]; then _kpv=$(tl '%s free' "$(storage_gb "$(read_once "free.${_kpd##*/}" storage_free "$_kpm")")"); else _kpv=$(files_size "$_kps" | tr 'GMKTB' 'gmktb'); fi
+                printf -- '-\t%s\tshow\t%s|%s|||disk-%s\n' "${_kpn:-${_kpd#/dev/}}" "$_kn" "$_kpv" "$(printf '%s' "${_kpd#/dev/}" | tr -c 'A-Za-z0-9_-' '-')"
+            fi
+        done
+    # an encrypted volume that is unlocked is locked from the volume it opened: "lock" is among that volume's actions,
+    # never a row (page-changes, storage); its row here says which volume, and rows.sh folds it in
+    storage_native 2>/dev/null | jq -r '.[] | select((.parent // "") != "") | .id + "\t" + .parent' > "$TMP/storage.p" 2>/dev/null || : > "$TMP/storage.p"
+    storage_list > "$TMP/storage.l" || { printf -- '-\t%s\tshow\n' "$(tl 'the drives could not be read')"; return 0; }
+    awk -F '\037' '$1 == "drive" { print $2 "\t" $8 }' "$TMP/storage.l" > "$TMP/storage.d"
+    while IFS="$TAB" read -r _sdn _sdi; do
+        awk -F '\037' -v d="$_sdi" '$1 == "fs" && $9 == d' "$TMP/storage.l" | while IFS="$US" read -r _sk _sn _sd _ss _sm _sdr _sf _sid _sparent _slk; do
+            if [ "$_sf" = crypto_LUKS ] && [ "$_slk" = unlocked ]; then
+                _sch=$(awk -F '\t' -v c="$_sid" '$2 == c { print $1; exit }' "$TMP/storage.p")
+                [ -z "$_sch" ] || awk -F '\037' -v c="$_sch" '$1 == "fs" && $8 == c { f = 1 } END { exit !f }' "$TMP/storage.l" || _sch=''   # listed, or no row takes lock
+                printf -- '-\t%s\tlock %s\t%s||\n' "${_sch:-$_sn}" "$_sid" "$_sdr"   # the text: the volume it opened, whose row takes lock; else its own name, a row with lock and eject
+            elif [ "$_sf" = crypto_LUKS ]; then printf '%s\t%s\tunlock %s\t%s|%s|\n' "$PANEL_RING" "$(tl 'unlock %s' "$_sn")" "$_sid" "$_sdr" "$(tl 'encrypted, %s' "$(files_size "$_ss" | tr 'GMKTB' 'gmktb')")"
+            elif [ -n "$_sm" ]; then printf '%s\t%s\topen %s\t%s|%s|\n' "$PANEL_DOT" "$_sn" "$_sid" "$_sdr" "$(tl '%s free' "$(storage_gb "$(read_once "free.${_sd##*/}" storage_free "$_sm")")")"
+            else printf -- '-\t%s\tmount %s\t%s|%s|\n' "$_sn" "$_sid" "$_sdr" "$(files_size "$_ss" | tr 'GMKTB' 'gmktb')"; fi
+        done
+        printf -- '-\teject %s\teject %s\t%s||\n' "$_sdn" "$_sdi" "$_sdn"
+    done < "$TMP/storage.d"
+    netdrive_rows > "$TMP/netdrive.r"   # a connected one carries the dot and no words, one not connected says so; its page holds the rest
+    # a drive is named by its share alone ("media"), its address on its page; where two saved drives share a name, the
+    # host tells them apart ("media on nas.local"), as partitions are (page-changes, storage 4a)
+    _ntw=$(while IFS="$US" read -r _ _nn _; do printf '%s\n' "${_nn% on *}"; done < "$TMP/netdrive.r" | sort | uniq -d)
+    while IFS="$US" read -r _na _nn _np _nu _nl _; do
+        printf '%s\n' "$_ntw" | grep -qxF -- "${_nn% on *}" || _nn=${_nn% on *}
+        if [ -n "$_np" ]; then printf '%s\t%s\topen %s\tnetwork drives||\n-\tdisconnect %s\tdisconnect %s\tnetwork drives||\n' "$PANEL_DOT" "$_nn" "$_na" "$_nn" "$_na"
+        else printf -- '-\t%s\tconnect %s\tnetwork drives|%s|\n' "$_nn" "$_na" "$(tl 'not connected')"; fi
+    done < "$TMP/netdrive.r"
+    ! netdrive_here || printf -- '-\t%s\tconnect\tnetwork drives||\n' "$(tl 'connect to server')"
+}
+provide_netdrive_page() {   # provide_netdrive_page ADDRESS -> a network drive's page: its address and user; a saved one connect at login as a switch, and forget
+    _ngr=$(netdrive_rows | ADDR=$1 awk -F '\037' '$1 == ENVIRON["ADDR"] { print; exit }'); [ -n "$_ngr" ] || return 1
+    printf '%s\n' "$_ngr" | jq -Rc --slurpfile T "$(lang_json)" '
+        def tr: ($T[0][.] // .);
+        split("\u001f") | . as [$a, $n, $p, $u, $l]
+        | def row: {sign: "blank", tool: null, more: [], columns: [], children: null, group: null} + .;
+          def t($x; $s): {name: $x, arguments: ({address: $a} + $s)};
+        {title: $n, rows: ([{id: "storage:drive:address", text: ("address" | tr), columns: [$a], row_kind: "fact"} | row]
+            + (if $u != "" then [{id: "storage:drive:user", text: ("user" | tr), columns: [$u], row_kind: "fact"} | row] else [] end)
+            + (if $l != "" then [{id: "storage:drive:login", text: ("connect at login" | tr), row_kind: "switch",
+                switch: {on: ($l == "login"), turn_on: t("storage_login"; {state: "on"}), turn_off: t("storage_login"; {state: "off"})}} | row,
+                {id: "storage:drive:forget", text: ("forget" | tr), tool: t("storage_forget"; {})} | row] else [] end))}'
+}
 storage_find() { TARGET=$2 awk -F '\037' -v k="$1" '$1 == k && $8 == ENVIRON["TARGET"] { print }' "$TMP/storage.l"; }   # only an exact native selection, never a label
 storage_act() {   # storage_act mount|unmount|open|eject|unlock|lock ID -> verified native result (unlock reads PANEL_PASS); connect|disconnect|forget|login|restore ADDRESS and open ADDRESS: a network drive
     case $1:$2 in connect:*|disconnect:*|forget:*|login:*|restore:*|open:smb://*|open:nfs://*) netdrive_act "$@"; return ;; esac
-    udisks_here || { echo "$(tl 'udisksctl is not installed (spark-shell on desktop)')"; return 1; }
+    udisks_here || { echo "$(tl 'udisks is not installed -- run spark-shell on desktop')"; return 1; }
     _sr=0
     if [ "$1" = unlock ]; then printf '%s\n' "${PANEL_PASS:-}" | python3 -I "$REPO/lib/storage.py" unlock "$2" > "$TMP/storage.result" || _sr=$?   # the passphrase on stdin: never an argument, never a file
     else python3 -I "$REPO/lib/storage.py" "$1" "$2" > "$TMP/storage.result" || _sr=$?; fi
@@ -88,7 +154,7 @@ storage_notice() {   # a new drive, said once
         storage_drives > "$TMP/drives.now"
         if [ -n "${_storage_seen:-}" ] && [ -f "$STORAGE_SEEN" ]; then
             grep -vxF -f "$STORAGE_SEEN" "$TMP/drives.now" | while IFS="$TAB" read -r _d _s _n; do
-                notify_send device.added "$_n plugged in" "$(files_size "$_s"), not mounted" storage 'open Storage'
+                notify_send device.added "$(tl '%s plugged in' "$_n")" "$(tl '%s, not mounted' "$(files_size "$_s")")" storage "$(tl 'open storage')"
             done
         fi
         mkdir_private "$STATE_DIR" && cp "$TMP/drives.now" "$STORAGE_SEEN"

@@ -1,16 +1,29 @@
 # shellcheck extended-analysis=false
 # --- fixed firewall domain operations and exact MCP selections
 # reads: REPO SCRUB_JQ STATE_DIR TMP
-firewall_session_start() {   # only the first explicit subscription opens native authentication
+# The firewall's read on network (the security ruling of 2026-12-25): a read nobody asked for never asks for a
+# password. Before it, pkcheck asks polkit, with no prompt, whether this provider may read the firewall's status; only
+# its 0 starts the read. A read the person's Enter started may ask; one that was refused, cancelled or ended stays so
+# (firewall.held) until the next Enter. Its files are in the provider's own folder (FIREWALL_TMP), which its watcher's
+# reads share. The observing helper lives while network is on screen, one at a time.
+firewall_may_read() {   # whether polkit lets this provider read the status with no prompt: pkcheck answers 0 in 3 seconds
+    command -v pkcheck >/dev/null 2>&1 || return 1
+    _fmr=$(sed 's/.*) //' "/proc/$$/stat" 2>/dev/null | cut -d' ' -f20) || _fmr=''
+    case $_fmr in ''|*[!0-9]*) return 1 ;; esac
+    pkcheck --action-id ai.forgewright.spark-shell.firewall.status --process "$$,$_fmr,$(id -u)" </dev/null >/dev/null 2>&1 3>&- 4<&- 5>&- 6<&- 7<&- 8>&- & _fmp=$!
+    _fmt=0
+    while ! proc_ended "$_fmp" && [ "$_fmt" -lt 30 ]; do sleep .1; _fmt=$((_fmt + 1)); done
+    if ! proc_ended "$_fmp"; then kill -KILL "$_fmp" 2>/dev/null || :; wait "$_fmp" 2>/dev/null || :; return 1; fi
+    if wait "$_fmp"; then return 0; else return 1; fi
+}
+firewall_session_start() {   # [asked] -- the observing helper, when the read may start (asked: the person's Enter)
     firewall_session_stop
-    FIREWALL_SESSION_OPEN=1; export FIREWALL_SESSION_OPEN
-    rm -f "$TMP/firewall.session"
-    ( provide_close_authority; exec python3 -B -I "$REPO/lib/firewall_session.py" serve "$TMP" "$$" ) </dev/null >/dev/null 2>&1 3>&- 4<&- 5>&- 6<&- 7<&- 8>&- & FIREWALL_SESSION_PID=$!
+    [ ! -f "${FIREWALL_TMP:-$TMP}/firewall.held" ] || return 0
+    [ "${1:-}" = asked ] || firewall_may_read || return 0
+    : > "${FIREWALL_TMP:-$TMP}/firewall.open"
+    ( provide_close_authority; exec python3 -B -I "$REPO/lib/firewall_session.py" serve "${FIREWALL_TMP:-$TMP}" "$$" ) </dev/null >/dev/null 2>&1 3>&- 4<&- 5>&- 6<&- 7<&- 8>&- & FIREWALL_SESSION_PID=$!
     _fst=0
-    while [ ! -f "$TMP/firewall.session" ] && kill -0 "$FIREWALL_SESSION_PID" 2>/dev/null && [ "$_fst" -lt 50 ]; do sleep .1; _fst=$((_fst + 1)); done
-    if [ -f "$TMP/firewall.session" ]; then
-        IFS= read -r SPARK_SHELL_FIREWALL_SESSION < "$TMP/firewall.session"; export SPARK_SHELL_FIREWALL_SESSION
-    fi
+    while [ ! -f "${FIREWALL_TMP:-$TMP}/firewall.session" ] && kill -0 "$FIREWALL_SESSION_PID" 2>/dev/null && [ "$_fst" -lt 50 ]; do sleep .1; _fst=$((_fst + 1)); done
     # Failed startup stays failed until unsubscribe. Never fall back to a
     # separately authorized status call from a background poll.
 }
@@ -22,10 +35,18 @@ firewall_session_stop() {
         kill -KILL "$FIREWALL_SESSION_PID" 2>/dev/null || :
         wait "$FIREWALL_SESSION_PID" 2>/dev/null || :
     fi
-    FIREWALL_SESSION_PID=''; unset SPARK_SHELL_FIREWALL_SESSION FIREWALL_SESSION_OPEN
+    FIREWALL_SESSION_PID=''
+    rm -f "${FIREWALL_TMP:-$TMP}/firewall.open" "${FIREWALL_TMP:-$TMP}/firewall.session"
 }
-firewall_status() {
-    if [ -n "${FIREWALL_SESSION_OPEN:-}" ]; then python3 -B -I "$REPO/lib/firewall_session.py" read
+firewall_read_start() {   # the person's Enter on the firewall row: a new read, which may ask, on the helper while network is on screen
+    rm -f "${FIREWALL_TMP:-$TMP}/firewall.held"
+    awk -F '\t' '$1 == "spark-shell://firewall/rows" {f = 1} END {exit !f}' "$TMP/subscriptions" 2>/dev/null || return 0
+    firewall_session_start asked
+}
+firewall_status() {   # the state now: the observing helper's while it runs, else one read (the caller judged it may start)
+    if [ -f "${FIREWALL_TMP:-$TMP}/firewall.open" ]; then
+        _fss=''; [ ! -f "${FIREWALL_TMP:-$TMP}/firewall.session" ] || IFS= read -r _fss < "${FIREWALL_TMP:-$TMP}/firewall.session" || :
+        SPARK_SHELL_FIREWALL_SESSION=$_fss python3 -B -I "$REPO/lib/firewall_session.py" read
     else python3 -B -I "$REPO/lib/firewall_service.py" status; fi
 }
 cmd_firewall() {
@@ -35,9 +56,10 @@ cmd_firewall() {
     exec python3 -B -I "$REPO/lib/firewall_cli.py" "$@"
 }
 firewall_rows() {   # STATE_FILE -- project verified public state, retaining exact policy and rule identities
-    # The page in a person's words: the firewall on or off, its default traffic, its rules, and a way to add one. What
-    # else filters traffic here is one quiet row, said only when something is there. A change under trial or one that
-    # was interrupted keeps its own exact steps.
+    # The firewall on network (the owner, 2026-12-24): its switch first under no heading, then inbound and outbound,
+    # two picks dimmed while it is off, their values kept, then its rules and "add a rule". What else filters traffic
+    # here is one quiet row, said only when something is there. A change under trial or one that was cut short keeps
+    # its own steps on the switch's row.
     _fw_person=false; provide_person_ok && _fw_person=true
     jq -c --argjson person "$_fw_person" --slurpfile T "$(lang_json)" 'def clean: '"$SCRUB_JQ"';
         def tr: ($T[0][.] // .);
@@ -49,49 +71,92 @@ firewall_rows() {   # STATE_FILE -- project verified public state, retaining exa
           (.native_owners.ufw | select(type=="object" and (.configured_enabled=="yes" or .ipv4_chains!="not-observed" or .ipv6_chains!="not-observed")) | "UFW"),
           (.native_owners.legacy | select(type=="object" and (.ipv4_filter_table=="observed" or .ipv6_filter_table=="observed")) | "iptables")]
          | if length==0 and ($state.other_tables>0 or $state.other_filter_hooks>0) then ["other nftables rules"] else . end) as $others |
-        {title:"firewall",state:(if .status=="unresolved" then "interrupted intent; native policy absent" elif .status=="adoptable" then "interrupted intent; managed policy " + (if .policy.enabled then "enabled" else "disabled" end) + "; fresh adoption required" elif .status=="trial" then "trial; confirmation required" elif .status=="adopted" then "adopted policy " + (if .policy.enabled then "enabled" else "disabled" end) + "; historical outcome unconfirmed" elif .policy.enabled then "on" else "off" end),
-         rows:([{id:$target,sign:"blank",text:"firewall",columns:[],tool:null,
+        # a default as a pick: blocked or allowed, the other default kept as it is; dimmed while the firewall is off
+        def default($way; $other):
+            {id:($target+":"+$way),text:($way|tr),columns:[],tool:null,more:[],row_kind:"choice",
+             step:{values:[["drop","accept"][] as $v | {shown:($v|said|tr),sent:$v,
+                     tool:{name:"firewall_defaults",arguments:({target:$target} + {($way):$v, ($other):$policy[$other]})}}],
+                   at:(["drop","accept"] | index($policy[$way])),kind:"pick"}}
+            + (if $policy.enabled then {} else {muted:true} end);
+        {title:("firewall"|tr),state:((if .status=="unresolved" then "change cut short, no rules active" elif .status=="adoptable" then "change cut short -- take it as it is"
+               elif .status=="trial" then "trial -- keep it or it goes back" elif .status=="adopted" and .policy.enabled then "on, earlier change not confirmed" elif .policy.enabled then "on" else "off" end)|tr),
+         rows:([{id:$target,sign:"blank",text:("firewall"|tr),columns:[],tool:null,
             switch:(if $normal then {on:.policy.enabled,turn_on:{name:"firewall_enable",arguments:{target:$target}},turn_off:{name:"firewall_disable",arguments:{target:$target}}} else null end),
             more:(if .status=="unresolved" then
-                (if $person then [{name:"firewall_reconcile",arguments:{target:$target},said:"acknowledge native absence; retain unresolved receipt"}] else [] end)
+                (if $person then [{name:"firewall_reconcile",arguments:{target:$target},said:("take it as it is"|tr)}] else [] end)
                 elif .status=="adoptable" then
-                (if $person then [{name:"firewall_adopt",arguments:{target:$target},said:"adopt verified current policy; no native change or historical undo"}] else [] end)
+                (if $person then [{name:"firewall_adopt",arguments:{target:$target},said:("take it as it is"|tr)}] else [] end)
                 elif .status=="trial" then
-                (if $person then [{name:"firewall_confirm",arguments:{target:$target},said:"keep after checking connectivity"}] else [] end)
-                + [{name:"firewall_cancel",arguments:{target:$target},said:"return to previous policy"}]
-                else [{name:(if .policy.enabled then "firewall_disable" else "firewall_enable" end),arguments:{target:$target},said:(if .policy.enabled then "turn off" else "turn on" end)},
-                      {name:"firewall_defaults",arguments:{target:$target,inbound:$policy.inbound,outbound:$policy.outbound},ask:["inbound","outbound"],said:"inbound and outbound defaults"},
-                      {name:"firewall_rule",arguments:{target:$target,rule:"new",direction:"input",verdict:"accept",protocol:"tcp",port:0,interface:""},
-                       ask:["direction","verdict","protocol","port","interface"],said:"add rule"}]
-                + (if .undo_policy!=null then [{name:"firewall_undo",arguments:{target:$target},said:"trial previous policy"}] else [] end) end)} + (if $normal then {row_kind:"switch"} else {} end)]
-            + (if .status=="trial" then [{id:($target+":lease"),text:"automatic recovery",columns:[((.trial_remaining_ms/1000|ceil|tostring)+" seconds remaining"),"previous policy returns unless confirmed"],tool:null,more:[],muted:true}] else [] end)
-            + (if .saved_policy!=null then [{id:($target+":saved"),text:"native policy was removed",columns:["saved rules stay inactive until explicitly enabled"],tool:null,more:[],muted:true}] else [] end)
-            + (if .unresolved!=null then [{id:($target+":unresolved"),text:"interrupted operation",columns:[.unresolved,"historical outcome unconfirmed; no policy will be replayed"],tool:null,more:[],muted:true}] else [] end)
-            + (if .interrupted!=null then [{id:($target+":interrupted"),text:"interrupted change",columns:[.interrupted,"its outcome is shown; the next change records it"],tool:null,more:[],muted:true}] else [] end)
-            + [{id:($target+":inbound"),text:"inbound",columns:[$policy.inbound|said],tool:null,more:[],row_kind:"fact"},
-               {id:($target+":outbound"),text:"outbound",columns:[$policy.outbound|said],tool:null,more:[],row_kind:"fact"}]   # two facts (line 075); the actions of the firewall row change them
+                (if $person then [{name:"firewall_confirm",arguments:{target:$target},said:("keep the change"|tr)}] else [] end)
+                + [{name:"firewall_cancel",arguments:{target:$target},said:("go back"|tr)}]
+                else (if .undo_policy!=null then [{name:"firewall_undo",arguments:{target:$target},said:("go back to the previous rules"|tr)}] else [] end) end)} + (if $normal then {row_kind:"switch"} else {} end)]
+            + (if .status=="trial" then [((.trial_remaining_ms/1000|ceil) as $n | {id:($target+":lease"),text:("goes back in"|tr),
+                columns:[(if $n==1 then "%d second" else "%d seconds" end | tr | sub("%d"; $n|tostring)),("unless you keep the change"|tr)],tool:null,more:[],muted:true})] else [] end)
+            + (if .saved_policy!=null then [{id:($target+":saved"),text:("rules removed from the system"|tr),columns:[("saved rules stay off until you turn it on"|tr)],tool:null,more:[],muted:true}] else [] end)
+            + (if .unresolved!=null then [{id:($target+":unresolved"),text:("change cut short"|tr),columns:[.unresolved,("its result is not confirmed, nothing replays"|tr)],tool:null,more:[],muted:true}] else [] end)
+            + (if .interrupted!=null then [{id:($target+":interrupted"),text:("change cut short"|tr),columns:[.interrupted,("the next change records it"|tr)],tool:null,more:[],muted:true}] else [] end)
+            + (if $normal then [default("inbound"; "outbound"), default("outbound"; "inbound")]
+               else [{id:($target+":inbound"),text:("inbound"|tr),columns:[$policy.inbound|said|tr],tool:null,more:[],row_kind:"fact"},
+                     {id:($target+":outbound"),text:("outbound"|tr),columns:[$policy.outbound|said|tr],tool:null,more:[],row_kind:"fact"}] end)
             # a rule as a name and its value (#395): "tcp 22", then "inbound, allowed, eth0" joined by a middle dot, in the language in use;
             # the stored direction and verdict go to its change as they are
-            + [$policy.rules[] | . as $rule | {id:($target+":"+.id),text:(.protocol+" "+(if .port==null then ("all ports"|tr) else (.port|tostring) end)),group:"rules",
+            + [$policy.rules[] | . as $rule | {id:($target+":"+.id),text:(.protocol+" "+(if .port==null then ("all ports"|tr) else (.port|tostring) end)),
                 columns:[[(if .direction=="input" then "inbound" elif .direction=="output" then "outbound" else .direction end | tr),
                           (.verdict | said | tr)] + (if .interface==null then [] else [.interface] end) | join(" \u00b7 ")],
                 tool:(if $normal then {name:"firewall_rule",arguments:{target:$target,rule:.id,direction:.direction,verdict:.verdict,protocol:.protocol,port:(.port // 0),interface:(.interface // "")},
                     ask:["direction","verdict","protocol","port","interface"]} else null end),
-                more:(if $normal then [{name:"firewall_remove_rule",arguments:{target:$target,rule:$rule.id},said:"remove rule"}] else [] end)}]
-            + (if $normal then [{id:($target+":add"),text:"add a rule",columns:[],group:"rules",
+                more:(if $normal then [{name:"firewall_remove_rule",arguments:{target:$target,rule:$rule.id},said:("remove"|tr)}] else [] end)}]
+            + (if $normal then [{id:($target+":add"),text:("add a rule"|tr),columns:[],
                 tool:{name:"firewall_rule",arguments:{target:$target,rule:"new",direction:"input",verdict:"accept",protocol:"tcp",port:0,interface:""},
                       ask:["direction","verdict","protocol","port","interface"]},more:[]}] else [] end)
-            + (if ($others|length)>0 then [{id:($target+":others"),text:("also in force here: " + ($others|join(", "))),
+            + (if ($others|length)>0 then [{id:($target+":others"),text:("also active: %s"|tr|sub("%s"; $others|join(", "))),
                 columns:[],tool:null,more:[],muted:true}] else [] end))} |
         .short=[.rows[].id] | walk(if type=="string" then clean else . end)' "$1"
 }
-provide_firewall_rows() {
-    if firewall_status > "$TMP/firewall.state"; then
-        firewall_rows "$TMP/firewall.state"
-        firewall_last "$TMP/firewall.state"
+provide_firewall_rows() {   # the firewall's rows; read only as firewall_may_read allows or the person's Enter asked (FIREWALL_ASKED)
+    if [ -f "${FIREWALL_TMP:-$TMP}/firewall.held" ]; then firewall_unread; return; fi
+    if [ -f "${FIREWALL_TMP:-$TMP}/firewall.open" ] || [ -n "${FIREWALL_ASKED:-}" ] || firewall_may_read; then
+        if firewall_status > "$TMP/firewall.state"; then
+            firewall_rows "$TMP/firewall.state"
+            firewall_last "$TMP/firewall.state"
+            return
+        fi
+        # waiting for the person's answer, or a refusal with something to set up: the page says so; a cancelled or
+        # ended read, and any other refusal, holds until Enter
+        case $(jq -r '.status // empty' "$TMP/firewall.state" 2>/dev/null) in
+            pending) firewall_unavailable "$TMP/firewall.state"; return ;;
+            failed) [ -z "$(firewall_setup_need)" ] || { firewall_unavailable "$TMP/firewall.state"; return; } ;;
+        esac
+        : > "${FIREWALL_TMP:-$TMP}/firewall.held"
+        firewall_unread
     else
-        firewall_unavailable "$TMP/firewall.state"
+        firewall_unread
     fi
+}
+firewall_last_said() {   # the last known state and its age as network's row says it ("on, 2 h ago"), or "not read"
+    # firewall.last is any of the person's programs' to write: a fixed word and a past time are taken, nothing else,
+    # and they only say; nothing that acts is drawn from them
+    _fl=''; { IFS= read -r _fl < "$STATE_DIR/firewall.last"; } 2>/dev/null || :
+    _flw=${_fl%% *}; _fla=${_fl#* }
+    case $_flw in on|off|interrupted) ;; *) tl 'not read'; return ;; esac
+    case $_fla in ''|*[!0-9]*|????????????*) tl 'not read'; return ;; esac
+    _fln=$(date +%s)
+    [ "$_fla" -le "$_fln" ] || { tl 'not read'; return; }
+    _flg=$((_fln - _fla))
+    if [ "$_flg" -lt 60 ]; then _fly=$(tl 'just now')
+    elif [ "$_flg" -lt 3600 ]; then _fly=$(tl '%s min ago' "$((_flg / 60))")
+    elif [ "$_flg" -lt 86400 ]; then _fly=$(tl '%s h ago' "$((_flg / 3600))")
+    else _fly=$(tln "$((_flg / 86400))" '%s day ago' '%s days ago'); fi
+    tl '%s, %s' "$(tl "$_flw")" "$_fly"
+}
+firewall_unread() {   # the firewall not read: one row, no switch and no picks; the person's Enter reads it
+    _fus=$(firewall_last_said)
+    _fu_person=false; provide_person_ok && _fu_person=true
+    jq -cn --arg said "$_fus" --argjson person "$_fu_person" --slurpfile T "$(lang_json)" 'def tr: ($T[0][.] // .);
+        {title:("firewall"|tr),state:$said,
+         rows:[{id:"firewall:unread",sign:"blank",text:("firewall"|tr),columns:[$said],row_kind:"fact",
+                tool:(if $person then {name:"firewall_read",arguments:{}} else null end),more:[]}],
+         short:["firewall:unread"]}'
 }
 firewall_last() {   # STATE_FILE -- keep what the page just read as one word and the time, for network's firewall row
     # (#a6-home-redesign, line 138): on, off or interrupted; a trial keeps the last one. Display only: nothing acts on it.
@@ -106,19 +171,37 @@ firewall_unavailable() {   # A failed call cannot trigger another native authent
     # in a terminal window. Any other reason is the row's own words, never a column cut short.
     case $(jq -r '.status // empty' "$1" 2>/dev/null) in
         pending|unconfirmed) _fun='' ;;   # its helper answered: what it waits for is the page
-        *) _fun=$(firewall_setup_need); [ -z "$_fun" ] || _fun=$(tl '%s: spark-shell on desktop sets it up' "$_fun") ;;
+        *) _fun=$(firewall_setup_need) ;;   # the row above it, set up the firewall, is the fix
     esac
-    jq -c --arg need "$_fun" 'def clean: '"$SCRUB_JQ"';
-        (if (.receipt|type)=="string" then .receipt[:400]|clean else "the firewall did not answer" end) as $why |
-        {title:"firewall",state:(if $need!="" then "not set up" elif .status=="pending" then "waiting for your authorization" elif .status=="unconfirmed" then "recovery unconfirmed" else "unavailable" end),
+    jq -c --arg need "$_fun" --slurpfile T "$(lang_json)" 'def clean: '"$SCRUB_JQ"'; def tr: ($T[0][.] // .);
+        (if (.receipt|type)=="string" then .receipt[:400]|clean else ("the firewall did not answer"|tr) end) as $why |
+        {title:("firewall"|tr),state:((if $need!="" then "not set up" elif .status=="pending" then "waiting for authorization" elif .status=="unconfirmed" then "going back not confirmed" else "not available" end)|tr),
          rows:(if $need!="" then
-                [{id:"firewall:setup",sign:"opens",text:"set up the firewall",columns:[],tool:null,more:[],children:"spark-shell://system/rows/check",group:null},
+                [{id:"firewall:setup",sign:"opens",text:("set up the firewall"|tr),columns:[],tool:null,more:[],children:"spark-shell://system/rows/check",group:null},
                  {id:"firewall:unavailable",text:$need,columns:[],tool:null,more:[],muted:true}]
-               else [{id:"firewall:unavailable",text:(if .status=="pending" then "waiting for your authorization" else $why end),columns:[],tool:null,more:[],muted:true}] end)} |
+               else [{id:"firewall:unavailable",text:(if .status=="pending" then ("waiting for authorization"|tr) else $why end),columns:[],tool:null,more:[],muted:true}] end)} |
         .short=[.rows[].id]' "$1" 2>/dev/null ||
         printf '%s\n' '{"title":"firewall","state":"unavailable","rows":[],"short":[]}'
 }
 provide_firewall_call() {   # ID TOOL ARGUMENTS -- the host already consumed the exact single-use grant
+    if [ "$2" = firewall_read ]; then   # the person's Enter: the read, which may ask (firewall_read_start began it)
+        FIREWALL_ASKED=1
+        provide_firewall_rows > "$TMP/firewall.rows"
+        rpc_result "$1" "$(jq -c '{content:[{type:"text",text:.state}],structuredContent:{status:"succeeded",receipt:.state,rows:.},isError:false}' "$TMP/firewall.rows")"
+        return 0
+    fi
+    # the defaults, dimmed while off: judged by a fresh read, before any password. A rule is added, changed and removed
+    # while off too, the safe order (allow ssh, then turn the firewall on; the product owner, 2026-12-25)
+    if [ "$2" = firewall_defaults ]; then
+        if [ -f "${FIREWALL_TMP:-$TMP}/firewall.held" ] || ! { [ -f "${FIREWALL_TMP:-$TMP}/firewall.open" ] || firewall_may_read; } || ! firewall_status > "$TMP/firewall.state"; then
+            provide_refuse "$1" "$(tl 'not read')"; return 0
+        fi
+        case $(jq -r 'if .status == "trial" then "trial" elif .policy.enabled == true then "on" else "off" end' "$TMP/firewall.state" 2>/dev/null) in
+            on) ;;
+            trial) provide_refuse "$1" "$(tl 'trial -- keep it or it goes back')"; return 0 ;;
+            *) provide_refuse "$1" "$(tl 'turn on the firewall first')"; return 0 ;;
+        esac
+    fi
     printf '%s' "$3" | python3 -B -I "$REPO/lib/firewall_service.py" call "$2" > "$TMP/firewall.result" || :
     if ! jq -e 'type=="object" and (.status|IN("succeeded","failed","cancelled","unconfirmed")) and (.receipt|type=="string")' "$TMP/firewall.result" >/dev/null 2>&1; then
         provide_refuse "$1" 'the native firewall result could not be verified; refresh before retrying' unconfirmed

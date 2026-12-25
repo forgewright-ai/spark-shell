@@ -2,6 +2,7 @@
 // which a process reads once, so these tests stand alone in their own process and set it before anything is said.
 mod common;
 mod grid;
+mod network;
 mod pictures;
 mod sheet;
 use serde_json::json;
@@ -148,7 +149,14 @@ fn the_firewall_page_says_its_rules_and_defaults_in_portuguese() {
         .iter()
         .map(|r| format!("{}|{}|{}", r.text, r.columns.join(","), r.group.as_deref().unwrap_or("")))
         .collect();
-    assert_eq!(said, ["entrada|bloqueado|", "sa\u{ed}da|permitido|", "adicionar uma regra||regras"]);
+    assert_eq!(
+        said,
+        [
+            "tr\u{e1}fego de entrada|bloqueado|",
+            "tr\u{e1}fego de sa\u{ed}da|permitido|",
+            "adicionar uma regra||regras"
+        ]
+    );
 }
 
 /// The sign-in and lock cards say every word in the language, the PAM question too, and the day in
@@ -277,4 +285,46 @@ fn a_players_title_takes_the_row_up_to_its_name_in_portuguese() {
     portuguese();
     let found: Vec<String> = [12.0, 16.0].into_iter().flat_map(common::player_rows_hold).collect();
     assert!(found.is_empty(), "{found:#?}");
+}
+
+/// The network pages at 600 wide: no word of ours cut, and the network named as the network, never a color (the UI/UX
+/// manager, 2026-12-25).
+#[test]
+fn the_network_pages_cut_none_of_our_words_at_600_wide() {
+    portuguese();
+    for page in ["network", "wi-fi", "bluetooth", "ip address"] {
+        let mut a = network::settings(&[]);
+        if page == "ip address" {
+            network::ip_address(&mut a);
+        } else {
+            network::open(&mut a, page);
+        }
+        let s = network::scene_of(&mut a);
+        let cut: Vec<String> = common::words(&s).into_iter().map(|w| w.0).filter(|w| w.contains('\u{2026}')).collect();
+        assert!(cut.is_empty(), "{page}: {cut:?}");
+        let all: Vec<String> = common::words(&s).into_iter().map(|w| w.0).collect();
+        assert!(
+            !all.iter().any(|w| w.contains("rojo") || w.contains("vermelh")),
+            "{page}: the network as a color: {all:?}"
+        );
+    }
+}
+
+/// A settings page is named as its row names it, under the setting context: printing is "impressao", never the
+/// printer's state word "imprimindo", which the catalog holds under the same English word. The other pages of the
+/// system group have no second entry and read their one word.
+#[test]
+fn the_system_group_s_pages_are_named_as_their_rows_in_portuguese() {
+    portuguese();
+    for (label, name) in [
+        ("printers", "impress\u{e3}o"),
+        ("storage", "armazenamento"),
+        ("notifications", "notifica\u{e7}\u{f5}es"),
+        ("power", "energia"),
+        ("accounts", "contas"),
+    ] {
+        let a = common::tree_page(label, 600.0, 834.0);
+        assert_eq!(a.title(), name, "{label}");
+    }
+    assert_eq!(tr("printing"), "imprimindo", "the state word stays the printer's");
 }

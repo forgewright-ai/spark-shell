@@ -1,0 +1,202 @@
+{
+  "title": "power",
+  "state": "lock, log out, shut down",
+  "rows": [
+    {
+      "id": "power:lock",
+      "sign": "blank",
+      "text": "lock",
+      "tool": {
+        "name": "power_lock",
+        "arguments": {}
+      },
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "key": "Super+Esc",
+      "row_kind": "does"
+    },
+    {
+      "id": "power:logout",
+      "sign": "blank",
+      "text": "log out",
+      "tool": {
+        "name": "power_logout",
+        "arguments": {}
+      },
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "key": "Super+Shift+E",
+      "line": "nothing open to close",
+      "row_kind": "does"
+    },
+    {
+      "id": "power:suspend",
+      "sign": "blank",
+      "text": "suspend",
+      "tool": {
+        "name": "power_suspend",
+        "arguments": {}
+      },
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "",
+      "row_kind": "does"
+    },
+    {
+      "id": "power:restart",
+      "sign": "blank",
+      "text": "restart",
+      "tool": {
+        "name": "power_restart",
+        "arguments": {}
+      },
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "",
+      "key": "F11",
+      "line": "nothing open to close",
+      "row_kind": "does"
+    },
+    {
+      "id": "power:shutdown",
+      "sign": "blank",
+      "text": "shut down",
+      "tool": {
+        "name": "power_shutdown",
+        "arguments": {}
+      },
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "",
+      "key": "F12",
+      "line": "nothing open to close",
+      "row_kind": "does"
+    },
+    {
+      "id": "power:row:charge",
+      "sign": "blank",
+      "text": "charge",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "80% \u00b7 discharging \u00b7 2:00"
+      ],
+      "children": null,
+      "group": "battery",
+      "row_kind": "fact"
+    },
+    {
+      "id": "power:row:capacity",
+      "sign": "blank",
+      "text": "maximum capacity",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "83%"
+      ],
+      "children": null,
+      "group": "battery",
+      "row_kind": "fact"
+    },
+    {
+      "id": "power:row:cycles",
+      "sign": "blank",
+      "text": "charge cycles",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "123"
+      ],
+      "children": null,
+      "group": "battery",
+      "row_kind": "fact"
+    },
+    {
+      "id": "power:row:power",
+      "sign": "blank",
+      "text": "power draw",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "20.0 w"
+      ],
+      "children": null,
+      "group": "battery",
+      "row_kind": "fact"
+    },
+    {
+      "id": "power:switch:battery_warning",
+      "sign": "blank",
+      "text": "warn at 15%",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "low battery",
+      "also": "warn at 15%",
+      "switch": {
+        "on": true,
+        "turn_on": {
+          "name": "power_battery_warning",
+          "arguments": {
+            "state": "on"
+          }
+        },
+        "turn_off": {
+          "name": "power_battery_warning",
+          "arguments": {
+            "state": "off"
+          }
+        }
+      },
+      "row_kind": "switch",
+      "line": "a notification at 15% and at 5%"
+    },
+    {
+      "id": "power:switch:battery_shutdown",
+      "sign": "blank",
+      "text": "shut down at 3%",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "low battery",
+      "also": "shut down at 3%",
+      "switch": {
+        "on": true,
+        "turn_on": {
+          "name": "power_battery_shutdown",
+          "arguments": {
+            "state": "on"
+          }
+        },
+        "turn_off": {
+          "name": "power_battery_shutdown",
+          "arguments": {
+            "state": "off"
+          }
+        }
+      },
+      "row_kind": "switch",
+      "line": "near empty, a minute to cancel, then shut down"
+    }
+  ],
+  "short": [
+    "power:lock",
+    "power:logout",
+    "power:suspend",
+    "power:restart",
+    "power:shutdown",
+    "power:row:charge",
+    "power:row:capacity",
+    "power:row:cycles",
+    "power:row:power"
+  ]
+}
