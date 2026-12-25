@@ -187,20 +187,10 @@ fn full_screen_is_the_parents_list_the_page_and_the_next_level() {
         .filter(|w| w.1 > 640.0 && w.2 > at_.2 && ["top", "bottom", "hidden"].contains(&w.0.as_str()))
         .collect();
     assert_eq!(opts.len(), 3, "its options under it");
-    // the bar's own rows and the minimized windows' show without a scroll (line 127); its 19 modules go on below
+    // the bar's own rows and the one that opens the minimized windows' page show without a scroll (line 127); its 19
+    // modules go on below
     let first: Vec<_> = words(&tall).into_iter().filter(|w| w.1 < 640.0 && w.2 > page.y).collect();
-    for name in [
-        "place",
-        "size",
-        "workspaces",
-        "show",
-        "system tray",
-        "motion",
-        "width",
-        "width at a side",
-        "height",
-        "header",
-    ] {
+    for name in ["place", "size", "workspaces", "show", "system tray", "motion", "minimized windows"] {
         assert!(
             first.iter().any(|w| w.0 == name),
             "{name}: {:?}",

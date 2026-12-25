@@ -79,7 +79,10 @@ fn a_key_the_row_does_not_take_keeps_its_place_dimmed() {
 
 /// A page's fixture with the row `text` lit, as a key lights it.
 fn lit(label: &str, text: &str) -> spark_dialog::app::App {
-    let (_, rows) = page_fixtures().into_iter().find(|(l, _)| l == label).expect("the page");
+    let (label, rows) = match label {
+        "bar-pad" => ("bar", pad_page(false)),
+        _ => (label, page_fixtures().into_iter().find(|(l, _)| l == label).expect("the page").1),
+    };
     let mut a = page_app(label, &rows, 600.0, 834.0);
     let at = a
         .picks()
@@ -96,7 +99,7 @@ fn lit(label: &str, text: &str) -> spark_dialog::app::App {
 fn change_is_live_on_every_row_the_arrows_change() {
     for (label, text) in [
         ("bar", "size"),
-        ("bar", "width"),
+        ("bar-pad", "width"),
         ("keyboard", "repeat delay"),
         ("mouse", "speed"),
         ("touchpad", "scroll speed"),
@@ -479,20 +482,15 @@ fn a_module_is_a_pick_and_moves_and_acts_only_where_the_wire_says() {
 #[test]
 fn the_value_in_use_shows_and_is_in_the_list_off_the_stops() {
     for (text, value) in [("width", "172 px"), ("width at a side", "183 px"), ("height", "64 px")] {
-        let a = lit("bar", text);
-        let row = a.providers[0]
-            .rows
-            .rows
-            .iter()
-            .find(|r| r.text == text && r.group.as_deref() == Some("minimized windows"))
-            .unwrap();
+        let a = lit("bar-pad", text);
+        let row = a.providers[0].rows.rows.iter().find(|r| r.text == text).unwrap();
         let st = row.step.as_ref().unwrap();
         assert_eq!(st.values[st.at].shown, value, "{text}");
-        let s = frame(&mut lit("bar", text), 600.0, 834.0);
+        let s = frame(&mut lit("bar-pad", text), 600.0, 834.0);
         assert!(words(&s).iter().any(|w| w.0 == value), "{text}: {value} drawn");
     }
     // the place: free is the one in use; the opened list has it, checked
-    let mut a = lit("bar", "place");
+    let mut a = lit("bar-pad", "place");
     let at = a
         .picks()
         .iter()
@@ -793,21 +791,25 @@ fn a_looks_caption_with_accents_keeps_its_slot() {
     );
 }
 
-/// The bar's page with its minimized windows on the bar, as the provider sends it: their sizes, band and module muted,
-/// each keeping its control, the reason its sentence.
-fn bar_muted() -> String {
+/// The minimized windows' page (bar / minimized windows), as the provider sends it with them free; with `muted`, as
+/// it sends it with them on the bar: their sizes and header muted, each keeping its control, the reason its sentence.
+fn pad_page(muted: bool) -> String {
+    let mut page: serde_json::Value = serde_json::from_str(&sub_fixture("bar-pad")).unwrap();
+    for r in page["rows"].as_array_mut().unwrap() {
+        if muted && ["bar:row:pad-width", "bar:row:pad-side", "bar:row:pad-height", "bar:row:pad-band"].contains(&r["id"].as_str().unwrap_or("")) {
+            r["muted"] = true.into();
+            r["line"] = "minimized windows are on the bar".into();
+        }
+    }
+    page.to_string()
+}
+
+/// The bar's page with the minimized windows' module muted, as it is while they are on the bar.
+fn bar_module_muted() -> String {
     let (_, rows) = page_fixtures().into_iter().find(|(l, _)| l == "bar").unwrap();
     let mut page: serde_json::Value = serde_json::from_str(&rows).unwrap();
     for r in page["rows"].as_array_mut().unwrap() {
-        if [
-            "bar:row:pad-width",
-            "bar:row:pad-side",
-            "bar:row:pad-height",
-            "bar:row:pad-band",
-            "bar:row:module-pad",
-        ]
-        .contains(&r["id"].as_str().unwrap_or(""))
-        {
+        if r["id"] == "bar:row:module-pad" {
             r["muted"] = true.into();
             r["line"] = "minimized windows are on the bar".into();
         }
@@ -847,13 +849,12 @@ fn row_words(s: &spark_dialog::scene::Scene, name: &str, n: usize, right: f64) -
 /// lit; and no key changes it.
 #[test]
 fn a_muted_row_keeps_its_control_dimmed_and_its_reason_is_its_sentence() {
-    let (_, live) = page_fixtures().into_iter().find(|(l, _)| l == "bar").unwrap();
-    let muted = bar_muted();
+    let (live, muted) = (pad_page(false), pad_page(true));
     let dim = [174, 181, 194];
     // lit on the place at the top, so none of the muted rows is lit
     let (w, h) = (1920.0, 3000.0);
-    let s_live = frame(&mut lit_id(&live, "bar:row:place", w, h), w, h);
-    let s_muted = frame(&mut lit_id(&muted, "bar:row:place", w, h), w, h);
+    let s_live = frame(&mut lit_id(&live, "bar:row:pad-place", w, h), w, h);
+    let s_muted = frame(&mut lit_id(&muted, "bar:row:pad-place", w, h), w, h);
     for (name, n) in [("width", 0), ("header", 0), ("height", 0)] {
         let (a, b) = (row_words(&s_live, name, n, 1480.0), row_words(&s_muted, name, n, 1480.0));
         let place = |v: &[(String, f64, [u8; 3])]| v.iter().map(|w| (w.0.clone(), w.1)).collect::<Vec<_>>();
@@ -883,7 +884,10 @@ fn a_muted_row_keeps_its_control_dimmed_and_its_reason_is_its_sentence() {
             .map(|w| (w.0, w.1, w.4))
             .collect::<Vec<_>>()
     };
-    let (pl, pm) = (at(&s_live, module(&s_live)), at(&s_muted, module(&s_muted)));
+    let (_, bar_live) = page_fixtures().into_iter().find(|(l, _)| l == "bar").unwrap();
+    let b_live = frame(&mut lit_id(&bar_live, "bar:row:place", w, h), w, h);
+    let b_muted = frame(&mut lit_id(&bar_module_muted(), "bar:row:place", w, h), w, h);
+    let (pl, pm) = (at(&b_live, module(&b_live)), at(&b_muted, module(&b_muted)));
     assert_eq!(
         pl.iter().map(|w| (&w.0, w.1)).collect::<Vec<_>>(),
         pm.iter().map(|w| (&w.0, w.1)).collect::<Vec<_>>(),
@@ -903,8 +907,10 @@ fn a_muted_row_keeps_its_control_dimmed_and_its_reason_is_its_sentence() {
     }
     // Right and Enter change nothing on a muted gauge, a muted switch and a muted pick, nor Left on the gauge (on a
     // switch and a pick Left goes back a level, as on every row); live, Right does
+    let module_muted = bar_module_muted();
     for id in ["bar:row:pad-width", "bar:row:pad-band", "bar:row:module-pad"] {
-        let mut a = lit_id(&muted, id, 1920.0, 3000.0);
+        let page = if id == "bar:row:module-pad" { &module_muted } else { &muted };
+        let mut a = lit_id(page, id, 1920.0, 3000.0);
         let before = words(&frame(&mut a, 1920.0, 3000.0));
         let view = a.view.clone();
         if id == "bar:row:pad-width" {
@@ -947,16 +953,16 @@ fn the_gallerys_pane_has_its_open_line() {
 #[test]
 fn a_wrapped_sentence_in_the_pane_keeps_its_lines_24_apart() {
     for (w, h, pane) in [(1920.0, 1080.0, 1480.0), (1200.0, 1920.0, 640.0)] {
-        let ws: Vec<_> = words(&frame(&mut lit("mouse", "primary button"), w, h))
+        let ws: Vec<_> = words(&frame(&mut lit("display", "idle screen"), w, h))
             .into_iter()
             .filter(|x| x.1 >= pane && x.3 == spark_dialog::draw::Size::Main && x.2 > 90.0)
             .collect();
         let first = ws
             .iter()
-            .position(|x| x.0.starts_with("the button that"))
+            .position(|x| x.0.starts_with("how long the screen"))
             .unwrap_or_else(|| panic!("{w}x{h}: {ws:?}"));
         let next = &ws[first + 1];
-        assert!(next.0.ends_with("left hand."), "{w}x{h}: its second line {ws:?}");
+        assert!(next.0.ends_with("it."), "{w}x{h}: its second line {ws:?}");
         assert_eq!(next.2 - ws[first].2, 24.0, "{w}x{h}: 24 apart");
     }
 }
@@ -976,16 +982,20 @@ fn light_id(a: &mut spark_dialog::app::App, id: &str) {
 /// it could not be changed: the call left).
 #[test]
 fn a_muted_switch_found_by_words_is_not_turned() {
-    let (_, live) = page_fixtures().into_iter().find(|(l, _)| l == "bar").unwrap();
-    for (rows, turns) in [(bar_muted(), false), (live.clone(), true)] {
-        // on the bar's page, "header" typed
+    for (rows, turns) in [(pad_page(true), false), (pad_page(false), true)] {
+        // on the minimized windows' page, "header" typed
         let mut a = page_app("bar", &rows, 1920.0, 1080.0);
         for c in "header".chars() {
             a.typed(c);
         }
         light_id(&mut a, "bar:row:pad-band");
         a.enter();
-        assert_eq!(a.reply.is_some(), turns, "the bar's page, words typed: a call left {}", a.reply.is_some());
+        assert_eq!(
+            a.reply.is_some(),
+            turns,
+            "the minimized windows' page, words typed: a call left {}",
+            a.reply.is_some()
+        );
         // at home, "header" typed: the setting found among every section
         let mut h = tree_page("bar", 1920.0, 1080.0);
         let bar = h.providers.iter().position(|p| p.label == "bar").unwrap();

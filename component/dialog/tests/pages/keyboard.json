@@ -3,33 +3,4747 @@
   "state": "us (default)",
   "rows": [
     {
-      "id": "keyboard:row:own-layout",
+      "id": "keyboard:row:layout",
       "sign": "blank",
-      "text": "us (default)",
+      "text": "layout",
       "tool": null,
       "more": [],
       "columns": [],
       "children": null,
-      "group": "layouts",
-      "row_kind": "fact"
-    },
-    {
-      "id": "keyboard:add",
-      "sign": "opens",
-      "text": "add a layout",
-      "tool": {
-        "name": "keyboard_add",
-        "arguments": {},
-        "ask": [
-          "layout"
-        ]
+      "group": null,
+      "step": {
+        "values": [
+          {
+            "shown": "english (US)",
+            "sent": "us",
+            "columns": [
+              "us"
+            ],
+            "group": null,
+            "more": []
+          },
+          {
+            "shown": "abkhazian (Russia)",
+            "sent": "ru+ab",
+            "columns": [
+              "ru+ab"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "akan",
+            "sent": "gh+akan",
+            "columns": [
+              "gh+akan"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "albanian",
+            "sent": "al",
+            "columns": [
+              "al"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "albanian (Plisi)",
+            "sent": "al+plisi",
+            "columns": [
+              "al+plisi"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "albanian (Veqilharxhi)",
+            "sent": "al+veqilharxhi",
+            "columns": [
+              "al+veqilharxhi"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "amharic",
+            "sent": "et",
+            "columns": [
+              "et"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "arabic",
+            "sent": "ara",
+            "columns": [
+              "ara"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "arabic (Algeria)",
+            "sent": "dz+ar",
+            "columns": [
+              "dz+ar"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "arabic (AZERTY)",
+            "sent": "ara+azerty",
+            "columns": [
+              "ara+azerty"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "arabic (AZERTY, Eastern Arabic numerals)",
+            "sent": "ara+azerty_digits",
+            "columns": [
+              "ara+azerty_digits"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "arabic (Buckwalter)",
+            "sent": "ara+buckwalter",
+            "columns": [
+              "ara+buckwalter"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "arabic (Eastern Arabic numerals)",
+            "sent": "ara+digits",
+            "columns": [
+              "ara+digits"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "arabic (Egypt)",
+            "sent": "eg",
+            "columns": [
+              "eg"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "arabic (Iraq)",
+            "sent": "iq",
+            "columns": [
+              "iq"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "arabic (Macintosh)",
+            "sent": "ara+mac",
+            "columns": [
+              "ara+mac"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "arabic (Macintosh, phonetic)",
+            "sent": "ara+mac-phonetic",
+            "columns": [
+              "ara+mac-phonetic"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "arabic (Morocco)",
+            "sent": "ma",
+            "columns": [
+              "ma"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "arabic (OLPC)",
+            "sent": "ara+olpc",
+            "columns": [
+              "ara+olpc"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "arabic (Pakistan)",
+            "sent": "pk+ara",
+            "columns": [
+              "pk+ara"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "arabic (Syria)",
+            "sent": "sy",
+            "columns": [
+              "sy"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "armenian",
+            "sent": "am",
+            "columns": [
+              "am"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "armenian (alt. eastern)",
+            "sent": "am+eastern-alt",
+            "columns": [
+              "am+eastern-alt"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "armenian (alt. phonetic)",
+            "sent": "am+phonetic-alt",
+            "columns": [
+              "am+phonetic-alt"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "armenian (eastern)",
+            "sent": "am+eastern",
+            "columns": [
+              "am+eastern"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "armenian (phonetic)",
+            "sent": "am+phonetic",
+            "columns": [
+              "am+phonetic"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "armenian (western)",
+            "sent": "am+western",
+            "columns": [
+              "am+western"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "assamese (KaGaPa, phonetic)",
+            "sent": "in+asm-kagapa",
+            "columns": [
+              "in+asm-kagapa"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "asturian (Spain, with bottom-dot H and L)",
+            "sent": "es+ast",
+            "columns": [
+              "es+ast"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "avatime",
+            "sent": "gh+avn",
+            "columns": [
+              "gh+avn"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "azerbaijani",
+            "sent": "az",
+            "columns": [
+              "az"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "azerbaijani (Cyrillic)",
+            "sent": "az+cyrillic",
+            "columns": [
+              "az+cyrillic"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "azerbaijani (Iran)",
+            "sent": "ir+azb",
+            "columns": [
+              "ir+azb"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "azerbaijani (standard)",
+            "sent": "az+standard",
+            "columns": [
+              "az+standard"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "bambara",
+            "sent": "ml",
+            "columns": [
+              "ml"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "bangla",
+            "sent": "bd",
+            "columns": [
+              "bd"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "bangla (India)",
+            "sent": "in+ben",
+            "columns": [
+              "in+ben"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "bangla (India, Baishakhi InScript)",
+            "sent": "in+ben_inscript",
+            "columns": [
+              "in+ben_inscript"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "bangla (India, Baishakhi)",
+            "sent": "in+ben_baishakhi",
+            "columns": [
+              "in+ben_baishakhi"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "bangla (India, Bornona)",
+            "sent": "in+ben_bornona",
+            "columns": [
+              "in+ben_bornona"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "bangla (India, Gitanjali)",
+            "sent": "in+ben_gitanjali",
+            "columns": [
+              "in+ben_gitanjali"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "bangla (India, KaGaPa, phonetic)",
+            "sent": "in+ben-kagapa",
+            "columns": [
+              "in+ben-kagapa"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "bangla (India, Probhat)",
+            "sent": "in+ben_probhat",
+            "columns": [
+              "in+ben_probhat"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "bangla (Probhat)",
+            "sent": "bd+probhat",
+            "columns": [
+              "bd+probhat"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "bashkirian",
+            "sent": "ru+bak",
+            "columns": [
+              "ru+bak"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "belarusian",
+            "sent": "by",
+            "columns": [
+              "by"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "belarusian (intl.)",
+            "sent": "by+intl",
+            "columns": [
+              "by+intl"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "belarusian (Latin)",
+            "sent": "by+latin",
+            "columns": [
+              "by+latin"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "belarusian (legacy)",
+            "sent": "by+legacy",
+            "columns": [
+              "by+legacy"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "belarusian (phonetic)",
+            "sent": "by+phonetic",
+            "columns": [
+              "by+phonetic"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "belarusian (typo.)",
+            "sent": "by+typographic",
+            "columns": [
+              "by+typographic"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "belgian",
+            "sent": "be",
+            "columns": [
+              "be"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "belgian (alt.)",
+            "sent": "be+oss",
+            "columns": [
+              "be+oss"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "belgian (ISO, alt.)",
+            "sent": "be+iso-alternate",
+            "columns": [
+              "be+iso-alternate"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "belgian (Latin-9 only, alt.)",
+            "sent": "be+oss_latin9",
+            "columns": [
+              "be+oss_latin9"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "belgian (no dead keys)",
+            "sent": "be+nodeadkeys",
+            "columns": [
+              "be+nodeadkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "belgian (Wang 724 AZERTY)",
+            "sent": "be+wang",
+            "columns": [
+              "be+wang"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "berber (Algeria, Latin)",
+            "sent": "dz",
+            "columns": [
+              "dz"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "berber (Algeria, Tifinagh)",
+            "sent": "dz+ber",
+            "columns": [
+              "dz+ber"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "berber (Morocco, Tifinagh alt.)",
+            "sent": "ma+tifinagh-alt",
+            "columns": [
+              "ma+tifinagh-alt"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "berber (Morocco, Tifinagh extended)",
+            "sent": "ma+tifinagh-extended",
+            "columns": [
+              "ma+tifinagh-extended"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "berber (Morocco, Tifinagh phonetic)",
+            "sent": "ma+tifinagh-phonetic",
+            "columns": [
+              "ma+tifinagh-phonetic"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "berber (Morocco, Tifinagh phonetic, alt.)",
+            "sent": "ma+tifinagh-alt-phonetic",
+            "columns": [
+              "ma+tifinagh-alt-phonetic"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "berber (Morocco, Tifinagh)",
+            "sent": "ma+tifinagh",
+            "columns": [
+              "ma+tifinagh"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "bosnian",
+            "sent": "ba",
+            "columns": [
+              "ba"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "bosnian (US)",
+            "sent": "ba+us",
+            "columns": [
+              "ba+us"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "bosnian (US, with Bosnian digraphs)",
+            "sent": "ba+unicodeus",
+            "columns": [
+              "ba+unicodeus"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "bosnian (with Bosnian digraphs)",
+            "sent": "ba+unicode",
+            "columns": [
+              "ba+unicode"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "bosnian (with guillemets)",
+            "sent": "ba+alternatequotes",
+            "columns": [
+              "ba+alternatequotes"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "brahui (Pakistan)",
+            "sent": "pk+brahui",
+            "columns": [
+              "pk+brahui"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "braille",
+            "sent": "brai",
+            "columns": [
+              "brai"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "braille (one-handed, left)",
+            "sent": "brai+left_hand",
+            "columns": [
+              "brai+left_hand"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "braille (one-handed, left, inverted thumb)",
+            "sent": "brai+left_hand_invert",
+            "columns": [
+              "brai+left_hand_invert"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "braille (one-handed, right)",
+            "sent": "brai+right_hand",
+            "columns": [
+              "brai+right_hand"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "braille (one-handed, right, inverted thumb)",
+            "sent": "brai+right_hand_invert",
+            "columns": [
+              "brai+right_hand_invert"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "breton (France)",
+            "sent": "fr+bre",
+            "columns": [
+              "fr+bre"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "bulgarian",
+            "sent": "bg",
+            "columns": [
+              "bg"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "bulgarian (enhanced)",
+            "sent": "bg+bekl",
+            "columns": [
+              "bg+bekl"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "bulgarian (new phonetic)",
+            "sent": "bg+bas_phonetic",
+            "columns": [
+              "bg+bas_phonetic"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "bulgarian (traditional phonetic)",
+            "sent": "bg+phonetic",
+            "columns": [
+              "bg+phonetic"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "burmese",
+            "sent": "mm",
+            "columns": [
+              "mm"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "burmese (Zawgyi)",
+            "sent": "mm+zawgyi",
+            "columns": [
+              "mm+zawgyi"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "cameroon (AZERTY, intl.)",
+            "sent": "cm+azerty",
+            "columns": [
+              "cm+azerty"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "cameroon (Dvorak, intl.)",
+            "sent": "cm+dvorak",
+            "columns": [
+              "cm+dvorak"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "cameroon Multilingual (QWERTY, intl.)",
+            "sent": "cm+qwerty",
+            "columns": [
+              "cm+qwerty"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "canadian (CSA)",
+            "sent": "ca+multix",
+            "columns": [
+              "ca+multix"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "catalan (Spain, with middle-dot L)",
+            "sent": "es+cat",
+            "columns": [
+              "es+cat"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "cherokee",
+            "sent": "us+chr",
+            "columns": [
+              "us+chr"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "chinese",
+            "sent": "cn",
+            "columns": [
+              "cn"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "chuvash",
+            "sent": "ru+cv",
+            "columns": [
+              "ru+cv"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "chuvash (Latin)",
+            "sent": "ru+cv_latin",
+            "columns": [
+              "ru+cv_latin"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "crimean Tatar (Turkish Alt-Q)",
+            "sent": "ua+crh_alt",
+            "columns": [
+              "ua+crh_alt"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "crimean Tatar (Turkish F)",
+            "sent": "ua+crh_f",
+            "columns": [
+              "ua+crh_f"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "crimean Tatar (Turkish Q)",
+            "sent": "ua+crh",
+            "columns": [
+              "ua+crh"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "croatian",
+            "sent": "hr",
+            "columns": [
+              "hr"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "croatian (US)",
+            "sent": "hr+us",
+            "columns": [
+              "hr+us"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "croatian (US, with Croatian digraphs)",
+            "sent": "hr+unicodeus",
+            "columns": [
+              "hr+unicodeus"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "croatian (with Croatian digraphs)",
+            "sent": "hr+unicode",
+            "columns": [
+              "hr+unicode"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "croatian (with guillemets)",
+            "sent": "hr+alternatequotes",
+            "columns": [
+              "hr+alternatequotes"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "czech",
+            "sent": "cz",
+            "columns": [
+              "cz"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "czech (extra backslash)",
+            "sent": "cz+bksl",
+            "columns": [
+              "cz+bksl"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "czech (QWERTY)",
+            "sent": "cz+qwerty",
+            "columns": [
+              "cz+qwerty"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "czech (QWERTY, extra backslash)",
+            "sent": "cz+qwerty_bksl",
+            "columns": [
+              "cz+qwerty_bksl"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "czech (QWERTY, Macintosh)",
+            "sent": "cz+qwerty-mac",
+            "columns": [
+              "cz+qwerty-mac"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "czech (QWERTY, Windows)",
+            "sent": "cz+winkeys-qwerty",
+            "columns": [
+              "cz+winkeys-qwerty"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "czech (QWERTZ, Windows)",
+            "sent": "cz+winkeys",
+            "columns": [
+              "cz+winkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "czech (UCW, only accented letters)",
+            "sent": "cz+ucw",
+            "columns": [
+              "cz+ucw"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "czech (US, Dvorak, UCW support)",
+            "sent": "cz+dvorak-ucw",
+            "columns": [
+              "cz+dvorak-ucw"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "danish",
+            "sent": "dk",
+            "columns": [
+              "dk"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "danish (Dvorak)",
+            "sent": "dk+dvorak",
+            "columns": [
+              "dk+dvorak"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "danish (Macintosh)",
+            "sent": "dk+mac",
+            "columns": [
+              "dk+mac"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "danish (Macintosh, no dead keys)",
+            "sent": "dk+mac_nodeadkeys",
+            "columns": [
+              "dk+mac_nodeadkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "danish (no dead keys)",
+            "sent": "dk+nodeadkeys",
+            "columns": [
+              "dk+nodeadkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "danish (Windows)",
+            "sent": "dk+winkeys",
+            "columns": [
+              "dk+winkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "dari",
+            "sent": "af",
+            "columns": [
+              "af"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "dari (Afghanistan, OLPC)",
+            "sent": "af+fa-olpc",
+            "columns": [
+              "af+fa-olpc"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "dhivehi",
+            "sent": "mv",
+            "columns": [
+              "mv"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "dutch",
+            "sent": "nl",
+            "columns": [
+              "nl"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "dutch (Macintosh)",
+            "sent": "nl+mac",
+            "columns": [
+              "nl+mac"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "dutch (standard)",
+            "sent": "nl+std",
+            "columns": [
+              "nl+std"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "dutch (US)",
+            "sent": "nl+us",
+            "columns": [
+              "nl+us"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "dzongkha",
+            "sent": "bt",
+            "columns": [
+              "bt"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (Australia)",
+            "sent": "au",
+            "columns": [
+              "au"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (Cameroon)",
+            "sent": "cm",
+            "columns": [
+              "cm"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (Canada)",
+            "sent": "ca+eng",
+            "columns": [
+              "ca+eng"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (classic Dvorak)",
+            "sent": "us+dvorak-classic",
+            "columns": [
+              "us+dvorak-classic"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (Colemak)",
+            "sent": "us+colemak",
+            "columns": [
+              "us+colemak"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (Colemak-DH ISO)",
+            "sent": "us+colemak_dh_iso",
+            "columns": [
+              "us+colemak_dh_iso"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (Colemak-DH Ortholinear)",
+            "sent": "us+colemak_dh_ortho",
+            "columns": [
+              "us+colemak_dh_ortho"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (Colemak-DH Wide ISO)",
+            "sent": "us+colemak_dh_wide_iso",
+            "columns": [
+              "us+colemak_dh_wide_iso"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (Colemak-DH Wide)",
+            "sent": "us+colemak_dh_wide",
+            "columns": [
+              "us+colemak_dh_wide"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (Colemak-DH)",
+            "sent": "us+colemak_dh",
+            "columns": [
+              "us+colemak_dh"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (Dvorak)",
+            "sent": "us+dvorak",
+            "columns": [
+              "us+dvorak"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (Dvorak, alt. intl.)",
+            "sent": "us+dvorak-alt-intl",
+            "columns": [
+              "us+dvorak-alt-intl"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (Dvorak, intl., with dead keys)",
+            "sent": "us+dvorak-intl",
+            "columns": [
+              "us+dvorak-intl"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (Dvorak, Macintosh, ANSI)",
+            "sent": "us+dvorak-mac",
+            "columns": [
+              "us+dvorak-mac"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (Dvorak, Macintosh, ISO)",
+            "sent": "us+dvorak-mac-iso",
+            "columns": [
+              "us+dvorak-mac-iso"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (Dvorak, one-handed, left)",
+            "sent": "us+dvorak-l",
+            "columns": [
+              "us+dvorak-l"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (Dvorak, one-handed, right)",
+            "sent": "us+dvorak-r",
+            "columns": [
+              "us+dvorak-r"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (Ghana)",
+            "sent": "gh",
+            "columns": [
+              "gh"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (Ghana, GILLBT)",
+            "sent": "gh+gillbt",
+            "columns": [
+              "gh+gillbt"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (Ghana, multilingual)",
+            "sent": "gh+generic",
+            "columns": [
+              "gh+generic"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (India, with rupee)",
+            "sent": "in+eng",
+            "columns": [
+              "in+eng"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (intl., with AltGr dead keys)",
+            "sent": "us+altgr-intl",
+            "columns": [
+              "us+altgr-intl"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (Macintosh, ABC, ANSI)",
+            "sent": "us+mac",
+            "columns": [
+              "us+mac"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (Macintosh, ABC, ISO)",
+            "sent": "us+mac-iso",
+            "columns": [
+              "us+mac-iso"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (Mali, US, intl.)",
+            "sent": "ml+us-intl",
+            "columns": [
+              "ml+us-intl"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (Mali, US, Macintosh)",
+            "sent": "ml+us-mac",
+            "columns": [
+              "ml+us-mac"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (New Zealand)",
+            "sent": "nz",
+            "columns": [
+              "nz"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (Nigeria)",
+            "sent": "ng",
+            "columns": [
+              "ng"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (Norman)",
+            "sent": "us+norman",
+            "columns": [
+              "us+norman"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (programmer Dvorak)",
+            "sent": "us+dvp",
+            "columns": [
+              "us+dvp"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (South Africa)",
+            "sent": "za",
+            "columns": [
+              "za"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (the divide/multiply toggle the layout)",
+            "sent": "us+olpc2",
+            "columns": [
+              "us+olpc2"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (UK)",
+            "sent": "gb",
+            "columns": [
+              "gb"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (UK, Colemak)",
+            "sent": "gb+colemak",
+            "columns": [
+              "gb+colemak"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (UK, Colemak-DH)",
+            "sent": "gb+colemak_dh",
+            "columns": [
+              "gb+colemak_dh"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (UK, Dvorak)",
+            "sent": "gb+dvorak",
+            "columns": [
+              "gb+dvorak"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (UK, Dvorak, with UK punctuation)",
+            "sent": "gb+dvorakukp",
+            "columns": [
+              "gb+dvorakukp"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (UK, extended, Windows)",
+            "sent": "gb+extd",
+            "columns": [
+              "gb+extd"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (UK, intl., with dead keys)",
+            "sent": "gb+intl",
+            "columns": [
+              "gb+intl"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (UK, Macintosh)",
+            "sent": "gb+mac",
+            "columns": [
+              "gb+mac"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (UK, Macintosh, intl.)",
+            "sent": "gb+mac_intl",
+            "columns": [
+              "gb+mac_intl"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (US, alt. intl.)",
+            "sent": "us+alt-intl",
+            "columns": [
+              "us+alt-intl"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (US, euro on 5)",
+            "sent": "us+euro",
+            "columns": [
+              "us+euro"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (US, intl., with dead keys)",
+            "sent": "us+intl",
+            "columns": [
+              "us+intl"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (US, Symbolic)",
+            "sent": "us+symbolic",
+            "columns": [
+              "us+symbolic"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (Workman)",
+            "sent": "us+workman",
+            "columns": [
+              "us+workman"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "english (Workman, intl., with dead keys)",
+            "sent": "us+workman-intl",
+            "columns": [
+              "us+workman-intl"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "esperanto",
+            "sent": "epo",
+            "columns": [
+              "epo"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "esperanto (Brazil, Nativo)",
+            "sent": "br+nativo-epo",
+            "columns": [
+              "br+nativo-epo"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "esperanto (legacy)",
+            "sent": "epo+legacy",
+            "columns": [
+              "epo+legacy"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "esperanto (Portugal, Nativo)",
+            "sent": "pt+nativo-epo",
+            "columns": [
+              "pt+nativo-epo"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "estonian",
+            "sent": "ee",
+            "columns": [
+              "ee"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "estonian (Dvorak)",
+            "sent": "ee+dvorak",
+            "columns": [
+              "ee+dvorak"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "estonian (no dead keys)",
+            "sent": "ee+nodeadkeys",
+            "columns": [
+              "ee+nodeadkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "estonian (US)",
+            "sent": "ee+us",
+            "columns": [
+              "ee+us"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "ewe",
+            "sent": "gh+ewe",
+            "columns": [
+              "gh+ewe"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "faroese",
+            "sent": "fo",
+            "columns": [
+              "fo"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "faroese (no dead keys)",
+            "sent": "fo+nodeadkeys",
+            "columns": [
+              "fo+nodeadkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "filipino",
+            "sent": "ph",
+            "columns": [
+              "ph"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "filipino (Capewell-Dvorak, Baybayin)",
+            "sent": "ph+capewell-dvorak-bay",
+            "columns": [
+              "ph+capewell-dvorak-bay"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "filipino (Capewell-Dvorak, Latin)",
+            "sent": "ph+capewell-dvorak",
+            "columns": [
+              "ph+capewell-dvorak"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "filipino (Capewell-QWERF 2006, Baybayin)",
+            "sent": "ph+capewell-qwerf2k6-bay",
+            "columns": [
+              "ph+capewell-qwerf2k6-bay"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "filipino (Capewell-QWERF 2006, Latin)",
+            "sent": "ph+capewell-qwerf2k6",
+            "columns": [
+              "ph+capewell-qwerf2k6"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "filipino (Colemak, Baybayin)",
+            "sent": "ph+colemak-bay",
+            "columns": [
+              "ph+colemak-bay"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "filipino (Colemak, Latin)",
+            "sent": "ph+colemak",
+            "columns": [
+              "ph+colemak"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "filipino (Dvorak, Baybayin)",
+            "sent": "ph+dvorak-bay",
+            "columns": [
+              "ph+dvorak-bay"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "filipino (Dvorak, Latin)",
+            "sent": "ph+dvorak",
+            "columns": [
+              "ph+dvorak"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "filipino (QWERTY, Baybayin)",
+            "sent": "ph+qwerty-bay",
+            "columns": [
+              "ph+qwerty-bay"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "finnish",
+            "sent": "fi",
+            "columns": [
+              "fi"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "finnish (classic)",
+            "sent": "fi+classic",
+            "columns": [
+              "fi+classic"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "finnish (classic, no dead keys)",
+            "sent": "fi+nodeadkeys",
+            "columns": [
+              "fi+nodeadkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "finnish (Macintosh)",
+            "sent": "fi+mac",
+            "columns": [
+              "fi+mac"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "finnish (Windows)",
+            "sent": "fi+winkeys",
+            "columns": [
+              "fi+winkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "french",
+            "sent": "fr",
+            "columns": [
+              "fr"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "french (alt.)",
+            "sent": "fr+oss",
+            "columns": [
+              "fr+oss"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "french (alt., Latin-9 only)",
+            "sent": "fr+oss_latin9",
+            "columns": [
+              "fr+oss_latin9"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "french (alt., no dead keys)",
+            "sent": "fr+oss_nodeadkeys",
+            "columns": [
+              "fr+oss_nodeadkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "french (AZERTY)",
+            "sent": "fr+azerty",
+            "columns": [
+              "fr+azerty"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "french (AZERTY, AFNOR)",
+            "sent": "fr+afnor",
+            "columns": [
+              "fr+afnor"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "french (BEPO)",
+            "sent": "fr+bepo",
+            "columns": [
+              "fr+bepo"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "french (BEPO, AFNOR)",
+            "sent": "fr+bepo_afnor",
+            "columns": [
+              "fr+bepo_afnor"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "french (BEPO, Latin-9 only)",
+            "sent": "fr+bepo_latin9",
+            "columns": [
+              "fr+bepo_latin9"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "french (Cameroon)",
+            "sent": "cm+french",
+            "columns": [
+              "cm+french"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "french (Canada)",
+            "sent": "ca",
+            "columns": [
+              "ca"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "french (Canada, Dvorak)",
+            "sent": "ca+fr-dvorak",
+            "columns": [
+              "ca+fr-dvorak"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "french (Canada, legacy)",
+            "sent": "ca+fr-legacy",
+            "columns": [
+              "ca+fr-legacy"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "french (Democratic Republic of the Congo)",
+            "sent": "cd",
+            "columns": [
+              "cd"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "french (Dvorak)",
+            "sent": "fr+dvorak",
+            "columns": [
+              "fr+dvorak"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "french (Ergo\u2011L)",
+            "sent": "fr+ergol",
+            "columns": [
+              "fr+ergol"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "french (Ergo\u2011L, ISO variant)",
+            "sent": "fr+ergol_iso",
+            "columns": [
+              "fr+ergol_iso"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "french (legacy, alt.)",
+            "sent": "fr+latin9",
+            "columns": [
+              "fr+latin9"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "french (legacy, alt., no dead keys)",
+            "sent": "fr+latin9_nodeadkeys",
+            "columns": [
+              "fr+latin9_nodeadkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "french (Macintosh)",
+            "sent": "fr+mac",
+            "columns": [
+              "fr+mac"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "french (Mali, alt.)",
+            "sent": "ml+fr-oss",
+            "columns": [
+              "ml+fr-oss"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "french (Morocco)",
+            "sent": "ma+french",
+            "columns": [
+              "ma+french"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "french (no dead keys)",
+            "sent": "fr+nodeadkeys",
+            "columns": [
+              "fr+nodeadkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "french (Switzerland)",
+            "sent": "ch+fr",
+            "columns": [
+              "ch+fr"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "french (Switzerland, Macintosh)",
+            "sent": "ch+fr_mac",
+            "columns": [
+              "ch+fr_mac"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "french (Switzerland, no dead keys)",
+            "sent": "ch+fr_nodeadkeys",
+            "columns": [
+              "ch+fr_nodeadkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "french (Togo)",
+            "sent": "tg",
+            "columns": [
+              "tg"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "french (US)",
+            "sent": "fr+us",
+            "columns": [
+              "fr+us"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "friulian (Italy)",
+            "sent": "it+fur",
+            "columns": [
+              "it+fur"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "fula",
+            "sent": "gh+fula",
+            "columns": [
+              "gh+fula"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "ga",
+            "sent": "gh+ga",
+            "columns": [
+              "gh+ga"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "gagauz (Moldova)",
+            "sent": "md+gag",
+            "columns": [
+              "md+gag"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "georgian",
+            "sent": "ge",
+            "columns": [
+              "ge"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "georgian (ergonomic)",
+            "sent": "ge+ergonomic",
+            "columns": [
+              "ge+ergonomic"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "georgian (France, AZERTY Tskapo)",
+            "sent": "fr+geo",
+            "columns": [
+              "fr+geo"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "georgian (Italy)",
+            "sent": "it+geo",
+            "columns": [
+              "it+geo"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "georgian (MESS)",
+            "sent": "ge+mess",
+            "columns": [
+              "ge+mess"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "german",
+            "sent": "de",
+            "columns": [
+              "de"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "german (Austria)",
+            "sent": "at",
+            "columns": [
+              "at"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "german (Austria, Macintosh)",
+            "sent": "at+mac",
+            "columns": [
+              "at+mac"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "german (Austria, no dead keys)",
+            "sent": "at+nodeadkeys",
+            "columns": [
+              "at+nodeadkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "german (dead acute)",
+            "sent": "de+deadacute",
+            "columns": [
+              "de+deadacute"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "german (dead grave acute)",
+            "sent": "de+deadgraveacute",
+            "columns": [
+              "de+deadgraveacute"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "german (dead tilde)",
+            "sent": "de+deadtilde",
+            "columns": [
+              "de+deadtilde"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "german (Dvorak)",
+            "sent": "de+dvorak",
+            "columns": [
+              "de+dvorak"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "german (E1)",
+            "sent": "de+e1",
+            "columns": [
+              "de+e1"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "german (E2)",
+            "sent": "de+e2",
+            "columns": [
+              "de+e2"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "german (Macintosh)",
+            "sent": "de+mac",
+            "columns": [
+              "de+mac"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "german (Macintosh, no dead keys)",
+            "sent": "de+mac_nodeadkeys",
+            "columns": [
+              "de+mac_nodeadkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "german (Neo 2)",
+            "sent": "de+neo",
+            "columns": [
+              "de+neo"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "german (no dead keys)",
+            "sent": "de+nodeadkeys",
+            "columns": [
+              "de+nodeadkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "german (QWERTY)",
+            "sent": "de+qwerty",
+            "columns": [
+              "de+qwerty"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "german (Switzerland)",
+            "sent": "ch",
+            "columns": [
+              "ch"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "german (Switzerland, legacy)",
+            "sent": "ch+legacy",
+            "columns": [
+              "ch+legacy"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "german (Switzerland, Macintosh)",
+            "sent": "ch+de_mac",
+            "columns": [
+              "ch+de_mac"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "german (Switzerland, no dead keys)",
+            "sent": "ch+de_nodeadkeys",
+            "columns": [
+              "ch+de_nodeadkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "german (US)",
+            "sent": "de+us",
+            "columns": [
+              "de+us"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "greek",
+            "sent": "gr",
+            "columns": [
+              "gr"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "greek (no dead keys)",
+            "sent": "gr+nodeadkeys",
+            "columns": [
+              "gr+nodeadkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "greek (polytonic)",
+            "sent": "gr+polytonic",
+            "columns": [
+              "gr+polytonic"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "greek (simple)",
+            "sent": "gr+simple",
+            "columns": [
+              "gr+simple"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "gujarati",
+            "sent": "in+guj",
+            "columns": [
+              "in+guj"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "gujarati (KaGaPa, phonetic)",
+            "sent": "in+guj-kagapa",
+            "columns": [
+              "in+guj-kagapa"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "hanyu Pinyin Letters (with AltGr dead keys)",
+            "sent": "cn+altgr-pinyin",
+            "columns": [
+              "cn+altgr-pinyin"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "hausa (Ghana)",
+            "sent": "gh+hausa",
+            "columns": [
+              "gh+hausa"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "hausa (Nigeria)",
+            "sent": "ng+hausa",
+            "columns": [
+              "ng+hausa"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "hawaiian",
+            "sent": "us+haw",
+            "columns": [
+              "us+haw"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "hebrew",
+            "sent": "il",
+            "columns": [
+              "il"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "hebrew (Biblical, Tiro)",
+            "sent": "il+biblical",
+            "columns": [
+              "il+biblical"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "hebrew (lyx)",
+            "sent": "il+lyx",
+            "columns": [
+              "il+lyx"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "hebrew (phonetic)",
+            "sent": "il+phonetic",
+            "columns": [
+              "il+phonetic"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "hebrew (SI-1452-2)",
+            "sent": "il+si2",
+            "columns": [
+              "il+si2"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "hindi (Bolnagri)",
+            "sent": "in+bolnagri",
+            "columns": [
+              "in+bolnagri"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "hindi (KaGaPa, phonetic)",
+            "sent": "in+hin-kagapa",
+            "columns": [
+              "in+hin-kagapa"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "hindi (Wx)",
+            "sent": "in+hin-wx",
+            "columns": [
+              "in+hin-wx"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "hungarian",
+            "sent": "hu",
+            "columns": [
+              "hu"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "hungarian (no dead keys)",
+            "sent": "hu+nodeadkeys",
+            "columns": [
+              "hu+nodeadkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "hungarian (QWERTY)",
+            "sent": "hu+qwerty",
+            "columns": [
+              "hu+qwerty"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "hungarian (QWERTY, 101-key, comma, dead keys)",
+            "sent": "hu+101_qwerty_comma_dead",
+            "columns": [
+              "hu+101_qwerty_comma_dead"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "hungarian (QWERTY, 101-key, comma, no dead keys)",
+            "sent": "hu+101_qwerty_comma_nodead",
+            "columns": [
+              "hu+101_qwerty_comma_nodead"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "hungarian (QWERTY, 101-key, dot, dead keys)",
+            "sent": "hu+101_qwerty_dot_dead",
+            "columns": [
+              "hu+101_qwerty_dot_dead"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "hungarian (QWERTY, 101-key, dot, no dead keys)",
+            "sent": "hu+101_qwerty_dot_nodead",
+            "columns": [
+              "hu+101_qwerty_dot_nodead"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "hungarian (QWERTY, 102-key, comma, dead keys)",
+            "sent": "hu+102_qwerty_comma_dead",
+            "columns": [
+              "hu+102_qwerty_comma_dead"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "hungarian (QWERTY, 102-key, comma, no dead keys)",
+            "sent": "hu+102_qwerty_comma_nodead",
+            "columns": [
+              "hu+102_qwerty_comma_nodead"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "hungarian (QWERTY, 102-key, dot, dead keys)",
+            "sent": "hu+102_qwerty_dot_dead",
+            "columns": [
+              "hu+102_qwerty_dot_dead"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "hungarian (QWERTY, 102-key, dot, no dead keys)",
+            "sent": "hu+102_qwerty_dot_nodead",
+            "columns": [
+              "hu+102_qwerty_dot_nodead"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "hungarian (QWERTZ, 101-key, comma, dead keys)",
+            "sent": "hu+101_qwertz_comma_dead",
+            "columns": [
+              "hu+101_qwertz_comma_dead"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "hungarian (QWERTZ, 101-key, comma, no dead keys)",
+            "sent": "hu+101_qwertz_comma_nodead",
+            "columns": [
+              "hu+101_qwertz_comma_nodead"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "hungarian (QWERTZ, 101-key, dot, dead keys)",
+            "sent": "hu+101_qwertz_dot_dead",
+            "columns": [
+              "hu+101_qwertz_dot_dead"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "hungarian (QWERTZ, 101-key, dot, no dead keys)",
+            "sent": "hu+101_qwertz_dot_nodead",
+            "columns": [
+              "hu+101_qwertz_dot_nodead"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "hungarian (QWERTZ, 102-key, comma, dead keys)",
+            "sent": "hu+102_qwertz_comma_dead",
+            "columns": [
+              "hu+102_qwertz_comma_dead"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "hungarian (QWERTZ, 102-key, comma, no dead keys)",
+            "sent": "hu+102_qwertz_comma_nodead",
+            "columns": [
+              "hu+102_qwertz_comma_nodead"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "hungarian (QWERTZ, 102-key, dot, dead keys)",
+            "sent": "hu+102_qwertz_dot_dead",
+            "columns": [
+              "hu+102_qwertz_dot_dead"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "hungarian (QWERTZ, 102-key, dot, no dead keys)",
+            "sent": "hu+102_qwertz_dot_nodead",
+            "columns": [
+              "hu+102_qwertz_dot_nodead"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "hungarian (standard)",
+            "sent": "hu+standard",
+            "columns": [
+              "hu+standard"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "icelandic",
+            "sent": "is",
+            "columns": [
+              "is"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "icelandic (Dvorak)",
+            "sent": "is+dvorak",
+            "columns": [
+              "is+dvorak"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "icelandic (Macintosh)",
+            "sent": "is+mac",
+            "columns": [
+              "is+mac"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "icelandic (Macintosh, legacy)",
+            "sent": "is+mac_legacy",
+            "columns": [
+              "is+mac_legacy"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "igbo",
+            "sent": "ng+igbo",
+            "columns": [
+              "ng+igbo"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "indian",
+            "sent": "in",
+            "columns": [
+              "in"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "indic IPA",
+            "sent": "in+iipa",
+            "columns": [
+              "in+iipa"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "indonesian (Arab Melayu, extended phonetic)",
+            "sent": "id+melayu-phoneticx",
+            "columns": [
+              "id+melayu-phoneticx"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "indonesian (Arab Melayu, phonetic)",
+            "sent": "id+melayu-phonetic",
+            "columns": [
+              "id+melayu-phonetic"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "indonesian (Arab Pegon, phonetic)",
+            "sent": "id+pegon-phonetic",
+            "columns": [
+              "id+pegon-phonetic"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "indonesian (Latin)",
+            "sent": "id",
+            "columns": [
+              "id"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "inuktitut",
+            "sent": "ca+ike",
+            "columns": [
+              "ca+ike"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "irish",
+            "sent": "ie",
+            "columns": [
+              "ie"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "italian",
+            "sent": "it",
+            "columns": [
+              "it"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "italian (IBM 142)",
+            "sent": "it+ibm",
+            "columns": [
+              "it+ibm"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "italian (Macintosh)",
+            "sent": "it+mac",
+            "columns": [
+              "it+mac"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "italian (no dead keys)",
+            "sent": "it+nodeadkeys",
+            "columns": [
+              "it+nodeadkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "italian (US)",
+            "sent": "it+us",
+            "columns": [
+              "it+us"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "italian (Windows)",
+            "sent": "it+winkeys",
+            "columns": [
+              "it+winkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "japanese",
+            "sent": "jp",
+            "columns": [
+              "jp"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "japanese (Dvorak)",
+            "sent": "jp+dvorak",
+            "columns": [
+              "jp+dvorak"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "japanese (Kana)",
+            "sent": "jp+kana",
+            "columns": [
+              "jp+kana"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "japanese (Macintosh)",
+            "sent": "jp+mac",
+            "columns": [
+              "jp+mac"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "javanese",
+            "sent": "id+javanese",
+            "columns": [
+              "id+javanese"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "kabyle (AZERTY, with dead keys)",
+            "sent": "dz+azerty-deadkeys",
+            "columns": [
+              "dz+azerty-deadkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "kabyle (QWERTY, UK, with dead keys)",
+            "sent": "dz+qwerty-gb-deadkeys",
+            "columns": [
+              "dz+qwerty-gb-deadkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "kabyle (QWERTY, US, with dead keys)",
+            "sent": "dz+qwerty-us-deadkeys",
+            "columns": [
+              "dz+qwerty-us-deadkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "kalmyk",
+            "sent": "ru+xal",
+            "columns": [
+              "ru+xal"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "kannada",
+            "sent": "in+kan",
+            "columns": [
+              "in+kan"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "kannada (KaGaPa, phonetic)",
+            "sent": "in+kan-kagapa",
+            "columns": [
+              "in+kan-kagapa"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "kashubian",
+            "sent": "pl+csb",
+            "columns": [
+              "pl+csb"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "kazakh",
+            "sent": "kz",
+            "columns": [
+              "kz"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "kazakh (extended)",
+            "sent": "kz+ext",
+            "columns": [
+              "kz+ext"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "kazakh (Latin)",
+            "sent": "kz+latin",
+            "columns": [
+              "kz+latin"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "kazakh (with Russian)",
+            "sent": "kz+kazrus",
+            "columns": [
+              "kz+kazrus"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "khmer (Cambodia)",
+            "sent": "kh",
+            "columns": [
+              "kh"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "kikuyu",
+            "sent": "ke+kik",
+            "columns": [
+              "ke+kik"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "komi",
+            "sent": "ru+kom",
+            "columns": [
+              "ru+kom"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "korean",
+            "sent": "kr",
+            "columns": [
+              "kr"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "korean (101/104-key compatible)",
+            "sent": "kr+kr104",
+            "columns": [
+              "kr+kr104"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "kurdish (Iran, Arabic-Latin)",
+            "sent": "ir+ku_ara",
+            "columns": [
+              "ir+ku_ara"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "kurdish (Iran, F)",
+            "sent": "ir+ku_f",
+            "columns": [
+              "ir+ku_f"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "kurdish (Iran, Latin Alt-Q)",
+            "sent": "ir+ku_alt",
+            "columns": [
+              "ir+ku_alt"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "kurdish (Iran, Latin Q)",
+            "sent": "ir+ku",
+            "columns": [
+              "ir+ku"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "kurdish (Iraq, Arabic-Latin)",
+            "sent": "iq+ku_ara",
+            "columns": [
+              "iq+ku_ara"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "kurdish (Iraq, F)",
+            "sent": "iq+ku_f",
+            "columns": [
+              "iq+ku_f"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "kurdish (Iraq, Latin Alt-Q)",
+            "sent": "iq+ku_alt",
+            "columns": [
+              "iq+ku_alt"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "kurdish (Iraq, Latin Q)",
+            "sent": "iq+ku",
+            "columns": [
+              "iq+ku"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "kurdish (Syria, F)",
+            "sent": "sy+ku_f",
+            "columns": [
+              "sy+ku_f"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "kurdish (Syria, Latin Alt-Q)",
+            "sent": "sy+ku_alt",
+            "columns": [
+              "sy+ku_alt"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "kurdish (Syria, Latin Q)",
+            "sent": "sy+ku",
+            "columns": [
+              "sy+ku"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "kurdish (Turkey, F)",
+            "sent": "tr+ku_f",
+            "columns": [
+              "tr+ku_f"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "kurdish (Turkey, Latin Alt-Q)",
+            "sent": "tr+ku_alt",
+            "columns": [
+              "tr+ku_alt"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "kurdish (Turkey, Latin Q)",
+            "sent": "tr+ku",
+            "columns": [
+              "tr+ku"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "kyrgyz",
+            "sent": "kg",
+            "columns": [
+              "kg"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "kyrgyz (phonetic)",
+            "sent": "kg+phonetic",
+            "columns": [
+              "kg+phonetic"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "lao",
+            "sent": "la",
+            "columns": [
+              "la"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "lao (STEA)",
+            "sent": "la+stea",
+            "columns": [
+              "la+stea"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "latvian",
+            "sent": "lv",
+            "columns": [
+              "lv"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "latvian (adapted)",
+            "sent": "lv+adapted",
+            "columns": [
+              "lv+adapted"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "latvian (apostrophe)",
+            "sent": "lv+apostrophe",
+            "columns": [
+              "lv+apostrophe"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "latvian (ergonomic, \u016aGJRMV)",
+            "sent": "lv+ergonomic",
+            "columns": [
+              "lv+ergonomic"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "latvian (F)",
+            "sent": "lv+fkey",
+            "columns": [
+              "lv+fkey"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "latvian (Modern Cyrillic)",
+            "sent": "lv+modern-cyr",
+            "columns": [
+              "lv+modern-cyr"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "latvian (Modern Latin)",
+            "sent": "lv+modern",
+            "columns": [
+              "lv+modern"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "latvian (tilde)",
+            "sent": "lv+tilde",
+            "columns": [
+              "lv+tilde"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "lithuanian",
+            "sent": "lt",
+            "columns": [
+              "lt"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "lithuanian (IBM)",
+            "sent": "lt+ibm",
+            "columns": [
+              "lt+ibm"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "lithuanian (LEKP)",
+            "sent": "lt+lekp",
+            "columns": [
+              "lt+lekp"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "lithuanian (LEKPa)",
+            "sent": "lt+lekpa",
+            "columns": [
+              "lt+lekpa"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "lithuanian (Ratise)",
+            "sent": "lt+ratise",
+            "columns": [
+              "lt+ratise"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "lithuanian (standard)",
+            "sent": "lt+std",
+            "columns": [
+              "lt+std"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "lithuanian (US)",
+            "sent": "lt+us",
+            "columns": [
+              "lt+us"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "lower Sorbian",
+            "sent": "de+dsb",
+            "columns": [
+              "de+dsb"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "lower Sorbian (QWERTZ)",
+            "sent": "de+dsb_qwertz",
+            "columns": [
+              "de+dsb_qwertz"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "macedonian",
+            "sent": "mk",
+            "columns": [
+              "mk"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "macedonian (no dead keys)",
+            "sent": "mk+nodeadkeys",
+            "columns": [
+              "mk+nodeadkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "malay (Jawi, Arabic Keyboard)",
+            "sent": "my",
+            "columns": [
+              "my"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "malay (Jawi, phonetic)",
+            "sent": "my+phonetic",
+            "columns": [
+              "my+phonetic"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "malayalam",
+            "sent": "in+mal",
+            "columns": [
+              "in+mal"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "malayalam (enhanced InScript, with rupee)",
+            "sent": "in+mal_enhanced",
+            "columns": [
+              "in+mal_enhanced"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "malayalam (Lalitha)",
+            "sent": "in+mal_lalitha",
+            "columns": [
+              "in+mal_lalitha"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "malayalam (Poorna, extended InScript)",
+            "sent": "in+mal_poorna",
+            "columns": [
+              "in+mal_poorna"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "maltese",
+            "sent": "mt",
+            "columns": [
+              "mt"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "maltese (UK, with AltGr overrides)",
+            "sent": "mt+alt-gb",
+            "columns": [
+              "mt+alt-gb"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "maltese (US)",
+            "sent": "mt+us",
+            "columns": [
+              "mt+us"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "maltese (US, with AltGr overrides)",
+            "sent": "mt+alt-us",
+            "columns": [
+              "mt+alt-us"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "manipuri (Meitei)",
+            "sent": "in+mni",
+            "columns": [
+              "in+mni"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "maori",
+            "sent": "nz+mao",
+            "columns": [
+              "nz+mao"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "mara",
+            "sent": "mm+mara",
+            "columns": [
+              "mm+mara"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "mara",
+            "sent": "in+mara",
+            "columns": [
+              "in+mara"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "marathi (enhanced InScript)",
+            "sent": "in+marathi",
+            "columns": [
+              "in+marathi"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "marathi (KaGaPa, phonetic)",
+            "sent": "in+mar-kagapa",
+            "columns": [
+              "in+mar-kagapa"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "mari",
+            "sent": "ru+chm",
+            "columns": [
+              "ru+chm"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "mmuock",
+            "sent": "cm+mmuock",
+            "columns": [
+              "cm+mmuock"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "moldavian",
+            "sent": "md",
+            "columns": [
+              "md"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "mon",
+            "sent": "mm+mnw",
+            "columns": [
+              "mm+mnw"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "mon (A1)",
+            "sent": "mm+mnw-a1",
+            "columns": [
+              "mm+mnw-a1"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "mongolian",
+            "sent": "mn",
+            "columns": [
+              "mn"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "mongolian (Bichig)",
+            "sent": "cn+mon_trad",
+            "columns": [
+              "cn+mon_trad"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "mongolian (Galik)",
+            "sent": "cn+mon_trad_galik",
+            "columns": [
+              "cn+mon_trad_galik"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "mongolian (Manchu Galik)",
+            "sent": "cn+mon_manchu_galik",
+            "columns": [
+              "cn+mon_manchu_galik"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "mongolian (Manchu)",
+            "sent": "cn+mon_trad_manchu",
+            "columns": [
+              "cn+mon_trad_manchu"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "mongolian (Todo Galik)",
+            "sent": "cn+mon_todo_galik",
+            "columns": [
+              "cn+mon_todo_galik"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "mongolian (Todo)",
+            "sent": "cn+mon_trad_todo",
+            "columns": [
+              "cn+mon_trad_todo"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "mongolian (Xibe)",
+            "sent": "cn+mon_trad_xibe",
+            "columns": [
+              "cn+mon_trad_xibe"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "montenegrin",
+            "sent": "me",
+            "columns": [
+              "me"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "montenegrin (Cyrillic)",
+            "sent": "me+cyrillic",
+            "columns": [
+              "me+cyrillic"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "montenegrin (Cyrillic, with guillemets)",
+            "sent": "me+cyrillicalternatequotes",
+            "columns": [
+              "me+cyrillicalternatequotes"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "montenegrin (Cyrillic, ZE and ZHE swapped)",
+            "sent": "me+cyrillicyz",
+            "columns": [
+              "me+cyrillicyz"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "montenegrin (Latin, QWERTY)",
+            "sent": "me+latinyz",
+            "columns": [
+              "me+latinyz"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "montenegrin (Latin, Unicode)",
+            "sent": "me+latinunicode",
+            "columns": [
+              "me+latinunicode"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "montenegrin (Latin, Unicode, QWERTY)",
+            "sent": "me+latinunicodeyz",
+            "columns": [
+              "me+latinunicodeyz"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "montenegrin (Latin, with guillemets)",
+            "sent": "me+latinalternatequotes",
+            "columns": [
+              "me+latinalternatequotes"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "n'Ko (AZERTY)",
+            "sent": "gn",
+            "columns": [
+              "gn"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "nepali",
+            "sent": "np",
+            "columns": [
+              "np"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "northern Saami (Finland)",
+            "sent": "fi+smi",
+            "columns": [
+              "fi+smi"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "northern Saami (Norway)",
+            "sent": "no+smi",
+            "columns": [
+              "no+smi"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "northern Saami (Norway, no dead keys)",
+            "sent": "no+smi_nodeadkeys",
+            "columns": [
+              "no+smi_nodeadkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "northern Saami (Sweden)",
+            "sent": "se+smi",
+            "columns": [
+              "se+smi"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "norwegian",
+            "sent": "no",
+            "columns": [
+              "no"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "norwegian (Colemak)",
+            "sent": "no+colemak",
+            "columns": [
+              "no+colemak"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "norwegian (Colemak-DH Wide)",
+            "sent": "no+colemak_dh_wide",
+            "columns": [
+              "no+colemak_dh_wide"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "norwegian (Colemak-DH)",
+            "sent": "no+colemak_dh",
+            "columns": [
+              "no+colemak_dh"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "norwegian (Dvorak)",
+            "sent": "no+dvorak",
+            "columns": [
+              "no+dvorak"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "norwegian (Macintosh)",
+            "sent": "no+mac",
+            "columns": [
+              "no+mac"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "norwegian (Macintosh, no dead keys)",
+            "sent": "no+mac_nodeadkeys",
+            "columns": [
+              "no+mac_nodeadkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "norwegian (no dead keys)",
+            "sent": "no+nodeadkeys",
+            "columns": [
+              "no+nodeadkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "norwegian (Windows)",
+            "sent": "no+winkeys",
+            "columns": [
+              "no+winkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "occitan",
+            "sent": "fr+oci",
+            "columns": [
+              "fr+oci"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "ogham",
+            "sent": "ie+ogam",
+            "columns": [
+              "ie+ogam"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "ogham (IS434)",
+            "sent": "ie+ogam_is434",
+            "columns": [
+              "ie+ogam_is434"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "oriya",
+            "sent": "in+ori",
+            "columns": [
+              "in+ori"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "oriya (Bolnagri)",
+            "sent": "in+ori-bolnagri",
+            "columns": [
+              "in+ori-bolnagri"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "oriya (Wx)",
+            "sent": "in+ori-wx",
+            "columns": [
+              "in+ori-wx"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "ossetian (Georgia)",
+            "sent": "ge+os",
+            "columns": [
+              "ge+os"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "ossetian (legacy)",
+            "sent": "ru+os_legacy",
+            "columns": [
+              "ru+os_legacy"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "ossetian (Windows)",
+            "sent": "ru+os_winkeys",
+            "columns": [
+              "ru+os_winkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "pannonian Rusyn",
+            "sent": "rs+rue",
+            "columns": [
+              "rs+rue"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "pashto",
+            "sent": "af+ps",
+            "columns": [
+              "af+ps"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "pashto (Afghanistan, OLPC)",
+            "sent": "af+ps-olpc",
+            "columns": [
+              "af+ps-olpc"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "persian",
+            "sent": "ir",
+            "columns": [
+              "ir"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "persian (Windows)",
+            "sent": "ir+winkeys",
+            "columns": [
+              "ir+winkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "persian (with Persian keypad)",
+            "sent": "ir+pes_keypad",
+            "columns": [
+              "ir+pes_keypad"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "polish",
+            "sent": "pl",
+            "columns": [
+              "pl"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "polish (British keyboard)",
+            "sent": "gb+pl",
+            "columns": [
+              "gb+pl"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "polish (Dvorak)",
+            "sent": "pl+dvorak",
+            "columns": [
+              "pl+dvorak"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "polish (Dvorak, with Polish quotes on key 1)",
+            "sent": "pl+dvorak_altquotes",
+            "columns": [
+              "pl+dvorak_altquotes"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "polish (Dvorak, with Polish quotes on quotemark key)",
+            "sent": "pl+dvorak_quotes",
+            "columns": [
+              "pl+dvorak_quotes"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "polish (legacy)",
+            "sent": "pl+legacy",
+            "columns": [
+              "pl+legacy"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "polish (programmer Dvorak)",
+            "sent": "pl+dvp",
+            "columns": [
+              "pl+dvp"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "polish (QWERTZ)",
+            "sent": "pl+qwertz",
+            "columns": [
+              "pl+qwertz"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "portuguese",
+            "sent": "pt",
+            "columns": [
+              "pt"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "portuguese (Brazil)",
+            "sent": "br",
+            "columns": [
+              "br"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "portuguese (Brazil, Dvorak)",
+            "sent": "br+dvorak",
+            "columns": [
+              "br+dvorak"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "portuguese (Brazil, IBM/Lenovo ThinkPad)",
+            "sent": "br+thinkpad",
+            "columns": [
+              "br+thinkpad"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "portuguese (Brazil, IBM/Lenovo ThinkPad, no dead keys)",
+            "sent": "br+thinkpad_nodeadkeys",
+            "columns": [
+              "br+thinkpad_nodeadkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "portuguese (Brazil, Nativo for US keyboards)",
+            "sent": "br+nativo-us",
+            "columns": [
+              "br+nativo-us"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "portuguese (Brazil, Nativo)",
+            "sent": "br+nativo",
+            "columns": [
+              "br+nativo"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "portuguese (Brazil, no dead keys)",
+            "sent": "br+nodeadkeys",
+            "columns": [
+              "br+nodeadkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "portuguese (Macintosh)",
+            "sent": "pt+mac",
+            "columns": [
+              "pt+mac"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "portuguese (Macintosh, no dead keys)",
+            "sent": "pt+mac_nodeadkeys",
+            "columns": [
+              "pt+mac_nodeadkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "portuguese (Nativo for US keyboards)",
+            "sent": "pt+nativo-us",
+            "columns": [
+              "pt+nativo-us"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "portuguese (Nativo)",
+            "sent": "pt+nativo",
+            "columns": [
+              "pt+nativo"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "portuguese (no dead keys)",
+            "sent": "pt+nodeadkeys",
+            "columns": [
+              "pt+nodeadkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "punjabi (Gurmukhi Jhelum)",
+            "sent": "in+jhelum",
+            "columns": [
+              "in+jhelum"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "punjabi (Gurmukhi)",
+            "sent": "in+guru",
+            "columns": [
+              "in+guru"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "romanian",
+            "sent": "ro",
+            "columns": [
+              "ro"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "romanian (Germany)",
+            "sent": "de+ro",
+            "columns": [
+              "de+ro"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "romanian (Germany, no dead keys)",
+            "sent": "de+ro_nodeadkeys",
+            "columns": [
+              "de+ro_nodeadkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "romanian (standard)",
+            "sent": "ro+std",
+            "columns": [
+              "ro+std"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "romanian (Windows)",
+            "sent": "ro+winkeys",
+            "columns": [
+              "ro+winkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "russian",
+            "sent": "ru",
+            "columns": [
+              "ru"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "russian (Belarus)",
+            "sent": "by+ru",
+            "columns": [
+              "by+ru"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "russian (Brazil, phonetic)",
+            "sent": "br+rus",
+            "columns": [
+              "br+rus"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "russian (Czechia, phonetic)",
+            "sent": "cz+rus",
+            "columns": [
+              "cz+rus"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "russian (DOS)",
+            "sent": "ru+dos",
+            "columns": [
+              "ru+dos"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "russian (engineering, EN)",
+            "sent": "ru+ruchey_en",
+            "columns": [
+              "ru+ruchey_en"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "russian (engineering, RU)",
+            "sent": "ru+ruchey_ru",
+            "columns": [
+              "ru+ruchey_ru"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "russian (Georgia)",
+            "sent": "ge+ru",
+            "columns": [
+              "ge+ru"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "russian (Germany, phonetic)",
+            "sent": "de+ru",
+            "columns": [
+              "de+ru"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "russian (Kazakhstan, with Kazakh)",
+            "sent": "kz+ruskaz",
+            "columns": [
+              "kz+ruskaz"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "russian (legacy)",
+            "sent": "ru+legacy",
+            "columns": [
+              "ru+legacy"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "russian (Macintosh)",
+            "sent": "ru+mac",
+            "columns": [
+              "ru+mac"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "russian (phonetic)",
+            "sent": "ru+phonetic",
+            "columns": [
+              "ru+phonetic"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "russian (phonetic, AZERTY)",
+            "sent": "ru+phonetic_azerty",
+            "columns": [
+              "ru+phonetic_azerty"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "russian (phonetic, Dvorak)",
+            "sent": "ru+phonetic_dvorak",
+            "columns": [
+              "ru+phonetic_dvorak"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "russian (phonetic, Windows)",
+            "sent": "ru+phonetic_winkeys",
+            "columns": [
+              "ru+phonetic_winkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "russian (Poland, phonetic Dvorak)",
+            "sent": "pl+ru_phonetic_dvorak",
+            "columns": [
+              "pl+ru_phonetic_dvorak"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "russian (Sweden, phonetic)",
+            "sent": "se+rus",
+            "columns": [
+              "se+rus"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "russian (typewriter)",
+            "sent": "ru+typewriter",
+            "columns": [
+              "ru+typewriter"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "russian (typewriter, legacy)",
+            "sent": "ru+typewriter-legacy",
+            "columns": [
+              "ru+typewriter-legacy"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "russian (US, phonetic)",
+            "sent": "us+rus",
+            "columns": [
+              "us+rus"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "saisiyat (Taiwan)",
+            "sent": "tw+saisiyat",
+            "columns": [
+              "tw+saisiyat"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "samogitian",
+            "sent": "lt+sgs",
+            "columns": [
+              "lt+sgs"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "sanskrit (KaGaPa, phonetic)",
+            "sent": "in+san-kagapa",
+            "columns": [
+              "in+san-kagapa"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "santali (Ol Chiki)",
+            "sent": "in+sat",
+            "columns": [
+              "in+sat"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "scottish Gaelic",
+            "sent": "gb+gla",
+            "columns": [
+              "gb+gla"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "serbian",
+            "sent": "rs",
+            "columns": [
+              "rs"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "serbian (Cyrillic, with guillemets)",
+            "sent": "rs+alternatequotes",
+            "columns": [
+              "rs+alternatequotes"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "serbian (Cyrillic, ZE and ZHE swapped)",
+            "sent": "rs+yz",
+            "columns": [
+              "rs+yz"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "serbian (Latin)",
+            "sent": "rs+latin",
+            "columns": [
+              "rs+latin"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "serbian (Latin, QWERTY)",
+            "sent": "rs+latinyz",
+            "columns": [
+              "rs+latinyz"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "serbian (Latin, Unicode)",
+            "sent": "rs+latinunicode",
+            "columns": [
+              "rs+latinunicode"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "serbian (Latin, Unicode, QWERTY)",
+            "sent": "rs+latinunicodeyz",
+            "columns": [
+              "rs+latinunicodeyz"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "serbian (Latin, with guillemets)",
+            "sent": "rs+latinalternatequotes",
+            "columns": [
+              "rs+latinalternatequotes"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "serbian (Russia)",
+            "sent": "ru+srp",
+            "columns": [
+              "ru+srp"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "serbo-Croatian (US)",
+            "sent": "us+hbs",
+            "columns": [
+              "us+hbs"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "shan",
+            "sent": "mm+shn",
+            "columns": [
+              "mm+shn"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "shan (Zawgyi)",
+            "sent": "mm+zgt",
+            "columns": [
+              "mm+zgt"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "sicilian",
+            "sent": "it+scn",
+            "columns": [
+              "it+scn"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "silesian",
+            "sent": "pl+szl",
+            "columns": [
+              "pl+szl"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "sindhi (M.B. Sindhi)",
+            "sent": "pk+snd",
+            "columns": [
+              "pk+snd"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "sinhala (phonetic)",
+            "sent": "lk",
+            "columns": [
+              "lk"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "sinhala (US)",
+            "sent": "lk+us",
+            "columns": [
+              "lk+us"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "slovak",
+            "sent": "sk",
+            "columns": [
+              "sk"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "slovak (extra backslash)",
+            "sent": "sk+bksl",
+            "columns": [
+              "sk+bksl"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "slovak (QWERTY)",
+            "sent": "sk+qwerty",
+            "columns": [
+              "sk+qwerty"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "slovak (QWERTY, extra backslash)",
+            "sent": "sk+qwerty_bksl",
+            "columns": [
+              "sk+qwerty_bksl"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "slovenian",
+            "sent": "si",
+            "columns": [
+              "si"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "slovenian (US)",
+            "sent": "si+us",
+            "columns": [
+              "si+us"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "slovenian (with guillemets)",
+            "sent": "si+alternatequotes",
+            "columns": [
+              "si+alternatequotes"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "spanish",
+            "sent": "es",
+            "columns": [
+              "es"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "spanish (dead tilde)",
+            "sent": "es+deadtilde",
+            "columns": [
+              "es+deadtilde"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "spanish (Dvorak)",
+            "sent": "es+dvorak",
+            "columns": [
+              "es+dvorak"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "spanish (Latin American)",
+            "sent": "latam",
+            "columns": [
+              "latam"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "spanish (Latin American, Colemak)",
+            "sent": "latam+colemak",
+            "columns": [
+              "latam+colemak"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "spanish (Latin American, dead tilde)",
+            "sent": "latam+deadtilde",
+            "columns": [
+              "latam+deadtilde"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "spanish (Latin American, Dvorak)",
+            "sent": "latam+dvorak",
+            "columns": [
+              "latam+dvorak"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "spanish (Latin American, no dead keys)",
+            "sent": "latam+nodeadkeys",
+            "columns": [
+              "latam+nodeadkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "spanish (no dead keys)",
+            "sent": "es+nodeadkeys",
+            "columns": [
+              "es+nodeadkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "spanish (Windows)",
+            "sent": "es+winkeys",
+            "columns": [
+              "es+winkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "swahili (Kenya)",
+            "sent": "ke",
+            "columns": [
+              "ke"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "swahili (Tanzania)",
+            "sent": "tz",
+            "columns": [
+              "tz"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "swedish",
+            "sent": "se",
+            "columns": [
+              "se"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "swedish (Colemak)",
+            "sent": "se+colemak",
+            "columns": [
+              "se+colemak"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "swedish (Dvorak)",
+            "sent": "se+dvorak",
+            "columns": [
+              "se+dvorak"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "swedish (Dvorak, intl.)",
+            "sent": "se+us_dvorak",
+            "columns": [
+              "se+us_dvorak"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "swedish (Macintosh)",
+            "sent": "se+mac",
+            "columns": [
+              "se+mac"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "swedish (no dead keys)",
+            "sent": "se+nodeadkeys",
+            "columns": [
+              "se+nodeadkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "swedish (Svdvorak)",
+            "sent": "se+svdvorak",
+            "columns": [
+              "se+svdvorak"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "swedish (US)",
+            "sent": "se+us",
+            "columns": [
+              "se+us"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "swedish Sign Language",
+            "sent": "se+swl",
+            "columns": [
+              "se+swl"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "syriac",
+            "sent": "sy+syc",
+            "columns": [
+              "sy+syc"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "syriac (phonetic)",
+            "sent": "sy+syc_phonetic",
+            "columns": [
+              "sy+syc_phonetic"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "taiwanese",
+            "sent": "tw",
+            "columns": [
+              "tw"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "taiwanese (indigenous)",
+            "sent": "tw+indigenous",
+            "columns": [
+              "tw+indigenous"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "tajik",
+            "sent": "tj",
+            "columns": [
+              "tj"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "tajik (legacy)",
+            "sent": "tj+legacy",
+            "columns": [
+              "tj+legacy"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "tamil (InScript, with Arabic numerals)",
+            "sent": "in+tam",
+            "columns": [
+              "in+tam"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "tamil (InScript, with Tamil numerals)",
+            "sent": "in+tam_tamilnumbers",
+            "columns": [
+              "in+tam_tamilnumbers"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "tamil (Sri Lanka, TamilNet '99)",
+            "sent": "lk+tam_unicode",
+            "columns": [
+              "lk+tam_unicode"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "tamil (TamilNet '99 with Tamil numerals)",
+            "sent": "in+tamilnet_tamilnumbers",
+            "columns": [
+              "in+tamilnet_tamilnumbers"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "tamil (TamilNet '99)",
+            "sent": "in+tamilnet",
+            "columns": [
+              "in+tamilnet"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "tarifit",
+            "sent": "ma+rif",
+            "columns": [
+              "ma+rif"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "tatar",
+            "sent": "ru+tt",
+            "columns": [
+              "ru+tt"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "telugu",
+            "sent": "in+tel",
+            "columns": [
+              "in+tel"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "telugu (KaGaPa, phonetic)",
+            "sent": "in+tel-kagapa",
+            "columns": [
+              "in+tel-kagapa"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "telugu (Sarala)",
+            "sent": "in+tel-sarala",
+            "columns": [
+              "in+tel-sarala"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "thai",
+            "sent": "th",
+            "columns": [
+              "th"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "thai (Manoonchai)",
+            "sent": "th+mnc",
+            "columns": [
+              "th+mnc"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "thai (Pattachote)",
+            "sent": "th+pat",
+            "columns": [
+              "th+pat"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "thai (TIS-820.2538)",
+            "sent": "th+tis",
+            "columns": [
+              "th+tis"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "tibetan",
+            "sent": "cn+tib",
+            "columns": [
+              "cn+tib"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "tibetan (with ASCII numerals)",
+            "sent": "cn+tib_asciinum",
+            "columns": [
+              "cn+tib_asciinum"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "tswana",
+            "sent": "bw",
+            "columns": [
+              "bw"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "turkish",
+            "sent": "tr",
+            "columns": [
+              "tr"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "turkish (Alt-Q)",
+            "sent": "tr+alt",
+            "columns": [
+              "tr+alt"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "turkish (E)",
+            "sent": "tr+e",
+            "columns": [
+              "tr+e"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "turkish (F)",
+            "sent": "tr+f",
+            "columns": [
+              "tr+f"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "turkish (Germany)",
+            "sent": "de+tr",
+            "columns": [
+              "de+tr"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "turkish (intl., with dead keys)",
+            "sent": "tr+intl",
+            "columns": [
+              "tr+intl"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "turkmen",
+            "sent": "tm",
+            "columns": [
+              "tm"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "turkmen (Alt-Q)",
+            "sent": "tm+alt",
+            "columns": [
+              "tm+alt"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "udmurt",
+            "sent": "ru+udm",
+            "columns": [
+              "ru+udm"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "ukrainian",
+            "sent": "ua",
+            "columns": [
+              "ua"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "ukrainian (homophonic)",
+            "sent": "ua+homophonic",
+            "columns": [
+              "ua+homophonic"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "ukrainian (legacy)",
+            "sent": "ua+legacy",
+            "columns": [
+              "ua+legacy"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "ukrainian (phonetic)",
+            "sent": "ua+phonetic",
+            "columns": [
+              "ua+phonetic"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "ukrainian (typewriter)",
+            "sent": "ua+typewriter",
+            "columns": [
+              "ua+typewriter"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "ukrainian (Windows Enhanced)",
+            "sent": "ua+winkeysenhanced",
+            "columns": [
+              "ua+winkeysenhanced"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "ukrainian (Windows)",
+            "sent": "ua+winkeys",
+            "columns": [
+              "ua+winkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "urdu (alt. phonetic)",
+            "sent": "in+urd-phonetic3",
+            "columns": [
+              "in+urd-phonetic3"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "urdu (Pak Urdu Phonetic)",
+            "sent": "pk+pak_urdu_phonetic",
+            "columns": [
+              "pk+pak_urdu_phonetic"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "urdu (Pakistan)",
+            "sent": "pk",
+            "columns": [
+              "pk"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "urdu (Pakistan, CRULP)",
+            "sent": "pk+urd-crulp",
+            "columns": [
+              "pk+urd-crulp"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "urdu (Pakistan, NLA)",
+            "sent": "pk+urd-nla",
+            "columns": [
+              "pk+urd-nla"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "urdu (phonetic)",
+            "sent": "in+urd-phonetic",
+            "columns": [
+              "in+urd-phonetic"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "urdu (Windows)",
+            "sent": "in+urd-winkeys",
+            "columns": [
+              "in+urd-winkeys"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "uyghur",
+            "sent": "cn+ug",
+            "columns": [
+              "cn+ug"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "uzbek",
+            "sent": "uz",
+            "columns": [
+              "uz"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "uzbek (Afghanistan)",
+            "sent": "af+uz",
+            "columns": [
+              "af+uz"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "uzbek (Afghanistan, OLPC)",
+            "sent": "af+uz-olpc",
+            "columns": [
+              "af+uz-olpc"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "uzbek (Latin)",
+            "sent": "uz+latin",
+            "columns": [
+              "uz+latin"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "vietnamese",
+            "sent": "vn",
+            "columns": [
+              "vn"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "vietnamese (France)",
+            "sent": "vn+fr",
+            "columns": [
+              "vn+fr"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "vietnamese (US)",
+            "sent": "vn+us",
+            "columns": [
+              "vn+us"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "wolof",
+            "sent": "sn",
+            "columns": [
+              "sn"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "yakut",
+            "sent": "ru+sah",
+            "columns": [
+              "ru+sah"
+            ],
+            "group": ""
+          },
+          {
+            "shown": "yoruba",
+            "sent": "ng+yoruba",
+            "columns": [
+              "ng+yoruba"
+            ],
+            "group": ""
+          }
+        ],
+        "at": 0,
+        "set": {
+          "name": "keyboard_use",
+          "arguments": {}
+        },
+        "key": "layout",
+        "kind": "pick"
       },
-      "more": [],
-      "columns": [],
-      "children": null,
-      "group": "layouts",
-      "row_kind": "text",
-      "line": "another layout, to switch to while you type."
+      "row_kind": "choice"
     },
     {
       "id": "keyboard:row:repeat-delay",
@@ -39,7 +4753,7 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "typing",
+      "group": null,
       "step": {
         "values": [
           {
@@ -72,8 +4786,7 @@
         "number": true,
         "kind": "amount"
       },
-      "row_kind": "amount",
-      "line": "how long a key is held before it repeats."
+      "row_kind": "amount"
     },
     {
       "id": "keyboard:row:repeat-rate",
@@ -83,7 +4796,7 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "typing",
+      "group": null,
       "step": {
         "values": [
           {
@@ -120,30 +4833,29 @@
         "number": true,
         "kind": "amount"
       },
-      "row_kind": "amount",
-      "line": "how fast a held key repeats."
+      "row_kind": "amount"
     },
     {
       "id": "keyboard:row:caps-lock",
       "sign": "blank",
-      "text": "Caps Lock",
+      "text": "caps lock key",
       "tool": null,
       "more": [],
       "columns": [],
       "children": null,
-      "group": "typing",
+      "group": null,
       "step": {
         "values": [
           {
-            "shown": "Caps Lock",
+            "shown": "caps lock",
             "sent": "caps"
           },
           {
-            "shown": "Control",
+            "shown": "ctrl",
             "sent": "control"
           },
           {
-            "shown": "Escape",
+            "shown": "esc",
             "sent": "escape"
           }
         ],
@@ -159,8 +4871,7 @@
         ],
         "kind": "pick"
       },
-      "row_kind": "choice",
-      "line": "what the Caps Lock key does."
+      "row_kind": "choice"
     },
     {
       "id": "keyboard:row:compose-key",
@@ -170,7 +4881,7 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "typing",
+      "group": null,
       "step": {
         "values": [
           {
@@ -178,15 +4889,15 @@
             "sent": "none"
           },
           {
-            "shown": "right Alt",
+            "shown": "right alt",
             "sent": "ralt"
           },
           {
-            "shown": "Menu",
+            "shown": "menu",
             "sent": "menu"
           },
           {
-            "shown": "right Super",
+            "shown": "right super",
             "sent": "rwin"
           }
         ],
@@ -203,18 +4914,18 @@
         "kind": "pick"
       },
       "row_kind": "choice",
-      "line": "the key that starts an accent or a symbol."
+      "line": "press it, then two keys, for an accent or symbol"
     },
     {
-      "id": "keyboard:switch:screen",
+      "id": "keyboard:switch:osk",
       "sign": "blank",
-      "text": "on-screen keyboard",
+      "text": "show",
       "tool": null,
       "more": [],
       "columns": [],
       "children": null,
-      "group": "on screen",
-      "also": "show the on-screen keyboard",
+      "group": "on-screen keyboard",
+      "also": "on-screen keyboard",
       "switch": {
         "on": false,
         "turn_on": {
@@ -231,16 +4942,44 @@
         }
       },
       "row_kind": "switch",
-      "line": "a keyboard on the screen, for a touch screen."
+      "line": "Super+K shows or hides it too"
+    },
+    {
+      "id": "keyboard:switch:header",
+      "sign": "blank",
+      "text": "header",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "on-screen keyboard",
+      "also": "keyboard header",
+      "switch": {
+        "on": true,
+        "turn_on": {
+          "name": "keyboard_header",
+          "arguments": {
+            "state": "on"
+          }
+        },
+        "turn_off": {
+          "name": "keyboard_header",
+          "arguments": {
+            "state": "off"
+          }
+        }
+      },
+      "row_kind": "switch",
+      "line": "drag it to move the floating keyboard"
     }
   ],
   "short": [
-    "keyboard:row:own-layout",
-    "keyboard:add",
+    "keyboard:row:layout",
     "keyboard:row:repeat-delay",
     "keyboard:row:repeat-rate",
     "keyboard:row:caps-lock",
     "keyboard:row:compose-key",
-    "keyboard:row:screen"
+    "keyboard:osk on",
+    "keyboard:header off"
   ]
 }

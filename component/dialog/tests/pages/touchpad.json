@@ -47,8 +47,7 @@
         "number": true,
         "kind": "amount"
       },
-      "row_kind": "amount",
-      "line": "how fast the pointer moves."
+      "row_kind": "amount"
     },
     {
       "id": "touchpad:row:tap-to-click",
@@ -74,8 +73,7 @@
           }
         }
       },
-      "row_kind": "switch",
-      "line": "a tap on the touchpad clicks."
+      "row_kind": "switch"
     },
     {
       "id": "touchpad:row:natural-scroll",
@@ -102,7 +100,7 @@
         }
       },
       "row_kind": "switch",
-      "line": "the page follows your fingers, as on a phone."
+      "line": "the page follows your fingers, as on a phone"
     },
     {
       "id": "touchpad:row:scroll-speed",
@@ -148,8 +146,7 @@
         ],
         "kind": "amount"
       },
-      "row_kind": "amount",
-      "line": "how far one stroke of two fingers scrolls."
+      "row_kind": "amount"
     },
     {
       "id": "touchpad:row:right-click",
@@ -171,7 +168,7 @@
             "sent": "fingers"
           },
           {
-            "shown": "the corner",
+            "shown": "bottom right corner",
             "sent": "corners"
           }
         ],
@@ -188,39 +185,12 @@
         "kind": "pick"
       },
       "row_kind": "choice",
-      "line": "how a right click is made: two fingers, or the corner."
+      "line": "standard: the touchpad's default"
     },
     {
       "id": "touchpad:row:off-while-typing",
       "sign": "blank",
-      "text": "while typing",
-      "tool": null,
-      "more": [],
-      "columns": [],
-      "children": null,
-      "group": null,
-      "switch": {
-        "on": false,
-        "turn_on": {
-          "name": "touchpad_typing_off",
-          "arguments": {
-            "state": "off"
-          }
-        },
-        "turn_off": {
-          "name": "touchpad_typing_off",
-          "arguments": {
-            "state": "on"
-          }
-        }
-      },
-      "row_kind": "switch",
-      "line": "the touchpad works while you type."
-    },
-    {
-      "id": "touchpad:row:off-with-mouse",
-      "sign": "blank",
-      "text": "with a mouse",
+      "text": "pause while typing",
       "tool": null,
       "more": [],
       "columns": [],
@@ -229,20 +199,45 @@
       "switch": {
         "on": true,
         "turn_on": {
-          "name": "touchpad_mouse_off",
+          "name": "touchpad_typing_off",
+          "arguments": {
+            "state": "on"
+          }
+        },
+        "turn_off": {
+          "name": "touchpad_typing_off",
           "arguments": {
             "state": "off"
+          }
+        }
+      },
+      "row_kind": "switch"
+    },
+    {
+      "id": "touchpad:row:off-with-mouse",
+      "sign": "blank",
+      "text": "pause with a mouse",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "switch": {
+        "on": false,
+        "turn_on": {
+          "name": "touchpad_mouse_off",
+          "arguments": {
+            "state": "on"
           }
         },
         "turn_off": {
           "name": "touchpad_mouse_off",
           "arguments": {
-            "state": "on"
+            "state": "off"
           }
         }
       },
-      "row_kind": "switch",
-      "line": "the touchpad works while a mouse is plugged in."
+      "row_kind": "switch"
     }
   ],
   "short": [

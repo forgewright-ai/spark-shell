@@ -251,7 +251,15 @@ fn the_bar_page_says_its_values_and_names_in_spanish() {
     spanish();
     assert_eq!(
         common::bar_page_words(),
-        ["oculta", "oculto", "n\u{fa}mero", "encabezado", "recuento de minimizadas"].map(String::from)
+        [
+            "oculta",
+            "oculto",
+            "n\u{fa}mero",
+            "encabezado",
+            "recuento de minimizadas",
+            "ventanas minimizadas"
+        ]
+        .map(String::from)
     );
 }
 

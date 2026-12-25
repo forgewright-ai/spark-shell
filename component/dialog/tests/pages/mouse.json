@@ -47,8 +47,7 @@
         "number": true,
         "kind": "amount"
       },
-      "row_kind": "amount",
-      "line": "how fast the pointer moves."
+      "row_kind": "amount"
     },
     {
       "id": "mouse:row:acceleration",
@@ -83,7 +82,7 @@
         "kind": "pick"
       },
       "row_kind": "choice",
-      "line": "whether a quick move takes the pointer further."
+      "line": "adaptive: a quick move goes further"
     },
     {
       "id": "mouse:row:natural-scroll",
@@ -110,7 +109,7 @@
         }
       },
       "row_kind": "switch",
-      "line": "the page follows your finger, as on a phone."
+      "line": "reverses the wheel, as on a phone"
     },
     {
       "id": "mouse:row:scroll-speed",
@@ -156,8 +155,7 @@
         ],
         "kind": "amount"
       },
-      "row_kind": "amount",
-      "line": "how far one turn of the wheel scrolls."
+      "row_kind": "amount"
     },
     {
       "id": "mouse:row:primary-button",
@@ -192,7 +190,7 @@
         "kind": "pick"
       },
       "row_kind": "choice",
-      "line": "the button that clicks: left, or right for the left hand."
+      "line": "right: for the left hand"
     }
   ],
   "short": [

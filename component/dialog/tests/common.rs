@@ -439,6 +439,11 @@ pub fn page_fixtures() -> Vec<(String, String)> {
     all
 }
 
+/// A page under a section, recorded in tests/pages/sub as SECTION-PAGE.json (clock-settings, bar-pad).
+pub fn sub_fixture(name: &str) -> String {
+    std::fs::read_to_string(format!("{PAGES}/sub/{name}.json")).unwrap_or_else(|_| panic!("no page {name} in {PAGES}/sub"))
+}
+
 /// A section's page as main.rs frames it in a window of `w` by `h` pixels.
 pub fn page_scene(label: &str, rows: &str, w: f64, h: f64) -> Scene {
     let a = page_app(label, rows, w, h);
@@ -694,11 +699,17 @@ pub fn choose_beside(a: &mut App, next: bool) {
 }
 
 /// The bar's page as its provider sends it (tests/pages/bar.json), its words as the catalog says them: the place's
-/// hidden, a module's hidden and number, the minimized windows' header and the minimized count's row name. One English
-/// word, hidden, is two in Spanish and Portuguese: the place agrees with the bar, a module with itself.
-pub fn bar_page_words() -> [String; 5] {
+/// hidden, a module's hidden and number, the minimized windows' header (on their own page, sub/bar-pad.json), the
+/// minimized count's row name and the row that opens the minimized windows' page. One English word, hidden, is two in
+/// Spanish and Portuguese: the place agrees with the bar, a module with itself.
+pub fn bar_page_words() -> [String; 6] {
     let page = include_str!("pages/bar.json");
-    let rows = spark_dialog::model::rows(page).expect("the bar's page").rows;
+    let mut rows = spark_dialog::model::rows(page).expect("the bar's page").rows;
+    rows.extend(
+        spark_dialog::model::rows(include_str!("pages/sub/bar-pad.json"))
+            .expect("the minimized windows' page")
+            .rows,
+    );
     let row = |id: &str| rows.iter().find(|r| r.id == id).unwrap_or_else(|| panic!("{id} on the bar's page"));
     let shown = |id: &str, sent: &str| {
         let st = row(id).step.as_ref().unwrap_or_else(|| panic!("{id} keeps its step"));
@@ -715,6 +726,7 @@ pub fn bar_page_words() -> [String; 5] {
         shown("bar:row:module-cpu", "number"),
         row("bar:row:pad-band").text.clone(),
         row("bar:row:module-pad").text.clone(),
+        row("bar:row:pad").text.clone(),
     ]
 }
 
