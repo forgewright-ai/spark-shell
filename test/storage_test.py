@@ -566,25 +566,28 @@ p.write_text(json.dumps(data))
                 self.assertNotIn(CANARY, path.read_text(errors="replace"), path)
 
     def test_the_disks_inside_are_shown_to_look_at_and_offer_no_step(self):
+        # group four: the disk that holds / is the system disk row; another disk inside is one row, its model and size
         inside = disk("/dev/nvme0n1", "root", "9", )
         inside.update(rm=False, hotplug=False, model="Internal NVMe", size=512000000000)
         inside["children"][0].update(path="/dev/nvme0n1p1", fstype="ext4", mountpoints=["/"], size=500000000000)
         inside["children"].append({"path": "/dev/nvme0n1p2", "type": "part", "size": 8000000000, "uuid": "swap", "partuuid": "p-swap",
                                    "start": 99, "fstype": "swap", "maj:min": "259:2", "mountpoints": ["[SWAP]"]})
+        second = disk("/dev/sda", "data", "10")
+        second.update(rm=False, hotplug=False, model="WD Blue", size=1000204886016)
         data = json.loads(self.fixture.read_text())
-        data["blockdevices"].append(inside)
+        data["blockdevices"] += [inside, second]
         self.fixture.write_text(json.dumps(data))
-        (self.home / "sys/class/block/nvme0n1").mkdir(parents=True)
-        (self.home / "sys/class/block/nvme0n1/diskseq").write_text("9")
+        for name, seq in (("nvme0n1", "9"), ("sda", "10")):
+            (self.home / "sys/class/block" / name).mkdir(parents=True)
+            (self.home / "sys/class/block" / name / "diskseq").write_text(seq)
         with Provider(self, section="storage") as provider:
-            rows = [r for r in self.rows(provider) if r.get("group") == "disks"]
-            self.assertEqual(len(rows), 3, rows)
-            self.assertTrue(all(r.get("tool") is None and not r.get("more") for r in rows), rows)
-            self.assertEqual([r["text"] for r in rows], ["nvme0n1", "nvme0n1p1", "nvme0n1p2"])
-            self.assertEqual(rows[0]["columns"], ["Internal NVMe, 476.8 GB"])
-            self.assertTrue(rows[1]["columns"][0].startswith("root, 465.7 GB, ext4, mounted at /"), rows[1])
-            self.assertEqual(rows[2]["columns"], ["7.5 GB, swap"])
-            self.assertFalse(any((r.get("tool") or {}).get("arguments", {}).get("name", "").startswith("drive:") and "nvme" in json.dumps(r) for r in self.rows(provider)))
+            rows = self.rows(provider)
+            self.assertEqual(rows[0]["id"], "storage:row:system-disk", rows)
+            self.assertEqual(rows[0]["children"], "spark-shell://system/rows/space")
+            ours = [r for r in rows if r["id"].startswith("storage:row:disk-")]
+            self.assertEqual([(r["text"], r["columns"], r.get("tool"), r.get("more") or []) for r in ours], [("WD Blue", ["931.5 gb"], None, [])])
+            self.assertFalse(any("nvme0n1" in r["text"] for r in rows), rows)
+            self.assertFalse(any((r.get("tool") or {}).get("arguments", {}).get("name", "").startswith("drive:") and "nvme" in json.dumps(r) for r in rows))
 
     def test_a_passphrase_that_is_no_single_line_is_refused_before_anything_runs(self):
         self.fixture.write_text(json.dumps({"blockdevices": [luks("/dev/sdb", "Vault", "1")]}))

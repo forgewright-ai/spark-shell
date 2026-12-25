@@ -414,6 +414,7 @@ panel_rows_notifications() {   # do not disturb, clear all, then the history, ne
     [ "${2:-}" = full ] || [ "$_n" -le 5 ] || printf -- '-\t%s\tmore\thistory||\n' "$(tl '%s more' $((_n - 5)))"
 }
 panel_rows_storage() {   # each row keeps the native volume and parent drive identities
+    [ "${PANEL_FACTS:-}" != 1 ] || { storage_page_rows; return 0; }   # home's page (group four)
     udisks_here || printf -- '-\tudisksctl is not installed (spark-shell on desktop)\tshow\t||||no-udisks\n'
     storage_list > "$TMP/storage.l" || { printf -- '-\t%s\tshow\n' "$(tl 'storage discovery could not be confirmed')"; return 0; }
     [ -s "$TMP/storage.l" ] || printf -- '-\tno drive plugged in\tshow\t||||none\n'

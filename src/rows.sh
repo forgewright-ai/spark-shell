@@ -1063,7 +1063,7 @@ provide_rows_layout() {   # stdin: the layout section's rows -> the same with ea
           | map(select(.group == "also open")) + map(select(.group != "also open")))'
 }
 provide_rows_more() {   # provide_rows_more SECTION -- stdin: a rows resource -> the same with one row a thing, its other steps in more, and its page
-    jq -c --arg s "$1" '
+    jq -c --arg s "$1" --argjson page "$([ "${PANEL_FACTS:-}" = 1 ] && echo true || echo false)" '
         def step($n; $a; $w): {name: $n, arguments: $a, said: $w};
         def b64: @base64 | gsub("="; "") | gsub("[+]"; "-") | gsub("/"; "_");
         ([.rows[] | select(.tool.name == "wifi_connect" or .tool.name == "wifi_disconnect") | .tool.arguments.name]) as $around
@@ -1084,16 +1084,25 @@ provide_rows_more() {   # provide_rows_more SECTION -- stdin: a rows resource ->
               elif $s == "storage" and ($t == "storage_unmount" or $t == "storage_eject") then empty
               elif $s == "storage" and ($t | test("^storage_(disconnect|forget|login)$")) then empty
               elif $s == "storage" and ($t == "storage_open" or $t == "storage_connect") and ((.tool.arguments.name // .tool.arguments.address // "") | test("^(smb|nfs)://")) then
-                  (.tool.arguments.name // .tool.arguments.address) as $na | .more += [$shares[] | select(.a == $na) | .s]
+                  (.tool.arguments.name // .tool.arguments.address) as $na
+                  | if $page then .more += [{name: "storage_view", arguments: {}, said: "view", children: ("spark-shell://storage/rows/drive/" + ($na | b64))}] + [$shares[] | select(.a == $na) | .s] | .network = true   # its page holds the rest (group four)
+                    else .more += [$shares[] | select(.a == $na) | .s] end
               elif $s == "storage" and $g != "" and ($drives | has($g)) and ($t == "storage_open" or $t == "storage_mount" or $t == "storage_unlock" or .tool == null) then
-                  .more += ((if $t == "storage_open" and ($mounted | index([$n])) then [step("storage_unmount"; {name: $n}; "unmount")] else [] end) + [step("storage_eject"; $drives[$g]; "eject")])
+                  .more += ((if $t == "storage_open" and ($mounted | index([$n])) and ($page | not) then [step("storage_unmount"; {name: $n}; "unmount")] else [] end) + [step("storage_eject"; $drives[$g]; "eject")])
               else . end)
         | .rows |= map(
             if ($s == "apps" and .tool.name == "apps_open") or ($s == "reminders" and .date != null)
                or ($s == "window" and .tool.name == "window_focus") or ($s == "layout" and .tool.name == "layout_open")
                or ($s == "wifi" and (.tool.name == "wifi_connect" or .tool.name == "wifi_disconnect" or (.id | startswith("wifi:saved "))))
                or ($s == "bt" and ((.tool.name // "") | test("^bt_(connect|disconnect|pair)$"))) or ($s == "storage" and (((.tool.name // "") | test("^storage_(open|mount)$")) or (.tool.name == "storage_connect" and (.tool.arguments.address // "") != "")))
-            then .page = ("spark-shell://" + $s + "/page/" + (.id | b64)) else . end)'
+            then (if .network then . else .page = ("spark-shell://" + $s + "/page/" + (.id | b64)) end) else . end | del(.network))
+        # home page of storage (group four): a drive of one volume has no heading, its volume stands alone; the system
+        # disk opens disk usage
+        | if $s == "storage" and $page then
+            ([.rows[] | .group // empty] | group_by(.) | map({key: .[0], value: length}) | from_entries) as $count
+            | .rows |= map(if (.group // "") != "" and .group != "network drives" and $count[.group] == 1 then .group = null else . end
+                | if .id == "storage:row:system-disk" then .children = "spark-shell://system/rows/space" else . end)
+          else . end'
 }
 provide_wall_rows() {   # -> the wallpaper list as a rows resource: the drawings with a preview each, a picture of yours, a color, the ground
     _tp=$(thumb_palette)

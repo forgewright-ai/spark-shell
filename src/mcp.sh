@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the wire: the MCP server on stdio, one process on fd 3
 # sets: PROVIDE_POLL PROVIDE_WATCHED WANT_UNDO
-# reads: ANIMATION_NAMES CONFIG FONT_FACES GLYPH_FAMILIES LOGIN_ETC NL OS PROVIDE_DIALOG_SECTIONS PROVIDE_LINE_MAX PROVIDE_PROTOCOL PROVIDE_SECTIONS REPO ROOT ROW_KINDS ROW_SAID SYSTEM_CHECK TAB THEME_ENV THEME_KEYS THUMB_DIR TMP
+# reads: ANIMATION_NAMES CONFIG FONT_FACES GLYPH_FAMILIES LOGIN_ETC NL OS PROVIDE_DIALOG_SECTIONS PROVIDE_LINE_MAX PROVIDE_PROTOCOL PROVIDE_SECTIONS REPO ROOT ROW_KINDS ROW_SAID SYSTEM_CHECK TAB THEME_ENV THEME_KEYS THUMB_DIR TMP US
 # only MCP on the wire: fd 1 goes to stderr; the loop alone writes fd 3
 rpc_send() { ( printf '%s\n' "$1" >&3 ) 2>/dev/null || :; }   # a subshell: a closed wire ends it, never the provider
 rpc_result_file() {   # ID [FILE] -- a result from a file or stdin, without copying it through a shell argument
@@ -445,6 +445,9 @@ provide_resource_special() {   # provide_resource_special ID METHOD URI -- one s
             else rpc_error "$1" -32002 "$(tl "no network interface at that uri")"; fi ;;
         printers:resources/read:spark-shell://printers/rows/add)
             provide_printers_add > "$TMP/printers.page"; rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/printers.page")" ;;
+        storage:resources/read:spark-shell://storage/rows/drive/?*)   # a network drive's page (group four)
+            if _nda=$(files_unb64 "${3#spark-shell://storage/rows/drive/}") && provide_netdrive_page "$_nda" > "$TMP/storage.page"; then rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/storage.page")"
+            else rpc_error "$1" -32002 "no network drive at that uri"; fi ;;
         printers:resources/read:spark-shell://printers/rows/printer/?*)
             if provide_printers_page "${3#spark-shell://printers/rows/printer/}" > "$TMP/printers.page"; then rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/printers.page")"
             else rpc_error "$1" -32002 "no printer at that uri"; fi ;;
@@ -627,6 +630,7 @@ provide_call_listed() {   # provide_call_listed ID -- the rows the host has are 
         cat "$TMP/rows.last" > "$TMP/rows.json"
         [ "$sec" != bar ] || provide_rows bar pad >> "$TMP/rows.json"   # the minimized windows' page counts too
         [ "$PROVIDE_PAGE:$_name" != system:about_site ] || provide_system_page details >> "$TMP/rows.json"   # about's page: its project row
+        case $PROVIDE_PAGE:$_name in storage:storage_login|storage:storage_forget) netdrive_rows | cut -d "$US" -f1 | while IFS= read -r _nda; do provide_netdrive_page "$_nda"; done >> "$TMP/rows.json" ;; esac   # a network drive's page
         if [ "$sec" = theme ]; then   # the wallpaper rows count too
             [ -s "$TMP/wall.last" ] || provide_wall_rows > "$TMP/wall.last"
             cat "$TMP/wall.last" >> "$TMP/rows.json"

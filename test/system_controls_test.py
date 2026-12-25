@@ -195,6 +195,56 @@ class System(hc.Pages):
         rows = self.rows("power")
         self.assertFalse([r for r in rows if r.get("group") in ("battery", "low battery")], rows)
 
+    # --- storage
+    def storage_here(self):
+        """A machine of two disks inside (the system one, an nvme, and a WD) and a USB stick of one volume, mounted,
+        lsblk and df stubs that answer so; udisksctl a stub that refuses: nothing is mounted or ejected. Two network
+        drives saved, one to connect at login; gvfs answers nothing here, so neither is connected."""
+        import json
+        bins = self.root / "bin"
+        blk = {"blockdevices": [
+          {"name": "/dev/nvme0n1", "path": "/dev/nvme0n1", "type": "disk", "rm": False, "hotplug": False, "size": 512110190592, "start": None, "model": "Samsung SSD 980", "vendor": None, "label": None, "fstype": None, "mountpoints": [None], "uuid": None, "partuuid": None, "maj:min": "259:0", "serial": "S1", "wwn": None,
+           "children": [{"name": "/dev/nvme0n1p2", "path": "/dev/nvme0n1p2", "type": "part", "rm": False, "hotplug": False, "size": 511000000000, "start": 2048, "model": None, "vendor": None, "label": None, "fstype": "ext4", "mountpoints": ["/"], "uuid": "u1", "partuuid": "p1", "maj:min": "259:2", "serial": None, "wwn": None}]},
+          {"name": "/dev/sda", "path": "/dev/sda", "type": "disk", "rm": False, "hotplug": False, "size": 1000204886016, "start": None, "model": "WDC WD10", "vendor": "ATA", "label": None, "fstype": None, "mountpoints": [None], "uuid": None, "partuuid": None, "maj:min": "8:0", "serial": "W1", "wwn": None, "children": []},
+          {"name": "/dev/sdb", "path": "/dev/sdb", "type": "disk", "rm": True, "hotplug": True, "size": 15500000000, "start": None, "model": "Flash", "vendor": "USB", "label": None, "fstype": None, "mountpoints": [None], "uuid": None, "partuuid": None, "maj:min": "8:16", "serial": "U1", "wwn": None,
+           "children": [{"name": "/dev/sdb1", "path": "/dev/sdb1", "type": "part", "rm": True, "hotplug": True, "size": 15400000000, "start": 2048, "model": None, "vendor": None, "label": "STICK", "fstype": "vfat", "mountpoints": ["/run/media/ada/STICK"], "uuid": "u2", "partuuid": "p2", "maj:min": "8:17", "serial": None, "wwn": None}]}]}
+        (self.root / "lsblk.json").write_text(json.dumps(blk))
+        (bins / "lsblk").write_text('#!/bin/sh\ncat "$HOME/lsblk.json"\n'); (bins / "lsblk").chmod(0o755)
+        (bins / "df").write_text('#!/bin/sh\nfor a; do m=$a; done\necho "Filesystem 1024-blocks Used Available Capacity Mounted on"\ncase $m in /) echo "/dev/nvme0n1p2 500000000 300000000 200000000 60% /" ;; *) echo "/dev/sdb1 15000000 2000000 13000000 13% $m" ;; esac\n'); (bins / "df").chmod(0o755)
+        (bins / "udisksctl").write_text("#!/bin/sh\nexit 1\n"); (bins / "udisksctl").chmod(0o755)
+        (self.root / "native/usr/share/gvfs/mounts").mkdir(parents=True, exist_ok=True)
+        (self.root / "native/usr/share/gvfs/mounts/smb.mount").write_text("[Mount]\n")
+        import subprocess
+        for a, l in (("smb://nas.local/media", "login"), ("smb://nas.local/backup", "-")):
+            subprocess.run(["python3", "-I", str(REPO / "lib/netdrive.py"), "save", str(self.root / "config/spark-shell/netdrives"), a, "--user=ada", "--login=" + l], check=True, capture_output=True)
+
+    def test_storage_is_the_system_disk_then_a_row_a_disk_and_drive_then_the_network_drives(self):
+        self.storage_here()
+        rows = self.rows("storage")
+        self.assertEqual([(r["text"], r.get("group"), r.get("columns")) for r in rows], [
+            ("system disk", None, ["190.7 gb free of 476.8 gb"]), ("ATA WDC WD10", None, ["931.5 gb"]),
+            ("STICK", None, ["12.4 gb free"]),
+            ("media on nas.local", "network drives", ["not connected"]), ("backup on nas.local", "network drives", ["not connected"]),
+            ("connect to server", "network drives", [])])
+        disk, _, stick, media = rows[:4]
+        self.assertEqual(disk["children"], "spark-shell://system/rows/space")
+        self.assertEqual([m["name"] for m in stick["more"]], ["storage_eject"], "eject is a drive's one action")
+        self.assertEqual(stick["sign"], "dot")
+        self.assertEqual([(m["name"], m.get("said")) for m in media["more"]], [("storage_view", "view")])
+        self.assertTrue(media["more"][0]["children"].startswith("spark-shell://storage/rows/drive/"))
+        self.assertNotIn("page", media)
+
+    def test_a_network_drive_s_page_is_its_address_user_connect_at_login_and_forget(self):
+        self.storage_here()
+        uri = next(r for r in self.rows("storage") if r["text"] == "media on nas.local")["more"][0]["children"]
+        rows = self.rows("storage", uri)
+        self.assertEqual([(r["text"], r.get("columns"), (r.get("switch") or {}).get("on")) for r in rows], [
+            ("address", ["smb://nas.local/media"], None), ("user", ["ada"], None), ("connect at login", [], True), ("forget", [], None)])
+        done, calls = self.walk("storage", "", uri=uri)
+        self.assertEqual(done, ["storage:drive:login"])
+        self.assertEqual([(c[0], c[1]) for c in calls], [("storage_login", {"address": "smb://nas.local/media", "state": "off"})])
+        self.assertNotIn("login", (self.root / "config/spark-shell/netdrives").read_text().split("smb://nas.local/media")[1].splitlines()[0])
+
     def config(self, text):
         (self.root / "config/spark-shell/config").write_text("DESKTOP=sway\n" + text)
 

@@ -60,6 +60,14 @@
 - Settings names its pages' parts as lists: users, passwords, ai
   access; lock, log out, shut down; drives, network drives, free
   space; printers, scanners; do not disturb, history.
+- Storage opens on the system disk, its free space of its size, which
+  opens disk usage. Each other disk inside is one row. A drive of one
+  volume is one row, and eject is its one action: unmount is gone from
+  the page.
+- A network drive that is connected carries a dot, one that is not
+  says not connected. Its actions are view and disconnect; view opens
+  its page, with its address, its user, connect at login as a switch
+  and forget.
 
 ## v0.237
 

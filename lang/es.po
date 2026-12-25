@@ -3335,6 +3335,12 @@ msgstr "caché de paquetes"
 msgid "system disk"
 msgstr "disco del sistema"
 
+msgid "udisks is not installed -- finish setup"
+msgstr "udisks no está instalado -- termina la configuración"
+
+msgid "connect at login"
+msgstr "conectar al iniciar sesión"
+
 msgid "cleanup"
 msgstr "limpieza"
 

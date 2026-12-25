@@ -15933,16 +15933,14 @@ JSON
     _stfs=$(jq -r '.rows[] | select(.text == "BACKUP") | .tool.arguments.name' "$H/s.json")
     _stdrive=$(jq -r '.rows[] | select(.text == "BACKUP") | .more[] | select(.name == "storage_eject") | .arguments.name' "$H/s.json")
     jq -e --arg fs "$_stfs" --arg drive "$_stdrive" '.state == "3 drives"
-        and ([.rows[] | .text] == ["BACKUP", "sdb2", "data", "unlock cam era", "space", "nvme0n1", "nvme0n1p2"])
+        and ([.rows[] | .text] == ["system disk", "BACKUP", "sdb2", "data", "unlock cam era"])
         and ($fs | test("^fs:[a-f0-9]{64}$")) and ($drive | test("^drive:[a-f0-9]{64}$"))
-        and (.rows[0] | .sign == "ring" and .tool == {name: "storage_mount", arguments: {name: $fs}} and .group == "SanDisk Ultra (sdb)" and .columns == ["28.9 GB"])
-        and (.rows[0].more == [{name: "storage_eject", arguments: {name: $drive}, said: "eject"}])
-        and (.rows[1].more == .rows[0].more) and .rows[3].tool.name == "storage_unlock" and .rows[3].tool.ask == ["password"]
-        and (.rows[4].group == "this computer" and .rows[4].more == [] and .rows[4].columns == ["190.7 GB free of 465.7 GB"])
-        and ([.rows[5,6] | .group, .tool, (.more // [] | length)] == ["disks", null, 0, "disks", null, 0])
-        and (.rows[5].columns == ["WD SN770, 476.9 GB"]) and (.rows[6].columns[0] | startswith("475.9 GB, ext4, mounted at /"))
-        and (.rows[0].page | startswith("spark-shell://storage/page/"))' "$H/s.json" >/dev/null \
-        && ok "storage rows: exact volume and drive identities survive grouping; native mounted filesystems remain visible, an encrypted one is unlocked, the disks inside are shown to look at" || bad "storage rows" "$(cat "$H/s.json")"
+        and (.rows[0] | .id == "storage:row:system-disk" and .group == null and .columns == ["190.7 gb free of 465.7 gb"] and .children == "spark-shell://system/rows/space")
+        and (.rows[1] | .sign == "blank" and .tool == {name: "storage_mount", arguments: {name: $fs}} and .group == "SanDisk Ultra (sdb)" and .columns == ["28.9 gb"])
+        and (.rows[1].more == [{name: "storage_eject", arguments: {name: $drive}, said: "eject"}])
+        and (.rows[2].more == .rows[1].more) and ([.rows[3,4] | .group] == [null, null]) and .rows[4].tool.name == "storage_unlock" and .rows[4].tool.ask == ["password"]
+        and (.rows[1].page | startswith("spark-shell://storage/page/"))' "$H/s.json" >/dev/null \
+        && ok "storage rows: the system disk first, its free space of the filesystem's size, opening disk usage; exact volume and drive identities survive grouping, a drive of one volume under no heading; an encrypted one is unlocked (group four)" || bad "storage rows" "$(cat "$H/s.json")"
     rm -f "$HOME/udisks.log"
     mcp_person storage "$(call 1 storage_mount "$(jq -cn --arg id "$_stfs" '{name:$id}')")" "$(call 2 storage_mount '{"name":"nothing"}')"
     ans 1 | jq -e --arg id "$_stfs" '.result.structuredContent | .receipt == "volume mounted" and .undo == {name:"storage_unmount",arguments:{name:$id}}' >/dev/null \
@@ -15951,9 +15949,9 @@ JSON
         && ok "storage mount: the authorized exact selection is verified by native readback, with the same identity in undo; a stale target is refused" || bad "storage mount" "$(cat "$H/mcp.out") $(cat "$HOME/udisks.log" 2>&1)"
     blk /run/media/ada/BACKUP
     rows storage > "$H/s.json"
-    jq -e --arg id "$_stfs" '.rows[0] | .sign == "dot" and .tool == {name:"storage_open",arguments:{name:$id}} and .columns == ["2.9 GB free"] and [.more[].name] == ["storage_unmount","storage_eject"]' "$H/s.json" >/dev/null \
-        && ok "storage rows: mounted volume selection remains exact for open, unmount and parent-drive eject" || bad "storage mounted rows" "$(cat "$H/s.json")"
-    _stpage=$(jq -r '.rows[0].page' "$H/s.json")
+    jq -e --arg id "$_stfs" '.rows[1] | .sign == "dot" and .tool == {name:"storage_open",arguments:{name:$id}} and .columns == ["2.9 gb free"] and [.more[].name] == ["storage_eject"]' "$H/s.json" >/dev/null \
+        && ok "storage rows: mounted volume selection remains exact for open, and eject of its drive its one action (group four)" || bad "storage mounted rows" "$(cat "$H/s.json")"
+    _stpage=$(jq -r '.rows[1].page' "$H/s.json")
     mcp storage "$(rq 1 resources/read "$(jq -cn --arg uri "$_stpage" '{uri:$uri}')")"
     ans 1 | jq -r '.result.contents[0].text' | jq -e '.lines[0] == "BACKUP" and .bold == [0] and (.lines | index("drive        SanDisk Ultra (sdb)")) and (.lines | any(startswith("mounted at   ")))' >/dev/null \
         && ok "storage page: the exact selected volume shows its native drive, size, free space, mount and format" || bad "storage page" "$(cat "$H/mcp.out")"
