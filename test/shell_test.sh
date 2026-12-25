@@ -10122,7 +10122,7 @@ jq -e -s '[.[] | select(.method == "notifications/progress")] | length > 0 and a
     && ok "provide: progress only grows and the step's answer contains its rows (#196)" || bad "provide progress and inline rows" "$(cat "$H/mcp.out")"
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
 st=0; out=$(sh "$SH" provide spark 2>&1 >/dev/null) || st=$?
-[ "$st" -eq 1 ] && [ "$out" = 'spark-shell provide: spark is not one: lan, wifi, vpn, firewall, bt, printers, scanners, output, microphone, media, bat, clock, theme, window, display, keyboard, mouse, touchpad, notifications, storage, power, passwords, accounts, notes, reminders, bar, home, language, layout, apps, system, about, undo, files, clipboard' ] && ok "provide spark: no provider (the dialog holds the chat itself), the list on stderr, exit 1" || bad "provide spark" "st=$st $out"
+[ "$st" -eq 1 ] && [ "$out" = 'spark-shell provide: spark is not one: lan, wifi, vpn, firewall, bt, printers, scanners, output, microphone, media, clock, theme, window, display, keyboard, mouse, touchpad, notifications, storage, power, passwords, accounts, notes, reminders, bar, home, language, layout, apps, system, about, undo, files, clipboard' ] && ok "provide spark: no provider (the dialog holds the chat itself), the list on stderr, exit 1" || bad "provide spark" "st=$st $out"
 st=0; out=$(sh "$SH" provide theme wifi 2>&1 >/dev/null) || st=$?
 [ "$st" -eq 1 ] && printf '%s\n' "$out" | grep -q '^spark-shell provide: one section: lan, ' && ok "provide with two words: one section, refused on stderr" || bad "provide two" "st=$st $out"
 # the dialog exits without waiting for its providers (#60): an answer that finds the reader gone (SIGPIPE)
@@ -16968,8 +16968,10 @@ case $_sw in [0-9]*' ') ok "provide: every row that is on or off is a switch, on
 
 # the battery is a group on power, no section (group four): no provider answers to bat, and the dialog refuses it as
 # its first section; power's page turns the low battery switches (test/system_controls_test.py walks them)
+_bwc=$HOME/.config/spark-shell/config; mkdir -p "${_bwc%/*}"; touch "$_bwc"
+_bwr() { sed -n "s/^$1=//p" "$_bwc"; }
 st=0; _bwo=$(sh "$SH" provide bat </dev/null 2>&1) || st=$?; st2=0; _bwd=$(sh "$SH" dialog bat </dev/null 2>&1) || st2=$?
-[ "$st" != 0 ] && case $_bwo in *"bat is not one"*) true ;; *) false ;; esac && [ "$st2" != 0 ] && case $_bwd in *"bat is not a section of the dialog"*) true ;; *) false ;; esac \
+[ "$st" != 0 ] && case $_bwo in *"bat is not one"*) true ;; *) false ;; esac && [ "$st2" != 0 ] && case $_bwd in *"bat is not a section: the battery is on power"*) true ;; *) false ;; esac \
     && ok "provide bat and dialog bat are refused: the battery is a group on power, no section (group four)" || bad "battery no section" "$st $_bwo | $st2 $_bwd"
 # a merged page's moved switch turns through its own section's call (arc 3, red's rule from arc 1's battery bug), read
 # back from the config, off then on: spark's model row is home's, input's tap to click the touchpad's. The answer's rows

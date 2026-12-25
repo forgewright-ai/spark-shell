@@ -73,10 +73,10 @@ provide_vault_call() {   # provide_vault_call ID TOOL ARGUMENTS -- a step on the
     case $2 in
         passwords_unlock) _vo=$(printf '%s\n' "$_vpw" | vault_py unlock 2>&1) && _vo="the keyring is unlocked" || _vrc=1 ;;
         passwords_lock) _vo=$(vault_py lock 2>&1) && _vo="the keyring is locked" || _vrc=1 ;;
-        passwords_add) _vo=$({ jq -cn --arg n "$_vnm" '{name: $n}'; printf '%s\n' "$_vpw"; } | vault_py add 2>&1) && _vo="saved $(printf '%s' "$_vo" | cut -f2)$([ -n "$_vpw" ] || printf ' with a generated password')" || _vrc=1 ;;
+        passwords_add) _vo=$({ jq -cn --arg n "$_vnm" '{name: $n}'; printf '%s\n' "$_vpw"; } | vault_py add 2>&1) && { _vn=$(printf '%s' "$_vo" | cut -f2); if [ -n "$_vpw" ]; then _vo="saved $_vn"; else _vo=$(tl 'saved %s with a generated password' "$_vn"); fi; } || _vrc=1 ;;
         passwords_copy) _vo=$(vault_copy "$_vid" 2>&1) || _vrc=1 ;;
         passwords_rename) _vo=$(printf '%s\n' "$_vnm" | vault_py rename "$_vid" 2>&1) && _vo="renamed to $_vo" || _vrc=1 ;;   # the name on stdin: never in a process list
-        passwords_change) _vo=$(printf '%s\n' "$_vpw" | vault_py change "$_vid" 2>&1) && _vo="password changed$([ -n "$_vpw" ] || printf ' to a generated one')" || _vrc=1 ;;
+        passwords_change) _vo=$(printf '%s\n' "$_vpw" | vault_py change "$_vid" 2>&1) && { if [ -n "$_vpw" ]; then _vo=$(tl 'password changed'); else _vo=$(tl 'password changed to a generated one'); fi; } || _vrc=1 ;;
         passwords_remove) _vo=$(vault_py remove "$_vid" 2>&1) && _vo="removed" || _vrc=1 ;;
         *) _vo="no step $2 here"; _vrc=1 ;;
     esac

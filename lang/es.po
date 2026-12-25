@@ -13239,3 +13239,16 @@ msgstr "%s no respondió en %s segundos; abre la página otra vez para intentarl
 
 msgid "disks"
 msgstr "discos"
+
+
+msgid "saved %s with a generated password"
+msgstr "%s guardada con una contraseña generada"
+
+msgid "password changed"
+msgstr "contraseña cambiada"
+
+msgid "password changed to a generated one"
+msgstr "contraseña cambiada por una generada"
+
+msgid "bat is not a section: the battery is on power"
+msgstr "bat no es una sección: la batería está en energía"

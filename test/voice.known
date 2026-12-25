@@ -392,7 +392,6 @@ A	loading…
 6	no manager here takes its settings
 4	no saved credential matches this VPN; use private human entry
 10	no theme of yours named $_rnf
-4	no unique note named $*; use its filename (spark-shell notes lists them)
 4	no unique reminder done named %s; use its UID
 4	no unique reminder named %s; select it in Calendar
 10	no window opened just now

@@ -70,7 +70,7 @@ system_menu() {   # -> NAME<tab>STATE, by what needs you first (v0.169): its hea
 }
 system_updates_state() {   # -> "up to date", or "0.232 available": a newer release tag this clone has fetched; the version itself is about's
     _tuv=$(panel_version); [ -n "$_tuv" ] || { tl 'no release named'; echo; return 0; }
-    _tun=$(release_newest); _tun=${_tun#v}
+    _tun=$(release_fetched); _tun=${_tun#v}
     if [ -n "$_tun" ] && [ "$_tun" != "$_tuv" ] && [ "$(printf '%s\n%s\n' "$_tuv" "$_tun" | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)" = "$_tun" ]; then tl '%s available' "$_tun"; else tl 'up to date'; fi; echo
 }
 system_os() { sed -n "s/^$1=//p" "${SPARK_OS_RELEASE:-/etc/os-release}" 2>/dev/null | head -1 | tr -d '"'; }   # system_os KEY -> os-release's value
