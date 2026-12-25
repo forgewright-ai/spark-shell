@@ -1,0 +1,18 @@
+#!/bin/sh
+# written by spark-shell -- spark-shell off login removes it
+# Void: the login screen (greetd) on tty1. After 5 ends in a row of under 30 s,
+# a text login on tty1 until the next boot (or until the count in
+# /run/spark-shell/login.fails is removed and this service restarted).
+# agetty asks a name and a password: no autologin, no shell without one.
+c=/run/spark-shell/login.fails
+n=$(cat "$c" 2>/dev/null) || n=0
+case $n in ''|*[!0-9]*) n=0 ;; esac
+if [ "$n" -lt 5 ]; then
+    date +%s > /run/spark-shell/login.started
+    exec 2>&1
+    exec greetd
+fi
+# a session left on tty1 keeps it: no login over a desktop
+if [ -n "$(ps -t tty1 -o pid= 2>/dev/null)" ]; then sleep 5; exit 0; fi
+echo 1 > /sys/module/vt/parameters/global_cursor_default 2>/dev/null || :
+exec chpst -P agetty --noclear tty1 38400 linux

@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- A login screen that fails to start five times leaves a text login on
+  tty1 that asks a name and a password, never a black screen.
+
 ## v0.238.4
 
 - An update or `spark-shell on` from an account that never set up the

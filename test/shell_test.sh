@@ -12573,9 +12573,40 @@ EOF
     out=$(LC status); printf '%s\n' "$out" | grep -q '^  login screen  *the login screen on tty1 from the next boot, the console login on tty2$' && ok "Void: status says from the next boot" || bad "void status" "$(printf '%s\n' "$out" | grep login)"
     # the boot: login-boot as rc.local runs it, its paths under the root
     sed "s|/etc/|$H/root/etc/|g" "$ll/login-boot" > "$H/boot.sh"
-    sh "$H/boot.sh" && [ ! -e "$H/root/etc/runit/runsvdir/default/agetty-tty1" ] && [ "$(readlink "$H/root/etc/runit/runsvdir/default/greetd")" = "$H/root/etc/sv/greetd" ] && [ -e "$le/getty.off" ] && [ -e "$le/greetd.on" ] \
-        && ok "Void: at boot greetd takes tty1 from its getty, each change recorded" || bad "void hook on" "$(ls -la "$H/root/etc/runit/runsvdir/default" "$le")"
+    rd=$H/root/etc/runit/runsvdir/default; vs=$H/root/etc/sv/spark-shell-login; printf '#!/bin/sh\nexec greetd\n' > "$H/root/etc/sv/greetd/run"; cp "$H/root/etc/sv/greetd/run" "$H/greetd.run"
+    sh "$H/boot.sh" && [ ! -e "$rd/agetty-tty1" ] && [ "$(readlink "$rd/spark-shell-login")" = "$vs" ] && [ ! -e "$rd/greetd" ] && [ -e "$le/getty.off" ] && [ -e "$le/greetd.on" ] \
+        && ok "Void: at boot the login screen's own service takes tty1 from its getty, each change recorded" || bad "void hook on" "$(ls -la "$rd" "$le")"
     sh "$H/boot.sh" && [ -e "$le/greetd.on" ] && ok "Void: the hook at the next boot again changes nothing" || bad "void hook twice"
+    # a failed login screen leaves a text login: a service folder of ours whose run starts greetd, and after 5 short ends agetty
+    cmp -s "$vs/run" "$REPO/template/login/sv-run" && cmp -s "$vs/finish" "$REPO/template/login/sv-finish" && [ -x "$vs/run" ] && [ -x "$vs/finish" ] \
+        && [ "$(readlink "$vs/supervise")" = /run/runit/supervise.spark-shell-login ] && cmp -s "$H/root/etc/sv/greetd/run" "$H/greetd.run" \
+        && ok "Void: on login writes the login screen's own service folder; the package's /etc/sv/greetd stays as it was" || bad "void text login files" "$(ls -la "$vs" 2>&1)"
+    rm -f "$rd/spark-shell-login"; ln -s "$H/root/etc/sv/greetd" "$rd/greetd"; sh "$H/boot.sh"
+    [ "$(readlink "$rd/spark-shell-login")" = "$vs" ] && [ ! -e "$rd/greetd" ] && [ ! -L "$rd/greetd" ] && [ -e "$le/greetd.on" ] \
+        && ok "Void: an install whose boot linked the package's greetd moves to the login screen's own service at the next boot" || bad "void text login move" "$(ls -la "$rd")"
+    rm -f "$rd/spark-shell-login" "$le/greetd.on"; ln -s "$H/root/etc/sv/greetd" "$rd/greetd"; sh "$H/boot.sh"
+    [ -L "$rd/greetd" ] && [ ! -e "$rd/spark-shell-login" ] && ok "Void: a greetd link of the person's own, with no record of ours, stays, and ours is not linked beside it" || bad "void text login own" "$(ls -la "$rd")"
+    rm -f "$rd/greetd"; sh "$H/boot.sh"; [ -L "$rd/spark-shell-login" ] && [ -e "$le/greetd.on" ] || bad "void text login relink" "$(ls -la "$rd")"
+    # the run and finish as runsv runs them: /run under a scratch folder, greetd, agetty, chpst, ps and date stubs
+    tv=$H/tv; mkdir -p "$tv/bin" "$tv/run/spark-shell"; echo 100 > "$tv/now"
+    for f in run finish; do sed -e "s|/run/spark-shell|$tv/run/spark-shell|g" -e "s|/sys/module/vt/parameters/global_cursor_default|$tv/cursor|" "$vs/$f" > "$tv/sv-$f"; done
+    printf '#!/bin/sh\necho greetd >> "%s/log"\nn=$(cat "%s/now"); echo $((n + $(cat "%s/lives"))) > "%s/now"\nexit 1\n' "$tv" "$tv" "$tv" "$tv" > "$tv/bin/greetd"
+    printf '#!/bin/sh\n[ "$1" = -P ] && shift; exec "$@"\n' > "$tv/bin/chpst"
+    printf '#!/bin/sh\necho "agetty $* cursor=$(cat "%s/cursor" 2>/dev/null)" >> "%s/log"\n' "$tv" "$tv" > "$tv/bin/agetty"
+    printf '#!/bin/sh\n[ ! -e "%s/busy" ] || echo 4242\n' "$tv" > "$tv/bin/ps"; printf '#!/bin/sh\ncat "%s/now"\n' "$tv" > "$tv/bin/date"; chmod +x "$tv/bin"/*
+    tvo() { echo "$1" > "$tv/lives"; : > "$tv/log"; _i=0; while [ "$_i" -lt "$2" ]; do PATH=$tv/bin:$PATH sh "$tv/sv-run" >/dev/null 2>&1 || :; PATH=$tv/bin:$PATH sh "$tv/sv-finish" 1 0 >/dev/null 2>&1 || :; _i=$((_i + 1)); done; paste -sd '|' - < "$tv/log"; }
+    rm -f "$tv/run/spark-shell"/*; _tv=$(tvo 0 6)
+    [ "$_tv" = 'greetd|greetd|greetd|greetd|greetd|agetty --noclear tty1 38400 linux cursor=1' ] \
+        && ok "Void: a greeter that ends at once 5 times in a row gives tty1 a text login, with no autologin, the cursor back first" || bad "void text login quick" "$_tv"
+    rm -f "$tv/run/spark-shell"/*; _tv=$(tvo 8 6)
+    [ "$_tv" = 'greetd|greetd|greetd|greetd|greetd|agetty --noclear tty1 38400 linux cursor=1' ] && ok "Void: a greeter that dies 8 s after each start reaches the text login too" || bad "void text login slow" "$_tv"
+    rm -f "$tv/run/spark-shell"/*; _tv=$(tvo 40 10)
+    [ "$_tv" = 'greetd|greetd|greetd|greetd|greetd|greetd|greetd|greetd|greetd|greetd' ] && ok "Void: ten sessions of 40 s ended in a row never bring the text login" || bad "void text login long" "$_tv"
+    rm -f "$tv/run/spark-shell"/*; _tv=$(tvo 0 4); echo 40 > "$tv/lives"; _tv2=$(tvo 40 1); _tv3=$(tvo 0 4)
+    [ "$_tv|$_tv2|$_tv3" = 'greetd|greetd|greetd|greetd|greetd|greetd|greetd|greetd|greetd' ] && ok "Void: a greeter that runs 30 s or more clears the count: 4 short ends, one long, 4 short, still the login screen" || bad "void text login clear" "$_tv|$_tv2|$_tv3"
+    rm -f "$tv/run/spark-shell"/*; echo 5 > "$tv/run/spark-shell/login.fails"; : > "$tv/busy"; _tv=$(tvo 0 1); rm -f "$tv/busy"
+    [ -z "$_tv" ] && ok "Void: with a session still on tty1 the text login waits: never a login over a desktop" || bad "void text login busy" "$_tv"
+    rm -rf "$tv"
     : > "$HOME/greetd-running"
     out=$(LC status); printf '%s\n' "$out" | grep -q '^  login screen  *the login screen on tty1, the console login on tty2$' && ok "Void: status with greetd running" || bad "void status live" "$(printf '%s\n' "$out" | grep login)"
     # The login was set up from the same account. Subsequent desktop
@@ -12605,13 +12636,14 @@ EOF
     ! grep -q pam_gnome_keyring "$H/root/etc/pam.d/greetd" && [ "$(grep -c '' "$H/root/etc/pam.d/greetd")" = 3 ] && [ ! -e "$le/keyring.pam" ] && [ ! -e "$H/root/etc/pam.d/greetd-greeter" ] \
         && ok "Void: off login takes the keyring's two lines out of greetd's PAM file, the rest as it was, and greetd-greeter with them (A2)" || bad "login keyring off" "$(cat "$H/root/etc/pam.d/greetd" 2>&1; ls "$le")"
     rm -f "$HOME/greetd-running"; sh "$H/boot.sh"
-    [ -L "$H/root/etc/runit/runsvdir/default/agetty-tty1" ] && [ ! -e "$H/root/etc/runit/runsvdir/default/greetd" ] && [ ! -e "$le/getty.off" ] && [ ! -e "$le/greetd.on" ] \
+    [ -L "$H/root/etc/runit/runsvdir/default/agetty-tty1" ] && [ ! -e "$H/root/etc/runit/runsvdir/default/greetd" ] && [ ! -L "$H/root/etc/runit/runsvdir/default/spark-shell-login" ] && [ ! -e "$le/getty.off" ] && [ ! -e "$le/greetd.on" ] \
         && ok "Void: at the next boot the hook gives tty1 back to getty" || bad "void hook off" "$(ls -la "$H/root/etc/runit/runsvdir/default")"
     printf 'msgid ""\nmsgstr ""\n' > "$le/xx.po"   # a catalog an older version installed and this one no longer ships
     out=$(LC off login 2>&1)
     [ ! -e "$le" ] && [ ! -e "$ll" ] && ! grep -q 'spark-shell-login' "$H/root/etc/rc.local" 2>/dev/null && grep -q agreety "$H/root/etc/greetd/config.toml" && [ ! -e "$H/root/etc/greetd/config.toml.spark-shell-orig" ] \
-        && printf '%s\n' "$out" | grep -q "^ok     login        the console login is back on tty1 from the next boot, the login screen's files are gone (its package stays)$" \
-        && ok "Void: off login after it: every file gone, a catalog no longer shipped too, the package's config.toml back" || bad "void off" "$out $(find "$H/root/etc/spark-shell" "$H/root/usr/local" 2>&1)"
+        && printf '%s\n' "$out" | grep -qxF "ok     login        the console login is back on tty1 from the next boot, the login screen's files are gone (its package stays), with /etc/sv/spark-shell-login" \
+        && [ ! -e "$H/root/etc/sv/spark-shell-login" ] && [ -d "$H/root/etc/sv/greetd" ] \
+        && ok "Void: off login after it: every file gone, the login screen's service folder named and gone, a catalog no longer shipped too, the package's config.toml back" || bad "void off" "$out $(find "$H/root/etc/spark-shell" "$H/root/usr/local" 2>&1)"
     out=$(LC off login 2>&1); ! printf '%s\n' "$out" | grep -q '^\(ok\|todo\) *login' && ok "Void: off login twice: nothing left, nothing said" || bad "void off twice" "$out"
     # off desktop with the login screen on: that screen exists only to start this desktop, so it goes with it, said in the run and its dry run
     LC on login --yes >/dev/null 2>&1 || :
@@ -12619,7 +12651,7 @@ EOF
     out=$(LC off desktop 2>&1 || :)
     grep -qx 'LOGIN=no' "$HOME/.config/spark-shell/config" && grep -qx 'DESKTOP=none' "$HOME/.config/spark-shell/config" && printf '%s\n' "$out" | grep -q '^\(ok\|todo\) *login ' \
         && { [ ! -e "$le" ] || [ "$(cat "$le/boot" 2>/dev/null)" = off ]; } && [ ! -e "$H/root/etc/sudoers.d/spark-shell-login" ] \
-        && printf '%s\n' "$_odd" | grep -q "^would  login        the console login on tty1 from the next boot, the login screen's files removed (sudo)\$" \
+        && printf '%s\n' "$_odd" | grep -q "^would  login        the console login on tty1 from the next boot, the login screen's files removed (sudo), with /etc/sv/spark-shell-login\$" \
         && printf '%s\n' "$_odd" | grep -q '^would  config       LOGIN=no ' && [ "$_odl" = "$_odl2" ] \
         && ok "Void: off desktop with the login screen on takes the screen off too (LOGIN=no, the boot back to the console login), each a would row in its dry run" || bad "void off desktop login" "dry: $_odd | run: $out | $(ls "$le" 2>&1)"
     sh "$H/boot.sh"; LC off login >/dev/null 2>&1 || :
@@ -12649,6 +12681,28 @@ EOF
     [ -e "$le/greetd.on" ] && [ -e "$le/getty.off" ] && [ ! -e "$H/root/etc/sudoers.d/spark-shell-login" ] && [ ! -e "$ll/login-boot" ] && ! grep -q usermod "$H/log" \
         && grep -q -- '--desktop on --last /var/lib/spark-shell-login/last --restart "/usr/bin/systemctl reboot" --shutdown "/usr/bin/systemctl poweroff"\( --spark-port [0-9]*\)\{0,1\}$' "$le/run" \
         && ok "Debian: no sudoers, no boot hook, no group; the power keys are systemctl's; the desktop offered" || bad "debian extras" "$(cat "$le/run"; ls "$le")"
+    # a login screen that fails for good leaves a text login on tty1: a unit of ours that greetd's OnFailure= starts, from a
+    # drop-in of ours. Never getty@tty1 (a person's drop-in there may log in without a password), never greetd.service itself
+    tu=$H/root/etc/systemd/system/spark-shell-text-login.service; td=$H/root/etc/systemd/system/greetd.service.d/spark-shell-text-login.conf
+    cmp -s "$tu" "$REPO/template/login/text-login.service" && cmp -s "$td" "$REPO/template/login/text-login.conf" \
+        && [ "$(grep -c '^ExecStart' "$tu")" = 1 ] && grep -qx 'ExecStart=-/usr/sbin/agetty --noclear tty1 linux' "$tu" && grep -qx 'Conflicts=greetd.service shutdown.target' "$tu" \
+        && grep -q 'is-failed --quiet greetd.service' "$tu" && grep -q 'ps -t tty1' "$tu" && grep -q '^ExecStartPre=.*echo 1 > /sys/module/vt/parameters/global_cursor_default' "$tu" \
+        && [ "$(grep -v '^#' "$td" | paste -sd '|' -)" = '[Unit]|StartLimitIntervalSec=120|StartLimitBurst=5|OnFailure=spark-shell-text-login.service' ] \
+        && grep -qx 'systemctl daemon-reload' "$H/log" && ! grep -q 'text-login' "$H/log" \
+        && [ "$(grep -E '^systemctl (enable|disable|mask|unmask|edit|revert)' "$H/log" | paste -sd '|' -)" = 'systemctl enable greetd.service|systemctl disable getty@tty1.service' ] \
+        && ok "Debian: a failed login screen leaves a text login: our unit runs agetty on tty1 after greetd's 5 starts in 120 s, never enabled, no other unit touched" || bad "text login on" "$(ls -la "$tu" "$td" 2>&1; cat "$H/log")"
+    ! grep -Eq -- '(^| )(-a|--autologin|-f|-n|--skip-login|-l|--login-program)( |=|$)|sulogin|/bin/sh -l|Exec.*bash' "$tu" \
+        && ok "Debian: the text login asks a name and a password: no autologin, no other login program, no shell" || bad "text login autologin" "$(grep -n Exec "$tu")"
+    _ow=$H/root/etc/systemd/system/greetd.service.d/zz-own.conf; printf '[Unit]\nOnFailure=own-alert.service\n' > "$_ow"
+    _od=$(LC off login --dry-run 2>&1 || :)
+    printf '%s\n' "$_od" | grep -qxF "would  login        the console login on tty1 from the next boot, the login screen's files removed (sudo), with /etc/systemd/system/spark-shell-text-login.service and /etc/systemd/system/greetd.service.d/spark-shell-text-login.conf" \
+        && [ -f "$tu" ] && [ -f "$td" ] && ok "Debian: off login --dry-run names the text login's two files and removes neither" || bad "text login off dry" "$_od"
+    out=$(LC off login 2>&1)
+    [ ! -e "$tu" ] && [ ! -e "$td" ] && [ "$(cat "$_ow")" = "$(printf '[Unit]\nOnFailure=own-alert.service')" ] \
+        && printf '%s\n' "$out" | grep -qxF "ok     login        the console login is back on tty1 from the next boot, the login screen's files are gone (its package stays), with /etc/systemd/system/spark-shell-text-login.service and /etc/systemd/system/greetd.service.d/spark-shell-text-login.conf" \
+        && ok "Debian: off login removes the text login's unit and drop-in, names them, and a person's own OnFailure= drop-in for greetd stays" || bad "text login off" "$out $(ls -la "$H/root/etc/systemd/system" "$H/root/etc/systemd/system/greetd.service.d" 2>&1)"
+    rm -f "$_ow"; rmdir "$H/root/etc/systemd/system/greetd.service.d" 2>/dev/null || :
+    LC on login --yes >/dev/null 2>&1 || :; : > "$H/log"
     out=$(LC off login 2>&1)
     [ -e "$H/root/units/getty@tty1.service" ] && [ ! -e "$H/root/units/greetd.service" ] && [ "$(grep -n 'enable getty@tty1' "$H/log" | cut -d: -f1)" -lt "$(grep -n 'disable greetd' "$H/log" | cut -d: -f1)" ] \
         && [ ! -e "$le" ] && [ ! -e "$H/root/var/lib/spark-shell-login" ] && grep -q agreety "$H/root/etc/greetd/config.toml" && ok "Debian: off login: getty@tty1 enabled first, greetd disabled, the files and the last account's folder gone" || bad "debian off" "$out $(cat "$H/log")"
