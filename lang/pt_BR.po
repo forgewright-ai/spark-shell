@@ -97,10 +97,10 @@ msgid "search"
 msgstr "pesquisar"
 
 msgid "search %s"
-msgstr "pesquisar em %s"
+msgstr "pesquisar %s"
 
 msgid "search %s or ask"
-msgstr "pesquisar em %s ou perguntar"
+msgstr "pesquisar %s ou perguntar"
 
 msgid "search or ask"
 msgstr "pesquisar ou perguntar"
@@ -8062,7 +8062,7 @@ msgid "its %s variant names %s: %s"
 msgstr "sua variante %s cita %s: %s"
 
 msgid "bar workspaces %s %s the workspaces that always have a place on the bar"
-msgstr "bar workspaces %s %s as áreas de trabalho que sempre têm lugar na barra"
+msgstr "bar workspaces %s %s os espaços de trabalho que sempre têm lugar na barra"
 
 msgid "tray off %s the apps keep running; their icons stay off the bar"
 msgstr "tray off %s os aplicativos continuam em execução; seus ícones ficam fora da barra"
@@ -10578,7 +10578,7 @@ msgid "spark-winpad is not installed -- spark-shell on desktop"
 msgstr "spark-winpad não está instalado -- spark-shell on desktop"
 
 msgid "workspace"
-msgstr "área de trabalho"
+msgstr "espaço de trabalho"
 
 msgid "Battery at %d%%"
 msgstr "Bateria em %d%%"
@@ -11530,7 +11530,7 @@ msgstr "exposições online"
 # the name of the bar's row alone: "área de trabalho" is the desktop, "espaço de trabalho" one workspace
 msgctxt "row"
 msgid "workspaces"
-msgstr "áreas de trabalho"
+msgstr "espaços de trabalho"
 
 # full of a width (largura): its own word, to agree
 msgctxt "width"
@@ -12129,7 +12129,7 @@ msgid "notes"
 msgstr "notif"
 
 msgid "the workspaces, the one in use marked"
-msgstr "as áreas de trabalho, com a atual marcada"
+msgstr "os espaços de trabalho, com o atual marcado"
 
 msgid "how many windows are minimized"
 msgstr "quantas janelas estão minimizadas"

@@ -74,7 +74,13 @@ impl App {
         let at = uri.and_then(|u| {
             items
                 .iter()
-                .position(|it| below(it) || self.row_ref(it).is_some_and(|r| r.children.as_deref() == Some(u)))
+                // the row whose children it is, or whose step opens it (a window's view, group five)
+                .position(|it| {
+                    below(it)
+                        || self
+                            .row_ref(it)
+                            .is_some_and(|r| r.children.as_deref() == Some(u) || r.more.iter().any(|m| m.children.as_deref() == Some(u)))
+                })
         });
         Some(self.level(items, at, false))
     }

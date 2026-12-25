@@ -1036,7 +1036,7 @@ pub(super) fn draw_desk(pen: &mut Pen, d: &Desk, x: f64, top: f64, w: f64, botto
             let n = s.windows.len();
             let pad = m.px(6.0);
             if n == 0 {
-                let say = pen.fit("empty", Size::Small, sw - 2.0 * pad);
+                let say = pen.fit(&spark_theme::lang::tr("empty"), Size::Small, sw - 2.0 * pad);
                 pen.text(sx + pad + m.px(4.0), y + sh / 2.0 + m.sup / 2.0, &say, Size::Small, t.muted, false);
             }
             for (i, (app_name, title, lit)) in s.windows.iter().enumerate() {
@@ -1057,10 +1057,12 @@ pub(super) fn draw_desk(pen: &mut Pen, d: &Desk, x: f64, top: f64, w: f64, botto
                     pen.text(tx + m.px(6.0), ty + m.px(6.0) + m.sup + m.sh, &tt, Size::Small, t.muted, false);
                 }
             }
+            // its name in the person's language, as the list's heading says it (group five: "workspace 1" in pt_BR)
+            let said = super::heading_said(&s.name);
             let label = if s.this {
-                format!("{}{}this one", s.name, crate::ui::SEP)
+                format!("{}{}{}", said, crate::ui::SEP, spark_theme::lang::tr("this one"))
             } else {
-                s.name.clone()
+                said
             };
             let label = pen.fit(&label, Size::Small, sw.max(m.px(140.0)));
             pen.text(sx, y + sh + m.px(20.0), &label, Size::Small, if s.this { t.ink } else { t.muted }, false);

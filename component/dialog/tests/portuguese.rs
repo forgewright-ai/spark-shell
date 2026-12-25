@@ -368,3 +368,42 @@ fn a_drives_own_name_is_never_translated() {
     portuguese();
     assert_eq!(network::drive_names(), ["media", "backup", "photos", "media"]);
 }
+
+/// The map of the screens names each workspace in the language, as the list's heading does (group five: "workspace 1"
+/// stood in English under the map in pt_BR).
+#[test]
+fn the_map_names_its_workspaces_in_portuguese() {
+    portuguese();
+    let mut a = App::new(
+        Config {
+            band: false,
+            ..Config::default()
+        },
+        &[],
+    );
+    let mut p = Provider::new("window");
+    p.ready = true;
+    p.rows = spark_dialog::model::rows(
+        &json!({"rows": [
+            {"id": "window:focus 21", "text": "foot", "columns": ["stat"], "group": "workspace 1 \u{b7} current \u{b7} Dell U2723QE",
+             "tool": {"name": "window_focus", "arguments": {"name": "21"}}},
+            {"id": "window:none", "text": "no windows here", "group": "workspace 2 \u{b7} built-in screen", "muted": true}]})
+        .to_string(),
+    )
+    .unwrap();
+    a.providers.push(p);
+    a.view = View::Dest(spark_dialog::app::WORKSPACE_DEST);
+    a.came_from = vec![View::Home];
+    a.pixels = true;
+    a.window_focused = true;
+    a.framed = true;
+    let (w, h) = (1920.0, 1080.0);
+    a.pane_fits = spark_dialog::scene::splits(&common::M, w);
+    a.wide = spark_dialog::scene::wide(&common::M, w);
+    a.wide3 = spark_dialog::scene::wide3(&common::M, w);
+    a.rest_light();
+    let said: Vec<(String, f64)> = common::words(&common::frame(&mut a, w, h)).into_iter().map(|(t, x, ..)| (t, x)).collect();
+    let pane: Vec<&str> = said.iter().filter(|(_, x)| *x > 1480.0).map(|(t, _)| t.as_str()).collect();
+    assert!(pane.contains(&"espa\u{e7}o de trabalho 1"), "{pane:?}");
+    assert!(!pane.iter().any(|t| t.starts_with("workspace")), "{pane:?}");
+}

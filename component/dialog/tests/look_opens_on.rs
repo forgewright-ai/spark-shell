@@ -262,3 +262,34 @@ fn a_looks_values_stand_in_the_pane_at_full_screen() {
         assert!(pane.contains(&font), "{font} in the pane: {pane:?}");
     }
 }
+
+#[test]
+fn a_windows_page_lights_its_window_in_the_list_beside_it() {
+    // full screen: a window's page stands beside workspaces' rows, the window it is the page of lit (group five)
+    let uri = "spark-shell://window/rows/window/21";
+    let mut a = App::new(Config::default(), &[]);
+    let mut p = Provider::new("window");
+    p.ready = true;
+    p.rows = spark_dialog::model::rows(
+        &serde_json::json!({"rows": [
+            {"id": "window:focus 11", "text": "firefox", "group": "workspace 1", "tool": {"name": "window_focus", "arguments": {"name": "11"}},
+             "more": [{"name": "window_view", "arguments": {"name": "11"}, "said": "view", "children": "spark-shell://window/rows/window/11"}]},
+            {"id": "window:focus 21", "text": "foot", "group": "workspace 1", "tool": {"name": "window_focus", "arguments": {"name": "21"}},
+             "more": [{"name": "window_view", "arguments": {"name": "21"}, "said": "view", "children": uri}]}]})
+        .to_string(),
+    )
+    .unwrap();
+    a.providers.push(p);
+    a.came_from = vec![View::Home, View::Dest(spark_dialog::app::WORKSPACE_DEST)];
+    a.view = View::Folder(0, uri.into());
+    let level = a.parent_level().expect("the list beside it");
+    let lit = level.lit.expect("a row lit");
+    let item = level
+        .items
+        .iter()
+        .filter(|it| a.pickable_item(it))
+        .nth(lit)
+        .or_else(|| level.items.get(lit))
+        .cloned();
+    assert!(matches!(item, Some(Item::Row(0, 1))), "{item:?} lit in {:?}", level.items);
+}

@@ -70,6 +70,11 @@
   each workspace is on. A window's page is in your language.
 - At full screen, colors' palette and variant picks list their themes
   in the pane, as every pick does.
+- The map of your screens names each workspace in your language. At
+  full screen a window's page lights that window in the list beside
+  it.
+- Brazilian Portuguese: a workspace is espaco de trabalho throughout,
+  and the search line says pesquisar followed by the page.
 - Workspaces: in Spanish, the layouts heading has its own word, apart
   from the keyboard layouts.
 - Typing a page's whole name on home finds that page first: wi-fi is
