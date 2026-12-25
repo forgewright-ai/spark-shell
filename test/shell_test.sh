@@ -17116,8 +17116,9 @@ fi
 # the click rule (#a5-home-consistency): a row says what it is. Every object the dialog's old list of providers named,
 # and a reminder, carries object: a file, a folder, a link, a trashed file, a program, a package, a folder of System's,
 # a clipboard entry, the screens' map, a window, a layout, a note. No other row does: a place, a job, this folder, a new note
+# (group five) a window or a layout on its own page is the page, not an object in a list
 _ob=$(jq -rs 'def want: ((.id // "") | test("^files:(file|dir|link|trashed):|^system:(program|package|folder):|^clipboard:entry:|^display:map$"))
-        or (((.tool.name? // "") | test("^(window_focus|layout_open|notes_open)$")) and ((.id // "") | test("^(window|layout):page:") | not)) or   # a window or a layout on its own page is the page, not an object in a list (group five) (((.id // "") | startswith("reminders:")) and .date != null);
+        or (((.tool.name? // "") | test("^(window_focus|layout_open|notes_open)$")) and ((.id // "") | test("^(window|layout):page:") | not)) or (((.id // "") | startswith("reminders:")) and .date != null);
     "\([.[] | select(want)] | length) \([.[] | select(want != (.object == true)) | .id] | unique | .[:8] | join(" | "))"' "$ROWS_SEEN" 2>&1)
 case $_ob in [0-9]*' ') ok "provide: a row says it is an object, and only an object does: the click rule's list of rows by provider is gone ($_ob of $(grep -c '' "$ROWS_SEEN") rows the providers gave)" ;;
     *) bad "rows that say object" "$_ob" ;; esac
