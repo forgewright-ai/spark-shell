@@ -513,3 +513,98 @@ fn a_pick_of_hundreds_lists_in_its_pane_from_the_one_in_use() {
         assert!(ws.iter().any(|x| x.0 == "c000" || x.0 == format!("c{now:03}")), "the code beside the name");
     }
 }
+
+/// A list a pick of time & language opens, at full screen (the designer, 2026-12-24: the time zone's list stood beside
+/// the clock's timers): the level beside it is time & language's own rows, the pick that opened it lit; the time
+/// format's, the first day's and the language's lists alike.
+#[test]
+fn a_list_opened_from_time_and_language_stands_beside_its_rows() {
+    const PAGE: &str = "spark-shell://clock/rows/settings";
+    let page = spark_dialog::model::rows(&sub_fixture("clock-settings")).unwrap();
+    for (w, h) in [(1920.0, 1080.0), (1200.0, 1920.0)] {
+        for id in ["clock:row:zone", "clock:row:format", "clock:row:week", "clock:row:language"] {
+            let mut a = bar_page();
+            let clock = a.providers.iter().position(|p| p.label == "clock").unwrap();
+            a.came_from = vec![View::Home, View::Dest(SETTINGS_DEST)];
+            a.view = View::Folder(clock, PAGE.to_string());
+            a.folder = Some((clock, PAGE.to_string(), page.clone()));
+            let at_row = a
+                .picks()
+                .iter()
+                .position(|it| matches!(it, spark_dialog::app::Item::Folder(i) if page.rows[*i].id == id))
+                .unwrap_or_else(|| panic!("{id} among {:?}", a.picks()));
+            (a.in_list, a.sel, a.list_keys) = (true, at_row, true);
+            a.hint_key(spark_dialog::app::HintKey::Enter);
+            assert!(
+                matches!(&a.view, View::Folder(_, uri) if uri.starts_with(spark_dialog::app::VALUES)),
+                "{id}: its list {:?}",
+                a.view
+            );
+            let level = a.parent_level().expect("the level beside the list");
+            let rows: Vec<_> = level
+                .items
+                .iter()
+                .filter_map(|it| match it {
+                    spark_dialog::app::Item::Parent(i) => Some(page.rows[*i].id.as_str()),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(
+                rows,
+                page.rows.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(),
+                "{w}x{h} {id}: time & language's rows"
+            );
+            let picks: Vec<_> = level
+                .items
+                .iter()
+                .filter(|it| matches!(it, spark_dialog::app::Item::Parent(i) if !page.rows[*i].muted))
+                .collect();
+            let lit = level.lit.and_then(|k| picks.get(k)).expect("one lit");
+            assert!(
+                matches!(lit, spark_dialog::app::Item::Parent(i) if page.rows[*i].id == id),
+                "{w}x{h}: {id} lit, not {lit:?}"
+            );
+            let ws = body(&at(&mut a, w, h), h);
+            for name in ["time format", "first day of week"] {
+                assert!(ws.iter().any(|x| x.0 == name), "{w}x{h} {id}: {name} beside the list {ws:?}");
+            }
+        }
+    }
+}
+
+/// A fact among settings (the designer, 2026-12-24: time & language's automatic time, date and time stood dimmed and
+/// small): its name full strength as every setting's, its value at the values' column in their size, muted.
+#[test]
+fn a_fact_among_settings_says_its_name_full_and_its_value_muted() {
+    const PAGE: &str = "spark-shell://clock/rows/settings";
+    let page = spark_dialog::model::rows(&sub_fixture("clock-settings")).unwrap();
+    for (w, h) in [(600.0, 834.0), (1920.0, 1080.0), (1200.0, 1920.0)] {
+        let mut a = bar_page();
+        let clock = a.providers.iter().position(|p| p.label == "clock").unwrap();
+        a.came_from = vec![View::Home, View::Dest(SETTINGS_DEST)];
+        a.view = View::Folder(clock, PAGE.to_string());
+        a.folder = Some((clock, PAGE.to_string(), page.clone()));
+        (a.in_list, a.sel, a.list_keys) = (true, 0, true);
+        let ws = words(&at(&mut a, w, h));
+        let zone = ws.iter().find(|x| x.0 == "time zone" && x.3 == Size::Main).expect("the time zone's name");
+        let value_x = ws.iter().find(|x| (x.2 - zone.2).abs() < 8.0 && x.1 > zone.1).expect("its value").1;
+        for r in page
+            .rows
+            .iter()
+            .filter(|r| r.muted && r.step.is_none() && r.switch.is_none() && !r.columns.is_empty())
+        {
+            let name = ws
+                .iter()
+                .find(|x| x.0 == r.text && x.1 == zone.1)
+                .unwrap_or_else(|| panic!("{w}x{h}: {}", r.text));
+            assert_eq!((name.3, name.4), (Size::Main, [0xd8, 0xde, 0xe9]), "{w}x{h}: {} full strength", r.text);
+            let value = ws.iter().find(|x| (x.2 - name.2).abs() < 8.0 && x.1 > name.1).expect("its value");
+            assert_eq!(
+                (value.1, value.3, value.4),
+                (value_x, Size::Main, [174, 181, 194]),
+                "{w}x{h}: {}'s value {value:?}",
+                r.text
+            );
+        }
+    }
+}

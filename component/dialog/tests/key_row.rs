@@ -1179,3 +1179,61 @@ fn a_lit_switch_turns_by_enter_alone_and_left_goes_back() {
     }
     assert!(seen >= 10, "the recorded pages' switches: {seen}");
 }
+
+/// The minimized windows' page as a person reaches it, Enter on the bar's row (the designer's review of 2026-12-24):
+/// with them on the bar, width, width at a side, height and header are dimmed where they stand, at the window and at
+/// full screen, and take no Enter and no arrow; the place stays live.
+#[test]
+fn the_minimized_windows_page_dims_what_the_bar_place_leaves_nothing_to_do() {
+    let (_, bar) = page_fixtures().into_iter().find(|(l, _)| l == "bar").unwrap();
+    let dim = [174, 181, 194];
+    let dim2 = [158, 165, 178];
+    // the place's options, in the pane beside the page where it stands
+    const OPTIONS: [&str; 6] = ["\u{2713}", "on the bar", "top", "bottom", "left", "right"];
+    for (w, h) in [(600.0, 834.0), (1920.0, 1080.0), (1200.0, 1920.0)] {
+        let mut a = page_app("bar", &bar, w, h);
+        let at = a
+            .picks()
+            .iter()
+            .position(|it| matches!(it, spark_dialog::app::Item::Row(0, r) if a.providers[0].rows.rows[*r].id == "bar:row:pad"))
+            .expect("the minimized windows' row");
+        (a.in_list, a.sel, a.list_keys) = (true, at, true);
+        a.hint_key(HintKey::Enter);
+        let uri = match a.view.clone() {
+            spark_dialog::app::View::Folder(_, uri) => uri,
+            v => panic!("Enter opens their page, not {v:?}"),
+        };
+        a.folder = Some((0, uri, spark_dialog::model::rows(&pad_page(true)).unwrap()));
+        let lit_on = |a: &mut spark_dialog::app::App, id: &str| {
+            let at = a
+                .picks()
+                .iter()
+                .position(|it| match it {
+                    spark_dialog::app::Item::Folder(i) => a.folder.as_ref().is_some_and(|f| f.2.rows.get(*i).is_some_and(|r| r.id == id)),
+                    _ => false,
+                })
+                .unwrap_or_else(|| panic!("{id} among {:?}", a.picks()));
+            (a.in_list, a.sel, a.list_keys) = (true, at, true);
+        };
+        lit_on(&mut a, "bar:row:pad-place");
+        let s = frame(&mut a, w, h);
+        let right = if w > 1000.0 { 1480.0 } else { w };
+        for name in ["width", "width at a side", "height", "header"] {
+            let ws = words(&s);
+            let y = ws.iter().find(|x| x.0 == name && x.1 < right).unwrap_or_else(|| panic!("{w}: {name}")).2;
+            let row: Vec<_> = ws
+                .iter()
+                .filter(|x| (x.2 - y).abs() < 8.0 && x.1 < right && !OPTIONS.contains(&x.0.as_str()))
+                .map(|x| (x.0.clone(), x.4))
+                .collect();
+            assert!(row.iter().all(|x| x.1 == dim || x.1 == dim2), "{w}x{h}: {name} dimmed {row:?}");
+        }
+        let place: Vec<_> = row_words(&s, "place", 0, right);
+        assert!(place.iter().any(|x| x.2 != dim), "{w}x{h}: the place live {place:?}");
+        for id in ["bar:row:pad-width", "bar:row:pad-band"] {
+            lit_on(&mut a, id);
+            let p = a.key_places(1).expect("the four places");
+            assert!(!p.enter.live && !p.third.live, "{w}x{h}: {id} takes no Enter and no arrow {p:?}");
+        }
+    }
+}

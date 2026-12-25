@@ -205,7 +205,8 @@ impl App {
         // a place says what its words search (v0.169): search notes or ask
         match &self.view {
             View::Apps | View::Help | View::Dest(_) | View::Section(_) | View::Folder(..) | View::Connections | View::Models if self.cfg.title.is_none() => {
-                let title = self.title();
+                // a page a row opens says its own name (bar / minimized windows: search minimized windows)
+                let title = self.subpage_title().unwrap_or_else(|| self.title());
                 if answers {
                     spark_theme::lang::trf("search %s or ask", &title)
                 } else {
@@ -1150,6 +1151,9 @@ pub enum Item {
     Row(usize, usize),
     /// A row of the folder shown now.
     Folder(usize),
+    /// A row of the page a list of values was opened from, where that page is a folder (time & language's time zone):
+    /// App::values_from, the parent level full screen draws beside the list.
+    Parent(usize),
     /// A row a provider found for the words typed at Home (a file by its name, a note by what it says): App::hits (#169).
     Hit(usize),
     /// The row that opens the rest of one kind a search from Home found, and how many more there are (#169).
@@ -1243,6 +1247,8 @@ pub struct App {
     pub panel_shows: bool,
     /// The row whose names are shown as a list (v0.190), with its provider: what VALUES lists.
     pub values_row: Option<(usize, model::Row)>,
+    /// The folder a list of values was opened from, its uri and its rows: the level above the list.
+    pub values_from: Option<(String, Rows)>,
     /// The heading shown alone in the workspace place (the dialog design notes).
     pub ws_filter: Option<String>,
     /// Plus is picking a file: the view to go back to and how deep the stack was.
@@ -1671,6 +1677,7 @@ impl App {
             panel_shows: false,
             behind: None,
             values_row: None,
+            values_from: None,
             ws_filter: None,
             hits: vec![],
             hits_for: String::new(),
@@ -4416,6 +4423,12 @@ impl App {
                 .and_then(|(_, _, rows)| rows.rows.get(*i))
                 .map(Self::pickable)
                 .unwrap_or(false),
+            Item::Parent(i) => self
+                .values_from
+                .as_ref()
+                .and_then(|(_, rows)| rows.rows.get(*i))
+                .map(Self::pickable)
+                .unwrap_or(false),
             Item::Model(i) => self.models.get(*i).map(|(_, s)| s == "serving" || s == "downloaded").unwrap_or(false),
             Item::TalkOpt => self.voice_on,
             Item::ModelOpt | Item::Question(_) | Item::Key(..) | Item::HelpGo(..) | Item::HelpAll(..) => true,
@@ -7104,6 +7117,10 @@ impl App {
     pub(crate) fn open_values(&mut self, p: usize, row: model::Row) {
         let uri = format!("{VALUES}{}", row.id);
         let at = row.step.as_ref().map_or(0, |st| st.at);
+        self.values_from = match (&self.view, &self.folder) {
+            (View::Folder(_, from), Some((_, _, rows))) if !from.starts_with(VALUES) => Some((from.clone(), rows.clone())),
+            _ => None,
+        };
         self.values_row = Some((p, row));
         self.go(View::Folder(p, uri));
         // the one in use lit, as bar-opened-en.png draws the list (rule B 3)
@@ -9618,6 +9635,27 @@ impl App {
     // ---- what the window says
 
     /// The header's title: the view's name, in lower case as the home's.
+    /// The name of a provider's page a level below its section (spark-shell://bar/rows/pad), as its rows say it; none
+    /// for a section, a list of values, a setting's own page and a folder of files.
+    pub fn subpage_title(&self) -> Option<String> {
+        let View::Folder(p, uri) = &self.view else { return None };
+        let label = &self.providers.get(*p)?.label;
+        // a settings page's own, as the drawings of the bar's minimized windows have it; files and home's places keep theirs
+        if !SETTINGS.iter().any(|s| s.0 == label.as_str()) || self.files_root(*p).is_some() {
+            return None;
+        }
+        uri.strip_prefix(&format!("spark-shell://{label}/rows/")).filter(|rest| !rest.is_empty())?;
+        if self.own_setting().is_some() {
+            return None;
+        }
+        let title = self
+            .folder
+            .as_ref()
+            .map(|(_, _, rows)| rows.title.trim().to_string())
+            .filter(|t| !t.is_empty())?;
+        Some(spark_theme::lang::tr(&title))
+    }
+
     pub fn title(&self) -> String {
         if let Some(t) = &self.cfg.title {
             return scrub(t);
@@ -9872,6 +9910,8 @@ impl App {
         let opens = lit.as_ref().is_some_and(|it| self.enter_opens(it));
         let enter = match row {
             _ if self.mode != Mode::Normal => None,
+            // a muted setting: its Enter dimmed with its change (rule B 5)
+            Some(r) if muted_setting(r) => None,
             Some(r) if rows_page || opens => match kind {
                 Some(RowKind::Goes | RowKind::Does | RowKind::Text | RowKind::Switch) => self.enter_word(r),
                 _ if opens => Some(spark_theme::lang::trc("hint", "open")),
@@ -10343,6 +10383,7 @@ impl App {
         match it {
             Item::Row(p, r) => self.providers[*p].rows.rows.get(*r),
             Item::Folder(i) => self.folder.as_ref().and_then(|(_, _, rows)| rows.rows.get(*i)),
+            Item::Parent(i) => self.values_from.as_ref().and_then(|(_, rows)| rows.rows.get(*i)),
             Item::Hit(i) => self.hits.get(*i).map(|(_, r)| r),
             _ => None,
         }
@@ -10352,7 +10393,7 @@ impl App {
     pub(crate) fn prov_of(&self, it: &Item) -> Option<usize> {
         match it {
             Item::Row(p, _) => Some(*p),
-            Item::Folder(_) => self.folder.as_ref().map(|(p, _, _)| *p),
+            Item::Folder(_) | Item::Parent(_) => self.folder.as_ref().map(|(p, _, _)| *p),
             Item::Hit(i) => self.hits.get(*i).map(|(p, _)| *p),
             _ => None,
         }

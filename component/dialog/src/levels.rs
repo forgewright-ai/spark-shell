@@ -18,6 +18,8 @@ impl App {
         match &self.view {
             // a setting whose page is a folder (time & language): the settings' list, as a section's page has it
             View::Folder(..) if self.own_setting().is_some() => self.settings_level(self.own_setting()?),
+            // a list of values opened from a folder's row (time & language's time zone): that folder, its row lit
+            View::Folder(_, uri) if uri.starts_with(crate::app::VALUES) && self.values_from.is_some() => self.values_level(),
             View::Folder(p, uri) => self.rows_level(*p, Some(uri)),
             View::Steps(p) => self.rows_level(*p, None),
             View::Section(p) => match PageId::of_section(&self.providers[*p].label) {
@@ -70,6 +72,27 @@ impl App {
                 .iter()
                 .position(|it| below(it) || self.row_ref(it).is_some_and(|r| r.children.as_deref() == Some(u)))
         });
+        Some(self.level(items, at, false))
+    }
+
+    /// The folder a list of values was opened from, its rows as that page lists them, the row of the values lit.
+    fn values_level(&self) -> Option<Level> {
+        let (_, rows) = self.values_from.as_ref()?;
+        let id = self.values_row.as_ref().map(|(_, r)| r.id.as_str());
+        let mut items = vec![];
+        let mut at = None;
+        for (i, r) in rows.rows.iter().enumerate() {
+            if r.group.is_some() && i > 0 && rows.rows[i - 1].group != r.group {
+                items.push(Item::Blank);
+                if r.group.as_deref().is_some_and(|g| !g.is_empty()) {
+                    items.push(Item::Heading(r.group.clone().unwrap_or_default()));
+                }
+            }
+            if Some(r.id.as_str()) == id {
+                at = Some(items.len());
+            }
+            items.push(Item::Parent(i));
+        }
         Some(self.level(items, at, false))
     }
 

@@ -8,7 +8,7 @@ use serde_json::json;
 use spark_dialog::app::{App, Config, Provider, View};
 use spark_dialog::draw::Step;
 use spark_dialog::scene::{build, size, Metrics};
-use spark_theme::lang::tr;
+use spark_theme::lang::{tr, trf};
 
 fn portuguese() {
     static ONCE: std::sync::Once = std::sync::Once::new();
@@ -242,4 +242,31 @@ fn every_row_keeps_its_control_in_portuguese() {
 fn an_open_network_is_said_as_open_not_to_open_in_portuguese() {
     portuguese();
     assert_eq!(common::open_said(), ("aberta".to_string(), "abrir".to_string()));
+}
+
+/// Time & language's name and line, and the minimized windows' search, in the catalog's words (the designer,
+/// 2026-12-24: Spanish said them in English, its catalog lacked both).
+#[test]
+fn time_and_language_and_minimized_windows_say_their_names_in_portuguese() {
+    portuguese();
+    let (_, name, line) = spark_dialog::app::SETTINGS
+        .iter()
+        .find(|s| s.1 == "time & language")
+        .copied()
+        .expect("the setting");
+    assert_ne!(tr(name), name, "the name");
+    assert_ne!(tr(line), line, "the line");
+    let mut a = App::new(Config::default(), &[]);
+    let mut p = Provider::new("bar");
+    p.ready = true;
+    a.providers.push(p);
+    let uri = "spark-shell://bar/rows/pad".to_string();
+    a.view = View::Folder(0, uri.clone());
+    a.folder = Some((
+        0,
+        uri,
+        spark_dialog::model::rows(&json!({"title": "minimized windows", "rows": []}).to_string()).unwrap(),
+    ));
+    assert_eq!(a.placeholder(), trf("search %s", &tr("minimized windows")));
+    assert_ne!(tr("minimized windows"), "minimized windows");
 }
