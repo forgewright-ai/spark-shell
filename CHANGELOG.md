@@ -2,6 +2,11 @@
 
 ## vnext
 
+- `spark-shell on --yes` with no terminal to answer the package
+  manager, such as over ssh, stops at the packages it could not
+  install, names them and says to run `spark-shell on` at a terminal,
+  and ends with an error. It no longer fetches the large downloads or
+  says the desktop and the login screen are set up.
 - `spark-shell check` no longer says the login screen is out of date
   after the first login with one screen, where sudo asks a password.
 - On Void, `spark-shell check` no longer says the login screen's
