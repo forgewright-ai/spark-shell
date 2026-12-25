@@ -673,6 +673,8 @@ def run(action, device, values, check=False, receipt=None, caller_uid=None, auth
                 raise Refused('the native recovery receipt does not match this configuration')
             settings = section(after, device)[3]
         else:
+            if action not in ('address', 'auto', 'dns'):
+                raise Refused('network settings take address, auto or dns with their values')
             selection = device
             device = selected_device(selection)
             update = changes(action, values)

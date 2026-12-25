@@ -35,8 +35,13 @@ const HEADINGS: [(&str, &str); 14] = [
 pub const MOVED: [(&str, &str); 2] = [("home:row:model", "connections"), ("home:row:talk", "connections")];
 
 /// The sections a merged page holds as one row that opens their own page, so their rows are read only there. None
-/// since the firewall's switch and defaults moved onto network (the owner, 2026-12-24): its read, which may ask for
-/// authorization, runs while network is on screen.
+/// since the firewall's switch and defaults moved onto network (the owner, 2026-12-24). The firewall's read follows the
+/// security ruling of 2026-12-25: its provider first asks polkit with pkcheck, which never prompts, and reads only on
+/// its 0; else the row is one fact, its last known state and age or "not read", with no switch and no picks, and only
+/// the person's Enter on it reads, which may ask for a password. A refused, cancelled or ended read stays so until the
+/// next Enter: no timer, redraw, return of focus or search starts it again. Searching settings from home and the
+/// settings list beside a page never read it; the observing helper lives while network is on screen and ends when
+/// it is left.
 const BELOW: [&str; 0] = [];
 
 /// The section that leads its page under no heading: the firewall's switch is network's first row.

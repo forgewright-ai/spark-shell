@@ -272,7 +272,7 @@ look_apply() {   # look_apply [DONE] -- a look change, on the screen now; one li
 panel_act() {   # panel_act SECTION ACTION [ARG] -> one line; exit 1 when not done. The steps read _p, _a and _arg
     _p=$1; _a=$2; shift 2; _arg=$*
     case $_a in show) return 0 ;; esac
-    case $_p:$_a in wired:address|wired:auto|wired:dns|wired:restore|wifi:address|wifi:auto|wifi:dns|wifi:restore) network_action "$_a" "$_arg" '' "$_p"; return ;; esac
+    case $_p:$_a in wired:address|wired:auto|wired:method|wired:dns|wired:restore|wifi:address|wifi:auto|wifi:method|wifi:dns|wifi:restore) network_action "$_a" "$_arg" '' "$_p"; return ;; esac
     case $_p in
         wifi) panel_act_wifi ;;
         bluetooth) bt_act "$_a" "$_arg" ;;

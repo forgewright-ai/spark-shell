@@ -1,16 +1,28 @@
 # shellcheck extended-analysis=false
 # --- fixed firewall domain operations and exact MCP selections
 # reads: REPO SCRUB_JQ STATE_DIR TMP
-firewall_session_start() {   # only the first explicit subscription opens native authentication
+# The firewall's read on network (the security ruling of 2026-12-25): a read nobody asked for never asks for a
+# password. Before it, pkcheck asks polkit, with no prompt, whether this provider may read the firewall's status; only
+# its 0 starts the read. A read the person's Enter started may ask; one that was refused, cancelled or ended stays so
+# ($TMP/firewall.held) until the next Enter. The observing helper lives while network is on screen, one at a time.
+firewall_may_read() {   # whether polkit lets this provider read the status with no prompt: pkcheck answers 0 in 3 seconds
+    command -v pkcheck >/dev/null 2>&1 || return 1
+    _fmr=$(sed 's/.*) //' "/proc/$$/stat" 2>/dev/null | cut -d' ' -f20) || _fmr=''
+    case $_fmr in ''|*[!0-9]*) return 1 ;; esac
+    pkcheck --action-id ai.forgewright.spark-shell.firewall.status --process "$$,$_fmr,$(id -u)" </dev/null >/dev/null 2>&1 3>&- 4<&- 5>&- 6<&- 7<&- 8>&- & _fmp=$!
+    _fmt=0
+    while ! proc_ended "$_fmp" && [ "$_fmt" -lt 30 ]; do sleep .1; _fmt=$((_fmt + 1)); done
+    if ! proc_ended "$_fmp"; then kill -KILL "$_fmp" 2>/dev/null || :; wait "$_fmp" 2>/dev/null || :; return 1; fi
+    if wait "$_fmp"; then return 0; else return 1; fi
+}
+firewall_session_start() {   # [asked] -- the observing helper, when the read may start (asked: the person's Enter)
     firewall_session_stop
-    FIREWALL_SESSION_OPEN=1; export FIREWALL_SESSION_OPEN
-    rm -f "$TMP/firewall.session"
+    [ ! -f "$TMP/firewall.held" ] || return 0
+    [ "${1:-}" = asked ] || firewall_may_read || return 0
+    : > "$TMP/firewall.open"
     ( provide_close_authority; exec python3 -B -I "$REPO/lib/firewall_session.py" serve "$TMP" "$$" ) </dev/null >/dev/null 2>&1 3>&- 4<&- 5>&- 6<&- 7<&- 8>&- & FIREWALL_SESSION_PID=$!
     _fst=0
     while [ ! -f "$TMP/firewall.session" ] && kill -0 "$FIREWALL_SESSION_PID" 2>/dev/null && [ "$_fst" -lt 50 ]; do sleep .1; _fst=$((_fst + 1)); done
-    if [ -f "$TMP/firewall.session" ]; then
-        IFS= read -r SPARK_SHELL_FIREWALL_SESSION < "$TMP/firewall.session"; export SPARK_SHELL_FIREWALL_SESSION
-    fi
     # Failed startup stays failed until unsubscribe. Never fall back to a
     # separately authorized status call from a background poll.
 }
@@ -22,10 +34,18 @@ firewall_session_stop() {
         kill -KILL "$FIREWALL_SESSION_PID" 2>/dev/null || :
         wait "$FIREWALL_SESSION_PID" 2>/dev/null || :
     fi
-    FIREWALL_SESSION_PID=''; unset SPARK_SHELL_FIREWALL_SESSION FIREWALL_SESSION_OPEN
+    FIREWALL_SESSION_PID=''
+    rm -f "$TMP/firewall.open" "$TMP/firewall.session"
 }
-firewall_status() {
-    if [ -n "${FIREWALL_SESSION_OPEN:-}" ]; then python3 -B -I "$REPO/lib/firewall_session.py" read
+firewall_read_start() {   # the person's Enter on the firewall row: a new read, which may ask, on the helper while network is on screen
+    rm -f "$TMP/firewall.held"
+    awk -F '\t' '$1 == "spark-shell://firewall/rows" {f = 1} END {exit !f}' "$TMP/subscriptions" 2>/dev/null || return 0
+    firewall_session_start asked
+}
+firewall_status() {   # the state now: the observing helper's while it runs, else one read (the caller judged it may start)
+    if [ -f "$TMP/firewall.open" ]; then
+        _fss=''; [ ! -f "$TMP/firewall.session" ] || IFS= read -r _fss < "$TMP/firewall.session" || :
+        SPARK_SHELL_FIREWALL_SESSION=$_fss python3 -B -I "$REPO/lib/firewall_session.py" read
     else python3 -B -I "$REPO/lib/firewall_service.py" status; fi
 }
 cmd_firewall() {
@@ -92,13 +112,50 @@ firewall_rows() {   # STATE_FILE -- project verified public state, retaining exa
                 columns:[],tool:null,more:[],muted:true}] else [] end))} |
         .short=[.rows[].id] | walk(if type=="string" then clean else . end)' "$1"
 }
-provide_firewall_rows() {
-    if firewall_status > "$TMP/firewall.state"; then
-        firewall_rows "$TMP/firewall.state"
-        firewall_last "$TMP/firewall.state"
+provide_firewall_rows() {   # the firewall's rows; read only as firewall_may_read allows or the person's Enter asked (FIREWALL_ASKED)
+    if [ -f "$TMP/firewall.held" ]; then firewall_unread; return; fi
+    if [ -f "$TMP/firewall.open" ] || [ -n "${FIREWALL_ASKED:-}" ] || firewall_may_read; then
+        if firewall_status > "$TMP/firewall.state"; then
+            firewall_rows "$TMP/firewall.state"
+            firewall_last "$TMP/firewall.state"
+            return
+        fi
+        # waiting for the person's answer, or a refusal with something to set up: the page says so; a cancelled or
+        # ended read, and any other refusal, holds until Enter
+        case $(jq -r '.status // empty' "$TMP/firewall.state" 2>/dev/null) in
+            pending) firewall_unavailable "$TMP/firewall.state"; return ;;
+            failed) [ -z "$(firewall_setup_need)" ] || { firewall_unavailable "$TMP/firewall.state"; return; } ;;
+        esac
+        : > "$TMP/firewall.held"
+        firewall_unread
     else
-        firewall_unavailable "$TMP/firewall.state"
+        firewall_unread
     fi
+}
+firewall_last_said() {   # the last known state and its age as network's row says it ("on, 2 h ago"), or "not read"
+    # firewall.last is any of the person's programs' to write: a fixed word and a past time are taken, nothing else,
+    # and they only say; nothing that acts is drawn from them
+    _fl=''; { IFS= read -r _fl < "$STATE_DIR/firewall.last"; } 2>/dev/null || :
+    _flw=${_fl%% *}; _fla=${_fl#* }
+    case $_flw in on|off|interrupted) ;; *) tl 'not read'; return ;; esac
+    case $_fla in ''|*[!0-9]*|????????????*) tl 'not read'; return ;; esac
+    _fln=$(date +%s)
+    [ "$_fla" -le "$_fln" ] || { tl 'not read'; return; }
+    _flg=$((_fln - _fla))
+    if [ "$_flg" -lt 60 ]; then _fly=$(tl 'just now')
+    elif [ "$_flg" -lt 3600 ]; then _fly=$(tl '%s min ago' "$((_flg / 60))")
+    elif [ "$_flg" -lt 86400 ]; then _fly=$(tl '%s h ago' "$((_flg / 3600))")
+    else _fly=$(tln "$((_flg / 86400))" '%s day ago' '%s days ago'); fi
+    tl '%s, %s' "$(tl "$_flw")" "$_fly"
+}
+firewall_unread() {   # the firewall not read: one row, no switch and no picks; the person's Enter reads it
+    _fus=$(firewall_last_said)
+    _fu_person=false; provide_person_ok && _fu_person=true
+    jq -cn --arg said "$_fus" --argjson person "$_fu_person" --slurpfile T "$(lang_json)" 'def tr: ($T[0][.] // .);
+        {title:("firewall"|tr),state:$said,
+         rows:[{id:"firewall:unread",sign:"blank",text:("firewall"|tr),columns:[$said],
+                tool:(if $person then {name:"firewall_read",arguments:{}} else null end),more:[]}],
+         short:["firewall:unread"]}'
 }
 firewall_last() {   # STATE_FILE -- keep what the page just read as one word and the time, for network's firewall row
     # (#a6-home-redesign, line 138): on, off or interrupted; a trial keeps the last one. Display only: nothing acts on it.
@@ -126,6 +183,22 @@ firewall_unavailable() {   # A failed call cannot trigger another native authent
         printf '%s\n' '{"title":"firewall","state":"unavailable","rows":[],"short":[]}'
 }
 provide_firewall_call() {   # ID TOOL ARGUMENTS -- the host already consumed the exact single-use grant
+    if [ "$2" = firewall_read ]; then   # the person's Enter: the read, which may ask (firewall_read_start began it)
+        FIREWALL_ASKED=1
+        provide_firewall_rows > "$TMP/firewall.rows"
+        rpc_result "$1" "$(jq -c '{content:[{type:"text",text:.state}],structuredContent:{status:"succeeded",receipt:.state,rows:.},isError:false}' "$TMP/firewall.rows")"
+        return 0
+    fi
+    if [ "$2" = firewall_defaults ]; then   # a muted row's step: judged by a fresh read, before any password
+        if [ -f "$TMP/firewall.held" ] || ! { [ -f "$TMP/firewall.open" ] || firewall_may_read; } || ! firewall_status > "$TMP/firewall.state"; then
+            provide_refuse "$1" "$(tl 'not read')"; return 0
+        fi
+        case $(jq -r 'if .status == "trial" then "trial" elif .policy.enabled == true then "on" else "off" end' "$TMP/firewall.state" 2>/dev/null) in
+            on) ;;
+            trial) provide_refuse "$1" "$(tl 'trial -- keep it or it goes back')"; return 0 ;;
+            *) provide_refuse "$1" "$(tl 'turn on the firewall first')"; return 0 ;;
+        esac
+    fi
     printf '%s' "$3" | python3 -B -I "$REPO/lib/firewall_service.py" call "$2" > "$TMP/firewall.result" || :
     if ! jq -e 'type=="object" and (.status|IN("succeeded","failed","cancelled","unconfirmed")) and (.receipt|type=="string")' "$TMP/firewall.result" >/dev/null 2>&1; then
         provide_refuse "$1" 'the native firewall result could not be verified; refresh before retrying' unconfirmed

@@ -275,7 +275,7 @@ want_target_question() {   # want_target_question SECTION ACTION ARG -> a choice
         bluetooth:connect|bluetooth:disconnect|bluetooth:forget) _wn='bluetooth device' ;;
         bluetooth:power) _wn='bluetooth adapter'; _wt=${_wt##* adapter=} ;;
         storage:mount|storage:unmount|storage:open|storage:eject) _wn=drive ;;
-        wired:address|wired:auto|wired:dns|wifi:address|wifi:auto|wifi:dns) _wn='network adapter'; _wt=${_wt%% *} ;;
+        wired:address|wired:auto|wired:method|wired:dns|wifi:address|wifi:auto|wifi:method|wifi:dns) _wn='network adapter'; _wt=${_wt%% *} ;;
         *) return 1 ;;
     esac
     [ -f "$TMP/want.names" ] || return 1
@@ -290,7 +290,7 @@ want_target_question() {   # want_target_question SECTION ACTION ARG -> a choice
             function norm(s) { s = tolower(s); gsub(/[^[:alnum:]]+/, " ", s); sub(/^ +/, "", s); sub(/ +$/, "", s); return s }
             function reference(s) {
                 s = tolower(s)
-                if (t ~ /^(wired|wifi)_(address|auto|dns)$/) return s ~ /^net6?:/
+                if (t ~ /^(wired|wifi)_(address|auto|method|dns)$/) return s ~ /^net6?:/
                 if (t ~ /^wifi_/) return s ~ /^wifi(-ap|-device)?:/
                 if (t == "bluetooth_power") return s ~ /^bt-adapter:/
                 if (t ~ /^bluetooth_/) return s ~ /^bt:/

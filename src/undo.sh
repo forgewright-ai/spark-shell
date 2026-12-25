@@ -95,10 +95,14 @@ panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORD
             printer_py options "${_arg%% *}" 2>/dev/null | jq -r --arg again "$(tl 'again')" --arg n "${_arg%% *}" --arg s "$_ps" --arg v "${_arg##* value=}" \
                 '.settings[] | select(.setting == $s and .now != $v and .now != "") | .now as $now
                  | "option \($n) setting=\($s) value=\($now)\t\(.label) \((.values | map(select(.sent == $now))[0].shown) // $now) \($again)"' 2>/dev/null || : ;;
-        bluetooth:connect) bt_targets | jq -e --arg id "$_arg" 'any(.devices[]; .id == $id and .connected)' >/dev/null \
-            || pair_row "$(printf 'disconnect %s' "$_arg")" "$(tl 'bluetooth %s off' "$_arg")" ;;   # connected already: no inverse
-        bluetooth:disconnect) pair_row "$(printf 'connect %s' "$_arg")" "$(tl 'bluetooth %s' "$_arg")" ;;
-        bluetooth:power) if [ "${_arg%% *}" = off ]; then pair_row "$(printf 'power on adapter=%s' "${_arg##* adapter=}")" "$(tl 'bluetooth adapter on')"; else pair_row "$(printf 'power off adapter=%s' "${_arg##* adapter=}")" "$(tl 'bluetooth adapter off')"; fi ;;
+        bluetooth:connect|bluetooth:disconnect)   # the row says the device's name, never its id
+            bt_targets > "$TMP/bt.undo" 2>/dev/null || echo '{}' > "$TMP/bt.undo"
+            _btn=$(jq -r --arg id "$_arg" '[.devices[]? | select(.id == $id) | .name | gsub("[\u0000-\u001f\u007f]"; " ")][0] // empty' "$TMP/bt.undo" 2>/dev/null) || _btn=''
+            [ -n "$_btn" ] || _btn=$(tl 'a bluetooth device')
+            if [ "$_a" = disconnect ]; then pair_row "$(printf 'connect %s' "$_arg")" "$(tl '%s connected' "$_btn")"
+            else jq -e --arg id "$_arg" 'any(.devices[]?; .id == $id and .connected)' "$TMP/bt.undo" >/dev/null 2>&1 \
+                || pair_row "$(printf 'disconnect %s' "$_arg")" "$(tl '%s disconnected' "$_btn")"; fi ;;   # connected already: no inverse
+        bluetooth:power) if [ "${_arg%% *}" = off ]; then pair_row "$(printf 'power on adapter=%s' "${_arg##* adapter=}")" "$(tl 'bluetooth on')"; else pair_row "$(printf 'power off adapter=%s' "${_arg##* adapter=}")" "$(tl 'bluetooth off')"; fi ;;
         power:battery-warning|power:battery-shutdown) _bk=${_a#battery-}; _bn=$(bat_state "$_bk"); [ "$_bn" = "$_arg" ] || pair_row "$(printf '%s %s' "$_a" "$_bn")" "$(bat_said "$_bk" "$_bn")" ;;   # already as asked: no inverse
         notifications:do-not-disturb) _nd=off; ! notify_dnd || _nd=on; [ "$_nd" = "$_arg" ] || pair_row "$(printf 'do-not-disturb %s' "$_nd")" "$(tl 'do not disturb %s' "$_nd")" ;;   # already as asked: no inverse
         storage:connect|storage:disconnect|storage:forget|storage:login|storage:restore)   # the share put back whole: saved or not, at login or not, connected or not
@@ -418,7 +422,7 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         language:use) echo "${3:-}"; return 0 ;;   # the language pick of time & language; lang_setting names what it refuses
         keyboard:osk) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "$(tl 'keyboard osk takes on or off')"; return 1 ;; esac ;;
         keyboard:remove) case " $KEYBOARD " in *" ${3:-?} "*) echo "$3"; return 0 ;; esac; echo "$(tl 'no layout %s to remove' "${3:-?}")"; return 1 ;;
-        wired:address|wired:auto|wired:dns|wired:restore|wifi:address|wifi:auto|wifi:dns|wifi:restore)
+        wired:address|wired:auto|wired:method|wired:dns|wired:restore|wifi:address|wifi:auto|wifi:method|wifi:dns|wifi:restore)
             case $2:${3:-} in restore:wifi-join:*) ;; *)   # network_action holds a join receipt to wifi
                 case $1 in wired) _ifs=$(bar_wired) ;; wifi) _ifs=$(bar_wireless) ;; esac
                 if [ "$2" = restore ]; then   # the receipt's own interface: a grant for one section never restores another's

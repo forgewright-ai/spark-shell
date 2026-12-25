@@ -7983,7 +7983,7 @@ impl App {
             "firewall_rule" | "firewall_remove_rule" => "rule",
             "firewall_enable" | "firewall_disable" | "firewall_defaults" | "firewall_confirm" | "firewall_cancel" | "firewall_undo" | "firewall_reconcile"
             | "firewall_adopt" => "target",
-            "wired_address" | "wired_auto" | "wired_dns" | "wifi_address" | "wifi_auto" | "wifi_dns" => "device",
+            "wired_address" | "wired_auto" | "wired_method" | "wired_dns" | "wifi_address" | "wifi_auto" | "wifi_method" | "wifi_dns" => "device",
             "bluetooth_power" => "adapter",
             "vpn_restore" => "receipt",
             "vpn_connect"
@@ -8049,7 +8049,9 @@ impl App {
             "bluetooth_connect" | "bluetooth_disconnect" | "bluetooth_forget" => Some("bluetooth device"),
             "bluetooth_power" => Some("bluetooth adapter"),
             "storage_mount" | "storage_unmount" | "storage_open" | "storage_eject" => Some("drive"),
-            "wired_address" | "wired_auto" | "wired_dns" | "wifi_address" | "wifi_auto" | "wifi_dns" => Some("network adapter"),
+            "wired_address" | "wired_auto" | "wired_method" | "wired_dns" | "wifi_address" | "wifi_auto" | "wifi_method" | "wifi_dns" => {
+                Some("network adapter")
+            }
             "window_focus" | "window_close" | "window_move" | "window_place" => Some("window"),
             _ => None,
         }

@@ -6478,9 +6478,6 @@ msgstr "perfil Wi-Fi elegido quitado"
 msgid "selected Wi-Fi network connected; iwd saved it"
 msgstr "red Wi-Fi elegida conectada; iwd la guardó"
 
-msgid "selected Wi-Fi network connected and profile saved"
-msgstr "red Wi-Fi elegida conectada y perfil guardado"
-
 msgid "selected Wi-Fi profile removed until wpa_supplicant restarts, as saving could open its file of keys to other accounts"
 msgstr "perfil Wi-Fi elegido quitado hasta que wpa_supplicant se reinicie, porque guardar podría abrir su archivo de claves a otras cuentas"
 
@@ -6814,12 +6811,6 @@ msgstr "%s restaurado"
 
 msgid "%s unmounted"
 msgstr "%s desmontado"
-
-msgid "bluetooth adapter off"
-msgstr "adaptador bluetooth apagado"
-
-msgid "bluetooth adapter on"
-msgstr "adaptador bluetooth encendido"
 
 msgid "animation %s"
 msgstr "animación %s"
@@ -11400,7 +11391,7 @@ msgid "VPN needs access to NetworkManager"
 msgstr "la VPN necesita acceso a NetworkManager"
 
 msgid "not read"
-msgstr "no leído"
+msgstr "sin leer"
 
 msgid "clipboard history is off: settings > home dialog turns it on"
 msgstr "el historial del portapapeles está apagado: configuración > inicio lo enciende"
@@ -12905,12 +12896,6 @@ msgstr "dns automático"
 msgid "automatic routes"
 msgstr "rutas automáticas"
 
-msgid "bluetooth %s"
-msgstr "bluetooth %s"
-
-msgid "bluetooth %s off"
-msgstr "bluetooth %s apagado"
-
 msgid "bluetooth adapter"
 msgstr "adaptador bluetooth"
 
@@ -13098,7 +13083,7 @@ msgid "nftables is not installed"
 msgstr "nftables no está instalado"
 
 msgid "no adapter"
-msgstr "sin adaptador"
+msgstr "ningún adaptador"
 
 msgid "no bluetooth adapter"
 msgstr "ningún adaptador bluetooth"
@@ -13144,9 +13129,6 @@ msgstr "sin guardar"
 
 msgid "not saved, not connected"
 msgstr "sin guardar, sin conexión"
-
-msgid "off by its key"
-msgstr "desactivado por su tecla"
 
 msgid "off, no device can connect"
 msgstr "desactivado, ningún dispositivo puede conectarse"
@@ -13316,9 +13298,6 @@ msgstr "no se pudieron leer los perfiles de vpn"
 msgid "waiting for authorization"
 msgstr "esperando autorización"
 
-msgid "wi-fi could not be turned %s"
-msgstr "no se pudo cambiar el wi-fi a %s"
-
 msgid "wi-fi networks could not be read"
 msgstr "no se pudieron leer las redes wi-fi"
 
@@ -13334,16 +13313,13 @@ msgstr "wifi power: on u off"
 msgid "wired, vpn, firewall"
 msgstr "cableada, vpn, cortafuegos"
 
-msgid "would turn wi-fi %s"
-msgstr "cambiaría el wi-fi a %s"
+msgctxt "ip"
+msgid "manual"
+msgstr "manual"
 
 msgctxt "ip"
 msgid "automatic"
 msgstr "automático"
-
-msgctxt "ip"
-msgid "manual"
-msgstr "manual"
 
 msgctxt "network"
 msgid "saved"
@@ -13408,3 +13384,95 @@ msgstr "no hay ninguna regla del cortafuegos aquí"
 
 msgid "Which firewall rule?"
 msgstr "¿Qué regla del cortafuegos?"
+
+msgid "no profiles"
+msgstr "ningún perfil"
+
+msgid "service stopped"
+msgstr "servicio detenido"
+
+msgid "off by hardware switch"
+msgstr "desactivado por interruptor físico"
+
+msgid "wpa enterprise"
+msgstr "wpa empresarial"
+
+msgid "%d more"
+msgid_plural "%d more"
+msgstr[0] "%d más"
+msgstr[1] "%d más"
+
+msgid "wi-fi is off by hardware switch"
+msgstr "el wi-fi está desactivado por interruptor físico"
+
+msgid "would turn on wi-fi"
+msgstr "activaría el wi-fi"
+
+msgid "would turn off wi-fi"
+msgstr "desactivaría el wi-fi"
+
+msgid "wi-fi could not be turned on"
+msgstr "no se pudo activar el wi-fi"
+
+msgid "wi-fi could not be turned off"
+msgstr "no se pudo desactivar el wi-fi"
+
+msgid "%s disconnected"
+msgstr "%s desconectado"
+
+msgid "%s connected"
+msgstr "%s conectado"
+
+msgid "bluetooth restarted -- reopen bluetooth"
+msgstr "bluetooth reiniciado -- vuelve a abrir bluetooth"
+
+msgid "bluetooth devices changed -- reopen bluetooth"
+msgstr "los dispositivos bluetooth cambiaron -- vuelve a abrir bluetooth"
+
+msgid "that device changed -- reopen bluetooth"
+msgstr "ese dispositivo cambió -- vuelve a abrir bluetooth"
+
+msgid "not confirmed -- reopen bluetooth"
+msgstr "sin confirmar -- vuelve a abrir bluetooth"
+
+msgid "saved networks changed -- reopen wi-fi"
+msgstr "las redes guardadas cambiaron -- vuelve a abrir wi-fi"
+
+msgid "networks in range changed -- reopen wi-fi"
+msgstr "las redes al alcance cambiaron -- vuelve a abrir wi-fi"
+
+msgid "wi-fi service restarted -- reopen wi-fi"
+msgstr "el servicio de wi-fi se reinició -- vuelve a abrir wi-fi"
+
+msgid "wi-fi adapter changed -- reopen wi-fi"
+msgstr "el adaptador wi-fi cambió -- vuelve a abrir wi-fi"
+
+msgid "that network changed -- reopen wi-fi"
+msgstr "esa red cambió -- vuelve a abrir wi-fi"
+
+msgid "that network is not connected -- reopen wi-fi"
+msgstr "esa red no está conectada -- vuelve a abrir wi-fi"
+
+msgid "the connection changed -- reopen wi-fi"
+msgstr "la conexión cambió -- vuelve a abrir wi-fi"
+
+msgid "that network is out of range -- reopen wi-fi"
+msgstr "esa red está fuera de alcance -- vuelve a abrir wi-fi"
+
+msgid "connected, network saved"
+msgstr "conectado, red guardada"
+
+msgid "the firewall did not answer"
+msgstr "el cortafuegos no respondió"
+
+msgid "a bluetooth device"
+msgstr "un dispositivo bluetooth"
+
+msgid "turn on the firewall first"
+msgstr "activa el cortafuegos primero"
+
+msgid "Turn off %s?"
+msgstr "¿Desactivar %s?"
+
+msgid "Use a link-local address only?"
+msgstr "¿Usar solo una dirección de enlace local?"

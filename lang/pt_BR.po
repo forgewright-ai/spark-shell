@@ -6467,9 +6467,6 @@ msgstr "perfil Wi-Fi selecionado removido"
 msgid "selected Wi-Fi network connected; iwd saved it"
 msgstr "rede Wi-Fi selecionada conectada; o iwd a salvou"
 
-msgid "selected Wi-Fi network connected and profile saved"
-msgstr "rede Wi-Fi selecionada conectada e perfil salvo"
-
 msgid "selected Wi-Fi profile removed until wpa_supplicant restarts, as saving could open its file of keys to other accounts"
 msgstr "perfil Wi-Fi selecionado removido até o wpa_supplicant reiniciar, pois salvar poderia abrir o arquivo de chaves dele para outras contas"
 
@@ -6803,12 +6800,6 @@ msgstr "%s restaurado"
 
 msgid "%s unmounted"
 msgstr "%s desmontado"
-
-msgid "bluetooth adapter off"
-msgstr "adaptador Bluetooth desligado"
-
-msgid "bluetooth adapter on"
-msgstr "adaptador Bluetooth ligado"
 
 msgid "animation %s"
 msgstr "animação %s"
@@ -12909,12 +12900,6 @@ msgstr "dns automático"
 msgid "automatic routes"
 msgstr "rotas automáticas"
 
-msgid "bluetooth %s"
-msgstr "bluetooth %s"
-
-msgid "bluetooth %s off"
-msgstr "bluetooth %s desligado"
-
 msgid "bluetooth adapter"
 msgstr "adaptador bluetooth"
 
@@ -13149,9 +13134,6 @@ msgstr "não salvo"
 msgid "not saved, not connected"
 msgstr "não salvo, desconectado"
 
-msgid "off by its key"
-msgstr "desativado pela tecla"
-
 msgid "off, no device can connect"
 msgstr "desativado, nenhum dispositivo pode se conectar"
 
@@ -13320,9 +13302,6 @@ msgstr "não foi possível ler os perfis de vpn"
 msgid "waiting for authorization"
 msgstr "aguardando autorização"
 
-msgid "wi-fi could not be turned %s"
-msgstr "não foi possível mudar o wi-fi para %s"
-
 msgid "wi-fi networks could not be read"
 msgstr "não foi possível ler as redes wi-fi"
 
@@ -13338,16 +13317,13 @@ msgstr "wifi power: on ou off"
 msgid "wired, vpn, firewall"
 msgstr "cabeada, vpn, firewall"
 
-msgid "would turn wi-fi %s"
-msgstr "mudaria o wi-fi para %s"
+msgctxt "ip"
+msgid "manual"
+msgstr "manual"
 
 msgctxt "ip"
 msgid "automatic"
 msgstr "automático"
-
-msgctxt "ip"
-msgid "manual"
-msgstr "manual"
 
 msgctxt "network"
 msgid "saved"
@@ -13408,7 +13384,99 @@ msgid "Which firewall?"
 msgstr "Qual firewall?"
 
 msgid "no firewall rule here"
-msgstr "nenhuma regra de firewall aqui"
+msgstr "nenhuma regra do firewall aqui"
 
 msgid "Which firewall rule?"
-msgstr "Qual regra de firewall?"
+msgstr "Qual regra do firewall?"
+
+msgid "no profiles"
+msgstr "nenhum perfil"
+
+msgid "service stopped"
+msgstr "serviço parado"
+
+msgid "off by hardware switch"
+msgstr "desativado por interruptor físico"
+
+msgid "wpa enterprise"
+msgstr "wpa empresarial"
+
+msgid "%d more"
+msgid_plural "%d more"
+msgstr[0] "mais %d"
+msgstr[1] "mais %d"
+
+msgid "wi-fi is off by hardware switch"
+msgstr "o wi-fi está desativado por interruptor físico"
+
+msgid "would turn on wi-fi"
+msgstr "ativaria o wi-fi"
+
+msgid "would turn off wi-fi"
+msgstr "desativaria o wi-fi"
+
+msgid "wi-fi could not be turned on"
+msgstr "não foi possível ativar o wi-fi"
+
+msgid "wi-fi could not be turned off"
+msgstr "não foi possível desativar o wi-fi"
+
+msgid "%s disconnected"
+msgstr "%s desconectado"
+
+msgid "%s connected"
+msgstr "%s conectado"
+
+msgid "bluetooth restarted -- reopen bluetooth"
+msgstr "bluetooth reiniciado -- reabra o bluetooth"
+
+msgid "bluetooth devices changed -- reopen bluetooth"
+msgstr "os dispositivos bluetooth mudaram -- reabra o bluetooth"
+
+msgid "that device changed -- reopen bluetooth"
+msgstr "esse dispositivo mudou -- reabra o bluetooth"
+
+msgid "not confirmed -- reopen bluetooth"
+msgstr "não confirmado -- reabra o bluetooth"
+
+msgid "saved networks changed -- reopen wi-fi"
+msgstr "as redes salvas mudaram -- reabra o wi-fi"
+
+msgid "networks in range changed -- reopen wi-fi"
+msgstr "as redes ao alcance mudaram -- reabra o wi-fi"
+
+msgid "wi-fi service restarted -- reopen wi-fi"
+msgstr "o serviço de wi-fi reiniciou -- reabra o wi-fi"
+
+msgid "wi-fi adapter changed -- reopen wi-fi"
+msgstr "o adaptador wi-fi mudou -- reabra o wi-fi"
+
+msgid "that network changed -- reopen wi-fi"
+msgstr "essa rede mudou -- reabra o wi-fi"
+
+msgid "that network is not connected -- reopen wi-fi"
+msgstr "essa rede não está conectada -- reabra o wi-fi"
+
+msgid "the connection changed -- reopen wi-fi"
+msgstr "a conexão mudou -- reabra o wi-fi"
+
+msgid "that network is out of range -- reopen wi-fi"
+msgstr "essa rede está fora de alcance -- reabra o wi-fi"
+
+msgid "connected, network saved"
+msgstr "conectado, rede salva"
+
+msgid "the firewall did not answer"
+msgstr "o firewall não respondeu"
+
+msgid "a bluetooth device"
+msgstr "um dispositivo bluetooth"
+
+msgid "turn on the firewall first"
+msgstr "ative o firewall primeiro"
+
+msgid "Turn off %s?"
+msgstr "Desativar %s?"
+
+msgid "Use a link-local address only?"
+msgstr "Usar somente um endereço link-local?"

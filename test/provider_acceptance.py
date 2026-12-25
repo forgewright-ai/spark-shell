@@ -34,6 +34,9 @@ for _name in ("notify-send", "osascript"):
     _stand_in = Path(_SUITE_NOTIFIER) / _name
     _stand_in.write_text('#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s/said.log"\n' % _SUITE_NOTIFIER)
     _stand_in.chmod(0o755)
+# nor this machine's polkit: the firewall's read asks pkcheck first, and here it says no
+(Path(_SUITE_NOTIFIER) / "pkcheck").write_text("#!/bin/sh\nexit 1\n")
+(Path(_SUITE_NOTIFIER) / "pkcheck").chmod(0o755)
 os.environ["PATH"] = _SUITE_NOTIFIER + os.pathsep + os.environ.get("PATH", "")
 atexit.register(shutil.rmtree, _SUITE_NOTIFIER, True)
 PROGRAM = REPO / "spark-shell"
@@ -2400,39 +2403,52 @@ raise SystemExit(1)
 ''')
         events, ended, held = self.home / 'observer.events', self.home / 'observer.end', self.home / 'observer.wait'
         held.touch()
-        env = {**self.env, 'OBSERVER_LIB': str(REPO / 'lib'), 'OBSERVER_EVENTS': str(events),
+        # polkit's answer with no prompt is yes here: pkcheck is a stand-in, never this machine's
+        bins = self.home / 'observer-bin'
+        bins.mkdir()
+        (bins / 'pkcheck').write_text('#!/bin/sh\nexit 0\n')
+        (bins / 'pkcheck').chmod(0o755)
+        env = {**self.env, 'PATH': str(bins) + ':' + self.env['PATH'], 'OBSERVER_LIB': str(REPO / 'lib'), 'OBSERVER_EVENTS': str(events),
                'OBSERVER_END': str(ended), 'OBSERVER_WAIT': str(held), 'SPARK_SHELL_PROVIDE_POLL': '.05'}
-        process = subprocess.Popen(['sh', str(tree / 'spark-shell'), 'provide', 'firewall'],
-            env=env, text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-        messages = queue.Queue()
-        reader = threading.Thread(target=lambda: [messages.put(json.loads(line)) for line in process.stdout], daemon=True)
-        reader.start()
-        sequence = 0
-        def send(method, **params):
-            nonlocal sequence
-            sequence += 1
-            process.stdin.write(json.dumps(rpc(sequence, method, **params)) + '\n'); process.stdin.flush()
-            end = time.monotonic() + 10
-            while time.monotonic() < end:
-                value = messages.get(timeout=10)
-                if value.get('id') == sequence:
-                    self.assertNotIn('error', value)
-                    return value['result']
-            self.fail('provider did not answer')
-        def history():
-            return events.read_text().splitlines() if events.exists() else []
-        try:
+        def start():
+            process = subprocess.Popen(['sh', str(tree / 'spark-shell'), 'provide', 'firewall'],
+                env=env, text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            messages = queue.Queue()
+            reader = threading.Thread(target=lambda: [messages.put(json.loads(line)) for line in process.stdout], daemon=True)
+            reader.start()
+            sequence = 0
+            def send(method, **params):
+                nonlocal sequence
+                sequence += 1
+                process.stdin.write(json.dumps(rpc(sequence, method, **params)) + '\n'); process.stdin.flush()
+                end = time.monotonic() + 10
+                while time.monotonic() < end:
+                    value = messages.get(timeout=10)
+                    if value.get('id') == sequence:
+                        self.assertNotIn('error', value)
+                        return value['result']
+                self.fail('provider did not answer')
             send('initialize', protocolVersion='2025-06-18', capabilities={}, clientInfo={'name':'test','version':'0'})
             process.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n'); process.stdin.flush()
+            return process, reader, send
+        def history():
+            return events.read_text().splitlines() if events.exists() else []
+        def state(send):
+            return json.loads(send('resources/read', **uri)['contents'][0]['text'])['state']
+        def stop(process, reader):
+            if process.poll() is None:
+                process.terminate(); process.wait(timeout=10)
+            process.stdin.close(); reader.join(timeout=3); process.stdout.close()
+        uri = {'uri': 'spark-shell://firewall/rows'}
+        process, reader, send = start()
+        try:
             send('tools/list'); send('resources/list')
             self.assertEqual(history(), [], 'discovery cannot authenticate')
-            uri = {'uri': 'spark-shell://firewall/rows'}
             send('resources/subscribe', **uri)
             send('resources/subscribe', **uri)
             started = time.monotonic()
             for _ in range(3):
-                value = send('resources/read', **uri)
-                self.assertEqual(json.loads(value['contents'][0]['text'])['state'], 'waiting for authorization')
+                self.assertEqual(state(send), 'waiting for authorization')
             send('resources/unsubscribe', **uri)
             self.assertLess(time.monotonic() - started, 3, 'closing a view must not wait for native credentials')
             self.assertEqual(history(), ['authorized', 'closed'])
@@ -2440,34 +2456,35 @@ raise SystemExit(1)
             send('resources/subscribe', **uri)
             send('resources/subscribe', **uri)
             for _ in range(3):
-                value = send('resources/read', **uri)
-                self.assertEqual(json.loads(value['contents'][0]['text'])['state'], 'off')
+                self.assertEqual(state(send), 'off')
             self.assertEqual(history(), ['authorized', 'closed', 'authorized'])
             ended.touch()
             limit = time.monotonic() + 3
             while history().count('closed') < 2 and time.monotonic() < limit:
                 time.sleep(.03)
+            # an ended read stays so until the person's Enter: the last known state, and no new reader
             for _ in range(3):
-                value = send('resources/read', **uri)
-                self.assertEqual(json.loads(value['contents'][0]['text'])['state'], 'going back not confirmed')
-            self.assertEqual(history(), ['authorized', 'closed'] * 2, 'expired polling cannot reauthenticate')
+                self.assertEqual(state(send), 'off, just now')
             send('resources/unsubscribe', **uri)
             ended.unlink()
             send('resources/subscribe', **uri)
-            send('resources/read', **uri)
+            self.assertEqual(state(send), 'off, just now')
             send('resources/unsubscribe', **uri)
-            self.assertEqual(history(), ['authorized', 'closed'] * 3)
+            self.assertEqual(history(), ['authorized', 'closed'] * 2, 'an ended read cannot reauthenticate')
+        finally:
+            stop(process, reader)
+        # a new view's reader, and the provider's death closes it
+        process, reader, send = start()
+        try:
             send('resources/subscribe', **uri)
-            send('resources/read', **uri)
+            self.assertEqual(state(send), 'off')
             process.kill(); process.wait(timeout=5)
             limit = time.monotonic() + 5
-            while history() != ['authorized', 'closed'] * 4 and time.monotonic() < limit:
+            while history() != ['authorized', 'closed'] * 3 and time.monotonic() < limit:
                 time.sleep(.05)
-            self.assertEqual(history(), ['authorized', 'closed'] * 4, 'provider death closes the native reader')
+            self.assertEqual(history(), ['authorized', 'closed'] * 3, 'provider death closes the native reader')
         finally:
-            if process.poll() is None:
-                process.terminate(); process.wait(timeout=10)
-            process.stdin.close(); reader.join(timeout=3); process.stdout.close()
+            stop(process, reader)
 
     def test_home_vpn_discovery_does_not_depend_on_wired_carrier_or_wifi(self):
         script = """ . "$REPO/src/bar.sh"

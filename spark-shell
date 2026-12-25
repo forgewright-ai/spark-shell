@@ -150,7 +150,7 @@
 #                                     connect a saved one at each login
 #   spark-shell desktop network [ipv4|ipv6] show|auto|restore IF
 #                                     a connection's ip address
-#   spark-shell desktop network address IF IP GW|dns IF DNS
+#   spark-shell desktop network address IF ADDRESS GATEWAY|dns IF SERVERS
 #                                     a manual address or dns servers
 #   spark-shell desktop power [lock|suspend|logout|restart|shutdown]
 #                                     lock, log out, suspend, restart, shut down
@@ -199,8 +199,8 @@
 #   spark-shell panel output volume N|mute|unmute|use NAME
 #                                     output volume, mute, device
 #                                     (microphone the same)
-#   spark-shell panel wifi|bluetooth|vpn
-#                                     wi-fi, bluetooth, vpn as text
+#   spark-shell panel wifi|bluetooth|vpn [ACTION ARG]
+#                                     wi-fi, bluetooth, vpn as text, or a step
 #   spark-shell provide SECTION       a dialog section as an MCP server on stdio
 #   spark-shell sbom [NAME]           list the installed software, or one
 #   spark-shell sbom --json           write the list as a CycloneDX 1.5 file

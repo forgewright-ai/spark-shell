@@ -88,6 +88,15 @@ pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
         "bluetooth_power" if arg("state") == Some("off") => Some((tr("Turn off bluetooth?"), tr("turn off"), None)),
         "bluetooth_power" => Some((tr("Turn on bluetooth?"), tr("turn on"), None)),
         "wired_auto" | "wifi_auto" => Some((tr("Get the address automatically?"), tr("change"), drops())),
+        "wired_method" | "wifi_method" if arg("method") == Some("link-local") => Some((tr("Use a link-local address only?"), tr("change"), drops())),
+        "wired_method" | "wifi_method" => {
+            let family = if arg("device").is_some_and(|d| d.starts_with("net6:")) {
+                "ipv6"
+            } else {
+                "ipv4"
+            };
+            Some((trf("Turn off %s?", family), tr("turn off"), drops()))
+        }
         "wired_restore" | "wifi_restore" => Some((tr("Put the ip address back as it was?"), trc("hint", "put back"), drops())),
         "firewall_enable" => Some((tr("Turn the firewall on?"), tr("turn on"), Some(tr("it goes back unless you keep it")))),
         "firewall_disable" => Some((tr("Turn the firewall off?"), tr("turn off"), Some(tr("it goes back unless you keep it")))),

@@ -552,6 +552,7 @@ provide_call() {   # provide_call ID PARAMS -- a tool call: the arguments checke
     [ "$sec" != passwords ] || { provide_special "$1" provide_vault_call "$1" "$_name" "$_args"; return 0; }   # the keyring: its own steps, a person's alone
     [ "$sec" != accounts ] || { provide_special "$1" provide_accounts_call "$1" "$_name" "$_args"; return 0; }   # the accounts: the root helper's steps, a person's alone
     [ "$sec" != vpn ] || { provide_special "$1" provide_vpn_call "$1" "$_name" "$_args"; return 0; }
+    [ "$sec:$_name" != firewall:firewall_read ] || firewall_read_start   # here, not in the call's own process: the helper outlives it
     [ "$sec" != firewall ] || { provide_special "$1" provide_firewall_call "$1" "$_name" "$_args"; return 0; }
     # a tool another section owns, on this page (provide_borrowed): it runs as its own section's, and the answer is this
     # page's rows

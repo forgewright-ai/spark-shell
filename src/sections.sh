@@ -186,17 +186,22 @@ lan_fact() {   # lan_fact KEY NAME VALUE LINE -- on home's page (PANEL_FACTS) a 
     if [ "${PANEL_FACTS:-}" = 1 ]; then printf -- '-\t%s\tshow\t|%s|||%s\n' "$(tl "$2")" "$3" "$1"; else printf -- '-\t%s\tshow\t||||%s\n' "$4" "$1"; fi
 }
 panel_rows_wifi() {   # the radio first, a switch; then one row a network: the one in use, the saved ones in range, the strongest others (three unless full), the saved ones out of range; then join a hidden network and the ip address
+    # a radio off says so and nothing else: no network joins while it is off. Where nothing here turns it without
+    # root (wifi_radio_way), its state is a fact, never a switch that does nothing
+    _wrs=$(wifi_radio); _wrw=$(wifi_radio_way)
+    case $_wrs in
+        key) net_fact wi-fi 'off by hardware switch' power; return 0 ;;
+        off) if [ -n "$_wrw" ]; then printf -- '-\t%s\tpower on\n' "$(tl 'turn on')"; else net_fact wi-fi off power; fi; return 0 ;;
+    esac
     [ -n "$(wifi_tool)" ] || {
         if _package=$(wifi_offer); then printf -- '-\t%s\tsetup\n' "$(tl 'install NetworkManager')"
         elif wifi_may_not; then net_fact wi-fi 'needs an administrator' power   # this user may not: one fact
         else wifi_why | { IFS= read -r _wa; IFS= read -r _wb; printf -- '-\t%s\tshow\t||||fault\n-\t%s\tshow\t||||why\n' "$_wa" "$_wb"; }; fi
         return 0
     }
-    case $(wifi_radio) in   # a radio off says so and nothing else: no network joins while it is off
-        key) net_fact wi-fi 'off by its key' power; return 0 ;;
-        off) printf -- '-\t%s\tpower on\n' "$(tl 'turn on')"; return 0 ;;
-        on) printf -- '-\t%s\tpower off\n' "$(tl 'turn off')" ;;
-    esac
+    if [ "$_wrs" = on ]; then
+        if [ -n "$_wrw" ]; then printf -- '-\t%s\tpower off\n' "$(tl 'turn off')"; else net_fact wi-fi on power; fi
+    fi
     _device=$(wifi_interface | jq -er 'select(.mutable and .kind == "interface") | .id' 2>/dev/null) || _device=''
     wifi_networks "$@" || :
     [ -z "$_device" ] || printf -- '-\t%s\thidden %s\n' "$(tl 'join a hidden network')" "$_device"
@@ -223,7 +228,7 @@ wifi_networks() {   # wifi_networks [full] -> the networks' rows; 1 where the sa
     # home's page (PANEL_FACTS) a sixth field after the row's KEY, the rows' "signal", which the dialog draws as the bar's icon
     jq -r --slurpfile points "$TMP/wifi.points" --arg dot "$PANEL_DOT" --arg ring "$PANEL_RING" --arg tick "$PANEL_TICK" \
         --arg full "${2:-}" --arg failed "$_wpe" --arg facts "${PANEL_FACTS:-}" --slurpfile T "$(lang_json)" \
-        --arg unnamed "$(tl 'unnamed network')" --arg looking "$(tl 'looking for networks')" --arg more "$(tl '%s more')" '
+        --arg unnamed "$(tl 'unnamed network')" --arg looking "$(tl 'looking for networks')" '
         def clean: '"$SCRUB_JQ"' | gsub("[\t\n\r]"; " ");
         def tr: ($T[0][.] // .);
         def step: ((. + 12) / 25) | floor | if . > 4 then 4 elif . < 0 then 0 else . end;   # a signal that wavers inside a step moves no row
@@ -251,17 +256,20 @@ wifi_networks() {   # wifi_networks [full] -> the networks' rows; 1 where the sa
             | if .mutable then [$ring, $n + (.strength | said), "connect " + .id, locked(if .security == "open" then "|open" else "" end; .strength; .security != "open")]
               else ["-", $n + (.strength | said), "show", signal("|" + ((if (.why // "") != "" then .why elif .security == "enterprise" then "wpa enterprise" elif .security == "unsupported" then "security not supported" else "" end) | tr) + "|||near-" + key; .strength)] end),
           (if ($near | length) == 0 and ($points[0] | any(.kind == "looking")) then ["-", $looking, "show", "||||looking"] else empty end),
-          (if ($near | length) > ($shown | length) then ["-", ($more | sub("%s"; (($near | length) - ($shown | length)) | tostring)), "more"] else empty end),
+          (if ($near | length) > ($shown | length) then ["-", "@more " + ((($near | length) - ($shown | length)) | tostring), "more"] else empty end),
           ($known | map(select(.rank == 3)) | sort_by(.name) | .[].lines[]),
           (if $failed != "" then ["-", $failed, "show"] else empty end)
-        | join("\t")' "$TMP/wifi.profiles"
+        | join("\t")' "$TMP/wifi.profiles" > "$TMP/wifi.lines" || return 1
+    # the more row's count said as the language counts it, which jq cannot (a plural is no entry of $T)
+    _wmn=$(awk -F '\t' '$3 == "more" && $2 ~ /^@more [0-9]+$/ { print substr($2, 7) }' "$TMP/wifi.lines")
+    awk -F '\t' -v OFS='\t' -v said="$([ -z "$_wmn" ] || tln "$_wmn" '%d more' '%d more')" '$3 == "more" && $2 ~ /^@more [0-9]+$/ { $2 = said } { print }' "$TMP/wifi.lines"
 }
 panel_rows_bluetooth() {   # the switch first, then the devices, then find new devices; a page that cannot list says why in one fact
     # Four states say only themselves (the owner, 2026-12-24): bluetooth's service did not start, a switch of the
     # machine holds its radio off (rfkill's hard block: no program turns it), no adapter, every adapter off (the switch)
-    bt_running || { net_fact bluetooth 'did not start' service; return 0; }
+    bt_running || { net_fact bluetooth 'service stopped' service; return 0; }
     for _brf in "$BAR_SYS"/class/rfkill/rfkill*; do
-        [ "$(cat "$_brf/type" 2>/dev/null)" = bluetooth ] && [ "$(cat "$_brf/hard" 2>/dev/null)" = 1 ] && { net_fact bluetooth 'off by its key' power; return 0; }
+        [ "$(cat "$_brf/type" 2>/dev/null)" = bluetooth ] && [ "$(cat "$_brf/hard" 2>/dev/null)" = 1 ] && { net_fact bluetooth 'off by hardware switch' power; return 0; }
     done
     if ! bt_targets > "$TMP/bt.targets"; then
         printf -- '-\t%s\tshow\n' "$(jq -r '.receipt // empty' "$TMP/bt.targets" 2>/dev/null | scrub_text | grep . || tl 'bluetooth devices could not be read')"; return 0

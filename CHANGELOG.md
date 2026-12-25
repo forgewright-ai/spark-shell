@@ -5,16 +5,24 @@
 - Network is one page: the firewall, wired and vpn. The firewall's own
   page and its row a level down are gone: its switch stands first,
   then inbound and outbound, each a pick of blocked or allowed, dimmed
-  while it is off. Network reads the firewall while it is shown, which
-  may ask for authorization.
+  while it is off. Network reads the firewall only when polkit says,
+  with no prompt, that it may. Else the firewall is one row, its last
+  known state or "not read", and Enter reads it. A read that was
+  refused, cancelled or ended stays so until the next Enter.
+- The firewall's defaults are refused while it is off or on trial,
+  before any password. spark-shell firewall defaults still works.
 - Wired shows the ip address, which opens its page, and the link
   speed in mbit/s. The gateway and the dns are on that page.
-- The ip address page has a method pick (automatic or manual) and the
-  address, the gateway and the dns as typed rows. The address and the
-  gateway are dimmed while the method is automatic. "ip settings" is
+- The ip address page has a method pick (automatic, manual, off or
+  link-local only) and the address, the gateway and the dns as typed
+  rows. Off and link-local only are NetworkManager's, not dhcpcd's.
+  The address and the gateway are dimmed while the method is
+  automatic, and the gateway until an address is set. "ip settings" is
   "ip address" everywhere, and "fixed" is "manual".
 - Wi-fi has a switch for its radio first, then the networks, join a
-  hidden network and the ip address. A radio off by its key says so.
+  hidden network and the ip address. The switch turns the radio
+  through NetworkManager, iwd or rfkill. Where none of them can, the
+  radio's state is a fact. A radio off by a hardware switch says so.
 - Bluetooth has its switch first and no heading with one adapter. A
   paired device that is not connected says paired. The page opens on
   the device in use, as wi-fi opens on the network in use.
@@ -26,7 +34,9 @@
   bt_disconnect, bt_pair, bt_scan and bt_power are bluetooth_connect,
   bluetooth_disconnect, bluetooth_pair, bluetooth_scan and
   bluetooth_power, and bt_remove is bluetooth_forget. wifi_power is
-  new: it turns the wi-fi radio on or off.
+  new: it turns the wi-fi radio on or off. wired_method and
+  wifi_method are new: they set off or link-local only.
+  firewall_read is new: Enter on the firewall's row.
 - An undo of a wired or bluetooth change made before the update still
   runs: the update writes it in the new names.
 - On the bar, wi-fi not connected is its three bands faint, the radio

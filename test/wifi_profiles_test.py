@@ -178,6 +178,8 @@ tl() { _t=$1; shift; if [ $# -eq 0 ]; then printf '%s' "$_t"; else printf "$_t" 
 wifi_tool() { echo nmcli; }
 wifi_if() { echo wlan0; }
 wifi_radio() { echo on; }
+wifi_radio_way() { echo nmcli; }
+tln() { _n=$1; _o=$2; _m=$3; shift 3; if [ "$_n" = 1 ]; then printf "$_o" "$_n" "$@"; else printf "$_m" "$_n" "$@"; fi; }   # lang.sh's tln, in English
 bar_addr() { :; }
 lang_json() { echo "{}" > "$TMP/lang.json"; echo "$TMP/lang.json"; }
 wifi_interface() { echo '{}'; }

@@ -434,25 +434,57 @@ wifi_forget() {   # an exact native profile from discovery, never a label
 }
 
 # the wi-fi radio, as the page's first row reads it: on, off, key where a switch of the machine blocks it (rfkill's hard
-# block: no program turns it), or none where no manager here turns it (only NetworkManager's radio is turned from here)
+# block: no program turns it), or none where nothing here says. wifi_radio_way names what turns it without root:
+# NetworkManager, iwd's device, or rfkill where /dev/rfkill is this user's; nothing there, and the row is a fact
+wifi_radio_way() {   # -> nmcli | iwd | rfkill | nothing
+    [ "$(wifi_tool)" != nmcli ] || { echo nmcli; return 0; }
+    if command -v iwctl >/dev/null 2>&1 && wifi_iwd_running && [ -n "$(wifi_iwd_powered)" ]; then echo iwd; return 0; fi
+    if command -v rfkill >/dev/null 2>&1 && [ -w "$ROOT/dev/rfkill" ] && [ -n "$(wifi_rfkill_soft)" ]; then echo rfkill; fi
+}
+wifi_iwd_powered() {   # -> on | off: iwd's device of the wi-fi interface, powered or not
+    _wip=$(iwctl device "$(wifi_if)" show 2>/dev/null | wifi_strip | awk '$1 == "Powered" { print $2; exit }') || _wip=''
+    case $_wip in on|off) echo "$_wip" ;; esac
+}
+wifi_rfkill_soft() {   # -> on | off: the wi-fi radio's soft block in rfkill, read; nothing where rfkill has no wi-fi radio
+    _wrs=''
+    for _wrf in "$BAR_SYS"/class/rfkill/rfkill*; do
+        [ "$(cat "$_wrf/type" 2>/dev/null)" = wlan ] || continue
+        case $(cat "$_wrf/soft" 2>/dev/null) in 1) echo off; return 0 ;; 0) _wrs=on ;; esac
+    done
+    [ -z "$_wrs" ] || echo "$_wrs"
+}
 wifi_radio() {
     for _wrf in "$BAR_SYS"/class/rfkill/rfkill*; do
         [ "$(cat "$_wrf/type" 2>/dev/null)" = wlan ] && [ "$(cat "$_wrf/hard" 2>/dev/null)" = 1 ] && { echo key; return 0; }
     done
-    [ "$(wifi_tool)" = nmcli ] || { echo none; return 0; }
-    case $(nmcli radio wifi 2>/dev/null) in enabled) echo on ;; disabled) echo off ;; *) echo none ;; esac
+    case $(wifi_radio_way) in
+        nmcli) case $(nmcli radio wifi 2>/dev/null) in enabled) echo on ;; disabled) echo off ;; *) echo none ;; esac ;;
+        iwd) wifi_iwd_powered ;;
+        *) _wro=$(wifi_rfkill_soft); echo "${_wro:-none}" ;;
+    esac
 }
 wifi_power() {   # on|off -- the radio turned, read back
     case $1 in on|off) ;; *) echo "$(tl 'wifi power: on or off')"; return 1 ;; esac
+    _wpw=$(wifi_radio_way)
     case $(wifi_radio) in
-        key) echo "$(tl 'off by its key')"; return 1 ;;
+        key) echo "$(tl 'wi-fi is off by hardware switch')"; return 1 ;;
         none) echo "$(tl 'no wi-fi service is running')"; return 1 ;;
     esac
-    [ "$MODE" != dry ] || { echo "$(tl 'would turn wi-fi %s' "$1")"; return 0; }
-    nmcli radio wifi "$1" >/dev/null 2>&1 || { echo "$(tl 'wi-fi could not be turned %s' "$1")"; return 1; }
+    [ -n "$_wpw" ] || { echo "$(tl 'needs an administrator')"; return 1; }
+    if [ "$MODE" = dry ]; then
+        if [ "$1" = on ]; then echo "$(tl 'would turn on wi-fi')"; else echo "$(tl 'would turn off wi-fi')"; fi
+        return 0
+    fi
+    case $_wpw:$1 in
+        nmcli:*) nmcli radio wifi "$1" >/dev/null 2>&1 ;;
+        iwd:*) iwctl device "$(wifi_if)" set-property Powered "$1" >/dev/null 2>&1 ;;
+        rfkill:on) rfkill unblock wlan >/dev/null 2>&1 ;;
+        rfkill:off) rfkill block wlan >/dev/null 2>&1 ;;
+    esac || { wifi_power_failed "$1"; return 1; }
     panel_forget wifi.scan; WIFI_TOOL_READ=''
-    case $1:$(wifi_radio) in on:on) echo "$(tl 'wi-fi on')" ;; off:off) echo "$(tl 'wi-fi off')" ;; *) echo "$(tl 'wi-fi could not be turned %s' "$1")"; return 1 ;; esac
+    case $1:$(wifi_radio) in on:on) echo "$(tl 'wi-fi on')" ;; off:off) echo "$(tl 'wi-fi off')" ;; *) wifi_power_failed "$1"; return 1 ;; esac
 }
+wifi_power_failed() { if [ "$1" = on ]; then echo "$(tl 'wi-fi could not be turned on')"; else echo "$(tl 'wi-fi could not be turned off')"; fi; }
 
 # --- the network settings
 network_action() (   # ACTION "DEVICE key=value..." [check] [SECTION]
@@ -475,6 +507,7 @@ network_action() (   # ACTION "DEVICE key=value..." [check] [SECTION]
     case $_action in
         address) [ "$#" = 2 ] && case $1:$2 in address=*:gateway=*) true ;; *) false ;; esac || { echo "$(tl 'address takes a prefix and gateway')"; return 1; }; set -- "${1#address=}" "${2#gateway=}" ;;
         dns) [ "$#" = 1 ] && case $1 in servers=*) true ;; *) false ;; esac || { echo "$(tl 'dns takes servers')"; return 1; }; set -- "${1#servers=}" ;;
+        method) [ "$#" = 1 ] && case $1 in method=off|method=link-local) true ;; *) false ;; esac || return 1; set -- "${1#method=}" ;;
         auto|restore) [ "$#" = 0 ] || return 1 ;;
         *) return 1 ;;
     esac
@@ -548,12 +581,17 @@ provide_network_rows() {   # SECTION DEVICE -> one connection's page, JSON: what
             (if $now.gateway != "" then $now.gateway elif $v != null then ($v[$f + ".gateway"] // "") else "" end) as $gateway |
             # the page of an ip family (decisions 9 and 13): the method a pick of the values this machine sets here, the one in
             # use among them; the address, the gateway and the dns typed rows, the value at the stop. A row that cannot be set in
-            # this state is dimmed in place: the address and the gateway while the method is automatic
+            # this state is dimmed in place: the address and the gateway while the method is automatic, the gateway while
+            # no address is set
             ($v != null and $shown.mutable != false) as $sets |
             ($addresses[0] // "") as $first |
             $method as $use |
+            # off and link-local only where NetworkManager holds the connection; dhcpcd here sets neither (decision 13)
+            (($shown.profile // "") | startswith("dhcpcd:")) as $dhcpcd |
             ([{sent: "automatic", tool: {name: ($s + "_auto"), arguments: {device: $target}}}]
-             + (if $first != "" then [{sent: "manual", tool: {name: ($s + "_address"), arguments: {device: $target, address: $first, gateway: (if $gateway == "" then "none" else $gateway end)}}}] else [] end)) as $set |
+             + (if $first != "" and $use != "link-local only" then [{sent: "manual", tool: {name: ($s + "_address"), arguments: {device: $target, address: $first, gateway: (if $gateway == "" then "none" else $gateway end)}}}] else [] end)
+             + (if $dhcpcd then [] else [{sent: "off", tool: {name: ($s + "_method"), arguments: {device: $target, method: "off"}}},
+                                         {sent: "link-local only", tool: {name: ($s + "_method"), arguments: {device: $target, method: "link-local"}}}] end)) as $set |
             (if ($set | map(.sent) | index($use)) == null then $set + [{sent: $use}] else $set end) as $values |
             ($use == "automatic" and $first != "") as $auto |
             ([(if $sets then {id: "method", text: ("method" | tr), columns: [], row_kind: "choice",
@@ -563,8 +601,12 @@ provide_network_rows() {   # SECTION DEVICE -> one connection's page, JSON: what
              + [$addresses | to_entries[] | {id: (if .key == 0 then "address" else "address-" + (.key + 1 | tostring) end), text: ("address" | tr), columns: [.value]}
                  + (if .key == 0 and $sets and ($auto | not) then {tool: {name: ($s + "_address"), arguments: {device: $target, gateway: (if $gateway == "" then "none" else $gateway end)}, ask: ["address"]}, row_kind: "text"}
                     elif .key == 0 and $sets then {muted: true} else {} end)]
+             # no address held: the address is still typed where a change is taken, the way to a manual one
+             + (if ($addresses | length) == 0 and $sets then [{id: "address", text: ("address" | tr), columns: [], row_kind: "text",
+                   tool: {name: ($s + "_address"), arguments: {device: $target, gateway: (if $gateway == "" then "none" else $gateway end)}, ask: ["address"]}}] else [] end)
              + (if $gateway != "" or $sets then [{id: "gateway", text: ("gateway" | tr), columns: (if $gateway != "" then [$gateway] else [] end)}
-                 + (if $sets and ($auto | not) then {tool: {name: ($s + "_address"), arguments: {device: $target, address: $first}, ask: ["gateway"]}, row_kind: "text"}
+                 # the gateway goes with an address set here: dimmed until one is set, never refused after typing
+                 + (if $sets and ($auto | not) and $first != "" and $use != "link-local only" then {tool: {name: ($s + "_address"), arguments: {device: $target, address: $first}, ask: ["gateway"]}, row_kind: "text"}
                     elif $sets then {muted: true} else {} end)] else [] end)
              + ((if ($live.dns[$f] | length) > 0 then $live.dns[$f]
                  elif $v != null then [($v[$f + ".dns"] // "") | split(",")[] | gsub("^ +| +$"; "") | select(length > 0)] else [] end) as $servers
@@ -684,7 +726,7 @@ bt_target_act() {   # ACTION EXACT-REF [VALUE] -- BlueZ revalidates adapter and 
     _btr=0
     python3 -I "$REPO/lib/bluetooth.py" devices "$@" --bridge "${BT_BRIDGE:-}" > "$TMP/bt.result" || _btr=$?
     jq -r '.status // "unconfirmed"' "$TMP/bt.result" > "$TMP/action.status"
-    jq -r '.receipt // "bluetooth result not confirmed"' "$TMP/bt.result"
+    jq -r --arg unsure "$(tl 'not confirmed -- reopen bluetooth')" '.receipt // $unsure' "$TMP/bt.result"
     panel_forget bt.list
     return "$_btr"
 }

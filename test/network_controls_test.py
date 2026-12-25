@@ -24,6 +24,7 @@ flags = []
 while len(sys.argv) > 1 and sys.argv[1] in ("-I", "-B"): flags.append(sys.argv.pop(1))
 script = sys.argv[1] if len(sys.argv) > 1 else ""
 def keep(name, value): (root / name).write_text(json.dumps(value))
+HELPER = "/usr/libexec/spark-shell/firewall/firewall_root.py"
 if script.endswith("/lib/network.py"):   # NetworkManager's profile is profile.json; nmcli below reads and writes it
     spec = importlib.util.spec_from_file_location("fixture_network", script); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
     profile = lambda: json.loads((root / "profile.json").read_text())
@@ -35,14 +36,36 @@ if script.endswith("/lib/network.py"):   # NetworkManager's profile is profile.j
     m.identity = lambda *_: dict(bus="a" * 32, owner=":1.7", interface="eth0", device="/device/1", active="/active/1", connection="/profile/1", uuid="00000000-1111-2222-3333-444444444444")
     sys.argv = sys.argv[1:]; sys.exit(m.main())
 if script.endswith("/lib/firewall_service.py"):   # the firewall's managed policy is firewall.json, taken at once (no trial)
+    import subprocess
     state = json.loads((root / "firewall.json").read_text())
-    if sys.argv[2:] == ["status"]: print(json.dumps(state)); sys.exit(0)
+    if sys.argv[2:] == ["status"]:   # the one read: pkexec as firewall_client would run it
+        run = subprocess.run(["pkexec", "--disable-internal-agent", HELPER, "status"], capture_output=True, text=True)
+        if run.returncode: print(json.dumps({"status": "cancelled", "receipt": "cancelled"})); sys.exit(1)
+        print(run.stdout.strip()); sys.exit(0)
     tool, value = sys.argv[3], json.loads(sys.stdin.read() or "{}")
+    subprocess.run(["pkexec", "--disable-internal-agent", HELPER, "change", tool], capture_output=True)
     if tool in ("firewall_enable", "firewall_disable"): state["policy"]["enabled"] = tool == "firewall_enable"
     elif tool == "firewall_defaults": state["policy"].update(inbound=value["inbound"], outbound=value["outbound"])
     else: print(json.dumps({"status": "failed", "receipt": "not in this stand-in"})); sys.exit(1)
     keep("firewall.json", state)
     print(json.dumps({"status": "succeeded", "receipt": "done", "state": state})); sys.exit(0)
+if script.endswith("/lib/firewall_session.py") and sys.argv[2:3] == ["serve"]:   # the observing helper: its pkexec a stand-in
+    import subprocess, time
+    spec = importlib.util.spec_from_file_location("fixture_session", script); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    def observe(publish, check):
+        helper = subprocess.Popen(["pkexec", "--disable-internal-agent", HELPER, "status", "observe"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        try:
+            if not helper.stdout.readline():
+                raise m.Refused("native firewall authentication was cancelled", "cancelled" if helper.wait() == 126 else "failed")
+            while helper.poll() is None:
+                check(); publish(json.loads((root / "firewall.json").read_text())); time.sleep(.1)
+            raise m.Refused("firewall observation ended; reopen firewall to refresh", "unconfirmed")
+        finally:
+            helper.stdin.close(); helper.terminate(); helper.wait()
+    m.observe = observe
+    sys.exit(m.main(sys.argv[2:]))
+if script.endswith("/lib/firewall_cli.py"):   # the terminal's firewall command: what it was asked, and nothing done
+    (root / "cli.log").open("a").write(" ".join(sys.argv[2:]) + "\n"); sys.exit(0)
 if script.endswith("/lib/bluetooth.py"):   # BlueZ's adapter and devices are bluetooth.json
     state = json.loads((root / "bluetooth.json").read_text())
     a = [w for w in sys.argv[2:] if not w.startswith("--")]
@@ -60,6 +83,7 @@ NMCLI = r'''import json, os, sys
 from pathlib import Path
 root = Path(os.environ["HOME"]); p = root / "profile.json"; radio = root / "radio"
 a = sys.argv[1:]
+if (root / "nm.off").exists(): sys.exit(1)   # no NetworkManager running here
 if a[:4] == ["--wait", "15", "--colors", "no"]: a = a[4:]
 if a == ["-t", "-f", "RUNNING", "general"]: print("running")
 elif a == ["radio", "wifi"]: print(radio.read_text().strip() if radio.exists() else "enabled")
@@ -74,6 +98,40 @@ elif a[:3] == ["connection", "modify", "path"]: p.write_text(json.dumps({**json.
 elif a[:2] == ["device", "reapply"]: pass
 elif "dev" in a and "wifi" in a and "list" in a: pass   # no network in range
 else: sys.exit(1)
+'''
+# iwctl: iwd's device wlan0, powered or not as iwd.powered says (on when there is none)
+IWCTL = r'''import os, sys
+from pathlib import Path
+power = Path(os.environ["HOME"]) / "iwd.powered"
+now = power.read_text().strip() if power.exists() else "on"
+a = sys.argv[1:]
+if a == ["device", "wlan0", "show"]: print("            Powered               " + now)
+elif a[:4] == ["device", "wlan0", "set-property", "Powered"] and a[4:] in (["on"], ["off"]): power.write_text(a[4])
+elif a == ["station", "wlan0", "show"] and now == "on": print("            State                 disconnected")
+else: sys.exit(1)
+'''
+# pkcheck: what polkit would answer with no prompt, from pkcheck.answer (0 when there is none; hang waits a minute)
+PKCHECK = r'''import os, sys, time
+from pathlib import Path
+root = Path(os.environ["HOME"])
+with (root / "pkcheck.log").open("a") as log: log.write(" ".join(sys.argv[1:]) + "\n")
+answer = (root / "pkcheck.answer").read_text().strip() if (root / "pkcheck.answer").exists() else "0"
+if answer == "hang": time.sleep(60)
+sys.exit(int(answer) if answer.isdigit() else 1)
+'''
+# pkexec: each call logged; pkexec.answer 126 is a cancelled prompt. The observing helper says firewall.json and waits
+# for its reader to let go, its pid in pkexec.pid
+PKEXEC = r'''import os, sys
+from pathlib import Path
+root = Path(os.environ["HOME"])
+with (root / "pkexec.log").open("a") as log: log.write(" ".join(sys.argv[1:]) + "\n")
+answer = (root / "pkexec.answer").read_text().strip() if (root / "pkexec.answer").exists() else "0"
+if answer != "0": sys.exit(int(answer))
+if sys.argv[-2:] == ["status", "observe"]:
+    (root / "pkexec.pid").write_text(str(os.getpid()))
+    print((root / "firewall.json").read_text().replace("\n", " "), flush=True)
+    sys.stdin.read(); sys.exit(0)
+if sys.argv[-1] == "status": print((root / "firewall.json").read_text().replace("\n", " "))
 '''
 # ip: the kernel's addresses of eth0 as the profile has them now
 IP = r'''import json, os, sys
@@ -100,7 +158,7 @@ class Network(unittest.TestCase):
     def setUp(self):
         home_controls_test.Pages.setUp(self)   # home_controls_test's scratch home: its stubs, nothing of this machine's asked or changed
         bins = self.root / "bin"
-        for name, text in (("python3", PYTHON), ("nmcli", NMCLI), ("ip", IP)):
+        for name, text in (("python3", PYTHON), ("nmcli", NMCLI), ("ip", IP), ("pkcheck", PKCHECK), ("pkexec", PKEXEC)):
             (bins / name).write_text("#!" + sys.executable + "\n" + text)
             (bins / name).chmod(0o755)
         (bins / "dbus-send").write_text("#!/bin/sh\necho 'boolean true'\n")   # bluez answers on the bus
@@ -118,6 +176,15 @@ class Network(unittest.TestCase):
         (self.root / "firewall.json").write_text(json.dumps(FIREWALL))
         (self.root / "bluetooth.json").write_text(json.dumps(BLUETOOTH))
         (self.root / "config/spark-shell/config").write_text("DESKTOP=sway\n")
+        # this machine's programs, but never its pkcheck or pkexec (no case here asks the real polkit anything), nor
+        # anything that turns its radio
+        system = self.root / "system-bin"
+        system.mkdir()
+        for folder in os.environ["PATH"].split(":"):
+            for entry in (os.listdir(folder) if os.path.isdir(folder) else []):
+                if entry not in ("pkcheck", "pkexec", "iwctl", "rfkill", "wpa_cli", "nmcli") and not (system / entry).exists() and os.access(os.path.join(folder, entry), os.X_OK):
+                    (system / entry).symlink_to(os.path.join(folder, entry))
+        self.env["PATH"] = str(bins) + ":" + str(system)
 
     def provider(self, section):
         return Provider(["sh", str(REPO / "spark-shell"), "provide", section], self.env)
@@ -145,6 +212,24 @@ class Network(unittest.TestCase):
         profile = json.loads((self.root / "profile.json").read_text())
         self.assertEqual((profile["ipv4.method"], profile["ipv4.addresses"], profile["ipv4.gateway"]), ("manual", "192.0.2.8/24", "192.0.2.1"))
 
+    def test_each_ip_method_is_set_from_its_pick(self):
+        # decision 13: automatic, manual, off and link-local only, each value of the pick sent as home sends it and
+        # read back from NetworkManager's profile and from the page; ipv4 and ipv6 alike
+        from mcp_client import home_call
+        native = {"off": "disabled", "link-local only": "link-local", "automatic": "auto", "manual": "manual"}
+        with self.provider("wired") as p:
+            read = self.page(p, "spark-shell://wired/rows/network/eth0")
+            for prefix, family in (("", "ipv4"), ("ipv6:", "ipv6")):
+                for value in ("off", "link-local only", "automatic", "manual"):
+                    with self.subTest(family=family, method=value):
+                        step = next(r for r in read() if r["id"] == prefix + "method")["step"]
+                        name, arguments = home_call(step, [v["sent"] for v in step["values"]].index(value))
+                        said = p.call(name, **arguments)
+                        self.assertFalse(said.get("isError"), said)
+                        self.assertEqual(json.loads((self.root / "profile.json").read_text())[family + ".method"], native[value])
+                        step = next(r for r in read() if r["id"] == prefix + "method")["step"]
+                        self.assertEqual(step["values"][step["at"]]["sent"], value)
+
     def test_the_wifi_switch_turns_the_radio_off_and_on(self):
         with self.provider("wifi") as p:
             rows = p.rows("wifi")
@@ -156,10 +241,64 @@ class Network(unittest.TestCase):
             self.assertEqual(walk_controls(self, p, "wifi"), ["wifi:switch:power"])
             self.assertEqual((self.root / "radio").read_text(), "enabled")
 
+    # --- the firewall on network, by the security ruling of 2026-12-25: pkcheck first and its 0 alone reads; else one
+    # fact and Enter. pkcheck and pkexec are the stand-ins above; nothing here asks the real polkit
+    FIREWALL_URI = "spark-shell://firewall/rows"
+
+    def firewall(self, p):
+        """The firewall's page read until it says more than waiting for authorization."""
+        import time
+        for _ in range(100):
+            got = json.loads(p.ask("resources/read", {"uri": self.FIREWALL_URI})["result"]["contents"][0]["text"])
+            if got["state"] != "waiting for authorization":
+                return got
+            time.sleep(.1)
+        self.fail("the firewall stayed waiting: %s" % got)
+
+    def pkexec_calls(self):
+        log = self.root / "pkexec.log"
+        return log.read_text().splitlines() if log.exists() else []
+
+    def assert_unread(self, page, said="not read"):
+        self.assertEqual([(r["id"], r["columns"]) for r in page["rows"]], [("firewall:unread", [said])], page)
+        self.assertFalse(any(r.get("switch") or r.get("step") for r in page["rows"]), "no switch and no picks drawn")
+
+    def test_the_wifi_switch_on_iwd_powers_its_device(self):
+        (self.root / "nm.off").touch()
+        (self.root / "bin/iwctl").write_text("#!" + sys.executable + "\n" + IWCTL)
+        (self.root / "bin/iwctl").chmod(0o755)
+        with self.provider("wifi") as p:
+            first = lambda: p.rows("wifi")[:1]
+            self.assertEqual(first()[0]["id"], "wifi:switch:power", first())
+            self.assertEqual(walk_controls(self, p, "wifi", first), ["wifi:switch:power"])
+            self.assertEqual((self.root / "iwd.powered").read_text(), "off")
+            self.assertEqual([r["id"] for r in p.rows("wifi")], ["wifi:switch:power"], "off: the switch alone")
+            self.assertEqual(walk_controls(self, p, "wifi", first), ["wifi:switch:power"])
+            self.assertEqual((self.root / "iwd.powered").read_text(), "on")
+
+    def test_the_wifi_radio_nothing_here_turns_is_a_fact(self):
+        # wpa_supplicant alone, its radio in rfkill, and /dev/rfkill not this user's: the state, never a switch
+        (self.root / "nm.off").touch()
+        (self.root / "bin/wpa_cli").write_text("#!/bin/sh\n[ \"$*\" = '-i wlan0 status' ] && echo wpa_state=DISCONNECTED || exit 1\n")
+        (self.root / "bin/wpa_cli").chmod(0o755)
+        radio = self.root / "sys/class/rfkill/rfkill0"
+        radio.mkdir(parents=True)
+        for key, value in {"type": "wlan", "soft": "0", "hard": "0"}.items():
+            (radio / key).write_text(value + "\n")
+        (radio / "soft").write_text("1\n")   # off: the page is that one row, and nothing of wpa_supplicant's is read
+        with self.provider("wifi") as p:
+            rows = p.rows("wifi")
+            self.assertEqual([(r.get("switch"), r.get("tool"), r["columns"]) for r in rows], [(None, None, ["off"])], rows)
+            said = p.call("wifi_power", state="on")
+            self.assertTrue(said.get("isError"), said)
+            self.assertEqual(said["structuredContent"]["receipt"], "needs an administrator")
+
     def test_the_firewall_switch_and_its_defaults_on_network(self):
         # on: inbound and outbound picks, then the switch, walked last so the picks are live when set
         with self.provider("firewall") as p:
-            read = self.page(p, "spark-shell://firewall/rows")
+            p.ask("resources/subscribe", {"uri": self.FIREWALL_URI})
+            self.firewall(p)
+            read = self.page(p, self.FIREWALL_URI)
             target = FIREWALL["reference"]
             last = lambda: sorted(read(), key=lambda r: r["id"] == target)
             self.assertEqual([r["id"] for r in read()][:3], [target, target + ":inbound", target + ":outbound"])
@@ -171,6 +310,106 @@ class Network(unittest.TestCase):
             rows = {r["id"]: r for r in read()}
             self.assertTrue(rows[target + ":inbound"].get("muted") and rows[target + ":outbound"].get("muted"), rows)
             self.assertEqual(rows[target + ":inbound"]["step"]["values"][rows[target + ":inbound"]["step"]["at"]]["sent"], "accept")
+
+    def test_pkcheck_answering_0_reads_the_firewall_with_no_prompt(self):
+        with self.provider("firewall") as p:
+            p.ask("resources/subscribe", {"uri": self.FIREWALL_URI})
+            page = self.firewall(p)
+        self.assertEqual(page["rows"][0]["switch"]["on"], True, page)
+        asked = (self.root / "pkcheck.log").read_text().splitlines()
+        self.assertTrue(asked and all(a.startswith("--action-id ai.forgewright.spark-shell.firewall.status --process ") for a in asked), asked)
+        self.assertTrue(all("-u" not in a.split() and len(a.split()[-1].split(",")) == 3 for a in asked), asked)
+        self.assertEqual(self.pkexec_calls(), ["--disable-internal-agent /usr/libexec/spark-shell/firewall/firewall_root.py status observe"])
+
+    def test_pkcheck_answering_2_missing_or_hanging_starts_no_read_until_enter(self):
+        for answer in ("2", "hang", "missing"):
+            with self.subTest(pkcheck=answer):
+                for name in ("pkexec.log", "pkcheck.log"):
+                    (self.root / name).unlink(missing_ok=True)
+                if answer == "missing":
+                    (self.root / "bin/pkcheck").unlink()
+                else:
+                    (self.root / "pkcheck.answer").write_text(answer)
+                with self.provider("firewall") as p:
+                    p.ask("resources/subscribe", {"uri": self.FIREWALL_URI})
+                    for _ in range(3):   # a redraw, the watcher's poll: none reads
+                        self.assert_unread(self.firewall(p))
+                    self.assertEqual(self.pkexec_calls(), [], "no pkexec call before Enter")
+                    self.assertEqual(self.firewall(p)["rows"][0]["tool"], {"name": "firewall_read", "arguments": {}})
+                    said = p.call("firewall_read")   # Enter: the read, which may ask
+                    self.assertFalse(said.get("isError"), said)
+                    self.assertEqual(self.firewall(p)["rows"][0]["switch"]["on"], True)
+                    self.assertEqual(len(self.pkexec_calls()), 1)
+
+    def test_a_cancelled_prompt_is_not_asked_again_until_enter(self):
+        (self.root / "pkcheck.answer").write_text("2")
+        (self.root / "pkexec.answer").write_text("126")
+        with self.provider("firewall") as p:
+            p.ask("resources/subscribe", {"uri": self.FIREWALL_URI})
+            p.call("firewall_read")
+            self.assertEqual(len(self.pkexec_calls()), 1)
+            (self.root / "pkcheck.answer").write_text("0")   # even a pkcheck that says yes now starts nothing
+            for _ in range(3):
+                self.assert_unread(self.firewall(p))
+            p.ask("resources/unsubscribe", {"uri": self.FIREWALL_URI})   # leaving network and coming back
+            p.ask("resources/subscribe", {"uri": self.FIREWALL_URI})
+            self.assert_unread(self.firewall(p))
+            self.assertEqual(len(self.pkexec_calls()), 1, "the cancelled prompt is not asked again")
+            (self.root / "pkexec.answer").write_text("0")
+            p.call("firewall_read")   # the next Enter
+            self.assertEqual(self.firewall(p)["rows"][0]["switch"]["on"], True)
+            self.assertEqual(len(self.pkexec_calls()), 2)
+
+    def test_leaving_network_ends_the_observing_helper(self):
+        import time
+        with self.provider("firewall") as p:
+            p.ask("resources/subscribe", {"uri": self.FIREWALL_URI})
+            self.firewall(p)
+            pid = int((self.root / "pkexec.pid").read_text())
+            os.kill(pid, 0)
+            p.ask("resources/unsubscribe", {"uri": self.FIREWALL_URI})
+            for _ in range(50):
+                try:
+                    os.kill(pid, 0)
+                except ProcessLookupError:
+                    break
+                time.sleep(.1)
+            else:
+                self.fail("the helper outlived the page")
+            self.assertEqual(len(self.pkexec_calls()), 1, "one helper at a time")
+
+    def test_a_forged_firewall_last_draws_no_switch(self):
+        import time
+        (self.root / "pkcheck.answer").write_text("2")
+        last = self.root / "state/spark-shell/firewall.last"
+        last.parent.mkdir(parents=True, exist_ok=True)
+        for text, said in (("on %d\n" % (time.time() - 7200), "on, 2 h ago"), ("off %d" % time.time(), "off, just now"),
+                           ("on 1000 firewall_enable", "not read"), ("trial 1000", "not read"), ("on 99999999999", "not read")):
+            last.write_text(text)
+            with self.provider("firewall") as p:
+                p.ask("resources/subscribe", {"uri": self.FIREWALL_URI})
+                self.assert_unread(self.firewall(p), said)
+        self.assertEqual(self.pkexec_calls(), [])
+
+    def test_firewall_defaults_is_refused_while_off_with_no_pkexec_call(self):
+        state = dict(FIREWALL, policy=dict(FIREWALL["policy"], enabled=False))
+        (self.root / "firewall.json").write_text(json.dumps(state))
+        with self.provider("firewall") as p:
+            p.ask("resources/subscribe", {"uri": self.FIREWALL_URI})
+            self.firewall(p)
+            before = self.pkexec_calls()
+            said = p.call("firewall_defaults", target=FIREWALL["reference"], inbound="accept", outbound="accept")
+        self.assertTrue(said.get("isError"), said)
+        self.assertEqual(said["structuredContent"]["receipt"], "turn on the firewall first")
+        self.assertEqual(self.pkexec_calls(), before, "refused before any password")
+        self.assertEqual(json.loads((self.root / "firewall.json").read_text()), state)
+
+    def test_the_terminal_firewall_defaults_still_runs_while_off(self):
+        state = dict(FIREWALL, policy=dict(FIREWALL["policy"], enabled=False))
+        (self.root / "firewall.json").write_text(json.dumps(state))
+        ran = self.shell("firewall", "defaults", "--inbound", "accept")
+        self.assertEqual(ran.returncode, 0, ran.stderr)
+        self.assertEqual((self.root / "cli.log").read_text(), "defaults --inbound accept\n")
 
     def test_the_bluetooth_switch_turns_the_adapter_off_and_on(self):
         with self.provider("bluetooth") as p:

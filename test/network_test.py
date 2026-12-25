@@ -1267,7 +1267,7 @@ python3() {   # lib/network.py's answer for one family: its JSON on stdout, a re
         return {"target": ("net:" if family == "ipv4" else "net6:") + "a" * 64, "settings": settings, **more}
 
     def test_a_manager_that_takes_changes_makes_the_method_a_pick_and_the_values_typed_rows(self):
-        # decisions 9 and 13: the method a pick of what this machine sets (automatic, manual), the address, the gateway
+        # decisions 9 and 13: the method a pick of what this machine sets (automatic, manual, off, link-local only), the address, the gateway
         # and the dns typed rows, each with its exact target; the address and the gateway dimmed while it is automatic
         self.write("show.json", self.shown("ipv4"))
         self.write("show6.json", self.shown("ipv6"))
@@ -1275,7 +1275,9 @@ python3() {   # lib/network.py's answer for one family: its JSON on stdout, a re
         self.assertEqual([(text, value) for group, text, value in self.said(page) if group == "ipv4"],
                          [("method", "automatic"), ("address", "192.0.2.9/24"), ("gateway", "192.0.2.1"), ("dns", "automatic")])
         method = next(row for row in page["rows"] if row["id"] == "method")
-        self.assertEqual((method["row_kind"], method["step"]["kind"], [v["sent"] for v in method["step"]["values"]]), ("choice", "pick", ["automatic", "manual"]))
+        self.assertEqual((method["row_kind"], method["step"]["kind"], [v["sent"] for v in method["step"]["values"]]), ("choice", "pick", ["automatic", "manual", "off", "link-local only"]))
+        self.assertEqual([v["tool"] for v in method["step"]["values"][2:]],
+                         [{"name": "wifi_method", "arguments": {"device": "net:" + "a" * 64, "method": m}, "said": s} for m, s in (("off", "off"), ("link-local", "link-local only"))])
         self.assertEqual(method["step"]["values"][0]["tool"], {"name": "wifi_auto", "arguments": {"device": "net:" + "a" * 64}, "said": "automatic"})
         self.assertEqual(method["step"]["values"][1]["tool"], {"name": "wifi_address", "arguments": {"device": "net:" + "a" * 64, "address": "192.0.2.9/24",
                                                                "gateway": "192.0.2.1"}, "said": "manual"})
@@ -1352,6 +1354,35 @@ python3() {   # lib/network.py's answer for one family: its JSON on stdout, a re
         self.assertEqual(page["rows"][-1], {"id": "ipv6:held", "group": "ipv6", "text": "not set from here", "muted": True,
                                             "columns": ["no network manager here"]})
         self.assertEqual([row["id"] for row in page["rows"] if row.get("muted")], ["address", "gateway", "ipv6:held"], "dimmed while automatic, and the family said once")
+
+    def test_off_and_link_local_only_are_networkmanagers_and_the_gateway_waits_for_an_address(self):
+        # decision 13 on dhcpcd: automatic and manual only, its file sets no off and no link-local only
+        self.write("show.json", self.shown("ipv4", profile="dhcpcd:eth0"))
+        method = next(row for row in self.rows()[0]["rows"] if row["id"] == "method")
+        self.assertEqual([v["sent"] for v in method["step"]["values"]], ["automatic", "manual"])
+        # off, no address: the address typed, the gateway dimmed until an address is set (never refused once typed)
+        off = self.shown("ipv4")
+        off["settings"]["ipv4.method"] = "disabled"
+        self.write("show.json", off)
+        self.write("addr.json", [{"ifname": "eth0", "operstate": "UP", "addr_info": []}])
+        self.write("route4.json", [])
+        page = self.rows()[0]
+        rows = {row["id"]: row for row in page["rows"] if row["group"] == "ipv4"}
+        self.assertEqual(rows["method"]["step"]["values"][rows["method"]["step"]["at"]]["sent"], "off")
+        self.assertEqual([v["sent"] for v in rows["method"]["step"]["values"]], ["automatic", "off", "link-local only"], "manual needs an address")
+        self.assertEqual((rows["address"]["columns"], rows["address"]["row_kind"]), ([], "text"), "no address held: one to type")
+        self.assertTrue(rows["gateway"].get("muted") and not rows["gateway"].get("tool"), rows["gateway"])
+        # link-local only: the link's own address, no gateway to type and no manual made of it
+        self.write("addr.json", [{"ifname": "eth0", "operstate": "UP", "addr_info": [
+            {"family": "inet", "local": "169.254.7.9", "prefixlen": 16, "scope": "link"}]}])
+        local = self.shown("ipv4")
+        local["settings"]["ipv4.method"] = "link-local"
+        self.write("show.json", local)
+        rows = {row["id"]: row for row in self.rows()[0]["rows"] if row["group"] == "ipv4"}
+        self.assertEqual([v["sent"] for v in rows["method"]["step"]["values"]], ["automatic", "off", "link-local only"])
+        self.assertEqual(rows["method"]["step"]["values"][rows["method"]["step"]["at"]]["sent"], "link-local only")
+        self.assertEqual(rows["address"]["row_kind"], "text")
+        self.assertTrue(rows["gateway"].get("muted") and not rows["gateway"].get("tool"))
 
     def test_only_this_sections_own_interface_has_a_page(self):
         self.call("provide_network_rows", "wired", "wlan0", expected=1)

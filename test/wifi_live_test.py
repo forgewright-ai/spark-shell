@@ -646,7 +646,7 @@ class Saved(Live):
 
     def test_disconnecting_leaves_every_network_saved(self):
         self.open()
-        self.refused("the selected profile is no longer connected -- reopen wi-fi", "disconnect", self.saved("Work"))
+        self.refused("that network is not connected -- reopen wi-fi", "disconnect", self.saved("Work"))
         self.assertEqual(self.ask("disconnect", self.saved("Home")), {"status": "succeeded", "receipt": "disconnected"})
         self.assertEqual(self.service.changes(), ["DISCONNECT"])
         self.assertEqual((self.service.state, self.service.names(), self.service.saves), ("DISCONNECTED", ["Home", "Work"], 0))
