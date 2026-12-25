@@ -527,7 +527,7 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         bar:tray) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "$(tl 'bar: tray takes on or off')"; return 1 ;; esac ;;
         bar:workspaces) case ${3:-} in [1-9]|10) echo "$3"; return 0 ;; *) echo "$(tl 'bar: workspaces takes a count from 1 to 10')"; return 1 ;; esac ;;
         bar:module|bar:move|bar:restore) printf '%s\n' "${3:-}"; return 0 ;;   # the step's own function says what it does not take
-        power:battery-warning|power:battery-shutdown) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "$(tl 'it takes on or off')"; return 1 ;; esac ;;
+        power:battery-warning|power:battery-shutdown) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "$(tl '%s takes on or off' "$2")"; return 1 ;; esac ;;
         notifications:do-not-disturb) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "$(tl 'notifications: do-not-disturb takes on or off')"; return 1 ;; esac ;;
         storage:open) case ${3:-} in smb://*|nfs://*) netdrive_gate "${3:-}" known; return ;; esac
             storage_list > "$TMP/storage.l"; [ -n "$(storage_find fs "${3:-}")" ] && { echo "$3"; return 0; }; echo "$(tl 'storage: no drive named %s is plugged in' "${3:-?}")"; return 1 ;;   # an unmounted drive mounts first

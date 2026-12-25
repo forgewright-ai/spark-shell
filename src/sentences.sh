@@ -30,7 +30,11 @@ ROW_SENTENCES='{
   "touchpad:row:natural-scroll": "the page follows your fingers, as on a phone",
   "touchpad:row:right-click": "standard: the touchpad\u0027s default",
   "clock:row:language": "dates and numbers follow it, as do apps opened later",
-  "scanners:find": "look again for scanners on this computer and the network.",
+  "scanners:find": "on this computer and the network",
+  "accounts:ai": "this account only: passwords and accounts stay yours",
+  "accounts:password": "opens passwd in a terminal",
+  "passwords:keyring": "opens with your login password",
+  "passwords:new": "left blank, a strong one is made",
   "theme:save": "keep this look as a theme of yours, by a name.",
   "theme:row:wallpaper-motion": "the wallpaper moves where the theme has a moving one.",
   "theme:row:transparency": "how much of the wallpaper shows through windows.",
@@ -38,7 +42,9 @@ ROW_SENTENCES='{
   "theme:row:icon-set": "the signs the bar and home draw: Stone, Star or Banner."
 }'
 # By the start of the row's id, for rows that carry a device or a network in it.
-ROW_SENTENCE_STARTS='[]'   # none since the network pages' review (the UI/UX manager, 2026-12-25): a row says no how-to
+ROW_SENTENCE_STARTS='[
+  ["passwords:entry:", "Enter copies it for 30 seconds"]
+]'   # the network pages' how-to lines gone (group three, the UI/UX manager, 2026-12-25); a password's kept (group four)
 # ROW_SAID: a jq definition, sentenced($t), that gives each row with no line of its own its sentence in the language
 # whose words $t holds (lang_json's catalog). A section's read runs it in the jq that writes its answer, after kinded.
 ROW_SAID="def sentenced(\$t): $ROW_SENTENCES as \$s | $ROW_SENTENCE_STARTS as \$starts

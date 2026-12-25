@@ -148,6 +148,7 @@ cmd_dialog() {   # cmd_dialog [SECTION|about|chat] -- home, its conversation, or
     # at once and falls back to the terminal's window
     [ "$_dwin" != own ] || [ -n "${WAYLAND_DISPLAY:-}" ] || { echo "$(tl 'no Wayland compositor here: the dialog opens no window of its own')"; return 1; }
     config_load
+    case ${1:-} in bat) refuse_in dialog "$(tl 'bat is not a section: the battery is on power')" ;; esac   # a bar block with no page: the battery is a group on power (group four)
     [ "$OS" != Darwin ] || refuse_in dialog "the dialog is the Linux desktop's; in a terminal here, spark-shell panel"
     command -v jq >/dev/null 2>&1 || refuse_in dialog "jq is not installed (spark-shell on)"
     pm_detect; theme_load; SND=$(snd_tool)

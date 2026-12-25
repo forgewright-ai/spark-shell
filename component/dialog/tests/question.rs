@@ -52,7 +52,9 @@ fn every_step_that_can_ask_has_its_question_in_plain_words() {
                 q.heading,
                 q.verb
             );
-            assert!(!q.verb.is_empty() && q.verb.split(' ').count() <= 3, "{name}: {}", q.verb);
+            // a verb of three words at most; a question of three answers says each one's whole consequence
+            let three = spark_dialog::question::other(&call(name, json!({"name": "x"}))).is_some();
+            assert!(!q.verb.is_empty() && (three || q.verb.split(' ').count() <= 3), "{name}: {}", q.verb);
             seen += 1;
         }
     }

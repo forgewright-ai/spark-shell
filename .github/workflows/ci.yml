@@ -323,6 +323,7 @@ jobs:
           python3 -I test/session_lang_test.py
           python3 -I test/mpv_test.py
           python3 -I test/printers_test.py
+          python3 -I test/system_controls_test.py -v   # group four's pages, each case by name
           python3 -I test/scanners_test.py
           python3 -I test/storage_test.py -v   # each test by name, so a new one shows its own ok line
           python3 -I test/netdrive_test.py

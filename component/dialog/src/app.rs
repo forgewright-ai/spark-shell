@@ -369,6 +369,8 @@ pub const DESTS: [Dest; 9] = [
     },
 ];
 pub const SETTINGS_DEST: usize = 5;
+/// About's page: system's, its rows spark-shell's facts and the machine's (group four).
+pub const ABOUT_PAGE: &str = "spark-shell://system/rows/details";
 pub const HELP_DEST: usize = 7;
 pub const SYSTEM_DEST: usize = 6;
 pub const CALENDAR_DEST: usize = 4;
@@ -400,12 +402,12 @@ pub const SETTINGS: [(&str, &str, &str); 16] = [
     ("bluetooth", "bluetooth", "devices nearby"),
     ("wired", "network", "wired, vpn, firewall"),
     ("output", "sound", "output, microphone, media"),
-    ("storage", "storage", "drives and free space"),
+    ("storage", "storage", "drives, network drives, free space"),
     ("keyboard", "input", "keyboard, mouse, touchpad"),
-    ("printers", "printing", "printers and scanners"),
-    ("notifications", "notifications", "do not disturb, the last few"),
-    ("power", "power", "lock, suspend, restart"),
-    ("accounts", "accounts", "people, passwords, AI access"),
+    ("printers", "printing", "printers, scanners"),
+    ("notifications", "notifications", "do not disturb, history"),
+    ("power", "power", "lock, log out, shut down"),
+    ("accounts", "accounts", "users, passwords, ai access"),
     // the clock's settings and the language on one page (the owner, 2026-12-24: "Why so many levels and the empty
     // screen?"), the page the Calendar's time row opens too
     ("clock", "time & language", "time zone, time format, language"),
@@ -1186,6 +1188,8 @@ pub enum Item {
     /// A question's two rows (the dialog design notes, v0.127): the verb, which acts, and keep working, which lets the
     /// step go. The page stands in for the typed yes wherever a step is risky.
     Question(bool),
+    /// A question's other answer, between the verb and keep working: an account's remove with its home folder deleted.
+    QuestionOther,
     /// A row of help (the dialog design notes, v0.127): what you do, the key that does it, drawn as a chip, and the page
     /// its subject belongs to, which Enter opens; none for a reference row, drawn muted (#a4-help-rework).
     Key(String, String, Option<crate::help::Go>),
@@ -2350,6 +2354,13 @@ impl App {
                             }
                         }
                     }
+                    if self.view == View::About && self.providers[idx].label == "system" {
+                        // opened on the about (the first desktop start): system's about page, once its provider answers
+                        if let Some(View::Folder(p, uri)) = self.about_page() {
+                            self.view = View::Folder(p, uri.clone());
+                            self.read_folder(p, &uri);
+                        }
+                    }
                     if self.view == View::Section(idx) {
                         if let Some(root) = self.files_root(idx) {
                             // the section is its first folder: the same page, so a keypad up for it stays
@@ -2891,7 +2902,10 @@ impl App {
         if rows.is_empty() {
             return;
         }
-        if heading && !crate::settings_tree::bare(&self.providers[p].label) {
+        // a section whose rows begin in a group with no name stands under no heading of its own: the users on accounts
+        // (group four); nor does a bare one, the firewall on network (group three)
+        let unnamed = self.providers[p].rows.rows.first().is_some_and(|r| r.group.as_deref() == Some(""));
+        if heading && !unnamed && !crate::settings_tree::bare(&self.providers[p].label) {
             if !out.is_empty() {
                 out.push(Item::Blank);
             }
@@ -4392,7 +4406,14 @@ impl App {
         for l in q.note.iter().flat_map(|n| crate::ui::wrap(n, self.col_w().saturating_sub(8).max(10) as usize)) {
             list.push(Item::Text(format!("  {}", l), true));
         }
-        list.extend([Item::Blank, Item::Question(true), Item::Question(false)]);
+        list.push(Item::Blank);
+        // a question of three answers (an account's remove) is a list as a pick's values are: keep working first, then
+        // the two verbs (the UI/UX manager, 2026-12-25); a question of two keeps its verb first
+        if crate::question::other(&step.call).is_some() {
+            list.extend([Item::Question(false), Item::Question(true), Item::QuestionOther]);
+        } else {
+            list.extend([Item::Question(true), Item::Question(false)]);
+        }
         list
     }
 
@@ -4437,6 +4458,14 @@ impl App {
     }
 
     /// The verb's row of the question.
+    /// The other answer of the question asked now, where it has one (an account's remove, its home folder deleted).
+    pub fn question_other(&self) -> String {
+        match &self.mode {
+            Mode::Confirm(s) => crate::question::other(&s.call).map(|(w, _)| w).unwrap_or_default(),
+            _ => String::new(),
+        }
+    }
+
     pub fn question_verb(&self) -> String {
         match &self.mode {
             Mode::Confirm(s) => self.question(s).verb,
@@ -4475,7 +4504,7 @@ impl App {
                 .unwrap_or(false),
             Item::Model(i) => self.models.get(*i).map(|(_, s)| s == "serving" || s == "downloaded").unwrap_or(false),
             Item::TalkOpt => self.voice_on,
-            Item::ModelOpt | Item::Question(_) | Item::Key(..) | Item::HelpGo(..) | Item::HelpAll(..) => true,
+            Item::ModelOpt | Item::Question(_) | Item::QuestionOther | Item::Key(..) | Item::HelpGo(..) | Item::HelpAll(..) => true,
             Item::Planned(_) | Item::PlanUndo | Item::Sub(_) => true,
             Item::Hit(i) => self.hits.get(*i).is_some_and(|(_, r)| Self::pickable(r)),
             Item::Dest(_)
@@ -4844,6 +4873,19 @@ impl App {
                 self.sel = self.sel.min(n - 1);
             }
         }
+    }
+
+    /// The row a page opens on, among its picks: storage on its first plugged-in drive (the first row that ejects),
+    /// else on its first row, the system disk (page-changes storage 4); every other page on its first row.
+    pub(crate) fn opens_on(&self) -> usize {
+        let View::Section(p) = self.view else { return 0 };
+        if self.providers.get(p).is_none_or(|x| x.label != "storage") {
+            return 0;
+        }
+        self.picks()
+            .iter()
+            .position(|it| matches!(it, Item::Row(q, r) if self.providers[*q].rows.rows[*r].more.iter().any(|m| m.name == "storage_eject")))
+            .unwrap_or(0)
     }
 
     /// The first row that can be lit shows with the page at its top. A page of facts taller than the window (about)
@@ -6420,6 +6462,9 @@ impl App {
             // the notes page: files' view of the notes folder, once its provider has made and named it (crate::notes)
             View::Section(p) if self.providers[p].label == "notes" && self.providers[p].ready => View::Folder(p, crate::notes::FOLDER.to_string()),
             View::Section(p) => self.files_root(p).map(|root| View::Folder(p, root)).unwrap_or(View::Section(p)),
+            // one about: system's about page, spark-shell's facts first (group four); the dialog's own about stands in
+            // only where no system provider runs
+            View::About => self.about_page().unwrap_or(View::About),
             other => other,
         };
         self.leave_plan();
@@ -6439,7 +6484,7 @@ impl App {
         self.view = v;
         self.files_on_view();
         self.prompt_arrive();
-        self.sel = 0;
+        self.sel = self.opens_on();
         self.in_list = false;
         self.scroll = 0;
         self.month_offset = 0;
@@ -6613,11 +6658,18 @@ impl App {
         // the question's page (the dialog design notes, v0.127): Enter on the verb's row is the yes; on keep working, or
         // anywhere else, it keeps
         if matches!(self.mode, Mode::Confirm(_)) {
+            let other = self.in_list && matches!(self.picks().get(self.sel), Some(Item::QuestionOther));
             let verb = self.in_list && matches!(self.picks().get(self.sel), Some(Item::Question(true)));
-            if !verb {
+            if !verb && !other {
                 return self.escape();
             }
-            if let Mode::Confirm(step) = std::mem::replace(&mut self.mode, Mode::Normal) {
+            if let Mode::Confirm(mut step) = std::mem::replace(&mut self.mode, Mode::Normal) {
+                // the other answer runs its own step: the same tool, the argument it changes
+                if other {
+                    if let Some((_, c)) = crate::question::other(&step.call) {
+                        step.call = c;
+                    }
+                }
                 if self.is_logout(&step) {
                     self.mode = Mode::Confirm(step.clone());
                     self.approved(step);
@@ -7150,6 +7202,12 @@ impl App {
     }
 
     /// A row's children: a provider's own rows (its section), or one of its folders.
+    /// About's one page: system's about page (spark-shell's facts, then the machine's), where the system provider runs.
+    pub(crate) fn about_page(&self) -> Option<View> {
+        let q = self.providers.iter().position(|x| x.label == "system")?;
+        Some(View::Folder(q, ABOUT_PAGE.to_string()))
+    }
+
     pub(crate) fn open_children(&mut self, from: usize, uri: &str) {
         let rest = uri.strip_prefix("spark-shell://").unwrap_or("");
         let (label, tail) = rest.split_once('/').unwrap_or((rest, ""));
@@ -8761,7 +8819,7 @@ impl App {
             // start: at rest, Up went to the prompt's recall and never reached the verb (A6's force quit proof)
             self.in_list = true;
             self.list_keys = true;
-            self.sel = 1;
+            self.sel = self.picks().iter().position(|it| matches!(it, Item::Question(false))).unwrap_or(1);
             self.chip_focus = None;
             self.reply = None;
             return;
@@ -9768,7 +9826,8 @@ impl App {
             View::Dest(d) => DESTS[*d].name.to_lowercase(),
             View::Folder(..) if self.notes_here().is_some() => "notes".into(),
             View::Section(p) | View::Folder(p, _) | View::Steps(p) if matches!(self.providers[*p].label.as_str(), "window" | "layout") => "workspaces".into(),
-            // a merged page's pages are under the page, not its section: network / ip address (the UI/UX manager, 2026-12-25)
+            // a merged page and the pages under it say the page's name, not a heading of it: "printing / Front desk",
+            // "network / ip address" (groups three and four, the UI/UX manager, 2026-12-25)
             View::Section(p) | View::Folder(p, _) | View::Steps(p) if self.merged(*p) => crate::settings_tree::page_name(&self.providers[*p].label).to_string(),
             View::Section(p) | View::Folder(p, _) | View::Steps(p) => section_name(&self.providers[*p].label).to_lowercase(),
             View::About => "about".into(),
@@ -9778,6 +9837,11 @@ impl App {
             View::Preview => "view".into(),
             View::Found(k, _) => k.name().into(),
         };
+        // a settings page's name is said as its row says it, under its context: "printing" is a page, not a printer's
+        // state (pt_BR impressao, not imprimindo)
+        if SETTINGS.iter().any(|(_, n, _)| *n == title) {
+            return spark_theme::lang::trc("setting", &title);
+        }
         spark_theme::lang::tr(&title)
     }
 

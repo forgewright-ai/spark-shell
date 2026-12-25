@@ -29,11 +29,11 @@ A	%s changes · nothing done yet
 4	%s monitoring ended; refresh the networks
 4,10	%s no bar of ours runs, so it cannot ring; the calendar shows the time left
 6	%s takes %s
-6	%s takes a drive's name (spark-shell desktop storage lists them)
+6	%s takes a drive's name -- run spark-shell desktop storage
 6	%s takes a name: lowercase letters, digits and -
 6	%s takes a new name
 6	%s takes a setting and its value: %s
-6	%s takes a share's address (spark-shell desktop storage lists them)
+6	%s takes a share's address -- run spark-shell desktop storage
 6	%s takes minutes, 0 to 999 (0: never)
 6	%s takes no action
 6	%s takes on or off
@@ -62,15 +62,13 @@ A	1 change · nothing done yet
 2,4	A number and Enter changes its row; Enter alone goes on: 
 4	ALSA refused the file; recovery could not be confirmed
 2	Application request must be an object
-2	Battery at %s percent
-2,7	Battery at %s percent: plug in or save your work
-2	Battery at %s percent: shutting down at %s
-2	CREDITS.md in %s
+2	Battery at %d%%
+2,7	Battery at %d%% -- plug in or save your work
+2	Battery at %d%% -- shutting down at %s
 4	CUPS still lists that printer; the removal is not confirmed
 2	Category no longer exists
 2	Continue? [y/N] 
 3	Enter reads every package and its license: apps, tools and parts, each a list, and an export as CycloneDX.
-3	Enter runs every test of the setup: the shell, the config files, the desktop, the login, and says what to fix.
 4	Flatpak installed metadata; application behavior is not inferred
 2,3	Font Book shows any other font's PostScript name.
 2,3	Hiding only changes the launcher. Confirm in Flatpak.
@@ -92,7 +90,7 @@ A	1 change · nothing done yet
 2,3,10	Nothing of yours is left to stop.
 2	Nothing to do
 2	Other is the fallback category
-2,3	Plug in to keep it on, or cancel.
+2	Plug in to keep it on, or select cancel
 2	Publishing %s to the Gallery means:
 2,3	Reminders need Python 3 to verify the local time before saving.
 2,3	Repainted %s open terminals.
@@ -106,14 +104,14 @@ A	1 change · nothing done yet
 2	That category already exists
 2	That category is first already
 2	That category is last already
+2,7	The computer could not shut down
+2	The computer stays on
 2	The console fonts in %s, as spark-shell font takes them:
 2,3	The desktop is off (spark-shell on desktop brings it back). This is your shell.
 2	The exhibitions at %s (%s), signed by a key in allowed-signers:
 2	The gallery at %s (%s), signed by a key in allowed-signers:
 2	The last exhibitions seen, %s:
 2	The last looks (spark-shell theme back steps through them):
-2,7	The machine could not shut down
-2	The machine stays on
 2,3,7	The machine woke with the session open. Super+Escape locks it.
 2	The memory guard stopped
 2	The monospace faces here, by PostScript name (the size is points, 13):
@@ -154,7 +152,7 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 4	a side needs spark-bar; the bar stays where it is
 7	a theme from a picture
 6	a timer takes one minute or five more
-7	add a page (%s so far)
+7	add a page, %d so far
 6	add takes the words of the note
 6	address takes a prefix and gateway
 6	an NFS export takes no user
@@ -216,8 +214,7 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 4	desktop entry; package metadata unavailable
 10	dialog
 4	dictation; the speech models, %s
-7	dismiss the %s on the screen
-7	dismiss the one on the screen
+
 6	display %s takes a connected screen and its trial token
 6	display %s takes minutes, 0 to 999 (0: never)
 4	display configuration changed during apply; those changes are preserved
@@ -285,7 +282,6 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 10	invalid terminal launch
 10	it holds a file that is none of its own: %s
 10	it holds a hard link to its own folder
-6	it takes on or off
 10	its ANIMATION is own, and it has no opening and closing of its own
 4	its card did not take the profile %s needs; nothing changed
 10	its loop %s has no picture of its own
@@ -315,7 +311,7 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 A	loading…
 6	login takes a saved share's address and on or off
 6	login takes on or off
-3,7	look again for scanners on this computer and the network.
+
 7	look for scanners again
 6	loop $1 takes an MP4, or none
 3	macOS has no boot menu or kernel line to quiet.
@@ -330,6 +326,7 @@ A	loading…
 4	missing packages require a full system upgrade; pacman asks first
 6	motion takes on or off
 6	motion takes one word: on or off
+7	move the document to the trash
 10	move the lit app's category up or down
 10	move the lit module or its group
 10	move the lit screen beside another
@@ -377,14 +374,12 @@ A	loading…
 4	no installed driver prints to %s; add it from its driverless entry, or install its driver from the distribution
 4	no saved credential matches this VPN; use private human entry
 10	no theme of yours named $_rnf
-4	no unique note named $*; use its filename (spark-shell notes lists them)
 4	no unique reminder done named %s; use its UID
 4	no unique reminder named %s; select it in Calendar
 10	no window opened just now
 6	none takes no word
 4	not declared by desktop entries; this does not imply a sandbox or unrestricted access
 3	not measured yet: Enter measures what uses the disk, your home folder by folder, and what can be cleaned.
-10	not on macOS, which has its own Finder
 10	not on macOS, which has its own desktop
 10	not on macOS, which has its own dictation
 10	not on macOS, which has its own display settings
@@ -392,7 +387,6 @@ A	loading…
 10	not on macOS, which has its own login screen
 10	not on macOS, which has its own notifications
 10	not on macOS, which has its own picture viewer
-10	not on macOS, which has its own power menu
 10	not on macOS, which has its own window keys
 10	not on macOS, which holds its own screen
 10	not on macOS, which maps its own touch
@@ -425,7 +419,7 @@ A	loading…
 6	pointer takes default, or a cursor theme's name and its size in pixels (Adwaita 32)
 6	portrait takes a picture, or none
 6	position takes two whole coordinates, -65535 to 65535
-6	power takes lock, suspend, logout, restart or shutdown
+6	power takes lock, suspend, logout, restart or shutdown, or battery-warning or battery-shutdown and on or off
 4	power-off was requested, but the device is still present; refresh the devices
 4	powering off this enclosure would affect another drive; disconnect its volumes using native controls
 6	preview takes a palette's name, or off
@@ -433,9 +427,9 @@ A	loading…
 4	previous Wi-Fi network is active; the joined profile was forgotten
 4	previous Wi-Fi profile is active; the created profile was removed
 3	previous managed firewall policy verified.
-6	printers: add takes an address, a name or a URI with no space
-6	printers: add takes an address, then name= or driver=
-6	printers: option takes a printer, setting= and value=
+6	printers add takes an address or a URI, no space
+6	printers add takes an address, then name= or driver=
+6	printers option takes a printer, setting= and value=
 4	prior config restored; native connection recovery is not confirmed
 4	prior profile restored; native reconnection is unconfirmed; reconnect it in the native manager
 6	profile discovery takes no target
@@ -472,7 +466,6 @@ A	loading…
 6	reminders: restore takes the reminder's name
 4	remove a keyboard layout; the last one stays
 4	removed VPN credentials require a new human import; the profile cannot be recreated from this public receipt
-4,10	restart and shut down from the dialog; this machine cannot suspend
 3	restarting.
 6	restore takes saved login, yes or no and connected yes or no
 6	restore takes split, tabs or stacked
@@ -493,7 +486,6 @@ A	loading…
 6	settings takes one module: $(printf '%s' "$BAR_ENUM_SETTINGS" | sed 's/|/, /g')
 6	show takes icons, names or theme
 6	show takes no word
-7	show the last one again
 3	shutting down.
 6	size takes auto, a size from 6 to 40, bigger or smaller
 4	some volumes were unmounted; drive ejection did not complete
@@ -522,13 +514,10 @@ A	loading…
 3	spark-shell: the desktop did not start.
 3	spark-shell: the login screen did not start.
 3,4	spark-shell: the packages are not in; setup stopped before changing shell or desktop files.
-7	storage discovery could not be confirmed
 6	storage takes mount, open, unmount, eject or lock
 6	storage takes mount, unmount, open, eject, unlock or lock and a drive's name, or connect, disconnect, forget or login and a share's address
 6	storage: login takes a share's address and state on or off
 6	storage: restore takes a share's address, saved login, yes or no and connected yes or no
-10	suspend, restart and shut down from the dialog
-7	suspend: this machine cannot suspend
 4	sway and %s; logging in on tty1 starts it
 6	takes the login screen away
 10	talk is a page of the dialog: spark-shell dialog talk
@@ -572,7 +561,6 @@ A	loading…
 4	the device paired; cancellation stopped trust and connection
 10	the dialog closes with Esc
 10	the dialog does not answer that
-10	the dialog is not installed: nothing can hold the copy
 4,10	the dialog is the Linux desktop's; in a terminal here, spark-shell panel
 10	the dialog's window is not found
 4	the display changed since this trial; inspect it before keeping it
@@ -582,6 +570,7 @@ A	loading…
 4	the display target changed; the trial is not kept
 4	the drive changed during ejection; refresh the devices
 4	the drive's partitions changed; refresh the devices
+7	the drives could not be read
 4	the encrypted volume has no UUID; use the native tools
 4	the encrypted volume holds more than one volume; use the native tools
 4	the firewall journal changed; preserve the newer record
@@ -744,12 +733,12 @@ A	loading…
 4	this address has native attributes that cannot yet be recovered; use its native manager
 4	this application is no longer available; refresh Apps
 3	this capability is unavailable in this session.
+7	this computer cannot suspend
 4	this connection uses a special native mode; change it in the native manager
 4	this interface has no active NetworkManager profile; its native manager keeps control
 4	this older receipt has no native device identity; inspect recovery in the native manager
 4	this prepared VPN was already registered; refresh the profiles
 4	this volume holds LVM volumes; use the native tools
-7	throw the pages away
 6	time %s takes one value
 6	time takes format, week, zone, auto, date or time
 4	too little room for a side bar; the bar stays where it is
@@ -764,7 +753,7 @@ A:es	turn off "set automatically" first
 7	turn on do not disturb
 3	type yes, or Esc to go back.
 10	unknown launch preference
-6	unlock takes an encrypted volume's name (spark-shell desktop storage lists them)
+6	unlock takes an encrypted volume's name -- run spark-shell desktop storage
 6	variant takes dark or light
 6	variant takes one word: dark or light
 4,6	voice takes press, release, toggle, off or status; press and release take wrap

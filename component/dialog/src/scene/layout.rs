@@ -351,6 +351,8 @@ fn group_column(pen: &Pen, rows: &[Row], at: usize, area: Area, said: Option<f64
                     },
             ),
             K::Dest(name, words, _) if !words.is_empty() => Some(cells(name) as f64 * m.cw),
+            K::Stated(name, _) => Some(cells(name) as f64 * m.cw),
+            K::Pair(name, _) if !name.is_empty() => Some(cells(&spark_theme::lang::tr(name)) as f64 * m.cw),
             K::File { name, dir, .. } => Some((cells(name) + usize::from(*dir)).min(30) as f64 * m.cw + m.px(DRAWN + DRAWN_AIR)),
             _ => None,
         })
@@ -712,14 +714,16 @@ fn words(pen: &mut Pen, c: &Placed, text: &str, size: Size, muted: bool, bold: b
     pen.text(c.x, base, &text, size, if muted { t.muted } else { t.ink }, bold);
 }
 
+/// A fact of a page: one look with every fact (the UI/UX manager, 2026-12-25), its name in the text's size and ink, its
+/// value at the value column in the same size, muted; a long value's next lines under it at that column.
 fn pair(pen: &mut Pen, c: &Placed, label: &str, value: &str) {
+    if !label.is_empty() {
+        return stated(pen, c, &spark_theme::lang::tr(label), value);
+    }
     let (m, t, x) = (*pen.m, pen.t, c.x);
-    let base = c.mid + m.px(BASELINE);
-    let label = pen.fit(&spark_theme::lang::tr(label), Size::Small, m.px(150.0));
-    pen.text(x, base, &label, Size::Small, t.muted, false);
-    let vx = x + m.px(168.0);
+    let vx = (c.area.left + c.column).max(x);
     let value = pen.fit(value, Size::Main, (c.end - vx).max(4.0 * m.cw));
-    pen.text(vx, base, &value, Size::Main, t.ink, false);
+    pen.text(vx, c.mid + m.px(BASELINE), &value, Size::Main, t.muted, false);
 }
 
 fn fact(pen: &mut Pen, c: &Placed, label: &str, value: &str) {

@@ -92,7 +92,7 @@ fn every_row_of_the_twenty_four_pages_is_on_some_page() {
     }
     on_pages.extend(shown(&mut a, View::Connections));
     let moved = SETTINGS.iter().map(|(l, ..)| *l).filter(|l| held(l).is_some() || *l == "home");
-    for label in moved.chain(["bat"]) {
+    for label in moved {
         let sections: Vec<&str> = held(label).map(|h| h.to_vec()).unwrap_or_else(|| vec![label]);
         for s in sections {
             let Some(q) = a.providers.iter().position(|p| p.label == s) else { continue };
@@ -123,12 +123,13 @@ fn every_moved_row_is_one_its_provider_gives() {
     }
 }
 
-/// A section's own name still opens where it is (line 145: every setting keeps its row): battery its own page, the
-/// firewall the network page, which opens on it, and the microphone the sound page that took it in.
+/// A section's own name still opens where it is (line 145: every setting keeps its row): the firewall the network
+/// page, which opens on it, and the microphone the sound page that took it in; battery is a group on power, no section,
+/// so its name opens nothing.
 #[test]
 fn a_sections_own_name_opens_where_it_is() {
     let a = tree();
-    assert_eq!(a.section_named("battery"), Some(View::Section(at(&a, "bat"))));
+    assert_eq!(a.section_named("battery"), None);
     assert_eq!(a.section_named("firewall"), Some(View::Section(at(&a, "firewall"))));
     assert_eq!(a.section_named("microphone"), Some(View::Section(at(&a, "output"))));
     assert_eq!(a.section_named("touchpad"), Some(View::Section(at(&a, "keyboard"))));
@@ -304,4 +305,33 @@ fn a_moved_switch_turns_through_its_own_section() {
             "{moved}: its own section ran it"
         );
     }
+}
+
+/// A merged page's section whose first group has no name stands under no heading of its own (group four): accounts'
+/// users first, then its own groups by their names, then passwords under its name.
+#[test]
+fn a_section_whose_first_group_is_unnamed_draws_no_heading_of_its_own() {
+    let mut a = App::new(Config::default(), &[]);
+    for (label, rows) in [
+        (
+            "accounts",
+            json!([{"id": "accounts:ada", "text": "ada", "group": ""}, {"id": "accounts:new", "text": "add a user", "group": ""},
+            {"id": "accounts:password", "text": "change password", "group": "your account"}]),
+        ),
+        ("passwords", json!([{"id": "passwords:keyring", "text": "keyring"}])),
+    ] {
+        let mut p = Provider::new(label);
+        p.ready = true;
+        p.rows = spark_dialog::model::rows(&json!({"title": label, "rows": rows}).to_string()).unwrap();
+        a.providers.push(p);
+    }
+    let heads: Vec<String> = a
+        .section_items(0)
+        .into_iter()
+        .filter_map(|it| match it {
+            Item::Heading(h) => Some(h),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(heads, ["your account", "passwords"], "no accounts heading over the users");
 }

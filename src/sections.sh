@@ -10,7 +10,7 @@ panel_title() {   # panel_title SECTION -> the lines that say what opened the pa
         printers) echo "$(panel_col printers)$(printer_summary)" ;;
         scanners) if _ss=$(scanner_status 2>/dev/null); then
                 _n=$(printf '%s' "$_ss" | jq '.scanners | length')
-                case $_n in 0) echo "$(panel_col scanners)$(tl 'no scanner found')" ;; *) echo "$(panel_col scanners)$(tln "$_n" '%s scanner' '%s scanners')" ;; esac
+                case $_n in 0) echo "$(panel_col scanners)$(tl 'no scanner found')" ;; *) echo "$(panel_col scanners)$(tln "$_n" '%d scanner' '%d scanners')" ;; esac
             else echo "$(panel_col scanners)$(tl 'no scanner answers')"; fi ;;
         wired) _l=$(bar_lan detail); case $_l in unknown) echo "$(panel_col wired)$(tl 'not available now')" ;; up*) _l=${_l#up }; echo "$(panel_col wired)$(tl 'connected')${_l:+ $PANEL_SEP $_l}" ;; down) echo "$(panel_col wired)$PANEL_WARN $(tl 'cable unplugged')" ;; *) echo "$(panel_col wired)$(tl 'no wired adapter')" ;; esac ;;
         wifi) _t=$(wifi_tool); _c=$(wifi_connected); _w=$(bar_wifi_pct)
@@ -48,14 +48,14 @@ panel_title() {   # panel_title SECTION -> the lines that say what opened the pa
         media) media_title ;;
         notifications) if ! notify_up || [ -n "$(notify_other)" ]; then echo "$(panel_col notifications)$(notify_why_short)"
             elif notify_dnd; then echo "$(panel_col notifications)$(tl 'do not disturb')"
-            else _nn=$(notify_list list | grep -c . || :); if [ "${_nn:-0}" -gt 0 ]; then echo "$(panel_col notifications)$(tl '%s on the screen' "$_nn")"; else echo "$(panel_col notifications)$(tl 'on')"; fi; fi ;;   # short
+            else _nn=$(notify_list list | grep -c . || :); if [ "${_nn:-0}" -gt 0 ]; then echo "$(panel_col notifications)$(tl '%d on the screen' "$_nn")"; else echo "$(panel_col notifications)$(tl 'on')"; fi; fi ;;   # short
         storage) _sn=$(storage_drives | grep -c . || :)   # the drives alone: free space is a row
             _snn=$(netdrive_rows | awk -F '\037' '$3 != ""' | grep -c . || :)   # and the network drives connected
-            case ${_sn:-0} in 0) _sw=$(tl 'no drive plugged in') ;; 1) _sw=$(tl '1 drive') ;; *) _sw=$(tl '%s drives' "$_sn") ;; esac
-            case ${_snn:-0} in 0) ;; 1) _sw="$_sw, $(tl '1 network drive')" ;; *) _sw="$_sw, $(tl '%s network drives' "$_snn")" ;; esac
+            case ${_sn:-0} in 0) _sw=$(tl 'no drive plugged in') ;; *) _sw=$(tln "$_sn" '%d drive' '%d drives') ;; esac
+            [ "${_snn:-0}" = 0 ] || _sw="$_sw, $(tln "$_snn" '%d network drive' '%d network drives')"
             echo "$(panel_col storage)$_sw" ;;
-        power) _pu=$(power_up); echo "$(panel_col power)${_pu:-$(tl 'lock, suspend, restart')}" ;;
-        about) echo "$(panel_col about)spark-shell $(panel_version) $PANEL_SEP $(tl 'the project, the license, the credits')" ;;
+        power) _pu=$(power_up); echo "$(panel_col power)${_pu:-$(tl 'lock, log out, shut down')}" ;;
+        about) echo "$(panel_col about)spark-shell $(panel_version) $PANEL_SEP $(tl 'license, credits, keys')" ;;
         system) echo "$(panel_col system)$(system_check_state)" ;;
         layout) _n=$(ls -A "$LAYOUTS_DIR" 2>/dev/null | wc -l | tr -d ' '); _last=''; [ ! -f "$LAYOUT_LAST" ] || _last=$(layout_words "$LAYOUT_LAST")
             if [ "$_n" -eq 0 ]; then echo "$(panel_col layout)$(tl 'none saved')"
@@ -155,16 +155,22 @@ panel_rows_scanners() {   # each scanner's two scans, a document and a photo, th
 $(scanner_batch)
 EOF
             jq -r '.scanners[] | [.id, (.name | '"$SCRUB_JQ"')] | @tsv' "$TMP/scanners.json" | while IFS="$TAB" read -r _sid _sn; do
+                if [ "${PANEL_FACTS:-}" = 1 ]; then   # home's page (group four): a row a scanner, its page asks what to scan; a document being scanned under it
+                    printf -- '-\t%s\tshow\t||||scanner-%s\n' "$_sn" "$(printf '%s' "$_sid" | base64 | tr -d '\n=' | tr '+/' '-_')"
+                    [ "$_bs" = "$_sid" ] || continue
+                    printf -- '-\t%s\tpage %s\t|%s|\n-\t%s\tsave\n-\t%s\tdiscard\n' "$(tl 'add a page')" "$_sid" "$_bp" "$(tl 'save the document')" "$(tl 'move to trash')"
+                    continue
+                fi
                 printf -- '-\t%s\tdocument %s\n' "$(tl 'scan a document with %s' "$_sn")" "$_sid"
                 printf -- '-\t%s\tphoto %s\n' "$(tl 'scan a photo with %s' "$_sn")" "$_sid"
                 [ "$_bs" = "$_sid" ] || continue
-                printf -- '-\t%s\tpage %s\n' "$(tl 'add a page (%s so far)' "$_bp")" "$_sid"
+                printf -- '-\t%s\tpage %s\n' "$(tl 'add a page, %d so far' "$_bp")" "$_sid"
                 printf -- '-\t%s\tsave\n' "$(tl 'save the document')"
-                printf -- '-\t%s\tdiscard\n' "$(tl 'throw the pages away')"
+                printf -- '-\t%s\tdiscard\n' "$(tl 'move the document to the trash')"
             done
         fi
     else printf -- '-\t%s\tshow\n' "$(scrub_text < "$TMP/scanners.error")"; fi
-    printf -- '-\t%s\tfind\n' "$(tl 'look for scanners again')"
+    if [ "${PANEL_FACTS:-}" = 1 ]; then printf -- '-\t%s\tfind\n' "$(tl 'find scanners')"; else printf -- '-\t%s\tfind\n' "$(tl 'look for scanners again')"; fi
 }
 panel_rows_wired() {   # the first wired adapter: its ip address, which opens its page, then its link speed; gateway and dns are on that page
     [ "$OS" = Linux ] || { printf -- '-\t%s\tshow\t||||unsupported\n' "$(tl 'not on macOS')"; return 0; }
@@ -319,26 +325,29 @@ panel_rows_sound() {   # panel_rows_sound output|microphone -- the devices, the 
 }
 panel_rows_bat() {   # the charge and its state, the time left, then health, cycles and power on Linux; on home's page each is a fact, a name and its value (line 154)
     if [ "$OS" = Darwin ]; then
-        _b=$(bar_power); [ -n "$_b" ] || { printf -- '-\tno battery reported by macOS\tshow\t||||none\n'; return 0; }
+        _b=$(bar_power); [ -n "$_b" ] || { printf -- '-\t%s\tshow\t||||none\n' "$(tl 'no battery')"; return 0; }
         bat_charge_rows "${_b%% *}" "${_b#* }"
         return 0
     fi
-    _d=$(bat_dir); [ -n "$_d" ] || { printf -- '-\tno battery\tshow\t||||none\n'; return 0; }
+    _d=$(bat_dir); [ -n "$_d" ] || { printf -- '-\t%s\tshow\t||||none\n' "$(tl 'no battery')"; return 0; }
     bat_charge_rows "$(bat_num capacity)" "$(panel_lower "$(bat_num status)")"
     _f=$(bat_num energy_full); _fd=$(bat_num energy_full_design); [ -n "$_f" ] || { _f=$(bat_num charge_full); _fd=$(bat_num charge_full_design); }
-    [ -z "$_f" ] || [ -z "$_fd" ] || [ "$_fd" -le 0 ] 2>/dev/null || bat_fact health "$(( _f * 100 / _fd ))% of new"
-    _cy=$(bat_num cycle_count); [ -z "$_cy" ] || bat_fact cycles "$_cy"
-    _r=$(bat_num power_now); [ -z "$_r" ] || [ "$_r" -le 0 ] 2>/dev/null || bat_fact power "$(lang_num "$(LC_ALL=C awk -v r="$_r" 'BEGIN { printf "%.1f", r / 1000000 }')") W"
+    [ -z "$_f" ] || [ -z "$_fd" ] || [ "$_fd" -le 0 ] 2>/dev/null || bat_fact capacity "$(( _f * 100 / _fd ))%" 'maximum capacity'
+    _cy=$(bat_num cycle_count); [ -z "$_cy" ] || bat_fact cycles "$_cy" 'charge cycles'
+    _r=$(bat_num power_now); [ -z "$_r" ] || [ "$_r" -le 0 ] 2>/dev/null || bat_fact power "$(lang_num "$(LC_ALL=C awk -v r="$_r" 'BEGIN { printf "%.1f", r / 1000000 }')") w" 'power draw'
 }
 bat_charge_rows() {   # bat_charge_rows PERCENT STATE -- the charge, its state, then the time left
-    if [ "${PANEL_FACTS:-}" = 1 ]; then bat_fact charge "$1%"; bat_fact state "$2"
-    else printf -- '-\tcharge %s%% %s %s\tshow\t||||charge\n' "$1" "$PANEL_SEP" "$2"; fi
-    _left=$(bat_left); [ -n "$_left" ] || return 0
-    _lv=${_left%% *}; _ln='time left'; [ "$_left" = "$(tl '%s left' "$_lv")" ] || _ln='time to full'
-    if [ "${PANEL_FACTS:-}" = 1 ]; then bat_fact left "$_lv" "$_ln"; else printf -- '-\t%s\tshow\t||||left\n' "$_left"; fi
+    _left=$(bat_left)
+    if [ "${PANEL_FACTS:-}" = 1 ]; then   # one row on power: "80% . discharging . 2:00", the time with no word (group four)
+        case $2 in charging|discharging|full|'not charging') _bst=$(tl "$2") ;; charged) _bst=$(tl full) ;; *) _bst=$(tl unknown) ;; esac
+        _left=$(printf '%s' "$_left" | sed -n 's/.*\([0-9][0-9]*:[0-9][0-9]\).*/\1/p')   # the time alone, wherever the language puts its word
+        bat_fact charge "$1% $PANEL_SEP $_bst${_left:+ $PANEL_SEP $_left}"; return 0
+    fi
+    printf -- '-\tcharge %s%% %s %s\tshow\t||||charge\n' "$1" "$PANEL_SEP" "$2"
+    [ -z "$_left" ] || printf -- '-\t%s\tshow\t||||left\n' "$_left"
 }
 bat_fact() {   # bat_fact KEY VALUE [NAME] -- on home's page (PANEL_FACTS) a fact, its name and its value; else the panel's line, the name before the value
-    if [ "${PANEL_FACTS:-}" = 1 ]; then printf -- '-\t%s\tshow\t|%s|||%s\n' "$(tl "${3:-$1}")" "$2" "$1"
+    if [ "${PANEL_FACTS:-}" = 1 ]; then printf -- '-\t%s\tshow\t%s|%s|||%s\n' "$(tl "${3:-$1}")" "${BAT_GROUP:-}" "$2" "$1"
     else printf -- '-\t%s %s\tshow\t||||%s\n' "$1" "$2" "$1"; fi
 }
 panel_rows_theme() {   # the look: the palettes, the saved themes, the custom rows, then the settings; one `more` row unless full
@@ -438,23 +447,24 @@ panel_rows_touchpad() {
     input_here touchpad || printf -- '-\t%s\tshow\t||||none\n' "$(tl 'not connected')"
     printf -- '-\tspeed\tshow\t||||speed\n-\ttap to click\tshow\t||||tap-to-click\n-\tnatural scroll\tshow\t||||natural-scroll\n-\tscroll speed\tshow\t||||scroll-speed\n-\tright click\tshow\t||||right-click\n-\tpause while typing\tshow\t||||off-while-typing\n-\tpause with a mouse\tshow\t||||off-with-mouse\n'
 }
-panel_rows_notifications() {   # do not disturb, the ones on the screen, then the history, newest first: what each said, its app a column; five unless full
-    if ! notify_up || [ -n "$(notify_other)" ]; then if notify_here; then _nk=none; else _nk=fault; fi; printf -- '-\t%s\tshow\t||||%s\n' "$(notify_why_short)" "$_nk"; return 0; fi
+panel_rows_notifications() {   # do not disturb, clear all, then the history, newest first: what each said, its app at the row's end; Enter shows one again; five unless full
+    if ! notify_up || [ -n "$(notify_other)" ]; then if notify_here; then _nk=none; else _nk=fault; fi; if [ "${PANEL_FACTS:-}" = 1 ]; then _nw=$(notify_why_short); else _nw=$(notify_why); fi; printf -- '-\t%s\tshow\t||||%s\n' "$_nw" "$_nk"; return 0; fi
     if notify_dnd; then printf '%s\t%s\tdo-not-disturb off\n' "$PANEL_DOT" "$(tl 'turn off do not disturb')"; else printf -- '-\t%s\tdo-not-disturb on\n' "$(tl 'turn on do not disturb')"; fi
     _nn=$(notify_list list | grep -c . || :)
-    case ${_nn:-0} in 0) ;; 1) printf -- '-\t%s\tdismiss\n' "$(tl 'dismiss the one on the screen')" ;; *) printf -- '-\t%s\tdismiss\n' "$(tl 'dismiss the %s on the screen' "$_nn")" ;; esac
+    if [ "${_nn:-0}" -gt 0 ]; then _nc=dismiss; else _nc=show; fi   # nothing on the screen: the row stays, dimmed in place
+    printf -- '-\t%s\t%s\t||||clear-all\n' "$(tl 'clear all')" "$_nc"
     notify_list history > "$TMP/notify.rows"
-    [ ! -s "$TMP/notify.rows" ] || printf -- '-\t%s\trestore\n' "$(tl 'show the last one again')"
     _n=0
     while IFS="$US" read -r _ni _na _ns; do
         _n=$((_n + 1)); if [ "${2:-}" != full ] && [ "$_n" -gt 5 ]; then continue; fi
-        printf -- '-\t%s\tshow\tearlier|%s||%s\n' "$(printf '%s' "${_ns:-$_na}" | cut_chars 44)" "$(printf '%s' "$_na" | cut_chars 14)" "$_ni"
+        printf -- '-\t%s\trestore %s\thistory|%s|\n' "$(printf '%s' "${_ns:-$_na}" | cut_chars 44)" "$_ni" "$(printf '%s' "$_na" | cut_chars 14)"
     done < "$TMP/notify.rows"
-    [ "${2:-}" = full ] || [ "$_n" -le 5 ] || printf -- '-\t%s\tmore\tearlier||\n' "$(tl '%s more' $((_n - 5)))"
+    [ "${2:-}" = full ] || [ "$_n" -le 5 ] || printf -- '-\t%s\tmore\thistory||\n' "$(tl '%s more' $((_n - 5)))"
 }
 panel_rows_storage() {   # each row keeps the native volume and parent drive identities
-    udisks_here || printf -- '-\tudisksctl is not installed (spark-shell on desktop)\tshow\t||||no-udisks\n'
-    storage_list > "$TMP/storage.l" || { printf -- '-\t%s\tshow\n' "$(tl 'storage discovery could not be confirmed')"; return 0; }
+    [ "${PANEL_FACTS:-}" != 1 ] || { storage_page_rows; return 0; }   # home's page (group four)
+    udisks_here || printf -- '-\tudisks is not installed -- run spark-shell on desktop\tshow\t||||no-udisks\n'
+    storage_list > "$TMP/storage.l" || { printf -- '-\t%s\tshow\n' "$(tl 'the drives could not be read')"; return 0; }
     [ -s "$TMP/storage.l" ] || printf -- '-\tno drive plugged in\tshow\t||||none\n'
     awk -F '\037' '$1 == "drive" { print $2 "\t" $8 }' "$TMP/storage.l" > "$TMP/storage.d"
     while IFS="$TAB" read -r _sdn _sdi; do
@@ -468,7 +478,7 @@ panel_rows_storage() {   # each row keeps the native volume and parent drive ide
     done < "$TMP/storage.d"
     netdrive_rows > "$TMP/netdrive.r"   # each share by its address; its other steps follow it, for the dialog to fold
     while IFS="$US" read -r _na _nn _np _nu _nl _; do
-        _nw='not connected'; [ -z "$_np" ] || _nw=connected; [ "$_nl" != login ] || _nw="$_nw, at login"
+        case $_np:$_nl in ?*:login) _nw=$(tl 'connected, connects at login') ;; ?*:*) _nw=$(tl connected) ;; :login) _nw=$(tl 'not connected, connects at login') ;; *) _nw=$(tl 'not connected') ;; esac
         if [ -n "$_np" ]; then printf '%s\t%s\topen %s\tnetwork drives|%s|\n-\tdisconnect %s\tdisconnect %s\tnetwork drives||\n' "$PANEL_DOT" "$_nn" "$_na" "$_nw" "$_nn" "$_na"
         else printf '%s\t%s\tconnect %s\tnetwork drives|%s|\n' "$PANEL_RING" "$_nn" "$_na" "$_nw"; fi
         case $_nl in
@@ -484,7 +494,7 @@ panel_rows_storage() {   # each row keeps the native volume and parent drive ide
     storage_disks | while IFS="$US" read -r _kk _kn _kd _ks _kf _km; do   # the disks inside: to look at, no step
         _kkey=$(printf '%s' "${_kd#/dev/}" | tr -c 'A-Za-z0-9_-' '-')
         _kw=$(storage_part_words "$_ks" "$_kf" "$_km"); [ "$_kn" = "${_kd##*/}" ] || _kw="$_kn, $_kw"   # the model or label is the device's own words: a column, never the row's text
-        printf -- '-\t%s\tshow\tdisks|%s|||%s-%s\n' "${_kd##*/}" "$_kw" "$_kk" "$_kkey"
+        printf -- '-\t%s\tshow\tinternal disks|%s|||%s-%s\n' "${_kd##*/}" "$_kw" "$_kk" "$_kkey"
     done
 }
 panel_rows_power() {   # two groups as KDE Plasma's Leave menu names them (v0.182): session (lock, log out) and system
@@ -493,8 +503,9 @@ panel_rows_power() {   # two groups as KDE Plasma's Leave menu names them (v0.18
     [ -z "${WAYLAND_DISPLAY:-}" ] || printf -- '-\t%s\tlock\tsession|\n' "$(tl lock)"
     ! wm_session || printf -- '-\t%s\tlogout\tsession|%s\n' "$(tl 'log out')" "$_pc"
     if [ -n "$_pt" ] && power_sleeps; then printf -- '-\t%s\tsuspend\tsystem|\n' "$(tl suspend)"
-    elif [ -n "$_pt" ]; then printf -- '-\t%s\tshow\tsystem||||no-suspend\n' "$(tl 'suspend: this machine cannot suspend')"; fi
+    elif [ -n "$_pt" ]; then printf -- '-\t%s\tshow\tsystem||||no-suspend\n' "$(tl 'this computer cannot suspend')"; fi
     if [ -n "$_pt" ]; then printf -- '-\t%s\trestart\tsystem|%s\n-\t%s\tshutdown\tsystem|%s\n' "$(tl restart)" "$_pc" "$(tl 'shut down')" "$_pc"; else printf -- '-\t%s\tshow\tsystem||||none\n' "$(power_why)"; fi   # what the machine's buttons do is no step here
+    [ "${PANEL_FACTS:-}" != 1 ] || [ -z "$(bar_power)" ] || BAT_GROUP=battery panel_rows_bat   # home's page: the battery a group at the end, where there is one (group four)
     panel_rows_battery
 }
 panel_rows_notes() {   # a new note, the newest five notes (.md, from any folder) and a more row; a search from Home: the notes whose name or text holds every word

@@ -6008,8 +6008,8 @@ fill 108 461 12 12 f1fa8c
 text 130 457 Main d8dee9 false "dracula"
 text 48 517 Main aeb5c2 false "no se está reproduciendo nada"
 text 48 577 Small 88c0d0 true "sistema"
-text 48 613 Main aeb5c2 false "reiniciar y apagar: aquí no hay regla de logind"
-text 48 641 Main aeb5c2 false "ni de sudo"
+text 48 613 Main aeb5c2 false "no se puede reiniciar ni apagar: no hay regla de"
+text 48 641 Main aeb5c2 false "logind ni de sudo"
 fill 0 689 600 44 4c525e
 fill 0 689 3 44 88c0d0
 text 48 701 Main d8dee9 true "nuevo recordatorio"
@@ -6079,8 +6079,8 @@ fill 108 394 12 12 f1fa8c
 text 130 390 Main d8dee9 false "dracula"
 text 48 450 Main aeb5c2 false "no se está reproduciendo nada"
 text 48 510 Small 88c0d0 true "sistema"
-text 48 546 Main aeb5c2 false "reiniciar y apagar: aquí no hay regla de logind"
-text 48 574 Main aeb5c2 false "ni de sudo"
+text 48 546 Main aeb5c2 false "no se puede reiniciar ni apagar: no hay regla de"
+text 48 574 Main aeb5c2 false "logind ni de sudo"
 text 48 634 Main d8dee9 false "nuevo recordatorio"
 text 48 694 Small 88c0d0 true "temporizadores"
 fill 0 718 600 44 4c525e

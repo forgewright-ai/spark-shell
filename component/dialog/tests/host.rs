@@ -1367,7 +1367,7 @@ fn the_home_is_six_places_and_settings_holds_the_sections_that_run() {
 
 #[test]
 fn settings_holds_the_drives_the_notifications_and_the_power_and_their_keys_say_what_enter_does() {
-    let labels = ["output", "storage", "notifications", "power", "bat"];
+    let labels = ["output", "storage", "notifications", "power"];
     let (mut app, rx, tx) = app_with(&labels);
     for (i, l) in labels.iter().enumerate() {
         let label = l.to_string();
@@ -1399,7 +1399,7 @@ fn settings_holds_the_drives_the_notifications_and_the_power_and_their_keys_say_
     assert_eq!(
         names,
         vec!["sound", "storage", "notifications", "power", "spark"],
-        "the drives with the devices, the power with you; battery is a page under power (lines 085, 136)"
+        "the drives with the devices, the power with you; battery is a group on power (group four)"
     );
     let verbs: Vec<&str> = [
         "storage_mount",

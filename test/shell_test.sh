@@ -6740,14 +6740,14 @@ if [ "$(uname)" != Darwin ]; then
     _bwlg=$(sed 's/^[0-9]\{4\}-[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]:[0-9][0-9] //' "$_bw/state/spark-shell/battery.log" 2>/dev/null | paste -sd '|' -)
     _hint='-h|string:x-canonical-private-synchronous:x-spark-shell.battery|-c|x-spark-shell.battery|--|'
     [ "$_b1 $_b2 $_b3 $_b4 $_b5 $_b6 $_b7 $_b8 $_b9 $_b10 $_b11 $_b12 $_b13 $_b14" = '0 1 1 2 2 2 2 2 3 3 3 3 4 4' ] \
-        && [ "$_bl2" = "-a|spark-shell|${_hint}Battery at 15 percent|0:30 left|" ] && [ "$_bl4" = "-a|spark-shell|-u|critical|${_hint}Battery at 5 percent: plug in or save your work|0:30 left|" ] \
+        && [ "$_bl2" = "-a|spark-shell|${_hint}Battery at 15%|0:30 left|" ] && [ "$_bl4" = "-a|spark-shell|-u|critical|${_hint}Battery at 5% -- plug in or save your work|0:30 left|" ] \
         && ok "low battery: one notification at 15 percent with the time left, one critical one at 5, both with the same category's hint; a level warns again only after 5 points of charge above it; none while it charges" \
         || bad "low battery levels" "$_b1 $_b2 $_b3 $_b4 $_b5 $_b6 $_b7 $_b8 $_b9 $_b10 $_b11 $_b12 $_b13 $_b14 | $_bl2 | $_bl4"
     [ "$_bwlg" = 'warned at 15 percent, battery 15%|warned at 5 percent, battery 5%|warned at 5 percent, battery 5%|warned at 15 percent, battery 15%' ] \
         && ok "low battery: each warning is a line of the battery's log, its time and level" || bad "low battery log" "$_bwlg"
     rm -f "$_bw/notify.log" "$_bw/run/spark-shell-battery.warned" "$_bwb/energy_now" "$_bwb/power_now"
     _b1=$(bw 16 Discharging); _b2=$(bw 1 Discharging); _bl2=$(sed -n 1p "$_bw/notify.log" 2>/dev/null); _b3=$(bw 1 Discharging)
-    [ "$_b1 $_b2 $_b3" = '0 1 1' ] && [ "$_bl2" = "-a|spark-shell|-u|critical|${_hint}Battery at 1 percent: plug in or save your work||" ] \
+    [ "$_b1 $_b2 $_b3" = '0 1 1' ] && [ "$_bl2" = "-a|spark-shell|-u|critical|${_hint}Battery at 1% -- plug in or save your work||" ] \
         && ok "low battery: a fall past both levels between two reads warns once, at the last level; with no rate reported no time is said" || bad "low battery fall" "$_b1 $_b2 $_b3 | $_bl2"
     rm -f "$_bw/notify.log" "$_bw/run/spark-shell-battery.warned"
     _bwc=$HOME/.config/spark-shell/config; mkdir -p "${_bwc%/*}"; touch "$_bwc"; echo 'BATTERY_WARNING=no' >> "$_bwc"
@@ -8178,7 +8178,7 @@ STUB
     [ "$st" -eq 1 ] && [ "$out" = 'spark-shell panel: HDMI has no volume control here' ] && [ "$st2" -eq 1 ] && [ "$out2" = "$out" ] \
         && ok "panel output mute and level on an output with no volume control (HDMI): why, in one line; never 'not on the panel now', never a level said that nothing took (#31)" || bad "no mixer" "st=$st $out | st2=$st2 $out2"
     out=$(sh "$SH" bar panel bat --list)
-    [ "$(printf '%s\n' "$out" | sed -n 1p)" = "bat        80% $SEP discharging $SEP 2:00 left" ] && printf '%s\n' "$out" | grep -q "^  bat        health 83% of new	bat show$" && printf '%s\n' "$out" | grep -q "^  bat        cycles 123	bat show$" && printf '%s\n' "$out" | grep -q "^  bat        power 20.0 W	bat show$" \
+    [ "$(printf '%s\n' "$out" | sed -n 1p)" = "bat        80% $SEP discharging $SEP 2:00 left" ] && printf '%s\n' "$out" | grep -q "^  bat        capacity 83%	bat show$" && printf '%s\n' "$out" | grep -q "^  bat        cycles 123	bat show$" && printf '%s\n' "$out" | grep -q "^  bat        power 20.0 w	bat show$" \
         && ok "panel bat: the charge, the time left from the kernel's numbers, the health, the cycles" || bad "panel bat" "$out"
     # a mouse's battery (scope Device), listed before the machine's own: the machine's is shown; alone, the machine has no battery
     _mb=$S/class/power_supply/AAA_mouse; mkdir -p "$_mb"; echo Battery > "$_mb/type"; echo Device > "$_mb/scope"; echo 55 > "$_mb/capacity"; echo Discharging > "$_mb/status"
@@ -8506,9 +8506,8 @@ STUB
 why|finish setup installs PipeWire|true'
     [ "$_fk" = "$_fr
 $_fr
-fault|no keyring here|false
-why|spark-shell on desktop installs gnome-keyring|true" ] \
-        && ok "provide output, mic, passwords: what the page needs and is not there is a fault, in full ink over its muted reason" || bad "fault rows" "$_fk"
+fault|finish setup to install gnome-keyring|false" ] \
+        && ok "provide output, mic, passwords: what the page needs and is not there is a fault, in full ink over its muted reason; no keyring is one row, its fix" || bad "fault rows" "$_fk"
     printf 'DESKTOP_BAR=maybe\n' > "$HOME/.config/spark-shell/config"
     sh "$SH" status >/dev/null 2>&1 && bad "DESKTOP_BAR=maybe accepted" || ok "config: DESKTOP_BAR=maybe is refused"
     _br=''; for _bk in BAR_TEXT=5 BAR_TEXT=big BAR_TRAY=maybe BAR_WORKSPACES=0 BAR_WORKSPACES=11; do printf '%s\n' "$_bk" > "$HOME/.config/spark-shell/config"; ! sh "$SH" status >/dev/null 2>&1 || _br="$_br $_bk"; done
@@ -8864,7 +8863,7 @@ for _mf in "$REPO"/lib/motion_*.py; do _mn=${_mf##*/motion_}; wall_n=${_mn%.py};
 [ -z "$_wb" ] && [ "$(ls "$REPO/gallery/wallpaper" | wc -l | tr -d ' ')" = 72 ] && ok "gallery/wallpaper/: the 18 drawings, each its SVG, its portrait and second landscape SVGs and a 3840 by 2160 PNG; lib/motion_NAME.py a script of a shipped one alone, lib/wallpaper.py the scenes'" || bad "wallpaper files" "$_wb $(ls "$REPO/gallery/wallpaper")"
 # every tool of every section: one name shape, one title shape, the hints spelled out, the destructive and read-only ones named
 : > "$H/tools.all"
-for s in wired wifi vpn firewall bluetooth printers scanners output microphone media bat clock theme window display keyboard mouse touchpad notifications storage power passwords accounts notes reminders bar home language layout apps system about undo files; do mcp_person "$s" "$(pinit spark-dialog)" "$(rq 1 tools/list)"; ans 1 | jq -c '.result.tools[]' >> "$H/tools.all"; done
+for s in wired wifi vpn firewall bluetooth printers scanners output microphone media clock theme window display keyboard mouse touchpad notifications storage power passwords accounts notes reminders bar home language layout apps system about undo files; do mcp_person "$s" "$(pinit spark-dialog)" "$(rq 1 tools/list)"; ans 1 | jq -c '.result.tools[]' >> "$H/tools.all"; done
 # the dialog's own steps (PROVIDE_DIALOG_TOOLS, an archive job's look, stop and send away) are a person's alone: counted apart
 _dlg=$(sed -n "s/^PROVIDE_DIALOG_TOOLS='\([^']*\)'.*/\1/p" "$SRC")
 jq -c --arg d " $_dlg " '.name as $n | select($d | contains(" " + $n + " ") | not)' "$H/tools.all" > "$H/tools.mine" && mv "$H/tools.mine" "$H/tools.all"
@@ -8936,9 +8935,25 @@ cp "$H/cfg.hometext" "$_hcf" 2>/dev/null || :
 # values a step shows, and the pages a row opens; the theme's gallery, a collection and a work's pages too. A name
 # keeps its case: Wi-Fi, Bluetooth, a key, a device, an app, a theme, a collection
 : > "$H/words.all"
+# storage reads a fixture's disks, never the runner's own: a disk inside and a stick, the same page everywhere
+mkdir -p "$H/words.bin"
+cat > "$H/words.bin/lsblk" <<'STUB'
+#!/bin/sh
+echo '{"blockdevices": [{"name":"/dev/sda","path":"/dev/sda","type":"disk","rm":false,"hotplug":false,"size":512110190592,"model":"Fixture Disk",
+    "children":[{"name":"/dev/sda1","path":"/dev/sda1","type":"part","rm":false,"hotplug":false,"size":512109142016,"start":2048,"fstype":"ext4","mountpoints":["/"]}]},
+    {"name":"/dev/sdc","path":"/dev/sdc","type":"disk","rm":false,"hotplug":false,"size":1000204886016,"model":"Second Disk",
+    "children":[{"name":"/dev/sdc1","path":"/dev/sdc1","type":"part","rm":false,"hotplug":false,"size":1000203837440,"start":2048,"fstype":"ext4","mountpoints":[null]}]},
+    {"name":"/dev/sdb","path":"/dev/sdb","type":"disk","rm":true,"hotplug":true,"size":31004295168,"model":"Ultra","vendor":"SanDisk",
+    "children":[{"name":"/dev/sdb1","path":"/dev/sdb1","type":"part","rm":true,"hotplug":true,"size":31003246592,"start":2048,"label":"STICK","fstype":"exfat","mountpoints":["/run/media/ada/STICK"]}]}]}'
+STUB
+chmod +x "$H/words.bin/lsblk"
 for s in $(sed -n 's/^PROVIDE_SECTIONS="\([^"]*\)".*/\1/p' "$SRC"); do
     [ "$s" != files ] || continue   # the files' rows are their names
-    mcp "$s" "$(rq 1 resources/read "$(jq -cn --arg u "spark-shell://$s/rows" '{uri: $u}')")" || :
+    if [ "$s" = storage ]; then
+        ( PATH=$H/words.bin:$PATH; mcp "$s" "$(rq 1 resources/read "$(jq -cn --arg u "spark-shell://$s/rows" '{uri: $u}')")" ) || :
+    else
+        mcp "$s" "$(rq 1 resources/read "$(jq -cn --arg u "spark-shell://$s/rows" '{uri: $u}')")" || :
+    fi
     ans 1 | jq -r '.result.contents[0].text // empty' > "$H/words.rows"
     { jq -r '.rows[]?.children // empty | select(startswith("spark-shell://") and (startswith("spark-shell://files/") | not))' "$H/words.rows" 2>/dev/null
       [ "$s" != theme ] || printf '%s\n' spark-shell://theme/rows/gallery/collection/permanent/electronic-modernism spark-shell://theme/rows/gallery/chalk-circuit \
@@ -8947,7 +8962,7 @@ for s in $(sed -n 's/^PROVIDE_SECTIONS="\([^"]*\)".*/\1/p' "$SRC"); do
     [ ! -s "$H/words.req" ] || { { mcp_wire; cat "$H/words.req"; } | sh "$SH" provide "$s" > "$H/mcp.out" 2>/dev/null || :; jq -r '.result.contents[0].text // empty' "$H/mcp.out" >> "$H/words.rows"; }
     # a word each line: where it is, its row, what it is (a text that names what its step acts on is a name), the word
     jq -c --arg s "$s" '{s: $s, id: "", f: "title", t: .title}, (.rows[]? | . as $r | ([$r.tool.arguments // {} | .[]? | strings] | any(. == $r.text)) as $n
-        | {s: $s, id: $r.id, f: (if $n then "name" else "text" end), t: $r.text}, {s: $s, id: $r.id, f: "group", t: $r.group},
+        | {s: $s, id: $r.id, f: (if $n or ($r.id | startswith("storage:row:disk-")) then "name" else "text" end), t: $r.text}, {s: $s, id: $r.id, f: "group", t: $r.group},
           ($r.more[]? | {s: $s, id: $r.id, f: "said", t: .said}), ($r.step.values[]? | {s: $s, id: $r.id, f: "shown", t: .shown}))
         | select((.t | type) == "string" and .t != "")' "$H/words.rows" >> "$H/words.all" 2>/dev/null || :
 done
@@ -9546,16 +9561,13 @@ printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
 [ "$_ar" = 'notes_find | the AI only reads on this account: notes_new changes something | application/json' ] && [ "$_ao" = '[] | the AI is off on this account: notes_find is not run | -32002 the AI is off on this account: it reads nothing here' ] && [ "$_ap" = '5 application/json' ] \
     && ok "provide: AI_ACCESS=read lists a model the tools that read and refuses one that changes; off lists none, runs none and reads no rows; the person's own channel sees every tool and row whatever the setting says (A2)" || bad "ai access" "read: $_ar | off: $_ao | person: $_ap"
 # the vault's helper (A2): a made password is 20 characters with a lower, an upper, a digit and a symbol; with no session
-# bus the state is none and a step is refused in one line; the sleep watcher says its usage with no command; the accounts'
-# words for what an account's groups let it do
+# bus the state is none and a step is refused in one line; the sleep watcher says its usage with no command
 _vg=$(python3 -I "$REPO/lib/vault.py" generate); _vs=$(env -u DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR="$H/norun" python3 -I "$REPO/lib/vault.py" state)
 st=0; _ve=$(env -u DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR="$H/norun" python3 -I "$REPO/lib/vault.py" list 2>&1) || st=$?
 st2=0; _sl=$(python3 -I "$REPO/lib/sleep_lock.py" 2>&1) || st2=$?
-_ac=$(. "$REPO/src/accounts.sh"; DISTRO=debian; accounts_can "users,sudo,lpadmin,kvm"; accounts_can "users"; DISTRO=void; accounts_can "wheel,audio")
 [ "${#_vg}" = 20 ] && printf '%s' "$_vg" | grep -q '[a-z]' && printf '%s' "$_vg" | grep -q '[A-Z]' && printf '%s' "$_vg" | grep -q '[0-9]' && printf '%s' "$_vg" | grep -q '[!#$%&*+=?@^_-]' \
     && [ "$_vs" = none ] && [ "$st" = 2 ] && [ "$_ve" = 'no session bus here' ] && [ "$st2" = 2 ] && [ "$_sl" = 'sleep_lock.py LOCK OWED WAKE' ] \
-    && [ "$_ac" = "$(printf 'administer the machine, printers, virtual machines\nits own files and the desktop\nadminister the machine, devices')" ] \
-    && ok "vault.py: a made password is 20 characters of every kind; with no session bus the state is none and a step is refused in one line, exit 2; sleep_lock.py with no command says its usage, exit 2; accounts_can names what the groups let an account do, the admin group by family (A2)" || bad "vault.py" "$_vg | $_vs | $st $_ve | $st2 $_sl | $_ac"
+    && ok "vault.py: a made password is 20 characters of every kind; with no session bus the state is none and a step is refused in one line, exit 2; sleep_lock.py with no command says its usage, exit 2 (A2)" || bad "vault.py" "$_vg | $_vs | $st $_ve | $st2 $_sl"
 # the memory guard (v0.200): its notification's words, critical and one of its category; its check row; the names it
 # is handed never to stop; a guard's lines counted into one notification. A stand-in for notify-send keeps its words,
 # a notification a line in one write: several are sent at once, each by a process of its own, and two writes a
@@ -9650,10 +9662,10 @@ if [ "$(uname -s)" != Darwin ]; then
         "$(rq 20 resources/read "$(jq -cn --arg u "spark-shell://system/page/$(b64u system:check)" '{uri: $u}')")")   # a subshell: sh keeps a variable set before a function after it
     rows() { ans "$1" | jq -c '.result.contents[0].text | fromjson'; }
     said() { ans "$1" | jq -r '.result.content[0].text'; }
-    [ "$(rows 1 | jq -c '[.rows[] | [.id, .text, .children]]')" = '[["system:check","check","spark-shell://system/rows/check"],["system:updates","updates","spark-shell://system/rows/updates"],["system:space","space","spark-shell://system/rows/space"],["system:running","running","spark-shell://system/rows/running"],["system:software","software","spark-shell://system/rows/software"],["system:about","about","spark-shell://system/rows/details"]]' ] \
-        && [ "$(rows 1 | jq -r '.rows[0].columns[0], .rows[3].columns[0], .rows[0].line')" = "$(printf '3 problems\n9 processes\ncheck %s test the setup and fix problems' "$SEP")" ] \
+    [ "$(rows 1 | jq -c '[.rows[] | [.id, .text, .children]]')" = '[["system:check","check","spark-shell://system/rows/check"],["system:updates","updates","spark-shell://system/rows/updates"],["system:running","processes","spark-shell://system/rows/running"],["system:software","software","spark-shell://system/rows/software"],["system:about","about","spark-shell://system/rows/details"]]' ] \
+        && [ "$(rows 1 | jq -r '.rows[0].columns[0], .rows[2].columns[0], .rows[0].line')" = "$(printf '3 problems\n9 processes\nnull')" ] \
         && rows 1 | jq -e 'all(.rows[]; (.columns[0] | length) > 0)' >/dev/null \
-        && ok "provide system: what needs you first (check, updates, space), then running, software and about, each its state and its page as children; about holds the details of the machine (v0.169)" || bad "system rows" "$(rows 1)"
+        && ok "provide system: what needs you first (check, updates), then processes, software and about, each its state and its page as children, no line under a row; disk usage is storage's system disk (group four)" || bad "system rows" "$(rows 1)"
     rows 1 | jq -e --arg p "spark-shell://system/page/$(b64u system:check)" '.rows[0].page == $p and all(.rows[]; .page | startswith("spark-shell://system/page/"))' >/dev/null \
         && ans 20 | jq -r '.result.contents[0].text' | jq -e '.title == "check" and .lines[1] == "3 problems" and (.lines[3] | test("^checked +'"$(date -d "@$(sed -n 1p "$_ts/check.last")" +%H:%M)"'$"))
             and (.lines[4] | test("^problems +3$")) and (.lines[5] | test("^passed +1$")) and (. as $p | $p.bold | index($p.lines | index("problems"))) != null
@@ -9689,7 +9701,7 @@ if [ "$(uname -s)" != Darwin ]; then
     _c4=$(SYSTEM_CHECK_WATCHING=1 ckp provide_system_page check | jq -r '.state'); _c5=$(grep -c run "$_ck/runs")
     [ "$_c1" = '["checking",[["system:row:checking",true]]]' ] && [ "$_c2 $_c3" = 'system:row:checking system:row:checking' ] \
         && [ "$_cm" = 1 ] && [ ! -e "$_ck/state/spark-shell/check.last.run" ] && [ "$_c4" = 'no problems' ] && [ "$_c5" = 1 ] \
-        && ok "system check: the page answers at once, checking this machine, muted; one check runs apart and marks its own end; the watcher's read brings the rows" \
+        && ok "system check: the page answers at once, checking this computer, muted; one check runs apart and marks its own end; the watcher's read brings the rows" \
         || bad "system check at once" "$_c1 | $_c2 $_c3 | mark $_cm | $_c4 | runs $_c5"
     # a mark left by a check that died long ago: the next read starts a check, the page is not stuck on checking
     : > "$_ck/hold"; printf '1\n' > "$_ck/state/spark-shell/check.last.run"; printf '1\nok     rc           sourced\n' > "$_ck/state/spark-shell/check.last"
@@ -9725,8 +9737,8 @@ for _vr in 'ACPI Non-volatile Storage:0' 'ACPI Non-volatile Storage:16' 'ACPI Ta
 done; _v6=$(vsay)
 # a card of its own beside a large reserved region for another reason (40 GB): not the card's size, so no share (red on #241)
 vfix 48 24 40; _v5=$(vsay); rm -rf "${_vd:?}"
-[ "$_v1" = 'Linux, 128 GB memory, 32 GB of it set aside for the GPU' ] && [ "$_v2" = 'Linux, about 126 GB memory, 32 GB of it set aside for the GPU' ] \
-    && [ "$_v3" = 'Linux, 94 GB memory' ] && [ "$_v4" = 'Linux, 94 GB memory' ] && [ "$_v5" = 'Linux, 94 GB memory' ] && [ "$_v6" = 'Linux, 128 GB memory, 32 GB of it set aside for the GPU' ] \
+[ "$_v1" = 'Linux, 128 gb memory, 32 gb of it set aside for the gpu' ] && [ "$_v2" = 'Linux, about 126 gb memory, 32 gb of it set aside for the gpu' ] \
+    && [ "$_v3" = 'Linux, 94 gb memory' ] && [ "$_v4" = 'Linux, 94 gb memory' ] && [ "$_v5" = 'Linux, 94 gb memory' ] && [ "$_v6" = 'Linux, 128 gb memory, 32 gb of it set aside for the gpu' ] \
     && ok "system details: an integrated GPU's share is said after the machine's total (the kernel's blocks and the share: 128 where MemTotal read 94), about where the blocks cannot be read; a card with memory of its own, or none, as it was" || bad "system details memory" "$_v1 | $_v2 | $_v3 | $_v4 | $_v5 | $_v6"
     _mgf=$(sh "$SH" panel system memory-guard off 2>&1) || :; _mgk=$(grep '^MEMORY_GUARD=' "$HOME/.config/spark-shell/config" || :)
     _mgt=$(SPARK_SHELL_PROC=$MG/proc SPARK_SHELL_GUARD=$MG/bin/spark-guard sh "$SH" panel system memory-guard on 2>&1) || :
@@ -9746,13 +9758,14 @@ vfix 48 24 40; _v5=$(vsay); rm -rf "${_vd:?}"
         && ans 21 | jq -e '.result.isError' >/dev/null && grep -qF '"$SYSTEM_KEEP"; }   # -> the keep list' "$REPO/src/memory.sh" && ! grep -q '^memory_keep.*TERM_OWN' "$REPO/src/memory.sh" \
         && grep -qF 'SYSTEM_KEEP="$WM_OWN $TERM_OWN spark-shell' "$REPO/src/system.sh" \
         && ok "system: end on the terminal is refused, by its row and by its name, with the way to go; the page's keep list and the memory guard's are one list" || bad "system end terminal" "$(said 21) | $(said 22)"
-    [ "$(rows 14 | jq -c '[.rows[] | .group] | unique')" != '[null]' ] && rows 14 | jq -e 'any(.rows[]; .id == "system:copy-details" and .tool.name == "system_copy_details") and all(.rows[]; .group == null or .group == "hardware" or .group == "operating system" or .group == "desktop")' >/dev/null \
+    [ "$(rows 14 | jq -c '[.rows[] | .group] | unique')" != '[null]' ] && rows 14 | jq -e 'any(.rows[]; .id == "system:copy-details" and .tool.name == "system_copy_details") and all(.rows[]; .group == null or .group == "spark-shell" or .group == "hardware" or .group == "operating system" or .group == "desktop")' >/dev/null \
+        && [ "$(rows 14 | jq -c '[.rows[] | select(.group == "spark-shell") | .id][0, -3, -2, -1]' | paste -sd ' ' -)" = '"system:fact:version" "system:project" "system:license" "system:credits"' ] \
         && rows 15 | jq -e '[.rows[] | .id] | index("system:update") != null' >/dev/null \
-        && ok "system details and updates: the facts under hardware, operating system and desktop, copy details; update spark-shell" || bad "system details" "$(rows 14) $(rows 15)"
-    # v0.182 to v0.235.1 printed the release twice, v0.2350.235 for 0.235
-    [ "$(rows 14 | jq -r '.rows[] | select(.id == "system:fact:spark-shell") | .columns[0]')" = v0.235.1 ] \
-        && rows 15 | jq -r '.rows[] | select(.id == "system:fact:spark-shell") | .columns[0]' | grep -qx 'v0\.235\.1\(, released .*\)\{0,1\}' \
-        && ok "system details and updates: spark-shell's release once, v0.235.1" || bad "system release" "$(rows 14 | jq -c '.rows[] | select(.id == "system:fact:spark-shell")') $(rows 15 | jq -c '.rows[0]')"
+        && ok "system details and updates: about's one page, spark-shell first (version to credits), then the facts under hardware, operating system and desktop, copy details; update spark-shell" || bad "system details" "$(rows 14) $(rows 15)"
+    # v0.182 to v0.235.1 printed the release twice, v0.2350.235 for 0.235; one format since group four, no v
+    [ "$(rows 14 | jq -r '.rows[] | select(.id == "system:fact:version") | .columns[0]')" = 0.235.1 ] \
+        && rows 15 | jq -r '.rows[] | select(.id == "system:fact:spark-shell") | .columns[0]' | grep -qx '0\.235\.1\(, released .*\)\{0,1\}' \
+        && ok "system details and updates: spark-shell's release once, 0.235.1" || bad "system release" "$(rows 14 | jq -c '.rows[] | select(.id == "system:fact:version")') $(rows 15 | jq -c '.rows[0]')"
     # a provider pins the release while the clone stays at its commit: an update moves the clone and leaves home running
     _pvc=$H/pvclone; rm -rf "$_pvc"; mkdir -p "$_pvc"; git -C "$_pvc" init -q; echo 0.235 > "$_pvc/v"; git -C "$_pvc" add v; git -C "$_pvc" -c user.name=t -c user.email=t@t commit -qm a
     _pvs=$(sh -c '. "$1/src/home.sh"; . "$1/src/dialog.sh"; REPO=$2; clone_tag() { echo "v$(cat "$REPO/v")"; }
@@ -10135,7 +10148,7 @@ jq -e -s '[.[] | select(.method == "notifications/progress")] | length > 0 and a
     && ok "provide: progress only grows and the step's answer contains its rows (#196)" || bad "provide progress and inline rows" "$(cat "$H/mcp.out")"
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
 st=0; out=$(sh "$SH" provide spark 2>&1 >/dev/null) || st=$?
-[ "$st" -eq 1 ] && [ "$out" = 'spark-shell provide: spark is not one: wired, wifi, vpn, firewall, bluetooth, printers, scanners, output, microphone, media, bat, clock, theme, window, display, keyboard, mouse, touchpad, notifications, storage, power, passwords, accounts, notes, reminders, bar, home, language, layout, apps, system, about, undo, files, clipboard' ] && ok "provide spark: no provider (the dialog holds the chat itself), the list on stderr, exit 1" || bad "provide spark" "st=$st $out"
+[ "$st" -eq 1 ] && [ "$out" = 'spark-shell provide: spark is not one: wired, wifi, vpn, firewall, bluetooth, printers, scanners, output, microphone, media, clock, theme, window, display, keyboard, mouse, touchpad, notifications, storage, power, passwords, accounts, notes, reminders, bar, home, language, layout, apps, system, about, undo, files, clipboard' ] && ok "provide spark: no provider (the dialog holds the chat itself), the list on stderr, exit 1" || bad "provide spark" "st=$st $out"
 st=0; out=$(sh "$SH" provide theme wifi 2>&1 >/dev/null) || st=$?
 [ "$st" -eq 1 ] && printf '%s\n' "$out" | grep -q '^spark-shell provide: one section: wired, ' && ok "provide with two words: one section, refused on stderr" || bad "provide two" "st=$st $out"
 # the dialog exits without waiting for its providers (#60): an answer that finds the reader gone (SIGPIPE)
@@ -11589,16 +11602,9 @@ theme_fixture '#ff5555'
 grep -q '^DIALOG_SHA256_X86_64_LINUX_GNU=[0-9a-f]\{64\}$' "$REPO/component/dialog/dialog.env" && ok "dialog.env: the x86_64 build pinned by its sha256" || bad "dialog.env" "$(cat "$REPO/component/dialog/dialog.env")"
 # the about provider: the template's key sentences, each combo a column, the splash's groups
 mcp_wire "$(rq 1 resources/read '{"uri":"spark-shell://about/rows"}')" | sh "$SH" provide about | jq -r 'select(.id == 1) | .result.contents[0].text' > "$H/about.json"
-# the facts as this clone has them: the tag's day (none in a clone without tags), the path, the count of credited projects
-_tag=$(cd "$REPO" && git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//'); _day=''
-[ -z "$_tag" ] || _day=$(cd "$REPO" && LC_ALL=C git log -1 --format=%cd --date=format:'%e %b %Y' "v$_tag" 2>/dev/null | sed 's/^ *//')
-_want=$(jq -cn --arg d "$_day" --arg p "$REPO" --arg n "$(grep -c '^- ' "$REPO/CREDITS.md")" --arg v "$_tag" '[["about:open", "version", (if $v == "" then ["release unknown here"] else [$v] end), null, null, "about_open", "opens"],
-     ["about:version", "version", (if $v == "" then ["release unknown here"] else [$v] end), null, null, null, "blank"]]
-    + (if $d == "" then [] else [["about:released", "released", [$d], null, null, null, "blank"]] end)
-    + [["about:installed", "installed", [$p], null, null, null, "blank"],
-       ["about:project", "project", ["github.com/forgewright-ai/spark-shell"], ["opens in the browser"], null, "about_site", "opens"],
-       ["about:license", "license", ["MIT"], ["MIT", "LICENSE in " + $p], "spark-shell://about/page/YWJvdXQ6bGljZW5zZQ", null, "blank"],
-       ["about:credits", "credits", [$n + " projects and their licenses"], [$n + " projects and their licenses", "CREDITS.md in " + $p], "spark-shell://about/page/YWJvdXQ6Y3JlZGl0cw", null, "blank"],
+# the release as this clone has it (its facts are system's about page since group four)
+_tag=$(cd "$REPO" && git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//')
+_want=$(jq -cn --arg v "$_tag" '[["about:open", "about", (if $v == "" then ["release unknown here"] else [$v] end), null, null, "about_open", "opens"],
        ["about:voice", "voice", [], null, null, null, "blank"]]')
 [ "$(jq -r '[.rows[] | select(.id | startswith("about:key:"))] | length' "$H/about.json")" = 24 ] \
     && [ "$(jq -c '[.rows[] | select(.id | startswith("about:key:")) | [.group, .text, .key]][0, 1, 2, 3, 4, 6, 7, 9, 16, 17]' "$H/about.json" | paste -sd ' ' -)" = '["windows","open a terminal","Super+Return"] ["windows","close the window","Super+q"] ["windows","focus a window","Super+arrow"] ["windows","place the window at a half, then a quarter, then minimize it","Super+Ctrl+arrow"] ["windows","send the window to the next screen","Super+Ctrl+arrow twice"] ["windows","maximize or restore the window","Super+Shift+f"] ["windows","minimize the window","Super+m"] ["windows","float or tile the window","Super+Shift+Space"] ["workspaces","previous or next workspace","Super+PageUp PageDown"] ["desktop","open home","Super+Space"]' ] \
@@ -11606,7 +11612,7 @@ _want=$(jq -cn --arg d "$_day" --arg p "$REPO" --arg n "$(grep -c '^- ' "$REPO/C
     && [ "$(jq -c '.short' "$H/about.json")" = '["about:open"]' ] && jq -e '.rows[] | select(.id == "about:open") | .tool.name == "about_open"' "$H/about.json" >/dev/null \
     && [ "$(jq -c '[.rows[] | select(.id | startswith("about:key") | not) | [.id, .text, .columns, .wide, .page, .tool.name, .sign]]' "$H/about.json")" = "$_want" ] \
     && [ "$(jq -r '.rows[] | select(.id == "about:voice") | .key' "$H/about.json")" = '' ] \
-    && ok "provide about: the row that opens the about for system and a search, then the facts by id (version, a fact in the about's own page, released, installed), project with its tool, license and credits with their pages, the short form that opens it; then help's 24 desktop rows, what you do with its key, under windows, workspaces and desktop, and voice's row with no key where voice is not set up (the dialog design notes, v0.129); with no sway config, the template's keys" || bad "about rows" "$(jq -c '[.rows[] | select(.id | startswith("about:key")) | [.text, .key]]' "$H/about.json")"
+    && ok "provide about: the row that opens the about (system's about page) for a search, its short form; then help's 24 desktop rows, what you do with its key, under windows, workspaces and desktop, and voice's row with no key where voice is not set up (the dialog design notes, v0.129); with no sway config, the template's keys" || bad "about rows" "$(jq -c '[.rows[] | select(.id | startswith("about:key")) | [.text, .key]]' "$H/about.json")"
 # help's keys are the ones sway binds now (v0.176): your sway config and the files it includes, in sway's order. A key
 # rebound in config.d shows its new key, an action unbound stays with no key (help says not bound, #a4-help), and a
 # key another binding takes leaves its row
@@ -11839,25 +11845,26 @@ case $1 in
 esac
 STUB
     chmod +x "$H/.local/bin/spark"; mcpf=$HOME/.config/spark/mcp.env; mkdir -p "$HOME/.config/spark"; rm -f "$HOME/mcp.log"
-    printf 'MCP_SERVER_FILES="/opt/mine/files-server"\nMCP_SERVER_WIFI="/old/clone/spark-shell provide wifi"\nMCP_SERVER_TOOLS="/old/clone/spark-shell provide tools"\nMCP_SERVER_POINTER="/old/clone/spark-shell provide pointer"\nMCP_SERVER_LAN="/old/clone/spark-shell provide lan"\nMCP_SERVER_BT="/old/clone/spark-shell provide bt"\n' > "$mcpf"   # tools: the system section's name through v0.152; pointer: mouse and touchpad's through v0.168; lan and bt: wired's and bluetooth's through v0.238
+    printf 'MCP_SERVER_FILES="/opt/mine/files-server"\nMCP_SERVER_WIFI="/old/clone/spark-shell provide wifi"\nMCP_SERVER_TOOLS="/old/clone/spark-shell provide tools"\nMCP_SERVER_POINTER="/old/clone/spark-shell provide pointer"\nMCP_SERVER_LAN="/old/clone/spark-shell provide lan"\nMCP_SERVER_BT="/old/clone/spark-shell provide bt"\nMCP_SERVER_BAT="/old/clone/spark-shell provide bat"\n' > "$mcpf"   # tools: the system section's name through v0.152; pointer: mouse and touchpad's through v0.168; lan and bt: wired's and bluetooth's through v0.238; bat: power's group since group four
     out=$(SPARK_SHELL_DIALOG_URL="file://$H/assets" sh "$C/spark-shell" on terminal --yes 2>&1 || :)
-    printf '%s\n' "$out" | grep -q "^ok     mcp          33 providers on spark's MCP list: the prompt line and spark do know the desktop's tools$" \
+    printf '%s\n' "$out" | grep -q "^ok     mcp          32 providers on spark's MCP list: the prompt line and spark do know the desktop's tools$" \
         && printf '%s\n' "$out" | grep -q "^todo   mcp          already on spark's MCP list as servers of yours, left as they are: files$" \
         && grep -qx 'MCP_SERVER_FILES="/opt/mine/files-server"' "$mcpf" && grep -qx "MCP_SERVER_WIFI=\"$C/spark-shell provide wifi\"" "$mcpf" && grep -qx "MCP_SERVER_CLOCK=\"$C/spark-shell provide clock\"" "$mcpf" \
-        && [ "$(grep -c '^MCP_SERVER_' "$mcpf")" = 34 ] && grep -qx 'mcp rm wifi' "$HOME/mcp.log" && ! grep -q 'mcp add files' "$HOME/mcp.log" \
+        && [ "$(grep -c '^MCP_SERVER_' "$mcpf")" = 33 ] && grep -qx 'mcp rm wifi' "$HOME/mcp.log" && ! grep -q 'mcp add files' "$HOME/mcp.log" \
         && grep -qx 'mcp rm tools' "$HOME/mcp.log" && ! grep -q '^MCP_SERVER_TOOLS=' "$mcpf" && grep -qx "MCP_SERVER_SYSTEM=\"$C/spark-shell provide system\"" "$mcpf" \
         && grep -qx 'mcp rm pointer' "$HOME/mcp.log" && ! grep -q '^MCP_SERVER_POINTER=' "$mcpf" && grep -qx "MCP_SERVER_TOUCHPAD=\"$C/spark-shell provide touchpad\"" "$mcpf" \
         && grep -qx 'mcp rm lan' "$HOME/mcp.log" && ! grep -q '^MCP_SERVER_LAN=' "$mcpf" && grep -qx "MCP_SERVER_WIRED=\"$C/spark-shell provide wired\"" "$mcpf" \
         && grep -qx 'mcp rm bt' "$HOME/mcp.log" && ! grep -q '^MCP_SERVER_BT=' "$mcpf" && grep -qx "MCP_SERVER_BLUETOOTH=\"$C/spark-shell provide bluetooth\"" "$mcpf" \
-        && ok "on desktop: each provider on spark's MCP list through spark mcp add; a server of yours under one of the names stays; an older clone's line replaced; our line under a name a section had before (tools, system since v0.153) taken off, lan and bt too (wired and bluetooth since group three), so spark starts no provider that is no section" || bad "mcp add" "$(printf '%s\n' "$out" | grep mcp); $(cat "$mcpf")"
+        && grep -qx 'mcp rm bat' "$HOME/mcp.log" && ! grep -q '^MCP_SERVER_BAT=' "$mcpf" \
+        && ok "on desktop: each provider on spark's MCP list through spark mcp add; a server of yours under one of the names stays; an older clone's line replaced; our line under a name a section had before (tools, system since v0.153) taken off, lan and bt too (wired and bluetooth since group three), bat too (a group on power since group four), so spark starts no provider that is no section" || bad "mcp add" "$(printf '%s\n' "$out" | grep mcp); $(cat "$mcpf")"
     rm -f "$HOME/mcp.log"; SPARK_SHELL_DIALOG_URL="file://$H/assets" sh "$C/spark-shell" on terminal --yes >/dev/null 2>&1 || :
-    [ ! -e "$HOME/mcp.log" ] && sh "$C/spark-shell" check 2>&1 | grep -q "^warn   mcp          33 of 34 providers on spark's MCP list -- spark-shell on desktop$" \
+    [ ! -e "$HOME/mcp.log" ] && sh "$C/spark-shell" check 2>&1 | grep -q "^warn   mcp          32 of 33 providers on spark's MCP list -- spark-shell on desktop$" \
         && ok "on desktop again: nothing asked of spark; check counts the providers on the list" || bad "mcp again" "$(cat "$HOME/mcp.log" 2>&1); $(sh "$C/spark-shell" check 2>&1 | grep mcp)"
     out=$(sh "$C/spark-shell" off desktop --dry-run 2>&1 || :)
-    printf '%s\n' "$out" | grep -q "^would  mcp          take wired wifi vpn firewall bluetooth printers scanners output microphone media bat clock theme window display keyboard mouse touchpad notifications storage power passwords accounts notes reminders bar home language layout apps system about undo off spark's MCP list$" \
+    printf '%s\n' "$out" | grep -q "^would  mcp          take wired wifi vpn firewall bluetooth printers scanners output microphone media clock theme window display keyboard mouse touchpad notifications storage power passwords accounts notes reminders bar home language layout apps system about undo off spark's MCP list$" \
         && ok "off desktop --dry-run: the lines that are ours, by name; a server of yours is not among them" || bad "mcp off would" "$(printf '%s\n' "$out" | grep mcp)"
     st=0; out=$(sh "$C/spark-shell" off desktop 2>&1) || st=$?
-    printf '%s\n' "$out" | grep -q "^ok     mcp          33 providers off spark's MCP list$" && [ "$(cat "$mcpf")" = 'MCP_SERVER_FILES="/opt/mine/files-server"' ] \
+    printf '%s\n' "$out" | grep -q "^ok     mcp          32 providers off spark's MCP list$" && [ "$(cat "$mcpf")" = 'MCP_SERVER_FILES="/opt/mine/files-server"' ] \
         && ok "off desktop: spark-shell's lines off spark's MCP list through spark mcp rm, a server of yours left" || bad "mcp off" "st=$st $(printf '%s\n' "$out" | grep mcp); $(cat "$mcpf")"
     printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"; rm -f "$mcpf" "$H/.local/bin/spark"
     SPARK_SHELL_DIALOG_URL="file://$H/assets" sh "$C/spark-shell" on terminal --yes >/dev/null 2>&1 || :
@@ -14806,7 +14813,7 @@ for _sp in "$REPO"/component/dialog/tests/pages/*.json "$REPO"/component/dialog/
     _sb=$(printf '%s' "$_sj" | jq -r --arg p "$_sp" '
         def pick: .step.kind == "pick" or .step.kind == "look";
         def values: (.step.values | type) == "array" and (.step.values | length) > 0 and all(.step.values[]; (.shown | type) == "string" and .sent != null)
-            and (.step.at | type) == "number" and .step.at >= 0 and .step.at < (.step.values | length);
+            and (((.step.at | type) == "number" and .step.at >= 0 and .step.at < (.step.values | length)) or (.step.kind == "pick" and .step.at == null and (.step.none | type) == "string" and (.step.none | length) > 0));   # a pick with none in use: null, and the word it says for none (a default printer where none is set)
         .[] | select(
             (.row_kind | IN("goes", "does", "switch", "choice", "amount", "text", "fact", "head", "note") | not)
             or (.step != null and ((values | not) or (.step.kind | IN("pick", "look", "amount") | not) or (.row_kind | IN("choice", "amount") | not)))
@@ -15703,7 +15710,7 @@ if [ "$(uname -s)" = Darwin ]; then
     _nb=''
     for v in notifications storage power; do
         rc=0; out=$(sh "$SH" desktop "$v" 2>&1) || rc=$?
-        [ "$rc" = 1 ] && case $out in "spark-shell desktop: not on macOS, which has its own "*) true ;; *) false ;; esac || _nb="$_nb $v:$out"
+        [ "$rc" = 1 ] && case $out in "spark-shell desktop: not on macOS"*) true ;; *) false ;; esac || _nb="$_nb $v:$out"
     done
     [ -z "$_nb" ] && ok "macOS: desktop notifications, storage and power are refused, the Mac has its own" || bad "macOS desktop verbs" "$_nb"
     out=$(sh "$SH" panel --list 2>&1 || :)
@@ -15806,29 +15813,30 @@ else
     rm -f "$H/.local/state/spark-shell/media.players" "$H/m4.json"
     rm -f "$H/.local/bin/playerctl" "$HOME/players" "$HOME/players.asked"; printf '#!/bin/sh\nexit 1\n' > "$H/.local/bin/playerctl"; chmod +x "$H/.local/bin/playerctl"
     out=$(env -u DBUS_SESSION_BUS_ADDRESS SPARK_SHELL_NO_NOTIFY=1 sh "$SH" panel notifications --list 2>&1 | sed -n 2p)   # a runner has python3 and may have dbus-send: the switch, never PATH
-    [ "$out" = "  notifications  python3 or dbus-send is not installed (spark-shell on desktop)	notifications show" ] && ok "notifications: what the server takes is not installed, said as the section's one row" || bad "notifications not installed" "$out"
+    [ "$out" = "  notifications  python3 or dbus-send is not installed -- run spark-shell on desktop	notifications show" ] && ok "notifications: what the server takes is not installed, said as the section's one row" || bad "notifications not installed" "$out"
     out=$(env -u DBUS_SESSION_BUS_ADDRESS sh "$SH" panel notifications --list 2>&1 | sed -n 2p)
-    [ "$out" = "  notifications  start at your next login	notifications show" ] && ok "notifications: no session bus, the next login says when" || bad "notifications no bus" "$out"
+    [ "$out" = "  notifications  notifications start at your next login	notifications show" ] && ok "notifications: no session bus, the next login says when" || bad "notifications no bus" "$out"
     sleep 300 & _op=$!; printf '%s\n' "$_op" > "$HOME/bus.owner"
     out=$(nb_bus sh "$SH" panel notifications --list 2>&1 | sed -n 2p); st=0; out2=$(nb_bus sh "$SH" desktop notifications dismiss 2>&1) || st=$?
     kill "$_op" 2>/dev/null || :; rm -f "$HOME/bus.owner"
     [ "$out" = "  notifications  sleep shows the notifications here, not spark-shell	notifications show" ] && [ "$st" = 1 ] && [ "$out2" = 'sleep shows the notifications here, not spark-shell' ] \
         && ok "notifications: another program holds their name on the bus: it is named as the section's one row, and a step is refused in the same words; it is yours and stays" || bad "notifications another program" "$out | $st $out2"
-    out=$(nb_bus sh "$SH" panel notifications --list 2>&1 | sed -n '1,3p' | cut -f1 | paste -sd'|' -)
-    [ "$out" = 'notifications  on|  notifications  turn on do not disturb' ] && ok "notifications: a bus and no server yet: on, the bus starts it at the first one; do not disturb can be set meanwhile" || bad "notifications before the first" "$out"
+    out=$(nb_bus sh "$SH" panel notifications --list 2>&1 | sed -n '1,4p' | cut -f1 | paste -sd'|' -)
+    [ "$out" = 'notifications  on|  notifications  turn on do not disturb|  notifications  clear all' ] && ok "notifications: a bus and no server yet: on, the bus starts it at the first one; do not disturb can be set meanwhile; clear all stands, with nothing to clear (group four)" || bad "notifications before the first" "$out"
     notify_state '[[9, "firefox", "Download complete"]]' '[[5, "", "Build passed"], [4, "aerc", "New mail from Ada"], [3, "aerc", "New mail from Ada"]]'
     rows() { mcp "$1" "$(rq 1 resources/read "{\"uri\":\"spark-shell://$1/rows\"}")"; ans 1 | jq -r '.result.contents[0].text'; }
     export DBUS_SESSION_BUS_ADDRESS=unix:path=/nowhere   # the rest of the notifications' tests have a bus by name
     rows notifications > "$H/n.json"
     jq -e '.state == "1 on the screen"
-        and ([.rows[] | .text] == ["do not disturb", "dismiss the one on the screen", "show the last one again", "Build passed", "New mail from Ada", "New mail from Ada"])
-        and (.rows[0] | .tool == null and .also == "turn on do not disturb" and .switch == {on: false, turn_on: {name: "notifications_do_not_disturb", arguments: {state: "on"}}, turn_off: {name: "notifications_do_not_disturb", arguments: {state: "off"}}}) and (.rows[1].tool.name == "notifications_dismiss") and (.rows[2].tool.name == "notifications_restore")
-        and ([.rows[3:][] | .group] == ["earlier", "earlier", "earlier"]) and (.rows[4].columns == ["aerc"]) and (.rows[3].columns == []) and ([.rows[] | .id] | unique | length) == 6' "$H/n.json" >/dev/null \
-        && ok "notifications rows: do not disturb, dismiss what is on the screen, the last one again, then the history, newest first, each its app a column, two alike apart by their id (#71)" || bad "notifications rows" "$(cat "$H/n.json")"
+        and ([.rows[] | .text] == ["do not disturb", "clear all", "Build passed", "New mail from Ada", "New mail from Ada"])
+        and (.rows[0] | .tool == null and .also == "turn on do not disturb" and .switch == {on: false, turn_on: {name: "notifications_do_not_disturb", arguments: {state: "on"}}, turn_off: {name: "notifications_do_not_disturb", arguments: {state: "off"}}}) and (.rows[1] | .id == "notifications:row:clear-all" and .tool.name == "notifications_dismiss" and .muted != true)
+        and ([.rows[2:][] | .group] == ["history", "history", "history"]) and ([.rows[2:][] | .tool] == [{name: "notifications_restore", arguments: {id: "5"}}, {name: "notifications_restore", arguments: {id: "4"}}, {name: "notifications_restore", arguments: {id: "3"}}])
+        and (.rows[3].columns == ["aerc"]) and (.rows[3].end == true) and (.rows[2].columns == []) and ([.rows[] | .id] | unique | length) == 5' "$H/n.json" >/dev/null \
+        && ok "notifications rows: do not disturb, clear all, then the history, newest first, each its app at the end of the row, Enter shows that one again, two alike apart by their id (#71, group four)" || bad "notifications rows" "$(cat "$H/n.json")"
     rm -f "$HOME/bus.asked"
     mcp notifications "$(call 1 notifications_do_not_disturb '{"state":"on"}')" "$(call 2 notifications_do_not_disturb '{"state":"on"}')" "$(call 3 notifications_do_not_disturb '{"state":"maybe"}')"
-    [ "$(ans 1 | jq -c '.result.structuredContent | del(.rows, .status)')" = '{"receipt":"do not disturb on: notifications wait out of sight","undo":{"name":"notifications_do_not_disturb","arguments":{"state":"off"}}}' ] \
-        && [ "$(ans 2 | jq -c '.result.structuredContent | del(.rows, .status)')" = '{"receipt":"do not disturb on: notifications wait out of sight"}' ] && [ "$(ans 3 | jq -r .error.message)" = 'notifications_do_not_disturb: state is one of on, off' ] \
+    [ "$(ans 1 | jq -c '.result.structuredContent | del(.rows, .status)')" = '{"receipt":"do not disturb on","undo":{"name":"notifications_do_not_disturb","arguments":{"state":"off"}}}' ] \
+        && [ "$(ans 2 | jq -c '.result.structuredContent | del(.rows, .status)')" = '{"receipt":"do not disturb on"}' ] && [ "$(ans 3 | jq -r .error.message)" = 'notifications_do_not_disturb: state is one of on, off' ] \
         && grep -qx 'DO_NOT_DISTURB=yes' "$HOME/.config/spark-shell/config" && grep -qx 'dnd=yes' "$(nfile look)" && [ "$(grep -c 'SparkShell.Notifications.Reload$' "$HOME/bus.asked")" = 1 ] \
         && ok "notifications do-not-disturb on: the config's word, the server told once through its look file, undo puts it off; asked again, a receipt with nothing to undo (#71)" || bad "dnd on" "$(cat "$H/mcp.out") | $(cat "$HOME/bus.asked" 2>&1)"
     [ "$(rows notifications | jq -r '.state + " | " + .rows[0].text + " | " + .rows[0].also + " | " + (.rows[0].switch.on | tostring) + " | " + .rows[0].id')" = 'do not disturb | do not disturb | turn off do not disturb | true | notifications:switch:do_not_disturb' ] && ok "notifications: with do not disturb on, its switch is on, found by the words that turn it off" || bad "dnd row" "$(rows notifications | head -c 300)"
@@ -15856,8 +15864,8 @@ else
     _o7=0; _o8=$(SWAYSOCK=$H/sock nb_bus sh "$SH" desktop notifications dismiss 2>&1) || _o7=$?
     kill "$_ost" 2>/dev/null || :; rm -f "$HOME/bus.old" "$HOME/bus.owner"; _o9=$(grep -c -- '--dest=org.freedesktop.Notifications .*Dismiss' "$HOME/bus.asked" || :)
     [ "$_o1" = 'ai.forgewright.SparkShell.Notifications|org.freedesktop.Notifications' ] && [ "$_o2" = '[]' ] \
-        && [ "$_o3" = 1 ] && [ "$_o4" = 1 ] && [ "$_o5" = '[9]' ] && [ "$_o6" = 'the notifications server did not answer: nothing changed' ] \
-        && [ "$_o7" = 1 ] && [ "$_o9" = 0 ] && [ "$_o8" = 'the notifications server did not answer: nothing changed' ] \
+        && [ "$_o3" = 1 ] && [ "$_o4" = 1 ] && [ "$_o5" = '[9]' ] && [ "$_o6" = 'the notification server did not answer' ] \
+        && [ "$_o7" = 1 ] && [ "$_o9" = 0 ] && [ "$_o8" = 'the notification server did not answer' ] \
         && ok "notifications: a server of ours older than the own steps' name gets them under the standard name until it restarts; a refusal under the own name is never sent again under the standard one, and says nothing changed; another program's name gets words, no call" || bad "notifications old server" "$_o1 | $_o2 | rc=$_o3 asked=$_o4 $_o5 $_o6 | rc=$_o7 $_o9 $_o8"
     # an update's restart (on desktop's notify row): a server older than the code installed is asked EndIfIdle; yes, and
     # the new one starts at once; no, a card is up, and the row says how many (it ends itself once its screen clears); a
@@ -15910,18 +15918,21 @@ else
     notify_state '[]' '[[12, "firefox", "Saved"]]'
     out=$(sh "$SH" desktop notifications 2>&1 || :); [ "$out" = "$(printf 'do not disturb off\n  firefox: Saved')" ] && ok "desktop notifications: do not disturb, then the last few with their app" || bad "notifications cli" "$out"
     # restore: the last one that left on the screen again, or said to stay in the list when nothing pops up; open hands the keys to the ones on the screen
-    rm -f "$HOME/bus.asked"; st=0; out=$(sh "$SH" desktop notifications restore 2>&1) || st=$?; _r1=$(jq -c '[[.shown[] | .id], [.history[] | .id]]' "$(cat "$HOME/bus.state")")
-    st2=0; out2=$(sh "$SH" desktop notifications restore 2>&1) || st2=$?
-    notify_state '[]' '[[12, "firefox", "Saved"]]'; touch "$HOME/bus.held"; st3=0; out3=$(sh "$SH" desktop notifications restore 2>&1) || st3=$?; rm -f "$HOME/bus.held"
+    rm -f "$HOME/bus.asked"; st=0; out=$(sh "$SH" desktop notifications restore 12 2>&1) || st=$?; _r1=$(jq -c '[[.shown[] | .id], [.history[] | .id]]' "$(cat "$HOME/bus.state")")
+    grep -q 'Notifications.Restore uint32:12$' "$HOME/bus.asked" || st=asked
+    st2=0; out2=$(sh "$SH" desktop notifications restore 12 2>&1) || st2=$?
+    notify_state '[]' '[[12, "firefox", "Saved"]]'; touch "$HOME/bus.held"; st3=0; out3=$(sh "$SH" desktop notifications restore 12 2>&1) || st3=$?; rm -f "$HOME/bus.held"
+    st6=0; out6=$(sh "$SH" desktop notifications restore 99 2>&1) || st6=$?
     st4=0; out4=$(sh "$SH" desktop notifications open 2>&1) || st4=$?; notify_state '[[12, "firefox", "Saved"]]' '[]'; rm -f "$HOME/bus.asked"; st5=0; out5=$(sh "$SH" desktop notifications open 2>&1) || st5=$?
-    [ "$st" = 0 ] && [ "$out" = 'the last one is on the screen again' ] && [ "$_r1" = '[[12],[]]' ] && [ "$st2" = 1 ] && [ "$out2" = 'nothing in the history' ] && [ "$st3" = 1 ] && [ "$out3" = 'the last one stays in the list: nothing pops up now' ] \
-        && [ "$st4" = 1 ] && [ "$out4" = 'nothing on the screen to open' ] && [ "$st5" = 0 ] && [ "$out5" = 'the notifications have the keys' ] && grep -q 'SparkShell.Notifications.Open$' "$HOME/bus.asked" \
-        && ok "desktop notifications restore and open: the last one that left is on the screen again; with none, or with nothing popping up, said in one line; open hands the keys to the ones on the screen, and with none says so" || bad "notifications restore open" "$st $out $_r1 | $st2 $out2 | $st3 $out3 | $st4 $out4 | $st5 $out5"
+    [ "$st" = 0 ] && [ "$out" = 'the notification is on the screen again' ] && [ "$_r1" = '[[12],[]]' ] && [ "$st2" = 1 ] && [ "$out2" = 'nothing in the history' ] && [ "$st3" = 1 ] && [ "$out3" = 'the notification could not be shown again' ] \
+        && [ "$st4" = 1 ] && [ "$out4" = 'nothing on the screen' ] && [ "$st5" = 0 ] && [ "$out5" = 'the notifications have the keys' ] && grep -q 'SparkShell.Notifications.Open$' "$HOME/bus.asked" \
+        && [ "$st6" = 1 ] && [ "$out6" = 'no notification 99 in the history' ] \
+        && ok "desktop notifications restore ID and open: that one of the history is on the screen again, asked by its id; with none, one not in the history, or with nothing popping up, said in one line; open hands the keys to the ones on the screen, and with none says so" || bad "notifications restore open" "$st $out $_r1 | $st2 $out2 | $st3 $out3 | $st4 $out4 | $st5 $out5 | $st6 $out6"
     # a notification's words are any site's: scrubbed text stays plain, dash's echo made \033 a real escape again
     jq -c '.history = [{id: 21, app: "brow\u202eser", summary: "hello\\033[2Jgone\u0007\ttab", body: "", urgency: 1, category: "", time: 0}] | .shown = []' "$(cat "$HOME/bus.state")" > "$H/state.new" && mv "$H/state.new" "$(cat "$HOME/bus.state")"
     out=$(sh "$SH" desktop notifications 2>&1 || :)
     printf '%s\n' "$out" | grep -qF 'browser: hello\033[2Jgone tab' && ! printf '%s' "$out" | LC_ALL=C grep -q "$(printf '\033\|\007\|\342\200\256')" && ok "desktop notifications: an escape written out in a notification stays words, and its control and bidi characters go" || bad "notification escape" "$(printf '%s' "$out" | od -c | head -5)"
-    rc=0; out=$(sh "$SH" desktop notifications loud 2>&1) || rc=$?; [ "$rc" = 1 ] && [ "$out" = 'spark-shell desktop: notifications takes do-not-disturb on|off, dismiss, restore or open' ] && ok "desktop notifications WORD: refused in one line" || bad "notifications refuse" "rc=$rc $out"
+    rc=0; out=$(sh "$SH" desktop notifications loud 2>&1) || rc=$?; [ "$rc" = 1 ] && [ "$out" = 'spark-shell desktop: notifications takes do-not-disturb on|off, dismiss, restore ID or open' ] && ok "desktop notifications WORD: refused in one line" || bad "notifications refuse" "rc=$rc $out"
     # the server's start: nothing where what it takes is not there or no bus is; one that runs is left alone; else the look file is written and python3 runs the server on the state file and the look, with the drawer a spark-bar here gives it
     rm -f "$(cat "$HOME/bus.state")" "$(nfile look)"; printf '#!/bin/sh\nf=; [ "$1" != -I ] || { f=-I; shift; }\ncase "$1" in */lib/notifications.py) printf "%%s\\n" "$*" >> "$HOME/server.asked"; exit 0 ;; esac\nexec %s $f "$@"\n' "$fixture_python" > "$H/.local/bin/python3"; chmod +x "$H/.local/bin/python3"
     printf '#!/bin/sh\nexit 0\n' > "$H/ndraw"; chmod +x "$H/ndraw"
@@ -16094,16 +16105,14 @@ JSON
     _stfs=$(jq -r '.rows[] | select(.text == "BACKUP") | .tool.arguments.name' "$H/s.json")
     _stdrive=$(jq -r '.rows[] | select(.text == "BACKUP") | .more[] | select(.name == "storage_eject") | .arguments.name' "$H/s.json")
     jq -e --arg fs "$_stfs" --arg drive "$_stdrive" '.state == "3 drives"
-        and ([.rows[] | .text] == ["BACKUP", "sdb2", "data", "unlock cam era", "space", "nvme0n1", "nvme0n1p2"])
+        and ([.rows[] | .text] == ["system disk", "BACKUP", "sdb2", "data", "unlock cam era"])
         and ($fs | test("^fs:[a-f0-9]{64}$")) and ($drive | test("^drive:[a-f0-9]{64}$"))
-        and (.rows[0] | .sign == "ring" and .tool == {name: "storage_mount", arguments: {name: $fs}} and .group == "SanDisk Ultra (sdb)" and .columns == ["28.9 GB"])
-        and (.rows[0].more == [{name: "storage_eject", arguments: {name: $drive}, said: "eject"}])
-        and (.rows[1].more == .rows[0].more) and .rows[3].tool.name == "storage_unlock" and .rows[3].tool.ask == ["password"]
-        and (.rows[4].group == "this computer" and .rows[4].more == [] and .rows[4].columns == ["190.7 GB free of 465.7 GB"])
-        and ([.rows[5,6] | .group, .tool, (.more // [] | length)] == ["disks", null, 0, "disks", null, 0])
-        and (.rows[5].columns == ["WD SN770, 476.9 GB"]) and (.rows[6].columns[0] | startswith("475.9 GB, ext4, mounted at /"))
-        and (.rows[0].page | startswith("spark-shell://storage/page/"))' "$H/s.json" >/dev/null \
-        && ok "storage rows: exact volume and drive identities survive grouping; native mounted filesystems remain visible, an encrypted one is unlocked, the disks inside are shown to look at" || bad "storage rows" "$(cat "$H/s.json")"
+        and (.rows[0] | .id == "storage:row:system-disk" and .group == null and .columns == ["190.7 gb free of 465.7 gb"] and .children == "spark-shell://system/rows/space")
+        and (.rows[1] | .sign == "blank" and .tool == {name: "storage_mount", arguments: {name: $fs}} and .group == "SanDisk Ultra (sdb)" and .columns == ["28.9 gb"])
+        and (.rows[1].more == [{name: "storage_eject", arguments: {name: $drive}, said: "eject"}])
+        and (.rows[2].more == .rows[1].more) and ([.rows[3,4] | .group] == [null, null]) and .rows[4].tool.name == "storage_unlock" and .rows[4].tool.ask == ["password"]
+        and (.rows[1].page | startswith("spark-shell://storage/page/"))' "$H/s.json" >/dev/null \
+        && ok "storage rows: the system disk first, its free space of the filesystem's size, opening disk usage; exact volume and drive identities survive grouping, a drive of one volume under no heading; an encrypted one is unlocked (group four)" || bad "storage rows" "$(cat "$H/s.json")"
     rm -f "$HOME/udisks.log"
     mcp_person storage "$(call 1 storage_mount "$(jq -cn --arg id "$_stfs" '{name:$id}')")" "$(call 2 storage_mount '{"name":"nothing"}')"
     ans 1 | jq -e --arg id "$_stfs" '.result.structuredContent | .receipt == "volume mounted" and .undo == {name:"storage_unmount",arguments:{name:$id}}' >/dev/null \
@@ -16112,9 +16121,9 @@ JSON
         && ok "storage mount: the authorized exact selection is verified by native readback, with the same identity in undo; a stale target is refused" || bad "storage mount" "$(cat "$H/mcp.out") $(cat "$HOME/udisks.log" 2>&1)"
     blk /run/media/ada/BACKUP
     rows storage > "$H/s.json"
-    jq -e --arg id "$_stfs" '.rows[0] | .sign == "dot" and .tool == {name:"storage_open",arguments:{name:$id}} and .columns == ["2.9 GB free"] and [.more[].name] == ["storage_unmount","storage_eject"]' "$H/s.json" >/dev/null \
-        && ok "storage rows: mounted volume selection remains exact for open, unmount and parent-drive eject" || bad "storage mounted rows" "$(cat "$H/s.json")"
-    _stpage=$(jq -r '.rows[0].page' "$H/s.json")
+    jq -e --arg id "$_stfs" '.rows[1] | .sign == "dot" and .tool == {name:"storage_open",arguments:{name:$id}} and .columns == ["2.9 gb free"] and [.more[].name] == ["storage_eject"]' "$H/s.json" >/dev/null \
+        && ok "storage rows: mounted volume selection remains exact for open, and eject of its drive its one action (group four)" || bad "storage mounted rows" "$(cat "$H/s.json")"
+    _stpage=$(jq -r '.rows[1].page' "$H/s.json")
     mcp storage "$(rq 1 resources/read "$(jq -cn --arg uri "$_stpage" '{uri:$uri}')")"
     ans 1 | jq -r '.result.contents[0].text' | jq -e '.lines[0] == "BACKUP" and .bold == [0] and (.lines | index("drive        SanDisk Ultra (sdb)")) and (.lines | any(startswith("mounted at   ")))' >/dev/null \
         && ok "storage page: the exact selected volume shows its native drive, size, free space, mount and format" || bad "storage page" "$(cat "$H/mcp.out")"
@@ -16191,7 +16200,7 @@ JSON
     [ "$out" = "$(printf 'SanDisk Ultra (sdb)  28.9 GB\n  BACKUP  28.9 GB\n  sdb2  1.0 MB\nWD Elements (sdc)  931.5 GB\n  data  mounted at /mnt/data\nmmcblk0 (mmcblk0)  59.5 GB\n  cam era  59.5 GB\nthis computer  465.7 GB, 190.7 GB free\nWD SN770 (nvme0n1)  476.9 GB\n  nvme0n1p2  475.9 GB, ext4, mounted at /, 190.7 GB free')" ] && ok "desktop storage: each drive, its parts, this computer's free space" || bad "storage cli" "$out"
     out=$(sh "$SH" desktop storage open "$_stfs" 2>&1 || :); [ "$out" = 'the selected volume is at /run/media/ada/BACKUP' ] && grep -qx 'mount --block-device /dev/sdb1 --no-user-interaction' "$HOME/udisks.log" && ok "desktop storage open: a part not mounted is mounted first; away from the desktop, where it is" || bad "storage open" "$out"
     out=$(SPARK_SHELL_NO_UDISKS=1 sh "$SH" panel storage --list 2>&1 | sed -n 2p)   # GitHub's Ubuntu runner has a udisksctl of its own: the switch, never PATH
-    [ "$out" = "  storage    udisksctl is not installed (spark-shell on desktop)	storage show" ] && ok "storage: no udisks2, said first" || bad "storage no udisks" "$out"
+    [ "$out" = "  storage    udisks is not installed -- run spark-shell on desktop	storage show" ] && ok "storage: no udisks2, said first" || bad "storage no udisks" "$out"
     # a drive plugged in while the bar runs: one notification within a second or two, none for what was there at its start
     S=$H/sys; mkdir -p "$S/block/nvme0n1"; rm -f "$nlog"
     cp "$HOME/lsblk.json" "$H/lsblk.full"; jq '.blockdevices |= map(select(.name != "sdb"))' "$H/lsblk.full" > "$HOME/lsblk.json"
@@ -16203,7 +16212,7 @@ JSON
     cp "$H/lsblk.full" "$HOME/lsblk.json"; mkdir -p "$S/block/sdb"
     _i=0; while [ "$_i" -lt 240 ] && [ ! -s "$nlog" ]; do sleep 0.25; _i=$((_i + 1)); done
     pkill -P "$bp" 2>/dev/null || :; kill "$bp" 2>/dev/null || :; wait "$bp" 2>/dev/null || :   # its own bar alone, by its parent: another suite's may run beside it
-    [ "$(cat "$nlog" 2>/dev/null)" = '-a|spark-shell|-c|device.added|-A|default=open Storage|--|SanDisk Ultra (sdb) plugged in|28.9 GB, not mounted|' ] && ! grep -q 'Elements\|drive plugged' "$nlog" \
+    [ "$(cat "$nlog" 2>/dev/null)" = '-a|spark-shell|-c|device.added|-A|default=open storage|--|SanDisk Ultra (sdb) plugged in|28.9 GB, not mounted|' ] && ! grep -q 'Elements\|drive plugged' "$nlog" \
         && ok "bar: a drive plugged in while it runs is said once, within its second's look; what was there at its start is not (#73)" || bad "drive notice" "$(cat "$nlog" 2>&1) $(head -c 300 "$H/bar.out")"
     # the bar's redraw signals while the lines are drawn, under bash where there is one: the loop lives on. Two faults ended
     # it there. bash ends a shell under set -e when a trapped signal comes while it waits on a command that failed, the
@@ -16238,7 +16247,7 @@ STUB
     mkdir -p "$S/power" "$H/proc"; echo 'freeze mem disk' > "$S/power/state"; echo '273000.12 100.0' > "$H/proc/uptime"
     pw() { SPARK_SHELL_SYS=$S SPARK_SHELL_PROC=$H/proc WAYLAND_DISPLAY=wayland-1 SWAYSOCK=$H/sock "$@"; }
     out=$(pw sh "$SH" panel power --list 2>&1 | sed -n '1,3p')
-    [ "$out" = "$(printf 'power      up 3 days\n  power      lock\tpower lock\n  power      log out\tpower logout')" ] && pw sh "$SH" panel power --list 2>&1 | grep -qF 'restart and shut down: no logind or sudo rule here' \
+    [ "$out" = "$(printf 'power      up 3 days\n  power      lock\tpower lock\n  power      log out\tpower logout')" ] && pw sh "$SH" panel power --list 2>&1 | grep -qF 'no restart or shut down: no logind or sudo rule' \
         && ok "power: up 3 days; lock and log out always; restart and shut down where something does them, said when nothing does (#72)" || bad "power none" "$(pw sh "$SH" panel power --list 2>&1 | head -6)"
     mkdir -p "$H/root/run/systemd/system" "$H/root/etc/systemd" "$H/proc/acpi/button/lid/LID0"; printf '[Login]\nHandlePowerKey=ignore\n' > "$H/root/etc/systemd/logind.conf"; echo 'state: open' > "$H/proc/acpi/button/lid/LID0/state"
     pw sh -c 'sh "$1" provide power' _ "$SH" > "$H/mcp.out" 2>/dev/null <<EOF
@@ -16246,10 +16255,10 @@ $(mcp_wire)
 $(rq 1 resources/read '{"uri":"spark-shell://power/rows"}')
 EOF
     [ "$(ans 1 | jq -r '.result.contents[0].text' | jq -c '[.rows[] | .text]')" = '["lock","log out","suspend","restart","shut down"]' ] \
-        && ans 1 | jq -r '.result.contents[0].text' | jq -e '(.state == "up 3 days") and ([.rows[0:2][] | .group] | unique == ["session"])
-            and ([.rows[2:5][] | .group] | unique == ["system"]) and ([.rows[1,3,4] | .columns[0]] | all(test("^(closes |nothing open)")))
-            and ([.rows[] | .key] == ["Super+Escape", "Super+Shift+e", null, "F11", "F12"])' >/dev/null \
-        && ok "power rows with logind: session (lock, log out) and system (suspend, restart, shut down) as KDE names them; log out, restart and shut down say what they close; each key at its row's end, F11 and F12 for restart and shut down; the uptime the state (#143, v0.182)" || bad "power systemd rows" "$(cat "$H/mcp.out")"
+        && ans 1 | jq -r '.result.contents[0].text' | jq -e '(.state == "up 3 days") and ([.rows[0:2][] | .group] | unique == [null])
+            and ([.rows[2:5][] | .group] | unique == [""]) and ([.rows[1,3,4] | .line] | all(test("^(closes |nothing open)"))) and ([.rows[] | .columns] | unique == [[]])
+            and ([.rows[] | .key] == ["Super+Esc", "Super+Shift+E", null, "F11", "F12"])' >/dev/null \
+        && ok "power rows with logind: lock and log out, air, then suspend, restart and shut down, no headings; log out, restart and shut down say what they close as their sentence; each key at its row's end spelled as the key row spells it, F11 and F12 for restart and shut down; the uptime the state (#143, v0.182, group four)" || bad "power systemd rows" "$(cat "$H/mcp.out")"
     rm -f "$HOME/power.log" "$HOME/swaymsg.log"
     pw sh -c 'sh "$1" provide power' _ "$SH" > "$H/mcp.out" 2>/dev/null <<EOF
 $(mcp_wire)
@@ -16290,11 +16299,11 @@ $(call 5 power_suspend)
 EOF
     echo 'freeze mem disk' > "$S/power/state"
     _pn5=$(grep '"id":5' "$H/mcp2.out" | jq -r '[.result.content[0].text, (.result.isError | tostring)] | join("|")' 2>/dev/null || :)
-    [ "$(ans 1 | jq -r '[.result.content[0].text, (.result.isError | tostring)] | join("|")')" = 'could not: Operation inhibited by another session.|true' ] \
-        && [ "$(ans 2 | jq -r '[.result.content[0].text, (.result.isError | tostring)] | join("|")')" = 'could not: Operation inhibited by another session.|true' ] \
+    [ "$(ans 1 | jq -r '[.result.content[0].text, (.result.isError | tostring)] | join("|")')" = 'could not shut down: Operation inhibited by another session.|true' ] \
+        && [ "$(ans 2 | jq -r '[.result.content[0].text, (.result.isError | tostring)] | join("|")')" = 'could not restart: Operation inhibited by another session.|true' ] \
         && [ "$(ans 3 | jq -r '[.result.content[0].text, (.result.isError | tostring)] | join("|")')" = 'sway did not exit|true' ] \
         && [ "$(ans 4 | jq -r '[.result.content[0].text, (.result.isError | tostring)] | join("|")')" = 'suspending
-the machine did not suspend|true' ] \
+the computer did not suspend|true' ] \
         && [ "$_pn5" = 'suspend is not in the list now|true' ] \
         && ok "power, refused: what logind will not do is said in its own words, a compositor that does not exit and a suspend that does not start are said, and a machine that cannot suspend has no suspend step to take; each an error" \
         || bad "power refusals" "$(cat "$H/mcp.out") | $_pn5"
@@ -16365,7 +16374,7 @@ the machine did not suspend|true' ] \
     [ "$out" = 'suspending' ] && [ "$(cat "$HOME/power.log")" = "$(printf 'swaylock\nsudo /usr/bin/zzz')" ] && ok "desktop power suspend: the screen locks first, then zzz through the rule (#72)" || bad "power suspend" "$out $(cat "$HOME/power.log" 2>&1)"
     printf '#!/bin/sh\ncase "$*" in *"-x sway") echo 4242 ;; *) exit 1 ;; esac\n' > "$H/.local/bin/pgrep"; chmod +x "$H/.local/bin/pgrep"
     rm -f "$HOME/power.log"; out=$(SPARK_SHELL_SYS=$S env -u WAYLAND_DISPLAY sh "$SH" desktop power suspend 2>&1 || :); rm -f "$H/.local/bin/pgrep"
-    [ "$out" = 'the desktop could not be locked, so the machine did not suspend' ] && ! grep -q zzz "$HOME/power.log" 2>/dev/null \
+    [ "$out" = 'not suspended: the screen did not lock' ] && ! grep -q zzz "$HOME/power.log" 2>/dev/null \
         && ok "desktop power suspend from outside the desktop (ssh): a desktop it cannot lock keeps the machine up" || bad "power suspend unlocked" "$out $(cat "$HOME/power.log" 2>&1)"
     if [ -n "$py3" ]; then   # the sleep hook's verb, as root's su runs it: no session of its own, the desktop found by its socket in the runtime folder
         # the runtime folder at a short path, gone at the end as tmpd's: a unix socket's path is 108 bytes at most, and
@@ -17144,20 +17153,13 @@ _sw=$(jq -rs 'def side: . == "on" or . == "off";
 case $_sw in [0-9]*' ') ok "provide: every row that is on or off is a switch, one form on every page ($_sw switches)" ;;
     *) bad "on and off rows" "$_sw" ;; esac
 
-# the low battery switches on the battery's page run power's tools there, the answer the battery's rows (line 084;
-# red at #368): the warning off and on and the shut down off and on, each read back from the config; a tool of power's
-# no row of the battery's shows is refused
+# the battery is a group on power, no section (group four): no provider answers to bat, and the dialog refuses it as
+# its first section; power's page turns the low battery switches (test/system_controls_test.py walks them)
 _bwc=$HOME/.config/spark-shell/config; mkdir -p "${_bwc%/*}"; touch "$_bwc"
 _bwr() { sed -n "s/^$1=//p" "$_bwc"; }
-mcp bat "$(call 1 power_battery_warning '{"state":"off"}')"; _bw1=$(_bwr BATTERY_WARNING)
-_bwa=$(ans 1 | jq -c '[.result.isError, ([.result.structuredContent.rows.rows[]?.id | select(startswith("bat:"))] | length > 0)]')
-mcp bat "$(call 2 power_battery_warning '{"state":"on"}')"; _bw2=$(_bwr BATTERY_WARNING)
-mcp bat "$(call 3 power_battery_shutdown '{"state":"off"}')"; _bs1=$(_bwr BATTERY_SHUTDOWN)
-mcp bat "$(call 4 power_battery_shutdown '{"state":"on"}')"; _bs2=$(_bwr BATTERY_SHUTDOWN)
-mcp bat "$(call 5 power_lock)"; _bw3=$(ans 5 | jq -r '.error.message // .result.content[0].text')
-[ "$_bw1 $_bw2 $_bs1 $_bs2 $_bwa" = 'no yes no yes [false,true]' ] && [ "$_bw3" = 'no tool power_lock in bat' ] \
-    && ok "provide: the battery's page turns its low battery warning and its shut down off and on by power's tools, read back from the config, the answer the battery's own rows; power_lock is no tool of its" \
-    || bad "battery page's switches" "$_bw1 $_bw2 $_bs1 $_bs2 $_bwa | $_bw3"
+st=0; _bwo=$(sh "$SH" provide bat </dev/null 2>&1) || st=$?; st2=0; _bwd=$(sh "$SH" dialog bat </dev/null 2>&1) || st2=$?
+[ "$st" != 0 ] && case $_bwo in *"bat is not one"*) true ;; *) false ;; esac && [ "$st2" != 0 ] && case $_bwd in *"bat is not a section: the battery is on power"*) true ;; *) false ;; esac \
+    && ok "provide bat and dialog bat are refused: the battery is a group on power, no section (group four)" || bad "battery no section" "$st $_bwo | $st2 $_bwd"
 # a merged page's moved switch turns through its own section's call (arc 3, red's rule from arc 1's battery bug), read
 # back from the config, off then on: spark's model row is home's, input's tap to click the touchpad's. The answer's rows
 # say their sentences, as a read's do (line 131); tap to click has none

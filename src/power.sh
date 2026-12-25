@@ -13,12 +13,12 @@ power_tool() {   # -> systemd | sudo | nothing
     elif [ -s "$STATE_DIR/power.sudoers" ] && command -v sudo >/dev/null 2>&1; then echo sudo; fi
 }
 power_sleeps() { grep -qwE 'mem|freeze' "$BAR_SYS/power/state" 2>/dev/null; }
-power_why() { if [ "$(init_shape)" = runit ]; then tl 'restart and shut down: spark-shell on desktop at a terminal sets them up (sudo once)'; else tl 'restart and shut down: no logind or sudo rule here'; fi; echo; }
+power_why() { if [ "$(init_shape)" = runit ]; then tl 'no restart or shut down -- finish setup'; else tl 'no restart or shut down: no logind or sudo rule'; fi; echo; }
 power_closes() {   # -> what logout, restart and shutdown close: "closes 2 windows: firefox, foot", "nothing open to close"
     wm_session || { tl 'closes everything open'; echo; return 0; }
     _pcj=$(win_facts | jq -r '[.windows[]? | .label | split(": ")[0]] as $a | ($a | length | tostring) + "\t" + ($a | unique | join(", "))' 2>/dev/null) || { tl 'closes every window'; echo; return 0; }
     _pcn=$(printf '%s' "$_pcj" | cut -f1); _pca=$(printf '%s' "$_pcj" | cut -f2-)
-    case ${_pcn:-0} in 0) tl 'nothing open to close' ;; *) tln "$_pcn" 'closes %s window: %s' 'closes %s windows: %s' "$_pca" ;; esac; echo
+    case ${_pcn:-0} in 0) tl 'nothing open to close' ;; *) tln "$_pcn" 'closes %d window: %s' 'closes %d windows: %s' "$_pca" ;; esac; echo
 }
 power_span() {   # -> "3 days", "12 minutes": how long the machine has been up, in the language
     _psu=$(awk '{ s = int($1); if (s >= 172800) print "d", int(s / 86400); else if (s >= 86400) print "d 1"; else if (s >= 7200) print "h", int(s / 3600); else if (s >= 3600) print "h 1"; else print "m", int(s / 60) }' "$BAR_PROC/uptime" 2>/dev/null) || return 0
@@ -36,12 +36,12 @@ power_logind() {   # power_logind KEY DEFAULT -> logind's setting, last drop-in 
     done
     printf '%s' "$_pv"
 }
-power_words() { case $1 in poweroff|halt) echo "$(tl 'shuts down')" ;; reboot|kexec) echo restarts ;; suspend|sleep|hybrid-sleep|suspend-then-hibernate) echo suspends ;; hibernate) echo hibernates ;; lock) echo "$(tl 'locks the screen')" ;; ignore) echo "$(tl 'does nothing')" ;; *) echo "does $1" ;; esac; }   # power_words ACTION -> "shuts down"
+power_words() { case $1 in poweroff|halt) tl 'shut down' ;; reboot|kexec) tl restart ;; suspend|sleep|hybrid-sleep|suspend-then-hibernate) tl suspend ;; hibernate) tl hibernate ;; lock) tl 'lock the screen' ;; ignore) tl nothing ;; *) printf '%s' "$1" ;; esac; echo; }   # power_words ACTION -> "shut down": what a key does, the system's own word where it has none here
 power_keys() {   # -> what the power button and lid do
     if [ "$(init_shape)" = systemd ]; then
-        echo "the power button $(power_words "$(power_logind HandlePowerKey poweroff)")"
-        ! ls "$BAR_PROC"/acpi/button/lid/*/state >/dev/null 2>&1 || echo "closing the lid $(power_words "$(power_logind HandleLidSwitch suspend)")"
-    elif pgrep -x acpid >/dev/null 2>&1; then echo "$(tl 'the power button and the lid: acpid decides (/etc/acpi/handler.sh)%s' "$([ ! -s "$STATE_DIR/power.sleep" ] || printf ', the desktop locked before a suspend')")"; fi
+        echo "$(tl 'power button: %s' "$(power_words "$(power_logind HandlePowerKey poweroff)")")"
+        ! ls "$BAR_PROC"/acpi/button/lid/*/state >/dev/null 2>&1 || echo "$(tl 'lid closed: %s' "$(power_words "$(power_logind HandleLidSwitch suspend)")")"
+    elif pgrep -x acpid >/dev/null 2>&1; then echo "$(tl 'power button and lid: acpid decides (/etc/acpi/handler.sh)')"; [ ! -s "$STATE_DIR/power.sleep" ] || echo "$(tl 'the desktop locks before a suspend')"; fi
 }
 # The lock around a sleep. Before it the desktop locks first; a lock that is not up then is owed: the machine sleeps
 # as asked, with its screens off, and on waking the lock comes first and the screens come on only once the compositor
@@ -97,20 +97,20 @@ power_lock_wake() {   # on waking: with no lock up, the lock first, whatever the
 power_now() {   # power_now lock|suspend|logout|restart|shutdown -> one line
     case $1 in
         lock) "$REPO/spark-shell" desktop lock || return 1; echo "$(tl locked)" ;;
-        suspend) power_sleeps || { echo "$(tl 'this machine cannot suspend')"; return 1; }
+        suspend) power_sleeps || { echo "$(tl 'this computer cannot suspend')"; return 1; }
             _pt=$(power_tool); [ -n "$_pt" ] || { power_why; return 1; }
-            power_lock_before || { echo "$(tl 'the desktop could not be locked, so the machine did not suspend')"; return 1; }   # locked on waking, or no suspend
-            echo "suspending"
-            if [ "$_pt" = systemd ]; then systemctl suspend >/dev/null 2>&1; else sudo -n /usr/bin/zzz >/dev/null 2>&1; fi || { echo "$(tl 'the machine did not suspend')"; return 1; } ;;
-        logout) wm_up || { echo "log out is the desktop's: Super+Shift+e"; return 1; }
+            power_lock_before || { echo "$(tl 'not suspended: the screen did not lock')"; return 1; }   # locked on waking, or no suspend
+            echo "$(tl suspending)"
+            if [ "$_pt" = systemd ]; then systemctl suspend >/dev/null 2>&1; else sudo -n /usr/bin/zzz >/dev/null 2>&1; fi || { echo "$(tl 'the computer did not suspend')"; return 1; } ;;
+        logout) wm_up || { echo "$(tl 'log out needs the desktop')"; return 1; }
             wm_exit >/dev/null 2>&1 || { echo "$(tl '%s did not exit' "$WM_NAME")"; return 1; }
             echo "$(tl 'logging out')" ;;
         restart|shutdown) _pt=$(power_tool); [ -n "$_pt" ] || { power_why; return 1; }
-            _pc=reboot; _pw=restarting; [ "$1" = restart ] || { _pc=poweroff; _pw="shutting down"; }
-            if [ "$_pt" = systemd ]; then _po=$(systemctl "$_pc" 2>&1) || { echo "$(tl 'could not: %s' "$(printf '%s\n' "$_po" | grep . | tail -1 | scrub_text)")"; return 1; }   # logind refuses while another login is open
-            else _po=$(sudo -n "/usr/bin/$_pc" 2>&1) || { echo "$(tl 'could not: %s' "$(printf '%s\n' "$_po" | grep . | tail -1 | scrub_text)")"; return 1; }; fi
+            _pc=reboot; _pw=$(tl restarting); _pf='could not restart: %s'; [ "$1" = restart ] || { _pc=poweroff; _pw=$(tl 'shutting down'); _pf='could not shut down: %s'; }
+            if [ "$_pt" = systemd ]; then _po=$(systemctl "$_pc" 2>&1) || { echo "$(tl "$_pf" "$(printf '%s\n' "$_po" | grep . | tail -1 | scrub_text)")"; return 1; }   # logind refuses while another login is open
+            else _po=$(sudo -n "/usr/bin/$_pc" 2>&1) || { echo "$(tl "$_pf" "$(printf '%s\n' "$_po" | grep . | tail -1 | scrub_text)")"; return 1; }; fi
             echo "$_pw" ;;
-        *) echo "$(tl '%s is not something power does' "$1")"; return 1 ;;
+        *) echo "$(tl 'power: lock, suspend, logout, restart or shutdown')"; return 1 ;;
     esac
 }
 power_act() {   # power_act ACTION [ARG] -> one line; lock once the dialog closes
@@ -122,7 +122,7 @@ power_act() {   # power_act ACTION [ARG] -> one line; lock once the dialog close
             wm_exec "$REPO/spark-shell desktop power lock" >/dev/null 2>&1 || { echo "$(tl 'could not lock')"; return 1; }
             : > "$TMP/opened"
             _pal=0; while [ "$_pal" -lt 28 ]; do wm_lock_up && { rm -f "$TMP/action.status"; echo "$(tl locked)"; return 0; }; sleep 0.25; _pal=$((_pal + 1)); done
-            echo "$(tl 'the lock did not come up')"; return 1 ;;
+            echo "$(tl 'lock not confirmed')"; return 1 ;;
         suspend) power_now suspend > "$TMP/suspend.out" 2>&1 || { cat "$TMP/suspend.out"; return 1; }
             echo "$(tl 'back from suspend')" ;;
         battery-warning) bat_switch warning "$2" ;;

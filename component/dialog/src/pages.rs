@@ -113,9 +113,10 @@ impl App {
                 path(self.values_from.as_ref().map(|(_, r)| r.title.clone()).unwrap_or_default(), self.list_name(*p))
             }
             // a merged page's list: under the page, the sound page's device (sound / output . device)
-            View::Folder(p, uri) if uri.starts_with(crate::app::VALUES) && self.merged(*p) => {
-                path(tr(crate::settings_tree::page_name(&self.providers[*p].label)), self.list_name(*p))
-            }
+            View::Folder(p, uri) if uri.starts_with(crate::app::VALUES) && self.merged(*p) => path(
+                spark_theme::lang::trc("setting", crate::settings_tree::page_name(&self.providers[*p].label)),
+                self.list_name(*p),
+            ),
             View::Folder(p, uri) if uri.starts_with(crate::app::VALUES) => path(title, self.list_name(*p)),
             View::Folder(..) | View::Steps(_) if !sub.trim().is_empty() => path(title, sub),
             // a workspace shown alone is a level under the place
@@ -245,12 +246,10 @@ mod tests {
         let bar = PageId::of_section("bar").unwrap();
         assert_eq!(bar.trail(), vec![PageId::Home, PageId::Place(SETTINGS_DEST), bar]);
         assert_eq!(bar.group(), Some("appearance"));
-        // the merges (lines 137-143): a section taken in is on its page; battery a level under one
+        // the merges (lines 137-143): a section taken in is on its page; the battery is a group on power
         let mic = PageId::of_section("microphone").unwrap();
         assert_eq!(mic.name(), "sound");
-        let bat = PageId::of_section("bat").unwrap();
-        assert_eq!(bat.parent(), PageId::of_section("power"));
-        assert_eq!(bat.trail().len(), 4);
+        assert!(PageId::of_section("bat").is_none(), "the battery is a group on power, no page");
         assert_eq!(PageId::of_section("firewall"), PageId::of_section("vpn"), "the firewall is on network");
     }
 }

@@ -68,6 +68,7 @@ python3 -m py_compile test/layout_desktop_proof.py test/modules_check.py test/pa
 if [ "$(uname)" = Darwin ]; then
     SPARK_SHELL_NO_APPLY=1 /usr/bin/python3 test/terminal_test.py >/dev/null || bad "terminal_test"
 fi
+python3 -m py_compile test/system_controls_test.py || bad "python syntax: system_controls_test"
 
 # --- 3. docs, script and templates stay ASCII (read on a console) -----
 tab=$(printf '\t')

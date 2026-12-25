@@ -35,8 +35,8 @@
   link-local only) and the address, the gateway and the dns as typed
   rows. Off and link-local only are NetworkManager's, not dhcpcd's.
   On automatic the address is dimmed and the gateway is a fact with
-  its value, or no row when none is known; on manual it is typed. "ip settings" is
-  "ip address" everywhere, and "fixed" is "manual".
+  its value, or no row when none is known; on manual it is typed.
+  "ip settings" is "ip address" everywhere, and "fixed" is "manual".
 - Wi-fi has a switch for its radio first, then the networks, join a
   hidden network and the ip address. The switch turns the radio
   through NetworkManager, iwd or rfkill. Where none of them can, the
@@ -81,6 +81,81 @@
 - An old clone's lan and bt mcp servers are removed on update, as the
   other old sections are.
 - The wi-fi and bluetooth rows say no how-to line under them.
+- Updates says how long ago up to date was known when the last fetch
+  is more than a day old: up to date, 3 days ago.
+- The account type of a user asks for the password where sudo asks
+  one. Removing a user asks one question of three answers: keep
+  working, remove and keep the home folder, remove and delete it.
+- A printer's color and two-sided are switches where the printer only
+  turns them on and off.
+- About is one page under system that scrolls: spark-shell's version,
+  release date, install folder, project, license and credits first,
+  then the computer. Battery, screens and the dialog's own number
+  leave it; copy details still copies every fact.
+- System has four rows: check, updates, processes and about. Updates
+  says up to date or the release available; disk usage leaves it.
+- Processes says memory: 3.1 of 15 gb memory in use, the total the one
+  about shows.
+- Notifications: do not disturb is a switch, then clear all, dimmed
+  with nothing on the screen, then the history with each app at the
+  end of its row. Enter on one shows it on the screen again.
+- desktop notifications restore takes the id of a notification in the
+  history.
+- Power has no headings: lock and log out, then suspend, restart and
+  shut down, each with the windows it closes as its sentence and its
+  key spelled as the key row spells it (Super+Esc, Super+Shift+E).
+- The battery is a group at the end of power, not a page, and
+  spark-shell dialog bat and provide bat are refused: charge
+  (80%, discharging, 2:00), maximum capacity, charge cycles and
+  power draw, then the switches warn at 15% and shut down at 3%.
+- desktop power battery-warning and battery-shutdown turn the low
+  battery switches on or off.
+- Settings names its pages' parts as lists: users, passwords, ai
+  access; lock, log out, shut down; drives, network drives, free
+  space; printers, scanners; do not disturb, history.
+- Storage opens on the first plugged-in drive, else on the system disk,
+  its free space of its size, which opens disk usage. Each other disk inside is one row. A drive of one
+  volume is one row, and eject is its one action: unmount is gone from
+  the page. A disk of more than one partition has a row for each,
+  under its name. An unlocked encrypted volume has lock among its
+  actions; lock and unlock are no longer rows.
+- A network drive is named by its share, its host added only where two
+  share a name. One that is connected carries a dot, one that is not
+  says not connected. Its actions are view and disconnect; view opens
+  its page, with its address, its user, connect at login as a switch
+  and forget.
+- Printing starts with default printer, a pick of the printers, none
+  when no printer is the default. A
+  printer's row says its state and opens its page: print a test page,
+  print as a switch (it was enabled), its preferences, its print jobs
+  and remove printer. Use as default leaves the page.
+- Add a printer puts each printer's kind at the end of its row, and
+  look for printers again is find printers.
+- Each scanner is one row that opens its page: scan a document or a
+  photo there. A document being scanned stands under its scanner: add
+  a page with its count, save the document, move to trash. Look for
+  scanners again is find scanners on the page; scan as PNG is scan as
+  png.
+- Accounts starts with the users, then add a user; your account holds
+  ai access and change password, then groups, then passwords. A user's
+  row says its account type and opens its page: name, full name,
+  account type as a pick, log in as a switch, set password, groups and
+  remove. Your own page holds facts alone. What it may do leaves the
+  page.
+- Remove on a user's page asks first: keep working is lit, remove
+  keeps the home folder, and remove and delete the home folder deletes
+  it. Enter alone removes nothing.
+- Keyring is a switch, on when unlocked, and the passwords show while
+  it is on. Add a password and the saved ones stand under passwords
+  with no heading of their own.
+- The system group's terminal lines, refusals and tool descriptions
+  say the computer, not the machine; a fix for a missing part says
+  finish setup on a page and run
+  spark-shell on desktop in a terminal; counts of users, drives,
+  printers, scanners, problems and checks are said in each language's
+  plural.
+- A low battery notification says Battery at 15%, and at 5% plug in or
+  save your work.
 
 ## v0.238.1
 

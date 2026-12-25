@@ -6329,8 +6329,8 @@ fill 108 461 12 12 f1fa8c
 text 130 457 Main d8dee9 false "dracula"
 text 48 517 Main aeb5c2 false "nada está tocando"
 text 48 577 Small 88c0d0 true "sistema"
-text 48 613 Main aeb5c2 false "reiniciar e desligar: sem regra de logind ou sudo"
-text 48 641 Main aeb5c2 false "aqui"
+text 48 613 Main aeb5c2 false "não é possível reiniciar nem desligar: sem regra"
+text 48 641 Main aeb5c2 false "de logind ou sudo"
 fill 0 689 600 44 4c525e
 fill 0 689 3 44 88c0d0
 text 48 701 Main d8dee9 true "novo lembrete"
@@ -6404,8 +6404,8 @@ fill 108 394 12 12 f1fa8c
 text 130 390 Main d8dee9 false "dracula"
 text 48 450 Main aeb5c2 false "nada está tocando"
 text 48 510 Small 88c0d0 true "sistema"
-text 48 546 Main aeb5c2 false "reiniciar e desligar: sem regra de logind ou sudo"
-text 48 574 Main aeb5c2 false "aqui"
+text 48 546 Main aeb5c2 false "não é possível reiniciar nem desligar: sem regra"
+text 48 574 Main aeb5c2 false "de logind ou sudo"
 text 48 634 Main d8dee9 false "novo lembrete"
 text 48 694 Small 88c0d0 true "timers"
 fill 0 718 600 44 4c525e

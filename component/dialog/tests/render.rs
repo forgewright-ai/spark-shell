@@ -1937,8 +1937,8 @@ fn power_is_five_verbs_and_the_uptime() {
             {"name": "power_lock", "title": "power lock", "description": "Lock the screen.", "inputSchema": {"type": "object", "properties": {}}, "annotations": {"destructiveHint": false}},
             {"name": "power_suspend", "title": "power suspend", "description": "Lock the screen and suspend the machine.", "inputSchema": {"type": "object", "properties": {}}, "annotations": {"destructiveHint": false}},
             {"name": "power_logout", "title": "power logout", "description": "Log out. Every window closes and the session ends.", "inputSchema": {"type": "object", "properties": {}}},
-            {"name": "power_restart", "title": "power restart", "description": "Restart the machine. Everything open closes and it starts again.", "inputSchema": {"type": "object", "properties": {}}},
-            {"name": "power_shutdown", "title": "power shutdown", "description": "Shut the machine down. Everything open closes and the machine turns off.", "inputSchema": {"type": "object", "properties": {}}}
+            {"name": "power_restart", "title": "power restart", "description": "Restart the computer. Everything open closes and it starts again.", "inputSchema": {"type": "object", "properties": {}}},
+            {"name": "power_shutdown", "title": "power shutdown", "description": "Shut down the computer. Everything open closes and it turns off.", "inputSchema": {"type": "object", "properties": {}}}
         ]),
     );
     p.version = "v0.126".into();
