@@ -11444,7 +11444,7 @@ mv "$H/spark.keep" "$H/.local/bin/spark"
 _vl=$(SPARK_LANG=es sh -c "REPO='$REPO'; TMP='$H'; . '$REPO/test/lang_fixture.sh'; . '$REPO/src/vpn.sh'; vpn_request() { return 1; }
     vpn_here() { return 1; }; provide_vpn_rows; vpn_here() { :; }; provide_vpn_rows; provide_vpn_unavailable 'a \"b\" \\ c' 'd'" 2>&1) || :
 _vj=$(printf '%s\n' "$_vl" | jq -r '[.state, .rows[0].text, .rows[0].id, (.rows | length), .short[0]] | join("|")' 2>/dev/null | paste -sd ';' -) || :
-case $_vj in 'no disponible aqu'*'|la VPN necesita acceso a NetworkManager|vpn:unavailable|1|vpn:unavailable;no le'*'do|no se pudieron leer los perfiles de VPN|vpn:unavailable|1|vpn:unavailable;a "b" \ c|d|vpn:unavailable|1|vpn:unavailable')
+case $_vj in 'no disponible|necesita NetworkManager|vpn:unavailable|1|vpn:unavailable;no le'*'do|no se pudieron leer los perfiles de vpn|vpn:unavailable|1|vpn:unavailable;a "b" \ c|d|vpn:unavailable|1|vpn:unavailable')
     ok "provide vpn rows: with no NetworkManager, or no answer from it, the row and its state are in Spanish and the answer is JSON" ;;
     *) bad "vpn rows es" "$_vl" ;;
 esac
@@ -11480,15 +11480,14 @@ if [ "$(uname -s)" != Darwin ]; then
     # no service answers this account: said in a person's words, never as a list of tools; a socket kept to a group names the group
     mv "$H/.local/bin/wpa_cli" "$H/wpa_cli.keep"; printf '#!/bin/sh\nexit 1\n' > "$H/.local/bin/wpa_cli"; chmod +x "$H/.local/bin/wpa_cli"
     mcp wifi "$(rq 3 resources/read '{"uri":"spark-shell://wifi/rows"}')"
-    ans 3 | jq -r '.result.contents[0].text' | jq -e '[.rows[] | [.text, (.muted // false), .tool]] == [["wi-fi is not available: no service is running", false, null], ["NetworkManager, iwd or wpa_supplicant", true, null]]' >/dev/null \
+    ans 3 | jq -r '.result.contents[0].text' | jq -e '[.rows[] | [.text, (.muted // false), .tool]] == [["no wi-fi service is running", false, null], ["start NetworkManager, iwd or wpa_supplicant", true, null]]' >/dev/null \
         && ok "provide wifi rows: with no service answering, the page says so and names the three services in a muted line, not their tools" || bad "wifi no service" "$(ans 3 | head -c 900)"
     if [ "$(id -u)" != 0 ]; then   # root opens every folder, so a closed one is a user's case only
         mkdir -p "$H/root/run/wpa_supplicant"; chmod 000 "$H/root/run/wpa_supplicant"
-        _wg=$(ls -ld "$H/root/run/wpa_supplicant" | awk '{ print $4 }')
         mcp wifi "$(rq 3 resources/read '{"uri":"spark-shell://wifi/rows"}')"
         chmod 700 "$H/root/run/wpa_supplicant"; rmdir "$H/root/run/wpa_supplicant"
-        ans 3 | jq -r '.result.contents[0].text' | jq -e --arg g "$_wg" '[.rows[] | [.text, (.muted // false), .tool]] == [["this account may not manage wi-fi", false, null], ["it is for " + (if $g == "root" then "root alone" else "members of the group " + $g end), true, null]]' >/dev/null \
-            && ok "provide wifi rows: where wpa_supplicant keeps its socket to a group this account is not in, the page says so and names the group" || bad "wifi not this account" "$(ans 3 | head -c 900)"
+        ans 3 | jq -r '.result.contents[0].text' | jq -e '[.rows[] | [.text, .columns, .tool]] == [["wi-fi", ["needs an administrator"], null]]' >/dev/null \
+            && ok "provide wifi rows: where wpa_supplicant keeps its socket to a group this account is not in, the page says wi-fi needs an administrator, one fact" || bad "wifi not this account" "$(ans 3 | head -c 900)"
     fi
     mv "$H/wpa_cli.keep" "$H/.local/bin/wpa_cli"; rm -f "$H/.local/state/spark-shell/panel/wifi.scan"
     # the library ends without a word, as a crash does: the page names what it could not read, never a row with no name

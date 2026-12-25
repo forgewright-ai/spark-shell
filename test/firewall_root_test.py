@@ -338,7 +338,7 @@ root_try() { root_do mkdir -p "$(dirname "$2")" && cp "$1" "$2" && chmod "${3:-0
         reason = 'native firewall authentication was denied or no agent is available'
         state.write_text(json.dumps({'status': 'failed', 'receipt': reason}))
         page = json.loads(self.said('firewall_unavailable', str(state)))
-        self.assertEqual((page['state'], [row['text'] for row in page['rows']]), ('unavailable', [reason]))
+        self.assertEqual((page['state'], [row['text'] for row in page['rows']]), ('not available', [reason]))
 
     def test_on_and_off_is_the_one_switch_every_page_has_and_a_trial_has_none(self):
         state = self.fixture.base / 'rows.json'
