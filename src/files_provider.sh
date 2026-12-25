@@ -190,7 +190,7 @@ files_trash_rows() {   # -> the rows of your home's trash, the newest first, the
         function pt(s) { sub(/\./, dp, s); return s }   # the decimal mark of the language
         function when(d) { if (d == today) return "today"; if (d == yday) return "yesterday"; if (substr(d, 1, 4) == year) return substr(d, 7, 2) " " mon[substr(d, 5, 2) + 0]; return substr(d, 1, 4) }
         BEGIN {
-            split(M, mon, " ")
+            split(tolower(M), mon, " ")   # months lower case, as every word of a row (group six)
             while ((getline l < stats) > 0) { split(l, sf, us); q = substr(l, length(sf[1] sf[2] sf[3] sf[4] sf[5]) + 6); k = q; sub(/.*\//, "", k); t[k] = tolower(sf[1]); z[k] = sf[2] }
         }
         {

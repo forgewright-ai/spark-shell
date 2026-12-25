@@ -79,7 +79,7 @@
   your language.
 - Home dialog: file types shows its value at the right, and text
   size lists its sizes beside the page at full screen.
-- Calendar and files: days and months are lower case, and the
+- Calendar, files and notes: days and months are lower case, and the
   calendar no longer repeats the lit row at its foot.
 - Clock: a synced clock is said as synced in every language.
 - Apps: each app row is as tall as other rows, names stand in one

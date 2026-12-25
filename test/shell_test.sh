@@ -6150,7 +6150,7 @@ out=$(NL notes open jabra.md)
 printf '%s\n' "$out" | grep -qx 'a note opens on the desktop: \(.*/\)\{0,1\}notes/jabra\.md is the file' && ok "notes open: with no desktop the line says where the note is" || bad "notes open no desktop" "$out"
 rm -rf "$H/xno"
 j=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://notes/rows"}}' | SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" provide notes 2>/dev/null | jq -r 'select(.id == 2) | .result.contents[0].text')
-printf '%s' "$j" | jq -e '([.rows[] | select(.text == "jabra.md")][0] | .group == null and .columns == ["01 Jan"] and .end == true and .tool.name == "notes_open")
+printf '%s' "$j" | jq -e '([.rows[] | select(.text == "jabra.md")][0] | .group == null and .columns == ["01 jan"] and .end == true and .tool.name == "notes_open")
     and ([.rows[] | select(.id == "notes:new")][0] | .tool.name == "notes_new") and (.state | test("^[0-9]+ notes$"))' >/dev/null \
     && ok "provide notes: a note's row, its date at its end and no group over it, Enter opens it; the state counts the notes" || bad "provide notes" "$j"
 # the reminders read today and tomorrow off the clock: in a zone where it is about noon now, a run that crosses
@@ -6372,7 +6372,7 @@ c0=$(grep -c . "$HOME/chime.log" 2>/dev/null || :); SWAYSOCK=$H/sock PATH="$H/lx
 [ "${c0:-0}" = 0 ] && [ "${c1:-0}" = 1 ] && ok "a reminder due: check and bar look without ringing; the bar's own pass rings it once" || bad "look rings" "check/bar=$c0 then bar status=$c1"
 rm -f "$HOME/calendar/look.ics"
 # notes and reminders as commands of their own; the notes list in the machine's zone, as the note's Jan 1 was set in
-out=$(unset TZ; SWAYSOCK=$H/sock EDITOR=true PATH="$H/lx:$PATH" sh "$SH" notes 2>&1); printf '%s\n' "$out" | grep -q '^  [a-zA-Z].* *groceries for the weekend.md$' && printf '%s\n' "$out" | grep -q '^  01 Jan  *jabra.md$' \
+out=$(unset TZ; SWAYSOCK=$H/sock EDITOR=true PATH="$H/lx:$PATH" sh "$SH" notes 2>&1); printf '%s\n' "$out" | grep -q '^  [a-zA-Z].* *groceries for the weekend.md$' && printf '%s\n' "$out" | grep -q '^  01 jan  *jabra.md$' \
     && ok "spark-shell notes: each note with its date, the newest first" || bad "notes command" "$out"
 [ "$(sh "$SH" notes add 'groceries for the weekend: eggs' 2>&1)" = 'added to groceries for the weekend.md: eggs' ] && [ "$(sh "$SH" notes find eggs 2>&1)" = "1 note says eggs $(printf '\302\267') groceries for the weekend.md: eggs" ] \
     && ok "spark-shell notes add and find" || bad "notes add/find command" "$(sh "$SH" notes find eggs 2>&1)"
@@ -10170,12 +10170,12 @@ fday() {
     _fdd=$(date -d "@$_fdt" +%Y%m%d 2>/dev/null || date -r "$_fdt" +%Y%m%d)
     if [ "$_fdd" = "$(date -d "@$_fdn" +%Y%m%d 2>/dev/null || date -r "$_fdn" +%Y%m%d)" ]; then echo today
     elif [ "$_fdd" = "$(date -d "@$((_fdn - 86400))" +%Y%m%d 2>/dev/null || date -r "$((_fdn - 86400))" +%Y%m%d)" ]; then echo yesterday
-    elif [ "${_fdd%????}" = "$(date -d "@$_fdn" +%Y 2>/dev/null || date -r "$_fdn" +%Y)" ]; then LC_ALL=C date -d "@$_fdt" '+%d %b' 2>/dev/null || LC_ALL=C date -r "$_fdt" '+%d %b'
+    elif [ "${_fdd%????}" = "$(date -d "@$_fdn" +%Y 2>/dev/null || date -r "$_fdn" +%Y)" ]; then { LC_ALL=C date -d "@$_fdt" '+%d %b' 2>/dev/null || LC_ALL=C date -r "$_fdt" '+%d %b'; } | tr 'A-Z' 'a-z'   # months lower case (group six)
     else echo "${_fdd%????}"; fi
 }
 fwide() {   # fwide FILE -> a pattern for the wide list's date of FILE (stamp(), src/files.sh): "DD Mon YYYY" from another year, else fday's and the time
     _fwd=$(fday "$1")
-    case $_fwd in [0-9][0-9][0-9][0-9]) _fwt=$(stat -c %Y "$1" 2>/dev/null || stat -f %m "$1"); printf '^%s$' "$(LC_ALL=C date -d "@$_fwt" '+%d %b %Y' 2>/dev/null || LC_ALL=C date -r "$_fwt" '+%d %b %Y')" ;;
+    case $_fwd in [0-9][0-9][0-9][0-9]) _fwt=$(stat -c %Y "$1" 2>/dev/null || stat -f %m "$1"); printf '^%s$' "$({ LC_ALL=C date -d "@$_fwt" '+%d %b %Y' 2>/dev/null || LC_ALL=C date -r "$_fwt" '+%d %b %Y'; } | tr 'A-Z' 'a-z')" ;;
         *) printf '^%s [0-9][0-9]:[0-9][0-9]$' "$_fwd" ;; esac
 }
 F=$H/files; mkdir -p "$F/docs/deep/x" "$F/.secret"; printf 'hello\nworld\n' > "$F/notes.md"; printf 'x\000y' > "$F/blob.txt"; printf 'p' > "$F/pic.png"
