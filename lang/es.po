@@ -12978,3 +12978,6 @@ msgstr "abierto ahora: ciérralo y ejecuta spark-shell off de nuevo"
 
 msgid "could not be written now: run spark-shell off again"
 msgstr "no se pudo escribir ahora: ejecuta spark-shell off de nuevo"
+
+msgid "greetd has no PAM file -- install greetd again"
+msgstr "greetd no tiene archivo PAM -- instala greetd de nuevo"

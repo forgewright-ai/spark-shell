@@ -12307,6 +12307,29 @@ EOF
     mkdir -p "$H/root/etc/pam.d" "$H/root/etc/default"; printf 'LANG=pt_PT.UTF-8\n' > "$H/root/etc/default/locale"; printf '#%%PAM-1.0\nsession include system-auth\n' > "$H/root/etc/pam.d/greetd"; cp "$H/root/etc/pam.d/greetd" "$H/greetd.pam"
     LC on login --yes >/dev/null 2>&1 || :; cmp -s "$H/root/etc/pam.d/greetd" "$H/greetd.pam" && ok "Fedora: its language comes from /etc/profile.d: greetd's PAM file is left alone" || bad "fedora locale" "$(cat "$H/root/etc/pam.d/greetd")"
     out=$(LC check 2>&1 || :); printf '%s\n' "$out" | grep -q '^ok     login        the login screen takes tty1 at boot, tty2 keeps the console login$' && ok "Fedora: check says the login screen is set up" || bad "fedora check" "$(printf '%s\n' "$out" | grep login)"
+    # Fedora 45 and Tumbleweed ship greetd's PAM file in /usr/lib/pam.d alone (a cat of /etc's ended the install there): on
+    # login reads it there and writes to a copy in /etc, which off login takes away while it is the copy as made; with no
+    # file at all, one line and the run goes on
+    lv=$H/root/usr/lib/pam.d; mkdir -p "$lv"; rm -f "$H/root/etc/pam.d/greetd"
+    printf '#%%PAM-1.0\nauth substack system-auth\nsession include system-auth\n' > "$lv/greetd"; cp "$lv/greetd" "$H/greetd.pam"
+    printf '#%%PAM-1.0\nauth include login\n' > "$lv/greetd-greeter"; printf '#%%PAM-1.0\nauth required pam_unix.so\n' > "$H/root/etc/pam.d/system-auth"
+    printf '#!/bin/sh\nexit 0\n' > "$H/lx/gnome-keyring-daemon"; chmod +x "$H/lx/gnome-keyring-daemon"
+    st=0; out=$(LC on login --yes 2>&1) || st=$?
+    [ "$st" -eq 0 ] && printf '%s\n' "$out" | grep -q '^ok     login        the login password opens the keyring (/etc/pam.d/greetd)$' && ! printf '%s\n' "$out" | grep -q 'No such file' \
+        && cmp -s "$lv/greetd" "$H/greetd.pam" && [ "$(head -3 "$H/root/etc/pam.d/greetd")" = "$(cat "$H/greetd.pam")" ] && [ "$(grep -c pam_gnome_keyring "$H/root/etc/pam.d/greetd")" = 2 ] \
+        && [ -e "$le/keyring.pam" ] && [ -e "$le/pam.made" ] && [ ! -e "$H/root/etc/pam.d/greetd-greeter" ] \
+        && ok "Fedora: greetd's PAM file in /usr/lib/pam.d alone: on login reads it there, writes the keyring's lines to a copy in /etc, recorded; the package's greetd-greeter there is left alone" || bad "fedora pam usr lib" "st=$st $out $(cat "$H/root/etc/pam.d/greetd" 2>&1)"
+    out=$(LC off login 2>&1)
+    [ ! -e "$H/root/etc/pam.d/greetd" ] && cmp -s "$lv/greetd" "$H/greetd.pam" && [ -f "$lv/greetd-greeter" ] && [ ! -e "$le" ] \
+        && ok "Fedora: off login takes away the copy in /etc it made; the package's file in /usr/lib/pam.d is as it was" || bad "fedora pam usr lib off" "$out $(ls "$H/root/etc/pam.d" "$le" 2>&1)"
+    LC on login --yes >/dev/null 2>&1 || :; printf 'session optional pam_motd.so\n' >> "$H/root/etc/pam.d/greetd"; out=$(LC off login 2>&1)
+    [ -f "$H/root/etc/pam.d/greetd" ] && ! grep -q pam_gnome_keyring "$H/root/etc/pam.d/greetd" && grep -qx 'session optional pam_motd.so' "$H/root/etc/pam.d/greetd" && [ ! -e "$le" ] \
+        && ok "Fedora: a copy in /etc changed by hand since on login stays at off login, without the keyring's lines" || bad "fedora pam copy changed" "$out $(cat "$H/root/etc/pam.d/greetd" 2>&1)"
+    rm -f "$H/root/etc/pam.d/greetd" "$lv/greetd"; out=$(LC on login --yes 2>&1 || :)
+    [ "$(printf '%s\n' "$out" | grep -c '^todo   login        greetd has no PAM file -- install greetd again$')" = 1 ] \
+        && printf '%s\n' "$out" | grep -q '^ok     login        the login screen takes tty1 from the next boot (tty2 keeps the console login)$' && [ -e "$H/root/units/greetd.service" ] && [ ! -e "$H/root/etc/pam.d/greetd" ] \
+        && ok "Fedora: no PAM file for greetd anywhere: one line says so, and on login goes on to the end" || bad "fedora pam none" "$out"
+    rm -f "$H/lx/gnome-keyring-daemon"
     login_root opensuse
     mkdir -p "$H/root/run/systemd/system" "$H/root/units"; : > "$H/root/units/getty@tty1.service"; : > "$H/root/usr/bin/greetd"
     st=0; out=$(LC on login --yes 2>&1) || st=$?

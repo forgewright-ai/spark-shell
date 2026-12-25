@@ -491,7 +491,7 @@ jobs:
     needs: [lint, plan]   # no build: they start at lint's end, not every build's (CI's cut, 2026-12-19)
     if: contains(format(' {0} ', needs.plan.outputs.jobs), ' fedora ')
     runs-on: ubuntu-latest
-    container: mirror.gcr.io/library/fedora:44@sha256:43b29f65a41eb9c35e1cd5323e3bdf3b655c2357a9f4f1ff2f9c2798e5045d80   # a versioned release: pinned, bump the digest with the next Fedora
+    container: mirror.gcr.io/library/fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c   # a versioned release: pinned, bump the digest with the next Fedora
     timeout-minutes: 32   # the suite cuts itself at 25 (1500 s)
     # its parts in two runners, as Arch's are: with bash as sh and the eight side by side on one, the longest part
     # took 1219 s of the 1500 on 2026-12-13 (run 49152774179; 743 s three days before), one slow day from a cut with
@@ -637,7 +637,7 @@ jobs:
             proof: dbus keepassxc qt6-wayland
           - family: fedora
             distro: fedora
-            image: fedora:44@sha256:43b29f65a41eb9c35e1cd5323e3bdf3b655c2357a9f4f1ff2f9c2798e5045d80
+            image: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
             # dnf leaves a mirror slower than 100 KB/s for 30 s for the next one (#290, two silent 10-minute stalls)
             prep: printf 'minrate=100k\ntimeout=30\n' >> /etc/dnf/dnf.conf && dnf install -y -q git jq diffutils shadow-utils util-linux >/dev/null
             install: dnf install -y -q

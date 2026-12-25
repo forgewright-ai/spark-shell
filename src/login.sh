@@ -472,25 +472,46 @@ login_screen_apply() {   # the login rows of `on` with LOGIN=yes
 # The vault opens with the login password: greetd's PAM file takes gnome-keyring's module where its stack does not
 # already (Void's greetd does; Debian's, Arch's and others' do not), in two lines spark-shell marks and off login takes away
 GREETD_PAM=etc/pam.d/greetd
+# PAM reads /etc/pam.d's file of a name, else the one the package ships in /usr/lib/pam.d (Fedora's and openSUSE's
+# greetd since 2026-09): every read here does the same. A write goes to /etc alone, an administrator's own copy, which
+# off login takes away while it is the package's file as it was copied (pam.made holds its cksum)
+pam_file() {   # pam_file NAME -> the PAM file of NAME under ROOT, without the first slash; nothing where neither is
+    for _pfd in etc/pam.d usr/lib/pam.d; do
+        if [ -f "$ROOT/$_pfd/$1" ]; then printf '%s' "$_pfd/$1"; return 0; fi
+    done
+}
 LOGIN_KEYRING_MARK='# spark-shell: the login password opens the keyring (spark-shell off login removes these lines)'
 login_keyring_in() {   # -> 0 when greetd's PAM stack names gnome-keyring's module: its file, or a file it includes
-    [ -f "$ROOT/$GREETD_PAM" ] || return 1
-    grep -q 'pam_gnome_keyring\.so' "$ROOT/$GREETD_PAM" 2>/dev/null && return 0
-    for _lki in $(awk '($1 == "@include") { print $2 } ($2 == "include" || $2 == "substack") { print $3 }' "$ROOT/$GREETD_PAM" 2>/dev/null); do
+    _lkf=$(pam_file greetd); [ -n "$_lkf" ] || return 1
+    grep -q 'pam_gnome_keyring\.so' "$ROOT/$_lkf" 2>/dev/null && return 0
+    for _lki in $(awk '($1 == "@include") { print $2 } ($2 == "include" || $2 == "substack") { print $3 }' "$ROOT/$_lkf" 2>/dev/null); do
         case $_lki in */*|'') continue ;; esac
-        grep -q 'pam_gnome_keyring\.so' "$ROOT/etc/pam.d/$_lki" 2>/dev/null && return 0
+        _lkg=$(pam_file "$_lki"); [ -n "$_lkg" ] || continue
+        grep -q 'pam_gnome_keyring\.so' "$ROOT/$_lkg" 2>/dev/null && return 0
     done
     return 1
 }
-login_pam_lines() {   # -> greetd's PAM file, its last line ended, for spark-shell's own lines to follow
-    cat "$ROOT/$GREETD_PAM"; [ -z "$(tail -c1 "$ROOT/$GREETD_PAM")" ] || echo
+login_pam_lines() {   # -> greetd's PAM file (/etc's, else the package's), its last line ended, for spark-shell's own lines to follow
+    _lpf=$(pam_file greetd)
+    cat "$ROOT/$_lpf"; [ -z "$(tail -c1 "$ROOT/$_lpf")" ] || echo
+}
+login_pam_put() {   # login_pam_put RECORD -- $TMP/greetd.pam onto /etc/pam.d/greetd, RECORD kept; false when it could not be written. Where
+    # only the package's file was there, the one in /etc is spark-shell's: pam.made holds the cksum of that file
+    _lpp=$(pam_file greetd)
+    root_try "$TMP/greetd.pam" "$ROOT/$GREETD_PAM" || return 1
+    if [ "$_lpp" != "$GREETD_PAM" ] && [ -n "$_lpp" ]; then cksum < "$ROOT/$_lpp" > "$TMP/pam.made"; root_put "$TMP/pam.made" "$ROOT/$LOGIN_ETC/pam.made"; fi
+    login_record "$1"
+}
+login_pam_missing() {   # one line where greetd has no PAM file: nothing to add lines to, and the run goes on
+    row todo login "$(tl 'greetd has no PAM file -- install greetd again')"; acting=0
 }
 login_keyring_apply() {   # on login's keyring row: greetd's PAM opens the vault with the login password
     command -v gnome-keyring-daemon >/dev/null 2>&1 || return 0   # no keyring installed: nothing to open
     login_keyring_in && { ok login "the login password opens the keyring (/$GREETD_PAM)"; return 0; }
+    [ -n "$(pam_file greetd)" ] || { login_pam_missing; return 0; }
     need login "the login password opens the keyring: two lines in /$GREETD_PAM (sudo)" && login_root on || return 0
     { login_pam_lines; printf '%s\n-auth optional pam_gnome_keyring.so\n-session optional pam_gnome_keyring.so auto_start\n' "$LOGIN_KEYRING_MARK"; } > "$TMP/greetd.pam"
-    if root_try "$TMP/greetd.pam" "$ROOT/$GREETD_PAM"; then login_record keyring.pam; ok login "the login password opens the keyring (/$GREETD_PAM)"
+    if login_pam_put keyring.pam; then ok login "the login password opens the keyring (/$GREETD_PAM)"
     else row todo login "greetd's PAM file could not be written${root_why:+: $root_why} -- spark-shell on login again"; acting=0; fi
 }
 # The system's language: Debian keeps it in /etc/default/locale, and PAM alone reads it for a session. Its greetd includes
@@ -500,32 +521,35 @@ login_keyring_apply() {   # on login's keyring row: greetd's PAM opens the vault
 LOGIN_LOCALE=etc/default/locale
 LOGIN_LOCALE_MARK='# spark-shell: the desktop has the language of the system (spark-shell off login removes these lines)'
 login_locale_in() {   # login_locale_in [FILE DEPTH] -> 0 when a session line of greetd's PAM stack reads the system's language: its file, or one it includes, three deep
-    [ -f "$ROOT/${1:-$GREETD_PAM}" ] && [ "${2:-0}" -le 3 ] || return 1
-    awk '$1 ~ /^-?session$/ && /pam_env\.so/ && /envfile=\/etc\/(default\/locale|locale\.conf)([ \t]|$)/ { f = 1 } END { exit !f }' "$ROOT/${1:-$GREETD_PAM}" 2>/dev/null && return 0
-    for _lli in $(awk '($1 == "@include") { print $2 } ($1 ~ /^-?session$/ && ($2 == "include" || $2 == "substack")) { print $3 }' "$ROOT/${1:-$GREETD_PAM}" 2>/dev/null); do
+    _llf=${1:-$(pam_file greetd)}
+    [ -n "$_llf" ] && [ -f "$ROOT/$_llf" ] && [ "${2:-0}" -le 3 ] || return 1
+    awk '$1 ~ /^-?session$/ && /pam_env\.so/ && /envfile=\/etc\/(default\/locale|locale\.conf)([ \t]|$)/ { f = 1 } END { exit !f }' "$ROOT/$_llf" 2>/dev/null && return 0
+    for _lli in $(awk '($1 == "@include") { print $2 } ($1 ~ /^-?session$/ && ($2 == "include" || $2 == "substack")) { print $3 }' "$ROOT/$_llf" 2>/dev/null); do
         case $_lli in */*|'') continue ;; esac
-        if (login_locale_in "etc/pam.d/$_lli" $((${2:-0} + 1))); then return 0; fi   # its own shell: the names of this turn stay
+        _llg=$(pam_file "$_lli"); [ -n "$_llg" ] || continue
+        if (login_locale_in "$_llg" $((${2:-0} + 1))); then return 0; fi   # its own shell: the names of this turn stay
     done
     return 1
 }
 login_locale_lost() {   # -> 0 when the system names a language that a desktop started by greetd would not have
-    [ "$DISTRO" = debian ] && [ -f "$ROOT/$GREETD_PAM" ] && grep -Eq '^[[:space:]]*(export[[:space:]]+)?(LANG|LC_[A-Z]+)=.' "$ROOT/$LOGIN_LOCALE" 2>/dev/null && ! login_locale_in
+    [ "$DISTRO" = debian ] && [ -n "$(pam_file greetd)" ] && grep -Eq '^[[:space:]]*(export[[:space:]]+)?(LANG|LC_[A-Z]+)=.' "$ROOT/$LOGIN_LOCALE" 2>/dev/null && ! login_locale_in
 }
 login_locale_apply() {   # on login's language row: greetd's PAM reads the system's language, where nothing in its stack does
     login_locale_lost || return 0
     need login "the desktop has the language of the system: one line in /$GREETD_PAM (sudo)" && login_root on || return 0
     { login_pam_lines; printf '%s\nsession optional pam_env.so readenv=1 envfile=/%s\n' "$LOGIN_LOCALE_MARK" "$LOGIN_LOCALE"; } > "$TMP/greetd.pam"
-    if root_try "$TMP/greetd.pam" "$ROOT/$GREETD_PAM"; then login_record locale.pam; ok login "the desktop has the language of the system (/$GREETD_PAM reads /$LOGIN_LOCALE)"
+    if login_pam_put locale.pam; then ok login "the desktop has the language of the system (/$GREETD_PAM reads /$LOGIN_LOCALE)"
     else row todo login "greetd's PAM file could not be written${root_why:+: $root_why} -- spark-shell on login again"; acting=0; fi
 }
-# The login screen's own session goes through greetd-greeter, where a family ships one (Debian's includes login). Where
+# The login screen's own session goes through greetd-greeter, where a family ships one (Debian's includes login; Fedora's
+# is in /usr/lib/pam.d). Where
 # none is shipped (Void) greetd takes its own file for it, and with gnome-keyring installed that started a keyring for
 # the login screen's account at each start: spark-shell writes greetd-greeter there, the system's login stack alone
 GREETD_GREETER_PAM=etc/pam.d/greetd-greeter
 login_greeter_pam_apply() {
-    [ ! -f "$ROOT/$GREETD_GREETER_PAM" ] || return 0
+    [ -z "$(pam_file greetd-greeter)" ] || return 0
     login_keyring_in || return 0   # no keyring in greetd's stack: the login screen starts none
-    [ -f "$ROOT/etc/pam.d/login" ] || return 0
+    [ -n "$(pam_file login)" ] || return 0
     need login "the login screen's own session with its own PAM stack, no keyring for its account: /$GREETD_GREETER_PAM (sudo)" && login_root on || return 0
     printf '#%%PAM-1.0\n# written by spark-shell -- spark-shell off login removes it\n# the login screen'"'"'s own session: the system'"'"'s login stack, and no keyring for its account\nauth     include login\naccount  include login\npassword include login\nsession  include login\n' > "$TMP/greetd-greeter.pam"
     if root_try "$TMP/greetd-greeter.pam" "$ROOT/$GREETD_GREETER_PAM"; then login_record greeter.pam; ok login "the login screen's own session has its own PAM stack, with no keyring (/$GREETD_GREETER_PAM)"
@@ -557,6 +581,12 @@ login_locale_off() {   # by the record: the marked line out of greetd's PAM file
     if root_try "$TMP/greetd.pam" "$ROOT/$GREETD_PAM"; then root_do rm -f "$ROOT/$LOGIN_ETC/locale.pam"; ok login "greetd's PAM file has no line of the language from spark-shell"
     else row todo login "greetd's PAM file keeps spark-shell's language line -- spark-shell off login again"; fi
 }
+login_pam_made_off() {   # by the record: the /etc/pam.d/greetd spark-shell made goes once its lines are out, where it is the copy as made
+    login_rec pam.made || return 0
+    ! login_rec keyring.pam && ! login_rec locale.pam || return 0   # lines of ours still in it: it stays, and its record
+    if [ -f "$ROOT/$GREETD_PAM" ] && [ "$(cksum < "$ROOT/$GREETD_PAM")" = "$(cat "$ROOT/$LOGIN_ETC/pam.made")" ]; then root_do rm -f "$ROOT/$GREETD_PAM"; fi   # changed since: the administrator's, kept
+    login_unrecord pam.made
+}
 login_screen_off() {   # by the records alone: the boot back to getty, the screen's files gone once greetd stopped
     [ "$OS" != Darwin ] && login_screen_traces || return 0
     row_part=login
@@ -577,6 +607,7 @@ login_screen_off() {   # by the records alone: the boot back to getty, the scree
     root_do rm -f "$ROOT/$LOGIN_SUDOERS"
     login_keyring_off
     login_locale_off
+    login_pam_made_off
     login_greeter_pam_off
     if greetd_live || [ "$_pending" = 1 ]; then
         row todo login "the login screen runs until the next boot, then tty1 has the console login -- spark-shell off login again after it removes the rest"; acting=0
