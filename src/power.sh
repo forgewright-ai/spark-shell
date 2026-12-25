@@ -355,8 +355,7 @@ panel_act_sound() {   # the output and microphone steps: the device, the volume,
         unmute) snd_apply "$_p" unmuted ;;
         *) if [ "$_p" = output ]; then echo "$(tl '%s is not an output command: use, volume, adjust, mute, unmute' "$_a")"; else echo "$(tl '%s is not a microphone command: use, volume, adjust, mute, unmute' "$_a")"; fi; return 1 ;;
     esac || return 1
-    bar_redraw
-   # as after the bar's own keys: without it the bar showed the level at its next line, up to 15 s later
+    bar_redraw   # as after the bar's own keys: without it the bar showed the level at its next line, up to 15 s later
 }
 panel_act_theme() {   # the theme steps: the text, the wallpaper, save, delete, back, a picture, words, the settings, else a palette's name
     case $_a in
