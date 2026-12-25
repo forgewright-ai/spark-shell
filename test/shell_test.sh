@@ -14876,15 +14876,19 @@ if command -v ssh-keygen >/dev/null 2>&1; then
     # bwc NAME -> C: a clone at the old release (at the new one for the stand-in), in a fresh home
     bwc() { fresh; git clone -q "$V/origin.git" "$V/$1"; git -C "$V/$1" -c advice.detachedHead=false checkout -q --detach "${_bwreal:+$_ot}${_bwreal:-v0.237}"; C=$V/$1/spark-shell; _bcf=$HOME/.config/spark-shell/config; mkdir -p "${_bcf%/*}"; }
     # bwup -> out, st: the old tree's update, or the stand-in: what v0.236.1's config_load exports (the file's bar keys, else
-    # its defaults), then this tree's on as update execs it
+    # its defaults), then this tree's on as update execs it. _bwrd sets each line of _bwe; its heredoc stays out of the
+    # $( ), where bash 5.3 drops the ";" after the heredoc's end and runs printf's words as export's
+    _bwrd() {
+        while IFS= read -r _l; do [ -z "$_l" ] || eval "${_l%%=*}=\${_l#*=}"; done <<BWE
+$_bwe
+BWE
+    }
     bwup() {
         st=0
         if [ -n "$_bwreal" ]; then out=$(sh "$C" update 2>&1) || st=$?; return; fi
         out=$( _bwe=$(cat "$_bcf" 2>/dev/null | tr -d '\r"' | grep -E '^BAR_(PINS|HIDE|ORDER|GAUGES|OVERFLOW)=' || :)
             BAR_PINS=out BAR_HIDE='' BAR_OVERFLOW='media due pad light bt lan wifi kb bat mic out'
-            while IFS= read -r _l; do [ -z "$_l" ] || eval "${_l%%=*}=\${_l#*=}"; done <<BWE
-$_bwe
-BWE
+            _bwrd
             export BAR_PINS BAR_HIDE BAR_OVERFLOW SPARK_SHELL_UPDATING=1; printf 'spark-shell update: v0.237 (a stand-in)\n'; sh "$C" on terminal --yes 2>&1) || st=$?
     }
     _bwfirst="spark-shell update: v0.237, signed by spark-shell-release (was $_ot)"; [ -n "$_bwreal" ] || _bwfirst='spark-shell update: v0.237 (a stand-in)'
