@@ -49,7 +49,7 @@ on_warning_fetches() {   # the rows of what on desktop fetches besides the packa
     fi
     if wallpaper_target >/dev/null 2>&1; then   # the release has builds for this machine
         if ( config_load; [ "$VOICE" != no ] && [ -z "${VOICE_ENGINE:-}" ] ) >/dev/null 2>&1; then
-            warn_wrap voice "the speech models from GitHub (sherpa-onnx), $(size_mb "$VOICE_SIZE"), sha256 checked, for dictation"
+            warn_wrap voice "the speech models from GitHub and Hugging Face (sherpa-onnx), $(size_mb "$VOICE_SIZE"), sha256 checked, for dictation"
             _owf=$((_owf + VOICE_SIZE))
         fi
         warn_wrap programs "spark-shell's own from its release (the dialog, bar and four more), $(size_mb "$PROGRAMS_SIZE"), sha256 checked"

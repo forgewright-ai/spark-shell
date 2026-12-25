@@ -6452,11 +6452,11 @@ _wf=$(printf '%s\n' "$out" | sed -n '/^  font /,/^  in all /p'); out=$(printf '%
 case $(uname -m) in
     x86_64|amd64) _wfw="  font         Monaspace's other faces from GitHub to your fonts, 56 MB, sha256
                checked
-  voice        the speech models from GitHub (sherpa-onnx), 645 MB, sha256
-               checked, for dictation
+  voice        the speech models from GitHub and Hugging Face (sherpa-onnx),
+               806 MB, sha256 checked, for dictation
   programs     spark-shell's own from its release (the dialog, bar and four
                more), 8 MB, sha256 checked
-  in all       about 708 MB to fetch, the packages aside" ;;
+  in all       about 870 MB to fetch, the packages aside" ;;
     *) _wfw="  font         Monaspace's other faces from GitHub to your fonts, 56 MB, sha256
                checked
   in all       about 56 MB to fetch, the packages aside" ;;
@@ -11499,7 +11499,8 @@ else
     sed "s/^DIALOG_SHA256_X86_64_LINUX_GNU=.*/DIALOG_SHA256_X86_64_LINUX_GNU=$sha/" "$REPO/component/dialog/dialog.env" > "$C/component/dialog/dialog.env"
     printf '#!/bin/sh\nexit 0\n' > "$H/stub-ear"; sha_ear=$(sum256 "$H/stub-ear")
     sed "s/^EAR_SHA256_X86_64_LINUX_GNU=.*/EAR_SHA256_X86_64_LINUX_GNU=$sha_ear/" "$REPO/component/ear/ear.env" > "$C/component/ear/ear.env"
-    # the engine's two archives, each with its files under a folder of their own: the install takes them flat
+    # the engine's archives, each with its files under a folder of their own: the install takes them flat; the rewriting
+    # model's four files in a folder, as its fixed revision serves them
     python3 -I -c 'import io, os, sys, tarfile
 h = sys.argv[1]
 os.makedirs(h + "/assets", exist_ok=True)
@@ -11517,13 +11518,14 @@ with tarfile.open(h + "/assets/punct.tar.bz2", "w:bz2") as t:
     for f in ("model.onnx", "bpe.vocab"):
         put(t, "punct/" + f, f)
     put(t, "punct/README.md", "not wanted")
-with tarfile.open(h + "/assets/rewrite.tar.bz2", "w:bz2") as t:
-    for f in ("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"):
-        put(t, "rewrite/" + f, f)
-    put(t, "rewrite/test_wavs/0.wav", "not wanted")' "$H"
+os.makedirs(h + "/assets/rewrite", exist_ok=True)
+for f in ("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"):
+    with open(h + "/assets/rewrite/" + f, "w") as o:
+        o.write(f)' "$H"
     sha_rt=$(sum256 "$H/assets/runtime.tar.bz2"); sha_md=$(sum256 "$H/assets/model.tar.bz2")
-    sha_pn=$(sum256 "$H/assets/punct.tar.bz2"); sha_rw=$(sum256 "$H/assets/rewrite.tar.bz2")
-    sed "s/^VOICE_RUNTIME_SHA256=.*/VOICE_RUNTIME_SHA256=$sha_rt/; s/^VOICE_MODEL_SHA256=.*/VOICE_MODEL_SHA256=$sha_md/; s/^VOICE_PUNCT_SHA256=.*/VOICE_PUNCT_SHA256=$sha_pn/; s/^VOICE_REWRITE_SHA256=.*/VOICE_REWRITE_SHA256=$sha_rw/" "$REPO/src/voice.sh" > "$C/src/voice.sh"
+    sha_pn=$(sum256 "$H/assets/punct.tar.bz2"); sha_rw=''
+    for _f in encoder.int8.onnx decoder.int8.onnx joiner.int8.onnx tokens.txt; do sha_rw="$sha_rw${sha_rw:+ }$_f:$(sum256 "$H/assets/rewrite/$_f")"; done
+    sed "s/^VOICE_RUNTIME_SHA256=.*/VOICE_RUNTIME_SHA256=$sha_rt/; s/^VOICE_MODEL_SHA256=.*/VOICE_MODEL_SHA256=$sha_md/; s/^VOICE_PUNCT_SHA256=.*/VOICE_PUNCT_SHA256=$sha_pn/; s/^VOICE_REWRITE_SHA256=.*/VOICE_REWRITE_SHA256='$sha_rw'/" "$REPO/src/voice.sh" > "$C/src/voice.sh"
     ssh-keygen -q -t ed25519 -N '' -C '' -f "$H/key" >/dev/null
     printf 'spark-shell-release namespaces="git" %s\n' "$(cut -d' ' -f1,2 "$H/key.pub")" > "$C/allowed-signers"
     g() { git -C "$C" -c user.name=test -c user.email=you@example.com -c gpg.format=ssh -c "user.signingkey=$H/key" "$@"; }   # spark:allow-secret (a scratch key, made here)
@@ -11589,14 +11591,14 @@ with tarfile.open(h + "/assets/rewrite.tar.bz2", "w:bz2") as t:
     # the voice's install (v0.144): the ear for the signed tag, then the engine's library and its model, each
     # checked by its sha256 and taken flat out of its archive; a file that does not match installs nothing
     ear_dir=$H/.local/share/spark-shell/ear; ear_bin=$H/.local/share/spark-shell/spark-ear
-    voice_on() { SPARK_SHELL_DIALOG_URL="file://$H/assets" SPARK_SHELL_VOICE_RUNTIME_URL="file://$H/assets/runtime.tar.bz2" SPARK_SHELL_VOICE_MODEL_URL="file://$H/assets/model.tar.bz2" SPARK_SHELL_VOICE_PUNCT_URL="file://$H/assets/punct.tar.bz2" SPARK_SHELL_VOICE_REWRITE_URL="file://$H/assets/rewrite.tar.bz2" sh "$C/spark-shell" on terminal "$@" 2>&1; }
+    voice_on() { SPARK_SHELL_DIALOG_URL="file://$H/assets" SPARK_SHELL_VOICE_RUNTIME_URL="file://$H/assets/runtime.tar.bz2" SPARK_SHELL_VOICE_MODEL_URL="file://$H/assets/model.tar.bz2" SPARK_SHELL_VOICE_PUNCT_URL="file://$H/assets/punct.tar.bz2" SPARK_SHELL_VOICE_REWRITE_URL="file://$H/assets/rewrite/" sh "$C/spark-shell" on terminal "$@" 2>&1; }
     rm -rf "$ear_dir" "$ear_bin"
     out=$(voice_on --dry-run || :); _vfd=$(printf '%s\n' "$out" | grep -c '^fetch ' || :)
-    printf '%s\n' "$out" | grep -q '^would  voice        fetch spark-ear for v9.9 and its models (sherpa-onnx 2.0.1, English, 645 MB: the words as you speak, their punctuation, and the line read again at the end), the sha256 of each checked$' \
+    printf '%s\n' "$out" | grep -q '^would  voice        fetch spark-ear for v9.9 and its models (sherpa-onnx 2.0.1, English, 806 MB: the words as you speak, their punctuation, and the line read again at the end), the sha256 of each checked$' \
         && [ ! -e "$ear_bin" ] && ok "on --dry-run: the voice says what it would fetch and fetches nothing (v0.144)" || bad "voice dry" "$(printf '%s\n' "$out" | grep voice)"
     out=$(voice_on --yes || :)
     # each fetch says it starts, with its size where spark-shell pins one, so no step is silent for minutes; a dry run fetches nothing and says none
-    [ "$(printf '%s\n' "$out" | grep '^fetch  voice ' | tr '\n' '|')" = "fetch  voice        the ear|fetch  voice        the engine's library, 10 MB|fetch  voice        the model, 103 MB|fetch  voice        the punctuation model, 31 MB|fetch  voice        the rewriting model, 501 MB|" ] && [ "$_vfd" = 0 ] \
+    [ "$(printf '%s\n' "$out" | grep '^fetch  voice ' | tr '\n' '|')" = "fetch  voice        the ear|fetch  voice        the engine's library, 10 MB|fetch  voice        the model, 103 MB|fetch  voice        the punctuation model, 31 MB|fetch  voice        the rewriting model, 663 MB|" ] && [ "$_vfd" = 0 ] \
         && ok "on: voice's five fetches each print a row as they start, four with their size; a dry run prints none" || bad "voice fetch rows" "$_vfd $(printf '%s\n' "$out" | grep '^fetch ')"
     printf '%s\n' "$out" | grep -q "^ok     voice        spark-ear and its models installed ($ear_dir), sha256 checked$" \
         && [ -x "$ear_bin" ] && [ "$(sum256 "$ear_bin")" = "$sha_ear" ] \
@@ -11605,8 +11607,11 @@ with tarfile.open(h + "/assets/rewrite.tar.bz2", "w:bz2") as t:
         && [ "$(cat "$ear_dir/punct/bpe.vocab")" = 'bpe.vocab' ] && [ -f "$ear_dir/punct/model.onnx" ] \
         && [ "$(cat "$ear_dir/rewrite/tokens.txt")" = 'tokens.txt' ] && [ -f "$ear_dir/rewrite/encoder.int8.onnx" ] \
         && [ ! -e "$ear_dir/lib/c-api.h" ] && [ ! -e "$ear_dir/model/test_wavs" ] && [ ! -e "$ear_dir/lib/sherpa" ] \
-        && [ ! -e "$ear_dir/punct/README.md" ] && [ ! -e "$ear_dir/rewrite/test_wavs" ] \
+        && [ ! -e "$ear_dir/punct/README.md" ] \
         && ok "on: the ear fetched for the signed tag, its engine and its three models checked and taken flat, nothing else out of the archives (v0.146)" || bad "voice install" "$(printf '%s\n' "$out" | grep voice) $(find "$ear_dir" 2>/dev/null | head -8)"
+    [ "$(ls "$ear_dir/rewrite" | tr '\n' ' ')" = 'decoder.int8.onnx encoder.int8.onnx joiner.int8.onnx pin tokens.txt ' ] && [ "$(cat "$ear_dir/rewrite/pin")" = "$sha_rw" ] \
+        && [ "$(cat "$ear_dir/rewrite/joiner.int8.onnx")" = joiner.int8.onnx ] && [ ! -e "$ear_dir/rewrite.new" ] \
+        && ok "on: the rewriting model's four files fetched one by one from their folder, each checked by its sha256, put in place whole with the four as its pin" || bad "voice rewrite files" "$(ls -a "$ear_dir/rewrite" "$ear_dir/rewrite.new" 2>&1 | tr '\n' ' ')"
     printf '#!/bin/sh\nexit 0\n' > "$H/.local/bin/wtype"; chmod +x "$H/.local/bin/wtype"   # a desktop has it; the check says so when it does not
     out=$(SPARK_SHELL_DIALOG_URL="file://$H/assets" sh "$C/spark-shell" check 2>&1 || :)
     printf '%s\n' "$out" | grep -q "^ok     voice        spark-ear and its models ($ear_dir)$" \
@@ -11623,7 +11628,7 @@ with tarfile.open("assets/runtime.tar.bz2", "w:bz2") as t: t.add("rt")')
     out=$(voice_on --dry-run || :); printf '%s\n' "$out" | grep -q "^ok     voice        spark-ear and its models, as pinned ($ear_dir)$" || _vb="$_vb [again: $(printf '%s\n' "$out" | grep voice)]"
     # an install from before the pins were kept: right while the pin is one of then, fetched again once it is not
     rm -f "$ear_dir"/*/pin; out=$(voice_on --dry-run || :); printf '%s\n' "$out" | grep -q '^would  voice        fetch spark-ear' || _vb="$_vb [no pin kept, another one now: $(printf '%s\n' "$out" | grep voice)]"
-    _vp=$(sed -n 's/^VOICE_[A-Z]*_SHA256=\([0-9a-f]*\).*/\1/p' "$C/src/voice.sh" | paste -sd' ' -); sed -i.bak "s/^VOICE_PINS_THEN=.*/VOICE_PINS_THEN='$_vp'/" "$C/src/voice.sh"
+    _vp=$(sed -n -e 's/^VOICE_[A-Z]*_SHA256=\([0-9a-f]\{64\}\)$/\1/p' -e 's/^VOICE_REWRITE_THEN=\([0-9a-f]\{64\}\) .*/\1/p' "$C/src/voice.sh" | paste -sd' ' -); sed -i.bak "s/^VOICE_PINS_THEN=.*/VOICE_PINS_THEN='$_vp'/" "$C/src/voice.sh"
     out=$(voice_on --dry-run || :); printf '%s\n' "$out" | grep -q "^ok     voice        spark-ear and its models, as pinned ($ear_dir)$" || _vb="$_vb [no pin kept, the one of then: $(printf '%s\n' "$out" | grep voice)]"
     cp "$H/voice.keep" "$C/src/voice.sh"; rm -f "$C/src/voice.sh.bak"; cp "$H/runtime.keep" "$H/assets/runtime.tar.bz2"; mv "$H/punct.keep" "$H/assets/punct.tar.bz2"
     [ "$(sed -n "s/^VOICE_PINS_THEN='\(.*\)'$/\1/p" "$REPO/src/voice.sh" | tr ' ' '\n' | grep -cE '^[0-9a-f]{64}$')" = 4 ] || _vb="$_vb [the pins of then are four]"
@@ -11633,6 +11638,38 @@ with tarfile.open("assets/runtime.tar.bz2", "w:bz2") as t: t.add("rt")')
     printf '%s\n' "$out" | grep -q '^todo   voice        the model fetched is not the one spark-shell pins: not installed$' \
         && [ ! -e "$ear_dir/model/tokens.txt" ] && ok "on: a model with another sha256 is refused, none installed (v0.144)" || bad "voice tampered" "$(printf '%s\n' "$out" | grep voice)"
     cp "$H/model.keep" "$H/assets/model.tar.bz2"
+    # the rewriting model: a wrong sha256 on any of its four files installs none of them and leaves none fetched
+    _vb=''
+    for _f in encoder.int8.onnx decoder.int8.onnx joiner.int8.onnx tokens.txt; do
+        rm -rf "$ear_dir/rewrite"; cp "$H/assets/rewrite/$_f" "$H/rewrite.keep"; printf 'x' >> "$H/assets/rewrite/$_f"
+        out=$(voice_on --yes || :); cp "$H/rewrite.keep" "$H/assets/rewrite/$_f"
+        printf '%s\n' "$out" | grep -qx 'todo   voice        the rewriting model fetched is not the one spark-shell pins: not installed' \
+            && [ ! -e "$ear_dir/rewrite" ] && [ ! -e "$ear_dir/rewrite.new" ] || _vb="$_vb [$_f: $(printf '%s\n' "$out" | grep voice) $(ls "$ear_dir" | tr '\n' ' ')]"
+    done
+    [ -z "$_vb" ] && ok "on: a rewriting model file with another sha256, each of the four in turn, is refused and none of the four is left" || bad "voice rewrite tampered" "$_vb"
+    # a fetch that stopped halfway leaves rewrite.new alone, which is no model: the next on starts it over and puts the four in place
+    mkdir -p "$ear_dir/rewrite.new"; printf 'half' > "$ear_dir/rewrite.new/encoder.int8.onnx"; cp "$H/assets/rewrite/decoder.int8.onnx" "$ear_dir/rewrite.new/"
+    out=$(SPARK_SHELL_DIALOG_URL="file://$H/assets" sh "$C/spark-shell" check 2>&1 || :); _vb=''
+    printf '%s\n' "$out" | grep -qx 'FAIL   voice        the rewriting model is missing -- spark-shell on desktop' || _vb="$_vb [check: $(printf '%s\n' "$out" | grep voice)]"
+    out=$(voice_on --yes || :)
+    printf '%s\n' "$out" | grep -q "^ok     voice        spark-ear and its models installed ($ear_dir), sha256 checked$" || _vb="$_vb [on: $(printf '%s\n' "$out" | grep voice)]"
+    [ "$(cat "$ear_dir/rewrite/encoder.int8.onnx")" = encoder.int8.onnx ] && [ "$(cat "$ear_dir/rewrite/pin")" = "$sha_rw" ] && [ ! -e "$ear_dir/rewrite.new" ] || _vb="$_vb [files: $(ls -a "$ear_dir" | tr '\n' ' ')]"
+    [ -z "$_vb" ] && ok "on: a rewriting model fetch that stopped halfway is no model to check, and the next on starts it over and installs the four" || bad "voice rewrite halfway" "$_vb"
+    # a machine that has the model from the archive of then, with its pin and with none: nothing fetched, check ok
+    _vt=$(sed -n 's/^VOICE_REWRITE_THEN=\([0-9a-f]\{64\}\) .*/\1/p' "$C/src/voice.sh"); _vb=''
+    [ "$_vt" = 99f63605b3a85a54c250c0869670a687b7d6598a47bf2421515e1f839a76e150 ] || _vb="$_vb [then: $_vt]"
+    rm -f "$ear_dir"/rewrite/*; for _f in encoder.int8.onnx decoder.int8.onnx joiner.int8.onnx tokens.txt; do printf 'then' > "$ear_dir/rewrite/$_f"; done
+    mv "$H/assets/rewrite" "$H/rewrite.away"
+    for _vk in pin none; do
+        if [ "$_vk" = pin ]; then printf '%s\n' "$_vt" > "$ear_dir/rewrite/pin"; else rm -f "$ear_dir/rewrite/pin"; fi
+        out=$(voice_on --yes || :)
+        printf '%s\n' "$out" | grep -q '^fetch  voice \|^todo   voice ' && _vb="$_vb [$_vk on: $(printf '%s\n' "$out" | grep voice)]"
+        [ "$(cat "$ear_dir/rewrite/encoder.int8.onnx")" = 'then' ] || _vb="$_vb [$_vk: the model of then replaced]"
+        out=$(SPARK_SHELL_DIALOG_URL="file://$H/assets" sh "$C/spark-shell" check 2>&1 || :)
+        printf '%s\n' "$out" | grep -qx "ok     voice        spark-ear and its models ($ear_dir)" || _vb="$_vb [$_vk check: $(printf '%s\n' "$out" | grep voice)]"
+    done
+    mv "$H/rewrite.away" "$H/assets/rewrite"
+    [ -z "$_vb" ] && ok "on: a rewriting model from the archive of then, with its pin and with none, is the model: nothing fetched, check ok" || bad "voice rewrite then" "$_vb"
     rm -rf "$ear_dir" "$ear_bin"
     # spark's MCP list (issue 8): each provider put on it through spark mcp add; a server of yours under one of the names stays; an older clone's line is replaced
     cat > "$H/.local/bin/spark" <<'STUB'
@@ -11802,7 +11839,7 @@ if want 22b; then
 # engines stand-ins that write their words and stay up, curl's health answer a file. No socket is made.
 # each file on desktop fetches has its bytes beside its sha256, the two moving together: the consent screen and the fetch's own row read the size from there
 grep -q '^NEON_SHA256=ab66d71be751495f679727332a3345597943bd4d7beebca03f5cde04bf994de7 ' "$REPO/src/font.sh" && grep -q '^NEON_SIZE=55607551 ' "$REPO/src/font.sh" \
-    && [ "$(grep -A1 '^VOICE_[A-Z]*_SHA256=' "$REPO/src/voice.sh" | grep -o '^VOICE_[A-Z]*_SIZE=[0-9]*' | tr '\n' ' ')" = 'VOICE_RUNTIME_SIZE=9710131 VOICE_MODEL_SIZE=102813625 VOICE_PUNCT_SIZE=30667839 VOICE_REWRITE_SIZE=501350460 ' ] \
+    && [ "$(grep -A1 '^VOICE_[A-Z]*_SHA256=' "$REPO/src/voice.sh" | grep -o '^VOICE_[A-Z]*_SIZE=[0-9]*' | tr '\n' ' ')" = 'VOICE_RUNTIME_SIZE=9710131 VOICE_MODEL_SIZE=102813625 VOICE_PUNCT_SIZE=30667839 VOICE_REWRITE_SIZE=663043117 ' ] \
     && ok "sizes: the font's zip and voice's four files each have their bytes on the line after their sha256" || bad "pinned sizes" "$(grep -n '_SIZE=' "$REPO/src/font.sh" "$REPO/src/voice.sh")"
 # every download spark-shell makes is one the consent screen names: each address a download reads maps to the size the
 # screen adds up, so a fetch added with no row on the screen fails here. A download is a curl -fsSL line or a call of the
@@ -11829,8 +11866,8 @@ _fn=$(printf '%s\n' "$_fd" | grep -c . || :); _fc=$(printf '%s\n' "$_fd" | grep 
 _fu=$(printf '%s\n' "$_fd" | grep -v '\$[A-Z_]*_URL' | grep -vxF "$_fh" | grep -vxF "${_fvc:-none}" | grep -c . || :)
 _fhn=$(sed -n '/^fetch_to()/,/^}/p' "$REPO/src/core.sh" | grep -cxF "$_fh" || :)
 [ -z "$_fm" ] && [ "$_fa" = 'DIALOG_URL NEON_URL SEMANTIC_URL VOICE_MODEL_URL VOICE_PUNCT_URL VOICE_REWRITE_URL VOICE_RUNTIME_URL ' ] && [ "$_fu" = 0 ] && [ "$_fhn" = 1 ] && [ -n "$_fvc" ] \
-    && [ "$_fc" = 7 ] && [ "$_fk" = 3 ] \
-    && ok "fetches: every address a download reads has its size on the consent screen (the font, the search model, voice's four files, the release's programs); the one line with no address is fetch_to's curl, https alone, a stall limit and two retries" || bad "a fetch the consent screen does not name" "missing:$_fm | addresses: $_fa| downloads with no named address: $_fu of $_fn | the helper's line: $_fhn | fetch_to calls: $_fc of 7 | curl -fsSL lines: $_fk of 3"
+    && [ "$_fc" = 8 ] && [ "$_fk" = 3 ] \
+    && ok "fetches: every address a download reads has its size on the consent screen (the font, the search model, voice's four files, the release's programs); the one line with no address is fetch_to's curl, https alone, a stall limit and two retries" || bad "a fetch the consent screen does not name" "missing:$_fm | addresses: $_fa| downloads with no named address: $_fu of $_fn | the helper's line: $_fhn | fetch_to calls: $_fc of 8 | curl -fsSL lines: $_fk of 3"
 _fo=$(grep -n '\(^\|[ ;(|&]\)\(wget\|aria2c\) ' "$REPO"/src/*.sh "$REPO/spark-shell" | grep -v 'src/core.sh:[0-9]*:mkdir touch ' || :)
 [ -z "$_fo" ] && ok "fetches: no download goes around curl (no wget, no aria2c), so the check above sees every one" || bad "a download by another program" "$_fo"
 grep -qx 'SEMANTIC_SHA256=2188ac1deca4b77dffefd603c2776a9d76d9d74ec01841392982ebb840b09135' "$SRC" && grep -qx 'SEMANTIC_SIZE=309855456   # bytes, 310 MB' "$SRC" \

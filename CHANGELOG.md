@@ -1,5 +1,12 @@
 # Changelog
 
+## vnext
+
+- A new install gets voice's rewriting model again: its files now come
+  one by one from Hugging Face, each checked by its sha256. The voice
+  download is larger, 806 MB instead of 645 MB. A machine that has the
+  model keeps it and fetches nothing.
+
 ## v0.236.3
 
 - Home at full screen: the icons of the page beside home's list stand
