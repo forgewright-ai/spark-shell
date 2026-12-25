@@ -74,6 +74,7 @@ patch_fits() {   # patch_fits TAG -- of a trusted TAG: a release key's, or nothi
 }
 cmd_update() {   # the clone moves forward to the newest signed tag that holds its commit; then on terminal --yes when the seat is on
     REFUSE_AS=update
+    config_bar_words   # an update from v0.236 that ran no on (the terminal part off) left the old codes: written now, and said
     config_load
     command -v git >/dev/null 2>&1 || refuse "$(tl 'git is not installed')"
     command -v ssh-keygen >/dev/null 2>&1 || refuse "$(tl "ssh-keygen is not installed: a release tag's signature cannot be read (the openssh package)")"

@@ -1030,8 +1030,8 @@ msgstr "maximizar o restaurar la ventana"
 msgid "minimize the window"
 msgstr "minimizar la ventana"
 
-msgid "bring back a window from the pad"
-msgstr "recuperar una ventana del pad"
+msgid "restore a minimized window"
+msgstr "restaurar una ventana minimizada"
 
 msgid "float or tile the window"
 msgstr "poner la ventana flotante o en mosaico"
@@ -3079,14 +3079,8 @@ msgstr "en un Mac el texto es el de Terminal.app: spark-shell font FACE SIZE"
 msgid "family takes stone, star or banner"
 msgstr "family admite stone, star o banner"
 
-msgid "icons takes on or off"
-msgstr "icons admite on u off"
-
 msgid "spacing takes none, groups or rows"
 msgstr "spacing admite none, groups o rows"
-
-msgid "glyphs takes signs or words"
-msgstr "glyphs admite signs o words"
 
 msgid "the moving wallpaper is the Linux desktop's: macOS has its own"
 msgstr "el fondo animado es del escritorio Linux: macOS tiene el suyo"
@@ -7007,7 +7001,7 @@ msgid "bar hidden"
 msgstr "barra oculta"
 
 msgid "bat"
-msgstr "batería"
+msgstr "bat"
 
 msgid "could not open %s"
 msgstr "no se pudo abrir %s"
@@ -7251,9 +7245,6 @@ msgstr "un sway en marcha muestra su primer cuadro ahora, y %s; spark-shell them
 
 msgid "animation none %s the dialog opens and closes with no motion"
 msgstr "animation none %s el diálogo se abre y se cierra sin movimiento"
-
-msgid "app spacing %s %s none, groups or rows"
-msgstr "app spacing %s %s none, groups o rows"
 
 msgid "app spacing is %s already"
 msgstr "el espaciado de aplicaciones ya es %s"
@@ -7696,8 +7687,8 @@ msgstr "%s pasó al espacio de trabajo %s"
 msgid "%s on the %s half"
 msgstr "%s en la mitad %s"
 
-msgid "%s on the pad"
-msgstr "%s en el pad"
+msgid "%s minimized"
+msgstr "%s minimizada"
 
 msgid "%s takes a new name"
 msgstr "%s toma un nombre nuevo"
@@ -7930,14 +7921,23 @@ msgstr "la ventana nueva %s"
 msgid "the window is %s"
 msgstr "la ventana está %s"
 
+msgid "minimized: a click or Super+minus restores it"
+msgstr "minimizada: un clic o Super+minus la restaura"
+
+msgid "minimized and selected: Enter restores it, Esc leaves"
+msgstr "minimizada y seleccionada: Enter la restaura, Esc sale"
+
+msgid "minimized with the windows beside it: a click or Super+minus restores them"
+msgstr "minimizada con las ventanas a su lado: un clic o Super+minus las restaura"
+
 msgid "the window is back, %s"
 msgstr "la ventana ha vuelto, %s"
 
 msgid "the window is back, floating"
 msgstr "la ventana ha vuelto, flotante"
 
-msgid "window %s is not on the pad"
-msgstr "la ventana %s no está en el pad"
+msgid "window %s is not minimized"
+msgstr "la ventana %s no está minimizada"
 
 msgid "window %s takes left, right, up or down"
 msgstr "window %s toma left, right, up o down"
@@ -8251,12 +8251,6 @@ msgstr "theme: face toma neon, argon, xenon, radon o krypton"
 msgid "theme: family takes stone, star or banner"
 msgstr "theme: family toma stone, star o banner"
 
-msgid "theme: glyphs takes signs or words"
-msgstr "theme: glyphs toma signs o words"
-
-msgid "theme: icons takes on or off"
-msgstr "theme: icons toma on u off"
-
 msgid "theme: motion takes on or off"
 msgstr "theme: motion toma on u off"
 
@@ -8277,9 +8271,6 @@ msgstr "theme: restore toma el nombre"
 
 msgid "theme: save takes a name"
 msgstr "theme: save toma un nombre"
-
-msgid "theme: spacing takes none, groups or rows"
-msgstr "theme: spacing toma none, groups o rows"
 
 msgid "theme: text takes bigger or smaller, or a size from 6 to 40"
 msgstr "theme: text toma bigger o smaller, o un tamaño de 6 a 40"
@@ -8490,6 +8481,9 @@ msgstr "no se pudo instalar %s"
 
 msgid "%s did not take %s"
 msgstr "%s no tomó %s"
+
+msgid "%s did not take %s: it holds from your next login"
+msgstr "%s no aceptó %s: surte efecto en tu próximo inicio de sesión"
 
 msgid "%s does not answer"
 msgstr "%s no responde"
@@ -12535,6 +12529,7 @@ msgctxt "width"
 msgid "full"
 msgstr "completo"
 
+# --- the bar page's words: its rows, values and sentences, the shell's bar and minimized windows (bar-words.tsv)
 msgid "auto: the text size, larger on a tall screen"
 msgstr "auto: el tamaño del texto, mayor en una pantalla alta"
 
@@ -12543,9 +12538,6 @@ msgstr "iconos que las aplicaciones ponen en la barra, como el chat"
 
 msgid "numbers roll and long text scrolls"
 msgstr "las cifras giran y el texto largo se desplaza"
-
-msgid "a drag on their grip sets this too"
-msgstr "arrastrarlas por el asa también la fija"
 
 msgid "at the top or the bottom, or free"
 msgstr "arriba o abajo, o libre"
@@ -12566,7 +12558,7 @@ msgid "row|header"
 msgstr "encabezado"
 
 msgid "row|minimized count"
-msgstr "recuento de minimizadas"
+msgstr "núm. de minimizadas"
 
 msgid "keyboard, battery, time, notifications"
 msgstr "teclado, batería, hora, notificaciones"
@@ -12624,6 +12616,22 @@ msgstr "vol"
 
 msgid "osk"
 msgstr "virtual"
+
+msgctxt "bar"
+msgid "brightness"
+msgstr "brillo"
+
+msgctxt "bar"
+msgid "media"
+msgstr "medios"
+
+msgctxt "bar"
+msgid "timer"
+msgstr "tempor"
+
+msgctxt "bar"
+msgid "notes"
+msgstr "notif"
 
 msgid "the workspaces, the one in use marked"
 msgstr "los espacios de trabajo, con el actual marcado"
@@ -13042,3 +13050,11 @@ msgstr "ventanas minimizadas"
 
 msgid "clipboard"
 msgstr "portapapeles"
+msgid "the bar's icons or names are spark-shell bar show icons, names or theme"
+msgstr "los iconos o nombres de la barra son spark-shell bar show icons, names o theme"
+
+msgid "home's icons or names are spark-shell home show icons, names or theme"
+msgstr "los iconos o nombres del inicio son spark-shell home show icons, names o theme"
+
+msgid "home's spacing is spark-shell home spacing none, groups or rows"
+msgstr "el espaciado del inicio es spark-shell home spacing none, groups o rows"

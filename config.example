@@ -144,7 +144,7 @@ BATTERY_WARNING=yes
 BATTERY_SHUTDOWN=yes
 
 # The bar on the desktop's screen: yes (shown) or no (hidden). It shows
-# the workspaces, then the windows on the pad, a reminder that is due,
+# the workspaces, then minimized windows, a reminder that is due,
 # what plays, lan, bluetooth, wifi, sound out and mic, brightness, the
 # keyboard's layout, battery, cpu, memory, temperature and disk (hidden
 # until shown), the time and the notifications, each only when this
@@ -185,7 +185,7 @@ BAR_HIDE=
 BAR_OVERFLOW=media reminder pad brightness bluetooth wired wifi keyboard battery microphone volume
 
 # The bar's motion, numbers rolling and long text scrolling: yes or no.
-# Settings > bar changes it.
+# settings > bar changes it.
 BAR_MOTION=yes
 
 # Set the edge with spark-shell bar top|bottom|left|right. On a side,
@@ -214,8 +214,9 @@ BAR_WORKSPACES=5
 # Where minimized windows stand. bar is on the bar, after the
 # workspaces. Or an edge, top, bottom, left or
 # right, then where along it: center, start, end, or pixels from the
-# edge's start; or free X Y, anywhere on the screen. The pad writes
-# these four when you drag it, or resize it from a corner or a side.
+# edge's start; or free X Y, anywhere on the screen. Minimized windows
+# write these four when you drag them, or resize them from a corner or
+# a side.
 # The bar's edge starts at the bar.
 WINPAD_PLACE=bar
 
@@ -224,14 +225,14 @@ WINPAD_PLACE=bar
 # of icons, 36 pixels each.
 WINPAD_WIDTH=0
 
-# The most width the pad takes at the left or the right edge: 36 is one
-# column of icons.
+# The most width minimized windows take at the left or the right edge:
+# 36 is one column of icons.
 WINPAD_SIDE_WIDTH=36
 
-# The most height the pad takes, in pixels, which sets its rows of
-# icons; 0 is as many rows as its windows need. When the pad is too
-# small for its windows, the windows of one app fold into one icon,
-# until the icons fit.
+# The most height minimized windows take, in pixels, which sets their
+# rows of icons; 0 is as many rows as they need. When there is too
+# little room, the windows of one app fold into one icon, until the
+# icons fit.
 WINPAD_HEIGHT=0
 
 # Minimized windows by their apps' icons (icons), the title under the pointer,
@@ -241,8 +242,8 @@ WINPAD_HEIGHT=0
 PAD_SHOW=icons
 
 # The header across the top of minimized windows, which says how many
-# wait: on or off. Off, the pad has its handle alone, and the lit
-# window's title shows in a label beside it. spark-shell desktop pad
+# wait: on or off. Off, minimized windows have their handle alone, and
+# the lit window's title shows in a label beside it. spark-shell desktop pad
 # header on|off sets this; a saved theme does not carry it.
 WINPAD_BAND=off
 
@@ -337,7 +338,8 @@ HOME_SHOW=icons
 DIALOG_SPACING=groups
 
 # The bar's modules by their icons (icons), or by their short names:
-# wifi, bt, vol, mic, light, kb, bat (names). Settings > bar (show) changes it;
+# mini, remind, wired, bt, wi-fi, vol, mic, light, kb, osk, bat
+# (names). settings > bar (show) changes it;
 # a theme's show is its default. Before #a5-cascade it was BAR_GLYPHS
 # (words is names), read when this is absent.
 BAR_SHOW=icons

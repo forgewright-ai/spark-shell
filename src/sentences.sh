@@ -8,7 +8,6 @@ ROW_SENTENCES='{
   "bar:row:size": "auto: the text size, larger on a tall screen",
   "bar:row:tray": "icons apps put on the bar, such as chat",
   "bar:row:motion": "numbers roll and long text scrolls",
-  "bar:row:pad-place": "a drag on their grip sets this too",
   "bar:row:pad-width": "at the top or the bottom, or free",
   "bar:row:pad-height": "too short, an app\u0027s windows share one icon",
   "bar:row:pad-band": "how many wait, or the title under the pointer",

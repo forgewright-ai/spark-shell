@@ -693,7 +693,7 @@ help_keys() {   # -> SUBJECT<tab>WHAT<tab>ACTIONS[<tab>WORDS], a desktop key a r
         "windows	move the window	desktop.desktop-window-move-left desktop.desktop-window-move-right desktop.desktop-window-move-up desktop.desktop-window-move-down" \
         "windows	maximize or restore the window	desktop.desktop-window-max" \
         "windows	minimize the window	desktop.desktop-window-min" \
-        "windows	bring back a window from the pad	desktop.desktop-pad-keys" \
+        "windows	restore a minimized window	desktop.desktop-pad-keys" \
         "windows	float or tile the window	desktop.desktop-window-float" \
         "windows	make the window full screen	window.fullscreen" \
         "windows	tabbed layout	layout.tabs" \

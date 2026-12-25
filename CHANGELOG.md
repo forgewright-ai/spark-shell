@@ -19,6 +19,21 @@
 - Sound's output and input and the language are one row each.
 - A search in home ends a setting with its heading, so the two
   place rows read apart.
+- A pick takes Enter; Left goes back.
+- The bar's module names are volume, microphone, wired, bluetooth,
+  brightness, temperature, keyboard, battery, time and reminder,
+  in the group vitals. The config is converted once at update.
+- New command words: bar module NAME hidden|shown|number|gauge,
+  desktop pad header, bar show and home show. The old ones (bar
+  pin, unpin, hide, gauge, labels, text, home icons, desktop pad
+  band and view, theme glyphs, icons and spacing) are gone.
+- The tools are bar_show, pad_show, home_show and pad_header;
+  bar_text, theme_glyphs, theme_icons and theme_spacing are gone.
+
+## v0.236.2
+
+- A keyboard layout set, added or removed in spark-shell reaches the
+  open desktop at once, no reload. Open windows stay as they are.
 
 ## v0.236.1
 

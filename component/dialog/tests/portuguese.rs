@@ -226,7 +226,7 @@ fn the_bar_page_says_its_values_and_names_in_portuguese() {
     portuguese();
     assert_eq!(
         common::bar_page_words(),
-        ["oculta", "oculto", "n\u{fa}mero", "cabe\u{e7}alho", "contagem de minimizadas", "minimizadas"].map(String::from)
+        ["oculta", "oculto", "n\u{fa}mero", "cabe\u{e7}alho", "n\u{fa}m. de minimizadas", "minimizadas"].map(String::from)
     );
 }
 

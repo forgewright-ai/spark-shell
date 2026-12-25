@@ -256,7 +256,7 @@ fn the_bar_page_says_its_values_and_names_in_spanish() {
             "oculto",
             "n\u{fa}mero",
             "encabezado",
-            "recuento de minimizadas",
+            "n\u{fa}m. de minimizadas",
             "ventanas minimizadas"
         ]
         .map(String::from)
