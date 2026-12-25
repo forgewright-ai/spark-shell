@@ -225,7 +225,7 @@ appearance_pointers() {   # default, then each cursor theme here at the size in 
                + [inputs | {id: ("theme:pointer:" + .), text: ., columns: [$size + " px"], sign: (if ($cur | split(" ")[0]) == . then "check" else "blank" end),
                             tool: {name: "theme_pointer", arguments: {name: (. + " " + $size)}}}])}'
 }
-appearance_yours() {   # the look in use where it is not saved (save it, or put the theme it came from back), the ways to make a theme, then each theme of yours with its rename, duplicate and delete
+appearance_yours() {   # the look in use where it is not saved (save it, or put the theme it came from back), the ways to make a theme, each theme of yours (its page holds rename, duplicate and remove), then terminal default colors
     _ayk=$(theme_kind "${THEME:-none}"); _ayo=''; _ayt=''
     if [ "$_ayk" = look ] && _ayo=$(theme_origin "$THEME"); then _ayt=$(theme_title "$_ayo"); else _ayo=''; fi
     appearance_gallery_entries | jq -c --arg tw1 "$(tl '1 theme')" --arg twn "$(tl '%s themes')" --arg cur "${THEME:-none}" --arg label "$(theme_title "${THEME:-none}")" --arg types "$WALL_TYPES" --arg kind "$_ayk" --arg origin "$_ayo" --arg otitle "$_ayt" '
@@ -240,14 +240,9 @@ appearance_yours() {   # the look in use where it is not saved (save it, or put 
                       pick: {tool: "theme_picture", types: ($types | split(" "))}},
                      {id: "theme:new:file", group: "new theme", text: "from a theme file", sign: "opens", children: "spark-shell://files/rows",
                       pick: {tool: "theme_install", types: ["spark-theme"]}}]
-                  + (if $cur == "none" then [] else [{id: "theme:new:copy", group: "new theme", text: ("a copy of " + $label),
-                      tool: {name: "theme_duplicate", arguments: {name: $cur}, ask: ["to"]}}] end)
-                  + [{id: "theme:none", group: "no theme", text: "terminal default colors", sign: (if $cur == "none" then "check" else "blank" end),
-                      tool: {name: "theme_palette", arguments: {name: "none"}}}]   # the way back to no theme (theme none), which no other page offers
-                  + [$mine[] | (.id | ltrimstr("theme:entry:")) as $name | del(._kind, ._room, ._label, ._twin) | .group = "yours"
-                     | .more = [{name: "theme_rename", arguments: {name: $name}, ask: ["to"], said: "rename"},
-                                {name: "theme_duplicate", arguments: {name: $name}, ask: ["to"], said: "duplicate"},
-                                {name: "theme_delete", arguments: {name: $name}, said: "remove"}]])}'
+                  + [$mine[] | del(._kind, ._room, ._label, ._twin) | .group = "yours"]   # a theme of yours opens its page and nothing else: rename, duplicate and remove are rows there
+                  + [{id: "theme:none", group: "", text: "terminal default colors", sign: (if $cur == "none" then "dot" else "blank" end),
+                      tool: {name: "theme_palette", arguments: {name: "none"}}}])}'   # the way back to no theme (theme none), which no other page offers: the last row, after a gap
 }
 # A theme's page says what is shown and nothing else: the dialog draws every row it is given. Apply, its terminal
 # palette, its wallpaper per screen and its other variant; what it includes, one line each and only where the theme sets it (a
@@ -338,20 +333,18 @@ appearance_palette_source() {   # appearance_palette_source THEME -> where its t
 appearance_publish() {   # appearance_publish THEME -> what publishing a theme of yours means, said before anything is written or opened, then the one step that does it
     [ "$(theme_source "$1")" = yours ] && [ -n "$(theme_dir "$1")" ] || return 1
     jq -cn --arg name "$1" --arg label "$(theme_title "$1")" --arg means "$GALLERY_PUBLISH_MEANS" '
-        {title: "publish to the Gallery", state: $label, rows: (
-            [$means | split("\n") | to_entries[] | {id: "theme:publish:means-\(.key + 1)", group: "publishing means", text: .value}]
-            + [{id: "theme:publish:go", group: "publish", text: "write the theme file", sign: "opens", columns: ["in Downloads, then your browser"], tool: {name: "theme_publish", arguments: {name: $name}}}])}'
+        {title: "publish", state: $label, rows: (
+            [$means | split("\n") | to_entries[] | {id: "theme:publish:means-\(.key + 1)", group: "publishing means", text: .value}]   # the terms a person accepts, never help
+            + [{id: "theme:publish:go", group: "", text: "export and open the gallery", tool: {name: "theme_publish", arguments: {name: $name}}}])}'   # the one row that does a thing, after a gap
 }
-appearance_art() {   # appearance_art THEME -> its wallpaper per screen: one screen, a portrait screen and the panels its family has; each a preview, none applied
+appearance_art() {   # appearance_art THEME -> its wallpaper on each setup of screens: a landscape screen, a portrait screen and the panels its family has; each a preview, none applied
     case $(theme_kind "$1") in shipped|bundled|yours|saved|look) ;; *) return 1 ;; esac
-    _aac=$(palette_chip "$1") || return 1
-    art_of "$1" | jq -c --arg name "$1" --arg label "$(theme_title "$1")" --arg chip "$_aac" '
-        ("spark-shell://theme/preview/" + $name) as $p | ($chip | split(" ")) as $c
-        | {title: "wallpaper per screen", state: $label, short: [], rows: ([
-            {id: "theme:art:landscape", text: "one screen", columns: ["landscape"], page: $p, chip: $c},
-            {id: "theme:art:portrait", text: "portrait screen", columns: [if .portrait == "authored" or .portrait == "drawn" then "its own composition" else "the art fitted" end], page: ($p + "/portrait"), chip: $c}]
-          + [.second as $sv | .screens[1:][] | tostring as $n | {id: ("theme:art:panels-" + $n), text: ({"2": "two screens", "3": "three screens"}[$n]),
-              columns: [if $sv then "its second landscape" else "panels" end], page: ($p + "/panels-" + $n), chip: $c}])}'
+    art_of "$1" | jq -c --arg name "$1" --arg label "$(theme_title "$1")" '
+        ("spark-shell://theme/preview/" + $name) as $p
+        | {title: "wallpaper", state: $label, short: [], rows: ([
+            {id: "theme:art:landscape", text: "landscape screen", page: $p},
+            {id: "theme:art:portrait", text: "portrait screen", page: ($p + "/portrait")}]
+          + [.screens[1:][] | tostring as $n | {id: ("theme:art:panels-" + $n), text: ({"2": "two screens", "3": "three screens"}[$n]), page: ($p + "/panels-" + $n)}])}'
 }
 
 appearance_palette() (

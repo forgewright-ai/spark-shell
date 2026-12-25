@@ -587,6 +587,7 @@ pub fn verb_of(tool: &str) -> &'static str {
         "start" | "run" => "Start",
         "site" => "Open",
         "scan" => "Find",
+        "publish" => "Publish",
         _ => "Use",
     }
 }
@@ -10208,7 +10209,10 @@ impl App {
                 } else if crate::appearance::candidate(self).is_some_and(|(_, r)| r.sign != "check") {
                     add(&mut v, "Apply", &[HintKey::Enter]);
                 }
-                add(&mut v, "View", &[HintKey::View]);   // the terminal palette is a row of the work's page, F4 no more (group five)
+                // the terminal palette is a row of the work's page, F4 no more; on the wallpaper's screens Enter views (group five)
+                if !crate::appearance::compositions(uri) {
+                    add(&mut v, "View", &[HintKey::View]);
+                }
             }
             // the palette, its exports and the colors: Enter's word while a row is lit, the row's own. It stood there
             // with none lit, when Enter answered that nothing was (v0.172)
