@@ -1016,27 +1016,32 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
         Item::Dest(d) => {
             // a place's name at the row column, 4; what it holds now, else what it is for, both muted: one color for
             // the column, so the name leads and the words after it read as its line (the dialog design notes)
-            pen.put(4, y, &spark_theme::lang::tr(DESTS[*d].name), pal.fg, false, lit);
+            let name = spark_theme::lang::tr(DESTS[*d].name);
+            pen.put(4, y, &name, pal.fg, false, lit);
             let words = app.dest_state(*d).unwrap_or_else(|| spark_theme::lang::tr(DESTS[*d].purpose));
             let e = pen.end(y);
-            // among the about's rows (help, the dialog design notes v0.127) its column is theirs, so the four line up
+            // among the about's rows (help, the dialog design notes v0.127) its column is theirs, so the four line up;
+            // a name longer than the column keeps a space before its words, which give way
             let px = if app.view == View::About {
                 base + widths.first().copied().unwrap_or(0) as u16 + 2
             } else {
                 PURPOSE_X
-            };
+            }
+            .max(4 + cells(&name) as u16 + 1);
             pen.put(px, y, &cut_words(&words, e.saturating_sub(px + 2 + room) as usize), pal.muted, false, lit);
         }
         Item::Setting(i) => {
             let (label, name, purpose) = SETTINGS[*i];
             // a setting's row sits under its group's heading in Settings (#137) and under the settings' heading when
             // found from the home (#169): the row column either way, its state or its purpose muted after it
-            pen.put(4, y, &spark_theme::lang::trc("setting", name), pal.fg, false, lit);
+            let shown = spark_theme::lang::trc("setting", name);
+            pen.put(4, y, &shown, pal.fg, false, lit);
             let words = setting_words(app, label, purpose);
+            let px = PURPOSE_X.max(4 + cells(&shown) as u16 + 1); // a long name keeps a space before its words
             pen.put(
-                PURPOSE_X,
+                px,
                 y,
-                &cut_words(&words, pen.end(y).saturating_sub(PURPOSE_X + 2 + room) as usize),
+                &cut_words(&words, pen.end(y).saturating_sub(px + 2 + room) as usize),
                 pal.muted,
                 false,
                 lit,

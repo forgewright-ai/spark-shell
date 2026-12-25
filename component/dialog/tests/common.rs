@@ -877,3 +877,43 @@ pub fn picture_at(a: &App, m: &Metrics, points: f64, w: f64, h: f64, name: &str)
     std::fs::create_dir_all(&dir).unwrap();
     assert!(paint::png(&lib, &font, w as i32, h as i32, &steps, &format!("{dir}/{name}.png")));
 }
+
+/// Every place of home, its name then at least a space before its words, in the language set: in the window and full
+/// screen, and in the terminal (a pt_BR install drew "espaços de trabalho" into its words, 2026-12-25).
+pub fn home_names_keep_a_space() {
+    use spark_dialog::app::{Item, DESTS};
+    let mut app = App::new(Config::default(), &[]);
+    app.view = spark_dialog::app::View::Home;
+    let dests: Vec<usize> = app
+        .items()
+        .iter()
+        .filter_map(|it| if let Item::Dest(d) = it { Some(*d) } else { None })
+        .collect();
+    assert!(!dests.is_empty());
+    app.pixels = true;
+    for (w, h) in [(420.0, 834.0), (600.0, 834.0), (1080.0, 1920.0), (1920.0, 1080.0)] {
+        let s = frame(&mut app, w, h);
+        let all = words(&s);
+        for d in &dests {
+            let name = spark_theme::lang::tr(DESTS[*d].name);
+            let at = all.iter().find(|x| x.0 == name).unwrap_or_else(|| panic!("{w}: no {name}: {all:?}"));
+            let end = at.1 + spark_dialog::scrub::cells(&name) as f64 * M.cw;
+            let next = all.iter().filter(|x| x.2 == at.2 && x.1 > at.1).map(|x| x.1).fold(f64::MAX, f64::min);
+            assert!(next >= end + M.cw, "{w}: {name} ends at {end}, its words start at {next}");
+        }
+    }
+    app.pixels = false;
+    app.size = (60, 40);
+    let mut b = spark_dialog::grid::Buffer::empty(spark_dialog::grid::Rect::new(0, 0, 60, 40));
+    spark_dialog::ui::draw(&app, &palette("tokyonight-night"), "", &mut b);
+    let rows: Vec<String> = (0..40).map(|y| (0..60).map(|x| b[(x, y)].symbol().to_string()).collect()).collect();
+    for d in &dests {
+        let name = spark_theme::lang::tr(DESTS[*d].name);
+        let row = rows
+            .iter()
+            .find(|r| r.contains(&format!("    {name}")))
+            .unwrap_or_else(|| panic!("no {name}: {rows:#?}"));
+        let after = &row[row.find(&name).unwrap() + name.len()..];
+        assert!(after.starts_with(' '), "terminal: {name} runs into {after:?}");
+    }
+}

@@ -519,7 +519,8 @@ fn dest(pen: &mut Pen, c: &Placed, name: &str, words: &str, icon: &'static str) 
     pen.text(x, base, name, Size::Main, t.ink, c.bold);
     // every place opens a page: the chevron at the row's end, the words before it
     let end = c.end - pen.opens_at(c.end, c.mid, t.muted) - m.air(END_AIR);
-    let wx = c.area.left + c.column;
+    // a name longer than the column (pt_BR "espaços de trabalho") keeps a space before its words: the words give way
+    let wx = (c.area.left + c.column).max(x + cells(name) as f64 * m.cw + m.cw);
     // no room for a letter and the ellipsis (40 points in a small window): no words, never an ellipsis on the chevron
     if end - wx >= 2.0 * m.sw {
         let words = pen.fit(words, Size::Small, end - wx);
