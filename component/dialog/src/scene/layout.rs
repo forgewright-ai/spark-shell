@@ -11,7 +11,7 @@ const COLUMN_LEAST: f64 = 176.0;
 /// The air before a group's longest name and after it, to its second words' column.
 const NAME_AIR: f64 = 24.0;
 /// How far a row's end stands in from its list's right edge.
-const END_INSET: f64 = 12.0;
+pub(super) const END_INSET: f64 = 12.0;
 /// From a row's middle down to its words' baseline.
 const BASELINE: f64 = 6.0;
 /// The air left of what stands at a row's end: the chevron, a key, a value.
@@ -19,20 +19,13 @@ const END_AIR: f64 = 8.0;
 /// The least air between a name and its value.
 const VALUE_AIR: f64 = 16.0;
 
-/// The value stop (line 066), from where a page's names start: 200 (249 in the window), or the next step of 40 that
-/// the page's longest name and its air need, to a cap near 26 letters; a longer name takes two lines.
+/// The value stop (line 066; B's rule 1), from where a page's names start: 200 (248 in the window) on every page, for
+/// values, picks, gauges and switches alike. A name is one line of 18 letters; a longer one takes two.
 pub(super) const STOP_LEAST: f64 = 200.0;
-const STOP_STEP: f64 = 40.0;
-const STOP_MOST: f64 = 280.0;
 
-/// The page's one value stop for its longest name, `longest` wide.
-pub(super) fn value_stop(m: &super::Metrics, longest: f64) -> f64 {
-    let (least, step) = (m.px(STOP_LEAST), m.px(STOP_STEP));
-    let need = longest + m.px(VALUE_AIR);
-    if need <= least {
-        return least;
-    }
-    (least + ((need - least) / step).ceil() * step).min(m.px(STOP_MOST))
+/// The page's one value stop.
+pub(super) fn value_stop(m: &super::Metrics) -> f64 {
+    m.px(STOP_LEAST)
 }
 
 /// Where a row with a picture starts its name, from the list's edge: the one other left edge (line 065).
@@ -40,12 +33,15 @@ const PICTURE_NAME: f64 = 47.0;
 
 impl Pen<'_> {
     /// A row's icon in the margin (lines 063, 065): a drawing under the menu sign, the name where every name starts;
-    /// a picture from the margin line, the name at the picture's edge. How far past `x` the name starts.
+    /// a picture from the margin line, the name at the picture's edge. How far past `x` the name starts. A list whose
+    /// names start nearer its margin line than a list's pad (a page beside home's list) keeps the drawing that far
+    /// left of its names, in the margin before the line (the owner's photo of v0.236.1: icons over the names).
     fn margin_icon(&mut self, icon: &Icon, c: &Placed, side: f64) -> f64 {
         let m = *self.m;
         match icon {
             Icon::Drawn(_) => {
-                self.row_icon(icon, c.area.left, c.mid, 0.0, 0.0, c.on);
+                let at = c.area.left.min(c.x - m.px(Shape::LIST.pad)).max(c.area.from);
+                self.row_icon(icon, at, c.mid, 0.0, 0.0, c.on);
                 0.0
             }
             _ => {
@@ -184,7 +180,7 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
     let quiet = std::mem::take(&mut pen.quiet);
     // where a row has both a key and the chevron, every key keeps the chevron's room, so the keys stand in one line
     let beside = rows.iter().any(|r| matches!(&r.k, K::One { tail: true, key, .. } if !key.is_empty()));
-    let mut column = said.unwrap_or_else(|| page_column(pen, rows, shape));
+    let mut column = said.unwrap_or_else(|| page_column(pen, shape));
     let shown = in_view(rows, area, off);
     let mut y = area.top - off;
     for (at, row) in rows.iter().enumerate() {
@@ -329,26 +325,10 @@ fn more_line(pen: &mut Pen, rows: &[Row], area: Area, shape: Shape, off: f64) {
     pen.text(left, area.bottom + m.px(MORE_BASE), &words, Size::Small, muted, false);
 }
 
-/// A page's one value stop (line 066), from the list's edge, set from all of its rows, so a search or a live row never
-/// moves it; a page of settings sets it from its options' rhythm. A list of files keeps a column a group, as its body
-/// does (line 026).
-fn page_column(pen: &Pen, rows: &[Row], shape: Shape) -> f64 {
-    let m = pen.m;
-    let longest = rows
-        .iter()
-        .filter_map(|r| match &r.k {
-            K::One { name, icon, words, .. } if !words.is_empty() => Some(
-                cells(name) as f64 * m.cw
-                    + match icon {
-                        Some(Icon::Drawn(_)) | None => 0.0,
-                        Some(_) => m.px(PICTURE_NAME - 24.0),
-                    },
-            ),
-            K::Dest(name, words, _) if !words.is_empty() => Some(cells(name) as f64 * m.cw),
-            _ => None,
-        })
-        .fold(0.0, f64::max);
-    m.px(shape.pad) + value_stop(m, longest)
+/// A page's one value stop (line 066), from the list's edge: the same on every page, so a search or a live row never
+/// moves it. A list of files keeps a column a group, as its body does (line 026).
+fn page_column(pen: &Pen, shape: Shape) -> f64 {
+    pen.m.px(shape.pad) + value_stop(pen.m)
 }
 
 /// A group's second words' column, past its longest name, from the group that starts at `at`. A column the page set
@@ -539,8 +519,11 @@ fn dest(pen: &mut Pen, c: &Placed, name: &str, words: &str, icon: &'static str) 
     // every place opens a page: the chevron at the row's end, the words before it
     let end = c.end - pen.opens_at(c.end, c.mid, t.muted) - m.air(END_AIR);
     let wx = c.area.left + c.column;
-    let words = pen.fit(words, Size::Small, end - wx);
-    pen.text(wx, base, &words, Size::Small, small(t, on), false);
+    // no room for a letter and the ellipsis (40 points in a small window): no words, never an ellipsis on the chevron
+    if end - wx >= 2.0 * m.sw {
+        let words = pen.fit(words, Size::Small, end - wx);
+        pen.text(wx, base, &words, Size::Small, small(t, on), false);
+    }
 }
 
 fn app_row(pen: &mut Pen, c: &Placed, name: &str, role: &str, icon: Option<&Icon>, id: &str) {
@@ -674,7 +657,7 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
     }
 }
 
-/// What stands at a row's end, drawn back from `e`: a value, a switch, a stepper. Where the row's name may end.
+/// What stands at a row's end, drawn back from `e`: a value, a switch. Where the row's name may end.
 fn row_end(pen: &mut Pen, c: &Placed, at_end: &End, mut e: f64, nx: f64, base: f64, name: &str) -> f64 {
     let (m, t, on) = (*pen.m, pen.t, c.on);
     match at_end {
@@ -692,13 +675,6 @@ fn row_end(pen: &mut Pen, c: &Placed, at_end: &End, mut e: f64, nx: f64, base: f
             let w = 3.0 * m.cw + pen.width(&spark_theme::lang::tr(if *is_on { "on" } else { "off" }), Size::Main);
             switch_at(pen, *is_on, e - w, base);
             e -= w + m.air(END_AIR);
-        }
-        End::Stepper(v, widest) => {
-            // a value is changed on its own control: Left and Right step it, no arrows drawn beside it (line 029). It
-            // keeps the room of its widest, so the name stands still as it changes
-            let room = *widest as f64 * m.sw;
-            pen.text_end(e, base, v, Size::Small, if on { t.accent } else { t.ink }, false);
-            e -= room + m.air(END_AIR);
         }
     }
     e

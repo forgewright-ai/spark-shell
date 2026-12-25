@@ -1,7 +1,9 @@
 //! Full screen's columns (#a6-home-redesign, lines 126 to 133). The window is one column. From TWO_MIN wide, two: the
-//! page whole, then the lit row's next level, or its sentence when it has none. From THREE_MIN, three: the parent's
-//! list first, this page lit in it. Each control is drawn as the window draws it, once; the columns only place lists.
-//! Theme, the gallery, the wallpaper picker and the calendar keep their own bodies (line 135).
+//! page whole, then the lit control's options in a shaded pane under its name and where it stands ("bar", a dot, "top"), or
+//! the lit row's next level, or its sentence. From THREE_MIN, files' full screen (rule B 10): the parent's list in the
+//! shaded left pane, this page lit in it; the page's name large over its sentence and its controls in the middle; the
+//! lit control's options in the shaded right pane. Each control is drawn as the window draws it, once; the columns only
+//! place lists. Theme, the gallery, the wallpaper picker and the calendar keep their own bodies (line 135).
 
 use super::frame::{self, Act, Frame};
 use super::{list, page_in, place_in, rows_of, settings_in, Area, Geo, Kind, ListSpec, Metrics, Pen, Row, Shape, K, SETTINGS_SHAPE};
@@ -37,15 +39,17 @@ pub(super) fn count(m: &Metrics, w: f64) -> usize {
 
 /// Whether the page shown takes the columns: settings, a section's page and a place's, but a question, a color
 /// being picked, a row's steps beside it, and the theme's own views and the calendar, which keep their bodies.
-pub(super) fn takes(app: &App, k: Kind) -> bool {
+pub(super) fn takes(app: &App, k: Kind, n: usize) -> bool {
     if matches!(app.mode, Mode::Confirm(_)) || app.picker.is_some() || app.steps_beside() || app.motion.is_some() {
         return false;
     }
-    let theme = crate::appearance::section(&app.view)
-        || crate::appearance::gallery(&app.view)
+    // the theme's own page takes the turned screen's two columns, its pane beside it (rule B 10); landscape keeps its
+    // body
+    let theme_page = matches!(app.view, View::Section(p) if app.providers.get(p).is_some_and(|x| x.label == "theme"));
+    let theme = crate::appearance::gallery(&app.view)
         || crate::appearance::candidate(app).is_some()
         || crate::appearance::wallpaper(app).is_some()
-        || matches!(app.view, View::Section(p) if app.providers.get(p).is_some_and(|x| x.label == "theme"));
+        || ((crate::appearance::section(&app.view) || theme_page) && !(n == 2 && theme_page));
     match k {
         Kind::Settings | Kind::Place => true,
         Kind::Page => !theme,
@@ -53,12 +57,77 @@ pub(super) fn takes(app: &App, k: Kind) -> bool {
     }
 }
 
+/// The lit control's options, when it is a pick: its name, the words of the one in use, and the options as actions,
+/// each a click away, the one in use checked. A look does not open (rule B 4): its pane is its name and sentence.
+fn lit_options(app: &App) -> Option<(String, String, Vec<Act>)> {
+    let n = app.shown_pick()?;
+    let it = app.picks().get(n)?.clone();
+    let row = app.row_ref(&it)?;
+    // a muted pick lists nothing: its pane says its name and its reason, as a look's says its name and sentence
+    if row.muted
+        || crate::row_kind::of(row) != crate::row_kind::RowKind::Choice
+        || row.step.as_ref().is_none_or(|s| matches!(s.kind, crate::model::StepKind::Look(_)))
+    {
+        return None;
+    }
+    let opts = frame::options(app, &it, n);
+    let on = opts.iter().find_map(|a| match a {
+        Act::Do { words, on: true, .. } => Some(words.clone()),
+        _ => None,
+    })?;
+    Some((row.text.clone(), on, opts))
+}
+
+/// The name and the words of the lit row of a level: the page's title and its sentence.
+fn title(app: &App, pen: &Pen, level: &crate::levels::Level) -> Option<(String, String)> {
+    // the light is a row's pick, as parent_list draws it
+    let shape = if level.settings { SETTINGS_SHAPE } else { Shape::PLACE };
+    let rows = rows_of(app, pen, &level.items, shape, pen.m.px(600.0));
+    rows.into_iter().find(|r| r.pick.is_some() && r.pick == level.lit).and_then(|r| match r.k {
+        K::One { name, words, .. } | K::App(name, words, ..) | K::Dest(name, words, _) => Some((name, words)),
+        _ => None,
+    })
+}
+
+/// The page's own name and sentence, as the path line names it and its row says it where it stands (rule B 10): never
+/// found by its row in the parent's list, where about, undo and the battery stand on no row.
+fn own_title(app: &App, pen: &Pen, level: Option<&crate::levels::Level>) -> (String, String) {
+    use crate::pages::PageId;
+    let name = app.path().map_or_else(|| app.title(), |p| p.here);
+    let what = match &app.view {
+        View::Section(p) => match PageId::of_section(&app.providers[*p].label) {
+            Some(PageId::Setting(i)) => crate::ui::setting_words(app, crate::app::SETTINGS[i].0, crate::app::SETTINGS[i].2),
+            Some(PageId::Under(_)) => app.below_words(*p),
+            _ => app
+                .dest_of(*p)
+                .filter(|d| crate::app::DESTS[*d].sections.first() == Some(&app.providers[*p].label.as_str()))
+                .map(|d| dest_words(app, d))
+                .unwrap_or_default(),
+        },
+        View::Dest(d) => dest_words(app, *d),
+        _ => String::new(),
+    };
+    if !what.is_empty() {
+        return (name, what);
+    }
+    // a page of the dialog's own (spark's): its row's words, where its row says its name
+    let found = level.and_then(|l| title(app, pen, l)).filter(|t| t.0 == name);
+    (name, found.map(|t| t.1).unwrap_or_default())
+}
+
+/// A place's words, as its row on home says them.
+fn dest_words(app: &App, d: usize) -> String {
+    app.dest_state(d).unwrap_or_else(|| spark_theme::lang::tr(crate::app::DESTS[d].purpose))
+}
+
 /// Whether a page at `n` columns stands where it stood beside its parent's list: at two, a page with no level under any
-/// row, opened from a page of columns, keeps that list first and only the light moves (cyan, v0.231: the page jumped
-/// left and the right half stood empty). Its lit row's sentence is then the foot's, as in the window.
+/// row and no control's options lit, opened from a page of columns, keeps that list first and only the light moves
+/// (cyan, v0.231: the page jumped left and the right half stood empty). Its lit row's sentence is then the foot's, as
+/// in the window.
 pub(super) fn in_place(app: &App, n: usize, items: &[Item]) -> bool {
     n == 2
         && app.panel().is_none()
+        && lit_options(app).is_none()
         && app.came_from.last().is_some_and(|v| *v != View::Home)
         && app.parent_level().is_some()
         && !items.iter().any(|it| app.next_level(it).is_some())
@@ -68,11 +137,16 @@ pub(super) fn in_place(app: &App, n: usize, items: &[Item]) -> bool {
 pub(super) fn draw(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) -> bool {
     let m = *pen.m;
     let n = count(&m, g.w);
-    if n < 2 || !takes(app, k) {
+    if n < 2 || !takes(app, k, n) {
         return false;
     }
+    if n == 3 {
+        // every page, its parent's list at hand or not (rule B 10: the firewall stood on a flat ground)
+        wide(app, pen, g, items, k, app.parent_level().as_ref());
+        return true;
+    }
     let in_place = in_place(app, n, items);
-    let parent = if n == 3 || in_place { app.parent_level() } else { None };
+    let parent = if in_place { app.parent_level() } else { None };
     let (left, page_w) = match &parent {
         Some(_) if in_place => (m.px(PAGE_MIN), g.w - m.px(PAGE_MIN)),
         Some(_) => (
@@ -115,9 +189,69 @@ pub(super) fn draw(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) -
         super::panel::draw_at(app, pen, g, at);
         return true;
     }
-    pen.fill(next.from, g.top + m.px(8.0), 1.0, g.bottom - g.top - m.px(16.0), pen.t.lit);
+    if let Some((name, on, opts)) = lit_options(app) {
+        // the lit control's pane: shaded, under a rule in the accent, its name, where it stands, its sentence, its
+        // options
+        pen.fill(next.from, g.top, g.w - next.from, g.foot - g.top, pen.t.panel);
+        pen.fill(next.from, g.top, 1.0, g.foot - g.top, pen.t.accent);
+        let page = app.parent_level().and_then(|l| title(app, pen, &l)).map(|t| t.0);
+        let at = page.map_or(on.clone(), |p| format!("{p} \u{b7} {on}"));
+        let head = pick_head(app, pen, next, &name, Some(&at));
+        pane(app, pen, next, head, opts, &format!("columns\u{1f}options\u{1f}{:?}", app.view));
+        return true;
+    }
+    // one shaded pane under the accent's rule, whatever row is lit (rule B 10)
+    pen.fill(next.from, g.top, g.w - next.from, g.foot - g.top, pen.t.panel);
+    pen.fill(next.from, g.top, 1.0, g.foot - g.top, pen.t.accent);
     next_level(app, pen, next, k, items);
     true
+}
+
+/// Three columns as files' full screen draws them (rule B 10): its panes and grounds, the parent's list in the left one,
+/// the page's name and sentence large over its controls in the middle, the lit control's options in the right one, else
+/// the lit row's next level, else F9's panel.
+fn wide(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind, level: Option<&crate::levels::Level>) {
+    let m = *pen.m;
+    let f = Frame::new(pen, g);
+    let (name, what) = own_title(app, pen, level);
+    let look = frame::Look {
+        name,
+        what,
+        ..Default::default()
+    };
+    let key = format!("columns\u{1f}wide\u{1f}{:?}", app.view);
+    // the page's list first: it is the window's own, the one its keys, clicks and scrolling are for; its controls under
+    // the name, the lit row's ground from pane to pane
+    let page = Area {
+        // the names under the page's name
+        left: f.page.left + m.px(frame::STILL.pad) - m.px(Shape::PAGE.pad),
+        top: (f.page.top + frame::head_h(&m, &look)).min(f.page.bottom),
+        ..f.page
+    };
+    match k {
+        Kind::Settings => settings_in(app, pen, page, items),
+        Kind::Place => place_in(app, pen, page, items, format!("place\u{1f}{:?}\u{1f}{}", app.view, app.input)),
+        _ => page_in(app, pen, page, items, false),
+    }
+    if let Some(level) = level {
+        parent_list(app, pen, f.list, level);
+    }
+    frame::page(pen, &f, &look, &key);
+    if app.panel().is_some() {
+        let at = super::panel::column(pen, f.acts);
+        super::panel::draw_at(app, pen, g, at);
+        return;
+    }
+    let next = Area {
+        left: f.acts.left - m.px(Shape::PAGE.pad),
+        ..f.acts
+    };
+    if let Some((name, _, opts)) = lit_options(app) {
+        let head = pick_head(app, pen, next, &name, None);
+        pane(app, pen, next, head, opts, &key);
+        return;
+    }
+    next_level(app, pen, next, k, items);
 }
 
 /// The parent's list, still: it shows where the page stands, and the page's own keys and clicks stay the page's.
@@ -163,8 +297,8 @@ fn next_level(app: &App, pen: &mut Pen, area: Area, k: Kind, items: &[Item]) {
     };
     // one value stop a page (line 066), as the level's own page has it: a row with no options says its words at the
     // options' column
-    if let Some(items) = &level {
-        pen.column = Some(m.px(Shape::PAGE.pad) + super::choice::rhythm(app, &m, items, room).column);
+    if level.is_some() {
+        pen.column = Some(m.px(Shape::PAGE.pad) + super::layout::value_stop(&m));
     }
     let key = format!("columns\u{1f}next\u{1f}{:?}", app.view);
     let used = list(
@@ -190,9 +324,15 @@ fn next_level(app: &App, pen: &mut Pen, area: Area, k: Kind, items: &[Item]) {
         pen.hit(area.from, area.top, area.to - area.from, area.bottom - area.top, super::Target::Pick(n));
         pen.hits.extend(options);
     }
+    acts_under(app, pen, area, &rows, used, acts, &key);
+}
+
+/// Actions under rows a list drew in `area`, `used` of their height scrolled away.
+fn acts_under(app: &App, pen: &mut Pen, area: Area, rows: &[Row], used: f64, acts: Vec<Act>, key: &str) {
     if acts.is_empty() {
         return;
     }
+    let m = *pen.m;
     let h: f64 = rows.iter().map(|r| r.h).sum::<f64>() - used;
     let below = Area {
         top: (area.top + h + m.px(24.0)).min(area.bottom),
@@ -203,7 +343,71 @@ fn next_level(app: &App, pen: &mut Pen, area: Area, k: Kind, items: &[Item]) {
         page: below,
         acts: below,
     };
-    frame::acts(app, pen, &f, acts, &key);
+    frame::acts(app, pen, &f, acts, key);
+}
+
+/// A pick's pane over its options, as every row's pane starts (rule B 10): its name small in the accent, where it
+/// stands where the page is not beside it ("bar", a dot, "top"), and its sentence.
+fn pick_head(app: &App, pen: &Pen, area: Area, name: &str, at: Option<&str>) -> Vec<Row> {
+    let m = *pen.m;
+    let mut rows = vec![Row {
+        h: m.px(36.0),
+        pick: None,
+        k: K::Head(name.to_string(), None),
+    }];
+    if let Some(at) = at {
+        rows.push(Row {
+            h: m.px(22.0),
+            pick: None,
+            k: K::Words(at.to_string(), Size::Small, true, false),
+        });
+    }
+    let room = area.right - area.left - m.px(36.0);
+    // the one reader of a row's line is App::selected_line (arc 2); a page lit nowhere yet says the lit row's own line
+    let line = if app.in_list {
+        app.selected_line()
+    } else {
+        app.shown_pick()
+            .and_then(|n| app.picks().get(n).and_then(|it| app.row_ref(it)).and_then(|r| r.line.clone()))
+    };
+    if let Some(said) = line.as_deref().map(str::trim).filter(|l| !l.is_empty()) {
+        let cols = (room / m.cw).floor().max(10.0) as usize;
+        rows.extend(sentence(&m, crate::ui::wrap(said, cols)));
+    }
+    rows
+}
+
+/// A sentence wrapped in a pane: its lines 24 apart, as a wrapped name's are, in the room one row takes and 24 more
+/// a line after the first.
+fn sentence(m: &Metrics, lines: Vec<String>) -> Vec<Row> {
+    let (line, air) = (m.px(24.0), ((m.row() - m.px(24.0)) / 2.0).max(0.0));
+    let gap = |h: f64| Row { h, pick: None, k: K::Gap(h) };
+    let mut rows = vec![gap(air)];
+    rows.extend(lines.into_iter().map(|l| Row {
+        h: line,
+        pick: None,
+        k: K::Words(l, Size::Main, false, false),
+    }));
+    rows.push(gap(air));
+    rows
+}
+
+/// A pane: its rows, still, then its actions under them, a click away.
+fn pane(app: &App, pen: &mut Pen, area: Area, rows: Vec<Row>, acts: Vec<Act>, key: &str) {
+    let mark = pen.hits.len();
+    let used = list(
+        pen,
+        &rows,
+        ListSpec {
+            area,
+            lit: None,
+            shape: Shape::PAGE.still(),
+            scroll: 0,
+            key: format!("{key}\u{1f}head"),
+        },
+    );
+    pen.hits.truncate(mark);
+    acts_under(app, pen, area, &rows, used, acts, key);
 }
 
 /// What full screen says of a row with no level under it: its name, small in the accent; its sentence; what its page
@@ -236,11 +440,7 @@ fn about(app: &App, pen: &Pen, it: &Item, area: Area, k: Kind, items: &[Item]) -
     let said = line.as_deref().map(str::trim).filter(|l| !l.is_empty());
     let cols = (room / m.cw).floor().max(10.0) as usize;
     if let Some(said) = said {
-        rows.extend(crate::ui::wrap(said, cols).into_iter().map(|l| Row {
-            h: m.row(),
-            pick: None,
-            k: K::Words(l, Size::Main, false, false),
-        }));
+        rows.extend(sentence(&m, crate::ui::wrap(said, cols)));
     }
     let does = row.map(|(p, r)| frame::does(app, p, r)).unwrap_or_default();
     if !look.what.is_empty() && Some(look.what.as_str()) != said && !model_words(&look.what, &does) {
@@ -254,11 +454,14 @@ fn about(app: &App, pen: &Pen, it: &Item, area: Area, k: Kind, items: &[Item]) -
         });
     }
     rows.extend(without(look.body, &does));
-    let control = row.is_some_and(|(_, r)| {
-        matches!(
-            crate::row_kind::of(r),
-            crate::row_kind::RowKind::Switch | crate::row_kind::RowKind::Choice | crate::row_kind::RowKind::Amount | crate::row_kind::RowKind::Text
-        )
+    // a control's pane has no actions; a pick whose list is a page of its own (the gallery) opens it, so it keeps its
+    // open line as every row that opens a page has
+    let control = row.is_some_and(|(_, r)| match crate::row_kind::of(r) {
+        crate::row_kind::RowKind::Choice => r.step.is_some() || r.children.is_none(),
+        kind => matches!(
+            kind,
+            crate::row_kind::RowKind::Switch | crate::row_kind::RowKind::Amount | crate::row_kind::RowKind::Text
+        ),
     });
     let acts = if control { vec![] } else { look.acts };
     if rows.len() == 1 && acts.is_empty() {
@@ -279,9 +482,34 @@ fn without(body: Vec<Row>, does: &str) -> Vec<Row> {
         })
         .collect();
     let whole = !does.trim().is_empty() && flat(&words.join(" ")) == flat(does);
-    body.into_iter()
-        .filter(|b| !matches!(&b.k, K::Words(w, ..) if whole || model_words(w, does)))
-        .collect()
+    // a paragraph wrapped over lines goes whole when its sentences are the description's: a narrow column wraps them
+    let mut out: Vec<Row> = vec![];
+    let mut run: Vec<Row> = vec![];
+    let flush = |run: &mut Vec<Row>, out: &mut Vec<Row>| {
+        let text: Vec<&str> = run
+            .iter()
+            .filter_map(|b| match &b.k {
+                K::Words(w, ..) => Some(w.as_str()),
+                _ => None,
+            })
+            .collect();
+        let text = text.join(" ");
+        let theirs = whole || (!text.trim().is_empty() && text.split(". ").all(|s| model_words(s, does)));
+        if !theirs {
+            out.append(run);
+        }
+        run.clear();
+    };
+    for b in body {
+        if matches!(b.k, K::Words(..)) {
+            run.push(b);
+        } else {
+            flush(&mut run, &mut out);
+            out.push(b);
+        }
+    }
+    flush(&mut run, &mut out);
+    out
 }
 
 /// Whether words are one of the sentences of the tool's description, whatever the case and the spaces.

@@ -1,6 +1,5 @@
 {
   "title": "theme",
-  "state": "none",
   "rows": [
     {
       "id": "theme:catppuccin-mocha",
@@ -1113,10 +1112,11 @@
         "words": [
           "less",
           "more"
-        ]
+        ],
+        "kind": "amount"
       },
       "row_kind": "amount",
-      "line": "how much of the wallpaper shows through windows."
+      "line": "the theme gives 5%"
     },
     {
       "id": "theme:row:pointer",
@@ -1293,9 +1293,10 @@
           "smaller",
           "bigger"
         ],
-        "kind": "size"
+        "kind": "look",
+        "look": "size"
       },
-      "row_kind": "amount",
+      "row_kind": "choice",
       "line": "how large the words are in terminals and home."
     },
     {
@@ -1309,6 +1310,11 @@
       "group": "text and bar",
       "step": {
         "values": [
+          {
+            "shown": "the theme's",
+            "sent": "theme",
+            "sample": "\u25b0\u25b1\u25b0\u25b1 \u25b0"
+          },
           {
             "shown": "stone",
             "sent": "stone",
@@ -1335,10 +1341,11 @@
           "back",
           "next"
         ],
-        "kind": "list"
+        "kind": "look",
+        "look": "signs"
       },
       "row_kind": "choice",
-      "line": "the signs the bar and home draw: Stone, Star or Banner."
+      "line": "the theme gives stone"
     },
     {
       "id": "theme:row:font",
@@ -1467,7 +1474,7 @@
       ],
       "children": "spark-shell://theme/rows/gallery",
       "chip": [],
-      "row_kind": "goes"
+      "row_kind": "choice"
     },
     {
       "id": "theme:settings:wallpaper",
@@ -1498,7 +1505,7 @@
         "clock"
       ],
       "choice": true,
-      "row_kind": "goes"
+      "row_kind": "choice"
     },
     {
       "id": "theme:settings:type",
@@ -1546,9 +1553,10 @@
         "none"
       ],
       "children": "spark-shell://theme/rows/yours",
-      "row_kind": "goes"
+      "row_kind": "choice"
     }
   ],
+  "state": "none",
   "short": [
     "theme:more"
   ],

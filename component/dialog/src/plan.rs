@@ -53,7 +53,7 @@ fn of_row(r: &Row, call: &Call) -> Option<(Row, String, Call)> {
         return Some((will, spark_theme::lang::tr(if sw.on { "on" } else { "off" }), back));
     }
     if let Some(st) = &r.step {
-        let mut set = st.set.clone();
+        let mut set = st.set.clone()?;
         set.arguments.remove(&st.key);
         if !same(&set, call) {
             return None;

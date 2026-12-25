@@ -241,7 +241,13 @@ fn every_system_page_is_homes_rows_in_every_size() {
                 .filter(|w| w.2 >= b.y - 1.0 && w.1 >= b.x && w.1 < b.x + b.w)
                 .map(|w| w.1)
                 .fold(f64::MAX, f64::min);
-            assert!(first - px <= M.px(32.0), "{at}: the list's words stand {} right of the path", first - px);
+            // three columns are files' full screen (rule B 10): the page's names under its large name, 96 in from its pane
+            let framed = scene::columns(&M, w) == 3 && first == b.x + M.px(96.0);
+            assert!(
+                framed || first - px <= M.px(32.0),
+                "{at}: the list's words stand {} right of the path",
+                first - px
+            );
             // the list is the window's width, or the page's column full screen (line 126)
             if scene::columns(&M, w) > 1 {
                 assert!(b.w >= w * 0.25 && b.w <= w * 0.55, "{at}: the list pane is {} wide", b.w);
@@ -320,8 +326,9 @@ fn a_folder_of_every_section_is_drawn_in_rows_never_the_old_table() {
                 .filter(|w| w.2 >= b.y - 1.0 && w.1 >= b.x && w.1 < b.x + b.w)
                 .map(|w| w.1)
                 .fold(f64::MAX, f64::min);
+            let framed = scene::columns(&M, w) == 3 && first == b.x + M.px(96.0);
             assert!(
-                b.x <= px && first - px <= M.px(32.0),
+                b.x <= px && (framed || first - px <= M.px(32.0)),
                 "{at}: the list's words stand {} right of the path",
                 first - px
             );

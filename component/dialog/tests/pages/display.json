@@ -48,7 +48,8 @@
         "words": [
           "sooner",
           "later"
-        ]
+        ],
+        "kind": "amount"
       },
       "line": "how long the screen stays on when nobody uses it."
     },
@@ -98,7 +99,8 @@
         "words": [
           "sooner",
           "later"
-        ]
+        ],
+        "kind": "amount"
       },
       "line": "how long without use before the lock screen"
     }

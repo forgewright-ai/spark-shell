@@ -174,6 +174,9 @@ pub struct StepValue {
     pub shown: String,
     pub sent: String,
     pub specimen: Option<Specimen>,
+    /// The call that sets this value, where it has its own (the bar's place: bar_top, bar_off); its question is the
+    /// call's, as a row's tool's is. None: the step's own tool, with the value under its key.
+    pub tool: Option<Call>,
 }
 
 /// What a value looks like: a typeface by its family, or signs in the text's own face.
@@ -192,8 +195,8 @@ pub struct Step {
     pub values: Vec<StepValue>,
     /// The value in use.
     pub at: usize,
-    /// The tool that sets a value, and the argument the value goes under.
-    pub set: Call,
+    /// The tool that sets a value, and the argument the value goes under; none where each value has its own.
+    pub set: Option<Call>,
     pub key: String,
     /// What left and right do, in a word each: smaller and bigger, less and more. Shown, and decide nothing.
     pub words: (String, String),
@@ -203,21 +206,32 @@ pub struct Step {
     pub kind: StepKind,
 }
 
-/// What a step is, by the line's `kind` (#a4-size-step), never by the words it shows: a size draws its specimens, a
-/// list opens as a list, and an amount, or a kind no one knows, draws a gauge.
+/// What a step is, by the line's `kind` (#a4-size-step), never by the words it shows: a pick of words or names, a look
+/// drawn as its samples, or an amount, a gauge. The provider says it; picks() maps the shapes sent before B.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum StepKind {
     #[default]
     Amount,
+    Pick,
+    Look(Look),
+}
+
+/// What a look's samples are: a size as an A that large, a typeface in its own face, signs in the text's face.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Look {
     Size,
-    List,
+    Face,
+    Signs,
 }
 
 impl StepKind {
-    fn of(said: Option<&str>) -> StepKind {
-        match said {
-            Some("size") => StepKind::Size,
-            Some("list") => StepKind::List,
+    /// The wire's words (rule B 6): "pick", "look" with "look" its kind, or "amount", the one a step with none is.
+    fn of(kind: Option<&str>, look: Option<&str>) -> StepKind {
+        match (kind, look) {
+            (Some("pick"), _) => StepKind::Pick,
+            (Some("look"), Some("size")) => StepKind::Look(Look::Size),
+            (Some("look"), Some("face")) => StepKind::Look(Look::Face),
+            (Some("look"), _) => StepKind::Look(Look::Signs),
             _ => StepKind::Amount,
         }
     }
@@ -241,8 +255,12 @@ impl Step {
 
     /// The call that sets the value at `i`.
     pub fn call_at(&self, i: usize) -> Option<Call> {
-        let sent = self.values.get(i)?.sent.clone();
-        let mut c = self.set.clone();
+        let v = self.values.get(i)?;
+        if let Some(tool) = &v.tool {
+            return Some(tool.clone());
+        }
+        let sent = v.sent.clone();
+        let mut c = self.set.clone().filter(|_| !self.key.is_empty())?;
         let number = sent.parse::<f64>().ok().filter(|_| self.number).and_then(|n| {
             if n.fract() == 0.0 && n.abs() < 1e15 {
                 Some(Value::from(n as i64))
@@ -255,13 +273,10 @@ impl Step {
     }
 
     /// Where a step down (`up` false) or up goes from the value in use: the value beside it; from a size's auto
-    /// ("auto 12"), the size beside auto's own, 11 or 13, so the step changes the size. None at an end.
+    /// ("auto 12", in any language: its last word), the size beside auto's own, 11 or 13, so the step changes the
+    /// size. None at an end.
     pub fn beside(&self, up: bool) -> Option<usize> {
-        let auto = self
-            .values
-            .get(self.at)
-            .filter(|v| v.sent == "auto")
-            .and_then(|v| v.shown.strip_prefix("auto "));
+        let auto = self.values.get(self.at).filter(|v| v.sent == "auto").and_then(|v| v.shown.rsplit(' ').next());
         if let Some(n) = auto.and_then(|s| s.trim().parse::<i64>().ok()) {
             let want = (if up { n + 1 } else { n - 1 }).to_string();
             if let Some(i) = self.values.iter().position(|v| v.sent == want) {
@@ -295,19 +310,14 @@ impl Step {
         self.values.iter().map(|v| crate::scrub::cells(&v.shown)).max().unwrap_or(0).min(STEP_CELLS)
     }
 
-    /// An amount, drawn as the glyph family's gauge (v0.190): three values or more, of no list's kind nor a size's
-    /// (#a4-size-step: the kind the shell sends, never the words shown), that go to the tool as numbers or are numbers
-    /// mostly (a speed, a delay, a brightness, 0.5x to 3x).
+    /// An amount, drawn as the glyph family's gauge (v0.190).
     pub fn amount(&self) -> bool {
-        let listed = matches!(self.kind, StepKind::List | StepKind::Size);
-        let numbers = self.values.iter().filter(|v| v.shown.starts_with(|c: char| c.is_ascii_digit())).count();
-        !listed && self.values.len() >= 3 && (self.number || 2 * numbers > self.values.len())
+        self.kind == StepKind::Amount
     }
 
-    /// Names to choose among (v0.190): no amount, no size, nothing drawn as itself. Enter opens them as a list.
+    /// A pick of words or names (B): Enter opens them as a list, its one key; the arrows change nothing on it.
     pub fn names(&self) -> bool {
-        let size = self.kind == StepKind::Size;
-        self.values.len() >= 2 && !size && !self.amount() && self.values.iter().all(|v| v.specimen.is_none())
+        self.kind == StepKind::Pick
     }
 }
 
@@ -365,11 +375,16 @@ fn specimen(v: &Value) -> Option<Specimen> {
 /// The room a row gives the value in use, in cells.
 pub const STEP_CELLS: usize = 16;
 
+/// The most letters a step value's words have: a machine's name of a device whole (the drawer cuts it past 26 letters,
+/// rule B 3; the list it opens shows it whole).
+const SHOWN_MOST: usize = 96;
+
 /// A step: every value as shown and as sent, the one in use, the tool and its argument; a value far too
-/// long, a list too long or an index past its end is no step. A value drawn beside the others is 12 bytes at
-/// most; names open as a list of their own (v0.190), so a name may be 32: a printer's "grayscale, 16 bit"
-/// (v0.192.3: the whole row was dropped, so paper size, paper type and color stood blank).
-fn step(v: Option<&Value>) -> Option<Step> {
+/// long, a list too long or an index past its end is no step. Lengths are in letters, never bytes, so a word with
+/// an accent weighs what it reads. A value may be SHOWN_MOST, and an amount is always a gauge, in every language (the
+/// owner, 2026-12-24); a pick's names open as a list of their own (v0.190): a printer's "grayscale, 16 bit" (v0.192.3:
+/// the whole row was dropped, so paper size, paper type and color stood blank).
+fn step(v: Option<&Value>, names: bool) -> Option<Step> {
     let v = v?;
     let word = |k: usize, d: &str| {
         v.get("words")
@@ -377,56 +392,72 @@ fn step(v: Option<&Value>) -> Option<Step> {
             .and_then(|a| a.get(k))
             .and_then(Value::as_str)
             .map(scrub)
-            .filter(|w| !w.is_empty() && w.len() <= 12)
+            .filter(|w| !w.is_empty() && letters(w) <= 12)
             .unwrap_or_else(|| d.to_string())
     };
-    let values: Vec<StepValue> = v
+    let mut values: Vec<StepValue> = v
         .get("values")?
         .as_array()?
         .iter()
         .map(|x| {
             Some(StepValue {
-                shown: scrub(x.get("shown")?.as_str()?),
+                // a device's own name past SHOWN_MOST letters is cut, never the step: the pick stays (output, input)
+                shown: scrub(x.get("shown")?.as_str()?).chars().take(SHOWN_MOST).collect(),
                 sent: x.get("sent")?.as_str()?.to_string(),
                 specimen: specimen(x),
+                tool: x.get("tool").and_then(call),
             })
         })
         .collect::<Option<_>>()?;
     let at = usize::try_from(v.get("at")?.as_u64()?).ok()?;
-    let key = v.get("key")?.as_str()?.to_string();
+    // a value with no name left (none, or nothing printable) is named as one, so it is listed and can be chosen
+    for x in values.iter_mut().filter(|x| x.shown.is_empty()) {
+        x.shown = spark_theme::lang::tr("device with no name");
+    }
+    let set = v.get("set").and_then(call);
+    let key = v.get("key").and_then(Value::as_str).unwrap_or("").to_string();
+    // a step's own tool takes the value under its key; else every value has a tool of its own, but the one in use may
+    // have none (a sound device in use, rule B 7), and a key there names no argument, only its values' context (the
+    // bar's place: its hidden is not a module's)
+    let key_ok = key.bytes().all(|b| b.is_ascii_lowercase() || b == b'_');
+    let set_ok = match &set {
+        Some(_) => !key.is_empty() && key_ok,
+        None => key_ok && values.iter().enumerate().all(|(k, v)| v.tool.is_some() || k == at),
+    };
     let ok = !values.is_empty()
         && values.len() <= 64
         && at < values.len()
-        && values
-            .iter()
-            .all(|v| !v.shown.is_empty() && v.shown.len() <= 32 && !v.sent.is_empty() && v.sent.len() <= 32 && !v.sent.chars().any(char::is_control))
-        && !key.is_empty()
-        && key.bytes().all(|b| b.is_ascii_lowercase() || b == b'_');
+        && values.iter().all(|v| {
+            !v.shown.is_empty() && letters(&v.shown) <= SHOWN_MOST && !v.sent.is_empty() && v.sent.len() <= 32 && !v.sent.chars().any(char::is_control)
+        })
+        && set_ok;
     if !ok {
         return None;
     }
     let mut st = Step {
         values,
         at,
-        set: call(v.get("set")?)?,
+        set,
         key,
         words: (word(0, "less"), word(1, "more")),
         number: v.get("number").and_then(Value::as_bool).unwrap_or(false),
-        kind: StepKind::of(v.get("kind").and_then(Value::as_str)),
+        kind: StepKind::of(v.get("kind").and_then(Value::as_str), v.get("look").and_then(Value::as_str)),
     };
-    // a step of words keeps each short; names are cut to fit the row (v0.192.3): both judged on the provider's English
-    if !(st.names() || st.values.iter().all(|v| v.shown.len() <= 12)) {
-        return None;
-    }
     // the words the person reads come after the checks, which hold the provider's English; the step's key is the
     // context, where one English word needs two (left of a button, left of a screen)
     let key = st.key.clone();
     let said = |x: &str| spark_theme::lang::trc(&key, x);
-    for x in st.values.iter_mut() {
+    for x in st.values.iter_mut().filter(|_| !names) {
         x.shown = said(&x.shown);
     }
-    st.words = (said(&st.words.0), said(&st.words.1));
+    // a step's words have a context of their own: "back" is also Esc's word
+    st.words = (spark_theme::lang::trc("step", &st.words.0), spark_theme::lang::trc("step", &st.words.1));
     Some(st)
+}
+
+/// How many letters words have: pt_BR's "very fast" is twelve, though thirteen bytes (its a has an accent).
+fn letters(s: &str) -> usize {
+    s.chars().count()
 }
 
 /// A switch: its state and both calls.
@@ -641,8 +672,10 @@ fn filled(c: &Call, args: Option<&Map<String, Value>>) -> Call {
     c
 }
 
-/// Rows whose words are the person's own (a note, a file, an app, a network, a drive, a window, a copy): never translated.
-const OWN_WORDS: [&str; 9] = [
+/// Rows whose words are the person's own or the machine's (a note, a file, an app, a network, a bluetooth device, a
+/// player's title, a sound device, a printer, a keyboard layout, a window, a copy): never translated. Only our own words
+/// are, so a network named "home" stays home. The rows of a section's fixed words keep other ids (wifi:row:looking).
+const OWN_WORDS: [&str; 25] = [
     "notes:",
     "files:",
     "window:",
@@ -652,11 +685,35 @@ const OWN_WORDS: [&str; 9] = [
     "system:package",
     "system:folder",
     "clipboard:entry:",
+    "wifi:connect ",
+    "wifi:disconnect ",
+    "wifi:saved ",
+    "wifi:row:saved-",
+    "wifi:row:near-",
+    "bt:connect ",
+    "bt:disconnect ",
+    "bt:pair ",
+    "media:show:",
+    "out:show:",
+    "out:use ",
+    "mic:show:",
+    "mic:use ",
+    "printers:printer:",
+    "keyboard:show:",
+    "keyboard:use ",
 ];
+
+/// Picks whose values are the machine's names (the sound devices): never translated, as their rows were not.
+const OWN_VALUES: [&str; 2] = ["out:row:output", "mic:row:input"];
 
 /// A row's fixed words in the person's language: its text (unless the row is the person's own), its columns and its group.
 fn said(r: &mut Row) {
+    // a row's name may have words of its own, apart from the same English elsewhere (pt_BR's bar workspaces)
+    let text = (!OWN_WORDS.iter().any(|p| r.id.starts_with(p))).then(|| spark_theme::lang::trc("row", &r.text));
     said_by(r, &|words| spark_theme::lang::tr(words));
+    if let Some(t) = text {
+        r.text = t;
+    }
 }
 
 /// The same, by any catalog. A key row of the desktop's keeps its group in English: help matches a subject by its
@@ -666,7 +723,12 @@ fn said_by(r: &mut Row, tr: &dyn Fn(&str) -> String) {
         r.text = tr(&r.text);
     }
     for c in r.columns.iter_mut() {
-        *c = tr(c);
+        // a network's security "open" is an adjective under its own context; the plain "open" is the verb
+        *c = if r.id.starts_with("wifi:") && c == "open" {
+            spark_theme::lang::trc("security", c)
+        } else {
+            tr(c)
+        };
     }
     if r.id.starts_with("about:key:") {
         return;
@@ -732,7 +794,7 @@ pub fn rows(text: &str) -> Option<Rows> {
             until: r.get("until").and_then(Value::as_u64),
             since: r.get("since").and_then(Value::as_u64),
             chip: chip(r.get("chip")),
-            step: step(r.get("step")),
+            step: step(r.get("step"), OWN_VALUES.contains(&s(r, "id").as_str())),
             switch: switch(r.get("switch")),
             place: place(r.get("place")),
             quiet: r.get("quiet").and_then(Value::as_bool).unwrap_or(false),
@@ -789,23 +851,6 @@ pub fn rows(text: &str) -> Option<Rows> {
         });
     }
     for r in rows.iter_mut() {
-        if let Some(st) = r.step.as_ref().filter(|st| {
-            st.set.name == "bar_module"
-                && st.set.arguments.get("name").and_then(Value::as_str) == Some("bt")
-                && st.values.len() == 2
-                && st.values[0].sent == "hidden"
-                && st.values[1].sent == "shown"
-        }) {
-            if let (Some(turn_off), Some(turn_on)) = (st.call_at(0), st.call_at(1)) {
-                r.switch = Some(Switch {
-                    on: st.at == 1,
-                    turn_on,
-                    turn_off,
-                });
-                r.step = None;
-                r.kind = Some(crate::row_kind::RowKind::Switch);
-            }
-        }
         said(r);
     }
     let short: Vec<String> = v
@@ -860,6 +905,27 @@ mod tests {
             json!({"n": "2"}),
             "the path is the pick's; a key in capitals or a value with a space is dropped"
         );
+    }
+
+    /// A size's auto steps from its own size whatever language says auto (pt_BR's word for "auto 12"): the number is its last word.
+    #[test]
+    fn auto_steps_from_its_own_size_in_any_language() {
+        for auto in ["auto 12", "autom\u{e1}tico 12"] {
+            let values: Vec<String> = std::iter::once(format!(r#"{{"shown":"{auto}","sent":"auto"}}"#))
+                .chain((6..20).map(|n| format!(r#"{{"shown":"{n}","sent":"{n}"}}"#)))
+                .collect();
+            let text = format!(
+                r#"{{"rows":[{{"id":"a","step":{{"values":[{}],"at":0,"set":{{"name":"bar_size","arguments":{{}}}},"key":"size","kind":"look","look":"size"}}}}]}}"#,
+                values.join(",")
+            );
+            let st = rows(&text).unwrap().rows[0].step.clone().unwrap();
+            let shown = |i: Option<usize>| i.map(|i| st.values[i].shown.clone());
+            assert_eq!(
+                (shown(st.beside(false)), shown(st.beside(true))),
+                (Some("11".into()), Some("13".into())),
+                "{auto}"
+            );
+        }
     }
 
     /// A desktop key row keeps its group in English in every language (December review, dialog-rest-3): help finds
@@ -1018,6 +1084,66 @@ mod tests {
         assert_eq!(d, vec![Some("2026-10-19"), None, None, None]);
     }
 
+    /// A step's limits count letters, never bytes: a provider's own words with accents (pt_BR's "very fast", twelve letters
+    /// and thirteen bytes) keep the row its control, and its words for less and more stay its own.
+    #[test]
+    fn a_steps_limits_count_letters_not_bytes() {
+        let step = |kind: &str, shown: &[&str], words: &str| {
+            let values: Vec<String> = shown.iter().enumerate().map(|(i, v)| format!(r#"{{"shown":"{v}","sent":"{i}"}}"#)).collect();
+            let text = format!(
+                r#"{{"rows":[{{"id":"a","step":{{"values":[{}],"at":0,"set":{{"name":"mouse_speed","arguments":{{}}}},"key":"value","words":{words},"kind":"{kind}"}}}}]}}"#,
+                values.join(",")
+            );
+            rows(&text).unwrap().rows[0].step.clone()
+        };
+        for fastest in ["muito r\u{e1}pida", "muy r\u{e1}pida"] {
+            let st = step("amount", &["lenta", fastest], r#"["m\u00e1s lento","m\u00e1s r\u00e1pido"]"#).unwrap_or_else(|| panic!("{fastest}: no step"));
+            assert_eq!(st.values[1].shown, fastest);
+            assert_eq!(
+                st.words,
+                ("m\u{e1}s lento".to_string(), "m\u{e1}s r\u{e1}pido".to_string()),
+                "its own words for less and more"
+            );
+        }
+        // a name of 90 letters, each with an accent: 180 bytes, within the 96 letters a pick's name may have
+        let long = "\u{e9}".repeat(90);
+        assert!(
+            step("pick", &["autom\u{e1}tica", &long], r#"["a","b"]"#).is_some(),
+            "a long name with accents keeps its pick"
+        );
+        // an amount is always a gauge, in every language (the owner, 2026-12-24): thirteen letters keep it
+        assert!(
+            step("amount", &["lenta", "muito r\u{e1}pida!"], r#"["a","b"]"#).is_some(),
+            "thirteen letters keep the amount"
+        );
+    }
+
+    /// A device's name too long or empty never takes the pick away (the security review): three outputs, one named
+    /// in 200 letters and one with no name; the step stays, the long name cut to 96 letters, the nameless one named
+    /// "device with no name", and each can be chosen.
+    #[test]
+    fn a_long_or_empty_device_name_keeps_the_pick() {
+        let long = "a".repeat(200);
+        let out = |name: &str, id: &str| format!(r#"{{"shown":"{name}","sent":"{id}","tool":{{"name":"out_use","arguments":{{"device":"{id}"}}}}}}"#);
+        let text = format!(
+            r#"{{"rows":[{{"id":"out:row:output","text":"output","step":{{"values":[{},{},{}],"at":0,"key":"","kind":"pick"}}}}]}}"#,
+            out("Jabra", "51"),
+            out(&long, "52"),
+            out("", "53")
+        );
+        let st = rows(&text).unwrap().rows[0].step.clone().expect("the pick stays");
+        assert_eq!(st.values.len(), 3, "all three listed");
+        assert_eq!(st.values[1].shown.chars().count(), 96, "the long name cut to 96 letters");
+        assert_eq!(st.values[2].shown, "device with no name", "the nameless one named");
+        assert_eq!(st.at, 0);
+        assert!(st.call_at(1).is_some_and(|c| c.arguments["device"] == "52"), "the long-named one can be chosen");
+        assert!(st.call_at(2).is_some_and(|c| c.arguments["device"] == "53"), "the nameless one can be chosen");
+        // the nameless one in use is the step's value
+        let text = text.replace(r#""at":0"#, r#""at":2"#);
+        let st = rows(&text).unwrap().rows[0].step.clone().expect("the pick stays");
+        assert_eq!((st.at, st.values[st.at].shown.as_str()), (2, "device with no name"));
+    }
+
     /// #a4-size-step: a step is what its kind says, whatever words it shows: a size in Spanish is a size, a list
     /// in other words a list, and an unknown kind or none an amount.
     #[test]
@@ -1030,19 +1156,19 @@ mod tests {
             );
             rows(&text).unwrap().rows[0].step.clone().unwrap()
         };
-        let size = step(r#"["m\u00e1s peque\u00f1o","m\u00e1s grande"]"#, r#","kind":"size""#);
+        let size = step(r#"["m\u00e1s peque\u00f1o","m\u00e1s grande"]"#, r#","kind":"look","look":"size""#);
         assert_eq!(
             (size.kind, size.amount(), size.names()),
-            (StepKind::Size, false, false),
+            (StepKind::Look(Look::Size), false, false),
             "a size in Spanish draws its specimens"
         );
-        let list = step(r#"["anterior","siguiente"]"#, r#","kind":"list""#);
+        let list = step(r#"["anterior","siguiente"]"#, r#","kind":"pick""#);
         assert_eq!(
             (list.kind, list.amount(), list.names()),
-            (StepKind::List, false, true),
+            (StepKind::Pick, false, true),
             "a list in other words opens as one"
         );
-        for kind in [r#","kind":"bigger""#, ""] {
+        for kind in [r#","kind":"amount""#, r#","kind":"bigger""#, ""] {
             let amount = step(r#"["smaller","bigger"]"#, kind);
             assert_eq!(
                 (amount.kind, amount.amount()),

@@ -42,7 +42,7 @@ fn capture(what: &str, text: &str, key: &str) -> Value {
 }
 
 fn arrange(value: &str) -> Value {
-    json!({"id": "window:arrange", "sign": "opens", "text": "arrange windows", "tool": null, "more": [], "choice": true, "columns": [value],
+    json!({"id": "window:arrange", "sign": "opens", "text": "arrange windows", "tool": null, "more": [], "choice": true, "row_kind": "choice", "columns": [value],
         "children": "spark-shell://window/rows/arrange", "group": null})
 }
 

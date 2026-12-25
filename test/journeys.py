@@ -423,12 +423,12 @@ def arrange(d):
         raise Broken("the bar did not come to show %s; it shows %s" % (what, " ".join(parts())))
 
     d.whole()
-    drawn(lambda p: p.index("mic.name") < p.index("out.name"), "the microphone before the volume, the shipped order")
+    drawn(lambda p: p.index("microphone.name") < p.index("volume.name"), "the microphone before the volume, the default order")
     for verb, test, what in (
-            (("bar", "move", "out", "before", "mic"), lambda p: p.index("out.name") < p.index("mic.name"), "the volume before the microphone"),
-            (("bar", "gauge", "out", "off"), lambda p: "out.name" in p and "out.gauge" not in p, "the volume with no gauge"),
-            (("bar", "hide", "mic"), lambda p: "out.name" in p and "mic.name" not in p, "no microphone"),
-            (("bar", "move", "default"), lambda p: "out.name" in p and "mic.name" not in p, "the shipped order, the microphone still hidden")):
+            (("bar", "move", "volume", "before", "microphone"), lambda p: p.index("volume.name") < p.index("microphone.name"), "the volume before the microphone"),
+            (("bar", "module", "volume", "number"), lambda p: "volume.name" in p and "volume.gauge" not in p, "the volume with no gauge"),
+            (("bar", "module", "microphone", "hidden"), lambda p: "volume.name" in p and "microphone.name" not in p, "no microphone"),
+            (("bar", "move", "default"), lambda p: "volume.name" in p and "microphone.name" not in p, "the default order, the microphone still hidden")):
         was = kept()
         d.shell(*verb)
         if kept() == was:
@@ -436,20 +436,20 @@ def arrange(d):
         drawn(test, what)
         d.whole()
         d.reload_is_nothing()
-    if "BAR_ORDER=pad due media lan bt wifi light mic out cpu memory temp disk" not in kept():
+    if "BAR_ORDER=pad reminder media wired bluetooth wifi brightness microphone volume cpu memory temperature disk" not in kept():
         raise Broken("the shipped order was asked for and the config has %s" % kept())
     open_home(d, "5")
     go(d, "bar", "bar")
     d.home_seen()
     was = kept()
-    d.shell("bar", "show", "mic")
+    d.shell("bar", "module", "microphone", "shown")
     if kept() == was:
         raise Broken("the hidden module was shown and the config says what it said before")
-    drawn(lambda p: p.index("mic.name") < p.index("out.name"), "the microphone again, before the volume")
+    drawn(lambda p: p.index("microphone.name") < p.index("volume.name"), "the microphone again, before the volume")
     d.shell("bar", "panel", "undo", "all")
     if kept() != was:
         raise Broken("the undo left the config with %s, and before the step it had %s" % (kept(), was))
-    drawn(lambda p: "out.name" in p and "mic.name" not in p, "no microphone again, after the undo")
+    drawn(lambda p: "volume.name" in p and "microphone.name" not in p, "no microphone again, after the undo")
     d.home_seen()
     d.whole()
     d.reload_is_nothing()

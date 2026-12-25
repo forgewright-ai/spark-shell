@@ -107,8 +107,8 @@ winpad_run() {   # winpad_run [--keys] -- spark-winpad started in its own sessio
         WINPAD_TERM=$TERM_NAME WINPAD_TERM_ALSO=$TERM_APP_PREFIX WINPAD_TITLE=$BAND_TITLE WINPAD_TERM_TITLE=$BAND_TERM_TITLE WINPAD_BAND=${WINPAD_BAND:-off} PAD_SHOW=${PAD_SHOW:-icons} WINPAD_PINS=$(winpad_pins) WINPAD_GAP=${GAPS_OUTER:-} WINPAD_LOCK=$(winpad_lock) WINPAD_STATE=$(winpad_state) WINPAD_BAR_PID=$BAR_PID
         export WINPAD_PINS WINPAD_LOOK_FILE WINPAD_DIM WINPAD_BAR_STATE WINPAD_URGENT_LIT WINPAD_CLOSE_INK WINPAD_REST SPARK_SHELL WINPAD_VOICE WINPAD_VOICE_STATE WINPAD_TERM_ALSO WINPAD_FG WINPAD_ACCENT WINPAD_MUTED WINPAD_GROUND WINPAD_CLOSE WINPAD_MIN WINPAD_FILL WINPAD_TERM WINPAD_TITLE WINPAD_TERM_TITLE WINPAD_SURFACE WINPAD_LIT WINPAD_BAND_HEX WINPAD_ALPHA WINPAD_FONT WINPAD_PLACE WINPAD_WIDTH WINPAD_SIDE_WIDTH WINPAD_HEIGHT WINPAD_BAR WINPAD_BAND PAD_SHOW WINPAD_GAP WINPAD_LOCK WINPAD_STATE WINPAD_BAR_PID
         # the words the pad shows, in the person's language (the pad has no catalog: the bar's way, #240)
-        WINPAD_WORD_PAD=$(tl pad) WINPAD_WORD_HOME=$(tl home); winpad_count_words
-        export WINPAD_WORD_PAD WINPAD_WORD_WINDOW WINPAD_WORD_WINDOWS WINPAD_WORD_HOME
+        WINPAD_WORD_HOME=$(tl home); winpad_count_words
+        export WINPAD_WORD_WINDOW WINPAD_WORD_WINDOWS WINPAD_WORD_HOME
         apart sh -c "$WINPAD_KEEP" "$_pdc" "$@" </dev/null >/dev/null 2>"$_pdlog" &
     )
 }
@@ -186,9 +186,9 @@ winpad_arrow() {
         *) _wad=toward ;;
     esac
     case $_wad/$1 in
-        along/*) winpad_order "step.$2" || refuse "$(tl 'the pad did not answer')"; echo "$(tl 'the pad picks the window %s of it' "$2")" ;;
+        along/*) winpad_order "step.$2" || refuse "$(tl 'spark-winpad did not answer')"; echo "$(tl 'minimized window %s selected' "$2")" ;;
         away/place) layout_window_restore "$4" "$3"; winpad_order release || : ;;
-        *) echo "$(tl 'the pad keeps the keyboard: Enter brings the picked window back, Esc leaves')" ;;
+        *) echo "$(tl 'minimized windows have the keys: Enter restores the selected one, Esc leaves')" ;;
     esac
 }
 winpad_end() {   # winpad_end PID -- that pad ended, waited for two seconds at most; the between file says another is on its way
@@ -258,29 +258,29 @@ winpad_pin() {   # winpad_pin pin|unpin ID -- the setting changed, with its rece
     winpad_id_ok "$2" || refuse "$(tl 'pad %s: an app id is letters, digits, dots, _, + and -, 1 to 255, not starting with - or .' "$1")"
     _wpn=$(winpad_pins_said | grep -vxF -- "$2" || :)   # none left is no error
     if [ "$1" = pin ]; then
-        ! winpad_pins_said | grep -qxF -- "$2" || refuse "$(tl '%s is pinned to the pad already' "$2")"
-        [ "$(printf '%s' "$_wpn" | grep -c . || :)" -lt "$WINPAD_PINS_MOST" ] || refuse "$(tl 'the pad holds %s pins at most' "$WINPAD_PINS_MOST")"
+        ! winpad_pins_said | grep -qxF -- "$2" || refuse "$(tl '%s is pinned to minimized windows already' "$2")"
+        [ "$(printf '%s' "$_wpn" | grep -c . || :)" -lt "$WINPAD_PINS_MOST" ] || refuse "$(tl 'minimized windows hold %s pins at most' "$WINPAD_PINS_MOST")"
         _wpn=$(printf '%s\n%s' "$_wpn" "$2")
     else
-        winpad_pins_said | grep -qxF -- "$2" || refuse "$(tl '%s is not pinned to the pad' "$2")"
+        winpad_pins_said | grep -qxF -- "$2" || refuse "$(tl '%s is not pinned to minimized windows' "$2")"
     fi
     _wpn=$(printf '%s' "$_wpn" | grep . | tr '\n' ' ' | sed 's/ $//' || :)
     config_set WINPAD_PINS "$_wpn" >/dev/null; WINPAD_PINS=$_wpn; export WINPAD_PINS
     winpad_again   # the pad reads its pins again, as it takes a new look
-    if [ "$1" = pin ]; then echo "$(tl '%s pinned to the pad' "$2")"; else echo "$(tl '%s unpinned from the pad' "$2")"; fi
+    if [ "$1" = pin ]; then echo "$(tl '%s pinned to minimized windows' "$2")"; else echo "$(tl '%s unpinned from minimized windows' "$2")"; fi
 }
-winpad_kept() { [ "$WINPAD_PLACE" != bar ] || ! sparkbar_draws || printf '; kept for a place off the bar'; }   # what a band or a view is while the pad is on the bar, which shows neither
-winpad_band_words() { if [ "$1" = on ]; then echo "$(tl 'its band says pad and how many wait')"; else echo "$(tl 'no band, its grip and its icons alone')"; fi; }   # winpad_band_words on|off -> what the pad shows, in words
+winpad_kept() { [ "$WINPAD_PLACE" != bar ] || ! sparkbar_draws || printf '; kept for a place off the bar'; }   # what a header or a view is while the pad is on the bar, which shows neither
+winpad_band_words() { if [ "$1" = on ]; then echo "$(tl 'a header says how many wait')"; else echo "$(tl 'no header, the grip and icons alone')"; fi; }   # winpad_band_words on|off -> what the pad shows, in words
 pad_show_step() {   # pad_show_step icons|names|theme -> the receipt; 1 when refused: the pad's windows by their apps' icons, or their names (#a5-cascade)
     case $1 in icons|names) ;; theme) own_follow PAD_SHOW || return 1; winpad_again; own_said PAD_SHOW; return 0 ;; *) echo "$(tl 'pad show takes icons, names or theme')"; return 1 ;; esac
-    ! config_is PAD_SHOW "$1" || ! own_is PAD_SHOW || { echo "$(tl 'the pad shows %s already' "$(tl "$1")")"; return 1; }   # the same value chosen while it followed the theme: made yours
+    ! config_is PAD_SHOW "$1" || ! own_is PAD_SHOW || { echo "$(tl 'minimized windows show %s already' "$(tl "$1")")"; return 1; }   # the same value chosen while it followed the theme: made yours
     own_keep PAD_SHOW PAD_SHOW "$1" || return 1; PAD_SHOW=$1; export PAD_SHOW   # yours now: a theme leaves it
     winpad_again   # drawn again that way
-    echo "$(tl 'the pad shows %s %s %s%s' "$(tl "$1")" "$PANEL_SEP" "$(winpad_view_words "$1")" "$(winpad_kept)")"
+    echo "$(tl 'minimized windows show %s %s %s%s' "$(tl "$1")" "$PANEL_SEP" "$(winpad_view_words "$1")" "$(winpad_kept)")"
 }
 winpad_view_words() { if [ "$1" = names ]; then echo "$(tl 'a slot a window, its icon, its app and its title')"; else echo "$(tl 'one icon a window, its title beside it on hover')"; fi; }   # winpad_view_words icons|titles -> how the pad shows its windows, in words
-layout_pad() {   # layout_pad [keys|toggle|place PLACE WIDTH SIDE [HEIGHT]|band [on|off]|view [icons|titles]|pin ID|unpin ID|start|again] -- the pad
-    [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS, which has its own Dock')"
+layout_pad() {   # layout_pad [keys|toggle|place PLACE WIDTH SIDE [HEIGHT]|header [on|off]|show [icons|names|theme]|pin ID|unpin ID|start|again] -- minimized windows
+    [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS, which has the Dock')"
     case ${1:-} in
         pin|unpin) [ "$#" = 2 ] || refuse "$(tl 'pad %s takes one app id' "$1")"
             winpad_pin "$1" "$2"; return ;;
@@ -296,46 +296,42 @@ layout_pad() {   # layout_pad [keys|toggle|place PLACE WIDTH SIDE [HEIGHT]|band 
             WINPAD_PLACE=$1; WINPAD_WIDTH=$2; WINPAD_SIDE_WIDTH=$3; [ "$#" = 3 ] || WINPAD_HEIGHT=$4; export WINPAD_PLACE WINPAD_WIDTH WINPAD_SIDE_WIDTH WINPAD_HEIGHT
             [ -n "${WINPAD_LOCK:-}" ] || winpad_again   # drawn again at its place; the pad's own save after a drag keeps it as it is
             bar_redraw   # the bar's line says the pad while it is off the bar, and not while it is on it
-            echo "$(tl 'the pad sits %s' "$(winpad_place_words "$1")")"; return ;;
-        band) [ "$#" -le 2 ] || refuse "$(tl 'pad band takes on or off')"
+            echo "$(tl 'minimized windows stand %s' "$(winpad_place_words "$1")")"; return ;;
+        header) [ "$#" -le 2 ] || refuse "$(tl 'pad header takes on or off')"
             case ${2:-} in
-                '') echo "$(tl 'pad band %s %s %s%s' "$WINPAD_BAND" "$PANEL_SEP" "$(winpad_band_words "$WINPAD_BAND")" "$(winpad_kept)")"; return ;;
+                '') echo "$(tl 'header %s %s %s%s' "$WINPAD_BAND" "$PANEL_SEP" "$(winpad_band_words "$WINPAD_BAND")" "$(winpad_kept)")"; return ;;
                 on|off) ;;
-                *) refuse "$(tl 'pad band takes on or off')" ;;
+                *) refuse "$(tl 'pad header takes on or off')" ;;
             esac
-            [ "$2" != "$WINPAD_BAND" ] || refuse "$(tl "the pad's band is %s already" "$2")"
+            [ "$2" != "$WINPAD_BAND" ] || refuse "$(tl 'the header is %s already' "$2")"
             config_set WINPAD_BAND "$2" >/dev/null; WINPAD_BAND=$2; export WINPAD_BAND
-            winpad_again   # drawn again, with the band or without it
-            echo "$(tl 'pad band %s %s %s%s' "$2" "$PANEL_SEP" "$(winpad_band_words "$2")" "$(winpad_kept)")"; return ;;
+            winpad_again   # drawn again, with the header or without it
+            echo "$(tl 'header %s %s %s%s' "$2" "$PANEL_SEP" "$(winpad_band_words "$2")" "$(winpad_kept)")"; return ;;
         show) [ "$#" -le 2 ] || refuse "$(tl 'pad show takes icons, names or theme')"   # PAD_SHOW (#a5-cascade)
-            [ -n "${2:-}" ] || { echo "$(tl 'the pad shows %s %s %s%s' "$(tl "$PAD_SHOW")" "$PANEL_SEP" "$(winpad_view_words "$PAD_SHOW")" "$(winpad_kept)")"; return; }
+            [ -n "${2:-}" ] || { echo "$(tl 'minimized windows show %s %s %s%s' "$(tl "$PAD_SHOW")" "$PANEL_SEP" "$(winpad_view_words "$PAD_SHOW")" "$(winpad_kept)")"; return; }
             pad_show_step "$2" || exit 1; return ;;
-        view) verb_moved 'desktop pad view' 'desktop pad show'; [ "$#" -le 2 ] || refuse "$(tl 'pad view takes icons or titles')"   # before pad show: titles is names
-            case ${2:-} in '') layout_pad show ;; icons) layout_pad show icons ;; titles) layout_pad show names ;; *) refuse "$(tl 'pad view takes icons or titles')" ;; esac
-            return ;;
         ''|keys|toggle|start|again) ;;
-        *) refuse "$(tl 'pad takes keys, toggle, place PLACE WIDTH SIDE [HEIGHT], band on|off or show icons|names|theme')" ;;
+        *) refuse "$(tl 'pad takes keys, toggle, place PLACE WIDTH SIDE [HEIGHT], header on|off or show icons|names|theme')" ;;
     esac
     [ "${1:-}" != again ] || { winpad_again; return 0; }
-    wm_up || { [ "${1:-}" != start ] || return 0; refuse "$(tl "the pad is the desktop's: run it inside it")"; }
+    wm_up || { [ "${1:-}" != start ] || return 0; refuse "$(tl 'minimized windows need the desktop')"; }
     wm_tree > "$TMP/tree" || refuse "$(tl '%s did not answer' "$WM_NAME")"
     winpad_list "$TMP/tree" > "$TMP/pad"
     _pdn=$(grep -c '' "$TMP/pad" || :)
     case ${1:-} in
-        '') if [ "$_pdn" = 0 ]; then echo "$(tl 'no window is on the pad')"
-            else _pdw=window; [ "$_pdn" = 1 ] || _pdw=windows
-                echo "$(tl 'the pad has %s %s: %s' "$_pdn" "$_pdw" "$(cut -f2 "$TMP/pad" | paste -sd, - | sed 's/,/, /g')")"; fi ;;
+        '') if [ "$_pdn" = 0 ]; then echo "$(tl 'no minimized windows')"
+            else echo "$(tln "$_pdn" '%s minimized window: %s' '%s minimized windows: %s' "$(cut -f2 "$TMP/pad" | paste -sd, - | sed 's/,/, /g')")"; fi ;;
         start) winpad_pid >/dev/null || ! winpad_here || ! sparkbar_draws || sparkbar_wait   # sway starts the bar and the pad at once at login: where spark's bar draws, its lock first, two seconds at most, so a pad keeping its strip starts after the bar
             winpad_wake ;;   # resident: it sets the buttons on each title and keeps the focus order
-        keys) [ "$_pdn" != 0 ] || [ -n "$(winpad_pins)" ] || refuse "$(tl 'no window is on the pad')"   # a pinned app stays on the pad with no window (#a4-pad-arrange)
+        keys) [ "$_pdn" != 0 ] || [ -n "$(winpad_pins)" ] || refuse "$(tl 'no minimized windows')"   # a pinned app stays on the pad with no window (#a4-pad-arrange)
             if _pdp=$(winpad_pid); then kill -USR1 "$_pdp" 2>/dev/null || :
             elif ! winpad_run --keys; then layout_window restore; return; fi   # no pad here: the window minimized last comes back
-            echo "$(tl 'the pad has the keys: Enter brings the window back, Esc leaves')" ;;
-        toggle) [ "$_pdn" != 0 ] || [ -n "$(winpad_pins)" ] || refuse "$(tl 'no window is on the pad')"
+            echo "$(tl 'minimized windows have the keys: Enter restores a window, Esc leaves')" ;;
+        toggle) [ "$_pdn" != 0 ] || [ -n "$(winpad_pins)" ] || refuse "$(tl 'no minimized windows')"
             if _pdp=$(winpad_pid); then
                 if winpad_hidden; then _pds='back in sight'; else _pds=hidden; fi
                 kill -USR2 "$_pdp" 2>/dev/null || :
             else winpad_run || refuse "$(tl 'spark-winpad is not installed -- spark-shell on desktop')"; _pds='back in sight'; fi
-            echo "$(tl 'the pad is %s' "$_pds")" ;;
+            echo "$(tl 'minimized windows are %s' "$_pds")" ;;
     esac
 }

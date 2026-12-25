@@ -11,7 +11,7 @@ PROVIDE_DIALOG_SECTIONS=clipboard   # the dialog's pages alone: never on spark's
 PROVIDE_DIALOG_TOOLS='clipboard_copy clipboard_remove clipboard_clear clipboard_restore files_job files_job_stop theme_online theme_keep theme_let_go theme_job theme_job_stop theme_device'   # their steps, a person's each
 PROVIDE_SECTIONS_OLD='tools pointer'   # the names a section had before: tools is system since v0.153, pointer is mouse and touchpad since v0.169. A line spark's MCP list holds under one is ours to take off
 PROVIDE_LINE_MAX=65536    # a request longer than this is refused whole
-PROVIDE_TOOLS="language_use firewall_enable firewall_disable firewall_defaults firewall_rule firewall_remove_rule firewall_confirm firewall_cancel firewall_undo firewall_reconcile firewall_adopt vpn_prepare_wireguard vpn_prepare_openvpn vpn_prepare_import vpn_import_create vpn_import_cancel vpn_connect vpn_authenticate vpn_connect_saved vpn_disconnect vpn_remove vpn_restore vpn_wireguard_endpoint vpn_openvpn_endpoint vpn_dns vpn_address vpn_route vpn_routing vpn_wireguard_routes printers_default printers_pause printers_resume printers_cancel printers_test printers_remove printers_option printers_add printers_find scanners_document scanners_page scanners_save scanners_discard scanners_photo scanners_find timer_start timer_pause timer_stop timer_add timer_restore timer_again stopwatch_run stopwatch_lap stopwatch_clear clock_format clock_week clock_zone clock_auto clock_date clock_time wifi_connect wifi_disconnect wifi_forget bt_connect bt_disconnect bt_pair bt_remove bt_scan bt_power out_restore out_use out_level out_adjust out_mute out_unmute mic_restore mic_use mic_level mic_adjust mic_mute mic_unmute media_play media_pause media_toggle media_next media_previous media_stop media_player theme_palette theme_copy_color theme_export_palette theme_save theme_delete theme_restore theme_rename theme_duplicate theme_export theme_publish theme_install theme_color theme_colors theme_pointer theme_clock theme_pair theme_portrait theme_panel theme_loop theme_reel theme_back theme_text theme_transparency theme_preview theme_animation theme_saver theme_family theme_face theme_motion theme_alpha theme_wallpaper theme_wallpaper_color theme_wallpaper_picture theme_picture theme_words window_split window_tabs window_stacked window_restore window_move window_place window_focus window_close window_end window_force window_capture notes_new notes_open notes_add notes_append notes_find reminders_add reminders_done reminders_snooze reminders_restore reminders_delete display_idle display_lock display_brightness display_scale display_mode display_position display_place display_transform display_restore display_keep display_back display_main display_on display_off display_vrr display_hdr display_mirror display_touch keyboard_use keyboard_screen keyboard_band keyboard_next keyboard_repeat_delay keyboard_repeat_rate keyboard_caps keyboard_compose keyboard_add keyboard_remove mouse_speed mouse_acceleration mouse_scroll mouse_scroll_speed mouse_primary touchpad_speed touchpad_tap touchpad_scroll touchpad_scroll_speed touchpad_click touchpad_typing_off touchpad_mouse_off notifications_do_not_disturb notifications_dismiss notifications_restore storage_mount storage_unmount storage_open storage_eject storage_unlock storage_lock storage_connect storage_disconnect storage_forget storage_login storage_restore power_lock power_suspend power_logout power_restart power_shutdown power_battery_warning power_battery_shutdown passwords_unlock passwords_lock passwords_add passwords_copy passwords_rename passwords_change passwords_remove accounts_ai accounts_own_password accounts_add accounts_role accounts_disable accounts_enable accounts_remove accounts_password accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove bar_on bar_off bar_top bar_bottom bar_left bar_right bar_size bar_labels bar_view bar_tray bar_motion pad_place pad_view pad_band home_icons home_view home_size home_spacing home_semantic home_previews home_attach home_types home_model home_clipboard home_talk calc bar_workspaces bar_module bar_move bar_settings bar_restore layout_open layout_new layout_save layout_add layout_delete layout_restore layout_rename layout_back apps_open apps_terminal about_open about_site undo_all files_browse files_open files_app files_show files_attach files_reveal files_rename files_move files_copy files_extract files_compress files_trash files_restore files_purge files_empty files_new_folder files_new_text files_sort files_find files_say files_play files_stop lan_address lan_auto lan_dns lan_restore wifi_address wifi_auto wifi_dns wifi_restore wifi_setup wifi_hidden system_check system_fix system_copy_details system_update system_update_system system_export system_front system_end system_force system_measure system_memory_guard system_clean_packages"
+PROVIDE_TOOLS="language_use firewall_enable firewall_disable firewall_defaults firewall_rule firewall_remove_rule firewall_confirm firewall_cancel firewall_undo firewall_reconcile firewall_adopt vpn_prepare_wireguard vpn_prepare_openvpn vpn_prepare_import vpn_import_create vpn_import_cancel vpn_connect vpn_authenticate vpn_connect_saved vpn_disconnect vpn_remove vpn_restore vpn_wireguard_endpoint vpn_openvpn_endpoint vpn_dns vpn_address vpn_route vpn_routing vpn_wireguard_routes printers_default printers_pause printers_resume printers_cancel printers_test printers_remove printers_option printers_add printers_find scanners_document scanners_page scanners_save scanners_discard scanners_photo scanners_find timer_start timer_pause timer_stop timer_add timer_restore timer_again stopwatch_run stopwatch_lap stopwatch_clear clock_format clock_week clock_zone clock_auto clock_date clock_time wifi_connect wifi_disconnect wifi_forget bt_connect bt_disconnect bt_pair bt_remove bt_scan bt_power out_restore out_use out_level out_adjust out_mute out_unmute mic_restore mic_use mic_level mic_adjust mic_mute mic_unmute media_play media_pause media_toggle media_next media_previous media_stop media_player theme_palette theme_copy_color theme_export_palette theme_save theme_delete theme_restore theme_rename theme_duplicate theme_export theme_publish theme_install theme_color theme_colors theme_pointer theme_clock theme_pair theme_portrait theme_panel theme_loop theme_reel theme_back theme_text theme_transparency theme_preview theme_animation theme_saver theme_family theme_face theme_motion theme_alpha theme_wallpaper theme_wallpaper_color theme_wallpaper_picture theme_picture theme_words window_split window_tabs window_stacked window_restore window_move window_place window_focus window_close window_end window_force window_capture notes_new notes_open notes_add notes_append notes_find reminders_add reminders_done reminders_snooze reminders_restore reminders_delete display_idle display_lock display_brightness display_scale display_mode display_position display_place display_transform display_restore display_keep display_back display_main display_on display_off display_vrr display_hdr display_mirror display_touch keyboard_use keyboard_screen keyboard_band keyboard_next keyboard_repeat_delay keyboard_repeat_rate keyboard_caps keyboard_compose keyboard_add keyboard_remove mouse_speed mouse_acceleration mouse_scroll mouse_scroll_speed mouse_primary touchpad_speed touchpad_tap touchpad_scroll touchpad_scroll_speed touchpad_click touchpad_typing_off touchpad_mouse_off notifications_do_not_disturb notifications_dismiss notifications_restore storage_mount storage_unmount storage_open storage_eject storage_unlock storage_lock storage_connect storage_disconnect storage_forget storage_login storage_restore power_lock power_suspend power_logout power_restart power_shutdown power_battery_warning power_battery_shutdown passwords_unlock passwords_lock passwords_add passwords_copy passwords_rename passwords_change passwords_remove accounts_ai accounts_own_password accounts_add accounts_role accounts_disable accounts_enable accounts_remove accounts_password accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove bar_on bar_off bar_top bar_bottom bar_left bar_right bar_size bar_show bar_tray bar_motion pad_place pad_show pad_header home_show home_size home_spacing home_semantic home_previews home_attach home_types home_model home_clipboard home_talk calc bar_workspaces bar_module bar_move bar_settings bar_restore layout_open layout_new layout_save layout_add layout_delete layout_restore layout_rename layout_back apps_open apps_terminal about_open about_site undo_all files_browse files_open files_app files_show files_attach files_reveal files_rename files_move files_copy files_extract files_compress files_trash files_restore files_purge files_empty files_new_folder files_new_text files_sort files_find files_say files_play files_stop lan_address lan_auto lan_dns lan_restore wifi_address wifi_auto wifi_dns wifi_restore wifi_setup wifi_hidden system_check system_fix system_copy_details system_update system_update_system system_export system_front system_end system_force system_measure system_memory_guard system_clean_packages"
 # the scrubber for every string a provider hands on: what can redraw or
 # reorder a screen goes
 #   C0 but the tab, DEL and C1            \u0000-\u0008 \u000b-\u001f \u007f-\u009f
@@ -258,9 +258,6 @@ tool_spec_theme() {   # the theme tools
         theme_animation)   _ts=theme _ta=animation _tp=to _tk="next|back|none|theme|$(printf '%s' "$ANIMATION_NAMES" | tr ' ' '|')" _th='' _tt='theme animation NAME' _td='The dialog'"'"'s animation as it opens and closes: one by name, none for no motion, or the next or the one before.' ;;
         theme_saver)       _ts=theme _ta=saver _tp=name _tk="$(saver_enum)" _th='' _tt='theme saver NAME' _td='What the idle screen shows behind its clock: clock (the clock alone), art (the theme'"'"'s art on each screen), or an animation where python3 runs one: spark, starfield or drift.' ;;
         # the names before v0.193, unlisted, for one update: each answers as its new one does (bar labels, home icons, home spacing)
-        theme_glyphs)      _ts=theme _ta=glyphs _tp=to _tk='signs|words' _th=f _tt='theme glyphs SET' _td='Before v0.193: bar_labels.' ;;
-        theme_icons)       _ts=theme _ta=icons _tp=to _tk='on|off' _th=f _tt='theme icons ON' _td='Before v0.193: home_icons.' ;;
-        theme_spacing)     _ts=theme _ta=spacing _tp=to _tk='none|groups|rows' _th=f _tt='theme spacing SET' _td='Before v0.193: home_spacing.' ;;
         theme_face)        _ts=theme _ta=face _tp=to _tk='neon|argon|xenon|radon|krypton|theme' _th='' _tt='theme face NAME' _td='The font, one of Monaspace'"'"'s five, at the size it has: neon (the default), argon, xenon, radon or krypton.' ;;
         theme_family)      _ts=theme _ta=family _tp=to _tk='stone|star|banner|theme' _th='' _tt='theme family NAME' _td='The icon set: the signs of the dialog, the bar'"'"'s gauges and workspaces, and the animations while it waits. stone (the default), star or banner.' ;;
         theme_online)      _ts=theme _ta=online _tp=to _tk='on|off' _th=fp _tt='theme online ON' _td='Whether Home reads the Gallery from github.com when exhibitions opens. The answer of the person.' ;;
@@ -400,34 +397,31 @@ tool_spec_system() {   # the notifications, storage, power and bar tools
         power_shutdown)    _ts=power _ta=shutdown _th=d _tt='power shutdown' _td='Shut the machine down. Everything open closes and the machine turns off.' ;;
         power_battery_warning) _ts=power _ta=battery-warning _tp=state _tk='on|off' _th=if _tt='power battery-warning STATE' _td='The low battery warning on or off: a notification at 15 percent and one at 5.' ;;
         power_battery_shutdown) _ts=power _ta=battery-shutdown _tp=state _tk='on|off' _th=if _tt='power battery-shutdown STATE' _td='The shut down at low battery on or off: at the last level, a countdown of a minute that can be cancelled, then a clean shut down.' ;;
-        bar_on)            _ts=bar _ta=on _th=if _tt='bar on' _td='Show the bar where it was, at the top or the bottom of the screen.' ;;
+        bar_on)            _ts=bar _ta=on _th=if _tt='bar on' _td='Show the bar where it was: top, bottom, left or right.' ;;
         bar_off)           _ts=bar _ta=off _th=i _tt='bar off' _td='Hide the bar.' ;;
         bar_top)           _ts=bar _ta=top _th=i _tt='bar top' _td='Show the bar at the top of the screen.' ;;
-        bar_left)           _ts=bar _ta=left _th=i _tt='bar left' _td='Show the bar on the left.' ;;
-        bar_right)          _ts=bar _ta=right _th=i _tt='bar right' _td='Show the bar on the right.' ;;
+        bar_left)           _ts=bar _ta=left _th=i _tt='bar left' _td='Show the bar on the left of the screen.' ;;
+        bar_right)          _ts=bar _ta=right _th=i _tt='bar right' _td='Show the bar on the right of the screen.' ;;
         bar_bottom)        _ts=bar _ta=bottom _th=i _tt='bar bottom' _td='Show the bar at the bottom of the screen.' ;;
-        bar_size)          _ts=bar _ta=size _tp=size _tk='auto|bigger|smaller|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40' _th='' _tt='bar size SIZE' _td='The bar one size bigger or smaller, a text size from 6 to 40, or auto: the text size, larger on a screen of many pixels.' ;;
-        bar_text)          _ts=bar _ta=text _tp=size _tk='auto|bigger|smaller|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40' _th=f _tt='bar text SIZE' _td='Before v0.193: bar_size.' ;;   # unlisted, for one update
-        bar_labels)        _ts=bar _ta=labels _tp=state _tk='on|off|theme' _th=f _tt='bar labels STATE' _td='Before bar_view: on is names, off is icons.' ;;
-        bar_view)          _ts=bar _ta=view _tp=state _tk='icons|names|theme' _th='' _tt='bar show STATE' _td='The bar shows its modules by their icons (the default) or their names: lan, wifi, bt, out, mic; theme follows the theme again.' ;;
-        bar_motion)        _ts=bar _ta=motion _tp=state _tk='on|off' _th='' _tt='bar motion STATE' _td='A number on the bar flowing to its new level (on, the default), or changing at once (off).' ;;
-        pad_place)         _ts=bar _ta=pad-place _tp=place _tk=string _te='width:text side:text height:text' _th='' _tt='pad place PLACE' _td='Where the pad sits and its size: bar, or top, bottom, left or right and center, start, end or pixels along that edge, or free X Y; its width (0: as wide as the screen allows), its width at a side (36 or more) and its height (0: as many rows as needed), in pixels.' ;;
-        pad_view)          _ts=bar _ta=pad-view _tp=view _tk='icons|names|theme' _th='' _tt='pad show VIEW' _td='The pad shows its windows by their apps'"'"' icons, the title under the pointer (the default), or by their names, a slot a window; theme follows the theme again.' ;;
-        pad_band)          _ts=bar _ta=pad-band _tp=state _tk='on|off' _th='' _tt='pad band STATE' _td='The band across the top of the pad that says how many windows wait (on), or its handle alone (off, the default).' ;;
-        bar_module)        _ts=bar _ta=module _tp=name _tk=$BAR_ENUM_MODULES _te='to:hidden|shown|pinned|gauge' _th=if _tt='bar module NAME' _td='How much of a module the bar shows: hidden, shown as its sign, pinned (the number of a level beside its sign) or gauge (the number and its gauge).' ;;
-        bar_move)          _ts=bar _ta=move _tp=name _tk=$BAR_ENUM_MOVES _te="to?:first|last|left|right|before|after other?:$BAR_ENUM_MOVES" _th=f _tt='bar move NAME' _td='Move a module inside its group, or a group among the groups: first, last, one step left or right, before or after another. The name default resets the order to the default.' ;;
-        bar_settings)      _ts=bar _ta=settings _tp=name _tk=$BAR_ENUM_SETTINGS _th=ri _tt='bar settings NAME' _td='Open home at the settings of a module of the bar: wi-fi, bluetooth, the sound, the battery.' ;;
-        bar_restore)       _ts=bar _ta=restore _tp=arrangement _tk=string _th=f _tt='bar restore ARRANGEMENT' _td='Put the order of the bar, its hidden modules, its pins and its gauges back as they were.' ;;
-        bar_workspaces)    _ts=bar _ta=workspaces _tp=count _tk='1|2|3|4|5|6|7|8|9|10' _th=i _tt='bar workspaces COUNT' _td='How many workspaces always have a place on the bar, empty or not: 1 to 10. A workspace past them has a place while it is there.' ;;
+        bar_size)          _ts=bar _ta=size _tp=size _tk='auto|bigger|smaller|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40' _th='' _tt='bar size SIZE' _td='The bar one size bigger or smaller, a text size from 6 to 40, or auto: the text size, larger on a tall screen.' ;;
+        bar_show)          _ts=bar _ta=view _tp=to _tk='icons|names|theme' _th='' _tt='bar show TO' _td='Show the bar'"'"'s modules as icons (the default) or names; theme follows the theme.' ;;   # view: a row's show is the dialog's own action
+        bar_motion)        _ts=bar _ta=motion _tp=state _tk='on|off' _th='' _tt='bar motion STATE' _td='Numbers on the bar roll to a new value and long text scrolls (on, the default), or both change at once (off).' ;;
+        pad_place)         _ts=bar _ta=pad-place _tp=place _tk=string _te='width:text side:text height:text' _th='' _tt='pad place PLACE' _td='Where minimized windows stand and their size: bar, or top, bottom, left or right and center, start, end or pixels along that edge, or free X Y; the width (0: as wide as the screen allows), the width at a side (36 or more) and the height (0: as many rows as needed), in pixels.' ;;
+        pad_show)          _ts=bar _ta=pad-show _tp=to _tk='icons|names|theme' _th='' _tt='pad show TO' _td='Show minimized windows as their apps'"'"' icons, the title under the pointer (the default), or as names, a slot a window; theme follows the theme.' ;;
+        pad_header)        _ts=bar _ta=pad-header _tp=state _tk='on|off' _th='' _tt='pad header STATE' _td='A header across the top of minimized windows that says how many wait (on), or the grip alone (off, the default).' ;;
+        bar_module)        _ts=bar _ta=module _tp=name _tk=$BAR_ENUM_MODULES _te='to:hidden|shown|number|gauge' _th=if _tt='bar module NAME' _td='How much of a module the bar shows: hidden, shown (its icon or name), number (its level beside it) or gauge (the number and a gauge). number and gauge are for levels only.' ;;
+        bar_move)          _ts=bar _ta=move _tp=name _tk=$BAR_ENUM_MOVES _te="to?:first|last|left|right|before|after other?:$BAR_ENUM_MOVES" _th=f _tt='bar move NAME' _td='Move a module inside its group, or a group among the groups: first, last, one step left or right, before or after another. The name default resets the order.' ;;
+        bar_settings)      _ts=bar _ta=settings _tp=name _tk=$BAR_ENUM_SETTINGS _th=ri _tt='bar settings NAME' _td='Open home at a module'"'"'s own settings page.' ;;
+        bar_restore)       _ts=bar _ta=restore _tp=arrangement _tk=string _th=f _tt='bar restore ARRANGEMENT' _td='Put the bar'"'"'s order, hidden modules, numbers and gauges back as they were.' ;;
+        bar_workspaces)    _ts=bar _ta=workspaces _tp=count _tk='1|2|3|4|5|6|7|8|9|10' _th=i _tt='bar workspaces COUNT' _td='How many workspaces always have a place on the bar, empty or not: 1 to 10. One past them shows while it is in use.' ;;
         bar_tray)          _ts=bar _ta=tray _tp=state _tk='on|off' _th=i _tt='bar tray STATE' _td='Show the icons apps put in the tray at the end of the bar, or keep them off it; the apps run either way.' ;;
         *) return 1 ;;
     esac
 }
 tool_spec_home() {   # home's tools (v0.193): its apps, its search and what the composer offers
     case $1 in
-        home_icons)        _ts=home _ta=icons _tp=to _tk='on|off|theme' _th=f _tt='home icons ON' _td='Before home_view: on is icons, off is names.' ;;
         home_size)         _ts=home _ta=size _tp=size _tk='auto|bigger|smaller|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40' _th='' _tt='home size SIZE' _td='Home one size bigger or smaller, a text size from 6 to 40, or auto: the text size. Home takes it the next time it opens.' ;;
-        home_view)         _ts=home _ta=view _tp=to _tk='icons|names|theme' _th='' _tt='home show TO' _td='Home shows each app by its icon and name (the default) or by its name alone; theme follows the theme again.' ;;
+        home_show)         _ts=home _ta=view _tp=to _tk='icons|names|theme' _th='' _tt='home show TO' _td='Home shows each app by its icon and name (the default) or by its name alone; theme follows the theme again.' ;;
         home_spacing)      _ts=home _ta=spacing _tp=to _tk='none|groups|rows|theme' _th='' _tt='home spacing SET' _td='The space around the apps in home where they show icons: none, around the categories (groups, the default), or between the apps too (rows).' ;;
         home_semantic)     _ts=home _ta=semantic _tp=state _tk='on|off' _th='' _tt='home semantic STATE' _td='Search by meaning: with spark, home ranks its rows by what you mean (on, the default), or by the words alone (off).' ;;
         home_previews)     _ts=home _ta=previews _tp=state _tk='on|off' _th='' _tt='home previews STATE' _td='Show previews: what a file or a row shows, by itself in the actions panel and in full screen (on), or only when Space asks (off, the default).' ;;
@@ -502,7 +496,7 @@ tool_spec_files() {   # the files tools
 action_tool() {   # action_tool SECTION "ACTION [ARG]" -> _tool and _tv; false when no tool does that step
     _av=${2%% *}; _tv=''; [ "$_av" = "$2" ] || _tv=${2#* }
     case $1:$_av in apps:close|apps:focus) _tool=window_$_av; tool_spec "$_tool"; return ;; esac   # said of an app, done to its window
-    case $1:$_av in bar:pad-place|bar:pad-view|bar:pad-band) _tool=pad_${_av#pad-}; tool_spec "$_tool"; return ;; esac   # the pad's rows are the bar's (v0.193)
+    case $1:$_av in bar:pad-place|bar:pad-show|bar:pad-header) _tool=pad_${_av#pad-}; tool_spec "$_tool"; return ;; bar:view|home:view) _tool=${1}_show; tool_spec "$_tool"; return ;; esac   # the pad's rows are the bar's (v0.193); a show's step is view, as a row's show is the dialog's own action
     case $1:$_av in clock:timer-*|clock:stopwatch-*) _tool=${_av%%-*}_${_av#*-}; tool_spec "$_tool"; return ;; esac   # the timers' and the stopwatch's steps are the clock's, by their own names (#a5-timer)
     _tool=${1}_$_av; while case $_tool in *-*) true ;; *) false ;; esac; do _tool=${_tool%%-*}_${_tool#*-}; done   # dashes as underscores, no process
     if tool_spec "$_tool" && [ "$_ts" = "$1" ] && [ "$_ta" = "$_av" ]; then return 0; fi
@@ -603,7 +597,7 @@ ROW_KINDS='def kinded: (.kinds // {}) as $k
             | (($tool != null) or .children != null or .step != null or .switch != null or .place != null or .screens != null
                or ($more | length > 0) or .back == true or page_ok) as $acts
             | if .switch != null then "switch"
-              elif .step != null then (if .step.kind == "list" then "choice" else "amount" end)
+              elif .step != null then (if .step.kind == "amount" then "amount" else "choice" end)
               elif .muted == true and $tool == null and ($more | length == 0) and .pick == null and .children == null
                    and ((.columns // []) | length == 0) and (key_ok | not) and .screens == null then "note"
               elif ($acts | not) and .muted != true and (key_ok | not) and has_words then "fact"
@@ -629,15 +623,18 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
     ROWS_READ=$TMP/once; read_once_end   # asked once a read; none left from a read cut short
     _pr_keys='{}'; case $1 in window|power) _pr_keys=$(python3 -I "$REPO/lib/home.py" map "$(wm_config_template)") ;; esac
     case $1 in window|layout) win_facts > "$TMP/win.facts"; WIN_FACTS_READ=1 ;; esac   # the tree read once a read
-    printf '{}' > "$TMP/rows.chips"; _pr_size=''; _pr_anim=''; _pr_trn=0; _pr_tr=''
+    printf '{}' > "$TMP/rows.chips"; _pr_size=''; _pr_anim=''; _pr_trn=0; _pr_tr=''; _pr_given='{}'
     if [ "$1" = theme ]; then
         theme_chips theme > "$TMP/rows.chips"; _pr_size=$(look_font_size); _pr_anim=$(anim_now)
         _pr_trn=$(transparency_of "$ALPHA"); if [ "$_pr_trn" -eq 0 ]; then _pr_tr=off; else _pr_tr="$_pr_trn%"; fi
+        _pr_td=$(theme_dir "${THEME:-}")   # what the theme itself gives the font and the icon set: the first value of each, in its own look
+        _pr_given=$(jq -cn --arg face "$(theme_value_of TEXT_FACE "${THEME:-}" "$_pr_td")" --arg family "$(theme_value_of GLYPH_FAMILY "${THEME:-}" "$_pr_td")" '{face: $face, family: $family}')
     fi
     [ "$1" != theme ] || [ -s "$TMP/theme.type" ] || appearance_type > "$TMP/theme.type"   # what each typeface and family looks like: once for the provider's life
     _pr_type='{}'; [ ! -s "$TMP/theme.type" ] || IFS= read -r _pr_type < "$TMP/theme.type"
     _pr_input='{}'; _pr_speeds='{}'; case $1 in keyboard|mouse|touchpad) _pr_input=$(input_json); _pr_speeds=$(jq -cn --arg s "$POINTER_SPEEDS" '[$s | split(" ")[] | split(":") | {key: .[0], value: .[1]}] | from_entries') ;; esac   # the input settings now, for their rows' steps
-    _pr_mods='{}'; [ "$1" != bar ] || [ -n "$(sparkbar_no_pins pin)" ] || _pr_mods=$(arrange_rows | jq -Rn '[inputs | split("\t") | {key: ("bar:row:module-" + .[0]), value: {name: .[0], value: .[3], level: (.[4] == "1"), movable: (.[5] == "1"), page: (.[6] // "")}}] | from_entries') || _pr_mods='{}'   # the bar's modules, by their rows
+    _pr_mods='{}'; [ "$1" != bar ] || [ -n "$(sparkbar_no_pins number)" ] || _pr_mods=$(arrange_rows | jq -Rn '[inputs | split("\t") | {key: ("bar:row:module-" + .[0]), value: {name: .[0], value: .[3], level: (.[4] == "1"), movable: (.[5] == "1"), page: (.[6] // "")}}] | from_entries') || _pr_mods='{}'   # the bar's modules, by their rows
+    _pr_tedge=''; [ "$1" != bar ] || case $BAR_POSITION:$BAR_TRAY in left:yes|right:yes) sparkbar_integrated_ready || _pr_tedge=$(tl 'the tray stays on the %s edge' "$(tl "$(bar_horizontal)")") ;; esac   # the tray with the bar at a side: its row's reason
     _pr_pad='{}'; [ "$1" != bar ] || _pr_pad=$(jq -cn --arg place "${WINPAD_PLACE:-bar}" --arg width "${WINPAD_WIDTH:-0}" --arg side "${WINPAD_SIDE_WIDTH:-36}" --arg height "${WINPAD_HEIGHT:-0}" --arg view "${PAD_SHOW:-icons}" --arg band "${WINPAD_BAND:-off}" '{place: $place, width: $width, side: $side, height: $height, view: $view, band: $band}')   # the pad's keys, for its rows' steps
     _pr_home='{}'; [ "$1" != home ] || _pr_home=$(jq -cn --arg semantic "$DIALOG_SEMANTIC" --arg attach "$DIALOG_ATTACH" --arg types "$DIALOG_ATTACH_TYPES" --arg model "$DIALOG_MODEL" --arg clipboard "$CLIPBOARD_HISTORY" --arg previews "$DIALOG_PREVIEWS" --arg spark "$(spark_bin)" '{semantic: $semantic, attach: $attach, types: $types, model: $model, clipboard: $clipboard, previews: $previews, spark: $spark}')
     _pr_clock=false; [ "$1" != theme ] || [ "$DISPLAY_SAVER" != art ] || [ "$(art_of "${THEME:-none}" | jq -r .clock 2>/dev/null)" = false ] || _pr_clock=true   # the clock over the art, as idle_clock reads it
@@ -646,8 +643,6 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
     _pr_bat=''; [ "$1" != power ] || [ -z "$(bar_power)" ] || _pr_bat=$(provide_title bat)   # power's row that opens the battery (line 085)
     _pr_level=''; case $1 in out) _pr_level=$(snd_out | sed -n 2p) ;; mic) _pr_level=$(snd_mic | sed -n 4p) ;; esac   # the volume's amount row (line 074)
     _pr_bar=''; [ "$1" != bar ] || { _pr_bar=$(BAR_TEXT=auto; bar_line_font "$(font_spec)"); _pr_bar=${_pr_bar##* }; _pr_bar=${_pr_bar%px}; _pr_bar=${_pr_bar%%.*}; }   # auto's own size, whatever size is in use
-    _pr_barst='{}'; [ "$1" != bar ] || _pr_barst=$(jq -cn --arg t "$(DESKTOP_BAR=yes; BAR_POSITION=top; provide_title bar)" --arg b "$(DESKTOP_BAR=yes; BAR_POSITION=bottom; provide_title bar)" \
-        --arg l "$(DESKTOP_BAR=yes; BAR_POSITION=left; provide_title bar)" --arg r "$(DESKTOP_BAR=yes; BAR_POSITION=right; provide_title bar)" --arg o "$(DESKTOP_BAR=no; provide_title bar)" '{bar_top: $t, bar_bottom: $b, bar_left: $l, bar_right: $r, bar_off: $o}')   # what the page says after each place: the dialog says it at the key
     _asks='[]'
     if [ "$1" = wifi ] && [ -n "$(wifi_tool)" ]; then   # a secured network not saved yet: its password is asked, masked
         _asks=$(wifi_access_points | jq -cs 'if length == 1 and (.[0] | type) == "array" then [.[0][] | select(.mutable and .security != "open") | .id] else [] end' 2>/dev/null) || _asks='[]'
@@ -683,50 +678,50 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                    else {} end)] as $rows
             | {title: $s, state: $st, rows: $rows, short: ($short | split("\n") | map(select(. != "") | split("\u001f")[0]))}
             + (if $signal == "" then {} else {signal: ($signal | tonumber)} end)' \
-        | jq -c --slurpfile T "$(lang_json)" --arg pt "${LANG_POINT:-.}" --argjson desktopkeys "$_pr_keys" --argjson speeds "$_pr_speeds" --arg s "$1" --argjson asks "$_asks" --argjson network "$_pr_network" --arg types "$WALL_TYPES" --slurpfile chipf "$TMP/rows.chips" --arg size "$_pr_size" --arg anim "$_pr_anim" --arg pointer "${POINTER:-default}" --arg barshow "$BAR_SHOW" --arg own "${THEME_OWN:-}" --arg homeshow "$HOME_SHOW" --arg hometext "$HOME_TEXT" --arg homesize "$_pr_hsz" --arg spacing "$DIALOG_SPACING" --arg family "$GLYPH_FAMILY" --arg face "$(face_word "${FONT%%:*}" || :)" --arg motion "$WALLPAPER_MOTION" --argjson trn "$_pr_trn" --arg tr "$_pr_tr" --arg bartext "$BAR_TEXT" --arg barws "$BAR_WORKSPACES" --arg barsize "$_pr_bar" --argjson barst "$_pr_barst" --argjson input "$_pr_input" --arg tray "$BAR_TRAY" --arg barmotion "$BAR_MOTION" --argjson pad "$_pr_pad" --argjson home "$_pr_home" --argjson time "$_pr_time" --arg level "$_pr_level" --arg bat "$_pr_bat" --arg tick "$PANEL_TICK" --argjson clock "$_pr_clock" --argjson barmods "$_pr_mods" --argjson type "$_pr_type" '
+        | jq -c --slurpfile T "$(lang_json)" --arg pt "${LANG_POINT:-.}" --argjson desktopkeys "$_pr_keys" --argjson speeds "$_pr_speeds" --arg s "$1" --argjson asks "$_asks" --argjson network "$_pr_network" --arg types "$WALL_TYPES" --slurpfile chipf "$TMP/rows.chips" --arg size "$_pr_size" --arg anim "$_pr_anim" --arg pointer "${POINTER:-default}" --arg barshow "$BAR_SHOW" --arg own "${THEME_OWN:-}" --arg homeshow "$HOME_SHOW" --arg hometext "$HOME_TEXT" --arg homesize "$_pr_hsz" --arg spacing "$DIALOG_SPACING" --arg family "$GLYPH_FAMILY" --arg face "$(face_word "${FONT%%:*}" || :)" --arg motion "$WALLPAPER_MOTION" --argjson trn "$_pr_trn" --argjson given "$_pr_given" --arg tr "$_pr_tr" --arg bartext "$BAR_TEXT" --arg barws "$BAR_WORKSPACES" --arg barsize "$_pr_bar" --argjson input "$_pr_input" --arg tray "$BAR_TRAY" --arg trayedge "$_pr_tedge" --arg barmotion "$BAR_MOTION" --argjson pad "$_pr_pad" --argjson home "$_pr_home" --argjson time "$_pr_time" --arg level "$_pr_level" --arg bat "$_pr_bat" --arg tick "$PANEL_TICK" --argjson clock "$_pr_clock" --argjson barmods "$_pr_mods" --argjson type "$_pr_type" '
         def tr: ($T[0][.] // .);
         def trf($a): tr | sub("%s"; $a);
         # one choice on three pages (#a5-cascade, line 25 of the corrections): the name "show", one line, and three steps, icons, names and
-        # the theme step, the last lit while it follows; then the row words say what the theme gives, as the row no longer shows it
+        # the theme step, the last lit while it follows; then its sentence says what the theme gives, never the row itself (rule 5)
         def show_row($now; $key; $tool; $arg): (($own | split(" ") | index($key)) != null) as $mine
             | .step = {values: [{shown: ("icons" | tr), sent: "icons"}, {shown: ("names" | tr), sent: "names"}, {shown: ("the theme\u0027s" | tr), sent: "theme"}],
                        at: (if $mine then ((["icons", "names"] | index($now)) // 0) else 2 end),
-                       set: {name: $tool, arguments: {}}, key: $arg, words: ["back", "next"], kind: "list"} | .row_kind = "choice"
-            | .columns = (if $mine then [] else [("the theme gives %s" | trf($now | tr))] end);
+                       set: {name: $tool, arguments: {}}, key: $arg, words: ["back", "next"], kind: "pick"} | .row_kind = "choice"
+            | .columns = [] | (if $mine then . else .line = ("the theme gives %s" | trf($now | tr)) end);
             $chipf[0] as $chips | .rows |= map(
                 (if $s == "theme" and ((.group // "") | test("^(dark|light|custom)$")) and $chips[.text] != null then .chip = $chips[.text] else . end)
                 | (if $s == "theme" and ((.group // "") | test("^(dark|light)$")) and (.tool.name // "") == "theme_palette"
                    then .quiet = true | .look = {name: "theme_preview", arguments: {name: .tool.arguments.name}} else . end)   # kept in place, looked at while lit
-                | (if $s == "bar" and $barst[.tool.name // ""] != null then .state = $barst[.tool.name] else . end)   # the page summary after a place, said at the key
                 | (if $s == "theme" and .id == "theme:row:text-size" then
                      ((($size | tonumber? // 12) | if . < 6 then 6 elif . > 40 then 40 else . end) - 6) as $at
-                     | .step = {values: [range(6; 41) | tostring | {shown: ., sent: .}], at: $at, set: {name: "theme_text", arguments: {}}, key: "size", words: ["smaller", "bigger"], kind: "size"} | .row_kind = "amount"
-                   elif $s == "theme" and .id == "theme:row:transparency" then
-                     (([0, 10, 20, 30, 40, 50] + [$trn]) | unique) as $v
-                     | .step = {values: [$v[] | {shown: (if . == 0 then "off" else "\(.)%" end), sent: tostring}], at: ($v | index($trn)), set: {name: "theme_transparency", arguments: {}}, key: "amount", words: ["less", "more"]} | .row_kind = "amount"
+                     | .step = {values: [range(6; 41) | tostring | {shown: ., sent: .}], at: $at, set: {name: "theme_text", arguments: {}}, key: "size", words: ["smaller", "bigger"], kind: "look", look: "size"} | .row_kind = "choice"
+                   elif $s == "theme" and .id == "theme:row:transparency" then   # a plain scale of amounts, the one in use among them; the way back to the theme is its action
+                     (([0, 10, 20, 30, 40, 50] + [$trn]) | unique) as $v | (($own | split(" ") | index("ALPHA")) != null) as $mine
+                     | .step = {values: [$v[] | {shown: (if . == 0 then "off" else "\(.)%" end), sent: tostring}], at: ($v | index($trn)), set: {name: "theme_transparency", arguments: {}}, key: "amount", words: ["less", "more"], kind: "amount"} | .row_kind = "amount"
+                     | (if $mine then . else .line = ("the theme gives %s" | trf($tr | tr)) end)   # following the theme: what it gives, the sentence when lit
                    elif $s == "theme" and .id == "theme:row:clock" then .switch = {on: $clock, turn_on: {name: "theme_clock", arguments: {to: "on"}}, turn_off: {name: "theme_clock", arguments: {to: "off"}}} | .row_kind = "switch"
                    elif $s == "bar" and .id == "bar:row:show" then   # one choice on three pages (#a5-cascade): icons or names, the same two words
-                     show_row($barshow; "BAR_SHOW"; "bar_view"; "state")
+                     show_row($barshow; "BAR_SHOW"; "bar_show"; "to") | del(.line)   # its third step says the theme: no line beside it
                    elif $s == "bar" and .id == "bar:row:motion" then .switch = {on: ($barmotion != "no"), turn_on: {name: "bar_motion", arguments: {state: "on"}}, turn_off: {name: "bar_motion", arguments: {state: "off"}}} | .row_kind = "switch"
                    elif $s == "bar" and .id == "bar:row:pad-place" then   # the place of the pad: on the bar, or an edge at the place along it it has, else its middle; free where it is
                      ($pad.place | split(" ")) as $w | ($pad | {width, side, height}) as $size
                      | ([{shown: "on the bar", sent: "bar"}] + (["top", "bottom", "left", "right"] | map(. as $e | {shown: ., sent: (if $w[0] == $e then $pad.place else $e + " center" end)}))
                         + (if $w[0] == "free" then [{shown: "free", sent: $pad.place}] else [] end)) as $v
-                     | .step = {values: $v, at: (($v | map(.sent) | index($pad.place)) // 0), set: {name: "pad_place", arguments: $size}, key: "place", words: ["back", "next"], kind: "list"} | .row_kind = "choice"
+                     | .step = {values: $v, at: (($v | map(.sent) | index($pad.place)) // 0), set: {name: "pad_place", arguments: $size}, key: "place", words: ["back", "next"], kind: "pick"} | .row_kind = "choice"
                    elif $s == "bar" and (.id == "bar:row:pad-width" or .id == "bar:row:pad-side" or .id == "bar:row:pad-height") then   # a size in pixels, the one in use kept among them
                      (.id | ltrimstr("bar:row:pad-")) as $k | ($pad[$k] | tonumber? // 0) as $cur
                      | ((if $k == "width" then [0, 240, 360, 480, 720, 960] elif $k == "side" then [36, 72, 108, 144] else [0, 72, 108, 144, 216] end) + [$cur] | unique) as $nums
                      | ($pad | {place, width, side, height} | del(.[$k])) as $rest
                      | .step = {values: [$nums[] | {shown: (if . == 0 and $k == "width" then "full" elif . == 0 then "as needed" else (tostring as $t | "%s px" | trf($t)) end), sent: tostring}],
-                                at: ($nums | index($cur)), set: {name: "pad_place", arguments: (($rest | with_entries(select(.key != "place"))) + {place: $pad.place})}, key: $k, words: ["less", "more"], number: true} | .row_kind = "amount"
+                                at: ($nums | index($cur)), set: {name: "pad_place", arguments: (($rest | with_entries(select(.key != "place"))) + {place: $pad.place})}, key: $k, words: ["less", "more"], kind: "amount"} | .row_kind = "amount"
                    elif $s == "bar" and .id == "bar:row:pad-show" then
-                     show_row($pad.view; "PAD_SHOW"; "pad_view"; "view")
-                   elif $s == "bar" and .id == "bar:row:pad-band" then .switch = {on: ($pad.band == "on"), turn_on: {name: "pad_band", arguments: {state: "on"}}, turn_off: {name: "pad_band", arguments: {state: "off"}}} | .row_kind = "switch"
+                     show_row($pad.view; "PAD_SHOW"; "pad_show"; "to")
+                   elif $s == "bar" and .id == "bar:row:pad-band" then .switch = {on: ($pad.band == "on"), turn_on: {name: "pad_header", arguments: {state: "on"}}, turn_off: {name: "pad_header", arguments: {state: "off"}}} | .row_kind = "switch"
                    elif $s == "home" and .id == "home:row:show" then
-                     show_row($homeshow; "HOME_SHOW"; "home_view"; "to")
+                     show_row($homeshow; "HOME_SHOW"; "home_show"; "to")
                    elif $s == "home" and .id == "home:row:app-spacing" then
                      ["none", "groups", "rows"] as $v
-                     | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($spacing)) // 1), set: {name: "home_spacing", arguments: {}}, key: "to", words: ["less", "more"]} | .row_kind = "amount"
+                     | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($spacing)) // 1), set: {name: "home_spacing", arguments: {}}, key: "to", words: ["back", "next"], kind: "pick"} | .row_kind = "choice"
                    elif $s == "home" and (.id == "home:row:semantic" or .id == "home:row:attach" or .id == "home:row:model" or .id == "home:row:clipboard" or .id == "home:row:previews") then
                      (.id | ltrimstr("home:row:")) as $k
                      | .switch = {on: ($home[$k] != "no"), turn_on: {name: ("home_" + $k), arguments: {state: "on"}}, turn_off: {name: ("home_" + $k), arguments: {state: "off"}}} | .row_kind = "switch"
@@ -734,79 +729,90 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                    elif $s == "home" and .id == "home:row:talk" then .tool = {name: "home_talk", arguments: {}} | .sign = "opens"   # a page of the dialog: click to talk, or off
                    elif $s == "home" and .id == "home:row:no-spark" then .muted = true
                    elif $s == "theme" and .id == "theme:row:icon-set" then
-                     (["stone", "star", "banner"]) as $v
-                     | .step = {values: [$v[] | {shown: ., sent: .} + ($type[.] // {})], at: ($v | index($family) // 0), set: {name: "theme_family", arguments: {}}, key: "to", words: ["back", "next"], kind: "list"} | .row_kind = "choice"
+                     (["stone", "star", "banner"]) as $v | (($own | split(" ") | index("GLYPH_FAMILY")) != null) as $mine   # what the theme gives first, in its own glyphs
+                     | .step = {values: ([{shown: ("the theme\u0027s" | tr), sent: "theme"} + ($type[$given.family // ""] // {})] + [$v[] | {shown: ., sent: .} + ($type[.] // {})]),
+                                at: (if $mine then (($v | index($family) // 0) + 1) else 0 end), set: {name: "theme_family", arguments: {}}, key: "to", words: ["back", "next"], kind: "look", look: "signs"} | .row_kind = "choice"
+                     | (if $mine or ($given.family // "") == "" then . else .line = ("the theme gives %s" | trf($given.family | tr)) end)
                    elif $s == "theme" and .id == "theme:row:font" and $face != "" then
-                     (["neon", "argon", "xenon", "radon", "krypton"]) as $v
-                     | .step = {values: [$v[] | {shown: ., sent: .} + ($type[.] // {})], at: ($v | index($face)), set: {name: "theme_face", arguments: {}}, key: "to", words: ["back", "next"], kind: "list"} | .row_kind = "choice"
+                     (["neon", "argon", "xenon", "radon", "krypton"]) as $v | (($own | split(" ") | index("TEXT_FACE")) != null) as $mine   # what the theme gives first, in its own face
+                     | .step = {values: ([{shown: ("the theme\u0027s" | tr), sent: "theme"} + ($type[$given.face // ""] // {})] + [$v[] | {shown: ., sent: .} + ($type[.] // {})]),
+                                at: (if $mine then (($v | index($face) // 0) + 1) else 0 end), set: {name: "theme_face", arguments: {}}, key: "to", words: ["back", "next"], kind: "look", look: "face"} | .row_kind = "choice"
+                     | (if $mine or ($given.face // "") == "" then . else .line = ("the theme gives %s" | trf($given.face | tr)) end)
                    elif $s == "theme" and .id == "theme:row:font" then .columns = ["yours"]   # a face of your own: no step
                    elif $s == "theme" and .id == "theme:row:gallery-online" then .switch = {on: true, turn_on: {name: "theme_online", arguments: {to: "on"}}, turn_off: {name: "theme_online", arguments: {to: "off"}}} | .row_kind = "switch"
                    elif $s == "theme" and .id == "theme:row:wallpaper-motion" then .switch = {on: ($motion == "on"), turn_on: {name: "theme_motion", arguments: {to: "on"}}, turn_off: {name: "theme_motion", arguments: {to: "off"}}} | .row_kind = "switch"
                    elif $s == "bar" and .id == "bar:row:size" then   # auto first, with its own size, then every size: one list whatever is in use
                      (($barsize | tonumber? // 11) | if . < 6 then 6 elif . > 40 then 40 else . end) as $a
                      | ([{shown: ("auto %s" | trf($a | tostring)), sent: "auto"}] + [range(6; 41) | tostring | {shown: ., sent: .}]) as $v
-                     | .step = {values: $v, at: (($v | map(.sent) | index($bartext)) // 0), set: {name: "bar_size", arguments: {}}, key: "size", words: ["smaller", "bigger"], kind: "size"} | .row_kind = "amount"
+                     | .step = {values: $v, at: (($v | map(.sent) | index($bartext)) // 0), set: {name: "bar_size", arguments: {}}, key: "size", words: ["smaller", "bigger"], kind: "look", look: "size"} | .row_kind = "choice"
                    elif $s == "home" and .id == "home:row:size" then   # auto first, with the text size, then every size, as on the bar page
                      (($homesize | tonumber? // 12) | if . < 6 then 6 elif . > 40 then 40 else . end) as $a
                      | ([{shown: ("auto %s" | trf($a | tostring)), sent: "auto"}] + [range(6; 41) | tostring | {shown: ., sent: .}]) as $v
-                     | .step = {values: $v, at: (($v | map(.sent) | index($hometext)) // 0), set: {name: "home_size", arguments: {}}, key: "size", words: ["smaller", "bigger"], kind: "size"} | .row_kind = "amount"
+                     | .step = {values: $v, at: (($v | map(.sent) | index($hometext)) // 0), set: {name: "home_size", arguments: {}}, key: "size", words: ["smaller", "bigger"], kind: "look", look: "size"} | .row_kind = "choice"
                    elif $s == "bar" and .id == "bar:row:workspaces" then
                      ([range(1; 11) | tostring]) as $v
-                     | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($barws)) // 4), set: {name: "bar_workspaces", arguments: {}}, key: "count", words: ["fewer", "more"]} | .row_kind = "amount"
+                     | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($barws)) // 4), set: {name: "bar_workspaces", arguments: {}}, key: "count", words: ["fewer", "more"], kind: "amount"} | .row_kind = "amount"
                    elif $s == "bar" and .id == "bar:row:tray" then .switch = {on: ($tray == "yes"), turn_on: {name: "bar_tray", arguments: {state: "on"}}, turn_off: {name: "bar_tray", arguments: {state: "off"}}} | .row_kind = "switch"
+                     | (if $trayedge != "" then .muted = true | .line = $trayedge else . end)   # the bar at a side: the tray stays on an edge, said as the reason of the row, muted
                    elif $s == "bar" and $barmods[.id] != null then   # a module: how much of it the bar shows, a value; where it stands, a move (v0.171)
-                     $barmods[.id] as $m | (if $m.level then ["hidden", "shown", "pinned", "gauge"] else ["hidden", "shown"] end) as $v
-                     | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($m.value)) // 1), set: {name: "bar_module", arguments: {name: $m.name}}, key: "to", words: ["less", "more"]} | .row_kind = "amount"
+                     $barmods[.id] as $m | (if $m.level then ["hidden", "shown", "number", "gauge"] else ["hidden", "shown"] end) as $v
+                     | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($m.value)) // 1), set: {name: "bar_module", arguments: {name: $m.name}}, key: "to", words: ["back", "next"], kind: "pick"} | .row_kind = "choice"   # a pick, two values or four (B); number is the number alone
                      | (if $m.movable then .place = {up: {name: "bar_move", arguments: {name: $m.name, to: "left"}}, down: {name: "bar_move", arguments: {name: $m.name, to: "right"}}} else . end)
                      | (if $m.page != "" then .more = ((.more // []) + [{name: "bar_settings", arguments: {name: $m.name, page: $m.page}, said: "its settings"}]) else . end)   # its own settings, a page of home (#a5-bar-module-row)
                      | (if $m.movable then .more = ((.more // []) + [(.place.up + {said: "move earlier"}), (.place.down + {said: "move later"})]) else . end)
+                     # the minimized windows on the bar: their module draws nothing there and only keeps their room
+                     | (if $m.name == "pad" and $pad.place == "bar" then .muted = true | .line = ("minimized windows are on the bar" | tr) else . end)
                    elif ($s == "mouse" or $s == "touchpad") and .id == ($s + ":row:speed") then   # the speed in words, a value of your own kept among them
                      ($input[($s | ascii_upcase) + "_SPEED"] | tonumber? // 0) as $cur | (([-1, -0.5, 0, 0.5, 1] + [$cur]) | unique) as $v
                      | .step = {values: [$v[] | {shown: ($speeds[tostring] // tostring | tr), sent: tostring}],
-                                at: ($v | index($cur)), set: {name: ($s + "_speed"), arguments: {}}, key: "value", words: ["slower", "faster"], number: true} | .row_kind = "amount"
+                                at: ($v | index($cur)), set: {name: ($s + "_speed"), arguments: {}}, key: "value", words: ["slower", "faster"], number: true, kind: "amount"} | .row_kind = "amount"
                    elif ($s == "mouse" or $s == "touchpad") and .id == ($s + ":row:scroll-speed") then
                      (["0.5", "1", "1.5", "2", "3"]) as $v
                      | .step = {values: [$v[] | {shown: (if . == "1" then "standard" | tr else (. + "x" | sub("[.]"; $pt)) end), sent: .}], at: (($v | index($input[($s | ascii_upcase) + "_SCROLL_SPEED"])) // 1),
-                                set: {name: ($s + "_scroll_speed"), arguments: {}}, key: "value", words: ["less", "more"]} | .row_kind = "amount"
+                                set: {name: ($s + "_scroll_speed"), arguments: {}}, key: "value", words: ["less", "more"], kind: "amount"} | .row_kind = "amount"
                    elif ($s == "mouse" or $s == "touchpad") and .id == ($s + ":row:natural-scroll") then
                      .switch = {on: ($input[($s | ascii_upcase) + "_SCROLL"] == "on"), turn_on: {name: ($s + "_scroll"), arguments: {state: "on"}}, turn_off: {name: ($s + "_scroll"), arguments: {state: "off"}}} | .row_kind = "switch"
                    elif $s == "mouse" and .id == "mouse:row:acceleration" then
                      (["adaptive", "flat"]) as $v
-                     | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($input.MOUSE_ACCEL)) // 0), set: {name: "mouse_acceleration", arguments: {}}, key: "profile", words: ["back", "next"], kind: "list"} | .row_kind = "choice"
+                     | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($input.MOUSE_ACCEL)) // 0), set: {name: "mouse_acceleration", arguments: {}}, key: "profile", words: ["back", "next"], kind: "pick"} | .row_kind = "choice"
                    elif $s == "mouse" and .id == "mouse:row:primary-button" then
                      (["left", "right"]) as $v
-                     | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($input.MOUSE_PRIMARY)) // 0), set: {name: "mouse_primary", arguments: {}}, key: "button", words: ["back", "next"], kind: "list"} | .row_kind = "choice"
+                     | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($input.MOUSE_PRIMARY)) // 0), set: {name: "mouse_primary", arguments: {}}, key: "button", words: ["back", "next"], kind: "pick"} | .row_kind = "choice"
                    elif $s == "touchpad" and .id == "touchpad:row:tap-to-click" then
                      .switch = {on: ($input.TOUCHPAD_TAP == "on"), turn_on: {name: "touchpad_tap", arguments: {state: "on"}}, turn_off: {name: "touchpad_tap", arguments: {state: "off"}}} | .row_kind = "switch"
                    elif $s == "touchpad" and .id == "touchpad:row:right-click" then
                      (["standard", "fingers", "corners"]) as $v
                      | .step = {values: [{shown: "standard", sent: "standard"}, {shown: "two fingers", sent: "fingers"}, {shown: "the corner", sent: "corners"}], at: (($v | index($input.TOUCHPAD_CLICK)) // 0),
-                                set: {name: "touchpad_click", arguments: {}}, key: "method", words: ["back", "next"], kind: "list"} | .row_kind = "choice"
+                                set: {name: "touchpad_click", arguments: {}}, key: "method", words: ["back", "next"], kind: "pick"} | .row_kind = "choice"
                    elif $s == "touchpad" and .id == "touchpad:row:off-while-typing" then
                      .switch = {on: ($input.TOUCHPAD_TYPING_OFF != "on"), turn_on: {name: "touchpad_typing_off", arguments: {state: "off"}}, turn_off: {name: "touchpad_typing_off", arguments: {state: "on"}}} | .row_kind = "switch"   # the touchpad state while you type: on is the setting off
                    elif $s == "touchpad" and .id == "touchpad:row:off-with-mouse" then
                      .switch = {on: ($input.TOUCHPAD_MOUSE_OFF != "on"), turn_on: {name: "touchpad_mouse_off", arguments: {state: "off"}}, turn_off: {name: "touchpad_mouse_off", arguments: {state: "on"}}} | .row_kind = "switch"   # the same with a mouse plugged in
                    elif $s == "keyboard" and .id == "keyboard:row:repeat-delay" then
                      ($input.KEY_REPEAT_DELAY | tonumber? // 600) as $cur | (([250, 400, 600, 1000] + [$cur]) | unique) as $v
-                     | .step = {values: [$v[] | {shown: (tostring as $t | "%s ms" | trf($t)), sent: tostring}], at: ($v | index($cur)), set: {name: "keyboard_repeat_delay", arguments: {}}, key: "value", words: ["sooner", "later"], number: true} | .row_kind = "amount"
+                     | .step = {values: [$v[] | {shown: (tostring as $t | "%s ms" | trf($t)), sent: tostring}], at: ($v | index($cur)), set: {name: "keyboard_repeat_delay", arguments: {}}, key: "value", words: ["sooner", "later"], number: true, kind: "amount"} | .row_kind = "amount"
                    elif $s == "keyboard" and .id == "keyboard:row:repeat-rate" then
                      ($input.KEY_REPEAT_RATE | tonumber? // 25) as $cur | (([0, 15, 25, 40, 60] + [$cur]) | unique) as $v
-                     | .step = {values: [$v[] | {shown: (if . == 0 then "off" else (tostring as $t | "%s a second" | trf($t)) end), sent: tostring}], at: ($v | index($cur)), set: {name: "keyboard_repeat_rate", arguments: {}}, key: "value", words: ["slower", "faster"], number: true} | .row_kind = "amount"
+                     | .step = {values: [$v[] | {shown: (if . == 0 then "off" else "\(.)/s" end), sent: tostring}], at: ($v | index($cur)), set: {name: "keyboard_repeat_rate", arguments: {}}, key: "value", words: ["slower", "faster"], number: true, kind: "amount"} | .row_kind = "amount"
                    elif $s == "keyboard" and .id == "keyboard:row:caps-lock" then
                      (["caps", "control", "escape"]) as $v
                      | .step = {values: [{shown: "Caps Lock", sent: "caps"}, {shown: "Control", sent: "control"}, {shown: "Escape", sent: "escape"}], at: (($v | index($input.KEY_CAPS)) // 0),
-                                set: {name: "keyboard_caps", arguments: {}}, key: "key", words: ["back", "next"], kind: "list"} | .row_kind = "choice"
+                                set: {name: "keyboard_caps", arguments: {}}, key: "key", words: ["back", "next"], kind: "pick"} | .row_kind = "choice"
                    elif $s == "keyboard" and .id == "keyboard:row:compose-key" then
                      (["none", "ralt", "menu", "rwin"]) as $v
                      | .step = {values: [{shown: "none", sent: "none"}, {shown: "right Alt", sent: "ralt"}, {shown: "Menu", sent: "menu"}, {shown: "right Super", sent: "rwin"}], at: (($v | index($input.KEY_COMPOSE)) // 0),
-                                set: {name: "keyboard_compose", arguments: {}}, key: "key", words: ["back", "next"], kind: "list"} | .row_kind = "choice"
+                                set: {name: "keyboard_compose", arguments: {}}, key: "key", words: ["back", "next"], kind: "pick"} | .row_kind = "choice"
                    elif $s == "keyboard" and .group == "layouts" and (.sign == "check" or (.tool.name // "") == "keyboard_use") then   # a layout: removed among its steps
                      .more += [{name: "keyboard_remove", arguments: {layout: .text}, said: "remove"}]
                    else . end)
+                # the minimized windows on the bar take its height and its length and draw no band: their sizes and band do
+                # nothing there (the want of winpad), muted, each keeping its control; the reason is its sentence
+                | (if $s == "bar" and $pad.place == "bar" and (.id | test("^bar:row:pad-(width|side|height|band)$"))
+                       then .muted = true | .line = ("minimized windows are on the bar" | tr) else . end)
                 | (if $s == "home" and $home.spark == "" and (.id | test("^home:row:(semantic|attach|types|model|talk)$"))
                        then .muted = true | (if .switch then .switch = null | del(.row_kind) | .tool = null | .columns = [("needs spark" | tr)] else . end) else . end))   # what needs spark, muted where spark is not; a switch that cannot act says why in place of its two words
             | (if $s == "theme" then .look_back = {name: "theme_preview", arguments: {name: "off"}}
-                 | .rows += [{id:"theme:gallery:open", text:"the gallery", sign:"opens", choice:true, columns:[.state],
+                 | .rows += [{id:"theme:gallery:open", text:"the gallery", sign:"opens", choice:true, row_kind:"choice", columns:[.state],
                               children:"spark-shell://theme/rows/gallery", chip:($chips[.state] // [])}]
                else . end)
             | .rows |= map(
@@ -834,8 +840,8 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 ({power_lock: $desktopkeys["desktop.desktop-lock"], power_logout: $desktopkeys["desktop.exit"], power_restart: "F11", power_shutdown: "F12"}[.tool.name // ""] // null) as $k
                 | if $k == null then . else .key = $k end
               else . end)
-            | .rows |= map(({"home:row:app-spacing": ["DIALOG_SPACING", "home_spacing", "to"], "theme:row:dialog-motion": ["DIALOG_ANIMATION", "theme_animation", "to"], "theme:row:text-size": ["TEXT_SIZE", "theme_text", "size"], "theme:row:font": ["TEXT_FACE", "theme_face", "to"], "theme:row:icon-set": ["GLYPH_FAMILY", "theme_family", "to"], "theme:row:transparency": ["ALPHA", "theme_transparency", "amount"]}[.id]) as $o
-                | if $o != null and (($own | split(" ") | index($o[0])) != null) then .more = ((.more // []) + [{name: $o[1], arguments: {($o[2]): "theme"}, said: "the theme\u0027s"}]) else . end)   # a setting made yours: the way back to the theme (#a5-cascade); the show rows hold it as their third step
+            | .rows |= map(({"home:row:app-spacing": ["DIALOG_SPACING", "home_spacing", "to"], "theme:row:dialog-motion": ["DIALOG_ANIMATION", "theme_animation", "to"], "theme:row:text-size": ["TEXT_SIZE", "theme_text", "size"], "theme:row:transparency": ["ALPHA", "theme_transparency", "amount"]}[.id]) as $o
+                | if $o != null and (($own | split(" ") | index($o[0])) != null) then .more = ((.more // []) + [{name: $o[1], arguments: {($o[2]): "theme"}, said: "the theme\u0027s"}]) else . end)   # a setting made yours: the way back to the theme (#a5-cascade); the show rows, the font and the icon set hold it as a value
             | .rows |= map(if $s == "clock" and (.tool.name // "") == "timer_start" then .tool = (.tool + {arguments: {}, ask: ["length"]})   # the timers of the calendar (#a5-timer)
               elif $s == "clock" and (.tool.name // "") == "timer_pause" then . + {more: [{name: "timer_stop", arguments: .tool.arguments, said: "stop"}, {name: "timer_add", arguments: (.tool.arguments + {minutes: "1"}), said: "one minute more"}, {name: "timer_add", arguments: (.tool.arguments + {minutes: "5"}), said: "five minutes more"}]}
               elif $s == "clock" and (.tool.name // "") == "timer_again" then . + {more: [{name: "timer_stop", arguments: .tool.arguments, said: "done"}]}
@@ -859,20 +865,49 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
             | (if ($s == "out" or $s == "mic") and ($level | test("^[0-9]+$")) and any(.rows[]; (.tool.name // "") == ($s + "_adjust")) then
                 ($level | tonumber) as $lv | ([range(0; 101; 5)] + [$lv] | unique) as $v
                 | .rows |= ([{id: ($s + ":row:volume"), sign: "blank", text: ("volume" | tr), tool: null, more: [], columns: [], group: null, row_kind: "amount",
-                              step: {values: [$v[] | {shown: "\(.)%", sent: tostring}], at: ($v | index($lv)), set: {name: ($s + "_level"), arguments: {}}, key: "level", words: ["quieter", "louder"]}}]
+                              step: {values: [$v[] | {shown: "\(.)%", sent: tostring}], at: ($v | index($lv)), set: {name: ($s + "_level"), arguments: {}}, key: "level", words: ["quieter", "louder"], number: true, kind: "amount"}}]
                     + map(select(.id == ($s + ":switch:mute")))
                     + [.[] | select(.id != ($s + ":switch:mute") and (.tool.name // "") != ($s + "_adjust")) | .group //= ((if $s == "out" then "output" else "input" end) | tr)])
+              else . end)
+            # one pick from rows of one choice each (rule B 7): the output, the input, the language. Each value the own
+            # tool of its row; the one in use has none, as it is in use. Rows the panel gives no tool stay rows. The pick keeps
+            # the heading its rows stood under (the output, the input): alone there, it is named by it and the dialog draws none
+            | def one_pick($id; $text; f):
+                [.rows[] | select(f)] as $p
+                | if ($p | length) > 0 and ([$p[] | select(.sign == "check")] | length) == 1 and all($p[]; .sign == "check" or .tool != null) then
+                    ([.rows[] | f] | index(true)) as $at
+                    | {id: $id, sign: "blank", text: $text, tool: null, more: [], columns: [], children: null, group: $p[0].group, row_kind: "choice",
+                       step: {values: [$p | to_entries[] | {shown: .value.text, sent: (.key | tostring)} + (if .value.tool then {tool: .value.tool} else {} end)],
+                             at: ($p | map(.sign == "check") | index(true)), kind: "pick"}} as $one
+                    | .rows |= (.[:$at] + [$one] + [.[$at:][] | select(f | not)])
+                    | [$p[].id] as $ids | .short |= reduce (.[] | . as $i | if ($ids | index([$i])) then $id else $i end) as $x ([]; if index([$x]) then . else . + [$x] end)
+                  else . end;
+              if $s == "out" then one_pick("out:row:output"; "output"; .sign == "check" or (.tool.name // "") == "out_use")
+              elif $s == "mic" then one_pick("mic:row:input"; "input"; .sign == "check" or (.tool.name // "") == "mic_use")
+              elif $s == "language" then one_pick("language:row:language"; "language"; (.tool.name // "") == "language_use")
+              else . end
+            # the place of the bar: one pick named by its group, each place a value with its own tool (bar_top, bar_off),
+            # the one in use at the stop of the page; the panel keeps a line a place, which the model reads (B, 2026-12-23).
+            # Its values go in English under the key place, which names no argument: the dialog says them in the language
+            # with place as their context, so hidden can agree with the bar, apart from the hidden of a module (under to)
+            | (if $s == "bar" and any(.rows[]; .group == "place") then
+                [.rows[] | select(.group == "place")] as $p
+                | .rows |= ([{id: "bar:row:place", sign: "blank", text: "place", tool: null, more: [], columns: [], children: null, group: "place", row_kind: "choice",
+                              step: {values: [$p[] | (if .text == "hidden" then "off" else .text end) as $to | {shown: .text, sent: $to, tool: {name: ("bar_" + $to), arguments: {}}}],
+                                     at: ($p | map(.sign == "check") | index(true) // 0), key: "place", kind: "pick"}}]
+                    + map(select(.group != "place")))
+                | [$p[].id] as $ids | .short |= reduce (.[] | . as $i | if ($ids | index([$i])) then "bar:row:place" else $i end) as $x ([]; if index([$x]) then . else . + [$x] end)
               else . end)
             # the clock: the panel lists a line for each of its two pairs, the page one row for a pair, its two sides beside the name
             | (if $s == "clock" then any(.rows[]; (.tool.name // "") == "clock_zone") as $zc | .rows |= [.[]
                 | if (.tool.name // "") == "clock_format" then (if .tool.arguments.format == "12" then
                     {id: "clock:row:format", sign: "blank", text: ("clock" | tr), tool: null, more: [], columns: [], group: null, row_kind: "choice",
                      step: {values: [{shown: ("12 hour" | tr), sent: "12"}, {shown: ("24 hour" | tr), sent: "24"}], at: (["12", "24"] | index($time.format) // 1),
-                            set: {name: "clock_format", arguments: {}}, key: "format", words: ["back", "next"], kind: "list"}} else empty end)
+                            set: {name: "clock_format", arguments: {}}, key: "format", words: ["back", "next"], kind: "pick"}} else empty end)
                   elif (.tool.name // "") == "clock_week" then (if .tool.arguments.day == "sunday" then
                     {id: "clock:row:week", sign: "blank", text: ("week starts" | tr), tool: null, more: [], columns: [], group: null, row_kind: "choice",
                      step: {values: [{shown: ("sunday" | tr), sent: "sunday"}, {shown: ("monday" | tr), sent: "monday"}], at: (["sunday", "monday"] | index($time.week) // 0),
-                            set: {name: "clock_week", arguments: {}}, key: "day", words: ["back", "next"], kind: "list"}} else empty end)
+                            set: {name: "clock_week", arguments: {}}, key: "day", words: ["back", "next"], kind: "pick"}} else empty end)
                   # the zone is one row, its name and the zone in use, its change behind it (line 081)
                   elif .id == "clock:row:zone" and $zc then empty
                   elif (.tool.name // "") == "clock_zone" then .text = ("time zone" | tr) | .columns = [$time.zone]
@@ -930,7 +965,7 @@ provide_rows_window() {   # stdin: the window section's rows -> the same with th
                | sort_by([.ws < 0, .ws]) | map(del(.ws))) as $wins
             | ([.rows[] | select(.tool.name == "window_capture" and .tool.arguments.what != "window")]) as $caps
             | ($f.here.arrange // "split") as $a
-            | .rows = $wins + $caps + [{id: "window:arrange", sign: "opens", text: ("arrange windows" | tr), tool: null, more: [], choice: true,
+            | .rows = $wins + $caps + [{id: "window:arrange", sign: "opens", text: ("arrange windows" | tr), tool: null, more: [], choice: true, row_kind: "choice",
                 columns: [if $a == "split" then "side by side" else $a end], children: "spark-shell://window/rows/arrange", group: null}]
           end'
 }

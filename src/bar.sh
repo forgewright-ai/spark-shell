@@ -361,14 +361,14 @@ bar_audio_read() {   # bar_audio_read out|mic
 }
 bar_audio() {   # bar_audio out|mic -- its blocks on sway's bar: the sign when there is a device, the gauge when it has a level
     bar_audio_read "$1"; [ -n "$_au" ] || return 0
-    if [ "$1" = out ]; then k=$k_out; _auo=$k_out_off; else k=$k_mic; _auo=$k_mic_off; fi
+    if [ "$1" = out ]; then k=$k_out; _auo=$k_out_off; _aum=volume; else k=$k_mic; _auo=$k_mic_off; _aum=microphone; fi
     bar_kw "$k"; _auw=$_kw; [ "$1" != mic ] || [ -z "$_bw" ] || _auw=$((_kw + 2))   # mic in words: the dot beside it while it records
     c=$HEX_ACCENT; [ "$m" != 1 ] || { k=$_auo; c=$HEX_MUTED; }
     _aus=ok; [ -z "$_auy" ] || _aus=unavailable
     [ "$live" != 1 ] || { c=$HEX_ANSI_1; k=$PANEL_DOT; [ -z "$_bw" ] || k="mic $PANEL_DOT"; }   # recording: a red dot
     gap=$BAR_GAP; [ -z "$_aul" ] || gap=6   # the gauge close to its sign
-    bar_add "$(bar_block "$1" name "$(bar_span "$c" "$k")" "$_auw" "$_aut" "$gap" "state=$_aus")"
-    [ -z "$_aul" ] || bar_add "$(bar_block "$1" gauge "$(bar_gauge "$_aul" "$m")" 5 "$_aut" '' "control=level state=$_aus")"
+    bar_add "$(bar_block "$_aum" name "$(bar_span "$c" "$k")" "$_auw" "$_aut" "$gap" "state=$_aus")"
+    [ -z "$_aul" ] || bar_add "$(bar_block "$_aum" gauge "$(bar_gauge "$_aul" "$m")" 5 "$_aut" '' "control=level state=$_aus")"
 }
 
 # --- the facts: the line for spark's bar (SPARK_BAR), no markup and no color in it: what each module is, for the bar to
@@ -385,9 +385,11 @@ bar_look() {
 }
 # bar_sign GLYPH WORD [ICON] -> _bg, a module's sign: its glyph, or its word where the bar is in words; and _bi, its
 # icon's name, which spark's bar draws in the glyph's place (component/bar/icons.py has the drawings); none in words
-bar_word() {   # bar_word WORD -> _lgt, a bar word in the language, no process; 'light' is the catalog's 'brightness' (its own 'light' is the theme's)
+bar_word() {   # bar_word WORD -> _lgt, a bar word in the language, no process; 'light' is the catalog's 'brightness' (its own 'light' is the theme's).
+    # The bar's own short word (context bar) first, where another page shares the word: media, timer, notes, brightness
     _lgt=$1; [ -n "$LANG_FN" ] || return 0
-    if [ "$1" = light ]; then _lgt=brightness; _tr brightness || _lgt=light; else _tr "$1" || :; fi
+    [ "$1" != light ] || _lgt=brightness
+    _bwk=$_lgt; _tr "bar|$_bwk" || _tr "$_bwk" || _lgt=$1
 }
 bar_sign() { _bg=$1; _bi=${3:-}; [ -z "$_bw" ] || { bar_word "$2"; _bg=$_lgt; _bi=''; }; }
 # a fact, one module's object: SIGN and the icon bar_sign named last, then TEXT in the CELLS kept for it, its widest;
@@ -406,7 +408,7 @@ bar_fact() {   # bar_fact NAME SIGN TEXT CELLS STATE LABEL [LEVEL [SET [UNIT]]] 
     arrange_group "$1" || _ag=pad   # the pad's room is no module of the table
     _bfl=''; [ -z "${7:-}" ] || { _bfl=$7; [ "$_bfl" -le 100 ] || _bfl=100; [ "$_bfl" -ge 0 ] || _bfl=0; _bfl=",\"level\":$_bfl"; }
     _bfv=${_bv:-}; _bv=''; [ -z "$_bfv" ] || _bfv=",\"number\":$_bfv"   # a reading of its own, as measured: the level is the gauge's
-    _bfb=false; [ "$1" != clock ] || _bfb=true   # the time alone is bold
+    _bfb=false; [ "$1" != time ] || _bfb=true   # the time alone is bold
     _bfp=false; case " $_pinned " in *" $1 "*) _bfp=true ;; esac
     _bfq=false; case " $_gauged " in *" $1 "*) _bfq=true ;; esac
     _bfg=false; case " $BAR_TOGGLES " in *" $1 "*) _bfg=true ;; esac
@@ -432,18 +434,18 @@ bar_here_notifications() { notify_up; }
 bar_fact_pad() {   # the windows that wait on the pad, and how many; off while the pad is hidden. While the pad is on the bar and in sight it says itself there, and spark's bar is told to keep its room (v0.166)
     _pdn=$(winpad_count); [ "${_pdn:-0}" -gt 0 ] 2>/dev/null || return 0
     if [ "$(bar_style WINPAD_PLACE bar)" = bar ] && ! winpad_hidden; then   # the place as the config has it now: a drag changes it while this loop runs
-        [ -z "${SPARK_BAR:-}" ] || bar_fact room '' '' "$_pdn" ok "$(tln "$_pdn" 'the pad on the bar, %s windows' 'the pad on the bar, %s windows')"   # drawn as nothing: its grip and one cell kept before the bar's own modules; its cells say the windows, for the room what plays leaves them
+        [ -z "${SPARK_BAR:-}" ] || bar_fact room '' '' "$_pdn" ok "$(tln "$_pdn" '%s minimized window on the bar' '%s minimized windows on the bar')"   # drawn as nothing: its grip and one cell kept before the bar's own modules; its cells say the windows, for the room what plays leaves them
         return 0
     fi
-    bar_sign "$BAR_PAD" pad pad; _pdw=2; [ "${#_pdn}" -le 2 ] || _pdw=${#_pdn}
-    if winpad_hidden; then bar_fact pad "$_bg" "$_pdn" "$_pdw" off "$(tln "$_pdn" 'pad hidden, %s windows' 'pad hidden, %s windows')"
-    else bar_fact pad "$_bg" "$_pdn" "$_pdw" ok "$(tln "$_pdn" 'pad, %s windows' 'pad, %s windows')"; fi
+    bar_sign "$BAR_PAD" mini pad; _pdw=2; [ "${#_pdn}" -le 2 ] || _pdw=${#_pdn}
+    if winpad_hidden; then bar_fact pad "$_bg" "$_pdn" "$_pdw" off "$(tln "$_pdn" '%s minimized window, hidden' '%s minimized windows, hidden')"
+    else bar_fact pad "$_bg" "$_pdn" "$_pdw" ok "$(tln "$_pdn" '%s minimized window' '%s minimized windows')"; fi
 }
 bar_fact_lan() {   # the wire: wrong when it is down
-    bar_sign "$BAR_LAN" lan lan
+    bar_sign "$BAR_LAN" wired lan
     case $(bar_lan) in
-        up*) bar_fact lan "$_bg" '' 0 ok "$(tl 'lan connected')" ;;
-        down) bar_fact lan "$_bg" '' 0 wrong "$(tl 'lan not connected')" ;;
+        up*) bar_fact wired "$_bg" '' 0 ok "$(tl 'lan connected')" ;;
+        down) bar_fact wired "$_bg" '' 0 wrong "$(tl 'lan not connected')" ;;
     esac
 }
 # bluetooth: ok with a device connected, its icon with a dot at each side; on with none, the same sign and the icon with
@@ -451,17 +453,17 @@ bar_fact_lan() {   # the wire: wrong when it is down
 bar_fact_bt() {
     bt=$(bar_bt)
     case $bt in
-        name*) bar_sign "$BAR_BT" bt bt; bar_fact bt "$_bg" '' 0 ok "$(tl 'bluetooth %s connected' "${bt#name }")" ;;
-        on) bar_sign "$BAR_BT" bt bt-idle; bar_fact bt "$_bg" '' 0 missing "$(tl 'bluetooth on')" ;;
-        off) bar_sign "$BAR_BT_OFF" bt bt-off; bar_fact bt "$_bg" '' 0 off "$(tl 'bluetooth off')" ;;
+        name*) bar_sign "$BAR_BT" bt bt; bar_fact bluetooth "$_bg" '' 0 ok "$(tl 'bluetooth %s connected' "${bt#name }")" ;;
+        on) bar_sign "$BAR_BT" bt bt-idle; bar_fact bluetooth "$_bg" '' 0 missing "$(tl 'bluetooth on')" ;;
+        off) bar_sign "$BAR_BT_OFF" bt bt-off; bar_fact bluetooth "$_bg" '' 0 off "$(tl 'bluetooth off')" ;;
     esac
 }
 bar_wifi_sign() { _wfi=wifi; [ "$1" -ge 67 ] 2>/dev/null || _wfi=wifi-fair; [ "$1" -ge 34 ] 2>/dev/null || _wfi=wifi-weak; }   # bar_wifi_sign PERCENT -> _wfi, the icon: three bands from 67, two from 34, the tip alone below (the dialog's signal.rs reads these numbers)
 bar_fact_wifi() {   # wifi: its signal a level the bar reads and cannot set, and its icon's bands lit by it; off, with no level, while it is not connected
     wifi=$(bar_wifi_pct)
     if [ -n "$wifi" ]; then
-        bar_wifi_sign "${wifi%% *}"; bar_sign "$BAR_WIFI" wifi "$_wfi"; bar_fact wifi "$_bg" '' 0 ok "$(tl 'wifi %s%%' "${wifi%% *}")" "${wifi%% *}"
-    elif [ -n "$(bar_wireless)" ]; then bar_sign "$BAR_WIFI" wifi wifi-off; bar_fact wifi "$_bg" '' 0 off "$(tl 'wifi not connected')"; fi
+        bar_wifi_sign "${wifi%% *}"; bar_sign "$BAR_WIFI" wi-fi "$_wfi"; bar_fact wifi "$_bg" '' 0 ok "$(tl 'wifi %s%%' "${wifi%% *}")" "${wifi%% *}"
+    elif [ -n "$(bar_wireless)" ]; then bar_sign "$BAR_WIFI" wi-fi wifi-off; bar_fact wifi "$_bg" '' 0 off "$(tl 'wifi not connected')"; fi
 }
 # what plays, on spark's bar alone: the sign, hollow while it is paused, then the artist and the title in a window of
 # 16 cells whatever their length, so the sign and what stands beside it never move with a title. The line says the
@@ -486,15 +488,17 @@ bar_fact_audio() {   # bar_fact_audio out|mic
     [ -z "$_auy" ] || { _aus=missing; _aug=$_auo; _aui=$1-muted; _auc=false; }
     [ "$live" != 1 ] || { _aus=records; _aug=$PANEL_DOT; _aui=$1; }   # the icon stays the microphone, in red
     [ ! -e "$(bar_failed "$1")" ] || { _aus=wrong; if [ "$1" = out ]; then _aut=$(tl 'output could not be changed'); else _aut=$(tl 'microphone could not be changed'); fi; }
-    bar_sign "$_aug" "$1" "$_aui"
-    bar_fact "$1" "$_bg" '' 0 "$_aus" "$_aut" "${_aul:-0}" "$_auc"
+    _auw=$1; [ "$1" != out ] || _auw=vol   # the volume's word: vol, the industry's short form
+    bar_sign "$_aug" "$_auw" "$_aui"
+    _aum=volume; [ "$1" = out ] || _aum=microphone   # the module's name, as the bar's table has it
+    bar_fact "$_aum" "$_bg" '' 0 "$_aus" "$_aut" "${_aul:-0}" "$_auc"
 }
 bar_fact_out() { bar_fact_audio out; }
 bar_fact_mic() { bar_fact_audio mic; }
 bar_fact_due() {   # a reminder due: its sign alone, asking
     due=$(rem_due 2>/dev/null || :); [ -n "$due" ] || return 0
-    bar_sign "$BAR_DUE" due due
-    bar_fact due "$_bg" '' 0 asks "$(tl 'reminder due: %s' "$(printf '%s' "${due#*"$TAB"}" | cut_chars 28)")"
+    bar_sign "$BAR_DUE" remind due
+    bar_fact reminder "$_bg" '' 0 asks "$(tl 'reminder due: %s' "$(printf '%s' "${due#*"$TAB"}" | cut_chars 28)")"
 }
 bar_timer_said() {   # bar_timer_said SECONDS<tab>WORDS -- _bts the time left, minutes until the last minute, then seconds; _btl its label
     _bts=$(timer_words_left "${1%%"$TAB"*}"); _btw=${1#*"$TAB"}
@@ -523,16 +527,16 @@ bar_fact_light() {   # the brightness, a level the bar sets: the focused screen'
     [ -z "${_bo:-}" ] || _bn=$(printf '%s' "$_bo" | jq -r 'to_entries[] | "\(.key)\t\(.value)"' | while IFS="$TAB" read -r _blp _blv; do
         printf '%s\t%s\n' "$_blp" "$(tl 'brightness %s%%' "$_blv")"
     done | jq -Rnc '[inputs | split("\t") | {(.[0]): .[1]}] | add // {}' 2>/dev/null) || _bn=''
-    bar_fact light "$_bg" '' 0 ok "$(tl 'brightness %s%%' "$lt")" "$lt" true
+    bar_fact brightness "$_bg" '' 0 ok "$(tl 'brightness %s%%' "$lt")" "$lt" true
 }
 bar_fact_kb() {   # the keyboard's layout in use, where there is more than one
     kb=$(kb_active); [ -n "$kb" ] || return 0
     bar_sign "$BAR_KB" kb kb; _kbw=0; for _kbl in $KEYBOARD; do [ "${#_kbl}" -le "$_kbw" ] || _kbw=${#_kbl}; done   # the widest layout's name
-    bar_fact kb "$_bg" "$kb" "$_kbw" ok "$(tl 'keyboard %s' "$kb")"
+    bar_fact keyboard "$_bg" "$kb" "$_kbw" ok "$(tl 'keyboard %s' "$kb")"
 }
 bar_fact_osk() {   # the on-screen keyboard's key, where a touchscreen is or the keyboard shows: lit while it shows
     _kso=$(screen_keyboard_state); [ "$_kso" = on ] || bar_here_osk || return 0
-    bar_sign "$BAR_KB" kb kb
+    bar_sign "$BAR_KB" osk kb
     if [ "$_kso" = on ]; then bar_fact osk "$_bg" '' 0 ok "$(tl 'on-screen keyboard, shown')"; else bar_fact osk "$_bg" '' 0 off "$(tl 'on-screen keyboard')"; fi
 }
 # the battery: its icon, full from 75, low under 15, a bolt while it charges, and its number; wrong when low. In words
@@ -545,23 +549,23 @@ bar_fact_bat() {
     [ "$cap" -ge 15 ] || [ "$stt" = Charging ] || { _bts=wrong; _bti=battery-low; _btl=$(tl 'battery %s%% low' "$cap"); }
     [ -z "$_bw" ] || { _btc=5; [ "$stt" != Charging ] || _btt="$_btt+"; }
     bar_sign '' bat "$_bti"
-    bar_fact bat "$_bg" "$_btt" "$_btc" "$_bts" "$_btl"
+    bar_fact battery "$_bg" "$_btt" "$_btc" "$_bts" "$_btl"
 }
 # the vitals: each its icon, and its number a level the bar reads and cannot set; wrong from its limit on, the processor
 # and the memory at 90 in a hundred, the disk at 90, the heat at 85 degrees. A hidden one is not read at all, and one
 # that cannot be read says nothing: a machine with no sensor has no temperature
-bar_vital() {   # bar_vital NAME GLYPH WORD LABEL LIMIT [UNIT] -- the fact of _vl
-    bar_sign "$2" "$3" "$1"; _vs=ok; [ "$_vl" -lt "$5" ] || _vs=wrong
+bar_vital() {   # bar_vital NAME GLYPH WORD LABEL LIMIT [UNIT] -- the fact of _vl; its icon is named as its word
+    bar_sign "$2" "$3" "$3"; _vs=ok; [ "$_vl" -lt "$5" ] || _vs=wrong
     bar_fact "$1" "$_bg" '' 0 "$_vs" "$4" "$_vl" false "${6:-}"
 }
 bar_fact_cpu() { case " $_hidden " in *' cpu '*) return 0 ;; esac; bar_cpu || return 0; bar_vital cpu "$BAR_CPU" cpu "$(tl 'cpu %s%%' "$_vl")" 90; }
 bar_fact_memory() { case " $_hidden " in *' memory '*) return 0 ;; esac; bar_memory || return 0; bar_vital memory "$BAR_MEMORY" memory "$(tl 'memory %s%% in use' "$_vl")" 90; }
 # the temperature: its number in the bar's three cells with the degree sign alone after it; its label says degrees Celsius
-bar_fact_temp() { case " $_hidden " in *' temp '*) return 0 ;; esac; bar_temp || return 0; _bv=$_vl; bar_vital temp "$BAR_TEMP" temp "$(tl 'temperature %s' "$_vl$BAR_DEGREES")" 85 "${BAR_DEGREES%C}"; }
+bar_fact_temp() { case " $_hidden " in *' temperature '*) return 0 ;; esac; bar_temp || return 0; _bv=$_vl; bar_vital temperature "$BAR_TEMP" temp "$(tl 'temperature %s' "$_vl$BAR_DEGREES")" 85 "${BAR_DEGREES%C}"; }
 bar_fact_disk() { case " $_hidden " in *' disk '*) return 0 ;; esac; bar_disk || return 0; bar_vital disk "$BAR_DISK" disk "$(tl 'disk %s%% full' "$_vl")" 90; }
 bar_fact_clock() {   # the time alone: 21:41 in five cells, 12:41 PM in eight
     _ct=$(clock_text); bar_cells "$_ct"; [ "$_bc" -ge 5 ] || _bc=5; [ "$_bc" -le 5 ] || [ "$_bc" -ge 8 ] || _bc=8
-    bar_fact clock '' "$_ct" "$_bc" ok "$(tl 'time %s' "$_ct")"
+    bar_fact time '' "$_ct" "$_bc" ok "$(tl 'time %s' "$_ct")"
 }
 # always there where the notifications can show, a session bus and what the server takes: the flag, solid while some
 # wait and hollow with none, or the sign of do not disturb, and how many nobody looked at
@@ -594,30 +598,30 @@ bar_line() {   # -> a refresh's JSON array: the facts for spark's bar, the block
     family_set "$(bar_style GLYPH_FAMILY stone)"
     bar_signs
     if [ -n "$_bw" ]; then
-        bar_word lan; k_lan=$_lgt; bar_word bt; k_bt=$_lgt; bar_word 'bt off'; k_bt_off=$_lgt; bar_word wifi; k_wifi=$_lgt
-        bar_word out; k_out=$_lgt k_out_off=$_lgt; bar_word mic; k_mic=$_lgt k_mic_off=$_lgt; bar_word light; k_light=$_lgt; bar_word kb; k_kb=$_lgt
-        bar_word due; k_due=$_lgt; bar_word 'do not disturb'; k_dnd=$_lgt; bar_word new; k_note=$_lgt; bar_word pad; k_pad=$_lgt
+        bar_word wired; k_lan=$_lgt; bar_word bt; k_bt=$_lgt; bar_word 'bt off'; k_bt_off=$_lgt; bar_word wi-fi; k_wifi=$_lgt
+        bar_word vol; k_out=$_lgt k_out_off=$_lgt; bar_word mic; k_mic=$_lgt k_mic_off=$_lgt; bar_word light; k_light=$_lgt; bar_word kb; k_kb=$_lgt
+        bar_word remind; k_due=$_lgt; bar_word 'do not disturb'; k_dnd=$_lgt; bar_word new; k_note=$_lgt; bar_word mini; k_pad=$_lgt
     else
         k_lan=$BAR_LAN k_bt=$BAR_BT k_bt_off=$BAR_BT_OFF k_wifi=$BAR_WIFI k_out=$BAR_OUT k_out_off=$BAR_OUT_OFF k_mic=$BAR_MIC k_mic_off=$BAR_MIC_OFF k_light=$BAR_LIGHT k_kb=$BAR_KB k_due=$BAR_DUE k_dnd=$BAR_DND k_note=$BAR_NOTE k_pad=$BAR_PAD
     fi
     # the pad
     _pdn=$(winpad_count)
     if [ "${_pdn:-0}" -gt 0 ] 2>/dev/null; then
-        _pdc=$HEX_MUTED; _pdl=$(tln "$_pdn" 'pad, %s windows' 'pad, %s windows'); ! winpad_hidden || { _pdc=$HEX_ACCENT; _pdl=$(tln "$_pdn" 'pad hidden, %s windows' 'pad hidden, %s windows'); }
+        _pdc=$HEX_MUTED; _pdl=$(tln "$_pdn" '%s minimized window' '%s minimized windows'); ! winpad_hidden || { _pdc=$HEX_ACCENT; _pdl=$(tln "$_pdn" '%s minimized window, hidden' '%s minimized windows, hidden'); }
         bar_kw "$k_pad"; _pdw=2; [ "${#_pdn}" -le 2 ] || _pdw=${#_pdn}
         bar_add "$(bar_block pad '' "$(bar_span "$_pdc" "$k_pad") $_pdn" "$((_kw + 1 + _pdw))" "$_pdl" '' control=toggle)"; bar_group
     fi
     # connections
     lan=$(bar_lan); bar_kw "$k_lan"
     case $lan in
-        up*) bar_add "$(bar_block lan '' "$(bar_span "$HEX_ACCENT" "$k_lan")" "$((_kw + 2))" "$(tl 'lan connected')")" ;;
-        down) bar_add "$(bar_block lan '' "$(bar_span "$HEX_ANSI_1" "$k_lan $PANEL_WARN")" "$((_kw + 2))" "$(tl 'lan not connected')")" ;;
+        up*) bar_add "$(bar_block wired '' "$(bar_span "$HEX_ACCENT" "$k_lan")" "$((_kw + 2))" "$(tl 'lan connected')")" ;;
+        down) bar_add "$(bar_block wired '' "$(bar_span "$HEX_ANSI_1" "$k_lan $PANEL_WARN")" "$((_kw + 2))" "$(tl 'lan not connected')")" ;;
     esac
     bt=$(bar_bt); bar_kw "$k_bt_off"
     case $bt in
-        name*) bar_add "$(bar_block bt '' "$(bar_span "$HEX_ACCENT" "$k_bt")" "$_kw" "$(tl 'bluetooth %s connected' "${bt#name }")")" ;;
-        on) bar_add "$(bar_block bt '' "$(bar_span "$HEX_MUTED" "$k_bt")" "$_kw" "$(tl 'bluetooth on')")" ;;
-        off) bar_add "$(bar_block bt '' "$(bar_span "$HEX_MUTED" "$k_bt_off")" "$_kw" "$(tl 'bluetooth off')")" ;;
+        name*) bar_add "$(bar_block bluetooth '' "$(bar_span "$HEX_ACCENT" "$k_bt")" "$_kw" "$(tl 'bluetooth %s connected' "${bt#name }")")" ;;
+        on) bar_add "$(bar_block bluetooth '' "$(bar_span "$HEX_MUTED" "$k_bt")" "$_kw" "$(tl 'bluetooth on')")" ;;
+        off) bar_add "$(bar_block bluetooth '' "$(bar_span "$HEX_MUTED" "$k_bt_off")" "$_kw" "$(tl 'bluetooth off')")" ;;
     esac
     wifi=$(bar_wifi_pct); bar_kw "$k_wifi"
     if [ -n "$wifi" ]; then
@@ -633,7 +637,7 @@ bar_line() {   # -> a refresh's JSON array: the facts for spark's bar, the block
     due=$(rem_due 2>/dev/null || :)
     if [ -n "$due" ]; then
         due=$(printf '%s' "${due#*"$TAB"}" | cut_chars 28); bar_kw "$k_due"
-        bar_add "$(bar_block due '' "$(bar_span "$HEX_ACCENT" "$k_due") $(bar_esc "$due")" "$((_kw + 29))" "$(tl 'reminder due: %s' "$due")")"; bar_group
+        bar_add "$(bar_block reminder '' "$(bar_span "$HEX_ACCENT" "$k_due") $(bar_esc "$due")" "$((_kw + 29))" "$(tl 'reminder due: %s' "$due")")"; bar_group
     fi
     # notifications
     if notify_up; then
@@ -651,13 +655,13 @@ bar_line() {   # -> a refresh's JSON array: the facts for spark's bar, the block
     lt=$(light_get)
     if bar_whole "$lt"; then
         bar_kw "$k_light"
-        bar_add "$(bar_block light name "$(bar_span "$HEX_ACCENT" "$k_light")" "$_kw" "$(tl 'brightness %s%%' "$lt")" 6)"
-        bar_add "$(bar_block light gauge "$(bar_gauge "$lt" 0)" 5 "$(tl 'brightness %s%%' "$lt")" '' control=level)"
+        bar_add "$(bar_block brightness name "$(bar_span "$HEX_ACCENT" "$k_light")" "$_kw" "$(tl 'brightness %s%%' "$lt")" 6)"
+        bar_add "$(bar_block brightness gauge "$(bar_gauge "$lt" 0)" 5 "$(tl 'brightness %s%%' "$lt")" '' control=level)"
     fi
     kb=$(kb_active)
     if [ -n "$kb" ]; then
         bar_kw "$k_kb"; _kbw=0; for _kbl in $KEYBOARD; do [ "${#_kbl}" -le "$_kbw" ] || _kbw=${#_kbl}; done   # the widest layout's name
-        bar_add "$(bar_block kb '' "$(bar_span "$HEX_MUTED" "$k_kb") $(bar_esc "$kb")" "$((_kw + 1 + _kbw))" "$(tl 'keyboard %s' "$kb")" '' control=toggle)"
+        bar_add "$(bar_block keyboard '' "$(bar_span "$HEX_MUTED" "$k_kb") $(bar_esc "$kb")" "$((_kw + 1 + _kbw))" "$(tl 'keyboard %s' "$kb")" '' control=toggle)"
     fi
     bar_group
     # power
@@ -666,13 +670,14 @@ bar_line() {   # -> a refresh's JSON array: the facts for spark's bar, the block
         cap=${bat%% *}; stt=${bat#* }; plus=''; c=$HEX_FG; _btl=$(tl 'battery %s%%' "$cap")
         [ "$stt" != Charging ] || { plus=$(bar_span "$HEX_ACCENT" +); _btl=$(tl 'battery %s%% charging' "$cap"); }
         [ "$cap" -ge 15 ] || [ "$stt" = Charging ] || { c=$HEX_ANSI_1; _btl=$(tl 'battery %s%% low' "$cap"); }
-        if [ -n "$_bw" ]; then bar_add "$(bar_block bat '' "$(bar_span "$HEX_MUTED" bat) $(bar_span "$c" "$cap")$plus" 8 "$_btl")"
-        else bar_add "$(bar_block bat '' "$(bar_gauge "$cap" 0 4 "$c") $(bar_span "$c" "$cap")$plus" 9 "$_btl")"; fi
+        if [ -n "$_bw" ]; then bar_add "$(bar_block battery '' "$(bar_span "$HEX_MUTED" bat) $(bar_span "$c" "$cap")$plus" 8 "$_btl")"
+        else bar_add "$(bar_block battery '' "$(bar_gauge "$cap" 0 4 "$c") $(bar_span "$c" "$cap")$plus" 9 "$_btl")"; fi
     fi
     # the vitals spark's bar was set to show (sway's bar sets none): the sign muted, the number, red from its limit on
     _hidden=''; arrange_read
     for _bvm in cpu memory temp disk; do
-        case " $_hidden " in *" $_bvm "*) continue ;; esac
+        _bvn=$_bvm; [ "$_bvm" != temp ] || _bvn=temperature   # the module's name, as the bar's table has it
+        case " $_hidden " in *" $_bvn "*) continue ;; esac
         "bar_$_bvm" || continue
         _bvu=%; _bvc=1; _bvh=90; _bvl=$(tl 'cpu %s%%' "$_vl")
         case $_bvm in
@@ -681,7 +686,7 @@ bar_line() {   # -> a refresh's JSON array: the facts for spark's bar, the block
         esac
         [ -z "$_bw" ] || { bar_word "$_bvm"; _bvk=$_lgt; }
         c=$HEX_FG; [ "$_vl" -lt "$_bvh" ] || c=$HEX_ANSI_1; bar_kw "$_bvk"
-        bar_add "$(bar_block "$_bvm" '' "$(bar_span "$HEX_MUTED" "$_bvk") $(bar_span "$c" "$_vl$_bvu")" "$((_kw + 4 + _bvc))" "$_bvl")"   # the sign, a cell, three digits and the unit
+        bar_add "$(bar_block "$_bvn" '' "$(bar_span "$HEX_MUTED" "$_bvk") $(bar_span "$c" "$_vl$_bvu")" "$((_kw + 4 + _bvc))" "$_bvl")"   # the sign, a cell, three digits and the unit
     done
     bar_group
     # a timer's time left, beside the time, while one runs (#a5-timer)
@@ -690,7 +695,7 @@ bar_line() {   # -> a refresh's JSON array: the facts for spark's bar, the block
         bar_add "$(bar_block timer '' "$(bar_span "$HEX_MUTED" "$BAR_TIMER") $_bts" "$((_kw + 9))" "$_btl")"; fi
     # the date and the time, one block
     _cd=$(lang_date '%a %d %b'); _ct=$(clock_text); bar_cells "$_cd $_ct"
-    bar_add "$(bar_block clock '' "$(bar_span "$HEX_MUTED" "$_cd") $_ct" "$_bc" "$(tl 'date %s, time %s' "$_cd" "$_ct")")"
+    bar_add "$(bar_block time '' "$(bar_span "$HEX_MUTED" "$_cd") $_ct" "$_bc" "$(tl 'date %s, time %s' "$_cd" "$_ct")")"
     bar_add "$(bar_block menu '' "$(bar_span "$HEX_FG" "$(printf '\342\211\241')")" 1 "$(tl home)")"   # U+2261, home's menu: three bars as spark-bar draws them
     bar_group
     printf '[%s],\n' "$line"
@@ -708,14 +713,15 @@ bar_click_timer() { [ "$3" != 1 ] || bar_panel_open clock; }   # the calendar, w
 bar_click_media() {   # the sign and the text play or pause; the wheel skips, up to the next track and down to the one before
     case $3 in 1) media_act toggle >/dev/null 2>&1 || : ;; 4) media_act next >/dev/null 2>&1 || : ;; 5) media_act previous >/dev/null 2>&1 || : ;; esac
 }
-bar_click_sound() {   # out and mic: a gauge sets the level, the wheel takes five, the middle button mutes; the right one too on sway's bar, where it opens nothing (bar_click)
+bar_click_sound() {   # the volume and the microphone: a gauge sets the level, the wheel takes five, the middle button mutes; the right one too on sway's bar, where it opens nothing (bar_click)
+    _bcs=out; [ "$1" != microphone ] || _bcs=mic   # its sound, and its section of home
     case $2:$3 in
-        gauge:1) bar_click_level "$4" "$5" || return 0; bar_snd "$1" "$l" ;;
-        name:1) if [ "$1" = out ] && [ -n "${SPARK_BAR:-}" ]; then bar_snd out mute; else bar_panel_open "$1"; fi ;;   # on spark's bar out's sign mutes and its number opens the section
-        *:4) bar_snd "$1" +5 ;;
-        *:5) bar_snd "$1" -5 ;;
-        *:2|*:3) bar_snd "$1" mute ;;
-        *:1) bar_panel_open "$1" ;;
+        gauge:1) bar_click_level "$4" "$5" || return 0; bar_snd "$_bcs" "$l" ;;
+        name:1) if [ "$_bcs" = out ] && [ -n "${SPARK_BAR:-}" ]; then bar_snd out mute; else bar_panel_open "$_bcs"; fi ;;   # on spark's bar the volume's icon mutes and its number opens the section
+        *:4) bar_snd "$_bcs" +5 ;;
+        *:5) bar_snd "$_bcs" -5 ;;
+        *:2|*:3) bar_snd "$_bcs" mute ;;
+        *:1) bar_panel_open "$_bcs" ;;
     esac || :   # a refused click is shown on the next frame; the bar stays alive
 }
 bar_click_light() {   # a gauge sets the brightness, the wheel steps it, on the screen whose bar it is (- or none: the focused one); its sign and its number open the display section
@@ -997,7 +1003,7 @@ bar_size() {   # bar_size [auto|N|bigger|smaller]: the bar's text size, its heig
     bar_desktop_here
     _bts=$(bar_line_font "$(font_spec)"); _bts=${_bts##* }
     if [ -z "${1:-}" ]; then
-        if [ "$BAR_TEXT" = auto ]; then echo "$(tl 'bar size auto, %s now %s the text size, larger on a screen of many pixels' "$_bts" "$PANEL_SEP")"; else echo "$(tl 'bar size %s %s auto follows the screen' "$BAR_TEXT" "$PANEL_SEP")"; fi
+        if [ "$BAR_TEXT" = auto ]; then echo "$(tl 'bar size auto, %s now %s the text size, larger on a tall screen' "$_bts" "$PANEL_SEP")"; else echo "$(tl 'bar size %s %s auto follows the screen' "$BAR_TEXT" "$PANEL_SEP")"; fi
         return 0
     fi
     bar_size_step "$1" || exit 1
@@ -1029,23 +1035,18 @@ bar_show_step() {   # bar_show_step icons|names|theme -> the receipt; 1 when ref
     own_keep BAR_SHOW BAR_SHOW "$1" || return 1; BAR_SHOW=$1; export BAR_SHOW; bar_redraw   # yours now: a theme leaves it
     echo "$(tl 'the bar shows %s' "$(tl "$1")")"
 }
-bar_labels_step() { case $1 in on) bar_show_step names ;; off) bar_show_step icons ;; *) bar_show_step "$1" ;; esac; }   # bar labels on|off|theme, before bar show (#a5-cascade): on is names
 bar_motion_step() {   # bar_motion_step on|off -> the receipt; 1 when refused: a number flowing to its new level, or changing at once (BAR_MOTION)
     case $1 in on) _bmw=yes ;; off) _bmw=no ;; *) echo "$(tl 'motion takes on or off')"; return 1 ;; esac
     ! config_is BAR_MOTION "$_bmw" || { echo "$(tl 'bar motion is %s already' "$(tl "$1")")"; return 1; }
     config_set BAR_MOTION "$_bmw" >/dev/null; BAR_MOTION=$_bmw; export BAR_MOTION; bar_redraw   # each line says the motion (bar_look)
     echo "$(tl 'bar motion %s' "$(tl "$1")")"
 }
-bar_onoff_verb() {   # bar_onoff_verb labels|motion [on|off|theme] -- as it is, or set; theme for labels alone
-    case $1 in
-        labels) verb_moved 'bar labels' 'bar show'; _bov=off; [ "$BAR_SHOW" != names ] || _bov=on; _bos=bar_labels_step; _bow='text labels %s' ;;
-        *) _bov=on; [ "$BAR_MOTION" != no ] || _bov=off; _bos=bar_motion_step; _bow='bar motion %s' ;;
-    esac
-    case ${2:-} in
-        '') echo "$(tl "$_bow" "$(tl "$_bov")")" ;;
-        on|off) bar_desktop_here; "$_bos" "$2" || exit 1 ;;
-        theme) [ "$1" = labels ] || refuse_in bar "$1 takes on or off"; bar_desktop_here; "$_bos" theme || exit 1 ;;   # the labels back to the theme (#a5-cascade)
-        *) [ "$1" != labels ] || refuse_in bar "labels takes on, off or theme"; refuse_in bar "$1 takes on or off" ;;
+bar_motion_verb() {   # bar_motion_verb [on|off] -- as it is, or set
+    _bov=on; [ "$BAR_MOTION" != no ] || _bov=off
+    case ${1:-} in
+        '') echo "$(tl 'bar motion %s' "$(tl "$_bov")")" ;;
+        on|off) bar_desktop_here; bar_motion_step "$1" || exit 1 ;;
+        *) refuse_in bar "motion takes on or off" ;;
     esac
 }
 bar_workspaces() {   # bar_workspaces [COUNT]
@@ -1062,7 +1063,7 @@ bar_workspaces_step() {   # bar_workspaces_step COUNT -> the receipt, or 1
 bar_tray() {   # bar_tray [on|off]
     bar_desktop_here
     case ${1:-} in
-        '') if [ "$BAR_TRAY" = yes ]; then echo "$(tl "tray: the apps' icons show at the bar's end (spark-shell bar tray off hides them)")"; else echo "$(tl "tray: off, the bar wears its own glyphs alone (spark-shell bar tray on shows the apps' icons)")"; fi ;;
+        '') if [ "$BAR_TRAY" = yes ]; then echo "$(tl "tray: on, the apps' icons at the bar's end")"; else echo "$(tl 'tray: off, the bar shows its icons alone')"; fi ;;
         on|off) bar_tray_step "$1" ;;
         --place) sparkbar_tray_place || : ;;   # sway's, at login and at each reload
         *) refuse_in bar "tray takes on or off" ;;
@@ -1082,14 +1083,6 @@ bar_tray_step() {   # bar_tray_step on|off -> the receipt
     case $BAR_POSITION:$_btw in left:yes|right:yes) if ! sparkbar_integrated_ready; then tl 'system tray %s' "$(bar_horizontal)"; return; fi ;; esac
     if [ "$_btw" = yes ]; then echo "$(tl "tray on %s the apps' icons show at the bar's end" "$PANEL_SEP")"; else echo "$(tl 'tray off %s the apps keep running; their icons stay off the bar' "$PANEL_SEP")"; fi
 }
-bar_gauge_verb() {   # bar_gauge_verb WORD... -> _bgv gauge or ungauge and _bgn the modules, where the words are levels' names and at most a last on or off; 1 for a sentence
-    _bgv=gauge; _bgn=''; _bgl=''
-    for _bga in "$@"; do
-        [ -z "$_bgl" ] || return 1   # a word after on or off
-        case $_bga in on) _bgl=1 ;; off) _bgl=1; _bgv=ungauge ;; *) case " $BAR_MODULES " in *" $_bga "*) _bgn="${_bgn:+$_bgn }$_bga" ;; *) return 1 ;; esac ;; esac
-    done
-    [ -n "$_bgn" ]
-}
 bar_move_verb() {   # bar_move_verb WORD... -> 0 where the words are a move's: default, or a module or a group and where it goes; 1 for a sentence
     case $#:${1:-} in 1:default) return 0 ;; esac
     case ${1:-} in ''|*[!a-z]*) return 1 ;; esac   # a name is one word
@@ -1100,17 +1093,15 @@ bar_move_verb() {   # bar_move_verb WORD... -> 0 where the words are a move's: d
         *) return 1 ;;
     esac
 }
-cmd_bar() {   # cmd_bar [on|off] [--terminal|--desktop] | top|bottom|left|right | size [auto|N|bigger|smaller] | labels [on|off] | motion [on|off] | tray [on|off] | workspaces [COUNT] | pin [MODULE...] | unpin|hide|show MODULE... | gauge MODULE... [on|off] | move NAME WHERE [OTHER] | settings MODULE | keys | start | again | status [--once] | due | volume up|down|mute|mic | panel [PAGE] ... | WORDS
-    case ${1:-} in labels|show) config_mend ;; esac   # labels and show set BAR_SHOW again: a bad value of it does not stop them
+cmd_bar() {   # cmd_bar [on|off] [--terminal|--desktop] | top|bottom|left|right | size [auto|N|bigger|smaller] | motion [on|off] | tray [on|off] | workspaces [COUNT] | show icons|names|theme | module [MODULE [hidden|shown|number|gauge]] | move NAME WHERE [OTHER] | settings MODULE | keys | start | again | status [--once] | due | volume up|down|mute|mic | panel [PAGE] ... | WORDS
+    case ${1:-} in show) config_mend ;; esac   # show sets BAR_SHOW again: a bad value of it does not stop it
     config_load
-    # show icons, names or theme: the bar's one choice (#a5-cascade), no module having such a name; show MODULE goes on below
+    # show icons, names or theme: the bar's one choice (#a5-cascade); show with other words is refused, below
     if [ "${1:-}" = show ] && [ $# = 2 ]; then case $2 in icons|names|theme) bar_desktop_here; bar_show_step "$2" || exit 1; return ;; esac; fi
-    # pin, unpin, hide, show, gauge and move are verbs before their own words alone: modules' names, a gauge's on or
-    # off, a move's place. A sentence that begins with one (show the clock, move the bar down) is words, below
-    # shellcheck disable=SC2086   # a gauge's names, split on purpose: each one is the table's own word
+    # move is a verb before its own words alone: a module's or a group's name and its place. A sentence that begins with
+    # it (move the bar down) is words, below
     case ${1:-} in
-        pin|unpin|hide|show) _cbv=$1; shift; if arrange_names_only "$@"; then bar_desktop_here; arrange_set "$_cbv" "$@"; return; fi; set -- "$_cbv" "$@" ;;
-        gauge) shift; _bgv=gauge; _bgn=''; if [ "$#" = 0 ] || bar_gauge_verb "$@"; then bar_desktop_here; arrange_set "$_bgv" $_bgn; return; fi; set -- gauge "$@" ;;
+        module) shift; bar_desktop_here; arrange_module_verb "$@"; return ;;
         move) shift; if [ "$#" = 0 ] || bar_move_verb "$@"; then bar_desktop_here; arrange_move "$@"; return; fi; set -- move "$@" ;;
     esac
     case ${1:-} in
@@ -1122,8 +1113,7 @@ cmd_bar() {   # cmd_bar [on|off] [--terminal|--desktop] | top|bottom|left|right 
         settings) shift; [ $# = 1 ] || refuse_in bar "settings takes one module: $(printf '%s' "$BAR_ENUM_SETTINGS" | sed 's/|/, /g')"; arrange_settings "$1"; return ;;
         top|bottom|left|right) bar_where "$1"; return ;;
         size) shift; bar_size "$@"; return ;;
-        text) shift; verb_moved 'bar text' 'bar size'; bar_size "$@"; return ;;   # bar size since v0.193, for one update
-        labels|motion) [ $# -le 2 ] || refuse_in bar "$1 takes on or off"; bar_onoff_verb "$1" "${2:-}"; return ;;
+        motion) [ $# -le 2 ] || refuse_in bar "motion takes on or off"; bar_motion_verb "${2:-}"; return ;;
         tray) shift; bar_tray "$@"; return ;;
         workspaces) shift; bar_workspaces "$@"; return ;;
         keys) bar_desktop_here; sparkbar_keys; return ;;   # Super+equal
@@ -1132,7 +1122,9 @@ cmd_bar() {   # cmd_bar [on|off] [--terminal|--desktop] | top|bottom|left|right 
         seen) return 0 ;;   # v0.169's mako config says it at each one it shows, until that mako ends: the server counts them now
         again) [ "$OS" = Darwin ] || { [ "${2:-}" = font ] && sparkbar_has_font; } || { sparkbar_again; layout_refit_soon; }; return 0 ;;   # the status loop's, apart from it: a new font, which a verb may have given the bar already
         on|off|'') ;;
-        -*) refuse_in bar "$(tl '%s is not a bar command: on, off, top, bottom, left, right, size, labels, motion, tray, workspaces, pin, unpin, hide, show, gauge, move, settings, keys, status, volume, panel, or words for what you want' "$1")" ;;
+        # an option, or a verb that is gone (pin, hide and gauge are bar module's values; labels and text, show and size), with
+        # its words or a sentence after it: refused, as a script or a key that runs it would act on the model's guess
+        -*|pin|unpin|hide|gauge|labels|text|show) refuse_in bar "$(tl '%s is not a bar command: on, off, top, bottom, left, right, size, show, motion, tray, workspaces, module, move, settings, keys, status, volume, panel, or words for what you want' "$1")" ;;
         *) [ "$OS" != Darwin ] || refuse_in bar "not on macOS, which has its own desktop"; bar_want "$*"; return ;;
     esac
     case ${LAYOUT_ON:-} in

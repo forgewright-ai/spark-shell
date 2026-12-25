@@ -14,7 +14,7 @@ import unittest
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "test"))
-from mcp_client import Consent, PROTECTED  # noqa: E402
+from mcp_client import Consent, PROTECTED, Provider as Session, walk_controls  # noqa: E402
 
 # wpctl, pw-dump and pw-cli in one: the state is a file, a profile set makes its nodes (after LAG dumps), the default
 # follows the node last set by name as WirePlumber's does, every change is logged and every dump counted
@@ -195,6 +195,10 @@ class Provider:
     def call(self, tool, /, **arguments):
         got = self.ask("tools/call", {"name": tool, "arguments": arguments})
         return got.get("result", got)
+
+    def rows(self, section):
+        got = self.ask("resources/read", {"uri": "spark-shell://%s/rows" % section})
+        return json.loads(got["result"]["contents"][0]["text"])["rows"]
 
 
 class Sound(unittest.TestCase):
@@ -385,7 +389,10 @@ class Sound(unittest.TestCase):
     def test_the_tool_picks_a_port_and_its_undo_takes_it_back(self):
         with Provider(self) as p:
             rows = json.loads(p.ask("resources/read", {"uri": "spark-shell://out/rows"})["result"]["contents"][0]["text"])["rows"]
-            tool = next(r["tool"] for r in rows if r["text"] == "MB16FC (HDMI / DisplayPort 4)")
+            # the port is a value of the output, one pick (rule B 7): its own tool, as its row had it
+            pick = next(r for r in rows if r["id"] == "out:row:output")
+            self.assertEqual((pick["row_kind"], pick["step"]["kind"]), ("choice", "pick"))
+            tool = next(v["tool"] for v in pick["step"]["values"] if v["shown"] == "MB16FC (HDMI / DisplayPort 4)")
             self.assertEqual(tool, {"name": "out_use", "arguments": {"name": "route:47:3"}})
             got = p.call("out_use", name="route:47:3")
             self.assertFalse(got.get("isError"), got)
@@ -431,8 +438,21 @@ class Sound(unittest.TestCase):
                 self.assertEqual((rows[0]["text"], step["set"]["name"]), ("volume", page + "_level"))
                 self.assertEqual(step["values"][step["at"]]["shown"], {"out": "40%", "mic": "50%"}[page], "the level now, as the bar says it")
                 self.assertFalse([r for r in rows if (r.get("tool") or {}).get("name") == page + "_adjust"], "louder and quieter go")
+                # home sends a value as text unless the step says number, and the tool takes a number alone
+                sent = step["values"][step["at"] + 1]["sent"]
+                said = p.call(step["set"]["name"], **{step["key"]: int(sent) if step.get("number") else sent})
+                self.assertEqual(said.get("structuredContent", {}).get("effect", {}).get("level"), int(sent), said)
+                again = next(r for r in p.rows(page) if r["id"] == rows[0]["id"])["step"]
+                self.assertEqual(again["values"][again["at"]]["sent"], sent, "the level read afresh from the page")
                 self.assertTrue(all(r.get("group") for r in rows[2:]), rows[2:])
         self.assertTrue(any(line.endswith("\tout adjust 5") for line in self.page()), self.page())
+
+    def test_every_control_of_both_pages_sets_as_home_sets_it(self):
+        # every pick, amount and switch of the output's and the input's page, from the rows the provider emits now, set
+        # as home sets it (mcp_client.walk_controls) and read back from the page read afresh
+        for page in ("out", "mic"):
+            with Session([str(REPO / "spark-shell"), "provide", page], self.env) as p:
+                self.assertTrue(walk_controls(self, p, page), page)
 
     def test_the_page_steps_the_level_as_the_keys_do(self):
         self.assertEqual(self.shell("panel", "out", "adjust", "5").stdout, "out at 45%\n")
