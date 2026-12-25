@@ -14654,6 +14654,17 @@ if [ "$(uname -s)" != Darwin ]; then
     rm -f "$H/answer.json"
 fi
 
+# the tree the cases below release from: whole, since on --yes needs the templates. A tar copy owned by this user: CI's
+# containers run as root over a checkout another user owns, git archive refuses it, and tar as root would keep that
+# owner, which git then refuses as dubious. Left out: a crate's build, hundreds of MB each, and the core works' pictures
+# and videos, 106 of the tree's 133 MB: no case here reads one, and in a dozen checkouts at once they were 2.5 of the
+# suite's 2.8 GB of files (2026-12-25). The smallest of each kind stays, so a release still carries a real one
+release_tree() {   # release_tree DIR
+    (cd "$REPO" && tar -cf - --exclude=.git --exclude=target --exclude=target2 --exclude='./gallery/core/*.mp4' --exclude='./gallery/core/*.webp' --exclude='./gallery/core/*.jpg' .) | tar -xf - --no-same-owner -C "$1"
+    for _rte in mp4 webp jpg; do
+        _rtf=$(cd "$REPO" && ls -S gallery/core/*/*."$_rte" | tail -1); cp "$REPO/$_rtf" "$1/$_rtf"
+    done
+}
 # --- update: the clone moves to the newest signed tag, never a plain pull (#30)
 # A bare origin and a scratch key stand in for GitHub and the release key;
 # the user's clone is at v9.0. Newer tags: one signed by the key, one
@@ -14668,11 +14679,7 @@ if command -v ssh-keygen >/dev/null 2>&1; then
     ssh-keygen -q -t ed25519 -N '' -C o -f "$U/other"
     git init -q --bare -b main "$U/origin.git"
     git init -q -b main "$U/w"
-    # the whole tree, on --yes needs the templates: a tar copy owned by this
-    # user (CI's containers run as root over a checkout another user owns:
-    # git archive refuses it, and tar as root would keep that owner, which
-    # git then refuses as dubious); the dialog's build dir left out
-    (cd "$REPO" && tar -cf - --exclude=.git --exclude=target --exclude=target2 .) | tar -xf - --no-same-owner -C "$U/w"   # no crate's build: the dialog's, the player's or the pad's, hundreds of MB each
+    release_tree "$U/w"
     cp "$SH" "$U/w/spark-shell"
     printf 'spark-shell-release namespaces="git" %s\n' "$(cut -d' ' -f1,2 "$U/key.pub")" > "$U/w/allowed-signers"
     git -C "$U/w" config gpg.format ssh
@@ -14868,10 +14875,10 @@ if command -v ssh-keygen >/dev/null 2>&1; then
     BW config gpg.format ssh; BW config user.signingkey "$V/key"; BW remote add origin "$V/origin.git"
     _bws() { printf 'spark-shell-release namespaces="git" %s\n' "$(cut -d' ' -f1,2 "$V/key.pub")" > "$V/w/allowed-signers"; }
     if [ -n "$_bwreal" ]; then
-        git -c safe.directory='*' -C "$REPO" archive "$_ot" | tar -xf - --no-same-owner -C "$V/w"   # CI's containers run as root over a checkout another user owns
+        git -c safe.directory='*' -C "$REPO" archive "$_ot" -- . ':(exclude)gallery/core/*.mp4' ':(exclude)gallery/core/*.webp' ':(exclude)gallery/core/*.jpg' | tar -xf - --no-same-owner -C "$V/w"   # CI's containers run as root over a checkout another user owns
         _bws; BW add -A; BW commit -q -m old; BW tag -s -m "$_ot" "$_ot"; BW rm -q -r .
     fi
-    (cd "$REPO" && tar -cf - --exclude=.git --exclude=target --exclude=target2 .) | tar -xf - --no-same-owner -C "$V/w"; cp "$SH" "$V/w/spark-shell"
+    release_tree "$V/w"; cp "$SH" "$V/w/spark-shell"
     _bws; BW add -A; BW commit -q -m new; BW tag -s -m v0.237 v0.237; BW push -q origin main v0.237; [ -z "$_bwreal" ] || BW push -q origin "$_ot"
     # bwc NAME -> C: a clone at the old release (at the new one for the stand-in), in a fresh home
     bwc() { fresh; git clone -q "$V/origin.git" "$V/$1"; git -C "$V/$1" -c advice.detachedHead=false checkout -q --detach "${_bwreal:+$_ot}${_bwreal:-v0.237}"; C=$V/$1/spark-shell; _bcf=$HOME/.config/spark-shell/config; mkdir -p "${_bcf%/*}"; }
@@ -14942,7 +14949,7 @@ if command -v ssh-keygen >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
     export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t GIT_CONFIG_NOSYSTEM=1
     ssh-keygen -q -t ed25519 -N '' -C r -f "$U/key"; ssh-keygen -q -t ed25519 -N '' -C p -f "$U/patch"; ssh-keygen -q -t ed25519 -N '' -C o -f "$U/other"
     git init -q --bare -b main "$U/origin.git"; git init -q -b main "$U/w"
-    (cd "$REPO" && tar -cf - --exclude=.git --exclude=target --exclude=target2 .) | tar -xf - --no-same-owner -C "$U/w"
+    release_tree "$U/w"
     cp "$SH" "$U/w/spark-shell"
     { printf 'spark-shell-release namespaces="git" %s\n' "$(cut -d' ' -f1,2 "$U/key.pub")"; printf 'spark-shell-patch namespaces="git" %s\n' "$(cut -d' ' -f1,2 "$U/patch.pub")"; } > "$U/w/allowed-signers"
     cp "$U/w/allowed-signers" "$U/signers"   # what the installed release trusts
