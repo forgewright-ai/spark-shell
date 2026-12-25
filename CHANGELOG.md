@@ -29,7 +29,9 @@
   root and the groups it added an account to, also when it stops
   halfway. A dry run lists none and still shows every change.
 - `spark-shell on --dry-run` now names the polkit rule that lets you
-  read the firewall's status, when the run would write it.
+  read the firewall's status, when the run would write it. When
+  nftables, pkexec, polkit, bluez or PipeWire is not installed yet, it
+  names the step that waits for it, in place of a todo or skip row.
 
 ## v0.238.1
 

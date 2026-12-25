@@ -20,7 +20,9 @@ sound_group_needed() { [ "$(init_shape)" != systemd ] && grep -q '^audio:' "$ROO
 sound_apply() {
     [ "$OS" != Darwin ] || return 0
     _miss=$(sound_links_missing)
-    if [ -n "$_miss" ] && need sound "ALSA programs play through PipeWire: link$_miss into /$SOUND_CONF (sudo)" && seat_root on "the sound"; then
+    if [ "$MODE" = dry ] && [ "$(init_shape)" != systemd ] && ! command -v pipewire >/dev/null 2>&1; then   # no logind: PipeWire comes with this run's packages, its ALSA files with it (#514)
+        need sound "$(tl 'ALSA programs play through PipeWire, once pipewire is installed (the packages, sudo)')"
+    elif [ -n "$_miss" ] && need sound "ALSA programs play through PipeWire: link$_miss into /$SOUND_CONF (sudo)" && seat_root on "the sound"; then
         _ok=1; mkdir_private "$STATE_DIR"
         root_do mkdir -p "$ROOT/$SOUND_CONF" || _ok=0
         for f in $_miss; do   # the record names each link made, and only those

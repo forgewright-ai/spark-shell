@@ -11114,6 +11114,28 @@ msgstr "Configurado: %s."
 msgid "changed as root:"
 msgstr "cambiado como root:"
 
+msgid "the native network helper and polkit policy, once polkit is installed (the packages, sudo)"
+msgstr "el ayudante nativo de red y la politica de polkit, cuando polkit este instalado (los paquetes, sudo)"
+
+msgid "the native network helper and polkit policy, once pkexec is installed (the packages, sudo)"
+msgstr "el ayudante nativo de red y la politica de polkit, cuando pkexec este instalado (los paquetes, sudo)"
+
+msgid "the native firewall helper and polkit policy, once polkit is installed (the packages, sudo)"
+msgstr "el ayudante nativo del cortafuegos y la politica de polkit, cuando polkit este instalado (los paquetes, sudo)"
+
+msgid "the native firewall helper and polkit policy, once pkexec is installed (the packages, sudo)"
+msgstr "el ayudante nativo del cortafuegos y la politica de polkit, cuando pkexec este instalado (los paquetes, sudo)"
+
+msgid "the native firewall helper and polkit policy, once nftables is installed (the packages, sudo)"
+msgstr "el ayudante nativo del cortafuegos y la politica de polkit, cuando nftables este instalado (los paquetes, sudo)"
+
+msgid "the native bluetooth service, once bluez is installed (the packages, sudo)"
+msgstr "el servicio nativo de bluetooth, cuando bluez este instalado (los paquetes, sudo)"
+
+msgid "ALSA programs play through PipeWire, once pipewire is installed (the packages, sudo)"
+msgstr "los programas ALSA suenan por PipeWire, cuando pipewire este instalado (los paquetes, sudo)"
+
+
 msgid "Restart to reach the login screen."
 msgstr "Reinicia para llegar a la pantalla de inicio."
 

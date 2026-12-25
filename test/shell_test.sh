@@ -6965,6 +6965,90 @@ _rcw=$(sed -e "s|^$H/root||" -e 's/\.spark-shell-new$//' -e 's:^\(.*/spark-shell
 _rcs=$(root_listed "$out")
 [ "$rc" = 1 ] && [ "$(grep -c '' "$H/tee.ok" 2>/dev/null)" = 1 ] && [ "$(printf '%s\n' "$_rcs" | grep -c '')" = 2 ] && [ "$_rcs" = "$_rcw" ] && printf '%s\n' "$out" | grep -q '^spark-shell on desktop: stopped there' \
     && ok "on desktop that stops after two writes as root: the closing list names those two, then the ways on (#514)" || bad "closing list after a stop (#514)" "rc=$rc listed: $_rcs | written: $_rcw | $(printf '%s\n' "$out" | tail -n 12)"
+# #514: a dry run names every root change the --yes run then lists, by its path or, for a step that waits on a package
+# this run installs, by that step's own row (in a dry run the package is not there yet, so its files are not known).
+# _rcwalk DRY LIST -> each listed path or group the dry run does not name. The map: what each step writes
+_rcmap='/etc/sudoers.d/spark-shell-accounts accounts
+/usr/local/lib/spark-shell/ accounts
+/etc/pam.d/spark-shell-lock lock
+/usr/libexec/spark-shell/ firewall network
+/usr/share/polkit-1/actions/* firewall network
+/etc/polkit-1/rules.d/50-spark-shell-firewall.rules firewall
+/etc/polkit-1/rules.d/50-spark-shell-storage* storage
+/etc/sudoers.d/spark-shell-power power
+/var/service/seatd desktop
+/var/service/* bluetooth
+/etc/alsa/conf.d/* sound
+video:* light
+i2c:* light
+_seatd:* desktop
+audio:* sound
+bluetooth:* bluetooth'
+_rcwalk() {
+    printf '%s\n' "$2" | while IFS= read -r _rwe; do
+        [ -n "$_rwe" ] || continue
+        case $_rwe in
+            /*) ! printf '%s\n' "$1" | grep '^would ' | grep -qF "$_rwe" || continue ;;
+            *) ! printf '%s\n' "$1" | grep -q "^would .*add $me to the ${_rwe%%:*} group" || continue ;;
+        esac
+        # shellcheck disable=SC2254   # the map's patterns are globs
+        _rws=$(printf '%s\n' "$_rcmap" | while read -r _rwp _rwl; do case $_rwe in ($_rwp) echo "$_rwl"; break ;; esac; done)
+        _rwf=''
+        for _rwl in $_rws; do
+            case $_rwl:$_rwe in   # the steps whose row names their change without the path
+                firewall:/usr/libexec/*|network:/usr/libexec/*|firewall:/usr/share/*|network:/usr/share/*) printf '%s\n' "$1" | grep -qE "^would  $_rwl +install the fixed native $_rwl helper and polkit policy \(sudo\)\$" && _rwf=1 ;;
+                bluetooth:/var/service/*) printf '%s\n' "$1" | grep -qE "^would  bluetooth +enable the native ${_rwe##*/} service \(sudo\)\$" && _rwf=1 ;;
+                sound:/etc/alsa/*) printf '%s\n' "$1" | grep -qE "^would  sound +ALSA programs play through PipeWire: link .*${_rwe##*/}.* into /etc/alsa/conf.d \(sudo\)\$" && _rwf=1 ;;
+                desktop:/var/service/seatd) printf '%s\n' "$1" | grep -q '^would  desktop      seatd: link /etc/sv/seatd into /var/service' && _rwf=1 ;;
+            esac
+            # the step's own row, when it waits on a package this run installs
+            printf '%s\n' "$1" | awk -v l="$_rwl" '$1 == "would" && $2 == l && /, once .* (is|are) installed \(the packages/ { f = 1 } END { exit !f }' && _rwf=1
+        done
+        [ -n "$_rwf" ] || echo "$_rwe"
+    done
+}
+# a clean Debian with the packages not in yet: nftables, pkexec and bluez come with the run (apt-get is a stand-in that
+# puts their commands in place, as root through a sudo stand-in); a dry run names each step that waits on them
+clean_debian
+mv "$H/.local/bin/bluetoothctl" "$H/bt.kept" 2>/dev/null || :; rm -f "$H/lx/nft" "$H/lx/pkexec"
+printf '#!/bin/sh\n[ ! -e "%s/pkgs.in" ] || echo "install ok installed"\n' "$H" > "$H/lx/dpkg-query"
+cat > "$H/lx/apt-get" <<EOF
+#!/bin/sh
+echo "apt-get \$*" >> "$H/log"
+case " \$* " in *" install "*) : > "$H/pkgs.in"; printf '#!/bin/sh\nexit 0\n' > "$H/lx/nft"; cp "$H/lx/nft" "$H/lx/pkexec"; chmod +x "$H/lx/nft" "$H/lx/pkexec"; [ ! -e "$H/bt.kept" ] || cp "$H/bt.kept" "$H/.local/bin/bluetoothctl" ;; esac
+exit 0
+EOF
+printf '#!/bin/sh\ncase $1 in -n|-v) shift; [ "$1" != true ] || exit 0 ;; esac\nexec "$@"\n' > "$H/lx/sudo"
+chmod +x "$H/lx"/*
+rc=0; outd=$(L on desktop --dry-run </dev/null 2>&1) || rc=$?
+rc2=0; outy=$(L on desktop --yes </dev/null 2>&1) || rc2=$?
+_rcs=$(root_listed "$outy"); _rcg=$(_rcwalk "$outd" "$_rcs")
+[ "$rc:$rc2" = 0:0 ] && [ -e "$H/pkgs.in" ] && [ -z "$_rcg" ] && printf '%s\n' "$_rcs" | grep -qx '/etc/polkit-1/rules.d/50-spark-shell-firewall.rules' \
+    && printf '%s\n' "$outd" | grep -qx 'would  firewall     the native firewall helper and polkit policy, once nftables is installed (the packages, sudo)' \
+    && ! printf '%s\n' "$outd" | grep -qE '^(todo|skip) +(firewall|network|bluetooth) ' \
+    && ok "on desktop --dry-run before the packages are in: each step that waits on them says so as a would row, and every path and group the --yes run lists is named, by its path or its step (#514)" \
+    || bad "dry run before the packages (#514)" "rc=$rc/$rc2 not named: $(printf '%s' "$_rcg" | paste -sd' ' -) | listed: $(printf '%s' "$_rcs" | paste -sd' ' -) | $(printf '%s\n' "$outd" | grep -E '^(would|todo|skip) ')"
+# Void (runit, no logind): seatd, PipeWire's ALSA links, the groups, the power and drives rules, the bluetooth services;
+# every package in (xbps-query is a stand-in), the dry run before the --yes run on the same root
+void_sound
+mkdir -p "$H/root/usr/bin" "$H/root/etc/sudoers.d" "$H/root/etc/sv/dbus" "$H/root/etc/sv/bluetoothd" "$H/root/usr/lib/polkit-1"
+for _rvb in zzz reboot; do printf '#!/bin/sh\n' > "$H/root/usr/bin/$_rvb"; chmod +x "$H/root/usr/bin/$_rvb"; done
+printf '#!/bin/sh\n' > "$H/root/usr/lib/polkit-1/polkitd"; chmod +x "$H/root/usr/lib/polkit-1/polkitd"
+printf 'bluetooth:x:15:\n' >> "$H/root/etc/group"
+for _rvb in nft pkexec visudo; do printf '#!/bin/sh\nexit 0\n' > "$H/lx/$_rvb"; done
+printf '#!/bin/sh\ncase $1 in -n|-v) shift; [ "$1" != true ] || exit 0 ;; esac\nexec "$@"\n' > "$H/lx/sudo"
+chmod +x "$H/lx"/*
+rc=0; outd=$(L on desktop --dry-run </dev/null 2>&1) || rc=$?
+rc2=0; outy=$(L on desktop --yes </dev/null 2>&1) || rc2=$?
+_rcs=$(root_listed "$outy"); _rcg=$(_rcwalk "$outd" "$_rcs"); _rcv=''
+for _rve in /var/service/seatd /etc/alsa/conf.d/50-pipewire.conf /etc/alsa/conf.d/99-pipewire-default.conf /etc/sudoers.d/spark-shell-power /var/service/bluetoothd "_seatd: $me" "audio: $me" "bluetooth: $me"; do
+    printf '%s\n' "$_rcs" | grep -qxF "$_rve" || _rcv="$_rcv $_rve"
+done
+printf '%s\n' "$_rcs" | grep -q '^/etc/polkit-1/rules.d/50-spark-shell-storage' || _rcv="$_rcv the drives' rule"
+[ "$rc:$rc2" = 0:0 ] && [ -z "$_rcg" ] && [ -z "$_rcv" ] \
+    && ok "Void: on desktop --dry-run names every path and group the --yes run lists: seatd, PipeWire's ALSA links, _seatd, audio and bluetooth, the power and drives rules, the bluetooth services (#514)" \
+    || bad "Void dry run names the closing list (#514)" "rc=$rc/$rc2 not named: $(printf '%s' "$_rcg" | paste -sd' ' -) | not listed:$_rcv | listed: $(printf '%s' "$_rcs" | paste -sd' ' -) | $(printf '%s\n' "$outd" | grep -E '^(would|todo|skip) ')"
+unset -f _rcwalk
 unset -f clean_debian root_listed root_snap
 # macOS: the Terminal.app colors, and the font
 fresh
