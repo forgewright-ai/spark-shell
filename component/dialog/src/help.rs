@@ -214,12 +214,7 @@ pub fn opens() -> Vec<Open> {
             Go::Windows,
             Keyed::Desktop("place the window at a half, then a quarter, then minimize it"),
         ),
-        keyed(
-            apps,
-            "send a window to the pad and bring it back",
-            Go::Windows,
-            Keyed::Desktop("minimize the window"),
-        ),
+        keyed(apps, "minimize a window and restore it", Go::Windows, Keyed::Desktop("minimize the window")),
         task(files, "copy or move a file", Go::Files),
         keyed(files, "select several files", Go::Files, Keyed::Dialog(HintKey::Select)),
         task(files, "extract or compress an archive", Go::Files),

@@ -10529,8 +10529,8 @@ msgstr "alternar entre janelas"
 msgid "place a window at a half or a quarter"
 msgstr "colocar uma janela em uma metade ou um quarto"
 
-msgid "send a window to the pad and bring it back"
-msgstr "enviar uma janela para o painel e trazê-la de volta"
+msgid "minimize a window and restore it"
+msgstr "minimizar uma janela e restaurá-la"
 
 msgid "select several files"
 msgstr "selecionar vários arquivos"
