@@ -11444,7 +11444,7 @@ mv "$H/spark.keep" "$H/.local/bin/spark"
 _vl=$(SPARK_LANG=es sh -c "REPO='$REPO'; TMP='$H'; . '$REPO/test/lang_fixture.sh'; . '$REPO/src/vpn.sh'; vpn_request() { return 1; }
     vpn_here() { return 1; }; provide_vpn_rows; vpn_here() { :; }; provide_vpn_rows; provide_vpn_unavailable 'a \"b\" \\ c' 'd'" 2>&1) || :
 _vj=$(printf '%s\n' "$_vl" | jq -r '[.state, .rows[0].text, .rows[0].id, (.rows | length), .short[0]] | join("|")' 2>/dev/null | paste -sd ';' -) || :
-case $_vj in 'no disponible|necesita NetworkManager|vpn:unavailable|1|vpn:unavailable;no le'*'do|no se pudieron leer los perfiles de vpn|vpn:unavailable|1|vpn:unavailable;a "b" \ c|d|vpn:unavailable|1|vpn:unavailable')
+case $_vj in 'no disponible|necesita NetworkManager|vpn:unavailable|1|vpn:unavailable;sin leer|no se pudieron leer los perfiles de vpn|vpn:unavailable|1|vpn:unavailable;a "b" \ c|d|vpn:unavailable|1|vpn:unavailable')
     ok "provide vpn rows: with no NetworkManager, or no answer from it, the row and its state are in Spanish and the answer is JSON" ;;
     *) bad "vpn rows es" "$_vl" ;;
 esac
