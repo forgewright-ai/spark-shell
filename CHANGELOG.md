@@ -16,6 +16,10 @@
   Bluetooth adapter, and no longer offers a fix that changes nothing.
 - Where pkexec is missing but polkit is installed, the network and
   firewall rows now say pkexec is missing, not polkit.
+- A new install gets voice's rewriting model again: its files now come
+  one by one from Hugging Face, each checked by its sha256. The voice
+  download is larger, 806 MB instead of 645 MB. A machine that has the
+  model keeps it and fetches nothing.
 
 ## v0.238
 
