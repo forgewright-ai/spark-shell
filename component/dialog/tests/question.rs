@@ -178,7 +178,7 @@ fn a_printers_add_names_the_printer_as_a_person_reads_it() {
     assert_eq!(printer_shown("ipps://Impressora%20Teste._ipps._tcp.local/"), "Impressora Teste");
     assert_eq!(
         printer_shown("dnssd://Impressora%20S%C3%A3o%20Jo%C3%A3o%20(n%C2%BA%202)._ipp._tcp.local/?uuid=1"),
-        "Impressora São João (nº 2)"
+        "Impressora S\u{e3}o Jo\u{e3}o (n\u{ba} 2)"
     );
     // codes that decode to control or direction characters show without them
     assert_eq!(printer_shown("ipp://Evil%E2%80%AEtxt.exe%0A%1B[2J._ipp._tcp.local/"), "Eviltxt.exe[2J");
