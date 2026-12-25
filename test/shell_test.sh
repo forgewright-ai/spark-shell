@@ -15646,8 +15646,8 @@ else
     kill "$_op" 2>/dev/null || :; rm -f "$HOME/bus.owner"
     [ "$out" = "  notifications  sleep shows the notifications here, not spark-shell	notifications show" ] && [ "$st" = 1 ] && [ "$out2" = 'sleep shows the notifications here, not spark-shell' ] \
         && ok "notifications: another program holds their name on the bus: it is named as the section's one row, and a step is refused in the same words; it is yours and stays" || bad "notifications another program" "$out | $st $out2"
-    out=$(nb_bus sh "$SH" panel notifications --list 2>&1 | sed -n '1,3p' | cut -f1 | paste -sd'|' -)
-    [ "$out" = 'notifications  on|  notifications  turn on do not disturb' ] && ok "notifications: a bus and no server yet: on, the bus starts it at the first one; do not disturb can be set meanwhile" || bad "notifications before the first" "$out"
+    out=$(nb_bus sh "$SH" panel notifications --list 2>&1 | sed -n '1,4p' | cut -f1 | paste -sd'|' -)
+    [ "$out" = 'notifications  on|  notifications  turn on do not disturb|  notifications  clear all' ] && ok "notifications: a bus and no server yet: on, the bus starts it at the first one; do not disturb can be set meanwhile; clear all stands, with nothing to clear (group four)" || bad "notifications before the first" "$out"
     notify_state '[[9, "firefox", "Download complete"]]' '[[5, "", "Build passed"], [4, "aerc", "New mail from Ada"], [3, "aerc", "New mail from Ada"]]'
     rows() { mcp "$1" "$(rq 1 resources/read "{\"uri\":\"spark-shell://$1/rows\"}")"; ans 1 | jq -r '.result.contents[0].text'; }
     export DBUS_SESSION_BUS_ADDRESS=unix:path=/nowhere   # the rest of the notifications' tests have a bus by name

@@ -25,6 +25,7 @@ tag_floor() {   # tag_floor [TEST] -> the newest signed tag at or behind HEAD, o
     done
     return 1
 }
+release_newest() { git -C "$REPO" tag -l 'v[0-9]*.[0-9]*' --sort=-v:refname 2>/dev/null | sed -n 1p; }   # -> the newest release tag this clone has fetched: system's updates row (here, where git is guarded)
 clone_tag() { tag_floor || git -C "$REPO" describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*' 2>/dev/null; }   # -> the release this clone is at: the signed tag, else the nearest
 clone_commit() { git -C "$REPO" rev-parse -q --verify HEAD 2>/dev/null || :; }   # -> the commit the clone is at
 release_day() { _rdt=$(git -C "$REPO" log -1 --format=%ct "v$1" 2>/dev/null) && [ -n "$_rdt" ] || return 0; { lang_date '%e %b %Y' -d "@$_rdt" 2>/dev/null || lang_date '%e %b %Y' -r "$_rdt" 2>/dev/null; } | sed 's/^ *//'; }   # release_day VERSION -> the day of its tag's commit, or nothing
