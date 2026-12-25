@@ -351,7 +351,7 @@ fi
                 self.assertFalse((self.root / ".bash_profile").exists())
                 self.assertFalse((self.root / ".config/sway/config").exists())
 
-    def plain_on_over_ssh(self, *, sudo_once=False):
+    def plain_on_over_ssh(self, *, sudo_once=False, config=None):
         """A plain on --yes over ssh (#493): no terminal, a screen connected, so the desktop and the login screen are
         kept; anything fetched is recorded. sudo_once: a person who is not root, and sudo wants a password."""
         status = self.root / "sys/class/drm/card0-HDMI-A-1/status"
@@ -359,6 +359,9 @@ fi
         status.write_text("connected\n")
         for fetcher in ("curl", "wget"):
             self.stub(fetcher, 'printf "%s\\n" "$*" >> "$HOME/fetches"; exit 1')
+        if config is not None:
+            self.config.parent.mkdir(parents=True, exist_ok=True)
+            self.config.write_text(config)
         if sudo_once:
             self.stub("id", 'case "$1" in -u) echo 1000 ;; *) echo fixture ;; esac')
             self.stub("sudo", "exit 1")
@@ -382,14 +385,37 @@ fi
     def test_no_terminal_plain_on_stops_at_its_packages_and_says_nothing_set_up(self):
         self.assert_stopped_at_the_packages(self.plain_on_over_ssh(), "pacman asks before it upgrades")
 
-    def test_no_terminal_plain_on_with_its_packages_in_ends_as_before(self):
-        (self.root / "installed").touch()
+    DESKTOP_ENDING = "\nSet up: the terminal and the desktop.\nLog out and log in on the first console (tty1) to start the desktop.\n"
+
+    def test_the_ending_leaves_out_the_login_screen_when_greetd_is_not_installed(self):
+        (self.root / "installed").touch()   # every package but greetd's own file: its row says what is left (#496)
         result = self.plain_on_over_ssh()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("todo   login        greetd is not installed -- spark-shell on login (the packages)\n", result.stdout)
+        self.assertNotIn("the login screen", result.stdout.split("\nSet up:")[-1])
+        self.assertNotIn("Restart", result.stdout)
+        self.assertTrue(result.stdout.endswith(self.DESKTOP_ENDING), result.stdout)
+
+    def all_in(self):
+        """Every package of a desktop with no login screen in: nft here, and no sound server of another's to replace."""
+        (self.root / "installed").touch()
+        self.stub("pacman", '[ "$1" = -Qq ] && [ "$2" != pulseaudio ] && [ "$2" != jack2 ] || exit 1')
+
+    def test_the_ending_keeps_the_desktop_when_only_the_firewalls_package_is_missing(self):
+        self.all_in()   # nft is not here: the firewall is a row of the desktop, not one of on's parts
+        result = self.plain_on_over_ssh(config="DESKTOP=sway\nLOGIN=no\n")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("todo   firewall     the firewall needs the nftables package, which is not installed\n", result.stdout)
+        self.assertTrue(result.stdout.endswith(self.DESKTOP_ENDING), result.stdout)
+
+    def test_the_ending_of_a_run_with_everything_in_is_unchanged(self):
+        self.all_in()
+        self.stub("nft", "exit 0")
+        result = self.plain_on_over_ssh(config="DESKTOP=sway\nLOGIN=no\n")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertFalse(self.transactions())
-        self.assertTrue(result.stdout.endswith("\nSet up: the terminal, the desktop and the login screen.\n"
-                                               "Restart to reach the login screen.\n"), result.stdout)
-        self.assertTrue((self.root / ".bash_profile").exists())
+        self.assertNotIn("\ntodo ", result.stdout)
+        self.assertTrue(result.stdout.endswith(self.DESKTOP_ENDING), result.stdout)
 
     def test_no_terminal_dry_run_says_and_stops_nothing(self):
         result = self.run_shell("on", "desktop", "--dry-run", terminal=False)
