@@ -217,8 +217,8 @@ panel_rows_wifi() {   # the radio first, a switch; then one row a network: the o
             admin) net_fact wi-fi 'needs an administrator' power ;;
             'held unknown') net_fact wi-fi 'managed by another program' service ;;
             held\ *) _wsh=${_wst#held }
-                if [ "${PANEL_FACTS:-}" = 1 ]; then printf -- '-\t%s\tshow\t|%s|||service\n' "$(tl wi-fi)" "$(tl 'managed by %s' "$(printf '%s' "$_wsh" | cut -c1-15)")"
-                else printf -- '-\t%s\tshow\t||||service\n' "$(tl 'managed by %s' "$(printf '%s' "$_wsh" | cut -c1-15)")"; fi ;;
+                if [ "${PANEL_FACTS:-}" = 1 ]; then printf -- '-\t%s\tshow\t|%s|||service\n' "$(tl wi-fi)" "$(tl 'managed by %s' "$(wifi_holder_short "$_wsh")")"
+                else printf -- '-\t%s\tshow\t||||service\n' "$(tl 'managed by %s' "$(wifi_holder_short "$_wsh")")"; fi ;;
             setting) net_fact wi-fi 'excluded by a setting' service ;;
             *) net_fact wi-fi 'no wi-fi service is running' service ;;
         esac; fi

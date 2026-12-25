@@ -356,11 +356,14 @@ fi
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("still to install", result.stdout)
 
-    def test_network_setup_keeps_its_package_transaction(self):
+    def test_network_setup_installs_nothing_itself(self):
+        # set up wi-fi is a terminal window's step, its yes typed there (test/steps_test.py); the command never installs,
+        # --yes or not, and Arch is not on the step's list yet
         (self.root / "allow-stale").touch()
         result = self.run_shell("desktop", "network", "setup", "--yes")
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(self.transactions(), ["-S --needed --noconfirm networkmanager"])
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("wi-fi is not set up from here on this computer", result.stdout + result.stderr)
+        self.assertEqual(self.transactions(), [])
 
 
 class Families(Install):

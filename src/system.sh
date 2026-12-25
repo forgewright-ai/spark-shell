@@ -703,12 +703,14 @@ system_terminal() {   # system_terminal LINE [THEN] -- LINE in a terminal window
 # by itself when the step ends well, and the page reads the new state; it stays open with the error when not, and the
 # step is kept as failed for its page (step.STEP.failed). A refused password changes nothing and records nothing.
 system_step() {   # system_step STEP PLAN -> one line; PLAN: say<tab>LINE, the words before the password, the first the
-    # step's name; arg<tab>WORD, the root half's arguments
+    # step's name; arg<tab>WORD, the root half's arguments; ask<tab>LINE, the line said when no yes is typed: the window
+    # then asks a typed yes after the words, before the password (wi-fi's, the security reviewer's terms)
     case $1 in wifi|printing) ;; *) echo "$(tl '%s is not a step' "$1")"; return 1 ;; esac
     wm_up || { echo "$(tl 'a terminal window needs the desktop')"; return 1; }
-    _tsn=''; _tsa=''; _tsw=''
+    _tsn=''; _tsa=''; _tsw=''; _tsy=''
     while IFS="$TAB" read -r _tsk _tsv; do
         case $_tsk in
+            ask) _tsy=$_tsv ;;
             say) [ -n "$_tsn" ] || _tsn=$_tsv; _tsw="$_tsw${_tsw:+$NL}$_tsv" ;;
             arg) case $_tsv in ''|-*|*[!A-Za-z0-9._+-]*) echo "$(tl 'could not open a terminal')"; return 1 ;; esac; _tsa="$_tsa $_tsv" ;;
         esac
@@ -719,6 +721,7 @@ system_step() {   # system_step STEP PLAN -> one line; PLAN: say<tab>LINE, the w
     {
         printf '#!/bin/sh\nrm -f "$0"\n'
         printf 'said=%s\n' "$(sh_word "$_tsw")"
+        printf '%s=%s\n' ask "$(sh_word "${_tsy:+$(tl 'type yes to %s: ' "$_tsn")}")" no "$(sh_word "$_tsy")"
         printf '%s=%s\n' press "$(sh_word "$(tl 'press Enter to close')")" refused "$(sh_word "$(tl 'sudo refused: nothing was changed')")" \
             stopped "$(sh_word "$(tl 'the step stopped: earlier changes stay')")" root "$(sh_word "$REPO/lib/step_root.sh")" \
             step "$1" args "$(sh_word "${_tsa# }")" failed "$(sh_word "$STATE_DIR/system/step.$1.failed")" logs "$(sh_word "$STATE_DIR/system/step.$1.XXXXXX")"
@@ -733,6 +736,11 @@ system_step() {   # system_step STEP PLAN -> one line; PLAN: say<tab>LINE, the w
 esac; done; }
 end() { printf '\n%s\n' "$press"; read -r _; exit 1; }
 printf '%s\n\n' "$said"
+if [ -n "$ask" ]; then   # typed on this window's own terminal, before sudo (which may ask nothing): a pipe, --yes or a variable never stands for it
+    [ -t 0 ] || { printf '%s\n' "$no"; end; }
+    printf '%s' "$ask"; IFS= read -r y || y=''   # yes, si with its accent or sim: a person answers in the language they read (src/ask.sh step_yes)
+    case $y in yes|si|sim|"$(printf 's\303\255')") ;; *) printf '\n%s\n' "$no"; end ;; esac
+fi
 s=; [ "$(id -u)" -eq 0 ] || s="sudo -n"
 [ -z "$s" ] || sudo -v || { printf '\n%s\n' "$refused"; end; }
 log=$(mktemp "$logs") || exit 1
@@ -773,6 +781,7 @@ step_said() {   # step_said STEP -> KEY<tab>WORDS per key lib/step_root.sh says,
         lost-names "$(tl 'lost: name lookup (%s)' @@)" \
         undoing "$(tl 'turning NetworkManager off and removing its wired setting')" \
         back "$(tl 'the network is back as it was: NetworkManager is installed and off')" \
+        back-only "$(tl 'the network is back as it was')" \
         not-back "$(tl 'the network is not back as it was: check the wired connection')" \
         cups-network "$(tl 'CUPS is set to listen on the network: it is not started')" \
         checking-cups "$(tl 'checking that CUPS answers')" \

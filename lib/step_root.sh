@@ -84,7 +84,7 @@ wifi_undo() {   # wifi_undo INIT BEFORE NAME -- back as before the step, then th
     wifi_back "$1"
     _t=0; _left=$(net_lost "$2" "$(net_now "$3")")
     while [ -n "$_left" ] && [ "$_t" -lt "${STEP_SETTLE:-30}" ]; do sleep 2; _t=$((_t + 2)); _left=$(net_lost "$2" "$(net_now "$3")"); done
-    if [ -z "$_left" ]; then key back; else net_said "$_left"; key not-back; fi
+    if [ -z "$_left" ]; then key "${4:-back}"; else net_said "$_left"; key not-back; fi
 }
 step_wifi() {   # step_wifi PM INIT PACKAGE WIRED NAME -- NetworkManager installed and started; WIRED yes: our file first. Undone where a wired link, the route or NAME is lost
     [ "$#" -eq 5 ] || { key bad-argument; exit 2; }
@@ -99,7 +99,7 @@ step_wifi() {   # step_wifi PM INIT PACKAGE WIRED NAME -- NetworkManager install
     resolv_keep || { rm -f "$WIRED"; exit 1; }
     trap 'rm -rf "$_kept"' EXIT
     # a failed install may have started NetworkManager already (Debian's package does): undone and checked as a loss is
-    installs "$1" "$3" || { wifi_undo "$2" "$_before" "$5"; exit 1; }
+    installs "$1" "$3" || { wifi_undo "$2" "$_before" "$5" back-only; exit 1; }   # what the package left installed is not known: said as the network alone
     if [ "$2" = runit ]; then starts runit dbus || { wifi_undo runit "$_before" "$5"; exit 1; }; fi
     starts "$2" NetworkManager || { wifi_undo "$2" "$_before" "$5"; exit 1; }
     # Void's NetworkManager answers the group network: the person who asked joins it (Void is not on the list yet)

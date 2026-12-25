@@ -4,6 +4,8 @@ and starts before sudo asks the password, closes by itself when the step ends we
 not; a refused password and a window closed leave nothing half done and nothing said as done. Every case runs against
 stand-ins in a scratch home and a scratch root: no real package, service, network file or sudo."""
 import os
+import pty
+import termios
 from pathlib import Path
 import shutil
 import signal
@@ -71,14 +73,32 @@ class Home:
                              capture_output=True, text=True, timeout=30)
         return run
 
-    def window(self, stdin="\n", hangup_after=None):
-        """the window's script run as foot runs it; HANGUP_AFTER seconds on, the window is closed (a hangup to its group)"""
+    def window(self, stdin="\n", hangup_after=None, tty=None, env=None):
+        """the window's script run as foot runs it; HANGUP_AFTER seconds on, the window is closed (a hangup to its group).
+        TTY: the keys typed on the window's own terminal (a pty, as foot's), in place of STDIN's pipe"""
         script = (self.root / "window").read_text().strip()
-        p = subprocess.Popen(["sh", script], env=self.env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                             stderr=subprocess.STDOUT, text=True, start_new_session=True)
-        if hangup_after is None:
-            out, _ = p.communicate(stdin, timeout=60)
-            return p.returncode, out
+        master = None
+        if tty is not None:
+            master, slave = pty.openpty()
+            # no echo: what is typed is not written back to a master nobody reads, which a closing terminal waits to drain
+            attrs = termios.tcgetattr(slave)
+            attrs[3] &= ~termios.ECHO
+            termios.tcsetattr(slave, termios.TCSANOW, attrs)
+            p = subprocess.Popen(["sh", script], env=env or self.env, stdin=slave, stdout=subprocess.PIPE,
+                                 stderr=subprocess.STDOUT, text=True, start_new_session=True)
+            os.close(slave)
+            os.write(master, tty.encode())
+            stdin = None
+        else:
+            p = subprocess.Popen(["sh", script], env=env or self.env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                 stderr=subprocess.STDOUT, text=True, start_new_session=True)
+        try:
+            if hangup_after is None:
+                out, _ = p.communicate(stdin, timeout=60)
+                return p.returncode, out
+        finally:
+            if master is not None and hangup_after is None:
+                os.close(master)
         time.sleep(hangup_after)
         os.killpg(p.pid, signal.SIGHUP)
         out, _ = p.communicate(timeout=10)
@@ -292,6 +312,14 @@ class Wifi(unittest.TestCase):
         (self.h.root / "native/etc/dhcpcd.conf").write_text("denyinterfaces wlan0\n")
         self.assertEqual(self.row()["id"], "wifi:row:setup")
 
+    def test_systemd_networkd_on_the_wi_fi_interface_shows_by_its_short_name_within_30_letters(self):
+        self.running("systemd-network")
+        stub(self.h.bins, "networkctl", '#!/bin/sh\nprintf \'IDX LINK TYPE OPERATIONAL SETUP\\n  2 eth0 ether routable configured\\n  3 wlan0 wlan off configured\\n\'\n')
+        self.fact("service", "managed by networkd")
+        r = self.row("pt_BR")
+        self.assertEqual(r["columns"], ["gerenciado por networkd"], r)
+        self.assertLessEqual(len(r["columns"][0]), 30)
+
     def test_another_manager_running_is_not(self):
         self.running("connmand", "-n")
         self.fact("service", "managed by connman")
@@ -322,14 +350,86 @@ class Wifi(unittest.TestCase):
                 self.assertFalse([b for b in ROWS_BAD if b in said], (lang, said))
                 self.assertNotIn("NetworkManager", r["text"])   # the old row that installed it is gone
 
-    def setup_step(self):
-        """wifi_setup from its row: the window it opens, run; -> its exit and what it showed"""
-        env = dict(self.h.env)
-        with Provider(["sh", str(REPO / "spark-shell"), "provide", "wifi"], env) as p:
+    def open_window(self):
+        """wifi_setup from its row, as one Enter on it sends it: a terminal window opens, and nothing is said as done"""
+        with Provider(["sh", str(REPO / "spark-shell"), "provide", "wifi"], dict(self.h.env)) as p:
             got = p.call("wifi_setup")
-        self.assertEqual(got.get("structuredContent"), {"opened": True, "status": "succeeded"}, got)   # a window opened: nothing said as done
+        self.assertEqual(got.get("structuredContent"), {"opened": True, "status": "succeeded"}, got)
         self.assertEqual((self.h.root / "exec.log").read_text().split()[:2], ["foot", "sh"])
-        return self.h.window(stdin="\n")
+
+    def setup_step(self, typed="yes\n\n"):
+        """the window wifi_setup opens, run with TYPED on its own terminal; -> its exit and what it showed"""
+        self.open_window()
+        return self.h.window(tty=typed)
+
+    def assert_nothing_installed(self, out):
+        self.assertIn("wi-fi is not set up without a typed yes", out)
+        self.assertFalse((self.h.root / "root.log").exists(), out)
+        self.assertFalse((self.h.root / "sudo.log").exists(), out)
+        self.assertFalse((self.h.root / "native/etc/NetworkManager/conf.d/spark-shell-wired.conf").exists())
+
+    def test_one_enter_opens_the_terminal_with_no_question_before_it(self):
+        tools = {}
+        with Provider(["sh", str(REPO / "spark-shell"), "provide", "wifi"], dict(self.h.env)) as p:
+            for t in p.ask("tools/list")["result"]["tools"]:
+                tools[t["name"]] = t
+        t = tools["wifi_setup"]
+        # no destructive hint: the dialog asks no question and no typed yes of its own (the window asks it)
+        self.assertEqual((t["annotations"]["destructiveHint"], t["_meta"]), (False, {"spark-shell/opens": True, "spark-shell/person": True}), t)
+        self.open_window()
+        self.assertFalse((self.h.root / "root.log").exists())   # opening it starts nothing
+
+    def test_a_model_or_mcp_caller_cannot_start_it(self):
+        import mcp_client
+        kept = mcp_client.PROTECTED
+        mcp_client.PROTECTED = kept - {"wifi_setup"}   # no local person's grant: what a model or another MCP client sends
+        try:
+            with Provider(["sh", str(REPO / "spark-shell"), "provide", "wifi"], dict(self.h.env)) as p:
+                got = p.ask("tools/call", {"name": "wifi_setup", "arguments": {}})
+        finally:
+            mcp_client.PROTECTED = kept
+        self.assertIn("requires local human authorization", got["error"]["message"], got)
+        self.assertFalse((self.h.root / "exec.log").exists())
+        self.assertFalse((self.h.root / "window").exists())
+
+    def test_a_typed_yes_comes_before_the_password(self):
+        code, out = self.setup_step()
+        self.assertEqual(code, 0, out)
+        self.assertLess(out.index("type yes to set up wi-fi: "), out.index("[sudo] password:"), out)
+
+    def test_no_and_an_empty_answer_install_nothing(self):
+        for typed in ("no\n\n", "\n\n"):
+            (self.h.root / "exec.log").unlink(missing_ok=True)
+            code, out = self.setup_step(typed)
+            self.assertNotEqual(code, 0, out)
+            self.assert_nothing_installed(out)
+            self.assertNotIn("[sudo] password:", out)
+
+    def test_a_sudo_that_asks_nothing_still_waits_for_the_typed_yes(self):
+        stub(self.h.bins, "sudo", '#!/bin/sh\n[ "$1" = -v ] && exit 0\n[ "$1" = -n ] && shift\necho "$*" >> "$HOME/sudo.log"\nexec "$@"\n')   # NOPASSWD
+        code, out = self.setup_step("no\n\n")
+        self.assertNotEqual(code, 0, out)
+        self.assert_nothing_installed(out)
+        code, out = self.setup_step("yes\n\n")
+        self.assertEqual(code, 0, out)
+        self.assertIn("enable --now NetworkManager", (self.h.root / "root.log").read_text())
+
+    def test_a_piped_yes_installs_nothing(self):
+        self.open_window()
+        code, out = self.h.window(stdin="yes\n\n")   # not the window's own terminal
+        self.assertNotEqual(code, 0, out)
+        self.assert_nothing_installed(out)
+
+    def test_yes_from_the_command_or_the_environment_never_stands_for_it(self):
+        env = dict(self.h.env, YES="1", SPARK_SHELL_YES="1")
+        for how in ({"stdin": ""}, {"tty": "\n\n"}):
+            run = subprocess.run(["sh", str(REPO / "spark-shell"), "desktop", "network", "setup", "--yes"], env=env,
+                                 stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
+            self.assertEqual(run.returncode, 0, run.stdout + run.stderr)   # it opens the window and asks nothing here
+            self.assertFalse((self.h.root / "root.log").exists())
+            code, out = self.h.window(env=env, **how)
+            self.assertNotEqual(code, 0, out)
+            self.assert_nothing_installed(out)
 
     def test_the_step_writes_our_file_before_the_install_where_another_program_holds_a_wired_link(self):
         self.running("dhcpcd", "eth0")   # dhcpcd on the wired link alone: wi-fi is free, the wired link is not ifupdown's
@@ -342,8 +442,8 @@ class Wifi(unittest.TestCase):
         self.assertEqual(f.read_text(), "[keyfile]\nunmanaged-devices=type:ethernet\n")
         self.assertEqual(f.stat().st_mode & 0o777, 0o644)
         lines = out.splitlines()
-        self.assertLess(lines.index("installs network-manager"), lines.index("[sudo] password:"), out)
-        self.assertLess(lines.index("starts NetworkManager now and with the computer"), lines.index("[sudo] password:"), out)
+        self.assertLess(lines.index("installs network-manager"), lines.index("type yes to set up wi-fi: [sudo] password:"), out)
+        self.assertLess(lines.index("starts NetworkManager now and with the computer"), lines.index("type yes to set up wi-fi: [sudo] password:"), out)
 
     def test_a_wired_link_of_ifupdown_has_our_file_too(self):
         (self.h.root / "native/etc/network/interfaces").write_text("auto eth0\niface eth0 inet dhcp\n")
@@ -383,7 +483,8 @@ class Wifi(unittest.TestCase):
         log = (self.h.root / "root.log").read_text()
         self.assertIn("systemctl disable --now NetworkManager", log)
         self.assertFalse((self.h.root / "native/etc/NetworkManager/conf.d/spark-shell-wired.conf").exists())
-        self.assertIn("the network is back as it was: NetworkManager is installed and off", out)
+        self.assertIn("the network is back as it was\n", out)
+        self.assertNotIn("NetworkManager is installed and off", out)
         self.assertTrue(self.h.failed("wifi"))
 
     def test_pid_1_that_cannot_be_read_is_held(self):
@@ -407,7 +508,7 @@ class Wifi(unittest.TestCase):
         env = dict(self.h.env)
         with Provider(["sh", str(REPO / "spark-shell"), "provide", "wifi"], env) as p:
             p.call("wifi_setup")
-        self.h.window(hangup_after=1.5)
+        self.h.window(tty="yes\n", hangup_after=1.5)
         for _ in range(100):
             log = self.h.root / "root.log"
             if log.exists() and "enable --now NetworkManager" in log.read_text():
@@ -417,7 +518,7 @@ class Wifi(unittest.TestCase):
 
     def test_sudo_refused_installs_nothing(self):
         (self.h.root / "refuse").touch()
-        code, out = self.setup_step()
+        code, out = self.setup_step("yes\n\n")
         self.assertNotEqual(code, 0)
         self.assertIn("sudo refused: nothing was changed", out)
         self.assertFalse((self.h.root / "root.log").exists())

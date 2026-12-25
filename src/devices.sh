@@ -320,6 +320,9 @@ wifi_step_state() {   # -> step | admin | family | setting | held NAME
     step_admin || { echo admin; return 0; }
     echo step
 }
+wifi_holder_short() {   # wifi_holder_short NAME -> NAME as "managed by NAME" says it within 30 letters: a known long name by its short form, else 15 letters
+    case $1 in systemd-networkd) echo networkd ;; *) printf '%s\n' "$1" | cut -c1-15 ;; esac
+}
 wifi_wired_file() {   # -> yes where anything holds a wired link: the step first keeps NetworkManager off them, never trusting the package's own managed=false
     python3 -I "$REPO/lib/netowner.py" wired 2>/dev/null | awk -F '\t' '$2 != "" { y = 1 } END { print (y ? "yes" : "no") }'
 }
@@ -334,6 +337,7 @@ wifi_step() {   # the step "set up wi-fi" in its terminal window: a person's, fr
         ! grep -q '^network:' "$ROOT/etc/group" 2>/dev/null || in_group network "$(id -un)" || printf 'say\t%s\n' "$(tl 'adds you to the network group')"
         printf 'say\t%s\n' "$(tl 'if the wired connection or name lookup is lost, it turns NetworkManager off again')"
         printf 'arg\t%s\n' "$PM" "$_wsi" $PKG_WIFI "$_wsw" "${NAME_CHECK:-localhost}"
+        printf 'ask\t%s\n' "$(tl 'wi-fi is not set up without a typed yes')"
     } > "$TMP/step.plan"
     system_step wifi "$TMP/step.plan"
 }
@@ -658,9 +662,8 @@ layout_network() {
     _network_family=''; _network_show=show
     case ${1:-} in ipv4|ipv6) _network_family=$1; [ "$1" != ipv6 ] || _network_show=show6; shift ;; esac
     case ${1:-} in
-        setup)   # the step's own window: its words, then the password; a typed yes first, and --yes never stands for it
+        setup)   # the step's own window: its words, a typed yes there, then the password; --yes never stands for it
             [ "$MODE" != dry ] || { echo "$(tl 'would set up wi-fi in a terminal window')"; return 0; }
-            step_yes "$(tl 'set up wi-fi')" || refuse "$(tl 'wi-fi is not set up without a typed yes')"
             wifi_step; return ;;
         show) [ "$#" = 2 ] || refuse "$(tl 'network show takes an interface')"; python3 -I "$REPO/lib/network.py" --state "$STATE_DIR/network" "$_network_show" "$2"; return ;;
         address) [ "$#" = 4 ] || refuse "$(tl 'network address: an interface, address/prefix and a gateway or none')"; _nv="$2 address=$3 gateway=$4" ;;

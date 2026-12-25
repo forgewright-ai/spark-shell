@@ -12817,8 +12817,6 @@ msgstr "Esquecer o dispositivo %s?"
 msgid "Get the address automatically?"
 msgstr "Obter o endereço automaticamente?"
 
-msgid "Set up wi-fi?"
-msgstr "Configurar o wi-fi?"
 
 msgid "the PIN is 1 to 16 characters"
 msgstr "o PIN tem de 1 a 16 caracteres"
@@ -13740,5 +13738,6 @@ msgstr "o CUPS está configurado para escutar na rede: ele não é iniciado"
 msgid "checking that CUPS answers"
 msgstr "verificando se o CUPS responde"
 
-msgid "a terminal says what it installs and starts"
-msgstr "um terminal mostra o que ele instala e inicia"
+
+msgid "the network is back as it was"
+msgstr "a rede voltou ao que era"
