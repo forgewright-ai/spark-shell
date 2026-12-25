@@ -13011,12 +13011,13 @@ EOF
     LC on login --yes >/dev/null 2>&1 || :
     sed 's/^LOGIN=yes$/LOGIN=no/' "$HOME/.config/spark-shell/config" > "$H/config.no" && cat "$H/config.no" > "$HOME/.config/spark-shell/config"
     login_rows_run on
-    _lrs=$(printf '%s\n' "$_lrs" | grep -E ': (on|off|removed)$' || :); _lrg=$(_rcwalk "$_lrd" "$_lrs")
-    [ "$_lrr" = 0:0 ] && [ "$_lrs" = 'getty@tty1.service: on
+    _lrs=$(printf '%s\n' "$_lrs" | grep -E '^/etc/pam.d/greetd$|: (on|off|removed)$' || :); _lrg=$(_rcwalk "$_lrd" "$_lrs")
+    [ "$_lrr" = 0:0 ] && [ "$_lrs" = '/etc/pam.d/greetd
+getty@tty1.service: on
 greetd.service: off
 multi-user.target: on
 login screen: removed' ] && [ -z "$_lrg" ] && [ -e "$H/root/units/getty@tty1.service" ] && [ ! -e "$H/root/units/greetd.service" ] \
-        && ok "Debian: a plain on with LOGIN=no takes the login screen away; its list says getty@tty1.service on, greetd.service off, multi-user.target on and the login screen removed, and its dry run names each (#514)" \
+        && ok "Debian: a plain on with LOGIN=no takes the login screen away; its list says greetd's PAM file written again, getty@tty1.service on, greetd.service off, multi-user.target on and the login screen removed, and its dry run names each (#514)" \
         || bad "the login screen removed by an on (#514)" "$(login_rows_said '')"
     unset -f login_rows_fixture login_rows_run login_rows_said
 fi

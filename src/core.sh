@@ -196,7 +196,7 @@ root_list() {   # an on's closing list: the root files it wrote, the groups it a
     _rlon=$(tl on); _rloff=$(tl off)   # a unit's name is never translated, its state is
     awk -v on="$_rlon" -v off="$_rloff" '$1 == "s" { if (!($2 in s)) o[++n] = $2; s[$2] = $3 }
          END { for (i = 1; i <= n; i++) printf "  %s: %s\n", o[i], (s[o[i]] == "on" ? on : off) }' "$TMP/root.done"
-    ! grep -qx 'r login' "$TMP/root.done" || printf '  %s: %s\n' "$(tl 'login screen')" "$(tl removed)"
+    ! grep -qx 'r login' "$TMP/root.done" || printf '  %s\n' "$(tl 'login screen: removed')"
     : > "$TMP/root.done"
 }
 root_stop() {   # root_stop PATH -- a write as root failed, root_why its reason: one row says it and the run ends there. Nothing is undone and nothing more is tried: what is half done is the person's to see, with the ways on

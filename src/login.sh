@@ -623,7 +623,12 @@ login_pam_made_off() {   # by the record: the /etc/pam.d/greetd spark-shell made
 login_screen_off() {   # by the records alone: the boot back to getty, the screen's files gone once greetd stopped
     [ "$OS" != Darwin ] && login_screen_traces || return 0
     row_part=login
-    if [ "$MODE" = dry ]; then row would login "the console login on tty1 from the next boot, the login screen's files removed (sudo)"; return 0; fi
+    if [ "$MODE" = dry ]; then
+        row would login "the console login on tty1 from the next boot, the login screen's files removed (sudo)"
+        # greetd's PAM file is written again without spark-shell's lines (login_keyring_off, login_locale_off) (#514)
+        if { login_rec keyring.pam || login_rec locale.pam; } && [ -f "$ROOT/$GREETD_PAM" ]; then row would login "$(tl "greetd's PAM file as it was, spark-shell's lines taken out: %s (sudo)" "/$GREETD_PAM")"; fi
+        return 0
+    fi
     login_root off || return 0
     if [ "$(init_shape)" = systemd ]; then
         # getty first: tty1 never loses its login

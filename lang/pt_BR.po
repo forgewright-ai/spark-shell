@@ -11116,6 +11116,12 @@ msgstr "Configurado: %s."
 msgid "changed as root:"
 msgstr "alterado como root:"
 
+msgid "login screen: removed"
+msgstr "tela de login: removida"
+
+msgid "greetd's PAM file as it was, spark-shell's lines taken out: %s (sudo)"
+msgstr "o arquivo PAM do greetd como era, sem as linhas do spark-shell: %s (sudo)"
+
 msgid "the native network helper and polkit policy, once polkit is installed (the packages, sudo)"
 msgstr "o auxiliar nativo de rede e a política do polkit, depois que o polkit for instalado (os pacotes, sudo)"
 
