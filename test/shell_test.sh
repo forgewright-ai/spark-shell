@@ -4044,10 +4044,10 @@ alt_fixture() {   # alt_fixture [auto|manual PATH] -- Ubuntu 24.04, default.plym
 alt_back() { cmp -s "$H/alt.list" "$H/alt.list0" && [ "$(cat "$H/alt.mode")" = "$1" ] && [ ! -e "$arec" ]; }   # alt_back MODE -- the list as before, the mode MODE, no record
 alt_fixture
 out=$(L quiet boot on --yes 2>&1 || :)
-[ "$(cat "$H/alt.mode")" = "manual $ours" ] && grep -qx "0 $ours" "$H/alt.list" && [ "$(cat "$arec" 2>/dev/null)" = 'auto /usr/share/plymouth/themes/bgrt/bgrt.plymouth' ] \
-    && [ "$(grep -E '^(update-alternatives --(install|set)|update-initramfs)' "$H/log" | paste -sd, -)" = "update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth $ours 0,update-alternatives --set default.plymouth $ours,update-initramfs -u" ] \
+[ "$(cat "$H/alt.mode")" = "manual $ours" ] && grep -qx "1 $ours" "$H/alt.list" && [ "$(cat "$arec" 2>/dev/null)" = 'auto /usr/share/plymouth/themes/bgrt/bgrt.plymouth' ] \
+    && [ "$(grep -E '^(update-alternatives --(install|set)|update-initramfs)' "$H/log" | paste -sd, -)" = "update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth $ours 1,update-alternatives --set default.plymouth $ours,update-initramfs -u" ] \
     && [ "$(printf '%s\n' "$out" | tail -1)" = 'The boot is quiet from the next boot.' ] \
-    && ok "default_plymouth_on_registers_and_sets: the choice recorded first (auto), ours at priority 0 and set, before the image's rebuild" || bad "default.plymouth on" "$out $(cat "$H/log" "$H/alt.mode" "$arec" 2>&1)"
+    && ok "default_plymouth_on_registers_and_sets: the choice recorded first (auto), ours at priority 1 and set, before the image's rebuild" || bad "default.plymouth on" "$out $(cat "$H/log" "$H/alt.mode" "$arec" 2>&1)"
 : > "$H/log"; L quiet boot off >/dev/null 2>&1 || :
 alt_back auto && ! grep -q -- '--set' "$H/log" && [ "$(grep -n 'update-alternatives --remove\|update-initramfs' "$H/log" | head -1 | cut -d: -f2-)" = "update-alternatives --remove default.plymouth $ours" ] \
     && ok "default_plymouth_off_from_auto: ours removed before the image's rebuild, auto again, no --set" || bad "default.plymouth off auto" "$(cat "$H/log" "$H/alt.mode" "$H/alt.list")"
@@ -4055,7 +4055,7 @@ alt_fixture 'manual /usr/share/plymouth/themes/spinner/spinner.plymouth'; L quie
 alt_back 'manual /usr/share/plymouth/themes/spinner/spinner.plymouth' && grep -qx 'update-alternatives --set default.plymouth /usr/share/plymouth/themes/spinner/spinner.plymouth' "$H/log" \
     && ok "default_plymouth_off_from_a_manual_choice: the person's spinner set again, then ours removed" || bad "default.plymouth off manual" "$(cat "$H/log" "$H/alt.mode")"
 alt_fixture 'manual /usr/share/plymouth/themes/spinner/spinner.plymouth'; L quiet boot on --yes >/dev/null 2>&1 || :
-printf '110 /usr/share/plymouth/themes/bgrt/bgrt.plymouth\n0 %s\n' "$ours" > "$H/alt.list"; printf '110 /usr/share/plymouth/themes/bgrt/bgrt.plymouth\n' > "$H/alt.list0"   # spinner removed since
+printf '110 /usr/share/plymouth/themes/bgrt/bgrt.plymouth\n1 %s\n' "$ours" > "$H/alt.list"; printf '110 /usr/share/plymouth/themes/bgrt/bgrt.plymouth\n' > "$H/alt.list0"   # spinner removed since
 : > "$H/log"; L quiet boot off >/dev/null 2>&1 || :
 alt_back auto && ! grep -q -- '--set' "$H/log" && ok "default_plymouth_off_from_a_manual_choice_gone_since: no --set, ours removed, auto again" || bad "default.plymouth off manual gone" "$(cat "$H/log" "$H/alt.mode")"
 alt_fixture; L quiet boot on --yes >/dev/null 2>&1 || :; PATH=$H/lx:$PATH update-alternatives --set default.plymouth /usr/share/plymouth/themes/spinner/spinner.plymouth; : > "$H/log"

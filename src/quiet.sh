@@ -696,7 +696,7 @@ screen_extra_text() {   # screen_extra_text PATH -> its lines
     esac
 }
 # Ubuntu with initramfs-tools: its plymouth hook packs the theme default.plymouth names, not plymouthd.conf's. On registers
-# ours there at the lowest priority and sets it, the choice it found recorded first; off and a failed on put it back
+# ours there at priority 1, below the distro's themes, and sets it, the choice it found recorded first; off and a failed on put it back
 PLY_ALT=$STATE_DIR/plymouth-alternative   # "auto|manual PATH": default.plymouth as on found it
 ply_alt_ours() { echo "$ROOT/$SCREEN_DIR/$SCREEN_NAME.plymouth"; }
 ply_alt_query() { command -v update-alternatives >/dev/null 2>&1 && update-alternatives --query default.plymouth 2>/dev/null; }   # -> its Link, Status, Value and each Alternative; false when it is not there
@@ -709,7 +709,7 @@ ply_alt_put() {   # ply_alt_put FAMILY -- ours registered and set where the alte
         [ "$_av" != "$_ao" ] || { _as=auto; _av=''; }
         mkdir_private "$STATE_DIR"; printf '%s %s\n' "$_as" "$_av" > "$PLY_ALT"
     fi
-    root_do update-alternatives --install "${_al:-/usr/share/plymouth/themes/default.plymouth}" default.plymouth "$_ao" 0 >/dev/null 2>&1 \
+    root_do update-alternatives --install "${_al:-/usr/share/plymouth/themes/default.plymouth}" default.plymouth "$_ao" 1 >/dev/null 2>&1 \
         && root_do update-alternatives --set default.plymouth "$_ao" >/dev/null 2>&1 || :
     ply_alt_query > "$TMP/alt" || :
     _av=$(ply_alt_field Value) || _av=''
