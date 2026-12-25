@@ -4045,11 +4045,10 @@ for p in "$H/root/etc/mkinitcpio.d/"*.preset; do
 done
 EOF
     chmod +x "$H/lx/pacman" "$H/lx/lsinitcpio" "$H/lx/mkinitcpio"
-    sd=$H/root/usr/share/plymouth/themes/spark-shell-quiet
+    sd=$H/root/usr/share/plymouth/themes/spark-shell-quiet; ah=$H/root/etc/mkinitcpio.conf.d/zz-spark-shell-quiet.conf
 }
 tools_run() { grep -E '^(grubby|dracut|grub2?-mkconfig|mkinitcpio|update-grub|update-initramfs)' "$H/log" || :; }
 arch_screen; _a0=$(cat "$H/root/etc/default/grub"); _b0=$(root_sums); _m0=$(mode_of "$H/root/etc/default/grub"); _k0=$(cksum < "$H/root/etc/mkinitcpio.conf")
-ah=$H/root/etc/mkinitcpio.conf.d/zz-spark-shell-quiet.conf
 out=$(L quiet boot on --yes 2>&1 || :)
 [ "$(head -3 "$H/root/etc/default/grub")" = "$_a0" ] && [ "$(tail -n +4 "$H/root/etc/default/grub")" = "$(grub_ours)" ] && [ "$(mode_of "$H/root/etc/default/grub")" = "$_m0" ] \
     && [ "$(cat "$ah" 2>/dev/null)" = 'HOOKS=(base udev plymouth autodetect microcode modconf kms keyboard keymap consolefont block filesystems fsck)' ] && [ "$(cksum < "$H/root/etc/mkinitcpio.conf")" = "$_k0" ] \
@@ -4162,10 +4161,9 @@ for e in "$H/root/boot/loader/entries/"*.conf; do edit 'options ' "\$e"; done
 mkdir -p "$H/root/etc/kernel"; sed -n 's/^options //p' "$H/root/boot/loader/entries/a.conf" > "$H/root/etc/kernel/cmdline"
 EOF
     chmod +x "$H/lx/rpm" "$H/lx/grub2-script-check" "$H/lx/grubby"
-    sd=$H/root/usr/share/plymouth/themes/spark-shell-quiet
+    sd=$H/root/usr/share/plymouth/themes/spark-shell-quiet; kw=$HOME/.local/state/spark-shell/kernel-words
 }
-kw=$HOME/.local/state/spark-shell/kernel-words
-fedora_screen; _b0=$(root_sums); _a0=$(cat "$H/root/etc/default/grub"); _kv=$(uname -r); kw=$HOME/.local/state/spark-shell/kernel-words
+fedora_screen; _b0=$(root_sums); _a0=$(cat "$H/root/etc/default/grub"); _kv=$(uname -r)
 out=$(L quiet boot on --yes 2>&1 || :)
 [ "$(cat "$kw" 2>/dev/null)" = 'splash systemd.show_status=false udev.log_level=3 fbcon=nodefer' ] && grep -qx 'grubby --update-kernel=ALL --args=splash systemd.show_status=false udev.log_level=3 fbcon=nodefer' "$H/log" \
     && grep -qx 'options root=UUID=1 ro rhgb quiet loglevel=7 splash systemd.show_status=false udev.log_level=3 fbcon=nodefer' "$H/root/boot/loader/entries/b.conf" \
