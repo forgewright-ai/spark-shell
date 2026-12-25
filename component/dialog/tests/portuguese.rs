@@ -25,9 +25,9 @@ fn portuguese() {
 #[test]
 fn a_device_with_no_name_is_named_in_portuguese() {
     portuguese();
-    let rows = json!({"rows": [{"id": "out:row:output", "text": "output", "step": {"values": [
-        {"shown": "Jabra", "sent": "51", "tool": {"name": "out_use", "arguments": {"device": "51"}}},
-        {"shown": "", "sent": "53", "tool": {"name": "out_use", "arguments": {"device": "53"}}}], "at": 1, "key": "", "kind": "pick"}}]});
+    let rows = json!({"rows": [{"id": "output:row:device", "text": "output", "step": {"values": [
+        {"shown": "Jabra", "sent": "51", "tool": {"name": "output_use", "arguments": {"device": "51"}}},
+        {"shown": "", "sent": "53", "tool": {"name": "output_use", "arguments": {"device": "53"}}}], "at": 1, "key": "", "kind": "pick"}}]});
     let st = spark_dialog::model::rows(&rows.to_string()).unwrap().rows[0]
         .step
         .clone()

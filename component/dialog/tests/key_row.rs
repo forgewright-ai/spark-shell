@@ -1172,3 +1172,37 @@ fn a_lit_switch_turns_by_enter_alone_and_left_goes_back() {
     }
     assert!(seen >= 10, "the recorded pages' switches: {seen}");
 }
+
+/// The sound page's device (group two): a pick named device under its group, Enter opens its list. There the path
+/// names the pick by its group (output . device), and F9 is dimmed: a device has no actions.
+#[test]
+fn the_device_list_is_named_by_its_group_and_has_no_actions() {
+    for (label, group) in [("output", "output"), ("microphone", "microphone")] {
+        let mut a = lit(label, "device");
+        let p = a.key_places(1).expect("the four places");
+        assert!(p.enter.live && p.enter.word == "open", "{label}: {:?}", p.enter);
+        assert!(!p.actions.live, "{label}: a pick has no actions {:?}", p.actions);
+        a.hint_key(HintKey::Enter);
+        let list = a.folder.as_ref().expect("the list");
+        assert_eq!(list.2.title, format!("{group}{}device", spark_dialog::ui::SEP), "{label}");
+        let p = a.key_places(1).expect("the four places");
+        assert!(!p.actions.live, "{label}: on the list F9 is dimmed {:?}", p.actions);
+        let s = frame(&mut a, 600.0, 834.0);
+        let ws = words(&s);
+        let path: Vec<&str> = ws.iter().filter(|w| w.2 > 60.0 && w.2 < 96.0).map(|w| w.0.as_str()).collect();
+        assert!(path.join(" ").contains(group) && path.last() == Some(&"device"), "{label}: {path:?}");
+    }
+}
+
+/// A player's row (the sound page's media, group two): Enter says what it does to the player, pause or play; change
+/// is live, Left and Right skip; stop is under F9.
+#[test]
+fn a_players_row_says_pause_or_play_and_skips() {
+    let a = lit("media", "Nina Simone - Feeling Good");
+    let p = a.key_places(1).expect("the four places");
+    assert!(p.enter.live && p.enter.word == "pause", "{:?}", p.enter);
+    assert!(p.third.live && p.third.actions == [HintKey::Left, HintKey::Right], "{:?}", p.third);
+    assert!(p.actions.live, "{:?}", p.actions);
+    let a = lit("media", "A lecture on maps");
+    assert_eq!(a.key_places(1).unwrap().enter.word, "play");
+}

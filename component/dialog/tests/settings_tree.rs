@@ -109,7 +109,7 @@ fn every_row_of_the_twenty_four_pages_is_on_some_page() {
         assert_eq!(page, "connections");
         assert!(spark.contains(&id.to_string()) && !home.contains(&id.to_string()), "{id}");
     }
-    assert_eq!(page_of("mic"), "out");
+    assert_eq!(page_of("microphone"), "output");
 }
 
 /// Line 145: the wire contract names every moved row: each row MOVED names is one the provider gives, as recorded.
@@ -130,7 +130,7 @@ fn a_sections_own_name_opens_where_it_is() {
     let a = tree();
     assert_eq!(a.section_named("battery"), Some(View::Section(at(&a, "bat"))));
     assert_eq!(a.section_named("firewall"), Some(View::Section(at(&a, "firewall"))));
-    assert_eq!(a.section_named("microphone"), Some(View::Section(at(&a, "out"))));
+    assert_eq!(a.section_named("microphone"), Some(View::Section(at(&a, "output"))));
     assert_eq!(a.section_named("touchpad"), Some(View::Section(at(&a, "keyboard"))));
     assert_eq!(a.section_named("nothing"), None);
 }
@@ -234,7 +234,7 @@ fn network_starts_no_firewall_read_and_says_its_last_known_state() {
 #[test]
 fn a_moved_switch_turns_through_its_own_section() {
     for (labels, view, moved) in [
-        (&["out", "mic", "media"][..], 0, "mic"),
+        (&["output", "microphone", "media"][..], 0, "microphone"),
         (&["keyboard", "mouse", "touchpad"][..], 0, "touchpad"),
         (&["printers", "scanners"][..], 0, "scanners"),
         (&["passwords", "accounts"][..], 1, "passwords"),

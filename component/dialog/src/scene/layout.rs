@@ -571,6 +571,7 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
         accent,
         key,
         signal,
+        far,
     } = k
     else {
         return;
@@ -602,7 +603,10 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
         e -= w + m.air(END_AIR);
     }
     e = row_end(pen, c, at_end, e, nx, base, name);
-    let wx = (c.area.left + c.column).max(nx);
+    // a player's name at the volume's percent, where it stands whole there; else at the column, as any row's words
+    let past = (super::choice::CELLS + 2) as f64 * m.cw;
+    let far = *far && c.area.left + c.column + past + pen.width(words, Size::Small) <= e;
+    let wx = (c.area.left + c.column + if far { past } else { 0.0 }).max(nx);
     // a Wi-Fi network's signal: the bar's icon after the name, a space after it, as tall as the text stands
     let mark = signal.map(|v| (crate::signal::icon(v), m.up.round()));
     let mark_w = mark.map_or(0.0, |(_, side)| m.cw + side);

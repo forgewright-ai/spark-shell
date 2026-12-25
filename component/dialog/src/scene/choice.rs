@@ -124,7 +124,7 @@ const SAMPLES: usize = 5;
 const NAME_MOST: usize = 18;
 const VALUE_MOST: usize = 26;
 /// A gauge's cells: as many as the room holds up to CELLS, one at the fewest (a narrow window at a large text size).
-const CELLS: usize = 18;
+pub(super) const CELLS: usize = 18;
 /// A name's second line under its first.
 const LINE: f64 = 24.0;
 

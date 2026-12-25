@@ -216,7 +216,7 @@ mod tests {
         assert_eq!(bar.trail(), vec![PageId::Home, PageId::Place(SETTINGS_DEST), bar]);
         assert_eq!(bar.group(), Some("appearance"));
         // the merges (lines 137-143): a section taken in is on its page; battery and the firewall a level under one
-        let mic = PageId::of_section("mic").unwrap();
+        let mic = PageId::of_section("microphone").unwrap();
         assert_eq!(mic.name(), "sound");
         let bat = PageId::of_section("bat").unwrap();
         assert_eq!(bat.parent(), PageId::of_section("power"));

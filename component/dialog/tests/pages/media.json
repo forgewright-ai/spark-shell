@@ -1,21 +1,100 @@
 {
   "title": "media",
-  "state": "nothing is playing",
+  "state": "playing \u00b7 Nina Simone - Feeling Good",
   "rows": [
     {
-      "id": "media:row:none",
-      "sign": "blank",
-      "text": "nothing is playing",
-      "tool": null,
-      "more": [],
-      "columns": [],
+      "id": "media:row:mpv",
+      "sign": "dot",
+      "text": "Nina Simone - Feeling Good",
+      "tool": {
+        "name": "media_player",
+        "arguments": {
+          "player": "mpv",
+          "to": "pause"
+        },
+        "said": "pause"
+      },
+      "more": [
+        {
+          "name": "media_player",
+          "arguments": {
+            "player": "mpv",
+            "to": "stop"
+          },
+          "said": "stop"
+        }
+      ],
+      "columns": [
+        "mpv"
+      ],
       "children": null,
       "group": null,
-      "muted": true,
-      "row_kind": "note"
+      "row_kind": "does",
+      "skip": {
+        "previous": {
+          "name": "media_player",
+          "arguments": {
+            "player": "mpv",
+            "to": "previous"
+          }
+        },
+        "next": {
+          "name": "media_player",
+          "arguments": {
+            "player": "mpv",
+            "to": "next"
+          }
+        }
+      }
+    },
+    {
+      "id": "media:row:firefox.instance_1_42",
+      "sign": "blank",
+      "text": "A lecture on maps",
+      "tool": {
+        "name": "media_player",
+        "arguments": {
+          "player": "firefox.instance_1_42",
+          "to": "play"
+        },
+        "said": "play"
+      },
+      "more": [
+        {
+          "name": "media_player",
+          "arguments": {
+            "player": "firefox.instance_1_42",
+            "to": "stop"
+          },
+          "said": "stop"
+        }
+      ],
+      "columns": [
+        "firefox"
+      ],
+      "children": null,
+      "group": null,
+      "row_kind": "does",
+      "skip": {
+        "previous": {
+          "name": "media_player",
+          "arguments": {
+            "player": "firefox.instance_1_42",
+            "to": "previous"
+          }
+        },
+        "next": {
+          "name": "media_player",
+          "arguments": {
+            "player": "firefox.instance_1_42",
+            "to": "next"
+          }
+        }
+      }
     }
   ],
   "short": [
-    "media:row:none"
+    "media:row:mpv",
+    "media:row:firefox.instance_1_42"
   ]
 }

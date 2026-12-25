@@ -219,10 +219,10 @@ fn app(cur: &str, drawing: &str, thumbs: &str) -> App {
     );
     let wifi = provider("wifi", "home-wifi", json!({"title": "wifi", "rows": [], "short": []}));
     let out = provider(
-        "out",
+        "output",
         "jabra speak \u{b7} 62%",
-        json!({"title": "out", "rows": [
-            row("out:mute", "blank", "mute", Some(("out_mute", json!({}))), None)
+        json!({"title": "output", "rows": [
+            row("output:mute", "blank", "mute", Some(("output_mute", json!({}))), None)
         ], "short": []}),
     );
     let display = provider(
@@ -617,7 +617,7 @@ fn design_system_preview() {
     frames.push(ds_frame(&draw(&a).0, &pal, "home, a request: no row has that name, Ask spark lit", None));
     // what spark planned for it, in the prompt where the words were typed: Enter runs it, Esc drops it (#53)
     let mut a = app("tokyonight-night", "skyline", "/srv/look/thumbs");
-    let text = "out mute\ndisplay brightness 30".to_string();
+    let text = "output mute\ndisplay brightness 30".to_string();
     a.input = text.clone();
     a.cursor = text.chars().count();
     a.staged = Some(Staged {

@@ -397,7 +397,7 @@ pub const SETTINGS: [(&str, &str, &str); 17] = [
     ("wifi", "wi-fi", "networks"),
     ("bt", "bluetooth", "devices nearby"),
     ("lan", "network", "wired, VPN and firewall"),
-    ("out", "sound", "output, microphone and media"),
+    ("output", "sound", "output, microphone, media"),
     ("storage", "storage", "drives and free space"),
     ("keyboard", "input", "keyboard, mouse and touchpad"),
     ("printers", "printing", "printers and scanners"),
@@ -421,7 +421,7 @@ pub fn setting_group(label: &str) -> &'static str {
     match label {
         "theme" | "display" | "bar" | "home" => "appearance",
         "wifi" | "bt" | "lan" => "connect",
-        "out" | "storage" | "keyboard" | "printers" => "devices",
+        "output" | "storage" | "keyboard" | "printers" => "devices",
         _ => "you",
     }
 }
@@ -7130,6 +7130,7 @@ impl App {
                 step: None,
                 switch: None,
                 place: None,
+                skip: None,
                 page: None,
                 look: None,
                 delete: None,
@@ -7146,7 +7147,11 @@ impl App {
             })
             .collect();
         Some(Rows {
-            title: row.text.clone(),
+            // a pick named as another page's is named by its group too: output, then device
+            title: match row.group.as_ref().filter(|g| !g.is_empty() && **g != row.text) {
+                Some(g) => format!("{g}{}{}", crate::ui::SEP, row.text),
+                None => row.text.clone(),
+            },
             state: Some(st.value().to_string()),
             rows,
             ..Rows::default()
@@ -7777,7 +7782,7 @@ impl App {
         for r in &rows.rows {
             // The active sound device has no switch action. It still counts
             // when resolving a name, including a name shared by two devices.
-            if k == "name" && matches!(tool, "out_use" | "mic_use") && r.tool.is_none() && matches!(r.sign.as_str(), "check" | "dot" | "ring") {
+            if k == "name" && matches!(tool, "output_use" | "microphone_use") && r.tool.is_none() && matches!(r.sign.as_str(), "check" | "dot" | "ring") {
                 let prefix = format!("{}:show:", tool.trim_end_matches("_use"));
                 if let Some(n) = r.id.strip_prefix(&prefix).filter(|n| !n.is_empty()) {
                     if !names.iter().any(|v| v == n) {
@@ -7956,8 +7961,8 @@ impl App {
             "firewall_rule" | "firewall_remove_rule" => Some("firewall rule"),
             "firewall_enable" | "firewall_disable" | "firewall_defaults" | "firewall_confirm" | "firewall_cancel" | "firewall_undo" | "firewall_reconcile"
             | "firewall_adopt" => Some("managed firewall policy"),
-            "out_use" => Some("output"),
-            "mic_use" => Some("microphone"),
+            "output_use" => Some("output device"),
+            "microphone_use" => Some("microphone"),
             "apps_open" => Some("app"),
             "wifi_connect" | "wifi_disconnect" | "wifi_forget" => Some("network"),
             "vpn_restore" => Some("VPN recovery"),
@@ -8123,6 +8128,19 @@ impl App {
             return None;
         }
         let choices = Self::target_choices(rows, &call.name);
+        // a sound device: one sentence a noun, in the person's language (group two's words)
+        let output = call.name == "output_use";
+        if output || call.name == "microphone_use" {
+            return Some(if choices.is_empty() {
+                spark_theme::lang::tr(if output { "no output device here" } else { "no microphone here" })
+            } else {
+                let names = choices.iter().take(6).cloned().collect::<Vec<_>>().join(", ");
+                format!(
+                    "{} {names}",
+                    spark_theme::lang::tr(if output { "Which output device?" } else { "Which microphone?" })
+                )
+            });
+        }
         if choices.is_empty() {
             return Some(format!("no {} is available in the current list", noun));
         }
@@ -9852,7 +9870,8 @@ impl App {
         // the arrows change the lit row where it is an amount or a look (line 097); a pick and a switch have one key,
         // Enter, that opens the list or turns the switch; a muted setting takes no arrow: its change is dimmed with
         // its Enter (rule B 5)
-        let changes = !self.lit_muted() && row.is_some_and(|r| r.step.as_ref().is_some_and(|st| !st.names()));
+        // a player's row changes its track by the arrows (the sound page's media); one that cannot skip has them dimmed
+        let changes = !self.lit_muted() && row.is_some_and(|r| r.step.as_ref().is_some_and(|st| !st.names()) || r.skip.is_some());
         let takes = |slot: key_row::Slot| match slot {
             // files' select, dimmed on a row no check takes (#a4-space-hint)
             key_row::Slot::Third if self.files_pane_view().is_some() => self.files_lit_checkable(),
@@ -10234,7 +10253,7 @@ impl App {
                     add(&mut v, "Actions", &[HintKey::Actions]);
                 }
                 // among what the theme's words found, the arrows change a value only on a row that has one
-                let arrows = |r: &model::Row| r.step.as_ref().is_some_and(|st| !st.names());
+                let arrows = |r: &model::Row| r.step.as_ref().is_some_and(|st| !st.names()) || r.skip.is_some();
                 if rows.iter().any(|r| arrows(r)) && (!found || (self.in_list && self.lit_row().is_some_and(|(_, r)| arrows(&r)))) {
                     add(&mut v, "Change", &[HintKey::Left, HintKey::Right]);
                 }
@@ -10571,7 +10590,23 @@ impl App {
         if !self.in_list || !self.arrows_on_row() {
             return false;
         }
-        self.step_lit(up)
+        self.skip_lit(up) || self.step_lit(up)
+    }
+
+    /// Left or right on a player's row (the sound page's media): its previous or its next track, run in place, the
+    /// light kept on the row. A player that cannot skip has no skip: the arrows do what they do on any row.
+    fn skip_lit(&mut self, next: bool) -> bool {
+        if self.mode != Mode::Normal {
+            return false;
+        }
+        let Some((prov, row)) = self.lit_row() else { return false };
+        let Some((previous, ahead)) = row.skip.clone() else { return false };
+        if row.muted {
+            return true;
+        }
+        self.keep_lit = Some(row.id.clone());
+        self.set_value(prov, &row.id, Held::Moved, if next { ahead } else { previous });
+        true
     }
 
     /// Whether Left and Right act on the lit row: nothing typed, or a setting found at Home, lit, which is its own live
@@ -11058,6 +11093,10 @@ impl App {
         let on_app = self.in_list && self.picks().get(self.sel).is_some_and(app);
         if self.view == View::Apps || on_app {
             return on_app;
+        }
+        // a setting's list of values: a value has no actions, F9 dimmed (group two, the device list)
+        if matches!(&self.view, View::Folder(_, uri) if uri.starts_with(VALUES)) {
+            return false;
         }
         // a window's panel holds the page's other keys too (line 103)
         let panel = self.pixels && !self.wide && self.in_list && self.lit_row().is_some();

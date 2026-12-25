@@ -634,7 +634,7 @@ pub fn picture(a: &App, w: f64, h: f64, name: &str) {
 /// of a pick keep their names; a pick's off and a module's hidden still say the catalog's words, given as `off` and `hidden`.
 pub fn names_stay_and_our_words_are_said(off: &str, hidden: &str) {
     let net = |id: &str, text: &str| json!({"id": id, "sign": "blank", "text": text, "tool": null, "columns": []});
-    let device = |name: &str, sent: &str| json!({"shown": name, "sent": sent, "tool": {"name": "out_use", "arguments": {"name": sent}}});
+    let device = |name: &str, sent: &str| json!({"shown": name, "sent": sent, "tool": {"name": "output_use", "arguments": {"name": sent}}});
     let page = json!({"title": "wifi", "rows": [
         net("wifi:row:saved-b2b35068120a", "home"),
         net("wifi:row:near-dc71b9439001", "open"),
@@ -645,9 +645,9 @@ pub fn names_stay_and_our_words_are_said(off: &str, hidden: &str) {
         net("bt:connect bt:8d", "home"),
         net("bt:disconnect bt:7a", "open"),
         net("media:show:home", "home"),
-        {"id": "out:row:output", "sign": "blank", "text": "output", "tool": null, "row_kind": "choice",
+        {"id": "output:row:device", "sign": "blank", "text": "output", "tool": null, "row_kind": "choice",
          "step": {"values": [device("home", "0"), device("open", "1")], "at": 0, "kind": "pick"}},
-        {"id": "mic:row:input", "sign": "blank", "text": "input", "tool": null, "row_kind": "choice",
+        {"id": "microphone:row:device", "sign": "blank", "text": "input", "tool": null, "row_kind": "choice",
          "step": {"values": [device("open", "0"), device("home", "1")], "at": 0, "kind": "pick"}},
         {"id": "keyboard:row:repeat-rate", "sign": "blank", "text": "repeat rate", "tool": null, "row_kind": "amount",
          "step": {"values": [{"shown": "off", "sent": "0"}, {"shown": "15/s", "sent": "15"}], "at": 0,
