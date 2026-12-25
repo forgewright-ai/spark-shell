@@ -3413,6 +3413,9 @@ msgstr "el arranque sigue en silencio (QUIET_BOOT=no)"
 msgid "out of date:%s"
 msgstr "desactualizado:%s"
 
+msgid "the sudoers file was not read"
+msgstr "el archivo sudoers no se leyó"
+
 msgid "problems"
 msgstr "problemas"
 
@@ -10792,6 +10795,9 @@ msgstr "el terminal"
 msgid "the console"
 msgstr "la consola"
 
+msgid "seatd for the desktop"
+msgstr "seatd para el escritorio"
+
 msgid "the desktop's programs"
 msgstr "los programas del escritorio"
 
@@ -13667,3 +13673,5 @@ msgstr "red"
 
 msgid "cups client missing"
 msgstr "falta el cliente cups"
+msgid "boot: not updated -- spark-shell quiet boot %s"
+msgstr "boot: no actualizado -- spark-shell quiet boot %s"

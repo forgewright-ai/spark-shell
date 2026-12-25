@@ -44,8 +44,7 @@
 - Wi-fi with no service running, and printing with no CUPS client or
   CUPS not answering, are one fact each, the cause its muted value,
   and no row to choose.
-- A dimmed pick's chevron is dimmed too. Rules are added, changed and
-  removed while the firewall is off, as v0.238.1 did.
+- A dimmed pick's chevron is dimmed too.
 - Bluetooth: find new devices stands apart from the devices, a
   device's forget wears its key, and on a turned screen a lit
   device's actions show beside the page, as a printer's do.
@@ -190,6 +189,45 @@
   plural.
 - A low battery notification says Battery at 15%, and at 5% plug in or
   save your work.
+## v0.238.3
+
+- The first screen of `spark-shell on` in Portuguese and Spanish: a
+  long label no longer runs into its text, and the columns follow the
+  longest label. The line that asks for sudo is now whole in the
+  person's language.
+- When the login screen takes the first console (tty1) but a later
+  step of it fails, `spark-shell on` still ends by saying to restart,
+  not to log in on tty1.
+- README: the install says to install git first, with the command for
+  each Linux family and for a Mac.
+- `spark-shell update` and `spark-shell on terminal --yes` never
+  change the boot: they write no GRUB or kernel command line file and
+  rebuild no boot image. Where a quiet boot is not as the new release
+  sets it, they say so in one row, and `spark-shell quiet boot on`
+  applies it.
+- Pairing a Bluetooth device that asks two things one after the other
+  shows both questions. The second could be lost, and the pairing then
+  waited up to two minutes.
+
+## v0.238.2
+
+- `spark-shell on --yes` with no terminal to answer the package
+  manager, such as over ssh, stops at the packages it could not
+  install, names them and says to run `spark-shell on` at a terminal,
+  and ends with an error. It no longer fetches the large downloads or
+  says the desktop and the login screen are set up.
+- At its end `spark-shell on` names only the parts that are set up. A
+  part with a step left to do is no longer listed under "Set up", and
+  "Restart to reach the login screen" shows only once the login screen
+  is set up.
+- `spark-shell on` ends as finished when the restart it offers is
+  refused. It prints the reason, then "Restart to reach the login
+  screen."
+- `spark-shell check` no longer says the login screen is out of date
+  after the first login with one screen, where sudo asks a password.
+- On Void, `spark-shell check` no longer says the login screen's
+  sudoers file is out of date when sudo asks a password to read it.
+  Its login row says the file was not read.
 
 ## v0.238.1
 
