@@ -432,9 +432,13 @@ fn drawn(pen: &mut Pen, c: &Choice, at: At) {
         Laid::Pick(value, chevron) => {
             // in a list narrower than the window the value still ends before the chevron and the air before it
             let reach = (m.px(16.0) * 12.0 / 16.0).round();
-            let value = pen.fit(value, Size::Main, at.end - reach - m.px(AIR) - x);
-            let accent = pen.t.accent;
-            pen.text(x, base, &value, Size::Main, accent, false);
+            // no room for a letter and the ellipsis (40 points in a small window): no value, never an ellipsis on the chevron
+            let room = at.end - reach - m.px(AIR) - x;
+            if room >= 2.0 * m.sw {
+                let value = pen.fit(value, Size::Main, room);
+                let accent = pen.t.accent;
+                pen.text(x, base, &value, Size::Main, accent, false);
+            }
             if *chevron {
                 let muted = pen.t.muted;
                 pen.opens_at(at.end, (base - m.px(6.0)).floor(), muted);

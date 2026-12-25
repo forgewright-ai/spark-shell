@@ -10716,6 +10716,14 @@ printf 'home\ticons off\thome shows names\ntheme\ticons on\thome shows icons\nth
 st=0; _swi=$(sh "$SH" theme icons on 2>&1) || st=$?; _swr=$(sh "$SH" panel undo all 2>&1) || :; _sw3=$(sh "$SH" home show 2>&1) || :
 [ "$st" = 1 ] && [ "$_swi" = "spark-shell theme: home's icons or names are spark-shell home show icons, names or theme" ] && grep -qx 'HOME_SHOW=icons' "$_ocf" && [ "$_sw3" = 'home shows icons' ] && [ ! -s "$_swu/undo" ] \
     && ok "bar words item 3: theme icons is refused with the words of today, and an undo of v0.236.1 (home icons off, theme icons on, theme glyphs with no word it took) runs as home show steps and lands in HOME_SHOW over the old line" || bad "show undo across" "$st $_swi | $_swr | $_sw3 | $(cat "$_ocf") | $(cat "$_swu/undo" 2>&1)"
+# the converted steps are the journal before any runs: with a line the conversion drops and a step that fails after a
+# finished one, the journal keeps the failed step alone, and the next undo never runs the finished one again
+printf 'DESKTOP=sway\nHOME_SHOW=icons\n' > "$_ocf"
+printf 'theme\tglyphs maybe\tthe bar shows names\nhome\ticons off\thome shows names\nbar\trestore x\tthe bar as it was\n' > "$_swu/undo"
+_sx1=$(sh "$SH" panel undo all 2>&1) || :; _sxu=$(cat "$_swu/undo" 2>&1); _sx2=$(sh "$SH" panel undo all 2>&1) || :
+[ "$(printf '%s\n' "$_sx1" | sed -n 1p)" = "$(printf '\342\234\223') home shows names" ] && [ "$_sxu" = "$(printf 'bar\trestore x\tthe bar as it was')" ] \
+    && ! printf '%s\n' "$_sx2" | grep -q 'home shows' && grep -qx 'HOME_SHOW=names' "$_ocf" \
+    && ok "bar words undo: a journal of v0.236.1 is written in today's steps before any runs, so with a dropped line and a second step that fails, the next undo runs the failed step alone, never the finished one" || bad "undo journal converted first" "$_sx1 | $_sxu | $_sx2 | $(cat "$_ocf")"
 rm -f "$_swu/undo"
 # no theme ever set the pad's view, so a WINPAD_VIEW line is the person's (red, #201): before spark-shell on, at it with a
 # THEME_OWN line and without one, a theme that gives PAD_SHOW=icons leaves the pad in names
