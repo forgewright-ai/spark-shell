@@ -295,7 +295,7 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 4	desktop entry via GIO; package data from %s
 4	desktop entry; package metadata unavailable
 10	dialog
-10	dialog	row
+10	dialog	part
 4	dictation; the speech models, %s
 3	disconnect this device. it stays paired.
 7	dismiss the %s on the screen
@@ -507,7 +507,7 @@ A	loading…
 6	open takes a note's name
 10	open the lit module's own settings
 4,10	open the row under it; a file, a window or a copied entry is lit first, and a second click opens it
-10	pad	row
+10	pad	part
 6,10	pad %s takes one app id
 3,10	pad %s: an app id is letters, digits, dots, _, + and -, 1 to 255, not starting with - or .
 6,10	pad header takes on or off
