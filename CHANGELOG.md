@@ -29,6 +29,9 @@
 - Help's words follow the system's: appearance, sound and display,
   calendar and notes, typing and system as groups; snap a window,
   restore a file, capture the screen, log out or shut down.
+- In a terminal, a home or settings row whose name is longer than
+  its column keeps a space before its line: time & language, and
+  espacos de trabalho in Portuguese, no longer run into it.
 
 ## v0.238.1
 
