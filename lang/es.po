@@ -12235,6 +12235,44 @@ msgstr "abierto ahora: ciérralo y ejecuta spark-shell off de nuevo"
 msgid "could not be written now: run spark-shell off again"
 msgstr "no se pudo escribir ahora: ejecuta spark-shell off de nuevo"
 
+msgid "greetd has no PAM file -- install greetd again"
+msgstr "greetd no tiene archivo PAM -- instala greetd de nuevo"
+
+msgid "graphical.target as the default target, which starts the login screen (now %s, sudo)"
+msgstr "graphical.target como destino predeterminado, que inicia la pantalla de inicio de sesión (ahora %s, sudo)"
+
+msgid "the default target is graphical.target from the next boot (it was %s)"
+msgstr "el destino predeterminado es graphical.target desde el próximo arranque (era %s)"
+
+msgid "the default target was not set -- spark-shell on login"
+msgstr "no se cambió el destino predeterminado -- spark-shell on login"
+
+msgid "the default target is %s again from the next boot"
+msgstr "el destino predeterminado vuelve a ser %s desde el próximo arranque"
+
+msgid "the default target is not back -- spark-shell off login"
+msgstr "el destino predeterminado no volvió -- spark-shell off login"
+
+msgid "the login screen starts with graphical.target, and the default target is %s"
+msgstr "la pantalla de inicio de sesión se inicia con graphical.target, y el destino predeterminado es %s"
+
+msgid "native network operations need polkit"
+msgstr "las operaciones nativas de red necesitan polkit"
+
+msgid "native network operations need pkexec"
+msgstr "las operaciones nativas de red necesitan pkexec"
+
+msgid "native firewall operations need polkit"
+msgstr "las operaciones nativas del cortafuegos necesitan polkit"
+
+msgid "native firewall operations need pkexec"
+msgstr "las operaciones nativas del cortafuegos necesitan pkexec"
+
+msgid "pkexec is not installed"
+msgstr "pkexec no está instalado"
+
+msgid "na (no Bluetooth adapter)"
+msgstr "na (sin adaptador Bluetooth)"
 msgid "minimized windows"
 msgstr "ventanas minimizadas"
 

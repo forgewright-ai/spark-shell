@@ -471,10 +471,12 @@ st=${SPARK_SHELL_ROOT:-$HOME/root}/units
 mkdir -p "$st"
 echo "systemctl $*" >> "$HOME/log"
 case $1 in
-    enable) touch "$st/$2" ;;
+    enable) [ ! -e "$st/refuse-$2" ] || exit 1; touch "$st/$2" ;;
     disable) rm -f "$st/$2" ;;
     is-enabled) [ -e "$st/$2" ] ;;
     is-active) [ -e "$st/active-$2" ] ;;
+    get-default) if [ -e "$st/default" ]; then cat "$st/default"; else echo graphical.target; fi ;;
+    set-default) echo "$2" > "$st/default" ;;
 esac
 EOF
     chmod +x "$H/lx"/*
@@ -4703,9 +4705,10 @@ cat > "$_dk/spark-bar" <<DOCKBAR
 #!/bin/sh
 [ "\$1" = keyboard ] || exit 2
 # the room's height is written aside and renamed into place: the stand-in sway reads it at any moment, and once read
-# the file this had emptied and not yet written (a room of 0, "-32 pixels", Debian, 2026-12-16)
-echo \$\$ > "\$2"; printf '653' > "$_dk/area_h.new"; mv "$_dk/area_h.new" "$_dk/area_h"
+# the file this had emptied and not yet written (a room of 0, "-32 pixels", Debian, 2026-12-16). The trap first, then
+# the pid and the room: told of them, the caller may stop it at once, and a TERM before the trap left both (Debian, 2026-12-25)
 trap "printf 1044 > '$_dk/area_h.new'; mv '$_dk/area_h.new' '$_dk/area_h'; rm -f \"\$2\"; exit 0" TERM
+echo \$\$ > "\$2"; printf '653' > "$_dk/area_h.new"; mv "$_dk/area_h.new" "$_dk/area_h"
 while :; do sleep 0.2; done
 DOCKBAR
 chmod +x "$_dk/bin/swaymsg" "$_dk/spark-bar"
@@ -6550,11 +6553,11 @@ _wf=$(printf '%s\n' "$out" | sed -n '/^  font /,/^  in all /p'); out=$(printf '%
 case $(uname -m) in
     x86_64|amd64) _wfw="  font         Monaspace's other faces from GitHub to your fonts, 56 MB, sha256
                checked
-  voice        the speech models from GitHub (sherpa-onnx), 645 MB, sha256
-               checked, for dictation
+  voice        the speech models from GitHub and Hugging Face (sherpa-onnx),
+               806 MB, sha256 checked, for dictation
   programs     spark-shell's own from its release (the dialog, bar and four
                more), 8 MB, sha256 checked
-  in all       about 708 MB to fetch, the packages aside" ;;
+  in all       about 870 MB to fetch, the packages aside" ;;
     *) _wfw="  font         Monaspace's other faces from GitHub to your fonts, 56 MB, sha256
                checked
   in all       about 56 MB to fetch, the packages aside" ;;
@@ -11629,7 +11632,8 @@ else
     sed "s/^DIALOG_SHA256_X86_64_LINUX_GNU=.*/DIALOG_SHA256_X86_64_LINUX_GNU=$sha/" "$REPO/component/dialog/dialog.env" > "$C/component/dialog/dialog.env"
     printf '#!/bin/sh\nexit 0\n' > "$H/stub-ear"; sha_ear=$(sum256 "$H/stub-ear")
     sed "s/^EAR_SHA256_X86_64_LINUX_GNU=.*/EAR_SHA256_X86_64_LINUX_GNU=$sha_ear/" "$REPO/component/ear/ear.env" > "$C/component/ear/ear.env"
-    # the engine's two archives, each with its files under a folder of their own: the install takes them flat
+    # the engine's archives, each with its files under a folder of their own: the install takes them flat; the rewriting
+    # model's four files in a folder, as its fixed revision serves them
     python3 -I -c 'import io, os, sys, tarfile
 h = sys.argv[1]
 os.makedirs(h + "/assets", exist_ok=True)
@@ -11647,13 +11651,14 @@ with tarfile.open(h + "/assets/punct.tar.bz2", "w:bz2") as t:
     for f in ("model.onnx", "bpe.vocab"):
         put(t, "punct/" + f, f)
     put(t, "punct/README.md", "not wanted")
-with tarfile.open(h + "/assets/rewrite.tar.bz2", "w:bz2") as t:
-    for f in ("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"):
-        put(t, "rewrite/" + f, f)
-    put(t, "rewrite/test_wavs/0.wav", "not wanted")' "$H"
+os.makedirs(h + "/assets/rewrite", exist_ok=True)
+for f in ("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"):
+    with open(h + "/assets/rewrite/" + f, "w") as o:
+        o.write(f)' "$H"
     sha_rt=$(sum256 "$H/assets/runtime.tar.bz2"); sha_md=$(sum256 "$H/assets/model.tar.bz2")
-    sha_pn=$(sum256 "$H/assets/punct.tar.bz2"); sha_rw=$(sum256 "$H/assets/rewrite.tar.bz2")
-    sed "s/^VOICE_RUNTIME_SHA256=.*/VOICE_RUNTIME_SHA256=$sha_rt/; s/^VOICE_MODEL_SHA256=.*/VOICE_MODEL_SHA256=$sha_md/; s/^VOICE_PUNCT_SHA256=.*/VOICE_PUNCT_SHA256=$sha_pn/; s/^VOICE_REWRITE_SHA256=.*/VOICE_REWRITE_SHA256=$sha_rw/" "$REPO/src/voice.sh" > "$C/src/voice.sh"
+    sha_pn=$(sum256 "$H/assets/punct.tar.bz2"); sha_rw=''
+    for _f in encoder.int8.onnx decoder.int8.onnx joiner.int8.onnx tokens.txt; do sha_rw="$sha_rw${sha_rw:+ }$_f:$(sum256 "$H/assets/rewrite/$_f")"; done
+    sed "s/^VOICE_RUNTIME_SHA256=.*/VOICE_RUNTIME_SHA256=$sha_rt/; s/^VOICE_MODEL_SHA256=.*/VOICE_MODEL_SHA256=$sha_md/; s/^VOICE_PUNCT_SHA256=.*/VOICE_PUNCT_SHA256=$sha_pn/; s/^VOICE_REWRITE_SHA256=.*/VOICE_REWRITE_SHA256='$sha_rw'/" "$REPO/src/voice.sh" > "$C/src/voice.sh"
     ssh-keygen -q -t ed25519 -N '' -C '' -f "$H/key" >/dev/null
     printf 'spark-shell-release namespaces="git" %s\n' "$(cut -d' ' -f1,2 "$H/key.pub")" > "$C/allowed-signers"
     g() { git -C "$C" -c user.name=test -c user.email=you@example.com -c gpg.format=ssh -c "user.signingkey=$H/key" "$@"; }   # spark:allow-secret (a scratch key, made here)
@@ -11719,14 +11724,14 @@ with tarfile.open(h + "/assets/rewrite.tar.bz2", "w:bz2") as t:
     # the voice's install (v0.144): the ear for the signed tag, then the engine's library and its model, each
     # checked by its sha256 and taken flat out of its archive; a file that does not match installs nothing
     ear_dir=$H/.local/share/spark-shell/ear; ear_bin=$H/.local/share/spark-shell/spark-ear
-    voice_on() { SPARK_SHELL_DIALOG_URL="file://$H/assets" SPARK_SHELL_VOICE_RUNTIME_URL="file://$H/assets/runtime.tar.bz2" SPARK_SHELL_VOICE_MODEL_URL="file://$H/assets/model.tar.bz2" SPARK_SHELL_VOICE_PUNCT_URL="file://$H/assets/punct.tar.bz2" SPARK_SHELL_VOICE_REWRITE_URL="file://$H/assets/rewrite.tar.bz2" sh "$C/spark-shell" on terminal "$@" 2>&1; }
+    voice_on() { SPARK_SHELL_DIALOG_URL="file://$H/assets" SPARK_SHELL_VOICE_RUNTIME_URL="file://$H/assets/runtime.tar.bz2" SPARK_SHELL_VOICE_MODEL_URL="file://$H/assets/model.tar.bz2" SPARK_SHELL_VOICE_PUNCT_URL="file://$H/assets/punct.tar.bz2" SPARK_SHELL_VOICE_REWRITE_URL="file://$H/assets/rewrite/" sh "$C/spark-shell" on terminal "$@" 2>&1; }
     rm -rf "$ear_dir" "$ear_bin"
     out=$(voice_on --dry-run || :); _vfd=$(printf '%s\n' "$out" | grep -c '^fetch ' || :)
-    printf '%s\n' "$out" | grep -q '^would  voice        fetch spark-ear for v9.9 and its models (sherpa-onnx 2.0.1, English, 645 MB: the words as you speak, their punctuation, and the line read again at the end), the sha256 of each checked$' \
+    printf '%s\n' "$out" | grep -q '^would  voice        fetch spark-ear for v9.9 and its models (sherpa-onnx 2.0.1, English, 806 MB: the words as you speak, their punctuation, and the line read again at the end), the sha256 of each checked$' \
         && [ ! -e "$ear_bin" ] && ok "on --dry-run: the voice says what it would fetch and fetches nothing (v0.144)" || bad "voice dry" "$(printf '%s\n' "$out" | grep voice)"
     out=$(voice_on --yes || :)
     # each fetch says it starts, with its size where spark-shell pins one, so no step is silent for minutes; a dry run fetches nothing and says none
-    [ "$(printf '%s\n' "$out" | grep '^fetch  voice ' | tr '\n' '|')" = "fetch  voice        the ear|fetch  voice        the engine's library, 10 MB|fetch  voice        the model, 103 MB|fetch  voice        the punctuation model, 31 MB|fetch  voice        the rewriting model, 501 MB|" ] && [ "$_vfd" = 0 ] \
+    [ "$(printf '%s\n' "$out" | grep '^fetch  voice ' | tr '\n' '|')" = "fetch  voice        the ear|fetch  voice        the engine's library, 10 MB|fetch  voice        the model, 103 MB|fetch  voice        the punctuation model, 31 MB|fetch  voice        the rewriting model, 663 MB|" ] && [ "$_vfd" = 0 ] \
         && ok "on: voice's five fetches each print a row as they start, four with their size; a dry run prints none" || bad "voice fetch rows" "$_vfd $(printf '%s\n' "$out" | grep '^fetch ')"
     printf '%s\n' "$out" | grep -q "^ok     voice        spark-ear and its models installed ($ear_dir), sha256 checked$" \
         && [ -x "$ear_bin" ] && [ "$(sum256 "$ear_bin")" = "$sha_ear" ] \
@@ -11735,8 +11740,11 @@ with tarfile.open(h + "/assets/rewrite.tar.bz2", "w:bz2") as t:
         && [ "$(cat "$ear_dir/punct/bpe.vocab")" = 'bpe.vocab' ] && [ -f "$ear_dir/punct/model.onnx" ] \
         && [ "$(cat "$ear_dir/rewrite/tokens.txt")" = 'tokens.txt' ] && [ -f "$ear_dir/rewrite/encoder.int8.onnx" ] \
         && [ ! -e "$ear_dir/lib/c-api.h" ] && [ ! -e "$ear_dir/model/test_wavs" ] && [ ! -e "$ear_dir/lib/sherpa" ] \
-        && [ ! -e "$ear_dir/punct/README.md" ] && [ ! -e "$ear_dir/rewrite/test_wavs" ] \
+        && [ ! -e "$ear_dir/punct/README.md" ] \
         && ok "on: the ear fetched for the signed tag, its engine and its three models checked and taken flat, nothing else out of the archives (v0.146)" || bad "voice install" "$(printf '%s\n' "$out" | grep voice) $(find "$ear_dir" 2>/dev/null | head -8)"
+    [ "$(ls "$ear_dir/rewrite" | tr '\n' ' ')" = 'decoder.int8.onnx encoder.int8.onnx joiner.int8.onnx pin tokens.txt ' ] && [ "$(cat "$ear_dir/rewrite/pin")" = "$sha_rw" ] \
+        && [ "$(cat "$ear_dir/rewrite/joiner.int8.onnx")" = joiner.int8.onnx ] && [ ! -e "$ear_dir/rewrite.new" ] \
+        && ok "on: the rewriting model's four files fetched one by one from their folder, each checked by its sha256, put in place whole with the four as its pin" || bad "voice rewrite files" "$(ls -a "$ear_dir/rewrite" "$ear_dir/rewrite.new" 2>&1 | tr '\n' ' ')"
     printf '#!/bin/sh\nexit 0\n' > "$H/.local/bin/wtype"; chmod +x "$H/.local/bin/wtype"   # a desktop has it; the check says so when it does not
     out=$(SPARK_SHELL_DIALOG_URL="file://$H/assets" sh "$C/spark-shell" check 2>&1 || :)
     printf '%s\n' "$out" | grep -q "^ok     voice        spark-ear and its models ($ear_dir)$" \
@@ -11753,7 +11761,7 @@ with tarfile.open("assets/runtime.tar.bz2", "w:bz2") as t: t.add("rt")')
     out=$(voice_on --dry-run || :); printf '%s\n' "$out" | grep -q "^ok     voice        spark-ear and its models, as pinned ($ear_dir)$" || _vb="$_vb [again: $(printf '%s\n' "$out" | grep voice)]"
     # an install from before the pins were kept: right while the pin is one of then, fetched again once it is not
     rm -f "$ear_dir"/*/pin; out=$(voice_on --dry-run || :); printf '%s\n' "$out" | grep -q '^would  voice        fetch spark-ear' || _vb="$_vb [no pin kept, another one now: $(printf '%s\n' "$out" | grep voice)]"
-    _vp=$(sed -n 's/^VOICE_[A-Z]*_SHA256=\([0-9a-f]*\).*/\1/p' "$C/src/voice.sh" | paste -sd' ' -); sed -i.bak "s/^VOICE_PINS_THEN=.*/VOICE_PINS_THEN='$_vp'/" "$C/src/voice.sh"
+    _vp=$(sed -n -e 's/^VOICE_[A-Z]*_SHA256=\([0-9a-f]\{64\}\)$/\1/p' -e 's/^VOICE_REWRITE_THEN=\([0-9a-f]\{64\}\) .*/\1/p' "$C/src/voice.sh" | paste -sd' ' -); sed -i.bak "s/^VOICE_PINS_THEN=.*/VOICE_PINS_THEN='$_vp'/" "$C/src/voice.sh"
     out=$(voice_on --dry-run || :); printf '%s\n' "$out" | grep -q "^ok     voice        spark-ear and its models, as pinned ($ear_dir)$" || _vb="$_vb [no pin kept, the one of then: $(printf '%s\n' "$out" | grep voice)]"
     cp "$H/voice.keep" "$C/src/voice.sh"; rm -f "$C/src/voice.sh.bak"; cp "$H/runtime.keep" "$H/assets/runtime.tar.bz2"; mv "$H/punct.keep" "$H/assets/punct.tar.bz2"
     [ "$(sed -n "s/^VOICE_PINS_THEN='\(.*\)'$/\1/p" "$REPO/src/voice.sh" | tr ' ' '\n' | grep -cE '^[0-9a-f]{64}$')" = 4 ] || _vb="$_vb [the pins of then are four]"
@@ -11763,6 +11771,38 @@ with tarfile.open("assets/runtime.tar.bz2", "w:bz2") as t: t.add("rt")')
     printf '%s\n' "$out" | grep -q '^todo   voice        the model fetched is not the one spark-shell pins: not installed$' \
         && [ ! -e "$ear_dir/model/tokens.txt" ] && ok "on: a model with another sha256 is refused, none installed (v0.144)" || bad "voice tampered" "$(printf '%s\n' "$out" | grep voice)"
     cp "$H/model.keep" "$H/assets/model.tar.bz2"
+    # the rewriting model: a wrong sha256 on any of its four files installs none of them and leaves none fetched
+    _vb=''
+    for _f in encoder.int8.onnx decoder.int8.onnx joiner.int8.onnx tokens.txt; do
+        rm -rf "$ear_dir/rewrite"; cp "$H/assets/rewrite/$_f" "$H/rewrite.keep"; printf 'x' >> "$H/assets/rewrite/$_f"
+        out=$(voice_on --yes || :); cp "$H/rewrite.keep" "$H/assets/rewrite/$_f"
+        printf '%s\n' "$out" | grep -qx 'todo   voice        the rewriting model fetched is not the one spark-shell pins: not installed' \
+            && [ ! -e "$ear_dir/rewrite" ] && [ ! -e "$ear_dir/rewrite.new" ] || _vb="$_vb [$_f: $(printf '%s\n' "$out" | grep voice) $(ls "$ear_dir" | tr '\n' ' ')]"
+    done
+    [ -z "$_vb" ] && ok "on: a rewriting model file with another sha256, each of the four in turn, is refused and none of the four is left" || bad "voice rewrite tampered" "$_vb"
+    # a fetch that stopped halfway leaves rewrite.new alone, which is no model: the next on starts it over and puts the four in place
+    mkdir -p "$ear_dir/rewrite.new"; printf 'half' > "$ear_dir/rewrite.new/encoder.int8.onnx"; cp "$H/assets/rewrite/decoder.int8.onnx" "$ear_dir/rewrite.new/"
+    out=$(SPARK_SHELL_DIALOG_URL="file://$H/assets" sh "$C/spark-shell" check 2>&1 || :); _vb=''
+    printf '%s\n' "$out" | grep -qx 'FAIL   voice        the rewriting model is missing -- spark-shell on desktop' || _vb="$_vb [check: $(printf '%s\n' "$out" | grep voice)]"
+    out=$(voice_on --yes || :)
+    printf '%s\n' "$out" | grep -q "^ok     voice        spark-ear and its models installed ($ear_dir), sha256 checked$" || _vb="$_vb [on: $(printf '%s\n' "$out" | grep voice)]"
+    [ "$(cat "$ear_dir/rewrite/encoder.int8.onnx")" = encoder.int8.onnx ] && [ "$(cat "$ear_dir/rewrite/pin")" = "$sha_rw" ] && [ ! -e "$ear_dir/rewrite.new" ] || _vb="$_vb [files: $(ls -a "$ear_dir" | tr '\n' ' ')]"
+    [ -z "$_vb" ] && ok "on: a rewriting model fetch that stopped halfway is no model to check, and the next on starts it over and installs the four" || bad "voice rewrite halfway" "$_vb"
+    # a machine that has the model from the archive of then, with its pin and with none: nothing fetched, check ok
+    _vt=$(sed -n 's/^VOICE_REWRITE_THEN=\([0-9a-f]\{64\}\) .*/\1/p' "$C/src/voice.sh"); _vb=''
+    [ "$_vt" = 99f63605b3a85a54c250c0869670a687b7d6598a47bf2421515e1f839a76e150 ] || _vb="$_vb [then: $_vt]"
+    rm -f "$ear_dir"/rewrite/*; for _f in encoder.int8.onnx decoder.int8.onnx joiner.int8.onnx tokens.txt; do printf 'then' > "$ear_dir/rewrite/$_f"; done
+    mv "$H/assets/rewrite" "$H/rewrite.away"
+    for _vk in pin none; do
+        if [ "$_vk" = pin ]; then printf '%s\n' "$_vt" > "$ear_dir/rewrite/pin"; else rm -f "$ear_dir/rewrite/pin"; fi
+        out=$(voice_on --yes || :)
+        printf '%s\n' "$out" | grep -q '^fetch  voice \|^todo   voice ' && _vb="$_vb [$_vk on: $(printf '%s\n' "$out" | grep voice)]"
+        [ "$(cat "$ear_dir/rewrite/encoder.int8.onnx")" = 'then' ] || _vb="$_vb [$_vk: the model of then replaced]"
+        out=$(SPARK_SHELL_DIALOG_URL="file://$H/assets" sh "$C/spark-shell" check 2>&1 || :)
+        printf '%s\n' "$out" | grep -qx "ok     voice        spark-ear and its models ($ear_dir)" || _vb="$_vb [$_vk check: $(printf '%s\n' "$out" | grep voice)]"
+    done
+    mv "$H/rewrite.away" "$H/assets/rewrite"
+    [ -z "$_vb" ] && ok "on: a rewriting model from the archive of then, with its pin and with none, is the model: nothing fetched, check ok" || bad "voice rewrite then" "$_vb"
     rm -rf "$ear_dir" "$ear_bin"
     # spark's MCP list (issue 8): each provider put on it through spark mcp add; a server of yours under one of the names stays; an older clone's line is replaced
     cat > "$H/.local/bin/spark" <<'STUB'
@@ -11933,7 +11973,7 @@ if want 22b; then
 # engines stand-ins that write their words and stay up, curl's health answer a file. No socket is made.
 # each file on desktop fetches has its bytes beside its sha256, the two moving together: the consent screen and the fetch's own row read the size from there
 grep -q '^NEON_SHA256=ab66d71be751495f679727332a3345597943bd4d7beebca03f5cde04bf994de7 ' "$REPO/src/font.sh" && grep -q '^NEON_SIZE=55607551 ' "$REPO/src/font.sh" \
-    && [ "$(grep -A1 '^VOICE_[A-Z]*_SHA256=' "$REPO/src/voice.sh" | grep -o '^VOICE_[A-Z]*_SIZE=[0-9]*' | tr '\n' ' ')" = 'VOICE_RUNTIME_SIZE=9710131 VOICE_MODEL_SIZE=102813625 VOICE_PUNCT_SIZE=30667839 VOICE_REWRITE_SIZE=501350460 ' ] \
+    && [ "$(grep -A1 '^VOICE_[A-Z]*_SHA256=' "$REPO/src/voice.sh" | grep -o '^VOICE_[A-Z]*_SIZE=[0-9]*' | tr '\n' ' ')" = 'VOICE_RUNTIME_SIZE=9710131 VOICE_MODEL_SIZE=102813625 VOICE_PUNCT_SIZE=30667839 VOICE_REWRITE_SIZE=663043117 ' ] \
     && ok "sizes: the font's zip and voice's four files each have their bytes on the line after their sha256" || bad "pinned sizes" "$(grep -n '_SIZE=' "$REPO/src/font.sh" "$REPO/src/voice.sh")"
 # every download spark-shell makes is one the consent screen names: each address a download reads maps to the size the
 # screen adds up, so a fetch added with no row on the screen fails here. A download is a curl -fsSL line or a call of the
@@ -11960,8 +12000,8 @@ _fn=$(printf '%s\n' "$_fd" | grep -c . || :); _fc=$(printf '%s\n' "$_fd" | grep 
 _fu=$(printf '%s\n' "$_fd" | grep -v '\$[A-Z_]*_URL' | grep -vxF "$_fh" | grep -vxF "${_fvc:-none}" | grep -c . || :)
 _fhn=$(sed -n '/^fetch_to()/,/^}/p' "$REPO/src/core.sh" | grep -cxF "$_fh" || :)
 [ -z "$_fm" ] && [ "$_fa" = 'DIALOG_URL NEON_URL SEMANTIC_URL VOICE_MODEL_URL VOICE_PUNCT_URL VOICE_REWRITE_URL VOICE_RUNTIME_URL ' ] && [ "$_fu" = 0 ] && [ "$_fhn" = 1 ] && [ -n "$_fvc" ] \
-    && [ "$_fc" = 7 ] && [ "$_fk" = 3 ] \
-    && ok "fetches: every address a download reads has its size on the consent screen (the font, the search model, voice's four files, the release's programs); the one line with no address is fetch_to's curl, https alone, a stall limit and two retries" || bad "a fetch the consent screen does not name" "missing:$_fm | addresses: $_fa| downloads with no named address: $_fu of $_fn | the helper's line: $_fhn | fetch_to calls: $_fc of 7 | curl -fsSL lines: $_fk of 3"
+    && [ "$_fc" = 8 ] && [ "$_fk" = 3 ] \
+    && ok "fetches: every address a download reads has its size on the consent screen (the font, the search model, voice's four files, the release's programs); the one line with no address is fetch_to's curl, https alone, a stall limit and two retries" || bad "a fetch the consent screen does not name" "missing:$_fm | addresses: $_fa| downloads with no named address: $_fu of $_fn | the helper's line: $_fhn | fetch_to calls: $_fc of 8 | curl -fsSL lines: $_fk of 3"
 _fo=$(grep -n '\(^\|[ ;(|&]\)\(wget\|aria2c\) ' "$REPO"/src/*.sh "$REPO/spark-shell" | grep -v 'src/core.sh:[0-9]*:mkdir touch ' || :)
 [ -z "$_fo" ] && ok "fetches: no download goes around curl (no wget, no aria2c), so the check above sees every one" || bad "a download by another program" "$_fo"
 grep -qx 'SEMANTIC_SHA256=2188ac1deca4b77dffefd603c2776a9d76d9d74ec01841392982ebb840b09135' "$SRC" && grep -qx 'SEMANTIC_SIZE=309855456   # bytes, 310 MB' "$SRC" \
@@ -12438,6 +12478,60 @@ EOF
     mkdir -p "$H/root/etc/pam.d" "$H/root/etc/default"; printf 'LANG=pt_PT.UTF-8\n' > "$H/root/etc/default/locale"; printf '#%%PAM-1.0\nsession include system-auth\n' > "$H/root/etc/pam.d/greetd"; cp "$H/root/etc/pam.d/greetd" "$H/greetd.pam"
     LC on login --yes >/dev/null 2>&1 || :; cmp -s "$H/root/etc/pam.d/greetd" "$H/greetd.pam" && ok "Fedora: its language comes from /etc/profile.d: greetd's PAM file is left alone" || bad "fedora locale" "$(cat "$H/root/etc/pam.d/greetd")"
     out=$(LC check 2>&1 || :); printf '%s\n' "$out" | grep -q '^ok     login        the login screen takes tty1 at boot, tty2 keeps the console login$' && ok "Fedora: check says the login screen is set up" || bad "fedora check" "$(printf '%s\n' "$out" | grep login)"
+    # Fedora 45 and Tumbleweed ship greetd's PAM file in /usr/lib/pam.d alone (a cat of /etc's ended the install there): on
+    # login reads it there and writes to a copy in /etc, which off login takes away while it is the copy as made; with no
+    # file at all, one line and the run goes on
+    lv=$H/root/usr/lib/pam.d; mkdir -p "$lv"; rm -f "$H/root/etc/pam.d/greetd"
+    printf '#%%PAM-1.0\nauth substack system-auth\nsession include system-auth\n' > "$lv/greetd"; cp "$lv/greetd" "$H/greetd.pam"
+    printf '#%%PAM-1.0\nauth include login\n' > "$lv/greetd-greeter"; printf '#%%PAM-1.0\nauth required pam_unix.so\n' > "$H/root/etc/pam.d/system-auth"
+    printf '#!/bin/sh\nexit 0\n' > "$H/lx/gnome-keyring-daemon"; chmod +x "$H/lx/gnome-keyring-daemon"
+    st=0; out=$(LC on login --yes 2>&1) || st=$?
+    [ "$st" -eq 0 ] && printf '%s\n' "$out" | grep -q '^ok     login        the login password opens the keyring (/etc/pam.d/greetd)$' && ! printf '%s\n' "$out" | grep -q 'No such file' \
+        && cmp -s "$lv/greetd" "$H/greetd.pam" && [ "$(head -3 "$H/root/etc/pam.d/greetd")" = "$(cat "$H/greetd.pam")" ] && [ "$(grep -c pam_gnome_keyring "$H/root/etc/pam.d/greetd")" = 2 ] \
+        && [ -e "$le/keyring.pam" ] && [ -e "$le/pam.made" ] && [ ! -e "$H/root/etc/pam.d/greetd-greeter" ] \
+        && ok "Fedora: greetd's PAM file in /usr/lib/pam.d alone: on login reads it there, writes the keyring's lines to a copy in /etc, recorded; the package's greetd-greeter there is left alone" || bad "fedora pam usr lib" "st=$st $out $(cat "$H/root/etc/pam.d/greetd" 2>&1)"
+    out=$(LC off login 2>&1)
+    [ ! -e "$H/root/etc/pam.d/greetd" ] && cmp -s "$lv/greetd" "$H/greetd.pam" && [ -f "$lv/greetd-greeter" ] && [ ! -e "$le" ] \
+        && ok "Fedora: off login takes away the copy in /etc it made; the package's file in /usr/lib/pam.d is as it was" || bad "fedora pam usr lib off" "$out $(ls "$H/root/etc/pam.d" "$le" 2>&1)"
+    LC on login --yes >/dev/null 2>&1 || :; printf 'session optional pam_motd.so\n' >> "$H/root/etc/pam.d/greetd"; out=$(LC off login 2>&1)
+    [ -f "$H/root/etc/pam.d/greetd" ] && ! grep -q pam_gnome_keyring "$H/root/etc/pam.d/greetd" && grep -qx 'session optional pam_motd.so' "$H/root/etc/pam.d/greetd" && [ ! -e "$le" ] \
+        && ok "Fedora: a copy in /etc changed by hand since on login stays at off login, without the keyring's lines" || bad "fedora pam copy changed" "$out $(cat "$H/root/etc/pam.d/greetd" 2>&1)"
+    rm -f "$H/root/etc/pam.d/greetd" "$lv/greetd"; out=$(LC on login --yes 2>&1 || :)
+    [ "$(printf '%s\n' "$out" | grep -c '^todo   login        greetd has no PAM file -- install greetd again$')" = 1 ] \
+        && printf '%s\n' "$out" | grep -q '^ok     login        the login screen takes tty1 from the next boot (tty2 keeps the console login)$' && [ -e "$H/root/units/greetd.service" ] && [ ! -e "$H/root/etc/pam.d/greetd" ] \
+        && ok "Fedora: no PAM file for greetd anywhere: one line says so, and on login goes on to the end" || bad "fedora pam none" "$out"
+    rm -f "$H/lx/gnome-keyring-daemon"
+    # a system that boots to multi-user.target never starts greetd (display-manager.service, graphical.target's): check
+    # says it, on login makes graphical.target the default and records the one before, off login puts that back
+    printf 'multi-user.target\n' > "$H/root/units/default"
+    out=$(LC check 2>&1 || :); printf '%s\n' "$out" | grep -q '^FAIL   login        the login screen starts with graphical.target, and the default target is multi-user.target -- spark-shell on login$' \
+        && ok "Fedora: check fails a login screen whose system boots to multi-user.target, with the remedy" || bad "fedora target check" "$(printf '%s\n' "$out" | grep login)"
+    out=$(LC on login --dry-run 2>&1 || :)
+    printf '%s\n' "$out" | grep -q '^would  login        graphical.target as the default target, which starts the login screen (now multi-user.target, sudo)$' && [ "$(cat "$H/root/units/default")" = multi-user.target ] && [ ! -e "$le/target" ] \
+        && ok "Fedora: on login --dry-run says the default target it would set, sets nothing" || bad "fedora target dry" "$out"
+    st=0; out=$(LC on login --yes 2>&1) || st=$?
+    [ "$st" -eq 0 ] && printf '%s\n' "$out" | grep -q '^ok     login        the default target is graphical.target from the next boot (it was multi-user.target)$' \
+        && [ "$(cat "$H/root/units/default")" = graphical.target ] && [ "$(cat "$le/target")" = multi-user.target ] && grep -qx 'systemctl set-default graphical.target' "$H/log" \
+        && ok "Fedora: on login sets graphical.target as the default target and records multi-user.target" || bad "fedora target on" "st=$st $out $(cat "$H/log")"
+    out=$(LC check 2>&1 || :); printf '%s\n' "$out" | grep -q '^ok     login        the login screen takes tty1 at boot, tty2 keeps the console login$' && ok "Fedora: check is ok once graphical.target is the default" || bad "fedora target check ok" "$(printf '%s\n' "$out" | grep login)"
+    out=$(LC off login 2>&1)
+    [ "$(cat "$H/root/units/default")" = multi-user.target ] && [ ! -e "$le" ] && ok "Fedora: off login puts multi-user.target back as the default target" || bad "fedora target off" "$out $(cat "$H/root/units/default")"
+    # another display manager holds greetd's name: its enable fails, and the boot stays in text, with nothing recorded
+    : > "$H/root/units/refuse-greetd.service"; : > "$H/log"; out=$(LC on login --yes 2>&1 || :)
+    printf '%s\n' "$out" | grep -q '^todo   login        systemctl could not enable greetd -- another display manager may hold tty1$' && [ "$(cat "$H/root/units/default")" = multi-user.target ] \
+        && [ ! -e "$le/target" ] && ! grep -q 'set-default' "$H/log" && ok "Fedora: greetd cannot be enabled: the default target stays multi-user.target, nothing recorded" || bad "fedora target enable fails" "$out $(cat "$H/log")"
+    rm -f "$H/root/units/refuse-greetd.service"
+    # a run stopped after a record and before its change: off login finds nothing to put back, and the records go
+    printf 'multi-user.target\n' > "$le/target"; mkdir -p "$lv"; printf '#%%PAM-1.0\nauth substack system-auth\n' > "$lv/greetd"; cp "$lv/greetd" "$H/greetd.pam"
+    cksum < "$lv/greetd" > "$le/pam.made"; rm -f "$H/root/etc/pam.d/greetd"; : > "$H/log"; out=$(LC off login 2>&1)
+    [ "$(cat "$H/root/units/default")" = multi-user.target ] && ! grep -q 'set-default' "$H/log" && [ ! -e "$le" ] \
+        && ok "Fedora: a target record with no change behind it: off login sets no default target and drops the record" || bad "fedora target record only" "$out $(cat "$H/log")"
+    [ ! -e "$H/root/etc/pam.d/greetd" ] && cmp -s "$lv/greetd" "$H/greetd.pam" && [ ! -e "$le" ] \
+        && ok "Fedora: a pam.made record with no copy in /etc: off login removes nothing and drops the record" || bad "fedora pam record only" "$out $(ls "$H/root/etc/pam.d" 2>&1)"
+    rm -f "$lv/greetd"
+    login_root void; mkdir -p "$H/root/etc/runit/runsvdir/default" "$H/root/etc/sv/greetd" "$H/root/etc/sv/agetty-tty1"; : > "$H/root/usr/bin/greetd"
+    LC on login --yes >/dev/null 2>&1 || :
+    [ -d "$H/root/etc/spark-shell/login" ] && ! grep -q -- '-default' "$H/log" && ok "Void: on login neither reads nor sets a default target (runit has none)" || bad "void target" "$(cat "$H/log")"
     login_root opensuse
     mkdir -p "$H/root/run/systemd/system" "$H/root/units"; : > "$H/root/units/getty@tty1.service"; : > "$H/root/usr/bin/greetd"
     st=0; out=$(LC on login --yes 2>&1) || st=$?
@@ -13450,7 +13544,7 @@ EOF
         && ok "theme loop and reel: a phone's clip and a reel come in with no place, name, sound or metadata; reel open none says it is gone" || bad "theme loop bare" "$c1 | $c2 | $c3"
     # without jq a family can be neither read nor written: one line, nothing changed, no raw shell line
     h0=$(held); mkdir -p "$H/nojq"
-    for _hn in sh sed awk grep cat cut tr tail head od wc rm cp mv ln mkdir mktemp ls sort date dirname basename readlink realpath id uname python3 paste cksum find chmod cmp env sleep touch tput stat printf expr tee test hostname ps; do _hc=$(command -v "$_hn") || continue; case $_hc in /*) ln -sf "$_hc" "$H/nojq/$_hn" ;; esac; done
+    for _hn in sh sed awk grep cat cut tr tail head od wc rm cp mv ln link mkdir mktemp ls sort date dirname basename readlink realpath id uname python3 paste cksum find chmod cmp env sleep touch tput stat printf expr tee test hostname ps; do _hc=$(command -v "$_hn") || continue; case $_hc in /*) ln -sf "$_hc" "$H/nojq/$_hn" ;; esac; done
     d1=''; for _hk in "portrait $_hp/plain.jpg" 'panel 2 none' 'clock off' 'pair nord' 'variant dark' 'duplicate reef reef-two' 'rename reef reef-two'; do
         # shellcheck disable=SC2086   # the verb and its words
         hrc=0; hout=$(PATH=$H/nojq sh "$SH" theme $_hk 2>&1 </dev/null) || hrc=$?
@@ -14923,9 +15017,11 @@ fi
 # the config, and the next update writes it and says so before it says it is at the newest release. The old tree is
 # git archive of a tag of this clone: SPARK_SHELL_TEST_OLD_TAG names it, v0.236.1 when unset (v0.236.2 once it ships:
 # SPARK_SHELL_TEST_OLD_TAG=v0.236.2 sh test/shell_test.sh --parallel art). A clone with no tags (CI's checkout and the
-# box's are one commit deep) runs a stand-in of that update: v0.236.1's exports, then this tree's on, as it execs it
+# box's are one commit deep) runs a stand-in of that update: v0.236.1's exports, then this tree's on, as it execs it. A tag that is named and not
+# here is a failure, never the stand-in: CI's linux row names it
 _ot=${SPARK_SHELL_TEST_OLD_TAG:-v0.236.1}; _bwreal=''
 git -C "$REPO" rev-parse -q --verify "refs/tags/$_ot^{commit}" >/dev/null 2>&1 && _bwreal=1
+[ -n "$_bwreal" ] || [ -z "${SPARK_SHELL_TEST_OLD_TAG:-}" ] || bad "bar words update: the release named" "SPARK_SHELL_TEST_OLD_TAG=$_ot is no tag of this clone"
 if command -v ssh-keygen >/dev/null 2>&1; then
     V=$(tmpd)
     export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t GIT_CONFIG_NOSYSTEM=1
@@ -15398,10 +15494,47 @@ done
 _o=$(T day --dry-run) && _o2=$(T back --dry-run) || _n="$_n day"; _o3=$(sh "$SH" panel theme delete hill --dry-run 2>&1 </dev/null) && _n="$_n panel"
 [ -z "$_n" ] && [ "$_o3" = 'theme: a step takes no --dry-run, so nothing was done' ] && [ "$(find "$HOME/.config" "$HOME/.local/state" -type f -exec cksum {} + | sort | cksum)" = "$_was" ] \
     && ok "--dry-run: a theme and back show what they would change; every other verb, and a step of the panel, refuses; not a byte written" || bad "theme dry-run" "$_n $_o3"
+# a lock is there with its pid or not there: a maker held back between the two, as by a disk that stalls, let a second
+# writer in after half a second, and one change was lost without a word (#477). The real functions, the holding back put in
+_lkd=$H/lockmake; rm -rf "$_lkd"; mkdir -p "$_lkd/bin"
+cat > "$_lkd/two" <<'LOCK'
+CONFIG_DIR=$2 STATE_DIR=$2 PALETTE_DIR=$2 NOTES_DIR=$2 ROOT='' TMP=$2 OS=Linux MODE=''
+. "$1/src/console.sh"; . "$1/src/store.sh"
+tl() { _f=$1; shift; printf "$_f" "$@"; }
+eval "born_$(sed -n '/^proc_born() {/,/^}/p' "$1/src/store.sh")"
+proc_born() { [ -z "${SLOW:-}" ] || sleep 1.2; born_proc_born "$1"; }
+add() { _v=$(cat "$D/v"); sleep 1.5; echo "$_v $1" > "$D/v"; }
+D=$2; L=$D/l
+case $3 in
+    race) echo start > "$D/v"; ( SLOW=1; locked "$L" theme 20 add one ) & sleep 0.2; ( locked "$L" theme 20 add two ) & wait; cat "$D/v" ;;
+    make) _r=0; lock_make "$L" $$ || _r=$?; echo "$_r $(lock_state "$L")" ;;
+    take) locked "$L" theme 2 echo in ;;
+esac
+LOCK
+_n=''; for _lks in sh $(command -v dash || :) $(command -v bash || :); do
+    _o=$("$_lks" "$_lkd/two" "$REPO" "$_lkd" race 2>&1); case $_o in 'start one two'|'start two one') ;; *) _n="$_n [$_lks: $_o]" ;; esac
+    [ -z "$(find "$_lkd" -name '*l.*' -o -name l)" ] || _n="$_n [$_lks left: $(ls -A "$_lkd")]"
+done
+[ -z "$_n" ] && ok "a lock's maker held back over half a second: the second writer waits, both changes are kept and nothing is left" || bad "lock held back" "$_n"
+_lkm() { "${_lks:-sh}" "$_lkd/two" "$REPO" "$_lkd" "$1" 2>&1; }; _lks='sh'; _n=''
+_o=$(_lkm make); [ "$_o" = '0 held' ] && [ "$(sed -n '$=' "$_lkd/l")" = 2 ] || _n="$_n [free: $_o]"; rm -f "$_lkd/l"
+: > "$_lkd/l"; _o=$(_lkm make); [ "$_o" = '1 blank' ] || _n="$_n [blank: $_o]"; _o=$(_lkm take) || :; [ "$_o" = in ] || _n="$_n [an older release's blank lock: $_o]"
+mkdir "$_lkd/l"; _o=$(_lkm make); [ "$_o" = '1 blank' ] && [ -z "$(ls -A "$_lkd/l")" ] || _n="$_n [a folder: $_o]"; rmdir "$_lkd/l"
+mkdir "$_lkd/there"; ln -s there "$_lkd/l"; _o=$(_lkm make); [ "$_o" = '1 blank' ] && [ -z "$(ls -A "$_lkd/there")" ] || _n="$_n [a link to a folder: $_o]"; rm -f "$_lkd/l"
+ln -s /nowhere/none "$_lkd/l"; _o=$(_lkm make); [ "$_o" = '1 blank' ] || _n="$_n [a link to nothing: $_o]"; rm -f "$_lkd/l"
+# the folder is made after the look and before the link: link's own answer is the one that counts
+printf '#!/bin/sh\n[ -d "%s/l" ] || mkdir "%s/l"\nexec %s "$@"\n' "$_lkd" "$_lkd" "$(command -v link)" > "$_lkd/bin/link"; chmod +x "$_lkd/bin/link"
+_o=$(PATH=$_lkd/bin:$PATH; _lkm make); [ "$_o" = '1 blank' ] && [ -z "$(ls -A "$_lkd/l")" ] || _n="$_n [a folder made meanwhile: $_o]"; rm -rf "$_lkd/l"
+printf '#!/bin/sh\nexit 1\n' > "$_lkd/bin/link"   # a drive with no hard links
+_o=$(PATH=$_lkd/bin:$PATH; _lkm make); [ "$_o" = '2 free' ] || _n="$_n [no hard links: $_o]"
+_o=$(PATH=$_lkd/bin:$PATH; _lkm take) || :; [ "$_o" = "spark-shell: the theme's lock could not be written, so nothing was ($_lkd/l)" ] || _n="$_n [no hard links, said: $_o]"
+( : ) & _lko=$!; wait "$_lko" || :; : > "$_lkd/.l.$_lko"; _o=$(_lkm make); [ "$_o" = '0 held' ] || _n="$_n [after a maker that was killed: $_o]"; rm -f "$_lkd/l"
+[ -z "$(find "$_lkd" -name '*l.*')" ] || _n="$_n [left: $(ls -A "$_lkd")]"
+[ -z "$_n" ] && ok "a lock made: free, blank, a folder, a link to one, a folder made meanwhile and a drive with no hard links are told apart, nothing put into a folder and no private file left" || bad "lock made" "$_n"
 # two verbs at once: one after the other, each whole
 reset; _n=''
-for _c in accent:#111111 text:#eeeeee red:#ff0000 blue:#0000ff; do T color "${_c%%:*}" "${_c#*:}" >/dev/null & done; wait
-grep -qx 'THEME_ACCENT=#111111' "$th/sea/palette.env" && grep -qx 'THEME_FG=#eeeeee' "$th/sea/palette.env" && grep -qx 'THEME_ANSI_1=#ff0000' "$th/sea/palette.env" && grep -qx 'THEME_ANSI_4=#0000ff' "$th/sea/palette.env" && whole "$th/sea" || _n="$_n colors"
+for _c in accent:#111111 text:#eeeeee red:#ff0000 blue:#0000ff; do T color "${_c%%:*}" "${_c#*:}" > "$H/once.${_c%%:*}" & done; wait
+grep -qx 'THEME_ACCENT=#111111' "$th/sea/palette.env" && grep -qx 'THEME_FG=#eeeeee' "$th/sea/palette.env" && grep -qx 'THEME_ANSI_1=#ff0000' "$th/sea/palette.env" && grep -qx 'THEME_ANSI_4=#0000ff' "$th/sea/palette.env" && whole "$th/sea" || _n="$_n colors: $(cat "$H/once.accent" "$H/once.text" "$H/once.red" "$H/once.blue" | tr '\n' ';')"
 reset; T rename hill new > "$H/o1" & T rename day new > "$H/o2" & T duplicate sea new > "$H/o3" & wait
 [ "$(cat "$H/o1" "$H/o2" "$H/o3" | grep -c 'spark-shell theme: new is taken -- another name')" = 2 ] && whole "$th/new" && [ -z "$(find "$th" -mindepth 2 -type d)" ] && [ ! -e "$st/theme.lock" ] || _n="$_n renames: $(cat "$H/o1" "$H/o2" "$H/o3")"
 reset; T nord >/dev/null; T color accent '#111111' >/dev/null & T color text '#eeeeee' >/dev/null & wait
@@ -16831,8 +16964,30 @@ rc=0; out=$(L on desktop --yes 2>&1) || rc=$?
 [ -L "$H/root/var/service/dbus" ] && [ -L "$H/root/var/service/bluetoothd" ] && printf '%s\n' "$out" | grep -q '^ok     bluetooth    the native services are enabled' \
     && ok "bluetooth: a service that does not start at once does not end on: both are enabled and the row is said" || bad "bluetooth sv refuses" "rc=$rc $(printf '%s\n' "$out" | grep -e bluetooth -e FAIL)"
 printf '#!/bin/sh\necho "$*" >> "$HOME/bt.service.log"\n' > "$H/lx/sv"
-out=$(L check || :)
-printf '%s' "$out" | grep -q '^warn *bluetooth *bluetoothd is not running'     && ok "bluetooth: check names a stopped daemon" || bad "bluetooth check stopped" "$out"
+# an adapter (a fixture /sys) with bluetoothd stopped is a problem with its remedy; no adapter is na, and no remedy
+mkdir -p "$H/btsys/class/bluetooth/hci0" "$H/btnone/class"
+out=$(SPARK_SHELL_SYS=$H/btsys L check || :)
+printf '%s\n' "$out" | grep -q '^warn   bluetooth    bluetoothd is not running -- spark-shell on desktop$'     && ok "bluetooth: check names a stopped daemon on a machine with an adapter, and its remedy" || bad "bluetooth check stopped" "$out"
+out=$(SPARK_SHELL_SYS=$H/btnone L check || :)
+printf '%s\n' "$out" | grep -qx 'ok     bluetooth    na (no Bluetooth adapter)' && ! printf '%s\n' "$out" | grep -q 'bluetoothd is not running' \
+    && ok "bluetooth: no adapter: check says na, no problem and no remedy" || bad "bluetooth no adapter" "$(printf '%s\n' "$out" | grep bluetooth)"
+# pkexec alone missing (a package of its own on openSUSE) is named, as polkit is where polkitd is missing too: the
+# firewall's check line and the network's and the firewall's rows of on
+cat > "$H/pk.sh" <<'PKEOF'
+REPO=$1; . "$REPO/src/devices.sh"
+ROOT=$2; STATE_DIR=$2/state; TMP=$2
+tl() { printf '%s' "$1"; }; row() { printf '%s %s %s\n' "$1" "$2" "$3"; }
+native_permissions_current() { return 0; }; firewall_rule_needed() { return 1; }
+firewall_setup_need; native_permissions_apply network; native_permissions_apply firewall
+PKEOF
+mkdir -p "$H/pkb" "$H/pkr"; printf '#!/bin/sh\nexit 0\n' > "$H/pkb/nft"; chmod +x "$H/pkb/nft"; without_tools "$H/pkp" pkexec pkaction
+_pk1=$(PATH=$H/pkb:$H/pkp sh "$H/pk.sh" "$REPO" "$H/pkr" 2>&1) || :
+mkdir -p "$H/pkr/usr/lib/polkit-1"; printf '#!/bin/sh\n' > "$H/pkr/usr/lib/polkit-1/polkitd"; chmod +x "$H/pkr/usr/lib/polkit-1/polkitd"
+_pk2=$(PATH=$H/pkb:$H/pkp sh "$H/pk.sh" "$REPO" "$H/pkr" 2>&1) || :
+[ "$_pk1" = "$(printf 'polkit is not installed\ntodo network native network operations need polkit\ntodo firewall native firewall operations need polkit')" ] \
+    && ok "firewall and network: with neither polkit nor pkexec, each says polkit" || bad "polkit missing" "$_pk1"
+[ "$_pk2" = "$(printf 'pkexec is not installed\ntodo network native network operations need pkexec\ntodo firewall native firewall operations need pkexec')" ] \
+    && ok "firewall and network: polkit there and pkexec not, each says pkexec" || bad "pkexec missing" "$_pk2"
 rm -rf "$H"
 
 # --- the credits: each tool's licence is distro/licenses' (#106) ---------

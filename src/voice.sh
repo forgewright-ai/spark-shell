@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- voice: the ear hears, the words go in the terminal's line, the band shows it
-# sets: EAR_BIN VOICE_DIR VOICE_MODEL_SHA256 VOICE_MODEL_SIZE VOICE_MODEL_URL VOICE_PINS_THEN VOICE_PUNCT_SHA256 VOICE_PUNCT_SIZE VOICE_PUNCT_URL VOICE_REWRITE_SHA256 VOICE_REWRITE_SIZE VOICE_REWRITE_URL VOICE_RUNTIME_SHA256 VOICE_RUNTIME_SIZE VOICE_RUNTIME_URL VOICE_SIZE VOICE_TAP_MS
+# sets: EAR_BIN VOICE_DIR VOICE_MODEL_SHA256 VOICE_MODEL_SIZE VOICE_MODEL_URL VOICE_PINS_THEN VOICE_PUNCT_SHA256 VOICE_PUNCT_SIZE VOICE_PUNCT_URL VOICE_REWRITE_SHA256 VOICE_REWRITE_SIZE VOICE_REWRITE_THEN VOICE_REWRITE_URL VOICE_RUNTIME_SHA256 VOICE_RUNTIME_SIZE VOICE_RUNTIME_URL VOICE_SIZE VOICE_TAP_MS
 # reads: DIALOG_URL MODE OS REPO STATE_DIR TMP
 EAR_BIN=${XDG_DATA_HOME:-$HOME/.local/share}/spark-shell/spark-ear
 VOICE_DIR=${XDG_DATA_HOME:-$HOME/.local/share}/spark-shell/ear   # the engine: lib/ and model/
@@ -14,10 +14,11 @@ VOICE_MODEL_SIZE=102813625
 VOICE_PUNCT_URL=${SPARK_SHELL_VOICE_PUNCT_URL:-https://github.com/k2-fsa/sherpa-onnx/releases/download/punctuation-models/sherpa-onnx-online-punct-en-2024-08-06.tar.bz2}   # the marks the words wear while they are spoken
 VOICE_PUNCT_SHA256=9f5e5a72c7d2829635bd074fce92b6bbd5b78da8a52e7ad8ed1be933f366b99d
 VOICE_PUNCT_SIZE=30667839
-VOICE_REWRITE_URL=${SPARK_SHELL_VOICE_REWRITE_URL:-https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-unified-en-0.6b-int8-non-streaming.tar.bz2}   # the line read again when the speaking stops
-VOICE_REWRITE_SHA256=99f63605b3a85a54c250c0869670a687b7d6598a47bf2421515e1f839a76e150
-VOICE_REWRITE_SIZE=501350460
-VOICE_SIZE=$((VOICE_RUNTIME_SIZE + VOICE_MODEL_SIZE + VOICE_PUNCT_SIZE + VOICE_REWRITE_SIZE))   # what on desktop fetches for voice, 645 MB, the ear's own program aside
+VOICE_REWRITE_URL=${SPARK_SHELL_VOICE_REWRITE_URL:-https://huggingface.co/csukuangfj2/sherpa-onnx-nemo-parakeet-unified-en-0.6b-int8-non-streaming/resolve/8c3a10fb13408c7a7054f6898958bf1c64a8d6c7/}   # the line read again when the speaking stops: a folder at a fixed revision, each file's name after it; file:// or none in the tests
+VOICE_REWRITE_SHA256='encoder.int8.onnx:6716910b7a0833997fec7a410494c995d70124001a0e9b66d6370d6aced577e0 decoder.int8.onnx:a5e223392c90e75f8144cdb5eb95af7625db389e39edef2bd1a9c872b3298fe6 joiner.int8.onnx:869f43f7d24595c55581ad3bf249a935fb8a71389fbdaa7504b9f46f93140f8a tokens.txt:dc0b4584ab2e4ddbf888425c076c61b736e7356a015250db7d307e6f1a8188ff'   # each file's, and the pin kept beside them
+VOICE_REWRITE_SIZE=663043117   # the four together
+VOICE_REWRITE_THEN=99f63605b3a85a54c250c0869670a687b7d6598a47bf2421515e1f839a76e150   # the archive the same model came in through v0.236: an install from it stays, never fetched again
+VOICE_SIZE=$((VOICE_RUNTIME_SIZE + VOICE_MODEL_SIZE + VOICE_PUNCT_SIZE + VOICE_REWRITE_SIZE))   # what on desktop fetches for voice, 806 MB, the ear's own program aside
 # an install through v0.166 kept no pin beside what it fetched: it is one of these, the pins every release till then had
 VOICE_PINS_THEN='532c45bbd41036d83cd70606797529aa8086c2053395a58967736c727625b120 7bd33a914e93370a1ba9c2066d9e841bdcad8613fa2a00537c1ae15d851a14d8 9f5e5a72c7d2829635bd074fce92b6bbd5b78da8a52e7ad8ed1be933f366b99d 99f63605b3a85a54c250c0869670a687b7d6598a47bf2421515e1f839a76e150'
 
@@ -49,7 +50,8 @@ voice_pinned() {   # voice_pinned PART SHA256 -- what is installed of PART came 
     return 1
 }
 voice_pin() { printf '%s\n' "$2" > "$VOICE_DIR/$1/pin"; }   # voice_pin PART SHA256 -- kept beside what was unpacked
-voice_as_pinned() { voice_pinned lib "$VOICE_RUNTIME_SHA256" && voice_pinned model "$VOICE_MODEL_SHA256" && voice_pinned punct "$VOICE_PUNCT_SHA256" && voice_pinned rewrite "$VOICE_REWRITE_SHA256"; }
+voice_rewrite_pinned() { voice_pinned rewrite "$VOICE_REWRITE_SHA256" || voice_pinned rewrite "$VOICE_REWRITE_THEN"; }   # its four files, or the archive of then, with its pin or with none
+voice_as_pinned() { voice_pinned lib "$VOICE_RUNTIME_SHA256" && voice_pinned model "$VOICE_MODEL_SHA256" && voice_pinned punct "$VOICE_PUNCT_SHA256" && voice_rewrite_pinned; }
 voice_engine() {   # -> the command that hears here: your own, else the ear; false when neither can
     if [ -n "${VOICE_ENGINE:-}" ]; then printf '%s' "$VOICE_ENGINE"; return 0; fi
     voice_engine_here || return 1
@@ -205,6 +207,17 @@ voice_fetch() {   # voice_fetch WHAT URL SHA256 FILE [BYTES] -- the archive at F
     fetch_to "$2" "$4" || { row todo voice "could not fetch the $1 -- spark-shell on desktop again"; return 1; }
     [ "$(sha256_of "$4")" = "$3" ] || { rm -f "$4"; row todo voice "the $1 fetched is not the one spark-shell pins: not installed"; return 1; }
 }
+voice_rewrite_fetch() {   # the rewriting model's files one by one into rewrite.new, each checked by its sha256, then put in place whole;
+    # a todo row and false otherwise, nothing of them left. A fetch that stopped halfway left rewrite.new alone: it starts over
+    _vrd=$(voice_rewrite); rm -rf "$_vrd.new"; mkdir -p "$_vrd.new"
+    fetching voice "the rewriting model" "$VOICE_REWRITE_SIZE"
+    for _vrp in $VOICE_REWRITE_SHA256; do
+        fetch_to "$VOICE_REWRITE_URL${_vrp%%:*}" "$_vrd.new/${_vrp%%:*}" || { rm -rf "$_vrd.new"; row todo voice "could not fetch the rewriting model -- spark-shell on desktop again"; return 1; }
+        [ "$(sha256_of "$_vrd.new/${_vrp%%:*}")" = "${_vrp#*:}" ] || { rm -rf "$_vrd.new"; row todo voice "the rewriting model fetched is not the one spark-shell pins: not installed"; return 1; }
+    done
+    printf '%s\n' "$VOICE_REWRITE_SHA256" > "$_vrd.new/pin"
+    rm -rf "$_vrd" && mv "$_vrd.new" "$_vrd"
+}
 voice_unpack() {   # voice_unpack ARCHIVE DIR MEMBER... -- the named files of a tar.bz2 into DIR, flat; false when one is missing
     python3 -I -c 'import os, sys, tarfile
 archive, out, names = sys.argv[1], sys.argv[2], sys.argv[3:]
@@ -246,10 +259,7 @@ voice_install() {   # the voice row of on desktop: the ear and its engine in pla
         voice_fetch "punctuation model" "$VOICE_PUNCT_URL" "$VOICE_PUNCT_SHA256" "$TMP/punct.tar.bz2" "$VOICE_PUNCT_SIZE" || return 0
         voice_unpack "$TMP/punct.tar.bz2" "$(voice_punct)" model.onnx bpe.vocab && voice_pin punct "$VOICE_PUNCT_SHA256" || { row todo voice "the punctuation model did not unpack"; return 0; }
     fi
-    if ! voice_rewrite_here || ! voice_pinned rewrite "$VOICE_REWRITE_SHA256"; then
-        voice_fetch "rewriting model" "$VOICE_REWRITE_URL" "$VOICE_REWRITE_SHA256" "$TMP/rewrite.tar.bz2" "$VOICE_REWRITE_SIZE" || return 0
-        voice_unpack "$TMP/rewrite.tar.bz2" "$(voice_rewrite)" encoder.int8.onnx decoder.int8.onnx joiner.int8.onnx tokens.txt && voice_pin rewrite "$VOICE_REWRITE_SHA256" || { row todo voice "the rewriting model did not unpack"; return 0; }
-    fi
+    if ! voice_rewrite_here || ! voice_rewrite_pinned; then voice_rewrite_fetch || return 0; fi
     row ok voice "spark-ear and its models installed ($VOICE_DIR), sha256 checked"
 }
 check_voice() {
