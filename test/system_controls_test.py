@@ -92,6 +92,58 @@ class System(hc.Pages):
         self.assertEqual(about["system:fact:memory"]["columns"], ["15 gb"])
 
 
+    # --- notifications
+    def notifications_here(self, history=()):
+        """A session bus (its socket in the runtime folder) and a dbus-send that keeps what it was asked; with HISTORY,
+        a server of ours that runs (a sleep, its state file by its pid and start) with those (id, app, summary)."""
+        import socket, subprocess
+        bus = socket.socket(socket.AF_UNIX)
+        bus.bind(str(self.root / "run/bus"))
+        self.addCleanup(bus.close)
+        send = self.root / "bin/dbus-send"
+        send.write_text('#!/bin/sh\necho "$*" >> "$HOME/dbus.log"\ncase "$*" in *.Restore*) echo "   boolean true" ;; esac\n')
+        send.chmod(0o755)
+        if history:
+            sleeper = subprocess.Popen(["sleep", "60"])
+            self.addCleanup(sleeper.wait)
+            self.addCleanup(sleeper.kill)
+            born = Path("/proc/%d/stat" % sleeper.pid).read_text().rsplit(") ", 1)[1].split()[19]
+            (self.root / "run/spark-shell-notifications.state").write_text(json.dumps(
+                {"pid": sleeper.pid, "born": born, "drawer": True, "shown": [],
+                 "history": [{"id": i, "app": a, "summary": t} for i, a, t in history]}))
+
+    def test_do_not_disturb_is_a_switch_and_clear_all_is_dimmed_with_nothing_on_the_screen(self):
+        self.notifications_here()
+        rows = self.rows("notifications")
+        self.assertEqual([r["id"] for r in rows], ["notifications:switch:do_not_disturb", "notifications:row:clear-all"], rows)
+        self.assertEqual(rows[0]["text"], "do not disturb")
+        self.assertFalse(rows[0].get("line"), rows[0])
+        self.assertEqual((rows[1]["text"], rows[1].get("muted")), ("clear all", True))
+        done, _ = self.walk("notifications", "")
+        self.assertEqual(done, ["notifications:switch:do_not_disturb"])
+        self.assertIn("DO_NOT_DISTURB=yes", (self.root / "config/spark-shell/config").read_text())
+
+    @unittest.skipUnless(Path("/proc/self/stat").exists(), "a running server is read by /proc, Linux's")
+    def test_a_history_row_shows_that_one_again_its_app_at_the_end(self):
+        self.notifications_here(history=[(7, "thunderbird", "Lunch on Friday?"), (5, "foot", "Build finished")])
+        rows = self.rows("notifications")
+        hist = [r for r in rows if r.get("group") == "history"]
+        self.assertEqual([(r["text"], r["columns"], r.get("end"), r["tool"]) for r in hist],
+                         [("Lunch on Friday?", ["thunderbird"], True, {"name": "notifications_restore", "arguments": {"id": "7"}}),
+                          ("Build finished", ["foot"], True, {"name": "notifications_restore", "arguments": {"id": "5"}})])
+        self.assertNotIn("show the last one again", [r["text"] for r in rows])
+        self.config("")
+        with Provider(["sh", str(REPO / "spark-shell"), "provide", "notifications"], self.env) as p:
+            p.rows("notifications")
+            said = p.call("notifications_restore", id="5")
+            self.assertFalse(said.get("isError"), said)
+            self.assertTrue(p.call("notifications_restore", id="99").get("isError"), "not in the history")
+        self.assertIn("Restore uint32:5", (self.root / "dbus.log").read_text())
+
+    def config(self, text):
+        (self.root / "config/spark-shell/config").write_text("DESKTOP=sway\n" + text)
+
+
 def load_tests(loader, tests, pattern):   # group four's cases alone: the pages Pages walks run in home_controls_test
     return unittest.TestSuite(System(n) for n in System.__dict__ if n.startswith("test_"))
 

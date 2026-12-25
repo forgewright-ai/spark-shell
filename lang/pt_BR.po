@@ -7954,11 +7954,8 @@ msgstr "configurações da conexão"
 msgid "dimmer"
 msgstr "menos brilho"
 
-msgid "dismiss the %s on the screen"
-msgstr "dispensar os %s na tela"
-
-msgid "dismiss the one on the screen"
-msgstr "dispensar o que está na tela"
+msgid "clear all"
+msgstr "limpar tudo"
 
 msgid "find new devices"
 msgstr "buscar dispositivos"
@@ -7999,8 +7996,11 @@ msgstr "tela %s %s desligada"
 msgid "screensaver %s"
 msgstr "protetor de tela %s"
 
-msgid "show the last one again"
-msgstr "mostrar a última de novo"
+msgid "restore takes the id of a notification in the history"
+msgstr "restore aceita o id de uma notificação do histórico"
+
+msgid "no notification %s in the history"
+msgstr "nenhuma notificação %s no histórico"
 
 msgid "spark-shell %s"
 msgstr "spark-shell %s"

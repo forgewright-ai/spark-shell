@@ -201,7 +201,7 @@ notify_why() {   # -> why none shows, or who shows them when it is not spark-she
 notify_why_short() {   # -> notify_why as a page's state and its row say it: the bus's wait in its few words
     if notify_here && ! notify_bus; then tl 'start at your next login'; echo; else notify_why; fi
 }
-notify_act() {   # notify_act do-not-disturb on|off | dismiss | restore | open -> one line
+notify_act() {   # notify_act do-not-disturb on|off | dismiss | restore ID | open -> one line
     notify_up && [ -z "$(notify_other)" ] || { notify_why; return 1; }
     case $1 in
         do-not-disturb) case ${2:-} in
@@ -217,7 +217,9 @@ notify_act() {   # notify_act do-not-disturb on|off | dismiss | restore | open -
             notify_call "$NOTIFY_OWN.Dismiss" "array:uint32:$_nai" >/dev/null || { echo "$(tl 'the notifications server did not answer: nothing changed')"; return 1; }
             bar_redraw; echo "dismissed" ;;
         restore) [ -n "$(notify_list_now history)" ] || { echo "$(tl 'nothing in the history')"; return 1; }
-            _nar=$(notify_call "$NOTIFY_OWN.Restore") || { echo "$(tl 'the notifications server did not answer: nothing changed')"; return 1; }
+            case ${2:-} in ''|*[!0-9]*) echo "$(tl 'restore takes the id of a notification in the history')"; return 1 ;; esac
+            notify_list_now history | cut -d "$US" -f1 | grep -qx "$2" || { echo "$(tl 'no notification %s in the history' "$2")"; return 1; }
+            _nar=$(notify_call "$NOTIFY_OWN.Restore" "uint32:$2") || { echo "$(tl 'the notifications server did not answer: nothing changed')"; return 1; }
             case $_nar in
                 *'boolean true') echo "$(tl 'the last one is on the screen again')" ;;
                 *) echo "$(tl 'the last one stays in the list: nothing pops up now')"; return 1 ;;

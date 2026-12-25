@@ -12,7 +12,8 @@ It ends with the desktop it was started under: when its drawer ends and the comp
 Beside the standard interface it answers eight methods of its own (OWN), under a bus name of their own (OWN as well),
 for spark-shell alone: a call must be addressed to that name and come from a process that runs this tree's spark-shell,
 or its child (ours()); another is refused and changes nothing. Seen(au) and
-Dismiss(au), an id of 0 for every one; Restore(), the last one that left on the screen again; Reload(), LOOK read
+Dismiss(au), an id of 0 for every one; Restore(u), the one of the history by its id on the screen
+again, 0 for the last one that left; Reload(), LOOK read
 again; Open(), the stack takes the keys; Pause() and Resume(), around the idle screen: what would pop up waits,
 and shows after; EndIfIdle(), an update's: with nothing on the screen it gives up both names and ends for newer code,
 and says yes.
@@ -218,12 +219,14 @@ class Book:
         ids = {int(i) for i in ids}
         self.seen |= held if 0 in ids else held & ids
 
-    def restore(self, drawer):
-        """The last one that left is on the screen again, where it would pop up now; looked at or not, as it was.
-        -> it and the ids that left the screen for it; None when none left, or it would not pop up."""
-        if not self.history or not self.pops(self.history[0], drawer):
+    def restore(self, drawer, nid=0):
+        """The last one that left, or the one of the history by NID, is on the screen again, where it would pop up now;
+        looked at or not, as it was. -> it and the ids that left the screen for it; None when none left, no such one,
+        or it would not pop up."""
+        at = next((i for i, n in enumerate(self.history) if not nid or n["id"] == nid), None)
+        if at is None or not self.pops(self.history[at], drawer):
             return None
-        note = self.history.pop(0)
+        note = self.history.pop(at)
         return note, self.place(note)
 
     def unseen(self):
@@ -646,10 +649,12 @@ def serve(state_path, look_path, drawer_cmd):
             self.write()
             self.end_if_newer()
 
-        @dbus.service.method(OWN, in_signature="", out_signature="b", sender_keyword="sender", message_keyword="msg")
-        def Restore(self, sender=None, msg=None):
+        @dbus.service.method(OWN, in_signature="u", out_signature="b", sender_keyword="sender", message_keyword="msg")
+        def Restore(self, nid, sender=None, msg=None):
+            """The one of the history by its id on the screen again (Enter on its row on the notifications page); 0 for
+            the last one that left."""
             self.ours_only(msg, sender)
-            back = self.book.restore(self.draws())
+            back = self.book.restore(self.draws(), int(nid))
             if back is None:
                 return False
             note, gone = back

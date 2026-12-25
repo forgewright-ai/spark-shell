@@ -376,7 +376,7 @@ tool_spec_system() {   # the notifications, storage, power and bar tools
     case $1 in
         notifications_do_not_disturb) _ts=notifications _ta=do-not-disturb _tp=state _tk='on|off' _th=if _tt='notifications do-not-disturb STATE' _td='Keep notifications out of sight, or show them again; a critical one always shows.' ;;
         notifications_dismiss) _ts=notifications _ta=dismiss _th=i _tt='notifications dismiss' _td='Dismiss the notifications on the screen.' ;;
-        notifications_restore) _ts=notifications _ta=restore _th='' _tt='notifications restore' _td='Show the last notification again.' ;;
+        notifications_restore) _ts=notifications _ta=restore _tp=id _tk=string _th='' _tt='notifications restore ID' _td='Show a notification of the history on the screen again, by its id on the notifications page.' ;;
         storage_mount)     _ts=storage _ta=mount _tp=name _tk=string _th=ia _tt='storage mount ID' _td='Mount the exact native volume identity from the current storage rows. Labels and device paths are not identities.' ;;
         storage_unmount)   _ts=storage _ta=unmount _tp=name _tk=string _th=ia _tt='storage unmount ID' _td='Unmount the exact native volume identity from the current storage rows.' ;;
         storage_open)      _ts=storage _ta=open _tp=name _tk=string _th=foa _tt='storage open ID' _td='Open a drive in the file manager, mounted first when it is not; a network drive by its address, connected first.' ;;
@@ -950,6 +950,9 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
             # A state is an empty list, a choice or a limit of this machine (nothing playing, no battery, a VPN where no
             # NetworkManager runs): row:none, muted, with its reason or the way to set it up.
             | .rows |= map(if .id == $s + ":row:none" then .muted = true else . end)
+            | .rows |= map(if $s != "notifications" then .   # a history row: its app at the end of the row; clear all with nothing on the screen, dimmed in place (group four)
+                elif (.tool.name // "") == "notifications_restore" then .end = true
+                elif .id == "notifications:row:clear-all" and .tool == null then .muted = true else . end)
 
             # a tick is never part of a name: a saved network says so in its summary, and where it is out of reach (line 155)
             | (if $s == "wifi" then (" " + $tick + " saved") as $sv | .rows |= map(if (.text | contains($sv)) then

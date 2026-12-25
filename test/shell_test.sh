@@ -15656,10 +15656,11 @@ else
     export DBUS_SESSION_BUS_ADDRESS=unix:path=/nowhere   # the rest of the notifications' tests have a bus by name
     rows notifications > "$H/n.json"
     jq -e '.state == "1 on the screen"
-        and ([.rows[] | .text] == ["do not disturb", "dismiss the one on the screen", "show the last one again", "Build passed", "New mail from Ada", "New mail from Ada"])
-        and (.rows[0] | .tool == null and .also == "turn on do not disturb" and .switch == {on: false, turn_on: {name: "notifications_do_not_disturb", arguments: {state: "on"}}, turn_off: {name: "notifications_do_not_disturb", arguments: {state: "off"}}}) and (.rows[1].tool.name == "notifications_dismiss") and (.rows[2].tool.name == "notifications_restore")
-        and ([.rows[3:][] | .group] == ["earlier", "earlier", "earlier"]) and (.rows[4].columns == ["aerc"]) and (.rows[3].columns == []) and ([.rows[] | .id] | unique | length) == 6' "$H/n.json" >/dev/null \
-        && ok "notifications rows: do not disturb, dismiss what is on the screen, the last one again, then the history, newest first, each its app a column, two alike apart by their id (#71)" || bad "notifications rows" "$(cat "$H/n.json")"
+        and ([.rows[] | .text] == ["do not disturb", "clear all", "Build passed", "New mail from Ada", "New mail from Ada"])
+        and (.rows[0] | .tool == null and .also == "turn on do not disturb" and .switch == {on: false, turn_on: {name: "notifications_do_not_disturb", arguments: {state: "on"}}, turn_off: {name: "notifications_do_not_disturb", arguments: {state: "off"}}}) and (.rows[1] | .id == "notifications:row:clear-all" and .tool.name == "notifications_dismiss" and .muted != true)
+        and ([.rows[2:][] | .group] == ["history", "history", "history"]) and ([.rows[2:][] | .tool] == [{name: "notifications_restore", arguments: {id: "5"}}, {name: "notifications_restore", arguments: {id: "4"}}, {name: "notifications_restore", arguments: {id: "3"}}])
+        and (.rows[3].columns == ["aerc"]) and (.rows[3].end == true) and (.rows[2].columns == []) and ([.rows[] | .id] | unique | length) == 5' "$H/n.json" >/dev/null \
+        && ok "notifications rows: do not disturb, clear all, then the history, newest first, each its app at the end of the row, Enter shows that one again, two alike apart by their id (#71, group four)" || bad "notifications rows" "$(cat "$H/n.json")"
     rm -f "$HOME/bus.asked"
     mcp notifications "$(call 1 notifications_do_not_disturb '{"state":"on"}')" "$(call 2 notifications_do_not_disturb '{"state":"on"}')" "$(call 3 notifications_do_not_disturb '{"state":"maybe"}')"
     [ "$(ans 1 | jq -c '.result.structuredContent | del(.rows, .status)')" = '{"receipt":"do not disturb on: notifications wait out of sight","undo":{"name":"notifications_do_not_disturb","arguments":{"state":"off"}}}' ] \
@@ -15745,18 +15746,21 @@ else
     notify_state '[]' '[[12, "firefox", "Saved"]]'
     out=$(sh "$SH" desktop notifications 2>&1 || :); [ "$out" = "$(printf 'do not disturb off\n  firefox: Saved')" ] && ok "desktop notifications: do not disturb, then the last few with their app" || bad "notifications cli" "$out"
     # restore: the last one that left on the screen again, or said to stay in the list when nothing pops up; open hands the keys to the ones on the screen
-    rm -f "$HOME/bus.asked"; st=0; out=$(sh "$SH" desktop notifications restore 2>&1) || st=$?; _r1=$(jq -c '[[.shown[] | .id], [.history[] | .id]]' "$(cat "$HOME/bus.state")")
-    st2=0; out2=$(sh "$SH" desktop notifications restore 2>&1) || st2=$?
-    notify_state '[]' '[[12, "firefox", "Saved"]]'; touch "$HOME/bus.held"; st3=0; out3=$(sh "$SH" desktop notifications restore 2>&1) || st3=$?; rm -f "$HOME/bus.held"
+    rm -f "$HOME/bus.asked"; st=0; out=$(sh "$SH" desktop notifications restore 12 2>&1) || st=$?; _r1=$(jq -c '[[.shown[] | .id], [.history[] | .id]]' "$(cat "$HOME/bus.state")")
+    grep -q 'Notifications.Restore uint32:12$' "$HOME/bus.asked" || st=asked
+    st2=0; out2=$(sh "$SH" desktop notifications restore 12 2>&1) || st2=$?
+    notify_state '[]' '[[12, "firefox", "Saved"]]'; touch "$HOME/bus.held"; st3=0; out3=$(sh "$SH" desktop notifications restore 12 2>&1) || st3=$?; rm -f "$HOME/bus.held"
+    st6=0; out6=$(sh "$SH" desktop notifications restore 99 2>&1) || st6=$?
     st4=0; out4=$(sh "$SH" desktop notifications open 2>&1) || st4=$?; notify_state '[[12, "firefox", "Saved"]]' '[]'; rm -f "$HOME/bus.asked"; st5=0; out5=$(sh "$SH" desktop notifications open 2>&1) || st5=$?
     [ "$st" = 0 ] && [ "$out" = 'the last one is on the screen again' ] && [ "$_r1" = '[[12],[]]' ] && [ "$st2" = 1 ] && [ "$out2" = 'nothing in the history' ] && [ "$st3" = 1 ] && [ "$out3" = 'the last one stays in the list: nothing pops up now' ] \
         && [ "$st4" = 1 ] && [ "$out4" = 'nothing on the screen to open' ] && [ "$st5" = 0 ] && [ "$out5" = 'the notifications have the keys' ] && grep -q 'SparkShell.Notifications.Open$' "$HOME/bus.asked" \
-        && ok "desktop notifications restore and open: the last one that left is on the screen again; with none, or with nothing popping up, said in one line; open hands the keys to the ones on the screen, and with none says so" || bad "notifications restore open" "$st $out $_r1 | $st2 $out2 | $st3 $out3 | $st4 $out4 | $st5 $out5"
+        && [ "$st6" = 1 ] && [ "$out6" = 'no notification 99 in the history' ] \
+        && ok "desktop notifications restore ID and open: that one of the history is on the screen again, asked by its id; with none, one not in the history, or with nothing popping up, said in one line; open hands the keys to the ones on the screen, and with none says so" || bad "notifications restore open" "$st $out $_r1 | $st2 $out2 | $st3 $out3 | $st4 $out4 | $st5 $out5 | $st6 $out6"
     # a notification's words are any site's: scrubbed text stays plain, dash's echo made \033 a real escape again
     jq -c '.history = [{id: 21, app: "brow\u202eser", summary: "hello\\033[2Jgone\u0007\ttab", body: "", urgency: 1, category: "", time: 0}] | .shown = []' "$(cat "$HOME/bus.state")" > "$H/state.new" && mv "$H/state.new" "$(cat "$HOME/bus.state")"
     out=$(sh "$SH" desktop notifications 2>&1 || :)
     printf '%s\n' "$out" | grep -qF 'browser: hello\033[2Jgone tab' && ! printf '%s' "$out" | LC_ALL=C grep -q "$(printf '\033\|\007\|\342\200\256')" && ok "desktop notifications: an escape written out in a notification stays words, and its control and bidi characters go" || bad "notification escape" "$(printf '%s' "$out" | od -c | head -5)"
-    rc=0; out=$(sh "$SH" desktop notifications loud 2>&1) || rc=$?; [ "$rc" = 1 ] && [ "$out" = 'spark-shell desktop: notifications takes do-not-disturb on|off, dismiss, restore or open' ] && ok "desktop notifications WORD: refused in one line" || bad "notifications refuse" "rc=$rc $out"
+    rc=0; out=$(sh "$SH" desktop notifications loud 2>&1) || rc=$?; [ "$rc" = 1 ] && [ "$out" = 'spark-shell desktop: notifications takes do-not-disturb on|off, dismiss, restore ID or open' ] && ok "desktop notifications WORD: refused in one line" || bad "notifications refuse" "rc=$rc $out"
     # the server's start: nothing where what it takes is not there or no bus is; one that runs is left alone; else the look file is written and python3 runs the server on the state file and the look, with the drawer a spark-bar here gives it
     rm -f "$(cat "$HOME/bus.state")" "$(nfile look)"; printf '#!/bin/sh\nf=; [ "$1" != -I ] || { f=-I; shift; }\ncase "$1" in */lib/notifications.py) printf "%%s\\n" "$*" >> "$HOME/server.asked"; exit 0 ;; esac\nexec %s $f "$@"\n' "$fixture_python" > "$H/.local/bin/python3"; chmod +x "$H/.local/bin/python3"
     printf '#!/bin/sh\nexit 0\n' > "$H/ndraw"; chmod +x "$H/ndraw"

@@ -397,19 +397,19 @@ panel_rows_touchpad() {
     input_here touchpad || printf -- '-\t%s\tshow\t||||none\n' "$(tl 'not connected')"
     printf -- '-\tspeed\tshow\t||||speed\n-\ttap to click\tshow\t||||tap-to-click\n-\tnatural scroll\tshow\t||||natural-scroll\n-\tscroll speed\tshow\t||||scroll-speed\n-\tright click\tshow\t||||right-click\n-\tpause while typing\tshow\t||||off-while-typing\n-\tpause with a mouse\tshow\t||||off-with-mouse\n'
 }
-panel_rows_notifications() {   # do not disturb, the ones on the screen, then the history, newest first: what each said, its app a column; five unless full
+panel_rows_notifications() {   # do not disturb, clear all, then the history, newest first: what each said, its app at the row's end; Enter shows one again; five unless full
     if ! notify_up || [ -n "$(notify_other)" ]; then if notify_here; then _nk=none; else _nk=fault; fi; printf -- '-\t%s\tshow\t||||%s\n' "$(notify_why_short)" "$_nk"; return 0; fi
     if notify_dnd; then printf '%s\t%s\tdo-not-disturb off\n' "$PANEL_DOT" "$(tl 'turn off do not disturb')"; else printf -- '-\t%s\tdo-not-disturb on\n' "$(tl 'turn on do not disturb')"; fi
     _nn=$(notify_list list | grep -c . || :)
-    case ${_nn:-0} in 0) ;; 1) printf -- '-\t%s\tdismiss\n' "$(tl 'dismiss the one on the screen')" ;; *) printf -- '-\t%s\tdismiss\n' "$(tl 'dismiss the %s on the screen' "$_nn")" ;; esac
+    if [ "${_nn:-0}" -gt 0 ]; then _nc=dismiss; else _nc=show; fi   # nothing on the screen: the row stays, dimmed in place
+    printf -- '-\t%s\t%s\t||||clear-all\n' "$(tl 'clear all')" "$_nc"
     notify_list history > "$TMP/notify.rows"
-    [ ! -s "$TMP/notify.rows" ] || printf -- '-\t%s\trestore\n' "$(tl 'show the last one again')"
     _n=0
     while IFS="$US" read -r _ni _na _ns; do
         _n=$((_n + 1)); if [ "${2:-}" != full ] && [ "$_n" -gt 5 ]; then continue; fi
-        printf -- '-\t%s\tshow\tearlier|%s||%s\n' "$(printf '%s' "${_ns:-$_na}" | cut_chars 44)" "$(printf '%s' "$_na" | cut_chars 14)" "$_ni"
+        printf -- '-\t%s\trestore %s\thistory|%s|\n' "$(printf '%s' "${_ns:-$_na}" | cut_chars 44)" "$_ni" "$(printf '%s' "$_na" | cut_chars 14)"
     done < "$TMP/notify.rows"
-    [ "${2:-}" = full ] || [ "$_n" -le 5 ] || printf -- '-\t%s\tmore\tearlier||\n' "$(tl '%s more' $((_n - 5)))"
+    [ "${2:-}" = full ] || [ "$_n" -le 5 ] || printf -- '-\t%s\tmore\thistory||\n' "$(tl '%s more' $((_n - 5)))"
 }
 panel_rows_storage() {   # each row keeps the native volume and parent drive identities
     udisks_here || printf -- '-\tudisksctl is not installed (spark-shell on desktop)\tshow\t||||no-udisks\n'

@@ -771,7 +771,7 @@ layout_screen_now() {   # layout_screen [NAME [scale N | mode WxH[@RHz] | transf
 }
 
 # Notifications, storage and power
-layout_notifications() {   # layout_notifications [do-not-disturb on|off | dismiss | restore | open | start]
+layout_notifications() {   # layout_notifications [do-not-disturb on|off | dismiss | restore ID | open | start]
     [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS, which has its own notifications')"
     case ${1:-} in
         start) shift; notify_serve "$@" || exit 1 ;;   # sway's at login, and the bus's (--bus) when a program notifies and no server runs
@@ -780,8 +780,9 @@ layout_notifications() {   # layout_notifications [do-not-disturb on|off | dismi
             notify_list history | while IFS="$US" read -r _ni _na _ns; do printf '  %s: %s\n' "${_na:-an app}" "$_ns"; done ;;   # an app's words: printed as they are, never read by echo
         do-not-disturb) case ${2:-} in on|off) ;; *) refuse "$(tl 'do-not-disturb takes on or off')" ;; esac
             notify_act do-not-disturb "$2" || exit 1 ;;
-        dismiss|restore|open) notify_act "$1" || exit 1 ;;
-        *) refuse "notifications takes do-not-disturb on|off, dismiss, restore or open" ;;
+        dismiss|open) notify_act "$1" || exit 1 ;;
+        restore) notify_act restore "${2:-}" || exit 1 ;;
+        *) refuse "notifications takes do-not-disturb on|off, dismiss, restore ID or open" ;;
     esac
 }
 layout_storage() {   # layout_storage [mount|unmount|open|eject NAME | connect|disconnect|forget URL | login URL on|off]
