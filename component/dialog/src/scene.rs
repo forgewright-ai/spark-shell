@@ -2111,7 +2111,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             // a heading the rows' words already said stays as it is: translated once (es network, red, never rojo)
             Item::Heading(h) => Some((
                 m.px(36.0),
-                // workspaces' saved layouts have their own word, apart from the keyboard's (es diseños, never distribuciones)
+                // workspaces' saved layouts have their own word, apart from the keyboard's (es disenos, never distribuciones)
                 K::Head(
                     if spark_theme::lang::is_said(h) {
                         h.clone()

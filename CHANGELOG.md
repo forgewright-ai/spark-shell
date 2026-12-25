@@ -47,6 +47,25 @@
   and close.
 - A layout's page: open, what it puts in front and beside, rename and
   remove.
+- In settings, display, choosing a time for idle screen or screen lock
+  changes it again. Since v0.177 the choice was refused and the value
+  stayed.
+- The theme page opens with the gallery lit, and a theme's page with
+  apply theme lit, or terminal palette for the theme in use. The key
+  row says what Enter does there.
+- The path line names the page back goes to: the gallery / Rose Pine,
+  main, your themes / evening. At full screen a theme's own rows stand
+  beside the page it opened, that page's row lit.
+- At full screen the gallery shows the lit work's poster in the
+  middle. On a turned screen the poster of a work, the gallery and
+  wallpaper is across the top, the rows and actions under it.
+- Colors names the palette in use under its title. A color's swatch
+  stands in the sign's column, and its name where every row's name
+  starts.
+- At full screen fonts and icons and interface list the lit row's
+  values in the pane, the one in use checked.
+- Workspaces: in Spanish, the layouts heading has its own word, apart
+  from the keyboard layouts.
 - Typing a page's whole name on home finds that page first: wi-fi is
   the wi-fi page, before the bar's wi-fi module. A page is found by
   its name in the language too: energia, almacenamiento.
