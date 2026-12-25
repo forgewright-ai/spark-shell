@@ -13319,7 +13319,7 @@ EOF
         && ok "theme loop and reel: a phone's clip and a reel come in with no place, name, sound or metadata; reel open none says it is gone" || bad "theme loop bare" "$c1 | $c2 | $c3"
     # without jq a family can be neither read nor written: one line, nothing changed, no raw shell line
     h0=$(held); mkdir -p "$H/nojq"
-    for _hn in sh sed awk grep cat cut tr tail head od wc rm cp mv ln mkdir mktemp ls sort date dirname basename readlink realpath id uname python3 paste cksum find chmod cmp env sleep touch tput stat printf expr tee test hostname ps; do _hc=$(command -v "$_hn") || continue; case $_hc in /*) ln -sf "$_hc" "$H/nojq/$_hn" ;; esac; done
+    for _hn in sh sed awk grep cat cut tr tail head od wc rm cp mv ln link mkdir mktemp ls sort date dirname basename readlink realpath id uname python3 paste cksum find chmod cmp env sleep touch tput stat printf expr tee test hostname ps; do _hc=$(command -v "$_hn") || continue; case $_hc in /*) ln -sf "$_hc" "$H/nojq/$_hn" ;; esac; done
     d1=''; for _hk in "portrait $_hp/plain.jpg" 'panel 2 none' 'clock off' 'pair nord' 'variant dark' 'duplicate reef reef-two' 'rename reef reef-two'; do
         # shellcheck disable=SC2086   # the verb and its words
         hrc=0; hout=$(PATH=$H/nojq sh "$SH" theme $_hk 2>&1 </dev/null) || hrc=$?
