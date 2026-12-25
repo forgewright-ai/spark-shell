@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --------------------------------------------------------- a quiet login
-# sets: BOOT_LOUD CMDLINE_DROPIN GETTY_CONF GRUB_DROPIN GRUB_FAMILY_MENU GRUB_TEXT_BLACK LOADER_CONF ON_UPDATE PLY_CONF RC_LOCAL SCREEN_DIR SCREEN_DISKS SCREEN_GRUB SCREEN_LEFT SCREEN_NAME UNAME_OFF
+# sets: BOOT_LOUD CMDLINE_DROPIN GETTY_CONF GRUB_DROPIN GRUB_FAILED_WAIT GRUB_TEXT_BLACK LOADER_CONF ON_UPDATE PLY_CONF RC_LOCAL SCREEN_DIR SCREEN_DISKS SCREEN_GRUB SCREEN_LEFT SCREEN_NAME UNAME_OFF
 # reads: CURSOR_ON DISTRO MODE OS PM QUIET_MARK QUIET_WORDS REBUILD REPO ROOT SPLASH_MARK STATE_DIR TMP
 # A bare `login:`: /etc/motd empty, update-motd.d/10-uname not executable,
 # /etc/issue the cursor-on escape alone (a console that lost its cursor
@@ -313,8 +313,9 @@ SCREEN_DISKS='debian-initramfs fedora-dracut-systemd'
 # GRUB's own text black after our last line, so "Loading Linux ..." never shows: the owner's word (2026-12-25), on the
 # reviewer's terms: only over GRUB's default light gray and with no password, checked at start time; the menu keeps its color
 GRUB_TEXT_BLACK=yes
-# yes: where the family shows its menu by itself (after a failed start), ours leaves it; no: ours always sets the wait to 0
-GRUB_FAMILY_MENU=yes
+# after a start that did not finish, Ubuntu (recordfail) and Fedora (menu_hide_ok) open the menu by themselves:
+# ours opens it too, without its two lines, and starts the first entry after this many seconds
+GRUB_FAILED_WAIT=30
 screen_sums() {   # -> the sha256 of every file of the theme as released, and its path under asset/boot
     cat <<'EOF'
 e36763a235a46d1776bf353a4c28f501621f73487e7852ed633f2cf50041a938 spark-shell-quiet.plymouth
@@ -468,13 +469,15 @@ screen_header() {   # -> why the boot screen is left alone after one read of eac
 grub_screen() {   # grub_screen LANG -> /etc/grub.d/99_spark_shell_quiet: the two lines for two seconds, ESC opens the menu and it waits; the pager back before the menu
     { read -r _gl; read -r _ge; } < "$REPO/asset/boot/$1/grub.txt"
     printf '%s\n' '#!/bin/sh' '# spark-shell quiet boot on wrote this file, spark-shell quiet boot off removes it' "cat <<'END'"
-    [ "$GRUB_FAMILY_MENU" != yes ] || echo 'if [ "$timeout_style" != menu ]; then'
     cat <<EOF
 insmod sleep
 set spark_pager=\$pager
 set pager=0
 set spark_menu=0
 clear
+if [ "\$recordfail" = 1 ]; then set spark_menu=2; fi
+if [ -n "\$menu_auto_hide" -a "\$menu_hide_ok" = 0 ]; then set spark_menu=2; fi
+if [ \$spark_menu = 0 ]; then
 echo "$_gl ."
 echo "$_ge"
 if sleep --interruptible 1; then
@@ -484,7 +487,11 @@ if sleep --interruptible 1; then
     if sleep --interruptible 1; then true; else set spark_menu=1; fi
 else set spark_menu=1; fi
 clear
-if [ \$spark_menu = 1 ]; then
+fi
+if [ \$spark_menu = 2 ]; then
+    set timeout_style=menu
+    set timeout=$GRUB_FAILED_WAIT
+elif [ \$spark_menu = 1 ]; then
     set timeout_style=menu
     set timeout=-1
 else
@@ -494,7 +501,6 @@ else
 EOF
     grub_text_black
     printf '%s\n' fi 'set pager=$spark_pager'
-    [ "$GRUB_FAMILY_MENU" != yes ] || echo fi
     echo END
 }
 grub_text_black() {   # -> GRUB's own "Loading Linux" in black, with GRUB_TEXT_BLACK on Debian, Arch, Void, openSUSE (not Ubuntu or

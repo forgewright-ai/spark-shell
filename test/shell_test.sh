@@ -3692,10 +3692,10 @@ _want="$(printf '%s\n' "$_f0" './etc/default/grub.d/zz-spark-shell-quiet.cfg' '.
     && sd_is en lock-unlock && grep -qx 'BOOT_SCREEN=yes' "$HOME/.config/spark-shell/config" && [ "$(printf '%s\n' "$out" | tail -1)" = 'The boot is quiet from the next boot.' ] \
     && ok "boot_screen_on_writes_exactly_the_listed_files (Debian): the theme, the GRUB lines, two files of the family's, the Theme line alone, the image then update-grub" || bad "boot_screen_on_writes_exactly_the_listed_files" "$out $(root_files) $(cat "$H/log")"
 _gs=$(sh "$H/root/etc/grub.d/99_spark_shell_quiet")
-printf '%s\n' "$_gs" | grep -qx 'if \[ "$timeout_style" != menu \]; then' && printf '%s\n' "$_gs" | grep -qx 'set pager=0' && printf '%s\n' "$_gs" | grep -qx 'set pager=$spark_pager' \
+printf '%s\n' "$_gs" | grep -qx 'if \[ "$recordfail" = 1 \]; then set spark_menu=2; fi' && printf '%s\n' "$_gs" | grep -qx 'if \[ -n "$menu_auto_hide" -a "$menu_hide_ok" = 0 \]; then set spark_menu=2; fi' && printf '%s\n' "$_gs" | grep -qx '    set timeout=30' && printf '%s\n' "$_gs" | grep -qx 'set pager=0' && printf '%s\n' "$_gs" | grep -qx 'set pager=$spark_pager' \
     && printf '%s\n' "$_gs" | grep -qx 'echo "loading operating system ."' && printf '%s\n' "$_gs" | grep -qx 'echo "press ESC for boot menu"' && printf '%s\n' "$_gs" | grep -qx '    set timeout=-1' \
-    && [ "$(printf '%s\n' "$_gs" | tail -2 | paste -sd' ' -)" = 'set pager=$spark_pager fi' ] && [ "$(printf '%s\n' "$_gs" | grep -n 'color_normal\|superusers\|press ESC' | cut -d: -f2- | sed 's/^ *//' | paste -sd'|' -)" = 'echo "press ESC for boot menu"|echo "press ESC for boot menu"|if [ -z "$superusers" -a "$color_normal" = light-gray/black ]; then|if [ -z "$menu_color_normal" ]; then set menu_color_normal=light-gray/black; fi|export menu_color_normal|set color_normal=black/black' ] \
-    && ok "boot screen: GRUB's two lines unless the family shows its menu, the pager off for them and back, no color set by ours; black only over GRUB's own gray with no password, the menu's color kept and exported first (Debian)" || bad "boot screen grub lines" "$_gs"
+    && [ "$(printf '%s\n' "$_gs" | tail -2 | paste -sd' ' -)" = 'fi set pager=$spark_pager' ] && [ "$(printf '%s\n' "$_gs" | grep -n 'color_normal\|superusers\|press ESC' | cut -d: -f2- | sed 's/^ *//' | paste -sd'|' -)" = 'echo "press ESC for boot menu"|echo "press ESC for boot menu"|if [ -z "$superusers" -a "$color_normal" = light-gray/black ]; then|if [ -z "$menu_color_normal" ]; then set menu_color_normal=light-gray/black; fi|export menu_color_normal|set color_normal=black/black' ] \
+    && ok "boot screen: GRUB's two lines, or the menu for 30 s after a start that did not finish (recordfail, menu_hide_ok), the pager off for them and back, no color set by ours; black only over GRUB's own gray with no password, the menu's color kept and exported first (Debian)" || bad "boot screen grub lines" "$_gs"
 out=$(L quiet boot on --dry-run)
 [ "$(printf '%s\n' "$out" | tail -1)" = "Nothing to do" ] && ok "boot screen on again: Nothing to do" || bad "boot screen idempotent" "$out"
 [ "$(qrow)" = "ok     quiet        login loud, boot quiet, the boot screen, GRUB's messages hidden (spark-shell quiet boot off brings them back)" ] \
@@ -3809,13 +3809,13 @@ done
 for _bi in ubuntu fedora; do printf 'ID=%s\n' "$_bi" > "$H/os-black"; [ -z "$(_bl)" ] || _bok="$_bok $_bi"; done
 printf 'ID=debian\n' > "$H/os-black"; [ -z "$(_bl no)" ] || _bok="$_bok switch-off"
 [ -z "$_bok" ] && ok "grub_text_black: Debian, Arch, Void and openSUSE keep the menu's color in two lines (set if empty, exported) before the black; never Ubuntu or Fedora, or with the switch off" || bad "grub_text_black" "$_bok"
-# GRUB_FAMILY_MENU no: the tested reference's wait of 0 always, no guard
+# the wait after a failed start is one line: GRUB_FAILED_WAIT
 cat > "$H/fam.sh" <<'BLEOF'
-REPO=$1; ROOT=$2; . "$REPO/src/quiet.sh"; GRUB_FAMILY_MENU=no; grub_screen en
+REPO=$1; ROOT=$2; . "$REPO/src/quiet.sh"; GRUB_FAILED_WAIT=45; grub_screen en
 BLEOF
 _fm=$(SPARK_OS_RELEASE=$H/os-black sh "$H/fam.sh" "$REPO" "$H/broot")
-! printf '%s\n' "$_fm" | grep -q 'timeout_style" != menu' && [ "$(printf '%s\n' "$_fm" | tail -2 | paste -sd' ' -)" = 'set pager=$spark_pager END' ] \
-    && ok "boot screen: GRUB_FAMILY_MENU=no drops the guard for a menu the family shows, one line to change" || bad "family menu switch" "$_fm"
+printf '%s\n' "$_fm" | grep -qx '    set timeout=45' && ! printf '%s\n' "$_fm" | grep -qx '    set timeout=30' \
+    && ok "boot screen: GRUB_FAILED_WAIT is the menu's wait after a failed start, one line to change" || bad "failed wait switch" "$_fm"
 # after the rebuild: our part exactly once in grub.cfg and GRUB's script check passed, else all put back
 for _gq in twice check; do
     screen_fixture; _b0=$(root_sums)
