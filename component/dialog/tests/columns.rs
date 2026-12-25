@@ -369,7 +369,9 @@ fn a_places_words_stay_whole_at_12_and_16_points() {
             let mut said = 0;
             for it in a.picks() {
                 let Item::Dest(d) = it else { continue };
-                let Some(name) = all.iter().find(|t| t.0 == DESTS[d].name && t.3 == Size::Main) else { continue };
+                let Some(name) = all.iter().find(|t| t.0 == DESTS[d].name && t.3 == Size::Main) else {
+                    continue;
+                };
                 // the nearest small words right of its name on its line: the actions' column further right is not its own
                 let beside = all
                     .iter()
