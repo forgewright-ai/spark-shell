@@ -316,7 +316,8 @@ config_bar_codes() {   # the bar's five keys as config_load has them, from the f
 }
 config_bar_worded() {   # config_bar_worded FILE -> FILE's lines, each old code in the bar's five keys, or in a bar restore of the undo, in today's word;
     # the undo's steps of verbs that are gone as the steps of today's: pad-view and pad-band as pad-show and pad-header, the bar's
-    # labels and text and theme glyphs as its view and size, home icons and theme icons as home's view, theme spacing as home's;
+    # labels and text and theme glyphs as its view and size, home icons and theme icons as home's view, theme spacing as home's,
+    # keyboard band as keyboard header, mouse and touchpad scroll as natural-scroll, touchpad click as right-click (v0.237);
     # a step of theme glyphs or icons with a value they never took goes, as it could not be taken back. A Windows line end is read past
     awk -v map="$BAR_OLD_WORDS" -v tab="$TAB" '
         BEGIN { n = split(map, p, " "); for (i = 1; i <= n; i++) { split(p[i], kv, ":"); m[kv[1]] = kv[2] }
@@ -341,6 +342,10 @@ config_bar_worded() {   # config_bar_worded FILE -> FILE's lines, each old code 
         f[1] == "theme" && a == "glyphs" { if (v in gly) step("bar", "view " gly[v]); next }
         f[1] == "theme" && a == "icons" { if (v in ico) step("home", "view " ico[v]); next }
         f[1] == "theme" && a == "spacing" { step("home", "spacing " v); next }
+        f[1] == "keyboard" && a == "band" { step("keyboard", "header " v); next }
+        f[1] == "mouse" && a == "scroll" { step("mouse", "natural-scroll " v); next }
+        f[1] == "touchpad" && a == "scroll" { step("touchpad", "natural-scroll " v); next }
+        f[1] == "touchpad" && a == "click" { step("touchpad", "right-click " v); next }
         { print }' "$1"
 }
 config_bar_words() {   # spark-shell on: the bar's settings and its undo in today's words, once

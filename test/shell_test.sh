@@ -1738,6 +1738,21 @@ EOF
 bar${_tb}pad-header on${_tb}header on" ] && cmp -s "$_bu" "$H/undo.bw" \
         && ok "update's on: an undo of v0.236.1's pad-view titles and pad-band on reads pad-show names and pad-header on after it, the steps of pad_show and pad_header; a second on changes nothing (bar words, test 6)" \
         || bad "pad undo conversion" "$_cbu | $(cat "$_bu")"
+    # the input steps in an undo of v0.237 take today's verbs once, so no step of the journal is refused as an unavailable
+    # operation; the clock's format and week, whose verbs stay, are kept as they were
+    printf 'keyboard\tband on\tkeyboard band on\nmouse\tscroll off\tmouse scroll off\ntouchpad\tscroll on\ttouchpad scroll on\ntouchpad\tclick clickfinger\ttouchpad click clickfinger\nclock\tformat 12\ttime format restored\nclock\tweek monday\tfirst day of week restored\n' > "$_bu"
+    padon >/dev/null 2>&1 || :; _cbu=$(cat "$_bu"); cp "$_bu" "$H/undo.bw"; padon >/dev/null 2>&1 || :
+    _cbl() { printf '%s\n' "$_cbu" | sed -n "${1}p"; }
+    [ "$(_cbl 1)" = "keyboard${_tb}header on${_tb}keyboard band on" ] \
+        && ok "update's on: an undo step of v0.237's keyboard band on reads keyboard header on after it" || bad "keyboard band undo conversion" "$_cbu"
+    [ "$(_cbl 2)" = "mouse${_tb}natural-scroll off${_tb}mouse scroll off" ] \
+        && ok "update's on: an undo step of v0.237's mouse scroll off reads mouse natural-scroll off after it" || bad "mouse scroll undo conversion" "$_cbu"
+    [ "$(_cbl 3)" = "touchpad${_tb}natural-scroll on${_tb}touchpad scroll on" ] \
+        && ok "update's on: an undo step of v0.237's touchpad scroll on reads touchpad natural-scroll on after it" || bad "touchpad scroll undo conversion" "$_cbu"
+    [ "$(_cbl 4)" = "touchpad${_tb}right-click clickfinger${_tb}touchpad click clickfinger" ] && [ "$(_cbl 5)" = "clock${_tb}format 12${_tb}time format restored" ] \
+        && [ "$(_cbl 6)" = "clock${_tb}week monday${_tb}first day of week restored" ] && cmp -s "$_bu" "$H/undo.bw" \
+        && ok "update's on: an undo step of v0.237's touchpad click reads touchpad right-click after it; the clock's format and week stay; a second on changes nothing" \
+        || bad "touchpad click undo conversion" "$_cbu | $(cat "$_bu")"
     rm -f "$_bu" "$H/cfg.bw" "$H/undo.bw"; cp "$H/cfg.renames" "$_pc"
     # the voice row (v0.144): VOICE=no leaves it out; your own engine is taken as it is; the check says the same
     printf 'VOICE=no\n' >> "$_pc"; out=$(padon --dry-run || :)
