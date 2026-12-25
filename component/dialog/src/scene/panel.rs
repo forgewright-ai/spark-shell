@@ -23,7 +23,7 @@ const BOX: f64 = 0.0;
 fn preview_chip(app: &App, pen: &mut Pen, right: f64, base: f64, shown: bool) -> f64 {
     let m = *pen.m;
     let key = app.cfg.keys.label(HintKey::View);
-    let words = spark_theme::lang::trc("hint", if shown { "hide" } else { "preview" });
+    let words = spark_theme::lang::trc("hint", if shown { "hide" } else { "view" });
     let (pad, h) = (m.px(8.0), m.px(21.0));
     let kw = pen.width(key, Size::Small) + 2.0 * pad;
     let top = (base - m.px(15.0)).round();

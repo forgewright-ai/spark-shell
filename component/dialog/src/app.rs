@@ -1397,6 +1397,9 @@ pub struct App {
     pub pane_wide: bool,
     /// The window holds two panes of files and the lit file's page beside them (scene::wide3).
     pub wide3: bool,
+    /// The window holds full screen's two columns, a turned screen's (scene::columns::count): files shows the lit
+    /// item's sheet beside the list by itself (group six).
+    pub tall2: bool,
     /// The families a typeface's specimen was asked for, each with the width of its letters in this window's text;
     /// none where no font here is the family's own, and the value is its word. main.rs fills it.
     pub faces: std::collections::HashMap<String, Option<f64>>,
@@ -1666,6 +1669,7 @@ impl App {
             wide: false,
             pane_wide: false,
             wide3: false,
+            tall2: false,
             faces: Default::default(),
             files_pane_wide: false,
             preview: None,

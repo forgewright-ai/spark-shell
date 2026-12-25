@@ -31,13 +31,13 @@ provide_files_rows() {   # provide_files_rows [URI] -> the rows the uri names: t
             if [ "$_ffrom" = 0 ]; then FILES_JOB_FOLDER=$_fp; files_job_rows > "$TMP/jobs.rows"; [ -z "${PROVIDE_TOLD:-}" ] || files_job_told_in > "$TMP/jobs.told"; fi
             files_is_root "$_fp" || printf 'files:up\037opens\037..\037%s\037\037\037\037\037\037up\037\n' "$(files_uri "$(dirname "$_fp")")" >> "$TMP/files.rows"
             # your home's recent files: one row, first among its folders, opening them (#a4-recent-folder)
-            [ "$_fp" != "$(files_home_root)" ] || [ "$_ffrom" != 0 ] || printf 'files:recent\037opens\037recent\037spark-shell://files/rows/recent\037\037%s\037\037\037\037recentdir\037\n' "$(files_recent_count)" >> "$TMP/files.rows"
+            [ "$_fp" != "$(files_home_root)" ] || [ "$_ffrom" != 0 ] || printf 'files:recent\037opens\037%s\037spark-shell://files/rows/recent\037\037%s\037\037\037\037recentdir\037\n' "$(tl recent)" "$(files_recent_count)" >> "$TMP/files.rows"
             # Sample before enumeration so a change during the listing still triggers a refresh.
             # Keep nanoseconds as text through jq. A missing timestamp never blocks the listing.
             _fmtime=$(python3 -I -c 'import os, sys; print(os.stat(sys.argv[1]).st_mtime_ns)' "$_fp" 2>/dev/null) || _fmtime=''
             files_list "$_fp" "$_fg" "$_ffrom" >> "$TMP/files.rows"
             [ "${FILES_LEFT:-0}" -eq 0 ] || printf 'files:more\037opens\037the next page\037%s?from=%s\037\037%s more\037\037%s\037\037more\037\n' "$(files_uri "$_fp")" "$FILES_NEXT" "$(files_num "$FILES_LEFT")" "$_fg" >> "$TMP/files.rows"
-            [ "$_fp" != "$(files_home_root)" ] || [ "$_ffrom" != 0 ] || printf 'files:trash\037opens\037trash\037spark-shell://files/rows/trash\037\037%s\037\037%s\037\037trashdir\037\n' "$(files_trash_count)" "$_fg" >> "$TMP/files.rows"   # the trash's row
+            [ "$_fp" != "$(files_home_root)" ] || [ "$_ffrom" != 0 ] || printf 'files:trash\037opens\037%s\037spark-shell://files/rows/trash\037\037%s\037\037%s\037\037trashdir\037\n' "$(tl trash)" "$(files_trash_count)" "$_fg" >> "$TMP/files.rows"   # the trash's row
             [ "$_fp" != "$(files_home_root)" ] || files_drives | while IFS="$TAB" read -r _fdn _fdm _fdf; do printf 'files:drive:%s\037opens\037%s\037%s\037\037%s\037\037drives\037\037drive\037\n' "$(files_b64 "$_fdm")" "$(printf '%s' "$_fdn" | scrub_text)" "$(files_uri "$_fdm")" "$_fdf"; done >> "$TMP/files.rows"
             # this folder's own row at the end
             _fw=''; [ "$FILES_D" -eq 0 ] || { _fw="folders"; [ "$FILES_D" != 1 ] || _fw="folder"; _fw="$(files_num "$FILES_D") $_fw"; }
@@ -167,11 +167,11 @@ files_empty() {   # -> one line: your home's trash emptied; a drive's own stays
 files_recent_count() {   # -> how many recent files your home holds, in words: 0 files, 1 file, 8 files
     # The badge needs only the capped count. Leave stat, sorting and row formatting until Recent opens.
     _frk=$(files_walk "$(files_home_root)" f -mtime "-$FILES_RECENT_DAYS" 2>/dev/null | head -n "$FILES_RECENT_MAX" | grep -c . || :)
-    case $_frk in 1) echo '1 file' ;; *) echo "$(files_num "${_frk:-0}") files" ;; esac
+    tln "${_frk:-0}" '%s file' '%s files' | sed "s/^${_frk:-0}/$(files_num "${_frk:-0}")/"; echo   # in the language (group six: "7 files" in pt_BR)
 }
 files_trash_count() {   # -> the things in your home's trash, in words: 2 files, empty
     _ftc=$(find "${XDG_DATA_HOME:-$HOME/.local/share}/Trash/files" -mindepth 1 -maxdepth 1 2>/dev/null | wc -l | tr -d ' ')
-    case $_ftc in 0|'') echo empty ;; 1) echo '1 item' ;; *) echo "$(files_num "$_ftc") items" ;; esac
+    case $_ftc in 0|'') tl empty; echo ;; *) tln "$_ftc" '%s item' '%s items' | sed "s/^$_ftc/$(files_num "$_ftc")/"; echo ;; esac
 }
 files_trash_rows() {   # -> the rows of your home's trash, the newest first, then the trash's own row
     _ftd=${XDG_DATA_HOME:-$HOME/.local/share}/Trash

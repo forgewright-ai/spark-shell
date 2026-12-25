@@ -184,7 +184,7 @@ fn view_shows_what_the_row_shows_and_hides_it_again() {
     a.providers[0].rows.rows[0].page = Some(shows.clone());
     a.hint_key(HintKey::Actions);
     assert_eq!(a.panel_page(), None, "nothing is shown or asked for before F3 (line 110)");
-    assert!(words(&drawn(&a)).iter().any(|w| w.0 == "preview"), "the panel offers it");
+    assert!(words(&drawn(&a)).iter().any(|w| w.0 == "view"), "the panel offers it, as the action says it");
     a.hint_key(HintKey::View);
     assert_eq!(a.panel_page().map(|(uri, _)| uri), Some(shows));
     assert!(words(&drawn(&a)).iter().any(|w| w.0 == "hide"));

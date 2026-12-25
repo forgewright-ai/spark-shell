@@ -350,3 +350,18 @@ fn preview_facts_speak_spanish() {
         ("of", "0:10 de 3:00".into()),
     ]);
 }
+
+/// Files' sheet (group six, L9): every action, the kind and the day in the language, no word cut.
+#[test]
+fn files_sheet_speaks_spanish() {
+    spanish();
+    common::files_sheet_is_said_in_the_language(&[
+        "renombrar",
+        "copiar la ruta",
+        "mover a la papelera",
+        "nueva carpeta",
+        "imagen",
+        "hoy 20:44",
+        "modificado",
+    ]);
+}

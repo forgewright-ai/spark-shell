@@ -509,15 +509,15 @@ fn f9_opens_the_rows_actions_then_the_folders_and_every_door_goes_back_with_the_
             "copy",
             "move",
             "copy path",
-            "trash",
+            "move to trash",
             "select",
             "select all",
             "",
             "new folder",
             "new file",
             "open in the system file manager",
-            "second pane",
-            "full name",
+            "split pane",
+            "show full name",
             "widen names"
         ],
         "one order whatever the provider's, a blank row, the folder's; the second pane's row, close pane while two stand"
@@ -539,14 +539,14 @@ fn f9_opens_the_rows_actions_then_the_folders_and_every_door_goes_back_with_the_
         ("copy", "F5"),
         ("move", "F6"),
         ("copy path", "Ctrl+C"),
-        ("trash", "F8"),
+        ("move to trash", "F8"),
         ("select", "Space"),
         ("select all", "Ctrl+A"),
         ("new folder", "F7"),
         ("new file", ""),
         ("open in the system file manager", ""),
-        ("second pane", "Ctrl+Tab"),
-        ("full name", ""),
+        ("split pane", "Ctrl+Tab"),
+        ("show full name", ""),
         ("widen names", ""),
     ];
     assert_eq!(keys, want.map(|(a, b)| (a.to_string(), b.to_string())), "each row's key beside it");
@@ -605,7 +605,7 @@ fn a_folders_page_the_summary_rows_and_the_checked_sets() {
     app.hint_key(HintKey::Actions);
     assert_eq!(
         labels(&app)[..8],
-        ["open", "open in app", "rename", "copy", "move", "copy path", "trash", "select"],
+        ["open", "open in app", "rename", "copy", "move", "copy path", "move to trash", "select"],
         "a folder's row: no view, the rest as a file's"
     );
     page_row(&mut app, "open");
@@ -623,7 +623,7 @@ fn a_folders_page_the_summary_rows_and_the_checked_sets() {
     assert_eq!(app.subtitle(), "~");
     assert_eq!(
         labels(&app),
-        ["new folder", "new file", "open in the system file manager", "second pane", "widen names"]
+        ["new folder", "new file", "open in the system file manager", "split pane", "widen names"]
     );
     app.escape();
     app.hint_key(HintKey::Actions);
@@ -657,14 +657,14 @@ fn a_folders_page_the_summary_rows_and_the_checked_sets() {
             "copy",
             "move",
             "copy path",
-            "trash",
+            "move to trash",
             "select all",
             "deselect all",
             "",
             "new folder",
             "new file",
             "open in the system file manager",
-            "second pane",
+            "split pane",
             "widen names"
         ]
     );
@@ -1123,7 +1123,7 @@ fn esc_stops_a_batch_after_the_file_under_way_wherever_you_are_and_so_does_the_x
         app.typed(' ');
     }
     app.hint_key(HintKey::Actions);
-    page_row(&mut app, "trash");
+    page_row(&mut app, "move to trash");
     app.enter();
     assert!(app.running.is_some() && app.files.batch.as_ref().is_some_and(|b| b.verb == Verb::Trash));
     // at the home meanwhile: the transfer goes on
@@ -1152,7 +1152,7 @@ fn esc_stops_a_batch_after_the_file_under_way_wherever_you_are_and_so_does_the_x
         app.typed(' ');
     }
     app.hint_key(HintKey::Actions);
-    page_row(&mut app, "trash");
+    page_row(&mut app, "move to trash");
     app.enter();
     app.conversation();
     assert_eq!(app.view, View::Conversation, "elsewhere meanwhile");
@@ -1485,7 +1485,7 @@ fn a_steps_result_lands_while_another_view_shows() {
         app.typed(' ');
     }
     app.hint_key(HintKey::Actions);
-    page_row(&mut app, "trash");
+    page_row(&mut app, "move to trash");
     app.enter();
     assert!(app.running.is_some());
     // to another view while the batch runs: the transfer goes on, the receipt lands there
@@ -1669,7 +1669,7 @@ fn a_refused_first_step_never_takes_a_standing_undo_into_the_batch() {
 fn a_single_step_from_the_page_says_its_receipt() {
     let (mut app, rx, _calls) = started(vec![], vec![]);
     app.hint_key(HintKey::Actions);
-    page_row(&mut app, "trash");
+    page_row(&mut app, "move to trash");
     app.enter();
     assert!(app.files.batch.is_none());
     assert!(pump(&mut app, &rx, |a| a.running.is_none() && a.reply.is_some()));
@@ -3034,7 +3034,14 @@ fn the_system_file_manager_stands_in_the_menu_where_the_provider_offers_it() {
     let rows = labels(&app);
     assert_eq!(
         rows[rows.len() - 6..],
-        ["new folder", "new file", "open in the system\u{2026}", "close pane", "full name", "widen names"],
+        [
+            "new folder",
+            "new file",
+            "open in the system\u{2026}",
+            "close pane",
+            "show full name",
+            "widen names"
+        ],
         "the words cut to the pane, as every row's are"
     );
     // the provider's first: the menu keeps its place for it all the same
@@ -3047,7 +3054,7 @@ fn the_system_file_manager_stands_in_the_menu_where_the_provider_offers_it() {
     app.hint_key(HintKey::Actions);
     assert_eq!(
         labels(&app),
-        ["new file", "new folder", "open in the system file manager", "second pane", "widen names"]
+        ["new file", "new folder", "open in the system file manager", "split pane", "widen names"]
     );
     // a file's reveal: after attach, wherever the provider wrote it, its row running the file's step
     let mut folder = home_rows();
@@ -3367,7 +3374,7 @@ fn a_menu_acts_on_its_own_row_when_the_rows_land_under_it() {
         (app, rx, calls)
     };
     let (mut app, rx, calls) = stale();
-    page_row(&mut app, "trash");
+    page_row(&mut app, "move to trash");
     app.enter();
     assert!(pump(&mut app, &rx, |_| !tool_calls(&calls).is_empty()));
     let c = tool_calls(&calls);
@@ -3417,7 +3424,7 @@ fn a_menu_whose_row_left_says_so_and_touches_nothing() {
         "copy",
         "move",
         "copy path",
-        "trash",
+        "move to trash",
         "select",
     ] {
         let (mut app, rx, calls, gone) = started_gone(vec![], vec![]);
@@ -3451,7 +3458,7 @@ fn a_menu_whose_row_left_says_so_and_touches_nothing() {
     app.hint_key(HintKey::Actions);
     assert_eq!(app.subtitle(), "2 selected");
     lands_without(&mut app, &rx, &gone, &["report.pdf"]);
-    page_row(&mut app, "trash");
+    page_row(&mut app, "move to trash");
     app.enter();
     assert_eq!(said(&app).as_deref(), Some(GONE));
     assert!(tool_calls(&calls).is_empty() && app.files.batch.is_none());
@@ -3462,7 +3469,7 @@ fn a_menu_whose_row_left_says_so_and_touches_nothing() {
     app.typed(' ');
     app.hint_key(HintKey::Actions);
     lands_without(&mut app, &rx, &gone, &["notes.md"]);
-    page_row(&mut app, "trash");
+    page_row(&mut app, "move to trash");
     app.enter();
     assert!(pump(&mut app, &rx, |_| tool_calls(&calls).len() == 2));
     let paths: Vec<Value> = tool_calls(&calls).iter().map(|c| c["arguments"]["path"].clone()).collect();
@@ -3535,7 +3542,7 @@ fn words_that_hide_selected_rows_stop_the_keys_with_the_count() {
     // from the menu too
     app.reply = None;
     app.hint_key(HintKey::Actions);
-    page_row(&mut app, "trash");
+    page_row(&mut app, "move to trash");
     app.enter();
     assert_eq!(said(&app).as_deref(), Some("2 selected rows are hidden: Esc clears the words"));
     // one of them shows: the count is the hidden ones
@@ -4196,7 +4203,7 @@ fn virtual_places_and_long_names_do_not_depend_on_column_width() {
     app.enter();
     assert!(app.files.wide_names);
     app.hint_key(HintKey::Actions);
-    page_row(&mut app, "full name");
+    page_row(&mut app, "show full name");
     app.enter();
     assert_eq!(app.preview.as_ref().unwrap().shown.as_ref().unwrap().lines.concat(), name);
 }

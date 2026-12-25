@@ -986,3 +986,59 @@ pub fn preview_facts_are_said_in_the_language(want: &[(&str, String)]) {
         assert_eq!(&said.iter().find(|s| s.0 == *k).unwrap().1, v, "{k}");
     }
 }
+
+/// A folder with a picture lit, its sheet's actions as the files provider sends them (their words English, as every
+/// provider says them; the dialog says them in the language).
+pub fn files_sheet_app(w: f64, h: f64) -> App {
+    let here = "/data/me/research";
+    let uri = format!("spark-shell://files/rows/{}", spark_dialog::search::b64(here));
+    let steps = serde_json::json!([
+        {"name": "files_app", "said": "open in app"},
+        {"name": "files_attach", "said": "attach"},
+        {"name": "files_reveal", "said": "reveal in the system file manager"},
+        {"name": "files_rename", "ask": ["name"], "said": "rename"},
+        {"name": "files_move", "pick": "to", "said": "move to a folder"},
+        {"name": "files_copy", "pick": "to", "said": "copy to a folder"},
+        {"name": "files_trash", "said": "trash"}
+    ]);
+    let rows = serde_json::json!({"title": "~/research", "here": here, "kinds": {"file": {"tool": {"name": "files_open", "said": "open"}, "more": steps}}, "rows": [
+        {"id": "files:file:diagram.png", "object": true, "sign": "blank", "text": "diagram.png", "columns": ["1 KB", "today"], "wide": ["picture", "1 KB", "today 20:44", ""], "kind": "file", "args": {"path": format!("{here}/diagram.png")}, "page": "spark-shell://files/preview/diagram.png"},
+        {"id": "files:here", "sign": "opens", "text": "this folder", "columns": [], "more": [{"name": "files_new_folder", "arguments": {"path": here}, "ask": ["name"], "said": "new folder"}]}
+    ], "short": []});
+    let mut a = App::new(spark_dialog::app::Config::default(), &[]);
+    a.pixels = true;
+    let mut p = spark_dialog::app::Provider::new("files");
+    p.ready = true;
+    a.providers = vec![p];
+    a.view = spark_dialog::app::View::Folder(0, uri.clone());
+    a.came_from = vec![spark_dialog::app::View::Home];
+    a.folder = Some((0, uri, spark_dialog::model::rows(&rows.to_string()).unwrap()));
+    (a.in_list, a.sel, a.list_keys) = (true, 0, true);
+    a.pane_fits = spark_dialog::scene::splits(&M, w);
+    a.wide = spark_dialog::scene::wide(&M, w);
+    a.wide3 = spark_dialog::scene::wide3(&M, w);
+    a.tall2 = spark_dialog::scene::two_columns(&M, w);
+    a.files_follow();
+    a.size = spark_dialog::scene::size(&a, &M, w, h);
+    a
+}
+
+/// Files' sheet in the language (group six, L9): its actions, the file's kind and day said there, none cut; in the
+/// window F9 shows it, full screen and the turned screen show it beside the list by themselves.
+pub fn files_sheet_is_said_in_the_language(want: &[&str]) {
+    for (w, h) in PAGE_SIZES {
+        let mut a = files_sheet_app(w, h);
+        if w < 1200.0 {
+            a.hint_key(spark_dialog::app::HintKey::Actions);
+        }
+        a.size = spark_dialog::scene::size(&a, &M, w, h);
+        let s = spark_dialog::scene::build(&a, &nord(), &M, w, h, &[]);
+        let said: Vec<String> = words(&s).into_iter().map(|w| w.0).collect();
+        let joined = said.join(" ");
+        // the window's panel scrolls: its first rows are on screen, the rest past "more"
+        for word in want.iter().take(if w < 1200.0 { 2 } else { want.len() }) {
+            assert!(joined.contains(word), "{w}x{h}: {word:?} not said in {said:?}");
+        }
+        assert!(!said.iter().any(|w| w.contains('\u{2026}')), "{w}x{h}: a word is cut: {said:?}");
+    }
+}

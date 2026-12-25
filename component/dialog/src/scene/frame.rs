@@ -620,7 +620,7 @@ pub(super) fn row(app: &App, pen: &Pen, p: usize, r: &model::Row, room: f64) -> 
                 let n = pg.facts.len();
                 for (i, fact) in pg.facts.iter().enumerate() {
                     let label = match n - i {
-                        1 => "changed",
+                        1 => "modified",
                         2 => "size",
                         _ => "kind",
                     };

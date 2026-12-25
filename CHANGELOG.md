@@ -51,6 +51,16 @@
   your language, and the count of apps is said in your language.
 - Apps at full screen: home's list at the left, the apps under
   their title and count, and the lit app's actions at the right.
+- Apps on a turned screen: the list, then the lit app's actions
+  beside it.
+- Files on a turned screen: the list, then the lit item's name,
+  facts and actions beside it, without F9.
+- Files: the actions, a file's kind and day, recent and trash are
+  said in your language, and a long action name wraps instead of
+  being cut. Trash is "move to trash", second pane is "split pane",
+  full name is "show full name", changed is "modified", and the
+  sheet's preview key says "view".
+- Notes open newest first. A folder order you chose still holds.
 - A color's contrast, a file's page count and the page shown, a
   picture turned, a sound's time and a palette's name are said in
   your language.

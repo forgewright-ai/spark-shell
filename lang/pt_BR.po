@@ -111,7 +111,7 @@ msgid "view"
 msgstr "ver"
 
 msgid "places"
-msgstr "lugares"
+msgstr "locais"
 
 msgid "reminders"
 msgstr "lembretes"
@@ -13197,3 +13197,29 @@ msgid "%s app"
 msgid_plural "%s apps"
 msgstr[0] "%s aplicativo"
 msgstr[1] "%s aplicativos"
+
+msgid "picture"
+msgstr "imagem"
+
+msgid "text"
+msgstr "texto"
+
+msgid "document"
+msgstr "documento"
+
+msgid "video"
+msgstr "vídeo"
+
+msgid "%s file"
+msgid_plural "%s files"
+msgstr[0] "%s arquivo"
+msgstr[1] "%s arquivos"
+
+msgid "modified"
+msgstr "modificado"
+
+msgid "split pane"
+msgstr "dividir painel"
+
+msgid "show full name"
+msgstr "mostrar nome completo"

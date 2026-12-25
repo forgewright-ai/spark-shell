@@ -40,7 +40,13 @@ impl Lines {
 
 /// A step's words in a list of steps: the provider's own, else its verb.
 fn words_of(call: &Call) -> String {
-    call.said.clone().unwrap_or_else(|| crate::app::verb_of(&call.name).to_lowercase())
+    hint(&call.said.clone().unwrap_or_else(|| crate::app::verb_of(&call.name).to_lowercase()))
+}
+
+/// An action's words in the person's language, as the key row says them (group six: "open", "rename" stood in
+/// English in pt_BR)
+fn hint(words: &str) -> String {
+    spark_theme::lang::trc("hint", words)
 }
 
 /// A step that asks for its name in the prompt: the form's.
@@ -97,9 +103,9 @@ impl State {
         let enter = keys.label(HintKey::Enter).to_string();
         if let Some(row) = &a.row {
             if let Some(c) = &row.children {
-                l.row("open", Action::Open(c.clone()), &enter);
+                l.row(&hint("open"), Action::Open(c.clone()), &enter);
             } else if row.tool.is_some() {
-                l.row("pick", Action::Pick, &enter);
+                l.row(&hint("pick"), Action::Pick, &enter);
             }
         }
         l.rows
@@ -120,7 +126,7 @@ impl State {
             Page::Conflict(c) => {
                 // one list; the `all` rows only while more remain
                 let more = c.remaining() > 1;
-                l.row("replace", Action::Answer(Answer::Replace, false), "");
+                l.row(&hint("replace"), Action::Answer(Answer::Replace, false), "");
                 if more {
                     l.row(&spark_theme::lang::tr("replace all"), Action::Answer(Answer::Replace, true), "");
                 }
@@ -142,10 +148,10 @@ impl State {
         if !a.checked.is_empty() {
             let holds = |verb: Verb| a.checked.iter().any(|r| r.tool.iter().chain(r.more.iter()).any(|c| c.name == verb.tool()));
             if holds(Verb::Copy) {
-                l.row("copy", Action::Transfer(Verb::Copy), &k(HintKey::Copy));
+                l.row(&hint("copy"), Action::Transfer(Verb::Copy), &k(HintKey::Copy));
             }
             if holds(Verb::Move) {
-                l.row("move", Action::Transfer(Verb::Move), &k(HintKey::Move));
+                l.row(&hint("move"), Action::Transfer(Verb::Move), &k(HintKey::Move));
             }
             // a selection in the trash: back where each was, or deleted for good, F8 (#a4-trash-select)
             if holds(Verb::Restore) {
@@ -155,10 +161,10 @@ impl State {
                 l.row(&spark_theme::lang::tr("delete for good"), Action::Transfer(Verb::Purge), &k(HintKey::Trash));
             }
             if a.checked.iter().any(|r| super::path_of(r).is_some()) {
-                l.row("copy path", Action::CopyPath, &k(HintKey::CopyPath));
+                l.row(&hint("copy path"), Action::CopyPath, &k(HintKey::CopyPath));
             }
             if holds(Verb::Trash) {
-                l.row("trash", Action::Transfer(Verb::Trash), &k(HintKey::Trash));
+                l.row(&spark_theme::lang::tr("move to trash"), Action::Transfer(Verb::Trash), &k(HintKey::Trash));
             }
             l.row(&spark_theme::lang::tr("select all"), Action::CheckAll, &k(HintKey::SelectAll));
             l.row(&spark_theme::lang::tr("deselect all"), Action::UncheckAll, &k(HintKey::DeselectAll));
@@ -177,7 +183,7 @@ impl State {
         let browse = |c: &&Call| c.name == "files_browse";
         for call in a.folder.iter().filter(|c| !browse(c)).chain(a.folder.iter().filter(browse)) {
             let (word, key) = match call.name.as_str() {
-                "files_new_folder" => ("new folder".to_string(), if a.notes { String::new() } else { k(HintKey::New) }),
+                "files_new_folder" => (hint("new folder"), if a.notes { String::new() } else { k(HintKey::New) }),
                 "files_new_text" => (spark_theme::lang::tr("new file").to_string(), String::new()),
                 _ => (words_of(call), String::new()),
             };
@@ -192,10 +198,10 @@ impl State {
         if self.other.is_some() {
             l.row(&spark_theme::lang::tr("close pane"), Action::ClosePane, "");
         } else {
-            l.row(&spark_theme::lang::tr("second pane"), Action::OpenPane, &k(HintKey::Pane));
+            l.row(&spark_theme::lang::tr("split pane"), Action::OpenPane, &k(HintKey::Pane));
         }
         if a.checked.is_empty() && a.row.as_ref().is_some_and(super::in_folder) {
-            l.row(&spark_theme::lang::tr("full name"), Action::FullName, "");
+            l.row(&spark_theme::lang::tr("show full name"), Action::FullName, "");
         }
         l.row(
             &spark_theme::lang::tr(if self.wide_names { "show file columns" } else { "widen names" }),
@@ -212,16 +218,16 @@ impl State {
         let step = |name: &str| row.tool.iter().chain(row.more.iter()).find(|c| c.name == name);
         let enter = k(HintKey::Enter);
         if let Some(c) = &row.children {
-            l.row("open", Action::Open(c.clone()), &enter);
+            l.row(&hint("open"), Action::Open(c.clone()), &enter);
         } else if let Some(t) = row.tool.as_ref() {
-            let word = if t.name == "files_open" { "open".to_string() } else { words_of(t) };
+            let word = if t.name == "files_open" { hint("open") } else { words_of(t) };
             l.row(&word, Action::Step(t.clone()), &enter);
         }
         if let Some(c) = step("files_app") {
             l.row(&spark_theme::lang::tr("open in app"), Action::Step(c.clone()), &k(HintKey::Open));
         }
         if row.page.is_some() {
-            l.row("view", Action::View, &k(HintKey::View));
+            l.row(&hint("view"), Action::View, &k(HintKey::View));
         }
         for name in ["files_attach", "files_reveal"] {
             if let Some(c) = step(name) {
@@ -229,22 +235,22 @@ impl State {
             }
         }
         if let Some(c) = step("files_rename") {
-            l.row("rename", Action::Ask(c.clone(), "rename".into()), &k(HintKey::Rename));
+            l.row(&hint("rename"), Action::Ask(c.clone(), "rename".into()), &k(HintKey::Rename));
         }
         if step(Verb::Copy.tool()).is_some() {
-            l.row("copy", Action::Transfer(Verb::Copy), &k(HintKey::Copy));
+            l.row(&hint("copy"), Action::Transfer(Verb::Copy), &k(HintKey::Copy));
         }
         if step(Verb::Move.tool()).is_some() {
-            l.row("move", Action::Transfer(Verb::Move), &k(HintKey::Move));
+            l.row(&hint("move"), Action::Transfer(Verb::Move), &k(HintKey::Move));
         }
         if path_of(row).is_some() {
-            l.row("copy path", Action::CopyPath, &k(HintKey::CopyPath));
+            l.row(&hint("copy path"), Action::CopyPath, &k(HintKey::CopyPath));
         }
         if step(Verb::Trash.tool()).is_some() {
-            l.row("trash", Action::Transfer(Verb::Trash), &k(HintKey::Trash));
+            l.row(&spark_theme::lang::tr("move to trash"), Action::Transfer(Verb::Trash), &k(HintKey::Trash));
         }
         if checkable(row) {
-            l.row("select", Action::Check(row.id.clone()), &k(HintKey::Select));
+            l.row(&hint("select"), Action::Check(row.id.clone()), &k(HintKey::Select));
             l.row(&spark_theme::lang::tr("select all"), Action::CheckAll, &k(HintKey::SelectAll));
         }
         // the last of the row's own: an archive has none (v0.194)

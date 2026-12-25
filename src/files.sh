@@ -224,9 +224,9 @@ files_slice() {   # files_slice FROM < row lines -> the page's rows from FROM: F
         { k++; print }
         END { printf "%d %d\n", (stop ? at : NR), rest > left }'
 }
-files_order() {   # files_order FOLDER -> its order: the one kept for it, else date in your downloads (the newest first), else name
+files_order() {   # files_order FOLDER -> its order: the one kept for it, else date in your downloads and your notes (the newest first), else name
     _fod=''; [ ! -f "$STATE_DIR/files.order" ] || _fod=$(FOLDER=$1 awk -F '\t' '$1 == ENVIRON["FOLDER"] { o = $2 } END { print o }' "$STATE_DIR/files.order")   # ENVIRON: -v reads a backslash as an escape
-    [ -n "$_fod" ] || case ${1##*/} in [Dd]ownloads) _fod=date ;; *) _fod=name ;; esac
+    [ -n "$_fod" ] || case ${1##*/} in [Dd]ownloads) _fod=date ;; notes) case $1 in "$HOME/notes"|"$(files_home_root)/notes") _fod=date ;; *) _fod=name ;; esac ;; *) _fod=name ;; esac   # your notes newest first (group six)
     printf '%s\n' "$_fod"
 }
 files_order_words() {   # files_order_words ORDER -> how the location line says it

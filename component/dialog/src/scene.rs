@@ -455,6 +455,11 @@ const WIDE3_MIN: f64 = 1900.0;
 const PAGE3: f64 = 640.0;
 
 /// Whether a window holds two panes of files and the lit file's page.
+/// A window this wide holds full screen's two columns (a turned screen): files' list, then the lit item's sheet.
+pub fn two_columns(m: &Metrics, w: f64) -> bool {
+    columns::count(m, w) >= 2
+}
+
 pub fn wide3(m: &Metrics, w: f64) -> bool {
     w >= m.px(WIDE3_MIN)
 }
@@ -2083,6 +2088,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
         let it = &items[k];
         let at = k;
         k += 1;
+        let mut after: Vec<Row> = vec![];
         let made: Option<(f64, K)> = match it {
             Item::Blank => {
                 gap(&mut out, m.px(16.0));
@@ -2286,9 +2292,25 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             }),
             Item::Folder(_) => app.row_ref(it).map(|r| (one, file_row(r, app.files_checks_shown(), app.files.wide_names))),
             Item::Files(l) => {
-                let made = files_line(m, l);
+                let mut made = files_line(m, l);
                 if made.is_none() {
                     gap(&mut out, m.px(12.0));
+                }
+                // a name takes the room to its key, then wraps on rows of its own, lit and clicked as it is: never
+                // cut (group six: "abrir no aplicat..." in pt_BR)
+                if let Some((_, K::One { name, key, .. })) = &mut made {
+                    let keyed = if key.is_empty() { 0.0 } else { (cells(key) + 4) as f64 * m.sw };
+                    let n = ((room - keyed - m.px(24.0)) / m.cw).floor().max(8.0) as usize;
+                    if cells(name) > n {
+                        let mut lines = crate::ui::wrap(name, n).into_iter();
+                        *name = lines.next().unwrap_or_default();
+                        let p = if shape.still { None } else { pick(at) };
+                        after.extend(lines.map(|line| Row {
+                            h: m.px(26.0),
+                            pick: p,
+                            k: plain(&line, String::new()),
+                        }));
+                    }
                 }
                 made
             }
@@ -2478,6 +2500,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 k: kind,
             });
         }
+        out.append(&mut after);
     }
     while matches!(out.last(), Some(Row { k: K::Gap(_), .. })) {
         out.pop();
@@ -2697,6 +2720,43 @@ fn home(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
 /// and their count, one row an app, and the lit app's actions in the pane under its name, as F9 lists them.
 fn apps_framed(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     let m = *pen.m;
+    if columns::count(&m, g.w) == 2 {
+        // turned: the page in its column, then the lit app's actions in the shaded pane beside it, as a setting's
+        let w = columns::page_width(&m);
+        let page = Area {
+            left: g.inset,
+            right: w - g.inset,
+            top: g.top,
+            bottom: g.bottom,
+            from: 0.0,
+            to: w,
+        };
+        let shape = Shape { facts: true, ..Shape::LIST };
+        let rows = rows_of(app, pen, items, shape, page.right - page.left - m.px(48.0));
+        let key = format!("apps\u{1f}framed\u{1f}{:?}\u{1f}{}", app.apps.page, app.input);
+        list(
+            pen,
+            &rows,
+            ListSpec {
+                area: page,
+                lit: lit(app),
+                shape,
+                scroll: app.scroll,
+                key: key.clone(),
+            },
+        );
+        pen.fill(w, g.top, g.w - w, g.foot - g.top, pen.t.panel);
+        pen.fill(w, g.top, 1.0, g.foot - g.top, pen.t.accent);
+        let acts = Area {
+            left: w + g.inset,
+            right: g.w - g.inset,
+            top: g.top,
+            bottom: g.bottom,
+            from: w,
+            to: g.w,
+        };
+        return apps_lit_acts(app, pen, acts, key);
+    }
     let f = frame::Frame::new(pen, g);
     let n = items
         .iter()
@@ -2730,7 +2790,16 @@ fn apps_framed(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         columns::parent_list(app, pen, f.list, &level);
     }
     frame::page(pen, &f, &look, &key);
-    // the lit app's actions, as its F9 panel lists them, still: F9 moves into them
+    let area = Area {
+        left: f.acts.left - m.px(Shape::PAGE.pad),
+        ..f.acts
+    };
+    apps_lit_acts(app, pen, area, key);
+}
+
+/// The lit app's actions, as its F9 panel lists them, still, under its name: F9 moves into them.
+fn apps_lit_acts(app: &App, pen: &mut Pen, area: Area, key: String) {
+    let m = *pen.m;
     let lit_id = app.picks().get(app.sel).filter(|_| app.in_list).and_then(|it| match it {
         Item::Apps(l) => match &l.action {
             Some(Action::Launch(id)) => Some(id.clone()),
@@ -2748,10 +2817,6 @@ fn apps_framed(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         .map(|l| app.apps_item(l))
         .filter(|it| app.pickable_item(it))
         .collect();
-    let area = Area {
-        left: f.acts.left - m.px(Shape::PAGE.pad),
-        ..f.acts
-    };
     let still = Shape::DETAILS.still();
     let mut rows = vec![Row {
         h: m.px(36.0),
@@ -2793,7 +2858,7 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     let full = Shape { facts: true, ..Shape::LIST };
     // full screen takes the frame (group six): home's list with apps lit, the apps under their title and count, the lit
     // app's actions in the pane
-    if listing && columns::count(&m, g.w) == 3 && !app.apps.pane {
+    if listing && columns::count(&m, g.w) >= 2 && !app.apps.pane {
         return apps_framed(app, pen, g, items);
     }
     // the details beside the list: the list a narrow column of names, the details the rest
@@ -4201,6 +4266,11 @@ fn file_facts(app: &App, m: &Metrics, a: &files::Actions, room: f64) -> Vec<(&'s
         };
         let (kind, size, when) = (wide.first().cloned().unwrap_or_default(), or(1, 0), or(2, 1));
         let kind = spark_theme::lang::tr(&kind);
+        // the provider's "today 20:35" in the language, as the list's own "today" is (group six, L9)
+        let when = match when.split_once(' ') {
+            Some((day @ ("today" | "yesterday"), at)) => spark_theme::lang::trf(&format!("{day} %s"), at),
+            _ => when,
+        };
         // what its page says of it and its row does not: a picture's size, how many pages, a sound's length. A
         // path is where it is, which the list says
         let said = |f: &String| f.contains('/') || [&kind, &size, &when].into_iter().chain(r.columns.iter()).any(|v| v.eq_ignore_ascii_case(f));
@@ -4236,7 +4306,7 @@ fn file_facts(app: &App, m: &Metrics, a: &files::Actions, room: f64) -> Vec<(&'s
             facts.push((if r.children.is_some() { "holds" } else { "size" }, size));
         }
         if !when.is_empty() {
-            facts.push(("changed", when));
+            facts.push(("modified", when));
         }
         if let Some(place) = files::place_of(r) {
             facts.push(("in", place));
@@ -4361,6 +4431,15 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
             say: String::new(),
             large: true,
         });
+    }
+    // the actions' column is narrower than the page: its names wrap in its own room, never cut (group six)
+    if let Some(at) = acts_at {
+        let body = rows_of(app, pen, &lines, shape, at.right - at.left);
+        steps = about_file(app, pen, &about, body, 1e6, 0.0, app.cfg.previews)
+            .into_iter()
+            .skip_while(|r| !matches!(r.k, K::Rule))
+            .skip(1)
+            .collect();
     }
     let fixed = |h: f64, k: K| Row { h: m.px(h), pick: None, k };
     let mut rows = vec![fixed(
@@ -4777,9 +4856,14 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         return;
     }
     if app.files_details_beside() {
-        // the details take a third of the window: the list a column of names until the window is wide
+        // the details take a third of the window: the list a column of names until the window is wide; full
+        // screen's two columns (turned) split where F9's panel does, so nothing moves when it opens (group six)
         let pane_w = (g.w / 3.0).round().clamp(m.px(280.0), m.px(640.0));
-        let divide = whole.right - pane_w - m.px(16.0);
+        let two = columns::count(&m, g.w) == 2 && app.files.other.is_none();
+        let divide = if two { columns::page_width(&m) } else { whole.right - pane_w - m.px(16.0) };
+        if two {
+            pen.fill(divide, g.top, g.w - divide, g.foot - g.top, pen.t.panel);
+        }
         let left = Area {
             right: divide - m.px(12.0),
             to: divide,
@@ -4809,7 +4893,11 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         if details {
             retarget(pen, mark, Target::ListRow);
         }
-        pen.fill(divide, whole.top + m.px(8.0), 1.0, whole.bottom - whole.top - m.px(16.0), pen.t.lit);
+        if two {
+            pen.fill(divide, g.top, m.px(2.0), g.foot - g.top, pen.t.accent);
+        } else {
+            pen.fill(divide, whole.top + m.px(8.0), 1.0, whole.bottom - whole.top - m.px(16.0), pen.t.lit);
+        }
         let Some(about) = app.files_about() else { return };
         let shape = Shape {
             two: false,

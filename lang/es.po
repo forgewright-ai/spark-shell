@@ -13193,3 +13193,29 @@ msgid "%s app"
 msgid_plural "%s apps"
 msgstr[0] "%s aplicación"
 msgstr[1] "%s aplicaciones"
+
+msgid "picture"
+msgstr "imagen"
+
+msgid "text"
+msgstr "texto"
+
+msgid "document"
+msgstr "documento"
+
+msgid "video"
+msgstr "video"
+
+msgid "%s file"
+msgid_plural "%s files"
+msgstr[0] "%s archivo"
+msgstr[1] "%s archivos"
+
+msgid "modified"
+msgstr "modificado"
+
+msgid "split pane"
+msgstr "dividir panel"
+
+msgid "show full name"
+msgstr "mostrar nombre completo"

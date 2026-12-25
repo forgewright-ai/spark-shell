@@ -2,6 +2,7 @@
 """Every control of home's settings pages set the way home sets it (mcp_client.walk_controls): the rows the provider
 emits now, a value beside the one in use sent as component/dialog/src/model.rs sends it, read back from the page read
 afresh; a muted row's control refused. A new row is walked with no new case."""
+import base64
 import datetime
 import json
 import os
@@ -227,6 +228,47 @@ class Pages(unittest.TestCase):
                 self.assertEqual(conf.read_text(), before, "%s %s changed the config" % (tool, arguments))
         done, _ = self.walk("home", "")
         self.assertEqual(set(done), {"home:row:size", "home:row:show", "home:row:app-spacing", "home:row:previews", "home:row:clipboard"}, done)
+
+    def files_pages(self, lang, *folders):
+        # files' rows as the dialog reads them, its roots this scratch home (the MCP roots the dialog sends)
+        root = os.path.realpath(self.root)
+        uri = lambda p: "spark-shell://files/rows/" + base64.urlsafe_b64encode(p.encode()).decode().rstrip("=")
+        rpc = lambda i, m, **a: {"jsonrpc": "2.0", "id": i, "method": m, "params": a}
+        packets = [rpc(0, "initialize", protocolVersion="2025-06-18", capabilities={"roots": {}}, clientInfo={"name": "t", "version": "0"}),
+                   {"jsonrpc": "2.0", "method": "notifications/initialized"},
+                   {"jsonrpc": "2.0", "id": "roots", "result": {"roots": [{"uri": "file://" + root}]}}]
+        packets += [rpc(i + 1, "resources/read", uri=uri(root + f)) for i, f in enumerate(folders)]
+        out = subprocess.run(["sh", str(REPO / "spark-shell"), "provide", "files"], input="".join(json.dumps(p) + "\n" for p in packets),
+                             capture_output=True, text=True, env={**self.env, "SPARK_LANG": lang}, timeout=60).stdout
+        got = {p["id"]: json.loads(p["result"]["contents"][0]["text"]) for p in map(json.loads, out.splitlines()) if p.get("id") not in (None, 0, "roots") and "result" in p}
+        return [got[i + 1] for i in range(len(folders))]
+
+    def test_notes_open_newest_first_and_files_places_speak_the_language(self):
+        # notes (group six): files' view of ~/notes, the newest note first whatever its name; a kept order still holds.
+        # Files' places say their count in the language (L9): recent's files, the trash empty. Nothing is written but
+        # the notes made here
+        notes = self.root / "notes"
+        notes.mkdir()
+        for name, at in (("2026-12-21 a.md", 1766000000), ("2026-12-23 c.md", 1766500000), ("2026-12-22 b.md", 1766100000)):
+            (notes / name).write_text("x\n")
+            os.utime(notes / name, (at, at))
+        (self.root / "diagram.png").write_bytes(b"12345678")
+        home, kept = self.files_pages("pt_BR", "", "/notes")
+        self.assertEqual([r["text"] for r in kept["rows"] if r["id"].startswith("files:file:")], ["2026-12-23 c.md", "2026-12-22 b.md", "2026-12-21 a.md"])
+        self.assertEqual(kept["state"], "mais recentes primeiro")
+        rows = {r["id"]: r for r in home["rows"]}
+        self.assertEqual(rows["files:recent"]["text"], "recentes")
+        self.assertRegex(rows["files:recent"]["columns"][0], r"^\d+ arquivos?$")
+        self.assertEqual((rows["files:trash"]["text"], rows["files:trash"]["columns"]), ("lixeira", ["vazio"]))
+        en, = self.files_pages("", "")
+        rows = {r["id"]: r for r in en["rows"]}
+        self.assertEqual((rows["files:recent"]["text"], rows["files:trash"]["columns"]), ("recent", ["empty"]))
+        self.assertRegex(rows["files:recent"]["columns"][0], r"^\d+ files?$")
+        # a person's order for the folder is kept over the default
+        (self.root / "state/spark-shell").mkdir(parents=True, exist_ok=True)
+        (self.root / "state/spark-shell/files.order").write_text(os.path.realpath(notes) + "\tname\n")
+        kept, = self.files_pages("", "/notes")
+        self.assertEqual([r["text"] for r in kept["rows"] if r["id"].startswith("files:file:")], ["2026-12-21 a.md", "2026-12-22 b.md", "2026-12-23 c.md"])
 
     def test_every_action_of_the_calendar_acts_on_the_scratch_home(self):
         # the calendar (group six): one row a reminder under "reminders", its when at the stop, the dot on the one due;

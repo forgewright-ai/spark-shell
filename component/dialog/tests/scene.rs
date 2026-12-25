@@ -498,6 +498,11 @@ fn full_screen_apps_take_the_frame_the_lit_apps_actions_in_the_pane() {
     let s = scene(&mut a, 1920.0, 1080.0);
     assert!(word(&s, "open").0 > 1480.0, "the lit app's actions in the pane");
     assert_eq!(words(&s).iter().filter(|w| w.0 == "bwatch").count(), 2, "its name over its actions too");
+    // turned: the page in its column, then the lit app's actions beside it
+    let s = scene(&mut a, 1200.0, 1920.0);
+    assert!(word(&s, "open").0 > 640.0, "the actions beside the page");
+    assert!(words(&s).iter().any(|w| w.0 == "bwatch" && w.1 < 640.0), "the page first");
+    assert!(fills(&s, ACCENT).iter().any(|f| f.0 == 640.0 && f.2 == 1.0), "the pane's rule");
     let _ = std::fs::remove_dir_all(a.apps.path.parent().unwrap());
 }
 
@@ -2113,7 +2118,7 @@ fn a_wide_window_shows_the_lit_file_in_large_type_beside_the_list() {
     let size = words(&s).into_iter().find(|w| w.0 == "size").expect("the size's word");
     let value = words(&s).into_iter().find(|w| w.0 == "1 KB" && w.3 == Size::Main).expect("its value");
     assert_eq!((size.1, size.3, value.1), (792.0, Size::Small, 792.0));
-    assert!(words(&s).iter().any(|w| w.0 == "changed" && w.2 == size.2 && w.1 > 792.0), "side by side");
+    assert!(words(&s).iter().any(|w| w.0 == "modified" && w.2 == size.2 && w.1 > 792.0), "side by side");
     // the picture at the corner under them, never in the middle of a box, and no box behind it
     assert_eq!(s.pictures.len(), 1);
     let p = &s.pictures[0];
@@ -2257,7 +2262,9 @@ fn a_files_actions_open_in_the_panel_and_what_it_shows_waits_for_view() {
     let names: Vec<_> = words(&s).into_iter().filter(|w| w.0 == "diagram.png").collect();
     assert!(names.iter().any(|w| w.1 >= 280.0 && w.4), "the name leads the panel, bold");
     assert!(names.iter().any(|w| w.1 < 280.0), "and stays whole in the list");
-    word(&s, "preview");
+    // the header's key says the action's own word (W20): one key, one name
+    assert!(words(&s).iter().filter(|w| w.0 == "view").count() >= 2, "the header and the action");
+    assert!(!words(&s).iter().any(|w| w.0 == "preview"));
     word(&s, "rename");
     let (x, ..) = word(&s, "open");
     assert!(x >= 280.0, "open is in the panel");
@@ -2812,7 +2819,7 @@ fn a_place_in_full_screen_is_home_its_list_and_the_lit_rows_page_and_actions() {
         .expect("its name in the third column");
     assert_eq!(name.3, Size::Small, "small, in the accent");
     let size = words(&s).into_iter().find(|w| w.0 == "size").expect("its size");
-    assert!(words(&s).iter().any(|w| w.0 == "changed" && w.2 == size.2), "its facts side by side");
+    assert!(words(&s).iter().any(|w| w.0 == "modified" && w.2 == size.2), "its facts side by side");
     let flights = words(&s).into_iter().find(|w| w.0 == "Flights on 12 March.").expect("the note's text");
     assert!(flights.1 > 1480.0 && flights.3 == Size::Main);
     assert!(heading(&s, "To see").0 > 1480.0);
@@ -4164,4 +4171,37 @@ fn the_current_wallpaper_can_be_inspected_without_taking_focus_from_search() {
     assert_eq!(a.view, View::Section(0));
     assert!(!a.in_list);
     assert_eq!(a.sel, 0);
+}
+
+/// Files at full screen (group six): the lit item, a folder or a file, stands under its name in the page and its
+/// actions at the right without F9; turned, the list and then the item's sheet beside it at F9's own place.
+#[test]
+fn full_screen_and_turned_files_show_the_lit_item_and_its_actions_without_f9() {
+    for (w, h, page_x, acts_x) in [(1920.0, 1080.0, 792.0, 1480.0), (1200.0, 1920.0, 640.0, 640.0)] {
+        let mut a = files();
+        a.pane_fits = spark_dialog::scene::splits(&M, w);
+        a.wide = spark_dialog::scene::wide(&M, w);
+        a.tall2 = spark_dialog::scene::two_columns(&M, w);
+        for (sel, name) in [(1usize, "figures"), (3, "diagram.png")] {
+            (a.in_list, a.sel, a.list_keys) = (true, sel, true);
+            a.files_follow();
+            assert!(
+                a.files.pane && a.files.page == spark_dialog::files::Page::List,
+                "{w}: by itself, the list holding the keys"
+            );
+            let s = scene(&mut a, w, h);
+            assert!(
+                words(&s).iter().any(|x| x.0 == name && x.1 >= page_x),
+                "{w}: {name} under its name beside the list"
+            );
+            assert!(word(&s, "rename").0 >= acts_x, "{w}: its actions beside it");
+            assert!(words(&s).iter().any(|x| x.0 == name && x.1 < page_x), "{w}: the list whole");
+        }
+    }
+    // a window below two columns keeps the list alone until F9
+    let mut a = files();
+    (a.pane_fits, a.wide, a.tall2) = (true, false, false);
+    (a.in_list, a.sel, a.list_keys) = (true, 3, true);
+    a.files_follow();
+    assert!(!a.files.pane);
 }
