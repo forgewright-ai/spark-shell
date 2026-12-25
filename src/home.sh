@@ -285,7 +285,6 @@ home_show_step() {   # home_show_step icons|names|theme -> the receipt; 1 when r
     own_keep HOME_SHOW HOME_SHOW "$1" || return 1; HOME_SHOW=$1; export HOME_SHOW   # yours now: a theme leaves it; the dialog reads it each second
     echo "$(tl 'home shows %s' "$(tl "$1")")"
 }
-home_icons_step() { case $1 in on) home_show_step icons ;; off) home_show_step names ;; *) home_show_step "$1" ;; esac; }   # home icons on|off|theme, before home show: off is names
 home_size_now() { _hsn=$(home_font); _hsn=${_hsn##* }; _hsn=${_hsn%px}; printf '%s' "${_hsn%%.*}"; }   # Home's text size now, in points
 home_size_step() {   # home_size_step auto|N|bigger|smaller -> the receipt; 1 when refused: Home's own text size, from its next opening (#a5-cascade part b)
     _hss=$(home_size_now)
@@ -334,7 +333,7 @@ home_types_step() {   # home_types_step "TYPES" -> the receipt; 1 when refused
     echo "$(tl 'attach takes %s' "$_htt")"
 }
 home_onoff() { if [ "$1" = no ]; then echo off; else echo on; fi; }   # home_onoff yes|no -> on or off
-cmd_home() {   # cmd_home [icons [on|off] | spacing [SET] | semantic [on|off] | attach [on|off] | types [TYPES...] | model [on|off] | clipboard [on|off] | previews [on|off]] -- home's settings; none: each as it is
+cmd_home() {   # cmd_home [show [icons|names|theme] | spacing [SET] | semantic [on|off] | attach [on|off] | types [TYPES...] | model [on|off] | clipboard [on|off] | previews [on|off]] -- home's settings; none: each as it is
     config_mend; config_load   # its verbs set the icons and spacing again, so a bad value of either does not stop them
     case ${1:-} in
         '') printf '%s\n' "$(tl 'home shows %s' "$(tl "$HOME_SHOW")")" "$(tl 'app spacing %s' "$DIALOG_SPACING")" \
@@ -343,7 +342,6 @@ cmd_home() {   # cmd_home [icons [on|off] | spacing [SET] | semantic [on|off] | 
                 "$(tl '%s %s' "$(tl 'clipboard history')" "$(tl "$(home_onoff "$CLIPBOARD_HISTORY")")")" \
                 "$(tl '%s %s' "$(tl 'show previews')" "$(tl "$(home_onoff "$DIALOG_PREVIEWS")")")"; return 0 ;;
         show) [ $# -le 2 ] || refuse_in home "show takes icons, names or theme"; [ -n "${2:-}" ] || { echo "$(tl 'home shows %s' "$(tl "$HOME_SHOW")")"; return 0; }; home_show_step "$2" || exit 1 ;;
-        icons) verb_moved 'home icons' 'home show'; [ $# -le 2 ] || refuse_in home "icons takes on or off"; [ -n "${2:-}" ] || { echo "$(tl 'home shows %s' "$(tl "$HOME_SHOW")")"; return 0; }; home_icons_step "$2" || exit 1 ;;
         size) [ $# -le 2 ] || refuse_in home "size takes auto, a size from 6 to 40, bigger or smaller"
             [ -n "${2:-}" ] || { if [ "$HOME_TEXT" = auto ]; then echo "$(tl 'home size auto, %s now %s the text size' "$(home_size_now)" "$PANEL_SEP")"; else echo "$(tl 'home size %s %s auto follows the text size' "$HOME_TEXT" "$PANEL_SEP")"; fi; return 0; }
             home_size_step "$2" || exit 1 ;;

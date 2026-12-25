@@ -84,7 +84,7 @@ def turned: turn as $t | if $t == "normal" then [] elif $t == "90" or $t == "270
 def row: {sign: "blank", tool: null, more: [], columns: [], children: null, group: null} + .;
 def step($values; $now; $tool; $args; $key; $words):
     {values: $values, at: ($values | map(.sent) | index([$now])), set: {name: $tool, arguments: $args}, key: $key, words: $words}
-    + (if $words == ["back", "next"] then {kind: "list"} else {} end);   # the kind the dialog reads (#a4-size-step), from the words this file writes
+    + {kind: (if $words == ["back", "next"] then "pick" else "amount" end)};   # the kind the dialog reads (rule B 6): a pick where the steps are back and next
 def place($a): "spark-shell://display/rows/screen/" + $a;
 def shows: ($mirror[.name] // null) as $m | [outs[] | select(.name == $m) | called as $c | ("shows %s" | trf($c))];
 '
@@ -151,7 +151,7 @@ provide_screen_rows() {   # provide_screen_rows NAME -> one screen's settings as
              ($s | if is_main then {id: ($id + "main"), text: "main screen", columns: ["this one"], muted: true}
                    else {id: ($id + "main"), text: "make it the main screen", tool: {name: "display_main", arguments: {screen: $n}}} end | row),
              ({id: ($id + "resolution"), text: "resolution", columns: [$s.current_mode | select(. != null) | "\(.width)x\(.height)"]}
-                + (if ($s.modes // [] | length) > 0 then {sign: "opens", choice: true, children: (place($n) + "/modes")} else {muted: true} end) | row),
+                + (if ($s.modes // [] | length) > 0 then {sign: "opens", choice: true, row_kind: "choice", children: (place($n) + "/modes")} else {muted: true} end) | row),
              ($s.current_mode | select(. != null and (.refresh // 0) > 0) | . as $cm | sent as $now   # the rates of the size in use, two a hundredth of a Hz apart one
                 | ([$s.modes // [] | .[] | select(.width == $cm.width and .height == $cm.height and (.refresh // 0) > 0) | {hz: (.refresh / 10 | round / 100), sent: sent}]
                    | group_by(.hz) | map((map(select(.sent == $now)) + .)[0]) | sort_by(.hz)) as $rates
@@ -165,7 +165,7 @@ provide_screen_rows() {   # provide_screen_rows NAME -> one screen's settings as
              ($s | turn as $t | [{shown: "left", sent: "270"}, {shown: "upright", sent: "normal"}, {shown: "right", sent: "90"}, {shown: "upside down", sent: "180"}] as $v   # sway turns the picture clockwise: 90 is a quarter to the right. Each turn beside the one it is reached from: a step shows the screen so, and keeps what it passes
                 | {id: ($id + "orientation"), text: "orientation"}
                   + (if ($v | map(.sent) | index([$t])) == null then {columns: ["mirrored" | tr], muted: true}   # the tool makes no mirrored one to go back to
-                     else {row_kind: "amount", step: step($v; $t; "display_transform"; {screen: $n}; "transform"; ["turn left", "turn right"])} end) | row)]
+                     else {row_kind: "choice", step: (step($v; $t; "display_transform"; {screen: $n}; "transform"; ["turn left", "turn right"]) + {kind: "pick"})} end) | row)]
              + [if $s.features.adaptive_sync == true then {id: ($id + "vrr"), text: "variable refresh rate", row_kind: "switch", switch: {on: ($s.adaptive_sync_status == "enabled"),
                    turn_on: {name: "display_vrr", arguments: {screen: $n, state: "on"}}, turn_off: {name: "display_vrr", arguments: {screen: $n, state: "off"}}}} | row else empty end]
              + [if $s.features.hdr == true then {id: ($id + "hdr"), text: "HDR", row_kind: "switch", switch: {on: ($s.hdr == true),

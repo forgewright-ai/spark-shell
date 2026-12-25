@@ -57,6 +57,108 @@ class Consent:
         self.child.close()
 
 
+class Provider:
+    """`spark-shell provide SECTION` as home runs it, one request at a time: with Provider(argv, env) as p,
+    p.ask(method, params) answers that request, p.call(tool, **arguments) a tool's result, p.rows(section) the page
+    read afresh."""
+    def __init__(self, argv, env):
+        self.consent = Consent()
+        self.p = self.consent.spawn(argv, env, text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        self.n = 0
+        self.ask('initialize', {'protocolVersion': '2025-06-18', 'capabilities': {}, 'clientInfo': {'name': 'spark-dialog', 'version': '0'}})
+        self.p.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
+        self.p.stdin.flush()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.p.stdin.close()
+        self.p.wait(timeout=30)
+        self.p.stdout.close()
+        self.consent.close()
+
+    def ask(self, method, params=None):
+        self.n += 1
+        if method == 'tools/call' and params.get('name') in PROTECTED:
+            self.consent.approve(self.n, params['name'], params.get('arguments', {}))
+        self.p.stdin.write(json.dumps({'jsonrpc': '2.0', 'id': self.n, 'method': method, 'params': params or {}}) + '\n')
+        self.p.stdin.flush()
+        while True:
+            line = self.p.stdout.readline()
+            if not line:
+                raise AssertionError('the provider ended')
+            if json.loads(line).get('id') == self.n:
+                return json.loads(line)
+
+    def call(self, tool, /, **arguments):
+        got = self.ask('tools/call', {'name': tool, 'arguments': arguments})
+        return got.get('result', got)
+
+    def rows(self, section):
+        got = self.ask('resources/read', {'uri': 'spark-shell://%s/rows' % section})
+        return json.loads(got['result']['contents'][0]['text'])['rows']
+
+
+def home_call(step, i):
+    """The call home makes for value I of a step, by component/dialog/src/model.rs's Step::call_at: the value's own
+    tool, else the step's set with its key, the value sent as a number only when the step says number."""
+    value = step['values'][i]
+    if value.get('tool'):
+        return value['tool']['name'], dict(value['tool'].get('arguments') or {})
+    sent, arguments = value['sent'], dict(step['set'].get('arguments') or {})
+    if step.get('number'):
+        try:
+            n = float(sent)
+            sent = int(n) if n == int(n) and abs(n) < 1e15 else n
+        except ValueError:
+            pass
+    arguments[step['key']] = sent
+    return step['set']['name'], arguments
+
+
+def walk_controls(test, provider, section, page=None):
+    """Every pick, amount, gauge and switch of PAGE (SECTION's rows when None, else the rows of the page the
+    callable PAGE returns, read afresh each time) set as home sets it, from rows the provider emits now: a value
+    beside the one in use through home_call, a switch flipped. Each is read back from a fresh read of the page, on the
+    row of the same id; a muted row's control must be refused and leave the row as it was. A control none of these
+    reach fails the case. Returns the ids set."""
+    read = page or (lambda: provider.rows(section))
+    first = [r for r in read() if r.get('step') or r.get('switch')]
+    done, seen = [], [r['id'] for r in first if r.get('muted')] + [r['id'] for r in first if not r.get('muted')]   # the muted first, while the page is as it came
+    test.assertTrue(seen, '%s: no control on the page' % section)
+    for rid in seen:
+        row = next((r for r in read() if r['id'] == rid), None)
+        test.assertIsNotNone(row, '%s: %s left the page' % (section, rid))
+        step, switch = row.get('step'), row.get('switch')
+        if switch:
+            name, arguments, want = (switch['turn_off'] if switch['on'] else switch['turn_on'])['name'], \
+                dict((switch['turn_off'] if switch['on'] else switch['turn_on']).get('arguments') or {}), not switch['on']
+            look = lambda r: r['switch']['on']
+        elif step and len(step.get('values') or []) == 1 and not step.get('set') and not step['values'][0].get('tool'):
+            continue   # a pick of one, the only device there is: nothing to choose, and nothing it could send
+        elif step and step.get('values') and (step.get('set') or any(v.get('tool') for v in step['values'])):
+            at = step.get('at') or 0
+            i = at + 1 if at + 1 < len(step['values']) else at - 1
+            test.assertGreaterEqual(i, 0, '%s: %s has one value' % (section, rid))
+            name, arguments = home_call(step, i)
+            want, look = step['values'][i]['sent'], lambda r: r['step']['values'][r['step'].get('at') or 0]['sent']
+        else:
+            test.fail('%s: %s is a control the walk cannot set: %s' % (section, rid, row))
+        said = provider.call(name, **arguments)
+        refused = bool(said.get('isError') or 'error' in said)   # a tool's own refusal, or the call's arguments refused
+        after = next((r for r in read() if r['id'] == rid), None)
+        test.assertIsNotNone(after, '%s: %s left the page after %s %s' % (section, rid, name, arguments))
+        if row.get('muted'):
+            test.assertTrue(refused, '%s: %s is muted, yet %s %s was taken: %s' % (section, rid, name, arguments, said))
+            test.assertEqual(look(after), look(row), '%s: %s is muted, yet it changed' % (section, rid))
+            continue
+        test.assertFalse(refused, '%s: %s %s %s refused: %s' % (section, rid, name, arguments, said))
+        test.assertEqual(look(after), want, '%s: %s after %s %s, read afresh: %s' % (section, rid, name, arguments, after))
+        done.append(rid)
+    return done
+
+
 def main():
     argv = sys.argv[1:]
     questions = argv[:1] == ['--questions']

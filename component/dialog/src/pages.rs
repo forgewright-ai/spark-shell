@@ -134,11 +134,11 @@ impl App {
     }
 
     /// A list behind a value is named by its row; where the page has two rows of that name, its heading joins it: "pad
-    /// place" (line 037).
+    /// place" (line 037). A row named by its own group stands alone: the bar's "place" (bar-opened-en.png).
     fn list_name(&self, p: usize) -> String {
         let Some((_, row)) = &self.values_row else { return self.subtitle() };
         let twice = self.providers[p].rows.rows.iter().filter(|r| r.text == row.text).count() > 1;
-        match row.group.as_deref().filter(|_| twice) {
+        match row.group.as_deref().filter(|g| twice && *g != row.text) {
             Some(group) => format!("{group} {}", row.text),
             None => row.text.clone(),
         }

@@ -2456,7 +2456,7 @@ fn theme_rows(at: u64, on: bool) -> Value {
         {"id": "theme:latte", "sign": "blank", "text": "latte", "tool": {"name": "theme_palette", "arguments": {"name": "latte"}}, "more": [], "columns": [], "children": null, "group": "light", "quiet": true,
          "look": {"name": "theme_preview", "arguments": {"name": "latte"}}},
         {"id": "theme:row:text-size", "sign": "blank", "text": "text size", "tool": null, "more": [], "columns": [], "children": null, "group": "text",
-         "step": {"values": [{"shown": "10", "sent": "10"}, {"shown": "11", "sent": "11"}, {"shown": "12", "sent": "12"}], "at": at, "set": tool("theme_text"), "key": "size", "words": ["smaller", "bigger"], "kind": "size"}},
+         "step": {"values": [{"shown": "10", "sent": "10"}, {"shown": "11", "sent": "11"}, {"shown": "12", "sent": "12"}], "at": at, "set": tool("theme_text"), "key": "size", "words": ["smaller", "bigger"], "kind": "look", "look": "size"}},
         {"id": "theme:row:text-labels", "sign": "blank", "text": "text labels", "tool": null, "more": [], "columns": [], "children": null, "group": "text",
          "switch": {"on": on, "turn_on": {"name": "theme_glyphs", "arguments": {"to": "words"}}, "turn_off": {"name": "theme_glyphs", "arguments": {"to": "signs"}}}},
         {"id": "theme:row:icon-set", "sign": "blank", "text": "icon set", "tool": null, "more": [], "columns": [], "children": null, "group": "text",
@@ -2615,8 +2615,8 @@ fn theme_subpage_taps_and_keys_use_the_same_provider_values() {
             .unwrap()
             .on
     );
-    // Left turns it off, as its cells stand, off then on (line 046)
-    app.left();
+    // Enter turns it off: a switch has one key
+    app.enter();
     assert!(pump(&mut app, &rx, |_| calls.lock().unwrap().len() == 4));
     let sent = calls.lock().unwrap();
     assert_eq!(
@@ -3659,7 +3659,8 @@ fn a_row_that_opens_a_window_steps_aside_at_the_click_and_back_on_a_refusal() {
 
 #[test]
 fn space_on_a_row_with_no_page_types_nothing_and_a_switch_found_by_words_flips() {
-    // the review's Space on a row with no page, and C: Enter on a switch found by typed words flips it
+    // the review's Space on a row with no page, and C: Enter on a switch found by typed words flips it in place and
+    // keeps the words (the owner, 2026-12-24)
     let (mut app, rx, calls) = theme_app("");
     lit_at(&mut app, "theme:row:text-size");
     app.typed(' ');
@@ -3671,7 +3672,7 @@ fn space_on_a_row_with_no_page_types_nothing_and_a_switch_found_by_words_flips()
     app.in_list = true;
     app.sel = app.picks().iter().position(|i| matches!(i, Item::Row(0, 4))).expect("the switch found");
     app.enter();
-    assert!(app.input.is_empty(), "the words went with the pick");
+    assert_eq!(app.input, "text labels", "the words stay");
     assert!(row_of(&app, "theme:row:text-labels").switch.as_ref().unwrap().on, "the switch flipped");
     assert!(pump(&mut app, &rx, |_| calls.lock().unwrap().iter().any(|c| c["name"] == "theme_glyphs")));
 }

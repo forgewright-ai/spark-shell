@@ -23,7 +23,7 @@ fn place(id: &str, group: &str) -> serde_json::Value {
     let values = json!([{"shown": "top", "sent": "top"}, {"shown": "bottom", "sent": "bottom"}, {"shown": "left", "sent": "left"},
         {"shown": "right", "sent": "right"}, {"shown": "on the bar", "sent": "bar"}]);
     json!({"id": id, "text": "place", "group": group,
-        "step": {"values": values, "at": 0, "set": {"name": "x", "arguments": {}}, "key": "to", "words": ["back", "next"], "kind": "list"}})
+        "step": {"values": values, "at": 0, "set": {"name": "x", "arguments": {}}, "key": "to", "words": ["back", "next"], "kind": "pick"}})
 }
 
 /// A list behind a value is named by its page and its row; two rows of one name on a page take their heading.

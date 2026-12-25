@@ -12,7 +12,9 @@ fn every_said_kind_is_the_kind_guessed() {
         let rows = spark_dialog::model::rows(&json).unwrap_or_else(|| panic!("{label}: its rows"));
         for r in rows.rows.iter().filter(|r| r.kind.is_some()) {
             said += 1;
-            if r.kind != Some(row_kind::guess(r)) {
+            // a row whose list is a page of its own is a pick only by its provider's word: no guess reads it so
+            let said_pick = r.kind == Some(RowKind::Choice) && r.step.is_none() && r.children.is_some();
+            if !said_pick && r.kind != Some(row_kind::guess(r)) {
                 differ.push(format!("{label} {}: said {:?}, guessed {:?}", r.id, r.kind, row_kind::guess(r)));
             }
         }

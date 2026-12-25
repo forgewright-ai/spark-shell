@@ -151,11 +151,11 @@ sparkbar_font_again() {   # sparkbar_font_again FONT -- the status loop's: its b
     _sfa=font; case $1 in 'screen '*) _sfa='' ;; esac
     apart sh "$REPO/spark-shell" bar again $_sfa </dev/null >/dev/null 2>&1 &
 }
-sparkbar_no_pins() {   # sparkbar_no_pins pin|unpin|hide|show|gauge|ungauge|move -> why it changes nothing here, in the verb's own words; nothing where spark-bar draws the bar and holds to them
+sparkbar_no_pins() {   # sparkbar_no_pins hidden|shown|number|gauge|move -> why it changes nothing here, in the value's or the move's own words; nothing where spark-bar draws the bar and holds to them
     ! sparkbar_draws || return 0
-    case $1 in hide|show) _snw='hide and show need' ;; move) _snw='a move needs' ;; gauge|ungauge) _snw='gauges need' ;; *) _snw='pins need' ;; esac
-    if [ "$DESKTOP_BAR" != yes ]; then echo "$_snw the bar shown: it is hidden (spark-shell bar on --desktop shows it)"
-    else echo "$(tl "%s spark-bar: sway's bar draws the bar here, and it shows every module (spark-shell on desktop)" "$_snw")"; fi
+    case $1 in hidden|shown) _snw='hide and show need' ;; move) _snw='a move needs' ;; gauge) _snw='gauges need' ;; *) _snw='numbers need' ;; esac
+    if [ "$DESKTOP_BAR" != yes ]; then echo "$(tl '%s the bar shown -- run spark-shell bar on --desktop' "$(tl "$_snw")")"
+    else echo "$(tl "%s spark-bar: sway's bar draws here and shows every module -- run spark-shell on desktop" "$(tl "$_snw")")"; fi
 }
 sparkbar_keys() {   # Super+equal: the keyboard on the bar
     [ "$DESKTOP_BAR" = yes ] || refuse_in bar "the bar is hidden (spark-shell bar on --desktop shows it)"

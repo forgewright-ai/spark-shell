@@ -168,9 +168,10 @@
           "smaller",
           "bigger"
         ],
-        "kind": "size"
+        "kind": "look",
+        "look": "size"
       },
-      "row_kind": "amount",
+      "row_kind": "choice",
       "line": "how large the words in home are."
     },
     {
@@ -179,9 +180,7 @@
       "text": "show",
       "tool": null,
       "more": [],
-      "columns": [
-        "the theme gives icons"
-      ],
+      "columns": [],
       "children": null,
       "group": "apps",
       "step": {
@@ -201,7 +200,7 @@
         ],
         "at": 2,
         "set": {
-          "name": "home_view",
+          "name": "home_show",
           "arguments": {}
         },
         "key": "to",
@@ -209,10 +208,10 @@
           "back",
           "next"
         ],
-        "kind": "list"
+        "kind": "pick"
       },
       "row_kind": "choice",
-      "line": "apps as icons, as names, or both."
+      "line": "the theme gives icons"
     },
     {
       "id": "home:row:app-spacing",
@@ -245,11 +244,12 @@
         },
         "key": "to",
         "words": [
-          "less",
-          "more"
-        ]
+          "back",
+          "next"
+        ],
+        "kind": "pick"
       },
-      "row_kind": "amount",
+      "row_kind": "choice",
       "line": "how much air stands between the apps."
     },
     {

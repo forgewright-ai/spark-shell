@@ -116,19 +116,20 @@
 #   spark-shell desktop window float|left|right|up|down|max|min|restore [ID]
 #                                     float or tile the window, snap,
 #                                     maximize or minimize it, or bring back
-#                                     a window from the pad
+#                                     a minimized window
 #   spark-shell desktop window refit  the windows the keys placed, to their
 #                                     places on the screen as it is now
 #   spark-shell desktop pad [keys|toggle]
-#                                     the minimized windows on the pad, the
-#                                     keyboard on it, or hide it or show it
+#                                     minimized windows, keys on them, or
+#                                     hide or show them
 #   spark-shell desktop pad place PLACE WIDTH SIDE [HEIGHT]
-#                                     where the pad sits and its size
-#   spark-shell desktop pad view [icons|titles]
-#                                     the pad's icons alone, or with titles
-#   spark-shell desktop pad band [on|off]
+#                                     where minimized windows stand, and
+#                                     their size
+#   spark-shell desktop pad show [icons|names|theme]
+#                                     minimized windows as icons or names
+#   spark-shell desktop pad header [on|off]
+#                                     a header that says how many wait
 #   spark-shell desktop voice [status|toggle|off]  the ear types what you say
-#                                     the pad with its band, or its handle alone
 #   spark-shell desktop notifications [do-not-disturb on|off|dismiss|restore|open]
 #                                     do not disturb, the last few, and the
 #                                     keys on the ones on the screen
@@ -146,25 +147,27 @@
 #   spark-shell desktop power [lock|suspend|logout|restart|shutdown]
 #                                     lock, log out, suspend, restart, shut down
 #   spark-shell bar on|off            show or hide the desktop bar
-#   spark-shell bar top|bottom        the bar at the top or the bottom
-#   spark-shell bar size [auto|N]     the bar's text size, auto: by the screen
-#   spark-shell bar labels on|off     the bar in words, or in its icons
-#   spark-shell bar motion on|off     a number's digits flowing to a new level
+#   spark-shell bar top|bottom|left|right
+#                                     where the bar stands
+#   spark-shell bar size [auto|N]     the bar's text size, auto by the screen
+#   spark-shell bar show icons|names|theme
+#                                     the bar's modules as icons or names
+#   spark-shell bar motion on|off     numbers roll, long text scrolls
 #   spark-shell bar tray [on|off]     the apps' icons at the bar's end
-#   spark-shell bar pin [NAME...]     list the bar's modules, or put a level's
-#                                     number and gauge on it (wifi out mic light)
-#   spark-shell bar unpin NAME...     take them off again, the sign stays
-#   spark-shell bar gauge NAME... [on|off]
-#                                     a pinned level's gauge, or its number alone
-#   spark-shell bar hide NAME...      take a module off the bar
-#   spark-shell bar show NAME...      put a hidden module on the bar again
+#   spark-shell bar workspaces [COUNT]
+#                                     workspaces always on the bar, 1 to 10
+#   spark-shell bar module [NAME VALUE]
+#                                     list the modules, or set one: hidden,
+#                                     shown, number or gauge
 #   spark-shell bar move NAME PLACE   a module in its group, or a group among the
 #                                     groups, to first, last, left, right, before
 #                                     NAME or after NAME; move default: the
-#                                     shipped order
+#                                     default order
+#   spark-shell bar settings NAME     a module's settings in home
 #   spark-shell bar keys              the keyboard on the bar (Super+equal)
 #   spark-shell home                  home's settings, each as it is
-#   spark-shell home icons on|off     each app's icon in home's apps, or none
+#   spark-shell home show icons|names|theme
+#                                     apps as icons or names
 #   spark-shell home spacing SET      space around the apps: none, groups, rows
 #   spark-shell home semantic on|off  search by meaning, or by words alone
 #   spark-shell home attach on|off    the composer's plus, which attaches a file

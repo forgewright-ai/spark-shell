@@ -21,6 +21,20 @@ fn portuguese() {
     assert_eq!(tr("select"), "selecionar", "the catalog is read");
 }
 
+/// A device whose name is empty after the scrub is named in the language: "dispositivo sem nome" in pt_BR.
+#[test]
+fn a_device_with_no_name_is_named_in_portuguese() {
+    portuguese();
+    let rows = json!({"rows": [{"id": "out:row:output", "text": "output", "step": {"values": [
+        {"shown": "Jabra", "sent": "51", "tool": {"name": "out_use", "arguments": {"device": "51"}}},
+        {"shown": "", "sent": "53", "tool": {"name": "out_use", "arguments": {"device": "53"}}}], "at": 1, "key": "", "kind": "pick"}}]});
+    let st = spark_dialog::model::rows(&rows.to_string()).unwrap().rows[0]
+        .step
+        .clone()
+        .expect("the pick stays");
+    assert_eq!(st.values[st.at].shown, "dispositivo sem nome");
+}
+
 /// #a4-space-hint: the select chip in Brazilian Portuguese, its key the binding's.
 #[test]
 fn the_select_chip_speaks_brazilian_portuguese() {
@@ -64,6 +78,13 @@ fn every_page_in_portuguese_holds_the_grid() {
 fn the_sheet_in_portuguese_draws_each_kind_as_kept() {
     portuguese();
     sheet::as_kept("pt_BR");
+}
+
+/// Each pick on the sheet draws the control it draws in English, at the stop (rule B 2).
+#[test]
+fn each_pick_in_portuguese_draws_the_english_control() {
+    portuguese();
+    sheet::controls_kept("pt_BR");
 }
 
 /// Every page as a picture at the three sizes (PAGE_PICTURES=DIR, Linux; line 008).
@@ -182,4 +203,43 @@ fn the_sign_in_and_lock_cards_speak_portuguese() {
     let w = words(&card::lock(&k, "09:41", card::WIDTH));
     assert!(w.contains(&"bloqueado".to_string()) && w.contains(&"senha".to_string()), "{w:?}");
     assert_eq!(spark_dialog::machine::day(3, 11, 23), "quarta-feira, 23 de dezembro");
+}
+
+/// The speed at its fastest, in the catalog's own spelling: the gauge keeps its control and its stop.
+#[test]
+fn the_fastest_speed_in_portuguese_keeps_its_gauge() {
+    portuguese();
+    sheet::fastest_in_use("muito r\u{e1}pida");
+}
+
+/// A network, a bluetooth device, a player's title and a sound device keep their names; our own value words are said.
+#[test]
+fn names_from_the_machine_stay_in_portuguese() {
+    portuguese();
+    common::names_stay_and_our_words_are_said("desativado", "oculto");
+}
+
+/// The bar's page in Brazilian Portuguese: the place's hidden agrees with the bar (oculta), a module's hidden with itself (oculto),
+/// and a module's number, the header and the minimized count say the localizer's words.
+#[test]
+fn the_bar_page_says_its_values_and_names_in_portuguese() {
+    portuguese();
+    assert_eq!(
+        common::bar_page_words(),
+        ["oculta", "oculto", "n\u{fa}mero", "cabe\u{e7}alho", "n\u{fa}m. de minimizadas"].map(String::from)
+    );
+}
+
+/// The same pages draw the same control on every row in Portuguese as in English (an amount is always a gauge).
+#[test]
+fn every_row_keeps_its_control_in_portuguese() {
+    portuguese();
+    common::every_row_keeps_its_control();
+}
+
+/// A network's security "open" says the adjective in Portuguese; the plain "open" stays the verb.
+#[test]
+fn an_open_network_is_said_as_open_not_to_open_in_portuguese() {
+    portuguese();
+    assert_eq!(common::open_said(), ("aberta".to_string(), "abrir".to_string()));
 }

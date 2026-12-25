@@ -3,72 +3,61 @@
   "state": "English",
   "rows": [
     {
-      "id": "language:use en",
+      "id": "language:row:language",
       "sign": "blank",
-      "text": "English",
-      "tool": {
-        "name": "language_use",
-        "arguments": {
-          "language": "en"
-        }
-      },
+      "text": "language",
+      "tool": null,
       "more": [],
       "columns": [],
       "children": null,
       "group": null,
-      "row_kind": "does",
-      "line": "home and the desktop in this language."
-    },
-    {
-      "id": "language:use es",
-      "sign": "blank",
-      "text": "espa\u00f1ol",
-      "tool": {
-        "name": "language_use",
-        "arguments": {
-          "language": "es"
-        }
-      },
-      "more": [],
-      "columns": [],
-      "children": null,
-      "group": null,
-      "row_kind": "does",
-      "line": "home and the desktop in this language."
-    },
-    {
-      "id": "language:use pt_BR",
-      "sign": "blank",
-      "text": "portugu\u00eas (Brasil)",
-      "tool": {
-        "name": "language_use",
-        "arguments": {
-          "language": "pt_BR"
-        }
-      },
-      "more": [],
-      "columns": [],
-      "children": null,
-      "group": null,
-      "row_kind": "does",
-      "line": "home and the desktop in this language."
-    },
-    {
-      "id": "language:use auto",
-      "sign": "check",
-      "text": "follow the system",
-      "tool": {
-        "name": "language_use",
-        "arguments": {
-          "language": "auto"
-        }
-      },
-      "more": [],
-      "columns": [],
-      "children": null,
-      "group": null,
-      "row_kind": "does",
-      "line": "home and the desktop in this language."
+      "row_kind": "choice",
+      "step": {
+        "values": [
+          {
+            "shown": "English",
+            "sent": "0",
+            "tool": {
+              "name": "language_use",
+              "arguments": {
+                "language": "en"
+              }
+            }
+          },
+          {
+            "shown": "espa\u00f1ol",
+            "sent": "1",
+            "tool": {
+              "name": "language_use",
+              "arguments": {
+                "language": "es"
+              }
+            }
+          },
+          {
+            "shown": "portugu\u00eas (Brasil)",
+            "sent": "2",
+            "tool": {
+              "name": "language_use",
+              "arguments": {
+                "language": "pt_BR"
+              }
+            }
+          },
+          {
+            "shown": "follow the system",
+            "sent": "3",
+            "tool": {
+              "name": "language_use",
+              "arguments": {
+                "language": "auto"
+              }
+            }
+          }
+        ],
+        "at": 3,
+        "kind": "pick"
+      }
     },
     {
       "id": "language:show:dates, numbers and sizes follow the language",
@@ -83,10 +72,7 @@
     }
   ],
   "short": [
-    "language:use en",
-    "language:use es",
-    "language:use pt_BR",
-    "language:use auto",
+    "language:row:language",
     "language:show:dates, numbers and sizes follow the language"
   ]
 }

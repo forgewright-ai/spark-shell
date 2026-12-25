@@ -138,7 +138,7 @@ appearance_colors() {   # the 20 colors of the theme in use, each with the color
             | ([$c[] | select(.[1] == "BG") | .[2]] | first // "") as $ground | ([$c[] | select(.[1] == "FG") | .[2]] | first // "") as $ink
             | {title: "colors", state: $label, short: [],
                rows: ([{id: "theme:colors:from", text: "another theme'"'"'s colors", sign: "opens", children: "spark-shell://theme/rows/colors/from"},
-                       {id: "theme:colors:pair", text: "other variant", sign: "opens", choice: true, columns: [$pair], children: "spark-shell://theme/rows/colors/pair"}]
+                       {id: "theme:colors:pair", text: "other variant", sign: "opens", choice: true, row_kind: "choice", columns: [$pair], children: "spark-shell://theme/rows/colors/pair"}]
                       + [$c[] | .[0] as $w | .[1] as $k | .[2] as $hex | ($k | ltrimstr("ANSI_") | tonumber? // null) as $i
                          | (if $k == "BG" then $ink elif $k == "ANSI_0" or $k == "ANSI_8" then "" else $ground end) as $on
                          | {id: ("theme:color:" + $k), group: (if $i == null then "theme colors" elif $i < 8 then "ANSI regular" else "ANSI bright" end),   # as the terminal palette has them
@@ -606,14 +606,14 @@ appearance_sections() {   # stdin: the theme section's rows -> the same with the
                      then .page="spark-shell://theme/current-wallpaper" | .columns=[$label] else . end)
         | .rows += [section("wallpaper";"wallpaper";["theme:wallpaper","theme:row:wallpaper-motion"]),   # the screens of a desktop: none on a Mac
                     (section("saver";"screensaver";[$rows[] | select(.group == "screensaver") | .id])
-                     | .columns = [$rows[] | select(.group == "screensaver" and .sign == "check") | .text][0:1]),   # the one in use
-                    (if $os!="Darwin" then {id:"theme:settings:device",text:$deviceLabel,sign:"opens",choice:true,
+                     | .columns = [$rows[] | select(.group == "screensaver" and .sign == "check") | .text][0:1] | .row_kind = "choice"),   # the one in use: a pick
+                    (if $os!="Darwin" then {id:"theme:settings:device",text:$deviceLabel,sign:"opens",choice:true,row_kind:"choice",
                        columns:[(if $device=="none" then $blank else $device|split(".")|last end)],children:"spark-shell://theme/rows/device"} else empty end),
                     section("type";"fonts and icons";["theme:row:font","theme:row:text-size","theme:row:icon-set"]),
                     section("interface";"interface";["theme:row:transparency","theme:row:pointer","theme:row:dialog-motion"]),
                     section("gallery";"the gallery online";["theme:row:gallery-online"]),   # once a person said open
                     {id:"theme:settings:colors", text:"colors", sign:"opens", choice:true, columns:[], children:"spark-shell://theme/rows/colors"},
-                    {id:"theme:settings:yours", text:"your themes", sign:"opens", choice:true, columns:[$yours],
+                    {id:"theme:settings:yours", text:"your themes", sign:"opens", choice:true, row_kind:"choice", columns:[$yours],
                      children:"spark-shell://theme/rows/yours"}]'
 }
 # The type page shows each choice as what it is: a typeface installed here by its family's name, so a specimen never lies,
