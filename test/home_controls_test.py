@@ -2,6 +2,7 @@
 """Every control of home's settings pages set the way home sets it (mcp_client.walk_controls): the rows the provider
 emits now, a value beside the one in use sent as component/dialog/src/model.rs sends it, read back from the page read
 afresh; a muted row's control refused. A new row is walked with no new case."""
+import json
 import os
 from pathlib import Path
 import shutil
@@ -12,6 +13,43 @@ import unittest
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "test"))
 from mcp_client import Provider, walk_controls  # noqa: E402
+
+PAD = "spark-shell://bar/rows/pad"   # minimized windows' page
+PAD_ROWS = ("bar:row:pad-width", "bar:row:pad-side", "bar:row:pad-height", "bar:row:pad-band")   # muted while on the bar
+CLOCK = "spark-shell://clock/rows/settings"   # time & language
+# the system clock: date -s keeps the stamp it is set to, and a +FORMAT says that stamp, as the machine's clock would
+CLOCK_STAND_IN = '''#!/usr/bin/env python3
+import datetime, os, sys
+from pathlib import Path
+kept, a = Path(os.environ["HOME"]) / "clock", sys.argv[1:]
+if a[:1] == ["-s"] and len(a) == 2:
+    kept.write_text(str(datetime.datetime.strptime(a[1], "%Y-%m-%d %H:%M:%S")))
+elif kept.exists() and len(a) == 1 and a[0].startswith("+") and a[0] != "+%s":   # %s: the provider's deadline where no /proc/uptime is
+    print(datetime.datetime.strptime(kept.read_text(), "%Y-%m-%d %H:%M:%S").strftime(a[0][1:]))
+else:
+    os.execv("/bin/date", ["date"] + a)
+'''
+# a sway that answers for the keyboard's layouts: its layouts and the one in use are a file, as the compositor keeps them
+SWAY = '''#!/usr/bin/env python3
+import json, os, subprocess, sys
+from pathlib import Path
+kb = Path(os.environ["HOME"]) / "sway-keyboard"
+state = json.loads(kb.read_text()) if kb.exists() else {"names": ["us"], "at": 0}
+a = sys.argv[1:]
+if a == ["-t", "get_version"]: print('{"human_readable": "stand-in"}')
+elif a == ["-t", "get_inputs"]:
+    print(json.dumps([{"identifier": "1:1:keyboard", "type": "keyboard", "xkb_layout_names": state["names"], "xkb_active_layout_index": state["at"]}]))
+elif a[:1] == ["--"]:
+    words = " ".join(a[1:]).replace(\'"\', "").split()
+    if words[:3] == ["input", "type:keyboard", "xkb_layout"]: state = {"names": words[3].split(","), "at": 0}
+    elif words[:1] == ["input"] and words[2:3] == ["xkb_switch_layout"]:
+        n = len(state["names"]); state["at"] = (state["at"] + 1) % n if words[3] == "next" else int(words[3])
+    elif words[:1] == ["exec"]: subprocess.Popen(["sh", "-c", " ".join(a[2:])], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    kb.write_text(json.dumps(state))
+    print('[{"success": true}]')
+elif "subscribe" in a: sys.exit(2)
+else: print("[]")
+'''
 
 
 class Pages(unittest.TestCase):
@@ -31,28 +69,158 @@ class Pages(unittest.TestCase):
         for name, text in stubs.items():
             (bins / name).write_text("#!/bin/sh\n" + text + "\n")
             (bins / name).chmod(0o755)
+        stubs["sv"] = "exit 0"   # runit's sv: a service link is all this machine has
+        stubs["hwclock"] = "exit 1"
+        native = self.root / "native"   # a runit machine: its zones, a sync service on (chronyd), its xkb list
+        zones = native / "usr/share/zoneinfo"
+        for zone in ("UTC", "America/Sao_Paulo", "Europe/Lisbon"):
+            (zones / zone).parent.mkdir(parents=True, exist_ok=True)
+            (zones / zone).write_bytes(b"TZif2" + bytes(39) + b"\n<UTC>0\n")
+        (zones / "zone1970.tab").write_text("BR\t-2332-04637\tAmerica/Sao_Paulo\nPT\t+3843-00908\tEurope/Lisbon\n")
+        (native / "etc/runit").mkdir(parents=True)
+        (native / "etc/sv/chronyd").mkdir(parents=True)
+        (native / "var/service").mkdir(parents=True)
+        (native / "var/service/chronyd").symlink_to(native / "etc/sv/chronyd")
+        (native / "etc/localtime").symlink_to(zones / "UTC")
+        lst = self.root / "evdev.lst"
+        lst.write_text("! layout\n  us              English (US)\n  br              Portuguese (Brazil)\n  de              German\n\n"
+                       "! variant\n  intl            us: English (US, intl., with dead keys)\n")
         bar = self.root / "data/spark-shell/spark-bar"   # a spark-bar here, so the page has the modules it draws
-        bar.write_text("#!/bin/sh\nexit 0\n")
+        # its keyboard job writes its pid and waits, as spark-bar keyboard PIDFILE does
+        bar.write_text('#!/bin/sh\n[ "$1" = keyboard ] || exit 0\necho $$ > "$2"\nwhile :; do sleep 1; done\n')
+        self.addCleanup(self.stop_keyboard)
         bar.chmod(0o755)
         self.env = {**os.environ, "PATH": str(bins) + ":" + os.environ["PATH"], "HOME": str(self.root),
                     "XDG_CONFIG_HOME": str(self.root / "config"), "XDG_STATE_HOME": str(self.root / "state"),
                     "XDG_DATA_HOME": str(self.root / "data"), "XDG_RUNTIME_DIR": str(self.root / "run"),
                     "SPARK_OS_RELEASE": str(self.root / "os-release"), "SPARK_SHELL_ROOT": str(self.root / "native"),
                     "SPARK_SHELL_SYS": str(self.root / "sys"), "SPARK_SHELL_PROC": str(self.root / "proc"),
-                    "SPARK_SHELL_PTS_DIR": str(self.root / "pts"), "SPARK_SHELL_NO_APPLY": "1", "SPARK_SHELL_BAR": str(bar)}
+                    "SPARK_SHELL_PTS_DIR": str(self.root / "pts"), "SPARK_SHELL_NO_APPLY": "1", "SPARK_SHELL_BAR": str(bar),
+                    "SPARK_SHELL_XKB_LST": str(lst), "SPARK_SHELL_XKB_LOCALE": str(self.root / "locale")}
         for name in ("WAYLAND_DISPLAY", "SWAYSOCK", "I3SOCK", "DISPLAY", "DBUS_SESSION_BUS_ADDRESS"):
             self.env.pop(name, None)
 
-    def walk(self, section, config):
-        (self.root / "config/spark-shell/config").write_text("DESKTOP=sway\n" + config)
+    def stop_keyboard(self):
+        pid = self.root / "run/spark-shell-bar.keyboard"
+        if pid.exists() and pid.read_text().strip().isdigit():
+            try:
+                os.kill(int(pid.read_text()), 15)
+            except ProcessLookupError:
+                pass
+
+    def walk(self, section, config, uri=None, leave=(), typed=None):
+        """Walk SECTION's page, or the page at URI, with CONFIG; LEAVE: ids kept out of the walk, each with its reason
+        where it is named. Returns the ids set and every call made, with the config before and after it."""
+        conf = self.root / "config/spark-shell/config"
+        conf.write_text("DESKTOP=sway\n" + config)
         with Provider(["sh", str(REPO / "spark-shell"), "provide", section], self.env) as p:
-            return walk_controls(self, p, section)
+            calls, call = [], p.call
+
+            def logged(tool, /, **arguments):
+                before = conf.read_text()
+                said = call(tool, **arguments)
+                calls.append((tool, arguments, before, conf.read_text()))
+                return said
+            p.call = logged
+            page = None
+            if uri or leave:
+                def page():
+                    rows = json.loads(p.ask("resources/read", {"uri": uri or "spark-shell://%s/rows" % section})["result"]["contents"][0]["text"])["rows"]
+                    return [r for r in rows if r["id"] not in leave]
+            return walk_controls(self, p, section, page, typed), calls
+
+    def muted_left_alone(self, rows, calls):
+        """The first calls are the muted rows' (walk_controls walks them first): each refused, the config as it was."""
+        for tool, arguments, before, after in calls[:len(rows)]:
+            self.assertEqual(after, before, "%s %s is a muted row's, yet the config changed" % (tool, arguments))
 
     def test_every_control_of_the_bar_page_sets_as_home_sets_it(self):
-        # minimized windows at an edge, so their rows are live: every place, size, show, switch and module of the page
-        done = self.walk("bar", "WINPAD_PLACE=top center\n")
-        self.assertTrue({"bar:row:place", "bar:row:pad-width", "bar:row:pad-band"} <= set(done), done)
+        # minimized windows at an edge: every place, size, show, switch and module of the page. Their own rows are a
+        # page of their own (spark-shell://bar/rows/pad), walked in the minimized windows case
+        done, _ = self.walk("bar", "WINPAD_PLACE=top center\n")
+        self.assertTrue({"bar:row:place", "bar:row:module-pad"} <= set(done), done)
         self.assertTrue(any(i.startswith("bar:row:module-") for i in done), done)
+
+    def test_the_bar_page_with_minimized_windows_on_the_bar(self):
+        # module-pad is muted here, yet bar_module pad is taken (bar_module is free): the value is kept for a place
+        # off the bar, so the walk leaves it by name
+        rows = json.loads(self.read("bar", "spark-shell://bar/rows", "WINPAD_PLACE=bar\n"))["rows"]
+        self.assertTrue(next(r for r in rows if r["id"] == "bar:row:module-pad").get("muted"), rows)
+        done, calls = self.walk("bar", "WINPAD_PLACE=bar\n", leave=("bar:row:module-pad",))
+        self.assertIn("bar:row:place", done)
+        self.assertNotIn("bar:row:module-pad", done)
+
+    def test_every_control_of_minimized_windows_sets_as_home_sets_it(self):
+        # off the bar: the place, the three sizes, what the icons show and the band, each set and read back
+        done, _ = self.walk("bar", "WINPAD_PLACE=top center\n", uri=PAD)
+        self.assertEqual(set(done), set(PAD_ROWS) | {"bar:row:pad-place", "bar:row:pad-show"}, done)
+
+    def test_minimized_windows_on_the_bar_mute_their_sizes_and_band(self):
+        # on the bar the sizes and the band come muted and are refused when called, the config as it was
+        rows = json.loads(self.read("bar", PAD, "WINPAD_PLACE=bar\n"))["rows"]
+        muted = [r["id"] for r in rows if r.get("muted")]
+        self.assertEqual(sorted(muted), sorted(PAD_ROWS), muted)
+        done, calls = self.walk("bar", "WINPAD_PLACE=bar\n", uri=PAD)
+        self.assertEqual(set(done), {"bar:row:pad-place", "bar:row:pad-show"}, done)
+        self.muted_left_alone(PAD_ROWS, calls)
+        self.assertEqual([c[0] for c in calls[:len(PAD_ROWS)]], ["pad_place"] * 3 + ["pad_header"], calls)
+
+    def read(self, section, uri, config):
+        (self.root / "config/spark-shell/config").write_text("DESKTOP=sway\n" + config)
+        with Provider(["sh", str(REPO / "spark-shell"), "provide", section], self.env) as p:
+            return p.ask("resources/read", {"uri": uri})["result"]["contents"][0]["text"]
+
+    def test_every_control_of_the_keyboard_sets_as_home_sets_it(self):
+        # the layouts from an xkb list here (SPARK_SHELL_XKB_LST); the on-screen keyboard and its header are switches
+        # a running sway stands in: it keeps the layouts and the one in use, and starts the on-screen keyboard's job
+        sway = self.root / "bin/swaymsg"
+        sway.write_text(SWAY)
+        sway.chmod(0o755)
+        self.env["SWAYSOCK"] = str(self.root / "run/sway-ipc.sock")
+        done, _ = self.walk("keyboard", "KEYBOARD=us br\n")
+        self.assertEqual(set(done), {"keyboard:row:layout", "keyboard:row:repeat-delay", "keyboard:row:repeat-rate", "keyboard:row:caps-lock",
+                                     "keyboard:row:compose-key", "keyboard:switch:osk", "keyboard:switch:header"}, done)
+
+    def test_the_date_and_the_time_set_as_home_types_them(self):
+        # automatic time off (the sync service installed, not linked): the date and the time are typed rows, each sent
+        # as text under the one field its tool asks, as home sends what is typed; the clock is a stand-in (date -s)
+        (self.root / "native/var/service/chronyd").unlink()
+        clock = self.root / "bin/date"
+        clock.write_text(CLOCK_STAND_IN)
+        clock.chmod(0o755)
+        rest = ("clock:row:zone", "clock:row:auto", "clock:row:format", "clock:row:week", "clock:row:language")
+        done, _ = self.walk("clock", "CLOCK_FORMAT=24\n", uri=CLOCK, leave=rest,
+                            typed={"clock:row:date": "2031-03-04", "clock:row:time": "14:05"})
+        self.assertEqual(done, ["clock:row:date", "clock:row:time"])
+        # a date that does not exist and an hour past 23 are refused, the clock as it was
+        kept = (self.root / "clock").read_text()
+        (self.root / "config/spark-shell/config").write_text("DESKTOP=sway\nCLOCK_FORMAT=24\n")
+        with Provider(["sh", str(REPO / "spark-shell"), "provide", "clock"], self.env) as p:
+            for tool, arguments in (("time_date", {"date": "2031-02-30"}), ("time_time", {"time": "25:00"})):
+                said = p.call(tool, **arguments)
+                self.assertTrue(said.get("isError") or "error" in said, "%s %s was taken: %s" % (tool, arguments, said))
+                self.assertEqual((self.root / "clock").read_text(), kept, "%s %s changed the clock" % (tool, arguments))
+
+    def test_every_control_of_the_mouse_sets_as_home_sets_it(self):
+        done, _ = self.walk("mouse", "")
+        self.assertEqual(set(done), {"mouse:row:speed", "mouse:row:acceleration", "mouse:row:natural-scroll", "mouse:row:scroll-speed",
+                                     "mouse:row:primary-button"}, done)
+
+    def test_every_control_of_the_touchpad_sets_as_home_sets_it(self):
+        done, _ = self.walk("touchpad", "")
+        self.assertEqual(set(done), {"touchpad:row:speed", "touchpad:row:tap-to-click", "touchpad:row:natural-scroll", "touchpad:row:scroll-speed",
+                                     "touchpad:row:right-click", "touchpad:row:off-while-typing", "touchpad:row:off-with-mouse"}, done)
+
+    def test_every_control_of_time_and_language_sets_as_home_sets_it(self):
+        # a runit machine under SPARK_SHELL_ROOT: its zones, and a sync service on, so automatic time is a switch.
+        # The date and the time are typed rows, which no step or switch sets: walk_controls leaves them
+        typed = lambda: {r["id"]: r for r in json.loads(self.read("clock", CLOCK, ""))["rows"] if r["id"] in ("clock:row:date", "clock:row:time")}
+        self.assertTrue(all(r.get("muted") and r["row_kind"] == "fact" for r in typed().values()), typed())   # facts while automatic time is on
+        done, _ = self.walk("clock", "", uri=CLOCK)
+        self.assertEqual(set(done), {"clock:row:zone", "clock:row:auto", "clock:row:format", "clock:row:week", "clock:row:language"}, done)
+        # the walk turned automatic time off: the date and the time are typed now, each with its own tool
+        self.assertEqual({i: (r.get("muted"), r["row_kind"], (r.get("tool") or {}).get("name")) for i, r in typed().items()},
+                         {"clock:row:date": (None, "text", "time_date"), "clock:row:time": (None, "text", "time_time")})
 
 
 if __name__ == "__main__":

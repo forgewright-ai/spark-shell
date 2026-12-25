@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The clock's settings: the time zones this machine has, and a typed date or time read as the stamp a setter takes.
 
-  clock.py zones ROOT FORMAT CURRENT   -> the zones as JSON rows, CURRENT checked, each with the time there (12|24)
+  clock.py zones ROOT FORMAT CURRENT   -> the zones as the time zone pick's values in JSON, CURRENT the one in use,
+                                          each with the time there (12|24)
   clock.py when date|time VALUE FORMAT -> "YYYY-MM-DD HH:MM:SS", the part not typed taken from now; exit 2 for a value
                                           of the wrong shape, 3 for one that is no day or no time
 """
@@ -69,12 +70,13 @@ def clock_text(when, fmt):
     return when.strftime("%H:%M")
 
 
-def zone_rows(root, fmt, current, now=None):
-    """The zones as rows: the city its words (Sao Paulo), the region its group (America), the time there beside it,
-    the one in use checked; the zone's own name is what a search finds and what the step sends."""
+def zone_values(root, fmt, current, now=None):
+    """The time zone pick's values: the city its words (Sao Paulo), the region its group (America), the time there
+    beside it; the zone's own name is what the step sends and what a search finds. "at" is the one in use."""
     base = os.path.join(root or "/", "usr/share/zoneinfo")
     now = now or dt.datetime.now(dt.timezone.utc)
-    rows = []
+    values = []
+    at = 0
     for name in zone_names(root, current):
         region, _, city = name.rpartition("/")
         try:
@@ -82,12 +84,11 @@ def zone_rows(root, fmt, current, now=None):
                 there = clock_text(now.astimezone(ZoneInfo.from_file(f)), fmt)
         except Exception:   # a zone file zoneinfo cannot read (cut short, a newer format): listed with no time beside it
             there = ""
-        on = name == current
-        rows.append({"id": "clock:zone:" + name, "sign": "check" if on else "blank", "text": city.replace("_", " "),
-                     "also": name, "group": region.replace("_", " ") or None, "columns": [there] if there else [],
-                     "tool": None if on else {"name": "clock_zone", "arguments": {"zone": name}},
-                     "more": [], "children": None, "back": True})
-    return rows
+        if name == current:
+            at = len(values)
+        values.append({"shown": city.replace("_", " "), "sent": name, "group": region.replace("_", " ") or None,
+                       "columns": [there] if there else []})
+    return {"values": values, "at": at}
 
 
 def parse_date(text):
@@ -141,7 +142,7 @@ def when(kind, text, fmt, now=None):
 
 def main(argv):
     if len(argv) == 4 and argv[0] == "zones":
-        print(json.dumps(zone_rows(argv[1], argv[2], argv[3]), separators=(",", ":")))
+        print(json.dumps(zone_values(argv[1], argv[2], argv[3]), separators=(",", ":")))
         return 0
     if len(argv) == 4 and argv[0] == "when":
         try:

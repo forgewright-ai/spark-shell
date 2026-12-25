@@ -1137,6 +1137,13 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
                 arrows = row_line(pen, row, y, lit, (widths, right, samples, chips, base), opens, control_cells(app, row));
             }
         }
+        Item::Parent(i) => {
+            if let Some((_, rows)) = &app.values_from {
+                if let Some(row) = rows.rows.get(*i) {
+                    arrows = row_line(pen, row, y, lit, (widths, right, samples, chips, base), opens, control_cells(app, row));
+                }
+            }
+        }
         Item::More(_, n) => {
             // the rest of one kind a search found (#169): a row as a section's own "N more" is, with its arrow, for
             // a list opens there
@@ -1279,6 +1286,7 @@ fn row_of<'a>(app: &'a App, it: &Item) -> Option<&'a crate::model::Row> {
     match it {
         Item::Row(p, r) => app.providers[*p].rows.rows.get(*r),
         Item::Folder(i) => app.folder.as_ref().and_then(|(_, _, rows)| rows.rows.get(*i)),
+        Item::Parent(i) => app.values_from.as_ref().and_then(|(_, rows)| rows.rows.get(*i)),
         Item::Hit(i) => app.hits.get(*i).map(|(_, r)| r),
         _ => None,
     }

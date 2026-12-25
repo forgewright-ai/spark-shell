@@ -85,8 +85,8 @@ pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
             tr("set up"),
             Some(tr("the network manager is installed and turned on")),
         )),
-        "clock_auto" if arg("state") == Some("off") => Some((tr("Set the time by hand?"), tr("turn off"), None)),
-        "clock_auto" => Some((tr("Set the time automatically?"), tr("turn on"), Some(tr("the clock syncs again")))),
+        "time_auto" if arg("state") == Some("off") => Some((tr("Set the time by hand?"), tr("turn off"), None)),
+        "time_auto" => Some((tr("Set the time automatically?"), tr("turn on"), Some(tr("the clock syncs again")))),
         "bt_power" if arg("state") == Some("off") => Some((tr("Turn Bluetooth off?"), tr("turn off"), None)),
         "bt_power" => Some((tr("Turn Bluetooth on?"), tr("turn on"), None)),
         "lan_auto" | "wifi_auto" => Some((tr("Get the network address automatically?"), tr("change"), drops())),
@@ -138,8 +138,8 @@ pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
         });
     }
     // the clock set by hand: the date or the time it takes is the question
-    if let ("clock_date" | "clock_time", Some(to)) = (call.name.as_str(), arg("date").or_else(|| arg("time"))) {
-        let heading = if call.name == "clock_date" {
+    if let ("time_date" | "time_time", Some(to)) = (call.name.as_str(), arg("date").or_else(|| arg("time"))) {
+        let heading = if call.name == "time_date" {
             trf("Set the date to %s?", to)
         } else {
             trf("Set the time to %s?", to)
@@ -201,7 +201,7 @@ pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
             Some(tr("its password stays in the keyring")),
         ),
         "storage_restore" => (trf("Put the network drive %s back as it was?", n), trc("hint", "put back"), None),
-        "clock_zone" => (trf("Set the time zone to %s?", n), tr("change"), None),
+        "time_zone" => (trf("Set the time zone to %s?", n), tr("change"), None),
         "theme_delete" => (trf("Delete the theme %s?", n), tr("delete"), None),
         "passwords_remove" => (trf("Remove the password %s?", n), tr("remove"), never()),
         "accounts_disable" => (trf("Stop %s from logging in?", n), tr("disable"), Some(tr("the account's files stay"))),

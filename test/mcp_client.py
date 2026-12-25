@@ -117,21 +117,29 @@ def home_call(step, i):
     return step['set']['name'], arguments
 
 
-def walk_controls(test, provider, section, page=None):
+def walk_controls(test, provider, section, page=None, typed=None):
     """Every pick, amount, gauge and switch of PAGE (SECTION's rows when None, else the rows of the page the
     callable PAGE returns, read afresh each time) set as home sets it, from rows the provider emits now: a value
-    beside the one in use through home_call, a switch flipped. Each is read back from a fresh read of the page, on the
-    row of the same id; a muted row's control must be refused and leave the row as it was. A control none of these
-    reach fails the case. Returns the ids set."""
+    beside the one in use through home_call, a switch flipped. TYPED maps the id of a typed row (a tool that asks one
+    field) to the words typed in it, sent as text under that field as home sends them and read back as the row's
+    first column. Each is read back from a fresh read of the page, on the row of the same id; a muted row's control
+    must be refused and leave the row as it was. A control none of these reach fails the case. Returns the ids set."""
     read = page or (lambda: provider.rows(section))
-    first = [r for r in read() if r.get('step') or r.get('switch')]
+    typed = typed or {}
+    first = [r for r in read() if r.get('step') or r.get('switch') or r['id'] in typed]
     done, seen = [], [r['id'] for r in first if r.get('muted')] + [r['id'] for r in first if not r.get('muted')]   # the muted first, while the page is as it came
     test.assertTrue(seen, '%s: no control on the page' % section)
     for rid in seen:
         row = next((r for r in read() if r['id'] == rid), None)
         test.assertIsNotNone(row, '%s: %s left the page' % (section, rid))
         step, switch = row.get('step'), row.get('switch')
-        if switch:
+        if rid in typed:
+            tool = row.get('tool') or {}
+            test.assertEqual(len(tool.get('ask') or []), 1, '%s: %s asks no one field: %s' % (section, rid, row))
+            name, arguments, want = tool['name'], dict(tool.get('arguments') or {}), typed[rid]
+            arguments[tool['ask'][0]] = want
+            look = lambda r: (r.get('columns') or [None])[0]
+        elif switch:
             name, arguments, want = (switch['turn_off'] if switch['on'] else switch['turn_on'])['name'], \
                 dict((switch['turn_off'] if switch['on'] else switch['turn_on']).get('arguments') or {}), not switch['on']
             look = lambda r: r['switch']['on']

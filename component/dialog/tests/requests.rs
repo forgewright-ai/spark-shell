@@ -10,20 +10,20 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 fn started(risky: bool) -> (App, std::sync::mpsc::Receiver<spark_dialog::mcp::Incoming>, Arc<Mutex<Vec<Value>>>) {
-    let (mut app, rx, tx) = app_with(&["out", "notes"]);
+    let (mut app, rx, tx) = app_with(&["output", "notes"]);
     app.cfg.spark = "/bin/sh".into();
     app.model_name = Some("test-model".into());
     app.model_on = true;
     let calls = Arc::new(Mutex::new(vec![]));
     let captured = calls.clone();
-    let tools = json!([{"name": "out_level", "title": "out level N", "description": "Set output volume from 0 to 100.",
+    let tools = json!([{"name": "output_volume", "title": "output volume N", "description": "Set output volume from 0 to 100.",
         "inputSchema": {"type": "object", "properties": {"level": {"type": "integer", "minimum": 0, "maximum": 100}}, "required": ["level"]},
         "annotations": {"destructiveHint": risky}}]);
     let rows = json!({"title": "Sound", "state": "volume 70", "rows": [{"id": "volume", "sign": "check", "text": "volume 70",
-        "tool": {"name": "out_level", "arguments": {"level": 70}},
-        "step": {"value":70,"less":{"name":"out_level","arguments":{"level":60}},"more":{"name":"out_level","arguments":{"level":80}}}}]});
+        "tool": {"name": "output_volume", "arguments": {"level": 70}},
+        "step": {"value":70,"less":{"name":"output_volume","arguments":{"level":60}},"more":{"name":"output_volume","arguments":{"level":80}}}}]});
     let script: Script = Box::new(move |v, send| {
-        if let Some(r) = ordinary("out", v, &tools, &rows) {
+        if let Some(r) = ordinary("output", v, &tools, &rows) {
             return send(r);
         }
         if v["method"] == "tools/call" {
@@ -32,11 +32,11 @@ fn started(risky: bool) -> (App, std::sync::mpsc::Receiver<spark_dialog::mcp::In
                 &v["id"],
                 json!({"isError": false, "content": [{"type": "text", "text": "volume 30"}],
                 "structuredContent": {"receipt": "volume 30", "actual_level": 30,
-                "undo":{"name":"out_level","arguments":{"level":70}}}}),
+                "undo":{"name":"output_volume","arguments":{"level":70}}}}),
             ));
         }
     });
-    app.servers.push(stub(0, "out", script, tx));
+    app.servers.push(stub(0, "output", script, tx));
     app.start();
     assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
     app.view = View::Section(0);
@@ -181,10 +181,10 @@ fn an_answer_is_said_in_the_conversation_and_nothing_runs() {
 #[test]
 fn an_ask_in_the_words_of_a_command_asks_and_runs_nothing() {
     let (mut app, _, calls) = started(false);
-    app.set_draft("out level 30");
+    app.set_draft("output volume 30");
     app.ask();
     let (serial, argv, _) = chat_request(&app);
-    assert_eq!(argv, ["/bin/sh", "out level 30"]);
+    assert_eq!(argv, ["/bin/sh", "output volume 30"]);
     app.helper(Helper::Chat(serial), Ok("That sets the output to 30 percent.".into()));
     assert!(app.staged.is_none(), "an answer proposes nothing");
     assert!(calls.lock().unwrap().is_empty(), "the words asked do not run what they name");
@@ -195,19 +195,19 @@ fn a_fill_carries_one_tool_without_implicit_selected_context() {
     let (mut app, _, _) = started(false);
     app.down();
     assert!(app.in_list);
-    let (_, about, tools) = fill_request(&mut app, "make this quieter", "out_level");
+    let (_, about, tools) = fill_request(&mut app, "make this quieter", "output_volume");
     assert!(!about.contains("The view: sound"), "{}", about);
     assert!(!about.contains("volume 70"), "{}", about);
     assert!(about.contains("explicit draft and attachment"), "{}", about);
     assert!(!about.contains("hidden note title"), "a row of another place is not volunteered: {}", about);
-    assert_eq!(tool_names(&tools), ["out_level"], "the one step found, nothing else");
+    assert_eq!(tool_names(&tools), ["output_volume"], "the one step found, nothing else");
     assert_eq!(tools["tools"][0]["inputSchema"]["required"][0], "level");
     assert!(!tools.to_string().contains("volume 70") && !tools.to_string().contains("hidden note title"));
 }
 
 #[test]
 fn a_step_of_a_dead_or_unready_provider_a_persons_step_and_a_path_step_are_never_found_by_meaning() {
-    let (mut app, _, _) = app_with(&["out", "files", "wifi", "bt", "tools"]);
+    let (mut app, _, _) = app_with(&["output", "files", "wifi", "bt", "tools"]);
     let tool = |name: &str, schema: Value, person: bool| spark_dialog::model::Tool {
         description: "d".into(),
         output_schema: None,
@@ -240,9 +240,9 @@ fn a_step_of_a_dead_or_unready_provider_a_persons_step_and_a_path_step_are_never
         })
         .collect();
     let names: Vec<&str> = steps.iter().map(|(n, _)| n.as_str()).collect();
-    assert_eq!(names, ["out_x", "files_x", "tools_x"], "the files' other steps are found too");
+    assert_eq!(names, ["output_x", "files_x", "tools_x"], "the files' other steps are found too");
     assert_eq!(
-        steps[0].1, "sound x: d",
+        steps[0].1, "output x: d",
         "a step is known by its section's name, its verb and what it does (v0.130.1)"
     );
 }
@@ -283,7 +283,7 @@ fn keyboard_model_selection_still_requires_explicit_choice_and_confirmation() {
 #[test]
 fn typed_command_needs_no_inference() {
     let (mut app, rx, calls) = started(false);
-    app.input = "out level 30".into();
+    app.input = "output volume 30".into();
     app.enter();
     assert!(pump(&mut app, &rx, |_| !calls.lock().unwrap().is_empty()));
     assert!(app.jobs.is_empty());
@@ -297,9 +297,9 @@ fn an_early_direct_command_waits_for_its_provider_instead_of_using_ai() {
     let tools = std::mem::take(&mut app.providers[0].tools);
     app.providers[0].ready = false;
     app.providers[0].reading = true;
-    type_words(&mut app, "out level 30");
+    type_words(&mut app, "output volume 30");
     app.enter();
-    assert_eq!(app.input, "out level 30");
+    assert_eq!(app.input, "output volume 30");
     assert!(app.pending.is_none() && app.jobs.is_empty() && calls.lock().unwrap().is_empty());
     app.providers[0].tools = tools;
     app.providers[0].ready = true;
@@ -312,9 +312,9 @@ fn an_early_direct_command_waits_for_its_provider_instead_of_using_ai() {
 #[test]
 fn a_proposal_waits_for_enter_and_runs_as_proposed() {
     let (mut app, rx, calls) = started(false);
-    let (serial, _, _) = fill_request(&mut app, "make it quieter", "out_level");
-    propose(&mut app, serial, json!([{"name": "out_level", "arguments": {"level": 30}}]));
-    assert!(app.staged_now() && app.input == "out level 30", "{:?}", app.input);
+    let (serial, _, _) = fill_request(&mut app, "make it quieter", "output_volume");
+    propose(&mut app, serial, json!([{"name": "output_volume", "arguments": {"level": 30}}]));
+    assert!(app.staged_now() && app.input == "output volume 30", "{:?}", app.input);
     assert!(calls.lock().unwrap().is_empty(), "nothing runs before Enter");
     assert!(app.pending.is_none(), "the request is answered");
     app.enter();
@@ -326,8 +326,8 @@ fn a_proposal_waits_for_enter_and_runs_as_proposed() {
 #[test]
 fn a_proposal_cannot_bypass_destructive_confirmation() {
     let (mut app, _, calls) = started(true);
-    let (serial, _, _) = fill_request(&mut app, "make it quieter", "out_level");
-    propose(&mut app, serial, json!([{"name": "out_level", "arguments": {"level": 30}}]));
+    let (serial, _, _) = fill_request(&mut app, "make it quieter", "output_volume");
+    propose(&mut app, serial, json!([{"name": "output_volume", "arguments": {"level": 30}}]));
     app.enter();
     assert!(matches!(app.mode, Mode::Confirm(_)));
     assert!(calls.lock().unwrap().is_empty());
@@ -342,8 +342,8 @@ fn a_proposal_cannot_bypass_destructive_confirmation() {
 fn a_model_proposal_requires_native_approval_even_without_a_destructive_hint() {
     let (mut app, _, calls) = started(false);
     app.providers[0].tools[0].approval = true;
-    let (serial, _, _) = fill_request(&mut app, "make it quieter", "out_level");
-    propose(&mut app, serial, json!([{"name": "out_level", "arguments": {"level": 30}}]));
+    let (serial, _, _) = fill_request(&mut app, "make it quieter", "output_volume");
+    propose(&mut app, serial, json!([{"name": "output_volume", "arguments": {"level": 30}}]));
     app.enter();
     assert!(matches!(app.mode, Mode::Confirm(_)));
     assert!(calls.lock().unwrap().is_empty());
@@ -356,12 +356,12 @@ fn a_model_proposal_requires_native_approval_even_without_a_destructive_hint() {
 #[test]
 fn a_reply_for_a_request_esc_dropped_lands_nowhere() {
     let (mut app, _, calls) = started(false);
-    let (serial, _, _) = fill_request(&mut app, "make it quieter", "out_level");
+    let (serial, _, _) = fill_request(&mut app, "make it quieter", "output_volume");
     assert!(app.pending.is_some());
     app.escape();
     assert!(app.pending.is_none(), "Esc drops the request");
     assert_eq!(app.input, "make it quieter", "the words come back");
-    propose(&mut app, serial, json!([{"name": "out_level", "arguments": {"level": 30}}]));
+    propose(&mut app, serial, json!([{"name": "output_volume", "arguments": {"level": 30}}]));
     assert!(app.staged.is_none(), "a late reply proposes nothing");
     assert!(calls.lock().unwrap().is_empty());
 }
@@ -369,7 +369,7 @@ fn a_reply_for_a_request_esc_dropped_lands_nowhere() {
 #[test]
 fn a_row_picked_while_spark_thinks_runs_and_drops_the_request() {
     let (mut app, rx, calls) = started(false);
-    let (serial, _, _) = fill_request(&mut app, "make it quieter", "out_level");
+    let (serial, _, _) = fill_request(&mut app, "make it quieter", "output_volume");
     assert!(app.pending.is_some());
     // back in the section, its row picked
     app.view = View::Section(0);
@@ -378,7 +378,7 @@ fn a_row_picked_while_spark_thinks_runs_and_drops_the_request() {
     app.enter();
     assert!(pump(&mut app, &rx, |_| !calls.lock().unwrap().is_empty()), "the row runs at once");
     assert!(app.pending.is_none(), "the request is dropped");
-    propose(&mut app, serial, json!([{"name": "out_level", "arguments": {"level": 30}}]));
+    propose(&mut app, serial, json!([{"name": "output_volume", "arguments": {"level": 30}}]));
     assert!(app.staged.is_none(), "its late reply proposes nothing");
     assert_eq!(calls.lock().unwrap().len(), 1);
 }
@@ -386,15 +386,15 @@ fn a_row_picked_while_spark_thinks_runs_and_drops_the_request() {
 #[test]
 fn a_duplicate_request_is_suppressed_and_a_new_draft_is_preserved() {
     let (mut app, _, calls) = started(false);
-    let (first, _, _) = fill_request(&mut app, "make it quieter", "out_level");
+    let (first, _, _) = fill_request(&mut app, "make it quieter", "output_volume");
     app.jobs.clear();
     type_words(&mut app, "make it much quieter");
     app.ask();
     assert!(app.jobs.is_empty(), "{:?}", app.jobs);
     assert_eq!(app.want_serial, first);
     assert_eq!(app.input, "make it much quieter");
-    propose(&mut app, first, json!([{"name": "out_level", "arguments": {"level": 20}}]));
-    assert!(app.staged_now() && app.input == "out level 20");
+    propose(&mut app, first, json!([{"name": "output_volume", "arguments": {"level": 20}}]));
+    assert!(app.staged_now() && app.input == "output volume 20");
     assert_eq!(app.staged.as_ref().unwrap().draft, "make it much quieter");
     assert!(calls.lock().unwrap().is_empty());
 }
@@ -412,7 +412,7 @@ fn the_words_come_back_when_spark_does_not_answer() {
         app.reply.as_ref().is_some_and(|r| r.text.contains("did not answer")),
         "the refusal is the reply row's"
     );
-    let (serial, _, _) = fill_request(&mut app, "make it quieter", "out_level");
+    let (serial, _, _) = fill_request(&mut app, "make it quieter", "output_volume");
     app.helper(Helper::Fill(serial), Err("spark did not answer within 75 seconds".into()));
     assert_eq!(app.input, "make it quieter");
     assert!(app.pending.is_none() && app.filling.is_none());
@@ -422,12 +422,12 @@ fn the_words_come_back_when_spark_does_not_answer() {
 #[test]
 fn a_step_that_is_not_offered_or_fails_the_gate_is_refused_in_one_line() {
     let (mut app, _, calls) = started(false);
-    let (serial, _, _) = fill_request(&mut app, "make it quieter", "out_level");
+    let (serial, _, _) = fill_request(&mut app, "make it quieter", "output_volume");
     propose(&mut app, serial, json!([{"name": "display_brightness", "arguments": {"level": 10}}]));
     assert!(app.reply.as_ref().is_some_and(|r| r.text.contains("not offered here now")));
     assert!(app.staged.is_none() && calls.lock().unwrap().is_empty());
-    let (serial, _, _) = fill_request(&mut app, "make it quieter", "out_level");
-    propose(&mut app, serial, json!([{"name": "out_level", "arguments": {"level": 300}}]));
+    let (serial, _, _) = fill_request(&mut app, "make it quieter", "output_volume");
+    propose(&mut app, serial, json!([{"name": "output_volume", "arguments": {"level": 300}}]));
     assert!(app.reply.as_ref().is_some_and(|r| r.text.contains("did not run")));
     assert!(app.staged.is_none() && calls.lock().unwrap().is_empty());
 }
@@ -436,8 +436,8 @@ fn a_step_that_is_not_offered_or_fails_the_gate_is_refused_in_one_line() {
 fn a_proposal_with_several_fields_shows_each_before_enter() {
     let (mut app, _, calls) = started(false);
     app.providers[0].tools[0].schema["properties"]["balance"] = json!({"type":"integer"});
-    let (serial, _, _) = fill_request(&mut app, "set the volume and balance", "out_level");
-    propose(&mut app, serial, json!([{"name": "out_level", "arguments": {"level": 30, "balance": 70}}]));
+    let (serial, _, _) = fill_request(&mut app, "set the volume and balance", "output_volume");
+    propose(&mut app, serial, json!([{"name": "output_volume", "arguments": {"level": 30, "balance": 70}}]));
     let display = &app.staged.as_ref().unwrap().text;
     assert!(display.contains("level: 30") && display.contains("balance: 70"), "{}", display);
     assert!(calls.lock().unwrap().is_empty());
@@ -489,14 +489,14 @@ fn the_helper_feeds_stdin_keeps_json_on_a_nonzero_exit_and_bounds_its_input() {
 /// A theme provider beside the sound one: palettes by their exact names, and a layout provider
 /// whose rows name layouts, for the names a fill must not carry.
 fn with_names() -> (App, std::sync::mpsc::Receiver<spark_dialog::mcp::Incoming>) {
-    let (mut app, rx, tx) = app_with(&["out", "theme", "layout"]);
+    let (mut app, rx, tx) = app_with(&["output", "theme", "layout"]);
     app.cfg.spark = "/bin/sh".into();
     app.model_name = Some("test-model".into());
-    let out_tools = json!([{"name": "out_level", "title": "out level N", "description": "Set output volume.",
+    let out_tools = json!([{"name": "output_volume", "title": "output volume N", "description": "Set output volume.",
         "inputSchema": {"type": "object", "properties": {"level": {"type": "integer", "minimum": 0, "maximum": 100}}, "required": ["level"]},
         "annotations": {"destructiveHint": false}}]);
     let out_rows = json!({"title": "Sound", "state": "volume 70", "rows": [{"id": "volume", "sign": "check", "text": "volume 70",
-        "tool": {"name": "out_level", "arguments": {"level": 70}}}]});
+        "tool": {"name": "output_volume", "arguments": {"level": 70}}}]});
     let theme_tools = json!([{"name": "theme_palette", "title": "theme NAME", "description": "Use a palette everywhere.",
         "inputSchema": {"type": "object", "properties": {"name": {"type": "string", "minLength": 1, "maxLength": 256}}, "required": ["name"]},
         "annotations": {"destructiveHint": false, "idempotentHint": true}}]);
@@ -513,7 +513,7 @@ fn with_names() -> (App, std::sync::mpsc::Receiver<spark_dialog::mcp::Incoming>)
         {"id": "layout:webdev", "sign": "blank", "text": "webdev", "tool": {"name": "layout_open", "arguments": {"name": "webdev"}}},
         {"id": "layout:zen", "sign": "blank", "text": "zen, mousepad and a terminal", "tool": {"name": "layout_open", "arguments": {"name": "zen-mousepad-and-a-terminal"}}}]});
     let out: Script = Box::new(move |v, send| {
-        if let Some(r) = ordinary("out", v, &out_tools, &out_rows) {
+        if let Some(r) = ordinary("output", v, &out_tools, &out_rows) {
             send(r);
         }
     });
@@ -527,7 +527,7 @@ fn with_names() -> (App, std::sync::mpsc::Receiver<spark_dialog::mcp::Incoming>)
             send(r);
         }
     });
-    app.servers.push(stub(0, "out", out, tx.clone()));
+    app.servers.push(stub(0, "output", out, tx.clone()));
     app.servers.push(stub(1, "theme", theme, tx.clone()));
     app.servers.push(stub(2, "layout", layout, tx));
     app.start();
@@ -699,10 +699,10 @@ fn a_step_with_a_path_no_row_holds_is_refused_and_a_rows_own_path_passes() {
 fn a_plan_that_comes_while_the_prompt_asks_waits_for_the_question() {
     // the review's G: commands spark planned never take the box where a yes was being typed
     let (mut app, _, calls) = started(false);
-    let (serial, _, _) = fill_request(&mut app, "make it quieter", "out_level");
-    app.mode = Mode::Confirm(app.commands("out level 20").unwrap().remove(0));
+    let (serial, _, _) = fill_request(&mut app, "make it quieter", "output_volume");
+    app.mode = Mode::Confirm(app.commands("output volume 20").unwrap().remove(0));
     app.stash = Some(String::new());
-    propose(&mut app, serial, json!([{"name": "out_level", "arguments": {"level": 10}}]));
+    propose(&mut app, serial, json!([{"name": "output_volume", "arguments": {"level": 10}}]));
     assert!(matches!(app.mode, Mode::Confirm(_)), "the question stands while the plan waits");
     app.escape();
     assert!(app.staged_now(), "the question let go, the commands are in the box: {:?}", app.input);
@@ -719,7 +719,7 @@ fn a_raw_error_of_the_system_is_said_in_plain_words() {
     app.helper(Helper::Chat(serial), Err("No such file or directory (os error 2)".into()));
     assert_eq!(app.reply.as_ref().unwrap().text, "spark did not answer: spark is not installed here");
     assert_eq!(app.input, "is the sound on", "the words come back");
-    let (serial, _, _) = fill_request(&mut app, "make it quieter", "out_level");
+    let (serial, _, _) = fill_request(&mut app, "make it quieter", "output_volume");
     app.helper(Helper::Fill(serial), Err("No such file or directory (os error 2)".into()));
     assert_eq!(app.reply.as_ref().unwrap().text, "spark did not answer: spark is not installed here");
     assert_eq!(app.input, "make it quieter", "the words come back");
@@ -781,11 +781,11 @@ fn a_persons_step_is_never_found_by_meaning_and_a_plan_that_names_one_is_refused
 
 #[test]
 fn a_refused_undo_remains_available_after_native_readback_fails() {
-    let (mut app, rx, tx) = app_with(&["out"]);
-    let tools = json!([{"name":"out_restore", "title":"restore sound", "inputSchema":{"type":"object", "properties":{"receipt":{"type":"string"}}, "required":["receipt"]}, "annotations":{"destructiveHint":false}}]);
+    let (mut app, rx, tx) = app_with(&["output"]);
+    let tools = json!([{"name":"output_restore", "title":"restore sound", "inputSchema":{"type":"object", "properties":{"receipt":{"type":"string"}}, "required":["receipt"]}, "annotations":{"destructiveHint":false}}]);
     let rows = json!({"title":"Sound", "rows":[]});
     let script: Script = Box::new(move |v, send| {
-        if let Some(r) = ordinary("out", v, &tools, &rows) {
+        if let Some(r) = ordinary("output", v, &tools, &rows) {
             return send(r);
         }
         if v["method"] == "tools/call" {
@@ -796,7 +796,7 @@ fn a_refused_undo_remains_available_after_native_readback_fails() {
             ));
         }
     });
-    app.servers.push(stub(0, "out", script, tx));
+    app.servers.push(stub(0, "output", script, tx));
     app.start();
     assert!(
         pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()),
@@ -812,7 +812,7 @@ fn a_refused_undo_remains_available_after_native_readback_fails() {
         typed: false,
         line: "undo sound".into(),
         call: spark_dialog::model::Call {
-            name: "out_restore".into(),
+            name: "output_restore".into(),
             arguments: json!({"receipt":"fixture"}).as_object().unwrap().clone(),
             ask: vec![],
             said: None,

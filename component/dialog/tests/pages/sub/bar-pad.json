@@ -1,0 +1,298 @@
+{
+  "title": "minimized windows",
+  "state": "at the top",
+  "rows": [
+    {
+      "id": "bar:row:pad-place",
+      "sign": "blank",
+      "text": "place",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "row_kind": "choice",
+      "step": {
+        "values": [
+          {
+            "shown": "on the bar",
+            "sent": "bar"
+          },
+          {
+            "shown": "top",
+            "sent": "top center"
+          },
+          {
+            "shown": "bottom",
+            "sent": "bottom center"
+          },
+          {
+            "shown": "left",
+            "sent": "left center"
+          },
+          {
+            "shown": "right",
+            "sent": "right center"
+          },
+          {
+            "shown": "free",
+            "sent": "free 412 300"
+          }
+        ],
+        "at": 5,
+        "set": {
+          "name": "pad_place",
+          "arguments": {
+            "width": "172",
+            "side": "183",
+            "height": "64"
+          }
+        },
+        "key": "place",
+        "words": [
+          "back",
+          "next"
+        ],
+        "kind": "pick"
+      }
+    },
+    {
+      "id": "bar:row:pad-width",
+      "sign": "blank",
+      "text": "width",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "row_kind": "amount",
+      "step": {
+        "values": [
+          {
+            "shown": "full",
+            "sent": "0"
+          },
+          {
+            "shown": "172 px",
+            "sent": "172"
+          },
+          {
+            "shown": "240 px",
+            "sent": "240"
+          },
+          {
+            "shown": "360 px",
+            "sent": "360"
+          },
+          {
+            "shown": "480 px",
+            "sent": "480"
+          },
+          {
+            "shown": "720 px",
+            "sent": "720"
+          },
+          {
+            "shown": "960 px",
+            "sent": "960"
+          }
+        ],
+        "at": 1,
+        "set": {
+          "name": "pad_place",
+          "arguments": {
+            "side": "183",
+            "height": "64",
+            "place": "free 412 300"
+          }
+        },
+        "key": "width",
+        "words": [
+          "less",
+          "more"
+        ],
+        "kind": "amount"
+      },
+      "line": "at the top or the bottom, or free"
+    },
+    {
+      "id": "bar:row:pad-side",
+      "sign": "blank",
+      "text": "width at a side",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "row_kind": "amount",
+      "step": {
+        "values": [
+          {
+            "shown": "36 px",
+            "sent": "36"
+          },
+          {
+            "shown": "72 px",
+            "sent": "72"
+          },
+          {
+            "shown": "108 px",
+            "sent": "108"
+          },
+          {
+            "shown": "144 px",
+            "sent": "144"
+          },
+          {
+            "shown": "183 px",
+            "sent": "183"
+          }
+        ],
+        "at": 4,
+        "set": {
+          "name": "pad_place",
+          "arguments": {
+            "width": "172",
+            "height": "64",
+            "place": "free 412 300"
+          }
+        },
+        "key": "side",
+        "words": [
+          "less",
+          "more"
+        ],
+        "kind": "amount"
+      }
+    },
+    {
+      "id": "bar:row:pad-height",
+      "sign": "blank",
+      "text": "height",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "row_kind": "amount",
+      "step": {
+        "values": [
+          {
+            "shown": "as needed",
+            "sent": "0"
+          },
+          {
+            "shown": "64 px",
+            "sent": "64"
+          },
+          {
+            "shown": "72 px",
+            "sent": "72"
+          },
+          {
+            "shown": "108 px",
+            "sent": "108"
+          },
+          {
+            "shown": "144 px",
+            "sent": "144"
+          },
+          {
+            "shown": "216 px",
+            "sent": "216"
+          }
+        ],
+        "at": 1,
+        "set": {
+          "name": "pad_place",
+          "arguments": {
+            "width": "172",
+            "side": "183",
+            "place": "free 412 300"
+          }
+        },
+        "key": "height",
+        "words": [
+          "less",
+          "more"
+        ],
+        "kind": "amount"
+      },
+      "line": "too short, an app's windows share one icon"
+    },
+    {
+      "id": "bar:row:pad-show",
+      "sign": "blank",
+      "text": "show",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "step": {
+        "values": [
+          {
+            "shown": "icons",
+            "sent": "icons"
+          },
+          {
+            "shown": "names",
+            "sent": "names"
+          },
+          {
+            "shown": "the theme's",
+            "sent": "theme"
+          }
+        ],
+        "at": 2,
+        "set": {
+          "name": "pad_show",
+          "arguments": {}
+        },
+        "key": "to",
+        "words": [
+          "back",
+          "next"
+        ],
+        "kind": "pick"
+      },
+      "row_kind": "choice",
+      "line": "the theme gives icons"
+    },
+    {
+      "id": "bar:row:pad-band",
+      "sign": "blank",
+      "text": "header",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "switch": {
+        "on": false,
+        "turn_on": {
+          "name": "pad_header",
+          "arguments": {
+            "state": "on"
+          }
+        },
+        "turn_off": {
+          "name": "pad_header",
+          "arguments": {
+            "state": "off"
+          }
+        }
+      },
+      "row_kind": "switch",
+      "line": "how many wait, or the title under the pointer"
+    }
+  ],
+  "short": [
+    "bar:row:pad-place",
+    "bar:row:pad-width",
+    "bar:row:pad-side",
+    "bar:row:pad-height",
+    "bar:row:pad-show",
+    "bar:row:pad-band"
+  ]
+}

@@ -192,7 +192,7 @@ focused app through the compositor's virtual keyboard with a keymap of its
 own: A2's keys, with Esc, Tab, Ctrl, Alt and the arrows above them, by the
 pointer or a finger. Ctrl and Alt hold for the next key. It keeps nothing
 typed. Its pid is in PIDFILE while it shows; hide, TERM or INT end it.
-spark-shell starts and stops it (keyboard screen on, off, toggle). The
+spark-shell starts and stops it (keyboard osk on, off, toggle). The
 colors and face are the bar's: BAR_FG, BAR_ACCENT, BAR_MUTED, BAR_GROUND,
 BAR_LIT and BAR_FONT.
 

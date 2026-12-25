@@ -79,27 +79,26 @@ try:
     ok("Asia/Tokyo" in walked and "posix/Asia/Tokyo" not in walked and "iso3166.tab" not in walked, "walked: %s" % walked)
     ok(clock.zone_names(os.path.join(root, "none")) == [], "a machine with no tzdata lists none")
 
-    # the rows: the city its words, the region its group, the time there, the current checked with no step
+    # the pick's values: the city its words, the region its group, the time there, the one in use its at
     now = dt.datetime(2026, 12, 23, 14, 5, tzinfo=dt.timezone.utc)
-    rows = {r["also"]: r for r in clock.zone_rows(root, "24", "Europe/Lisbon", now)}
-    sp = rows["America/Sao_Paulo"]
-    ok(sp["text"] == "Sao Paulo" and sp["group"] == "America" and sp["columns"] == ["11:05"], "sao paulo row: %s" % sp)
-    ok(sp["tool"] == {"name": "clock_zone", "arguments": {"zone": "America/Sao_Paulo"}} and sp["sign"] == "blank" and sp["back"], "a zone's step")
-    li = rows["Europe/Lisbon"]
-    ok(li["sign"] == "check" and li["tool"] is None, "the zone in use is checked and has no step")
-    ok(rows["UTC"]["group"] is None and rows["UTC"]["text"] == "UTC", "UTC stands alone")
-    ok(clock.zone_rows(root, "12", "", now)[0]["columns"] == ["2:05 PM"], "a 12 hour clock's time there")
-    ok(rows["Asia/Tokyo"]["columns"] == ["23:05"], "tokyo's time")
+    picked = clock.zone_values(root, "24", "Europe/Lisbon", now)
+    values = {v["sent"]: v for v in picked["values"]}
+    sp = values["America/Sao_Paulo"]
+    ok(sp == {"shown": "Sao Paulo", "sent": "America/Sao_Paulo", "group": "America", "columns": ["11:05"]}, "sao paulo: %s" % sp)
+    ok(picked["values"][picked["at"]]["sent"] == "Europe/Lisbon", "the zone in use is the pick's at")
+    ok(values["UTC"]["group"] is None and values["UTC"]["shown"] == "UTC" and picked["values"][0]["sent"] == "UTC", "UTC first, alone")
+    ok(clock.zone_values(root, "12", "", now)["values"][0]["columns"] == ["2:05 PM"], "a 12 hour clock's time there")
+    ok(values["Asia/Tokyo"]["columns"] == ["23:05"], "tokyo's time")
 
     # a zone file zoneinfo cannot read is still listed, with no time beside it
     with open(os.path.join(base, "Etc/Short"), "wb") as f:
         f.write(b"TZif")
-    short = {r["also"]: r for r in clock.zone_rows(root, "24", "Etc/Short", now)}["Etc/Short"]
-    ok(short["columns"] == [] and short["sign"] == "check", "a short zone file: %s" % short)
+    short = clock.zone_values(root, "24", "Etc/Short", now)
+    ok(short["values"][short["at"]] == {"shown": "Short", "sent": "Etc/Short", "group": "Etc", "columns": []}, "a short zone file: %s" % short)
 
     # the command line, as the shell calls it
     out = subprocess.run([sys.executable, "-I", CLOCK, "zones", root, "24", "UTC"], capture_output=True, text=True, check=True).stdout
-    ok(json.loads(out)[0]["id"] == "clock:zone:UTC", "zones from the command line")
+    ok(json.loads(out)["values"][0]["sent"] == "UTC", "zones from the command line")
 finally:
     shutil.rmtree(root)
 

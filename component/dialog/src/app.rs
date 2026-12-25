@@ -205,7 +205,8 @@ impl App {
         // a place says what its words search (v0.169): search notes or ask
         match &self.view {
             View::Apps | View::Help | View::Dest(_) | View::Section(_) | View::Folder(..) | View::Connections | View::Models if self.cfg.title.is_none() => {
-                let title = self.title();
+                // a page a row opens says its own name (bar / minimized windows: search minimized windows)
+                let title = self.subpage_title().unwrap_or_else(|| self.title());
                 if answers {
                     spark_theme::lang::trf("search %s or ask", &title)
                 } else {
@@ -387,9 +388,9 @@ const WORKSPACE_SAYS: [&str; 13] = [
     "layout_restore",
     "layout_add",
 ];
-/// Settings: 17 pages in four groups (#a6-home-redesign, line 136): a section each, or several on one page
+/// Settings: 16 pages in four groups (#a6-home-redesign, line 136): a section each, or several on one page
 /// (settings_tree), then spark, which was connections. Each page by its first section's label.
-pub const SETTINGS: [(&str, &str, &str); 17] = [
+pub const SETTINGS: [(&str, &str, &str); 16] = [
     ("theme", "theme", "palette, wallpaper and text"),
     ("display", "display", "screens, brightness, idle and lock"),
     ("bar", "bar", "the status bar"),
@@ -397,15 +398,16 @@ pub const SETTINGS: [(&str, &str, &str); 17] = [
     ("wifi", "wi-fi", "networks"),
     ("bt", "bluetooth", "devices nearby"),
     ("lan", "network", "wired, VPN and firewall"),
-    ("out", "sound", "output, microphone and media"),
+    ("output", "sound", "output, microphone, media"),
     ("storage", "storage", "drives and free space"),
-    ("keyboard", "input", "keyboard, mouse and touchpad"),
+    ("keyboard", "input", "keyboard, mouse, touchpad"),
     ("printers", "printing", "printers and scanners"),
     ("notifications", "notifications", "do not disturb, the last few"),
     ("power", "power", "lock, suspend, restart"),
     ("accounts", "accounts", "people, passwords, AI access"),
-    ("clock", "date & time", "time zone and the time"),
-    ("language", "language & region", "words, dates and units"),
+    // the clock's settings and the language on one page (the owner, 2026-12-24: "Why so many levels and the empty
+    // screen?"), the page the Calendar's time row opens too
+    ("clock", "time & language", "time zone, time format, language"),
     ("connections", "spark", "tools, the model and talk"),
 ];
 
@@ -421,7 +423,7 @@ pub fn setting_group(label: &str) -> &'static str {
     match label {
         "theme" | "display" | "bar" | "home" => "appearance",
         "wifi" | "bt" | "lan" => "connect",
-        "out" | "storage" | "keyboard" | "printers" => "devices",
+        "output" | "storage" | "keyboard" | "printers" => "devices",
         _ => "you",
     }
 }
@@ -1149,6 +1151,9 @@ pub enum Item {
     Row(usize, usize),
     /// A row of the folder shown now.
     Folder(usize),
+    /// A row of the page a list of values was opened from, where that page is a folder (time & language's time zone):
+    /// App::values_from, the parent level full screen draws beside the list.
+    Parent(usize),
     /// A row a provider found for the words typed at Home (a file by its name, a note by what it says): App::hits (#169).
     Hit(usize),
     /// The row that opens the rest of one kind a search from Home found, and how many more there are (#169).
@@ -1242,6 +1247,8 @@ pub struct App {
     pub panel_shows: bool,
     /// The row whose names are shown as a list (v0.190), with its provider: what VALUES lists.
     pub values_row: Option<(usize, model::Row)>,
+    /// The folder a list of values was opened from, its uri and its rows: the level above the list.
+    pub values_from: Option<(String, Rows)>,
     /// The heading shown alone in the workspace place (the dialog design notes).
     pub ws_filter: Option<String>,
     /// Plus is picking a file: the view to go back to and how deep the stack was.
@@ -1670,6 +1677,7 @@ impl App {
             panel_shows: false,
             behind: None,
             values_row: None,
+            values_from: None,
             ws_filter: None,
             hits: vec![],
             hits_for: String::new(),
@@ -2831,7 +2839,8 @@ impl App {
                 // a group of one row that its name says needs no heading: a pick named by its group (the bar's place)
                 let all = &self.providers[p].rows.rows;
                 let named = r.step.is_some() && r.group.as_ref() == Some(&r.text) && all.get(i + 1).is_none_or(|n| n.group != r.group);
-                if let Some(g) = r.group.as_ref().filter(|_| !named) {
+                // a group with no name is air alone
+                if let Some(g) = r.group.as_ref().filter(|g| !named && !g.is_empty()) {
                     rows.push(Item::Heading(g.clone()));
                 }
                 group = r.group.clone();
@@ -3766,7 +3775,10 @@ impl App {
                 if !list.is_empty() || shape.lead {
                     list.push(Item::Blank);
                 }
-                list.push(Item::Heading(r.group.clone().unwrap_or_default()));
+                // a group with no name is air alone: the layouts you chose stand apart from the rest
+                if r.group.as_deref().is_some_and(|g| !g.is_empty()) {
+                    list.push(Item::Heading(r.group.clone().unwrap_or_default()));
+                }
             }
             list.push(Item::Folder(i));
         }
@@ -4409,6 +4421,12 @@ impl App {
                 .folder
                 .as_ref()
                 .and_then(|(_, _, rows)| rows.rows.get(*i))
+                .map(Self::pickable)
+                .unwrap_or(false),
+            Item::Parent(i) => self
+                .values_from
+                .as_ref()
+                .and_then(|(_, rows)| rows.rows.get(*i))
                 .map(Self::pickable)
                 .unwrap_or(false),
             Item::Model(i) => self.models.get(*i).map(|(_, s)| s == "serving" || s == "downloaded").unwrap_or(false),
@@ -7099,6 +7117,10 @@ impl App {
     pub(crate) fn open_values(&mut self, p: usize, row: model::Row) {
         let uri = format!("{VALUES}{}", row.id);
         let at = row.step.as_ref().map_or(0, |st| st.at);
+        self.values_from = match (&self.view, &self.folder) {
+            (View::Folder(_, from), Some((_, _, rows))) if !from.starts_with(VALUES) => Some((from.clone(), rows.clone())),
+            _ => None,
+        };
         self.values_row = Some((p, row));
         self.go(View::Folder(p, uri));
         // the one in use lit, as bar-opened-en.png draws the list (rule B 3)
@@ -7120,16 +7142,18 @@ impl App {
                 id: format!("{id}:value:{}", v.sent),
                 sign: if k == st.at { "check" } else { "blank" }.to_string(), // as every list of choices marks the one in use
                 text: v.shown.clone(),
-                also: String::new(),
+                // a value with words beside it is found by its own name too (a layout's br, a zone's America/Chicago)
+                also: if v.columns.is_empty() { String::new() } else { v.sent.clone() },
                 // the one in use calls nothing: Enter on it goes back (a setter run for no change can repaint or ask)
                 tool: if k == st.at { None } else { st.call_at(k) },
-                more: vec![],
-                columns: vec![],
+                more: v.more.clone(),
+                columns: v.columns.clone(),
                 children: None,
-                group: None,
+                group: v.group.clone(),
                 step: None,
                 switch: None,
                 place: None,
+                skip: None,
                 page: None,
                 look: None,
                 delete: None,
@@ -7777,7 +7801,7 @@ impl App {
         for r in &rows.rows {
             // The active sound device has no switch action. It still counts
             // when resolving a name, including a name shared by two devices.
-            if k == "name" && matches!(tool, "out_use" | "mic_use") && r.tool.is_none() && matches!(r.sign.as_str(), "check" | "dot" | "ring") {
+            if k == "name" && matches!(tool, "output_use" | "microphone_use") && r.tool.is_none() && matches!(r.sign.as_str(), "check" | "dot" | "ring") {
                 let prefix = format!("{}:show:", tool.trim_end_matches("_use"));
                 if let Some(n) = r.id.strip_prefix(&prefix).filter(|n| !n.is_empty()) {
                     if !names.iter().any(|v| v == n) {
@@ -7956,8 +7980,8 @@ impl App {
             "firewall_rule" | "firewall_remove_rule" => Some("firewall rule"),
             "firewall_enable" | "firewall_disable" | "firewall_defaults" | "firewall_confirm" | "firewall_cancel" | "firewall_undo" | "firewall_reconcile"
             | "firewall_adopt" => Some("managed firewall policy"),
-            "out_use" => Some("output"),
-            "mic_use" => Some("microphone"),
+            "output_use" => Some("output device"),
+            "microphone_use" => Some("microphone"),
             "apps_open" => Some("app"),
             "wifi_connect" | "wifi_disconnect" | "wifi_forget" => Some("network"),
             "vpn_restore" => Some("VPN recovery"),
@@ -8123,6 +8147,19 @@ impl App {
             return None;
         }
         let choices = Self::target_choices(rows, &call.name);
+        // a sound device: one sentence a noun, in the person's language (group two's words)
+        let output = call.name == "output_use";
+        if output || call.name == "microphone_use" {
+            return Some(if choices.is_empty() {
+                spark_theme::lang::tr(if output { "no output device here" } else { "no microphone here" })
+            } else {
+                let names = choices.iter().take(6).cloned().collect::<Vec<_>>().join(", ");
+                format!(
+                    "{} {names}",
+                    spark_theme::lang::tr(if output { "Which output device?" } else { "Which microphone?" })
+                )
+            });
+        }
         if choices.is_empty() {
             return Some(format!("no {} is available in the current list", noun));
         }
@@ -9612,6 +9649,27 @@ impl App {
     // ---- what the window says
 
     /// The header's title: the view's name, in lower case as the home's.
+    /// The name of a provider's page a level below its section (spark-shell://bar/rows/pad), as its rows say it; none
+    /// for a section, a list of values, a setting's own page and a folder of files.
+    pub fn subpage_title(&self) -> Option<String> {
+        let View::Folder(p, uri) = &self.view else { return None };
+        let label = &self.providers.get(*p)?.label;
+        // a settings page's own, as the drawings of the bar's minimized windows have it; files and home's places keep theirs
+        if !SETTINGS.iter().any(|s| s.0 == label.as_str()) || self.files_root(*p).is_some() {
+            return None;
+        }
+        uri.strip_prefix(&format!("spark-shell://{label}/rows/")).filter(|rest| !rest.is_empty())?;
+        if self.own_setting().is_some() {
+            return None;
+        }
+        let title = self
+            .folder
+            .as_ref()
+            .map(|(_, _, rows)| rows.title.trim().to_string())
+            .filter(|t| !t.is_empty())?;
+        Some(spark_theme::lang::tr(&title))
+    }
+
     pub fn title(&self) -> String {
         if let Some(t) = &self.cfg.title {
             return scrub(t);
@@ -9852,7 +9910,8 @@ impl App {
         // the arrows change the lit row where it is an amount or a look (line 097); a pick and a switch have one key,
         // Enter, that opens the list or turns the switch; a muted setting takes no arrow: its change is dimmed with
         // its Enter (rule B 5)
-        let changes = !self.lit_muted() && row.is_some_and(|r| r.step.as_ref().is_some_and(|st| !st.names()));
+        // a player's row changes its track by the arrows (the sound page's media); one that cannot skip has them dimmed
+        let changes = !self.lit_muted() && row.is_some_and(|r| r.step.as_ref().is_some_and(|st| !st.names()) || r.skip.is_some());
         let takes = |slot: key_row::Slot| match slot {
             // files' select, dimmed on a row no check takes (#a4-space-hint)
             key_row::Slot::Third if self.files_pane_view().is_some() => self.files_lit_checkable(),
@@ -9866,6 +9925,8 @@ impl App {
         let opens = lit.as_ref().is_some_and(|it| self.enter_opens(it));
         let enter = match row {
             _ if self.mode != Mode::Normal => None,
+            // a muted setting: its Enter dimmed with its change (rule B 5)
+            Some(r) if muted_setting(r) => None,
             Some(r) if rows_page || opens => match kind {
                 Some(RowKind::Goes | RowKind::Does | RowKind::Text | RowKind::Switch) => self.enter_word(r),
                 _ if opens => Some(spark_theme::lang::trc("hint", "open")),
@@ -10234,7 +10295,7 @@ impl App {
                     add(&mut v, "Actions", &[HintKey::Actions]);
                 }
                 // among what the theme's words found, the arrows change a value only on a row that has one
-                let arrows = |r: &model::Row| r.step.as_ref().is_some_and(|st| !st.names());
+                let arrows = |r: &model::Row| r.step.as_ref().is_some_and(|st| !st.names()) || r.skip.is_some();
                 if rows.iter().any(|r| arrows(r)) && (!found || (self.in_list && self.lit_row().is_some_and(|(_, r)| arrows(&r)))) {
                     add(&mut v, "Change", &[HintKey::Left, HintKey::Right]);
                 }
@@ -10337,6 +10398,7 @@ impl App {
         match it {
             Item::Row(p, r) => self.providers[*p].rows.rows.get(*r),
             Item::Folder(i) => self.folder.as_ref().and_then(|(_, _, rows)| rows.rows.get(*i)),
+            Item::Parent(i) => self.values_from.as_ref().and_then(|(_, rows)| rows.rows.get(*i)),
             Item::Hit(i) => self.hits.get(*i).map(|(_, r)| r),
             _ => None,
         }
@@ -10346,7 +10408,7 @@ impl App {
     pub(crate) fn prov_of(&self, it: &Item) -> Option<usize> {
         match it {
             Item::Row(p, _) => Some(*p),
-            Item::Folder(_) => self.folder.as_ref().map(|(p, _, _)| *p),
+            Item::Folder(_) | Item::Parent(_) => self.folder.as_ref().map(|(p, _, _)| *p),
             Item::Hit(i) => self.hits.get(*i).map(|(p, _)| *p),
             _ => None,
         }
@@ -10571,7 +10633,23 @@ impl App {
         if !self.in_list || !self.arrows_on_row() {
             return false;
         }
-        self.step_lit(up)
+        self.skip_lit(up) || self.step_lit(up)
+    }
+
+    /// Left or right on a player's row (the sound page's media): its previous or its next track, run in place, the
+    /// light kept on the row. A player that cannot skip has no skip: the arrows do what they do on any row.
+    fn skip_lit(&mut self, next: bool) -> bool {
+        if self.mode != Mode::Normal {
+            return false;
+        }
+        let Some((prov, row)) = self.lit_row() else { return false };
+        let Some((previous, ahead)) = row.skip.clone() else { return false };
+        if row.muted {
+            return true;
+        }
+        self.keep_lit = Some(row.id.clone());
+        self.set_value(prov, &row.id, Held::Moved, if next { ahead } else { previous });
+        true
     }
 
     /// Whether Left and Right act on the lit row: nothing typed, or a setting found at Home, lit, which is its own live
@@ -11058,6 +11136,10 @@ impl App {
         let on_app = self.in_list && self.picks().get(self.sel).is_some_and(app);
         if self.view == View::Apps || on_app {
             return on_app;
+        }
+        // a setting's list of values: a value has no actions, F9 dimmed (group two, the device list)
+        if matches!(&self.view, View::Folder(_, uri) if uri.starts_with(VALUES)) {
+            return false;
         }
         // a window's panel holds the page's other keys too (line 103)
         let panel = self.pixels && !self.wide && self.in_list && self.lit_row().is_some();

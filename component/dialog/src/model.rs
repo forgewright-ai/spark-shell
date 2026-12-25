@@ -73,6 +73,9 @@ pub struct Row {
     /// A row that can move among the rows beside it (a module of the bar, v0.171): the calls that move it up and
     /// down. Ctrl+Up and Ctrl+Down run them in place, and the light follows the row.
     pub place: Option<(Call, Call)>,
+    /// A player's row (the sound page's media): the calls that go to its previous and its next track. Left and Right
+    /// run them, the key row's change; a player that cannot skip has none, and change is dimmed.
+    pub skip: Option<(Call, Call)>,
     /// A row whose tool is a setting changed in place (a palette, #183): it runs as a value does, no turn
     /// in the exchange, nothing said unless it is refused.
     pub quiet: bool,
@@ -162,6 +165,7 @@ impl Row {
         v.extend(self.step.iter().flat_map(Step::calls));
         v.extend(self.switch.iter().flat_map(|w| [w.turn_on.clone(), w.turn_off.clone()]));
         v.extend(self.place.iter().flat_map(|(up, down)| [up.clone(), down.clone()]));
+        v.extend(self.skip.iter().flat_map(|(back, next)| [back.clone(), next.clone()]));
         v.extend(self.look.iter().cloned());
         v
     }
@@ -177,6 +181,13 @@ pub struct StepValue {
     /// The call that sets this value, where it has its own (the bar's place: bar_top, bar_off); its question is the
     /// call's, as a row's tool's is. None: the step's own tool, with the value under its key.
     pub tool: Option<Call>,
+    /// What its row in the list says beside its name: a layout's xkb name, the time in a zone.
+    pub columns: Vec<String>,
+    /// The heading it stands under in the list (a zone's region); an empty one is air alone (the layouts you chose
+    /// stand apart from the rest). None: under the value before it.
+    pub group: Option<String>,
+    /// Its own other steps, on F9 in the list (a layout you chose: remove).
+    pub more: Vec<Call>,
 }
 
 /// What a value looks like: a typeface by its family, or signs in the text's own face.
@@ -378,6 +389,9 @@ pub const STEP_CELLS: usize = 16;
 /// The most letters a step value's words have: a machine's name of a device whole (the drawer cuts it past 26 letters,
 /// rule B 3; the list it opens shows it whole).
 const SHOWN_MOST: usize = 96;
+/// A pick lists every value its list holds, as its own page in the window and in full screen's pane: every keyboard
+/// layout xkb knows (600) or every time zone (419). Any other step is a few values drawn in its row.
+const PICK_MOST: usize = 1024;
 
 /// A step: every value as shown and as sent, the one in use, the tool and its argument; a value far too
 /// long, a list too long or an index past its end is no step. Lengths are in letters, never bytes, so a word with
@@ -386,6 +400,7 @@ const SHOWN_MOST: usize = 96;
 /// the whole row was dropped, so paper size, paper type and color stood blank).
 fn step(v: Option<&Value>, names: bool) -> Option<Step> {
     let v = v?;
+    let pick = v.get("kind").and_then(Value::as_str) == Some("pick");
     let word = |k: usize, d: &str| {
         v.get("words")
             .and_then(Value::as_array)
@@ -406,6 +421,17 @@ fn step(v: Option<&Value>, names: bool) -> Option<Step> {
                 sent: x.get("sent")?.as_str()?.to_string(),
                 specimen: specimen(x),
                 tool: x.get("tool").and_then(call),
+                columns: x
+                    .get("columns")
+                    .and_then(Value::as_array)
+                    .map(|a| a.iter().filter_map(Value::as_str).map(scrub).take(2).collect())
+                    .unwrap_or_default(),
+                group: x.get("group").and_then(Value::as_str).map(scrub),
+                more: x
+                    .get("more")
+                    .and_then(Value::as_array)
+                    .map(|a| a.iter().filter_map(call).take(8).collect())
+                    .unwrap_or_default(),
             })
         })
         .collect::<Option<_>>()?;
@@ -425,7 +451,7 @@ fn step(v: Option<&Value>, names: bool) -> Option<Step> {
         None => key_ok && values.iter().enumerate().all(|(k, v)| v.tool.is_some() || k == at),
     };
     let ok = !values.is_empty()
-        && values.len() <= 64
+        && values.len() <= if pick { PICK_MOST } else { 64 }
         && at < values.len()
         && values.iter().all(|v| {
             !v.shown.is_empty() && letters(&v.shown) <= SHOWN_MOST && !v.sent.is_empty() && v.sent.len() <= 32 && !v.sent.chars().any(char::is_control)
@@ -474,6 +500,12 @@ fn switch(v: Option<&Value>) -> Option<Switch> {
 fn place(v: Option<&Value>) -> Option<(Call, Call)> {
     let v = v?;
     Some((call(v.get("up")?)?, call(v.get("down")?)?))
+}
+
+/// A player's two skips: the call to its previous track and the one to its next. Both, or none.
+fn skip(v: Option<&Value>) -> Option<(Call, Call)> {
+    let v = v?;
+    Some((call(v.get("previous")?)?, call(v.get("next")?)?))
 }
 
 /// A preview is a path to a PNG, absolute, with no parent step in it; the dialog checks where it lies.
@@ -675,7 +707,7 @@ fn filled(c: &Call, args: Option<&Map<String, Value>>) -> Call {
 /// Rows whose words are the person's own or the machine's (a note, a file, an app, a network, a bluetooth device, a
 /// player's title, a sound device, a printer, a keyboard layout, a window, a copy): never translated. Only our own words
 /// are, so a network named "home" stays home. The rows of a section's fixed words keep other ids (wifi:row:looking).
-const OWN_WORDS: [&str; 25] = [
+const OWN_WORDS: [&str; 24] = [
     "notes:",
     "files:",
     "window:",
@@ -693,23 +725,28 @@ const OWN_WORDS: [&str; 25] = [
     "bt:connect ",
     "bt:disconnect ",
     "bt:pair ",
-    "media:show:",
-    "out:show:",
-    "out:use ",
-    "mic:show:",
-    "mic:use ",
+    "output:show:",
+    "output:use ",
+    "microphone:show:",
+    "microphone:use ",
     "printers:printer:",
     "keyboard:show:",
     "keyboard:use ",
 ];
 
 /// Picks whose values are the machine's names (the sound devices): never translated, as their rows were not.
-const OWN_VALUES: [&str; 2] = ["out:row:output", "mic:row:input"];
+const OWN_VALUES: [&str; 4] = ["output:row:device", "microphone:row:device", "keyboard:row:layout", "clock:row:zone"];
+
+/// A row whose text is the person's own words: one of OWN_WORDS, or a player's row on the sound page, its track's
+/// title (media:row:NAME, with a tool; the row that says nothing plays has none and is said in the language).
+fn own_words(r: &Row) -> bool {
+    OWN_WORDS.iter().any(|p| r.id.starts_with(p)) || (r.id.starts_with("media:row:") && r.tool.is_some())
+}
 
 /// A row's fixed words in the person's language: its text (unless the row is the person's own), its columns and its group.
 fn said(r: &mut Row) {
     // a row's name may have words of its own, apart from the same English elsewhere (pt_BR's bar workspaces)
-    let text = (!OWN_WORDS.iter().any(|p| r.id.starts_with(p))).then(|| spark_theme::lang::trc("row", &r.text));
+    let text = (!own_words(r)).then(|| spark_theme::lang::trc("row", &r.text));
     said_by(r, &|words| spark_theme::lang::tr(words));
     if let Some(t) = text {
         r.text = t;
@@ -719,7 +756,7 @@ fn said(r: &mut Row) {
 /// The same, by any catalog. A key row of the desktop's keeps its group in English: help matches a subject by its
 /// English name in every language (the page it opens) and translates it where it is drawn.
 fn said_by(r: &mut Row, tr: &dyn Fn(&str) -> String) {
-    if !OWN_WORDS.iter().any(|p| r.id.starts_with(p)) {
+    if !own_words(r) {
         r.text = tr(&r.text);
     }
     for c in r.columns.iter_mut() {
@@ -782,7 +819,12 @@ pub fn rows(text: &str) -> Option<Rows> {
                 .map(|a| a.iter().map(|c| scrub(c.as_str().unwrap_or(""))).collect())
                 .unwrap_or_default(),
             children: r.get("children").and_then(Value::as_str).map(scrub),
-            group: r.get("group").and_then(Value::as_str).map(scrub).filter(|g| !g.is_empty()),
+            // an empty group is air with no heading (the timers on time & language); a page of files says nothing by it
+            group: r
+                .get("group")
+                .and_then(Value::as_str)
+                .map(scrub)
+                .filter(|g| !g.is_empty() || !s(r, "id").starts_with("files:")),
             swatch: swatch(r.get("swatch")),
             against: swatch(r.get("against")),
             pick: pick(r.get("pick")),
@@ -797,6 +839,7 @@ pub fn rows(text: &str) -> Option<Rows> {
             step: step(r.get("step"), OWN_VALUES.contains(&s(r, "id").as_str())),
             switch: switch(r.get("switch")),
             place: place(r.get("place")),
+            skip: skip(r.get("skip")),
             quiet: r.get("quiet").and_then(Value::as_bool).unwrap_or(false),
             look: r.get("look").and_then(call),
             delete: removal(r),
@@ -1124,9 +1167,9 @@ mod tests {
     #[test]
     fn a_long_or_empty_device_name_keeps_the_pick() {
         let long = "a".repeat(200);
-        let out = |name: &str, id: &str| format!(r#"{{"shown":"{name}","sent":"{id}","tool":{{"name":"out_use","arguments":{{"device":"{id}"}}}}}}"#);
+        let out = |name: &str, id: &str| format!(r#"{{"shown":"{name}","sent":"{id}","tool":{{"name":"output_use","arguments":{{"device":"{id}"}}}}}}"#);
         let text = format!(
-            r#"{{"rows":[{{"id":"out:row:output","text":"output","step":{{"values":[{},{},{}],"at":0,"key":"","kind":"pick"}}}}]}}"#,
+            r#"{{"rows":[{{"id":"output:row:device","text":"output","step":{{"values":[{},{},{}],"at":0,"key":"","kind":"pick"}}}}]}}"#,
             out("Jabra", "51"),
             out(&long, "52"),
             out("", "53")

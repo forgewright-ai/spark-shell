@@ -385,6 +385,7 @@ fn known(it: &Item) -> bool {
             | Item::Text(..)
             | Item::Note(_)
             | Item::Folder(_)
+            | Item::Parent(_)
             | Item::Files(_)
             | Item::Here
             | Item::Key(..)
@@ -807,7 +808,7 @@ fn setting_icon(label: &str) -> Option<&'static str> {
         "display" => "display",
         "bar" => "statusbar",
         "home" => "menu",
-        "out" => "out",
+        "output" => "out",
         "wifi" => "wifi",
         "bt" => "bt",
         "lan" => "lan",
@@ -817,8 +818,7 @@ fn setting_icon(label: &str) -> Option<&'static str> {
         "notifications" => "flag",
         "power" => "power",
         "accounts" => "person",
-        "clock" => "calendar", // date & time: the calendar's own drawing, the page its time row opens
-        "language" => "gear",
+        "clock" => "calendar", // time & language: the calendar's own drawing
         "connections" => "plug",
         _ => return None,
     })
@@ -1640,11 +1640,16 @@ enum K {
         key: String,
         /// A Wi-Fi network's signal: the bar's icon for it after the name.
         signal: Option<u8>,
+        /// Its words stand at a gauge's value, past the gauge's cells, not at the second words' column.
+        far: bool,
     },
     /// Words that open nothing: their size, whether they are muted, bold.
     Words(String, Size, bool, bool),
     /// A fact: its label and its value on one line.
     Fact(String, String),
+    /// A fact among settings (time & language's date while it is set automatically): its name as every setting's
+    /// stands, its value at the settings' value column in the size of every value, muted.
+    Stated(String, String),
     /// A fact of a page (v0.174): its label in the smaller text, its value at a column beside it.
     Pair(String, String),
     /// The app a page is about: its picture, its name, what it is.
@@ -1908,6 +1913,7 @@ fn help_row(words: &str, key: &str, muted: bool) -> K {
         accent: false,
         key: key.to_string(),
         signal: None,
+        far: false,
     }
 }
 
@@ -1957,7 +1963,20 @@ fn of_row(r: &crate::model::Row) -> K {
         accent: row_kind::of(r) == RowKind::Text,
         key: r.key.clone().unwrap_or_default(),
         signal: r.signal,
+        // a player (the sound page's media): its name at a gauge's value, where the volume says its percent
+        far: r.id.starts_with("media:row:"),
     }
+}
+
+/// A fact a settings page states (the date while the time is set automatically): muted, nothing to set, a value.
+fn setting_fact(r: &crate::model::Row) -> bool {
+    r.muted
+        && r.step.is_none()
+        && r.switch.is_none()
+        && r.tool.is_none()
+        && r.children.is_none()
+        && row_kind::of(r) == RowKind::Fact
+        && r.columns.iter().any(|c| !c.is_empty())
 }
 
 /// A provider's row of a list of files as the row its list draws.
@@ -1998,6 +2017,7 @@ fn files_line(m: &Metrics, l: &files::Line) -> Option<(f64, K)> {
             accent: false,
             key: l.key.clone(),
             signal: None,
+            far: false,
         },
     ))
 }
@@ -2038,6 +2058,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
         accent: false,
         key: String::new(),
         signal: None,
+        far: false,
     };
     // the same with a sign before it, muted where it is not to be had
     let signed = |sign: &'static str, name: &str, muted: bool, words: String| K::One {
@@ -2052,6 +2073,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
         accent: false,
         key: String::new(),
         signal: None,
+        far: false,
     };
     let mut k = 0;
     while k < items.len() {
@@ -2098,6 +2120,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                             accent: false,
                             key: String::new(),
                             signal: None,
+                            far: false,
                         },
                     ))
                 }
@@ -2116,6 +2139,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                     accent: false,
                     key: String::new(),
                     signal: None,
+                    far: false,
                 },
             )),
             Item::Step(p, name) => app
@@ -2181,13 +2205,13 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 None
             }
             // a place's row of no words is air, as a blank is (v0.182: the providers' gap rows stood 44 pixels each)
-            Item::Row(..) | Item::Folder(_) if shape.facts && app.row_ref(it).is_some_and(|r| r.text.trim().is_empty() && note(r)) => {
+            Item::Row(..) | Item::Folder(_) | Item::Parent(_) if shape.facts && app.row_ref(it).is_some_and(|r| r.text.trim().is_empty() && note(r)) => {
                 gap(&mut out, m.px(16.0));
                 None
             }
             // a fact among facts: its label small, its value in the text's size at the facts' column, a long value on
             // lines under it, never cut (v0.182: updates' releases, about's machine, check's problems)
-            Item::Row(..) | Item::Folder(_) if shape.facts && app.row_ref(it).is_some_and(fact) && among_facts(app, items, at) => {
+            Item::Row(..) | Item::Folder(_) | Item::Parent(_) if shape.facts && app.row_ref(it).is_some_and(fact) && among_facts(app, items, at) => {
                 if let Some(r) = app.row_ref(it) {
                     let n = (((room + m.px(24.0)).min(m.px(ROW_MAX)) - m.px(192.0)) / m.cw).floor().max(8.0) as usize;
                     for (i, line) in crate::ui::wrap(&said(&r.columns), n).into_iter().enumerate() {
@@ -2200,12 +2224,15 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 }
                 None
             }
-            Item::Row(..) | Item::Folder(_) if shape.c3 => app.row_ref(it).map(|row| {
+            Item::Row(..) | Item::Folder(_) | Item::Parent(_) if shape.c3 => app.row_ref(it).map(|row| {
                 if let Some(map) = &row.map {
                     (screens::height(m, 0.0), K::Map(Box::new(screens::Shown::of(app, map))))
                 } else if let Some((h, c)) = stop.and_then(|column| choice::of(app, m, it, room - end_room(app, m, it), column)) {
                     // its options keep clear of the page's word at its end (lines 116 and 120)
                     (h, K::Choice(c))
+                } else if setting_fact(row) && items.iter().any(|x| app.row_ref(x).is_some_and(|r| r.step.is_some() || r.switch.is_some())) {
+                    // a fact among settings: its name full, its value where theirs stand, muted (the designer, 2026-12-24)
+                    (one, K::Stated(row.text.clone(), said(&row.columns)))
                 } else if app.screen_off(row) {
                     (one, of_row(&crate::model::Row { muted: true, ..row.clone() }))
                 } else {
@@ -2243,7 +2270,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             Item::Sub(s) => Some((one, plain(&s.name(app), String::new()))),
             Item::PlanUndo => Some((one, plain(&spark_theme::lang::tr("undo"), app.plan_undo_words()))),
             // a setting in a plain list (home's finds) is drawn by choice, at the stop, as on its page
-            Item::Hit(_) | Item::Row(..) => app.row_ref(it).map(|r| {
+            Item::Hit(_) | Item::Row(..) | Item::Parent(_) => app.row_ref(it).map(|r| {
                 (r.step.is_some() || r.switch.is_some())
                     .then(|| choice::of(app, m, it, room - end_room(app, m, it), layout::value_stop(m)))
                     .flatten()
@@ -2338,6 +2365,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                                 accent: false,
                                 key: String::new(),
                                 signal: None,
+                                far: false,
                             },
                         ))
                     }
@@ -2388,6 +2416,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                             accent: false,
                             key: l.key.clone(),
                             signal: None,
+                            far: false,
                         },
                     ))
                 } else {
@@ -5084,7 +5113,7 @@ mod tests {
         for id in ["lock", "logout", "suspend", "restart", "shutdown"] {
             names.extend(row_drawing(&format!("power:{id}")));
         }
-        assert_eq!(names.len(), 9 + 17 + 6 + 5);
+        assert_eq!(names.len(), 9 + 16 + 6 + 5);
         for n in names {
             assert!(crate::icons::shapes(n).is_some(), "{n:?} is drawn nowhere");
         }
