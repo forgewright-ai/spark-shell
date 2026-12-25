@@ -4165,9 +4165,10 @@ lockhow() {   # lockhow HOW -- a lock asked for with a swaylock that does so: rc
     echo "$1" > "$HOME/swaylock.how"; rm -f "$HOME/swaylock.calls" "$HOME/swaylock.at" "$HOME/locked"; _lt=$(date +%s)
     rc=0; XDG_RUNTIME_DIR=$H/run WAYLAND_DISPLAY=wayland-1 PATH="$H/lx:$PATH" sh "$SH" desktop lock >/dev/null 2>&1 || rc=$?
     _ls=$(($(date +%s) - _lt)); _lf=$(sed -n '1s/ .*//p' "$HOME/swaylock.calls"); _lg=gone; ! lives "$_lf" || _lg=here
-    lh="$rc $(awk '{ printf "%s%s", (NR > 1 ? "," : ""), (/--image/ ? "picture" : / --config .dev.null --color [0-9a-f]+ / ? "plain" : "other") }' "$HOME/swaylock.calls") $_lg $([ "$_ls" -le 5 ] && echo soon || echo "late: ended after $_ls s, swaylock called after $(awk -v t="$_lt" '{ printf "%s%d", (NR > 1 ? " and " : ""), $1 - t }' "$HOME/swaylock.at") s, load $(uptime | sed 's/.*average[s]*: *//')")"
+    lh="$rc $(awk '{ printf "%s%s", (NR > 1 ? "," : ""), (/--image/ ? "picture" : / --config .dev.null --color [0-9a-f]+ / ? "plain" : "other") }' "$HOME/swaylock.calls") $_lg $([ "$_ls" -le $((5 + lockbase)) ] && echo soon || echo "late: ended after $_ls s, swaylock called after $(awk -v t="$_lt" '{ printf "%s%d", (NR > 1 ? " and " : ""), $1 - t }' "$HOME/swaylock.at") s, load $(uptime | sed 's/.*average[s]*: *//')")"
 }
-lockhow fine; k1=$lh; lockhow dies; k3=$lh; lockhow slow; k4=$lh; lockhow never; k5=$lh
+# the five seconds are counted from what a lock that comes at once takes here: a loaded Mac needed more for its start alone (2026-12-25)
+lockbase=15; lockhow fine; k1=$lh; lockbase=$_ls; lockhow dies; k3=$lh; lockhow slow; k4=$lh; lockhow never; k5=$lh
 if [ -n "$sys_timeout" ]; then lockhow hung; k2=$lh; else k2='0 picture,plain gone soon'; fi   # macOS has no timeout to end one, and no desktop to lock
 [ "$k1" = '0 picture gone soon' ] && [ "$k2" = '0 picture,plain gone soon' ] && [ "$k3" = '0 picture,plain gone soon' ] && [ "$k4" = '0 picture gone soon' ] && [ "$k5" = '1 picture,plain gone soon' ] \
     && ok "desktop lock: a swaylock that hangs on a picture, or ends on one, gives way to one of a plain color within 5 seconds, never two at once; a slow one is waited for; none that locks: said so" || bad "lock pictures" "$k1 | $k2 | $k3 | $k4 | $k5"
@@ -10455,7 +10456,7 @@ STUB
 cat > "$H/pvb/mpv" <<'STUB'
 #!/bin/sh
 echo "$*" >> "$HOME/mpv.log"; us=$(printf '\037')
-case $* in *--lavfi-complex=*) [ -z "${SLOW_WAVE:-}" ] || sleep 8.25 ;; esac   # a long sound's waveform (#124); a time no other test sleeps, to find it by
+case $* in *--lavfi-complex=*) [ -z "${SLOW_WAVE:-}" ] || sleep 60.25 ;; esac   # a long sound's waveform (#124); a time no other test sleeps, to find it by
 for a; do case $a in --vo-image-outdir=*) cp "$REPO_PNG" "${a#*=}/00000001.png" ;; --no-video) exec sleep 41 ;; esac; done
 for a; do f=$a; done
 case $* in *--wayland-app-id=spark-preview*) [ -z "${VIDEO_PLAYS:-}" ] || sleep "$VIDEO_PLAYS" ;; esac   # a video that plays on (#172)
@@ -10556,15 +10557,15 @@ mcpv "$(call 2 files_play "$(jq -cn --arg p "$PVR/song.flac" '{path: $p, at: 12.
     && [ "$(ans 4 | jq -r '.result.content[0].text')" = 'files: plan.md is no sound mpv plays here' ] && [ "$(ans 5 | jq -r '.error.message')" = 'files_play: at is a number of seconds, 0 to 86400' ] \
     && ! ps -A -o args= 2>/dev/null | grep -q '^sleep 41$' \
     && ok "provide files: a sound plays here from a point and stops; anything else, or a point that is no time, is refused; nothing plays on past the provider (#120)" || bad "preview play" "$(ans 2) $(ans 3) $(ans 4) $(ans 5) $(cat "$F2/mpv.log" 2>&1)"
-# #124: a long sound's page answers at once, its waveform drawn aside (the stand-in takes 8 s over it; the page is in well before, a slow runner's start included), the picture named for the dialog to read when it comes
+# #124: a long sound's page answers at once, its waveform drawn aside (the stand-in takes a minute over it, and the page has half of one: with 8 s and 5, a loaded Mac's own start failed it, 2026-12-25), the picture named for the dialog to read when it comes
 _t0=$(date +%s); ( SLOW_WAVE=1 mcpv "$(pvr 2 "$PVR/song.flac")" ); _t1=$(date +%s)
-page 2 | jq -e '(.sound.picture | endswith("-sound.png")) and .sound.wave == 160 and .play.name == "files_play" and .seconds == 20.5' >/dev/null && [ $((_t1 - _t0)) -le 5 ] \
+page 2 | jq -e '(.sound.picture | endswith("-sound.png")) and .sound.wave == 160 and .play.name == "files_play" and .seconds == 20.5' >/dev/null && [ $((_t1 - _t0)) -le 30 ] \
     && ok "provide files: a long sound's page comes at once with its facts and Play, its waveform drawn aside at an idle priority and named for the dialog to draw when it is there (#124)" || bad "preview sound aside" "$((_t1 - _t0)) s $(page 2)"
 # the tool drawing it ends with its provider: only the shell around it was ended, so mpv drew on under init for its whole
 # time, 300 s for a real sound, with nobody to read the picture (v0.203)
-_i=0; while [ "$_i" -lt 10 ] && ps -A -o args= 2>/dev/null | grep -q '^sleep 8\.25$'; do sleep 0.1; _i=$((_i + 1)); done
-! ps -A -o args= 2>/dev/null | grep -q '^sleep 8\.25$' \
-    && ok "provide files: a sound's picture still being drawn when its provider ends is ended with it, and all it started, within a second" || bad "sound tool runs on" "$(ps -A -o pid=,args= 2>/dev/null | grep 'sleep 8\.25\|[m]pv ' | head -5)"
+_i=0; while [ "$_i" -lt 10 ] && ps -A -o args= 2>/dev/null | grep -q '^sleep 60\.25$'; do sleep 0.1; _i=$((_i + 1)); done
+! ps -A -o args= 2>/dev/null | grep -q '^sleep 60\.25$' \
+    && ok "provide files: a sound's picture still being drawn when its provider ends is ended with it, and all it started, within a second" || bad "sound tool runs on" "$(ps -A -o pid=,args= 2>/dev/null | grep 'sleep 60\.25\|[m]pv ' | head -5)"
 # a picture stopped before it is drawn takes its folder with it: mpv's folder stayed in the temp folder, the picture in it, each time
 _st=$(tmpd); rm -rf "$F2/.cache/spark-shell"; ( TMPDIR=$_st SLOW_WAVE=1 mcpv "$(pvr 2 "$PVR/song.flac")" )
 _i=0; while [ "$_i" -lt 100 ] && [ -n "$(ls -A "$_st")" ]; do sleep 0.1; _i=$((_i + 1)); done   # ten seconds: a loaded runner took more than three (Void's row, 2026-11-26)
