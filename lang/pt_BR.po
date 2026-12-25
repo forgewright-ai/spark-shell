@@ -12995,3 +12995,12 @@ msgstr "aberta"
 
 msgid "bar settings updated (%s)"
 msgstr "configurações da barra atualizadas (%s)"
+
+msgid "the bar's icons or names are spark-shell bar show icons, names or theme"
+msgstr "os ícones ou nomes da barra são spark-shell bar show icons, names ou theme"
+
+msgid "home's icons or names are spark-shell home show icons, names or theme"
+msgstr "os ícones ou nomes do início são spark-shell home show icons, names ou theme"
+
+msgid "home's spacing is spark-shell home spacing none, groups or rows"
+msgstr "o espaçamento do início é spark-shell home spacing none, groups ou rows"

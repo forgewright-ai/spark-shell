@@ -136,8 +136,6 @@ src/theme.sh	could not rename $_rnf$_rns
 src/theme.sh	could not take the colors of $1$(store_said)
 src/theme.sh	face takes one word: neon, argon, xenon, radon or krypton
 src/theme.sh	family takes one word: stone, star or banner
-src/theme.sh	glyphs takes one word: signs or words
-src/theme.sh	icons takes one word: on or off
 src/theme.sh	list takes no word
 src/theme.sh	loop $1 takes an MP4, or none
 src/theme.sh	motion takes one word: on or off
@@ -156,7 +154,6 @@ src/theme.sh	reel takes open or close, then an animated WebP or none
 src/theme.sh	renamed $_rnf to $_tnn, but a family still names $_rnf$_rnw
 src/theme.sh	saver takes one name: $(saver_list | sed 's/ /, /g')
 src/theme.sh	show takes no word
-src/theme.sh	spacing takes one word: none, groups or rows
 src/theme.sh	text takes a size, 6 to 40, bigger, smaller or theme
 src/theme.sh	the downloads folder cannot take $1.spark-theme
 src/theme.sh	the look could not be made$(store_said)

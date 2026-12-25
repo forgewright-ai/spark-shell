@@ -66,9 +66,9 @@ cmd_theme() {   # cmd_theme [NAME|none|show|list|WORD ARG...|"WORDS"]
         screens) shift; theme_screens "$@"; return ;;
         workspaces) refuse_in theme "the glyph family names the workspaces now -- spark-shell theme family stone, star or banner" ;;   # not a theme name
         # the words of v0.193's moves are gone: refused with the verb of today, never a palette's name or words for the model
-        glyphs) refuse_in theme "the bar's icons or names are spark-shell bar show icons, names or theme" ;;
-        icons) refuse_in theme "home's icons or names are spark-shell home show icons, names or theme" ;;
-        spacing) refuse_in theme "home's spacing is spark-shell home spacing none, groups or rows" ;;
+        glyphs) refuse_in theme "$(tl "the bar's icons or names are spark-shell bar show icons, names or theme")" ;;
+        icons) refuse_in theme "$(tl "home's icons or names are spark-shell home show icons, names or theme")" ;;
+        spacing) refuse_in theme "$(tl "home's spacing is spark-shell home spacing none, groups or rows")" ;;
         rename|duplicate|restore|color|colors|pointer|clock|pair|portrait|panel|loop|reel|back|wallpaper|text|transparency|animation|saver|family|face|motion|picture|variant)
             # a theme of yours named saver (before v0.193 made it a word): the bare word applies it; with a name, the screensaver
             if [ "$1:$#" = saver:1 ] && theme_at saver && case $_tak in saved|look|yours) true ;; *) false ;; esac; then theme_locked theme_apply saver; return; fi
