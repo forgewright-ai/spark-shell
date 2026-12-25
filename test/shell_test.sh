@@ -1644,7 +1644,7 @@ EOF
     printf '#!/bin/sh\ncase "$*" in "-t get_version") echo "{\\"human_readable\\":\\"1.10\\"}" ;; "-- "*) shift; echo "$*" >> "%s" ;; esac\n' "$pslog" > "$psd/swaymsg"
     printf '#!/bin/sh\ntrap '"'"'[ -z "${WINPAD_LOCK:-}" ] || rm -f "$WINPAD_LOCK"; exit 0'"'"' TERM\n[ -z "${WINPAD_LOCK:-}" ] || echo $$ > "$WINPAD_LOCK"\nwhile :; do sleep 0.1; done\n' > "$psd/spark-winpad"
     chmod +x "$psd/swaymsg" "$psd/spark-winpad"
-    padon() { rm -f "$pslog"; XDG_RUNTIME_DIR=$H/padrun SPARK_SHELL_WINPAD=$psd/spark-winpad SWAYSOCK=/nonexistent PATH="$psd:$PATH" sh "$SH" on terminal --yes "$@" 2>&1; }
+    padon() { rm -f "$pslog"; XDG_RUNTIME_DIR=$H/padrun SPARK_SHELL_WINPAD=$psd/spark-winpad SWAYSOCK=/nonexistent PATH="$psd:$PATH" sh "$SH" on terminal --yes -v "$@" 2>&1; }
     padasked() { grep -qxF "exec $REPO/spark-shell desktop pad start" "$pslog" 2>/dev/null; }
     out=$(padon || :)
     printf '%s\n' "$out" | grep -qx 'ok     pad          the pad runs for this session now' && padasked \
@@ -1661,7 +1661,7 @@ EOF
     padsweep() { for _pw in /proc/[0-9]*; do tr '\0' ' ' 2>/dev/null < "$_pw/cmdline" | grep -qF "$psd/spark-winpad" && kill "${_pw#/proc/}" 2>/dev/null; done; sleep 0.3; rm -f "$plock"; }   # every stand-in pad and its keeper ended, by this test's own path: a run of on starts some
     padheld() { i=0; while [ "$(cat "$plock" 2>/dev/null)" != "$1" ] && [ "$i" -lt 50 ]; do sleep 0.1; i=$((i + 1)); done; }   # padheld PID -- the lock is that pad's
     padenv() { tr '\0' '\n' 2>/dev/null < "/proc/$(cat "$plock" 2>/dev/null)/environ" | sed -n 's/^WINPAD_BAR_STATE=//p'; }   # -> the bar's state file the pad that runs was started with
-    padbar() { rm -f "$pslog"; XDG_RUNTIME_DIR=$H/padrun SPARK_SHELL_BAR=$psd/spark-bar SPARK_SHELL_WINPAD=$psd/spark-winpad SWAYSOCK=/nonexistent PATH="$psd:$PATH" sh "$SH" on terminal --yes "$@" 2>&1; }   # as padon, where spark's bar draws
+    padbar() { rm -f "$pslog"; XDG_RUNTIME_DIR=$H/padrun SPARK_SHELL_BAR=$psd/spark-bar SPARK_SHELL_WINPAD=$psd/spark-winpad SWAYSOCK=/nonexistent PATH="$psd:$PATH" sh "$SH" on terminal --yes -v "$@" 2>&1; }   # as padon, where spark's bar draws
     printf '#!/bin/sh\nexit 0\n' > "$psd/spark-bar"; chmod +x "$psd/spark-bar"
     cp "$HOME/.config/spark-shell/config" "$H/config.padkeep"; printf 'DESKTOP=sway\nDESKTOP_BAR=yes\n' > "$HOME/.config/spark-shell/config"   # the bar shown, for these steps
     padsweep; WINPAD_BAR_STATE='' WINPAD_LOCK=$plock "$psd/spark-winpad" & ppad=$!
@@ -1689,7 +1689,7 @@ EOF
     printf '#!/bin/sh\ncase "$*" in "-t get_version") echo "{\\"human_readable\\":\\"1.10\\"}" ;; "-t get_tree") cat "%s" ;; *) echo "$*" >> "%s" ;; esac\n' "$H/hometree.json" "$hslog" > "$hsd/swaymsg"; chmod +x "$hsd/swaymsg"
     htree() { printf '{"nodes":[{"type":"workspace","name":"__i3_scratch","floating_nodes":[{"id":77,"app_id":"spark-dialog","pid":%s,"scratchpad_state":"%s"}]}]}\n' "$1" "$2" > "$H/hometree.json"; }
     hstart() { "$hbin" -c 'trap "kill \$s 2>/dev/null; exit 0" TERM; sleep 120 & s=$!; wait $s' & hp=$!; i=0; while [ "$(readlink "/proc/$hp/exe" 2>/dev/null)" != "$hbin" ] && [ "$i" -lt 50 ]; do sleep 0.1; i=$((i + 1)); done; }
-    homeon() { rm -f "$hslog"; XDG_RUNTIME_DIR=$H/homerun SWAYSOCK=/nonexistent PATH="$hsd:$PATH" sh "$SH" on terminal --yes 2>&1; }
+    homeon() { rm -f "$hslog"; XDG_RUNTIME_DIR=$H/homerun SWAYSOCK=/nonexistent PATH="$hsd:$PATH" sh "$SH" on terminal --yes -v 2>&1; }
     hstart; cp "$hbin" "$hbin.new"; mv "$hbin.new" "$hbin"   # the update's new build moved over it
     htree "$hp" fresh; out=$(homeon || :)
     printf '%s\n' "$out" | grep -qx 'ok     dialog       home, put away with the build before, is closed: the next one opens this build' && grep -qxF '[con_id=77] kill' "$hslog" \
@@ -12176,19 +12176,19 @@ STUB
     bon() { SPARK_SHELL_DIALOG_URL="file://$H/assets" sh "$C/spark-shell" on terminal "$@" 2>&1 | grep '^[a-z]* *bar   ' || :; }
     out=$(bon --dry-run)
     [ "$out" = 'would  bar          fetch spark-bar for v9.10 and check its sha256' ] && [ ! -e "$bbin" ] && ok "on --dry-run: spark-bar it would fetch is said, nothing fetched (v0.147)" || bad "bar dry" "$out"
-    out=$(bon --yes)
+    out=$(bon --yes -v)
     [ "$out" = "fetch  bar          spark-bar for v9.10
 ok     bar          spark-bar installed for v9.10 ($bbin), sha256 checked" ] && [ -x "$bbin" ] && [ "$(sum256 "$bbin")" = "$sha_bar" ] \
         && grep -q "^exec_always $C/spark-shell bar start\$" "$bsway" && ! grep -q '^bar {$' "$bsway" \
         && ok "on: spark-bar fetched for the signed tag, its sha256 the tag's own tree pins, installed; sway's config starts it and holds no bar of sway's" || bad "bar install" "$out $(grep -n '^bar\|bar start' "$bsway")"
     out=$(bon --dry-run)
     [ "$out" = "ok     bar          $bbin, the sha256 v9.10 pins" ] && ok "on --dry-run: spark-bar in place is ok" || bad "bar ok" "$out"
-    rm -f "$bbin"; printf 'x' >> "$H/assets/v9.10/spark-bar-x86_64-linux-gnu"; out=$(bon --yes)
+    rm -f "$bbin"; printf 'x' >> "$H/assets/v9.10/spark-bar-x86_64-linux-gnu"; out=$(bon --yes -v)
     [ "$out" = 'fetch  bar          spark-bar for v9.10
 todo   bar          the spark-bar fetched for v9.10 is not the one the tree pins: not installed' ] && [ ! -e "$bbin" ] && grep -q '^bar {$' "$bsway" && ! grep -q 'bar start' "$bsway" \
         && ok "on: a spark-bar fetched with another sha256 is refused, nothing installed, and sway's own bar is in the config again" || bad "bar tampered" "$out"
     cp "$H/stub-bar" "$H/assets/v9.10/spark-bar-x86_64-linux-gnu"
-    printf 'spark-shell-release namespaces="git" %s\n' "$(cut -d' ' -f1,2 "$H/other.pub")" > "$C/allowed-signers"; out=$(bon --yes)
+    printf 'spark-shell-release namespaces="git" %s\n' "$(cut -d' ' -f1,2 "$H/other.pub")" > "$C/allowed-signers"; out=$(bon --yes -v)
     printf 'spark-shell-release namespaces="git" %s\n' "$(cut -d' ' -f1,2 "$H/key.pub")" > "$C/allowed-signers"
     [ "$out" = 'todo   bar          v9.10 is not signed by a key in allowed-signers: spark-bar not installed' ] && [ ! -e "$bbin" ] && ok "on: a tag no key in allowed-signers signed installs no spark-bar" || bad "bar unsigned" "$out"
     printf '\n' >> "$C/component/bar/bar.env"; out=$(bon --dry-run); g checkout -q -- component/bar/bar.env
@@ -12210,19 +12210,19 @@ todo   bar          the spark-bar fetched for v9.10 is not the one the tree pins
     gon() { SPARK_SHELL_DIALOG_URL="file://$H/assets" sh "$C/spark-shell" on terminal "$@" 2>&1 | grep '^[a-z]* *guard  ' || :; }
     out=$(gon --dry-run)
     case $out in 'would  guard        fetch spark-guard for v9.11 and check its sha256: when memory runs out it stops one of your programs, never the desktop'*) [ ! -e "$gbin" ] && ok "on --dry-run: the spark-guard it would fetch is said, with what it does, nothing fetched (v0.200)" || bad "guard dry" "$out" ;; *) bad "guard dry" "$out" ;; esac
-    out=$(gon --yes)
+    out=$(gon --yes -v)
     [ "$out" = "fetch  guard        spark-guard for v9.11
 ok     guard        spark-guard installed for v9.11 ($gbin), sha256 checked" ] && [ -x "$gbin" ] && [ "$(sum256 "$gbin")" = "$sha_guard" ] \
         && ok "on: spark-guard fetched for the signed tag, said as the fetch starts, its sha256 the tag's own tree pins, installed (v0.200)" || bad "guard install" "$out"
     out=$(gon --dry-run); _go=$(sh "$C/spark-shell" off --dry-run 2>&1 | grep '^[a-z]* *guard  ' || :)
     [ "$out" = "ok     guard        $gbin, the sha256 v9.11 pins" ] && [ "$_go" = "would  guard        the memory guard ended and removed ($gbin)" ] \
         && ok "on --dry-run: spark-guard in place is ok; off --dry-run says it would end and remove it" || bad "guard ok" "$out / $_go"
-    rm -f "$gbin"; printf 'x' >> "$H/assets/v9.11/spark-guard-x86_64-linux-gnu"; out=$(gon --yes)
+    rm -f "$gbin"; printf 'x' >> "$H/assets/v9.11/spark-guard-x86_64-linux-gnu"; out=$(gon --yes -v)
     [ "$out" = 'fetch  guard        spark-guard for v9.11
 todo   guard        the spark-guard fetched for v9.11 is not the one the tree pins: not installed' ] && [ ! -e "$gbin" ] \
         && ok "on: a spark-guard fetched with another sha256 is refused, nothing installed" || bad "guard tampered" "$out"
     cp "$H/stub-guard" "$H/assets/v9.11/spark-guard-x86_64-linux-gnu"
-    printf 'spark-shell-release namespaces="git" %s\n' "$(cut -d' ' -f1,2 "$H/other.pub")" > "$C/allowed-signers"; out=$(gon --yes)
+    printf 'spark-shell-release namespaces="git" %s\n' "$(cut -d' ' -f1,2 "$H/other.pub")" > "$C/allowed-signers"; out=$(gon --yes -v)
     printf 'spark-shell-release namespaces="git" %s\n' "$(cut -d' ' -f1,2 "$H/key.pub")" > "$C/allowed-signers"
     [ "$out" = 'todo   guard        v9.11 is not signed by a key in allowed-signers: spark-guard not installed' ] && [ ! -e "$gbin" ] && ok "on: a tag no key in allowed-signers signed installs no spark-guard" || bad "guard unsigned" "$out"
     # a build that cannot be put in place (its copy fails): said so, never said installed, nothing left beside it
