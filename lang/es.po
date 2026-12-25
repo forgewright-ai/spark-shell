@@ -13256,3 +13256,6 @@ msgstr "pantalla de arranque: se deja como está, /etc/rc.local no es ejecutable
 
 msgid "boot screen: left alone, /etc/rc.local ends early with an exit"
 msgstr "pantalla de arranque: se deja como está, /etc/rc.local termina antes con un exit"
+
+msgid "a line of %s"
+msgstr "una línea de %s"

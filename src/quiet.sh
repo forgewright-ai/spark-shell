@@ -609,7 +609,7 @@ screen_apply() {   # screen_apply SHAPE -- quiet boot's new form, whole; false w
     [ -z "$ON_UPDATE" ] || { boot_left on; return 0; }
     changes=$((changes + 1))
     # shellcheck disable=SC2046
-    _sfs=$( { plain_files "$1" | sed "s|^$ROOT||"; screen_extras "$_sfam" | sed 's|^|/|'; [ "$_sfam" != void ] || echo "a line of /$RC_LOCAL"; } | sed 's/$/, /' | tr -d '\n')
+    _sfs=$( { plain_files "$1" | sed "s|^$ROOT||"; screen_extras "$_sfam" | sed 's|^|/|'; [ "$_sfam" != void ] || echo "$(tl 'a line of %s' "/$RC_LOCAL")"; } | sed 's/$/, /' | tr -d '\n')
     need quiet "boot: the boot screen: $(printf '%s, ' $PKG_BOOT)/$SCREEN_DIR, /$SCREEN_GRUB, $_sfs the Theme line of /$PLY_CONF; $(screen_image "$_sfam") and update-grub (sudo)" || return 0
     root_ready quiet || return 0
     _spk=''; for _sp in $PKG_BOOT; do pkg_installed "$_sp" || _spk="$_spk $_sp"; done

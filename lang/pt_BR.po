@@ -13260,3 +13260,6 @@ msgstr "tela de boot: deixada como está, /etc/rc.local não é executável"
 
 msgid "boot screen: left alone, /etc/rc.local ends early with an exit"
 msgstr "tela de boot: deixada como está, /etc/rc.local termina antes com um exit"
+
+msgid "a line of %s"
+msgstr "uma linha de %s"
