@@ -1029,7 +1029,10 @@ provide_window_rows() {   # provide_window_rows URI -> a picker as a rows resour
             | {title: ($w.app // $app), state: ($w.title // ""), rows: [
                 {id: "window:page:front", sign: "blank", text: "put in front", tool: {name: "window_focus", arguments: {name: $id}, said: "put in front"}, more: [], columns: [], children: null, group: null},
                 {id: "window:page:workspace", sign: "blank", text: "workspace", tool: null, more: [], columns: [], children: null, group: null, row_kind: "choice",
-                 step: {values: [$nums[] | {shown: tostring, sent: tostring}], at: ($nums | index([$w.ws]) // 0), set: {name: "window_move", arguments: {name: $id}}, key: "to", words: ["back", "next"], kind: "pick"}},
+                 step: {values: [$nums[] | . as $n | {shown: tostring, sent: tostring}   # with two screens or more, a workspace says the screen it is on (group five)
+                     + (first($f.spaces[] | select(.num == $n) | .screen) // null | if . != null and ([$f.spaces[].screen] | unique | length) > 1
+                        then . as $o | {columns: [first(outs[] | select(.name == $o) | called) // $o]} else {} end)],
+                         at: ($nums | index([$w.ws]) // 0), set: {name: "window_move", arguments: {name: $id}}, key: "to", words: ["back", "next"], kind: "pick"}},
                 {id: "window:page:placement", sign: "blank", text: "placement", tool: null, more: [], columns: [], children: null, group: null, row_kind: "choice",
                  step: {values: [$how[] | {shown: .t, sent: .h}], at: ([$how[].t] | index([$w.placed]) // 0), set: {name: "window_place", arguments: {name: $id}}, key: "how", words: ["back", "next"], kind: "pick"}},
                 {id: "window:page:screen", sign: "blank", text: "screen", tool: null, more: [], columns: [($w.screen // "") as $o | (first(outs[] | select(.name == $o) | called) // $o)], children: null, group: null, muted: true, row_kind: "fact"},
@@ -1037,6 +1040,7 @@ provide_window_rows() {   # provide_window_rows URI -> a picker as a rows resour
                 {id: "window:page:capture", sign: "blank", text: "capture this window", tool: {name: "window_capture", arguments: {what: "window", name: $id}, said: "capture this window"}, more: [], columns: [], children: null, group: null}
                 + (if $keys["desktop.desktop-capture-window"] then {key: $keys["desktop.desktop-capture-window"]} else {} end),
                 {id: "window:page:close", sign: "blank", text: "close", tool: {name: "window_close", arguments: {name: $id}, said: "close"}, more: [], columns: [], children: null, group: null}]}
+            | .rows |= map(.text |= tr)   # its rows in the language, as the workspaces rows are (group five)
           elif $u[0] == "move" then ($w.ws) as $at
             | ($f.spaces | map({key: (.num | tostring), value: .}) | from_entries) as $by
             | {title: $app, rows: [(([range(1; $places + 1)] + [$f.spaces[].num]) | unique)[] | . as $n | ($by[$n | tostring] // {mark: (($marks[$n - 1] // "") | if . == ($n | tostring) then "" else . end), apps: []}) as $s

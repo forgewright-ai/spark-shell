@@ -257,6 +257,13 @@ class Pages(unittest.TestCase):
         done, _ = self.walk("theme", "THEME=nord\nDISPLAY_SAVER=art\n", only="theme:settings:", leave=("theme:settings:saver",))
         self.assertEqual(set(done), {"theme:settings:clock"}, done)
 
+    def test_every_control_of_colors_sets_as_home_sets_it(self):
+        # the palette and the other variant are picks whose values come with them, so full screen's pane lists them:
+        # each set from that list as home sets it and read back; the twenty colors ask for a value and are left out
+        done, calls = self.walk("theme", "THEME=nord\n", uri="spark-shell://theme/rows/colors", only="theme:colors:")
+        self.assertEqual(set(done), {"theme:colors:from", "theme:colors:pair"}, done)
+        self.assertEqual({c[0] for c in calls}, {"theme_colors", "theme_pair"})
+
     def test_every_control_of_interface_sets_as_home_sets_it(self):
         # pointer and dialog motion are picks whose lists are pages of their own: transparency is the one amount
         done, _ = self.walk("theme", "THEME=nord\n", uri="spark-shell://theme/rows/settings/interface")
@@ -296,6 +303,38 @@ class Pages(unittest.TestCase):
             page = json.loads(p.ask("resources/read", {"uri": "spark-shell://window/rows/window/11"})["result"]["contents"][0]["text"])
         screen = next(r for r in page["rows"] if r["id"] == "window:page:screen")
         self.assertEqual(screen["columns"], ["Dell U2723QE"])
+
+    def workspace_values(self):
+        (self.root / "config/spark-shell/config").write_text("DESKTOP=sway\n")
+        with Provider(["sh", str(REPO / "spark-shell"), "provide", "window"], self.env) as p:
+            page = json.loads(p.ask("resources/read", {"uri": "spark-shell://window/rows/window/21"})["result"]["contents"][0]["text"])
+        row = next(r for r in page["rows"] if r["id"] == "window:page:workspace")
+        return {v["shown"]: v.get("columns", []) for v in row["step"]["values"]}
+
+    def test_the_workspace_pick_names_each_workspaces_screen_with_two_screens(self):
+        # two screens: a workspace says the screen it is on by its model; one not made yet says none
+        self.sway()
+        values = self.workspace_values()
+        self.assertEqual(values["1"], ["Dell U2723QE"])
+        self.assertEqual(values["2"], ["built-in screen"])
+        self.assertEqual(values["3"], [])
+
+    def test_a_windows_page_speaks_the_language(self):
+        self.sway()
+        (self.root / "config/spark-shell/config").write_text("DESKTOP=sway\nLANG_UI=pt_BR\n")
+        with Provider(["sh", str(REPO / "spark-shell"), "provide", "window"], self.env) as p:
+            page = json.loads(p.ask("resources/read", {"uri": "spark-shell://window/rows/window/21"})["result"]["contents"][0]["text"])
+        texts = {r["id"]: r["text"] for r in page["rows"]}
+        self.assertEqual(texts["window:page:front"], "trazer para a frente")
+        self.assertNotEqual(texts["window:page:placement"], "placement")
+
+    def test_the_workspace_pick_names_no_screen_with_one_screen(self):
+        self.sway()
+        desk = json.loads(json.dumps(DESK))
+        desk["outputs"] = desk["outputs"][:1]
+        desk["tree"]["nodes"] = [n for n in desk["tree"]["nodes"] if n["name"] != "eDP-1"]
+        (self.root / "sway.json").write_text(json.dumps(desk))
+        self.assertTrue(all(c == [] for c in self.workspace_values().values()))
 
     def test_workspaces_arrange_and_a_windows_steps_take_as_home_sends_them(self):
         # workspaces has no pick of its own: a window row's steps and arrange windows' list, each sent as home sends it

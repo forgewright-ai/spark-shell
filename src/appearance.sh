@@ -134,14 +134,22 @@ appearance_colors() {   # the 20 colors of the theme in use, each with the color
     fi
     _acf=''; _acd=$(theme_dir "$THEME"); [ -z "$_acd" ] || _acf=$(look_get "$_acd" PALETTE 2>/dev/null) || _acf=''   # the theme whose colors are in use: the one theme_colors took, else the theme itself
     _acl=$(art_of "$THEME" | jq -r '.variant // "dark"' 2>/dev/null) || _acl=dark
+    # the two picks' lists, as their pages list them: a pick's values come with it, so its pane holds them (group five)
+    appearance_colors_from > "$TMP/colors.from" 2>/dev/null || echo '{"rows":[]}' > "$TMP/colors.from"
+    appearance_pairs > "$TMP/colors.pairs" 2>/dev/null || echo '{"rows":[]}' > "$TMP/colors.pairs"
     for _e in $THEME_COLOR_WORDS; do printf '%s\t%s\t%s\n' "${_e%%:*}" "${_e#*:}" "$(palette_get "$_acp" "THEME_${_e#*:}")"; done \
-        | jq -Rn --slurpfile T "$(lang_json)" --arg label "$(theme_title "$THEME")" --arg pair "$_acv" --arg palette "$(theme_title "${_acf:-$THEME}")" --arg light "$_acl" '[inputs | split("\t")] as $c
+        | jq -Rn --slurpfile T "$(lang_json)" --slurpfile from "$TMP/colors.from" --slurpfile pairs "$TMP/colors.pairs" --arg label "$(theme_title "$THEME")" --arg pair "$_acv" --arg palette "$(theme_title "${_acf:-$THEME}")" --arg light "$_acl" '[inputs | split("\t")] as $c
             | ["black","red","green","yellow","blue","magenta","cyan","white"] as $names
             | ([$c[] | select(.[1] == "BG") | .[2]] | first // "") as $ground | ([$c[] | select(.[1] == "FG") | .[2]] | first // "") as $ink
-            | {title: "colors", state: $label, short: [],
-               rows: ([{id: "theme:colors:from", text: "palette", sign: "opens", choice: true, row_kind: "choice", columns: [$palette], children: "spark-shell://theme/rows/colors/from"},   # a pick: the theme whose colors are in use
+            | def listed($l; $tool): ($l[0].rows // []) as $r | if ($r | length) == 0 then {} else
+                {step: {values: [$r[] | {shown: .text, sent: .tool.arguments.name} + (if .group then {group} else {} end)],
+                        at: ([$r[].sign] | index("check") // 0), set: {name: $tool, arguments: {}}, key: "name", words: ["back", "next"], kind: "pick"}} end;
+            {title: "colors", state: $label, short: [],
+               rows: ([{id: "theme:colors:from", text: "palette", sign: "opens", choice: true, row_kind: "choice", columns: [$palette], children: "spark-shell://theme/rows/colors/from"}
+                        + listed($from; "theme_colors"),   # a pick: the theme whose colors are in use, its list with it
                        {id: "theme:colors:pair", text: (if $light == "light" then "dark variant" else "light variant" end), sign: "opens", choice: true, row_kind: "choice",
-                        columns: [if $pair == "none" then ($T[0]["variant|none"] // "none") else $pair end], children: "spark-shell://theme/rows/colors/pair"}]
+                        columns: [if $pair == "none" then ($T[0]["variant|none"] // "none") else $pair end], children: "spark-shell://theme/rows/colors/pair"}
+                        + listed($pairs; "theme_pair")]
                       + [$c[] | .[0] as $w | .[1] as $k | .[2] as $hex | ($k | ltrimstr("ANSI_") | tonumber? // null) as $i
                          | (if $k == "BG" then $ink elif $k == "ANSI_0" or $k == "ANSI_8" then "" else $ground end) as $on
                          | {id: ("theme:color:" + $k), group: (if $i == null then (if $k == "BG" or $k == "FG" then "base colors" else "accents" end) elif $i < 8 then "ansi regular" else "ansi bright" end),   # as the terminal palette has them

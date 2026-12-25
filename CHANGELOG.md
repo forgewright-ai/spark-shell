@@ -66,6 +66,10 @@
   values in the pane, the one in use checked.
 - A window's page names its screen by its model, as display does,
   never by its port. A window's pane no longer repeats its row.
+- With two screens or more, a window's workspace pick says the screen
+  each workspace is on. A window's page is in your language.
+- At full screen, colors' palette and variant picks list their themes
+  in the pane, as every pick does.
 - Workspaces: in Spanish, the layouts heading has its own word, apart
   from the keyboard layouts.
 - Typing a page's whole name on home finds that page first: wi-fi is
