@@ -3630,6 +3630,31 @@ provide_wait_call 1
         # take more processes merely because a slower worker needs more polls.
         self.assertLessEqual(counts[1], counts[0]+1, counts)
 
+    def test_a_question_published_while_the_last_one_is_sent_is_sent_too(self):
+        # the second stands in place the moment the first is on its way: between its read and its removal
+        script = '''set -eu
+REPO=$1; TMP=$2; PROVIDE_SECTIONS=notes
+. "$REPO/src/mcp.sh"
+provide_python_ok() { return 1; }
+rpc_send() {
+    printf '%s\\n' "$1" >> "$TMP/sent"
+    [ "$1" != first ] || { echo second > "$TMP/$ASK.new"; mv "$TMP/$ASK.new" "$TMP/$ASK"; }
+}
+sec=notes; _tok=''; _call_key=1; _method=tools/call
+echo first > "$TMP/$ASK"
+( i=0; while [ "$i" -lt 100 ] && ! grep -qx second "$TMP/sent" 2>/dev/null; do sleep .05; i=$((i + 1)); done; echo 0 > "$TMP/call.rc" ) & _w=$!
+provide_wait_call 1
+'''
+        for name in ('bt.ask', 'call.ask'):
+            with self.subTest(question=name):
+                folder = self.home / ('gap-' + name)
+                folder.mkdir()
+                got = subprocess.run(['sh', '-c', script, 'monitor', str(REPO), str(folder)], env={**self.env, 'ASK': name},
+                                     capture_output=True, text=True, timeout=30)
+                self.assertEqual(got.returncode, 0, got.stderr)
+                self.assertEqual((folder / 'sent').read_text().split(), ['first', 'second'])
+                self.assertEqual([p.name for p in folder.iterdir() if '.ask' in p.name], [])
+
     def test_clock_cleanup_does_not_depend_on_signal_handlers(self):
         script = '''set -eu
 REPO=$1; TMP=$2; PROVIDE_SECTIONS=notes
