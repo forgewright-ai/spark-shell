@@ -2,40 +2,6 @@
 
 ## vnext
 
-- Sound in settings has three headings: output and microphone, each
-  with its device, volume and mute, and media, one row for each app
-  that plays, with its name at the end. Enter plays or pauses it, Left
-  and Right skip a track where the app can, and stop is an action.
-- The sections out and mic are output and microphone: panel output
-  and panel microphone, with volume N in place of level N. The old
-  words are gone.
-- The tools are output_* and microphone_*; output_level and
-  mic_level are output_volume and microphone_volume, which take
-  volume. media_player also takes next, previous and stop.
-- An undo of a sound change made before the update still runs: the
-  update writes it in the new names.
-- Keyboard, mouse and touchpad are pages of settings. The layout is
-  one pick of every xkb layout, named in the language; the on-screen
-  keyboard and its header are switches.
-- Time & language is one page: the time zone a pick by city, automatic
-  time a switch, the date and the time typed while it is off, the time
-  format, the first day of the week and the language.
-- Minimized windows have a page of their own, opened from their row
-  on the bar page.
-- Undo says so when its journal cannot be written, and starts no
-  recovery.
-- An undo kept from v0.237 with a keyboard band, mouse scroll,
-  touchpad scroll or touchpad click step takes the new names at update
-  and runs again.
-- A change asked of spark in words before the update can be undone
-  after it: its tool takes the new name, and a step whose tool is gone
-  is dropped.
-- With no layout saved, choosing or adding the default layout no
-  longer saves it twice.
-- Four keyboard layouts at most, as xkb switches between four: a
-  fifth is refused with a line that says to remove one first. A config
-  that holds more still loads. A layout chosen while the desktop is
-  down is refused before anything is saved.
 - About is one page under system that scrolls: spark-shell's version,
   release date, install folder, project, license and credits first,
   then the computer. Battery, screens and the dialog's own number
@@ -90,6 +56,52 @@
 - Keyring is a switch, on when unlocked, and the passwords show while
   it is on. Add a password and the saved ones stand under passwords
   with no heading of their own.
+
+## v0.238
+
+- Sound in settings has three headings: output and microphone, each
+  with its device, volume and mute, and media, one row for each app
+  that plays, with its name at the end. Enter plays or pauses it, Left
+  and Right skip a track where the app can, and stop is an action.
+- The sections out and mic are output and microphone: panel output
+  and panel microphone, with volume N in place of level N. The old
+  words are gone.
+- The tools are output_* and microphone_*; out_level and
+  mic_level are output_volume and microphone_volume, which take
+  volume. media_player also takes next, previous and stop.
+- An undo of a sound change made before the update still runs: the
+  update writes it in the new names.
+- Keyboard, mouse and touchpad are pages of settings. The layout is
+  one pick of every xkb layout, named in the language; the on-screen
+  keyboard and its header are switches.
+- Time & language is one page: the time zone a pick by city, automatic
+  time a switch, the date and the time typed while it is off, the time
+  format, the first day of the week and the language.
+- Minimized windows have a page of their own, opened from their row
+  on the bar page.
+- Undo says so when its journal cannot be written, and starts no
+  recovery.
+- An undo kept from v0.237 with a keyboard band, mouse scroll,
+  touchpad scroll or touchpad click step takes the new names at update
+  and runs again.
+- A change asked of spark in words before the update can be undone
+  after it: its tool takes the new name, and a step whose tool is gone
+  is dropped.
+- With no layout saved, choosing or adding the default layout no
+  longer saves it twice.
+- Four keyboard layouts at most, as xkb switches between four: a
+  fifth is refused with a line that says to remove one first. A config
+  that holds more still loads. A layout chosen while the desktop is
+  down is refused before anything is saved.
+- Command words renamed under desktop: keyboard screen is keyboard
+  osk, mouse scroll and touchpad scroll are natural-scroll, and
+  touchpad click is right-click. keyboard header is new. The old
+  words are gone.
+- Tools renamed: clock_* are time_*, keyboard_screen is keyboard_osk,
+  keyboard_band is keyboard_header, mouse_scroll and touchpad_scroll
+  are mouse_natural_scroll and touchpad_natural_scroll, and
+  touchpad_click is touchpad_right_click. keyboard_use takes layout.
+  keyboard_add and keyboard_next are gone.
 
 ## v0.237
 

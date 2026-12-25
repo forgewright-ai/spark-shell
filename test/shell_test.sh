@@ -239,6 +239,17 @@ want() {   # want SECTION -- whether this run holds the section
 # --- the helpers the sections share, defined before any part runs --------
 # (each was defined in the section that first needed it; a part that
 # skips that section still needs them, so they stand here)
+# the tree a case installs or releases from: whole, since on --yes needs the templates. A tar copy owned by this user: CI's
+# containers run as root over a checkout another user owns, git archive refuses it, and tar as root would keep that
+# owner, which git then refuses as dubious. Left out: a crate's build, hundreds of MB each, and the core works' pictures
+# and videos, 106 of the tree's 133 MB: a case that reads one puts it there itself, and in some seventeen copies at once they were most
+# of the suite's 2.8 GB of files (2026-12-25). The smallest of each kind stays, so a release still carries a real one
+release_tree() {   # release_tree DIR
+    (cd "$REPO" && tar -cf - --exclude=.git --exclude=target --exclude=target2 --exclude='./gallery/core/*.mp4' --exclude='./gallery/core/*.webp' --exclude='./gallery/core/*.jpg' .) | tar -xf - --no-same-owner -C "$1"
+    for _rte in mp4 webp jpg; do
+        _rtf=$(cd "$REPO" && ls -S gallery/core/*/*."$_rte" | tail -1); cp "$REPO/$_rtf" "$1/$_rtf"
+    done
+}
 esc=$(printf '\033')
 me=$(id -un)
 kids_of() {   # kids_of PID -> its children's pids, as the kernel lists them: pgrep is a stub in some sections and missing in some of CI's images
@@ -1614,7 +1625,7 @@ EOF
     # since v0.136 the code is in src/: a bar older than a module, after an update that changed src/ alone (v0.150.1 did), is
     # started again too. In a copy of the tree, so only the copy's files take the times; its first on renders sway's file for
     # the copy, so the next runs have no other cause to reload
-    bt=$H/bartree; mkdir -p "$bt"; (cd "$REPO" && tar --exclude=.git --exclude=target --exclude=target2 -cf - .) | (cd "$bt" && tar --no-same-owner -xf -)
+    bt=$H/bartree; mkdir -p "$bt"; release_tree "$bt"
     SWAYSOCK=/nonexistent sh "$bt/spark-shell" on terminal --yes > /dev/null 2>&1 || :
     find "$bt/spark-shell" "$bt/src" -exec touch -t 201001010000 {} +; printf '%s\n' "$fakebar" > "$bpid"; touch -t 202001010000 "$bpid"
     out=$(SWAYSOCK=/nonexistent sh "$bt/spark-shell" on terminal --yes 2>&1 || :)
@@ -4145,20 +4156,20 @@ case $l3a in '--daemonize --config /dev/null --color '*) ;; *) l3="$l3 $l3a" ;; 
 # what it shows keeps no screen open: past 3 seconds the lock that reads a picture is ended, and one of a plain color is up; said to be locked only when swaylock says so
 cat > "$H/lx/swaylock" <<'STUB'
 #!/bin/sh
-echo "$$ $*" >> "$HOME/swaylock.calls"
+date +%s >> "$HOME/swaylock.at"; echo "$$ $*" >> "$HOME/swaylock.calls"
 case $(cat "$HOME/swaylock.how"):$* in hung:*--image*) exec sleep 60 ;; dies:*--image*) exit 1 ;; slow:*) sleep 1 ;; never:*) exit 1 ;; esac
 STUB
 lockhow() {   # lockhow HOW -- a lock asked for with a swaylock that does so: rc, its calls, whether the first is gone, in time
-    echo "$1" > "$HOME/swaylock.how"; rm -f "$HOME/swaylock.calls" "$HOME/locked"; _lt=$(date +%s)
+    echo "$1" > "$HOME/swaylock.how"; rm -f "$HOME/swaylock.calls" "$HOME/swaylock.at" "$HOME/locked"; _lt=$(date +%s)
     rc=0; XDG_RUNTIME_DIR=$H/run WAYLAND_DISPLAY=wayland-1 PATH="$H/lx:$PATH" sh "$SH" desktop lock >/dev/null 2>&1 || rc=$?
     _ls=$(($(date +%s) - _lt)); _lf=$(sed -n '1s/ .*//p' "$HOME/swaylock.calls"); _lg=gone; ! lives "$_lf" || _lg=here
-    lh="$rc $(awk '{ printf "%s%s", (NR > 1 ? "," : ""), (/--image/ ? "picture" : / --config .dev.null --color [0-9a-f]+ / ? "plain" : "other") }' "$HOME/swaylock.calls") $_lg $([ "$_ls" -le 5 ] && echo soon || echo late)"
+    lh="$rc $(awk '{ printf "%s%s", (NR > 1 ? "," : ""), (/--image/ ? "picture" : / --config .dev.null --color [0-9a-f]+ / ? "plain" : "other") }' "$HOME/swaylock.calls") $_lg $([ "$_ls" -le 5 ] && echo soon || echo "late: ended after $_ls s, swaylock called after $(awk -v t="$_lt" '{ printf "%s%d", (NR > 1 ? " and " : ""), $1 - t }' "$HOME/swaylock.at") s, load $(uptime | sed 's/.*average[s]*: *//')")"
 }
 lockhow fine; k1=$lh; lockhow dies; k3=$lh; lockhow slow; k4=$lh; lockhow never; k5=$lh
 if [ -n "$sys_timeout" ]; then lockhow hung; k2=$lh; else k2='0 picture,plain gone soon'; fi   # macOS has no timeout to end one, and no desktop to lock
 [ "$k1" = '0 picture gone soon' ] && [ "$k2" = '0 picture,plain gone soon' ] && [ "$k3" = '0 picture,plain gone soon' ] && [ "$k4" = '0 picture gone soon' ] && [ "$k5" = '1 picture,plain gone soon' ] \
     && ok "desktop lock: a swaylock that hangs on a picture, or ends on one, gives way to one of a plain color within 5 seconds, never two at once; a slow one is waited for; none that locks: said so" || bad "lock pictures" "$k1 | $k2 | $k3 | $k4 | $k5"
-rm -rf "$HOME/locked" "$HOME/swaylock.how" "$HOME/swaylock.calls" "$H/lproc"
+rm -rf "$HOME/locked" "$HOME/swaylock.how" "$HOME/swaylock.calls" "$HOME/swaylock.at" "$H/lproc"
 # the native lock (A2): spark-dialog's own once spark-shell on desktop wrote its PAM service, with the palette, the
 # ground, the wallpaper and each screen's own still; 0 only when it says the session is locked, swaylock never asked
 mkdir -p "$H/nroot/etc/pam.d" "$XDG_DATA_HOME/spark-shell"; : > "$H/nroot/etc/pam.d/spark-shell-lock"
@@ -11611,7 +11622,8 @@ else
     chmod +x "$H/.local/bin/uname"
     export SPARK_SHELL_VOICE_RUNTIME_URL=none SPARK_SHELL_VOICE_MODEL_URL=none SPARK_SHELL_VOICE_PUNCT_URL=none SPARK_SHELL_VOICE_REWRITE_URL=none   # no test reaches the engine's own release; the voice test below names its own files
     C=$H/clone; mkdir -p "$C"
-    (cd "$REPO" && tar --exclude=.git --exclude=target --exclude=target2 -cf - .) | (cd "$C" && tar --no-same-owner -xf -)   # the files ours: git refuses a clone another user owns
+    release_tree "$C"   # the files ours: git refuses a clone another user owns
+    cp "$REPO"/gallery/core/atlas-awakening/atlas-awakening-dialog-*.webp "$C/gallery/core/atlas-awakening/"   # a painted piece's own reels, which the transitions below name
     printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "$HOME/dialog.argv"\nexit "${DIALOG_EXIT:-0}"\n' > "$H/stub-dialog"
     sum256() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1; }
     sha=$(sum256 "$H/stub-dialog")
@@ -12144,7 +12156,7 @@ if [ "$(uname -s)" = Darwin ]; then
 else
     login_clone() {   # login_clone -- $C: this tree, a tag signed by a key in its allowed-signers, the stub dialog pinned and in place
         C=$H/clone; mkdir -p "$C"
-        (cd "$REPO" && tar --exclude=.git --exclude=target --exclude=target2 -cf - .) | (cd "$C" && tar --no-same-owner -xf -)
+        release_tree "$C"
         printf '#!/bin/sh\nexit 0\n' > "$H/stub-dialog"
         sha=$(if command -v sha256sum >/dev/null 2>&1; then sha256sum "$H/stub-dialog"; else shasum -a 256 "$H/stub-dialog"; fi | cut -d' ' -f1)
         sed "s/^DIALOG_SHA256_X86_64_LINUX_GNU=.*/DIALOG_SHA256_X86_64_LINUX_GNU=$sha/" "$REPO/component/dialog/dialog.env" > "$C/component/dialog/dialog.env"
@@ -14727,11 +14739,7 @@ if command -v ssh-keygen >/dev/null 2>&1; then
     ssh-keygen -q -t ed25519 -N '' -C o -f "$U/other"
     git init -q --bare -b main "$U/origin.git"
     git init -q -b main "$U/w"
-    # the whole tree, on --yes needs the templates: a tar copy owned by this
-    # user (CI's containers run as root over a checkout another user owns:
-    # git archive refuses it, and tar as root would keep that owner, which
-    # git then refuses as dubious); the dialog's build dir left out
-    (cd "$REPO" && tar -cf - --exclude=.git --exclude=target --exclude=target2 .) | tar -xf - --no-same-owner -C "$U/w"   # no crate's build: the dialog's, the player's or the pad's, hundreds of MB each
+    release_tree "$U/w"
     cp "$SH" "$U/w/spark-shell"
     printf 'spark-shell-release namespaces="git" %s\n' "$(cut -d' ' -f1,2 "$U/key.pub")" > "$U/w/allowed-signers"
     git -C "$U/w" config gpg.format ssh
@@ -14927,13 +14935,14 @@ if command -v ssh-keygen >/dev/null 2>&1; then
     BW config gpg.format ssh; BW config user.signingkey "$V/key"; BW remote add origin "$V/origin.git"
     _bws() { printf 'spark-shell-release namespaces="git" %s\n' "$(cut -d' ' -f1,2 "$V/key.pub")" > "$V/w/allowed-signers"; }
     if [ -n "$_bwreal" ]; then
-        git -c safe.directory='*' -C "$REPO" archive "$_ot" | tar -xf - --no-same-owner -C "$V/w"   # CI's containers run as root over a checkout another user owns
+        git -c safe.directory='*' -C "$REPO" archive "$_ot" -- . ':(exclude)gallery/core/*.mp4' ':(exclude)gallery/core/*.webp' ':(exclude)gallery/core/*.jpg' | tar -xf - --no-same-owner -C "$V/w"   # CI's containers run as root over a checkout another user owns
         _bws; BW add -A; BW commit -q -m old; BW tag -s -m "$_ot" "$_ot"; BW rm -q -r .
     fi
-    (cd "$REPO" && tar -cf - --exclude=.git --exclude=target --exclude=target2 .) | tar -xf - --no-same-owner -C "$V/w"; cp "$SH" "$V/w/spark-shell"
+    release_tree "$V/w"; cp "$SH" "$V/w/spark-shell"
     _bws; BW add -A; BW commit -q -m new; BW tag -s -m v0.237 v0.237; BW push -q origin main v0.237; [ -z "$_bwreal" ] || BW push -q origin "$_ot"
+    _bwat=v0.237; [ -z "$_bwreal" ] || _bwat=$_ot
     # bwc NAME -> C: a clone at the old release (at the new one for the stand-in), in a fresh home
-    bwc() { fresh; git clone -q "$V/origin.git" "$V/$1"; git -C "$V/$1" -c advice.detachedHead=false checkout -q --detach "${_bwreal:+$_ot}${_bwreal:-v0.237}"; C=$V/$1/spark-shell; _bcf=$HOME/.config/spark-shell/config; mkdir -p "${_bcf%/*}"; }
+    bwc() { fresh; git clone -q "$V/origin.git" "$V/$1"; git -C "$V/$1" -c advice.detachedHead=false checkout -q --detach "$_bwat"; C=$V/$1/spark-shell; _bcf=$HOME/.config/spark-shell/config; mkdir -p "${_bcf%/*}"; }
     # bwup -> out, st: the old tree's update, or the stand-in: what v0.236.1's config_load exports (the file's bar keys, else
     # its defaults), then this tree's on as update execs it. _bwrd sets each line of _bwe; its heredoc stays out of the
     # $( ), where bash 5.3 drops the ";" after the heredoc's end and runs printf's words as export's
@@ -15001,7 +15010,7 @@ if command -v ssh-keygen >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
     export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t GIT_CONFIG_NOSYSTEM=1
     ssh-keygen -q -t ed25519 -N '' -C r -f "$U/key"; ssh-keygen -q -t ed25519 -N '' -C p -f "$U/patch"; ssh-keygen -q -t ed25519 -N '' -C o -f "$U/other"
     git init -q --bare -b main "$U/origin.git"; git init -q -b main "$U/w"
-    (cd "$REPO" && tar -cf - --exclude=.git --exclude=target --exclude=target2 .) | tar -xf - --no-same-owner -C "$U/w"
+    release_tree "$U/w"
     cp "$SH" "$U/w/spark-shell"
     { printf 'spark-shell-release namespaces="git" %s\n' "$(cut -d' ' -f1,2 "$U/key.pub")"; printf 'spark-shell-patch namespaces="git" %s\n' "$(cut -d' ' -f1,2 "$U/patch.pub")"; } > "$U/w/allowed-signers"
     cp "$U/w/allowed-signers" "$U/signers"   # what the installed release trusts
@@ -15154,7 +15163,7 @@ if command -v ssh-keygen >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; 
     U=$(tmpd)
     export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t GIT_CONFIG_NOSYSTEM=1
     ssh-keygen -q -t ed25519 -N '' -C t -f "$U/key"; ssh-keygen -q -t ed25519 -N '' -C o -f "$U/other"
-    mkdir -p "$U/c"; (cd "$REPO" && tar -cf - --exclude=.git --exclude=target .) | tar -xf - --no-same-owner -C "$U/c"; cp "$SH" "$U/c/spark-shell"
+    mkdir -p "$U/c"; release_tree "$U/c"; cp "$SH" "$U/c/spark-shell"
     printf 'spark-shell-release namespaces="git" %s\n' "$(cut -d' ' -f1,2 "$U/key.pub")" > "$U/c/allowed-signers"
     printf 'spark-shell-patch namespaces="git" %s\n' "$(cut -d' ' -f1,2 "$U/other.pub")" >> "$U/c/allowed-signers"   # a patch key vouches for a patch release alone, never for the gallery
     G=$U/gallery; mkdir -p "$G/themes/harbor" "$G/wallpapers"
