@@ -15,6 +15,11 @@
   `spark-shell quiet boot off` puts every file back. A serial console,
   a disk that unlocks by itself and an encrypted disk not tested with it
   keep the plain quiet boot, and one row says why.
+- With the boot screen, GRUB's own "Loading Linux" text is hidden on
+  Debian. Esc in the first two seconds opens a readable menu, and
+  GRUB's text stays as it is where it has a password or colors of its
+  own. After the rebuild, `on` checks the new GRUB menu and puts
+  everything back if it fails.
 - A rebuild of the boot image that fails puts every boot file back,
   and quiet boot stays off.
 - `spark-shell check` says in its quiet row when the boot screen is not
