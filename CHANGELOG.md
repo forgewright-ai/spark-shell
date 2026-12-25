@@ -207,9 +207,7 @@
 - On Debian and Ubuntu the scanner tools are installed without their
   recommended packages. On a new Debian or Ubuntu install a network
   scanner may not be found.
-- `spark-shell check` has an avahi row when avahi-daemon runs on this
-  computer: it says avahi-daemon announces this computer's name on the
-  network. The row does not fail the check.
+- `spark-shell check` says whether network discovery is on.
 - Network discovery is off on a new install: turn it on from printing
   or network, or add printers and scanners by address without it.
 

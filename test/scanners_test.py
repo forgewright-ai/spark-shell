@@ -464,8 +464,7 @@ else: Path(next(x.split("=", 1)[1] for x in a if x.startswith("--output-file="))
             home, log, env = self.fixture(Path(tmp))
             rpc = lambda method, params: self.rpc(env, method, params)
             tools = {t["name"]: t for t in rpc("tools/list", {})["result"]["tools"]}
-            self.assertEqual(sorted(tools), ["scanners_discard", "scanners_document", "scanners_find", "scanners_page", "scanners_photo", "scanners_save"])
-            self.assertTrue(tools["scanners_find"]["annotations"]["readOnlyHint"])
+            self.assertEqual(sorted(tools), ["scanners_discard", "scanners_document", "scanners_page", "scanners_photo", "scanners_save"])   # finding is printing's
             self.assertFalse(tools["scanners_document"]["annotations"]["readOnlyHint"])
             rows = json.loads(rpc("resources/read", {"uri": "spark-shell://scanners/rows"})["result"]["contents"][0]["text"])["rows"]
             said = [r["text"] for r in rows]   # group four: a row a scanner, its page asks what to scan
@@ -476,8 +475,6 @@ else: Path(next(x.split("=", 1)[1] for x in a if x.startswith("--output-file="))
             self.assertEqual((page["title"], [(r["text"], r["tool"]) for r in page["rows"]]), ("frontend-tester", [
                 ("scan a document with frontend-tester", {"name": "scanners_document", "arguments": {"scanner": "test:0"}}),
                 ("scan a photo with frontend-tester", {"name": "scanners_photo", "arguments": {"scanner": "test:0"}})]))
-            found = rpc("tools/call", {"name": "scanners_find", "arguments": {}})["result"]
-            self.assertTrue(found.get("isError"), "printing finds both kinds from its add page: no row of scanners looks")
             asked = rpc("tools/call", {"name": "scanners_document", "arguments": {"scanner": "test:0"}})
             self.assertIn("authorization", json.dumps(asked), "a model's scan waits for a person")
             self.assertFalse((home / "documents/scans").exists())
