@@ -4643,12 +4643,12 @@ printf '# Written by systemd-localed(8), read by systemd-localed and Xorg. It%ss
 printf '#!/bin/sh\nenv | grep "^XKB_DEFAULT_" | sort | paste -sd "|" - > "$HOME/kb.env"\n' > "$H/kbsway/sway"; chmod +x "$H/kbsway/sway"
 _kbenv() { rm -f "$HOME/kb.env"; env -u XKB_DEFAULT_LAYOUT -u XKB_DEFAULT_VARIANT SPARK_OS_RELEASE="$H/os-$1" SPARK_SHELL_XKB_LST=$H/xkb/sys.lst PATH="$H/kbsway:$PATH" KB_SET="${2:-}" \
     sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null; KEYBOARD=$KB_SET; kb_env | paste -sd "|" -; wm_start >/dev/null 2>&1' sh "$REPO"; }
-_kbo=$(_kbenv debian); _kbs=$(cat "$HOME/kb.env" 2>/dev/null)
-_kbo2=$(_kbenv arch); _kbs2=$(cat "$HOME/kb.env" 2>/dev/null)
+_kbo=$(_kbenv debian) || _kbo=''; _kbs=$(cat "$HOME/kb.env" 2>/dev/null) || _kbs=''
+_kbo2=$(_kbenv arch) || _kbo2=''; _kbs2=$(cat "$HOME/kb.env" 2>/dev/null) || _kbs2=''
 [ "$_kbo" = 'XKB_DEFAULT_LAYOUT=br|XKB_DEFAULT_VARIANT=' ] && [ "$_kbs" = 'XKB_DEFAULT_LAYOUT=br|XKB_DEFAULT_VARIANT=' ] \
     && [ "$_kbo2" = 'XKB_DEFAULT_LAYOUT=de|XKB_DEFAULT_VARIANT=nodeadkeys' ] && [ "$_kbs2" = "$_kbo2" ] \
     && ok "keyboard, the system's (#502): with no layout of yours, the session gives sway the layout and variant of Debian's /etc/default/keyboard (br) and of the X11 keyboard file on Arch (de, nodeadkeys)" || bad "keyboard system exports" "$_kbo / $_kbs | $_kbo2 / $_kbs2"
-_kbo=$(_kbenv void); _kbs=$(cat "$HOME/kb.env" 2>/dev/null); _kbo2=$(_kbenv debian 'us br'); _kbs2=$(cat "$HOME/kb.env" 2>/dev/null)
+_kbo=$(_kbenv void) || _kbo=''; _kbs=$(cat "$HOME/kb.env" 2>/dev/null) || _kbs=''; _kbo2=$(_kbenv debian 'us br') || _kbo2=''; _kbs2=$(cat "$HOME/kb.env" 2>/dev/null) || _kbs2=''
 [ -z "$_kbo$_kbs$_kbo2$_kbs2" ] \
     && ok "keyboard, the system's: Void reads no file and keeps sway's own layout; a layout of yours (KEYBOARD) wins over the system's, which then reaches sway not at all" || bad "keyboard system void or yours" "$_kbo / $_kbs | $_kbo2 / $_kbs2"
 # a file that is not two plain values gives today's behavior and runs nothing: a command substitution, backquotes, a
@@ -4658,20 +4658,20 @@ for _kbl in "\"\$(touch $H/kb.pwned)\"" "\"br\`touch $H/kb.pwned\`\"" '"br"us"' 
 us"' "\"$_kblong\"" '"zz"' '"br,us"
 XKBVARIANT="intl"'; do
     printf 'XKBMODEL="pc105"\nXKBLAYOUT=%s\nXKBVARIANT=""\n' "$_kbl" > "$_kbd"
-    _kbo=$(_kbenv debian); _kbs=$(cat "$HOME/kb.env" 2>/dev/null)
+    _kbo=$(_kbenv debian) || _kbo=''; _kbs=$(cat "$HOME/kb.env" 2>/dev/null) || _kbs=''
     [ -z "$_kbo$_kbs" ] && [ ! -e "$H/kb.pwned" ] || _kbbad="$_kbbad [$_kbl: $_kbo / $_kbs]"
 done
 [ -z "$_kbbad" ] && ok "keyboard, the system's: a planted command, backquotes, a quote, a newline, an over-long value, an unknown layout and a misplaced variant each give sway's own layout, and nothing runs" || bad "keyboard system planted" "$_kbbad"
 cp "$H/kbd.real" "$_kbd"
 # keyboard add starts from what the session carries: the system's br, the session's br,us, a layout with a variant
 _kbr; rc=0; out=$(SWAYSOCK=$H/sock SPARK_OS_RELEASE=$H/os-debian SPARK_SHELL_XKB_LST=$H/xkb/sys.lst PATH="$H/lx:$PATH" sh "$SH" desktop keyboard 2>&1) || rc=$?
-_kb1=$(grep -c '^KEYBOARD=' "$_kbc")
+_kb1=$(grep -c '^KEYBOARD=' "$_kbc") || :
 rc2=0; out2=$(env -u XKB_DEFAULT_LAYOUT SWAYSOCK=$H/sock SPARK_OS_RELEASE=$H/os-debian SPARK_SHELL_XKB_LST=$H/xkb/sys.lst PATH="$H/lx:$PATH" sh "$SH" desktop keyboard add us 2>&1) || rc2=$?
-_kb2=$(sed -n 's/^KEYBOARD=//p' "$_kbc" | tr -d '"')
+_kb2=$(sed -n 's/^KEYBOARD=//p' "$_kbc" | tr -d '"') || _kb2=''
 _kbr; rc3=0; out3=$(SWAYSOCK=$H/sock XKB_DEFAULT_LAYOUT=br,us XKB_DEFAULT_VARIANT='' SPARK_SHELL_XKB_LST=$H/xkb/sys.lst PATH="$H/lx:$PATH" sh "$SH" desktop keyboard add de 2>&1) || rc3=$?
-_kb3=$(sed -n 's/^KEYBOARD=//p' "$_kbc" | tr -d '"')
+_kb3=$(sed -n 's/^KEYBOARD=//p' "$_kbc" | tr -d '"') || _kb3=''
 _kbr; rc4=0; out4=$(SWAYSOCK=$H/sock XKB_DEFAULT_LAYOUT=us XKB_DEFAULT_VARIANT=intl SPARK_SHELL_XKB_LST=$H/xkb/sys.lst PATH="$H/lx:$PATH" sh "$SH" desktop keyboard add br 2>&1) || rc4=$?
-_kb4=$(sed -n 's/^KEYBOARD=//p' "$_kbc" | tr -d '"')
+_kb4=$(sed -n 's/^KEYBOARD=//p' "$_kbc" | tr -d '"') || _kb4=''
 [ "$rc$rc2$rc3$rc4" = 0000 ] && [ "$_kb1" = 0 ] && printf '%s\n' "$out" | grep -q '^keyboard br (default)' && [ "$_kb2" = 'br us' ] && [ "$_kb3" = 'br us de' ] && [ "$_kb4" = 'us+intl br' ] \
     && ok "keyboard add, the system's (#502): it starts from what the session carries, the system's br, the session's br,us, us with intl, and keeps them; the bare verb names the system's and writes nothing" || bad "keyboard add from the system" "rc=$rc$rc2$rc3$rc4 $out | $out2 $_kb2 | $out3 $_kb3 | $out4 $_kb4"
 _kbr; rm -f "$_kbd" "$_kbx" "$H/kbd.real" "$HOME/kb.env" "$H/os-debian" "$H/os-arch" "$H/os-void"; rm -rf "$H/kbsway"
@@ -12483,9 +12483,9 @@ EOF
     kl=$H/kbl; mkdir -p "$kl"; printf '#!/bin/sh\nenv | grep "^XKB_DEFAULT_" | sort | paste -sd "|" - > "$HOME/login.kb"\n' > "$kl/sway"; chmod +x "$kl/sway"
     sed -e "s|/etc/default/keyboard|$kl/keyboard|g" -e "s|/etc/spark-shell/login/keyboard|$le/keyboard|g" "$le/session" > "$kl/session"
     printf '# KEYBOARD CONFIGURATION FILE\n\nXKBMODEL="pc105"\nXKBLAYOUT="br"\nXKBVARIANT=""\nXKBOPTIONS=""\n\nBACKSPACE="guess"\n' > "$kl/keyboard"
-    rm -f "$HOME/login.kb"; env -u XKB_DEFAULT_LAYOUT -u XKB_DEFAULT_VARIANT XDG_RUNTIME_DIR=$kl PATH="$kl:$PATH" sh "$kl/session" </dev/null >/dev/null 2>&1 || :; _lk1=$(cat "$HOME/login.kb" 2>/dev/null)
+    rm -f "$HOME/login.kb"; env -u XKB_DEFAULT_LAYOUT -u XKB_DEFAULT_VARIANT XDG_RUNTIME_DIR=$kl PATH="$kl:$PATH" sh "$kl/session" </dev/null >/dev/null 2>&1 || :; _lk1=$(cat "$HOME/login.kb" 2>/dev/null) || _lk1=''
     printf 'XKBLAYOUT="$(touch %s/pwned)"\nXKBVARIANT=""\n' "$kl" > "$kl/keyboard"
-    rm -f "$HOME/login.kb"; env -u XKB_DEFAULT_LAYOUT -u XKB_DEFAULT_VARIANT XDG_RUNTIME_DIR=$kl PATH="$kl:$PATH" sh "$kl/session" </dev/null >/dev/null 2>&1 || :; _lk2=$(cat "$HOME/login.kb" 2>/dev/null)
+    rm -f "$HOME/login.kb"; env -u XKB_DEFAULT_LAYOUT -u XKB_DEFAULT_VARIANT XDG_RUNTIME_DIR=$kl PATH="$kl:$PATH" sh "$kl/session" </dev/null >/dev/null 2>&1 || :; _lk2=$(cat "$HOME/login.kb" 2>/dev/null) || _lk2=''
     grep -q '^if \[ -n "/etc/default/keyboard" \] && \[ -r /etc/spark-shell/login/keyboard \]; then$' "$le/session" && cmp -s "$le/keyboard" "$C/template/login/keyboard" \
         && [ "$_lk1" = 'XKB_DEFAULT_LAYOUT=br|XKB_DEFAULT_VARIANT=' ] && [ -z "$_lk2" ] && [ ! -e "$kl/pwned" ] \
         && ok "Debian: the login screen's session reads /etc/default/keyboard at every start, as text, and its sway types br; a planted command gives sway's own layout and runs nothing (#502)" \
@@ -15178,11 +15178,11 @@ spark-shell update: at v0.237, the newest release" ] && grep -qx 'BAR_PINS="volu
     _bwk() { mkdir -p "$H/root/etc/default"; printf 'XKBMODEL="pc105"\nXKBLAYOUT="br"\nXKBVARIANT=""\nXKBOPTIONS=""\nBACKSPACE="guess"\n' > "$H/root/etc/default/keyboard"
         printf 'ID=debian\n' > "$H/os-debian"; printf '! layout\n  us  English (US)\n  br  Portuguese (Brazil)\n' > "$H/kb.lst"; }
     _bwkb() { SPARK_OS_RELEASE=$H/os-debian SPARK_SHELL_XKB_LST=$H/kb.lst sh "$C" desktop keyboard 2>&1; }
-    bwc e; _bwk; sh "$C" on terminal --yes >/dev/null 2>&1 || :; bwup; _bk=$(_bwkb)
+    bwc e; _bwk; sh "$C" on terminal --yes >/dev/null 2>&1 || :; bwup; _bk=$(_bwkb) || :
     [ "$st" = 0 ] && ! grep -q '^KEYBOARD=' "$_bcf" && [ "$_bk" = 'keyboard br (default) -- run spark-shell desktop keyboard us br' ] \
         && ok "keyboard update e: from $_bwfrom with no KEYBOARD line, update ends in 0, writes no layout, and the desktop takes the system's br (#502)" \
         || bad "keyboard update e" "st=$st $(printf '%s\n' "$out" | tail -n 3) | $_bk | $(grep '^KEYBOARD' "$_bcf")"
-    bwc f; _bwk; sh "$C" on terminal --yes >/dev/null 2>&1 || :; printf 'KEYBOARD=us\n' >> "$_bcf"; bwup; _bk=$(_bwkb)
+    bwc f; _bwk; sh "$C" on terminal --yes >/dev/null 2>&1 || :; printf 'KEYBOARD=us\n' >> "$_bcf"; bwup; _bk=$(_bwkb) || :
     [ "$st" = 0 ] && [ "$(grep '^KEYBOARD=' "$_bcf")" = 'KEYBOARD=us' ] && printf '%s\n' "$_bk" | grep -q ' us$' && ! printf '%s\n' "$_bk" | grep -q 'br' \
         && ok "keyboard update f: from $_bwfrom with KEYBOARD=us, update ends in 0 and the desktop keeps your us, never the system's br (#502)" \
         || bad "keyboard update f" "st=$st $(printf '%s\n' "$out" | tail -n 3) | $_bk | $(grep '^KEYBOARD' "$_bcf")"
