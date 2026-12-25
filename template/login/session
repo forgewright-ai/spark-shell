@@ -15,6 +15,15 @@ if [ -z "${XDG_RUNTIME_DIR:-}" ]; then
     [ -d "$XDG_RUNTIME_DIR" ] && [ -O "$XDG_RUNTIME_DIR" ] && [ ! -L "$XDG_RUNTIME_DIR" ] || { echo "spark-shell login: $XDG_RUNTIME_DIR belongs to another account" >&2; exit 1; }
     export XDG_RUNTIME_DIR
 fi
+# The keyboard layout the system's installer set, read at every start as text, never run (#502): this screen types
+# as the desktop will, and the card says the layout. A file that gives none keeps sway's own layout.
+if [ -n "@KEYBOARD_FILE@" ] && [ -r /@LOGIN_ETC@/keyboard ]; then
+    . /@LOGIN_ETC@/keyboard
+    if keyboard_system "@KEYBOARD_FILE@"; then
+        XKB_DEFAULT_LAYOUT=$KB_SYS_LAYOUT XKB_DEFAULT_VARIANT=$KB_SYS_VARIANT
+        export XKB_DEFAULT_LAYOUT XKB_DEFAULT_VARIANT
+    fi
+fi
 # The virtual console is briefly visible between the two sway sessions.
 # Its slot zero can be dark even for a light theme. Change only this tty.
 if [ -t 1 ]; then printf '\033]P020242b\033[2J\033[H\033[?25l'; fi

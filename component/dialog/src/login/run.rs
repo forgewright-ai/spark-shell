@@ -503,6 +503,7 @@ pub fn main() {
     let pal = Palette::from_env();
     let last = a.last.as_deref().and_then(last_of);
     let mut l = Login::new(&host(), &distro(), last.as_deref());
+    l.keyboard = login::layout_said(std::env::var("XKB_DEFAULT_LAYOUT").ok().as_deref(), std::env::var("XKB_DEFAULT_VARIANT").ok().as_deref());
     l.desktop = a.desktop;
     l.can_restart = a.restart.is_some();
     l.can_shutdown = a.shutdown.is_some();

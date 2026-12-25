@@ -1,0 +1,44 @@
+# The keyboard layout the system's installer set, for the desktop's session and the login screen's (#502).
+# The file is read as text and never run: two values alone, XKBLAYOUT and XKBVARIANT (/etc/default/keyboard) or
+# Option "XkbLayout" and "XkbVariant" (the X11 keyboard file), each once, of letters, digits, _ - and commas,
+# 64 at most; four layouts at most, a variant place for each layout or none, each layout and variant one xkb
+# lists. Anything else gives none, and the desktop keeps sway's own layout.
+# keyboard_system FILE [LIST] -> KB_SYS_LAYOUT and KB_SYS_VARIANT as xkb takes them (br,us and ,intl); false and both
+# empty where FILE gives none. LIST is xkb's list of layouts (evdev.lst); one that cannot be read checks nothing.
+keyboard_system() {
+    KB_SYS_LAYOUT='' KB_SYS_VARIANT=''
+    [ -f "$1" ] && [ -r "$1" ] || return 1
+    _kbn=$(wc -c < "$1" | tr -d ' '); [ "${_kbn:-0}" -le 16384 ] || return 1
+    _kbl=${2:-/usr/share/X11/xkb/rules/evdev.lst}; [ -r "$_kbl" ] || _kbl=/dev/null
+    _kbs=$(LC_ALL=C awk -v lst="$_kbl" '
+        function value(s) {   # the value in double quotes, in single quotes or bare: anything else is bad
+            if (s ~ /^"[A-Za-z0-9_,-]*"$/ || s ~ /^\047[A-Za-z0-9_,-]*\047$/) return substr(s, 2, length(s) - 2)
+            if (s ~ /^[A-Za-z0-9_,-]*$/) return s
+            bad = 1; return ""
+        }
+        FILENAME == lst {
+            if ($0 ~ /^! layout/) { part = "l"; next }
+            if ($0 ~ /^! variant/) { part = "v"; next }
+            if ($0 ~ /^!/) { part = ""; next }
+            if (part == "l" && NF) known[$1] = 1
+            if (part == "v" && NF > 1) { l = $2; sub(/:$/, "", l); known[l "+" $1] = 1 }
+            listed = 1; next
+        }
+        { line = $0; sub(/[ \t\r]+$/, "", line) }
+        line ~ /^[ \t]*XKBLAYOUT=/ { sub(/^[ \t]*XKBLAYOUT=/, "", line); layout = value(line); nl++; next }
+        line ~ /^[ \t]*XKBVARIANT=/ { sub(/^[ \t]*XKBVARIANT=/, "", line); variant = value(line); nv++; next }
+        tolower($1) == "option" && tolower($2) == "\"xkblayout\"" { if (NF != 3) bad = 1; layout = value($3); nl++; next }
+        tolower($1) == "option" && tolower($2) == "\"xkbvariant\"" { if (NF != 3) bad = 1; variant = value($3); nv++; next }
+        END {
+            if (bad || nl != 1 || nv > 1 || layout == "" || length(layout) > 64 || length(variant) > 64) exit 1
+            n = split(layout, ls, ","); if (n > 4) exit 1
+            if (variant != "") { m = split(variant, vs, ","); if (m != n) exit 1 }
+            for (i = 1; i <= n; i++) {
+                if (ls[i] == "" || (listed && !(ls[i] in known))) exit 1
+                if (variant != "" && vs[i] != "" && listed && !((ls[i] "+" vs[i]) in known)) exit 1
+            }
+            printf "%s %s\n", layout, variant
+        }' "$_kbl" "$1" 2>/dev/null) || return 1
+    [ -n "$_kbs" ] || return 1
+    KB_SYS_LAYOUT=${_kbs%% *} KB_SYS_VARIANT=${_kbs#* }
+}

@@ -41,7 +41,7 @@ panel_title() {   # panel_title SECTION -> the lines that say what opened the pa
         display) _b=$(light_get); if [ -n "$_b" ]; then echo "$(panel_col display)$(tl 'brightness %s%%' "$_b")"; else echo "$(panel_col display)$(tl 'idle %s' "$(idle_words "$DISPLAY_IDLE")")"; fi ;;   # short: the rows say the minutes
         mouse) echo "$(panel_col mouse)$(tl 'speed %s' "$(tl "$(pointer_speed_word "$MOUSE_SPEED")")") $PANEL_SEP $(tl 'natural scroll %s' "$(tl "$MOUSE_SCROLL")")" ;;
         touchpad) echo "$(panel_col touchpad)$(tl 'tap to click %s' "$(tl "$TOUCHPAD_TAP")") $PANEL_SEP $(tl 'natural scroll %s' "$(tl "$TOUCHPAD_SCROLL")")" ;;
-        keyboard) _k=$(kb_active); if [ -n "$_k" ]; then echo "$(panel_col keyboard)$_k $PANEL_SEP $(tln "$(printf '%s\n' $KEYBOARD | grep -c .)" '%s layout' '%s layouts')"; elif [ -n "$KEYBOARD" ]; then echo "$(panel_col keyboard)$KEYBOARD"; else echo "$(panel_col keyboard)$(tl '%s (default)' "${XKB_DEFAULT_LAYOUT:-us}")"; fi ;;
+        keyboard) _k=$(kb_active); if [ -n "$_k" ]; then echo "$(panel_col keyboard)$_k $PANEL_SEP $(tln "$(printf '%s\n' $(kb_layouts) | grep -c .)" '%s layout' '%s layouts')"; elif [ -n "$KEYBOARD" ]; then echo "$(panel_col keyboard)$KEYBOARD"; else echo "$(panel_col keyboard)$(tl '%s (default)' "$(kb_layouts)")"; fi ;;
         bar) if [ "$DESKTOP_BAR" != yes ]; then echo "$(panel_col bar)$(tl hidden)"
             else case $BAR_POSITION in left|right) echo "$(panel_col bar)$(tl "$BAR_POSITION")" ;; bottom) echo "$(panel_col bar)$(tl 'at the bottom')" ;; *) echo "$(panel_col bar)$(tl 'at the top')" ;; esac; fi ;;
         home) echo "$(panel_col home)$(tl 'apps, search and ask')" ;;
@@ -380,7 +380,7 @@ panel_rows_display() {   # the idle and lock minutes (the other picks in a full 
     ! wm_session || touch_devices | while IFS="$TAB" read -r _ti _tn _; do printf -- '-\t%s\tshow\n' "$(tl 'touch %s %s %s' "$_tn" "$PANEL_SEP" "$(touch_words "$_ti")")"; done   # each touchscreen and pen, and its screen
 }
 panel_rows_keyboard() {   # the layout in use, a pick of every layout here (provide_rows); then typing, each setting a row that changes in place; the on-screen keyboard
-    _a=$(kb_active); [ -n "$_a" ] || _a=${KEYBOARD%% *}; [ -n "$_a" ] || _a=${XKB_DEFAULT_LAYOUT:-us}
+    _a=$(kb_active); [ -n "$_a" ] || { _a=$(kb_layouts); _a=${_a%% *}; }
     printf -- '-\t%s\tshow\t|%s|||layout\n' "$(tl layout)" "$_a"
     printf -- '-\trepeat delay\tshow\t||||repeat-delay\n-\trepeat rate\tshow\t||||repeat-rate\n-\tcaps lock key\tshow\t||||caps-lock\n-\tcompose key\tshow\t||||compose-key\n'
     [ "$OS" = Darwin ] || if [ "$(screen_keyboard_state)" = on ]; then printf '%s\t%s\tosk off\ton-screen keyboard\n' "$PANEL_DOT" "$(tl 'on-screen keyboard')"

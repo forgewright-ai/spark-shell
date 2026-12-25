@@ -154,7 +154,7 @@ LOGIN_SUDOERS=etc/sudoers.d/spark-shell-login
 LOGIN_MARK=' #spark-shell-login#'
 LOGIN_LANGS=''   # the catalogs, beside the screen's files: it speaks the system's language (device_lang)
 for _llp in "${REPO:-.}"/lang/*.po; do [ ! -f "$_llp" ] || LOGIN_LANGS="$LOGIN_LANGS ${_llp##*/}"; done
-LOGIN_FILES="session window run device apply.py $WM_LOGIN_CONF $TERM_LOGIN_CONF screens.conf recover.jq lost$LOGIN_LANGS"
+LOGIN_FILES="session window run device keyboard apply.py $WM_LOGIN_CONF $TERM_LOGIN_CONF screens.conf recover.jq lost$LOGIN_LANGS"
 LOGIN_STATE=var/lib/spark-shell-login   # the login screen's own folder, its account's alone (a folder of its own: /var/lib/spark-shell is root's): the account that signed in last
 login_wanted() { [ -z "$(login_na)" ] && [ "$LOGIN" = yes ]; }
 login_rec() { [ -e "$ROOT/$LOGIN_ETC/$1" ]; }                       # login_rec NAME -- a record of a change spark-shell made
@@ -186,11 +186,11 @@ login_render() {   # -> the screen's files in $TMP/login, from template/login in
     # what root runs or reads takes these two alone: no line of the look's script is run over it
     _lrs="s|@LOGIN_ETC@|$LOGIN_ETC|g${NL}s|@LOGIN_ACCOUNT@|$(esc "$LOGIN_ACCOUNT")|g"
     _le="$EXPR${NL}$_lrs${NL}s|@LOGIN_LIB@|$LOGIN_LIB|g"
-    _le="$_le${NL}s|@LOGIN_DESKTOP@|$_d|g${NL}s|@LOGIN_ARGS@|$(esc "$_pw")|g${NL}s|@PANEL_MUTED@|$PANEL_MUTED|g"
+    _le="$_le${NL}s|@LOGIN_DESKTOP@|$_d|g${NL}s|@LOGIN_ARGS@|$(esc "$_pw")|g${NL}s|@PANEL_MUTED@|$PANEL_MUTED|g${NL}s|@KEYBOARD_FILE@|$(kb_file)|g"
     for f in $LOGIN_FILES config.toml sudoers login-boot; do
         if [ "$f" = screens.conf ]; then login_screens > "$TMP/login/$f"; continue; fi   # no template: the lines of your screens.conf
         if [ "$f" = lost ]; then login_lost > "$TMP/login/$f"; continue; fi   # nor here: words, in your language
-        case $f in device|apply.py) cp "$REPO/template/login/$f" "$TMP/login/$f"; continue ;; *.po) cp "$REPO/lang/$f" "$TMP/login/$f"; continue ;; config.toml|sudoers|login-boot) _lsc=$_lrs ;; *) _lsc=$_le ;; esac
+        case $f in device|keyboard|apply.py) cp "$REPO/template/login/$f" "$TMP/login/$f"; continue ;; *.po) cp "$REPO/lang/$f" "$TMP/login/$f"; continue ;; config.toml|sudoers|login-boot) _lsc=$_lrs ;; *) _lsc=$_le ;; esac
         render_sed "$_lsc" "$REPO/template/login/$f" > "$TMP/login/$f"
         if grep -q '@[A-Z_0-9]*@' "$TMP/login/$f"; then
             printf 'spark-shell: template/login/%s: unrendered placeholder: %s\n' "$f" "$(grep -o '@[A-Z_0-9]*@' "$TMP/login/$f" | head -1)" >&2
@@ -256,7 +256,7 @@ login_files_put() {
     for f in $LOGIN_FILES; do
         _m=$(login_mode "$f")
         case $_m:$f in
-            0755:*|*:apply.py|*:device|*:*.po) root_swap "$TMP/login/$f" "$ROOT/$LOGIN_ETC/$f" "$_m" ;;
+            0755:*|*:apply.py|*:device|*:keyboard|*:*.po) root_swap "$TMP/login/$f" "$ROOT/$LOGIN_ETC/$f" "$_m" ;;
             *) root_put "$TMP/login/$f" "$ROOT/$LOGIN_ETC/$f" "$_m" ;;
         esac
     done

@@ -1471,7 +1471,7 @@ else
         && ok "sgr.sh on the desktop: in foot the accent and the muted color are the slots 16 and 17, elsewhere the sixteen (#34)" || bad "sgr slots" "$(cat "$sgr")"
     grep -q 'style = "bold 16"' "$HOME/.config/starship-foot.toml" && grep -q 'style = "bold bright-red"' "$HOME/.config/starship.toml" && plain "$HOME/.config/starship-foot.toml" \
         && ok "starship on the desktop: a foot twin of its config names the slot 16 for the accent, the sixteen's stays (#34)" || bad "starship foot twin" "$(grep -n style "$HOME/.config/starship-foot.toml" 2>&1 | head -3)"
-    grep -q "^exec \$term -e $REPO/spark-shell desktop --first\$" "$sway" && ok "sway: the first window's line names the clone's spark-shell" || bad "sway --first render" "$(grep -n '^exec sh' "$sway")"
+    grep -q "^exec $REPO/spark-shell desktop --first\$" "$sway" && ! grep -q '^exec \$term .*desktop --first' "$sway" && ok "sway: the first login's line names the clone's spark-shell, in no terminal" || bad "sway --first render" "$(grep -n 'desktop --first' "$sway")"
     grep -q '^output \* bg #000000 solid_color$' "$sway" && grep -q '^gaps inner 8$' "$sway" && grep -q '^gaps outer 8$' "$sway" && grep -q '^alpha=0.95$' "$foot" \
         && ok "sway: the default background is the ground (the palette's background a shade darker), the windows apart (gaps of 8), foot nearly solid" || bad "sway default bg" "$(grep -n 'output\|gaps' "$sway")"
     grep -q '@[A-Z_0-9]*@' "$foot" "$sway" && bad "a desktop render keeps a placeholder" "$(grep -n '@[A-Z_0-9]*@' "$foot" "$sway" | head -2)" || ok "desktop renders: no placeholder left"
@@ -2110,12 +2110,12 @@ grep -qxF 'bindsym $mod+Prior workspace prev' "$swt" && grep -qxF 'bindsym $mod+
     && [ -z "$(awk '$1 == "bindsym" { print ($2 ~ /^--/) ? $2 " " $3 : $2 }' "$swt" | sort | uniq -d)" ] \
     && ok "sway template: Super+PageUp/PageDown the workspace before or after, with Shift the window along; no key bound twice (#185)" || bad "sway workspace keys" "$(awk '$1 == "bindsym" { print ($2 ~ /^--/) ? $2 " " $3 : $2 }' "$swt" | sort | uniq -d)"
 
-# the first terminal is a terminal like any other: its line runs nothing after it, so closing it or typing exit there
-# ends no session (it did before, with no question); swaymsg exit stands on the log out key's line alone
-grep -q '^exec \$term -e @REPO@/spark-shell desktop --first$' "$REPO/template/.config/sway/config" \
+# no terminal opens by itself at a login (#502): home at the first, nothing at the later ones; swaymsg exit stands on
+# the log out key's line alone
+grep -q '^exec @REPO@/spark-shell desktop --first$' "$REPO/template/.config/sway/config" && ! grep -q '^exec \$term ' "$REPO/template/.config/sway/config" \
     && [ "$(grep -c 'swaymsg exit' "$REPO/template/.config/sway/config")" = 1 ] && grep -q '^bindsym \$mod+Shift+e exec .* desktop power logout || swaymsg exit$' "$REPO/template/.config/sway/config" \
     && ! grep -q 'first window' "$REPO/README.md" \
-    && ok "sway template: the first terminal is a terminal like any other (desktop --first: the keys once, then your shell): its end ends no session, and leaving is the log out key's alone" || bad "sway template: exec line" "$(grep -n '^exec\|swaymsg exit' "$REPO/template/.config/sway/config")"
+    && ok "sway template: no terminal opens at a login (desktop --first runs in none), and leaving is the log out key's alone" || bad "sway template: exec line" "$(grep -n '^exec\|swaymsg exit' "$REPO/template/.config/sway/config")"
 sway_t=$REPO/template/.config/sway/config
 grep -qxF 'bindsym --no-repeat $mod+space exec @REPO@/spark-shell desktop voice press' "$sway_t" && grep -qxF 'bindsym --release $mod+space exec @REPO@/spark-shell desktop voice release' "$sway_t" && ! grep -q '^bindsym \$mod+[ds] ' "$sway_t" && ok "sway template: Super+Space is the sole home entry, pressed and released (v0.144)" || bad "sway template: home entry"
 ! grep -q 'spark-chat\|mod+p ' "$sway_t" && ok "sway template: no chat window of its own and no Super+p: one window, two keys" || bad "sway template: old keys" "$(grep -n 'spark-chat\|mod+p ' "$sway_t")"
@@ -2150,16 +2150,17 @@ printf '%s\n' "$keys" | grep -q '^Super+space home.open.$' && ok "desktop keys: 
 grep -q 'desktop-keys.json' "$REPO/README.md" && grep -q 'home-keys.json' "$REPO/README.md" && ok "README documents both named binding maps" || bad "README key maps"
 
 [ ! -e "$H/.local/state/spark-shell/desktop.seen" ] && ok "desktop keys: no stamp written" || bad "desktop keys wrote the stamp"
-printf '#!/bin/sh\necho shell-stub\n' > "$H/.local/bin/shellstub"; chmod +x "$H/.local/bin/shellstub"
-out=$(SHELL=$H/.local/bin/shellstub sh "$SH" desktop --first)
-[ "$out" = shell-stub ] && [ -f "$H/.local/state/spark-shell/desktop.seen" ] && [ "$(printf '%s\n' "$out" | tail -1)" = shell-stub ] \
-    && ok "desktop --first: the stamp written, no card in the shell (the splash is a window, when there is one), then the shell" || bad "desktop --first" "$out"
-out=$(SHELL=$H/.local/bin/shellstub sh "$SH" desktop --first)
-[ "$out" = shell-stub ] && [ ! -f "$H/first.splash" ] && ok "desktop --first again: the shell alone" || bad "desktop --first twice" "$out"
-printf '#!/bin/sh\necho "${PROMPT-unset} ${DESKTOP-unset} ${FONT-unset}"\n' > "$H/.local/bin/envstub"; chmod +x "$H/.local/bin/envstub"
-out=$(SHELL=$H/.local/bin/envstub sh "$SH" desktop --first)
-[ "$out" = 'unset unset unset' ] && ok "desktop --first: the config's exports (PROMPT, DESKTOP, FONT) never reach your shell" || bad "desktop --first env" "$out"
-
+# the first login opens home, later ones nothing; --first ends and leaves no shell (#502). A python3 that records stands
+# in for home's opener, and a terminal that is there, so the first run opens it
+_fpy=$H/firstbin; mkdir -p "$_fpy"
+printf '#!/bin/sh\ncase "$*" in *home.py\\ open*) echo opened >> "$HOME/home.opened"; exit 0 ;; esac\nexec %s "$@"\n' "$(command -v python3)" > "$_fpy/python3"
+printf '#!/bin/sh\nexit 0\n' > "$_fpy/foot"; printf '#!/bin/sh\necho shell >> "$HOME/shell.ran"\n' > "$_fpy/shellstub"; chmod +x "$_fpy"/*
+st=0; out=$(WAYLAND_DISPLAY=wayland-1 PATH="$_fpy:$PATH" SHELL=$_fpy/shellstub sh "$SH" desktop --first 2>&1) || st=$?
+_fw=0; while [ ! -s "$H/home.opened" ] && [ "$_fw" -lt 50 ]; do sleep 0.1; _fw=$((_fw + 1)); done
+st2=0; out2=$(WAYLAND_DISPLAY=wayland-1 PATH="$_fpy:$PATH" SHELL=$_fpy/shellstub sh "$SH" desktop --first 2>&1) || st2=$?; sleep 1
+[ "$st:$st2" = 0:0 ] && [ -z "$out$out2" ] && [ -f "$H/.local/state/spark-shell/desktop.seen" ] && [ ! -e "$H/shell.ran" ] && [ "$(grep -c opened "$H/home.opened" 2>/dev/null)" = 1 ] \
+    && ok "desktop --first: the first login opens home and writes the stamp, the second opens nothing; neither starts a shell (#502)" || bad "desktop --first" "st=$st:$st2 $out | $out2 | $(cat "$H/home.opened" "$H/shell.ran" 2>&1)"
+rm -rf "$_fpy" "$H/home.opened"
 fi
 
 # --- 15. the login screen: getty's own, a login on tty1 starts the desktop
@@ -2670,13 +2671,13 @@ EOF
         && ok "sway render: Super+space opens the dialog (the clone's spark-shell) in foot with dialog.ini: 60x40 with air and the surface a shade of black towards the text (no theme: 0f0f0f)" || bad "sway render bind" "$(grep -n 'mod+d' "$sway"; cat "$HOME/.config/foot/dialog.ini" 2>&1)"
     grep -qxF "for_window [app_id=\"spark-dialog\" tiling] move container to workspace spark-home, move container to workspace current, floating enable, border $(sed -n 's/^default_border //p' "$sway"), move position center, opacity 0" "$sway" && ok "sway render: the dialog floats in the middle, under the band every window wears, and maps unseen until its opening is drawn (#167)" || bad "sway render for_window" "$(grep -n spark-dialog "$sway")"
     l_p=$(grep -nF "exec $REPO/spark-shell desktop --pending" "$sway" | head -1 | cut -d: -f1); l_t=$(grep -n "^exec .* desktop --first\$" "$sway" | tail -1 | cut -d: -f1)
-    [ -n "$l_p" ] && [ -n "$l_t" ] && [ "$l_p" -lt "$l_t" ] && ok "sway render: desktop --pending runs before the first terminal" || bad "sway render pending" "pending $l_p terminal $l_t"
+    [ -n "$l_p" ] && [ -n "$l_t" ] && [ "$l_p" -lt "$l_t" ] && ok "sway render: desktop --pending runs before the first login's" || bad "sway render pending" "pending $l_p first $l_t"
     unset SWAYSOCK WAYLAND_DISPLAY
 fi
 grep -qxF 'bindsym --no-repeat $mod+space exec @REPO@/spark-shell desktop voice press' "$REPO/template/.config/sway/config" && grep -qxF 'bindsym $mod+Mod1+space focus mode_toggle' "$REPO/template/.config/sway/config" && ok "home entry and displaced focus action stay reachable" || bad "home entry/focus bindings"
 ! grep -q 'spark-desk' "$REPO/template/.config/sway/config" && ok "sway template: no spark-desk window any more, the panel is the one window" || bad "sway template spark-desk"
-l_p=$(grep -n '^exec @REPO@/spark-shell desktop --pending$' "$REPO/template/.config/sway/config" | head -1 | cut -d: -f1); l_t=$(grep -n '^exec \$term -e @REPO@/spark-shell desktop --first$' "$REPO/template/.config/sway/config" | tail -1 | cut -d: -f1)
-[ -n "$l_p" ] && [ -n "$l_t" ] && [ "$l_p" -lt "$l_t" ] && ok "sway template: desktop --pending is the exec before the first terminal's" || bad "sway template pending" "pending $l_p terminal $l_t"
+l_p=$(grep -n '^exec @REPO@/spark-shell desktop --pending$' "$REPO/template/.config/sway/config" | head -1 | cut -d: -f1); l_t=$(grep -n '^exec @REPO@/spark-shell desktop --first$' "$REPO/template/.config/sway/config" | tail -1 | cut -d: -f1)
+[ -n "$l_p" ] && [ -n "$l_t" ] && [ "$l_p" -lt "$l_t" ] && ok "sway template: desktop --pending is the exec before the first login's" || bad "sway template pending" "pending $l_p first $l_t"
 
 fi
 
@@ -3943,7 +3944,7 @@ printf '%s\n' "$out" | grep -q '^todo   sound        jack2 is installed, and pip
     && ok "Arch with jack2: pipewire-jack is left out of the install, one todo says how to take it; without jack2 the list names it, so pacman asks no choice" || bad "arch jack2" "$out"
 grep -q '^PKG_SOUND=pipewire wireplumber alsa-pipewire libspa-bluetooth$' "$REPO/distro/void.env" && grep -q '^PKG_SOUND=pipewire wireplumber pipewire-pulse pipewire-alsa libspa-0.2-bluetooth$' "$REPO/distro/debian.env" \
     && grep -q '^PKG_SOUND=pipewire wireplumber pipewire-pulse pipewire-alsa pipewire-jack$' "$REPO/distro/arch.env" && ok "distro: the sound's packages, each family's names" || bad "PKG_SOUND" "$(grep -h PKG_SOUND "$REPO"/distro/*.env)"
-grep -q '^PKG_DESKTOP=sway swaybg foot foot-terminfo dejavu-fonts-ttf mesa-dri seatd curl openssh swaylock grim slurp wl-clipboard wl-mirror brightnessctl ddcutil i2c-tools librsvg librsvg-utils poppler libnotify udisks2 gvfs gvfs-smb dbus xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-gtk gsettings-desktop-schemas bluez python3-dbus python3-gobject mpv mpv-mpris playerctl mesa-vaapi python3-numpy xorg-server-xwayland xrandr wtype gnome-keyring nftables sane sane-airscan$' "$REPO/distro/void.env" && ok "distro/void.env: the desktop's packages, seatd, librsvg and rsvg-convert, poppler, notify-send, udisks2, gvfs for network drives, the session bus, mpv with its MPRIS plugin and playerctl, the VA-API driver, numpy, Xwayland, xrandr, wl-mirror, gnome-keyring, nftables, and sane with sane-airscan for a scan among them" || bad "void.env desktop"
+grep -q '^PKG_DESKTOP=sway swaybg foot foot-terminfo dejavu-fonts-ttf liberation-fonts-ttf mesa-dri seatd curl openssh swaylock grim slurp wl-clipboard wl-mirror brightnessctl ddcutil i2c-tools librsvg librsvg-utils poppler libnotify udisks2 gvfs gvfs-smb dbus xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-gtk gsettings-desktop-schemas bluez python3-dbus python3-gobject mpv mpv-mpris playerctl mesa-vaapi python3-numpy xorg-server-xwayland xrandr wtype gnome-keyring nftables sane sane-airscan$' "$REPO/distro/void.env" && ok "distro/void.env: the desktop's packages, the Liberation fonts, seatd, librsvg and rsvg-convert, poppler, notify-send, udisks2, gvfs for network drives, the session bus, mpv with its MPRIS plugin and playerctl, the VA-API driver, numpy, Xwayland, xrandr, wl-mirror, gnome-keyring, nftables, and sane with sane-airscan for a scan among them" || bad "void.env desktop"
 
 fi
 
@@ -4631,6 +4632,49 @@ _kbr; rc=0; out=$(SWAYSOCK=$H/sock SPARK_SHELL_XKB_LST=$H/xkb/seven.lst PATH="$H
 rc2=0; out2=$(SWAYSOCK=$H/sock SPARK_SHELL_XKB_LST=$H/xkb/seven.lst PATH="$H/lx:$PATH" sh "$SH" desktop keyboard add us 2>&1) || rc2=$?
 [ "$rc$rc2" = 00 ] && ! grep -q '^KEYBOARD=' "$_kbc" \
     && ok "keyboard: with no KEYBOARD saved, use and add of the default layout save nothing (never KEYBOARD=us us)" || bad "keyboard default layout" "rc=$rc$rc2 $out | $out2 | $(grep '^KEYBOARD' "$_kbc")"
+# the system's layout (#502): with no KEYBOARD, the session takes the layout the installer set, read as text from the
+# family's file and never run; nothing is written to the config. The fixtures are real files: Debian 13's
+# /etc/default/keyboard as its installer wrote it in Portuguese with a Brazilian keyboard, and localectl's X11 file
+mkdir -p "$H/root/etc/default" "$H/root/etc/X11/xorg.conf.d" "$H/kbsway"; _kbd=$H/root/etc/default/keyboard; _kbx=$H/root/etc/X11/xorg.conf.d/00-keyboard.conf
+for _kbf in debian arch void; do printf 'ID=%s\n' "$_kbf" > "$H/os-$_kbf"; done
+printf '! layout\n  us  English (US)\n  br  Portuguese (Brazil)\n  de  German\n\n! variant\n  intl  us: English (US, intl.)\n  nodeadkeys  de: German (no dead keys)\n' > "$H/xkb/sys.lst"
+printf '# KEYBOARD CONFIGURATION FILE\n\n# Consult the keyboard(5) manual page.\n\nXKBMODEL="pc105"\nXKBLAYOUT="br"\nXKBVARIANT=""\nXKBOPTIONS=""\n\nBACKSPACE="guess"\n' > "$_kbd"
+printf '# Written by systemd-localed(8), read by systemd-localed and Xorg. It%ss\n# probably wise not to edit this file manually. Use localectl(1) to\n# update this file.\nSection "InputClass"\n        Identifier "system-keyboard"\n        MatchIsKeyboard "on"\n        Option "XkbLayout" "de"\n        Option "XkbModel" "pc105"\n        Option "XkbVariant" "nodeadkeys"\nEndSection\n' "'" > "$_kbx"
+printf '#!/bin/sh\nenv | grep "^XKB_DEFAULT_" | sort | paste -sd "|" - > "$HOME/kb.env"\n' > "$H/kbsway/sway"; chmod +x "$H/kbsway/sway"
+_kbenv() { rm -f "$HOME/kb.env"; env -u XKB_DEFAULT_LAYOUT -u XKB_DEFAULT_VARIANT SPARK_OS_RELEASE="$H/os-$1" SPARK_SHELL_XKB_LST=$H/xkb/sys.lst PATH="$H/kbsway:$PATH" KB_SET="${2:-}" \
+    sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null; KEYBOARD=$KB_SET; kb_env | paste -sd "|" -; wm_start >/dev/null 2>&1' sh "$REPO"; }
+_kbo=$(_kbenv debian); _kbs=$(cat "$HOME/kb.env" 2>/dev/null)
+_kbo2=$(_kbenv arch); _kbs2=$(cat "$HOME/kb.env" 2>/dev/null)
+[ "$_kbo" = 'XKB_DEFAULT_LAYOUT=br|XKB_DEFAULT_VARIANT=' ] && [ "$_kbs" = 'XKB_DEFAULT_LAYOUT=br|XKB_DEFAULT_VARIANT=' ] \
+    && [ "$_kbo2" = 'XKB_DEFAULT_LAYOUT=de|XKB_DEFAULT_VARIANT=nodeadkeys' ] && [ "$_kbs2" = "$_kbo2" ] \
+    && ok "keyboard, the system's (#502): with no layout of yours, the session gives sway the layout and variant of Debian's /etc/default/keyboard (br) and of the X11 keyboard file on Arch (de, nodeadkeys)" || bad "keyboard system exports" "$_kbo / $_kbs | $_kbo2 / $_kbs2"
+_kbo=$(_kbenv void); _kbs=$(cat "$HOME/kb.env" 2>/dev/null); _kbo2=$(_kbenv debian 'us br'); _kbs2=$(cat "$HOME/kb.env" 2>/dev/null)
+[ -z "$_kbo$_kbs$_kbo2$_kbs2" ] \
+    && ok "keyboard, the system's: Void reads no file and keeps sway's own layout; a layout of yours (KEYBOARD) wins over the system's, which then reaches sway not at all" || bad "keyboard system void or yours" "$_kbo / $_kbs | $_kbo2 / $_kbs2"
+# a file that is not two plain values gives today's behavior and runs nothing: a command substitution, backquotes, a
+# quote, a newline in the value, an over-long value, a layout xkb does not know, a variant with no place for a layout
+cp "$_kbd" "$H/kbd.real"; _kbbad=''; _kblong=$(printf 'br,%.0s' 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23)br
+for _kbl in "\"\$(touch $H/kb.pwned)\"" "\"br\`touch $H/kb.pwned\`\"" '"br"us"' '"br
+us"' "\"$_kblong\"" '"zz"' '"br,us"
+XKBVARIANT="intl"'; do
+    printf 'XKBMODEL="pc105"\nXKBLAYOUT=%s\nXKBVARIANT=""\n' "$_kbl" > "$_kbd"
+    _kbo=$(_kbenv debian); _kbs=$(cat "$HOME/kb.env" 2>/dev/null)
+    [ -z "$_kbo$_kbs" ] && [ ! -e "$H/kb.pwned" ] || _kbbad="$_kbbad [$_kbl: $_kbo / $_kbs]"
+done
+[ -z "$_kbbad" ] && ok "keyboard, the system's: a planted command, backquotes, a quote, a newline, an over-long value, an unknown layout and a misplaced variant each give sway's own layout, and nothing runs" || bad "keyboard system planted" "$_kbbad"
+cp "$H/kbd.real" "$_kbd"
+# keyboard add starts from what the session carries: the system's br, the session's br,us, a layout with a variant
+_kbr; rc=0; out=$(SWAYSOCK=$H/sock SPARK_OS_RELEASE=$H/os-debian SPARK_SHELL_XKB_LST=$H/xkb/sys.lst PATH="$H/lx:$PATH" sh "$SH" desktop keyboard 2>&1) || rc=$?
+_kb1=$(grep -c '^KEYBOARD=' "$_kbc")
+rc2=0; out2=$(env -u XKB_DEFAULT_LAYOUT SWAYSOCK=$H/sock SPARK_OS_RELEASE=$H/os-debian SPARK_SHELL_XKB_LST=$H/xkb/sys.lst PATH="$H/lx:$PATH" sh "$SH" desktop keyboard add us 2>&1) || rc2=$?
+_kb2=$(sed -n 's/^KEYBOARD=//p' "$_kbc" | tr -d '"')
+_kbr; rc3=0; out3=$(SWAYSOCK=$H/sock XKB_DEFAULT_LAYOUT=br,us XKB_DEFAULT_VARIANT='' SPARK_SHELL_XKB_LST=$H/xkb/sys.lst PATH="$H/lx:$PATH" sh "$SH" desktop keyboard add de 2>&1) || rc3=$?
+_kb3=$(sed -n 's/^KEYBOARD=//p' "$_kbc" | tr -d '"')
+_kbr; rc4=0; out4=$(SWAYSOCK=$H/sock XKB_DEFAULT_LAYOUT=us XKB_DEFAULT_VARIANT=intl SPARK_SHELL_XKB_LST=$H/xkb/sys.lst PATH="$H/lx:$PATH" sh "$SH" desktop keyboard add br 2>&1) || rc4=$?
+_kb4=$(sed -n 's/^KEYBOARD=//p' "$_kbc" | tr -d '"')
+[ "$rc$rc2$rc3$rc4" = 0000 ] && [ "$_kb1" = 0 ] && printf '%s\n' "$out" | grep -q '^keyboard br (default)' && [ "$_kb2" = 'br us' ] && [ "$_kb3" = 'br us de' ] && [ "$_kb4" = 'us+intl br' ] \
+    && ok "keyboard add, the system's (#502): it starts from what the session carries, the system's br, the session's br,us, us with intl, and keeps them; the bare verb names the system's and writes nothing" || bad "keyboard add from the system" "rc=$rc$rc2$rc3$rc4 $out | $out2 $_kb2 | $out3 $_kb3 | $out4 $_kb4"
+_kbr; rm -f "$_kbd" "$_kbx" "$H/kbd.real" "$HOME/kb.env" "$H/os-debian" "$H/os-arch" "$H/os-void"; rm -rf "$H/kbsway"
 # four layouts at most (xkb switches between four): a fifth is refused in one line before anything is saved
 _kbr 'us br de fr'; _kb0=$(cksum < "$_kbc")
 rc=0; out=$(SWAYSOCK=$H/sock SPARK_SHELL_XKB_LST=$H/xkb/seven.lst PATH="$H/lx:$PATH" sh "$SH" bar panel keyboard use gb 2>&1) || rc=$?
@@ -12247,11 +12291,12 @@ else
     mkdir -p "$H/root/etc/runit/runsvdir/default" "$H/root/etc/sv/greetd" "$H/root/etc/sv/agetty-tty1"
     ln -s /etc/sv/agetty-tty1 "$H/root/etc/runit/runsvdir/default/agetty-tty1"; : > "$H/root/usr/bin/greetd"
     out=$(LC on login --dry-run)
-    printf '%s\n' "$out" | grep -q '^would  config       LOGIN=yes' && printf '%s\n' "$out" | grep -q "^would  login        write the login screen's files: session window run device apply.py sway.conf foot.ini screens.conf recover.jq lost es.po pt_BR.po spark-dialog config.toml sudoers login-boot (sudo)\$" \
+    printf '%s\n' "$out" | grep -q '^would  config       LOGIN=yes' && printf '%s\n' "$out" | grep -q "^would  login        write the login screen's files: session window run device keyboard apply.py sway.conf foot.ini screens.conf recover.jq lost es.po pt_BR.po spark-dialog config.toml sudoers login-boot (sudo)\$" \
         && [ ! -e "$le" ] && [ ! -e "$HOME/.config/spark-shell/config" ] && ok "Void: on login --dry-run says the config and the files, touches nothing" || bad "void login dry" "$out"
     st=0; out=$(LC on login --yes 2>&1) || st=$?
     [ "$st" -eq 0 ] && grep -q '^LOGIN=yes$' "$HOME/.config/spark-shell/config" && ok "Void: on login writes LOGIN=yes" || bad "void login config" "st=$st $out"
-    for f in session window run device apply.py sway.conf foot.ini screens.conf recover.jq lost es.po pt_BR.po; do [ -f "$le/$f" ] || bad "Void: on login: $f missing"; done
+    for f in session window run device keyboard apply.py sway.conf foot.ini screens.conf recover.jq lost es.po pt_BR.po; do [ -f "$le/$f" ] || bad "Void: on login: $f missing"; done
+    grep -q '^if \[ -n "" \] && ' "$le/session" && ok "Void: the login screen's session reads no keyboard file: Void keeps sway's own layout (#502)" || bad "void login keyboard" "$(grep -n keyboard "$le/session")"
     [ -x "$le/session" ] && [ -x "$le/window" ] && [ -x "$le/run" ] && [ -x "$ll/spark-dialog" ] && [ -x "$ll/login-boot" ] && cmp -s "$ll/spark-dialog" "$H/stub-dialog" \
         && ok "Void: on login writes the screen's files, the pinned dialog copied for its account" || bad "void login files" "$(ls -la "$le" "$ll" 2>&1)"
     grep -qx 'include "/etc/spark-shell/login/screens.conf"' "$le/sway.conf" && [ -f "$le/screens.conf" ] && ! grep -q '^output ' "$le/screens.conf" \
@@ -12417,6 +12462,20 @@ EOF
     [ -e "$le/greetd.on" ] && [ -e "$le/getty.off" ] && [ ! -e "$H/root/etc/sudoers.d/spark-shell-login" ] && [ ! -e "$ll/login-boot" ] && ! grep -q usermod "$H/log" \
         && grep -q -- '--desktop on --last /var/lib/spark-shell-login/last --restart "/usr/bin/systemctl reboot" --shutdown "/usr/bin/systemctl poweroff"\( --spark-port [0-9]*\)\{0,1\}$' "$le/run" \
         && ok "Debian: no sudoers, no boot hook, no group; the power keys are systemctl's; the desktop offered" || bad "debian extras" "$(cat "$le/run"; ls "$le")"
+    # the login screen's session reads the system's keyboard file at every start, as text, and gives its sway the layout
+    # (#502): the rendered script names Debian's file and its reader is beside it; run with a sway that records, Debian
+    # 13's real file gives br, and one with a planted command gives none and runs nothing
+    kl=$H/kbl; mkdir -p "$kl"; printf '#!/bin/sh\nenv | grep "^XKB_DEFAULT_" | sort | paste -sd "|" - > "$HOME/login.kb"\n' > "$kl/sway"; chmod +x "$kl/sway"
+    sed -e "s|/etc/default/keyboard|$kl/keyboard|g" -e "s|/etc/spark-shell/login/keyboard|$le/keyboard|g" "$le/session" > "$kl/session"
+    printf '# KEYBOARD CONFIGURATION FILE\n\nXKBMODEL="pc105"\nXKBLAYOUT="br"\nXKBVARIANT=""\nXKBOPTIONS=""\n\nBACKSPACE="guess"\n' > "$kl/keyboard"
+    rm -f "$HOME/login.kb"; env -u XKB_DEFAULT_LAYOUT -u XKB_DEFAULT_VARIANT XDG_RUNTIME_DIR=$kl PATH="$kl:$PATH" sh "$kl/session" </dev/null >/dev/null 2>&1 || :; _lk1=$(cat "$HOME/login.kb" 2>/dev/null)
+    printf 'XKBLAYOUT="$(touch %s/pwned)"\nXKBVARIANT=""\n' "$kl" > "$kl/keyboard"
+    rm -f "$HOME/login.kb"; env -u XKB_DEFAULT_LAYOUT -u XKB_DEFAULT_VARIANT XDG_RUNTIME_DIR=$kl PATH="$kl:$PATH" sh "$kl/session" </dev/null >/dev/null 2>&1 || :; _lk2=$(cat "$HOME/login.kb" 2>/dev/null)
+    grep -q '^if \[ -n "/etc/default/keyboard" \] && \[ -r /etc/spark-shell/login/keyboard \]; then$' "$le/session" && cmp -s "$le/keyboard" "$C/template/login/keyboard" \
+        && [ "$_lk1" = 'XKB_DEFAULT_LAYOUT=br|XKB_DEFAULT_VARIANT=' ] && [ -z "$_lk2" ] && [ ! -e "$kl/pwned" ] \
+        && ok "Debian: the login screen's session reads /etc/default/keyboard at every start, as text, and its sway types br; a planted command gives sway's own layout and runs nothing (#502)" \
+        || bad "login session keyboard" "$_lk1 | $_lk2 | $(grep -n keyboard "$le/session")"
+    rm -rf "$kl" "$HOME/login.kb"
     out=$(LC off login 2>&1)
     [ -e "$H/root/units/getty@tty1.service" ] && [ ! -e "$H/root/units/greetd.service" ] && [ "$(grep -n 'enable getty@tty1' "$H/log" | cut -d: -f1)" -lt "$(grep -n 'disable greetd' "$H/log" | cut -d: -f1)" ] \
         && [ ! -e "$le" ] && [ ! -e "$H/root/var/lib/spark-shell-login" ] && grep -q agreety "$H/root/etc/greetd/config.toml" && ok "Debian: off login: getty@tty1 enabled first, greetd disabled, the files and the last account's folder gone" || bad "debian off" "$out $(cat "$H/log")"
@@ -15099,6 +15158,19 @@ BWE
 spark-shell update: at v0.237, the newest release" ] && grep -qx 'BAR_PINS="volume microphone"' "$_bcf" && grep -qx 'BAR_HIDE=wired' "$_bcf" \
         && ok "bar words update d: from $_bwfrom with the terminal part off, update ends in 0 and every command reads the config of old codes; on would write them, and the next update writes them, says so, then says it is at the newest release" \
         || bad "bar words update d" "st=$st $out | st2=$st2 $(printf '%s\n' "$out2" | tail -n 2) | $_bd1 | $(printf '%s\n' "$out3" | grep config) | st4=$st4 $out4 | $(grep '^BAR_' "$_bcf")"
+    # e, f. the system's keyboard layout (#502): an update from the last release writes no layout. With no KEYBOARD line the
+    # desktop takes the system's (Debian's file says br), with one it keeps yours
+    _bwk() { mkdir -p "$H/root/etc/default"; printf 'XKBMODEL="pc105"\nXKBLAYOUT="br"\nXKBVARIANT=""\nXKBOPTIONS=""\nBACKSPACE="guess"\n' > "$H/root/etc/default/keyboard"
+        printf 'ID=debian\n' > "$H/os-debian"; printf '! layout\n  us  English (US)\n  br  Portuguese (Brazil)\n' > "$H/kb.lst"; }
+    _bwkb() { SPARK_OS_RELEASE=$H/os-debian SPARK_SHELL_XKB_LST=$H/kb.lst sh "$C" desktop keyboard 2>&1; }
+    bwc e; _bwk; sh "$C" on terminal --yes >/dev/null 2>&1 || :; bwup; _bk=$(_bwkb)
+    [ "$st" = 0 ] && ! grep -q '^KEYBOARD=' "$_bcf" && [ "$_bk" = 'keyboard br (default) -- run spark-shell desktop keyboard us br' ] \
+        && ok "keyboard update e: from $_bwfrom with no KEYBOARD line, update ends in 0, writes no layout, and the desktop takes the system's br (#502)" \
+        || bad "keyboard update e" "st=$st $(printf '%s\n' "$out" | tail -n 3) | $_bk | $(grep '^KEYBOARD' "$_bcf")"
+    bwc f; _bwk; sh "$C" on terminal --yes >/dev/null 2>&1 || :; printf 'KEYBOARD=us\n' >> "$_bcf"; bwup; _bk=$(_bwkb)
+    [ "$st" = 0 ] && [ "$(grep '^KEYBOARD=' "$_bcf")" = 'KEYBOARD=us' ] && printf '%s\n' "$_bk" | grep -q ' us$' && ! printf '%s\n' "$_bk" | grep -q 'br' \
+        && ok "keyboard update f: from $_bwfrom with KEYBOARD=us, update ends in 0 and the desktop keeps your us, never the system's br (#502)" \
+        || bad "keyboard update f" "st=$st $(printf '%s\n' "$out" | tail -n 3) | $_bk | $(grep '^KEYBOARD' "$_bcf")"
     unset GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL GIT_CONFIG_NOSYSTEM
     rm -rf "$V"
 else

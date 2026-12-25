@@ -120,6 +120,9 @@ pub struct Login {
     pub can_shutdown: bool,
     /// spark's state: None when no port was given, else ready or not.
     pub spark: Option<bool>,
+    /// The keyboard layout in use, said beside the question (br, us+intl): a password typed in another layout is not a
+    /// silent refusal. Empty says nothing.
+    pub keyboard: String,
     pub confirm: String,
     /// The secure keyboard: it comes on a touch, in its own panel at the screen's foot.
     pub keypad: Keypad,
@@ -148,6 +151,7 @@ impl Login {
             can_restart: false,
             can_shutdown: false,
             spark: None,
+            keyboard: String::new(),
             confirm: String::new(),
             keypad: Keypad::default(),
             keys: Default::default(),
@@ -461,6 +465,18 @@ pub fn user_ok(u: &str) -> bool {
     !u.is_empty() && u.chars().count() <= USER_MOST && !u.starts_with('-') && u.chars().all(|c| !c.is_control() && !c.is_whitespace() && c != '/' && c != ':')
 }
 
+/// The keyboard layout the login screen's session gave sway (XKB_DEFAULT_LAYOUT and XKB_DEFAULT_VARIANT), as the card
+/// says it: the first layout, a variant after a plus (br, us+intl); sway's own us where the session gave none.
+pub fn layout_said(layout: Option<&str>, variant: Option<&str>) -> String {
+    let ok = |s: &str| s.len() <= 64 && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == ',');
+    let l = layout.filter(|l| ok(l)).and_then(|l| l.split(',').next()).filter(|l| !l.is_empty());
+    let Some(l) = l else { return "us".into() };
+    match variant.filter(|v| ok(v)).and_then(|v| v.split(',').next()).filter(|v| !v.is_empty()) {
+        Some(v) => format!("{}+{}", l, v),
+        None => l.to_string(),
+    }
+}
+
 /// The distro line: os-release's PRETTY_NAME (NAME, then Linux), and for a distro with no version of its own
 /// (VERSION_ID absent: a rolling one), the kernel's release cut at its first _ or -.
 pub fn distro(os_release: &str, kernel: &str) -> String {
@@ -710,6 +726,15 @@ mod tests {
         assert!(!user_ok("-root"));
         assert!(!user_ok("a/b"));
         assert!(!user_ok(&"a".repeat(USER_MOST + 1)));
+    }
+
+    #[test]
+    fn the_layout_the_card_says() {
+        assert_eq!(layout_said(Some("br"), Some("")), "br");
+        assert_eq!(layout_said(Some("br,us"), Some(",intl")), "br");
+        assert_eq!(layout_said(Some("us,br"), Some("intl,")), "us+intl");
+        assert_eq!(layout_said(None, None), "us");
+        assert_eq!(layout_said(Some("$(x)"), None), "us");
     }
 
     #[test]

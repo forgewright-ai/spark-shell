@@ -1,5 +1,25 @@
 # Changelog
 
+## vnext
+
+- With no keyboard layout set in spark-shell, the desktop now types in
+  the layout the system was installed with: /etc/default/keyboard on
+  Debian and Ubuntu, the X11 keyboard file on Arch, Fedora and
+  openSUSE. Void keeps sway's own layout. spark-shell reads the file
+  as text and writes nothing to your config. A machine with no layout
+  set in spark-shell and a system layout other than us types
+  differently after this update.
+- `spark-shell desktop keyboard add` starts from the layouts the
+  desktop has, the system's among them, and keeps them.
+- The login screen types in the system's layout too, and shows the
+  layout beside the password. An update brings this where it can ask
+  for sudo at a terminal; else `spark-shell on login` does.
+- No terminal opens at login. The first login opens home, later logins
+  open nothing. Super+Space or the bar's first cell opens home.
+- The desktop's packages add the Liberation fonts (Sans, Serif and
+  Mono), one package a family: about 4.3 MB on Debian and Ubuntu and
+  4.4 MB on Arch @VOIDSIZE@.
+
 ## v0.238.1
 
 - Two changes of the theme or a setting made at the same moment are
