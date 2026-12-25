@@ -13159,3 +13159,21 @@ msgstr "%s gb de memória"
 
 msgid "score %s"
 msgstr "pontuação %s"
+
+msgid "palette  %s"
+msgstr "paleta  %s"
+
+msgid "contrast %s"
+msgstr "contraste %s"
+
+msgid "contrast %s, hard to read"
+msgstr "contraste %s, difícil de ler"
+
+msgid "%s pages"
+msgstr "%s páginas"
+
+msgid "page %s of %s"
+msgstr "página %s de %s"
+
+msgid "turned %s"
+msgstr "girado %s"

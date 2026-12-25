@@ -1390,22 +1390,31 @@ fn preview(app: &App, pen: &mut Pen, top: u16, bottom: u16, drawn: &mut Drawn) -
             },
         ));
         if pg.pages > 1 {
-            facts.push(format!("page {} of {}", pg.page, pg.pages));
+            facts.push(spark_theme::lang::fill(
+                &spark_theme::lang::tr("page %s of %s"),
+                &[&pg.page.to_string(), &pg.pages.to_string()],
+            ));
         }
         if pv.origin.is_none() || pv.zoom.is_some() {
             facts.extend(pv.percent().map(|p| format!("{}%", p)));
         }
         if pv.turn > 0 {
-            facts.push(format!("turned {}\u{b0}", pv.turn as u32 * 90));
+            facts.push(spark_theme::lang::trf("turned %s", &format!("{}\u{b0}", pv.turn as u32 * 90)));
         }
     } else if let (Some((file, _)), Some(heard)) = (&pg.sound, &pv.heard) {
         let now = std::time::Instant::now();
         let at = pv.position(now);
-        facts.push(format!("{} of {}", clock_of(at), clock_of(pg.seconds)));
+        facts.push(spark_theme::lang::fill(
+            &spark_theme::lang::tr("%s of %s"),
+            &[&clock_of(at), &clock_of(pg.seconds)],
+        ));
         picture = sound(pen, pv, pg, heard, at, (x0, y, w, rows), file, drawn);
     } else if pg.sound.is_some() {
         // a long sound's waveform, still being drawn: its length now, the picture the moment it is there (#124)
-        facts.push(format!("{} of {}", clock_of(pv.position(std::time::Instant::now())), clock_of(pg.seconds)));
+        facts.push(spark_theme::lang::fill(
+            &spark_theme::lang::tr("%s of %s"),
+            &[&clock_of(pv.position(std::time::Instant::now())), &clock_of(pg.seconds)],
+        ));
         let said = pg.lines.len().min(rows.saturating_sub(3) as usize);
         for (k, l) in pg.lines.iter().take(said).enumerate() {
             pen.put(x0, y + k as u16, &cut_words(l, w as usize), pal.fg, pg.bold.contains(&k), false);
@@ -1437,7 +1446,10 @@ fn preview(app: &App, pen: &mut Pen, top: u16, bottom: u16, drawn: &mut Drawn) -
             pen.put(x0 + gutter as u16, yy, f, pal.fg, pg.bold.contains(i), false);
         }
         if pages > 1 {
-            facts.push(format!("page {} of {}", page, pages));
+            facts.push(spark_theme::lang::fill(
+                &spark_theme::lang::tr("page %s of %s"),
+                &[&page.to_string(), &pages.to_string()],
+            ));
         }
     }
     facts.extend(pg.facts.iter().cloned());
@@ -1646,7 +1658,8 @@ fn picker(app: &App, pen: &mut Pen, top: u16, bottom: u16, drawn: &mut Drawn, p:
     let name = app.asking_row().map_or("color", |r| r.text.as_str());
     let x = pen.put(9, y, name, pal.fg, false, false);
     if let Some(c) = p.contrast() {
-        let said = format!("contrast {}.{}:1{}", c / 100, (c % 100) / 10, if c < 450 { ", hard to read" } else { "" });
+        let ratio = format!("{}.{}:1", c / 100, (c % 100) / 10);
+        let said = spark_theme::lang::trf(if c < 450 { "contrast %s, hard to read" } else { "contrast %s" }, &ratio);
         pen.put(x + 3, y, &said, if c < 450 { pal.alarm } else { pal.muted }, false, false);
     }
     y += 2;

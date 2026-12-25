@@ -34,6 +34,9 @@
   espacos de trabalho in Portuguese, no longer run into it.
 - Home's search says a found setting's page and the count of the
   rest in your language: energia and mais 2 in Portuguese.
+- A color's contrast, a file's page count and the page shown, a
+  picture turned, a sound's time and a palette's name are said in
+  your language.
 
 ## v0.238.2
 

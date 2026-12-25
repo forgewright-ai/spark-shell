@@ -956,3 +956,33 @@ pub fn home_search_speaks_the_language() {
     assert!(rows.iter().any(|r| r.contains(&said)), "terminal: {said}: {rows:#?}");
     assert!(!rows.iter().any(|r| r.contains(&format!("{n} more"))), "{rows:#?}");
 }
+
+/// The facts said beside a picture, a page or a sound, and a color's contrast: each through the catalog, none built in
+/// English in the source (contrast, pages, palette, page of, turned, the time of a sound)
+pub fn preview_facts_are_said_in_the_language(want: &[(&str, String)]) {
+    use spark_theme::lang::{fill, tr, trf};
+    let src = |f: &str| std::fs::read_to_string(format!("{}/src/{}", env!("CARGO_MANIFEST_DIR"), f)).unwrap();
+    let (scene, ui) = (src("scene.rs"), src("ui.rs"));
+    for built in [
+        "format!(\"contrast ",
+        "format!(\"{} pages\"",
+        "format!(\"Palette ",
+        "format!(\"page {} of {}\"",
+        "format!(\"turned ",
+        "format!(\"{} of {}\"",
+    ] {
+        assert!(!scene.contains(built) && !ui.contains(built), "built in English: {built}");
+    }
+    let said = [
+        ("contrast", trf("contrast %s", "4.5:1")),
+        ("hard", trf("contrast %s, hard to read", "2.1:1")),
+        ("pages", trf("%s pages", "14")),
+        ("palette", trf("palette  %s", "Nord")),
+        ("page of", fill(&tr("page %s of %s"), &["3", "14"])),
+        ("turned", trf("turned %s", "90\u{b0}")),
+        ("of", fill(&tr("%s of %s"), &["0:10", "3:00"])),
+    ];
+    for (k, v) in want {
+        assert_eq!(&said.iter().find(|s| s.0 == *k).unwrap().1, v, "{k}");
+    }
+}

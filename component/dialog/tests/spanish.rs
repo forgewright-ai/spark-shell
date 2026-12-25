@@ -335,3 +335,18 @@ fn home_search_speaks_spanish() {
     spanish();
     common::home_search_speaks_the_language();
 }
+
+/// Each fact beside a picture, a page or a sound, and a color's contrast, in Spanish.
+#[test]
+fn preview_facts_speak_spanish() {
+    spanish();
+    common::preview_facts_are_said_in_the_language(&[
+        ("contrast", "contraste 4.5:1".into()),
+        ("hard", "contraste 2.1:1, dif\u{ed}cil de leer".into()),
+        ("pages", "14 p\u{e1}ginas".into()),
+        ("palette", "paleta  Nord".into()),
+        ("page of", "p\u{e1}gina 3 de 14".into()),
+        ("turned", "girado 90\u{b0}".into()),
+        ("of", "0:10 de 3:00".into()),
+    ]);
+}

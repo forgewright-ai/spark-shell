@@ -2998,7 +2998,7 @@ fn theme_poster(app: &App, pen: &mut Pen, whole: Area, row: &crate::model::Row) 
                 .then(|| page.and_then(|pg| pg.facts.get(1)))
                 .flatten()
                 .filter(|reference| reference.as_str() != name)
-                .map(|reference| format!("Palette  {reference}"))
+                .map(|reference| spark_theme::lang::trf("palette  %s", reference))
         });
         // two lines where one is short: a collection's description was cut mid-word (v0.176.3). A described row keeps
         // the second line's place, one line or two, so the list under the poster stands still as the row lit changes
@@ -3346,9 +3346,9 @@ fn picker(app: &App, pen: &mut Pen, whole: Area, p: &crate::picker::Picker) {
     let said = p.contrast().map(|c| {
         let ratio = format!("{}.{}:1", c / 100, (c % 100) / 10);
         if c < 450 {
-            (format!("contrast {}, hard to read", ratio), t.alarm)
+            (spark_theme::lang::trf("contrast %s, hard to read", &ratio), t.alarm)
         } else {
-            (format!("contrast {}", ratio), t.muted)
+            (spark_theme::lang::trf("contrast %s", &ratio), t.muted)
         }
     });
     let end = whole.right - m.px(8.0);
@@ -4065,7 +4065,7 @@ fn file_facts(app: &App, m: &Metrics, a: &files::Actions, room: f64) -> Vec<(&'s
         let mut more: Vec<String> = page.map(|pg| pg.facts.iter().filter(|f| !said(f)).cloned().collect()).unwrap_or_default();
         if let Some(pg) = page {
             if pg.pages > 1 {
-                more.push(format!("{} pages", pg.pages));
+                more.push(spark_theme::lang::trf("%s pages", &pg.pages.to_string()));
             }
             if pg.seconds >= 1.0 {
                 let s = pg.seconds.round() as u64;
