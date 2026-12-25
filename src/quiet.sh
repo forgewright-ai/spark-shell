@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --------------------------------------------------------- a quiet login
-# sets: BOOT_LOUD CMDLINE_DROPIN GETTY_CONF GRUB_DROPIN GRUB_TEXT_BLACK LOADER_CONF PLY_CONF RC_LOCAL SCREEN_DIR SCREEN_DISKS SCREEN_GRUB SCREEN_LEFT SCREEN_NAME UNAME_OFF
+# sets: BOOT_LOUD CMDLINE_DROPIN GETTY_CONF GRUB_DROPIN GRUB_FAMILY_MENU GRUB_TEXT_BLACK LOADER_CONF PLY_CONF RC_LOCAL SCREEN_DIR SCREEN_DISKS SCREEN_GRUB SCREEN_LEFT SCREEN_NAME UNAME_OFF
 # reads: CURSOR_ON DISTRO MODE OS PM QUIET_MARK QUIET_WORDS REBUILD REPO ROOT SPLASH_MARK STATE_DIR TMP
 # A bare `login:`: /etc/motd empty, update-motd.d/10-uname not executable,
 # /etc/issue the cursor-on escape alone (a console that lost its cursor
@@ -300,7 +300,7 @@ boot_off() {   # spark-shell's boot traces out, per shape found, then the rebuil
 # itself, an encrypted disk of a shape not proven yet (SCREEN_DISKS).
 SCREEN_NAME=spark-shell-quiet
 SCREEN_DIR=usr/share/plymouth/themes/$SCREEN_NAME
-SCREEN_GRUB=etc/grub.d/42_spark_shell_quiet
+SCREEN_GRUB=etc/grub.d/99_spark_shell_quiet   # last: it sees a password or colors any file before it sets, and adds no entry
 PLY_CONF=etc/plymouth/plymouthd.conf
 SCREEN_LEFT=$STATE_DIR/plymouthd.left   # the cksum of plymouthd.conf as on left it: off puts the first copy back only over that
 # the encrypted starts whose break cases passed on the VMs with this branch's code (disk_shape's words); any other
@@ -308,8 +308,10 @@ SCREEN_LEFT=$STATE_DIR/plymouthd.left   # the cksum of plymouthd.conf as on left
 # arch-sd-encrypt (Arch's systemd and sd-encrypt hooks), void-dracut. All: LUKS2, one disk, /boot outside it
 SCREEN_DISKS='debian-initramfs fedora-dracut-systemd'
 # GRUB's own text black after our last line, so "Loading Linux ..." never shows: the owner's word (2026-12-25), on the
-# reviewer's terms: gray is set first for our two seconds, so ESC keeps the menu, its command line and editor readable
+# reviewer's terms: only over GRUB's default light gray and with no password, checked at start time; the menu keeps its color
 GRUB_TEXT_BLACK=yes
+# yes: where the family shows its menu by itself (after a failed start), ours leaves it; no: ours always sets the wait to 0
+GRUB_FAMILY_MENU=yes
 screen_sums() {   # -> the sha256 of every file of the theme as released, and its path under asset/boot
     cat <<'EOF'
 e36763a235a46d1776bf353a4c28f501621f73487e7852ed633f2cf50041a938 spark-shell-quiet.plymouth
@@ -444,17 +446,14 @@ screen_header() {   # -> why the boot screen is left alone after one read of eac
         echo "$(tl 'boot screen: left alone, a disk unlocks by itself or its header could not be read')"; return 0
     done < "$TMP/crypt"
 }
-grub_screen() {   # grub_screen LANG -> /etc/grub.d/42_spark_shell_quiet: the two lines for two seconds, ESC opens the menu and it waits; the pager back before the menu
+grub_screen() {   # grub_screen LANG -> /etc/grub.d/99_spark_shell_quiet: the two lines for two seconds, ESC opens the menu and it waits; the pager back before the menu
     { read -r _gl; read -r _ge; } < "$REPO/asset/boot/$1/grub.txt"
-    _gb=$(grub_text_black); _gg='set color_normal=light-gray/black'
-    [ -n "$_gb" ] || _gg='# no color: a GRUB with a password or colors of its own keeps them'
     printf '%s\n' '#!/bin/sh' '# spark-shell quiet boot on wrote this file, spark-shell quiet boot off removes it' "cat <<'END'"
+    [ "$GRUB_FAMILY_MENU" != yes ] || echo 'if [ "$timeout_style" != menu ]; then'
     cat <<EOF
-if [ "\$timeout_style" = hidden ]; then
 insmod sleep
 set spark_pager=\$pager
 set pager=0
-$_gg
 set spark_menu=0
 clear
 echo "$_gl ."
@@ -471,21 +470,25 @@ if [ \$spark_menu = 1 ]; then
     set timeout=-1
 else
     echo "$_gl ..."
-$_gb
+    set timeout_style=hidden
     set timeout=0
-fi
-set pager=\$spark_pager
-fi
 EOF
+    grub_text_black
+    printf '%s\n' fi 'set pager=$spark_pager'
+    [ "$GRUB_FAMILY_MENU" != yes ] || echo fi
     echo END
 }
-grub_text_black() {   # -> GRUB's line that turns its own text black after ours: with GRUB_TEXT_BLACK, where GRUB prints its
-    # "Loading Linux" (Debian, Arch, Void, openSUSE; not Ubuntu or Fedora), never on a GRUB with a password or text colors of yours
+grub_text_black() {   # -> GRUB's own "Loading Linux" in black, with GRUB_TEXT_BLACK on Debian, Arch, Void, openSUSE (not Ubuntu or
+    # Fedora): at start time, only over GRUB's default light gray and with no password; the menu keeps its color, in a submenu too
     [ "$GRUB_TEXT_BLACK" = yes ] || return 0
     case $(os_id) in debian|arch|void|opensuse*) ;; *) return 0 ;; esac
-    grep -qsE '^[[:space:]]*GRUB_COLOR_(NORMAL|HIGHLIGHT)=' "$ROOT/etc/default/grub" "$ROOT"/etc/default/grub.d/*.cfg && return 0
-    grep -qsE 'superusers|password|color_normal' "$ROOT"/etc/grub.d/40_custom "$ROOT"/etc/grub.d/41_custom "$ROOT"/boot/grub/custom.cfg "$ROOT"/boot/grub/user.cfg "$ROOT"/boot/grub2/user.cfg && return 0   # the places a person sets them
-    echo '    set color_normal=black/black'
+    cat <<'EOF'
+    if [ -z "$superusers" -a "$color_normal" = light-gray/black ]; then
+        if [ -z "$menu_color_normal" ]; then set menu_color_normal=light-gray/black; fi
+        export menu_color_normal
+        set color_normal=black/black
+    fi
+EOF
 }
 ply_theme() {   # ply_theme FILE [NAME] -> FILE with the Theme= line of [Daemon] set to NAME (none: taken out), every other line kept
     LC_ALL=C awk -v t="${2:-}" '

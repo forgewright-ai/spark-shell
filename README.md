@@ -132,7 +132,7 @@ for GRUB's menu and take the recovery entry under Advanced options, or
 start a rescue system. Then by hand, as root inside the installed one:
 
     rm /etc/default/grub.d/zz-spark-shell-quiet.cfg
-    rm /etc/grub.d/42_spark_shell_quiet
+    rm /etc/grub.d/99_spark_shell_quiet
     update-grub
     systemctl disable greetd
     systemctl enable getty@tty1

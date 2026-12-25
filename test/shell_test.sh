@@ -461,8 +461,8 @@ mkdir -p "$H/root/boot/grub"
 if [ -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] || grep -q 'spark-shell-quiet' "$H/root/etc/default/grub" 2>/dev/null; then
     echo 'linux /vmlinuz quiet loglevel=3' > "$H/root/boot/grub/grub.cfg"
 else echo 'linux /vmlinuz' > "$H/root/boot/grub/grub.cfg"; fi
-if [ -x "$H/root/etc/grub.d/42_spark_shell_quiet" ]; then echo '### BEGIN /etc/grub.d/42_spark_shell_quiet ###' >> "$H/root/boot/grub/grub.cfg"; sh "$H/root/etc/grub.d/42_spark_shell_quiet" >> "$H/root/boot/grub/grub.cfg"; fi
-[ ! -e "$H/twice" ] || echo '### BEGIN /etc/grub.d/42_spark_shell_quiet ###' >> "$H/root/boot/grub/grub.cfg"
+if [ -x "$H/root/etc/grub.d/99_spark_shell_quiet" ]; then echo '### BEGIN /etc/grub.d/99_spark_shell_quiet ###' >> "$H/root/boot/grub/grub.cfg"; sh "$H/root/etc/grub.d/99_spark_shell_quiet" >> "$H/root/boot/grub/grub.cfg"; fi
+[ ! -e "$H/twice" ] || echo '### BEGIN /etc/grub.d/99_spark_shell_quiet ###' >> "$H/root/boot/grub/grub.cfg"
 EOF
     printf '#!/bin/sh\necho "mkinitcpio $*" >> "%s/log"\n[ ! -e "%s/fail" ]\n' "$H" "$H" > "$H/lx/mkinitcpio"
     # the helper: has-profile fails once $H/gone is there, remove once $H/stuck is
@@ -3668,24 +3668,24 @@ qrow() { L check 2>&1 | grep '^[A-Za-z]* *quiet  ' || :; }
 screen_fixture
 _b0=$(root_sums); _f0=$(root_files)
 out=$(L quiet boot on --yes 2>&1 || :)
-_want="$(printf '%s\n' "$_f0" './etc/default/grub.d/zz-spark-shell-quiet.cfg' './etc/grub.d/42_spark_shell_quiet' './etc/initramfs-tools/conf.d/zz-spark-shell-quiet' \
+_want="$(printf '%s\n' "$_f0" './etc/default/grub.d/zz-spark-shell-quiet.cfg' './etc/grub.d/99_spark_shell_quiet' './etc/initramfs-tools/conf.d/zz-spark-shell-quiet' \
     './etc/plymouth/plymouthd.conf.spark-shell-orig' './etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-quiet.conf' \
     "$(for _w in spark-shell-quiet.plymouth entry.png bullet.png lock.png throbber-0001.png throbber-0002.png throbber-0003.png throbber-0004.png throbber-0005.png throbber-0006.png throbber-0007.png; do echo "./usr/share/plymouth/themes/spark-shell-quiet/$_w"; done)" | LC_ALL=C sort)"
 [ "$(root_files)" = "$_want" ] && [ "$(cat "$H/root/etc/plymouth/plymouthd.conf")" = "$(printf '[Daemon]\n# the distro theme\nTheme=spark-shell-quiet\nShowDelay=0')" ] \
-    && [ "$(grep -E '^(update-initramfs|update-grub)' "$H/log" | paste -sd, -)" = 'update-initramfs -u,update-grub' ] && grep -qx '### BEGIN /etc/grub.d/42_spark_shell_quiet ###' "$H/root/boot/grub/grub.cfg" \
+    && [ "$(grep -E '^(update-initramfs|update-grub)' "$H/log" | paste -sd, -)" = 'update-initramfs -u,update-grub' ] && grep -qx '### BEGIN /etc/grub.d/99_spark_shell_quiet ###' "$H/root/boot/grub/grub.cfg" \
     && sd_is en lock-unlock && grep -qx 'BOOT_SCREEN=yes' "$HOME/.config/spark-shell/config" && [ "$(printf '%s\n' "$out" | tail -1)" = 'The boot is quiet from the next boot.' ] \
     && ok "boot_screen_on_writes_exactly_the_listed_files (Debian): the theme, the GRUB lines, two files of the family's, the Theme line alone, the image then update-grub" || bad "boot_screen_on_writes_exactly_the_listed_files" "$out $(root_files) $(cat "$H/log")"
-_gs=$(sh "$H/root/etc/grub.d/42_spark_shell_quiet")
-printf '%s\n' "$_gs" | grep -qx 'if \[ "$timeout_style" = hidden \]; then' && printf '%s\n' "$_gs" | grep -qx 'set pager=0' && printf '%s\n' "$_gs" | grep -qx 'set pager=$spark_pager' \
+_gs=$(sh "$H/root/etc/grub.d/99_spark_shell_quiet")
+printf '%s\n' "$_gs" | grep -qx 'if \[ "$timeout_style" != menu \]; then' && printf '%s\n' "$_gs" | grep -qx 'set pager=0' && printf '%s\n' "$_gs" | grep -qx 'set pager=$spark_pager' \
     && printf '%s\n' "$_gs" | grep -qx 'echo "loading operating system ."' && printf '%s\n' "$_gs" | grep -qx 'echo "press ESC for boot menu"' && printf '%s\n' "$_gs" | grep -qx '    set timeout=-1' \
-    && [ "$(printf '%s\n' "$_gs" | tail -2 | paste -sd' ' -)" = 'set pager=$spark_pager fi' ] && [ "$(printf '%s\n' "$_gs" | grep -n 'color_normal\|press ESC' | cut -d: -f2- | paste -sd'|' -)" = 'set color_normal=light-gray/black|echo "press ESC for boot menu"|echo "press ESC for boot menu"|    set color_normal=black/black' ] \
-    && ok "boot screen: GRUB's two lines where its menu is hidden, the pager off for them and back before the menu, gray set before the ESC line, its own text black only after ours (Debian)" || bad "boot screen grub lines" "$_gs"
+    && [ "$(printf '%s\n' "$_gs" | tail -2 | paste -sd' ' -)" = 'set pager=$spark_pager fi' ] && [ "$(printf '%s\n' "$_gs" | grep -n 'color_normal\|superusers\|press ESC' | cut -d: -f2- | sed 's/^ *//' | paste -sd'|' -)" = 'echo "press ESC for boot menu"|echo "press ESC for boot menu"|if [ -z "$superusers" -a "$color_normal" = light-gray/black ]; then|if [ -z "$menu_color_normal" ]; then set menu_color_normal=light-gray/black; fi|export menu_color_normal|set color_normal=black/black' ] \
+    && ok "boot screen: GRUB's two lines unless the family shows its menu, the pager off for them and back, no color set by ours; black only over GRUB's own gray with no password, the menu's color kept and exported first (Debian)" || bad "boot screen grub lines" "$_gs"
 out=$(L quiet boot on --dry-run)
 [ "$(printf '%s\n' "$out" | tail -1)" = "Nothing to do" ] && ok "boot screen on again: Nothing to do" || bad "boot screen idempotent" "$out"
 [ "$(qrow)" = "ok     quiet        login loud, boot quiet, the boot screen, GRUB's messages hidden (spark-shell quiet boot off brings them back)" ] \
     && ok "check_row_boot_screen_on: one row, the boot screen and GRUB's messages hidden, off brings them back" || bad "check_row_boot_screen_on" "$(qrow)"
 out=$(L quiet boot off 2>&1 || :)
-[ "$(root_sums)" = "$_b0" ] && ! grep -q 42_spark_shell_quiet "$H/root/boot/grub/grub.cfg" && grep -qx 'BOOT_SCREEN=no' "$HOME/.config/spark-shell/config" && [ ! -e "$HOME/.local/state/spark-shell/boot-rebuild" ] \
+[ "$(root_sums)" = "$_b0" ] && ! grep -q 99_spark_shell_quiet "$H/root/boot/grub/grub.cfg" && grep -qx 'BOOT_SCREEN=no' "$HOME/.config/spark-shell/config" && [ ! -e "$HOME/.local/state/spark-shell/boot-rebuild" ] \
     && [ "$(qrow)" = "ok     quiet        login loud, boot loud" ] \
     && ok "boot_screen_off_restores_every_file_byte_for_byte (Debian): plymouthd.conf, grub and every other file as before, ours gone, the image and grub.cfg rebuilt; check: boot loud" || bad "boot_screen_off_restores_every_file_byte_for_byte" "$out $(printf '%s\n' "$_b0" | diff - "$(root_sums)")"
 # plymouthd.conf changed by someone after on: off puts the Theme line alone back; a plymouthd.conf that was not there goes again
@@ -3714,19 +3714,19 @@ out=$(L quiet boot on --yes 2>&1 || :)
 # the language and /etc/crypttab pick the pictures and the words, once, at on
 screen_fixture pt_BR.UTF-8; printf 'croot UUID=0a1b none luks,discard\n' > "$H/root/etc/crypttab"; printf 'LUKS header information\nVersion: 2\nTokens:\nDigests:\n  0: pbkdf2\n' > "$H/luks"
 L quiet boot on --yes >/dev/null 2>&1 || :
-sd_is pt_BR lock && grep -qx 'echo "carregando o sistema operacional ."' "$H/root/etc/grub.d/42_spark_shell_quiet" && grep -q 'luksDump .*/dev/disk/by-uuid/0a1b$' "$H/log" \
+sd_is pt_BR lock && grep -qx 'echo "carregando o sistema operacional ."' "$H/root/etc/grub.d/99_spark_shell_quiet" && grep -q 'luksDump .*/dev/disk/by-uuid/0a1b$' "$H/log" \
     && ok "the_language_picks_the_right_picture_set and crypttab_picks_the_right_words: pt_BR, one disk with a typed password, its header read once: disk password" || bad "language pt_BR" "$(ls "$sd" 2>&1; cat "$H/log")"
 printf 'croot UUID=0a1b none luks\nchome UUID=2c3d none luks\n' > "$H/root/etc/crypttab"
 [ "$(qrow)" = "FAIL   quiet        login loud, boot quiet, the boot screen's disk words no longer fit /etc/crypttab -- spark-shell quiet boot on again, or off" ] \
     && ok "check_row_words_no_longer_fit: a second disk after on" || bad "check_row_words_no_longer_fit" "$(qrow)"
 screen_fixture es_MX.UTF-8; printf 'croot UUID=0a1b none luks\nchome UUID=2c3d none luks\n' > "$H/root/etc/crypttab"; printf 'Version: 2\nTokens:\nDigests:\n' > "$H/luks"
 L quiet boot on --yes >/dev/null 2>&1 || :
-sd_is es lock-unlock && grep -qx 'echo "presione ESC para el men'"$(printf '\303\272')"' de arranque"' "$H/root/etc/grub.d/42_spark_shell_quiet" \
+sd_is es lock-unlock && grep -qx 'echo "presione ESC para el men'"$(printf '\303\272')"' de arranque"' "$H/root/etc/grub.d/99_spark_shell_quiet" \
     && ok "the_language_picks_the_right_picture_set (es) and crypttab_picks_the_right_words: two disks, unlock disk" || bad "language es" "$(ls "$sd" 2>&1)"
 screen_fixture de_DE.UTF-8; L quiet boot on --yes >/dev/null 2>&1 || :
 sd_is en lock-unlock && ok "the_language_picks_the_right_picture_set: any other language is English" || bad "language other" "$(ls "$sd" 2>&1)"
 # left alone, with one row: a disk that unlocks by itself, a header with a token or none read, a serial console
-alone() { [ ! -e "$sd" ] && [ ! -e "$H/root/etc/grub.d/42_spark_shell_quiet" ] && [ "$(cat "$H/root/etc/plymouth/plymouthd.conf")" = "$(printf '[Daemon]\n# the distro theme\nTheme=bgrt\nShowDelay=0')" ] && printf '%s\n' "$1" | grep -qx "skip   quiet        boot screen: left alone, $2"; }
+alone() { [ ! -e "$sd" ] && [ ! -e "$H/root/etc/grub.d/99_spark_shell_quiet" ] && [ "$(cat "$H/root/etc/plymouth/plymouthd.conf")" = "$(printf '[Daemon]\n# the distro theme\nTheme=bgrt\nShowDelay=0')" ] && printf '%s\n' "$1" | grep -qx "skip   quiet        boot screen: left alone, $2"; }
 screen_fixture; printf 'croot UUID=0a1b /etc/keys/root.key luks\n' > "$H/root/etc/crypttab"
 out=$(L quiet boot on --yes 2>&1 || :); alone "$out" 'a disk unlocks by itself' && [ -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] && ! grep -q luksDump "$H/log" \
     && ok "a_self_unlocking_disk_is_left_alone (a key file): one row, nothing of the screen, the plain quiet boot" || bad "self unlocking key file" "$out"
@@ -3768,7 +3768,7 @@ L quiet boot on --yes >/dev/null 2>&1 || :; [ -e "$sd" ] || bad "old to new" "no
 sed -i.bak 's/^BOOT_SCREEN=yes$/BOOT_SCREEN=no/' "$HOME/.config/spark-shell/config"; L on terminal --yes >/dev/null 2>&1 || :
 [ "$(root_sums)" = "$_b0" ] && ok "old_form_to_new_and_back: BOOT_SCREEN=no takes every file of the screen out, the plain quiet boot byte for byte" || bad "new to old" "$(printf '%s\n' "$_b0" | diff - "$(root_sums)")"
 L quiet boot on --yes >/dev/null 2>&1 || :; L quiet boot off >/dev/null 2>&1 || :
-[ ! -e "$sd" ] && [ ! -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] && [ ! -e "$H/root/etc/grub.d/42_spark_shell_quiet" ] && grep -qx 'Theme=bgrt' "$H/root/etc/plymouth/plymouthd.conf" \
+[ ! -e "$sd" ] && [ ! -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] && [ ! -e "$H/root/etc/grub.d/99_spark_shell_quiet" ] && grep -qx 'Theme=bgrt' "$H/root/etc/plymouth/plymouthd.conf" \
     && ok "old_form_to_new_and_off_leave_nothing_of_the_other" || bad "old_form_to_new_and_off" "$(root_files)"
 # the pinned sums: every file of asset/boot but draw.py, each as released
 cat > "$H/sums.sh" <<'SUMEOF'
@@ -3779,33 +3779,27 @@ screen_sums | while read -r _s _p; do [ "$(sha256_of "$REPO/asset/boot/$_p")" = 
 SUMEOF
 _bad=$(sh "$H/sums.sh" "$REPO" 2>&1)
 [ -z "$_bad" ] && ok "boot screen: every file of asset/boot pinned by its sha256 in screen_sums" || bad "boot screen sums" "$_bad"
-# GRUB's own text black: only where GRUB prints its line, never over a password or colors of yours, and the switch's off
+# GRUB's own text black: Debian, Arch, Void, openSUSE; never Ubuntu or Fedora or with the switch off; the menu's color kept
 cat > "$H/black.sh" <<'BLEOF'
 REPO=$1; ROOT=$2; . "$REPO/src/quiet.sh"; GRUB_TEXT_BLACK=${3:-yes}; grub_text_black
 BLEOF
 _bl() { SPARK_OS_RELEASE=$H/os-black sh "$H/black.sh" "$REPO" "$H/broot" "$@"; }
-mkdir -p "$H/broot/etc/default" "$H/broot/etc/grub.d"; : > "$H/broot/etc/default/grub"; printf '#!/bin/sh\nexec tail -n +3 $0\n' > "$H/broot/etc/grub.d/40_custom"
 _bok=''
-for _bi in debian arch void opensuse-tumbleweed; do printf 'ID=%s\n' "$_bi" > "$H/os-black"; [ "$(_bl)" = '    set color_normal=black/black' ] || _bok="$_bok $_bi"; done
+for _bi in debian arch void opensuse-tumbleweed; do printf 'ID=%s\n' "$_bi" > "$H/os-black"; _bo=$(_bl)
+    printf '%s\n' "$_bo" | grep -qx '        if \[ -z "$menu_color_normal" \]; then set menu_color_normal=light-gray/black; fi' || _bok="$_bok $_bi:menu-color"
+    printf '%s\n' "$_bo" | grep -qx '        export menu_color_normal' || _bok="$_bok $_bi:export"
+    [ "$(printf '%s\n' "$_bo" | grep -n 'menu_color_normal\|black/black$' | cut -d: -f1 | paste -sd' ' -)" = '2 3 4' ] || _bok="$_bok $_bi:order"
+done
 for _bi in ubuntu fedora; do printf 'ID=%s\n' "$_bi" > "$H/os-black"; [ -z "$(_bl)" ] || _bok="$_bok $_bi"; done
 printf 'ID=debian\n' > "$H/os-black"; [ -z "$(_bl no)" ] || _bok="$_bok switch-off"
-printf 'set superusers="root"\npassword_pbkdf2 root grub.pbkdf2.sha512.10000.AA\n' >> "$H/broot/etc/grub.d/40_custom"; [ -z "$(_bl)" ] || _bok="$_bok password"
-printf '#!/bin/sh\nexec tail -n +3 $0\n' > "$H/broot/etc/grub.d/40_custom"; echo 'GRUB_COLOR_NORMAL="green/black"' > "$H/broot/etc/default/grub"; [ -z "$(_bl)" ] || _bok="$_bok colors"
-[ -z "$_bok" ] && ok "grub_text_black: Debian, Arch, Void and openSUSE; never Ubuntu or Fedora, a GRUB with a password or text colors of yours, or with the switch off" || bad "grub_text_black" "$_bok"
-# a GRUB with a password or colors set before our file: our file sets no color at all and hides nothing
-for _gp in superusers colors; do
-    screen_fixture
-    if [ $_gp = superusers ]; then mkdir -p "$H/root/etc/grub.d"; printf '#!/bin/sh\nexec tail -n +3 $0\nset superusers="root"\npassword_pbkdf2 root grub.pbkdf2.sha512.x\n' > "$H/root/etc/grub.d/40_custom"
-    else echo 'GRUB_COLOR_NORMAL="green/black"' >> "$H/root/etc/default/grub"; fi
-    L quiet boot on --yes >/dev/null 2>&1 || :
-    _gs=$(sh "$H/root/etc/grub.d/42_spark_shell_quiet" 2>/dev/null)
-    [ -n "$_gs" ] && ! printf '%s\n' "$_gs" | grep -q 'color' && sd_is en lock-unlock && [ "$(qrow)" = "ok     quiet        login loud, boot quiet, the boot screen" ] \
-        && ok "boot screen: a GRUB with a $_gp of its own: our file sets no color at all, hides nothing, and check says nothing of it" || bad "boot screen grub $_gp" "$_gs $(qrow)"
-done
-# GRUB 2.16's own 00_header names "set superusers": never read as a password of the person's
-screen_fixture; mkdir -p "$H/root/etc/grub.d"; printf '#!/bin/sh\n# if [ "x${GRUB_SUPERUSERS}" != x ]; then echo "set superusers=..." fi\n' > "$H/root/etc/grub.d/00_header"
-L quiet boot on --yes >/dev/null 2>&1 || :
-grep -qx '    set color_normal=black/black' "$H/root/etc/grub.d/42_spark_shell_quiet" && ok "boot screen: GRUB's own 00_header, which names set superusers, is not a password" || bad "00_header" "$(cat "$H/root/etc/grub.d/42_spark_shell_quiet")"
+[ -z "$_bok" ] && ok "grub_text_black: Debian, Arch, Void and openSUSE keep the menu's color in two lines (set if empty, exported) before the black; never Ubuntu or Fedora, or with the switch off" || bad "grub_text_black" "$_bok"
+# GRUB_FAMILY_MENU no: the tested reference's wait of 0 always, no guard
+cat > "$H/fam.sh" <<'BLEOF'
+REPO=$1; ROOT=$2; . "$REPO/src/quiet.sh"; GRUB_FAMILY_MENU=no; grub_screen en
+BLEOF
+_fm=$(SPARK_OS_RELEASE=$H/os-black sh "$H/fam.sh" "$REPO" "$H/broot")
+! printf '%s\n' "$_fm" | grep -q 'timeout_style" != menu' && [ "$(printf '%s\n' "$_fm" | tail -2 | paste -sd' ' -)" = 'set pager=$spark_pager END' ] \
+    && ok "boot screen: GRUB_FAMILY_MENU=no drops the guard for a menu the family shows, one line to change" || bad "family menu switch" "$_fm"
 # after the rebuild: our part exactly once in grub.cfg and GRUB's script check passed, else all put back
 for _gq in twice check; do
     screen_fixture; _b0=$(root_sums)
@@ -3831,7 +3825,7 @@ void_screen() {   # void_screen [RCLOCAL-TEXT] -- a Void with GRUB, runit, an ex
 vfiles() { (cd "$H/root" && find ./etc ./usr ./boot -type f ! -path ./boot/grub/grub.cfg 2>/dev/null | LC_ALL=C sort | while IFS= read -r _vf; do printf '%s %s\n' "$(cksum < "$_vf")" "$_vf"; done); }
 void_screen; _b0=$(vfiles); _m0=$(ls -l "$H/root/etc/rc.local" | cut -c1-10); _kv=$(uname -r)
 out=$(L quiet boot on --yes 2>&1 || :)
-sd_is es lock-unlock && [ -f "$H/root/etc/grub.d/42_spark_shell_quiet" ] && [ "$(cat "$H/root/etc/dracut.conf.d/zz-spark-shell-quiet.conf")" = 'add_dracutmodules+=" plymouth "' ] \
+sd_is es lock-unlock && [ -f "$H/root/etc/grub.d/99_spark_shell_quiet" ] && [ "$(cat "$H/root/etc/dracut.conf.d/zz-spark-shell-quiet.conf")" = 'add_dracutmodules+=" plymouth "' ] \
     && [ ! -e "$H/root/etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-quiet.conf" ] && grep -qx 'Theme=spark-shell-quiet' "$H/root/etc/plymouth/plymouthd.conf" \
     && [ "$(cat "$H/root/etc/rc.local")" = "$(printf '%s\n' '# Default rc.local for void; add your custom commands here.' 'echo mine > /run/mine' 'timeout 5 plymouth quit --retain-splash >/dev/null 2>&1 || : #spark-shell-quiet#')" ] \
     && [ "$(ls -l "$H/root/etc/rc.local" | cut -c1-10)" = "$_m0" ] && [ "$(grep -E '^(dracut|update-grub)' "$H/log" | paste -sd, -)" = "dracut -f $H/root/boot/initramfs-$_kv.img $_kv,update-grub" ] \
