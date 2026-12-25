@@ -238,7 +238,10 @@ firewall_check() {   # the firewall row of check
 firewall_rule_needed() { [ ! -d "$ROOT/run/systemd/seats" ]; }   # no logind here (elogind makes the folder too): polkit sees no active session
 firewall_rule_apply() {   # the status read's rule where no logind says who sits at the screen; as storage_apply writes the drives' rule
     firewall_rule_needed || { firewall_rule_off on; return 0; }   # a logind is here now: the rule this code wrote goes, and its rows name on
-    [ -d "$STATE_DIR/firewall.helper" ] || [ "$MODE:${_np_would:-}" = dry:firewall ] || return 0   # the helper it lets you ask is not here, nor would be
+    if [ ! -d "$STATE_DIR/firewall.helper" ]; then   # the helper it lets you ask is not here: a dry run that puts it in place says the rule too, unlooked at (#514)
+        [ "$MODE:${_np_would:-}" != dry:firewall ] || need firewall "let $(id -un) read the firewall's status: /$FIREWALL_RULE (polkit, sudo)"
+        return 0
+    fi
     render_sed "s|@USER@|$(esc "$(id -un)")|g" "$REPO/template/$FIREWALL_RULE" > "$TMP/firewall.rules"; _fr=$(cksum < "$TMP/firewall.rules")
     _recorded=$(cat "$STATE_DIR/firewall.polkit" 2>/dev/null) || _recorded=''
     _frs=$(rule_standing "$ROOT/$FIREWALL_RULE" "$_recorded" "$_fr")

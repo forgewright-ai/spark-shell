@@ -6989,7 +6989,7 @@ _rcwalk() {
         [ -n "$_rwe" ] || continue
         case $_rwe in
             /*) ! printf '%s\n' "$1" | grep '^would ' | grep -qF "$_rwe" || continue ;;
-            *) ! printf '%s\n' "$1" | grep -q "^would .*add $me to the ${_rwe%%:*} group" || continue ;;
+            *) ! printf '%s\n' "$1" | grep -qE "^would .*add $me to the (native )?${_rwe%%:*} group" || continue ;;
         esac
         # shellcheck disable=SC2254   # the map's patterns are globs
         _rws=$(printf '%s\n' "$_rcmap" | while read -r _rwp _rwl; do case $_rwe in ($_rwp) echo "$_rwl"; break ;; esac; done)
@@ -7011,17 +7011,18 @@ _rcwalk() {
 # puts their commands in place, as root through a sudo stand-in); a dry run names each step that waits on them
 clean_debian
 mv "$H/.local/bin/bluetoothctl" "$H/bt.kept" 2>/dev/null || :; rm -f "$H/lx/nft" "$H/lx/pkexec"
+without_tools "$H/nopk" nft pkexec pkaction bluetoothctl pipewire   # the host's own are not this machine's
 printf '#!/bin/sh\n[ ! -e "%s/pkgs.in" ] || echo "install ok installed"\n' "$H" > "$H/lx/dpkg-query"
 cat > "$H/lx/apt-get" <<EOF
 #!/bin/sh
 echo "apt-get \$*" >> "$H/log"
-case " \$* " in *" install "*) : > "$H/pkgs.in"; printf '#!/bin/sh\nexit 0\n' > "$H/lx/nft"; cp "$H/lx/nft" "$H/lx/pkexec"; chmod +x "$H/lx/nft" "$H/lx/pkexec"; [ ! -e "$H/bt.kept" ] || cp "$H/bt.kept" "$H/.local/bin/bluetoothctl" ;; esac
+case " \$* " in *" install "*) : > "$H/pkgs.in"; printf '#!/bin/sh\nexit 0\n' > "$H/lx/nft"; cp "$H/lx/nft" "$H/lx/pkexec"; chmod +x "$H/lx/nft" "$H/lx/pkexec"; [ ! -e "$H/bt.kept" ] || cp "$H/bt.kept" "$H/lx/bluetoothctl" ;; esac
 exit 0
 EOF
 printf '#!/bin/sh\ncase $1 in -n|-v) shift; [ "$1" != true ] || exit 0 ;; esac\nexec "$@"\n' > "$H/lx/sudo"
 chmod +x "$H/lx"/*
-rc=0; outd=$(L on desktop --dry-run </dev/null 2>&1) || rc=$?
-rc2=0; outy=$(L on desktop --yes </dev/null 2>&1) || rc2=$?
+rc=0; outd=$(PATH=$H/nopk L on desktop --dry-run </dev/null 2>&1) || rc=$?
+rc2=0; outy=$(PATH=$H/nopk L on desktop --yes </dev/null 2>&1) || rc2=$?
 _rcs=$(root_listed "$outy"); _rcg=$(_rcwalk "$outd" "$_rcs")
 [ "$rc:$rc2" = 0:0 ] && [ -e "$H/pkgs.in" ] && [ -z "$_rcg" ] && printf '%s\n' "$_rcs" | grep -qx '/etc/polkit-1/rules.d/50-spark-shell-firewall.rules' \
     && printf '%s\n' "$outd" | grep -qx 'would  firewall     the native firewall helper and polkit policy, once nftables is installed (the packages, sudo)' \
