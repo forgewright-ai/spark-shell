@@ -174,6 +174,102 @@ printing_group() {   # the person who ran the step joins lpadmin, where CUPS giv
     for _g in $_ug; do [ "$_g" = root ] || ! printf '%s\n' "$_sg" | grep -qxF -- "$_g" || return 0; done
     key printing-admin-only; key keep
 }
+# --- network discovery (src/printers.sh discovery_step): avahi-daemon looks for printers and scanners on the network
+# and announces nothing of this computer. It runs on a settings file of ours, never the person's avahi-daemon.conf:
+# systemd starts it with our file through a drop-in, runit through a service folder of ours. Off names both systemd
+# units, the service and its socket (the socket alone could start it again). Our firewall lets in only what discovery
+# needs while it is on, through the firewall's own helper (firewall_root.py discovery): on is the service, then the
+# rule; off is the rule, then the service
+AVAHI_CONF=$R/etc/spark-shell/avahi-daemon.conf
+AVAHI_DROPIN=$R/etc/systemd/system/avahi-daemon.service.d/spark-shell.conf
+AVAHI_SV=$R/etc/sv/spark-shell-avahi
+FIREWALL_HELPER=$R/usr/libexec/spark-shell/firewall/firewall_root.py
+avahi_conf() {   # our settings: look for others' services, publish nothing, no wide area, no reflector
+    printf '%s\n' '# spark-shell network discovery: written and removed by its step' \
+        '[server]' 'use-ipv4=yes' 'use-ipv6=yes' 'ratelimit-interval-usec=1000000' 'ratelimit-burst=1000' \
+        '[wide-area]' 'enable-wide-area=no' \
+        '[publish]' 'disable-publishing=yes' 'disable-user-service-publishing=yes' 'publish-hinfo=no' 'publish-workstation=no' \
+        '[reflector]' 'enable-reflector=no'
+}
+avahi_dropin() { printf '%s\n' '[Service]' 'ExecStart=' "ExecStart=/usr/sbin/avahi-daemon -s -f ${AVAHI_CONF#"$R"}"; }
+avahi_run() { printf '%s\n' '#!/bin/sh' 'sv check dbus >/dev/null || exit 1' "exec /usr/bin/avahi-daemon -s -f ${AVAHI_CONF#"$R"}"; }
+ours_write() {   # ours_write PATH MODE WRITER -- root's, not writable by others, whole or not at all
+    mkdir -p "${1%/*}" && chmod 0755 "${1%/*}" && "$3" > "$1.new" && chmod "$2" "$1.new" \
+        && { [ "$(id -u)" != 0 ] || chown root:root "$1.new"; } && mv -f "$1.new" "$1" || { rm -f "$1.new"; return 1; }
+}
+ours_remove() {   # ours_remove PATH WRITER -- a file we wrote goes; one changed since stays, and is said
+    [ -e "$1" ] || [ -L "$1" ] || return 0
+    if [ -f "$1" ] && [ ! -L "$1" ] && [ "$("$2")" = "$(cat "$1")" ]; then rm -f "$1"; rmdir "${1%/*}" 2>/dev/null || :
+    else key discovery-kept "${1#"$R"}"; fi
+}
+avahi_running() { pgrep -x avahi-daemon >/dev/null 2>&1; }
+discovery_rule() {   # discovery_rule on|off [check] -> our firewall's answer: none, same, ready, confirmed, left (network
+    # finishes it), changed (rules changed outside it) or failed; old: an installed helper older than the rule
+    [ -f "$FIREWALL_HELPER" ] || { echo none; return 0; }   # our firewall was never set up here
+    _dro=$("$FIREWALL_HELPER" discovery "$@" 2>/dev/null) || :
+    case $_dro in
+        *'"status":"none"'*) echo none ;; *'"status":"same"'*) echo same ;; *'"status":"ready"'*) echo ready ;;
+        *'"status":"confirmed"'*) echo confirmed ;; *'"status":"left"'*) echo left ;; *'"status":"changed"'*) echo changed ;;
+        *) "$FIREWALL_HELPER" discovery on check >/dev/null 2>&1 && echo failed || echo old ;;
+    esac
+}
+discovery_pending() { key discovery-pending; [ "$1" != left ] || key discovery-finish; }   # network finishes a trial or a change cut short
+discovery_back() {   # discovery_back INIT -- the service off, both units named, and only the files we wrote gone
+    case $1 in
+        systemd) systemctl disable --now avahi-daemon.socket avahi-daemon.service >/dev/null 2>&1 || :
+            ours_remove "$AVAHI_DROPIN" avahi_dropin; systemctl daemon-reload >/dev/null 2>&1 || : ;;
+        runit) { [ ! -e "$R/var/service/spark-shell-avahi" ] && [ ! -L "$R/var/service/spark-shell-avahi" ]; } || { sv down "$R/var/service/spark-shell-avahi" >/dev/null 2>&1 || :; rm -f "$R/var/service/spark-shell-avahi"; }
+            ours_remove "$AVAHI_SV/run" avahi_run; rm -rf "$AVAHI_SV/supervise"; rmdir "$AVAHI_SV" 2>/dev/null || : ;;
+    esac
+    ours_remove "$AVAHI_CONF" avahi_conf
+}
+discovery_failed() { [ -z "${1:-}" ] || key discovery-silent avahi-daemon; discovery_back "$_init"; key discovery-back; exit 1; }
+step_discovery_on() {   # step_discovery_on PM INIT PACKAGE... -- installed where missing, started now and with the computer on our file, then the rule
+    [ "$#" -ge 3 ] || { key bad-argument; exit 2; }
+    case $2 in systemd|runit) ;; *) key bad-argument; exit 2 ;; esac
+    _pm=$1; _init=$2; shift 2
+    # before anything: an older firewall helper, or our firewall in the middle of a change, changes nothing
+    _drc=$(discovery_rule on check)
+    case $_drc in old) key discovery-helper-old; key discovery-run-desktop; exit 1 ;; left|changed) discovery_pending "$_drc"; exit 1 ;; failed) key discovery-back; exit 1 ;; esac
+    # the person's own avahi-daemon, linked or running: ours is not started and theirs is not changed
+    if avahi_running || { [ "$_init" = runit ] && { [ -e "$R/var/service/avahi-daemon" ] || [ -L "$R/var/service/avahi-daemon" ]; }; }; then key discovery-theirs; exit 1; fi
+    ours_write "$AVAHI_CONF" 0644 avahi_conf || exit 1
+    if [ "$_init" = systemd ]; then   # the drop-in first: a package that starts the service at install starts it on our file
+        { ours_write "$AVAHI_DROPIN" 0644 avahi_dropin && systemctl daemon-reload; } || discovery_failed
+    fi
+    installs "$_pm" "$@" || discovery_failed
+    key starting avahi-daemon
+    case $_init in
+        systemd) systemctl enable avahi-daemon.socket avahi-daemon.service && systemctl restart avahi-daemon.service ;;
+        runit) ours_write "$AVAHI_SV/run" 0755 avahi_run && starts runit dbus >/dev/null && starts runit spark-shell-avahi >/dev/null ;;
+    esac || discovery_failed silent
+    _t=0
+    until avahi_running; do [ "$_t" -lt "${STEP_SETTLE:-30}" ] || discovery_failed silent; sleep 1; _t=$((_t + 1)); done
+    _drc=$(discovery_rule on)
+    case $_drc in
+        none|same|confirmed) ;;
+        left|changed) discovery_pending "$_drc"; discovery_failed ;;
+        old) key discovery-helper-old; key discovery-run-desktop; discovery_failed ;;
+        *) discovery_failed ;;   # a failed rule: the service goes back off
+    esac
+}
+step_discovery_off() {   # step_discovery_off INIT -- the rule out, then the service and its socket off, also after a restart
+    [ "$#" -eq 1 ] || { key bad-argument; exit 2; }
+    case $1 in systemd|runit) ;; *) key bad-argument; exit 2 ;; esac
+    _init=$1
+    case $(discovery_rule off check) in old) key discovery-helper-old; key discovery-run-desktop; exit 1 ;; esac
+    case $(discovery_rule off) in none|same|confirmed) ;; *) key discovery-rule-left ;; esac   # the service stops all the same
+    if [ "$_init" = runit ] && { [ -e "$R/var/service/avahi-daemon" ] || [ -L "$R/var/service/avahi-daemon" ]; }; then   # the person's own, turned off at their word
+        sv down "$R/var/service/avahi-daemon" >/dev/null 2>&1 || :; rm -f "$R/var/service/avahi-daemon"
+    fi
+    discovery_back "$_init"
+    _t=0
+    while avahi_running; do [ "$_t" -lt "${STEP_SETTLE:-30}" ] || { key discovery-silent avahi-daemon; exit 1; }; sleep 1; _t=$((_t + 1)); done
+}
+step_discovery() {   # step_discovery on PM INIT PACKAGE... | off INIT
+    _dw=${1:-}; [ "$#" -eq 0 ] || shift
+    case $_dw in on) step_discovery_on "$@" ;; off) step_discovery_off "$@" ;; *) key bad-argument; exit 2 ;; esac
+}
 [ "$#" -ge 1 ] || { key bad-argument; exit 2; }
 [ "$*" != cups-local ] || { cups_local; exit; }   # the check alone, as CI reads each family's own cupsd.conf
 word "$@"
@@ -181,5 +277,6 @@ _step=$1; shift
 case $_step in
     wifi) step_wifi "$@" ;;
     printing) step_printing "$@" ;;
+    discovery) step_discovery "$@" ;;
     *) key bad-argument; exit 2 ;;
 esac

@@ -634,6 +634,7 @@ provide_call_listed() {   # provide_call_listed ID -- the rows the host has are 
         [ "$PROVIDE_PAGE:$_name" != system:about_site ] || provide_system_page details >> "$TMP/rows.json"   # about's page: its project row
         case $PROVIDE_PAGE:$_name in printers:printers_test|printers:printers_pause|printers:printers_resume|printers:printers_remove)   # a printer's page
             printer_status 2>/dev/null | jq -r '.queues[]?.name' 2>/dev/null | while IFS= read -r _pqn; do provide_printers_page "$_pqn"; done >> "$TMP/rows.json" ;; esac
+        case $PROVIDE_PAGE:$_name in printers:printers_discovery_on|printers:printers_discovery_off) provide_printers_add >> "$TMP/rows.json" ;; esac   # the add page's switch
         case $PROVIDE_PAGE:$_name in scanners:scanners_document|scanners:scanners_photo)   # a scanner's page
             scanner_status 2>/dev/null | jq -r '.scanners[]?.id' 2>/dev/null | while IFS= read -r _sci; do provide_scanner_page "$_sci"; done >> "$TMP/rows.json" ;; esac
         case $PROVIDE_PAGE:$_name in storage:storage_login|storage:storage_forget) netdrive_rows | cut -d "$US" -f1 | while IFS= read -r _nda; do provide_netdrive_page "$_nda"; done >> "$TMP/rows.json" ;; esac   # a network drive's page

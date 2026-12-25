@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- printers: CUPS's queues and jobs, the printers its backends find, and each queue's page
 # sets: PRINTERS_JQ
-# reads: OS PANEL_CACHE PANEL_DOT PANEL_RING PM REPO SCRUB_JQ STATE_DIR TMP
+# reads: OS PANEL_CACHE PANEL_DOT PANEL_RING PM REPO ROOT SCRUB_JQ STATE_DIR TAB TMP
 # lib/printers.py reads CUPS each time and decides nothing CUPS does not: CUPS's own
 # authorization says who may add, remove, pause or resume a queue. A preference is the
 # account's own (lpoptions), and a printer added is never shared on the network
@@ -28,6 +28,8 @@ printer_found() { panel_kept printers.found 300 printer_found_now; }   # five mi
 printer_act() {   # the panel's printers step: _a and _arg -> its receipt; 1 when not done
     case $_a in
         setup) printers_step ;;
+        discovery-on) discovery_step on ;;
+        discovery-off) discovery_step off ;;
         find) panel_forget printers.found
             printer_found > "$TMP/printers.found" 2> "$TMP/printers.error" || { scrub_text < "$TMP/printers.error"; return 1; }
             _pfn=$(jq '.printers | length' "$TMP/printers.found"); case $_pfn in 0) echo "$(tl "no printer found")" ;; *) echo "$(tln "$_pfn" "%d printer found" "%d printers found")" ;; esac ;;
@@ -42,7 +44,7 @@ printer_act() {   # the panel's printers step: _a and _arg -> its receipt; 1 whe
 }
 printer_gate() {   # printer_gate ACTION ARG -> ARG when its shape is a printers step the rows cannot list (exit 0), else why not
     case $1 in
-        find|setup) echo ''; return 0 ;;
+        find|setup|discovery-on|discovery-off) echo ''; return 0 ;;
         add) case ${2%% *} in ''|*[[:space:][:cntrl:]]*) echo "$(tl 'printers add takes an address or a URI, no space')"; return 1 ;; esac
             [ -z "$(printf '%s' "${2#"${2%% *}"}" | tr ' ' '\n' | grep -v -e '^$' -e '^name=.' -e '^driver=.')" ] || { echo "$(tl 'printers add takes an address, then name= or driver=')"; return 1; } ;;
         option) case $2 in ?*' setting='?*' value='?*) ;; *) echo "$(tl 'printers option takes a printer, setting= and value=')"; return 1 ;; esac ;;
@@ -150,7 +152,7 @@ provide_printers_page() {   # provide_printers_page NAME -> one printer's page: 
 provide_printers_add() {   # -> add a printer: each printer found, add by address, find printers
     _ppe=''; printer_found > "$TMP/printers.found" 2> "$TMP/printers.error" || { _ppe=$(scrub_text < "$TMP/printers.error"); echo '{"printers": []}' > "$TMP/printers.found"; }
     _ppn=$(jq '.printers // [] | length' "$TMP/printers.found")
-    jq -c --slurpfile T "$(lang_json)" --arg error "$_ppe" --arg count "$(tln "${_ppn:-0}" '%d printer found' '%d printers found')" "$PRINTERS_JQ"'
+    jq -c --slurpfile T "$(lang_json)" --argjson discovery "$(discovery_row)" --arg error "$_ppe" --arg count "$(tln "${_ppn:-0}" '%d printer found' '%d printers found')" "$PRINTERS_JQ"'
         def scrub: '"$SCRUB_JQ"';
         def kind: (if .kind == "usb" then "usb" elif .driverless then "network, driverless" | tr else "network" end) + (if .like != "" then (.like as $x | ", may be %s" | trf($x)) else "" end);
         (.printers // []) as $ps | ($ps | length) as $n
@@ -161,6 +163,7 @@ provide_printers_add() {   # -> add a printer: each printer found, add by addres
                      + (if .added != "" then {columns: [(.added as $x | "added as %s" | trf($x)) | scrub], muted: true}
                         else {columns: [kind | scrub], tool: tool("printers_add"; {address: .uri})} end) + {end: true} | row]   # its kind at the end of the row: a long name stays whole (group four)
                   + (if $error == "" and ($ps | length) == 0 then [{id: "printers:found:none", text: ("no printer found on the network or usb" | tr), muted: true} | row] else [] end)
+                  + $discovery
                   + [({id: "printers:address", text: ("add by address" | tr), tool: {name: "printers_add", arguments: {}, ask: ["address"]}} | row),
                      ({id: "printers:find", text: ("find printers" | tr), tool: tool("printers_find"; {})} | row)])}' "$TMP/printers.found"
 }
@@ -201,6 +204,64 @@ printers_step() {   # the step "set up printing" in its terminal window, a perso
         printf 'forget\t%s\n' "$(printers_admin_kept)"   # CUPS's no kept for this session: asked again once the step ends well
     } > "$TMP/step.plan"
     system_step printing "$TMP/step.plan"
+}
+# Network discovery (the design's switch, on printing's add page and on network): avahi-daemon looks for printers and
+# scanners and announces nothing of this computer (lib/step_root.sh step_discovery). Off on a new install; a person turns
+# it on and off, each a step in its terminal window with a typed yes; a model never does. The switch reads the service,
+# never what was pressed: on and ours, on from before (the service runs and is not ours), or off
+discovery_state() {   # -> on | before | off
+    case $(init_shape) in
+        systemd) systemctl is-active -q avahi-daemon.service 2>/dev/null || systemctl is-active -q avahi-daemon.socket 2>/dev/null || { echo off; return 0; }
+            if [ -f "$ROOT/etc/systemd/system/avahi-daemon.service.d/spark-shell.conf" ]; then echo on; else echo before; fi ;;
+        runit) if [ -L "$ROOT/var/service/spark-shell-avahi" ] && [ ! -L "$ROOT/var/service/avahi-daemon" ]; then echo on
+            elif [ -L "$ROOT/var/service/avahi-daemon" ] || pgrep -x avahi-daemon >/dev/null 2>&1; then echo before
+            else echo off; fi ;;
+        *) echo off ;;
+    esac
+}
+discovery_step_state() {   # -> step | admin | family
+    [ -n "${PKG_DISCOVERY:-}" ] && [ "$OS" = Linux ] || { echo family; return 0; }
+    case $(init_shape) in systemd|runit) ;; *) echo family; return 0 ;; esac
+    step_admin || { echo admin; return 0; }
+    echo step
+}
+discovery_row() {   # -> the switch as a list of rows: on, off, on from before (its fact line under it), or a fact
+    _drs=$(discovery_step_state); _drv=$(discovery_state)
+    jq -cn --slurpfile T "$(lang_json)" --arg step "$_drs" --arg state "$_drv" "$PRINTERS_JQ"'
+        if $step == "admin" then [{id: "printers:discovery", text: ("network discovery" | tr), columns: ["needs an administrator" | tr], muted: true, row_kind: "fact"} | row]
+        elif $step != "step" then [{id: "printers:discovery", text: ("network discovery" | tr), columns: ["not set up from here" | tr], muted: true, row_kind: "fact"} | row]
+        else [{id: "printers:discovery", text: ("network discovery" | tr), row_kind: "switch", group: "",
+               switch: {on: ($state != "off"), turn_on: tool("printers_discovery_on"; {}), turn_off: tool("printers_discovery_off"; {})}} | row]
+             + (if $state == "before" then [{id: "printers:discovery:before", text: ("this computer'"'"'s name is shown on the network" | tr), muted: true} | row] else [] end) end'
+}
+discovery_lost() {   # -> the printers added from the network's list, a name a line: a dnssd or .local device, never a usb one
+    command -v lpstat >/dev/null 2>&1 || return 0
+    LC_ALL=C lpstat -v 2>/dev/null | sed -n 's/^device for \([^:]*\): \(.*\)$/\1	\2/p' | while IFS="$TAB" read -r _dln _dlu; do
+        case $_dlu in dnssd://*|*.local/*|*.local:*) printf '%s\n' "$_dln" ;; esac
+    done | scrub_text
+}
+discovery_step() {   # discovery_step on|off -- the step in its terminal window, a person's alone
+    [ "$(discovery_step_state)" = step ] || { echo "$(tl 'not set up from here')"; return 1; }
+    case $1:$(discovery_state) in on:off|off:on|off:before) ;; *) echo "$(tl 'not set up from here')"; return 1 ;; esac
+    if [ "$1" = on ]; then
+        {
+            printf 'say\t%s\n' "$(tl 'turn on network discovery')"
+            [ -x "$ROOT/usr/sbin/avahi-daemon" ] || [ -x "$ROOT/usr/bin/avahi-daemon" ] || printf 'say\t%s\n' "$(tl 'installs %s' "$PKG_DISCOVERY")"
+            printf 'say\t%s\n' "$(tl 'starts %s now and with the computer' avahi-daemon)" "$(tl 'looks for printers and scanners on the network')" \
+                "$(tl "this computer's name is not shown on the network")" "$(tl 'while on, listens on every network this computer joins')"
+            printf 'arg\t%s\n' on "$PM" "$(init_shape)" $PKG_DISCOVERY
+            printf 'ask\t%s\n' "$(tl 'network discovery is not turned on without a typed yes')"
+        } > "$TMP/step.plan"
+    else
+        {
+            printf 'say\t%s\n' "$(tl 'turn off network discovery')" "$(tl 'stops %s, also after a restart' avahi-daemon)"
+            discovery_lost | while IFS= read -r _dsl; do printf 'say\t%s\n' "$(tl '%s stops printing: it was added from the list' "$_dsl")"; done
+            printf 'say\t%s\n' "$(tl 'scanners on the network are no longer listed')" "$(tl 'what was added by address keeps working')"
+            printf 'arg\t%s\n' off "$(init_shape)"
+            printf 'ask\t%s\n' "$(tl 'network discovery is not turned off without a typed yes')"
+        } > "$TMP/step.plan"
+    fi
+    system_step discovery "$TMP/step.plan"
 }
 printers_admin_kept() { printf '%s\n' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-printers.admin"; }   # CUPS said no to this account: kept for the session, forgotten when a step of printing ends well (CUPS reads the group on every request)
 printers_failed() { [ -f "$STATE_DIR/system/step.printing.failed" ]; }   # the step ran and CUPS still does not answer

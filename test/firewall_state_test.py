@@ -413,5 +413,188 @@ class Lifecycle(unittest.TestCase):
         self.assertEqual(self.domain.state['retired']['pending']['receipt'], 'b' * 64)
 
 
+# v0.238.3's policy check, as an older installed helper holds it: the four keys exactly
+OLDER = """
+def validate(policy):
+    if (not isinstance(policy, dict) or set(policy) != {'enabled', 'inbound', 'outbound', 'rules'}
+            or type(policy['enabled']) is not bool or policy['inbound'] not in ('accept', 'drop')
+            or policy['outbound'] not in ('accept', 'drop') or not isinstance(policy['rules'], list)):
+        raise Refused('provide a complete, bounded managed firewall policy')
+    return policy
+"""
+
+
+class Discovery(unittest.TestCase):
+    """Network discovery's rule: a key of the stored policy, stored only while on, filled in by the helper, flipped by
+    the step's root entry alone, and compiled after the person's rules and before the default"""
+
+    def setUp(self):
+        self.on = dict(POLICY_OFF, enabled=True)
+        self.journal = Mock()
+        self.journal.read.return_value = None
+        self.domain = state.Firewall(self.journal, Mock(), Mock(), Mock())
+
+    def test_the_key_is_stored_only_when_true_and_a_journal_of_today_stays_valid(self):
+        from firewall import validate, discovery
+        self.assertEqual(validate(self.on), self.on)   # v0.238.3's policy, read by the new helper
+        self.assertEqual(validate(dict(self.on, discovery=True))['discovery'], True)
+        for bad in (False, 'yes', 1, None):
+            with self.subTest(bad=bad), self.assertRaises(Refused):
+                validate(dict(self.on, discovery=bad))
+        self.assertNotIn('discovery', discovery(dict(self.on, discovery=True), False))
+        spec = specification(POLICY_OFF, self.on)   # a v0.238.3 journal's current record
+        journal = {'version': 1, 'current': {'spec': spec, 'confirmed': True, 'binding': observation(spec)['binding'],
+                   'layout': 'a' * 64, 'receipt': 'c' * 64}, 'pending': None, 'last': None}
+        with patch.object(state, 'validate_binding'):
+            self.assertEqual(state.record(journal)['current']['spec']['candidate'], self.on)
+
+    def test_an_older_helper_refuses_a_journal_with_the_key_and_writes_nothing(self):
+        older = {'Refused': Refused}
+        exec(OLDER, older)
+        older['validate'](self.on)
+        with self.assertRaises(Refused):
+            older['validate'](dict(self.on, discovery=True))   # its status read fails; the rules in place stay
+
+    def compiled(self, policy):
+        from firewall import compile_policy
+        native = Mock()
+        native.chain.side_effect = lambda chain: ('chain', chain)
+        native.filter.side_effect = lambda chain, verdict, protocol='any', port=None, interface=None, direction='input': ('filter', chain, verdict, protocol, port, interface)
+        native.established.side_effect = lambda chain: ('established', chain)
+        native.dhcp_client.side_effect = lambda chain, family, direction: ('dhcp', chain, family)
+        native.mdns.side_effect = lambda chain, family, direction: ('mdns', chain, family, direction)
+        return compile_policy(native, 'a' * 32, policy)
+
+    def test_the_rule_follows_the_person_s_rules_and_the_built_ins_and_comes_before_the_default(self):
+        rule = {'id': 'b' * 32, 'direction': 'input', 'verdict': 'drop', 'protocol': 'udp', 'port': 5353, 'interface': None}
+        policy = dict(self.on, rules=[rule], discovery=True)
+        for suffix, direction in (('i', 'input'), ('o', 'output')):
+            chain = 'c_' + 'a' * 32 + '_' + suffix
+            got = [c for c in self.compiled(policy) if c[1] == chain]
+            kinds = [c[0] for c in got]
+            self.assertEqual(kinds[-3:], ['mdns', 'mdns', 'filter'], got)   # then the default
+            self.assertEqual(got[-3][2:], (4, direction))
+            self.assertEqual(got[-2][2:], (6, direction))
+            if direction == 'input':   # a drop of the person's own comes first and wins
+                self.assertEqual(got[1], ('filter', chain, 'drop', 'udp', 5353, None))
+        self.assertNotIn('mdns', [c[0] for c in self.compiled(dict(self.on, rules=[rule]))])
+        self.assertNotIn('mdns', [c[0] for c in self.compiled(dict(POLICY_OFF, discovery=True))])   # the firewall off: nothing
+
+    def test_the_native_rule_matches_udp_5353_to_the_two_group_addresses_alone(self):
+        from firewall_nft import Nft
+        native = Nft.__new__(Nft)
+        seen = []
+        native._rule = lambda chain, handle: __import__('contextlib').nullcontext('rule')
+        native._expression = lambda rule, kind, integers=(), strings=(), blobs=(): seen.append((kind, integers, blobs))
+        native._rule_message = lambda rule: 'message'
+        for family, offset, group in ((4, 16, bytes([224, 0, 0, 251])), (6, 24, bytes.fromhex('ff0200000000000000000000000000fb'))):
+            seen.clear()
+            native.mdns('c_x_i', family, 'input')
+            self.assertIn(('payload', ((1, 1), (2, 1), (3, offset), (4, len(group))), ()), seen)
+            self.assertIn(('cmp', ((1, 1), (2, 0)), ((3, group),)), seen)
+            self.assertIn(('cmp', ((1, 1), (2, 0)), ((3, bytes([17])),)), seen)   # udp
+            self.assertIn(('cmp', ((1, 1), (2, 0)), ((3, (5353).to_bytes(2, 'big')),)), seen)
+            self.assertEqual(seen[-1], ('immediate', ((1, 0), (3, 1)), ()))
+        for family, direction in ((5, 'input'), (4, 'forward')):
+            with self.assertRaises(Refused):
+                native.mdns('c_x_i', family, direction)
+
+    def test_a_caller_never_sends_the_key(self):
+        with self.assertRaisesRegex(Refused, 'its own step'):
+            self.domain.change('apply', 'firewall:' + 'a' * 64, 'b' * 64, dict(self.on, discovery=True))
+        from firewall_root import arguments, PermissionRefused
+        import json
+        request = {'action': 'apply', 'reference': 'firewall:' + 'a' * 64, 'receipt': 'b' * 64,
+                   'policy': dict(self.on, discovery=True), 'seconds': 30}
+        with self.assertRaises(PermissionRefused):
+            arguments(['change', json.dumps(request)])
+        self.assertEqual(arguments(['discovery', 'on']), {'discovery': True, 'check': False})
+        self.assertEqual(arguments(['discovery', 'off', 'check']), {'discovery': False, 'check': True})
+        for argv in (['discovery'], ['discovery', 'yes'], ['discovery', 'on', 'now'], ['discovery', 'on', 'check', 'x']):
+            with self.assertRaises(PermissionRefused):
+                arguments(argv)
+
+    def apply_with(self, switch, candidate, own=None):
+        """the firewall applied with the switch as SWITCH: the candidate compiled"""
+        self.domain = state.Firewall(self.journal, Mock(), Mock(), Mock())
+        self.domain.switch = lambda: switch
+        self.domain.observed = Mock(side_effect=[observation(), observation(), observation(generation=11)])
+        reference = self.domain.select()['reference']
+        compiled = []
+        with patch.object(state, 'specification', side_effect=lambda previous, c, seconds=30: compiled.append(c) or specification(previous, c, seconds)), \
+                patch.object(state, 'compile_trial', return_value=['compiled']), patch.object(state, 'revalidate'), \
+                patch.object(state.Firewall, 'settle'):
+            self.domain.change('apply', reference, 'b' * 64, candidate, 30, own)
+        return compiled[-1]
+
+    def test_the_firewall_turned_on_after_discovery_takes_the_rule_and_without_it_none(self):
+        self.assertEqual(self.apply_with(True, self.on).get('discovery'), True)
+        self.journal.reset_mock()
+        self.assertNotIn('discovery', self.apply_with(False, self.on))
+
+    def settled(self, policy, active=False):
+        spec = specification(POLICY_OFF, policy)
+        observed = observation(spec, active=active, confirmed=not active)
+        self.domain.state['current'] = {'spec': spec, 'confirmed': not active, 'binding': observed['binding'],
+                                        'layout': state.layout(observed['snapshot']), 'receipt': 'a' * 64}
+        self.domain.observed = Mock(return_value=observed)
+        return observed
+
+    def test_discovery_after_the_firewall_applies_reads_back_and_confirms_the_rule_and_off_takes_it_out(self):
+        for on, policy in ((True, self.on), (False, dict(self.on, discovery=True))):
+            self.settled(policy)
+            calls = []
+            with patch.object(state.Firewall, 'change', side_effect=lambda *a: calls.append(a) or {'status': 'confirmed'}):
+                self.assertEqual(self.domain.discovery(on, check=True), {'status': 'ready'})
+                self.assertEqual(calls, [])   # a check changes nothing
+                self.assertEqual(self.domain.discovery(on), {'status': 'confirmed'})
+            self.assertEqual([c[0] for c in calls], ['apply', 'confirm'])
+            self.assertEqual(calls[0][3].get('discovery', False), on)
+            self.assertEqual(calls[0][5], on)
+
+    def test_a_trial_a_change_cut_short_or_a_changed_table_leaves_the_firewall_alone(self):
+        with patch.object(state.Firewall, 'change') as change:
+            self.settled(self.on, active=True)
+            self.assertEqual(self.domain.discovery(True), {'status': 'left'})
+            self.domain.select = Mock(side_effect=Refused('the managed firewall changed outside this record'))
+            self.assertEqual(self.domain.discovery(True), {'status': 'changed'})
+            self.domain.select = Mock(return_value=dict(observation(), unresolved='c' * 64))
+            self.assertEqual(self.domain.discovery(True), {'status': 'left'})
+            change.assert_not_called()
+
+    def test_the_firewall_off_or_not_ours_takes_no_rule(self):
+        with patch.object(state.Firewall, 'change') as change:
+            self.domain.observed = Mock(return_value=observation())
+            self.assertEqual(self.domain.discovery(True), {'status': 'none'})
+            self.settled(POLICY_OFF)
+            self.assertEqual(self.domain.discovery(True), {'status': 'none'})
+            self.settled(dict(self.on, discovery=True))
+            self.assertEqual(self.domain.discovery(True), {'status': 'same'})
+            change.assert_not_called()
+
+    def test_a_change_of_the_key_alone_has_no_undo(self):
+        spec = specification(self.on, dict(self.on, discovery=True))
+        observed = observation(spec, confirmed=True)
+        self.domain.state['current'] = {'spec': spec, 'confirmed': True, 'binding': observed['binding'],
+                                        'layout': state.layout(observed['snapshot']), 'receipt': 'a' * 64}
+        self.domain.observed = Mock(return_value=observed)
+        with self.assertRaisesRegex(Refused, 'no undo'):
+            self.domain.change('undo', self.domain.select()['reference'], 'b' * 64)
+        self.journal.save.assert_not_called()
+
+    def test_the_public_status_never_holds_the_key(self):
+        import firewall_root
+        spec = specification(self.on, dict(self.on, discovery=True))
+        domain = Mock(state={'current': {'spec': spec, 'confirmed': True, 'receipt': 'a' * 64}, 'last': None, 'retired': None}, interrupted=None)
+        observed = observation(spec, confirmed=True)
+        observed['reference'] = 'firewall:' + 'a' * 64
+        observed['policy'] = dict(self.on, discovery=True)
+        observed['snapshot'].update(other_tables=[], other_chains=[], live_trials={})
+        with patch('firewall_owners.evidence', return_value={}):
+            got = firewall_root.public(domain, observed)
+        self.assertEqual(got['policy'], self.on)
+        self.assertIsNone(got['undo_policy'])   # a change of the switch alone has no undo
+
+
 if __name__ == '__main__':
     unittest.main()

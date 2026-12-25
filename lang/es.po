@@ -13775,3 +13775,72 @@ msgid "printing is not set up without a typed yes"
 msgstr "la impresión no se configura sin escribir sí"
 msgid "boot: not updated -- spark-shell quiet boot %s"
 msgstr "boot: no actualizado -- spark-shell quiet boot %s"
+
+# --- network discovery
+msgid "turn on network discovery"
+msgstr "activar la detección de redes"
+
+msgid "looks for printers and scanners on the network"
+msgstr "busca impresoras y escáneres en la red"
+
+msgid "this computer's name is not shown on the network"
+msgstr "el nombre de este equipo no se muestra en la red"
+
+msgid "while on, listens on every network this computer joins"
+msgstr "activada, escucha en cada red a la que se une el equipo"
+
+msgid "network discovery is not turned on without a typed yes"
+msgstr "la detección de redes no se activa sin escribir sí"
+
+msgid "turn off network discovery"
+msgstr "desactivar la detección de redes"
+
+msgid "stops %s, also after a restart"
+msgstr "detiene %s, también tras reiniciar"
+
+msgid "%s stops printing: it was added from the list"
+msgstr "%s deja de imprimir: se añadió desde la lista"
+
+msgid "scanners on the network are no longer listed"
+msgstr "los escáneres de la red ya no aparecen en la lista"
+
+msgid "what was added by address keeps working"
+msgstr "lo añadido por dirección sigue funcionando"
+
+msgid "network discovery is not turned off without a typed yes"
+msgstr "la detección de redes no se desactiva sin escribir sí"
+
+msgid "firewall helper out of date: nothing was changed"
+msgstr "asistente de firewall desactualizado: no se cambió nada"
+
+msgid "run spark-shell on desktop"
+msgstr "ejecuta spark-shell on desktop"
+
+msgid "a firewall change is pending: nothing was changed"
+msgstr "cambio del firewall pendiente: no se cambió nada"
+
+msgid "finish it on network"
+msgstr "termínalo en red"
+
+msgid "network discovery stopped: the firewall rule stays"
+msgstr "detección de redes detenida: la regla del firewall queda"
+
+msgid "network discovery is off again"
+msgstr "la detección de redes vuelve a estar desactivada"
+
+msgid "%s was changed: it stays"
+msgstr "%s se cambió: se mantiene"
+
+msgid "a discovery service already runs: nothing was changed"
+msgstr "un servicio de detección ya funciona: no se cambió nada"
+
+msgid "%s did not start"
+msgstr "%s no se inició"
+
+# --- network discovery
+msgid "network discovery"
+msgstr "detección de redes"
+
+# --- network discovery
+msgid "this computer's name is shown on the network"
+msgstr "el nombre de este equipo se muestra en la red"

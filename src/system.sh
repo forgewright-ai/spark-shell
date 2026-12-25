@@ -706,7 +706,7 @@ system_step() {   # system_step STEP PLAN -> one line; PLAN: say<tab>LINE, the w
     # step's name; arg<tab>WORD, the root half's arguments; ask<tab>LINE, the line said when no yes is typed: the window
     # then asks a typed yes after the words, before the password (wi-fi's, the security reviewer's terms); forget<tab>PATH,
     # a file of this account's the window removes when the step ends well (printing's kept no from CUPS)
-    case $1 in wifi|printing) ;; *) echo "$(tl '%s is not a step' "$1")"; return 1 ;; esac
+    case $1 in wifi|printing|discovery) ;; *) echo "$(tl '%s is not a step' "$1")"; return 1 ;; esac
     wm_up || { echo "$(tl 'a terminal window needs the desktop')"; return 1; }
     _tsn=''; _tsa=''; _tsw=''; _tsy=''; _tsf=''
     while IFS="$TAB" read -r _tsk _tsv; do
@@ -794,6 +794,16 @@ step_said() {   # step_said STEP -> KEY<tab>WORDS per key lib/step_root.sh says,
         lpadmin-joined "$(tl 'you are in the lpadmin group: you can add and remove printers without a password')" \
         lpadmin-failed "$(tl 'you could not be added to the lpadmin group: CUPS stays set up')" \
         printing-admin-only "$(tl 'CUPS is set up, but only an administrator can add printers on this computer')"
+    printf '%s\t%s\n' \
+        discovery-helper-old "$(tl 'firewall helper out of date: nothing was changed')" \
+        discovery-run-desktop "$(tl 'run spark-shell on desktop')" \
+        discovery-pending "$(tl 'a firewall change is pending: nothing was changed')" \
+        discovery-finish "$(tl 'finish it on network')" \
+        discovery-rule-left "$(tl 'network discovery stopped: the firewall rule stays')" \
+        discovery-back "$(tl 'network discovery is off again')" \
+        discovery-kept "$(tl '%s was changed: it stays' @@)" \
+        discovery-theirs "$(tl 'a discovery service already runs: nothing was changed')" \
+        discovery-silent "$(tl '%s did not start' @@)"
 }
 help_keys() {   # -> SUBJECT<tab>WHAT<tab>ACTIONS[<tab>WORDS], a desktop key a row by its actions' names in the sway config (# action:); home.py help says the keys they have now
     printf '%s\n' \

@@ -18,6 +18,8 @@ from types import ModuleType
 HELPER = Path('/usr/libexec/spark-shell/firewall/firewall_root.py')
 DIRECTORY = Path('/var/lib/spark-shell/firewall')
 OBSERVATION_SECONDS = 300
+# network discovery's own settings file (lib/step_root.sh step_discovery writes it, root's): there, the switch is on
+DISCOVERY = Path('/etc/spark-shell/avahi-daemon.conf')
 MODULES = ('network_root', 'firewall_nft', 'firewall_readback', 'firewall',
            'firewall_owners', 'firewall_identity', 'firewall_journal', 'firewall_transaction', 'firewall_state')
 
@@ -68,6 +70,10 @@ def arguments(argv):
     # Observation extends only the fixed read lifetime, never its authority.
     if argv in (['status'], ['status', 'observe']):
         return None
+    # network discovery's rule, from its step alone (as root, never through pkexec: main): on or off, or a check of
+    # what a change would meet
+    if argv in (['discovery', 'on'], ['discovery', 'off'], ['discovery', 'on', 'check'], ['discovery', 'off', 'check']):
+        return {'discovery': argv[1] == 'on', 'check': len(argv) == 3}
     if len(argv) != 2 or argv[0] != 'change' or not isinstance(argv[1], str) or len(argv[1].encode()) > 65536:
         raise PermissionRefused('choose a fixed firewall status or change operation')
     from firewall_journal import no_duplicates, invalid_constant
@@ -83,6 +89,8 @@ def arguments(argv):
         raise PermissionRefused('choose a complete fixed firewall change')
     token(value['receipt'])
     if value['action'] == 'apply':
+        if isinstance(value['policy'], dict) and 'discovery' in value['policy']:
+            raise PermissionRefused('network discovery is turned on and off by its own step')
         specification(POLICY_OFF, value['policy'], value['seconds'])
     elif value['policy'] is not None or type(value['seconds']) is not int or value['seconds'] != 30:
         raise PermissionRefused('confirmation and cancellation accept only the selected trial')
@@ -96,8 +104,18 @@ def machine_namespace():
             raise PermissionRefused('the fixed firewall helper requires the system namespace')
 
 
+def discovery_on():
+    """Whether network discovery's switch is on: its own file, root's, a plain file."""
+    try:
+        info = DISCOVERY.lstat()
+    except OSError:
+        return False
+    return stat.S_ISREG(info.st_mode) and info.st_uid == 0
+
+
 def public(domain, observed):
     from firewall_owners import evidence
+    from firewall_state import bare
     current = domain.state['current']
     managed = observed['snapshot']['table'] is not None
     phase = ('adoptable' if observed.get('adoption') else 'unresolved' if observed.get('unresolved') else
@@ -105,15 +123,19 @@ def public(domain, observed):
              'confirmed' if current['confirmed'] else 'trial' if observed['active'] else 'recovered')
     found = observed['snapshot']
     remaining = found.get('live_trials', {}).get('s_' + current['spec']['selector_id'], []) if managed and current else []
-    return {'status': phase, 'reference': observed['reference'], 'policy': observed['policy'],
+    # network discovery's key stays with the helper: a caller never sees it, so it never sends it back
+    undo = (current['spec']['previous'] if managed and current and current['confirmed']
+            and current.get('undo', True) and not observed.get('unresolved') else None)
+    if undo is not None and bare(undo) == bare(current['spec']['candidate']):
+        undo = None   # a change of the switch alone has no undo
+    return {'status': phase, 'reference': observed['reference'], 'policy': bare(observed['policy']),
             'receipt': domain.state['last']['receipt'] if not managed and domain.state['last'] else current['receipt'] if current else None,
             'unresolved': observed.get('unresolved'),
             # An interrupted change whose outcome this read found; the next change records it.
             'interrupted': domain.interrupted,
             'retired': domain.state['retired']['pending']['receipt'] if domain.state['retired'] else None,
-            'undo_policy': current['spec']['previous'] if managed and current and current['confirmed']
-                and current.get('undo', True) and not observed.get('unresolved') else None,
-            'saved_policy': observed.get('saved_policy'),
+            'undo_policy': bare(undo) if undo is not None else None,
+            'saved_policy': bare(observed['saved_policy']) if observed.get('saved_policy') is not None else None,
             'trial_remaining_ms': remaining[0]['remaining_ms'] if observed['active'] and remaining else 0,
             'other_tables': len(found['other_tables']),
             'other_filter_hooks': sum(1 for row in found['other_chains'] if row.get('type') == 'filter' and 'hook' in row),
@@ -133,6 +155,9 @@ def run(request, authorized, domain_module):
         # read-only. Only an authorized change opens it for writing.
         with Module() as module, Journal(DIRECTORY, native.check, writable=request is not None) as journal:
             domain = domain_module.Firewall(journal, native, module, authorized)
+            domain.switch = discovery_on
+            if request is not None and 'discovery' in request:
+                return domain.discovery(request['discovery'], request['check'])
             if request is not None:
                 outcome = domain.change(request['action'], request['reference'], request['receipt'],
                                         request['policy'], request['seconds'])
@@ -176,6 +201,9 @@ def main():
         caller = os.environ.get('PKEXEC_UID', '0')
         if not re.fullmatch('0|[1-9][0-9]{0,9}', caller) or int(caller) >= 2**32:
             raise PermissionRefused('the native authentication caller is unavailable')
+        discovering = sys.argv[1:2] == ['discovery']
+        if discovering and 'PKEXEC_UID' in os.environ:
+            raise PermissionRefused('network discovery is turned on and off by its own step')
         os.environ.clear()
         os.environ.update(PATH='/usr/sbin:/usr/bin:/sbin:/bin', LC_ALL='C')
         sys.dont_write_bytecode = True
@@ -204,7 +232,7 @@ def main():
         known = isinstance(error, PermissionRefused) or type(error).__name__ == 'Refused'
         output = {'status': 'unconfirmed' if cancelled and executing else
                   'cancelled' if cancelled else getattr(error, 'status', 'unconfirmed' if executing else 'failed')}
-        if executing:
+        if executing and 'receipt' in request:
             output['receipt'] = request['receipt']
         # The lifetime alarm has unwound. Neither error stream may retain this
         # privileged process if its caller supplied a full or abandoned pipe.

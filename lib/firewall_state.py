@@ -5,9 +5,10 @@ module observation and current-role check. This layer accepts public policy
 data only. Neither a command nor a caller-selected filename crosses it.
 """
 import copy
+import os
 import re
 
-from firewall import digest, snapshot, validate
+from firewall import digest, discovery, snapshot, validate
 from firewall_identity import validate as validate_binding, revalidate
 from firewall_nft import Refused
 from firewall_transaction import (POLICY_OFF, compile_trial, confirmation, prepare_transition,
@@ -126,7 +127,16 @@ def record(value):
     return copy.deepcopy(dict(value, retired=retired))
 
 
+def bare(policy):
+    """POLICY without network discovery's key: two policies that differ in it alone are one change."""
+    return discovery(policy, False)
+
+
 class Firewall:
+    # whether network discovery's switch is on: the root entry reads its own file (firewall_root.discovery_on); off
+    # where nothing says
+    switch = staticmethod(lambda: False)
+
     def __init__(self, journal, native, module, authorized):
         self.journal, self.native, self.module, self.authorized = journal, native, module, authorized
         self.state = record(journal.read())
@@ -262,7 +272,34 @@ class Firewall:
                         adoption={'spec': recorded['spec'], 'confirmed': recorded['confirmed']})
         raise Refused('the current native firewall does not match a complete recorded policy; preserve it', 'unconfirmed')
 
-    def change(self, action, reference, receipt, candidate=None, seconds=30):
+    def discovery(self, on, check=False):
+        """Network discovery's rule with the switch: our firewall on and settled takes it in or out, applied, read
+        back and confirmed; else nothing here changes. CHECK: only say what a change would meet. -> none (no firewall
+        of ours, or it is off), same, left (a trial or a change cut short: network finishes it), changed (a table
+        changed outside this record), ready (CHECK) or confirmed."""
+        if type(on) is not bool or type(check) is not bool:
+            raise Refused('choose network discovery on or off')
+        try:
+            observed = self.select()
+        except Refused:
+            return {'status': 'changed'}   # rules changed outside this record: nothing here acts on them
+        if observed.get('unresolved') is not None or 'adoption' in observed or observed['active']:
+            return {'status': 'left'}
+        current = self.state['current']
+        if observed['snapshot']['table'] is None or current is None or not observed['policy']['enabled']:
+            return {'status': 'none'}
+        policy = observed['policy']
+        if bool(policy.get('discovery')) == on:
+            return {'status': 'same'}
+        if check:
+            return {'status': 'ready'}
+        self.change('apply', observed['reference'], os.urandom(32).hex(), discovery(policy, on), 30, on)
+        observed = self.select()
+        return self.change('confirm', observed['reference'], os.urandom(32).hex())
+
+    def change(self, action, reference, receipt, candidate=None, seconds=30, switch=None):
+        """SWITCH: network discovery's key, from the root entry alone (discovery); a caller's policy never holds it,
+        and a change otherwise takes it from the switch as it is now."""
         if action not in ('apply', 'confirm', 'cancel', 'undo', 'reconcile', 'adopt'):
             raise Refused('choose a fixed firewall operation')
         token(receipt)
@@ -270,6 +307,8 @@ class Firewall:
             raise Refused('refresh and select the current firewall policy')
         if action == 'apply':
             candidate = validate(candidate)
+            if 'discovery' in candidate and switch is None:
+                raise Refused('network discovery is turned on and off by its own step')
             specification(POLICY_OFF, candidate, seconds)  # All public input precedes discovery and journal writes.
         elif candidate is not None or type(seconds) is not int or seconds != 30:
             raise Refused('confirmation and cancellation take only the selected firewall trial')
@@ -313,7 +352,10 @@ class Firewall:
             if current is None or not current['confirmed'] or not current.get('undo', True):
                 raise Refused('only the current confirmed firewall change can be undone')
             candidate = current['spec']['previous']
+            if bare(candidate) == bare(current['spec']['candidate']):
+                raise Refused('a change of network discovery alone has no undo; turn it on or off')
         if action in ('apply', 'undo'):
+            candidate = discovery(candidate, self.switch() if switch is None else switch)
             if current is None:
                 spec = specification(POLICY_OFF, candidate, seconds)
                 commands = compile_trial(self.native, spec)
