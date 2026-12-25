@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --------------------------------------------------------- a quiet login
-# sets: BOOT_LOUD CMDLINE_DROPIN GETTY_CONF GRUB_DROPIN LOADER_CONF UNAME_OFF
-# reads: CURSOR_ON DISTRO MODE ON_UPDATE OS QUIET_MARK QUIET_WORDS REBUILD ROOT SPLASH_MARK STATE_DIR TMP
+# sets: BOOT_LOUD CMDLINE_DROPIN GETTY_CONF GRUB_DROPIN LOADER_CONF ON_UPDATE UNAME_OFF
+# reads: CURSOR_ON DISTRO MODE OS QUIET_MARK QUIET_WORDS REBUILD ROOT SPLASH_MARK STATE_DIR TMP
 # A bare `login:`: /etc/motd empty, update-motd.d/10-uname not executable,
 # /etc/issue the cursor-on escape alone (a console that lost its cursor
 # gets it back). The first copies are FILE.spark-shell-orig and 10-uname's
@@ -69,6 +69,8 @@ login_off() {   # motd, issue and 10-uname back by spark-shell's own records; a 
 # held, so a failed rebuild runs again at the next on of yours. On terminal
 # --yes, update's on, never writes a boot file or rebuilds: one row says what
 # to run (boot_left).
+ON_UPDATE=''   # set by boot_hold alone, never read from the environment
+boot_hold() { ON_UPDATE=1; }   # on terminal --yes, the way every release's update runs on
 GRUB_DROPIN=etc/default/grub.d/zz-spark-shell-quiet.cfg
 CMDLINE_DROPIN=etc/cmdline.d/zz-spark-shell-quiet.conf
 LOADER_CONF=boot/loader/loader.conf
