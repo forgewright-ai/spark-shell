@@ -13177,3 +13177,49 @@ msgstr "quatro layouts no máximo -- remova um primeiro"
 
 msgid "boot: not updated -- spark-shell quiet boot %s"
 msgstr "boot: não atualizado -- spark-shell quiet boot %s"
+
+# --- what a file is, and what Enter does with a program or a package file (lib/launch.py)
+msgid "home does not run program files"
+msgstr "o início não executa arquivos de programa"
+
+msgid "home does not install package files"
+msgstr "o início não instala arquivos de pacote"
+
+msgid "program"
+msgstr "programa"
+
+msgid "script"
+msgstr "script"
+
+msgid "file"
+msgstr "arquivo"
+
+msgid "code"
+msgstr "código"
+
+msgid "picture"
+msgstr "imagem"
+
+msgid "text"
+msgstr "texto"
+
+msgid "data"
+msgstr "dados"
+
+msgid "video"
+msgstr "vídeo"
+
+msgid "document"
+msgstr "documento"
+
+msgid "disk image"
+msgstr "imagem de disco"
+
+msgid "this kind of file cannot be viewed"
+msgstr "este tipo de arquivo não pode ser visto"
+
+msgid "this kind of file cannot be viewed: Enter opens it"
+msgstr "este tipo de arquivo não pode ser visto: Enter o abre"
+
+msgid "files: opening a file needs the desktop"
+msgstr "arquivos: abrir um arquivo precisa da área de trabalho"

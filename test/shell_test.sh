@@ -6469,6 +6469,9 @@ out=$(unset TZ; SWAYSOCK=$H/sock EDITOR=true PATH="$H/lx:$PATH" sh "$SH" notes 2
 # a note opens in the app the system assigns: xdg-open (open on macOS), the path one argument; where nothing opens it,
 # one line says so and a new note leaves no file. Never the machine's own opener: a stub for each
 mkdir -p "$H/xon"; printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s/xon/opened"\n' "$H" > "$H/xon/xdg-open"; cp "$H/xon/xdg-open" "$H/xon/open"; chmod +x "$H/xon/xdg-open" "$H/xon/open"
+# an app set for a note's type and here (lib/launch.py starts the opener for no other): its entry and its program
+printf '#!/bin/sh\ncase $2 in filetype) echo text/markdown ;; default) echo viewer.desktop ;; esac\n' > "$H/xon/xdg-mime"; chmod +x "$H/xon/xdg-mime"
+mkdir -p "$XDG_DATA_HOME/applications"; printf '[Desktop Entry]\nExec=xdg-open %%f\n' > "$XDG_DATA_HOME/applications/viewer.desktop"
 out=$(WAYLAND_DISPLAY=w PATH="$H/xon:$PATH" sh "$SH" notes jabra </dev/null 2>&1)
 [ "$out" = 'opened jabra.md' ] && [ "$(cat "$H/xon/opened" 2>/dev/null)" = "$(realpath "$HOME")/notes/jabra.md" ] \
     && ok "spark-shell notes NAME: away from a terminal, the note opens in the app the system assigns" || bad "notes open command" "$out | $(cat "$H/xon/opened" 2>&1)"
@@ -6477,7 +6480,7 @@ _nec=$(find "$HOME/notes" -name '*.md' | grep -c .)
 ( WAYLAND_DISPLAY=w PATH="$H/xon:$PATH"; export WAYLAND_DISPLAY PATH; mcp notes "$(call 1 notes_new)" )
 ans 1 | jq -r '.result.content[0].text' | grep -qF 'nothing on this machine opens that kind of file' && [ "$(find "$HOME/notes" -name '*.md' | grep -c .)" = "$_nec" ] \
     && ok "a new note nothing here opens: one line says so, and no file is left" || bad "notes nothing opens" "$(ans 1 | head -c 300) $_nec $(find "$HOME/notes" -name '*.md' | grep -c .)"
-rm -rf "$H/xon"
+rm -rf "$H/xon" "$XDG_DATA_HOME/applications/viewer.desktop"
 rc=0; out=$(sh "$SH" notes nothing like it 2>&1) || rc=$?; [ "$rc" = 1 ] && [ "$out" = 'spark-shell notes: no note is called nothing like it in ~/notes (spark-shell notes lists them)' ] && ok "spark-shell notes NAME: no such note, refused" || bad "notes refuse" "rc=$rc $out"
 out=$(sh "$SH" reminders add tomorrow 7:30pm feed the cat 2>&1); [ "$out" = 'reminder tomorrow 19:30 feed the cat' ] && ok "spark-shell reminders add: the day, the time, the words" || bad "reminders add command" "$out"
 out=$(sh "$SH" reminders 2>&1); printf '%s\n' "$out" | grep -q '^tomorrow$' && printf '%s\n' "$out" | grep -q '^  19:30  *feed the cat$' && printf '%s\n' "$out" | grep -q '^later$' \
@@ -9428,7 +9431,8 @@ jq -e -s 'all(.[]; .annotations | (.readOnlyHint | type) == "boolean" and (.dest
     && [ "$(jq -r 'select(.annotations.readOnlyHint) | .name' "$H/tools.all" | paste -sd ' ' -)" = 'printers_find scanners_find notes_find bar_settings home_talk calc system_check system_measure about_open files_show files_attach files_find files_say' ] \
     && ok "provide: every hint spelled out (the spec's default is destructive); destructive where something is lost (#112): forget, close, remove, delete, delete for good and empty the trash (#130), the power steps, a print job cancelled or a printer removed, the network manager installed, a program ended (v0.129), a network drive forgotten or put back as it was; and where the typed verb asks for a yes: the network's address and DNS, a hidden network, the time zone and the time set by hand or automatically; the printer settings carry undo instead; read only: printers find, scanners find, notes find, home talk, the check and the measure of system, about, files show, attach, find and say" || bad "tool hints" "$(jq -c '[.name, .annotations]' "$H/tools.all")"
 [ "$(jq -r 'select(._meta["spark-shell/opens"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'about_site accounts_own_password apps_open apps_terminal files_app files_browse files_open files_reveal notes_open power_lock storage_open system_clean_packages system_fix system_front system_update system_update_system theme_publish window_focus' ] \
-    && jq -se 'all(.[]; (._meta // {}) | to_entries | all(.[]; (.key == "spark-shell/opens" or .key == "spark-shell/person" or .key == "spark-shell/approval") and .value == true))' "$H/tools.all" >/dev/null \
+    && jq -se 'all(.[]; (._meta // {}) | to_entries | all(.[]; (.key == "spark-shell/opens" or .key == "spark-shell/decides" or .key == "spark-shell/person" or .key == "spark-shell/approval") and .value == true))' "$H/tools.all" >/dev/null \
+    && [ "$(jq -r 'select(._meta["spark-shell/decides"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'files_app files_open notes_open' ] \
     && [ "$(jq -r 'select(._meta["spark-shell/person"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_add accounts_ai accounts_disable accounts_enable accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove accounts_own_password accounts_password accounts_remove accounts_role bt_pair display_back display_keep firewall_adopt firewall_confirm firewall_reconcile home_clipboard passwords_add passwords_change passwords_copy passwords_lock passwords_remove passwords_rename passwords_unlock stopwatch_clear stopwatch_lap stopwatch_run storage_unlock system_clean_packages system_fix system_memory_guard system_update system_update_system theme_install theme_publish timer_again timer_restore vpn_authenticate vpn_connect_saved vpn_import_cancel vpn_import_create vpn_prepare_import vpn_prepare_openvpn vpn_prepare_wireguard wifi_hidden wifi_setup' ] \
     && ok "provide: window opening, human-only steps and exact local approval have explicit metadata; every flag is true and unknown flags are refused" || bad "tool opens" "$(jq -c 'select(._meta) | [.name, ._meta]' "$H/tools.all")"
 # the clipboard's history (A4): the dialog's page alone. Never a section of spark's MCP list; a client that is not the
@@ -10479,7 +10483,9 @@ mcp2 "$(fc2 2 files_app "$H/notes.md")"
 [ "$(ans 2 | jq -r '.result.content[0].text')" = 'files: that is not a file or a folder in the folders given' ] && ok "provide files: files_app holds to the folders given" || bad "files app refused" "$(ans 2)"
 if [ "$(uname)" = Linux ]; then
     mkdir -p "$H/xo"; printf '#!/bin/sh\nprintf %%s "$1" > "%s/xo/opened"\n' "$H" > "$H/xo/xdg-open"; chmod +x "$H/xo/xdg-open"
-    ( PATH="$H/xo:$PATH" WAYLAND_DISPLAY=proof mcp2 "$(fc2 2 files_app "$F2R/docs/invoice.txt")" )
+    mkdir -p "$H/setapp"; printf '#!/bin/sh\ncase $2 in filetype) case $3 in *.png) echo image/png ;; *) echo text/plain ;; esac ;; default) echo viewer.desktop ;; esac\n' > "$H/setapp/xdg-mime"; chmod +x "$H/setapp/xdg-mime"
+    mkdir -p "$F2/.local/share/applications"; printf '[Desktop Entry]\nExec=xdg-open %%f\n' > "$F2/.local/share/applications/viewer.desktop"   # an app set for text and pictures, and here (lib/launch.py starts the opener for no other)
+    ( PATH="$H/xo:$H/setapp:$PATH" WAYLAND_DISPLAY=proof mcp2 "$(fc2 2 files_app "$F2R/docs/invoice.txt")" )
     [ "$(cat "$H/xo/opened" 2>/dev/null)" = "$F2R/docs/invoice.txt" ] && ok "provide files: files_app gives a text file to the system's opener, not the editor" || bad "files app" "$(cat "$H/xo/opened" 2>/dev/null) $(ans 2)"
 fi
 mcp2 "$(fc2 2 files_trash "$F2R")" "$(fc2 3 files_rename "$F2R/docs" name .hidden)" "$(fc2 4 files_rename "$F2R/docs" name 'a/b')" "$(fc2 5 files_move "$F2R/docs" to "$F2R/docs/deep")" "$(fc2 6 files_move "$F2R/docs/invoice.txt" to "$F2R/docs")" \
@@ -10542,17 +10548,19 @@ case "$*" in "-t get_version") echo '{"human_readable":"sway-stub"}' ;;
 EOF
     printf '#!/bin/sh\n: > "$HOME/ed-ran"\n' > "$H/lxo/ed-stub"; chmod +x "$H/lxo/swaymsg" "$H/lxo/ed-stub"; rm -f "$F2/opened" "$F2/swaymsg.log" "$F2/xdg-open.log" "$F2/ed-ran"
     printf 'plain words\n' > "$F2/plain.txt"; printf '\211PNG\000x' > "$F2/photo.png"
+    mkdir -p "$H/setapp"; printf '#!/bin/sh\ncase $2 in filetype) case $3 in *.png) echo image/png ;; *) echo text/plain ;; esac ;; default) echo viewer.desktop ;; esac\n' > "$H/setapp/xdg-mime"; chmod +x "$H/setapp/xdg-mime"
+    mkdir -p "$F2/.local/share/applications"; printf '[Desktop Entry]\nExec=xdg-open %%f\n' > "$F2/.local/share/applications/viewer.desktop"   # an app set for text and pictures, and here (lib/launch.py starts the opener for no other)
     if command -v python3 >/dev/null 2>&1; then
-        ( SWAYSOCK='' WAYLAND_DISPLAY=w VISUAL=ed-stub EDITOR=ed-stub PATH="$H/lxo:$H/nofm:$_fpath" mcp2 "$(fc2 2 files_open "$F2R/plain.txt")" )
+        ( SWAYSOCK='' WAYLAND_DISPLAY=w VISUAL=ed-stub EDITOR=ed-stub PATH="$H/setapp:$H/lxo:$H/nofm:$_fpath" mcp2 "$(fc2 2 files_open "$F2R/plain.txt")" )
         [ "$(ans 2 | jq -r '.result.structuredContent.receipt')" = 'opening requested for plain.txt' ] && grep -qF "$F2R/plain.txt" "$F2/xdg-open.log" && [ ! -e "$F2/ed-ran" ] && [ ! -e "$F2/swaymsg.log" ] \
             && ok "provide files: a text file goes to the system's opener, never an editor of spark-shell's choosing" || bad "files open text" "$(ans 2) $(cat "$F2/xdg-open.log" "$F2/swaymsg.log" 2>&1)"
         rm -f "$F2/xdg-open.log"
-        ( SWAYSOCK='' WAYLAND_DISPLAY=w PATH="$H/nofm:$_fpath" mcp2 "$(fc2 2 files_open "$F2R/photo.png")" )
+        ( SWAYSOCK='' WAYLAND_DISPLAY=w PATH="$H/setapp:$H/nofm:$_fpath" mcp2 "$(fc2 2 files_open "$F2R/photo.png")" )
         [ "$(ans 2 | jq -r '.result.structuredContent.receipt')" = 'opening requested for photo.png' ] && grep -qF "$F2R/photo.png" "$F2/xdg-open.log" \
             && ok "provide files: a file that is not text keeps the system's opener (#113)" || bad "files open picture" "$(ans 2) $(cat "$F2/xdg-open.log" 2>&1)"
         # #117: inside sway, a file the opener took is opened and the dialog closes at once; a browser already open shows no new window, and the old 30 s wait left the dialog open
         rm -f "$F2/opened" "$F2/xdg-open.log"; _t0=$(date +%s)
-        ( SWAYSOCK=$F2/sock WAYLAND_DISPLAY=w PATH="$H/lxo:$H/nofm:$_fpath" mcp2 "$(fc2 2 files_open "$F2R/photo.png")" )
+        ( SWAYSOCK=$F2/sock WAYLAND_DISPLAY=w PATH="$H/setapp:$H/lxo:$H/nofm:$_fpath" mcp2 "$(fc2 2 files_open "$F2R/photo.png")" )
         [ "$(ans 2 | jq -c '.result.structuredContent | del(.status)')" = '{"opened":true}' ] && [ $(( $(date +%s) - _t0 )) -le 5 ] && grep -qF "$F2R/photo.png" "$F2/xdg-open.log" \
             && ok "provide files: a file the system's opener took is opened within a moment, so the dialog closes, tab or window alike (#117)" || bad "files open picture sway" "$(ans 2) $(( $(date +%s) - _t0 )) s $(cat "$F2/xdg-open.log" 2>&1)"
         # a picture whose app is home's own view: shown in place, never through xdg-open, whose home would answer opened and close this one

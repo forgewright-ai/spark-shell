@@ -2122,6 +2122,16 @@ impl App {
                 let active = self.servers.iter().any(|s| s.idx == idx && s.token_active(tok));
                 if active {
                     self.frame += 1;
+                    // a step that decides first (a file) said it is opening a window now: the dialog steps aside
+                    let opening = p.get("message").and_then(Value::as_str) == Some("opening");
+                    if opening
+                        && self
+                            .running
+                            .as_ref()
+                            .is_some_and(|(i, _, st)| *i == idx && self.tool_of(st).is_some_and(|t| t.opens && t.decides))
+                    {
+                        self.hidden = true;
+                    }
                 }
             }
             _ => {}
@@ -8791,7 +8801,7 @@ impl App {
             return self.reply(Mark::Note, &spark_theme::lang::tr("wait for the current action's result"));
         }
         // a step that puts a window in front: the dialog steps aside at once, and closes when it is done (#196)
-        let opens = self.tool_of(&step).is_some_and(|t| t.opens);
+        let opens = self.tool_of(&step).is_some_and(|t| t.opens && !t.decides);
         let params = json!({"name": step.call.name, "arguments": Value::Object(step.call.arguments.clone())});
         let idx = step.prov;
         let person = self.tool_of(&step).is_some_and(|t| t.approval) || (step.who != Who::Model && self.needs_person(step.prov, &step.call));
@@ -8949,8 +8959,9 @@ impl App {
                     }
                 }
                 // a picture whose app is home's own view (spark-shell-pictures.desktop): shown here, never through
-                // xdg-open, whose home would answer "opened" and close this one; from a folder, with its list
-                if self.providers[idx].label == "files" {
+                // xdg-open, whose home would answer "opened" and close this one; from a folder, with its list. And a
+                // script, or text whose type has no app, a note too (lib/launch.py)
+                if matches!(self.providers[idx].label.as_str(), "files" | "notes") {
                     if let Some(path) = sc
                         .get("view")
                         .and_then(Value::as_str)

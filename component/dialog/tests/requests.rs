@@ -217,6 +217,7 @@ fn a_step_of_a_dead_or_unready_provider_a_persons_step_and_a_path_step_are_never
         read_only: true,
         destructive: false,
         opens: person,
+        decides: false,
         person,
         approval: false,
     };

@@ -1,5 +1,13 @@
 # Changelog
 
+## vnext
+
+- Home says what a program or package file is and does not run it; a
+  file with no app set says so. A script, and text whose type has no
+  app, opens in home's own view.
+- In files, a program shows the kind "program", a shell script
+  "script" and a .deb, .rpm or .xbps file "package".
+
 ## v0.238.4
 
 - An update or `spark-shell on` from an account that never set up the
