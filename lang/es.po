@@ -3362,23 +3362,6 @@ msgstr "de un archivo de tema"
 msgid "not set from here"
 msgstr "no se define desde aquí"
 
-msgid "opens in the browser"
-msgstr "se abre en el navegador"
-
-msgid "%s passed"
-msgid_plural "%s passed"
-msgstr[0] "%s superada"
-msgstr[1] "%s superadas"
-
-# --- pages: network, about, gallery, system facts (step 3)
-msgid "1 account"
-msgstr "1 cuenta"
-
-msgid "%s accounts"
-msgstr "%s cuentas"
-msgid "no manager here takes its settings"
-msgstr "ningún administrador de aquí toma sus ajustes"
-
 msgid "1 theme"
 msgstr "1 tema"
 
@@ -3393,11 +3376,6 @@ msgstr "ajustes de %s"
 
 msgid "gateway %s"
 msgstr "puerta de enlace %s"
-
-msgid "released %s"
-msgstr "publicada el %s"
-msgid "name server %s"
-msgstr "servidor DNS %s"
 
 msgid "maximum capacity %s%%"
 msgstr "capacidad máxima %s%%"
@@ -8726,11 +8704,6 @@ msgstr "printers option admite una impresora, setting= y value="
 msgid "CUPS unavailable: start or reconnect to CUPS"
 msgstr "CUPS no disponible: inicia o reconecta CUPS"
 
-msgid "CUPS tools missing: install the CUPS client"
-msgstr "faltan herramientas: instala el cliente CUPS"
-msgid "cups client missing"
-msgstr "falta el cliente cups"
-
 msgid "cups does not answer"
 msgstr "cups no responde"
 
@@ -11350,17 +11323,6 @@ msgstr "vacío"
 msgid "NetworkManager, iwd or wpa_supplicant"
 msgstr "NetworkManager, iwd o wpa_supplicant"
 
-msgid "no keyring here"
-msgstr "aquí no hay llavero"
-msgid "this account may not manage wi-fi"
-msgstr "esta cuenta no puede administrar el wi-fi"
-
-msgid "it is for root alone"
-msgstr "es solo para root"
-
-msgid "it is for members of the group %s"
-msgstr "es para miembros del grupo %s"
-
 
 msgid "finish setup to install gnome-keyring"
 msgstr "termina la configuración para instalar gnome-keyring"
@@ -11585,11 +11547,6 @@ msgstr "impresión"
 msgid "you"
 msgstr "tú"
 
-msgid "printers and scanners"
-msgstr "impresoras y escáneres"
-msgid "wired, VPN and firewall"
-msgstr "cable, VPN y cortafuegos"
-
 msgid "printers, scanners"
 msgstr "impresoras, escáneres"
 
@@ -11649,11 +11606,6 @@ msgstr "spark responde preguntas aquí; apagado, el inicio solo encuentra."
 
 msgid "how you talk to spark: a click on the mic, or off."
 msgstr "cómo hablas con spark: un clic en el micrófono, o apagado."
-
-msgid "look again for scanners on this computer and the network."
-msgstr "buscar otra vez escáneres en este equipo y en la red."
-msgid "look for devices nearby that can be paired."
-msgstr "buscar dispositivos cercanos que se puedan emparejar."
 
 msgid "on this computer and the network"
 msgstr "en este equipo y en la red"
@@ -13709,3 +13661,6 @@ msgstr "quitar, conservar la carpeta personal"
 msgctxt "printer"
 msgid "network"
 msgstr "red"
+
+msgid "cups client missing"
+msgstr "falta el cliente cups"

@@ -454,14 +454,30 @@ class Provider(unittest.TestCase):
         with Host(self, section="printers") as p:
             rows = p.rows("spark-shell://printers/rows")["rows"]
             self.assertEqual([row["id"] for row in rows], ["printers:why"])
-            self.assertIn("start or reconnect to cups", rows[0]["text"])
+            # one fact: printers, the cause its muted value, no Enter
+            self.assertEqual((rows[0]["text"], rows[0]["row_kind"], rows[0]["muted"]), ("printers", "fact", True))
+            self.assertIn("start or reconnect to cups", rows[0]["columns"][0])
             self.assertIsNone(rows[0]["tool"])
         # in Portuguese and Spanish too, lowercase on the page (a clean install in pt_BR said "CUPS indisponivel")
         config = self.home / "config/spark-shell/config"
         for lang, said in (("pt_BR", "cups indispon\u00edvel: inicie ou reconecte o cups"), ("es", "cups no disponible: inicia o reconecta cups")):
             config.write_text("DESKTOP=sway\nLANG_UI=%s\n" % lang)
             with Host(self, section="printers") as p:
-                self.assertEqual(p.rows("spark-shell://printers/rows")["rows"][0]["text"], said, lang)
+                self.assertEqual(p.rows("spark-shell://printers/rows")["rows"][0]["columns"], [said], lang)
+
+    def test_no_cups_client_is_one_fact_and_no_step(self):
+        from display_test import Provider as Host
+        # a PATH with every tool but lpstat: no CUPS client on this computer, whatever the one running the test has
+        bare = self.home / "nolpstat"
+        bare.mkdir()
+        for d in self.env["PATH"].split(os.pathsep):
+            for tool in (Path(d).iterdir() if Path(d).is_dir() else ()):
+                if tool.name != "lpstat" and not (bare / tool.name).exists() and os.access(tool, os.X_OK):
+                    (bare / tool.name).symlink_to(tool)
+        with Host(self, section="printers", path=str(bare)) as p:
+            rows = p.rows("spark-shell://printers/rows")["rows"]
+            self.assertEqual([(r["id"], r["text"], r["columns"], r["row_kind"], r["tool"]) for r in rows],
+                             [("printers:why", "printers", ["cups client missing"], "fact", None)])
 
     def test_unsupported_print_service_hands_off_to_system_settings(self):
         from display_test import Provider as Host
@@ -469,7 +485,7 @@ class Provider(unittest.TestCase):
         with Host(self, section="printers") as p:
             rows = p.rows("spark-shell://printers/rows")["rows"]
             self.assertEqual([row["id"] for row in rows], ["printers:why"])
-            self.assertIn("use os printer settings", rows[0]["text"])
+            self.assertIn("use os printer settings", rows[0]["columns"][0])
 
     def test_pages_steps_and_tools(self):
         from display_test import Provider as Host

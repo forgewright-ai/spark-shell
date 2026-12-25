@@ -85,7 +85,9 @@ provide_printers_rows() {   # -> the printers section as the dialog shows it: a 
         .default as $d | (.queues // []) as $qs
         | {title: ("printers" | tr),
            state: (if $error != "" then "" elif ($qs | length) == 0 then "no printers" | tr else $count end),
-           rows: (if $error != "" then [{id: "printers:why", text: $error, muted: true} | row]
+           # what is missing is one fact: printers at full strength, the cause its muted value, no Enter (the security
+           # reviewer, 2026-12-25: no row offers a step that is not there yet)
+           rows: (if $error != "" then [{id: "printers:why", text: ("printers" | tr), columns: [$error], muted: true, row_kind: "fact"} | row]
                   # group four: the default printer a pick first, its list the printers; a printer row opens its page and nothing else
                   else (if ($qs | length) > 0 then [{id: "printers:default", text: ("default printer" | tr), row_kind: "choice",
                           step: {values: [$qs[] | {shown: (called | scrub), sent: .name, tool: tool("printers_default"; {name: .name})}],

@@ -8,8 +8,9 @@
   found after login opens it. With no radio the page says no adapter.
   A page that is not here is named as the page says it, never by its
   code.
-- Wi-fi with no service running is one fact, its value muted, and no
-  row to choose.
+- Wi-fi with no service running, and printing with no CUPS client or
+  CUPS not answering, are one fact each, the cause its muted value,
+  and no row to choose.
 - The firewall off dims its rules and add a rule, and refuses them
   before any password. A dimmed pick's chevron is dimmed too.
 - Bluetooth: find new devices stands apart from the devices, a
