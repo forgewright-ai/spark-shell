@@ -307,10 +307,9 @@ SCREEN_LEFT=$STATE_DIR/plymouthd.left   # the cksum of plymouthd.conf as on left
 # is left alone. Tested with the prototype, waiting for this code: ubuntu-dracut-systemd, opensuse-dracut-systemd,
 # arch-sd-encrypt (Arch's systemd and sd-encrypt hooks), void-dracut. All: LUKS2, one disk, /boot outside it
 SCREEN_DISKS='debian-initramfs fedora-dracut-systemd'
-# GRUB's own text black after our last line, so "Loading Linux ..." never shows (nor an error GRUB prints there; a
-# failed start ends at GRUB's menu, readable): the owner's word, "HIDDEN" (2026-12-25). It ships once a VM shows the
-# menu, its command line and its editor readable after a failure; no is the one-line way back
-GRUB_TEXT_BLACK=yes
+# GRUB's own text black after our last line, so "Loading Linux ..." never shows: off, since plain black text also
+# blacks out GRUB's command line and editor after a failure; yes only with a way that keeps those readable
+GRUB_TEXT_BLACK=no
 screen_sums() {   # -> the sha256 of every file of the theme as released, and its path under asset/boot
     cat <<'EOF'
 e36763a235a46d1776bf353a4c28f501621f73487e7852ed633f2cf50041a938 spark-shell-quiet.plymouth

@@ -3487,10 +3487,10 @@ GRUB_CMDLINE_LINUX_DEFAULT=\"\$GRUB_CMDLINE_LINUX_DEFAULT quiet splash loglevel=
 out=$(L quiet boot on --dry-run)
 [ "$(printf '%s\n' "$out" | tail -1)" = "Nothing to do" ] && ! printf '%s\n' "$out" | grep -q '^would' && ok "quiet boot on again: Nothing to do" || bad "quiet boot idempotent" "$out"
 ck=$(L check || true)
-printf '%s\n' "$ck" | grep -q "^ok     quiet        login loud, boot quiet, the boot screen, GRUB's messages hidden (spark-shell quiet boot off brings them back)$" && ok "check: boot quiet" || bad "check boot quiet" "$(printf '%s\n' "$ck" | grep quiet)"
+printf '%s\n' "$ck" | grep -q "^ok     quiet        login loud, boot quiet, the boot screen$" && ok "check: boot quiet" || bad "check boot quiet" "$(printf '%s\n' "$ck" | grep quiet)"
 mkdir -p "$H/root/proc"; echo 'BOOT_IMAGE=/vmlinuz ro quiet' > "$H/root/proc/cmdline"
 ck=$(L check || true)
-printf '%s\n' "$ck" | grep -q "^warn   quiet        login loud, boot quiet after a reboot, the boot screen, GRUB's messages hidden (spark-shell quiet boot off brings them back) -- reboot: the next boot is quiet$" && ok "check: a running kernel without the line is a warn" || bad "check boot warn" "$(printf '%s\n' "$ck" | grep quiet)"
+printf '%s\n' "$ck" | grep -q "^warn   quiet        login loud, boot quiet after a reboot, the boot screen -- reboot: the next boot is quiet$" && ok "check: a running kernel without the line is a warn" || bad "check boot warn" "$(printf '%s\n' "$ck" | grep quiet)"
 : > "$H/fail"
 out=$(L quiet boot off)
 [ ! -e "$d" ] && grep -qx grub "$HOME/.local/state/spark-shell/boot-rebuild" && printf '%s\n' "$out" | grep -q '^todo   quiet        boot: update-grub failed -- spark-shell on runs it again$' \
@@ -3659,12 +3659,12 @@ _want="$(printf '%s\n' "$_f0" './etc/default/grub.d/zz-spark-shell-quiet.cfg' '.
 _gs=$(sh "$H/root/etc/grub.d/42_spark_shell_quiet")
 printf '%s\n' "$_gs" | grep -qx 'if \[ "$timeout_style" = hidden \]; then' && printf '%s\n' "$_gs" | grep -qx 'set pager=0' && printf '%s\n' "$_gs" | grep -qx 'set pager=$spark_pager' \
     && printf '%s\n' "$_gs" | grep -qx 'echo "loading operating system ."' && printf '%s\n' "$_gs" | grep -qx 'echo "press ESC for boot menu"' && printf '%s\n' "$_gs" | grep -qx '    set timeout=-1' \
-    && [ "$(printf '%s\n' "$_gs" | tail -2 | paste -sd' ' -)" = 'set pager=$spark_pager fi' ] && printf '%s\n' "$_gs" | grep -qx '    set color_normal=black/black' \
-    && ok "boot screen: GRUB's two lines where its menu is hidden, the pager off for them and back before the menu, its own text black after ours (Debian)" || bad "boot screen grub lines" "$_gs"
+    && [ "$(printf '%s\n' "$_gs" | tail -2 | paste -sd' ' -)" = 'set pager=$spark_pager fi' ] && ! printf '%s\n' "$_gs" | grep -q 'black/black' \
+    && ok "boot screen: GRUB's two lines where its menu is hidden, the pager off for them and back before the menu, its own text as it was (the switch off)" || bad "boot screen grub lines" "$_gs"
 out=$(L quiet boot on --dry-run)
 [ "$(printf '%s\n' "$out" | tail -1)" = "Nothing to do" ] && ok "boot screen on again: Nothing to do" || bad "boot screen idempotent" "$out"
-[ "$(qrow)" = "ok     quiet        login loud, boot quiet, the boot screen, GRUB's messages hidden (spark-shell quiet boot off brings them back)" ] \
-    && ok "check_row_boot_screen_on: one row, the boot screen and GRUB's messages hidden" || bad "check_row_boot_screen_on" "$(qrow)"
+[ "$(qrow)" = "ok     quiet        login loud, boot quiet, the boot screen" ] \
+    && ok "check_row_boot_screen_on: one row, the boot screen" || bad "check_row_boot_screen_on" "$(qrow)"
 out=$(L quiet boot off 2>&1 || :)
 [ "$(root_sums)" = "$_b0" ] && ! grep -q 42_spark_shell_quiet "$H/root/boot/grub/grub.cfg" && grep -qx 'BOOT_SCREEN=no' "$HOME/.config/spark-shell/config" && [ ! -e "$HOME/.local/state/spark-shell/boot-rebuild" ] \
     && [ "$(qrow)" = "ok     quiet        login loud, boot loud" ] \
