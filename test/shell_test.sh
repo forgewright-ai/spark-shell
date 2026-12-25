@@ -4644,11 +4644,11 @@ for _kbf in debian arch void; do printf 'ID=%s\n' "$_kbf" > "$H/os-$_kbf"; done
 printf '! layout\n  us  English (US)\n  br  Portuguese (Brazil)\n  de  German\n  ru  Russian\n  gr  Greek\n  rs  Serbian\n\n! variant\n  intl  us: English (US, intl.)\n  nodeadkeys  de: German (no dead keys)\n  phonetic  ru: Russian (phonetic)\n  latin  rs: Serbian (Latin)\n' > "$H/xkb/sys.lst"
 printf '# KEYBOARD CONFIGURATION FILE\n\n# Consult the keyboard(5) manual page.\n\nXKBMODEL="pc105"\nXKBLAYOUT="br"\nXKBVARIANT=""\nXKBOPTIONS=""\n\nBACKSPACE="guess"\n' > "$_kbd"
 printf '# Written by systemd-localed(8), read by systemd-localed and Xorg. It%ss\n# probably wise not to edit this file manually. Use localectl(1) to\n# update this file.\nSection "InputClass"\n        Identifier "system-keyboard"\n        MatchIsKeyboard "on"\n        Option "XkbLayout" "de"\n        Option "XkbModel" "pc105"\n        Option "XkbVariant" "nodeadkeys"\nEndSection\n' "'" > "$_kbx"
-printf '#!/bin/sh\nenv | grep "^XKB_DEFAULT_" | sort | paste -sd "|" - > "$HOME/kb.env"\n' > "$H/kbsway/sway"; chmod +x "$H/kbsway/sway"
-_kbenv() { rm -f "$HOME/kb.env"; env -u XKB_DEFAULT_LAYOUT -u XKB_DEFAULT_VARIANT SPARK_OS_RELEASE="$H/os-$1" SPARK_SHELL_XKB_LST=$H/xkb/sys.lst PATH="$H/kbsway:$PATH" KB_SET="${2:-}" KB_OWN="${3:-}" \
-    sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null; KEYBOARD=$KB_SET; [ -z "$KB_OWN" ] || export XKB_DEFAULT_LAYOUT=$KB_OWN; kb_env | paste -sd "|" -; wm_start >/dev/null 2>&1' sh "$REPO"; }
-_kbo=$(_kbenv debian) || _kbo=''; _kbs=$(cat "$HOME/kb.env" 2>/dev/null) || _kbs=''
-_kbo2=$(_kbenv arch) || _kbo2=''; _kbs2=$(cat "$HOME/kb.env" 2>/dev/null) || _kbs2=''
+printf '#!/bin/sh\nenv | grep "^XKB_DEFAULT_" | sort | paste -sd "|" - > "%s/kb.env"\n' "$H" > "$H/kbsway/sway"; chmod +x "$H/kbsway/sway"   # wm_start puts $HOME/.local/bin first, where the suite has a sway: it runs with a HOME of its own
+_kbenv() { rm -f "$H/kb.env"; env -u XKB_DEFAULT_LAYOUT -u XKB_DEFAULT_VARIANT SPARK_OS_RELEASE="$H/os-$1" SPARK_SHELL_XKB_LST=$H/xkb/sys.lst PATH="$H/kbsway:$PATH" KB_SET="${2:-}" KB_OWN="${3:-}" KB_HOME="$H/kbsway" \
+    sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null; KEYBOARD=$KB_SET; [ -z "$KB_OWN" ] || export XKB_DEFAULT_LAYOUT=$KB_OWN; kb_env | paste -sd "|" -; HOME=$KB_HOME wm_start >/dev/null 2>&1' sh "$REPO"; }
+_kbo=$(_kbenv debian) || _kbo=''; _kbs=$(cat "$H/kb.env" 2>/dev/null) || _kbs=''
+_kbo2=$(_kbenv arch) || _kbo2=''; _kbs2=$(cat "$H/kb.env" 2>/dev/null) || _kbs2=''
 [ "$_kbo" = 'XKB_DEFAULT_LAYOUT=br|XKB_DEFAULT_VARIANT=' ] && [ "$_kbs" = 'XKB_DEFAULT_LAYOUT=br|XKB_DEFAULT_VARIANT=' ] \
     && [ "$_kbo2" = 'XKB_DEFAULT_LAYOUT=de|XKB_DEFAULT_VARIANT=nodeadkeys' ] && [ "$_kbs2" = "$_kbo2" ] \
     && ok "keyboard, the system's (#502): with no layout of yours, the session gives sway the layout and variant of Debian's /etc/default/keyboard (br) and of the X11 keyboard file on Arch (de, nodeadkeys)" || bad "keyboard system exports" "$_kbo / $_kbs | $_kbo2 / $_kbs2"
@@ -4663,10 +4663,10 @@ done
 cp "$H/kbd.real" "$_kbd"
 [ -z "$_kblk" ] && ok "keyboard, the system's: a first layout with no Latin letters goes after us (ru, ru,us, gr, ru,de with variants), us,ru, rs latin and br stay as they are" || bad "keyboard system latin first" "$_kblk"
 # a layout already in your environment (your profile, /etc/environment) is kept: the system's file is not read
-_kbo=$(_kbenv debian '' fr) || _kbo=''; _kbs=$(cat "$HOME/kb.env" 2>/dev/null) || _kbs=''
+_kbo=$(_kbenv debian '' fr) || _kbo=''; _kbs=$(cat "$H/kb.env" 2>/dev/null) || _kbs=''
 [ -z "$_kbo" ] && [ "$_kbs" = 'XKB_DEFAULT_LAYOUT=fr' ] \
     && ok "keyboard, the system's: a layout in your environment is kept, and the system's file is not read" || bad "keyboard system own env" "$_kbo / $_kbs"
-_kbo=$(_kbenv void) || _kbo=''; _kbs=$(cat "$HOME/kb.env" 2>/dev/null) || _kbs=''; _kbo2=$(_kbenv debian 'us br') || _kbo2=''; _kbs2=$(cat "$HOME/kb.env" 2>/dev/null) || _kbs2=''
+_kbo=$(_kbenv void) || _kbo=''; _kbs=$(cat "$H/kb.env" 2>/dev/null) || _kbs=''; _kbo2=$(_kbenv debian 'us br') || _kbo2=''; _kbs2=$(cat "$H/kb.env" 2>/dev/null) || _kbs2=''
 [ -z "$_kbo$_kbs$_kbo2$_kbs2" ] \
     && ok "keyboard, the system's: Void reads no file and keeps sway's own layout; a layout of yours (KEYBOARD) wins over the system's, which then reaches sway not at all" || bad "keyboard system void or yours" "$_kbo / $_kbs | $_kbo2 / $_kbs2"
 # a file that is not two plain values gives today's behavior and runs nothing: a command substitution, backquotes, a
@@ -4676,7 +4676,7 @@ for _kbl in "\"\$(touch $H/kb.pwned)\"" "\"br\`touch $H/kb.pwned\`\"" '"br"us"' 
 us"' "\"$_kblong\"" '"zz"' '"br,us"
 XKBVARIANT="intl"'; do
     printf 'XKBMODEL="pc105"\nXKBLAYOUT=%s\nXKBVARIANT=""\n' "$_kbl" > "$_kbd"
-    _kbo=$(_kbenv debian) || _kbo=''; _kbs=$(cat "$HOME/kb.env" 2>/dev/null) || _kbs=''
+    _kbo=$(_kbenv debian) || _kbo=''; _kbs=$(cat "$H/kb.env" 2>/dev/null) || _kbs=''
     [ -z "$_kbo$_kbs" ] && [ ! -e "$H/kb.pwned" ] || _kbbad="$_kbbad [$_kbl: $_kbo / $_kbs]"
 done
 [ -z "$_kbbad" ] && ok "keyboard, the system's: a planted command, backquotes, a quote, a newline, an over-long value, an unknown layout and a misplaced variant each give sway's own layout, and nothing runs" || bad "keyboard system planted" "$_kbbad"
@@ -4692,7 +4692,7 @@ _kbr; rc4=0; out4=$(SWAYSOCK=$H/sock XKB_DEFAULT_LAYOUT=us XKB_DEFAULT_VARIANT=i
 _kb4=$(sed -n 's/^KEYBOARD=//p' "$_kbc" | tr -d '"') || _kb4=''
 [ "$rc$rc2$rc3$rc4" = 0000 ] && [ "$_kb1" = 0 ] && printf '%s\n' "$out" | grep -q '^keyboard br (default)' && [ "$_kb2" = 'br us' ] && [ "$_kb3" = 'br us de' ] && [ "$_kb4" = 'us+intl br' ] \
     && ok "keyboard add, the system's (#502): it starts from what the session carries, the system's br, the session's br,us, us with intl, and keeps them; the bare verb names the system's and writes nothing" || bad "keyboard add from the system" "rc=$rc$rc2$rc3$rc4 $out | $out2 $_kb2 | $out3 $_kb3 | $out4 $_kb4"
-_kbr; rm -f "$_kbd" "$_kbx" "$H/kbd.real" "$HOME/kb.env" "$H/os-debian" "$H/os-arch" "$H/os-void"; rm -rf "$H/kbsway"
+_kbr; rm -f "$_kbd" "$_kbx" "$H/kbd.real" "$H/kb.env" "$H/os-debian" "$H/os-arch" "$H/os-void"; rm -rf "$H/kbsway"
 # four layouts at most (xkb switches between four): a fifth is refused in one line before anything is saved
 _kbr 'us br de fr'; _kb0=$(cksum < "$_kbc")
 rc=0; out=$(SWAYSOCK=$H/sock SPARK_SHELL_XKB_LST=$H/xkb/seven.lst PATH="$H/lx:$PATH" sh "$SH" bar panel keyboard use gb 2>&1) || rc=$?
@@ -6631,15 +6631,15 @@ spark-shell on desktop --dry-run shows every change.
 
 spark-shell changes how this machine works:
 
-  packages     sway swaybg foot foot-terminfo ttf-dejavu curl openssh swaylock
-               grim slurp wl-clipboard wl-mirror brightnessctl ddcutil librsvg
-               poppler otf-monaspace libnotify udisks2 polkit gvfs-smb gvfs-nfs
-               xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-gtk
-               gsettings-desktop-schemas bluez bluez-utils python-dbus
-               python-gobject xorg-xwayland xorg-xrandr mpv mpv-mpris playerctl
-               mesa python-numpy wtype gnome-keyring nftables sane sane-airscan
-               pipewire wireplumber pipewire-pulse pipewire-alsa pipewire-jack
-               (sudo)
+  packages     sway swaybg foot foot-terminfo ttf-dejavu ttf-liberation curl
+               openssh swaylock grim slurp wl-clipboard wl-mirror brightnessctl
+               ddcutil librsvg poppler otf-monaspace libnotify udisks2 polkit
+               gvfs-smb gvfs-nfs xdg-desktop-portal xdg-desktop-portal-wlr
+               xdg-desktop-portal-gtk gsettings-desktop-schemas bluez
+               bluez-utils python-dbus python-gobject xorg-xwayland xorg-xrandr
+               mpv mpv-mpris playerctl mesa python-numpy wtype gnome-keyring
+               nftables sane sane-airscan pipewire wireplumber pipewire-pulse
+               pipewire-alsa pipewire-jack (sudo)
   login        logging in on tty1 starts the desktop
                Alt+F2 is a plain shell
 
