@@ -713,7 +713,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                      | ((if $k == "width" then [0, 240, 360, 480, 720, 960] elif $k == "side" then [36, 72, 108, 144] else [0, 72, 108, 144, 216] end) + [$cur] | unique) as $nums
                      | ($pad | {place, width, side, height} | del(.[$k])) as $rest
                      | .step = {values: [$nums[] | {shown: (if . == 0 and $k == "width" then "full" elif . == 0 then "as needed" else (tostring as $t | "%s px" | trf($t)) end), sent: tostring}],
-                                at: ($nums | index($cur)), set: {name: "pad_place", arguments: (($rest | with_entries(select(.key != "place"))) + {place: $pad.place})}, key: $k, words: ["less", "more"], number: true, kind: "amount"} | .row_kind = "amount"
+                                at: ($nums | index($cur)), set: {name: "pad_place", arguments: (($rest | with_entries(select(.key != "place"))) + {place: $pad.place})}, key: $k, words: ["less", "more"], kind: "amount"} | .row_kind = "amount"
                    elif $s == "bar" and .id == "bar:row:pad-show" then
                      show_row($pad.view; "PAD_SHOW"; "pad_show"; "to")
                    elif $s == "bar" and .id == "bar:row:pad-band" then .switch = {on: ($pad.band == "on"), turn_on: {name: "pad_header", arguments: {state: "on"}}, turn_off: {name: "pad_header", arguments: {state: "off"}}} | .row_kind = "switch"
