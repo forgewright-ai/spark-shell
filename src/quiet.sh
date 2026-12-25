@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --------------------------------------------------------- a quiet login
 # sets: BOOT_LOUD CMDLINE_DROPIN GETTY_CONF GRUB_DROPIN GRUB_TEXT_BLACK LOADER_CONF PLY_CONF SCREEN_DIR SCREEN_DISKS SCREEN_GRUB SCREEN_LEFT SCREEN_NAME UNAME_OFF
-# reads: CURSOR_ON DISTRO MODE OS QUIET_MARK QUIET_WORDS REBUILD REPO ROOT SPLASH_MARK STATE_DIR TMP
+# reads: CURSOR_ON DISTRO MODE OS PM QUIET_MARK QUIET_WORDS REBUILD REPO ROOT SPLASH_MARK STATE_DIR TMP
 # A bare `login:`: /etc/motd empty, update-motd.d/10-uname not executable,
 # /etc/issue the cursor-on escape alone (a console that lost its cursor
 # gets it back). The first copies are FILE.spark-shell-orig and 10-uname's
@@ -307,9 +307,9 @@ SCREEN_LEFT=$STATE_DIR/plymouthd.left   # the cksum of plymouthd.conf as on left
 # is left alone. Tested with the prototype, waiting for this code: ubuntu-dracut-systemd, opensuse-dracut-systemd,
 # arch-sd-encrypt (Arch's systemd and sd-encrypt hooks), void-dracut. All: LUKS2, one disk, /boot outside it
 SCREEN_DISKS='debian-initramfs fedora-dracut-systemd'
-# GRUB's own text black after our last line, so "Loading Linux ..." never shows: off, since plain black text also
-# blacks out GRUB's command line and editor after a failure; yes only with a way that keeps those readable
-GRUB_TEXT_BLACK=no
+# GRUB's own text black after our last line, so "Loading Linux ..." never shows: the owner's word (2026-12-25), on the
+# reviewer's terms: gray is set first for our two seconds, so ESC keeps the menu, its command line and editor readable
+GRUB_TEXT_BLACK=yes
 screen_sums() {   # -> the sha256 of every file of the theme as released, and its path under asset/boot
     cat <<'EOF'
 e36763a235a46d1776bf353a4c28f501621f73487e7852ed633f2cf50041a938 spark-shell-quiet.plymouth
@@ -426,13 +426,15 @@ screen_header() {   # -> why the boot screen is left alone after one read of eac
 }
 grub_screen() {   # grub_screen LANG -> /etc/grub.d/42_spark_shell_quiet: the two lines for two seconds, ESC opens the menu and it waits; the pager back before the menu
     { read -r _gl; read -r _ge; } < "$REPO/asset/boot/$1/grub.txt"
+    _gb=$(grub_text_black); _gg='set color_normal=light-gray/black'
+    [ -n "$_gb" ] || _gg='# no color: a GRUB with a password or colors of its own keeps them'
     printf '%s\n' '#!/bin/sh' '# spark-shell quiet boot on wrote this file, spark-shell quiet boot off removes it' "cat <<'END'"
     cat <<EOF
 if [ "\$timeout_style" = hidden ]; then
 insmod sleep
 set spark_pager=\$pager
 set pager=0
-set color_normal=light-gray/black
+$_gg
 set spark_menu=0
 clear
 echo "$_gl ."
@@ -449,7 +451,7 @@ if [ \$spark_menu = 1 ]; then
     set timeout=-1
 else
     echo "$_gl ..."
-$(grub_text_black)
+$_gb
     set timeout=0
 fi
 set pager=\$spark_pager
@@ -567,11 +569,22 @@ screen_apply() {   # screen_apply SHAPE -- quiet boot's new form, whole; false w
     pending_add image; pending_add grub   # before a file changes
     plain_keep "$1"; plain_put "$1"
     screen_put "$_slang" "$_swords" "$_sfam" || { screen_undo "$1" "$_sold" kept; return 0; }
-    if boot_rebuild image && boot_rebuilt grub && root_do grep -q "^### BEGIN /$SCREEN_GRUB ###" "$ROOT/boot/grub/grub.cfg" 2>/dev/null; then
-        ok quiet "boot: the boot screen after a reboot (Esc in its first two seconds opens the menu)"; return 0
+    _sbad="$(tl 'boot screen: the rebuild failed, all put back')"
+    if boot_rebuild image && boot_rebuilt grub; then
+        grub_holds && { ok quiet "boot: the boot screen after a reboot (Esc in its first two seconds opens the menu)"; return 0; }
+        _sbad="$(tl "boot screen: GRUB's new menu failed its check, all put back")"
     fi
     screen_back; screen_undo "$1" "$_sold"
-    row todo quiet "$(tl 'boot screen: the rebuild failed, all put back')"; acting=0
+    row todo quiet "$_sbad"; acting=0
+}
+grub_holds() {   # the new grub.cfg holds our part exactly once and passes GRUB's own script check
+    _gc=$ROOT/boot/grub/grub.cfg; [ -e "$_gc" ] || _gc=$ROOT/boot/grub2/grub.cfg
+    [ "$(root_do grep -c "^### BEGIN /$SCREEN_GRUB ###" "$_gc" 2>/dev/null)" = 1 ] || return 1
+    for _gk in grub-script-check grub2-script-check; do
+        command -v "$_gk" >/dev/null 2>&1 || continue
+        root_do "$_gk" "$_gc" >/dev/null 2>&1; return
+    done
+    return 1
 }
 screen_undo() {   # screen_undo SHAPE OLD [kept] -- after a boot screen that did not hold: the plain form's files as they were, the keys say off (QUIET_BOOT too where no quiet boot was there before), the boot rebuilt as it was (kept: nothing was rebuilt yet)
     plain_restore "$1"

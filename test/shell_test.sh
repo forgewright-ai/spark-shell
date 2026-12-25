@@ -462,6 +462,7 @@ if [ -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] || grep -q 'spar
     echo 'linux /vmlinuz quiet loglevel=3' > "$H/root/boot/grub/grub.cfg"
 else echo 'linux /vmlinuz' > "$H/root/boot/grub/grub.cfg"; fi
 if [ -x "$H/root/etc/grub.d/42_spark_shell_quiet" ]; then echo '### BEGIN /etc/grub.d/42_spark_shell_quiet ###' >> "$H/root/boot/grub/grub.cfg"; sh "$H/root/etc/grub.d/42_spark_shell_quiet" >> "$H/root/boot/grub/grub.cfg"; fi
+[ ! -e "$H/twice" ] || echo '### BEGIN /etc/grub.d/42_spark_shell_quiet ###' >> "$H/root/boot/grub/grub.cfg"
 EOF
     printf '#!/bin/sh\necho "mkinitcpio $*" >> "%s/log"\n[ ! -e "%s/fail" ]\n' "$H" "$H" > "$H/lx/mkinitcpio"
     # the helper: has-profile fails once $H/gone is there, remove once $H/stuck is
@@ -501,7 +502,12 @@ EOF
 echo "cryptsetup \$*" >> "$H/log"
 [ "\$1" = luksDump ] && [ -e "$H/luks" ] && cat "$H/luks"
 EOF
-    chmod +x "$H/lx/update-initramfs" "$H/lx/plymouth-set-default-theme" "$H/lx/cryptsetup"
+    cat > "$H/lx/grub-script-check" <<EOF
+#!/bin/sh
+echo "grub-script-check \$*" >> "$H/log"
+[ ! -e "$H/fail-check" ]
+EOF
+    chmod +x "$H/lx/update-initramfs" "$H/lx/plymouth-set-default-theme" "$H/lx/cryptsetup" "$H/lx/grub-script-check"
 }
 L() { PATH=$H/lx:$PATH sh "$SH" "$@"; }   # spark-shell as the uname stub says
 
@@ -3487,10 +3493,10 @@ GRUB_CMDLINE_LINUX_DEFAULT=\"\$GRUB_CMDLINE_LINUX_DEFAULT quiet splash loglevel=
 out=$(L quiet boot on --dry-run)
 [ "$(printf '%s\n' "$out" | tail -1)" = "Nothing to do" ] && ! printf '%s\n' "$out" | grep -q '^would' && ok "quiet boot on again: Nothing to do" || bad "quiet boot idempotent" "$out"
 ck=$(L check || true)
-printf '%s\n' "$ck" | grep -q "^ok     quiet        login loud, boot quiet, the boot screen$" && ok "check: boot quiet" || bad "check boot quiet" "$(printf '%s\n' "$ck" | grep quiet)"
+printf '%s\n' "$ck" | grep -q "^ok     quiet        login loud, boot quiet, the boot screen, GRUB's messages hidden (spark-shell quiet boot off brings them back)$" && ok "check: boot quiet" || bad "check boot quiet" "$(printf '%s\n' "$ck" | grep quiet)"
 mkdir -p "$H/root/proc"; echo 'BOOT_IMAGE=/vmlinuz ro quiet' > "$H/root/proc/cmdline"
 ck=$(L check || true)
-printf '%s\n' "$ck" | grep -q "^warn   quiet        login loud, boot quiet after a reboot, the boot screen -- reboot: the next boot is quiet$" && ok "check: a running kernel without the line is a warn" || bad "check boot warn" "$(printf '%s\n' "$ck" | grep quiet)"
+printf '%s\n' "$ck" | grep -q "^warn   quiet        login loud, boot quiet after a reboot, the boot screen, GRUB's messages hidden (spark-shell quiet boot off brings them back) -- reboot: the next boot is quiet$" && ok "check: a running kernel without the line is a warn" || bad "check boot warn" "$(printf '%s\n' "$ck" | grep quiet)"
 : > "$H/fail"
 out=$(L quiet boot off)
 [ ! -e "$d" ] && grep -qx grub "$HOME/.local/state/spark-shell/boot-rebuild" && printf '%s\n' "$out" | grep -q '^todo   quiet        boot: update-grub failed -- spark-shell on runs it again$' \
@@ -3659,12 +3665,12 @@ _want="$(printf '%s\n' "$_f0" './etc/default/grub.d/zz-spark-shell-quiet.cfg' '.
 _gs=$(sh "$H/root/etc/grub.d/42_spark_shell_quiet")
 printf '%s\n' "$_gs" | grep -qx 'if \[ "$timeout_style" = hidden \]; then' && printf '%s\n' "$_gs" | grep -qx 'set pager=0' && printf '%s\n' "$_gs" | grep -qx 'set pager=$spark_pager' \
     && printf '%s\n' "$_gs" | grep -qx 'echo "loading operating system ."' && printf '%s\n' "$_gs" | grep -qx 'echo "press ESC for boot menu"' && printf '%s\n' "$_gs" | grep -qx '    set timeout=-1' \
-    && [ "$(printf '%s\n' "$_gs" | tail -2 | paste -sd' ' -)" = 'set pager=$spark_pager fi' ] && ! printf '%s\n' "$_gs" | grep -q 'black/black' \
-    && ok "boot screen: GRUB's two lines where its menu is hidden, the pager off for them and back before the menu, its own text as it was (the switch off)" || bad "boot screen grub lines" "$_gs"
+    && [ "$(printf '%s\n' "$_gs" | tail -2 | paste -sd' ' -)" = 'set pager=$spark_pager fi' ] && [ "$(printf '%s\n' "$_gs" | grep -n 'color_normal\|press ESC' | cut -d: -f2- | paste -sd'|' -)" = 'set color_normal=light-gray/black|echo "press ESC for boot menu"|echo "press ESC for boot menu"|    set color_normal=black/black' ] \
+    && ok "boot screen: GRUB's two lines where its menu is hidden, the pager off for them and back before the menu, gray set before the ESC line, its own text black only after ours (Debian)" || bad "boot screen grub lines" "$_gs"
 out=$(L quiet boot on --dry-run)
 [ "$(printf '%s\n' "$out" | tail -1)" = "Nothing to do" ] && ok "boot screen on again: Nothing to do" || bad "boot screen idempotent" "$out"
-[ "$(qrow)" = "ok     quiet        login loud, boot quiet, the boot screen" ] \
-    && ok "check_row_boot_screen_on: one row, the boot screen" || bad "check_row_boot_screen_on" "$(qrow)"
+[ "$(qrow)" = "ok     quiet        login loud, boot quiet, the boot screen, GRUB's messages hidden (spark-shell quiet boot off brings them back)" ] \
+    && ok "check_row_boot_screen_on: one row, the boot screen and GRUB's messages hidden, off brings them back" || bad "check_row_boot_screen_on" "$(qrow)"
 out=$(L quiet boot off 2>&1 || :)
 [ "$(root_sums)" = "$_b0" ] && ! grep -q 42_spark_shell_quiet "$H/root/boot/grub/grub.cfg" && grep -qx 'BOOT_SCREEN=no' "$HOME/.config/spark-shell/config" && [ ! -e "$HOME/.local/state/spark-shell/boot-rebuild" ] \
     && [ "$(qrow)" = "ok     quiet        login loud, boot loud" ] \
@@ -3773,6 +3779,30 @@ printf 'ID=debian\n' > "$H/os-black"; [ -z "$(_bl no)" ] || _bok="$_bok switch-o
 printf 'set superusers="root"\npassword_pbkdf2 root grub.pbkdf2.sha512.10000.AA\n' >> "$H/broot/etc/grub.d/40_custom"; [ -z "$(_bl)" ] || _bok="$_bok password"
 printf '#!/bin/sh\nexec tail -n +3 $0\n' > "$H/broot/etc/grub.d/40_custom"; echo 'GRUB_COLOR_NORMAL="green/black"' > "$H/broot/etc/default/grub"; [ -z "$(_bl)" ] || _bok="$_bok colors"
 [ -z "$_bok" ] && ok "grub_text_black: Debian, Arch, Void and openSUSE; never Ubuntu or Fedora, a GRUB with a password or text colors of yours, or with the switch off" || bad "grub_text_black" "$_bok"
+# a GRUB with a password or colors set before our file: our file sets no color at all and hides nothing
+for _gp in superusers colors; do
+    screen_fixture
+    if [ $_gp = superusers ]; then mkdir -p "$H/root/etc/grub.d"; printf '#!/bin/sh\nexec tail -n +3 $0\nset superusers="root"\npassword_pbkdf2 root grub.pbkdf2.sha512.x\n' > "$H/root/etc/grub.d/40_custom"
+    else echo 'GRUB_COLOR_NORMAL="green/black"' >> "$H/root/etc/default/grub"; fi
+    L quiet boot on --yes >/dev/null 2>&1 || :
+    _gs=$(sh "$H/root/etc/grub.d/42_spark_shell_quiet" 2>/dev/null)
+    [ -n "$_gs" ] && ! printf '%s\n' "$_gs" | grep -q 'color' && sd_is en lock-unlock && [ "$(qrow)" = "ok     quiet        login loud, boot quiet, the boot screen" ] \
+        && ok "boot screen: a GRUB with a $_gp of its own: our file sets no color at all, hides nothing, and check says nothing of it" || bad "boot screen grub $_gp" "$_gs $(qrow)"
+done
+# GRUB 2.16's own 00_header names "set superusers": never read as a password of the person's
+screen_fixture; mkdir -p "$H/root/etc/grub.d"; printf '#!/bin/sh\n# if [ "x${GRUB_SUPERUSERS}" != x ]; then echo "set superusers=..." fi\n' > "$H/root/etc/grub.d/00_header"
+L quiet boot on --yes >/dev/null 2>&1 || :
+grep -qx '    set color_normal=black/black' "$H/root/etc/grub.d/42_spark_shell_quiet" && ok "boot screen: GRUB's own 00_header, which names set superusers, is not a password" || bad "00_header" "$(cat "$H/root/etc/grub.d/42_spark_shell_quiet")"
+# after the rebuild: our part exactly once in grub.cfg and GRUB's script check passed, else all put back
+for _gq in twice check; do
+    screen_fixture; _b0=$(root_sums)
+    if [ $_gq = twice ]; then : > "$H/twice"; else : > "$H/fail-check"; fi
+    out=$(L quiet boot on --yes 2>&1 || :)
+    [ "$(root_sums)" = "$_b0" ] && [ ! -e "$sd" ] && grep -qx 'BOOT_SCREEN=no' "$HOME/.config/spark-shell/config" \
+        && printf '%s\n' "$out" | grep -qx "todo   quiet        boot screen: GRUB's new menu failed its check, all put back" \
+        && ok "boot screen: grub.cfg with our part $_gq: nothing hidden, everything put back, the row says so" || bad "boot screen grub.cfg $_gq" "$out $(printf '%s\n' "$_b0" | diff - "$(root_sums)")"
+    rm -f "$H/fail-check" "$H/twice"
+done
 # refused in one sentence: an Arch without a UKI, WSL, macOS
 rm -f "$H/root/etc/mkinitcpio.d/linux.preset"
 rc=0; out=$(L quiet boot on 2>&1) || rc=$?

@@ -13252,3 +13252,6 @@ msgstr "adiciona um arquivo de configurações do GRUB, um script do GRUB e um t
 
 msgid "and runs %s and update-grub (sudo)"
 msgstr "e executa %s e update-grub (sudo)"
+
+msgid "boot screen: GRUB's new menu failed its check, all put back"
+msgstr "tela de boot: o novo menu do GRUB falhou na verificação, tudo de volta"
