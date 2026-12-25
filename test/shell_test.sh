@@ -5127,7 +5127,7 @@ pad_tree; win_run restore 5
 [ "$rc" = 0 ] && [ "$(cat "$HOME/win.log")" = '-- [con_id=5] unmark _spark-shell.min.tiled.5, scratchpad show, floating disable' ] && [ "$out" = 'the window is back, tiled' ] \
     && ok "desktop window restore ID: the window named, not the last one, comes back as it left (v0.133)" || bad "window restore id" "rc=$rc $out $(cat "$HOME/win.log" 2>&1)"
 win_run restore 8
-[ "$rc" = 1 ] && [ "$out" = 'spark-shell desktop: window 8 is not on the pad' ] && [ ! -e "$HOME/win.log" ] && ok "desktop window restore ID: a window the pad does not hold is refused, nothing sent (v0.133)" || bad "window restore not on pad" "rc=$rc $out"
+[ "$rc" = 1 ] && [ "$out" = 'spark-shell desktop: window 8 is not minimized' ] && [ ! -e "$HOME/win.log" ] && ok "desktop window restore ID: a window the pad does not hold is refused, nothing sent (v0.133)" || bad "window restore not on pad" "rc=$rc $out"
 # a window inside a floating container (a split or tabs key on a placed window): the compositor sends the container to the
 # scratchpad whole, so each window in it is marked, a mark is read at any depth there, and one window brings the group
 # back as it left, floating (v0.149.1)
@@ -5151,7 +5151,7 @@ nest_tree "$_ngg" true ''; win_run restore 7
 [ "$rc" = 0 ] && [ "$(cat "$HOME/win.log")" = '-- [con_id=9] unmark _spark-shell.min.float.9; [con_id=7] unmark _spark-shell.min.float.7, scratchpad show' ] && [ "$out" = 'the windows are back, floating' ] \
     && ok "desktop window restore ID: one window of a group brings the group back, every mark in it gone (v0.149.1)" || bad "window restore group" "rc=$rc $out $(cat "$HOME/win.log" 2>&1)"
 win_run restore 12
-[ "$rc" = 1 ] && [ "$out" = 'spark-shell desktop: window 12 is not on the pad' ] && [ ! -e "$HOME/win.log" ] && ok "desktop window restore ID: a window in a container with no mark is not on the pad (v0.149.1)" || bad "window restore unmarked in a container" "rc=$rc $out"
+[ "$rc" = 1 ] && [ "$out" = 'spark-shell desktop: window 12 is not minimized' ] && [ ! -e "$HOME/win.log" ] && ok "desktop window restore ID: a window in a container with no mark is not on the pad (v0.149.1)" || bad "window restore unmarked in a container" "rc=$rc $out"
 # the places the keys give (#264): each key replaces the place and the area a window wears; the pad and the float key
 # end them; refit puts every window in sight that wears a place at that place on the area as it is now, one command a
 # window, and a window that left its place (tiled again, dragged, resized) loses it and stays
@@ -5559,6 +5559,13 @@ _pv1=$rc$out; padr show icons names
 padr view icons
 [ "$rc" = 1 ] && [ "$out" = 'spark-shell desktop: pad takes keys, toggle, place PLACE WIDTH SIDE [HEIGHT], header on|off or show icons|names|theme' ] && grep -qx 'PAD_SHOW=names' "$cfg" \
     && ok "desktop pad view, an old word, is refused like any other, the config as it was (bar words, no aliases)" || bad "pad view refused" "rc=$rc $out"
+# bar words item 1: after desktop pad and after home, a word that is gone (band, icons), alone or with a sentence after
+# it, is refused with the usage line and exit 1; neither path sends words to the model, nothing written
+_pu1=''; _pc0=$(cksum < "$cfg")
+for _v in 'band on' 'band the minimized windows please'; do padr $_v; [ "$rc" = 1 ] && [ "$out" = 'spark-shell desktop: pad takes keys, toggle, place PLACE WIDTH SIDE [HEIGHT], header on|off or show icons|names|theme' ] || _pu1="$_pu1 [pad $_v: $rc $out]"; done
+for _v in 'icons on' 'icons the apps please'; do rc=0; out=$(sh "$SH" home $_v 2>&1) || rc=$?; [ "$rc" = 1 ] && [ "$out" = "spark-shell home: icons is not one of home's settings: show, spacing, semantic, attach, types, model, clipboard or previews" ] || _pu1="$_pu1 [home $_v: $rc $out]"; done
+[ -z "$_pu1" ] && [ "$(cksum < "$cfg")" = "$_pc0" ] \
+    && ok "bar words item 1: desktop pad band on and home icons on, alone or with a sentence after them, are refused with the usage line and exit 1, the config as it was" || bad "pad and home old words" "$_pu1"
 padr show names >/dev/null
 # pins (#a4-pad-arrange): ids from anyone, read as data; a verb with a receipt writes them, and nothing else is written
 _pp=$(. "$REPO/src/compositor.sh"; . "$REPO/src/winpad.sh"; WINPAD_PINS="firefox ../x --help /usr/bin/x org.gnome.Nautilus firefox a\$b .hidden $(seq -f 'app%g' 1 30 | tr '\n' ' ')"; winpad_pins)
@@ -7418,18 +7425,22 @@ CASES
     [ -z "$_m5" ] && [ "$st:$st2:$st3" = 1:1:1 ] && [ "$out" = 'spark-shell bar: out is no module of the bar' ] && [ "$out2" = 'spark-shell bar: a module is hidden, shown, number or gauge' ] \
         && [ "$out3" = 'spark-shell bar: lan is no module of the bar' ] && [ "$(cksum < "$cfg")" = "$_c0" ] \
         && ok "bar module NAME VALUE: hidden, shown, number and gauge write the arrangement v0.236.1's hide, show, pin and gauge wrote, in the new words; bar module out hidden, volume pinned and lan shown are refused, the config as it was" || bad "bar module NAME VALUE" "$_m5 | $st $out | $st2 $out2 | $st3 $out3"
-    # pin, unpin, hide and gauge are verbs no more, and show is icons, names or theme: a line that begins with one is
-    # words. It goes to the words path whole, spark reads it where the path asks spark, and nothing is written
+    # bar words item 1: pin, unpin, hide, gauge, labels and text are verbs no more, and show takes icons, names or theme
+    # alone. A line that begins with one, its words or a sentence after it (pin the volume please), is refused with the
+    # usage line and exit 1, never sent to the model, nothing written: a script or a key that runs it would act on a guess.
+    # A sentence that begins with another word still goes to the words path whole
     cp "$H/.local/bin/spark" "$H/spark.keep"; _c0=$(cksum < "$cfg")
     printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "$HOME/spark.argv"; printf "{\\"why\\": \\"a question\\", \\"answer\\": \\"The clock is on the bar.\\", \\"steps\\": []}\\n"\n' > "$H/.local/bin/spark"; chmod +x "$H/.local/bin/spark"
-    _ws=''; for _v in 'show the clock' 'hide everything but the time' 'pin out' 'unpin volume' 'hide wired' 'gauge out' 'show lan'; do
-        rm -f "$HOME/spark.argv"; out=$(pb $_v 2>&1) || :
-        [ "$(printf '%s\n' "$out" | sed -n 1p)" = "panel> $_v" ] || _ws="$_ws [$_v: $out]"
-        case $_v in show*) ;; *) grep -qx "do this on the desktop: $_v" "$HOME/spark.argv" 2>/dev/null || _ws="$_ws [$_v: spark not asked]" ;; esac   # show the clock is read as a layout's words, by the same path
+    _bu1='is not a bar command: on, off, top, bottom, left, right, size, show, motion, tray, workspaces, module, move, settings, keys, status, volume, panel, or words for what you want'
+    _ws=''; for _v in 'pin volume' 'pin the volume please' 'unpin volume' 'hide wired' 'hide everything but the time' 'gauge out' 'labels on' 'text 14' 'show lan' 'show the clock' 'show'; do
+        rm -f "$HOME/spark.argv"; st=0; out=$(pb $_v 2>&1) || st=$?
+        [ "$st" = 1 ] && [ "$out" = "spark-shell bar: ${_v%% *} $_bu1" ] && [ ! -e "$HOME/spark.argv" ] || _ws="$_ws [$_v: $st $out]"
     done
+    rm -f "$HOME/spark.argv"; out=$(pb make the clock bigger 2>&1) || :
+    { [ "$(printf '%s\n' "$out" | sed -n 1p)" = "panel> make the clock bigger" ] && grep -qx "do this on the desktop: make the clock bigger" "$HOME/spark.argv"; } || _ws="$_ws [a sentence: $out]"
     mv "$H/spark.keep" "$H/.local/bin/spark"; rm -f "$HOME/spark.argv"
     [ -z "$_ws" ] && [ "$(cksum < "$cfg")" = "$_c0" ] \
-        && ok "bar pin out, unpin volume, hide wired, gauge out, show lan: the old verbs are words now, the words path has the line whole and nothing is written" || bad "bar old verbs and words" "$_ws | $(grep '^BAR_' "$cfg")"
+        && ok "bar words item 1: bar pin volume, pin the volume please, unpin, hide, gauge, labels, text and show with other words are refused with the usage line and exit 1, never sent to the model, nothing written; a sentence that begins with another word still goes to the words path" || bad "bar old verbs and words" "$_ws | $(grep '^BAR_' "$cfg")"
     # a hidden module is not in spark's bar's line, and sway's bar's line has every one as before
     l5=$(sh "$SH" bar status --once | jq -c '[.[] | .name]') || :
     st=0; out=$(pb module volume hidden 2>&1) || st=$?; st2=0; out2=$(pb module wired hidden 2>&1) || st2=$?; line=$(sb); _l1=$(pb module 2>&1) || :
@@ -10673,10 +10684,15 @@ printf 'DESKTOP=sway\nBAR_GLYPHS="words"\nDIALOG_ICONS=off\nHOME_SHOW=icons\nWIN
 sh -c 'for m in "$1"/src/*.sh; do . "$m"; done; CONFIG=$2; config_show_renames' sh "$REPO" "$_ocf" >/dev/null 2>&1 || :
 grep -qx 'BAR_SHOW=names' "$_ocf" && grep -qx 'HOME_SHOW=icons' "$_ocf" && ! grep -q '^PAD_SHOW=' "$_ocf" && ! grep -qE '^(BAR_GLYPHS|DIALOG_ICONS|WINPAD_VIEW)=' "$_ocf" && [ "$(grep -c '^HOME_SHOW=' "$_ocf")" = 1 ] \
     && ok "spark-shell on's one write of the show keys (#a5-cascade): a quoted old value unquoted, the new key already there wins, an unknown old value dropped, the old lines gone" || bad "show renames" "$(cat "$_ocf")"
-printf 'DESKTOP=sway\nTHEME=owntest\nDIALOG_ICONS=off\n' > "$_ocf"
-sh "$SH" theme icons on >/dev/null 2>&1 || :; _sw3=$(sh "$SH" home show 2>&1) || :
-grep -qx 'HOME_SHOW=icons' "$_ocf" && [ "$_sw3" = 'home shows icons' ] \
-    && ok "an undo kept before the show keys (#a5-cascade): theme icons on, the old inverse, lands in HOME_SHOW and wins over the old line" || bad "show undo across" "$_sw3 | $(cat "$_ocf")"
+# the verbs of that move are gone (theme icons, home icons: bar words, item 2), and an undo v0.236.1 kept with them is
+# read in the steps of today, the one on writes too (item 3): home icons off as home's view names, theme icons on as icons,
+# theme glyphs with a word it never took dropped. The undo ends with HOME_SHOW=icons, winning over the old line
+printf 'DESKTOP=sway\nTHEME=owntest\nDIALOG_ICONS=off\n' > "$_ocf"; _swu=${XDG_STATE_HOME:-$HOME/.local/state}/spark-shell/panel; mkdir -p "$_swu"
+printf 'home\ticons off\thome shows names\ntheme\ticons on\thome shows icons\ntheme\tglyphs maybe\tthe bar shows names\n' > "$_swu/undo"
+st=0; _swi=$(sh "$SH" theme icons on 2>&1) || st=$?; _swr=$(sh "$SH" panel undo all 2>&1) || :; _sw3=$(sh "$SH" home show 2>&1) || :
+[ "$st" = 1 ] && [ "$_swi" = "spark-shell theme: home's icons or names are spark-shell home show icons, names or theme" ] && grep -qx 'HOME_SHOW=icons' "$_ocf" && [ "$_sw3" = 'home shows icons' ] && [ ! -s "$_swu/undo" ] \
+    && ok "bar words item 3: theme icons is refused with the words of today, and an undo of v0.236.1 (home icons off, theme icons on, theme glyphs with no word it took) runs as home show steps and lands in HOME_SHOW over the old line" || bad "show undo across" "$st $_swi | $_swr | $_sw3 | $(cat "$_ocf") | $(cat "$_swu/undo" 2>&1)"
+rm -f "$_swu/undo"
 # no theme ever set the pad's view, so a WINPAD_VIEW line is the person's (red, #201): before spark-shell on, at it with a
 # THEME_OWN line and without one, a theme that gives PAD_SHOW=icons leaves the pad in names
 printf 'FORMAT=2\nPALETTE=nord\nPAD_SHOW=icons\n' > "$_oth/look.env"; _sw=''
@@ -14217,13 +14233,15 @@ if [ "$(uname -s)" != Darwin ]; then
         and (.rows[] | select(.id == "theme:row:icon-set") | .step.values[0].shown == "the theme\u0027s" and .step.values[0].sent == "theme" and (.step.values[0].sample | length) > 0 and .step.values[1:] == [{shown: "stone", sent: "stone", sample: "'"$(printf '\342\226\260\342\226\261\342\226\260\342\226\261 \342\226\260')"'"}, {shown: "star", sent: "star", sample: "'"$(printf '\342\224\201\342\224\200\342\224\201\342\224\200 \342\234\246')"'"}, {shown: "banner", sent: "banner", sample: "'"$(printf '\342\226\256\342\226\257\342\226\256\342\226\257 \342\236\244')"'"}] and (.step | del(.values)) == {at: 0, set: {name: "theme_family", arguments: {}}, key: "to", words: ["back", "next"], kind: "look", look: "signs"} and .tool == null and .group == "text and bar")
         and ([.rows[] | select(.id | test("[Ww]orkspaces"))] | length == 0)' "$H/trows.json" >/dev/null \
         && ok "provide theme rows (#183, #248, v0.193): the glyph family a value, stone first, each with its own signs; no text labels, app icons or spacing, which moved; no workspaces row" || bad "bar rows" "$(jq -c '[.rows[] | select(.group == "text and bar")]' "$H/trows.json")"
-    mcp theme "$(call 1 theme_glyphs '{"to":"words"}')" "$(call 2 theme_glyphs '{"to":"words"}')" "$(call 3 theme_family '{"to":"star"}')" "$(call 4 theme_family '{"to":"star"}')" "$(call 5 theme_family '{"to":"runes"}')" "$(call 6 theme_workspaces '{"to":"numbers"}')"
-    [ "$(ans 1 | jq -r '.result.structuredContent.receipt')" = 'the bar shows names' ] \
-        && [ "$(ans 2 | jq -r '.result.content[0].text')" = 'the bar shows names already' ] \
+    _tg0=$(grep -E '^(BAR_SHOW|HOME_SHOW|DIALOG_SPACING)=' "$cfg" || :)
+    mcp theme "$(call 1 theme_glyphs '{"to":"words"}')" "$(call 2 theme_icons '{"to":"off"}')" "$(call 7 theme_spacing '{"to":"rows"}')" "$(call 3 theme_family '{"to":"star"}')" "$(call 4 theme_family '{"to":"star"}')" "$(call 5 theme_family '{"to":"runes"}')" "$(call 6 theme_workspaces '{"to":"numbers"}')"
+    _tg=$(grep -E '^(BAR_SHOW|HOME_SHOW|DIALOG_SPACING)=' "$cfg" || :); [ "$_tg" != "$_tg0" ] || _tg=same
+    sh "$SH" bar show names >/dev/null 2>&1 || :   # the bar in names, which the rows below read
+    ans 1 | jq -e '.error != null' >/dev/null && ans 2 | jq -e '.error != null' >/dev/null && ans 7 | jq -e '.error != null' >/dev/null && [ "$_tg" = same ] \
         && [ "$(ans 3 | jq -r '.result.structuredContent.receipt')" = 'icon set star' ] && ans 3 | jq -e '.result.structuredContent.undo == {name: "theme_family", arguments: {to: "stone"}} and .result.structuredContent.palette.GLYPH_FAMILY == "star"' >/dev/null \
         && [ "$(ans 4 | jq -r '.result.content[0].text')" = 'the icon set is star already' ] && ans 5 | jq -e '.error.message | startswith("theme_family: to is one of stone, star, banner")' >/dev/null \
         && ans 6 | jq -e '.error != null' >/dev/null && grep -qx 'BAR_SHOW=names' "$cfg" && grep -qx 'GLYPH_FAMILY=star' "$cfg" \
-        && ok "provide theme_glyphs, bar_show before v0.193 (words is names, #a5-cascade), and theme_family (#160, #248): each a step with its receipt, kept in the config, the family in the palette the dialog wears; the same value again refused, a family not of the three refused, theme_workspaces gone" || bad "bar steps" "$(cut -c1-400 "$H/mcp.out")"
+        && ok "bar words item 2: theme_glyphs, theme_icons and theme_spacing are no tools now, refused with the config as it was; theme_family (#160, #248) a step with its receipt, kept in the config, the family in the palette the dialog wears; the same value again refused, a family not of the three refused, theme_workspaces gone" || bad "bar steps" "$(cut -c1-400 "$H/mcp.out")"
     # the bar's own section: where it sits, one pick, each place its own tool, the one in use at its stop (B); its text
     # size a value left and right change, auto first with its own size, then every size, one list whatever is in use
     # (v0.166); the tray a switch, off
@@ -14233,7 +14251,7 @@ if [ "$(uname -s)" != Darwin ]; then
         and ([.rows[] | select(.group == "place")] | length == 1) and .short[0] == "bar:row:place"
         and (.rows[] | select(.id == "bar:row:size") | .text == "size" and .group == null and (.step.values | length) == 36 and .step.at == 0 and .step.values[0].sent == "auto" and (.step.values[0].shown | test("^auto [0-9]+$"))
             and .step.values[1].sent == "6" and .step.values[35].sent == "40" and .step.set == {name: "bar_size", arguments: {}} and .step.key == "size")
-        and (.rows[] | select(.id == "bar:row:show") | .text == "show" and .step == {values: [{shown: "icons", sent: "icons"}, {shown: "names", sent: "names"}, {shown: "the theme\u0027s", sent: "theme"}], at: 1, set: {name: "bar_show", arguments: {}}, key: "to", words: ["back", "next"], kind: "pick"} and .more == [] and .columns == [])
+        and (.rows[] | select(.id == "bar:row:show") | .text == "show" and .step == {values: [{shown: "icons", sent: "icons"}, {shown: "names", sent: "names"}, {shown: "the theme\u0027s", sent: "theme"}], at: 1, set: {name: "bar_show", arguments: {}}, key: "to", words: ["back", "next"], kind: "pick"} and .more == [] and .columns == [] and (has("line") | not))
         and (.rows[] | select(.id == "bar:row:motion") | .switch.on == true and .switch.turn_off == {name: "bar_motion", arguments: {state: "off"}})
         and ([.rows[] | select(.group == "minimized windows") | .id] == ["bar:row:pad-place", "bar:row:pad-width", "bar:row:pad-side", "bar:row:pad-height", "bar:row:pad-show", "bar:row:pad-band"])
         and (.rows[] | select(.id == "bar:row:pad-place") | .step.values[.step.at].sent == "bar" and .step.set.name == "pad_place")
@@ -14245,15 +14263,15 @@ if [ "$(uname -s)" != Darwin ]; then
         && ok "provide bar rows (B): the place one pick at the top, each place its own tool, its key place (no argument, the context of its words); under no heading the size a step, auto first with its own size, then 6 to 40; the workspaces 1 to 10, at 5; show, names (theme set words above), the theme's its third step; the tray a switch, off; motion on; the six rows of minimized windows, its place on the bar, so its sizes and band muted, each keeping its control, the reason its sentence; no group named appearance" || bad "bar section rows" "$(cut -c1-600 "$H/brows.json")"
     # the page's words (bar words rows 5 to 46): each row's sentence the approved one, or none where the row and its
     # values say it; the minimized windows' band is their header
-    jq -e '(.rows[] | select(.id == "bar:row:place") | .line == "hidden: Super+Space still opens home")
+    jq -e '(.rows[] | select(.id == "bar:row:place") | has("line") | not)
         and (.rows[] | select(.id == "bar:row:size") | .line == "auto: the text size, larger on a tall screen")
         and (.rows[] | select(.id == "bar:row:workspaces") | has("line") | not)
         and (.rows[] | select(.id == "bar:row:tray") | .line == "icons apps put on the bar, such as chat")
         and (.rows[] | select(.id == "bar:row:motion") | .line == "numbers roll and long text scrolls")
-        and (.rows[] | select(.id == "bar:row:pad-place") | .line == "a drag on their grip sets this too")
+        and (.rows[] | select(.id == "bar:row:pad-place") | has("line") | not)
         and (.rows[] | select(.id == "bar:row:pad-band") | .text == "header")
         and ([.rows[] | select(.text == "band")] | length == 0)' "$H/brows.json" >/dev/null \
-        && ok "provide bar rows, the approved words: place, size, tray, motion and the minimized windows' place say their new sentences, workspaces none; the band row is named header" \
+        && ok "provide bar rows, the approved words: size, tray and motion say their new sentences; place, workspaces and the minimized windows' place none, as a screen that needs a line fails; the band row is named header" \
         || bad "bar page words" "$(jq -c '[.rows[] | {id, text, line}]' "$H/brows.json" | cut -c1-900)"
     # a muted row takes no call (the security review of the home controls): with the minimized windows on the bar their
     # band and sizes are refused as not in the list, the config as it was; their place, live, still moves them
@@ -14272,14 +14290,14 @@ if [ "$(uname -s)" != Darwin ]; then
         && ok "provide bar: a muted row takes no call: with the minimized windows on the bar, their band and a width are refused as not in the list and the config is as it was; their place still moves them" \
         || bad "muted rows take no call" "band: $_mr1 | width: $_mr2 | config $_mcfg | place: $_mr3 ($_mplace)"
     _bauto=$(jq -r '.rows[] | select(.id == "bar:row:size") | .step.values[0].shown' "$H/brows.json")
-    mcp bar "$(call 1 bar_size '{"size":"14"}')" "$(call 2 bar_size '{"size":"huge"}')" "$(rq 3 resources/read '{"uri":"spark-shell://bar/rows"}')" "$(call 4 bar_text '{"size":"15"}')" "$(call 5 bar_motion '{"state":"off"}')" "$(call 6 bar_show '{"to":"icons"}')"
+    mcp bar "$(call 1 bar_size '{"size":"14"}')" "$(call 2 bar_size '{"size":"huge"}')" "$(rq 3 resources/read '{"uri":"spark-shell://bar/rows"}')" "$(call 4 bar_text '{"size":"15"}')" "$(call 7 bar_size '{"size":"15"}')" "$(call 5 bar_motion '{"state":"off"}')" "$(call 6 bar_show '{"to":"icons"}')"
     [ "$(ans 1 | jq -r '.result.structuredContent.receipt')" = 'bar size 14' ] && ans 1 | jq -e '.result.structuredContent.undo == {name: "bar_size", arguments: {size: "auto"}}' >/dev/null \
         && ans 2 | jq -e '.error.message | startswith("bar_size: size is one of auto, bigger, smaller, 6")' >/dev/null \
         && ans 3 | jq -r '.result.contents[0].text' | jq -e --arg auto "$_bauto" '.rows[] | select(.id == "bar:row:size") | .step.values[.step.at].sent == "14" and .step.values[0].shown == $auto and (.step.values | length) == 36' >/dev/null \
-        && [ "$(ans 4 | jq -r '.result.structuredContent.receipt')" = 'bar size 15' ] && grep -qx 'BAR_TEXT=15' "$cfg" \
+        && ans 4 | jq -e '.error != null' >/dev/null && [ "$(ans 7 | jq -r '.result.structuredContent.receipt')" = 'bar size 15' ] && grep -qx 'BAR_TEXT=15' "$cfg" \
         && [ "$(ans 5 | jq -r '.result.structuredContent.receipt')" = 'bar motion off' ] && ans 5 | jq -e '.result.structuredContent.undo == {name: "bar_motion", arguments: {state: "on"}}' >/dev/null && grep -qx 'BAR_MOTION=no' "$cfg" \
         && [ "$(ans 6 | jq -r '.result.structuredContent.receipt')" = 'the bar shows icons' ] && ans 6 | jq -e '.result.structuredContent.undo == {name: "bar_show", arguments: {to: "names"}}' >/dev/null && grep -qx 'BAR_SHOW=icons' "$cfg" \
-        && ok "provide bar_size, bar_text its name before v0.193, bar_motion and bar_show: a size kept in the config, its undo back to auto, the list the same with 14 in use and auto still its own size; a word that is no size refused; motion and show icons a step with its undo" || bad "bar_size call" "$(cut -c1-400 "$H/mcp.out")"
+        && ok "provide bar_size (bar_text, its name before v0.193, refused: bar words item 2), bar_motion and bar_show: a size kept in the config, its undo back to auto, the list the same with 14 in use and auto still its own size; a word that is no size refused; motion and show icons a step with its undo" || bad "bar_size call" "$(cut -c1-400 "$H/mcp.out")"
     mcp bar "$(call 1 bar_workspaces '{"count":"7"}')" "$(call 2 bar_workspaces '{"count":"11"}')"
     [ "$(ans 1 | jq -r '.result.structuredContent.receipt')" = 'bar workspaces 7' ] && ans 1 | jq -e '.result.structuredContent.undo == {name: "bar_workspaces", arguments: {count: "5"}}' >/dev/null && grep -qx 'BAR_WORKSPACES=7' "$cfg" \
         && ans 2 | jq -e '.error.message | startswith("bar_workspaces: count is one of 1, 2, 3")' >/dev/null \
@@ -14803,6 +14821,84 @@ GPG
     rm -rf "$U"
 else
     printf '  note update: ssh-keygen not found; the section is skipped\n'
+fi
+# --- bar words: an update from a release of v0.236 (the reviewer's blocker on #474). That tree's update reads the
+# config with its own config_load, which exports the bar's keys in the old codes (BAR_PINS=out and BAR_OVERFLOW by
+# default), then execs this tree's on: config_load takes an old code as its word from the file or the environment, a
+# Windows line end too, and on writes the file once. With the terminal part off no on runs: every command still reads
+# the config, and the next update writes it and says so before it says it is at the newest release. The old tree is
+# git archive of a tag of this clone: SPARK_SHELL_TEST_OLD_TAG names it, v0.236.1 when unset (v0.236.2 once it ships:
+# SPARK_SHELL_TEST_OLD_TAG=v0.236.2 sh test/shell_test.sh --parallel 24a). A clone with no tags (CI's checkout and the
+# box's are one commit deep) runs a stand-in of that update: v0.236.1's exports, then this tree's on, as it execs it
+_ot=${SPARK_SHELL_TEST_OLD_TAG:-v0.236.1}; _bwreal=''
+git -C "$REPO" rev-parse -q --verify "refs/tags/$_ot^{commit}" >/dev/null 2>&1 && _bwreal=1
+if command -v ssh-keygen >/dev/null 2>&1; then
+    V=$(tmpd)
+    export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t GIT_CONFIG_NOSYSTEM=1
+    ssh-keygen -q -t ed25519 -N '' -C t -f "$V/key"
+    git init -q --bare -b main "$V/origin.git"; git init -q -b main "$V/w"
+    BW() { git -C "$V/w" -c core.hooksPath=/dev/null "$@"; }
+    BW config gpg.format ssh; BW config user.signingkey "$V/key"; BW remote add origin "$V/origin.git"
+    _bws() { printf 'spark-shell-release namespaces="git" %s\n' "$(cut -d' ' -f1,2 "$V/key.pub")" > "$V/w/allowed-signers"; }
+    if [ -n "$_bwreal" ]; then
+        git -c safe.directory='*' -C "$REPO" archive "$_ot" | tar -xf - --no-same-owner -C "$V/w"   # CI's containers run as root over a checkout another user owns
+        _bws; BW add -A; BW commit -q -m old; BW tag -s -m "$_ot" "$_ot"; BW rm -q -r .
+    fi
+    (cd "$REPO" && tar -cf - --exclude=.git --exclude=target --exclude=target2 .) | tar -xf - --no-same-owner -C "$V/w"; cp "$SH" "$V/w/spark-shell"
+    _bws; BW add -A; BW commit -q -m new; BW tag -s -m v0.237 v0.237; BW push -q origin main v0.237; [ -z "$_bwreal" ] || BW push -q origin "$_ot"
+    # bwc NAME -> C: a clone at the old release (at the new one for the stand-in), in a fresh home
+    bwc() { fresh; git clone -q "$V/origin.git" "$V/$1"; git -C "$V/$1" -c advice.detachedHead=false checkout -q --detach "${_bwreal:+$_ot}${_bwreal:-v0.237}"; C=$V/$1/spark-shell; _bcf=$HOME/.config/spark-shell/config; mkdir -p "${_bcf%/*}"; }
+    # bwup -> out, st: the old tree's update, or the stand-in: what v0.236.1's config_load exports (the file's bar keys, else
+    # its defaults), then this tree's on as update execs it
+    bwup() {
+        st=0
+        if [ -n "$_bwreal" ]; then out=$(sh "$C" update 2>&1) || st=$?; return; fi
+        out=$( _bwe=$(tr -d '\r"' < "$_bcf" | grep -E '^BAR_(PINS|HIDE|ORDER|GAUGES|OVERFLOW)=' || :)
+            BAR_PINS=out BAR_HIDE='' BAR_OVERFLOW='media due pad light bt lan wifi kb bat mic out'
+            while IFS= read -r _l; do [ -z "$_l" ] || eval "${_l%%=*}=\${_l#*=}"; done <<BWE
+$_bwe
+BWE
+            export BAR_PINS BAR_HIDE BAR_OVERFLOW SPARK_SHELL_UPDATING=1; printf 'spark-shell update: v0.237 (a stand-in)\n'; sh "$C" on terminal --yes 2>&1) || st=$?
+    }
+    _bwfirst="spark-shell update: v0.237, signed by spark-shell-release (was $_ot)"; [ -n "$_bwreal" ] || _bwfirst='spark-shell update: v0.237 (a stand-in)'
+    _bwfrom=$_ot; [ -n "$_bwreal" ] || _bwfrom="a stand-in of $_ot (no tag here)"
+    # a. the terminal part on, a default config: the old tree's on, then its update
+    bwc a; sh "$C" on terminal --yes >/dev/null 2>&1 || :
+    bwup; st2=0; out2=$(sh "$C" home 2>&1) || st2=$?
+    [ "$st:$st2" = 0:0 ] && [ "$(printf '%s\n' "$out" | sed -n 1p)" = "$_bwfirst" ] && ! printf '%s\n' "$out" "$out2" | grep -q "in $_bcf:" && [ "$(git -C "$V/a" describe --tags)" = v0.237 ] && [ "$(printf '%s\n' "$out" | wc -l)" -gt 1 ] \
+        && ok "bar words update a: from $_bwfrom with the terminal part on and a default config, update moves to the new tree, its on ends in 0 though the old tree hands it BAR_PINS=out and the old BAR_OVERFLOW, and the config reads after" \
+        || bad "bar words update a" "st=$st $(printf '%s\n' "$out" | tail -n 4) | st2=$st2 $(printf '%s\n' "$out2" | tail -n 2)"
+    # b. the same with the old codes in the config: on writes them in today's words
+    bwc b; sh "$C" on terminal --yes >/dev/null 2>&1 || :
+    printf 'BAR_PINS="out mic"\nBAR_HIDE=lan\nBAR_ORDER=lan bt wifi light out mic pad due media cpu memory temp disk\n' >> "$_bcf"
+    bwup; st2=0; out2=$(sh "$C" home 2>&1) || st2=$?
+    [ "$st:$st2" = 0:0 ] && [ "$(printf '%s\n' "$out" | sed -n 1p)" = "$_bwfirst" ] && ! printf '%s\n' "$out" "$out2" | grep -q "in $_bcf:" \
+        && grep -qx 'BAR_PINS="volume microphone"' "$_bcf" && grep -qx 'BAR_HIDE=wired' "$_bcf" && grep -qx 'BAR_ORDER=wired bluetooth wifi brightness volume microphone pad reminder media cpu memory temperature disk' "$_bcf" \
+        && ok "bar words update b: from $_bwfrom with the terminal part on and the old codes in the config, update ends in 0, its on writes them in today's words, and the config reads after" \
+        || bad "bar words update b" "st=$st $(printf '%s\n' "$out" | tail -n 4) | st2=$st2 $(printf '%s\n' "$out2" | tail -n 2) | $(grep '^BAR_' "$_bcf")"
+    # c. a config with Windows line ends holding the old codes, which the old tree reads
+    bwc c; sh "$C" on terminal --yes >/dev/null 2>&1 || :
+    { sed 's/$/\r/' "$_bcf"; printf 'BAR_PINS="out mic"\r\nBAR_HIDE=lan\r\n'; } > "$_bcf.cr"; mv "$_bcf.cr" "$_bcf"
+    bwup; st2=0; out2=$(sh "$C" home 2>&1) || st2=$?
+    [ "$st:$st2" = 0:0 ] && [ "$(printf '%s\n' "$out" | sed -n 1p)" = "$_bwfirst" ] && ! printf '%s\n' "$out" "$out2" | grep -q "in $_bcf:" \
+        && [ "$(printf '%s\n' "$out" | wc -l)" -gt 1 ] && tr -d '\r' < "$_bcf" | grep -qx 'BAR_PINS="volume microphone"' && tr -d '\r' < "$_bcf" | grep -qx 'BAR_HIDE=wired' \
+        && ok "bar words update c: from $_bwfrom, a config with Windows line ends holding the old codes: update ends in 0, its on writes them in today's words, and the config reads after" \
+        || bad "bar words update c" "st=$st $(printf '%s\n' "$out" | tail -n 4) | st2=$st2 $(printf '%s\n' "$out2" | tail -n 2) | $(od -c "$_bcf" | tail -n 4)"
+    # d. the terminal part off: no on runs and the old codes stay in the file, read as today's words by every command;
+    # on would write them, and the next update writes them, says so, then says it is at the newest release
+    bwc d; printf 'BAR_PINS="out mic"\nBAR_HIDE=lan\n' > "$_bcf"
+    st=0; out=$_bwfirst; [ -z "$_bwreal" ] || out=$(sh "$C" update 2>&1) || st=$?   # the stand-in: no on runs, so nothing to stand in for
+    st2=0; out2=$(sh "$C" home 2>&1) || st2=$?; _bd1=$(grep '^BAR_' "$_bcf" | paste -sd'|' -)
+    out3=$(sh "$C" on terminal --yes --dry-run 2>&1) || :; st4=0; out4=$(sh "$C" update 2>&1) || st4=$?
+    [ "$st:$st2:$st4" = 0:0:0 ] && [ "$out" = "$_bwfirst" ] && [ "$_bd1" = 'BAR_PINS="out mic"|BAR_HIDE=lan' ] && printf '%s\n' "$out3" | grep -q "^would  config       bar settings updated (" \
+        && [ "$out4" = "ok     config       bar settings updated ($_bcf)
+spark-shell update: at v0.237, the newest release" ] && grep -qx 'BAR_PINS="volume microphone"' "$_bcf" && grep -qx 'BAR_HIDE=wired' "$_bcf" \
+        && ok "bar words update d: from $_bwfrom with the terminal part off, update ends in 0 and every command reads the config of old codes; on would write them, and the next update writes them, says so, then says it is at the newest release" \
+        || bad "bar words update d" "st=$st $out | st2=$st2 $(printf '%s\n' "$out2" | tail -n 2) | $_bd1 | $(printf '%s\n' "$out3" | grep config) | st4=$st4 $out4 | $(grep '^BAR_' "$_bcf")"
+    unset GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL GIT_CONFIG_NOSYSTEM
+    rm -rf "$V"
+else
+    printf '  note bar words update: ssh-keygen not found; the update from %s is not proven here\n' "$_ot"
 fi
 # --- the patch key and its rule (test/tag.sh): a second kind of key in allowed-signers, on a machine that tags fixes.
 # Installs take what it signed for a patch, vX.Y.Z, and for no other tag; the rule tags main under a three-part
