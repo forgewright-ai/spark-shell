@@ -502,7 +502,6 @@
           "less",
           "more"
         ],
-        "number": true,
         "kind": "amount"
       },
       "line": "at the top or the bottom, or free"
@@ -554,7 +553,6 @@
           "less",
           "more"
         ],
-        "number": true,
         "kind": "amount"
       }
     },
@@ -609,7 +607,6 @@
           "less",
           "more"
         ],
-        "number": true,
         "kind": "amount"
       },
       "line": "too short, an app's windows share one icon"

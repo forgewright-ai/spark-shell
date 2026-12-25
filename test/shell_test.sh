@@ -14876,15 +14876,19 @@ if command -v ssh-keygen >/dev/null 2>&1; then
     # bwc NAME -> C: a clone at the old release (at the new one for the stand-in), in a fresh home
     bwc() { fresh; git clone -q "$V/origin.git" "$V/$1"; git -C "$V/$1" -c advice.detachedHead=false checkout -q --detach "${_bwreal:+$_ot}${_bwreal:-v0.237}"; C=$V/$1/spark-shell; _bcf=$HOME/.config/spark-shell/config; mkdir -p "${_bcf%/*}"; }
     # bwup -> out, st: the old tree's update, or the stand-in: what v0.236.1's config_load exports (the file's bar keys, else
-    # its defaults), then this tree's on as update execs it
+    # its defaults), then this tree's on as update execs it. _bwrd sets each line of _bwe; its heredoc stays out of the
+    # $( ), where bash 5.3 drops the ";" after the heredoc's end and runs printf's words as export's
+    _bwrd() {
+        while IFS= read -r _l; do [ -z "$_l" ] || eval "${_l%%=*}=\${_l#*=}"; done <<BWE
+$_bwe
+BWE
+    }
     bwup() {
         st=0
         if [ -n "$_bwreal" ]; then out=$(sh "$C" update 2>&1) || st=$?; return; fi
         out=$( _bwe=$(cat "$_bcf" 2>/dev/null | tr -d '\r"' | grep -E '^BAR_(PINS|HIDE|ORDER|GAUGES|OVERFLOW)=' || :)
             BAR_PINS=out BAR_HIDE='' BAR_OVERFLOW='media due pad light bt lan wifi kb bat mic out'
-            while IFS= read -r _l; do [ -z "$_l" ] || eval "${_l%%=*}=\${_l#*=}"; done <<BWE
-$_bwe
-BWE
+            _bwrd
             export BAR_PINS BAR_HIDE BAR_OVERFLOW SPARK_SHELL_UPDATING=1; printf 'spark-shell update: v0.237 (a stand-in)\n'; sh "$C" on terminal --yes 2>&1) || st=$?
     }
     _bwfirst="spark-shell update: v0.237, signed by spark-shell-release (was $_ot)"; [ -n "$_bwreal" ] || _bwfirst='spark-shell update: v0.237 (a stand-in)'
@@ -15417,11 +15421,16 @@ _l=$(T list | sed -n '/^Saved/,/^Bundled/p' | sed -n 's/^  \([^ ]*\).*/\1/p' | t
     && ok "what a killed change left: listed as no theme, the only copy put back, the rest cleared; a part that is neither is left alone" || bad "recovery" "$_l | $(ls -A "$th" | tr '\n' ' ')"
 # a bad look value never blocks the verb that sets it; every other verb still refuses the config
 _n=''
-for _c in 'GLYPH_FAMILY=moss|family stone' 'DIALOG_ANIMATION=sparkle|animation moon' 'ALPHA=7|transparency 10' 'WALLPAPER=mountainz|wallpaper default' 'POINTER=x y z|pointer default' 'BAR_SHOW=runes|glyphs signs' 'WALLPAPER_MOTION=maybe|motion off' 'HOME_SHOW=x|icons on' 'DIALOG_SPACING=x|spacing groups' 'FONT=(;|face neon' 'FONT=Monaspace Neon:size=99999|text 12' 'THEME=a b/../c|nord'; do
+for _c in 'GLYPH_FAMILY=moss|family stone' 'DIALOG_ANIMATION=sparkle|animation moon' 'ALPHA=7|transparency 10' 'WALLPAPER=mountainz|wallpaper default' 'POINTER=x y z|pointer default' 'BAR_SHOW=runes|@bar show names' 'WALLPAPER_MOTION=maybe|motion off' 'HOME_SHOW=x|@home show names' 'DIALOG_SPACING=x|@home spacing rows' 'FONT=(;|face neon' 'FONT=Monaspace Neon:size=99999|text 12' 'THEME=a b/../c|nord'; do
     reset; _k=${_c%%=*}; grep -v "^$_k=" "$cfg" > "$cfg.x"; printf 'DESKTOP=sway\n%s\n' "${_c%%|*}" >> "$cfg.x"; mv "$cfg.x" "$cfg"
     rc=0; sh "$SH" status >/dev/null 2>&1 || rc=$?; [ "$rc" = 1 ] || _n="$_n [$_c: status $rc]"
-    [ "$(uname -s)" != Darwin ] || case $_k in WALLPAPER|FONT|WALLPAPER_MOTION) continue ;; esac
-    _o=$(unset FONT; T ${_c#*|}) || _n="$_n [$_c: $_o]"; rc=0; _o=$(sh "$SH" status 2>&1) || rc=$?; [ "$rc" = 0 ] || _n="$_n [$_c: not set: $(sed -n "s/^$_k=/&/p" "$cfg")]"
+    [ "$(uname -s)" != Darwin ] || case $_k in WALLPAPER|FONT|WALLPAPER_MOTION|BAR_SHOW) continue ;; esac   # the bar: no desktop on a Mac
+    case ${_c#*|} in   # a show and the spacing are bar's and home's verbs now (bar words item 2), the rest the theme's
+        @*) _o=$(unset FONT; sh "$SH" ${_c#*|@} </dev/null 2>&1) || _n="$_n [$_c: $_o]" ;;
+        *) _o=$(unset FONT; T ${_c#*|}) || _n="$_n [$_c: $_o]" ;;
+    esac
+    grep -qx "${_k}=${_c##*[ |]}" "$cfg" || case $_k in BAR_SHOW|HOME_SHOW|DIALOG_SPACING) _n="$_n [$_c: $(grep "^$_k=" "$cfg")]" ;; esac
+    rc=0; _o=$(sh "$SH" status 2>&1) || rc=$?; [ "$rc" = 0 ] || _n="$_n [$_c: not set: $(sed -n "s/^$_k=/&/p" "$cfg")]"
 done
 reset; sed 's/$/\r/' "$cfg" > "$cfg.x"; mv "$cfg.x" "$cfg"; _o=$(T nord) || _n="$_n [CRLF: $_o]"
 [ -z "$_n" ] && ok "a bad look value in the config: the theme's verbs go on with its default, say so, and the verb that sets it sets it; status refuses it still; a config with Windows line ends is read" || bad "bad look value" "$_n"

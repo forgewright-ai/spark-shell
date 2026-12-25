@@ -14,7 +14,7 @@ import unittest
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "test"))
-from mcp_client import Consent, PROTECTED  # noqa: E402
+from mcp_client import Consent, PROTECTED, Provider as Session, home_call, walk_controls  # noqa: E402
 
 # wpctl, pw-dump and pw-cli in one: the state is a file, a profile set makes its nodes (after LAG dumps), the default
 # follows the node last set by name as WirePlumber's does, every change is logged and every dump counted
@@ -195,6 +195,10 @@ class Provider:
     def call(self, tool, /, **arguments):
         got = self.ask("tools/call", {"name": tool, "arguments": arguments})
         return got.get("result", got)
+
+    def rows(self, section):
+        got = self.ask("resources/read", {"uri": "spark-shell://%s/rows" % section})
+        return json.loads(got["result"]["contents"][0]["text"])["rows"]
 
 
 class Sound(unittest.TestCase):
@@ -434,8 +438,110 @@ class Sound(unittest.TestCase):
                 self.assertEqual(step["set"]["name"], page + "_volume")
                 self.assertEqual(step["values"][step["at"]]["shown"], {"output": "40%", "microphone": "50%"}[page], "the level now, as the bar says it")
                 self.assertFalse([r for r in rows if (r.get("tool") or {}).get("name") == page + "_adjust"], "louder and quieter go")
+                # home sends a value as text unless the step says number, and the tool takes a number alone
+                sent = step["values"][step["at"] + 1]["sent"]
+                said = p.call(step["set"]["name"], **{step["key"]: int(sent) if step.get("number") else sent})
+                self.assertEqual(said.get("structuredContent", {}).get("effect", {}).get("level"), int(sent), said)
+                again = next(r for r in p.rows(page) if r["id"] == rows[1]["id"])["step"]
+                self.assertEqual(again["values"][again["at"]]["sent"], sent, "the level read afresh from the page")
                 self.assertTrue(all(r.get("group") == page for r in rows[:3]), rows[:3])
         self.assertTrue(any(line.endswith("\toutput adjust 5") for line in self.page()), self.page())
+
+    def test_every_control_of_both_pages_sets_as_home_sets_it(self):
+        # every pick, amount and switch of the output's and the microphone's page, from the rows the provider emits now,
+        # set as home sets it (mcp_client.walk_controls) and read back from the page read afresh
+        for page in ("output", "microphone"):
+            with Session([str(REPO / "spark-shell"), "provide", page], self.env) as p:
+                self.assertTrue(walk_controls(self, p, page), page)
+
+    def test_the_sound_page_sets_every_device_and_player_as_home_sets_it(self):
+        # beyond the walk: every other device of both picks through its own value's tool, and each player's play or
+        # pause, stop and skips where it can, each read back from the page read afresh; no player is a muted row with no step
+        st = self.state()
+        st["nodes"]["62"] = {"serial": 82, "class": "Audio/Source", "name": "usb-mic", "desc": "USB Mic", "vol": 0.5, "mute": False}
+        (self.root / "pipewire.json").write_text(json.dumps(st))
+        for page in ("output", "microphone"):
+            with Session([str(REPO / "spark-shell"), "provide", page], self.env) as p:
+                device = next(r for r in p.rows(page) if r["id"] == page + ":row:device")
+                self.assertGreater(len(device["step"]["values"]), 1, device)
+                for shown in [v["shown"] for i, v in enumerate(device["step"]["values"]) if i != device["step"]["at"]]:
+                    step = next(r for r in p.rows(page) if r["id"] == device["id"])["step"]
+                    name, arguments = home_call(step, [v["shown"] for v in step["values"]].index(shown))
+                    said = p.call(name, **arguments)
+                    self.assertFalse(said.get("isError"), (page, name, arguments, said))
+                    again = next(r for r in p.rows(page) if r["id"] == device["id"])["step"]
+                    self.assertEqual(again["values"][again["at"]]["shown"], shown, (page, name, arguments))
+        self.player_stub({"mpv": {"status": "Playing", "tracks": ["Feeling Good", "Sinnerman"], "at": 0, "skip": True},
+                          "firefox.instance_1_42": {"status": "Paused", "tracks": ["A lecture on maps"], "at": 0, "skip": False}})
+        with Session([str(REPO / "spark-shell"), "provide", "media"], self.env) as p:
+            def row(rid):
+                return next(r for r in p.rows("media") if r["id"] == rid)
+            def press(rid, call, check):
+                said = p.call(call["name"], **call["arguments"])
+                self.assertFalse(said.get("isError"), (rid, call, said))
+                check(row(rid))
+            first = p.rows("media")
+            self.assertEqual([r["id"] for r in first], ["media:row:mpv", "media:row:firefox.instance_1_42"], first)
+            for r in first:
+                rid, now = r["id"], r["tool"]["arguments"]["to"]
+                then = {"pause": "play", "play": "pause"}[now]
+                press(rid, r["tool"], lambda a: self.assertEqual(a["tool"]["arguments"]["to"], then, a))
+                press(rid, row(rid)["tool"], lambda a: self.assertEqual(a["tool"]["arguments"]["to"], now, a))
+                if rid == "media:row:mpv":
+                    press(rid, r["skip"]["next"], lambda a: self.assertEqual(a["text"], "Sinnerman", a))
+                    press(rid, row(rid)["skip"]["previous"], lambda a: self.assertEqual(a["text"], "Feeling Good", a))
+                else:
+                    self.assertNotIn("skip", r, "a player that cannot skip offers none")
+            # stop: the one that plays stops while the other is paused, so its row stays and offers play; with none
+            # playing or paused the page says so, one muted row
+            stop = next(c for c in row("media:row:mpv")["more"] if c["arguments"]["to"] == "stop")
+            press("media:row:mpv", stop, lambda a: self.assertEqual((a["sign"], a["tool"]["arguments"]["to"]), ("blank", "play"), a))
+            stop = next(c for c in row("media:row:firefox.instance_1_42")["more"] if c["arguments"]["to"] == "stop")
+            said = p.call(stop["name"], **stop["arguments"])
+            self.assertFalse(said.get("isError"), said)
+            self.assertEqual([(r["id"], r.get("muted"), r.get("step"), r.get("tool")) for r in p.rows("media")], [("media:row:none", True, None, None)])
+        self.player_stub({})
+        with Session([str(REPO / "spark-shell"), "provide", "media"], self.env) as p:
+            rows = p.rows("media")
+            self.assertEqual(len(rows), 1, rows)
+            self.assertTrue(rows[0].get("muted"), rows[0])
+            self.assertFalse([k for k in ("step", "switch", "skip") if rows[0].get(k)], rows[0])
+            self.assertFalse((rows[0].get("tool") or {}).get("name"), rows[0])
+
+    def player_stub(self, players):   # playerctl and MPRIS's CanGoNext over a file of players, each action logged
+        (self.root / "players.json").write_text(json.dumps(players))
+        self.stub("playerctl", "#!" + sys.executable + r"""
+import json, os, sys
+from pathlib import Path
+f = Path(os.environ["SOUND_TEST_ROOT"]) / "players.json"; ps = json.loads(f.read_text()); a = sys.argv[1:]
+if "metadata" in a:
+    for n, q in ps.items():
+        print(a[a.index("--format") + 1].replace("{{playerInstance}}", n).replace("{{playerName}}", n.split(".")[0])
+              .replace("{{status}}", q["status"]).replace("{{artist}}", "").replace("{{title}}", q["tracks"][q["at"]]))
+elif "--list-all" in a:
+    print("\n".join(ps))
+elif "--player" in a:
+    q = ps.get(a[a.index("--player") + 1]); act = a[-1]
+    if not q: sys.exit(1)
+    if act in ("next", "previous"):
+        if not q["skip"]: sys.exit(1)
+        q["at"] = (q["at"] + (1 if act == "next" else -1)) % len(q["tracks"])
+    else:
+        q["status"] = {"play": "Playing", "pause": "Paused", "stop": "Stopped", "play-pause": "Paused" if q["status"] == "Playing" else "Playing"}[act]
+    f.write_text(json.dumps(ps))
+else:
+    sys.exit(1)
+""")
+        self.stub("dbus-send", "#!" + sys.executable + r"""
+import json, os, sys
+from pathlib import Path
+ps = json.loads((Path(os.environ["SOUND_TEST_ROOT"]) / "players.json").read_text())
+dest = next((w.split("=", 1)[1] for w in sys.argv if w.startswith("--dest=org.mpris.MediaPlayer2.")), None)
+if dest is None or "string:CanGoNext" not in sys.argv: sys.exit(1)
+q = ps.get(dest[len("org.mpris.MediaPlayer2."):])
+if not q: sys.exit(1)
+print("   variant       boolean %s" % ("true" if q["skip"] else "false"))
+""")
 
     def test_the_page_steps_the_level_as_the_keys_do(self):
         self.assertEqual(self.shell("panel", "output", "adjust", "5").stdout, "output volume 45%\n")
