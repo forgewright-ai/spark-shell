@@ -3209,9 +3209,6 @@ msgstr "un archivo rc no es de spark-shell"
 msgid "the rc files are spark-shell's"
 msgstr "los archivos rc son de spark-shell"
 
-msgid "avahi-daemon announces this computer's name on the network"
-msgstr "avahi-daemon anuncia el nombre de este equipo en la red"
-
 msgid "boot messages"
 msgstr "mensajes de arranque"
 
@@ -6389,9 +6386,6 @@ msgstr "mover el documento a la papelera"
 msgid "scan as png"
 msgstr "escanear como png"
 
-msgid "find scanners"
-msgstr "buscar escáneres"
-
 msgid "add a page"
 msgstr "añadir página"
 
@@ -8590,9 +8584,6 @@ msgstr "puerta abierta"
 msgid "offline"
 msgstr "sin conexión"
 
-msgid "a printer's address is its network name, such as printer.local, its IP address, or a URI such as ipp://printer.local/ipp/print"
-msgstr "la dirección de una impresora es su nombre de red, como printer.local, su dirección IP o un URI como ipp://printer.local/ipp/print"
-
 msgid "that printer is added already, as %s"
 msgstr "esa impresora ya está añadida, como %s"
 
@@ -8685,9 +8676,6 @@ msgstr "impresoras admite una impresora, un trabajo o una dirección, y luego na
 
 msgid "printers take status, find, options NAME, or an action and its target"
 msgstr "impresoras admite status, find, options NOMBRE, o una acción y su destino"
-
-msgid "no printer found"
-msgstr "no se encontró ninguna impresora"
 
 msgid "printers add takes an address or a URI, no space"
 msgstr "printers add admite una dirección o un URI, sin espacios"
@@ -8787,9 +8775,6 @@ msgstr ", quizá %s"
 
 msgid "added as %s"
 msgstr "añadida como %s"
-
-msgid "no printer found on the network or usb"
-msgstr "no se encontró ninguna impresora en la red ni por usb"
 
 msgid "add by address"
 msgstr "añadir por dirección"
@@ -13568,9 +13553,6 @@ msgstr "python3 o dbus-send no está instalado -- ejecuta spark-shell on desktop
 msgid "python3 or dbus-send is not installed -- finish setup"
 msgstr "python3 o dbus-send no está instalado -- termina la configuración"
 
-msgid "printer.local, an ip address or a uri"
-msgstr "printer.local, una dirección ip o un uri"
-
 msgid "%d user"
 msgid_plural "%d users"
 msgstr[0] "%d usuario"
@@ -13860,3 +13842,43 @@ msgstr "%s no se detuvo"
 
 msgid "network discovery is still on"
 msgstr "la detección de redes sigue activada"
+
+msgid "add a device"
+msgstr "añadir dispositivo"
+
+msgid "find printers and scanners"
+msgstr "buscar impresoras y escáneres"
+
+msgid "no printer or scanner found"
+msgstr "no se encontró ninguna impresora ni escáner"
+
+msgid "no scanners yet"
+msgstr "aún no hay escáneres"
+
+msgid "no printer or scanner answered at %s"
+msgstr "ninguna impresora ni escáner respondió en %s"
+
+msgid "address: %s"
+msgstr "dirección: %s"
+
+msgid "address: an ip address such as 192.0.2.20, or a uri"
+msgstr "dirección: una ip como 192.0.2.20 o un uri"
+
+msgid "192.0.2.20 or a uri"
+msgstr "192.0.2.20 o un uri"
+
+msgid "%d scanner found"
+msgid_plural "%d scanners found"
+msgstr[0] "%d escáner encontrado"
+msgstr[1] "%d escáneres encontrados"
+
+# the find key of printing's add page (the writer: procurar, not localizar)
+msgctxt "hint"
+msgid "find"
+msgstr "buscar"
+
+msgid "avahi-daemon finds devices, hides this computer's name"
+msgstr "avahi-daemon encuentra dispositivos, oculta este equipo"
+
+msgid "avahi-daemon shows this computer's name on the network"
+msgstr "avahi-daemon muestra el nombre de este equipo en la red"

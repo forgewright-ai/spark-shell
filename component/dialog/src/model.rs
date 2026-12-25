@@ -600,6 +600,9 @@ pub struct Rows {
     /// A receipt the read carries, once (#a4-archive-jobs, correction 8): an archive job that ended writing to this
     /// folder while no page asked; its words, its undo, and whether it failed, as a step's answer has them.
     pub told: Option<Value>,
+    /// The row the page opens on, by its id, where the provider names one (the add page of printing: the switch, find,
+    /// or the first found); followed again when a read names another.
+    pub opens_on: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -968,6 +971,11 @@ pub fn rows(text: &str) -> Option<Rows> {
         short,
         look_back: v.get("look_back").and_then(call),
         told: v.get("told").filter(|t| t.is_object()).cloned(),
+        opens_on: v
+            .get("opens_on")
+            .and_then(Value::as_str)
+            .filter(|id| !id.is_empty() && id.len() <= 512 && !id.chars().any(char::is_control))
+            .map(str::to_string),
     })
 }
 

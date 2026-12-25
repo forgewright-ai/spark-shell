@@ -558,7 +558,7 @@ provide_call() {   # provide_call ID PARAMS -- a tool call: the arguments checke
     [ "$sec" != accounts ] || { provide_special "$1" provide_accounts_call "$1" "$_name" "$_args"; return 0; }   # the accounts: the root helper's steps, a person's alone
     [ "$sec" != vpn ] || { provide_special "$1" provide_vpn_call "$1" "$_name" "$_args"; return 0; }
     [ "$sec:$_name" != firewall:firewall_read ] || firewall_read_start   # here, not in the call's own process: the helper outlives it
-    [ "$sec" != firewall ] || { provide_special "$1" provide_firewall_call "$1" "$_name" "$_args"; return 0; }
+    { [ "$sec" != firewall ] || [ "$_ts" != firewall ]; } || { provide_special "$1" provide_firewall_call "$1" "$_name" "$_args"; return 0; }   # network discovery's switch runs as printing's
     # a tool another section owns, on this page (provide_borrowed): it runs as its own section's, and the answer is this
     # page's rows
     PROVIDE_PAGE=$sec; sec=$_ts
@@ -567,7 +567,7 @@ provide_call() {   # provide_call ID PARAMS -- a tool call: the arguments checke
 }
 provide_borrowed() {   # provide_borrowed TOOL -- whether this page shows a row of another section's that runs TOOL: the language
     # on time & language's; about's project row stands on system's about page (group four)
-    case $sec:$1 in clock:language_use|system:about_site|scanners:printers_setup) return 0 ;; esac   # printing's step: scanners with no scanner tool
+    case $sec:$1 in clock:language_use|system:about_site|scanners:printers_setup|firewall:printers_discovery_on|firewall:printers_discovery_off) return 0 ;; esac   # printing's step: scanners with no scanner tool
     return 1
 }
 provide_call_run() {   # native preflight, execution and readback share one monitored lifetime
@@ -777,7 +777,7 @@ provide_call_step() {   # provide_call_step ID -- the step in a child, progress 
         printf '%s\n' "$1" > "$TMP/bt.call-id"
     fi
     export BT_BRIDGE
-    rm -f "$TMP/opened" "$TMP/action.effect" "$TMP/call.rc"   # a step that ends early leaves no status: never the last call's
+    rm -f "$TMP/opened" "$TMP/action.effect" "$TMP/call.rc" "$TMP/step.open" "$TMP/step.lit"   # a step that ends early leaves no status: never the last call's
     : > "$TMP/step.mark"   # reread settings only when the step wrote them
     PROVIDE_EFFECT=1; PANEL_JOURNAL=off   # the panel's recent picks and undo journal are its own
     if panel_step "$sec" "$_act" "$_g" > "$TMP/call.out" 2>&1; then _rc=0; else _rc=$?; fi
@@ -810,11 +810,16 @@ provide_call_answer() {   # provide_call_answer ID -- the result: the receipt, t
     [ -s "$TMP/action.effect" ] || printf 'null' > "$TMP/action.effect"
     if [ -z "$PROVIDE_INLINE_ROWS" ] || [ -f "$TMP/opened" ] || [ "$sec" = system ]; then printf 'null' > "$TMP/rows.last.new"   # system: no rows; the host reads again
     else provide_thumb_seen; provide_rows "$PROVIDE_PAGE" > "$TMP/rows.last.new" && cp "$TMP/rows.last.new" "$TMP/rows.last" && provide_seen; fi
-    rpc_result "$1" "$(jq -cn --arg r "$_out" --argjson u "$_undo" --argjson p "$_pal" --argjson t "$_trn" --argjson trial "$_try" --argjson o "$([ -f "$TMP/opened" ] && echo true || echo false)" \
+    # where the step lands (printing's add: the printer's page, or printing with the scanner lit): its own section's alone
+    _sop=''; [ ! -s "$TMP/step.open" ] || _sop=$(sed -n 1p "$TMP/step.open"); _slt=''; [ ! -s "$TMP/step.lit" ] || _slt=$(sed -n 1p "$TMP/step.lit")
+    case $_sop in "spark-shell://$sec/rows"|"spark-shell://$sec/rows/"*) ;; *) _sop='' ;; esac
+    rm -f "$TMP/step.open" "$TMP/step.lit"
+    rpc_result "$1" "$(jq -cn --arg r "$_out" --argjson u "$_undo" --argjson p "$_pal" --argjson t "$_trn" --argjson trial "$_try" --argjson o "$([ -f "$TMP/opened" ] && echo true || echo false)" --arg open "$_sop" --arg lit "$_slt" \
         --slurpfile e "$TMP/action.effect" --slurpfile rows "$TMP/rows.last.new" --slurpfile words "$(lang_json)" "$ROW_KINDS$ROW_SAID"'
         (if $o then {opened: true}
          else {receipt: $r} + (if $u == null then {} else {undo: $u} end) + (if $p == null then {} else {palette: $p} end)
-            + (if $t == null then {} else {transitions: $t} end) + (if $trial == null then {} else {trial: $trial} end) + (if $rows[0] == null then {} else {rows: ($rows[0] | kinded | sentenced($words[0]))} end) end)
+            + (if $t == null then {} else {transitions: $t} end) + (if $trial == null then {} else {trial: $trial} end) + (if $rows[0] == null then {} else {rows: ($rows[0] | kinded | sentenced($words[0]))} end)
+            + (if $open == "" then {} else {open: $open} end) + (if $lit == "" then {} else {lit: $lit} end) end)
         + (if $e[0] == null then {} else {effect: $e[0]} end)
         | . + {status:"succeeded"}
         | {content: [{type: "text", text: (del(.rows) | tojson)}], structuredContent: ., isError: false}')"

@@ -3716,12 +3716,18 @@ _ac=$(apt_calls)
 printf '%s\n' "$_ac" | grep -qx 'install -y -qq --no-install-recommends sane-utils' && ! grep -q -- '-$' "$H/apt.log" && ! grep -qxE 'remove|purge|autoremove' "$H/apt.log" \
     && ! grep -rqE 'apt-get[^|;]*(remove|purge|autoremove)|avahi-daemon-|ipp-usb-' "$REPO/src" \
     && ok "on --yes as update runs it (Debian), avahi-daemon installed: the scanner package alone without recommends, no remove or purge; src has no such apt line" || bad "debian update no removal" "$_ac"
-# check: one row while avahi-daemon runs, information only; none when it does not run; the exit the same either way
-: > "$H/root/units/active-avahi-daemon"
+# check: one row while avahi-daemon runs, information only, in its two states (from before: it shows the name; on by
+# network discovery, our drop-in there: it finds devices and hides the name); none when it does not run; the exit the
+# same either way
+: > "$H/root/units/active-avahi-daemon.service"
 rc_on=0; ck=$(L check 2>&1) || rc_on=$?
-printf '%s\n' "$ck" | grep -qx "ok     avahi        avahi-daemon announces this computer's name on the network" && [ "$(printf '%s\n' "$ck" | grep -c '^[a-zA-Z]* *avahi ')" = 1 ] \
-    && ok "check (Debian), avahi-daemon active: one ok row says it announces this computer's name on the network" || bad "check avahi row" "$(printf '%s\n' "$ck" | grep -i avahi)"
-rm -f "$H/root/units/active-avahi-daemon"
+printf '%s\n' "$ck" | grep -qx "ok     avahi        avahi-daemon shows this computer's name on the network" && [ "$(printf '%s\n' "$ck" | grep -c '^[a-zA-Z]* *avahi ')" = 1 ] \
+    && ok "check (Debian), avahi-daemon active from before: one ok row says it shows this computer's name on the network" || bad "check avahi row" "$(printf '%s\n' "$ck" | grep -i avahi)"
+mkdir -p "$H/root/etc/systemd/system/avahi-daemon.service.d" && : > "$H/root/etc/systemd/system/avahi-daemon.service.d/spark-shell.conf"
+ck=$(L check 2>&1) || :
+printf '%s\n' "$ck" | grep -qx "ok     avahi        avahi-daemon finds devices, hides this computer's name" && [ "$(printf '%s\n' "$ck" | grep -c '^[a-zA-Z]* *avahi ')" = 1 ] \
+    && ok "check (Debian), avahi-daemon on by network discovery: one ok row says it finds devices and hides this computer's name" || bad "check avahi ours" "$(printf '%s\n' "$ck" | grep -i avahi)"
+rm -rf "$H/root/units/active-avahi-daemon.service" "$H/root/etc/systemd/system/avahi-daemon.service.d"
 rc_off=0; ck=$(L check 2>&1) || rc_off=$?
 ! printf '%s\n' "$ck" | grep -qi avahi && [ "$rc_on" = "$rc_off" ] \
     && ok "check (Debian), avahi-daemon not active: no row; the exit is the same with the row or without it" || bad "check avahi none" "rc $rc_on $rc_off $(printf '%s\n' "$ck" | grep -i avahi)"

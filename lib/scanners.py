@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Scan through SANE's scanimage: the scanners it finds, never a server added or a setting changed.
+"""Scan through SANE's scanimage: the scanners it finds, and one at an address a person gives; no system setting changed.
 
 A document is scanned in gray at 300 dpi to a PDF in the documents folder, a photo in color at 300 dpi to a JPEG or a
 PNG in the pictures folder, each under scans/ and named by the time, as a screenshot is. A document takes every sheet
@@ -9,6 +9,7 @@ here around the JPEGs scanimage gives: scanimage's own PDF (SANE 1.4.0) names a 
 it three times across a third of the page. Every file is written under a hidden name, read back, and renamed when
 whole, so a scan cut short or cancelled leaves the folder as it was.
 """
+import ipaddress
 import json
 import os
 from pathlib import Path
@@ -70,7 +71,22 @@ def scanimage(*args, seconds):
         raise Refused("scanimage could not be run") from exc
 
 
-def status():
+def status(look=True):
+    """The scanners SANE lists, then the ones added by address. With look false (network discovery off) SANE is not
+    asked: it looks on the network by itself; the added ones alone."""
+    found = listed() if look else []
+    ids = {item["id"] for item in found}
+    found += [item for item in added() if item["id"] not in ids]
+    return {"scanners": found}
+
+
+def host_of(device):
+    """The address in an eSCL device's name (escl:http://192.0.2.40:8080), as a person reads it; none for another."""
+    match = re.fullmatch(r"escl:https?://([^\s/]+)/?", device)
+    return match[1] if match else ""
+
+
+def listed():
     # each scanner opens with a mark made new for this call: a name a network scanner gives itself cannot hold it,
     # so no name can start a scanner of its own, as one naming SANE's net backend and another host would
     mark = secrets.token_hex(8) + "\t"
@@ -93,6 +109,12 @@ def status():
     # sane-airscan's eSCL and SANE's own eSCL backend both list a network scanner: the airscan one is kept; an eSCL
     # one airscan did not find over eSCL stays
     airscan = [item["name"].lower() for item in found if item["id"].startswith("airscan:e")]
+    # the address a found scanner answers at, from SANE's own eSCL entry of it where there is one (its page shows it)
+    hosts = {item["name"].lower(): host_of(item["id"]) for item in found if host_of(item["id"])}
+    for item in found:
+        address = host_of(item["id"]) or next((h for n, h in hosts.items() if n.startswith(item["name"].lower())), "")
+        if address:
+            item["address"] = address
     found = [item for item in found
              if not (item["id"].startswith("escl:") and any(n.startswith(item["name"].lower()) for n in airscan))]
     # one network scanner found by more than one way (airscan's eSCL and WSD, SANE's own eSCL) is one row: eSCL
@@ -107,7 +129,73 @@ def status():
             if key not in best or way(item) < way(best[key]):
                 best[key] = item
     found = [item for item in found if way(item) is None or best[item["name"].lower()] is item]
-    return {"scanners": found}
+    return found
+
+
+def added_path():
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "spark-shell" / "scanners.json"
+
+
+def added():
+    """The scanners added by address, kept in the person's own config: never a system file."""
+    try:
+        kept = json.loads(added_path().read_text())
+    except (OSError, ValueError):
+        return []
+    return [{"id": item["id"], "name": item["name"], "address": host_of(item["id"]), "kept": True} for item in kept if isinstance(kept, list)
+            and isinstance(item, dict) and isinstance(item.get("id"), str) and re.fullmatch(r"escl:https?://[^\s/]+", item["id"])
+            and isinstance(item.get("name"), str) and not UNSEEN.search(item["id"] + item["name"])]
+
+
+def addresses(value):
+    """A scanner's address as a person types it, a host or an IP address with an optional port, as the eSCL devices to
+    try in turn: the port typed over http then https, else http on 80, https on 443, then http on 8080. Anything else
+    (a URI, a path) is no scanner's address: None, and nothing is tried."""
+    value = value.strip()
+    host, port = value, ""
+    match = re.fullmatch(r"\[([0-9A-Fa-f:.]+)\](?::([0-9]{1,5}))?", value)
+    if match:
+        host, port = match[1], match[2] or ""
+    elif value.count(":") == 1:
+        host, port = value.split(":")
+    try:
+        ip = ipaddress.ip_address(host)
+        host = "[%s]" % ip if ip.version == 6 else str(ip)
+    except ValueError:
+        if not re.fullmatch(r"(?=.{1,253}$)[A-Za-z0-9]([A-Za-z0-9-]{0,62}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,62}[A-Za-z0-9])?)*", host):
+            return None
+    if port and not (port.isdigit() and 0 < int(port) < 65536):
+        return None
+    # the port is always in the device name: without one SANE's escl refuses it ("Invalid argument", the VM machine,
+    # Debian 13, 2026-12-25). https here does not prove which scanner answers: the backend checks no certificate (a
+    # self-signed one was taken without a word), so nothing here says the connection is verified
+    if port:
+        return ["escl:http://%s:%s" % (host, port), "escl:https://%s:%s" % (host, port)]
+    return ["escl:http://%s:80" % host, "escl:https://%s:443" % host, "escl:http://%s:8080" % host]
+
+
+def add(value):
+    """The scanner at an address: the first of its eSCL devices that answers, kept in the person's config. Its result
+    says which: added, there (added before), or why not: address (no scanner's address), silent (none answered)."""
+    devices = addresses(value)
+    if devices is None:
+        raise Refused("address")
+    there = next((item for item in added() if item["id"] in devices), None)
+    if there:
+        return {"status": "there", "id": there["id"], "name": there["name"]}
+    for device in devices:
+        try:
+            choices(device)
+        except Refused:
+            continue
+        kept = added() + [{"id": device, "name": value.strip()}]
+        path = added_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        part = path.with_name(path.name + ".part")
+        part.write_text(json.dumps(kept))
+        part.replace(path)
+        return {"status": "added", "id": device, "name": value.strip()}
+    raise Refused("silent")
 
 
 def user_dir(role, fallback):
@@ -238,10 +326,10 @@ def known():
         try:
             at, _, listed = Path(path).read_text().partition("\n")
             if 0 <= time.time() - int(at) < 300:
-                return json.loads(listed)["scanners"]
+                return json.loads(listed)["scanners"] + added()
         except (OSError, ValueError, KeyError, TypeError):
             pass
-    return status()["scanners"]
+    return status(look=os.environ.get("SCANNERS_LOOK") != "0")["scanners"]
 
 
 def prepare(kind, device):
@@ -544,6 +632,10 @@ def batch_state():
 def act(args, deadline):
     if args == ["status"]:
         return status()
+    if args == ["status", "added"]:
+        return status(look=False)
+    if len(args) == 2 and args[0] == "add":
+        return add(args[1])
     if args == ["batch"]:
         return batch_state()
     if args == ["save"]:

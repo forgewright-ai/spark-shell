@@ -88,6 +88,17 @@ pub fn printer_shown(address: &str) -> String {
         .collect()
 }
 
+/// A found printer's address as its question shows it under the name: the host of its URI, percent codes decoded (a
+/// service found by name keeps its ._ipp._tcp.local, the address CUPS uses), control and direction characters gone.
+pub fn printer_address(address: &str) -> String {
+    let host = address
+        .split_once("://")
+        .map(|(_, rest)| rest.split(['/', '?', '#']).next().unwrap_or(rest))
+        .unwrap_or(address);
+    let bidi = |c: &char| matches!(*c as u32, 0x061C | 0x200E | 0x200F | 0x202A..=0x202E | 0x2066..=0x2069);
+    decoded(host).chars().filter(|c| !c.is_control() && !bidi(c)).collect()
+}
+
 /// Percent codes decoded as UTF-8; a code that is not one stays as it was.
 fn decoded(s: &str) -> String {
     let b = s.as_bytes();
@@ -123,6 +134,17 @@ pub fn other(call: &Call) -> Option<(String, Call)> {
 
 /// The question of a step on a page's rows. None where the step has no words here, or names something no row and no
 /// argument says in words: its line is shown then, so nothing runs unnamed.
+/// The address line under a found printer's name: its row's own address, none for one typed.
+fn found_at(call: &Call, rows: &[&Row]) -> Option<String> {
+    let address = call.arguments.get("address").and_then(Value::as_str)?;
+    let listed = rows.iter().any(|r| {
+        r.tool
+            .as_ref()
+            .is_some_and(|t| t.name == "printers_add" && t.arguments.get("address").and_then(Value::as_str) == Some(address))
+    });
+    listed.then(|| trf("address: %s", &printer_address(address)))
+}
+
 pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
     let arg = |k: &str| call.arguments.get(k).and_then(Value::as_str).filter(|v| !v.is_empty());
     let lost = || Some(tr("unsaved work is lost"));
@@ -246,7 +268,8 @@ pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
         "bluetooth_connect" | "vpn_connect_saved" | "vpn_authenticate" | "vpn_connect" | "storage_connect" => (trf("Connect to %s?", n), tr("connect"), None),
         "bluetooth_disconnect" | "vpn_disconnect" | "storage_disconnect" => (trf("Disconnect from %s?", n), tr("disconnect"), None),
         "bluetooth_forget" => (trf("Forget the device %s?", n), tr("forget"), Some(tr("pair it again to connect"))),
-        "printers_add" => (trf("Add the printer %s?", n), tr("add"), None),
+        // one from the list says where it is before it is used: any machine on the network can take any name
+        "printers_add" => (trf("Add the printer %s?", n), tr("add"), found_at(call, rows)),
         "printers_remove" => (trf("Remove the printer %s?", n), tr("remove"), Some(tr("its settings are lost"))),
         "printers_test" => (trf("Print a test page on %s?", n), tr("print"), None),
         "printers_cancel" => (trf("Cancel printing %s?", n), tr("cancel printing"), never()),

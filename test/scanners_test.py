@@ -368,8 +368,9 @@ for d, m in ((b"pixma:1", b"LiDE \\xff"), (b"airscan:e0:Caf\\xe9", b"Caf\\xe9"))
 
 
 class Provider(unittest.TestCase):
-    def fixture(self, root):
-        """A home on a Linux sway desktop; a scanimage that logs each call, lists test:0 and a webcam, scans a gray page."""
+    def fixture(self, root, discovery=True):
+        """A home on a Linux sway desktop; a scanimage that logs each call, lists test:0 and a webcam, scans a gray page.
+        Network discovery on (our avahi-daemon runs), else off: then SANE is asked only by a person's find."""
         home = root / "home"
         bin_dir = root / "bin"
         bin_dir.mkdir()
@@ -377,6 +378,11 @@ class Provider(unittest.TestCase):
         (home / ".config/spark-shell/config").write_text("DESKTOP=sway\n")
         (root / "os-release").write_text("ID=fixture\n")
         (bin_dir / "uname").write_text("#!/bin/sh\necho Linux\n")
+        native = root / "native"
+        (native / "run/systemd/system").mkdir(parents=True)
+        (native / "etc/systemd/system/avahi-daemon.service.d").mkdir(parents=True)
+        (native / "etc/systemd/system/avahi-daemon.service.d/spark-shell.conf").write_text("[Service]\n")
+        (bin_dir / "systemctl").write_text("#!/bin/sh\n[ \"$1\" = is-active ] && %s\n" % ("true" if discovery else "false"))
         (bin_dir / "scanimage").write_text("#!" + sys.executable + "\n" + '''import os, sys
 from pathlib import Path
 with open(os.environ["SCAN_TEST_LOG"], "a") as f: f.write(" ".join(sys.argv[1:]) + "\\n")
@@ -395,7 +401,8 @@ else: Path(next(x.split("=", 1)[1] for x in a if x.startswith("--output-file="))
         env = {**os.environ, "PATH": str(bin_dir) + ":" + os.environ["PATH"], "HOME": str(home),
                "XDG_CONFIG_HOME": str(home / ".config"), "XDG_STATE_HOME": str(home / ".local/state"),
                "XDG_CACHE_HOME": str(home / ".cache"), "SPARK_OS_RELEASE": str(root / "os-release"),
-               "SCAN_TEST_LOG": str(log), "SPARK_SHELL_NO_APPLY": "1", "XDG_RUNTIME_DIR": str(root / "run")}
+               "SCAN_TEST_LOG": str(log), "SPARK_SHELL_NO_APPLY": "1", "XDG_RUNTIME_DIR": str(root / "run"),
+               "SPARK_SHELL_ROOT": str(native)}
         return home, log, env
 
     def rpc(self, env, method, params):
@@ -437,6 +444,21 @@ else: Path(next(x.split("=", 1)[1] for x in a if x.startswith("--output-file="))
             took, again = self.initialize(env)
             self.assertEqual(again["serverInfo"]["title"], "1 scanner", "a kept list names the scanners at once")
 
+    def test_with_network_discovery_off_a_page_looks_for_nothing_and_a_scanner_by_address_stands(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home, log, env = self.fixture(Path(tmp), discovery=False)
+            (home / ".config/spark-shell/scanners.json").write_text(json.dumps([{"id": "escl:http://192.0.2.40:8080", "name": "192.0.2.40:8080"}]))
+            rows = json.loads(self.rpc(env, "resources/read", {"uri": "spark-shell://scanners/rows"})["result"]["contents"][0]["text"])["rows"]
+            self.assertEqual([r["text"] for r in rows], ["192.0.2.40:8080", "add a device"])
+            page = json.loads(self.rpc(env, "resources/read", {"uri": rows[0]["children"]})["result"]["contents"][0]["text"])
+            self.assertEqual(page["rows"][-1]["text"], "address")
+            self.assertEqual(page["rows"][-1]["columns"], ["192.0.2.40:8080"])
+            self.assertFalse(log.exists(), "no scanimage call: SANE looks on the network by itself")
+            (home / ".config/spark-shell/scanners.json").unlink()
+            rows = json.loads(self.rpc(env, "resources/read", {"uri": "spark-shell://scanners/rows"})["result"]["contents"][0]["text"])["rows"]
+            self.assertEqual([r["text"] for r in rows], ["no scanners yet", "add a device"])
+            self.assertFalse(log.exists())
+
     def test_rows_tools_and_a_scan_from_a_terminal(self):
         with tempfile.TemporaryDirectory() as tmp:
             home, log, env = self.fixture(Path(tmp))
@@ -447,15 +469,15 @@ else: Path(next(x.split("=", 1)[1] for x in a if x.startswith("--output-file="))
             self.assertFalse(tools["scanners_document"]["annotations"]["readOnlyHint"])
             rows = json.loads(rpc("resources/read", {"uri": "spark-shell://scanners/rows"})["result"]["contents"][0]["text"])["rows"]
             said = [r["text"] for r in rows]   # group four: a row a scanner, its page asks what to scan
-            self.assertEqual(said, ["frontend-tester", "find scanners"])
+            self.assertEqual(said, ["frontend-tester", "add a device"])
             self.assertEqual((rows[0]["tool"], rows[0]["children"]), (None, "spark-shell://scanners/rows/scanner/dGVzdDow"))
+            self.assertEqual((rows[1]["children"], rows[1]["sign"], rows[1]["group"]), ("spark-shell://printers/rows/add", "opens", ""))   # after a gap, last on printing
             page = json.loads(rpc("resources/read", {"uri": rows[0]["children"]})["result"]["contents"][0]["text"])
             self.assertEqual((page["title"], [(r["text"], r["tool"]) for r in page["rows"]]), ("frontend-tester", [
                 ("scan a document with frontend-tester", {"name": "scanners_document", "arguments": {"scanner": "test:0"}}),
                 ("scan a photo with frontend-tester", {"name": "scanners_photo", "arguments": {"scanner": "test:0"}})]))
             found = rpc("tools/call", {"name": "scanners_find", "arguments": {}})["result"]
-            self.assertFalse(found.get("isError"), found)
-            self.assertIn("1 scanner found", json.dumps(found))
+            self.assertTrue(found.get("isError"), "printing finds both kinds from its add page: no row of scanners looks")
             asked = rpc("tools/call", {"name": "scanners_document", "arguments": {"scanner": "test:0"}})
             self.assertIn("authorization", json.dumps(asked), "a model's scan waits for a person")
             self.assertFalse((home / "documents/scans").exists())
@@ -473,11 +495,11 @@ else: Path(next(x.split("=", 1)[1] for x in a if x.startswith("--output-file="))
             env["SCAN_TEST_FAIL"] = "1"
             asked = lambda: sum(line.startswith("--formatted-device-list=") for line in log.read_text().splitlines())
             before = asked()
-            found = rpc("tools/call", {"name": "scanners_find", "arguments": {}})["result"]
-            self.assertIn("could not be listed", json.dumps(found))
+            for kept in (home / ".local/state/spark-shell/panel").glob("scanners.status*"):
+                kept.unlink()   # the list kept from before goes, as printing's find forgets it
             for _ in range(2):
                 rows = json.loads(rpc("resources/read", {"uri": "spark-shell://scanners/rows"})["result"]["contents"][0]["text"])["rows"]
-                self.assertEqual([r["text"] for r in rows], ["the scanners could not be listed", "find scanners"])
+                self.assertEqual([r["text"] for r in rows], ["the scanners could not be listed", "add a device"])
             self.assertEqual(asked(), before + 1, "a failed list is kept as the list is: the dialog's reads never ask SANE again")
 
     def test_the_page_rows_and_the_photos_png_step(self):
@@ -506,7 +528,7 @@ else: Path(next(x.split("=", 1)[1] for x in a if x.startswith("--output-file="))
             doc = next((home / "documents/scans").iterdir())
             self.assertEqual(scanners.page_count(doc.read_bytes()), 2)
             self.assertIn("2 pages", panel("save").stdout)
-            self.assertEqual([r["text"] for r in rows()], ["frontend-tester", "find scanners"], "a saved document leaves the page rows")
+            self.assertEqual([r["text"] for r in rows()], ["frontend-tester", "add a device"], "a saved document leaves the page rows")
 
 
 def stuck_sane():

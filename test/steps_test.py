@@ -3,6 +3,7 @@
 and starts before sudo asks the password, closes by itself when the step ends well and stays open with the error when
 not; a refused password and a window closed leave nothing half done and nothing said as done. Every case runs against
 stand-ins in a scratch home and a scratch root: no real package, service, network file or sudo."""
+import json
 import os
 import pty
 import termios
@@ -660,6 +661,12 @@ class Printing(unittest.TestCase):
         with Provider(["sh", str(REPO / "spark-shell"), "provide", section], dict(self.h.env, SPARK_LANG=lang)) as p:
             return p.rows(section)
 
+    def add_page(self):
+        """printing's add a device, as its link opens it"""
+        with Provider(["sh", str(REPO / "spark-shell"), "provide", "printers"], self.h.env) as p:
+            got = p.ask("resources/read", {"uri": "spark-shell://printers/rows/add"})
+        return json.loads(got["result"]["contents"][0]["text"])
+
     def step_row(self, r, key):
         self.assertEqual((r["id"], r.get("row_kind"), r["text"]), (key, "does", "set up printing"), r)
         self.assertEqual((r["tool"]["name"], r["tool"]["arguments"], r["tool"].get("said")), ("printers_setup", {}, "set up"), r)
@@ -689,13 +696,15 @@ class Printing(unittest.TestCase):
         (self.h.root / "groups").write_text("users\n")
         self.fact(self.rows()[0], "printers:why", "printers", "needs an administrator")
 
-    def test_cups_saying_no_to_this_account_is_the_fact_on_add_a_printer(self):
+    def test_cups_saying_no_to_this_account_is_the_fact_on_add_a_device(self):
         self.cups_installed()
         (self.h.root / "cups-up").touch()
         (self.h.root / "run/spark-shell-printers.admin").touch()
         add = [r for r in self.rows() if r["id"] == "printers:add"]
-        self.assertEqual(len(add), 1, add)
-        self.fact(add[0], "printers:add", "add a printer", "needs an administrator")
+        self.assertEqual([(r["text"], r["children"]) for r in add], [("add a device", "spark-shell://printers/rows/add")])
+        page = self.add_page()   # the fact stands on the page the link opens, with add by address lit
+        self.fact(page["rows"][0], "printers:admin", "printers", "needs an administrator")
+        self.assertEqual(page["opens_on"], "printers:address")
 
     def test_a_family_not_on_the_list_is_the_fact(self):
         (self.h.root / "os-release").write_text("ID=alpine\n")
@@ -731,7 +740,7 @@ class Printing(unittest.TestCase):
         self.cups_installed()   # the install puts CUPS's client there
         return self.h.window(tty=typed)
 
-    def test_one_enter_a_typed_yes_and_one_password_give_add_a_printer(self):
+    def test_one_enter_a_typed_yes_and_one_password_give_add_a_device(self):
         code, out = self.setup_step()
         self.assertEqual(code, 0, out)
         log = (self.h.root / "root.log").read_text()
@@ -742,7 +751,7 @@ class Printing(unittest.TestCase):
         lines = out.splitlines()
         self.assertLess(lines.index("installs cups sane-utils sane-airscan"), lines.index("type yes to set up printing: [sudo] password:"), out)
         self.assertLess(lines.index("starts cups now and with the computer"), lines.index("type yes to set up printing: [sudo] password:"), out)
-        self.assertIn("add a printer", [r["text"] for r in self.rows()])
+        self.assertIn("add a device", [r["text"] for r in self.rows()])
 
     def lpadmin(self, system_group="root lpadmin"):
         """Debian's CUPS after its install: the group lpadmin, and cups-files.conf giving printing to SYSTEM_GROUP"""
@@ -866,7 +875,7 @@ class Printing(unittest.TestCase):
         kept.touch()
         self.cups_installed()
         (self.h.root / "cups-up").touch()   # CUPS answers, and said no to this account earlier in the session
-        self.assertIn("needs an administrator", [c for r in self.rows() for c in r["columns"]])
+        self.assertIn("needs an administrator", [c for r in self.add_page()["rows"] for c in r["columns"]])
         (self.h.root / "cups-up").unlink()   # CUPS stopped later in the session: the step stands again
         for cached in self.h.root.rglob("printers.status*"):   # its ten seconds' answer forgotten, as time does
             cached.unlink()
@@ -874,7 +883,7 @@ class Printing(unittest.TestCase):
         code, out = self.setup_step()
         self.assertEqual(code, 0, out)
         self.assertFalse(kept.exists())
-        self.assertNotIn("needs an administrator", [c for r in self.rows() for c in r["columns"]])
+        self.assertNotIn("needs an administrator", [c for r in self.add_page()["rows"] for c in r["columns"]])
 
     def test_the_step_from_the_scanners_page(self):
         self.cups_installed()   # CUPS there but silent: the scanners page holds the step beside the printers'
@@ -927,8 +936,8 @@ class Printing(unittest.TestCase):
 # (is-active, pgrep) apart from what the root half does
 AVAHI_SYSTEMCTL = """#!/bin/sh
 case "$*" in
-    'is-active -q avahi-daemon.service') echo "systemctl $*" >> "$HOME/reads.log"; [ -e "$HOME/avahi-up" ]; exit ;;
-    'is-active -q avahi-daemon.socket') echo "systemctl $*" >> "$HOME/reads.log"; [ -e "$HOME/avahi-up" ] || [ -e "$HOME/socket-up" ]; exit ;;
+    'is-active -q avahi-daemon.service'|'is-active avahi-daemon.service') echo "systemctl $*" >> "$HOME/reads.log"; [ -e "$HOME/avahi-up" ]; exit ;;
+    'is-active -q avahi-daemon.socket'|'is-active avahi-daemon.socket') echo "systemctl $*" >> "$HOME/reads.log"; [ -e "$HOME/avahi-up" ] || [ -e "$HOME/socket-up" ]; exit ;;
 esac
 echo "systemctl $*" >> "$HOME/root.log"
 case "$*" in
@@ -992,11 +1001,11 @@ class Discovery(unittest.TestCase):
         path = self.h.root / name
         return path.read_text().splitlines() if path.exists() else []
 
-    def window(self, tool, typed="yes\n\n\n", lang="en"):
-        """the window TOOL opens, run with TYPED on its own terminal: the yes, then Enter where it waits"""
+    def window(self, tool, typed="yes\n\n\n", lang="en", section="printers"):
+        """the window TOOL opens from SECTION's page, run with TYPED on its own terminal: the yes, then Enter where it waits"""
         (self.h.root / "window").unlink(missing_ok=True)
         env = dict(self.h.env, SPARK_LANG=lang)
-        with Provider(["sh", str(REPO / "spark-shell"), "provide", "printers"], env) as p:
+        with Provider(["sh", str(REPO / "spark-shell"), "provide", section], env) as p:
             got = p.call(tool)
         self.assertEqual(got.get("structuredContent"), {"opened": True, "status": "succeeded"}, got)
         return self.h.window(tty=typed, env=env)
@@ -1289,6 +1298,41 @@ class Discovery(unittest.TestCase):
         self.assertEqual([l for l in self.log() if not l.startswith("firewall")], [])
         self.assertTrue(os.path.islink(self.native / "var/service/avahi-daemon"))
         self.assertFalse((self.native / "etc/sv/spark-shell-avahi").exists())
+
+    def switch(self, section, uri):
+        """the switch row of SECTION's page at URI, read afresh, and the row under it"""
+        with Provider(["sh", str(REPO / "spark-shell"), "provide", section], self.h.env) as p:
+            got = p.ask("resources/read", {"uri": uri})
+            self.assertIn("result", got, got)
+            rows = json.loads(got["result"]["contents"][0]["text"])["rows"]
+        at = next(i for i, r in enumerate(rows) if r["id"] == section + ":discovery")
+        return rows[at], rows[at + 1:at + 2]
+
+    def test_control_walk_the_switch_on_the_add_page_and_on_network_reads_the_service(self):
+        for section, uri in (("printers", "spark-shell://printers/rows/add"), ("firewall", "spark-shell://firewall/rows")):
+            row, _ = self.switch(section, uri)
+            self.assertEqual((row["text"], row["row_kind"], row["switch"]["on"], row["group"]), ("network discovery", "switch", False, ""), section)
+            code, out = self.window(row["switch"]["turn_on"]["name"], section=section)
+            self.assertEqual(code, 0, out)
+            row, under = self.switch(section, uri)
+            self.assertTrue(row["switch"]["on"], section)
+            self.assertNotIn("this computer's name is shown on the network", [r["text"] for r in under], "ours: no line under it")
+            code, out = self.window(row["switch"]["turn_off"]["name"], section=section)
+            self.assertEqual(code, 0, out)
+            self.assertFalse(self.switch(section, uri)[0]["switch"]["on"], section)
+            (self.h.root / "root.log").unlink(missing_ok=True)
+
+    def test_a_window_closed_without_a_yes_leaves_the_switch_as_it_was(self):
+        code, out = self.on(typed="no\n\n")
+        self.assertNotEqual(code, 0, out)
+        self.assertFalse(self.switch("printers", "spark-shell://printers/rows/add")[0]["switch"]["on"])
+
+    def test_the_system_s_own_service_reads_on_with_its_line_under_the_switch_on_both_pages(self):
+        (self.h.root / "avahi-up").touch()
+        for section, uri in (("printers", "spark-shell://printers/rows/add"), ("firewall", "spark-shell://firewall/rows")):
+            row, under = self.switch(section, uri)
+            self.assertTrue(row["switch"]["on"], section)
+            self.assertEqual([(r["text"], r.get("muted")) for r in under], [("this computer's name is shown on the network", True)], section)
 
     def stale(self, tool):
         """TOOL called while the machine already reads what it asks: its answer, with no window opened"""

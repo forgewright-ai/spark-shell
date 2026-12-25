@@ -1108,12 +1108,23 @@ impl App {
             return;
         }
         let lit = self.files_lit_id();
+        // the row a provider's page opens on: lit when the page first comes and when a read names another row
+        let named = rows.opens_on.clone();
+        let named_before = self
+            .folder
+            .as_ref()
+            .filter(|(p, u, _)| *p == idx && *u == uri)
+            .map(|(_, _, r)| r.opens_on.clone());
         if self.files.checks_uri == uri {
             let keep: Vec<String> = ids.iter().map(|s| s.to_string()).collect();
             self.files.checks.retain(|c| keep.contains(c));
         }
         self.folder = Some((idx, uri, rows));
         self.hold_rows(idx);
+        if named.is_some() && named_before.as_ref() != Some(&named) && self.files() != Some(idx) {
+            self.sel = self.opens_on();
+            return;
+        }
         // a page over the list: the list's place is behind it, and keeps by id as the bar does
         let Some(nav) = self.files.list_nav().cloned() else {
             return self.files_relight(lit);

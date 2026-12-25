@@ -171,8 +171,8 @@ tool_spec_printers() {   # the printers tools
         printers_test) _ts=printers _ta=test _tp=name _tk=string _th=a _tt='printers test NAME' _td='Print the CUPS test page on one configured printer. Requires human authorization.' ;;
         printers_remove) _ts=printers _ta=remove _tp=name _tk=string _th=da _tt='printers remove NAME' _td='Remove one configured printer from CUPS. Its settings cannot be restored; adding it again takes its defaults. CUPS administrators only. Requires human authorization.' ;;
         printers_option) _ts=printers _ta=option _tp=name _tk=string _te='setting:paper|type|source|sides|color|quality value:choice' _th=fi _tt='printers option NAME' _td="Set one of this account's printing preferences for a configured printer to a value its page lists: paper size, paper type, paper source, two-sided, color or quality." ;;
-        printers_add) _ts=printers _ta=add _tp=address _tk=string _tw='printer.local, an ip address or a uri' _te='name?:name driver?:ppd' _th=fa _tt='printers add ADDRESS' _td='Add a printer CUPS found, by the URI its add page lists, or one at an address the person gives: driverless IPP Everywhere first, else an installed driver made for its model. Never shared on the network. CUPS administrators only. Requires human authorization.' ;;
-        printers_find) _ts=printers _ta=find _th=rf _tt='printers find' _td='Look again for printers on the network and on USB; the add page lists them.' ;;
+        printers_add) _ts=printers _ta=add _tp=address _tk=string _tw='192.0.2.20 or a uri' _te='name?:name driver?:ppd' _th=fa _tt='printers add ADDRESS' _td='Add a printer CUPS found, by the URI its add page lists, or what answers at an address the person gives: a printer (driverless IPP Everywhere first, else an installed driver made for its model; never shared on the network; CUPS administrators only) and an eSCL scanner, kept in this account'"'"'s settings. Requires human authorization.' ;;
+        printers_find) _ts=printers _ta=find _th=rf _tt='printers find' _td='Look for printers and scanners on the network and on USB; the add page lists them. With network discovery off this is the one lookup made.' ;;
         printers_setup) _ts=printers _ta=setup _th=op _tt='printers setup' _td='Set up printing in a terminal window: install CUPS and the scanner tool and start CUPS, listening on this computer alone. A person starts it.' ;;
         printers_discovery_on) _ts=printers _ta=discovery-on _th=op _tt='printers discovery-on' _td='Turn on network discovery in a terminal window: avahi-daemon finds printers and scanners and does not announce this computer. A person starts it.' ;;
         printers_discovery_off) _ts=printers _ta=discovery-off _th=op _tt='printers discovery-off' _td='Turn off network discovery in a terminal window: avahi-daemon and its socket stop, also after a restart. A person starts it.' ;;
@@ -614,7 +614,8 @@ ROW_KINDS='def kinded: (.kinds // {}) as $k
 provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state", "rows": [{"id", "sign", "text", "tool", "more", "columns", "children", "group"}], "short": [ID]}; a tool may carry "ask", the arguments the host asks for
     [ "$1" != vpn ] || { provide_vpn_rows; return; }
     [ "$1" != clipboard ] || { provide_clipboard_rows; return; }
-    [ "$1" != firewall ] || { provide_firewall_rows; return; }
+    # network discovery's switch on network too, after the firewall's rows and a gap: one setting, one step, two pages
+    [ "$1" != firewall ] || { provide_firewall_rows | jq -c --argjson d "$(discovery_row firewall)" '.rows += $d'; return; }
     [ "$1" != display ] || { provide_display_rows; return; }
     [ "$1" != printers ] || { provide_printers_rows; return; }
     [ "$1" != clock ] || [ "${2:-}" = settings ] || { provide_clock_rows; return; }
@@ -971,6 +972,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 .text = (.text | split($sv) | join("")) | .columns = [(if (.columns | index("not in reach")) then "saved, out of range" | tr else ("network|saved" | tr | if . == "network|saved" then "saved" else . end) end)] else . end) else . end)
             | .rows |= map(if $s == "notes" and (.tool.name // "") == "notes_open" then .tool.said = "edit" else . end)
             | .rows |= map(if (.tool.name // "") == "wifi_setup" then .tool.said = "set up" else . end)
+            | .rows |= map(if .id == "scanners:row:add" then .children = "spark-shell://printers/rows/add" | .sign = "opens" | .group = "" else . end)   # add a device: printing'"'"'s add page, after a gap
             | .rows |= map(if .id == "scanners:row:setup" then .tool = {name: "printers_setup", arguments: {}, said: "set up"} | .row_kind = "does" else . end)' | provide_rows_more "$1" | provide_rows_place "$1" && _prs=0 || _prs=$?
     PANEL_FACTS=''; THEME_ENUM_NOW=''; WIFI_TOOL_READ=''; WIN_FACTS_READ=''   # the next read sees a palette saved, a manager started meanwhile
     read_once_end; ROWS_READ=''   # and a device plugged in meanwhile

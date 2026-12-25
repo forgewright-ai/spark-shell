@@ -4890,6 +4890,15 @@ impl App {
     /// The row a page opens on, among its picks: storage on its first plugged-in drive (the first row that ejects),
     /// else on its first row, the system disk (page-changes storage 4); every other page on its first row.
     pub(crate) fn opens_on(&self) -> usize {
+        let named = match &self.view {
+            View::Section(p) => self.providers.get(*p).map(|x| &x.rows),
+            View::Folder(p, uri) => self.folder.as_ref().filter(|(q, u, _)| q == p && u == uri).map(|(_, _, r)| r),
+            _ => None,
+        }
+        .and_then(|r| r.opens_on.clone());
+        if let Some(i) = named.and_then(|id| self.picks().iter().position(|it| self.row_ref(it).is_some_and(|r| r.id == id))) {
+            return i;
+        }
         let View::Section(p) = self.view else { return 0 };
         if self.providers.get(p).is_none_or(|x| x.label != "storage") {
             return 0;
@@ -9117,9 +9126,18 @@ impl App {
                 }
                 // a list of the provider's own to open (a search's rows): opened as a row's children are
                 if let Some(u) = sc.get("open").and_then(Value::as_str) {
-                    if u.starts_with(&format!("spark-shell://{}/rows/", self.providers[idx].label)) && privacy.text_safe(u) && !u.chars().any(char::is_control)
-                    {
+                    let label = &self.providers[idx].label;
+                    // printing's add: the printer's page, or printing itself (its own section's rows) with a scanner lit
+                    let own = label == "printers" && u == "spark-shell://printers/rows";
+                    if (own || u.starts_with(&format!("spark-shell://{label}/rows/"))) && privacy.text_safe(u) && !u.chars().any(char::is_control) {
                         self.open_children(idx, u);
+                        if let Some(id) = sc.get("lit").and_then(Value::as_str) {
+                            if own && id.starts_with("scanners:row:scanner-") && id.len() <= 8192 && !id.chars().any(char::is_control) {
+                                self.in_list = true;
+                                self.keep_lit = Some(id.to_string());
+                                self.follow_lit();
+                            }
+                        }
                     }
                 }
                 // a picture whose app is home's own view (spark-shell-pictures.desktop): shown here, never through

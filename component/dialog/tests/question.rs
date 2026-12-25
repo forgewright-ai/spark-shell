@@ -193,3 +193,25 @@ fn a_printers_add_names_the_printer_as_a_person_reads_it() {
         "the address used stays the raw one"
     );
 }
+
+/// A printer from the list says where it is under its name before it is added; one typed has no such line (the address is
+/// what was typed).
+#[test]
+fn a_found_printer_s_question_shows_its_address_under_the_name() {
+    let uri = "dnssd://HP%20DeskJet%202800%20series%20%5BA6D4D3%5D._ipp._tcp.local/?uuid=1";
+    let found = rows(json!([{"id": "printers:found:x", "text": "HP DeskJet 2800 series [A6D4D3]",
+        "tool": {"name": "printers_add", "arguments": {"address": uri}}}]));
+    let listed: Vec<&Row> = found.iter().collect();
+    let q = of(&call("printers_add", json!({"address": uri})), &listed).unwrap();
+    assert_eq!(q.note.as_deref(), Some("address: HP DeskJet 2800 series [A6D4D3]._ipp._tcp.local"));
+    let q = of(&call("printers_add", json!({"address": "ipp://192.0.2.20/ipp/print"})), &listed).unwrap();
+    assert_eq!(q.note, None, "typed: no address line");
+    // a name from the network cannot turn or hide the words: control and direction characters go
+    let odd = "ipp://a%E2%80%AEb%0A.local/ipp/print";
+    let found = rows(json!([{"id": "p", "text": "a", "tool": {"name": "printers_add", "arguments": {"address": odd}}}]));
+    let listed: Vec<&Row> = found.iter().collect();
+    assert_eq!(
+        of(&call("printers_add", json!({"address": odd})), &listed).unwrap().note.as_deref(),
+        Some("address: ab.local")
+    );
+}

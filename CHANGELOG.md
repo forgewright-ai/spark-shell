@@ -210,6 +210,8 @@
 - `spark-shell check` has an avahi row when avahi-daemon runs on this
   computer: it says avahi-daemon announces this computer's name on the
   network. The row does not fail the check.
+- Network discovery is off on a new install: turn it on from printing
+  or network, or add printers and scanners by address without it.
 
 ## v0.238.3
 

@@ -160,7 +160,8 @@ panel_rows_scanners() {   # each scanner's two scans, a document and a photo, th
         return 0
     }
     if scanner_status > "$TMP/scanners.json" 2> "$TMP/scanners.error"; then
-        if [ "$(jq '.scanners | length' "$TMP/scanners.json")" = 0 ]; then printf -- '-\t%s\tshow\t||||none\n' "$(tl 'no scanner found')"
+        if [ "$(jq '.scanners | length' "$TMP/scanners.json")" = 0 ]; then
+            if [ "${PANEL_FACTS:-}" = 1 ]; then printf -- '-\t%s\tshow\t||||none\n' "$(tl 'no scanners yet')"; else printf -- '-\t%s\tshow\t||||none\n' "$(tl 'no scanner found')"; fi
         else
             IFS="$TAB" read -r _bs _bp <<EOF || :
 $(scanner_batch)
@@ -181,7 +182,8 @@ EOF
             done
         fi
     else printf -- '-\t%s\tshow\n' "$(scrub_text < "$TMP/scanners.error")"; fi
-    if [ "${PANEL_FACTS:-}" = 1 ]; then printf -- '-\t%s\tfind\n' "$(tl 'find scanners')"; else printf -- '-\t%s\tfind\n' "$(tl 'look for scanners again')"; fi
+    # home's page: add a device, last on printing, for both kinds (the add page finds and adds); no find of its own
+    if [ "${PANEL_FACTS:-}" = 1 ]; then printf -- '-\t%s\tshow\t||||add\n' "$(tl 'add a device')"; else printf -- '-\t%s\tfind\n' "$(tl 'look for scanners again')"; fi
 }
 panel_rows_wired() {   # the first wired adapter: its ip address, which opens its page, then its link speed; gateway and dns are on that page
     [ "$OS" = Linux ] || { printf -- '-\t%s\tshow\t||||unsupported\n' "$(tl 'not on macOS')"; return 0; }
