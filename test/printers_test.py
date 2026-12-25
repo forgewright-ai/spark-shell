@@ -318,6 +318,11 @@ class Printers(unittest.TestCase):
         # one network printer found by IPP and by its raw port is still one row
         self.s["devices"] = [self.s["devices"][1], {"uri": "socket://192.0.2.60:9100", "class": "network", "info": model, "make-and-model": model}]
         self.assertEqual([p["kind"] for p in printers.discover()["printers"]], ["network"])
+        # an address with a bracket no URL parser takes is listed with the others, never ends the list
+        odd = {"uri": "dnssd://HP%20LaserJet%20[3F2A1B]._ipp._tcp.local/", "class": "network", "info": "HP LaserJet [3F2A1B]",
+               "make-and-model": "HP LaserJet Pro"}
+        self.s["devices"] = [odd] + self.s["devices"]
+        self.assertEqual(sorted(p["name"] for p in printers.discover()["printers"]), sorted(["HP LaserJet [3F2A1B]", model]))
 
     def test_addresses_a_person_types(self):
         self.assertEqual(printers.address("printer.local"), "ipp://printer.local/ipp/print")

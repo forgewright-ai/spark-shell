@@ -13,7 +13,7 @@ import shutil
 import subprocess
 import sys
 import time
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # a loader that runs this file by path has no lib on its path
 from spark_lang import tr  # noqa: E402
@@ -176,7 +176,9 @@ def rank(uri):
 def proof(uri, device_id):
     """What proves which device an entry is, wherever it was found: a UUID or a serial in its address or its IEEE 1284
     device ID. A model proves none."""
-    query = parse_qs(urlsplit(uri).query)
+    # the query alone: an address from the network may hold a bracket no URL parser takes, and one odd entry must
+    # not end the list
+    query = parse_qs(uri.partition("?")[2])
     keys = {"uuid:" + v.lower() for v in query.get("uuid", []) if v}
     keys |= {"serial:" + v.lower() for v in query.get("serial", []) if v}
     match = re.search(r"(?:^|;)\s*(?:SN|SERN|SERIALNUMBER):([^;]+)", device_id, re.I)
