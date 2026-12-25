@@ -1184,7 +1184,7 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
         Item::More(_, n) => {
             // the rest of one kind a search found (#169): a row as a section's own "N more" is, with its arrow, for
             // a list opens there
-            pen.put(4, y, &format!("{} more", n), pal.fg, false, lit);
+            pen.put(4, y, &spark_theme::lang::trf("%s more", &n.to_string()), pal.fg, false, lit);
         }
         Item::StepOf(k) => {
             // one of a row's steps, in the provider's words: a row of its own, no sign
@@ -1715,7 +1715,7 @@ fn content(app: &App, pen: &mut Pen, top: u16, bottom: u16, drawn: &mut Drawn) -
     if below > 0 {
         let y = top + room as u16;
         pen.put(4, y, BELOW, pal.muted, false, false);
-        pen.put(6, y, &format!("{} more", below), pal.muted, false, false);
+        pen.put(6, y, &spark_theme::lang::trf("%s more", &below.to_string()), pal.muted, false, false);
     }
     let (widths, right) = widths(app, &items, pen.w);
     // a row's words start at the row column, 4; in a list where rows carry a sign that means something (a check, a
@@ -1938,7 +1938,7 @@ fn other_pane(app: &App, pen: &mut Pen, pane: &Pane, top: u16, bottom: u16) -> (
     if below > 0 {
         let y = top + room as u16;
         pen.put(4, y, BELOW, pal.muted, false, false);
-        pen.put(6, y, &format!("{} more", below), pal.muted, false, false);
+        pen.put(6, y, &spark_theme::lang::trf("%s more", &below.to_string()), pal.muted, false, false);
     }
     let base: u16 = if items
         .iter()

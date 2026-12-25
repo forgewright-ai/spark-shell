@@ -3868,8 +3868,13 @@ impl App {
         // a setting under a heading ends with its heading, so two of one name read apart ("place", minimized windows)
         // (a row named by its own group stands under no heading: the bar's place)
         let row = prov.rows.rows.get(*r)?;
+        // in the person's language, as the heading is drawn: a group the provider said already stays as it is
         let heading = row.group.clone().filter(|g| !g.is_empty() && *g != row.text);
-        Some(heading.unwrap_or_else(|| section_name(&prov.label).to_lowercase()))
+        Some(match heading {
+            Some(g) if spark_theme::lang::is_said(&g) => g,
+            Some(g) => spark_theme::lang::tr(&g),
+            None => spark_theme::lang::trc("setting", &section_name(&prov.label)).to_lowercase(),
+        })
     }
 
     /// A view that searches its own rows by the words typed, where those words may mean something elsewhere (#250):

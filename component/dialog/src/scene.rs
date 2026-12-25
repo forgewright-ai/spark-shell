@@ -2148,7 +2148,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 .get(*p)
                 .and_then(|x| x.tools.iter().find(|t| &t.name == name))
                 .map(|t| (one, plain(&crate::app::step_title(&t.title), t.description.clone()))),
-            Item::More(_, n) => Some((one, plain(&format!("{} more", n), String::new()))),
+            Item::More(_, n) => Some((one, plain(&spark_theme::lang::trf("%s more", &n.to_string()), String::new()))),
             Item::StepOf(n) => app.steps_row.as_ref().and_then(|r| r.tool.iter().chain(r.more.iter()).nth(*n)).map(|c| {
                 let mut k = plain(&app.step_words(c), String::new());
                 if let K::One { key, .. } = &mut k {

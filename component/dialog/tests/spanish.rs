@@ -328,3 +328,10 @@ fn every_place_of_home_keeps_a_space_after_its_name() {
     spanish();
     common::home_names_keep_a_space();
 }
+
+/// Home's search says a found setting's page and "N more" in Spanish.
+#[test]
+fn home_search_speaks_spanish() {
+    spanish();
+    common::home_search_speaks_the_language();
+}

@@ -917,3 +917,42 @@ pub fn home_names_keep_a_space() {
         assert!(after.starts_with(' '), "terminal: {name} runs into {after:?}");
     }
 }
+
+/// Home's search in the language set: a found setting's page word and a kind's "N more" row are the catalog's, in
+/// the window and in the terminal (a pt_BR install drew "power" and "2 more" in English, 2026-12-25).
+pub fn home_search_speaks_the_language() {
+    let mut a = tree_page("power", 600.0, 834.0);
+    a.view = spark_dialog::app::View::Home;
+    a.came_from = vec![];
+    for c in "power".chars() {
+        a.typed(c);
+    }
+    let s = frame(&mut a, 600.0, 834.0);
+    let all = words(&s);
+    let page = spark_theme::lang::tr("power");
+    assert_ne!(page, "power", "the catalog is read");
+    assert!(all.iter().any(|w| w.0 == page), "the page's word {page}: {all:?}");
+    assert!(!all.iter().any(|w| w.0 == "power"), "no English page word: {all:?}");
+    // a kind with more than it shows ends with its count, said in the language
+    a.input.clear();
+    a.cursor = 0;
+    for c in "on".chars() {
+        a.typed(c);
+    }
+    let n = a
+        .items()
+        .iter()
+        .find_map(|it| if let spark_dialog::app::Item::More(_, n) = it { Some(*n) } else { None });
+    let n = n.unwrap_or_else(|| panic!("a kind cut: {:?}", a.items()));
+    let said = spark_theme::lang::trf("%s more", &n.to_string());
+    assert_ne!(said, format!("{n} more"));
+    let s = frame(&mut a, 600.0, 834.0);
+    assert!(words(&s).iter().any(|w| w.0 == said), "{said}: {:?}", words(&s));
+    a.pixels = false;
+    a.size = (60, 40);
+    let mut b = spark_dialog::grid::Buffer::empty(spark_dialog::grid::Rect::new(0, 0, 60, 40));
+    spark_dialog::ui::draw(&a, &palette("tokyonight-night"), "", &mut b);
+    let rows: Vec<String> = (0..40).map(|y| (0..60).map(|x| b[(x, y)].symbol().to_string()).collect()).collect();
+    assert!(rows.iter().any(|r| r.contains(&said)), "terminal: {said}: {rows:#?}");
+    assert!(!rows.iter().any(|r| r.contains(&format!("{n} more"))), "{rows:#?}");
+}
