@@ -13308,3 +13308,6 @@ msgstr "uma entrada de boot perdeu uma palavra silenciosa do spark-shell e fica 
 
 msgid "edit it with grubby"
 msgstr "edite a entrada com o grubby"
+
+msgid "boot: %s is not here, so the boot stays as it is"
+msgstr "boot: %s não está aqui, então a inicialização fica como está"

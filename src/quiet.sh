@@ -203,11 +203,18 @@ loader_timeout() {   # loader_timeout N -- systemd-boot's menu wait, the file's 
     font_text "$TMP/loader" "timeout $1" ' ' > "$TMP/loader.new"
     root_put "$TMP/loader.new" "$_lc"
 }
+boot_tools() {   # the tools the before-and-after comparison needs; a missing one is said, before anything changes
+    for _bt in cmp cksum awk sed tr; do
+        command -v "$_bt" >/dev/null 2>&1 && continue
+        row todo quiet "$(tl 'boot: %s is not here, so the boot stays as it is' "$_bt")"; acting=0; return 1
+    done
+}
 boot_apply() {
     [ "$OS" != Darwin ] || return 0
     if [ "$QUIET_BOOT" != yes ]; then boot_off; return 0; fi
     shape=$(boot_shape); why=$(boot_refusal "$shape")
     if [ -n "$why" ]; then skip quiet "boot: $why"; return 0; fi
+    boot_tools || return 0
     kind=$(boot_kind "$shape")
     if [ "$BOOT_SCREEN" = yes ] && screen_apply "$shape"; then return 0; fi
     if screen_traces; then   # the plain form asked, or the boot screen left alone: nothing of it stays
@@ -419,6 +426,7 @@ boot_off() {   # spark-shell's boot traces out, per shape found, then the rebuil
     [ "$_g$_u" != 00 ] || [ -n "$_m" ] || [ -f "$KERNEL_WORDS" ] || pending_has grub || pending_has uki || pending_has image || return 0
     [ -z "$ON_UPDATE" ] || { boot_left off; return 0; }
     if [ "$MODE" = dry ]; then row would quiet "boot: the boot menu and the kernel's messages back, spark-shell's boot lines removed (sudo)"; return 0; fi
+    boot_tools || return 0
     root_ready quiet || return 0
     [ "$_g" = 0 ] || pending_add grub
     [ "$_u" = 0 ] || pending_add uki
@@ -575,11 +583,11 @@ images_ours() {   # images_ours FAMILY -- every image on's rebuild wrote holds o
     screen_built "$1" > "$TMP/built"; [ -s "$TMP/built" ] || return 1
     while IFS= read -r _ib; do image_holds "$1" "$_ib" || return 1; done < "$TMP/built"
 }
-image_holds() {   # image_holds FAMILY IMAGE -- 0: the image holds our theme, 1: it does not, 2: it could not be read
+image_holds() {   # image_holds FAMILY IMAGE -- 0: the image holds our theme or a file of ours (initramfs-tools' conf.d), 1: it does not, 2: it could not be read
     case $1 in void|fedora|opensuse) _il=lsinitrd ;; arch) _il=lsinitcpio ;; ubuntu) if dracut_here; then _il=lsinitrd; else _il=lsinitramfs; fi ;; *) _il=lsinitramfs ;; esac
     command -v "$_il" >/dev/null 2>&1 || return 2
     root_do "$_il" "$2" </dev/null > "$TMP/imglist" 2>/dev/null || return 2
-    grep -q "usr/share/plymouth/themes/$SCREEN_NAME/$SCREEN_NAME.plymouth" "$TMP/imglist" || return 1
+    grep -qE "usr/share/plymouth/themes/$SCREEN_NAME/$SCREEN_NAME\.plymouth|(^|/)zz-$SCREEN_NAME(\.conf)?\$" "$TMP/imglist" || return 1
 }
 images_clear() {   # every installed kernel's image that holds our theme, or could not be read, rebuilt one at a time (a kernel
     # update packs the theme in by itself); the first that fails or still holds it stops the rest, the rebuild stays pending, the row names it
@@ -587,12 +595,13 @@ images_clear() {   # every installed kernel's image that holds our theme, or cou
     screen_images "$_cf" > "$TMP/images"
     while read -r _cv _ci; do
         _ch=0; image_holds "$_cf" "$_ci" || _ch=$?
-        [ "$_ch" != 1 ] || continue
+        # an image on wrote ($TMP/screen.redo) is rebuilt all the same: its plymouthd.conf may name our theme, which no listing shows
+        [ "$_ch" != 1 ] || grep -qxF -- "$_ci" "$TMP/screen.redo" 2>/dev/null || continue
         _cc=$(screen_image_of "$_cf" "$_cv")
         # shellcheck disable=SC2086   # the family's command and its words
         if root_do $_cc </dev/null >/dev/null 2>&1; then
             _ch=0; image_holds "$_cf" "$_ci" || _ch=$?
-            [ "$_ch" = 0 ] || continue
+            [ "$_ch" != 1 ] || continue
         fi
         row todo quiet "boot: $_cc failed -- spark-shell on runs it again"; acting=0; return 1
     done < "$TMP/images"
@@ -916,8 +925,9 @@ screen_apply() {   # screen_apply SHAPE -- quiet boot's new form, whole; false w
         grub_holds && { ok quiet "boot: the boot screen after a reboot (Esc in its first two seconds opens the menu)"; return 0; }
         _sbad="$(tl "boot screen: GRUB's new menu failed its check, all put back")"
     fi
-    screen_back; screen_undo "$1" "$_sold"
-    row todo quiet "$_sbad"; acting=0
+    screen_built "$_sfam" > "$TMP/screen.redo" 2>/dev/null || :   # the images on wrote: rebuilt without our files and read back
+    screen_back; screen_undo "$1" "$_sold" || { rm -f "$TMP/screen.redo"; return 0; }   # the rebuild failed: its row says what stays
+    rm -f "$TMP/screen.redo"; row todo quiet "$_sbad"; acting=0
 }
 grub_holds() {   # the new grub.cfg holds our part exactly once and passes GRUB's own script check
     _gc=$ROOT/boot/grub/grub.cfg; [ -e "$_gc" ] || _gc=$ROOT/boot/grub2/grub.cfg
@@ -934,7 +944,8 @@ screen_undo() {   # screen_undo SHAPE OLD [kept] -- after a boot screen that did
     config_set BOOT_SCREEN no; BOOT_SCREEN=no
     [ "$2" = 1 ] || { config_set QUIET_BOOT no; QUIET_BOOT=no; }
     if [ "${3:-}" = kept ]; then pending_drop image; pending_drop grub; return 0; fi
-    boot_rebuild image || :; boot_rebuild grub || :
+    _uh=0; boot_rebuild image || _uh=1; boot_rebuild grub || _uh=1
+    return "$_uh"
 }
 
 console_apply() {   # after the renders: the palette at boot, the font, a quiet login and boot; macOS: the profile

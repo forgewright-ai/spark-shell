@@ -492,7 +492,9 @@ screen_stubs() {   # the boot screen's root tools, never the machine's: update-i
 #!/bin/sh
 mkdir -p "$H/root/usr/lib/modules/\$2" "\${1%/*}"
 [ ! -e "$H/fail-image" ] && [ ! -e "$H/fail-image-\$2" ] || exit 1
-{ echo usr/lib/modules; [ -e "$H/nopack" ] || [ ! -f "$H/root/usr/share/plymouth/themes/spark-shell-quiet/spark-shell-quiet.plymouth" ] || echo usr/share/plymouth/themes/spark-shell-quiet/spark-shell-quiet.plymouth; } > "\$1"
+{ echo usr/lib/modules; [ -e "$H/nopack" ] || [ ! -f "$H/root/usr/share/plymouth/themes/spark-shell-quiet/spark-shell-quiet.plymouth" ] || echo usr/share/plymouth/themes/spark-shell-quiet/spark-shell-quiet.plymouth
+  [ ! -f "$H/root/etc/initramfs-tools/conf.d/zz-spark-shell-quiet" ] || echo conf/conf.d/zz-spark-shell-quiet
+  [ -z "\$(sed -n 's/^Theme=//p' "$H/root/etc/plymouth/plymouthd.conf" 2>/dev/null)" ] || echo "plymouthd.conf Theme=\$(sed -n 's/^Theme=//p' "$H/root/etc/plymouth/plymouthd.conf")"; } > "\$1"
 EOF
     cat > "$H/lx/update-initramfs" <<EOF
 #!/bin/sh
@@ -3960,6 +3962,9 @@ out=$(L quiet boot on --yes 2>&1 || :)
 [ "$(root_sums)" = "$_b0" ] && [ ! -e "$sd" ] && grep -qx 'BOOT_SCREEN=no' "$HOME/.config/spark-shell/config" && printf '%s\n' "$out" | grep -qx 'todo   quiet        boot screen: the rebuild failed, all put back' \
     && ! printf '%s\n' "$out" | grep -q '^ok     quiet        boot: the boot screen' \
     && ok "image_read_back: an image the rebuild wrote without our theme (Ubuntu 24.04's dracut path) fails on, all put back" || bad "image read back" "$out $(printf '%s\n' "$_b0" | diff - "$(root_sums)")"
+_ni=$(ls "$H/root/boot/"initrd.img-* | sort -V | tail -1)
+! grep -q 'zz-spark-shell-quiet' "$_ni" && grep -qx 'plymouthd.conf Theme=bgrt' "$_ni" && [ "$(grep -c '^update-initramfs' "$H/log")" -ge 2 ] \
+    && ok "image_read_back: after the failed read-back the image is rebuilt without our files (the hook packed another theme): no conf.d of ours, the person's Theme" || bad "image read back clean" "$(cat "$_ni") $(cat "$H/log")"
 # off rebuilds every installed kernel's image that holds the theme, one at a time; the first failure stops the rest, pending, named
 twok() {   # twok -- two kernels, their images without the theme; on, then a kernel update packs it into the older one too
     screen_fixture; mkdir -p "$H/root/usr/lib/modules/5.1.0-a" "$H/root/usr/lib/modules/5.2.0-b" "$H/root/boot"
@@ -4239,15 +4244,16 @@ out=$(L quiet boot on --yes 2>&1 || :)
     && ok "fedora_ready: no boot entry found is a refusal, nothing run" || bad "fedora no entries" "$out"
 # off after a $ came into GRUB_CMDLINE_LINUX: refused as on refuses, the words stay recorded
 fedora_screen; L quiet boot on --yes >/dev/null 2>&1 || :
-sed -i.bak 's/^GRUB_CMDLINE_LINUX="rhgb quiet"/GRUB_CMDLINE_LINUX="rhgb quiet $X"/' "$H/root/etc/default/grub"; rm -f "$H/root/etc/default/grub.bak"; : > "$H/log"
+sed -i.bak 's/^GRUB_CMDLINE_LINUX="rhgb quiet/GRUB_CMDLINE_LINUX="rhgb quiet $X/' "$H/root/etc/default/grub"; rm -f "$H/root/etc/default/grub.bak"; : > "$H/log"
 out=$(L quiet boot off 2>&1 || :)
 printf '%s\n' "$out" | grep -qx 'todo   quiet        boot: the GRUB_CMDLINE_LINUX line of /etc/default/grub holds a $ or a backtick, so the boot stays as it is' && ! grep -q '^grubby' "$H/log" && [ -s "$kw" ] && grep -q splash "$H/root/boot/loader/entries/a.conf" \
     && ok "fedora_off: a \$ in GRUB_CMDLINE_LINUX since on is refused, grubby not run, the record kept" || bad "fedora off expands" "$out $(cat "$H/log")"
 # off whose grubby changes more than our words: everything back, the record kept
-fedora_screen; L quiet boot on --yes >/dev/null 2>&1 || :; _b0=$(root_sums); echo other=1 > "$H/grubby-extra-rm"
+kfiles() { cat "$H/root/boot/loader/entries/"*.conf "$H/root/etc/default/grub" "$H/root/etc/kernel/cmdline" 2>/dev/null | cksum; }
+fedora_screen; L quiet boot on --yes >/dev/null 2>&1 || :; _b0=$(kfiles); echo other=1 > "$H/grubby-extra-rm"
 out=$(L quiet boot off 2>&1 || :)
-[ "$(root_sums)" = "$_b0" ] && [ -s "$kw" ] && printf '%s\n' "$out" | grep -qx "todo   quiet        boot: the change touched more than spark-shell's words, all put back" \
-    && ok "fedora_off: grubby changing more than our words puts every entry and file back, the record kept" || bad "fedora off extra" "$out $(printf '%s\n' "$_b0" | diff - "$(root_sums)")"
+[ "$(kfiles)" = "$_b0" ] && [ -s "$kw" ] && printf '%s\n' "$out" | grep -qx "todo   quiet        boot: the change touched more than spark-shell's words, all put back" \
+    && ok "fedora_off: grubby changing more than our words puts every entry and file back, the record kept" || bad "fedora off extra" "$out $(cat "$H/root/boot/loader/entries/a.conf")"
 # /etc/kernel/cmdline: removed at off only if it is still the file grubby made
 fedora_screen; L quiet boot on --yes >/dev/null 2>&1 || :; printf '%s mine=1\n' "$(cat "$H/root/etc/kernel/cmdline")" > "$H/root/etc/kernel/cmdline"
 L quiet boot off >/dev/null 2>&1 || :

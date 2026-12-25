@@ -13304,3 +13304,6 @@ msgstr "una entrada de arranque perdió una palabra silenciosa de spark-shell y 
 
 msgid "edit it with grubby"
 msgstr "edítala con grubby"
+
+msgid "boot: %s is not here, so the boot stays as it is"
+msgstr "boot: %s no está aquí, así que el arranque queda como está"
