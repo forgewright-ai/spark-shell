@@ -2,11 +2,6 @@
 
 ## vnext
 
-- `spark-shell update` and `spark-shell on terminal --yes` never
-  change the boot: they write no GRUB or kernel command line file and
-  rebuild no boot image. Where a quiet boot is not as the new release
-  sets it, they say so in one row, and `spark-shell quiet boot on`
-  applies it.
 - `spark-shell quiet boot on` now sets up a plain boot screen on
   Debian, Ubuntu, Void, Arch with GRUB, openSUSE with classic GRUB and
   Fedora: "loading operating system" with dots at the top left, "press
@@ -38,6 +33,26 @@
   as it is.
 - `spark-shell check` says in its quiet row when the boot screen is not
   whole, or no longer fits the disks or a serial console.
+
+## v0.238.3
+
+- The first screen of `spark-shell on` in Portuguese and Spanish: a
+  long label no longer runs into its text, and the columns follow the
+  longest label. The line that asks for sudo is now whole in the
+  person's language.
+- When the login screen takes the first console (tty1) but a later
+  step of it fails, `spark-shell on` still ends by saying to restart,
+  not to log in on tty1.
+- README: the install says to install git first, with the command for
+  each Linux family and for a Mac.
+- `spark-shell update` and `spark-shell on terminal --yes` never
+  change the boot: they write no GRUB or kernel command line file and
+  rebuild no boot image. Where a quiet boot is not as the new release
+  sets it, they say so in one row, and `spark-shell quiet boot on`
+  applies it.
+- Pairing a Bluetooth device that asks two things one after the other
+  shows both questions. The second could be lost, and the pairing then
+  waited up to two minutes.
 
 ## v0.238.2
 
