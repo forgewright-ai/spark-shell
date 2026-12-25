@@ -6553,7 +6553,8 @@ if [ "$(id -u)" -ne 0 ]; then
     for _u48l in pt_BR es; do
         _u48s=$(SPARK_LANG=$_u48l sh -c "REPO='$REPO'; . '$REPO/test/lang_fixture.sh'; tl 'spark-shell needs sudo once, now: %s.' ''")
         _u48s=${_u48s%.}
-        rc=0; out=$(printf '\ny\n' | SPARK_SHELL_TEST_TTY=sudo SPARK_LANG=$_u48l L on 2>&1) || rc=$?
+        _u48h=$(tmpd)   # a home of its own: where the line is not asked (main before #499), on goes on and sets up there
+        rc=0; out=$(printf '\ny\n' | HOME=$_u48h XDG_CONFIG_HOME=$_u48h/.config XDG_STATE_HOME=$_u48h/.local/state XDG_DATA_HOME=$_u48h/.local/share SPARK_SHELL_TEST_TTY=sudo SPARK_LANG=$_u48l L on 2>&1) || rc=$?
         _u48w=$(printf '%s\n' "$out" | grep -F "$_u48s" || :)
         { [ "$rc" = 1 ] && [ -n "$_u48w" ] && ! printf '%s\n' "$_u48w" | sed "s/^.*$_u48s//" | grep -qE '(^| )(the|packages|and|for)( |[.]|$)|login screen'; } || _u48b="$_u48b
 $_u48l rc=$rc: ${_u48w:-$out}"
