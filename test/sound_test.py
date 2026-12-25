@@ -451,6 +451,18 @@ class Sound(unittest.TestCase):
         self.assertIn("CLOCK_FORMAT=12", (self.root / "config/spark-shell/config").read_text().splitlines())
         self.assertNotIn("keyboard_next", done.stdout + done.stderr)
 
+    def test_a_journal_the_conversion_cannot_keep_stays_byte_for_byte(self):
+        # its one step names a tool that is gone: the conversion gives nothing for a journal that held a line, so the
+        # update writes nothing over it, and undo says why it starts nothing
+        self.journal().parent.mkdir(parents=True, exist_ok=True)
+        kept = self.at_tool("keyboard_add", {"layout": "br"}).encode()
+        self.journal().write_bytes(kept)
+        self.assertEqual(self.update_twice().encode(), kept)
+        done = self.shell("panel", "undo", "all")
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("the undo journal names an unavailable operation; no recovery was started", done.stdout + done.stderr)
+        self.assertEqual(self.journal().read_bytes(), kept)
+
     def test_the_update_writes_the_input_steps_of_v0237_in_todays_verbs_once(self):
         # keyboard band, mouse scroll, touchpad scroll and touchpad click, as v0.237 kept them; each runs after it
         self.journal().parent.mkdir(parents=True, exist_ok=True)

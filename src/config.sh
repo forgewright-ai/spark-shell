@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the config: the readers of the settings and the theme
 # sets: ANIMATION_NAMES ANIM_PAINTED ANIM_PAIRED BAR_OLD_WORDS CONFIG_BAD CONFIG_MEND CONFIG_UNSET GLYPH_FAMILIES KB_RE LOOK_KEYS PATH_REFUSED PATH_SAID SAVER_NAMES SAVER_OWN SHOW_KEYS THEME_KEYS THEME_OWN_KEYS
-# reads: BAR_LEVELS BAR_MODULES CONFIG CONFIG_DIR INPUT_KEYS LOOKS_DIR MODE OS PALETTE_DIR PANEL_CACHE REPO STATE_DIR TAB TERM_NAME
+# reads: BAR_LEVELS BAR_MODULES CONFIG CONFIG_DIR INPUT_KEYS LOOKS_DIR MODE OS PALETTE_DIR PANEL_CACHE REPO STATE_DIR TAB TERM_NAME TMP
 GLYPH_FAMILIES='stone star banner'
 # load_env FILE [env] -> each KEY=value exported; the file wins over the
 # environment (sway's children inherit login's keys), `env` keeps a set key
@@ -397,7 +397,12 @@ undo_tools_worded() {   # stdin: an undo journal -> the same, each @tool line by
         printf '@tool\t%s%s\n' "$_utc" "${_utr:+$TAB$_utr}"
     done
 }
-undo_worded() { config_bar_worded "$1" | sound_worded | undo_tools_worded; }   # undo_worded FILE -> the journal in today's steps, the bar's, sound's and the renamed tools'
+undo_worded() {   # undo_worded FILE -> the journal in today's steps, the bar's, sound's and the renamed tools'; 1, and nothing, where a
+    # step of it fails or it gives nothing for a journal that held lines: a failure never stands for an empty journal
+    config_bar_worded "$1" > "$TMP/undo.w1" && sound_worded < "$TMP/undo.w1" > "$TMP/undo.w2" && undo_tools_worded < "$TMP/undo.w2" > "$TMP/undo.w3" || return 1
+    [ -s "$TMP/undo.w3" ] || [ ! -s "$1" ] || return 1
+    cat "$TMP/undo.w3"
+}
 sound_undo_words() {   # spark-shell on and update: the receipts and the undo of a sound change before group two in today's names, once
     [ "$MODE" != dry ] || return 0
     sound_receipts_worded || return 0
@@ -410,7 +415,7 @@ config_bar_words() {   # spark-shell on: the bar's settings and its undo in toda
     sound_undo_words
     _cbw=''; _cbu=$PANEL_CACHE/undo
     [ -f "$CONFIG" ] && ! config_bar_worded "$CONFIG" | cmp -s - "$CONFIG" && _cbw=" $CONFIG"
-    [ -f "$_cbu" ] && ! undo_worded "$_cbu" | cmp -s - "$_cbu" && _cbw="$_cbw $_cbu"
+    [ -f "$_cbu" ] && undo_worded "$_cbu" > "$TMP/undo.now" && ! cmp -s "$TMP/undo.now" "$_cbu" && _cbw="$_cbw $_cbu"   # a conversion that fails leaves the journal as it was
     [ -n "$_cbw" ] || return 0
     need config "$(tl "bar settings updated (%s)" "$CONFIG")" || return 0
     case $_cbw in *" $CONFIG"*) config_locked config_put config_bar_worded "$CONFIG" || exit 1 ;; esac
