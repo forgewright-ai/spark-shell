@@ -450,6 +450,7 @@ login_screen_apply() {   # the login rows of `on` with LOGIN=yes
             else row todo login "usermod could not add $LOGIN_ACCOUNT to _seatd -- spark-shell on login again"; acting=0; fi
         fi
     fi
+    login_target_apply
     if login_switched; then ok login "the login screen takes tty1 at boot (tty2 keeps the console login)"; return 0; fi
     need login "the login screen on tty1 from the next boot, tty2 keeps the console login (sudo)" || return 0
     login_root on || return 0
@@ -468,6 +469,26 @@ login_screen_apply() {   # the login rows of `on` with LOGIN=yes
         root_put "$TMP/rc.local" "$ROOT/etc/rc.local" 0755
     fi
     ok login "the login screen takes tty1 from the next boot (tty2 keeps the console login)"
+}
+# systemd starts a display manager (Fedora's greetd.service is display-manager.service) from graphical.target alone: a
+# system that boots to multi-user.target never shows the login screen. on login makes graphical.target the default, the
+# one before kept in the record target; off login puts it back where the default is still graphical.target
+login_target() { [ "$(init_shape)" = systemd ] || return 0; systemctl get-default 2>/dev/null || :; }   # -> the default target; nothing on another init
+login_target_apply() {
+    _lt=$(login_target)
+    case $_lt in ''|graphical.target) return 0 ;; esac
+    need login "$(tl 'graphical.target as the default target, which starts the login screen (now %s, sudo)' "$_lt")" && login_root on || return 0
+    if root_do systemctl set-default graphical.target >/dev/null 2>&1; then
+        login_rec target || { printf '%s\n' "$_lt" > "$TMP/target"; root_put "$TMP/target" "$ROOT/$LOGIN_ETC/target"; }   # the first one: a second on keeps it
+        ok login "$(tl 'the default target is graphical.target from the next boot (it was %s)' "$_lt")"
+    else row todo login "$(tl 'the default target was not set -- spark-shell on login')"; acting=0; fi
+}
+login_target_off() {   # by the record, on systemd
+    login_rec target || return 0
+    _lto=$(cat "$ROOT/$LOGIN_ETC/target"); case $_lto in *[!A-Za-z0-9@._-]*) _lto='' ;; esac
+    [ "$(login_target)" = graphical.target ] && [ -n "$_lto" ] || { login_unrecord target; return 0; }   # changed since: the administrator's
+    if root_do systemctl set-default "$_lto" >/dev/null 2>&1; then login_unrecord target; ok login "$(tl 'the default target is %s again from the next boot' "$_lto")"
+    else row todo login "$(tl 'the default target is not back -- spark-shell off login')"; acting=0; fi
 }
 # The vault opens with the login password: greetd's PAM file takes gnome-keyring's module where its stack does not
 # already (Void's greetd does; Debian's, Arch's and others' do not), in two lines spark-shell marks and off login takes away
@@ -596,6 +617,7 @@ login_screen_off() {   # by the records alone: the boot back to getty, the scree
         # getty first: tty1 never loses its login
         if login_rec getty.off; then root_do systemctl enable getty@tty1.service >/dev/null 2>&1 && login_unrecord getty.off; fi
         if login_rec greetd.on; then root_do systemctl disable greetd.service >/dev/null 2>&1 && login_unrecord greetd.on; fi
+        login_target_off
         _pending=0
     else
         [ ! -d "$ROOT/$LOGIN_ETC" ] || { printf 'off\n' > "$TMP/boot"; root_put "$TMP/boot" "$ROOT/$LOGIN_ETC/boot"; }

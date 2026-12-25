@@ -464,6 +464,8 @@ case $1 in
     disable) rm -f "$st/$2" ;;
     is-enabled) [ -e "$st/$2" ] ;;
     is-active) [ -e "$st/active-$2" ] ;;
+    get-default) if [ -e "$st/default" ]; then cat "$st/default"; else echo graphical.target; fi ;;
+    set-default) echo "$2" > "$st/default" ;;
 esac
 EOF
     chmod +x "$H/lx"/*
@@ -12330,6 +12332,24 @@ EOF
         && printf '%s\n' "$out" | grep -q '^ok     login        the login screen takes tty1 from the next boot (tty2 keeps the console login)$' && [ -e "$H/root/units/greetd.service" ] && [ ! -e "$H/root/etc/pam.d/greetd" ] \
         && ok "Fedora: no PAM file for greetd anywhere: one line says so, and on login goes on to the end" || bad "fedora pam none" "$out"
     rm -f "$H/lx/gnome-keyring-daemon"
+    # a system that boots to multi-user.target never starts greetd (display-manager.service, graphical.target's): check
+    # says it, on login makes graphical.target the default and records the one before, off login puts that back
+    printf 'multi-user.target\n' > "$H/root/units/default"
+    out=$(LC check 2>&1 || :); printf '%s\n' "$out" | grep -q '^FAIL   login        the login screen starts with graphical.target, and the default target is multi-user.target -- spark-shell on login$' \
+        && ok "Fedora: check fails a login screen whose system boots to multi-user.target, with the remedy" || bad "fedora target check" "$(printf '%s\n' "$out" | grep login)"
+    out=$(LC on login --dry-run 2>&1 || :)
+    printf '%s\n' "$out" | grep -q '^would  login        graphical.target as the default target, which starts the login screen (now multi-user.target, sudo)$' && [ "$(cat "$H/root/units/default")" = multi-user.target ] && [ ! -e "$le/target" ] \
+        && ok "Fedora: on login --dry-run says the default target it would set, sets nothing" || bad "fedora target dry" "$out"
+    st=0; out=$(LC on login --yes 2>&1) || st=$?
+    [ "$st" -eq 0 ] && printf '%s\n' "$out" | grep -q '^ok     login        the default target is graphical.target from the next boot (it was multi-user.target)$' \
+        && [ "$(cat "$H/root/units/default")" = graphical.target ] && [ "$(cat "$le/target")" = multi-user.target ] && grep -qx 'systemctl set-default graphical.target' "$H/log" \
+        && ok "Fedora: on login sets graphical.target as the default target and records multi-user.target" || bad "fedora target on" "st=$st $out $(cat "$H/log")"
+    out=$(LC check 2>&1 || :); printf '%s\n' "$out" | grep -q '^ok     login        the login screen takes tty1 at boot, tty2 keeps the console login$' && ok "Fedora: check is ok once graphical.target is the default" || bad "fedora target check ok" "$(printf '%s\n' "$out" | grep login)"
+    out=$(LC off login 2>&1)
+    [ "$(cat "$H/root/units/default")" = multi-user.target ] && [ ! -e "$le" ] && ok "Fedora: off login puts multi-user.target back as the default target" || bad "fedora target off" "$out $(cat "$H/root/units/default")"
+    login_root void; mkdir -p "$H/root/etc/runit/runsvdir/default" "$H/root/etc/sv/greetd" "$H/root/etc/sv/agetty-tty1"; : > "$H/root/usr/bin/greetd"
+    LC on login --yes >/dev/null 2>&1 || :
+    [ -d "$H/root/etc/spark-shell/login" ] && ! grep -q -- '-default' "$H/log" && ok "Void: on login neither reads nor sets a default target (runit has none)" || bad "void target" "$(cat "$H/log")"
     login_root opensuse
     mkdir -p "$H/root/run/systemd/system" "$H/root/units"; : > "$H/root/units/getty@tty1.service"; : > "$H/root/usr/bin/greetd"
     st=0; out=$(LC on login --yes 2>&1) || st=$?
