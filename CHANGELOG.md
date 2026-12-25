@@ -27,6 +27,26 @@
   a moving wallpaper.
 - Fonts and icons: choosing the font or icon set the theme already
   gives now keeps it as yours.
+- The gallery opens on the theme in use, and your themes on the first
+  theme of yours.
+- Display: main screen is a pick under the picture of the screens, and
+  the page opens on it. A screen's row shows its whole name and its
+  resolution. With one screen, its settings are on the page itself.
+  One backlight is one row, brightness. Lock screen is now screen
+  lock.
+- A screen's page: make it the main screen is gone. Where the other
+  screen stands and mirror are under that screen's name, as this
+  screen and mirror. In use is now use this screen, the last row. One
+  refresh rate is a fact.
+- Workspaces: a window's row puts it in front, and view opens its
+  page. Arrange windows and the two captures follow the windows after
+  a gap. Save this workspace is now save as a layout, the last row of
+  layouts. The line under a window is gone.
+- A window's page: put in front, workspace and placement as picks
+  (minimized among them), its screen and size, capture this window
+  and close.
+- A layout's page: open, what it puts in front and beside, rename and
+  remove.
 - Typing a page's whole name on home finds that page first: wi-fi is
   the wi-fi page, before the bar's wi-fi module.
 - Home starts wi-fi's page on Linux even with no radio, so a radio

@@ -1,0 +1,79 @@
+{
+  "title": "your themes",
+  "short": [],
+  "state": "1 theme",
+  "rows": [
+    {
+      "id": "theme:new:look",
+      "group": "new theme",
+      "text": "from the look in use",
+      "tool": {
+        "name": "theme_save",
+        "arguments": {},
+        "ask": [
+          "name"
+        ]
+      }
+    },
+    {
+      "id": "theme:new:picture",
+      "group": "new theme",
+      "text": "from a picture",
+      "sign": "opens",
+      "children": "spark-shell://files/rows",
+      "pick": {
+        "tool": "theme_picture",
+        "types": [
+          "jpg",
+          "jpeg",
+          "png",
+          "webp"
+        ]
+      }
+    },
+    {
+      "id": "theme:new:file",
+      "group": "new theme",
+      "text": "from a theme file",
+      "sign": "opens",
+      "children": "spark-shell://files/rows",
+      "pick": {
+        "tool": "theme_install",
+        "types": [
+          "spark-theme"
+        ]
+      }
+    },
+    {
+      "id": "theme:entry:evening",
+      "text": "evening",
+      "group": "yours",
+      "children": "spark-shell://theme/rows/gallery/evening",
+      "page": "spark-shell://theme/preview/evening",
+      "chip": [
+        "#191724",
+        "#e0def4",
+        "#c4a7e7",
+        "#eb6f92",
+        "#31748f",
+        "#f6c177",
+        "#9ccfd8",
+        "#c4a7e7",
+        "#ebbcba"
+      ],
+      "sign": "opens"
+    },
+    {
+      "id": "theme:none",
+      "group": "",
+      "text": "terminal default colors",
+      "sign": "blank",
+      "tool": {
+        "name": "theme_palette",
+        "arguments": {
+          "name": "none"
+        }
+      }
+    }
+  ]
+}

@@ -264,7 +264,8 @@ class Display(unittest.TestCase):
             if step is None:
                 continue
             self.assertTrue(1 <= len(step["values"]) <= 64 and 0 <= step["at"] < len(step["values"]), row)
-            self.assertTrue(all(1 <= len(v["shown"]) <= 12 and 1 <= len(v["sent"]) <= 32 for v in step["values"]), row)
+            most = 96 if row["id"] == "display:main" else 12   # a screen's whole name in the main screen pick: the dialog takes 96 (group five)
+            self.assertTrue(all(1 <= len(v["shown"]) <= most and 1 <= len(v["sent"]) <= 32 for v in step["values"]), row)
             self.assertTrue(all(len(w) <= 12 for w in step["words"]) and step["key"].isalpha(), row)
         ids = [r["id"] for r in rows["rows"]]
         self.assertEqual(len(ids), len(set(ids)), "each row its own id")
@@ -292,10 +293,13 @@ class Display(unittest.TestCase):
         self.steps(rows)
         self.assertEqual((rows["title"], rows["state"]), ("display", "3 screens"))
         self.assertEqual([r["id"] for r in rows["rows"]],
-                         ["display:map", "display:screen:DP-3", "display:screen:HDMI-A-1", "display:screen:DP-1", "display:brightness:DP-3", "display:brightness:HDMI-A-1",
+                         ["display:map", "display:main", "display:screen:DP-3", "display:screen:HDMI-A-1", "display:screen:DP-1", "display:brightness:DP-3", "display:brightness:HDMI-A-1",
                           "display:idle", "display:lock"])
-        self.assertEqual([r["group"] for r in rows["rows"]], ["screens"] * 4 + ["brightness"] * 2 + ["idle and lock"] * 2)
-        self.assertEqual([r["text"] for r in rows["rows"][4:6]], ["Example MB16FC", "Example T24i-30"], "a row a screen, each by its maker and model")
+        self.assertEqual([r["group"] for r in rows["rows"]], ["screens"] * 5 + ["brightness"] * 2 + ["idle and lock"] * 2)
+        self.assertEqual([r["text"] for r in rows["rows"][5:7]], ["Example MB16FC", "Example T24i-30"], "a row a screen, each by its maker and model")
+        main = rows["rows"][1]
+        self.assertEqual((main["text"], [v["shown"] for v in main["step"]["values"]], main["step"]["values"][main["step"]["at"]]["sent"], main["step"]["set"]),
+                         ("main screen", ["Example MB16FC", "Example T24i-30"], "HDMI-A-1", {"name": "display_main", "arguments": {}}), "the main screen a pick of the screens on (group five)")
         first = rows["rows"][0]
         self.assertEqual(first["move"], {"name": "display_position", "arguments": {}})
         self.assertEqual(first["screens"], [
@@ -303,9 +307,9 @@ class Display(unittest.TestCase):
             {"name": "HDMI-A-1", "text": "Example T24i-30", "x": 1200, "y": 0, "w": 1920, "h": 1080, "on": True, "main": True, "children": ROWS + "/screen/HDMI-A-1"},
             {"name": "DP-1", "text": "Example Off one", "x": 0, "y": 0, "w": 0, "h": 0, "on": False, "main": False, "children": ROWS + "/screen/DP-1"}],
             "from the left, the ones off last; a color wallpaper has no picture")
-        self.assertEqual([(r["text"], r["columns"], r["sign"], r["children"]) for r in rows["rows"][1:4]],
-                         [("Example MB16FC", ["1920x1200 · portrait"], "opens", ROWS + "/screen/DP-3"),
-                          ("Example T24i-30", ["1920x1080 · main"], "opens", ROWS + "/screen/HDMI-A-1"), ("Example Off one", ["off"], "opens", ROWS + "/screen/DP-1")])
+        self.assertEqual([(r["text"], r["columns"], r["sign"], r["children"]) for r in rows["rows"][2:5]],
+                         [("Example MB16FC", ["1920x1200"], "opens", ROWS + "/screen/DP-3"),
+                          ("Example T24i-30", ["1920x1080"], "opens", ROWS + "/screen/HDMI-A-1"), ("Example Off one", ["off"], "opens", ROWS + "/screen/DP-1")])
         steps = {r["id"]: r["step"] for r in rows["rows"] if "step" in r}
         level = steps["display:brightness:DP-3"]
         self.assertEqual([v["sent"] for v in level["values"]], [str(n) for n in sorted(list(range(5, 101, 5)) + [47])])
@@ -329,10 +333,10 @@ class Display(unittest.TestCase):
             state = p.initialized["result"]["serverInfo"]["title"]
         self.steps(rows)
         self.assertEqual((rows["state"], state), ("1 screen", "1 screen"))
-        self.assertEqual([r["id"] for r in rows["rows"]], ["display:map", "display:screen:eDP-1", "display:idle", "display:lock"])
-        self.assertEqual(rows["rows"][1]["text"], "built-in screen")
-        self.assertEqual([r["text"] for r in page["rows"]], ["make it the main screen", "resolution", "refresh rate", "scale", "orientation"], "the only screen on has no switch")
-        self.assertEqual((page["rows"][2]["columns"], page["rows"][2]["muted"]), (["60 Hz"], True), "one rate: said, nothing to choose")
+        self.assertEqual([r["id"] for r in rows["rows"]], ["display:eDP-1:resolution", "display:eDP-1:refresh", "display:eDP-1:scale", "display:eDP-1:orientation", "display:idle", "display:lock"],
+                         "one screen: its rows in place, no picture and no link (group five)")
+        self.assertEqual([r["text"] for r in page["rows"]], ["resolution", "refresh rate", "scale", "orientation"], "the only screen on has no switch")
+        self.assertEqual((page["rows"][1]["columns"], page["rows"][1]["muted"], page["rows"][1]["row_kind"]), (["60 Hz"], True, "fact"), "one rate: a fact")
         del self.env["SWAYSOCK"]
         with Provider(self) as p:
             rows = p.rows()
@@ -346,13 +350,13 @@ class Display(unittest.TestCase):
         self.assertTrue(none is None and bad == [None] * 4, "no screen of that name, no page")
         for rows in (page, other, modes_page):
             self.steps(rows)
-            self.assertTrue(all(r["group"] is None for r in rows["rows"]))
+        self.assertEqual([r["group"] for r in page["rows"]], [None] * 4 + ["Example MB16FC", ""], "the rows about the other screen under its name; use this screen after a gap")
+        self.assertTrue(all(r["group"] is None for r in modes_page["rows"]))
         self.assertEqual((page["title"], page["state"]), ("Example T24i-30", "1920x1080 60 Hz"))
-        use, main, res, rate, scale, turn, beside = page["rows"]
-        self.assertEqual((use["text"], use["switch"]), ("in use", {"on": True, "turn_on": {"name": "display_on", "arguments": {"screen": "HDMI-A-1"}},
+        res, rate, scale, turn, beside, use = page["rows"]
+        self.assertEqual((use["text"], use["switch"]), ("use this screen", {"on": True, "turn_on": {"name": "display_on", "arguments": {"screen": "HDMI-A-1"}},
                                                                    "turn_off": {"name": "display_off", "arguments": {"screen": "HDMI-A-1"}}}))
-        self.assertEqual((main["text"], main["columns"], main["muted"], main["tool"]), ("main screen", ["this one"], True, None))
-        self.assertEqual((other["rows"][1]["text"], other["rows"][1]["tool"]), ("make it the main screen", {"name": "display_main", "arguments": {"screen": "DP-3"}}))
+        self.assertFalse(any("main" in r["text"] for r in page["rows"] + other["rows"]), "the main screen is a pick on display (group five)")
         self.assertEqual((res["text"], res["columns"], res["choice"], res["children"]), ("resolution", ["1920x1080"], True, ROWS + "/screen/HDMI-A-1/modes"))
         self.assertEqual((rate["text"], rate["step"]["values"], rate["step"]["at"], rate["step"]["set"], rate["step"]["key"]),
                          ("refresh rate", [{"shown": "59.94 Hz", "sent": "1920x1080@59.94Hz"}, {"shown": "60 Hz", "sent": "1920x1080@60Hz"}], 1,
@@ -362,9 +366,9 @@ class Display(unittest.TestCase):
                           {"name": "display_scale", "arguments": {"screen": "HDMI-A-1"}}, "scale"))
         self.assertEqual(turn["step"]["values"], [{"shown": s, "sent": v} for s, v in (("left", "270"), ("upright", "normal"), ("right", "90"), ("upside down", "180"))],
                          "the compositor turns the picture clockwise")
-        self.assertEqual((turn["step"]["at"], other["rows"][5]["step"]["at"]), (1, 2))
-        self.assertEqual((beside["text"], beside["step"]["set"], [v["sent"] for v in beside["step"]["values"]], beside["step"]["at"], other["rows"][6]["step"]["at"]),
-                         ("beside Example MB16FC", {"name": "display_place", "arguments": {"screen": "HDMI-A-1", "other": "DP-3"}}, ["left-of", "right-of", "above", "below"], 1, 0))
+        self.assertEqual((turn["step"]["at"], other["rows"][3]["step"]["at"]), (1, 2))
+        self.assertEqual((beside["text"], beside["step"]["set"], [v["sent"] for v in beside["step"]["values"]], beside["step"]["at"], other["rows"][4]["step"]["at"]),
+                         ("this screen", {"name": "display_place", "arguments": {"screen": "HDMI-A-1", "other": "DP-3"}}, ["left-of", "right-of", "above", "below"], 1, 0))
         self.assertEqual([(r["text"], r["sign"], r["back"]) for r in modes_page["rows"]],
                          [("2560x1440", "blank", True), ("1920x1080", "check", True), ("1280x720", "blank", True)], "the sizes alone, the largest first")
         self.assertEqual([r["tool"] and r["tool"]["arguments"]["mode"] for r in modes_page["rows"]], ["2560x1440@59.951Hz", None, "1280x720@60Hz"],
@@ -385,15 +389,15 @@ class Display(unittest.TestCase):
             page, off = p.rows(ROWS + "/screen/DP-3"), p.rows(ROWS + "/screen/HDMI-A-1")
             rows = p.rows()
         self.assertEqual([(r["columns"], r["muted"], "step" in r) for r in page["rows"] if r["text"] == "orientation"], [(["mirrored"], True, False)])
-        self.assertEqual([r["text"] for r in page["rows"]], ["make it the main screen", "resolution", "refresh rate", "scale", "orientation"], "the last one on: no switch, no screen to stand beside")
-        self.assertEqual((off["state"], [(r["text"], r["switch"]["on"]) for r in off["rows"]]), ("off", [("in use", False)]))
-        self.assertEqual(rows["rows"][1]["columns"], ["1920x1080 · mirrored"])
+        self.assertEqual([r["text"] for r in page["rows"]], ["resolution", "refresh rate", "scale", "orientation"], "the last one on: no switch, no screen to stand beside")
+        self.assertEqual((off["state"], [(r["text"], r["switch"]["on"]) for r in off["rows"]]), ("off", [("use this screen", False)]))
+        self.assertEqual(rows["rows"][1]["columns"], ["1920x1080"], "the resolution alone at the row's end (group five)")
         places = {(-1920, 0): "left-of", (1920, 0): "right-of", (0, -1080): "above", (0, 1080): "below", (-1920, -1080): "left-of",
                   (-100, 0): "left-of", (40, 10): "right-of", (0, -500): "above", (3, 700): "below", (0, 0): "left-of"}
         for (x, y), side in places.items():
             self.put(screen("DP-3", "Example", "MB16FC", "1", x=x, y=y), screen("HDMI-A-1", "Example", "T24i-30", "2"))
             with Provider(self) as p:
-                step = p.rows(ROWS + "/screen/DP-3")["rows"][-1]["step"]
+                step = next(r["step"] for r in p.rows(ROWS + "/screen/DP-3")["rows"] if r["text"] == "this screen")
             self.assertEqual(step["values"][step["at"]]["sent"], side, (x, y))
 
     def test_names_of_screens_that_share_a_model_or_hold_odd_words(self):
@@ -402,16 +406,16 @@ class Display(unittest.TestCase):
                  screen("DP-4", "", "Unknown", "", x=5760), screen("DP-5", None, None, None, x=7680))
         with Provider(self) as p:
             rows, page = p.rows(), p.rows(ROWS + "/screen/DP-3")
-        self.assertEqual([r["text"] for r in rows["rows"][1:6]], ["Example Twin (1)", "Example Twin (2)", 'Example A "quoted" / model', "DP-4", "DP-5"],
+        self.assertEqual([r["text"] for r in rows["rows"][2:7]], ["Example Twin (1)", "Example Twin (2)", 'Example A "quoted" / model', "DP-4", "DP-5"],
                          "the maker and model, a number where two share them, the port where it says none")
         self.assertEqual(page["title"], 'Example A "quoted" / model')
-        self.assertEqual([r["text"] for r in page["rows"][-4:]], ["beside Example Twin (1)", "beside Example Twin (2)", "beside DP-4", "beside DP-5"])
+        self.assertEqual([r["group"] for r in page["rows"] if r["text"] == "this screen"], ["Example Twin (1)", "Example Twin (2)", "DP-4", "DP-5"])
         # a maker's short name, as macOS and GNOME name a screen; a model that holds it already is not named twice
         self.put(screen("DP-1", "ASUSTek COMPUTER INC", "MB16FC", "1"), screen("HDMI-A-1", "Lenovo Group Limited", "T24i-30", "2", x=1920),
                  screen("DP-2", "Lenovo Group Limited", "T24i-30", "3", x=3840), screen("DP-3", "Dell Inc.", "DELL U2720Q", "4", x=5760))
         with Provider(self) as p:
             rows = p.rows()
-        self.assertEqual([r["text"] for r in rows["rows"][1:5]], ["ASUS MB16FC", "Lenovo T24i-30 (1)", "Lenovo T24i-30 (2)", "DELL U2720Q"])
+        self.assertEqual([r["text"] for r in rows["rows"][2:6]], ["ASUS MB16FC", "Lenovo T24i-30 (1)", "Lenovo T24i-30 (2)", "DELL U2720Q"])
 
     def test_the_maps_pictures_are_made_apart_and_kept(self):
         if not shutil.which("rsvg-convert"):
@@ -597,14 +601,14 @@ class Display(unittest.TestCase):
             self.assertTrue(p.call("display_mirror", screen="HDMI-A-1", source="DP-3")["isError"])
         self.stub("wl-mirror", '#!/bin/sh\necho "$*" >> "$DISPLAY_TEST_ROOT/mirror.log"\nexec sleep 60\n')
         with Provider(self, authorized=False) as p:
-            row = next(r for r in p.rows(ROWS + "/screen/HDMI-A-1")["rows"] if r["text"] == "mirror Example MB16FC")
+            row = next(r for r in p.rows(ROWS + "/screen/HDMI-A-1")["rows"] if r["text"] == "mirror" and r["group"] == "Example MB16FC")
             self.assertEqual((row["switch"]["on"], row["switch"]["turn_on"]), (False, {"name": "display_mirror", "arguments": {"screen": "HDMI-A-1", "source": "DP-3"}}))
             got = self.tried(p, "display_mirror", screen="HDMI-A-1", source="DP-3")
             self.assertEqual(got["receipt"], "HDMI-A-1 shows DP-3")
             self.assertIn('# mirror "Example T24i-30 2" "Example MB16FC 1"\n', self.conf())
             self.assertTrue(self.until(lambda: (self.root / "mirror.log").exists()))
             self.assertEqual((self.root / "mirror.log").read_text(), "--fullscreen-output HDMI-A-1 DP-3\n")
-            self.assertEqual(next(r for r in p.rows()["rows"] if r["id"] == "display:screen:HDMI-A-1")["columns"], ["1920x1080 · shows Example MB16FC"])
+            self.assertEqual(next(r for r in p.rows()["rows"] if r["id"] == "display:screen:HDMI-A-1")["columns"], ["1920x1080"])
             self.assertTrue(p.call("display_mirror", screen="DP-3", source="HDMI-A-1")["isError"], "a screen that shows another is shown by none")
             self.shell("desktop", "screen", "--ensure-visible")
             self.assertEqual(len((self.root / "mirror.log").read_text().splitlines()), 1, "one wl-mirror, however often it settles")

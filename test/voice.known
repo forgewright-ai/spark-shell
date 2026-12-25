@@ -467,7 +467,6 @@ A	loading…
 3	restarting.
 6	restore takes saved login, yes or no and connected yes or no
 6	restore takes split, tabs or stacked
-7	save this workspace
 6	saver takes clock, art, spark, starfield or drift
 6	saver takes one name: $(saver_list | sed 's/ /, /g')
 6	scale takes a positive decimal

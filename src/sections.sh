@@ -578,7 +578,7 @@ panel_rows_layout() {   # the saved layouts with a rename each, what spark also 
         _f=$(layout_kept_file "$_n") || continue
         printf '%s\t%s\topen %s\trecent|%s||%s\n' "$PANEL_GO" "$(layout_label "$_f")" "$_n" "$(kept_when "$_e")" "$_e"
     done | head -5
-    ! wm_session || printf '%s\t%s\tsave\n' "$PANEL_GO" "$(tl 'save this workspace')"
+    ! wm_session || printf '%s\t%s\tsave\tlayouts\n' "$PANEL_GO" "$(tl 'save as a layout')"   # the last row of layouts (group five)
 }
 panel_apps_grouped() {   # one catalog snapshot for a read's short and full rows
     panel_apps_known > "$TMP/apps.known"

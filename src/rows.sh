@@ -984,11 +984,8 @@ provide_rows_window() {   # stdin: the window section's rows -> the same with th
             | ([.rows[] | select(.tool.name == "window_capture" and .tool.arguments.what == "window") | .key // empty][0] // null) as $capkey
             | ([.rows[] | select(.tool.name == "window_focus") | . as $r | $r.tool.arguments.name as $id | $by[$id] as $w | select($w != null)
                 | $r + {group: ($w.group | screened), ws: $w.ws, front: $w.front,
-                    wide: ([($r.columns[0] // ""), ($w.placed | tr)]),
-                    line: (([$r.text] + $r.columns + [("workspace %s" | tr | sub("%s"; $w.place)), ($w.placed | tr)]) | map(select(. != "")) | join(" \($sep) ")),
-                    tool: ($r.tool + {said: "put in front"}),
-                    more: ([step("window_move"; {name: $id}; "move to workspace") + {value: $w.place, children: ("spark-shell://window/rows/move/" + $id)},
-                           step("window_place"; {name: $id}; "placement") + {value: $w.placed, children: ("spark-shell://window/rows/place/" + $id)},
+                    tool: ($r.tool + {said: "put in front"}),   # its workspace and placement are picks on its page (group five)
+                    more: ([step("window_view"; {name: $id}; "view") + {children: ("spark-shell://window/rows/window/" + $id)},
                            step("window_capture"; {what: "window", name: $id}; "capture this window") + (if $capkey == null then {} else {key: $capkey} end),
                            step("window_close"; {name: $id}; "close")]
                           + (($left[$id] // "") as $prog | if $prog != "" then [step("window_end"; {name: $id}; ("end %s" | tr | sub("%s"; $prog)))]
@@ -997,8 +994,8 @@ provide_rows_window() {   # stdin: the window section's rows -> the same with th
                | sort_by([.ws < 0, .ws]) | map(del(.ws))) as $wins
             | ([.rows[] | select(.tool.name == "window_capture" and .tool.arguments.what != "window")]) as $caps
             | ($f.here.arrange // "split") as $a
-            | .rows = $wins + $caps + [{id: "window:arrange", sign: "opens", text: ("arrange windows" | tr), tool: null, more: [], choice: true, row_kind: "choice",
-                columns: [if $a == "split" then "side by side" else $a end], children: "spark-shell://window/rows/arrange", group: null}]
+            | .rows = $wins + [{id: "window:arrange", sign: "opens", text: ("arrange windows" | tr), tool: null, more: [], choice: true, row_kind: "choice",
+                columns: [if $a == "split" then "side by side" else $a end], children: "spark-shell://window/rows/arrange", group: ""}] + ($caps | map(.group = ""))
           end'
 }
 provide_window_rows() {   # provide_window_rows URI -> a picker as a rows resource: arrange, move/ID or place/ID
@@ -1020,6 +1017,21 @@ provide_window_rows() {   # provide_window_rows URI -> a picker as a rows resour
                 pick("window:arrange:stacked"; "stacked"; $a == "stacked"; {name: "window_stacked", arguments: {}}; $keys["layout.stack"]; "arrange windows"),
                 {id: "window:arrange:note", sign: "blank", text: "this workspace now, and every new workspace", tool: null, more: [], columns: [], children: null, group: null, muted: true}]}
           elif $w == null then {title: "that window", rows: [{id: "window:gone", sign: "blank", text: "that window is no longer open", tool: null, more: [], columns: [], children: null, group: null, muted: true}]}
+          elif $u[0] == "window" then ($w.id | tostring) as $id   # the page of a window (group five): its picks, its facts, its actions
+            | ([range(1; $places + 1)] + [$f.spaces[].num] | unique) as $nums
+            | ([{h: "tiled", t: "tiled"}, {h: "floating", t: "floating"}, {h: "full", t: "full screen"}, {h: "left", t: "left half"}, {h: "right", t: "right half"},
+                {h: "up", t: "top half"}, {h: "down", t: "bottom half"}, {h: "min", t: "minimized"}]) as $how
+            | {title: ($w.app // $app), state: ($w.title // ""), rows: [
+                {id: "window:page:front", sign: "blank", text: "put in front", tool: {name: "window_focus", arguments: {name: $id}, said: "put in front"}, more: [], columns: [], children: null, group: null},
+                {id: "window:page:workspace", sign: "blank", text: "workspace", tool: null, more: [], columns: [], children: null, group: null, row_kind: "choice",
+                 step: {values: [$nums[] | {shown: tostring, sent: tostring}], at: ($nums | index([$w.ws]) // 0), set: {name: "window_move", arguments: {name: $id}}, key: "to", words: ["back", "next"], kind: "pick"}},
+                {id: "window:page:placement", sign: "blank", text: "placement", tool: null, more: [], columns: [], children: null, group: null, row_kind: "choice",
+                 step: {values: [$how[] | {shown: .t, sent: .h}], at: ([$how[].t] | index([$w.placed]) // 0), set: {name: "window_place", arguments: {name: $id}}, key: "how", words: ["back", "next"], kind: "pick"}},
+                {id: "window:page:screen", sign: "blank", text: "screen", tool: null, more: [], columns: [$w.screen // ""], children: null, group: null, muted: true, row_kind: "fact"},
+                {id: "window:page:size", sign: "blank", text: "size", tool: null, more: [], columns: [$w.size // ""], children: null, group: null, muted: true, row_kind: "fact"},
+                {id: "window:page:capture", sign: "blank", text: "capture this window", tool: {name: "window_capture", arguments: {what: "window", name: $id}, said: "capture this window"}, more: [], columns: [], children: null, group: null}
+                + (if $keys["desktop.desktop-capture-window"] then {key: $keys["desktop.desktop-capture-window"]} else {} end),
+                {id: "window:page:close", sign: "blank", text: "close", tool: {name: "window_close", arguments: {name: $id}, said: "close"}, more: [], columns: [], children: null, group: null}]}
           elif $u[0] == "move" then ($w.ws) as $at
             | ($f.spaces | map({key: (.num | tostring), value: .}) | from_entries) as $by
             | {title: $app, rows: [(([range(1; $places + 1)] + [$f.spaces[].num]) | unique)[] | . as $n | ($by[$n | tostring] // {mark: (($marks[$n - 1] // "") | if . == ($n | tostring) then "" else . end), apps: []}) as $s
@@ -1037,6 +1049,19 @@ provide_window_rows() {   # provide_window_rows URI -> a picker as a rows resour
                 how("up"; "top half"; false; "desktop.desktop-window-up"),
                 how("down"; "bottom half"; false; "desktop.desktop-window-down")]}
           else {title: "", rows: []} end'
+}
+provide_layout_page() {   # provide_layout_page NAME -> a saved layout's page (group five): open, what it puts in front and beside, rename, remove
+    case $1 in ''|.*|*/*) return 1 ;; esac
+    [ -f "$LAYOUTS_DIR/$1" ] || return 1
+    jq -c --arg n "$1" --arg label "$(layout_label "$LAYOUTS_DIR/$1")" '
+        def row: {sign: "blank", tool: null, more: [], columns: [], children: null, group: null} + .;
+        {title: $label, state: (.why // "" | gsub("[\n\r]"; " ")), rows: ([
+            {id: "layout:page:open", text: "open", tool: {name: "layout_open", arguments: {name: $n}, said: "open"}},
+            {id: "layout:page:front", text: "in front", columns: [.main.app // ""], muted: true, row_kind: "fact"},
+            (if ((.side // []) | length) > 0 then {id: "layout:page:beside", text: "beside", columns: [[.side[] | .app // empty] | join(", ")], muted: true, row_kind: "fact"} else empty end),
+            {id: "layout:page:rename", text: "rename", tool: {name: "layout_rename", arguments: {name: $n}, ask: ["to"], said: "rename"}},
+            {id: "layout:page:remove", text: "remove", tool: {name: "layout_delete", arguments: {name: $n}, said: "remove"}}] | map(row))}
+        | .short = [.rows[].id]' "$LAYOUTS_DIR/$1"
 }
 layout_meta() {   # -> {NAME: {apps, why}}, a layout saved or kept for the history; the saved one wins
     for _lmf in "$KEPT_LAYOUTS"/* "$LAYOUTS_DIR"/*; do
@@ -1057,10 +1082,11 @@ provide_rows_layout() {   # stdin: the layout section's rows -> the same with ea
                 | .wide = ([$c, $m.why] | map(select(. != "")))
                 | .line = (([.text, $m.apps, $m.why] + (if $desk then [] else ["in a terminal" | tr] end)) | map(select(. != "")) | join(" \($sep) "))
                 | .tool.said = "open"
+                | .more = [{name: "layout_view", arguments: {}, said: "view", children: ("spark-shell://layout/rows/layout/" + (.tool.arguments.name | @base64 | gsub("="; "") | gsub("[+]"; "-") | gsub("/"; "_")))}] + (.more // [])   # its page (group five)
               elif $t == "layout_add" then .text = .tool.arguments.name | .group = "also open" | .columns = (if $last == "" then [] else ["suggested for " + $last] end)
               elif $t == "layout_save" and ($f.here.empty != false) then .tool = null | .muted = true
-              elif .id == "layout:row:none-saved" then   # one note, model or not: saving is the step this page has
-                .text = (if $desk then "none saved: save this workspace to keep one" else "none saved" end | tr) | .group = "layouts" | .muted = true
+              elif .id == "layout:row:none-saved" then   # on the desktop save as a layout is the row under it: no note (group five)
+                if $desk then empty else .text = ("none saved" | tr) | .group = "layouts" | .muted = true end
               else . end]
           | map(select(.group == "also open")) + map(select(.group != "also open")))'
 }
@@ -1101,7 +1127,6 @@ provide_rows_more() {   # provide_rows_more SECTION -- stdin: a rows resource ->
         | .rows |= map(if $s == "storage" and (.tool.name // "") == "storage_unlock" then .row_kind = "does" else . end)   # unlock is a step: its value muted as a step value is; it asks a password in its form
         | .rows |= map(
             if ($s == "apps" and .tool.name == "apps_open") or ($s == "reminders" and .date != null)
-               or ($s == "window" and .tool.name == "window_focus") or ($s == "layout" and .tool.name == "layout_open")
                or ($s == "wifi" and (.tool.name == "wifi_connect" or .tool.name == "wifi_disconnect" or (.id | startswith("wifi:saved "))))
                or ($s == "bluetooth" and ((.tool.name // "") | test("^bluetooth_(connect|disconnect|pair)$"))) or ($s == "storage" and (((.tool.name // "") | test("^storage_(open|mount)$")) or (.tool.name == "storage_connect" and (.tool.arguments.address // "") != "")))
             then (if .network then . else .page = ("spark-shell://" + $s + "/page/" + (.id | b64)) end) else . end | del(.network))

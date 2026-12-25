@@ -558,9 +558,10 @@ win_facts() {   # -> JSON: .windows, .here (this workspace), .spaces
             + (if $many > 1 then " \($sep) " + .screen else "" end) | gsub("[|]"; "/");
         def windows: [leaves | select(.pid? != null and (.app_id // .window_properties.class // "") != "" and .app_id != $me)];
         ($all | sort_by([(.num // 0) < 0, .num])) as $sorted
-        | {windows: [$sorted[] | heading as $g | .num as $w | place as $p | windows[]
+        | {windows: [$sorted[] | heading as $g | .num as $w | place as $p | .screen as $o | windows[]
               | app as $a | ((.name // "") | gsub("\t"; " ")) as $t
               | {label: (if $t == "" or ($t | ascii_downcase) == $a then $a else $a + ": " + $t end), id, ws: $w, place: $p, group: $g,
+                 app: $a, title: $t, screen: $o, size: "\(.rect.width // 0)x\(.rect.height // 0)",   # for the page of a window (group five)
                  placed: (if .fullscreen_mode == 1 or (.id | tostring) == $aside then "full screen" elif .type == "floating_con" then "floating" else "tiled" end), floating: (.type == "floating_con"), front: (.id == $in_front)}],
            here: (if $here == null then null else {ws: $here.num, group: ($here | heading), empty: (($here | windows | length) == 0),
                  arrange: (if ($here | windows | length) == 0 then $def else ($here | arrangement) as $l | if $l == "tabbed" then "tabs" elif $l == "stacked" then "stacked" else "split" end end)} end),

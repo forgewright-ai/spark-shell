@@ -4830,17 +4830,19 @@ cp "$HOME/screen-original" "$HOME/screen-state"
 j=$(screen_mcp '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://display/rows"}}')
 printf '%s' "$j" | jq -e '.result.contents[0].text | fromjson | .state == "2 screens" and .rows[0].move == {name: "display_position", arguments: {}}
         and ([.rows[0].screens[] | [.name, .text, .x, .w, .on, .main]] == [["eDP-1", "built-in screen", 0, 1920, true, false], ["HDMI-A-1", "Lenovo T24i-30", 1920, 1920, true, true]])
-        and ([.rows[] | select(.group == "screens") | [.text, .columns[0] // "", .children]] == [["screens", "", null], ["built-in screen", "1920x1080", "spark-shell://display/rows/screen/eDP-1"], ["Lenovo T24i-30", "1920x1080 '"$dot"' main", "spark-shell://display/rows/screen/HDMI-A-1"]])
-        and ([.rows[] | select(.group == "idle and lock") | [.text, .step.set.name, .step.values[.step.at].sent]] == [["idle screen", "display_idle", "10"], ["lock screen", "display_lock", "15"]])
-        and all(.rows[]; (.text | test("brighter|dimmer|after|never") | not) and .tool == null)' >/dev/null     && ok "display: the map and a row a screen, from the left, by their models, the main one said; the idle screen and the lock each a step, the screensaver theme's; no row for a value" || bad "display rows read" "$j"
+        and ([.rows[] | select(.group == "screens") | [.text, .columns[0] // "", .children]] == [["screens", "", null], ["main screen", "", null], ["built-in screen", "1920x1080", "spark-shell://display/rows/screen/eDP-1"], ["Lenovo T24i-30", "1920x1080", "spark-shell://display/rows/screen/HDMI-A-1"]])
+        and (.rows[1].step | .set == {name: "display_main", arguments: {}} and .key == "screen" and .kind == "pick" and [.values[].shown] == ["built-in screen", "Lenovo T24i-30"] and .values[.at].sent == "HDMI-A-1")
+        and ([.rows[] | select(.group == "idle and lock") | [.text, .step.set.name, .step.values[.step.at].sent]] == [["idle screen", "display_idle", "10"], ["screen lock", "display_lock", "15"]])
+        and all(.rows[]; (.text | test("brighter|dimmer|after|never") | not) and .tool == null)' >/dev/null     && ok "display: the map, the main screen a pick of the screens, and a row a screen with its resolution, from the left, by their models; the idle screen and the lock each a step, the screensaver theme's; no row for a value" || bad "display rows read" "$j"
 # a wl-mirror stand-in: the mirror row is there wherever wl-mirror is, so the rows are the same on every machine (the box has it, CI's containers do not)
 printf '#!/bin/sh\nexit 0\n' > "$H/lx/wl-mirror"; chmod +x "$H/lx/wl-mirror"
 j=$(screen_mcp '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://display/rows/screen/HDMI-A-1"}}')
 rm -f "$H/lx/wl-mirror"
-printf '%s' "$j" | jq -e '.result.contents[0].text | fromjson | [.title, .state] == ["Lenovo T24i-30", "1920x1080"] and [.rows[].text] == ["in use", "main screen", "resolution", "scale", "orientation", "beside built-in screen", "mirror built-in screen"]
-        and .rows[6].switch == {on: false, turn_on: {name: "display_mirror", arguments: {screen: "HDMI-A-1", source: "eDP-1"}}, turn_off: {name: "display_mirror", arguments: {screen: "HDMI-A-1", source: "none"}}}
-        and .rows[0].switch.turn_off == {name: "display_off", arguments: {screen: "HDMI-A-1"}} and .rows[1].columns == ["this one"] and .rows[2].children == "spark-shell://display/rows/screen/HDMI-A-1/modes"
-        and (.rows[5].step | .set == {name: "display_place", arguments: {screen: "HDMI-A-1", other: "eDP-1"}} and .values[.at].sent == "right-of")' >/dev/null     && ok "display: one screen's settings: its switch, the main one, its resolution, scale and orientation, and where it stands beside the other; where wl-mirror is, its mirror switch" || bad "display choices" "$j"
+printf '%s' "$j" | jq -e '.result.contents[0].text | fromjson | [.title, .state] == ["Lenovo T24i-30", "1920x1080"] and [.rows[].text] == ["resolution", "scale", "orientation", "this screen", "mirror", "use this screen"]
+        and .rows[3].group == "built-in screen" and .rows[4].group == "built-in screen" and .rows[5].group == ""
+        and .rows[4].switch == {on: false, turn_on: {name: "display_mirror", arguments: {screen: "HDMI-A-1", source: "eDP-1"}}, turn_off: {name: "display_mirror", arguments: {screen: "HDMI-A-1", source: "none"}}}
+        and .rows[5].switch.turn_off == {name: "display_off", arguments: {screen: "HDMI-A-1"}} and .rows[0].children == "spark-shell://display/rows/screen/HDMI-A-1/modes"
+        and (.rows[3].step | .set == {name: "display_place", arguments: {screen: "HDMI-A-1", other: "eDP-1"}} and .values[.at].sent == "right-of" and .values[.at].shown == "right of it")' >/dev/null     && ok "display: one screen's settings: its resolution, scale and orientation, then under the other screen's name where it stands and, where wl-mirror is, its mirror switch; use this screen last" || bad "display choices" "$j"
 j=$(screen_mcp '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://display/rows/screen/eDP-1/modes"}}')
 printf '%s' "$j" | jq -e '.result.contents[0].text | fromjson | [.rows[] | [.text, .sign, .back, .tool.arguments.mode]] == [["1920x1080", "check", true, null], ["1280x720", "blank", true, "1280x720"]]' >/dev/null     && ok "display: a screen's resolutions, the largest first, the one in use checked" || bad "display modes" "$j"
 j=$(screen_mcp '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"display_scale","arguments":{"screen":"HDMI-A-1","scale":"1.5"}}}')
@@ -10025,20 +10027,27 @@ EOF
 printf '#!/bin/sh\necho Linux\n' > "$H/ls/uname"; chmod +x "$H/ls/uname"   # a window is placed on Linux alone
 _d=$(printf '\302\267'); : > "$HOME/ls.log"
 echo '[{"name":"HDMI-A-1","model":"U2723QE"},{"name":"eDP-1","model":"0x0BCA"}]' > "$HOME/ls.outputs"   # a screen by its model, a laptop's by built-in
-mcp window "$init" '{"jsonrpc":"2.0","method":"notifications/initialized"}' "$(rq 21 resources/read '{"uri":"spark-shell://window/rows"}')" "$(rq 22 resources/read '{"uri":"spark-shell://window/rows/arrange"}')" "$(rq 23 resources/read '{"uri":"spark-shell://window/rows/move/21"}')" "$(rq 24 resources/read '{"uri":"spark-shell://window/rows/place/22"}')" \
+mcp window "$init" '{"jsonrpc":"2.0","method":"notifications/initialized"}' "$(rq 21 resources/read '{"uri":"spark-shell://window/rows"}')" "$(rq 22 resources/read '{"uri":"spark-shell://window/rows/arrange"}')" "$(rq 23 resources/read '{"uri":"spark-shell://window/rows/move/21"}')" "$(rq 24 resources/read '{"uri":"spark-shell://window/rows/place/22"}')" "$(rq 25 resources/read '{"uri":"spark-shell://window/rows/window/21"}')" \
     "$(call 5 window_move '{"name":"21","to":"3"}')" "$(call 6 window_place '{"name":"21","how":"floating"}')" "$(call 7 window_stacked)" "$(call 8 window_restore '{"to":"split","now":"tabs"}')" "$(call 9 window_move '{"name":"77","to":"3"}')" "$(call 10 window_place '{"name":"21","how":"left"}')"
 _w=$(ans 21 | jq -r '.result.contents[0].text')
 [ "$(printf '%s' "$_w" | jq -r .state)" = '4 windows' ] \
     && [ "$(printf '%s' "$_w" | jq -c '[.rows[] | select(.tool.name == "window_focus") | [.text, .columns[0]]]')" = '[["firefox","Claude Code"],["foot","~/projects"],["foot","stat"],["chromium","invoice.pdf"]]' ] \
     && [ "$(printf '%s' "$_w" | jq -r '[.rows[] | select(.group != null) | .group] | unique | join("/")')" = "workspace 1 s $_d U2723QE/workspace 2 t $_d writing $_d current $_d built-in screen" ] \
     && [ "$(printf '%s' "$_w" | jq -r '.rows[] | select(.front == true) | .id')" = 'window:focus 21' ] \
-    && [ "$(printf '%s' "$_w" | jq -r '.rows[] | select(.id == "window:focus 22") | .line')" = "chromium $_d invoice.pdf $_d workspace 2 $_d floating" ] \
-    && [ "$(printf '%s' "$_w" | jq -c '.rows[] | select(.id == "window:focus 22") | .wide')" = '["invoice.pdf","floating"]' ] \
-    && [ "$(printf '%s' "$_w" | jq -c '[.rows[] | select(.tool.name == "window_capture") | [.text, .key]]')" = '[["capture the screen","Print"],["capture an area","Shift+Print"]]' ] \
+    && [ "$(printf '%s' "$_w" | jq -c '.rows[] | select(.id == "window:focus 22") | [.line, .wide]')" = '[null,null]' ] \
+    && [ "$(printf '%s' "$_w" | jq -c '[.rows[] | select(.tool.name == "window_capture") | [.text, .key, .group]]')" = '[["capture the screen","Print",""],["capture an area","Shift+Print",""]]' ] \
+    && [ "$(printf '%s' "$_w" | jq -c '[.rows[] | select(.group == "") | .id][0]')" = '"window:arrange"' ] \
     && [ "$(printf '%s' "$_w" | jq -c '.rows[] | select(.id == "window:arrange") | [.columns[0], .children, .choice]')" = '["tabs","spark-shell://window/rows/arrange",true]' ] \
-    && [ "$(printf '%s' "$_w" | jq -c '[.rows[] | select(.id == "window:focus 21") | .tool.said, (.more[] | .said)]')" = '["put in front","move to workspace","placement","capture this window","close"]' ] \
-    && [ "$(printf '%s' "$_w" | jq -c '.rows[] | select(.id == "window:focus 21") | [.more[0].value, .more[1].value]')" = '["2","tiled"]' ] \
-    && ok "provide window rows: a heading per workspace, its screen by the model or built-in (v0.162.1), the app and its title, the window in front marked, the status line, placement wide, the two captures, arrange with what this workspace has; the scratchpad and the dialog left out" || bad "workspace rows" "$_w"
+    && [ "$(printf '%s' "$_w" | jq -c '[.rows[] | select(.id == "window:focus 21") | .tool.said, (.more[] | .said)]')" = '["put in front","view","capture this window","close"]' ] \
+    && [ "$(printf '%s' "$_w" | jq -r '.rows[] | select(.id == "window:focus 21") | .more[0].children')" = 'spark-shell://window/rows/window/21' ] \
+    && ok "provide window rows: a heading per workspace, its screen by the model or built-in (v0.162.1), the app and its title, the window in front marked, no line, view opens its page, arrange then the two captures after a gap; the scratchpad and the dialog left out" || bad "workspace rows" "$_w"
+ans 25 | jq -r '.result.contents[0].text' > "$H/ws.window"
+[ "$(jq -c '[.title, .state]' "$H/ws.window")" = '["foot","stat"]' ] \
+    && [ "$(jq -c '[.rows[] | .text]' "$H/ws.window")" = '["put in front","workspace","placement","screen","size","capture this window","close"]' ] \
+    && [ "$(jq -c '.rows[1].step | [.values[.at].shown, .set, .key]' "$H/ws.window")" = '["2",{"name":"window_move","arguments":{"name":"21"}},"to"]' ] \
+    && [ "$(jq -c '.rows[2].step | [.values[.at].shown, .values[-1].shown, .set.name, .key]' "$H/ws.window")" = '["tiled","minimized","window_place","how"]' ] \
+    && [ "$(jq -c '[.rows[3,4] | [.row_kind, (.columns[0] | length > 0)]]' "$H/ws.window")" = '[["fact",true],["fact",true]]' ] \
+    && ok "provide window page: put in front, workspace and placement as picks, its screen and size as facts, capture and close (group five)" || bad "window page" "$(cat "$H/ws.window")"
 ans 22 | jq -r '.result.contents[0].text' > "$H/ws.arrange"; ans 23 | jq -r '.result.contents[0].text' > "$H/ws.move"; ans 24 | jq -r '.result.contents[0].text' > "$H/ws.place"
 [ "$(jq -c '[.rows[] | [.text, .sign, .key, (.tool.name // "")]]' "$H/ws.arrange")" = '[["side by side","blank","Super+e","window_split"],["tabs","check","Super+w",""],["stacked","blank","Super+Shift+s","window_stacked"],["this workspace now, and every new workspace","blank",null,""]]' ] \
     && [ "$(jq -r .title "$H/ws.move")" = foot ] && [ "$(jq -c '[.rows[] | select(.sign == "check") | .text]' "$H/ws.move")" = '["2 t"]' ] && [ "$(jq -c '.rows[0].columns' "$H/ws.move")" = '["firefox, foot"]' ] \
@@ -10055,11 +10064,13 @@ ans 22 | jq -r '.result.contents[0].text' > "$H/ws.arrange"; ans 23 | jq -r '.re
 sed -i.bak '/^WINDOWS=/d' "$HOME/.config/spark-shell/config" 2>/dev/null; rm -f "$HOME/.config/spark-shell/config.bak"
 # a layout's delete and rename carry undo, and a save keeps how the workspace stands
 printf '{"words":"writing","why":"saved 4 Nov 2026","main":{"app":"foot"},"side":[{"app":"firefox"}]}\n' > "$HOME/.config/spark-shell/layouts/writing"
-mcp layout "$init" '{"jsonrpc":"2.0","method":"notifications/initialized"}' "$(rq 9 tools/list)" "$(rq 21 resources/read '{"uri":"spark-shell://layout/rows"}')" "$(call 2 layout_rename '{"name":"writing","to":"drafting"}')" "$(call 3 layout_delete '{"name":"drafting"}')" "$(call 4 layout_restore '{"name":"drafting"}')" "$(call 5 layout_rename '{"name":"drafting","to":"webdev"}')" "$(call 6 layout_save '{"name":"tabbed"}')"
+mcp layout "$init" '{"jsonrpc":"2.0","method":"notifications/initialized"}' "$(rq 9 tools/list)" "$(rq 21 resources/read '{"uri":"spark-shell://layout/rows"}')" "$(rq 22 resources/read '{"uri":"spark-shell://layout/rows/layout/d3JpdGluZw"}')" "$(call 2 layout_rename '{"name":"writing","to":"drafting"}')" "$(call 3 layout_delete '{"name":"drafting"}')" "$(call 4 layout_restore '{"name":"drafting"}')" "$(call 5 layout_rename '{"name":"drafting","to":"webdev"}')" "$(call 6 layout_save '{"name":"tabbed"}')"
 _l=$(ans 21 | jq -r '.result.contents[0].text')
 ans 9 | jq -e '.result.tools[] | select(.name == "layout_delete") | .annotations.destructiveHint == false' >/dev/null \
     && [ "$(printf '%s' "$_l" | jq -c '.rows[] | select(.text == "writing") | [.group, .columns, .wide, .line, .tool.said, .tool.ask]')" = "[\"layouts\",[\"foot, firefox\"],[\"foot, firefox\",\"saved 4 Nov 2026\"],\"writing $_d foot, firefox $_d saved 4 Nov 2026\",\"open\",null]" ] \
-    && [ "$(printf '%s' "$_l" | jq -c '.rows[] | select(.id == "layout:save") | [.text, .tool.ask]')" = '["save this workspace",["name"]]' ] \
+    && [ "$(printf '%s' "$_l" | jq -c '.rows[] | select(.id == "layout:save") | [.text, .tool.ask, .group]')" = '["save as a layout",["name"],"layouts"]' ] \
+    && [ "$(printf '%s' "$_l" | jq -c '.rows[] | select(.text == "writing") | .more[0] | [.said, .children]')" = '["view","spark-shell://layout/rows/layout/d3JpdGluZw"]' ] \
+    && [ "$(ans 22 | jq -r '.result.contents[0].text' | jq -c '[.title, .state, [.rows[] | [.text, .columns[0]]]]')" = '["writing","saved 4 Nov 2026",[["open",null],["in front","foot"],["beside","firefox"],["rename",null],["remove",null]]]' ] \
     && [ "$(ans 2 | jq -r '.result.structuredContent.receipt')" = 'writing renamed to drafting' ] && [ "$(ans 2 | jq -c '.result.structuredContent.undo')" = '{"name":"layout_rename","arguments":{"name":"drafting","to":"writing"}}' ] \
     && [ "$(ans 3 | jq -r '.result.structuredContent.receipt')" = 'removed drafting' ] && [ "$(ans 3 | jq -c '.result.structuredContent.undo')" = '{"name":"layout_restore","arguments":{"name":"drafting"}}' ] \
     && [ "$(ans 4 | jq -r '.result.structuredContent.receipt')" = 'drafting is back' ] && [ -f "$HOME/.config/spark-shell/layouts/drafting" ] \
@@ -10096,7 +10107,7 @@ mcp window "$init" '{"jsonrpc":"2.0","method":"notifications/initialized"}' "$(r
 _n=$(ans 41 | jq -r '.result.contents[0].text'); _m=$(ans 42 | jq -r '.result.contents[0].text'); _u=$(ans 43 | jq -c '.result.structuredContent.undo')
 mv "$HOME/ls.tree.keep" "$HOME/ls.tree"
 [ "$(printf '%s' "$_n" | jq -c '[.rows[] | select(.tool.name == "window_focus") | .group]')" = "[\"workspace 2\",\"workspace notes $_d current\"]" ] \
-    && printf '%s' "$_n" | jq -e '.rows[] | select(.tool.arguments.name == "41") | (.line | test("workspace notes")) and (.more[0].value == "notes")' >/dev/null \
+    && printf '%s' "$_n" | jq -e '.rows[] | select(.tool.arguments.name == "41") | (.group | test("workspace notes"))' >/dev/null \
     && [ "$(printf '%s' "$_m" | jq -c '[.rows[] | select(.text | startswith("-"))] | length')" = 0 ] && [ "$(printf '%s' "$_m" | jq -c '[.rows[] | select(.sign == "check")] | length')" = 0 ] && [ "$_u" = null ] \
     && ok "provide window: a workspace with no number reads by its name, after the numbered ones; the move list holds no -1, and a move from it has no undo to refuse" || bad "workspace named" "$_n | $_m | undo=$_u"
 # two screens of one model: a number tells them apart, as macOS numbers them (v0.162.1, v0.190)

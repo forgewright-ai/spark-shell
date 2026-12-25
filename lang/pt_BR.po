@@ -9003,9 +9003,6 @@ msgstr "mostra %s"
 msgid "on %s"
 msgstr "em %s"
 
-msgid "beside %s"
-msgstr "ao lado de %s"
-
 msgid "mirror %s"
 msgstr "espelhar %s"
 
@@ -9020,9 +9017,6 @@ msgstr "o sway não distingue seu id"
 
 msgid "main screen"
 msgstr "tela principal"
-
-msgid "make it the main screen"
-msgstr "tornar a tela principal"
 
 msgid "resolution"
 msgstr "resolução"
@@ -13796,3 +13790,40 @@ msgstr "rede"
 
 msgid "cups client missing"
 msgstr "cliente cups ausente"
+
+# --- group five, the look pages (look-words.tsv, look-words-l10n.tsv)
+msgid "this screen"
+msgstr "esta tela"
+
+msgid "left of it"
+msgstr "à esquerda dela"
+
+msgid "right of it"
+msgstr "à direita dela"
+
+msgid "above it"
+msgstr "acima dela"
+
+msgid "below it"
+msgstr "abaixo dela"
+
+msgid "mirror"
+msgstr "espelhar"
+
+msgid "use this screen"
+msgstr "usar esta tela"
+
+msgid "screen lock"
+msgstr "bloquear a tela"
+
+msgid "save as a layout"
+msgstr "salvar como layout"
+
+msgid "minimized"
+msgstr "minimizada"
+
+msgid "in front"
+msgstr "na frente"
+
+msgid "beside"
+msgstr "ao lado"

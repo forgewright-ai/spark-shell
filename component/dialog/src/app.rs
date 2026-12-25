@@ -4880,6 +4880,14 @@ impl App {
     /// else on its first row, the system disk (page-changes storage 4); every other page on its first row.
     pub(crate) fn opens_on(&self) -> usize {
         let View::Section(p) = self.view else { return 0 };
+        // display on its main screen pick, under the picture of the screens (group five)
+        if self.providers.get(p).is_some_and(|x| x.label == "display") {
+            return self
+                .picks()
+                .iter()
+                .position(|it| matches!(it, Item::Row(q, r) if self.providers[*q].rows.rows[*r].id == "display:main"))
+                .unwrap_or(0);
+        }
         if self.providers.get(p).is_none_or(|x| x.label != "storage") {
             return 0;
         }
@@ -4887,6 +4895,25 @@ impl App {
             .iter()
             .position(|it| matches!(it, Item::Row(q, r) if self.providers[*q].rows.rows[*r].more.iter().any(|m| m.name == "storage_eject")))
             .unwrap_or(0)
+    }
+
+    /// The row a folder page opens on, once, as its rows land (group five): the gallery on the theme in use, your
+    /// themes on the first theme of yours. Every other folder keeps its first row.
+    pub fn folder_opens_on(&mut self) {
+        let View::Folder(_, uri) = &self.view else { return };
+        if self.in_list || self.sel != 0 {
+            return;
+        }
+        let yours = uri == "spark-shell://theme/rows/yours";
+        if !yours && !crate::appearance::gallery(&self.view) {
+            return;
+        }
+        let picks = self.picks();
+        let want = |r: &model::Row| if yours { r.id.starts_with("theme:entry:") } else { r.sign == "dot" };
+        if let Some(i) = picks.iter().position(|it| self.row_ref(it).is_some_and(want)) {
+            self.sel = i;
+            self.in_list = true;
+        }
     }
 
     /// The first row that can be lit shows with the page at its top. A page of facts taller than the window (about)
@@ -6448,7 +6475,7 @@ impl App {
         true
     }
 
-    pub(crate) fn go(&mut self, v: View) {
+    pub fn go(&mut self, v: View) {
         self.notes_leave(&v);
         self.spark_said = None;
         let v = match v {
@@ -10131,7 +10158,7 @@ impl App {
                     && !self.cfg.keys.label(HintKey::View).is_empty()
                     && (crate::appearance::candidate(self).is_some() || (crate::appearance::device(&self.view) && self.lit_has_page()))
                 {
-                    places.third = chip("preview", HintKey::View);
+                    places.third = chip("view", HintKey::View);
                 } else if !changes && !places.third.live {
                     places.third.key.clear();
                 }
