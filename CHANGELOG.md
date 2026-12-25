@@ -5,6 +5,11 @@
 - Home at full screen: the icons of the page beside home's list stand
   left of their names, no longer over the first letter.
 
+## v0.236.2
+
+- A keyboard layout set, added or removed in spark-shell reaches the
+  open desktop at once, no reload. Open windows stay as they are.
+
 ## v0.236.1
 
 - A theme that does not name a font, an icon set, a transparency or

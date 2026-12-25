@@ -22,10 +22,20 @@ XM "$(XR 1 "$xg")" "$(XR 2 "$xo")" "$(XR 3 spark-shell://theme/rows)"
 ( SH=$U/c/spark-shell; export SPARK_SHELL_GALLERY_URL="$X"; mcp theme "$(call 1 theme_online '{"to":"on"}')" "$(call 2 theme_keep '{"name":"dawn"}')" "$(call 3 theme_let_go '{"name":"dawn"}')" )
 [ "$(for n in 1 2 3; do ans "$n" | jq -r '.error.code'; done | sort -u)" = -32602 ] && cmp -s "$U/cfg" "$cfg" && xnone && ok "exhibitions online, keep and let go are a person's: a model's call is refused" || bad "a model keeps" "$(cat "$H/mcp.out")"
 XM "$(call 1 theme_keep '{"name":"dawn"}')"; [ "$(XA 1)" = 'failed: theme: no exhibition or work named dawn is on the page now' ] && xnone && ok "Home: nothing is kept before a person said open" || bad "keep before open" "$(XA 1)"
-XM "$(call 1 theme_online '{"to":"on"}')"; XM "$(XR 1 "$xo")" "$(XR 2 spark-shell://theme/rows)" "$(XR 3 spark-shell://theme/preview/exhibition/low-tide)" "$(XR 4 spark-shell://theme/preview/exhibition/..)" "$(XR 5 spark-shell://theme/preview/exhibition/nothing)"
+# the page says only that the Gallery could not be reached, and every case after this one follows from the look: what
+# git did is kept, its seconds, its exit and its first words, and said when it fails (#468). A line with no end: the
+# look's 4 s ran out and git was stopped
+xgit=$(command -v git); mkdir -p "$U/said"; cat > "$U/said/git" <<XGIT
+#!/bin/sh
+case " \$* " in *' ls-remote '*) w=ls-remote ;; *' fetch '*) w=fetch ;; *) exec "$xgit" "\$@" ;; esac
+t=\$(date +%s); printf '%s began; ' "\$w" >> "$U/said/log"; rc=0; "$xgit" "\$@" 2> "$U/said/err" || rc=\$?
+cat "$U/said/err" >&2; printf 'ended %s after %s s %s; ' "\$rc" "\$((\$(date +%s) - t))" "\$(head -1 "$U/said/err")" >> "$U/said/log"; exit "\$rc"
+XGIT
+chmod +x "$U/said/git"; : > "$U/said/log"
+XM "$(call 1 theme_online '{"to":"on"}')"; ( PATH=$U/said:$PATH; XM "$(XR 1 "$xo")" "$(XR 2 spark-shell://theme/rows)" "$(XR 3 spark-shell://theme/preview/exhibition/low-tide)" "$(XR 4 spark-shell://theme/preview/exhibition/..)" "$(XR 5 spark-shell://theme/preview/exhibition/nothing)" )
 [ "$(XP 1 '[.rows[] | .text + "=" + (.columns[0] | sub("^[0-9.]+"; "N")) + ":" + .tool.name + ":" + .tool.arguments.name] | join(" ")')" = 'keep the exhibition=N MB:theme_keep:dawn First Light=N MB:theme_keep:first-light Low Tide=N B:theme_keep:low-tide' ] \
     && [ "$(XP 1 '.state + "/" + .rows[0].group + "/" + .rows[0].line + "/" + (.rows[1].chip | length | tostring)')" = '/Dawn/Two works for a test./9' ] && xnone \
-    && ok "Home, exhibitions online: the exhibition with its words, each work by its title, its colors and its size, and nothing kept" || bad "on now" "$(XP 1 .)"
+    && ok "Home, exhibitions online: the exhibition with its words, each work by its title, its colors and its size, and nothing kept" || bad "on now" "git: $(cat "$U/said/log") $(XP 1 .)"
 [ "$(XP 3 '.title')" = 'Low Tide' ] && [ "$(XP 3 '(.picture // "") + (.say // "")' | grep -cE 'exhibition-[0-9a-f]+\.png$|^preview unavailable$')" = 1 ] && [ "$(for n in 4 5; do ans "$n" | jq -r '.error.code'; done | sort -u)" = -32002 ] \
     && ok "Home, exhibitions online: a work's small picture is the signed release's, and a name that is none has none" || bad "an online poster" "$(XP 3 .) $(ans 4) $(ans 5)"
 [ "$(XP 2 '[.rows[] | select(.id == "theme:row:gallery-online") | .switch.on, .switch.turn_off.arguments.to] | map(tostring) | join(" ")')" = 'true off' ] && ok "theme settings: once a person said open, a switch takes it back" || bad "the switch" "$(XP 2 '.rows[] | select(.id | test("gallery"))')"
@@ -48,7 +58,7 @@ XM "$(call 1 theme_let_go '{"name":"dawn"}')" "$(call 2 theme_let_go '{"name":"d
 cp -R "$X" "$U/forged"; git -C "$U/forged" tag -d exhibition-v1 >/dev/null; git -C "$U/forged" -c gpg.format=ssh -c user.signingkey="$U/other" tag -s -m 'spark-shell-gallery exhibition-v1' exhibition-v1
 XFROM=$U/forged; rm -rf "$xs/exhibition.git" "$xs/exhibition.tried"; XM "$(XR 1 "$xo")"
 [ "$(XP 1 '[.rows[] | select(.muted) | .text] | join(" ")')" = "the gallery's exhibition-v1 is not signed by a key in allowed-signers: not taken" ] && [ "$(XP 1 '[.rows[] | select(.muted | not)] | length')" = 0 ] && ok "Home, exhibitions online: a release signed by another key shows its refusal and no work" || bad "on now forged" "$(XP 1 .)"
-xgit=$(command -v git); mkdir -p "$U/counted"; printf '#!/bin/sh\ncase "$*" in *ls-remote*) echo x >> "%s/asked" ;; esac\nexec "%s" "$@"\n' "$U" "$xgit" > "$U/counted/git"; chmod +x "$U/counted/git"
+mkdir -p "$U/counted"; printf '#!/bin/sh\ncase "$*" in *ls-remote*) echo x >> "%s/asked" ;; esac\nexec "%s" "$@"\n' "$U" "$xgit" > "$U/counted/git"; chmod +x "$U/counted/git"
 XFROM=$U/nowhere; rm -rf "$xs/exhibition.git" "$xs/exhibition.tried" "$U/asked"; ( PATH=$U/counted:$PATH; XM "$(XR 1 "$xo")"; XM "$(XR 2 "$xo")" )
 [ "$(grep -c '' "$U/asked" 2>/dev/null)" = 1 ] && [ "$(XP 2 '[.rows[].text] | join("|")')" = 'the Gallery could not be reached' ] \
     && ok "Home, exhibitions online: a look that failed is not asked again on the next read, and its reason stands" || bad "a failed look asked again" "$(cat "$U/asked" 2>/dev/null | wc -l) $(XP 2 .)"
