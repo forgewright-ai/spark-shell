@@ -723,14 +723,15 @@ class Printing(unittest.TestCase):
                         said = " ".join([r["text"], *r["columns"]])
                         self.assertFalse([b for b in ROWS_BAD if b in said], (section, lang, said))
 
-    def setup_step(self, section="printers"):
+    def setup_step(self, section="printers", typed="yes\n\n\n"):
+        """the window printers_setup opens, run with TYPED on its own terminal: the yes, then Enter where it waits"""
         with Provider(["sh", str(REPO / "spark-shell"), "provide", section], self.h.env) as p:
             got = p.call("printers_setup")
         self.assertEqual(got.get("structuredContent"), {"opened": True, "status": "succeeded"}, got)
         self.cups_installed()   # the install puts CUPS's client there
-        return self.h.window(stdin="\n")
+        return self.h.window(tty=typed)
 
-    def test_one_enter_and_one_password_give_add_a_printer(self):
+    def test_one_enter_a_typed_yes_and_one_password_give_add_a_printer(self):
         code, out = self.setup_step()
         self.assertEqual(code, 0, out)
         log = (self.h.root / "root.log").read_text()
@@ -739,8 +740,8 @@ class Printing(unittest.TestCase):
         self.assertIn("systemctl enable --now cups", log)
         self.assertFalse((self.h.root / "groups.log").exists())   # no group is changed
         lines = out.splitlines()
-        self.assertLess(lines.index("installs cups sane-utils sane-airscan"), lines.index("[sudo] password:"), out)
-        self.assertLess(lines.index("starts cups now and with the computer"), lines.index("[sudo] password:"), out)
+        self.assertLess(lines.index("installs cups sane-utils sane-airscan"), lines.index("type yes to set up printing: [sudo] password:"), out)
+        self.assertLess(lines.index("starts cups now and with the computer"), lines.index("type yes to set up printing: [sudo] password:"), out)
         self.assertIn("add a printer", [r["text"] for r in self.rows()])
 
     def lpadmin(self, system_group="root lpadmin"):
@@ -814,6 +815,41 @@ class Printing(unittest.TestCase):
         self.assertNotEqual(run.returncode, 0, run.stdout)
         self.assertLess(time.monotonic() - start, 10)
         self.assertIn("@starting cupsd", run.stdout)
+
+    def test_no_typed_yes_runs_no_sudo_and_changes_nothing(self):
+        self.lpadmin()
+        for typed in ("no\n\n", "\n\n"):
+            code, out = self.setup_step(typed=typed)
+            self.assertNotEqual(code, 0, out)
+            self.assertIn("printing is not set up without a typed yes", out)
+            self.assertNotIn("[sudo] password:", out)
+            for log in ("root.log", "sudo.log", "groups.log"):
+                self.assertFalse((self.h.root / log).exists(), (typed, log, out))
+
+    def test_the_lpadmin_line_comes_before_the_prompt_and_a_yes_goes_on(self):
+        self.lpadmin()
+        code, out = self.setup_step()
+        self.assertEqual(code, 0, out)
+        said = "adds you to the lpadmin group: you can add and remove printers without a password"
+        self.assertLess(out.index(said), out.index("type yes to set up printing: "), out)
+        self.assertLess(out.index("type yes to set up printing: "), out.index("[sudo] password:"), out)
+        self.assertIn("usermod -aG lpadmin person", (self.h.root / "groups.log").read_text())
+
+    def test_the_prompt_the_word_and_the_refusal_agree_in_each_language(self):
+        for lang, prompt, word, refusal in (
+                ("pt_BR", "digite sim para configurar a impressão: ", "sim", "a impressão não é configurada sem digitar sim"),
+                ("es", "escribe sí para configurar la impresión: ", "sí", "la impresión no se configura sin escribir sí")):
+            self.h.env["SPARK_LANG"] = lang
+            for kept in [*self.h.root.rglob("root.log"), *self.h.root.rglob("cups-up"), *self.h.root.rglob("printers.status*"),
+                         *self.h.root.rglob("step.printing.failed")]:
+                kept.unlink()
+            code, out = self.setup_step(typed="no\n\n")
+            self.assertIn(prompt, out)
+            self.assertIn(refusal, out)
+            self.assertFalse((self.h.root / "root.log").exists(), out)
+            code, out = self.setup_step(typed=word + "\n\n\n")
+            self.assertEqual(code, 0, out)
+            self.assertIn("systemctl enable --now cups", (self.h.root / "root.log").read_text())
 
     def test_a_failed_join_is_said_and_cups_stays(self):
         self.lpadmin()

@@ -198,6 +198,7 @@ printers_step() {   # the step "set up printing" in its terminal window, a perso
         [ "$PRINT_GROUP" != lpadmin ] || in_group lpadmin "$(id -un)" \
             || printf 'say\t%s\n' "$(tl 'adds you to the lpadmin group: you can add and remove printers without a password')"
         printf 'arg\t%s\n' "$PM" "$(init_shape)" $PKG_PRINTING
+        printf 'ask\t%s\n' "$(tl 'printing is not set up without a typed yes')"   # a typed yes, as wi-fi's: what it joins is read first
         printf 'forget\t%s\n' "$(printers_admin_kept)"   # CUPS's no kept for this session: asked again once the step ends well
     } > "$TMP/step.plan"
     system_step printing "$TMP/step.plan"
