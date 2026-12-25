@@ -17,8 +17,8 @@
 - No terminal opens at login. The first login opens home, later logins
   open nothing. Super+Space or the bar's first cell opens home.
 - The desktop's packages add the Liberation fonts (Sans, Serif and
-  Mono), one package a family: about 4.3 MB on Debian and Ubuntu and
-  4.4 MB on Arch.
+  Mono), one package a family: about 4.3 MB on Debian, Ubuntu and
+  Void, and 4.4 MB on Arch.
 - The bar tells the wi-fi radio's states apart. Turned off, or off by
   the machine's own key, it is the hollow fan. On with no network, the
   three bands stand with none lit. With every radio off, a plane takes
