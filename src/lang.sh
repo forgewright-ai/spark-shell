@@ -89,6 +89,7 @@ lang_follow() {   # lang_follow -- in a loop that outlives a language choice (th
     [ "$LANG_SEEN" != "$_lgs" ] || return 1
     lang_init
 }
+in_english() { _lge=$LANG_FN; LANG_FN=''; _lgr=0; "$@" || _lgr=$?; LANG_FN=$_lge; return "$_lgr"; }   # in_english CMD [ARG...] -- CMD with its words in English: what check keeps for the system page (#514)
 # shellcheck disable=SC2059   # the message is the format: the catalog check holds its placeholders
 tl() {   # tl MESSAGE [ARGS] -> the message in the person's language; with ARGS, MESSAGE is a printf format
     _lgt=$1; shift

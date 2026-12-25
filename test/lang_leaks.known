@@ -230,7 +230,7 @@ src/layout.sh	$_a takes the reminder's name (spark-shell reminders lists them)
 src/layout.sh	$_a takes the words
 src/layout.sh	new takes no words (spark-shell notes add WORDS writes them)
 src/layout.sh	open takes a note's name
-src/login.sh	$(al_theirs_said "$_tf"), so ALSA programs that use it skip PipeWire
+src/login.sh	$(in_english al_theirs_said "$_tf"), so ALSA programs that use it skip PipeWire
 src/login.sh	$(id -un) is not in the audio group, so the sound devices stay closed
 src/login.sh	$1 -- back from ${1##*/}.bak
 src/login.sh	$1 -- removed (no ${1##*/}.bak: there was no file before)
