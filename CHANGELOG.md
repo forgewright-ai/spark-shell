@@ -3,7 +3,8 @@
 ## vnext
 
 - On Debian and Ubuntu the scanner tools are installed without their
-  recommended packages.
+  recommended packages. On a new Debian or Ubuntu install a network
+  scanner may not be found.
 - `spark-shell check` has an avahi row when avahi-daemon runs on this
   computer: it says avahi-daemon announces this computer's name on the
   network. The row does not fail the check.
