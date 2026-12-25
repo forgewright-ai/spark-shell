@@ -1188,6 +1188,20 @@ fn the_device_list_is_named_by_its_group_and_has_no_actions() {
             .position(|it| matches!(it, Item::Row(p, r) if a.providers[*p].rows.rows[*r].id == id))
             .expect("the device");
         (a.in_list, a.sel, a.list_keys) = (true, at, true);
+        // full screen: the options pane beside the lit device is headed by the same name
+        let mut w = common::tree_page(label, 1920.0, 1080.0);
+        (w.in_list, w.sel, w.list_keys) = (true, at, true);
+        let s = spark_dialog::scene::build(&w, &common::nord(), &common::M, 1920.0, 1080.0, &[]);
+        // the heading's group in the accent, the pick's name beside it, as every heading with words after it
+        let pane: Vec<String> = s
+            .steps
+            .iter()
+            .filter_map(|st| match st {
+                spark_dialog::draw::Step::Text { x, text, .. } if *x > 1400.0 => Some(text.trim().to_string()),
+                _ => None,
+            })
+            .collect();
+        assert!(pane.windows(2).any(|w| w == [group, "device"]), "{label}: the pane's heading {pane:?}");
         let p = a.key_places(1).expect("the four places");
         assert!(p.enter.live && p.enter.word == "open", "{label}: {:?}", p.enter);
         assert!(!p.actions.live, "{label}: a pick has no actions {:?}", p.actions);

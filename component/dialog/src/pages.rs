@@ -141,18 +141,27 @@ impl App {
     /// place" (line 037). A row named by its own group stands alone: the bar's "place" (bar-opened-en.png).
     fn list_name(&self, p: usize) -> String {
         let Some((_, row)) = &self.values_row else { return self.subtitle() };
-        // the rows of its page: a merged page's every section (the sound page's two devices)
-        let page = crate::settings_tree::page_of(&self.providers[p].label);
-        let rows = self
-            .providers
-            .iter()
-            .filter(|q| q.label == self.providers[p].label || (self.merged(p) && crate::settings_tree::page_of(&q.label) == page));
-        let twice = rows.flat_map(|q| q.rows.rows.iter()).filter(|r| r.text == row.text).count() > 1;
+        if let Some(name) = self.merged_pick_name(p, row) {
+            return name;
+        }
+        let twice = self.providers[p].rows.rows.iter().filter(|r| r.text == row.text).count() > 1;
         match row.group.as_deref().filter(|g| twice && *g != row.text) {
-            Some(group) if self.merged(p) => format!("{group}{}{}", crate::ui::SEP, row.text),
             Some(group) => format!("{group} {}", row.text),
             None => row.text.clone(),
         }
+    }
+
+    /// A pick on a merged page whose name another of its sections' rows has too, named with its group: the sound
+    /// page's two devices, output . device and microphone . device. None anywhere else.
+    pub(crate) fn merged_pick_name(&self, p: usize, row: &crate::model::Row) -> Option<String> {
+        if !self.merged(p) {
+            return None;
+        }
+        let page = crate::settings_tree::page_of(&self.providers[p].label);
+        let rows = self.providers.iter().filter(|q| crate::settings_tree::page_of(&q.label) == page);
+        let twice = rows.flat_map(|q| q.rows.rows.iter()).filter(|r| r.text == row.text).count() > 1;
+        let group = row.group.as_deref().filter(|g| twice && !g.is_empty() && *g != row.text)?;
+        Some(format!("{group}{}{}", crate::ui::SEP, row.text))
     }
 
     /// The pages of apps: each under the one a person came down through (lines 037-039).
