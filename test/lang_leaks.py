@@ -613,6 +613,40 @@ def sh_leaks(path):
     return out
 
 
+SH_FUNC = re.compile(r"^([a-z_][a-z0-9_]*)\(\)\s*(?:\{(?:([^\n]*\})[ \t]*(?:#[^\n]*)?$|(.*?)^\})|\((.*?)^\))", re.M | re.S)   # one line, to its closing brace, or a ( ) body
+
+
+def record_leaks(paths):
+    """check's record is English (#514): a chk whose words come from a function that says them through tl (itself or one it
+    calls), or from a variable set from one in the same function, outside in_english. FILE -> [(line, 'record: NAME')]."""
+    bodies = {}
+    for p in paths:
+        for m in SH_FUNC.finditer(p.read_text(encoding="utf-8")):
+            bodies[m.group(1)] = m.group(2) or m.group(3) or m.group(4)
+    says = {f for f, b in bodies.items() if re.search(r"\$\(tln? |\btln? ['\"]", b)}
+    calls = {f: set(re.findall(r"\$\(([a-z_][a-z0-9_]*)\b", b)) - {f} for f, b in bodies.items()}
+    for _ in range(3):   # a function that calls one that says
+        says |= {f for f, c in calls.items() if c & says}
+    out = defaultdict(list)
+    for p in paths:
+        text = p.read_text(encoding="utf-8")
+        for m in SH_FUNC.finditer(text):
+            first = text.count("\n", 0, m.start()) + 1
+            tainted = set()
+            for k, line in enumerate(m.group(0).splitlines()):
+                code = re.sub(r"\s#\s.*$", "", line)
+                for v, f in re.findall(r"\b(_?[A-Za-z][A-Za-z0-9_]*)=\$\(([a-z_][a-z0-9_]*)", code):
+                    if f in says:
+                        tainted.add(v)
+                if not re.search(r"(?:^|[;&|({)!]|\b(?:then|else|do)\b)\s*chk\s", code):
+                    continue
+                said = [f for f in re.findall(r"\$\(([a-z_][a-z0-9_]*)", code[code.index("chk"):]) if f in says]
+                said += [v for v in tainted if re.search(r"\$\{?%s\b" % v, code[code.index("chk"):])]
+                for name in said:
+                    out[str(p.relative_to(REPO))].append((first + k, "record: " + name))
+    return out
+
+
 def source_sh():
     res = {}
     login = [p for p in sorted((REPO / "template" / "login").iterdir()) if p.read_bytes()[:9] == b"#!/bin/sh" or p.name == "device"]   # the login screen's own sh
@@ -620,6 +654,8 @@ def source_sh():
         found = sh_leaks(p)
         if found:
             res[str(p.relative_to(REPO))] = found
+    for f, found in record_leaks(sorted((REPO / "src").glob("*.sh"))).items():   # never on the known list: a new one fails
+        res.setdefault(f, []).extend(found)
     return res
 
 

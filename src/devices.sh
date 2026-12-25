@@ -219,7 +219,7 @@ firewall_setup_need() {   # -> what the firewall still needs from spark-shell on
     ! firewall_rule_needed || [ -s "$STATE_DIR/firewall.polkit" ] || echo 'its status needs a polkit rule here'
 }
 firewall_check() {   # the firewall row of check
-    _fcn=$(firewall_setup_need)
+    _fcn=$(in_english firewall_setup_need)   # check's record is English (#514)
     if [ -n "$_fcn" ]; then chk firewall warn "the firewall is not set up: $_fcn" "spark-shell on desktop"
     else chk firewall ok "the firewall is read and changed through its helper"; fi
 }

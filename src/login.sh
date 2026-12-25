@@ -81,13 +81,13 @@ storage_check() {   # the storage row of check
     else chk storage ok "udisks2 mounts and ejects drives for you"; fi
 }
 power_check() {   # the power row of check
-    if [ -z "$(power_tool)" ]; then chk power warn "$(power_why)" "spark-shell on desktop"
+    if [ -z "$(power_tool)" ]; then chk power warn "$(in_english power_why)" "spark-shell on desktop"
     elif power_sleep_here && [ -e "$STATE_DIR/power.sleep" ] && ! power_sleep_written; then chk power warn "the hooks that lock around a suspend are not as spark-shell writes them" "spark-shell on desktop"
     elif power_sleeps; then chk power ok "lock, log out, suspend, restart and shut down from the dialog"
     else chk power ok "lock, log out, restart and shut down from the dialog (this machine cannot suspend)"; fi
 }
 sound_check() {   # the sound rows of check, on a desktop machine
-    if snd_chip_silent; then _scw=$(snd_firmware_why); chk sound warn "${_scw%%"$NL"*}" "${_scw#*"$NL"}"; fi
+    if snd_chip_silent; then _scw=$(in_english snd_firmware_why); chk sound warn "${_scw%%"$NL"*}" "${_scw#*"$NL"}"; fi
     if ! command -v pipewire >/dev/null 2>&1; then
         case $(snd_tool) in
             '') chk sound warn "no audio system" "spark-shell on desktop" ;;

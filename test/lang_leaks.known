@@ -339,8 +339,8 @@ src/memory.sh	na (no release build here)
 src/memory.sh	no release to fetch it from (SPARK_SHELL_DIALOG_URL=none)
 src/memory.sh	no spark-guard built for $(uname -m) yet: nothing stops a program when memory runs out
 src/memory.sh	off (MEMORY_GUARD=no)
-src/memory.sh	on: $(memory_floor_said)
-src/memory.sh	on: $(memory_floor_said), from the next login
+src/memory.sh	on: $(in_english memory_floor_said)
+src/memory.sh	on: $(in_english memory_floor_said), from the next login
 src/memory.sh	spark-guard ended ($rc): started again
 src/memory.sh	spark-guard for $_mgr
 src/memory.sh	spark-guard installed for $_mgr ($MEMORY_BIN), sha256 checked

@@ -6637,6 +6637,41 @@ _r5o=$(SPARK_LANG=pt_BR HOME=$_r5u sh -c "set -eu; REPO='$REPO'; . '$REPO/src/co
 _r5e=$(printf 'rc=3\nok      inibi\303\247\303\243o         a\nok      inibi\303\247\303\243o         nothing holds the screen\nrecord\nok     hold         nothing holds the screen')
 [ "$_r5o" = "past
 $_r5e" ] && ok "in_english: the words English, the language back after a failure or a return, the next row in pt_BR, the record English (#514)" || bad "in_english (#514)" "$_r5o"
+# #514: the checks the case above cannot reach in the suite's home (a desktop session, a card, a hold, the voice, the
+# sound, the guard): each run with stand-ins for what it reads, in English and in pt_BR. The record is the same, word for
+# word; the screen says the status words in the person's language
+_r5s=$(tmpd)
+printf '{"holds":[{"program":"mpv","since":0}]}\n' > "$_r5s/hold.json"
+cat > "$_r5s/run.sh" <<'EOF'
+set -eu
+REPO=$1; SELF=$REPO/spark-shell
+for _m in $(sed -n 's/^\. "\$REPO\/src\/\([a-z_]*\)\.sh"$/\1/p' "$SELF"); do . "$REPO/src/$_m.sh"; done
+lang_init
+OS=Linux; DESKTOP=sway; VOICE=yes; VOICE_ENGINE=''; MEMORY_GUARD=yes; SPARK_SHELL_GUARD=1; WAYLAND_DISPLAY=x
+fails=0; : > "$TMP/check.out"
+wm_up() { return 1; }; gpu_card() { GPU_CARD=8086:fd80; }
+hold_can() { :; }; hold_pid() { echo 1; }; hold_helper() { echo x; }
+power_tool() { :; }
+memory_here() { :; }; memory_cmd() { :; }; wm_session() { :; }; memory_pid() { echo 1; }
+wallpaper_target() { echo x86_64; }; ear_release_tag() { echo v1; }; ear_want_sha() { echo s; }; ear_ok() { :; }
+voice_engine_here() { :; }; voice_punct_here() { :; }; voice_rewrite_here() { :; }; voice_as_pinned() { :; }; wm_type_here() { return 1; }
+snd_chip_silent() { return 1; }; pipewire() { :; }; snd_tool() { echo wpctl; }; wp_default() { echo x; }; sound_from() { echo x; }
+init_shape() { echo systemd; }; sound_svc_ours() { return 1; }; sound_links_missing() { :; }; sound_group_needed() { return 1; }
+al_theirs() { echo "$HOME/.asoundrc"; }; pgrep() { return 1; }
+hold_file() { printf '%s' "$HOLD_JSON"; }
+check_graphics; check_hold; power_check; memory_check; check_voice; sound_check
+echo record; cat "$TMP/check.out"
+EOF
+_r5b=''
+for _r5l in en pt_BR; do
+    HOLD_JSON=$_r5s/hold.json HOME=$_r5s XDG_STATE_HOME=$_r5s/state XDG_RUNTIME_DIR=$_r5s SPARK_LANG=$_r5l sh "$_r5s/run.sh" "$REPO" > "$_r5s/$_r5l" 2>&1 || :
+    sed -n '/^record$/,$p' "$_r5s/$_r5l" > "$_r5s/$_r5l.record"
+done
+_r5c=$(grep -cE '^(ok|warn|FAIL) ' "$_r5s/en.record" || :)
+cmp -s "$_r5s/en.record" "$_r5s/pt_BR.record" || _r5b="the records differ: $(diff "$_r5s/en.record" "$_r5s/pt_BR.record" | head -6)"
+[ "${_r5c:-0}" -ge 6 ] || _r5b="$_r5b; $_r5c rows: $(head -12 "$_r5s/en")"
+grep -qE '^(FALHA|aviso) ' "$_r5s/pt_BR" || _r5b="$_r5b; the screen in pt_BR: $(head -8 "$_r5s/pt_BR")"
+[ -z "$_r5b" ] && ok "check with stand-ins (graphics, hold, power, memory, voice, sound): the record in pt_BR is the English one word for word, $_r5c rows, the screen in pt_BR (#514)" || bad "check stand-ins (#514)" "$_r5b"
 # on --yes and --dry-run take the screen's marks, unseen (the owner, 2026-12-15): on a new machine the designed
 # experience, the login screen among it; on terminal the terminal alone; a machine set up before keeps what it has. Dry
 # runs alone: nothing here is set up for real
