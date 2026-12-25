@@ -623,7 +623,8 @@ def record_leaks(paths):
     for p in paths:
         for m in SH_FUNC.finditer(p.read_text(encoding="utf-8")):
             bodies[m.group(1)] = m.group(2) or m.group(3) or m.group(4)
-    says = {f for f, b in bodies.items() if re.search(r"\$\(tln? |\btln? ['\"]", b)}
+    says = {f for f, b in bodies.items() if re.search(r"\$\(tln? |\btln? ['\"]|\blang_(?:num|date)\b", b)}   # the words, or a number's mark
+    says |= {"tl", "tln", "lang_num", "lang_date"}
     calls = {f: set(re.findall(r"\$\(([a-z_][a-z0-9_]*)\b", b)) - {f} for f, b in bodies.items()}
     for _ in range(3):   # a function that calls one that says
         says |= {f for f, c in calls.items() if c & says}

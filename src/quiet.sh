@@ -303,7 +303,7 @@ check_quiet() {
     st=ok; say=''
     if [ "$QUIET_LOGIN" = yes ]; then
         if login_quiet; then say="login quiet"; else say="login loud"; st=fail; fi
-    elif login_traces; then say=$(tl 'login still quiet (QUIET_LOGIN=no)'); st=fail
+    elif login_traces; then say=$(in_english tl 'login still quiet (QUIET_LOGIN=no)'); st=fail
     else say="login loud"; fi
     shape=$(boot_shape); kind=$(boot_kind "$shape")
     if [ "$QUIET_BOOT" = yes ]; then
