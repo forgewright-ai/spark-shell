@@ -10644,8 +10644,8 @@ msgstr "mostrar na barra"
 msgid "home show"
 msgstr "mostrar em home"
 
-msgid "pad show"
-msgstr "mostrar no pad"
+msgid "minimized windows show"
+msgstr "mostrar em janelas minimizadas"
 
 msgid "bar: pad show takes icons, names or theme"
 msgstr "bar: pad show aceita icons, names ou theme"

@@ -5578,6 +5578,11 @@ _pv1=$rc$out; padr show icons names
 padr view icons
 [ "$rc" = 1 ] && [ "$out" = 'spark-shell desktop: pad takes keys, toggle, place PLACE WIDTH SIDE [HEIGHT], header on|off or show icons|names|theme' ] && grep -qx 'PAD_SHOW=names' "$cfg" \
     && ok "desktop pad view, an old word, is refused like any other, the config as it was (bar words, no aliases)" || bad "pad view refused" "rc=$rc $out"
+# the theme's show again: the receipt names the setting as its page does, minimized windows, never the pad (security review)
+padr show theme
+_pv2=$rc$out; padr show names
+[ "$_pv2" = '0minimized windows show follows the theme' ] && grep -qx 'PAD_SHOW=names' "$cfg" \
+    && ok "desktop pad show theme: said as minimized windows show, the page's name" || bad "pad show theme" "$_pv2 | rc=$rc $out"
 # bar words item 1: after desktop pad and after home, a word that is gone (band, icons), alone or with a sentence after
 # it, is refused with the usage line and exit 1; neither path sends words to the model, nothing written
 _pu1=''; _pc0=$(cksum < "$cfg")
