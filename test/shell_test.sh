@@ -10032,7 +10032,7 @@ mcp window "$init" '{"jsonrpc":"2.0","method":"notifications/initialized"}' "$(r
 _w=$(ans 21 | jq -r '.result.contents[0].text')
 [ "$(printf '%s' "$_w" | jq -r .state)" = '4 windows' ] \
     && [ "$(printf '%s' "$_w" | jq -c '[.rows[] | select(.tool.name == "window_focus") | [.text, .columns[0]]]')" = '[["firefox","Claude Code"],["foot","~/projects"],["foot","stat"],["chromium","invoice.pdf"]]' ] \
-    && [ "$(printf '%s' "$_w" | jq -r '[.rows[] | select(.group != null) | .group] | unique | join("/")')" = "workspace 1 s $_d U2723QE/workspace 2 t $_d writing $_d current $_d built-in screen" ] \
+    && [ "$(printf '%s' "$_w" | jq -r '[.rows[] | select(.group != null and .group != "") | .group] | unique | join("/")')" = "workspace 1 s $_d U2723QE/workspace 2 t $_d writing $_d current $_d built-in screen" ] \
     && [ "$(printf '%s' "$_w" | jq -r '.rows[] | select(.front == true) | .id')" = 'window:focus 21' ] \
     && [ "$(printf '%s' "$_w" | jq -c '.rows[] | select(.id == "window:focus 22") | [.line, .wide]')" = '[null,null]' ] \
     && [ "$(printf '%s' "$_w" | jq -c '[.rows[] | select(.tool.name == "window_capture") | [.text, .key, .group]]')" = '[["capture the screen","Print",""],["capture an area","Shift+Print",""]]' ] \
@@ -10090,8 +10090,8 @@ mcp layout "$init" '{"jsonrpc":"2.0","method":"notifications/initialized"}' "$(r
 rm -f "$HOME/.config/spark-shell/layouts/goner" "$HOME/.config/spark-shell/not-a-layout"
 printf '21\n' > "$HOME/ls.aside"
 SPARK_SHELL_ASIDE="$HOME/ls.aside"; export SPARK_SHELL_ASIDE
-mcp window "$init" '{"jsonrpc":"2.0","method":"notifications/initialized"}' "$(rq 31 resources/read '{"uri":"spark-shell://window/rows"}')" "$(call 32 window_place '{"name":"22","how":"tiled"}')" "$(call 33 window_place '{"name":"21","how":"tiled"}')"
-_a=$(ans 31 | jq -r '.result.contents[0].text' | jq -r '.rows[] | select(.tool.arguments.name == "21") | .line'); _u=$(ans 33 | jq -c '.result.structuredContent.undo')
+mcp window "$init" '{"jsonrpc":"2.0","method":"notifications/initialized"}' "$(rq 31 resources/read '{"uri":"spark-shell://window/rows/window/21"}')" "$(call 32 window_place '{"name":"22","how":"tiled"}')" "$(call 33 window_place '{"name":"21","how":"tiled"}')"
+_a=$(ans 31 | jq -r '.result.contents[0].text' | jq -r '.rows[] | select(.id == "window:page:placement") | .step | .values[.at].shown'); _u=$(ans 33 | jq -c '.result.structuredContent.undo')
 unset SPARK_SHELL_ASIDE
 case $_a in *'full screen'*) _ar=1 ;; *) _ar='' ;; esac
 [ -n "$_ar" ] && [ "$_u" = '{"name":"window_place","arguments":{"name":"21","how":"full"}}' ] && [ ! -s "$HOME/ls.aside" ] \
@@ -11552,7 +11552,7 @@ if [ "$(uname -s)" != Darwin ]; then
     # a layout by the name it was saved under, a rename row that asks the new name, made as a save makes one (#51, #54)
     mkdir -p "$HOME/.config/spark-shell/layouts"; printf '{"words":"zen and micro","main":{"app":"zen"}}' > "$HOME/.config/spark-shell/layouts/webdev"
     mcp layout "$(rq 1 resources/read '{"uri":"spark-shell://layout/rows"}')" "$(call 2 layout_rename '{"name":"webdev","to":"Web Dev"}')" "$(call 3 layout_rename '{"name":"nowhere","to":"x"}')"
-    ans 1 | jq -r '.result.contents[0].text' | jq -e '(.rows[] | select(.text == "webdev") | .tool.name == "layout_open" and .tool.arguments == {name: "webdev"} and .more == [{name: "layout_rename", arguments: {name: "webdev"}, ask: ["to"], said: "rename"}, {name: "layout_delete", arguments: {name: "webdev"}, said: "remove"}]) and ([.rows[] | select(.text | startswith("rename "))] | length == 0)' >/dev/null \
+    ans 1 | jq -r '.result.contents[0].text' | jq -e '(.rows[] | select(.text == "webdev") | .tool.name == "layout_open" and .tool.arguments == {name: "webdev"} and .more == [{name: "layout_view", arguments: {}, said: "view", children: "spark-shell://layout/rows/layout/d2ViZGV2"}, {name: "layout_rename", arguments: {name: "webdev"}, ask: ["to"], said: "rename"}, {name: "layout_delete", arguments: {name: "webdev"}, said: "remove"}]) and ([.rows[] | select(.text | startswith("rename "))] | length == 0)' >/dev/null \
         && [ "$(ans 2 | jq -r '.result.structuredContent.receipt')" = "webdev renamed to web-dev" ] && [ -f "$HOME/.config/spark-shell/layouts/web-dev" ] \
         && [ "$(ans 3 | jq -r '.result.content[0].text')" = "layout: no saved or recent layout named nowhere" ] \
         && ok "provide layout: a layout by its name, rename (it asks the new name) and delete behind it, and the call renames it (#51, #54, #145)" || bad "provide layout rename" "$(cut -c1-300 "$H/mcp.out")"
@@ -17117,7 +17117,7 @@ fi
 # and a reminder, carries object: a file, a folder, a link, a trashed file, a program, a package, a folder of System's,
 # a clipboard entry, the screens' map, a window, a layout, a note. No other row does: a place, a job, this folder, a new note
 _ob=$(jq -rs 'def want: ((.id // "") | test("^files:(file|dir|link|trashed):|^system:(program|package|folder):|^clipboard:entry:|^display:map$"))
-        or ((.tool.name? // "") | test("^(window_focus|layout_open|notes_open)$")) or (((.id // "") | startswith("reminders:")) and .date != null);
+        or (((.tool.name? // "") | test("^(window_focus|layout_open|notes_open)$")) and ((.id // "") | test("^(window|layout):page:") | not)) or   # a window or a layout on its own page is the page, not an object in a list (group five) (((.id // "") | startswith("reminders:")) and .date != null);
     "\([.[] | select(want)] | length) \([.[] | select(want != (.object == true)) | .id] | unique | .[:8] | join(" | "))"' "$ROWS_SEEN" 2>&1)
 case $_ob in [0-9]*' ') ok "provide: a row says it is an object, and only an object does: the click rule's list of rows by provider is gone ($_ob of $(grep -c '' "$ROWS_SEEN") rows the providers gave)" ;;
     *) bad "rows that say object" "$_ob" ;; esac

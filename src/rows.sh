@@ -1082,7 +1082,7 @@ provide_rows_layout() {   # stdin: the layout section's rows -> the same with ea
                 | .wide = ([$c, $m.why] | map(select(. != "")))
                 | .line = (([.text, $m.apps, $m.why] + (if $desk then [] else ["in a terminal" | tr] end)) | map(select(. != "")) | join(" \($sep) "))
                 | .tool.said = "open"
-                | .more = [{name: "layout_view", arguments: {}, said: "view", children: ("spark-shell://layout/rows/layout/" + (.tool.arguments.name | @base64 | gsub("="; "") | gsub("[+]"; "-") | gsub("/"; "_")))}] + (.more // [])   # its page (group five)
+                | if .group == "recent" then . else .more = [{name: "layout_view", arguments: {}, said: "view", children: ("spark-shell://layout/rows/layout/" + (.tool.arguments.name | @base64 | gsub("="; "") | gsub("[+]"; "-") | gsub("/"; "_")))}] + (.more // []) end   # a saved one: its page (group five)
               elif $t == "layout_add" then .text = .tool.arguments.name | .group = "also open" | .columns = (if $last == "" then [] else ["suggested for " + $last] end)
               elif $t == "layout_save" and ($f.here.empty != false) then .tool = null | .muted = true
               elif .id == "layout:row:none-saved" then   # on the desktop save as a layout is the row under it: no note (group five)
