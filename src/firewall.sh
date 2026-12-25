@@ -52,8 +52,8 @@ firewall_status() {   # the state now: the observing helper's while it runs, els
         # until its snapshot carries the change's own receipt (a keep on a trial changes no policy), for 3 seconds by
         # the clock after the first read, then say whatever it read (a CI runner, 2026-12-25, read inbound "drop" just
         # after it was set to "accept")
-        _fwxe=''; [ ! -f "$TMP/firewall.expect" ] || IFS= read -r _fwxe < "$TMP/firewall.expect" || :
-        rm -f "$TMP/firewall.expect"
+        _fwxe=''; [ ! -f "${FIREWALL_TMP:-$TMP}/firewall.expect" ] || IFS= read -r _fwxe < "${FIREWALL_TMP:-$TMP}/firewall.expect" || :
+        rm -f "${FIREWALL_TMP:-$TMP}/firewall.expect"
         _fwxd=$(($(date +%s) + 3))
         while :; do
             _fwxo=$(SPARK_SHELL_FIREWALL_SESSION=$_fss python3 -B -I "$REPO/lib/firewall_session.py" read) && _fwxr=0 || _fwxr=$?
@@ -227,7 +227,7 @@ provide_firewall_call() {   # ID TOOL ARGUMENTS -- the host already consumed the
     fi
     if jq -e '.status=="succeeded" and .state!=null' "$TMP/firewall.result" >/dev/null; then
         jq .state "$TMP/firewall.result" > "$TMP/firewall.state"
-        jq -r '.state.receipt // empty | select(type == "string" and test("^[0-9a-f]{1,128}$"))' "$TMP/firewall.result" > "$TMP/firewall.expect" 2>/dev/null || :   # the next read waits for it, 3 s at most
+        jq -r '.state.receipt // empty | select(type == "string" and test("^[0-9a-f]{1,128}$"))' "$TMP/firewall.result" > "${FIREWALL_TMP:-$TMP}/firewall.expect" 2>/dev/null || :   # the next read waits for it, 3 s at most
         firewall_rows "$TMP/firewall.state" > "$TMP/firewall.rows"
     else
         firewall_unavailable "$TMP/firewall.result" > "$TMP/firewall.rows"
