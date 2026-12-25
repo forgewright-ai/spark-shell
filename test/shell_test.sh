@@ -3987,7 +3987,7 @@ L quiet boot off >/dev/null 2>&1 || :
 grep -qx "dracut -f $H/root/boot/initramfs-6.12.1_1.img 6.12.1_1" "$H/log" && grep -qx "dracut -f $H/root/boot/initramfs-$(uname -r).img $(uname -r)" "$H/log" && ! grep -q spark-shell-quiet "$H/root/boot"/initramfs-*.img \
     && ok "off_rebuilds_every_kernel_that_holds_the_theme (Void): dracut by each image's name" || bad "off two kernels void" "$(cat "$H/log")"
 # shutdown and restart: the theme draws no loading line and no message there (two-step's own modes); the words are for the start alone
-_tm=$(awk -F= '/^\[/ { s = $0; next } s == "[shutdown]" || s == "[reboot]" { print s $1 "=" $2 } s == "[boot-up]" && $1 == "SuppressMessages" { print s $1 "=" $2 }' "$REPO/asset/boot/spark-shell-quiet.plymouth" | LC_ALL=C sort | paste -sd' ' -)
+_tm=$(awk -F= '/^\[/ { s = $0; next } NF < 2 { next } s == "[shutdown]" || s == "[reboot]" { print s $1 "=" $2 } s == "[boot-up]" && $1 == "SuppressMessages" { print s $1 "=" $2 }' "$REPO/asset/boot/spark-shell-quiet.plymouth" | LC_ALL=C sort | paste -sd' ' -)
 [ "$_tm" = '[boot-up]SuppressMessages=true [reboot]SuppressMessages=true [reboot]UseAnimation=false [shutdown]SuppressMessages=true [shutdown]UseAnimation=false' ] \
     && ok "boot screen theme: no loading line at shutdown and restart, no system message in any mode" || bad "theme modes" "$_tm"
 # --- the boot screen on Ubuntu: its dracut packs our theme, the plugins and plymouth's units by name; GRUB's text as it is
