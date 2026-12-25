@@ -2210,13 +2210,13 @@ set -eu
 . "$1/src/ask.sh"
 tl() { _t=$1; shift; if [ $# -eq 0 ]; then printf '%s' "$_t"; else printf "$_t" "$@"; fi; }   # lang.sh's tl, in English
 TMP=$2; TAB=$(printf '\t')
-panel_brief_sections() { printf 'wifi\nbt\nstorage\nlan\nvpn\nfirewall\n'; }
+panel_brief_sections() { printf 'wifi\nbluetooth\nstorage\nwired\nvpn\nfirewall\n'; }
 bar_wired() { echo eth0; }
 bar_wireless() { :; }
 panel_rows() {
     case $1 in
         wifi) printf -- '-\tCafe\tconnect %s\tnearby|02:00:00:00:00:01\n-\tcafe\tconnect %s\tnearby|02:00:00:00:00:02\n' "$FIRST" "$SECOND" ;;
-        bt) printf -- '-\tHeadset\tconnect %s\tUSB adapter\n-\tturn off\tpower off adapter=%s\tUSB adapter\n' "$BLUETOOTH" "$ADAPTER" ;;
+        bluetooth) printf -- '-\tHeadset\tconnect %s\tUSB adapter\n-\tturn off\tpower off adapter=%s\tUSB adapter\n' "$BLUETOOTH" "$ADAPTER" ;;
         storage) printf -- '-\tDocuments\tmount %s\n' "$DRIVE" ;;
     esac
 }
@@ -2432,7 +2432,7 @@ raise SystemExit(1)
             started = time.monotonic()
             for _ in range(3):
                 value = send('resources/read', **uri)
-                self.assertEqual(json.loads(value['contents'][0]['text'])['state'], 'waiting for your authorization')
+                self.assertEqual(json.loads(value['contents'][0]['text'])['state'], 'waiting for authorization')
             send('resources/unsubscribe', **uri)
             self.assertLess(time.monotonic() - started, 3, 'closing a view must not wait for native credentials')
             self.assertEqual(history(), ['authorized', 'closed'])

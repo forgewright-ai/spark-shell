@@ -261,9 +261,9 @@ root_try() { root_do mkdir -p "$(dirname "$2")" && cp "$1" "$2" && chmod "${3:-0
     def test_no_logind_takes_a_rule_to_read_the_status_and_off_removes_it_by_its_record(self):
         # Void with seatd, the reference machine: polkit sees no active session, so the status read was refused and
         # the page was one line (v0.179 to v0.183). The rule lets the desktop's user read; a change still asks.
-        self.assertEqual(self.said('firewall_setup_need'), "its helper is missing or out of date")
+        self.assertEqual(self.said('firewall_setup_need'), "the firewall helper is missing or old")
         self.assertEqual(self.said('firewall_check'),
-            "warn firewall the firewall is not set up: its helper is missing or out of date -- spark-shell on desktop")
+            "warn firewall the firewall is not set up: the firewall helper is missing or old -- spark-shell on desktop")
         self.call()
         self.assertTrue(all(path.is_file() for path in self.files))
         rule = self.rule.read_text()
@@ -318,7 +318,7 @@ root_try() { root_do mkdir -p "$(dirname "$2")" && cp "$1" "$2" && chmod "${3:-0
         self.assertFalse(self.rule.exists())
 
     def test_what_is_missing_is_said_once_with_the_way_to_set_it_up(self):
-        self.assertEqual(self.said('firewall_setup_need'), "its helper is missing or out of date")
+        self.assertEqual(self.said('firewall_setup_need'), "the firewall helper is missing or old")
         state = self.fixture.base / 'answer.json'
         # a helper that is not installed: the page offers the way, system's check, and says the reason whole
         state.write_text(json.dumps({'status': 'failed', 'receipt': 'install the native firewall permission helper with spark-shell on desktop'}))
@@ -327,9 +327,9 @@ root_try() { root_do mkdir -p "$(dirname "$2")" && cp "$1" "$2" && chmod "${3:-0
         self.assertEqual([(row['id'], row.get('children')) for row in page['rows']],
             [('firewall:setup', 'spark-shell://system/rows/check'), ('firewall:unavailable', None)])
         self.assertEqual([row['text'] for row in page['rows']],
-            ['set up the firewall', 'its helper is missing or out of date: spark-shell on desktop sets it up'])
+            ['set up the firewall', 'the firewall helper is missing or old: spark-shell on desktop sets it up'])
         # a helper that answered: what it waits for is the page, never the set-up row
-        for status, words in (('pending', 'waiting for your authorization'), ('unconfirmed', 'recovery unconfirmed')):
+        for status, words in (('pending', 'waiting for authorization'), ('unconfirmed', 'going back not confirmed')):
             state.write_text(json.dumps({'status': status, 'receipt': 'r' * 500}))
             page = json.loads(self.said('firewall_unavailable', str(state)))
             self.assertEqual((page['state'], len(page['rows'])), (words, 1))
@@ -361,7 +361,7 @@ root_try() { root_do mkdir -p "$(dirname "$2")" && cp "$1" "$2" && chmod "${3:-0
         state.write_text(json.dumps({'reference': 'ref', 'status': 'confirmed', 'policy': policy, 'saved_policy': None, 'undo_policy': None,
             'unresolved': None, 'interrupted': None, 'native_owners': {}, 'other_tables': 0, 'other_filter_hooks': 0}))
         rows = json.loads(self.said('firewall_rows', str(state)))['rows']
-        said = {row['id']: row['columns'] for row in rows if row['id'] in ('ref:inbound', 'ref:outbound')}
+        said = {row['id']: [row['step']['values'][row['step']['at']]['shown']] for row in rows if row['id'] in ('ref:inbound', 'ref:outbound')}
         self.assertEqual(said, {'ref:inbound': ['blocked'], 'ref:outbound': ['allowed']})
         defaults = next(step for step in rows[0]['more'] if step['name'] == 'firewall_defaults')
         self.assertEqual((defaults['arguments']['inbound'], defaults['arguments']['outbound']), ('drop', 'accept'))
@@ -374,8 +374,8 @@ root_try() { root_do mkdir -p "$(dirname "$2")" && cp "$1" "$2" && chmod "${3:-0
         state.write_text(json.dumps({'reference': 'ref', 'status': 'confirmed', 'policy': {'enabled': True, 'inbound': 'drop', 'outbound': 'accept', 'rules': rules},
             'saved_policy': None, 'undo_policy': None, 'unresolved': None, 'interrupted': None, 'native_owners': {}, 'other_tables': 0, 'other_filter_hooks': 0}))
         for lang, want in (('en', [('tcp 22', ['inbound · allowed · eth0']), ('udp all ports', ['outbound · blocked'])]),
-                           ('pt_BR', [('tcp 22', ['entrada · permitido · eth0']), ('udp todas as portas', ['saída · bloqueado'])]),
-                           ('es', [('tcp 22', ['entrada · permitido · eth0']), ('udp todos los puertos', ['salida · bloqueado'])])):
+                           ('pt_BR', [('tcp 22', ['tráfego de entrada · permitido · eth0']), ('udp todas as portas', ['tráfego de saída · bloqueado'])]),
+                           ('es', [('tcp 22', ['tráfico entrante · permitido · eth0']), ('udp todos los puertos', ['tráfico saliente · bloqueado'])])):
             rows = json.loads(self.said('eval', 'lang_init; firewall_rows ' + shlex.quote(str(state)), SPARK_LANG=lang))['rows']
             ruled = [row for row in rows if row['id'].startswith('ref:') and len(row['id']) == 36]
             self.assertEqual([(row['text'], row['columns']) for row in ruled], want, lang)

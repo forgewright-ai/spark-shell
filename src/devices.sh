@@ -555,7 +555,7 @@ provide_network_rows() {   # SECTION DEVICE -> one connection's page, JSON: what
             ([{sent: "automatic", tool: {name: ($s + "_auto"), arguments: {device: $target}}}]
              + (if $first != "" then [{sent: "manual", tool: {name: ($s + "_address"), arguments: {device: $target, address: $first, gateway: (if $gateway == "" then "none" else $gateway end)}}}] else [] end)) as $set |
             (if ($set | map(.sent) | index($use)) == null then $set + [{sent: $use}] else $set end) as $values |
-            ($use == "automatic" or $first == "") as $auto |
+            ($use == "automatic" and $first != "") as $auto |
             ([(if $sets then {id: "method", text: ("method" | tr), columns: [], row_kind: "choice",
                     step: {values: [$values[] | {shown: (("ip|" + .sent) | tr | if startswith("ip|") then (.[3:] | tr) else . end), sent: .sent} + (if .tool then {tool: (.tool + {said: .sent})} else {} end)],
                            at: ($values | map(.sent) | index($use)), kind: "pick"}}

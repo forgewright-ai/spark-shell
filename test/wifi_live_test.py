@@ -31,7 +31,7 @@ import wpa_ctrl
 from wpa_ctrl_test import KEYS, RAW, wired
 
 GUEST = "synthetic guest key"
-RESTORED = "; the previous connection was restored"
+RESTORED = ", the network in use before is back"
 
 
 class Clock:
@@ -559,7 +559,7 @@ class Saved(Live):
         self.open()
         self.assertEqual([(r["name"], r["connected"], r["mutable"]) for r in self.ask("list")],
                          [("Home", True, True), ("Work", False, True)])
-        self.assertEqual(self.ask("connect", self.saved("Work")), {"status": "succeeded", "receipt": "selected Wi-Fi profile connected"})
+        self.assertEqual(self.ask("connect", self.saved("Work")), {"status": "succeeded", "receipt": "connected"})
         self.assertEqual(self.service.changes(), ["SELECT_NETWORK 1", "SET_NETWORK 1 priority 1", "ENABLE_NETWORK 0", "SAVE_CONFIG"])
         self.assertEqual([(b["priority"], b["disabled"]) for b in self.service.file], [(0, 0), (1, 0)])
         self.service.scan()   # the stronger Home is in reach and enabled
@@ -615,7 +615,7 @@ class Saved(Live):
 
     def test_a_forgotten_network_is_taken_out_of_the_file(self):
         self.open()
-        self.assertEqual(self.ask("forget", self.saved("Work")), {"status": "succeeded", "receipt": "selected Wi-Fi profile removed"})
+        self.assertEqual(self.ask("forget", self.saved("Work")), {"status": "succeeded", "receipt": "network forgotten"})
         self.assertEqual(self.service.changes(), ["REMOVE_NETWORK 1", "SAVE_CONFIG"])
         self.assertEqual((self.service.names(self.service.file), [r["name"] for r in self.ask("list")]), (["Home"], ["Home"]))
         self.assertEqual(self.service.current, 0)
@@ -627,7 +627,7 @@ class Saved(Live):
         self.open()
         held = self.saved("Work")
         self.service.edit(lambda: self.service.known(b"Guest", GUEST))   # after the others: each keeps its number
-        self.assertEqual(self.ask("forget", held)["receipt"], "selected Wi-Fi profile removed")
+        self.assertEqual(self.ask("forget", held)["receipt"], "network forgotten")
         self.assertEqual(self.service.changes(), ["RECONFIGURE", "REMOVE_NETWORK 1", "SAVE_CONFIG"])
         self.assertEqual(self.service.names(self.service.file), ["Home", "Guest"])
 
@@ -646,8 +646,8 @@ class Saved(Live):
 
     def test_disconnecting_leaves_every_network_saved(self):
         self.open()
-        self.refused("the selected profile is no longer connected; refresh the networks", "disconnect", self.saved("Work"))
-        self.assertEqual(self.ask("disconnect", self.saved("Home")), {"status": "succeeded", "receipt": "selected Wi-Fi profile disconnected"})
+        self.refused("the selected profile is no longer connected -- reopen wi-fi", "disconnect", self.saved("Work"))
+        self.assertEqual(self.ask("disconnect", self.saved("Home")), {"status": "succeeded", "receipt": "disconnected"})
         self.assertEqual(self.service.changes(), ["DISCONNECT"])
         self.assertEqual((self.service.state, self.service.names(), self.service.saves), ("DISCONNECTED", ["Home", "Work"], 0))
         self.assertEqual([r["connected"] for r in self.ask("list")], [False, False])
@@ -657,7 +657,7 @@ class Saved(Live):
     def test_where_the_file_takes_no_changes_the_receipt_says_what_returns(self):
         self.open()
         self.service.update_config = 0
-        self.assertEqual(self.ask("connect", self.saved("Work"))["receipt"], "selected Wi-Fi profile connected")
+        self.assertEqual(self.ask("connect", self.saved("Work"))["receipt"], "connected")
         self.assertEqual(self.ask("forget", self.saved("Home"))["receipt"],
                          "selected Wi-Fi profile removed until wpa_supplicant restarts, as its file takes no changes")
         self.assertEqual(self.service.changes(), ["SELECT_NETWORK 1", "SET_NETWORK 1 priority 1", "ENABLE_NETWORK 0", "REMOVE_NETWORK 0"])
@@ -815,7 +815,7 @@ class KeysFile(Live):
         self.assertEqual(self.station(), (2, self.points["Cafe"], [True, True, True]))
         self.assertRegex(self.service.blocks[2]["id_str"], r"^[0-9a-f]{32}$")   # how its undo still knows the block
         self.assertEqual(self.ask("restore", result["undo"])["receipt"], "previous Wi-Fi network is active; the joined network was removed")
-        self.assertEqual(self.ask("connect", self.saved("Work"))["receipt"], "selected Wi-Fi profile connected")
+        self.assertEqual(self.ask("connect", self.saved("Work"))["receipt"], "connected")
         self.assertEqual(self.ask("forget", self.saved("Home"))["receipt"],
                          "selected Wi-Fi profile removed until wpa_supplicant restarts, as saving could open its file of keys "
                          "to other accounts")

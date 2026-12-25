@@ -1014,7 +1014,9 @@ from pathlib import Path
 if "-j" in sys.argv:
  s=json.loads((Path(os.environ["NETWORK_TEST_ROOT"])/"profile.json").read_text())
  entries=(s["ipv6.addresses"] or "2001:db8::10/64").replace(",", " ").split()
- print(json.dumps([{"ifname":"eth0","addr_info":[{"family":"inet6","local":v.split("/")[0],"prefixlen":int(v.split("/")[1])} for v in entries]}]))
+ four=(s["ipv4.addresses"] or "192.0.2.10/24").replace(",", " ").split()
+ print(json.dumps([{"ifname":"eth0","addr_info":[{"family":"inet","local":v.split("/")[0],"prefixlen":int(v.split("/")[1]),"scope":"global"} for v in four]
+                   + [{"family":"inet6","local":v.split("/")[0],"prefixlen":int(v.split("/")[1]),"scope":"global"} for v in entries]}]))
 ''',
                         "nmcli": "#!" + sys.executable + "\n" + '''import json, os, sys
 from pathlib import Path
