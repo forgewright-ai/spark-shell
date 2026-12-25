@@ -20,6 +20,10 @@ impl App {
             View::Folder(..) if self.own_setting().is_some() => self.settings_level(self.own_setting()?),
             // a list of values opened from a folder's row (time & language's time zone): that folder, its row lit
             View::Folder(_, uri) if uri.starts_with(crate::app::VALUES) && self.values_from.is_some() => self.values_level(),
+            // a page opened from a page of the same section (a theme's publish): that page, the row that opened it lit
+            View::Folder(p, uri) if matches!(self.came_from.last(), Some(View::Folder(q, from)) if q == p && self.values_from.as_ref().is_some_and(|(u, _)| u == from)) => {
+                self.folder_level(uri)
+            }
             View::Folder(p, uri) => self.rows_level(*p, Some(uri)),
             View::Steps(p) => self.rows_level(*p, None),
             View::Section(p) => match PageId::of_section(&self.providers[*p].label) {
@@ -89,6 +93,26 @@ impl App {
                 }
             }
             if Some(r.id.as_str()) == id {
+                at = Some(items.len());
+            }
+            items.push(Item::Parent(i));
+        }
+        Some(self.level(items, at, false))
+    }
+
+    /// The page this one was opened from, its rows as that page lists them, the row that opens `uri` lit.
+    fn folder_level(&self, uri: &str) -> Option<Level> {
+        let (_, rows) = self.values_from.as_ref()?;
+        let mut items = vec![];
+        let mut at = None;
+        for (i, r) in rows.rows.iter().enumerate() {
+            if r.group.is_some() && i > 0 && rows.rows[i - 1].group != r.group {
+                items.push(Item::Blank);
+                if r.group.as_deref().is_some_and(|g| !g.is_empty()) {
+                    items.push(Item::Heading(r.group.clone().unwrap_or_default()));
+                }
+            }
+            if at.is_none() && (r.children.as_deref() == Some(uri) || r.more.iter().any(|m| m.children.as_deref() == Some(uri))) {
                 at = Some(items.len());
             }
             items.push(Item::Parent(i));

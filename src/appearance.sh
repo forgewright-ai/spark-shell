@@ -568,7 +568,7 @@ appearance_sections() {   # stdin: the theme section's rows -> the same with the
                     section("interface";"interface";["theme:row:transparency","theme:row:pointer","theme:row:dialog-motion"]),
                     section("gallery";"the gallery online";["theme:row:gallery-online"]),   # once a person said open
                     {id:"theme:settings:colors", text:"colors", sign:"opens", choice:true, columns:[], children:"spark-shell://theme/rows/colors"},
-                    {id:"theme:settings:yours", text:"your themes", sign:"opens", choice:true, row_kind:"choice", columns:[$yours],
+                    {id:"theme:settings:yours", text:"your themes", sign:"opens", row_kind:"goes", columns:[$yours],
                      children:"spark-shell://theme/rows/yours"}])'
 }
 # The type page shows each choice as what it is: a typeface installed here by its family's name, so a specimen never lies,

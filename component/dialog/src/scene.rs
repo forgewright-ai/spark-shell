@@ -1962,7 +1962,12 @@ fn of_row(r: &crate::model::Row) -> K {
     K::One {
         icon: row_drawing(&r.id).map(Icon::Drawn),
         sign,
-        swatch: r.swatch.map(|c| vec![c]).unwrap_or_else(|| r.chip.clone()),
+        // a work's apply and terminal palette carry no strip: the poster's strip shows the palette (group five)
+        swatch: if r.id.starts_with("theme:apply:") || r.id == "theme:terminal-palette" {
+            vec![]
+        } else {
+            r.swatch.map(|c| vec![c]).unwrap_or_else(|| r.chip.clone())
+        },
         name: if r.id.starts_with("files:") {
             cut_middle(&r.text, 28)
         } else if r.id.starts_with("theme:apply:") && r.sign == "check" {
@@ -3467,7 +3472,15 @@ fn terminal_colors(app: &App, pen: &mut Pen, whole: Area, shape: Shape) {
             k: opening(r),
         };
         match r.id.as_str() {
-            "theme:palette:export" | "theme:colors:from" | "theme:colors:pair" => export.push(row),
+            // the palette and the other variant are picks, drawn as every pick is: the value in the accent at row size
+            "theme:colors:from" | "theme:colors:pair" => {
+                let mut drawn = rows_of(app, pen, std::slice::from_ref(it), shape, whole.right - whole.left - m.px(36.0));
+                for d in drawn.iter_mut().filter(|d| d.pick.is_some()) {
+                    d.pick = Some(i);
+                }
+                export.extend(drawn);
+            }
+            "theme:palette:export" => export.push(row),
             "theme:color:BG" | "theme:color:FG" => columns[0].push(row),
             "theme:color:ACCENT" | "theme:color:MUTED" => columns[1].push(row),
             id => {

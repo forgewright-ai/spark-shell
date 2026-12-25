@@ -827,7 +827,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                  | .short |= (map(if startswith("bar:row:pad-") then "bar:row:pad" else . end) | reduce .[] as $x ([]; if index([$x]) then . else . + [$x] end))
                else . end)
             | (if $s == "theme" then .look_back = {name: "theme_preview", arguments: {name: "off"}}
-                 | .rows += [{id:"theme:gallery:open", text:"the gallery", sign:"opens", choice:true, row_kind:"choice", columns:[.state],
+                 | .rows += [{id:"theme:gallery:open", text:"the gallery", sign:"opens", row_kind:"goes", columns:[.state],   # a link: its value muted (group five)
                               children:"spark-shell://theme/rows/gallery", chip:($chips[.state] // [])}]
                else . end)
             | .rows |= map(

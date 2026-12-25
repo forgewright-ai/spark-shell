@@ -38,11 +38,18 @@ fn landed(name: &str, uri: &str) -> App {
     a
 }
 
-/// The row lit, or on a poster page at rest the row it shows (the first row that can be lit).
+/// The row lit as the page opens: every page of the look group lights one (group five; v0.172 lit none on a theme's pages).
+/// The key row says Enter's word for it, never Enter alone.
 fn lit(a: &App) -> String {
-    let at = if a.in_list { a.sel } else { a.shown_pick().expect("a row shown") };
-    match a.picks().get(at) {
+    assert!(a.in_list, "a row is lit: {:?}", a.view);
+    let said: String = a.hint().iter().map(|(t, _)| t.as_str()).collect::<Vec<_>>().join(" ");
+    assert!(
+        said.contains("Enter") && !said.trim_start().starts_with("Enter"),
+        "an Enter word for the lit row: {said}"
+    );
+    match a.picks().get(a.sel) {
         Some(Item::Folder(i)) => a.folder.as_ref().unwrap().2.rows[*i].id.clone(),
+        Some(Item::Row(p, r)) => a.providers[*p].rows.rows[*r].id.clone(),
         other => panic!("not a row: {other:?}"),
     }
 }
@@ -63,6 +70,30 @@ fn each_page_of_the_look_group_opens_on_its_row() {
     );
     let a = landed("publish", "spark-shell://theme/rows/publish/evening");
     assert_eq!(lit(&a), "theme:publish:go", "publish opens on its one step");
+}
+
+#[test]
+fn the_theme_root_opens_on_the_gallery_lit() {
+    let (w, h) = (600.0, 834.0);
+    let mut a = App::new(
+        Config {
+            band: false,
+            ..Config::default()
+        },
+        &[],
+    );
+    let mut p = Provider::new("theme");
+    p.ready = true;
+    p.rows = spark_dialog::model::rows(&std::fs::read_to_string(format!("{OWN}/theme.json")).unwrap()).unwrap();
+    a.providers.push(p);
+    a.view = View::Home;
+    a.pixels = true;
+    a.window_focused = true;
+    a.framed = true;
+    a.size = scene::size(&a, &M, w, h);
+    a.go(View::Section(0));
+    a.rest_light();
+    assert_eq!(lit(&a), "theme:gallery:open", "the theme root opens on the gallery, lit");
 }
 
 #[test]
@@ -104,4 +135,47 @@ fn display_opens_on_its_main_screen_pick() {
         a.providers[0].rows.rows[r].id, "display:main",
         "display opens on the main screen, not the picture"
     );
+}
+
+#[test]
+fn a_page_under_a_page_names_that_page_on_the_path_line() {
+    // the gallery's theme lit, Enter: its page under the gallery, where back goes (theme / Rose Pine, main before)
+    let mut a = landed("gallery", "spark-shell://theme/rows/gallery");
+    let at = a
+        .picks()
+        .iter()
+        .position(|it| matches!(it, Item::Folder(i) if a.folder.as_ref().unwrap().2.rows[*i].id == "theme:entry:rose-pine"))
+        .unwrap();
+    (a.in_list, a.sel) = (true, at);
+    a.hint_key(spark_dialog::app::HintKey::Enter);
+    let View::Folder(p, uri) = a.view.clone() else { panic!("{:?}", a.view) };
+    let rows = spark_dialog::model::rows(&std::fs::read_to_string(format!("{OWN}/a-theme.json")).unwrap()).unwrap();
+    let title = rows.title.clone();
+    a.folder = Some((p, uri, rows));
+    let path = a.path().expect("a path");
+    assert_eq!((path.parent.as_str(), path.here.as_str()), ("the gallery", title.as_str()));
+}
+
+#[test]
+fn publish_stands_beside_its_themes_rows_with_publish_lit() {
+    // full screen's parent list for a page opened from a page of the same section: that page's rows, not the root's
+    let mut a = landed("your-theme", "spark-shell://theme/rows/gallery/evening");
+    let at = a
+        .picks()
+        .iter()
+        .position(|it| matches!(it, Item::Folder(i) if a.folder.as_ref().unwrap().2.rows[*i].id == "theme:manage:publish"))
+        .unwrap();
+    (a.in_list, a.sel) = (true, at);
+    a.hint_key(spark_dialog::app::HintKey::Enter);
+    let View::Folder(p, uri) = a.view.clone() else { panic!("{:?}", a.view) };
+    assert_eq!(uri, "spark-shell://theme/rows/publish/evening");
+    let rows = spark_dialog::model::rows(&std::fs::read_to_string(format!("{OWN}/publish.json")).unwrap()).unwrap();
+    a.folder = Some((p, uri, rows));
+    let level = a.parent_level().expect("a parent list");
+    let lit = level.lit.expect("a row lit");
+    let Some(Item::Parent(i)) = level.items.iter().filter(|it| a.pickable_item(it)).nth(lit) else {
+        panic!("a row of the page")
+    };
+    assert_eq!(a.values_from.as_ref().unwrap().1.rows[*i].id, "theme:manage:publish");
+    assert_eq!(a.path().unwrap().parent, "evening");
 }

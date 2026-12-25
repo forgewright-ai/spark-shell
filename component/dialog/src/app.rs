@@ -1269,6 +1269,8 @@ pub struct App {
     pub values_row: Option<(usize, model::Row)>,
     /// The folder a list of values was opened from, its uri and its rows: the level above the list.
     pub values_from: Option<(String, Rows)>,
+    /// The title of each page left for a page under it, by its uri: the path line's parent (group five).
+    pub folder_titles: std::collections::HashMap<String, String>,
     /// The heading shown alone in the workspace place (the dialog design notes).
     pub ws_filter: Option<String>,
     /// Plus is picking a file: the view to go back to and how deep the stack was.
@@ -1712,6 +1714,7 @@ impl App {
             behind: None,
             values_row: None,
             values_from: None,
+            folder_titles: Default::default(),
             ws_filter: None,
             hits: vec![],
             hits_for: String::new(),
@@ -4857,10 +4860,11 @@ impl App {
     }
 
     /// A view that keeps a row lit at its empty line (v0.190): home, and every place that is a list, so Enter acts the
-    /// moment it opens, as Spotlight, KRunner, GNOME Settings and the Start menu do. Not the talk or a preview, nor a
-    /// theme's pages, whose Enter takes the row the picture is of with no row lit (v0.172).
+    /// moment it opens, as Spotlight, KRunner, GNOME Settings and the Start menu do. Not the talk or a preview. A theme's
+    /// pages light their row too (group five): the root its gallery, a work's page its first row, apply or, on the theme
+    /// worn, terminal palette; the key row says the lit row's own word (v0.172 lit none and said apply).
     fn rests(&self) -> bool {
-        !matches!(self.view, View::Conversation | View::Preview) && crate::appearance::candidate(self).is_none() && !self.files.pane && !self.apps.pane
+        !matches!(self.view, View::Conversation | View::Preview) && !self.files.pane && !self.apps.pane
     }
 
     /// The layout in pixels keeps a row lit, at home and in a place, while the line is empty and holds the keys, as
@@ -6511,6 +6515,16 @@ impl App {
         if v != View::Conversation && !(matches!(self.view, View::Steps(_)) && matches!(v, View::Folder(..))) {
             self.steps_row = None;
             self.behind = None;
+        }
+        // a page left for a page under it keeps its title: the path line names it as where back goes (group five)
+        // and at full screen its rows stand at the left, the row that opened this page lit (levels.rs)
+        if let (View::Folder(p, uri), Some((_, at, rows))) = (&self.view, &self.folder) {
+            if uri == at && !rows.title.trim().is_empty() {
+                self.folder_titles.insert(uri.clone(), rows.title.clone());
+            }
+            if uri == at && !uri.starts_with(VALUES) && matches!(&v, View::Folder(q, to) if q == p && !to.starts_with(VALUES)) {
+                self.values_from = Some((uri.clone(), rows.clone()));
+            }
         }
         self.came_from.push(self.view.clone());
         self.view = v;
