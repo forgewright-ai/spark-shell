@@ -9821,6 +9821,11 @@ impl App {
             .as_ref()
             .map(|(_, _, rows)| rows.title.trim().to_string())
             .filter(|t| !t.is_empty())?;
+        // a network drive's page is titled by its own name, the person's word: never translated ("media"); model.rs
+        // keeps it as the provider said it
+        if uri.starts_with("spark-shell://storage/rows/drive/") {
+            return Some(title);
+        }
         Some(spark_theme::lang::tr(&title))
     }
 

@@ -403,5 +403,5 @@ fn battery_facts_are_one_fact_look() {
 #[test]
 fn a_drives_own_name_is_never_translated() {
     spanish();
-    assert_eq!(network::drive_names(), ["media", "backup", "photos"]);
+    assert_eq!(network::drive_names(), ["media", "backup", "photos", "media"]);
 }

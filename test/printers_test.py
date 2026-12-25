@@ -508,6 +508,7 @@ class Provider(unittest.TestCase):
             self.assertEqual([r["text"] for r in main["rows"][3:]], ["add a printer", "cancel job 42 on Office"])
             page = p.rows(desk["children"])
             self.assertEqual(page["title"], "Front desk")
+            self.assertNotIn("default", page["state"], "the default is the pick, never a word of a printer's state (decision 3a)")
             self.assertEqual([r["text"] for r in page["rows"]], ["print a test page", "print", "paper size", "paper type",
                                                                  "two-sided", "color", "quality", "remove printer"])
             from mcp_client import walk_controls   # every control as home sets it: the default pick, then the page's print switch and picks

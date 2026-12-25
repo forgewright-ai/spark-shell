@@ -943,8 +943,10 @@ pub fn rows(text: &str) -> Option<Rows> {
         .and_then(Value::as_array)
         .map(|a| a.iter().filter_map(Value::as_str).map(scrub).map(|t| spark_theme::lang::tr(&t)).collect())
         .unwrap_or_default();
+    // a network drive's page is titled by its own name, the person's word ("media"): never translated
+    let own_title = !rows.is_empty() && rows.iter().all(|r| r.id.starts_with("storage:drive:"));
     Some(Rows {
-        title: spark_theme::lang::tr(&s(&v, "title")),
+        title: if own_title { s(&v, "title") } else { spark_theme::lang::tr(&s(&v, "title")) },
         signal: signal(&v),
         state: v
             .get("state")

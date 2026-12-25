@@ -5895,36 +5895,36 @@ text 48 70 Small 88c0d0 false "home"
 text 76 70 Small aeb5c2 false " / "
 text 97 70 Small d8dee9 false "rows"
 fill 24 96 552 1 4c525e
-text 48 125 Small 88c0d0 true "battery"
-sign 552 163 16 aeb5c2 opens
-text 48 161 Main d8dee9 false "battery"
-text 248 165 Small aeb5c2 false "80% · discharging · 2:00 left"
-sign 552 223 16 aeb5c2 opens
-text 48 221 Main d8dee9 false "Office laser"
-text 248 221 Main aeb5c2 false "default, ready"
-text 48 281 Small 88c0d0 true "timers"
-text 48 317 Main d8dee9 false "stopwatch"
-text 48 377 Small 88c0d0 true "dark"
-fill 48 417 12 12 2e3440
-fill 60 417 12 12 d8dee9
-fill 72 417 12 12 88c0d0
-fill 84 417 12 12 bf616a
-fill 96 417 12 12 a3be8c
-fill 108 417 12 12 ebcb8b
-text 130 413 Main d8dee9 false "nord"
-fill 48 461 12 12 282a36
-fill 60 461 12 12 f8f8f2
-fill 72 461 12 12 bd93f9
-fill 84 461 12 12 ff5555
-fill 96 461 12 12 50fa7b
-fill 108 461 12 12 f1fa8c
-text 130 457 Main d8dee9 false "dracula"
-text 48 517 Main aeb5c2 false "nothing is playing"
-text 48 577 Small 88c0d0 true "system"
-text 48 613 Main aeb5c2 false "no restart or shut down: no logind or sudo rule"
-fill 0 661 600 44 4c525e
-fill 0 661 3 44 88c0d0
-text 48 673 Main d8dee9 true "new reminder"
+text 48 109 Small 88c0d0 true "battery"
+sign 552 147 16 aeb5c2 opens
+text 48 145 Main d8dee9 false "battery"
+text 248 149 Small aeb5c2 false "80% · discharging · 2:00 left"
+sign 552 207 16 aeb5c2 opens
+text 48 205 Main d8dee9 false "Office laser"
+text 248 205 Main aeb5c2 false "default, ready"
+text 48 265 Small 88c0d0 true "timers"
+text 48 301 Main d8dee9 false "stopwatch"
+text 48 361 Small 88c0d0 true "dark"
+fill 48 401 12 12 2e3440
+fill 60 401 12 12 d8dee9
+fill 72 401 12 12 88c0d0
+fill 84 401 12 12 bf616a
+fill 96 401 12 12 a3be8c
+fill 108 401 12 12 ebcb8b
+text 130 397 Main d8dee9 false "nord"
+fill 48 445 12 12 282a36
+fill 60 445 12 12 f8f8f2
+fill 72 445 12 12 bd93f9
+fill 84 445 12 12 ff5555
+fill 96 445 12 12 50fa7b
+fill 108 445 12 12 f1fa8c
+text 130 441 Main d8dee9 false "dracula"
+text 48 501 Main aeb5c2 false "nothing is playing"
+text 48 561 Small 88c0d0 true "system"
+text 48 619 Main aeb5c2 false "no restart or shut down: no logind or sudo rule"
+fill 0 689 600 44 4c525e
+fill 0 689 3 44 88c0d0
+text 48 701 Main d8dee9 true "new reminder"
 text 48 767 Small aeb5c2 false "1 more"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "back"
@@ -5966,32 +5966,29 @@ text 48 70 Small 88c0d0 false "home"
 text 76 70 Small aeb5c2 false " / "
 text 97 70 Small d8dee9 false "rows"
 fill 24 96 552 1 4c525e
-sign 552 124 16 aeb5c2 opens
-text 48 122 Main d8dee9 false "battery"
-text 248 126 Small aeb5c2 false "80% · discharging · 2:00 left"
-sign 552 184 16 aeb5c2 opens
-text 48 182 Main d8dee9 false "Office laser"
-text 248 182 Main aeb5c2 false "default, ready"
-text 48 242 Small 88c0d0 true "timers"
-text 48 278 Main d8dee9 false "stopwatch"
-text 48 338 Small 88c0d0 true "dark"
-fill 48 378 12 12 2e3440
-fill 60 378 12 12 d8dee9
-fill 72 378 12 12 88c0d0
-fill 84 378 12 12 bf616a
-fill 96 378 12 12 a3be8c
-fill 108 378 12 12 ebcb8b
-text 130 374 Main d8dee9 false "nord"
-fill 48 422 12 12 282a36
-fill 60 422 12 12 f8f8f2
-fill 72 422 12 12 bd93f9
-fill 84 422 12 12 ff5555
-fill 96 422 12 12 50fa7b
-fill 108 422 12 12 f1fa8c
-text 130 418 Main d8dee9 false "dracula"
-text 48 478 Main aeb5c2 false "nothing is playing"
-text 48 538 Small 88c0d0 true "system"
-text 48 574 Main aeb5c2 false "no restart or shut down: no logind or sudo rule"
+sign 552 140 16 aeb5c2 opens
+text 48 138 Main d8dee9 false "Office laser"
+text 248 138 Main aeb5c2 false "default, ready"
+text 48 198 Small 88c0d0 true "timers"
+text 48 234 Main d8dee9 false "stopwatch"
+text 48 294 Small 88c0d0 true "dark"
+fill 48 334 12 12 2e3440
+fill 60 334 12 12 d8dee9
+fill 72 334 12 12 88c0d0
+fill 84 334 12 12 bf616a
+fill 96 334 12 12 a3be8c
+fill 108 334 12 12 ebcb8b
+text 130 330 Main d8dee9 false "nord"
+fill 48 378 12 12 282a36
+fill 60 378 12 12 f8f8f2
+fill 72 378 12 12 bd93f9
+fill 84 378 12 12 ff5555
+fill 96 378 12 12 50fa7b
+fill 108 378 12 12 f1fa8c
+text 130 374 Main d8dee9 false "dracula"
+text 48 434 Main aeb5c2 false "nothing is playing"
+text 48 494 Small 88c0d0 true "system"
+text 48 552 Main aeb5c2 false "no restart or shut down: no logind or sudo rule"
 text 48 634 Main d8dee9 false "new reminder"
 text 48 694 Small 88c0d0 true "timers"
 fill 0 718 600 44 4c525e

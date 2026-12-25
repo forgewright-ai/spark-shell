@@ -183,12 +183,15 @@ pub fn facts_cut_at_600() -> Vec<String> {
 }
 
 /// Rows whose names are long in the language, each with a value, on a page at 600 wide: the names cut, none wanted
-/// (a Debian install in Portuguese, 2026-12-25: "caches de aplica...", "perguntar ao spa...").
+/// (a Debian install in Portuguese, 2026-12-25: "caches de aplica...", "perguntar ao spa..."); and a long value
+/// beside a chevron and a fault's long fix (the designer: "administrador, com sessao in...", "gnome-keyri...").
 pub fn names_cut_at_600() -> Vec<String> {
     let tr = spark_theme::lang::tr;
     let rows = serde_json::json!({"title": "printers", "rows": [
         {"id": "x:caches", "sign": "blank", "text": tr("app caches"), "columns": ["1.2 GB"], "tool": {"name": "printers_test", "arguments": {}}, "more": []},
         {"id": "x:ask", "sign": "blank", "text": tr("ask spark"), "columns": [tr("spark is off")], "tool": {"name": "printers_test", "arguments": {}}, "more": []},
+        {"id": "x:admin", "sign": "blank", "text": "w", "columns": [spark_theme::lang::trf("%s, logged in", &tr("administrator"))], "tool": null, "more": [], "children": "spark-shell://printers/rows/x"},
+        {"id": "x:fault", "sign": "blank", "text": tr("finish setup to install gnome-keyring"), "columns": [], "tool": null, "more": []},
         {"id": "x:typed", "sign": "blank", "text": tr("ask spark"), "columns": ["what does the firewall do when it is off and a rule is added to it"], "tool": {"name": "printers_test", "arguments": {}}, "more": []}]});
     let mut a = settings(&[("printers", rows)]);
     open(&mut a, "printing");
@@ -233,5 +236,13 @@ pub fn drive_names() -> Vec<String> {
     let mut a = settings(&[("storage", rows)]);
     open(&mut a, "storage");
     let p = a.providers.iter().position(|p| p.label == "storage").unwrap();
-    a.providers[p].rows.rows.iter().map(|r| r.text.clone()).collect()
+    let mut names: Vec<String> = a.providers[p].rows.rows.iter().map(|r| r.text.clone()).collect();
+    // and a network drive's page, titled by its name
+    let uri = "spark-shell://storage/rows/drive/c21iOi8vbmFzL21lZGlh".to_string();
+    let page =
+        serde_json::json!({"title": "media", "rows": [{"id": "storage:drive:address", "text": "address", "columns": ["smb://nas/media"], "row_kind": "fact"}]});
+    a.folder = Some((p, uri.clone(), spark_dialog::model::rows(&page.to_string()).unwrap()));
+    a.view = View::Folder(p, uri);
+    names.push(a.subpage_title().unwrap_or_default());
+    names
 }

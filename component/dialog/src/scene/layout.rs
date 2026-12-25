@@ -693,7 +693,9 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
         // beside it: a device's paired, ip address's dns, a vpn profile's kind and state (the UI/UX manager and the
         // designer, 2026-12-25); in a list, home's finds, and a summary of three or more (a program's processes), the
         // smaller text
-        let size = if c.shape.values && !*far && words.matches(crate::ui::SEP).count() < 2 {
+        // a value too long for the row's size at its column takes the small size before it is cut (pt_BR
+        // "administrador, com sessao iniciada", the designer, 2026-12-25)
+        let size = if c.shape.values && !*far && words.matches(crate::ui::SEP).count() < 2 && pen.width(words, Size::Main) <= e - wx {
             Size::Main
         } else {
             Size::Small

@@ -14,7 +14,9 @@
   does. While words are typed in the search, Delete edits them.
 - Every fact has one look: a row's pitch, its name whole, and its
   value at the value column. Power's battery and about's hardware
-  facts too.
+  facts too. A row of words alone too long for one line takes two,
+  and a value too long at a row's size takes the small size before
+  it is cut.
 - The ip address page with no network manager says why in one muted
   phrase.
 - A vpn profile's kind and state stand at a row's size.

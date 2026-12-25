@@ -2278,7 +2278,13 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                             *words = wide;
                         }
                     }
-                    (one, k)
+                    // a row of words alone too long for one line takes the lines it needs, whole (a fault's fix in pt_BR
+                    // and es: "conclua a configuracao para instalar o gnome-keyring", the designer, 2026-12-25)
+                    let h = match &k {
+                        K::One { words, name, key, .. } if words.is_empty() => help_h(m, room, name, key),
+                        _ => one,
+                    };
+                    (h, k)
                 }
             }),
             // a key of help (v0.162): what you do, the key at the row's end in the smaller text; muted where it opens
