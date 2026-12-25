@@ -1,7 +1,10 @@
 # Changelog
 
-## vnext
+## v0.238.1
 
+- Two changes of the theme or a setting made at the same moment are
+  both kept, also when the disk is slow. On a drive that has no hard
+  links, such as exFAT, spark-shell now says it cannot save a setting.
 - Fedora 45 and openSUSE Tumbleweed: `spark-shell on` no longer stops
   at the login screen. spark-shell reads greetd's PAM file from
   /usr/lib/pam.d where /etc/pam.d has none, writes its lines to a
