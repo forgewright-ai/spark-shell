@@ -16,6 +16,8 @@ impl App {
     /// The list one level up, this page lit in it: none at home, and for a page the tree does not place.
     pub fn parent_level(&self) -> Option<Level> {
         match &self.view {
+            // a setting whose page is a folder (time & language): the settings' list, as a section's page has it
+            View::Folder(..) if self.own_setting().is_some() => self.settings_level(self.own_setting()?),
             View::Folder(p, uri) => self.rows_level(*p, Some(uri)),
             View::Steps(p) => self.rows_level(*p, None),
             View::Section(p) => match PageId::of_section(&self.providers[*p].label) {
@@ -69,6 +71,12 @@ impl App {
                 .position(|it| below(it) || self.row_ref(it).is_some_and(|r| r.children.as_deref() == Some(u)))
         });
         Some(self.level(items, at, false))
+    }
+
+    /// The setting whose own page is the folder shown, where one is.
+    pub fn own_setting(&self) -> Option<usize> {
+        matches!(self.view, View::Folder(..)).then_some(())?;
+        (0..SETTINGS.len()).find(|i| self.setting_view(*i).as_ref() == Some(&self.view))
     }
 
     /// The settings' list, setting `i` lit.

@@ -105,6 +105,10 @@ fn own_title(app: &App, pen: &Pen, level: Option<&crate::levels::Level>) -> (Str
                 .unwrap_or_default(),
         },
         View::Dest(d) => dest_words(app, *d),
+        View::Folder(..) => app
+            .own_setting()
+            .map(|i| crate::ui::setting_words(app, crate::app::SETTINGS[i].0, crate::app::SETTINGS[i].2))
+            .unwrap_or_default(),
         _ => String::new(),
     };
     if !what.is_empty() {
