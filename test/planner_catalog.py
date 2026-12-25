@@ -28,7 +28,7 @@ config_load
 OS=Linux; DESKTOP=sway
 accounts_ai() { echo act; }
 lpstat() { :; }
-panel_blocks_here() { echo 'lan wifi bt out mic theme mouse touchpad'; }
+panel_blocks_here() { echo 'lan wifi bt out mic output microphone theme mouse touchpad'; }   # out and mic for a checkout before v0.238
 if [ "$2" = terminal ]; then want_tools
 else
     for t in $PROVIDE_TOOLS; do

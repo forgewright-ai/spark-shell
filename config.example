@@ -97,7 +97,7 @@ KEY_REPEAT_RATE=25
 KEY_CAPS=caps
 # The compose key, for accents on any layout: none, ralt, menu or rwin.
 KEY_COMPOSE=none
-# The floating keyboard has a band you can drag. With it off, use the grip.
+# The floating keyboard has a header you can drag. With it off, use the grip.
 KEYBOARD_BAND=on
 
 # The mouse: its speed from -1 to 1 (0 keeps the default), acceleration
@@ -355,7 +355,7 @@ CLOCK_FORMAT=24
 WEEK_START=sunday
 
 # The words of the screen: auto follows the locale of the system, or a language
-# code: en, es. Settings > language & region changes it.
+# code: en, es. Settings > time & language changes it.
 LANG_UI=auto
 
 # Home and desktop shortcuts use named actions in separate JSON files beside

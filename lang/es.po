@@ -164,9 +164,6 @@ msgstr "micrófono"
 msgid "media"
 msgstr "multimedia"
 
-msgid "what plays, and its controls"
-msgstr "lo que suena y sus controles"
-
 msgid "wi-fi"
 msgstr "wi-fi"
 
@@ -236,18 +233,6 @@ msgstr "contraseñas"
 msgid "accounts"
 msgstr "cuentas"
 
-msgid "language & region"
-msgstr "idioma y región"
-
-msgid "words, dates and units"
-msgstr "palabras, fechas y unidades"
-
-msgid "date & time"
-msgstr "fecha y hora"
-
-msgid "time zone and the time"
-msgstr "zona horaria y la hora"
-
 msgid "voice input"
 msgstr "entrada de voz"
 
@@ -273,9 +258,6 @@ msgstr "spark"
 # --- the language page
 msgid "follow the system"
 msgstr "seguir el sistema"
-
-msgid "dates, numbers and sizes follow the language"
-msgstr "formatos del idioma"
 
 # --- the pages' titles and rows
 msgid "a conversation, in this window"
@@ -401,9 +383,6 @@ msgstr "todas las aplicaciones permitidas"
 msgid "zone %s"
 msgstr "zona %s"
 
-msgid "%s hour clock"
-msgstr "reloj de %s horas"
-
 msgid "week starts on %s"
 msgstr "la semana empieza el %s"
 
@@ -412,9 +391,6 @@ msgstr "domingo"
 
 msgid "monday"
 msgstr "lunes"
-
-msgid "change time zone"
-msgstr "cambiar la zona horaria"
 
 # --- power
 msgid "lock"
@@ -869,23 +845,20 @@ msgstr "deriva"
 msgid "sway's own layout"
 msgstr "la distribución propia de sway"
 
-msgid "add a layout"
-msgstr "añadir una distribución"
-
 msgid "repeat delay"
-msgstr "retardo de repetición"
+msgstr "retardo al repetir"
 
 msgid "typing"
 msgstr "escritura"
 
 msgid "repeat rate"
-msgstr "velocidad de repetición"
+msgstr "tasa de repetición"
 
 msgid "Caps Lock"
 msgstr "Bloq Mayús"
 
 msgid "compose key"
-msgstr "tecla de composición"
+msgstr "tecla compose"
 
 msgid "speed"
 msgstr "velocidad"
@@ -903,7 +876,7 @@ msgid "primary button"
 msgstr "botón principal"
 
 msgid "tap to click"
-msgstr "tocar para hacer clic"
+msgstr "clic con un toque"
 
 msgid "right click"
 msgstr "clic derecho"
@@ -2107,9 +2080,6 @@ msgstr "nada que hacer"
 msgid "spark-shell: sudo refused. Nothing was changed."
 msgstr "spark-shell: sudo rechazado. No se cambió nada."
 
-msgid "the pointer's settings are the mouse's and the touchpad's: spark-shell desktop mouse or touchpad"
-msgstr "los ajustes del puntero son los del ratón y del panel táctil: spark-shell desktop mouse o touchpad"
-
 msgid "idle takes off, or nothing: the idle screen now"
 msgstr "idle admite off o nada: la pantalla de inactividad ahora"
 
@@ -2167,14 +2137,8 @@ msgstr "falló la lectura de la pantalla; el resultado no está confirmado"
 msgid "display changed, but its recovery record is unconfirmed"
 msgstr "la pantalla cambió, pero su registro de recuperación no está confirmado"
 
-msgid "not on macOS, which has its own keyboard settings"
-msgstr "no en macOS, que tiene sus propios ajustes de teclado"
-
 msgid "keyboard remove takes one layout"
 msgstr "keyboard remove admite una distribución"
-
-msgid "keyboard: %s (default; spark-shell desktop keyboard us br sets some)"
-msgstr "teclado: %s (predeterminado; spark-shell desktop keyboard us br establece algunas)"
 
 msgid "not on macOS, which has its own display settings"
 msgstr "no en macOS, que tiene sus propios ajustes de pantalla"
@@ -2563,12 +2527,6 @@ msgstr "lado a lado"
 msgid "in tabs"
 msgstr "en pestañas"
 
-msgid "a player is asked to play or pause"
-msgstr "se pide a un reproductor que reproduzca o pause"
-
-msgid "not on macOS, which has its own media keys"
-msgstr "no en macOS, que tiene sus propias teclas multimedia"
-
 msgid "the network drive could not be connected"
 msgstr "no se pudo conectar la unidad de red"
 
@@ -2824,6 +2782,9 @@ msgstr "la recuperación no puede tomar credenciales de un registro"
 msgid "the undo journal has invalid arguments; no recovery was started"
 msgstr "el registro de deshacer tiene argumentos no válidos; no se inició ninguna recuperación"
 
+msgid "the undo journal could not be written; no recovery was started"
+msgstr "no se pudo escribir el registro de deshacer; no se inició ninguna recuperación"
+
 msgid "the dialog's window is not found"
 msgstr "no se encuentra la ventana del diálogo"
 
@@ -2968,15 +2929,6 @@ msgstr "spark-shell: los paquetes no están; la instalación se detuvo antes de 
 msgid "spark-shell: package installation failed; setup stopped before changing shell or desktop files."
 msgstr "spark-shell: falló la instalación de paquetes; la instalación se detuvo antes de cambiar archivos del shell o del escritorio."
 
-msgid "its card's record is not one of ours; nothing changed"
-msgstr "el registro de su tarjeta no es de los nuestros; no se cambió nada"
-
-msgid "its card's profile changed; those changes are preserved"
-msgstr "el perfil de su tarjeta cambió; esos cambios se conservan"
-
-msgid "its card did not take its profile back; nothing changed"
-msgstr "su tarjeta no recuperó su perfil; no se cambió nada"
-
 msgid "asoundrc is yours"
 msgstr "asoundrc es tuyo"
 
@@ -2989,44 +2941,8 @@ msgstr "ALSA rechazó el archivo"
 msgid "ALSA refused the file; recovery could not be confirmed"
 msgstr "ALSA rechazó el archivo; no se pudo confirmar la recuperación"
 
-msgid "no audio system found"
-msgstr "no se encontró un sistema de audio"
-
-msgid "no output found"
-msgstr "no se encontró una salida"
-
-msgid "that sound receipt is not available"
-msgstr "ese recibo de sonido no está disponible"
-
-msgid "sound changed since this receipt; those changes are preserved"
-msgstr "el sonido cambió desde este recibo; esos cambios se conservan"
-
 msgid "invalid sound level"
 msgstr "nivel de sonido no válido"
-
-msgid "sound recovery record could not be written; nothing changed"
-msgstr "no se pudo escribir el registro de recuperación del sonido; no se cambió nada"
-
-msgid "sound changed before apply; inspect it again"
-msgstr "el sonido cambió antes de aplicar; revísalo de nuevo"
-
-msgid "the audio target changed during apply; the result is unconfirmed"
-msgstr "el destino de audio cambió durante la aplicación; el resultado no está confirmado"
-
-msgid "sound changed, but its recovery record could not be completed"
-msgstr "el sonido cambió, pero no se pudo completar su registro de recuperación"
-
-msgid "on plain ALSA the mic follows the output's card"
-msgstr "en ALSA simple el micrófono sigue la tarjeta de la salida"
-
-msgid "the current audio device is not available"
-msgstr "el dispositivo de audio actual no está disponible"
-
-msgid "the audio devices changed before apply"
-msgstr "los dispositivos de audio cambiaron antes de aplicar"
-
-msgid "the selected audio device could not be confirmed"
-msgstr "no se pudo confirmar el dispositivo de audio elegido"
 
 msgid "the bar has the keys: the arrows move, Enter acts, Esc leaves"
 msgstr "la barra tiene las teclas: las flechas mueven, Enter actúa, Esc sale"
@@ -3226,9 +3142,6 @@ msgstr "la hora se ajusta manualmente"
 msgid "set automatically"
 msgstr "ajustar automáticamente"
 
-msgid "no way to sync here"
-msgstr "no se puede sincronizar aquí"
-
 msgid "date"
 msgstr "fecha"
 
@@ -3243,9 +3156,6 @@ msgstr "primero desactiva «ajustar automáticamente»"
 
 msgid "time set to %s"
 msgstr "hora ajustada a %s"
-
-msgid "no time zones on this machine"
-msgstr "no hay zonas horarias en esta máquina"
 
 msgid "choose an operation receipt"
 msgstr "elige un recibo de operación"
@@ -7075,9 +6985,6 @@ msgstr "quedan %s"
 msgid "%s to full"
 msgstr "%s para cargar"
 
-msgid "%s at %s%%"
-msgstr "%s al %s%%"
-
 msgid "%s automatic"
 msgstr "%s automático"
 
@@ -7096,23 +7003,11 @@ msgstr "%s ya no está en la lista"
 msgid "%s mounted"
 msgstr "%s montado"
 
-msgid "%s mute"
-msgstr "%s silenciado"
-
 msgid "%s restored"
 msgstr "%s restaurado"
 
 msgid "%s unmounted"
 msgstr "%s desmontado"
-
-msgid "%s unmute"
-msgstr "%s con sonido"
-
-msgid "%s: invalid %s value"
-msgstr "%s: valor de %s no válido"
-
-msgid "%s: select one unique audio device from the list"
-msgstr "%s: elige un solo dispositivo de audio de la lista"
 
 msgid "bluetooth adapter off"
 msgstr "adaptador bluetooth apagado"
@@ -7150,9 +7045,6 @@ msgstr "bluetooth %s"
 msgid "bt %s off"
 msgstr "bluetooth %s apagado"
 
-msgid "clock format restored"
-msgstr "formato del reloj restaurado"
-
 msgid "display %s needs the person who sees the screen"
 msgstr "pantalla %s necesita a quien ve la pantalla"
 
@@ -7161,9 +7053,6 @@ msgstr "pantalla %s toma una pantalla conectada y su código de prueba"
 
 msgid "do not disturb %s"
 msgstr "no molestar %s"
-
-msgid "first weekday restored"
-msgstr "primer día de la semana restaurado"
 
 msgid "font %s"
 msgstr "fuente %s"
@@ -7534,17 +7423,11 @@ msgstr "%s  montado en %s"
 msgid "%s  %s  %s  scale %s  at %s,%s%s%s"
 msgstr "%s  %s  %s  scale %s  en %s,%s%s%s"
 
-msgid "%s did not apply %s %s; the saved setting is unchanged"
-msgstr "%s no aplicó %s %s; el ajuste guardado no cambia"
-
 msgid "%s has an id %s cannot be told"
 msgstr "%s tiene un id que %s no puede distinguir"
 
 msgid "%s has no %s"
 msgstr "%s no tiene %s"
-
-msgid "%s is no keyboard layout xkb knows (the two-letter names: us, br, de, fr, gb)"
-msgstr "%s no es una distribución de teclado que xkb conozca (los nombres de dos letras: us, br, de, fr, gb)"
 
 msgid "%s is off: a screen off has no place"
 msgstr "%s está apagada: una pantalla apagada no tiene lugar"
@@ -7560,9 +7443,6 @@ msgstr "%s está apagada: enciéndela para duplicar otra pantalla"
 
 msgid "%s is the main screen: workspace 1 and the login screen go to it from the next start"
 msgstr "%s es la pantalla principal: el espacio de trabajo 1 y la pantalla de inicio de sesión van a ella desde el próximo arranque"
-
-msgid "%s is the only layout: add another first"
-msgstr "%s es la única distribución: agrega otra primero"
 
 msgid "%s is the only screen on: it stays on"
 msgstr "%s es la única pantalla encendida: sigue encendida"
@@ -7587,9 +7467,6 @@ msgstr "%s toma la dirección de un recurso compartido (spark-shell desktop stor
 
 msgid "%s takes on or off"
 msgstr "%s toma on u off"
-
-msgid "%s took no layout switch"
-msgstr "%s no tomó ningún cambio de distribución"
 
 msgid "a screen does not mirror itself"
 msgstr "una pantalla no se duplica a sí misma"
@@ -7621,9 +7498,6 @@ msgstr "la pantalla de inactividad muestra %s"
 msgid "keyboard %s takes one value"
 msgstr "keyboard %s toma un valor"
 
-msgid "no layout %s in KEYBOARD (%s)"
-msgstr "no hay distribución %s en KEYBOARD (%s)"
-
 msgid "no screen named %s (spark-shell desktop screen lists them)"
 msgstr "no hay ninguna pantalla llamada %s (spark-shell desktop screen las lista)"
 
@@ -7632,9 +7506,6 @@ msgstr "no hay pantalla táctil ni lápiz %s (spark-shell desktop touch los list
 
 msgid "not installed:%s (spark-shell on)"
 msgstr "no instalado:%s (spark-shell on)"
-
-msgid "not on macOS, which has its own %s settings"
-msgstr "no en macOS, que tiene sus propios ajustes de %s"
 
 msgid "on %s, unplugged: off till it is back"
 msgstr "en %s, desconectada: apagada hasta que vuelva"
@@ -7714,9 +7585,6 @@ msgstr "%s pantalla completa"
 msgid "%s is a layout already: rename it, or delete it first"
 msgstr "%s ya es una distribución: renómbrala o elimínala primero"
 
-msgid "%s is not something %s does"
-msgstr "%s no es algo que haga %s"
-
 msgid "%s is not something about does"
 msgstr "%s no es algo que haga about"
 
@@ -7725,9 +7593,6 @@ msgstr "%s no es algo que haga apps"
 
 msgid "%s is not something display does"
 msgstr "%s no es algo que haga display"
-
-msgid "%s is not something keyboard does"
-msgstr "%s no es algo que haga keyboard"
 
 msgid "%s is not something layout does"
 msgstr "%s no es algo que haga layout"
@@ -7794,9 +7659,6 @@ msgstr "no hay ninguna distribución guardada llamada %s"
 
 msgid "saved %s %s spark-shell theme %s brings it back"
 msgstr "%s guardado %s spark-shell theme %s lo devuelve"
-
-msgid "the keyboard is %s"
-msgstr "el teclado es %s"
 
 msgid "the power button and the lid: acpid decides (/etc/acpi/handler.sh)%s"
 msgstr "el botón de encendido y la tapa: decide acpid (/etc/acpi/handler.sh)%s"
@@ -8014,27 +7876,6 @@ msgstr "la ventana %s no está minimizada"
 msgid "window %s takes left, right, up or down"
 msgstr "window %s toma left, right, up o down"
 
-msgid "%s changed, but its current state could not be verified"
-msgstr "%s cambió, pero no se pudo verificar su estado actual"
-
-msgid "%s changed, but its level could not be read back"
-msgstr "%s cambió, pero no se pudo volver a leer su nivel"
-
-msgid "%s could not be changed; check its current state"
-msgstr "no se pudo cambiar %s; revisa su estado actual"
-
-msgid "%s has no volume control here, so it cannot be muted or set"
-msgstr "%s no tiene control de volumen aquí, así que no se puede silenciar ni ajustar"
-
-msgid "%s is at %s%%, not the requested %s%%; the audio system did not take that level"
-msgstr "%s está al %s%%, no al %s%% pedido; el sistema de audio no tomó ese nivel"
-
-msgid "%s is not %s: the audio system did not take it"
-msgstr "%s no está %s: el sistema de audio no lo tomó"
-
-msgid "%s: current audio target could not be read; nothing changed"
-msgstr "%s: no se pudo leer el destino de audio actual; nada cambió"
-
 msgid "%s: level takes 0 to 100"
 msgstr "%s: level toma de 0 a 100"
 
@@ -8056,20 +7897,8 @@ msgstr "un gestor de inicio de sesión fijó el directorio de ejecución (%s)"
 msgid "its card did not take the profile %s needs; nothing changed"
 msgstr "su tarjeta no tomó el perfil que %s necesita; nada cambió"
 
-msgid "no microphone found"
-msgstr "no se encontró ningún micrófono"
-
-msgid "no unique %s named %s; select its device in the list"
-msgstr "no hay un %s único llamado %s; elige su dispositivo en la lista"
-
 msgid "spark's supervisor is not here (%s/sv)"
 msgstr "el supervisor de spark no está aquí (%s/sv)"
-
-msgid "that %s is gone; pick one in the list"
-msgstr "ese %s ya no está; elige uno de la lista"
-
-msgid "the selected audio device changed; those changes are preserved"
-msgstr "el dispositivo de audio elegido cambió; esos cambios se conservan"
 
 msgid "at the %s edge"
 msgstr "en el borde %s"
@@ -8262,9 +8091,6 @@ msgstr "reloj sincronizado por chrony"
 
 msgid "display: %s takes minutes, 0 to 999"
 msgstr "display: %s toma minutos, de 0 a 999"
-
-msgid "keyboard: no layout %s to remove"
-msgstr "keyboard: no hay distribución %s que quitar"
 
 msgid "layout: %s was not suggested for the last layout"
 msgstr "layout: %s no se sugirió para la última distribución"
@@ -8731,9 +8557,6 @@ msgstr "ninguna nota dice %s"
 msgid "no palette named %s (spark-shell theme list)"
 msgstr "no hay ninguna paleta llamada %s (spark-shell theme list)"
 
-msgid "no player named %s is running"
-msgstr "no hay ningún reproductor llamado %s en ejecución"
-
 msgid "not copied: %s"
 msgstr "no se copió: %s"
 
@@ -8743,9 +8566,6 @@ msgstr "no en WSL, donde Windows dibuja el escritorio"
 msgid "not on WSL, which has no tty1 for a login screen"
 msgstr "no en WSL, que no tiene tty1 para una pantalla de inicio de sesión"
 
-msgid "nothing to %s: no player is running"
-msgstr "nada que %s: no hay ningún reproductor en ejecución"
-
 msgid "oldest first"
 msgstr "el más antiguo primero"
 
@@ -8754,9 +8574,6 @@ msgstr "abre una shell nueva (exec $SHELL)"
 
 msgid "palettes"
 msgstr "paletas"
-
-msgid "playerctl is not installed (spark-shell on desktop)"
-msgstr "playerctl no está instalado (spark-shell on desktop)"
 
 msgid "portrait"
 msgstr "vertical"
@@ -9794,12 +9611,6 @@ msgstr "ver"
 msgid "hint|trash"
 msgstr "enviar a la papelera"
 
-msgid "no mouse plugged in: these apply when one is"
-msgstr "no hay un ratón conectado: estos ajustes valen cuando haya uno"
-
-msgid "no touchpad here: these apply when one is"
-msgstr "no hay un panel táctil: estos ajustes valen cuando haya uno"
-
 msgid "decimal point"
 msgstr ","
 
@@ -9818,14 +9629,11 @@ msgstr "en"
 msgid "no network interface at that uri"
 msgstr "no hay una interfaz de red en esa dirección"
 
-msgid "a layout by its xkb name: br, de, us+intl"
-msgstr "nombre xkb: br, de, us+intl"
-
 msgid "set up"
 msgstr "configurado"
 
 msgid "%s (default)"
-msgstr "%s (predeterminado)"
+msgstr "%s (predeterminada)"
 
 msgid "home folder"
 msgstr "carpeta personal"
@@ -10076,17 +9884,11 @@ msgstr "teclado en pantalla, visible"
 msgid "on-screen keyboard"
 msgstr "teclado en pantalla"
 
-msgid "keyboard screen takes on, off or toggle"
-msgstr "keyboard screen acepta on, off o toggle"
-
 msgid "the on-screen keyboard is on"
 msgstr "el teclado en pantalla está visible"
 
 msgid "the on-screen keyboard needs the desktop"
 msgstr "el teclado en pantalla necesita el escritorio"
-
-msgid "the on-screen keyboard needs spark-bar (spark-shell on desktop)"
-msgstr "el teclado en pantalla necesita spark-bar (spark-shell on desktop)"
 
 msgid "the on-screen keyboard did not start"
 msgstr "el teclado en pantalla no se abrió"
@@ -10097,19 +9899,11 @@ msgstr "el teclado en pantalla está oculto"
 msgid "the on-screen keyboard did not close"
 msgstr "el teclado en pantalla no se cerró"
 
-msgid "the on-screen keyboard takes on or off"
-msgstr "el teclado en pantalla acepta on u off"
-
 msgid "hide the on-screen keyboard"
 msgstr "ocultar el teclado en pantalla"
 
 msgid "show the on-screen keyboard"
 msgstr "mostrar el teclado en pantalla"
-
-msgid "keyboard: screen takes on or off"
-msgstr "keyboard: screen acepta on u off"
-msgid "clipboard"
-msgstr "portapapeles"
 
 msgid "clipboard history"
 msgstr "historial del portapapeles"
@@ -10737,8 +10531,8 @@ msgstr "mostrar en la barra"
 msgid "home show"
 msgstr "mostrar en home"
 
-msgid "pad show"
-msgstr "mostrar en el pad"
+msgid "minimized windows show"
+msgstr "mostrar en ventanas minimizadas"
 
 msgid "bar: pad show takes icons, names or theme"
 msgstr "bar: pad show admite icons, names o theme"
@@ -11703,10 +11497,10 @@ msgstr[0] "%s seleccionado"
 msgstr[1] "%s seleccionados"
 
 msgid "mouse speed"
-msgstr "velocidad del ratón:"
+msgstr "velocidad del ratón"
 
 msgid "mouse acceleration"
-msgstr "aceleración del ratón:"
+msgstr "aceleración del ratón"
 
 msgid "mouse scroll"
 msgstr "desplazamiento natural del ratón:"
@@ -11718,7 +11512,7 @@ msgid "mouse primary"
 msgstr "botón principal del ratón:"
 
 msgid "touchpad speed"
-msgstr "velocidad del panel táctil:"
+msgstr "velocidad del panel táctil"
 
 msgid "touchpad tap"
 msgstr "tocar para hacer clic:"
@@ -11901,27 +11695,6 @@ msgstr "aquí no hay llavero"
 
 msgid "spark-shell on desktop installs gnome-keyring"
 msgstr "spark-shell on desktop instala gnome-keyring"
-
-msgid "spark-shell on desktop installs PipeWire"
-msgstr "spark-shell on desktop instala PipeWire"
-
-msgid "intel sound hardware and no sound card: its firmware is likely older than the chip"
-msgstr "hay hardware de sonido intel y ninguna tarjeta de sonido: es probable que su firmware sea más antiguo que el chip"
-
-msgid "install a newer %s than your release came with, and restart"
-msgstr "instala un %s más nuevo que el de tu versión, y reinicia"
-
-msgid "update the system, %s and the kernel with it, and restart"
-msgstr "actualiza el sistema, con %s y el kernel, y reinicia"
-
-msgid "intel sound hardware and no sound card: its firmware is likely missing"
-msgstr "hay hardware de sonido intel y ninguna tarjeta de sonido: es probable que falte su firmware"
-
-msgid "install %s and restart"
-msgstr "instala %s y reinicia"
-
-msgid "install your system's Sound Open Firmware package and restart"
-msgstr "instala el paquete de Sound Open Firmware de tu sistema y reinicia"
 
 msgid "sway cannot draw on this graphics card with the drivers installed here"
 msgstr "sway no puede dibujar en esta tarjeta gráfica con los controladores instalados aquí"
@@ -12146,12 +11919,6 @@ msgstr "tú"
 msgid "wired, VPN and firewall"
 msgstr "cable, VPN y cortafuegos"
 
-msgid "output, microphone and media"
-msgstr "salida, micrófono y multimedia"
-
-msgid "keyboard, mouse and touchpad"
-msgstr "teclado, ratón y panel táctil"
-
 msgid "printers and scanners"
 msgstr "impresoras y escáneres"
 
@@ -12212,77 +11979,8 @@ msgstr "spark responde preguntas aquí; apagado, el inicio solo encuentra."
 msgid "how you talk to spark: a click on the mic, or off."
 msgstr "cómo hablas con spark: un clic en el micrófono, o apagado."
 
-msgid "no sound from this output until it is on again."
-msgstr "ningún sonido de esta salida hasta que se encienda otra vez."
-
-msgid "the sound a step louder."
-msgstr "el sonido un paso más alto."
-
-msgid "the sound a step quieter."
-msgstr "el sonido un paso más bajo."
-
-msgid "the microphone hears nothing until it is on again."
-msgstr "el micrófono no oye nada hasta que se encienda otra vez."
-
-msgid "the microphone a step more sensitive."
-msgstr "el micrófono un paso más sensible."
-
-msgid "the microphone a step less sensitive."
-msgstr "el micrófono un paso menos sensible."
-
 msgid "look for devices nearby that can be paired."
 msgstr "buscar dispositivos cercanos que se puedan emparejar."
-
-msgid "another layout, to switch to while you type."
-msgstr "otra distribución, para cambiar mientras escribes."
-
-msgid "how long a key is held before it repeats."
-msgstr "cuánto se mantiene una tecla antes de que se repita."
-
-msgid "how fast a held key repeats."
-msgstr "qué tan rápido se repite una tecla mantenida."
-
-msgid "what the Caps Lock key does."
-msgstr "qué hace la tecla Bloq Mayús."
-
-msgid "the key that starts an accent or a symbol."
-msgstr "la tecla que empieza un acento o un símbolo."
-
-msgid "a keyboard on the screen, for a touch screen."
-msgstr "un teclado en la pantalla, para una pantalla táctil."
-
-msgid "how fast the pointer moves."
-msgstr "qué tan rápido se mueve el puntero."
-
-msgid "whether a quick move takes the pointer further."
-msgstr "si un movimiento rápido lleva el puntero más lejos."
-
-msgid "the page follows your finger, as on a phone."
-msgstr "la página sigue a tu dedo, como en un teléfono."
-
-msgid "how far one turn of the wheel scrolls."
-msgstr "cuánto desplaza un giro de la rueda."
-
-msgid "the button that clicks: left, or right for the left hand."
-msgstr "el botón que hace clic: el izquierdo, o el derecho para la mano izquierda."
-
-msgid "a tap on the touchpad clicks."
-msgstr "un toque en el panel táctil hace clic."
-
-msgid "the page follows your fingers, as on a phone."
-msgstr "la página sigue a tus dedos, como en un teléfono."
-
-msgid "how far one stroke of two fingers scrolls."
-msgstr "cuánto desplaza un trazo de dos dedos."
-
-msgid "how a right click is made: two fingers, or the corner."
-msgstr "cómo se hace un clic derecho: dos dedos, o la esquina."
-
-msgid "the touchpad works while you type."
-msgstr "el panel táctil funciona mientras escribes."
-
-msgid "the touchpad works while a mouse is plugged in."
-msgstr "el panel táctil funciona mientras hay un ratón conectado."
 
 msgid "look again for scanners on this computer and the network."
 msgstr "buscar otra vez escáneres en este equipo y en la red."
@@ -12313,12 +12011,6 @@ msgstr "emparejar este dispositivo; luego se conecta."
 
 msgid "join a network that hides its name. you type the name and the password."
 msgstr "unirse a una red que oculta su nombre. escribes el nombre y la contraseña."
-
-msgid "play the sound here."
-msgstr "reproducir el sonido aquí."
-
-msgid "home and the desktop in this language."
-msgstr "el inicio y el escritorio en este idioma."
 
 msgid "preview"
 msgstr "vista previa"
@@ -12513,7 +12205,7 @@ msgid "types into %s"
 msgstr "escribe en %s"
 
 msgid "home fits around the floating keyboard"
-msgstr "inicio se ajusta al teclado flotante"
+msgstr "el inicio se ajusta al teclado flotante"
 
 msgid "a side needs spark-bar; the bar stays where it is"
 msgstr "la barra lateral requiere spark-bar. La barra sigue en su sitio"
@@ -12535,18 +12227,6 @@ msgstr "bandeja del sistema %s"
 
 msgid "greetd is not running"
 msgstr "greetd no está en marcha"
-
-msgid "floating keyboard band"
-msgstr "barra del teclado flotante"
-
-msgid "keyboard band %s"
-msgstr "barra del teclado %s"
-
-msgid "keyboard band STATE"
-msgstr "barra del teclado ESTADO"
-
-msgid "Show or hide the band for dragging the floating keyboard."
-msgstr "Muestra u oculta la barra para arrastrar el teclado flotante."
 
 msgid "theme's own"
 msgstr "arte del tema"
@@ -13030,6 +12710,449 @@ msgstr "abierta"
 msgid "bar settings updated (%s)"
 msgstr "configuración de la barra actualizada (%s)"
 
+
+msgid "keyboard, mouse, touchpad"
+msgstr "teclado, ratón, panel táctil"
+
+msgid "layout"
+msgstr "distribución"
+
+msgid "caps lock key"
+msgstr "tecla bloq mayús"
+
+msgid "caps lock"
+msgstr "bloq mayús"
+
+msgid "press it, then two keys, for an accent or symbol"
+msgstr "púlsala y luego dos teclas, para un acento o símbolo"
+
+msgid "right alt"
+msgstr "alt derecho"
+
+msgid "menu"
+msgstr "menú"
+
+msgid "right super"
+msgstr "súper derecho"
+
+msgid "Super+K shows or hides it too"
+msgstr "Super+K también lo muestra u oculta"
+
+msgid "header"
+msgstr "encabezado"
+
+msgid "drag it to move the floating keyboard"
+msgstr "arrástralo para mover el teclado flotante"
+
+msgid "adaptive: a quick move goes further"
+msgstr "adaptativa: un movimiento rápido llega más lejos"
+
+msgid "reverses the wheel, as on a phone"
+msgstr "invierte el sentido de la rueda, como en un teléfono"
+
+msgid "right: for the left hand"
+msgstr "derecho: para la mano izquierda"
+
+msgid "the page follows your fingers, as on a phone"
+msgstr "la página sigue a tus dedos, como en un teléfono"
+
+msgid "standard: the touchpad's default"
+msgstr "estándar: el comportamiento de fábrica del panel táctil"
+
+msgid "bottom right corner"
+msgstr "esquina inferior derecha"
+
+msgid "pause while typing"
+msgstr "pausar al escribir"
+
+msgid "pause with a mouse"
+msgstr "pausar con ratón"
+
+msgid "dates and numbers follow it, as do apps opened later"
+msgstr "las fechas y los números siguen el idioma, igual que las aplicaciones que se abran después"
+
+msgid "mouse natural scroll"
+msgstr "desplazamiento natural del ratón"
+
+msgid "mouse scroll speed"
+msgstr "velocidad de desplazamiento del ratón"
+
+msgid "mouse primary button"
+msgstr "botón principal del ratón"
+
+msgid "touchpad tap to click"
+msgstr "clic con un toque"
+
+msgid "touchpad natural scroll"
+msgstr "desplazamiento natural del panel táctil"
+
+msgid "touchpad scroll speed"
+msgstr "velocidad de desplazamiento del panel táctil"
+
+msgid "touchpad right click"
+msgstr "clic derecho del panel táctil"
+
+msgid "touchpad pause while typing"
+msgstr "pausar el panel táctil al escribir"
+
+msgid "touchpad pause with a mouse"
+msgstr "pausar el panel táctil con ratón"
+
+msgid "keyboard repeat delay"
+msgstr "retardo del teclado al repetir"
+
+msgid "keyboard repeat rate"
+msgstr "tasa de repetición del teclado"
+
+msgid "keyboard caps lock key"
+msgstr "tecla bloq mayús"
+
+msgid "keyboard compose key"
+msgstr "tecla compose"
+
+msgid "%s did not apply %s %s, setting unchanged"
+msgstr "%s no aplicó %s %s, ajuste sin cambios"
+
+msgid "not on macOS -- use System Settings"
+msgstr "no en macOS -- usa Ajustes del Sistema"
+
+msgid "no pointer command -- run spark-shell desktop mouse"
+msgstr "no hay comando pointer -- ejecuta spark-shell desktop mouse"
+
+msgid "keyboard osk takes on, off or toggle"
+msgstr "keyboard osk admite on, off o toggle"
+
+msgid "keyboard add takes one layout: us, br, de+nodeadkeys"
+msgstr "keyboard add admite una distribución: us, br, de+nodeadkeys"
+
+msgid "%s is not one of your layouts: %s"
+msgstr "%s no es una de tus distribuciones: %s"
+
+msgid "%s is the only layout -- add another first"
+msgstr "%s es la única distribución -- añade otra primero"
+
+msgid "keyboard %s (default) -- run spark-shell desktop keyboard us br"
+msgstr "teclado %s (predeterminada) -- ejecuta spark-shell desktop keyboard us br"
+
+msgid "%s did not switch the layout"
+msgstr "%s no cambió la distribución"
+
+msgid "%s: layouts by their xkb names, a space between, a variant after a plus (us us+intl)"
+msgstr "%s: distribuciones por su nombre xkb, separadas por un espacio, con la variante tras un signo más (us us+intl)"
+
+msgid "%s is not an xkb layout: us, br, de, fr, gb"
+msgstr "%s no es una distribución de xkb: us, br, de, fr, gb"
+
+msgid "layout %s"
+msgstr "distribución %s"
+
+msgid "%s is not a keyboard command: use, next, add, remove, repeat-delay, repeat-rate, caps, compose, osk, header"
+msgstr "%s no es un comando del teclado: use, next, add, remove, repeat-delay, repeat-rate, caps, compose, osk, header"
+
+msgid "the on-screen keyboard needs spark-bar -- run spark-shell on desktop"
+msgstr "el teclado en pantalla necesita spark-bar -- ejecuta spark-shell on desktop"
+
+msgid "%s: %s takes on or off (keyboard header)"
+msgstr "%s: %s admite on u off (keyboard header)"
+
+msgid "keyboard header"
+msgstr "encabezado del teclado"
+
+msgid "the on-screen keyboard takes on, off or toggle"
+msgstr "el teclado en pantalla admite on, off o toggle"
+
+msgid "keyboard add takes one layout xkb knows: us, br, de, us+intl"
+msgstr "keyboard add admite una distribución que xkb conozca: us, br, de, us+intl"
+
+msgid "keyboard osk takes on or off"
+msgstr "keyboard osk admite on u off"
+
+msgid "no layout %s to remove"
+msgstr "no hay distribución %s que quitar"
+
+msgid "%s %s takes %s"
+msgstr "%s %s admite %s"
+
+msgid "layouts %s"
+msgstr "distribuciones %s"
+
+msgid "time zone %s"
+msgstr "zona horaria %s"
+
+msgid "%s-hour clock"
+msgstr "reloj de %s horas"
+
+msgid "automatic time"
+msgstr "hora automática"
+
+msgid "no time sync here"
+msgstr "aquí no hay sincronización de la hora"
+
+msgid "time format"
+msgstr "formato de hora"
+
+msgid "12-hour"
+msgstr "12 horas"
+
+msgid "24-hour"
+msgstr "24 horas"
+
+msgid "first day of week"
+msgstr "inicio de semana"
+
+msgid "no time zones on this computer"
+msgstr "no hay zonas horarias en este equipo"
+
+msgid "time format restored"
+msgstr "formato de hora restaurado"
+
+msgid "first day of week restored"
+msgstr "primer día de la semana restaurado"
+
+msgid "needs your password"
+msgstr "necesita tu contraseña"
+
+msgid "ctrl"
+msgstr "ctrl"
+
+msgid "esc"
+msgstr "esc"
+
+msgid "two fingers"
+msgstr "dos dedos"
+
+msgid "%s: %s"
+msgstr "%s: %s"
+
+msgid "time & language"
+msgstr "hora e idioma"
+
+msgid "time zone, time format, language"
+msgstr "zona horaria, formato de hora, idioma"
+
+msgid "row|minimized windows"
+msgstr "ventanas minimizadas"
+
+msgid "clipboard"
+msgstr "portapapeles"
+msgid "output, microphone, media"
+msgstr "salida, micrófono, multimedia"
+
+msgid "no device"
+msgstr "ningún dispositivo"
+
+msgid "device"
+msgstr "dispositivo"
+
+msgid "no audio system"
+msgstr "ningún sistema de audio"
+
+msgid "finish setup installs PipeWire"
+msgstr "terminar la configuración instala PipeWire"
+
+msgid "no output device"
+msgstr "ningún dispositivo de salida"
+
+msgid "no microphone"
+msgstr "ningún micrófono"
+
+msgid "no sound card: Intel chip firmware likely too old"
+msgstr "sin tarjeta de sonido: el firmware del chip Intel probablemente es demasiado antiguo"
+
+msgid "no sound card: Intel chip firmware likely missing"
+msgstr "sin tarjeta de sonido: probablemente falta el firmware del chip Intel"
+
+msgid "install a newer %s than your release has, then restart"
+msgstr "instala un %s más nuevo que el de tu versión y luego reinicia"
+
+msgid "update the system, %s and the kernel, then restart"
+msgstr "actualiza el sistema, %s y el kernel, y luego reinicia"
+
+msgid "install %s, then restart"
+msgstr "instala %s y luego reinicia"
+
+msgid "install Sound Open Firmware, then restart"
+msgstr "instala Sound Open Firmware y luego reinicia"
+
+msgid "your ~/.asoundrc picks the device"
+msgstr "tu ~/.asoundrc elige el dispositivo"
+
+msgid "%s picks the device, through your ~/.asoundrc"
+msgstr "%s elige el dispositivo, a través de tu ~/.asoundrc"
+
+msgid "playerctl is not installed -- finish setup"
+msgstr "playerctl no está instalado -- terminar la configuración"
+
+msgid "output device"
+msgstr "dispositivo de salida"
+
+msgid "no output device here"
+msgstr "aquí no hay ningún dispositivo de salida"
+
+msgid "no microphone here"
+msgstr "aquí no hay ningún micrófono"
+
+msgid "%s is not an output command: use, volume, adjust, mute, unmute"
+msgstr "%s no es un comando de salida: use, volume, adjust, mute, unmute"
+
+msgid "%s is not a microphone command: use, volume, adjust, mute, unmute"
+msgstr "%s no es un comando del micrófono: use, volume, adjust, mute, unmute"
+
+msgid "%s has no volume control here"
+msgstr "%s no tiene control de volumen aquí"
+
+msgid "output not changed -- check it"
+msgstr "salida sin cambios -- revísala"
+
+msgid "microphone not changed -- check it"
+msgstr "micrófono sin cambios -- revísalo"
+
+msgid "output changed, not confirmed"
+msgstr "salida cambiada, sin confirmar"
+
+msgid "microphone changed, not confirmed"
+msgstr "micrófono cambiado, sin confirmar"
+
+msgid "output changed, volume not confirmed"
+msgstr "salida cambiada, volumen sin confirmar"
+
+msgid "microphone changed, volume not confirmed"
+msgstr "micrófono cambiado, volumen sin confirmar"
+
+msgid "output still not muted"
+msgstr "la salida sigue sin silenciar"
+
+msgid "output still muted"
+msgstr "la salida sigue silenciada"
+
+msgid "microphone still not muted"
+msgstr "el micrófono sigue sin silenciar"
+
+msgid "microphone still muted"
+msgstr "el micrófono sigue silenciado"
+
+msgid "output volume is %d%%, not %d%% -- the audio system kept it"
+msgstr "el volumen de salida es %d%%, no %d%% -- el sistema de audio lo mantuvo"
+
+msgid "microphone volume is %d%%, not %d%% -- the audio system kept it"
+msgstr "el volumen del micrófono es %d%%, no %d%% -- el sistema de audio lo mantuvo"
+
+msgid "output volume %d%%"
+msgstr "volumen de salida %d%%"
+
+msgid "output unmuted"
+msgstr "sonido de salida activado"
+
+msgid "microphone volume %d%%"
+msgstr "volumen del micrófono %d%%"
+
+msgid "microphone unmuted"
+msgstr "micrófono activado"
+
+msgid "output %s"
+msgstr "salida %s"
+
+msgid "output %s, for apps opened from now"
+msgstr "salida %s, para las aplicaciones que se abran a partir de ahora"
+
+msgid "microphone %s"
+msgstr "micrófono %s"
+
+msgid "microphone %s, for apps opened from now"
+msgstr "micrófono %s, para las aplicaciones que se abran a partir de ahora"
+
+msgid "no single output device named %s -- select it in the list"
+msgstr "no hay un único dispositivo de salida llamado %s -- selecciónalo en la lista"
+
+msgid "no single microphone named %s -- select it in the list"
+msgstr "no hay un único micrófono llamado %s -- selecciónalo en la lista"
+
+msgid "on plain ALSA the microphone follows the output's card"
+msgstr "en ALSA simple el micrófono sigue la tarjeta de la salida"
+
+msgid "device not available now"
+msgstr "dispositivo no disponible ahora"
+
+msgid "device changed, its change kept"
+msgstr "el dispositivo cambió, ese cambio se conserva"
+
+msgid "devices changed -- try again"
+msgstr "los dispositivos cambiaron -- inténtalo de nuevo"
+
+msgid "device not confirmed"
+msgstr "dispositivo sin confirmar"
+
+msgid "output not read, nothing changed"
+msgstr "salida no leída, no se cambió nada"
+
+msgid "microphone not read, nothing changed"
+msgstr "micrófono no leído, no se cambió nada"
+
+msgid "no such undo"
+msgstr "deshacer no disponible"
+
+msgid "sound changed since, that change kept"
+msgstr "el sonido cambió desde entonces, ese cambio se conserva"
+
+msgid "undo record not written, nothing changed"
+msgstr "registro para deshacer no escrito, no se cambió nada"
+
+msgid "sound changed meanwhile -- try again"
+msgstr "el sonido cambió mientras tanto -- inténtalo de nuevo"
+
+msgid "device changed meanwhile, not confirmed"
+msgstr "el dispositivo cambió mientras tanto, sin confirmar"
+
+msgid "sound changed, undo record not complete"
+msgstr "el sonido cambió, registro para deshacer incompleto"
+
+msgid "not a spark-shell record, nothing changed"
+msgstr "no es un registro de spark-shell, no se cambió nada"
+
+msgid "the card's profile changed, that change kept"
+msgstr "el perfil de la tarjeta cambió, ese cambio se conserva"
+
+msgid "the card kept its profile, nothing changed"
+msgstr "la tarjeta mantuvo su perfil, no se cambió nada"
+
+msgid "that output device is gone -- select one in the list"
+msgstr "ese dispositivo de salida ya no está -- selecciona uno en la lista"
+
+msgid "that microphone is gone -- select one in the list"
+msgstr "ese micrófono ya no está -- selecciona uno en la lista"
+
+msgid "volume takes up, down, mute or mic"
+msgstr "volume admite up, down, mute o mic"
+
+msgid "not on macOS -- use its media keys"
+msgstr "no en macOS -- usa sus teclas multimedia"
+
+msgid "playing"
+msgstr "reproduciendo"
+
+msgid "playerctl is not installed -- run spark-shell on desktop"
+msgstr "playerctl no está instalado -- ejecuta spark-shell on desktop"
+
+msgid "no player %s is running"
+msgstr "no hay ningún reproductor %s en ejecución"
+
+msgid "no player is running"
+msgstr "no hay ningún reproductor en ejecución"
+
+msgid "%s did not respond"
+msgstr "%s no respondió"
+
+msgid "Which output device?"
+msgstr "¿Qué dispositivo de salida?"
+
+msgid "Which microphone?"
+msgstr "¿Qué micrófono?"
+
+msgid "next track"
+msgstr "pista siguiente"
+
+msgid "previous track"
+msgstr "pista anterior"
 msgid "the bar's icons or names are spark-shell bar show icons, names or theme"
 msgstr "los iconos o nombres de la barra son spark-shell bar show icons, names o theme"
 
@@ -13038,3 +13161,6 @@ msgstr "los iconos o nombres del inicio son spark-shell home show icons, names o
 
 msgid "home's spacing is spark-shell home spacing none, groups or rows"
 msgstr "el espaciado del inicio es spark-shell home spacing none, groups o rows"
+
+msgid "four layouts at most -- remove one first"
+msgstr "cuatro distribuciones como máximo -- quita una primero"

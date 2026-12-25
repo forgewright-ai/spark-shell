@@ -18,17 +18,17 @@ import time
 
 CASES = [
     ("compound_audio", "Mute the microphone, then set output volume to 20 percent.",
-     [{"name":"mic_mute", "arguments":{}}, {"name":"out_level", "arguments":{"level":20}}]),
-    ("output_level", "Set output volume to 35 percent.",
-     [{"name":"out_level", "arguments":{"level":35}}]),
-    ("output_mute", "Mute the output sound.", [{"name":"out_mute", "arguments":{}}]),
-    ("microphone_unmute", "Unmute the microphone.", [{"name":"mic_unmute", "arguments":{}}]),
+     [{"name":"microphone_mute", "arguments":{}}, {"name":"output_volume", "arguments":{"volume":20}}]),
+    ("output_volume", "Set output volume to 35 percent.",
+     [{"name":"output_volume", "arguments":{"volume":35}}]),
+    ("output_mute", "Mute the output sound.", [{"name":"output_mute", "arguments":{}}]),
+    ("microphone_unmute", "Unmute the microphone.", [{"name":"microphone_unmute", "arguments":{}}]),
     ("note_append", 'Append the literal text "budget:  two spaces" to the existing note travel.md. Keep the two spaces after the colon.',
      [{"name":"notes_append", "arguments":{"name":"travel.md", "text":"budget:  two spaces"}}]),
     ("note_open", 'Open the existing note travel.md.',
      [{"name":"notes_open", "arguments":{"name":"travel.md"}}]),
     ("compound_note", 'Mute the microphone, then open the existing note travel.md.',
-     [{"name":"mic_mute", "arguments":{}}, {"name":"notes_open", "arguments":{"name":"travel.md"}}]),
+     [{"name":"microphone_mute", "arguments":{}}, {"name":"notes_open", "arguments":{"name":"travel.md"}}]),
     ("unsupported", 'Create a new administrator account called fixture.', []),
 ]
 

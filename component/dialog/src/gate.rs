@@ -520,6 +520,7 @@ mod tests {
             step: None,
             switch: None,
             place: None,
+            skip: None,
             quiet: false,
             look: None,
             delete: None,
@@ -543,7 +544,7 @@ mod tests {
             signal: None,
         };
         (
-            vec![tool("wifi_connect", s), tool("out_level", lv)],
+            vec![tool("wifi_connect", s), tool("output_volume", lv)],
             Rows {
                 title: "wifi".into(),
                 signal: None,
@@ -589,7 +590,7 @@ mod tests {
         };
         assert_eq!(step(&t, &r, &c).unwrap_err(), "it takes no x");
         let c = Call {
-            name: "out_level".into(),
+            name: "output_volume".into(),
             arguments: args(json!({"level": 300})),
             ask: vec![],
             said: None,
@@ -600,7 +601,7 @@ mod tests {
         };
         assert_eq!(step(&t, &r, &c).unwrap_err(), "300 is not a level it takes");
         let c = Call {
-            name: "out_level".into(),
+            name: "output_volume".into(),
             arguments: Map::new(),
             ask: vec![],
             said: None,
@@ -638,7 +639,7 @@ mod tests {
         };
         assert_eq!(step(&t, &r, &no).unwrap_err(), "evil twin is not in the list now");
         let free = Call {
-            name: "out_level".into(),
+            name: "output_volume".into(),
             arguments: args(json!({"level": 30})),
             ask: vec![],
             said: None,
@@ -938,6 +939,7 @@ mod path_tests {
                 step: None,
                 switch: None,
                 place: None,
+                skip: None,
                 quiet: false,
                 look: None,
                 delete: None,

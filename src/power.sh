@@ -287,7 +287,7 @@ panel_act() {   # panel_act SECTION ACTION [ARG] -> one line; exit 1 when not do
             save|discard) scanner_run "$_a" ;;
             *) tl "scanners take document, page, save, discard, photo or find"; echo; return 1 ;;
             esac ;;
-        out|mic) panel_act_sound ;;
+        output|microphone) panel_act_sound ;;
         theme) [ "$MODE" != dry ] || { echo "theme: a step takes no --dry-run, so nothing was done"; return 1; }
             case $_a in preview|export|publish|install) panel_act_theme ;; *) theme_locked panel_act_theme ;; esac ;;   # an install fetches first, and takes the lock itself
         layout) panel_act_layout ;;
@@ -345,15 +345,15 @@ panel_act_wifi() {   # the wifi steps: setup, hidden, connect (a password asked 
         *) echo "$(tl '%s is not something wifi does' "$_a")"; return 1 ;;
     esac
 }
-panel_act_sound() {   # the out and mic steps: the device, the level, mute and unmute; the bar's next line says the change at once
+panel_act_sound() {   # the output and microphone steps: the device, the volume, mute and unmute; the bar's next line says the change at once
     case $_a in
         use) snd_use "$_p" "$_arg" ;;
-        level) snd_apply "$_p" "$_arg" ;;
+        volume) snd_apply "$_p" "$_arg" ;;
         restore) snd_apply "$_p" "restore:$_arg" ;;
         adjust) snd_adjust "$_p" "$_arg" ;;
         mute) snd_apply "$_p" muted ;;
         unmute) snd_apply "$_p" unmuted ;;
-        *) echo "$(tl '%s is not something %s does' "$_a" "$_p")"; return 1 ;;
+        *) if [ "$_p" = output ]; then echo "$(tl '%s is not an output command: use, volume, adjust, mute, unmute' "$_a")"; else echo "$(tl '%s is not a microphone command: use, volume, adjust, mute, unmute' "$_a")"; fi; return 1 ;;
     esac || return 1
     bar_redraw   # as after the bar's own keys: without it the bar showed the level at its next line, up to 15 s later
 }
@@ -463,20 +463,13 @@ panel_act_display() {   # the display steps: the idle and lock minutes, the brig
         *) echo "$(tl '%s is not something display does' "$_a")"; return 1 ;;
     esac
 }
-panel_act_keyboard() {   # the keyboard steps: the repeat and caps settings, the next layout, one by name
+panel_act_keyboard() {   # the keyboard steps: the repeat and caps settings, the on-screen keyboard, a layout by name, one less
     case $_a in
         repeat-delay|repeat-rate|caps|compose) input_setting keyboard "$_a" "$_arg" ;;
-        screen) screen_keyboard_set "$_arg" ;;
-        band) screen_keyboard_band "$_arg" ;;
-        add|remove) _kr=$(layout_keyboard "$_a" "$_arg" 2>&1) || { printf '%s\n' "$_kr" | tail -1; return 1; }; printf '%s\n' "$_kr" | tail -1 ;;
-        next) wm_up || { echo "$(tl 'a layout switch needs the desktop')"; return 1; }
-            kb_switch next || { echo "$(tl '%s took no layout switch' "$WM_NAME")"; return 1; }
-            bar_redraw; echo "$(tl 'the keyboard is %s' "$(kb_active)")" ;;
-        use) wm_up || { echo "$(tl 'a layout switch needs the desktop')"; return 1; }
-            _i=$(printf '%s\n' $KEYBOARD | awk -v n="$(panel_lower "$_arg")" 'tolower($0) == n {print NR - 1; exit}'); [ -n "$_i" ] || { echo "$(tl 'no layout %s in KEYBOARD (%s)' "$_arg" "$KEYBOARD")"; return 1; }
-            kb_switch "$_i" || { echo "$(tl '%s took no layout switch' "$WM_NAME")"; return 1; }
-            bar_redraw; echo "$(tl 'the keyboard is %s' "$_arg")" ;;
-        *) echo "$(tl '%s is not something keyboard does' "$_a")"; return 1 ;;
+        osk) screen_keyboard_set "$_arg" ;;
+        header) screen_keyboard_band "$_arg" ;;
+        use|remove|next) _kr=$(layout_keyboard "$_a" ${_arg:+"$_arg"} 2>&1) || { printf '%s\n' "$_kr" | tail -1 | sed 's/^spark-shell [a-z]*: //'; return 1; }; printf '%s\n' "$_kr" | tail -1 ;;   # the refusal without the command's name
+        *) echo "$(tl '%s is not a keyboard command: use, next, add, remove, repeat-delay, repeat-rate, caps, compose, osk, header' "$_a")"; return 1 ;;
     esac
 }
 panel_act_bar() {   # the bar steps: off, on, the place, the size, the text labels, the tray, the motion, the workspaces, the pad; a module's value, a move, an arrangement put back
@@ -726,7 +719,8 @@ panel_undo() {   # retain uncompleted inverses; failure stops the recovery plan
 }
 panel_undo_locked() {
     [ -s "$PANEL_CACHE/undo" ] || { echo "$(tl 'nothing to undo')"; return 1; }
-    config_bar_worded "$PANEL_CACHE/undo" > "$TMP/undo" || return 1   # one of v0.236 that no on has written yet, in today's steps
+    sound_receipts_worded || return 1
+    undo_worded "$PANEL_CACHE/undo" > "$TMP/undo" || { echo "$(tl 'the undo journal names an unavailable operation; no recovery was started')"; return 1; }   # one of v0.237 or before that no on has written yet, in today's steps
     : > "$TMP/undo.calls"
     # A journal is persisted data, never authority or executable shell.
     # Validate every inverse before changing anything, including old journals.
@@ -735,7 +729,7 @@ panel_undo_locked() {
     done < "$TMP/undo"
     # the converted steps are the journal before any runs: one the conversion dropped would leave it a line behind,
     # and a step that fails later would run a finished one again
-    cmp -s "$TMP/undo" "$PANEL_CACHE/undo" || write_whole "$PANEL_CACHE/undo" cat "$TMP/undo" || { echo "$(tl 'recovery ran, but its journal could not be updated')"; return 1; }
+    cmp -s "$TMP/undo" "$PANEL_CACHE/undo" || write_whole "$PANEL_CACHE/undo" cat "$TMP/undo" || { echo "$(tl 'the undo journal could not be written; no recovery was started')"; return 1; }
     WANT_JOURNAL=off
     while IFS= read -r step; do
         _un=$(printf '%s' "$step" | jq -r .name); _ua=$(printf '%s' "$step" | jq -c .arguments)

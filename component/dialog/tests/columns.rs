@@ -140,7 +140,7 @@ fn full_screen_is_the_parents_list_the_page_and_the_next_level() {
             .any(|f| f.0 == 0.0 && f.2 == 696.0 && f.1 <= bar.2 && f.1 + f.3 > bar.2),
         "bar lit there"
     );
-    assert!(words(&wide).iter().any(|w| w.0 == "language & region" && w.1 < 696.0), "the settings' list");
+    assert!(words(&wide).iter().any(|w| w.0 == "time & language" && w.1 < 696.0), "the settings' list");
     let title = words(&wide).into_iter().find(|w| w.0 == "bar" && w.1 > 696.0).unwrap_or_else(|| {
         panic!(
             "the page's name: {:?}",
@@ -187,20 +187,10 @@ fn full_screen_is_the_parents_list_the_page_and_the_next_level() {
         .filter(|w| w.1 > 640.0 && w.2 > at_.2 && ["top", "bottom", "hidden"].contains(&w.0.as_str()))
         .collect();
     assert_eq!(opts.len(), 3, "its options under it");
-    // the bar's own rows and the minimized windows' show without a scroll (line 127); its 19 modules go on below
+    // the bar's own rows and the one that opens the minimized windows' page show without a scroll (line 127); its 19
+    // modules go on below
     let first: Vec<_> = words(&tall).into_iter().filter(|w| w.1 < 640.0 && w.2 > page.y).collect();
-    for name in [
-        "place",
-        "size",
-        "workspaces",
-        "show",
-        "system tray",
-        "motion",
-        "width",
-        "width at a side",
-        "height",
-        "header",
-    ] {
+    for name in ["place", "size", "workspaces", "show", "system tray", "motion", "minimized windows"] {
         assert!(
             first.iter().any(|w| w.0 == name),
             "{name}: {:?}",
@@ -446,7 +436,7 @@ fn a_long_list_a_pick_opens_fills_its_pane() {
             serde_json::json!({"id": format!("clock:zone:R{}/C{k:03}", k / 50), "sign": if k == 0 { "check" } else { "blank" },
                 "text": format!("city {k:03}"), "also": format!("R{}/C{k:03}", k / 50), "group": format!("region {}", k / 50),
                 "columns": ["10:00"], "more": [], "children": null, "back": true,
-                "tool": if k == 0 { serde_json::Value::Null } else { serde_json::json!({"name": "clock_zone", "arguments": {"zone": format!("{k}")}}) }})
+                "tool": if k == 0 { serde_json::Value::Null } else { serde_json::json!({"name": "time_zone", "arguments": {"zone": format!("{k}")}}) }})
         })
         .collect();
     let zones = spark_dialog::model::rows(&serde_json::json!({"title": "time zone", "rows": zones}).to_string()).unwrap();
@@ -468,7 +458,7 @@ fn a_long_list_a_pick_opens_fills_its_pane() {
         let ws = words(&s);
         let more = ws.iter().find(|x| x.0.ends_with(" more")).unwrap_or_else(|| panic!("{w}x{h}: no more line"));
         // the list's own names: the column the more line stands in
-        let names: Vec<_> = ws.iter().filter(|x| x.0.starts_with("city ") && x.1 == more.1).collect();
+        let names: Vec<_> = ws.iter().filter(|x| x.0.starts_with("city ") && x.1 == more.1 && x.3 != Size::Lead).collect();
         let last = names.iter().map(|x| x.2).fold(0.0, f64::max);
         let n: usize = more.0.trim_end_matches(" more").parse().unwrap();
         assert_eq!(names.len() + n, 600, "{w}x{h}: {} drawn and {n} more", names.len());
@@ -479,6 +469,143 @@ fn a_long_list_a_pick_opens_fills_its_pane() {
             more.2
         );
         assert!(names.len() > 12, "{w}x{h}: {} names", names.len());
+    }
+}
+
+#[test]
+fn a_pick_of_hundreds_lists_in_its_pane_from_the_one_in_use() {
+    // the layout pick (input, 2026-12-24): yours first, then every layout after air alone; 600 values, the one in use
+    // deep in a long list when a zone is; the pane draws the options, the value column beside, and counts the rest
+    let values: Vec<serde_json::Value> = (0..600)
+        .map(|k| {
+            let group = if k < 2 { serde_json::Value::Null } else if k < 300 { serde_json::json!("") } else { serde_json::json!(format!("region {}", k / 100)) };
+            serde_json::json!({"shown": format!("name {k:03}"), "sent": format!("c{k:03}"), "columns": [format!("c{k:03}")], "group": group,
+                "more": if k < 2 { serde_json::json!([{"name": "keyboard_remove", "arguments": {"layout": format!("c{k:03}")}, "said": "remove"}]) } else { serde_json::json!([]) }})
+        })
+        .collect();
+    for (now, first) in [(1usize, "name 000"), (305, "name 300"), (450, "name 450")] {
+        let mut a = bar_page();
+        let kb = a.providers.iter().position(|p| p.label == "clock").unwrap();
+        a.providers[kb].rows = spark_dialog::model::rows(
+            &serde_json::json!({"title": "keyboard", "rows": [
+                {"id": "keyboard:row:layout", "sign": "blank", "text": "layout", "row_kind": "choice",
+                 "step": {"values": values, "at": now, "set": {"name": "keyboard_use", "arguments": {}}, "key": "layout", "kind": "pick"}}
+            ]})
+            .to_string(),
+        )
+        .unwrap();
+        let step = a.providers[kb].rows.rows[0].step.as_ref().expect("600 values are a pick, not cut at 64");
+        assert_eq!(step.values.len(), 600);
+        assert_eq!(step.values[0].columns, ["c000"]);
+        assert_eq!(step.values[2].group.as_deref(), Some(""));
+        assert_eq!(step.values[0].more.len(), 1, "a chosen one carries its remove");
+        a.came_from = vec![View::Home, View::Dest(SETTINGS_DEST)];
+        a.view = View::Section(kb);
+        (a.in_list, a.sel, a.list_keys) = (true, 0, true);
+        let s = at(&mut a, 1920.0, 1080.0);
+        let ws = words(&s);
+        let more = ws.iter().find(|x| x.0.ends_with(" more")).unwrap_or_else(|| panic!("no more line: {ws:?}"));
+        let names: Vec<_> = ws.iter().filter(|x| x.0.starts_with("name ") && x.1 > 1400.0).collect();
+        let n: usize = more.0.trim_end_matches(" more").parse().unwrap();
+        assert_eq!(names.len() + n, 600, "{} drawn and {n} more", names.len());
+        assert!(names.iter().any(|x| x.0 == first), "at {now}, from {first}: {:?}", names.first());
+        assert!(names.iter().any(|x| x.0 == format!("name {now:03}")), "the one in use is drawn");
+        assert!(ws.iter().any(|x| x.0 == "c000" || x.0 == format!("c{now:03}")), "the code beside the name");
+    }
+}
+
+/// A list a pick of time & language opens, at full screen (the designer, 2026-12-24: the time zone's list stood beside
+/// the clock's timers): the level beside it is time & language's own rows, the pick that opened it lit; the time
+/// format's, the first day's and the language's lists alike.
+#[test]
+fn a_list_opened_from_time_and_language_stands_beside_its_rows() {
+    const PAGE: &str = "spark-shell://clock/rows/settings";
+    let page = spark_dialog::model::rows(&sub_fixture("clock-settings")).unwrap();
+    for (w, h) in [(1920.0, 1080.0), (1200.0, 1920.0)] {
+        for id in ["clock:row:zone", "clock:row:format", "clock:row:week", "clock:row:language"] {
+            let mut a = bar_page();
+            let clock = a.providers.iter().position(|p| p.label == "clock").unwrap();
+            a.came_from = vec![View::Home, View::Dest(SETTINGS_DEST)];
+            a.view = View::Folder(clock, PAGE.to_string());
+            a.folder = Some((clock, PAGE.to_string(), page.clone()));
+            let at_row = a
+                .picks()
+                .iter()
+                .position(|it| matches!(it, spark_dialog::app::Item::Folder(i) if page.rows[*i].id == id))
+                .unwrap_or_else(|| panic!("{id} among {:?}", a.picks()));
+            (a.in_list, a.sel, a.list_keys) = (true, at_row, true);
+            a.hint_key(spark_dialog::app::HintKey::Enter);
+            assert!(
+                matches!(&a.view, View::Folder(_, uri) if uri.starts_with(spark_dialog::app::VALUES)),
+                "{id}: its list {:?}",
+                a.view
+            );
+            let level = a.parent_level().expect("the level beside the list");
+            let rows: Vec<_> = level
+                .items
+                .iter()
+                .filter_map(|it| match it {
+                    spark_dialog::app::Item::Parent(i) => Some(page.rows[*i].id.as_str()),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(
+                rows,
+                page.rows.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(),
+                "{w}x{h} {id}: time & language's rows"
+            );
+            let picks: Vec<_> = level
+                .items
+                .iter()
+                .filter(|it| matches!(it, spark_dialog::app::Item::Parent(i) if !page.rows[*i].muted))
+                .collect();
+            let lit = level.lit.and_then(|k| picks.get(k)).expect("one lit");
+            assert!(
+                matches!(lit, spark_dialog::app::Item::Parent(i) if page.rows[*i].id == id),
+                "{w}x{h}: {id} lit, not {lit:?}"
+            );
+            let ws = body(&at(&mut a, w, h), h);
+            for name in ["time format", "first day of week"] {
+                assert!(ws.iter().any(|x| x.0 == name), "{w}x{h} {id}: {name} beside the list {ws:?}");
+            }
+        }
+    }
+}
+
+/// A fact among settings (the designer, 2026-12-24: time & language's automatic time, date and time stood dimmed and
+/// small): its name full strength as every setting's, its value at the values' column in their size, muted.
+#[test]
+fn a_fact_among_settings_says_its_name_full_and_its_value_muted() {
+    const PAGE: &str = "spark-shell://clock/rows/settings";
+    let page = spark_dialog::model::rows(&sub_fixture("clock-settings")).unwrap();
+    for (w, h) in [(600.0, 834.0), (1920.0, 1080.0), (1200.0, 1920.0)] {
+        let mut a = bar_page();
+        let clock = a.providers.iter().position(|p| p.label == "clock").unwrap();
+        a.came_from = vec![View::Home, View::Dest(SETTINGS_DEST)];
+        a.view = View::Folder(clock, PAGE.to_string());
+        a.folder = Some((clock, PAGE.to_string(), page.clone()));
+        (a.in_list, a.sel, a.list_keys) = (true, 0, true);
+        let ws = words(&at(&mut a, w, h));
+        let zone = ws.iter().find(|x| x.0 == "time zone" && x.3 == Size::Main).expect("the time zone's name");
+        let value_x = ws.iter().find(|x| (x.2 - zone.2).abs() < 8.0 && x.1 > zone.1).expect("its value").1;
+        for r in page
+            .rows
+            .iter()
+            .filter(|r| r.muted && r.step.is_none() && r.switch.is_none() && !r.columns.is_empty())
+        {
+            let name = ws
+                .iter()
+                .find(|x| x.0 == r.text && x.1 == zone.1)
+                .unwrap_or_else(|| panic!("{w}x{h}: {}", r.text));
+            assert_eq!((name.3, name.4), (Size::Main, [0xd8, 0xde, 0xe9]), "{w}x{h}: {} full strength", r.text);
+            let value = ws.iter().find(|x| (x.2 - name.2).abs() < 8.0 && x.1 > name.1).expect("its value");
+            assert_eq!(
+                (value.1, value.3, value.4),
+                (value_x, Size::Main, [174, 181, 194]),
+                "{w}x{h}: {}'s value {value:?}",
+                r.text
+            );
+        }
     }
 }
 
@@ -503,6 +630,8 @@ fn a_rows_icon_ends_left_of_its_name_in_every_pane() {
     };
     let mut found = std::collections::BTreeMap::new();
     let mut edges_seen = 0;
+    let time_page = spark_dialog::model::rows(&sub_fixture("clock-settings")).unwrap();
+    let pad_page = spark_dialog::model::rows(&sub_fixture("bar-pad")).unwrap();
     for points in [6.0, 10.0, 12.0, 13.0, 16.0, 18.0, 40.0] {
         let m = at_points(points);
         // the narrowest width each middle pane is drawn at: walked down a pixel at a time to where it goes
@@ -523,9 +652,40 @@ fn a_rows_icon_ends_left_of_its_name_in_every_pane() {
             let bar = a.view.clone();
             let mut views = vec![(View::Home, vec![]), (View::Dest(SETTINGS_DEST), vec![View::Home])];
             views.push((bar, vec![View::Home, View::Dest(SETTINGS_DEST)]));
+            // group one's pages: time & language (its facts), its time zone's list beside its rows, the minimized
+            // windows' page with four rows muted
+            let clock = a.providers.iter().position(|p| p.label == "clock").unwrap();
+            let bar_p = a.providers.iter().position(|p| p.label == "bar").unwrap();
+            let time = "spark-shell://clock/rows/settings".to_string();
+            let pad = "spark-shell://bar/rows/pad".to_string();
+            views.push((View::Folder(clock, time.clone()), vec![View::Home, View::Dest(SETTINGS_DEST)]));
+            views.push((View::Folder(clock, format!("{}clock:row:zone", spark_dialog::app::VALUES)), vec![]));
+            views.push((
+                View::Folder(bar_p, pad.clone()),
+                vec![View::Home, View::Dest(SETTINGS_DEST), View::Section(bar_p)],
+            ));
             for (view, came_from) in views {
                 (a.view, a.came_from) = (view.clone(), came_from);
-                for sel in 0..a.picks().len() {
+                if let View::Folder(p, uri) = &view {
+                    if uri.starts_with(spark_dialog::app::VALUES) {
+                        // the list as Enter on the time zone opens it, from time & language
+                        (a.view, a.came_from) = (View::Folder(*p, time.clone()), vec![View::Home, View::Dest(SETTINGS_DEST)]);
+                        a.folder = Some((*p, time.clone(), time_page.clone()));
+                        let zone = a
+                            .picks()
+                            .iter()
+                            .position(|it| matches!(it, spark_dialog::app::Item::Folder(i) if time_page.rows[*i].id == "clock:row:zone"));
+                        (a.in_list, a.sel) = (true, zone.expect("the time zone"));
+                        a.hint_key(spark_dialog::app::HintKey::Enter);
+                    } else {
+                        let rows = if *uri == pad { pad_page.clone() } else { time_page.clone() };
+                        a.folder = Some((*p, uri.clone(), rows));
+                    }
+                }
+                // a long list: its first rows and the one in use
+                let n = a.picks().len();
+                let sels: Vec<usize> = if n > 40 { (0..8).chain([a.sel]).collect() } else { (0..n).collect() };
+                for sel in sels {
                     (a.in_list, a.sel) = (true, sel);
                     let s = draw(&mut a, &m, w, h);
                     for st in &s.steps {
@@ -536,6 +696,7 @@ fn a_rows_icon_ends_left_of_its_name_in_every_pane() {
                             if beside && *tx >= *x && *tx < x + side {
                                 let name = match &view {
                                     View::Section(_) => "a page of settings".to_string(),
+                                    View::Folder(_, uri) => uri.clone(),
                                     v => format!("{v:?}"),
                                 };
                                 found
@@ -588,4 +749,47 @@ fn a_places_words_stay_whole_at_12_and_16_points() {
             assert!(said >= 5, "the places drawn at {points} points in {w}x{h}: {said}");
         }
     }
+}
+
+/// The sound page (group two) at the sizes the icon test walks: with each of its rows lit, in the window, the turned
+/// screen and full screen on his three screens, from 6 to 40 points, no title, value or player's name has a letter
+/// on a chevron or an icon.
+#[test]
+fn the_sound_pages_words_stand_clear_of_its_chevrons_and_icons() {
+    use spark_dialog::draw::Step;
+    let mut screens = vec![(600.0, 834.0), (1200.0, 1920.0)];
+    for (pw, ph) in [(1920.0, 1080.0), (1920.0, 1200.0), (2560.0, 1600.0)] {
+        for scale in [1.0_f64, 1.25, 1.5, 1.75, 2.0] {
+            screens.push(((pw / scale).round(), (ph / scale).round()));
+        }
+    }
+    let mut found = std::collections::BTreeMap::new();
+    for points in [6.0, 10.0, 12.0, 13.0, 16.0, 18.0, 40.0] {
+        let m = at_points(points);
+        for &(w, h) in &screens {
+            let mut a = tree_page("output", w, h);
+            (a.pane_fits, a.wide, a.wide3) = (scene::splits(&m, w), scene::wide(&m, w), scene::wide3(&m, w));
+            a.size = scene::size(&a, &m, w, h);
+            for sel in 0..a.picks().len() {
+                (a.in_list, a.sel, a.list_keys) = (true, sel, true);
+                let s = scene::build(&a, &nord(), &m, w, h, &[]);
+                for st in &s.steps {
+                    let Step::Sign { x, y, side, .. } = st else { continue };
+                    for t in &s.steps {
+                        let Step::Text { x: tx, y: ty, text, size, .. } = t else { continue };
+                        let adv = face_adv(points, *size);
+                        let lead = (text.len() - text.trim_start().len()) as f64 * adv;
+                        let (from, to) = (tx + lead, tx + lead + text.trim().chars().count() as f64 * adv);
+                        let beside = *ty < y + side && ty + m.ch > *y;
+                        if beside && !text.trim().is_empty() && from < x + side && to > *x {
+                            found
+                                .entry(format!("{w}x{h} at {points} points"))
+                                .or_insert_with(|| format!("{:?} from {from} to {to}, a sign {x} to {}", text.trim(), x + side));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(found.is_empty(), "words on a chevron or an icon: {found:#?}");
 }

@@ -54,7 +54,7 @@ machine_no_tool() {   # -> MACHINE_NO_TOOL as the help writes them, one line
 }
 machine_cmds() {   # -> spark-shell's commands as the help says them, a line a verb; the keys and idle left out
     usage | sed -n 's/^ *\(spark-shell [^ ].*\)$/\1/p' | sed 's/   *.*$//' \
-        | grep -E '^spark-shell (theme|font|layout|notes|reminders|desktop [a-z]+|bar|dialog)( |$)' | grep -vxE 'spark-shell desktop (portals|keys|idle .*|keyboard add .*|keyboard compose .*)|spark-shell theme (variant .*|check .*|publish .*|online .*|screens|rename .*|duplicate .*|color .*|colors .*|pointer .*|clock .*|pair .*|portrait .*|panel .*|loop .*|reel .*|install FILE|exhibition|keep NAME|let go NAME|export NAME spark-theme)' \
+        | grep -E '^spark-shell (theme|font|layout|notes|reminders|desktop [a-z]+|bar|dialog)( |$)' | grep -vxE 'spark-shell desktop (portals|keys|idle .*|keyboard add .*|keyboard osk .*|keyboard compose .*)|spark-shell theme (variant .*|check .*|publish .*|online .*|screens|rename .*|duplicate .*|color .*|colors .*|pointer .*|clock .*|pair .*|portrait .*|panel .*|loop .*|reel .*|install FILE|exhibition|keep NAME|let go NAME|export NAME spark-theme)' \
         | awk '
             { n = split($0, w, " "); key = w[2]; s = 3; if (key == "desktop") { key = key " " w[3]; s = 4 }
               alt = ""; for (i = s; i <= n; i++) alt = alt (alt == "" ? "" : " ") w[i]
@@ -83,7 +83,7 @@ machine_snd_kind() {   # machine_snd_kind NAME -> a paired Bluetooth device's ki
     if [ -n "$_msk" ]; then printf '%s' "$_msk"; return 0; fi
     case $1 in *HDMI*|*DisplayPort*) printf 'HDMI' ;; *USB*) printf 'USB' ;; esac
 }
-machine_snd_list() { snd_devices "$1" | LC_ALL=C sort -t "$TAB" -k1,1 | while IFS="$TAB" read -r _msn _msd; do _msw=$(machine_snd_kind "$_msn"); printf '%s%s\n' "$(machine_q "$_msn")" "${_msw:+ ($_msw)}"; done | machine_join; }   # machine_snd_list out|mic -> the devices by name, sorted, each with its kind
+machine_snd_list() { snd_devices "$1" | LC_ALL=C sort -t "$TAB" -k1,1 | while IFS="$TAB" read -r _msn _msd; do _msw=$(machine_snd_kind "$_msn"); printf '%s%s\n' "$(machine_q "$_msn")" "${_msw:+ ($_msw)}"; done | machine_join; }   # machine_snd_list output|microphone -> the devices by name, sorted, each with its kind
 machine_screens() {   # -> the screens: port, make and model (never the serial), place, turn and mode
     screens_json | jq -r --arg main "$(screen_main || :)" '
         [.[] | select(.name != null)] as $all | [$all[] | select(.active)] as $on
@@ -120,7 +120,7 @@ machine_facts() {   # -> the .facts lines
     printf -- '- spark-shell is this desktop: the bar at the top; home%s holds native actions and optional conversation.\n' "${_mkd:+ ($_mkd)}"
     _msc=$(machine_screens); [ -z "$_msc" ] || printf -- '- Screens: %s.\n' "$_msc"
     echo "- Workspaces: the bar names each N:GLYPH; $(wm_workspace_said)."
-    if [ -n "${SND:-}" ]; then printf -- '- Sound outputs: %s. Inputs: %s.\n' "$(machine_snd_list out | grep . || echo none)" "$(machine_snd_list mic | grep . || echo none)"
+    if [ -n "${SND:-}" ]; then printf -- '- Sound outputs: %s. Inputs: %s.\n' "$(machine_snd_list output | grep . || echo none)" "$(machine_snd_list microphone | grep . || echo none)"
     else echo '- Sound: no audio system answers.'; fi
     if [ -n "$_mbt" ]; then
         if [ -s "$TMP/machine.bt" ]; then printf -- '- Bluetooth, paired: %s.\n' "$(while IFS="$TAB" read -r _mbn _mbk; do printf '%s%s\n' "$(machine_q "$_mbn")" "${_mbk:+ ($_mbk)}"; done < "$TMP/machine.bt" | machine_join)"

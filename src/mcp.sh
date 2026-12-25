@@ -462,10 +462,12 @@ provide_resource_special() {   # provide_resource_special ID METHOD URI -- one s
                 [ "$3" != spark-shell://system/rows/running ] || provide_seen "$TMP/system.page" running
                 rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/system.page")"
             else rpc_error "$1" -32002 "no tool page at that uri"; fi ;;
-        clock:resources/read:spark-shell://clock/rows/zones)
-            rpc_result "$1" "$(provide_zone_rows | jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}')" ;;
-        clock:resources/read:spark-shell://clock/rows/settings)
-            rpc_result "$1" "$(provide_rows clock settings | jq -c --arg u "$3" '.rows |= map(select(.id | startswith("clock:row:timer-") | not)) | .short |= map(select(startswith("clock:row:timer-") | not)) | {contents: [{uri: $u, mimeType: "application/json", text: tojson}]}')" ;;   # the timers are the calendar's own rows
+        bar:resources/read:spark-shell://bar/rows/pad)   # the minimized windows, the bar page's subpage
+            provide_rows bar pad > "$TMP/rows.last"
+            rpc_result "$1" "$(jq -c --arg u "$3" --slurpfile T "$(lang_json)" "$ROW_KINDS$ROW_SAID"' kinded | sentenced($T[0]) | {contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/rows.last")" ;;
+        clock:resources/read:spark-shell://clock/rows/settings)   # time & language: the timers after the settings, apart, under no heading; no title of its own, so the path says settings / time & language
+            provide_rows clock settings > "$TMP/rows.last"
+            rpc_result "$1" "$(jq -c --arg u "$3" --slurpfile T "$(lang_json)" "$ROW_KINDS$ROW_SAID"' .rows |= map(if (.id | startswith("clock:row:timer-")) then .group = "" else . end) | .title = "" | kinded | sentenced($T[0]) | {contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/rows.last")" ;;
         *:resources/read:"spark-shell://$sec/page/"?*)
             if _pid=$(files_unb64 "${3#"spark-shell://$sec/page/"}") && provide_page "$sec" "$_pid" > "$TMP/rowpage.json" 2>/dev/null && [ -s "$TMP/rowpage.json" ]; then rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/rowpage.json")"
             else rpc_error "$1" -32002 "no page at that uri"; fi ;;
@@ -558,8 +560,8 @@ provide_call() {   # provide_call ID PARAMS -- a tool call: the arguments checke
     sec=$PROVIDE_PAGE
 }
 provide_borrowed() {   # provide_borrowed TOOL -- whether this page shows a row of another section's that runs TOOL: the low
-    # battery switches stand on the battery's page, their tools power's (line 084)
-    case $sec:$1 in bat:power_battery_warning|bat:power_battery_shutdown) return 0 ;; esac
+    # battery switches stand on the battery's page, their tools power's (line 084); the language on time & language's
+    case $sec:$1 in bat:power_battery_warning|bat:power_battery_shutdown|clock:language_use) return 0 ;; esac
     return 1
 }
 provide_call_run() {   # native preflight, execution and readback share one monitored lifetime
@@ -576,7 +578,7 @@ provide_call_run() {   # native preflight, execution and readback share one moni
     esac
     provide_call_step "$1" || return 0
     if [ "$_rc" -ne 0 ]; then provide_refuse "$1" "${_out:-$sec: $_title did not work}"; return 0; fi
-    case $_name in notes_add|reminders_*|out_level|out_adjust|out_mute|out_unmute|mic_level|mic_adjust|mic_mute|mic_unmute|window_focus|window_close)
+    case $_name in notes_add|reminders_*|output_volume|output_adjust|output_mute|output_unmute|microphone_volume|microphone_adjust|microphone_mute|microphone_unmute|window_focus|window_close)
         [ -s "$TMP/action.effect" ] || { provide_refuse "$1" 'the action may have happened, but its result could not be read back; check the current state before trying again' unconfirmed; return 0; } ;;
     esac
     provide_call_answer "$1"
@@ -612,7 +614,8 @@ provide_call_value() {   # provide_call_value ID -- _v the value, _plain the arg
     return 0
 }
 provide_call_listed() {   # provide_call_listed ID -- the rows the host has are the allowlist, unless the tool is free; false after a refusal.
-    # A pick's value is its own tool where it has one (the bar's place, output, input, language), else the step's setter.
+    # A pick's value is its own tool where it has one (the bar's place, output, input, language), else the step's setter;
+    # its own other steps count too (a chosen layout's remove).
     # A muted row offers only its more and its moves: its tool, step, switch and look do nothing now (the minimized
     # windows' sizes on the bar, what needs spark where spark is not)
     PANEL_ROW_MATCHED=''
@@ -621,11 +624,12 @@ provide_call_listed() {   # provide_call_listed ID -- the rows the host has are 
     if [ -z "$_quick" ]; then
         [ -s "$TMP/rows.last" ] || provide_rows "$PROVIDE_PAGE" > "$TMP/rows.last"
         cat "$TMP/rows.last" > "$TMP/rows.json"
+        [ "$sec" != bar ] || provide_rows bar pad >> "$TMP/rows.json"   # the minimized windows' page counts too
         if [ "$sec" = theme ]; then   # the wallpaper rows count too
             [ -s "$TMP/wall.last" ] || provide_wall_rows > "$TMP/wall.last"
             cat "$TMP/wall.last" >> "$TMP/rows.json"
         fi
-        jq -e -s --arg n "$_name" --argjson a "$_plain" 'any(.[] | ((.rows // [])[] | (if .muted then {more, place} else . end) | .tool, (.more // [])[], (.step // empty | . as $s | $s.values[] | . as $v | if $v.tool != null then $v.tool elif $s.set != null then ($s.set | .arguments[$s.key] = $v.sent) else empty end), .switch.turn_on, .switch.turn_off, .place.up, .place.down, .look), .look_back | select(. != null); .name == $n and .arguments == $a)' "$TMP/rows.json" >/dev/null 2>&1 \
+        jq -e -s --arg n "$_name" --argjson a "$_plain" 'any(.[] | ((.rows // [])[] | (if .muted then {more, place} else . end) | .tool, (.more // [])[], (.step // empty | . as $s | $s.values[] | . as $v | if $v.tool != null then $v.tool elif $s.set != null then ($s.set | .arguments[$s.key] = $v.sent) else empty end, ($v.more // [])[]), .switch.turn_on, .switch.turn_off, .place.up, .place.down, .look), .look_back | select(. != null); .name == $n and .arguments == $a)' "$TMP/rows.json" >/dev/null 2>&1 \
             && PANEL_ROW_MATCHED=1
     fi
     [ -n "$_quick$PANEL_ROW_MATCHED" ] || provide_in_use "$sec" "$_name" "${_arg:-$_act}" \

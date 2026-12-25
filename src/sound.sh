@@ -280,26 +280,26 @@ wp_graph() {
            | [$r.direction, $d.id, ($d.info.props["object.serial"] // ""), $r.index, $p, $now, $cd, ($node // ""), $on,
               (($who | text) + " (" + ($r.description // $r.name // "" | text) + ")")] | @tsv)' 2>/dev/null || :
 }
-wp_route() { if [ "$1" = out ]; then wp_routes Output; else wp_routes Input; fi | awk -F '\t' -v r="$2" '$1 ":" $3 == r { print; exit }'; }   # wp_route out|mic DEV:ROUTE -> its wp_routes line, fresh
-wp_route_moves() { wp_route "$1" "$2" | awk -F '\t' '$4 != $5 { print $1 "\t" $2 "\t" $5 }'; }   # wp_route_moves out|mic DEV:ROUTE -> DEV<tab>SERIAL<tab>PROFILE, the card's profile now, where picking the port moves it
+wp_route() { if [ "$1" = output ]; then wp_routes Output; else wp_routes Input; fi | awk -F '\t' -v r="$2" '$1 ":" $3 == r { print; exit }'; }   # wp_route output|microphone DEV:ROUTE -> its wp_routes line, fresh
+wp_route_moves() { wp_route "$1" "$2" | awk -F '\t' '$4 != $5 { print $1 "\t" $2 "\t" $5 }'; }   # wp_route_moves output|microphone DEV:ROUTE -> DEV<tab>SERIAL<tab>PROFILE, the card's profile now, where picking the port moves it
 wp_card() { read_once wp.graph wp_graph | awk -F '\t' -v d="$1" '($1 == "Output" || $1 == "Input") && $2 == d { print $3 "\t" $6; exit }'; }   # wp_card DEV -> SERIAL<tab>PROFILE, the card's profile now
 # wp_card_back DEV<tab>SERIAL<tab>PROFILE LEFT -- the card on PROFILE again, if it is still that card and still on LEFT,
 # the profile the pick left it on: one picked since is the person's, and kept
 wp_card_back() {
     _wcv=$(printf '%s' "$1" | cut -f1); _wcp=$(printf '%s' "$1" | cut -f3)
     case $_wcv in ''|*[!0-9]*) _wcp='' ;; esac
-    case $_wcp in ''|*[!0-9]*) echo "$(tl "its card's record is not one of ours; nothing changed")"; return 1 ;; esac
+    case $_wcp in ''|*[!0-9]*) echo "$(tl 'not a spark-shell record, nothing changed')"; return 1 ;; esac
     _wcb=$(wp_card "$_wcv")
     [ "${_wcb%%"$TAB"*}" = "$(printf '%s' "$1" | cut -f2)" ] && [ "${_wcb#*"$TAB"}" != "$_wcp" ] || return 0   # gone, another card under its number, or on it
-    [ -n "$2" ] && [ "${_wcb#*"$TAB"}" = "$2" ] || { echo "$(tl "its card's profile changed; those changes are preserved")"; return 1; }
+    [ -n "$2" ] && [ "${_wcb#*"$TAB"}" = "$2" ] || { echo "$(tl "the card's profile changed, that change kept")"; return 1; }
     printf unconfirmed > "$TMP/action.status" || return 1
-    pw-cli set-param "$_wcv" Profile "{ index: $_wcp, save: true }" >/dev/null 2>&1 || { echo "$(tl 'its card did not take its profile back; nothing changed')"; return 1; }
+    pw-cli set-param "$_wcv" Profile "{ index: $_wcp, save: true }" >/dev/null 2>&1 || { echo "$(tl 'the card kept its profile, nothing changed')"; return 1; }
 }
-# wp_route_use out|mic DEV:ROUTE -- the card's profile that has the port, then the port, then its node the default; each
+# wp_route_use output|microphone DEV:ROUTE -- the card's profile that has the port, then the port, then its node the default; each
 # set as GNOME sets it, kept by WirePlumber for the next start (save). A profile's nodes come a moment after it is set.
 # Where it does not come, the card goes back to the profile it had, and its old node back to the default
 wp_route_use() {
-    _wru=$(wp_route "$1" "$2"); [ -n "$_wru" ] || { echo "$(tl 'that %s is gone; pick one in the list' "$1")"; return 1; }
+    _wru=$(wp_route "$1" "$2"); [ -n "$_wru" ] || { if [ "$1" = output ]; then echo "$(tl 'that output device is gone -- select one in the list')"; else echo "$(tl 'that microphone is gone -- select one in the list')"; fi; return 1; }
     _wrv=${2%%:*}; _wri=${2#*:}; _wrp=$(printf '%s' "$_wru" | cut -f4); _wrb=$(printf '%s' "$_wru" | cut -f5); _wrc=$(printf '%s' "$_wru" | cut -f6); _wrw=$(printf '%s' "$_wru" | cut -f9)
     if [ "$_wrp" = "$_wrb" ]; then _wrb=''
     else pw-cli set-param "$_wrv" Profile "{ index: $_wrp, save: true }" >/dev/null 2>&1 || { echo "$(tl 'its card did not take the profile %s needs; nothing changed' "$_wrw")"; return 1; }; fi
@@ -404,7 +404,7 @@ al_theirs() {   # -> the user's file that sets pcm.!default
     { echo "$HOME/.asoundrc"; sed -n 's/^ *<\([~/][^>]*\)>.*$/\1/p' "$HOME/.asoundrc" | sed "s|^~/|$HOME/|"; } | while IFS= read -r f; do if grep -qs '^ *pcm\.!default' "$f"; then printf '%s\n' "$f"; exit 0; fi; done | grep .   # grep .: the loop alone exits 0 when none
 }
 al_theirs_said() {   # al_theirs_said FILE -> the sentence naming it
-    case $1 in "$HOME/.asoundrc") echo "your ~/.asoundrc picks the sound device" ;; *) echo "${1#"$HOME/"} picks the sound device, read by your ~/.asoundrc" | sed 's|^\([^/~]\)|~/\1|' ;; esac
+    case $1 in "$HOME/.asoundrc") echo "$(tl 'your ~/.asoundrc picks the device')" ;; *) echo "$(tl '%s picks the device, through your ~/.asoundrc' "$(printf '%s' "${1#"$HOME/"}" | sed 's|^\([^/~]\)|~/\1|')")" ;; esac
 }
 # bluez-alsa: A2DP plays, SCO listens
 al_bt() {   # al_bt p|c -> NAME<tab>DEV per device that plays | listens
@@ -460,25 +460,25 @@ snd_mic_now() {
             if ctl=$(al_control "$c" c); then printf '%s\n%s\n%s\n%s\n' "$(al_name "$c")" "$live" "$(al_muted "$c" "$ctl")" "$(al_level "$c" "$ctl")"; else printf '%s\n%s\n0\n-\n' "$(al_name "$c")" "$live"; fi ;;
     esac
 }
-snd_set() {   # snd_set out|mic LEVEL|+5|-5|mute|muted|unmuted (mute toggles)
+snd_set() {   # snd_set output|microphone LEVEL|+5|-5|mute|muted|unmuted (mute toggles)
     SND=${SND:-$(snd_tool)}
     t=$1; shift
     case $SND in
-        wpctl) n=@DEFAULT_AUDIO_SINK@; [ "$t" = out ] || n=@DEFAULT_AUDIO_SOURCE@
+        wpctl) n=@DEFAULT_AUDIO_SINK@; [ "$t" = output ] || n=@DEFAULT_AUDIO_SOURCE@
             n=${SND_TARGET_ID:-$n}
             case $1 in
                 mute) wpctl set-mute "$n" toggle ;; muted) wpctl set-mute "$n" 1 ;; unmuted) wpctl set-mute "$n" 0 ;;
                 +*|-*) wpctl set-volume -l 1.0 "$n" "${1#[+-]}%${1%"${1#?}"}" ;;
                 *) wpctl set-volume -l "$(LC_ALL=C awk -v v="$1" 'BEGIN { if (v > 100) printf "%.2f", v / 100; else printf "1.0" }')" "$n" "$1%" ;;   # above 100 only to keep a level another mixer set
             esac ;;
-        pactl) k=sink; n=@DEFAULT_SINK@; [ "$t" = out ] || { k=source; n=@DEFAULT_SOURCE@; }
+        pactl) k=sink; n=@DEFAULT_SINK@; [ "$t" = output ] || { k=source; n=@DEFAULT_SOURCE@; }
             n=${SND_TARGET_ID:-$n}
             case $1 in
                 mute) pactl "set-$k-mute" "$n" toggle ;; muted) pactl "set-$k-mute" "$n" 1 ;; unmuted) pactl "set-$k-mute" "$n" 0 ;;
                 +*|-*) pactl "set-$k-volume" "$n" "${1#[+-]}%${1%"${1#?}"}" ;;   # 5%+ / 5%-
                 *) pactl "set-$k-volume" "$n" "$1%" ;;
             esac ;;
-        alsa) k=p; [ "$t" = out ] || k=c
+        alsa) k=p; [ "$t" = output ] || k=c
             if [ -n "$(al_bt_routed "$k")" ]; then
                 ctl=$(al_bt_ctl "$k") || return 1
                 off=mute; on=unmute; [ "$k" = p ] || { off=nocap; on=cap; }
@@ -489,7 +489,7 @@ snd_set() {   # snd_set out|mic LEVEL|+5|-5|mute|muted|unmuted (mute toggles)
                 esac
                 return $?
             fi
-            if [ "$t" = out ]; then c=$(al_out); else c=$(al_mic); fi
+            if [ "$t" = output ]; then c=$(al_out); else c=$(al_mic); fi
             c=${SND_TARGET_ID:-$c}
             [ -n "$c" ] && ctl=$(al_control "$c" "$k") || return 1
             off=mute; on=unmute; [ "$k" = p ] || { off=nocap; on=cap; }   # capture: amixer says cap and nocap, not mute
@@ -501,11 +501,11 @@ snd_set() {   # snd_set out|mic LEVEL|+5|-5|mute|muted|unmuted (mute toggles)
         *) return 1 ;;
     esac >/dev/null 2>&1
 }
-snd_why() {   # snd_why out|mic LINES -> why it cannot be muted or set, from snd_out's or snd_mic's LINES; nothing when it can
-    [ -n "${SND:-}" ] || { echo "$(tl 'no audio system found')"; return 0; }
-    [ -n "$2" ] || { if [ "$1" = out ]; then echo "$(tl 'no output found')"; else echo "$(tl 'no microphone found')"; fi; return 0; }
-    if [ "$1" = out ]; then _sl=$(printf '%s\n' "$2" | sed -n 2p); else _sl=$(printf '%s\n' "$2" | sed -n 4p); fi
-    [ "$_sl" != - ] && [ -n "$_sl" ] || echo "$(tl '%s has no volume control here, so it cannot be muted or set' "$(printf '%s\n' "$2" | sed -n 1p)")"
+snd_why() {   # snd_why output|microphone LINES -> why it cannot be muted or set, from snd_out's or snd_mic's LINES; nothing when it can
+    [ -n "${SND:-}" ] || { echo "$(tl 'no audio system')"; return 0; }
+    [ -n "$2" ] || { if [ "$1" = output ]; then echo "$(tl 'no output device')"; else echo "$(tl 'no microphone')"; fi; return 0; }
+    if [ "$1" = output ]; then _sl=$(printf '%s\n' "$2" | sed -n 2p); else _sl=$(printf '%s\n' "$2" | sed -n 4p); fi
+    [ "$_sl" != - ] && [ -n "$_sl" ] || echo "$(tl '%s has no volume control here' "$(printf '%s\n' "$2" | sed -n 1p)")"
 }
 # Intel's laptops since about 2019 play through a signal processor in the chip, whose firmware (Sound Open Firmware) is a
 # package of its own. A chip newer than that package, or no package, makes no sound card and nothing says why: Debian 13's
@@ -527,37 +527,44 @@ snd_firmware_why() (   # -> the likely cause, a line; then what to do, a line. I
     [ -n "${DISTRO:-}" ] || pm_detect
     _sfp=$(snd_firmware_pkg)
     if [ -n "$_sfp" ] && pkg_installed "$_sfp"; then
-        echo "$(tl 'intel sound hardware and no sound card: its firmware is likely older than the chip')"
-        if [ "$DISTRO" = debian ]; then echo "$(tl "install a newer %s than your release came with, and restart" "$_sfp")"
-        else echo "$(tl 'update the system, %s and the kernel with it, and restart' "$_sfp")"; fi
+        echo "$(tl 'no sound card: Intel chip firmware likely too old')"
+        if [ "$DISTRO" = debian ]; then echo "$(tl 'install a newer %s than your release has, then restart' "$_sfp")"
+        else echo "$(tl 'update the system, %s and the kernel, then restart' "$_sfp")"; fi
     else
-        echo "$(tl 'intel sound hardware and no sound card: its firmware is likely missing')"
-        if [ -n "$_sfp" ]; then echo "$(tl 'install %s and restart' "$_sfp")"; else echo "$(tl "install your system's Sound Open Firmware package and restart")"; fi
+        echo "$(tl 'no sound card: Intel chip firmware likely missing')"
+        if [ -n "$_sfp" ]; then echo "$(tl 'install %s, then restart' "$_sfp")"; else echo "$(tl 'install Sound Open Firmware, then restart')"; fi
     fi
 )
-snd_settable() {   # snd_settable out|mic -> 0, or why not and exit 1
+snd_settable() {   # snd_settable output|microphone -> 0, or why not and exit 1
     SND=${SND:-$(snd_tool)}
-    if [ "$1" = out ]; then _so=$(snd_out); else _so=$(snd_mic); fi
+    if [ "$1" = output ]; then _so=$(snd_out); else _so=$(snd_mic); fi
     _sw=$(snd_why "$1" "$_so"); [ -n "$_sw" ] || return 0
-    echo "$1: $_sw"; return 1
+    echo "$_sw"; return 1
 }
-snd_apply_raw() {   # snd_apply out|mic LEVEL|muted|unmuted -> the state read back
+snd_apply_raw() {   # snd_apply output|microphone LEVEL|muted|unmuted -> the state read back
     printf unconfirmed > "$TMP/action.status" || return 1
-    snd_set "$1" "$2" || { echo "$(tl '%s could not be changed; check its current state' "$1")"; return 1; }
+    snd_set "$1" "$2" || { if [ "$1" = output ]; then echo "$(tl 'output not changed -- check it')"; else echo "$(tl 'microphone not changed -- check it')"; fi; return 1; }
     read_once_end
-    if [ "$1" = out ]; then _sa=$(snd_out); _sl=$(printf '%s\n' "$_sa" | sed -n 2p)
+    if [ "$1" = output ]; then _sa=$(snd_out); _sl=$(printf '%s\n' "$_sa" | sed -n 2p)
     else _sa=$(snd_mic); _sl=$(printf '%s\n' "$_sa" | sed -n 4p); fi
     _sn=$(printf '%s\n' "$_sa" | sed -n 1p); _sm=$(printf '%s\n' "$_sa" | sed -n 3p)
-    case $_sl:$_sm in *:0|*:1) ;; *) echo "$(tl '%s changed, but its current state could not be verified' "$1")"; return 1 ;; esac
-    case $_sl in ''|*[!0-9]*) echo "$(tl '%s changed, but its level could not be read back' "$1")"; return 1 ;; esac
-    case $2:$_sm in muted:0|unmuted:1) echo "$(tl '%s is not %s: the audio system did not take it' "$1" "$2")"; return 1 ;; esac
+    case $_sl:$_sm in *:0|*:1) ;; *) if [ "$1" = output ]; then echo "$(tl 'output changed, not confirmed')"; else echo "$(tl 'microphone changed, not confirmed')"; fi; return 1 ;; esac
+    case $_sl in ''|*[!0-9]*) if [ "$1" = output ]; then echo "$(tl 'output changed, volume not confirmed')"; else echo "$(tl 'microphone changed, volume not confirmed')"; fi; return 1 ;; esac
+    case $1:$2:$_sm in
+        output:muted:0) echo "$(tl 'output still not muted')"; return 1 ;; output:unmuted:1) echo "$(tl 'output still muted')"; return 1 ;;
+        microphone:muted:0) echo "$(tl 'microphone still not muted')"; return 1 ;; microphone:unmuted:1) echo "$(tl 'microphone still muted')"; return 1 ;;
+    esac
     case $2 in muted|unmuted) ;; *)
         # mixers quantize: one point of slack
         _sd=$((_sl - $2)); [ "$_sd" -ge -1 ] && [ "$_sd" -le 1 ] || {
-            echo "$(tl '%s is at %s%%, not the requested %s%%; the audio system did not take that level' "$1" "$_sl" "$2")"; return 1;
+            if [ "$1" = output ]; then echo "$(tl 'output volume is %d%%, not %d%% -- the audio system kept it' "$_sl" "$2")"
+            else echo "$(tl 'microphone volume is %d%%, not %d%% -- the audio system kept it' "$_sl" "$2")"; fi; return 1;
         } ;;
     esac
-    case $2 in muted|unmuted) echo "$1 $2" ;; *) echo "$1 at $_sl%" ;; esac
+    case $1:$2 in
+        output:muted) echo "$(tl 'output muted')" ;; output:unmuted) echo "$(tl 'output unmuted')" ;; output:*) echo "$(tl 'output volume %d%%' "$_sl")" ;;
+        microphone:muted) echo "$(tl 'microphone muted')" ;; microphone:unmuted) echo "$(tl 'microphone unmuted')" ;; *) echo "$(tl 'microphone volume %d%%' "$_sl")" ;;
+    esac
     [ -z "${PROVIDE_EFFECT:-}" ] || jq -cn --arg id "$1" --arg title "$_sn" --arg operation "$2" --argjson level "$_sl" --argjson muted "$_sm" \
         '{kind:"sound", id:$id, title:$title, operation:$operation, level:$level, muted:($muted == 1)}' > "$TMP/action.effect"
 }
@@ -569,19 +576,19 @@ snd_adjust() { snd_apply "$1" "adjust:$2"; }
 snd_identity() {   # the current native target, never a display label alone
     SND=${SND:-$(snd_tool)}
     case $SND in
-        wpctl) _sis=Sinks; [ "$1" = out ] || _sis=Sources
+        wpctl) _sis=Sinks; [ "$1" = output ] || _sis=Sources
             _sir=$(wp_rows "$_sis" | awk -F '\t' '$1 == 1 {row=$0; count++} END {if (count == 1) print row}')
             _sid=$(printf '%s' "$_sir" | cut -f2); _sin=$(printf '%s' "$_sir" | cut -f3)
             # PipeWire IDs can be recycled. The object serial distinguishes a replacement.
             _siserial=$(wpctl inspect "$_sid" 2>/dev/null | sed -n 's/^[ *]*object.serial = "\([0-9]*\)".*/\1/p')
             case $_siserial in ''|*[!0-9]*) return 1 ;; esac ;;
-        pactl) _sik=sink; [ "$1" = out ] || _sik=source
+        pactl) _sik=sink; [ "$1" = output ] || _sik=source
             _sid=$(pactl "get-default-$_sik" 2>/dev/null); _sin=$(pa_desc "${_sik}s" "$_sid"); _siserial='' ;;
-        alsa) _sik=p; [ "$1" = out ] || _sik=c
+        alsa) _sik=p; [ "$1" = output ] || _sik=c
             _sid=$(al_bt_routed "$_sik"); _siserial=''
             if [ -n "$_sid" ]; then _sin=$(al_bt_ctl "$_sik") || return 1
             else
-                if [ "$1" = out ]; then _sid=$(al_out); else _sid=$(al_mic); fi
+                if [ "$1" = output ]; then _sid=$(al_out); else _sid=$(al_mic); fi
                 _sin=$(al_cards | awk -F '\t' -v n="$_sid" '$1 == n {print $2}')
             fi ;;
         *) return 1 ;;
@@ -590,7 +597,7 @@ snd_identity() {   # the current native target, never a display label alone
     jq -cn --arg backend "$SND" --arg id "$_sid" --arg name "$_sin" --arg serial "$_siserial" '{backend:$backend,id:$id,name:$name,serial:$serial}'
 }
 snd_state() {   # only fields audio operations own
-    if [ "$1" = out ]; then _sso=$(snd_out); _ssl=$(printf '%s' "$_sso" | sed -n 2p)
+    if [ "$1" = output ]; then _sso=$(snd_out); _ssl=$(printf '%s' "$_sso" | sed -n 2p)
     else _sso=$(snd_mic); _ssl=$(printf '%s' "$_sso" | sed -n 4p); fi
     _ssm=$(printf '%s' "$_sso" | sed -n 3p)
     case $_ssl in ''|*[!0-9]*) return 1 ;; esac
@@ -603,15 +610,15 @@ snd_change() (   # under sound.lock; child-local variables and caches
     case $2 in restore:*)
         if receipt_get "${2#restore:}" "sound-route:$1" >/dev/null; then snd_switch "$@"; exit $?; fi ;;
     esac
-    _sound_target=$(snd_identity "$1") && _sound_before=$(snd_state "$1") || { echo "$(tl '%s: current audio target could not be read; nothing changed' "$1")"; exit 1; }
+    _sound_target=$(snd_identity "$1") && _sound_before=$(snd_state "$1") || { if [ "$1" = output ]; then echo "$(tl 'output not read, nothing changed')"; else echo "$(tl 'microphone not read, nothing changed')"; fi; exit 1; }
     _sound_value=$2
     case $2 in
         restore:*)
-            _sound_record=$(receipt_get "${2#restore:}" "sound:$1") || { echo "$(tl 'that sound receipt is not available')"; exit 1; }
+            _sound_record=$(receipt_get "${2#restore:}" "sound:$1") || { echo "$(tl 'no such undo')"; exit 1; }
             _sound_field=$(printf '%s' "$_sound_record" | jq -r '.after | keys[0]')
             case $_sound_field in level|muted) ;; *) exit 1 ;; esac
             printf '%s' "$_sound_record" | jq -e --argjson target "$_sound_target" --argjson now "$_sound_before" '.target == $target and (.after | to_entries | all(.[]; .value == $now[.key]))' >/dev/null \
-                || { echo "$(tl 'sound changed since this receipt; those changes are preserved')"; exit 1; }
+                || { echo "$(tl 'sound changed since, that change kept')"; exit 1; }
             _sound_value=$(printf '%s' "$_sound_record" | jq -r --arg field "$_sound_field" '.before[$field]')
             if [ "$_sound_field" = muted ]; then if [ "$_sound_value" = 1 ]; then _sound_value=muted; else _sound_value=unmuted; fi; fi ;;
         mute) if [ "$(printf '%s' "$_sound_before" | jq -r .muted)" = 1 ]; then _sound_value=unmuted; else _sound_value=muted; fi ;;
@@ -627,14 +634,14 @@ snd_change() (   # under sound.lock; child-local variables and caches
             _sound_field=level; _sound_expected=$(jq -cn --argjson level "$_sound_value" '{level:$level}') ;;
     esac
     _sound_prior=$(printf '%s' "$_sound_before" | jq -c --arg f "$_sound_field" '{($f):.[$f]}')
-    _sound_token=$(receipt_begin "sound:$1" "$_sound_target" "$_sound_prior" "$_sound_expected") || { echo "$(tl 'sound recovery record could not be written; nothing changed')"; exit 1; }
+    _sound_token=$(receipt_begin "sound:$1" "$_sound_target" "$_sound_prior" "$_sound_expected") || { echo "$(tl 'undo record not written, nothing changed')"; exit 1; }
     read_once_end
-    [ "$(snd_identity "$1")" = "$_sound_target" ] && [ "$(snd_state "$1")" = "$_sound_before" ] || { echo "$(tl 'sound changed before apply; inspect it again')"; exit 1; }
+    [ "$(snd_identity "$1")" = "$_sound_target" ] && [ "$(snd_state "$1")" = "$_sound_before" ] || { echo "$(tl 'sound changed meanwhile -- try again')"; exit 1; }
     SND_TARGET_ID=$(printf '%s' "$_sound_target" | jq -r .id)
     snd_apply_raw "$1" "$_sound_value" > "$TMP/sound.said" || { cat "$TMP/sound.said"; exit 1; }   # it reads the state again after the change
-    [ "$(snd_identity "$1")" = "$_sound_target" ] || { echo "$(tl 'the audio target changed during apply; the result is unconfirmed')"; exit 1; }
+    [ "$(snd_identity "$1")" = "$_sound_target" ] || { echo "$(tl 'device changed meanwhile, not confirmed')"; exit 1; }
     _sound_after=$(snd_state "$1" | jq -ce --arg f "$_sound_field" '{($f):.[$f]}') || exit 1
-    receipt_finish "$_sound_token" "$_sound_after" || { echo "$(tl 'sound changed, but its recovery record could not be completed')"; exit 1; }
+    receipt_finish "$_sound_token" "$_sound_after" || { echo "$(tl 'sound changed, undo record not complete')"; exit 1; }
     if [ "$_sound_prior" != "$_sound_after" ]; then printf '%s' "$_sound_token" > "$TMP/sound.undo"
     else : > "$TMP/no-undo"; fi
     cat "$TMP/sound.said"
@@ -642,11 +649,11 @@ snd_change() (   # under sound.lock; child-local variables and caches
 
 
 # --- sound
-snd_devices() { read_once "snd.devices.$1" snd_devices_now "$1"; }   # snd_devices out|mic -> NAME<tab>DEFAULT(1/0) per device
+snd_devices() { read_once "snd.devices.$1" snd_devices_now "$1"; }   # snd_devices output|microphone -> NAME<tab>DEFAULT(1/0) per device
 snd_devices_now() { snd_choices "$1" | cut -f1,2; }
 snd_choices() {   # NAME DEFAULT REFERENCE; references are native identifiers, names need not be unique
     case $SND in
-        wpctl) _s=Sinks; _sd=Output; [ "$1" = out ] || { _s=Sources; _sd=Input; }
+        wpctl) _s=Sinks; _sd=Output; [ "$1" = output ] || { _s=Sources; _sd=Input; }
             # a node a card's port makes is chosen by its port; the ports after the other nodes, in the card's order, so a
             # pick moves the dot and no row
             wp_routes "$_sd" > "$TMP/wp.ports" || :
@@ -655,12 +662,12 @@ snd_choices() {   # NAME DEFAULT REFERENCE; references are native identifiers, n
                 $2 in at { star[at[$2]] = $1; next }
                 { print $3 "\t" $1 "\tid:" $2 }
                 END { for (i = 1; i <= n; i++) { split(port[i], f, "\t"); print f[9] "\t" (i in star ? star[i] : 0) "\troute:" f[1] ":" f[3] } }' ;;
-        pactl) _k=sinks; _d=$(pactl get-default-sink 2>/dev/null); [ "$1" = out ] || { _k=sources; _d=$(pactl get-default-source 2>/dev/null); }
+        pactl) _k=sinks; _d=$(pactl get-default-sink 2>/dev/null); [ "$1" = output ] || { _k=sources; _d=$(pactl get-default-source 2>/dev/null); }
             pactl list short "$_k" 2>/dev/null | cut -f2 | while IFS= read -r s; do
                 case $s in *.monitor) continue ;; esac
                 n=$(pa_desc "$_k" "$s"); d=0; [ "$s" != "$_d" ] || d=1; printf '%s\t%s\tid:%s\n' "${n:-$s}" "$d" "$s"
             done ;;
-        alsa) _k=p; _d=$(al_default); [ -n "$_d" ] || _d=$(al_out); [ "$1" = out ] || _k=c
+        alsa) _k=p; _d=$(al_default); [ -n "$_d" ] || _d=$(al_out); [ "$1" = output ] || _k=c
             _b=$(al_bt_routed "$_k"); [ -z "$_b" ] || _d=''
             for c in $(al_with "$_k"); do d=0; [ "$c" != "$_d" ] || d=1; printf '%s\t%s\tid:card:%s\n' "$(al_name "$c")" "$d" "$c"; done
             al_bt "$_k" | while IFS="$TAB" read -r n v; do d=0; [ "$v" != "$_b" ] || d=1; printf '%s\t%s\tid:bt:%s\n' "$n" "$d" "$v"; done ;;
@@ -671,7 +678,7 @@ snd_choices() {   # NAME DEFAULT REFERENCE; references are native identifiers, n
 snd_bt_silent() {
     case ${SND:-} in wpctl|pactl) ;; *) return 0 ;; esac
     command -v bluetoothctl >/dev/null 2>&1 && bt_running || return 0
-    if [ "$SND" = wpctl ]; then _sbo=$(wp_rows Sinks | cut -f3); else _sbo=$(snd_devices out | cut -f1); fi   # what gives sound now, not a port a profile would
+    if [ "$SND" = wpctl ]; then _sbo=$(wp_rows Sinks | cut -f3); else _sbo=$(snd_devices output | cut -f1); fi   # what gives sound now, not a port a profile would
     bt_list | awk -F '\t' '$4 == 1 { print $1 "\t" $2 }' | while IFS="$TAB" read -r _sbm _sbn; do
         case $(machine_bt_kind "$_sbm") in speaker|headphones|headset) ;; *) continue ;; esac
         printf '%s\n' "$_sbo" | grep -qF -- "${_sbn% (??:??)}" || printf '%s\n' "$_sbn"
@@ -681,7 +688,7 @@ snd_use() {
     mkdir_private "$STATE_DIR" || return 1
     locked "$STATE_DIR/sound.lock" sound 5 snd_switch "$@"
 }
-snd_choice() {   # out|mic NAME|id:N|@default -> one revalidated native identity
+snd_choice() {   # output|microphone NAME|id:N|@default -> one revalidated native identity
     _sch=$(snd_choices "$1" | LOWER=$(panel_lower "$2") PICK="$2" awk -F '\t' '
         ENVIRON["PICK"] == "@default" {if ($2 == 1) {row=$0; n++}; next}
         $3 == ENVIRON["PICK"] {exact=$0; ne++}
@@ -699,18 +706,18 @@ snd_choice() {   # out|mic NAME|id:N|@default -> one revalidated native identity
     esac
     jq -cn --arg ref "$_schref" --arg name "$(printf '%s' "$_sch" | cut -f1)" --arg backend "$SND" --arg serial "$_schserial" '{ref:$ref,name:$name,backend:$backend,serial:$serial}'
 }
-snd_select() {   # out|mic resolved-reference -- called only after identity revalidation
+snd_select() {   # output|microphone resolved-reference -- called only after identity revalidation
     case $SND in
         wpctl) case $2 in route:*) wp_route_use "$1" "${2#route:}" ;; *) wpctl set-default "${2#id:}" >/dev/null 2>&1 ;; esac ;;
-        pactl) _ssv=set-default-sink; [ "$1" = out ] || _ssv=set-default-source
+        pactl) _ssv=set-default-sink; [ "$1" = output ] || _ssv=set-default-source
             pactl "$_ssv" "${2#id:}" >/dev/null 2>&1 ;;
         alsa) _ssc=$(al_default); [ -n "$_ssc" ] || _ssc=$(al_first p)
             _ssp=$(al_bt_routed p); _ssm=$(al_bt_routed c)
             case $1:$2 in
-                out:id:card:*) _ssc=${2#id:card:}; _ssp='' ;;
-                mic:id:card:*) [ "${2#id:card:}" = "$_ssc" ] || { echo "$(tl "on plain ALSA the mic follows the output's card")"; return 1; }; _ssm='' ;;
-                out:id:bt:*) _ssp=${2#id:bt:} ;;
-                mic:id:bt:*) _ssm=${2#id:bt:} ;;
+                output:id:card:*) _ssc=${2#id:card:}; _ssp='' ;;
+                microphone:id:card:*) [ "${2#id:card:}" = "$_ssc" ] || { echo "$(tl "on plain ALSA the microphone follows the output's card")"; return 1; }; _ssm='' ;;
+                output:id:bt:*) _ssp=${2#id:bt:} ;;
+                microphone:id:bt:*) _ssm=${2#id:bt:} ;;
                 *) return 1 ;;
             esac
             al_write "$_ssc" "$_ssp" "$_ssm" ;;
@@ -720,16 +727,16 @@ snd_select() {   # out|mic resolved-reference -- called only after identity reva
 snd_switch() (
     ROWS_READ=$TMP/snd-once; read_once_end   # each probe asked once until the next change
     SND=${SND:-$(snd_tool)}
-    _switch_before=$(snd_choice "$1" @default) || { echo "$(tl 'the current audio device is not available')"; exit 1; }
+    _switch_before=$(snd_choice "$1" @default) || { echo "$(tl 'device not available now')"; exit 1; }
     _switch_card=''; _switch_left=''
     case $2 in
         restore:*)
             _switch_record=$(receipt_get "${2#restore:}" "sound-route:$1") || exit 1
-            [ "$(printf '%s' "$_switch_record" | jq -c .after.selection)" = "$_switch_before" ] || { echo "$(tl 'the selected audio device changed; those changes are preserved')"; exit 1; }
+            [ "$(printf '%s' "$_switch_record" | jq -c .after.selection)" = "$_switch_before" ] || { echo "$(tl 'device changed, its change kept')"; exit 1; }
             _switch_target=$(printf '%s' "$_switch_record" | jq -c .before.selection)
             _switch_card=$(printf '%s' "$_switch_record" | jq -r '.before.card // empty | [.dev, .serial, .profile] | @tsv')   # the profile the pick moved its card off
             _switch_left=$(printf '%s' "$_switch_record" | jq -r '.after.card.profile // empty') ;;   # and the one it left the card on
-        *) _switch_target=$(snd_choice "$1" "$2") || { echo "$(tl 'no unique %s named %s; select its device in the list' "$1" "$2")"; exit 1; } ;;
+        *) _switch_target=$(snd_choice "$1" "$2") || { if [ "$1" = output ]; then echo "$(tl 'no single output device named %s -- select it in the list' "$2")"; else echo "$(tl 'no single microphone named %s -- select it in the list' "$2")"; fi; exit 1; } ;;
     esac
     _switch_ref=$(printf '%s' "$_switch_target" | jq -r .ref)
     # a port of another profile moves its card off the one it has: the receipt keeps that one, for the undo
@@ -738,17 +745,20 @@ snd_switch() (
     _switch_new=$(jq -cn --argjson s "$_switch_target" '{selection:$s}')
     _switch_token=$(receipt_begin "sound-route:$1" '{}' "$_switch_old" "$_switch_new") || exit 1
     read_once_end
-    [ "$(snd_choice "$1" "$_switch_ref")" = "$_switch_target" ] && [ "$(snd_choice "$1" @default)" = "$_switch_before" ] || { echo "$(tl 'the audio devices changed before apply')"; exit 1; }
+    [ "$(snd_choice "$1" "$_switch_ref")" = "$_switch_target" ] && [ "$(snd_choice "$1" @default)" = "$_switch_before" ] || { echo "$(tl 'devices changed -- try again')"; exit 1; }
     [ -z "$_switch_card" ] || { wp_card_back "$_switch_card" "$_switch_left" || exit 1; read_once_end; }
     printf unconfirmed > "$TMP/action.status" || exit 1
     snd_select "$1" "$_switch_ref" || exit 1
     read_once_end
-    [ "$(snd_choice "$1" @default)" = "$_switch_target" ] || { echo "$(tl 'the selected audio device could not be confirmed')"; exit 1; }
+    [ "$(snd_choice "$1" @default)" = "$_switch_target" ] || { echo "$(tl 'device not confirmed')"; exit 1; }
     [ -z "$_switch_moves" ] || _switch_new=$(jq -cn --argjson s "$_switch_target" --arg d "${_switch_moves%%"$TAB"*}" --arg c "$(wp_card "${_switch_moves%%"$TAB"*}")" \
         '{selection:$s, card: ($c | split("\t") | {dev: $d, serial: .[0], profile: .[1]})}')
     receipt_finish "$_switch_token" "$_switch_new" || exit 1
     printf '%s' "$_switch_token" > "$TMP/sound.undo"
-    _switch_said="$1 $(printf '%s' "$_switch_target" | jq -r .name)"
-    [ "$SND" != alsa ] || _switch_said="$_switch_said for programs started from now"
-    printf '%s\n' "$_switch_said"
+    _switch_name=$(printf '%s' "$_switch_target" | jq -r .name)
+    case $1:$SND in
+        output:alsa) tl 'output %s, for apps opened from now' "$_switch_name" ;; output:*) tl 'output %s' "$_switch_name" ;;
+        microphone:alsa) tl 'microphone %s, for apps opened from now' "$_switch_name" ;; *) tl 'microphone %s' "$_switch_name" ;;
+    esac
+    echo
 )

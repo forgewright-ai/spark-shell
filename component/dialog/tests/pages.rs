@@ -92,7 +92,7 @@ fn a_merged_page_never_stands_two_headings_in_a_row() {
         a.providers.push(p);
     }
     a.pixels = true;
-    for page in ["out", "lan", "keyboard", "printers", "accounts"] {
+    for page in ["output", "lan", "keyboard", "printers", "accounts"] {
         let p = a.providers.iter().position(|x| x.label == page).unwrap();
         let items = a.section_items(p);
         let twice = items.windows(2).any(|w| matches!(w, [Item::Heading(_), Item::Heading(_)]));

@@ -149,7 +149,7 @@ own_follow() {   # own_follow KEY -- KEY back to the theme's value and off THEME
 own_said() { echo "$(tl '%s follows the theme' "$(own_word "$1")")"; }   # own_said KEY -> the receipt of own_follow
 own_word() {   # own_word KEY -> the setting's name as its row says it
     case $1 in
-        BAR_SHOW) tl 'bar show' ;; HOME_SHOW) tl 'home show' ;; PAD_SHOW) tl 'pad show' ;; DIALOG_SPACING) tl 'app spacing' ;;
+        BAR_SHOW) tl 'bar show' ;; HOME_SHOW) tl 'home show' ;; PAD_SHOW) tl 'minimized windows show' ;; DIALOG_SPACING) tl 'app spacing' ;;
         DIALOG_ANIMATION) tl 'animation' ;; TEXT_SIZE) tl 'text size' ;; TEXT_FACE) tl 'font' ;; GLYPH_FAMILY) tl 'icon set' ;; ALPHA) tl 'transparency' ;;
     esac
 }

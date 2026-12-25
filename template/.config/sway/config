@@ -184,7 +184,7 @@ bindsym $mod+h focus left
 # action: default.focus-down
 bindsym $mod+j focus down
 # action: default.focus-up
-bindsym $mod+k exec @REPO@/spark-shell desktop keyboard screen toggle
+bindsym $mod+k exec @REPO@/spark-shell desktop keyboard osk toggle
 # action: default.focus-right
 bindsym $mod+l focus right
 # action: default.focus-left.left
@@ -378,7 +378,7 @@ bindsym $mod+Print exec @REPO@/spark-shell desktop capture window
 bindsym $mod+Ctrl+space exec @REPO@/spark-shell desktop keyboard next
 
 # The sound, media and brightness keys are bound --locked: they work on the lock screen too.
-# key: The volume and mute keys set the sound, and the mic mute key the mic.
+# key: The volume and mute keys set the volume, and the microphone mute key mutes the microphone.
 # action: desktop.bar-volume-up
 bindsym --locked XF86AudioRaiseVolume exec @REPO@/spark-shell bar volume up
 # action: desktop.bar-volume-down

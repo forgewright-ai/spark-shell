@@ -67,8 +67,8 @@ impl Pen<'_> {
 }
 
 /// The "N more" line's height under a cut list, and its baseline from the list's foot (line 070).
-const MORE_FOOT: f64 = 24.0;
-const MORE_BASE: f64 = 17.0;
+pub(super) const MORE_FOOT: f64 = 24.0;
+pub(super) const MORE_BASE: f64 = 17.0;
 /// The lit row's bar at the list's edge (line 068).
 const LIT_BAR: f64 = 3.0;
 /// The chevron's box at the desk's size: its stroke reaches 12 of its 16 (line 027).
@@ -408,6 +408,7 @@ fn draw_row(pen: &mut Pen, k: &K, c: &Placed) {
         K::Words(text, size, muted, bold) => words(pen, c, text, *size, *muted, *bold),
         K::Pair(label, value) => pair(pen, c, label, value),
         K::Fact(label, value) => fact(pen, c, label, value),
+        K::Stated(name, value) => stated(pen, c, name, value),
         K::Aside(inner, word) => {
             let (m, t) = (*pen.m, pen.t);
             let base = c.mid + m.px(BASELINE);
@@ -577,6 +578,7 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
         accent,
         key,
         signal,
+        far,
     } = k
     else {
         return;
@@ -608,7 +610,13 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
         e -= w + m.air(END_AIR);
     }
     e = row_end(pen, c, at_end, e, nx, base, name);
-    let wx = (c.area.left + c.column).max(nx);
+    // a player's name ends at the row's end, where a device's state stands, and its title takes the width up to it;
+    // any other row's words start at the column
+    let wx = if *far && !words.is_empty() {
+        e - pen.width(words, Size::Small).min((e - nx - 6.0 * m.cw - m.air(VALUE_AIR)).max(4.0 * m.sw))
+    } else {
+        (c.area.left + c.column).max(nx)
+    };
     // a Wi-Fi network's signal: the bar's icon after the name, a space after it, as tall as the text stands
     let mark = signal.map(|v| (crate::signal::icon(v), m.up.round()));
     let mark_w = mark.map_or(0.0, |(_, side)| m.cw + side);
@@ -650,8 +658,10 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
     signed(pen, nx + w, base);
     w += mark_w;
     w += pen.text(nx + w, base, rest, Size::Main, ink, c.bold);
-    if !words.is_empty() {
-        let wx = wx.max(nx + w + m.air(VALUE_AIR));
+    // no room for a letter and the ellipsis before the row's end (a setting's words at 40 points in a small window):
+    // no words, never an ellipsis on the chevron, as a place's
+    let wx = wx.max(nx + w + m.air(VALUE_AIR));
+    if !words.is_empty() && e - wx >= 2.0 * m.sw {
         let words = pen.fit(words, Size::Small, e - wx);
         pen.text(wx, base, &words, Size::Small, if *accent { t.accent } else { small(t, on) }, false);
     }
@@ -706,6 +716,18 @@ fn fact(pen: &mut Pen, c: &Placed, label: &str, value: &str) {
     // a value longer than its room is cut in its middle: both its ends are kept
     let n = ((c.end - x - w - m.px(16.0)) / m.sw).floor().max(4.0) as usize;
     pen.text_end(c.end, base, &cut_middle(value, n), Size::Small, t.ink, false);
+}
+
+/// A fact among settings: its name in the text's size and ink, its value at the value column in the same size, muted.
+fn stated(pen: &mut Pen, c: &Placed, name: &str, value: &str) {
+    let (m, t, x) = (*pen.m, pen.t, c.x);
+    let base = c.mid + m.px(BASELINE);
+    let vx = (c.area.left + c.column).max(x);
+    let name = pen.fit(name, Size::Main, (vx - m.air(VALUE_AIR) - x).max(6.0 * m.cw));
+    let w = pen.text(x, base, &name, Size::Main, t.ink, c.bold);
+    let vx = vx.max(x + w + m.air(VALUE_AIR));
+    let value = pen.fit(value, Size::Main, c.end - vx);
+    pen.text(vx, base, &value, Size::Main, t.muted, false);
 }
 
 /// What a page in a wide window is about, in large type.

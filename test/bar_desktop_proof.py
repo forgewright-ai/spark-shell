@@ -2150,7 +2150,7 @@ def behavior(d):
     # what opens
     dialog = "--config %s/.config/foot/dialog.ini --app-id spark-dialog -e %s dialog" % (d.home, d.shell_path)
     changes, got = len(d.log()), []
-    doors = (("volume.pct", "out"), ("microphone.name", "mic"), ("wired.name", "lan"), ("bluetooth.name", "bt"), ("wifi.name", "wifi"), ("battery.text", "bat"), ("time.text", "clock"),
+    doors = (("volume.pct", "output"), ("microphone.name", "microphone"), ("wired.name", "lan"), ("bluetooth.name", "bt"), ("wifi.name", "wifi"), ("battery.text", "bat"), ("time.text", "clock"),
              ("notifications.name", "notifications"), ("menu", ""))
     for ident, section in doors:
         n = len(d.opened())
@@ -2158,7 +2158,7 @@ def behavior(d):
         got.append((ident, (settle(lambda: d.opened()[n:], 8) or ["nothing opened"])[-1], dialog + (" " + section if section else "")))
     d.away()
     ok(all(found == wanted for _, found, wanted in got) and len(d.opened()) == len(doors) and len(d.log()) == changes,
-       "pointer: out's number opens the dialog's out section, the mic's sign mic, and the wire, bluetooth, wifi, the battery, the time and the notifications each their own; the menu opens home, with no section; no sound is changed",
+       "pointer: out's number opens the dialog's output section, the mic's sign microphone, and the wire, bluetooth, wifi, the battery, the time and the notifications each their own; the menu opens home, with no section; no sound is changed",
        [g for g in got if g[1] != g[2]] or (d.opened(), d.log()[changes:]))
     # the keyboard's layout, switched in place. The shell switches a layout only where every keyboard under an identifier has
     # one, for a sway asked to switch a keyboard with no keymap ends; the proof's lasting keyboard has none, and all
@@ -2402,7 +2402,7 @@ def behavior(d):
     n = len(d.opened())
     d.key("Return")
     s = d.until(lambda s: not s.focused(), "Enter on the number to give the keyboard back")
-    ok((settle(lambda: d.opened()[n:], 8) or [""])[-1] == dialog + " out", "keys: Enter on the number opens the out section and gives the keyboard back: an opener", d.opened()[n:])
+    ok((settle(lambda: d.opened()[n:], 8) or [""])[-1] == dialog + " output", "keys: Enter on the number opens the output section and gives the keyboard back: an opener", d.opened()[n:])
     said = d.shell("bar", "keys")
     d.until(lambda s: s.focused() == "menu", "spark-shell bar keys to put the keys on the bar")
     d.focus("keyboard.text")
@@ -2651,7 +2651,7 @@ def states(d):
     d.line()
     ok(lost.status == "ok" and lost.find("volume.gauge") is None and lost.find("volume.pct") is None
        and not stays(base, lost.rects())
-       and lost.named("volume.name") == tl("output not available: %s", tl("no audio system found")) and lost.named("microphone.name") == tl("microphone not available: %s", tl("no audio system found"))
+       and lost.named("volume.name") == tl("output not available: %s", tl("no audio system")) and lost.named("microphone.name") == tl("microphone not available: %s", tl("no audio system"))
        and lost.find("volume.name").kind == "toggle" and all(t.state == "ok" for t in lost.targets() if t.module not in ("volume", "microphone")),
        "no sound device: out and the mic say missing and why; out's gauge and number are gone and their cells stay empty, and every other target is where it was and as it was",
        (stays(base, lost.rects()), lost.brief()))
@@ -4277,7 +4277,7 @@ def rails(d):
 def docks(d):
     """The on-screen keyboard docks at once (#a5-touch-home): turned on with no event sent after it, the windows' area
     is shorter by its strip within a second, and whole again once it is off. It waited for a first event before."""
-    enter("docks", "the on-screen keyboard docked within a second of spark-shell keyboard screen on, with no event sent")
+    enter("docks", "the on-screen keyboard docked within a second of spark-shell keyboard osk on, with no event sent")
     space = d.focused_space()
     at = time.time()   # the bar's own strip docked first: the area without the keyboard is the one under the bar
     while time.time() - at < 20 and (d.area(space) or (0, 0, 0, 0))[1] == 0:
@@ -4290,13 +4290,13 @@ def docks(d):
                                 env=d.env, cwd=str(d.work), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     d.children.append(terminal)
     target = wait_for(lambda: heard.exists() and (d.node(terminal.pid) or {}).get("focused") and d.sway_focus(), "the proof input window")
-    said = d.shell("desktop", "keyboard", "screen", "on")
+    said = d.shell("desktop", "keyboard", "osk", "on")
     if said.returncode != 0:   # the keyboard's own words from sway's log, beside the verb's
         try:
             said.said += " | sway's log: " + " / ".join(l.strip() for l in (d.work / "sway.log").read_text(errors="replace").splitlines() if "keyboard" in l)[-600:]
         except OSError:
             pass
-    ok(said.returncode == 0, "spark-shell desktop keyboard screen on", said.said[-800:])
+    ok(said.returncode == 0, "spark-shell desktop keyboard osk on", said.said[-800:])
     at = time.time()
     while time.time() - at < 5 and (d.area(space) or before)[3] > before[3] - 100:   # the strip: hundreds of pixels
         time.sleep(0.05)
@@ -4365,11 +4365,11 @@ def docks(d):
             ok(repeated and heard.stat().st_size == size, "a held letter repeats and stops on release", size)
             d.click(1460, top + strip // 2)
             ok(settle(lambda: d.area(space) == before) and d.sway_focus() == target, "hide restores the workspace without taking focus", d.sway_focus())
-    said = d.shell("desktop", "keyboard", "screen", "off")
+    said = d.shell("desktop", "keyboard", "osk", "off")
     at = time.time()
     while time.time() - at < 10 and d.area(space) != before:
         time.sleep(0.05)
-    ok(said.returncode == 0 and d.area(space) == before, "spark-shell desktop keyboard screen off: the windows' area whole again", (said.said[-200:], d.area(space)))
+    ok(said.returncode == 0 and d.area(space) == before, "spark-shell desktop keyboard osk off: the windows' area whole again", (said.said[-200:], d.area(space)))
 
 
 def more_docked(d):
@@ -4384,7 +4384,7 @@ def more_docked(d):
         d.sway("output", OUT, "mode", "%dx%d" % (width, height))
         d.space = width, height
         d.until(lambda s: s.status == "ok" and s.bar().edge == edge and s.find("more"), "More on " + edge)
-        d.shell("desktop", "keyboard", "screen", "on")
+        d.shell("desktop", "keyboard", "osk", "on")
         area = wait_for(lambda: d.area() if d.area() and d.area()[3] < height - 100 else None, "docked keyboard")
         x, y, w, h = area
         dock = height - h - (0 if side else BAR)
@@ -4443,7 +4443,7 @@ def more_docked(d):
             d.key("Return")
         ok(settle(lambda: any(cmd.endswith("spark-shell dialog bar") for cmd in d.opened()[before:])),
            edge + " More opens Home's Bar settings", d.opened()[before:])
-        d.shell("desktop", "keyboard", "screen", "off")
+        d.shell("desktop", "keyboard", "osk", "off")
         d.sway("output", OUT, "mode", "%dx%d" % (W, H))
         d.space = W, H
         wait_for(lambda: d.area() and d.area()[3] == (H if side else H - BAR), "keyboard gone")

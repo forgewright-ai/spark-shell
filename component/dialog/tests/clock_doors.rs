@@ -1,5 +1,5 @@
-//! The clock page's two doors (the owner, 2026-12-23): the time row first under the Calendar's months, and "date & time"
-//! among the settings, both opening the one page of the clock's settings.
+//! The clock page's two doors (the owner, 2026-12-23): the time row first under the Calendar's months, and "time &
+//! language" among the settings, both opening the one page of the clock's settings.
 use spark_dialog::app::{App, Config, Item, Provider, View, CALENDAR_DEST, SETTINGS, SETTINGS_DEST};
 
 const SETTINGS_URI: &str = "spark-shell://clock/rows/settings";
@@ -62,12 +62,14 @@ fn the_time_is_the_calendars_first_row_and_the_rest_keep_their_order() {
 }
 
 #[test]
-fn date_and_time_stands_among_the_settings_and_opens_the_clock_page() {
+fn time_and_language_stands_among_the_settings_and_opens_the_clock_page() {
     let app = app();
-    let i = SETTINGS.iter().position(|(l, ..)| *l == "clock").expect("a date & time page");
-    assert_eq!(SETTINGS[i].1, "date & time");
-    let language = SETTINGS.iter().position(|(l, ..)| *l == "language").unwrap();
-    assert_eq!(i + 1, language, "beside language & region");
+    let i = SETTINGS.iter().position(|(l, ..)| *l == "clock").expect("a time & language page");
+    assert_eq!(SETTINGS[i].1, "time & language");
+    assert!(
+        !SETTINGS.iter().any(|(l, ..)| *l == "language"),
+        "language & region is gone: its pick is a row here"
+    );
     assert!(app.settings().contains(&i), "on the list where the clock runs");
     assert_eq!(
         app.setting_view(i),

@@ -1314,8 +1314,8 @@ fn the_subtitle_follows_the_state_each_rows_read_carries() {
 
 #[test]
 fn the_home_is_six_places_and_settings_holds_the_sections_that_run() {
-    let (mut app, rx, tx) = app_with(&["window", "out", "wifi", "notes"]);
-    for (i, l) in ["window", "out", "wifi", "notes"].iter().enumerate() {
+    let (mut app, rx, tx) = app_with(&["window", "output", "wifi", "notes"]);
+    for (i, l) in ["window", "output", "wifi", "notes"].iter().enumerate() {
         let label = l.to_string();
         let rows = json!({"title": label, "rows": [], "short": []});
         app.servers.push(stub(
@@ -1363,7 +1363,7 @@ fn the_home_is_six_places_and_settings_holds_the_sections_that_run() {
 
 #[test]
 fn settings_holds_the_drives_the_notifications_and_the_power_and_their_keys_say_what_enter_does() {
-    let labels = ["out", "storage", "notifications", "power", "bat"];
+    let labels = ["output", "storage", "notifications", "power", "bat"];
     let (mut app, rx, tx) = app_with(&labels);
     for (i, l) in labels.iter().enumerate() {
         let label = l.to_string();
@@ -1651,12 +1651,12 @@ fn risk_is_decided_here_a_hint_that_says_safe_does_not_skip_the_yes() {
 /// A provider whose first tool fails and whose second records a call.
 fn failing_stub(calls: Arc<Mutex<Vec<Value>>>, answer: bool) -> Script {
     let tools = json!([
-        {"name": "out_mute", "title": "out mute", "inputSchema": {"type": "object", "properties": {}}, "annotations": {"destructiveHint": false}},
-        {"name": "out_unmute", "title": "out unmute", "inputSchema": {"type": "object", "properties": {}}, "annotations": {"destructiveHint": false}}
+        {"name": "output_mute", "title": "output mute", "inputSchema": {"type": "object", "properties": {}}, "annotations": {"destructiveHint": false}},
+        {"name": "output_unmute", "title": "output unmute", "inputSchema": {"type": "object", "properties": {}}, "annotations": {"destructiveHint": false}}
     ]);
-    let rows = json!({"title": "out", "rows": [], "short": []});
+    let rows = json!({"title": "output", "rows": [], "short": []});
     Box::new(move |v, send| {
-        if let Some(r) = ordinary("out", v, &tools, &rows) {
+        if let Some(r) = ordinary("output", v, &tools, &rows) {
             return send(r);
         }
         if v.get("method").and_then(Value::as_str) == Some("tools/call") {
@@ -1673,13 +1673,13 @@ fn failing_stub(calls: Arc<Mutex<Vec<Value>>>, answer: bool) -> Script {
 
 #[test]
 fn a_failed_step_stops_the_steps_that_depend_on_it() {
-    let (mut app, rx, tx) = app_with(&["out"]);
+    let (mut app, rx, tx) = app_with(&["output"]);
     let calls = Arc::new(Mutex::new(vec![]));
-    app.servers.push(stub(0, "out", failing_stub(calls.clone(), true), tx));
+    app.servers.push(stub(0, "output", failing_stub(calls.clone(), true), tx));
     app.start();
     assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
-    app.plan(r#"{"answer": "", "steps": [{"name": "out_mute", "arguments": {}, "line": "out mute"}, {"name": "out_unmute", "arguments": {}, "line": "out unmute"}], "refused": []}"#);
-    assert_eq!(app.input, "out mute\nout unmute", "two steps, one command a line");
+    app.plan(r#"{"answer": "", "steps": [{"name": "output_mute", "arguments": {}, "line": "output mute"}, {"name": "output_unmute", "arguments": {}, "line": "output unmute"}], "refused": []}"#);
+    assert_eq!(app.input, "output mute\noutput unmute", "two steps, one command a line");
     app.enter();
     assert!(pump(&mut app, &rx, |a| a
         .reply
@@ -1689,23 +1689,23 @@ fn a_failed_step_stops_the_steps_that_depend_on_it() {
     assert_eq!(calls.lock().unwrap().len(), 1, "the step after the failure did not run");
     // one reply row: the refusal, then what did not run for it
     let r = app.reply.clone().unwrap();
-    assert!(r.mark == Mark::Refused && r.text.ends_with("; so these did not run: out unmute"), "{:?}", r);
+    assert!(r.mark == Mark::Refused && r.text.ends_with("; so these did not run: output unmute"), "{:?}", r);
 }
 
 #[test]
 fn a_step_with_no_answer_is_neither_done_nor_failed_and_stops_the_rest() {
-    let (mut app, rx, tx) = app_with(&["out"]);
+    let (mut app, rx, tx) = app_with(&["output"]);
     let calls = Arc::new(Mutex::new(vec![]));
-    app.servers.push(stub(0, "out", failing_stub(calls.clone(), false), tx));
+    app.servers.push(stub(0, "output", failing_stub(calls.clone(), false), tx));
     app.start();
     assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
-    app.plan(r#"{"answer": "", "steps": [{"name": "out_mute", "arguments": {}, "line": "out mute"}, {"name": "out_unmute", "arguments": {}, "line": "out unmute"}], "refused": []}"#);
+    app.plan(r#"{"answer": "", "steps": [{"name": "output_mute", "arguments": {}, "line": "output mute"}, {"name": "output_unmute", "arguments": {}, "line": "output unmute"}], "refused": []}"#);
     app.enter();
     assert!(pump(&mut app, &rx, |_| calls.lock().unwrap().len() == 1));
     app.tick(Instant::now() + spark_dialog::mcp::T_CALL + Duration::from_secs(1));
     let r = app.reply.clone().unwrap();
     assert!(r.text.contains("may or may not have happened"), "{:?}", r);
-    assert!(r.text.ends_with("so these did not run: out unmute"), "{:?}", r);
+    assert!(r.text.ends_with("so these did not run: output unmute"), "{:?}", r);
     assert!(app.queue.is_empty() && app.running.is_none());
 }
 
@@ -3400,7 +3400,7 @@ fn a_search_opens_the_rows_it_found() {
 fn settings_stand_in_groups_and_the_home_ends_with_system_help_and_power() {
     // #137: Settings under the groups' headings; About is in neither Settings (#136) nor the home's list: it is a row
     // of the system place (v0.153), and no group of Settings is named system
-    let (mut app, _rx, _tx) = app_with(&["out", "wifi", "theme", "power", "about"]);
+    let (mut app, _rx, _tx) = app_with(&["output", "wifi", "theme", "power", "about"]);
     app.view = View::Dest(SETTINGS_DEST);
     let items = app.items();
     let heads: Vec<String> = items
@@ -4023,11 +4023,10 @@ fn section_stub(label: &'static str, tools: Value, rows: Value, deaf: usize, mut
 #[test]
 fn a_section_whose_first_rows_came_late_is_asked_again() {
     // its first read gets no answer in time; only a section that had come once was read again, so it stayed empty
-    let (mut app, rx, tx) = app_with(&["out"]);
-    let tools =
-        json!([{"name": "out_mute", "title": "out mute", "inputSchema": {"type": "object", "properties": {}}, "annotations": {"destructiveHint": false}}]);
-    let rows = json!({"title": "out", "rows": [{"id": "out:mute", "sign": "blank", "text": "mute", "tool": {"name": "out_mute", "arguments": {}}, "more": [], "columns": [], "children": null}], "short": []});
-    app.servers.push(stub(0, "out", section_stub("out", tools, rows, 1, |_, _| {}), tx));
+    let (mut app, rx, tx) = app_with(&["output"]);
+    let tools = json!([{"name": "output_mute", "title": "output mute", "inputSchema": {"type": "object", "properties": {}}, "annotations": {"destructiveHint": false}}]);
+    let rows = json!({"title": "output", "rows": [{"id": "output:mute", "sign": "blank", "text": "mute", "tool": {"name": "output_mute", "arguments": {}}, "more": [], "columns": [], "children": null}], "short": []});
+    app.servers.push(stub(0, "output", section_stub("output", tools, rows, 1, |_, _| {}), tx));
     app.start();
     assert!(pump(&mut app, &rx, |a| !a.providers[0].tools.is_empty() && a.providers[0].reading));
     assert!(!app.providers[0].ready, "the first read is not answered");
@@ -4149,33 +4148,34 @@ fn a_planner_refusal_stages_no_steps_and_a_clarification_stays_an_answer() {
 
 #[test]
 fn an_ambiguous_output_asks_for_a_current_target_without_staging() {
-    let (mut app, rx, tx) = app_with(&["out"]);
-    let tools = json!([{"name":"out_use","title":"out use NAME","inputSchema":{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}}]);
-    let rows = json!({"title":"out","rows":[
-        {"id":"out:show:USB Headset A","sign":"dot","text":"USB Headset A","tool":null,"more":[],"columns":[],"children":null},
-        {"id":"out:b","sign":"blank","text":"USB Headset B","tool":{"name":"out_use","arguments":{"name":"USB Headset B"}},"more":[],"columns":[],"children":null}
+    let (mut app, rx, tx) = app_with(&["output"]);
+    let tools =
+        json!([{"name":"output_use","title":"output use NAME","inputSchema":{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}}]);
+    let rows = json!({"title":"output","rows":[
+        {"id":"output:show:USB Headset A","sign":"dot","text":"USB Headset A","tool":null,"more":[],"columns":[],"children":null},
+        {"id":"output:b","sign":"blank","text":"USB Headset B","tool":{"name":"output_use","arguments":{"name":"USB Headset B"}},"more":[],"columns":[],"children":null}
     ],"short":[]});
     app.servers.push(stub(
         0,
-        "out",
-        section_stub("out", tools, rows, 0, |_, _| panic!("a clarification must not call a tool")),
+        "output",
+        section_stub("output", tools, rows, 0, |_, _| panic!("a clarification must not call a tool")),
         tx,
     ));
     app.start();
     assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
     app.pending = Some(("switch to the USB headset".into(), None));
-    app.plan(r#"{"answer":"","steps":[{"name":"out_use","arguments":{"name":"USB Headset"}}],"refused":[]}"#);
+    app.plan(r#"{"answer":"","steps":[{"name":"output_use","arguments":{"name":"USB Headset"}}],"refused":[]}"#);
     assert!(!app.staged_now() && app.queue.is_empty());
     let said = &app.reply.as_ref().expect("clarification").text;
     assert!(
-        said.contains("which") && said.contains("USB Headset A") && said.contains("USB Headset B"),
+        said.starts_with("Which output device? ") && said.contains("USB Headset A") && said.contains("USB Headset B"),
         "{said}"
     );
     app.pending = Some(("switch audio output to the USB headset".into(), None));
-    app.plan(r#"{"answer":"","steps":[{"name":"out_use","arguments":{"name":"USB Headset A"}}],"refused":[]}"#);
+    app.plan(r#"{"answer":"","steps":[{"name":"output_use","arguments":{"name":"USB Headset A"}}],"refused":[]}"#);
     assert!(app.staged.is_none(), "an exact model guess cannot settle an ambiguous request");
     app.pending = Some(("use USB Headset A".into(), None));
-    app.plan(r#"{"answer":"","steps":[{"name":"out_use","arguments":{"name":"USB Headset A"}}],"refused":[]}"#);
+    app.plan(r#"{"answer":"","steps":[{"name":"output_use","arguments":{"name":"USB Headset A"}}],"refused":[]}"#);
     assert!(app.staged_now(), "the active device is still an exact current target");
 }
 
@@ -4203,8 +4203,8 @@ fn a_plan_cannot_use_targets_from_a_provider_that_has_stopped() {
 #[test]
 fn target_labels_resolve_only_when_one_current_value_fits() {
     for (provider, tool, noun) in [
-        ("out", "out_use", "output"),
-        ("mic", "mic_use", "microphone"),
+        ("output", "output_use", "output device"),
+        ("microphone", "microphone_use", "microphone"),
         ("apps", "apps_open", "app"),
         ("window", "window_focus", "window"),
     ] {
@@ -4252,7 +4252,13 @@ fn target_labels_resolve_only_when_one_current_value_fits() {
         app.providers[0].rows.rows.clear();
         app.plan(&json!({"answer":"","steps":[{"name":tool,"arguments":{"name":"303"}}]}).to_string());
         assert!(app.staged.is_none());
-        assert!(app.reply.as_ref().unwrap().text.contains(&format!("no {} is available", noun)));
+        // a sound device is said in a sentence of its own (group two's words)
+        let none = if tool.starts_with("output") || tool.starts_with("microphone") {
+            format!("no {} here", noun)
+        } else {
+            format!("no {} is available", noun)
+        };
+        assert!(app.reply.as_ref().unwrap().text.contains(&none));
     }
 }
 
@@ -5532,7 +5538,7 @@ fn ctrl_up_and_down_move_a_row_that_says_it_can_move() {
     }
     // the section's rows after so many moves: each one changes the places of the first two
     fn rows(moves: usize) -> Value {
-        let two = if moves % 2 == 1 { ["mic", "out"] } else { ["out", "mic"] };
+        let two = if moves % 2 == 1 { ["microphone", "output"] } else { ["output", "microphone"] };
         json!({"title": "bar", "rows": [row(two[0], true), row(two[1], true), row("text size", false)], "short": []})
     }
     let tools = json!([{"name": "bar_move", "title": "bar move NAME", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "to": {"type": "string"}}},
@@ -5581,12 +5587,12 @@ fn ctrl_up_and_down_move_a_row_that_says_it_can_move() {
     );
     assert_eq!(
         sent.lock().unwrap()[0],
-        json!({"name": "bar_move", "arguments": {"name": "out", "to": "right"}})
+        json!({"name": "bar_move", "arguments": {"name": "output", "to": "right"}})
     );
     assert!(matches!(app.mode, Mode::Normal), "it asks nothing");
     // the rows came back with out second: the light went with it, and the move has its undo
     assert!(pump(&mut app, &rx, |a| a.sel == 1 && a.undo.is_some()), "{} {:?}", app.sel, app.undo);
-    assert_eq!(app.providers[0].rows.rows[1].id, "bar:module out");
+    assert_eq!(app.providers[0].rows.rows[1].id, "bar:module output");
     let undo = app.undo.as_ref().map(|u| (u.call.name.clone(), u.call.arguments["arrangement"].clone()));
     assert_eq!(
         undo,
@@ -5595,7 +5601,10 @@ fn ctrl_up_and_down_move_a_row_that_says_it_can_move() {
     );
     app.hint_key(HintKey::Place(Side::Above));
     assert!(pump(&mut app, &rx, |a| sent.lock().unwrap().len() == 2 && a.sel == 0));
-    assert_eq!(sent.lock().unwrap()[1], json!({"name": "bar_move", "arguments": {"name": "out", "to": "left"}}));
+    assert_eq!(
+        sent.lock().unwrap()[1],
+        json!({"name": "bar_move", "arguments": {"name": "output", "to": "left"}})
+    );
     // three asked in a row, the first still out: each is made, none takes another's place
     for _ in 0..3 {
         app.hint_key(HintKey::Place(Side::Below));
@@ -5831,4 +5840,60 @@ fn a_switch_is_found_by_its_name_and_by_the_verb_enter_does_now() {
         assert_eq!(found(finds), 1, "{finds}");
         assert_eq!(found(not), 0, "{not}");
     }
+}
+
+#[test]
+fn left_and_right_skip_a_player_that_can_and_change_is_dimmed_on_one_that_cannot() {
+    // the sound page's media (group two): a player's row carries its two skips. Right runs its next track, Left its
+    // previous one, in place, the light kept on the row; Enter plays or pauses it and says which. A player whose
+    // MPRIS says it cannot skip has no skips: the arrows run nothing there and the key row dims change
+    let (mut app, rx, tx) = app_with(&["media"]);
+    fn call(player: &str, to: &str) -> Value {
+        json!({"name": "media_player", "arguments": {"player": player, "to": to}})
+    }
+    let mut mpv = json!({"id": "media:row:mpv", "sign": "dot", "text": "Nina Simone - Feeling Good", "columns": ["mpv"], "children": null, "row_kind": "does",
+        "tool": {"name": "media_player", "arguments": {"player": "mpv", "to": "pause"}, "said": "pause"}, "more": [{"name": "media_player", "arguments": {"player": "mpv", "to": "stop"}, "said": "stop"}]});
+    mpv["skip"] = json!({"previous": call("mpv", "previous"), "next": call("mpv", "next")});
+    let web = json!({"id": "media:row:web", "sign": "blank", "text": "A lecture on maps", "columns": ["firefox"], "children": null, "row_kind": "does",
+        "tool": {"name": "media_player", "arguments": {"player": "web", "to": "play"}, "said": "play"}, "more": []});
+    let rows = json!({"title": "media", "rows": [mpv, web], "short": []});
+    let tools = json!([{"name": "media_player", "title": "media player NAME", "inputSchema": {"type": "object", "properties": {"player": {"type": "string"}, "to": {"type": "string"}}},
+        "annotations": {"destructiveHint": false}}]);
+    let sent = Arc::new(Mutex::new(vec![]));
+    let seen = sent.clone();
+    let again = rows.clone();
+    app.servers.push(stub(
+        0,
+        "media",
+        section_stub("media", tools, rows, 0, move |v, send| {
+            seen.lock().unwrap().push(v["params"].clone());
+            send(result(&v["id"], json!({"content": [{"type": "text", "text": "{}"}], "isError": false, "structuredContent": {"receipt": "next track . mpv", "rows": again.clone()}})));
+        }),
+        tx,
+    ));
+    app.start();
+    assert!(pump(&mut app, &rx, |a| a.providers.iter().all(|p| p.ready && !p.tools.is_empty())));
+    assert!(pump(&mut app, &rx, |a| a.providers[0].rows.rows.len() == 2));
+    assert_eq!(
+        app.providers[0].rows.rows.iter().map(|r| r.skip.is_some()).collect::<Vec<_>>(),
+        [true, false],
+        "both skips or none"
+    );
+    at_row(&mut app, View::Section(0), 0);
+    let p = app.key_places(1).expect("the key row");
+    assert!(p.enter.live && p.enter.word.starts_with("pause"), "{:?}", p.enter);
+    assert!(p.third.live && p.third.actions == [HintKey::Left, HintKey::Right], "{:?}", p.third);
+    assert!(p.actions.live, "stop is under F9");
+    app.right();
+    assert!(pump(&mut app, &rx, |_| sent.lock().unwrap().len() == 1), "{:?}", app.reply);
+    assert_eq!(sent.lock().unwrap()[0], call("mpv", "next"));
+    assert!(matches!(app.mode, Mode::Normal) && app.view == View::Section(0), "it asks nothing and stays");
+    assert!(pump(&mut app, &rx, |a| a.sel == 0));
+    app.left();
+    assert!(pump(&mut app, &rx, |_| sent.lock().unwrap().len() == 2), "{:?}", app.reply);
+    assert_eq!(sent.lock().unwrap()[1], call("mpv", "previous"));
+    at_row(&mut app, View::Section(0), 1);
+    let p = app.key_places(1).expect("the key row");
+    assert!(p.enter.word.starts_with("play"), "{:?}", p.enter);
+    assert!(!p.third.live, "a player that cannot skip: change dimmed {:?}", p.third);
 }
