@@ -107,9 +107,10 @@ root_try() {   # root_try SRC DST [MODE] -- a root file written from SRC; a new 
     root_why=$(root_do mkdir -p "$(dirname "$2")" 2>&1) && root_why=$(root_bytes "$1" "$2" 2>&1) || { root_why=$(root_said "$root_why"); return 1; }
     root_why=''
     [ "$_new" = 0 ] || root_do chmod "${3:-0644}" "$2" 2>/dev/null || true
+    root_wrote "$2"
 }
 root_sudoers() {   # root_sudoers SRC DST -- a sudoers file: written beside DST under a name sudo does not read, checked there, where root alone can change it, then moved onto DST
-    root_try "$1" "$2.spark-shell-new" 0440 && root_do visudo -cf "$2.spark-shell-new" >/dev/null 2>&1 && root_do mv -f "$2.spark-shell-new" "$2" && return 0
+    root_try "$1" "$2.spark-shell-new" 0440 && root_do visudo -cf "$2.spark-shell-new" >/dev/null 2>&1 && root_do mv -f "$2.spark-shell-new" "$2" && { root_wrote "$2"; return 0; }
     root_do rm -f "$2.spark-shell-new" 2>/dev/null || :
     return 1
 }
@@ -119,7 +120,7 @@ root_put() { root_try "$@" || root_stop "$2"; }   # root_put SRC DST [MODE] -- r
 root_swap() {   # root_swap SRC DST MODE [SHA256] -- a root program put in place by a rename: Linux refuses a write to a running binary. With SHA256, the bytes are checked where root alone can change them. A step that fails ends the run, and no half-made file stays beside the program
     root_why=$(root_do mkdir -p "$(dirname "$2")" 2>&1) && root_why=$(root_bytes "$1" "$2.spark-shell-new" 2>&1) && root_why=$(root_do chmod "$3" "$2.spark-shell-new" 2>&1) \
         && { [ -z "${4:-}" ] || [ "$(sha256_of "$2.spark-shell-new")" = "$4" ] || { root_why='its sha256 is not the pinned one'; false; }; } \
-        && root_why=$(root_do mv -f "$2.spark-shell-new" "$2" 2>&1) && { root_why=''; return 0; }
+        && root_why=$(root_do mv -f "$2.spark-shell-new" "$2" 2>&1) && { root_why=''; root_wrote "$2"; return 0; }
     root_why=$(root_said "$root_why")
     root_do rm -f "$2.spark-shell-new" 2>/dev/null || :
     root_stop "$2"

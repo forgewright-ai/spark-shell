@@ -89,6 +89,15 @@ plan_marks() {   # the rows' bases from the config, and their marks as the scree
     if [ -f "$CONFIG" ] || [ "$OS" = Darwin ] || seat_on; then PLAN_D=$1; PLAN_L=$2; PLAN_Q=$3; PLAN_V=$4
     else PLAN_D=yes; PLAN_L=yes; PLAN_Q=yes; PLAN_V=yes; fi   # a fresh machine: every part it can have kept
 }
+plan_named() {   # plan_named desktop|login|terminal -- the marks of a named on's screen: what the config holds, and the part it names (#514)
+    PLAN_SHOWN=1
+    if [ "$OS" = Darwin ]; then GPU_SAID=''; else pm_detect; gpu_ask; fi
+    # shellcheck disable=SC2046   # four words
+    set -- "$1" $(plan_base)
+    PLAN_BD=$2; PLAN_BL=$3; PLAN_BQ=$4; PLAN_BV=$5
+    PLAN_D=$2; PLAN_L=$3; PLAN_Q=$4; PLAN_V=$5
+    case $1 in desktop) PLAN_D=yes ;; login) PLAN_L=yes ;; esac
+}
 plan_screen_here() {   # a screen a desktop can show on: a connected display (a DRM connector), or a graphical session already
     for _psh in "$BAR_SYS"/class/drm/card[0-9]*-*/status; do [ "$(cat "$_psh" 2>/dev/null)" != connected ] || return 0; done
     [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]

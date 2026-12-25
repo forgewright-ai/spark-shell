@@ -222,6 +222,7 @@ login_pointer_put() {   # the two spark themes copied under /usr/share/icons, wh
         root_do cp -R "$POINTER_DIR/$_t" "$ROOT/$LOGIN_ICONS/$_t"
         [ ! -L "$ROOT/$LOGIN_ICONS/$_t" ] || { root_do rm -f "$ROOT/$LOGIN_ICONS/$_t"; continue; }   # a link copied as a link: the modes below would be given to what it points at
         root_do chmod -R u=rwX,go=rX "$ROOT/$LOGIN_ICONS/$_t"
+        root_wrote "$ROOT/$LOGIN_ICONS/$_t"
     done
 }
 login_fonts_differ() {   # the four faces in your fonts are not the login screen's copy, nor are the curated faces beside them
@@ -446,7 +447,7 @@ login_screen_apply() {   # the login rows of `on` with LOGIN=yes
     # Void: the account takes the screen through seatd, as you do
     if [ "$DISTRO" = void ] && ! in_group _seatd "$LOGIN_ACCOUNT"; then
         if need login "add $LOGIN_ACCOUNT to the _seatd group, so the login screen can draw (sudo)" && login_root on; then
-            if root_do usermod -aG _seatd "$LOGIN_ACCOUNT"; then login_record seatd.group; ok login "$LOGIN_ACCOUNT is in the _seatd group"
+            if root_do usermod -aG _seatd "$LOGIN_ACCOUNT"; then root_joined _seatd "$LOGIN_ACCOUNT"; login_record seatd.group; ok login "$LOGIN_ACCOUNT is in the _seatd group"
             else row todo login "usermod could not add $LOGIN_ACCOUNT to _seatd -- spark-shell on login again"; acting=0; fi
         fi
     fi
@@ -590,6 +591,7 @@ login_state_apply() {   # the login screen's folder, its account's: the card is 
     need login "the login screen's own folder, for the account that logged in last: /$LOGIN_STATE (sudo)" && login_root on || return 0
     # a test's root is no root: its chown to the login screen's account is no one's to do
     if root_do mkdir -p -m 0700 "$ROOT/$LOGIN_STATE" && { root_do chown "$LOGIN_ACCOUNT" "$ROOT/$LOGIN_STATE" 2>/dev/null || [ -n "$ROOT" ]; }; then
+        root_wrote "$ROOT/$LOGIN_STATE"
         ok login "the login screen keeps the account that logged in last (/$LOGIN_STATE)"
     else row todo login "/$LOGIN_STATE could not be made -- spark-shell on login again"; acting=0; fi
 }

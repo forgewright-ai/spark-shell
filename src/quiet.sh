@@ -24,7 +24,7 @@ login_apply() {
     _mo=$ROOT/etc/motd; _is=$ROOT/etc/issue; _un=$ROOT/etc/update-motd.d/10-uname
     if [ -s "$_mo" ] && [ ! -e "$_mo.spark-shell-orig" ]; then root_do cp "$_mo" "$_mo.spark-shell-orig"; fi
     [ ! -s "$_mo" ] || { : > "$TMP/empty"; root_put "$TMP/empty" "$_mo"; }
-    if [ -x "$_un" ]; then root_do chmod -x "$_un"; mkdir_private "$STATE_DIR"; : > "$UNAME_OFF"; fi
+    if [ -x "$_un" ]; then root_do chmod -x "$_un"; root_wrote "$_un"; mkdir_private "$STATE_DIR"; : > "$UNAME_OFF"; fi
     if [ "$(cat "$_is" 2>/dev/null)" != "$CURSOR_ON" ]; then   # an issue that is the escape already is not taken over
         if [ -e "$_is.spark-shell-orig" ]; then :
         elif [ -e "$_is" ]; then root_do cp "$_is" "$_is.spark-shell-orig"

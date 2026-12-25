@@ -11111,6 +11111,9 @@ msgstr "y"
 msgid "Set up: %s."
 msgstr "Configurado: %s."
 
+msgid "changed as root:"
+msgstr "cambiado como root:"
+
 msgid "Restart to reach the login screen."
 msgstr "Reinicia para llegar a la pantalla de inicio."
 

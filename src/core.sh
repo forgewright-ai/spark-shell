@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- core: the paths, the rows, the flags, the temp folder and the traps
-# sets: CONFIG CONFIG_DIR LAYOUT_NOT_APPS LAYOUT_ON LAYOUT_SHELLS MODE NL OS PULSE ROOT SPARK_CONFIG_DIR STATE_DIR TAB THEME_ENV TMP VERBOSE YES
+# sets: CONFIG CONFIG_DIR LAYOUT_NOT_APPS LAYOUT_ON LAYOUT_SHELLS MODE NL OS PULSE ROOT ROWS_QUIET SPARK_CONFIG_DIR STATE_DIR TAB THEME_ENV TMP VERBOSE YES
 # reads: LANG_DIR LANG_FN LANG_NOW LETTERS_AWK REPO
 OS=$(uname -s)
 CONFIG_DIR=${XDG_CONFIG_HOME:-$HOME/.config}/spark-shell
@@ -101,8 +101,12 @@ row_said() {   # row_said KIND LABEL -> _rsk and _rsl, the status word and the l
     _lgt="status|$1"; _tr "$_lgt" || _lgt=$1; row_pad "$_lgt" "$_rswk"; _rsk=$_rp
     _lgt="part|$2"; _tr "$_lgt" || _lgt=$2; row_pad "$_lgt" "$_rswl"; _rsl=$_rp
 }
+ROWS_QUIET=''   # set by an on that acts, with no -v: the rows of the steps that acted (ok, render, link) go unsaid, and root_list names what was written as root (#514)
 row() {   # row KIND LABEL [WORDS] -- one row of on, off and the verbs: in English as it always was, else its status word and label from the catalog
-    if [ -z "${LANG_FN:-}" ]; then printf '%-6s %-12s %s\n' "$1" "$2" "${3:-}"; else row_said "$1" "$2"; printf '%s %s %s\n' "$_rsk" "$_rsl" "${3:-}"; fi
+    case ${ROWS_QUIET:-}:$1 in
+        1:ok|1:render|1:link) ;;
+        *) if [ -z "${LANG_FN:-}" ]; then printf '%-6s %-12s %s\n' "$1" "$2" "${3:-}"; else row_said "$1" "$2"; printf '%s %s %s\n' "$_rsk" "$_rsl" "${3:-}"; fi ;;
+    esac
     [ "$1" != would ] || would=$((would + 1))
     [ "$1" != todo ] || { todos=$((todos + 1)); [ -z "${TMP:-}" ] || printf '%s\n' "$2" 2>/dev/null >> "$TMP/todo.parts" || :; }   # the parts left to the person: on's ending names only the rest (plan_part_in)
 }
@@ -161,6 +165,28 @@ ROOT=${SPARK_SHELL_ROOT:-}
 [ "$OS" != Linux ] || case :$PATH: in *:"$ROOT/usr/sbin":*) ;; *) PATH=$PATH:$ROOT/usr/sbin:$ROOT/sbin; export PATH ;; esac
 root_do() { if [ -n "$ROOT" ]; then "$@"; else as_root "$@"; fi; }
 root_said() { printf '%s\n' "$1" | tail -1 | sed 's/.*: //'; }   # root_said TEXT -> what a program said last, without its own name and the path before it
+# what an on wrote as root, from where it was written (root_try, root_sudoers, root_swap, the links, usermod), never from the
+# plan: its rows are unsaid without -v, so its last lines name each file and each group joined (the security reviewer, #514)
+root_wrote() {   # root_wrote PATH -- a root file this run wrote; one inside a folder of spark-shell's own is named by that folder
+    [ "$MODE" = apply ] && [ -n "${TMP:-}" ] || return 0
+    _rwp=/${1#"$ROOT"}
+    case $_rwp in *.spark-shell-new|*.spark-shell-orig) return 0 ;; esac
+    _rwp=$(printf '%s\n' "$_rwp" | sed 's://*:/:g; s:^\(.*/spark-shell\)/.*:\1/:')
+    grep -qxF "f $_rwp" "$TMP/root.done" 2>/dev/null || printf 'f %s\n' "$_rwp" >> "$TMP/root.done"
+}
+root_joined() {   # root_joined GROUP ACCOUNT -- an account this run added to a group
+    [ "$MODE" = apply ] && [ -n "${TMP:-}" ] || return 0
+    grep -qxF "g $1 $2" "$TMP/root.done" 2>/dev/null || printf 'g %s %s\n' "$1" "$2" >> "$TMP/root.done"
+}
+rows_quiet() { [ "$MODE" = dry ] || [ "$VERBOSE" = 1 ] || ROWS_QUIET=1; }   # an on that acts: the rows of its steps go unsaid; -v says them, a dry run says each
+root_list() {   # an on's closing list: the root files it wrote and the groups it added an account to, once each; nothing when it wrote none, or with -v (each row said it)
+    [ -n "${ROWS_QUIET:-}" ] && [ -s "${TMP:-}/root.done" ] || return 0
+    printf '\n%s\n' "$(tl 'changed as root:')"
+    sed -n 's/^f /  /p' "$TMP/root.done"
+    awk '$1 == "g" { if (!($2 in a)) { o[++n] = $2; a[$2] = $3 } else a[$2] = a[$2] ", " $3 }
+         END { for (i = 1; i <= n; i++) printf "  %s: %s\n", o[i], a[o[i]] }' "$TMP/root.done"
+    : > "$TMP/root.done"
+}
 root_stop() {   # root_stop PATH -- a write as root failed, root_why its reason: one row says it and the run ends there. Nothing is undone and nothing more is tried: what is half done is the person's to see, with the ways on
     row todo "${row_part:-root}" "$1 could not be written${root_why:+: $root_why}"
     run_closing
@@ -169,7 +195,8 @@ root_stop() {   # root_stop PATH -- a write as root failed, root_why its reason:
 }
 run_closing() {   # the last lines of an on or an off that stopped at a step that failed: what stays, and the ways on from there. Proposed, never done for the person: on was asked for, not off
     case $run_verb in
-        on*) printf '%s\n' "spark-shell $run_verb: stopped there. What it did before stays done" \
+        on*) root_list   # what it wrote before it stopped
+             printf '%s\n' "spark-shell $run_verb: stopped there. What it did before stays done" \
                  "  spark-shell $run_verb again goes on from there, once that is fixed" \
                  "  spark-shell off puts back what spark-shell changed (spark-shell off --dry-run shows it first)" ;;   # the whole off, whatever was asked: off desktop and off login put back a part, and this on did more than that part
         off*) printf '%s\n' "spark-shell $run_verb: stopped there. What it has not put back yet is still kept" \

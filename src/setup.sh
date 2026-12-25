@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- setup: on, off, status and check
 # sets: LAYOUT_SEEN LETTERS_AWK SEEN
-# reads: APPS CONFIG CONFIG_DIR DESKTOP_RENDERED DIALOG_BIN DIALOG_URL DISTRO FAMILIES_SAID LANG_FN LAYOUTS_DIR LOGIN_ETC LOGIN_LOCALE MICRO_RENDERED MODE NEON NEON_OLD NEON_SIZE NEON_VERSION OS PKG_GUARD PLAN_SHOWN PM PROGRAMS_SIZE PROVIDE_SECTIONS RENDERED REPO SCREENS_CONF SEMANTIC_MODEL SEMANTIC_SIZE SPARK_CONFIG_DIR TERM_NAME THEME_ENV TMP VOICE_SIZE WM_NAME YES
+# reads: APPS CONFIG CONFIG_DIR DESKTOP_RENDERED DIALOG_BIN DIALOG_URL DISTRO FAMILIES_SAID LANG_FN LAYOUTS_DIR LOGIN_ETC LOGIN_LOCALE MICRO_RENDERED MODE NEON NEON_OLD NEON_SIZE NEON_VERSION OS PKG_GUARD PLAN_SHOWN PM PROGRAMS_SIZE PROVIDE_SECTIONS RENDERED REPO SCREENS_CONF SEMANTIC_MODEL SEMANTIC_SIZE SPARK_CONFIG_DIR TERM_NAME THEME_ENV TMP VERBOSE VOICE_SIZE WM_NAME YES
 # `on` is the terminal seat, `on desktop` the seat and the desktop; `off
 # desktop` takes the desktop back, `off` everything. The nouns are desktop
 # and login; any other word is refused before a thing is touched.
@@ -90,6 +90,7 @@ on_warning() {   # on_warning [desktop|login] -- at the very start of on: what i
     if [ "${1:-}" = login ]; then
         [ -z "$(desktop_na)" ] || return 0   # refused next, before anything
         ask_terminal
+        [ "$VERBOSE" = 1 ] || { on_screen login; return 0; }
         printf '%s\n' 'spark-shell on login changes how this machine starts:' ''
         # shellcheck disable=SC2086
         [ -z "$PKG_LOGIN$PKG_DESKTOP" ] || warn_wrap packages $PKG_LOGIN $PKG_DESKTOP '(sudo)'
@@ -113,6 +114,7 @@ on_warning() {   # on_warning [desktop|login] -- at the very start of on: what i
     # a plain on: a signed release first, then the parts as rows (src/plan.sh). A config that cannot be read says its
     # own line here, before the move: the screen reads it with no voice
     if [ $# -eq 0 ]; then _owc=$(config_load 2>&1 >/dev/null) || { printf '%s\n' "$_owc" >&2; exit 1; }; on_move; plan_screen; ask_continue; return 0; fi
+    [ "$VERBOSE" = 1 ] || { on_screen "$1"; return 0; }   # the screen's rows; -v says the lists below as before (#514)
     if [ "$OS" = Darwin ]; then
         printf '%s\n' 'spark-shell replaces your shell files, installs packages and' \
             'a font, and changes the Terminal.app colors and font.' 'spark-shell on --dry-run shows every change.'
@@ -144,6 +146,12 @@ on_warning() {   # on_warning [desktop|login] -- at the very start of on: what i
     [ "$PM" != pacman ] || printf '\n%s\n' 'On Arch, missing packages require a full system upgrade; pacman asks first.'
     ask_continue
 }
+on_screen() {   # on_screen desktop|login|terminal -- before a named on's question: the plain on's rows, as the config holds them, the part named kept (#514)
+    _owc=$(config_load 2>&1 >/dev/null) || { printf '%s\n' "$_owc" >&2; exit 1; }
+    plan_named "$1"
+    plan_rows
+    ask_continue
+}
 boot_warning() {   # boot_warning SHAPE -- before quiet boot on: what it changes, then the question
     asks || return 0
     ask_terminal
@@ -171,6 +179,7 @@ cmd_on() {   # cmd_on [desktop|login|terminal]
     on_config "$@"
     sudo_upfront
     [ "$MODE" = dry ] || run_verb="on${1:+ $1}"   # from here on it acts: a stop at a failure says the ways on (run_closing)
+    rows_quiet
     loud && printf '== packages\n'
     plan_step "$(tl 'the packages')"
     on_packages "$@"
@@ -224,6 +233,7 @@ cmd_on() {   # cmd_on [desktop|login|terminal]
     else
         theme_seen
         console_now
+        root_list
         if [ "$changes" -eq 0 ] && [ "$todo" -eq 0 ]; then echo "$(tl 'Nothing to do')"
         elif [ -n "$PLAN_SHOWN" ]; then plan_end
         else on_next "$@"; fi
@@ -661,6 +671,7 @@ chk() {   # chk [-t] NAME ok|warn|fail DETAIL [REMEDY [ARG...]] -- a check's row
     fi
     case $_ckk in ok) _ckx='' ;; *) _ckx=" -- $_ckr" ;; esac
     printf '%-6s %-12s %s%s\n' "$_ckk" "$_ckn" "$_ckd" "$_ckx" >> "$TMP/check.out"
+    case $_ckk:$_ckd in ok:'na ('*) [ "$VERBOSE" = 1 ] || return 0 ;; esac   # a check that does not apply: in the record, on the screen with -v alone (#514)
     if [ -z "${LANG_FN:-}" ]; then printf '%-6s %-12s %s%s\n' "$_ckk" "$_ckn" "$_ckw" "$_ckx"
     else row_said "$_ckk" "$_ckn"; printf '%s %s %s%s\n' "$_rsk" "$_rsl" "$_ckw" "$_ckx"; fi
 }

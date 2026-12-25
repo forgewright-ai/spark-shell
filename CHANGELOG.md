@@ -18,6 +18,16 @@
   not to log in on tty1.
 - README: the install says to install git first, with the command for
   each Linux family and for a Mac.
+- `spark-shell on` prints less. `on desktop`, `on login` and
+  `on terminal` show the same screen of parts as a plain `on` before
+  they ask, in place of their lists of packages and changes. A run no
+  longer prints a row for each step that worked, and `spark-shell
+  check` no longer prints the checks that do not apply. Downloads,
+  failures and what is left to do still show. Add `-v` to see every
+  row and the old lists.
+- `spark-shell on` ends with a short list of the files it wrote as
+  root and the groups it added an account to, also when it stops
+  halfway. A dry run lists none and still shows every change.
 
 ## v0.238.1
 
