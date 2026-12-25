@@ -148,6 +148,14 @@ panel_rows() {   # panel_rows SECTION [full] -> the rows; without `full` a long 
     esac
 }
 panel_rows_scanners() {   # each scanner's two scans, a document and a photo, the document being scanned under its scanner, then the row that looks for them again
+    command -v scanimage >/dev/null 2>&1 || {   # no scanner tool: printing's step, which installs it, else one fact (src/printers.sh)
+        case $(printers_step_state) in
+            step) printf -- '-\t%s\tshow\t||||setup\n' "$(tl 'set up printing')" ;;
+            admin) net_fact scanners 'needs an administrator' why ;;
+            *) net_fact scanners 'no scanner tool' why ;;
+        esac
+        return 0
+    }
     if scanner_status > "$TMP/scanners.json" 2> "$TMP/scanners.error"; then
         if [ "$(jq '.scanners | length' "$TMP/scanners.json")" = 0 ]; then printf -- '-\t%s\tshow\t||||none\n' "$(tl 'no scanner found')"
         else

@@ -773,7 +773,10 @@ step_said() {   # step_said STEP -> KEY<tab>WORDS per key lib/step_root.sh says,
         lost-names "$(tl 'lost: name lookup (%s)' @@)" \
         undoing "$(tl 'turning NetworkManager off and removing its wired setting')" \
         back "$(tl 'the network is back as it was: NetworkManager is installed and off')" \
-        not-back "$(tl 'the network is not back as it was: check the wired link')"
+        not-back "$(tl 'the network is not back as it was: check the wired link')" \
+        cups-network "$(tl 'CUPS is set to listen on the network: it is not started')" \
+        checking-cups "$(tl 'checking that CUPS answers')" \
+        cups-silent "$(tl 'CUPS does not answer')"
 }
 help_keys() {   # -> SUBJECT<tab>WHAT<tab>ACTIONS[<tab>WORDS], a desktop key a row by its actions' names in the sway config (# action:); home.py help says the keys they have now
     printf '%s\n' \

@@ -370,5 +370,172 @@ class Wifi(unittest.TestCase):
         self.assertFalse((self.h.root / "root.log").exists())
 
 
+# CUPS's client: answers once its service started (cups-up), else as a scheduler that is not running
+LPSTAT = """#!/bin/sh
+if [ -e "$HOME/cups-up" ]; then [ "$1" = -r ] && echo 'scheduler is running'; exit 0; fi
+echo 'lpstat: scheduler is not running' >&2; [ "$1" = -r ] && echo 'scheduler is not running'; exit 1
+"""
+PRINT_SYSTEMCTL = """#!/bin/sh
+echo "systemctl $*" >> "$HOME/root.log"
+[ "$*" != 'enable --now cups' ] || [ -e "$HOME/cups-mute" ] || touch "$HOME/cups-up"
+"""
+
+
+def without(folder, names):
+    """FOLDER: every program of PATH but NAMES, a link each: a machine where those are not installed"""
+    folder.mkdir()
+    for d in os.environ["PATH"].split(os.pathsep):
+        if not os.path.isdir(d):
+            continue
+        for name in os.listdir(d):
+            if name in names or (folder / name).exists():
+                continue
+            path = os.path.join(d, name)
+            if os.access(path, os.X_OK) and not os.path.isdir(path):
+                (folder / name).symlink_to(path)
+
+
+class Printing(unittest.TestCase):
+    """The printing and scanners pages with no CUPS: the step set up printing, and the facts beside it"""
+
+    def setUp(self):
+        h = self.h = Home(self)
+        machine = h.root / "machine"
+        without(machine, {"lpstat", "lpadmin", "lpinfo", "lpoptions", "lp", "cancel", "cupsenable", "cupsdisable", "cupsaccept", "scanimage",
+                          "sudo", "swaymsg", "apt-get", "systemctl", "id", "uname", "timeout", "sv", "usermod", "gpasswd", "adduser"})
+        h.env["PATH"] = f"{h.bins}:{machine}"
+        stub(h.bins, "timeout", '#!/bin/sh\nshift\nexec "$@"\n')
+        stub(h.bins, "uname", '#!/bin/sh\ncase "$*" in -s|"") echo Linux ;; *) exec /usr/bin/uname "$@" ;; esac\n')
+        for name, text in (("swaymsg", SWAY), ("apt-get", APT), ("systemctl", PRINT_SYSTEMCTL), ("id", ID)):
+            stub(h.bins, name, text)
+        for name in ("usermod", "gpasswd", "adduser"):   # no group is changed: a call is a mark the case finds
+            stub(h.bins, name, f'#!/bin/sh\necho "{name} $*" >> "$HOME/groups.log"\n')
+        native = h.root / "native"
+        (native / "run/systemd/system").mkdir(parents=True)
+        (native / "etc/cups").mkdir(parents=True)
+        (native / "etc/cups/cupsd.conf").write_text("LogLevel warn\nListen localhost:631\nListen /run/cups/cups.sock\nBrowsing No\n")
+        (h.root / "os-release").write_text("ID=debian\n")
+        (h.root / "run").mkdir(mode=0o700)
+        (h.root / "config/spark-shell").mkdir(parents=True)
+        (h.root / "config/spark-shell/config").write_text("DESKTOP=sway\n")
+        h.env.update({"SPARK_OS_RELEASE": str(h.root / "os-release"), "SWAYSOCK": str(h.root / "sway.sock"),
+                      "XDG_RUNTIME_DIR": str(h.root / "run"), "XDG_DATA_HOME": str(h.root / "data"), "STEP_SETTLE": "2",
+                      "SPARK_SHELL_SYS": str(h.root / "sys"), "SPARK_SHELL_PROC": str(h.root / "proc")})
+
+    def cups_installed(self):
+        stub(self.h.bins, "lpstat", LPSTAT)
+
+    def rows(self, section="printers", lang="en"):
+        with Provider(["sh", str(REPO / "spark-shell"), "provide", section], dict(self.h.env, SPARK_LANG=lang)) as p:
+            return p.rows(section)
+
+    def step_row(self, r, key):
+        self.assertEqual((r["id"], r.get("row_kind"), r["text"]), (key, "does", "set up printing"), r)
+        self.assertEqual((r["tool"]["name"], r["tool"]["arguments"], r["tool"].get("said")), ("printers_setup", {}, "set up"), r)
+
+    def fact(self, r, key, text, value):
+        self.assertEqual((r["id"], r.get("row_kind"), r["tool"], r["text"], r["columns"]), (key, "fact", None, text, [value]), r)
+
+    def test_no_cups_is_the_step(self):
+        rows = self.rows()
+        self.assertEqual(len(rows), 1, rows)
+        self.step_row(rows[0], "printers:setup")
+
+    def test_cups_not_answering_is_the_step_and_the_fact_once_the_step_failed(self):
+        self.cups_installed()
+        self.step_row(self.rows()[0], "printers:setup")
+        failed = self.h.root / "state/spark-shell/system/step.printing.failed"
+        failed.parent.mkdir(parents=True, exist_ok=True)
+        failed.write_text("1\n")
+        rows = self.rows()
+        self.fact(rows[0], "printers:why", "printers", "cups unavailable: start or reconnect to cups")   # Enter never loops on it
+        (self.h.root / "cups-up").touch()
+        self.rows()
+        self.assertFalse(failed.exists())   # CUPS answers: the next silence is a step again
+
+    def test_an_account_that_is_no_administrator_is_told_so(self):
+        (self.h.root / "uid").write_text("1000\n")
+        (self.h.root / "groups").write_text("users\n")
+        self.fact(self.rows()[0], "printers:why", "printers", "needs an administrator")
+
+    def test_cups_saying_no_to_this_account_is_the_fact_on_add_a_printer(self):
+        self.cups_installed()
+        (self.h.root / "cups-up").touch()
+        (self.h.root / "run/spark-shell-printers.admin").touch()
+        add = [r for r in self.rows() if r["id"] == "printers:add"]
+        self.assertEqual(len(add), 1, add)
+        self.fact(add[0], "printers:add", "add a printer", "needs an administrator")
+
+    def test_a_family_not_on_the_list_is_the_fact(self):
+        (self.h.root / "os-release").write_text("ID=alpine\n")
+        rows = self.rows()
+        self.assertEqual((rows[0]["id"], rows[0].get("row_kind"), rows[0]["tool"]), ("printers:why", "fact", None), rows)
+
+    def test_no_scanner_tool_is_printings_step_on_the_scanners_page(self):
+        rows = self.rows("scanners")
+        self.assertEqual(len(rows), 1, rows)
+        self.step_row(rows[0], "scanners:row:setup")
+        (self.h.root / "uid").write_text("1000\n")
+        (self.h.root / "groups").write_text("users\n")
+        self.fact(self.rows("scanners")[0], "scanners:row:why", "scanners", "needs an administrator")
+
+    def test_no_row_names_a_command_in_any_language(self):
+        for make in (lambda: None, self.cups_installed):
+            make()
+            for section in ("printers", "scanners"):
+                for lang in ("en", "es", "pt_BR"):
+                    for r in self.rows(section, lang):
+                        said = " ".join([r["text"], *r["columns"]])
+                        self.assertFalse([b for b in ROWS_BAD if b in said], (section, lang, said))
+
+    def setup_step(self, section="printers"):
+        with Provider(["sh", str(REPO / "spark-shell"), "provide", section], self.h.env) as p:
+            got = p.call("printers_setup")
+        self.assertEqual(got.get("structuredContent"), {"opened": True, "status": "succeeded"}, got)
+        self.cups_installed()   # the install puts CUPS's client there
+        return self.h.window(stdin="\n")
+
+    def test_one_enter_and_one_password_give_add_a_printer(self):
+        code, out = self.setup_step()
+        self.assertEqual(code, 0, out)
+        log = (self.h.root / "root.log").read_text()
+        self.assertIn("install -y -qq --no-install-recommends cups sane-utils sane-airscan", log)
+        self.assertIn("systemctl disable --now cups-browsed", log)
+        self.assertIn("systemctl enable --now cups", log)
+        self.assertFalse((self.h.root / "groups.log").exists())   # no group is changed
+        lines = out.splitlines()
+        self.assertLess(lines.index("installs cups sane-utils sane-airscan"), lines.index("[sudo] password:"), out)
+        self.assertLess(lines.index("starts cups, now and at every start"), lines.index("[sudo] password:"), out)
+        self.assertIn("add a printer", [r["text"] for r in self.rows()])
+
+    def test_the_step_from_the_scanners_page(self):
+        code, out = self.setup_step("scanners")
+        self.assertEqual(code, 0, out)
+        self.assertIn("systemctl enable --now cups", (self.h.root / "root.log").read_text())
+
+    def test_printing_listens_on_this_computer_only(self):
+        conf = self.h.root / "native/etc/cups/cupsd.conf"
+        check = lambda: subprocess.run(["/bin/sh", str(REPO / "lib/step_root.sh"), "cups-local"], env=self.h.env, timeout=10).returncode
+        self.assertEqual(check(), 0)
+        for listener in ("Port 631", "Listen 0.0.0.0:631", "Listen *:631", "Listen 192.0.2.4:631"):
+            conf.write_text("Listen localhost:631\n" + listener + "\n")
+            self.assertEqual(check(), 1, listener)
+        conf.write_text("Port 631\n")
+        code, out = self.setup_step()
+        self.assertNotEqual(code, 0)
+        self.assertIn("CUPS is set to listen on the network: it is not started", out)
+        log = (self.h.root / "root.log").read_text()
+        self.assertIn("systemctl disable --now cups", log)
+        self.assertNotIn("enable --now cups", log)
+        self.assertTrue(self.h.failed("printing"))
+
+    def test_cups_still_silent_after_the_step_fails_and_becomes_the_fact(self):
+        (self.h.root / "cups-mute").touch()
+        code, out = self.setup_step()
+        self.assertNotEqual(code, 0)
+        self.assertIn("CUPS does not answer", out)
+        self.assertEqual(self.rows()[0]["id"], "printers:why")
+
+
 if __name__ == "__main__":
     unittest.main()

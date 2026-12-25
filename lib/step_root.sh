@@ -92,10 +92,33 @@ step_wifi() {   # step_wifi PM INIT PACKAGE WIRED NAME -- NetworkManager install
     if [ -z "$_left" ]; then key back; else net_said "$_left"; key not-back; fi
     exit 1
 }
+cups_local() {   # cupsd.conf listens on this computer alone: Listen a loopback name or address, or a socket's path; no Port
+    [ -r "$R/etc/cups/cupsd.conf" ] || return 1
+    awk 'BEGIN { bad = 0 } { k = tolower($1) } k == "port" { bad = 1 }
+        k == "listen" { v = $2; if (v ~ /^\//) next; sub(/:[0-9]+$/, "", v); if (v != "localhost" && v != "127.0.0.1" && v != "[::1]") bad = 1 }
+        END { exit bad }' "$R/etc/cups/cupsd.conf"
+}
+step_printing() {   # step_printing PM INIT PACKAGE... -- CUPS and the scanner tool installed, CUPS started listening on this computer alone; cups-browsed off; no group changed
+    [ "$#" -ge 3 ] || { key bad-argument; exit 2; }
+    case $2 in systemd) _svc=cups ;; runit) _svc=cupsd ;; *) key bad-argument; exit 2 ;; esac
+    _pm=$1; _init=$2; shift 2
+    installs "$_pm" "$@" || exit 1
+    stops "$_init" cups-browsed   # it would listen on the network for printers to share: never started here
+    cups_local || { key cups-network; stops "$_init" "$_svc"; exit 1; }
+    starts "$_init" "$_svc" || exit 1
+    key checking-cups
+    _t=0
+    until lpstat -r 2>/dev/null | grep -qx 'scheduler is running'; do
+        [ "$_t" -lt "${STEP_SETTLE:-30}" ] || { key cups-silent; exit 1; }
+        sleep 2; _t=$((_t + 2))
+    done
+}
 [ "$#" -ge 1 ] || { key bad-argument; exit 2; }
+[ "$*" != cups-local ] || { cups_local; exit; }   # the check alone, as CI reads each family's own cupsd.conf
 word "$@"
 _step=$1; shift
 case $_step in
     wifi) step_wifi "$@" ;;
+    printing) step_printing "$@" ;;
     *) key bad-argument; exit 2 ;;
 esac

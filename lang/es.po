@@ -8482,9 +8482,6 @@ msgstr "ciencia"
 msgid "others"
 msgstr "otros"
 
-msgid "CUPS lets only its administrators change printers, and this account is not one of them (the lpadmin group on most systems)"
-msgstr "CUPS solo permite cambiar las impresoras a sus administradores, y esta cuenta no lo es (el grupo lpadmin en la mayoría de los sistemas)"
-
 msgid "paper size"
 msgstr "tamaño del papel"
 
@@ -13661,8 +13658,8 @@ msgstr "configurar el wi-fi"
 msgid "installs %s"
 msgstr "instala %s"
 
-msgid "starts NetworkManager, now and at every start"
-msgstr "inicia NetworkManager, ahora y en cada inicio"
+msgid "starts %s, now and at every start"
+msgstr "inicia %s, ahora y en cada inicio"
 
 msgid "keeps NetworkManager off the wired links: writes %s"
 msgstr "mantiene NetworkManager fuera de las conexiones por cable: escribe %s"
@@ -13721,3 +13718,25 @@ msgstr "la red no volvió a como estaba: revisa la conexión por cable"
 msgctxt "hint"
 msgid "set up"
 msgstr "configurar"
+
+msgctxt "step"
+msgid "scanners find"
+msgstr "buscando escáneres"
+
+msgid "printing is not set up from here on this computer"
+msgstr "la impresión no se configura desde aquí en este equipo"
+
+msgid "set up printing"
+msgstr "configurar la impresión"
+
+msgid "printing stays on this computer: nothing listens on the network"
+msgstr "la impresión se queda en este equipo: nada escucha en la red"
+
+msgid "no scanner tool"
+msgstr "ninguna herramienta de escáner"
+
+msgid "CUPS is set to listen on the network: it is not started"
+msgstr "CUPS está configurado para escuchar en la red: no se inicia"
+
+msgid "checking that CUPS answers"
+msgstr "comprobando que CUPS responde"

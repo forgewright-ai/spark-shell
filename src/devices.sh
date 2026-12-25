@@ -328,7 +328,7 @@ wifi_step() {   # the step "set up wi-fi" in its terminal window: a person's, fr
     _wsw=$(wifi_wired_file); _wsi=$(init_shape)
     case $_wsi in systemd|runit) ;; *) echo "$(tl 'wi-fi is not set up from here on this computer')"; return 1 ;; esac
     {
-        printf 'say\t%s\n' "$(tl 'set up wi-fi')" "$(tl 'installs %s' "$PKG_WIFI")" "$(tl 'starts NetworkManager, now and at every start')"
+        printf 'say\t%s\n' "$(tl 'set up wi-fi')" "$(tl 'installs %s' "$PKG_WIFI")" "$(tl 'starts %s, now and at every start' NetworkManager)"
         [ "$_wsw" != yes ] || printf 'say\t%s\n' "$(tl 'keeps NetworkManager off the wired links: writes %s' /etc/NetworkManager/conf.d/spark-shell-wired.conf)"
         # Void's NetworkManager is run by the group network: the step adds you to it (Void is not on the list yet)
         ! grep -q '^network:' "$ROOT/etc/group" 2>/dev/null || in_group network "$(id -un)" || printf 'say\t%s\n' "$(tl 'adds you to the group network')"

@@ -18,6 +18,11 @@
   name lookup is lost. Held by another program, the page names it. The
   row install NetworkManager is gone, and network setup takes a typed
   yes, never --yes.
+- Printing with no CUPS, and scanners with no scanner tool, have the
+  step set up printing: one password installs CUPS and the scanner
+  tool and starts CUPS, which listens on this computer alone. CUPS
+  still silent after it is a fact. An account CUPS refuses reads needs
+  an administrator.
 - The firewall off dims its rules and add a rule, and refuses them
   before any password. A dimmed pick's chevron is dimmed too.
 - Bluetooth: find new devices stands apart from the devices, a
