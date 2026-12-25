@@ -261,7 +261,7 @@ jobs:
     # the suite's own cut (25) plus the glyph checks and setup: a slow runner on 2026-12-09 spent 17 to 18 minutes in the
     # suite; the savers, 7 more then, are their own job since 2026-12-19
     timeout-minutes: 32
-    # its parts in two runners, the tests after the suite with the short half: eight parts on one runner's four processors
+    # its parts in three runners, the tests after the suite with the short half: eight parts on one runner's four processors
     # and the tests after them were half of a run's length (2026-12-25, run 51796318557)
     strategy:
       fail-fast: false
@@ -269,7 +269,9 @@ jobs:
         include:
           - parts: base layout console bar
             more: 'yes'
-          - parts: screen providers theme art state
+          - parts: screen providers dialog
+            more: ''
+          - parts: theme art state
             more: ''
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
@@ -287,7 +289,7 @@ jobs:
         run: |
           git fetch -q --no-tags --depth=1 origin tag v0.236.1
           [ "$(git rev-parse 'v0.236.1^{commit}')" = 1ed8cd0ce4235f2943186fe55b133bd9bf7dc185 ] || { echo "::error::v0.236.1 is not the commit it was"; exit 1; }
-      - name: the suite in a throwaway HOME, its half of the parts
+      - name: the suite in a throwaway HOME, its share of the parts
         env:
           PARTS: ${{ matrix.parts }}
           MORE: ${{ matrix.more }}
@@ -402,7 +404,7 @@ jobs:
         include:
           - parts: base layout console bar
             more: 'yes'
-          - parts: screen providers theme art state
+          - parts: screen providers dialog theme art state
             more: ''
     steps:
       - run: apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 git shellcheck diffutils jq openssh-client curl >/dev/null   # jq: a desk reads the model's answer with it; ssh-keygen: a release tag's signature
@@ -435,7 +437,7 @@ jobs:
     runs-on: ubuntu-latest
     container: mirror.gcr.io/library/ubuntu:26.04@sha256:6a06111c3b0a8600feadb270aec771dc239bf407b25625f93f44ab00e11f4d3c   # a stable release: pinned, bump the digest with a point release
     timeout-minutes: 32   # the suite cuts itself at 25 (1500 s): slow runners took it to 19 to 21 minutes on 2026-12-09
-    # its parts in two runners, the tests after the suite with the short half: eight parts on one runner's four processors
+    # its parts in three runners, the tests after the suite with the short half: eight parts on one runner's four processors
     # and the tests after them were half of a run's length (2026-12-25, run 51796318557)
     strategy:
       fail-fast: false
@@ -443,7 +445,9 @@ jobs:
         include:
           - parts: base layout console bar
             more: 'yes'
-          - parts: screen providers theme art state
+          - parts: screen providers dialog
+            more: ''
+          - parts: theme art state
             more: ''
     steps:
       - run: printf 'http://azure.archive.ubuntu.com/ubuntu/\tpriority:1\nhttp://mirrors.edge.kernel.org/ubuntu/\tpriority:2\nhttp://archive.ubuntu.com/ubuntu/\tpriority:3\n' > /etc/apt/mirrors.txt && sed -i -E 's|^(URIs:) .*|\1 mirror+file:/etc/apt/mirrors.txt|' /etc/apt/sources.list.d/ubuntu.sources && apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 update -qq && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq python3 git shellcheck diffutils jq openssh-client curl sudo >/dev/null   # sudo: the image has none, and 26.04's is sudo-rs
@@ -457,7 +461,7 @@ jobs:
           persist-credentials: false
       - name: every package name of distro/debian.env exists on Ubuntu 26.04 (nothing installed)
         run: apt-cache show $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p;' distro/debian.env) >/dev/null
-      - name: the suite in a throwaway HOME, its half of the parts
+      - name: the suite in a throwaway HOME, its share of the parts
         env:
           PARTS: ${{ matrix.parts }}
           MORE: ${{ matrix.more }}
@@ -485,7 +489,7 @@ jobs:
         include:
           - parts: base layout console bar
             more: ''
-          - parts: screen providers
+          - parts: screen providers dialog
             more: ''
           - parts: theme art state
             more: ''
@@ -527,7 +531,7 @@ jobs:
         include:
           - parts: base layout console bar
             more: 'yes'
-          - parts: screen providers theme art state
+          - parts: screen providers dialog theme art state
             more: ''
     steps:
       # the image asks repo-default.voidlinux.org, which maps to any Tier 1
@@ -580,7 +584,7 @@ jobs:
         include:
           - parts: base layout console bar
             more: ''
-          - parts: screen providers
+          - parts: screen providers dialog
             more: ''
           - parts: theme art state
             more: ''
@@ -627,7 +631,7 @@ jobs:
         include:
           - parts: base layout console bar
             more: ''
-          - parts: screen providers
+          - parts: screen providers dialog
             more: ''
           - parts: theme art state
             more: ''
@@ -1079,7 +1083,7 @@ jobs:
             more: ''
           - parts: providers theme
             more: ''
-          - parts: art state
+          - parts: dialog art state
             more: ''
           - parts: ''   # the tests after the suite, 5 to 7 minutes: behind the longest parts they were a run's end
             more: 'yes'

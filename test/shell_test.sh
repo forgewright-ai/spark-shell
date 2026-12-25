@@ -177,6 +177,7 @@ sys=$(dirname "$(command -v uname)"):/usr/bin:/bin   # the system's tools alone;
 # runner has three processors, and five processes at once is what it ran well: seven made a test that waits on a
 # process end the suite there, twice in three runs. Parts share one.
 PARTS="base layout console screen bar providers dialog theme+art state"
+PARTS_ALL=$PARTS   # every part, whatever this run holds: ci.yml's lists are held to it
 [ "$(uname -s)" != Darwin ] || PARTS="base+layout console screen bar+providers+dialog theme+art+state"
 sections_of() {   # sections_of PART -- the sections a part holds
     case $1 in
@@ -11203,6 +11204,14 @@ for _j in $_lfast; do case " $_lfull " in *" $_j "*) ;; *) _lb="$_lb [the fast l
 grep -qF "if grep -q '^\\.github/' \"\$RUNNER_TEMP/changed\" || grep -qxF test/lane.sh \"\$RUNNER_TEMP/changed\"; then" "$_lci" || _lb="$_lb [the plan asks a changed list about itself]"
 grep -qF 'case $REF in refs/heads/main|refs/heads/release-v*) ;; *) base=$(git merge-base origin/main HEAD' "$_lci" || _lb="$_lb [main or a release branch is measured]"
 [ -z "$_lb" ] && ok "ci.yml: the full lane is every job, each asked for by the plan in its own name and needed by green; the fast lane is the suite on a dash row and a bash row; main takes every job, and a push that changes the workflows or the list too" || bad "lanes and ci.yml" "$_lb"
+# each system's rows run every section once: a part left out of ci.yml's list, or a section of no part, was lost with every row green
+_lb=''; _lall=$(for _p in $PARTS_ALL; do sections_of "$_p"; done | tr ' ' '\n' | sort)
+[ "$_lall" = "$(sed -n 's/^if want \([0-9][0-9a-z]*\); then$/\1/p' "$REPO/test/shell_test.sh" | sort)" ] || _lb="$_lb [the parts and the sections of the suite differ]"
+for _j in linux debian ubuntu arch void fedora opensuse macos; do
+    _lg=$(for _p in $(awk -v j="  $_j:" '$0 == j { f = 1; next } f && /^  [a-z][a-z0-9-]*:$/ { exit } f && /^          - parts: [a-z]/ { sub(/^          - parts: /, ""); sub(/ *#.*/, ""); print }' "$_lci"); do sections_of "$_p" || echo "no part $_p"; done | tr ' ' '\n' | sort)
+    [ "$_lg" = "$_lall" ] || _lb="$_lb [$_j: $(printf '%s\n' "$_lg" "$_lall" | sort | uniq -u | tr '\n' ' ')]"
+done
+[ -z "$_lb" ] && ok "ci.yml: each system's rows run every section of the suite once" || bad "ci parts" "$_lb"
 # a release's name is one pattern: where an install reads it, where a patch is tagged and where a release is built
 _ln='v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(\.[1-9][0-9]*)?'
 _lb=''; for _f in test/tag.sh .github/workflows/release.yml; do grep -qF "'$_ln'" "$REPO/$_f" || _lb="$_lb [$_f]"; done
