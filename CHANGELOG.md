@@ -7,6 +7,10 @@
   rebuild no boot image. Where a quiet boot is not as the new release
   sets it, they say so in one row, and `spark-shell quiet boot on`
   applies it.
+- An update or `spark-shell on` from an account that never set up the
+  login screen, a quiet login or a quiet boot leaves them on, and the
+  login screen keeps the font, text size and screens of the account
+  that set it up.
 
 ## v0.238.1
 

@@ -249,8 +249,8 @@ console_apply() {   # after the renders: the palette at boot, the font, a quiet 
     palette_boot
     terminal_apply
     font_apply
-    login_apply
-    boot_apply
+    if [ "$QUIET_LOGIN" = yes ] || config_chose QUIET_LOGIN; then login_apply; fi   # an account that never chose leaves the computer's as it is, with no row
+    if [ "$QUIET_BOOT" = yes ] || config_chose QUIET_BOOT; then boot_apply; fi
 }
 console_off() {   # off: every one handed back
     palette_off ours
@@ -312,7 +312,7 @@ check_quiet() {
     st=ok; say=''
     if [ "$QUIET_LOGIN" = yes ]; then
         if login_quiet; then say="login quiet"; else say="login loud"; st=fail; fi
-    elif login_traces; then say=$(tl 'login still quiet (QUIET_LOGIN=no)'); st=fail
+    elif config_chose QUIET_LOGIN && login_traces; then say=$(tl 'login still quiet (QUIET_LOGIN=no)'); st=fail
     else say="login loud"; fi
     shape=$(boot_shape); kind=$(boot_kind "$shape")
     if [ "$QUIET_BOOT" = yes ]; then
@@ -329,8 +329,8 @@ check_quiet() {
                     say="$say, boot quiet after a reboot"; [ "$st" = fail ] || st=warn
                 else say="$say, boot quiet"; fi ;;
         esac
-    elif [ -e "$ROOT/$GRUB_DROPIN" ] || [ -e "$ROOT/$CMDLINE_DROPIN" ] || pending_has grub || pending_has uki \
-         || [ -n "$(marked "$ROOT/etc/default/grub" "$QUIET_MARK")$(marked "$ROOT/etc/rc.conf" "$QUIET_MARK")" ]; then
+    elif config_chose QUIET_BOOT && { [ -e "$ROOT/$GRUB_DROPIN" ] || [ -e "$ROOT/$CMDLINE_DROPIN" ] || pending_has grub || pending_has uki \
+         || [ -n "$(marked "$ROOT/etc/default/grub" "$QUIET_MARK")$(marked "$ROOT/etc/rc.conf" "$QUIET_MARK")" ]; }; then
         say="$say, $(tl 'boot still quiet (QUIET_BOOT=no)')"; st=fail
     else say="$say, boot loud"; fi
     case $st in
