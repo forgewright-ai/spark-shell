@@ -469,14 +469,14 @@ jobs:
           fi
   arch:
     # the same suite where the tools come from pacman, its parts in two runners (v0.176.3): with bash as sh the whole
-    # suite on one ran near its 18-minute cut, and past it in 11 of 69 runs. The four tests after the suite go with
-    # the half that ends first
+    # suite on one ran near its 18-minute cut, and past it in 11 of 69 runs. The four tests after
+    # the suite are a row of their own
     needs: [lint, plan]   # no build: they start at lint's end, not every build's (CI's cut, 2026-12-19)
     if: contains(format(' {0} ', needs.plan.outputs.jobs), ' arch ')
     runs-on: ubuntu-latest
     container: mirror.gcr.io/library/archlinux:latest   # zizmor: ignore[unpinned-images] a rolling distro: latest is the only Arch there is, and -Syu moves it to today anyway
     timeout-minutes: 32   # the suite cuts itself at 25 (1500 s): slow runners took it to 19 to 21 minutes on 2026-12-09
-    # in three since 2026-12-25: the back half alone was 25 of a run's 32 minutes (run 51796318557)
+    # in four since 2026-12-25: the back half alone was 25 of a run's 32 minutes (run 51796318557)
     strategy:
       fail-fast: false
       matrix:
@@ -486,6 +486,8 @@ jobs:
           - parts: screen providers
             more: ''
           - parts: theme art state
+            more: ''
+          - parts: ''   # the tests after the suite, 5 to 7 minutes: behind the longest parts they were a run's end
             more: 'yes'
     steps:
       - run: pacman -Syu --noconfirm --needed python git diffutils jq openssh >/dev/null   # ssh-keygen: a release tag's signature
@@ -499,7 +501,7 @@ jobs:
           PARTS: ${{ matrix.parts }}
           MORE: ${{ matrix.more }}
         run: |
-          timeout --foreground 1500 sh test/shell_test.sh --parallel $PARTS   # only the suite told to stop, so its parts still run when it lists them; cut short at 25 minutes, before the job's 32, so the parts say where they are
+          [ -z "$PARTS" ] || timeout --foreground 1500 sh test/shell_test.sh --parallel $PARTS   # only the suite told to stop, so its parts still run when it lists them; cut short at 25 minutes, before the job's 32, so the parts say where they are
           if [ -n "$MORE" ]; then
               python3 test/apps_test.py
               python3 -I test/install_test.py
@@ -568,8 +570,8 @@ jobs:
     timeout-minutes: 32   # the suite cuts itself at 25 (1500 s)
     # its parts in two runners, as Arch's are: with bash as sh and the eight side by side on one, the longest part
     # took 1219 s of the 1500 on 2026-12-13 (run 49152774179; 743 s three days before), one slow day from a cut with
-    # nothing wrong (#257). The four tests after the suite go with the second half
-    # in three since 2026-12-25: the back half alone was 25 of a run's 32 minutes (run 51796318557)
+    # nothing wrong (#257). The four tests after the suite are a row of their own
+    # in four since 2026-12-25: the back half alone was 25 of a run's 32 minutes (run 51796318557)
     strategy:
       fail-fast: false
       matrix:
@@ -579,6 +581,8 @@ jobs:
           - parts: screen providers
             more: ''
           - parts: theme art state
+            more: ''
+          - parts: ''   # the tests after the suite, 5 to 7 minutes: behind the longest parts they were a run's end
             more: 'yes'
     steps:
       # a mirror slower than 100 KB/s for 30 s is left for the next (dnf's own floor is 1000 bytes/s): Fedora's prep
@@ -594,7 +598,7 @@ jobs:
           PARTS: ${{ matrix.parts }}
           MORE: ${{ matrix.more }}
         run: |
-          timeout --foreground 1500 sh test/shell_test.sh --parallel $PARTS   # only the suite told to stop, so its parts still run when it lists them; cut short at 25 minutes, before the job's 32, so a hang says where it is (#172)
+          [ -z "$PARTS" ] || timeout --foreground 1500 sh test/shell_test.sh --parallel $PARTS   # only the suite told to stop, so its parts still run when it lists them; cut short at 25 minutes, before the job's 32, so a hang says where it is (#172)
           if [ -n "$MORE" ]; then
               python3 test/apps_test.py
               python3 -I test/install_test.py
@@ -613,8 +617,8 @@ jobs:
     timeout-minutes: 32   # the suite cuts itself at 25 (1500 s): slow runners took it to 19 to 21 minutes on 2026-12-09
     # its parts in two runners, as Fedora's are (#259): on one, its theme+art part took 1470 s of the 1500 on 2026-12-17
     # (run 50035927171; 647 to 961 s on the other rows) and the job's limit fell in the tests after it, with nothing
-    # wrong. The four tests after the suite go with the second half
-    # in three since 2026-12-25: the back half alone was 25 of a run's 32 minutes (run 51796318557)
+    # wrong. The four tests after the suite are a row of their own
+    # in four since 2026-12-25: the back half alone was 25 of a run's 32 minutes (run 51796318557)
     strategy:
       fail-fast: false
       matrix:
@@ -624,6 +628,8 @@ jobs:
           - parts: screen providers
             more: ''
           - parts: theme art state
+            more: ''
+          - parts: ''   # the tests after the suite, 5 to 7 minutes: behind the longest parts they were a run's end
             more: 'yes'
     steps:
       # the image is one snapshot and the repository another: dup puts them on one first, as the desktop job's row does.
@@ -652,7 +658,7 @@ jobs:
           PARTS: ${{ matrix.parts }}
           MORE: ${{ matrix.more }}
         run: |
-          timeout --foreground 1500 sh test/shell_test.sh --parallel $PARTS   # only the suite told to stop, so its parts still run when it lists them; cut short at 25 minutes, before the job's 32, so a hang says where it is (#172)
+          [ -z "$PARTS" ] || timeout --foreground 1500 sh test/shell_test.sh --parallel $PARTS   # only the suite told to stop, so its parts still run when it lists them; cut short at 25 minutes, before the job's 32, so a hang says where it is (#172)
           if [ -n "$MORE" ]; then
               python3 test/apps_test.py
               python3 -I test/install_test.py
@@ -1061,8 +1067,8 @@ jobs:
     # tests after the suite had no bound, and the wait after the stop had none. macOS has no timeout(1)
     timeout-minutes: 45
     # its parts in two runners, as Fedora's are: the whole suite took 28 to 29 of its minutes on one, the longest job of
-    # a run (CI's cut, 2026-12-19). The tests after the suite and the two checks go with the second half
-    # in three since 2026-12-25, of the five macOS runners the account has at once
+    # a run (CI's cut, 2026-12-19). The tests after the suite and the two checks are a row of their own
+    # in four since 2026-12-25, of the five macOS runners the account has at once
     strategy:
       fail-fast: false
       matrix:
@@ -1072,6 +1078,8 @@ jobs:
           - parts: providers theme
             more: ''
           - parts: art state
+            more: ''
+          - parts: ''   # the tests after the suite, 5 to 7 minutes: behind the longest parts they were a run's end
             more: 'yes'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
@@ -1086,7 +1094,7 @@ jobs:
         # deadline.py runs each line with no shell around it: this step's shell writes the lines, the half's parts in them
         run: |
           {
-              printf 'sh test/shell_test.sh --parallel %s\n' "$PARTS"
+              [ -z "$PARTS" ] || printf 'sh test/shell_test.sh --parallel %s\n' "$PARTS"
               [ -z "$MORE" ] || printf '%s\n' 'python3 test/apps_test.py' 'python3 -I test/install_test.py' 'python3 test/bluetooth_test.py' \
                   'python3 test/provider_acceptance.py' 'python3 -I test/netdrive_test.py' 'python3 -I test/scanners_test.py' 'python3 -I test/mozilla_hand_back_test.py'
           } | python3 -I test/deadline.py 2400
