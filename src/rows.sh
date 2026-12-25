@@ -60,7 +60,7 @@ tool_spec() {
         window) tool_spec_window "$1" ;;
         notes) tool_spec_notes "$1" ;;
         reminders) tool_spec_reminders "$1" ;;
-        display|clock|timer|stopwatch) tool_spec_display "$1" ;;   # the timers and the stopwatch are the calendar's clock section's (#a5-timer)
+        display|clock|time|timer|stopwatch) tool_spec_display "$1" ;;   # the time tools, the timers and the stopwatch are the calendar's clock section's (#a5-timer)
         language) case $1 in
             language_use) _ts=language _ta=use _tp=language _tk="auto|en$(lang_codes | grep -vx en | sed 's/^/|/' | tr -d '\n')" _th=if _tt='language LANGUAGE' _td='The language of the screen: auto follows the system, or a language code. Windows opened after it speak it.' ;;
             *) return 1 ;; esac ;;

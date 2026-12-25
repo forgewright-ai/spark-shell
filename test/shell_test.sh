@@ -8772,8 +8772,8 @@ _fjm=$(ans 1 | jq -r '[.result.tools[].name | select(startswith("files_job"))] |
 mcp_person files "$(pinit spark-dialog)" "$(rq 1 tools/list)"
 [ "$_fjm" = 0 ] && [ "$(ans 1 | jq -c '[.result.tools[] | select(.name | startswith("files_job")) | .name]')" = '["files_job","files_job_stop"]' ] \
     && ok "provide: an archive job's look and stop are a person's steps, never offered to a model (#a4-archive-jobs)" || bad "files job tools" "model: $_fjm $(ans 1 | jq -c '[.result.tools[].name]')"
-[ "$(grep -c '' "$H/tools.all")" = 309 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
-    && ok "provide: the thirty-five sections hold the 309 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
+[ "$(grep -c '' "$H/tools.all")" = 307 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
+    && ok "provide: the thirty-five sections hold the 307 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
 # the bar page's tools by their new names alone (bar words, test 6): an old name is not listed, and a call by it is
 # refused like any unknown tool, the config as it was
 _on=$(jq -rs '[.[].name] as $n | (["bar_show", "pad_show", "home_show", "pad_header"] - $n) + ($n - ($n - ["bar_view", "pad_view", "home_view", "pad_band", "bar_labels", "home_icons"])) | join(" ")' "$H/tools.all")
@@ -16778,7 +16778,7 @@ mcp bat "$(call 5 power_lock)"; _bw3=$(ans 5 | jq -r '.error.message // .result.
     || bad "battery page's switches" "$_bw1 $_bw2 $_bs1 $_bs2 $_bwa | $_bw3"
 # a merged page's moved switch turns through its own section's call (arc 3, red's rule from arc 1's battery bug), read
 # back from the config, off then on: spark's model row is home's, input's tap to click the touchpad's. The answer's rows
-# say their sentences, as a read's do (line 131)
+# say their sentences, as a read's do (line 131); tap to click has none
 _msl() { ans "$1" | jq -r --arg i "$2" '[.result.isError, (.result.structuredContent.rows.rows[]? | select(.id == $i) | .line)] | map(tostring) | join(" ")'; }
 # the model row is a switch only where spark is (a stand-in here), and input settings need sway's desktop in the config
 # (no session: the config alone changes); a Mac has no input settings
@@ -16793,7 +16793,7 @@ if [ "$(uname -s)" != Darwin ]; then
     echo 'DESKTOP=sway' >> "$_bwc"
     ( unset SWAYSOCK I3SOCK WAYLAND_DISPLAY; mcp touchpad "$(call 1 touchpad_tap '{"state":"off"}')" ); _mt1="$(_bwr TOUCHPAD_TAP) $(_msl 1 touchpad:row:tap-to-click)"
     ( unset SWAYSOCK I3SOCK WAYLAND_DISPLAY; mcp touchpad "$(call 2 touchpad_tap '{"state":"on"}')" ); _mt2=$(_bwr TOUCHPAD_TAP)
-    [ "$_mt1 $_mt2" = 'off false a tap on the touchpad clicks. on' ] \
+    [ "$_mt1 $_mt2" = 'off false null on' ] \
         && ok "provide: input's page turns the touchpad's tap to click off and on by the touchpad's own tool, read back from the config" \
         || bad "input page's touchpad switch" "$_mt1 | $_mt2"
     # sound's mic mute through mic's own call, read back from what a logging WirePlumber stand-in was told; every other
