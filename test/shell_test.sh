@@ -12490,7 +12490,7 @@ EOF
         && ok "Void: a stack that holds the keyring's module already (an included file) gets no line of ours; the login screen's own stack is asked for first, then written" || bad "login keyring included" "$_kd | $_ko $(cat "$H/root/etc/pam.d/greetd")"
     rm -f "$H/root/etc/pam.d/greetd-greeter" "$le/greeter.pam"; printf '#%%PAM-1.0\nauth include system-auth\nsession include system-auth\n' > "$H/root/etc/pam.d/greetd"
     LC on login --yes >/dev/null 2>&1 || :; rm -f "$H/lx/gnome-keyring-daemon"   # the keyring's lines and greetd-greeter once more, recorded: off login below takes them away by the record
-    grep -q -- '--desktop off --last /var/lib/spark-shell-login/last --restart "/usr/bin/sudo -n /usr/bin/reboot" --shutdown "/usr/bin/sudo -n /usr/bin/poweroff"\( --spark-port [0-9]*\)\{0,1\}$' "$le/run" && grep -q '^    device_read /etc/spark-shell/login$' "$le/run" \
+    grep -q -- '--desktop off --shown "/etc/spark-shell/login/window --shown" --last /var/lib/spark-shell-login/last --restart "/usr/bin/sudo -n /usr/bin/reboot" --shutdown "/usr/bin/sudo -n /usr/bin/poweroff"\( --spark-port [0-9]*\)\{0,1\}$' "$le/run" && grep -q '^    device_read /etc/spark-shell/login$' "$le/run" \
         && [ -d "$H/root/var/lib/spark-shell-login" ] && [ "$(stat -c %a "$H/root/var/lib/spark-shell-login" 2>/dev/null || stat -f %Lp "$H/root/var/lib/spark-shell-login")" = 700 ] \
         && ok "Void: the run file: no desktop yet, the power keys through sudo, the palette, the last account kept in the screen's own folder" || bad "void run" "$(cat "$le/run"; ls -la "$H/root/var/lib" 2>&1)"
     [ "$(cat "$H/root/etc/sudoers.d/spark-shell-login")" = "$(sed -n '$p' "$REPO/template/login/sudoers" | sed 's/@LOGIN_ACCOUNT@/_greeter/')" ] || [ "$(sed -n '$p' "$H/root/etc/sudoers.d/spark-shell-login")" = '_greeter ALL=(root) NOPASSWD: /usr/bin/reboot "", /usr/bin/poweroff ""' ] \
@@ -12625,7 +12625,7 @@ EOF
         && ok "Debian: the login screen's account gets its own copy of Monaspace Neon under /usr/share/fonts (it cannot read your fonts), and its foot the same font" || bad "login font copy" "$(ls -la "$lf" 2>&1; cat "$H/fc.log" 2>&1; grep -n '^font' "$le/foot.ini")"
     out=$(LC check 2>&1 || :); printf '%s\n' "$out" | grep -q '^ok     login ' && ok "Debian: check's login row is ok with the copy in place" || bad "login font check" "$(printf '%s\n' "$out" | grep login)"
     [ -e "$le/greetd.on" ] && [ -e "$le/getty.off" ] && [ ! -e "$H/root/etc/sudoers.d/spark-shell-login" ] && [ ! -e "$ll/login-boot" ] && ! grep -q usermod "$H/log" \
-        && grep -q -- '--desktop on --last /var/lib/spark-shell-login/last --restart "/usr/bin/systemctl reboot" --shutdown "/usr/bin/systemctl poweroff"\( --spark-port [0-9]*\)\{0,1\}$' "$le/run" \
+        && grep -q -- '--desktop on --shown "/etc/spark-shell/login/window --shown" --last /var/lib/spark-shell-login/last --restart "/usr/bin/systemctl reboot" --shutdown "/usr/bin/systemctl poweroff"\( --spark-port [0-9]*\)\{0,1\}$' "$le/run" \
         && ok "Debian: no sudoers, no boot hook, no group; the power keys are systemctl's; the desktop offered" || bad "debian extras" "$(cat "$le/run"; ls "$le")"
     out=$(LC off login 2>&1)
     [ -e "$H/root/units/getty@tty1.service" ] && [ ! -e "$H/root/units/greetd.service" ] && [ "$(grep -n 'enable getty@tty1' "$H/log" | cut -d: -f1)" -lt "$(grep -n 'disable greetd' "$H/log" | cut -d: -f1)" ] \
