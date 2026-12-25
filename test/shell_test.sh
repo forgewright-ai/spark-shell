@@ -6693,7 +6693,7 @@ EOF
     chmod +x "$H/lx"/*
 }
 root_listed() { printf '%s\n' "$1" | awk '/^changed as root:$/ { f = 1; next } f && /^  / { print substr($0, 3); next } { f = 0 }'; }   # root_listed OUTPUT -> the closing list's entries
-root_snap() { ( cd "$H/root" && find . \( -type f -o -type l \) ! -path './units/*' ! -path './sys/*' ! -path './proc/*' ! -path './dev/*' ! -path './boot/*' ! -path './run/*' ! -path ./etc/group -print | LC_ALL=C sort | while IFS= read -r _rsf; do printf '%s %s\n' "${_rsf#.}" "$(cksum < "$_rsf" 2>/dev/null || readlink "$_rsf")"; done ); }   # the root's files, each with its bytes' sum
+root_snap() { ( cd "$H/root" && find . \( -type f -o -type l \) ! -path './units/*' ! -path './sys/*' ! -path './proc/*' ! -path './dev/*' ! -path './boot/*' ! -path './run/*' ! -path ./etc/group -print | LC_ALL=C sort | while IFS= read -r _rsf; do printf '%s %s\n' "${_rsf#.}" "$(cksum 2>/dev/null < "$_rsf" || readlink "$_rsf")"; done ); }   # the root's files, each with its bytes' sum
 clean_debian
 rc=0; out=$(printf 'y\n' | A on desktop 2>&1) || rc=$?
 _rcl=$(printf '%s\n' "$out" | grep -c '') ; _rcn=$(root_listed "$out" | grep -c '' || :)
