@@ -7050,6 +7050,29 @@ printf '%s\n' "$_rcs" | grep -q '^/etc/polkit-1/rules.d/50-spark-shell-storage' 
     && ok "Void: on desktop --dry-run names every path and group the --yes run lists: seatd, PipeWire's ALSA links, _seatd, audio and bluetooth, the power and drives rules, the bluetooth services (#514)" \
     || bad "Void dry run names the closing list (#514)" "rc=$rc/$rc2 not named: $(printf '%s' "$_rcg" | paste -sd' ' -) | not listed:$_rcv | listed: $(printf '%s' "$_rcs" | paste -sd' ' -) | $(printf '%s\n' "$outd" | grep -E '^(would|todo|skip) ')"
 unset -f _rcwalk
+# a dry run with none of the tools its steps wait on (nftables, pkexec, polkit, bluez, PipeWire, greetd): every step
+# says its row, the same steps as with the tools there, and the run ends on its count, rc 0; a false need as a step's
+# last command once ended it there (#514)
+_rnb=''
+_rnl() { printf '%s\n' "$1" | awk '$1 == "would" { print $2 }' | sort -u | paste -sd' ' -; }   # _rnl OUT -> the steps with a would row
+for _rnf in clean_debian void_sound; do
+    $_rnf
+    for _rnv in 'on desktop' 'on login' on; do
+        # shellcheck disable=SC2086   # the verb's words
+        _rnw=$(L $_rnv --dry-run </dev/null 2>&1) || :; printf '%s\n' "$_rnw" > "$H/with.$(printf '%s' "$_rnv" | tr ' ' _)"
+    done
+    rm -f "$H/lx/nft" "$H/lx/pkexec" "$H/lx/pipewire" "$H/.local/bin/bluetoothctl"
+    without_tools "$H/notools" nft pkexec pkaction bluetoothctl pipewire greetd
+    for _rnv in 'on desktop' 'on login' on; do
+        # shellcheck disable=SC2086   # the verb's words
+        _rnr=0; _rno=$(PATH=$H/notools L $_rnv --dry-run </dev/null 2>&1) || _rnr=$?
+        _rnw=$(cat "$H/with.$(printf '%s' "$_rnv" | tr ' ' _)")
+        printf '%s\n' "$_rno" | tail -n 1 | grep -qE '^([0-9]+ to do|Nothing to do)$' && [ "$_rnr" = 0 ] && [ "$(_rnl "$_rno")" = "$(_rnl "$_rnw")" ] || _rnb="$_rnb
+$_rnf $_rnv --dry-run: rc $_rnr, steps $(_rnl "$_rno") (with the tools: $(_rnl "$_rnw")), last: $(printf '%s\n' "$_rno" | tail -n 2 | paste -sd'|' -)"
+    done
+done
+unset -f _rnl
+[ -z "$_rnb" ] && ok "on, on desktop and on login --dry-run with none of the tools the steps wait on (Debian, Void): rc 0, a would row for each step that has one with the tools, the run's count last (#514)" || bad "dry run with no tools (#514)" "$_rnb"
 unset -f clean_debian root_listed root_snap
 # macOS: the Terminal.app colors, and the font
 fresh
