@@ -269,7 +269,15 @@ jobs:
         run: |
           sudo find /etc/apt/sources.list.d -type f ! -name ubuntu.sources -delete
           sudo apt-get -o Acquire::Retries=3 update -qq >/dev/null && apt-cache show $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p;' distro/debian.env) >/dev/null
+      - name: the last release of v0.236, which the suite updates from
+        # its tag alone, one commit deep, and held to its commit before a line of it runs: a tag that moved stops here.
+        # This row alone has it; the others run the suite's stand-in of that update, and each case says which it was
+        run: |
+          git fetch -q --no-tags --depth=1 origin tag v0.236.1
+          [ "$(git rev-parse 'v0.236.1^{commit}')" = 1ed8cd0ce4235f2943186fe55b133bd9bf7dc185 ] || { echo "::error::v0.236.1 is not the commit it was"; exit 1; }
       - name: the suite in a throwaway HOME
+        env:
+          SPARK_SHELL_TEST_OLD_TAG: v0.236.1   # named, so the real release or a failure, never the stand-in
         run: |
           python3 -I test/held.py timeout --foreground 1500 sh test/shell_test.sh --parallel   # this row alone runs it beside held descriptors 8, 9 and 12 (#135, test/held.py); only the suite told to stop, so its parts still run when it lists them; cut short at 25 minutes, before the job's 39, so a hang says where it is (#172)
           python3 test/apps_test.py
@@ -494,7 +502,7 @@ jobs:
     needs: [lint, plan]   # no build: they start at lint's end, not every build's (CI's cut, 2026-12-19)
     if: contains(format(' {0} ', needs.plan.outputs.jobs), ' fedora ')
     runs-on: ubuntu-latest
-    container: mirror.gcr.io/library/fedora:44@sha256:43b29f65a41eb9c35e1cd5323e3bdf3b655c2357a9f4f1ff2f9c2798e5045d80   # a versioned release: pinned, bump the digest with the next Fedora
+    container: mirror.gcr.io/library/fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c   # a versioned release: pinned, bump the digest with the next Fedora
     timeout-minutes: 32   # the suite cuts itself at 25 (1500 s)
     # its parts in two runners, as Arch's are: with bash as sh and the eight side by side on one, the longest part
     # took 1219 s of the 1500 on 2026-12-13 (run 49152774179; 743 s three days before), one slow day from a cut with
@@ -610,19 +618,19 @@ jobs:
             prep: apt-get -o Acquire::Retries=3 update -qq && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq git jq diffutils >/dev/null
             install: DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq
             proof: dbus keepassxc qtwayland5
-          # an Ubuntu container fetches from azure.archive.ubuntu.com, the mirror inside GitHub's network, and apt
-          # tries three times: archive.ubuntu.com failed to connect from the runners three times in an hour (v0.133)
+          # an Ubuntu container has three mirrors, and apt tries each three times: archive.ubuntu.com, the image's own,
+          # failed to connect from the runners three times in an hour (v0.133). Their order: at APT_BOUND below
           - family: ubuntu   # the Debian family's file: Ubuntu says ID_LIKE=debian
             distro: debian
             bar_lang: es_ES.UTF-8   # the bar's proof in Spanish on this row, its words read from lang/es.po; English on the others
             image: ubuntu:24.04@sha256:68ee22004a9109b44973313b02ff7b1de250f1de0f5ecb628d73f579aaff33ac
-            prep: printf 'http://azure.archive.ubuntu.com/ubuntu/\tpriority:1\nhttp://mirrors.edge.kernel.org/ubuntu/\tpriority:2\nhttp://archive.ubuntu.com/ubuntu/\tpriority:3\n' > /etc/apt/mirrors.txt && sed -i -E 's|^(URIs:) .*|\1 mirror+file:/etc/apt/mirrors.txt|' /etc/apt/sources.list.d/ubuntu.sources && printf '%s' "$APT_BOUND" > /usr/local/bin/apt-bound && chmod 755 /usr/local/bin/apt-bound && apt-bound 60 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o APT::Update::Error-Mode=any update -qq && apt-bound 60 env DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq --download-only git jq diffutils && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq git jq diffutils >/dev/null
+            prep: printf 'http://mirrors.edge.kernel.org/ubuntu/\tpriority:1\nhttp://archive.ubuntu.com/ubuntu/\tpriority:2\nhttp://azure.archive.ubuntu.com/ubuntu/\tpriority:3\n' > /etc/apt/mirrors.txt && sed -i -E 's|^(URIs:) .*|\1 mirror+file:/etc/apt/mirrors.txt|' /etc/apt/sources.list.d/ubuntu.sources && printf '%s' "$APT_BOUND" > /usr/local/bin/apt-bound && chmod 755 /usr/local/bin/apt-bound && apt-bound 60 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o APT::Update::Error-Mode=any update -qq && apt-bound 60 env DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq --download-only git jq diffutils && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq git jq diffutils >/dev/null
             install: DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq
             proof: dbus keepassxc qtwayland5
           - family: ubuntu-26.04   # sudo-rs and uutils' coreutils (#107)
             distro: debian
             image: ubuntu:26.04@sha256:6a06111c3b0a8600feadb270aec771dc239bf407b25625f93f44ab00e11f4d3c
-            prep: printf 'http://azure.archive.ubuntu.com/ubuntu/\tpriority:1\nhttp://mirrors.edge.kernel.org/ubuntu/\tpriority:2\nhttp://archive.ubuntu.com/ubuntu/\tpriority:3\n' > /etc/apt/mirrors.txt && sed -i -E 's|^(URIs:) .*|\1 mirror+file:/etc/apt/mirrors.txt|' /etc/apt/sources.list.d/ubuntu.sources && printf '%s' "$APT_BOUND" > /usr/local/bin/apt-bound && chmod 755 /usr/local/bin/apt-bound && apt-bound 60 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o APT::Update::Error-Mode=any update -qq && apt-bound 60 env DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq --download-only git jq diffutils && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq git jq diffutils >/dev/null
+            prep: printf 'http://mirrors.edge.kernel.org/ubuntu/\tpriority:1\nhttp://archive.ubuntu.com/ubuntu/\tpriority:2\nhttp://azure.archive.ubuntu.com/ubuntu/\tpriority:3\n' > /etc/apt/mirrors.txt && sed -i -E 's|^(URIs:) .*|\1 mirror+file:/etc/apt/mirrors.txt|' /etc/apt/sources.list.d/ubuntu.sources && printf '%s' "$APT_BOUND" > /usr/local/bin/apt-bound && chmod 755 /usr/local/bin/apt-bound && apt-bound 60 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o APT::Update::Error-Mode=any update -qq && apt-bound 60 env DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq --download-only git jq diffutils && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq git jq diffutils >/dev/null
             install: DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq
             proof: dbus keepassxc qtwayland5
           - family: arch
@@ -640,7 +648,7 @@ jobs:
             proof: dbus keepassxc qt6-wayland
           - family: fedora
             distro: fedora
-            image: fedora:44@sha256:43b29f65a41eb9c35e1cd5323e3bdf3b655c2357a9f4f1ff2f9c2798e5045d80
+            image: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
             # dnf leaves a mirror slower than 100 KB/s for 30 s for the next one (#290, two silent 10-minute stalls)
             prep: printf 'minrate=100k\ntimeout=30\n' >> /etc/dnf/dnf.conf && dnf install -y -q git jq diffutils shadow-utils util-linux >/dev/null
             install: dnf install -y -q
@@ -663,6 +671,8 @@ jobs:
       INSTALL: ${{ matrix.install }}
       PROOF: ${{ matrix.proof }}
       BAR_LANG: ${{ matrix.bar_lang || 'C.UTF-8' }}
+      # The order: mirrors.edge.kernel.org, archive.ubuntu.com, azure.archive.ubuntu.com. azure's, inside GitHub's
+      # network, stood first until it was dropped 9 times in 26 jobs on 2026-12-23, a minute or four each
       # Ubuntu's rows (#448): apt leaves a mirror that fails, not one that answers slowly, and a slow first mirror ran
       # the prep past 10 minutes and the install past 20 on 2026-12-23. apt-bound LIMIT CMD... runs CMD with LIMIT
       # seconds a try; when they run out, the first line of /etc/apt/mirrors.txt goes, said by name, and CMD runs again,
@@ -682,9 +692,9 @@ jobs:
         exit "$rc"
     steps:
       # the container's own start: its package lists and git. Under a minute as a rule. On Ubuntu it reads three
-      # mirrors in order, the one inside GitHub's network first: apt moves on from a mirror that does not resolve or
-      # answer, but not from one that answers slowly, and with mirrors.edge.kernel.org first a slow day there took
-      # this step the job's whole 25 minutes (2026-12-13, run 49059282034) and the packages 14 (2026-12-12)
+      # mirrors in order: apt moves on from one that does not resolve or answer, but not from one that answers slowly.
+      # With mirrors.edge.kernel.org first, as now, and no apt-bound yet, a slow day there took this step the job's
+      # whole 25 minutes (2026-12-13, run 49059282034) and the packages 14 (2026-12-12); apt-bound now drops it
       - name: the container's start, its package lists and git (the family's prep)
         timeout-minutes: 10   # a mirror slower than this fails here, by name
         run: sh -c "$PREP"
@@ -710,6 +720,8 @@ jobs:
       - name: the install timed, the packages alone, in this container
         run: |
           echo "install on $FAMILY: $(( $(date +%s) - $(cat /tmp/install.t0) )) s for the packages" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: pkexec is there after the packages (the firewall's and the network's native operations ask it)
+        run: command -v pkexec >/dev/null || { echo "no pkexec on $FAMILY after its packages"; exit 1; }
       - name: a document from the feeder, a JPEG and a PNG photo scanned through this family's SANE, from its test scanner
         run: python3 -I test/scanners_test.py -v RealSane
       - name: the proof's own (a session bus for the headless sway, which a machine's login makes; wtype, the pad proof's keyboard)
@@ -740,6 +752,7 @@ jobs:
           name: spark-guard-x86_64-linux-gnu
           path: guard-build
       - name: spark-shell on as a plain user, the config read by sway, a headless sway with a foot in it
+        id: proofs
         # sway's package on Arch, Void and Fedora sets cap_sys_nice on the
         # binary; a container's bounding set lacks it, so a plain user's
         # execve of that file says EPERM. A copy carries no capability.
@@ -748,51 +761,57 @@ jobs:
           useradd -m -s /bin/bash ada
           chmod -R a+rX "$GITHUB_WORKSPACE"
           mkdir -p /opt/nocap && cp "$(command -v sway)" /opt/nocap/sway && chmod 755 /opt/nocap/sway
+          # every proof runs, and the step fails at its end with the name of each that failed: one stopped at the first
+          # hid 650 of 737 checks behind an old word (2026-12-24). What prepares them still ends the step at once
+          red=''
+          ada() { su ada -c "$1" || { rc=$?; name=$(printf '%s' "$1" | grep -oE '[a-z0-9_]+[.](py|sh)' | tail -1); red="$red $name"; echo "::error::$name failed (exit $rc)"; }; }
           cp test/desktop_proof.sh /tmp/desktop_proof.sh
           chmod 755 /tmp/desktop_proof.sh
-          su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH python3 -I '$GITHUB_WORKSPACE/test/layout_desktop_proof.py'"
+          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH python3 -I '$GITHUB_WORKSPACE/test/layout_desktop_proof.py'"
           chmod 755 winpad-build/spark-winpad bar-build/spark-bar
           # the window keys with the pad's build: its strip changes the space on every family, swaybar or not (openSUSE has none)
-          su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_WINPAD='$GITHUB_WORKSPACE/winpad-build/spark-winpad' python3 -I '$GITHUB_WORKSPACE/test/window_desktop_proof.py'"
-          su ada -c "SPARK_SHELL_FENCE=ci REPO='$GITHUB_WORKSPACE' SWAY_NOCAP=/opt/nocap sh /tmp/desktop_proof.sh"
+          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_WINPAD='$GITHUB_WORKSPACE/winpad-build/spark-winpad' python3 -I '$GITHUB_WORKSPACE/test/window_desktop_proof.py'"
+          ada "SPARK_SHELL_FENCE=ci REPO='$GITHUB_WORKSPACE' SWAY_NOCAP=/opt/nocap sh /tmp/desktop_proof.sh"
           # the pad on this family's sway: windows on the pad by the keys, a click and Super+minus bring them back, the bar's block, hide
-          su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_WINPAD='$GITHUB_WORKSPACE/winpad-build/spark-winpad' python3 -I '$GITHUB_WORKSPACE/test/winpad_desktop_proof.py' \$HOME/proof/pad"
+          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_WINPAD='$GITHUB_WORKSPACE/winpad-build/spark-winpad' python3 -I '$GITHUB_WORKSPACE/test/winpad_desktop_proof.py' \$HOME/proof/pad"
           # the voice on this family's sway: a stand-in engine's words typed into a terminal at its prompt, the mic on its band and the meter at the band's right end
           chmod 755 ear-build/spark-ear; ear-build/spark-ear --version
-          su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_WINPAD='$GITHUB_WORKSPACE/winpad-build/spark-winpad' python3 -I '$GITHUB_WORKSPACE/test/voice_desktop_proof.py' \$HOME/proof/voice"
+          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_WINPAD='$GITHUB_WORKSPACE/winpad-build/spark-winpad' python3 -I '$GITHUB_WORKSPACE/test/voice_desktop_proof.py' \$HOME/proof/voice"
           # the bar on this family's sway: the frame, the framed workspaces, the pins, the audio controls by pointer and by key, both edges, two screens; and the pad on the bar
           bar-build/spark-bar --version
-          su ada -c "LANG=$BAR_LANG SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_WINPAD='$GITHUB_WORKSPACE/winpad-build/spark-winpad' SPARK_SHELL_BAR='$GITHUB_WORKSPACE/bar-build/spark-bar' python3 -I '$GITHUB_WORKSPACE/test/bar_desktop_proof.py' \$HOME/proof/bar"
+          ada "LANG=$BAR_LANG SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_WINPAD='$GITHUB_WORKSPACE/winpad-build/spark-winpad' SPARK_SHELL_BAR='$GITHUB_WORKSPACE/bar-build/spark-bar' python3 -I '$GITHUB_WORKSPACE/test/bar_desktop_proof.py' \$HOME/proof/bar"
           # the clipboard's history on this family's own wl-clipboard: a copy kept, a password manager's hint (the dialog's clip) and wl-copy --sensitive left out, the watcher started again, off leaves nothing
           chmod 755 dialog-build/spark-dialog
-          su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/clipboard_desktop_proof.py'"
+          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/clipboard_desktop_proof.py'"
           # the notifications server's signals over a private session bus: each Notify closes once, nothing after its close, no app's word on another's id
-          su ada -c "HOME=\$(mktemp -d) SPARK_SHELL_FENCE=ci python3 -I -W ignore::DeprecationWarning '$GITHUB_WORKSPACE/test/notifications_bus_test.py'"   # a scratch HOME, as the test refuses the real one
+          ada "HOME=\$(mktemp -d) SPARK_SHELL_FENCE=ci python3 -I -W ignore::DeprecationWarning '$GITHUB_WORKSPACE/test/notifications_bus_test.py'"   # a scratch HOME, as the test refuses the real one
           # sign-in, lock & idle: the root step's checks, the picture's, and a cinematic work's picture made a PNG by this family's rsvg-convert
-          su ada -c "HOME=\$(mktemp -d) python3 -I '$GITHUB_WORKSPACE/test/device_test.py' -v"
+          ada "HOME=\$(mktemp -d) python3 -I '$GITHUB_WORKSPACE/test/device_test.py' -v"
           # the lock before a sleep under logind, against a stand-in manager on a private bus: the lock runs before the delay is let go, and a lock that hangs is cut at its wait
-          su ada -c "SPARK_SHELL_FENCE=ci python3 -I '$GITHUB_WORKSPACE/test/sleep_lock_test.py'"
+          ada "SPARK_SHELL_FENCE=ci python3 -I '$GITHUB_WORKSPACE/test/sleep_lock_test.py'"
           # the lock for real on this family's sway: no key reaches the session while it is up, a wrong password and a killed lock leave it locked, the right password through PAM unlocks. This container's PAM service for the lock asks for the proof's own word, written here and nowhere else
           python3 -I "$GITHUB_WORKSPACE/test/lock_desktop_proof.py" --pam > /etc/pam.d/spark-shell-lock
           python3 -I "$GITHUB_WORKSPACE/test/lock_desktop_proof.py" --pam-word > /usr/local/bin/spark-shell-lock-proof && chmod 755 /usr/local/bin/spark-shell-lock-proof
-          su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/lock_desktop_proof.py' \$HOME/proof/lock"
+          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/lock_desktop_proof.py' \$HOME/proof/lock"
           # S1 on this family's sway: the memory guard's last word over a full-screen terminal, which keeps the keys and a click beside the card; another app's critical card under it; not over the lock
-          su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_BAR='$GITHUB_WORKSPACE/bar-build/spark-bar' SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/s1_desktop_proof.py' \$HOME/proof/s1"
+          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_BAR='$GITHUB_WORKSPACE/bar-build/spark-bar' SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/s1_desktop_proof.py' \$HOME/proof/s1"
           # the timer on this family's sway (#a5-timer): two typed over the calendar, one paused by Enter, the stopwatch's new laps by F7, the time left on the bar, an end rung within a second; pictures in proof/timer
-          su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_BAR='$GITHUB_WORKSPACE/bar-build/spark-bar' SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/timer_desktop_proof.py' \$HOME/proof/timer"
+          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_BAR='$GITHUB_WORKSPACE/bar-build/spark-bar' SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/timer_desktop_proof.py' \$HOME/proof/timer"
           # the login screen's card on this family's sway, speaking greetd's protocol to a stand-in in the proof's own folder: it draws, a wrong password is refused and the card stays, the right one asks for the user's login shell. The card and the protocol, not PAM
-          su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/login_card_proof.py' \$HOME/proof/login"
+          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/login_card_proof.py' \$HOME/proof/login"
           # the screen's hold on this family's sway and bus. On a bus of the test's own, the service: a hold by its cookie, let go by its own caller alone, gone with a caller that leaves, sixteen a caller, the helper counted when it dies. Then for real: a caller holds through the screen saver name and the dialog's idle watcher does not fire; it fires again from zero when the caller lets go, leaves the bus, or the service is killed
-          su ada -c "HOME=\$(mktemp -d) python3 -I '$GITHUB_WORKSPACE/test/screen_hold_test.py'"
-          su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/hold_desktop_proof.py' \$HOME/proof/hold"
+          ada "HOME=\$(mktemp -d) python3 -I '$GITHUB_WORKSPACE/test/screen_hold_test.py'"
+          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/hold_desktop_proof.py' \$HOME/proof/hold"
           # force quit by the keys on this family's sway: Super+q twice on a window that stays opens home at the windows; its row's close, then end;
           # on System's running page end, then force, on a program that ignores TERM; each through the question page, a picture of each state
-          su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/force_quit_proof.py' \$HOME/proof/quit"
+          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/force_quit_proof.py' \$HOME/proof/quit"
           # an app opened with Enter from home's apps takes the screen and home steps aside, foot and a slow app (the owner, v0.221); pictures in proof/launch
-          su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/launch_desktop_proof.py' \$HOME/proof/launch"
+          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/launch_desktop_proof.py' \$HOME/proof/launch"
           # a theme's picture preview where no thumbnailer is: Mars Conquest's page, a planted square thumb gone, the preview 960 wide in the photo's shape (the owner, v0.221); a picture in proof/preview
-          su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/preview_desktop_proof.py' \$HOME/proof/preview"
+          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/preview_desktop_proof.py' \$HOME/proof/preview"
+          [ -z "$red" ] || { echo "failed:$red"; exit 1; }
       - name: the memory guard under real pressure, in a 256 MB cgroup of its own (test/memory_proof.py)
+        if: ${{ !cancelled() && steps.proofs.conclusion != 'skipped' }}   # a desktop proof that failed hides neither this nor the journeys
         # root makes the cgroup; the guard, spark-shell and everything in the
         # cgroup run as the plain user. Three hogs are stopped before the
         # kernel's own killer acts, stand-ins named sway and foot live, and the
@@ -809,7 +828,7 @@ jobs:
         # narrow turned screen: what stands, what is seen, what runs. A verdict
         # of NOT-RUN fails too, by its own name: nothing was said of the tree.
         # One family a push, two on main: the desktop is the same programs
-        if: matrix.family == 'void' || (github.ref == 'refs/heads/main' && matrix.family == 'debian')
+        if: ${{ !cancelled() && steps.proofs.conclusion != 'skipped' && (matrix.family == 'void' || (github.ref == 'refs/heads/main' && matrix.family == 'debian')) }}
         run: |
           chmod 755 dialog-build/spark-dialog
           rc=0

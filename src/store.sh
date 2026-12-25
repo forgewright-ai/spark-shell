@@ -105,8 +105,8 @@ dirs_recover() {   # dirs_recover PARENT FILE -- what a killed change left among
     for _drp in "$1"/.*.new "$1"/.*.gone; do ! dir_there "$_drp" || rm -rf "$_drp"; done
 }
 
-# --- a lock: a file made with O_EXCL (set -C; console.sh says why not mkdir) that holds its holder's pid and, on its
-# second line, when that process began. A writer that finds it held tries again for a while, then refuses in one line.
+# --- a lock: a file that holds its holder's pid and, on its second line, when that process began. It is written under a
+# private name and linked into place, so it is there with its pid or not there. A writer that finds it held tries again for a while, then refuses in one line.
 # The next writer clears a lock whose holder is gone (kill -9, a crash, a restart)
 proc_born() {   # proc_born PID -> when the process began, as the system says it; nothing when it cannot tell
     if [ -r "/proc/$1/stat" ]; then
@@ -115,11 +115,21 @@ proc_born() {   # proc_born PID -> when the process began, as the system says it
         set -- ${_pbs##*) }; printf '%s' "${20:-}"
     else ps -o lstart= -p "$1" 2>/dev/null | tr -s ' ' || :; fi
 }
-lock_make() {   # lock_make LOCK PID -- LOCK made with PID in it; 1 when it is there, 2 when it cannot hold the pid (a full disk)
-    lock_take "$1" || return 1
-    { printf '%s\n%s\n' "$2" "$(proc_born "$2")" > "$1"; } 2>/dev/null || { lock_drop "$1"; return 2; }
-}
-lock_state() {   # lock_state LOCK -> free, held, blank (no pid yet) or gone (its owner ended or its pid was reused)
+lock_make() (   # lock_make LOCK PID -- LOCK made with PID in it; 1 when it is there, 2 when it cannot be made (a full disk, a folder closed, a drive with no hard links)
+    trap '' HUP INT TERM PIPE   # over in a moment, and nothing of it is left
+    ! dir_there "$1" || exit 1
+    _lmf=${1%/*}/.${1##*/}
+    for _lmo in "$_lmf".[0-9]*; do ! dir_there "$_lmo" || ! proc_ended "${_lmo##*.}" || rm -f "$_lmo"; done   # a maker's that was killed
+    _lmf=$_lmf.$2; _lmr=2; rm -f "$_lmf"
+    if { printf '%s\n%s\n' "$2" "$(proc_born "$2")" > "$_lmf"; } 2>/dev/null; then
+        # link, never ln: ln puts the file into a folder that has the lock's name, and says it is done
+        if link "$_lmf" "$1" 2>/dev/null; then _lmr=0
+        elif dir_there "$1" || link "$_lmf" "$_lmf.l" 2>/dev/null; then _lmr=1; fi   # another took it, and may be done by now: links work here
+    fi
+    rm -f "$_lmf" "$_lmf.l"
+    exit "$_lmr"
+)
+lock_state() {   # lock_state LOCK -> free, held, blank (no pid: an older release's) or gone (its owner ended or its pid was reused)
     _lsp=''; _lsa=''; { { IFS= read -r _lsp && IFS= read -r _lsa; } < "$1"; } 2>/dev/null || :
     case $_lsp in ''|*[!0-9]*) if dir_there "$1"; then echo blank; else echo free; fi; return ;; esac
     if proc_ended "$_lsp"; then echo gone
@@ -149,7 +159,7 @@ locked() (   # locked LOCK WHAT SECONDS CMD ARG... -- CMD run while holding LOCK
         [ -z "${SPARK_SHELL_CONFIG_HOLD:-}" ] || : > "$SPARK_SHELL_CONFIG_HOLD.waits"   # tests only: this writer waits for a lock
         _lks=$(lock_state "$_lkf")
         if [ "$_lks" = blank ]; then _lkb=$((_lkb + 1)); else _lkb=0; fi
-        if [ "$_lks" = gone ] || [ "$_lkb" -ge 10 ]; then   # blank for half a second: its maker never wrote it
+        if [ "$_lks" = gone ] || [ "$_lkb" -ge 10 ]; then   # blank for half a second: an older release's, its maker never wrote it
             ! lock_clear "$_lkf" "$_lks" "$_lkp" || continue
         fi
         if [ "$_lkn" -le 0 ]; then

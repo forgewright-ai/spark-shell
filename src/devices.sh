@@ -50,9 +50,23 @@ native_permission_files() {
         *) return 1 ;;
     esac
 }
+polkit_here() {   # polkitd installed: its tools, or its daemon where the families put it
+    command -v pkaction >/dev/null 2>&1 && return 0
+    for _pkd in usr/lib/polkit-1/polkitd usr/libexec/polkitd usr/libexec/polkit-1/polkitd; do [ -x "$ROOT/$_pkd" ] && return 0; done
+    return 1
+}
+pkexec_lack() {   # -> what the native helpers lack: polkit, or pkexec alone (a package of its own on openSUSE and Debian); nothing with pkexec there
+    command -v pkexec >/dev/null 2>&1 && return 0
+    if polkit_here; then echo pkexec; else echo polkit; fi
+}
 native_permissions_apply() {   # install one of the two fixed native helper sets
     case $1 in network|firewall) _np_domain=$1 ;; *) return 1 ;; esac
-    command -v pkexec >/dev/null 2>&1 || { row todo "$_np_domain" "native $_np_domain operations need polkit and pkexec"; return 0; }
+    case $_np_domain:$(pkexec_lack) in
+        network:polkit) row todo network "$(tl 'native network operations need polkit')"; return 0 ;;
+        network:pkexec) row todo network "$(tl 'native network operations need pkexec')"; return 0 ;;
+        firewall:polkit) row todo firewall "$(tl 'native firewall operations need polkit')"; return 0 ;;
+        firewall:pkexec) row todo firewall "$(tl 'native firewall operations need pkexec')"; return 0 ;;
+    esac
     native_permission_files "$_np_domain" > "$TMP/$_np_domain.permissions"
     _np_change=''
     while read -r _np_src _np_dst; do
@@ -197,7 +211,10 @@ native_permissions_current() {   # native_permissions_current DOMAIN -> 0 when e
 }
 firewall_setup_need() {   # -> what the firewall still needs from spark-shell on desktop, in a few words; nothing when it is set up
     command -v nft >/dev/null 2>&1 || { echo "$(tl 'nftables is not installed')"; return 0; }
-    command -v pkexec >/dev/null 2>&1 || { echo "$(tl 'polkit is not installed')"; return 0; }
+    case $(pkexec_lack) in
+        polkit) echo "$(tl 'polkit is not installed')"; return 0 ;;
+        pkexec) echo "$(tl 'pkexec is not installed')"; return 0 ;;
+    esac
     native_permissions_current firewall || { echo "$(tl 'the firewall helper is missing or old')"; return 0; }
     ! firewall_rule_needed || [ -s "$STATE_DIR/firewall.polkit" ] || echo "$(tl 'reading it needs a polkit rule')"
 }
@@ -677,8 +694,9 @@ bt_running_now() {
         dbus-send --system --print-reply --reply-timeout=2000 --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.NameHasOwner string:org.bluez 2>/dev/null | grep -q 'boolean true'
     else pgrep -x bluetoothd >/dev/null 2>&1; fi
 }
-bt_check() {
-    if ! command -v bluetoothctl >/dev/null 2>&1; then chk bluetooth warn "bluez is not installed" "spark-shell on desktop"
+bt_check() {   # no adapter: nothing to check, and nothing on desktop could change
+    if ! bar_here_bt; then chk bluetooth ok "$(tl 'na (no Bluetooth adapter)')"
+    elif ! command -v bluetoothctl >/dev/null 2>&1; then chk bluetooth warn "bluez is not installed" "spark-shell on desktop"
     elif ! bt_running; then chk bluetooth warn "bluetoothd is not running" "spark-shell on desktop"
     elif ! python3 -I -c 'import dbus; from gi.repository import GLib' >/dev/null 2>&1; then chk bluetooth warn "pairing needs the native Python D-Bus bindings" "spark-shell on desktop"
     else chk bluetooth ok "bluetoothd runs; native pairing questions are available"; fi

@@ -64,6 +64,30 @@
   other old sections are.
 - The wi-fi and bluetooth rows say no how-to line under them.
 
+## v0.238.1
+
+- Two changes of the theme or a setting made at the same moment are
+  both kept, also when the disk is slow. On a drive that has no hard
+  links, such as exFAT, spark-shell now says it cannot save a setting.
+- Fedora 45 and openSUSE Tumbleweed: `spark-shell on` no longer stops
+  at the login screen. spark-shell reads greetd's PAM file from
+  /usr/lib/pam.d where /etc/pam.d has none, writes its lines to a
+  copy in /etc, and `spark-shell off login` takes that copy away.
+- The login screen starts on a system that booted in text mode. On
+  systemd, `spark-shell on login` makes graphical.target the default
+  target, `spark-shell off login` puts the old one back, and
+  `spark-shell check` says when the default target is another.
+- openSUSE: network and firewall settings work. pkexec is installed
+  with the desktop's packages.
+- `spark-shell check` says na for Bluetooth on a machine with no
+  Bluetooth adapter, and no longer offers a fix that changes nothing.
+- Where pkexec is missing but polkit is installed, the network and
+  firewall rows now say pkexec is missing, not polkit.
+- A new install gets voice's rewriting model again: its files now come
+  one by one from Hugging Face, each checked by its sha256. The voice
+  download is larger, 806 MB instead of 645 MB. A machine that has the
+  model keeps it and fetches nothing.
+
 ## v0.238
 
 - Sound in settings has three headings: output and microphone, each
