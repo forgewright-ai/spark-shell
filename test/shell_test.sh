@@ -1215,8 +1215,10 @@ printf 'LANG_UI=pt_BR\n' > "$H/.config/spark-shell/config"
 _lg=$(env -u SPARK_LANG -u LC_ALL -u LC_MESSAGES -u LANGUAGE LANG=C sh -c "REPO='$REPO'; . '$REPO/test/lang_fixture.sh'; printf '%s' \"\$LANG_NOW\"")
 [ "$_lg" = pt_BR ] && ok "language: LANG_UI=pt_BR in the config is Brazilian Portuguese" || bad "language: config pt_BR" "$_lg"
 rm -f "$H/.config/spark-shell/config"
-_lg=$(SPARK_LANG=en sh "$SH" panel language --list 2>&1)
-printf '%s\n' "$_lg" | grep 'language use pt_BR' | grep -q "$(printf 'portugu\303\252s (Brasil)')" && ok "language: the page names pt_BR in its own words, Brasil with its capital" || bad "language: pt_BR row" "$_lg"
+# the language is a pick of time & language: its value pt_BR says itself in its own words
+mcp clock "$(rq 1 resources/read '{"uri":"spark-shell://clock/rows/settings"}')" || :
+_lg=$(ans 1 | jq -r '.result.contents[0].text | fromjson | .rows[] | select(.id == "clock:row:language") | .step.values[] | select(.sent == "pt_BR") | .shown' 2>/dev/null || :)
+[ "$_lg" = "$(printf 'portugu\303\252s (Brasil)')" ] && ok "language: time & language's language pick names pt_BR in its own words, Brasil with its capital" || bad "language: pt_BR row" "$_lg $(head -c 400 "$H/mcp.out")"
 _lg=$(SPARK_LANG=en sh "$SH" panel language use pt_BR 2>&1); _lc=$(grep -c '^LANG_UI=pt_BR$' "$H/.config/spark-shell/config" 2>/dev/null || :)
 [ "$_lc" = 1 ] && ok "language: use pt_BR keeps LANG_UI=pt_BR in the config ($_lg)" || bad "language: use pt_BR" "$_lg"
 _lgbad=''
@@ -4522,7 +4524,7 @@ rc2=0; out2=$(SWAYSOCK=$H/sock SPARK_SHELL_XKB_LST=$H/xkb/evdev.lst PATH="$H/lx:
 rc3=0; out3=$(SWAYSOCK=$H/sock SPARK_SHELL_XKB_LST=$H/xkb/evdev.lst PATH="$H/lx:$PATH" sh "$SH" desktop keyboard remove br 2>&1) || rc3=$?
 _kbl=$(grep -E -- '^-- input type:keyboard xkb_(layout|variant) |^reload$' "$HOME/swaymsg.log" | paste -sd '|' -) || _kbl=''
 _kbv='-- input type:keyboard xkb_variant ""|-- input type:keyboard xkb_layout'
-[ "$rc$rc2$rc3" = 000 ] && [ "$out" = 'keyboard us+intl' ] && [ "$out2" = 'keyboard us+intl br' ] && [ "$out3" = 'keyboard us+intl' ] \
+[ "$rc$rc2$rc3" = 000 ] && [ "$out" = 'layout us+intl' ] && [ "$out2" = 'layouts us+intl br' ] && [ "$out3" = 'layout us+intl' ] \
     && [ "$_kbl" = "$_kbv us|-- input type:keyboard xkb_variant intl|$_kbv \"us,br\"|-- input type:keyboard xkb_variant \"intl,\"|$_kbv us|-- input type:keyboard xkb_variant intl" ] \
     && ok "desktop keyboard set, add and remove: the open desktop takes the layouts and variants at once, no reload" || bad "keyboard live" "rc=$rc$rc2$rc3 $out | $out2 | $out3 | $_kbl"
 mkdir -p "$H/kbfail"
@@ -8471,7 +8473,7 @@ STUB
     rm -rf "$H/fullscreen" "$H/panel.ppid" "$H/ft" "$H/.local/bin/fzf" "$H/fzf.calls" "$H/fzf.in."* "$H/fzf.args."* "$journal/undo" "$journal/recent" "$swlog"
     rm -f "$H/.local/bin/spark"
     rm -f "$H/.local/bin/amixer" "$P/asound/cards"
-    out=$(PATH=$H/.local/bin:$H/no-pipewire sh "$SH" check || true); printf '%s\n' "$out" | grep -q '^warn   sound        no audio system found, so no out or mic block -- spark-shell on desktop$' \
+    out=$(PATH=$H/.local/bin:$H/no-pipewire sh "$SH" check || true); printf '%s\n' "$out" | grep -q '^warn   sound        no audio system -- spark-shell on desktop$' \
         && ok "check: no audio system is a warn with the package to install, never a FAIL" || bad "check sound warn" "$out"
     # a fault in full ink over its muted reason: no audio system on out and mic, no keyring on passwords (a bus that answers nobody)
     _fk=$(for _fs in output microphone passwords; do
