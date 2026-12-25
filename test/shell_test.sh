@@ -3720,7 +3720,7 @@ out=$(L quiet boot on --yes 2>&1 || :)
     && printf '%s\n' "$out" | grep -qx 'todo   quiet        boot screen: the rebuild failed, all put back' \
     && ! printf '%s\n' "$out" | grep -q 'The boot is quiet' && ! printf '%s\n' "$out" | grep -q '^ok     quiet' && [ "$(L quiet 2>&1 | tail -1 | cut -c1-10)" = 'boot   off' ] \
     && ok "a_failed_rebuild_restores_everything_and_the_state_says_off: every file as before, BOOT_SCREEN and QUIET_BOOT no, one todo row" || bad "a_failed_rebuild_restores_everything" "$out $(printf '%s\n' "$_b0" | diff - "$(root_sums)")"
-rm -f "$H/fail-image"; : > "$H/log"; L on terminal --yes >/dev/null 2>&1 || :
+rm -f "$H/fail-image"; : > "$H/log"; yes y | head -20 | A on terminal >/dev/null 2>&1 || :   # a person's on, with its question
 grep -qx 'update-initramfs -u' "$H/log" && [ ! -e "$HOME/.local/state/spark-shell/boot-rebuild" ] && [ ! -e "$sd" ] && ok "boot screen: the image the failed rebuild left pending is rebuilt at the next on, nothing of the screen comes back" || bad "boot screen pending image" "$(cat "$H/log")"
 # the theme read back by the distro's tool is not ours: all put back, and said
 screen_fixture; _b0=$(root_sums); echo bgrt > "$H/readback"
@@ -3774,14 +3774,17 @@ sed -i.bak 's/^BOOT_SCREEN=no$/BOOT_SCREEN=yes/' "$HOME/.config/spark-shell/conf
 out=$(upd_on)
 [ "$(root_sums)" = "$_b0" ] && [ "$(cksum < "$H/root/boot/grub/grub.cfg")" = "$_g0" ] && [ -z "$(rebuilds)" ] && left_row "$out" on \
     && ok "update_with_the_boot_screen_on_leaves_every_boot_file_byte_for_byte: no file, no rebuild, one row" || bad "update_with_the_boot_screen_on" "$out $(rebuilds)"
+out=$(L on terminal --yes 2>&1 || :)
+[ "$(root_sums)" = "$_b0" ] && [ "$(cksum < "$H/root/boot/grub/grub.cfg")" = "$_g0" ] && [ -z "$(rebuilds)" ] && left_row "$out" on \
+    && ok "on terminal --yes without update's mark (as older releases' update runs it) leaves the boot screen's files too" || bad "on terminal --yes boot screen" "$out $(rebuilds)"
 # a plain on --yes never moves quiet boot to the new form; the new form to the plain one and off leave nothing of the other
 screen_fixture; mkdir -p "$HOME/.config/spark-shell"; printf 'QUIET_BOOT=yes\n' >> "$HOME/.config/spark-shell/config"
-L on terminal --yes >/dev/null 2>&1 || :; _b0=$(root_sums); : > "$H/log"
+_b0=$(root_sums); : > "$H/log"
 L on terminal --yes >/dev/null 2>&1 || :
-[ "$(root_sums)" = "$_b0" ] && [ -z "$(rebuilds)" ] && [ ! -e "$sd" ] && [ -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] && ! grep -q '^BOOT_SCREEN=' "$HOME/.config/spark-shell/config" \
+[ "$(root_sums)" = "$_b0" ] && [ -z "$(rebuilds)" ] && [ ! -e "$sd" ] && ! grep -q '^BOOT_SCREEN=' "$HOME/.config/spark-shell/config" \
     && ok "plain_on_yes_does_not_move_quiet_boot_to_the_new_form: without the key the boot stays as it is, no rebuild" || bad "plain_on_yes_does_not_move_quiet_boot_to_the_new_form" "$(cat "$H/log")"
 L quiet boot on --yes >/dev/null 2>&1 || :; [ -e "$sd" ] || bad "old to new" "no screen"
-sed -i.bak 's/^BOOT_SCREEN=yes$/BOOT_SCREEN=no/' "$HOME/.config/spark-shell/config"; L on terminal --yes >/dev/null 2>&1 || :
+sed -i.bak 's/^BOOT_SCREEN=yes$/BOOT_SCREEN=no/' "$HOME/.config/spark-shell/config"; yes y | head -20 | A on terminal >/dev/null 2>&1 || :
 [ "$(root_sums)" = "$_b0" ] && ok "old_form_to_new_and_back: BOOT_SCREEN=no takes every file of the screen out, the plain quiet boot byte for byte" || bad "new to old" "$(printf '%s\n' "$_b0" | diff - "$(root_sums)")"
 L quiet boot on --yes >/dev/null 2>&1 || :; L quiet boot off >/dev/null 2>&1 || :
 [ ! -e "$sd" ] && [ ! -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] && [ ! -e "$H/root/etc/grub.d/99_spark_shell_quiet" ] && grep -qx 'Theme=bgrt' "$H/root/etc/plymouth/plymouthd.conf" \
