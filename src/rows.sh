@@ -711,7 +711,6 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                    elif $s == "theme" and .id == "theme:row:transparency" then   # a plain scale of amounts, the one in use among them; the way back to the theme is its action
                      (([0, 10, 20, 30, 40, 50] + [$trn]) | unique) as $v | (($own | split(" ") | index("ALPHA")) != null) as $mine
                      | .step = {values: [$v[] | {shown: (if . == 0 then "off" else "\(.)%" end), sent: tostring}], at: ($v | index($trn)), set: {name: "theme_transparency", arguments: {}}, key: "amount", words: ["less", "more"], kind: "amount"} | .row_kind = "amount"
-                     | (if $mine then . else .line = ("the theme gives %s" | trf($tr | tr)) end)   # following the theme: what it gives, the sentence when lit
                    elif $s == "theme" and .id == "theme:row:clock" then .switch = {on: $clock, turn_on: {name: "theme_clock", arguments: {to: "on"}}, turn_off: {name: "theme_clock", arguments: {to: "off"}}} | .row_kind = "switch"
                    elif $s == "bar" and .id == "bar:row:show" then   # one choice on three pages (#a5-cascade): icons or names, the same two words
                      show_row($barshow; "BAR_SHOW"; "bar_show"; "to") | del(.line)   # its third step says the theme: no line beside it
@@ -745,12 +744,10 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                      (["stone", "star", "banner"]) as $v | (($own | split(" ") | index("GLYPH_FAMILY")) != null) as $mine   # what the theme gives first, in its own glyphs
                      | .step = {values: ([{shown: ("the theme\u0027s" | tr), sent: "theme"} + ($type[$given.family // ""] // {})] + [$v[] | {shown: ., sent: .} + ($type[.] // {})]),
                                 at: (if $mine then (($v | index($family) // 0) + 1) else 0 end), set: {name: "theme_family", arguments: {}}, key: "to", words: ["back", "next"], kind: "look", look: "signs"} | .row_kind = "choice"
-                     | (if $mine or ($given.family // "") == "" then . else .line = ("the theme gives %s" | trf($given.family | tr)) end)
                    elif $s == "theme" and .id == "theme:row:font" and $face != "" then
                      (["neon", "argon", "xenon", "radon", "krypton"]) as $v | (($own | split(" ") | index("TEXT_FACE")) != null) as $mine   # what the theme gives first, in its own face
                      | .step = {values: ([{shown: ("the theme\u0027s" | tr), sent: "theme"} + ($type[$given.face // ""] // {})] + [$v[] | {shown: ., sent: .} + ($type[.] // {})]),
                                 at: (if $mine then (($v | index($face) // 0) + 1) else 0 end), set: {name: "theme_face", arguments: {}}, key: "to", words: ["back", "next"], kind: "look", look: "face"} | .row_kind = "choice"
-                     | (if $mine or ($given.face // "") == "" then . else .line = ("the theme gives %s" | trf($given.face | tr)) end)
                    elif $s == "theme" and .id == "theme:row:font" then .columns = ["yours"]   # a face of your own: no step
                    elif $s == "theme" and .id == "theme:row:gallery-online" then .switch = {on: true, turn_on: {name: "theme_online", arguments: {to: "on"}}, turn_off: {name: "theme_online", arguments: {to: "off"}}} | .row_kind = "switch"
                    elif $s == "theme" and .id == "theme:row:wallpaper-motion" then .switch = {on: ($motion == "on"), turn_on: {name: "theme_motion", arguments: {to: "on"}}, turn_off: {name: "theme_motion", arguments: {to: "off"}}} | .row_kind = "switch"
@@ -841,8 +838,8 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 if $s == "theme" and (.tool.name // "") == "theme_save" then .tool.ask = ["name"]
                 elif $s == "theme" and .id == "theme:picture" then .children = "spark-shell://files/rows" | .pick = {tool: "theme_picture", types: ($types | split(" "))}
                 elif $s == "theme" and .id == "theme:wallpaper" then .children = "spark-shell://theme/rows/wallpapers" | .tool = null
-                elif $s == "theme" and .id == "theme:row:dialog-motion" then .children = "spark-shell://theme/rows/animations" | .tool = null | .columns = [$anim]
-                elif $s == "theme" and .id == "theme:row:pointer" then .children = "spark-shell://theme/rows/pointers" | .tool = null | .columns = [$pointer]
+                elif $s == "theme" and .id == "theme:row:dialog-motion" then .children = "spark-shell://theme/rows/animations" | .tool = null | .columns = [$anim] | .choice = true | .row_kind = "choice"
+                elif $s == "theme" and .id == "theme:row:pointer" then .children = "spark-shell://theme/rows/pointers" | .tool = null | .columns = [$pointer] | .choice = true | .row_kind = "choice"
                 elif ($s == "lan" or $s == "wifi") and (.id | startswith($s + ":network-settings")) then .sign = "opens" | .children = ("spark-shell://" + $s + "/rows/network/" + (.id | split(":network-settings ")[1])) | .more = ($network[.id] // [])
                 elif $s == "window" and (.tool.name // "") == "window_capture" then .key = ($desktopkeys["desktop.desktop-capture-" + .tool.arguments.what] // null)
                 elif (.tool.name // "") == "layout_save" then .tool.ask = ["name"]
@@ -1101,7 +1098,7 @@ provide_wall_rows() {   # -> the wallpaper list as a rows resource: the drawings
             [inputs | split("\u001f") | {id: .[0], sign: .[1], text: .[2], tool: (if .[3] == "" then null else {name: .[3], arguments: (.[4] | fromjson)} end), more: [],
                 columns: ((.[5] // "") | split("|") | .[1:2] | map(select(. != ""))), children: null, group: ((.[5] // "") | split("|") | .[0] | if . == "" or . == null then null else . end)}
              | if .group == "illustrations" then .preview = ($dir + "/" + .text + "-" + $tp + "-960.png") elif .group == "this theme" then .preview = ($dir + "/" + $theme + "-" + .text + "-960.png") else . end   # the names wall_thumbs gives them
-             | if .id == "theme:wallpaper default" then .chip = [$ground] elif .id == ("theme:show:" + .text) and .group == "custom" and $color != "" and .columns == ["a color"] then .chip = [$color] else . end
+             | if .id == "theme:wallpaper default" then .chip = [$ground] elif .id == ("theme:show:" + .text) and .group == "yours" and $color != "" and .columns == ["a color"] then .chip = [$color] else . end
              | if .id == "theme:wallpaper-color" then .tool.ask = ["color"] | .swatch = (if $color != "" then $color else $ground end) else . end   # the color the picker opens on: the one in use, else the ground
              | if (.tool.name // "") == "theme_wallpaper" then .quiet = true else . end   # a drawing or the ground kept in place, nothing said
              | if .id == "theme:wallpaper-picture" then .children = "spark-shell://files/rows" | .pick = {tool: "theme_wallpaper_picture", types: ($types | split(" "))} else . end]
@@ -1145,7 +1142,7 @@ provide_anim_rows() {   # -> the dialog's motion as a rows resource: the pieces 
             more: (if $set != "" then [{name: "theme_reel", arguments: {which: $which, path: "none"}, said: "take it away"}] else [] end)};
         [inputs | split("\t") | {id: ("theme:animation:" + .[0]), sign: (if .[0] == $now then "check" else "blank" end), text: .[0],
             tool: {name: "theme_animation", arguments: {to: .[0]}}, more: [], children: null, group: null, quiet: true,
-            columns: (if .[0] == "none" then ["no motion"] elif .[0] == $paired then ["the palette'"'"'s own"] else [] end)}
+            columns: (if .[0] == $paired then ["the palette'"'"'s own"] else [] end)}
           + (if .[1] != "" then {film: .[1]} else {} end)]
         + (if $theme != "" then [reel("open"; "opening"; "open"; $open), reel("close"; "closing"; "close"; $close)] else [] end)
         | {title: "dialog motion", state: "", rows: ., short: []}'

@@ -33,10 +33,6 @@ ROW_SENTENCES='{
   "clock:row:language": "dates and numbers follow it, as do apps opened later",
   "scanners:find": "look again for scanners on this computer and the network.",
   "theme:save": "keep this look as a theme of yours, by a name.",
-  "theme:row:wallpaper-motion": "the wallpaper moves where the theme has a moving one.",
-  "theme:row:transparency": "how much of the wallpaper shows through windows.",
-  "theme:row:text-size": "how large the words are in terminals and home.",
-  "theme:row:icon-set": "the signs the bar and home draw: Stone, Star or Banner."
 }'
 # By the start of the row's id, for rows that carry a device or a network in it.
 ROW_SENTENCE_STARTS='[

@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # ------------------------------------------------------------- the slots
-# sets: HEX_KEYS PANEL_KEYS POINTER_DIR POINTER_KEYS POINTER_THEMES SCENE_MAKE SCENE_READY SLOT_KEYS THUMB_DIR VGA_HEX WALL_GROUND_SAID WALL_KEYS WALL_MEDIA_TYPES WALL_NAMES WALL_SCENES WALL_SHIPPED WALL_TYPES WIN_KEYS
+# sets: HEX_KEYS PANEL_KEYS POINTER_DIR POINTER_KEYS POINTER_THEMES SCENE_MAKE SCENE_READY SLOT_KEYS THUMB_DIR VGA_HEX WALL_KEYS WALL_MEDIA_TYPES WALL_NAMES WALL_SCENES WALL_SHIPPED WALL_TYPES WIN_KEYS
 # reads: CORE_DIR EXHIBITION_DIR LOOKS_DIR MODE MPV_SAFE PALETTE_DIR PATH_REFUSED PM POINTER_SEEN REPO STATE_DIR TERM_HEX THEME_ENV THEME_KEYS TMP WALL_CACHE
 # slots (0-15), not hex: one file serves the console and an emulator;
 # spark reads SPARK_*_SGR at a tty
@@ -199,12 +199,6 @@ wall_video_make() {   # wall_video_make VIDEO -> its first frame drawn when miss
     if pic_magic "$_wvd/00000001.jpg" 2>/dev/null; then mv -f "$_wvd/00000001.jpg" "$_wvs"; _wvr=$?; else _wvr=1; fi   # whole or none: a reader takes the old frame or the new
     rm -rf "$_wvd"; return "$_wvr"
 }
-wall_yours_thumb() {   # -> a PNG 960 wide of the picture or the video's first frame of yours in use, made when missing or older than it; false when none can be
-    _wyp=$(wall_path); [ -f "$_wyp" ] || return 1
-    _wyt=$THUMB_DIR/yours-$(printf '%s' "$_wyp" | cksum | cut -d' ' -f1)-960.png   # -960: the name wall_thumbs keeps
-    if [ ! -f "$_wyt" ] || [ -n "$(find "$_wyp" -newer "$_wyt" 2>/dev/null)" ]; then mkdir_state "$THUMB_DIR" && pic_png "$_wyp" "$_wyt" 960 || return 1; fi
-    printf '%s' "$_wyt"
-}
 wall_follow() {   # draws the wallpaper in the palette in use when missing, or a video's first frame; a row when it cannot
     if wall_video "$WALLPAPER"; then
         [ -f "$WALLPAPER" ] || return 0   # gone: the render says it is missing
@@ -266,7 +260,6 @@ wall_picture_ok() {   # wall_picture_ok PATH [picture] -> its real path (no link
 }
 WALL_TYPES='jpg jpeg png webp'   # a picture's types
 WALL_MEDIA_TYPES="$WALL_TYPES mp4"   # the wallpaper picker's: a picture or a video
-WALL_GROUND_SAID="the palette's own, darker"   # the ground's column
 THUMB_DIR=${XDG_STATE_HOME:-$HOME/.local/state}/spark-shell/thumbs   # DRAWING-PALETTE.png for the list
 thumb_palette() { if [ -n "${THEME:-}" ] && [ "$THEME" != none ] && palette_file "$THEME" >/dev/null; then printf '%s' "$THEME"; else printf none; fi; }   # -> THEME when it has a palette file, else none
 wall_thumb_made() {   # one of the list's pictures made: counted in $TMP/thumbs.made, and said to the one who asked (WALL_THUMB_SAID, a command given the count)
