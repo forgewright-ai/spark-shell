@@ -11,6 +11,9 @@
   login screen, a quiet login or a quiet boot leaves them on, and the
   login screen keeps the font, text size and screens of the account
   that set it up.
+- `spark-shell check` in an account that never chose a quiet login or
+  a quiet boot says whether the computer has them on, and never fails
+  on them.
 
 ## v0.238.2
 
