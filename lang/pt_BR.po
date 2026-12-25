@@ -10066,9 +10066,6 @@ msgstr "sem tecla"
 
 
 
-msgid "the README is not here"
-msgstr "o README não está aqui"
-
 msgid "help says nothing of that: %s asks spark"
 msgstr "a ajuda não diz nada disso: %s pergunta ao spark"
 

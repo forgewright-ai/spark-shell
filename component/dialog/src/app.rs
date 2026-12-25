@@ -3054,8 +3054,7 @@ impl App {
             if !out.is_empty() {
                 out.push(Item::Blank);
             }
-            let words = if self.readme_path().is_none() { "the README is not here" } else { "readme" };
-            out.push(Item::HelpGo(i, tr(words), String::new()));
+            out.push(self.readme_item(i));
         }
         if !out.iter().any(|it| matches!(it, Item::Key(..) | Item::HelpGo(..) | Item::Fact(..))) {
             out.push(Item::Note(spark_theme::lang::trf(
@@ -3069,19 +3068,23 @@ impl App {
     /// Help's page as it stands with nothing typed: the parent of a part's list.
     pub(crate) fn help_items_whole(&self, list: &mut Vec<Item>) {
         use crate::help::{self, Part};
-        let tr = spark_theme::lang::tr;
         list.push(Item::Heading("common tasks".into()));
         list.extend(self.help_groups().into_iter().map(|g| Item::HelpPart(g.to_string())));
         list.push(Item::Blank);
         list.extend(help::PARTS.iter().map(|k| Item::HelpPart(k.to_string())));
         let docs = help::opens().iter().position(|o| o.part == Part::Docs);
-        list.extend(docs.map(|i| {
-            Item::HelpGo(
-                i,
-                tr(if self.readme_path().is_none() { "the README is not here" } else { "readme" }),
-                String::new(),
-            )
-        }));
+        list.extend(docs.map(|i| self.readme_item(i)));
+    }
+
+    /// Help's README row: it opens the README; with none beside the program, a fact that says so, as voice's row is
+    /// where voice is not set up (group six, built: no row that says no and still goes somewhere)
+    fn readme_item(&self, i: usize) -> Item {
+        let tr = spark_theme::lang::tr;
+        if self.readme_path().is_none() {
+            Item::Fact(tr("readme"), tr("not available"))
+        } else {
+            Item::HelpGo(i, tr("readme"), String::new())
+        }
     }
 
     /// The groups of the common tasks, in their order, by their English names.
@@ -3257,7 +3260,15 @@ impl App {
                     self.readme = crate::help::readme_lines(&bytes);
                     self.go(View::Readme);
                 }
-                None => self.reply(Mark::Note, &spark_theme::lang::tr("the README is not here")),
+                None => self.reply(
+                    Mark::Note,
+                    &format!(
+                        "{}{}{}",
+                        spark_theme::lang::tr("readme"),
+                        crate::ui::SEP,
+                        spark_theme::lang::tr("not available")
+                    ),
+                ),
             },
         }
     }

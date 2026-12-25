@@ -661,7 +661,7 @@ fn help_holds_its_parts_whole_with_no_note_under_the_fold() {
     let (_, _, rows) = drawn(&app);
     let shown = |rows: &Vec<String>, s: &str| rows.iter().any(|r| r.contains(s));
     assert!(!shown(&rows, "more") && !shown(&rows, "change keys"), "{:?}", rows);
-    assert!(shown(&rows, "voice") && shown(&rows, "README"), "{:?}", rows);
+    assert!(shown(&rows, "voice") && shown(&rows, "readme"), "{:?}", rows);
 }
 
 #[test]

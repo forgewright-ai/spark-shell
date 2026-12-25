@@ -150,11 +150,13 @@ fn help_is_a_short_page_of_its_parts_each_with_its_count() {
         [5, 5, 6, 4, 5, 3, 3, 5, 6, app.shortcuts(), 6, 3].map(Some),
         "each part's count, as drawn"
     );
+    // with no README a fact, last: "readme | not available", no chevron, not picked (group six, built)
     assert!(
-        matches!(items.last(), Some(Item::HelpGo(_, w, _)) if w == "the README is not here"),
+        matches!(items.last(), Some(Item::Fact(n, v)) if n == "readme" && v == "not available"),
         "the readme last"
     );
-    assert_eq!(app.picks().len(), 13, "none cut: the page fits the window");
+    assert!(!app.picks().iter().any(|it| matches!(it, Item::Fact(..))), "a fact is not picked");
+    assert_eq!(app.picks().len(), 12, "none cut: the page fits the window");
     // help opens on its first part
     assert_eq!(app.sel, 0);
     // the paragraph on changing keys and the notes of what is not set up are gone from the page
@@ -284,7 +286,8 @@ fn a_filter_finds_in_every_part_and_says_so_when_nothing_is_found() {
         );
     }
     app.input = "readme".into();
-    assert!(app.items().iter().any(|it| matches!(it, Item::HelpGo(..))), "the readme found");
+    // found as a row to open, or with no README as its fact
+    assert!(app.items().iter().any(|it| matches!(it, Item::HelpGo(..) | Item::Fact(..))), "the readme found");
     app.input = "zebra quartz".into();
     let items = app.items();
     assert!(
@@ -390,10 +393,15 @@ fn the_readme_is_read_by_help_only_on_enter_and_shown_as_text() {
     assert_eq!(app.view, View::Help);
     // no README beside the spark-shell the dialog was started with: its row says so
     std::fs::remove_file(dir.join("README.md")).unwrap();
+    app.rest_light();
     assert!(app
-        .picks()
+        .items()
         .iter()
-        .any(|it| matches!(it, Item::HelpGo(_, w, _) if w == "the README is not here")));
+        .any(|it| matches!(it, Item::Fact(n, v) if n == "readme" && v == "not available")));
+    assert!(
+        !app.picks().iter().any(|it| matches!(it, Item::HelpGo(_, w, _) if w == "readme")),
+        "nothing to open"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 

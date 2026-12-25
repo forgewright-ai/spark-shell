@@ -86,7 +86,8 @@
   column, and icons are whole.
 - Help: keys sits under help with its count of shortcuts, a task
   is said once with no side panel, the more line counts rows, not
-  lines, and a name on two lines has them 24 px apart.
+  lines, and a name on two lines has them 24 px apart. With no
+  README, its row says "readme: not available" and opens nothing.
 
 ## v0.238.2
 
