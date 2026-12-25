@@ -285,7 +285,6 @@ home_show_step() {   # home_show_step icons|names|theme -> the receipt; 1 when r
     own_keep HOME_SHOW HOME_SHOW "$1" || return 1; HOME_SHOW=$1; export HOME_SHOW   # yours now: a theme leaves it; the dialog reads it each second
     echo "$(tl 'home shows %s' "$(tl "$1")")"
 }
-home_icons_step() { case $1 in on) home_show_step icons ;; off) home_show_step names ;; *) home_show_step "$1" ;; esac; }   # home icons on|off|theme, before home show: off is names
 home_size_now() { _hsn=$(home_font); _hsn=${_hsn##* }; _hsn=${_hsn%px}; printf '%s' "${_hsn%%.*}"; }   # Home's text size now, in points
 home_size_step() {   # home_size_step auto|N|bigger|smaller -> the receipt; 1 when refused: Home's own text size, from its next opening (#a5-cascade part b)
     _hss=$(home_size_now)
