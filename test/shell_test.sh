@@ -8865,8 +8865,8 @@ _fjm=$(ans 1 | jq -r '[.result.tools[].name | select(startswith("files_job"))] |
 mcp_person files "$(pinit spark-dialog)" "$(rq 1 tools/list)"
 [ "$_fjm" = 0 ] && [ "$(ans 1 | jq -c '[.result.tools[] | select(.name | startswith("files_job")) | .name]')" = '["files_job","files_job_stop"]' ] \
     && ok "provide: an archive job's look and stop are a person's steps, never offered to a model (#a4-archive-jobs)" || bad "files job tools" "model: $_fjm $(ans 1 | jq -c '[.result.tools[].name]')"
-[ "$(grep -c '' "$H/tools.all")" = 307 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
-    && ok "provide: the thirty-five sections hold the 307 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
+[ "$(grep -c '' "$H/tools.all")" = 306 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
+    && ok "provide: the thirty-five sections hold the 306 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
 # the bar page's tools by their new names alone (bar words, test 6): an old name is not listed, and a call by it is
 # refused like any unknown tool, the config as it was
 _on=$(jq -rs '[.[].name] as $n | (["bar_show", "pad_show", "home_show", "pad_header"] - $n) + ($n - ($n - ["bar_view", "pad_view", "home_view", "pad_band", "bar_labels", "home_icons"])) | join(" ")' "$H/tools.all")
@@ -17151,8 +17151,8 @@ cp "$_bwc" "$H/cfg.moved"; mkdir -p "$HOME/.local/bin"; printf '#!/bin/sh\nexit 
 mcp home "$(call 1 home_model '{"state":"off"}')"; _mm1="$(_bwr DIALOG_MODEL) $(_msl 1 home:row:model)"
 mcp home "$(call 2 home_model '{"state":"on"}')"; _mm2=$(_bwr DIALOG_MODEL)
 rm -f "$HOME/.local/bin/spark"
-[ "$_mm1 $_mm2" = 'no false spark answers questions here; off, home only finds. yes' ] \
-    && ok "provide: spark's page turns the model off and on by home's own tool, read back from the config, the answer's row saying its sentence" \
+[ "$_mm1 $_mm2" = 'no false null yes' ] \
+    && ok "provide: spark's page turns the model off and on by home's own tool, read back from the config, the answer's row with no sentence (group six)" \
     || bad "spark page's model switch" "$_mm1 | $_mm2"
 if [ "$(uname -s)" != Darwin ]; then
     echo 'DESKTOP=sway' >> "$_bwc"
