@@ -1,5 +1,18 @@
 # Changelog
 
+## vnext
+
+- Sound in settings has three headings: output and microphone, each
+  with its device, volume and mute, and media, one row a player with
+  its name at the end. Enter plays or pauses a player, Left and Right
+  skip a track where the player can, and stop is an action.
+- The sections out and mic are output and microphone: panel output
+  and panel microphone, with volume N in place of level N. The old
+  words are gone.
+- The tools are output_* and microphone_*; output_level and
+  mic_level are output_volume and microphone_volume, which take
+  volume. media_player also takes next, previous and stop.
+
 ## v0.237
 
 - Every setting in home draws one of four controls at one stop:
