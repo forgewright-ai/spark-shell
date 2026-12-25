@@ -7147,11 +7147,7 @@ impl App {
             })
             .collect();
         Some(Rows {
-            // a pick named as another page's is named by its group too: output, then device
-            title: match row.group.as_ref().filter(|g| !g.is_empty() && **g != row.text) {
-                Some(g) => format!("{g}{}{}", crate::ui::SEP, row.text),
-                None => row.text.clone(),
-            },
+            title: row.text.clone(),
             state: Some(st.value().to_string()),
             rows,
             ..Rows::default()

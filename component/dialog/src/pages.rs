@@ -108,6 +108,10 @@ impl App {
         }
         match &self.view {
             View::Apps => self.apps_path(),
+            // a merged page's list: under the page, the sound page's device (sound / output . device)
+            View::Folder(p, uri) if uri.starts_with(crate::app::VALUES) && self.merged(*p) => {
+                path(tr(crate::settings_tree::page_name(&self.providers[*p].label)), self.list_name(*p))
+            }
             View::Folder(p, uri) if uri.starts_with(crate::app::VALUES) => path(title, self.list_name(*p)),
             View::Folder(..) | View::Steps(_) if !sub.trim().is_empty() => path(title, sub),
             // a workspace shown alone is a level under the place
@@ -137,8 +141,15 @@ impl App {
     /// place" (line 037). A row named by its own group stands alone: the bar's "place" (bar-opened-en.png).
     fn list_name(&self, p: usize) -> String {
         let Some((_, row)) = &self.values_row else { return self.subtitle() };
-        let twice = self.providers[p].rows.rows.iter().filter(|r| r.text == row.text).count() > 1;
+        // the rows of its page: a merged page's every section (the sound page's two devices)
+        let page = crate::settings_tree::page_of(&self.providers[p].label);
+        let rows = self
+            .providers
+            .iter()
+            .filter(|q| q.label == self.providers[p].label || (self.merged(p) && crate::settings_tree::page_of(&q.label) == page));
+        let twice = rows.flat_map(|q| q.rows.rows.iter()).filter(|r| r.text == row.text).count() > 1;
         match row.group.as_deref().filter(|g| twice && *g != row.text) {
+            Some(group) if self.merged(p) => format!("{group}{}{}", crate::ui::SEP, row.text),
             Some(group) => format!("{group} {}", row.text),
             None => row.text.clone(),
         }

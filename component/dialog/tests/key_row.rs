@@ -1174,23 +1174,40 @@ fn a_lit_switch_turns_by_enter_alone_and_left_goes_back() {
 }
 
 /// The sound page's device (group two): a pick named device under its group, Enter opens its list. There the path
-/// names the pick by its group (output . device), and F9 is dimmed: a device has no actions.
+/// says the page and the pick by its group (sound / output . device), and F9 is dimmed: a device has no actions.
 #[test]
 fn the_device_list_is_named_by_its_group_and_has_no_actions() {
+    use spark_dialog::app::Item;
     for (label, group) in [("output", "output"), ("microphone", "microphone")] {
-        let mut a = lit(label, "device");
+        // the sound page as it runs: every recorded section, so the page holds both devices
+        let mut a = common::tree_page(label, 600.0, 834.0);
+        let id = format!("{label}:row:device");
+        let at = a
+            .picks()
+            .iter()
+            .position(|it| matches!(it, Item::Row(p, r) if a.providers[*p].rows.rows[*r].id == id))
+            .expect("the device");
+        (a.in_list, a.sel, a.list_keys) = (true, at, true);
         let p = a.key_places(1).expect("the four places");
         assert!(p.enter.live && p.enter.word == "open", "{label}: {:?}", p.enter);
         assert!(!p.actions.live, "{label}: a pick has no actions {:?}", p.actions);
         a.hint_key(HintKey::Enter);
-        let list = a.folder.as_ref().expect("the list");
-        assert_eq!(list.2.title, format!("{group}{}device", spark_dialog::ui::SEP), "{label}");
+        assert!(a.folder.is_some(), "{label}: the list");
+        let path = a.path().expect("the path");
+        assert_eq!(
+            (path.parent.as_str(), path.here),
+            ("sound", format!("{group}{}device", spark_dialog::ui::SEP)),
+            "{label}"
+        );
         let p = a.key_places(1).expect("the four places");
         assert!(!p.actions.live, "{label}: on the list F9 is dimmed {:?}", p.actions);
         let s = frame(&mut a, 600.0, 834.0);
         let ws = words(&s);
-        let path: Vec<&str> = ws.iter().filter(|w| w.2 > 60.0 && w.2 < 96.0).map(|w| w.0.as_str()).collect();
-        assert!(path.join(" ").contains(group) && path.last() == Some(&"device"), "{label}: {path:?}");
+        let line: Vec<&str> = ws.iter().filter(|w| w.2 > 60.0 && w.2 < 96.0).map(|w| w.0.as_str()).collect();
+        assert!(
+            line.first() == Some(&"sound") && line.last().is_some_and(|l| l.contains(group) && l.ends_with("device")),
+            "{label}: {line:?}"
+        );
     }
 }
 
