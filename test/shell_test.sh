@@ -3783,9 +3783,10 @@ _b0=$(root_sums); : > "$H/log"
 L on terminal --yes >/dev/null 2>&1 || :
 [ "$(root_sums)" = "$_b0" ] && [ -z "$(rebuilds)" ] && [ ! -e "$sd" ] && ! grep -q '^BOOT_SCREEN=' "$HOME/.config/spark-shell/config" \
     && ok "plain_on_yes_does_not_move_quiet_boot_to_the_new_form: without the key the boot stays as it is, no rebuild" || bad "plain_on_yes_does_not_move_quiet_boot_to_the_new_form" "$(cat "$H/log")"
+yes y | head -20 | A on terminal >/dev/null 2>&1 || :; _b0=$(root_sums)   # a person's on: the plain quiet boot
 L quiet boot on --yes >/dev/null 2>&1 || :; [ -e "$sd" ] || bad "old to new" "no screen"
 sed -i.bak 's/^BOOT_SCREEN=yes$/BOOT_SCREEN=no/' "$HOME/.config/spark-shell/config"; yes y | head -20 | A on terminal >/dev/null 2>&1 || :
-[ "$(root_sums)" = "$_b0" ] && ok "old_form_to_new_and_back: BOOT_SCREEN=no takes every file of the screen out, the plain quiet boot byte for byte" || bad "new to old" "$(printf '%s\n' "$_b0" | diff - "$(root_sums)")"
+[ -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] && [ "$(root_sums)" = "$_b0" ] && ok "old_form_to_new_and_back: BOOT_SCREEN=no takes every file of the screen out, the plain quiet boot byte for byte" || bad "new to old" "$(printf '%s\n' "$_b0" | diff - "$(root_sums)")"
 L quiet boot on --yes >/dev/null 2>&1 || :; L quiet boot off >/dev/null 2>&1 || :
 [ ! -e "$sd" ] && [ ! -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] && [ ! -e "$H/root/etc/grub.d/99_spark_shell_quiet" ] && grep -qx 'Theme=bgrt' "$H/root/etc/plymouth/plymouthd.conf" \
     && ok "old_form_to_new_and_off_leave_nothing_of_the_other" || bad "old_form_to_new_and_off" "$(root_files)"
