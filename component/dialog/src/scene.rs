@@ -3149,6 +3149,12 @@ fn page(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     }
     let candidate = crate::appearance::poster(app).map(|(_, row)| row);
     if wide(&m, g.w) {
+        // full screen has the room: the gallery's lit work shows its poster in the middle as it is browsed (group five)
+        let candidate = candidate.or_else(|| {
+            matches!(&app.view, View::Folder(_, uri) if uri == crate::appearance::GALLERY)
+                .then(|| crate::appearance::candidate(app).map(|(_, row)| row))
+                .flatten()
+        });
         return page_framed(app, pen, g, items, shape, candidate);
     }
     let area = match (candidate, crate::appearance::wallpaper(app)) {

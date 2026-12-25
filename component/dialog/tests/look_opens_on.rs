@@ -179,3 +179,16 @@ fn publish_stands_beside_its_themes_rows_with_publish_lit() {
     assert_eq!(a.values_from.as_ref().unwrap().1.rows[*i].id, "theme:manage:publish");
     assert_eq!(a.path().unwrap().parent, "evening");
 }
+
+#[test]
+fn the_gallery_at_full_screen_shows_the_lit_works_poster() {
+    // browsing leaves a window's page whole for the list; full screen has a middle, and it holds the lit work's poster
+    let mut a = landed("gallery", "spark-shell://theme/rows/gallery");
+    let (w, h) = (1920.0, 1080.0);
+    a.pane_fits = scene::splits(&M, w);
+    a.wide = scene::wide(&M, w);
+    a.wide3 = scene::wide3(&M, w);
+    let s = frame(&mut a, w, h);
+    let nord: Vec<f64> = words(&s).into_iter().filter(|(t, ..)| t == "Nord").map(|(_, x, ..)| x).collect();
+    assert!(nord.iter().any(|x| *x > 700.0), "the poster names the work in the middle: {nord:?}");
+}
