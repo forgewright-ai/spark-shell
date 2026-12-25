@@ -14,6 +14,33 @@ msgstr ""
 msgid "apps"
 msgstr "aplicativos"
 
+msgid "ipv4 addressing"
+msgstr "endereçamento ipv4"
+
+msgid "ipv4 routes"
+msgstr "rotas ipv4"
+
+msgid "ipv4 routing"
+msgstr "roteamento ipv4"
+
+msgid "ipv6 addresses"
+msgstr "endereços ipv6"
+
+msgid "ipv6 addressing"
+msgstr "endereçamento ipv6"
+
+msgid "ipv6 dns"
+msgstr "dns ipv6"
+
+msgid "ipv6 dns servers"
+msgstr "servidores dns ipv6"
+
+msgid "ipv6 routes"
+msgstr "rotas ipv6"
+
+msgid "ipv6 routing"
+msgstr "roteamento ipv6"
+
 msgid "open an application"
 msgstr "abrir um aplicativo"
 
@@ -12888,9 +12915,6 @@ msgstr "ips permitidos"
 msgid "also active: %s"
 msgstr "também em uso: %s"
 
-msgid "asks for its name, security and password"
-msgstr "pede o nome, a segurança e a senha"
-
 msgid "authentication"
 msgstr "autenticação"
 
@@ -13134,9 +13158,6 @@ msgstr "não salvo"
 msgid "not saved, not connected"
 msgstr "não salvo, desconectado"
 
-msgid "off, no device can connect"
-msgstr "desativado, nenhum dispositivo pode se conectar"
-
 msgid "on, earlier change not confirmed"
 msgstr "ativado, alteração anterior não confirmada"
 
@@ -13160,9 +13181,6 @@ msgstr "o emparelhamento falhou -- verifique o serviço de bluetooth"
 
 msgid "pairing needs Python D-Bus -- run spark-shell on desktop"
 msgstr "o emparelhamento precisa do Python D-Bus -- execute spark-shell on desktop"
-
-msgid "pairs, then connects"
-msgstr "emparelha e depois conecta"
 
 msgid "the passkey is 1 to 6 digits"
 msgstr "a chave de acesso tem de 1 a 6 dígitos"
@@ -13203,9 +13221,6 @@ msgstr "as regras salvas ficam desativadas até você ativá-lo"
 msgid "saved, out of range"
 msgstr "salva, fora de alcance"
 
-msgid "searches for 8 seconds"
-msgstr "procura por 8 segundos"
-
 msgid "security not supported"
 msgstr "segurança não compatível"
 
@@ -13241,9 +13256,6 @@ msgstr "status"
 
 msgid "status not available"
 msgstr "status indisponível"
-
-msgid "stays paired when disconnected"
-msgstr "continua emparelhado quando desconectado"
 
 msgid "take it as it is"
 msgstr "aceitar como está"
@@ -13476,7 +13488,7 @@ msgid "turn on the firewall first"
 msgstr "ative o firewall primeiro"
 
 msgid "Turn off %s?"
-msgstr "Desativar %s?"
+msgstr "Desativar o %s?"
 
 msgid "Use a link-local address only?"
 msgstr "Usar somente um endereço link-local?"

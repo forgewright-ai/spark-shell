@@ -53,8 +53,7 @@
       "children": null,
       "group": null,
       "page": "spark-shell://bluetooth/page/Ymx1ZXRvb3RoOmRpc2Nvbm5lY3QgYnQ6OGRjMjc5MzA0NjE3ZWZjMzAwMmY3YTZiYmI3ODBmNDdlOTBhNWI2YWVjZWY4MzMyM2Y1ZWRhNTRjZTZiMThmNw==",
-      "row_kind": "goes",
-      "line": "disconnect this device. it stays paired."
+      "row_kind": "goes"
     },
     {
       "id": "bluetooth:pair bt:09484517cdfdfb850bf0c984d3719a64c0f483d227379e0ac6c5e7e843d839ed",
@@ -71,8 +70,7 @@
       "children": null,
       "group": null,
       "page": "spark-shell://bluetooth/page/Ymx1ZXRvb3RoOnBhaXIgYnQ6MDk0ODQ1MTdjZGZkZmI4NTBiZjBjOTg0ZDM3MTlhNjRjMGY0ODNkMjI3Mzc5ZTBhYzZjNWU3ZTg0M2Q4MzllZA==",
-      "row_kind": "goes",
-      "line": "pair this device, then it connects."
+      "row_kind": "goes"
     },
     {
       "id": "bluetooth:scan",
@@ -86,8 +84,7 @@
       "columns": [],
       "children": null,
       "group": null,
-      "row_kind": "does",
-      "line": "look for devices nearby that can be paired."
+      "row_kind": "does"
     }
   ],
   "short": [

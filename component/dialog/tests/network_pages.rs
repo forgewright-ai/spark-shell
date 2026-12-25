@@ -1,0 +1,182 @@
+//! The network pages as the UI/UX manager read group four's pictures (2026-12-25): wi-fi, ip address, network and
+//! bluetooth, each reached from settings as a person reaches it. One look for a fact, the path naming the page, the
+//! row each page opens on, Enter's word by the kind, no change by the arrows, and a removal apart.
+mod common;
+mod network;
+use common::*;
+use network::*;
+use serde_json::json;
+use spark_dialog::app::{HintKey, Item, Mode};
+use spark_dialog::draw::Size;
+
+/// Wi-fi with its network in use as the provider sends it: a row that disconnects.
+fn wifi_in_use() -> serde_json::Value {
+    json!({"title": "wifi", "rows": [
+        {"id": "wifi:switch:power", "sign": "blank", "text": "wi-fi", "tool": null, "more": [], "columns": [], "row_kind": "switch",
+         "switch": {"on": true, "turn_on": {"name": "wifi_power", "arguments": {"state": "on"}}, "turn_off": {"name": "wifi_power", "arguments": {"state": "off"}}}},
+        {"id": "wifi:disconnect wifi:home", "sign": "dot", "text": "home", "tool": {"name": "wifi_disconnect", "arguments": {"name": "wifi:home"}}, "more": [], "columns": [], "row_kind": "goes"},
+        {"id": "wifi:connect wifi:cafe", "sign": "blank", "text": "cafe", "tool": {"name": "wifi_connect", "arguments": {"name": "wifi:cafe"}}, "more": [], "columns": [], "row_kind": "goes"}
+    ], "short": []})
+}
+
+/// c. Each page opens on its row: network on the firewall's switch; wi-fi and bluetooth on the network or device in
+/// use (page-changes, bluetooth and wi-fi 1), else the switch; ip address on its method, the first pick.
+#[test]
+fn each_page_opens_on_its_row() {
+    let mut a = settings(&[]);
+    open(&mut a, "network");
+    let switch = a.picks().get(a.sel).and_then(|it| row_of(&a, it)).is_some_and(|r| r.switch.is_some());
+    assert!(lit_id(&a).starts_with("firewall:") && switch, "network: {}", lit_id(&a));
+    let mut a = settings(&[]);
+    open(&mut a, "bluetooth");
+    assert!(lit_id(&a).starts_with("bluetooth:disconnect "), "bluetooth, the device in use: {}", lit_id(&a));
+    let mut a = settings(&[("wifi", wifi_in_use())]);
+    open(&mut a, "wi-fi");
+    assert_eq!(lit_id(&a), "wifi:disconnect wifi:home", "wi-fi, the network in use");
+    let mut a = settings(&[]);
+    open(&mut a, "wi-fi");
+    assert_eq!(lit_id(&a), "wifi:switch:power", "wi-fi with no network to act on: the switch");
+    let mut a = settings(&[]);
+    ip_address(&mut a);
+    assert_eq!(lit_id(&a), "method", "ip address: its method");
+}
+
+/// a. A fact is its name at the row's size in ink, its value at the value column at the same size, muted: wired's link
+/// speed, the address and gateway while automatic, the firewall not read, which Enter checks.
+#[test]
+fn a_fact_is_its_name_and_its_value_muted_at_the_rows_size() {
+    let mut a = settings(&[]);
+    open(&mut a, "network");
+    let s = scene_of(&mut a);
+    let (name, value) = (word(&s, "link speed"), word(&s, "1000 mbit/s"));
+    assert_eq!((name.2, name.3), (Size::Main, NAME), "the name");
+    assert_eq!((value.0, value.2, value.3), (248.0, Size::Main, VALUE), "the value at the column, muted");
+    let mut a = settings(&[]);
+    ip_address(&mut a);
+    let s = scene_of(&mut a);
+    for v in ["192.0.2.9/24", "192.0.2.1"] {
+        assert_eq!((word(&s, v).2, word(&s, v).3), (Size::Main, VALUE), "{v}: a fact while automatic");
+    }
+    // a typed value beside them at the same size: the dns
+    let dns: Vec<_> = words(&s).into_iter().filter(|w| w.0 == "automatic" && w.1 == 248.0).map(|w| w.3).collect();
+    assert!(dns.iter().all(|z| *z == Size::Main), "every value at the row's size: {dns:?}");
+    // the firewall not read: a fact Enter reads
+    let unread = json!({"title": "firewall", "rows": [{"id": "firewall:unread", "sign": "blank", "text": "firewall", "columns": ["on, 2 h ago"],
+                        "row_kind": "fact", "tool": {"name": "firewall_read", "arguments": {}}, "more": []}], "short": ["firewall:unread"]});
+    let mut a = settings(&[("firewall", unread)]);
+    open(&mut a, "network");
+    assert_eq!(lit_id(&a), "firewall:unread");
+    let s = scene_of(&mut a);
+    assert_eq!((word(&s, "on, 2 h ago").2, word(&s, "on, 2 h ago").3), (Size::Main, VALUE));
+    assert_eq!(&keys(&s)[2..4], ["check", "Enter"], "Enter checks it");
+}
+
+/// b. The path names the page above, where back goes: network / ip address, and ip address / method on its list.
+#[test]
+fn the_path_names_the_page_back_goes_to() {
+    let mut a = settings(&[]);
+    ip_address(&mut a);
+    assert_eq!(path(&scene_of(&mut a)), ["network", "/", "ip address"]);
+    light(&mut a, "method");
+    a.hint_key(HintKey::Enter);
+    assert_eq!(path(&scene_of(&mut a)), ["ip address", "/", "method"]);
+}
+
+/// d. Enter's word is never empty and is the kind's own; no change by the arrows on these pages.
+#[test]
+fn enter_says_the_kinds_word_and_no_arrow_changes() {
+    let mut a = settings(&[]);
+    open(&mut a, "network");
+    let s = scene_of(&mut a);
+    assert_eq!(keys(&s), ["back", "Esc", "turn off", "Enter", "actions", "F9"], "a switch");
+    let inbound = a
+        .providers
+        .iter()
+        .flat_map(|p| p.rows.rows.iter())
+        .find(|r| r.id.ends_with(":inbound"))
+        .unwrap()
+        .id
+        .clone();
+    light(&mut a, &inbound);
+    assert_eq!(&keys(&scene_of(&mut a))[2..4], ["open", "Enter"], "a pick opens its list");
+    let mut a = settings(&[]);
+    ip_address(&mut a);
+    light(&mut a, "method");
+    a.hint_key(HintKey::Enter);
+    a.hint_key(HintKey::Down);
+    a.hint_key(HintKey::Down);
+    assert_eq!(
+        &keys(&scene_of(&mut a))[2..4],
+        ["choose", "Enter"],
+        "a value of the list is chosen, never its own word"
+    );
+    // a page of facts alone lights none and shows no Enter without a word
+    let held = json!({"title": "ip address", "rows": [
+        {"id": "method", "group": "ipv4", "text": "method", "columns": ["automatic"], "muted": true, "row_kind": "fact"},
+        {"id": "held", "group": null, "text": "not set from here", "columns": ["no network manager here"], "muted": true}], "short": []});
+    let mut a2 = settings(&[]);
+    ip_address(&mut a2);
+    if let Some((_, _, rows)) = a2.folder.as_mut() {
+        *rows = spark_dialog::model::rows(&held.to_string()).unwrap();
+    }
+    a2.in_list = false;
+    let k = keys(&scene_of(&mut a2));
+    assert!(!k.contains(&"Enter".to_string()), "no Enter on a page of facts: {k:?}");
+    for page in ["wi-fi", "bluetooth", "network"] {
+        let mut a = settings(&[]);
+        open(&mut a, page);
+        assert!(!keys(&scene_of(&mut a)).iter().any(|k| k == "change"), "{page}: no change by the arrows");
+    }
+}
+
+/// d. A question is a list of its answers: Enter says the lit answer, and no arrow changes one.
+#[test]
+fn a_question_says_its_lit_answer() {
+    let mut a = settings(&[]);
+    ip_address(&mut a);
+    let call = spark_dialog::model::Call {
+        name: "wired_method".into(),
+        arguments: json!({"device": "net:a", "method": "off"}).as_object().unwrap().clone(),
+        ask: vec![],
+        said: None,
+        pick: None,
+        value: None,
+        children: None,
+        key: None,
+    };
+    let prov = a.providers.iter().position(|p| p.label == "wired").unwrap();
+    a.mode = Mode::Confirm(spark_dialog::app::Step {
+        contract: None,
+        prov,
+        call,
+        who: spark_dialog::app::Who::Person,
+        line: String::new(),
+        typed: false,
+    });
+    a.rest_light();
+    let at = a.picks().iter().position(|it| matches!(it, Item::Question(true))).unwrap();
+    (a.in_list, a.sel) = (true, at);
+    let k = keys(&scene_of(&mut a));
+    assert_eq!(k, ["keep", "Esc", "turn off", "Enter", "actions", "F9"], "the verb, then no change");
+    a.sel = a.picks().iter().position(|it| matches!(it, Item::Question(false))).unwrap();
+    assert_eq!(&keys(&scene_of(&mut a))[2..4], ["keep working", "Enter"], "{:?}", keys(&scene_of(&mut a)));
+}
+
+/// e. A device's removal stands last in its actions, after a gap.
+#[test]
+fn forget_stands_apart_at_the_end_of_a_devices_actions() {
+    let mut a = settings(&[]);
+    open(&mut a, "bluetooth");
+    a.hint_key(HintKey::Actions);
+    let s = scene_of(&mut a);
+    let at = |w: &str| {
+        words(&s)
+            .into_iter()
+            .find(|x| x.0 == w && x.1 > 300.0)
+            .map(|x| x.2)
+            .unwrap_or_else(|| panic!("{w}"))
+    };
+    let (disconnect, view, forget) = (at("disconnect"), at("view"), at("forget"));
+    assert!(disconnect < view && view < forget, "forget last: {disconnect} {view} {forget}");
+    assert!(forget - view > view - disconnect, "a gap before it");
+}

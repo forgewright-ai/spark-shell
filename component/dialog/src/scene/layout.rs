@@ -667,8 +667,16 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
     // no words, never an ellipsis on the chevron, as a place's
     let wx = wx.max(nx + w + m.air(VALUE_AIR));
     if !words.is_empty() && e - wx >= 2.0 * m.sw {
-        let words = pen.fit(words, Size::Small, e - wx);
-        pen.text(wx, base, &words, Size::Small, if *accent { t.accent } else { small(t, on) }, false);
+        // on a page of settings a row's one value is the text's size, as a fact's and a pick's beside it, and so is
+        // a typed value on a page one opens (ip address's dns) (the UI/UX manager, 2026-12-25); in a list, and a
+        // summary of several (a program's processes), the smaller text
+        let size = if c.shape.c3 && (c.shape.facts || *accent) && !words.contains(crate::ui::SEP) {
+            Size::Main
+        } else {
+            Size::Small
+        };
+        let words = pen.fit(words, size, e - wx);
+        pen.text(wx, base, &words, size, if *accent { t.accent } else { small(t, on) }, false);
     }
 }
 
@@ -728,7 +736,14 @@ fn stated(pen: &mut Pen, c: &Placed, name: &str, value: &str) {
     let (m, t, x) = (*pen.m, pen.t, c.x);
     let base = c.mid + m.px(BASELINE);
     let vx = (c.area.left + c.column).max(x);
-    let name = pen.fit(name, Size::Main, (vx - m.air(VALUE_AIR) - x).max(6.0 * m.cw));
+    // the name is our word, whole where the row holds it: a long one (es "velocidad del enlace") puts its value
+    // further, and the value is cut, never the name (the UI/UX manager, 2026-12-25)
+    let value_w = pen.width(value, Size::Main).min(8.0 * m.cw);
+    let name = pen.fit(
+        name,
+        Size::Main,
+        (c.end - x - m.air(VALUE_AIR) - value_w).max(vx - m.air(VALUE_AIR) - x).max(6.0 * m.cw),
+    );
     let w = pen.text(x, base, &name, Size::Main, t.ink, c.bold);
     let vx = vx.max(x + w + m.air(VALUE_AIR));
     let value = pen.fit(value, Size::Main, c.end - vx);

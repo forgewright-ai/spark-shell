@@ -1559,7 +1559,12 @@ fn contextual_keys(app: &App, pen: &mut Pen, g: &Geo) {
     let cell = room / places.len().max(4) as f64;
     // where shortcuts joined, every word fits (Places::footer): a place takes the room its word needs, past its share
     let shared = places.iter().any(|(_, own)| !own);
-    let need: Vec<f64> = places.iter().map(|(p, own)| minimum(p, shared || !own)).collect();
+    // and where every word but Esc's fits the row, none is dropped for its quarter: a question's "keep working" at 600
+    // wide (the UI/UX manager, 2026-12-25); Esc's keeps its quarter and says "back" past it (#393)
+    let esc = |p: &crate::key_row::Place| p.actions.contains(&HintKey::Escape);
+    let whole = places.iter().map(|(p, _)| minimum(p, !esc(p))).sum::<f64>() <= budget;
+    let wide = |p: &crate::key_row::Place| shared || (whole && !esc(p));
+    let need: Vec<f64> = places.iter().map(|(p, own)| minimum(p, wide(p) || !own)).collect();
     let mut next = g.inset;
     for (i, (place, own)) in places.iter().enumerate() {
         let start = next;
@@ -1570,7 +1575,7 @@ fn contextual_keys(app: &App, pen: &mut Pen, g: &Geo) {
         let reserve: f64 = need[i + 1..].iter().sum();
         let room = g.inset + budget - start - reserve;
         let gap = if reserve > 0. { m.px(8.) } else { 0. };
-        let fits = |word: &str| pen.width(word, Size::Small) + m.px(8.0) + w <= if shared { room - gap } else { cell.min(room - gap) };
+        let fits = |word: &str| pen.width(word, Size::Small) + m.px(8.0) + w <= if wide(place) { room - gap } else { cell.min(room - gap) };
         if !own && !place.word.is_empty() && !fits(&place.word) {
             continue;
         }
@@ -1969,11 +1974,11 @@ fn of_row(r: &crate::model::Row) -> K {
 }
 
 /// A fact a settings page states (the date while the time is set automatically): muted, nothing to set, a value.
+/// A fact its provider names one and Enter acts on (the firewall's last state, which Enter reads) looks the same.
 fn setting_fact(r: &crate::model::Row) -> bool {
-    r.muted
+    (r.muted && r.tool.is_none() || r.kind == Some(RowKind::Fact) && r.tool.is_some())
         && r.step.is_none()
         && r.switch.is_none()
-        && r.tool.is_none()
         && r.children.is_none()
         && row_kind::of(r) == RowKind::Fact
         && r.columns.iter().any(|c| !c.is_empty())
@@ -2230,8 +2235,9 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 } else if let Some((h, c)) = stop.and_then(|column| choice::of(app, m, it, room - end_room(app, m, it), column)) {
                     // its options keep clear of the page's word at its end (lines 116 and 120)
                     (h, K::Choice(c))
-                } else if setting_fact(row) && items.iter().any(|x| app.row_ref(x).is_some_and(|r| r.step.is_some() || r.switch.is_some())) {
-                    // a fact among settings: its name full, its value where theirs stand, muted (the designer, 2026-12-24)
+                } else if setting_fact(row) {
+                    // a fact on a page of settings: its name full, its value where theirs stand, muted (the designer,
+                    // 2026-12-24); one look for a fact on every page, one setting or none (the UI/UX manager, 2026-12-25)
                     (one, K::Stated(row.text.clone(), said(&row.columns)))
                 } else if app.screen_off(row) {
                     (one, of_row(&crate::model::Row { muted: true, ..row.clone() }))

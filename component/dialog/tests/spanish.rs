@@ -3,6 +3,7 @@
 // are the catalog's own, read back through it; the English goldens are untouched.
 mod common;
 mod grid;
+mod network;
 mod pictures;
 mod sheet;
 use serde_json::json;
@@ -327,4 +328,27 @@ fn a_players_title_takes_the_row_up_to_its_name_in_spanish() {
     spanish();
     let found: Vec<String> = [12.0, 16.0].into_iter().flat_map(common::player_rows_hold).collect();
     assert!(found.is_empty(), "{found:#?}");
+}
+
+/// The network pages at 600 wide: no word of ours cut, and the network named as the network, never a color (the UI/UX
+/// manager, 2026-12-25).
+#[test]
+fn the_network_pages_cut_none_of_our_words_at_600_wide() {
+    spanish();
+    for page in ["network", "wi-fi", "bluetooth", "ip address"] {
+        let mut a = network::settings(&[]);
+        if page == "ip address" {
+            network::ip_address(&mut a);
+        } else {
+            network::open(&mut a, page);
+        }
+        let s = network::scene_of(&mut a);
+        let cut: Vec<String> = common::words(&s).into_iter().map(|w| w.0).filter(|w| w.contains('\u{2026}')).collect();
+        assert!(cut.is_empty(), "{page}: {cut:?}");
+        let all: Vec<String> = common::words(&s).into_iter().map(|w| w.0).collect();
+        assert!(
+            !all.iter().any(|w| w.contains("rojo") || w.contains("vermelh")),
+            "{page}: the network as a color: {all:?}"
+        );
+    }
 }

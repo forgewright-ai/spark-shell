@@ -27,6 +27,32 @@ impl Panel {
             .collect()
     }
 
+    /// The actions the panel lists first: all but a removal, which stands last, apart (the UI/UX manager, 2026-12-25).
+    pub fn first(&self) -> Vec<(usize, &Call)> {
+        self.actions()
+            .into_iter()
+            .filter(|(_, c)| !crate::app::REMOVALS.contains(&c.name.as_str()))
+            .collect()
+    }
+
+    /// The removals, after the page's keys and a gap: forget a network or a device.
+    pub fn last(&self) -> Vec<(usize, &Call)> {
+        self.actions()
+            .into_iter()
+            .filter(|(_, c)| crate::app::REMOVALS.contains(&c.name.as_str()))
+            .collect()
+    }
+
+    /// The action at row `i` of the panel, in its order: the first actions, the page's keys, then the removals.
+    pub fn act_at(&self, i: usize) -> Option<(usize, &Call)> {
+        let (first, keys) = (self.first().len(), self.keys.len());
+        if i < first {
+            self.first().get(i).copied()
+        } else {
+            self.last().get(i.checked_sub(first + keys)?).copied()
+        }
+    }
+
     /// How many rows the panel lists: the row's actions, then the page's keys.
     pub fn len(&self) -> usize {
         self.actions().len() + self.keys.len()
@@ -40,7 +66,7 @@ impl Panel {
     /// The page's key at row `i` of the panel: its words, its chip and its first action; none on one of the row's
     /// actions.
     pub fn key_at(&self, i: usize) -> Option<(String, String, HintKey)> {
-        let group = self.keys.get(i.checked_sub(self.actions().len())?)?;
+        let group = self.keys.get(i.checked_sub(self.first().len())?)?;
         let said = |chip: bool| {
             let parts = group.iter().filter(|(_, c, _)| *c == chip).map(|(w, ..)| w.trim());
             parts.collect::<Vec<_>>().join(" ")
@@ -157,7 +183,7 @@ impl App {
                     self.hint_key(key);
                     return true;
                 }
-                let step = self.panel().and_then(|p| p.actions().get(lit).map(|(k, _)| *k)).unwrap_or(lit);
+                let step = self.panel().and_then(|p| p.act_at(lit).map(|(k, _)| k)).unwrap_or(lit);
                 self.act_step(step)
             }
             HintKey::Escape | HintKey::Actions => self.panel = None,
@@ -177,9 +203,7 @@ impl App {
             return None;
         }
         let lit = if let Some(p) = self.panel() {
-            p.key_at(p.lit)
-                .map(|(w, ..)| w)
-                .or_else(|| p.actions().get(p.lit).map(|(_, c)| self.step_words(c)))
+            p.key_at(p.lit).map(|(w, ..)| w).or_else(|| p.act_at(p.lit).map(|(_, c)| self.step_words(c)))
         } else if self.files_panel() || self.apps_panel() {
             match self.picks().get(self.sel).filter(|_| self.in_list) {
                 Some(crate::app::Item::Files(l)) => Some(l.label.clone()),

@@ -108,6 +108,10 @@ impl App {
         }
         match &self.view {
             View::Apps => self.apps_path(),
+            // a list opened on a page under a page: under that page, where back goes (ip address / method)
+            View::Folder(p, uri) if uri.starts_with(crate::app::VALUES) && self.values_from.as_ref().is_some_and(|(_, r)| !r.title.trim().is_empty()) => {
+                path(self.values_from.as_ref().map(|(_, r)| r.title.clone()).unwrap_or_default(), self.list_name(*p))
+            }
             // a merged page's list: under the page, the sound page's device (sound / output . device)
             View::Folder(p, uri) if uri.starts_with(crate::app::VALUES) && self.merged(*p) => {
                 path(tr(crate::settings_tree::page_name(&self.providers[*p].label)), self.list_name(*p))

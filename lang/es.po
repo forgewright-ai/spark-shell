@@ -13,6 +13,33 @@ msgstr ""
 msgid "apps"
 msgstr "aplicaciones"
 
+msgid "ipv4 addressing"
+msgstr "direccionamiento ipv4"
+
+msgid "ipv4 routes"
+msgstr "rutas ipv4"
+
+msgid "ipv4 routing"
+msgstr "enrutamiento ipv4"
+
+msgid "ipv6 addresses"
+msgstr "direcciones ipv6"
+
+msgid "ipv6 addressing"
+msgstr "direccionamiento ipv6"
+
+msgid "ipv6 dns"
+msgstr "dns ipv6"
+
+msgid "ipv6 dns servers"
+msgstr "servidores dns ipv6"
+
+msgid "ipv6 routes"
+msgstr "rutas ipv6"
+
+msgid "ipv6 routing"
+msgstr "enrutamiento ipv6"
+
 msgid "open an application"
 msgstr "abrir una aplicación"
 
@@ -12884,9 +12911,6 @@ msgstr "ips permitidas"
 msgid "also active: %s"
 msgstr "también en uso: %s"
 
-msgid "asks for its name, security and password"
-msgstr "pide su nombre, seguridad y contraseña"
-
 msgid "authentication"
 msgstr "autenticación"
 
@@ -13130,9 +13154,6 @@ msgstr "sin guardar"
 msgid "not saved, not connected"
 msgstr "sin guardar, sin conexión"
 
-msgid "off, no device can connect"
-msgstr "desactivado, ningún dispositivo puede conectarse"
-
 msgid "on, earlier change not confirmed"
 msgstr "activado, cambio anterior sin confirmar"
 
@@ -13156,9 +13177,6 @@ msgstr "el emparejamiento falló -- revisa el servicio de bluetooth"
 
 msgid "pairing needs Python D-Bus -- run spark-shell on desktop"
 msgstr "el emparejamiento necesita Python D-Bus -- ejecuta spark-shell on desktop"
-
-msgid "pairs, then connects"
-msgstr "se empareja y luego se conecta"
 
 msgid "the passkey is 1 to 6 digits"
 msgstr "la clave de acceso tiene de 1 a 6 dígitos"
@@ -13199,9 +13217,6 @@ msgstr "las reglas guardadas siguen desactivadas hasta que lo actives"
 msgid "saved, out of range"
 msgstr "guardada, fuera de alcance"
 
-msgid "searches for 8 seconds"
-msgstr "busca durante 8 segundos"
-
 msgid "security not supported"
 msgstr "seguridad no compatible"
 
@@ -13237,9 +13252,6 @@ msgstr "estado"
 
 msgid "status not available"
 msgstr "estado no disponible"
-
-msgid "stays paired when disconnected"
-msgstr "sigue emparejado al desconectarlo"
 
 msgid "take it as it is"
 msgstr "aceptarlo como está"

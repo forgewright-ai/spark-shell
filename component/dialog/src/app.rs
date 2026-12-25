@@ -560,6 +560,8 @@ pub fn verb_of(tool: &str) -> &'static str {
         "open" | "terminal" | "focus" | "new" => "Open",
         "connect" | "pair" => "Connect",
         "disconnect" => "Disconnect",
+        // the firewall not read: Enter checks it (the UI/UX manager, 2026-12-25)
+        "read" => "Check",
         "forget" => "Forget",
         "close" => "Close",
         "mute" => "Mute",
@@ -9741,7 +9743,8 @@ impl App {
             View::Dest(d) => DESTS[*d].name.to_lowercase(),
             View::Folder(..) if self.notes_here().is_some() => "notes".into(),
             View::Section(p) | View::Folder(p, _) | View::Steps(p) if matches!(self.providers[*p].label.as_str(), "window" | "layout") => "workspaces".into(),
-            View::Section(p) if self.merged(*p) => crate::settings_tree::page_name(&self.providers[*p].label).to_string(),
+            // a merged page's pages are under the page, not its section: network / ip address (the UI/UX manager, 2026-12-25)
+            View::Section(p) | View::Folder(p, _) | View::Steps(p) if self.merged(*p) => crate::settings_tree::page_name(&self.providers[*p].label).to_string(),
             View::Section(p) | View::Folder(p, _) | View::Steps(p) => section_name(&self.providers[*p].label).to_lowercase(),
             View::About => "about".into(),
             View::Models => "model".into(),
@@ -9981,12 +9984,28 @@ impl App {
         // "open", the dialog's own (a page of settings, spark's model) too; a switch's turns it
         use crate::row_kind::RowKind;
         let opens = lit.as_ref().is_some_and(|it| self.enter_opens(it));
+        // a pick's list: Enter chooses the lit value, whatever its step is called (the UI/UX manager, 2026-12-25)
+        let in_values = matches!(&self.view, View::Folder(_, uri) if uri.starts_with(VALUES));
+        let enter_answer = match lit {
+            Some(Item::Question(true)) => Some(key_row::enter_said(&self.question_verb())),
+            Some(Item::Question(false)) => Some(key_row::enter_said(&spark_theme::lang::tr("keep working"))),
+            _ => None,
+        };
         let enter = match row {
+            // a question is a list of its answers: Enter says the lit one
+            _ if matches!(self.mode, Mode::Confirm(_)) => match lit {
+                Some(Item::Question(true)) => Some(key_row::enter_said(&self.question_verb())),
+                Some(Item::Question(false)) => Some(key_row::enter_said(&spark_theme::lang::tr("keep working"))),
+                _ => None,
+            },
             _ if self.mode != Mode::Normal => None,
             // a muted setting: its Enter dimmed with its change (rule B 5)
             Some(r) if muted_setting(r) => None,
+            Some(r) if in_values && r.tool.is_some() => Some(spark_theme::lang::trc("hint", "choose")),
             Some(r) if rows_page || opens => match kind {
                 Some(RowKind::Goes | RowKind::Does | RowKind::Text | RowKind::Switch) => self.enter_word(r),
+                // a fact Enter acts on: the firewall's last state, which Enter reads
+                Some(RowKind::Fact) if r.tool.is_some() => self.enter_word(r),
                 _ if opens => Some(spark_theme::lang::trc("hint", "open")),
                 _ => None,
             },
@@ -9994,6 +10013,23 @@ impl App {
             _ => None,
         };
         let mut places = key_row::Places::of(crate::ui::key_groups(self, pages), |k| self.cfg.keys.label(k).to_string(), takes, enter);
+        // Enter with no word is never shown: on a fact, or with nothing lit, the key row holds no Enter (the UI/UX
+        // manager, 2026-12-25)
+        if rows_page && self.files_pane_view().is_none() && places.enter.word.is_empty() && places.enter.actions.is_empty() {
+            places.enter.key.clear();
+        }
+        // a question is a list of its answers: Up and Down move between them, no arrow changes one in place; and a
+        // change the lit row does not take is not shown dimmed: a pick, a switch, a panel's action have no arrows
+        // (the UI/UX manager, 2026-12-25)
+        let arrows = places.third.actions.is_empty() || places.third.actions == [HintKey::Left, HintKey::Right];
+        if matches!(self.mode, Mode::Confirm(_)) || (!places.third.live && arrows) {
+            places.third.key.clear();
+            places.third.word.clear();
+        }
+        // a question's Enter says its lit answer, whatever its builders named
+        if let (Mode::Confirm(_), Some(word)) = (&self.mode, enter_answer) {
+            places.enter.word = word;
+        }
         if self.mode == Mode::Normal && self.chip_focus.is_none() && !self.staged_now() && self.panel.is_none() {
             let chip = |word: &str, action| key_row::Place {
                 word: spark_theme::lang::trc("hint", word),

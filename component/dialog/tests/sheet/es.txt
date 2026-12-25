@@ -1521,24 +1521,19 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-fill 120 800 51 1 8c93a0
-fill 120 820 51 1 8c93a0
-fill 120 801 1 19 8c93a0
-fill 170 801 1 19 8c93a0
-text 128 803 Small 8c93a0 false "Enter"
-text 187 803 Small d8dee9 false "cambiar"
-fill 244 800 37 21 4c525e
-fill 244 800 37 1 aeb5c2
-fill 244 820 37 1 aeb5c2
-fill 244 801 1 19 aeb5c2
-fill 280 801 1 19 aeb5c2
-text 252 803 Small d8dee9 false "← →"
-text 297 803 Small 8c93a0 false "acciones"
-fill 361 800 30 1 8c93a0
-fill 361 820 30 1 8c93a0
-fill 361 801 1 19 8c93a0
-fill 390 801 1 19 8c93a0
-text 369 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "cambiar"
+fill 177 800 37 21 4c525e
+fill 177 800 37 1 aeb5c2
+fill 177 820 37 1 aeb5c2
+fill 177 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 185 803 Small d8dee9 false "← →"
+text 230 803 Small 8c93a0 false "acciones"
+fill 294 800 30 1 8c93a0
+fill 294 820 30 1 8c93a0
+fill 294 801 1 19 8c93a0
+fill 323 801 1 19 8c93a0
+text 302 803 Small 8c93a0 false "F9"
 # pick row 18 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -1618,24 +1613,19 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-fill 120 800 51 1 8c93a0
-fill 120 820 51 1 8c93a0
-fill 120 801 1 19 8c93a0
-fill 170 801 1 19 8c93a0
-text 128 803 Small 8c93a0 false "Enter"
-text 187 803 Small d8dee9 false "cambiar"
-fill 244 800 37 21 4c525e
-fill 244 800 37 1 aeb5c2
-fill 244 820 37 1 aeb5c2
-fill 244 801 1 19 aeb5c2
-fill 280 801 1 19 aeb5c2
-text 252 803 Small d8dee9 false "← →"
-text 297 803 Small 8c93a0 false "acciones"
-fill 361 800 30 1 8c93a0
-fill 361 820 30 1 8c93a0
-fill 361 801 1 19 8c93a0
-fill 390 801 1 19 8c93a0
-text 369 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "cambiar"
+fill 177 800 37 21 4c525e
+fill 177 800 37 1 aeb5c2
+fill 177 820 37 1 aeb5c2
+fill 177 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 185 803 Small d8dee9 false "← →"
+text 230 803 Small 8c93a0 false "acciones"
+fill 294 800 30 1 8c93a0
+fill 294 820 30 1 8c93a0
+fill 294 801 1 19 8c93a0
+fill 323 801 1 19 8c93a0
+text 302 803 Small 8c93a0 false "F9"
 # pick row 19 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -1719,24 +1709,19 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-fill 120 800 51 1 8c93a0
-fill 120 820 51 1 8c93a0
-fill 120 801 1 19 8c93a0
-fill 170 801 1 19 8c93a0
-text 128 803 Small 8c93a0 false "Enter"
-text 187 803 Small d8dee9 false "cambiar"
-fill 244 800 37 21 4c525e
-fill 244 800 37 1 aeb5c2
-fill 244 820 37 1 aeb5c2
-fill 244 801 1 19 aeb5c2
-fill 280 801 1 19 aeb5c2
-text 252 803 Small d8dee9 false "← →"
-text 297 803 Small 8c93a0 false "acciones"
-fill 361 800 30 1 8c93a0
-fill 361 820 30 1 8c93a0
-fill 361 801 1 19 8c93a0
-fill 390 801 1 19 8c93a0
-text 369 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "cambiar"
+fill 177 800 37 21 4c525e
+fill 177 800 37 1 aeb5c2
+fill 177 820 37 1 aeb5c2
+fill 177 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 185 803 Small d8dee9 false "← →"
+text 230 803 Small 8c93a0 false "acciones"
+fill 294 800 30 1 8c93a0
+fill 294 820 30 1 8c93a0
+fill 294 801 1 19 8c93a0
+fill 323 801 1 19 8c93a0
+text 302 803 Small 8c93a0 false "F9"
 # pick row 20 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -1826,24 +1811,19 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-fill 120 800 51 1 8c93a0
-fill 120 820 51 1 8c93a0
-fill 120 801 1 19 8c93a0
-fill 170 801 1 19 8c93a0
-text 128 803 Small 8c93a0 false "Enter"
-text 187 803 Small d8dee9 false "cambiar"
-fill 244 800 37 21 4c525e
-fill 244 800 37 1 aeb5c2
-fill 244 820 37 1 aeb5c2
-fill 244 801 1 19 aeb5c2
-fill 280 801 1 19 aeb5c2
-text 252 803 Small d8dee9 false "← →"
-text 297 803 Small 8c93a0 false "acciones"
-fill 361 800 30 1 8c93a0
-fill 361 820 30 1 8c93a0
-fill 361 801 1 19 8c93a0
-fill 390 801 1 19 8c93a0
-text 369 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "cambiar"
+fill 177 800 37 21 4c525e
+fill 177 800 37 1 aeb5c2
+fill 177 820 37 1 aeb5c2
+fill 177 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 185 803 Small d8dee9 false "← →"
+text 230 803 Small 8c93a0 false "acciones"
+fill 294 800 30 1 8c93a0
+fill 294 820 30 1 8c93a0
+fill 294 801 1 19 8c93a0
+fill 323 801 1 19 8c93a0
+text 302 803 Small 8c93a0 false "F9"
 # pick row 21 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -2219,24 +2199,19 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-fill 120 800 51 1 8c93a0
-fill 120 820 51 1 8c93a0
-fill 120 801 1 19 8c93a0
-fill 170 801 1 19 8c93a0
-text 128 803 Small 8c93a0 false "Enter"
-text 187 803 Small d8dee9 false "cambiar"
-fill 244 800 37 21 4c525e
-fill 244 800 37 1 aeb5c2
-fill 244 820 37 1 aeb5c2
-fill 244 801 1 19 aeb5c2
-fill 280 801 1 19 aeb5c2
-text 252 803 Small d8dee9 false "← →"
-text 297 803 Small 8c93a0 false "acciones"
-fill 361 800 30 1 8c93a0
-fill 361 820 30 1 8c93a0
-fill 361 801 1 19 8c93a0
-fill 390 801 1 19 8c93a0
-text 369 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "cambiar"
+fill 177 800 37 21 4c525e
+fill 177 800 37 1 aeb5c2
+fill 177 820 37 1 aeb5c2
+fill 177 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 185 803 Small d8dee9 false "← →"
+text 230 803 Small 8c93a0 false "acciones"
+fill 294 800 30 1 8c93a0
+fill 294 820 30 1 8c93a0
+fill 294 801 1 19 8c93a0
+fill 323 801 1 19 8c93a0
+text 302 803 Small 8c93a0 false "F9"
 # amount row 0 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -2317,24 +2292,19 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-fill 120 800 51 1 8c93a0
-fill 120 820 51 1 8c93a0
-fill 120 801 1 19 8c93a0
-fill 170 801 1 19 8c93a0
-text 128 803 Small 8c93a0 false "Enter"
-text 187 803 Small d8dee9 false "cambiar"
-fill 244 800 37 21 4c525e
-fill 244 800 37 1 aeb5c2
-fill 244 820 37 1 aeb5c2
-fill 244 801 1 19 aeb5c2
-fill 280 801 1 19 aeb5c2
-text 252 803 Small d8dee9 false "← →"
-text 297 803 Small 8c93a0 false "acciones"
-fill 361 800 30 1 8c93a0
-fill 361 820 30 1 8c93a0
-fill 361 801 1 19 8c93a0
-fill 390 801 1 19 8c93a0
-text 369 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "cambiar"
+fill 177 800 37 21 4c525e
+fill 177 800 37 1 aeb5c2
+fill 177 820 37 1 aeb5c2
+fill 177 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 185 803 Small d8dee9 false "← →"
+text 230 803 Small 8c93a0 false "acciones"
+fill 294 800 30 1 8c93a0
+fill 294 820 30 1 8c93a0
+fill 294 801 1 19 8c93a0
+fill 323 801 1 19 8c93a0
+text 302 803 Small 8c93a0 false "F9"
 # amount row 1 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -2415,24 +2385,19 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-fill 120 800 51 1 8c93a0
-fill 120 820 51 1 8c93a0
-fill 120 801 1 19 8c93a0
-fill 170 801 1 19 8c93a0
-text 128 803 Small 8c93a0 false "Enter"
-text 187 803 Small d8dee9 false "cambiar"
-fill 244 800 37 21 4c525e
-fill 244 800 37 1 aeb5c2
-fill 244 820 37 1 aeb5c2
-fill 244 801 1 19 aeb5c2
-fill 280 801 1 19 aeb5c2
-text 252 803 Small d8dee9 false "← →"
-text 297 803 Small 8c93a0 false "acciones"
-fill 361 800 30 1 8c93a0
-fill 361 820 30 1 8c93a0
-fill 361 801 1 19 8c93a0
-fill 390 801 1 19 8c93a0
-text 369 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "cambiar"
+fill 177 800 37 21 4c525e
+fill 177 800 37 1 aeb5c2
+fill 177 820 37 1 aeb5c2
+fill 177 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 185 803 Small d8dee9 false "← →"
+text 230 803 Small 8c93a0 false "acciones"
+fill 294 800 30 1 8c93a0
+fill 294 820 30 1 8c93a0
+fill 294 801 1 19 8c93a0
+fill 323 801 1 19 8c93a0
+text 302 803 Small 8c93a0 false "F9"
 # amount row 2 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -2513,24 +2478,19 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-fill 120 800 51 1 8c93a0
-fill 120 820 51 1 8c93a0
-fill 120 801 1 19 8c93a0
-fill 170 801 1 19 8c93a0
-text 128 803 Small 8c93a0 false "Enter"
-text 187 803 Small d8dee9 false "cambiar"
-fill 244 800 37 21 4c525e
-fill 244 800 37 1 aeb5c2
-fill 244 820 37 1 aeb5c2
-fill 244 801 1 19 aeb5c2
-fill 280 801 1 19 aeb5c2
-text 252 803 Small d8dee9 false "← →"
-text 297 803 Small 8c93a0 false "acciones"
-fill 361 800 30 1 8c93a0
-fill 361 820 30 1 8c93a0
-fill 361 801 1 19 8c93a0
-fill 390 801 1 19 8c93a0
-text 369 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "cambiar"
+fill 177 800 37 21 4c525e
+fill 177 800 37 1 aeb5c2
+fill 177 820 37 1 aeb5c2
+fill 177 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 185 803 Small d8dee9 false "← →"
+text 230 803 Small 8c93a0 false "acciones"
+fill 294 800 30 1 8c93a0
+fill 294 820 30 1 8c93a0
+fill 294 801 1 19 8c93a0
+fill 323 801 1 19 8c93a0
+text 302 803 Small 8c93a0 false "F9"
 # amount row 3 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -2607,24 +2567,19 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-fill 120 800 51 1 8c93a0
-fill 120 820 51 1 8c93a0
-fill 120 801 1 19 8c93a0
-fill 170 801 1 19 8c93a0
-text 128 803 Small 8c93a0 false "Enter"
-text 187 803 Small d8dee9 false "cambiar"
-fill 244 800 37 21 4c525e
-fill 244 800 37 1 aeb5c2
-fill 244 820 37 1 aeb5c2
-fill 244 801 1 19 aeb5c2
-fill 280 801 1 19 aeb5c2
-text 252 803 Small d8dee9 false "← →"
-text 297 803 Small 8c93a0 false "acciones"
-fill 361 800 30 1 8c93a0
-fill 361 820 30 1 8c93a0
-fill 361 801 1 19 8c93a0
-fill 390 801 1 19 8c93a0
-text 369 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "cambiar"
+fill 177 800 37 21 4c525e
+fill 177 800 37 1 aeb5c2
+fill 177 820 37 1 aeb5c2
+fill 177 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 185 803 Small d8dee9 false "← →"
+text 230 803 Small 8c93a0 false "acciones"
+fill 294 800 30 1 8c93a0
+fill 294 820 30 1 8c93a0
+fill 294 801 1 19 8c93a0
+fill 323 801 1 19 8c93a0
+text 302 803 Small 8c93a0 false "F9"
 # amount row 4 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -2701,24 +2656,19 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-fill 120 800 51 1 8c93a0
-fill 120 820 51 1 8c93a0
-fill 120 801 1 19 8c93a0
-fill 170 801 1 19 8c93a0
-text 128 803 Small 8c93a0 false "Enter"
-text 187 803 Small d8dee9 false "cambiar"
-fill 244 800 37 21 4c525e
-fill 244 800 37 1 aeb5c2
-fill 244 820 37 1 aeb5c2
-fill 244 801 1 19 aeb5c2
-fill 280 801 1 19 aeb5c2
-text 252 803 Small d8dee9 false "← →"
-text 297 803 Small 8c93a0 false "acciones"
-fill 361 800 30 1 8c93a0
-fill 361 820 30 1 8c93a0
-fill 361 801 1 19 8c93a0
-fill 390 801 1 19 8c93a0
-text 369 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "cambiar"
+fill 177 800 37 21 4c525e
+fill 177 800 37 1 aeb5c2
+fill 177 820 37 1 aeb5c2
+fill 177 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 185 803 Small d8dee9 false "← →"
+text 230 803 Small 8c93a0 false "acciones"
+fill 294 800 30 1 8c93a0
+fill 294 820 30 1 8c93a0
+fill 294 801 1 19 8c93a0
+fill 323 801 1 19 8c93a0
+text 302 803 Small 8c93a0 false "F9"
 # amount row 5 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -2795,24 +2745,19 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-fill 120 800 51 1 8c93a0
-fill 120 820 51 1 8c93a0
-fill 120 801 1 19 8c93a0
-fill 170 801 1 19 8c93a0
-text 128 803 Small 8c93a0 false "Enter"
-text 187 803 Small d8dee9 false "cambiar"
-fill 244 800 37 21 4c525e
-fill 244 800 37 1 aeb5c2
-fill 244 820 37 1 aeb5c2
-fill 244 801 1 19 aeb5c2
-fill 280 801 1 19 aeb5c2
-text 252 803 Small d8dee9 false "← →"
-text 297 803 Small 8c93a0 false "acciones"
-fill 361 800 30 1 8c93a0
-fill 361 820 30 1 8c93a0
-fill 361 801 1 19 8c93a0
-fill 390 801 1 19 8c93a0
-text 369 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "cambiar"
+fill 177 800 37 21 4c525e
+fill 177 800 37 1 aeb5c2
+fill 177 820 37 1 aeb5c2
+fill 177 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 185 803 Small d8dee9 false "← →"
+text 230 803 Small 8c93a0 false "acciones"
+fill 294 800 30 1 8c93a0
+fill 294 820 30 1 8c93a0
+fill 294 801 1 19 8c93a0
+fill 323 801 1 19 8c93a0
+text 302 803 Small 8c93a0 false "F9"
 # amount row 6 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -2889,24 +2834,19 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-fill 120 800 51 1 8c93a0
-fill 120 820 51 1 8c93a0
-fill 120 801 1 19 8c93a0
-fill 170 801 1 19 8c93a0
-text 128 803 Small 8c93a0 false "Enter"
-text 187 803 Small d8dee9 false "cambiar"
-fill 244 800 37 21 4c525e
-fill 244 800 37 1 aeb5c2
-fill 244 820 37 1 aeb5c2
-fill 244 801 1 19 aeb5c2
-fill 280 801 1 19 aeb5c2
-text 252 803 Small d8dee9 false "← →"
-text 297 803 Small 8c93a0 false "acciones"
-fill 361 800 30 1 8c93a0
-fill 361 820 30 1 8c93a0
-fill 361 801 1 19 8c93a0
-fill 390 801 1 19 8c93a0
-text 369 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "cambiar"
+fill 177 800 37 21 4c525e
+fill 177 800 37 1 aeb5c2
+fill 177 820 37 1 aeb5c2
+fill 177 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 185 803 Small d8dee9 false "← →"
+text 230 803 Small 8c93a0 false "acciones"
+fill 294 800 30 1 8c93a0
+fill 294 820 30 1 8c93a0
+fill 294 801 1 19 8c93a0
+fill 323 801 1 19 8c93a0
+text 302 803 Small 8c93a0 false "F9"
 # amount row 7 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -2986,24 +2926,19 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-fill 120 800 51 1 8c93a0
-fill 120 820 51 1 8c93a0
-fill 120 801 1 19 8c93a0
-fill 170 801 1 19 8c93a0
-text 128 803 Small 8c93a0 false "Enter"
-text 187 803 Small d8dee9 false "cambiar"
-fill 244 800 37 21 4c525e
-fill 244 800 37 1 aeb5c2
-fill 244 820 37 1 aeb5c2
-fill 244 801 1 19 aeb5c2
-fill 280 801 1 19 aeb5c2
-text 252 803 Small d8dee9 false "← →"
-text 297 803 Small 8c93a0 false "acciones"
-fill 361 800 30 1 8c93a0
-fill 361 820 30 1 8c93a0
-fill 361 801 1 19 8c93a0
-fill 390 801 1 19 8c93a0
-text 369 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "cambiar"
+fill 177 800 37 21 4c525e
+fill 177 800 37 1 aeb5c2
+fill 177 820 37 1 aeb5c2
+fill 177 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 185 803 Small d8dee9 false "← →"
+text 230 803 Small 8c93a0 false "acciones"
+fill 294 800 30 1 8c93a0
+fill 294 820 30 1 8c93a0
+fill 294 801 1 19 8c93a0
+fill 323 801 1 19 8c93a0
+text 302 803 Small 8c93a0 false "F9"
 # amount row 8 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -3086,24 +3021,19 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-fill 120 800 51 1 8c93a0
-fill 120 820 51 1 8c93a0
-fill 120 801 1 19 8c93a0
-fill 170 801 1 19 8c93a0
-text 128 803 Small 8c93a0 false "Enter"
-text 187 803 Small d8dee9 false "cambiar"
-fill 244 800 37 21 4c525e
-fill 244 800 37 1 aeb5c2
-fill 244 820 37 1 aeb5c2
-fill 244 801 1 19 aeb5c2
-fill 280 801 1 19 aeb5c2
-text 252 803 Small d8dee9 false "← →"
-text 297 803 Small 8c93a0 false "acciones"
-fill 361 800 30 1 8c93a0
-fill 361 820 30 1 8c93a0
-fill 361 801 1 19 8c93a0
-fill 390 801 1 19 8c93a0
-text 369 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "cambiar"
+fill 177 800 37 21 4c525e
+fill 177 800 37 1 aeb5c2
+fill 177 820 37 1 aeb5c2
+fill 177 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 185 803 Small d8dee9 false "← →"
+text 230 803 Small 8c93a0 false "acciones"
+fill 294 800 30 1 8c93a0
+fill 294 820 30 1 8c93a0
+fill 294 801 1 19 8c93a0
+fill 323 801 1 19 8c93a0
+text 302 803 Small 8c93a0 false "F9"
 # amount row 9 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -3185,24 +3115,19 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-fill 120 800 51 1 8c93a0
-fill 120 820 51 1 8c93a0
-fill 120 801 1 19 8c93a0
-fill 170 801 1 19 8c93a0
-text 128 803 Small 8c93a0 false "Enter"
-text 187 803 Small d8dee9 false "cambiar"
-fill 244 800 37 21 4c525e
-fill 244 800 37 1 aeb5c2
-fill 244 820 37 1 aeb5c2
-fill 244 801 1 19 aeb5c2
-fill 280 801 1 19 aeb5c2
-text 252 803 Small d8dee9 false "← →"
-text 297 803 Small 8c93a0 false "acciones"
-fill 361 800 30 1 8c93a0
-fill 361 820 30 1 8c93a0
-fill 361 801 1 19 8c93a0
-fill 390 801 1 19 8c93a0
-text 369 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "cambiar"
+fill 177 800 37 21 4c525e
+fill 177 800 37 1 aeb5c2
+fill 177 820 37 1 aeb5c2
+fill 177 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 185 803 Small d8dee9 false "← →"
+text 230 803 Small 8c93a0 false "acciones"
+fill 294 800 30 1 8c93a0
+fill 294 820 30 1 8c93a0
+fill 294 801 1 19 8c93a0
+fill 323 801 1 19 8c93a0
+text 302 803 Small 8c93a0 false "F9"
 # amount row 10 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -3284,24 +3209,19 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-fill 120 800 51 1 8c93a0
-fill 120 820 51 1 8c93a0
-fill 120 801 1 19 8c93a0
-fill 170 801 1 19 8c93a0
-text 128 803 Small 8c93a0 false "Enter"
-text 187 803 Small d8dee9 false "cambiar"
-fill 244 800 37 21 4c525e
-fill 244 800 37 1 aeb5c2
-fill 244 820 37 1 aeb5c2
-fill 244 801 1 19 aeb5c2
-fill 280 801 1 19 aeb5c2
-text 252 803 Small d8dee9 false "← →"
-text 297 803 Small 8c93a0 false "acciones"
-fill 361 800 30 1 8c93a0
-fill 361 820 30 1 8c93a0
-fill 361 801 1 19 8c93a0
-fill 390 801 1 19 8c93a0
-text 369 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "cambiar"
+fill 177 800 37 21 4c525e
+fill 177 800 37 1 aeb5c2
+fill 177 820 37 1 aeb5c2
+fill 177 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 185 803 Small d8dee9 false "← →"
+text 230 803 Small 8c93a0 false "acciones"
+fill 294 800 30 1 8c93a0
+fill 294 820 30 1 8c93a0
+fill 294 801 1 19 8c93a0
+fill 323 801 1 19 8c93a0
+text 302 803 Small 8c93a0 false "F9"
 # amount row 11 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -3387,24 +3307,19 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-fill 120 800 51 1 8c93a0
-fill 120 820 51 1 8c93a0
-fill 120 801 1 19 8c93a0
-fill 170 801 1 19 8c93a0
-text 128 803 Small 8c93a0 false "Enter"
-text 187 803 Small d8dee9 false "cambiar"
-fill 244 800 37 21 4c525e
-fill 244 800 37 1 aeb5c2
-fill 244 820 37 1 aeb5c2
-fill 244 801 1 19 aeb5c2
-fill 280 801 1 19 aeb5c2
-text 252 803 Small d8dee9 false "← →"
-text 297 803 Small 8c93a0 false "acciones"
-fill 361 800 30 1 8c93a0
-fill 361 820 30 1 8c93a0
-fill 361 801 1 19 8c93a0
-fill 390 801 1 19 8c93a0
-text 369 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "cambiar"
+fill 177 800 37 21 4c525e
+fill 177 800 37 1 aeb5c2
+fill 177 820 37 1 aeb5c2
+fill 177 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 185 803 Small d8dee9 false "← →"
+text 230 803 Small 8c93a0 false "acciones"
+fill 294 800 30 1 8c93a0
+fill 294 820 30 1 8c93a0
+fill 294 801 1 19 8c93a0
+fill 323 801 1 19 8c93a0
+text 302 803 Small 8c93a0 false "F9"
 # amount row 12 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -3486,24 +3401,19 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-fill 120 800 51 1 8c93a0
-fill 120 820 51 1 8c93a0
-fill 120 801 1 19 8c93a0
-fill 170 801 1 19 8c93a0
-text 128 803 Small 8c93a0 false "Enter"
-text 187 803 Small d8dee9 false "cambiar"
-fill 244 800 37 21 4c525e
-fill 244 800 37 1 aeb5c2
-fill 244 820 37 1 aeb5c2
-fill 244 801 1 19 aeb5c2
-fill 280 801 1 19 aeb5c2
-text 252 803 Small d8dee9 false "← →"
-text 297 803 Small 8c93a0 false "acciones"
-fill 361 800 30 1 8c93a0
-fill 361 820 30 1 8c93a0
-fill 361 801 1 19 8c93a0
-fill 390 801 1 19 8c93a0
-text 369 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "cambiar"
+fill 177 800 37 21 4c525e
+fill 177 800 37 1 aeb5c2
+fill 177 820 37 1 aeb5c2
+fill 177 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 185 803 Small d8dee9 false "← →"
+text 230 803 Small 8c93a0 false "acciones"
+fill 294 800 30 1 8c93a0
+fill 294 820 30 1 8c93a0
+fill 294 801 1 19 8c93a0
+fill 323 801 1 19 8c93a0
+text 302 803 Small 8c93a0 false "F9"
 # amount row 13 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -3585,24 +3495,19 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-fill 120 800 51 1 8c93a0
-fill 120 820 51 1 8c93a0
-fill 120 801 1 19 8c93a0
-fill 170 801 1 19 8c93a0
-text 128 803 Small 8c93a0 false "Enter"
-text 187 803 Small d8dee9 false "cambiar"
-fill 244 800 37 21 4c525e
-fill 244 800 37 1 aeb5c2
-fill 244 820 37 1 aeb5c2
-fill 244 801 1 19 aeb5c2
-fill 280 801 1 19 aeb5c2
-text 252 803 Small d8dee9 false "← →"
-text 297 803 Small 8c93a0 false "acciones"
-fill 361 800 30 1 8c93a0
-fill 361 820 30 1 8c93a0
-fill 361 801 1 19 8c93a0
-fill 390 801 1 19 8c93a0
-text 369 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "cambiar"
+fill 177 800 37 21 4c525e
+fill 177 800 37 1 aeb5c2
+fill 177 820 37 1 aeb5c2
+fill 177 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 185 803 Small d8dee9 false "← →"
+text 230 803 Small 8c93a0 false "acciones"
+fill 294 800 30 1 8c93a0
+fill 294 820 30 1 8c93a0
+fill 294 801 1 19 8c93a0
+fill 323 801 1 19 8c93a0
+text 302 803 Small 8c93a0 false "F9"
 # amount row 14 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -3688,24 +3593,19 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-fill 120 800 51 1 8c93a0
-fill 120 820 51 1 8c93a0
-fill 120 801 1 19 8c93a0
-fill 170 801 1 19 8c93a0
-text 128 803 Small 8c93a0 false "Enter"
-text 187 803 Small d8dee9 false "cambiar"
-fill 244 800 37 21 4c525e
-fill 244 800 37 1 aeb5c2
-fill 244 820 37 1 aeb5c2
-fill 244 801 1 19 aeb5c2
-fill 280 801 1 19 aeb5c2
-text 252 803 Small d8dee9 false "← →"
-text 297 803 Small 8c93a0 false "acciones"
-fill 361 800 30 1 8c93a0
-fill 361 820 30 1 8c93a0
-fill 361 801 1 19 8c93a0
-fill 390 801 1 19 8c93a0
-text 369 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "cambiar"
+fill 177 800 37 21 4c525e
+fill 177 800 37 1 aeb5c2
+fill 177 820 37 1 aeb5c2
+fill 177 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 185 803 Small d8dee9 false "← →"
+text 230 803 Small 8c93a0 false "acciones"
+fill 294 800 30 1 8c93a0
+fill 294 820 30 1 8c93a0
+fill 294 801 1 19 8c93a0
+fill 323 801 1 19 8c93a0
+text 302 803 Small 8c93a0 false "F9"
 # switch at rest
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -4455,7 +4355,7 @@ text 398 581 Main 9ea5b2 false "▱▱▱"
 text 448 581 Main 88c0d0 false "5"
 text 48 665 Small 88c0d0 true "facts and lists"
 text 48 701 Main d8dee9 false "computer name"
-text 248 705 Small 88c0d0 false "ada-desk"
+text 248 701 Main 88c0d0 false "ada-desk"
 text 48 767 Small aeb5c2 false "20 más"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
@@ -4538,7 +4438,7 @@ text 398 581 Main 9ea5b2 false "▱▱▱"
 text 448 581 Main 88c0d0 false "5"
 text 48 665 Small 88c0d0 true "facts and lists"
 text 48 701 Main d8dee9 false "computer name"
-text 248 705 Small 88c0d0 false "ada-desk"
+text 248 701 Main 88c0d0 false "ada-desk"
 text 48 767 Small aeb5c2 false "20 más"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
@@ -4621,7 +4521,7 @@ text 398 581 Main 9ea5b2 false "▱▱▱"
 text 448 581 Main 88c0d0 false "5"
 text 48 665 Small 88c0d0 true "facts and lists"
 text 48 701 Main d8dee9 false "computer name"
-text 248 705 Small 88c0d0 false "ada-desk"
+text 248 701 Main 88c0d0 false "ada-desk"
 text 48 767 Small aeb5c2 false "20 más"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
@@ -4704,7 +4604,7 @@ text 398 581 Main 9ea5b2 false "▱▱▱"
 text 448 581 Main 88c0d0 false "5"
 text 48 665 Small 88c0d0 true "facts and lists"
 text 48 701 Main d8dee9 false "computer name"
-text 248 705 Small 88c0d0 false "ada-desk"
+text 248 701 Main 88c0d0 false "ada-desk"
 text 48 767 Small aeb5c2 false "20 más"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
@@ -4787,7 +4687,7 @@ text 398 581 Main 9ea5b2 false "▱▱▱"
 text 448 581 Main 88c0d0 false "5"
 text 48 665 Small 88c0d0 true "facts and lists"
 text 48 701 Main d8dee9 false "computer name"
-text 248 705 Small 88c0d0 false "ada-desk"
+text 248 701 Main 88c0d0 false "ada-desk"
 text 48 767 Small aeb5c2 false "20 más"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
@@ -4870,7 +4770,7 @@ text 398 581 Main 9ea5b2 false "▱▱▱"
 text 448 581 Main 88c0d0 false "5"
 text 48 665 Small 88c0d0 true "facts and lists"
 text 48 701 Main d8dee9 false "computer name"
-text 248 705 Small 88c0d0 false "ada-desk"
+text 248 701 Main 88c0d0 false "ada-desk"
 text 48 767 Small aeb5c2 false "20 más"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
@@ -4953,7 +4853,7 @@ text 398 581 Main 9ea5b2 false "▱▱▱"
 text 448 581 Main 88c0d0 false "5"
 text 48 665 Small 88c0d0 true "facts and lists"
 text 48 701 Main d8dee9 false "computer name"
-text 248 705 Small 88c0d0 false "ada-desk"
+text 248 701 Main 88c0d0 false "ada-desk"
 text 48 767 Small aeb5c2 false "20 más"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
@@ -5036,7 +4936,7 @@ text 398 581 Main 9ea5b2 false "▱▱▱"
 text 448 581 Main 88c0d0 false "5"
 text 48 665 Small 88c0d0 true "facts and lists"
 text 48 701 Main d8dee9 false "computer name"
-text 248 705 Small 88c0d0 false "ada-desk"
+text 248 701 Main 88c0d0 false "ada-desk"
 text 48 767 Small aeb5c2 false "20 más"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
@@ -5119,7 +5019,7 @@ text 398 581 Main 9ea5b2 false "▱▱▱"
 text 448 581 Main 88c0d0 false "5"
 text 48 665 Small 88c0d0 true "facts and lists"
 text 48 701 Main d8dee9 false "computer name"
-text 248 705 Small 88c0d0 false "ada-desk"
+text 248 701 Main 88c0d0 false "ada-desk"
 text 48 767 Small aeb5c2 false "20 más"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
@@ -5129,24 +5029,19 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-fill 120 800 51 1 8c93a0
-fill 120 820 51 1 8c93a0
-fill 120 801 1 19 8c93a0
-fill 170 801 1 19 8c93a0
-text 128 803 Small 8c93a0 false "Enter"
-text 187 803 Small d8dee9 false "cambiar"
-fill 244 800 37 21 4c525e
-fill 244 800 37 1 aeb5c2
-fill 244 820 37 1 aeb5c2
-fill 244 801 1 19 aeb5c2
-fill 280 801 1 19 aeb5c2
-text 252 803 Small d8dee9 false "← →"
-text 297 803 Small 8c93a0 false "acciones"
-fill 361 800 30 1 8c93a0
-fill 361 820 30 1 8c93a0
-fill 361 801 1 19 8c93a0
-fill 390 801 1 19 8c93a0
-text 369 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "cambiar"
+fill 177 800 37 21 4c525e
+fill 177 800 37 1 aeb5c2
+fill 177 820 37 1 aeb5c2
+fill 177 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 185 803 Small d8dee9 false "← →"
+text 230 803 Small 8c93a0 false "acciones"
+fill 294 800 30 1 8c93a0
+fill 294 820 30 1 8c93a0
+fill 294 801 1 19 8c93a0
+fill 323 801 1 19 8c93a0
+text 302 803 Small 8c93a0 false "F9"
 # rows row 8 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -5207,7 +5102,7 @@ text 48 665 Small 88c0d0 true "facts and lists"
 fill 0 689 600 44 4c525e
 fill 0 689 3 44 88c0d0
 text 48 701 Main d8dee9 true "computer name"
-text 248 705 Small 88c0d0 false "ada-desk"
+text 248 701 Main 88c0d0 false "ada-desk"
 text 48 767 Small aeb5c2 false "20 más"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
@@ -5283,7 +5178,7 @@ text 398 457 Main 9ea5b2 false "▱▱▱"
 text 448 457 Main 88c0d0 false "5"
 text 48 541 Small 88c0d0 true "facts and lists"
 text 48 577 Main d8dee9 false "computer name"
-text 248 581 Small 88c0d0 false "ada-desk"
+text 248 577 Main 88c0d0 false "ada-desk"
 text 48 621 Main d8dee9 false "velocidad"
 text 248 625 Small aeb5c2 false "1000 Mb/s"
 fill 0 653 600 44 4c525e
@@ -5359,7 +5254,7 @@ text 398 397 Main 9ea5b2 false "▱▱▱"
 text 448 397 Main 88c0d0 false "5"
 text 48 481 Small 88c0d0 true "facts and lists"
 text 48 517 Main d8dee9 false "computer name"
-text 248 521 Small 88c0d0 false "ada-desk"
+text 248 517 Main 88c0d0 false "ada-desk"
 text 48 561 Main d8dee9 false "velocidad"
 text 248 565 Small aeb5c2 false "1000 Mb/s"
 text 27 605 Main 88c0d0 false "●"
@@ -5418,7 +5313,7 @@ text 111 70 Small d8dee9 false "filas"
 fill 24 96 552 1 4c525e
 text 48 125 Small 88c0d0 true "facts and lists"
 text 48 161 Main d8dee9 false "computer name"
-text 248 165 Small 88c0d0 false "ada-desk"
+text 248 161 Main 88c0d0 false "ada-desk"
 text 48 205 Main d8dee9 false "velocidad"
 text 248 209 Small aeb5c2 false "1000 Mb/s"
 text 27 249 Main 88c0d0 false "●"

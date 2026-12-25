@@ -26,7 +26,8 @@
       ],
       "children": null,
       "group": null,
-      "row_kind": "fact"
+      "row_kind": "fact",
+      "muted": true
     }
   ],
   "short": [
