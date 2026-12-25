@@ -197,16 +197,16 @@ fn home_with_settings_lit() {
     }
 }
 
-/// Home at 40 points, the largest text, on 1920 by 1080 scaled 2: a place's words that have no room before the chevron
-/// are left out, never an ellipsis on it.
+/// Home at 40 points, the largest text, 960 wide as 1920 by 1080 scaled 2 is, tall enough to show its rows: a place's
+/// words that have no room before the chevron are left out, never an ellipsis on it.
 #[test]
 fn home_at_40_points() {
     let mut a = tree();
     let m = at_points(40.0);
-    let (w, h) = (960.0, 540.0);
+    let (w, h) = (960.0, 900.0);
     a.view = View::Home;
     (a.in_list, a.sel) = (true, 0);
     (a.pane_fits, a.wide, a.wide3) = (scene::splits(&m, w), scene::wide(&m, w), scene::wide3(&m, w));
     a.size = scene::size(&a, &m, w, h);
-    picture_at(&a, &m, 40.0, w, h, "icons-home-40pt-960x540");
+    picture_at(&a, &m, 40.0, w, h, "icons-home-40pt-960x900");
 }
