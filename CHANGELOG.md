@@ -12,6 +12,8 @@
 - The tools are output_* and microphone_*; output_level and
   mic_level are output_volume and microphone_volume, which take
   volume. media_player also takes next, previous and stop.
+- An undo of a sound change made before the update still runs: the
+  update writes it in the new names.
 
 ## v0.237
 

@@ -727,7 +727,8 @@ panel_undo() {   # retain uncompleted inverses; failure stops the recovery plan
 }
 panel_undo_locked() {
     [ -s "$PANEL_CACHE/undo" ] || { echo "$(tl 'nothing to undo')"; return 1; }
-    config_bar_worded "$PANEL_CACHE/undo" > "$TMP/undo" || return 1   # one of v0.236 that no on has written yet, in today's steps
+    sound_receipts_worded || return 1
+    undo_worded "$PANEL_CACHE/undo" > "$TMP/undo" || return 1   # one of v0.237 or before that no on has written yet, in today's steps
     : > "$TMP/undo.calls"
     # A journal is persisted data, never authority or executable shell.
     # Validate every inverse before changing anything, including old journals.

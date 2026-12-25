@@ -385,6 +385,51 @@ class Sound(unittest.TestCase):
         self.assertIn("○ WH-1000XM4\toutput use id:80", self.page())
         self.assertFalse([row for row in self.page("microphone") if "WH-1000XM4" in row], "its call profile is WirePlumber's to take while a program records")
 
+    # --- an undo made by v0.237: out and mic, level N, receipts kept as sound:out and sound-route:out. The update
+    # writes them in today's names, so each runs; one that cannot is dropped, never offered
+    def journal(self):
+        return self.root / "state/spark-shell/panel/undo"
+
+    def as_v0237(self):   # the journal and the receipts as v0.237 wrote them
+        lines = self.journal().read_text().splitlines()
+        old = {"output": "out", "microphone": "mic"}
+        self.journal().write_text("".join("%s\t%s\t%s restored\n" % (old[s], c, old[s]) for s, c, _ in (l.split("\t") for l in lines)))
+        for f in (self.root / "state/spark-shell/operations").glob("*.json"):
+            r = json.loads(f.read_text())
+            r["kind"] = r["kind"].replace(":output", ":out").replace(":microphone", ":mic")
+            f.write_text(json.dumps(r))
+
+    def test_an_out_restore_of_v0237_runs_after_the_update(self):
+        for step in (["volume", "50"], ["use", "route:47:3"]):   # a receipt of sound:out, then one of sound-route:out
+            done = self.shell("panel", "output", *step)
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            self.as_v0237()
+            self.assertRegex(self.journal().read_text(), r"^out\trestore [0-9a-f]{64}\tout restored\n$")
+            done = self.shell("panel", "undo", "all")
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            if step[0] == "volume":
+                self.assertEqual(self.state()["nodes"]["55"]["vol"], 0.4)
+            else:
+                self.assertEqual(self.default(), "alsa_output.hdmi-stereo")
+            kinds = {json.loads(f.read_text())["kind"] for f in (self.root / "state/spark-shell/operations").glob("*.json")}
+            self.assertFalse(kinds & {"sound:out", "sound-route:out"}, kinds)
+
+    def test_an_out_level_of_v0237_runs_after_the_update_and_a_gone_receipt_is_dropped(self):
+        self.journal().parent.mkdir(parents=True, exist_ok=True)
+        self.journal().write_text("out\tlevel 40\tout at 40%%\nout\trestore %s\tout restored\n" % ("0" * 64))
+        st = self.state(); st["nodes"]["55"]["vol"] = 0.7
+        (self.root / "pipewire.json").write_text(json.dumps(st))
+        done = self.shell("panel", "undo", "all")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(self.state()["nodes"]["55"]["vol"], 0.4)
+
+    def test_a_mic_mute_of_v0237_runs_after_the_update(self):
+        self.journal().parent.mkdir(parents=True, exist_ok=True)
+        self.journal().write_text("mic\tmute\tmic mute\n")
+        done = self.shell("panel", "undo", "all")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertTrue(self.state()["nodes"]["61"]["mute"])
+
     # --- the tools: a port as its row has it, and its undo
     def test_the_tool_picks_a_port_and_its_undo_takes_it_back(self):
         with Provider(self) as p:
