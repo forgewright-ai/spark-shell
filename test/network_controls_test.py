@@ -46,6 +46,13 @@ if script.endswith("/lib/firewall_service.py"):   # the firewall's managed polic
     subprocess.run(["pkexec", "--disable-internal-agent", HELPER, "change", tool], capture_output=True)
     if tool in ("firewall_enable", "firewall_disable"): state["policy"]["enabled"] = tool == "firewall_enable"
     elif tool == "firewall_defaults": state["policy"].update(inbound=value["inbound"], outbound=value["outbound"])
+    elif tool == "firewall_rule":   # a new rule, or one changed in place, by its id
+        rule = {k: value[k] for k in ("direction", "verdict", "protocol", "port", "interface")}
+        rule["interface"] = rule["interface"] or None
+        rules = state["policy"]["rules"]
+        if value["rule"] == "new": rules.append({"id": "rule-%d" % (len(rules) + 1), **rule})
+        else: next(r for r in rules if r["id"] == value["rule"]).update(rule)
+    elif tool == "firewall_remove_rule": state["policy"]["rules"] = [r for r in state["policy"]["rules"] if r["id"] != value["rule"]]
     else: print(json.dumps({"status": "failed", "receipt": "not in this stand-in"})); sys.exit(1)
     keep("firewall.json", state)
     print(json.dumps({"status": "succeeded", "receipt": "done", "state": state})); sys.exit(0)
@@ -405,22 +412,63 @@ class Network(unittest.TestCase):
         self.assertEqual(self.pkexec_calls(), before, "refused before any password")
         self.assertEqual(json.loads((self.root / "firewall.json").read_text()), state)
 
-    def test_a_rule_is_refused_and_add_a_rule_dimmed_while_off_with_no_pkexec_call(self):
-        # firewall off: add a rule is dimmed with the picks, and the provider refuses it all the same (dimming is never
-        # the guard; the UI/UX manager, 2026-12-25)
-        state = dict(FIREWALL, policy=dict(FIREWALL["policy"], enabled=False))
+    def off(self):
+        state = dict(FIREWALL, policy=dict(FIREWALL["policy"], enabled=False, rules=[]))
+        (self.root / "firewall.json").write_text(json.dumps(state))
+
+    def rules(self):
+        return json.loads((self.root / "firewall.json").read_text())["policy"]["rules"]
+
+    def test_a_rule_is_added_while_off(self):
+        # the safe order: allow ssh, then turn the firewall on (the product owner, 2026-12-25); add a rule is not dimmed
+        self.off()
+        with self.provider("firewall") as p:
+            p.ask("resources/subscribe", {"uri": self.FIREWALL_URI})
+            add = next(r for r in self.firewall(p)["rows"] if r["id"].endswith(":add"))
+            self.assertFalse(add.get("muted"), add)
+            said = p.call(add["tool"]["name"], **{**add["tool"]["arguments"], "port": 22})
+        self.assertFalse(said.get("isError"), said)
+        self.assertEqual([(r["direction"], r["verdict"], r["protocol"], r["port"]) for r in self.rules()], [("input", "accept", "tcp", 22)])
+        self.assertFalse(json.loads((self.root / "firewall.json").read_text())["policy"]["enabled"], "still off")
+
+    def test_a_rule_is_changed_while_off(self):
+        self.off()
+        state = json.loads((self.root / "firewall.json").read_text())
+        state["policy"]["rules"] = [{"id": "rule-1", "direction": "input", "verdict": "accept", "protocol": "tcp", "port": 22, "interface": None}]
         (self.root / "firewall.json").write_text(json.dumps(state))
         with self.provider("firewall") as p:
             p.ask("resources/subscribe", {"uri": self.FIREWALL_URI})
-            page = self.firewall(p)
-            add = next(r for r in page["rows"] if r["id"].endswith(":add"))
-            self.assertTrue(add.get("muted"), add)
+            rule = next(r for r in self.firewall(p)["rows"] if (r.get("tool") or {}).get("arguments", {}).get("rule") == "rule-1")
+            self.assertFalse(rule.get("muted"), rule)
+            said = p.call(rule["tool"]["name"], **{**rule["tool"]["arguments"], "port": 2222})
+        self.assertFalse(said.get("isError"), said)
+        self.assertEqual([(r["id"], r["port"]) for r in self.rules()], [("rule-1", 2222)])
+
+    def test_a_rule_is_removed_while_off(self):
+        self.off()
+        state = json.loads((self.root / "firewall.json").read_text())
+        state["policy"]["rules"] = [{"id": "rule-1", "direction": "input", "verdict": "accept", "protocol": "tcp", "port": 22, "interface": None}]
+        (self.root / "firewall.json").write_text(json.dumps(state))
+        with self.provider("firewall") as p:
+            p.ask("resources/subscribe", {"uri": self.FIREWALL_URI})
+            rule = next(r for r in self.firewall(p)["rows"] if (r.get("tool") or {}).get("arguments", {}).get("rule") == "rule-1")
+            remove = next(m for m in rule["more"] if m["name"] == "firewall_remove_rule")
+            said = p.call(remove["name"], **remove["arguments"])
+        self.assertFalse(said.get("isError"), said)
+        self.assertEqual(self.rules(), [])
+
+    def test_the_inbound_and_outbound_picks_stay_dimmed_and_refused_while_off(self):
+        self.off()
+        with self.provider("firewall") as p:
+            p.ask("resources/subscribe", {"uri": self.FIREWALL_URI})
+            picks = [r for r in self.firewall(p)["rows"] if r.get("step")]
+            self.assertEqual(len(picks), 2, picks)
+            self.assertTrue(all(r.get("muted") for r in picks), picks)
             before = self.pkexec_calls()
-            said = p.call(add["tool"]["name"], **{**add["tool"]["arguments"], "port": 22})
+            said = p.call("firewall_defaults", target=FIREWALL["reference"], inbound="accept", outbound="accept")
         self.assertTrue(said.get("isError"), said)
         self.assertEqual(said["structuredContent"]["receipt"], "turn on the firewall first")
         self.assertEqual(self.pkexec_calls(), before, "refused before any password")
-        self.assertEqual(json.loads((self.root / "firewall.json").read_text()), state)
 
     def test_the_terminal_firewall_defaults_still_runs_while_off(self):
         state = dict(FIREWALL, policy=dict(FIREWALL["policy"], enabled=False))

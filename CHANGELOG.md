@@ -11,8 +11,8 @@
 - Wi-fi with no service running, and printing with no CUPS client or
   CUPS not answering, are one fact each, the cause its muted value,
   and no row to choose.
-- The firewall off dims its rules and add a rule, and refuses them
-  before any password. A dimmed pick's chevron is dimmed too.
+- A dimmed pick's chevron is dimmed too. Rules are added, changed and
+  removed while the firewall is off, as v0.238.1 did.
 - Bluetooth: find new devices stands apart from the devices, a
   device's forget wears its key, and on a turned screen a lit
   device's actions show beside the page, as a printer's do.
