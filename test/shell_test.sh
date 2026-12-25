@@ -8913,7 +8913,7 @@ printf 'HOME_TEXT=huge\n' >> "$_hcf"; st=0; _ht6=$(sh "$SH" status 2>&1) || st=$
 [ "$st" = 1 ] && printf '%s' "$_ht6" | grep -q 'HOME_TEXT=huge in .*: auto, or a size from 6 to 40' || _ht="$_ht [bad: $st $_ht6]"
 st=0; sh "$SH" home size 14 >/dev/null 2>&1 || st=$?; [ "$st" = 0 ] && grep -qx 'HOME_TEXT=14' "$_hcf" && ! grep -q 'HOME_TEXT=huge' "$_hcf" || _ht="$_ht [mend: $st $(grep HOME_TEXT "$_hcf")]"
 mcp home "$(rq 1 resources/read '{"uri":"spark-shell://home/rows"}')" "$(call 2 home_size '{"size":"16"}')"
-ans 1 | jq -r '.result.contents[0].text' | jq -e '.rows[] | select(.id == "home:row:size") | .text == "size" and .group == null and (.step.values | length) == 36 and .step.values[0].shown == "auto 12" and .step.values[.step.at].sent == "14" and .step.set == {name: "home_size", arguments: {}} and .step.key == "size"' >/dev/null 2>&1 || _ht="$_ht [row: $(ans 1 | jq -r '.result.contents[0].text' | jq -c '.rows[] | select(.id == "home:row:size")' 2>&1 | cut -c1-300)]"
+ans 1 | jq -r '.result.contents[0].text' | jq -e '.rows[] | select(.id == "home:row:size") | .text == "text size" and .group == null and (.step.values | length) == 36 and .step.values[0].shown == "auto 12" and .step.values[.step.at].sent == "14" and .step.set == {name: "home_size", arguments: {}} and .step.key == "size"' >/dev/null 2>&1 || _ht="$_ht [row: $(ans 1 | jq -r '.result.contents[0].text' | jq -c '.rows[] | select(.id == "home:row:size")' 2>&1 | cut -c1-300)]"
 ans 2 | jq -e '.result.structuredContent.undo == {name: "home_size", arguments: {size: "14"}}' >/dev/null 2>&1 && grep -qx 'HOME_TEXT=16' "$_hcf" || _ht="$_ht [tool: $(ans 2 | cut -c1-300)]"
 # FONT in pixels (red, #212): auto's number and a size of its own in the one unit, so the row's auto and a size agree
 printf 'DESKTOP=sway\nFONT=DejaVu Sans Mono:pixelsize=16\n' > "$_hcf"
@@ -9263,8 +9263,8 @@ jq -e -s 'all(.[]; (.name | test("^[a-z][a-z0-9_]{0,63}$")) and (.title | test("
     && ok "provide: every tool name is lower case with underscores, every title a sentence of plain words with its argument in capitals, 60 at most" || bad "tool shapes" "$(jq -r '.name + " | " + .title' "$H/tools.all")"
 jq -e -s 'all(.[]; .annotations | (.readOnlyHint | type) == "boolean" and (.destructiveHint | type) == "boolean" and (.idempotentHint | type) == "boolean" and .openWorldHint == false)' "$H/tools.all" >/dev/null \
     && [ "$(jq -r 'select(.annotations.destructiveHint) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_disable accounts_group_remove accounts_member_remove accounts_remove bt_remove files_empty files_purge firewall_defaults firewall_disable firewall_enable firewall_remove_rule firewall_rule firewall_undo keyboard_remove lan_address lan_auto lan_dns lan_restore passwords_remove power_logout power_restart power_shutdown printers_cancel printers_remove storage_forget storage_restore system_end system_force theme_delete time_auto time_date time_time time_zone vpn_remove wifi_address wifi_auto wifi_dns wifi_forget wifi_hidden wifi_restore wifi_setup window_close window_end window_force' ] \
-    && [ "$(jq -r 'select(.annotations.readOnlyHint) | .name' "$H/tools.all" | paste -sd ' ' -)" = 'printers_find scanners_find notes_find bar_settings home_talk calc system_check system_measure about_open files_show files_attach files_find files_say' ] \
-    && ok "provide: every hint spelled out (the spec's default is destructive); destructive where something is lost (#112): forget, close, remove, delete, delete for good and empty the trash (#130), the power steps, a print job cancelled or a printer removed, the network manager installed, a program ended (v0.129), a network drive forgotten or put back as it was; and where the typed verb asks for a yes: the network's address and DNS, a hidden network, the time zone and the time set by hand or automatically; the printer settings carry undo instead; read only: printers find, scanners find, notes find, home talk, the check and the measure of system, about, files show, attach, find and say" || bad "tool hints" "$(jq -c '[.name, .annotations]' "$H/tools.all")"
+    && [ "$(jq -r 'select(.annotations.readOnlyHint) | .name' "$H/tools.all" | paste -sd ' ' -)" = 'printers_find scanners_find notes_find bar_settings calc system_check system_measure about_open files_show files_attach files_find files_say' ] \
+    && ok "provide: every hint spelled out (the spec's default is destructive); destructive where something is lost (#112): forget, close, remove, delete, delete for good and empty the trash (#130), the power steps, a print job cancelled or a printer removed, the network manager installed, a program ended (v0.129), a network drive forgotten or put back as it was; and where the typed verb asks for a yes: the network's address and DNS, a hidden network, the time zone and the time set by hand or automatically; the printer settings carry undo instead; read only: printers find, scanners find, notes find, the check and the measure of system, about, files show, attach, find and say" || bad "tool hints" "$(jq -c '[.name, .annotations]' "$H/tools.all")"
 [ "$(jq -r 'select(._meta["spark-shell/opens"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'about_site accounts_own_password apps_open apps_terminal files_app files_browse files_open files_reveal notes_open power_lock storage_open system_clean_packages system_fix system_front system_update system_update_system theme_publish window_focus' ] \
     && jq -se 'all(.[]; (._meta // {}) | to_entries | all(.[]; (.key == "spark-shell/opens" or .key == "spark-shell/person" or .key == "spark-shell/approval") and .value == true))' "$H/tools.all" >/dev/null \
     && [ "$(jq -r 'select(._meta["spark-shell/person"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_add accounts_ai accounts_disable accounts_enable accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove accounts_own_password accounts_password accounts_remove accounts_role bt_pair display_back display_keep firewall_adopt firewall_confirm firewall_reconcile home_clipboard passwords_add passwords_change passwords_copy passwords_lock passwords_remove passwords_rename passwords_unlock stopwatch_clear stopwatch_lap stopwatch_run storage_unlock system_clean_packages system_fix system_memory_guard system_update system_update_system theme_install theme_publish timer_again timer_restore vpn_authenticate vpn_connect_saved vpn_import_cancel vpn_import_create vpn_prepare_import vpn_prepare_openvpn vpn_prepare_wireguard wifi_hidden wifi_setup' ] \
@@ -14622,34 +14622,34 @@ if [ "$(uname -s)" != Darwin ]; then
     # the apps' icons (#230): a switch in Settings > home's apps (v0.193); a step with its undo, the same value again a
     # refusal; kept with a saved theme and brought back; a wrong word in the config refused in one line
     mcp home "$(rq 1 resources/read '{"uri":"spark-shell://home/rows"}')"; ans 1 | jq -r '.result.contents[0].text' > "$H/hrows.json"
-    jq -e '.rows[] | select(.id == "home:row:show") | .text == "show" and .step == {values: [{shown: "icons", sent: "icons"}, {shown: "names", sent: "names"}, {shown: "the theme\u0027s", sent: "theme"}], at: 2, set: {name: "home_show", arguments: {}}, key: "to", words: ["back", "next"], kind: "pick"} and .columns == [] and .line == "the theme gives icons" and .tool == null and .group == "apps"' "$H/hrows.json" >/dev/null \
-        && ok "provide home rows (#230, v0.193, #a5-cascade): show, one line, its steps icons, names and the theme's, the last lit while it follows, and its sentence says what the theme gives, under apps" || bad "icons row" "$(cut -c1-600 "$H/hrows.json")"
+    jq -e '.rows[] | select(.id == "home:row:show") | .text == "show" and .step == {values: [{shown: "icons", sent: "icons"}, {shown: "names", sent: "names"}, {shown: "the theme\u0027s", sent: "theme"}], at: 2, set: {name: "home_show", arguments: {}}, key: "to", words: ["back", "next"], kind: "pick"} and .columns == [] and .line == null and .tool == null and .group == "apps"' "$H/hrows.json" >/dev/null \
+        && ok "provide home rows (#230, v0.193, #a5-cascade, group six): show, one line, its steps icons, names and the theme's, the last lit while it follows, no line beside it, under apps" || bad "icons row" "$(cut -c1-600 "$H/hrows.json")"
     # show previews (#a6-home-redesign, line 111): one switch on home's page, off by default; on is written and said
     jq -e '.rows[] | select(.id == "home:row:previews") | .text == "show previews" and .row_kind == "switch" and .switch.on == false and .switch.turn_on == {name: "home_previews", arguments: {state: "on"}}' "$H/hrows.json" >/dev/null \
         && ok "provide home rows: show previews, a switch, off by default" || bad "previews row" "$(jq -c '.rows[] | select(.id == "home:row:previews")' "$H/hrows.json")"
     _hpv=$(sh "$SH" home previews on 2>&1); grep -q '^DIALOG_PREVIEWS=yes$' "$XDG_CONFIG_HOME/spark-shell/config" && [ "$_hpv" = 'show previews on' ] \
         && ok "home previews on: the setting written, said so" || bad "home previews on" "$_hpv"
     sh "$SH" home previews off >/dev/null 2>&1
-    # a switch that cannot act says why in place of its two words: home's that need spark, where spark is not (#a5-home-consistency)
-    _hsp='[.rows[] | select(.id == "home:row:semantic" or .id == "home:row:attach" or .id == "home:row:model") | [(.muted // false), (.switch != null), .columns]]'
+    # what needs spark, where spark is not (group six): search by meaning, attach and the model chip a fact, "needs spark",
+    # with no switch, so their tools are refused; file types not on the page; with spark each is a switch again
+    _hsp='[.rows[] | select(.id == "home:row:semantic" or .id == "home:row:attach" or .id == "home:row:model") | [.row_kind, (.switch != null), .columns]]'
     [ ! -e "$H/.local/bin/spark" ] || mv "$H/.local/bin/spark" "$H/spark.keep"
     if command -v spark >/dev/null 2>&1; then echo "  provide home rows without spark: not tested, spark is on this machine's PATH"
     else
-        mcp home "$(rq 1 resources/read '{"uri":"spark-shell://home/rows"}')"; _hs0=$(ans 1 | jq -r '.result.contents[0].text' | jq -c "$_hsp")
-        # a muted row takes no call, whatever field carries its tool (the security review): the types and talk, refused
+        mcp home "$(rq 1 resources/read '{"uri":"spark-shell://home/rows"}')"; _hs0=$(ans 1 | jq -r '.result.contents[0].text' | jq -c "$_hsp"); _hst=$(ans 1 | jq -r '.result.contents[0].text' | jq -c '[.rows[] | select(.id == "home:row:types" or .id == "home:row:no-spark" or .id == "home:row:talk")] | length')
         cp "$XDG_CONFIG_HOME/spark-shell/config" "$H/cfg.nospark"
-        mcp home "$(call 1 home_types '{"types":"txt md"}')" "$(call 2 home_talk '{}')"
+        mcp home "$(call 1 home_types '{"types":"txt md"}')" "$(call 2 home_semantic '{"state":"off"}')"
         _hn1=$(ans 1 | jq -r '.error.message // .result.structuredContent.receipt // ""'); _hn2=$(ans 2 | jq -r '.error.message // .result.structuredContent.receipt // ""')
         cmp -s "$XDG_CONFIG_HOME/spark-shell/config" "$H/cfg.nospark" && _hncf=same || _hncf=changed
         cp "$H/cfg.nospark" "$XDG_CONFIG_HOME/spark-shell/config"; rm -f "$H/cfg.nospark"
         case "$_hn1|$_hn2" in *'is not in the list now'*'|'*'is not in the list now'*) _hnok=1 ;; *) _hnok='' ;; esac
         [ -n "$_hnok" ] && [ "$_hncf" = same ] \
-            && ok "provide home: where spark is not, the muted types and talk rows take no call: home_types and home_talk are refused as not in the list, the config as it was" \
-            || bad "home muted rows take no call" "types: $_hn1 | talk: $_hn2 | config $_hncf"
+            && ok "provide home: where spark is not, file types and search by meaning take no call: home_types and home_semantic are refused as not in the list, the config as it was" \
+            || bad "home rows without spark take no call" "types: $_hn1 | semantic: $_hn2 | config $_hncf"
         printf '#!/bin/sh\nexit 1\n' > "$H/.local/bin/spark"; chmod +x "$H/.local/bin/spark"
         mcp home "$(rq 1 resources/read '{"uri":"spark-shell://home/rows"}')"; _hs1=$(ans 1 | jq -r '.result.contents[0].text' | jq -c "$_hsp | map(.[0:2])")
-        [ "$_hs0" = '[[true,false,["needs spark"]],[true,false,["needs spark"]],[true,false,["needs spark"]]]' ] && [ "$_hs1" = '[[false,true],[false,true],[false,true]]' ] \
-            && ok "provide home rows: where spark is not, search by meaning, attach and model are muted and say they need it, with no switch to flip; with spark each is a switch" || bad "home switches without spark" "$_hs0 | $_hs1"
+        [ "$_hs0" = '[["fact",false,["needs spark"]],["fact",false,["needs spark"]],["fact",false,["needs spark"]]]' ] && [ "$_hst" = 0 ] && [ "$_hs1" = '[["switch",true],["switch",true],["switch",true]]' ] \
+            && ok "provide home rows (group six): where spark is not, search by meaning, attach and the model chip are facts that say they need it, file types is not shown; with spark each is a switch" || bad "home switches without spark" "$_hs0 | $_hst | $_hs1"
         rm -f "$H/.local/bin/spark"
     fi
     [ ! -e "$H/spark.keep" ] || mv "$H/spark.keep" "$H/.local/bin/spark"
@@ -14661,8 +14661,8 @@ if [ "$(uname -s)" != Darwin ]; then
     mcp home "$(call 1 home_show '{"to":"theme"}')" "$(rq 2 resources/read '{"uri":"spark-shell://home/rows"}')"
     ans 1 | jq -e '.result.structuredContent | .receipt == "home show follows the theme" and .undo.name == "home_show" and .undo.arguments.to == "names"' >/dev/null \
         && ! ans 2 | jq -r '.result.contents[0].text' | jq -e '.rows[] | select(.id == "home:row:show") | .more[]? | select(.arguments.to == "theme")' >/dev/null 2>&1 \
-        && ans 2 | jq -r '.result.contents[0].text' | jq -e '.rows[] | select(.id == "home:row:show") | .text == "show" and .step.values[.step.at].sent == "theme" and .columns == [] and .line == "the theme gives icons"' >/dev/null 2>&1 \
-        && ok "provide home_show theme (#a5-cascade): back to the theme's with its receipt, and its undo puts names back (yours again); the row's lit step is the theme's, and it says what the theme gives" || bad "icons follow undo" "$(cut -c1-500 "$H/mcp.out")"
+        && ans 2 | jq -r '.result.contents[0].text' | jq -e '.rows[] | select(.id == "home:row:show") | .text == "show" and .step.values[.step.at].sent == "theme" and .columns == [] and .line == null' >/dev/null 2>&1 \
+        && ok "provide home_show theme (#a5-cascade): back to the theme's with its receipt, and its undo puts names back (yours again); the row's lit step is the theme's" || bad "icons follow undo" "$(cut -c1-500 "$H/mcp.out")"
     sh "$SH" home show names >/dev/null 2>&1
     sh "$SH" theme save iconlook >/dev/null 2>&1; sh "$SH" home show icons >/dev/null 2>&1; sh "$SH" theme iconlook >/dev/null 2>&1; _ic1=$(sed -n 's/^HOME_SHOW=//p' "$cfg")
     sh "$SH" home show theme >/dev/null 2>&1; sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme iconlook >/dev/null 2>&1

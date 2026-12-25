@@ -1,5 +1,35 @@
 # Changelog
 
+## vnext
+
+- Settings, home dialog: the first row is text size, the name the
+  theme page gives the same look; spacing under apps; clipboard
+  history stands under search. No line under the page explains a
+  row. File types shows its value where every typed value stands.
+- Settings, home dialog, without spark: search by meaning and attach
+  say needs spark, and file types is not shown.
+- Settings, spark: model is a pick that shows the model in use, then
+  answers as a switch, then runs on and tools as facts; after a gap,
+  model chip and talk as switches. Talk says needs spark's voice
+  while spark's voice is off. Talk no longer opens a page of its own.
+- Settings, spark, model: the installed models first, the one in use
+  checked, each with its size; then the models not downloaded under
+  their heading, smallest first, dimmed. At full screen the pane says
+  a model's size, memory and score.
+- The settings list says palette, wallpaper, text for theme; apps,
+  search, ask for home dialog; and model, tools, talk for spark.
+- The tool home_talk is removed: talk is a switch on the spark page.
+- Help is a short page: the common tasks in eight groups, each with
+  its count, then problems, keys, mouse and touch, voice and readme.
+  Enter opens a part as its own list. At full screen the pane shows
+  the lit part's rows. Typing still searches every task and key.
+- F1 opens help / keys, the page's own keys first; F1 again goes
+  back. The this page part and the paragraph on changing keys are
+  gone. Voice and desktop keys that are not set up are facts.
+- Help's words follow the system's: appearance, sound and display,
+  calendar and notes, typing and system as groups; snap a window,
+  restore a file, capture the screen, log out or shut down.
+
 ## v0.238.1
 
 - Two changes of the theme or a setting made at the same moment are

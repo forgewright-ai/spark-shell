@@ -28,8 +28,21 @@ impl App {
                 _ => self.home_level(self.dest_of(*p)),
             },
             View::Connections => self.settings_level(SETTINGS.iter().position(|(l, ..)| *l == "connections")?),
+            // the model pick's list: spark's page, its model lit
+            View::Models => {
+                let mut items = vec![];
+                self.connections_items(&mut items);
+                let at = items.iter().position(|it| matches!(it, Item::OpenModels));
+                Some(self.level(items, at, false))
+            }
             View::Dest(d) => self.home_level(Some(*d)),
             View::Help => self.home_level(Some(crate::app::HELP_DEST)),
+            View::HelpPart(k) => {
+                let mut items = vec![];
+                self.help_items_whole(&mut items);
+                let at = items.iter().position(|it| matches!(it, Item::HelpPart(x) if x == k));
+                Some(self.level(items, at, false))
+            }
             _ => None,
         }
     }
@@ -43,6 +56,16 @@ impl App {
                 _ => return None,
             },
             Item::Dest(d) if *d == SETTINGS_DEST => self.settings_items(&mut items),
+            // a part of help: its rows, under its name
+            Item::HelpPart(k) => {
+                items.push(Item::Heading(k.clone()));
+                items.extend(self.help_part_rows(k, false));
+            }
+            // spark's model: its list, under the pick's name
+            Item::OpenModels => {
+                items.push(Item::Heading("model".into()));
+                self.models_items(&mut items);
+            }
             Item::Dest(d) => {
                 for p in self.dest_sections(*d) {
                     self.page_rows(p, &mut items);

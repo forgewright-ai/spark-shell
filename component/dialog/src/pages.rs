@@ -195,7 +195,7 @@ impl App {
     pub(crate) fn jumped_from(&self) -> Option<String> {
         let from = self.came_from.last()?;
         let name = match from {
-            View::Help => tr("help"),
+            View::Help | View::HelpPart(_) => tr("help"),
             View::About => tr("about"),
             View::Dest(d) => tr(DESTS[*d].name),
             View::Section(p) => crate::app::section_name(&self.providers.get(*p)?.label).to_lowercase(),

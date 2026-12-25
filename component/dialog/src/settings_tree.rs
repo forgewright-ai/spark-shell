@@ -32,7 +32,7 @@ const HEADINGS: [(&str, &str); 14] = [
 ];
 
 /// Rows a page shows that are another section's: home's model and talk rows stand on spark's page (line 142).
-pub const MOVED: [(&str, &str); 2] = [("home:row:model", "connections"), ("home:row:talk", "connections")];
+pub const MOVED: [(&str, &str); 1] = [("home:row:model", "connections")];
 
 /// The sections a merged page holds as one row that opens their own page, so their rows are read only there: the
 /// firewall's read may ask for authorization (the coordinator and red, 2026-12-18).
@@ -248,6 +248,6 @@ mod tests {
         assert_eq!(page_of("microphone"), "output");
         assert_eq!(page_of("wifi"), "wifi");
         assert_eq!(page_of("language"), "clock", "a row of time & language");
-        assert_eq!(moved("home:row:talk"), Some("connections"));
+        assert_eq!(moved("home:row:model"), Some("connections"));
     }
 }

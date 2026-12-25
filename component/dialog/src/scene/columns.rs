@@ -441,6 +441,30 @@ fn about(app: &App, pen: &Pen, it: &Item, area: Area, k: Kind, items: &[Item]) -
         page: area,
         acts: area,
     };
+    // a model of the model pick's list: its name, its size, memory and score on one line, then choose
+    if let Item::Model(i) = it {
+        let Some((name, state)) = app.models.get(*i) else { return (vec![], vec![]) };
+        let mut rows = vec![Row {
+            h: m.px(36.0),
+            pick: None,
+            k: K::Head(name.clone(), None),
+        }];
+        if let Some(line) = app.model_line(name) {
+            rows.extend(sentence(&m, crate::ui::wrap(&line, (room / m.cw).floor().max(10.0) as usize)));
+        }
+        let acts = if state == "-" {
+            vec![]
+        } else {
+            vec![Act::Do {
+                words: spark_theme::lang::trc("hint", "choose"),
+                key: app.cfg.keys.label(crate::app::HintKey::Enter).to_string(),
+                value: String::new(),
+                on: false,
+                target: Some(super::Target::Key(crate::app::HintKey::Enter)),
+            }]
+        };
+        return (rows, acts);
+    }
     let row = app.prov_of(it).zip(app.row_ref(it));
     let look = match row {
         _ if k == Kind::Place => frame::place(app, pen, &f, items),

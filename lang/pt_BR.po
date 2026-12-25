@@ -138,8 +138,6 @@ msgstr "carregando %s"
 msgid "theme"
 msgstr "tema"
 
-msgid "palette, wallpaper and text"
-msgstr "paleta, papel de parede e texto"
 
 msgid "wallpaper"
 msgstr "papel de parede"
@@ -1345,8 +1343,6 @@ msgstr "copiar o caminho do lançador"
 msgid "credentials must be entered by the person in secure input; nothing is staged"
 msgstr "as credenciais devem ser digitadas pela pessoa na entrada segura; nada é preparado"
 
-msgid "current model"
-msgstr "modelo atual"
 
 msgid "delete"
 msgstr "excluir"
@@ -1360,11 +1356,7 @@ msgstr "editar categorias"
 msgid "enter the device code in the requested form"
 msgstr "digite o código do dispositivo no formulário solicitado"
 
-msgid "every client of this computer's spark"
-msgstr "todos os clientes do spark deste computador"
 
-msgid "everyone who uses that server"
-msgstr "todos que usam esse servidor"
 
 msgid "file name"
 msgstr "nome do arquivo"
@@ -1574,7 +1566,7 @@ msgid "not done: the part of the desktop that does it stopped"
 msgstr "não feito: a parte da área de trabalho que faz isso parou"
 
 msgid "not downloaded"
-msgstr "não baixado"
+msgstr "não baixados"
 
 msgid "not now"
 msgstr "agora não"
@@ -1936,8 +1928,6 @@ msgstr "aguardando o dispositivo"
 msgid "wallpaper and motion"
 msgstr "papel de parede e movimento"
 
-msgid "where it runs"
-msgstr "onde é executado"
 
 msgid "write a request here: the words typed in the list stay"
 msgstr "escreva uma solicitação aqui: as palavras digitadas na lista permanecem"
@@ -1948,8 +1938,6 @@ msgstr "sua pasta pessoal"
 msgid "your screens"
 msgstr "suas telas"
 
-msgid "your spark server, %s"
-msgstr "seu servidor spark, %s"
 
 msgid "sort by name, kind, date, size"
 msgstr "ordenar por nome, tipo, data, tamanho"
@@ -9549,8 +9537,6 @@ msgstr "quando e o quê: sex 9h ligar para o veterinário"
 msgid "add"
 msgstr "adicionar"
 
-msgid "%s tools · this computer, from spark-shell"
-msgstr "%s ferramentas · este computador, a partir do spark-shell"
 
 msgid "%s stopped: %s"
 msgstr "%s parou: %s"
@@ -9802,17 +9788,11 @@ msgstr "anexar aceita %s"
 msgid "search by meaning"
 msgstr "pesquisar por significado"
 
-msgid "talk is a page of the dialog: spark-shell dialog talk"
-msgstr "falar é uma página do diálogo: spark-shell dialog talk"
 
 msgid "%s is not something home does"
 msgstr "%s não é algo que o início faça"
 
-msgid "apps, search and ask"
-msgstr "aplicativos, pesquisa e perguntas"
 
-msgid "search by meaning, attach, model and talk need spark, which is not here"
-msgstr "pesquisar por significado, anexar, modelo e falar precisam do spark, que não está aqui"
 
 msgid "spark-shell %s is spark-shell %s now; the old words go in a later update"
 msgstr "spark-shell %s agora é spark-shell %s; as palavras antigas saem em uma atualização posterior"
@@ -10087,11 +10067,7 @@ msgstr "abrir Sistema"
 msgid "not bound"
 msgstr "sem tecla"
 
-msgid "the desktop's keys are not set up here (spark-shell on desktop)"
-msgstr "as teclas da área de trabalho não estão configuradas aqui (spark-shell on desktop)"
 
-msgid "voice is not set up here (spark-shell on desktop)"
-msgstr "a voz não está configurada aqui (spark-shell on desktop)"
 
 msgid "the README is not here"
 msgstr "o README não está aqui"
@@ -10099,8 +10075,6 @@ msgstr "o README não está aqui"
 msgid "help says nothing of that: %s asks spark"
 msgstr "a ajuda não diz nada disso: %s pergunta ao spark"
 
-msgid "change keys: ~/.config/spark-shell/home-keys.json for home, ~/.config/sway/config.d for the desktop"
-msgstr "mudar teclas: ~/.config/spark-shell/home-keys.json para o início, ~/.config/sway/config.d para a área de trabalho"
 
 msgid "this computer has no %s page"
 msgstr "este computador não tem a página %s"
@@ -10108,8 +10082,6 @@ msgstr "este computador não tem a página %s"
 msgid "the README is longer: its first megabyte is shown"
 msgstr "o README é mais longo: o primeiro megabyte é mostrado"
 
-msgid "this page"
-msgstr "esta página"
 
 msgid "keys"
 msgstr "teclas"
@@ -10123,32 +10095,14 @@ msgstr "mouse e toque"
 msgid "common tasks"
 msgstr "tarefas comuns"
 
-msgid "when something is wrong"
-msgstr "quando algo dá errado"
 
-msgid "documentation"
-msgstr "documentação"
 
-msgid "your folders and files: open, copy, move and trash them"
-msgstr "suas pastas e arquivos: abrir, copiar, mover e mandar para a lixeira"
 
-msgid "one file, as large as the window"
-msgstr "um arquivo, do tamanho da janela"
 
-msgid "the notes you keep"
-msgstr "as notas que você guarda"
 
-msgid "the month and your reminders"
-msgstr "o mês e seus lembretes"
 
-msgid "the apps on this computer, by category"
-msgstr "os aplicativos deste computador, por categoria"
 
-msgid "the bar's modules and their order"
-msgstr "os módulos da barra e sua ordem"
 
-msgid "your screens: their size, scale and place"
-msgstr "suas telas: tamanho, escala e posição"
 
 msgid "click"
 msgstr "clique"
@@ -10186,14 +10140,10 @@ msgstr "copiar ou mover um arquivo"
 msgid "move a window to another screen"
 msgstr "mover uma janela para outra tela"
 
-msgid "join a Wi-Fi network"
-msgstr "entrar numa rede Wi-Fi"
 
 msgid "change the theme"
-msgstr "mudar o tema"
+msgstr "alterar o tema"
 
-msgid "take a screenshot"
-msgstr "tirar uma captura de tela"
 
 msgid "set a reminder"
 msgstr "criar um lembrete"
@@ -10204,8 +10154,6 @@ msgstr "encontrar algo que você copiou"
 msgid "no sound: check the output and its level"
 msgstr "sem som: confira a saída e o volume"
 
-msgid "no network: check the wire or the Wi-Fi"
-msgstr "sem rede: confira o cabo ou o Wi-Fi"
 
 msgid "a screen is wrong: check its size, scale and place"
 msgstr "uma tela está errada: confira o tamanho, a escala e a posição"
@@ -10214,13 +10162,11 @@ msgid "the bar is missing: check that it is shown"
 msgstr "a barra sumiu: confira se ela está visível"
 
 msgid "voice does not hear: check the microphone and its level"
-msgstr "a voz não ouve: confira o microfone e o volume"
+msgstr "a voz não ouve você: confira o microfone e o volume"
 
 msgid "the desktop is slow: see what runs and what it takes"
 msgstr "a área de trabalho está lenta: veja o que roda e quanto consome"
 
-msgid "read the README"
-msgstr "ler o README"
 
 msgid "hold the key and talk: the words go to the window in use"
 msgstr "segure a tecla e fale: as palavras vão para a janela em uso"
@@ -10290,8 +10236,6 @@ msgstr "não foi possível parar, tente de novo"
 msgid "the job is still running"
 msgstr "a tarefa ainda está em andamento"
 
-msgid "all keys of this page"
-msgstr "todas as teclas desta página"
 
 msgid "open the row under it; a file, a window or a copied entry is lit first, and a second click opens it"
 msgstr "abre a linha sob o ponteiro; um arquivo, uma janela ou um item copiado é destacado primeiro, e um segundo clique o abre"
@@ -10305,11 +10249,7 @@ msgstr "aplicativos e janelas"
 msgid "look"
 msgstr "aparência"
 
-msgid "sound and screen"
-msgstr "som e tela"
 
-msgid "time and notes"
-msgstr "tempo e notas"
 
 msgid "words"
 msgstr "texto"
@@ -10320,8 +10260,6 @@ msgstr "o computador"
 msgid "switch between windows"
 msgstr "alternar entre janelas"
 
-msgid "place a window at a half or a quarter"
-msgstr "colocar uma janela em uma metade ou um quarto"
 
 msgid "minimize a window and restore it"
 msgstr "minimizar uma janela e restaurá-la"
@@ -10332,17 +10270,11 @@ msgstr "selecionar vários arquivos"
 msgid "extract or compress an archive"
 msgstr "extrair ou compactar um arquivo compactado"
 
-msgid "bring a file back from the trash"
-msgstr "restaurar um arquivo da lixeira"
 
 msgid "find a file by its name or by what it says"
 msgstr "procurar um arquivo pelo nome ou pelo conteúdo"
 
-msgid "pair a Bluetooth device"
-msgstr "parear um dispositivo Bluetooth"
 
-msgid "connect a VPN"
-msgstr "conectar uma VPN"
 
 msgid "vpn"
 msgstr "vpn"
@@ -10354,16 +10286,14 @@ msgid "scan a page"
 msgstr "digitalizar uma página"
 
 msgid "change the wallpaper"
-msgstr "mudar o papel de parede"
+msgstr "alterar o papel de parede"
 
-msgid "make text bigger or smaller"
-msgstr "aumentar ou diminuir o texto"
 
 msgid "arrange the bar"
 msgstr "organizar a barra"
 
 msgid "change the volume or pick the speakers"
-msgstr "mudar o volume ou escolher os alto-falantes"
+msgstr "alterar o volume ou escolher os alto-falantes"
 
 msgid "pick the microphone"
 msgstr "escolher o microfone"
@@ -10383,8 +10313,6 @@ msgstr "ver o calendário"
 msgid "type with your voice"
 msgstr "digitar com a voz"
 
-msgid "log out or power off"
-msgstr "encerrar sessão ou desligar"
 
 msgid "add an account"
 msgstr "adicionar uma conta"
@@ -11937,8 +11865,6 @@ msgstr "impressoras e scanners"
 msgid "people, passwords, AI access"
 msgstr "pessoas, senhas e o acesso da IA"
 
-msgid "tools, the model and talk"
-msgstr "ferramentas, o modelo e falar"
 
 msgid "%s, %s"
 msgstr "%s, %s"
@@ -11967,29 +11893,13 @@ msgstr "quanto tempo a tela fica ligada quando ninguém a usa."
 msgid "how long without use before the lock screen"
 msgstr "quanto tempo sem uso antes da tela de bloqueio"
 
-msgid "how large the words in home are."
-msgstr "o tamanho das palavras do início."
 
-msgid "how much air stands between the apps."
-msgstr "quanto espaço fica entre os apps."
 
-msgid "search finds what words mean, not only the words."
-msgstr "a busca encontra o que as palavras significam, não só as palavras."
 
-msgid "home keeps what you copy, to paste it again later."
-msgstr "o início guarda o que você copia, para colar de novo depois."
 
-msgid "a file can go with a question to spark."
-msgstr "um arquivo pode ir com uma pergunta para o spark."
 
-msgid "the kinds of file that can go with a question."
-msgstr "os tipos de arquivo que podem ir com uma pergunta."
 
-msgid "spark answers questions here; off, home only finds."
-msgstr "o spark responde perguntas aqui; desligado, o início só encontra."
 
-msgid "how you talk to spark: a click on the mic, or off."
-msgstr "como você fala com o spark: um clique no microfone, ou desligado."
 
 msgid "look for devices nearby that can be paired."
 msgstr "procurar dispositivos próximos que possam ser pareados."
@@ -12031,7 +11941,7 @@ msgid "hide"
 msgstr "ocultar"
 
 msgid "show previews"
-msgstr "mostrar previsualização"
+msgstr "mostrar prévias"
 
 msgid "pages"
 msgstr "páginas"
@@ -12129,7 +12039,7 @@ msgid "time zone"
 msgstr "fuso horário"
 
 msgid "answers"
-msgstr "responde"
+msgstr "respostas"
 
 msgid "loading…"
 msgstr "carregando…"
@@ -13168,3 +13078,81 @@ msgstr "o espaçamento do início é spark-shell home spacing none, groups ou ro
 
 msgid "four layouts at most -- remove one first"
 msgstr "quatro layouts no máximo -- remova um primeiro"
+
+msgid "spacing"
+msgstr "espaçamento"
+
+msgid "apps, search, ask"
+msgstr "aplicativos, pesquisa, perguntas"
+
+msgid "palette, wallpaper, text"
+msgstr "paleta, papel de parede, texto"
+
+msgid "model, tools, talk"
+msgstr "modelo, ferramentas, falar"
+
+msgid "model chip"
+msgstr "chip do modelo"
+
+msgid "runs on"
+msgstr "executado em"
+
+msgid "needs spark's voice"
+msgstr "precisa da voz do spark"
+
+msgid "use %s? the model restarts for everyone on this computer's spark"
+msgstr "usar %s? o modelo é reiniciado para todos no spark deste computador"
+
+
+msgid "sound and display"
+msgstr "som e tela"
+
+msgid "calendar and notes"
+msgstr "calendário e notas"
+
+msgid "readme"
+msgstr "readme"
+
+msgid "snap a window to a half or a quarter"
+msgstr "ajustar uma janela a uma metade ou um quarto"
+
+msgid "restore a file from the trash"
+msgstr "restaurar um arquivo da lixeira"
+
+msgid "join a wi-fi network"
+msgstr "conectar-se a uma rede wi-fi"
+
+msgid "pair a bluetooth device"
+msgstr "parear um dispositivo bluetooth"
+
+msgid "connect a vpn"
+msgstr "conectar uma vpn"
+
+msgid "change the text size"
+msgstr "alterar o tamanho do texto"
+
+msgid "log out or shut down"
+msgstr "encerrar sessão ou desligar"
+
+msgid "no network: check the cable or the wi-fi"
+msgstr "sem rede: confira o cabo ou o wi-fi"
+
+msgid "desktop keys"
+msgstr "teclas da área de trabalho"
+
+msgctxt "keys"
+msgid "not set up"
+msgstr "não configuradas"
+
+msgctxt "voice"
+msgid "not set up"
+msgstr "não configurada"
+
+msgid "%s gb"
+msgstr "%s gb"
+
+msgid "%s gb memory"
+msgstr "%s gb de memória"
+
+msgid "score %s"
+msgstr "pontuação %s"

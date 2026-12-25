@@ -165,6 +165,43 @@ class Pages(unittest.TestCase):
         self.muted_left_alone(PAD_ROWS, calls)
         self.assertEqual([c[0] for c in calls[:len(PAD_ROWS)]], ["pad_place"] * 3 + ["pad_header"], calls)
 
+    def spark(self, here):
+        """spark here (a stand-in that answers nothing, as no test talks to a model), or not on PATH at all."""
+        stub = self.root / "bin/spark"
+        if here:
+            stub.write_text("#!/bin/sh\nexit 1\n")
+            stub.chmod(0o755)
+        elif stub.exists():
+            stub.unlink()
+        self.env["PATH"] = ":".join(d for d in self.env["PATH"].split(":") if d == str(self.root / "bin") or not (Path(d) / "spark").exists())
+
+    def test_every_control_of_the_home_dialog_sets_as_home_sets_it(self):
+        # spark here: the text size, show, spacing, the three search switches, attach, the file types typed, and the
+        # model chip (spark's page shows it; its tool is home's)
+        self.spark(True)
+        done, _ = self.walk("home", "", typed={"home:row:types": "txt md pdf"})
+        self.assertEqual(set(done), {"home:row:size", "home:row:show", "home:row:app-spacing", "home:row:semantic", "home:row:previews",
+                                     "home:row:clipboard", "home:row:attach", "home:row:types", "home:row:model"}, done)
+        self.assertIn("DIALOG_ATTACH_TYPES=txt md pdf", (self.root / "config/spark-shell/config").read_text())
+
+    def test_the_home_dialog_without_spark_says_so_and_takes_no_call(self):
+        # no spark: search by meaning, attach and the model chip say needs spark, as facts with no switch; file types is
+        # not on the page; their tools are refused, the config as it was
+        self.spark(False)
+        rows = {r["id"]: r for r in json.loads(self.read("home", "spark-shell://home/rows", ""))["rows"]}
+        self.assertNotIn("home:row:types", rows)
+        for i in ("home:row:semantic", "home:row:attach", "home:row:model"):
+            self.assertEqual((rows[i]["row_kind"], rows[i].get("switch"), rows[i]["columns"]), ("fact", None, ["needs spark"]), rows[i])
+        conf = self.root / "config/spark-shell/config"
+        with Provider(["sh", str(REPO / "spark-shell"), "provide", "home"], self.env) as p:
+            before = conf.read_text()
+            for tool, arguments in (("home_semantic", {"state": "off"}), ("home_attach", {"state": "off"}), ("home_model", {"state": "off"}), ("home_types", {"types": "pdf"})):
+                said = p.call(tool, **arguments)
+                self.assertTrue(said.get("isError") or "error" in said, "%s %s was taken: %s" % (tool, arguments, said))
+                self.assertEqual(conf.read_text(), before, "%s %s changed the config" % (tool, arguments))
+        done, _ = self.walk("home", "")
+        self.assertEqual(set(done), {"home:row:size", "home:row:show", "home:row:app-spacing", "home:row:previews", "home:row:clipboard"}, done)
+
     def read(self, section, uri, config):
         (self.root / "config/spark-shell/config").write_text("DESKTOP=sway\n" + config)
         with Provider(["sh", str(REPO / "spark-shell"), "provide", section], self.env) as p:

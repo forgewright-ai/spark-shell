@@ -7,32 +7,12 @@ use crate::app::HintKey;
 use crate::display::screens::Side;
 use crate::files::SortBy;
 
-/// The parts of help, in the order the page shows them.
+/// Where a row of help's data stands: a task, a problem, or the readme.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Part {
-    /// The keys of the page help was opened from, under one line on what that page is for.
-    Page,
-    Keys,
-    Voice,
-    Pointer,
     Tasks,
     Trouble,
     Docs,
-}
-
-impl Part {
-    /// The part's heading, the catalog's key.
-    pub fn heading(self) -> &'static str {
-        match self {
-            Part::Page => "this page",
-            Part::Keys => "keys",
-            Part::Voice => "voice",
-            Part::Pointer => "mouse and touch",
-            Part::Tasks => "common tasks",
-            Part::Trouble => "when something is wrong",
-            Part::Docs => "documentation",
-        }
-    }
 }
 
 /// Where a row of help leads: a page of the dialog, help's own voice part, or the clone's README.
@@ -80,6 +60,9 @@ pub struct Open {
 /// The README of the installed clone, read by help itself under the install's folder: a fixed name, never one a
 /// provider, the catalog or a config gives.
 pub const README: &str = "README.md";
+
+/// Help's parts after the common tasks (group six), each a list Enter opens: the catalog's keys, in their order.
+pub const PARTS: [&str; 4] = ["problems", "keys", "mouse and touch", "voice"];
 
 /// The dialog's own keys, by subject. A subject that names a page is that page's part when help opens from it.
 pub fn keys() -> Vec<Key> {
@@ -130,20 +113,6 @@ pub fn keys() -> Vec<Key> {
             &[Side::Left, Side::Right, Side::Above, Side::Below].map(HintKey::Place),
         ),
     ]
-}
-
-/// What a page with keys of its own is for: the line over its keys when help opens from it.
-pub fn purpose(group: &str) -> Option<&'static str> {
-    Some(match group {
-        "files" => "your folders and files: open, copy, move and trash them",
-        "view" => "one file, as large as the window",
-        "notes" => "the notes you keep",
-        "calendar" => "the month and your reminders",
-        "apps" => "the apps on this computer, by category",
-        "bar" => "the bar's modules and their order",
-        "display" => "your screens: their size, scale and place",
-        _ => return None,
-    })
 }
 
 /// Voice, where it is set up: how to start and stop it and where the words go; the first two wear the key that talks.
@@ -198,11 +167,11 @@ pub fn opens() -> Vec<Open> {
         "apps and windows",
         "files",
         "connect",
-        "look",
-        "sound and screen",
-        "time and notes",
-        "words",
-        "the machine",
+        "appearance",
+        "sound and display",
+        "calendar and notes",
+        "typing",
+        "system",
     );
     vec![
         task(apps, "open an app", Go::Apps),
@@ -210,7 +179,7 @@ pub fn opens() -> Vec<Open> {
         task(apps, "move a window to another screen", Go::Windows),
         keyed(
             apps,
-            "place a window at a half or a quarter",
+            "snap a window to a half or a quarter",
             Go::Windows,
             Keyed::Desktop("place the window at a half, then a quarter, then minimize it"),
         ),
@@ -218,23 +187,23 @@ pub fn opens() -> Vec<Open> {
         task(files, "copy or move a file", Go::Files),
         keyed(files, "select several files", Go::Files, Keyed::Dialog(HintKey::Select)),
         task(files, "extract or compress an archive", Go::Files),
-        task(files, "bring a file back from the trash", Go::Files),
+        task(files, "restore a file from the trash", Go::Files),
         task(files, "find a file by its name or by what it says", Go::Files),
-        task(connect, "join a Wi-Fi network", Go::Section("wifi")),
-        task(connect, "pair a Bluetooth device", Go::Section("bt")),
-        task(connect, "connect a VPN", Go::Section("vpn")),
+        task(connect, "join a wi-fi network", Go::Section("wifi")),
+        task(connect, "pair a bluetooth device", Go::Section("bt")),
+        task(connect, "connect a vpn", Go::Section("vpn")),
         task(connect, "open a network drive", Go::Section("storage")),
         task(connect, "add a printer", Go::Section("printers")),
         task(connect, "scan a page", Go::Section("scanners")),
         task(look, "change the theme", Go::Section("theme")),
         task(look, "change the wallpaper", Go::Section("theme")),
-        task(look, "make text bigger or smaller", Go::Section("theme")),
+        task(look, "change the text size", Go::Section("theme")),
         task(look, "arrange the bar", Go::Section("bar")),
         task(sound, "change the volume or pick the speakers", Go::Section("output")),
         task(sound, "pick the microphone", Go::Section("microphone")),
         task(sound, "set the brightness", Go::Section("display")),
         task(sound, "arrange a second screen", Go::Section("display")),
-        keyed(sound, "take a screenshot", Go::Windows, Keyed::Desktop("capture the screen")),
+        keyed(sound, "capture the screen", Go::Windows, Keyed::Desktop("capture the screen")),
         task(time, "set a reminder", Go::Calendar),
         task(time, "write a note", Go::Section("notes")),
         task(time, "see the calendar", Go::Calendar),
@@ -247,12 +216,12 @@ pub fn opens() -> Vec<Open> {
             Keyed::Desktop("put the keyboard on the bar"),
         ),
         keyed(machine, "lock the screen", Go::Section("power"), Keyed::Desktop("lock the screen")),
-        task(machine, "log out or power off", Go::Section("power")),
+        task(machine, "log out or shut down", Go::Section("power")),
         task(machine, "add an account", Go::Section("accounts")),
         task(machine, "save a password", Go::Section("passwords")),
         task(machine, "update spark-shell", Go::Section("system")),
         check("no sound: check the output and its level", Go::Section("output")),
-        check("no network: check the wire or the Wi-Fi", Go::Section("lan")),
+        check("no network: check the cable or the wi-fi", Go::Section("lan")),
         check("a screen is wrong: check its size, scale and place", Go::Section("display")),
         check("the bar is missing: check that it is shown", Go::Section("bar")),
         check("voice does not hear: check the microphone and its level", Go::Section("microphone")),
@@ -260,7 +229,7 @@ pub fn opens() -> Vec<Open> {
         Open {
             part: Part::Docs,
             group: "",
-            words: "read the README",
+            words: "readme",
             go: Go::Readme,
             key: None,
         },
@@ -281,9 +250,6 @@ pub fn subject_page(group: &str) -> Option<Go> {
         _ => return None,
     })
 }
-
-/// How many of the page's own keys "this page" shows before its row to all of them (#a4-help-rework).
-pub const PAGE_KEYS: usize = 6;
 
 /// The most of the README help reads: more is cut, and the view says so.
 pub const README_MOST: usize = 1 << 20;

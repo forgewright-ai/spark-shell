@@ -625,14 +625,14 @@ fn the_check_in_the_actions_column_stands_clear_of_its_value() {
 #[test]
 fn a_look_lit_in_full_screen_says_its_name_and_sentence_and_lists_nothing() {
     for (w, h, pane) in [(1920.0, 1080.0, 1480.0), (1200.0, 1920.0, 640.0)] {
-        let s = frame(&mut lit("home", "size"), w, h);
+        let s = frame(&mut lit("home", "text size"), w, h);
         let ws: Vec<_> = words(&s).into_iter().filter(|x| x.1 >= pane).collect();
         assert!(!ws.iter().any(|x| x.0 == "\u{2713}" || x.0 == "14" || x.0 == "16"), "{w}x{h}: {ws:?}");
+        // home's rows have no sentence (group six): a name alone says nothing the page does not, so the pane is empty
         assert!(
-            ws.iter().any(|x| x.0 == "size" && x.4 == [0x88, 0xc0, 0xd0]),
-            "{w}x{h}: the name in the accent: {ws:?}"
+            !ws.iter().any(|x| x.0.starts_with("text") || x.0.starts_with("how large the words")),
+            "{w}x{h}: nothing: {ws:?}"
         );
-        assert!(ws.iter().any(|x| x.0.starts_with("how large the words")), "{w}x{h}: the sentence: {ws:?}");
     }
 }
 

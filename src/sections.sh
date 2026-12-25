@@ -44,7 +44,7 @@ panel_title() {   # panel_title SECTION -> the lines that say what opened the pa
         keyboard) _k=$(kb_active); if [ -n "$_k" ]; then echo "$(panel_col keyboard)$_k $PANEL_SEP $(tln "$(printf '%s\n' $KEYBOARD | grep -c .)" '%s layout' '%s layouts')"; elif [ -n "$KEYBOARD" ]; then echo "$(panel_col keyboard)$KEYBOARD"; else echo "$(panel_col keyboard)$(tl '%s (default)' "${XKB_DEFAULT_LAYOUT:-us}")"; fi ;;
         bar) if [ "$DESKTOP_BAR" != yes ]; then echo "$(panel_col bar)$(tl hidden)"
             else case $BAR_POSITION in left|right) echo "$(panel_col bar)$(tl "$BAR_POSITION")" ;; bottom) echo "$(panel_col bar)$(tl 'at the bottom')" ;; *) echo "$(panel_col bar)$(tl 'at the top')" ;; esac; fi ;;
-        home) echo "$(panel_col home)$(tl 'apps, search and ask')" ;;
+        home) echo "$(panel_col home)$(tl 'apps, search, ask')" ;;
         media) media_title ;;
         notifications) if ! notify_up || [ -n "$(notify_other)" ]; then echo "$(panel_col notifications)$(notify_why_short)"
             elif notify_dnd; then echo "$(panel_col notifications)$(tl 'do not disturb')"
@@ -504,15 +504,15 @@ panel_rows_bar() {   # the place, a check; then the size, the workspaces, the te
         printf -- '-\t%s\tmove default\n' "$(tl 'reset bar order')"   # the page's own action, its last row (#a6-home-redesign, line 132)
     fi
 }
-panel_rows_home() {   # home's settings (v0.193): its apps, its search, and what the composer offers; talk opens its own page in the dialog
-    printf -- '-\tsize\tshow\t||||size\n'   # Home's own text size, under no heading as the bar's (#a5-cascade part b)
-    printf -- '-\tshow\tshow\tapps||||show\n-\tapp spacing\tshow\tapps||||app-spacing\n'
+panel_rows_home() {   # home's settings (v0.193): its apps, its search, and what the composer offers; the model chip is spark's page's (settings_tree::MOVED)
+    printf -- '-\ttext size\tshow\t||||size\n'   # Home's own text size, under no heading, the theme's name for the same look
+    printf -- '-\tshow\tshow\tapps||||show\n-\tspacing\tshow\tapps||||app-spacing\n'
     printf -- '-\tsearch by meaning\tshow\tsearch||||semantic\n'
     printf -- '-\tshow previews\tshow\tsearch||||previews\n'   # what a row shows, by itself, or on Space (#a6-home-redesign)
-    printf -- '-\tclipboard history\tshow\tclipboard||||clipboard\n'
-    printf -- '-\tattach\tshow\task||||attach\n-\tfile types\tshow\task||||types\n-\tmodel\tshow\task||||model\n'
-    [ "$DIALOG_TALK" != yes ] || [ "$(accounts_ai)" = off ] || printf -- '-\ttalk\tshow\task||||talk\n'   # as the composer offers it: its page is the dialog's own
-    [ -n "$(spark_bin)" ] || printf -- '-\t%s\tshow\task||||no-spark\n' "$(tl 'search by meaning, attach, model and talk need spark, which is not here')"
+    printf -- '-\tclipboard history\tshow\tsearch||||clipboard\n'
+    printf -- '-\tattach\tshow\task||||attach\n'
+    [ -z "$(spark_bin)" ] || printf -- '-\tfile types\tshow\task||||types\n'   # what attach takes: no row where nothing attaches
+    printf -- '-\tmodel chip\tshow\t||||model\n'
 }
 panel_rows_layout() {   # the saved layouts with a rename each, what spark also suggested last, the recent ones not saved, then save
     if [ -d "$LAYOUTS_DIR" ] && [ -n "$(ls -A "$LAYOUTS_DIR" 2>/dev/null)" ]; then

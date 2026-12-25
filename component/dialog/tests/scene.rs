@@ -1282,9 +1282,9 @@ fn settings_in_full_screen_are_home_the_list_and_the_lit_settings_page() {
 #[test]
 fn help_is_its_keys_by_group_and_its_group_beside_it_in_full_screen() {
     let mut a = home();
-    a.view = View::Help;
-    a.came_from = vec![View::Home];
-    // the tasks lead (#a4-help-rework): the first key's row lit, its group's keys beside it in full screen
+    a.view = View::HelpPart("keys".into());
+    a.came_from = vec![View::Home, View::Help];
+    // help / keys (group six): the first key's row lit
     let first_key = a
         .picks()
         .iter()
@@ -1293,19 +1293,30 @@ fn help_is_its_keys_by_group_and_its_group_beside_it_in_full_screen() {
     (a.in_list, a.sel) = (true, first_key);
     assert_eq!(kind(&a), Kind::Place);
     let s = scene(&mut a, 600.0, 800.0);
-    let _ = heading(&s, "general"); // the lit key's subject stands in view, the tasks above it scrolled past
+    let _ = heading(&s, "general"); // the lit key's subject stands in view
     let enter = words(&s).into_iter().find(|w| w.0 == "Enter").expect("the key of the first row");
     assert_eq!(enter.3, Size::Small);
     assert!(fills(&s, LIT).iter().any(|f| f.3 == 21.0 && f.1 < 700.0), "a box around a key in the list");
     let wide = scene(&mut a, 1920.0, 1080.0);
     let large: Vec<_> = words(&wide).into_iter().filter(|w| w.3 == Size::Title).map(|w| w.0).collect();
-    assert_eq!(large, ["help"], "help's name alone in large type");
+    assert_eq!(large, ["keys"], "the part's name alone in large type");
     assert!(
         words(&wide).iter().any(|w| w.0 == "Enter" && w.3 == Size::Small && w.1 < 1480.0),
         "the key in the list"
     );
+    assert!(words(&wide).iter().any(|w| w.0 == "keys" && w.1 < 696.0), "keys lit among help's parts");
+    // help itself: home's places at the left with help lit, its parts under its name, the lit part's rows beside
+    a.view = View::Help;
+    a.came_from = vec![View::Home];
+    (a.in_list, a.sel) = (true, 0);
+    let wide = scene(&mut a, 1920.0, 1080.0);
+    let large: Vec<_> = words(&wide).into_iter().filter(|w| w.3 == Size::Title).map(|w| w.0).collect();
+    assert_eq!(large, ["help"], "help's name alone in large type");
     assert!(words(&wide).iter().any(|w| w.0 == "help" && w.1 < 696.0), "help lit among home's places");
-    assert!(words(&wide).iter().any(|w| w.1 > 1480.0), "the lit key's page in the third column");
+    assert!(
+        words(&wide).iter().any(|w| w.0.starts_with("open an app") && w.1 > 1400.0),
+        "the lit part's tasks in the pane"
+    );
 }
 
 /// v0.169: the Calendar starts with today, its weekday small in the accent over its date in large type (the bar
@@ -3821,7 +3832,7 @@ fn the_dialogs_own_switches_are_drawn_and_set_as_every_switch_is() {
         ["\u{25b0}\u{25b0}", "on"],
         "two cells and a word (line 046)"
     );
-    for (view, name) in [(View::Models, "answers"), (View::Talk, "talk")] {
+    for (view, name) in [(View::Connections, "answers"), (View::Connections, "talk")] {
         let mut a = home();
         a.pixels = true;
         a.view = view.clone();
@@ -3831,18 +3842,26 @@ fn the_dialogs_own_switches_are_drawn_and_set_as_every_switch_is() {
         let s = build(&a, &nord(), &m, 600.0, 760.0, &[]);
         assert_eq!(sides(&s, name), usual, "{name}");
         let state = |a: &App| {
-            if view == View::Models {
+            if name == "answers" {
                 a.model_on
             } else {
                 a.talk == spark_dialog::app::Talk::Click
             }
         };
         // the sides as the cells stand, off then on (line 046)
+        // spark's page: the switch's place among its picks
+        let k = a
+            .picks()
+            .iter()
+            .position(|it| {
+                matches!(it, spark_dialog::app::Item::ModelOpt if name == "answers") || matches!(it, spark_dialog::app::Item::TalkOpt if name == "talk")
+            })
+            .unwrap_or_else(|| panic!("{name} among {:?}", a.picks()));
         for (side, on) in [(0, false), (1, true), (1, true), (0, false)] {
-            a.option_at(0, side);
+            a.option_at(k, side);
             assert_eq!((state(&a), &a.view), (on, &view), "{name}: the side clicked, and the page stays");
         }
-        a.light(0);
+        a.light(k);
         a.enter();
         assert!(state(&a), "{name}: Enter turns it over");
     }

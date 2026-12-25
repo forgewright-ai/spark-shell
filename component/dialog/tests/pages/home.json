@@ -1,11 +1,11 @@
 {
   "title": "home",
-  "state": "apps, search and ask",
+  "state": "apps, search, ask",
   "rows": [
     {
       "id": "home:row:size",
       "sign": "blank",
-      "text": "size",
+      "text": "text size",
       "tool": null,
       "more": [],
       "columns": [],
@@ -171,8 +171,7 @@
         "kind": "look",
         "look": "size"
       },
-      "row_kind": "choice",
-      "line": "how large the words in home are."
+      "row_kind": "choice"
     },
     {
       "id": "home:row:show",
@@ -210,13 +209,12 @@
         ],
         "kind": "pick"
       },
-      "row_kind": "choice",
-      "line": "the theme gives icons"
+      "row_kind": "choice"
     },
     {
       "id": "home:row:app-spacing",
       "sign": "blank",
-      "text": "app spacing",
+      "text": "spacing",
       "tool": null,
       "more": [],
       "columns": [],
@@ -249,8 +247,7 @@
         ],
         "kind": "pick"
       },
-      "row_kind": "choice",
-      "line": "how much air stands between the apps."
+      "row_kind": "choice"
     },
     {
       "id": "home:row:semantic",
@@ -276,8 +273,7 @@
           }
         }
       },
-      "row_kind": "switch",
-      "line": "search finds what words mean, not only the words."
+      "row_kind": "switch"
     },
     {
       "id": "home:row:previews",
@@ -313,7 +309,7 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "clipboard",
+      "group": "search",
       "switch": {
         "on": false,
         "turn_on": {
@@ -329,8 +325,7 @@
           }
         }
       },
-      "row_kind": "switch",
-      "line": "home keeps what you copy, to paste it again later."
+      "row_kind": "switch"
     },
     {
       "id": "home:row:attach",
@@ -356,8 +351,7 @@
           }
         }
       },
-      "row_kind": "switch",
-      "line": "a file can go with a question to spark."
+      "row_kind": "switch"
     },
     {
       "id": "home:row:types",
@@ -376,18 +370,18 @@
       ],
       "children": null,
       "group": "ask",
-      "row_kind": "text",
-      "line": "the kinds of file that can go with a question."
+      "end": true,
+      "row_kind": "text"
     },
     {
       "id": "home:row:model",
       "sign": "blank",
-      "text": "model",
+      "text": "model chip",
       "tool": null,
       "more": [],
       "columns": [],
       "children": null,
-      "group": "ask",
+      "group": null,
       "switch": {
         "on": true,
         "turn_on": {
@@ -403,23 +397,7 @@
           }
         }
       },
-      "row_kind": "switch",
-      "line": "spark answers questions here; off, home only finds."
-    },
-    {
-      "id": "home:row:talk",
-      "sign": "opens",
-      "text": "talk",
-      "tool": {
-        "name": "home_talk",
-        "arguments": {}
-      },
-      "more": [],
-      "columns": [],
-      "children": null,
-      "group": "ask",
-      "row_kind": "does",
-      "line": "how you talk to spark: a click on the mic, or off."
+      "row_kind": "switch"
     }
   ],
   "short": [
@@ -431,7 +409,6 @@
     "home:row:clipboard",
     "home:row:attach",
     "home:row:types",
-    "home:row:model",
-    "home:row:talk"
+    "home:row:model"
   ]
 }

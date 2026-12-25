@@ -204,6 +204,11 @@ fn parts(app: &App, item: &Item) -> Option<(String, Control)> {
     if let Some((name, on)) = app.own_switch(item) {
         return Some((spark_theme::lang::tr(name).to_string(), Control::Switch(on)));
     }
+    // spark's model, a pick whose list is a page of its own: the model in use, or none
+    if matches!(item, Item::OpenModels) {
+        let now = app.model_name.clone().unwrap_or_else(|| spark_theme::lang::tr("none").to_string());
+        return Some((spark_theme::lang::tr("model").to_string(), Control::Pick(now)));
+    }
     let row = app.row_ref(item).or_else(|| app.planned_row(item))?;
     Some((row.text.clone(), control(app, row)?))
 }

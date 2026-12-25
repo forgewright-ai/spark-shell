@@ -616,7 +616,8 @@ provide_call_value() {   # provide_call_value ID -- _v the value, _plain the arg
 provide_call_listed() {   # provide_call_listed ID -- the rows the host has are the allowlist, unless the tool is free; false after a refusal.
     # A pick's value is its own tool where it has one (the bar's place, output, input, language), else the step's setter;
     # its own other steps count too (a chosen layout's remove).
-    # A muted row offers only its more and its moves: its tool, step, switch and look do nothing now (the minimized
+    # A typed row's tool (one that asks its fields) takes what is typed in them: its other arguments as the row has them
+    # (home's file types, group six). A muted row offers only its more and its moves: its tool, step, switch and look do nothing now (the minimized
     # windows' sizes on the bar, what needs spark where spark is not)
     PANEL_ROW_MATCHED=''
     case $_th in *f*) return 0 ;; esac
@@ -629,7 +630,7 @@ provide_call_listed() {   # provide_call_listed ID -- the rows the host has are 
             [ -s "$TMP/wall.last" ] || provide_wall_rows > "$TMP/wall.last"
             cat "$TMP/wall.last" >> "$TMP/rows.json"
         fi
-        jq -e -s --arg n "$_name" --argjson a "$_plain" 'any(.[] | ((.rows // [])[] | (if .muted then {more, place} else . end) | .tool, (.more // [])[], (.step // empty | . as $s | $s.values[] | . as $v | if $v.tool != null then $v.tool elif $s.set != null then ($s.set | .arguments[$s.key] = $v.sent) else empty end, ($v.more // [])[]), .switch.turn_on, .switch.turn_off, .place.up, .place.down, .look), .look_back | select(. != null); .name == $n and .arguments == $a)' "$TMP/rows.json" >/dev/null 2>&1 \
+        jq -e -s --arg n "$_name" --argjson a "$_plain" 'any(.[] | ((.rows // [])[] | (if .muted then {more, place} else . end) | .tool, (.more // [])[], (.step // empty | . as $s | $s.values[] | . as $v | if $v.tool != null then $v.tool elif $s.set != null then ($s.set | .arguments[$s.key] = $v.sent) else empty end, ($v.more // [])[]), .switch.turn_on, .switch.turn_off, .place.up, .place.down, .look), .look_back | select(. != null); . as $t | $t.name == $n and ($t.arguments == $a or ((($t.ask // []) | length) > 0 and ($a | with_entries(select(.key as $k | ($t.ask | index([$k])) == null))) == ($t.arguments // {}))))' "$TMP/rows.json" >/dev/null 2>&1 \
             && PANEL_ROW_MATCHED=1
     fi
     [ -n "$_quick$PANEL_ROW_MATCHED" ] || provide_in_use "$sec" "$_name" "${_arg:-$_act}" \

@@ -300,3 +300,22 @@ fn a_moved_switch_turns_through_its_own_section() {
         );
     }
 }
+
+/// Group six: the row each page opens on. Home dialog on text size, spark on model, help on its first part.
+#[test]
+fn group_six_pages_open_on_their_first_row() {
+    let home = page_app("home", &std::fs::read_to_string(format!("{PAGES}/home.json")).unwrap(), 600.0, 834.0);
+    let Item::Row(p, r) = home.picks()[home.sel] else {
+        panic!("{:?}", home.picks()[home.sel])
+    };
+    assert_eq!(home.providers[p].rows.rows[r].text, "text size", "home dialog");
+    let mut spark = page_app("home", &std::fs::read_to_string(format!("{PAGES}/home.json")).unwrap(), 600.0, 834.0);
+    spark.view = View::Connections;
+    spark.rest_light();
+    assert_eq!(spark.picks()[spark.sel], Item::OpenModels, "spark");
+    let mut help = App::new(Config::default(), &[]);
+    help.view = View::Help;
+    help.came_from = vec![View::Home];
+    help.rest_light();
+    assert_eq!(help.picks()[help.sel], Item::HelpPart("apps and windows".into()), "help");
+}

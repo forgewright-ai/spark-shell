@@ -261,9 +261,9 @@ fn every_family_draws_the_same_page_with_its_own_signs() {
     details.apps_activate(spark_dialog::apps::Action::Details("org.mozilla.firefox.desktop".into()));
     details.apps.pending = None;
     details.light(2); // the switch
-                      // what each page shows of the family, at least: the model picker its two choices of asking, an app's details
-                      // its one switch
-    for (name, least, mut app) in [("models", 2, models), ("apps-details", 1, details)] {
+                      // what each page shows of the family, at least: an app's details its one switch; the model's list (group
+                      // six) holds no sign of a family, its check the same in each
+    for (name, least, mut app) in [("models", 0, models), ("apps-details", 1, details)] {
         let stone = symbols(&app);
         for g in [STAR, BANNER] {
             app.glyphs = g;
@@ -563,8 +563,38 @@ fn help_is_a_list_by_subject_with_key_chips() {
     app.view = View::Help;
     app.came_from = vec![View::Home];
     app.in_list = true;
-    // the tasks first by group (#a4-help-rework), the checks, voice, the mouse and touch; then the dialog's keys with
-    // sentences, the desktop's by subject, the words at the prompt; the README last
+    // group six: the common tasks by group, then problems, keys, mouse and touch, voice, the readme
+    assert_eq!(app.items()[0], Item::Heading("common tasks".into()));
+    let parts: Vec<String> = app
+        .items()
+        .iter()
+        .filter_map(|it| match it {
+            Item::HelpPart(k) => Some(k.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        parts,
+        vec![
+            "apps and windows",
+            "files",
+            "connect",
+            "appearance",
+            "sound and display",
+            "calendar and notes",
+            "typing",
+            "system",
+            "problems",
+            "keys",
+            "mouse and touch",
+            "voice"
+        ]
+    );
+    assert_eq!(app.shortcuts(), 52, "34 of the dialog's and 18 of the desktop's");
+    render(&app, "help");
+    // help / keys: the dialog's keys with sentences, the desktop's by subject, the words at the prompt
+    app.view = View::HelpPart("keys".into());
+    app.came_from = vec![View::Home, View::Help];
     let groups: Vec<String> = app
         .items()
         .iter()
@@ -575,18 +605,7 @@ fn help_is_a_list_by_subject_with_key_chips() {
         .collect();
     assert_eq!(
         groups,
-        vec![
-            "apps and windows",
-            "files",
-            "connect",
-            "look",
-            "sound and screen",
-            "time and notes",
-            "words",
-            "the machine",
-            "when something is wrong",
-            "voice",
-            "mouse and touch",
+        [
             "general",
             "files",
             "view",
@@ -598,15 +617,14 @@ fn help_is_a_list_by_subject_with_key_chips() {
             "windows",
             "workspaces",
             "desktop",
-            "prompt",
-            "documentation"
+            "prompt"
         ]
     );
     app.sel = app.picks().iter().position(|it| matches!(it, Item::Key(w, ..) if w == "ask spark")).unwrap();
     assert_eq!(app.selected_line().as_deref(), Some("ask spark \u{b7} Ctrl+Enter"));
-    assert_eq!(app.shortcuts(), 52, "34 of the dialog's and 18 of the desktop's");
-    render(&app, "help");
-    // words typed keep the rows they name, under their subjects, and the note goes
+    // words typed on help keep the rows they name, under their subjects
+    app.view = View::Help;
+    app.came_from = vec![View::Home];
     app.input = "window".into();
     app.in_list = true;
     app.sel = 0;
@@ -633,23 +651,17 @@ fn help_is_a_list_by_subject_with_key_chips() {
 }
 
 #[test]
-fn help_scrolls_past_its_last_row_to_the_note() {
+fn help_holds_its_parts_whole_with_no_note_under_the_fold() {
+    // group six: none cut; the paragraph on changing keys is the README's, not the page's
     let mut app = base();
     app.view = View::Help;
     app.came_from = vec![View::Home];
     app.size = (60, 30);
     app.in_list = true;
-    app.sel = app.picks().len() - 1;
     let (_, _, rows) = drawn(&app);
     let shown = |rows: &Vec<String>, s: &str| rows.iter().any(|r| r.contains(s));
-    assert!(shown(&rows, "more") && !shown(&rows, "change keys"), "the note sits under the fold: {:?}", rows);
-    // Down past the last row scrolls the list, so the note comes into view (the dialog design notes, v0.127.2)
-    for _ in 0..3 {
-        app.down();
-    }
-    let (_, _, rows) = drawn(&app);
-    assert!(shown(&rows, "change keys") && !shown(&rows, "more"), "{:?}", rows);
-    assert_eq!(app.sel, app.picks().len() - 1, "the bar stays on the last row");
+    assert!(!shown(&rows, "more") && !shown(&rows, "change keys"), "{:?}", rows);
+    assert!(shown(&rows, "voice") && shown(&rows, "README"), "{:?}", rows);
 }
 
 #[test]
@@ -1766,28 +1778,27 @@ fn a_sounds_keys_are_a_players() {
 /// Connections says once what is true of all its tools, by Settings' names; a tool that stopped has a row (#146).
 #[test]
 fn connections_say_the_tools_once() {
+    // spark's page (group six): model, answers, runs on, tools, then a gap and the model chip; the tools one fact,
+    // counted, not the sections; a section that stopped keeps its own row
     let mut app = full();
     app.providers[2].dead = Some("its provider exited".into());
     app.view = View::Connections;
     app.came_from = vec![View::Home];
-    let texts: Vec<String> = app
-        .items()
+    let items = app.items();
+    use spark_dialog::app::Item;
+    assert_eq!(items[..4], [Item::OpenModels, Item::ModelOpt, Item::Conn(0), Item::Conn(1)], "{items:?}");
+    let n: usize = app.providers.iter().filter(|p| p.dead.is_none()).map(|p| p.tools.len()).sum();
+    assert_eq!(app.tool_count(), n, "the tools counted, not the sections");
+    let texts: Vec<String> = items
         .into_iter()
         .filter_map(|i| match i {
-            spark_dialog::app::Item::Text(t, _) => Some(t),
+            Item::Text(t, _) => Some(t),
             _ => None,
         })
         .collect();
-    let n: usize = app.providers.iter().filter(|p| p.dead.is_none()).map(|p| p.tools.len()).sum();
-    assert_eq!(
-        texts[0],
-        format!("{} tools \u{b7} this computer, from spark-shell", n),
-        "the tools counted, not the sections"
-    );
     assert!(
-        texts.iter().any(|t| t.contains("windows") && t.contains("theme")),
-        "Settings' names: {:?}",
-        texts
+        !texts.iter().any(|t| t.contains("windows") && t.contains("theme")),
+        "no list of the sections: {texts:?}"
     );
     assert!(texts.iter().any(|t| t.ends_with("stopped: its provider exited")), "{:?}", texts);
 }

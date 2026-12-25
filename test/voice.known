@@ -38,7 +38,6 @@ A	%s changes · nothing done yet
 6	%s takes no action
 6	%s takes on or off
 6	%s takes one name: an exhibition's or a work's
-A	%s tools · this computer, from spark-shell
 4	%s was requested, but the window state did not confirm it; check the window before trying again
 6	%s: %s takes on or off
 6	%s: %s takes on or off (keyboard header)
@@ -140,7 +139,6 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 2	Wi-Fi disconnection recovery was not confirmed
 2,4	Wi-Fi is disconnected; the created profile was removed
 4	WireGuard needs manual addresses; OpenVPN accepts automatic or manual addressing
-3	a file can go with a question to spark.
 6	a full-screen window covers the bar: it takes no keys there
 4	a network manager already runs this machine; another is not installed over it
 4	a new iwd profile for this network exists; its origin is unproven, so it was preserved
@@ -274,7 +272,6 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 6	home --file takes one file
 10	home dialog
 4,10	home did not map; the incomplete launch was stopped
-3	home keeps what you copy, to paste it again later.
 6	home size %s %s Home takes it the next time it opens
 6	home size takes auto, a size from 6 to 40, bigger or smaller
 6	home: calc takes a sum
@@ -282,11 +279,8 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 6	home: spacing takes none, groups or rows
 6	home: types takes file endings: txt md
 3	how large the words are in terminals and home.
-3	how large the words in home are.
 3	how long the screen stays on when nobody uses it.
-3	how much air stands between the apps.
 3	how much of the wallpaper shows through windows.
-3	how you talk to spark: a click on the mic, or off.
 6	idle takes off, or nothing: the idle screen now
 7	install NetworkManager
 6	install takes a gallery name of 40 letters at most
@@ -504,8 +498,6 @@ A	loading…
 6	scale takes a positive decimal
 7	scan a document with %s
 6	screens takes no word
-7	search by meaning, attach, model and talk need spark, which is not here
-3	search finds what words mean, not only the words.
 4	selected Wi-Fi network connected; iwd saved it
 4	selected Wi-Fi network connected; wpa_supplicant keeps it until it restarts, as its file cannot be looked at
 4,6	selected Wi-Fi network connected; wpa_supplicant keeps it until it restarts, as its file takes no changes
@@ -521,7 +513,6 @@ A	loading…
 4	some volumes were unmounted; drive ejection did not complete
 6	spacing takes none, groups or rows
 6	spacing takes none, groups, rows or theme
-3,4	spark answers questions here; off, home only finds.
 3	spark's voice is off: spark voice clear turns it on.
 4	spark-shell %s is spark-shell %s now; the old words go in a later update
 4	spark-shell bar move NAME first, last, left, right, before NAME or after NAME; a NAME is a module (%s) or a group (%s)
@@ -553,7 +544,6 @@ A	loading…
 7	suspend: this machine cannot suspend
 4	sway and %s; logging in on tty1 starts it
 6	takes the login screen away
-10	talk is a page of the dialog: spark-shell dialog talk
 10	template:.config/spark/sv/spark-shell-sound/run:$rd is not a private directory of yours: no sound, and it looks again in a minute
 4	text at %s %s new windows and the bar take it; the pointer %s pixels
 4	text in %s %s from spark-shell on, which installs it; neon until then
@@ -619,7 +609,6 @@ A	loading…
 4	the joined Wi-Fi network is no longer known as this join's; forget it from the networks
 4	the joined Wi-Fi network was removed until wpa_supplicant restarts; forget it from the networks to take it out of its file
 4	the kernel disk identity is unavailable; refresh the devices
-3	the kinds of file that can go with a question.
 4	the layout did not finish; some windows may already be open
 6	the login screen takes the screens at spark-shell on login (sudo)
 10	the look could not be made$(store_said)

@@ -1483,24 +1483,19 @@ fill 60 820 37 1 aeb5c2
 fill 60 801 1 19 aeb5c2
 fill 96 801 1 19 aeb5c2
 text 68 803 Small d8dee9 false "Esc"
-fill 113 800 51 1 8c93a0
-fill 113 820 51 1 8c93a0
-fill 113 801 1 19 8c93a0
-fill 163 801 1 19 8c93a0
-text 121 803 Small 8c93a0 false "Enter"
-text 180 803 Small d8dee9 false "change"
-fill 230 800 37 21 4c525e
-fill 230 800 37 1 aeb5c2
-fill 230 820 37 1 aeb5c2
-fill 230 801 1 19 aeb5c2
-fill 266 801 1 19 aeb5c2
-text 238 803 Small d8dee9 false "← →"
-text 283 803 Small 8c93a0 false "actions"
-fill 340 800 30 1 8c93a0
-fill 340 820 30 1 8c93a0
-fill 340 801 1 19 8c93a0
-fill 369 801 1 19 8c93a0
-text 348 803 Small 8c93a0 false "F9"
+text 113 803 Small d8dee9 false "change"
+fill 163 800 37 21 4c525e
+fill 163 800 37 1 aeb5c2
+fill 163 820 37 1 aeb5c2
+fill 163 801 1 19 aeb5c2
+fill 199 801 1 19 aeb5c2
+text 171 803 Small d8dee9 false "← →"
+text 216 803 Small 8c93a0 false "actions"
+fill 273 800 30 1 8c93a0
+fill 273 820 30 1 8c93a0
+fill 273 801 1 19 8c93a0
+fill 302 801 1 19 8c93a0
+text 281 803 Small 8c93a0 false "F9"
 # pick row 18 lit
 sign 24 26 16 88c0d0 menu
 text 548 28 Small aeb5c2 false "talk"
@@ -1578,24 +1573,19 @@ fill 60 820 37 1 aeb5c2
 fill 60 801 1 19 aeb5c2
 fill 96 801 1 19 aeb5c2
 text 68 803 Small d8dee9 false "Esc"
-fill 113 800 51 1 8c93a0
-fill 113 820 51 1 8c93a0
-fill 113 801 1 19 8c93a0
-fill 163 801 1 19 8c93a0
-text 121 803 Small 8c93a0 false "Enter"
-text 180 803 Small d8dee9 false "change"
-fill 230 800 37 21 4c525e
-fill 230 800 37 1 aeb5c2
-fill 230 820 37 1 aeb5c2
-fill 230 801 1 19 aeb5c2
-fill 266 801 1 19 aeb5c2
-text 238 803 Small d8dee9 false "← →"
-text 283 803 Small 8c93a0 false "actions"
-fill 340 800 30 1 8c93a0
-fill 340 820 30 1 8c93a0
-fill 340 801 1 19 8c93a0
-fill 369 801 1 19 8c93a0
-text 348 803 Small 8c93a0 false "F9"
+text 113 803 Small d8dee9 false "change"
+fill 163 800 37 21 4c525e
+fill 163 800 37 1 aeb5c2
+fill 163 820 37 1 aeb5c2
+fill 163 801 1 19 aeb5c2
+fill 199 801 1 19 aeb5c2
+text 171 803 Small d8dee9 false "← →"
+text 216 803 Small 8c93a0 false "actions"
+fill 273 800 30 1 8c93a0
+fill 273 820 30 1 8c93a0
+fill 273 801 1 19 8c93a0
+fill 302 801 1 19 8c93a0
+text 281 803 Small 8c93a0 false "F9"
 # pick row 19 lit
 sign 24 26 16 88c0d0 menu
 text 548 28 Small aeb5c2 false "talk"
@@ -1677,24 +1667,19 @@ fill 60 820 37 1 aeb5c2
 fill 60 801 1 19 aeb5c2
 fill 96 801 1 19 aeb5c2
 text 68 803 Small d8dee9 false "Esc"
-fill 113 800 51 1 8c93a0
-fill 113 820 51 1 8c93a0
-fill 113 801 1 19 8c93a0
-fill 163 801 1 19 8c93a0
-text 121 803 Small 8c93a0 false "Enter"
-text 180 803 Small d8dee9 false "change"
-fill 230 800 37 21 4c525e
-fill 230 800 37 1 aeb5c2
-fill 230 820 37 1 aeb5c2
-fill 230 801 1 19 aeb5c2
-fill 266 801 1 19 aeb5c2
-text 238 803 Small d8dee9 false "← →"
-text 283 803 Small 8c93a0 false "actions"
-fill 340 800 30 1 8c93a0
-fill 340 820 30 1 8c93a0
-fill 340 801 1 19 8c93a0
-fill 369 801 1 19 8c93a0
-text 348 803 Small 8c93a0 false "F9"
+text 113 803 Small d8dee9 false "change"
+fill 163 800 37 21 4c525e
+fill 163 800 37 1 aeb5c2
+fill 163 820 37 1 aeb5c2
+fill 163 801 1 19 aeb5c2
+fill 199 801 1 19 aeb5c2
+text 171 803 Small d8dee9 false "← →"
+text 216 803 Small 8c93a0 false "actions"
+fill 273 800 30 1 8c93a0
+fill 273 820 30 1 8c93a0
+fill 273 801 1 19 8c93a0
+fill 302 801 1 19 8c93a0
+text 281 803 Small 8c93a0 false "F9"
 # pick row 20 lit
 sign 24 26 16 88c0d0 menu
 text 548 28 Small aeb5c2 false "talk"
@@ -1782,24 +1767,19 @@ fill 60 820 37 1 aeb5c2
 fill 60 801 1 19 aeb5c2
 fill 96 801 1 19 aeb5c2
 text 68 803 Small d8dee9 false "Esc"
-fill 113 800 51 1 8c93a0
-fill 113 820 51 1 8c93a0
-fill 113 801 1 19 8c93a0
-fill 163 801 1 19 8c93a0
-text 121 803 Small 8c93a0 false "Enter"
-text 180 803 Small d8dee9 false "change"
-fill 230 800 37 21 4c525e
-fill 230 800 37 1 aeb5c2
-fill 230 820 37 1 aeb5c2
-fill 230 801 1 19 aeb5c2
-fill 266 801 1 19 aeb5c2
-text 238 803 Small d8dee9 false "← →"
-text 283 803 Small 8c93a0 false "actions"
-fill 340 800 30 1 8c93a0
-fill 340 820 30 1 8c93a0
-fill 340 801 1 19 8c93a0
-fill 369 801 1 19 8c93a0
-text 348 803 Small 8c93a0 false "F9"
+text 113 803 Small d8dee9 false "change"
+fill 163 800 37 21 4c525e
+fill 163 800 37 1 aeb5c2
+fill 163 820 37 1 aeb5c2
+fill 163 801 1 19 aeb5c2
+fill 199 801 1 19 aeb5c2
+text 171 803 Small d8dee9 false "← →"
+text 216 803 Small 8c93a0 false "actions"
+fill 273 800 30 1 8c93a0
+fill 273 820 30 1 8c93a0
+fill 273 801 1 19 8c93a0
+fill 302 801 1 19 8c93a0
+text 281 803 Small 8c93a0 false "F9"
 # pick row 21 lit
 sign 24 26 16 88c0d0 menu
 text 548 28 Small aeb5c2 false "talk"

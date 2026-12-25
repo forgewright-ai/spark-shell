@@ -300,7 +300,7 @@ pub fn kind(app: &App) -> Kind {
         // every folder and a row's steps: kind_of gives each its section's body (v0.182)
         View::Folder(..) | View::Steps(_) => kind_of(app, &app.list_items()),
         View::Dest(d) if d == crate::app::SETTINGS_DEST => kind_of(app, &app.list_items()),
-        View::Section(_) | View::Help | View::Found(..) | View::Models | View::Talk | View::Connections => kind_of(app, &app.list_items()),
+        View::Section(_) | View::Help | View::HelpPart(_) | View::Found(..) | View::Models | View::Talk | View::Connections => kind_of(app, &app.list_items()),
         View::Dest(d) if d == crate::app::WORKSPACE_DEST || d == crate::app::CALENDAR_DEST => kind_of(app, &app.list_items()),
         View::About => kind_of(app, &app.list_items()),
         _ => Kind::Grid,
@@ -345,7 +345,7 @@ fn kind_of(app: &App, items: &[Item]) -> Kind {
         View::Section(_) if items.iter().all(known) => Kind::Page,
         // spark's plan, what it changed, its answer: drawn with the set's rows, as a page's (crate::plan)
         View::Conversation if app.spark_items().is_some() && items.iter().all(known) => Kind::Page,
-        View::Help | View::Found(..) | View::Models | View::Talk | View::Connections if items.iter().all(known) => Kind::Place,
+        View::Help | View::HelpPart(_) | View::Found(..) | View::Models | View::Talk | View::Connections if items.iter().all(known) => Kind::Place,
         View::Dest(d) if d == crate::app::WORKSPACE_DEST && items.iter().all(known) => Kind::Place,
         View::Dest(d) if d == crate::app::CALENDAR_DEST && items.iter().all(known) => Kind::Calendar,
         // About and the clock's settings in a place's rows (v0.176.3: the grid's 20 px lines)
@@ -390,7 +390,8 @@ fn known(it: &Item) -> bool {
             | Item::Here
             | Item::Key(..)
             | Item::HelpGo(..)
-            | Item::HelpAll(..)
+            | Item::HelpPart(_)
+            | Item::Fact(..)
             | Item::StepOf(_)
             | Item::Question(_)
             | Item::Model(_)
@@ -2257,7 +2258,12 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             Item::Key(words, key, go) => Some((help_h(m, room, words, key), help_row(words, key, go.is_none()))),
             // a row of help that opens a page (#a4-help): its words, and its key where the task is one
             Item::HelpGo(_, words, key) => Some((help_h(m, room, words, key), help_row(words, key, false))),
-            Item::HelpAll(_, words) => Some((one, help_row(words, "", false))),
+            // a part of help (group six): its name, and how many rows it opens to
+            Item::HelpPart(k) => Some((
+                one,
+                plain(&spark_theme::lang::tr(k), app.help_part_count(k).map(|n| n.to_string()).unwrap_or_default()),
+            )),
+            Item::Fact(name, value) => Some((one, K::Stated(name.clone(), value.clone()))),
             // a step of spark's plan: the row it changes as it will be, or an action in its words (crate::plan)
             Item::Planned(n) => Some(match app.planned_row(it) {
                 // its options keep clear of what it was, at the row's end: a list that does not fit shows its value alone
@@ -2293,36 +2299,33 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 };
                 Some((one, plain(&words, String::new())))
             }
+            // a model of the model pick's list: the one in use checked, its size at the row's end; one not downloaded dimmed
             Item::Model(i) => app.models.get(*i).map(|(name, state)| {
-                let (sign, said) = match state.as_str() {
-                    "serving" => ("check", "in use"),
-                    "downloaded" => ("blank", "installed"),
-                    _ => ("blank", "not downloaded"),
-                };
-                (one, signed(sign, name, state == "-", spark_theme::lang::tr(said).to_string()))
+                let size = app
+                    .model_info
+                    .get(name)
+                    .map(|f| spark_theme::lang::trf("%s gb", &spark_theme::lang::num(&f[0])))
+                    .unwrap_or_default();
+                let sign = if state == "serving" { "check" } else { "blank" };
+                (one, signed(sign, name, state == "-", size))
             }),
-            // a switch of the dialog's own, drawn as every switch is; talk while spark's voice is off only says so
-            Item::TalkOpt if !app.voice_on => Some((one, signed("", &spark_theme::lang::tr("talk"), true, spark_theme::lang::tr("off").to_string()))),
-            Item::ModelOpt | Item::TalkOpt => choice::of(app, m, it, room, layout::value_stop(m)).map(|(h, c)| (h, K::Choice(c))),
+            // spark's page (group six): what cannot act here is a fact that says why, as every fact
+            Item::TalkOpt if app.own_switch(it).is_none() => {
+                let why = if app.spark_missing() { "needs spark" } else { "needs spark's voice" };
+                Some((one, K::Stated(spark_theme::lang::tr("talk"), spark_theme::lang::tr(why))))
+            }
+            Item::ModelOpt if app.own_switch(it).is_none() => Some((one, K::Stated(spark_theme::lang::tr("answers"), spark_theme::lang::tr("needs spark")))),
+            Item::OpenModels if app.spark_missing() => Some((one, K::Stated(spark_theme::lang::tr("model"), spark_theme::lang::tr("needs spark")))),
+            Item::ModelOpt | Item::TalkOpt | Item::OpenModels => choice::of(app, m, it, room, layout::value_stop(m)).map(|(h, c)| (h, K::Choice(c))),
             Item::Conn(0) => {
-                let at = match &app.server {
-                    Some(s) => spark_theme::lang::trf("your spark server, %s", s),
-                    None => spark_theme::lang::tr("this computer").to_string(),
-                };
-                Some((one, signed("check", &at, false, spark_theme::lang::tr("in use").to_string())))
+                let at = app.server.clone().unwrap_or_else(|| spark_theme::lang::tr("this computer").to_string());
+                Some((one, K::Stated(spark_theme::lang::tr("runs on"), at)))
             }
-            Item::Conn(_) => {
-                let words = spark_theme::lang::tr("another server, a cloud provider");
-                Some((one, signed("blank", &words, true, spark_theme::lang::tr("not yet").to_string())))
-            }
+            Item::Conn(_) => Some((one, K::Stated(spark_theme::lang::tr("tools"), app.tool_count().to_string()))),
             Item::Provider(i) => app
                 .providers
                 .get(*i)
                 .map(|p| (one, plain(&p.label, spark_theme::lang::tr("this computer, spark-shell").to_string()))),
-            Item::OpenModels => {
-                let at = app.server.clone().unwrap_or_else(|| spark_theme::lang::tr("this computer").to_string());
-                Some((one, plain(app.model_name.as_deref().unwrap_or("spark"), at)))
-            }
             // the row that lands a step in the folder shown
             Item::Here => app.picking.as_ref().map(|pk| (one, plain(&pk.what, String::new()))),
             Item::Title(t) => Some((m.px(28.0), K::Words(t.clone(), Size::Main, false, false))),
