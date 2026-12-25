@@ -27,7 +27,8 @@
   queue could not be removed. Adding a printer found on the network
   asks by its name, never its raw address. A printer or scanner
   found more than one way is one row: the driverless printer, the
-  eSCL scanner.
+  eSCL scanner. Two scanners of one name stay two rows, and a USB
+  printer joins a network one only by a serial number both give.
 - A value too long for its column keeps the row's size and wraps,
   in the page and in the pane beside it; an address breaks at its
   slashes, never cut.
