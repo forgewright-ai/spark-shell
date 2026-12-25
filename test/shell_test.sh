@@ -7436,8 +7436,8 @@ CASES
         rm -f "$HOME/spark.argv"; st=0; out=$(pb $_v 2>&1) || st=$?
         [ "$st" = 1 ] && [ "$out" = "spark-shell bar: ${_v%% *} $_bu1" ] && [ ! -e "$HOME/spark.argv" ] || _ws="$_ws [$_v: $st $out]"
     done
-    rm -f "$HOME/spark.argv"; out=$(pb make the clock bigger 2>&1) || :
-    { [ "$(printf '%s\n' "$out" | sed -n 1p)" = "panel> make the clock bigger" ] && grep -qx "do this on the desktop: make the clock bigger" "$HOME/spark.argv"; } || _ws="$_ws [a sentence: $out]"
+    rm -f "$HOME/spark.argv"; out=$(pb quiet please 2>&1) || :
+    { [ "$(printf '%s\n' "$out" | sed -n 1p)" = "panel> quiet please" ] && grep -qx "do this on the desktop: quiet please" "$HOME/spark.argv"; } || _ws="$_ws [a sentence: $out]"
     mv "$H/spark.keep" "$H/.local/bin/spark"; rm -f "$HOME/spark.argv"
     [ -z "$_ws" ] && [ "$(cksum < "$cfg")" = "$_c0" ] \
         && ok "bar words item 1: bar pin volume, pin the volume please, unpin, hide, gauge, labels, text and show with other words are refused with the usage line and exit 1, never sent to the model, nothing written; a sentence that begins with another word still goes to the words path" || bad "bar old verbs and words" "$_ws | $(grep '^BAR_' "$cfg")"
@@ -14853,7 +14853,7 @@ if command -v ssh-keygen >/dev/null 2>&1; then
     bwup() {
         st=0
         if [ -n "$_bwreal" ]; then out=$(sh "$C" update 2>&1) || st=$?; return; fi
-        out=$( _bwe=$(tr -d '\r"' < "$_bcf" | grep -E '^BAR_(PINS|HIDE|ORDER|GAUGES|OVERFLOW)=' || :)
+        out=$( _bwe=$(cat "$_bcf" 2>/dev/null | tr -d '\r"' | grep -E '^BAR_(PINS|HIDE|ORDER|GAUGES|OVERFLOW)=' || :)
             BAR_PINS=out BAR_HIDE='' BAR_OVERFLOW='media due pad light bt lan wifi kb bat mic out'
             while IFS= read -r _l; do [ -z "$_l" ] || eval "${_l%%=*}=\${_l#*=}"; done <<BWE
 $_bwe
@@ -14878,7 +14878,7 @@ BWE
         || bad "bar words update b" "st=$st $(printf '%s\n' "$out" | tail -n 4) | st2=$st2 $(printf '%s\n' "$out2" | tail -n 2) | $(grep '^BAR_' "$_bcf")"
     # c. a config with Windows line ends holding the old codes, which the old tree reads
     bwc c; sh "$C" on terminal --yes >/dev/null 2>&1 || :
-    { sed 's/$/\r/' "$_bcf"; printf 'BAR_PINS="out mic"\r\nBAR_HIDE=lan\r\n'; } > "$_bcf.cr"; mv "$_bcf.cr" "$_bcf"
+    { [ ! -e "$_bcf" ] || sed 's/$/\r/' "$_bcf"; printf 'BAR_PINS="out mic"\r\nBAR_HIDE=lan\r\n'; } > "$_bcf.cr"; mv "$_bcf.cr" "$_bcf"
     bwup; st2=0; out2=$(sh "$C" home 2>&1) || st2=$?
     [ "$st:$st2" = 0:0 ] && [ "$(printf '%s\n' "$out" | sed -n 1p)" = "$_bwfirst" ] && ! printf '%s\n' "$out" "$out2" | grep -q "in $_bcf:" \
         && [ "$(printf '%s\n' "$out" | wc -l)" -gt 1 ] && tr -d '\r' < "$_bcf" | grep -qx 'BAR_PINS="volume microphone"' && tr -d '\r' < "$_bcf" | grep -qx 'BAR_HIDE=wired' \
