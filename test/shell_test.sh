@@ -6793,7 +6793,7 @@ _rs=$(_rsr y); _rsn=$(_rsr n)
 [ "$_rs" = "
 Set up: the terminal, the desktop and the login screen.
 Restart to reach the login screen.
-restart now? [Y/n] could not: Call to Reboot failed: Access denied
+restart now? [Y/n] could not restart: Call to Reboot failed: Access denied
 Restart to reach the login screen.
 rc=0" ] && [ "$_rsn" = "
 Set up: the terminal, the desktop and the login screen.
