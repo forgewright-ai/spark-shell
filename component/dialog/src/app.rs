@@ -387,9 +387,9 @@ const WORKSPACE_SAYS: [&str; 13] = [
     "layout_restore",
     "layout_add",
 ];
-/// Settings: 17 pages in four groups (#a6-home-redesign, line 136): a section each, or several on one page
+/// Settings: 16 pages in four groups (#a6-home-redesign, line 136): a section each, or several on one page
 /// (settings_tree), then spark, which was connections. Each page by its first section's label.
-pub const SETTINGS: [(&str, &str, &str); 17] = [
+pub const SETTINGS: [(&str, &str, &str); 16] = [
     ("theme", "theme", "palette, wallpaper and text"),
     ("display", "display", "screens, brightness, idle and lock"),
     ("bar", "bar", "the status bar"),
@@ -399,13 +399,14 @@ pub const SETTINGS: [(&str, &str, &str); 17] = [
     ("lan", "network", "wired, VPN and firewall"),
     ("out", "sound", "output, microphone and media"),
     ("storage", "storage", "drives and free space"),
-    ("keyboard", "input", "keyboard, mouse and touchpad"),
+    ("keyboard", "input", "keyboard, mouse, touchpad"),
     ("printers", "printing", "printers and scanners"),
     ("notifications", "notifications", "do not disturb, the last few"),
     ("power", "power", "lock, suspend, restart"),
     ("accounts", "accounts", "people, passwords, AI access"),
-    ("clock", "date & time", "time zone and the time"),
-    ("language", "language & region", "words, dates and units"),
+    // the clock's settings and the language on one page (the owner, 2026-12-24: "Why so many levels and the empty
+    // screen?"), the page the Calendar's time row opens too
+    ("clock", "time & language", "time zone, time format, language"),
     ("connections", "spark", "tools, the model and talk"),
 ];
 
@@ -3766,7 +3767,10 @@ impl App {
                 if !list.is_empty() || shape.lead {
                     list.push(Item::Blank);
                 }
-                list.push(Item::Heading(r.group.clone().unwrap_or_default()));
+                // a group with no name is air alone: the layouts you chose stand apart from the rest
+                if r.group.as_deref().is_some_and(|g| !g.is_empty()) {
+                    list.push(Item::Heading(r.group.clone().unwrap_or_default()));
+                }
             }
             list.push(Item::Folder(i));
         }
@@ -7120,13 +7124,14 @@ impl App {
                 id: format!("{id}:value:{}", v.sent),
                 sign: if k == st.at { "check" } else { "blank" }.to_string(), // as every list of choices marks the one in use
                 text: v.shown.clone(),
-                also: String::new(),
+                // a value with words beside it is found by its own name too (a layout's br, a zone's America/Chicago)
+                also: if v.columns.is_empty() { String::new() } else { v.sent.clone() },
                 // the one in use calls nothing: Enter on it goes back (a setter run for no change can repaint or ask)
                 tool: if k == st.at { None } else { st.call_at(k) },
-                more: vec![],
-                columns: vec![],
+                more: v.more.clone(),
+                columns: v.columns.clone(),
                 children: None,
-                group: None,
+                group: v.group.clone(),
                 step: None,
                 switch: None,
                 place: None,

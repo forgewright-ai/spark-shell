@@ -140,7 +140,7 @@ fn full_screen_is_the_parents_list_the_page_and_the_next_level() {
             .any(|f| f.0 == 0.0 && f.2 == 696.0 && f.1 <= bar.2 && f.1 + f.3 > bar.2),
         "bar lit there"
     );
-    assert!(words(&wide).iter().any(|w| w.0 == "language & region" && w.1 < 696.0), "the settings' list");
+    assert!(words(&wide).iter().any(|w| w.0 == "time & language" && w.1 < 696.0), "the settings' list");
     let title = words(&wide).into_iter().find(|w| w.0 == "bar" && w.1 > 696.0).unwrap_or_else(|| {
         panic!(
             "the page's name: {:?}",
@@ -446,7 +446,7 @@ fn a_long_list_a_pick_opens_fills_its_pane() {
             serde_json::json!({"id": format!("clock:zone:R{}/C{k:03}", k / 50), "sign": if k == 0 { "check" } else { "blank" },
                 "text": format!("city {k:03}"), "also": format!("R{}/C{k:03}", k / 50), "group": format!("region {}", k / 50),
                 "columns": ["10:00"], "more": [], "children": null, "back": true,
-                "tool": if k == 0 { serde_json::Value::Null } else { serde_json::json!({"name": "clock_zone", "arguments": {"zone": format!("{k}")}}) }})
+                "tool": if k == 0 { serde_json::Value::Null } else { serde_json::json!({"name": "time_zone", "arguments": {"zone": format!("{k}")}}) }})
         })
         .collect();
     let zones = spark_dialog::model::rows(&serde_json::json!({"title": "time zone", "rows": zones}).to_string()).unwrap();
@@ -479,5 +479,47 @@ fn a_long_list_a_pick_opens_fills_its_pane() {
             more.2
         );
         assert!(names.len() > 12, "{w}x{h}: {} names", names.len());
+    }
+}
+
+#[test]
+fn a_pick_of_hundreds_lists_in_its_pane_from_the_one_in_use() {
+    // the layout pick (input, 2026-12-24): yours first, then every layout after air alone; 600 values, the one in use
+    // deep in a long list when a zone is; the pane draws the options, the value column beside, and counts the rest
+    let values: Vec<serde_json::Value> = (0..600)
+        .map(|k| {
+            let group = if k < 2 { serde_json::Value::Null } else if k < 300 { serde_json::json!("") } else { serde_json::json!(format!("region {}", k / 100)) };
+            serde_json::json!({"shown": format!("name {k:03}"), "sent": format!("c{k:03}"), "columns": [format!("c{k:03}")], "group": group,
+                "more": if k < 2 { serde_json::json!([{"name": "keyboard_remove", "arguments": {"layout": format!("c{k:03}")}, "said": "remove"}]) } else { serde_json::json!([]) }})
+        })
+        .collect();
+    for (now, first) in [(1usize, "name 000"), (305, "name 300"), (450, "name 450")] {
+        let mut a = bar_page();
+        let kb = a.providers.iter().position(|p| p.label == "clock").unwrap();
+        a.providers[kb].rows = spark_dialog::model::rows(
+            &serde_json::json!({"title": "keyboard", "rows": [
+                {"id": "keyboard:row:layout", "sign": "blank", "text": "layout", "row_kind": "choice",
+                 "step": {"values": values, "at": now, "set": {"name": "keyboard_use", "arguments": {}}, "key": "layout", "kind": "pick"}}
+            ]})
+            .to_string(),
+        )
+        .unwrap();
+        let step = a.providers[kb].rows.rows[0].step.as_ref().expect("600 values are a pick, not cut at 64");
+        assert_eq!(step.values.len(), 600);
+        assert_eq!(step.values[0].columns, ["c000"]);
+        assert_eq!(step.values[2].group.as_deref(), Some(""));
+        assert_eq!(step.values[0].more.len(), 1, "a chosen one carries its remove");
+        a.came_from = vec![View::Home, View::Dest(SETTINGS_DEST)];
+        a.view = View::Section(kb);
+        (a.in_list, a.sel, a.list_keys) = (true, 0, true);
+        let s = at(&mut a, 1920.0, 1080.0);
+        let ws = words(&s);
+        let more = ws.iter().find(|x| x.0.ends_with(" more")).unwrap_or_else(|| panic!("no more line: {ws:?}"));
+        let names: Vec<_> = ws.iter().filter(|x| x.0.starts_with("name ") && x.1 > 1400.0).collect();
+        let n: usize = more.0.trim_end_matches(" more").parse().unwrap();
+        assert_eq!(names.len() + n, 600, "{} drawn and {n} more", names.len());
+        assert!(names.iter().any(|x| x.0 == first), "at {now}, from {first}: {:?}", names.first());
+        assert!(names.iter().any(|x| x.0 == format!("name {now:03}")), "the one in use is drawn");
+        assert!(ws.iter().any(|x| x.0 == "c000" || x.0 == format!("c{now:03}")), "the code beside the name");
     }
 }

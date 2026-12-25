@@ -197,7 +197,7 @@ pub(super) fn draw(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) -
         let page = app.parent_level().and_then(|l| title(app, pen, &l)).map(|t| t.0);
         let at = page.map_or(on.clone(), |p| format!("{p} \u{b7} {on}"));
         let head = pick_head(app, pen, next, &name, Some(&at));
-        pane(app, pen, next, head, opts, &format!("columns\u{1f}options\u{1f}{:?}", app.view));
+        options_pane(app, pen, next, head, opts, &format!("columns\u{1f}options\u{1f}{:?}", app.view));
         return true;
     }
     // one shaded pane under the accent's rule, whatever row is lit (rule B 10)
@@ -248,7 +248,7 @@ fn wide(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind, level: Optio
     };
     if let Some((name, _, opts)) = lit_options(app) {
         let head = pick_head(app, pen, next, &name, None);
-        pane(app, pen, next, head, opts, &key);
+        options_pane(app, pen, next, head, opts, &key);
         return;
     }
     next_level(app, pen, next, k, items);
@@ -392,8 +392,9 @@ fn sentence(m: &Metrics, lines: Vec<String>) -> Vec<Row> {
     rows
 }
 
-/// A pane: its rows, still, then its actions under them, a click away.
-fn pane(app: &App, pen: &mut Pen, area: Area, rows: Vec<Row>, acts: Vec<Act>, key: &str) {
+/// A pick's pane: its head, still, then its options to the pane's foot, a click away.
+fn options_pane(app: &App, pen: &mut Pen, area: Area, rows: Vec<Row>, opts: Vec<Act>, key: &str) {
+    let m = *pen.m;
     let mark = pen.hits.len();
     let used = list(
         pen,
@@ -407,7 +408,12 @@ fn pane(app: &App, pen: &mut Pen, area: Area, rows: Vec<Row>, acts: Vec<Act>, ke
         },
     );
     pen.hits.truncate(mark);
-    acts_under(app, pen, area, &rows, used, acts, key);
+    let h: f64 = rows.iter().map(|r| r.h).sum::<f64>() - used;
+    let below = Area {
+        top: (area.top + h + m.px(24.0)).min(area.bottom),
+        ..area
+    };
+    frame::options_list(app, pen, below, opts, key);
 }
 
 /// What full screen says of a row with no level under it: its name, small in the accent; its sentence; what its page

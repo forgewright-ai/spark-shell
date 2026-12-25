@@ -1,5 +1,5 @@
 //! The pages no row of home leads to, found by the line (#a6-home-redesign, line 125): category mappings, export
-//! palette, a theme's parts, an app's technical details, the clock's sync and the clipboard. Each is a page result,
+//! palette, a theme's parts, an app's technical details and the clipboard. Each is a page result,
 //! with what it is for; Enter opens it where it lives.
 use crate::app::{App, Item, View};
 
@@ -11,21 +11,16 @@ pub enum Sub {
     Parts,
     /// An app's technical details, by the app's id: its name and "technical" typed.
     Technical(String),
-    Sync,
     Clipboard,
 }
 
 /// Each page's name and what it is for, as search reads them.
-const NAMED: [(Sub, &str, &str); 5] = [
+const NAMED: [(Sub, &str, &str); 4] = [
     (Sub::Mappings, "category mappings", "apps categories map"),
     (Sub::Export, "export palette", "theme colors terminal"),
     (Sub::Parts, "theme parts", "what the theme includes"),
-    (Sub::Sync, "clock sync", "time network ntp"),
     (Sub::Clipboard, "clipboard", "copied history paste"),
 ];
-
-/// The clock's sync row among its settings (src/rows.sh).
-const SYNC_ROW: &str = "clock:row:sync";
 
 impl Sub {
     /// The page's name, as the result row says it.
@@ -83,14 +78,6 @@ impl App {
             Sub::Technical(id) => {
                 self.go(View::Apps);
                 self.apps_activate(crate::apps::Action::Technical(id));
-            }
-            // the clock's settings with sync lit once its rows come
-            Sub::Sync => {
-                if let Some(p) = section(self, "clock") {
-                    self.open_children(p, "spark-shell://clock/rows/settings");
-                    self.in_list = true;
-                    self.keep_lit = Some(SYNC_ROW.to_string());
-                }
             }
             // the theme in use is not said in its section's rows: its page, where both are a row away
             Sub::Export | Sub::Parts => {

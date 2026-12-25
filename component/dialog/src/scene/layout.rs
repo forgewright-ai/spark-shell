@@ -64,8 +64,8 @@ impl Pen<'_> {
 }
 
 /// The "N more" line's height under a cut list, and its baseline from the list's foot (line 070).
-const MORE_FOOT: f64 = 24.0;
-const MORE_BASE: f64 = 17.0;
+pub(super) const MORE_FOOT: f64 = 24.0;
+pub(super) const MORE_BASE: f64 = 17.0;
 /// The lit row's bar at the list's edge (line 068).
 const LIT_BAR: f64 = 3.0;
 /// The chevron's box at the desk's size: its stroke reaches 12 of its 16 (line 027).

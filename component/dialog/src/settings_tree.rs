@@ -1,4 +1,4 @@
-//! Settings in 17 pages (#a6-home-redesign, lines 136 to 145, the founder's merges of 2026-12-17): a merged page holds
+//! Settings in 16 pages (#a6-home-redesign, lines 136 to 145, the founder's merges of 2026-12-17): a merged page holds
 //! the sections it took in, each under its own name as a heading. Nothing is removed: every section keeps its rows,
 //! its tools and its gating; only the page it is shown on changes.
 use crate::app::{App, View, SETTINGS};
@@ -52,8 +52,12 @@ pub fn held(label: &str) -> Option<&'static [&'static str]> {
     HELD.iter().find(|(l, _)| *l == label).map(|(_, s)| *s)
 }
 
-/// The settings page that shows a section: its label. A section of no merged page is its own page.
+/// The settings page that shows a section: its label. A section of no merged page is its own page; the language is a
+/// row of time & language, the clock's page.
 pub fn page_of(section: &str) -> &str {
+    if section == "language" {
+        return "clock";
+    }
     HELD.iter().find(|(_, s)| s.contains(&section)).map_or(section, |(l, _)| l)
 }
 
@@ -125,7 +129,8 @@ impl App {
         if label == "connections" {
             return Some(View::Connections);
         }
-        // date & time: the clock's settings, the page the Calendar's time row opens (one page, two doors)
+        // time & language: the clock's settings and the language, the page the Calendar's time row opens (one page, two
+        // doors)
         if label == "clock" {
             return self
                 .page_sections(label)
@@ -190,10 +195,10 @@ pub fn also(i: usize) -> String {
 mod tests {
     use super::*;
 
-    /// Line 136: 16 pages, and date & time since 2026-12-23; every section of today's 24 pages on one of them or under one.
+    /// Line 136: 16 pages, time & language since 2026-12-24; every section of today's 24 pages on one of them or under one.
     #[test]
-    fn settings_are_seventeen_pages_holding_every_section() {
-        assert_eq!(SETTINGS.len(), 17);
+    fn settings_are_sixteen_pages_holding_every_section() {
+        assert_eq!(SETTINGS.len(), 16);
         let before = [
             "theme",
             "display",
@@ -242,6 +247,7 @@ mod tests {
         assert_eq!(held("accounts"), Some(&["passwords", "accounts"][..]));
         assert_eq!(page_of("mic"), "out");
         assert_eq!(page_of("wifi"), "wifi");
+        assert_eq!(page_of("language"), "clock", "a row of time & language");
         assert_eq!(moved("home:row:talk"), Some("connections"));
     }
 }

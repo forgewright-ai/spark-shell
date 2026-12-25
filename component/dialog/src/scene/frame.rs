@@ -684,16 +684,106 @@ pub(super) fn row(app: &App, pen: &Pen, p: usize, r: &model::Row, room: f64) -> 
 /// The options of a setting's row, as actions: each one a click away, the one in use checked; for a value between two
 /// words, those words and the value.
 pub(super) fn options(app: &App, item: &Item, n: usize) -> Vec<Act> {
-    super::choice::opts(app, item)
-        .into_iter()
-        .map(|(words, k, on)| Act::Do {
+    // a long list's values carry their words beside them and their group (a zone's time and region, a layout's xkb
+    // name, the ones you chose apart): its pane says them as its list page does
+    let values = app.row_ref(item).and_then(|r| r.step.as_ref()).map(|st| st.values.clone()).unwrap_or_default();
+    let mut out = vec![];
+    let mut group: Option<String> = None;
+    for (words, k, on) in super::choice::opts(app, item) {
+        let v = values.get(k);
+        if let Some(g) = v.and_then(|v| v.group.clone()).filter(|g| group.as_ref() != Some(g)) {
+            if !out.is_empty() {
+                out.push(Act::Gap);
+            }
+            if !g.is_empty() {
+                out.push(Act::Head(g.clone()));
+            }
+            group = Some(g);
+        }
+        out.push(Act::Do {
             words,
             key: String::new(),
-            value: String::new(),
+            value: v.and_then(|v| v.columns.first().cloned()).unwrap_or_default(),
             on,
             target: Some(Target::Option(n, k)),
-        })
-        .collect()
+        });
+    }
+    out
+}
+
+/// A pick's options in its pane, under its name: a click on one sets it. A list longer than the pane fills it to the
+/// foot and says how many it does not show ("401 more"); it starts at the heading of the one in use where that one
+/// would stand past the foot, so the one in use is in view (the time zone's America).
+pub(super) fn options_list(app: &App, pen: &mut Pen, area: Area, acts: Vec<Act>, key: &str) {
+    let m = *pen.m;
+    let checks = acts.iter().any(|a| matches!(a, Act::Do { on: true, .. }));
+    let (mut rows, mut targets): (Vec<Row>, Vec<Option<Target>>) = acts.into_iter().map(|a| act_row(app, &m, a, checks)).unzip();
+    let shape = if checks { Shape { pad: CHECKED_PAD, ..STILL } } else { STILL };
+    let area = Area {
+        top: area.top + m.px(4.0),
+        ..area
+    };
+    let one = |r: &Row| matches!(r.k, K::One { .. });
+    let total = rows.iter().filter(|r| one(r)).count();
+    let fits = rows.iter().map(|r| r.h).sum::<f64>() <= area.bottom - area.top + 0.5;
+    let room = if fits {
+        area
+    } else {
+        Area {
+            bottom: area.bottom - m.px(super::layout::MORE_FOOT),
+            ..area
+        }
+    };
+    if !fits {
+        if let Some(on) = rows.iter().position(|r| matches!(&r.k, K::One { sign: "check", .. })) {
+            if rows[..=on].iter().map(|r| r.h).sum::<f64>() > room.bottom - room.top {
+                // from its group's heading; where the group is longer than the room, from the checked one itself
+                let head = rows[..on].iter().rposition(|r| matches!(r.k, K::Head(..))).unwrap_or(on);
+                let from = if rows[head..=on].iter().map(|r| r.h).sum::<f64>() > room.bottom - room.top {
+                    on
+                } else {
+                    head
+                };
+                rows.drain(..from);
+                targets.drain(..from);
+            }
+        }
+    }
+    let off = list(
+        pen,
+        &rows,
+        ListSpec {
+            area: room,
+            lit: None,
+            shape,
+            scroll: 0,
+            key: format!("{key}\u{1f}options"),
+        },
+    );
+    let shown = super::layout::drawn(&m, &rows, room, shape, off);
+    let mut y = room.top - off;
+    let mut drawn = 0;
+    for ((r, t), shown) in rows.iter().zip(targets).zip(shown) {
+        let (top, h) = (y, r.h);
+        y += h;
+        drawn += usize::from(shown && one(r));
+        let (a, b) = (top.max(room.top), (top + h).min(room.bottom));
+        if let Some(t) = t.filter(|_| shown && b > a) {
+            pen.hit(room.from, a, room.to - room.from, b - a, t);
+        }
+    }
+    if drawn < total {
+        let words = spark_theme::lang::trf("%s more", &(total - drawn).to_string());
+        let muted = pen.t.muted;
+        pen.text(
+            room.left + m.px(shape.pad),
+            room.bottom + m.px(super::layout::MORE_BASE),
+            &words,
+            Size::Small,
+            muted,
+            false,
+        );
+    }
 }
 
 /// The actions the key bar names for the row lit, as rows (a theme's page: details, wallpaper, palette): each group's

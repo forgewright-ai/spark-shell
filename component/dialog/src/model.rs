@@ -177,6 +177,13 @@ pub struct StepValue {
     /// The call that sets this value, where it has its own (the bar's place: bar_top, bar_off); its question is the
     /// call's, as a row's tool's is. None: the step's own tool, with the value under its key.
     pub tool: Option<Call>,
+    /// What its row in the list says beside its name: a layout's xkb name, the time in a zone.
+    pub columns: Vec<String>,
+    /// The heading it stands under in the list (a zone's region); an empty one is air alone (the layouts you chose
+    /// stand apart from the rest). None: under the value before it.
+    pub group: Option<String>,
+    /// Its own other steps, on F9 in the list (a layout you chose: remove).
+    pub more: Vec<Call>,
 }
 
 /// What a value looks like: a typeface by its family, or signs in the text's own face.
@@ -378,6 +385,9 @@ pub const STEP_CELLS: usize = 16;
 /// The most letters a step value's words have: a machine's name of a device whole (the drawer cuts it past 26 letters,
 /// rule B 3; the list it opens shows it whole).
 const SHOWN_MOST: usize = 96;
+/// A pick lists every value its list holds, as its own page in the window and in full screen's pane: every keyboard
+/// layout xkb knows (600) or every time zone (419). Any other step is a few values drawn in its row.
+const PICK_MOST: usize = 1024;
 
 /// A step: every value as shown and as sent, the one in use, the tool and its argument; a value far too
 /// long, a list too long or an index past its end is no step. Lengths are in letters, never bytes, so a word with
@@ -386,6 +396,7 @@ const SHOWN_MOST: usize = 96;
 /// the whole row was dropped, so paper size, paper type and color stood blank).
 fn step(v: Option<&Value>, names: bool) -> Option<Step> {
     let v = v?;
+    let pick = v.get("kind").and_then(Value::as_str) == Some("pick");
     let word = |k: usize, d: &str| {
         v.get("words")
             .and_then(Value::as_array)
@@ -406,6 +417,17 @@ fn step(v: Option<&Value>, names: bool) -> Option<Step> {
                 sent: x.get("sent")?.as_str()?.to_string(),
                 specimen: specimen(x),
                 tool: x.get("tool").and_then(call),
+                columns: x
+                    .get("columns")
+                    .and_then(Value::as_array)
+                    .map(|a| a.iter().filter_map(Value::as_str).map(scrub).take(2).collect())
+                    .unwrap_or_default(),
+                group: x.get("group").and_then(Value::as_str).map(scrub),
+                more: x
+                    .get("more")
+                    .and_then(Value::as_array)
+                    .map(|a| a.iter().filter_map(call).take(8).collect())
+                    .unwrap_or_default(),
             })
         })
         .collect::<Option<_>>()?;
@@ -425,7 +447,7 @@ fn step(v: Option<&Value>, names: bool) -> Option<Step> {
         None => key_ok && values.iter().enumerate().all(|(k, v)| v.tool.is_some() || k == at),
     };
     let ok = !values.is_empty()
-        && values.len() <= 64
+        && values.len() <= if pick { PICK_MOST } else { 64 }
         && at < values.len()
         && values.iter().all(|v| {
             !v.shown.is_empty() && letters(&v.shown) <= SHOWN_MOST && !v.sent.is_empty() && v.sent.len() <= 32 && !v.sent.chars().any(char::is_control)
@@ -704,7 +726,7 @@ const OWN_WORDS: [&str; 25] = [
 ];
 
 /// Picks whose values are the machine's names (the sound devices): never translated, as their rows were not.
-const OWN_VALUES: [&str; 2] = ["out:row:output", "mic:row:input"];
+const OWN_VALUES: [&str; 4] = ["out:row:output", "mic:row:input", "keyboard:row:layout", "clock:row:zone"];
 
 /// A row's fixed words in the person's language: its text (unless the row is the person's own), its columns and its group.
 fn said(r: &mut Row) {

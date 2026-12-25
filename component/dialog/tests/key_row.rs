@@ -342,10 +342,9 @@ fn enter_says_the_rows_own_verb() {
         .collect();
     assert!(gone.is_empty(), "Enter's words that go: {gone:#?}");
     for (page, row, word) in [
-        ("keyboard", "add a layout", "add"),
         ("clock", "new timer", "start"),
         ("clock", "stopwatch", "start"),
-        ("language", "language", "opens: open"),
+        ("keyboard", "layout", "opens: open"),
         ("about", "project", "open"),
         ("reminders", "new reminder", "add"),
     ] {
@@ -642,7 +641,7 @@ fn a_look_lit_in_full_screen_says_its_name_and_sentence_and_lists_nothing() {
 /// Rule 10: a pick's pane starts as every row's does, its name in the accent and its sentence, then its options; turned,
 /// its context line ("bar", a dot, "top") under the name too.
 #[test]
-fn a_picks_pane_says_its_name_and_sentence_over_its_options() {
+fn a_picks_pane_says_its_name_over_its_options() {
     for (w, h, pane) in [(1920.0, 1080.0, 1480.0), (1200.0, 1920.0, 640.0)] {
         let s = frame(&mut lit("bar", "place"), w, h);
         let ws: Vec<_> = words(&s).into_iter().filter(|x| x.1 >= pane && x.2 > 90.0).collect();
@@ -650,12 +649,10 @@ fn a_picks_pane_says_its_name_and_sentence_over_its_options() {
             .iter()
             .find(|x| x.0 == "place" && x.4 == [0x88, 0xc0, 0xd0])
             .unwrap_or_else(|| panic!("{w}x{h}: the name: {ws:?}"));
-        let said = ws
-            .iter()
-            .find(|x| x.0.starts_with("hidden: Super+Space"))
-            .unwrap_or_else(|| panic!("{w}x{h}: the sentence: {ws:?}"));
+        // the place list has no line at its foot or above it (2026-12-24): the name, then the options
+        assert!(!ws.iter().any(|x| x.0.starts_with("hidden: Super+Space")), "{w}x{h}: no sentence: {ws:?}");
         let top = ws.iter().find(|x| x.0 == "top").unwrap_or_else(|| panic!("{w}x{h}: the options: {ws:?}"));
-        assert!(name.2 < said.2 && said.2 < top.2, "{w}x{h}: name, sentence, options: {ws:?}");
+        assert!(name.2 < top.2, "{w}x{h}: name, options: {ws:?}");
         if w < 1600.0 {
             assert!(ws.iter().any(|x| x.0 == "bar \u{b7} top"), "{w}x{h}: the context line: {ws:?}");
         }
