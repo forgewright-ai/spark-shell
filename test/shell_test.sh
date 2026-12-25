@@ -15106,10 +15106,47 @@ done
 _o=$(T day --dry-run) && _o2=$(T back --dry-run) || _n="$_n day"; _o3=$(sh "$SH" panel theme delete hill --dry-run 2>&1 </dev/null) && _n="$_n panel"
 [ -z "$_n" ] && [ "$_o3" = 'theme: a step takes no --dry-run, so nothing was done' ] && [ "$(find "$HOME/.config" "$HOME/.local/state" -type f -exec cksum {} + | sort | cksum)" = "$_was" ] \
     && ok "--dry-run: a theme and back show what they would change; every other verb, and a step of the panel, refuses; not a byte written" || bad "theme dry-run" "$_n $_o3"
+# a lock is there with its pid or not there: a maker held back between the two, as by a disk that stalls, let a second
+# writer in after half a second, and one change was lost without a word (#477). The real functions, the holding back put in
+_lkd=$H/lockmake; rm -rf "$_lkd"; mkdir -p "$_lkd/bin"
+cat > "$_lkd/two" <<'LOCK'
+CONFIG_DIR=$2 STATE_DIR=$2 PALETTE_DIR=$2 NOTES_DIR=$2 ROOT='' TMP=$2 OS=Linux MODE=''
+. "$1/src/console.sh"; . "$1/src/store.sh"
+tl() { _f=$1; shift; printf "$_f" "$@"; }
+eval "born_$(sed -n '/^proc_born() {/,/^}/p' "$1/src/store.sh")"
+proc_born() { [ -z "${SLOW:-}" ] || sleep 1.2; born_proc_born "$1"; }
+add() { _v=$(cat "$D/v"); sleep 1.5; echo "$_v $1" > "$D/v"; }
+D=$2; L=$D/l
+case $3 in
+    race) echo start > "$D/v"; ( SLOW=1; locked "$L" theme 20 add one ) & sleep 0.2; ( locked "$L" theme 20 add two ) & wait; cat "$D/v" ;;
+    make) _r=0; lock_make "$L" $$ || _r=$?; echo "$_r $(lock_state "$L")" ;;
+    take) locked "$L" theme 2 echo in ;;
+esac
+LOCK
+_n=''; for _lks in sh $(command -v dash || :) $(command -v bash || :); do
+    _o=$("$_lks" "$_lkd/two" "$REPO" "$_lkd" race 2>&1); case $_o in 'start one two'|'start two one') ;; *) _n="$_n [$_lks: $_o]" ;; esac
+    [ -z "$(find "$_lkd" -name '*l.*' -o -name l)" ] || _n="$_n [$_lks left: $(ls -A "$_lkd")]"
+done
+[ -z "$_n" ] && ok "a lock's maker held back over half a second: the second writer waits, both changes are kept and nothing is left" || bad "lock held back" "$_n"
+_lkm() { "${_lks:-sh}" "$_lkd/two" "$REPO" "$_lkd" "$1" 2>&1; }; _lks='sh'; _n=''
+_o=$(_lkm make); [ "$_o" = '0 held' ] && [ "$(sed -n '$=' "$_lkd/l")" = 2 ] || _n="$_n [free: $_o]"; rm -f "$_lkd/l"
+: > "$_lkd/l"; _o=$(_lkm make); [ "$_o" = '1 blank' ] || _n="$_n [blank: $_o]"; _o=$(_lkm take) || :; [ "$_o" = in ] || _n="$_n [an older release's blank lock: $_o]"
+mkdir "$_lkd/l"; _o=$(_lkm make); [ "$_o" = '1 blank' ] && [ -z "$(ls -A "$_lkd/l")" ] || _n="$_n [a folder: $_o]"; rmdir "$_lkd/l"
+mkdir "$_lkd/there"; ln -s there "$_lkd/l"; _o=$(_lkm make); [ "$_o" = '1 blank' ] && [ -z "$(ls -A "$_lkd/there")" ] || _n="$_n [a link to a folder: $_o]"; rm -f "$_lkd/l"
+ln -s /nowhere/none "$_lkd/l"; _o=$(_lkm make); [ "$_o" = '1 blank' ] || _n="$_n [a link to nothing: $_o]"; rm -f "$_lkd/l"
+# the folder is made after the look and before the link: link's own answer is the one that counts
+printf '#!/bin/sh\n[ -d "%s/l" ] || mkdir "%s/l"\nexec %s "$@"\n' "$_lkd" "$_lkd" "$(command -v link)" > "$_lkd/bin/link"; chmod +x "$_lkd/bin/link"
+_o=$(PATH=$_lkd/bin:$PATH; _lkm make); [ "$_o" = '1 blank' ] && [ -z "$(ls -A "$_lkd/l")" ] || _n="$_n [a folder made meanwhile: $_o]"; rm -rf "$_lkd/l"
+printf '#!/bin/sh\nexit 1\n' > "$_lkd/bin/link"   # a drive with no hard links
+_o=$(PATH=$_lkd/bin:$PATH; _lkm make); [ "$_o" = '2 free' ] || _n="$_n [no hard links: $_o]"
+_o=$(PATH=$_lkd/bin:$PATH; _lkm take) || :; [ "$_o" = "spark-shell: the theme's lock could not be written, so nothing was ($_lkd/l)" ] || _n="$_n [no hard links, said: $_o]"
+( : ) & _lko=$!; wait "$_lko" || :; : > "$_lkd/.l.$_lko"; _o=$(_lkm make); [ "$_o" = '0 held' ] || _n="$_n [after a maker that was killed: $_o]"; rm -f "$_lkd/l"
+[ -z "$(find "$_lkd" -name '*l.*')" ] || _n="$_n [left: $(ls -A "$_lkd")]"
+[ -z "$_n" ] && ok "a lock made: free, blank, a folder, a link to one, a folder made meanwhile and a drive with no hard links are told apart, nothing put into a folder and no private file left" || bad "lock made" "$_n"
 # two verbs at once: one after the other, each whole
 reset; _n=''
-for _c in accent:#111111 text:#eeeeee red:#ff0000 blue:#0000ff; do T color "${_c%%:*}" "${_c#*:}" >/dev/null & done; wait
-grep -qx 'THEME_ACCENT=#111111' "$th/sea/palette.env" && grep -qx 'THEME_FG=#eeeeee' "$th/sea/palette.env" && grep -qx 'THEME_ANSI_1=#ff0000' "$th/sea/palette.env" && grep -qx 'THEME_ANSI_4=#0000ff' "$th/sea/palette.env" && whole "$th/sea" || _n="$_n colors"
+for _c in accent:#111111 text:#eeeeee red:#ff0000 blue:#0000ff; do T color "${_c%%:*}" "${_c#*:}" > "$H/once.${_c%%:*}" & done; wait
+grep -qx 'THEME_ACCENT=#111111' "$th/sea/palette.env" && grep -qx 'THEME_FG=#eeeeee' "$th/sea/palette.env" && grep -qx 'THEME_ANSI_1=#ff0000' "$th/sea/palette.env" && grep -qx 'THEME_ANSI_4=#0000ff' "$th/sea/palette.env" && whole "$th/sea" || _n="$_n colors: $(cat "$H/once.accent" "$H/once.text" "$H/once.red" "$H/once.blue" | tr '\n' ';')"
 reset; T rename hill new > "$H/o1" & T rename day new > "$H/o2" & T duplicate sea new > "$H/o3" & wait
 [ "$(cat "$H/o1" "$H/o2" "$H/o3" | grep -c 'spark-shell theme: new is taken -- another name')" = 2 ] && whole "$th/new" && [ -z "$(find "$th" -mindepth 2 -type d)" ] && [ ! -e "$st/theme.lock" ] || _n="$_n renames: $(cat "$H/o1" "$H/o2" "$H/o3")"
 reset; T nord >/dev/null; T color accent '#111111' >/dev/null & T color text '#eeeeee' >/dev/null & wait
