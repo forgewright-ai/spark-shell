@@ -2402,7 +2402,7 @@ def behavior(d):
     n = len(d.opened())
     d.key("Return")
     s = d.until(lambda s: not s.focused(), "Enter on the number to give the keyboard back")
-    ok((settle(lambda: d.opened()[n:], 8) or [""])[-1] == dialog + " out", "keys: Enter on the number opens the out section and gives the keyboard back: an opener", d.opened()[n:])
+    ok((settle(lambda: d.opened()[n:], 8) or [""])[-1] == dialog + " output", "keys: Enter on the number opens the output section and gives the keyboard back: an opener", d.opened()[n:])
     said = d.shell("bar", "keys")
     d.until(lambda s: s.focused() == "menu", "spark-shell bar keys to put the keys on the bar")
     d.focus("keyboard.text")
@@ -2651,7 +2651,7 @@ def states(d):
     d.line()
     ok(lost.status == "ok" and lost.find("volume.gauge") is None and lost.find("volume.pct") is None
        and not stays(base, lost.rects())
-       and lost.named("volume.name") == tl("output not available: %s", tl("no audio system found")) and lost.named("microphone.name") == tl("microphone not available: %s", tl("no audio system found"))
+       and lost.named("volume.name") == tl("output not available: %s", tl("no audio system")) and lost.named("microphone.name") == tl("microphone not available: %s", tl("no audio system"))
        and lost.find("volume.name").kind == "toggle" and all(t.state == "ok" for t in lost.targets() if t.module not in ("volume", "microphone")),
        "no sound device: out and the mic say missing and why; out's gauge and number are gone and their cells stay empty, and every other target is where it was and as it was",
        (stays(base, lost.rects()), lost.brief()))
