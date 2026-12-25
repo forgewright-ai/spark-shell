@@ -1042,3 +1042,56 @@ pub fn files_sheet_is_said_in_the_language(want: &[&str]) {
         assert!(!said.iter().any(|w| w.contains('\u{2026}')), "{w}x{h}: a word is cut: {said:?}");
     }
 }
+
+/// The apps page over a catalog of eight, the first app lit, as a person opens it from home.
+pub fn apps_page_app(w: f64, h: f64) -> App {
+    let mut a = App::new(spark_dialog::app::Config::default(), &[]);
+    a.pixels = true;
+    a.view = spark_dialog::app::View::Apps;
+    a.came_from = vec![spark_dialog::app::View::Home];
+    a.apps.prefs = spark_dialog::apps::preferences::Preferences::default();
+    a.apps.preference_error = None;
+    a.apps.spacing = spark_dialog::preferences::Spacing::Groups;
+    a.apps.path = std::env::temp_dir().join(format!("apps-words-{}-{w}", std::process::id())).join("apps.json");
+    a.apps.pending = Some((1, "catalog".into()));
+    let app = |id: &str, name: &str, what: &str, cat: &[&str]| serde_json::json!({"id": format!("{id}.desktop"), "name": name, "generic_name": what, "description": what, "categories": cat});
+    a.apps
+        .receive(
+            1,
+            serde_json::json!({"apps": [
+                app("firefox", "Firefox", "Web Browser", &["Network", "WebBrowser"]),
+                app("foot", "foot", "Terminal", &["Utility", "System", "TerminalEmulator"]),
+                app("mpv", "mpv", "Media Player", &["Utility", "AudioVideo"]),
+                app("htop", "htop", "Process Viewer", &["System", "Monitor"]),
+                app("gimp", "GIMP", "Image Editor", &["Graphics"]),
+            ]}),
+        )
+        .unwrap();
+    let first = a
+        .picks()
+        .iter()
+        .position(|it| matches!(it, spark_dialog::app::Item::Apps(l) if matches!(l.action, Some(spark_dialog::apps::Action::Launch(_)))))
+        .expect("an app's row");
+    a.in_list = true;
+    a.light(first);
+    a.pane_fits = spark_dialog::scene::splits(&M, w);
+    a.wide = spark_dialog::scene::wide(&M, w);
+    a.tall2 = spark_dialog::scene::two_columns(&M, w);
+    a.size = spark_dialog::scene::size(&a, &M, w, h);
+    a
+}
+
+/// The apps page in the language (group six): its headings, its count, the lit app's actions; no word cut.
+pub fn apps_page_is_said_in_the_language(want: &[&str]) {
+    for (w, h) in PAGE_SIZES {
+        let mut a = apps_page_app(w, h);
+        a.size = spark_dialog::scene::size(&a, &M, w, h);
+        let s = spark_dialog::scene::build(&a, &nord(), &M, w, h, &[]);
+        let said: Vec<String> = words(&s).into_iter().map(|w| w.0).collect();
+        let _ = std::fs::remove_dir_all(a.apps.path.parent().unwrap());
+        for word in want.iter().filter(|_| w >= 1200.0) {
+            assert!(said.iter().any(|s| s == word), "{w}x{h}: {word:?} not said in {said:?}");
+        }
+        assert!(!said.iter().any(|w| w.contains('\u{2026}')), "{w}x{h}: a word is cut: {said:?}");
+    }
+}

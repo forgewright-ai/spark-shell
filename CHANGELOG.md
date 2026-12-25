@@ -53,6 +53,9 @@
   their title and count, and the lit app's actions at the right.
 - Apps on a turned screen: the list, then the lit app's actions
   beside it.
+- Apps: the lit app's actions are open, details, hide and move,
+  each with its key; category names and hidden apps are said in
+  your language and no longer cut.
 - Files on a turned screen: the list, then the lit item's name,
   facts and actions beside it, without F9.
 - Files: the actions, a file's kind and day, recent and trash are

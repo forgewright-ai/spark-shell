@@ -101,9 +101,12 @@ impl Lines {
     /// A row: its sign, its words, a value in the value column, an arrow where it opens a list.
     fn row(&mut self, sign: &'static str, label: &str, value: &str, action: Option<Action>) {
         let room = self.width.saturating_sub(VALUE_X + 2) as usize;
+        // a name takes the room up to its value's column, two cells clear; with no value, the row (group six: "hidden
+        // apps" and "refresh apps" were cut in pt_BR and es)
+        let name_room = if value.is_empty() { self.width.saturating_sub(6) } else { VALUE_X - 6 };
         self.rows.push(Line {
             sign,
-            label: cut_words(label, (VALUE_X - 8) as usize),
+            label: cut_words(label, name_room as usize),
             value: cut_words(value, room),
             value_x: VALUE_X,
             action,
@@ -267,7 +270,7 @@ impl State {
                 // with nothing hidden the row is a fact, muted, and opens nothing
                 let hidden = self.hidden().len();
                 if hidden == 0 {
-                    l.row("", &spark_theme::lang::tr("hidden apps"), &spark_theme::lang::tr("none"), None);
+                    l.row("", &spark_theme::lang::tr("hidden apps"), &spark_theme::lang::trc("apps", "none"), None);
                 } else {
                     l.choice(&spark_theme::lang::tr("hidden apps"), &hidden.to_string(), Action::Hidden);
                 }

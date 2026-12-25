@@ -323,3 +323,20 @@ fn files_sheet_speaks_portuguese() {
         "modificado",
     ]);
 }
+
+/// The apps page (group six): headings, facts and the lit app's actions in the language, no word cut.
+#[test]
+fn apps_page_speaks_portuguese() {
+    portuguese();
+    common::apps_page_is_said_in_the_language(&[
+        "utilit\u{e1}rios",
+        "sistema",
+        "aplicativos ocultos",
+        "nenhum",
+        "atualizar aplicativos",
+        "abrir",
+        "detalhes",
+        "ocultar",
+        "mover",
+    ]);
+}

@@ -1658,7 +1658,7 @@ fn a_click_on_a_row_of_the_details_never_acts_on_the_list_or_on_another_row() {
     a.apps.pending = None;
     a.apps.asked = Some("foot.desktop".into());
     let s = scene(&mut a, 1920.0, 1080.0);
-    let (x, y, ..) = word(&s, "read the details\u{2026}");
+    let (x, y, ..) = word(&s, "read the details again");
     assert_eq!(s.hit(x + 4.0, y + 8.0), Some(&Target::PaneRow(0)));
     let (x, y, ..) = word(&s, "open");
     assert_eq!(s.hit(x + 4.0, y + 8.0), Some(&Target::PaneRow(1)));

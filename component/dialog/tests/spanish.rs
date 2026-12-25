@@ -365,3 +365,10 @@ fn files_sheet_speaks_spanish() {
         "modificado",
     ]);
 }
+
+/// The apps page (group six): headings, facts and the lit app's actions in the language, no word cut.
+#[test]
+fn apps_page_speaks_spanish() {
+    spanish();
+    common::apps_page_is_said_in_the_language(&["sistema", "aplicaciones ocultas", "ninguna", "abrir", "detalles", "ocultar", "mover"]);
+}

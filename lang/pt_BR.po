@@ -13223,3 +13223,7 @@ msgstr "dividir painel"
 
 msgid "show full name"
 msgstr "mostrar nome completo"
+
+msgctxt "apps"
+msgid "none"
+msgstr "nenhum"

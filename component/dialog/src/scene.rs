@@ -2376,7 +2376,11 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                     None
                 } else if l.heading {
                     let click = (!shape.narrow && app.view == View::Apps && app.apps.page == Page::List).then(|| l.label.clone());
-                    Some((if click.is_some() { m.row() } else { m.px(36.0) }, K::Head(l.label.clone(), click)))
+                    // a category of the shipped set in the language; its click keeps the name the preferences hold
+                    Some((
+                        if click.is_some() { m.row() } else { m.px(36.0) },
+                        K::Head(spark_theme::lang::tr(&l.label).to_string(), click),
+                    ))
                 } else if let Some(a) = launch {
                     let name = app.apps.label(a).to_lowercase();
                     if shape.two {
@@ -2734,6 +2738,7 @@ fn apps_framed(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         let shape = Shape { facts: true, ..Shape::LIST };
         let rows = rows_of(app, pen, items, shape, page.right - page.left - m.px(48.0));
         let key = format!("apps\u{1f}framed\u{1f}{:?}\u{1f}{}", app.apps.page, app.input);
+        pen.column = Some(apps_column(&m, &rows, shape));
         list(
             pen,
             &rows,
@@ -2775,6 +2780,7 @@ fn apps_framed(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         ..f.page
     };
     let rows = rows_of(app, pen, items, shape, page.right - page.left - m.px(36.0));
+    pen.column = Some(apps_column(&m, &rows, shape));
     list(
         pen,
         &rows,
@@ -2809,21 +2815,54 @@ fn apps_lit_acts(app: &App, pen: &mut Pen, area: Area, key: String) {
     });
     let Some(id) = lit_id else { return };
     let Some(entry) = app.apps.entry(&id) else { return };
-    let about = Page::Details(id.clone());
-    let acts: Vec<Item> = app
-        .apps
-        .lines_of(&about, 60, "", 0)
-        .into_iter()
-        .map(|l| app.apps_item(l))
-        .filter(|it| app.pickable_item(it))
-        .collect();
     let still = Shape::DETAILS.still();
     let mut rows = vec![Row {
         h: m.px(36.0),
         pick: None,
         k: K::Head(app.apps.label(entry).to_lowercase(), None),
     }];
-    rows.extend(rows_of(app, pen, &acts, still, area.right - area.left - m.px(36.0)));
+    // what you do with it, as the drawing has them (group six): open, its details, hide, move; each with its key
+    let keys = |k: &[HintKey]| {
+        k.iter()
+            .map(|k| app.cfg.keys.label(*k).to_string())
+            .filter(|k| !k.is_empty())
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    // the two keys of move said once, as the key row says them: Ctrl+\u{2191} \u{2193}
+    let (up, down) = (
+        app.cfg.keys.label(HintKey::Place(crate::display::screens::Side::Above)).to_string(),
+        app.cfg.keys.label(HintKey::Place(crate::display::screens::Side::Below)).to_string(),
+    );
+    let move_keys = match (up.rsplit_once('+'), down.rsplit_once('+')) {
+        (Some((a, _)), Some((b, d))) if a == b => format!("{up} {d}"),
+        _ => format!("{up} {down}").trim().to_string(),
+    };
+    for (words, key, tail) in [
+        ("open", keys(&[HintKey::Enter]), false),
+        ("details", String::new(), true),
+        ("hide", String::new(), false),
+        ("move", move_keys, false),
+    ] {
+        rows.push(Row {
+            h: m.row(),
+            pick: None,
+            k: K::One {
+                icon: None,
+                sign: "",
+                swatch: vec![],
+                name: spark_theme::lang::tr(words).to_string(),
+                muted: false,
+                words: String::new(),
+                end: End::None,
+                tail,
+                accent: false,
+                key,
+                signal: None,
+                far: false,
+            },
+        });
+    }
     let mark = pen.hits.len();
     list(
         pen,
@@ -3041,6 +3080,9 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         }
         _ => {
             let rows = rows_of(app, pen, items, full, room(whole));
+            if listing {
+                pen.column = Some(apps_column(&m, &rows, full));
+            }
             list(
                 pen,
                 &rows,
@@ -4056,6 +4098,19 @@ fn calendar(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
 }
 
 /// Where what a setting is set to stands: one column for every group, past the longest name.
+/// The apps' value stop (group six): past the longest name of an app or a fact, so "hidden apps" is never cut in a
+/// language that says it long; never short of the page's own stop.
+fn apps_column(m: &Metrics, rows: &[Row], shape: Shape) -> f64 {
+    let names = rows
+        .iter()
+        .filter_map(|r| match &r.k {
+            K::One { name, .. } | K::Stated(name, _) => Some(cells(name) as f64 * m.cw),
+            _ => None,
+        })
+        .fold(0.0, f64::max);
+    (m.px(shape.pad) + names + m.px(24.0)).max(m.px(shape.pad) + layout::value_stop(m))
+}
+
 fn settings_column(m: &Metrics, rows: &[Row]) -> f64 {
     let names = rows
         .iter()

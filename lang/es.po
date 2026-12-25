@@ -13219,3 +13219,7 @@ msgstr "dividir panel"
 
 msgid "show full name"
 msgstr "mostrar nombre completo"
+
+msgctxt "apps"
+msgid "none"
+msgstr "ninguna"
