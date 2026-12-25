@@ -289,7 +289,7 @@ appearance_detail() {
         # the poster kind: the medium, the variant, in use on the theme worn; carried by the first row, which the poster reads
         | ([($medium | tr), ($T[0]["theme|" + $art.variant] // $art.variant)] + (if $worn then ["in use" | tr] else [] end) | join(" " + $sep + " ")) as $kind
         | {title: $title, short: [], rows: (
-            (if $worn then [] else [{id: ("theme:apply:" + $name), text: "apply theme", sign: "blank", chip: ($chip | split(" ")), line: $kind,
+            (if $worn then [] else [{id: ("theme:apply:" + $name), text: "apply theme", sign: "blank", quiet: false, chip: ($chip | split(" ")), line: $kind,
                  page: ("spark-shell://theme/preview/" + $name), tool: {name:"theme_palette",arguments:{name:$name}}}] end)   # the theme worn has no apply: its kind says in use
             + [{id:"theme:terminal-palette", text:"terminal palette", sign:"opens", children:("spark-shell://theme/rows/palette/"+$name),
                 columns:[$ref | select(. != "") | if . == "custom" then ($T[0]["palette|custom"] // .) else . end]}

@@ -335,18 +335,20 @@ while :; do sleep 1; done
         def rows(i):
             self.assertIn("result", replies[i], replies[i])
             return json.loads(replies[i]["result"]["contents"][0]["text"])["rows"]
-        self.assertEqual([r["text"] for r in rows(1)], ["none","colors","theme's own"])
+        # one flat list (group five): none, the theme's own, then the approved palettes; the lists it opened are gone
+        self.assertEqual([r["text"] for r in rows(1)][:2], ["none","theme's own"])
         self.assertEqual(rows(1)[0]["sign"],"check")
-        own = rows(1)[2]   # the theme worn: one step, no second list
+        own = rows(1)[1]   # the theme worn: one step, no second list
         self.assertNotIn("children", own)
         self.assertEqual(own["sign"], "blank")
         self.assertEqual(own["columns"], ["solarized-light"])
         self.assertEqual(own["page"], "spark-shell://theme/device/own.solarized-light")
         self.assertEqual(own["tool"], {"name":"theme_device","arguments":{"name":"own.solarized-light","expected":hashlib.sha256(b"").hexdigest()}})
-        choices = rows(2)
+        choices = rows(1)[2:]
         self.assertEqual(len(choices),16)
-        self.assertTrue(all(r["tool"]["name"]=="theme_device" for r in choices))
+        self.assertTrue(all(r["tool"]["name"]=="theme_device" and r["group"]=="colors" for r in choices))
         self.assertIn("colors.nord", [r["tool"]["arguments"]["name"] for r in choices])
+        self.assertIn("error", replies[2])
         self.assertIn("error", replies[3])
         self.assertTrue(all(r["tool"]["name"]=="theme_colors" for r in rows(4)))
         self.assertIn("result", replies[5], replies[5])
@@ -443,8 +445,9 @@ while :; do sleep 1; done
             return json.loads(replies[i]["contents"][0]["text"])["rows"][0]
         self.assertFalse(action(1)["quiet"])   # the in-place setter would suppress the receipt
         self.assertEqual(replies[2]["structuredContent"]["receipt"], "desktop updated. system unchanged")
-        self.assertEqual(action(3)["sign"], "check")
-        self.assertTrue(action(3)["quiet"])
+        # worn now, the page has no apply (group five): its first row is the terminal palette, its kind says in use
+        self.assertEqual(action(3)["id"], "theme:terminal-palette")
+        self.assertTrue(action(3)["line"].endswith("in use"))
         self.assertIn("THEME=tokyonight-night", config.read_text().splitlines())
         self.assertEqual(machine.read_text(), "previous machine selection\n")
 
@@ -510,6 +513,10 @@ while :; do sleep 1; done
                          "the first two sections are a pair: eight dark works, eight light")
         for parts, card in zip(names, cards):
             self.assertEqual(card["title"], title(parts[0], parts[-1]))
+            if parts[-1] == "nord":   # the theme worn has no apply (group five): its poster is the terminal palette's row
+                self.assertEqual(card["rows"][0]["id"], "theme:terminal-palette")
+                self.assertFalse([r for r in card["rows"] if r["id"].startswith("theme:apply:")])
+                continue
             self.assertEqual(card["rows"][0]["tool"],
                              {"name": "theme_palette", "arguments": {"name": parts[-1]}})
         invalid = self.provider("theme", rpc(1, "resources/read", uri=base + "/collection/permanent/missing"))
@@ -732,10 +739,10 @@ wait $!
         reply = self.provider("theme", *req)
         detail, colors, formats = [json.loads(reply[i]["result"]["contents"][0]["text"])["rows"] for i in (1, 2, 3)]
         self.assertEqual(detail[1]["children"], req[1]["params"]["uri"])
-        self.assertEqual(colors[0]["columns"], ["Amber Drizzle (handpicked)"])
-        self.assertEqual(colors[1]["children"], req[2]["params"]["uri"])
-        self.assertEqual(len(colors[2:]), 20)
-        self.assertEqual([r["swatch"] for r in colors[2:]], [r["columns"][0] for r in colors[2:]])
+        self.assertEqual(detail[1]["columns"], ["custom"])   # its colors handpicked: the terminal palette says where they come from (group five)
+        self.assertEqual(colors[0]["children"], req[2]["params"]["uri"])   # no reference row: export first, then the colors
+        self.assertEqual(len(colors[1:]), 20)
+        self.assertEqual([r["swatch"] for r in colors[1:]], [r["columns"][0] for r in colors[1:]])
         self.assertEqual((self.home/"clipboard").read_text(), colors[-1]["swatch"])
         self.assertEqual([r["tool"]["arguments"]["format"] for r in formats], ["env","foot","kitty","ghostty","alacritty"])
         self.assertFalse(reply[5]["result"]["isError"])
@@ -794,13 +801,13 @@ wait $!
                                 *[q for i, work in enumerate(works) for q in looked(2 + 3 * i, work[0])])
         self.assertEqual([(r["id"], r["text"], r["line"]) for r in text(replies[1])["rows"]],
                          [("theme:entry:" + work[0], work[1], "cinematic illustration \u00b7 dark") for work in works], "each by its title")
-        for i, (_, work_title, moves, opens) in enumerate(works):
+        for i, (_, work_title, _moves, opens) in enumerate(works):
             detail, portrait, panels = [text(replies[2 + 3 * i + n]) for n in range(3)]
             facts = {r["id"]: (r.get("columns") or [None])[0] for r in detail["rows"]}
-            # the page says what it is on its poster (apply's line), and what it includes where it sets it: the wallpaper by
-            # its role, moving where its picture has a loop (none on a Mac, which has no desktop), the dialog's motion its own
-            wall = None if sys.platform == "darwin" else "landscape 1" + (", moving" if moves.startswith("moves") else "")
-            self.assertEqual((detail["title"], detail["rows"][0]["line"], facts.get("theme:detail:wallpaper"), facts["theme:detail:motion"]),
+            # the page says what it is on its poster (apply's line), and what it includes where it sets it; its wallpaper is a
+            # link by its role (none on a Mac, which has no desktop), the dialog's motion its own
+            wall = None if sys.platform == "darwin" else "landscape 1"
+            self.assertEqual((detail["title"], detail["rows"][0]["line"], facts.get("theme:compositions"), facts["theme:detail:motion"]),
                              (work_title, "cinematic illustration \u00b7 dark", wall, "its own" if opens == "own" else opens))
             self.assertFalse([r for r in detail["rows"] if (r.get("columns") or [""])[0] == "keep current"], "nothing a theme leaves alone is listed")
             self.assertEqual((portrait["facts"][0], panels["facts"][0]), ("its own portrait", "2 panels, left to right"))
@@ -871,7 +878,7 @@ wait $!
             json.loads(replies[i]["result"]["contents"][0]["text"]) for i in range(1, 5)]
         self.assertEqual(len({r.get("group") for r in gallery["rows"]}), 7, "exhibitions online, Cinematic Worlds, five sections")
         self.assertEqual(room["title"], "Chromatic Nocturnes")
-        selected = next(r for r in room["rows"] if r["sign"] == "check")
+        selected = next(r for r in room["rows"] if r["sign"] == "dot")   # the theme worn carries the dot (group five)
         self.assertEqual((selected["text"], selected["children"]), ("dracula", base + "/first-dracula"))
         for card, expected in ((dracula, "sun"), (ring, "flight")):
             motion = next(r for r in card["rows"] if r["id"] == "theme:detail:motion")
