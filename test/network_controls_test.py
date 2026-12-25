@@ -290,8 +290,8 @@ class Network(unittest.TestCase):
             rows = p.rows("wifi")
             self.assertEqual([(r.get("switch"), r.get("tool"), r["columns"]) for r in rows], [(None, None, ["off"])], rows)
             said = p.call("wifi_power", state="on")
-            self.assertTrue(said.get("isError"), said)
-            self.assertEqual(said["structuredContent"]["receipt"], "needs an administrator")
+            self.assertTrue(said.get("isError"), said)   # the page offers no step to take
+            self.assertEqual((radio / "soft").read_text(), "1\n")
 
     def test_the_firewall_switch_and_its_defaults_on_network(self):
         # on: inbound and outbound picks, then the switch, walked last so the picks are live when set
@@ -324,7 +324,7 @@ class Network(unittest.TestCase):
     def test_pkcheck_answering_2_missing_or_hanging_starts_no_read_until_enter(self):
         for answer in ("2", "hang", "missing"):
             with self.subTest(pkcheck=answer):
-                for name in ("pkexec.log", "pkcheck.log"):
+                for name in ("pkexec.log", "pkcheck.log", "state/spark-shell/firewall.last"):
                     (self.root / name).unlink(missing_ok=True)
                 if answer == "missing":
                     (self.root / "bin/pkcheck").unlink()

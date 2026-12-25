@@ -2355,6 +2355,7 @@ want_context "$3"
 class Foundation(unittest.TestCase):
     provider = Providers.provider
 
+    @unittest.skipUnless(sys.platform.startswith('linux'), 'polkit and its pkcheck are Linux: the firewall is read there alone')
     def test_firewall_subscription_owns_one_bounded_reader_and_never_reauthenticates(self):
         tree = self.home / 'observer-tree'
         tree.mkdir()

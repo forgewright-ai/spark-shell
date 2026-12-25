@@ -1,10 +1,11 @@
 # shellcheck extended-analysis=false
 # --- fixed firewall domain operations and exact MCP selections
-# reads: REPO SCRUB_JQ STATE_DIR TMP
+# reads: FIREWALL_TMP REPO SCRUB_JQ STATE_DIR TMP
 # The firewall's read on network (the security ruling of 2026-12-25): a read nobody asked for never asks for a
 # password. Before it, pkcheck asks polkit, with no prompt, whether this provider may read the firewall's status; only
 # its 0 starts the read. A read the person's Enter started may ask; one that was refused, cancelled or ended stays so
-# ($TMP/firewall.held) until the next Enter. The observing helper lives while network is on screen, one at a time.
+# (firewall.held) until the next Enter. Its files are in the provider's own folder (FIREWALL_TMP), which its watcher's
+# reads share. The observing helper lives while network is on screen, one at a time.
 firewall_may_read() {   # whether polkit lets this provider read the status with no prompt: pkcheck answers 0 in 3 seconds
     command -v pkcheck >/dev/null 2>&1 || return 1
     _fmr=$(sed 's/.*) //' "/proc/$$/stat" 2>/dev/null | cut -d' ' -f20) || _fmr=''
@@ -17,12 +18,12 @@ firewall_may_read() {   # whether polkit lets this provider read the status with
 }
 firewall_session_start() {   # [asked] -- the observing helper, when the read may start (asked: the person's Enter)
     firewall_session_stop
-    [ ! -f "$TMP/firewall.held" ] || return 0
+    [ ! -f "${FIREWALL_TMP:-$TMP}/firewall.held" ] || return 0
     [ "${1:-}" = asked ] || firewall_may_read || return 0
-    : > "$TMP/firewall.open"
-    ( provide_close_authority; exec python3 -B -I "$REPO/lib/firewall_session.py" serve "$TMP" "$$" ) </dev/null >/dev/null 2>&1 3>&- 4<&- 5>&- 6<&- 7<&- 8>&- & FIREWALL_SESSION_PID=$!
+    : > "${FIREWALL_TMP:-$TMP}/firewall.open"
+    ( provide_close_authority; exec python3 -B -I "$REPO/lib/firewall_session.py" serve "${FIREWALL_TMP:-$TMP}" "$$" ) </dev/null >/dev/null 2>&1 3>&- 4<&- 5>&- 6<&- 7<&- 8>&- & FIREWALL_SESSION_PID=$!
     _fst=0
-    while [ ! -f "$TMP/firewall.session" ] && kill -0 "$FIREWALL_SESSION_PID" 2>/dev/null && [ "$_fst" -lt 50 ]; do sleep .1; _fst=$((_fst + 1)); done
+    while [ ! -f "${FIREWALL_TMP:-$TMP}/firewall.session" ] && kill -0 "$FIREWALL_SESSION_PID" 2>/dev/null && [ "$_fst" -lt 50 ]; do sleep .1; _fst=$((_fst + 1)); done
     # Failed startup stays failed until unsubscribe. Never fall back to a
     # separately authorized status call from a background poll.
 }
@@ -35,16 +36,16 @@ firewall_session_stop() {
         wait "$FIREWALL_SESSION_PID" 2>/dev/null || :
     fi
     FIREWALL_SESSION_PID=''
-    rm -f "$TMP/firewall.open" "$TMP/firewall.session"
+    rm -f "${FIREWALL_TMP:-$TMP}/firewall.open" "${FIREWALL_TMP:-$TMP}/firewall.session"
 }
 firewall_read_start() {   # the person's Enter on the firewall row: a new read, which may ask, on the helper while network is on screen
-    rm -f "$TMP/firewall.held"
+    rm -f "${FIREWALL_TMP:-$TMP}/firewall.held"
     awk -F '\t' '$1 == "spark-shell://firewall/rows" {f = 1} END {exit !f}' "$TMP/subscriptions" 2>/dev/null || return 0
     firewall_session_start asked
 }
 firewall_status() {   # the state now: the observing helper's while it runs, else one read (the caller judged it may start)
-    if [ -f "$TMP/firewall.open" ]; then
-        _fss=''; [ ! -f "$TMP/firewall.session" ] || IFS= read -r _fss < "$TMP/firewall.session" || :
+    if [ -f "${FIREWALL_TMP:-$TMP}/firewall.open" ]; then
+        _fss=''; [ ! -f "${FIREWALL_TMP:-$TMP}/firewall.session" ] || IFS= read -r _fss < "${FIREWALL_TMP:-$TMP}/firewall.session" || :
         SPARK_SHELL_FIREWALL_SESSION=$_fss python3 -B -I "$REPO/lib/firewall_session.py" read
     else python3 -B -I "$REPO/lib/firewall_service.py" status; fi
 }
@@ -113,8 +114,8 @@ firewall_rows() {   # STATE_FILE -- project verified public state, retaining exa
         .short=[.rows[].id] | walk(if type=="string" then clean else . end)' "$1"
 }
 provide_firewall_rows() {   # the firewall's rows; read only as firewall_may_read allows or the person's Enter asked (FIREWALL_ASKED)
-    if [ -f "$TMP/firewall.held" ]; then firewall_unread; return; fi
-    if [ -f "$TMP/firewall.open" ] || [ -n "${FIREWALL_ASKED:-}" ] || firewall_may_read; then
+    if [ -f "${FIREWALL_TMP:-$TMP}/firewall.held" ]; then firewall_unread; return; fi
+    if [ -f "${FIREWALL_TMP:-$TMP}/firewall.open" ] || [ -n "${FIREWALL_ASKED:-}" ] || firewall_may_read; then
         if firewall_status > "$TMP/firewall.state"; then
             firewall_rows "$TMP/firewall.state"
             firewall_last "$TMP/firewall.state"
@@ -126,7 +127,7 @@ provide_firewall_rows() {   # the firewall's rows; read only as firewall_may_rea
             pending) firewall_unavailable "$TMP/firewall.state"; return ;;
             failed) [ -z "$(firewall_setup_need)" ] || { firewall_unavailable "$TMP/firewall.state"; return; } ;;
         esac
-        : > "$TMP/firewall.held"
+        : > "${FIREWALL_TMP:-$TMP}/firewall.held"
         firewall_unread
     else
         firewall_unread
@@ -190,7 +191,7 @@ provide_firewall_call() {   # ID TOOL ARGUMENTS -- the host already consumed the
         return 0
     fi
     if [ "$2" = firewall_defaults ]; then   # a muted row's step: judged by a fresh read, before any password
-        if [ -f "$TMP/firewall.held" ] || ! { [ -f "$TMP/firewall.open" ] || firewall_may_read; } || ! firewall_status > "$TMP/firewall.state"; then
+        if [ -f "${FIREWALL_TMP:-$TMP}/firewall.held" ] || ! { [ -f "${FIREWALL_TMP:-$TMP}/firewall.open" ] || firewall_may_read; } || ! firewall_status > "$TMP/firewall.state"; then
             provide_refuse "$1" "$(tl 'not read')"; return 0
         fi
         case $(jq -r 'if .status == "trial" then "trial" elif .policy.enabled == true then "on" else "off" end' "$TMP/firewall.state" 2>/dev/null) in

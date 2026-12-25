@@ -1078,7 +1078,7 @@ os.execv(sys.executable,[sys.executable,*flags,*sys.argv[1:]])
             settings = rpc("resources/read", {"uri": "spark-shell://wired/rows/network/eth0"})
             controls = json.loads(settings["result"]["contents"][0]["text"])["rows"]
             method = next(r for r in controls if r["id"] == "method")
-            self.assertEqual([v["sent"] for v in method["step"]["values"]], ["automatic", "manual"])
+            self.assertEqual([v["sent"] for v in method["step"]["values"]], ["automatic", "manual", "off", "link-local only"])
             selected = method["step"]["values"][0]["tool"]["arguments"]["device"]
             self.assertTrue(selected.startswith("net:eth0:"))
             selected6 = next(r for r in controls if r["id"] == "ipv6:dns")["tool"]["arguments"]["device"]

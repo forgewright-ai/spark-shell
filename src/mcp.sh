@@ -154,7 +154,7 @@ provide_main() {   # provide_main SECTION
     # read -t where a timeout says so with a status over 128: bash from 4 on. bash 3.2 (macOS's sh) answers 1, as the
     # clock's end does, and dash has no -t; both read as before
     PROVIDE_TICK_WAIT=''; [ "${BASH_VERSINFO:-0}" -lt 4 ] || PROVIDE_TICK_WAIT='-t 1'
-    PROVIDE_INITIALIZED=''; PROVIDE_READY=''; CLIENT_ELICITATION=''; WATCH=''; READER=''; CALL_WORKER=''; CALL_TICKER=''; SUBSCRIBED=''; POKE_HELD=''; PLOCK=$TMP/in.lock; PROOTS=$TMP/roots; CLIENT_ROOTS=''; CLIENT_PAIRING=''; : > "$PROOTS"; : > "$TMP/subscriptions"
+    PROVIDE_INITIALIZED=''; PROVIDE_READY=''; CLIENT_ELICITATION=''; WATCH=''; READER=''; CALL_WORKER=''; CALL_TICKER=''; SUBSCRIBED=''; POKE_HELD=''; PLOCK=$TMP/in.lock; FIREWALL_TMP=$TMP; PROOTS=$TMP/roots; CLIENT_ROOTS=''; CLIENT_PAIRING=''; : > "$PROOTS"; : > "$TMP/subscriptions"
     _subscription_index=0
     REM_DELETED=$TMP/deleted   # kept for undo until the provider ends
     LAYOUT_DELETED=$TMP/deleted-layouts
