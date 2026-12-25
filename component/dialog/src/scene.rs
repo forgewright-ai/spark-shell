@@ -2282,6 +2282,25 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                     // and es: "conclua a configuracao para instalar o gnome-keyring", the designer, 2026-12-25)
                     let h = match &k {
                         K::One { words, name, key, .. } if words.is_empty() => help_h(m, room, name, key),
+                        // a value too long for its column keeps the row's size and wraps onto the lines under it (the
+                        // designer, 2026-12-25: pt_BR "administrador, com sessao iniciada", a mail account, about's project)
+                        K::One {
+                            words,
+                            name,
+                            tail,
+                            far: false,
+                            key,
+                            ..
+                        } if shape.values && key.is_empty() && words.matches(crate::ui::SEP).count() < 2 => {
+                            let at = stop.unwrap_or(0.0).max((cells(name) + 2) as f64 * m.cw);
+                            let avail = room - at - if *tail { 3.0 * m.cw } else { 0.0 };
+                            if cells(words) as f64 * m.cw <= avail {
+                                one
+                            } else {
+                                let n = crate::ui::wrap(words, (avail / m.cw).floor().max(8.0) as usize).len();
+                                one + n.saturating_sub(1) as f64 * m.ch * 1.2
+                            }
+                        }
                         _ => one,
                     };
                     (h, k)

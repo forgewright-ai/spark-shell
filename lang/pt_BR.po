@@ -4975,8 +4975,8 @@ msgstr "o scanner não terminou a digitalização"
 msgid "the scanner is busy; try again when it is done"
 msgstr "o scanner está ocupado; tente de novo quando ele terminar"
 
-msgid "scanners take status, batch, save, discard, or document, page or photo and a scanner"
-msgstr "scanners aceitam status, batch, save, discard, ou document, page ou photo e um scanner"
+msgid "scanners take status, batch, save, discard, add and an address, or document, page, photo or forget and a scanner"
+msgstr "scanners aceitam status, batch, save, discard, add e um endereço, ou document, page, photo ou forget e um scanner"
 
 msgid "the scanner's page could not be read"
 msgstr "não foi possível ler a página do scanner"
@@ -6378,8 +6378,17 @@ msgstr "procurar scanners"
 msgid "add a page"
 msgstr "adicionar página"
 
-msgid "scanners take document, page, save, discard, photo or find"
-msgstr "scanners aceitam document, page, save, discard, photo ou find"
+msgid "scanners take document, page, save, discard, photo, add, forget or find"
+msgstr "scanners aceitam document, page, save, discard, photo, add, forget ou find"
+
+msgid "a scanner's address is its network name, such as scanner.local, or its IP address, with a port if it needs one"
+msgstr "o endereço de um scanner é seu nome na rede, como scanner.local, ou seu endereço IP, com uma porta se precisar"
+
+msgid "that scanner is added already"
+msgstr "esse scanner já foi adicionado"
+
+msgid "no scanner answered at %s"
+msgstr "nenhum scanner respondeu em %s"
 
 # --- python messages built with values
 msgid "the Wi-Fi join was not confirmed; inspect recovery receipt %s before retrying"
@@ -11026,6 +11035,24 @@ msgstr "para conectar, emparelhe de novo"
 
 msgid "Add the printer %s?"
 msgstr "Adicionar a impressora %s?"
+
+msgid "scanners: %s needs an address"
+msgstr "scanners: %s pede um endereço"
+
+msgid "Add the scanner %s?"
+msgstr "Adicionar o scanner %s?"
+
+msgid "not answering"
+msgstr "não responde"
+
+msgid "that scanner was not added by its address"
+msgstr "esse scanner não foi adicionado pelo endereço"
+
+msgid "Forget the scanner %s?"
+msgstr "Esquecer o scanner %s?"
+
+msgid "add it again by its address"
+msgstr "adicione de novo pelo endereço"
 
 msgid "Remove the printer %s?"
 msgstr "Remover a impressora %s?"

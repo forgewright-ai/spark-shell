@@ -154,9 +154,11 @@ panel_rows_scanners() {   # each scanner's two scans, a document and a photo, th
             IFS="$TAB" read -r _bs _bp <<EOF || :
 $(scanner_batch)
 EOF
-            jq -r '.scanners[] | [.id, (.name | '"$SCRUB_JQ"')] | @tsv' "$TMP/scanners.json" | while IFS="$TAB" read -r _sid _sn; do
+            jq -r '.scanners[] | [.id, (.name | '"$SCRUB_JQ"'), (if .kept then (if .answers then "kept" else "keptoff" end) else "scanner" end)] | @tsv' "$TMP/scanners.json" | while IFS="$TAB" read -r _sid _sn _sk; do
                 if [ "${PANEL_FACTS:-}" = 1 ]; then   # home's page (group four): a row a scanner, its page asks what to scan; a document being scanned under it
-                    printf -- '-\t%s\tshow\t||||scanner-%s\n' "$_sn" "$(printf '%s' "$_sid" | base64 | tr -d '\n=' | tr '+/' '-_')"
+                    _sb=$(printf '%s' "$_sid" | base64 | tr -d '\n=' | tr '+/' '-_')
+                    if [ "$_sk" = keptoff ]; then printf -- '-\t%s\tshow\t|%s|||keptoff-%s\n' "$_sn" "$(tl 'not answering')" "$_sb"; continue; fi   # added by address, off: a fact, forget beside it
+                    printf -- '-\t%s\tshow\t||||%s-%s\n' "$_sn" "$_sk" "$_sb"
                     [ "$_bs" = "$_sid" ] || continue
                     printf -- '-\t%s\tpage %s\t|%s|\n-\t%s\tsave\n-\t%s\tdiscard\n' "$(tl 'add a page')" "$_sid" "$_bp" "$(tl 'save the document')" "$(tl 'move to trash')"
                     continue
@@ -170,7 +172,7 @@ EOF
             done
         fi
     else printf -- '-\t%s\tshow\n' "$(scrub_text < "$TMP/scanners.error")"; fi
-    if [ "${PANEL_FACTS:-}" = 1 ]; then printf -- '-\t%s\tfind\n' "$(tl 'find scanners')"; else printf -- '-\t%s\tfind\n' "$(tl 'look for scanners again')"; fi
+    if [ "${PANEL_FACTS:-}" = 1 ]; then printf -- '-\t%s\tadd\t||||add\n-\t%s\tfind\n' "$(tl 'add by address')" "$(tl 'find scanners')"; else printf -- '-\t%s\tfind\n' "$(tl 'look for scanners again')"; fi
 }
 panel_rows_wired() {   # the first wired adapter: its ip address, which opens its page, then its link speed; gateway and dns are on that page
     [ "$OS" = Linux ] || { printf -- '-\t%s\tshow\t||||unsupported\n' "$(tl 'not on macOS')"; return 0; }

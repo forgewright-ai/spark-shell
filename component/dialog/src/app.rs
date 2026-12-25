@@ -271,8 +271,9 @@ pub const OWN_PICK: [&str; 13] = [
 
 /// The steps that remove the object a row is, by their exact names: F8 and Delete run the row's own, the first its
 /// steps name, so an account keeps its home folder and a group goes whole. Files and notes trash by files' own step.
-pub const REMOVALS: [&str; 16] = [
+pub const REMOVALS: [&str; 17] = [
     "layout_delete",
+    "scanners_forget",
     "reminders_delete",
     "theme_delete",
     "storage_forget",
@@ -2895,7 +2896,8 @@ impl App {
         {
             // but a fact the provider names one stands among the rows, as on every page of settings: wired's link
             // speed under its ip address (the UI/UX manager, 2026-12-25)
-            let named = |it: &Item| matches!(it, Item::Row(_, r) if self.providers[p].rows.rows[*r].kind == Some(crate::row_kind::RowKind::Fact));
+            // and an action dimmed in place stands where it does when it works: clear all with no history (the designer)
+            let named = |it: &Item| matches!(it, Item::Row(_, r) if matches!(self.providers[p].rows.rows[*r].kind, Some(crate::row_kind::RowKind::Fact | crate::row_kind::RowKind::Does)));
             if matches!(rows.get(last + 1), Some(Item::Row(..))) && !rows[last + 1..].iter().all(named) {
                 rows.insert(last + 1, Item::Blank);
             }
@@ -9938,7 +9940,14 @@ impl App {
                     if SETTINGS[i].0 != self.providers[*p].label
                         && crate::settings_tree::held(SETTINGS[i].0).and_then(|h| h.first()) == Some(&self.providers[*p].label.as_str()) =>
                 {
-                    crate::ui::setting_words(self, SETTINGS[i].0, SETTINGS[i].2)
+                    // its state alone: the page's line ("wired, vpn, firewall") stands under the large title at full
+                    // screen, never at the path's end in a window, where no page shows it (the designer, 2026-12-25)
+                    let words = crate::ui::setting_words(self, SETTINGS[i].0, SETTINGS[i].2);
+                    if words == spark_theme::lang::tr(SETTINGS[i].2) {
+                        String::new()
+                    } else {
+                        words
+                    }
                 }
                 _ => self.providers[*p].title.clone(),
             },

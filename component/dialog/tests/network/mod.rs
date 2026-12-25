@@ -196,12 +196,26 @@ pub fn names_cut_at_600() -> Vec<String> {
     let mut a = settings(&[("printers", rows)]);
     open(&mut a, "printing");
     let s = scene_of(&mut a);
-    // what was typed after ask spark is the one cut wanted
-    words(&s)
-        .into_iter()
-        .map(|w| w.0)
+    // what was typed after ask spark is the one cut wanted; a value too long for its column keeps the row's size and
+    // wraps (the designer, 2026-12-25: never drawn small), so a small piece of it is a fault too
+    let admin = spark_theme::lang::trf("%s, logged in", &tr("administrator"));
+    let drawn = words(&s);
+    let mut faults: Vec<String> = drawn
+        .iter()
+        .map(|w| w.0.clone())
         .filter(|w| w.contains('\u{2026}') && !w.starts_with("what does"))
-        .collect()
+        .collect();
+    let pieces: Vec<_> = drawn.iter().filter(|w| !w.0.trim().is_empty() && admin.contains(w.0.trim())).collect();
+    faults.extend(
+        pieces
+            .iter()
+            .filter(|w| w.3 != spark_dialog::draw::Size::Main)
+            .map(|w| format!("small: {}", w.0)),
+    );
+    if pieces.iter().map(|w| w.0.trim()).collect::<Vec<_>>().join(" ") != admin {
+        faults.push(format!("not whole: {admin}"));
+    }
+    faults
 }
 
 /// Power's battery facts in the language: their pitch and each value on its line, whole (the coordinator,

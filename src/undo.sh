@@ -533,7 +533,8 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
             storage_list > "$TMP/storage.l"; [ -n "$(storage_find fs "${3:-}")" ] && { echo "$3"; return 0; }; echo "$(tl 'storage: no drive named %s is plugged in' "${3:-?}")"; return 1 ;;   # an unmounted drive mounts first
         storage:connect) netdrive_gate "${3:-}" any; return ;;
         storage:disconnect|storage:forget|storage:login|storage:restore) netdrive_gate "${3:-}" "$2"; return ;;
-        printers:add|printers:option|printers:find) printer_gate "$2" "${3:-}"; return ;;   # lib/printers.py holds each to what CUPS lists now
+        printers:add|printers:option|printers:find) printer_gate "$2" "${3:-}"; return ;;
+        scanners:add|scanners:forget) [ -n "${3:-}" ] || { echo "$(tl 'scanners: %s needs an address' "$2")"; return 1; }; echo "$3"; return 0 ;;   # lib/scanners.py checks the address, and forgets only one added by it   # lib/printers.py holds each to what CUPS lists now
         display:idle|display:lock) case $3 in 0|[1-9]|[1-9][0-9]|[1-9][0-9][0-9]) echo "$3"; return 0 ;; *) echo "$(tl 'display: %s takes minutes, 0 to 999' "$2")"; return 1 ;; esac ;;
     esac
     if [ "$1" = theme ] && [ -z "${3:-}" ]; then   # a palette's step is its name alone

@@ -265,6 +265,11 @@ fn the_network_page_says_what_settings_says_of_it() {
     assert!(wired.starts_with("connected"), "{wired}");
     open(&mut a, "network");
     assert_eq!(a.subtitle(), wired);
+    // with no state, the page's line is not at the path's end in a window: no page shows it there (the designer)
+    for p in a.providers.iter_mut() {
+        p.title.clear();
+    }
+    assert_eq!(a.subtitle(), "");
 }
 
 /// A vpn profile's kind and state stand at row size beside it, as every value on network does (the designer,
@@ -282,4 +287,32 @@ fn a_vpn_profiles_value_is_at_row_size() {
         .filter(|w| w.0.starts_with("WireGuard") || w.0.starts_with("OpenVPN"))
         .collect();
     assert!(!vpn.is_empty() && vpn.iter().all(|w| w.3 == Size::Main), "{vpn:?}");
+}
+
+/// Clear all stands at one place whether the history is empty or not: no wider gap before it when it is dimmed (the
+/// designer, 2026-12-25).
+#[test]
+fn clear_all_stands_at_one_place_with_or_without_history() {
+    let page = |history: bool| {
+        let mut rows = vec![
+            json!({"id": "notifications:row:dnd", "text": "do not disturb", "sign": "blank", "switch": false,
+                   "tool": {"name": "notifications_dnd", "arguments": {"state": "on"}}, "more": []}),
+            if history {
+                json!({"id": "notifications:row:clear-all", "text": "clear all", "sign": "blank", "tool": {"name": "notifications_clear", "arguments": {}}, "more": []})
+            } else {
+                json!({"id": "notifications:row:clear-all", "text": "clear all", "sign": "blank", "tool": null, "muted": true, "row_kind": "does", "more": []})
+            },
+        ];
+        if history {
+            rows.push(
+                json!({"id": "notifications:row:1", "text": "Build finished", "group": "history", "sign": "blank", "columns": ["foot"],
+                             "tool": {"name": "notifications_restore", "arguments": {"id": "1"}}, "more": []}),
+            );
+        }
+        let mut a = settings(&[("notifications", json!({"title": "notifications", "rows": rows}))]);
+        open(&mut a, "notifications");
+        let s = scene_of(&mut a);
+        word(&s, "clear all").1
+    };
+    assert_eq!(page(false), page(true));
 }

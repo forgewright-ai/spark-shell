@@ -585,7 +585,16 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
     else {
         return;
     };
-    let (m, t, x, mid, on) = (*pen.m, pen.t, c.x, c.mid, c.on);
+    let (m, t, x, on) = (*pen.m, pen.t, c.x, c.on);
+    // a value too long for its column keeps the row's size and takes the lines under its first, at the column: the
+    // row is that much taller, its name, chevron and key on the first line (the designer, 2026-12-25)
+    let line = m.ch * 1.2;
+    let extra = if !words.is_empty() && c.h > m.row() + 1.0 {
+        ((c.h - m.row()) / line).round() as usize
+    } else {
+        0
+    };
+    let mid = c.mid - extra as f64 * line / 2.0;
     let base = mid + m.px(BASELINE);
     let mut nx = x;
     if let Some(icon) = icon {
@@ -693,15 +702,23 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
         // beside it: a device's paired, ip address's dns, a vpn profile's kind and state (the UI/UX manager and the
         // designer, 2026-12-25); in a list, home's finds, and a summary of three or more (a program's processes), the
         // smaller text
-        // a value too long for the row's size at its column takes the small size before it is cut (pt_BR
-        // "administrador, com sessao iniciada", the designer, 2026-12-25)
-        let size = if c.shape.values && !*far && words.matches(crate::ui::SEP).count() < 2 && pen.width(words, Size::Main) <= e - wx {
+        let size = if c.shape.values && !*far && words.matches(crate::ui::SEP).count() < 2 {
             Size::Main
         } else {
             Size::Small
         };
-        let words = pen.fit(words, size, e - wx);
-        pen.text(wx, base, &words, size, if *accent { t.accent } else { small(t, on) }, false);
+        let ink = if *accent { t.accent } else { small(t, on) };
+        if extra > 0 && size == Size::Main {
+            // pt_BR "administrador, com sessao iniciada": whole, on the lines the row was given
+            let lines = crate::ui::wrap(words, ((e - wx) / m.cw).floor().max(8.0) as usize);
+            for (i, l) in lines.iter().take(extra + 1).enumerate() {
+                let l = pen.fit(l, size, e - wx);
+                pen.text(wx, base + i as f64 * line, &l, size, ink, false);
+            }
+        } else {
+            let words = pen.fit(words, size, e - wx);
+            pen.text(wx, base, &words, size, ink, false);
+        }
     }
 }
 

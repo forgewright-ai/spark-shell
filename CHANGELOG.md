@@ -14,9 +14,7 @@
   does. While words are typed in the search, Delete edits them.
 - Every fact has one look: a row's pitch, its name whole, and its
   value at the value column. Power's battery and about's hardware
-  facts too. A row of words alone too long for one line takes two,
-  and a value too long at a row's size takes the small size before
-  it is cut.
+  facts too. A row of words alone too long for one line takes two.
 - The ip address page with no network manager says why in one muted
   phrase.
 - A vpn profile's kind and state stand at a row's size.
@@ -30,6 +28,14 @@
   asks by its name, never its raw address. A printer or scanner
   found more than one way is one row: the driverless printer, the
   eSCL scanner.
+- Printing: a network scanner is added by its address, as a printer
+  is: a network name or an IP address, a port if it needs one. It is
+  kept in your own settings, says "not answering" when off, and
+  Delete forgets it.
+- A value too long for its column keeps the row's size and wraps.
+  The network page's line stands under the large title, not at the
+  path's end. Clear all stands where it does with or without a
+  history.
 - Network's page says the wired connection's state, as settings
   does, never the firewall's. A firewall read polkit allowed with no
   prompt says loading, never waiting for authorization.

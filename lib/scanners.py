@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Scan through SANE's scanimage: the scanners it finds, never a server added or a setting changed.
+"""Scan through SANE's scanimage: the scanners it finds, and one at an address a person gives; no system setting changed.
 
 A document is scanned in gray at 300 dpi to a PDF in the documents folder, a photo in color at 300 dpi to a JPEG or a
 PNG in the pictures folder, each under scans/ and named by the time, as a screenshot is. A document takes every sheet
@@ -9,6 +9,7 @@ here around the JPEGs scanimage gives: scanimage's own PDF (SANE 1.4.0) names a 
 it three times across a third of the page. Every file is written under a hidden name, read back, and renamed when
 whole, so a scan cut short or cancelled leaves the folder as it was.
 """
+import ipaddress
 import json
 import os
 from pathlib import Path
@@ -107,7 +108,92 @@ def status():
             if key not in best or way(item) < way(best[key]):
                 best[key] = item
     found = [item for item in found if way(item) is None or best[item["name"].lower()] is item]
+    # the scanners added by their address: SANE's eSCL backend opens one by name and never lists it
+    # each is asked once whether it answers: one that does not is a fact on its row, not a failure on every open
+    ids = {item["id"] for item in found}
+    for item in added():
+        if item["id"] not in ids:
+            try:
+                choices(item["id"], seconds=4)
+                answers = True
+            except Refused:
+                answers = False
+            found.append(dict(item, kept=True, answers=answers))
     return {"scanners": found}
+
+
+def forget(device):
+    """A scanner added by address goes from the person's config; one SANE found is not ours to forget."""
+    kept = added()
+    if not any(item["id"] == device for item in kept):
+        raise Refused(tr("that scanner was not added by its address"))
+    path = added_path()
+    part = path.with_name(path.name + ".part")
+    part.write_text(json.dumps([item for item in kept if item["id"] != device]))
+    part.replace(path)
+    return {"receipt": tr("forgot %s") % next(item["name"] for item in kept if item["id"] == device)}
+
+
+def added_path():
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "spark-shell" / "scanners.json"
+
+
+def added():
+    """The scanners added by address, kept in the person's own config: never a system file."""
+    try:
+        kept = json.loads(added_path().read_text())
+    except (OSError, ValueError):
+        return []
+    return [{"id": item["id"], "name": item["name"]} for item in kept if isinstance(item, dict)
+            and isinstance(item.get("id"), str) and re.fullmatch(r"escl:https?://[^\s/]+", item["id"])
+            and isinstance(item.get("name"), str) and not UNSEEN.search(item["id"] + item["name"])]
+
+
+def addresses(value):
+    """A scanner's address as a person types it, a host or an IP address with an optional port, as the eSCL devices to
+    try in turn: the port typed over http then https, else http on 80, https on 443, then http on 8080. Anything else is refused
+    before scanimage runs (the same checks as printers.address)."""
+    value = value.strip()
+    host, port = value, ""
+    match = re.fullmatch(r"\[([0-9A-Fa-f:.]+)\](?::([0-9]{1,5}))?", value)
+    if match:
+        host, port = match[1], match[2] or ""
+    elif value.count(":") == 1:
+        host, port = value.split(":")
+    try:
+        ip = ipaddress.ip_address(host)
+        host = "[%s]" % ip if ip.version == 6 else str(ip)
+    except ValueError:
+        if not re.fullmatch(r"(?=.{1,253}$)[A-Za-z0-9]([A-Za-z0-9-]{0,62}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,62}[A-Za-z0-9])?)*", host):
+            raise Refused(tr("a scanner's address is its network name, such as scanner.local, or its IP address, with a port if it needs one"))
+    if port and not (port.isdigit() and 0 < int(port) < 65536):
+        raise Refused(tr("a scanner's address is its network name, such as scanner.local, or its IP address, with a port if it needs one"))
+    # the port is always in the device name: without one SANE's escl refuses it ("Invalid argument", the VM machine,
+    # Debian 13, 2026-12-25). https here does not prove which scanner answers: the backend checks no certificate (a
+    # self-signed one was taken without a word), so nothing here says the connection is verified
+    if port:
+        return ["escl:http://%s:%s" % (host, port), "escl:https://%s:%s" % (host, port)]
+    return ["escl:http://%s:80" % host, "escl:https://%s:443" % host, "escl:http://%s:8080" % host]
+
+
+def add(value):
+    """Add the scanner at an address: the first of its eSCL devices that answers, kept in the person's config."""
+    devices = addresses(value)
+    if any(item["id"] in devices for item in added()):
+        raise Refused(tr("that scanner is added already"))
+    for device in devices:
+        try:
+            choices(device)
+        except Refused:
+            continue
+        kept = added() + [{"id": device, "name": value.strip()}]
+        path = added_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        part = path.with_name(path.name + ".part")
+        part.write_text(json.dumps(kept))
+        part.replace(path)
+        return {"receipt": tr("added %s") % value.strip(), "id": device}
+    raise Refused(tr("no scanner answered at %s") % value.strip())
 
 
 def user_dir(role, fallback):
@@ -124,9 +210,9 @@ def user_dir(role, fallback):
     return home / fallback
 
 
-def choices(device):
+def choices(device, seconds=FIND_SECONDS):
     """The scanner's own words for its modes and sources, and the resolutions it takes, from scanimage --all-options."""
-    result = scanimage("--device-name=" + device, "--all-options", seconds=FIND_SECONDS)
+    result = scanimage("--device-name=" + device, "--all-options", seconds=seconds)
     if result.returncode:
         raise Refused("the scanner could not be opened; it may be off or busy")
     modes, dpi, sources = [], [], []
@@ -550,13 +636,17 @@ def act(args, deadline):
         return save()
     if args == ["discard"]:
         return discard()
+    if len(args) == 2 and args[0] == "add":
+        return add(args[1])
+    if len(args) == 2 and args[0] == "forget":
+        return forget(args[1])
     if len(args) == 2 and args[0] == "document":
         return document(args[1], deadline)
     if len(args) == 2 and args[0] == "page":
         return add_pages(args[1], deadline)
     if len(args) in (2, 3) and args[0] == "photo" and (args[2:] or ["jpeg"])[0] in PHOTO_SUFFIX:
         return photo(args[1], (args[2:] or ["jpeg"])[0], deadline)
-    raise Refused("scanners take status, batch, save, discard, or document, page or photo and a scanner")
+    raise Refused("scanners take status, batch, save, discard, add and an address, or document, page, photo or forget and a scanner")
 
 
 def main():
