@@ -1,5 +1,18 @@
 # Changelog
 
+## vnext
+
+- Keyboard, mouse and touchpad are pages of settings. The layout is
+  one pick of every xkb layout, named in the language; the on-screen
+  keyboard and its header are switches.
+- Time & language is one page: the time zone a pick by city, automatic
+  time a switch, the date and the time typed while it is off, the time
+  format, the first day of the week and the language.
+- Minimized windows have a page of their own, opened from their row
+  on the bar page.
+- Undo says so when its journal cannot be written, and starts no
+  recovery.
+
 ## v0.237
 
 - Every setting in home draws one of four controls at one stop:
