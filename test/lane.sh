@@ -33,9 +33,10 @@ set -eu
 
 FAST_JOBS=' debian fedora '
 FULL_JOBS=' linux savers debian ubuntu arch void fedora opensuse desktop desktop-more macos dialog-build dialog wallpaper wallpaper-deny winpad winpad-deny guard guard-deny ear ear-deny bar bar-deny touch vpn-native '
-# what a standard change leaves to the release branch and main: the suite on a third to an eighth system, and the desktop on five
-# families more. Debian and Fedora stay whole, a dash row and a bash row (2026-12-25: a run took 32 minutes, ten at once)
-LEFT_JOBS=' linux ubuntu arch void opensuse macos desktop-more '
+# what a standard change leaves to the release branch and main: the suite on five systems, and the desktop on five
+# families more. Debian and Fedora stay whole, a dash row and a bash row, and linux, the plain user's row and the one that runs the
+# keepers', the glyphs' and the tree's checks (2026-12-25: a run took 32 minutes, ten at once)
+LEFT_JOBS=' ubuntu arch void opensuse macos desktop-more '
 BRANCH_JOBS=' '; for j in $FULL_JOBS; do case $LEFT_JOBS in *" $j "*) ;; *) BRANCH_JOBS="$BRANCH_JOBS$j " ;; esac; done
 FAST_LINES=400   # the most a fast fix changes outside test/ and the changelog
 

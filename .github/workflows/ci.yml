@@ -12,7 +12,9 @@
 # Not every push runs them all. The plan job asks test/lane.sh, the one
 # list, what the change touches. A small fix in the user's side of the
 # shell, the tests or the words takes the fast lane: lint and the suite
-# on a dash row and a bash row. Anything else takes every job. main
+# on a dash row and a bash row. A standard change takes every build and
+# every test, the suite and the desktop on Debian and Fedora; the other
+# families run before a release. A guarded one takes every job. main
 # takes every job at each landing, so a commit a release is cut from has
 # had them all. A run asked for by hand takes every job too, or the
 # lane of the change from a commit it names. A component whose binary
