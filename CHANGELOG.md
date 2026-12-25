@@ -31,6 +31,8 @@
   band and view, theme glyphs, icons and spacing) are gone.
 - The tools are bar_show, pad_show, home_show and pad_header;
   bar_text, theme_glyphs, theme_icons and theme_spacing are gone.
+- The volume of the output and the microphone changes from its row in
+  home again. Since v0.229 the row refused every new level.
 
 ## v0.236.3
 
