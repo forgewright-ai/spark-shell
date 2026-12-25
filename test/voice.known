@@ -105,7 +105,6 @@ A	1 change · nothing done yet
 2,3	Restart to reach the login screen.
 2	Saved themes (folders in %s):
 2,3	Set up: %s.
-2,3	Show or hide the band for dragging the floating keyboard.
 2,3,4,10	Start a timer: length is like 10m, 1h30m or 90s (24 hours at most), then its words; five at once at most. It rings at its end where our bar runs.
 2,3	Stopped %s and %s more to keep the desktop running.
 2,3	Stopped %s to keep the desktop running.

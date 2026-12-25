@@ -1180,8 +1180,8 @@ printf '%s' "$_lg" | grep -q 'no notes yet' && ok "language: SPARK_LANG=en wins 
 rm -f "$H/.config/spark-shell/config"
 # the page: english, espanol and follow the system, the one in use marked; a choice is kept in the config
 _lg=$(SPARK_LANG=en sh "$SH" panel language --list 2>&1)
-printf '%s\n' "$_lg" | grep -q 'language use es' && printf '%s\n' "$_lg" | grep -q 'language use auto' && printf '%s\n' "$_lg" | grep -q 'language use en' && ok "language: the page lists english, the catalogs and follow the system" || bad "language: page" "$_lg"
-_lg=$(SPARK_LANG=en sh "$SH" panel language use es 2>&1); _lc=$(grep -c '^LANG_UI=es$' "$H/.config/spark-shell/config" 2>/dev/null || :)
+printf '%s\n' "$_lg" | grep -q '^language ' && ok "language: its page is one pick, the language in use (its values are on time & language)" || bad "language: page" "$_lg"
+_lg=$(SPARK_LANG=en sh "$SH" panel language use es 2>&1) || :; _lc=$(grep -c '^LANG_UI=es$' "$H/.config/spark-shell/config" 2>/dev/null || :)
 [ "$_lc" = 1 ] && ok "language: use es keeps LANG_UI=es in the config ($_lg)" || bad "language: use es" "$_lg"
 st=0; _lg=$(SPARK_LANG=en sh "$SH" panel language use xx 2>&1) || st=$?
 [ "$st" -ne 0 ] && ! grep -q 'LANG_UI=xx' "$H/.config/spark-shell/config" && ok "language: a language with no catalog is refused and not kept" || bad "language: refuse" "st=$st $_lg"
@@ -1276,7 +1276,7 @@ _lgb=''; : > "$H/lglive/bar"; [ "$(uname -s)" = Darwin ] || { env -u SPARK_LANG 
 _lga() { jq -r "select(.id == $1) | .result.contents[0].text" "$H/lglive/out" 2>/dev/null | jq -r '[.rows[] | .label // .text // empty] | join(" | ")' 2>/dev/null; }   # _lga ID -> the rows the answer ID says
 _lgw() { _lgi=0; while [ "$_lgi" -lt 600 ] && { [ -z "$(_lga "$1")" ] || { [ -n "$_lgb" ] && ! tail -1 "$H/lglive/bar" | grep -q "$2"; }; }; do sleep 0.1; _lgi=$((_lgi + 1)); done; }   # a minute at most: CI's busy runners
 _lgw 1 '"label":"time '; _lg1=$(_lga 1); _lgb1=$(tail -1 "$H/lglive/bar")
-_lgs=$(env -u SPARK_LANG sh "$SH" panel language use es 2>&1)
+_lgs=$(env -u SPARK_LANG sh "$SH" panel language use es 2>&1) || :
 printf '%s\n' "$(rq 2 resources/read '{"uri":"spark-shell://notes/rows"}')" >&8
 _lgw 2 '"label":"hora '; _lg2=$(_lga 2); _lgb2=$(tail -1 "$H/lglive/bar")
 exec 8>&-; [ -z "$_lgb" ] || { kill "$_lgb" 2>/dev/null || :; wait "$_lgb" 2>/dev/null || :; }; wait "$_lgp" 2>/dev/null || :
@@ -4474,11 +4474,11 @@ grep -q '^DISPLAY_SAVER=clock$' "$REPO/config.example" && sh "$SH" -h | grep -qF
 # the keyboard
 mkdir -p "$H/xkb"; printf '! model\n  pc105  Generic\n\n! layout\n  us              English (US)\n  br              Portuguese (Brazil)\n\n! variant\n  intl            us: English (US, intl.)\n' > "$H/xkb/evdev.lst"
 rc=0; out=$(SPARK_SHELL_XKB_LST=$H/xkb/evdev.lst PATH="$H/lx:$PATH" sh "$SH" desktop keyboard us us+intl br 2>&1) || rc=$?
-[ "$rc" = 0 ] && [ "$out" = 'keyboard us us+intl br' ] && grep -qx 'KEYBOARD=us us+intl br' "$HOME/.config/spark-shell/config" \
+[ "$rc" = 0 ] && [ "$out" = 'layouts us us+intl br' ] && grep -qx 'KEYBOARD=us us+intl br' "$HOME/.config/spark-shell/config" \
     && grep -qx 'input type:keyboard xkb_layout "us,us,br"' "$swc" && grep -qx 'input type:keyboard xkb_variant ",intl,"' "$swc" \
     && ok "desktop keyboard us us+intl br: the config, and sway's layouts and variants line for line" || bad "keyboard set" "rc=$rc $out $(grep -n 'input' "$swc")"
 rc=0; out=$(SPARK_SHELL_XKB_LST=$H/xkb/evdev.lst PATH="$H/lx:$PATH" sh "$SH" desktop keyboard us zz 2>&1) || rc=$?
-[ "$rc" = 1 ] && [ "$out" = 'spark-shell desktop: zz is no keyboard layout xkb knows (the two-letter names: us, br, de, fr, gb)' ] && grep -qx 'KEYBOARD=us us+intl br' "$HOME/.config/spark-shell/config" \
+[ "$rc" = 1 ] && [ "$out" = 'spark-shell desktop: zz is not an xkb layout: us, br, de, fr, gb' ] && grep -qx 'KEYBOARD=us us+intl br' "$HOME/.config/spark-shell/config" \
     && ok "desktop keyboard: a layout xkb does not list is refused, the config kept" || bad "keyboard unknown" "rc=$rc $out"
 rm -f "$HOME/swaymsg.log"
 rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop keyboard next 2>&1) || rc=$?
@@ -14536,6 +14536,8 @@ cp "$cfg" "$H/cfg.guard"; printf 'DESKTOP=sway\nTHEME=nord\nDISPLAY_SAVER=art\nW
 _gsp=''; [ -e "$H/.local/bin/spark" ] || { _gsp=1; printf '#!/bin/sh\nexit 1\n' > "$H/.local/bin/spark"; chmod +x "$H/.local/bin/spark"; }   # with spark: without it home's rows that need it set nothing
 for _gp in theme display bar home; do
     mcp "$_gp" "$(rq 1 resources/read "{\"uri\":\"spark-shell://$_gp/rows\"}")" && ans 1 | jq -c --arg p "$_gp" '.result.contents[0].text | fromjson | {page: $p, rows: .rows}'
+    # the minimized windows' page is the bar's, a level down
+    [ "$_gp" != bar ] || { mcp bar "$(rq 1 resources/read '{"uri":"spark-shell://bar/rows/pad"}')" && ans 1 | jq -c '.result.contents[0].text | fromjson | {page: "bar", rows: .rows}'; }
 done > "$H/guard.json"
 [ -z "$_gsp" ] || rm -f "$H/.local/bin/spark"
 cp "$H/cfg.guard" "$cfg"
@@ -14561,7 +14563,7 @@ for _gk in $(grep -oE '^(DIALOG|BAR|WINPAD|DISPLAY|HOME|PAD)_[A-Z_]+' "$REPO/con
     case $(uname -s):$_gk in Darwin:WINPAD_*|Darwin:PAD_SHOW|Darwin:BAR_SHOW|Darwin:DISPLAY_SAVER|Darwin:DIALOG_ANIMATION) continue ;; esac
     jq -e -s --arg t "$_gt" '($t | split(" ")) as $want | [.[] | .rows[] | .tool.name?, .step.set.name?, .step.values[]?.tool.name?, .switch.turn_on.name?, (.children // "" | select(endswith("/animations")) | "animations")] | any(. as $n | $want | index($n))' "$H/guard.json" >/dev/null || _gm="$_gm $_gk"
 done
-[ -z "$_gd" ] && [ -z "$_gm" ] && [ "$(jq -s length "$H/guard.json")" = 4 ] \
+[ -z "$_gd" ] && [ -z "$_gm" ] && [ "$(jq -s length "$H/guard.json")" = 5 ] \
     && ok "one name across the pages (v0.193): no row's words, group or setter on two of theme, display, bar and home; every key of theirs in config.example has its row" \
     || bad "one name across the pages" "shared: ${_gd:-none} | keys with no row:${_gm:- none}"
 # Every page the dialog keeps a record of (component/dialog/tests/pages), as its provider sends it here: each row says

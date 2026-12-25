@@ -237,9 +237,6 @@ msgstr "senhas"
 msgid "accounts"
 msgstr "contas"
 
-msgid "language & region"
-msgstr "idioma e região"
-
 msgid "voice input"
 msgstr "entrada de voz"
 
@@ -12402,9 +12399,6 @@ msgstr "bandeja do sistema %s"
 msgid "greetd is not running"
 msgstr "o greetd não está em execução"
 
-msgid "Show or hide the band for dragging the floating keyboard."
-msgstr "Mostre ou oculte a barra para arrastar o teclado flutuante."
-
 msgid "theme's own"
 msgstr "arte do tema"
 
@@ -13037,3 +13031,18 @@ msgstr "hora e idioma"
 
 msgid "time zone, time format, language"
 msgstr "fuso horário, formato de hora, idioma"
+
+msgid "ctrl"
+msgstr "ctrl"
+
+msgid "esc"
+msgstr "esc"
+
+msgid "two fingers"
+msgstr "dois dedos"
+
+msgid "%s: %s"
+msgstr "%s: %s"
+
+msgid "clipboard"
+msgstr "área de transferência"

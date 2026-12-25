@@ -224,7 +224,7 @@ def check_po(code):
             fail("%s: empty msgstr for %r" % (path, current))
     # a translation that is its message word for word, two English words or more: left untranslated;
     # these few are command words and names, the same in every language
-    same_ok = {"animation %s %s none, %s", "spark-shell %s", "spark-shell panel: %s"}
+    same_ok = {"animation %s %s none, %s", "spark-shell %s", "spark-shell panel: %s", "caps lock"}   # caps lock: the keycap's label
     for msgid, strs in forms.items():
         if strs == [msgid] and msgid not in same_ok and len(re.findall(r"\b[a-z]{3,}\b", re.sub(r"%[A-Za-z]", " ", msgid))) >= 2:
             fail("%s: %r is not translated: its msgstr is the message" % (path, msgid))
@@ -248,6 +248,7 @@ def check_po(code):
 BUILT = {
     "shown at the top of the screen": "src/facts.sh and src/bar.sh: shown, then bar_place_words; the dialog says the line",
     "too short, an app's windows share one icon": "src/sentences.sh: bar:row:pad-height, its apostrophe written \\u0027",
+    "standard: the touchpad's default": "src/sentences.sh: touchpad:row:right-click, its apostrophe written \\u0027",
 }
 
 

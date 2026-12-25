@@ -236,9 +236,6 @@ msgstr "contraseñas"
 msgid "accounts"
 msgstr "cuentas"
 
-msgid "language & region"
-msgstr "idioma y región"
-
 msgid "voice input"
 msgstr "entrada de voz"
 
@@ -12390,9 +12387,6 @@ msgstr "bandeja del sistema %s"
 msgid "greetd is not running"
 msgstr "greetd no está en marcha"
 
-msgid "Show or hide the band for dragging the floating keyboard."
-msgstr "Muestra u oculta la barra para arrastrar el teclado flotante."
-
 msgid "theme's own"
 msgstr "arte del tema"
 
@@ -13024,3 +13018,27 @@ msgstr "primer día de la semana restaurado"
 
 msgid "needs your password"
 msgstr "necesita tu contraseña"
+
+msgid "ctrl"
+msgstr "ctrl"
+
+msgid "esc"
+msgstr "esc"
+
+msgid "two fingers"
+msgstr "dos dedos"
+
+msgid "%s: %s"
+msgstr "%s: %s"
+
+msgid "time & language"
+msgstr "hora e idioma"
+
+msgid "time zone, time format, language"
+msgstr "zona horaria, formato de hora, idioma"
+
+msgid "row|minimized windows"
+msgstr "ventanas minimizadas"
+
+msgid "clipboard"
+msgstr "portapapeles"
