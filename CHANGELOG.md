@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.239.1
 
 - In Portuguese and Spanish, `spark-shell on` and `spark-shell check`
   say their rows' status words and labels in the person's language.
