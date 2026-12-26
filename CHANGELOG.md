@@ -3,6 +3,11 @@
 ## vnext
 
 - Changing the text size keeps the titles of open windows whole.
+- Home or any window moved up into the bar's row covers the minimized
+  windows' icons there and takes the clicks. The icons come above the
+  windows while you move them, use their list or Super+minus.
+- The minimized windows' icons are always in their own colors. An icon
+  with a window waiting wears the count in the accent, from 1.
 
 ## v0.241
 
