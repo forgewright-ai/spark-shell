@@ -208,19 +208,26 @@ def run(d, job, kind, args):
     rec.update(where=rec.get('where') or where, part=part)   # the folder its record was made with, else the one it writes to
     write(d, job, rec)
     why = []
+    asked = []
 
     def stopped(_sig, _frame):
-        # one stop, its cleanup whole: a second TERM (a logout sends two, a person may press twice) must not cut the
-        # engine's removal of what it wrote short
-        for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
-            signal.signal(sig, signal.SIG_IGN)
-        raise Stopped()
+        # raised once, its cleanup whole: a second TERM (a logout sends two, a person may press twice) must not cut the
+        # engine's removal of what it wrote short. Remembered as well: where Python drops an error, as in the end of a
+        # file object no one holds, the job went on to its end, deaf to every later stop (2 of 1600, 2026-12-25)
+        first = not asked
+        asked.append(True)
+        if first:
+            raise Stopped()
     for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
         signal.signal(sig, stopped)
     threading.Thread(target=watch_session, args=(why,), daemon=True).start()
     told = [0.0]
 
     def progress(done, total):
+        # a stop whose error was dropped is taken here: at the next piece, and once more before the result is put in place.
+        # A keep's last word comes when its works are in place: that one is done, and says so
+        if asked and not (kind == 'keep' and done >= total):
+            raise Stopped()
         rec.update(done=done, total=total)   # always the last count; written four times a second at most
         now = time.monotonic()
         if now - told[0] >= TELL_EVERY:
@@ -240,6 +247,7 @@ def run(d, job, kind, args):
         rec.update(state='done', made=out['made'], files=out['files'])
     except Stopped:
         rec.update(state='stopped', why=why[0] if why else '')
+        sweep_partial(d, rec)   # a stop in the instant its work folder was made: no one had its name yet to remove it
     except archive.Refused as e:
         rec.update(state='failed', why=e.line())
     except Exception as e:   # noqa: BLE001  a job ends in a state, whatever the archive did
