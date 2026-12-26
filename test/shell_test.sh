@@ -3832,7 +3832,7 @@ out=$(L quiet boot on --yes 2>&1 || :)
 [ ! -e "$sd" ] && [ -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] && grep -qx 'Theme=bgrt' "$H/root/etc/plymouth/plymouthd.conf" && grep -qx "update-initramfs -u -k $(uname -r)" "$H/log" \
     && ok "boot screen: on again with a serial console added takes the screen out, the plain quiet boot stays" || bad "serial added on again" "$out"
 # not whole, and still there with BOOT_SCREEN=no
-screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :; rm -f "$sd/throbber-0001.png"
+screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :; rm -f "$sd/bullet.png"
 [ "$(qrow)" = "FAIL   quiet        login loud, boot quiet, the boot screen not whole -- spark-shell on (sudo once)" ] && ok "check_row_not_whole: a picture gone" || bad "check_row_not_whole" "$(qrow)"
 sed -i.bak 's/^BOOT_SCREEN=yes$/BOOT_SCREEN=no/' "$HOME/.config/spark-shell/config"
 [ "$(qrow)" = "FAIL   quiet        login loud, boot quiet, the boot screen still on (BOOT_SCREEN=no) -- spark-shell on (sudo once)" ] && ok "check_row_screen_still_on: BOOT_SCREEN=no with the screen there" || bad "check_row_screen_still_on" "$(qrow)"
@@ -3954,7 +3954,7 @@ out=$(LV quiet boot on --yes 2>&1 || :); [ ! -e "$sd" ] && printf '%s\n' "$out" 
     && ok "boot screen (Void): an encrypted disk of a shape not proven (void-dracut) is left alone, one row" || bad "void encrypted" "$out"
 void_screen; : > "$H/fail-image"; _b0=$(vfiles)
 out=$(LV quiet boot on --yes 2>&1 || :)
-_vr=$(grep -c 'spark-shell-errors#$' "$H/root/etc/rc.conf"); rm -f "$H/fail-image"; LV quiet boot off >/dev/null 2>&1 || :
+_vr=$(grep -c 'spark-shell-errors#$' "$H/root/etc/rc.conf") || _vr=0; rm -f "$H/fail-image"; LV quiet boot off >/dev/null 2>&1 || :
 [ "$_vr" = 6 ] && [ "$(vfiles)" = "$_b0" ] && grep -qx 'BOOT_SCREEN=no' "$HOME/.config/spark-shell/config" && printf '%s\n' "$out" | grep -qx 'todo   quiet        boot screen: the rebuild failed, all put back' \
     && ok "a_failed_rebuild_restores_everything_and_the_state_says_off (Void): rc.conf's block kept while the image is not rebuilt; after one that held, grub, rc.conf, the getty's conf and rc.local byte for byte" || bad "void failed rebuild" "$out $(printf '%s\n' "$_b0" | diff - "$(vfiles)")"
 # Debian whose image is built with dracut: left alone until a VM proves it
@@ -4040,7 +4040,7 @@ screen_fixture; _b0=$(root_sums); L quiet boot on --yes >/dev/null 2>&1 || :
 # the panic script (Debian, Ubuntu with initramfs-tools), behind the switch the VM run turns on: it only prints, in the language of on
 screen_fixture pt_BR.UTF-8; switched_repo; _b0=$(root_sums); _pp=$H/root/etc/initramfs-tools/scripts/panic/zz-spark-shell-quiet
 _pd=$(LV quiet boot on --dry-run 2>&1 || :); LV quiet boot on --yes >/dev/null 2>&1 || :
-_po=$(ROOT=UUID=0a1b sh "$_pp" 2>&1; echo "rc=$?"); _pf=$(ROOT=/ sh "$_pp" 2>&1); _pq=$(sh "$_pp" prereqs); _pc=$(ROOT=UUID=0a1b sh "$_pp" >&- 2>&-; echo "$?")
+_po=$(ROOT=UUID=0a1b sh "$_pp" 2>&1; echo "rc=$?"); _pf=$(ROOT=/ sh "$_pp" 2>&1) || _pf=failed; _pq=$(sh "$_pp" prereqs) || _pq=failed; _pc=$(ROOT=UUID=0a1b sh "$_pp" >&- 2>&-; echo "$?")
 [ "$_po" = "$(printf '%s\n' '' 'disco do sistema ausente: UUID=0a1b' 'para ver por que parou, digite: echo "$REASON"' 'rc=0')" ] \
     && [ "$_pf" = "$(printf '%s\n' '' 'para ver por que parou, digite: echo "$REASON"')" ] && [ "$_pq" = plymouth ] && [ "$_pc" = 0 ] \
     && [ "$(ls -l "$_pp" | cut -c1-10)" = -rwxr-xr-x ] && ! grep -Eq 'mount|exec|sh -i|/bin/sh -|\$\(' "$_pp" \
@@ -4063,7 +4063,7 @@ grep -v 'spark-shell-errors#$' "$H/root/etc/rc.conf" > "$H/rc.tmp"; cat "$H/rc.t
 [ "$(qrowv)" = "warn   quiet        login loud, boot quiet, the boot screen, and /etc/rc.conf lost spark-shell's lines for a failed start -- spark-shell quiet boot on again, or off" ] \
     && ok "check (Void): the block gone with the boot screen there is a warn" || bad "void check block gone" "$(qrowv)"
 LV quiet boot on --yes >/dev/null 2>&1 || :; : > "$H/fail-image"; LV quiet boot off >/dev/null 2>&1 || :
-_eo=$(grep -c 'spark-shell-errors#$' "$H/root/etc/rc.conf"); rm -f "$H/fail-image"; LV quiet boot off >/dev/null 2>&1 || :
+_eo=$(grep -c 'spark-shell-errors#$' "$H/root/etc/rc.conf") || _eo=0; rm -f "$H/fail-image"; LV quiet boot off >/dev/null 2>&1 || :
 [ "$_eo" = 6 ] && [ "$(cat "$H/root/etc/rc.conf")" = "$(cat "$H/rc.conf.0")" ] && cmp -s "$H/root/etc/rc.conf" "$H/rc.conf.0" \
     && ok "boot screen off (Void): the block stays while the image rebuild fails, goes after it held; rc.conf byte for byte" || bad "void block off order" "$_eo $(diff "$H/rc.conf.0" "$H/root/etc/rc.conf")"
 void_screen; printf 'emergency_shell() { /bin/sh; }\n' >> "$H/root/etc/rc.conf"; out=$(LV quiet boot on --yes 2>&1 || :)
@@ -4085,14 +4085,14 @@ _vb=''
 for _vs in sh bash; do
     command -v $_vs >/dev/null 2>&1 || continue
     rm -f "$H/vlog" "$H/v/run/errs" "$H/v/crypttab"
-    _vo=$(PATH=$H/vx:$PATH $_vs "$H/v/etc/runit/1" 2>&1); [ "$_vo" = "$_vw" ] && [ "$(cat "$H/vlog" 2>/dev/null)" = 'plymouth quit' ] && [ ! -e "$H/v/run/errs" ] || _vb="$_vb [$_vs failed start: $_vo]"
+    _vo=$(PATH=$H/vx:$PATH $_vs "$H/v/etc/runit/1" 2>&1) || _vo="failed $_vo"; [ "$_vo" = "$_vw" ] && [ "$(cat "$H/vlog" 2>/dev/null)" = 'plymouth quit' ] && [ ! -e "$H/v/run/errs" ] || _vb="$_vb [$_vs failed start: $_vo]"
     printf '# none\n\n   # comment\n' > "$H/v/crypttab"; rm -f "$H/vlog"
-    _vo=$(PATH=$H/vx:$PATH $_vs "$H/v/etc/runit/1" 2>&1); [ "$_vo" = "$_vw" ] && [ "$(cat "$H/vlog" 2>/dev/null)" = 'plymouth quit' ] || _vb="$_vb [$_vs crypttab of comments: $_vo]"
+    _vo=$(PATH=$H/vx:$PATH $_vs "$H/v/etc/runit/1" 2>&1) || _vo="failed $_vo"; [ "$_vo" = "$_vw" ] && [ "$(cat "$H/vlog" 2>/dev/null)" = 'plymouth quit' ] || _vb="$_vb [$_vs crypttab of comments: $_vo]"
     printf 'croot UUID=0a1b none luks\n' > "$H/v/crypttab"; rm -f "$H/vlog"
-    _vo=$(PATH=$H/vx:$PATH $_vs "$H/v/etc/runit/1" 2>&1); [ "$_vo" = "$_vw" ] && [ "$(cat "$H/vlog" 2>/dev/null)" = "$(printf 'plymouth quit\nplymouth quit')" ] && [ ! -e "$H/v/run/errs" ] || _vb="$_vb [$_vs crypttab line: $_vo]"
+    _vo=$(PATH=$H/vx:$PATH $_vs "$H/v/etc/runit/1" 2>&1) || _vo="failed $_vo"; [ "$_vo" = "$_vw" ] && [ "$(cat "$H/vlog" 2>/dev/null)" = "$(printf 'plymouth quit\nplymouth quit')" ] && [ ! -e "$H/v/run/errs" ] || _vb="$_vb [$_vs crypttab line: $_vo]"
     rm -f "$H/v/crypttab" "$H/vlog"; chmod 0555 "$H/v/run"
-    _vo=$(PATH=$H/vx:$PATH $_vs "$H/v/etc/runit/1" 2>&1); chmod 0755 "$H/v/run"; [ "$_vo" = "$_vw" ] || _vb="$_vb [$_vs /run not writable: $_vo]"
-    _vo=$(PATH=$H/vx:$PATH $_vs "$H/v/other" 2>&1); [ "$_vo" = none ] || _vb="$_vb [$_vs another script: $_vo]"
+    _vo=$(PATH=$H/vx:$PATH $_vs "$H/v/etc/runit/1" 2>&1) || _vo="failed $_vo"; chmod 0755 "$H/v/run"; [ "$_vo" = "$_vw" ] || _vb="$_vb [$_vs /run not writable: $_vo]"
+    _vo=$(PATH=$H/vx:$PATH $_vs "$H/v/other" 2>&1) || _vo="failed $_vo"; [ "$_vo" = none ] || _vb="$_vb [$_vs another script: $_vo]"
 done
 [ -z "$_vb" ] && ok "boot screen (Void) block at a failed start: stdout and stderr kept in /run, plymouth quit, the last lines above Void's own shell's, its output back; a crypttab line keeps nothing and quits at once; comments only keep; /run not writable keeps nothing; another script that reads rc.conf gets nothing" || bad "void block played" "$_vb"
 # --- the boot screen on Ubuntu: its dracut packs our theme, the plugins and plymouth's units by name; GRUB's text as it is
@@ -4300,7 +4300,7 @@ for _af in nowords fail-image; do
     [ "$(root_sums)" = "$_b0" ] && [ ! -e "$ah" ] && [ ! -e "$sd" ] && grep -qx 'BOOT_SCREEN=no' "$HOME/.config/spark-shell/config" && printf '%s\n' "$out" | grep -qx 'todo   quiet        boot screen: the rebuild failed, all put back' \
         && ok "boot screen (Arch): $_af puts /etc/default/grub back byte for byte, our HOOKS file gone, one row" || bad "arch $_af" "$out $(printf '%s\n' "$_b0" | diff - "$(root_sums)")"
 done
-arch_screen; L quiet boot on --yes >/dev/null 2>&1 || :; rm -f "$sd/throbber-0001.png"; _b0=$(root_sums); : > "$H/log"; out=$(upd_on)
+arch_screen; L quiet boot on --yes >/dev/null 2>&1 || :; rm -f "$sd/bullet.png"; _b0=$(root_sums); : > "$H/log"; out=$(upd_on)
 [ "$(root_sums)" = "$_b0" ] && [ -z "$(tools_run)" ] && left_row "$out" on && ok "update_with_the_boot_screen_on (Arch): no file, no rebuild, one row" || bad "arch update" "$out $(cat "$H/log")"
 # openSUSE, classic GRUB only
 suse_screen() {   # suse_screen [LOADER_TYPE] -- a Tumbleweed with classic GRUB in /boot/grub2, systemd, dracut; stand-ins for rpm, grub2-mkconfig, dracut, lsinitrd
@@ -4396,7 +4396,7 @@ fedora_screen ''; L quiet boot on --yes >/dev/null 2>&1 || :
 grep -qx 'GRUB_CMDLINE_LINUX=""' "$H/root/etc/default/grub" || bad "fedora empty cmdline fixture" "$(cat "$H/root/etc/default/grub")"
 for _e in "$H/root/boot/loader/entries/"*.conf; do sed -i.bak 's/ splash systemd.show_status=false udev.log_level=3 fbcon=nodefer$//' "$_e"; rm -f "$_e.bak"; done   # a rebuild from the empty GRUB_CMDLINE_LINUX dropped them
 [ "$(qrow)" = "FAIL   quiet        login loud, boot loud, the boot screen -- spark-shell on (sudo once)" ] && ok "check (Fedora): our words gone from the entries after a rebuild (an empty GRUB_CMDLINE_LINUX), boot loud" || bad "fedora words gone" "$(qrow)"
-fedora_screen; L quiet boot on --yes >/dev/null 2>&1 || :; rm -f "$sd/throbber-0001.png"; _b0=$(root_sums); : > "$H/log"; out=$(upd_on)
+fedora_screen; L quiet boot on --yes >/dev/null 2>&1 || :; rm -f "$sd/bullet.png"; _b0=$(root_sums); : > "$H/log"; out=$(upd_on)
 [ "$(root_sums)" = "$_b0" ] && [ -z "$(tools_run)" ] && left_row "$out" on && ok "update_with_the_boot_screen_on (Fedora): the entries and every file as they were, no grubby, no rebuild" || bad "fedora update" "$out $(cat "$H/log")"
 # /boot/loader/entries closed to the person (grubby makes it 0700): root lists and reads it; without a password nothing is read
 closed_sudo() {   # a stand-in sudo that opens the entries for the command it runs; -n answers only with $H/sudo-free

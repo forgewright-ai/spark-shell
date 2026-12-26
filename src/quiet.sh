@@ -1040,7 +1040,9 @@ screen_apply() {   # screen_apply SHAPE -- quiet boot's new form, whole; false w
     fi
     rm -f "$TMP/screen.redo"; [ "$_sim" = 0 ] || screen_built "$_sfam" > "$TMP/screen.redo" 2>/dev/null || :   # the images on wrote: rebuilt without our files and read back
     screen_back; screen_undo "$1" "$_sold" || :   # an image rebuild that fails here has its own row: what stays pending
-    errs_off
+    if [ "$_sfam" = void ] && pending_has image; then   # an image not rebuilt may still hold the splash: the way out stays until one is
+        ! errs_text > "$TMP/rcconf" || root_put "$TMP/rcconf" "$ROOT/etc/rc.conf"
+    else errs_off; fi
     rm -f "$TMP/screen.redo"; row todo quiet "$_sbad"; acting=0
 }
 grub_holds() {   # the new grub.cfg holds our part exactly once and passes GRUB's own script check
