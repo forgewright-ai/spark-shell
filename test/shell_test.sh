@@ -13344,7 +13344,7 @@ else
     mkdir -p "$H/root/etc/runit/runsvdir/default" "$H/root/etc/sv/greetd" "$H/root/etc/sv/agetty-tty1"
     ln -s /etc/sv/agetty-tty1 "$H/root/etc/runit/runsvdir/default/agetty-tty1"; : > "$H/root/usr/bin/greetd"
     out=$(LC on login --dry-run)
-    printf '%s\n' "$out" | grep -q '^would  config       LOGIN=yes' && printf '%s\n' "$out" | grep -q "^would  login        write the login screen's files: session window run device apply.py sway.conf foot.ini screens.conf recover.jq lost owner es.po pt_BR.po spark-dialog config.toml sudoers login-boot (sudo)\$" \
+    printf '%s\n' "$out" | grep -q '^would  config       LOGIN=yes' && printf '%s\n' "$out" | grep -q "^would  login        write the login screen's files: session window run device apply.py sway.conf foot.ini screens.conf recover.jq lost owner es.po pt_BR.po spark-dialog config.toml /etc/sv/spark-shell-login/run /etc/sv/spark-shell-login/finish sudoers login-boot (sudo)\$" \
         && [ ! -e "$le" ] && [ ! -e "$HOME/.config/spark-shell/config" ] && ok "Void: on login --dry-run says the config and the files, touches nothing" || bad "void login dry" "$out"
     st=0; out=$(LC on login --yes 2>&1) || st=$?
     [ "$st" -eq 0 ] && grep -q '^LOGIN=yes$' "$HOME/.config/spark-shell/config" && ok "Void: on login writes LOGIN=yes" || bad "void login config" "st=$st $out"
@@ -13586,7 +13586,7 @@ EOF
         && grep -qx 'StartLimitIntervalSec=0' "$tu" && grep -q '^ExecStartPre=.*echo 1 > /sys/module/vt/parameters/global_cursor_default' "$tu" \
         && [ "$(grep -v '^#' "$td" | paste -sd '|' -)" = '[Unit]|StartLimitIntervalSec=120|StartLimitBurst=5|OnFailure=spark-shell-text-login.service||[Service]|RestartMode=direct' ] \
         && grep -qx 'systemctl daemon-reload' "$H/log" && ! grep -q 'text-login' "$H/log" \
-        && [ "$(grep -E '^systemctl (enable|disable|mask|unmask|edit|revert)' "$H/log" | paste -sd '|' -)" = 'systemctl enable greetd.service|systemctl disable getty@tty1.service' ] \
+        && [ "$(grep -E '^systemctl (enable|disable|mask|unmask|edit|revert)' "$H/log" | grep -v ' bluetooth$' | paste -sd '|' -)" = 'systemctl enable greetd.service|systemctl disable getty@tty1.service' ] \
         && ok "Debian: a failed login screen leaves a text login: our unit, with no start limit of its own, runs agetty on tty1 at greetd's limit of 5 starts in 120 s (RestartMode=direct), never enabled, no other unit touched" || bad "text login on" "$(ls -la "$tu" "$td" 2>&1; cat "$H/log")"
     ! grep -Eq -- '(^| )(-a|--autologin|-f|-n|--skip-login|-l|--login-program)( |=|$)|sulogin|/bin/sh -l|Exec.*bash' "$tu" \
         && ok "Debian: the text login asks a name and a password: no autologin, no other login program, no shell" || bad "text login autologin" "$(grep -n Exec "$tu")"

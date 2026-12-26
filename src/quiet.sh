@@ -1044,6 +1044,7 @@ screen_apply() {   # screen_apply SHAPE -- quiet boot's new form, whole; false w
         _sbad="$(tl "boot screen: GRUB's new menu failed its check, all put back")"
     fi
     rm -f "$TMP/screen.redo"; [ "$_sim" = 0 ] || screen_built "$_sfam" > "$TMP/screen.redo" 2>/dev/null || :   # the images on wrote: rebuilt without our files and read back
+    pending_add image   # on's own rebuild may have held: the images it wrote hold the theme until undo rebuilds them
     screen_back; screen_undo "$1" "$_sold" || :   # an image rebuild that fails here has its own row: what stays pending
     if [ "$_sfam" = void ] && pending_has image; then   # an image not rebuilt may still hold the splash: the way out stays until one is
         ! errs_text > "$TMP/rcconf" || root_put "$TMP/rcconf" "$ROOT/etc/rc.conf"
