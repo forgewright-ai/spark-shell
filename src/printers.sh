@@ -55,7 +55,7 @@ printer_act() {   # the panel's printers step: _a and _arg -> its receipt; 1 whe
                 case $_a in add|remove) panel_forget printers.found ;; esac   # a found printer's added mark
                 rm -f "$(printers_admin_kept)"; jq -r .receipt "$TMP/printers.result"
             else   # CUPS's own no to this account: kept for the session, and the page says needs an administrator
-                ! grep -qxF -- "$(tl 'needs an administrator')" "$TMP/printers.error" || { : > "$(printers_admin_kept)"; } 2>/dev/null
+                ! grep -qxF -- "$(tl 'needs an administrator')" "$TMP/printers.error" || ( : > "$(printers_admin_kept)" ) 2>/dev/null || :
                 scrub_text < "$TMP/printers.error"; return 1; fi ;;
     esac
 }
@@ -66,7 +66,7 @@ printer_add() {   # _arg -> the receipt: a printer from the list, or what answer
     if PRINTERS_FOUND=$PANEL_CACHE/printers.found printer_py add "$_arg" > "$TMP/printers.result" 2> "$TMP/printers.error"; then
         panel_forget printers.found; rm -f "$(printers_admin_kept)"; _pap=$(jq -r .name "$TMP/printers.result")
     else
-        ! grep -qxF -- "$(tl 'needs an administrator')" "$TMP/printers.error" || { : > "$(printers_admin_kept)"; } 2>/dev/null
+        ! grep -qxF -- "$(tl 'needs an administrator')" "$TMP/printers.error" || ( : > "$(printers_admin_kept)" ) 2>/dev/null || :
     fi
     # a typed address is a scanner's too: tried over eSCL, kept for this account alone (a found printer's is not)
     if [ -z "$_pal" ] && command -v scanimage >/dev/null 2>&1 && python3 -I "$REPO/lib/scanners.py" add "${_arg%% *}" > "$TMP/scanners.result" 2>/dev/null; then
