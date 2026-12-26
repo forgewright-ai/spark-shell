@@ -146,6 +146,9 @@ pub(super) fn in_place(app: &App, n: usize, items: &[Item]) -> bool {
         && app.came_from.last().is_some_and(|v| *v != View::Home)
         && app.parent_level().is_some()
         && !items.iter().any(|it| app.next_level(it).is_some())
+        // nor one whose items have actions of their own beside Enter's: a device's disconnect and forget show in the pane, as a wi-fi
+        // network's and a printer's do (the UI/UX manager, 2026-12-25)
+        && !items.iter().any(|it| app.row_ref(it).is_some_and(|r| r.tool.is_some() && r.step.is_none() && r.switch.is_none() && !r.more.is_empty()))
 }
 
 /// The columns drawn, when the window is wide enough and the page takes them; false leaves the page to its body.
@@ -387,7 +390,7 @@ fn pick_head(app: &App, pen: &Pen, area: Area, name: &str, at: Option<&str>) -> 
     };
     if let Some(said) = line.as_deref().map(str::trim).filter(|l| !l.is_empty()) {
         let cols = (room / m.cw).floor().max(10.0) as usize;
-        rows.extend(sentence(&m, crate::ui::wrap(said, cols)));
+        rows.extend(sentence(&m, super::layout::value_lines(said, cols)));
     }
     rows
 }
@@ -461,7 +464,7 @@ fn about(app: &App, pen: &Pen, it: &Item, area: Area, k: Kind, items: &[Item]) -
     let said = line.as_deref().map(str::trim).filter(|l| !l.is_empty());
     let cols = (room / m.cw).floor().max(10.0) as usize;
     if let Some(said) = said {
-        rows.extend(sentence(&m, crate::ui::wrap(said, cols)));
+        rows.extend(sentence(&m, super::layout::value_lines(said, cols)));
     }
     let does = row.map(|(p, r)| frame::does(app, p, r)).unwrap_or_default();
     if !look.what.is_empty() && Some(look.what.as_str()) != said && !model_words(&look.what, &does) {

@@ -24,8 +24,8 @@ time|keyboard, battery, time, notifications'
 BAR_TABLE='pad|now|-|toggle|bar_here_always|bar_fact_pad|bar_click_pad|minimized count|how many windows are minimized|-
 reminder|now|-|-|bar_here_always|bar_fact_due|bar_click_due|reminder due|a reminder that is due|reminders
 media|now|-|toggle|bar_here_media|bar_fact_media|bar_click_media|now playing|now playing: a click plays or pauses it, the wheel skips|media
-wired|network|-|-|bar_here_lan|bar_fact_lan|bar_click_open|wired network|the wired network|lan
-bluetooth|network|-|-|bar_here_bt|bar_fact_bt|bar_click_open|bluetooth|bluetooth|bt
+wired|network|-|-|bar_here_lan|bar_fact_lan|bar_click_open|wired network|the wired network|wired
+bluetooth|network|-|-|bar_here_bt|bar_fact_bt|bar_click_open|bluetooth|bluetooth|bluetooth
 wifi|network|level|-|bar_here_wifi|bar_fact_wifi|bar_click_open|wi-fi|wi-fi and its signal|wifi
 brightness|screen|level|-|bar_here_light|bar_fact_light|bar_click_light|brightness|the brightness of the screen the bar is on|display
 microphone|sound|level|-|bar_here_always|bar_fact_mic|bar_click_sound|microphone|the microphone, a red dot while something records|sound
@@ -36,7 +36,7 @@ temperature|vitals|level|-|bar_here_temp|bar_fact_temp|bar_click_vital|temperatu
 disk|vitals|level|-|bar_here_disk|bar_fact_disk|bar_click_vital|disk|how full the disk with your home folder is|-
 keyboard|time|-|toggle|bar_here_kb|bar_fact_kb|bar_click_kb|keyboard|the keyboard layout in use|keyboard
 osk|time|-|toggle|bar_here_osk|bar_fact_osk|bar_click_osk|on-screen keyboard|the on-screen keyboard, where a touchscreen is: a tap shows or hides it|-
-battery|time|-|-|bar_here_bat|bar_fact_bat|bar_click_open|battery|the battery|bat
+battery|time|-|-|bar_here_bat|bar_fact_bat|bar_click_open|battery|the battery|power
 timer|time|-|-|bar_here_always|bar_fact_timer|bar_click_timer|timer|the time left of the timer to end next|clock
 time|time|-|-|bar_here_always|bar_fact_clock|bar_click_open|time|the time|clock
 notifications|time|-|-|bar_here_notifications|bar_fact_notifications|bar_click_notifications|notifications|the notifications not seen; a moon in do not disturb|notifications'

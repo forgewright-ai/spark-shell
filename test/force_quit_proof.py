@@ -238,8 +238,8 @@ def main():
             d.said.append("runtime folders: the dialog's could not be read (pid %s)" % dpid)
         d.until(lambda: title() not in (None, was), "home to open at System", 15, Broken)
         d.said.append("home opened at %s" % title())
-        # running, a row of System with its page beneath: its name typed lights it, and Enter goes in, as a person does
-        find("running")
+        # processes (the running page), a row of System with its page beneath: its name typed lights it, and Enter goes in
+        find("processes")
         focused()
         d.key("-k", "Return")
         until(lambda s: s.get("view") == "folder:system:running" and ready(s), "System's running page, read")

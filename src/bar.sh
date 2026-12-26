@@ -458,12 +458,28 @@ bar_fact_bt() {
         off) bar_sign "$BAR_BT_OFF" bt bt-off; bar_fact bluetooth "$_bg" '' 0 off "$(tl 'bluetooth off')" ;;
     esac
 }
+bar_wifi_radio() {   # -> all (every radio blocked), off (the wi-fi radio blocked), or on: rfkill's state, read and never set
+    _brw=on; _bra=all; _brn=''
+    for _brk in "$BAR_SYS"/class/rfkill/rfkill*; do
+        [ -e "$_brk/type" ] || continue; _brn=1
+        if [ "$(cat "$_brk/soft" 2>/dev/null)" = 1 ] || [ "$(cat "$_brk/hard" 2>/dev/null)" = 1 ]; then
+            [ "$(cat "$_brk/type" 2>/dev/null)" != wlan ] || _brw=off
+        else _bra=''; fi
+    done
+    if [ -n "$_brn" ] && [ -n "$_bra" ]; then echo all; else echo "$_brw"; fi
+}
 bar_wifi_sign() { _wfi=wifi; [ "$1" -ge 67 ] 2>/dev/null || _wfi=wifi-fair; [ "$1" -ge 34 ] 2>/dev/null || _wfi=wifi-weak; }   # bar_wifi_sign PERCENT -> _wfi, the icon: three bands from 67, two from 34, the tip alone below (the dialog's signal.rs reads these numbers)
 bar_fact_wifi() {   # wifi: its signal a level the bar reads and cannot set, and its icon's bands lit by it; off, with no level, while it is not connected
     wifi=$(bar_wifi_pct)
     if [ -n "$wifi" ]; then
         bar_wifi_sign "${wifi%% *}"; bar_sign "$BAR_WIFI" wi-fi "$_wfi"; bar_fact wifi "$_bg" '' 0 ok "$(tl 'wifi %s%%' "${wifi%% *}")" "${wifi%% *}"
-    elif [ -n "$(bar_wireless)" ]; then bar_sign "$BAR_WIFI" wi-fi wifi-off; bar_fact wifi "$_bg" '' 0 off "$(tl 'wifi not connected')"; fi
+    elif [ -n "$(bar_wireless)" ]; then
+        case $(bar_wifi_radio) in
+            all) bar_sign "$BAR_WIFI" wi-fi plane; bar_fact wifi "$_bg" '' 0 off "$(tl 'wi-fi off')" ;;
+            off) bar_sign "$BAR_WIFI" wi-fi wifi-off; bar_fact wifi "$_bg" '' 0 off "$(tl 'wi-fi off')" ;;
+            *) bar_sign "$BAR_WIFI" wi-fi wifi-none; bar_fact wifi "$_bg" '' 0 off "$(tl 'wifi not connected')" ;;
+        esac
+    fi
 }
 # what plays, on spark's bar alone: the sign, hollow while it is paused, then the artist and the title in a window of
 # 16 cells whatever their length, so the sign and what stands beside it never move with a title. The line says the

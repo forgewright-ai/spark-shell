@@ -72,7 +72,7 @@ def inside():
                 consent.approve(1, name, arguments)
             else:
                 consent.host.shutdown(socket.SHUT_WR)
-            process = consent.spawn(['/tmp/repo/spark-shell','provide','lan'], env,
+            process = consent.spawn(['/tmp/repo/spark-shell','provide','wired'], env,
                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
             output, error = process.communicate(''.join(json.dumps(p)+'\n' for p in packets), timeout=40)
             assert process.returncode == 0, error
@@ -119,7 +119,7 @@ def inside():
         if not label_installed:
             print('NOTE: this native manager did not retain the address-label fixture; label recovery requires separate native validation', flush=True)
         run('nmcli','device','reapply','arc-net')
-        changed = call('lan_address', {'device':'arc-net','address':'192.0.2.30/24','gateway':'none'})
+        changed = call('wired_address', {'device':'arc-net','address':'192.0.2.30/24','gateway':'none'})
         assert not changed['isError'], changed
         assert run('nmcli','-g','IP4.ADDRESS','device','show','arc-net') == '192.0.2.30/24'
         undo = changed['structuredContent']['undo']
@@ -129,13 +129,13 @@ def inside():
         assert labelled.GetSettings(timeout=5)['ipv4']['address-data'] == observed['address-data']
         run('nmcli','con','modify','arc-fixture','ipv4.dns','192.0.2.53#dns.example','ipv4.ignore-auto-dns','yes')
         run('nmcli','device','reapply','arc-net')
-        plain = call('lan_dns', {'device':'arc-net','servers':'192.0.2.54'})
+        plain = call('wired_dns', {'device':'arc-net','servers':'192.0.2.54'})
         assert not plain['isError'], plain
         dot_undo = plain['structuredContent']['undo']
         recovered = call(dot_undo['name'], dot_undo['arguments'])
         assert not recovered['isError'], recovered
         assert run('nmcli','-g','ipv4.dns','con','show','arc-fixture') == '192.0.2.53#dns.example'
-        changed = call('lan_dns', {'device':'arc-net','servers':'192.0.2.53'})
+        changed = call('wired_dns', {'device':'arc-net','servers':'192.0.2.53'})
         assert not changed['isError'], changed
         assert run('nmcli','-g','IP4.DNS','device','show','arc-net') == '192.0.2.53'
         selected6 = json.loads(run('python3', '/tmp/repo/lib/network.py', '--state', str(home/'state/network'),
@@ -144,15 +144,15 @@ def inside():
         # preserve both the pending profile and the distinct live IPv4 state.
         run('nmcli', 'con', 'modify', 'arc-fixture', 'ipv4.addresses', '192.0.2.77/24', 'ipv4.dns', '192.0.2.53#dns.example')
         ipv4_before = run('nmcli', '--escape', 'no', '-g', 'ipv4', 'con', 'show', 'arc-fixture')
-        six = call('lan_address', {'device': selected6, 'address': '2001:db8::8/64', 'gateway': 'none'})
+        six = call('wired_address', {'device': selected6, 'address': '2001:db8::8/64', 'gateway': 'none'})
         assert not six['isError'], six
         assert '2001:db8::8/64' in run('nmcli', '--escape', 'no', '-g', 'IP6.ADDRESS', 'device', 'show', 'arc-net')
-        six_dns = call('lan_dns', {'device': selected6, 'servers': '2001:db8::53'})
+        six_dns = call('wired_dns', {'device': selected6, 'servers': '2001:db8::53'})
         assert not six_dns['isError'], six_dns
         assert run('nmcli', '--escape', 'no', '-g', 'IP6.DNS', 'device', 'show', 'arc-net') == '2001:db8::53'
         assert run('nmcli', '--escape', 'no', '-g', 'ipv4', 'con', 'show', 'arc-fixture') == ipv4_before
         assert run('nmcli', '-g', 'IP4.ADDRESS', 'device', 'show', 'arc-net') == '192.0.2.20/24'
-        denied6 = call('lan_address', {'device': selected6, 'address': '2001:db8::9/64', 'gateway': 'none'}, approved=False)
+        denied6 = call('wired_address', {'device': selected6, 'address': '2001:db8::9/64', 'gateway': 'none'}, approved=False)
         assert denied6['isError'], denied6
         assert '2001:db8::8/64' in run('nmcli', '--escape', 'no', '-g', 'IP6.ADDRESS', 'device', 'show', 'arc-net')
         six_undo = six_dns['structuredContent']['undo']
@@ -173,19 +173,19 @@ def inside():
         refused = call(undo['name'], undo['arguments'])
         assert refused['isError'], refused
         assert run('nmcli','-g','IP4.DNS','device','show','arc-net') == '192.0.2.54'
-        automatic = call('lan_dns', {'device':'arc-net','servers':'auto'})
+        automatic = call('wired_dns', {'device':'arc-net','servers':'auto'})
         assert not automatic['isError'], automatic
         assert run('nmcli','-g','IP4.DNS','device','show','arc-net') == ''
-        gateway = call('lan_address', {'device':'arc-net','address':'192.0.2.20/24','gateway':'192.0.2.1'})
+        gateway = call('wired_address', {'device':'arc-net','address':'192.0.2.20/24','gateway':'192.0.2.1'})
         assert not gateway['isError'], gateway
         assert run('nmcli','-g','IP4.GATEWAY','device','show','arc-net') == '192.0.2.1'
-        removed = call('lan_address', {'device':'arc-net','address':'192.0.2.20/24','gateway':'none'})
+        removed = call('wired_address', {'device':'arc-net','address':'192.0.2.20/24','gateway':'none'})
         assert not removed['isError'], removed
         assert run('nmcli','-g','IP4.GATEWAY','device','show','arc-net') == ''
         run('ip','addr','add','198.51.100.20/24','dev','arc-net')
         run('ip','route','add','203.0.113.0/24','dev','arc-net')
         selected = json.loads(run('/tmp/repo/spark-shell','desktop','network','show','arc-net'))
-        changed = call('lan_dns', {'device':selected['target'],'servers':'192.0.2.53'})
+        changed = call('wired_dns', {'device':selected['target'],'servers':'192.0.2.53'})
         assert not changed['isError'], changed
         assert '198.51.100.20/24' in run('ip','-4','addr','show','dev','arc-net')
         assert '203.0.113.0/24' in run('ip','-4','route','show','dev','arc-net')
@@ -196,7 +196,7 @@ def inside():
             'ipv4.dns','192.0.2.53','ipv4.ignore-auto-dns','yes','ipv6.method','disabled')
         run('nmcli','con','up','uuid',selected['profile'])
         assert call(undo['name'], undo['arguments'])['isError'], 'undo accepted a recreated UUID'
-        assert call('lan_dns', {'device':selected['target'],'servers':'192.0.2.54'})['isError'], 'stale selection accepted'
+        assert call('wired_dns', {'device':selected['target'],'servers':'192.0.2.54'})['isError'], 'stale selection accepted'
         assert run('nmcli','-g','IP4.DNS','device','show','arc-net') == '192.0.2.53'
         # A native RA/DHCPv6 server, confined to this namespace and veth pair.
         run('ip', 'link', 'add', 'arc-six', 'type', 'veth', 'peer', 'name', 'arc-server6')
@@ -215,12 +215,12 @@ def inside():
             'ipv6.dns', '2001:db8:2::54', 'ipv6.ignore-auto-dns', 'yes')
         run('nmcli', '--wait', '10', 'con', 'up', 'arc-six')
         six_target = json.loads(run('/tmp/repo/spark-shell', 'desktop', 'network', 'ipv6', 'show', 'arc-six'))['target']
-        automatic6 = call('lan_auto', {'device': six_target})
+        automatic6 = call('wired_auto', {'device': six_target})
         assert not automatic6['isError'], automatic6
         observed6 = run('nmcli', '--escape', 'no', '-g', 'IP6.ADDRESS', 'dev', 'show', 'arc-six')
         assert any(line.startswith('2001:db8:2::1') for line in observed6.splitlines()), observed6
         assert run('nmcli', '--escape', 'no', '-g', 'IP6.GATEWAY', 'dev', 'show', 'arc-six').startswith('fe80:')
-        automatic_dns6 = call('lan_dns', {'device': six_target, 'servers': 'auto'})
+        automatic_dns6 = call('wired_dns', {'device': six_target, 'servers': 'auto'})
         assert not automatic_dns6['isError'], automatic_dns6
         assert run('nmcli', '--escape', 'no', '-g', 'IP6.DNS', 'dev', 'show', 'arc-six') == '2001:db8:2::53'
         for change in (automatic_dns6, automatic6):
@@ -236,7 +236,7 @@ def inside():
                 break
             assert time.monotonic() < deadline, server_addresses
             time.sleep(.1)
-        conflict6 = call('lan_address', {'device': six_target, 'address': '2001:db8:2::dead/64', 'gateway': 'none'})
+        conflict6 = call('wired_address', {'device': six_target, 'address': '2001:db8:2::dead/64', 'gateway': 'none'})
         assert conflict6['isError'], (conflict6, run('ip', '-j', 'address', 'show', 'dev', 'arc-six'),
             Path('/proc/sys/net/ipv6/conf/arc-six/accept_dad').read_text())
         assert '2001:db8:2::8/64' in run('nmcli', '--escape', 'no', '-g', 'IP6.ADDRESS', 'dev', 'show', 'arc-six')
