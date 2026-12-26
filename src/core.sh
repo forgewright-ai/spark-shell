@@ -190,6 +190,7 @@ root_removed() {   # the login screen this run removed
     [ "$MODE" = apply ] && [ -n "${TMP:-}" ] || return 0
     grep -qx 'r login' "$TMP/root.done" 2>/dev/null || printf 'r login\n' >> "$TMP/root.done"
 }
+row_always() { ROWS_QUIET='' row "$@"; }
 rows_quiet() { [ "$MODE" = dry ] || [ "$VERBOSE" = 1 ] || ROWS_QUIET=1; }   # an on that acts: the rows of its steps go unsaid; -v says them, a dry run says each
 root_list() {   # an on's closing list: the root files it wrote, the groups it added an account to, the services it turned on or off and a login screen it removed, once each; nothing when it changed none, or with -v (each row said it)
     [ -n "${ROWS_QUIET:-}" ] && [ -s "${TMP:-}/root.done" ] || return 0
