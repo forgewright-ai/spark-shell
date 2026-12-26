@@ -262,6 +262,10 @@ cmd_panel() {   # cmd_panel [SECTION] [--list | ACTION [ARG...]] | chat | "WORDS
         --list) panel_list "$what"; return 0 ;;
         '') ;;
         *) a=$1; shift; arg=$(panel_gate "$what" "$a" "$*") || { echo "$(tl 'spark-shell panel: %s' "$arg")"; exit 1; }
+           # adding a printer by command asks for a typed yes, as home and spark's plans do; with no terminal, nothing
+           if [ "$what:$a" = printers:add ] && ! step_yes "printers add $arg"; then
+               printf '%s\n' "$(tl '%s %s: cancelled (it takes a typed yes)' "$PANEL_CROSS" "printers add $arg")"; return 1
+           fi
            panel_group_begin
            panel_step "$what" "$a" "$arg"; st=$?   # the row's own ARG, one word: never re-split, never a glob
            panel_group_end; return "$st" ;;
