@@ -169,7 +169,6 @@ msgstr "carregando %s"
 msgid "theme"
 msgstr "tema"
 
-
 msgid "wallpaper"
 msgstr "papel de parede"
 
@@ -354,7 +353,6 @@ msgstr "%s hoje, %s depois"
 
 msgid "done"
 msgstr "concluído"
-
 
 msgid "brightness %s%%"
 msgstr "brilho %s%%"
@@ -1321,7 +1319,6 @@ msgstr "copiar o caminho do lançador"
 msgid "credentials must be entered by the person in secure input; nothing is staged"
 msgstr "as credenciais devem ser digitadas pela pessoa na entrada segura; nada é preparado"
 
-
 msgid "delete"
 msgstr "excluir"
 
@@ -1333,8 +1330,6 @@ msgstr "editar categorias"
 
 msgid "enter the device code in the requested form"
 msgstr "digite o código do dispositivo no formulário solicitado"
-
-
 
 msgid "file name"
 msgstr "nome do arquivo"
@@ -1428,8 +1423,6 @@ msgstr "minimizar exige o spark-shell, e este diálogo foi iniciado sem ele"
 
 msgid "model changed"
 msgstr "modelo alterado"
-
-
 
 msgid "move down"
 msgstr "descer"
@@ -1899,7 +1892,6 @@ msgstr "aguardando o dispositivo"
 msgid "wallpaper and motion"
 msgstr "papel de parede e movimento"
 
-
 msgid "write a request here: the words typed in the list stay"
 msgstr "escreva uma solicitação aqui: as palavras digitadas na lista permanecem"
 
@@ -1908,7 +1900,6 @@ msgstr "sua pasta pessoal"
 
 msgid "your screens"
 msgstr "suas telas"
-
 
 msgid "sort by name, kind, date, size"
 msgstr "ordenar por nome, tipo, data, tamanho"
@@ -6367,9 +6358,6 @@ msgstr "mover o documento para a lixeira"
 msgid "scan as png"
 msgstr "digitalizar como png"
 
-msgid "find scanners"
-msgstr "procurar scanners"
-
 msgid "add a page"
 msgstr "adicionar página"
 
@@ -7722,9 +7710,6 @@ msgstr "limpar tudo"
 msgid "find new devices"
 msgstr "buscar novos dispositivos"
 
-msgid "install NetworkManager"
-msgstr "instalar NetworkManager"
-
 msgid "join a hidden network"
 msgstr "entrar em uma rede oculta"
 
@@ -8094,9 +8079,6 @@ msgstr "%s %s escolha uma opção ou diga o que você quer %s %s fecha"
 msgid "%s cannot be read"
 msgstr "não é possível ler %s"
 
-msgid "%s could not be installed"
-msgstr "não foi possível instalar %s"
-
 msgid "%s did not take %s"
 msgstr "%s não aceitou %s"
 
@@ -8418,9 +8400,6 @@ msgstr "faria %s no alvo wi-fi nativo selecionado"
 msgid "would change native network settings for %s"
 msgstr "alteraria as configurações de rede nativas de %s"
 
-msgid "would install %s and start its service"
-msgstr "instalaria %s e iniciaria seu serviço"
-
 msgid "would set language %s"
 msgstr "definiria o idioma %s"
 
@@ -8456,9 +8435,6 @@ msgstr "ciência"
 
 msgid "others"
 msgstr "outros"
-
-msgid "CUPS lets only its administrators change printers, and this account is not one of them (the lpadmin group on most systems)"
-msgstr "o CUPS só permite que seus administradores alterem impressoras, e esta conta não é uma delas (o grupo lpadmin na maioria dos sistemas)"
 
 msgid "paper size"
 msgstr "tamanho do papel"
@@ -8562,9 +8538,6 @@ msgstr "porta aberta"
 msgid "offline"
 msgstr "off-line"
 
-msgid "a printer's address is its network name, such as printer.local, its IP address, or a URI such as ipp://printer.local/ipp/print"
-msgstr "o endereço de uma impressora é seu nome na rede, como printer.local, seu endereço IP ou um URI como ipp://printer.local/ipp/print"
-
 msgid "that printer is added already, as %s"
 msgstr "essa impressora já foi adicionada, como %s"
 
@@ -8593,7 +8566,7 @@ msgid "the queue %s it made could not be removed: %s"
 msgstr "não foi possível remover a fila %s que ela criou: %s"
 
 msgid "added %s"
-msgstr "%s adicionada"
+msgstr "adicionado: %s"
 
 msgid "CUPS still lists that printer; the removal is not confirmed"
 msgstr "o CUPS ainda lista essa impressora; a remoção não foi confirmada"
@@ -8657,9 +8630,6 @@ msgstr "impressoras aceita uma impressora, um trabalho ou um endereço, e depois
 
 msgid "printers take status, find, options NAME, or an action and its target"
 msgstr "impressoras aceita status, find, options NAME ou uma ação e seu alvo"
-
-msgid "no printer found"
-msgstr "nenhuma impressora encontrada"
 
 msgid "printers add takes an address or a URI, no space"
 msgstr "printers add aceita um endereço ou um URI, sem espaços"
@@ -8759,9 +8729,6 @@ msgstr ", talvez %s"
 
 msgid "added as %s"
 msgstr "adicionada como %s"
-
-msgid "no printer found on the network or usb"
-msgstr "nenhuma impressora encontrada na rede ou por usb"
 
 msgid "add by address"
 msgstr "adicionar por endereço"
@@ -9253,7 +9220,6 @@ msgstr "quando e o quê: sex 9h ligar para o veterinário"
 msgid "add"
 msgstr "adicionar"
 
-
 msgid "%s stopped: %s"
 msgstr "%s parou: %s"
 
@@ -9504,11 +9470,8 @@ msgstr "anexar aceita %s"
 msgid "search by meaning"
 msgstr "pesquisar por significado"
 
-
 msgid "%s is not something home does"
 msgstr "%s não é algo que o início faça"
-
-
 
 msgid "spark-shell %s is spark-shell %s now; the old words go in a later update"
 msgstr "spark-shell %s agora é spark-shell %s; as palavras antigas saem em uma atualização posterior"
@@ -9783,18 +9746,14 @@ msgstr "abrir Sistema"
 msgid "not bound"
 msgstr "sem tecla"
 
-
-
 msgid "help says nothing of that: %s asks spark"
 msgstr "a ajuda não diz nada disso: %s pergunta ao spark"
-
 
 msgid "this computer has no %s page"
 msgstr "este computador não tem a página %s"
 
 msgid "the README is longer: its first megabyte is shown"
 msgstr "o README é mais longo: o primeiro megabyte é mostrado"
-
 
 msgid "keys"
 msgstr "teclas"
@@ -9807,15 +9766,6 @@ msgstr "mouse e toque"
 
 msgid "common tasks"
 msgstr "tarefas comuns"
-
-
-
-
-
-
-
-
-
 
 msgid "click"
 msgstr "clique"
@@ -9853,10 +9803,8 @@ msgstr "copiar ou mover um arquivo"
 msgid "move a window to another screen"
 msgstr "mover uma janela para outra tela"
 
-
 msgid "change the theme"
 msgstr "alterar o tema"
-
 
 msgid "set a reminder"
 msgstr "criar um lembrete"
@@ -9866,7 +9814,6 @@ msgstr "encontrar algo que você copiou"
 
 msgid "no sound: check the output and its level"
 msgstr "sem som: confira a saída e o volume"
-
 
 msgid "a screen is wrong: check its size, scale and place"
 msgstr "uma tela está errada: confira o tamanho, a escala e a posição"
@@ -9879,7 +9826,6 @@ msgstr "a voz não ouve você: confira o microfone e o volume"
 
 msgid "the desktop is slow: see what runs and what it takes"
 msgstr "a área de trabalho está lenta: veja o que roda e quanto consome"
-
 
 msgid "hold the key and talk: the words go to the window in use"
 msgstr "segure a tecla e fale: as palavras vão para a janela em uso"
@@ -9949,7 +9895,6 @@ msgstr "não foi possível parar, tente de novo"
 msgid "the job is still running"
 msgstr "a tarefa ainda está em andamento"
 
-
 msgid "open the row under it; a file, a window or a copied entry is lit first, and a second click opens it"
 msgstr "abre a linha sob o ponteiro; um arquivo, uma janela ou um item copiado é destacado primeiro, e um segundo clique o abre"
 
@@ -9962,8 +9907,6 @@ msgstr "aplicativos e janelas"
 msgid "look"
 msgstr "aparência"
 
-
-
 msgid "words"
 msgstr "texto"
 
@@ -9972,7 +9915,6 @@ msgstr "o computador"
 
 msgid "switch between windows"
 msgstr "alternar entre janelas"
-
 
 msgid "minimize a window and restore it"
 msgstr "minimizar uma janela e restaurá-la"
@@ -9983,11 +9925,8 @@ msgstr "selecionar vários arquivos"
 msgid "extract or compress an archive"
 msgstr "extrair ou compactar um arquivo compactado"
 
-
 msgid "find a file by its name or by what it says"
 msgstr "procurar um arquivo pelo nome ou pelo conteúdo"
-
-
 
 msgid "vpn"
 msgstr "vpn"
@@ -10000,7 +9939,6 @@ msgstr "digitalizar uma página"
 
 msgid "change the wallpaper"
 msgstr "alterar o papel de parede"
-
 
 msgid "arrange the bar"
 msgstr "organizar a barra"
@@ -10025,7 +9963,6 @@ msgstr "ver o calendário"
 
 msgid "type with your voice"
 msgstr "digitar com a voz"
-
 
 msgid "add an account"
 msgstr "adicionar uma conta"
@@ -10780,7 +10717,6 @@ msgstr "o serviço nativo de bluetooth, depois que o bluez for instalado (os pac
 msgid "ALSA programs play through PipeWire, once pipewire is installed (the packages, sudo)"
 msgstr "os programas ALSA tocam pelo PipeWire, depois que o pipewire for instalado (os pacotes, sudo)"
 
-
 msgid "Restart to reach the login screen."
 msgstr "Reinicie para chegar à tela de login."
 
@@ -11530,7 +11466,6 @@ msgstr "impressoras, scanners"
 msgid "users, passwords, ai access"
 msgstr "usuários, senhas, acesso da ia"
 
-
 msgid "%s, %s"
 msgstr "%s, %s"
 
@@ -11557,14 +11492,6 @@ msgstr "quanto tempo a tela fica ligada quando ninguém a usa."
 
 msgid "how long without use before the lock screen"
 msgstr "quanto tempo sem uso antes da tela de bloqueio"
-
-
-
-
-
-
-
-
 
 msgid "on this computer and the network"
 msgstr "neste computador e na rede"
@@ -12853,7 +12780,6 @@ msgstr "precisa da voz do spark"
 msgid "use %s? the model restarts for everyone on this computer's spark"
 msgstr "usar %s? o modelo é reiniciado para todos no spark deste computador"
 
-
 msgid "sound and display"
 msgstr "som e tela"
 
@@ -12897,8 +12823,6 @@ msgstr "não configuradas"
 msgctxt "voice"
 msgid "not set up"
 msgstr "não configurada"
-
-
 
 msgid "score %s"
 msgstr "pontuação %s"
@@ -13351,12 +13275,6 @@ msgstr "Esquecer o dispositivo %s?"
 msgid "Get the address automatically?"
 msgstr "Obter o endereço automaticamente?"
 
-msgid "Install NetworkManager?"
-msgstr "Instalar o NetworkManager?"
-
-msgid "NetworkManager installed and running"
-msgstr "NetworkManager instalado e em execução"
-
 msgid "the PIN is 1 to 16 characters"
 msgstr "o PIN tem de 1 a 16 caracteres"
 
@@ -13380,9 +13298,6 @@ msgstr "Usar servidores dns automáticos?"
 
 msgid "Use the dns servers %s?"
 msgstr "Usar os servidores dns %s?"
-
-msgid "a network manager is already installed"
-msgstr "já há um gerenciador de rede instalado"
 
 msgid "add a WireGuard profile"
 msgstr "adicionar um perfil de WireGuard"
@@ -13510,9 +13425,6 @@ msgstr "tráfego de entrada"
 msgid "install"
 msgstr "instalar"
 
-msgid "installed -- start NetworkManager with your service manager"
-msgstr "instalado -- inicie o NetworkManager com o seu gerenciador de serviços"
-
 msgid "ip address"
 msgstr "endereço ip"
 
@@ -13530,9 +13442,6 @@ msgstr "servidores dns ipv4"
 
 msgid "it goes back unless you keep it"
 msgstr "é revertido se você não o mantiver"
-
-msgid "it starts now and with the computer"
-msgstr "ele inicia agora e com o computador"
 
 msgid "its result is not confirmed, nothing replays"
 msgstr "o resultado não foi confirmado, nada é reaplicado"
@@ -13579,12 +13488,6 @@ msgstr "network dns: uma interface e servidores, separados por vírgula, ou auto
 msgid "network forgotten"
 msgstr "rede esquecida"
 
-msgid "network setup needs administrator rights -- run spark-shell desktop network setup"
-msgstr "a configuração de rede precisa de permissões de administrador -- execute spark-shell desktop network setup"
-
-msgid "network setup unchanged -- run it again with --yes"
-msgstr "network setup inalterado -- execute de novo com --yes"
-
 msgid "networks in range could not be read"
 msgstr "não foi possível ler as redes ao alcance"
 
@@ -13613,7 +13516,7 @@ msgid "no network manager here"
 msgstr "nenhum gerenciador de rede aqui"
 
 msgid "no wi-fi service is running"
-msgstr "nenhum serviço de wi-fi está em execução"
+msgstr "nenhum serviço de wi-fi ativo"
 
 msgid "no wired adapter"
 msgstr "nenhum adaptador de rede cabeada"
@@ -13749,9 +13652,6 @@ msgstr "essa regra mudou -- reabra o firewall"
 
 msgid "the firewall helper is missing or old"
 msgstr "o auxiliar do firewall está ausente ou desatualizado"
-
-msgid "the network group applies at your next login"
-msgstr "o grupo network vale a partir do seu próximo login"
 
 msgid "the next change records it"
 msgstr "a próxima alteração o registra"
@@ -14116,9 +14016,6 @@ msgstr "python3 ou dbus-send não está instalado -- execute spark-shell on desk
 msgid "python3 or dbus-send is not installed -- finish setup"
 msgstr "python3 ou dbus-send não está instalado -- conclua a configuração"
 
-msgid "printer.local, an ip address or a uri"
-msgstr "printer.local, um endereço ip ou um uri"
-
 msgid "%d user"
 msgid_plural "%d users"
 msgstr[0] "%d usuário"
@@ -14434,6 +14331,286 @@ msgstr "a tela de login não assume o tty1 na inicialização (%s)"
 msgid "boot: the boot screen after a reboot (Esc in the first 2 seconds opens the menu)"
 msgstr "boot: a tela de boot após reiniciar (Esc nos primeiros 2 segundos abre o menu)"
 
+msgid "remove scanner"
+msgstr "remover o scanner"
+
+msgid "Add the device at %s?"
+msgstr "Adicionar o dispositivo em %s?"
+
+msgid "Remove the scanner %s?"
+msgstr "Remover o scanner %s?"
+
+msgid "%s is not a step"
+msgstr "%s não é uma etapa"
+
+msgid "sudo refused: nothing was changed"
+msgstr "sudo recusado: nada foi alterado"
+
+msgid "the step stopped: earlier changes stay"
+msgstr "a etapa parou: as alterações anteriores continuam"
+
+msgid "the step was given something it does not take: nothing was changed"
+msgstr "a etapa recebeu algo que não aceita: nada foi alterado"
+
+msgid "installing %s"
+msgstr "instalando %s"
+
+msgid "wi-fi is not set up from here on this computer"
+msgstr "o wi-fi não é configurado daqui neste computador"
+
+msgid "set up wi-fi"
+msgstr "configurar o wi-fi"
+
+msgid "installs %s"
+msgstr "instala %s"
+
+msgid "starts %s now and with the computer"
+msgstr "inicia o %s agora e com o computador"
+
+msgid "keeps NetworkManager off the wired connections: writes %s"
+msgstr "mantém o NetworkManager fora das conexões cabeadas: grava %s"
+
+msgid "adds you to the network group"
+msgstr "adiciona você ao grupo network"
+
+msgid "if the wired connection or name lookup is lost, it turns NetworkManager off again"
+msgstr "se a conexão cabeada ou a resolução de nomes cair, desliga o NetworkManager de novo"
+
+msgid "would set up wi-fi in a terminal window"
+msgstr "configuraria o wi-fi em uma janela de terminal"
+
+msgid "wi-fi is not set up without a typed yes"
+msgstr "o wi-fi não é configurado sem digitar sim"
+
+msgid "managed by another program"
+msgstr "gerenciado por outro programa"
+
+msgid "managed by %s"
+msgstr "gerenciado por %s"
+
+msgid "excluded by a setting"
+msgstr "excluído por uma configuração"
+
+msgid "%s already sets unmanaged devices: nothing was changed"
+msgstr "%s já define dispositivos não gerenciados: nada foi alterado"
+
+msgid "writing %s: NetworkManager does not manage the wired connections"
+msgstr "gravando %s: o NetworkManager não gerencia as conexões cabeadas"
+
+msgid "the %s group applies at your next login"
+msgstr "o grupo %s vale a partir do seu próximo login"
+
+msgid "checking the wired connection and name lookup"
+msgstr "verificando a conexão cabeada e a resolução de nomes"
+
+msgid "lost: the wired address %s"
+msgstr "perdido: o endereço da rede cabeada %s"
+
+msgid "lost: the default route through %s"
+msgstr "perdida: a rota padrão por %s"
+
+msgid "lost: name lookup (%s)"
+msgstr "perdida: a resolução de nomes (%s)"
+
+msgid "turning NetworkManager off and removing its wired setting"
+msgstr "desligando o NetworkManager e removendo a configuração de rede cabeada"
+
+msgid "the network is back as it was: NetworkManager is installed and off"
+msgstr "a rede voltou ao que era: o NetworkManager está instalado e desligado"
+
+msgid "the network is not back as it was: check the wired connection"
+msgstr "a rede não voltou ao que era: verifique a conexão cabeada"
+
+msgctxt "hint"
+msgid "set up"
+msgstr "configurar"
+
+msgid "printing is not set up from here on this computer"
+msgstr "a impressão não é configurada daqui neste computador"
+
+msgid "set up printing"
+msgstr "configurar a impressão"
+
+msgid "printers are not shared on the network"
+msgstr "as impressoras não são compartilhadas na rede"
+
+msgid "no scanner tool"
+msgstr "nenhuma ferramenta de scanner"
+
+msgid "CUPS is set to listen on the network: it is not started"
+msgstr "o CUPS está configurado para escutar na rede: ele não é iniciado"
+
+msgid "checking that CUPS answers"
+msgstr "verificando se o CUPS responde"
+
+msgid "the network is back as it was"
+msgstr "a rede voltou ao que era"
+
+msgid "checking that wi-fi is available"
+msgstr "verificando se o wi-fi está disponível"
+
+msgid "NetworkManager runs, but wi-fi is not available"
+msgstr "o NetworkManager está ativo, mas o wi-fi não está disponível"
+
+msgid "adds you to the lpadmin group: you can add and remove printers without a password"
+msgstr "adiciona você ao grupo lpadmin: você pode adicionar e remover impressoras sem senha"
+
+msgid "you are in the lpadmin group: you can add and remove printers without a password"
+msgstr "você está no grupo lpadmin: você pode adicionar e remover impressoras sem senha"
+
+msgid "you could not be added to the lpadmin group: CUPS stays set up"
+msgstr "não foi possível adicionar você ao grupo lpadmin: o CUPS continua configurado"
+
+msgid "CUPS is set up, but only an administrator can add printers on this computer"
+msgstr "o CUPS está configurado, mas só um administrador pode adicionar impressoras neste computador"
+
+msgid "not set up from here"
+msgstr "não se configura por aqui"
+
+msgid "printing is not set up without a typed yes"
+msgstr "a impressão não é configurada sem digitar sim"
+
+# --- network discovery
+msgid "turn on network discovery"
+msgstr "ativar a descoberta de rede"
+
+msgid "looks for printers and scanners on the network"
+msgstr "procura impressoras e scanners na rede"
+
+msgid "this computer's name is not shown on the network"
+msgstr "o nome deste computador não aparece na rede"
+
+msgid "while on, listens on every network this computer joins"
+msgstr "ativada, escuta em toda rede em que o computador entrar"
+
+msgid "network discovery is not turned on without a typed yes"
+msgstr "a descoberta de rede não é ativada sem digitar sim"
+
+msgid "turn off network discovery"
+msgstr "desativar a descoberta de rede"
+
+msgid "stops %s, also after a restart"
+msgstr "para o %s, também após reiniciar"
+
+msgid "%s stops printing: it was added from the list"
+msgstr "%s para de imprimir: foi adicionada pela lista"
+
+msgid "scanners on the network are no longer listed"
+msgstr "os scanners da rede deixam de aparecer na lista"
+
+msgid "what was added by address keeps working"
+msgstr "o que foi adicionado por endereço continua funcionando"
+
+msgid "network discovery is not turned off without a typed yes"
+msgstr "a descoberta de rede não é desativada sem digitar sim"
+
+msgid "firewall helper out of date: nothing was changed"
+msgstr "auxiliar de firewall desatualizado: nada foi alterado"
+
+msgid "run spark-shell on desktop"
+msgstr "execute spark-shell on desktop"
+
+msgid "a firewall change is pending: nothing was changed"
+msgstr "alteração do firewall pendente: nada foi alterado"
+
+msgid "finish it on network"
+msgstr "conclua-a em rede"
+
+msgid "network discovery stopped: the firewall rule stays"
+msgstr "descoberta de rede parada: a regra do firewall fica"
+
+msgid "network discovery is off again"
+msgstr "a descoberta de rede está desativada de novo"
+
+msgid "a discovery service already runs: nothing was changed"
+msgstr "um serviço de descoberta já roda: nada foi alterado"
+
+msgid "%s did not start"
+msgstr "%s não iniciou"
+
+# --- network discovery
+msgid "network discovery"
+msgstr "descoberta de rede"
+
+# --- network discovery
+msgid "this computer's name is shown on the network"
+msgstr "o nome deste computador aparece na rede"
+
+msgid "network discovery is already on"
+msgstr "a descoberta de rede já está ativada"
+
+msgid "network discovery is already off"
+msgstr "a descoberta de rede já está desativada"
+
+msgid "%s was changed"
+msgstr "%s foi alterado"
+
+msgid "kept as %s"
+msgstr "mantido como %s"
+
+msgid "%s did not stop"
+msgstr "%s não parou"
+
+msgid "network discovery is still on"
+msgstr "a descoberta de rede continua ativada"
+
+msgid "add a device"
+msgstr "novo dispositivo"
+
+msgid "find printers and scanners"
+msgstr "procurar impressoras e scanners"
+
+msgid "no printer or scanner found"
+msgstr "nenhuma impressora ou scanner encontrado"
+
+msgid "no scanners yet"
+msgstr "nenhum scanner ainda"
+
+msgid "no printer or scanner answered at %s"
+msgstr "nenhuma impressora ou scanner respondeu em %s"
+
+msgid "address: %s"
+msgstr "endereço: %s"
+
+msgid "address: an ip address such as 192.0.2.20, or a uri"
+msgstr "endereço: um endereço ip como 192.0.2.20 ou um uri"
+
+msgid "192.0.2.20 or a uri"
+msgstr "192.0.2.20 ou um uri"
+
+msgid "%d scanner found"
+msgid_plural "%d scanners found"
+msgstr[0] "%d scanner encontrado"
+msgstr[1] "%d scanners encontrados"
+
+# the find key of printing's add page (the writer: procurar, not localizar)
+msgctxt "hint"
+msgid "find"
+msgstr "procurar"
+
+# --- network discovery: the firewall helper's refusals and check's row
+msgid "choose a network discovery direction"
+msgstr "escolha uma direção de descoberta de rede"
+
+msgid "network discovery is turned on or off by its step"
+msgstr "a descoberta de rede é ativada ou desativada pela etapa dela"
+
+msgid "choose network discovery on or off"
+msgstr "escolha ativar ou desativar a descoberta de rede"
+
+msgid "network discovery has no undo -- turn it on or off"
+msgstr "a descoberta de rede não se desfaz -- ative ou desative"
+
+msgid "finds devices, hides this computer's name"
+msgstr "busca dispositivos, oculta o nome deste computador"
+
+msgid "shows this computer's name on the network"
+msgstr "mostra o nome deste computador na rede"
+
+msgctxt "part"
+msgid "discovery"
+msgstr "descoberta de rede"
+
 #~ msgid "beside %s"
 #~ msgstr "ao lado de %s"
 
@@ -14604,3 +14781,54 @@ msgstr "sem IA nesta conta"
 
 #~ msgid "how you talk to spark: a click on the mic, or off."
 #~ msgstr "como você fala com o spark: um clique no microfone, ou desligado."
+
+#~ msgid "find scanners"
+#~ msgstr "procurar scanners"
+
+#~ msgid "install NetworkManager"
+#~ msgstr "instalar NetworkManager"
+
+#~ msgid "%s could not be installed"
+#~ msgstr "não foi possível instalar %s"
+
+#~ msgid "would install %s and start its service"
+#~ msgstr "instalaria %s e iniciaria seu serviço"
+
+#~ msgid "CUPS lets only its administrators change printers, and this account is not one of them (the lpadmin group on most systems)"
+#~ msgstr "o CUPS só permite que seus administradores alterem impressoras, e esta conta não é uma delas (o grupo lpadmin na maioria dos sistemas)"
+
+#~ msgid "a printer's address is its network name, such as printer.local, its IP address, or a URI such as ipp://printer.local/ipp/print"
+#~ msgstr "o endereço de uma impressora é seu nome na rede, como printer.local, seu endereço IP ou um URI como ipp://printer.local/ipp/print"
+
+#~ msgid "no printer found"
+#~ msgstr "nenhuma impressora encontrada"
+
+#~ msgid "no printer found on the network or usb"
+#~ msgstr "nenhuma impressora encontrada na rede ou por usb"
+
+#~ msgid "Install NetworkManager?"
+#~ msgstr "Instalar o NetworkManager?"
+
+#~ msgid "NetworkManager installed and running"
+#~ msgstr "NetworkManager instalado e em execução"
+
+#~ msgid "a network manager is already installed"
+#~ msgstr "já há um gerenciador de rede instalado"
+
+#~ msgid "installed -- start NetworkManager with your service manager"
+#~ msgstr "instalado -- inicie o NetworkManager com o seu gerenciador de serviços"
+
+#~ msgid "it starts now and with the computer"
+#~ msgstr "ele inicia agora e com o computador"
+
+#~ msgid "network setup needs administrator rights -- run spark-shell desktop network setup"
+#~ msgstr "a configuração de rede precisa de permissões de administrador -- execute spark-shell desktop network setup"
+
+#~ msgid "network setup unchanged -- run it again with --yes"
+#~ msgstr "network setup inalterado -- execute de novo com --yes"
+
+#~ msgid "the network group applies at your next login"
+#~ msgstr "o grupo network vale a partir do seu próximo login"
+
+#~ msgid "printer.local, an ip address or a uri"
+#~ msgstr "printer.local, um endereço ip ou um uri"

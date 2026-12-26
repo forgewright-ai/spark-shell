@@ -98,6 +98,9 @@ pub struct Row {
     pub value: Option<String>,
     /// The status row's line for this row, where it says more than the row's columns (a window's workspace and placement).
     pub line: Option<String>,
+    /// Where a device found on the network answers, numeric, as its provider resolved it: the add question's address
+    /// line (a service's ._ipp._tcp.local name shows nothing the name does not, the designer 2026-12-25).
+    pub at: Option<String>,
     /// The window that was in front: the bar starts on it.
     pub front: bool,
     /// A fact, in muted words: it opens nothing.
@@ -600,6 +603,9 @@ pub struct Rows {
     /// A receipt the read carries, once (#a4-archive-jobs, correction 8): an archive job that ended writing to this
     /// folder while no page asked; its words, its undo, and whether it failed, as a step's answer has them.
     pub told: Option<Value>,
+    /// The row the page opens on, by its id, where the provider names one (the add page of printing: the switch, find,
+    /// or the first found); followed again when a read names another.
+    pub opens_on: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -900,6 +906,7 @@ pub fn rows(text: &str) -> Option<Rows> {
                 .map(|a| a.iter().take(6).map(|c| scrub(c.as_str().unwrap_or(""))).collect()),
             value: r.get("value").and_then(Value::as_str).map(str::to_string),
             line: r.get("line").and_then(Value::as_str).map(scrub).filter(|l| !l.is_empty()),
+            at: r.get("at").and_then(Value::as_str).map(scrub).filter(|l| !l.is_empty()),
             front: r.get("front").and_then(Value::as_bool).unwrap_or(false),
             muted: r.get("muted").and_then(Value::as_bool).unwrap_or(false),
             end: r.get("end").and_then(Value::as_bool).unwrap_or(false),
@@ -968,6 +975,11 @@ pub fn rows(text: &str) -> Option<Rows> {
         short,
         look_back: v.get("look_back").and_then(call),
         told: v.get("told").filter(|t| t.is_object()).cloned(),
+        opens_on: v
+            .get("opens_on")
+            .and_then(Value::as_str)
+            .filter(|id| !id.is_empty() && id.len() <= 512 && !id.chars().any(char::is_control))
+            .map(str::to_string),
     })
 }
 

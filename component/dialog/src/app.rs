@@ -247,8 +247,8 @@ pub fn ai_access() -> &'static str {
 
 /// Steps this machine counts as risky whatever their provider says (the hint is the provider's word,
 /// the risk is decided here): a saved password gone, a window closed with its work, a layout written
-/// over, a new device trusted.
-pub const LOCAL_RISK: [&str; 3] = ["wifi_forget", "window_close", "bluetooth_pair"];
+/// over, a new device trusted, a printer added (a person's step: no model may add one, and the person is asked).
+pub const LOCAL_RISK: [&str; 4] = ["wifi_forget", "window_close", "bluetooth_pair", "printers_add"];
 
 /// Steps a person's own pick runs with no question, though their provider asks for a person's grant: a network
 /// or a device connected or let go, a radio's power, a drive mounted, opened or ejected, a network drive
@@ -2925,7 +2925,9 @@ impl App {
             // speed under its ip address (the UI/UX manager, 2026-12-25)
             // and an action dimmed in place stands where it does when it works: clear all with no history (the designer)
             let named = |it: &Item| matches!(it, Item::Row(_, r) if matches!(self.providers[p].rows.rows[*r].kind, Some(crate::row_kind::RowKind::Fact | crate::row_kind::RowKind::Does)));
-            if matches!(rows.get(last + 1), Some(Item::Row(..))) && !rows[last + 1..].iter().all(named) {
+            // nor does the line right under a switch, which is the switch's own (network discovery's, the designer)
+            let switch = matches!(rows[last], Item::Row(_, r) if self.providers[p].rows.rows[r].switch.is_some());
+            if matches!(rows.get(last + 1), Some(Item::Row(..))) && !rows[last + 1..].iter().all(named) && !switch {
                 rows.insert(last + 1, Item::Blank);
             }
         }
@@ -3907,13 +3909,38 @@ impl App {
                     continue;
                 }
             }
-            if i + 1 == rows.rows.len() && i > 0 && r.tool.is_none() && r.children.is_none() && r.page.is_none() && r.step.is_none() && r.switch.is_none() {
-                list.push(Item::Blank); // the summary at the end stands apart; a setting is no summary
+            // the summary at the end stands apart; a setting is no summary, nor the line right under a switch, which is
+            // the switch's own (network discovery's, the designer 2026-12-25)
+            if i + 1 == rows.rows.len()
+                && i > 0
+                && r.tool.is_none()
+                && r.children.is_none()
+                && r.page.is_none()
+                && r.step.is_none()
+                && r.switch.is_none()
+                && rows.rows[i - 1].switch.is_none()
+            {
+                list.push(Item::Blank);
             }
             // the trash is a place of its own, not a folder of your home: it stands apart, last
             if counted && r.id == "files:trash" {
                 trash = Some(i);
                 continue;
+            }
+            // the line right under a switch is the switch's own: the air comes after it (network discovery's, the designer
+            // 2026-12-25), where no group's air does
+            let line = |j: usize| {
+                let q = &rows.rows[j];
+                j > 0
+                    && rows.rows[j - 1].switch.is_some()
+                    && q.tool.is_none()
+                    && q.switch.is_none()
+                    && q.step.is_none()
+                    && q.children.is_none()
+                    && q.page.is_none()
+            };
+            if i > 0 && line(i - 1) && rows.rows[i - 1].group == r.group && shown(&rows.rows[i - 1]) {
+                list.push(Item::Blank);
             }
             // a group starts under its heading, with air above it, as in a section. Your home's own rows need none:
             // the location line says where they are
@@ -4539,7 +4566,8 @@ impl App {
             .chain(self.folder.iter().filter(|(p, _, _)| mine(*p)).flat_map(|(_, _, rows)| rows.rows.iter()))
             .chain(self.providers.get(step.prov).into_iter().flat_map(|p| p.rows.rows.iter()))
             .collect();
-        if let Some(q) = crate::question::of(&step.call, &rows) {
+        let page = self.folder.as_ref().filter(|(p, _, _)| mine(*p)).map(|(_, _, r)| r.title.as_str());
+        if let Some(q) = crate::question::of_on(&step.call, &rows, page) {
             return q;
         }
         let line = rows
@@ -4980,6 +5008,15 @@ impl App {
     /// The row a page opens on, among its picks: storage on its first plugged-in drive (the first row that ejects),
     /// else on its first row, the system disk (page-changes storage 4); every other page on its first row.
     pub(crate) fn opens_on(&self) -> usize {
+        let named = match &self.view {
+            View::Section(p) => self.providers.get(*p).map(|x| &x.rows),
+            View::Folder(p, uri) => self.folder.as_ref().filter(|(q, u, _)| q == p && u == uri).map(|(_, _, r)| r),
+            _ => None,
+        }
+        .and_then(|r| r.opens_on.clone());
+        if let Some(i) = named.and_then(|id| self.picks().iter().position(|it| self.row_ref(it).is_some_and(|r| r.id == id))) {
+            return i;
+        }
         let View::Section(p) = self.view else { return 0 };
         // display on its main screen pick, under the picture of the screens (group five)
         if self.providers.get(p).is_some_and(|x| x.label == "display") {
@@ -6609,6 +6646,16 @@ impl App {
     }
 
     pub fn go(&mut self, v: View) {
+        // a page of one step or one fact never opens: the settings list does, its row lit (search, the bar, a link)
+        if let View::Section(p) = v {
+            if let Some(i) = self.alone_setting_of(p) {
+                self.go(View::Dest(SETTINGS_DEST));
+                if let Some(at) = self.picks().iter().position(|it| matches!(it, Item::Setting(k) if *k == i)) {
+                    (self.sel, self.in_list, self.list_keys) = (at, true, true);
+                }
+                return;
+            }
+        }
         self.notes_leave(&v);
         self.spark_said = None;
         let v = match v {
@@ -7200,6 +7247,15 @@ impl App {
                 self.go(v);
             }
             Item::Setting(i) => {
+                // a page of one row is not opened: its step runs from the list's row, a fact does nothing
+                if let Some((p, r)) = self.setting_alone(i) {
+                    let row = &self.providers[p].rows.rows[r];
+                    if let Some(call) = row.tool.clone() {
+                        let text = row.text.clone();
+                        self.pick_step(p, call, &text);
+                    }
+                    return;
+                }
                 if let Some(v) = self.setting_view(i) {
                     self.go(v);
                 }
@@ -9246,9 +9302,18 @@ impl App {
                 }
                 // a list of the provider's own to open (a search's rows): opened as a row's children are
                 if let Some(u) = sc.get("open").and_then(Value::as_str) {
-                    if u.starts_with(&format!("spark-shell://{}/rows/", self.providers[idx].label)) && privacy.text_safe(u) && !u.chars().any(char::is_control)
-                    {
+                    let label = &self.providers[idx].label;
+                    // printing's add: the printer's page, or printing itself (its own section's rows) with a scanner lit
+                    let own = label == "printers" && u == "spark-shell://printers/rows";
+                    if (own || u.starts_with(&format!("spark-shell://{label}/rows/"))) && privacy.text_safe(u) && !u.chars().any(char::is_control) {
                         self.open_children(idx, u);
+                        if let Some(id) = sc.get("lit").and_then(Value::as_str) {
+                            if own && id.starts_with("scanners:row:scanner-") && id.len() <= 8192 && !id.chars().any(char::is_control) {
+                                self.in_list = true;
+                                self.keep_lit = Some(id.to_string());
+                                self.follow_lit();
+                            }
+                        }
                     }
                 }
                 // a picture whose app is home's own view (spark-shell-pictures.desktop): shown here, never through
@@ -9668,6 +9733,7 @@ impl App {
             };
         }
         match it {
+            Item::Setting(i) if self.setting_alone(*i).is_some() => false,
             Item::Dest(_) | Item::Setting(_) | Item::Below(_) | Item::OpenModels | Item::More(..) | Item::HelpGo(..) | Item::HelpPart(_) => true,
             Item::Key(_, _, go) => go.is_some(),
             Item::StepOf(k) => self.step_call(*k).is_some_and(|c| Self::step_opens(&c)),
@@ -10279,7 +10345,13 @@ impl App {
             Some(Item::Question(false)) => Some(key_row::enter_said(&spark_theme::lang::tr("keep working"))),
             _ => None,
         };
+        // a settings row that carries a page of one step: Enter says the step's word (its hint), a fact's none
+        let alone = match &lit {
+            Some(Item::Setting(i)) => self.setting_alone(*i).map(|(p, r)| &self.providers[p].rows.rows[r]),
+            _ => None,
+        };
         let enter = match row {
+            _ if alone.is_some() && self.mode == Mode::Normal => alone.filter(|r| r.tool.is_some()).and_then(|r| self.enter_word(r)),
             // a question is a list of its answers: Enter says the lit one
             _ if matches!(self.mode, Mode::Confirm(_)) => match lit {
                 Some(Item::Question(true)) => Some(key_row::enter_said(&self.question_verb())),

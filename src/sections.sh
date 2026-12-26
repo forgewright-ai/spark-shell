@@ -148,13 +148,25 @@ panel_rows() {   # panel_rows SECTION [full] -> the rows; without `full` a long 
     esac
 }
 panel_rows_scanners() {   # each scanner's two scans, a document and a photo, the document being scanned under its scanner, then the row that looks for them again
+    command -v scanimage >/dev/null 2>&1 || {   # no scanner tool: printing's step, which installs it, else one fact (src/printers.sh)
+        # with no CUPS either, the printers' row already holds that step or fact: nothing here, so printing's page is
+        # that one row, which the settings list carries (cyan's ruling, 2026-12-25: no page of one row)
+        command -v lpstat >/dev/null 2>&1 || return 0
+        case $(printers_step_state) in
+            step) printf -- '-\t%s\tshow\t||||setup\n' "$(tl 'set up printing')" ;;
+            admin) net_fact scanners 'needs an administrator' why ;;
+            *) net_fact scanners 'no scanner tool' why ;;
+        esac
+        return 0
+    }
     if scanner_status > "$TMP/scanners.json" 2> "$TMP/scanners.error"; then
-        if [ "$(jq '.scanners | length' "$TMP/scanners.json")" = 0 ]; then printf -- '-\t%s\tshow\t||||none\n' "$(tl 'no scanner found')"
+        if [ "$(jq '.scanners | length' "$TMP/scanners.json")" = 0 ]; then
+            if [ "${PANEL_FACTS:-}" = 1 ]; then printf -- '-\t%s\tshow\t||||none\n' "$(tl 'no scanners yet')"; else printf -- '-\t%s\tshow\t||||none\n' "$(tl 'no scanner found')"; fi
         else
             IFS="$TAB" read -r _bs _bp <<EOF || :
 $(scanner_batch)
 EOF
-            jq -r '.scanners[] | [.id, (.name | '"$SCRUB_JQ"')] | @tsv' "$TMP/scanners.json" | while IFS="$TAB" read -r _sid _sn; do
+            jq -r '.scanners[] | [.id, (.name | '"$SCRUB_JQ"'), (if .kept then "kept" else "" end)] | @tsv' "$TMP/scanners.json" | while IFS="$TAB" read -r _sid _sn _sk; do
                 if [ "${PANEL_FACTS:-}" = 1 ]; then   # home's page (group four): a row a scanner, its page asks what to scan; a document being scanned under it
                     printf -- '-\t%s\tshow\t||||scanner-%s\n' "$_sn" "$(printf '%s' "$_sid" | base64 | tr -d '\n=' | tr '+/' '-_')"
                     [ "$_bs" = "$_sid" ] || continue
@@ -163,6 +175,7 @@ EOF
                 fi
                 printf -- '-\t%s\tdocument %s\n' "$(tl 'scan a document with %s' "$_sn")" "$_sid"
                 printf -- '-\t%s\tphoto %s\n' "$(tl 'scan a photo with %s' "$_sn")" "$_sid"
+                [ "$_sk" != kept ] || printf -- '-\t%s\tremove %s\n' "$(tl 'remove scanner')" "$_sid"   # one added by address
                 [ "$_bs" = "$_sid" ] || continue
                 printf -- '-\t%s\tpage %s\n' "$(tl 'add a page, %d so far' "$_bp")" "$_sid"
                 printf -- '-\t%s\tsave\n' "$(tl 'save the document')"
@@ -170,7 +183,8 @@ EOF
             done
         fi
     else printf -- '-\t%s\tshow\n' "$(scrub_text < "$TMP/scanners.error")"; fi
-    if [ "${PANEL_FACTS:-}" = 1 ]; then printf -- '-\t%s\tfind\n' "$(tl 'find scanners')"; else printf -- '-\t%s\tfind\n' "$(tl 'look for scanners again')"; fi
+    # home's page: add a device, last on printing, for both kinds (the add page finds and adds); no find of its own
+    if [ "${PANEL_FACTS:-}" = 1 ]; then printf -- '-\t%s\tshow\t||||add\n' "$(tl 'add a device')"; else printf -- '-\t%s\tfind\n' "$(tl 'look for scanners again')"; fi
 }
 panel_rows_wired() {   # the first wired adapter: its ip address, which opens its page, then its link speed; gateway and dns are on that page
     [ "$OS" = Linux ] || { printf -- '-\t%s\tshow\t||||unsupported\n' "$(tl 'not on macOS')"; return 0; }
@@ -202,15 +216,28 @@ panel_rows_wifi() {   # the radio first, a switch; then one row a network: the o
         off) if [ -n "$_wrw" ]; then printf -- '-\t%s\tpower on\n' "$(tl 'turn on')"; else net_fact wi-fi off power; fi; return 0 ;;
     esac
     [ -n "$(wifi_tool)" ] || {
-        if _package=$(wifi_offer); then printf -- '-\t%s\tsetup\n' "$(tl 'install NetworkManager')"
-        elif wifi_may_not; then net_fact wi-fi 'needs an administrator' power   # this user may not: one fact
-        # one fact, no step: what is missing, and its value muted (the security reviewer, 2026-12-25)
-        elif [ "${PANEL_FACTS:-}" = 1 ]; then wifi_why | { IFS= read -r _wa; IFS= read -r _wb; printf -- '-\t%s\tshow\t|%s|||fault\n' "$_wa" "$_wb"; }
-        else wifi_why | { IFS= read -r _wa; IFS= read -r _wb; printf -- '-\t%s\tshow\t||||fault\n-\t%s\tshow\t||||why\n' "$_wa" "$_wb"; }; fi
+        # one row: the step "set up wi-fi", or a fact (src/devices.sh wifi_step_state): never a line that names a command
+        if wifi_may_not; then net_fact wi-fi 'needs an administrator' power   # this user may not: one fact
+        else _wst=$(wifi_step_state); case $_wst in
+            step) printf -- '-\t%s\tsetup\t||||setup\n' "$(tl 'set up wi-fi')" ;;
+            admin) net_fact wi-fi 'needs an administrator' power ;;
+            'held unknown') net_fact wi-fi 'managed by another program' service ;;
+            held\ *) _wsh=${_wst#held }
+                if [ "${PANEL_FACTS:-}" = 1 ]; then printf -- '-\t%s\tshow\t|%s|||service\n' "$(tl wi-fi)" "$(tl 'managed by %s' "$(wifi_holder_short "$_wsh")")"
+                else printf -- '-\t%s\tshow\t||||service\n' "$(tl 'managed by %s' "$(wifi_holder_short "$_wsh")")"; fi ;;
+            setting) net_fact wi-fi 'excluded by a setting' service ;;
+            *) net_fact wi-fi 'no wi-fi service is running' service ;;
+        esac; fi
         return 0
     }
     if [ "$_wrs" = on ]; then
         if [ -n "$_wrw" ]; then printf -- '-\t%s\tpower off\n' "$(tl 'turn off')"; else net_fact wi-fi on power; fi
+    fi
+    # NetworkManager runs but has no wi-fi device it can use (the step's own check failed, firmware is missing, or the
+    # radio was just turned on and the supplicant has not answered yet): the fact under the radio's switch, never the
+    # step again; its cause is not said, as it is not known
+    if [ "$(wifi_tool)" = nmcli ] && LC_ALL=C nmcli -t -f DEVICE,STATE device 2>/dev/null | awk -F: -v d="$(wifi_if)" '$1 == d && $2 == "unavailable" { y = 1 } END { exit !y }'; then
+        net_fact wi-fi 'not available' service; return 0
     fi
     _device=$(wifi_interface | jq -er 'select(.mutable and .kind == "interface") | .id' 2>/dev/null) || _device=''
     wifi_networks "$@" || :

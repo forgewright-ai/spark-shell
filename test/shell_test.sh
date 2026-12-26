@@ -478,7 +478,7 @@ case $1 in
     enable) [ "$2" != --now ] || { shift; touch "$st/active-$2"; }; [ ! -e "$st/refuse-$2" ] || exit 1; touch "$st/$2" ;;
     disable) rm -f "$st/$2" ;;
     is-enabled) [ -e "$st/$2" ] ;;
-    is-active) [ -e "$st/active-$2" ] ;;
+    is-active) if [ -e "$st/active-$2" ]; then echo active; else echo inactive; exit 3; fi ;;   # systemd's word, as it says it
     get-default) if [ -e "$st/default" ]; then cat "$st/default"; else echo graphical.target; fi ;;
     set-default) echo "$2" > "$st/default" ;;
 esac
@@ -4848,6 +4848,50 @@ printf '%s\n' "$st" | grep -q '^  font  Terminus 16x32 ' && printf '%s\n' "$st" 
 L off >/dev/null
 ( cd "$H/root" && find etc -type f | sort | while read -r f; do cksum "$f"; done ) > "$H/after"
 cmp -s "$H/before" "$H/after" && [ ! -e "$HOME/.config/spark/theme.env" ] && ok "off: every root file byte for byte as before, no copy, no unit, no drop-in" || bad "off console" "$(diff "$H/before" "$H/after")"
+
+# Debian: the scanner tools go in an install of their own, without their recommended packages; the rest of the list keeps
+# its recommends, and no apt line removes a package (avahi-daemon is installed here). apt's stand-ins: dpkg-query says
+# installed but for the names in $H/missing, apt-get logs each call's arguments one a line after a line "=="
+fresh
+console_stubs Linux
+printf 'ID=debian\n' > "$H/os-release"
+mkdir -p "$H/root/run/systemd/system" "$H/root/units"
+printf '#!/bin/sh\nfor a; do :; done\n! grep -qx -- "$a" "%s/missing" 2>/dev/null || exit 1\necho "install ok installed"\n' "$H" > "$H/lx/dpkg-query"
+printf '#!/bin/sh\n{ echo ==; printf "%%s\\n" "$@"; } >> "%s/apt.log"\n' "$H" > "$H/lx/apt-get"
+printf '#!/bin/sh\n[ "$1" != -n ] || shift\ncase $1 in true|env|apt-get) exec "$@" ;; esac\nexit 1\n' > "$H/lx/sudo"   # root for apt's stand-in alone
+chmod +x "$H/lx/dpkg-query" "$H/lx/apt-get" "$H/lx/sudo"
+printf 'sway\nsane-utils\nsane-airscan\n' > "$H/missing"
+apt_calls() { awk '/^==$/ { if (c != "") print c; c = ""; next } { c = (c == "" ? $0 : c " " $0) } END { if (c != "") print c }' "$H/apt.log" 2>/dev/null; }   # -> each call's arguments on a line
+L on desktop --yes </dev/null >/dev/null 2>&1 || :
+_ac=$(apt_calls)
+printf '%s\n' "$_ac" | grep -qx 'install -y -qq sway' && [ "$(printf '%s\n' "$_ac" | grep -c 'sane-')" = 1 ] \
+    && printf '%s\n' "$_ac" | grep -qx 'install -y -qq --no-install-recommends sane-utils sane-airscan' \
+    && ok "on desktop (Debian): the big call holds neither scanner package; one call of their own is --no-install-recommends with sane-utils and sane-airscan alone" || bad "debian scanner call" "$_ac"
+! grep -q -- '-$' "$H/apt.log" && ! grep -qxE 'remove|purge|autoremove' "$H/apt.log" && grep -q . "$H/apt.log" \
+    && ok "on desktop (Debian), avahi-daemon installed: no apt argument ends in -, no remove or purge call" || bad "debian no removal" "$(cat "$H/apt.log" 2>&1)"
+# what update runs after it moves the clone: on --yes, the desktop kept; a scanner package gone is put back alone the same way
+printf 'sane-utils\n' > "$H/missing"; : > "$H/apt.log"
+L on terminal --yes </dev/null >/dev/null 2>&1 || :
+_ac=$(apt_calls)
+printf '%s\n' "$_ac" | grep -qx 'install -y -qq --no-install-recommends sane-utils' && ! grep -q -- '-$' "$H/apt.log" && ! grep -qxE 'remove|purge|autoremove' "$H/apt.log" \
+    && ! grep -rqE 'apt-get[^|;]*(remove|purge|autoremove)|avahi-daemon-|ipp-usb-' "$REPO/src" \
+    && ok "on --yes as update runs it (Debian), avahi-daemon installed: the scanner package alone without recommends, no remove or purge; src has no such apt line" || bad "debian update no removal" "$_ac"
+# check: one row while avahi-daemon runs, information only, in its two states (from before: it shows the name; on by
+# network discovery, our drop-in there: it finds devices and hides the name); none when it does not run; the exit the
+# same either way
+: > "$H/root/units/active-avahi-daemon.service"
+rc_on=0; ck=$(L check 2>&1) || rc_on=$?
+printf '%s\n' "$ck" | grep -qx "ok     discovery    shows this computer's name on the network" && [ "$(printf '%s\n' "$ck" | grep -c '^[a-zA-Z]* *discovery ')" = 1 ] \
+    && ok "check (Debian), avahi-daemon active from before: one ok row says it shows this computer's name on the network" || bad "check avahi row" "$(printf '%s\n' "$ck" | grep discovery)"
+mkdir -p "$H/root/etc/systemd/system/avahi-daemon.service.d" && : > "$H/root/etc/systemd/system/avahi-daemon.service.d/spark-shell.conf"
+ck=$(L check 2>&1) || :
+printf '%s\n' "$ck" | grep -qx "ok     discovery    finds devices, hides this computer's name" && [ "$(printf '%s\n' "$ck" | grep -c '^[a-zA-Z]* *discovery ')" = 1 ] \
+    && ok "check (Debian), avahi-daemon on by network discovery: one ok row says it finds devices and hides this computer's name" || bad "check avahi ours" "$(printf '%s\n' "$ck" | grep discovery)"
+rm -rf "$H/root/units/active-avahi-daemon.service" "$H/root/etc/systemd/system/avahi-daemon.service.d"
+rc_off=0; ck=$(L check 2>&1) || rc_off=$?
+! printf '%s\n' "$ck" | grep -q '^[a-zA-Z]* *discovery ' && [ "$rc_on" = "$rc_off" ] \
+    && ok "check (Debian), avahi-daemon not active: no row; the exit is the same with the row or without it" || bad "check avahi none" "rc $rc_on $rc_off $(printf '%s\n' "$ck" | grep discovery)"
+unset -f apt_calls
 
 # Void: the terminal setup; the package names looked up through xbps
 fresh
@@ -10458,8 +10502,8 @@ _fjm=$(ans 1 | jq -r '[.result.tools[].name | select(startswith("files_job"))] |
 mcp_person files "$(pinit spark-dialog)" "$(rq 1 tools/list)"
 [ "$_fjm" = 0 ] && [ "$(ans 1 | jq -c '[.result.tools[] | select(.name | startswith("files_job")) | .name]')" = '["files_job","files_job_stop"]' ] \
     && ok "provide: an archive job's look and stop are a person's steps, never offered to a model (#a4-archive-jobs)" || bad "files job tools" "model: $_fjm $(ans 1 | jq -c '[.result.tools[].name]')"
-[ "$(grep -c '' "$H/tools.all")" = 310 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
-    && ok "provide: the thirty-five sections hold the 310 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
+[ "$(grep -c '' "$H/tools.all")" = 314 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
+    && ok "provide: the thirty-five sections hold the 314 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
 # the bar page's tools by their new names alone (bar words, test 6): an old name is not listed, and a call by it is
 # refused like any unknown tool, the config as it was
 _on=$(jq -rs '[.[].name] as $n | (["bar_show", "pad_show", "home_show", "pad_header"] - $n) + ($n - ($n - ["bar_view", "pad_view", "home_view", "pad_band", "bar_labels", "home_icons"])) | join(" ")' "$H/tools.all")
@@ -10871,12 +10915,12 @@ mcp theme "$(rq 1 initialize '{"protocolVersion":"2025-06-18","capabilities":{},
 jq -e -s 'all(.[]; (.name | test("^[a-z][a-z0-9_]{0,63}$")) and (.title | test("^[a-z][a-z-]*( [a-z-]+| [A-Z]+)*$")) and (.title | length) <= 60)' "$H/tools.all" >/dev/null \
     && ok "provide: every tool name is lower case with underscores, every title a sentence of plain words with its argument in capitals, 60 at most" || bad "tool shapes" "$(jq -r '.name + " | " + .title' "$H/tools.all")"
 jq -e -s 'all(.[]; .annotations | (.readOnlyHint | type) == "boolean" and (.destructiveHint | type) == "boolean" and (.idempotentHint | type) == "boolean" and .openWorldHint == false)' "$H/tools.all" >/dev/null \
-    && [ "$(jq -r 'select(.annotations.destructiveHint) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_disable accounts_group_remove accounts_member_remove accounts_remove bluetooth_forget files_empty files_purge firewall_defaults firewall_disable firewall_enable firewall_remove_rule firewall_rule firewall_undo keyboard_remove passwords_remove power_logout power_restart power_shutdown printers_cancel printers_remove storage_forget storage_restore system_end system_force theme_delete time_auto time_date time_time time_zone vpn_remove wifi_address wifi_auto wifi_dns wifi_forget wifi_hidden wifi_method wifi_restore wifi_setup window_close window_end window_force wired_address wired_auto wired_dns wired_method wired_restore' ] \
-    && [ "$(jq -r 'select(.annotations.readOnlyHint) | .name' "$H/tools.all" | paste -sd ' ' -)" = 'printers_find scanners_find notes_find bar_settings calc system_check system_measure about_open files_show files_attach files_find files_say' ] \
-    && ok "provide: every hint spelled out (the spec's default is destructive); destructive where something is lost (#112): forget, close, remove, delete, delete for good and empty the trash (#130), the power steps, a print job cancelled or a printer removed, the network manager installed, a program ended (v0.129), a network drive forgotten or put back as it was; and where the typed verb asks for a yes: the network's address and DNS, a hidden network, the time zone and the time set by hand or automatically; the printer settings carry undo instead; read only: printers find, scanners find, notes find, home talk, the check and the measure of system, about, files show, attach, find and say" || bad "tool hints" "$(jq -c '[.name, .annotations]' "$H/tools.all")"
-[ "$(jq -r 'select(._meta["spark-shell/opens"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'about_site accounts_own_password apps_open apps_terminal files_app files_browse files_open files_reveal notes_open power_lock storage_open system_clean_packages system_fix system_front system_update system_update_system theme_publish window_focus' ] \
+    && [ "$(jq -r 'select(.annotations.destructiveHint) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_disable accounts_group_remove accounts_member_remove accounts_remove bluetooth_forget files_empty files_purge firewall_defaults firewall_disable firewall_enable firewall_remove_rule firewall_rule firewall_undo keyboard_remove passwords_remove power_logout power_restart power_shutdown printers_cancel printers_remove scanners_remove storage_forget storage_restore system_end system_force theme_delete time_auto time_date time_time time_zone vpn_remove wifi_address wifi_auto wifi_dns wifi_forget wifi_hidden wifi_method wifi_restore window_close window_end window_force wired_address wired_auto wired_dns wired_method wired_restore' ] \
+    && [ "$(jq -r 'select(.annotations.readOnlyHint) | .name' "$H/tools.all" | paste -sd ' ' -)" = 'printers_find notes_find bar_settings calc system_check system_measure about_open files_show files_attach files_find files_say' ] \
+    && ok "provide: every hint spelled out (the spec's default is destructive); destructive where something is lost (#112): forget, close, remove, delete, delete for good and empty the trash (#130), the power steps, a print job cancelled or a printer or a scanner removed, a program ended (v0.129), a network drive forgotten or put back as it was; and where the typed verb asks for a yes: the network's address and DNS, a hidden network, the time zone and the time set by hand or automatically; the printer settings carry undo instead; read only: printers find, notes find, home talk, the check and the measure of system, about, files show, attach, find and say" || bad "tool hints" "$(jq -c '[.name, .annotations]' "$H/tools.all")"
+[ "$(jq -r 'select(._meta["spark-shell/opens"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'about_site accounts_own_password apps_open apps_terminal files_app files_browse files_open files_reveal notes_open power_lock printers_discovery_off printers_discovery_on printers_setup storage_open system_clean_packages system_fix system_front system_update system_update_system theme_publish wifi_setup window_focus' ] \
     && jq -se 'all(.[]; (._meta // {}) | to_entries | all(.[]; (.key == "spark-shell/opens" or .key == "spark-shell/person" or .key == "spark-shell/approval") and .value == true))' "$H/tools.all" >/dev/null \
-    && [ "$(jq -r 'select(._meta["spark-shell/person"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_add accounts_ai accounts_disable accounts_enable accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove accounts_own_password accounts_password accounts_remove accounts_role bluetooth_pair display_back display_keep firewall_adopt firewall_confirm firewall_read firewall_reconcile home_clipboard passwords_add passwords_change passwords_copy passwords_lock passwords_remove passwords_rename passwords_unlock stopwatch_clear stopwatch_lap stopwatch_run storage_unlock system_clean_packages system_fix system_memory_guard system_update system_update_system theme_install theme_publish timer_again timer_restore vpn_authenticate vpn_connect_saved vpn_import_cancel vpn_import_create vpn_prepare_import vpn_prepare_openvpn vpn_prepare_wireguard wifi_hidden wifi_setup' ] \
+    && [ "$(jq -r 'select(._meta["spark-shell/person"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_add accounts_ai accounts_disable accounts_enable accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove accounts_own_password accounts_password accounts_remove accounts_role bluetooth_pair display_back display_keep firewall_adopt firewall_confirm firewall_read firewall_reconcile home_clipboard passwords_add passwords_change passwords_copy passwords_lock passwords_remove passwords_rename passwords_unlock printers_add printers_discovery_off printers_discovery_on printers_look printers_setup stopwatch_clear stopwatch_lap stopwatch_run storage_unlock system_clean_packages system_fix system_memory_guard system_update system_update_system theme_install theme_publish timer_again timer_restore vpn_authenticate vpn_connect_saved vpn_import_cancel vpn_import_create vpn_prepare_import vpn_prepare_openvpn vpn_prepare_wireguard wifi_hidden wifi_setup' ] \
     && ok "provide: window opening, human-only steps and exact local approval have explicit metadata; every flag is true and unknown flags are refused" || bad "tool opens" "$(jq -c 'select(._meta) | [.name, ._meta]' "$H/tools.all")"
 # the clipboard's history (A4): the dialog's page alone. Never a section of spark's MCP list; a client that is not the
 # person's dialog sees no tool and no entry; the person copies one back, removes one, clears them and puts them back
@@ -12591,7 +12635,7 @@ standard|10|test/desktop_proof.sh
 standard|10|a/new/kind
 standard|10|component/Cargo.lock
 standard|10|lib/wifi.py
-fast|10|src/theme.sh src/home.sh src/rows.sh src/layout.sh src/system.sh
+fast|10|src/theme.sh src/home.sh src/rows.sh src/layout.sh src/printers.sh
 standard|10|src/GONE.sh
 standard|10|src/bar.sh lib/home.py
 guarded|10|src/setup.sh
@@ -12629,7 +12673,7 @@ guarded|10|src/bar.sh README.md src/login.sh spark-shell
 CASES
 [ -z "$_lb" ] && ok "test/lane.sh: a small fix in the user's side of the shell, the tests or the words is fast, to 400 lines; a component, a template, a helper, a proof, the config's module and a path it does not name are standard; the workflows, the hooks, the signers, the gate and the tagging rule, the entry, on and off, the update, the gallery, what becomes root's file, what a build is made by and a module that acts as root are guarded, and guarded wins" || bad "lanes by path" "$_lb"
 # the modules the list guards, by name: one that joins them leaves the fast lane, so it is named here
-_lm='accounts console core devices dialog exhibition font gallery login mcp memory packages palette plan power quiet render seat semantic setup sound sparkbar storage terminal undo voice winpad'
+_lm='accounts console core devices dialog exhibition font gallery login mcp memory packages palette plan power quiet render seat semantic setup sound sparkbar storage system terminal undo voice winpad'
 _lb=''
 for _f in $_lm; do _lg=$(printf 'src/%s.sh\n' "$_f" | sh "$REPO/test/lane.sh" --paths | sed -n 's/^lane=//p'); [ "$_lg" = guarded ] || _lb="$_lb [src/$_f.sh: $_lg]"; done
 _lg=$(for _f in "$REPO"/src/*.sh; do _f=${_f##*/}; case " $_lm config " in (*" ${_f%.sh} "*) ;; (*) echo "src/$_f" ;; esac; done | sh "$REPO/test/lane.sh" --paths | grep -v '^jobs=' | tr '\n' ' ')
@@ -13012,7 +13056,7 @@ if [ "$(uname -s)" != Darwin ]; then
         && ok "want: a model cannot propose a native-only time zone change, even at a terminal" || bad "want zone" "$out | $out2"
 fi
 rm -f "$HOME/.config/spark-shell/layouts/work"
-grep -q '^LOCAL_RISK="wifi_forget window_close bluetooth_pair"$' "$SRC" && grep -q 'pub const LOCAL_RISK: \[&str; 3\] = \["wifi_forget", "window_close", "bluetooth_pair"\];' "$REPO/component/dialog/src/app.rs" \
+grep -q '^LOCAL_RISK="wifi_forget window_close bluetooth_pair printers_add"$' "$SRC" && grep -q 'pub const LOCAL_RISK: \[&str; 4\] = \["wifi_forget", "window_close", "bluetooth_pair", "printers_add"\];' "$REPO/component/dialog/src/app.rs" \
     && ok "the shell and the dialog hold one list of risky steps" || bad "risk lists" "$(grep -n LOCAL_RISK "$SRC" "$REPO/component/dialog/src/app.rs")"
 _rk=$(. "$REPO/src/rows.sh"; . "$REPO/src/ask.sh"
     step_risky wifi forget wifi:x || echo 'wifi forget'; step_risky wifi address net:x || echo 'wifi address'
@@ -13125,8 +13169,10 @@ if [ "$(uname -s)" != Darwin ]; then
     # no service answers this account: said in a person's words, never as a list of tools; a socket kept to a group names the group
     mv "$H/.local/bin/wpa_cli" "$H/wpa_cli.keep"; printf '#!/bin/sh\nexit 1\n' > "$H/.local/bin/wpa_cli"; chmod +x "$H/.local/bin/wpa_cli"
     mcp wifi "$(rq 3 resources/read '{"uri":"spark-shell://wifi/rows"}')"
-    ans 3 | jq -r '.result.contents[0].text' | jq -e '[.rows[] | [.text, .columns, .row_kind, .tool]] == [["no wi-fi service is running", ["start NetworkManager, iwd or wpa_supplicant"], "fact", null]]' >/dev/null \
-        && ok "provide wifi rows: with no service answering, the page says so in one fact, the three services its muted value, no step" || bad "wifi no service" "$(ans 3 | head -c 900)"
+    # which fact is test/steps_test.py's, state by state, against stand-ins of what holds the radio
+    ans 3 | jq -r '.result.contents[0].text' | jq -e '.rows | length == 1 and .[0].text == "wi-fi" and .[0].row_kind == "fact" and .[0].tool == null
+            and (.[0].columns[0] | test("^(managed by .+|no wi-fi service is running|excluded by a setting|needs an administrator)$"))' >/dev/null \
+        && ok "provide wifi rows: with no service answering and no step here, the page says why in one fact, no command named" || bad "wifi no service" "$(ans 3 | head -c 900)"
     mkdir -p "$H/noradio/class/net/eth0"; _nrs=$SPARK_SHELL_SYS; export SPARK_SHELL_SYS="$H/noradio"
     mcp wifi "$(rq 3 resources/read '{"uri":"spark-shell://wifi/rows"}')"; export SPARK_SHELL_SYS="$_nrs"; rm -rf "$H/noradio"
     ans 3 | jq -r '.result.contents[0].text' | jq -e '[.rows[] | [.text, .columns, .row_kind, .tool]] == [["wi-fi", ["no adapter"], "fact", null]]' >/dev/null \
@@ -14492,10 +14538,11 @@ fi
     && ok "distro/*.env: greetd and each package's account for the login screen, no swayidle anywhere" || bad "distro login keys"
 keys_bad=''
 for f in "$REPO"/distro/*.env; do
-    [ "$(grep -o '^[A-Z_]*=' "$f" | sort | paste -sd' ' -)" = 'LOGIN_ACCOUNT= PKG_BOOT= PKG_CLI= PKG_CONSOLE= PKG_DESKTOP= PKG_LOGIN= PKG_SHELL= PKG_SOUND= PM=' ] || keys_bad="$keys_bad ${f##*/}"
+    [ "$(grep -o '^[A-Z_]*=' "$f" | grep -vx 'PKG_NO_RECOMMENDS=' | sort | paste -sd' ' -)" = 'LOGIN_ACCOUNT= NAME_CHECK= PKG_BOOT= PKG_CLI= PKG_CONSOLE= PKG_DESKTOP= PKG_DISCOVERY= PKG_LOGIN= PKG_PRINTING= PKG_SHELL= PKG_SOUND= PKG_WIFI= PM= PRINT_GROUP= PRINT_SYSTEM_GROUP=' ] || keys_bad="$keys_bad ${f##*/}"
+    for _nr in $(sed -n 's/^PKG_NO_RECOMMENDS=//p' "$f"); do grep '^PKG_' "$f" | grep -v '^PKG_NO_RECOMMENDS=' | sed 's/^[A-Z_]*=//' | tr ' ' '\n' | grep -qx "$_nr" || keys_bad="$keys_bad ${f##*/}:$_nr"; done
     grep -q '^PKG_DESKTOP=.*\(librsvg\|rsvg-convert\)' "$f" || keys_bad="$keys_bad ${f##*/}:rsvg"
 done
-[ -z "$keys_bad" ] && [ "$(ls "$REPO"/distro/*.env | wc -l | tr -d ' ')" = 5 ] && ok "distro/*.env: five families, the same nine keys in each, every desktop list with rsvg-convert's package" || bad "distro keys" "$keys_bad"
+[ -z "$keys_bad" ] && [ "$(ls "$REPO"/distro/*.env | wc -l | tr -d ' ')" = 5 ] && ok "distro/*.env: five families, the same fifteen keys in each (PKG_NO_RECOMMENDS beside them names packages of the lists), every desktop list with rsvg-convert's package" || bad "distro keys" "$keys_bad"
 # no browser, mail app or editor is any family's own, nor their language packs and dictionaries: foot and mpv are
 # spark-shell's apps
 ! grep -qi '^PKG_[A-Z]*=.*\(firefox\|thunderbird\|mousepad\|micro\|hunspell\|aspell\|myspell\|gspell\|dconf\)' "$REPO"/distro/*.env \

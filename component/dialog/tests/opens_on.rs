@@ -143,6 +143,25 @@ fn each_page_of_the_system_group_opens_on_its_row() {
     );
 }
 
+/// Printing opens on add a device while nothing is added: the row the provider names (opens_on), not its first.
+#[test]
+fn printing_with_nothing_added_opens_on_add_a_device() {
+    let mut a = open("printing", &[("printers", "printers-none")]);
+    assert_eq!(lit(&mut a), "printers:add");
+    // a name no row holds is no light: the page's first row, as before
+    let mut b = settings(&[("printers", "printers-none")]);
+    let q = b.providers.iter().position(|p| p.label == "printers").unwrap();
+    b.providers[q].rows.opens_on = Some("printers:gone".into());
+    let at = b
+        .picks()
+        .iter()
+        .position(|it| matches!(it, Item::Setting(i) if SETTINGS[*i].1 == "printing"))
+        .unwrap();
+    (b.in_list, b.sel, b.list_keys) = (true, at, true);
+    b.hint_key(HintKey::Enter);
+    assert_eq!(lit(&mut b), "printers:job:Office-42", "a job left from before stands first");
+}
+
 /// A printer's page and add printer say the page they are under: "printing / Front desk", not the heading printers.
 #[test]
 fn a_printer_s_page_is_named_under_printing() {

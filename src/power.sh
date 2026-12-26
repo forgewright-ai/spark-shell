@@ -285,6 +285,7 @@ panel_act() {   # panel_act SECTION ACTION [ARG] -> one line; exit 1 when not do
                 _sf=''; case $_a:$_arg in photo:*' format=png'|photo:*' format=jpeg') _sf=${_arg##* format=}; _arg=${_arg% format=*} ;; esac   # a photo's step: PNG
                 scanner_run "$_a" "$_arg" ${_sf:+"$_sf"} ;;
             save|discard) scanner_run "$_a" ;;
+            remove) scanner_run remove "$_arg" || return 1; panel_forget scanners.status ;;   # one added by address
             *) tl "scanners take document, page, save, discard, photo or find"; echo; return 1 ;;
             esac ;;
         output|microphone) panel_act_sound ;;
@@ -316,7 +317,7 @@ panel_act() {   # panel_act SECTION ACTION [ARG] -> one line; exit 1 when not do
 }
 panel_act_wifi() {   # the wifi steps: setup, hidden, connect (a password asked for when the network needs one), disconnect, forget, power
     case $_a in
-        setup) wifi_setup ;;
+        setup) wifi_step ;;
         hidden)
             _device=$(printf '%s' "$_arg" | jq -r .device)
             _ssid=$(printf '%s' "$_arg" | jq -r .name)

@@ -2175,6 +2175,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             Item::Setting(i) => {
                 let (label, name, purpose) = SETTINGS[*i];
                 let words = crate::ui::setting_words(app, label, purpose);
+                let fact = app.setting_alone(*i).is_some_and(|(p, r)| app.providers[p].rows.rows[r].tool.is_none());
                 // settings' own list (v0.161): two lines, as an app's row, its state under its name
                 // Wi-Fi's drawing is the bar's for the signal of the network in use, once its page has been read
                 let signal = app.providers.iter().find(|p| p.label == "wifi" && label == "wifi").and_then(|p| p.rows.signal);
@@ -2189,7 +2190,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                             sign: "",
                             swatch: vec![],
                             name: spark_theme::lang::trc("setting", name),
-                            muted: false,
+                            muted: fact,
                             words,
                             end: End::None,
                             tail: false,
@@ -2338,9 +2339,12 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                     }
                     // a row of words alone too long for one line takes the lines it needs, whole (a fault's fix in pt_BR
                     // and es: "conclua a configuracao para instalar o gnome-keyring", the designer, 2026-12-25)
+                    // but the line right under a switch is the switch's own, one row (network discovery's, the designer
+                    // 2026-12-25: drawn on one line in a row two rows tall)
+                    let under_switch = at > 0 && items.get(at - 1).and_then(|i| app.row_ref(i)).is_some_and(|r| r.switch.is_some());
                     // its lines 24 px apart as every wrapped name (group six, scene::lines_apart)
                     let lines = match &k {
-                        K::One { words, name, key, .. } if words.is_empty() => {
+                        K::One { words, name, key, .. } if words.is_empty() && !under_switch => {
                             let key_w = if key.is_empty() { 0.0 } else { cells(key) as f64 * m.sw + m.px(28.0) };
                             let drawn = room.min(m.px(ROW_MAX - 24.0)) - key_w - m.px(20.0);
                             if cells(name) as f64 * m.cw + key_w + m.px(48.0) > room {

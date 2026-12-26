@@ -88,6 +88,17 @@ pub fn printer_shown(address: &str) -> String {
         .collect()
 }
 
+/// A found printer's address as its question shows it under the name: the host of its URI, percent codes decoded (a
+/// service found by name keeps its ._ipp._tcp.local, the address CUPS uses), control and direction characters gone.
+pub fn printer_address(address: &str) -> String {
+    let host = address
+        .split_once("://")
+        .map(|(_, rest)| rest.split(['/', '?', '#']).next().unwrap_or(rest))
+        .unwrap_or(address);
+    let bidi = |c: &char| matches!(*c as u32, 0x061C | 0x200E | 0x200F | 0x202A..=0x202E | 0x2066..=0x2069);
+    decoded(host).chars().filter(|c| !c.is_control() && !bidi(c)).collect()
+}
+
 /// Percent codes decoded as UTF-8; a code that is not one stays as it was.
 fn decoded(s: &str) -> String {
     let b = s.as_bytes();
@@ -123,7 +134,30 @@ pub fn other(call: &Call) -> Option<(String, Call)> {
 
 /// The question of a step on a page's rows. None where the step has no words here, or names something no row and no
 /// argument says in words: its line is shown then, so nothing runs unnamed.
+/// The address line under a found printer's name: the numeric address its provider resolved, else its row's own
+/// address; none for one typed.
+fn found_at(call: &Call, rows: &[&Row]) -> Option<String> {
+    let address = call.arguments.get("address").and_then(Value::as_str)?;
+    found(call, rows).map(|r| trf("address: %s", &printer_address(r.at.as_deref().unwrap_or(address))))
+}
+
+/// The row of the add page that lists this printer: its name is the question's, its address the line under it.
+fn found<'a>(call: &Call, rows: &[&'a Row]) -> Option<&'a Row> {
+    let address = call.arguments.get("address").and_then(Value::as_str)?;
+    rows.iter().copied().find(|r| {
+        r.tool
+            .as_ref()
+            .is_some_and(|t| t.name == "printers_add" && t.arguments.get("address").and_then(Value::as_str) == Some(address))
+    })
+}
+
 pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
+    of_on(call, rows, None)
+}
+
+/// The question of a step taken on a page titled `page`: a printer's or a scanner's remove names the thing as its page
+/// does (the designer, 2026-12-25: one name everywhere, never the queue's or the device's).
+pub fn of_on(call: &Call, rows: &[&Row], page: Option<&str>) -> Option<Question> {
     let arg = |k: &str| call.arguments.get(k).and_then(Value::as_str).filter(|v| !v.is_empty());
     let lost = || Some(tr("unsaved work is lost"));
     let drops = || Some(tr("the connection may drop"));
@@ -135,7 +169,6 @@ pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
         "power_restart" => Some((tr("Restart the machine?"), tr("restart"), Some(tr("everything open closes")))),
         "power_logout" => Some((tr("Log out?"), tr("log out"), Some(tr("every window closes")))),
         "files_empty" => Some((tr("Empty the trash?"), tr("empty the trash"), Some(tr("everything in it is deleted for good")))),
-        "wifi_setup" => Some((tr("Install NetworkManager?"), tr("install"), Some(tr("it starts now and with the computer")))),
         "time_auto" if arg("state") == Some("off") => Some((tr("Set the time by hand?"), tr("turn off"), None)),
         "time_auto" => Some((tr("Set the time automatically?"), tr("turn on"), Some(tr("the clock syncs again")))),
         "wifi_power" if arg("state") == Some("off") => Some((tr("Turn off wi-fi?"), tr("turn off"), None)),
@@ -229,10 +262,18 @@ pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
             note,
         });
     }
-    let name = name_of(call, rows)?;
+    let on_page = |r: &&Row| r.tool.as_ref().is_some_and(|t| t.name == call.name && t.arguments == call.arguments);
+    let titled = page.filter(|_| matches!(call.name.as_str(), "printers_remove" | "scanners_remove") && rows.iter().any(on_page));
+    let name = match titled {
+        Some(t) => t.to_string(),
+        None => name_of(call, rows)?,
+    };
     // a printer found on the network is named as a person reads it, never its raw address (a real Debian, 2026-12-25);
     // the call keeps its address as it was
-    let name = if call.name == "printers_add" { printer_shown(&name) } else { name };
+    let name = match call.name.as_str() {
+        "printers_add" => printer_shown(found(call, rows).map(|r| r.text.as_str()).unwrap_or(&name)),
+        _ => name,
+    };
     let n = name.as_str();
     let (heading, verb, note) = match call.name.as_str() {
         "window_close" => (trf("Close %s?", n), tr("close"), never()),
@@ -247,8 +288,12 @@ pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
         "bluetooth_connect" | "vpn_connect_saved" | "vpn_authenticate" | "vpn_connect" | "storage_connect" => (trf("Connect to %s?", n), tr("connect"), None),
         "bluetooth_disconnect" | "vpn_disconnect" | "storage_disconnect" => (trf("Disconnect from %s?", n), tr("disconnect"), None),
         "bluetooth_forget" => (trf("Forget the device %s?", n), tr("forget"), Some(tr("pair it again to connect"))),
-        "printers_add" => (trf("Add the printer %s?", n), tr("add"), None),
+        // one from the list says where it is before it is used: any machine on the network can take any name
+        // one typed names no kind: a printer, a scanner or both may answer there
+        "printers_add" if found(call, rows).is_none() => (trf("Add the device at %s?", n), tr("add"), None),
+        "printers_add" => (trf("Add the printer %s?", n), tr("add"), found_at(call, rows)),
         "printers_remove" => (trf("Remove the printer %s?", n), tr("remove"), Some(tr("its settings are lost"))),
+        "scanners_remove" => (trf("Remove the scanner %s?", n), tr("remove"), None),
         "printers_test" => (trf("Print a test page on %s?", n), tr("print"), None),
         "printers_cancel" => (trf("Cancel printing %s?", n), tr("cancel printing"), never()),
         "scanners_document" => (trf("Scan a document with %s?", n), tr("scan"), None),

@@ -939,7 +939,7 @@ panel_gate "$2" restore "$3"
             self.assertEqual((wifi.returncode, wifi.stdout.strip(), wifi.stderr), (1, "that receipt's interface is not a wifi interface here", ""))
             self.assertEqual((wired.returncode, wired.stdout.strip(), wired.stderr), (0, token, "checked wired\n"))
 
-    def test_setup_uses_native_services_and_never_replaces_an_owner(self):
+    def test_setup_installs_nothing_from_the_shell(self):
         for family, package, manager in (("debian", "network-manager", "apt-get"),
                                          ("arch", "networkmanager", "pacman"),
                                          ("void", "NetworkManager", "xbps-install"),
@@ -974,24 +974,13 @@ panel_gate "$2" restore "$3"
                 def run(*flags):
                     return subprocess.run(["/bin/sh", str(REPO / "spark-shell"), "desktop", "network", "setup", *flags],
                                           env=env, text=True, capture_output=True, timeout=20)
+                # the shell installs nothing itself: setup is the step's terminal window (lib/step_root.sh), a
+                # person's, with a typed yes; --yes never stands for it
                 dry = run("--dry-run")
                 self.assertEqual(dry.returncode, 0, dry.stderr + dry.stdout)
-                self.assertIn(package, dry.stdout)
-                self.assertFalse((root / "native.log").exists())
-                applied = run("--yes")
-                self.assertEqual(applied.returncode, 0, applied.stderr + applied.stdout)
-                log = (root / "native.log").read_text()
-                self.assertIn(package, log)
-                self.assertIn("sv up" if family == "void" else "systemctl enable --now NetworkManager", log)
-                if family == "void":
-                    self.assertTrue((native / "var/service/dbus").is_symlink())
-                    self.assertTrue((native / "var/service/NetworkManager").is_symlink())
-                (bins / "dhcpcd").write_text("#!/bin/sh\nexit 1\n")
-                (bins / "dhcpcd").chmod(0o755)
-                refused = run("--yes")
-                self.assertNotEqual(refused.returncode, 0)
-                self.assertIn("a network manager is already installed", refused.stdout)
-                self.assertEqual((root / "native.log").read_text(), log)
+                self.assertIn("would set up wi-fi in a terminal window", dry.stdout)
+                run("--yes")
+                self.assertFalse((root / "native.log").exists(), family)
 
     def test_native_profile_rows_mutation_receipt_and_guarded_undo(self):
         with tempfile.TemporaryDirectory() as tmp:

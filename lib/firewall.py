@@ -44,7 +44,10 @@ os.execv(sys.argv[2], sys.argv[2:])
 
 
 def validate(policy):
-    if (not isinstance(policy, dict) or set(policy) != {'enabled', 'inbound', 'outbound', 'rules'}
+    # 'discovery' is network discovery's switch, stored only while it is on (a missing key is off): the helper fills it
+    # in, never a caller (firewall_root.arguments refuses it), and its rule is a built-in one (compile_policy)
+    if (not isinstance(policy, dict) or set(policy) - {'discovery'} != {'enabled', 'inbound', 'outbound', 'rules'}
+            or 'discovery' in policy and policy['discovery'] is not True
             or type(policy['enabled']) is not bool or policy['inbound'] not in ('accept', 'drop')
             or policy['outbound'] not in ('accept', 'drop') or not isinstance(policy['rules'], list)
             or len(policy['rules']) > MAX_RULES):
@@ -64,6 +67,14 @@ def validate(policy):
         if interface is not None and (not isinstance(interface, str) or not re.fullmatch(r'[A-Za-z0-9_.:-]{1,15}', interface)):
             raise Refused('choose an exact interface name or all interfaces')
     return copy.deepcopy(policy)
+
+
+def discovery(policy, on):
+    """POLICY with network discovery's key as ON: stored only when it is on."""
+    policy = {key: value for key, value in policy.items() if key != 'discovery'}
+    if on:
+        policy['discovery'] = True
+    return policy
 
 
 def compile_policy(native, revision, policy):
@@ -86,6 +97,8 @@ def compile_policy(native, revision, policy):
                 native.filter(chain, 'accept', protocol='icmp', direction=direction),
                 native.filter(chain, 'accept', protocol='icmpv6', direction=direction),
                 native.dhcp_client(chain, 4, direction), native.dhcp_client(chain, 6, direction)))
+            if policy.get('discovery'):   # after the person's rules, so a drop of theirs wins, and before the default
+                commands.extend((native.mdns(chain, 4, direction), native.mdns(chain, 6, direction)))
         commands.append(native.filter(chain, policy[default] if policy['enabled'] else 'accept'))
     return commands
 
