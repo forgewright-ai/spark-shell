@@ -1054,7 +1054,7 @@ screen_apply() {   # screen_apply SHAPE -- quiet boot's new form, whole; false w
     changes=$((changes + 1))
     # shellcheck disable=SC2046
     _sfs=$( { plain_files "$1" | sed "s|^$ROOT||"; screen_extras "$_sfam" | sed 's|^|/|'; [ "$_sfam" != void ] || echo "$(tl 'a line of %s' "/$RC_LOCAL")"; } | sed 's/$/, /' | tr -d '\n')
-    need quiet "boot: the boot screen: $(printf '%s, ' $PKG_BOOT)/$SCREEN_DIR, /$SCREEN_GRUB, $_sfs the Theme line of /$PLY_CONF; $(screen_image "$_sfam") and $(grub_mkconfig "$1") (sudo)" || return 0
+    need quiet "boot: the boot screen: $(printf '%s, ' $PKG_BOOT)/$SCREEN_DIR, /$SCREEN_GRUB, $_sfs the Theme line of /$PLY_CONF; $(screen_image "$_sfam") and $(grub_mkconfig "$1") (sudo)$([ -z "$_scr" ] || printf '; %s' "$(tl '/etc/crypttab not read without root')")" || return 0
     root_ready quiet || return 0
     [ "$1" != fedora ] || fedora_ready || return 0
     if [ -n "$_scr" ]; then   # before any package, file or rebuild

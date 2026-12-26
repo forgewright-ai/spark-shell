@@ -4481,6 +4481,9 @@ if [ "$(id -u)" != 0 ]; then   # root reads a closed file or folder, so these ar
 # Arch: /etc/crypttab is 0600, root's. Root answers yes or no, never its text; refused means unknown, never "no disk"
 _ct="$H/root/etc/crypttab"
 arch_screen; _ct="$H/root/etc/crypttab"; printf '# <name> <device> <password> <options>\n# cryptsecretword UUID=1 none luks\n\n' > "$_ct"; gate_sudo "$_ct" 000 600
+_cd=$(L quiet boot on --dry-run 2>&1 || :); : > "$H/sudo.log"
+printf '%s\n' "$_cd" | grep -q '^would  quiet        boot: the boot screen: .*(sudo); /etc/crypttab not read without root$' && [ ! -d "$sd" ] \
+    && ok "crypttab_root (Arch): the dry run with a closed crypttab says it is not read without root, asks nothing" || bad "arch closed crypttab dry" "$_cd"
 out=$(L quiet boot on --yes 2>&1 || :)
 [ -d "$sd" ] && [ -x "$H/root/etc/grub.d/99_spark_shell_quiet" ] && [ -s "$HOME/.local/state/spark-shell/crypttab-seen" ] \
     && ! grep -rqs cryptsecretword "$H/log" "$H/sudo.log" "$HOME/.local/state" && ! printf '%s\n' "$out" | grep -q cryptsecretword \

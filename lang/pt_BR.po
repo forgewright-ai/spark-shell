@@ -13805,6 +13805,9 @@ msgstr "boot: o root não encontrou entrada em /boot/loader/entries"
 msgid "quiet words (the boot entries not read without root)"
 msgstr "palavras de inicialização silenciosa (as entradas de boot não são lidas sem root)"
 
+msgid "/etc/crypttab not read without root"
+msgstr "/etc/crypttab não é lido sem root"
+
 msgid "boot screen: plymouth still lists the theme, files kept"
 msgstr "tela de boot: o plymouth ainda lista o tema, arquivos mantidos"
 
