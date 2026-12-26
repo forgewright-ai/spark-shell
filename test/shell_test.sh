@@ -3954,9 +3954,8 @@ out=$(LV quiet boot on --yes 2>&1 || :); [ ! -e "$sd" ] && printf '%s\n' "$out" 
     && ok "boot screen (Void): an encrypted disk of a shape not proven (void-dracut) is left alone, one row" || bad "void encrypted" "$out"
 void_screen; : > "$H/fail-image"; _b0=$(vfiles)
 out=$(LV quiet boot on --yes 2>&1 || :)
-_vr=$(grep -c 'spark-shell-errors#$' "$H/root/etc/rc.conf") || _vr=0; rm -f "$H/fail-image"; LV quiet boot off >/dev/null 2>&1 || :
-[ "$_vr" = 6 ] && [ "$(vfiles)" = "$_b0" ] && grep -qx 'BOOT_SCREEN=no' "$HOME/.config/spark-shell/config" && printf '%s\n' "$out" | grep -qx 'todo   quiet        boot screen: the rebuild failed, all put back' \
-    && ok "a_failed_rebuild_restores_everything_and_the_state_says_off (Void): rc.conf's block kept while the image is not rebuilt; after one that held, grub, rc.conf, the getty's conf and rc.local byte for byte" || bad "void failed rebuild" "$out $(printf '%s\n' "$_b0" | diff - "$(vfiles)")"
+[ "$(vfiles)" = "$_b0" ] && grep -qx 'BOOT_SCREEN=no' "$HOME/.config/spark-shell/config" && printf '%s\n' "$out" | grep -qx 'todo   quiet        boot screen: the rebuild failed, all put back' \
+    && ok "a_failed_rebuild_restores_everything_and_the_state_says_off (Void): no image holds the theme, so rc.conf's block goes too: grub, rc.conf, the getty's conf and rc.local byte for byte" || bad "void failed rebuild" "$out $(printf '%s\n' "$_b0" | diff - "$(vfiles)")"
 # Debian whose image is built with dracut: left alone until a VM proves it
 screen_fixture; mkdir -p "$H/root/usr/bin"; printf '#!/bin/sh\n' > "$H/root/usr/bin/dracut"; chmod +x "$H/root/usr/bin/dracut"
 out=$(L quiet boot on --yes 2>&1 || :); alone "$out" 'a boot image built with dracut is not proven with it yet' && [ -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] \
