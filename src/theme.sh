@@ -880,7 +880,7 @@ face_step() {   # face_step NAME|theme -> the receipt; 1 when refused
     [ "$OS" != Darwin ] || { echo "$(tl "on a Mac the text is Terminal.app's: spark-shell font FACE SIZE")"; return 1; }
     if [ "$1" = theme ]; then own_follow TEXT_FACE || return 1; look_apply "the text is in the theme's font" || return 1; own_said TEXT_FACE; return 0; fi   # the theme's face again
     _fn=$(face_name "$1")
-    [ "${FONT%%:*}" != "$_fn" ] || ! config_is FONT "$FONT" || { echo "$(tl 'the text is in %s already' "$1")"; return 1; }
+    [ "${FONT%%:*}" != "$_fn" ] || ! config_is FONT "$FONT" || ! own_is TEXT_FACE || { echo "$(tl 'the text is in %s already' "$1")"; return 1; }   # the same face while it follows the theme: taken as yours, as home's step from the theme's says
     _f="$_fn${FONT#"${FONT%%:*}"}"   # the face swapped, the rest kept
     own_keep TEXT_FACE FONT "$_f" || return 1; FONT=$_f; export FONT; look_apply "the text is in $1" || return 1   # the face yours now: a theme brings its size alone
     if [ "$1" = neon ] || face_ours "$1"; then echo "$(tl 'text in %s %s open terminals show it once reopened' "$1" "$PANEL_SEP")"
@@ -912,7 +912,7 @@ family_step() {   # family_step stone|star|banner|theme -> the receipt; 1 when r
     case " $GLYPH_FAMILIES theme " in *" $1 "*) ;; *) echo "$(tl 'family takes stone, star or banner')"; return 1 ;; esac
     if [ "$1" = theme ]; then own_follow GLYPH_FAMILY || return 1   # the theme's icon set again
     else
-        ! config_is GLYPH_FAMILY "$1" || { echo "$(tl 'the icon set is %s already' "$1")"; return 1; }
+        ! config_is GLYPH_FAMILY "$1" || ! own_is GLYPH_FAMILY || { echo "$(tl 'the icon set is %s already' "$1")"; return 1; }   # the same set while it follows the theme: taken as yours
         own_keep GLYPH_FAMILY GLYPH_FAMILY "$1" || return 1; GLYPH_FAMILY=$1; export GLYPH_FAMILY   # yours now: a theme leaves it
     fi
     bar_redraw; ! wm_session || bar_ws_names

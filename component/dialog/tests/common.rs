@@ -877,3 +877,249 @@ pub fn picture_at(a: &App, m: &Metrics, points: f64, w: f64, h: f64, name: &str)
     std::fs::create_dir_all(&dir).unwrap();
     assert!(paint::png(&lib, &font, w as i32, h as i32, &steps, &format!("{dir}/{name}.png")));
 }
+
+/// Every place of home, its name then at least a space before its words, in the language set: in the window and full
+/// screen, and in the terminal (a pt_BR install drew "espacos de trabalho" into its words, 2026-12-25).
+pub fn home_names_keep_a_space() {
+    use spark_dialog::app::{Item, DESTS};
+    let mut app = App::new(Config::default(), &[]);
+    app.view = spark_dialog::app::View::Home;
+    let dests: Vec<usize> = app
+        .items()
+        .iter()
+        .filter_map(|it| if let Item::Dest(d) = it { Some(*d) } else { None })
+        .collect();
+    assert!(!dests.is_empty());
+    app.pixels = true;
+    for (w, h) in [(420.0, 834.0), (600.0, 834.0), (1080.0, 1920.0), (1920.0, 1080.0)] {
+        let s = frame(&mut app, w, h);
+        let all = words(&s);
+        for d in &dests {
+            let name = spark_theme::lang::tr(DESTS[*d].name);
+            let at = all.iter().find(|x| x.0 == name).unwrap_or_else(|| panic!("{w}: no {name}: {all:?}"));
+            let end = at.1 + spark_dialog::scrub::cells(&name) as f64 * M.cw;
+            let next = all.iter().filter(|x| x.2 == at.2 && x.1 > at.1).map(|x| x.1).fold(f64::MAX, f64::min);
+            assert!(next >= end + M.cw, "{w}: {name} ends at {end}, its words start at {next}");
+        }
+    }
+    app.pixels = false;
+    app.size = (60, 40);
+    let mut b = spark_dialog::grid::Buffer::empty(spark_dialog::grid::Rect::new(0, 0, 60, 40));
+    spark_dialog::ui::draw(&app, &palette("tokyonight-night"), "", &mut b);
+    let rows: Vec<String> = (0..40).map(|y| (0..60).map(|x| b[(x, y)].symbol().to_string()).collect()).collect();
+    for d in &dests {
+        let name = spark_theme::lang::tr(DESTS[*d].name);
+        let row = rows
+            .iter()
+            .find(|r| r.contains(&format!("    {name}")))
+            .unwrap_or_else(|| panic!("no {name}: {rows:#?}"));
+        let after = &row[row.find(&name).unwrap() + name.len()..];
+        assert!(after.starts_with(' '), "terminal: {name} runs into {after:?}");
+    }
+}
+
+/// Home's search in the language set: a found setting's page word and a kind's "N more" row are the catalog's, in
+/// the window and in the terminal (a pt_BR install drew "power" and "2 more" in English, 2026-12-25).
+pub fn home_search_speaks_the_language() {
+    let mut a = tree_page("power", 600.0, 834.0);
+    a.view = spark_dialog::app::View::Home;
+    a.came_from = vec![];
+    for c in "power".chars() {
+        a.typed(c);
+    }
+    let s = frame(&mut a, 600.0, 834.0);
+    let all = words(&s);
+    let page = spark_theme::lang::tr("power");
+    assert_ne!(page, "power", "the catalog is read");
+    assert!(all.iter().any(|w| w.0 == page), "the page's word {page}: {all:?}");
+    assert!(!all.iter().any(|w| w.0 == "power"), "no English page word: {all:?}");
+    // a kind with more than it shows ends with its count, said in the language
+    a.input.clear();
+    a.cursor = 0;
+    for c in "on".chars() {
+        a.typed(c);
+    }
+    let n = a
+        .items()
+        .iter()
+        .find_map(|it| if let spark_dialog::app::Item::More(_, n) = it { Some(*n) } else { None });
+    let n = n.unwrap_or_else(|| panic!("a kind cut: {:?}", a.items()));
+    let said = spark_theme::lang::trf("%s more", &n.to_string());
+    assert_ne!(said, format!("{n} more"));
+    let s = frame(&mut a, 600.0, 834.0);
+    assert!(words(&s).iter().any(|w| w.0 == said), "{said}: {:?}", words(&s));
+    a.pixels = false;
+    a.size = (60, 40);
+    let mut b = spark_dialog::grid::Buffer::empty(spark_dialog::grid::Rect::new(0, 0, 60, 40));
+    spark_dialog::ui::draw(&a, &palette("tokyonight-night"), "", &mut b);
+    let rows: Vec<String> = (0..40).map(|y| (0..60).map(|x| b[(x, y)].symbol().to_string()).collect()).collect();
+    assert!(rows.iter().any(|r| r.contains(&said)), "terminal: {said}: {rows:#?}");
+    assert!(!rows.iter().any(|r| r.contains(&format!("{n} more"))), "{rows:#?}");
+}
+
+/// The facts said beside a picture, a page or a sound, and a color's contrast: each through the catalog, none built in
+/// English in the source (contrast, pages, palette, page of, turned, the time of a sound)
+pub fn preview_facts_are_said_in_the_language(want: &[(&str, String)]) {
+    use spark_theme::lang::{fill, tr, trf};
+    let src = |f: &str| std::fs::read_to_string(format!("{}/src/{}", env!("CARGO_MANIFEST_DIR"), f)).unwrap();
+    let (scene, ui) = (src("scene.rs"), src("ui.rs"));
+    for built in [
+        "format!(\"contrast ",
+        "format!(\"{} pages\"",
+        "format!(\"Palette ",
+        "format!(\"page {} of {}\"",
+        "format!(\"turned ",
+        "format!(\"{} of {}\"",
+    ] {
+        assert!(!scene.contains(built) && !ui.contains(built), "built in English: {built}");
+    }
+    let said = [
+        ("contrast", trf("contrast %s", "4.5:1")),
+        ("hard", trf("contrast %s, hard to read", "2.1:1")),
+        ("pages", trf("%s pages", "14")),
+        ("palette", trf("palette  %s", "Nord")),
+        ("page of", fill(&tr("page %s of %s"), &["3", "14"])),
+        ("turned", trf("turned %s", "90\u{b0}")),
+        ("of", fill(&tr("%s of %s"), &["0:10", "3:00"])),
+    ];
+    for (k, v) in want {
+        assert_eq!(&said.iter().find(|s| s.0 == *k).unwrap().1, v, "{k}");
+    }
+}
+
+/// A folder with a picture lit, its sheet's actions as the files provider sends them (their words English, as every
+/// provider says them; the dialog says them in the language).
+pub fn files_sheet_app(w: f64, h: f64) -> App {
+    let here = "/data/me/research";
+    let uri = format!("spark-shell://files/rows/{}", spark_dialog::search::b64(here));
+    let steps = serde_json::json!([
+        {"name": "files_app", "said": "open in app"},
+        {"name": "files_attach", "said": "attach"},
+        {"name": "files_reveal", "said": "reveal in the system file manager"},
+        {"name": "files_rename", "ask": ["name"], "said": "rename"},
+        {"name": "files_move", "pick": "to", "said": "move to a folder"},
+        {"name": "files_copy", "pick": "to", "said": "copy to a folder"},
+        {"name": "files_trash", "said": "trash"}
+    ]);
+    let rows = serde_json::json!({"title": "~/research", "here": here, "kinds": {"file": {"tool": {"name": "files_open", "said": "open"}, "more": steps}}, "rows": [
+        {"id": "files:file:diagram.png", "object": true, "sign": "blank", "text": "diagram.png", "columns": ["1 KB", "today"], "wide": ["picture", "1 KB", "today 20:44", ""], "kind": "file", "args": {"path": format!("{here}/diagram.png")}, "page": "spark-shell://files/preview/diagram.png"},
+        {"id": "files:here", "sign": "opens", "text": "this folder", "columns": [], "more": [{"name": "files_new_folder", "arguments": {"path": here}, "ask": ["name"], "said": "new folder"}]}
+    ], "short": []});
+    let mut a = App::new(spark_dialog::app::Config::default(), &[]);
+    a.pixels = true;
+    let mut p = spark_dialog::app::Provider::new("files");
+    p.ready = true;
+    a.providers = vec![p];
+    a.view = spark_dialog::app::View::Folder(0, uri.clone());
+    a.came_from = vec![spark_dialog::app::View::Home];
+    a.folder = Some((0, uri, spark_dialog::model::rows(&rows.to_string()).unwrap()));
+    (a.in_list, a.sel, a.list_keys) = (true, 0, true);
+    a.pane_fits = spark_dialog::scene::splits(&M, w);
+    a.wide = spark_dialog::scene::wide(&M, w);
+    a.wide3 = spark_dialog::scene::wide3(&M, w);
+    a.tall2 = spark_dialog::scene::two_columns(&M, w);
+    a.files_follow();
+    a.size = spark_dialog::scene::size(&a, &M, w, h);
+    a
+}
+
+/// Files' sheet in the language (group six, L9): its actions, the file's kind and day said there, none cut; in the
+/// window F9 shows it, full screen and the turned screen show it beside the list by themselves.
+pub fn files_sheet_is_said_in_the_language(want: &[&str]) {
+    for (w, h) in PAGE_SIZES {
+        let mut a = files_sheet_app(w, h);
+        if w < 1200.0 {
+            a.hint_key(spark_dialog::app::HintKey::Actions);
+        }
+        a.size = spark_dialog::scene::size(&a, &M, w, h);
+        let s = spark_dialog::scene::build(&a, &nord(), &M, w, h, &[]);
+        let said: Vec<String> = words(&s).into_iter().map(|w| w.0).collect();
+        let joined = said.join(" ");
+        // the window's panel scrolls: its first rows are on screen, the rest past "more"
+        for word in want.iter().take(if w < 1200.0 { 2 } else { want.len() }) {
+            assert!(joined.contains(word), "{w}x{h}: {word:?} not said in {said:?}");
+        }
+        assert!(!said.iter().any(|w| w.contains('\u{2026}')), "{w}x{h}: a word is cut: {said:?}");
+    }
+}
+
+/// The apps page over a catalog of eight, the first app lit, as a person opens it from home.
+pub fn apps_page_app(w: f64, h: f64) -> App {
+    let mut a = App::new(spark_dialog::app::Config::default(), &[]);
+    a.pixels = true;
+    a.view = spark_dialog::app::View::Apps;
+    a.came_from = vec![spark_dialog::app::View::Home];
+    a.apps.prefs = spark_dialog::apps::preferences::Preferences::default();
+    a.apps.preference_error = None;
+    a.apps.spacing = spark_dialog::preferences::Spacing::Groups;
+    a.apps.path = std::env::temp_dir().join(format!("apps-words-{}-{w}", std::process::id())).join("apps.json");
+    a.apps.pending = Some((1, "catalog".into()));
+    let app = |id: &str, name: &str, what: &str, cat: &[&str]| serde_json::json!({"id": format!("{id}.desktop"), "name": name, "generic_name": what, "description": what, "categories": cat});
+    a.apps
+        .receive(
+            1,
+            serde_json::json!({"apps": [
+                app("firefox", "Firefox", "Web Browser", &["Network", "WebBrowser"]),
+                app("foot", "foot", "Terminal", &["Utility", "System", "TerminalEmulator"]),
+                app("mpv", "mpv", "Media Player", &["Utility", "AudioVideo"]),
+                app("htop", "htop", "Process Viewer", &["System", "Monitor"]),
+                app("gimp", "GIMP", "Image Editor", &["Graphics"]),
+            ]}),
+        )
+        .unwrap();
+    let first = a
+        .picks()
+        .iter()
+        .position(|it| matches!(it, spark_dialog::app::Item::Apps(l) if matches!(l.action, Some(spark_dialog::apps::Action::Launch(_)))))
+        .expect("an app's row");
+    a.in_list = true;
+    a.light(first);
+    a.pane_fits = spark_dialog::scene::splits(&M, w);
+    a.wide = spark_dialog::scene::wide(&M, w);
+    a.tall2 = spark_dialog::scene::two_columns(&M, w);
+    a.size = spark_dialog::scene::size(&a, &M, w, h);
+    a
+}
+
+/// The apps page in the language (group six): its headings, its count, the lit app's actions; no word cut.
+pub fn apps_page_is_said_in_the_language(want: &[&str]) {
+    for (w, h) in PAGE_SIZES {
+        let mut a = apps_page_app(w, h);
+        a.size = spark_dialog::scene::size(&a, &M, w, h);
+        let s = spark_dialog::scene::build(&a, &nord(), &M, w, h, &[]);
+        let said: Vec<String> = words(&s).into_iter().map(|w| w.0).collect();
+        let _ = std::fs::remove_dir_all(a.apps.path.parent().unwrap());
+        for word in want.iter().filter(|_| w >= 1200.0) {
+            assert!(said.iter().any(|s| s == word), "{w}x{h}: {word:?} not said in {said:?}");
+        }
+        assert!(!said.iter().any(|w| w.contains('\u{2026}')), "{w}x{h}: a word is cut: {said:?}");
+    }
+}
+
+/// Help, as Enter on home's help opens it (group six): its parts whole, a long one wrapped under itself; at full screen
+/// the count once, under the title, and the lit part's tasks in the pane whole, never cut for a key.
+pub fn help_is_whole_in_the_language(want: &[&str]) {
+    for (w, h) in PAGE_SIZES {
+        let mut a = App::new(spark_dialog::app::Config::default(), &[]);
+        a.view = spark_dialog::app::View::Help;
+        a.came_from = vec![spark_dialog::app::View::Home];
+        a.pixels = true;
+        a.pane_fits = spark_dialog::scene::splits(&M, w);
+        a.wide = spark_dialog::scene::wide(&M, w);
+        a.tall2 = spark_dialog::scene::two_columns(&M, w);
+        a.rest_light();
+        a.size = spark_dialog::scene::size(&a, &M, w, h);
+        let s = spark_dialog::scene::build(&a, &nord(), &M, w, h, &[]);
+        let said: Vec<String> = words(&s).into_iter().map(|w| w.0).collect();
+        assert!(!said.iter().any(|w| w.contains('\u{2026}')), "{w}x{h}: a word is cut: {said:?}");
+        for word in want {
+            assert!(said.iter().any(|s| s == word), "{w}x{h}: {word:?} not said in {said:?}");
+        }
+        if w == 1920.0 {
+            // the path line holds no count: the title's line says it
+            let tail = spark_theme::lang::trf("%s shortcuts", "0")[2..].to_string();
+            let on_path: Vec<_> = words(&s).into_iter().filter(|w| w.0.ends_with(&tail) && w.2 < 100.0).collect();
+            assert!(on_path.is_empty(), "the count is said under the title, not on the path line: {on_path:?}");
+        }
+    }
+}

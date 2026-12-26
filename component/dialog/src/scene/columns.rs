@@ -6,7 +6,7 @@
 //! place lists. Theme, the gallery, the wallpaper picker and the calendar keep their own bodies (line 135).
 
 use super::frame::{self, Act, Frame};
-use super::{list, page_in, place_in, rows_of, settings_in, Area, Geo, Kind, ListSpec, Metrics, Pen, Row, Shape, K, SETTINGS_SHAPE};
+use super::{list, page_in, place_in, rows_of, settings_in, Area, Geo, Kind, ListSpec, Metrics, Pen, Row, Shape, Target, K, SETTINGS_SHAPE};
 use crate::app::{App, Item, Mode, View};
 use crate::draw::Size;
 
@@ -39,17 +39,13 @@ pub(super) fn count(m: &Metrics, w: f64) -> usize {
 
 /// Whether the page shown takes the columns: settings, a section's page and a place's, but a question, a color
 /// being picked, a row's steps beside it, and the theme's own views and the calendar, which keep their bodies.
-pub(super) fn takes(app: &App, k: Kind, n: usize) -> bool {
+pub(super) fn takes(app: &App, k: Kind, _n: usize) -> bool {
     if matches!(app.mode, Mode::Confirm(_)) || app.picker.is_some() || app.steps_beside() || app.motion.is_some() {
         return false;
     }
-    // the theme's own page takes the turned screen's two columns, its pane beside it (rule B 10); landscape keeps its
-    // body
-    let theme_page = matches!(app.view, View::Section(p) if app.providers.get(p).is_some_and(|x| x.label == "theme"));
-    let theme = crate::appearance::gallery(&app.view)
-        || crate::appearance::candidate(app).is_some()
-        || crate::appearance::wallpaper(app).is_some()
-        || ((crate::appearance::section(&app.view) || theme_page) && !(n == 2 && theme_page));
+    // the theme's pages are the frame as built (group five): only the poster pages (the gallery, a work, its wallpaper)
+    // and the wallpaper list under its picture keep their own body
+    let theme = crate::appearance::gallery(&app.view) || crate::appearance::wallpaper(app).is_some();
     match k {
         Kind::Settings | Kind::Place => true,
         Kind::Page => !theme,
@@ -63,10 +59,33 @@ fn lit_options(app: &App) -> Option<(String, String, Vec<Act>)> {
     let n = app.shown_pick()?;
     let it = app.picks().get(n)?.clone();
     let row = app.row_ref(&it)?;
+    // the theme's own pages list a look's values and an amount's in the pane too, a check on the one in use (group
+    // five: fonts and icons, interface): each value a click away, as a pick's
+    let theme = matches!(&app.view, View::Folder(_, uri) if uri.starts_with("spark-shell://theme/rows/"));
+    if let Some(st) = row
+        .step
+        .as_ref()
+        .filter(|st| theme && !row.muted && matches!(st.kind, crate::model::StepKind::Look(_) | crate::model::StepKind::Amount))
+    {
+        let opts: Vec<Act> = st
+            .values
+            .iter()
+            .enumerate()
+            .map(|(k, v)| Act::Do {
+                words: v.shown.clone(),
+                key: String::new(),
+                value: String::new(),
+                on: k == st.at,
+                target: Some(Target::Option(n, k)),
+            })
+            .collect();
+        return Some((row.text.clone(), st.value().to_string(), opts));
+    }
     // a muted pick lists nothing: its pane says its name and its reason, as a look's says its name and sentence
     if row.muted
         || crate::row_kind::of(row) != crate::row_kind::RowKind::Choice
-        || row.step.as_ref().is_none_or(|s| matches!(s.kind, crate::model::StepKind::Look(_)))
+        // a look of sizes lists them, as a pick (group six: home dialog's text size); any other look does not open
+        || row.step.as_ref().is_none_or(|s| matches!(s.kind, crate::model::StepKind::Look(l) if l != crate::model::Look::Size))
     {
         return None;
     }
@@ -85,8 +104,15 @@ fn title(app: &App, pen: &Pen, level: &crate::levels::Level) -> Option<(String, 
     // the light is a row's pick, as parent_list draws it
     let shape = if level.settings { SETTINGS_SHAPE } else { Shape::PLACE };
     let rows = rows_of(app, pen, &level.items, shape, pen.m.px(600.0));
+    // help's keys say what the count is of under their title: "58 shortcuts", never a bare number (group six)
+    let keys = level
+        .lit
+        .and_then(|n| level.items.iter().filter(|it| app.pickable_item(it)).nth(n))
+        .is_some_and(|it| matches!(it, crate::app::Item::HelpPart(k) if k == "keys"));
     rows.into_iter().find(|r| r.pick.is_some() && r.pick == level.lit).and_then(|r| match r.k {
         K::One { name, words, .. } | K::App(name, words, ..) | K::Dest(name, words, _) => Some((name, words)),
+        K::Link(name, count) if keys => Some((name, spark_theme::lang::trf("%s shortcuts", &count))),
+        K::Link(name, count) => Some((name, count)),
         _ => None,
     })
 }
@@ -126,8 +152,17 @@ fn own_title(app: &App, pen: &Pen, level: Option<&crate::levels::Level>) -> (Str
         return (name, words);
     }
     // a page of the dialog's own (spark's): its row's words, where its row says its name
-    let found = level.and_then(|l| title(app, pen, l)).filter(|t| t.0 == name);
-    (name, found.map(|t| t.1).unwrap_or_default())
+    let found = level
+        .and_then(|l| title(app, pen, l))
+        .filter(|t| t.0 == name)
+        .map(|t| t.1)
+        .filter(|w| !w.is_empty());
+    // else what the page's rows say it is set to: colors says the palette in use (group five)
+    let state = || match (&app.view, &app.folder) {
+        (View::Folder(_, uri), Some((_, u, rows))) if u == uri => rows.state.clone().unwrap_or_default(),
+        _ => String::new(),
+    };
+    (name, found.unwrap_or_else(state))
 }
 
 /// A place's words, as its row on home says them.
@@ -273,7 +308,7 @@ fn wide(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind, level: Optio
 }
 
 /// The parent's list, still: it shows where the page stands, and the page's own keys and clicks stay the page's.
-fn parent_list(app: &App, pen: &mut Pen, area: Area, level: &crate::levels::Level) {
+pub(super) fn parent_list(app: &App, pen: &mut Pen, area: Area, level: &crate::levels::Level) {
     let m = *pen.m;
     let shape = if level.settings { SETTINGS_SHAPE } else { Shape::PLACE };
     let rows = rows_of(app, pen, &level.items, shape, area.right - area.left - m.px(36.0));
@@ -444,8 +479,34 @@ fn about(app: &App, pen: &Pen, it: &Item, area: Area, k: Kind, items: &[Item]) -
         page: area,
         acts: area,
     };
+    // a model of the model pick's list: its name, its size, memory and score on one line, then choose
+    if let Item::Model(i) = it {
+        let Some((name, state)) = app.models.get(*i) else { return (vec![], vec![]) };
+        let mut rows = vec![Row {
+            h: m.px(36.0),
+            pick: None,
+            k: K::Head(name.clone(), None),
+        }];
+        if let Some(line) = app.model_line(name) {
+            rows.extend(sentence(&m, crate::ui::wrap(&line, (room / m.cw).floor().max(10.0) as usize)));
+        }
+        let acts = if state == "-" {
+            vec![]
+        } else {
+            vec![Act::Do {
+                words: spark_theme::lang::trc("hint", "choose"),
+                key: app.cfg.keys.label(crate::app::HintKey::Enter).to_string(),
+                value: String::new(),
+                on: false,
+                target: Some(super::Target::Key(crate::app::HintKey::Enter)),
+            }]
+        };
+        return (rows, acts);
+    }
     let row = app.prov_of(it).zip(app.row_ref(it));
     let look = match row {
+        // a key of help is said whole on its row: no pane repeats it (group six, built)
+        _ if matches!(it, crate::app::Item::Key(..)) => return (vec![], vec![]),
         _ if k == Kind::Place => frame::place(app, pen, &f, items),
         Some((p, r)) => frame::row(app, pen, p, r, room),
         None => return (vec![], vec![]),
@@ -461,7 +522,14 @@ fn about(app: &App, pen: &Pen, it: &Item, area: Area, k: Kind, items: &[Item]) -
     } else {
         row.and_then(|(_, r)| r.line.clone())
     };
-    let said = line.as_deref().map(str::trim).filter(|l| !l.is_empty());
+    // a line that says only what the row says (a window's "foot . stat") is not said twice (group five)
+    let echo = row.map(|(_, r)| {
+        std::iter::once(r.text.as_str())
+            .chain(r.columns.iter().map(String::as_str))
+            .collect::<Vec<_>>()
+            .join(crate::ui::SEP)
+    });
+    let said = line.as_deref().map(str::trim).filter(|l| !l.is_empty() && echo.as_deref() != Some(*l));
     let cols = (room / m.cw).floor().max(10.0) as usize;
     if let Some(said) = said {
         rows.extend(sentence(&m, super::layout::value_lines(said, cols)));

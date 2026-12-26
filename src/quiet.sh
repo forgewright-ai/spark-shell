@@ -24,7 +24,7 @@ login_apply() {
     _mo=$ROOT/etc/motd; _is=$ROOT/etc/issue; _un=$ROOT/etc/update-motd.d/10-uname
     if [ -s "$_mo" ] && [ ! -e "$_mo.spark-shell-orig" ]; then root_do cp "$_mo" "$_mo.spark-shell-orig"; fi
     [ ! -s "$_mo" ] || { : > "$TMP/empty"; root_put "$TMP/empty" "$_mo"; }
-    if [ -x "$_un" ]; then root_do chmod -x "$_un"; mkdir_private "$STATE_DIR"; : > "$UNAME_OFF"; fi
+    if [ -x "$_un" ]; then root_do chmod -x "$_un"; root_wrote "$_un"; mkdir_private "$STATE_DIR"; : > "$UNAME_OFF"; fi
     if [ "$(cat "$_is" 2>/dev/null)" != "$CURSOR_ON" ]; then   # an issue that is the escape already is not taken over
         if [ -e "$_is.spark-shell-orig" ]; then :
         elif [ -e "$_is" ]; then root_do cp "$_is" "$_is.spark-shell-orig"
@@ -1013,7 +1013,7 @@ screen_put() {   # screen_put LANG WORDS FAMILY -- the theme, the GRUB lines, th
     fi
     _pc=$ROOT/$PLY_CONF
     if root_exists "$_pc.spark-shell-orig" || root_exists "$_pc.spark-shell-none"; then :   # the first copy stays the first
-    elif root_exists "$_pc"; then root_do cp -p "$_pc" "$_pc.spark-shell-orig"
+    elif root_exists "$_pc"; then root_do cp -p "$_pc" "$_pc.spark-shell-orig"; root_wrote "$_pc.spark-shell-orig"
     else : > "$TMP/none"; root_put "$TMP/none" "$_pc.spark-shell-none"; fi
     { root_read "$_pc" || :; } > "$TMP/ply"
     ply_theme "$TMP/ply" "$SCREEN_NAME" > "$TMP/ply.new"; root_put "$TMP/ply.new" "$_pc"
@@ -1069,7 +1069,13 @@ screen_apply() {   # screen_apply SHAPE -- quiet boot's new form, whole; false w
     changes=$((changes + 1))
     # shellcheck disable=SC2046
     _sfs=$( { plain_files "$1" | sed "s|^$ROOT||"; screen_extras "$_sfam" | sed 's|^|/|'; [ "$_sfam" != void ] || echo "$(tl 'a line of %s' "/$RC_LOCAL")"; } | sed 's/$/, /' | tr -d '\n')
-    _sfl="$(printf '%s, ' $PKG_BOOT)/$SCREEN_DIR, /$SCREEN_GRUB, $_sfs/$PLY_CONF"
+    _sfl="$(printf '%s, ' $PKG_BOOT)"
+    for _sf in spark-shell-quiet.plymouth entry.png bullet.png throbber-0001.png lock.png; do _sfl="$_sfl/$SCREEN_DIR/$_sf, "; done
+    _sfl="$_sfl/$SCREEN_GRUB, $_sfs/$PLY_CONF"
+    if [ ! -e "$ROOT/$PLY_CONF.spark-shell-orig" ] && [ ! -e "$ROOT/$PLY_CONF.spark-shell-none" ]; then
+        if [ -e "$ROOT/$PLY_CONF" ]; then _sfl="$_sfl, /$PLY_CONF.spark-shell-orig"
+        else _sfl="$_sfl, /$PLY_CONF.spark-shell-none"; fi
+    fi
     need quiet "$(tl 'boot: the boot screen: %s, then %s and %s (sudo)' "$_sfl" "$(screen_image "$_sfam")" "$(grub_mkconfig "$1")")$([ -z "$_scr" ] || printf '; %s' "$(tl '/etc/crypttab not read without root')")" || return 0
     root_ready quiet || return 0
     [ "$1" != fedora ] || fedora_ready || return 0

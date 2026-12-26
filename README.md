@@ -243,7 +243,9 @@ documents/scans, a photo in color to a JPEG or a PNG in pictures/scans.
 A document takes every sheet in the feeder, else the page on the glass;
 add a page puts more in the same PDF until it is saved. A network
 scanner is found through sane-airscan, as GNOME's Document Scanner does,
-and a person allows each scan a model asks for.
+and a person allows each scan a model asks for. Network discovery is
+off on a new install. Turn it on from printing or network, or add a
+printer or scanner by its address without it.
 `spark-shell panel scanners` lists them.
 
 Providers use MCP 2025-06-18 over stdio. Initialize, then send
@@ -552,17 +554,15 @@ names match; they live in `$XDG_CONFIG_HOME/spark-shell/themes/` (default
 theme names, one per line, in the adjacent `galleries/` directory, for
 example `studio.list`.
 
-**Your themes** lists the themes you made or installed, each with rename,
-duplicate and delete, and the ways to make one: from the look in use, a
-picture, a theme file, or a copy of the theme in use. **Colors** changes
+**Your themes** lists the themes you made or installed and the ways to
+make one: from the theme in use, a picture or a theme file. A theme's
+own page has rename, duplicate and remove. **Colors** changes
 the 20 colors of the theme in use and names its other variant. Enter on
 a color opens a picker: a strip of swatches each for its hue, its shade
 and its strength, the theme's other colors, and the prompt for a value
-typed (`#rrggbb` or a color's name). **Wallpaper and screens** holds the
-wallpaper, each connected screen with the picture it shows, an animated
-wallpaper for each picture and the clock on the idle screen; Enter on a
-portrait or a second landscape screen gives it a picture of its own.
-**Interface** holds the pointer and the dialog's motion, with a theme's
+typed (`#rrggbb` or a color's name). The theme page holds the wallpaper,
+wallpaper motion, the screen saver, the clock over the art and the login
+screen. **Interface** holds the pointer and home motion, with a theme's
 own opening and closing. A bundled theme changes as a look of its own
 until you save it.
 
@@ -596,7 +596,7 @@ NAME` uses it. Only a person installs a theme file. A picture is a PNG,
 or a JPG of 64 scans at most. `spark-shell theme check FILE`
 judges a theme file the same way and changes nothing.
 
-To offer a theme of yours to everyone, choose "publish to the Gallery" on
+To offer a theme of yours to everyone, choose "publish" on
 its page, or `spark-shell theme publish NAME`. It says first what that
 means: the theme becomes public, your GitHub name is shown as its author,
 you state it is your own work, you give it to the public domain (CC0

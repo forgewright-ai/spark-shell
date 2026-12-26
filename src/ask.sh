@@ -389,7 +389,7 @@ want_step() {   # want_step SECTION ACTION ARG [WORDS] -- check the target and h
 }
 # the steps that wait for a typed yes whatever a tool's hint says;
 # the dialog keeps the same list
-LOCAL_RISK="wifi_forget window_close bluetooth_pair"
+LOCAL_RISK="wifi_forget window_close bluetooth_pair printers_add"
 step_risky() {   # step_risky SECTION ACTION [ARG] -> 0 when the step waits for a typed yes: its tool's destructive hint, or LOCAL_RISK
     action_tool "$1" "$2${3:+ $3}" || return 1
     tool_spec "$_tool" || return 1

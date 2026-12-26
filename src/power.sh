@@ -285,6 +285,7 @@ panel_act() {   # panel_act SECTION ACTION [ARG] -> one line; exit 1 when not do
                 _sf=''; case $_a:$_arg in photo:*' format=png'|photo:*' format=jpeg') _sf=${_arg##* format=}; _arg=${_arg% format=*} ;; esac   # a photo's step: PNG
                 scanner_run "$_a" "$_arg" ${_sf:+"$_sf"} ;;
             save|discard) scanner_run "$_a" ;;
+            remove) scanner_run remove "$_arg" || return 1; panel_forget scanners.status ;;   # one added by address
             *) tl "scanners take document, page, save, discard, photo or find"; echo; return 1 ;;
             esac ;;
         output|microphone) panel_act_sound ;;
@@ -502,7 +503,6 @@ panel_act_home() {   # home's steps (v0.193): the apps' icons and spacing, searc
         semantic|attach|model|clipboard|previews) home_switch_step "$_a" "$_arg" ;;
         types) home_types_step "$_arg" ;;
         calc) home_calc_step "$_arg" ;;
-        talk) echo "$(tl 'talk is a page of the dialog: spark-shell dialog talk')" ;;
         *) echo "$(tl '%s is not something home does' "$_a")"; return 1 ;;
     esac
 }
@@ -558,13 +558,14 @@ win_facts() {   # -> JSON: .windows, .here (this workspace), .spaces
             + (if $many > 1 then " \($sep) " + .screen else "" end) | gsub("[|]"; "/");
         def windows: [leaves | select(.pid? != null and (.app_id // .window_properties.class // "") != "" and .app_id != $me)];
         ($all | sort_by([(.num // 0) < 0, .num])) as $sorted
-        | {windows: [$sorted[] | heading as $g | .num as $w | place as $p | windows[]
+        | {windows: [$sorted[] | heading as $g | .num as $w | place as $p | .screen as $o | windows[]
               | app as $a | ((.name // "") | gsub("\t"; " ")) as $t
               | {label: (if $t == "" or ($t | ascii_downcase) == $a then $a else $a + ": " + $t end), id, ws: $w, place: $p, group: $g,
+                 app: $a, title: $t, screen: $o, size: "\(.rect.width // 0)x\(.rect.height // 0)",   # for the page of a window (group five)
                  placed: (if .fullscreen_mode == 1 or (.id | tostring) == $aside then "full screen" elif .type == "floating_con" then "floating" else "tiled" end), floating: (.type == "floating_con"), front: (.id == $in_front)}],
            here: (if $here == null then null else {ws: $here.num, group: ($here | heading), empty: (($here | windows | length) == 0),
                  arrange: (if ($here | windows | length) == 0 then $def else ($here | arrangement) as $l | if $l == "tabbed" then "tabs" elif $l == "stacked" then "stacked" else "split" end end)} end),
-           spaces: [$sorted[] | select((.num // 0) > 0) | named as $m | {num, mark: $m.mark, label: $m.label, apps: ([windows[] | app] | unique)}]}'
+           spaces: [$sorted[] | select((.num // 0) > 0) | named as $m | {num, mark: $m.mark, label: $m.label, screen, apps: ([windows[] | app] | unique)}]}'
 }
 win_aside() { [ -z "${SPARK_SHELL_ASIDE:-}" ] || cat "$SPARK_SHELL_ASIDE" 2>/dev/null || :; }   # -> the window that stepped aside
 win_read() { { if [ -n "${WIN_FACTS_READ:-}" ]; then cat "$TMP/win.facts"; else win_facts; fi; } | jq -r '.windows[]? | [.label, (.id | tostring), .group] | @tsv'; }   # -> LABEL<tab>ID<tab>HEADING per window

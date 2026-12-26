@@ -571,7 +571,7 @@ def files(binary, env, home):
         seen.clear()
         os.write(fd, b"\x1b[20~")     # F9: its actions
         # read from the screen, not the bytes: a cell the row before held too is not sent again ("rename" over "hello.txt" keeps its e)
-        assert wait_for(lambda: all(w in shown() for w in ("openinappF4", "renameF2", "copypathCtrl+C", "selectSpace", "newfolderF7", "newfile", "secondpaneCtrl+Tab", "back"))), "the actions did not draw: " + screen.text()[-900:]
+        assert wait_for(lambda: all(w in shown() for w in ("openinappF4", "renameF2", "copypathCtrl+C", "selectSpace", "newfolderF7", "newfile", "splitpaneCtrl+Tab", "back"))), "the actions did not draw: " + screen.text()[-900:]
         assert "closepane" not in shown(), "one pane has no pane to close: " + screen.text()[-900:]
         ok(True, "Down lights the file with its keys on the bar; F9 opens the actions, each row with its key at the right, the second pane's among them")
         seen.clear()
@@ -613,13 +613,13 @@ def files(binary, env, home):
         assert wait_for(lambda: "hello.txt" in status()), "the file's line is not back on the status row: " + screen.text()[-900:]
         ok(True, "Esc clears the selection first: hello.txt's line is back on the status row")
         os.write(fd, b"\x1b[20~")      # F9, then the second pane's row, typed: the same folder, the bar on its first row
-        assert wait_for(lambda: "secondpaneCtrl+Tab" in shown()), "F9 did not open the actions: " + screen.text()[-900:]
-        os.write(fd, b"second pane")
+        assert wait_for(lambda: "splitpaneCtrl+Tab" in shown()), "F9 did not open the actions: " + screen.text()[-900:]
+        os.write(fd, b"split pane")
         assert wait_for(lambda: "newfolderF7" not in shown()), "typing did not narrow the actions: " + screen.text()[-900:]
         os.write(fd, b"\r")
         assert wait_for(lambda: line() and twice("hello.txt") and "".join(screen.cells[CONTENT]).count("~") >= 2 and "docs" in status()), "the row did not open the second pane: " + screen.text()[-900:]
         assert wait_for(lambda: not re.search(r"\bhome\b", screen.text())), "two panes at home keep a heading: " + screen.text()[-900:]
-        ok(True, "second pane, typed in the actions, opens it: the line between them, each pane's path on its first row, the bar on the second's first row (docs), no home heading")
+        ok(True, "split pane, typed in the actions, opens it: the line between them, each pane's path on its first row, the bar on the second's first row (docs), no home heading")
         os.write(fd, b"\t")            # Tab: the left pane, its bar where it was
         assert wait_for(lambda: "hello.txt" in status()), "Tab did not go to the left pane: " + screen.text()[-900:]
         os.write(fd, b"\t")            # Tab again: the right pane

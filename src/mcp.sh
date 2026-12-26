@@ -387,8 +387,7 @@ provide_resource_special() {   # provide_resource_special ID METHOD URI -- one s
                 rpc_result "$1" "$(jq -c --arg u "$3" '{contents:[{uri:$u,mimeType:"application/json",text:tojson}]}' "$TMP/device.rows")"
             else rpc_error "$1" -32002 "system appearance unavailable"; fi ;;
         theme:resources/read:spark-shell://theme/rows/settings/?*)
-            _aps=appearance_section; [ "${3#spark-shell://theme/rows/settings/}" != wallpaper ] || _aps=appearance_wallpaper   # the wallpaper's page holds the screens too
-            if provide_rows theme | "$_aps" "${3#spark-shell://theme/rows/settings/}" > "$TMP/theme.section"; then
+            if provide_rows theme | appearance_section "${3#spark-shell://theme/rows/settings/}" > "$TMP/theme.section"; then
                 rpc_result "$1" "$(jq -c --arg u "$3" '{contents:[{uri:$u,mimeType:"application/json",text:tojson}]}' "$TMP/theme.section")"
             else rpc_error "$1" -32002 "no theme settings at that uri"; fi ;;
         theme:resources/read:spark-shell://theme/current-wallpaper|theme:resources/read:spark-shell://theme/current-wallpaper'?full=1')
@@ -454,6 +453,9 @@ provide_resource_special() {   # provide_resource_special ID METHOD URI -- one s
         printers:resources/read:spark-shell://printers/rows/printer/?*)
             if provide_printers_page "${3#spark-shell://printers/rows/printer/}" > "$TMP/printers.page"; then rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/printers.page")"
             else rpc_error "$1" -32002 "no printer at that uri"; fi ;;
+        layout:resources/read:spark-shell://layout/rows/layout/?*)   # a saved layout's page (group five)
+            if _lyn=$(files_unb64 "${3#spark-shell://layout/rows/layout/}") && provide_layout_page "$_lyn" > "$TMP/layout.page"; then rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/layout.page")"
+            else rpc_error "$1" -32002 "no layout at that uri"; fi ;;
         window:resources/read:spark-shell://window/rows/?*)
             rpc_result "$1" "$(provide_window_rows "$3" | jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}')" ;;
         accounts:resources/read:spark-shell://accounts/rows/user/?*)   # a user's page (group four)
@@ -558,7 +560,7 @@ provide_call() {   # provide_call ID PARAMS -- a tool call: the arguments checke
     [ "$sec" != accounts ] || { provide_special "$1" provide_accounts_call "$1" "$_name" "$_args"; return 0; }   # the accounts: the root helper's steps, a person's alone
     [ "$sec" != vpn ] || { provide_special "$1" provide_vpn_call "$1" "$_name" "$_args"; return 0; }
     [ "$sec:$_name" != firewall:firewall_read ] || firewall_read_start   # here, not in the call's own process: the helper outlives it
-    [ "$sec" != firewall ] || { provide_special "$1" provide_firewall_call "$1" "$_name" "$_args"; return 0; }
+    { [ "$sec" != firewall ] || [ "$_ts" != firewall ]; } || { provide_special "$1" provide_firewall_call "$1" "$_name" "$_args"; return 0; }   # network discovery's switch runs as printing's
     # a tool another section owns, on this page (provide_borrowed): it runs as its own section's, and the answer is this
     # page's rows
     PROVIDE_PAGE=$sec; sec=$_ts
@@ -567,7 +569,7 @@ provide_call() {   # provide_call ID PARAMS -- a tool call: the arguments checke
 }
 provide_borrowed() {   # provide_borrowed TOOL -- whether this page shows a row of another section's that runs TOOL: the language
     # on time & language's; about's project row stands on system's about page (group four)
-    case $sec:$1 in clock:language_use|system:about_site|scanners:printers_setup) return 0 ;; esac   # printing's step: scanners with no scanner tool
+    case $sec:$1 in clock:language_use|system:about_site|scanners:printers_setup|firewall:printers_discovery_on|firewall:printers_discovery_off) return 0 ;; esac   # printing's step: scanners with no scanner tool
     return 1
 }
 provide_call_run() {   # native preflight, execution and readback share one monitored lifetime
@@ -622,7 +624,9 @@ provide_call_value() {   # provide_call_value ID -- _v the value, _plain the arg
 provide_call_listed() {   # provide_call_listed ID -- the rows the host has are the allowlist, unless the tool is free; false after a refusal.
     # A pick's value is its own tool where it has one (the bar's place, output, input, language), else the step's setter;
     # its own other steps count too (a chosen layout's remove).
-    # A muted row offers only its more and its moves: its tool, step, switch and look do nothing now (the minimized
+    # A typed row's tool (one that asks its fields) takes what is typed in them: its other arguments as the row has them,
+    # the asked fields left out on both sides, so a default the row holds for one never refuses what is typed (home's
+    # file types, group six). An asked field is only the value typed; each typed tool checks it in its own step. A muted row offers only its more and its moves: its tool, step, switch and look do nothing now (the minimized
     # windows' sizes on the bar, what needs spark where spark is not)
     PANEL_ROW_MATCHED=''
     case $_th in *f*) return 0 ;; esac
@@ -634,14 +638,15 @@ provide_call_listed() {   # provide_call_listed ID -- the rows the host has are 
         [ "$PROVIDE_PAGE:$_name" != system:about_site ] || provide_system_page details >> "$TMP/rows.json"   # about's page: its project row
         case $PROVIDE_PAGE:$_name in printers:printers_test|printers:printers_pause|printers:printers_resume|printers:printers_remove)   # a printer's page
             printer_status 2>/dev/null | jq -r '.queues[]?.name' 2>/dev/null | while IFS= read -r _pqn; do provide_printers_page "$_pqn"; done >> "$TMP/rows.json" ;; esac
-        case $PROVIDE_PAGE:$_name in scanners:scanners_document|scanners:scanners_photo)   # a scanner's page
+        case $PROVIDE_PAGE:$_name in printers:printers_discovery_on|printers:printers_discovery_off|printers:printers_look) provide_printers_add >> "$TMP/rows.json" ;; esac   # the add page's switch and its find
+        case $PROVIDE_PAGE:$_name in scanners:scanners_document|scanners:scanners_photo|scanners:scanners_remove)   # a scanner's page
             scanner_status 2>/dev/null | jq -r '.scanners[]?.id' 2>/dev/null | while IFS= read -r _sci; do provide_scanner_page "$_sci"; done >> "$TMP/rows.json" ;; esac
         case $PROVIDE_PAGE:$_name in storage:storage_login|storage:storage_forget) netdrive_rows | cut -d "$US" -f1 | while IFS= read -r _nda; do provide_netdrive_page "$_nda"; done >> "$TMP/rows.json" ;; esac   # a network drive's page
         if [ "$sec" = theme ]; then   # the wallpaper rows count too
             [ -s "$TMP/wall.last" ] || provide_wall_rows > "$TMP/wall.last"
             cat "$TMP/wall.last" >> "$TMP/rows.json"
         fi
-        jq -e -s --arg n "$_name" --argjson a "$_plain" 'any(.[] | ((.rows // [])[] | (if .muted then {more, place} else . end) | .tool, (.more // [])[], (.step // empty | . as $s | $s.values[] | . as $v | if $v.tool != null then $v.tool elif $s.set != null then ($s.set | .arguments[$s.key] = $v.sent) else empty end, ($v.more // [])[]), .switch.turn_on, .switch.turn_off, .place.up, .place.down, .look), .look_back | select(. != null); .name == $n and .arguments == $a)' "$TMP/rows.json" >/dev/null 2>&1 \
+        jq -e -s --arg n "$_name" --argjson a "$_plain" 'any(.[] | ((.rows // [])[] | (if .muted then {more, place} else . end) | .tool, (.more // [])[], (.step // empty | . as $s | $s.values[] | . as $v | if $v.tool != null then $v.tool elif $s.set != null then ($s.set | .arguments[$s.key] = $v.sent) else empty end, ($v.more // [])[]), .switch.turn_on, .switch.turn_off, .place.up, .place.down, .look), .look_back | select(. != null); . as $t | $t.name == $n and ($t.arguments == $a or ((($t.ask // []) | length) > 0 and ($a | with_entries(select(.key as $k | ($t.ask | index([$k])) == null))) == (($t.arguments // {}) | with_entries(select(.key as $k | ($t.ask | index([$k])) == null))))))' "$TMP/rows.json" >/dev/null 2>&1 \
             && PANEL_ROW_MATCHED=1
     fi
     [ -n "$_quick$PANEL_ROW_MATCHED" ] || provide_in_use "$sec" "$_name" "${_arg:-$_act}" \
@@ -780,7 +785,7 @@ provide_call_step() {   # provide_call_step ID -- the step in a child, progress 
         printf '%s\n' "$1" > "$TMP/bt.call-id"
     fi
     export BT_BRIDGE
-    rm -f "$TMP/opened" "$TMP/action.effect" "$TMP/call.rc"   # a step that ends early leaves no status: never the last call's
+    rm -f "$TMP/opened" "$TMP/action.effect" "$TMP/call.rc" "$TMP/step.open" "$TMP/step.lit" "$TMP/step.discovery"   # a step that ends early leaves no status: never the last call's
     : > "$TMP/step.mark"   # reread settings only when the step wrote them
     PROVIDE_EFFECT=1; PANEL_JOURNAL=off   # the panel's recent picks and undo journal are its own
     if panel_step "$sec" "$_act" "$_g" > "$TMP/call.out" 2>&1; then _rc=0; else _rc=$?; fi
@@ -813,11 +818,18 @@ provide_call_answer() {   # provide_call_answer ID -- the result: the receipt, t
     [ -s "$TMP/action.effect" ] || printf 'null' > "$TMP/action.effect"
     if [ -z "$PROVIDE_INLINE_ROWS" ] || [ -f "$TMP/opened" ] || [ "$sec" = system ]; then printf 'null' > "$TMP/rows.last.new"   # system: no rows; the host reads again
     else provide_thumb_seen; provide_rows "$PROVIDE_PAGE" > "$TMP/rows.last.new" && cp "$TMP/rows.last.new" "$TMP/rows.last" && provide_seen; fi
-    rpc_result "$1" "$(jq -cn --arg r "$_out" --argjson u "$_undo" --argjson p "$_pal" --argjson t "$_trn" --argjson trial "$_try" --argjson o "$([ -f "$TMP/opened" ] && echo true || echo false)" --arg v "$(cat "$TMP/call.view" 2>/dev/null || :)" \
+    # where the step lands (printing's add: the printer's page, or printing with the scanner lit): its own section's alone
+    _sop=''; [ ! -s "$TMP/step.open" ] || _sop=$(sed -n 1p "$TMP/step.open"); _slt=''; [ ! -s "$TMP/step.lit" ] || _slt=$(sed -n 1p "$TMP/step.lit")
+    case $_sop in "spark-shell://$sec/rows"|"spark-shell://$sec/rows/"*) ;; *) _sop='' ;; esac
+    _sdi=''; [ ! -s "$TMP/step.discovery" ] || _sdi=off   # a find with network discovery off: it looked for nothing
+    rm -f "$TMP/step.open" "$TMP/step.lit" "$TMP/step.discovery"
+    rpc_result "$1" "$(jq -cn --arg r "$_out" --argjson u "$_undo" --argjson p "$_pal" --argjson t "$_trn" --argjson trial "$_try" --argjson o "$([ -f "$TMP/opened" ] && echo true || echo false)" --arg v "$(cat "$TMP/call.view" 2>/dev/null || :)" --arg open "$_sop" --arg lit "$_slt" --arg discovery "$_sdi" \
         --slurpfile e "$TMP/action.effect" --slurpfile rows "$TMP/rows.last.new" --slurpfile words "$(lang_json)" "$ROW_KINDS$ROW_SAID"'
         (if $o then {opened: true}
          else {receipt: $r} + (if $v == "" then {} else {view: $v} end) + (if $u == null then {} else {undo: $u} end) + (if $p == null then {} else {palette: $p} end)
-            + (if $t == null then {} else {transitions: $t} end) + (if $trial == null then {} else {trial: $trial} end) + (if $rows[0] == null then {} else {rows: ($rows[0] | kinded | sentenced($words[0]))} end) end)
+            + (if $t == null then {} else {transitions: $t} end) + (if $trial == null then {} else {trial: $trial} end) + (if $rows[0] == null then {} else {rows: ($rows[0] | kinded | sentenced($words[0]))} end)
+            + (if $open == "" then {} else {open: $open} end) + (if $lit == "" then {} else {lit: $lit} end)
+            + (if $discovery == "" then {} else {discovery: $discovery} end) end)
         + (if $e[0] == null then {} else {effect: $e[0]} end)
         | . + {status:"succeeded"}
         | {content: [{type: "text", text: (del(.rows) | tojson)}], structuredContent: ., isError: false}')"
@@ -829,7 +841,6 @@ provide_quick() {   # provide_quick SECTION TOOL VALUE -> 0 when the rows always
             wifi_is_ref "$3" || return 1
             wifi_profile_selected "$3" | jq -e --arg tool "$2" '.mutable and .kind != "interface" and ($tool == "wifi_connect" or .kind != "access-point") and ($tool != "wifi_disconnect" or .connected)' >/dev/null
             return ;;
-        home:home_types) [ -n "$(spark_bin)" ] ;;   # typed in its own row: home_types_step checks it; muted, and no call, where spark is not
     esac
     [ "$1" = theme ] || return 1
     case $2 in

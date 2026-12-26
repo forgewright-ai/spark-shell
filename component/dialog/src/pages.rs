@@ -124,6 +124,8 @@ impl App {
                 self.list_name(*p),
             ),
             View::Folder(p, uri) if uri.starts_with(crate::app::VALUES) => path(title, self.list_name(*p)),
+            // a page under a page of the same section: under that page, where back goes (the gallery / Rose Pine, main)
+            View::Folder(p, _) if !sub.trim().is_empty() && self.parent_folder(*p).is_some() => path(self.parent_folder(*p).unwrap_or_default(), sub),
             View::Folder(..) | View::Steps(_) if !sub.trim().is_empty() => path(title, sub),
             // a workspace shown alone is a level under the place
             View::Dest(_) if self.ws_filter.is_some() => path(title, sub),
@@ -132,7 +134,17 @@ impl App {
                 here: pv.row().text.clone(),
             }),
             View::Found(_, _) => path(tr("home"), title),
+            // a part of help is a level under help: "help / keys" (group six)
+            View::HelpPart(_) => path(tr("help"), title),
             _ => path(self.parent_page().map_or_else(|| tr("home"), PageId::name), title),
+        }
+    }
+
+    /// The title of the page this one was opened from, where that was a page of the same section.
+    fn parent_folder(&self, p: usize) -> Option<String> {
+        match self.came_from.last() {
+            Some(View::Folder(q, uri)) if *q == p => self.folder_titles.get(uri).cloned(),
+            _ => None,
         }
     }
 
@@ -206,7 +218,7 @@ impl App {
     pub(crate) fn jumped_from(&self) -> Option<String> {
         let from = self.came_from.last()?;
         let name = match from {
-            View::Help => tr("help"),
+            View::Help | View::HelpPart(_) => tr("help"),
             View::About => tr("about"),
             View::Dest(d) => tr(DESTS[*d].name),
             // a merged page by its own name (network, never its first section's, firewall)

@@ -203,8 +203,14 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
             right: area.right,
             top,
             h,
-            // on a whole pixel: a row of an odd height would set its words half a pixel down, blurred
-            mid: (top + h / 2.0).floor(),
+            // on a whole pixel: a row of an odd height would set its words half a pixel down, blurred. A name on
+            // several lines (scene::lines_apart) sets each line 24 px under the one before: its first line at the
+            // foot of its row, the lines after it at the head of theirs
+            mid: match lines_of(rows, at) {
+                Lines::First => (top + h - m.px(12.0)).floor(),
+                Lines::After => (top + m.px(12.0)).floor(),
+                Lines::Alone => (top + h / 2.0).floor(),
+            },
             column,
             pick: row.pick,
             on,
@@ -220,6 +226,23 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
         more_line(pen, rows, area, shape, off);
     }
     off
+}
+
+enum Lines {
+    Alone,
+    First,
+    After,
+}
+
+/// Where a row stands among the lines of one name (scene::lines_apart): the lines after its first are K::Then.
+fn lines_of(rows: &[Row], at: usize) -> Lines {
+    if matches!(rows[at].k, K::Then(_)) {
+        Lines::After
+    } else if rows.get(at + 1).is_some_and(|next| matches!(next.k, K::Then(_))) {
+        Lines::First
+    } else {
+        Lines::Alone
+    }
 }
 
 /// The room of the "N more" line: a list cut at its foot ends on one muted line that says how many rows follow (line
@@ -303,7 +326,9 @@ fn more_line(pen: &mut Pen, rows: &[Row], area: Area, shape: Shape, off: f64) {
             (K::Words(text, ..), _) if text.is_empty() => true,
             (K::Words(..), Some(K::Words(before, ..))) => under && !before.is_empty(),
             (K::Pair(label, _), Some(K::Pair(..))) => under && label.is_empty(),
-            _ => false,
+            // a wrapped name's next line is the same row, lit and clicked as it (group six: "61 more" in pt_BR where
+            // en said "51 more" over the same rows)
+            _ => matches!(r.k, K::Then(_)),
         };
         if y > area.bottom + 0.5 && !goes_on && !matches!(r.k, K::Gap(_) | K::Rule | K::Head(..)) {
             cut.push(match &r.k {
@@ -397,6 +422,7 @@ fn small(t: super::Tones, on: bool) -> super::Rgb {
 fn draw_row(pen: &mut Pen, k: &K, c: &Placed) {
     match k {
         K::Gap(_) => {}
+        K::Then(line) => draw_row(pen, line, c),
         K::Rule => {
             let (m, lit) = (*pen.m, pen.t.lit);
             pen.fill(c.area.left, c.top + m.px(8.0), c.right - c.area.left, 1.0, lit);
@@ -411,6 +437,12 @@ fn draw_row(pen: &mut Pen, k: &K, c: &Placed) {
         K::Pair(label, value) => pair(pen, c, label, value),
         K::Fact(label, value) => fact(pen, c, label, value),
         K::Stated(name, value) => stated(pen, c, name, value),
+        K::Link(name, value) => {
+            let (m, t) = (*pen.m, pen.t);
+            pen.opens_at(c.end, c.mid, t.muted);
+            let _ = m;
+            stated(pen, c, name, value);
+        }
         K::Aside(inner, word) => {
             let (m, t) = (*pen.m, pen.t);
             let base = c.mid + m.px(BASELINE);
@@ -459,10 +491,11 @@ fn draw_row(pen: &mut Pen, k: &K, c: &Placed) {
 }
 
 fn color_row(pen: &mut Pen, c: &Placed, name: &str, hex: &str, color: [u8; 3]) {
+    // the swatch stands in the sign's column and the name where every row's name starts (group five: x 48, not 32)
     let (m, t, x, mid) = (*pen.m, pen.t, c.x, c.mid);
-    let chip = m.px(22.0);
-    pen.fill(x, mid - chip / 2.0, chip, chip, color);
-    let label = x + chip + m.px(10.0);
+    let chip = m.px(18.0);
+    pen.fill(c.area.left, (mid - chip / 2.0).round(), chip, chip, color);
+    let label = x;
     let bound = c.right - m.px(8.0);
     let word = pen.fit(name, Size::Main, bound - label - m.sw * 8.0);
     pen.text(label, mid + m.up / 2.0, &word, Size::Main, t.ink, false);
@@ -521,7 +554,8 @@ fn dest(pen: &mut Pen, c: &Placed, name: &str, words: &str, icon: &'static str) 
     pen.text(x, base, name, Size::Main, t.ink, c.bold);
     // every place opens a page: the chevron at the row's end, the words before it
     let end = c.end - pen.opens_at(c.end, c.mid, t.muted) - m.air(END_AIR);
-    let wx = c.area.left + c.column;
+    // a name longer than the column (pt_BR "espacos de trabalho") keeps a space before its words: the words give way
+    let wx = (c.area.left + c.column).max(x + cells(name) as f64 * m.cw + m.cw);
     // no room for a letter and the ellipsis (40 points in a small window): no words, never an ellipsis on the chevron
     if end - wx >= 2.0 * m.sw {
         let words = pen.fit(words, Size::Small, end - wx);
@@ -590,15 +624,21 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
     // row is that much taller, its name, chevron and key on the first line (the designer, 2026-12-25)
     let line = m.ch * 1.2;
     let extra = if !words.is_empty() && c.h > m.row() + 1.0 {
-        ((c.h - m.row()) / line).round() as usize
+        // whole lines only: a row taller by its spacing alone (the apps' "rows", 56) holds one line of words
+        ((c.h - m.row()) / line + 0.01).floor() as usize
     } else {
         0
     };
     let mid = c.mid - extra as f64 * line / 2.0;
     let base = mid + m.px(BASELINE);
     let mut nx = x;
-    if let Some(icon) = icon {
-        nx += pen.margin_icon(icon, c, m.px(24.0));
+    match icon {
+        // an app's tile in the gutter, 8 px clear of the name, which stays in the column every page has (group six)
+        Some(pic @ (Icon::Picture(..) | Icon::Letter(..))) => {
+            pen.row_icon(pic, x - m.px(8.0 + 28.0), mid, m.px(28.0), 0.0, on);
+        }
+        Some(icon) => nx += pen.margin_icon(icon, c, m.px(24.0)),
+        None => {}
     }
     pen.margin_sign(sign, c, base);
     if !swatch.is_empty() {

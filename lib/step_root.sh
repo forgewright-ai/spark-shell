@@ -174,12 +174,200 @@ printing_group() {   # the person who ran the step joins lpadmin, where CUPS giv
     for _g in $_ug; do [ "$_g" = root ] || ! printf '%s\n' "$_sg" | grep -qxF -- "$_g" || return 0; done
     key printing-admin-only; key keep
 }
+# --- network discovery (src/printers.sh discovery_step): avahi-daemon looks for printers and scanners on the network
+# and announces nothing of this computer. It runs on a settings file of ours, never the person's avahi-daemon.conf:
+# systemd starts it with our file through a drop-in, runit through a service folder of ours. Off names both systemd
+# units, the service and its socket (the socket alone could start it again). Our firewall lets in only what discovery
+# needs while it is on, through the firewall's own helper (firewall_root.py discovery): on is the service, then the
+# rule; off is the rule, then the service
+AVAHI_CONF=$R/etc/spark-shell/avahi-daemon.conf
+AVAHI_DROPIN=$R/etc/systemd/system/avahi-daemon.service.d/spark-shell.conf
+AVAHI_SV=$R/etc/sv/spark-shell-avahi
+FIREWALL_HELPER=$R/usr/libexec/spark-shell/firewall/firewall_root.py
+avahi_conf() {   # our settings: look for others' services, publish nothing, no wide area, no reflector
+    printf '%s\n' '# spark-shell network discovery: written and removed by its step' \
+        '[server]' 'use-ipv4=yes' 'use-ipv6=yes' 'ratelimit-interval-usec=1000000' 'ratelimit-burst=1000' \
+        '[wide-area]' 'enable-wide-area=no' \
+        '[publish]' 'disable-publishing=yes' 'disable-user-service-publishing=yes' 'publish-hinfo=no' 'publish-workstation=no' \
+        '[reflector]' 'enable-reflector=no'
+}
+avahi_dropin() { printf '%s\n' '[Service]' 'ExecStart=' "ExecStart=/usr/sbin/avahi-daemon -s -f ${AVAHI_CONF#"$R"}"; }
+avahi_run() { printf '%s\n' '#!/bin/sh' 'sv check dbus >/dev/null || exit 1' "exec /usr/bin/avahi-daemon -s -f ${AVAHI_CONF#"$R"}"; }
+ours_write() {   # ours_write PATH MODE WRITER -- root's, not writable by others, whole or not at all
+    mkdir -p "${1%/*}" && chmod 0755 "${1%/*}" && "$3" > "$1.new" && chmod "$2" "$1.new" \
+        && { [ "$(id -u)" != 0 ] || chown root:root "$1.new"; } && mv -f "$1.new" "$1" || { rm -f "$1.new"; return 1; }
+}
+ours_remove() {   # ours_remove PATH WRITER -- a file we wrote goes; one changed since is moved aside as PATH.kept, never
+    # over an older one (PATH.kept.2 and on), and said: nothing of ours stays where it would start or open anything
+    [ -e "$1" ] || [ -L "$1" ] || return 0
+    if [ -f "$1" ] && [ ! -L "$1" ] && [ "$("$2")" = "$(cat "$1")" ]; then rm -f "$1"; rmdir "${1%/*}" 2>/dev/null || :; return 0; fi
+    _ork=$1.kept; _orn=2
+    while [ -e "$_ork" ] || [ -L "$_ork" ]; do _ork=$1.kept.$_orn; _orn=$((_orn + 1)); done
+    mv "$1" "$_ork" && key discovery-kept "${1#"$R"}" && key discovery-kept-as "${_ork#"$R"}"
+}
+avahi_running() { pgrep -x avahi-daemon >/dev/null 2>&1; }
+discovery_rule() {   # discovery_rule on|off [check] -> our firewall's answer: none, same, ready, confirmed, left (network
+    # finishes it), changed (rules changed outside it) or failed; old: an installed helper older than the rule
+    [ -f "$FIREWALL_HELPER" ] || { echo none; return 0; }   # our firewall was never set up here
+    _dro=$("$FIREWALL_HELPER" discovery "$@" 2>/dev/null) || :
+    case $_dro in
+        *'"status":"none"'*) echo none ;; *'"status":"same"'*) echo same ;; *'"status":"ready"'*) echo ready ;;
+        *'"status":"confirmed"'*) echo confirmed ;; *'"status":"left"'*) echo left ;; *'"status":"changed"'*) echo changed ;;
+        *) "$FIREWALL_HELPER" discovery on check >/dev/null 2>&1 && echo failed || echo old ;;
+    esac
+}
+discovery_pending() { key discovery-pending; [ "$1" != left ] || key discovery-finish; }   # network finishes a trial or a change cut short
+discovery_back() {   # discovery_back INIT -- the service off, both units named, and only the files we wrote gone
+    case $1 in
+        systemd) systemctl disable --now avahi-daemon.socket avahi-daemon.service >/dev/null 2>&1 || :
+            ours_remove "$AVAHI_DROPIN" avahi_dropin; systemctl daemon-reload >/dev/null 2>&1 || : ;;
+        runit) { [ ! -e "$R/var/service/spark-shell-avahi" ] && [ ! -L "$R/var/service/spark-shell-avahi" ]; } || { sv down "$R/var/service/spark-shell-avahi" >/dev/null 2>&1 || :; rm -f "$R/var/service/spark-shell-avahi"; }
+            ours_remove "$AVAHI_SV/run" avahi_run; rm -rf "$AVAHI_SV/supervise"; rmdir "$AVAHI_SV" 2>/dev/null || : ;;
+    esac
+    ours_remove "$AVAHI_CONF" avahi_conf
+}
+discovery_failed() { [ -z "${1:-}" ] || key discovery-silent avahi-daemon; discovery_back "$_init"; key discovery-back; exit 1; }
+step_discovery_on() {   # step_discovery_on PM INIT PACKAGE... -- installed where missing, started now and with the computer on our file, then the rule
+    [ "$#" -ge 3 ] || { key bad-argument; exit 2; }
+    case $2 in systemd|runit) ;; *) key bad-argument; exit 2 ;; esac
+    _pm=$1; _init=$2; shift 2
+    # before anything: an older firewall helper, or our firewall in the middle of a change, changes nothing
+    _drc=$(discovery_rule on check)
+    case $_drc in old) key discovery-helper-old; key discovery-run-desktop; exit 1 ;; left|changed) discovery_pending "$_drc"; exit 1 ;; failed) key discovery-back; exit 1 ;; esac
+    # the person's own avahi-daemon, linked or running: ours is not started and theirs is not changed
+    # (systemd: its socket alone active is theirs too, as the pages count it)
+    if avahi_running || { [ "$_init" = systemd ] && systemctl is-active -q avahi-daemon.socket 2>/dev/null; } \
+        || { [ "$_init" = runit ] && { [ -e "$R/var/service/avahi-daemon" ] || [ -L "$R/var/service/avahi-daemon" ]; }; }; then key discovery-theirs; exit 1; fi
+    ours_write "$AVAHI_CONF" 0644 avahi_conf || exit 1
+    if [ "$_init" = systemd ]; then   # the drop-in first: a package that starts the service at install starts it on our file
+        { ours_write "$AVAHI_DROPIN" 0644 avahi_dropin && systemctl daemon-reload; } || discovery_failed
+    fi
+    installs "$_pm" "$@" || discovery_failed
+    key starting avahi-daemon
+    case $_init in
+        systemd) systemctl enable avahi-daemon.socket avahi-daemon.service && systemctl restart avahi-daemon.service ;;
+        runit) ours_write "$AVAHI_SV/run" 0755 avahi_run && starts runit dbus >/dev/null && starts runit spark-shell-avahi >/dev/null ;;
+    esac || discovery_failed silent
+    _t=0
+    until avahi_running; do [ "$_t" -lt "${STEP_SETTLE:-30}" ] || discovery_failed silent; sleep 1; _t=$((_t + 1)); done
+    _drc=$(discovery_rule on)
+    case $_drc in
+        none|same|confirmed) ;;
+        left|changed) discovery_pending "$_drc"; discovery_failed ;;
+        old) key discovery-helper-old; key discovery-run-desktop; discovery_failed ;;
+        *) discovery_failed ;;   # a failed rule: the service goes back off
+    esac
+}
+step_discovery_off() {   # step_discovery_off INIT -- the service and its socket off, also after a restart, then the rule out
+    # off always works (the security reviewer, 2026-12-25): the service stops whatever the firewall's state; a rule a
+    # helper out of date or silent cannot take out stays, and is said
+    [ "$#" -eq 1 ] || { key bad-argument; exit 2; }
+    case $1 in systemd|runit) ;; *) key bad-argument; exit 2 ;; esac
+    _init=$1
+    if [ "$_init" = runit ] && { [ -e "$R/var/service/avahi-daemon" ] || [ -L "$R/var/service/avahi-daemon" ]; }; then   # the person's own, turned off at their word
+        sv down "$R/var/service/avahi-daemon" >/dev/null 2>&1 || :; rm -f "$R/var/service/avahi-daemon"
+    fi
+    discovery_back "$_init"
+    _t=0
+    while avahi_running; do [ "$_t" -lt "${STEP_SETTLE:-30}" ] || { key discovery-stuck avahi-daemon; key discovery-still-on; exit 1; }; sleep 1; _t=$((_t + 1)); done
+    case $(discovery_rule off check) in
+        old) key discovery-rule-left; key discovery-run-desktop; return 0 ;;   # a helper older than the rule: it stays
+    esac
+    case $(discovery_rule off) in none|same|confirmed) ;; *) key discovery-rule-left ;; esac
+}
+step_discovery() {   # step_discovery on PM INIT PACKAGE... | off INIT
+    _dw=${1:-}; [ "$#" -eq 0 ] || shift
+    case $_dw in on) step_discovery_on "$@" ;; off) step_discovery_off "$@" ;; *) key bad-argument; exit 2 ;; esac
+}
+# The package step (the security reviewer's terms D and H): a downloaded package installed for an administrator who
+# typed yes in the step's window, never a model's. What it takes, checked here: the family's tool (apt, dnf, zypper),
+# the window's process, the person's file (a path of plain characters, never one that starts with a dash), its sha256
+# and the trial run's as the person read them, and the package's name. Root makes its own copy of the file, opened with
+# the person's own rights and no link followed, and checks its sum; runs the trial again on that copy and stops when
+# it differs; stops when the window was closed before the package tool starts. From there it runs to its end: closing
+# the window or a key that stops a program cuts nothing in half (the trap above), and the last line, @ended, is how it
+# truly ended, for the record. The copy's folder is root's alone and goes at every ending, and one a cut-off run left
+# goes with the next.
+PKG_DIR=$R/var/lib/spark-shell
+step_package() {   # step_package PM WINDOW FILE SUM PLAN NAME
+    unset SPARK_SHELL_TRIAL   # root's trial runs are its own, never the person's kept one
+    [ "$#" -eq 6 ] || { key bad-argument; exit 2; }
+    _pm=$1; _win=$2; _file=$3; _sum=$4; _plan=$5; _name=$6
+    case $_pm in apt) _ext=deb ;; dnf|zypper) _ext=rpm ;; *) key bad-argument; exit 2 ;; esac
+    case $_win in ''|*[!0-9]*) key bad-argument; exit 2 ;; esac
+    case $_file in /*) ;; *) key bad-argument; exit 2 ;; esac
+    [ "$(printf '%s' "$_file" | LC_ALL=C tr -d '\001-\037\177')" = "$_file" ] || { key bad-argument; exit 2; }   # no control character: one line a key
+    for _h in "$_sum" "$_plan"; do case $_h in *[!0-9a-f]*) key bad-argument; exit 2 ;; esac; [ "${#_h}" -eq 64 ] || { key bad-argument; exit 2; }; done
+    word "$_name"
+    # who asked: sudo's own word, never empty and never root, and the switch on for that account and its number
+    case ${SUDO_USER:-} in ''|root|-*|*[!A-Za-z0-9._-]*) key not-allowed; exit 2 ;; esac
+    _uid=$(id -u "$SUDO_USER" 2>/dev/null) || { key not-allowed; exit 2; }
+    [ "$_uid" != 0 ] && [ "${SUDO_UID:-$_uid}" = "$_uid" ] || { key not-allowed; exit 2; }
+    grep -qxF -- "$SUDO_USER:$_uid" "$R/var/lib/spark-shell-accounts/downloads" 2>/dev/null || { key not-allowed; exit 2; }
+    SUDO_UID=$_uid; SUDO_GID=$(id -g "$SUDO_USER"); export SUDO_UID SUDO_GID
+    _lib=$(cd "${0%/*}" && pwd -P) || exit 1
+    mkdir -p "$PKG_DIR" && chmod 0755 "$PKG_DIR" || exit 1
+    exec 8>"$PKG_DIR/install.lock"; ! command -v flock >/dev/null 2>&1 || flock 8   # one at a time
+    for _old in "$PKG_DIR"/install.*; do [ ! -d "$_old" ] || [ -L "$_old" ] || rm -rf -- "$_old"; done   # a cut-off run's
+    _dir=$(umask 077; mktemp -d "$PKG_DIR/install.XXXXXX") || exit 1
+    trap 'rm -rf -- "$_dir"' EXIT
+    _copy=$_dir/package.$_ext
+    _got=$(python3 -I "$_lib/package_file.py" copy "$_file" "$_copy") || { key changed; key ended stopped; exit 1; }
+    [ "$_got" = "$_sum" ] || { key changed; key ended stopped; exit 1; }
+    _later=
+    if [ "$_plan" = 0000000000000000000000000000000000000000000000000000000000000000 ]; then
+        # the tool made no trial run without root (the reviewer's ruling): root's half makes it on its own copy, reads
+        # what it plans, and asks the second yes itself, from the window's own terminal, when it adds packages
+        _later=1
+        _s0=$(python3 -I "$_lib/package_file.py" state "$_pm")
+        _prc=0; _pl=$(python3 -I "$_lib/package_file.py" plan "$_pm" "$_copy") || _prc=$?
+        [ "$(python3 -I "$_lib/package_file.py" state "$_pm")" = "$_s0" ] || { key trial-changed; key ended declined; exit 1; }
+        case $_prc in
+            0) ;;
+            3) key removes; key ended declined; exit 1 ;;
+            4) key needs "$(printf '%s\n' "$_pl" | sed -n 's/^needs //p')"; key ended declined; exit 1 ;;
+            5) key adds-source; key ended declined; exit 1 ;;
+            *) key trial-unread; key ended declined; exit 1 ;;
+        esac
+        _plan=$(printf '%s\n' "$_pl" | sed -n 's/^sum //p')
+        if printf '%s\n' "$_pl" | grep -q '^also '; then
+            key also-heading
+            printf '%s\n' "$_pl" | sed -n 's/^also /@also /p'
+            python3 -I "$_lib/package_file.py" ask "$R/proc/$_win/fd/0" || { key not-installed; key ended declined; exit 1; }
+        fi
+    fi
+    _again=$(python3 -I "$_lib/package_file.py" trial "$_pm" "$_copy") || _again=''
+    [ "$_again" = "$_plan" ] || { key trial-changed; [ -z "$_later" ] || { key ended declined; exit 1; }; key ended stopped; exit 1; }
+    kill -0 "$_win" 2>/dev/null || { key ended stopped; exit 1; }   # the window was closed: the tool never starts
+    _before=$(python3 -I "$_lib/package_file.py" state "$_pm")
+    key installing "$_name"
+    _rc=0
+    case $_pm in   # the same copy the trial read; no flag that skips a signature check, removes or moves a package down
+        apt) env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-remove --no-install-recommends "$_copy" || _rc=$? ;;
+        dnf) dnf install -y --setopt=install_weak_deps=False "$_copy" || _rc=$? ;;
+        zypper) zypper --non-interactive --no-refresh install --no-recommends "$_copy" || _rc=$? ;;
+    esac 8>&-   # the lock stays with this step alone, even if the tool starts a service
+    _after=$(python3 -I "$_lib/package_file.py" state "$_pm")
+    if [ "$_rc" -eq 0 ]; then key installed; else key stopped; fi
+    printf '%s\n' "$_before" > "$_dir/before"; printf '%s\n' "$_after" > "$_dir/after"
+    sort "$_dir/before" -o "$_dir/before"; sort "$_dir/after" -o "$_dir/after"
+    comm -13 "$_dir/before" "$_dir/after" | while read -r _k _v; do
+        case $_k in service) key new-service "${_v%.service}" ;; source) key new-source "$_v" ;; key) key new-key "$_v" ;; esac
+    done
+    if [ "$_rc" -ne 0 ]; then   # the package tool left half done: the system's own repair, said, never run here
+        [ "$_pm" != apt ] || [ -z "$(dpkg --audit 2>/dev/null)" ] || key unfinished 'sudo dpkg --configure -a'
+        key ended stopped; exit 1
+    fi
+    key ended installed
+}
 [ "$#" -ge 1 ] || { key bad-argument; exit 2; }
 [ "$*" != cups-local ] || { cups_local; exit; }   # the check alone, as CI reads each family's own cupsd.conf
+[ "$1" != package ] || { shift; step_package "$@"; exit; }
 word "$@"
 _step=$1; shift
 case $_step in
     wifi) step_wifi "$@" ;;
     printing) step_printing "$@" ;;
+    discovery) step_discovery "$@" ;;
     *) key bad-argument; exit 2 ;;
 esac
