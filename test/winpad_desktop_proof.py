@@ -788,8 +788,10 @@ def round_in(palette, binary, evidence):
         ok(workspace("idle HEADLESS-1", True), "the idle screen's workspace of another screen, the name and a space, is a rest too", (area(), pad_row(), refits()))
         shell("desktop", "pad", "keys")   # Super+minus on a screen at rest: no keys there, and none kept for later
         ok(workspace(home, False), "back on its own workspace the pad is back as it was, over its strip", (area(), pad_row(), refits()))
-        img = capture("rest-over")
         at = (pad_row() or [((W - one_w) // 2, 0)])[0][0]
+        # the window over the pad still shrinks to the strip for a moment and covers the pad's top edge (Ubuntu, twice
+        # in CI on 2026-12-26): the picture waits for the edge in one tone, whichever, and the check says which
+        img = capture("rest-over", lambda img: any(not edge_off(img, (at, top, one_w, ROW), t) for t in (lit, accent)))
         off = edge_off(img, (at, top, one_w, ROW), lit)
         ok(not off and not near(pixel(img, at, top), accent, 6),
            "Super+minus on the screen at rest gave the pad no keys, there or later: its edge is the lit tone, not the accent",
