@@ -571,9 +571,9 @@ pub(super) fn row_acts(app: &App, r: &model::Row) -> Vec<Act> {
     out
 }
 
-/// The look of a provider's row: its name, what it is (its words, else what its step does), the facts and the lines
-/// its page says, else what its step does in full; its own steps beside it.
-pub(super) fn row(app: &App, pen: &Pen, p: usize, r: &model::Row, room: f64) -> Look {
+/// The look of a provider's row: its name, what it is (its words), the facts and the lines its page says; its own steps
+/// beside it.
+pub(super) fn row(app: &App, pen: &Pen, _p: usize, r: &model::Row, room: f64) -> Look {
     let m = *pen.m;
     let words: Vec<String> = r
         .wide
@@ -588,7 +588,8 @@ pub(super) fn row(app: &App, pen: &Pen, p: usize, r: &model::Row, room: f64) -> 
         acts: row_acts(app, r),
         ..Look::default()
     };
-    let does = does(app, p, r);
+    // a tool's description is written for the model, never drawn for a person (a6-home-redesign; the designer,
+    // 2026-12-25): no path adds it to a row's page
     match peeked(app, r) {
         Some(pg) => {
             if let Some((what, blocks)) = facts_of(pg) {
@@ -637,18 +638,12 @@ pub(super) fn row(app: &App, pen: &Pen, p: usize, r: &model::Row, room: f64) -> 
                     look.body.extend(prose(&m, say, room, true));
                 }
             }
-            if look.body.is_empty() && !does.is_empty() {
-                look.body.extend(prose(&m, &does, room, false));
-            }
         }
         None => {
             if look.what.is_empty() {
                 if let Some(line) = r.line.as_ref().filter(|l| !l.contains(&r.text) || l.len() > r.text.len() + 4) {
                     look.what = line.clone();
                 }
-            }
-            if !does.is_empty() && does != look.what {
-                look.body.extend(prose(&m, &does, room, false));
             }
             // a row with a picture of its own (the picture or video in use, v0.174.1) shows it under its words, with
             // the air a file's page has between its facts and its picture
