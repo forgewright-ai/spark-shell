@@ -12,6 +12,9 @@
   from here.
 - A new account's desktop types in the system's keyboard layout until
   you choose one, and a new login screen types in it too.
+- On Arch, the update offers a full system upgrade for the new font,
+  and pacman asks first. Answering no leaves the font for later; the
+  rest of the update goes on.
 - An update never changes what your keys type at a password box: a
   desktop and a login screen set up before keep us. The login card
   names the layout it types.

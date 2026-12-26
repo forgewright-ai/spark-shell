@@ -187,6 +187,10 @@ class Install(unittest.TestCase):
 esac
 printf '%s\\n' "$*" >> "$HOME/transactions"
 if [ -t 0 ]; then echo terminal; else echo none; fi >> "$HOME/inputs"
+if [ -e "$HOME/ask" ]; then   # pacman's own question: n ends it in 1, nothing installed
+    printf ':: Proceed with installation? [Y/n] '; read -r a || a=''
+    case $a in n*|N*) exit 1 ;; esac
+fi
 if [ -e "$HOME/fail" ] || { [ "$1" != -Syu ] && [ ! -e "$HOME/allow-stale" ]; }; then
     echo 'error: failed retrieving file: The requested URL returned error: 404' >&2
     exit 1
@@ -340,6 +344,20 @@ fi
         self.assertIn("pacman asks before it upgrades", result.stdout)
         self.assertIn("so they go on", result.stdout)
         self.assertTrue((self.root / ".bash_profile").exists(), "update must still render")
+
+    def test_no_at_pacmans_question_on_update_goes_on_with_a_todo_row(self):
+        # update's on terminal --yes, after the tree moved: n at pacman's own question leaves no half update; the links
+        # and renders follow the tree, and the packages row says what to do next
+        (self.root / "ask").touch()
+        result = self.run_shell("on", "terminal", "--yes", answer="n\n")
+        self.assertEqual(self.lines("inputs"), ["terminal"], "pacman asked the person")
+        self.assertFalse((self.root / "installed").exists())
+        row = next(line for line in result.stdout.splitlines() if line.startswith("todo   packages"))
+        self.assertRegex(row, r"^todo   packages     pacman could not install: \S")
+        self.assertTrue(row.endswith("-- once that is fixed, spark-shell on terminal"), row)
+        self.assertNotIn("setup stopped before", result.stderr)
+        self.assertTrue((self.root / ".bash_profile").exists(), "the links and renders went on")
+        self.assert_rows_tidy(result.stdout)
 
     def test_no_terminal_desktop_or_login_waits_for_its_packages(self):
         for args in (("on", "desktop"), ("on", "login")):
