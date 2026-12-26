@@ -180,6 +180,7 @@ cmd_update() {   # the clone moves forward to the newest signed tag that holds i
             if [ "$_here" != none ] && [ -z "$_past" ] && [ "$MODE" != dry ] && seat_on; then
                 patch_fits "$_here" && git -C "$REPO" diff --quiet HEAD -- component || { echo "$(tl 'this clone stays as it is')" >&2; return 1; }
                 release_change "$_here" || return 1
+                if desktop_wanted; then home_stale; fi
             fi
             echo "$(tl 'spark-shell update: at %s, the newest release%s' "$_here" "$_past")"; return 0
         fi

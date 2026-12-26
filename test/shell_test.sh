@@ -16922,7 +16922,20 @@ SUDO
     printf '#!/bin/sh\nfor last do :; done\nif [ -f "$HOME/full" ] && [ "$last" = "%s/spark-bar" ]; then rm "$HOME/full"; exit 1; fi\nexec "%s" "$@"\n' "$_ud" "$(command -v mv)" > "$_ub/mv"
     printf '#!/bin/sh\ncase "$*" in *"checkout "*" %s") [ ! -f "$HOME/stay" ] || exit 1 ;; esac\nexec "%s" "$@"\n' "$_uo" "$(command -v git)" > "$_ub/git"
     printf '#!/bin/sh\necho "$*" > "$HOME/notice"\n' > "$_ub/notify-send"
-    printf '#!/bin/sh\necho "{}"\n' > "$_ub/swaymsg"
+    # A private compositor tree. Only closing the hidden window lets the shortcut start a new dialog.
+    cat > "$_ub/swaymsg" <<'SWAY'
+#!/bin/sh
+[ "$1" != -r ] || shift
+case $* in
+    '-t get_tree') if [ -f "$HOME/window" ]; then cat "$HOME/window"; else echo '{}'; fi ;;
+    '[con_id=77] kill') rm -f "$HOME/window" ;;
+    '[con_id=77] focus') echo '[{"success":true}]' ;;
+    *) echo '{}' ;;
+esac
+SWAY
+    # The stand-in process sees its old executable as deleted only after the replacement.
+    printf '#!/bin/sh\nif [ "$1" != /proc/99999999/exe ]; then exec "%s" "$@"; fi\nfile="%s/spark-dialog"\nif cmp -s "$HOME/running" "$file"; then echo "$file"; else echo "$file (deleted)"; fi\n' "$(command -v readlink)" "$_ud" > "$_ub/readlink"
+    uwindow() { printf '{"nodes":[{"app_id":"spark-dialog","id":77,"pid":99999999,"scratchpad_state":"%s"}]}\n' "$1" > "$HOME/window"; }
     printf '#!/bin/sh\nexit 1\n' > "$_ub/foot"
     chmod +x "$_ub"/*
     ln -s "$fixture_python" "$_ub/python3"
@@ -16978,9 +16991,18 @@ SUDO
     urun WAYLAND_DISPLAY=fixture desktop home
     grep -q 'spark-shell update' "$HOME/notice" 2>/dev/null && grep -q 'spark-dialog' "$HOME/notice" \
         && ok "home: the key shows the reason and spark-shell update" || bad "home notice" "$rc $out"
-    urun update
+    cp "$_ud/spark-dialog" "$HOME/running"; uwindow fresh
+    urun SWAYSOCK=fixture update
     [ "$rc" = 0 ] && ucheck v8.2 && [ ! -s "$HOME/sudo.calls" ] && uhome \
         && ok "update: repair stale and missing programs without sudo" || bad "update repair" "$rc $out"
+    urun WAYLAND_DISPLAY=fixture desktop home
+    [ "$rc" = 0 ] && [ ! -e "$HOME/window" ] && printf '%s\n' "$out" | grep -qx 'dialog v8.2' \
+        && ok "home: after repair the shortcut opens the new build" || bad "hidden home after repair" "$rc $out"
+    uwindow none; urun SWAYSOCK=fixture update
+    [ "$rc" = 0 ] && [ -e "$HOME/window" ] && ok "update: leave visible home open" || bad "visible home" "$rc $out"
+    cp "$_ud/spark-dialog" "$HOME/running"; uwindow fresh; urun SWAYSOCK=fixture update
+    [ "$rc" = 0 ] && [ -e "$HOME/window" ] && ok "update: leave current hidden home open" || bad "current home" "$rc $out"
+    rm -f "$HOME/window"
     # The older updater has already moved the clone before calling this tree's on.
     use_old; git -C "$_uc" checkout -q --detach "$_ux"
     urun SPARK_SHELL_UPDATING=1 on terminal --yes
