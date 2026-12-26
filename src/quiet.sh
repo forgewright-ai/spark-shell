@@ -1254,7 +1254,8 @@ check_quiet() {
             say="$say, $(in_english tl 'the boot screen')"
             ! { grub_part 2>/dev/null | grep -q 'black/black'; } || say="$say, $(in_english tl "GRUB's messages hidden (spark-shell quiet boot off brings them back)")"
         fi
-    elif screen_traces && { [ "$QUIET_BOOT" != yes ] || [ "$BOOT_SCREEN" != yes ]; }; then say="$say, $(in_english tl 'the boot screen still on (BOOT_SCREEN=no)')"; st=fail
+    # one that never chose QUIET_BOOT or BOOT_SCREEN: the computer's state, never a FAIL of this account's
+    elif { config_chose QUIET_BOOT || config_chose BOOT_SCREEN; } && screen_traces && { [ "$QUIET_BOOT" != yes ] || [ "$BOOT_SCREEN" != yes ]; }; then say="$say, $(in_english tl 'the boot screen still on (BOOT_SCREEN=no)')"; st=fail
     fi
     case $st in
         ok) chk quiet ok "$say" ;;

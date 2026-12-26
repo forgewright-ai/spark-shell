@@ -2,43 +2,19 @@
 
 ## vnext
 
-- `spark-shell quiet boot on` now sets up a plain boot screen on
-  Debian, Ubuntu, Arch with GRUB, openSUSE with classic GRUB, Fedora
-  and Void: GRUB's two lines, "loading operating system" with one dot
-  then two and "press ESC for boot menu", at the top left for two
-  seconds, then black until the login screen. It is in English,
-  Portuguese or Spanish, from the system's language, and names no
-  system or machine. It uses the distribution's own plymouth, which
-  draws nothing; Esc shows the messages, and updates at startup show
-  their own progress. On Debian and Ubuntu the cursor is hidden on the
-  black and comes back when plymouth ends. `spark-shell quiet boot off`
-  puts every file back and rebuilds the image of every installed
-  kernel that holds the screen. Shutdown and restart show no words. A
-  computer with an encrypted disk, a serial console and a Debian whose
-  boot image dracut builds keep the plain quiet boot, and one row says
-  why.
-- On Ubuntu 24.04 the boot screen is also set as plymouth's
-  `default.plymouth` choice, and `spark-shell quiet boot off` puts the
-  earlier choice back.
-- With the boot screen, GRUB's own "Loading Linux" text is hidden on
-  Debian, Void, Arch and openSUSE. Esc in the first two seconds opens a readable menu, and
-  GRUB's text stays as it is where it has a password or colors of its
-  own. After the rebuild, `on` checks the new GRUB menu and puts
-  everything back if it fails.
-- A rebuild of the boot image that fails puts every boot file back,
-  and quiet boot stays off.
-- Quiet boot now works on Arch with GRUB and openSUSE with classic
-  GRUB, by lines of its own at the end of `/etc/default/grub` that
-  `spark-shell quiet boot off` removes, and on Fedora by `grubby`, which
-  adds only the quiet words no boot entry has yet. A
-  `/etc/default/grub` that is a link or that sh cannot read is left
-  as it is.
-- `spark-shell check` says in its quiet row when the boot screen is not
-  whole, or no longer fits the disks or a serial console.
-- The login screen appears in one step: no color or pointer before the
-  card.
-- A login screen that fails to start five times leaves a text login on
-  tty1 that asks a name and a password, never a black screen.
+- `spark-shell quiet boot on` shows GRUB's two lines for two seconds,
+  then black until the login screen, on Debian, Ubuntu, Arch, openSUSE,
+  Fedora and Void.
+- Esc on the black shows the boot messages; startup updates show their
+  progress.
+- A start that fails shows why on the first screen.
+- Quiet boot now works on Arch, openSUSE and Fedora.
+- `spark-shell check` says when the boot screen is not whole or no
+  longer fits.
+- The login screen comes in one step, with no color or pointer before
+  it.
+- A login screen that fails five times leaves a text login on tty1.
+- A down file in Void's login service gives tty1 its text login back.
 
 ## v0.239.1
 
