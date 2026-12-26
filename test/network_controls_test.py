@@ -168,6 +168,10 @@ R1 = "1" * 32   # a rule's id, as the firewall's contract takes one
 FIELDS = ("method", "addresses", "gateway", "dns", "ignore-auto-dns")
 
 
+# the firewall's reader is known by its start in /proc, and the firewall is Linux's: on a Mac the page says "not read"
+READS = unittest.skipUnless(sys.platform == "linux", "the firewall is read on Linux alone")
+
+
 class Network(unittest.TestCase):
     stop_keyboard = home_controls_test.Pages.stop_keyboard
 
@@ -310,6 +314,7 @@ class Network(unittest.TestCase):
             self.assertTrue(said.get("isError"), said)   # the page offers no step to take
             self.assertEqual((radio / "soft").read_text(), "1\n")
 
+    @READS
     def test_the_firewall_switch_and_its_defaults_on_network(self):
         # on: inbound and outbound picks, then the switch, walked last so the picks are live when set
         with self.provider("firewall") as p:
@@ -328,6 +333,7 @@ class Network(unittest.TestCase):
             self.assertTrue(rows[target + ":inbound"].get("muted") and rows[target + ":outbound"].get("muted"), rows)
             self.assertEqual(rows[target + ":inbound"]["step"]["values"][rows[target + ":inbound"]["step"]["at"]]["sent"], "accept")
 
+    @READS
     def test_a_read_after_a_change_waits_for_the_helpers_snapshot_of_it(self):
         # a CI runner, 2026-12-25: the page read just after inbound was set to accept still said drop, the observing
         # helper's snapshot from before the change; it samples every second here, so a read that does not wait fails
@@ -346,6 +352,7 @@ class Network(unittest.TestCase):
             step = rows[target + ":outbound"]["step"]
             self.assertEqual(step["values"][step.get("at") or 0]["sent"], "drop", rows[target + ":outbound"])
 
+    @READS
     def test_a_keep_on_a_trial_reads_back_kept_though_its_policy_is_the_same(self):
         # keep changes the status, not the policy: the read waits for the change's own receipt, not a policy match
         state = json.loads((self.root / "firewall.json").read_text())
@@ -363,6 +370,7 @@ class Network(unittest.TestCase):
             page = json.loads(p.ask("resources/read", {"uri": self.FIREWALL_URI})["result"]["contents"][0]["text"])
             self.assertEqual(page["state"], "on", page)
 
+    @READS
     def test_a_helper_that_never_shows_the_change_ends_the_wait_by_the_clock(self):
         with self.provider("firewall") as p:
             p.ask("resources/subscribe", {"uri": self.FIREWALL_URI})
@@ -379,6 +387,7 @@ class Network(unittest.TestCase):
             step = rows[FIREWALL["reference"] + ":inbound"]["step"]
             self.assertEqual(step["values"][step.get("at") or 0]["sent"], "drop", "what the helper read")
 
+    @READS
     def test_pkcheck_answering_0_reads_the_firewall_with_no_prompt(self):
         with self.provider("firewall") as p:
             p.ask("resources/subscribe", {"uri": self.FIREWALL_URI})
@@ -389,6 +398,7 @@ class Network(unittest.TestCase):
         self.assertTrue(all("-u" not in a.split() and len(a.split()[-1].split(",")) == 3 for a in asked), asked)
         self.assertEqual(self.pkexec_calls(), ["--disable-internal-agent /usr/libexec/spark-shell/firewall/firewall_root.py status observe"])
 
+    @READS
     def test_a_read_polkit_allowed_says_loading_never_waiting_for_authorization(self):
         # pkcheck answered 0: no prompt comes, so the page while the read runs says loading (a Debian install in
         # Portuguese, 2026-12-25: "waiting for authorization" with no question on the screen)
@@ -438,6 +448,7 @@ class Network(unittest.TestCase):
             self.assertEqual(self.firewall(p)["rows"][0]["switch"]["on"], True)
             self.assertEqual(len(self.pkexec_calls()), 2)
 
+    @READS
     def test_leaving_network_ends_the_observing_helper(self):
         import time
         with self.provider("firewall") as p:
@@ -469,6 +480,7 @@ class Network(unittest.TestCase):
                 self.assert_unread(self.firewall(p), said)
         self.assertEqual(self.pkexec_calls(), [])
 
+    @READS
     def test_firewall_defaults_is_refused_while_off_with_no_pkexec_call(self):
         state = dict(FIREWALL, policy=dict(FIREWALL["policy"], enabled=False))
         (self.root / "firewall.json").write_text(json.dumps(state))
@@ -489,6 +501,7 @@ class Network(unittest.TestCase):
     def rules(self):
         return json.loads((self.root / "firewall.json").read_text())["policy"]["rules"]
 
+    @READS
     def test_a_rule_is_added_while_off(self):
         # the safe order: allow ssh, then turn the firewall on (the product manager, 2026-12-25); add a rule is not dimmed
         self.off()
@@ -501,6 +514,7 @@ class Network(unittest.TestCase):
         self.assertEqual([(r["direction"], r["verdict"], r["protocol"], r["port"]) for r in self.rules()], [("input", "accept", "tcp", 22)])
         self.assertFalse(json.loads((self.root / "firewall.json").read_text())["policy"]["enabled"], "still off")
 
+    @READS
     def test_a_rule_is_changed_while_off(self):
         self.off()
         state = json.loads((self.root / "firewall.json").read_text())
@@ -514,6 +528,7 @@ class Network(unittest.TestCase):
         self.assertFalse(said.get("isError") or "error" in said, said)
         self.assertEqual([(r["id"], r["port"]) for r in self.rules()], [(R1, 2222)])
 
+    @READS
     def test_a_rule_is_removed_while_off(self):
         self.off()
         state = json.loads((self.root / "firewall.json").read_text())
@@ -527,6 +542,7 @@ class Network(unittest.TestCase):
         self.assertFalse(said.get("isError") or "error" in said, said)
         self.assertEqual(self.rules(), [])
 
+    @READS
     def test_the_inbound_and_outbound_picks_stay_dimmed_and_refused_while_off(self):
         self.off()
         with self.provider("firewall") as p:
