@@ -333,7 +333,6 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 10	home dialog
 4,10	home did not map; the incomplete launch was stopped
 3	home keeps what you copy, to paste it again later.
-6	home size %s %s Home takes it the next time it opens
 6	home size takes auto, a size from 6 to 40, bigger or smaller
 6	home: calc takes a sum
 6	home: size takes auto, a size from 6 to 40, bigger or smaller

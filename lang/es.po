@@ -10258,9 +10258,6 @@ msgstr "el tamaño de home sigue en %s (de 6 a 40)"
 msgid "home size is %s already"
 msgstr "el tamaño de home ya es %s"
 
-msgid "home size %s %s Home takes it the next time it opens"
-msgstr "tamaño de home %s %s Home lo toma la próxima vez que se abra"
-
 msgid "home size auto, %s now %s the text size"
 msgstr "tamaño de home auto, ahora %s %s el tamaño del texto"
 

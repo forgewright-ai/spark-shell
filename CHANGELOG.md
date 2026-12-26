@@ -24,6 +24,9 @@
 - Stopping an extract, a compress or the keep of an exhibition always
   stops it, and leaves nothing behind. Before, a stop was now and then
   ignored, and the job went on to its end.
+- Home is always at home's size, open or opened again, and a step on
+  home's size shows at once. On home's and the bar's size, a step that
+  lands on auto's size is auto again, and no step goes past 6 or 40.
 
 ## v0.240
 

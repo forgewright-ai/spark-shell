@@ -10323,7 +10323,7 @@ done
 # Home's own text size (#a5-cascade part b, Decided 1): auto follows the text size; a size of its own is the dialog's font
 _hdt=$(printf '\302\267'); _hcf=$HOME/.config/spark-shell/config; cp "$_hcf" "$H/cfg.hometext" 2>/dev/null || :; printf 'DESKTOP=sway\nFONT=DejaVu Sans Mono:size=12\n' > "$_hcf"; _ht=''
 _ht0=$(sh "$SH" home size 2>&1); [ "$_ht0" = "home size auto, 12 now $_hdt the text size" ] || _ht="$_ht [bare: $_ht0]"
-_ht1=$(sh "$SH" home size 18 2>&1); grep -qx 'HOME_TEXT=18' "$_hcf" && [ "$_ht1" = "home size 18 $_hdt Home takes it the next time it opens" ] || _ht="$_ht [18: $_ht1]"
+_ht1=$(sh "$SH" home size 18 2>&1); grep -qx 'HOME_TEXT=18' "$_hcf" && [ "$_ht1" = 'home size 18' ] || _ht="$_ht [18: $_ht1]"
 st=0; _ht2=$(sh "$SH" home size 18 2>&1) || st=$?; [ "$st" = 1 ] && [ "$_ht2" = 'home size is 18 already' ] || _ht="$_ht [again: $st $_ht2]"
 _ht3=$(sh -c 'for m in "$1"/src/*.sh; do . "$m"; done; config_load; home_font' sh "$REPO" 2>&1); [ "$_ht3" = 'DejaVu Sans Mono 18' ] || _ht="$_ht [font: $_ht3]"
 sh "$SH" home size bigger >/dev/null 2>&1; grep -qx 'HOME_TEXT=19' "$_hcf" || _ht="$_ht [bigger: $(grep HOME_TEXT "$_hcf")]"
@@ -14780,6 +14780,15 @@ if [ "$(uname -s)" != Darwin ]; then
     d2=$(grep -E '^(HEX_ACCENT|HEX_FG)=' "$_dl" 2>/dev/null | paste -sd ' ' -); d3=$(grep -c '^HEX_ANSI_[0-9]*=[0-9a-f]\{6\}$' "$_dl" 2>/dev/null || :)
     d4=$(grep -c '^PANEL_\(MUTED\|BG\|HI\|BAND\)=[0-9a-f]\{6\}$' "$_dl" 2>/dev/null || :)
     XDG_RUNTIME_DIR=$H/run172 sh "$SH" theme text 13 >/dev/null 2>&1; d5=$(sed -n 's/^FONT=//p' "$_dl" 2>/dev/null)
+    # home at a size of its own: an open home keeps it through a text size change, as a home opened after does
+    sh "$SH" home size 17 >/dev/null 2>&1 || :; XDG_RUNTIME_DIR=$H/run172 sh "$SH" theme text 14 >/dev/null 2>&1; d9=$(sed -n 's/^FONT=//p' "$_dl" 2>/dev/null)
+    # a step on home's size shows in an open home at once, as the bar's does: the look file has it, no other change needed
+    XDG_RUNTIME_DIR=$H/run172 sh "$SH" home size 15 >/dev/null 2>&1 || :; d11=$(sed -n 's/^FONT=//p' "$_dl" 2>/dev/null)
+    XDG_RUNTIME_DIR=$H/run172 sh "$SH" home size auto >/dev/null 2>&1 || :; d12=$(sed -n 's/^FONT=//p' "$_dl" 2>/dev/null)
+    XDG_RUNTIME_DIR=$H/run172 sh "$SH" theme text 13 >/dev/null 2>&1; d10=$(sed -n 's/^FONT=//p' "$_dl" 2>/dev/null)
+    case $d9 in ?*' 17') ok "an open home keeps home size 17 through theme text 14: the look file says home's own size" ;; *) bad "dialog look home size" "$d9" ;; esac
+    case "$d11|$d12" in ?*' 15|'?*' 14') ok "home size 15, then auto, reach an open home at once: the look file says 15, then the text size (14)" ;; *) bad "dialog look home size step" "$d11 | $d12" ;; esac
+    case $d10 in ?*' 13') ok "an open home at home size auto takes theme text 13 from the look file" ;; *) bad "dialog look home auto" "$d10" ;; esac
     XDG_RUNTIME_DIR=$H/run172 sh "$SH" theme family banner >/dev/null 2>&1; d6=$(sed -n 's/^GLYPH_FAMILY=//p' "$_dl" 2>/dev/null)
     XDG_RUNTIME_DIR=$H/run172 sh "$SH" theme family stone >/dev/null 2>&1
     # and the dialog's opening and closing, as a theme step's answer names them: a folder or draw: and the piece, nothing for none

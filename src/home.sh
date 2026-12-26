@@ -286,7 +286,7 @@ home_show_step() {   # home_show_step icons|names|theme -> the receipt; 1 when r
     echo "$(tl 'home shows %s' "$(tl "$1")")"
 }
 home_size_now() { _hsn=$(home_font); _hsn=${_hsn##* }; _hsn=${_hsn%px}; printf '%s' "${_hsn%%.*}"; }   # Home's text size now, in points
-home_size_step() {   # home_size_step auto|N|bigger|smaller -> the receipt; 1 when refused: Home's own text size, from its next opening (#a5-cascade part b)
+home_size_step() {   # home_size_step auto|N|bigger|smaller -> the receipt; 1 when refused: Home's own text size, an open home's too (#a5-cascade part b)
     _hss=$(home_size_now)
     case $1 in
         auto) _hsv=auto ;; bigger) _hsv=$((_hss + 1)) ;; smaller) _hsv=$((_hss - 1)) ;; [6-9]|[1-3][0-9]|40) _hsv=$1 ;;
@@ -295,7 +295,8 @@ home_size_step() {   # home_size_step auto|N|bigger|smaller -> the receipt; 1 wh
     [ "$_hsv" = auto ] || { [ "$_hsv" -ge 6 ] && [ "$_hsv" -le 40 ]; } || { echo "$(tl 'home size %s stays (6 to 40)' "$_hss")"; return 1; }
     ! config_is HOME_TEXT "$_hsv" || { echo "$(tl 'home size is %s already' "$_hsv")"; return 1; }
     config_set HOME_TEXT "$_hsv" >/dev/null || return 1; HOME_TEXT=$_hsv; export HOME_TEXT
-    echo "$(tl 'home size %s %s Home takes it the next time it opens' "$_hsv" "$PANEL_SEP")"
+    dialog_look   # an open home takes it at once, as the bar does
+    echo "$(tl 'home size %s' "$_hsv")"
 }
 home_spacing_step() {   # home_spacing_step none|groups|rows -> the receipt; 1 when refused
     case $1 in none|groups|rows) ;; theme) own_follow DIALOG_SPACING || return 1; own_said DIALOG_SPACING; return 0 ;; *) echo "$(tl 'spacing takes none, groups, rows or theme')"; return 1 ;; esac
