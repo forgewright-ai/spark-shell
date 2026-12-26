@@ -56,7 +56,11 @@ def main():
     parser.add_argument("--url", action="store_true", help="the argument is a web or mail address")
     parser.add_argument("--kind", default="", help="the view's kind of the file (src/preview.sh, files_kind)")
     parser.add_argument("--aside", default="", help="a file made once the opener is about to start: the dialog steps aside then")
+    parser.add_argument("--what", action="store_true", help="say what Enter would do with the file, and do nothing (src/install.sh)")
     args = parser.parse_args()
+    if args.what:
+        print(decide(args.platform, Path(args.path), args.kind))
+        return 0
     nothing = tr("nothing on this machine opens links") if args.url else tr("nothing on this machine opens that kind of file")
     if args.url:
         argv = ["open" if args.platform == "Darwin" else "xdg-open", args.path]

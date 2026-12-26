@@ -216,6 +216,16 @@
   administrator turns it on for an account with the password, on that
   account's page after log in, or on their own page after account
   type; a standard account's own page shows it as a fact.
+- Files: with run downloaded programs on, an administrator's Enter on
+  a .deb on Debian or Ubuntu, or an .rpm on Fedora or openSUSE,
+  installs it. Its window lists what it also installs, who signed it
+  and what runs as root, then takes a typed yes and the password. It
+  installs only what the system's own sources give, removes and
+  replaces nothing, and an update says both versions. After, it says
+  what is new and how to take it out.
+- Settings, system / software: downloaded programs keeps the last 50
+  installs of this account, each its day, name, folder, sum and how
+  it ended.
 
 ## v0.238.4
 

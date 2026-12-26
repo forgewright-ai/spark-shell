@@ -367,6 +367,7 @@ jobs:
           python3 -I test/home_controls_test.py
           python3 -I test/network_controls_test.py
           python3 -I test/steps_test.py -v   # each case by name
+          python3 -I test/package_step_test.py -v   # the package step: each case by name
           python3 -I test/layout_test.py
           python3 -I test/home_test.py
           python3 -I test/wifi_test.py

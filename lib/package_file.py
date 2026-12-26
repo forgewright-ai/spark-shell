@@ -1,0 +1,683 @@
+#!/usr/bin/env python3
+"""package_file.py -- a downloaded package file read for the package step (src/install.sh, lib/step_root.sh), and the
+record of the runs. The security reviewer's terms D, E and H5 (2026-12-25), and "THE CUT OF THE PACKAGE QUESTION".
+
+  meta PM FILE WORDS            as the person: the package's name, version and the endings before any trial, as
+                                shell words for the step's window (name= version= title= band= prompt= no= end=)
+  question PM FILE WORDS FACTS [OUTER LICENCES]
+                                as the person: the trial run, then the question's lines before the yes, wrapped, on
+                                stdout; FACTS gets plan= (the trial's sum), sum=, takeout=. Exit 3: an ending, its one
+                                line on stdout
+  trial PM FILE                 the trial's sum alone: root's run on its own copy, compared with the person's
+  copy FILE DEST                root's own copy, the file opened with the caller's own rights (SUDO_UID), no link
+                                followed, a plain file, 1 GiB at most; its sha256 on stdout
+  state PM                      what the system has now: services that start with it, software sources, signing keys
+  lines                         stdin's lines cleaned: a program's own output, as the window shows it
+  record add|set|list|page ...  the record of the runs, the last 50, this account's alone
+
+PM is apt (a .deb: Debian, Ubuntu), dnf or zypper (an .rpm: Fedora, openSUSE). Every word shown comes from WORDS, a
+JSON file of the person's language the provider wrote; a word from the package (its name, version, a service, a
+signer, a licence file) is cleaned and cut before it reaches the screen or the record. SPARK_SHELL_ROOT prefixes
+/etc and /usr (the tests' stand-ins)."""
+import fcntl
+import hashlib
+import io
+import json
+import os
+import pwd
+import re
+import secrets
+import shlex
+import stat
+import subprocess
+import sys
+import tarfile
+import time
+import unicodedata
+
+ROOT = os.environ.get("SPARK_SHELL_ROOT", "")
+DEB_MAGIC = b"!<arch>\ndebian-binary"
+RPM_MAGIC = b"\xed\xab\xee\xdb"
+PACKAGE_MAX = 1 << 30          # a package, 1 GiB (H2)
+WIDTH = 72                     # a line of the window, in letters; every row after a line's first is set in by two
+NAME_MAX = 40                  # a name from the package, cut in the middle past this
+LIST_MAX = 3                   # a list shows its first three, then "and %d more"
+RECORD_MAX = 50                # the record keeps the last 50 runs (E)
+TRIAL_SECONDS = 120
+VERSION_OK = re.compile(r"^[A-Za-z0-9.+~^:_-]{1,128}$")
+NAME_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.+_-]{0,127}$")
+UNITS = ("lib/systemd/system/", "usr/lib/systemd/system/", "etc/systemd/system/")
+
+
+def clean(text, most=NAME_MAX):
+    """TEXT as one line a person reads: control and format characters out (a bidi turn, a zero width, an escape),
+    spaces as one; past MOST letters cut in the middle."""
+    kept = "".join(" " if c.isspace() else c for c in str(text)
+                   if unicodedata.category(c) not in ("Cc", "Cf", "Cs", "Co", "Cn") or c in "\t\n")
+    kept = " ".join(kept.split())
+    if len(kept) > most:
+        half = (most - 1) // 2
+        kept = kept[:half].rstrip() + "\u2026" + kept[-(most - 1 - half):].lstrip()
+    return kept
+
+
+def wrap(line, key=""):
+    """LINE in rows of WIDTH letters: where the words file breaks it (after each comma of the service line, after the
+    first comma or the colon, before a joining word), then at a word; every row after the first set in by two."""
+    if len(line) <= WIDTH and key != "service":
+        return [line]
+    if key == "service":   # three rows in every language: one break after each comma
+        parts, rest = [], line
+        while ", " in rest:
+            head, rest = rest.split(", ", 1)
+            parts.append(head + ",")
+        parts.append(rest)
+        rows = []
+        for i, p in enumerate(parts):
+            rows += wrap_plain(p, i > 0)
+        return rows
+    for mark in (", ", ": "):
+        at = line.find(mark)
+        if 0 < at < WIDTH:
+            return [line[:at + 1]] + wrap_plain(line[at + 2:], True)
+    for joint in (" and ", " e ", " y "):
+        at = line.rfind(joint, 0, WIDTH)
+        if at > 0:
+            return [line[:at]] + wrap_plain(line[at + 1:], True)
+    return wrap_plain(line, False)
+
+
+def wrap_plain(text, inner):
+    room, rows, row = WIDTH - (2 if inner else 0), [], ""
+    for word in text.split(" "):
+        if row and len(row) + 1 + len(word) > room:
+            rows.append(("  " if inner or rows else "") + row)
+            row, room = word, WIDTH - 2
+        else:
+            row = (row + " " + word) if row else word
+    rows.append(("  " if inner or rows else "") + row)
+    return rows
+
+
+def say(words, key, *values):
+    fmt = words.get(key, key)
+    out, vals = "", list(values)
+    for part in re.split(r"(%[sd])", fmt):
+        out += str(vals.pop(0)) if part in ("%s", "%d") and vals else part
+    return out
+
+
+def listed(words, names):
+    names = [clean(n) for n in names]
+    if len(names) <= LIST_MAX:
+        return ", ".join(names)
+    more = len(names) - LIST_MAX
+    return ", ".join(names[:LIST_MAX]) + " " + say(words, "more", more)
+
+
+def run(argv, seconds=TRIAL_SECONDS, data=None):
+    """(status, stdout) of ARGV in the C locale, nothing of the person's terminal; 127 when it is missing."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("SPARK_SHELL_AUTH")}
+    env.update(LC_ALL="C", LANG="C", DEBIAN_FRONTEND="noninteractive")
+    try:
+        done = subprocess.run(argv, input=data, stdin=None if data is not None else subprocess.DEVNULL,
+                              capture_output=True, timeout=seconds, env=env)
+    except FileNotFoundError:
+        return 127, b""
+    except (OSError, subprocess.SubprocessError):
+        return 1, b""
+    return done.returncode, done.stdout + b"\n" + done.stderr
+
+
+def text(b):
+    return b.decode("utf-8", "replace")
+
+
+def magic(path):
+    try:
+        with open(path, "rb") as f:
+            head = f.read(len(DEB_MAGIC))
+    except OSError:
+        return ""
+    if head.startswith(DEB_MAGIC):
+        return "deb"
+    if head.startswith(RPM_MAGIC):
+        return "rpm"
+    return ""
+
+
+def family(pm):
+    return {"apt": "deb", "dnf": "rpm", "zypper": "rpm"}.get(pm, "")
+
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+# --- what the package says about itself, and what this system has of it
+def read_meta(pm, path):
+    """{name, version, shown, arch} of the package at PATH, or None when the system's own tool cannot read it."""
+    if family(pm) == "deb":
+        rc, out = run(["dpkg-deb", "-f", path, "Package", "Version", "Architecture"], 30)
+        f = dict(line.split(": ", 1) for line in text(out).splitlines() if ": " in line)
+        meta = {"name": f.get("Package", ""), "version": f.get("Version", ""), "arch": f.get("Architecture", "")}
+        meta["shown"] = meta["version"]
+    else:
+        rc, out = run(["rpm", "-qp", "--nosignature", "--nodigest", "--qf",
+                       "%{NAME}\\t%{EPOCH}\\t%{VERSION}\\t%{RELEASE}\\t%{ARCH}\\n", path], 30)
+        line = next((l for l in text(out).splitlines() if l.count("\t") == 4), "")
+        if not line:
+            return None
+        name, epoch, ver, rel, arch = line.split("\t")
+        epoch = "" if epoch in ("(none)", "") else epoch + ":"
+        meta = {"name": name, "version": "%s%s-%s" % (epoch, ver, rel), "shown": "%s-%s" % (ver, rel), "arch": arch}
+    if rc != 0 or not NAME_OK.match(meta["name"]) or not VERSION_OK.match(meta["version"]):
+        return None
+    return meta
+
+
+def arch_ok(pm, arch):
+    if family(pm) == "deb":
+        rc, out = run(["dpkg", "--print-architecture"], 10)
+        here = text(out).split()[0] if rc == 0 and text(out).split() else ""
+        return arch in ("all", here) and arch != ""
+    rc, out = run(["rpm", "--eval", "%{_arch}"], 10)
+    here = text(out).split()[0] if rc == 0 and text(out).split() else os.uname().machine
+    return arch in ("noarch", here)
+
+
+def installed(pm, name):
+    """The version of NAME installed now, read from the system's package tool, or ""."""
+    if family(pm) == "deb":
+        rc, out = run(["dpkg-query", "-W", "-f", "${Status}\\t${Version}\\n", name], 30)
+        for line in text(out).splitlines():
+            st, _, ver = line.partition("\t")
+            if rc == 0 and st.endswith(" installed") and VERSION_OK.match(ver):
+                return ver
+        return ""
+    rc, out = run(["rpm", "-q", "--qf", "%{EPOCH}\\t%{VERSION}\\t%{RELEASE}\\n", name], 30)
+    for line in text(out).splitlines():
+        if rc == 0 and line.count("\t") == 2:
+            epoch, ver, rel = line.split("\t")
+            v = ("" if epoch in ("(none)", "") else epoch + ":") + "%s-%s" % (ver, rel)
+            if VERSION_OK.match(v):
+                return v
+    return ""
+
+
+def compare(pm, a, b):
+    """-1, 0 or 1 as version A stands to B, by the system's own rule; None when it cannot say."""
+    if family(pm) == "deb":
+        for result, op in ((-1, "lt"), (0, "eq"), (1, "gt")):
+            if run(["dpkg", "--compare-versions", a, op, b], 10)[0] == 0:
+                return result
+        return None
+    rc, out = run(["rpm", "--eval", "%%{lua: print(rpm.vercmp('%s', '%s'))}" % (a, b)], 10)
+    try:
+        return max(-1, min(1, int(text(out).split()[0]))) if rc == 0 else None
+    except (ValueError, IndexError):
+        return None
+
+
+def from_sources(pm, name):
+    """True when the system's own sources offer a package of NAME: a file of that name is refused."""
+    if pm == "apt":
+        rc, out = run(["apt-cache", "madison", name], 30)
+        return rc == 0 and any(l.split("|")[0].strip() == name for l in text(out).splitlines() if "|" in l)
+    if pm == "dnf":
+        rc, out = run(["dnf", "-q", "repoquery", "--qf", "%{name}\\n", name], TRIAL_SECONDS)
+        return rc == 0 and name in text(out).split()
+    rc, out = run(["zypper", "-x", "--no-refresh", "search", "-s", "--match-exact", "-t", "package", name], TRIAL_SECONDS)
+    for m in re.finditer(r"<solvable [^>]*>", text(out)):
+        attrs = dict(re.findall(r'(\w+)="([^"]*)"', m.group(0)))
+        if attrs.get("name") == name and attrs.get("repository", "") not in ("", "@System", "(System Packages)"):
+            return True
+    return False
+
+
+# --- the trial run: what the package tool would do, from the sources the system already has
+def trial(pm, path):
+    """(plan, missing): plan the sorted lines install NAME NEW / upgrade NAME OLD NEW / downgrade NAME OLD NEW /
+    remove NAME, missing what nothing here can give; plan None when the tool gave no answer."""
+    plan, missing = [], []
+    if pm == "apt":
+        rc, out = run(["apt-get", "-s", "-q", "--no-install-recommends", "install", path])
+        for line in text(out).splitlines():
+            m = re.match(r"^Inst (\S+) (?:\[(\S+)\] )?\((\S+)", line)
+            if m:
+                plan.append(("upgrade %s %s %s" % m.groups()) if m.group(2) else "install %s %s" % (m.group(1), m.group(3)))
+            m = re.match(r"^Remv (\S+)", line)
+            if m:
+                plan.append("remove " + m.group(1))
+            m = re.match(r"^\s*(?:\S+ :)?\s*(?:Pre)?Depends: (\S+)", line)
+            if m and rc != 0:
+                missing.append(m.group(1))
+        if rc != 0 and not missing:
+            return None, []
+    elif pm == "dnf":
+        rc, out = run(["dnf", "install", "--assumeno", "--setopt=install_weak_deps=False", path])
+        section = ""
+        for line in text(out).splitlines():
+            head = line.strip().rstrip(":").lower()
+            if line and not line[0].isspace() and line.rstrip().endswith(":"):
+                section = head
+                continue
+            if not line.strip() or not line[0].isspace():
+                if line.strip().lower().startswith("transaction summary"):
+                    section = ""
+                continue
+            words = line.split()
+            if len(words) >= 3 and section:
+                name, ver, first = words[0], words[2], section.split()[0]
+                word = {"installing": "install", "upgrading": "upgrade", "reinstalling": "upgrade", "downgrading": "downgrade"}.get(first, "remove")
+                plan.append("install %s %s" % (name, ver) if word == "install" else "remove " + name if word == "remove" else "%s %s - %s" % (word, name, ver))
+        missing = re.findall(r"nothing provides (\S+)", text(out))
+        if not plan and not missing:
+            return None, []
+    else:
+        rc, out = run(["zypper", "-x", "--non-interactive", "--no-refresh", "install", "--dry-run", "--no-recommends", path])
+        body = text(out)
+        for kind, word in (("to-install", "install"), ("to-upgrade", "upgrade"), ("to-downgrade", "downgrade"),
+                           ("to-reinstall", "upgrade"), ("to-remove", "remove")):
+            for block in re.findall(r"<%s[^>]*>(.*?)</%s>" % (kind, kind), body, re.S):
+                for m in re.finditer(r"<solvable [^>]*>", block):
+                    a = dict(re.findall(r'(\w+)="([^"]*)"', m.group(0)))
+                    plan.append("remove %s" % a.get("name", "") if word == "remove" else
+                                "install %s %s" % (a.get("name", ""), a.get("edition", "")) if word == "install" else
+                                "%s %s - %s" % (word, a.get("name", ""), a.get("edition", "")))
+        missing = re.findall(r"nothing provides '?([^'\s]+)'?", body)
+        if not plan and not missing:
+            return None, []
+    return sorted(set(plan)), missing
+
+
+def plan_sum(plan):
+    return hashlib.sha256("\n".join(plan).encode()).hexdigest()
+
+
+# --- what the package adds, read from the package before the yes
+def units(pm, path):
+    """[(name, as_root)] of each systemd service the package holds; a unit that cannot be read counts as root's."""
+    found = []
+    if family(pm) == "deb":
+        try:
+            p = subprocess.Popen(["dpkg-deb", "--fsys-tarfile", path], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                 stdin=subprocess.DEVNULL)
+            with tarfile.open(fileobj=p.stdout, mode="r|*") as tar:
+                for m in tar:
+                    n = m.name.lstrip("./")
+                    if any(n.startswith(u) for u in UNITS) and n.endswith(".service") and "/" not in n[len(next(u for u in UNITS if n.startswith(u))):]:
+                        body = tar.extractfile(m).read(65536).decode("utf-8", "replace") if m.isfile() else ""
+                        found.append((os.path.basename(n), runs_as_root(body) if m.isfile() else True))
+            p.wait(timeout=30)
+        except (OSError, tarfile.TarError, subprocess.SubprocessError):
+            pass
+    else:
+        rc, out = run(["rpm", "-qlp", "--nosignature", "--nodigest", path], 30)
+        names = [l.strip() for l in text(out).splitlines() if l.strip().endswith(".service")
+                 and any(l.strip().lstrip("/").startswith(u) for u in UNITS)]
+        bodies = cpio_files(path, names)
+        for n in names:
+            found.append((os.path.basename(n), runs_as_root(bodies[n]) if n in bodies else True))
+    return sorted(set(found))
+
+
+def runs_as_root(unit):
+    section, user, dynamic = "", "", False
+    for line in unit.splitlines():
+        line = line.strip()
+        if line.startswith("["):
+            section = line
+        elif section == "[Service]" and "=" in line:
+            k, v = (s.strip() for s in line.split("=", 1))
+            if k == "User":
+                user = v
+            elif k == "DynamicUser":
+                dynamic = v.lower() in ("yes", "true", "1", "on")
+    return not dynamic and user in ("", "root", "0")
+
+
+def cpio_files(path, names):
+    """{name: text} of NAMES in an rpm's payload, through rpm2cpio (the new ASCII cpio format)."""
+    want, got = {n.lstrip("/") for n in names}, {}
+    rc, data = run(["rpm2cpio", path], 60)
+    data = data if rc == 0 else b""
+    at = 0
+    while at + 110 <= len(data) and data[at:at + 6] in (b"070701", b"070702"):
+        try:
+            size, nlen = int(data[at + 54:at + 62], 16), int(data[at + 94:at + 102], 16)
+        except ValueError:
+            break
+        name = data[at + 110:at + 110 + nlen - 1].decode("utf-8", "replace").lstrip("./")
+        start = (at + 110 + nlen + 3) & ~3
+        if name == "TRAILER!!!":
+            break
+        if name in want:
+            got["/" + name] = data[start:start + min(size, 65536)].decode("utf-8", "replace")
+        at = (start + size + 3) & ~3
+    return got
+
+
+def signer(pm, path):
+    """The name of a key this system already trusts that proves the package, or "" (D2)."""
+    if family(pm) == "deb":
+        rc, out = run(["debsig-verify", path], 30)
+        m = re.search(r"Verified package from '([^']+)'", text(out))
+        return clean(m.group(1)) if rc == 0 and m else ""
+    rc, out = run(["rpmkeys", "-Kv", path], 30)
+    ids = re.findall(r"key ID ([0-9a-f]+): OK", text(out))
+    if rc != 0 or not ids or re.search(r"NOKEY|NOTTRUSTED|BAD", text(out)):
+        return ""
+    rc, keys = run(["rpm", "-q", "gpg-pubkey", "--qf", "%{VERSION}\\t%{SUMMARY}\\n"], 30)
+    for line in text(keys).splitlines():
+        ver, _, summary = line.partition("\t")
+        if ver.lower() in (i[-8:] for i in ids):
+            m = re.match(r"^gpg\((.*)\)$", summary.strip())
+            return clean(m.group(1) if m else summary)
+    return ""
+
+
+def takeout(pm, name):
+    return {"apt": "sudo apt remove %s", "dnf": "sudo dnf remove %s", "zypper": "sudo zypper remove %s"}[pm] % name
+
+
+# --- the commands
+def words_of(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def cmd_meta(pm, path, words_path):
+    """The facts the window needs first, as shell words; end= an ending before any trial (exit 3)."""
+    w = words_of(words_path)
+    out = {"name": "", "version": "", "title": "", "band": "", "prompt": "", "no": "", "end": "", "update": ""}
+    kind = magic(path)
+    meta = read_meta(pm, path) if kind == family(pm) else None
+    if kind != family(pm) or meta is None:
+        out["end"] = w["not-package"]
+        return emit(out, 3)
+    name, shown = clean(meta["name"]), clean(meta["shown"], 24)
+    out.update(name=name, version=shown, title=say(w, "title", "%s %s" % (name, shown)), band=say(w, "title", name),
+               prompt=say(w, "prompt", say(w, "title", name)), no=say(w, "no-yes", name))
+    if not arch_ok(pm, meta["arch"]):
+        out["end"] = w["other-arch"]
+        return emit(out, 3)
+    have = installed(pm, meta["name"])
+    if have:
+        c = compare(pm, have, meta["version"])
+        if c == 0:
+            out["end"] = say(w, "already", "%s %s" % (name, shown))
+            return emit(out, 3)
+        if c == 1 or c is None:
+            out["end"] = say(w, "newer", name)
+            return emit(out, 3)
+        old = clean(have.split(":", 1)[-1], 24)
+        upd = say(w, "update-title", name, old, shown)
+        out.update(title=upd, band=upd, prompt=say(w, "prompt", upd), update="yes")
+    return emit(out, 0)
+
+
+def emit(values, code):
+    for k, v in values.items():
+        print("%s=%s" % (k, shlex.quote(v)))
+    return code
+
+
+def cmd_question(pm, path, words_path, facts_path, outer="", licences=""):
+    w = words_of(words_path)
+    meta = read_meta(pm, path) if magic(path) == family(pm) else None
+    if meta is None:
+        print(w["not-package"])
+        return 3
+    if from_sources(pm, meta["name"]):
+        print(w["removes"])
+        return 3
+    plan, missing = trial(pm, path)
+    if plan is None:
+        print(w["cannot-look"])
+        return 3
+    if missing:
+        print(say(w, "needs", listed(w, missing)))
+        return 3
+    target, needs = meta["name"], []
+    for line in plan:
+        word, name = line.split()[:2]
+        if name == target:
+            if word not in ("install", "upgrade"):
+                print(w["removes"])
+                return 3
+            continue
+        if word != "install":   # anything of this computer's removed, replaced, moved up or down
+            print(w["removes"])
+            return 3
+        needs.append(name)
+    sum_ = sha256(path)
+    with open(facts_path, "w", encoding="utf-8") as f:
+        f.write("plan=%s\nsum=%s\ntakeout=%s\n" % (plan_sum(plan), sum_, shlex.quote(takeout(pm, target))))
+    lines = []
+    if outer:
+        lines.append(("", say(w, "found", clean(outer))))
+        lines.append(("only", w["only"]))
+        names = [clean(n) for n in licences.split("\n") if n] if licences else []
+        lines.append(("licence", say(w, "licence-files", ", ".join(names)) if names else w["licence"]))
+    if needs:
+        lines.append(("", say(w, "also", listed(w, needs))))
+    who = signer(pm, path)
+    lines.append(("", say(w, "signed", who) if who else w["unsigned"]))
+    lines.append(("origin", w["origin"]))
+    roots = [n for n, as_root in units(pm, path) if as_root]
+    if roots:
+        lines.append(("service", say(w, "service", ", ".join(clean(n) for n in roots))))
+    else:
+        lines.append(("", w["scripts"]))
+    for key, line in lines:
+        for row in wrap(line, key):
+            print(row)
+    return 0
+
+
+def cmd_trial(pm, path):
+    meta = read_meta(pm, path) if magic(path) == family(pm) else None
+    plan, missing = trial(pm, path) if meta else (None, [])
+    if plan is None or missing:
+        return 1
+    print(plan_sum(plan))
+    return 0
+
+
+def cmd_copy(src, dest):
+    """Root's own copy: SRC opened with the caller's rights (SUDO_UID, SUDO_GID), no link followed, a plain file of 1
+    GiB at most, written new at DEST and summed as it is written."""
+    uid, gid = os.environ.get("SUDO_UID", ""), os.environ.get("SUDO_GID", "")
+    dropped = None
+    if os.geteuid() == 0:
+        if not (uid.isdigit() and gid.isdigit()) or uid == "0":
+            return 2
+        try:
+            groups = os.getgrouplist(pwd.getpwuid(int(uid)).pw_name, int(gid))
+        except (KeyError, OSError):
+            return 2
+        dropped = os.getgroups()
+        os.setgroups(groups)   # the caller's groups too, never root's
+        os.setegid(int(gid))
+        os.seteuid(int(uid))
+    try:
+        fd = os.open(src, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY)
+    except OSError:
+        return 1
+    finally:
+        if dropped is not None:
+            os.seteuid(0)
+            os.setegid(0)
+            os.setgroups(dropped)
+    with os.fdopen(fd, "rb") as f:
+        st = os.fstat(f.fileno())
+        if not stat.S_ISREG(st.st_mode) or st.st_size > PACKAGE_MAX:
+            return 1
+        h, n = hashlib.sha256(), 0
+        out = os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        with os.fdopen(out, "wb") as o:
+            for block in iter(lambda: f.read(1 << 20), b""):
+                n += len(block)
+                if n > PACKAGE_MAX:
+                    return 1
+                h.update(block)
+                o.write(block)
+    print(h.hexdigest())
+    return 0
+
+
+def cmd_state(pm):
+    """service NAME, source NAME and key NAME, a line each, sorted: what the system has now."""
+    lines = set()
+    rc, out = run(["systemctl", "list-unit-files", "--type=service", "--state=enabled", "--no-legend", "--no-pager"], 30)
+    for line in text(out).splitlines():
+        if rc == 0 and line.split() and line.split()[0].endswith(".service"):
+            lines.add("service " + line.split()[0])
+    places = {"apt": [("source", "etc/apt/sources.list.d"), ("key", "etc/apt/trusted.gpg.d"), ("key", "etc/apt/keyrings"),
+                      ("key", "usr/share/keyrings")],
+              "dnf": [("source", "etc/yum.repos.d")], "zypper": [("source", "etc/zypp/repos.d")]}.get(pm, [])
+    for kind, folder in places:
+        try:
+            for n in os.listdir(os.path.join(ROOT or "/", folder)):
+                lines.add("%s %s" % (kind, n))
+        except OSError:
+            pass
+    if family(pm) == "rpm":
+        rc, out = run(["rpm", "-q", "gpg-pubkey", "--qf", "%{VERSION}-%{RELEASE}\\n"], 30)
+        for line in text(out).splitlines():
+            if rc == 0 and re.match(r"^[0-9a-f]+-[0-9a-f]+$", line.strip()):
+                lines.add("key gpg-pubkey-" + line.strip())
+    for line in sorted(lines):
+        print(clean(line, 120))
+    return 0
+
+
+# --- the record (E, H5): the last 50 runs, in the account's own state folder, 0600; never sent, never a model's
+def record_path():
+    state = os.environ.get("XDG_STATE_HOME") or os.path.join(os.path.expanduser("~"), ".local/state")
+    return os.path.join(state, "spark-shell", "system", "downloads.record")
+
+
+def record_rw(change=None):
+    path = record_path()
+    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+    fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "r+", encoding="utf-8") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        os.fchmod(f.fileno(), 0o600)
+        runs = []
+        for line in f.read().splitlines():
+            try:
+                runs.append(json.loads(line))
+            except ValueError:
+                pass
+        changed = resolve(runs)
+        if change:
+            change(runs)
+            changed = True
+        runs = runs[-RECORD_MAX:]
+        if changed:
+            f.seek(0)
+            f.truncate()
+            f.write("".join(json.dumps(r, sort_keys=True) + "\n" for r in runs))
+        return runs
+
+
+def resolve(runs):
+    """A run whose window was closed takes its ending from the root part's last word in its log (@ended); one whose
+    window and root part are both gone with no word is stopped."""
+    changed = False
+    for r in runs:
+        if r.get("ended") != "pending":
+            continue
+        log, said = r.get("log", ""), ""
+        try:
+            with open(log, encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    if line.startswith("@ended "):
+                        said = line.split()[1]
+        except OSError:
+            pass
+        if said in ("installed", "stopped"):
+            r["ended"] = said
+            changed = True
+            try:
+                os.unlink(log)
+            except OSError:
+                pass
+        elif not alive(r.get("window", 0)) and (not log or not os.path.exists(log) or time.time() - os.path.getmtime(log) > 3600):
+            r["ended"] = "stopped"
+            changed = True
+    return changed
+
+
+def alive(pid):
+    try:
+        os.kill(int(pid), 0)
+        return True
+    except (OSError, ValueError, TypeError):
+        return False
+
+
+def cmd_record(args):
+    verb = args[0] if args else ""
+    if verb == "add":   # add NAME FOLDER SUM TAKEOUT WINDOW [FILE FILE-SUM]: at the typed yes; prints its id
+        name, folder, sum_, out, window = args[1:6]
+        rid = secrets.token_hex(6)
+        entry = {"id": rid, "when": int(time.time()), "name": clean(name, 80), "folder": clean(folder, 200), "sum": sum_,
+                 "takeout": clean(out, 120), "window": int(window) if window.isdigit() else 0, "ended": "pending", "log": ""}
+        if len(args) >= 8:
+            entry.update(file=clean(args[6], 80), file_sum=args[7])
+        record_rw(lambda runs: runs.append(entry))
+        print(rid)
+        return 0
+    if verb == "set":   # set ID KEY VALUE: log, ended
+        rid, key, value = args[1:4]
+        if key not in ("log", "ended") or (key == "ended" and value not in ("installed", "stopped")):
+            return 2
+
+        def change(runs):
+            for r in runs:
+                if r.get("id") == rid:
+                    r[key] = value
+        record_rw(change)
+        return 0
+    if verb == "list":   # newest first, a JSON array
+        print(json.dumps(list(reversed(record_rw()))))
+        return 0
+    return 2
+
+
+def main(argv):
+    if not argv:
+        print(__doc__, file=sys.stderr)
+        return 2
+    verb, args = argv[0], argv[1:]
+    if verb == "record":
+        return cmd_record(args)
+    if verb == "lines" and not args:   # a program's own lines, each cleaned, for the window
+        for line in io.TextIOWrapper(sys.stdin.buffer, encoding="utf-8", errors="replace"):
+            print(clean(line, 400), flush=True)
+        return 0
+    if verb == "copy" and len(args) == 2:
+        return cmd_copy(*args)
+    if verb == "state" and len(args) == 1:
+        return cmd_state(args[0])
+    if not args or args[0] not in ("apt", "dnf", "zypper"):
+        return 2
+    if verb == "meta" and len(args) == 3:
+        return cmd_meta(*args)
+    if verb == "question" and len(args) in (4, 6):
+        return cmd_question(*args)
+    if verb == "trial" and len(args) == 2:
+        return cmd_trial(*args)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

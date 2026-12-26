@@ -13825,3 +13825,115 @@ msgstr "arquivos: abrir um arquivo precisa da área de trabalho"
 
 msgid "run downloaded programs"
 msgstr "executar programas baixados"
+
+msgid "this package is for another system"
+msgstr "este pacote é para outro sistema"
+
+msgid "copy this file to your computer first"
+msgstr "copie este arquivo para o computador antes"
+
+msgid "this file is still downloading"
+msgstr "este arquivo ainda está sendo baixado"
+
+msgid "home does not run this file"
+msgstr "o início não executa este arquivo"
+
+msgid "home cannot install from this program yet"
+msgstr "o início ainda não instala nada deste programa"
+
+msgid "install %s"
+msgstr "instalar %s"
+
+msgid "home found one package inside %s"
+msgstr "o início encontrou um pacote dentro de %s"
+
+msgid "home installs that package only: the installer's own steps are skipped"
+msgstr "o início instala só esse pacote: as etapas do próprio instalador são puladas"
+
+msgid "the maker's license was not shown, and installing may mean you accept it"
+msgstr "a licença do fabricante não foi exibida, e instalar pode significar que você a aceita"
+
+msgid "the maker's license was not shown, and installing may mean you accept it: %s"
+msgstr "a licença do fabricante não foi exibida, e instalar pode significar que você a aceita: %s"
+
+msgid "also installs %s"
+msgstr "também instala %s"
+
+msgid "signed by %s"
+msgstr "assinado por %s"
+
+msgid "nobody this system knows signed it"
+msgstr "ninguém que este sistema conhece o assinou"
+
+msgid "home does not know where this file came from: go on only if you got it yourself from the maker's own site"
+msgstr "o início não sabe de onde veio este arquivo: continue só se você mesmo o obteve no site do próprio fabricante"
+
+msgid "this adds a service that runs all the time, with full control of this computer, and starts with it: %s"
+msgstr "isto adiciona um serviço que fica em execução o tempo todo, com controle total deste computador, e inicia com ele: %s"
+
+msgid "its scripts run as root and can change anything on this computer"
+msgstr "seus scripts são executados como root e podem alterar qualquer coisa neste computador"
+
+msgid "%s is installed"
+msgstr "%s está instalado"
+
+msgid "if it does not work, the installer's own steps may be needed"
+msgstr "se não funcionar, as etapas do próprio instalador podem ser necessárias"
+
+msgid "to take it out: %s"
+msgstr "para removê-lo: %s"
+
+msgid "it added a service that starts with the computer: %s"
+msgstr "adicionou um serviço que inicia com o computador: %s"
+
+msgid "it added a software source: %s"
+msgstr "adicionou uma fonte de software: %s"
+
+msgid "it added a signing key: %s"
+msgstr "adicionou uma chave de assinatura: %s"
+
+msgid "this package is for another kind of computer"
+msgstr "este pacote é para outro tipo de computador"
+
+msgid "this package would remove or replace software on this computer"
+msgstr "este pacote removeria ou substituiria software neste computador"
+
+msgid "this package needs %s, which this system cannot get"
+msgstr "este pacote precisa de %s, que este sistema não consegue obter"
+
+msgid "%s is not installed without a typed yes"
+msgstr "%s não é instalado sem digitar sim"
+
+msgid "the file changed after the question: nothing was changed"
+msgstr "o arquivo mudou depois da pergunta: nada foi alterado"
+
+msgid "downloaded programs"
+msgstr "programas baixados"
+
+msgctxt "run"
+msgid "stopped"
+msgstr "interrompido"
+
+msgid "home does not install this file"
+msgstr "o início não instala este arquivo"
+
+msgid "home could not look inside this file"
+msgstr "o início não conseguiu ver dentro deste arquivo"
+
+msgid "%s is already installed"
+msgstr "%s já está instalado"
+
+msgid "checking what it needs"
+msgstr "verificando do que ele precisa"
+
+msgid "a newer %s is installed"
+msgstr "uma versão mais nova de %s está instalada"
+
+msgid "update %s from %s to %s"
+msgstr "atualizar %s de %s para %s"
+
+msgid "%s is updated"
+msgstr "%s está atualizado"
+
+msgid "the package tool was left unfinished -- run %s"
+msgstr "a ferramenta de pacotes ficou inacabada -- execute %s"

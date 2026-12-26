@@ -239,6 +239,7 @@ provide_system_page() {   # provide_system_page PATH -> a row's page, a rows res
         updates) system_updates_page ;;
         software) system_software_page ;;
         software/apps|software/tools|software/parts) system_software_list "${1#software/}" ;;
+        software/downloads) install_record_rows ;;
         *) return 1 ;;
     esac
 }
@@ -376,13 +377,14 @@ system_software_page() {   # -> apps, tools and parts, each its count and its li
         if [ -s "$TMP/late" ]; then _tsw=$(tl '%s did not answer in %s seconds; open the page again to try once more' "$(cat "$TMP/late")" "$SBOM_SECONDS")
         else _tsw=$(tl 'no supported package manager here'); fi
         jq -n --arg w "$_tsw" '{title: "software", state: "", rows: [{id: "system:fact:none", sign: "blank", text: $w, tool: null, more: [], columns: [], children: null, group: null, muted: true}], short: []}'; return 0; }
-    jq -n --arg sep "$PANEL_SEP" --arg a "$(grep -c '^app	' "$TMP/sbom" || :)" --arg t "$(grep -c '^tool	' "$TMP/sbom" || :)" --arg p "$(grep -c '^part	' "$TMP/sbom" || :)" --slurpfile T "$(lang_json)" '
+    jq -n --arg sep "$PANEL_SEP" --argjson dl "$(install_record_count)" --arg a "$(grep -c '^app	' "$TMP/sbom" || :)" --arg t "$(grep -c '^tool	' "$TMP/sbom" || :)" --arg p "$(grep -c '^part	' "$TMP/sbom" || :)" --slurpfile T "$(lang_json)" '
         def tr: ($T[0][.] // .);
         def row($id; $text): {id: $id, sign: "blank", text: $text, tool: null, more: [], columns: [], children: null, group: null};
         def kind($k; $n; $what): row("system:software:" + $k; $k) | .columns = [$n] | .children = ("spark-shell://system/rows/software/" + $k) | .line = (($k | tr) + " " + $sep + " " + ($what | tr));
         [kind("apps"; $a; "packages with a desktop entry"), kind("tools"; $t; "packages with commands"), kind("parts"; $p; "libraries and data"),
          (row("system:gap:1"; "") | .muted = true),
          (row("system:export"; "export") | .columns = ["CycloneDX 1.5"] | .tool = {name: "system_export", arguments: {}} | .line = (("export" | tr) + " " + $sep + " " + ("save the list as a CycloneDX file" | tr)))]
+        + (if $dl > 0 then [row("system:gap:2"; "") | .muted = true, (row("system:software:downloads"; "downloaded programs") | .columns = [$dl | tostring] | .children = "spark-shell://system/rows/software/downloads")] else [] end)   # the record, the person alone (src/install.sh)
         | {title: "software", state: "", rows: ., short: []}'
 }
 system_software_list() {   # system_software_list apps|tools|parts -> the packages of that kind, a row each

@@ -70,6 +70,7 @@ provide_page() {   # provide_page SECTION ROW-ID -> the row's page
         printers:printers:printer:?*) printer_page "${2#printers:printer:}" ;;
         system:system:check|system:system:updates|system:system:space|system:system:running|system:system:software|system:system:about) system_glance "${2#system:}" ;;
         system:system:package:?*) system_package_page "${2#system:package:}" ;;
+        system:system:download:?*) install_record_page "${2#system:download:}" ;;
         system:system:program:?*) system_program_page "${2#system:program:}" ;;
         system:system:space:caches) system_space_view caches ;;
         system:system:folder:?*) system_space_view "folder:${2#system:folder:}" ;;

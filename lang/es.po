@@ -13821,3 +13821,115 @@ msgstr "archivos: abrir un archivo necesita el escritorio"
 
 msgid "run downloaded programs"
 msgstr "ejecutar programas descargados"
+
+msgid "this package is for another system"
+msgstr "este paquete es para otro sistema"
+
+msgid "copy this file to your computer first"
+msgstr "copia primero este archivo a tu equipo"
+
+msgid "this file is still downloading"
+msgstr "este archivo aún se está descargando"
+
+msgid "home does not run this file"
+msgstr "inicio no ejecuta este archivo"
+
+msgid "home cannot install from this program yet"
+msgstr "inicio aún no instala nada de este programa"
+
+msgid "install %s"
+msgstr "instalar %s"
+
+msgid "home found one package inside %s"
+msgstr "inicio encontró un paquete dentro de %s"
+
+msgid "home installs that package only: the installer's own steps are skipped"
+msgstr "inicio instala solo ese paquete: se omiten los pasos propios del instalador"
+
+msgid "the maker's license was not shown, and installing may mean you accept it"
+msgstr "la licencia del fabricante no se mostró, e instalar puede significar que la aceptas"
+
+msgid "the maker's license was not shown, and installing may mean you accept it: %s"
+msgstr "la licencia del fabricante no se mostró, e instalar puede significar que la aceptas: %s"
+
+msgid "also installs %s"
+msgstr "también instala %s"
+
+msgid "signed by %s"
+msgstr "firmado por %s"
+
+msgid "nobody this system knows signed it"
+msgstr "nadie que este sistema conozca lo firmó"
+
+msgid "home does not know where this file came from: go on only if you got it yourself from the maker's own site"
+msgstr "inicio no sabe de dónde vino este archivo: continúa solo si tú mismo lo obtuviste del sitio del propio fabricante"
+
+msgid "this adds a service that runs all the time, with full control of this computer, and starts with it: %s"
+msgstr "esto añade un servicio que se ejecuta todo el tiempo, con control total de este equipo, y se inicia con él: %s"
+
+msgid "its scripts run as root and can change anything on this computer"
+msgstr "sus scripts se ejecutan como root y pueden cambiar cualquier cosa en este equipo"
+
+msgid "%s is installed"
+msgstr "%s está instalado"
+
+msgid "if it does not work, the installer's own steps may be needed"
+msgstr "si no funciona, pueden hacer falta los pasos propios del instalador"
+
+msgid "to take it out: %s"
+msgstr "para quitarlo: %s"
+
+msgid "it added a service that starts with the computer: %s"
+msgstr "añadió un servicio que se inicia con el equipo: %s"
+
+msgid "it added a software source: %s"
+msgstr "añadió una fuente de software: %s"
+
+msgid "it added a signing key: %s"
+msgstr "añadió una clave de firma: %s"
+
+msgid "this package is for another kind of computer"
+msgstr "este paquete es para otro tipo de equipo"
+
+msgid "this package would remove or replace software on this computer"
+msgstr "este paquete quitaría o reemplazaría software en este equipo"
+
+msgid "this package needs %s, which this system cannot get"
+msgstr "este paquete necesita %s, que este sistema no puede obtener"
+
+msgid "%s is not installed without a typed yes"
+msgstr "%s no se instala sin escribir sí"
+
+msgid "the file changed after the question: nothing was changed"
+msgstr "el archivo cambió después de la pregunta: no se cambió nada"
+
+msgid "downloaded programs"
+msgstr "programas descargados"
+
+msgctxt "run"
+msgid "stopped"
+msgstr "detenido"
+
+msgid "home does not install this file"
+msgstr "inicio no instala este archivo"
+
+msgid "home could not look inside this file"
+msgstr "inicio no pudo mirar dentro de este archivo"
+
+msgid "%s is already installed"
+msgstr "%s ya está instalado"
+
+msgid "checking what it needs"
+msgstr "comprobando lo que necesita"
+
+msgid "a newer %s is installed"
+msgstr "hay instalada una versión más nueva de %s"
+
+msgid "update %s from %s to %s"
+msgstr "actualizar %s de %s a %s"
+
+msgid "%s is updated"
+msgstr "%s está actualizado"
+
+msgid "the package tool was left unfinished -- run %s"
+msgstr "la herramienta de paquetes quedó a medias -- ejecuta %s"
