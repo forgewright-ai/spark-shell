@@ -2117,6 +2117,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             Item::Setting(i) => {
                 let (label, name, purpose) = SETTINGS[*i];
                 let words = crate::ui::setting_words(app, label, purpose);
+                let fact = app.setting_alone(*i).is_some_and(|(p, r)| app.providers[p].rows.rows[r].tool.is_none());
                 // settings' own list (v0.161): two lines, as an app's row, its state under its name
                 // Wi-Fi's drawing is the bar's for the signal of the network in use, once its page has been read
                 let signal = app.providers.iter().find(|p| p.label == "wifi" && label == "wifi").and_then(|p| p.rows.signal);
@@ -2131,7 +2132,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                             sign: "",
                             swatch: vec![],
                             name: spark_theme::lang::trc("setting", name),
-                            muted: false,
+                            muted: fact,
                             words,
                             end: End::None,
                             tail: false,

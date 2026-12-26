@@ -2,30 +2,39 @@
 
 ## vnext
 
-- With no keyboard layout set in spark-shell, the desktop now types in
-  the layout the system was installed with: /etc/default/keyboard on
-  Debian and Ubuntu, the X11 keyboard file on Arch, Fedora and
-  openSUSE. Void keeps sway's own layout. spark-shell reads the file
-  as text and writes nothing to your config. A computer with no layout
-  set in spark-shell and a system layout other than us types
-  differently after this update.
-- `spark-shell desktop keyboard add` starts from the layouts the
-  desktop has, the system's among them, and keeps them.
-- The login screen types in the system's layout too, and shows the
-  layout beside the password. An update brings this where it can ask
-  for sudo at a terminal; else `spark-shell on login` does. If you
-  chose a layout in spark-shell other than the system's, the login
-  screen now types in the system's, and the card names it.
-- A system layout with no Latin letters, such as ru or gr, comes after
-  us, so a name and a password in Latin letters can be typed at the
-  login screen. A layout already set in your environment is kept.
-- No terminal opens at login. The first login opens home, later logins
-  open nothing. Super+Space or the bar's first cell opens home.
-- The desktop's packages add the Liberation fonts (Sans, Serif and
-  Mono), one package a family: about 4.3 MB on Debian, Ubuntu and
-  Void, and 4.4 MB on Arch.
-- On a computer with one person's account, the login screen is for
-  that account and asks for its password. Tab still types another.
+- Wi-fi with no service running, and printing with no CUPS, are the
+  steps set up wi-fi and set up printing where the system has one.
+  Where it has none, as printing on openSUSE, they are one fact, not
+  set up from here, with no row to choose.
+- Wi-fi with nothing holding its radio has the step set up wi-fi, on
+  Debian for now: one Enter opens a terminal that says what it
+  installs and starts, then takes a typed yes and the password. It
+  keeps NetworkManager off the wired connections, and undoes itself
+  where the wired connection, the route or name lookup is lost. It
+  installs wpasupplicant too, and says so when wi-fi is still not
+  available. Held by another program, the page names it. A page of
+  one step or one fact opens no more: the settings list's row holds
+  it. The row install NetworkManager is gone, and --yes never stands
+  for the typed yes.
+- Printing with no CUPS, and scanners with no scanner tool, have the
+  step set up printing: a typed yes and the password install CUPS and
+  the scanner tool and start CUPS, which listens on this computer
+  alone. On Debian and Void it adds you to the lpadmin group, so add a
+  printer works at once. openSUSE has no step: only root adds printers
+  there. CUPS still silent after it is a fact. An account CUPS refuses
+  reads needs an administrator.
+- With no layout chosen in spark-shell, the desktop and the login
+  screen type in the layout the system was installed with, and the
+  login card names it. The login screen types the system's layout even
+  where you chose another. Void keeps sway's own layout. A layout with
+  no Latin letters comes after us, a layout set in your environment is
+  kept, and `spark-shell desktop keyboard add` keeps the layouts in
+  use.
+- No terminal opens at login. Home opens at the first login only.
+- The desktop's packages add the Liberation fonts, about 4.3 MB (4.4
+  MB on Arch).
+- On a computer with one account, the login screen asks for that
+  account's password. Tab still types another name.
 
 ## v0.239.1
 

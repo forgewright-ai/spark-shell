@@ -157,6 +157,44 @@ impl App {
             .map(|p| View::Section(*p))
     }
 
+    /// The one row a setting's page would hold, where it holds that and nothing else and the row is a step or a fact:
+    /// the settings list's own row carries it, and the page does not open (cyan's ruling for the first-hour steps,
+    /// 2026-12-25: no page of one row). A page with a section a level below it, or a row of any other kind, opens.
+    pub fn setting_alone(&self, i: usize) -> Option<(usize, usize)> {
+        let label = SETTINGS.get(i)?.0;
+        if label == "connections" || label == "clock" {
+            return None;
+        }
+        let mut one = None;
+        for p in self.page_sections(label) {
+            let pr = &self.providers[p];
+            if below(&pr.label) || !pr.ready {
+                return None;
+            }
+            for r in 0..pr.rows.rows.len() {
+                if one.replace((p, r)).is_some() {
+                    return None;
+                }
+            }
+        }
+        let (p, r) = one?;
+        let row = &self.providers[p].rows.rows[r];
+        let lone = row.children.is_none() && row.step.is_none() && row.switch.is_none() && row.more.is_empty() && row.page.is_none();
+        // the kind its provider says (row_kind), never one guessed: a page whose builders said nothing opens as before
+        match row.kind {
+            Some(crate::row_kind::RowKind::Does) if lone && row.tool.is_some() => Some((p, r)),
+            Some(crate::row_kind::RowKind::Fact) if lone && row.tool.is_none() => Some((p, r)),
+            _ => None,
+        }
+    }
+
+    /// The setting whose page shows section `p`, where that page would hold one row alone (setting_alone).
+    pub fn alone_setting_of(&self, p: usize) -> Option<usize> {
+        let page = page_of(&self.providers.get(p)?.label);
+        let i = SETTINGS.iter().position(|s| s.0 == page)?;
+        self.setting_alone(i).map(|_| i)
+    }
+
     /// Whether a settings page stands on the list: one of its sections runs here; spark always.
     pub fn setting_runs(&self, i: usize) -> bool {
         SETTINGS[i].0 == "connections" || !self.page_sections(SETTINGS[i].0).is_empty()

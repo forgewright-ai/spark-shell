@@ -148,6 +148,17 @@ panel_rows() {   # panel_rows SECTION [full] -> the rows; without `full` a long 
     esac
 }
 panel_rows_scanners() {   # each scanner's two scans, a document and a photo, the document being scanned under its scanner, then the row that looks for them again
+    command -v scanimage >/dev/null 2>&1 || {   # no scanner tool: printing's step, which installs it, else one fact (src/printers.sh)
+        # with no CUPS either, the printers' row already holds that step or fact: nothing here, so printing's page is
+        # that one row, which the settings list carries (cyan's ruling, 2026-12-25: no page of one row)
+        command -v lpstat >/dev/null 2>&1 || return 0
+        case $(printers_step_state) in
+            step) printf -- '-\t%s\tshow\t||||setup\n' "$(tl 'set up printing')" ;;
+            admin) net_fact scanners 'needs an administrator' why ;;
+            *) net_fact scanners 'no scanner tool' why ;;
+        esac
+        return 0
+    }
     if scanner_status > "$TMP/scanners.json" 2> "$TMP/scanners.error"; then
         if [ "$(jq '.scanners | length' "$TMP/scanners.json")" = 0 ]; then printf -- '-\t%s\tshow\t||||none\n' "$(tl 'no scanner found')"
         else
@@ -202,15 +213,28 @@ panel_rows_wifi() {   # the radio first, a switch; then one row a network: the o
         off) if [ -n "$_wrw" ]; then printf -- '-\t%s\tpower on\n' "$(tl 'turn on')"; else net_fact wi-fi off power; fi; return 0 ;;
     esac
     [ -n "$(wifi_tool)" ] || {
-        if _package=$(wifi_offer); then printf -- '-\t%s\tsetup\n' "$(tl 'install NetworkManager')"
-        elif wifi_may_not; then net_fact wi-fi 'needs an administrator' power   # this user may not: one fact
-        # one fact, no step: what is missing, and its value muted (the security reviewer, 2026-12-25)
-        elif [ "${PANEL_FACTS:-}" = 1 ]; then wifi_why | { IFS= read -r _wa; IFS= read -r _wb; printf -- '-\t%s\tshow\t|%s|||fault\n' "$_wa" "$_wb"; }
-        else wifi_why | { IFS= read -r _wa; IFS= read -r _wb; printf -- '-\t%s\tshow\t||||fault\n-\t%s\tshow\t||||why\n' "$_wa" "$_wb"; }; fi
+        # one row: the step "set up wi-fi", or a fact (src/devices.sh wifi_step_state): never a line that names a command
+        if wifi_may_not; then net_fact wi-fi 'needs an administrator' power   # this user may not: one fact
+        else _wst=$(wifi_step_state); case $_wst in
+            step) printf -- '-\t%s\tsetup\t||||setup\n' "$(tl 'set up wi-fi')" ;;
+            admin) net_fact wi-fi 'needs an administrator' power ;;
+            'held unknown') net_fact wi-fi 'managed by another program' service ;;
+            held\ *) _wsh=${_wst#held }
+                if [ "${PANEL_FACTS:-}" = 1 ]; then printf -- '-\t%s\tshow\t|%s|||service\n' "$(tl wi-fi)" "$(tl 'managed by %s' "$(wifi_holder_short "$_wsh")")"
+                else printf -- '-\t%s\tshow\t||||service\n' "$(tl 'managed by %s' "$(wifi_holder_short "$_wsh")")"; fi ;;
+            setting) net_fact wi-fi 'excluded by a setting' service ;;
+            *) net_fact wi-fi 'no wi-fi service is running' service ;;
+        esac; fi
         return 0
     }
     if [ "$_wrs" = on ]; then
         if [ -n "$_wrw" ]; then printf -- '-\t%s\tpower off\n' "$(tl 'turn off')"; else net_fact wi-fi on power; fi
+    fi
+    # NetworkManager runs but has no wi-fi device it can use (the step's own check failed, firmware is missing, or the
+    # radio was just turned on and the supplicant has not answered yet): the fact under the radio's switch, never the
+    # step again; its cause is not said, as it is not known
+    if [ "$(wifi_tool)" = nmcli ] && LC_ALL=C nmcli -t -f DEVICE,STATE device 2>/dev/null | awk -F: -v d="$(wifi_if)" '$1 == d && $2 == "unavailable" { y = 1 } END { exit !y }'; then
+        net_fact wi-fi 'not available' service; return 0
     fi
     _device=$(wifi_interface | jq -er 'select(.mutable and .kind == "interface") | .id' 2>/dev/null) || _device=''
     wifi_networks "$@" || :

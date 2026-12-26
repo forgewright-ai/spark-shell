@@ -135,7 +135,6 @@ pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
         "power_restart" => Some((tr("Restart the machine?"), tr("restart"), Some(tr("everything open closes")))),
         "power_logout" => Some((tr("Log out?"), tr("log out"), Some(tr("every window closes")))),
         "files_empty" => Some((tr("Empty the trash?"), tr("empty the trash"), Some(tr("everything in it is deleted for good")))),
-        "wifi_setup" => Some((tr("Install NetworkManager?"), tr("install"), Some(tr("it starts now and with the computer")))),
         "time_auto" if arg("state") == Some("off") => Some((tr("Set the time by hand?"), tr("turn off"), None)),
         "time_auto" => Some((tr("Set the time automatically?"), tr("turn on"), Some(tr("the clock syncs again")))),
         "wifi_power" if arg("state") == Some("off") => Some((tr("Turn off wi-fi?"), tr("turn off"), None)),
