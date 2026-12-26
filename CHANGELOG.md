@@ -1,7 +1,11 @@
 # Changelog
 
-## vnext
+## v0.243
 
+- Known problem: an update at a terminal in an account without sudo
+  stops halfway. The old programs stay, and home may not open. To
+  finish the update, run `spark-shell on terminal --yes < /dev/null`
+  in that account.
 - `spark-shell on` prints less. `on desktop`, `on login` and
   `on terminal` show the same screen of parts as a plain `on` before
   they ask, in place of their lists of packages and changes. A run no
