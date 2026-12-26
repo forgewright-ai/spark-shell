@@ -157,6 +157,12 @@ def apt(args):
         sys.exit(0)
     install(f["Package"], path)
 def install(name, path):
+    if has("check-lock"):
+        try:
+            held = os.path.samefile(8, Path(os.environ["SPARK_SHELL_ROOT"]) / "var/lib/spark-shell/install.lock")
+        except OSError:
+            held = False
+        (pkg / "tool-lock").write_text("held" if held else "clear")
     if has("tool-slow"): time.sleep(float(read("tool-slow")))
     print(read("tool-says", "Setting up %s" % name))
     with (pkg / "installed-files").open("a") as f: f.write(path + "\n")
@@ -610,6 +616,23 @@ class Words(unittest.TestCase):
 class Run(unittest.TestCase):
     """from the yes to the closing lines"""
 
+    def test_the_window_shortens_only_the_display_of_a_long_package_name(self):
+        h = Home(self)
+        name = "example-editor-extra-language-support-dictionaries"
+        shown = name[:19] + "\u2026" + name[-20:]
+        h.open(h.package(name=name))
+        w = h.window()
+        w.until("type yes to install " + shown + ": ")
+        w.send("yes\n")
+        w.until("press Enter to close")
+        w.send("\n")
+        code, out = w.end()
+        self.assertEqual((h.root / "sudo.log").read_text().split()[-1], name)
+        self.assertEqual(code, 0, out)
+        self.assertIn(shown + " 2.0 is installed", plain(out))
+        self.assertIn("to take it out: sudo apt remove " + name, plain(out))
+        self.assertEqual(len(h.installs()), 1)
+
     def test_a_yes_installs_root_s_own_copy_and_says_what_is_new(self):
         h = Home(self)
         h.set("adds", "hello-updater.service\n")
@@ -787,6 +810,17 @@ class Root(unittest.TestCase):
         a = {"pm": "apt", "win": str(self.win.pid), "file": str(self.path), "sum": self.sum, "plan": self.plan, "name": "hello"}
         a.update(kw)
         return [a["pm"], a["win"], a["file"], a["sum"], a["plan"], a["name"]]
+
+    def test_the_package_tool_does_not_inherit_the_install_lock(self):
+        for pm in FAMILIES:
+            with self.subTest(pm):
+                h = Home(self, pm)
+                h.set("check-lock", "yes")
+                path = h.package()
+                digest, plan = h.sums(path)
+                code, out = h.root_half(*self.args(pm=pm, file=str(path), sum=digest, plan=plan))
+                self.assertEqual(code, 0, out)
+                self.assertEqual((h.pkg / "tool-lock").read_text(), "clear")
 
     def test_it_installs_with_the_right_word_and_nothing_else(self):
         code, out = self.h.root_half(*self.args())

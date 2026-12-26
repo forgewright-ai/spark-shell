@@ -346,7 +346,7 @@ step_package() {   # step_package PM WINDOW FILE SUM PLAN NAME
         apt) env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-remove --no-install-recommends "$_copy" || _rc=$? ;;
         dnf) dnf install -y --setopt=install_weak_deps=False "$_copy" || _rc=$? ;;
         zypper) zypper --non-interactive --no-refresh install --no-recommends "$_copy" || _rc=$? ;;
-    esac
+    esac 8>&-   # the lock stays with this step alone, even if the tool starts a service
     _after=$(python3 -I "$_lib/package_file.py" state "$_pm")
     if [ "$_rc" -eq 0 ]; then key installed; else key stopped; fi
     printf '%s\n' "$_before" > "$_dir/before"; printf '%s\n' "$_after" > "$_dir/after"

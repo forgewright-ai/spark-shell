@@ -462,7 +462,7 @@ def cmd_meta(pm, path, words_path):
         out["end"] = w["not-package"]
         return emit(out, 3)
     name, shown = clean(meta["name"]), clean(meta["shown"], 24)
-    out.update(name=name, version=shown, title=say(w, "title", "%s %s" % (name, shown)), band=say(w, "title", name),
+    out.update(full_name=meta["name"], name=name, version=shown, title=say(w, "title", "%s %s" % (name, shown)), band=say(w, "title", name),
                prompt=say(w, "prompt", say(w, "title", name)), no=say(w, "no-yes", name))
     if not arch_ok(pm, meta["arch"]):
         out["end"] = w["other-arch"]
