@@ -209,18 +209,22 @@ boot_tools() {   # the tools the before-and-after comparison needs; a missing on
         row todo quiet "$(tl 'boot: %s is not here, so the boot stays as it is' "$_bt")"; acting=0; return 1
     done
 }
+screen_chosen() {   # load_env skips an empty value. Only a yes or no in this account's file is a choice.
+    grep -Eq '^BOOT_SCREEN=(yes|no|"yes"|"no")[[:space:]]*$' "$CONFIG" 2>/dev/null
+}
 boot_apply() {
     [ "$OS" != Darwin ] || return 0
-    if [ "$QUIET_BOOT" != yes ]; then boot_off; return 0; fi
+    if [ "$QUIET_BOOT" != yes ]; then
+        if [ "$BOOT_SCREEN" = yes ] && screen_traces; then boot_left off; else boot_off; fi
+        return 0
+    fi
     shape=$(boot_shape); why=$(boot_refusal "$shape")
     if [ -n "$why" ]; then skip quiet "boot: $why"; return 0; fi
     boot_tools || return 0
     kind=$(boot_kind "$shape")
-    if [ "$BOOT_SCREEN" = yes ] && screen_apply "$shape"; then return 0; fi
     if screen_traces; then
-        # A first on can choose quiet boot without choosing a screen. Keep the
-        # screen current, and leave it alone if this machine cannot refresh it.
-        if ! config_chose BOOT_SCREEN; then screen_apply "$shape" || :; return 0; fi
+        if ! screen_chosen; then screen_apply "$shape" shared || :; return 0; fi
+        if [ "$BOOT_SCREEN" = yes ]; then screen_apply "$shape" || boot_left off; return 0; fi
         [ -z "$ON_UPDATE" ] || { boot_left on; return 0; }
         need quiet "$(tl 'boot: removes the boot screen: %s, then %s and %s (sudo)' "$(screen_out_list)" "$(screen_image "$(screen_family "$shape")")" "$(grub_mkconfig "$shape")")" || return 0
         root_ready quiet || return 0
@@ -229,6 +233,7 @@ boot_apply() {
         boot_rebuild image || return 0
         errs_off
         if boot_quiet "$shape"; then boot_rebuilt grub && ok quiet "$(tl 'boot: quiet after a reboot, no boot screen')"; return 0; fi
+    elif [ "$BOOT_SCREEN" = yes ] && screen_apply "$shape"; then return 0   # only a first setup can fall back to plain quiet boot
     fi
     if boot_quiet "$shape" && ! pending_has "$kind" && ! pending_has image; then ok quiet "boot: menu hidden, a quiet kernel line$( [ "$shape" != void ] || printf ", runit's lines off")"; return 0; fi
     ! { ! boot_on "$shape" && { desktop_wanted || login_wanted; } && gpu_held quiet; } || return 0   # its words and the menu are the way back; one that is quiet already gets its two seconds
@@ -409,7 +414,7 @@ fedora_off() {   # the recorded words out of every entry, checked as on checks; 
     [ -z "$_fmade" ] || root_do rm -f "$ROOT/etc/kernel/cmdline"
     fedora_forget
 }
-boot_left() {   # boot_left on|off -- on terminal --yes (update's on): the boot not as this release sets it is said, never changed
+boot_left() {   # boot_left on|off -- the boot left as it is, and the command to change it
     row todo quiet "$(tl 'boot: not updated -- spark-shell quiet boot %s' "$1")"; acting=0
 }
 boot_rebuilt() {   # boot_rebuilt grub|uki -- the rebuild, and for GRUB its artifact read back: grub.cfg carries the line (Fedora: every boot entry its words)
@@ -431,7 +436,7 @@ boot_off() {   # spark-shell's boot traces out, per shape found, then the rebuil
     { [ -e "$ROOT/$CMDLINE_DROPIN" ] || grep -qs "^$SPLASH_MARK" "$ROOT"/etc/mkinitcpio.d/*.preset; } && _u=1
     _s=0
     if screen_traces; then
-        [ "${1:-}" = typed ] || config_chose BOOT_SCREEN || return 0   # off leaves another account's screen and the quiet boot it needs
+        [ "${1:-}" = typed ] || screen_chosen || return 0   # off leaves another account's screen and the quiet boot it needs
         _s=1; _g=1
     fi
     [ "$_g$_u" != 00 ] || [ -n "$_m" ] || [ -f "$KERNEL_WORDS" ] || pending_has grub || pending_has uki || pending_has image || return 0
@@ -967,12 +972,15 @@ screen_whole() {   # screen_whole SHAPE -> LANG WORDS of the boot screen in plac
     if [ "$_wg" = 0 ]; then _wgs=$(sha256_of "$TMP/grubnow")
     elif [ "$_wg" = 2 ] && [ -n "$ON_UPDATE" ] && [ -s "$GRUB_SEEN" ]; then _wgs=$(cat "$GRUB_SEEN")   # an update, GRUB's part root's alone: the sum on kept
     else return 1; fi
+    screen_matches "$1" "$_wgs"
+}
+screen_matches() {   # screen_matches SHAPE GRUB-SHA -- does the rest of the installed screen match these GRUB lines?
     [ "$(ply_theme_of "$ROOT/$PLY_CONF")" = "$SCREEN_NAME" ] || return 1
     [ "$1" != void ] || { [ "$(marked "$ROOT/$RC_LOCAL" "$QUIET_MARK")" = "$(rc_local_want)" ] && rc_local_order; } || return 1
     [ "$1" != void ] || [ "$(marked "$ROOT/etc/rc.conf" "$ERRS_MARK")" = "$(errs_want)" ] || return 1
     for _sf in spark-shell-quiet.plymouth entry.png bullet.png throbber-0001.png; do [ "$(sha256_of "$ROOT/$SCREEN_DIR/$_sf" 2>/dev/null)" = "$(screen_sum "$_sf")" ] || return 1; done
     for _sl in en pt_BR es; do   # the language: the GRUB lines it wrote
-        grub_screen "$_sl" > "$TMP/grubs"; [ "$(sha256_of "$TMP/grubs")" = "$_wgs" ] || continue
+        grub_screen "$_sl" > "$TMP/grubs"; [ "$(sha256_of "$TMP/grubs")" = "$2" ] || continue
         for _sx in $(screen_extras "$(screen_family "$1")"); do screen_extra_text "$_sx" "$_sl" > "$TMP/extra"; cmp -s "$TMP/extra" "$ROOT/$_sx" || return 1; done
         case $(sha256_of "$ROOT/$SCREEN_DIR/lock.png") in
             "$(screen_sum "$_sl/lock.png")") echo "$_sl lock" ;;
@@ -1060,7 +1068,7 @@ screen_back() {   # every file of the boot screen out, plymouthd.conf back: the 
     fi
     rm -f "$SCREEN_LEFT"
 }
-screen_apply() {   # screen_apply SHAPE -- quiet boot's new form, whole; false when it is left alone (a row says why) and the plain form goes on
+screen_apply() {   # screen_apply SHAPE [shared] -- false on refusal, before any boot change
     _sw=$(screen_alone "$1"); [ -z "$_sw" ] || { row skip quiet "$_sw"; return 1; }
     [ -n "$PM" ] || pm_detect
     _sfam=$(screen_family "$1"); _slang=$(screen_lang); _swords=$(screen_words)
@@ -1093,13 +1101,27 @@ screen_apply() {   # screen_apply SHAPE -- quiet boot's new form, whole; false w
     _shave=$(screen_whole "$1") || _shave=''
     # Fedora records what this account added. If the screen is whole and
     # grubby has nothing to add, keep the same empty record as fedora_put.
-    if [ "$1" = fedora ] && [ -n "$_shave" ] && [ ! -f "$KERNEL_WORDS" ] && ! config_chose BOOT_SCREEN && [ -z "$(fedora_new_words)" ]; then
+    if [ "$1" = fedora ] && [ -n "$_shave" ] && [ ! -f "$KERNEL_WORDS" ] && ! screen_chosen && [ -z "$(fedora_new_words)" ]; then
         mkdir_private "$STATE_DIR"; echo > "$KERNEL_WORDS"
     fi
     if boot_quiet "$1" && [ -n "$_shave" ] && [ "${_shave#* }" = "$_swords" ] && ! pending_has grub && ! pending_has image; then
         changes=$((changes - 1)); crypt_seen_put; ok quiet "$(tl 'boot: the boot screen, menu hidden, a quiet kernel line')"; return 0
     fi
     _sw=$(screen_header); [ -z "$_sw" ] || { row skip quiet "$_sw"; return 1; }   # before anything is installed: left alone means nothing of it
+    # With no choice here, never replace files that screen_undo cannot restore.
+    # A missing GRUB script alone can be put back without touching the menu or image.
+    if [ "${2:-}" = shared ]; then
+        if seen_absent "$ROOT/$SCREEN_GRUB" && boot_quiet "$1" && ! pending_has grub && ! pending_has image && grub_holds \
+            && [ "$(sha256_of "$REPO/asset/boot/$_slang/grub.txt" 2>/dev/null)" = "$(screen_sum "$_slang/grub.txt")" ]; then
+            grub_screen "$_slang" > "$TMP/part"
+            _partsum=$(sha256_of "$TMP/part") || _partsum=''
+            if [ -n "$_partsum" ] && [ "$(screen_matches "$1" "$_partsum")" = "$_slang $_swords" ]; then
+                root_swap "$TMP/part" "$ROOT/$SCREEN_GRUB" 0755 "$_partsum"
+                crypt_seen_put; ok quiet "$(tl 'boot: the boot screen, menu hidden, a quiet kernel line')"; return 0
+            fi
+        fi
+        boot_left on; return 0
+    fi
     _spk=''; for _sp in $PKG_BOOT; do pkg_installed "$_sp" || _spk="$_spk $_sp"; done
     # shellcheck disable=SC2086
     if [ -n "$_spk" ] && ! pkg_install_on $_spk; then row todo quiet "$(tl 'boot screen: the packages could not be installed (%s)' "${_spk# }")"; acting=0; return 0; fi
@@ -1138,7 +1160,7 @@ grub_holds() {   # the new grub.cfg holds our part exactly once and passes GRUB'
 screen_undo() {   # screen_undo SHAPE OLD [kept] -- after a boot screen that did not hold: the plain form's files as they were, the keys say off (QUIET_BOOT too where no quiet boot was there before), the boot rebuilt as it was (kept: nothing was rebuilt yet)
     plain_restore "$1"
     [ "$1" != fedora ] || fedora_back
-    if config_chose BOOT_SCREEN; then config_set BOOT_SCREEN no; BOOT_SCREEN=no; fi
+    if screen_chosen; then config_set BOOT_SCREEN no; BOOT_SCREEN=no; fi
     [ "$2" = 1 ] || { config_set QUIET_BOOT no; QUIET_BOOT=no; }
     if [ "${3:-}" = kept ]; then pending_drop image; pending_drop grub; return 0; fi
     _uh=0; boot_rebuild image || _uh=1; boot_rebuild grub || _uh=1
@@ -1237,7 +1259,7 @@ check_quiet() {
                     say="$say, boot quiet after a reboot"; [ "$st" = fail ] || st=warn
                 else say="$say, boot quiet"; fi ;;
         esac
-    elif config_chose QUIET_BOOT && { config_chose BOOT_SCREEN || ! screen_traces; } && { [ -e "$ROOT/$GRUB_DROPIN" ] || [ -e "$ROOT/$CMDLINE_DROPIN" ] || pending_has grub || pending_has uki \
+    elif config_chose QUIET_BOOT && { screen_chosen || ! screen_traces; } && { [ -e "$ROOT/$GRUB_DROPIN" ] || [ -e "$ROOT/$CMDLINE_DROPIN" ] || pending_has grub || pending_has uki \
          || [ -f "$KERNEL_WORDS" ] || [ -n "$(marked "$ROOT/etc/default/grub" "$QUIET_MARK")$(marked "$ROOT/etc/rc.conf" "$QUIET_MARK")" ]; }; then
         say="$say, $(in_english tl 'boot still quiet (QUIET_BOOT=no)')"; st=fail
     elif boot_quiet "$shape"; then   # never chose: the computer's state, never a FAIL of this account's
@@ -1269,7 +1291,9 @@ check_quiet() {
             ! { grub_part 2>/dev/null | grep -q 'black/black'; } || say="$say, $(in_english tl "GRUB's messages hidden (spark-shell quiet boot off brings them back)")"
         fi
     # a FAIL only for an account that chose no; one that never chose gets the computer's state, ok and no remedy (#524)
-    elif config_chose BOOT_SCREEN && [ "$BOOT_SCREEN" != yes ] && screen_traces; then say="$say, $(in_english tl 'the boot screen still on (BOOT_SCREEN=no)')"; st=fail
+    elif [ "$BOOT_SCREEN" = yes ] && config_chose QUIET_BOOT && [ "$QUIET_BOOT" = no ] && screen_traces; then
+        say="$say, $(in_english tl 'the boot screen')"; st=fail; rem=$(in_english tl 'spark-shell quiet boot on again, or off')
+    elif screen_chosen && [ "$BOOT_SCREEN" != yes ] && screen_traces; then say="$say, $(in_english tl 'the boot screen still on (BOOT_SCREEN=no)')"; st=fail
     elif screen_traces; then say="$say, $(in_english tl 'the boot screen')"
     fi
     case $st in

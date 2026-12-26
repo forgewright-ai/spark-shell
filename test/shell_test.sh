@@ -3887,13 +3887,40 @@ screen_fixture; mkdir -p "$H/root/proc"; echo 'BOOT_IMAGE=/vmlinuz ro quiet cons
 out=$(L quiet boot on --yes 2>&1 || :); alone "$out" 'a serial console is named' && ok "a_serial_console_is_left_alone (the kernel line): one row" || bad "serial kernel line" "$out"
 screen_fixture; mkdir -p "$H/root/etc/systemd/system/getty.target.wants"; ln -s /lib/systemd/system/serial-getty@.service "$H/root/etc/systemd/system/getty.target.wants/serial-getty@ttyS0.service"
 out=$(L quiet boot on --yes 2>&1 || :); alone "$out" 'a serial console is named' && ok "a_serial_console_is_left_alone (a login on a serial line): one row" || bad "serial login" "$out"
-# a serial console added after on: check's row says it no longer fits; on again takes the screen out and keeps the plain form
-screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :; printf 'GRUB_TERMINAL="console serial"\n' >> "$H/root/etc/default/grub"
-[ "$(qrow)" = "FAIL   quiet        login loud, boot quiet, the boot screen no longer fits: left alone, a serial console is named -- spark-shell quiet boot on again, or off" ] \
-    && ok "check_row_serial_added_since: one row, on again or off" || bad "check_row_serial_added_since" "$(qrow)"
-out=$(L quiet boot on --yes 2>&1 || :)
-[ ! -e "$sd" ] && [ -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] && grep -qx 'Theme=bgrt' "$H/root/etc/plymouth/plymouthd.conf" && grep -qx "update-initramfs -u -k $(uname -r)" "$H/log" \
-    && ok "boot screen: on again with a serial console added takes the screen out, the plain quiet boot stays" || bad "serial added on again" "$out"
+# A serial console added after on: neither on nor a typed quiet boot on may remove an installed screen on refusal.
+screen_snapshot() { root_sums; boot_sums "$H/root/boot/grub/grub.cfg" "$H/root/boot/initrd.img-$(uname -r)"; }
+for _verb in on 'quiet boot on'; do
+    screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :; printf 'GRUB_TERMINAL="console serial"\n' >> "$H/root/etc/default/grub"
+    if [ "$_verb" = on ]; then
+        [ "$(qrow)" = "FAIL   quiet        login loud, boot quiet, the boot screen no longer fits: left alone, a serial console is named -- spark-shell quiet boot on again, or off" ] \
+            && ok "check_row_serial_added_since: one row, on again or off" || bad "check_row_serial_added_since" "$(qrow)"
+    fi
+    _was=$(screen_snapshot) || exit 1; : > "$H/log"
+    if [ "$_verb" = on ]; then out=$(L on --yes 2>&1 || :); else out=$(L quiet boot on --yes 2>&1 || :); fi
+    [ -d "$sd" ] && [ "$_was" = "$(screen_snapshot)" ] && [ -z "$(rebuilds)" ] && grep -qx BOOT_SCREEN=yes "$HOME/.config/spark-shell/config" \
+        && printf '%s\n' "$out" | grep -qx 'skip   quiet        boot screen: left alone, a serial console is named' \
+        && left_row "$out" off && ! printf '%s\n' "$out" | grep -q 'no boot screen' \
+        && ok "$_verb keeps the boot screen when a serial console is added" || bad "$_verb with serial" "$out $(rebuilds)"
+done
+# An explicit screen choice and a quiet boot turned off in the config disagree. Only the named off removes the screen.
+sed -i.bak 's/^QUIET_BOOT=yes$/QUIET_BOOT=no/' "$HOME/.config/spark-shell/config"
+: > "$H/log"; out=$(L on --yes 2>&1 || :); _q=$(qrow)
+[ "$_was" = "$(screen_snapshot)" ] && [ -z "$(rebuilds)" ] && left_row "$out" off && printf '%s\n' "$_q" | grep -q '^FAIL .* -- spark-shell quiet boot on again, or off$' \
+    && ok "QUIET_BOOT=no keeps a screen set to yes until an explicit choice" || bad "conflicting boot choices" "$out $_q"
+L quiet boot off >/dev/null 2>&1 || :
+[ ! -e "$sd" ] && [ ! -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] && grep -qx 'Theme=bgrt' "$H/root/etc/plymouth/plymouthd.conf" && grep -qx "update-initramfs -u -k $(uname -r)" "$H/log" \
+    && ok "quiet boot off still restores the old theme with a serial console" || bad "serial off" "$(cat "$H/log")"
+# The second account cannot roll back another account's theme. A partial screen must survive a failed refresh.
+screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :
+HB=$H/second; mkdir -p "$HB/.config/spark-shell"; echo QUIET_BOOT=yes > "$HB/.config/spark-shell/config"
+printf 'old picture\n' > "$sd/bullet.png"; : > "$H/fail-image"; _was=$(screen_snapshot) || exit 1; : > "$H/log"
+out=$(LPB on --yes)
+[ -x "$H/root/etc/grub.d/99_spark_shell_quiet" ] && [ "$_was" = "$(screen_snapshot)" ] && [ -z "$(rebuilds)" ] && left_row "$out" on \
+    && ! grep -q '^BOOT_SCREEN=' "$HB/.config/spark-shell/config" \
+    && ok "a failed refresh in a second account leaves every boot file intact" || bad "shared screen refresh" "$out $(rebuilds)"
+echo 'BOOT_SCREEN=' >> "$HB/.config/spark-shell/config"; out=$(LPB on --yes)
+[ "$_was" = "$(screen_snapshot)" ] && [ -z "$(rebuilds)" ] && left_row "$out" on \
+    && ok "an empty boot screen setting does not request removal" || bad "empty screen choice" "$out"
 # not whole, and still there with BOOT_SCREEN=no
 screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :; rm -f "$sd/bullet.png"
 [ "$(qrow)" = "FAIL   quiet        login loud, boot quiet, the boot screen not whole -- spark-shell on (sudo once)" ] && ok "check_row_not_whole: a picture gone" || bad "check_row_not_whole" "$(qrow)"
