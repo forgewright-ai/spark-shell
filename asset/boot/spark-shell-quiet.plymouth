@@ -13,6 +13,7 @@ DialogHorizontalAlignment=0
 DialogVerticalAlignment=0
 BackgroundStartColor=0x000000
 BackgroundEndColor=0x000000
+ProgressBarBackgroundColor=0x000000
 
 [boot-up]
 UseEndAnimation=false

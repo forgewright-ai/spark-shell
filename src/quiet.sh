@@ -501,7 +501,7 @@ GRUB_TEXT_BLACK=yes
 GRUB_FAILED_WAIT=30
 screen_sums() {   # -> the sha256 of every file of the theme as released, and its path under asset/boot
     cat <<'EOF'
-89436381b2b172f142fa50f57cd4dbf467452d4167393e219c633b04760ab90a spark-shell-quiet.plymouth
+5f366bda3998c0f2153df75fefa126969407f4750dccbf69c686225f01d04b81 spark-shell-quiet.plymouth
 d53bc20900ef90098f012d534637405a9d880e5efeefc436ca3a15f05c31acc7 entry.png
 f39c4fd71b58db603f8b941fc8568146ae2b0a0660b5f6749fffc9c2c0723755 bullet.png
 2e9e0f867789c8d9170ad35d81b15ba5ed260f9bfe0f1bfe9a9a27238f4a0584 throbber-0001.png
