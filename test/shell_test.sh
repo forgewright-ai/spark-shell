@@ -81,9 +81,11 @@ suite_managers=$(tmpd); suite_installs=$suite_managers/calls; : > "$suite_instal
 for _t in apt-get apt pacman xbps-install xbps-remove dnf zypper; do
     _tr=$(command -v "$_t") || continue
     case $_t in
-        pacman) _tw='-S*|-U*|-R*|--sync|--upgrade|--remove' ;;
+        pacman) _tw='-S*|-U*|-R*|-D*|--sync|--upgrade|--remove|--database' ;;
         xbps-*) _tw='*' ;;
-        *) _tw='install|update|upgrade|remove|purge|autoremove|clean|dup|dist-upgrade|full-upgrade' ;;
+        apt*) _tw='install|reinstall|satisfy|build-dep|update|upgrade|dist-upgrade|full-upgrade|remove|purge|autoremove|autopurge|clean|autoclean' ;;
+        dnf) _tw='install|reinstall|downgrade|distro-sync|swap|group|mark|update|upgrade|remove|erase|autoremove|clean' ;;
+        zypper) _tw='install|in|update|up|dup|dist-upgrade|patch|remove|rm|refresh|ref|addrepo|ar|removerepo|rr|clean|cc' ;;
     esac
     printf '#!/bin/sh\nfor a in "$@"; do case $a in %s) echo "%s $*" >> "%s"; exit 1 ;; esac; done\nexec "%s" "$@"\n' "$_tw" "$_t" "$suite_installs" "$_tr" > "$suite_managers/$_t"
     chmod 755 "$suite_managers/$_t"
