@@ -42,10 +42,13 @@ PACKAGE_ENDINGS = (".deb", ".rpm", ".xbps")
 MAC_PACKAGE_ENDINGS = (".pkg", ".mpkg")   # a file or a folder
 # an app that runs the file it is given (runs_file): the file goes no further
 INTERPRETER = re.compile(r"(sh|bash|dash|zsh|fish|python|perl|ruby|node|nodejs|php|lua|luajit|pwsh)[0-9.]*")
+CODE_OPTIONS = {"sh": ("-c",), "bash": ("-c",), "dash": ("-c",), "zsh": ("-c",), "fish": ("-c", "--command"),
+                "python": ("-c", "-m"), "perl": ("-e", "-E"), "ruby": ("-e", "-E"),
+                "node": ("-e", "-p", "--eval", "--print"), "nodejs": ("-e", "-p", "--eval", "--print"), "php": ("-r",),
+                "lua": ("-e",), "luajit": ("-e",), "pwsh": ("-Command", "-EncodedCommand")}   # the program is on the line
 MONO = re.compile(r"mono[0-9]*(-sgen)?")   # wine is any word naming it: wine64, wine-stable, a flatpak's org.winehq.Wine
 JAVA = re.compile(r"java[0-9.]*")
 FIELDS = ("%f", "%F", "%u", "%U")
-CODE_GIVEN = ("-c", "-e", "-E", "-m", "-r", "--command", "--eval", "-Command", "-EncodedCommand")   # the program is on the line
 PROGRAM_TYPES = {"application/x-executable", "application/x-pie-executable", "application/x-sharedlib",
                  "application/x-elf", "application/x-mach-binary", "application/vnd.appimage",
                  "application/x-iso9660-appimage", "application/x-java-archive", "application/java-archive",
@@ -196,8 +199,9 @@ def set_app(mime):
 
 def runs_file(words):
     """True when the app whose Exec WORDS these are runs the file it is given: wine or mono anywhere, java -jar with the
-    file, or an interpreter with the file's place (or none) right after its options. "python3 /usr/bin/app %f" and
-    "sh -c '...' x %f" name their own program and only show the file."""
+    file, or an interpreter anywhere in the line (foot python3 %f, xterm -e sh %f) that reaches the file's place, or the
+    line's end, before its own code option or a word naming a program by its path ("python3 /usr/bin/app %f",
+    "sh -c '...' x %f" and "python3 -m app %f" only show the file). In doubt: it runs, which sends text to the view."""
     names = [os.path.basename(w) for w in words]
     if any("wine" in n.lower() or MONO.fullmatch(n) for n in names):
         return True
@@ -206,14 +210,23 @@ def runs_file(words):
             after = words[words.index("-jar", i + 1) + 1:]
             if not after or after[0] in FIELDS:
                 return True
-    if not INTERPRETER.fullmatch(names[0]):
-        return False
-    rest = words[1:]
-    while rest and rest[0].startswith("-") and rest[0] not in FIELDS:
-        if rest[0] in CODE_GIVEN:
+    for i, n in enumerate(names):
+        found_one = INTERPRETER.fullmatch(n)
+        if found_one and interpreter_runs(found_one.group(1), words[i + 1:]):
+            return True
+    return False
+
+
+def interpreter_runs(interpreter, rest):
+    """True when the words after INTERPRETER give it the file: its own code option or a path first, it runs that."""
+    for w in rest:
+        if w in FIELDS:
+            return True
+        if w in CODE_OPTIONS[interpreter]:
             return False
-        rest = rest[1:]
-    return not rest or rest[0] in FIELDS
+        if "/" in w and not w.startswith("-"):
+            return False
+    return True
 
 
 def entry_runs(path):
@@ -230,14 +243,14 @@ def entry_runs(path):
                     k, v = line.split("=", 1)
                     fields.setdefault(k.strip(), v.strip())
     except OSError:
-        return False
+        return None
     if fields.get("Hidden", "").lower() == "true":
         return None
     try:
         words = shlex.split(fields.get("Exec", ""))
     except ValueError:
         return None
-    while words and (words[0] == "env" or re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", words[0])):
+    while words and (os.path.basename(words[0]) == "env" or re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", words[0])):
         words = words[1:]   # env and its settings; an option of env's is read as the program, not found: nothing opens
     ok = bool(words) and found(words[0]) and (not fields.get("TryExec") or found(fields["TryExec"]))
     return words if ok else None

@@ -393,6 +393,13 @@ class WhatEnterDoes(Fixture):
             self.opened(self.enter(root, doc, "Darwin", "pdf"), doc, "open")
 
 
+# the reviewer's lines (2026-12-25): an app that runs the file it is given, and one that only shows it
+RUNS_THE_FILE = ("/usr/bin/env python3 %f", "foot python3 %f", "xterm -e sh %f", "python3 -E %f", "bash -e %f",
+                 "python3 -W ignore %f", "python3 %f", "env python3 %f", "perl -w %f", "python3",
+                 "env WINEPREFIX=/x wine start /ProgIDOpen VBSFile %f")
+ORDINARY = ("python3 /usr/bin/app %f", "sh -c 'x \"$1\"' x %f", "editor %f", "foot editor %f", "python3 -m app %f")
+
+
 class AnAppThatRunsTheFile(Fixture):
     """The set app is read from its Exec line: one that would run the file (an interpreter given the file, wine, mono,
     java -jar) is no opener for it. Text goes to home's view, the rest is refused. Here xdg-open does what the real one
@@ -414,6 +421,8 @@ class AnAppThatRunsTheFile(Fixture):
         (b / "mono").write_text(self.WINE)
         (b / "java").write_text('#!/bin/sh\nwhile [ "$1" != -jar ]; do shift; done\nshift\n[ -n "$1" ] && exec /bin/sh "$1"\n')
         (b / "editor").write_text(self.EDITOR.replace("{calls}", str(root / "calls")))
+        (b / "foot").write_text('#!/bin/sh\nexec "$@"\n')   # a terminal: runs the command it is given
+        (b / "xterm").write_text('#!/bin/sh\n[ "$1" = -e ] && shift\nexec "$@"\n')
         (b / "sh").symlink_to("/bin/sh")
         (b / "xdg-open").write_text("#!%s\n" % sys.executable + textwrap.dedent("""\
             import os, shlex, subprocess, sys
@@ -448,7 +457,7 @@ class AnAppThatRunsTheFile(Fixture):
             self.assertTrue((root / "ran").exists(), "the stand-in runs what it is given")
 
     def test_text_whose_app_runs_it_is_read_here(self):
-        for line in ("python3 %f", "python3", "python3.12 -u %F", "env A=1 node %u", "bash -- %f", "perl -w %U", "sh %f"):
+        for line in RUNS_THE_FILE + ("python3.12 -u %F", "env A=1 node %u", "bash -- %f", "perl -w %U", "sh %f"):
             with self.subTest(line), tempfile.TemporaryDirectory() as tmp:
                 root, files = self.runner(tmp, {".py": "text/x-python"}, {"text/x-python": "run.desktop"}, {"run.desktop": line})
                 f = self.marked(files, "convert.py", root)
@@ -456,11 +465,13 @@ class AnAppThatRunsTheFile(Fixture):
                 self.never_ran(root)
 
     def test_an_app_that_names_its_own_program_opens_the_file(self):
-        for line in ("python3 /usr/bin/app %f", "sh -c 'cat \"$1\" > /dev/null' x %f", "node -e 'x' %f", "java -jar /opt/app.jar %f"):
+        for line in ORDINARY + ("node -e 'x' %f", "java -jar /opt/app.jar %f"):
             with self.subTest(line), tempfile.TemporaryDirectory() as tmp:
                 root, files = self.runner(tmp, {".py": "text/x-python"}, {"text/x-python": "app.desktop"}, {"app.desktop": line})
                 f = self.marked(files, "convert.py", root)
-                self.opened(self.enter(root, f, kind="code"), f)
+                got = self.enter(root, f, kind="code")
+                self.assertEqual((got[0], got[3][:1]), (0, ["xdg-open|" + str(f)]), got)   # an editor's own line may follow
+                self.assertEqual(json.loads(got[1])["receipt"], "opening requested for convert.py")
                 self.never_ran(root)
 
     def test_a_file_that_is_not_text_and_whose_app_runs_it_is_refused(self):
@@ -474,6 +485,21 @@ class AnAppThatRunsTheFile(Fixture):
                     (root / "data" / "applications" / "run.desktop").write_text("[Desktop Entry]\nExec=%s %%f\n" % (root / "bin" / "wine"))
                 self.refused(self.enter(root, self.marked(files, "thing.bin", root, binary=True)), "home does not run program files")
                 self.never_ran(root)
+
+    def test_an_app_entry_that_cannot_be_read_is_no_app(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root, files = self.runner(tmp, {".py": "text/x-python", ".bin": "application/x-thing"},
+                                      {"text/x-python": "app.desktop", "application/x-thing": "app.desktop"}, {"app.desktop": "editor %f"})
+            entry = root / "data" / "applications" / "app.desktop"
+            entry.chmod(0)
+            try:
+                f = self.marked(files, "convert.py", root)
+                self.viewed(self.enter(root, f, kind="code"), f)
+                got = self.enter(root, self.marked(files, "thing.bin", root, binary=True))
+                self.assertEqual(got, (1, "", "nothing on this machine opens that kind of file", []), got)
+                self.never_ran(root)
+            finally:
+                entry.chmod(0o644)
 
     def test_windows_endings_are_programs_and_js_is_text(self):
         with tempfile.TemporaryDirectory() as tmp:
