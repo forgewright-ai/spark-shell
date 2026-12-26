@@ -4697,7 +4697,15 @@ class ArchiveJobs(unittest.TestCase):
         self.assertIsNone(proc.poll(), "no signal went")
         self.assertEqual(json.loads((self.jobs / (job + ".json")).read_text())["state"], "running")
         engine.born = read_born   # read again: the same stop works
-        self.assertEqual(engine.stop(str(self.jobs), job)["state"], "stopped")
+        asked = time.monotonic()
+        if engine.stop(str(self.jobs), job)["state"] != "stopped":
+            # still held after STOP_WAIT: "stopped" a while later is a runner whose disk was slow, and is said; "done", or no
+            # end, is a stop that was lost, and stays red (Arch, job 160387966623, 2026-12-25: the log could not tell)
+            while engine.held(str(self.jobs), job) and time.monotonic() - asked < 30:
+                time.sleep(0.05)
+            state = json.loads((self.jobs / (job + ".json")).read_text())["state"]
+            self.assertEqual(state, "stopped", "%.1f s after the stop: a stop that was lost, not a slow one" % (time.monotonic() - asked))
+            print("  ok   a stop answered running: the job was slow to end, stopped %.1f s after" % (time.monotonic() - asked), file=sys.stderr)
         self.assertEqual(proc.wait(timeout=5), 0)
         self.assertEqual(self.leftovers(), [])
 
