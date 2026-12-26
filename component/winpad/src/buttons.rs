@@ -354,6 +354,15 @@ pub fn finger_glyph_at(band: Rect, cell: f64, x: f64, y: f64, with_mic: bool) ->
     }
 }
 
+/// The name a step's window is given through the desktop (src/install.sh): a mark `_spark-shell.band.APP:TEXT`,
+/// set for the window of that app id alone, stands for the window's own title, so nothing the program inside
+/// writes to its terminal's title reaches the band.
+fn band_name(n: &Value) -> Option<String> {
+    let app = n["app_id"].as_str()?;
+    let marks = n["marks"].as_array()?;
+    marks.iter().filter_map(Value::as_str).find_map(|m| m.strip_prefix("_spark-shell.band.")?.strip_prefix(app)?.strip_prefix(':').map(str::to_string))
+}
+
 fn meets(a: Rect, b: Rect) -> bool {
     a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
 }
@@ -411,7 +420,7 @@ pub fn bands(tree: &Value, cell: f64, mic: bool) -> Vec<Band> {
             whole,
             id: n["id"].as_i64().unwrap_or(0),
             app: n["app_id"].as_str().unwrap_or("").to_string(),
-            name: n["name"].as_str().unwrap_or("").to_string(),
+            name: band_name(n).unwrap_or_else(|| n["name"].as_str().unwrap_or("").to_string()),
             focused: n["focused"] == true,
             urgent: n["urgent"] == true,
             full: num(&n["fullscreen_mode"]) != 0,
@@ -508,6 +517,20 @@ mod tests {
                             "nodes": [{"type": "con", "id": 5, "pid": 1, "name": "a terminal", "focused": true, "fullscreen_mode": 0, "rect": {"x": 8, "y": 61, "width": 784, "height": 831}, "deco_rect": {"x": 8, "y": 8, "width": 784, "height": 23}, "nodes": [], "floating_nodes": []}],
                             "floating_nodes": [{"type": "floating_con", "id": 6, "pid": 2, "focused": false, "fullscreen_mode": 0, "rect": {"x": fx, "y": 50, "width": 400, "height": 300}, "deco_rect": {"x": fx, "y": -3, "width": 400, "height": 23}, "nodes": [], "floating_nodes": []}]}]}]
         })
+    }
+
+    #[test]
+    fn a_step_window_s_band_is_the_name_the_desktop_gave_it() {
+        // the step's window (src/install.sh) names itself through a mark for its own app id: what the program in it
+        // writes to the terminal's title (sway's name) never reaches the band; a mark for another app id is ignored
+        let mut t = a_tree(false);
+        let w = &mut t["nodes"][1]["nodes"][0]["nodes"][0];
+        w["app_id"] = "spark-shell-step-42".into();
+        w["name"] = "a title the program set".into();
+        w["marks"] = serde_json::json!(["_spark-shell.min.tiled.5", "_spark-shell.band.spark-shell-step-42:install hello"]);
+        assert_eq!(bands(&t, 10.0)[0].name, "install hello");
+        t["nodes"][1]["nodes"][0]["nodes"][0]["marks"] = serde_json::json!(["_spark-shell.band.spark-shell-step-7:install hello"]);
+        assert_eq!(bands(&t, 10.0)[0].name, "a title the program set");
     }
 
     #[test]
