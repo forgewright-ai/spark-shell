@@ -550,6 +550,9 @@ esac
 EOF
     chmod +x "$H/lx/pack-image" "$H/lx/update-initramfs" "$H/lx/lsinitramfs" "$H/lx/lsinitrd" "$H/lx/plymouth-set-default-theme" "$H/lx/cryptsetup" "$H/lx/grub-script-check" "$H/lx/dracut" "$H/lx/xbps-query" "$H/lx/update-alternatives"
 }
+cached_sudo() {   # the two accounts' fixtures: both have a cached grant, only the owner should write
+    printf '#!/bin/sh\n[ "$*" = "-n true" ]\n' > "$H/lx/sudo"; chmod +x "$H/lx/sudo"
+}
 L() { PATH=$H/lx:$PATH sh "$SH" "$@"; }   # spark-shell as the uname stub says
 
 palette_fixture() {   # palette_fixture NAME ACCENT -- a palette of yours, gruvbox's sixteen
@@ -3361,8 +3364,7 @@ HB=$H/pb; mkdir -p "$HB/.config/spark-shell/themes"
 sed 's/^THEME_ANSI_1=.*/THEME_ANSI_1=#ff0000/' "$HOME/.config/spark-shell/themes/test.env" > "$HB/.config/spark-shell/themes/other.env"
 printf 'THEME=other\n' > "$HB/.config/spark-shell/config"
 LPB() { HOME=$HB XDG_CONFIG_HOME=$HB/.config XDG_STATE_HOME=$HB/.local/state XDG_DATA_HOME=$HB/.local/share PATH=$H/lx:$PATH sh "$SH" "$@" </dev/null 2>&1 || :; }
-# A cached grant for the synthetic console: both updates can write, only the owner should.
-printf '#!/bin/sh\n[ "$*" = "-n true" ]\n' > "$H/lx/sudo"; chmod +x "$H/lx/sudo"
+cached_sudo
 cp "$H/root/etc/rc.local" "$H/rc.local.a"; cp "$H/root/sys/module/vt/parameters/default_red" "$H/red.a"; : > "$H/log"
 out=$(export SPARK_SHELL_UPDATING=1; LPB on terminal --yes)
 [ -f "$HB/.config/spark-shell/console-colors.rgb" ] && cmp -s "$H/root/etc/rc.local" "$H/rc.local.a" && cmp -s "$H/root/sys/module/vt/parameters/default_red" "$H/red.a" \
@@ -14194,7 +14196,7 @@ EOF
     out=$(LC on login --yes 2>&1 || :); printf '%s\n' "$out" | grep -q '^todo   login        greetd is not installed -- spark-shell on login (the packages)$' && [ ! -e "$H/root/etc/spark-shell" ] && ok "Void without greetd: a todo row, nothing written" || bad "login no greetd" "$out"
     # two accounts, one computer (#513): A sets up the login screen, a quiet login and a quiet boot; B never chose about
     # them. B's update, on and on login leave all three and A's font, text size and screens; B's off takes them away
-    login_root debian
+    login_root debian; cached_sudo
     le=$H/root/etc/spark-shell/login
     mkdir -p "$H/root/run/systemd/system" "$H/root/units" "$H/root/etc/default"; : > "$H/root/units/getty@tty1.service"; : > "$H/root/usr/sbin/greetd"
     printf 'GRUB_DEFAULT=0\nGRUB_TIMEOUT=5\n' > "$H/root/etc/default/grub"; printf 'Debian notice\n' > "$H/root/etc/motd"
