@@ -313,7 +313,7 @@ impl<'a> Canvas<'a> {
 
     /// A badge's glyphs in the badge's size, their ink centered on cx, cy. The digit is cut out of its disc, so a
     /// disc of `under`, the cell's own color, lies beneath it and the icon under the corner never shows through.
-    pub fn badge(&self, cx: f64, cy: f64, s: &str, under: Rgb, c: Rgb) {
+    pub fn badge(&self, (cx, cy): (f64, f64), (right, top): (f64, f64), s: &str, under: Rgb, c: Rgb) {
         let t = CString::new(s.replace('\0', "")).unwrap_or_default();
         unsafe {
             let l = (self.lib.cairo_create_layout)(self.cr);
@@ -321,10 +321,14 @@ impl<'a> Canvas<'a> {
             (self.lib.layout_set_text)(l, t.as_ptr(), -1);
             let (mut ink, mut logical) = (PangoRect::default(), PangoRect::default());
             (self.lib.layout_get_pixel_extents)(l, &mut ink, &mut logical);
+            // A fallback font can have a wider circle. Keep it clear of the edge and the next cell's chip.
+            let radius = ink.width.max(ink.height) as f64 / 2.0;
+            let cx = cx.min(right - radius);
+            let cy = cy.max(top + radius);
             let x = cx - ink.x as f64 - ink.width as f64 / 2.0;
             let y = cy - ink.y as f64 - ink.height as f64 / 2.0;
             (self.lib.set_source_rgba)(self.cr, under.0, under.1, under.2, 1.0);
-            (self.lib.arc)(self.cr, cx, cy, ink.width.max(ink.height) as f64 / 2.0, 0.0, std::f64::consts::TAU);
+            (self.lib.arc)(self.cr, cx, cy, radius, 0.0, std::f64::consts::TAU);
             (self.lib.fill)(self.cr);
             (self.lib.set_source_rgba)(self.cr, c.0, c.1, c.2, 1.0);
             (self.lib.move_to)(self.cr, x.round(), y.round());

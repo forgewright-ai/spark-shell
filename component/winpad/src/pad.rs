@@ -297,28 +297,41 @@ pub fn pin_is(pin: &str, app: &str) -> bool {
     stem.eq_ignore_ascii_case(app) || stem.rsplit('.').next().is_some_and(|last| last.eq_ignore_ascii_case(app))
 }
 
-/// The cells with the pins first, in their order (#a4-pad-arrange): a pin takes the cell of its app's windows, and
-/// one with no window waiting stands alone; the other cells follow as they were. `apps` is each window's app.
-pub fn pinned(items: Vec<Item>, apps: &[String], pins: &[String]) -> Vec<Item> {
-    let mut rest = items;
-    let mut out: Vec<Item> = vec![];
-    for pin in pins {
-        let mine = rest
-            .iter()
-            .position(|it| it.wins.first().is_some_and(|&w| apps.get(w).is_some_and(|a| pin_is(pin, a))));
-        let wins = mine.map(|k| rest.remove(k).wins).unwrap_or_default();
-        out.push(Item { wins, pin: Some(pin.clone()) });
+/// Each pin owns one cell, with all of its waiting windows in order. Only the remaining windows
+/// compete for the remaining space. Map their group indices back to the full window list.
+pub fn pinned(apps: &[String], pins: &[String], cap: usize, rest: bool) -> Vec<Item> {
+    let mut items: Vec<_> = pins
+        .iter()
+        .map(|p| Item {
+            wins: vec![],
+            pin: Some(p.clone()),
+        })
+        .collect();
+    let mut other = vec![];
+    let mut names = vec![];
+    for (i, app) in apps.iter().enumerate() {
+        if let Some(k) = pins.iter().position(|p| pin_is(p, app)) {
+            items[k].wins.push(i);
+        } else {
+            other.push(i);
+            names.push(app_name(app));
+        }
     }
-    out.extend(rest);
-    out
+    for mut item in group(&names, cap.saturating_sub(pins.len()), rest) {
+        for w in &mut item.wins {
+            *w = other[*w];
+        }
+        items.push(item);
+    }
+    items
 }
 
-/// The filled circled number a group's icon wears at its top right: the font's own, U+2777 for two windows to
-/// U+277F for ten, ten for more; none for one.
+/// The filled circled number an icon wears at its top right while windows wait on it: the font's own, U+2776 for one
+/// window to U+277F for ten, ten for more; none for a pinned app with none, which a click starts (2026-12-25).
 pub fn badge(n: usize) -> Option<char> {
     match n {
-        0 | 1 => None,
-        2..=10 => char::from_u32(0x2775 + n as u32),
+        0 => None,
+        1..=10 => char::from_u32(0x2775 + n as u32),
         _ => Some('\u{277f}'),
     }
 }
@@ -1145,9 +1158,11 @@ mod tests {
         assert!(!pin_is("foot.desktop", "footnote") && !pin_is("firefox.desktop", "foot"));
         // windows: foot, firefox, foot; pins: firefox, gimp
         let apps: Vec<String> = ["foot", "firefox", "foot"].iter().map(|s| s.to_string()).collect();
-        let items = vec![Item { wins: vec![0, 2], pin: None }, Item { wins: vec![1], pin: None }];
         let pins = vec!["firefox.desktop".to_string(), "gimp.desktop".to_string()];
-        let out = pinned(items, &apps, &pins);
+        let out = pinned(&apps, &pins, 3, false);
+        let roomy = pinned(&apps, &["foot.desktop".into()], 10, true);
+        assert_eq!(roomy[0].wins, [0, 2]);
+        assert_eq!(roomy[1].wins, [1]);
         let shape: Vec<(Vec<usize>, Option<&str>)> = out.iter().map(|it| (it.wins.clone(), it.pin.as_deref())).collect();
         assert_eq!(
             shape,
@@ -1354,7 +1369,7 @@ mod tests {
     #[test]
     fn a_group_wears_its_count_circled() {
         assert_eq!(badge(0), None);
-        assert_eq!(badge(1), None);
+        assert_eq!(badge(1), Some('\u{2776}'));
         assert_eq!(badge(2), Some('\u{2777}'));
         assert_eq!(badge(3), Some('\u{2778}'));
         assert_eq!(badge(9), Some('\u{277e}'));

@@ -28,7 +28,7 @@ use smithay_client_toolkit::shm::slot::SlotPool;
 use smithay_client_toolkit::shm::{Shm, ShmHandler};
 use smithay_client_toolkit::{delegate_dispatch2, delegate_registry, registry_handlers};
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use wayland_client::globals::GlobalList;
 use wayland_client::protocol::wl_callback::{self, WlCallback};
@@ -670,9 +670,7 @@ impl App {
         let room = self.room(oi, form);
         let apps: Vec<String> = self.wins.iter().map(|w| w.app.clone()).collect();
         let pins = self.pins();
-        let alone = pins.iter().filter(|p| !apps.iter().any(|a| pad::pin_is(p, a))).count();
-        let cap = pad::capacity(&want, room, &self.m).saturating_sub(alone);
-        let items = pad::pinned(pad::group(&self.names(), cap, want.bar), &apps, &pins);
+        let items = pad::pinned(&apps, &pins, pad::capacity(&want, room, &self.m), want.bar);
         let lay = pad::layout(items.len(), &want, room, &self.m);
         (items, lay)
     }
@@ -888,12 +886,12 @@ impl App {
         }
         let Some(file) = &self.cfg.bar_state else { return };
         // another bar's pid: its surface is new, over a pad under the windows, which is made again over it
-        let lock = std::fs::read_to_string(file.with_extension("pid")).unwrap_or_default();
-        let new_bar = lock != self.bar_lock && !lock.is_empty();
-        self.bar_lock = lock;
+        let lock = std::fs::read_to_string(file.with_extension("pid")).ok();
+        let new_bar = lock.as_ref().is_some_and(|pid| *pid != self.bar_lock && !pid.is_empty());
         // the text, and whether the pad is laid out again whatever it says: a bar back from being gone, or none come
         let (text, again) = match std::fs::read_to_string(file) {
-            Ok(text) if text.starts_with("bar\t") && bar_runs(file) => {
+            Ok(text) if text.starts_with("bar\t") && bar_runs(lock.as_deref()) => {
+                self.bar_lock = lock.unwrap_or_default();
                 let back = self.bar_gone > 0;
                 self.bar_gone = 0;
                 if text == self.bar_text {
@@ -1202,13 +1200,12 @@ impl App {
         }
         if self.outs[oi].tip.is_none() {
             let surface = self.compositor.create_surface(&self.qh);
+            let Ok(region) = Region::new(&self.compositor) else { return };
+            surface.set_input_region(Some(region.wl_region()));
             let layer = self
                 .layer_shell
                 .create_layer_surface(&self.qh, surface, Layer::Top, Some(NAMESPACE), Some(&self.outs[oi].output));
             layer.set_keyboard_interactivity(KeyboardInteractivity::None);
-            if let Ok(region) = Region::new(&self.compositor) {
-                layer.wl_surface().set_input_region(Some(region.wl_region()));
-            }
             self.outs[oi].tip = Some(TipSurf {
                 layer,
                 shape: None,
@@ -1710,6 +1707,11 @@ impl App {
         for oi in 0..self.outs.len() {
             self.draw(oi);
         }
+        // The pad itself can move or grow into a stationary home. Its first frame also gives us
+        // the rectangle after a move or a list, when the previous surface filled the screen.
+        if !self.homes.is_empty() {
+            self.relevel();
+        }
     }
 
     fn draw(&mut self, oi: usize) {
@@ -1894,15 +1896,16 @@ impl App {
                         c.text(ix, iy, side_px, side_px, &letter, look.fg, true, Align::Center);
                     }
                 }
-                // a pinned app with no window waiting is drawn faded (#a4-pad-arrange, the founder's P1): its cell's
-                // own ground laid over the icon, so it reads lighter, lit or not
-                if it.wins.is_empty() && it.pin.is_some() {
-                    c.fill(ix, iy, side_px, side_px, if lit_here { look.lit } else { look.ground }, PIN_FADE);
-                }
-                // a group's count, circled and filled, in the accent over the icon's top right corner
+                // The count starts at one. A pin with no window keeps the same icon without a count.
                 if let Some(ch) = pad::badge(it.wins.len()) {
                     let under = if lit_here { look.lit } else { look.ground };
-                    c.badge(ix + side_px - 2.0, iy + 2.0, &ch.to_string(), under, look.accent);
+                    c.badge(
+                        (ix + side_px - 2.0, iy + 2.0),
+                        (rx + r.w as f64 - 1.0, ry + 1.0),
+                        &ch.to_string(),
+                        under,
+                        look.accent,
+                    );
                 }
                 if lay.view == View::Names {
                     // the app's name in the text color, then the title muted; a lit item both in the text color
@@ -2996,15 +2999,10 @@ pub fn is_status_loop(cmdline: &[u8]) -> bool {
 
 /// Whether the bar of a state file runs: its lock, beside the file, names a process that is the bar still. One that
 /// crashed leaves both; with no lock there is nothing to tell by, and the file's word is taken.
-fn bar_runs(state: &Path) -> bool {
-    let Ok(pid) = std::fs::read_to_string(state.with_extension("pid")) else {
-        return true;
-    };
+fn bar_runs(lock: Option<&str>) -> bool {
+    let Some(pid) = lock else { return true };
     std::fs::read(format!("/proc/{}/cmdline", pid.trim())).is_ok_and(|c| c.windows(9).any(|w| w == b"spark-bar"))
 }
-
-/// How much of its cell's ground covers a pinned app with no window waiting (#a4-pad-arrange, P1).
-const PIN_FADE: f64 = 0.6;
 
 /// Home's own launch request for a pinned app (#a4-pad-arrange): the id goes to the apps adapter as JSON data on its
 /// input, no shell, and the adapter checks it against the app list again before it starts anything. A start that
@@ -3124,13 +3122,8 @@ mod tests {
     fn a_state_file_outlives_its_bar_and_is_no_bar_then() {
         use std::io::Read;
         use std::process::{Command, Stdio};
-        let state = std::env::temp_dir().join(format!("spark-winpad-bar.{}.state", std::process::id()));
-        let lock = state.with_extension("pid");
-        let names = |pid: &str| {
-            std::fs::write(&lock, format!("{pid}\n")).unwrap();
-            bar_runs(&state)
-        };
-        assert!(bar_runs(&state), "no lock beside it: the file's word is taken");
+        let names = |pid: &str| bar_runs(Some(&format!("{pid}\n")));
+        assert!(bar_runs(None), "no lock beside it: the file's word is taken");
         // no process has the pid, it is another program's by now, or none is written
         let mut other = Command::new("sleep").arg("60").spawn().unwrap();
         assert!(!names(&i32::MAX.to_string()) && !names(&other.id().to_string()) && !names(""));
@@ -3146,7 +3139,6 @@ mod tests {
         drop(bar.stdin.take());
         bar.wait().unwrap();
         let runs = names(&pid);
-        std::fs::remove_file(&lock).unwrap();
         assert_eq!((ran, runs), (true, false));
     }
 

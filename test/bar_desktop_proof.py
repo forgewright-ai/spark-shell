@@ -3343,18 +3343,17 @@ def geometry(d):
         note("this sway unplugs no screen: the second one stays for the rest of the proof")
 
 
-def amid(img, base, color, slack=4):
+def amid(colors, base, color, slack=4):
     """A piece of the screen against a color drawn over a base, whatever smooths its edges, gray or subpixel:
     (whether every pixel lies between the two a channel at a time, whether one at least is the color itself)."""
     low, top = [min(p, q) - slack for p, q in zip(base, color)], [max(p, q) + slack for p, q in zip(base, color)]
-    colors = img.colors()
     return all(low[i] <= c[i] <= top[i] for c in colors for i in range(3)), any(near(c, color, 6) for c in colors)
 
 
 def pad_reads(d, strip, x, cells, lit, sizes, on=None):
     """The pad on a bar's capture, from x: its grip, a line 1 px wide in the dim tone, half the bar's height, in the
     middle of its room and nothing else there; then a cell a window, each a square of the lit tone in its middle
-    with a letter in the text's color (an app with no icon) and nothing else; the cell `on`, under the pointer, on a
+    with a letter in the text's color (an app with no icon) and a count at its top right; the cell `on`, on a
     chip of the lit tone instead, the cell's width and the plate's height. -> (whether it is so, what was read)"""
     lead, tool, icon = sizes
     high, ground, dim, text = strip.h, d.ground, d.tones["dim"], d.tones["text"]
@@ -3365,17 +3364,21 @@ def pad_reads(d, strip, x, cells, lit, sizes, on=None):
     for i in range(cells):
         cx = x + lead + i * tool
         cell = strip.part(cx, 0, tool, high)
-        if i == on:
-            box = strip.box(cx + 1, inset, lit)
-            lies, letter = amid(cell.part(0, inset, tool, high - 2 * inset), lit, text)
-            ends = cell.part(0, 0, tool, inset).colors() == cell.part(0, high - inset, tool, inset).colors() == {ground}
-            good, saw[i] = good and box == (cx, inset, tool, high - 2 * inset) and lies and letter and ends, ("on a chip", box, lies, letter, ends)
-        else:
-            sx, sy = (tool - icon) // 2, (high - icon) // 2
-            box = strip.box(cx + sx + 1, sy, lit)
-            lies, letter = amid(cell.part(sx, sy, icon, icon), lit, text)
-            stray = sorted(inside(cell.ink(ground, 4), [(sx, sy, icon, icon)]))
-            good, saw[i] = good and box == (cx + sx, sy, icon, icon) and lies and letter and not stray, (box, lies, letter, stray[:3])
+        # The count crosses the top of the square and chip. Measure their width at the bottom
+        # and check the letter and its ground outside the corner occupied by the count.
+        sx, sy = (tool - icon) // 2, (high - icon) // 2
+        rect = (0, inset, tool, high - 2 * inset) if i == on else (sx, sy, icon, icon)
+        left, top, width, height = rect
+        box = strip.box(cx + left + 1, top + height - 1, lit)
+        corner = (tool // 2, 0, tool - tool // 2, high // 2)
+        badge = sum(near(c, d.tones["accent"], 24) for c in cell.part(*corner).pixels())
+        paper = cell.part(*rect)
+        # Exclude the count from the two-color test, keeping the letter's whole lower half.
+        ink = {c for j, c in enumerate(paper.pixels()) if left + j % width < corner[0] or top + j // width >= corner[3]}
+        lies, letter = amid(ink, lit, text)
+        stray = sorted(inside(cell.ink(ground, 4), [rect, corner]))
+        good = good and box == (cx + left, top, width, height) and lies and letter and not stray and badge >= 20
+        saw[i] = (box, lies, letter, stray[:3], badge)
     return good, saw
 
 
@@ -3460,7 +3463,7 @@ def pad(d):
             img = d.grab(x - 2, y - 2, row + 4, tool + 4)
             box, grip = img.box(3, 2, lit), img.fall(2 + lead // 2, 2 + tool // 2, tones["dim"])
             sx, sy = 2 + lead + (tool - icon) // 2, 2 + (tool - icon) // 2
-            square = img.run(sx + 1, sy, lit), img.fall(sx, sy + 1, lit)
+            square = img.run(sx + 1, sy + icon - 1, lit), img.fall(sx, sy + 1, lit)
             return box == (2, 2, row, tool) and grip[1] == 2 and square == ((sx, icon), (sy, icon)), (box, grip, square)
         return read
 
@@ -3497,7 +3500,7 @@ def pad(d):
         ok(all(env.get(key) == value for key, value in want.items()),
            "the pad is handed the bar's palette: the ground, the text's color, the accent and the lit tone, and the bar's dim tone for its grip", {key: (env.get(key), value) for key, value in want.items()})
         top = (high - high // 2) // 2
-        ok(good, "the pad stands on the bar, in the room the apps line names, from %d px: its grip's room of %d px, a line of 1 px in the bar's dim tone in its middle, half the bar's height, from row %d to row %d; then a cell of %d px, the window with no icon a square of %d px in the lit tone in its middle, its letter in the text's color; nothing else is drawn there"
+        ok(good, "the pad stands on the bar, in the room the apps line names, from %d px: its grip's room of %d px, a line of 1 px in the bar's dim tone in its middle, half the bar's height, from row %d to row %d; then a cell of %d px, the window with no icon a square of %d px in the lit tone in its middle, its letter in the text's color and a count in the accent"
            % (x0, lead, top, top + high // 2, tool, icon), saw)
         d.shot("pad-on-the-bar")
         # two lines of the status, each asked for after the one before was read: the second was made with the pad in sight
@@ -3752,27 +3755,28 @@ def pad_order(d):
 
         # 1. home's title in the bar's row, its close glyph's cell over the pad's first cell: nothing of the pad over its
         # title, and a click on the close glyph closes home; the same with a plain floating foot
-        for title, app in (("HOME", "spark-dialog"), ("PLAIN", None)):
+        windows = [("HOME", "spark-dialog")]
+        if not old:
+            windows.append(("PLAIN", None))
+        for title, app in windows:
             hx = x0 + lead + 2
             child, band = window(title, hx, 0, app=app)
             box = (band[0], 0, x0 + lead + 2 * tool - band[0], min(band[3], high))
-            covered(child, box, "%s moved up, its title band in the bar's row over the pad's cells: no icon and no grip line drawn over its title, the bar's row there is the window's own (the pad hidden or shown, the same pixels), the pad's grip in sight beside it" % ("home" if app else "a plain floating foot"))
+            name = "home" if app else "a plain floating foot"
+            what = ("on sway before 1.10 home covers the icons with its title in the bar's row" if old else
+                    "%s covers the icons with its title in the bar's row, the grip stays in sight beside it" % name)
+            covered(child, box, what)
             if app:
                 row_png("home-over")
                 d.shot("pad-order-home-over-the-pad")
-                if old:
-                    note("sway %s.%s: a pad on the bar stands as a free one, under while home meets it" % (v.get("major"), v.get("minor")))
-            if old and not app:
-                note("sway before 1.10: another floating window in the bar's row is as before; not checked")
-                gone(child)
-                continue
             d.click(band[0] + title_pad + 6, band[1] + band[3] // 2)
             closed = settle(lambda: not d.node(child.pid), 5)
             ok(closed and d.pad_says() == (False, 2) and all(d.space_of(w.pid) == "__i3_scratch" for w in waits),
-               "a click on its close glyph, over where the pad's cell stands, reaches the window: it closes, and both windows still wait on the pad",
+               "a click over the icon closes %s and leaves both windows minimized" % name,
                (closed, d.pad_says(), [d.space_of(w.pid) for w in waits]))
         if old:
-            note("the other cases need sway 1.10 or later; this is %s.%s" % (v.get("major"), v.get("minor")))
+            returned, saw = seen(lambda: pad_reads(d, d.strip(), x0, 2, lit, (lead, tool, icon)), 5)
+            ok(returned, "on sway before 1.10 the icons return when home closes", saw)
             return
 
         # 2. home over the second icon, the pointer on the first: its label shows, and no icon over home
