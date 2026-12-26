@@ -1051,10 +1051,10 @@ def round_in(palette, binary, evidence):
         # 13. a click on the group opens its list over it, at its cell, a row a window, the oldest first; a click on a
         #     row brings it back
         click(cell_x + TOOL // 2, top + TOOL // 2)
-        time.sleep(0.6)
+        settle(over, 5)
         img = capture("list")
         rows = 3
-        list_top = top - 6 - rows * m["tip"]
+        list_top = list_y
         column = [r for r in runs_column(img, cell_x + 3, (surface, lit), 6, top - 200, top) if r[1] >= rows * m["tip"]]
         ok(column and abs(column[-1][0] - list_top) <= 2 and column[-1][0] + column[-1][1] <= top - 4,
            "the group's list stands over it, %d rows of %d px" % (rows, m["tip"]), runs_column(img, cell_x + 3, (surface, lit), 6, top - 200, top)[-3:])

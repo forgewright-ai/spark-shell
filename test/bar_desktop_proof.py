@@ -3655,8 +3655,10 @@ def pad_order(d):
     opened = []
 
     def release():
-        d.sway("-t", "send_tick", "spark-winpad.release.1")
-        settle(lambda: "keys -" in d.lines_of(d.run / "spark-shell-winpad.state"), 3)
+        token = str(time.monotonic_ns())
+        d.sway("-t", "send_tick", "spark-winpad.release." + token)
+        wait_for(lambda: {"done " + token, "keys -", "keyboard 0"} <= set(d.lines_of(d.run / "spark-shell-winpad.state")),
+                 "the pad to release the keyboard")
 
     def window(title, x, y, w=900, h=400, app=None):
         """A floating terminal with a title band, its box's corner at x, y: its band, (x, y, w, h), once sway has it there."""
@@ -3814,7 +3816,7 @@ def pad_order(d):
         toggle()
         hidden = steady(box)
         toggle()
-        settle(lambda: d.pad_says() == (False, 2), 5)
+        under = settle(lambda: d.pad_says() == (False, 2) and grip() and crop(box) == hidden, 5)
         d.move(gx + 1, mid)
         d.move(gx, mid)
         d.button(True)
@@ -3828,7 +3830,7 @@ def pad_order(d):
         settle(lambda: d.conf("WINPAD_PLACE") == "bar", 10)
         d.away()
         down, saw2 = seen(lambda: (crop(box) == hidden, "under" if crop(box) == hidden else "over"), 5)
-        ok(up and down, "the pad moved by its grip while home covers its cells: shown above every window while it is held, under home again once let go on the bar", (saw, saw2))
+        ok(under and up and down, "the pad moved by its grip while home covers its cells: shown above every window while it is held, under home again once let go on the bar", (under, saw, saw2))
         d.shell("desktop", "pad", "keys")
         keyed, saw = seen(lambda: (crop(box) != hidden, "the icons shown" if crop(box) != hidden else "under"), 5)
         d.shot("pad-order-keys-over-home")
