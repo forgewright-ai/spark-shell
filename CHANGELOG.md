@@ -3,20 +3,22 @@
 ## vnext
 
 - `spark-shell quiet boot on` now sets up a plain boot screen on
-  Debian, Ubuntu, Void, Arch with GRUB, openSUSE with classic GRUB and
-  Fedora: "loading operating system" with dots at the top left, and
-  "press ESC for boot menu" for two seconds. It is in English,
-  Portuguese or Spanish, from the
-  system's language, and names no system or machine. It uses the
-  distribution's own plymouth and rebuilds the boot image;
-  `spark-shell quiet boot off` puts every file back and rebuilds the
-  image of every installed kernel that holds the screen. Shutdown and
-  restart show no words. A computer with an encrypted disk, a serial
-  console and a Debian whose boot image dracut builds keep the plain
-  quiet boot, and one row says why. On Void, one line of
-  spark-shell's in `/etc/rc.local` ends plymouth before the services; an
-  rc.local that is not executable or can end early keeps the plain
-  quiet boot.
+  Debian, Ubuntu, Arch with GRUB, openSUSE with classic GRUB and
+  Fedora: GRUB's two lines, "loading operating system" with one dot
+  then two and "press ESC for boot menu", at the top left for two
+  seconds, then black until the login screen. It is in English,
+  Portuguese or Spanish, from the system's language, and names no
+  system or machine. It uses the distribution's own plymouth, which
+  draws nothing; Esc shows the messages, and updates at startup show
+  their own progress. On Debian and Ubuntu the cursor is hidden on the
+  black and comes back when plymouth ends. `spark-shell quiet boot off`
+  puts every file back and rebuilds the image of every installed
+  kernel that holds the screen. Shutdown and restart show no words. A
+  computer with an encrypted disk, a serial console and a Debian whose
+  boot image dracut builds keep the plain quiet boot, and one row says
+  why. Void keeps the plain quiet boot for now.
+- Restart and shut down from the login screen show no message when
+  no one else is logged in.
 - On Ubuntu 24.04 the boot screen is also set as plymouth's
   `default.plymouth` choice, and `spark-shell quiet boot off` puts the
   earlier choice back.

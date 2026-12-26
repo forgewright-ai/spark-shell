@@ -1,6 +1,6 @@
 [Plymouth Theme]
 Name=spark-shell-quiet
-Description=loading operating system
+Description=black until the login
 ModuleName=two-step
 
 [two-step]
@@ -25,3 +25,12 @@ SuppressMessages=true
 [reboot]
 UseAnimation=false
 SuppressMessages=true
+
+[updates]
+SuppressMessages=false
+
+[system-upgrade]
+SuppressMessages=false
+
+[firmware-upgrade]
+SuppressMessages=false

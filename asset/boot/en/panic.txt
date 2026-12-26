@@ -1,0 +1,2 @@
+the disk with the system was not found: %s
+to see why it stopped, type: echo "$REASON"

@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --------------------------------------------------------- a quiet login
-# sets: ARCH_HOOKS ARCH_KNOWN BOOT_LOUD CMDLINE_DROPIN GETTY_CONF GRUB_DROPIN GRUB_FAILED_WAIT GRUB_OPEN GRUB_TEXT_BLACK KERNEL_MADE KERNEL_WORDS LOADER_CONF ON_UPDATE PLY_ALT PLY_CONF RC_LOCAL SCREEN_DIR SCREEN_DISKS SCREEN_GRUB SCREEN_LEFT SCREEN_NAME UNAME_OFF
+# sets: ARCH_HOOKS ARCH_KNOWN BOOT_LOUD CMDLINE_DROPIN GETTY_CONF GRUB_DROPIN GRUB_FAILED_WAIT GRUB_OPEN GRUB_TEXT_BLACK KERNEL_MADE KERNEL_WORDS LOADER_CONF ON_UPDATE PLY_ALT PLY_CONF RC_LOCAL CURSOR_WORD CURSOR_BACK FAILED_START_SHOWN ERRS_MARK PANIC_SCRIPT SCREEN_DIR SCREEN_DISKS SCREEN_GRUB SCREEN_LEFT SCREEN_NAME UNAME_OFF
 # reads: CURSOR_ON DISTRO MODE OS PM QUIET_MARK QUIET_WORDS REBUILD REPO ROOT SPLASH_MARK STATE_DIR TMP
 # A bare `login:`: /etc/motd empty, update-motd.d/10-uname not executable,
 # /etc/issue the cursor-on escape alone (a console that lost its cursor
@@ -219,11 +219,12 @@ boot_apply() {
     if [ "$BOOT_SCREEN" = yes ] && screen_apply "$shape"; then return 0; fi
     if screen_traces; then   # the plain form asked, or the boot screen left alone: nothing of it stays
         [ -z "$ON_UPDATE" ] || { boot_left on; return 0; }
-        need quiet "boot: the boot screen out: /$SCREEN_DIR, /$SCREEN_GRUB, the Theme line of /$PLY_CONF back; $(screen_image "$(screen_family "$shape")") and $(grub_mkconfig "$shape") (sudo)" || return 0
+        need quiet "boot: the boot screen out: $(screen_out_list); $(screen_image "$(screen_family "$shape")") and $(grub_mkconfig "$shape") (sudo)" || return 0
         root_ready quiet || return 0
         pending_add image; pending_add grub
         screen_back
         boot_rebuild image || return 0
+        errs_off
         if boot_quiet "$shape"; then boot_rebuilt grub && ok quiet "boot: quiet after a reboot, the boot screen out"; return 0; fi
     fi
     if boot_quiet "$shape" && ! pending_has "$kind" && ! pending_has image; then ok quiet "boot: menu hidden, a quiet kernel line$( [ "$shape" != void ] || printf ", runit's lines off")"; return 0; fi
@@ -428,7 +429,10 @@ boot_off() {   # spark-shell's boot traces out, per shape found, then the rebuil
     _s=0; ! screen_traces || { _s=1; _g=1; }
     [ "$_g$_u" != 00 ] || [ -n "$_m" ] || [ -f "$KERNEL_WORDS" ] || pending_has grub || pending_has uki || pending_has image || return 0
     [ -z "$ON_UPDATE" ] || { boot_left off; return 0; }
-    if [ "$MODE" = dry ]; then row would quiet "boot: the boot menu and the kernel's messages back, spark-shell's boot lines removed (sudo)"; return 0; fi
+    if [ "$MODE" = dry ]; then
+        [ "$_s" = 0 ] || row would quiet "boot: the boot screen out: $(screen_out_list)"
+        row would quiet "boot: the boot menu and the kernel's messages back, spark-shell's boot lines removed (sudo)"; return 0
+    fi
     boot_tools || return 0
     root_ready quiet || return 0
     [ "$_g" = 0 ] || pending_add grub
@@ -459,6 +463,7 @@ boot_off() {   # spark-shell's boot traces out, per shape found, then the rebuil
         fi
     fi
     if pending_has image; then boot_rebuild image || _held=0; fi
+    errs_off   # the way out of a failed start goes last, once no image holds the splash
     if pending_has grub; then boot_rebuild grub || _held=0; fi
     if pending_has uki; then boot_rebuild uki || _held=0; fi
     [ "$_held" = 0 ] || row ok quiet "boot: after a reboot, the boot menu and the kernel's messages are back"
@@ -496,39 +501,22 @@ GRUB_TEXT_BLACK=yes
 GRUB_FAILED_WAIT=30
 screen_sums() {   # -> the sha256 of every file of the theme as released, and its path under asset/boot
     cat <<'EOF'
-48bcc26fe7990a3d433ea3f6508b35e8a64497133282da47158a581d64d10eb8 spark-shell-quiet.plymouth
+89436381b2b172f142fa50f57cd4dbf467452d4167393e219c633b04760ab90a spark-shell-quiet.plymouth
 d53bc20900ef90098f012d534637405a9d880e5efeefc436ca3a15f05c31acc7 entry.png
-e46ae6c436bcceabb4a88f6b0bcc20fba1a0592cdbeaffc949c5027fd6acd450 bullet.png
+f39c4fd71b58db603f8b941fc8568146ae2b0a0660b5f6749fffc9c2c0723755 bullet.png
+2e9e0f867789c8d9170ad35d81b15ba5ed260f9bfe0f1bfe9a9a27238f4a0584 throbber-0001.png
 f33c5f191f5f048b1fdeee1dae3636d4b3a37bd4a9a514b2df102e2e90fa7cca en/grub.txt
-3686da986f272c1502854e1fed0ebecc13bf4e40b5edb1f78d4c302a67d28a63 en/lock.png
-25578cec58e1e01e16abbfb815bfa14fbf2ccc702d03053132a26958ccb79fea en/lock-unlock.png
-f9edc64f572eb7a7779694ca48ce28b03a98f29353d8daf565f7b00c825e438d en/throbber-0001.png
-2bed99d01bf2eb28c05f248255cb91b6072113c5bd12159457ce82b6865b5ab0 en/throbber-0002.png
-ce145617a1a0b2657c4c62cbb573d4ac0f1ef60244e8f19efb801eacd96c6cd4 en/throbber-0003.png
-6ad5de3b4be9f74c37f012c7ba2c79e7e20d7d1659631ef246b0eeb981348b82 en/throbber-0004.png
-3007c5a5617da4b2dbe3d16dd60fdb233d971b9bd69b32782d46a4edfaae426e en/throbber-0005.png
-fba05635f9c86e47d4bd5c694d5e5cd7d6e7903355b80c3d3ad4ce19a3ca3a8f en/throbber-0006.png
-57e94c263641394701c8e5f28bf57aa96025e00e357a467332cf97983a6a0c85 en/throbber-0007.png
+3150ee8971656235600eb8f7389dafdddfd3da59078e0e1edf1998e42d7caee2 en/lock.png
+405c2d1a5c9b88ef2659e0dbae3b6fd6c84924be78202c370c0633bc6fbf448f en/lock-unlock.png
 21977c92da2e0fdb08c6c3e767b2ad003f15fd4fedca5d837fda10b9f8b2f4c8 pt_BR/grub.txt
-11443c2e0eae0667e6babf8f6f34cb444df8c141c6ce3f6bd0c388e328858291 pt_BR/lock.png
-363556cd061f6c475e4cf1209080a596a029990868377650d759762243e93696 pt_BR/lock-unlock.png
-c227448b6f0e0ca45fd4897c59605336f162ef2bd1a12d0ff8e01877ce246889 pt_BR/throbber-0001.png
-4d1283d254f83592ab9f419802c08fc4561a341189ed9b590df76026b3125d50 pt_BR/throbber-0002.png
-8e7e2e2fc46dd9b3fc13e17f9ca3dac7812669c7a36631c76a98c4e7aa8ef198 pt_BR/throbber-0003.png
-2e3d4d3d02b45f2379b20a40bee844980c36a61db8aa20aba439be6d68404e53 pt_BR/throbber-0004.png
-0ebf15f47dc40128551ede3f52645123dfa88ce10ad1b8fae85fef2d0509b6d4 pt_BR/throbber-0005.png
-9c0eb9dab0c42e72672ab98287a9ab1ad1a897ca4d746ee7bdce6c531648c5b7 pt_BR/throbber-0006.png
-37a8c7ca929d0579c1322f1de12dec6212f2c03db07f294634ccb878b04fa452 pt_BR/throbber-0007.png
+2cbdafb350c8ec7aa700d7d7fd5eb9de39e97544303d56edeea5da7dce6ac1a6 pt_BR/lock.png
+bc6d46f0379550dfc2ff77782f8e8c3933605c613bd72ae2e4c5e3b3f568e1cb pt_BR/lock-unlock.png
 2bc67d8ab02272dbebf0e6c12aa43d262424b37157ab2952041d70dd8802ef39 es/grub.txt
-35976ae1b587fe3eb3855ce98ab86957d6cc183e42005383d5e39af301b4babf es/lock.png
-fa077d3d1e91c7c091939768968c30b3942398ddf9bca1443c9943afb5eaa078 es/lock-unlock.png
-ac334fe1edea514d610769a76c0b37d853616df6f458eb35c21843bd57d0afd2 es/throbber-0001.png
-da12f9b26848636bee3d40be693756848f8832e9022b69ae524da973e3b9104f es/throbber-0002.png
-96adb0f49b3330f28d4a82dbb7e0896c80cd8291ffbe784f154f2742fa01988d es/throbber-0003.png
-a259cca1464aa6ad2209206aba3855255ab24088cb7abc92f87be79ab8dcf467 es/throbber-0004.png
-d39a526edca75e65909e9be163bad77aaefa4be521b7528593ffb499040e97c8 es/throbber-0005.png
-288078a28715b469ab2e56a5d0b67f01f3d057c2d6963c5a09b68811b382e820 es/throbber-0006.png
-70d262ec7ad332704766e174f7b2c51ca8f6c55f79fdccd30366798a18420a52 es/throbber-0007.png
+3cbb15f6bed4887ce7c19861024de01129c4c789aa4233a3a59dc5732925ca4f es/lock.png
+4413c1ad23e34a9b8af44f0f8ef6fc748a0fd8b26f8ad53be58ef3d79a4a3bf4 es/lock-unlock.png
+e6fdf4e2897f8dd10b19c3ca19047362f43bd3c481f92ca889415979b6f89471 en/panic.txt
+87c7ed755ebcabbe36fda7223340f791b50a48f1ec9ce57bde56ccf860247012 pt_BR/panic.txt
+76c0004f90e79bca057bccc37e739b7cdd3e5dba76377cfbe705bfc4f2dcc18c es/panic.txt
 EOF
 }
 screen_sum() { screen_sums | awk -v p="$1" '$2 == p { print $1 }'; }   # screen_sum PATH -> its pinned sha256
@@ -619,11 +607,13 @@ screen_readback() {   # screen_readback FAMILY -> the family's own tool that say
 }
 screen_extras() {   # screen_extras FAMILY -> the family's own files the boot screen needs, a path a line
     case $1 in
-        debian) echo etc/initramfs-tools/conf.d/zz-spark-shell-quiet ;;   # plymouth's framebuffer in the image
+        debian) printf '%s\n' etc/initramfs-tools/conf.d/zz-spark-shell-quiet "$CURSOR_WORD" "$CURSOR_BACK"   # plymouth's framebuffer in the image; no cursor on the black
+            [ "$FAILED_START_SHOWN" != yes ] || echo "$PANIC_SCRIPT" ;;
         void|opensuse|fedora) echo etc/dracut.conf.d/zz-spark-shell-quiet.conf ;;   # plymouth in the image
         arch) [ -n "$(arch_hooks_have plymouth)" ] || echo "$ARCH_HOOKS" ;;   # plymouth in HOOKS, where it is not yet
-        ubuntu) if ubuntu_dracut; then echo etc/dracut.conf.d/zz-spark-shell-quiet.conf; else echo etc/initramfs-tools/conf.d/zz-spark-shell-quiet; fi ;;
-        all) printf '%s\n' etc/initramfs-tools/conf.d/zz-spark-shell-quiet etc/dracut.conf.d/zz-spark-shell-quiet.conf "$ARCH_HOOKS" etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-quiet.conf; return 0 ;;
+        ubuntu) if ubuntu_dracut; then echo etc/dracut.conf.d/zz-spark-shell-quiet.conf; else echo etc/initramfs-tools/conf.d/zz-spark-shell-quiet; [ "$FAILED_START_SHOWN" != yes ] || echo "$PANIC_SCRIPT"; fi
+            printf '%s\n' "$CURSOR_WORD" "$CURSOR_BACK" ;;
+        all) printf '%s\n' etc/initramfs-tools/conf.d/zz-spark-shell-quiet etc/dracut.conf.d/zz-spark-shell-quiet.conf "$ARCH_HOOKS" etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-quiet.conf "$CURSOR_WORD" "$CURSOR_BACK" "$PANIC_SCRIPT"; return 0 ;;
     esac
     [ "$(init_shape)" != systemd ] || [ -z "$(ply_quit_line)" ] || echo etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-quiet.conf   # only where the distro's unit keeps the splash
 }
@@ -635,9 +625,55 @@ ply_quit_line() {   # -> the distro's own plymouth-quit.service ExecStart line w
         return 0
     done
 }
+# Debian and Ubuntu: no cursor on the black, by a kernel word in a GRUB drop-in of ours; it comes back when plymouth quits at the end of the start
+# (before any login), by the kernel's own setting. Not on Void, Arch, openSUSE or Fedora: their kernel line has no drop-in folder
+CURSOR_WORD=etc/default/grub.d/zz-spark-shell-quiet-cursor.cfg
+CURSOR_BACK=etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-cursor.conf
 RC_LOCAL=etc/rc.local
+# Void: a failed start is black under the splash, as Void's own emergency_shell never quits plymouth. A marked block of ours in /etc/rc.conf
+# (inside runit/1) keeps what the start prints in a file of root's in /run and, at a failure, quits plymouth and prints its last lines before
+# Void's own shell. With a line of /etc/crypttab nothing is kept (a disk's question would be hidden): plymouth quits there and then.
+# FAILED_START_SHOWN: what shows a failed start through the splash, Void's block above and the panic script below; no until a VM run shows
+# them (the VM run sets it yes). With no, the boot screen stays off on Void and Debian's and Ubuntu's starts go without the panic script
+FAILED_START_SHOWN=no
+# Debian and Ubuntu with initramfs-tools: its panic prints why the start stopped while the splash still holds the screen, then runs
+# /scripts/panic, plymouth's own first (it quits the splash). Ours, after it, only prints: the root disk's name when it is not there, and
+# how to see the reason. It mounts, starts and opens nothing, and ends well on any error
+PANIC_SCRIPT=etc/initramfs-tools/scripts/panic/zz-spark-shell-quiet
+panic_text() {   # panic_text LANG -> our panic script, in the language picked at on
+    { read -r _pn; read -r _pr; } < "$REPO/asset/boot/$1/panic.txt"
+    printf '%s\n' '#!/bin/sh' '# spark-shell quiet boot on wrote this file, spark-shell quiet boot off removes it: it prints what the boot screen hid, nothing more' \
+        'PREREQ="plymouth"' 'case ${1:-} in prereqs) echo "$PREREQ"; exit 0 ;; esac' '{' \
+        '_r=${ROOT:-}' \
+        'case $_r in UUID=*) _d=/dev/disk/by-uuid/${_r#UUID=} ;; PARTUUID=*) _d=/dev/disk/by-partuuid/${_r#PARTUUID=} ;; LABEL=*) _d=/dev/disk/by-label/${_r#LABEL=} ;; *) _d=$_r ;; esac' \
+        'echo' \
+        "[ -z \"\$_r\" ] || [ -e \"\$_d\" ] || printf '$_pn\\n' \"\$_r\"" \
+        "printf '%s\\n' '$_pr'" \
+        '} 2>/dev/null || :' 'exit 0'
+}
+ERRS_MARK=' #spark-shell-errors#'
+errs_want() {
+    printf '%s\n' '# spark-shell quiet boot on wrote these lines for a failed start, spark-shell quiet boot off removes them' \
+        'case $0 in */runit/1)' \
+        '_ss_errs=/run/spark-shell-boot-errors' \
+        "if grep -qs '^[[:space:]]*[^#[:space:]]' /etc/crypttab; then _ss_errs=''; timeout 5 plymouth quit 2>/dev/null; elif ( umask 077; : > \"\$_ss_errs\" ) 2>/dev/null; then exec 8>&1 9>&2 >\"\$_ss_errs\" 2>&1; else _ss_errs=''; fi" \
+        'emergency_shell() { timeout 5 plymouth quit 2>/dev/null; if [ -n "$_ss_errs" ]; then exec 1>&8 2>&9 8>&- 9>&-; tail -n 20 "$_ss_errs"; rm -f "$_ss_errs"; fi; . /etc/runit/functions; emergency_shell; }' \
+        'esac'
+}
+errs_text() {   # -> /etc/rc.conf with our block for a failed start; false when the whole would not pass sh -n
+    errs_want > "$TMP/errs"; marked_text "$ROOT/etc/rc.conf" "$ERRS_MARK" "$TMP/errs" > "$TMP/errs.conf"
+    sh -n "$TMP/errs.conf" 2>/dev/null || return 1
+    cat "$TMP/errs.conf"
+}
+errs_own() { marked_text "$ROOT/etc/rc.conf" "$ERRS_MARK" | grep -q '^[^#]*emergency_shell[[:space:]]*()'; }   # the person's own emergency_shell in rc.conf
+errs_off() {   # our block out of /etc/rc.conf, only once no image holds the splash (the image rebuilt, the theme gone)
+    [ -n "$(marked "$ROOT/etc/rc.conf" "$ERRS_MARK")" ] || return 0
+    ! pending_has image && [ ! -e "$ROOT/$SCREEN_DIR" ] || return 0
+    marked_text "$ROOT/etc/rc.conf" "$ERRS_MARK" > "$TMP/f"; root_put "$TMP/f" "$ROOT/etc/rc.conf"
+}
 rc_local_want() {   # Void: runit has no unit that ends plymouth, so rc.local does, before the services; a plymouth that does not answer holds it 5 s at most, and never fails the file
-    echo 'timeout 5 plymouth quit >/dev/null 2>&1 || :'   # a plain quit: tty1 back in text, also with no login screen or one that failed
+    # a plain quit: tty1 back in text, also with no login screen or one that failed; a start with a warning shows what it printed
+    echo "timeout 5 plymouth quit >/dev/null 2>&1 || :; [ ! -e $BOOT_LOUD ] || cat /run/spark-shell-boot-errors 2>/dev/null || :"
 }
 rc_local_why() {   # -> why /etc/rc.local cannot end plymouth: not run at boot, or an exit before its end; nothing when it can
     [ -x "$ROOT/$RC_LOCAL" ] || { echo "$(tl 'boot screen: left alone, /etc/rc.local is not executable')"; return 0; }
@@ -651,7 +687,7 @@ ubuntu_dracut() { dracut_here; }   # Ubuntu 25.10 and later build the image with
 ubuntu_dracut_text() {   # Ubuntu's dracut packs only the default theme and none of plymouth's units: ours by name, the plugins and the units as installed
     printf '%s\n' 'add_dracutmodules+=" plymouth drm "'
     _ui=''
-    for _uf in "$SCREEN_NAME.plymouth" entry.png bullet.png lock.png throbber-0001.png throbber-0002.png throbber-0003.png throbber-0004.png throbber-0005.png throbber-0006.png throbber-0007.png; do _ui="$_ui /$SCREEN_DIR/$_uf"; done
+    for _uf in "$SCREEN_NAME.plymouth" entry.png bullet.png lock.png throbber-0001.png; do _ui="$_ui /$SCREEN_DIR/$_uf"; done
     for _uf in "$ROOT"/usr/lib/*/plymouth/two-step.so "$ROOT"/usr/lib/*/plymouth/label*.so "$ROOT"/usr/lib/*/plymouth/renderers/*.so \
         "$ROOT"/usr/lib/systemd/system/plymouth-start.service "$ROOT"/usr/lib/systemd/system/plymouth-switch-root.service \
         "$ROOT"/usr/lib/systemd/system/*.wants/plymouth-start.service "$ROOT"/usr/lib/systemd/system/*.wants/plymouth-switch-root.service; do
@@ -687,8 +723,11 @@ case " ${HOOKS[*]} " in
 esac
 HOOKS_FILE
 }
-screen_extra_text() {   # screen_extra_text PATH -> its lines
+screen_extra_text() {   # screen_extra_text PATH [LANG] -> its lines
     case $1 in
+        "$PANIC_SCRIPT") panic_text "${2:-en}" ;;
+        "$CURSOR_WORD") echo 'GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT vt.global_cursor_default=0"' ;;
+        "$CURSOR_BACK") printf '%s\n' '[Service]' "ExecStartPost=-/bin/sh -c 'echo 1 > /sys/module/vt/parameters/global_cursor_default'" ;;
         */initramfs-tools/*) echo 'FRAMEBUFFER=y' ;;
         */dracut.conf.d/*) if [ "$(os_id)" = ubuntu ]; then ubuntu_dracut_text; else echo 'add_dracutmodules+=" plymouth "'; fi ;;
         */mkinitcpio.conf.d/*) arch_hooks_want ;;
@@ -729,12 +768,12 @@ ply_alt_back() {   # default.plymouth as on found it, while ours is still its ch
             if [ "$_am" = manual ] && [ -n "$_av" ] && grep -qxF "Alternative: $_av" "$TMP/alt"; then
                 root_do update-alternatives --set default.plymouth "$_av" >/dev/null 2>&1 || :
             elif [ ! -f "$PLY_ALT" ]; then
-                row ok quiet "$(tl "boot: plymouth's earlier theme was not recorded, so the system picks its own again")"
+                row ok quiet "$(tl 'boot screen: the system picks the theme again')"
             fi
         fi
         root_do update-alternatives --remove default.plymouth "$_ao" >/dev/null 2>&1 || :
         if ply_alt_query > "$TMP/alt" && grep -qxF "Alternative: $_ao" "$TMP/alt"; then
-            row todo quiet "$(tl 'boot screen: plymouth still lists its theme, so its files stay -- spark-shell quiet boot off again')"; acting=0; return 1
+            row todo quiet "$(tl 'boot screen: plymouth still lists the theme, files kept')"; acting=0; return 1
         fi
     fi
     rm -f "$PLY_ALT"
@@ -781,7 +820,12 @@ screen_alone() {   # screen_alone SHAPE -> why the boot screen is left alone, re
     if [ "$(screen_family "$1")" = arch ] && [ -z "$(arch_hooks)" ]; then echo "$(tl 'boot screen: left alone, the HOOKS line of /etc/mkinitcpio.conf is not one spark-shell knows')"; return 0; fi
     if [ "$(screen_family "$1")" = debian ] && dracut_here; then echo "$(tl 'boot screen: left alone, a boot image built with dracut is not proven with it yet')"; return 0; fi
     if serial_named; then echo "$(tl 'boot screen: left alone, a serial console is named')"; return 0; fi
-    if [ "$1" = void ]; then _rw=$(rc_local_why); [ -z "$_rw" ] || { echo "$_rw"; return 0; }; fi
+    if [ "$1" = void ]; then
+        [ "$FAILED_START_SHOWN" = yes ] || { echo "$(tl 'boot screen: not set up on this system yet, the boot stays quiet as before')"; return 0; }
+        _rw=$(rc_local_why); [ -z "$_rw" ] || { echo "$_rw"; return 0; }
+        ! errs_own || { echo "$(tl 'boot screen: left alone, /etc/rc.conf defines emergency_shell')"; return 0; }
+        errs_text >/dev/null || { echo "$(tl 'boot screen: left alone, /etc/rc.conf would not parse with the lines for a failed start')"; return 0; }
+    fi
     _su=$(crypt_lines | while read -r _cn _cd _ck _co; do crypt_typed "$_ck" "${_co:-}" || { echo "$(tl 'boot screen: left alone, a disk unlocks by itself')"; break; }; done)
     [ -z "$_su" ] || { echo "$_su"; return 0; }
     _ds=$(disk_shape)
@@ -798,7 +842,8 @@ screen_header() {   # -> why the boot screen is left alone after one read of eac
         echo "$(tl 'boot screen: left alone, a disk unlocks by itself or its header could not be read')"; return 0
     done < "$TMP/crypt"
 }
-grub_screen() {   # grub_screen LANG -> /etc/grub.d/99_spark_shell_quiet: the two lines for two seconds, ESC opens the menu and it waits; the pager back before the menu
+grub_screen() {   # grub_screen LANG -> /etc/grub.d/99_spark_shell_quiet: the two lines for two seconds, an empty line above them and two spaces before each,
+    # the dots one then two; then black (plymouth draws nothing). ESC opens the menu and it waits; the pager back before the menu
     { read -r _gl; read -r _ge; } < "$REPO/asset/boot/$1/grub.txt"
     printf '%s\n' '#!/bin/sh' '# spark-shell quiet boot on wrote this file, spark-shell quiet boot off removes it' "cat <<'END'"
     cat <<EOF
@@ -810,12 +855,14 @@ clear
 if [ "\$recordfail" = 1 ]; then set spark_menu=2; fi
 if [ -n "\$menu_auto_hide" -a "\$menu_hide_ok" = 0 ]; then set spark_menu=2; fi
 if [ \$spark_menu = 0 ]; then
-echo "$_gl ."
-echo "$_ge"
+echo ""
+echo "  $_gl ."
+echo "  $_ge"
 if sleep --interruptible 1; then
     clear
-    echo "$_gl .."
-    echo "$_ge"
+    echo ""
+    echo "  $_gl .."
+    echo "  $_ge"
     if sleep --interruptible 1; then true; else set spark_menu=1; fi
 else set spark_menu=1; fi
 clear
@@ -827,7 +874,6 @@ elif [ \$spark_menu = 1 ]; then
     set timeout_style=menu
     set timeout=-1
 else
-    echo "$_gl ..."
     set timeout_style=hidden
     set timeout=0
 EOF
@@ -866,13 +912,12 @@ ply_empty_out() {   # ply_empty_out FILE -> FILE without a [Daemon] section that
 ply_theme_of() { sed -n '/^\[Daemon\]/,/^\[/s/^[ \t]*Theme[ \t]*=[ \t]*//p' "$1" 2>/dev/null | head -1; }   # ply_theme_of FILE -> the theme it sets
 screen_whole() {   # screen_whole SHAPE -> LANG WORDS of the boot screen in place, every file as released; false when one is not
     [ -f "$ROOT/$SCREEN_GRUB" ] && [ "$(ply_theme_of "$ROOT/$PLY_CONF")" = "$SCREEN_NAME" ] || return 1
-    for _sx in $(screen_extras "$(screen_family "$1")"); do screen_extra_text "$_sx" > "$TMP/extra"; cmp -s "$TMP/extra" "$ROOT/$_sx" || return 1; done
     [ "$1" != void ] || [ "$(marked "$ROOT/$RC_LOCAL" "$QUIET_MARK")" = "$(rc_local_want)" ] || return 1
-    for _sf in spark-shell-quiet.plymouth entry.png bullet.png; do [ "$(sha256_of "$ROOT/$SCREEN_DIR/$_sf" 2>/dev/null)" = "$(screen_sum "$_sf")" ] || return 1; done
-    for _sl in en pt_BR es; do
-        [ "$(sha256_of "$ROOT/$SCREEN_DIR/throbber-0001.png" 2>/dev/null)" = "$(screen_sum "$_sl/throbber-0001.png")" ] || continue
-        for _sn in 2 3 4 5 6 7; do [ "$(sha256_of "$ROOT/$SCREEN_DIR/throbber-000$_sn.png")" = "$(screen_sum "$_sl/throbber-000$_sn.png")" ] || return 1; done
-        grub_screen "$_sl" > "$TMP/grubs"; cmp -s "$TMP/grubs" "$ROOT/$SCREEN_GRUB" || return 1
+    [ "$1" != void ] || [ "$(marked "$ROOT/etc/rc.conf" "$ERRS_MARK")" = "$(errs_want)" ] || return 1
+    for _sf in spark-shell-quiet.plymouth entry.png bullet.png throbber-0001.png; do [ "$(sha256_of "$ROOT/$SCREEN_DIR/$_sf" 2>/dev/null)" = "$(screen_sum "$_sf")" ] || return 1; done
+    for _sl in en pt_BR es; do   # the language: the GRUB lines it wrote
+        grub_screen "$_sl" > "$TMP/grubs"; cmp -s "$TMP/grubs" "$ROOT/$SCREEN_GRUB" || continue
+        for _sx in $(screen_extras "$(screen_family "$1")"); do screen_extra_text "$_sx" "$_sl" > "$TMP/extra"; cmp -s "$TMP/extra" "$ROOT/$_sx" || return 1; done
         case $(sha256_of "$ROOT/$SCREEN_DIR/lock.png") in
             "$(screen_sum "$_sl/lock.png")") echo "$_sl lock" ;;
             "$(screen_sum "$_sl/lock-unlock.png")") echo "$_sl unlock" ;;
@@ -882,24 +927,37 @@ screen_whole() {   # screen_whole SHAPE -> LANG WORDS of the boot screen in plac
     done
     return 1
 }
+screen_out_list() {   # -> what off takes out of the boot screen, root's files by name
+    _sxl=''; for _sx in $(screen_extras all); do [ ! -e "$ROOT/$_sx" ] || _sxl="$_sxl/$_sx, "; done
+    [ -z "$(marked "$ROOT/etc/rc.conf" "$ERRS_MARK")" ] || _sxl="$_sxl/etc/rc.conf, "
+    echo "/$SCREEN_DIR, /$SCREEN_GRUB, $_sxl the Theme line of /$PLY_CONF back"
+}
 screen_traces() {   # -> true when a file of the boot screen's is there (also one half made)
     [ -e "$ROOT/$SCREEN_DIR" ] || [ -L "$ROOT/$SCREEN_DIR" ] || [ -e "$ROOT/$SCREEN_GRUB" ] || [ -e "$ROOT/$PLY_CONF.spark-shell-orig" ] || [ -e "$ROOT/$PLY_CONF.spark-shell-none" ] && return 0
     for _sx in $(screen_extras all); do [ ! -e "$ROOT/$_sx" ] || return 0; done
     [ -z "$(marked "$ROOT/$RC_LOCAL" "$QUIET_MARK")" ] || return 0
+    [ -z "$(marked "$ROOT/etc/rc.conf" "$ERRS_MARK")" ] || return 0
     [ ! -f "$PLY_ALT" ] || return 0
     return 1
 }
 screen_put() {   # screen_put LANG WORDS FAMILY -- the theme, the GRUB lines, the family's files and the Theme= line, each checked where root alone writes; false, all put back and said, when the theme read back is not ours
+    if [ "$3" = void ]; then   # the way out of a failed start first, read back; no splash without it
+        if errs_text > "$TMP/rcconf"; then cmp -s "$TMP/rcconf" "$ROOT/etc/rc.conf" || root_put "$TMP/rcconf" "$ROOT/etc/rc.conf"; fi
+        [ "$(marked "$ROOT/etc/rc.conf" "$ERRS_MARK")" = "$(errs_want)" ] || { row todo quiet "$(tl 'boot screen: the rebuild failed, all put back')"; acting=0; return 1; }
+    fi
     _sd=$ROOT/$SCREEN_DIR
     root_do rm -rf "$_sd"   # a folder of ours, or a link someone left there: never followed
     root_do mkdir -p "$_sd" && root_do chmod 0755 "$_sd" 2>/dev/null || :
-    for _sf in spark-shell-quiet.plymouth entry.png bullet.png "$1/throbber-0001.png" "$1/throbber-0002.png" "$1/throbber-0003.png" "$1/throbber-0004.png" "$1/throbber-0005.png" "$1/throbber-0006.png" "$1/throbber-0007.png"; do
-        root_swap "$REPO/asset/boot/$_sf" "$_sd/${_sf#*/}" 0644 "$(screen_sum "$_sf")"
+    for _sf in spark-shell-quiet.plymouth entry.png bullet.png throbber-0001.png; do
+        root_swap "$REPO/asset/boot/$_sf" "$_sd/$_sf" 0644 "$(screen_sum "$_sf")"
     done
     _lk=$1/lock.png; [ "$2" = lock ] || _lk=$1/lock-unlock.png
     root_swap "$REPO/asset/boot/$_lk" "$_sd/lock.png" 0644 "$(screen_sum "$_lk")"
     grub_screen "$1" > "$TMP/grubs"; root_swap "$TMP/grubs" "$ROOT/$SCREEN_GRUB" 0755 "$(sha256_of "$TMP/grubs")"
-    for _sx in $(screen_extras "$3"); do screen_extra_text "$_sx" > "$TMP/extra"; root_swap "$TMP/extra" "$ROOT/$_sx" 0644 "$(sha256_of "$TMP/extra")"; done
+    for _sx in $(screen_extras "$3"); do
+        _sm=0644; [ "$_sx" != "$PANIC_SCRIPT" ] || _sm=0755
+        screen_extra_text "$_sx" "$1" > "$TMP/extra"; root_swap "$TMP/extra" "$ROOT/$_sx" "$_sm" "$(sha256_of "$TMP/extra")"
+    done
     if [ "$3" = void ]; then   # our one marked line, before a last exit 0; the file's other lines and its mode as they are
         rc_local_want > "$TMP/l"; marked_text "$ROOT/$RC_LOCAL" "$QUIET_MARK" "$TMP/l" exit > "$TMP/f"; cmp -s "$TMP/f" "$ROOT/$RC_LOCAL" || root_put "$TMP/f" "$ROOT/$RC_LOCAL"
     fi
@@ -965,15 +1023,15 @@ screen_apply() {   # screen_apply SHAPE -- quiet boot's new form, whole; false w
     _spk=''; for _sp in $PKG_BOOT; do pkg_installed "$_sp" || _spk="$_spk $_sp"; done
     # shellcheck disable=SC2086
     if [ -n "$_spk" ] && ! pkg_install_on $_spk; then row todo quiet "$(tl 'boot screen: the packages could not be installed (%s)' "${_spk# }")"; acting=0; return 0; fi
-    for _sf in spark-shell-quiet.plymouth entry.png bullet.png "$_slang/grub.txt" "$_slang/lock.png" "$_slang/lock-unlock.png" "$_slang/throbber-0001.png" "$_slang/throbber-0002.png" "$_slang/throbber-0003.png" "$_slang/throbber-0004.png" "$_slang/throbber-0005.png" "$_slang/throbber-0006.png" "$_slang/throbber-0007.png"; do
+    for _sf in spark-shell-quiet.plymouth entry.png bullet.png "$_slang/grub.txt" "$_slang/lock.png" "$_slang/lock-unlock.png" "$_slang/panic.txt" throbber-0001.png; do
         [ "$(sha256_of "$REPO/asset/boot/$_sf" 2>/dev/null)" = "$(screen_sum "$_sf")" ] && continue
         row todo quiet "$(tl 'boot screen: asset/boot/%s is not as released' "$_sf")"; acting=0; return 0
     done
     _sold=0; ! boot_on "$1" || _sold=1
     pending_add image; pending_add grub   # before a file changes
     plain_keep "$1"
-    plain_put "$1" || { screen_undo "$1" "$_sold" kept; row todo quiet "boot: the change touched more than spark-shell's words, all put back"; acting=0; return 0; }
-    screen_put "$_slang" "$_swords" "$_sfam" || { screen_undo "$1" "$_sold" kept; return 0; }
+    plain_put "$1" || { screen_undo "$1" "$_sold" kept; errs_off; row todo quiet "boot: the change touched more than spark-shell's words, all put back"; acting=0; return 0; }
+    screen_put "$_slang" "$_swords" "$_sfam" || { screen_undo "$1" "$_sold" kept; errs_off; return 0; }
     _sbad="$(tl 'boot screen: the rebuild failed, all put back')"
     _sim=0
     if boot_rebuild image && _sim=1 && images_ours "$_sfam" && boot_rebuilt grub; then   # the image read back: our theme in it
@@ -982,6 +1040,7 @@ screen_apply() {   # screen_apply SHAPE -- quiet boot's new form, whole; false w
     fi
     rm -f "$TMP/screen.redo"; [ "$_sim" = 0 ] || screen_built "$_sfam" > "$TMP/screen.redo" 2>/dev/null || :   # the images on wrote: rebuilt without our files and read back
     screen_back; screen_undo "$1" "$_sold" || :   # an image rebuild that fails here has its own row: what stays pending
+    errs_off
     rm -f "$TMP/screen.redo"; row todo quiet "$_sbad"; acting=0
 }
 grub_holds() {   # the new grub.cfg holds our part exactly once and passes GRUB's own script check
@@ -1106,6 +1165,8 @@ check_quiet() {
         if [ -n "$_cw" ] && screen_traces; then say="$say, $(tl 'the boot screen no longer fits: %s' "${_cw#boot screen: }")"; st=fail; rem=$(tl 'spark-shell quiet boot on again, or off')
         elif [ -n "$_cw" ]; then :   # left alone, as on said
         elif [ -d "$ROOT/$SCREEN_DIR" ] && [ ! -r "$ROOT/$SCREEN_DIR/throbber-0001.png" ]; then say="$say, $(tl 'the boot screen not read')"; [ "$st" = fail ] || { st=warn; wrem=$(tl 'spark-shell check as root reads it'); }
+        elif [ "$shape" = void ] && [ -e "$ROOT/$SCREEN_DIR" ] && [ "$(marked "$ROOT/etc/rc.conf" "$ERRS_MARK")" != "$(errs_want)" ]; then
+            say="$say, $(tl "the boot screen, and /etc/rc.conf lost spark-shell's lines for a failed start")"; [ "$st" = fail ] || { st=warn; wrem=$(tl 'spark-shell quiet boot on again, or off'); }
         elif [ -z "$_ch" ]; then say="$say, $(tl 'the boot screen not whole')"; st=fail
         elif [ "$(screen_words)" = unknown ]; then say="$say, $(tl 'the boot screen, /etc/crypttab not read')"; [ "$st" = fail ] || { st=warn; wrem=$(tl 'spark-shell check as root reads it'); }
         elif [ "$(screen_words)" != "${_ch#* }" ]; then say="$say, $(tl "the boot screen's disk words no longer fit /etc/crypttab")"; st=fail; rem=$(tl 'spark-shell quiet boot on again, or off')

@@ -1,0 +1,2 @@
+falta el disco del sistema: %s
+para ver la causa, escribe: echo "$REASON"

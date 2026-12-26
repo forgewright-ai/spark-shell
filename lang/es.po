@@ -13299,11 +13299,20 @@ msgstr "boot: root no encontró ninguna entrada en /boot/loader/entries"
 msgid "quiet words (the boot entries not read without root)"
 msgstr "palabras de arranque silencioso (las entradas de arranque no se leen sin root)"
 
-msgid "boot: plymouth's earlier theme was not recorded, so the system picks its own again"
-msgstr "boot: el tema anterior de plymouth no se registró, así que el sistema elige el suyo otra vez"
+msgid "boot screen: plymouth still lists the theme, files kept"
+msgstr "pantalla de arranque: plymouth todavía lista el tema, archivos guardados"
 
-msgid "boot screen: plymouth still lists its theme, so its files stay -- spark-shell quiet boot off again"
-msgstr "pantalla de arranque: plymouth todavía lista su tema, así que sus archivos se quedan -- spark-shell quiet boot off otra vez"
+msgid "boot screen: the system picks the theme again"
+msgstr "pantalla de arranque: el sistema elige el tema otra vez"
+
+msgid "boot screen: left alone, /etc/rc.conf would not parse with the lines for a failed start"
+msgstr "pantalla de arranque: se deja como está, /etc/rc.conf no se podría leer con las líneas para un arranque que falla"
+
+msgid "boot screen: left alone, /etc/rc.conf defines emergency_shell"
+msgstr "pantalla de arranque: se deja como está, /etc/rc.conf define emergency_shell"
+
+msgid "the boot screen, and /etc/rc.conf lost spark-shell's lines for a failed start"
+msgstr "la pantalla de arranque, y /etc/rc.conf perdió las líneas de spark-shell para un arranque que falla"
 
 msgid "boot entries not read"
 msgstr "entradas de arranque no leídas"
