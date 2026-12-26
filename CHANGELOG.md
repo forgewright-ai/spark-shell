@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.242
 
 - Changing the text size keeps the titles of open windows whole.
 - `spark-shell on` prints less. `on desktop`, `on login` and
