@@ -52,6 +52,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import zlib
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "test"))
@@ -73,8 +74,8 @@ def ok(cond, what, detail=""):
 
 
 def wait_for(read, description, seconds=15):
-    end = time.time() + seconds
-    while time.time() < end:
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
         value = read()
         if value:
             return value
@@ -470,7 +471,6 @@ def round_in(palette, binary, evidence):
                 time.sleep(0.02)
             time.sleep(0.2)
             button(False)
-            time.sleep(0.6)
 
         def keys(*names):
             for name in names:
@@ -534,14 +534,28 @@ def round_in(palette, binary, evidence):
                 release()
             return (done.stdout + done.stderr).strip()
 
-        def capture(name):
+        def capture(name, ready=None):
+            """A strip can move before the pad is drawn. Keep the very frame the check reads."""
             nonlocal shots
             shots += 1
             name = "%s-%02d-%s" % (palette, shots, name)
-            raw = root / (name + ".ppm")   # read here, then gone with the round's folder: the evidence keeps the PNG
-            subprocess.run(["grim", "-t", "ppm", "-o", "HEADLESS-1", str(raw)], env=env, check=True)
-            subprocess.run(["grim", "-o", "HEADLESS-1", str(evidence / (name + ".png"))], env=env, check=True)
-            return ppm(raw)
+            raw = root / "screen.ppm"
+
+            def frame():
+                subprocess.run(["grim", "-t", "ppm", "-o", "HEADLESS-1", str(raw)], env=env, check=True, timeout=5)
+                img = ppm(raw)
+                return img if ready is None or ready(img) else None
+
+            def chunk(kind, data):
+                return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+            img = wait_for(frame, name + " drawn", seconds=5)
+            w, h, pixels = img
+            rows = b"".join(b"\0" + pixels[i:i + 3 * w] for i in range(0, len(pixels), 3 * w))
+            header = struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)
+            (evidence / (name + ".png")).write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
+                                                   + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+            return img
 
         def grab(x, y, w, h):
             raw = root / "grab.ppm"
@@ -832,8 +846,16 @@ def round_in(palette, binary, evidence):
         wait_for(lambda: area()[0] == dock and reaches("bottom"), "the pad docked at the left edge", seconds=8)
         ok(on_pad(b), "a drag from an icon brings no window back")
         ok(True, "dropped at the left edge, it docks there as a column and keeps its strip: the area starts %d px in" % dock)
-        img = capture("left")
-        column = [r for r in runs_column(img, gap + 3, body, 6) if r[1] >= TOOL]
+
+        def left_column(img):
+            return [r for r in runs_column(img, gap + 3, body, 6) if r[1] >= TOOL]
+
+        def docked(pic):
+            # The last drag frame can still reach the probe line. Its edge is not at the dock's gap.
+            return any((gap, TOOL) in runs(pic, y, (lit,), 6, 0, gap + TOOL + 1) for y, _ in left_column(pic))
+
+        img = capture("left", docked)
+        column = left_column(img)
         col_h = LEAD + TOOL + 1 + CTL    # one icon in a column: the grip's room over its cell, hide under it
         ok(len(column) == 1 and column[0][1] == col_h, "the column's color stands at the left edge: the grip's room, its cell and hide under it, %d px high" % col_h,
            runs_column(img, gap + 3, body, 6)[:6])
@@ -849,9 +871,7 @@ def round_in(palette, binary, evidence):
         # 8. Super+minus: the keyboard on the pad, the newest picked; its edge is the accent while it has the keys,
         #    but where the picked cell, lit whole, reaches the pad's sides; Enter brings the window back
         shell("desktop", "pad", "keys")
-        settle(lambda: near(pixel(grab(gap, col_top, 1, 1), 0, 0), accent, 6), 5)
-        time.sleep(0.5)
-        img = capture("keys")
+        img = capture("keys", lambda pic: near(pixel(pic, gap, col_top), accent, 6))
         off = edge_off(img, (gap, col_top, TOOL, col_h), accent)
         picked = [p for p in off if col_top + LEAD <= p[1] < col_top + LEAD + TOOL and near(pixel(img, *p), lit, 6)]
         ok(off == picked and len(off) <= 2 * TOOL and near(pixel(img, gap + 1, col_top + 1), ground, 6),
@@ -880,8 +900,6 @@ def round_in(palette, binary, evidence):
         wait_for(pad_pid, "spark-winpad started for four")
         four_w = LEAD + 4 * TOOL + 1 + CTL
         settle(lambda: bottom() == row_floor)
-        move(W // 2, 300)
-        time.sleep(0.8)
 
         def pad_box(img):
             """The pad at the bottom, as the screen shows it: its left, its top, its width and its height. Its last
@@ -893,35 +911,42 @@ def round_in(palette, binary, evidence):
             col = next((r for r in runs_column(img, row[0] + 2, body, 6, H - 400, H - gap) if r[0] + r[1] == H - gap), None)
             return (row[0], col[0], row[1], col[1]) if col else None
 
-        img = capture("four")
-        box = pad_box(img)
+        def bottom_picture(name, width, height):
+            def drawn(pic):
+                box = pad_box(pic)
+                return box and abs(box[2] - width) <= 1 and box[3] == height
+
+            move(W // 2, 300)
+            img = capture(name, drawn)
+            return img, pad_box(img)
+
+        img, box = bottom_picture("four", four_w, ROW)
         ok(box and abs(box[2] - four_w) <= 1 and box[3] == ROW, "four icons in a row, %d px wide and %d high" % (four_w, ROW), box)
         left, top = (box[0], box[1]) if box else ((W - four_w) // 2, H - gap - ROW)
+        placed = len(places())
         drag((left - 3, top - 3), 0, -(TOOL + 4))
         two = 2 * TOOL                   # two rows of icons, the grip's room at their left
         settle(lambda: bottom() == floor - two - gap)
         ok(bottom() == floor - two - gap, "resized from its top left corner to two rows, it keeps a strip as thick: %d px and the gap" % two, (floor - bottom(), area()))
-        move(W // 2, 300)
-        time.sleep(0.8)
-        img = capture("two-rows")
-        box = pad_box(img)
         two_w = LEAD + 2 * TOOL + 1 + CTL
+        img, box = bottom_picture("two-rows", two_w, two)
         ok(box and abs(box[2] - two_w) <= 1 and box[3] == two, "the four in two rows of two, %d by %d px" % (two_w, two), box)
-        said = places()[-1] if places() else []
+        # The pad draws and asks the shell to save its size independently.
+        said = wait_for(lambda: places()[placed:], "the resize request", seconds=5)[-1]
         ok(len(said) == 8 and said[3:5] == ["bottom", "center"] and int(said[7]) >= two,
            "the pad asks spark-shell to keep its height: desktop pad place ... %s" % (said[7] if len(said) == 8 else "?"), said)
-        kept = (settings / "config").read_text()
-        ok(("WINPAD_HEIGHT=%s" % said[7]) in kept if len(said) == 8 else False, "and spark-shell keeps it, WINPAD_HEIGHT", [ln for ln in kept.splitlines() if ln.startswith("WINPAD_")])
+
+        def saved_height():
+            return "WINPAD_HEIGHT=" + said[7] in (settings / "config").read_text().splitlines()
+
+        ok(len(said) == 8 and settle(saved_height, 5), "and spark-shell keeps it, WINPAD_HEIGHT",
+           [ln for ln in (settings / "config").read_text().splitlines() if ln.startswith("WINPAD_")])
 
         # 11. shrunk from its left side until the foots fold into one icon, the app with the most windows first
         left, top = (box[0], box[1]) if box else ((W - two_w) // 2, H - gap - two)
         cell_x = left + LEAD             # the cells: past the grip's room, from the pad's top
         drag((left - 3, top + TOOL), TOOL - 6, 0)
-        move(W // 2, 300)
-        time.sleep(0.8)
-        img = capture("group")
-        box = pad_box(img)
-        one_w = LEAD + TOOL + 1 + CTL
+        img, box = bottom_picture("group", one_w, two)
         ok(box and abs(box[2] - one_w) <= 1 and box[3] == two, "shrunk to one column of two cells, %d by %d px" % (one_w, two), box)
         ok(all(on_pad(c.pid) for c in group), "every window still waits on the pad")
         left, top = (box[0], box[1]) if box else ((W - one_w) // 2, H - gap - two)
@@ -1002,18 +1027,13 @@ def round_in(palette, binary, evidence):
 
         # 12. made big enough again, the group opens back into its icons
         drag((left - 3, top + TOOL), -(TOOL + 6), 0)
-        move(W // 2, 300)
-        time.sleep(0.8)
-        img = capture("ungrouped")
-        box = pad_box(img)
+        img, box = bottom_picture("ungrouped", two_w, two)
         ok(box and abs(box[2] - two_w) <= 1 and box[3] == two and
            all(count_is(badge_at(img, box[0] + LEAD + i * TOOL, box[1] + j * TOOL), 1) for i in range(2) for j in range(2)),
            "widened again to two columns, the group opens back into its four icons, each its own window's badge", box)
         left, top = (box[0], box[1]) if box else ((W - two_w) // 2, H - gap - two)
         drag((left - 3, top + TOOL), TOOL - 6, 0)
-        move(W // 2, 300)
-        time.sleep(0.8)
-        box = pad_box(capture("group-again"))
+        img, box = bottom_picture("group-again", one_w, two)
         left, top = (box[0], box[1]) if box else ((W - one_w) // 2, H - gap - two)
         cell_x = left + LEAD
 
@@ -1127,11 +1147,13 @@ def round_in(palette, binary, evidence):
         ok(bottom() == band_floor, "with the band on (%s) the strip is the band and the row, %d px, and the gap%s"
            % (said, BAND + TOOL, ", over the bar" if bar else ""), (edge, area()))
         move(W // 2, 200)
-        time.sleep(0.6)
-        img = capture("band")
         band_y = edge - gap - TOOL - BAND   # the pad's top: the band, the row under it
         # the band's own color on its first row inside the edge, over its word: from the pad's left to its right
-        top_runs = [r for r in runs(img, band_y + 1, (band,), 6) if r[0] <= W // 2 < r[0] + r[1]]
+        def band_row(pic):
+            return [r for r in runs(pic, band_y + 1, (band,), 6) if r[0] <= W // 2 < r[0] + r[1]]
+
+        img = capture("band", band_row)
+        top_runs = band_row(img)
         left = top_runs[0][0] - 1 if top_runs else (W - want_w) // 2
         down = runs_column(img, left + 3, (band,), 6, band_y, band_y + BAND + TOOL)
         off = edge_off(img, (left, band_y, want_w, BAND + TOOL), lit)
@@ -1159,11 +1181,14 @@ def round_in(palette, binary, evidence):
         settle(lambda: bottom() == edge - gap - titled - GAP)
         ok(bottom() == edge - gap - titled - GAP, "titles (%s): a strip of a titled row, %d px, and the gap" % (said, titled), (edge, area()))
         move(W // 2, 200)
-        time.sleep(0.8)
-        img = capture("titles")
         top = edge - gap - titled
         titled_w = LEAD + 2 * SLOT + 1 + CTL
-        row = [r for r in runs(img, top + titled - 3, body, 6) if r[1] >= 2 * SLOT]
+
+        def titled_row(pic):
+            return [r for r in runs(pic, top + titled - 3, body, 6) if r[1] >= 2 * SLOT]
+
+        img = capture("titles", titled_row)
+        row = titled_row(img)
         ok(len(row) == 1 and abs(row[0][1] - titled_w) <= 1, "the grip's room, two titled slots of %d px and hide's, %d px wide" % (SLOT, titled_w),
            runs(img, top + titled - 3, body, 6)[:6])
         left = row[0][0] if row else (W - titled_w) // 2
