@@ -3359,6 +3359,42 @@ L theme test >/dev/null
     && [ ! -e "$H/root/etc/systemd" ] && ok "theme test (runit): one marked line at the end of /etc/rc.local, no unit" || bad "rc.local line" "$(cat "$H/root/etc/rc.local")"
 ck=$(L check || true)
 printf '%s\n' "$ck" | grep -q '^ok     theme        test:' && ok "check (runit): the theme row is ok" || bad "check runit" "$(printf '%s\n' "$ck" | grep theme)"
+# two accounts (#513): A set the palette at boot; B, with a theme of its own, leaves it at update; A's update still
+# sets it; B's typed theme takes it
+HB=$H/pb; mkdir -p "$HB/.config/spark-shell/themes"
+sed 's/^THEME_ANSI_1=.*/THEME_ANSI_1=#ff0000/' "$HOME/.config/spark-shell/themes/test.env" > "$HB/.config/spark-shell/themes/other.env"
+printf 'THEME=other\n' > "$HB/.config/spark-shell/config"
+LPB() { HOME=$HB XDG_CONFIG_HOME=$HB/.config XDG_STATE_HOME=$HB/.local/state XDG_DATA_HOME=$HB/.local/share PATH=$H/lx:$PATH sh "$SH" "$@" </dev/null 2>&1 || :; }
+cp "$H/root/etc/rc.local" "$H/rc.local.a"; cp "$H/root/sys/module/vt/parameters/default_red" "$H/red.a"; : > "$H/log"
+out=$(export SPARK_SHELL_UPDATING=1; LPB on terminal --yes)
+[ -f "$HB/.config/spark-shell/console-colors.rgb" ] && cmp -s "$H/root/etc/rc.local" "$H/rc.local.a" && cmp -s "$H/root/sys/module/vt/parameters/default_red" "$H/red.a" \
+    && ! grep -q setvtrgb "$H/log" && ! printf '%s\n' "$out" | grep -Eq '^(ok|todo|would) +palette ' \
+    && ok "second_account_update_leaves_the_boot_palette: B's update writes its own console files, leaves /etc/rc.local and the consoles' colors, runs no setvtrgb, says no row" || bad "second_account_update_leaves_the_boot_palette" "$out log: $(cat "$H/log") before: $(cat "$H/rc.local.a") after: $(cat "$H/root/etc/rc.local")"
+out=$(LPB check); printf '%s\n' "$out" | grep -q '^ok     theme        other:' \
+    && ok "second_account_check_theme_has_no_fail: B's check does not fail A's palette at boot" || bad "second_account_check_theme_has_no_fail" "$(printf '%s\n' "$out" | grep theme)"
+cp "$H/rc.local.orig" "$H/root/etc/rc.local"; echo 0 > "$H/root/sys/module/vt/parameters/default_red"; : > "$H/log"
+out=$(export SPARK_SHELL_UPDATING=1; L on terminal --yes 2>&1 || :)
+grep -q "^\[ -f '$HOME/.config/spark-shell/console-colors.rgb' \] && setvtrgb '$HOME/.config/spark-shell/console-colors.rgb' #spark-shell-palette#\$" "$H/root/etc/rc.local" \
+    && grep -qx "setvtrgb $HOME/.config/spark-shell/console-colors.rgb" "$H/log" \
+    && ok "owner_update_sets_the_boot_palette: A's update puts its line in /etc/rc.local again and its colors on the consoles" || bad "owner_update_sets_the_boot_palette" "$out $(cat "$H/log") $(cat "$H/root/etc/rc.local")"
+: > "$H/log"; out=$(LPB theme other)
+grep -q "^\[ -f '$HB/.config/spark-shell/console-colors.rgb' \] && setvtrgb '$HB/.config/spark-shell/console-colors.rgb' #spark-shell-palette#\$" "$H/root/etc/rc.local" \
+    && [ "$(grep -c ' #spark-shell-palette#$' "$H/root/etc/rc.local")" = 1 ] && grep -qx "setvtrgb $HB/.config/spark-shell/console-colors.rgb" "$H/log" \
+    && ok "second_account_typed_theme_takes_the_boot_palette: B's theme other puts B's line in /etc/rc.local and B's colors on the consoles" || bad "second_account_typed_theme_takes_the_boot_palette" "$out $(cat "$H/log") $(cat "$H/root/etc/rc.local")"
+L theme test >/dev/null
+# THEME=none at on: B's leaves A's palette at boot; A's own removes it
+printf 'THEME=none\n' > "$HB/.config/spark-shell/config"; cp "$H/root/etc/rc.local" "$H/rc.local.a"; cp "$H/root/sys/module/vt/parameters/default_red" "$H/red.a"; : > "$H/log"
+out=$(LPB on terminal --yes)
+cmp -s "$H/root/etc/rc.local" "$H/rc.local.a" && cmp -s "$H/root/sys/module/vt/parameters/default_red" "$H/red.a" && ! grep -q setvtrgb "$H/log" \
+    && ! printf '%s\n' "$out" | grep -Eq '^(ok|todo|would) +palette ' \
+    && ok "second_account_none_leaves_the_boot_palette: B's on with THEME=none leaves A's line in /etc/rc.local and the consoles' colors, runs no setvtrgb, says no palette row" || bad "second_account_none_leaves_the_boot_palette" "$out log: $(cat "$H/log") after: $(cat "$H/root/etc/rc.local")"
+out=$(LPB check); ! printf '%s\n' "$out" | grep -q '^FAIL   theme ' \
+    && ok "second_account_none_check_has_no_fail: B's check with THEME=none does not fail A's palette at boot" || bad "second_account_none_check_has_no_fail" "$(printf '%s\n' "$out" | grep theme)"
+sed -i.bak 's/^THEME=.*/THEME=none/' "$HOME/.config/spark-shell/config"; : > "$H/log"
+out=$(L on terminal --yes 2>&1 || :)
+cmp -s "$H/root/etc/rc.local" "$H/rc.local.orig" && grep -qx 'setvtrgb vga' "$H/log" \
+    && ok "owner_none_removes_the_boot_palette: A's on with THEME=none takes its line out of /etc/rc.local and puts the default colors back" || bad "owner_none_removes_the_boot_palette" "$out log: $(cat "$H/log") after: $(cat "$H/root/etc/rc.local")"
+rm -rf "$HB" "$H/rc.local.a" "$H/red.a" "$HOME/.config/spark-shell/config.bak"
 L theme none >/dev/null
 cmp -s "$H/root/etc/rc.local" "$H/rc.local.orig" && ok "theme none (runit): /etc/rc.local byte for byte as it was" || bad "rc.local back" "$(cat "$H/root/etc/rc.local")"
 printf '#!/bin/sh\necho hello\nexit 0' > "$H/root/etc/rc.local"; cp "$H/root/etc/rc.local" "$H/rc.local.orig"   # a last line with no newline
@@ -13237,6 +13273,21 @@ login screen: removed' ] && [ -z "$_lrg" ] && printf '%s\n' "$_lrd" | grep -qxF 
     out=$(LB on --yes)
     all_on && ! printf '%s\n' "$out" | grep -Eq '^(todo|ok|would) +(quiet|login) ' && ok "second_account_on_leaves_all_three: B's plain on leaves them, no row" || bad "second_account_on_leaves_all_three" "$out $(all_said)"
     out=$(LB check); ! printf '%s\n' "$out" | grep -Eq '^FAIL +(quiet|login) ' && ok "second_account_check_has_no_fail: B's check fails neither the login screen nor the quiet login and boot" || bad "second_account_check_has_no_fail" "$(printf '%s\n' "$out" | grep -E 'quiet|login')"
+    # B's quiet row reads the computer's quiet login and boot, as A's does, and stays ok with no remedy
+    quiet_row() { printf '%s\n' "$1" | grep '^[a-zA-Z]* *quiet ' || :; }
+    _qb=$(quiet_row "$(LB check)"); _qa=$(quiet_row "$(LC check 2>&1 || :)")
+    [ "$_qb" = 'ok     quiet        login quiet, boot quiet' ] && [ "$_qa" = "$_qb" ] \
+        && ok "second_account_quiet_row_names_the_computer: B's check says the quiet login and boot A set up are on, as A's does" || bad "second_account_quiet_row_names_the_computer" "B: $_qb A: $_qa"
+    LC quiet boot off >/dev/null 2>&1 || :
+    _qb=$(quiet_row "$(LB check)"); _qa=$(quiet_row "$(LC check 2>&1 || :)")
+    [ "$_qb" = 'ok     quiet        login quiet, boot loud' ] && [ "$_qa" = "$_qb" ] \
+        && ok "second_account_quiet_row_follows_the_owner: A turns the quiet boot off, B's row says boot loud" || bad "second_account_quiet_row_follows_the_owner" "B: $_qb A: $_qa"
+    LC quiet boot on --yes >/dev/null 2>&1 || :; echo 'linux /vmlinuz' > "$H/root/boot/grub/grub.cfg"
+    _qb=$(quiet_row "$(LB check)"); _qa=$(quiet_row "$(LC check 2>&1 || :)")
+    [ "$_qb" = 'ok     quiet        login quiet, boot loud (grub.cfg lacks the quiet line)' ] \
+        && [ "$_qa" = 'FAIL   quiet        login quiet, boot loud (grub.cfg lacks the quiet line) -- spark-shell on (sudo once)' ] \
+        && ok "second_account_quiet_row_never_fails: a grub.cfg without the quiet line fails A's row with its remedy; B's stays ok, no remedy" || bad "second_account_quiet_row_never_fails" "B: $_qb A: $_qa"
+    echo 'linux /vmlinuz quiet loglevel=3' > "$H/root/boot/grub/grub.cfg"; all_on || bad "two accounts: A's quiet boot back" "$(all_said)"
     out=$(LB on login --yes)
     all_on && grep -q '^LOGIN=yes$' "$HB/.config/spark-shell/config" && ok "second_account_on_login_keeps_the_look: B's on login on A's login screen keeps A's font, text size, screens and record" || bad "second_account_on_login_keeps_the_look" "$out $(all_said)"
     out=$(LB check); ! printf '%s\n' "$out" | grep -q '^FAIL   login ' && ok "second_account_check_after_on_login: B's check says A's login screen is in place" || bad "second_account_check_after_on_login" "$(printf '%s\n' "$out" | grep login)"

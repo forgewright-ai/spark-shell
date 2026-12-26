@@ -2,8 +2,6 @@
 
 ## vnext
 
-- In Portuguese and Spanish, `spark-shell on` and `spark-shell check`
-  say their rows' status words and labels in the person's language.
 - `spark-shell on` prints less. `on desktop`, `on login` and
   `on terminal` show the same screen of parts as a plain `on` before
   they ask, in place of their lists of packages and changes. A run no
@@ -22,6 +20,17 @@
   read the firewall's status, when the run would write it. When
   nftables, pkexec, polkit, bluez or PipeWire is not installed yet, it
   names the step that waits for it, in place of a todo or skip row.
+
+## v0.239.1
+
+- In Portuguese and Spanish, `spark-shell on` and `spark-shell check`
+  say their rows' status words and labels in the person's language.
+- `spark-shell check` in an account that never chose a quiet login or
+  a quiet boot says whether the computer has them on, and never fails
+  on them.
+- An update or `spark-shell on` from an account that did not set the
+  console colors at boot leaves them as they are. `spark-shell theme
+  NAME` from that account still sets them.
 
 ## v0.239
 

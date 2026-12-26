@@ -246,7 +246,7 @@ boot_off() {   # spark-shell's boot traces out, per shape found, then the rebuil
 }
 
 console_apply() {   # after the renders: the palette at boot, the font, a quiet login and boot; macOS: the profile
-    palette_boot
+    if palette_mine; then palette_boot; fi   # another account's palette at boot stays as it is, with no row; theme NAME takes it
     terminal_apply
     font_apply
     if [ "$QUIET_LOGIN" = yes ] || config_chose QUIET_LOGIN; then login_apply; fi   # an account that never chose leaves the computer's as it is, with no row
@@ -312,7 +312,9 @@ check_quiet() {
     st=ok; say=''
     if [ "$QUIET_LOGIN" = yes ]; then
         if login_quiet; then say="login quiet"; else say="login loud"; st=fail; fi
-    elif config_chose QUIET_LOGIN && login_traces; then say=$(in_english tl 'login still quiet (QUIET_LOGIN=no)'); st=fail
+    elif config_chose QUIET_LOGIN; then
+        if login_traces; then say=$(in_english tl 'login still quiet (QUIET_LOGIN=no)'); st=fail; else say="login loud"; fi
+    elif login_quiet; then say="login quiet"   # an account that never chose: the computer's state, never a FAIL of this account's
     else say="login loud"; fi
     shape=$(boot_shape); kind=$(boot_kind "$shape")
     if [ "$QUIET_BOOT" = yes ]; then
@@ -332,6 +334,10 @@ check_quiet() {
     elif config_chose QUIET_BOOT && { [ -e "$ROOT/$GRUB_DROPIN" ] || [ -e "$ROOT/$CMDLINE_DROPIN" ] || pending_has grub || pending_has uki \
          || [ -n "$(marked "$ROOT/etc/default/grub" "$QUIET_MARK")$(marked "$ROOT/etc/rc.conf" "$QUIET_MARK")" ]; }; then
         say="$say, $(in_english tl 'boot still quiet (QUIET_BOOT=no)')"; st=fail
+    elif ! config_chose QUIET_BOOT && boot_quiet "$shape"; then   # never chose: the computer's state, never a FAIL of this account's
+        if [ "$kind" = grub ] && [ -r "$ROOT/boot/grub/grub.cfg" ] && ! grep -q 'loglevel=3' "$ROOT/boot/grub/grub.cfg"; then say="$say, boot loud (grub.cfg lacks the quiet line)"
+        elif [ -r "$ROOT/proc/cmdline" ] && ! grep -q 'loglevel=3' "$ROOT/proc/cmdline"; then say="$say, boot quiet after a reboot"
+        else say="$say, boot quiet"; fi
     else say="$say, boot loud"; fi
     case $st in
         ok) chk quiet ok "$say" ;;
