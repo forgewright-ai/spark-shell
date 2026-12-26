@@ -1,8 +1,7 @@
 # Changelog
 
-## v0.242
+## vnext
 
-- Changing the text size keeps the titles of open windows whole.
 - `spark-shell on` prints less. `on desktop`, `on login` and
   `on terminal` show the same screen of parts as a plain `on` before
   they ask, in place of their lists of packages and changes. A run no
@@ -269,6 +268,10 @@
 - Settings, system / software: downloaded programs keeps the last 50
   installs of this account, each its day, name, folder, sum and how
   it ended.
+
+## v0.242
+
+- Changing the text size keeps the titles of open windows whole.
 - Home or any window moved up into the bar's row covers the minimized
   windows' icons there and takes the clicks. The icons come above the
   windows while you move them, use their list or Super+minus.
