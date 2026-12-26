@@ -1,5 +1,29 @@
 # Changelog
 
+## vnext
+
+- Wi-fi with no service running, and printing with no CUPS, are the
+  steps set up wi-fi and set up printing where the system has one.
+  Where it has none, as printing on openSUSE, they are one fact, not
+  set up from here, with no row to choose.
+- Wi-fi with nothing holding its radio has the step set up wi-fi, on
+  Debian for now: one Enter opens a terminal that says what it
+  installs and starts, then takes a typed yes and the password. It
+  keeps NetworkManager off the wired connections, and undoes itself
+  where the wired connection, the route or name lookup is lost. It
+  installs wpasupplicant too, and says so when wi-fi is still not
+  available. Held by another program, the page names it. A page of
+  one step or one fact opens no more: the settings list's row holds
+  it. The row install NetworkManager is gone, and --yes never stands
+  for the typed yes.
+- Printing with no CUPS, and scanners with no scanner tool, have the
+  step set up printing: a typed yes and the password install CUPS and
+  the scanner tool and start CUPS, which listens on this computer
+  alone. On Debian and Void it adds you to the lpadmin group, so add a
+  printer works at once. openSUSE has no step: only root adds printers
+  there. CUPS still silent after it is a fact. An account CUPS refuses
+  reads needs an administrator.
+
 ## v0.239.1
 
 - In Portuguese and Spanish, `spark-shell on` and `spark-shell check`

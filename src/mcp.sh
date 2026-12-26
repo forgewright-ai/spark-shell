@@ -567,7 +567,7 @@ provide_call() {   # provide_call ID PARAMS -- a tool call: the arguments checke
 }
 provide_borrowed() {   # provide_borrowed TOOL -- whether this page shows a row of another section's that runs TOOL: the language
     # on time & language's; about's project row stands on system's about page (group four)
-    case $sec:$1 in clock:language_use|system:about_site) return 0 ;; esac
+    case $sec:$1 in clock:language_use|system:about_site|scanners:printers_setup) return 0 ;; esac   # printing's step: scanners with no scanner tool
     return 1
 }
 provide_call_run() {   # native preflight, execution and readback share one monitored lifetime

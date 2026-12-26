@@ -282,7 +282,7 @@ jobs:
         # from, and one 403 from it failed the touch row's update (2026-12-12, run 48944201894, green on the rerun)
         run: |
           sudo find /etc/apt/sources.list.d -type f ! -name ubuntu.sources -delete
-          sudo apt-get -o Acquire::Retries=3 update -qq >/dev/null && apt-cache show $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p;' distro/debian.env) >/dev/null
+          sudo apt-get -o Acquire::Retries=3 update -qq >/dev/null && apt-cache show $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p;' distro/debian.env) >/dev/null
       - name: the last release of v0.236, which the suite updates from
         # its tag alone, one commit deep, and held to its commit before a line of it runs: a tag that moved stops here.
         # This row alone has it; the others run the suite's stand-in of that update, and each case says which it was
@@ -338,6 +338,7 @@ jobs:
           # a file added here says the job's new time in its PR; one over a minute goes to the top
           python3 -I test/several.py 4 <<'TESTS'
           python3 -I test/display_test.py
+          python3 -I test/steps_test.py -v   # the first-hour steps, each case by name; about 2 minutes
           python3 -I test/network_controls_test.py
           python3 -I test/sound_test.py
           python3 -I test/home_controls_test.py
@@ -418,7 +419,7 @@ jobs:
         with:
           persist-credentials: false
       - name: every package name of distro/debian.env exists on Debian (nothing installed)
-        run: apt-cache show $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p;' distro/debian.env) >/dev/null
+        run: apt-cache show $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p;' distro/debian.env) >/dev/null
       - name: the suite in a throwaway HOME, its half of the parts
         env:
           PARTS: ${{ matrix.parts }}
@@ -466,7 +467,7 @@ jobs:
         with:
           persist-credentials: false
       - name: every package name of distro/debian.env exists on Ubuntu 26.04 (nothing installed)
-        run: apt-cache show $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p;' distro/debian.env) >/dev/null
+        run: apt-cache show $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p;' distro/debian.env) >/dev/null
       - name: the suite in a throwaway HOME, its share of the parts
         env:
           PARTS: ${{ matrix.parts }}
@@ -507,7 +508,7 @@ jobs:
         with:
           persist-credentials: false
       - name: every package name of distro/arch.env exists on Arch (nothing installed)
-        run: pacman -Sp --needed $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p;' distro/arch.env) >/dev/null
+        run: pacman -Sp --needed $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p;' distro/arch.env) >/dev/null
       - name: the suite in a throwaway HOME, its share of the parts
         env:
           PARTS: ${{ matrix.parts }}
@@ -559,7 +560,7 @@ jobs:
         with:
           persist-credentials: false
       - name: every package name of distro/void.env exists on Void (nothing installed)
-        run: for p in $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p;' distro/void.env); do xbps-query -R "$p" >/dev/null || { echo "no package $p"; exit 1; }; done
+        run: for p in $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p;' distro/void.env); do xbps-query -R "$p" >/dev/null || { echo "no package $p"; exit 1; }; done
       - name: the suite in a throwaway HOME, its half of the parts
         env:
           PARTS: ${{ matrix.parts }}
@@ -604,7 +605,7 @@ jobs:
         with:
           persist-credentials: false
       - name: every package name of distro/fedora.env exists on Fedora (nothing installed)
-        run: for p in $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p;' distro/fedora.env); do dnf -q repoquery --whatprovides "$p" 2>/dev/null | grep -q . || { echo "no package $p"; exit 1; }; done
+        run: for p in $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p;' distro/fedora.env); do dnf -q repoquery --whatprovides "$p" 2>/dev/null | grep -q . || { echo "no package $p"; exit 1; }; done
       - name: the suite in a throwaway HOME, its share of the parts
         env:
           PARTS: ${{ matrix.parts }}
@@ -664,7 +665,7 @@ jobs:
         with:
           persist-credentials: false
       - name: every package name of distro/opensuse.env exists on Tumbleweed (nothing installed)
-        run: for p in $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p;' distro/opensuse.env); do zypper --non-interactive --no-refresh search --match-exact --provides "$p" >/dev/null 2>&1 || { echo "no package $p"; exit 1; }; done
+        run: for p in $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p;' distro/opensuse.env); do zypper --non-interactive --no-refresh search --match-exact --provides "$p" >/dev/null 2>&1 || { echo "no package $p"; exit 1; }; done
       - name: the suite in a throwaway HOME, its share of the parts
         env:
           PARTS: ${{ matrix.parts }}
@@ -766,7 +767,8 @@ jobs:
           # and apt's partial downloads twice, 30 s apart: a stall was apt fetching over http (#290, run 50091551679),
           # and the files and their sizes name which download stood and whether it moved
           ( trap 'kill "$s" 2>/dev/null; exit 0' TERM; sleep 600 & s=$!; wait "$s"; echo '== the packages, ten minutes in: what runs'; for q in /proc/[0-9]*; do printf '%s ' "${q#/proc/}"; tr '\000' ' ' < "$q/cmdline" 2>/dev/null | cut -c1-200; echo; done; for t in 1 2; do echo "== apt's partial downloads, look $t"; ls -l /var/cache/apt/archives/partial/ /var/lib/apt/lists/partial/ 2>/dev/null; [ "$t" = 2 ] || { sleep 30 & s=$!; wait "$s"; }; done ) & watcher=$!
-          pkgs=$(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p' "distro/$DISTRO.env" | tr '\n' ' ')
+          # the steps' packages too (home's set up wi-fi and set up printing), so each family's names install for real
+          pkgs=$(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p' "distro/$DISTRO.env" | tr '\n' ' ')
           # the download alone first, 240 s a try, a slow mirror dropped by name (#448): Ubuntu's rows, which have apt-bound
           # shellcheck disable=SC2086   # the packages, a word each
           # || : -- sh -e: a download that fails outright (not slow) leaves it to the install below, which fetches or says why
@@ -776,6 +778,16 @@ jobs:
       - name: the install timed, the packages alone, in this container
         run: |
           echo "install on $FAMILY: $(( $(date +%s) - $(cat /tmp/install.t0) )) s for the packages" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: printing listens on this computer alone, as this family's CUPS package sets it (lib/step_root.sh, before it starts CUPS)
+        run: sh lib/step_root.sh cups-local || { echo "$FAMILY's cupsd.conf listens on the network"; grep -i '^[[:space:]]*\(port\|listen\)' /etc/cups/cupsd.conf; exit 1; }
+      - name: the printing step's group is the one this family's CUPS gives printing to (cups-files.conf SystemGroup)
+        run: |
+          g=$(sed -n 's/^PRINT_GROUP=//p' "distro/$DISTRO.env")
+          s=$(awk 'tolower($1) == "systemgroup" { $1 = ""; print }' /etc/cups/cups-files.conf)
+          echo "$DISTRO SystemGroup [$s] PRINT_GROUP [$g] PRINT_SYSTEM_GROUP [$(sed -n 's/^PRINT_SYSTEM_GROUP=//p' "distro/$DISTRO.env")]" | tee -a "$GITHUB_STEP_SUMMARY"
+          case " $s " in *" lpadmin "*) [ "$g" = lpadmin ] ;; *) [ -z "$g" ] ;; esac || { echo "PRINT_GROUP does not match $DISTRO's SystemGroup"; exit 1; }
+          w=$(sed -n 's/^PRINT_SYSTEM_GROUP=//p' "distro/$DISTRO.env")
+          [ "$(printf '%s\n' $w | sort | paste -sd' ' -)" = "$(printf '%s\n' $s | sort | paste -sd' ' -)" ] || { echo "PRINT_SYSTEM_GROUP [$w] is not $DISTRO's SystemGroup"; exit 1; }
       - name: pkexec is there after the packages (the firewall's and the network's native operations ask it)
         run: command -v pkexec >/dev/null || { echo "no pkexec on $FAMILY after its packages"; exit 1; }
       - name: a document from the feeder, a JPEG and a PNG photo scanned through this family's SANE, from its test scanner

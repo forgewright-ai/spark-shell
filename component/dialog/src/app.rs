@@ -6467,6 +6467,16 @@ impl App {
     }
 
     pub(crate) fn go(&mut self, v: View) {
+        // a page of one step or one fact never opens: the settings list does, its row lit (search, the bar, a link)
+        if let View::Section(p) = v {
+            if let Some(i) = self.alone_setting_of(p) {
+                self.go(View::Dest(SETTINGS_DEST));
+                if let Some(at) = self.picks().iter().position(|it| matches!(it, Item::Setting(k) if *k == i)) {
+                    (self.sel, self.in_list, self.list_keys) = (at, true, true);
+                }
+                return;
+            }
+        }
         self.notes_leave(&v);
         self.spark_said = None;
         let v = match v {
@@ -7048,6 +7058,15 @@ impl App {
                 self.go(v);
             }
             Item::Setting(i) => {
+                // a page of one row is not opened: its step runs from the list's row, a fact does nothing
+                if let Some((p, r)) = self.setting_alone(i) {
+                    let row = &self.providers[p].rows.rows[r];
+                    if let Some(call) = row.tool.clone() {
+                        let text = row.text.clone();
+                        self.pick_step(p, call, &text);
+                    }
+                    return;
+                }
                 if let Some(v) = self.setting_view(i) {
                     self.go(v);
                 }
@@ -9520,6 +9539,7 @@ impl App {
             };
         }
         match it {
+            Item::Setting(i) if self.setting_alone(*i).is_some() => false,
             Item::Dest(_) | Item::Setting(_) | Item::Below(_) | Item::OpenModels | Item::More(..) | Item::HelpGo(..) | Item::HelpAll(..) => true,
             Item::Key(_, _, go) => go.is_some(),
             Item::StepOf(k) => self.step_call(*k).is_some_and(|c| Self::step_opens(&c)),
@@ -10119,7 +10139,13 @@ impl App {
             Some(Item::Question(false)) => Some(key_row::enter_said(&spark_theme::lang::tr("keep working"))),
             _ => None,
         };
+        // a settings row that carries a page of one step: Enter says the step's word (its hint), a fact's none
+        let alone = match &lit {
+            Some(Item::Setting(i)) => self.setting_alone(*i).map(|(p, r)| &self.providers[p].rows.rows[r]),
+            _ => None,
+        };
         let enter = match row {
+            _ if alone.is_some() && self.mode == Mode::Normal => alone.filter(|r| r.tool.is_some()).and_then(|r| self.enter_word(r)),
             // a question is a list of its answers: Enter says the lit one
             _ if matches!(self.mode, Mode::Confirm(_)) => match lit {
                 Some(Item::Question(true)) => Some(key_row::enter_said(&self.question_verb())),

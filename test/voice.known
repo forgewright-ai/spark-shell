@@ -347,7 +347,6 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 3	how much of the wallpaper shows through windows.
 3	how you talk to spark: a click on the mic, or off.
 6	idle takes off, or nothing: the idle screen now
-7	install NetworkManager
 6	install takes a gallery name of 40 letters at most
 6	install takes a gallery name: lowercase letters, digits and -
 3	installation changed or ownership unclear. review it in Software.

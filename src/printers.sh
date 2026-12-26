@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- printers: CUPS's queues and jobs, the printers its backends find, and each queue's page
 # sets: PRINTERS_JQ
-# reads: PANEL_CACHE PANEL_DOT PANEL_RING REPO SCRUB_JQ TMP
+# reads: OS PANEL_CACHE PANEL_DOT PANEL_RING PM REPO SCRUB_JQ STATE_DIR TMP
 # lib/printers.py reads CUPS each time and decides nothing CUPS does not: CUPS's own
 # authorization says who may add, remove, pause or resume a queue. A preference is the
 # account's own (lpoptions), and a printer added is never shared on the network
@@ -27,19 +27,22 @@ printer_found_now() { printer_py find; }
 printer_found() { panel_kept printers.found 300 printer_found_now; }   # five minutes: CUPS's backends look about six seconds. Looking again forgets it
 printer_act() {   # the panel's printers step: _a and _arg -> its receipt; 1 when not done
     case $_a in
+        setup) printers_step ;;
         find) panel_forget printers.found
             printer_found > "$TMP/printers.found" 2> "$TMP/printers.error" || { scrub_text < "$TMP/printers.error"; return 1; }
             _pfn=$(jq '.printers | length' "$TMP/printers.found"); case $_pfn in 0) echo "$(tl "no printer found")" ;; *) echo "$(tln "$_pfn" "%d printer found" "%d printers found")" ;; esac ;;
         *) panel_forget printers.status
             if PRINTERS_FOUND=$PANEL_CACHE/printers.found printer_py "$_a" "$_arg" > "$TMP/printers.result" 2> "$TMP/printers.error"; then
                 case $_a in add|remove) panel_forget printers.found ;; esac   # a found printer's added mark
-                jq -r .receipt "$TMP/printers.result"
-            else scrub_text < "$TMP/printers.error"; return 1; fi ;;
+                rm -f "$(printers_admin_kept)"; jq -r .receipt "$TMP/printers.result"
+            else   # CUPS's own no to this account: kept for the session, and the page says needs an administrator
+                ! grep -qxF -- "$(tl 'needs an administrator')" "$TMP/printers.error" || : > "$(printers_admin_kept)"
+                scrub_text < "$TMP/printers.error"; return 1; fi ;;
     esac
 }
 printer_gate() {   # printer_gate ACTION ARG -> ARG when its shape is a printers step the rows cannot list (exit 0), else why not
     case $1 in
-        find) echo ''; return 0 ;;
+        find|setup) echo ''; return 0 ;;
         add) case ${2%% *} in ''|*[[:space:][:cntrl:]]*) echo "$(tl 'printers add takes an address or a URI, no space')"; return 1 ;; esac
             [ -z "$(printf '%s' "${2#"${2%% *}"}" | tr ' ' '\n' | grep -v -e '^$' -e '^name=.' -e '^driver=.')" ] || { echo "$(tl 'printers add takes an address, then name= or driver=')"; return 1; } ;;
         option) case $2 in ?*' setting='?*' value='?*) ;; *) echo "$(tl 'printers option takes a printer, setting= and value=')"; return 1 ;; esac ;;
@@ -77,16 +80,25 @@ provide_printers_rows() {   # -> the printers section as the dialog shows it: a 
         _ppe=$(scrub_text < "$TMP/printers.error" | tr 'A-Z' 'a-z')   # a row of the page: lowercase, cups too, as the terminal's line is not
         [ -n "$_ppe" ] || _ppe=$(tl 'cups does not answer')
     fi
+    # what is missing is a step where this computer can take it (set up printing), else one fact; a step that ran and
+    # left CUPS silent is the fact from then on, until CUPS answers
+    _pps=fact
+    if [ -n "$_ppe" ]; then printers_failed || _pps=$(printers_step_state)
+    else rm -f "$STATE_DIR/system/step.printing.failed"; fi
+    _ppa=''; [ ! -f "$(printers_admin_kept)" ] || _ppa=$(tl 'needs an administrator')
     [ -z "$_ppe" ] || echo '{}' > "$TMP/printers.json"
     _ppn=$(jq '.queues // [] | length' "$TMP/printers.json")
-    jq -c --slurpfile T "$(lang_json)" --arg error "$_ppe" --arg count "$(tln "${_ppn:-0}" '%d printer' '%d printers')" "$PRINTERS_JQ"'
+    jq -c --slurpfile T "$(lang_json)" --arg error "$_ppe" --arg step "$_pps" --arg admin "$_ppa" --arg count "$(tln "${_ppn:-0}" '%d printer' '%d printers')" "$PRINTERS_JQ"'
         def scrub: '"$SCRUB_JQ"';
         .default as $d | (.queues // []) as $qs
         | {title: ("printers" | tr),
            state: (if $error != "" then "" elif ($qs | length) == 0 then "no printers" | tr else $count end),
            # what is missing is one fact: printers at full strength, the cause its muted value, no Enter (the security
            # reviewer, 2026-12-25: no row offers a step that is not there yet)
-           rows: (if $error != "" then [{id: "printers:why", text: ("printers" | tr), columns: [$error], muted: true, row_kind: "fact"} | row]
+           rows: (if $error != "" and $step == "step" then [{id: "printers:setup", text: ("set up printing" | tr), tool: {name: "printers_setup", arguments: {}, said: "set up"}, row_kind: "does"} | row]
+                  elif $error != "" and $step == "admin" then [{id: "printers:why", text: ("printers" | tr), columns: ["needs an administrator" | tr], muted: true, row_kind: "fact"} | row]
+                  elif $error != "" and $step == "root" then [{id: "printers:why", text: ("printers" | tr), columns: ["not set up from here" | tr], muted: true, row_kind: "fact"} | row]
+                  elif $error != "" then [{id: "printers:why", text: ("printers" | tr), columns: [$error], muted: true, row_kind: "fact"} | row]
                   # group four: the default printer a pick first, its list the printers; a printer row opens its page and nothing else
                   else (if ($qs | length) > 0 then [{id: "printers:default", text: ("default printer" | tr), row_kind: "choice",
                           step: {values: [$qs[] | {shown: (called | scrub), sent: .name, tool: tool("printers_default"; {name: .name})}],
@@ -94,7 +106,8 @@ provide_printers_rows() {   # -> the printers section as the dialog shows it: a 
                        + [$qs[] | .name as $n
                         | {id: ("printers:printer:" + $n), text: (called | scrub), sign: "opens", children: place, columns: [said("") | scrub]} | row]
                        + (if ($qs | length) == 0 then [{id: "printers:none", text: ("no printers added yet" | tr), muted: true} | row] else [] end)
-                       + [{id: "printers:add", text: ("add a printer" | tr), sign: "opens", children: "spark-shell://printers/rows/add"} | row]
+                       + [if $admin != "" then {id: "printers:add", text: ("add a printer" | tr), columns: [$admin], muted: true, row_kind: "fact"} | row
+                          else {id: "printers:add", text: ("add a printer" | tr), sign: "opens", children: "spark-shell://printers/rows/add"} | row end]   # CUPS said no to this account: the fact
                        + (jobrows($qs) | map(.text |= scrub)) end)}' "$TMP/printers.json"
 }
 provide_scanner_page() {   # provide_scanner_page ID -> a scanner's page: what to scan, a document or a photo (group four); false for none
@@ -160,3 +173,34 @@ printer_page() {   # printer_page NAME -> the printer's facts beside its row: mo
         | @tsv' "$TMP/printers.json" > "$TMP/printer.facts" || return 1
     page_of "$(jq -r --slurpfile T "$(lang_json)" --arg n "$1" "$PRINTERS_JQ"'.queues | map(select(.name == $n))[0] | called' "$TMP/printers.json")" "printer" < "$TMP/printer.facts"
 }
+# Printing's step (the spec's R5): CUPS and the scanner tool by the family's package (PKG_PRINTING), CUPS started under
+# systemd or runit; the person joins lpadmin where it is the family's printing group (PRINT_GROUP), no other group
+# changes, cups-browsed is left out or off, and CUPS listens on this computer alone
+# (lib/step_root.sh step_printing). Offered where the family's file names the packages and this account administers the
+# machine; the step's failure is kept (step.printing.failed) so a CUPS that still does not answer is a fact, and Enter
+# never loops on it
+printers_step_state() {   # -> step | admin | family | root
+    [ -n "${PKG_PRINTING:-}" ] && [ "$OS" = Linux ] || { echo family; return 0; }
+    # no group to give a person (PRINT_GROUP) and a SystemGroup of root alone (openSUSE's): nobody but root could add a
+    # printer after it, so there is no step (the security reviewer, 2026-12-25)
+    [ -n "${PRINT_GROUP:-}" ] || [ -n "$(printf '%s\n' ${PRINT_SYSTEM_GROUP:-root} | grep -vx root)" ] || { echo root; return 0; }
+    case $(init_shape) in systemd|runit) ;; *) echo family; return 0 ;; esac
+    step_admin || { echo admin; return 0; }
+    echo step
+}
+printers_step() {   # the step "set up printing" in its terminal window, a person's alone
+    [ "$(printers_step_state)" = step ] || { echo "$(tl 'printing is not set up from here on this computer')"; return 1; }
+    _pss=cups; [ "$(init_shape)" = systemd ] || _pss=cupsd
+    {
+        printf 'say\t%s\n' "$(tl 'set up printing')" "$(tl 'installs %s' "$PKG_PRINTING")" "$(tl 'starts %s now and with the computer' "$_pss")" \
+            "$(tl 'printers are not shared on the network')"
+        [ "$PRINT_GROUP" != lpadmin ] || in_group lpadmin "$(id -un)" \
+            || printf 'say\t%s\n' "$(tl 'adds you to the lpadmin group: you can add and remove printers without a password')"
+        printf 'arg\t%s\n' "$PM" "$(init_shape)" $PKG_PRINTING
+        printf 'ask\t%s\n' "$(tl 'printing is not set up without a typed yes')"   # a typed yes, as wi-fi's: what it joins is read first
+        printf 'forget\t%s\n' "$(printers_admin_kept)"   # CUPS's no kept for this session: asked again once the step ends well
+    } > "$TMP/step.plan"
+    system_step printing "$TMP/step.plan"
+}
+printers_admin_kept() { printf '%s\n' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-printers.admin"; }   # CUPS said no to this account: kept for the session, forgotten when a step of printing ends well (CUPS reads the group on every request)
+printers_failed() { [ -f "$STATE_DIR/system/step.printing.failed" ]; }   # the step ran and CUPS still does not answer
