@@ -1227,7 +1227,7 @@ check_quiet() {
          || [ -f "$KERNEL_WORDS" ] || [ -n "$(marked "$ROOT/etc/default/grub" "$QUIET_MARK")$(marked "$ROOT/etc/rc.conf" "$QUIET_MARK")" ]; }; then
         say="$say, $(in_english tl 'boot still quiet (QUIET_BOOT=no)')"; st=fail
     elif ! config_chose QUIET_BOOT && boot_quiet "$shape"; then   # never chose: the computer's state, never a FAIL of this account's
-        if [ "$kind" = grub ] && [ -r "$ROOT/boot/grub/grub.cfg" ] && ! grep -q 'loglevel=3' "$ROOT/boot/grub/grub.cfg"; then say="$say, boot loud (grub.cfg lacks the quiet line)"
+        if [ "$kind" = grub ] && [ "$shape" != fedora ] && [ -r "$(grub_cfg "$shape")" ] && ! grep -q 'loglevel=3' "$(grub_cfg "$shape")"; then say="$say, boot loud (grub.cfg lacks the quiet line)"
         elif [ -r "$ROOT/proc/cmdline" ] && ! grep -q 'loglevel=3' "$ROOT/proc/cmdline"; then say="$say, boot quiet after a reboot"
         else say="$say, boot quiet"; fi
     else say="$say, boot loud"; fi
@@ -1254,8 +1254,9 @@ check_quiet() {
             say="$say, $(in_english tl 'the boot screen')"
             ! { grub_part 2>/dev/null | grep -q 'black/black'; } || say="$say, $(in_english tl "GRUB's messages hidden (spark-shell quiet boot off brings them back)")"
         fi
-    # one that never chose QUIET_BOOT or BOOT_SCREEN: the computer's state, never a FAIL of this account's
-    elif { config_chose QUIET_BOOT || config_chose BOOT_SCREEN; } && screen_traces && { [ "$QUIET_BOOT" != yes ] || [ "$BOOT_SCREEN" != yes ]; }; then say="$say, $(in_english tl 'the boot screen still on (BOOT_SCREEN=no)')"; st=fail
+    # a FAIL only for an account that chose no; one that never chose gets the computer's state, ok and no remedy (#524)
+    elif { { config_chose BOOT_SCREEN && [ "$BOOT_SCREEN" != yes ]; } || { config_chose QUIET_BOOT && [ "$QUIET_BOOT" != yes ]; }; } && screen_traces; then say="$say, $(in_english tl 'the boot screen still on (BOOT_SCREEN=no)')"; st=fail
+    elif screen_traces; then say="$say, $(in_english tl 'the boot screen')"
     fi
     case $st in
         ok) chk quiet ok "$say" ;;

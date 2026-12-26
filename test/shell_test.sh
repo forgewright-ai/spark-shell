@@ -14068,10 +14068,24 @@ EOF
         && ok "second_account_quiet_row_follows_the_owner: A turns the quiet boot off, B's row says boot loud" || bad "second_account_quiet_row_follows_the_owner" "B: $_qb A: $_qa"
     LC quiet boot on --yes >/dev/null 2>&1 || :; echo 'linux /vmlinuz' > "$H/root/boot/grub/grub.cfg"
     _qb=$(quiet_row "$(LB check)"); _qa=$(quiet_row "$(LC check 2>&1 || :)")
-    [ "$_qb" = 'ok     quiet        login quiet, boot loud (grub.cfg lacks the quiet line)' ] \
+    [ "$_qb" = 'ok     quiet        login quiet, boot loud (grub.cfg lacks the quiet line), the boot screen' ] \
         && [ "$_qa" = "FAIL   quiet        login quiet, boot loud (grub.cfg lacks the quiet line), the boot screen, GRUB's messages hidden (spark-shell quiet boot off brings them back) -- spark-shell on (sudo once)" ] \
         && ok "second_account_quiet_row_never_fails: a grub.cfg without the quiet line fails A's row with its remedy; B's stays ok, no remedy" || bad "second_account_quiet_row_never_fails" "B: $_qb A: $_qa"
     echo 'linux /vmlinuz quiet loglevel=3' > "$H/root/boot/grub/grub.cfg"; all_on || bad "two accounts: A's quiet boot back" "$(all_said)"
+    # A set up the boot screen: B, who never chose, updates and runs on; no quiet row, every boot file as it was
+    bs_sums() { ( cd "$H/root" && find etc boot usr/share/plymouth -type f 2>/dev/null | LC_ALL=C sort | while IFS= read -r f; do printf '%s %s\n' "$(cksum < "$f")" "$f"; done ); }
+    if [ -d "$H/root/usr/share/plymouth/themes/spark-shell-quiet" ]; then
+        _bs0=$(bs_sums); out=$(export SPARK_SHELL_UPDATING=1; LB on terminal --yes); out2=$(LB on --yes); _bs1=$(bs_sums)
+        [ "$_bs0" = "$_bs1" ] && ! printf '%s\n%s\n' "$out" "$out2" | grep -Eq '^(todo|ok|would) +quiet ' \
+            && ok "second_account_leaves_the_boot_screen: A's boot screen set up, B's update and plain on give no quiet row and change no boot file" || bad "second_account_leaves_the_boot_screen" "$out $out2 $(printf '%s\n' "$_bs0" | diff - "$(bs_sums)")"
+    else bad "second_account_leaves_the_boot_screen" "A's quiet boot on set up no boot screen"; fi
+    _qb=$(quiet_row "$(LB check)")
+    case $_qb in "ok     quiet        "*", the boot screen") ok "second_account_check_names_the_boot_screen: B, who never chose, is ok, the boot screen named, no remedy" ;; *) bad "second_account_check_boot_screen" "$_qb" ;; esac
+    printf 'QUIET_BOOT=yes\n' >> "$HB/.config/spark-shell/config"; _qb=$(quiet_row "$(LB check)")
+    case $_qb in "ok     quiet        "*", the boot screen") ok "second_account_quiet_boot_yes_never_chose_screen: B with QUIET_BOOT=yes and no BOOT_SCREEN is ok, the boot screen named" ;; *) bad "second_account_quiet_boot_yes" "$_qb" ;; esac
+    printf 'BOOT_SCREEN=no\n' >> "$HB/.config/spark-shell/config"; _qb=$(quiet_row "$(LB check)")
+    case $_qb in "FAIL   quiet        "*"the boot screen still on (BOOT_SCREEN=no) -- spark-shell on (sudo once)") ok "second_account_chose_no_screen_fails: B who chose BOOT_SCREEN=no fails while the boot screen is on" ;; *) bad "second_account_chose_no_screen" "$_qb" ;; esac
+    b_never
     out=$(LB on login --yes)
     all_on && grep -q '^LOGIN=yes$' "$HB/.config/spark-shell/config" && ok "second_account_on_login_keeps_the_look: B's on login on A's login screen keeps A's font, text size, screens and record" || bad "second_account_on_login_keeps_the_look" "$out $(all_said)"
     out=$(LB check); ! printf '%s\n' "$out" | grep -q '^FAIL   login ' && ok "second_account_check_after_on_login: B's check says A's login screen is in place" || bad "second_account_check_after_on_login" "$(printf '%s\n' "$out" | grep login)"
