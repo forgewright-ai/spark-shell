@@ -330,12 +330,18 @@ jobs:
       - name: the three releases the hand-back's fixture is checked against
         run: git fetch --no-tags --depth=1 origin tag v0.235 tag v0.235.1 tag v0.235.2
       - name: the idle screen's savers
-        timeout-minutes: 14   # one after another they took 11:44 at v0.239, and a slow runner was cut here at 14:00 (run 51865490800); four at a time SECONDS. A hang is named here, by what is still on
+        timeout-minutes: 14   # one after another they took 11:44 at v0.239, and a slow runner was cut here at 14:00 (run 51865490800); four at a time, the longest five first, under 4 minutes. A hang is named by what is still on
         env:
           SPARK_SHELL_RELEASE_TAGS: '1'   # mozilla_hand_back_test fails, not skips, without the tags fetched above
         run: |
           python3 -I test/several.py   # its own cases
+          # a file added here says the job's new time in its PR; one over a minute goes to the top
           python3 -I test/several.py 4 <<'TESTS'
+          python3 -I test/display_test.py
+          python3 -I test/network_controls_test.py
+          python3 -I test/sound_test.py
+          python3 -I test/home_controls_test.py
+          python3 -I test/printers_test.py
           python3 -I test/saver_test.py
           python3 -I test/battery_test.py
           python3 -I test/cleanup_test.py
@@ -343,7 +349,6 @@ jobs:
           python3 -I test/micro_hand_back_test.py
           python3 -I test/session_lang_test.py
           python3 -I test/mpv_test.py
-          python3 -I test/printers_test.py
           python3 -I test/system_controls_test.py -v   # group four's pages, each case by name
           python3 -I test/scanners_test.py
           python3 -I test/storage_test.py -v   # each test by name, so a new one shows its own ok line
@@ -366,10 +371,6 @@ jobs:
           python3 -I test/firewall_service_test.py
           python3 -I test/firewall_cli_test.py
           python3 -I test/authorization_test.py
-          python3 -I test/display_test.py
-          python3 -I test/sound_test.py
-          python3 -I test/home_controls_test.py
-          python3 -I test/network_controls_test.py
           python3 -I test/layout_test.py
           python3 -I test/home_test.py
           python3 -I test/wifi_test.py
