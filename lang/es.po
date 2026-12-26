@@ -12810,8 +12810,8 @@ msgstr "tuyo"
 msgid "pointer"
 msgstr "puntero"
 
-msgid "dialog motion"
-msgstr "movimiento"
+msgid "home motion"
+msgstr "movimiento de inicio"
 
 msgid "light variant"
 msgstr "variante clara"

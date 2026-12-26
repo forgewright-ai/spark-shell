@@ -11232,7 +11232,7 @@ ans 2 | jq -r '.result.contents[0].text' > "$H/anims.json"
 # the page is the dialog's motion whole (v0.172): its title says so, and under the pieces the theme's own opening and closing are
 # picked from your files, each saying the piece that plays while the theme has none of its own
 _dm=$(jq -r '.title + "|" + ([.rows[] | select(.group == "the theme'"'"'s own") | .id + "=" + .text + "=" + .columns[0] + ":" + .pick.tool + ":" + .pick.arguments.which + ":" + (.pick.types | join(",")) + ":" + .children + ":" + ((.more // []) | length | tostring)] | join("|"))' "$H/anims.json")
-[ "$_dm" = 'dialog motion|theme:motion:open=opening=moon:theme_reel:open:webp:spark-shell://files/rows:0|theme:motion:close=closing=moon:theme_reel:close:webp:spark-shell://files/rows:0' ] \
+[ "$_dm" = 'home motion|theme:motion:open=opening=moon:theme_reel:open:webp:spark-shell://files/rows:0|theme:motion:close=closing=moon:theme_reel:close:webp:spark-shell://files/rows:0' ] \
     && ok "provide theme: Dialog motion holds the theme's own opening and closing too, each a reel picked from your files, the piece that plays said where it has none" || bad "dialog motion reels" "$_dm"
 # #247: a palette with no set drawn ahead (a palette of yours, a theme from a picture or words) plays every piece too, the
 # dialog drawing it in the palette's colors: the verb, the list and the row as for a shipped palette, no piece its own, and
@@ -13402,7 +13402,7 @@ f3=$(page 3 | jq -r '[.rows[] | select(.id | startswith("theme:settings:")) | .t
 f3a=$(page 3 | jq -r '.state + "|" + ([.rows[] | select(.id == "theme:gallery:open") | .columns[0] + "/" + (.chip | length | tostring) + "/" + (.page // "")] | first) + "|" + ([.rows[] | select(.id == "theme:settings:yours") | .columns[0]] | first)')
 f6=$(page 6 | jq -r '[.title, .rows[0].id, ([.rows[] | select(.id == "theme:pair:solarized-light") | .text] | first)] | join("|")')
 f8=$(page 8 | jq -r '[.rows[] | .id | ltrimstr("theme:row:")] | join("|")'); f8a=$(page 8 | jq -r '[.rows[] | select(.id == "theme:row:dialog-motion") | .text + ">" + .children] | first // ""')
-f8w='transparency|pointer|dialog-motion'; f8aw='dialog motion>spark-shell://theme/rows/animations'
+f8w='transparency|pointer|dialog-motion'; f8aw='home motion>spark-shell://theme/rows/animations'
 [ "$(uname -s)" != Darwin ] || { f8w=$f8; f8aw=''; }   # the desktop's rows: none of them on a Mac
 f9=$(page 9 | jq -r '[.rows[] | select(.group == "this look") | .id + "=" + .text + ":" + .tool.name + ":" + (.tool.arguments.name // (.tool.ask | join(",")))] | join("|")')
 [ "$f1" = "22 spark-shell://theme/rows/colors/from theme:colors:pair=Solarized light>spark-shell://theme/rows/colors/pair theme:color:ACCENT accent=#c88850:theme_color:accent theme:color:ANSI_8 8  black" ] \

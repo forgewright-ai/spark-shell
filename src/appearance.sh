@@ -309,7 +309,7 @@ appearance_detail() {
             + [(if $source != "" then fact("source"; "source"; (if $source == "yours" then ($T[0]["source|yours"] // "yours") else ($source | ascii_downcase) end)) else empty end),
                (if $type != "" then fact("type"; "font"; $type) else empty end),
                (if $family != "" then fact("glyphs"; "icon set"; $family) else empty end),
-               (if $anim != "" then fact("motion"; "dialog motion"; (if $anim == "own" then "its own" else $anim end)) else empty end),
+               (if $anim != "" then fact("motion"; "home motion"; (if $anim == "own" then "its own" else $anim end)) else empty end),
                (if $alpha != "" then fact("transparency"; "transparency"; ((1 - ($alpha | tonumber? // 1)) * 100 | round) as $p | if $p <= 0 then "off" else "\($p)%" end) else empty end)]   # one name with interface
             + (if $mine then
                  [{id: "theme:manage:rename", group: "manage", text: "rename", tool: {name: "theme_rename", arguments: {name: $name}, ask: ["to"]}},

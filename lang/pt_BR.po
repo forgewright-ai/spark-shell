@@ -12814,8 +12814,8 @@ msgstr "seu"
 msgid "pointer"
 msgstr "ponteiro"
 
-msgid "dialog motion"
-msgstr "movimento"
+msgid "home motion"
+msgstr "movimento do início"
 
 msgid "light variant"
 msgstr "variante clara"
