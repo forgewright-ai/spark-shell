@@ -1,9 +1,0 @@
-#!/bin/sh
-# rendered by spark-shell from templates/login/power -- spark-shell off login removes it
-# The login screen's restart and shut down on systemd: power reboot|poweroff. Without the broadcast
-# only when no other account has a session (one over ssh still gets the warning); never a password wait.
-case ${1:-} in reboot|poweroff) ;; *) exit 2 ;; esac
-_ps=$(/usr/bin/loginctl list-sessions --no-legend 2>/dev/null) || exec /usr/bin/systemctl "$1" --no-ask-password
-_po=$(printf '%s\n' "$_ps" | awk -v me="@LOGIN_ACCOUNT@" 'NF >= 3 && $3 != me { n++ } END { print n + 0 }')
-[ "$_po" = 0 ] || exec /usr/bin/systemctl "$1" --no-ask-password
-exec /usr/bin/systemctl "$1" --no-wall --no-ask-password

@@ -17,8 +17,6 @@
   computer with an encrypted disk, a serial console and a Debian whose
   boot image dracut builds keep the plain quiet boot, and one row says
   why. Void keeps the plain quiet boot for now.
-- Restart and shut down from the login screen show no message when
-  no one else is logged in.
 - On Ubuntu 24.04 the boot screen is also set as plymouth's
   `default.plymouth` choice, and `spark-shell quiet boot off` puts the
   earlier choice back.

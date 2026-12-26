@@ -13266,11 +13266,11 @@ else
     mkdir -p "$H/root/etc/runit/runsvdir/default" "$H/root/etc/sv/greetd" "$H/root/etc/sv/agetty-tty1"
     ln -s /etc/sv/agetty-tty1 "$H/root/etc/runit/runsvdir/default/agetty-tty1"; : > "$H/root/usr/bin/greetd"
     out=$(LC on login --dry-run)
-    printf '%s\n' "$out" | grep -q '^would  config       LOGIN=yes' && printf '%s\n' "$out" | grep -q "^would  login        write the login screen's files: session window run power device apply.py sway.conf foot.ini screens.conf recover.jq lost es.po pt_BR.po spark-dialog config.toml sudoers login-boot (sudo)\$" \
+    printf '%s\n' "$out" | grep -q '^would  config       LOGIN=yes' && printf '%s\n' "$out" | grep -q "^would  login        write the login screen's files: session window run device apply.py sway.conf foot.ini screens.conf recover.jq lost es.po pt_BR.po spark-dialog config.toml sudoers login-boot (sudo)\$" \
         && [ ! -e "$le" ] && [ ! -e "$HOME/.config/spark-shell/config" ] && ok "Void: on login --dry-run says the config and the files, touches nothing" || bad "void login dry" "$out"
     st=0; out=$(LC on login --yes 2>&1) || st=$?
     [ "$st" -eq 0 ] && grep -q '^LOGIN=yes$' "$HOME/.config/spark-shell/config" && ok "Void: on login writes LOGIN=yes" || bad "void login config" "st=$st $out"
-    for f in session window run power device apply.py sway.conf foot.ini screens.conf recover.jq lost es.po pt_BR.po; do [ -f "$le/$f" ] || bad "Void: on login: $f missing"; done
+    for f in session window run device apply.py sway.conf foot.ini screens.conf recover.jq lost es.po pt_BR.po; do [ -f "$le/$f" ] || bad "Void: on login: $f missing"; done
     [ -x "$le/session" ] && [ -x "$le/window" ] && [ -x "$le/run" ] && [ -x "$ll/spark-dialog" ] && [ -x "$ll/login-boot" ] && cmp -s "$ll/spark-dialog" "$H/stub-dialog" \
         && ok "Void: on login writes the screen's files, the pinned dialog copied for its account" || bad "void login files" "$(ls -la "$le" "$ll" 2>&1)"
     grep -qx 'include "/etc/spark-shell/login/screens.conf"' "$le/sway.conf" && [ -f "$le/screens.conf" ] && ! grep -q '^output ' "$le/screens.conf" \
@@ -13464,21 +13464,8 @@ EOF
         && ok "Debian: the login screen's account gets its own copy of Monaspace Neon under /usr/share/fonts (it cannot read your fonts), and its foot the same font" || bad "login font copy" "$(ls -la "$lf" 2>&1; cat "$H/fc.log" 2>&1; grep -n '^font' "$le/foot.ini")"
     out=$(LC check 2>&1 || :); printf '%s\n' "$out" | grep -q '^ok     login ' && ok "Debian: check's login row is ok with the copy in place" || bad "login font check" "$(printf '%s\n' "$out" | grep login)"
     [ -e "$le/greetd.on" ] && [ -e "$le/getty.off" ] && [ ! -e "$H/root/etc/sudoers.d/spark-shell-login" ] && [ ! -e "$ll/login-boot" ] && ! grep -q usermod "$H/log" \
-        && grep -q -- '--desktop on --last /var/lib/spark-shell-login/last --restart "/etc/spark-shell/login/power reboot" --shutdown "/etc/spark-shell/login/power poweroff"\( --spark-port [0-9]*\)\{0,1\}$' "$le/run" \
-        && ok "Debian: no sudoers, no boot hook, no group; the power keys are the power file's; the desktop offered" || bad "debian extras" "$(cat "$le/run"; ls "$le")"
-    # the power file: --no-wall only when no other account has a session; --no-ask-password always
-    mkdir -p "$H/px"; sed "s|/usr/bin/|$H/px/|g" "$le/power" > "$H/power"
-    printf '#!/bin/sh\necho "$*" >> "%s/px.log"\n' "$H" > "$H/px/systemctl"; printf '#!/bin/sh\n[ ! -e "%s/px.fail" ] || exit 1\ncat "%s/px.sessions"\n' "$H" "$H" > "$H/px/loginctl"; chmod +x "$H/px/systemctl" "$H/px/loginctl"
-    _la=$(sed -n 's/.*me="\([^"]*\)".*/\1/p' "$le/power"); _pb=''
-    printf '      3 %s %s seat0 tty1\n' "$(id -u)" "$_la" > "$H/px.sessions"; rm -f "$H/px.log"; sh "$H/power" reboot
-    [ "$(cat "$H/px.log")" = 'reboot --no-wall --no-ask-password' ] || _pb="$_pb [alone: $(cat "$H/px.log")]"
-    printf '      3 %s %s seat0 tty1\n      7 1000 w        pts/0\n' "$(id -u)" "$_la" > "$H/px.sessions"; rm -f "$H/px.log"; sh "$H/power" poweroff
-    [ "$(cat "$H/px.log")" = 'poweroff --no-ask-password' ] || _pb="$_pb [ssh: $(cat "$H/px.log")]"
-    : > "$H/px.fail"; rm -f "$H/px.log"; sh "$H/power" reboot; rm -f "$H/px.fail"
-    [ "$(cat "$H/px.log")" = 'reboot --no-ask-password' ] || _pb="$_pb [unread: $(cat "$H/px.log")]"
-    rm -f "$H/px.log"; ! sh "$H/power" 'reboot; id' && [ ! -e "$H/px.log" ] || _pb="$_pb [other word]"
-    [ -n "$_la" ] && [ "$(ls -l "$le/power" | cut -c1-10)" = -rwxr-xr-x ] || _pb="$_pb [account '$_la' or mode]"
-    [ -z "$_pb" ] && ok "login screen power (systemd): no broadcast only when the login screen's account alone has a session; another session, or sessions not read, keep the warning; never a password wait; any other word refused" || bad "login power" "$_pb"
+        && grep -q -- '--desktop on --last /var/lib/spark-shell-login/last --restart "/usr/bin/systemctl reboot" --shutdown "/usr/bin/systemctl poweroff"\( --spark-port [0-9]*\)\{0,1\}$' "$le/run" \
+        && ok "Debian: no sudoers, no boot hook, no group; the power keys are systemctl's; the desktop offered" || bad "debian extras" "$(cat "$le/run"; ls "$le")"
     out=$(LC off login 2>&1)
     [ -e "$H/root/units/getty@tty1.service" ] && [ ! -e "$H/root/units/greetd.service" ] && [ "$(grep -n 'enable getty@tty1' "$H/log" | cut -d: -f1)" -lt "$(grep -n 'disable greetd' "$H/log" | cut -d: -f1)" ] \
         && [ ! -e "$le" ] && [ ! -e "$H/root/var/lib/spark-shell-login" ] && grep -q agreety "$H/root/etc/greetd/config.toml" && ok "Debian: off login: getty@tty1 enabled first, greetd disabled, the files and the last account's folder gone" || bad "debian off" "$out $(cat "$H/log")"
