@@ -951,6 +951,8 @@ class AddDevice(unittest.TestCase):
             self.assertEqual((printer["title"], printer["rows"][0]["text"]), ("Brother HL-L2350DW series", "print a test page"))
             # one name everywhere: the receipt, its row on printing and the default printer's list; never 192_0_2_20
             self.assertEqual(got["structuredContent"]["receipt"], "added Brother HL-L2350DW series")
+            # the answer brings printing's rows as they are now: the list beside the new printer's page holds it
+            self.assertIn("Brother HL-L2350DW series", [r["text"] for r in got["structuredContent"]["rows"]["rows"]])
             printing = p.rows("spark-shell://printers/rows")
             self.assertIn("Brother HL-L2350DW series", [r["text"] for r in printing["rows"]])
             default = next(r for r in printing["rows"] if r.get("step") and r["step"].get("values") and any(v["sent"] == "192_0_2_20" for v in r["step"]["values"]))

@@ -64,6 +64,13 @@ class Run:
 
 
 class Library(unittest.TestCase):
+    def test_an_address_says_a_port_only_where_it_is_not_the_scheme_s_own(self):
+        # the designer, 2026-12-25: typed 192.0.2.40, shown 192.0.2.40, never 192.0.2.40:80
+        for device, shown in (("escl:http://192.0.2.40:80", "192.0.2.40"), ("escl:https://192.0.2.40:443", "192.0.2.40"),
+                              ("escl:http://192.0.2.40:8080", "192.0.2.40:8080"), ("escl:https://192.0.2.40:80", "192.0.2.40:80"),
+                              ("escl:http://[2001:db8::1]:80", "[2001:db8::1]"), ("test:0", "")):
+            self.assertEqual(scanners.host_of(device), shown, device)
+
     def setUp(self):
         self.calls = []
         self.listed = LISTED

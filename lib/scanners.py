@@ -82,8 +82,11 @@ def status(look=True):
 
 def host_of(device):
     """The address in an eSCL device's name (escl:http://192.0.2.40:8080), as a person reads it; none for another."""
-    match = re.fullmatch(r"escl:https?://([^\s/]+)/?", device)
-    return match[1] if match else ""
+    match = re.fullmatch(r"escl:(https?)://([^\s/]+?)(:[0-9]+)?/?", device)
+    if not match:
+        return ""
+    # a port only where it is not the scheme's own: 192.0.2.40 as typed, never 192.0.2.40:80
+    return match[2] + ("" if match[3] in (None, {"http": ":80", "https": ":443"}[match[1]]) else match[3])
 
 
 def listed():
