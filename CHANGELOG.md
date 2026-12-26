@@ -2,39 +2,20 @@
 
 ## vnext
 
-- Wi-fi with no service running, and printing with no CUPS, are the
-  steps set up wi-fi and set up printing where the system has one.
-  Where it has none, as printing on openSUSE, they are one fact, not
-  set up from here, with no row to choose.
 - Wi-fi with nothing holding its radio has the step set up wi-fi, on
-  Debian for now: one Enter opens a terminal that says what it
-  installs and starts, then takes a typed yes and the password. It
-  keeps NetworkManager off the wired connections, and undoes itself
-  where the wired connection, the route or name lookup is lost. It
-  installs wpasupplicant too, and says so when wi-fi is still not
-  available. Held by another program, the page names it. A page of
-  one step or one fact opens no more: the settings list's row holds
-  it. The row install NetworkManager is gone, and --yes never stands
-  for the typed yes.
-- Printing with no CUPS, and scanners with no scanner tool, have the
-  step set up printing: a typed yes and the password install CUPS and
-  the scanner tool and start CUPS, which listens on this computer
-  alone. On Debian and Void it adds you to the lpadmin group, so add a
-  printer works at once. openSUSE has no step: only root adds printers
-  there. CUPS still silent after it is a fact. An account CUPS refuses
-  reads needs an administrator.
-- With no layout chosen in spark-shell, the desktop and the login
-  screen type in the layout the system was installed with, and the
-  login card names it. The login screen types the system's layout even
-  where you chose another. Void keeps sway's own layout. A layout with
-  no Latin letters comes after us, a layout set in your environment is
-  kept, and `spark-shell desktop keyboard add` keeps the layouts in
-  use.
+  Debian alone for now. The row install NetworkManager is gone, and the
+  step needs a typed yes that --yes cannot give. Where there is no
+  step, the page says one fact: not set up from here.
+- Printing with no CUPS has the step set up printing. It adds you to
+  lpadmin, so you add and remove printers without a password. Where
+  there is no step, as on openSUSE, the page says one fact: not set up
+  from here.
+- The desktop types in the system's keyboard layout until you choose
+  one. The login screen always types in the system's layout.
 - No terminal opens at login. Home opens at the first login only.
-- The desktop's packages add the Liberation fonts, about 4.3 MB (4.4
-  MB on Arch).
-- On a computer with one account, the login screen asks for that
-  account's password. Tab still types another name.
+- The desktop's packages add the Liberation fonts.
+- On a computer with one account, the login screen asks for its
+  password.
 
 ## v0.239.1
 
