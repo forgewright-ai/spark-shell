@@ -4589,7 +4589,7 @@ for _sf in screen_fixture alt_fixture arch_screen suse_screen fedora_screen; do
         && ok "boot screen status lines ($_sf): our drop-in, named in the dry run and the closing list, checked, gone at off" || bad "status drop-in $_sf" "$_sw $_sq // $_sd // $_sx"
 done
 screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :; rm -f "$H/root/etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-status.conf"
-case $(qrow) in "fail "*"the boot screen not whole"*) ok "boot screen status lines: check fails without our drop-in" ;; *) bad "status drop-in check" "$(qrow)" ;; esac
+case $(qrow) in "FAIL "*"the boot screen not whole"*) ok "boot screen status lines: check fails without our drop-in" ;; *) bad "status drop-in check" "$(qrow)" ;; esac
 L quiet boot off >/dev/null 2>&1 || :
 # the drop-in's command, played: sent with our word and plymouth answering; not without the word; not with plymouth gone
 _sp=$(tmpd); _sc=$(printf '%s\n' "$_sl" | sed "s/^ExecStartPre=-\/bin\/sh -c '//; s/'\$//; s|/proc/cmdline|$_sp/cmdline|; s|/bin/kill|$_sp/kill|")
