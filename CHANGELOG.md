@@ -16,6 +16,11 @@
 - The desktop's packages add the Liberation fonts.
 - On a computer with one account, the login screen asks for its
   password.
+- Home says what a program or package file is and does not run it; a
+  file with no app set says so. A script, and text whose type has no
+  app, opens in home's own view.
+- In files, a program shows the kind "program", a shell script
+  "script" and a .deb, .rpm or .xbps file "package".
 
 ## v0.240
 

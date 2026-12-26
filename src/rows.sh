@@ -43,8 +43,8 @@ scrub_text() {   # stdin -> the same lines scrubbed, a tab kept; where there is 
 # bright, alpha 0-1, a|b a closed set), _tw what it says when asked for,
 # _tq a secret argument, _te the extras (NAME:KIND, NAME? optional), _th
 # the hints (r read only, d destructive, i idempotent, f free: names no
-# row, o opens a window, p a person's step: a terminal or root, from its
-# row alone), _tt the title, _td the words for a person; false for no tool
+# row, o opens a window, w it first says whether it opens one, p a person's
+# step: a terminal or root, from its row alone), _tt the title, _td the words for a person; false for no tool
 tool_spec() {
     _tp=''; _tk=''; _tq=''; _tw=''; _te=''
     case ${1%%_*} in
@@ -295,7 +295,7 @@ tool_spec_window() {   # the window tools
 tool_spec_notes() {   # the notes tools
     case $1 in
         notes_new)         _ts=notes _ta=new _te='folder?:path' _th=f _tt='notes new' _td='Open a blank note in the app the system assigns, for the person to write, named by the date and time. No supplied text is saved. folder is a folder in the notes folder; with none, the notes folder itself.' ;;
-        notes_open)        _ts=notes _ta=open _tp=name _tk=string _th=fo _tt='notes open NAME' _td='Only open a note in the app the system assigns; this does not append or save supplied text. To append text, use notes_append. name is the note'"'"'s path in the notes folder, from a row or result.' ;;
+        notes_open)        _ts=notes _ta=open _tp=name _tk=string _th=fow _tt='notes open NAME' _td='Only open a note in the app the system assigns; this does not append or save supplied text. To append text, use notes_append. name is the note'"'"'s path in the notes folder, from a row or result.' ;;
         notes_add)         _ts=notes _ta=add _tp=text _tk=string _th=f _tt='notes add TEXT' _td='Create a new note in the notes folder: the first line of text is its file name (.md added), the text its content. The result gives the file name. To append to an existing note, use notes_append with its path. NAME: TEXT appends TEXT to the note NAME when there is one, and makes it when not.' ;;
         notes_append)      _ts=notes _ta=append _tp=name _tk=string _th=f _tt='notes append NAME' _td='Append text verbatim as a bullet, preserving spaces and line breaks. name is the note'"'"'s path in the notes folder, from a row or result, never a guessed title.' ;;
         notes_find)        _ts=notes _ta=find _tp=words _tk=string _th=rf _tt='notes find WORDS' _td='Which notes hold these words in their name or their text, in any order, and the line that does.' ;;
@@ -469,8 +469,8 @@ tool_spec_desktop() {   # the layout, apps, about, system and undo tools
 tool_spec_files() {   # the files tools
     case $1 in
         files_browse)      _ts=files _ta=browse _tp=path _tk=path _th=ifo _tt='files browse PATH' _td='Open a folder in the system file manager, for anything beyond the steps here. path is a row'"'"'s own path, exactly as written.' ;;
-        files_open)        _ts=files _ta=open _tp=path _tk=path _th=ifo _tt='files open PATH' _td='Open a file with the app that opens its kind. path is a row'"'"'s own path, exactly as written.' ;;
-        files_app)         _ts=files _ta=app _tp=path _tk=path _th=ifo _tt='files app PATH' _td='Open a file in the app the system assigns to its kind, a folder in the system file manager. path is a row'"'"'s own path, exactly as written.' ;;
+        files_open)        _ts=files _ta=open _tp=path _tk=path _th=ifow _tt='files open PATH' _td='Open a file with the app that opens its kind. path is a row'"'"'s own path, exactly as written.' ;;
+        files_app)         _ts=files _ta=app _tp=path _tk=path _th=ifow _tt='files app PATH' _td='Open a file in the app the system assigns to its kind, a folder in the system file manager. path is a row'"'"'s own path, exactly as written.' ;;
         files_show)        _ts=files _ta=show _tp=path _tk=path _th=rif _tt='files show PATH' _td='The first lines of a text file. path is a row'"'"'s own path, exactly as written.' ;;
         files_play)        _ts=files _ta=play _tp=path _tk=path _te='at:seconds x:pixels y:pixels w:pixels h:pixels' _th='' _tt='files play PATH' _td='Play a sound here, with no window, from at seconds (the start when none), until it ends or files stop; a video over the box x, y, w, h of the dialog the preview drew it in. path is a row'"'"'s own path, exactly as written.' ;;
         files_stop)        _ts=files _ta=stop _th=i _tt='files stop' _td='Stop the sound files play started.' ;;
@@ -559,6 +559,7 @@ tool_json() {   # tool_json NAME -> the tool as tools/list says it
          | if ($n | startswith("vpn_prepare_")) then .outputSchema.properties += $vpn_output
              | .outputSchema.anyOf[1].required = ["status","receipt","prepared","review"] else . end
          | if ($h | contains("o")) then ._meta = {"spark-shell/opens": true} else . end
+         | if ($h | contains("w")) then ._meta += {"spark-shell/decides": true} else . end   # it says first whether it opens: the dialog steps aside at its word (files_launch)
          | if ($h | contains("a")) then ._meta = ((._meta // {}) + {"spark-shell/approval": true}) else . end
          | if ($h | contains("p")) then ._meta = ((._meta // {}) + {"spark-shell/person": true}) else . end
          | if ($n | test("^display_(mode|scale|transform|restore)$")) then .outputSchema.properties as $o

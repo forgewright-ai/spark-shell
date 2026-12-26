@@ -11940,8 +11940,8 @@ msgstr "as cores que o spark-shell escreveu foram retiradas"
 msgid "open now: taken back once it is closed"
 msgstr "aberto agora: retiradas quando for fechado"
 
-msgid "nothing on this machine opens that kind of file"
-msgstr "nada nesta máquina abre esse tipo de arquivo"
+msgid "nothing on this computer opens that kind of file"
+msgstr "nada neste computador abre esse tipo de arquivo"
 
 msgid "wear a theme first"
 msgstr "use um tema primeiro"
@@ -14276,3 +14276,48 @@ msgstr "a tela de login não assume o tty1 na inicialização (%s)"
 
 msgid "boot: the boot screen after a reboot (Esc in the first 2 seconds opens the menu)"
 msgstr "boot: a tela de boot após reiniciar (Esc nos primeiros 2 segundos abre o menu)"
+# --- what a file is, and what Enter does with a program or a package file (lib/launch.py)
+msgid "home does not run program files"
+msgstr "o início não executa arquivos de programa"
+
+msgid "home does not install package files"
+msgstr "o início não instala arquivos de pacote"
+
+msgid "program"
+msgstr "programa"
+
+msgid "script"
+msgstr "script"
+
+msgid "file"
+msgstr "arquivo"
+
+msgid "code"
+msgstr "código"
+
+msgid "picture"
+msgstr "imagem"
+
+msgid "text"
+msgstr "texto"
+
+msgid "data"
+msgstr "dados"
+
+msgid "video"
+msgstr "vídeo"
+
+msgid "document"
+msgstr "documento"
+
+msgid "disk image"
+msgstr "imagem de disco"
+
+msgid "this kind of file cannot be viewed"
+msgstr "este tipo de arquivo não pode ser visto"
+
+msgid "this kind of file cannot be viewed: Enter opens it"
+msgstr "este tipo de arquivo não pode ser visto: Enter o abre"
+
+msgid "files: opening a file needs the desktop"
+msgstr "arquivos: abrir um arquivo precisa da área de trabalho"
