@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.240
 
 - `spark-shell quiet boot on` shows GRUB's two lines for two seconds,
   then black until the login screen, on Debian, Ubuntu, Arch, openSUSE,
