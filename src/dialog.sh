@@ -86,6 +86,70 @@ patch_fits() {   # patch_fits TAG -- of a trusted TAG: a release key's, or nothi
     case $(sh "$REPO/test/lane.sh" --base "refs/tags/$_pfb" --at "refs/tags/$1" 2>/dev/null | sed -n 's/^lane=//p') in fast|standard) return 0 ;; esac
     return 1
 }
+# The selected programs of this account, as in desktop_apply and login_screen_apply.
+# Only the small release programs belong here, never optional models or system files.
+release_programs() {
+    if desktop_wanted; then
+        echo dialog wallpaper bar winpad
+        [ "$MEMORY_GUARD" != yes ] || echo guard
+        [ "$VOICE" = no ] || [ -n "${VOICE_ENGINE:-}" ] || echo ear
+    elif login_wanted; then echo dialog; fi
+}
+release_change() (   # release_change TAG -- a trusted release, also when repairing the current one
+    _old=$(git -C "$REPO" rev-parse --verify HEAD) || return 1
+    _new=$(git -C "$REPO" rev-parse --verify "refs/tags/$1^{commit}") || return 1
+    _dir=${DIALOG_BIN%/*}; _stage=''; _replace=''; _moved=''
+    # The old files stay linked beside the replacements until every rename succeeds.
+    trap 'release_finish $?' EXIT
+    trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM
+    if { seat_on || [ "${2:-}" = on ]; } && _target=$(dialog_target); then
+        config_load || return 1
+        for _part in $(release_programs); do
+            _name=spark-$_part
+            _key=$(printf '%s_SHA256_%s' "$_part" "$_target" | tr 'a-z-' 'A-Z_')
+            _pin=$(git -C "$REPO" show "$_new:component/$_part/$_part.env" 2>/dev/null | sed -n "s/^$_key=\\([0-9a-f]\\{64\\}\\)$/\\1/p")
+            [ -n "$_pin" ] || { row todo "$_name" "$(tl 'not available') ($1)"; return 1; }
+            _file=$_dir/$_name
+            if [ -x "$_file" ] && [ -f "$_file" ] && [ "$(sha256_of "$_file")" = "$_pin" ]; then continue; fi
+            if [ -z "$_stage" ]; then
+                mkdir_private "$_dir" && _stage=$(mktemp -d "$_dir/.update.XXXXXXXX") || { row todo "$_name" "$(tl 'could not save %s' "$_file")"; return 1; }
+            fi
+            _next=$_stage/$_name
+            fetching "$_part" "$_name ($1)"
+            [ "$DIALOG_URL" != none ] && fetch_to "$DIALOG_URL/$1/$_name-$_target" "$_next" || { row todo "$_name" "$(tl 'its files could not be fetched: %s' "$1")"; return 1; }
+            [ "$(sha256_of "$_next")" = "$_pin" ] || { row todo "$_name" "$(tl 'spark-shell: invalid %s in %s' sha256 "$_name")"; return 1; }
+            chmod 755 "$_next" && [ ! -L "$_file" ] && { [ ! -e "$_file" ] || { [ -f "$_file" ] && ln "$_file" "$_next.old"; }; } \
+                || { row todo "$_name" "$(tl 'could not save %s' "$_file")"; return 1; }
+            _replace="$_replace $_name"
+        done
+    fi
+    if [ "$_old" != "$_new" ]; then
+        _moved=1
+        git -C "$REPO" -c advice.detachedHead=false checkout -q --detach "$_new" 2>/dev/null || { echo "$(tl 'could not move the clone to %s' "$1")" >&2; return 1; }
+    fi
+    for _name in $_replace; do
+        mv -f "$_stage/$_name" "$_dir/$_name" || { row todo "$_name" "$(tl 'could not save %s' "$_dir/$_name")"; return 1; }
+    done
+    return 0
+)
+release_finish() {   # release_finish STATUS -- keep a backup if putting a program back failed
+    _keep=''
+    if [ "$1" != 0 ]; then
+        for _name in $_replace; do
+            # A rename within this directory either happened or left the staged file in place.
+            [ ! -e "$_stage/$_name" ] || continue
+            if [ -f "$_stage/$_name.old" ]; then
+                mv -f "$_stage/$_name.old" "$_dir/$_name" && continue
+            else rm -f "$_dir/$_name" && continue; fi
+            _keep=1; row todo "$_name" "$(tl 'could not save %s' "$_dir/$_name") ($_stage)"
+        done
+        if [ -n "$_moved" ] && [ "$(clone_commit)" = "$_new" ]; then
+            git -C "$REPO" checkout -q --detach "$_old" 2>/dev/null || echo "$(tl 'could not move the clone to %s' "$_old")" >&2
+        fi
+    fi
+    [ -z "$_stage" ] || [ -n "$_keep" ] || rm -rf "$_stage"
+}
+
 cmd_update() {   # the clone moves forward to the newest signed tag that holds its commit; then on terminal --yes when the seat is on
     REFUSE_AS=update
     config_bar_words   # an update from v0.236 that ran no on (the terminal part off) left the old codes: written now, and said
@@ -113,6 +177,10 @@ cmd_update() {   # the clone moves forward to the newest signed tag that holds i
     if [ -z "$_to" ]; then
         if [ -z "$_skipped$_apart$_fenced" ]; then
             _past=''; [ "$_here" = none ] || [ "$(git -C "$REPO" rev-parse HEAD)" = "$(git -C "$REPO" rev-parse "refs/tags/$_here^{commit}")" ] || _past=" (this clone is past it)"
+            if [ "$_here" != none ] && [ -z "$_past" ] && [ "$MODE" != dry ] && seat_on; then
+                patch_fits "$_here" && git -C "$REPO" diff --quiet HEAD -- component || { echo "$(tl 'this clone stays as it is')" >&2; return 1; }
+                release_change "$_here" || return 1
+            fi
             echo "$(tl 'spark-shell update: at %s, the newest release%s' "$_here" "$_past")"; return 0
         fi
         [ -z "$_apart" ] || refuse "signed, but not ahead of the commit this clone is at:$_apart -- nothing moved (commits of your own? git -C $REPO log HEAD --not --tags)"
@@ -131,7 +199,7 @@ cmd_update() {   # the clone moves forward to the newest signed tag that holds i
         ! seat_on || echo "spark-shell update: then spark-shell on terminal --yes, from $_to"
         return 0
     fi
-    git -C "$REPO" -c advice.detachedHead=false checkout -q --detach "refs/tags/$_to" 2>/dev/null || refuse "$(tl 'could not move the clone to %s' "$_to")"
+    release_change "$_to" || return 1
     echo "$(tl 'spark-shell update: %s, signed by %s (was %s)%s' "$_to" "${_by:-a key in allowed-signers}" "$_here" "$_note")"
     seat_on || return 0
     rm -rf "$TMP"; trap - EXIT   # an exec runs no trap
@@ -164,10 +232,10 @@ on_move() {   # before the screen of a plain on: a clean clone moves to the newe
         echo "$(tl 'spark-shell: at %s, signed by %s' "$_mto" "$_mby")"; return 0
     fi
     release_up "$_mto" || { echo "$(tl 'spark-shell: %s is signed, but its release is not published yet: %s' "$_mto" "$_mstay")"; return 0; }
-    git -C "$REPO" -c advice.detachedHead=false checkout -q --detach "refs/tags/$_mto" 2>/dev/null || { echo "$(tl 'spark-shell: could not move the clone to %s: %s' "$_mto" "$_mstay")"; return 0; }
+    release_change "$_mto" on || return 1
     echo "$(tl 'spark-shell: moved to %s, signed by %s' "$_mto" "$_mby")"
     rm -rf "$TMP"; trap - EXIT   # an exec runs no trap
-    SPARK_SHELL_MOVED=1; export SPARK_SHELL_MOVED
+    SPARK_SHELL_MOVED=$_mto; export SPARK_SHELL_MOVED
     if [ "$VERBOSE" = 1 ]; then exec "$REPO/spark-shell" on --verbose; else exec "$REPO/spark-shell" on; fi
 }
 release_up() {   # release_up TAG -> 0 when TAG's release is published, or there is nothing to fetch here

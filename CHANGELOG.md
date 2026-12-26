@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- An update keeps home working without sudo. Run `spark-shell update`
+  again to repair missing or outdated programs.
+
 ## v0.242
 
 - Changing the text size keeps the titles of open windows whole.

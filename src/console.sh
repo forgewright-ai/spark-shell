@@ -58,6 +58,7 @@ init_shape() {   # -> systemd | runit | none: what boots this Linux
 CONSOLE_AGAIN='spark-shell on (sudo once)'   # a check's remedy where root writes
 console_linux() { [ "$OS" != Darwin ] && ! is_wsl; }   # a Linux with a console of its own
 root_ready() {   # root_ready ROW -- a root to write with, asked once; else a todo row and false
+    sudo_deferred "$1" "spark-shell on terminal" && return 1
     if ! root_can; then row todo "$1" "root is needed -- spark-shell on at a terminal (sudo once)"; acting=0; return 1; fi
     root_sudo_once "the console" || { row todo "$1" "sudo refused -- spark-shell on at a terminal (sudo once)"; acting=0; return 1; }
 }

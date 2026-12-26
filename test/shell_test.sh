@@ -3361,6 +3361,8 @@ HB=$H/pb; mkdir -p "$HB/.config/spark-shell/themes"
 sed 's/^THEME_ANSI_1=.*/THEME_ANSI_1=#ff0000/' "$HOME/.config/spark-shell/themes/test.env" > "$HB/.config/spark-shell/themes/other.env"
 printf 'THEME=other\n' > "$HB/.config/spark-shell/config"
 LPB() { HOME=$HB XDG_CONFIG_HOME=$HB/.config XDG_STATE_HOME=$HB/.local/state XDG_DATA_HOME=$HB/.local/share PATH=$H/lx:$PATH sh "$SH" "$@" </dev/null 2>&1 || :; }
+# A cached grant for the synthetic console: both updates can write, only the owner should.
+printf '#!/bin/sh\n[ "$*" = "-n true" ]\n' > "$H/lx/sudo"; chmod +x "$H/lx/sudo"
 cp "$H/root/etc/rc.local" "$H/rc.local.a"; cp "$H/root/sys/module/vt/parameters/default_red" "$H/red.a"; : > "$H/log"
 out=$(export SPARK_SHELL_UPDATING=1; LPB on terminal --yes)
 [ -f "$HB/.config/spark-shell/console-colors.rgb" ] && cmp -s "$H/root/etc/rc.local" "$H/rc.local.a" && cmp -s "$H/root/sys/module/vt/parameters/default_red" "$H/red.a" \
@@ -13173,7 +13175,7 @@ for f in ("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.
         && ok "check: the dialog in place is the build the release pins" || bad "check dialog ok" "$(printf '%s\n' "$out" | grep dialog)"
     cp "$bin" "$H/dialog.keep"; printf 'x' >> "$bin"
     st=0; out=$(SPARK_SHELL_DIALOG_URL="file://$H/assets" sh "$C/spark-shell" check 2>&1) || st=$?
-    printf '%s\n' "$out" | grep -q '^FAIL   dialog       not the build v9.9 pins, so home will not open -- spark-shell on$' && [ "$st" -ne 0 ] \
+    printf '%s\n' "$out" | grep -q '^FAIL   dialog       not the build v9.9 pins, so home will not open -- spark-shell update$' && [ "$st" -ne 0 ] \
         && ok "check: a dialog that is not the release's fails, and says home will not open" || bad "check dialog fail" "st=$st $(printf '%s\n' "$out" | grep dialog)"
     cp "$H/dialog.keep" "$bin"
     cp "$C/component/dialog/dialog.env" "$H/dialog.env.keep"; sed 's/=.*/=0000000000000000000000000000000000000000000000000000000000000000/' "$H/dialog.env.keep" > "$C/component/dialog/dialog.env"
@@ -13189,7 +13191,7 @@ for f in ("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.
     _sn=$(grep -E 'spark-(wallpaper|bar|winpad|guard)-x86_64-linux-gnu' "$H/curl.log" 2>/dev/null | grep -vcF -- '--connect-timeout 30 --speed-limit 1024 --speed-time 60 --retry 2' || :)
     [ "$_sl" = 4 ] && [ "$_sn" = 0 ] && printf '%s\n' "$out" | grep -q '^todo   bar          could not fetch spark-bar for v9.9 -- spark-shell on desktop again$' \
         && ok "on: the wallpaper loop, the bar, the pad and the guard are fetched with a stall limit and two retries; a download that stalls is a todo row (v0.236.1)" || bad "builds stall limit" "[$_sl $_sn] $(cat "$H/curl.log" 2>&1) $(printf '%s\n' "$out" | grep -E '^todo')"
-    [ "$st" = 1 ] && [ "$(printf '%s\n' "$out" | tail -n 1)" = 'spark-shell update: spark-wallpaper, spark-bar, spark-winpad, spark-guard missing -- run spark-shell on desktop' ] \
+    [ "$st" = 1 ] && [ "$(printf '%s\n' "$out" | tail -n 1)" = 'out of date: spark-wallpaper, spark-bar, spark-winpad, spark-guard -- spark-shell update' ] \
         && ok "update's on: a build the release pins that is not in place ends it in 1, one line naming each and the step that fetches them (v0.236.1)" || bad "update builds missing" "st=$st $(printf '%s\n' "$out" | tail -n 3)"
     _bd=$(dirname "$bin"); printf '#!/bin/sh\n# a build before\n' > "$_bd/spark-bar"; cp "$_bd/spark-bar" "$_bd/spark-guard"; chmod +x "$_bd/spark-bar" "$_bd/spark-guard"
     out=$(SPARK_SHELL_PROC=/proc SPARK_SHELL_DIALOG_URL="file://$H/assets" sh "$C/spark-shell" check 2>&1 || :); rm -f "$_bd/spark-bar" "$_bd/spark-guard"   # the guard's row reads the kernel's own meminfo
@@ -13389,7 +13391,7 @@ STUB
     st=0; out=$(sh "$C/spark-shell" dialog nonsense 2>&1) || st=$?
     [ "$st" -eq 1 ] && [ "$out" = 'spark-shell dialog: nonsense is not a section of the dialog' ] && ok "dialog WORD: a word that is no section, refused" || bad "dialog nonsense" "st=$st $out"
     printf 'x' >> "$bin"; st=0; out=$(sh "$C/spark-shell" dialog 2>&1) || st=$?
-    [ "$st" -eq 1 ] && [ "$out" = 'spark-shell dialog: the dialog is not installed, or not the release'"'"'s -- spark-shell on' ] && ok "dialog: a binary changed since it was installed is not run" || bad "dialog changed" "st=$st $out"
+    [ "$st" -eq 1 ] && [ "$out" = 'spark-shell dialog: out of date: spark-dialog -- spark-shell update' ] && ok "dialog: a binary changed since it was installed is not run" || bad "dialog changed" "st=$st $out"
     # spark-bar's install (v0.147), as the pad's: the next tag pins a stand-in; fetched for the signed tag, checked, and
     # sway's config follows it; a file that is not the pinned one, a tag no key here signed, a tree past its release and
     # a machine with no build install nothing, and sway's own bar draws the line
@@ -16875,6 +16877,128 @@ GPG
 else
     printf '  note update: ssh-keygen not found; the section is skipped\n'
 fi
+# A signed update in a private desktop. No package manager or real sudo.
+if command -v ssh-keygen >/dev/null 2>&1; then
+    fresh; desktop_stubs; console_stubs Linux; theme_fixture '#ff5555'
+    _up=$(tmpd); _ud=$XDG_DATA_HOME/spark-shell; _ub=$_up/bin; _uc=$_up/clone
+    mkdir -p "$_ub" "$_ud" "$_up/src" "$XDG_CONFIG_HOME/spark-shell"
+    release_tree "$_up/src"
+    ssh-keygen -q -t ed25519 -N '' -C t -f "$_up/key"
+    printf 'spark-shell-release namespaces="git" %s\n' "$(cut -d' ' -f1,2 "$_up/key.pub")" > "$_up/src/allowed-signers"
+    ugit() { git -C "$_up/src" -c user.name=t -c user.email=t@t -c gpg.format=ssh -c user.signingkey="$_up/key" "$@"; }
+    ugit init -q -b main
+    for _ut in v8.1 v8.2; do
+        mkdir "$_up/$_ut"; : > "$_up/$_ut/spark-dialog.cdx.json"
+        for _un in dialog bar wallpaper winpad guard; do
+            _uf=$_up/$_ut/spark-$_un-x86_64-linux-gnu
+            printf '#!/bin/sh\necho "%s %s"\n' "$_un" "$_ut" > "$_uf"
+            if command -v sha256sum >/dev/null 2>&1; then _us=$(sha256sum "$_uf"); else _us=$(shasum -a 256 "$_uf"); fi
+            printf '%s_SHA256_X86_64_LINUX_GNU=%s\n' "$(echo "$_un" | tr 'a-z' 'A-Z')" "${_us%% *}" > "$_up/src/component/$_un/$_un.env"
+        done
+        ugit add -A; ugit commit -qm "$_ut"; ugit tag -s -m "$_ut" "$_ut"
+    done
+    git clone -q "$_up/src" "$_uc"
+    _uo=$(ugit rev-parse 'v8.1^{commit}'); _ux=$(ugit rev-parse 'v8.2^{commit}')
+    ln -s "$_uc/template/linux/.bashrc" "$HOME/.bashrc"
+    echo ID=debian > "$SPARK_OS_RELEASE"
+    mkdir -p "$H/root/etc"; echo welcome > "$H/root/etc/motd"
+    printf 'DESKTOP=sway\nVOICE=no\nQUIET_BOOT=no\nQUIET_LOGIN=yes\n' > "$XDG_CONFIG_HOME/spark-shell/config"
+    printf '#!/bin/sh\ncase $1 in -s) echo Linux ;; -m) echo x86_64 ;; *) exec "%s" "$@" ;; esac\n' "$(command -v uname)" > "$_ub/uname"
+    printf '#!/bin/sh\nif [ "$1" = -u ]; then echo 1001; else exec "%s" "$@"; fi\n' "$(command -v id)" > "$_ub/id"
+    printf '#!/bin/sh\n[ "$3" != fzf ] || exit 1\necho "install ok installed"\n' > "$_ub/dpkg-query"
+    printf '#!/bin/sh\necho "$*" >> "$HOME/privileged"\nexit 1\n' > "$_ub/apt-get"
+    cat > "$_ub/sudo" <<'SUDO'
+#!/bin/sh
+echo "$*" >> "$HOME/sudo.calls"
+case $1 in
+    -v) if [ -f "$HOME/cancel" ]; then kill -INT "$PPID"; exit 130; fi ;;
+    -n) ;;
+    *) echo "$*" >> "$HOME/privileged" ;;
+esac
+exit 1
+SUDO
+    printf '#!/bin/sh\nfor last do :; done\nif [ -f "$HOME/full" ] && [ "$last" = "%s/spark-bar" ]; then rm "$HOME/full"; exit 1; fi\nexec "%s" "$@"\n' "$_ud" "$(command -v mv)" > "$_ub/mv"
+    printf '#!/bin/sh\ncase "$*" in *"checkout "*" %s") [ ! -f "$HOME/stay" ] || exit 1 ;; esac\nexec "%s" "$@"\n' "$_uo" "$(command -v git)" > "$_ub/git"
+    printf '#!/bin/sh\necho "$*" > "$HOME/notice"\n' > "$_ub/notify-send"
+    printf '#!/bin/sh\necho "{}"\n' > "$_ub/swaymsg"
+    printf '#!/bin/sh\nexit 1\n' > "$_ub/foot"
+    chmod +x "$_ub"/*
+    ln -s "$fixture_python" "$_ub/python3"
+    use_old() {
+        git -C "$_uc" checkout -q --detach "$_uo"
+        for _un in dialog bar wallpaper winpad guard; do
+            cp "$_up/v8.1/spark-$_un-x86_64-linux-gnu" "$_ud/spark-$_un"; chmod +x "$_ud/spark-$_un"
+        done
+    }
+    ucheck() {
+        for _un in dialog bar wallpaper winpad guard; do
+            [ -x "$_ud/spark-$_un" ] && cmp -s "$_up/$1/spark-$_un-x86_64-linux-gnu" "$_ud/spark-$_un" || return 1
+        done
+    }
+    urun() {
+        : > "$HOME/sudo.calls"; rc=0
+        out=$(printf '\nn\n' | env -u SPARK_SHELL_MOVED PATH="$_ub:$H/lx:$PATH" SPARK_SHELL_DIALOG_URL="file://$_up" \
+            SPARK_SHELL_TEST_SUDO="$_ub/sudo" SPARK_SHELL_TEST_TTY="$_tty" "$_uc/spark-shell" "$@" 2>&1) || rc=$?
+        _uh=$(git -C "$_uc" rev-parse HEAD)
+    }
+    uhome() { [ "$(PATH="$_ub:$H/lx:$PATH" "$_uc/spark-shell" dialog)" = 'dialog v8.2' ]; }
+    _tty=sudo
+    use_old; git -C "$_uc" remote set-url origin "$_up/gone"
+    urun update
+    [ "$rc" != 0 ] && [ "$_uh" = "$_uo" ] && ucheck v8.1 && printf '%s\n' "$out" | grep -q 'could not fetch' \
+        && ok "update: no network keeps the old release" || bad "update offline" "$rc $_uh $out"
+    git -C "$_uc" remote set-url origin "$_up/src"
+    mv "$_up/v8.2/spark-bar-x86_64-linux-gnu" "$_up/good"
+    urun update
+    [ "$rc" != 0 ] && [ "$_uh" = "$_uo" ] && ucheck v8.1 && [ ! -s "$HOME/sudo.calls" ] && printf '%s\n' "$out" | grep -q spark-bar \
+        && ok "update: an unavailable download keeps the old release" || bad "update download" "$rc $_uh $out"
+    use_old; echo wrong > "$_up/v8.2/spark-bar-x86_64-linux-gnu"
+    urun update
+    [ "$rc" != 0 ] && [ "$_uh" = "$_uo" ] && ucheck v8.1 && printf '%s\n' "$out" | grep -q sha256 \
+        && ok "update: a wrong checksum keeps the old release" || bad "update checksum" "$rc $_uh $out"
+    use_old; urun on
+    [ "$_uh" = "$_uo" ] && ucheck v8.1 && printf '%s\n' "$out" | grep -q sha256 \
+        && ok "on: check programs before moving the clone" || bad "on preflight" "$rc $_uh $out"
+    mv "$_up/good" "$_up/v8.2/spark-bar-x86_64-linux-gnu"
+    use_old; urun on
+    [ "$rc" = 1 ] && [ "$_uh" = "$_ux" ] && ucheck v8.2 && ! printf '%s\n' "$out" | grep -qi 'nothing was changed' \
+        && ok "on: declining setup after a move leaves matching programs" || bad "on cancel" "$rc $_uh $out"
+    use_old; touch "$HOME/full"; urun update
+    [ "$rc" != 0 ] && [ "$_uh" = "$_uo" ] && ucheck v8.1 && [ ! -e "$HOME/full" ] && printf '%s\n' "$out" | grep -q spark-bar \
+        && ok "update: a failed write restores the commit and programs" || bad "update write" "$rc $_uh $out"
+    use_old; touch "$HOME/full" "$HOME/stay"; urun update
+    [ "$rc" != 0 ] && [ "$_uh" = "$_ux" ] && ucheck v8.1 && printf '%s\n' "$out" | grep -q "could not move the clone to $_uo" \
+        && ok "update: a failed rollback says so" || bad "update rollback" "$rc $_uh $out"
+    rm -f "$HOME/stay" "$HOME/full"
+    use_old; git -C "$_uc" checkout -q --detach "$_ux"; rm "$_ud/spark-bar"
+    WAYLAND_DISPLAY=fixture urun desktop home
+    grep -q 'spark-shell update' "$HOME/notice" 2>/dev/null && grep -q 'spark-dialog' "$HOME/notice" \
+        && ok "home: the key shows the reason and spark-shell update" || bad "home notice" "$rc $out"
+    urun update
+    [ "$rc" = 0 ] && ucheck v8.2 && [ ! -s "$HOME/sudo.calls" ] && uhome \
+        && ok "update: repair stale and missing programs without sudo" || bad "update repair" "$rc $out"
+    # The older updater has already moved the clone before calling this tree's on.
+    use_old; git -C "$_uc" checkout -q --detach "$_ux"
+    SPARK_SHELL_UPDATING=1 urun on terminal --yes
+    [ "$rc" = 0 ] && ucheck v8.2 && uhome && [ ! -e "$HOME/privileged" ] \
+        && ok "update: on finishes after an older updater moved first" || bad "old updater" "$rc $out"
+    for _case in refused cancel absent; do
+        use_old; rm -f "$HOME/.bash_profile"
+        case $_case in
+            refused) _label='one refused sudo prompt' ;;
+            cancel) _label='Ctrl+C at the only sudo prompt'; touch "$HOME/cancel" ;;
+            absent) _label='no terminal and no prompt'; _tty=''; rm -f "$HOME/cancel" ;;
+        esac
+        urun update
+        _count=$(grep -cx -e -v "$HOME/sudo.calls" || :); _expect=1; [ "$_case" != absent ] || _expect=0
+        [ "$rc" = 0 ] && [ "$_uh" = "$_ux" ] && ucheck v8.2 && uhome && [ -L "$HOME/.bash_profile" ] && [ "$_count" = "$_expect" ] \
+            && [ ! -e "$HOME/privileged" ] && ! printf '%s\n' "$out" | grep -qi 'nothing was changed' \
+            && printf '%s\n' "$out" | grep -q '^todo .*packages.*fzf.*administrator.*sudo' \
+            && printf '%s\n' "$out" | grep -q '^todo .*quiet.*administrator.*sudo' && grep -qx welcome "$H/root/etc/motd" \
+            && ok "update: $_label leaves the package to an administrator" || bad "update $_case" "$rc $_count $_uh $out"
+    done
+fi
+
 # --- bar words: an update from a release of v0.236 (the reviewer's blocker on #474). That tree's update reads the
 # config with its own config_load, which exports the bar's keys in the old codes (BAR_PINS=out and BAR_OVERFLOW by
 # default), then execs this tree's on: config_load takes an old code as its word from the file or the environment, a

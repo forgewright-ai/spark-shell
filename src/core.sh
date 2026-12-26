@@ -136,22 +136,43 @@ gtk-launch dbus-run-session dbus-launch dbus-send start-stop-daemon sv find fd r
 mkdir touch mkfifo mknod chmod chown chgrp split csplit tar unzip curl wget aria2c ssh sshpass scp sftp rsync nc ncat netcat socat telnet \
 ftp openssl python python2 python3 pypy perl ruby node deno bun php lua luajit awk gawk mawk nawk sed tclsh wish guile java R Rscript julia ghci make \
 cmake ninja cargo rustc go gcc cc clang git npm npx pnpm yarn pip pipx uv uvx kill pkill killall reboot poweroff halt shutdown zzz"
-as_root() { if [ "$(id -u)" -eq 0 ]; then "$@"; else sudo "$@"; fi; }
+# Only update can continue after a refused password. Never prompt again in
+# that run, even if a cached permission expires while downloading files.
+update_sudo=''
+as_root() { case ${update_sudo:-} in denied) return 1 ;; cached) sudo -n "$@" ;; *) if [ "$(id -u)" -eq 0 ]; then "$@"; else sudo "$@"; fi ;; esac; }
+sudo_needed() { printf '%s (sudo)' "$(tl 'needs an administrator')"; }
+sudo_deferred() {   # sudo_deferred ROW COMMAND [WHAT] -- true if this step must wait
+    [ "$update_sudo" = denied ] || return 1
+    row todo "$1" "${3:+$3 -- }$(sudo_needed) -- $2"
+    acting=0
+}
 sudo_upfront() {
-    # ask once, before anything is touched
     [ "$MODE" = apply ] || return 0
     [ "$(id -u)" -ne 0 ] || return 0
     [ "$OS" = Darwin ] && return 0              # brew never needs root
+    case ${SPARK_SHELL_MOVED:-} in v*) update_sudo=denied ;; esac
+    [ -z "${_onu:-}" ] || update_sudo=denied
     command -v sudo >/dev/null 2>&1 || return 0
-    sudo -n true 2>/dev/null && return 0
-    [ -t 0 ] || [ "${SPARK_SHELL_TEST_TTY:-}" = sudo ] || return 0   # the suite asks with a sudo stub of its own
+    if sudo -n true 2>/dev/null; then
+        [ -z "$update_sudo" ] || update_sudo=cached
+        return 0
+    fi
+    [ -t 0 ] || [ "${SPARK_SHELL_TEST_TTY:-}" = sudo ] || return 0
     # what for, a list in the person's language: whole names from the catalog, a comma between them (#499)
     what=$(tl 'the packages')
     if desktop_wanted; then pm_detect; ! seat_needed || what="$what, $(tl 'seatd for the desktop')"; fi
     if login_wanted; then what="$what, $(tl 'the login screen')"; fi
     if [ -n "$THEME$CONSOLE_FONT" ] || [ "$QUIET_LOGIN$QUIET_BOOT" != nono ]; then what="$what, $(tl 'the console')"; fi
     printf '%s\n' "$(tl 'spark-shell needs sudo once, now: %s.' "$what")"
-    sudo -v || { echo "$(tl 'spark-shell: sudo refused. Nothing was changed.')" >&2; exit 1; }
+    _refused=''
+    trap '_refused=1' INT
+    sudo -v || _refused=1
+    trap 'exit 130' INT
+    if [ -n "$_refused" ]; then
+        [ "$update_sudo" != denied ] || return 0
+        echo "spark-shell: $(sudo_needed)" >&2; exit 1
+    fi
+    [ -z "$update_sudo" ] || update_sudo=cached
 }
 # ROOT is empty on a machine; SPARK_SHELL_ROOT=DIR (tests) prefixes every
 # root path and makes root_do a plain call: no sudo, systemctl from PATH
@@ -161,6 +182,7 @@ ROOT=${SPARK_SHELL_ROOT:-}
 [ "$OS" != Linux ] || case :$PATH: in *:"$ROOT/usr/sbin":*) ;; *) PATH=$PATH:$ROOT/usr/sbin:$ROOT/sbin; export PATH ;; esac
 # SPARK_SHELL_TEST_SUDO (tests, with ROOT alone): the full path of the suite's stand-in sudo, never a sudo found by name
 root_do() {
+    [ "${update_sudo:-}" != denied ] || return 1
     [ -n "$ROOT" ] || { as_root "$@"; return; }
     case ${SPARK_SHELL_TEST_SUDO:-} in '') "$@" ;; /*) "$SPARK_SHELL_TEST_SUDO" "$@" ;; *) return 1 ;; esac
 }
@@ -181,13 +203,14 @@ run_closing() {   # the last lines of an on or an off that stopped at a step tha
     esac
 }
 root_can() {   # is there a root to write with (now, or at a tty)? SPARK_SHELL_ROOT_NONE (tests) answers no
-    [ -z "${SPARK_SHELL_ROOT_NONE:-}" ] || return 1
+    [ -z "${SPARK_SHELL_ROOT_NONE:-}" ] && [ "${update_sudo:-}" != denied ] || return 1
     [ -n "$ROOT" ] || [ "$(id -u)" -eq 0 ] || sudo -n true 2>/dev/null || { command -v sudo >/dev/null 2>&1 && [ -t 0 ]; }
 }
 root_sudo_once() {   # root_sudo_once [WHAT] -- the password, once, said why (a no-op after sudo_upfront)
     [ -z "$ROOT" ] || return 0
     [ "$(id -u)" -ne 0 ] || return 0
     sudo -n true 2>/dev/null && return 0
+    [ -z "$update_sudo" ] || return 1
     printf '%s\n' "$(tl 'spark-shell needs sudo once, now: %s.' "${1:-the console}")"
     sudo -v
 }

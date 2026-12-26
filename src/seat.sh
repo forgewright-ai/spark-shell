@@ -14,6 +14,7 @@ seatd_on() { [ -e "$ROOT/$SEATD_LINK" ] || [ -L "$ROOT/$SEATD_LINK" ]; }
 seat_ready() { seatd_on && in_group _seatd "$(id -un)"; }
 desktop_running() { [ -n "${WAYLAND_DISPLAY:-}" ] || wm_running_any; }
 seat_root() {   # seat_root VERB [FOR] -- a root to write with, asked once; else a todo row and false
+    sudo_deferred "${row_part:-desktop}" "spark-shell $1 desktop" && return 1
     if ! root_can; then row todo desktop "root is needed for ${2:-seatd} -- spark-shell $1 desktop at a terminal (sudo once)"; acting=0; return 1; fi
     root_sudo_once "${2:-seatd} for the desktop" || { row todo desktop "sudo refused -- spark-shell $1 desktop at a terminal (sudo once)"; acting=0; return 1; }
 }
