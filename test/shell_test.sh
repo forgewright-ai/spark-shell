@@ -13747,7 +13747,7 @@ else
     st=0; out=$(LC on login --yes 2>&1) || st=$?
     [ "$st" -eq 0 ] && grep -q '^LOGIN=yes$' "$HOME/.config/spark-shell/config" && ok "Void: on login writes LOGIN=yes" || bad "void login config" "st=$st $out"
     for f in session window run device keyboard layout apply.py sway.conf foot.ini screens.conf recover.jq lost owner es.po pt_BR.po; do [ -f "$le/$f" ] || bad "Void: on login: $f missing"; done
-    grep -q '^if \[ -n "" \] && ' "$le/session" && ok "Void: the login screen's session reads no keyboard file: Void keeps sway's own layout (#502)" || bad "void login keyboard" "$(grep -n keyboard "$le/session")"
+    grep -q '^if \[ "$_kl" = system \] && \[ -n "" \] && ' "$le/session" && ok "Void: the login screen's session reads no keyboard file: Void keeps sway's own layout (#502)" || bad "void login keyboard" "$(grep -n keyboard "$le/session")"
     [ -x "$le/session" ] && [ -x "$le/window" ] && [ -x "$le/run" ] && [ -x "$ll/spark-dialog" ] && [ -x "$ll/login-boot" ] && cmp -s "$ll/spark-dialog" "$H/stub-dialog" \
         && ok "Void: on login writes the screen's files, the pinned dialog copied for its account" || bad "void login files" "$(ls -la "$le" "$ll" 2>&1)"
     grep -qx 'include "/etc/spark-shell/login/screens.conf"' "$le/sway.conf" && [ -f "$le/screens.conf" ] && ! grep -q '^output ' "$le/screens.conf" \
@@ -13997,7 +13997,7 @@ EOF
     # (#502): the rendered script names Debian's file and its reader is beside it; run with a sway that records, Debian
     # 13's real file gives br, and one with a planted command gives none and runs nothing
     kl=$H/kbl; mkdir -p "$kl"; printf '#!/bin/sh\nenv | grep "^XKB_DEFAULT_" | sort | paste -sd "|" - > "$HOME/login.kb"\n' > "$kl/sway"; chmod +x "$kl/sway"
-    sed -e "s|/etc/default/keyboard|$kl/keyboard|g" -e "s|/etc/spark-shell/login/keyboard|$le/keyboard|g" "$le/session" > "$kl/session"
+    sed -e "s|/etc/default/keyboard|$kl/keyboard|g" -e "s|/etc/spark-shell/login/keyboard|$le/keyboard|g" -e "s|/etc/spark-shell/login/layout|$le/layout|g" "$le/session" > "$kl/session"   # a new screen: its record says system
     printf '# KEYBOARD CONFIGURATION FILE\n\nXKBMODEL="pc105"\nXKBLAYOUT="br"\nXKBVARIANT=""\nXKBOPTIONS=""\n\nBACKSPACE="guess"\n' > "$kl/keyboard"
     rm -f "$HOME/login.kb"; env -u XKB_DEFAULT_LAYOUT -u XKB_DEFAULT_VARIANT XDG_RUNTIME_DIR=$kl PATH="$kl:$PATH" sh "$kl/session" </dev/null >/dev/null 2>&1 || :; _lk1=$(cat "$HOME/login.kb" 2>/dev/null) || _lk1=''
     printf 'XKBLAYOUT="$(touch %s/pwned)"\nXKBVARIANT=""\n' "$kl" > "$kl/keyboard"
@@ -14015,10 +14015,12 @@ EOF
     sed -e "s|/etc/default/keyboard|$kl/keyboard|g" -e "s|/etc/spark-shell/login/keyboard|$le/keyboard|g" -e "s|/etc/spark-shell/login/layout|$kl/layout|g" "$le/session" > "$kl/session"
     _lkr() { printf '%s\n' "$1" > "$kl/layout"; rm -f "$HOME/login.kb"; env -u XKB_DEFAULT_VARIANT ${2:+XKB_DEFAULT_LAYOUT=$2} XDG_RUNTIME_DIR=$kl PATH="$kl:$PATH" sh -c '[ -n "${XKB_DEFAULT_LAYOUT:-}" ] || unset XKB_DEFAULT_LAYOUT; exec sh "$1"' sh "$kl/session" </dev/null >/dev/null 2>&1 || :; cat "$HOME/login.kb" 2>/dev/null || :; }
     _lr1=$(_lkr system) || _lr1=''; _lr2=$(_lkr us) || _lr2=''; _lr3=$(_lkr us fr) || _lr3=''
+    _lr5=$(_lkr '') || _lr5=''; rm -f "$kl/layout" "$HOME/login.kb"   # an empty record, then none beside the keyboard file
+    env -u XKB_DEFAULT_LAYOUT -u XKB_DEFAULT_VARIANT XDG_RUNTIME_DIR=$kl PATH="$kl:$PATH" sh "$kl/session" </dev/null >/dev/null 2>&1 || :; _lr6=$(cat "$HOME/login.kb" 2>/dev/null) || _lr6=''
     [ "$(cat "$le/layout")" = system ] && printf '%s\n' "$_lnout" | grep -qx 'ok     login        keyboard br' \
-        && [ "$_lr1" = 'XKB_DEFAULT_LAYOUT=br|XKB_DEFAULT_VARIANT=' ] && [ -z "$_lr2" ] && [ "$_lr3" = 'XKB_DEFAULT_LAYOUT=fr' ] \
-        && ok "Debian: a new login screen on a br system records system, on login says keyboard br, and its sway types br; a record of us types us; a layout in the environment (fr) wins over us (#502)" \
-        || bad "login layout record" "$(cat "$le/layout") | $(printf '%s\n' "$_lnout" | grep keyboard) | $_lr1 | $_lr2 | $_lr3"
+        && [ "$_lr1" = 'XKB_DEFAULT_LAYOUT=br|XKB_DEFAULT_VARIANT=' ] && [ -z "$_lr2" ] && [ "$_lr3" = 'XKB_DEFAULT_LAYOUT=fr' ] && [ -z "$_lr5" ] && [ -z "$_lr6" ] \
+        && ok "Debian: a new login screen on a br system records system, on login says keyboard br, and its sway types br; a record of us, an empty one or none beside a keyboard file types us; a layout in the environment (fr) wins over us (#502)" \
+        || bad "login layout record" "$(cat "$le/layout") | $(printf '%s\n' "$_lnout" | grep keyboard) | $_lr1 | $_lr2 | $_lr3 | $_lr5 | $_lr6"
     # a login screen installed before (its folder there, no record): an update keeps us, and so do a second update,
     # another account's update, and a computer that went back to v0.240 (a keyboard file, no record); none says a layout
     _low=$(cat "$le/owner")
@@ -16965,7 +16967,7 @@ spark-shell update: at v0.237, the newest release" ] && grep -qx 'BAR_PINS="volu
     sh "$C" on terminal --yes >/dev/null 2>&1 || :; bwup; _bk=$(_bwkb) || :
     SPARK_OS_RELEASE=$H/os-debian SPARK_SHELL_XKB_LST=$H/kb.lst sh "$C" on terminal --yes >/dev/null 2>&1 || :; _bk2=$(_bwkb) || :
     [ "$st" = 0 ] && ! grep -q '^KEYBOARD=' "$_bcf" && [ "$_bk" = 'keyboard us (default) -- run spark-shell desktop keyboard us br' ] && [ "$_bk2" = "$_bk" ] \
-        && [ "$(cat "$_bws/keyboard" 2>/dev/null)" != system ] \
+        && [ "$(cat "$_bws/keyboard" 2>/dev/null)" = us ] \
         && ok "keyboard update e: from $_bwfrom, an account that used the desktop with no KEYBOARD line keeps us on a br system through the update and the next on, and nothing is written to its config (#502)" \
         || bad "keyboard update e" "st=$st $(printf '%s\n' "$out" | tail -n 3) | $_bk | $_bk2 | $(cat "$_bws/keyboard" 2>&1) | $(grep '^KEYBOARD' "$_bcf")"
     # e2. an account that never used the desktop follows the system's br

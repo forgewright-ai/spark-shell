@@ -345,11 +345,20 @@ fi
         self.assertIn("so they go on", result.stdout)
         self.assertTrue((self.root / ".bash_profile").exists(), "update must still render")
 
+    def test_no_at_pacmans_question_on_a_typed_on_terminal_stops_and_changes_nothing(self):
+        (self.root / "ask").touch()
+        result = self.run_shell("on", "terminal", "--yes", answer="n\n")
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.lines("inputs"), ["terminal"], "pacman asked the person")
+        self.assertIn("setup stopped before changing shell or desktop files", result.stderr)
+        self.assertFalse((self.root / ".bash_profile").exists())
+        self.assertFalse(self.config.exists())
+
     def test_no_at_pacmans_question_on_update_goes_on_with_a_todo_row(self):
         # update's on terminal --yes, after the tree moved: n at pacman's own question leaves no half update; the links
         # and renders follow the tree, and the packages row says what to do next
         (self.root / "ask").touch()
-        result = self.run_shell("on", "terminal", "--yes", answer="n\n")
+        result = self.run_shell("on", "terminal", "--yes", answer="n\n", SPARK_SHELL_UPDATING="1")
         self.assertEqual(self.lines("inputs"), ["terminal"], "pacman asked the person")
         self.assertFalse((self.root / "installed").exists())
         row = next(line for line in result.stdout.splitlines() if line.startswith("todo   packages"))
