@@ -7,7 +7,7 @@ opens a web or mail address the caller has checked.
 What a file is decides first, for every caller (files, notes, search, the model's files tool): a program file or a
 package file is never handed to the opener, nor a file to an app that would run it (its Exec line read); a script or
 text with no app of its own, or whose app runs it, is shown in home's own view; the opener is started only for a type
-whose set app is still on this machine and only shows the file; its fallback, a browser, never is.
+whose set app is still on this computer and only shows the file; its fallback, a browser, never is.
 Exit 0 with {"receipt"} opened, 0 with {"view": PATH} for home's view, 2 refused for what it is, 1 nothing opened it;
 the line said on stderr."""
 import argparse
@@ -70,7 +70,7 @@ def main():
     parser.add_argument("--kind", default="", help="the view's kind of the file (src/preview.sh, files_kind)")
     parser.add_argument("--aside", default="", help="a file made once the opener is about to start: the dialog steps aside then")
     args = parser.parse_args()
-    nothing = tr("nothing on this machine opens links") if args.url else tr("nothing on this machine opens that kind of file")
+    nothing = tr("nothing on this machine opens links") if args.url else tr("nothing on this computer opens that kind of file")
     if args.url:
         argv = ["open" if args.platform == "Darwin" else "xdg-open", args.path]
         return 0 if run(argv, nothing, url=True) else 1

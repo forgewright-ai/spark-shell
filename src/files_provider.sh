@@ -248,7 +248,7 @@ files_view_here() { rpc_result "$1" "$(jq -cn --arg p "$2" --arg r "$(tl '%s sho
 files_manager_ok() { [ "$OS" = Darwin ] || { command -v xdg-open >/dev/null 2>&1 && [ -n "$(xdg-mime query default inode/directory 2>/dev/null)" ]; }; }   # a system file manager is configured (Finder on macOS)
 files_open_with() {   # files_open_with ID PATH [--reveal] -- the path through the system's opener (xdg-open, open; a reveal selects it in the file manager); a file is decided first (files_launch): refused, shown here or opened
     if [ "$OS" != Darwin ] && { [ -d "$2" ] || [ "${3:-}" = --reveal ]; }; then   # a file's own checks are launch.py's
-        command -v xdg-open >/dev/null 2>&1 || { provide_refuse "$1" "$(tl 'nothing on this machine opens that kind of file')"; return 0; }
+        command -v xdg-open >/dev/null 2>&1 || { provide_refuse "$1" "$(tl 'nothing on this computer opens that kind of file')"; return 0; }
         [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || { provide_refuse "$1" "$(tl 'files: opening a file needs the desktop')"; return 0; }
         if [ -z "$(xdg-mime query default inode/directory 2>/dev/null)" ]; then provide_refuse "$1" "files: no system file manager is configured; folders can still be browsed here"; return 0; fi
     fi

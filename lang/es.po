@@ -13,6 +13,33 @@ msgstr ""
 msgid "apps"
 msgstr "aplicaciones"
 
+msgid "ipv4 addressing"
+msgstr "direccionamiento ipv4"
+
+msgid "ipv4 routes"
+msgstr "rutas ipv4"
+
+msgid "ipv4 routing"
+msgstr "enrutamiento ipv4"
+
+msgid "ipv6 addresses"
+msgstr "direcciones ipv6"
+
+msgid "ipv6 addressing"
+msgstr "direccionamiento ipv6"
+
+msgid "ipv6 dns"
+msgstr "dns ipv6"
+
+msgid "ipv6 dns servers"
+msgstr "servidores dns ipv6"
+
+msgid "ipv6 routes"
+msgstr "rutas ipv6"
+
+msgid "ipv6 routing"
+msgstr "enrutamiento ipv6"
+
 msgid "open an application"
 msgstr "abrir una aplicación"
 
@@ -194,8 +221,8 @@ msgstr "cortafuegos"
 msgid "storage"
 msgstr "almacenamiento"
 
-msgid "drives and free space"
-msgstr "unidades y espacio libre"
+msgid "drives, network drives, free space"
+msgstr "unidades, unidades de red, espacio libre"
 
 msgid "keyboard"
 msgstr "teclado"
@@ -215,11 +242,11 @@ msgstr "toque, desplazamiento y clics"
 msgid "notifications"
 msgstr "notificaciones"
 
-msgid "do not disturb, the last few"
-msgstr "no molestar, las últimas"
+msgid "do not disturb, history"
+msgstr "no molestar, historial"
 
-msgid "lock, suspend, restart"
-msgstr "bloquear, suspender, reiniciar"
+msgid "lock, log out, shut down"
+msgstr "bloquear, cerrar sesión, apagar"
 
 msgid "battery"
 msgstr "batería"
@@ -266,11 +293,8 @@ msgstr "una conversación, en esta ventana"
 msgid "the last thing done, taken back"
 msgstr "lo último que se hizo, deshecho"
 
-msgid "the project, the license, the credits"
-msgstr "el proyecto, la licencia, los créditos"
-
-msgid "down: no carrier on the wire"
-msgstr "sin conexión: no hay señal en el cable"
+msgid "license, credits, keys"
+msgstr "licencia, créditos, teclas"
 
 msgid "no wire"
 msgstr "sin cable"
@@ -280,9 +304,6 @@ msgstr "no disponible"
 
 msgid "not connected"
 msgstr "sin conexión"
-
-msgid "no controller"
-msgstr "sin controlador"
 
 msgid "nothing connected"
 msgstr "nada conectado"
@@ -355,18 +376,6 @@ msgstr "%s en pantalla"
 msgid "no drive plugged in"
 msgstr "ninguna unidad conectada"
 
-msgid "1 drive"
-msgstr "1 unidad"
-
-msgid "%s drives"
-msgstr "%s unidades"
-
-msgid "1 network drive"
-msgstr "1 unidad de red"
-
-msgid "%s network drives"
-msgstr "%s unidades de red"
-
 msgid "%s saved"
 msgstr "%s guardadas"
 
@@ -402,8 +411,8 @@ msgstr "cerrar sesión"
 msgid "suspend"
 msgstr "suspender"
 
-msgid "suspend: this machine cannot suspend"
-msgstr "suspender: este equipo no puede suspenderse"
+msgid "this computer cannot suspend"
+msgstr "este equipo no puede suspender"
 
 msgid "restart"
 msgstr "reiniciar"
@@ -533,12 +542,6 @@ msgstr "aún sin revisar"
 
 msgid "no problems"
 msgstr "sin problemas"
-
-msgid "1 problem"
-msgstr "1 problema"
-
-msgid "%s problems"
-msgstr "%s problemas"
 
 msgid "up %s"
 msgstr "activo %s"
@@ -726,20 +729,12 @@ msgid "tomorrow"
 msgstr "mañana"
 
 # --- page details and rows (providers)
-msgid "not available here"
-msgstr "no disponible aquí"
 
 msgid "not set up"
 msgstr "sin configurar"
 
 msgid "set up the firewall"
 msgstr "configurar el cortafuegos"
-
-msgid "its status needs a polkit rule here"
-msgstr "su estado necesita aquí una regla de polkit"
-
-msgid "bluetooth is not available: no service is running"
-msgstr "bluetooth no está disponible: ningún servicio en ejecución"
 
 msgid "the native print service refused the request; check its service and permissions"
 msgstr "el servicio de impresión rechazó la solicitud; revisa servicio y permisos"
@@ -884,9 +879,6 @@ msgstr "clic derecho"
 msgid "while typing"
 msgstr "al escribir"
 
-msgid "no session bus yet: notifications start at your next login"
-msgstr "aún no hay bus de sesión: las notificaciones empiezan en tu próximo inicio de sesión"
-
 msgid "connect to server"
 msgstr "conectar a un servidor"
 
@@ -896,8 +888,8 @@ msgstr "unidades de red"
 msgid "this computer"
 msgstr "este equipo"
 
-msgid "restart and shut down: spark-shell on desktop at a terminal sets them up (sudo once)"
-msgstr "reiniciar y apagar: spark-shell on desktop, en una terminal, los configura (sudo una vez)"
+msgid "no restart or shut down -- finish setup"
+msgstr "no se puede reiniciar ni apagar -- termina la configuración"
 
 msgid "no keyring"
 msgstr "sin llavero"
@@ -919,11 +911,6 @@ msgstr "máxima"
 
 msgid "admin"
 msgstr "administrador"
-
-msgid "%s account"
-msgid_plural "%s accounts"
-msgstr[0] "%s cuenta"
-msgstr[1] "%s cuentas"
 
 msgid "shown at the top of the screen"
 msgstr "visible arriba en la pantalla"
@@ -972,24 +959,6 @@ msgstr "en ejecución"
 
 msgid "software"
 msgstr "software"
-
-msgid "test the setup and fix problems"
-msgstr "probar la configuración y corregir problemas"
-
-msgid "update spark-shell and the system"
-msgstr "actualizar spark-shell y el sistema"
-
-msgid "see what uses the disk"
-msgstr "ver qué usa el disco"
-
-msgid "see what uses the cpu and memory"
-msgstr "ver qué usa la cpu y la memoria"
-
-msgid "installed packages and their licenses"
-msgstr "paquetes instalados y sus licencias"
-
-msgid "the machine, the project, the license, the credits"
-msgstr "el equipo, el proyecto, la licencia, los créditos"
 
 msgid "no release named"
 msgstr "sin versión indicada"
@@ -1084,22 +1053,28 @@ msgstr "poner el teclado en la barra"
 msgid "%s free"
 msgstr "%s libres"
 
-msgid "v%s, released %s"
-msgstr "v%s, publicada el %s"
+msgid "up to date"
+msgstr "actualizado"
+
+msgid "%s available"
+msgstr "%s disponible"
 
 msgid "the system disk"
 msgstr "el disco del sistema"
 
-msgid "%s of %s GB in use"
-msgstr "%s de %s GB en uso"
+msgid "%s of %s gb memory in use"
+msgstr "%s de %s gb de memoria en uso"
 
 msgid "%s process"
 msgid_plural "%s processes"
 msgstr[0] "%s proceso"
 msgstr[1] "%s procesos"
 
-msgid "%s GB memory"
-msgstr "%s GB de memoria"
+msgid "%s gb memory"
+msgstr "%s gb de memoria"
+
+msgid "%s gb"
+msgstr "%s gb"
 
 msgid "no package list"
 msgstr "sin lista de paquetes"
@@ -1205,13 +1180,8 @@ msgstr "cierra todas las ventanas"
 msgid "nothing open to close"
 msgstr "nada abierto que cerrar"
 
-msgid "closes %s window: %s"
-msgid_plural "closes %s windows: %s"
-msgstr[0] "cierra %s ventana: %s"
-msgstr[1] "cierra %s ventanas: %s"
-
-msgid "restart and shut down: no logind or sudo rule here"
-msgstr "reiniciar y apagar: aquí no hay regla de logind ni de sudo"
+msgid "no restart or shut down: no logind or sudo rule"
+msgstr "no se puede reiniciar ni apagar: no hay regla de logind ni de sudo"
 
 msgid "recent"
 msgstr "recientes"
@@ -1836,9 +1806,6 @@ msgstr "el proveedor devolvió un resultado de herramienta no válido; puede que
 msgid "the question takes Enter on a row"
 msgstr "la pregunta se responde con Intro en una fila"
 
-msgid "the selected firewall policy or rule is no longer current; refresh and select it again"
-msgstr "la política o regla del cortafuegos seleccionada ya no está vigente; actualiza y selecciónala de nuevo"
-
 msgid "the selected item is no longer available; select it again"
 msgstr "el elemento seleccionado ya no está disponible; selecciónalo de nuevo"
 
@@ -1972,23 +1939,23 @@ msgid "move the lit app's category up or down"
 msgstr "subir o bajar la categoría de la aplicación marcada"
 
 # --- sh messages: the commands' refusals and answers (step 3)
-msgid "the accounts helper is not set up: spark-shell on desktop"
-msgstr "el asistente de cuentas no está configurado: spark-shell on desktop"
+msgid "no accounts helper -- run spark-shell on desktop"
+msgstr "sin asistente de cuentas -- ejecuta spark-shell on desktop"
 
 msgid "your password is needed for this change"
 msgstr "se necesita tu contraseña para este cambio"
 
-msgid "the AI setting is off, read or act"
-msgstr "el ajuste de IA está desactivado, léelo o cámbialo"
+msgid "ai access: off, read or act"
+msgstr "acceso de la ia: off, read o act"
 
-msgid "no terminal to change it in"
-msgstr "no hay terminal para cambiarlo"
+msgid "no terminal to run passwd"
+msgstr "no hay terminal para ejecutar passwd"
 
 msgid "could not open a terminal"
 msgstr "no se pudo abrir una terminal"
 
-msgid "passwd asks your password, then the new one, in its terminal"
-msgstr "passwd pide tu contraseña y luego la nueva, en su terminal"
+msgid "passwd asks for your password, then the new one"
+msgstr "passwd pide tu contraseña y luego la nueva"
 
 msgid "the bar is as it was"
 msgstr "la barra está como estaba"
@@ -2167,8 +2134,8 @@ msgstr "no molestar activado"
 msgid "do-not-disturb takes on or off"
 msgstr "no-molestar admite on u off"
 
-msgid "not on macOS, which has its own Finder"
-msgstr "no en macOS, que tiene su propio Finder"
+msgid "not on macOS -- use Finder"
+msgstr "no en macOS -- usa el Finder"
 
 msgid "login takes a saved share's address and on or off"
 msgstr "login admite la dirección de un recurso guardado y on u off"
@@ -2176,17 +2143,17 @@ msgstr "login admite la dirección de un recurso guardado y on u off"
 msgid "storage takes mount, unmount, open, eject, unlock or lock and a drive's name, or connect, disconnect, forget or login and a share's address"
 msgstr "storage admite mount, unmount, open, eject, unlock o lock y el nombre de una unidad, o connect, disconnect, forget o login y la dirección de un recurso"
 
-msgid "not on macOS, which has its own power menu"
-msgstr "no en macOS, que tiene su propio menú de energía"
+msgid "not on macOS -- use the Apple menu"
+msgstr "no en macOS -- usa el menú Apple"
 
-msgid "suspend, restart and shut down from the dialog"
-msgstr "suspender, reiniciar y apagar desde el diálogo"
+msgid "suspend, restart and shut down are in home"
+msgstr "suspender, reiniciar y apagar están en home"
 
-msgid "restart and shut down from the dialog; this machine cannot suspend"
-msgstr "reiniciar y apagar desde el diálogo; este equipo no puede suspender"
+msgid "restart and shut down are in home, and this computer cannot suspend"
+msgstr "reiniciar y apagar están en home, y este equipo no puede suspender"
 
-msgid "power takes lock, suspend, logout, restart or shutdown"
-msgstr "power admite lock, suspend, logout, restart o shutdown"
+msgid "power takes lock, suspend, logout, restart or shutdown, or battery-warning or battery-shutdown and on or off"
+msgstr "power admite lock, suspend, logout, restart o shutdown, o battery-warning o battery-shutdown y on u off"
 
 msgid "not on macOS, which has its own lock"
 msgstr "no en macOS, que tiene su propio bloqueo"
@@ -2209,29 +2176,8 @@ msgstr "El escritorio está apagado (spark-shell on desktop lo trae de vuelta). 
 msgid "needs a console login (tty1 to tty9): ssh and terminal windows cannot start sway"
 msgstr "necesita un inicio de sesión en consola (tty1 a tty9): ssh y las ventanas de terminal no pueden iniciar sway"
 
-msgid "the nftables package is not installed"
-msgstr "el paquete nftables no está instalado"
-
 msgid "polkit is not installed"
 msgstr "polkit no está instalado"
-
-msgid "its helper is missing or out of date"
-msgstr "falta su programa auxiliar o está desactualizado"
-
-msgid "a network manager already runs this machine; another is not installed over it"
-msgstr "ya hay un administrador de red en este equipo; no se instala otro encima"
-
-msgid "network setup needs system permission: run spark-shell desktop network setup at a terminal"
-msgstr "la configuración de red necesita permiso del sistema: ejecuta spark-shell desktop network setup en una terminal"
-
-msgid "network group membership takes effect at the next login"
-msgstr "la pertenencia al grupo de red surte efecto en el próximo inicio de sesión"
-
-msgid "installed; enable NetworkManager with the native service manager"
-msgstr "instalado; activa NetworkManager con el administrador de servicios nativo"
-
-msgid "the native network manager is installed and running"
-msgstr "el administrador de red nativo está instalado y en ejecución"
 
 msgid "select an exact native access point or saved profile from the current networks"
 msgstr "elige un punto de acceso nativo exacto o un perfil guardado de las redes actuales"
@@ -2239,17 +2185,11 @@ msgstr "elige un punto de acceso nativo exacto o un perfil guardado de las redes
 msgid "could not disconnect"
 msgstr "no se pudo desconectar"
 
-msgid "the wifi disconnect could not be confirmed"
-msgstr "no se pudo confirmar la desconexión del Wi-Fi"
-
-msgid "select the exact saved Wi-Fi profile from the current networks"
-msgstr "elige el perfil de Wi-Fi guardado exacto de las redes actuales"
-
 msgid "a Wi-Fi join receipt belongs to Wi-Fi recovery"
-msgstr "un recibo de conexión Wi-Fi pertenece a la recuperación del Wi-Fi"
+msgstr "un recibo de conexión wi-fi pertenece a la recuperación del wi-fi"
 
 msgid "would recover the selected native Wi-Fi connection"
-msgstr "recuperaría la conexión Wi-Fi nativa elegida"
+msgstr "recuperaría la conexión wi-fi nativa elegida"
 
 msgid "choose a native network interface"
 msgstr "elige una interfaz de red nativa"
@@ -2260,29 +2200,11 @@ msgstr "address admite un prefijo y una puerta de enlace"
 msgid "dns takes servers"
 msgstr "dns admite servidores"
 
-msgid "macOS owns its network settings"
-msgstr "macOS gestiona sus propios ajustes de red"
-
 msgid "network show takes an interface"
 msgstr "network show admite una interfaz"
 
-msgid "network address takes an interface, address with prefix and gateway (or none)"
-msgstr "network address admite una interfaz, una dirección con prefijo y una puerta de enlace (o none)"
-
-msgid "network dns takes an interface and servers (comma separated, or auto)"
-msgstr "network dns admite una interfaz y servidores (separados por comas, o auto)"
-
 msgid "network takes setup, show, address, auto, dns or restore"
 msgstr "network admite setup, show, address, auto, dns o restore"
-
-msgid "the selected native connection belongs to a different IP family"
-msgstr "la conexión nativa elegida pertenece a otra familia de IP"
-
-msgid "select one exact Bluetooth device and adapter from the current list"
-msgstr "elige un dispositivo Bluetooth y un adaptador exactos de la lista actual"
-
-msgid "select the Bluetooth adapter from the current list"
-msgstr "elige el adaptador Bluetooth de la lista actual"
 
 msgid "git is not installed"
 msgstr "git no está instalado"
@@ -2578,9 +2500,6 @@ msgstr "no se pudo guardar la nota"
 msgid "the note changed before readback; the result is unconfirmed"
 msgstr "la nota cambió antes de la lectura; el resultado no está confirmado"
 
-msgid "do not disturb on: notifications wait out of sight"
-msgstr "no molestar activado: las notificaciones esperan fuera de la vista"
-
 msgid "do not disturb off"
 msgstr "no molestar desactivado"
 
@@ -2590,14 +2509,14 @@ msgstr "nada que descartar"
 msgid "nothing in the history"
 msgstr "nada en el historial"
 
-msgid "the last one is on the screen again"
-msgstr "la última vuelve a estar en pantalla"
+msgid "the notification is on the screen again"
+msgstr "la notificación vuelve a estar en pantalla"
 
-msgid "the last one stays in the list: nothing pops up now"
-msgstr "la última se queda en la lista: nada aparece ahora"
+msgid "the notification could not be shown again"
+msgstr "no se pudo volver a mostrar la notificación"
 
-msgid "nothing on the screen to open"
-msgstr "nada en pantalla que abrir"
+msgid "nothing on the screen"
+msgstr "nada en pantalla"
 
 msgid "the notifications have the keys"
 msgstr "las notificaciones tienen las teclas"
@@ -2686,13 +2605,10 @@ msgstr "abierto en el navegador"
 msgid "shuts down"
 msgstr "se apaga"
 
-msgid "this machine cannot suspend"
-msgstr "este equipo no puede suspender"
+msgid "not suspended: the screen did not lock"
+msgstr "no se suspendió: la pantalla no se bloqueó"
 
-msgid "the desktop could not be locked, so the machine did not suspend"
-msgstr "no se pudo bloquear el escritorio, así que el equipo no se suspendió"
-
-msgid "the machine did not suspend"
+msgid "the computer did not suspend"
 msgstr "el equipo no se suspendió"
 
 msgid "logging out"
@@ -2701,17 +2617,11 @@ msgstr "cerrando sesión"
 msgid "could not lock"
 msgstr "no se pudo bloquear"
 
-msgid "the lock did not come up"
-msgstr "el bloqueo no apareció"
+msgid "lock not confirmed"
+msgstr "bloqueo no confirmado"
 
 msgid "back from suspend"
 msgstr "de vuelta de la suspensión"
-
-msgid "select an exact native Wi-Fi target from the current networks"
-msgstr "elige un destino Wi-Fi nativo exacto de las redes actuales"
-
-msgid "no password given, so not connected"
-msgstr "no se dio contraseña, así que no se conectó"
 
 msgid "alpha is 0 to 1, as 0.95"
 msgstr "alpha va de 0 a 1, como 0.95"
@@ -2947,8 +2857,8 @@ msgstr "nivel de sonido no válido"
 msgid "the bar has the keys: the arrows move, Enter acts, Esc leaves"
 msgstr "la barra tiene las teclas: las flechas mueven, Enter actúa, Esc sale"
 
-msgid "udisksctl is not installed (spark-shell on desktop)"
-msgstr "udisksctl no está instalado (spark-shell on desktop)"
+msgid "udisks is not installed -- run spark-shell on desktop"
+msgstr "udisks no está instalado -- ejecuta spark-shell on desktop"
 
 msgid "the mount point could not be confirmed"
 msgstr "no se pudo confirmar el punto de montaje"
@@ -3164,7 +3074,7 @@ msgid "invalid display trial token"
 msgstr "token de prueba de pantalla no válido"
 
 msgid "the selected Wi-Fi profile changed; refresh the networks"
-msgstr "el perfil Wi-Fi elegido cambió; actualiza las redes"
+msgstr "el perfil wi-fi elegido cambió; actualiza las redes"
 
 msgid "select the exact network or saved profile from the current networks"
 msgstr "elige la red o el perfil guardado exactos de las redes actuales"
@@ -3173,7 +3083,7 @@ msgid "a hidden network needs an exact interface, a 1 to 32 byte name and explic
 msgstr "una red oculta necesita una interfaz exacta, un nombre de 1 a 32 bytes y seguridad explícita: abierta, WPA2 o WPA3"
 
 msgid "the selected Wi-Fi interface changed; refresh the networks"
-msgstr "la interfaz Wi-Fi elegida cambió; actualiza las redes"
+msgstr "la interfaz wi-fi elegida cambió; actualiza las redes"
 
 msgid "display: brightness takes 1 to 100, up or down"
 msgstr "pantalla: brightness admite de 1 a 100, up o down"
@@ -3181,14 +3091,14 @@ msgstr "pantalla: brightness admite de 1 a 100, up o down"
 msgid "display: brightness takes a screen by its port"
 msgstr "pantalla: brightness admite una pantalla por su puerto"
 
-msgid "the dialog is not installed: nothing can hold the copy"
-msgstr "el diálogo no está instalado: nada puede guardar la copia"
+msgid "home is not installed, so nothing can hold the copy"
+msgstr "home no está instalado, así que nada puede guardar la copia"
 
 msgid "no such entry, or the keyring is locked"
 msgstr "no existe esa entrada, o el llavero está bloqueado"
 
-msgid "not copied: the clipboard's holder did not start"
-msgstr "no se copió: el titular del portapapeles no arrancó"
+msgid "not copied: the clipboard holder did not start"
+msgstr "no se copió: el programa que guarda el portapapeles no arrancó"
 
 msgid "voice: off"
 msgstr "voz: apagada"
@@ -3308,9 +3218,6 @@ msgstr "archivos de configuración"
 msgid "copy details"
 msgstr "copiar detalles"
 
-msgid "to the clipboard, for bug reports"
-msgstr "al portapapeles, para informes de errores"
-
 msgid "license and credits"
 msgstr "licencia y créditos"
 
@@ -3322,9 +3229,6 @@ msgstr "en una terminal: %s"
 
 msgid "the checks with no problem"
 msgstr "las comprobaciones sin problemas"
-
-msgid "%s not applicable"
-msgstr "%s no aplicables"
 
 msgid "check again"
 msgstr "comprobar de nuevo"
@@ -3349,6 +3253,12 @@ msgstr "caché de paquetes"
 
 msgid "system disk"
 msgstr "disco del sistema"
+
+msgid "udisks is not installed -- finish setup"
+msgstr "udisks no está instalado -- termina la configuración"
+
+msgid "connect at login"
+msgstr "conectar al iniciar sesión"
 
 msgid "cleanup"
 msgstr "limpieza"
@@ -3452,24 +3362,6 @@ msgstr "de un archivo de tema"
 msgid "not set from here"
 msgstr "no se define desde aquí"
 
-msgid "no manager here takes its settings"
-msgstr "ningún administrador de aquí toma sus ajustes"
-
-msgid "opens in the browser"
-msgstr "se abre en el navegador"
-
-msgid "%s passed"
-msgid_plural "%s passed"
-msgstr[0] "%s superada"
-msgstr[1] "%s superadas"
-
-# --- pages: network, about, gallery, system facts (step 3)
-msgid "1 account"
-msgstr "1 cuenta"
-
-msgid "%s accounts"
-msgstr "%s cuentas"
-
 msgid "1 theme"
 msgstr "1 tema"
 
@@ -3482,32 +3374,17 @@ msgstr "conectada"
 msgid "settings for %s"
 msgstr "ajustes de %s"
 
-msgid "wire %s: no carrier"
-msgstr "cable %s: sin señal"
-
-msgid "address %s"
-msgstr "dirección %s"
-
-msgid "speed %s Mb/s"
-msgstr "velocidad %s Mb/s"
-
 msgid "gateway %s"
 msgstr "puerta de enlace %s"
 
-msgid "name server %s"
-msgstr "servidor DNS %s"
+msgid "maximum capacity %s%%"
+msgstr "capacidad máxima %s%%"
 
-msgid "released %s"
-msgstr "publicada el %s"
+msgid "install folder"
+msgstr "instalado en"
 
-msgid "LICENSE in %s"
-msgstr "LICENSE en %s"
-
-msgid "%s projects and their licenses"
-msgstr "%s proyectos y sus licencias"
-
-msgid "CREDITS.md in %s"
-msgstr "CREDITS.md en %s"
+msgid "package manager"
+msgstr "gestor de paquetes"
 
 msgid "%s work"
 msgstr "%s obra"
@@ -3526,9 +3403,6 @@ msgstr "%s exposiciones"
 
 msgid "%s cores"
 msgstr "%s núcleos"
-
-msgid "%s used"
-msgstr "%s en uso"
 
 msgid "login still quiet (QUIET_LOGIN=no)"
 msgstr "el inicio de sesión sigue en silencio (QUIET_LOGIN=no)"
@@ -3777,29 +3651,14 @@ msgstr "la respuesta de emparejamiento no es válida"
 msgid "a pairing code is required"
 msgstr "se necesita un código de emparejamiento"
 
-msgid "the PIN is one to sixteen plain characters"
-msgstr "el PIN tiene de uno a dieciséis caracteres simples"
-
 msgid "pairing timed out"
 msgstr "se agotó el tiempo del emparejamiento"
-
-msgid "the Bluetooth bus restarted; choose the device again"
-msgstr "el bus de Bluetooth se reinició; elige el dispositivo de nuevo"
-
-msgid "bluetooth restarted; choose the device again"
-msgstr "bluetooth se reinició; elige el dispositivo de nuevo"
 
 msgid "the chosen device is missing or belongs to more than one adapter"
 msgstr "el dispositivo elegido falta o pertenece a más de un adaptador"
 
 msgid "the native Bluetooth bus identity is unavailable"
 msgstr "la identidad del bus de Bluetooth nativo no está disponible"
-
-msgid "bluetooth restarted; refresh the devices"
-msgstr "bluetooth se reinició; actualiza los dispositivos"
-
-msgid "the selected Bluetooth target changed or disappeared; refresh the devices"
-msgstr "el dispositivo Bluetooth elegido cambió o desapareció; actualiza los dispositivos"
 
 msgid "choose a supported Bluetooth operation"
 msgstr "elige una operación de Bluetooth compatible"
@@ -3809,9 +3668,6 @@ msgstr "bluetooth está encendido o apagado"
 
 msgid "pairing declined"
 msgstr "emparejamiento rechazado"
-
-msgid "the passkey is one to six digits"
-msgstr "la clave de acceso tiene de uno a seis dígitos"
 
 msgid "another pairing question is pending"
 msgstr "hay otra pregunta de emparejamiento pendiente"
@@ -3828,65 +3684,14 @@ msgstr "el dispositivo se emparejó; al cancelar se detuvieron la confianza y la
 msgid "choose a Bluetooth device first"
 msgstr "elige primero un dispositivo Bluetooth"
 
-msgid "allow the chosen device to use service %s?"
-msgstr "¿permitir que el dispositivo elegido use el servicio %s?"
-
-msgid "allow pairing with the chosen device?"
-msgstr "¿permitir el emparejamiento con el dispositivo elegido?"
-
-msgid "type %s on the chosen device"
-msgstr "escribe %s en el dispositivo elegido"
-
-msgid "does the chosen device show %s?"
-msgstr "¿el dispositivo elegido muestra %s?"
-
-msgid "enter the passkey shown by the chosen device"
-msgstr "escribe la clave de acceso que muestra el dispositivo elegido"
-
-msgid "enter the PIN shown by the chosen device"
-msgstr "escribe el PIN que muestra el dispositivo elegido"
-
-msgid "bluetooth operation interrupted; refresh the devices"
-msgstr "operación de Bluetooth interrumpida; actualiza los dispositivos"
-
-msgid "selected Bluetooth adapter off"
-msgstr "adaptador Bluetooth elegido apagado"
-
 msgid "selected Bluetooth adapter on"
 msgstr "adaptador Bluetooth elegido encendido"
-
-msgid "selected Bluetooth device paired and connected"
-msgstr "dispositivo Bluetooth elegido emparejado y conectado"
-
-msgid "selected Bluetooth pairing removed"
-msgstr "emparejamiento Bluetooth elegido quitado"
-
-msgid "selected Bluetooth device disconnected"
-msgstr "dispositivo Bluetooth elegido desconectado"
-
-msgid "selected Bluetooth device connected"
-msgstr "dispositivo Bluetooth elegido conectado"
-
-msgid "bluetooth discovery refreshed"
-msgstr "búsqueda de Bluetooth actualizada"
-
-msgid "bluetooth pairing failed; check the native service and permissions"
-msgstr "falló el emparejamiento Bluetooth; revisa el servicio nativo y los permisos"
-
-msgid "pairing needs the native Python D-Bus bindings (spark-shell on desktop)"
-msgstr "el emparejamiento necesita los enlaces D-Bus nativos de Python (spark-shell on desktop)"
 
 msgid "pairing did not finish"
 msgstr "el emparejamiento no terminó"
 
 msgid "the native Bluetooth operation could not be confirmed"
 msgstr "no se pudo confirmar la operación de Bluetooth nativa"
-
-msgid "bluetooth discovery changed; refresh the devices"
-msgstr "la detección de Bluetooth cambió; actualiza los dispositivos"
-
-msgid "turn on a Bluetooth adapter before discovery"
-msgstr "enciende un adaptador Bluetooth antes de buscar"
 
 msgid "pairing finished without a confirmed device identity"
 msgstr "el emparejamiento terminó sin una identidad de dispositivo confirmada"
@@ -4109,9 +3914,6 @@ msgstr "el kernel no puede asociar este espacio de nombres de red del cortafuego
 
 msgid "native firewall discovery exceeded its supported size"
 msgstr "la detección del cortafuegos nativo superó su tamaño admitido"
-
-msgid "choose a TCP/UDP port, or zero for all ports"
-msgstr "elige un puerto TCP/UDP, o cero para todos los puertos"
 
 msgid "the public native firewall state is incomplete"
 msgstr "el estado público del cortafuegos nativo está incompleto"
@@ -6187,19 +5989,19 @@ msgid "select a profile from this live VPN session"
 msgstr "elige un perfil de esta sesión de VPN en vivo"
 
 msgid "the native Wi-Fi interface changed; recovery needs a current selection"
-msgstr "la interfaz Wi-Fi nativa cambió; la recuperación necesita una selección actual"
+msgstr "la interfaz wi-fi nativa cambió; la recuperación necesita una selección actual"
 
 msgid "the native Wi-Fi interface changed; refresh the networks"
-msgstr "la interfaz Wi-Fi nativa cambió; actualiza las redes"
+msgstr "la interfaz wi-fi nativa cambió; actualiza las redes"
 
 msgid "join a network from a live native Wi-Fi session"
-msgstr "únete a una red desde una sesión Wi-Fi nativa en vivo"
+msgstr "únete a una red desde una sesión wi-fi nativa en vivo"
 
 msgid "select a current supported native access point"
 msgstr "elige un punto de acceso nativo compatible y actual"
 
 msgid "the native Wi-Fi connection is still changing; refresh the networks"
-msgstr "la conexión Wi-Fi nativa sigue cambiando; actualiza las redes"
+msgstr "la conexión wi-fi nativa sigue cambiando; actualiza las redes"
 
 msgid "iwd already saved this network; connect to its saved profile"
 msgstr "iwd ya guardó esta red; conéctate a su perfil guardado"
@@ -6220,7 +6022,7 @@ msgid "WPA2 needs an 8 to 63 character passphrase or a 64 digit hexadecimal key"
 msgstr "WPA2 necesita una frase de contraseña de 8 a 63 caracteres o una clave hexadecimal de 64 dígitos"
 
 msgid "native Wi-Fi changed; refresh the networks"
-msgstr "el Wi-Fi nativo cambió; actualiza las redes"
+msgstr "el wi-fi nativo cambió; actualiza las redes"
 
 msgid "the new iwd profile's origin was not confirmed"
 msgstr "no se confirmó el origen del nuevo perfil de iwd"
@@ -6229,19 +6031,19 @@ msgid "the hidden network is open, not protected"
 msgstr "la red oculta es abierta, no protegida"
 
 msgid "the selected native Wi-Fi connection was not confirmed"
-msgstr "no se confirmó la conexión Wi-Fi nativa elegida"
+msgstr "no se confirmó la conexión wi-fi nativa elegida"
 
 msgid "a new iwd profile for this network exists; its origin is unproven, so it was preserved"
 msgstr "existe un perfil iwd nuevo para esta red; su origen no está probado, así que se conservó"
 
 msgid "the joined Wi-Fi profile's removal was not confirmed"
-msgstr "no se confirmó la eliminación del perfil Wi-Fi al que te uniste"
+msgstr "no se confirmó la eliminación del perfil wi-fi al que te uniste"
 
 msgid "the previous Wi-Fi network is unavailable; reconnect it from the networks"
-msgstr "la red Wi-Fi anterior no está disponible; vuelve a conectarla desde las redes"
+msgstr "la red wi-fi anterior no está disponible; vuelve a conectarla desde las redes"
 
 msgid "the previous Wi-Fi state was not confirmed"
-msgstr "no se confirmó el estado Wi-Fi anterior"
+msgstr "no se confirmó el estado wi-fi anterior"
 
 msgid "the new iwd profile did not settle"
 msgstr "el nuevo perfil de iwd no se estabilizó"
@@ -6256,22 +6058,22 @@ msgid "the selected network did not connect"
 msgstr "la red elegida no se conectó"
 
 msgid "choose an exact Wi-Fi recovery receipt"
-msgstr "elige un recibo exacto de recuperación de Wi-Fi"
+msgstr "elige un recibo exacto de recuperación de wi-fi"
 
 msgid "use an existing native profile for this network's authentication"
 msgstr "usa un perfil nativo existente para la autenticación de esta red"
 
 msgid "the native Wi-Fi settings are invalid"
-msgstr "los ajustes Wi-Fi nativos no son válidos"
+msgstr "los ajustes wi-fi nativos no son válidos"
 
 msgid "a hidden network needs a 1 to 32 byte name and explicit open, WPA2 or WPA3 security"
 msgstr "una red oculta necesita un nombre de 1 a 32 bytes y seguridad abierta, WPA2 o WPA3 explícita"
 
 msgid "the native Wi-Fi profile changed; refresh the networks"
-msgstr "el perfil Wi-Fi nativo cambió; actualiza las redes"
+msgstr "el perfil wi-fi nativo cambió; actualiza las redes"
 
 msgid "the created Wi-Fi profile identity is ambiguous"
-msgstr "la identidad del perfil Wi-Fi creado es ambigua"
+msgstr "la identidad del perfil wi-fi creado es ambigua"
 
 msgid "the new profile's native path was not confirmed; refresh before removing it"
 msgstr "no se confirmó la ruta nativa del perfil nuevo; actualiza antes de quitarlo"
@@ -6280,10 +6082,10 @@ msgid "the created native profile was replaced; refresh the networks"
 msgstr "el perfil nativo creado fue reemplazado; actualiza las redes"
 
 msgid "the created Wi-Fi profile changed; its native settings were preserved"
-msgstr "el perfil Wi-Fi creado cambió; se conservaron sus ajustes nativos"
+msgstr "el perfil wi-fi creado cambió; se conservaron sus ajustes nativos"
 
 msgid "this Wi-Fi recovery receipt belongs to another network manager"
-msgstr "este recibo de recuperación de Wi-Fi pertenece a otro gestor de red"
+msgstr "este recibo de recuperación de wi-fi pertenece a otro gestor de red"
 
 msgid "another native activation now uses the created profile; recovery preserved it"
 msgstr "otra activación nativa usa ahora el perfil creado; la recuperación lo conservó"
@@ -6292,13 +6094,13 @@ msgid "another native connection is now active; recovery left it unchanged"
 msgstr "ahora hay otra conexión nativa activa; la recuperación la dejó como estaba"
 
 msgid "the private Wi-Fi recovery receipt is unavailable"
-msgstr "el recibo privado de recuperación de Wi-Fi no está disponible"
+msgstr "el recibo privado de recuperación de wi-fi no está disponible"
 
 msgid "an open network takes no password"
 msgstr "una red abierta no lleva contraseña"
 
 msgid "the new native Wi-Fi profile changed before ownership was established"
-msgstr "el nuevo perfil Wi-Fi nativo cambió antes de establecer la propiedad"
+msgstr "el nuevo perfil wi-fi nativo cambió antes de establecer la propiedad"
 
 msgid "the native persistence result is inconsistent"
 msgstr "el resultado de persistencia nativo es incoherente"
@@ -6307,34 +6109,34 @@ msgid "native connectivity changed after recovery; the created profile was prese
 msgstr "la conectividad nativa cambió después de la recuperación; se conservó el perfil creado"
 
 msgid "the temporary Wi-Fi profile removal was not confirmed"
-msgstr "no se confirmó la eliminación del perfil Wi-Fi temporal"
+msgstr "no se confirmó la eliminación del perfil wi-fi temporal"
 
 msgid "the active native Wi-Fi connection changed; refresh the networks"
-msgstr "la conexión Wi-Fi nativa activa cambió; actualiza las redes"
+msgstr "la conexión wi-fi nativa activa cambió; actualiza las redes"
 
 msgid "the native service returned a different Wi-Fi profile"
-msgstr "el servicio nativo devolvió un perfil Wi-Fi distinto"
+msgstr "el servicio nativo devolvió un perfil wi-fi distinto"
 
 msgid "native Wi-Fi changed before activation; refresh the networks"
-msgstr "el Wi-Fi nativo cambió antes de la activación; actualiza las redes"
+msgstr "el wi-fi nativo cambió antes de la activación; actualiza las redes"
 
 msgid "the native activation was replaced"
 msgstr "la activación nativa fue reemplazada"
 
 msgid "the native Wi-Fi activation revision was not confirmed"
-msgstr "no se confirmó la revisión de la activación Wi-Fi nativa"
+msgstr "no se confirmó la revisión de la activación wi-fi nativa"
 
 msgid "the native Wi-Fi profile changed before persistence"
-msgstr "el perfil Wi-Fi nativo cambió antes de la persistencia"
+msgstr "el perfil wi-fi nativo cambió antes de la persistencia"
 
 msgid "native Wi-Fi changed before persistence; refresh the networks"
-msgstr "el Wi-Fi nativo cambió antes de la persistencia; actualiza las redes"
+msgstr "el wi-fi nativo cambió antes de la persistencia; actualiza las redes"
 
 msgid "native Wi-Fi settings changed during persistence; they were preserved"
-msgstr "los ajustes Wi-Fi nativos cambiaron durante la persistencia; se conservaron"
+msgstr "los ajustes wi-fi nativos cambiaron durante la persistencia; se conservaron"
 
 msgid "native Wi-Fi persistence was not confirmed"
-msgstr "no se confirmó la persistencia del Wi-Fi nativo"
+msgstr "no se confirmó la persistencia del wi-fi nativo"
 
 msgid "the native activation changed after persistence"
 msgstr "la activación nativa cambió después de la persistencia"
@@ -6346,13 +6148,13 @@ msgid "a different access point became active"
 msgstr "pasó a estar activo otro punto de acceso"
 
 msgid "the previous native Wi-Fi identity changed; recovery preserved it"
-msgstr "la identidad Wi-Fi nativa anterior cambió; la recuperación la conservó"
+msgstr "la identidad wi-fi nativa anterior cambió; la recuperación la conservó"
 
 msgid "the previous native Wi-Fi profile changed; recovery preserved it"
-msgstr "el perfil Wi-Fi nativo anterior cambió; la recuperación lo conservó"
+msgstr "el perfil wi-fi nativo anterior cambió; la recuperación lo conservó"
 
 msgid "native Wi-Fi changed during recovery"
-msgstr "el Wi-Fi nativo cambió durante la recuperación"
+msgstr "el wi-fi nativo cambió durante la recuperación"
 
 msgid "the created native profile changed during recovery"
 msgstr "el perfil nativo creado cambió durante la recuperación"
@@ -6361,145 +6163,124 @@ msgid "native connectivity changed during recovery"
 msgstr "la conectividad nativa cambió durante la recuperación"
 
 msgid "Wi-Fi disconnection recovery was not confirmed"
-msgstr "no se confirmó la recuperación de la desconexión Wi-Fi"
+msgstr "no se confirmó la recuperación de la desconexión wi-fi"
 
 msgid "the joined Wi-Fi network is no longer known as this join's; forget it from the networks"
-msgstr "la red Wi-Fi a la que te uniste ya no se conoce como de esta unión; olvídala desde las redes"
+msgstr "la red wi-fi a la que te uniste ya no se conoce como de esta unión; olvídala desde las redes"
 
 msgid "native Wi-Fi networks changed since the join; their settings were preserved"
-msgstr "las redes Wi-Fi nativas cambiaron desde la unión; se conservaron sus ajustes"
+msgstr "las redes wi-fi nativas cambiaron desde la unión; se conservaron sus ajustes"
 
 msgid "the network did not accept the connection"
 msgstr "la red no aceptó la conexión"
 
 msgid "the native service returned a different Wi-Fi network"
-msgstr "el servicio nativo devolvió una red Wi-Fi distinta"
+msgstr "el servicio nativo devolvió una red wi-fi distinta"
 
 msgid "the joined Wi-Fi network's removal was not confirmed"
-msgstr "no se confirmó la eliminación de la red Wi-Fi a la que te uniste"
+msgstr "no se confirmó la eliminación de la red wi-fi a la que te uniste"
 
 msgid "the joined Wi-Fi network was removed until wpa_supplicant restarts; forget it from the networks to take it out of its file"
-msgstr "la red Wi-Fi a la que te uniste se quitó hasta que wpa_supplicant se reinicie; olvídala desde las redes para quitarla de su archivo"
+msgstr "la red wi-fi a la que te uniste se quitó hasta que wpa_supplicant se reinicie; olvídala desde las redes para quitarla de su archivo"
 
 msgid "the saved networks changed when their file was read again; refresh the networks"
 msgstr "las redes guardadas cambiaron al volver a leer su archivo; actualiza las redes"
 
 msgid "the selected network did not connect, and the previous Wi-Fi state was not confirmed; refresh the networks"
-msgstr "la red elegida no se conectó y no se confirmó el estado Wi-Fi anterior; actualiza las redes"
-
-msgid "native Wi-Fi profiles changed during discovery; refresh the networks"
-msgstr "los perfiles Wi-Fi nativos cambiaron durante la detección; actualiza las redes"
+msgstr "la red elegida no se conectó y no se confirmó el estado wi-fi anterior; actualiza las redes"
 
 msgid "choose a native Wi-Fi interface"
-msgstr "elige una interfaz Wi-Fi nativa"
+msgstr "elige una interfaz wi-fi nativa"
 
 msgid "native access-point discovery is not available for this manager"
 msgstr "la detección de puntos de acceso nativos no está disponible para este gestor"
 
-msgid "the native Wi-Fi service restarted; refresh the networks"
-msgstr "el servicio Wi-Fi nativo se reinició; actualiza las redes"
-
 msgid "the native Wi-Fi interface identity is unavailable"
-msgstr "la identidad de la interfaz Wi-Fi nativa no está disponible"
+msgstr "la identidad de la interfaz wi-fi nativa no está disponible"
 
 msgid "native hidden-network configuration is unavailable for this manager"
 msgstr "la configuración de redes ocultas nativa no está disponible para este gestor"
 
-msgid "the selected Wi-Fi profile changed or disappeared; refresh the networks"
-msgstr "el perfil Wi-Fi elegido cambió o desapareció; actualiza las redes"
-
 msgid "choose a supported Wi-Fi profile operation"
-msgstr "elige una operación de perfil Wi-Fi compatible"
+msgstr "elige una operación de perfil wi-fi compatible"
 
 msgid "a new connection needs the native join operation"
 msgstr "una conexión nueva necesita la operación de unión nativa"
 
 msgid "refresh the networks in a live Wi-Fi session"
-msgstr "actualiza las redes en una sesión Wi-Fi en vivo"
-
-msgid "the selected profile is no longer connected; refresh the networks"
-msgstr "el perfil elegido ya no está conectado; actualiza las redes"
-
-msgid "the selected connection changed; refresh the networks"
-msgstr "la conexión elegida cambió; actualiza las redes"
+msgstr "actualiza las redes en una sesión wi-fi en vivo"
 
 msgid "hidden-network configuration needs an explicit name and security"
 msgstr "la configuración de una red oculta necesita un nombre y una seguridad explícitos"
 
 msgid "use a live native Wi-Fi session for this operation"
-msgstr "usa una sesión Wi-Fi nativa en vivo para esta operación"
+msgstr "usa una sesión wi-fi nativa en vivo para esta operación"
 
 msgid "Python's D-Bus module is not installed"
 msgstr "el módulo D-Bus de Python no está instalado"
 
 msgid "the native Wi-Fi service did not confirm the request"
-msgstr "el servicio Wi-Fi nativo no confirmó la solicitud"
+msgstr "el servicio wi-fi nativo no confirmó la solicitud"
 
 msgid "native access-point discovery was incomplete"
 msgstr "la detección de puntos de acceso nativos quedó incompleta"
 
 msgid "the selected Wi-Fi profile can no longer be read; the change is unconfirmed"
-msgstr "el perfil Wi-Fi elegido ya no se puede leer; el cambio no está confirmado"
+msgstr "el perfil wi-fi elegido ya no se puede leer; el cambio no está confirmado"
 
 msgid "the native Wi-Fi state did not confirm the request"
-msgstr "el estado Wi-Fi nativo no confirmó la solicitud"
+msgstr "el estado wi-fi nativo no confirmó la solicitud"
 
 msgid "the native Wi-Fi service denied permission"
-msgstr "el servicio Wi-Fi nativo denegó el permiso"
-
-msgid "native access points changed during discovery; refresh the networks"
-msgstr "los puntos de acceso nativos cambiaron durante la detección; actualiza las redes"
+msgstr "el servicio wi-fi nativo denegó el permiso"
 
 msgid "Wi-Fi changed, but native readback was unavailable"
-msgstr "el Wi-Fi cambió, pero la lectura nativa no estaba disponible"
-
-msgid "the selected Wi-Fi network is unavailable; refresh the networks"
-msgstr "la red Wi-Fi elegida no está disponible; actualiza las redes"
+msgstr "el wi-fi cambió, pero la lectura nativa no estaba disponible"
 
 msgid "the Wi-Fi credential is too large"
-msgstr "la credencial Wi-Fi es demasiado grande"
+msgstr "la credencial wi-fi es demasiado grande"
 
 msgid "invalid native session domain"
 msgstr "dominio de sesión nativo no válido"
 
 msgid "invalid Wi-Fi session reference"
-msgstr "referencia de sesión Wi-Fi no válida"
+msgstr "referencia de sesión wi-fi no válida"
 
 msgid "the private Wi-Fi runtime directory is unavailable"
-msgstr "la carpeta privada de ejecución de Wi-Fi no está disponible"
+msgstr "la carpeta privada de ejecución de wi-fi no está disponible"
 
 msgid "the Wi-Fi request is too large"
-msgstr "la solicitud de Wi-Fi es demasiado grande"
+msgstr "la solicitud de wi-fi es demasiado grande"
 
 msgid "invalid Wi-Fi session locator"
-msgstr "localizador de sesión Wi-Fi no válido"
+msgstr "localizador de sesión wi-fi no válido"
 
 msgid "the Wi-Fi request ended"
-msgstr "la solicitud de Wi-Fi terminó"
+msgstr "la solicitud de wi-fi terminó"
 
 msgid "the Wi-Fi interface changed; refresh the networks"
-msgstr "la interfaz Wi-Fi cambió; actualiza las redes"
+msgstr "la interfaz wi-fi cambió; actualiza las redes"
 
 msgid "the Wi-Fi request was cancelled; refresh its observed state"
-msgstr "la solicitud de Wi-Fi se canceló; actualiza su estado observado"
+msgstr "la solicitud de wi-fi se canceló; actualiza su estado observado"
 
 msgid "the Wi-Fi request timed out; refresh its observed state"
-msgstr "se agotó el tiempo de la solicitud de Wi-Fi; actualiza su estado observado"
+msgstr "se agotó el tiempo de la solicitud de wi-fi; actualiza su estado observado"
 
 msgid "invalid Wi-Fi operation"
-msgstr "operación de Wi-Fi no válida"
+msgstr "operación de wi-fi no válida"
 
 msgid "select a profile from this live Wi-Fi session"
-msgstr "elige un perfil de esta sesión Wi-Fi en vivo"
+msgstr "elige un perfil de esta sesión wi-fi en vivo"
 
 msgid "profile discovery takes no target"
 msgstr "la detección de perfiles no admite un destino"
 
 msgid "the native Wi-Fi request could not be dispatched"
-msgstr "no se pudo enviar la solicitud Wi-Fi nativa"
+msgstr "no se pudo enviar la solicitud wi-fi nativa"
 
 msgid "the Wi-Fi credential is invalid"
-msgstr "la credencial Wi-Fi no es válida"
+msgstr "la credencial wi-fi no es válida"
 
 msgid "the control socket is unavailable"
 msgstr "el socket de control no está disponible"
@@ -6593,30 +6374,36 @@ msgstr "escanear una foto con %s"
 msgid "look for scanners again"
 msgstr "buscar escáneres de nuevo"
 
-msgid "add a page (%s so far)"
-msgstr "añadir una página (%s hasta ahora)"
+msgid "add a page, %d so far"
+msgstr "añadir una página, %d hasta ahora"
 
 msgid "save the document"
 msgstr "guardar el documento"
 
-msgid "throw the pages away"
-msgstr "descartar las páginas"
+msgid "move the document to the trash"
+msgstr "mover el documento a la papelera"
 
-msgid "scan as PNG"
-msgstr "escanear como PNG"
+msgid "scan as png"
+msgstr "escanear como png"
+
+msgid "find scanners"
+msgstr "buscar escáneres"
+
+msgid "add a page"
+msgstr "añadir página"
 
 msgid "scanners take document, page, save, discard, photo or find"
 msgstr "los escáneres admiten document, page, save, discard, photo o find"
 
 # --- python messages built with values
 msgid "the Wi-Fi join was not confirmed; inspect recovery receipt %s before retrying"
-msgstr "no se confirmó la unión a la red Wi-Fi; revisa el recibo de recuperación %s antes de reintentar"
+msgstr "no se confirmó la unión a la red wi-fi; revisa el recibo de recuperación %s antes de reintentar"
 
 msgid "the network did not accept the connection (check its password)"
 msgstr "la red no aceptó la conexión (revisa su contraseña)"
 
 msgid "the Wi-Fi join failed"
-msgstr "falló la unión a la red Wi-Fi"
+msgstr "falló la unión a la red wi-fi"
 
 msgid "the native network state could not be confirmed"
 msgstr "no se pudo confirmar el estado de red nativo"
@@ -6628,73 +6415,61 @@ msgid "the VPN session ended; refresh its native state before retrying"
 msgstr "la sesión de VPN terminó; actualiza su estado nativo antes de reintentar"
 
 msgid "the Wi-Fi session ended; refresh its native state before retrying"
-msgstr "la sesión de Wi-Fi terminó; actualiza su estado nativo antes de reintentar"
-
-msgid "the Wi-Fi networks could not be read"
-msgstr "no se pudieron leer las redes Wi-Fi"
+msgstr "la sesión de wi-fi terminó; actualiza su estado nativo antes de reintentar"
 
 msgid "Wi-Fi is disconnected; the created profile was removed"
-msgstr "Wi-Fi está desconectado; se quitó el perfil creado"
+msgstr "wi-fi está desconectado; se quitó el perfil creado"
 
 msgid "previous Wi-Fi profile is active; the created profile was removed"
-msgstr "el perfil Wi-Fi anterior está activo; se quitó el perfil creado"
+msgstr "el perfil wi-fi anterior está activo; se quitó el perfil creado"
 
 msgid "the joined Wi-Fi profile was forgotten"
-msgstr "se olvidó el perfil Wi-Fi de la red a la que te uniste"
+msgstr "se olvidó el perfil wi-fi de la red a la que te uniste"
 
 msgid "previous Wi-Fi network is active; the joined profile was forgotten"
-msgstr "la red Wi-Fi anterior está activa; se olvidó el perfil de la red a la que te uniste"
+msgstr "la red wi-fi anterior está activa; se olvidó el perfil de la red a la que te uniste"
 
 msgid "the joined Wi-Fi network was removed"
-msgstr "se quitó la red Wi-Fi a la que te uniste"
+msgstr "se quitó la red wi-fi a la que te uniste"
 
 msgid "previous Wi-Fi network is active; the joined network was removed"
-msgstr "la red Wi-Fi anterior está activa; se quitó la red a la que te uniste"
+msgstr "la red wi-fi anterior está activa; se quitó la red a la que te uniste"
 
 msgid "this Wi-Fi recovery was already completed"
-msgstr "esta recuperación de Wi-Fi ya se completó"
+msgstr "esta recuperación de wi-fi ya se completó"
 
 msgid "selected Wi-Fi profile removed"
-msgstr "perfil Wi-Fi elegido quitado"
-
-msgid "selected Wi-Fi profile disconnected"
-msgstr "perfil Wi-Fi elegido desconectado"
-
-msgid "selected Wi-Fi profile connected"
-msgstr "perfil Wi-Fi elegido conectado"
+msgstr "perfil wi-fi elegido quitado"
 
 msgid "selected Wi-Fi network connected; iwd saved it"
-msgstr "red Wi-Fi elegida conectada; iwd la guardó"
-
-msgid "selected Wi-Fi network connected and profile saved"
-msgstr "red Wi-Fi elegida conectada y perfil guardado"
+msgstr "red wi-fi elegida conectada; iwd la guardó"
 
 msgid "selected Wi-Fi profile removed until wpa_supplicant restarts, as saving could open its file of keys to other accounts"
-msgstr "perfil Wi-Fi elegido quitado hasta que wpa_supplicant se reinicie, porque guardar podría abrir su archivo de claves a otras cuentas"
+msgstr "perfil wi-fi elegido quitado hasta que wpa_supplicant se reinicie, porque guardar podría abrir su archivo de claves a otras cuentas"
 
 msgid "selected Wi-Fi profile removed until wpa_supplicant restarts, as its file cannot be looked at"
-msgstr "perfil Wi-Fi elegido quitado hasta que wpa_supplicant se reinicie, porque su archivo no se puede leer"
+msgstr "perfil wi-fi elegido quitado hasta que wpa_supplicant se reinicie, porque su archivo no se puede leer"
 
 msgid "selected Wi-Fi profile removed until wpa_supplicant restarts, as its file was changed outside"
-msgstr "perfil Wi-Fi elegido quitado hasta que wpa_supplicant se reinicie, porque su archivo se cambió desde fuera"
+msgstr "perfil wi-fi elegido quitado hasta que wpa_supplicant se reinicie, porque su archivo se cambió desde fuera"
 
 msgid "selected Wi-Fi profile removed until wpa_supplicant restarts, as its file takes no changes"
-msgstr "perfil Wi-Fi elegido quitado hasta que wpa_supplicant se reinicie, porque su archivo no admite cambios"
+msgstr "perfil wi-fi elegido quitado hasta que wpa_supplicant se reinicie, porque su archivo no admite cambios"
 
 msgid "selected Wi-Fi network connected; wpa_supplicant keeps it until it restarts, as saving could open its file of keys to other accounts"
-msgstr "red Wi-Fi elegida conectada; wpa_supplicant la conserva hasta que se reinicie, porque guardar podría abrir su archivo de claves a otras cuentas"
+msgstr "red wi-fi elegida conectada; wpa_supplicant la conserva hasta que se reinicie, porque guardar podría abrir su archivo de claves a otras cuentas"
 
 msgid "selected Wi-Fi network connected; wpa_supplicant keeps it until it restarts, as its file cannot be looked at"
-msgstr "red Wi-Fi elegida conectada; wpa_supplicant la conserva hasta que se reinicie, porque su archivo no se puede leer"
+msgstr "red wi-fi elegida conectada; wpa_supplicant la conserva hasta que se reinicie, porque su archivo no se puede leer"
 
 msgid "selected Wi-Fi network connected; wpa_supplicant keeps it until it restarts, as its file was changed outside"
-msgstr "red Wi-Fi elegida conectada; wpa_supplicant la conserva hasta que se reinicie, porque su archivo se cambió desde fuera"
+msgstr "red wi-fi elegida conectada; wpa_supplicant la conserva hasta que se reinicie, porque su archivo se cambió desde fuera"
 
 msgid "selected Wi-Fi network connected; wpa_supplicant keeps it until it restarts, as its file takes no changes"
-msgstr "red Wi-Fi elegida conectada; wpa_supplicant la conserva hasta que se reinicie, porque su archivo no admite cambios"
+msgstr "red wi-fi elegida conectada; wpa_supplicant la conserva hasta que se reinicie, porque su archivo no admite cambios"
 
 msgid "selected Wi-Fi network connected and saved"
-msgstr "red Wi-Fi elegida conectada y guardada"
+msgstr "red wi-fi elegida conectada y guardada"
 
 msgid "the network did not accept its saved key"
 msgstr "la red no aceptó su clave guardada"
@@ -6710,9 +6485,6 @@ msgstr "la red oculta no se conectó (revisa su nombre y su contraseña)"
 
 msgid "the hidden network did not connect (check its name)"
 msgstr "la red oculta no se conectó (revisa su nombre)"
-
-msgid "; the previous connection was restored"
-msgstr "; se restauró la conexión anterior"
 
 msgid "%s did not answer"
 msgstr "%s no respondió"
@@ -6779,9 +6551,6 @@ msgstr "la observación del cortafuegos solo acepta una lectura de estado"
 
 msgid "firewall observation ended; close and reopen firewall to refresh"
 msgstr "la observación del cortafuegos terminó; cierra y vuelve a abrir el cortafuegos para actualizar"
-
-msgid "choose a firewall operation and every public argument shown by firewall --help"
-msgstr "elige una operación del cortafuegos y cada argumento público que muestra firewall --help"
 
 msgid "native firewall authentication was denied or no agent is available"
 msgstr "se denegó la autenticación del cortafuegos nativo o no hay un agente disponible"
@@ -6970,9 +6739,6 @@ msgstr "micrófono grabando"
 msgid "no app named %s here"
 msgstr "no hay ninguna app llamada %s aquí"
 
-msgid "open %s settings"
-msgstr "abrir la configuración de %s"
-
 msgid "opened %s"
 msgstr "se abrió %s"
 
@@ -7012,12 +6778,6 @@ msgstr "%s restaurado"
 msgid "%s unmounted"
 msgstr "%s desmontado"
 
-msgid "bluetooth adapter off"
-msgstr "adaptador bluetooth apagado"
-
-msgid "bluetooth adapter on"
-msgstr "adaptador bluetooth encendido"
-
 msgid "animation %s"
 msgstr "animación %s"
 
@@ -7041,12 +6801,6 @@ msgstr "tamaño de la barra %s"
 
 msgid "bar workspaces %s"
 msgstr "espacios de trabajo de la barra %s"
-
-msgid "bt %s"
-msgstr "bluetooth %s"
-
-msgid "bt %s off"
-msgstr "bluetooth %s apagado"
 
 msgid "display %s needs the person who sees the screen"
 msgstr "pantalla %s necesita a quien ve la pantalla"
@@ -7330,8 +7084,8 @@ msgstr "%s, %s%% de cpu"
 msgid "Enter reads every package and its license: apps, tools and parts, each a list, and an export as CycloneDX."
 msgstr "Intro lee cada paquete y su licencia: apps, herramientas y piezas, cada una en una lista, y una exportación como CycloneDX."
 
-msgid "Enter runs every test of the setup: the shell, the config files, the desktop, the login, and says what to fix."
-msgstr "Intro ejecuta cada prueba de la instalación: la shell, los archivos de configuración, el escritorio, el inicio de sesión, y dice qué arreglar."
+msgid "Enter tests the shell, the config files, the desktop and the login"
+msgstr "Enter prueba la shell, los archivos de configuración, el escritorio y el inicio de sesión"
 
 msgid "by memory"
 msgstr "por memoria"
@@ -7459,17 +7213,17 @@ msgstr "%s rechazó: output %s %s"
 msgid "%s shows another screen already"
 msgstr "%s ya muestra otra pantalla"
 
-msgid "%s takes a drive's name (spark-shell desktop storage lists them)"
-msgstr "%s toma el nombre de una unidad (spark-shell desktop storage las lista)"
+msgid "%s takes a drive's name -- run spark-shell desktop storage"
+msgstr "%s admite el nombre de una unidad -- ejecuta spark-shell desktop storage"
 
 msgid "%s takes a setting and its value: %s"
 msgstr "%s toma un ajuste y su valor: %s"
 
-msgid "%s takes a share's address (spark-shell desktop storage lists them)"
-msgstr "%s toma la dirección de un recurso compartido (spark-shell desktop storage los lista)"
+msgid "%s takes a share's address -- run spark-shell desktop storage"
+msgstr "%s admite la dirección de un recurso compartido -- ejecuta spark-shell desktop storage"
 
 msgid "%s takes on or off"
-msgstr "%s toma on u off"
+msgstr "%s admite on u off"
 
 msgid "a screen does not mirror itself"
 msgstr "una pantalla no se duplica a sí misma"
@@ -7600,17 +7354,14 @@ msgstr "%s no es algo que haga display"
 msgid "%s is not something layout does"
 msgstr "%s no es algo que haga layout"
 
-msgid "%s is not something power does"
-msgstr "%s no es algo que haga power"
+msgid "power: lock, suspend, logout, restart or shutdown"
+msgstr "power: lock, suspend, logout, restart o shutdown"
 
 msgid "%s is not something spark does here"
 msgstr "%s no es algo que haga spark aquí"
 
 msgid "%s is not something undo does"
 msgstr "%s no es algo que haga undo"
-
-msgid "%s is not something wifi does"
-msgstr "%s no es algo que haga wifi"
 
 msgid "%s is not something window does"
 msgstr "%s no es algo que haga window"
@@ -7648,14 +7399,11 @@ msgstr "alfa al %s"
 msgid "could not arrange this workspace: new workspaces will use %s"
 msgstr "no se pudo ordenar este espacio de trabajo: los nuevos usarán %s"
 
-msgid "could not: %s"
-msgstr "no se pudo: %s"
+msgid "could not restart: %s"
+msgstr "no se pudo reiniciar: %s"
 
 msgid "does nothing"
 msgstr "no hace nada"
-
-msgid "locks the screen"
-msgstr "bloquea la pantalla"
 
 msgid "no saved layout named %s"
 msgstr "no hay ninguna distribución guardada llamada %s"
@@ -7663,8 +7411,8 @@ msgstr "no hay ninguna distribución guardada llamada %s"
 msgid "saved %s %s spark-shell theme %s brings it back"
 msgstr "%s guardado %s spark-shell theme %s lo devuelve"
 
-msgid "the power button and the lid: acpid decides (/etc/acpi/handler.sh)%s"
-msgstr "el botón de encendido y la tapa: decide acpid (/etc/acpi/handler.sh)%s"
+msgid "power button and lid: acpid decides (/etc/acpi/handler.sh)"
+msgstr "botón de encendido y tapa: decide acpid (/etc/acpi/handler.sh)"
 
 msgid "the wallpaper is %s"
 msgstr "el fondo de pantalla es %s"
@@ -7990,11 +7738,8 @@ msgstr "ajustes de la conexión"
 msgid "dimmer"
 msgstr "menos brillo"
 
-msgid "dismiss the %s on the screen"
-msgstr "descartar los %s de la pantalla"
-
-msgid "dismiss the one on the screen"
-msgstr "descartar el de la pantalla"
+msgid "clear all"
+msgstr "borrar todo"
 
 msgid "find new devices"
 msgstr "buscar dispositivos nuevos"
@@ -8035,14 +7780,17 @@ msgstr "pantalla %s %s apagada"
 msgid "screensaver %s"
 msgstr "protector de pantalla %s"
 
-msgid "show the last one again"
-msgstr "mostrar de nuevo la última"
+msgid "usage: spark-shell desktop notifications restore ID"
+msgstr "uso: spark-shell desktop notifications restore ID"
+
+msgid "no notification %s in the history"
+msgstr "no hay ninguna notificación %s en el historial"
 
 msgid "spark-shell %s"
 msgstr "spark-shell %s"
 
-msgid "storage discovery could not be confirmed"
-msgstr "no se pudo confirmar la detección de almacenamiento"
+msgid "the drives could not be read"
+msgstr "no se pudieron leer las unidades"
 
 msgid "the next layout"
 msgstr "la distribución siguiente"
@@ -8401,14 +8149,11 @@ msgstr "%s está en %s"
 msgid "%s is not a git clone"
 msgstr "%s no es un clon de git"
 
-msgid "%s is not something bt does"
-msgstr "%s no es algo que haga bt"
-
 msgid "%s is not something notes does"
 msgstr "%s no es algo que haga notes"
 
-msgid "%s is not something notifications does"
-msgstr "%s no es algo que haga notifications"
+msgid "%s is not a notifications command: do-not-disturb, dismiss, restore, open"
+msgstr "%s no es un comando de notificaciones: do-not-disturb, dismiss, restore, open"
 
 msgid "%s shows the notifications here, not spark-shell"
 msgstr "%s muestra las notificaciones aquí, no spark-shell"
@@ -8440,9 +8185,6 @@ msgstr "un recordatorio"
 msgid "a terminal"
 msgstr "una terminal"
 
-msgid "acts with your approval"
-msgstr "actúa con tu aprobación"
-
 msgid "added to %s"
 msgstr "agregado a %s"
 
@@ -8469,9 +8211,6 @@ msgstr "elige un formato de paleta: %s"
 
 msgid "clipboard unavailable: %s"
 msgstr "portapapeles no disponible: %s"
-
-msgid "copied: the clipboard clears in %s seconds"
-msgstr "copiado: el portapapeles se borra en %s segundos"
 
 msgid "core"
 msgstr "base"
@@ -8683,8 +8422,8 @@ msgstr "detener"
 msgid "the %s service is missing"
 msgstr "falta el servicio %s"
 
-msgid "the AI here: %s"
-msgstr "la IA de aquí: %s"
+msgid "ai access: %s"
+msgstr "acceso de la ia: %s"
 
 msgid "the display target changed; recovery is unconfirmed"
 msgstr "el destino de pantalla cambió; la recuperación no está confirmada"
@@ -8707,14 +8446,11 @@ msgstr "wallpaper: %s no es un archivo tuyo"
 msgid "wallpaper: %s is not a file that can be read"
 msgstr "wallpaper: %s no es un archivo que se pueda leer"
 
-msgid "what it may do"
-msgstr "lo que puede hacer"
-
 msgid "when"
 msgstr "cuándo"
 
 msgid "would %s the selected native Wi-Fi target"
-msgstr "haría %s en el destino Wi-Fi nativo elegido"
+msgstr "haría %s en el destino wi-fi nativo elegido"
 
 msgid "would change native network settings for %s"
 msgstr "cambiaría los ajustes de red nativos de %s"
@@ -8890,6 +8626,9 @@ msgstr "la impresora no respondió como impresora sin controlador; comprueba que
 msgid "CUPS did not list the new printer, so the add is not confirmed"
 msgstr "CUPS no listó la impresora nueva, así que no se confirma que se añadiera"
 
+msgid "the queue %s it made could not be removed: %s"
+msgstr "no se pudo quitar la cola %s que creó: %s"
+
 msgid "added %s"
 msgstr "%s añadida"
 
@@ -8908,8 +8647,8 @@ msgstr "CUPS no dio número de trabajo a la página de prueba, así que no se co
 msgid "test page sent to %s as job %s"
 msgstr "página de prueba enviada a %s como trabajo %s"
 
-msgid ", which waits while the printer is paused"
-msgstr ", que espera mientras la impresora está en pausa"
+msgid "test page sent to paused %s as job %s, it waits"
+msgstr "página de prueba enviada a la impresora en pausa %s como trabajo %s, queda en espera"
 
 msgid "%s offers no %s setting"
 msgstr "%s no ofrece el ajuste %s"
@@ -8959,38 +8698,29 @@ msgstr "impresoras admite status, find, options NOMBRE, o una acción y su desti
 msgid "no printer found"
 msgstr "no se encontró ninguna impresora"
 
-msgid "1 printer found"
-msgstr "1 impresora encontrada"
+msgid "printers add takes an address or a URI, no space"
+msgstr "printers add admite una dirección o un URI, sin espacios"
 
-msgid "%s printers found"
-msgstr "%s impresoras encontradas"
+msgid "printers add takes an address, then name= or driver="
+msgstr "printers add admite una dirección y luego name= o driver="
 
-msgid "printers: add takes an address, a name or a URI with no space"
-msgstr "impresoras: add admite una dirección, un nombre o un URI sin espacios"
-
-msgid "printers: add takes an address, then name= or driver="
-msgstr "impresoras: add admite una dirección y luego name= o driver="
-
-msgid "printers: option takes a printer, setting= and value="
-msgstr "impresoras: option admite una impresora, setting= y value="
+msgid "printers option takes a printer, setting= and value="
+msgstr "printers option admite una impresora, setting= y value="
 
 msgid "CUPS unavailable: start or reconnect to CUPS"
 msgstr "CUPS no disponible: inicia o reconecta CUPS"
 
-msgid "CUPS tools missing: install the CUPS client"
-msgstr "Faltan herramientas: instala el cliente CUPS"
-
-msgid "CUPS unavailable: check OS printer settings"
-msgstr "CUPS no disponible: revisa los ajustes de impresión"
+msgid "cups does not answer"
+msgstr "cups no responde"
 
 msgid "CUPS client missing"
-msgstr "Falta el cliente CUPS"
+msgstr "falta el cliente CUPS"
 
 msgid "CUPS unsupported: use OS printer settings"
 msgstr "CUPS no compatible: usa los ajustes de impresión"
 
-msgid "no print service answers"
-msgstr "ningún servicio de impresión responde"
+msgid "CUPS does not answer"
+msgstr "CUPS no responde"
 
 msgid "default"
 msgstr "predeterminada"
@@ -9031,15 +8761,6 @@ msgstr "añadir %s"
 msgid "no printers"
 msgstr "sin impresoras"
 
-msgid "%s printers"
-msgstr "%s impresoras"
-
-msgid "1 printer"
-msgstr "1 impresora"
-
-msgid "use as default"
-msgstr "usar como predeterminada"
-
 msgid "print a test page"
 msgstr "imprimir una página de prueba"
 
@@ -9050,10 +8771,13 @@ msgid "resume"
 msgstr "reanudar"
 
 msgid "add a printer"
-msgstr "añadir una impresora"
+msgstr "añadir impresora"
 
 msgid "default printer"
 msgstr "impresora predeterminada"
+
+msgid "print jobs"
+msgstr "cola de impresión"
 
 msgid "enabled"
 msgstr "activada"
@@ -9073,14 +8797,14 @@ msgstr ", quizá %s"
 msgid "added as %s"
 msgstr "añadida como %s"
 
-msgid "no printer found on the network or USB"
-msgstr "no se encontró ninguna impresora en la red ni por USB"
+msgid "no printer found on the network or usb"
+msgstr "no se encontró ninguna impresora en la red ni por usb"
 
 msgid "add by address"
 msgstr "añadir por dirección"
 
-msgid "look for printers again"
-msgstr "buscar impresoras otra vez"
+msgid "find printers"
+msgstr "buscar impresoras"
 
 msgid "location"
 msgstr "ubicación"
@@ -9106,8 +8830,8 @@ msgstr "seleccionar"
 msgid "capture this window"
 msgstr "capturar esta ventana"
 
-msgid "change the password"
-msgstr "cambiar la contraseña"
+msgid "change password"
+msgstr "cambiar contraseña"
 
 msgid "eject"
 msgstr "expulsar"
@@ -9212,9 +8936,6 @@ msgstr "se cierran todas las ventanas y termina la sesión"
 msgid "everything open closes and it starts again"
 msgstr "se cierra todo lo abierto y vuelve a iniciar"
 
-msgid "everything open closes and the machine turns off"
-msgstr "se cierra todo lo abierto y el equipo se apaga"
-
 msgid "delete for good a file or folder in the trash: item, a trash row"
 msgstr "borrar para siempre un archivo o carpeta de la papelera: elemento, una fila de la papelera"
 
@@ -9251,17 +8972,8 @@ msgstr "activa"
 msgid "logged in"
 msgstr "con sesión iniciada"
 
-msgid "logged in now"
-msgstr "con sesión iniciada ahora"
-
 msgid "name"
 msgstr "nombre"
-
-msgid "make standard"
-msgstr "hacer estándar"
-
-msgid "make administrator"
-msgstr "hacer administrador"
 
 msgid "less"
 msgstr "menos"
@@ -9603,10 +9315,10 @@ msgid "the %s"
 msgstr "%s"
 
 msgid "the %s, not shown"
-msgstr "%s (no se muestra)"
+msgstr "%s, no se muestra"
 
 msgid "the %s for %s, not shown"
-msgstr "%s de %s (no se muestra)"
+msgstr "%s de %s, no se muestra"
 
 msgid "hint|view"
 msgstr "ver"
@@ -9938,8 +9650,8 @@ msgstr "el historial del portapapeles se muestra solo en el diálogo"
 msgid "the clipboard's history ended and deleted"
 msgstr "el historial del portapapeles terminado y borrado"
 
-msgid "unlock takes an encrypted volume's name (spark-shell desktop storage lists them)"
-msgstr "unlock admite el nombre de un volumen cifrado (spark-shell desktop storage los lista)"
+msgid "unlock takes an encrypted volume's name -- run spark-shell desktop storage"
+msgstr "unlock admite el nombre de un volumen cifrado -- ejecuta spark-shell desktop storage"
 
 msgid "lock %s"
 msgstr "bloquear %s"
@@ -10187,8 +9899,8 @@ msgstr "copiar o mover un archivo"
 msgid "move a window to another screen"
 msgstr "mover una ventana a otra pantalla"
 
-msgid "join a Wi-Fi network"
-msgstr "conectarse a una red Wi-Fi"
+msgid "join a wi-fi network"
+msgstr "conectarse a una red wi-fi"
 
 msgid "change the theme"
 msgstr "cambiar el tema"
@@ -10205,8 +9917,8 @@ msgstr "encontrar algo que copiaste"
 msgid "no sound: check the output and its level"
 msgstr "sin sonido: revisa la salida y su nivel"
 
-msgid "no network: check the wire or the Wi-Fi"
-msgstr "sin red: revisa el cable o el Wi-Fi"
+msgid "no network: check the wire or the wi-fi"
+msgstr "sin red: revisa el cable o el wi-fi"
 
 msgid "a screen is wrong: check its size, scale and place"
 msgstr "una pantalla se ve mal: revisa su tamaño, escala y posición"
@@ -10752,8 +10464,8 @@ msgstr "El equipo despertó con la sesión abierta. Super+Escape la bloquea."
 msgid "could not hand back what spark-shell set up for micro"
 msgstr "no se pudo devolver lo que spark-shell configuró para micro"
 
-msgid "the notifications server did not answer: nothing changed"
-msgstr "el servidor de notificaciones no respondió: nada cambió"
+msgid "the notification server did not answer"
+msgstr "el servidor de notificaciones no respondió"
 
 msgid "notifications: the server restarted with this update"
 msgstr "notificaciones: el servidor se reinició con esta actualización"
@@ -10877,11 +10589,12 @@ msgstr "spark-winpad no está instalado -- spark-shell on desktop"
 msgid "workspace"
 msgstr "espacio de trabajo"
 
-msgid "Battery at %s percent"
-msgstr "Batería al %s por ciento"
+msgid "Battery at %d%%"
+msgstr "Batería al %d%%"
 
-msgid "Battery at %s percent: plug in or save your work"
-msgstr "Batería al %s por ciento: conecta el cargador o guarda tu trabajo"
+msgid "Battery at %d%% -- plug in or save your work"
+msgstr "Batería al %d%% -- conecta el cargador o guarda tu trabajo"
+
 msgid "starting %s"
 msgstr "iniciando %s"
 
@@ -10906,16 +10619,16 @@ msgstr "%s no abrió ninguna ventana"
 msgid "in 2 minutes"
 msgstr "en 2 minutos"
 
-msgid "Battery at %s percent: shutting down at %s"
-msgstr "Batería al %s por ciento: se apaga a las %s"
+msgid "Battery at %d%% -- shutting down at %s"
+msgstr "Batería al %d%% -- se apaga a las %s"
 
-msgid "Plug in to keep it on, or cancel."
-msgstr "Conecta el cargador para mantenerlo encendido, o cancela."
+msgid "Plug in to keep it on, or select cancel"
+msgstr "Conecta el cargador para mantenerlo encendido o selecciona cancelar"
 
-msgid "The machine stays on"
+msgid "The computer stays on"
 msgstr "El equipo sigue encendido"
 
-msgid "The machine could not shut down"
+msgid "The computer could not shut down"
 msgstr "El equipo no pudo apagarse"
 
 msgid "low battery warning"
@@ -10936,22 +10649,17 @@ msgstr "apagar con batería baja activado"
 msgid "shut down at low battery off"
 msgstr "apagar con batería baja desactivado"
 
-msgid "it takes on or off"
-msgstr "admite on u off"
-msgid "%s did not answer in %s seconds; open the page again to try once more"
-msgstr "%s no respondió en %s segundos; abre la página otra vez para intentarlo de nuevo"
-
 msgid "spark-shell sbom: %s did not answer in %s seconds; try again"
 msgstr "spark-shell sbom: %s no respondió en %s segundos; inténtalo de nuevo"
 
 msgid "%s memory"
 msgstr "%s de memoria"
 
-msgid "%s GB memory, %s GB of it set aside for the GPU"
-msgstr "%s GB de memoria, %s GB reservados para la GPU"
+msgid "%s gb memory, %s gb of it set aside for the gpu"
+msgstr "%s gb de memoria, %s gb reservados para la gpu"
 
-msgid "about %s GB memory, %s GB of it set aside for the GPU"
-msgstr "unos %s GB de memoria, %s GB reservados para la GPU"
+msgid "about %s gb memory, %s gb of it set aside for the gpu"
+msgstr "unos %s gb de memoria, %s gb reservados para la gpu"
 
 msgid "%s is the system itself and is never ended here"
 msgstr "%s es el propio sistema y nunca se termina aquí"
@@ -11215,29 +10923,8 @@ msgstr "¿Vaciar la papelera?"
 msgid "everything in it is deleted for good"
 msgstr "todo lo que contiene se elimina definitivamente"
 
-msgid "Set up Wi-Fi on this machine?"
-msgstr "¿Configurar el Wi-Fi en este equipo?"
-
-msgid "the network manager is installed and turned on"
-msgstr "se instala y se activa el gestor de red"
-
-msgid "Turn Bluetooth off?"
-msgstr "¿Desactivar el Bluetooth?"
-
-msgid "Turn Bluetooth on?"
-msgstr "¿Activar el Bluetooth?"
-
-msgid "Get the network address automatically?"
-msgstr "¿Obtener la dirección de red automáticamente?"
-
-msgid "Put the network settings back as they were?"
-msgstr "¿Restaurar la configuración de red anterior?"
-
 msgid "Turn the firewall on?"
 msgstr "¿Activar el cortafuegos?"
-
-msgid "you keep it or it goes back by itself"
-msgstr "si no lo confirma, vuelve solo a como estaba"
 
 msgid "Turn the firewall off?"
 msgstr "¿Desactivar el cortafuegos?"
@@ -11278,12 +10965,6 @@ msgstr "entrada: %s"
 msgid "outbound %s"
 msgstr "salida: %s"
 
-msgid "inbound"
-msgstr "entrada"
-
-msgid "outbound"
-msgstr "salida"
-
 msgid "all ports"
 msgstr "todos los puertos"
 
@@ -11305,14 +10986,8 @@ msgstr "bloqueado"
 msgid "allowed"
 msgstr "permitido"
 
-msgid "Use the network's own DNS servers?"
-msgstr "¿Usar los servidores DNS de la red?"
-
 msgid "Use the DNS servers %s?"
 msgstr "¿Usar los servidores DNS %s?"
-
-msgid "Set the network address to %s?"
-msgstr "¿Cambiar la dirección de red a %s?"
 
 msgid "Close %s?"
 msgstr "¿Cerrar %s?"
@@ -11338,9 +11013,6 @@ msgstr "¿Desconectar de la red %s?"
 msgid "Forget the network %s?"
 msgstr "¿Olvidar la red %s?"
 
-msgid "joining it again takes its password"
-msgstr "para volver a conectar hará falta su contraseña"
-
 msgid "Pair with %s?"
 msgstr "¿Emparejar con %s?"
 
@@ -11352,9 +11024,6 @@ msgstr "¿Conectar a %s?"
 
 msgid "Disconnect from %s?"
 msgstr "¿Desconectar de %s?"
-
-msgid "Remove the device %s?"
-msgstr "¿Quitar el dispositivo %s?"
 
 msgid "pair it again to connect"
 msgstr "para conectar hay que emparejarlo de nuevo"
@@ -11590,9 +11259,6 @@ msgstr "pasa a ser %s"
 msgid "with a mouse"
 msgstr "con un ratón"
 
-msgid "AI access"
-msgstr "acceso de la IA"
-
 msgid "rename app"
 msgstr "cambiar nombre de la aplicación"
 
@@ -11616,15 +11282,6 @@ msgstr "ampliar nombres"
 
 msgid "wired LAN"
 msgstr "red cableada"
-
-msgid "wired link"
-msgstr "enlace por cable"
-
-msgid "wired LAN unsupported on this system"
-msgstr "este sistema no admite la red cableada"
-
-msgid "wire %s: status unavailable"
-msgstr "cable %s: estado no disponible"
 
 msgid "Hiding only changes the launcher. Confirm in Flatpak."
 msgstr "Ocultar solo cambia el lanzador. Confirma en Flatpak."
@@ -11653,23 +11310,14 @@ msgstr "pulsa Intro para cerrar"
 msgid "review the Flatpak target in the terminal, then refresh Apps"
 msgstr "revisa el paquete Flatpak en el terminal y actualiza las aplicaciones"
 
-msgid "wired status unavailable"
-msgstr "estado de la red cableada no disponible"
-
 msgid "home dialog"
 msgstr "inicio"
-
-msgid "the VPN profiles could not be read"
-msgstr "no se pudieron leer los perfiles de VPN"
 
 msgid "VPN needs access to NetworkManager"
 msgstr "la VPN necesita acceso a NetworkManager"
 
 msgid "not read"
-msgstr "no leído"
-
-msgid "%s: spark-shell on desktop sets it up"
-msgstr "%s: spark-shell on desktop lo configura"
+msgstr "sin leer"
 
 msgid "clipboard history is off: settings > home dialog turns it on"
 msgstr "el historial del portapapeles está apagado: configuración > inicio lo enciende"
@@ -11681,26 +11329,12 @@ msgstr "reponer"
 msgid "empty"
 msgstr "vacío"
 
-msgid "wi-fi is not available: no service is running"
-msgstr "el wi-fi no está disponible: ningún servicio en ejecución"
-
 msgid "NetworkManager, iwd or wpa_supplicant"
 msgstr "NetworkManager, iwd o wpa_supplicant"
 
-msgid "this account may not manage wi-fi"
-msgstr "esta cuenta no puede administrar el wi-fi"
 
-msgid "it is for root alone"
-msgstr "es solo para root"
-
-msgid "it is for members of the group %s"
-msgstr "es para miembros del grupo %s"
-
-msgid "no keyring here"
-msgstr "aquí no hay llavero"
-
-msgid "spark-shell on desktop installs gnome-keyring"
-msgstr "spark-shell on desktop instala gnome-keyring"
+msgid "finish setup to install gnome-keyring"
+msgstr "termina la configuración para instalar gnome-keyring"
 
 msgid "sway cannot draw on this graphics card with the drivers installed here"
 msgstr "sway no puede dibujar en esta tarjeta gráfica con los controladores instalados aquí"
@@ -11922,14 +11556,11 @@ msgstr "impresión"
 msgid "you"
 msgstr "tú"
 
-msgid "wired, VPN and firewall"
-msgstr "cable, VPN y cortafuegos"
+msgid "printers, scanners"
+msgstr "impresoras, escáneres"
 
-msgid "printers and scanners"
-msgstr "impresoras y escáneres"
-
-msgid "people, passwords, AI access"
-msgstr "personas, contraseñas y el acceso de la IA"
+msgid "users, passwords, ai access"
+msgstr "usuarios, contraseñas, acceso de la ia"
 
 msgid "tools, the model and talk"
 msgstr "herramientas, el modelo y hablar"
@@ -11985,11 +11616,8 @@ msgstr "spark responde preguntas aquí; apagado, el inicio solo encuentra."
 msgid "how you talk to spark: a click on the mic, or off."
 msgstr "cómo hablas con spark: un clic en el micrófono, o apagado."
 
-msgid "look for devices nearby that can be paired."
-msgstr "buscar dispositivos cercanos que se puedan emparejar."
-
-msgid "look again for scanners on this computer and the network."
-msgstr "buscar otra vez escáneres en este equipo y en la red."
+msgid "on this computer and the network"
+msgstr "en este equipo y en la red"
 
 msgid "keep this look as a theme of yours, by a name."
 msgstr "guardar este aspecto como un tema tuyo, con un nombre."
@@ -12005,18 +11633,6 @@ msgstr "qué tan grandes son las palabras en las terminales y el inicio."
 
 msgid "the signs the bar and home draw: Stone, Star or Banner."
 msgstr "los signos que dibujan la barra y el inicio: Stone, Star o Banner."
-
-msgid "bluetooth on this computer; off, no device connects."
-msgstr "bluetooth en este equipo; apagado, ningún dispositivo se conecta."
-
-msgid "disconnect this device. it stays paired."
-msgstr "desconectar este dispositivo. sigue emparejado."
-
-msgid "pair this device, then it connects."
-msgstr "emparejar este dispositivo; luego se conecta."
-
-msgid "join a network that hides its name. you type the name and the password."
-msgstr "unirse a una red que oculta su nombre. escribes el nombre y la contraseña."
 
 msgid "preview"
 msgstr "vista previa"
@@ -12098,17 +11714,35 @@ msgstr "batería baja"
 msgid "warning"
 msgstr "aviso"
 
-msgid "a notice at 15% and at 5%"
-msgstr "un aviso al 15% y al 5%"
+msgid "a notification at 15% and at 5%"
+msgstr "una notificación al 15% y al 5%"
 
-msgid "at 5%, a minute to cancel, then shut down"
-msgstr "al 5%, un minuto para cancelar y luego se apaga"
+msgid "near empty, a minute to cancel, then shut down"
+msgstr "casi vacía, un minuto para cancelar y luego se apaga"
 
 msgid "time left"
 msgstr "tiempo restante"
 
-msgid "time to full"
-msgstr "tiempo hasta la carga"
+msgid "charge cycles"
+msgstr "ciclos de carga"
+
+msgid "power draw"
+msgstr "consumo"
+
+msgid "warn at %s%%"
+msgstr "avisar al %s%%"
+
+msgid "shut down at %s%%"
+msgstr "apagar al %s%%"
+
+msgid "charging"
+msgstr "cargando"
+
+msgid "discharging"
+msgstr "descargando"
+
+msgid "not charging"
+msgstr "no se está cargando"
 
 msgid "health"
 msgstr "salud"
@@ -12128,9 +11762,6 @@ msgstr "responde"
 msgid "loading…"
 msgstr "cargando…"
 
-msgid "no wired network here"
-msgstr "aquí no hay red cableada"
-
 msgid "no apps here"
 msgstr "aquí no hay apps"
 
@@ -12143,11 +11774,6 @@ msgstr "aquí no hay componentes"
 msgid "gateway"
 msgstr "puerta de enlace"
 
-msgid "name server"
-msgstr "servidor de nombres"
-
-msgid "saved, not in reach"
-msgstr "guardada, fuera de alcance"
 msgid "category"
 msgstr "categoría"
 
@@ -12160,8 +11786,8 @@ msgstr "categorías"
 msgid "mappings"
 msgstr "asignaciones"
 
-msgid "checking this machine"
-msgstr "comprobando esta máquina"
+msgid "checking this computer"
+msgstr "comprobando este equipo"
 
 msgid "checking"
 msgstr "comprobando"
@@ -12180,8 +11806,8 @@ msgstr "arriba"
 msgid "at the bottom"
 msgstr "abajo"
 
-msgid "start at your next login"
-msgstr "empiezan en tu próximo inicio de sesión"
+msgid "notifications start at your next login"
+msgstr "las notificaciones empiezan en tu próximo inicio de sesión"
 
 msgid "synced"
 msgstr "sincronizado"
@@ -12314,8 +11940,8 @@ msgstr "los colores que escribió spark-shell ya no están"
 msgid "open now: taken back once it is closed"
 msgstr "abierto ahora: se retiran cuando se cierre"
 
-msgid "nothing on this machine opens that kind of file"
-msgstr "nada en esta máquina abre ese tipo de archivo"
+msgid "nothing on this computer opens that kind of file"
+msgstr "nada en este equipo abre ese tipo de archivo"
 
 msgid "wear a theme first"
 msgstr "primero usa un tema"
@@ -12378,9 +12004,6 @@ msgstr "idioma"
 
 msgid "on screen"
 msgstr "en pantalla"
-
-msgid "disks"
-msgstr "discos"
 
 msgid "Control"
 msgstr "Ctrl"
@@ -12501,6 +12124,10 @@ msgstr "record"
 
 msgid "wired"
 msgstr "cable"
+
+msgctxt "heading"
+msgid "wired"
+msgstr "cableada"
 
 msgid "vol"
 msgstr "vol"
@@ -13171,6 +12798,881 @@ msgstr "el espaciado del inicio es spark-shell home spacing none, groups o rows"
 msgid "four layouts at most -- remove one first"
 msgstr "cuatro distribuciones como máximo -- quita una primero"
 
+# the network pages (group three, 2026-12-25)
+msgid "%s is not a bluetooth command: connect, disconnect, pair, forget, power, scan"
+msgstr "%s no es un comando de bluetooth: connect, disconnect, pair, forget, power, scan"
+
+msgid "%s is not a wifi command: setup, hidden, connect, disconnect, forget, power"
+msgstr "%s no es un comando de wi-fi: setup, hidden, connect, disconnect, forget, power"
+
+msgid ", the network in use before is back"
+msgstr ", la red que estaba en uso volvió"
+
+msgid "Allow the device to use service %s?"
+msgstr "¿Permitir que el dispositivo use el servicio %s?"
+
+msgid "Does the device show %s?"
+msgstr "¿El dispositivo muestra %s?"
+
+msgid "Forget the device %s?"
+msgstr "¿Olvidar el dispositivo %s?"
+
+msgid "Get the address automatically?"
+msgstr "¿Obtener la dirección automáticamente?"
+
+msgid "Install NetworkManager?"
+msgstr "¿Instalar NetworkManager?"
+
+msgid "NetworkManager installed and running"
+msgstr "NetworkManager instalado y en ejecución"
+
+msgid "the PIN is 1 to 16 characters"
+msgstr "el PIN tiene de 1 a 16 caracteres"
+
+msgid "Put the ip address back as it was?"
+msgstr "¿Restaurar la dirección ip anterior?"
+
+msgid "Put the vpn back as it was?"
+msgstr "¿Restaurar la vpn anterior?"
+
+msgid "Set the address to %s?"
+msgstr "¿Cambiar la dirección a %s?"
+
+msgid "Turn off bluetooth?"
+msgstr "¿Desactivar el bluetooth?"
+
+msgid "Turn on bluetooth?"
+msgstr "¿Activar el bluetooth?"
+
+msgid "Use automatic dns servers?"
+msgstr "¿Usar servidores dns automáticos?"
+
+msgid "Use the dns servers %s?"
+msgstr "¿Usar los servidores dns %s?"
+
+msgid "a network manager is already installed"
+msgstr "ya hay un gestor de red instalado"
+
+msgid "add a WireGuard profile"
+msgstr "añadir un perfil de WireGuard"
+
+msgid "add an OpenVPN profile"
+msgstr "añadir un perfil de OpenVPN"
+
+msgid "allowed ips"
+msgstr "ips permitidas"
+
+msgid "also active: %s"
+msgstr "también en uso: %s"
+
+msgid "authentication"
+msgstr "autenticación"
+
+msgid "automatic dns"
+msgstr "dns automático"
+
+msgid "automatic routes"
+msgstr "rutas automáticas"
+
+msgid "bluetooth adapter"
+msgstr "adaptador bluetooth"
+
+msgid "bluetooth device"
+msgstr "dispositivo bluetooth"
+
+msgid "bluetooth devices could not be read"
+msgstr "no se pudieron leer los dispositivos bluetooth"
+
+msgid "bluetooth step interrupted -- reopen bluetooth"
+msgstr "paso de bluetooth interrumpido -- vuelve a abrir bluetooth"
+
+msgid "cable unplugged"
+msgstr "cable desconectado"
+
+msgid "can be undone"
+msgstr "se puede deshacer"
+
+msgid "change cut short"
+msgstr "cambio interrumpido"
+
+msgid "change cut short -- take it as it is"
+msgstr "cambio interrumpido -- acéptalo como está"
+
+msgid "change cut short, no rules active"
+msgstr "cambio interrumpido, ninguna regla activa"
+
+msgid "change the ip address, the connection may drop"
+msgstr "cambiar la dirección ip, la conexión puede cortarse"
+
+msgid "changes you can undo"
+msgstr "cambios que puedes deshacer"
+
+msgid "changing"
+msgstr "cambiando"
+
+msgid "connect with a password"
+msgstr "conectar con una contraseña"
+
+msgid "connect with the saved password"
+msgstr "conectar con la contraseña guardada"
+
+msgid "credential files"
+msgstr "archivos de credenciales"
+
+msgid "default route"
+msgstr "ruta predeterminada"
+
+msgid "device forgotten"
+msgstr "dispositivo olvidado"
+
+msgid "device list updated"
+msgstr "lista de dispositivos actualizada"
+
+msgid "did not connect -- a changed password, or out of range?"
+msgstr "no se conectó -- ¿cambió la contraseña o está fuera de alcance?"
+
+msgid "disconnect not confirmed"
+msgstr "desconexión sin confirmar"
+
+msgid "disconnected"
+msgstr "desconectado"
+
+msgid "disconnected from %s"
+msgstr "desconectado de %s"
+
+msgid "dns"
+msgstr "dns"
+
+msgid "drafts could not be read"
+msgstr "no se pudieron leer los borradores"
+
+msgid "endpoint %s"
+msgstr "endpoint %s"
+
+msgid "firewall step stopped -- run spark-shell firewall status"
+msgstr "paso del cortafuegos detenido -- ejecuta spark-shell firewall status"
+
+msgid "gateway %s, the connection may drop"
+msgstr "puerta de enlace %s, la conexión puede cortarse"
+
+msgid "go back"
+msgstr "revertir"
+
+msgid "go back to the previous rules"
+msgstr "volver a las reglas anteriores"
+
+msgid "goes back in"
+msgstr "se revierte en"
+
+msgid "going back not confirmed"
+msgstr "reversión sin confirmar"
+
+msgid "id"
+msgstr "id"
+
+msgid "import a vpn profile"
+msgstr "importar un perfil de vpn"
+
+msgid "inbound"
+msgstr "tráfico entrante"
+
+msgid "install"
+msgstr "instalar"
+
+msgid "installed -- start NetworkManager with your service manager"
+msgstr "instalado -- inicia NetworkManager con tu gestor de servicios"
+
+msgid "ip address"
+msgstr "dirección ip"
+
+msgid "ip address unchanged -- run it again with --yes"
+msgstr "dirección ip sin cambios -- ejecútalo de nuevo con --yes"
+
+msgid "ipv4 addresses"
+msgstr "direcciones ipv4"
+
+msgid "ipv4 dns"
+msgstr "dns ipv4"
+
+msgid "ipv4 dns servers"
+msgstr "servidores dns ipv4"
+
+msgid "it goes back unless you keep it"
+msgstr "se revierte si no lo conservas"
+
+msgid "it starts now and with the computer"
+msgstr "se inicia ahora y con el equipo"
+
+msgid "its result is not confirmed, nothing replays"
+msgstr "su resultado no está confirmado, nada se vuelve a aplicar"
+
+msgid "joining again needs its password"
+msgstr "volver a unirte requiere su contraseña"
+
+msgid "keep the change"
+msgstr "conservar el cambio"
+
+msgid "link speed"
+msgstr "velocidad"
+
+msgid "link speed %s mbit/s"
+msgstr "velocidad %s mbit/s"
+
+msgid "listed dns only"
+msgstr "solo dns de la lista"
+
+msgid "listed routes only"
+msgstr "solo rutas de la lista"
+
+msgid "looking for networks"
+msgstr "buscando redes"
+
+msgid "method"
+msgstr "método"
+
+msgid "needs NetworkManager"
+msgstr "necesita NetworkManager"
+
+msgid "needs an administrator"
+msgstr "necesita un administrador"
+
+msgid "network adapter"
+msgstr "adaptador de red"
+
+msgid "network address: an interface, address/prefix and a gateway or none"
+msgstr "network address: una interfaz, dirección/prefijo y una puerta de enlace o none"
+
+msgid "network dns: an interface and servers, comma separated, or auto"
+msgstr "network dns: una interfaz y servidores, separados por comas, o auto"
+
+msgid "network forgotten"
+msgstr "red olvidada"
+
+msgid "network setup needs administrator rights -- run spark-shell desktop network setup"
+msgstr "la configuración de red necesita permisos de administrador -- ejecuta spark-shell desktop network setup"
+
+msgid "network setup unchanged -- run it again with --yes"
+msgstr "network setup sin cambios -- ejecútalo de nuevo con --yes"
+
+msgid "networks in range could not be read"
+msgstr "no se pudieron leer las redes al alcance"
+
+msgid "nftables is not installed"
+msgstr "nftables no está instalado"
+
+msgid "no adapter"
+msgstr "ningún adaptador"
+
+msgid "no bluetooth adapter"
+msgstr "ningún adaptador bluetooth"
+
+msgid "no bluetooth service is running"
+msgstr "no hay ningún servicio de bluetooth en ejecución"
+
+msgid "no connection in use"
+msgstr "ninguna conexión en uso"
+
+msgid "no default route"
+msgstr "sin ruta predeterminada"
+
+msgid "no name"
+msgstr "sin nombre"
+
+msgid "no network manager here"
+msgstr "no hay gestor de red aquí"
+
+msgid "no wi-fi service is running"
+msgstr "no hay ningún servicio de wi-fi en ejecución"
+
+msgid "no wired adapter"
+msgstr "ningún adaptador de red cableada"
+
+msgid "not a firewall command -- run spark-shell firewall --help"
+msgstr "no es un comando del cortafuegos -- ejecuta spark-shell firewall --help"
+
+msgid "not an access point"
+msgstr "no es un punto de acceso"
+
+msgid "not available now"
+msgstr "no disponible ahora"
+
+msgid "not confirmed -- reopen"
+msgstr "sin confirmar -- vuelve a abrirlo"
+
+msgid "not connected: no password"
+msgstr "sin conexión: no hay contraseña"
+
+msgid "not saved"
+msgstr "sin guardar"
+
+msgid "not saved, not connected"
+msgstr "sin guardar, sin conexión"
+
+msgid "on, earlier change not confirmed"
+msgstr "activado, cambio anterior sin confirmar"
+
+msgid "only root can"
+msgstr "solo root puede"
+
+msgid "only the group %s can"
+msgstr "solo el grupo %s puede"
+
+msgid "outbound"
+msgstr "tráfico saliente"
+
+msgid "paired"
+msgstr "emparejado"
+
+msgid "paired and connected"
+msgstr "emparejado y conectado"
+
+msgid "pairing failed -- check the bluetooth service"
+msgstr "el emparejamiento falló -- revisa el servicio de bluetooth"
+
+msgid "pairing needs Python D-Bus -- run spark-shell on desktop"
+msgstr "el emparejamiento necesita Python D-Bus -- ejecuta spark-shell on desktop"
+
+msgid "the passkey is 1 to 6 digits"
+msgstr "la clave de acceso tiene de 1 a 6 dígitos"
+
+msgid "password:"
+msgstr "contraseña:"
+
+msgid "peer"
+msgstr "par"
+
+msgid "port: 1 to 65535, or 0 for all ports"
+msgstr "puerto: de 1 a 65535, o 0 para todos los puertos"
+
+msgid "proxy"
+msgstr "proxy"
+
+msgid "public key"
+msgstr "clave pública"
+
+msgid "reading it needs a polkit rule"
+msgstr "para leerlo hace falta una regla de polkit"
+
+msgid "review %s"
+msgstr "revisar %s"
+
+msgid "review vpn profile"
+msgstr "revisar perfil de vpn"
+
+msgid "rules removed from the system"
+msgstr "reglas quitadas del sistema"
+
+msgid "saved networks could not be read"
+msgstr "no se pudieron leer las redes guardadas"
+
+msgid "saved rules stay off until you turn it on"
+msgstr "las reglas guardadas siguen desactivadas hasta que lo actives"
+
+msgid "saved, out of range"
+msgstr "guardada, fuera de alcance"
+
+msgid "security not supported"
+msgstr "seguridad no compatible"
+
+msgid "select a bluetooth adapter from the list"
+msgstr "selecciona un adaptador bluetooth de la lista"
+
+msgid "select a bluetooth device from the list"
+msgstr "selecciona un dispositivo bluetooth de la lista"
+
+msgid "select a wi-fi network from the list"
+msgstr "selecciona una red wi-fi de la lista"
+
+msgid "server"
+msgstr "servidor"
+
+msgid "server %s"
+msgstr "servidor %s"
+
+msgid "set dns servers"
+msgstr "establecer servidores dns"
+
+msgid "signal"
+msgstr "señal"
+
+msgid "some changes could not be read"
+msgstr "no se pudieron leer algunos cambios"
+
+msgid "start NetworkManager, iwd or wpa_supplicant"
+msgstr "inicia NetworkManager, iwd o wpa_supplicant"
+
+msgid "status"
+msgstr "estado"
+
+msgid "status not available"
+msgstr "estado no disponible"
+
+msgid "take it as it is"
+msgstr "aceptarlo como está"
+
+msgid "that connection is of the other ip family"
+msgstr "esa conexión es de la otra familia ip"
+
+msgid "that rule changed -- reopen the firewall"
+msgstr "esa regla cambió -- vuelve a abrir el cortafuegos"
+
+msgid "the firewall helper is missing or old"
+msgstr "falta el programa auxiliar del cortafuegos o es antiguo"
+
+msgid "the network group applies at your next login"
+msgstr "el grupo network se aplica en tu próximo inicio de sesión"
+
+msgid "the next change records it"
+msgstr "el próximo cambio lo registra"
+
+msgid "this user cannot manage wi-fi"
+msgstr "este usuario no puede administrar el wi-fi"
+
+msgid "trial -- keep it or it goes back"
+msgstr "en prueba -- consérvalo o se revierte"
+
+msgid "turn on bluetooth first"
+msgstr "activa el bluetooth primero"
+
+msgid "type %s on the device"
+msgstr "escribe %s en el dispositivo"
+
+msgid "type the PIN the device shows"
+msgstr "escribe el PIN que muestra el dispositivo"
+
+msgid "type the passkey the device shows"
+msgstr "escribe la clave de acceso que muestra el dispositivo"
+
+msgid "unless you keep the change"
+msgstr "salvo que conserves el cambio"
+
+msgid "unnamed network"
+msgstr "red sin nombre"
+
+msgid "vpn change"
+msgstr "cambio de vpn"
+
+msgid "vpn changes"
+msgstr "cambios de vpn"
+
+msgid "vpn profile"
+msgstr "perfil de vpn"
+
+msgid "vpn profiles could not be read"
+msgstr "no se pudieron leer los perfiles de vpn"
+
+msgid "waiting for authorization"
+msgstr "esperando autorización"
+
+msgid "wi-fi networks could not be read"
+msgstr "no se pudieron leer las redes wi-fi"
+
+msgid "wi-fi off"
+msgstr "wi-fi desactivado"
+
+msgid "wi-fi on"
+msgstr "wi-fi activado"
+
+msgid "wifi power: on or off"
+msgstr "wifi power: on u off"
+
+msgid "wired, vpn, firewall"
+msgstr "cableada, vpn, cortafuegos"
+
+msgctxt "ip"
+msgid "manual"
+msgstr "manual"
+
+msgctxt "ip"
+msgid "automatic"
+msgstr "automático"
+
+msgctxt "network"
+msgid "saved"
+msgstr "guardada"
+
+msgid "Turn off wi-fi?"
+msgstr "¿Desactivar el wi-fi?"
+
+msgid "Turn on wi-fi?"
+msgstr "¿Activar el wi-fi?"
+
+msgid "open %s settings"
+msgstr "abrir la configuración de %s"
+
+msgid "not on macOS"
+msgstr "no disponible en macOS"
+
+msgid "no network here"
+msgstr "no hay ninguna red aquí"
+
+msgid "Which network?"
+msgstr "¿Qué red?"
+
+msgid "no bluetooth device here"
+msgstr "no hay ningún dispositivo bluetooth aquí"
+
+msgid "Which bluetooth device?"
+msgstr "¿Qué dispositivo bluetooth?"
+
+msgid "no bluetooth adapter here"
+msgstr "no hay ningún adaptador bluetooth aquí"
+
+msgid "Which bluetooth adapter?"
+msgstr "¿Qué adaptador bluetooth?"
+
+msgid "no vpn profile here"
+msgstr "no hay ningún perfil de vpn aquí"
+
+msgid "Which vpn profile?"
+msgstr "¿Qué perfil de vpn?"
+
+msgid "no vpn change here"
+msgstr "no hay ningún cambio de vpn aquí"
+
+msgid "Which vpn change?"
+msgstr "¿Qué cambio de vpn?"
+
+msgid "no network adapter here"
+msgstr "no hay ningún adaptador de red aquí"
+
+msgid "Which network adapter?"
+msgstr "¿Qué adaptador de red?"
+
+msgid "no firewall here"
+msgstr "no hay ningún cortafuegos aquí"
+
+msgid "Which firewall?"
+msgstr "¿Qué cortafuegos?"
+
+msgid "no firewall rule here"
+msgstr "no hay ninguna regla del cortafuegos aquí"
+
+msgid "Which firewall rule?"
+msgstr "¿Qué regla del cortafuegos?"
+
+msgid "no profiles"
+msgstr "ningún perfil"
+
+msgid "service stopped"
+msgstr "servicio detenido"
+
+msgid "off by hardware switch"
+msgstr "interruptor apagado"
+
+msgid "wpa enterprise"
+msgstr "wpa empresarial"
+
+msgid "%d more"
+msgid_plural "%d more"
+msgstr[0] "%d más"
+msgstr[1] "%d más"
+
+msgid "wi-fi is off by hardware switch"
+msgstr "el wi-fi está desactivado por interruptor físico"
+
+msgid "would turn on wi-fi"
+msgstr "activaría el wi-fi"
+
+msgid "would turn off wi-fi"
+msgstr "desactivaría el wi-fi"
+
+msgid "wi-fi could not be turned on"
+msgstr "no se pudo activar el wi-fi"
+
+msgid "wi-fi could not be turned off"
+msgstr "no se pudo desactivar el wi-fi"
+
+msgid "%s disconnected"
+msgstr "%s desconectado"
+
+msgid "%s connected"
+msgstr "%s conectado"
+
+msgid "bluetooth restarted -- reopen bluetooth"
+msgstr "bluetooth reiniciado -- vuelve a abrir bluetooth"
+
+msgid "bluetooth devices changed -- reopen bluetooth"
+msgstr "los dispositivos bluetooth cambiaron -- vuelve a abrir bluetooth"
+
+msgid "that device changed -- reopen bluetooth"
+msgstr "ese dispositivo cambió -- vuelve a abrir bluetooth"
+
+msgid "not confirmed -- reopen bluetooth"
+msgstr "sin confirmar -- vuelve a abrir bluetooth"
+
+msgid "saved networks changed -- reopen wi-fi"
+msgstr "las redes guardadas cambiaron -- vuelve a abrir wi-fi"
+
+msgid "networks in range changed -- reopen wi-fi"
+msgstr "las redes al alcance cambiaron -- vuelve a abrir wi-fi"
+
+msgid "wi-fi service restarted -- reopen wi-fi"
+msgstr "el servicio de wi-fi se reinició -- vuelve a abrir wi-fi"
+
+msgid "wi-fi adapter changed -- reopen wi-fi"
+msgstr "el adaptador wi-fi cambió -- vuelve a abrir wi-fi"
+
+msgid "that network changed -- reopen wi-fi"
+msgstr "esa red cambió -- vuelve a abrir wi-fi"
+
+msgid "that network is not connected -- reopen wi-fi"
+msgstr "esa red no está conectada -- vuelve a abrir wi-fi"
+
+msgid "the connection changed -- reopen wi-fi"
+msgstr "la conexión cambió -- vuelve a abrir wi-fi"
+
+msgid "that network is out of range -- reopen wi-fi"
+msgstr "esa red está fuera de alcance -- vuelve a abrir wi-fi"
+
+msgid "connected, network saved"
+msgstr "conectado, red guardada"
+
+msgid "the firewall did not answer"
+msgstr "el cortafuegos no respondió"
+
+msgid "a bluetooth device"
+msgstr "un dispositivo bluetooth"
+
+msgid "turn on the firewall first"
+msgstr "activa el cortafuegos primero"
+
+msgid "Turn off %s?"
+msgstr "¿Desactivar %s?"
+
+msgid "Use a link-local address only?"
+msgstr "¿Usar solo una dirección de enlace local?"
+
+msgid "ai access"
+msgstr "acceso de la ia"
+
+msgid "acts after you approve"
+msgstr "actúa tras tu aprobación"
+
+msgid "your account"
+msgstr "tu cuenta"
+
+msgid "add a user"
+msgstr "añadir usuario"
+
+msgid "no accounts helper -- finish setup"
+msgstr "sin asistente de cuentas -- termina la configuración"
+
+msgid "%s, logged in"
+msgstr "%s, con sesión iniciada"
+
+msgid "no members"
+msgstr "sin miembros"
+
+msgid "add a member"
+msgstr "añadir miembro"
+
+msgid "remove group"
+msgstr "quitar grupo"
+
+msgid "add a group"
+msgstr "añadir grupo"
+
+msgid "account type"
+msgstr "tipo de cuenta"
+
+msgid "set password"
+msgstr "definir contraseña"
+
+msgid "remove and delete the home folder"
+msgstr "quitar y eliminar la carpeta personal"
+
+msgid "keyring"
+msgstr "llavero"
+
+msgid "add a password"
+msgstr "añadir contraseña"
+
+msgid "copied, the clipboard clears in %d second"
+msgid_plural "copied, the clipboard clears in %d seconds"
+msgstr[0] "copiado, el portapapeles se borra en %d segundo"
+msgstr[1] "copiado, el portapapeles se borra en %d segundos"
+
+msgid "this account only: passwords and accounts stay yours"
+msgstr "solo esta cuenta: las contraseñas y las cuentas siguen siendo tuyas"
+
+msgid "opens passwd in a terminal"
+msgstr "abre passwd en una terminal"
+
+msgid "opens with your login password"
+msgstr "se abre con tu contraseña de inicio de sesión"
+
+msgid "left blank, a strong one is made"
+msgstr "si se deja en blanco, se crea una segura"
+
+msgid "Enter copies it for 30 seconds"
+msgstr "Enter la copia durante 30 segundos"
+
+msgid "%d problem"
+msgid_plural "%d problems"
+msgstr[0] "%d problema"
+msgstr[1] "%d problemas"
+
+msgid "%d passed"
+msgid_plural "%d passed"
+msgstr[0] "%d superada"
+msgstr[1] "%d superadas"
+
+msgid "%d not applicable"
+msgid_plural "%d not applicable"
+msgstr[0] "%d no aplicable"
+msgstr[1] "%d no aplicables"
+
+msgid "%d project"
+msgid_plural "%d projects"
+msgstr[0] "%d proyecto"
+msgstr[1] "%d proyectos"
+
+msgid "closes %d window: %s"
+msgid_plural "closes %d windows: %s"
+msgstr[0] "cierra %d ventana: %s"
+msgstr[1] "cierra %d ventanas: %s"
+
+msgid "%d drive"
+msgid_plural "%d drives"
+msgstr[0] "%d unidad"
+msgstr[1] "%d unidades"
+
+msgid "%d network drive"
+msgid_plural "%d network drives"
+msgstr[0] "%d unidad de red"
+msgstr[1] "%d unidades de red"
+
+msgid "internal disks"
+msgstr "discos internos"
+
+msgid "connected, connects at login"
+msgstr "conectada, se conecta al iniciar sesión"
+
+msgid "not connected, connects at login"
+msgstr "sin conexión, se conecta al iniciar sesión"
+
+msgid "stop connecting at login"
+msgstr "dejar de conectar al iniciar sesión"
+
+msgid "%d printer found"
+msgid_plural "%d printers found"
+msgstr[0] "%d impresora encontrada"
+msgstr[1] "%d impresoras encontradas"
+
+msgid "%d printer"
+msgid_plural "%d printers"
+msgstr[0] "%d impresora"
+msgstr[1] "%d impresoras"
+
+msgid "%d scanner"
+msgid_plural "%d scanners"
+msgstr[0] "%d escáner"
+msgstr[1] "%d escáneres"
+
+msgid "%d on the screen"
+msgstr "%d en pantalla"
+
+msgid "usb"
+msgstr "usb"
+
+msgid "cleared"
+msgstr "quitada"
+
+msgid "python3 or dbus-send is not installed -- run spark-shell on desktop"
+msgstr "python3 o dbus-send no está instalado -- ejecuta spark-shell on desktop"
+
+msgid "python3 or dbus-send is not installed -- finish setup"
+msgstr "python3 o dbus-send no está instalado -- termina la configuración"
+
+msgid "printer.local, an ip address or a uri"
+msgstr "printer.local, una dirección ip o un uri"
+
+msgid "%d user"
+msgid_plural "%d users"
+msgstr[0] "%d usuario"
+msgstr[1] "%d usuarios"
+
+msgid "maximum capacity"
+msgstr "capacidad máxima"
+
+msgid "suspending"
+msgstr "suspendiendo"
+
+msgid "log out needs the desktop"
+msgstr "cerrar sesión necesita el escritorio"
+
+msgid "could not shut down: %s"
+msgstr "no se pudo apagar: %s"
+
+msgid "restarting"
+msgstr "reiniciando"
+
+msgid "shutting down"
+msgstr "apagando"
+
+msgid "power button: %s"
+msgstr "botón de encendido: %s"
+
+msgid "lid closed: %s"
+msgstr "tapa cerrada: %s"
+
+msgid "hibernate"
+msgstr "hibernar"
+
+msgid "nothing"
+msgstr "nada"
+
+msgid "the desktop locks before a suspend"
+msgstr "el escritorio se bloquea antes de suspender"
+
+msgid "connected at %s"
+msgstr "conectada en %s"
+
+msgid "connects at login"
+msgstr "se conecta al iniciar sesión"
+
+msgid "%s plugged in"
+msgstr "%s conectada"
+
+msgid "%s, not mounted"
+msgstr "%s, sin montar"
+
+msgid "open storage"
+msgstr "abrir almacenamiento"
+
+msgid "%s did not answer in %s seconds; open the page again to try once more"
+msgstr "%s no respondió en %s segundos; abre la página otra vez para intentarlo de nuevo"
+
+msgid "disks"
+msgstr "discos"
+
+
+msgid "saved %s with a generated password"
+msgstr "%s guardada con una contraseña generada"
+
+msgid "password changed"
+msgstr "contraseña cambiada"
+
+msgid "password changed to a generated one"
+msgstr "contraseña cambiada por una generada"
+
+msgid "bat is not a section: the battery is on power"
+msgstr "bat no es una sección: la batería está en energía"
+
+msgctxt "printer"
+msgid "none"
+msgstr "ninguna"
+
+msgid "remove, keep the home folder"
+msgstr "quitar, conservar la carpeta personal"
+
+msgctxt "printer"
+msgid "network"
+msgstr "red"
+
+msgid "cups client missing"
+msgstr "falta el cliente cups"
 msgid "boot: not updated -- spark-shell quiet boot %s"
 msgstr "boot: no actualizado -- spark-shell quiet boot %s"
 

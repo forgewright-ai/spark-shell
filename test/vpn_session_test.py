@@ -76,6 +76,8 @@ class Session(unittest.TestCase):
 
     def test_recovery_preflight_reuses_guarded_eligibility_without_writes(self):
         changed = self.call('dns', self.call('list')[0]['id'], {'family': 4, 'servers': ['198.51.100.53']})
+        # the change is said again on the page that undoes it: its action and the family it was made to
+        self.assertEqual([(row['action'], row['family']) for row in self.call('recoveries')['rows']], [('dns', 4)])
         before = {path: path.read_bytes() for path in Path(self.temp.name).rglob('*.json')}
         mutations = list(self.native.mutations)
         request = {'name': 'vpn_restore', 'arguments': {'receipt': changed['undo']}}

@@ -76,7 +76,7 @@ sys.exit(1 if (r/"fail").exists() else 0)
                 (root / "fail").touch()
                 result = rpc("files_open", note)
                 self.assertTrue(result["isError"])
-                self.assertIn("nothing on this machine opens that kind of file", result["content"][0]["text"])
+                self.assertIn("nothing on this computer opens that kind of file", result["content"][0]["text"])
                 before = (root / "calls").read_text()
                 for path in (outside, hidden, link):
                     result = rpc("files_browse", path)
@@ -266,17 +266,17 @@ class WhatEnterDoes(Fixture):
         with tempfile.TemporaryDirectory() as tmp:
             root, files = self.world(tmp, types={".dat": "application/x-thing"}, apps={"browser.desktop": "browser"})
             got = self.enter(root, self.put(files, "table.dat", b"\x00\x01\x02"))
-            self.assertEqual(got, (1, "", "nothing on this machine opens that kind of file", []), "neither xdg-open nor the browser")
+            self.assertEqual(got, (1, "", "nothing on this computer opens that kind of file", []), "neither xdg-open nor the browser")
             self.assertFalse((root / "aside").exists(), "the dialog never stepped aside")
 
     def test_an_app_set_but_removed_is_no_app(self):
         with tempfile.TemporaryDirectory() as tmp:
             root, files = self.world(tmp, types={".pdf": "application/pdf"}, defaults={"application/pdf": "reader.desktop"})
             pdf = self.put(files, "bill.pdf", b"%PDF-1.4\n\x00\xff")
-            self.assertEqual(self.enter(root, pdf, kind="pdf")[2:], ("nothing on this machine opens that kind of file", []), "its entry is gone")
+            self.assertEqual(self.enter(root, pdf, kind="pdf")[2:], ("nothing on this computer opens that kind of file", []), "its entry is gone")
             entry = root / "data" / "applications" / "reader.desktop"
             entry.write_text("[Desktop Entry]\nExec=gone-reader %f\n")
-            self.assertEqual(self.enter(root, pdf, kind="pdf")[2:], ("nothing on this machine opens that kind of file", []), "its program is gone")
+            self.assertEqual(self.enter(root, pdf, kind="pdf")[2:], ("nothing on this computer opens that kind of file", []), "its program is gone")
             entry.write_text("[Desktop Entry]\nExec=env A=1 viewer %f\n")
             self.opened(self.enter(root, pdf, kind="pdf"), pdf)
             self.assertTrue((root / "aside").exists(), "the dialog steps aside as the opener starts")
@@ -365,7 +365,7 @@ class WhatEnterDoes(Fixture):
             for name, data in (("tool.deb", DEB), ("tool.rpm", b"x"), ("tool.XBPS", b"x"), ("renamed", DEB), ("renamed2", RPM)):
                 self.refused(self.enter(root, self.put(files, name, data)), "home does not install package files")
             arch = self.put(files, "tool-1-1-x86_64.pkg.tar.zst", b"\x28\xb5\x2f\xfd\x00")
-            self.assertEqual(self.enter(root, arch)[2], "nothing on this machine opens that kind of file", "an archive, not a package")
+            self.assertEqual(self.enter(root, arch)[2], "nothing on this computer opens that kind of file", "an archive, not a package")
 
     def test_an_unreadable_file_is_decided_by_its_ending(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -496,7 +496,7 @@ class AnAppThatRunsTheFile(Fixture):
                 f = self.marked(files, "convert.py", root)
                 self.viewed(self.enter(root, f, kind="code"), f)
                 got = self.enter(root, self.marked(files, "thing.bin", root, binary=True))
-                self.assertEqual(got, (1, "", "nothing on this machine opens that kind of file", []), got)
+                self.assertEqual(got, (1, "", "nothing on this computer opens that kind of file", []), got)
                 self.never_ran(root)
             finally:
                 entry.chmod(0o644)
@@ -618,7 +618,7 @@ class HomeSaysWhatAFileIs(unittest.TestCase):
                            self.call("files_open", path=str(d / "table.dat")), self.call("files_open", path=str(d / "run.sh")))
         said = [r["content"][0]["text"] if r.get("isError") else r["structuredContent"] for r in got]
         self.assertEqual(said[:3], ["home does not run program files", "home does not install package files",
-                                    "nothing on this machine opens that kind of file"])
+                                    "nothing on this computer opens that kind of file"])
         self.assertEqual(said[3]["view"], str(d / "run.sh"), "a script: home's own view")
         self.assertEqual(self.calls(), [], "no opener, no browser")
 

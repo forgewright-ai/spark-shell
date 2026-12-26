@@ -43,7 +43,7 @@ note_open_file() {   # note_open_file FILE NAME -> one line; the note opens in t
     [ "$OS" = Darwin ] || [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || { echo "$(tl 'a note opens on the desktop: %s is the file' "${1#"$HOME"/}")"; return 2; }
     files_launch "$1" || { scrub_text < "$TMP/open.error"; echo; return 1; }
     if _nov=$(files_launched_view); then   # text with no app of its own: home shows it, from home alone
-        [ -n "${PROVIDE_EFFECT:-}" ] || { echo "$(tl 'nothing on this machine opens that kind of file')"; return 1; }
+        [ -n "${PROVIDE_EFFECT:-}" ] || { echo "$(tl 'nothing on this computer opens that kind of file')"; return 1; }
         printf '%s' "$_nov" > "$TMP/call.view"; echo "$(tl '%s shown here' "$2")"; return 0
     fi
     : > "$TMP/opened"; echo "opened $2"

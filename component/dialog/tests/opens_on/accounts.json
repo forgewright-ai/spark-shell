@@ -1,0 +1,153 @@
+{
+  "title": "accounts",
+  "state": "3 users",
+  "rows": [
+    {
+      "id": "accounts:grace",
+      "sign": "opens",
+      "group": "",
+      "text": "grace",
+      "columns": [
+        "standard"
+      ],
+      "tool": null,
+      "more": [],
+      "children": "spark-shell://accounts/rows/user/Z3JhY2U",
+      "row_kind": "goes"
+    },
+    {
+      "id": "accounts:linus",
+      "sign": "opens",
+      "group": "",
+      "text": "linus",
+      "columns": [
+        "standard, disabled"
+      ],
+      "tool": null,
+      "more": [],
+      "children": "spark-shell://accounts/rows/user/bGludXM",
+      "row_kind": "goes"
+    },
+    {
+      "id": "accounts:ada",
+      "sign": "opens",
+      "group": "",
+      "text": "ada",
+      "columns": [
+        "administrator, logged in"
+      ],
+      "tool": null,
+      "more": [],
+      "children": "spark-shell://accounts/rows/user/d2VsbGluZ3RvbmdyYW5qYQ",
+      "row_kind": "goes"
+    },
+    {
+      "id": "accounts:new",
+      "sign": "blank",
+      "text": "add a user",
+      "group": "",
+      "columns": [],
+      "more": [],
+      "tool": {
+        "name": "accounts_add",
+        "arguments": {},
+        "ask": [
+          "name",
+          "new_password"
+        ]
+      },
+      "row_kind": "text"
+    },
+    {
+      "id": "accounts:ai",
+      "sign": "blank",
+      "text": "ai access",
+      "group": "your account",
+      "more": [],
+      "tool": null,
+      "columns": [],
+      "row_kind": "choice",
+      "step": {
+        "values": [
+          {
+            "shown": "off",
+            "sent": "off"
+          },
+          {
+            "shown": "read only",
+            "sent": "read"
+          },
+          {
+            "shown": "acts after you approve",
+            "sent": "act"
+          }
+        ],
+        "at": 2,
+        "set": {
+          "name": "accounts_ai",
+          "arguments": {}
+        },
+        "key": "level",
+        "words": [
+          "back",
+          "next"
+        ],
+        "kind": "pick"
+      },
+      "line": "this account only: passwords and accounts stay yours"
+    },
+    {
+      "id": "accounts:password",
+      "sign": "blank",
+      "text": "change password",
+      "group": "your account",
+      "columns": [],
+      "more": [],
+      "tool": {
+        "name": "accounts_own_password",
+        "arguments": {}
+      },
+      "row_kind": "does",
+      "line": "opens passwd in a terminal"
+    },
+    {
+      "id": "accounts:group:family",
+      "sign": "blank",
+      "text": "family",
+      "group": "groups",
+      "columns": [
+        "ada, grace"
+      ],
+      "tool": null,
+      "more": [],
+      "row_kind": "fact"
+    },
+    {
+      "id": "accounts:group-new",
+      "sign": "blank",
+      "text": "add a group",
+      "group": "groups",
+      "columns": [],
+      "more": [],
+      "tool": {
+        "name": "accounts_group_add",
+        "arguments": {},
+        "ask": [
+          "name"
+        ]
+      },
+      "row_kind": "text"
+    }
+  ],
+  "short": [
+    "accounts:grace",
+    "accounts:linus",
+    "accounts:ada",
+    "accounts:new",
+    "accounts:ai",
+    "accounts:password",
+    "accounts:group:family",
+    "accounts:group-new"
+  ],
+  "private": true
+}

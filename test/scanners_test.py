@@ -137,6 +137,31 @@ class Library(unittest.TestCase):
                          ["airscan:e0:HP DeskJet 2800 series [0A1B2C]", "escl:https://192.0.2.30:443"],
                          "an eSCL scanner airscan did not find stays")
 
+    def test_one_scanner_found_three_ways_is_one_row_escl_first(self):
+        # a Debian VM, 2026-12-25: scanimage -L listed one test scanner by airscan's eSCL and WSD and by SANE's eSCL
+        #   device `airscan:w1:Impressora Teste' is a WSD Impressora Teste ip=192.0.2.40 scanner
+        #   device `airscan:e0:Impressora Teste' is a eSCL Impressora Teste ip=192.0.2.40 scanner
+        #   device `escl:http://192.0.2.40:8080' is a Impressora Teste flatbed scanner
+        wsd, escl_airscan = ("airscan:w1:Impressora Teste", "WSD", "Impressora Teste"), ("airscan:e0:Impressora Teste", "eSCL", "Impressora Teste")
+        sane_escl = ("escl:http://192.0.2.40:8080", "Impressora", "Impressora Teste")
+        self.listed = [wsd, escl_airscan, sane_escl, LISTED[3]]
+        self.assertEqual([s["id"] for s in scanners.status()["scanners"]], ["airscan:e0:Impressora Teste", "pixma:04A91912_123"])
+        self.listed = [wsd, sane_escl]
+        self.assertEqual([s["id"] for s in scanners.status()["scanners"]], ["escl:http://192.0.2.40:8080"], "eSCL before WSD")
+        self.listed = [wsd]
+        self.assertEqual([s["id"] for s in scanners.status()["scanners"]], ["airscan:w1:Impressora Teste"], "WSD alone stays")
+
+    def test_two_scanners_of_one_name_found_the_same_way_are_two_rows(self):
+        # the security reviewer, 2026-12-25: two WSD scanners named "Canon MF" were one row, the second never picked
+        self.listed = [("airscan:w0:Canon MF", "WSD", "Canon MF"), ("airscan:w1:Canon MF", "WSD", "Canon MF")]
+        self.assertEqual([s["id"] for s in scanners.status()["scanners"]], ["airscan:w0:Canon MF", "airscan:w1:Canon MF"])
+        # and SANE's eSCL at two addresses
+        self.listed = [("escl:http://192.0.2.50:8080", "Canon", "MF"), ("escl:http://192.0.2.51:8080", "Canon", "MF")]
+        self.assertEqual([s["id"] for s in scanners.status()["scanners"]], ["escl:http://192.0.2.50:8080", "escl:http://192.0.2.51:8080"])
+        # one of them found by WSD too is still one row for it
+        self.listed.append(("airscan:w0:Canon MF", "WSD", "Canon MF"))
+        self.assertEqual(len(scanners.status()["scanners"]), 2)
+
     def test_a_name_cannot_add_a_scanner_and_an_unseen_letter_leaves_one_out(self):
         for name in ("Lobby\nnet:attacker.example:pixma\tCanon\tLiDE x\nz", "Lobby\u2028net:attacker.example:pixma\tCanon\tLiDE",
                      "Lobby\rnet:attacker.example:pixma\tCanon\tLiDE\x1ez", "Office\u00adScan", "Office\ufffdScan"):
@@ -432,9 +457,13 @@ else: Path(next(x.split("=", 1)[1] for x in a if x.startswith("--output-file="))
             self.assertTrue(tools["scanners_find"]["annotations"]["readOnlyHint"])
             self.assertFalse(tools["scanners_document"]["annotations"]["readOnlyHint"])
             rows = json.loads(rpc("resources/read", {"uri": "spark-shell://scanners/rows"})["result"]["contents"][0]["text"])["rows"]
-            said = [r["text"] for r in rows]
-            self.assertEqual(said, ["scan a document with frontend-tester", "scan a photo with frontend-tester", "look for scanners again"])
-            self.assertEqual(rows[0]["tool"], {"name": "scanners_document", "arguments": {"scanner": "test:0"}})
+            said = [r["text"] for r in rows]   # group four: a row a scanner, its page asks what to scan
+            self.assertEqual(said, ["frontend-tester", "find scanners"])
+            self.assertEqual((rows[0]["tool"], rows[0]["children"]), (None, "spark-shell://scanners/rows/scanner/dGVzdDow"))
+            page = json.loads(rpc("resources/read", {"uri": rows[0]["children"]})["result"]["contents"][0]["text"])
+            self.assertEqual((page["title"], [(r["text"], r["tool"]) for r in page["rows"]]), ("frontend-tester", [
+                ("scan a document with frontend-tester", {"name": "scanners_document", "arguments": {"scanner": "test:0"}}),
+                ("scan a photo with frontend-tester", {"name": "scanners_photo", "arguments": {"scanner": "test:0"}})]))
             found = rpc("tools/call", {"name": "scanners_find", "arguments": {}})["result"]
             self.assertFalse(found.get("isError"), found)
             self.assertIn("1 scanner found", json.dumps(found))
@@ -459,7 +488,7 @@ else: Path(next(x.split("=", 1)[1] for x in a if x.startswith("--output-file="))
             self.assertIn("could not be listed", json.dumps(found))
             for _ in range(2):
                 rows = json.loads(rpc("resources/read", {"uri": "spark-shell://scanners/rows"})["result"]["contents"][0]["text"])["rows"]
-                self.assertEqual([r["text"] for r in rows], ["the scanners could not be listed", "look for scanners again"])
+                self.assertEqual([r["text"] for r in rows], ["the scanners could not be listed", "find scanners"])
             self.assertEqual(asked(), before + 1, "a failed list is kept as the list is: the dialog's reads never ask SANE again")
 
     def test_the_page_rows_and_the_photos_png_step(self):
@@ -469,8 +498,9 @@ else: Path(next(x.split("=", 1)[1] for x in a if x.startswith("--output-file="))
             panel = lambda *words: subprocess.run([str(REPO / "spark-shell"), "panel", "scanners", *words], text=True,
                                                   capture_output=True, env=env, timeout=30)
             rows = lambda: json.loads(self.rpc(env, "resources/read", {"uri": "spark-shell://scanners/rows"})["result"]["contents"][0]["text"])["rows"]
-            photo = rows()[1]
-            self.assertEqual(photo["more"], [{"name": "scanners_photo", "arguments": {"scanner": "test:0", "format": "png"}, "said": "scan as PNG"}])
+            page = lambda: json.loads(self.rpc(env, "resources/read", {"uri": rows()[0]["children"]})["result"]["contents"][0]["text"])["rows"]
+            photo = page()[1]
+            self.assertEqual(photo["more"], [{"name": "scanners_photo", "arguments": {"scanner": "test:0", "format": "png"}, "said": "scan as png"}])
             out = panel("photo", "test:0 format=png")
             self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
             made = next((home / "pictures/scans").iterdir())
@@ -478,17 +508,16 @@ else: Path(next(x.split("=", 1)[1] for x in a if x.startswith("--output-file="))
             self.assertEqual(panel("photo", "test:0").returncode, 0, "Enter on the row: a JPEG, as before")
             self.assertEqual(sorted(p.suffix for p in (home / "pictures/scans").iterdir()), [".jpg", ".png"])
             self.assertEqual(panel("document", "test:0").returncode, 0)
-            said = [(r["text"], r["tool"]) for r in rows()]
-            self.assertEqual(said[2:5], [("add a page (1 so far)", {"name": "scanners_page", "arguments": {"scanner": "test:0"}}),
-                                         ("save the document", {"name": "scanners_save", "arguments": {}}),
-                                         ("throw the pages away", {"name": "scanners_discard", "arguments": {}})])
+            said = [(r["text"], r["tool"], r["columns"]) for r in rows()]   # under the scanner, the count the value of add a page
+            self.assertEqual(said[1:4], [("add a page", {"name": "scanners_page", "arguments": {"scanner": "test:0"}}, ["1"]),
+                                         ("save the document", {"name": "scanners_save", "arguments": {}}, []),
+                                         ("move to trash", {"name": "scanners_discard", "arguments": {}}, [])])
             out = panel("page", "test:0")
             self.assertIn(", 2 in all", out.stdout, out.stderr)
             doc = next((home / "documents/scans").iterdir())
             self.assertEqual(scanners.page_count(doc.read_bytes()), 2)
             self.assertIn("2 pages", panel("save").stdout)
-            self.assertEqual([r["text"] for r in rows()], ["scan a document with frontend-tester", "scan a photo with frontend-tester",
-                                                           "look for scanners again"], "a saved document leaves the page rows")
+            self.assertEqual([r["text"] for r in rows()], ["frontend-tester", "find scanners"], "a saved document leaves the page rows")
 
 
 def stuck_sane():

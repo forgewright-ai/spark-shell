@@ -91,15 +91,15 @@ def exercise(folder, station, namespace, radio):
                 time.sleep(.1)
         held, = saved()
         assert held["connected"], held
-        assert client("disconnect", held["id"]) == {"status": "succeeded", "receipt": "selected Wi-Fi profile disconnected"}
+        assert client("disconnect", held["id"]) == {"status": "succeeded", "receipt": "disconnected"}
         left()
         held, = saved()
         assert not held["connected"], held
-        assert client("connect", held["id"]) == {"status": "succeeded", "receipt": "selected Wi-Fi profile connected"}
+        assert client("connect", held["id"]) == {"status": "succeeded", "receipt": "connected"}
         back = wifi_join.current(native)
         assert back["profile"] == held["path"] and back["state"] == 2, back
         held, = saved()
-        assert client("forget", held["id"]) == {"status": "succeeded", "receipt": "selected Wi-Fi profile removed"}
+        assert client("forget", held["id"]) == {"status": "succeeded", "receipt": "network forgotten"}
         left()
         assert not saved()
         assert set(str(p) for p in native.call("/org/freedesktop/NetworkManager/Settings", NM + ".Settings", "ListConnections")) == before
@@ -142,7 +142,7 @@ def exercise(folder, station, namespace, radio):
                     wifi_join.connect(native, folder / "receipts", choices[0]["id"], "wrong-disposable-key")
                 except Refused as exc:
                     told = "the network did not accept the connection (check its password)"
-                    assert (exc.status, str(exc)) == ("failed", told + ("; the previous connection was restored" if back else "")), \
+                    assert (exc.status, str(exc)) == ("failed", told + (", the network in use before is back" if back else "")), \
                         (exc.status, str(exc))
                 else:
                     raise AssertionError("a wrong key joined the network")
@@ -177,7 +177,7 @@ def exercise(folder, station, namespace, radio):
             try:
                 native.act("connect", saved["id"])
             except Refused as exc:
-                assert (exc.status, str(exc)) == ("failed", "the selected network did not connect (a changed password, or out of reach?)"), (exc.status, str(exc))
+                assert (exc.status, str(exc)) == ("failed", "did not connect -- a changed password, or out of range?"), (exc.status, str(exc))
             else:
                 raise AssertionError("a saved network with a changed key connected")
             stale = time.monotonic() - started
