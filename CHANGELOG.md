@@ -2,6 +2,7 @@
 
 ## vnext
 
+- Changing the text size keeps the titles of open windows whole.
 - `spark-shell on` prints less. `on desktop`, `on login` and
   `on terminal` show the same screen of parts as a plain `on` before
   they ask, in place of their lists of packages and changes. A run no
