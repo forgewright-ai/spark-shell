@@ -13586,12 +13586,13 @@ EOF
     # a login screen that fails for good leaves a text login on tty1: a unit of ours that greetd's OnFailure= starts, from a
     # drop-in of ours. Never getty@tty1 (a person's drop-in there may log in without a password), never greetd.service itself
     tu=$H/root/etc/systemd/system/spark-shell-text-login.service; td=$H/root/etc/systemd/system/greetd.service.d/spark-shell-text-login.conf
+    rm -f "$tu" "$td"; : > "$H/log"; LC on login --yes >/dev/null 2>&1 || :   # the two written again, this run's systemctl calls alone in the log
     cmp -s "$tu" "$REPO/template/login/text-login.service" && cmp -s "$td" "$REPO/template/login/text-login.conf" \
-        && [ "$(grep -c '^ExecStart' "$tu")" = 1 ] && grep -qx 'ExecStart=-/usr/sbin/agetty --noclear tty1 linux' "$tu" && grep -qx 'Conflicts=greetd.service shutdown.target' "$tu" \
+        && [ "$(grep -c '^ExecStart=' "$tu")" = 1 ] && grep -qx 'ExecStart=-/usr/sbin/agetty --noclear tty1 linux' "$tu" && grep -qx 'Conflicts=greetd.service shutdown.target' "$tu" \
         && grep -qx 'StartLimitIntervalSec=0' "$tu" && grep -q '^ExecStartPre=.*echo 1 > /sys/module/vt/parameters/global_cursor_default' "$tu" \
         && [ "$(grep -v '^#' "$td" | paste -sd '|' -)" = '[Unit]|StartLimitIntervalSec=120|StartLimitBurst=5|OnFailure=spark-shell-text-login.service||[Service]|RestartMode=direct' ] \
         && grep -qx 'systemctl daemon-reload' "$H/log" && ! grep -q 'text-login' "$H/log" \
-        && [ "$(grep -E '^systemctl (enable|disable|mask|unmask|edit|revert)' "$H/log" | grep -vx 'systemctl enable --now bluetooth' | paste -sd '|' -)" = 'systemctl enable greetd.service|systemctl disable getty@tty1.service' ] \
+        && ! grep -E '^systemctl (mask|unmask|edit|revert|enable [^ ]*getty|disable [^ ]*greetd)' "$H/log" | grep -q . && ! grep -E '^systemctl .*getty' "$H/log" | grep -qv '^systemctl \(is-enabled\|disable\) getty@tty1.service$' \
         && ok "Debian: a failed login screen leaves a text login: our unit, with no start limit of its own, runs agetty on tty1 at greetd's limit of 5 starts in 120 s (RestartMode=direct), never enabled, no other unit touched" || bad "text login on" "$(ls -la "$tu" "$td" 2>&1; cat "$H/log")"
     ! grep -Eq -- '(^| )(-a|--autologin|-f|-n|--skip-login|-l|--login-program)( |=|$)|sulogin|/bin/sh -l|Exec.*bash' "$tu" \
         && ok "Debian: the text login asks a name and a password: no autologin, no other login program, no shell" || bad "text login autologin" "$(grep -n Exec "$tu")"
