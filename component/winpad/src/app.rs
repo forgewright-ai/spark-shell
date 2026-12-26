@@ -822,8 +822,9 @@ impl App {
             }
         }
         self.sent.clear();
-        for t in self.outs.iter_mut().filter_map(|o| o.tip.as_mut()) {
-            t.shown = None;
+        // Invalidate the colors without forgetting a label that still needs clearing.
+        for frame in self.outs.iter_mut().filter_map(|o| o.tip.as_mut()?.shown.as_mut()) {
+            frame.clear();
         }
         self.deco_dirty = true;
         self.apply();
@@ -2598,7 +2599,8 @@ impl LayerShellHandler for App {
         if let Some(t) = self.outs.iter_mut().find_map(|o| o.tip.as_mut().filter(|t| &t.layer == layer)) {
             t.size = (configure.new_size.0 as i32, configure.new_size.1 as i32);
             t.configured = true;
-            t.shown = None;
+            // A configure leaves the last buffer on screen. Keep its key until we commit the next one,
+            // even if the keyboard left in this dispatch. The key includes the size.
             self.dirty = true;
             return;
         }

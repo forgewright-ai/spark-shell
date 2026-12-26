@@ -518,9 +518,13 @@ def round_in(palette, binary, evidence):
             return " | ".join(line for line in read() if line.startswith(("keyboard ", "keys ", "count "))) or "no state file"
 
         def release():   # the keyboard back from the pad, by the order spark-shell itself sends: the checks look at the pad at rest
-            if pad_keys() is not None:
-                subprocess.run(["swaymsg", "-t", "send_tick", "spark-winpad.release.1"], env=env, capture_output=True)
-                settle(lambda: pad_keys() is None, 3)
+            # The minimize order can still be queued when the shell returns. Put release behind it on
+            # the same event stream and wait for this release, not an earlier "keys -" snapshot.
+            path = runtime / "spark-shell-winpad.state"
+            token = str(time.monotonic_ns())
+            subprocess.run(["swaymsg", "-t", "send_tick", "spark-winpad.release." + token], env=env, check=True, capture_output=True)
+            wait_for(lambda: path.exists() and {"done " + token, "keys -", "keyboard 0"} <= set(path.read_text().splitlines()),
+                     "the pad to release the keyboard")
 
         def shell(*words, keep=False):
             done = subprocess.run(["sh", str(REPO / "spark-shell"), *words], env=env, capture_output=True, text=True)
