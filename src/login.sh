@@ -562,7 +562,7 @@ login_screen_apply() {   # the login rows of `on` with LOGIN=yes
             root_swap "$TMP/login/login-boot" "$ROOT/$LOGIN_LIB/login-boot" 0755
         fi
         ok login "the login screen's files are written (/$LOGIN_ETC)"
-        [ -z "$_lnew" ] || { acting=1; ok login "$(login_layout_said)"; }   # ok shows a row only after an act
+        [ -z "$_lnew" ] || ROWS_QUIET='' row ok login "$(login_layout_said)"
     else [ "$MODE" = dry ] || return 0   # a dry run goes on: the rows after it name the root changes the run makes once the files are in (#514)
     fi
     login_keyring_apply

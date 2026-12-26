@@ -2351,6 +2351,9 @@ if [ "$(uname -s)" = Darwin ]; then
     grep -q 'DESKTOP=none' "$HOME/.config/spark-shell/config" && [ ! -e "$H/root/etc" ] && ok "macOS: on desktop wrote nothing" || bad "macOS on desktop wrote" "$(cat "$HOME/.config/spark-shell/config")"
 else
     printf '#!/bin/sh\necho "$*" >> "%s/units.log"\n[ "$1" != is-enabled ] || exit 1\n' "$H" > "$H/.local/bin/systemctl"; chmod +x "$H/.local/bin/systemctl"
+    for _desk_tool in bluetoothctl nft pkexec; do
+        printf '#!/bin/sh\nexit 0\n' > "$H/.local/bin/$_desk_tool"; chmod +x "$H/.local/bin/$_desk_tool"
+    done
     out=$(sh "$SH" on desktop --dry-run)
     printf '%s\n' "$out" | grep -q '^would  config       DESKTOP=sway' && printf '%s\n' "$out" | grep -q '^would  look .*sway/config' \
         && ok "on desktop --dry-run: would write DESKTOP=sway and render sway" || bad "on desktop dry-run rows" "$out"
