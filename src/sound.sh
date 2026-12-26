@@ -20,11 +20,13 @@ sound_group_needed() { [ "$(init_shape)" != systemd ] && grep -q '^audio:' "$ROO
 sound_apply() {
     [ "$OS" != Darwin ] || return 0
     _miss=$(sound_links_missing)
-    if [ -n "$_miss" ] && need sound "ALSA programs play through PipeWire: link$_miss into /$SOUND_CONF (sudo)" && seat_root on "the sound"; then
+    if [ "$MODE" = dry ] && [ "$(init_shape)" != systemd ] && ! command -v pipewire >/dev/null 2>&1; then   # no logind: PipeWire comes with this run's packages, its ALSA files with it (#514)
+        need sound "$(tl 'ALSA programs play through PipeWire, once pipewire is installed (the packages, sudo)')" || :
+    elif [ -n "$_miss" ] && need sound "ALSA programs play through PipeWire: link$_miss into /$SOUND_CONF (sudo)" && seat_root on "the sound"; then
         _ok=1; mkdir_private "$STATE_DIR"
         root_do mkdir -p "$ROOT/$SOUND_CONF" || _ok=0
         for f in $_miss; do   # the record names each link made, and only those
-            if root_do ln -s "/$SOUND_SHARE/$f" "$ROOT/$SOUND_CONF/$f"; then echo "$f" >> "$STATE_DIR/sound.alsa"; else _ok=0; fi
+            if root_do ln -s "/$SOUND_SHARE/$f" "$ROOT/$SOUND_CONF/$f"; then root_wrote "$ROOT/$SOUND_CONF/$f"; echo "$f" >> "$STATE_DIR/sound.alsa"; else _ok=0; fi
         done
         if [ "$_ok" = 1 ]; then
             ok sound "ALSA programs play through PipeWire (/$SOUND_CONF)"
@@ -33,7 +35,7 @@ sound_apply() {
     _me=$(id -un)
     if sound_group_needed && ! in_group audio "$_me" && need sound "add $_me to the audio group: the sound devices open to you (sudo)" && seat_root on "the sound"; then
         if root_do usermod -aG audio "$_me"; then
-            mkdir_private "$STATE_DIR"; : > "$STATE_DIR/sound.group"
+            root_joined audio "$_me"; mkdir_private "$STATE_DIR"; : > "$STATE_DIR/sound.group"
             ok sound "$_me is in the audio group now: it takes effect at your next login"
         else row todo sound "usermod could not add $_me to audio -- spark-shell on desktop again"; acting=0; fi
     fi
@@ -183,7 +185,7 @@ light_apply() {
         grep -q "^$_g:" "$ROOT/etc/group" 2>/dev/null && ! in_group "$_g" "$_me" || continue
         need light "add $_me to the $_g group: the screen's brightness opens to you (sudo)" && seat_root on "the brightness" || continue
         if root_do usermod -aG "$_g" "$_me"; then
-            mkdir_private "$STATE_DIR"; echo "$_g" >> "$STATE_DIR/light.groups"
+            root_joined "$_g" "$_me"; mkdir_private "$STATE_DIR"; echo "$_g" >> "$STATE_DIR/light.groups"
             ok light "$_me is in the $_g group now: it takes effect at your next login"
         else row todo light "usermod could not add $_me to $_g -- spark-shell on desktop again"; acting=0; fi
     done

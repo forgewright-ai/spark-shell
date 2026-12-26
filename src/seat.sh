@@ -27,7 +27,7 @@ seat_apply() {
     if seatd_on; then ok desktop "seatd starts at every boot (/$SEATD_LINK)"
     elif need desktop "seatd: link /$SEATD_SV into /var/service, it starts now and at every boot (sudo)" && seat_root on; then
         if root_do ln -s "/$SEATD_SV" "$ROOT/$SEATD_LINK"; then
-            mkdir_private "$STATE_DIR"; : > "$STATE_DIR/seatd.linked"
+            root_wrote "$ROOT/$SEATD_LINK"; mkdir_private "$STATE_DIR"; : > "$STATE_DIR/seatd.linked"
             ok desktop "seatd runs now and at every boot"
         else row todo desktop "the link /$SEATD_LINK failed -- spark-shell on desktop again"; acting=0; fi
     fi
@@ -35,7 +35,7 @@ seat_apply() {
     elif ! grep -q '^_seatd:' "$ROOT/etc/group" 2>/dev/null; then row todo desktop "there is no _seatd group: the seatd package makes it -- spark-shell on desktop"
     elif need desktop "add $_me to the _seatd group (sudo)" && seat_root on; then
         if root_do usermod -aG _seatd "$_me"; then
-            mkdir_private "$STATE_DIR"; : > "$STATE_DIR/seatd.group"
+            root_joined _seatd "$_me"; mkdir_private "$STATE_DIR"; : > "$STATE_DIR/seatd.group"
             ok desktop "$_me is in the _seatd group now: it takes effect at your next login"
         else row todo desktop "usermod could not add $_me to _seatd -- spark-shell on desktop again"; acting=0; fi
     fi

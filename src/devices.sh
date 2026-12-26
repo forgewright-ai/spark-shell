@@ -61,6 +61,13 @@ pkexec_lack() {   # -> what the native helpers lack: polkit, or pkexec alone (a 
 }
 native_permissions_apply() {   # install one of the two fixed native helper sets
     case $1 in network|firewall) _np_domain=$1 ;; *) return 1 ;; esac
+    _np_would=''   # the domain whose helper this run puts in place: a dry run says the rule that follows it (#514)
+    case ${MODE:-}:$_np_domain:$(pkexec_lack) in   # a dry run: the package this run installs brings it, so the step follows it (#514)
+        dry:network:polkit) need network "$(tl 'the native network helper and polkit policy, once polkit is installed (the packages, sudo)')" || :; return 0 ;;
+        dry:network:pkexec) need network "$(tl 'the native network helper and polkit policy, once pkexec is installed (the packages, sudo)')" || :; return 0 ;;
+        dry:firewall:polkit) need firewall "$(tl 'the native firewall helper and polkit policy, once polkit is installed (the packages, sudo)')" || :; _np_would=firewall; return 0 ;;   # its rule follows, named by its path
+        dry:firewall:pkexec) need firewall "$(tl 'the native firewall helper and polkit policy, once pkexec is installed (the packages, sudo)')" || :; _np_would=firewall; return 0 ;;   # its rule follows, named by its path
+    esac
     case $_np_domain:$(pkexec_lack) in
         network:polkit) row todo network "$(tl 'native network operations need polkit')"; return 0 ;;
         network:pkexec) row todo network "$(tl 'native network operations need pkexec')"; return 0 ;;
@@ -77,6 +84,7 @@ native_permissions_apply() {   # install one of the two fixed native helper sets
         [ ! -f "$STATE_DIR/$_np_domain.helper/${_np_dst##*/}.intent" ] || _np_change=1
     done < "$TMP/$_np_domain.permissions"
     [ -n "$_np_change" ] || { ok "$_np_domain" "native $_np_domain changes use administrator authentication"; return 0; }
+    _np_would=$_np_domain
     need "$_np_domain" "install the fixed native $_np_domain helper and polkit policy (sudo)" && seat_root on "the $_np_domain helper" || return 0
     network_permission_directories "$_np_domain" || { row todo "$_np_domain" 'the native helper directories need administrator review; existing permissions are preserved'; return 1; }
     mkdir_private "$STATE_DIR/$_np_domain.helper"
@@ -150,7 +158,7 @@ wifi_keys_apply() {   # on desktop: the folder's default ACL, where a save would
     # XATTR_CREATE: never over an ACL set meanwhile
     if root_do python3 -I -c 'import os, sys; os.setxattr(sys.argv[1], "system.posix_acl_default", bytes.fromhex(sys.argv[2]), os.XATTR_CREATE)' \
         "$ROOT/$WIFI_KEYS_FOLDER" "$WIFI_KEYS_ACL" 2>/dev/null; then
-        mkdir_private "$STATE_DIR"; : > "$STATE_DIR/wifi.keys"
+        root_wrote "$ROOT/$WIFI_KEYS_FOLDER"; mkdir_private "$STATE_DIR"; : > "$STATE_DIR/wifi.keys"
         ok wifi "a Wi-Fi network you join is saved, its key closed to other accounts (/$WIFI_KEYS_FOLDER)"
     else row todo wifi "/$WIFI_KEYS_FOLDER takes no default ACL here: a Wi-Fi network you join lasts until wpa_supplicant restarts"; acting=0; fi
 }
@@ -192,7 +200,13 @@ wifi_keys_check() {   # the wifi row of check, where wpa_supplicant runs the rad
 FIREWALL_RULE=etc/polkit-1/rules.d/50-spark-shell-firewall.rules
 firewall_permissions_apply() {
     [ "$OS" = Linux ] || return 0
-    command -v nft >/dev/null 2>&1 || { row todo firewall 'the firewall needs the nftables package, which is not installed'; return 0; }
+    if ! command -v nft >/dev/null 2>&1; then   # a dry run: nftables comes with this run's packages, and the step follows it (#514)
+        if [ "$MODE" = dry ]; then   # the helper's rule, which lets you read the firewall's status, is named by its path (#514)
+            need firewall "$(tl 'the native firewall helper and polkit policy, once nftables is installed (the packages, sudo)')" || :
+            _np_would=firewall; firewall_rule_apply
+        else row todo firewall 'the firewall needs the nftables package, which is not installed'; fi
+        return 0
+    fi
     native_permissions_apply firewall || return 1
     firewall_rule_apply
 }
@@ -226,7 +240,10 @@ firewall_check() {   # the firewall row of check
 firewall_rule_needed() { [ ! -d "$ROOT/run/systemd/seats" ]; }   # no logind here (elogind makes the folder too): polkit sees no active session
 firewall_rule_apply() {   # the status read's rule where no logind says who sits at the screen; as storage_apply writes the drives' rule
     firewall_rule_needed || { firewall_rule_off on; return 0; }   # a logind is here now: the rule this code wrote goes, and its rows name on
-    [ -d "$STATE_DIR/firewall.helper" ] || return 0   # the helper it lets you ask is not here
+    if [ ! -d "$STATE_DIR/firewall.helper" ]; then   # the helper it lets you ask is not here: a dry run that puts it in place says the rule too, unlooked at (#514)
+        [ "$MODE:${_np_would:-}" != dry:firewall ] || need firewall "let $(id -un) read the firewall's status: /$FIREWALL_RULE (polkit, sudo)" || :
+        return 0
+    fi
     render_sed "s|@USER@|$(esc "$(id -un)")|g" "$REPO/template/$FIREWALL_RULE" > "$TMP/firewall.rules"; _fr=$(cksum < "$TMP/firewall.rules")
     _recorded=$(cat "$STATE_DIR/firewall.polkit" 2>/dev/null) || _recorded=''
     _frs=$(rule_standing "$ROOT/$FIREWALL_RULE" "$_recorded" "$_fr")
@@ -705,11 +722,16 @@ bt_check() {   # no adapter: nothing to check, and nothing on desktop could chan
     else chk bluetooth ok "bluetoothd runs; native pairing questions are available"; fi
 }
 bt_apply() {   # the distribution's bluetooth service enabled and started
-    command -v bluetoothctl >/dev/null 2>&1 || { skip bluetooth "bluez is not installed yet"; return; }
+    if ! command -v bluetoothctl >/dev/null 2>&1; then   # a dry run: bluez comes with this run's packages, and the step follows it (#514)
+        if [ "$MODE" = dry ]; then need bluetooth "$(tl 'the native bluetooth service, once bluez is installed (the packages, sudo)')" || :
+        else skip bluetooth "bluez is not installed yet"; fi
+        return
+    fi
     if [ "$(init_shape)" = systemd ]; then
         if systemctl is-enabled bluetooth >/dev/null 2>&1 && systemctl is-active bluetooth >/dev/null 2>&1; then ok bluetooth "the native service is enabled and running"; return; fi
         need bluetooth "enable and start the native bluetooth service (sudo)" && seat_root on bluetooth || return 0
         root_do systemctl enable --now bluetooth || { row todo bluetooth "the native service could not start"; acting=0; return; }
+        root_turned bluetooth.service on
     elif [ "$(init_shape)" = runit ]; then
         for _svc in dbus bluetoothd; do
             [ -d "$ROOT/etc/sv/$_svc" ] || { row todo bluetooth "the native $_svc service is missing"; continue; }
@@ -719,12 +741,14 @@ bt_apply() {   # the distribution's bluetooth service enabled and started
                 need bluetooth "enable the native $_svc service (sudo)" && seat_root on bluetooth || continue
                 root_do mkdir -p "$ROOT/var/service" && root_do ln -s "$ROOT/etc/sv/$_svc" "$ROOT/var/service/$_svc" \
                     || { row todo bluetooth "the native $_svc service could not be enabled"; acting=0; return 0; }
+                root_wrote "$ROOT/var/service/$_svc"
                 root_do sv up "$ROOT/var/service/$_svc" >/dev/null 2>&1 || :
             fi
         done
         if grep -q '^bluetooth:' "$ROOT/etc/group" 2>/dev/null && ! in_group bluetooth "$(id -un)"; then
             need bluetooth "add $(id -un) to the native bluetooth group (sudo; next login)" && seat_root on bluetooth || return 0
             root_do usermod -aG bluetooth "$(id -un)" || { row todo bluetooth "$(id -un) could not be added to the native bluetooth group"; acting=0; return 0; }
+            root_joined bluetooth "$(id -un)"
         fi
     else skip bluetooth "enable bluetoothd with the system service manager"; return; fi
     ok bluetooth "the native services are enabled; shared services stay when the desktop is off"
