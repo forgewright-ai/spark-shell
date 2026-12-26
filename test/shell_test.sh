@@ -13477,23 +13477,11 @@ if [ "$(uname -s)" != Darwin ]; then
     d2=$(grep -E '^(HEX_ACCENT|HEX_FG)=' "$_dl" 2>/dev/null | paste -sd ' ' -); d3=$(grep -c '^HEX_ANSI_[0-9]*=[0-9a-f]\{6\}$' "$_dl" 2>/dev/null || :)
     d4=$(grep -c '^PANEL_\(MUTED\|BG\|HI\|BAND\)=[0-9a-f]\{6\}$' "$_dl" 2>/dev/null || :)
     XDG_RUNTIME_DIR=$H/run172 sh "$SH" theme text 13 >/dev/null 2>&1; d5=$(sed -n 's/^FONT=//p' "$_dl" 2>/dev/null)
-    # the text size is every surface's: home's and the bar's own sizes go back to auto, so an open home, a home opened
-    # after and the bar take it; a size of their own set after holds; a step straight back puts both back as they were
-    sh "$SH" home size 11 >/dev/null 2>&1; sh "$SH" bar size 12 >/dev/null 2>&1
-    XDG_RUNTIME_DIR=$H/run172 sh "$SH" theme text 14 >/dev/null 2>&1; d9=$(sed -n 's/^FONT=//p' "$_dl" 2>/dev/null)
-    d10=$(grep -E '^(HOME_TEXT|BAR_TEXT)=' "$cfg" | sort | paste -sd ' ' -)
-    sh "$SH" home size 15 >/dev/null 2>&1; XDG_RUNTIME_DIR=$H/run172 sh "$SH" theme family banner >/dev/null 2>&1; d11=$(sed -n 's/^FONT=//p' "$_dl" 2>/dev/null)
-    XDG_RUNTIME_DIR=$H/run172 sh "$SH" theme family stone >/dev/null 2>&1
-    case $d9 in ?*' 14') true ;; *) false ;; esac && [ "$d10" = 'BAR_TEXT=auto HOME_TEXT=auto' ] && case $d11 in ?*' 15') true ;; *) false ;; esac \
-        && ok "theme text 14 puts home size 11 and bar size 12 back to auto, home's look file says 14; home size 15 set after holds and the look file says it" \
-        || bad "text size every surface" "$d9 | $d10 | $d11"
-    sh "$SH" home size 11 >/dev/null 2>&1; XDG_RUNTIME_DIR=$H/run172 sh "$SH" theme text 15 >/dev/null 2>&1; d12=$(grep -E '^(HOME_TEXT|BAR_TEXT)=' "$cfg" | sort | paste -sd ' ' -)
-    XDG_RUNTIME_DIR=$H/run172 sh "$SH" theme text 14 >/dev/null 2>&1; d13=$(grep -E '^(HOME_TEXT|BAR_TEXT)=' "$cfg" | sort | paste -sd ' ' -); d14=$(sed -n 's/^FONT=//p' "$_dl" 2>/dev/null)
-    XDG_RUNTIME_DIR=$H/run172 sh "$SH" theme text 13 >/dev/null 2>&1; d15=$(grep -E '^(HOME_TEXT|BAR_TEXT)=' "$cfg" | sort | paste -sd ' ' -)
-    [ "$d12" = 'BAR_TEXT=auto HOME_TEXT=auto' ] && [ "$d13" = 'BAR_TEXT=auto HOME_TEXT=11' ] && case $d14 in ?*' 11') true ;; *) false ;; esac && [ "$d15" = 'BAR_TEXT=auto HOME_TEXT=auto' ] \
-        && ok "the undo of a text size step (straight back to the size before) puts home's own size back; a step on from there does not" \
-        || bad "text size undo" "$d12 | $d13 | $d14 | $d15"
-    sh "$SH" home size auto >/dev/null 2>&1; sh "$SH" bar size auto >/dev/null 2>&1
+    # home at a size of its own: an open home keeps it through a text size change, as a home opened after does
+    sh "$SH" home size 17 >/dev/null 2>&1; XDG_RUNTIME_DIR=$H/run172 sh "$SH" theme text 14 >/dev/null 2>&1; d9=$(sed -n 's/^FONT=//p' "$_dl" 2>/dev/null)
+    sh "$SH" home size auto >/dev/null 2>&1; XDG_RUNTIME_DIR=$H/run172 sh "$SH" theme text 13 >/dev/null 2>&1; d10=$(sed -n 's/^FONT=//p' "$_dl" 2>/dev/null)
+    case $d9 in ?*' 17') ok "an open home keeps home size 17 through theme text 14: the look file says home's own size" ;; *) bad "dialog look home size" "$d9" ;; esac
+    case $d10 in ?*' 13') ok "an open home at home size auto takes theme text 13 from the look file" ;; *) bad "dialog look home auto" "$d10" ;; esac
     XDG_RUNTIME_DIR=$H/run172 sh "$SH" theme family banner >/dev/null 2>&1; d6=$(sed -n 's/^GLYPH_FAMILY=//p' "$_dl" 2>/dev/null)
     XDG_RUNTIME_DIR=$H/run172 sh "$SH" theme family stone >/dev/null 2>&1
     # and the dialog's opening and closing, as a theme step's answer names them: a folder or draw: and the piece, nothing for none

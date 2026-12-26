@@ -858,30 +858,16 @@ theme_text() {   # theme_text [N|bigger|smaller] -- the pointer follows
     case $1 in bigger|smaller|theme) ;; [6-9]|[1-3][0-9]|40) ;; *) refuse_in theme "text takes a size, 6 to 40, bigger, smaller or theme" ;; esac
     text_step "$1" || exit 1
 }
-# The text size is every surface's: a step puts home's and the bar's own sizes back to auto, so they follow it, and
-# keeps what they were; a step straight back to the size before (its undo) puts them back
-text_sizes_file() { printf '%s' "$STATE_DIR/text-size.before"; }
-text_sizes_follow() {   # text_sizes_follow FROM TO -- HOME_TEXT and BAR_TEXT auto, or as they were where TO undoes the step that made them so
-    _tsh=auto; _tsb=auto; _tsf=$(text_sizes_file)
-    if [ -f "$_tsf" ] && [ "$(sed -n 's/^SIZES=//p' "$_tsf")" = "$2 $1" ]; then
-        _tsh=$(sed -n 's/^HOME_TEXT=//p' "$_tsf"); _tsb=$(sed -n 's/^BAR_TEXT=//p' "$_tsf"); rm -f "$_tsf"
-    elif [ "$HOME_TEXT:$BAR_TEXT" != auto:auto ]; then
-        mkdir -p "$STATE_DIR" && printf 'SIZES=%s %s\nHOME_TEXT=%s\nBAR_TEXT=%s\n' "$1" "$2" "$HOME_TEXT" "$BAR_TEXT" > "$_tsf" || :
-    else rm -f "$_tsf"; fi
-    [ "${_tsh:-auto}:${_tsb:-auto}" != "$HOME_TEXT:$BAR_TEXT" ] || return 0
-    config_keep HOME_TEXT "${_tsh:-auto}" BAR_TEXT "${_tsb:-auto}" || return 1
-    HOME_TEXT=${_tsh:-auto}; BAR_TEXT=${_tsb:-auto}; export HOME_TEXT BAR_TEXT
-}
 text_step() {   # text_step N|bigger|smaller|theme -> the receipt; 1 when refused
     _sz=$(look_font_size); [ -n "$_sz" ] || { echo "FONT=$FONT has no size to change (the config)"; return 1; }
     if [ "$1" = theme ]; then   # the theme's size again (#a5-cascade)
-        own_follow TEXT_SIZE || return 1; text_sizes_follow "$_sz" "$(look_font_size)" || return 1; look_apply "the text is at the theme's size" || return 1
+        own_follow TEXT_SIZE || return 1; look_apply "the text is at the theme's size" || return 1
         own_said TEXT_SIZE; return 0
     fi
     case $1 in bigger) _new=$((_sz + 1)) ;; smaller) _new=$((_sz - 1)) ;; *) _new=$1 ;; esac
     [ "$_new" -ge 6 ] && [ "$_new" -le 40 ] || { echo "$(tl 'text size %s stays (6 to 40)' "$_sz")"; return 1; }
     _f=$(printf '%s' "$FONT" | sed "s/size=$_sz/size=$_new/")
-    own_keep TEXT_SIZE FONT "$_f" || return 1; FONT=$_f; export FONT; text_sizes_follow "$_sz" "$_new" || return 1; look_apply "the text is at $_new" || return 1;   # the size yours now: a theme brings its face alone (#a5-cascade)
+    own_keep TEXT_SIZE FONT "$_f" || return 1; FONT=$_f; export FONT; look_apply "the text is at $_new" || return 1;   # the size yours now: a theme brings its face alone (#a5-cascade)
     echo "$(tl 'text at %s %s new windows and the bar take it; the pointer %s pixels' "$_new" "$PANEL_SEP" "$(pointer_size_for "$_new")")"
 }
 theme_face() {   # theme_face [neon|argon|xenon|radon|krypton]
