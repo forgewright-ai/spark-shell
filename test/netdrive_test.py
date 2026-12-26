@@ -317,11 +317,13 @@ class StorageProvider(unittest.TestCase):
             self.assertEqual(self.saved.read_text(), "smb://nas/photos\tfixture\t-\tphotos on nas\n")
             share = self.rows(p)[0]
             self.assertEqual((share["text"], share["sign"], share["tool"], share["columns"]),
-                             ("photos on nas", "dot", {"name": "storage_open", "arguments": {"name": "smb://nas/photos"}}, ["connected"]))
-            self.assertEqual([(m["name"], m["said"]) for m in share["more"]],
-                             [("storage_disconnect", "disconnect"), ("storage_login", "connect at login"), ("storage_forget", "forget")])
-            page = p.ask("resources/read", {"uri": share["page"]})["result"]["contents"][0]["text"]
-            self.assertTrue(all(w in page for w in ("photos on nas", "smb://nas/photos", "fixture", "a network drive")), page)
+                             ("photos", "dot", {"name": "storage_open", "arguments": {"name": "smb://nas/photos"}}, []))
+            # group four: connected is the dot alone; its page holds its address, user, connect at login and forget
+            self.assertEqual([(m["name"], m["said"]) for m in share["more"]], [("storage_view", "view"), ("storage_disconnect", "disconnect")])
+            page = json.loads(p.ask("resources/read", {"uri": share["more"][0]["children"]})["result"]["contents"][0]["text"])
+            self.assertEqual((page["title"], [(r["text"], r["columns"]) for r in page["rows"]]),
+                             ("photos", [("address", ["smb://nas/photos"]), ("user", ["fixture"]), ("connect at login", []), ("forget", [])]),
+                             "its page's title is its row's name; the server is in the address (the coordinator, 2026-12-25)")
             got = p.call("storage_connect", address="", user="", password="")   # the form left empty but for nothing
             self.assertTrue(got.get("isError") or "error" in got, got)
             got = p.call("storage_connect", address="smb://nas/public", user="", password="")   # a guest share from the form
@@ -342,11 +344,13 @@ class StorageProvider(unittest.TestCase):
             got = p.call("storage_login", address="smb://nas/photos", state="on")
             self.assertEqual((got["isError"], got["structuredContent"]["receipt"]), (False, "photos on nas connects at login"))
             self.assertEqual(got["structuredContent"]["undo"]["arguments"], {"address": "smb://fixture@nas/photos", "saved": "yes", "connected": "yes"})
-            self.assertEqual(self.rows(p)[0]["columns"], ["connected, at login"])
+            uri = self.rows(p)[0]["more"][0]["children"]
+            login = next(r for r in json.loads(p.ask("resources/read", {"uri": uri})["result"]["contents"][0]["text"])["rows"] if r["text"] == "connect at login")
+            self.assertTrue(login["switch"]["on"], login)
             got = p.call("storage_disconnect", address="smb://nas/photos")
             self.assertEqual(got["structuredContent"]["undo"], {"name": "storage_restore", "arguments": {"address": "smb://fixture@nas/photos", "saved": "login", "connected": "yes"}})
             share = self.rows(p)[0]
-            self.assertEqual((share["sign"], share["tool"]), ("ring", {"name": "storage_connect", "arguments": {"address": "smb://nas/photos"}}))
+            self.assertEqual((share["sign"], share["tool"], share["columns"]), ("blank", {"name": "storage_connect", "arguments": {"address": "smb://nas/photos"}}, ["not connected"]))
             got = p.call("storage_connect", address="smb://nas/photos")   # the keyring's password: none given; its login kept
             self.assertFalse(got["isError"], got)
             self.assertEqual(self.saved.read_text(), "smb://nas/photos\tfixture\tlogin\tphotos on nas\n")
@@ -466,7 +470,7 @@ class StorageProvider(unittest.TestCase):
         got = self.shell("desktop", "storage", "login", "smb://nas/public", "on")
         self.assertEqual(got.stdout, "public on nas connects at login\n")
         listed = self.shell("desktop", "storage").stdout
-        self.assertIn("public on nas  connected at %s, at login  smb://nas/public\n" % (self.home / "gvfs/smb-share:server=nas,share=public"), listed)
+        self.assertIn("public on nas  connected at %s, connects at login  smb://nas/public\n" % (self.home / "gvfs/smb-share:server=nas,share=public"), listed)
         got = self.shell("desktop", "storage", "connect", "smb://fixture@nas/photos")
         self.assertEqual((got.returncode, got.stdout), (1, "photos on nas needs a user and password\n"))
         got = self.shell("desktop", "storage", "open", "smb://nas/photos")

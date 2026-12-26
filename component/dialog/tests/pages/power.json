@@ -1,11 +1,11 @@
 {
   "title": "power",
-  "state": "lock, suspend, restart",
+  "state": "lock, log out, shut down",
   "rows": [
     {
       "id": "power:row:none",
       "sign": "blank",
-      "text": "restart and shut down: no logind or sudo rule here",
+      "text": "no restart or shut down: no logind or sudo rule",
       "tool": null,
       "more": [],
       "columns": [],

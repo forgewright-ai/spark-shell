@@ -61,9 +61,10 @@ fn f9_opens_the_rows_actions_on_the_right_and_the_list_keeps_its_words() {
     }
     // no row moves, and every word left of the panel is the list's own (line 104)
     assert_eq!(left_words(&before, edge), left_words(&after, edge));
-    // the key row keeps its four places (line 106): Esc closes the panel, Enter does the lit action
+    // the key row (line 106): Esc closes the panel, Enter does the lit action; no change by the arrows, which no
+    // action takes (the UI/UX manager, 2026-12-25)
     let keys: Vec<String> = words(&after).into_iter().filter(|w| w.2 > 740.0).map(|w| w.0).collect();
-    assert_eq!(keys, ["close", "Esc", "print", "Enter", "change", "\u{2190} \u{2192}", "actions", "F9"]);
+    assert_eq!(keys, ["close", "Esc", "print", "Enter", "actions", "F9"]);
 }
 
 /// Line 134: in full screen F9's panel is the third column: the page beside it keeps every word where it stood.

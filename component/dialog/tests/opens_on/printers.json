@@ -1,0 +1,97 @@
+{
+  "title": "printers",
+  "state": "2 printers",
+  "rows": [
+    {
+      "sign": "blank",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "id": "printers:default",
+      "text": "default printer",
+      "row_kind": "choice",
+      "step": {
+        "values": [
+          {
+            "shown": "Front desk",
+            "sent": "Desk",
+            "tool": {
+              "name": "printers_default",
+              "arguments": {
+                "name": "Desk"
+              }
+            }
+          },
+          {
+            "shown": "Office",
+            "sent": "Office",
+            "tool": {
+              "name": "printers_default",
+              "arguments": {
+                "name": "Office"
+              }
+            }
+          }
+        ],
+        "at": 0,
+        "none": "none",
+        "kind": "pick"
+      }
+    },
+    {
+      "sign": "opens",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "out of paper, ink low"
+      ],
+      "children": "spark-shell://printers/rows/printer/Desk",
+      "group": null,
+      "id": "printers:printer:Desk",
+      "text": "Front desk",
+      "row_kind": "goes"
+    },
+    {
+      "sign": "opens",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "ready"
+      ],
+      "children": "spark-shell://printers/rows/printer/Office",
+      "group": null,
+      "id": "printers:printer:Office",
+      "text": "Office",
+      "row_kind": "goes"
+    },
+    {
+      "sign": "opens",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": "spark-shell://printers/rows/add",
+      "group": null,
+      "id": "printers:add",
+      "text": "add a printer",
+      "row_kind": "goes"
+    },
+    {
+      "sign": "blank",
+      "tool": {
+        "name": "printers_cancel",
+        "arguments": {
+          "job": "Office-42"
+        }
+      },
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "print jobs",
+      "id": "printers:job:Office-42",
+      "text": "cancel job 42 on Office",
+      "row_kind": "does"
+    }
+  ]
+}

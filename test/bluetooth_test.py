@@ -76,7 +76,7 @@ bt_target_act() { echo "acted $*"; }
 for target in Speaker speaker 00:11:22:33:44:55; do bt_act connect "$target" || echo refused; done
 '''
         result = subprocess.run(["sh", "-c", script, "bt", str(REPO)], capture_output=True, text=True, timeout=10)
-        self.assertEqual(result.stdout.splitlines(), ["select one exact Bluetooth device and adapter from the current list", "refused"] * 3)
+        self.assertEqual(result.stdout.splitlines(), ["select a bluetooth device from the list", "refused"] * 3)
 
     def test_adapter_replacement_and_service_restart_invalidate_selections(self):
         target = self.native.snapshot()["devices"][0]["id"]
@@ -211,7 +211,7 @@ class NativeAgent(unittest.TestCase):
                 test.assertEqual(native.RequestPinCode(target), "aB12")
                 test.assertEqual(native.RequestPasskey(target), 42)
                 native.DisplayPasskey(target, 42, 0)
-                test.assertEqual(state["display"], "type 000042 on the chosen device")
+                test.assertEqual(state["display"], "type 000042 on the device")
                 native.Cancel()  # BlueZ dismisses a code after entry; this is not failure.
                 test.assertTrue(state["dismissed"])
                 state["done"]()
@@ -435,7 +435,7 @@ esac""",
                            PATH=str(bins) + ":" + os.environ["PATH"], TMPDIR=str(root / "tmp"),
                            SPARK_SHELL_SYS=str(root / "sys"), SPARK_OS_RELEASE=str(root / "os-release"),
                            SPARK_SHELL_ROOT=str(root / "system"), SPARK_SHELL_NO_APPLY="1")
-                proc = subprocess.Popen([sys.executable, str(REPO / "test/mcp_client.py"), "sh", str(repo / "spark-shell"), "provide", "bt"], env=env,
+                proc = subprocess.Popen([sys.executable, str(REPO / "test/mcp_client.py"), "sh", str(repo / "spark-shell"), "provide", "bluetooth"], env=env,
                                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
                 messages = queue.Queue()
                 def read():
@@ -450,7 +450,7 @@ esac""",
                     send({"id": 1, "method": "initialize", "params": {"protocolVersion":"2025-06-18", "clientInfo":{"name":"test","version":"0"}, "capabilities": {"experimental": {"spark-shell/pairing": True}}}})
                     self.assertEqual(messages.get(timeout=10)["id"], 1)
                     send({"method":"notifications/initialized"})
-                    send({"id": 2, "method": "tools/call", "params": {"name": "bt_pair", "arguments": {"name": "bt:" + "1" * 64}}})
+                    send({"id": 2, "method": "tools/call", "params": {"name": "bluetooth_pair", "arguments": {"name": "bt:" + "1" * 64}}})
                     question = messages.get(timeout=10)
                     self.assertEqual(question.get("method"), "spark-shell/pairing", question)
                     if accept is None:

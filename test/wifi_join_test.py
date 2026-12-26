@@ -413,7 +413,7 @@ class Joins(unittest.TestCase):
             with self.subTest(change=change), self.assertRaisesRegex(wifi.Refused, "receipt is unavailable"):
                 join.load(self.folder, token)
 
-    def turned(self, pattern="the network did not accept the connection \\(check its password\\); the previous connection was restored$"):
+    def turned(self, pattern="the network did not accept the connection \\(check its password\\), the network in use before is back$"):
         """A join the network turns down: what it says, in how many waits."""
         self.native.turned, waits = True, []
         with patch.object(join.time, "sleep", waits.append), self.assertRaisesRegex(wifi.Refused, "^" + pattern) as failure:
@@ -453,13 +453,13 @@ class Joins(unittest.TestCase):
     def test_an_open_network_that_does_not_connect_names_no_password(self):
         self.native.points["/ap/0"].update(Flags=0, RsnFlags=0)
         self.target, self.password = self.native.around()[0]["id"], ""
-        self.turned("the Wi-Fi join failed; the previous connection was restored$")
+        self.turned("the Wi-Fi join failed, the network in use before is back$")
 
     def test_a_hidden_network_that_does_not_connect_names_what_to_check(self):
         # NetworkManager gives up a name no network answers to as it does a key the network turns down
         self.native.turned = True
         interface = self.native.interface()["id"]
-        restored = "; the previous connection was restored$"
+        restored = ", the network in use before is back$"
         for security, password, told in (("wpa2", self.password, "the hidden network did not connect \\(check its name and password\\)"),
                                          ("open", "", "the hidden network did not connect \\(check its name\\)")):
             with self.subTest(security=security), self.assertRaisesRegex(wifi.Refused, "^" + told + restored) as failure:
@@ -469,7 +469,7 @@ class Joins(unittest.TestCase):
 
     def test_a_join_this_account_is_not_allowed_says_so(self):
         # an account polkit gives no right to change NetworkManager's profiles (VM: over ssh, no local session):
-        # it said only "the Wi-Fi join failed; the previous connection was restored"
+        # it said only "the Wi-Fi join failed, the network in use before is back"
         self.native.forbidden = True
         with self.assertRaisesRegex(wifi.Refused, "^NetworkManager denied this account permission to join a network$") as failure:
             self.connect()
@@ -818,6 +818,28 @@ os.execv(sys.executable, [sys.executable, *flags, *sys.argv[1:]])
                     self.assertNotIn('quoted "secret" with spaces', json.dumps(state) + json.dumps(result))
                     undo = result["structuredContent"]["undo"]
                     self.assertFalse(provider.call(undo["name"], **undo["arguments"]).get("isError"))
+
+    def test_an_open_network_shows_its_signal_alone_and_join_a_hidden_network_stands_apart(self):
+        # the designer, 2026-12-25: the lock tells a protected network, so "open" is no word; a gap before join a
+        # hidden network, as bluetooth has before find new devices
+        from display_test import Provider
+        native = Native()
+        native.observer.epoch = "b" * 32
+        for point in native.points.values():
+            point.update(Flags=False, RsnFlags=0)
+        state = {"active": "", "activation": "/", "ap": "/", "points": {p: {**v, "Ssid": v["Ssid"].hex()} for p, v in native.points.items()}}
+        self.fixture.write_text(json.dumps(state))
+        native.observer.close()
+        with Provider(self, section="wifi") as provider:
+            rows = provider.rows("spark-shell://wifi/rows")["rows"]
+        nets = [r for r in rows if (r.get("tool") or {}).get("name") == "wifi_connect"]
+        self.assertTrue(nets, rows)
+        for r in nets:
+            self.assertEqual([c for c in r.get("columns") or [] if c], [], r)
+            self.assertFalse(r.get("lock"), r)
+            self.assertNotEqual(r.get("group"), "", r)
+        hidden = next(r for r in rows if (r.get("tool") or {}).get("name") == "wifi_hidden")
+        self.assertEqual(hidden.get("group"), "", hidden)
 
     def test_rows_are_one_a_network_and_a_join_goes_through_one_exact_access_point(self):
         from display_test import Provider

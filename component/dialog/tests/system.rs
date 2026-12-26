@@ -170,7 +170,8 @@ fn system_is_six_pages_each_with_its_state_and_its_line_then_about() {
 
 #[test]
 fn about_is_a_row_of_system_that_opens_the_about_and_esc_comes_back() {
-    // about was a place of the home through v0.152: it is the system place's last row, and no place of the home
+    // about was a place of the home through v0.152: it is the system place's last row, and no place of the home. One
+    // about since group four: system's about page, spark-shell's facts first
     let mut app = app();
     let mut about = provider("about", json!({"title": "about", "rows": [], "short": []}), json!([]));
     about.version = "0.153".into();
@@ -182,7 +183,11 @@ fn about_is_a_row_of_system_that_opens_the_about_and_esc_comes_back() {
     app.sel = app.picks().iter().position(|it| label(&app, it) == "about").expect("an about row");
     assert_eq!(app.selected_line().as_deref(), Some("about \u{b7} the project, the license, the credits"));
     app.enter();
-    assert_eq!(app.view, View::About, "Enter on about opens the about");
+    assert_eq!(
+        app.view,
+        View::Folder(0, spark_dialog::app::ABOUT_PAGE.into()),
+        "Enter on about opens system's about page"
+    );
     app.escape();
     assert_eq!(app.view, View::Section(0), "Esc comes back to system");
 }

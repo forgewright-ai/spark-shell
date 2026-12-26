@@ -92,7 +92,7 @@ fn a_merged_page_never_stands_two_headings_in_a_row() {
         a.providers.push(p);
     }
     a.pixels = true;
-    for page in ["output", "lan", "keyboard", "printers", "accounts"] {
+    for page in ["output", "wired", "keyboard", "printers", "accounts"] {
         let p = a.providers.iter().position(|x| x.label == page).unwrap();
         let items = a.section_items(p);
         let twice = items.windows(2).any(|w| matches!(w, [Item::Heading(_), Item::Heading(_)]));
@@ -173,8 +173,8 @@ fn the_pages_hold_no_machine_data() {
 /// The check finds what it is for: a private gateway, a hardware address and a serial number planted in a page.
 #[test]
 fn machine_data_is_found_where_it_is_planted() {
-    let (_, lan) = page_fixtures().into_iter().find(|(l, _)| l == "lan").expect("the wired page");
-    assert!(lan.contains("\"192.0.2.1\"") && machine_data("lan", &lan).is_empty());
+    let (_, lan) = page_fixtures().into_iter().find(|(l, _)| l == "wired").expect("the wired page");
+    assert!(lan.contains("\"192.0.2.10\"") && machine_data("wired", &lan).is_empty());
     // the private addresses put together here: the tree's own check refuses one written out
     let private = |a: [u8; 4]| format!("gateway {}", a.map(|n| n.to_string()).join("."));
     for (planted, what) in [
@@ -184,7 +184,7 @@ fn machine_data_is_found_where_it_is_planted() {
         ("adapter 3c:22:fb:01:02:03".into(), "a hardware address"),
         ("disk OM8TAP4512K1-A00".into(), "a serial's shape"),
     ] {
-        let found = machine_data("lan", &lan.replacen("\"192.0.2.1\"", &format!("\"{planted}\""), 1));
+        let found = machine_data("wired", &lan.replacen("\"192.0.2.10\"", &format!("\"{planted}\""), 1));
         assert!(found.iter().any(|f| f.contains(what)), "{planted}: {found:?}");
     }
     // an account named as the user running the tests, however short (none to plant where USER is not set)
