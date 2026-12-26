@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- Home set to a text size of its own keeps that size while it is open
+  and the text size changes.
+
 ## v0.239.1
 
 - In Portuguese and Spanish, `spark-shell on` and `spark-shell check`

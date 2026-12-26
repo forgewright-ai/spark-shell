@@ -13477,6 +13477,11 @@ if [ "$(uname -s)" != Darwin ]; then
     d2=$(grep -E '^(HEX_ACCENT|HEX_FG)=' "$_dl" 2>/dev/null | paste -sd ' ' -); d3=$(grep -c '^HEX_ANSI_[0-9]*=[0-9a-f]\{6\}$' "$_dl" 2>/dev/null || :)
     d4=$(grep -c '^PANEL_\(MUTED\|BG\|HI\|BAND\)=[0-9a-f]\{6\}$' "$_dl" 2>/dev/null || :)
     XDG_RUNTIME_DIR=$H/run172 sh "$SH" theme text 13 >/dev/null 2>&1; d5=$(sed -n 's/^FONT=//p' "$_dl" 2>/dev/null)
+    # home at a size of its own: an open home keeps it through a text size change, as a home opened after does
+    sh "$SH" home size 17 >/dev/null 2>&1; XDG_RUNTIME_DIR=$H/run172 sh "$SH" theme text 14 >/dev/null 2>&1; d9=$(sed -n 's/^FONT=//p' "$_dl" 2>/dev/null)
+    sh "$SH" home size auto >/dev/null 2>&1; XDG_RUNTIME_DIR=$H/run172 sh "$SH" theme text 13 >/dev/null 2>&1; d10=$(sed -n 's/^FONT=//p' "$_dl" 2>/dev/null)
+    case $d9 in ?*' 17') ok "an open home keeps home size 17 through theme text 14: the look file says home's own size" ;; *) bad "dialog look home size" "$d9" ;; esac
+    case $d10 in ?*' 13') ok "an open home at home size auto takes theme text 13 from the look file" ;; *) bad "dialog look home auto" "$d10" ;; esac
     XDG_RUNTIME_DIR=$H/run172 sh "$SH" theme family banner >/dev/null 2>&1; d6=$(sed -n 's/^GLYPH_FAMILY=//p' "$_dl" 2>/dev/null)
     XDG_RUNTIME_DIR=$H/run172 sh "$SH" theme family stone >/dev/null 2>&1
     # and the dialog's opening and closing, as a theme step's answer names them: a folder or draw: and the piece, nothing for none
