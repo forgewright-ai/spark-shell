@@ -7971,7 +7971,10 @@ fi
 # English where the catalog has other words; a row whose words are still English needs its label in
 # test/rows_lang.known (stage 3 empties it). check's record stays English: the system page reads the same rows and remedies
 _r5h=$(tmpd); _r5d=$(tmpd)
-_r5() { _r5x=$1; shift; HOME=$_r5h XDG_CONFIG_HOME=$_r5h/.config XDG_STATE_HOME=$_r5h/.local/state XDG_DATA_HOME=$_r5h/.local/share SPARK_LANG=$_r5x L "$@" </dev/null 2>&1; }   # _r5 LANG WORDS -> what spark-shell WORDS prints in LANG
+# Another part can install tools between languages. Keep these five here, including Debian's two other names.
+mkdir "$_r5d/bin"
+for _r5t in fzf zoxide eza bat fd batcat fdfind; do ln -s /usr/bin/true "$_r5d/bin/$_r5t"; done
+_r5() { _r5x=$1; shift; PATH=$_r5d/bin:$PATH HOME=$_r5h XDG_CONFIG_HOME=$_r5h/.config XDG_STATE_HOME=$_r5h/.local/state XDG_DATA_HOME=$_r5h/.local/share SPARK_LANG=$_r5x L "$@" </dev/null 2>&1; }   # _r5 LANG WORDS -> what spark-shell WORDS prints in LANG
 _r5b=''; _r5n=''
 # each as a person runs it, plain (the cut's few rows), and with -v (every row); on --yes from the same home each time
 for _r5v in dry check checkv on; do
