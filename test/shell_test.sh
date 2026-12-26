@@ -14006,6 +14006,24 @@ grep -qx 'seat seat0 fallback false' "$REPO/template/login/sway.conf" && ! grep 
     && [ "$_lws1" = "$(printf 'swaybg -c #20242b\nswaymsg seat seat0 fallback true')" ] && [ "$_lws2" = 'swaymsg seat seat0 fallback true' ] \
     && [ -n "$_lwsf" ] && [ -n "$_lwss" ] && [ "$_lwss" -lt "$_lwsf" ] && grep -qx 'swaybg -c #20242b' "$lw_d/log" \
     && ok "template/login: sway starts with no pointer and no ground; the card's --shown step gives the seat its devices and the other screens the ground, and the terminal form gets them before it opens" || bad "login one step" "$_lws1 | $(cat "$lw_d/log")"
+# a second way to the seat's keys and pointer, from sway.conf alone: after 10 s, tried until sway takes it, ended with sway
+_sfx=$(sed -n "s/^exec sh -c '\(.*seat seat0 fallback true.*\)'\$/\1/p" "$REPO/template/login/sway.conf"); mkdir -p "$lw_d/sf"
+printf '#!/bin/sh\n' > "$lw_d/sf/sleep"; chmod +x "$lw_d/sf/sleep"
+cat > "$lw_d/sf/swaymsg" <<SFEOF
+#!/bin/sh
+echo "\$*" >> "$lw_d/sf/log"
+case "\$*" in
+    '-t get_version') n=\$(grep -c '^-t get_version' "$lw_d/sf/log"); [ "\$n" -le "\$(cat "$lw_d/sf/up")" ] ;;
+    'seat seat0 fallback true') n=\$(grep -c '^seat ' "$lw_d/sf/log"); [ "\$n" -gt "\$(cat "$lw_d/sf/refuse")" ] ;;
+esac
+SFEOF
+chmod +x "$lw_d/sf/swaymsg"; _sfb=''
+sf_run() { : > "$lw_d/sf/log"; echo "$1" > "$lw_d/sf/up"; echo "$2" > "$lw_d/sf/refuse"; PATH="$lw_d/sf:$PATH" sh -c "$_sfx" || :; grep -c . "$lw_d/sf/log" | tr -d ' '; }
+[ "$(sf_run 99 0)" = 11 ] && [ "$(sed -n 11p "$lw_d/sf/log")" = 'seat seat0 fallback true' ] || _sfb="$_sfb [sway up: $(tr '\n' ',' < "$lw_d/sf/log")]"
+[ "$(sf_run 99 2)" = 15 ] && [ "$(grep -c '^seat ' "$lw_d/sf/log")" = 3 ] || _sfb="$_sfb [refused twice: $(tr '\n' ',' < "$lw_d/sf/log")]"
+[ "$(sf_run 3 0)" = 4 ] && ! grep -q '^seat ' "$lw_d/sf/log" || _sfb="$_sfb [sway gone at 4 s: $(tr '\n' ',' < "$lw_d/sf/log")]"
+[ "$(sf_run 11 99)" = 14 ] || _sfb="$_sfb [sway gone while refused: $(tr '\n' ',' < "$lw_d/sf/log")]"
+[ -n "$_sfx" ] && [ -z "$_sfb" ] && ok "template/login/sway.conf: its own line gives the seat its keys and pointer after 10 s, again until sway takes it, and ends when sway does (no card, window or jq needed)" || bad "login seat second way" "$_sfx $_sfb"
 if "$fixture_python" - "$lw_d" "$lw_etc" <<'PY'
 import os, pathlib, pty, select, subprocess, sys
 root = pathlib.Path(sys.argv[1])

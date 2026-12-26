@@ -120,8 +120,8 @@ def main():
     greetd = login_card_proof.Greetd(out / "greetd.sock")
     greetd.start()
     swaymsg = shutil.which("swaymsg")
-    (stand / "swaymsg").write_text('#!/bin/sh\ncase "$*" in *"fallback true"*) grim -c -t ppm "%s" ;; esac\nexec "%s" "$@"\n'
-                                   % (out / "at-pointer.ppm", swaymsg))
+    (stand / "swaymsg").write_text('#!/bin/sh\ncase "$*" in *"fallback true"*) echo "$*" >> "%s"; [ -e "%s" ] || grim -c -t ppm "%s" ;; esac\nexec "%s" "$@"\n'
+                                   % (out / "fallback.log", out / "at-pointer.ppm", out / "at-pointer.ppm", swaymsg))
     (stand / "swaymsg").chmod(0o755)
     env = {"HOME": str(home), "PATH": "%s:%s" % (stand, os.environ.get("PATH", "/usr/bin:/bin")), "LANG": "C.UTF-8",
            "XDG_RUNTIME_DIR": str(run), "WLR_BACKENDS": "headless", "WLR_RENDERER": "pixman", "WLR_LIBINPUT_NO_DEVICES": "1",
@@ -191,8 +191,46 @@ def main():
         (out / ("%02d-%.3f.ppm" % (i, t))).write_bytes(b"P6\n%d %d\n255\n" % (W, H) + px)
     left = leftovers(run)
     ok(not left, "nothing the login screen started is left", left)
+    never_shown(out, etc, env, stand)
     print("login screen proof: %s; the pictures are in %s" % ("every step holds" if failed == 0 else "%d failed" % failed, out), flush=True)
     return 1 if failed else 0
+
+
+def never_shown(out, etc, env, stand):
+    """A dialog that never shows the card (it only waits): sway.conf's own line still gives the seat its keys and
+    pointer after about 10 s, and nothing is left after sway ends"""
+    run = out / "run-never"
+    run.mkdir(mode=0o700)
+    lib = Path(str(out / "lib"))
+    (lib / "spark-dialog").unlink()
+    (lib / "spark-dialog").write_text("#!/bin/sh\nwhile swaymsg -t get_version >/dev/null 2>&1; do sleep 1; done\n")   # hangs, shows nothing, ends with the display
+    (lib / "spark-dialog").chmod(0o755)
+    log = out / "fallback.log"
+    if log.exists():
+        log.unlink()
+    env = dict(env, XDG_RUNTIME_DIR=str(run))
+    env.pop("WAYLAND_DISPLAY", None)
+    env.pop("SWAYSOCK", None)
+    started = time.monotonic()
+    with open(str(out / "sway-never.log"), "w") as slog:
+        sway = subprocess.Popen(["sway", "-c", str(etc / "sway.conf")], env=env, cwd=str(out / "home"), stdout=slog, stderr=slog)
+    sent = None
+    try:
+        end = time.monotonic() + 25
+        while time.monotonic() < end and sent is None:
+            if log.exists() and "seat seat0 fallback true" in log.read_text():
+                sent = time.monotonic() - started
+            time.sleep(0.1)
+    finally:
+        sway.send_signal(signal.SIGTERM)
+        try:
+            sway.wait(10)
+        except subprocess.TimeoutExpired:
+            sway.kill()
+    ok(sent is not None and sent >= 9, "a dialog that never shows the card: sway.conf's own line gives the seat its keys and pointer after 10 s (%s)"
+       % ("%.1f s" % sent if sent is not None else "never"))
+    left = leftovers(run)
+    ok(not left, "a dialog that never shows the card: nothing left after sway ends", left)
 
 
 def leftovers(run):
