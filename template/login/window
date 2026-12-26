@@ -19,7 +19,7 @@ shown() {
         device_read /@LOGIN_ETC@
         swaybg -c "#$HEX_BG" </dev/null >/dev/null 2>&1 &
         # the black ground of a sway before 1.10, stopped once the ground above is up: its pid alone, and only a swaybg #@OLD_SWAY@
-        ( sleep 1; p=$(cat "$XDG_RUNTIME_DIR/black-ground.pid" 2>/dev/null) || exit 0; case $p in ""|*[!0-9]*) exit 0 ;; esac #@OLD_SWAY@
+        ( sleep 1; p=$(cat "$XDG_RUNTIME_DIR/black-ground.pid" 2>/dev/null) || exit 0; case $p in ""|*[!0-9]*) p=0 ;; esac #@OLD_SWAY@
           [ "$(cat "/proc/$p/comm" 2>/dev/null)" != swaybg ] || kill -TERM "$p" 2>/dev/null; rm -f "$XDG_RUNTIME_DIR/black-ground.pid" ) </dev/null >/dev/null 2>&1 & #@OLD_SWAY@
     fi
 }
