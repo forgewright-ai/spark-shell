@@ -308,7 +308,7 @@ class Firewall:
         if action == 'apply':
             candidate = validate(candidate)
             if 'discovery' in candidate and switch is None:
-                raise Refused('network discovery is turned on and off by its own step')
+                raise Refused('network discovery is turned on or off by its step')
             specification(POLICY_OFF, candidate, seconds)  # All public input precedes discovery and journal writes.
         elif candidate is not None or type(seconds) is not int or seconds != 30:
             raise Refused('confirmation and cancellation take only the selected firewall trial')
@@ -353,7 +353,7 @@ class Firewall:
                 raise Refused('only the current confirmed firewall change can be undone')
             candidate = current['spec']['previous']
             if bare(candidate) == bare(current['spec']['candidate']):
-                raise Refused('a change of network discovery alone has no undo; turn it on or off')
+                raise Refused('network discovery has no undo -- turn it on or off')
         if action in ('apply', 'undo'):
             candidate = discovery(candidate, self.switch() if switch is None else switch)
             if current is None:

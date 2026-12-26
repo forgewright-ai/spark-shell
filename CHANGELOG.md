@@ -179,9 +179,9 @@
   look for printers again is find printers.
 - Each scanner is one row that opens its page: scan a document or a
   photo there. A document being scanned stands under its scanner: add
-  a page with its count, save the document, move to trash. Finding a
-  scanner is on add a device, last on printing: find printers and
-  scanners. Scan as PNG is scan as png.
+  a page with its count, save the document, move to trash. Find scanners
+  moves to add a device, the last row of printing, as find printers
+  and scanners. Scan as PNG is scan as png.
 - Accounts starts with the users, then add a user; your account holds
   ai access and change password, then groups, then passwords. A user's
   row says its account type and opens its page: name, full name,

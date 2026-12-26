@@ -420,7 +420,7 @@ class Nft:
     def mdns(self, chain, family, direction):
         """Network discovery's rule: UDP port 5353 sent to the local mDNS group, 224.0.0.251 or ff02::fb, alone."""
         if family not in (4, 6) or type(family) is not int or direction not in ('input', 'output'):
-            raise Refused('choose a native network discovery traffic direction')
+            raise Refused('choose a network discovery direction')
         group = bytes([224, 0, 0, 251]) if family == 4 else bytes.fromhex('ff0200000000000000000000000000fb')
         with self._rule(chain, None) as rule:
             self._expression(rule, 'meta', ((1, 15), (2, 1)))  # NFT_META_NFPROTO

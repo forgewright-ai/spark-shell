@@ -90,7 +90,7 @@ def arguments(argv):
     token(value['receipt'])
     if value['action'] == 'apply':
         if isinstance(value['policy'], dict) and 'discovery' in value['policy']:
-            raise PermissionRefused('network discovery is turned on and off by its own step')
+            raise PermissionRefused('network discovery is turned on or off by its step')
         specification(POLICY_OFF, value['policy'], value['seconds'])
     elif value['policy'] is not None or type(value['seconds']) is not int or value['seconds'] != 30:
         raise PermissionRefused('confirmation and cancellation accept only the selected trial')
@@ -203,7 +203,7 @@ def main():
             raise PermissionRefused('the native authentication caller is unavailable')
         discovering = sys.argv[1:2] == ['discovery']
         if discovering and 'PKEXEC_UID' in os.environ:
-            raise PermissionRefused('network discovery is turned on and off by its own step')
+            raise PermissionRefused('network discovery is turned on or off by its step')
         os.environ.clear()
         os.environ.update(PATH='/usr/sbin:/usr/bin:/sbin:/bin', LC_ALL='C')
         sys.dont_write_bytecode = True

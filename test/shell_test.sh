@@ -3763,11 +3763,11 @@ printf '%s\n' "$_ac" | grep -qx 'install -y -qq --no-install-recommends sane-uti
 # same either way
 : > "$H/root/units/active-avahi-daemon.service"
 rc_on=0; ck=$(L check 2>&1) || rc_on=$?
-printf '%s\n' "$ck" | grep -qx "ok     avahi        avahi-daemon shows this computer's name on the network" && [ "$(printf '%s\n' "$ck" | grep -c '^[a-zA-Z]* *avahi ')" = 1 ] \
+printf '%s\n' "$ck" | grep -qx "ok     avahi        shows this computer's name on the network" && [ "$(printf '%s\n' "$ck" | grep -c '^[a-zA-Z]* *avahi ')" = 1 ] \
     && ok "check (Debian), avahi-daemon active from before: one ok row says it shows this computer's name on the network" || bad "check avahi row" "$(printf '%s\n' "$ck" | grep -i avahi)"
 mkdir -p "$H/root/etc/systemd/system/avahi-daemon.service.d" && : > "$H/root/etc/systemd/system/avahi-daemon.service.d/spark-shell.conf"
 ck=$(L check 2>&1) || :
-printf '%s\n' "$ck" | grep -qx "ok     avahi        avahi-daemon finds devices, hides this computer's name" && [ "$(printf '%s\n' "$ck" | grep -c '^[a-zA-Z]* *avahi ')" = 1 ] \
+printf '%s\n' "$ck" | grep -qx "ok     avahi        finds devices, hides this computer's name" && [ "$(printf '%s\n' "$ck" | grep -c '^[a-zA-Z]* *avahi ')" = 1 ] \
     && ok "check (Debian), avahi-daemon on by network discovery: one ok row says it finds devices and hides this computer's name" || bad "check avahi ours" "$(printf '%s\n' "$ck" | grep -i avahi)"
 rm -rf "$H/root/units/active-avahi-daemon.service" "$H/root/etc/systemd/system/avahi-daemon.service.d"
 rc_off=0; ck=$(L check 2>&1) || rc_off=$?
