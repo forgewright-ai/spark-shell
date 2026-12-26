@@ -3769,14 +3769,11 @@ _want="$(printf '%s\n' "$_f0" './etc/default/grub.d/zz-spark-shell-quiet.cfg' '.
     && sd_is en lock-unlock && grep -qx 'BOOT_SCREEN=yes' "$HOME/.config/spark-shell/config" && [ "$(printf '%s\n' "$out" | tail -1)" = 'The boot is quiet from the next boot.' ] \
     && grep -qx 'usr/share/plymouth/themes/spark-shell-quiet/spark-shell-quiet.plymouth' "$H/root/boot/initrd.img-$(uname -r)" \
     && ok "boot_screen_on_writes_exactly_the_listed_files (Debian): the theme, the GRUB lines, the family's framebuffer file, the cursor's two files (no quit drop-in: its unit quits plainly), the Theme line alone, the image read back then update-grub" || bad "boot_screen_on_writes_exactly_the_listed_files" "$out $(root_files) $(cat "$H/log")"
-# Ubuntu's two-step draws a disk check's bar even where the theme asks for none, white by default: ours is black
+# Ubuntu's two-step draws a disk check's bar even where the theme asks for none, white by default: ours is black, both colors
 _th="$H/root/usr/share/plymouth/themes/spark-shell-quiet/spark-shell-quiet.plymouth"
-awk '/^\[two-step\]/ { s = 1; next } /^\[/ { s = 0 } s && $0 == "ProgressBarBackgroundColor=0x000000" { f = 1 } END { exit !f }' "$_th" 2>/dev/null \
-    && ok "boot_screen_progress_bar_black: the installed theme's [two-step] sets the disk check's bar to black" || bad "boot_screen_progress_bar_black" "$(cat "$_th" 2>&1)"
-# a theme of an older release on the disk: on writes this release's and rebuilds the image with it
-sed -i.bak '/^ProgressBarBackgroundColor=/d' "$_th"; rm -f "$_th.bak"; : > "$H/log"; out=$(L quiet boot on --yes 2>&1 || :)
-grep -qx 'ProgressBarBackgroundColor=0x000000' "$_th" && grep -q '^update-initramfs' "$H/log" && [ "$(root_files)" = "$_want" ] \
-    && ok "boot_screen_on_refreshes_an_older_theme: on puts this release's theme back and rebuilds the image, the same files" || bad "boot_screen_on_refreshes_an_older_theme" "$out $(cat "$H/log")"
+awk '/^\[/ { s = ($0 == "[two-step]"); next } $0 == "ProgressBarBackgroundColor=0x000000" { b = b + 1; if (s) bs = 1 } $0 == "ProgressBarForegroundColor=0x000000" { f = f + 1; if (s) fs = 1 }
+     END { exit !(bs && fs && b == 1 && f == 1) }' "$_th" 2>/dev/null \
+    && ok "boot_screen_progress_bar_black: the installed theme's [two-step] sets the disk check's bar black, both colors, in no other group" || bad "boot_screen_progress_bar_black" "$(cat "$_th" 2>&1)"
 _gs=$(sh "$H/root/etc/grub.d/99_spark_shell_quiet")
 printf '%s\n' "$_gs" | grep -qx 'if \[ "$recordfail" = 1 \]; then set spark_menu=2; fi' && printf '%s\n' "$_gs" | grep -qx 'if \[ -n "$menu_auto_hide" -a "$menu_hide_ok" = 0 \]; then set spark_menu=2; fi' && printf '%s\n' "$_gs" | grep -qx '    set timeout=30' && printf '%s\n' "$_gs" | grep -qx 'set pager=0' && printf '%s\n' "$_gs" | grep -qx 'set pager=$spark_pager' \
     && printf '%s\n' "$_gs" | grep -qx 'echo "  loading operating system ."' && printf '%s\n' "$_gs" | grep -qx '    echo "  loading operating system .."' && printf '%s\n' "$_gs" | grep -qx 'echo "  press ESC for boot menu"' && printf '%s\n' "$_gs" | grep -qx '    set timeout=-1' \

@@ -29,7 +29,8 @@ also at boot. On a Mac it sets a terminal profile instead.
 lines, "loading operating system" in the system's language, for two
 seconds at the top left, then black until the login screen. It holds
 no name of the system or the machine. Press Esc on the black to see
-the messages; updates at startup show their own progress. A computer
+the messages; updates at startup show their own progress. A disk check
+can keep the screen black for minutes; leave the computer on. A computer
 with an encrypted disk or a serial console keeps the plain quiet boot.
 
 Each of these says what it will change and asks first. `--dry-run`
