@@ -155,7 +155,8 @@ grub_mkconfig() {   # grub_mkconfig SHAPE -> the family's own rebuild of grub.cf
 pending_has() { grep -qx "$1" "$REBUILD" 2>/dev/null; }
 pending_add() { pending_has "$1" && return 0; mkdir_private "$STATE_DIR"; printf '%s\n' "$1" >> "$REBUILD"; }
 pending_drop() { [ -f "$REBUILD" ] || return 0; grep -vx "$1" "$REBUILD" > "$TMP/pending" || true; if [ -s "$TMP/pending" ]; then cp "$TMP/pending" "$REBUILD"; else rm -f "$REBUILD"; fi; }
-boot_rebuild() {   # boot_rebuild grub|uki|image -- update-grub, mkinitcpio -P or the family's own image rebuild as root; the pending mark goes when it held
+boot_rebuild() {   # boot_rebuild grub|uki|image [screen] -- the screen stays pending until the image and menu pass readback
+    _defer=${2:-}
     case $1 in
         grub) _bg=$(grub_mkconfig "$(boot_shape system)")
             # shellcheck disable=SC2086   # the family's command and its words
@@ -167,7 +168,7 @@ boot_rebuild() {   # boot_rebuild grub|uki|image -- update-grub, mkinitcpio -P o
         *) set -- uki mkinitcpio -P ;;
     esac
     _kind=$1; shift
-    if root_do "$@" >/dev/null 2>&1; then pending_drop "$_kind"; return 0; fi
+    if root_do "$@" >/dev/null 2>&1; then [ "$_defer" = screen ] || pending_drop "$_kind"; return 0; fi
     row todo quiet "boot: $* failed -- spark-shell on runs it again"; acting=0; return 1
 }
 boot_quiet() {   # boot_quiet SHAPE -- is every trace of a quiet boot in place?
@@ -414,8 +415,8 @@ fedora_off() {   # the recorded words out of every entry, checked as on checks; 
 boot_left() {   # boot_left on|off -- the boot left as it is, and the command to change it
     row todo quiet "$(tl 'boot: not updated -- spark-shell quiet boot %s' "$1")"; acting=0
 }
-boot_rebuilt() {   # boot_rebuilt grub|uki -- the rebuild, and for GRUB its artifact read back: grub.cfg carries the line (Fedora: every boot entry its words)
-    boot_rebuild "$1" || return 1
+boot_rebuilt() {   # boot_rebuilt grub|uki [screen] -- the rebuild, and for GRUB its artifact read back: grub.cfg carries the line (Fedora: every boot entry its words)
+    boot_rebuild "$@" || return 1
     [ "$1" = grub ] || return 0
     _rs=$(boot_shape system)
     if [ "$_rs" = fedora ]; then fedora_words_in && return 0
@@ -1153,8 +1154,8 @@ screen_apply() {   # screen_apply SHAPE [shared] -- false on refusal, before any
     screen_put "$_slang" "$_swords" "$_sfam" || { screen_undo "$1" "$_sold" kept; errs_off; return 0; }
     _sbad="$(tl 'boot screen: the rebuild failed, all put back')"
     _sim=0
-    if boot_rebuild image && _sim=1 && images_ours "$_sfam" && boot_rebuilt grub; then   # the image read back: our theme in it
-        grub_holds && { crypt_seen_put; ok quiet "$(tl 'boot: the boot screen after a reboot (Esc in the first 2 seconds opens the menu)')"; return 0; }
+    if boot_rebuild image screen && _sim=1 && images_ours "$_sfam" && boot_rebuilt grub screen; then   # the image read back: our theme in it
+        grub_holds && { pending_drop image; pending_drop grub; crypt_seen_put; ok quiet "$(tl 'boot: the boot screen after a reboot (Esc in the first 2 seconds opens the menu)')"; return 0; }
         _sbad="$(tl "boot screen: GRUB's new menu failed its check, all put back")"
     fi
     rm -f "$TMP/screen.redo"; [ "$_sim" = 0 ] || screen_built "$_sfam" > "$TMP/screen.redo" 2>/dev/null || :   # the images on wrote: rebuilt without our files and read back
@@ -1168,25 +1169,33 @@ screen_apply() {   # screen_apply SHAPE [shared] -- false on refusal, before any
 boot_owned() {   # root's own, never a link or writable by others; tests run root_do as the fixture's owner
     root_do test ! -L "$1" && root_do test -O "$1" && root_do ls -ldn "$1" | awk 'substr($1,6,1)=="-" && substr($1,9,1)=="-" {ok=1} END {exit !ok}'
 }
+grub_keep() {   # the prior menu can predate the screen or be absent on an interrupted first setup
+    ! root_exists "$_menu" && return 0
+    root_do test -f "$_menu" && root_do cp "$_menu" "$_keep/menu.tmp" && root_do mv "$_keep/menu.tmp" "$_keep/grub.cfg"
+}
 grub_recover() {   # a power cut may leave the last good menu beside the new one
     boot_owned "$_keep" && root_do test -d "$_keep" || return 1
+    if root_exists "$_keep/menu.tmp"; then boot_owned "$_keep/menu.tmp" && root_do rm -f "$_keep/menu.tmp" || return 1; fi
     root_do test ! -L "$_keep/grub.cfg" || return 1
     if root_exists "$_keep/grub.cfg"; then
         boot_owned "$_keep/grub.cfg" && root_do test -f "$_keep/grub.cfg" || return 1
         if grub_holds "$_menu"; then root_do rm -f "$_keep/grub.cfg" || return 1
-        else grub_holds "$_keep/grub.cfg" && root_do mv -f "$_keep/grub.cfg" "$_menu" || return 1; fi
+        else root_do mv -f "$_keep/grub.cfg" "$_menu" || return 1; fi
     fi
     _saved_extras=$(screen_extras all) || return 1
-    screen_copies leftover && root_do rmdir "$_keep"
+    if root_exists "$_copies"; then
+        boot_owned "$_copies" && root_do test -d "$_copies" && screen_copies leftover "$_copies" && root_do rmdir "$_copies" || return 1
+    fi
+    screen_copies leftover "$_keep" && root_do rmdir "$_keep"
 }
-screen_copies() {   # keep|back|drop|leftover -- the files a renewal replaces, beside the kept menu
+screen_copies() {   # keep|back|drop|leftover DIR -- save Unix modes on the root disk even when /boot is FAT
     if [ "$1" = keep ]; then
         root_do test ! -L "$ROOT/$SCREEN_DIR" || return 1
         if root_exists "$ROOT/$SCREEN_DIR"; then boot_owned "$ROOT/$SCREEN_DIR" && root_do test -d "$ROOT/$SCREEN_DIR" || return 1; fi
     fi
     _ix=0
     for _item in "$SCREEN_GRUB" "$PLY_CONF" "$SCREEN_DIR"/spark-shell-quiet.plymouth "$SCREEN_DIR"/entry.png "$SCREEN_DIR"/bullet.png "$SCREEN_DIR"/throbber-0001.png "$SCREEN_DIR"/lock.png $_saved_extras; do
-        _ix=$((_ix + 1)); _save=$_keep/screen.$_ix
+        _ix=$((_ix + 1)); _save=$2/screen.$_ix
         case $1 in
             keep)
                 root_exists "$ROOT/$_item" || continue
@@ -1196,34 +1205,35 @@ screen_copies() {   # keep|back|drop|leftover -- the files a renewal replaces, b
             drop) set -- "$@" "$_save" ;;
         esac
     done
-    if [ "$1" = drop ]; then shift; root_do rm -f "$@"; fi
+    if [ "$1" = drop ]; then shift 2; root_do rm -f "$@"; fi
 }
 screen_renew() {   # after a failed renewal, keep the account's choice and retry the image at the next on
     pending_add image
-    screen_put "$_slang" "$_swords" "$_sfam" renew && boot_rebuild image && images_ours "$_sfam"
+    screen_put "$_slang" "$_swords" "$_sfam" renew && boot_rebuild image screen && images_ours "$_sfam"
 }
-grub_refresh() {   # keep the validated menu beside it, never in the account's temporary files
+grub_refresh() {   # keep the previous menu beside it and check only the new one
     _menu=$(grub_cfg "$1") || return 1
-    _keep=$_menu.spark-shell-keep
+    _keep=$_menu.spark-shell-keep; _copies=$ROOT/etc/.spark-shell-boot-keep
     root_do test ! -L "$_menu" && root_do test ! -L "$_keep" || return 1
     ! root_exists "$_keep" || grub_recover || return 1
-    root_do test -f "$_menu" && grub_holds "$_menu" || return 1
     if [ "${2:-}" = renew ]; then _saved_extras=$(screen_extras "$_sfam") || return 1; fi
     root_do mkdir -m 0700 "$_keep" 2>/dev/null || return 1
+    if [ "${2:-}" = renew ]; then root_do mkdir -m 0700 "$_copies" 2>/dev/null || { root_do rmdir "$_keep"; return 1; }; fi
     _held=1
-    if root_do cp -p "$_menu" "$_keep/grub.cfg" && { [ "${2:-}" != renew ] || screen_copies keep; }; then
+    if grub_keep && { [ "${2:-}" != renew ] || screen_copies keep "$_copies"; }; then
         pending_add grub; plain_keep "$1"
-        if plain_put "$1" && { [ "${2:-}" != renew ] || screen_renew; } && boot_rebuilt grub && grub_holds "$_menu"; then _held=0
+        if plain_put "$1" && { [ "${2:-}" != renew ] || screen_renew; } && boot_rebuilt grub screen && grub_holds "$_menu"; then _held=0
         else
-            pending_add grub
-            root_do mv -f "$_keep/grub.cfg" "$_menu" || root_stop "$_menu"
-            if [ "${2:-}" = renew ]; then screen_copies back; pending_add image; fi
+            if root_exists "$_keep/grub.cfg"; then root_do mv -f "$_keep/grub.cfg" "$_menu" || root_stop "$_menu"; fi
+            if [ "${2:-}" = renew ]; then screen_copies back "$_copies"; pending_add image; fi
             plain_restore "$1"; [ "$1" != fedora ] || fedora_back
         fi
     fi
-    [ "${2:-}" != renew ] || screen_copies drop || return 1
-    root_do rm -f "$_keep/grub.cfg" && root_do rmdir "$_keep" || return 1
-    return "$_held"
+    if [ "${2:-}" = renew ]; then screen_copies drop "$_copies" && root_do rmdir "$_copies" || return 1; fi
+    root_do rm -f "$_keep/menu.tmp" "$_keep/grub.cfg" && root_do rmdir "$_keep" || return 1
+    [ "$_held" = 0 ] || return 1
+    [ "${2:-}" != renew ] || pending_drop image
+    pending_drop grub
 }
 grub_holds() {   # the new grub.cfg holds our part exactly once and passes GRUB's own script check
     _gc=${1:-}

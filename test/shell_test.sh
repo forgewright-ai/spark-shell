@@ -3977,10 +3977,43 @@ rm -f "$H/twice"; : > "$H/log"; L quiet boot on --yes >/dev/null 2>&1 || :
 # Power cut after writing a bad menu, before putting the good one back.
 _menu=$H/root/boot/grub/grub.cfg; _keep=$_menu.spark-shell-keep
 mkdir -m 0700 "$_keep"; cp -p "$_menu" "$_keep/grub.cfg"; cp "$_menu" "$H/good"
+_copies=$H/root/etc/.spark-shell-boot-keep; mkdir -m 0700 "$_copies"; cp "$sd/bullet.png" "$_copies/screen.5"
 echo broken > "$_menu"; echo grub > "$HOME/.local/state/spark-shell/boot-rebuild"; : > "$H/log"
 out=$(L quiet boot on --yes 2>&1 || :)
-cmp -s "$H/good" "$_menu" && [ ! -e "$_keep" ] && [ "$(rebuilds)" = update-grub ] && [ ! -e "$HOME/.local/state/spark-shell/boot-rebuild" ] \
+cmp -s "$H/good" "$_menu" && [ ! -e "$_keep" ] && [ ! -e "$_copies" ] && [ "$(rebuilds)" = update-grub ] && [ ! -e "$HOME/.local/state/spark-shell/boot-rebuild" ] \
     && ok "quiet boot on recovers the kept GRUB menu after an interrupted refresh" || bad "interrupted menu" "$out $(rebuilds)"
+# A first setup stopped during the image rebuild. The distro menu is still the one to keep until ours passes.
+screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :
+_menu=$H/root/boot/grub/grub.cfg; _pending=$HOME/.local/state/spark-shell/boot-rebuild
+echo 'linux /vmlinuz' > "$_menu"; cp "$_menu" "$H/original"; printf 'image\ngrub\n' > "$_pending"
+: > "$H/twice"; : > "$H/log"; out=$(L on --yes 2>&1 || :)
+cmp -s "$H/original" "$_menu" && grep -qx update-grub "$H/log" && grep -qx grub "$_pending" && left_row "$out" on \
+    && ok "a failed retry keeps the previous GRUB menu without a boot screen section" || bad "previous menu" "$out $(rebuilds)"
+rm -f "$H/twice"; : > "$H/log"; out=$(L on --yes 2>&1 || :)
+grep -qx 'update-initramfs -u' "$H/log" && grep -qx update-grub "$H/log" && grep -q '99_spark_shell_quiet' "$_menu" \
+    && [ ! -e "$_pending" ] && qrow | grep -q '^ok .*the boot screen' \
+    && ok "on finishes a first boot screen setup interrupted before the menu rebuild" || bad "interrupted setup" "$out $(rebuilds)"
+# A kernel update rebuilt the menu while our script was gone.
+screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :
+_menu=$H/root/boot/grub/grub.cfg; _script=$H/root/etc/grub.d/99_spark_shell_quiet
+rm -f "$_script"; "$H/lx/update-grub"; : > "$H/log"; out=$(L quiet boot on --yes 2>&1 || :)
+[ -x "$_script" ] && grep -q '99_spark_shell_quiet' "$_menu" && grep -qx update-grub "$H/log" && qrow | grep -q '^ok .*the boot screen' \
+    && ok "quiet boot on restores a missing GRUB script and its missing menu section" || bad "missing script and section" "$out $(rebuilds)"
+rm -f "$_menu"; echo grub > "$HOME/.local/state/spark-shell/boot-rebuild"; : > "$H/log"; out=$(L quiet boot on --yes 2>&1 || :)
+grep -q '99_spark_shell_quiet' "$_menu" && grep -qx update-grub "$H/log" && [ ! -e "$HOME/.local/state/spark-shell/boot-rebuild" ] \
+    && ok "quiet boot on completes a pending rebuild with no previous menu" || bad "absent menu" "$out $(rebuilds)"
+# Observe both pending marks at the last readback, on first install and renewal.
+screen_fixture; _pending=$HOME/.local/state/spark-shell/boot-rebuild
+printf '#!/bin/sh\ngrep -qx image "%s" && grep -qx grub "%s" && echo pending >> "%s/checks"\nexit 0\n' "$_pending" "$_pending" "$H" > "$H/lx/grub-script-check"
+L quiet boot on --yes >/dev/null 2>&1 || :; echo image > "$_pending"; out=$(L quiet boot on --yes 2>&1 || :)
+[ "$(grep -c '^pending$' "$H/checks" 2>/dev/null || :)" = 2 ] && [ ! -e "$_pending" ] && qrow | grep -q '^ok .*the boot screen' \
+    && ok "the image and GRUB stay pending until the new menu passes its check" || bad "early completion" "$out"
+# Like a vfat ESP, /boot cannot preserve the modes of files from /etc or /usr.
+screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :
+printf '#!/bin/sh\nif [ "$1" = -p ]; then case $3 in %s/root/boot/*) exit 1 ;; esac; fi\nexec /bin/cp "$@"\n' "$H" > "$H/lx/cp"; chmod +x "$H/lx/cp"
+printf 'old picture\n' > "$sd/bullet.png"; : > "$H/log"; out=$(L quiet boot on --yes 2>&1 || :)
+cmp -s "$REPO/asset/boot/bullet.png" "$sd/bullet.png" && grep -qx update-grub "$H/log" && [ ! -e "$H/root/etc/.spark-shell-boot-keep" ] \
+    && qrow | grep -q '^ok .*the boot screen' && ok "quiet boot on renews the screen when /boot cannot preserve file modes" || bad "vfat boot" "$out $(rebuilds)"
 # not whole, and still there with BOOT_SCREEN=no
 screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :; rm -f "$sd/bullet.png"
 [ "$(qrow)" = "FAIL   quiet        login loud, boot quiet, the boot screen not whole -- spark-shell on (sudo once)" ] && ok "check_row_not_whole: a picture gone" || bad "check_row_not_whole" "$(qrow)"
