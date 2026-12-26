@@ -247,7 +247,10 @@ def run(d, job, kind, args):
         rec.update(state='done', made=out['made'], files=out['files'])
     except Stopped:
         rec.update(state='stopped', why=why[0] if why else '')
-        sweep_partial(d, rec)   # a stop in the instant its work folder was made: no one had its name yet to remove it
+        try:
+            sweep_partial(d, rec)   # a stop in the instant its work folder was made: no one had its name yet to remove it
+        except OSError:
+            pass   # a folder that cannot be listed any more: it was stopped all the same, and the record says so
     except archive.Refused as e:
         rec.update(state='failed', why=e.line())
     except Exception as e:   # noqa: BLE001  a job ends in a state, whatever the archive did

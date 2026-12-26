@@ -4774,6 +4774,12 @@ class ArchiveJobs(unittest.TestCase):
         self.stopped("a stop Python drops, a keep", "keep", "Dawn", (folder, "dawn", command, "one:100", "two:900"), folder,
                      ready=lambda: (self.root / "begun").exists())
 
+    def test_a_stop_is_said_though_its_folder_cannot_be_listed_any_more(self):
+        """The folder is swept once after a stop: one that cannot be read then must not take the record's "stopped" with it."""
+        path = self.archive(8 << 20)
+        self.stopped("a stop whose folder cannot be listed", "extract", path.name, (path, self.work), self.work,
+                     "def sweep_partial(d, rec):\n    raise PermissionError(13, 'Permission denied', rec['where'])\narchive_job.sweep_partial = sweep_partial\n")
+
     def test_a_stop_right_after_the_work_folder_is_made_leaves_none(self):
         """The folder is there before the job has its name to remove it by: 37 of 1200 stops at that instant left one."""
         path = self.archive(8 << 20)
