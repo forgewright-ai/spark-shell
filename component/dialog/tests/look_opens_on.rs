@@ -343,6 +343,12 @@ fn export_palette_lit_lists_its_formats_in_the_pane() {
 fn wallpapers_rows_say_view_on_enter_and_nothing_under_the_poster() {
     // group five: Enter views a screen's wallpaper, in F3's word, with no second key for one job; no palette line
     let mut a = landed("wallpaper", "spark-shell://theme/rows/art/rose-pine");
+    // the picture the dialog asked for has landed, as it has on a person's screen
+    let uri = "spark-shell://theme/preview/rose-pine".to_string();
+    a.files.peek = Some(spark_dialog::files::Peek {
+        uri: uri.clone(),
+        page: spark_dialog::preview::page(&uri, "{\"title\": \"landscape screen\"}"),
+    });
     let (w, h) = (1920.0, 1080.0);
     a.pane_fits = scene::splits(&M, w);
     a.wide = scene::wide(&M, w);
@@ -350,6 +356,10 @@ fn wallpapers_rows_say_view_on_enter_and_nothing_under_the_poster() {
     let said: Vec<String> = words(&frame(&mut a, w, h)).into_iter().map(|(t, ..)| t).collect();
     assert!(said.iter().any(|t| t == "view"), "{said:?}");
     assert!(!said.iter().any(|t| t == "open" || t == "F3" || t.starts_with("Palette")), "{said:?}");
+    // the key row, which a poster page's actions repeat: view on Enter, no F3 beside it
+    let places = a.key_places(1).expect("the key row");
+    assert_eq!(places.enter.word, "view");
+    assert_ne!(places.third.key, "F3");
 }
 
 #[test]

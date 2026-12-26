@@ -610,6 +610,11 @@ pub fn verb_of(tool: &str) -> &'static str {
 }
 
 /// A step's words before the person's language: the provider's own, else its verb; a page shown is "view".
+/// One of wallpaper's screens, a row that is only a picture to see: Enter views it, and F3 says nothing more.
+pub(crate) fn wall_screen(r: &model::Row) -> bool {
+    r.id.starts_with("theme:art:") && r.page.is_some() && r.tool.is_none() && r.children.is_none()
+}
+
 /// A step that shows its row's page (a window's, a saved layout's, a volume's): its key is F3, as a page's is.
 pub(crate) fn view_step(call: &Call) -> bool {
     call.said.as_deref() == Some("view") && call.children.is_some()
@@ -10198,6 +10203,8 @@ impl App {
             // a muted setting: its Enter dimmed with its change (rule B 5)
             Some(r) if muted_setting(r) => None,
             Some(r) if in_values && r.tool.is_some() => Some(spark_theme::lang::trc("hint", "choose")),
+            // wallpaper's screens: Enter views the picture (group five, the words file)
+            Some(r) if wall_screen(r) => self.enter_word(r),
             Some(r) if rows_page || opens => match kind {
                 Some(RowKind::Goes | RowKind::Does | RowKind::Text | RowKind::Switch) => self.enter_word(r),
                 // a fact Enter acts on: the firewall's last state, which Enter reads
@@ -10243,6 +10250,7 @@ impl App {
                 if !changes
                     && !self.cfg.keys.label(HintKey::View).is_empty()
                     && (crate::appearance::candidate(self).is_some() || (crate::appearance::device(&self.view) && self.lit_has_page()))
+                    && !self.lit_row().is_some_and(|(_, r)| wall_screen(&r))
                 {
                     places.third = chip("view", HintKey::View);
                 } else if !changes && !places.third.live {
@@ -10257,6 +10265,9 @@ impl App {
                         places.actions.key.clear();
                     }
                 }
+            } else if !changes && self.lit_view_step().is_some() && !self.cfg.keys.label(HintKey::View).is_empty() {
+                // a window's or a layout's page is its view step: F3, named here (group five)
+                places.third = chip("view", HintKey::View);
             } else if !changes && !places.third.live && (places.third.actions.is_empty() || places.third.actions == [HintKey::Left, HintKey::Right]) {
                 places.third.key.clear();
             }
@@ -11499,7 +11510,7 @@ impl App {
         let word = if r.pick.is_some() && r.switch.is_none() {
             // a file to choose from the files' page (v0.174.1)
             "choose".to_string()
-        } else if r.id.starts_with("theme:art:") && r.page.is_some() && r.tool.is_none() && r.children.is_none() {
+        } else if wall_screen(r) {
             // wallpaper's screens, each only a picture to see (group five, the words file): Enter views it in the
             // word F3 has elsewhere (enter_said makes a view "open" where a page opens too)
             return Some(spark_theme::lang::trc("hint", "view"));

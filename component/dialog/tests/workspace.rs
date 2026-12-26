@@ -530,6 +530,10 @@ fn a_windows_view_is_f3_and_its_row_says_no_line_at_the_foot() {
     assert_eq!(app.selected_line(), None);
     let hint = app.hint();
     assert!(hint.windows(2).any(|p| p[0].0.trim() == "View" && p[1].0 == "F3"), "{hint:?}");
+    app.pixels = true;
+    app.framed = true;
+    let places = app.key_places(1).expect("the framed key row");
+    assert_eq!((places.third.word.as_str(), places.third.key.as_str()), ("view", "F3"));
     app.hint_key(HintKey::View);
     assert_eq!(app.view, View::Folder(0, "spark-shell://window/rows/window/21".into()));
 }

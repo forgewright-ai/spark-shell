@@ -79,7 +79,8 @@
   across the top, the rows under it and the lit row's actions beside
   them.
 - At full screen a screen's resolution lists its sizes in the pane, and
-  terminal palette's export lists its five formats there.
+  terminal palette's export lists its five formats there. A screen of
+  one size states it, with no list to open.
 - A layout's page speaks your language and names F2 for rename.
   Wallpaper's screens say view on Enter, and the palette line under
   its poster is gone.

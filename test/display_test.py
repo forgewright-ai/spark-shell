@@ -397,6 +397,13 @@ class Display(unittest.TestCase):
         keep = (lambda r: r["id"].endswith(":resolution")) if only == "resolution" else (lambda r: not r["id"].endswith(":resolution"))
         return walk_controls(self, p, "display", page=lambda: [r for r in p.rows(uri)["rows"] if keep(r)])
 
+    def test_a_screen_of_one_size_states_it(self):
+        # one size: a fact, no list of one to open (group five)
+        self.put(screen("eDP-1", "BOE", "0x0BCA", "", more=((1920, 1080, 48000),)))
+        with Provider(self) as p:
+            res = next(r for r in p.rows(ROWS + "/screen/eDP-1")["rows"] if r["text"] == "resolution")
+        self.assertEqual((res["row_kind"], res["muted"], res["columns"], res.get("children"), res.get("step")), ("fact", True, ["1920x1080"], None, None))
+
     def test_a_screens_resolution_sets_from_its_pick_as_home_sets_it(self):
         # its sizes come with it (group five): one picked as home picks it, kept through its trial, read back
         self.put(screen("HDMI-A-1", "Example", "T24i-30", "2", more=((1280, 720, 60000),)))
