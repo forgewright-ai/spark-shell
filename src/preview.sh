@@ -35,9 +35,10 @@ files_launch() {   # files_launch PATH [--reveal] -- lib/launch.py, the one way 
 }
 files_named_kind() {   # files_named_kind NAME -> program or package by the ending (lib/launch.py's lists, files.sh's kindof), else nothing
     case $(printf '%s' "$1" | tr 'A-Z' 'a-z') in
-        *.run|*.appimage|*.jar|*.desktop|*.exe|*.msi|*.bat) echo program ;;
-        *.command) [ "$OS" != Darwin ] || echo program ;;
+        *.run|*.appimage|*.jar|*.desktop|*.exe|*.msi|*.bat|*.lnk|*.com|*.scr|*.cmd|*.pif|*.vbs|*.hta|*.ps1) echo program ;;
+        *.command|*.terminal|*.tool|*.fileloc|*.inetloc|*.scptd) [ "$OS" != Darwin ] || echo program ;;
         *.deb|*.rpm|*.xbps) echo package ;;
+        *.pkg|*.mpkg) [ "$OS" != Darwin ] || echo package ;;
     esac
 }
 files_launched_view() { jq -er '.view // empty' "$TMP/open.result" 2>/dev/null; }   # -> the path launch.py gave home's view, false when it opened or said no

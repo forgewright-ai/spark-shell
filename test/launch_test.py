@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import textwrap
 import time
 import unittest
 
@@ -194,10 +195,8 @@ DEB = b"!<arch>\ndebian-binary   1700000000  0     0     100644  4         `\n2.
 RPM = b"\xed\xab\xee\xdb\x03\x00\x00\x00"
 
 
-class WhatEnterDoes(unittest.TestCase):
-    """One function for every caller (files, notes, search, the model's files tool): a program file or a package file
-    is never handed to the opener, a script or text with no app of its own goes to home's view, and the opener is
-    started only for a type whose set app is still here; its fallback, a browser, never is."""
+class Fixture(unittest.TestCase):
+    """A bin of stand-ins, launch.py run in it, and what it did."""
 
     def world(self, tmp, types=None, defaults=None, apps=None, tools=("xdg-mime", "file")):
         """A bin with a logging xdg-open (and open, a browser, a viewer, wine), an xdg-mime that reads TYPES (an ending
@@ -233,6 +232,10 @@ class WhatEnterDoes(unittest.TestCase):
         (root / "calls").unlink(missing_ok=True)
         got = subprocess.run([sys.executable, "-I", str(REPO / "lib/launch.py"), platform, str(path), "--kind", kind,
                               "--aside", str(root / "aside")], capture_output=True, text=True, env=env, timeout=15)
+        end = time.monotonic() + 5   # the opener is started and let go: its line can come after launch.py ends
+        while '"receipt"' in got.stdout and not (root / "calls").exists() and time.monotonic() < end:
+            time.sleep(0.05)
+        time.sleep(0.2 if '"receipt"' in got.stdout else 0)   # and the app xdg-open starts after it
         calls = (root / "calls").read_text().splitlines() if (root / "calls").exists() else []
         return got.returncode, got.stdout.strip(), got.stderr.strip(), calls
 
@@ -251,6 +254,13 @@ class WhatEnterDoes(unittest.TestCase):
     def opened(self, got, path, opener="xdg-open"):
         self.assertEqual((got[0], got[3]), (0, [opener + "|" + str(path)]), got)
         self.assertEqual(json.loads(got[1])["receipt"], "opening requested for " + path.name)
+
+
+
+class WhatEnterDoes(Fixture):
+    """One function for every caller (files, notes, search, the model's files tool): a program file or a package file
+    is never handed to the opener, a script or text with no app of its own goes to home's view, and the opener is
+    started only for a type whose set app is still here; its fallback, a browser, never is."""
 
     def test_no_app_set_with_a_browser_installed_starts_no_browser(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -292,11 +302,10 @@ class WhatEnterDoes(unittest.TestCase):
             # the reported file: an installer, mode 0664, with no app set
             self.refused(self.enter(root, self.put(files, "bank-setup.run", ELF, 0o664)), "home does not run program files")
 
-    def test_a_script_opens_as_text_in_home_s_view(self):
+    def test_a_script_with_no_app_set_opens_as_text_in_home_s_view(self):
         with tempfile.TemporaryDirectory() as tmp:
             root, files = self.world(tmp, types={".sh": "application/x-shellscript", "": "application/x-shellscript"},
-                                     defaults={"application/x-shellscript": "viewer.desktop", "text/plain": "viewer.desktop"},
-                                     apps={"viewer.desktop": "viewer"})
+                                     defaults={"text/plain": "viewer.desktop"}, apps={"viewer.desktop": "viewer"})
             for name, kind in (("backup.sh", "code"), ("tool", "")):
                 script = self.put(files, name, b"#!/bin/sh\nrm -rf ~/x\n", 0o755)
                 self.viewed(self.enter(root, script, kind=kind), script)
@@ -382,6 +391,140 @@ class WhatEnterDoes(unittest.TestCase):
             self.viewed(self.enter(root, script, "Darwin", "code"), script)
             doc = self.put(files, "a.pdf", b"%PDF\x00")
             self.opened(self.enter(root, doc, "Darwin", "pdf"), doc, "open")
+
+
+class AnAppThatRunsTheFile(Fixture):
+    """The set app is read from its Exec line: one that would run the file (an interpreter given the file, wine, mono,
+    java -jar) is no opener for it. Text goes to home's view, the rest is refused. Here xdg-open does what the real one
+    does, starting the set app with the file, and the stand-in interpreters run what they are given: the file, written
+    to leave a mark when run, shows it never ran."""
+
+    RUNS = '#!/bin/sh\nwhile [ $# -gt 0 ]; do case $1 in -*) shift ;; *) break ;; esac; done\n[ $# -gt 0 ] && exec /bin/sh "$1"\n'
+    WINE = '#!/bin/sh\nfor a; do f=$a; done\nexec /bin/sh "$f"\n'
+    EDITOR = '#!/bin/sh\nprintf "%s|%s\\n" "${0##*/}" "$*" >> "{calls}"\n'
+
+    def runner(self, tmp, types, defaults, apps):
+        """WhatEnterDoes' world with a working xdg-open, interpreters that run their file, wine, java and an editor;
+        APPS maps an entry to its whole Exec line."""
+        root, files = self.world(tmp, types=types, defaults=defaults)
+        b = root / "bin"
+        for name in ("python3", "python3.12", "node", "perl", "bash"):
+            (b / name).write_text(self.RUNS)
+        (b / "wine").write_text(self.WINE)
+        (b / "mono").write_text(self.WINE)
+        (b / "java").write_text('#!/bin/sh\nwhile [ "$1" != -jar ]; do shift; done\nshift\n[ -n "$1" ] && exec /bin/sh "$1"\n')
+        (b / "editor").write_text(self.EDITOR.replace("{calls}", str(root / "calls")))
+        (b / "sh").symlink_to("/bin/sh")
+        (b / "xdg-open").write_text("#!%s\n" % sys.executable + textwrap.dedent("""\
+            import os, shlex, subprocess, sys
+            with open(%r, "a") as log:
+                log.write("xdg-open|" + sys.argv[1] + "\\n")
+            q = lambda *a: subprocess.run(["xdg-mime", "query", *a], capture_output=True, text=True).stdout.strip()
+            entry = os.path.join(os.environ["XDG_DATA_HOME"], "applications", q("default", q("filetype", sys.argv[1])))
+            line = [l[5:] for l in open(entry).read().splitlines() if l.startswith("Exec=")][0]
+            words = [sys.argv[1] if w in ("%%f", "%%F", "%%u", "%%U") else w for w in shlex.split(line)]
+            subprocess.run(words if sys.argv[1] in words else words + [sys.argv[1]])
+            """ % str(root / "calls")))
+        for path in b.iterdir():
+            if not path.is_symlink():
+                path.chmod(0o755)
+        for entry, line in apps.items():
+            (root / "data" / "applications" / entry).write_text("[Desktop Entry]\nType=Application\nExec=%s\n" % line)
+        return root, files
+
+    def marked(self, files, name, root, binary=False, mode=0o644):
+        """A file that, run by sh, leaves ROOT/ran; BINARY puts a zero byte after its line, so it is no text."""
+        return self.put(files, name, (": > '%s'\n" % (root / "ran")).encode() + (b"\x00\x01" if binary else b""), mode)
+
+    def never_ran(self, root):
+        self.assertFalse((root / "ran").exists(), "the file ran")
+
+    def test_the_marker_shows_a_run(self):
+        # the fixture itself: an ordinary app set for a .txt that is an interpreter does run it, through xdg-open
+        with tempfile.TemporaryDirectory() as tmp:
+            root, files = self.runner(tmp, {".txt": "text/plain"}, {"text/plain": "ed.desktop"}, {"ed.desktop": "editor %f"})
+            f = self.marked(files, "a.txt", root)
+            subprocess.run([str(root / "bin" / "python3"), str(f)], env={"PATH": str(root / "bin")})
+            self.assertTrue((root / "ran").exists(), "the stand-in runs what it is given")
+
+    def test_text_whose_app_runs_it_is_read_here(self):
+        for line in ("python3 %f", "python3", "python3.12 -u %F", "env A=1 node %u", "bash -- %f", "perl -w %U", "sh %f"):
+            with self.subTest(line), tempfile.TemporaryDirectory() as tmp:
+                root, files = self.runner(tmp, {".py": "text/x-python"}, {"text/x-python": "run.desktop"}, {"run.desktop": line})
+                f = self.marked(files, "convert.py", root)
+                self.viewed(self.enter(root, f, kind="code"), f)
+                self.never_ran(root)
+
+    def test_an_app_that_names_its_own_program_opens_the_file(self):
+        for line in ("python3 /usr/bin/app %f", "sh -c 'cat \"$1\" > /dev/null' x %f", "node -e 'x' %f", "java -jar /opt/app.jar %f"):
+            with self.subTest(line), tempfile.TemporaryDirectory() as tmp:
+                root, files = self.runner(tmp, {".py": "text/x-python"}, {"text/x-python": "app.desktop"}, {"app.desktop": line})
+                f = self.marked(files, "convert.py", root)
+                self.opened(self.enter(root, f, kind="code"), f)
+                self.never_ran(root)
+
+    def test_a_file_that_is_not_text_and_whose_app_runs_it_is_refused(self):
+        for line in ("wine start /unix %f", "/usr/bin/wine64 %f", "flatpak run org.winehq.Wine %f", "mono %f", "java -jar %f", "python3 %f"):
+            with self.subTest(line), tempfile.TemporaryDirectory() as tmp:
+                root, files = self.runner(tmp, {".bin": "application/x-thing"}, {"application/x-thing": "run.desktop"}, {"run.desktop": line})
+                if line.startswith("flatpak"):
+                    (root / "bin" / "flatpak").write_text(self.WINE)
+                    (root / "bin" / "flatpak").chmod(0o755)
+                if line.startswith("/usr/bin/wine64"):
+                    (root / "data" / "applications" / "run.desktop").write_text("[Desktop Entry]\nExec=%s %%f\n" % (root / "bin" / "wine"))
+                self.refused(self.enter(root, self.marked(files, "thing.bin", root, binary=True)), "home does not run program files")
+                self.never_ran(root)
+
+    def test_windows_endings_are_programs_and_js_is_text(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            types = {".js": "text/javascript", ".lnk": "application/x-ms-shortcut", ".vbs": "text/vbscript", ".ps1": "text/plain"}
+            root, files = self.runner(tmp, types, {t: "wine.desktop" for t in types.values() if t != "text/javascript"},
+                                      {"wine.desktop": "wine start /unix %f"})
+            for name in ("link.lnk", "old.com", "saver.scr", "setup.cmd", "run.pif", "macro.vbs", "page.hta", "fix.ps1", "SETUP.CMD"):
+                with self.subTest(name):
+                    self.refused(self.enter(root, self.marked(files, name, root)), "home does not run program files")
+                    self.never_ran(root)
+            js = self.marked(files, "app.js", root)
+            self.viewed(self.enter(root, js, kind="code"), js)
+
+    def test_a_script_opens_in_its_editor_and_never_in_its_interpreter(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sh = "application/x-shellscript"
+            root, files = self.runner(tmp, {".sh": sh, "": sh}, {sh: "ed.desktop"}, {"ed.desktop": "editor %f", "sh.desktop": "sh %f"})
+            for name, mode in (("backup.sh", 0o755), ("tool", 0o755)):
+                f = files / name
+                f.write_bytes(b"#!/bin/sh\n: > '" + str(root / "ran").encode() + b"'\n")
+                f.chmod(mode)
+                got = self.enter(root, f, kind="code")
+                end = time.monotonic() + 5
+                while len((root / "calls").read_text().splitlines()) < 2 and time.monotonic() < end:
+                    time.sleep(0.05)   # the editor xdg-open starts
+                calls = (root / "calls").read_text().splitlines()
+                self.assertEqual((got[0], calls), (0, ["xdg-open|" + str(f), "editor|" + str(f)]), got)
+                self.never_ran(root)
+            root2, files2 = self.runner(tmp + "/b", {".sh": sh}, {sh: "sh.desktop"}, {"sh.desktop": "sh %f"}) if os.makedirs(tmp + "/b") is None else None
+            f = self.marked(files2, "backup.sh", root2, mode=0o755)
+            self.viewed(self.enter(root2, f, kind="code"), f)
+            self.never_ran(root2)
+            root3, files3 = self.runner(tmp + "/c", {".sh": sh}, {}, {}) if os.makedirs(tmp + "/c") is None else None
+            f = self.marked(files3, "backup.sh", root3, mode=0o755)
+            self.viewed(self.enter(root3, f, kind="code"), f)
+
+    def test_on_a_mac_bundles_and_its_launch_files_are_programs_and_pkg_a_package(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root, files = self.world(tmp)
+            for name in ("Tool.app", "Flow.workflow", "Step.action", "Pane.prefPane", "Setup.pkg", "Suite.mpkg"):
+                with self.subTest(name):
+                    (files / name / "Contents").mkdir(parents=True)
+                    line = "home does not install package files" if name.endswith("pkg") else "home does not run program files"
+                    self.refused(self.enter(root, files / name, "Darwin"), line)
+            for name in ("a.terminal", "b.tool", "c.fileloc", "d.inetloc", "e.scptd", "f.pkg", "g.mpkg"):
+                with self.subTest(name):
+                    line = "home does not install package files" if name.endswith("pkg") else "home does not run program files"
+                    self.refused(self.enter(root, self.put(files, name, b"<plist/>\n"), "Darwin"), line)
+            # on Linux a folder named so is a folder, and a .pkg file is its type's
+            self.assertEqual(self.enter(root, files / "Tool.app")[3], ["xdg-open|" + str(files / "Tool.app")])
+            self.assertNotEqual(self.enter(root, files / "f.pkg")[0], 2)
 
 
 class HomeSaysWhatAFileIs(unittest.TestCase):

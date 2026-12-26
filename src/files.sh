@@ -183,8 +183,8 @@ files_rows_fmt() {   # files_rows_fmt GROUP FOLDERS [COUNTS] < files_stats' line
         function stamp(s,   d) { d = substr(s, 1, 4) substr(s, 6, 2) substr(s, 9, 2); if (substr(d, 1, 4) != year) return substr(d, 7, 2) " " mon[substr(d, 5, 2) + 0] " " substr(d, 1, 4); return when(d) " " substr(s, 12, 5) }   # a wide list: the date with the time, the year in place of the time for another year
         function kindof(n,   e) {   # what a file is, by its type: a word a person says, never a MIME type
             e = tolower(n); if (e !~ /\.[^.\/]+$/) return "file"; sub(/.*\./, "", e)
-            if (e ~ /^(run|appimage|jar|desktop|exe|msi|bat)$/ || (e == "command" && os == "Darwin")) return "program"   # never run by home (lib/launch.py)
-            if (e == "sh") return "script"; if (e ~ /^(deb|rpm|xbps)$/) return "package"
+            if (e ~ /^(run|appimage|jar|desktop|exe|msi|bat|lnk|com|scr|cmd|pif|vbs|hta|ps1)$/ || (e ~ /^(command|terminal|tool|fileloc|inetloc|scptd)$/ && os == "Darwin")) return "program"   # never run by home (lib/launch.py)
+            if (e == "sh") return "script"; if (e ~ /^(deb|rpm|xbps)$/ || (e ~ /^(pkg|mpkg)$/ && os == "Darwin")) return "package"
             if (e ~ /^(jpe?g|png|gif|webp|bmp|tiff?|svg|heic|heif|avif)$/) return "picture"
             if (e ~ /^(mp3|flac|wav|ogg|oga|opus|m4a|aac|aiff?|wma)$/) return "sound"
             if (e ~ /^(mp4|m4v|mkv|webm|mov|avi|wmv|ogv)$/) return "video"

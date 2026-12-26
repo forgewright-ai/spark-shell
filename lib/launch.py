@@ -5,8 +5,9 @@ selected where the file manager takes org.freedesktop.FileManager1); --url
 opens a web or mail address the caller has checked.
 
 What a file is decides first, for every caller (files, notes, search, the model's files tool): a program file or a
-package file is never handed to the opener, a script or text with no app of its own is shown in home's own view, and
-the opener is started only for a type whose set app is still on this machine; its fallback, a browser, never is.
+package file is never handed to the opener, nor a file to an app that would run it (its Exec line read); a script or
+text with no app of its own, or whose app runs it, is shown in home's own view; the opener is started only for a type
+whose set app is still on this machine and only shows the file; its fallback, a browser, never is.
 Exit 0 with {"receipt"} opened, 0 with {"view": PATH} for home's view, 2 refused for what it is, 1 nothing opened it;
 the line said on stderr."""
 import argparse
@@ -33,9 +34,18 @@ WAIT = 3.0
 # What a file is, read on Enter alone: never for a list or the row lit
 HEAD = 1 << 20              # the bytes read: a script holding a zero byte in them is a program with a payload
 TEXT = 128 << 10            # the view's own test (src/preview.sh, files_page_text): no zero byte in these
-PROGRAM_ENDINGS = (".run", ".appimage", ".jar", ".desktop", ".exe", ".msi", ".bat")
-MAC_PROGRAM_ENDINGS = (".command",)
+PROGRAM_ENDINGS = (".run", ".appimage", ".jar", ".desktop", ".exe", ".msi", ".bat", ".lnk", ".com", ".scr", ".cmd", ".pif",
+                   ".vbs", ".hta", ".ps1")
+MAC_PROGRAM_ENDINGS = (".command", ".terminal", ".tool", ".fileloc", ".inetloc", ".scptd")
+MAC_PROGRAM_FOLDERS = (".app", ".workflow", ".action", ".prefpane")   # a bundle: open starts it; browsing inside stays
 PACKAGE_ENDINGS = (".deb", ".rpm", ".xbps")
+MAC_PACKAGE_ENDINGS = (".pkg", ".mpkg")   # a file or a folder
+# an app that runs the file it is given (runs_file): the file goes no further
+INTERPRETER = re.compile(r"(sh|bash|dash|zsh|fish|python|perl|ruby|node|nodejs|php|lua|luajit|pwsh)[0-9.]*")
+MONO = re.compile(r"mono[0-9]*(-sgen)?")   # wine is any word naming it: wine64, wine-stable, a flatpak's org.winehq.Wine
+JAVA = re.compile(r"java[0-9.]*")
+FIELDS = ("%f", "%F", "%u", "%U")
+CODE_GIVEN = ("-c", "-e", "-E", "-m", "-r", "--command", "--eval", "-Command", "-EncodedCommand")   # the program is on the line
 PROGRAM_TYPES = {"application/x-executable", "application/x-pie-executable", "application/x-sharedlib",
                  "application/x-elf", "application/x-mach-binary", "application/vnd.appimage",
                  "application/x-iso9660-appimage", "application/x-java-archive", "application/java-archive",
@@ -67,8 +77,9 @@ def main():
         return 1
     program = "open" if args.platform == "Darwin" else "xdg-open"
     argv = [program, str(args.path)]
-    if not args.reveal and not args.path.is_dir():   # a folder is a folder whatever its name; reveal is not an open
-        what = decide(args.platform, args.path, args.kind)
+    bundle = args.platform == "Darwin" and args.path.is_dir() and args.path.name.lower().endswith(MAC_PROGRAM_FOLDERS + MAC_PACKAGE_ENDINGS)
+    if not args.reveal and (bundle or not args.path.is_dir()):   # a folder is a folder, a Mac's bundle aside; reveal is not an open
+        what = ("package" if args.path.name.lower().endswith(MAC_PACKAGE_ENDINGS) else "program") if bundle else decide(args.platform, args.path, args.kind)
         if what in ("program", "package"):
             print(tr("home does not run program files") if what == "program" else tr("home does not install package files"), file=sys.stderr)
             return 2
@@ -111,7 +122,7 @@ def decide(platform, path, kind):
     script_name = name.endswith(".sh")
     if name.endswith(endings):
         return "program"
-    if name.endswith(PACKAGE_ENDINGS):
+    if name.endswith(PACKAGE_ENDINGS + (MAC_PACKAGE_ENDINGS if platform == "Darwin" else ())):
         return "package"
     if (data.startswith(b"\x7fELF") or (data.startswith(b"MZ") and b"\0" in data[:1024]) or data[:4] in MACH_O
             or (platform == "Darwin" and data.startswith(b"\xca\xfe\xba\xbe"))):
@@ -127,17 +138,18 @@ def decide(platform, path, kind):
         return "package"
     scriptish = data.startswith(b"#!") or script_name
     text = head is not None and b"\0" not in data[:TEXT] and (kind in TEXT_KINDS or not data or scriptish or texty(path, kind))
-    if text and scriptish:
-        return "view"   # a script: never its type's app, which can be one that runs it
     if platform == "Darwin":
-        if text and os.access(path, os.X_OK) and "." not in name:
-            return "view"   # open would run it in a terminal
+        if text and (scriptish or (os.access(path, os.X_OK) and "." not in name)):
+            return "view"   # open could run it in a terminal, and its app cannot be read here
         return "open"
     if not has_xdg_mime():
-        return "open"   # nothing to ask: as before, the opener alone
-    if app_here(mime):
-        return "open"
-    return "view" if text else "none"
+        return "view" if text and scriptish else "open"   # nothing to ask: a script to home's view, the rest as before
+    app = set_app(mime)
+    if app is None:
+        return "view" if text else "none"
+    if runs_file(app):
+        return "view" if text else "program"   # its app would run it: text is read here, the rest refused
+    return "open"   # an app that shows it, a script's editor too
 
 
 def first_bytes(path):
@@ -165,12 +177,12 @@ def filetype(path):
     return ask(["xdg-mime", "query", "filetype", str(path)]).split(";")[0].strip().lower()
 
 
-def app_here(mime):
-    """True when an app is set for MIME and is still here: its .desktop file found and its program too. xdg-open run
-    for a set app whose file is gone falls back to a browser."""
+def set_app(mime):
+    """The Exec words of the app set for MIME when it is still here (its .desktop file found and its program too), else
+    None. xdg-open run for a set app whose file is gone falls back to a browser."""
     entry = ask(["xdg-mime", "query", "default", mime]).split(";")[0].strip() if mime else ""
     if not entry.endswith(".desktop") or "/" in entry or entry.startswith("."):
-        return False
+        return None
     home = os.environ.get("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local/share")
     dirs = [home] + [d for d in (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":") if d]
     names = [entry] + [entry.replace("-", "/", n) for n in range(1, entry.count("-") + 1)]   # a desktop id's dash can be a folder
@@ -179,11 +191,34 @@ def app_here(mime):
             f = os.path.join(d, "applications", n)
             if os.path.isfile(f):
                 return entry_runs(f)
-    return False
+    return None
+
+
+def runs_file(words):
+    """True when the app whose Exec WORDS these are runs the file it is given: wine or mono anywhere, java -jar with the
+    file, or an interpreter with the file's place (or none) right after its options. "python3 /usr/bin/app %f" and
+    "sh -c '...' x %f" name their own program and only show the file."""
+    names = [os.path.basename(w) for w in words]
+    if any("wine" in n.lower() or MONO.fullmatch(n) for n in names):
+        return True
+    for i, n in enumerate(names):
+        if JAVA.fullmatch(n) and "-jar" in words[i + 1:]:
+            after = words[words.index("-jar", i + 1) + 1:]
+            if not after or after[0] in FIELDS:
+                return True
+    if not INTERPRETER.fullmatch(names[0]):
+        return False
+    rest = words[1:]
+    while rest and rest[0].startswith("-") and rest[0] not in FIELDS:
+        if rest[0] in CODE_GIVEN:
+            return False
+        rest = rest[1:]
+    return not rest or rest[0] in FIELDS
 
 
 def entry_runs(path):
-    """True when the desktop entry at PATH is not hidden and the program its Exec (and TryExec) names is found."""
+    """The Exec words of the desktop entry at PATH when it is not hidden and the program its Exec (and TryExec) names
+    is found, else None."""
     fields, group = {}, ""
     try:
         with open(path, encoding="utf-8", errors="replace") as handle:
@@ -197,14 +232,15 @@ def entry_runs(path):
     except OSError:
         return False
     if fields.get("Hidden", "").lower() == "true":
-        return False
+        return None
     try:
         words = shlex.split(fields.get("Exec", ""))
     except ValueError:
-        return False
+        return None
     while words and (words[0] == "env" or re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", words[0])):
-        words = words[1:]
-    return bool(words) and found(words[0]) and (not fields.get("TryExec") or found(fields["TryExec"]))
+        words = words[1:]   # env and its settings; an option of env's is read as the program, not found: nothing opens
+    ok = bool(words) and found(words[0]) and (not fields.get("TryExec") or found(fields["TryExec"]))
+    return words if ok else None
 
 
 def found(program):

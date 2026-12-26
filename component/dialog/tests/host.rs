@@ -5072,6 +5072,12 @@ fn a_new_note_no_app_opens_is_shown_in_home_s_view() {
     assert!(pump(&mut app, &rx, |a| a.running.is_none() && a.view == View::Preview));
     assert_eq!(app.preview.as_ref().map(|p| p.row().text.clone()).as_deref(), Some("2026-12-25 1200.md"));
     assert!(!app.hidden && app.quit.is_none());
+    // its Enter gave this view: there Enter does nothing more, and the key row shows it dimmed
+    assert!(app.preview_enter_stays());
+    let places = app.key_places(1).expect("the key row");
+    assert!(!places.at(spark_dialog::key_row::Slot::Enter).live, "Enter dimmed");
+    app.enter();
+    assert!(app.running.is_none() && app.queue.is_empty() && app.view == View::Preview, "Enter runs nothing");
 }
 
 #[test]

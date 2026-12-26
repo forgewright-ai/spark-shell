@@ -1398,6 +1398,9 @@ pub struct App {
     pub preview: Option<Preview>,
     /// A file handed to home to view (xdg-open, goto.rs): its whole path, waiting until the files can read it.
     pub viewing: Option<String>,
+    /// The files whose Enter gave home's own view (lib/launch.py: a script or text no app shows, or one its app would
+    /// run): in that view Enter does nothing more, so it is dimmed there.
+    pub viewed_here: std::collections::HashSet<String>,
     /// The README help read, its lines as text, for View::Readme (#a4-help).
     pub readme: Vec<String>,
     /// A sound's play or stop on its way: its request and its call, audited when it answers.
@@ -1660,6 +1663,7 @@ impl App {
             files_pane_wide: false,
             preview: None,
             viewing: None,
+            viewed_here: Default::default(),
             readme: Vec::new(),
             quiet: vec![],
             watching: None,
@@ -6535,6 +6539,9 @@ impl App {
         if self.preview_key() {
             let Some(pv) = &self.preview else { return };
             let (p, row) = (pv.prov, pv.row().clone());
+            if self.preview_enter_stays() {
+                return; // its Enter gave this view: nothing more to open
+            }
             if self.providers[p].label == "theme" {
                 return self.escape();
             }
@@ -8967,6 +8974,7 @@ impl App {
                         .and_then(Value::as_str)
                         .filter(|p| goto::is_file(p) && goto::parse(p).as_deref() == Some(*p))
                     {
+                        self.viewed_here.insert(path.to_string());
                         let on_it = |r: &model::Row| crate::files::path_of(r).as_deref() == Some(path);
                         let shown = self.view == View::Preview && self.preview.as_ref().is_some_and(|pv| on_it(pv.row()));
                         let lit = self.view != View::Preview && self.lit_row().is_some_and(|(_, r)| on_it(&r));
@@ -9928,6 +9936,7 @@ impl App {
             key_row::Slot::Third if self.files_pane_view().is_some() => self.files_lit_checkable(),
             key_row::Slot::Third if rows_page && self.in_list && row.is_some() => changes,
             key_row::Slot::Actions => self.actions_here(),
+            key_row::Slot::Enter if self.view == View::Preview => !self.preview_enter_stays(),
             _ => true,
         };
         // Enter's word for a row that takes it, where the page's builders named none (line 099): a row that opens says
@@ -11347,6 +11356,14 @@ impl App {
 /// The preview (#120): opened by F3 on a lit row, or by the preview step of its list of steps.
 impl App {
     /// A key that moves the preview: in it, nothing typed, nothing asked, no control in focus.
+    /// The file shown is one whose Enter gave home's own view: Enter there would only show it again.
+    pub fn preview_enter_stays(&self) -> bool {
+        self.preview
+            .as_ref()
+            .and_then(|pv| crate::files::path_of(pv.row()))
+            .is_some_and(|p| self.viewed_here.contains(&p))
+    }
+
     pub(crate) fn preview_key(&self) -> bool {
         self.view == View::Preview && self.input.is_empty() && self.mode == Mode::Normal && self.chip_focus.is_none() && self.staged.is_none()
     }
