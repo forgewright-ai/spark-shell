@@ -219,7 +219,7 @@ firewall_setup_need() {   # -> what the firewall still needs from spark-shell on
     ! firewall_rule_needed || [ -s "$STATE_DIR/firewall.polkit" ] || echo "$(tl 'reading it needs a polkit rule')"
 }
 firewall_check() {   # the firewall row of check
-    _fcn=$(firewall_setup_need)
+    _fcn=$(in_english firewall_setup_need)   # check's record is English (#514)
     if [ -n "$_fcn" ]; then chk firewall warn "the firewall is not set up: $_fcn" "spark-shell on desktop"
     else chk firewall ok "the firewall is read and changed through its helper"; fi
 }
@@ -698,7 +698,7 @@ bt_running_now() {
     else pgrep -x bluetoothd >/dev/null 2>&1; fi
 }
 bt_check() {   # no adapter: nothing to check, and nothing on desktop could change
-    if ! bar_here_bt; then chk bluetooth ok "$(tl 'na (no Bluetooth adapter)')"
+    if ! bar_here_bt; then chk -t bluetooth ok 'na (no Bluetooth adapter)'
     elif ! command -v bluetoothctl >/dev/null 2>&1; then chk bluetooth warn "bluez is not installed" "spark-shell on desktop"
     elif ! bt_running; then chk bluetooth warn "bluetoothd is not running" "spark-shell on desktop"
     elif ! python3 -I -c 'import dbus; from gi.repository import GLib' >/dev/null 2>&1; then chk bluetooth warn "pairing needs the native Python D-Bus bindings" "spark-shell on desktop"
