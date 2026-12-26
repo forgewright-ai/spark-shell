@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Native terminal adapter for the same authorized firewall MCP operations."""
+"""The firewall's state and rules; each change asks for authorization."""
 import argparse
 import json
 from pathlib import Path
@@ -19,12 +19,12 @@ def request(argv):
         return None
     tool = 'firewall_' + argv[0].replace('-', '_')
     if tool not in FIELDS or len(argv) != len(FIELDS[tool]) + 1:
-        raise Refused('choose a firewall operation and every public argument shown by firewall --help')
+        raise Refused('not a firewall command -- run spark-shell firewall --help')
     arguments = dict(zip(FIELDS[tool], argv[1:]))
     if 'port' in arguments:
         port = arguments['port']
         if not port.isascii() or not port.isdecimal() or len(port) > 5:
-            raise Refused('choose a TCP/UDP port, or zero for all ports')
+            raise Refused('port: 1 to 65535, or 0 for all ports')
         arguments['port'] = int(port)
     normalize(tool, arguments)
     return {'name': tool, 'arguments': arguments}
@@ -45,10 +45,10 @@ def execute(argv, dry_run=False):
 
 def parse(argv):
     parser = argparse.ArgumentParser(prog='spark-shell firewall', description=__doc__,
-        epilog='Copy TARGET and RULE from status. Use new to append a rule, port 0 for all ports, and "" for all interfaces. Every change needs human authorization and native permissions.')
-    parser.add_argument('--dry-run', action='store_true', help='validate without authorizing or changing policy')
+        epilog='Copy TARGET and RULE from status. RULE new adds a rule, port 0 is all ports, "" all interfaces. Each change asks for authorization.')
+    parser.add_argument('--dry-run', action='store_true', help='check the command, change nothing')
     commands = parser.add_subparsers(dest='operation')
-    commands.add_parser('status', help='inspect current native policy and exact references')
+    commands.add_parser('status', help='the state, the rules and their TARGET and RULE')
     for tool, fields in FIELDS.items():
         command = commands.add_parser(tool.removeprefix('firewall_').replace('_', '-'))
         for key in fields:
@@ -74,5 +74,5 @@ if __name__ == '__main__':
     try:
         sys.exit(main(sys.argv[1:]))
     except (Refused, ValueError, OSError, KeyboardInterrupt) as error:
-        print(str(error) if isinstance(error, Refused) else 'firewall work stopped; refresh native status before retrying', file=sys.stderr)
+        print(str(error) if isinstance(error, Refused) else 'firewall step stopped -- run spark-shell firewall status', file=sys.stderr)
         sys.exit(1)

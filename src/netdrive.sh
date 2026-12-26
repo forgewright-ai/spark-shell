@@ -159,7 +159,7 @@ netdrive_login() {   # at the desktop's start: each share saved to connect at lo
             _nwhy=$(jq -r '.receipt // ""' "$TMP/netdrive.result" 2>/dev/null) || _nwhy=''
             case $_nrc:$(jq -r .status "$TMP/netdrive.result" 2>/dev/null) in
                 0:done) ;;
-                *:refused) notify_send device.error "$_nname did not connect" "$_nwhy" storage 'open Storage' ;;   # asked again, the server says the same
+                *:refused) notify_send device.error "$_nname did not connect" "$_nwhy" storage "$(tl 'open storage')" ;;   # asked again, the server says the same
                 *) printf '%s\037%s\037%s\037%s\n' "$_nad" "$_nu" "$_nname" "$_nwhy" >> "$TMP/netdrive.again" ;;   # no network or no name yet while Wi-Fi comes up, the keyring not yet open: again
             esac
         done < "$TMP/netdrive.login"
@@ -167,7 +167,7 @@ netdrive_login() {   # at the desktop's start: each share saved to connect at lo
         _ntry=$((_ntry + 1))
     done
     while IFS="$US" read -r _nad _nu _nname _nwhy; do
-        notify_send device.error "$_nname did not connect" "${_nwhy:-its server did not answer in a minute}" storage 'open Storage'
+        notify_send device.error "$_nname did not connect" "${_nwhy:-its server did not answer in a minute}" storage "$(tl 'open storage')"
     done < "$TMP/netdrive.login"
 }
 netdrive_password() {   # netdrive_password NAME -> PANEL_PASS, read from the terminal without echo; false when there is none

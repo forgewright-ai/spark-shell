@@ -252,6 +252,12 @@ BUILT = {
     "shown at the top of the screen": "src/facts.sh and src/bar.sh: shown, then bar_place_words; the dialog says the line",
     "too short, an app's windows share one icon": "src/sentences.sh: bar:row:pad-height, its apostrophe written \\u0027",
     "standard: the touchpad's default": "src/sentences.sh: touchpad:row:right-click, its apostrophe written \\u0027",
+    "ipv4 addressing": "src/vpn.sh: fam and detail, the family before the word",
+    "ipv4 routes": "src/vpn.sh: fam and detail, the family before the word",
+    "ipv4 routing": "src/vpn.sh: fam and detail, the family before the word",
+    "ipv6 addressing": "src/vpn.sh: fam and detail, the family before the word",
+    "ipv6 routes": "src/vpn.sh: fam and detail, the family before the word",
+    "ipv6 routing": "src/vpn.sh: fam and detail, the family before the word",
 }
 
 

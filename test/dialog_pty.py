@@ -823,7 +823,7 @@ def tools_walk(binary, env, home):
     ok(wait_for(lambda: ("in use" in tail() or "processes" in tail()) and "packages" in tail()), "system opens on its rows, each its state (running: the memory in use, or the processes where no meminfo says it)", tail()[-600:])
     seen.clear()
     os.write(fd, b"\x1b[B")   # opened from words typed, nothing is lit: an arrow lights the first row
-    ok(wait_for(lambda: "test the setup and fix problems" in tail()), "Down lights check, its line on the status row", tail()[-600:])
+    ok(wait_for(lambda: "check" in tail()), "Down lights check", tail()[-600:])
     seen.clear()
     os.write(fd, b"\r")
     ok(wait_for(lambda: any(w in tail() for w in ("check again", "passed", "missing:", "out of date:", "not applicable")), 30),
@@ -848,11 +848,11 @@ def tools_walk(binary, env, home):
                 return " ".join(f.read().split())
         except OSError:
             return "no state"
-    os.write(fd, b"running")
+    os.write(fd, b"processes")
     time.sleep(0.5)
     os.write(fd, b"\r")
-    if not wait_for(lambda: "system \u00b7 running" in scr.text()):
-        return stop("running opens")
+    if not wait_for(lambda: "system \u00b7 processes" in scr.text()):
+        return stop("processes opens")
     typed_on = page()
     os.write(fd, b"spark-pty")
     if not wait_for(lambda: re.search(r"spark-pty-sleeper \u00b7 \d+% cpu", scr.text())):

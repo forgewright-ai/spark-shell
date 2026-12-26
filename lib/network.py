@@ -523,6 +523,10 @@ def changes(action, values, family="ipv4"):
     version = 4 if family == "ipv4" else 6
     if action == "auto" and not values:
         return {family + ".method": "auto", family + ".addresses": "", family + ".gateway": ""}
+    if action == "method" and values in (["off"], ["link-local"]):
+        # off: no address of this family; link-local only: the address the link gives itself, no lease, no router
+        return {family + ".method": "disabled" if values[0] == "off" else "link-local", family + ".addresses": "", family + ".gateway": "",
+                family + ".dns": "", family + ".ignore-auto-dns": "no"}
     if action == "address" and len(values) == 2:
         address, gateway = values
         try:
@@ -1014,6 +1018,8 @@ def run_locked(folder, action, device, values, check=False):
         uuid = profile(device)
     except Refused as exc:
         if family == "ipv4" and sys.platform == "linux" and any(Path(p).is_socket() for p in ("/run/dhcpcd/unpriv.sock", "/run/dhcpcd/sock")):
+            if action == "method":   # dhcpcd's file has no off or link-local only that this page can write and read back
+                raise Refused("network settings take address, auto or dns with their values")
             return dhcpcd(folder, action, selection, values, check, device)
         if action == "show":
             # No fault of the page, which shows what the interface holds and offers no change: no
@@ -1032,7 +1038,7 @@ def run_locked(folder, action, device, values, check=False):
     revalidate(device, uuid, target)
     if action == "show":
         return {"device": device, "profile": uuid, "settings": before, "target": reference(device, target, family)}
-    if before[family + ".method"] not in (("auto", "manual", "dhcp", "disabled", "link-local") if family == "ipv6" else ("auto", "manual")):
+    if before[family + ".method"] not in (("auto", "manual", "dhcp", "disabled", "link-local") if family == "ipv6" else ("auto", "manual", "disabled", "link-local")):
         raise Refused("this connection uses a special native mode; change it in the native manager")
     if any(not policy_equal(before[key], value) for key, value in applied_policy(device, uuid, family).items()):
         raise Refused("native saved and applied IP settings differ; reconcile them in the native manager before editing")
@@ -1049,7 +1055,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--state", required=True, type=Path)
     parser.add_argument("--check", action="store_true")
-    parser.add_argument("action", choices=("show", "show6", "address", "auto", "dns", "restore"))
+    parser.add_argument("action", choices=("show", "show6", "address", "auto", "method", "dns", "restore"))
     parser.add_argument("device")
     parser.add_argument("values", nargs="*")
     args = parser.parse_args()

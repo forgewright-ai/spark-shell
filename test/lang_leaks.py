@@ -557,8 +557,8 @@ def row_leaks(code):
         name = m.group(1)
         args = sh_args(code, m.end())
         roles = ROW_ARGS[name]
-        if args and args[0][1] in ("else", "end", "then", "and", "or"):
-            continue   # jq's own row (src/screen.sh), not the helper
+        if args and args[0][1].rstrip(")]},") in ("else", "end", "then", "and", "or"):
+            continue   # jq's own row (src/screen.sh, src/accounts.sh's "| row end]"), not the helper
         if name == "warn_wrap":
             roles = ("label",) + ("text",) * max(0, len(args) - 1)
         if name == "chk" and args and args[0][1] == "-t":   # chk -t: its detail is a catalog message, which must be there

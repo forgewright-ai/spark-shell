@@ -628,6 +628,21 @@ class Display(unittest.TestCase):
         return found
 
     # --- the minutes
+    def test_idle_screen_and_screen_lock_take_the_value_home_sends(self):
+        # home sends a step's value as model.rs's Step::call_at does: a number only where the step says number. The
+        # minutes are an integer, so the two steps say it; a string was refused (v0.177 to v0.238)
+        from mcp_client import home_call
+        with Provider(self) as p:
+            for rid, key in (("display:idle", "DISPLAY_IDLE"), ("display:lock", "DISPLAY_LOCK")):
+                step = next(r for r in p.rows()["rows"] if r["id"] == rid)["step"]
+                i = step["at"] + 1 if step["at"] + 1 < len(step["values"]) else step["at"] - 1
+                name, arguments = home_call(step, i)
+                got = p.call(name, **arguments)
+                self.assertFalse(got.get("isError", True), (rid, arguments, got))
+                after = next(r for r in p.rows()["rows"] if r["id"] == rid)["step"]
+                self.assertEqual(after["values"][after["at"]]["sent"], step["values"][i]["sent"], rid)
+                self.assertIn("%s=%s" % (key, step["values"][i]["sent"]), (self.config / "config").read_text().splitlines())
+
     def test_the_minutes_match_the_integer_schema(self):
         with Provider(self) as p:
             for tool, key, value in (("display_idle", "DISPLAY_IDLE", 20), ("display_idle", "DISPLAY_IDLE", 25), ("display_lock", "DISPLAY_LOCK", 0), ("display_lock", "DISPLAY_LOCK", 999)):
