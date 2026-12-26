@@ -81,7 +81,6 @@ pub(super) enum Act {
         target: Option<Target>,
     },
     Head(String),
-    Note(String),
     Gap,
 }
 
@@ -224,19 +223,6 @@ pub(super) fn acts(app: &App, pen: &mut Pen, f: &Frame, acts: Vec<Act>, key: &st
     let mut rows = vec![];
     let mut targets = vec![];
     for a in acts {
-        // a note goes on under itself in the column's room (v0.176.3: power's key was cut)
-        if let Act::Note(n) = &a {
-            let room = f.acts.right - f.acts.left - m.px(STILL.pad) - m.px(12.0);
-            for line in crate::ui::wrap(n, (room / m.sw).floor().max(8.0) as usize) {
-                rows.push(Row {
-                    h: m.px(20.0),
-                    pick: None,
-                    k: K::Words(line, Size::Small, true, false),
-                });
-                targets.push(None);
-            }
-            continue;
-        }
         let (row, target) = act_row(app, &m, a, checks);
         rows.push(row);
         targets.push(target);
@@ -314,14 +300,6 @@ pub(super) fn act_row(app: &App, m: &Metrics, a: Act, checks: bool) -> (Row, Opt
             },
             None,
         ),
-        Act::Note(n) => (
-            Row {
-                h: m.px(22.0),
-                pick: None,
-                k: K::Words(n, Size::Small, true, false),
-            },
-            None,
-        ),
         Act::Gap => (
             Row {
                 h: m.px(12.0),
@@ -356,7 +334,7 @@ pub(super) fn head(m: &Metrics, text: &str) -> Row {
 /// Words in the text's own size, wrapped to the room: what a step does, a note's lines.
 pub(super) fn prose(m: &Metrics, text: &str, room: f64, muted: bool) -> Vec<Row> {
     let n = ((room - m.px(24.0)) / m.cw).floor().max(8.0) as usize;
-    crate::ui::wrap(text, n)
+    super::layout::value_lines(text, n)
         .into_iter()
         .map(|l| Row {
             h: m.px(26.0),
@@ -487,7 +465,7 @@ pub(super) fn rows_of_blocks(m: &Metrics, blocks: Vec<Block>, room: f64, first: 
         match b {
             Block::Pair(l, v) => {
                 let n = ((room - m.px(192.0)) / m.cw).floor().max(8.0) as usize;
-                for (i, line) in crate::ui::wrap(&v, n).into_iter().enumerate() {
+                for (i, line) in super::layout::value_lines(&v, n).into_iter().enumerate() {
                     out.push(Row {
                         h: m.px(if i == 0 { 30.0 } else { 24.0 }),
                         pick: None,
@@ -561,7 +539,11 @@ pub(super) fn row_acts(app: &App, r: &model::Row) -> Vec<Act> {
         out.push(Act::key(&word, &enter, Target::Key(HintKey::Enter)));
     }
     if r.page.is_some() {
-        out.push(Act::key("view", keys.label(HintKey::View), Target::Key(HintKey::View)));
+        out.push(Act::key(
+            &spark_theme::lang::trc("hint", "view"),
+            keys.label(HintKey::View),
+            Target::Key(HintKey::View),
+        ));
     }
     let first = usize::from(r.tool.is_some());
     for (k, c) in r.more.iter().enumerate() {
@@ -893,8 +875,9 @@ fn power(app: &App, pen: &Pen, p: usize, r: &model::Row, room: f64) -> Look {
     look.facts = vec![
         (
             "windows".to_string(),
+            // none open says nothing: the fact goes (the UI/UX manager, 2026-12-25)
             match (windows.len(), keeps) {
-                (0, _) => spark_theme::lang::tr("none open").to_string(),
+                (0, _) => String::new(),
                 (n, true) => format!("{n} kept"),
                 (n, false) => format!("{n} closed"),
             },
@@ -915,15 +898,7 @@ fn power(app: &App, pen: &Pen, p: usize, r: &model::Row, room: f64) -> Look {
             look.body.push(named(&m, &name, &title));
         }
     }
-    // a desktop key works anywhere; a function key (restart's F11, shut down's F12) is the dialog's own, beside the row
-    if let Some(k) = r
-        .key
-        .as_ref()
-        .filter(|k| !(k.len() > 1 && k.starts_with('F') && k[1..].bytes().all(|b| b.is_ascii_digit())))
-    {
-        look.acts.push(Act::Gap);
-        look.acts.push(Act::Note(format!("anywhere on the desktop: {k}")));
-    }
+    // the row carries its key; the pane says no how-to line (page-changes power 5)
     look
 }
 
@@ -1356,7 +1331,11 @@ pub(super) fn calendar(app: &App, pen: &Pen, f: &Frame, items: &[Item]) -> Look 
     }
     let _ = (room, items);
     let keys = &app.cfg.keys;
-    look.acts.push(Act::key("new reminder", keys.label(HintKey::New), Target::Key(HintKey::New)));
+    look.acts.push(Act::key(
+        &spark_theme::lang::trc("hint", "new reminder"),
+        keys.label(HintKey::New),
+        Target::Key(HintKey::New),
+    ));
     look.acts
         .push(Act::key(&spark_theme::lang::tr("month before"), "\u{2190}", Target::Key(HintKey::Left)));
     look.acts
@@ -1374,7 +1353,11 @@ pub(super) fn answer(app: &App, answer: &str) -> Look {
     Look {
         name: format!("= {answer}"),
         what: spark_theme::lang::tr("Enter copies it"),
-        acts: vec![Act::key("copy", app.cfg.keys.label(HintKey::Enter), Target::Key(HintKey::Enter))],
+        acts: vec![Act::key(
+            &spark_theme::lang::trc("hint", "copy"),
+            app.cfg.keys.label(HintKey::Enter),
+            Target::Key(HintKey::Enter),
+        )],
         ..Look::default()
     }
 }
@@ -1388,7 +1371,11 @@ pub(super) fn dest(app: &App, pen: &Pen, d: usize, room: f64) -> Look {
     let mut look = Look {
         name: dest.name.to_string(),
         what: app.dest_state(d).unwrap_or_else(|| dest.purpose.to_string()),
-        acts: vec![Act::key("open", app.cfg.keys.label(HintKey::Enter), Target::Key(HintKey::Enter))],
+        acts: vec![Act::key(
+            &spark_theme::lang::trc("hint", "open"),
+            app.cfg.keys.label(HintKey::Enter),
+            Target::Key(HintKey::Enter),
+        )],
         ..Look::default()
     };
     if look.what != dest.purpose {

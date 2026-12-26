@@ -209,7 +209,7 @@ cmd_on() {   # cmd_on [desktop|login|terminal]
     plan_step "$(plan_system_said)"
     if desktop_wanted; then desktop_root_apply; fi
     old_greetd_off   # the login screen, handed back to getty
-    if login_wanted; then login_screen_apply; else login_screen_off; fi
+    if login_wanted; then login_screen_apply; elif config_chose LOGIN; then login_screen_off; fi   # never chosen here: the computer's login screen stays as it is
     # spark-shell on PATH, so the prompt can call it
     link_one "$REPO/spark-shell" "$HOME/.local/bin/spark-shell"
     loud && printf '\n== console\n'

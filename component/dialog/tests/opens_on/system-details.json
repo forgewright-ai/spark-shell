@@ -1,0 +1,181 @@
+{
+  "title": "about",
+  "state": "",
+  "rows": [
+    {
+      "id": "system:fact:version",
+      "sign": "blank",
+      "text": "version",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "0.238"
+      ],
+      "children": null,
+      "group": "spark-shell"
+    },
+    {
+      "id": "system:fact:released",
+      "sign": "blank",
+      "text": "released",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "25 Dec 2026"
+      ],
+      "children": null,
+      "group": "spark-shell"
+    },
+    {
+      "id": "system:fact:install folder",
+      "sign": "blank",
+      "text": "install folder",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "~/.spark-shell"
+      ],
+      "children": null,
+      "group": "spark-shell"
+    },
+    {
+      "id": "system:project",
+      "sign": "blank",
+      "text": "project",
+      "tool": {
+        "name": "about_site",
+        "arguments": {},
+        "said": "open"
+      },
+      "more": [],
+      "columns": [
+        "github.com/forgewright-ai/spark-shell"
+      ],
+      "children": null,
+      "group": "spark-shell"
+    },
+    {
+      "id": "system:license",
+      "sign": "blank",
+      "text": "license",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "mit"
+      ],
+      "children": null,
+      "group": "spark-shell",
+      "page": "spark-shell://system/page/c3lzdGVtOmxpY2Vuc2U"
+    },
+    {
+      "id": "system:credits",
+      "sign": "blank",
+      "text": "credits",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "51 projects"
+      ],
+      "children": null,
+      "group": "spark-shell",
+      "page": "spark-shell://system/page/c3lzdGVtOmNyZWRpdHM"
+    },
+    {
+      "id": "system:fact:processor",
+      "sign": "blank",
+      "text": "processor",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "Linux"
+      ],
+      "children": null,
+      "group": "hardware"
+    },
+    {
+      "id": "system:fact:disk",
+      "sign": "blank",
+      "text": "disk",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "460.4 gb"
+      ],
+      "children": null,
+      "group": "hardware"
+    },
+    {
+      "id": "system:fact:name",
+      "sign": "blank",
+      "text": "name",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "Fixture Linux"
+      ],
+      "children": null,
+      "group": "operating system"
+    },
+    {
+      "id": "system:fact:kernel",
+      "sign": "blank",
+      "text": "kernel",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "Linux"
+      ],
+      "children": null,
+      "group": "operating system"
+    },
+    {
+      "id": "system:fact:init",
+      "sign": "blank",
+      "text": "init",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "runit"
+      ],
+      "children": null,
+      "group": "operating system"
+    },
+    {
+      "id": "system:fact:spark",
+      "sign": "blank",
+      "text": "spark",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "1.125"
+      ],
+      "children": null,
+      "group": "desktop"
+    },
+    {
+      "id": "system:gap:1",
+      "sign": "blank",
+      "text": "",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "muted": true
+    },
+    {
+      "id": "system:copy-details",
+      "sign": "blank",
+      "text": "copy details",
+      "tool": {
+        "name": "system_copy_details",
+        "arguments": {}
+      },
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null
+    }
+  ],
+  "short": []
+}

@@ -29,14 +29,13 @@ fn root_is_complete_quiet_and_restores_selection() {
     assert!(app.in_list && app.sel == HELP_DEST);
 }
 
-/// Network holds VPN whole and the firewall as one row that opens its page (line 138): settings opens network with
-/// keys or a pointer and no model, its name or either section's typed opens it too, and the firewall's row opens the
-/// firewall's own page.
+/// Network is one page (decision 11, 2026-12-24): the firewall, wired and vpn, no row a level down. Settings opens it
+/// with keys or a pointer and no model, and its name or any of its sections' typed opens it too.
 #[test]
-fn network_holds_vpn_and_opens_the_firewall_a_level_down_without_a_model() {
+fn network_holds_the_firewall_wired_and_vpn_on_one_page_without_a_model() {
     use spark_dialog::app::{SETTINGS, SETTINGS_DEST};
     for pointer in [false, true] {
-        let mut app = App::new(Config::default(), &["vpn".into(), "firewall".into()]);
+        let mut app = App::new(Config::default(), &["wired".into(), "vpn".into(), "firewall".into()]);
         for provider in &mut app.providers {
             provider.ready = true;
         }
@@ -54,23 +53,20 @@ fn network_holds_vpn_and_opens_the_firewall_a_level_down_without_a_model() {
             app.light(row);
             app.enter();
         }
-        assert_eq!(app.view, View::Section(0), "network opens on VPN's rows");
+        assert_eq!(app.view, View::Section(2), "network opens on its own page, the firewall first");
         assert_eq!(app.title(), "network");
-        let below = app.picks().iter().position(|item| matches!(item, Item::Below(1))).expect("the firewall's row");
-        app.light(below);
-        app.enter();
-        assert_eq!(app.view, View::Section(1), "the firewall's own page");
-        assert_eq!(app.title(), "firewall");
-        app.escape();
-        assert_eq!(app.view, View::Section(0));
+        let mut shown = app.shown();
+        shown.sort();
+        assert_eq!(shown, vec![0, 1, 2], "the firewall, wired and vpn on one page");
+        assert!(!app.picks().iter().any(|item| matches!(item, Item::Below(_))), "no row a level down");
         app.escape();
         assert_eq!(app.view, View::Dest(SETTINGS_DEST));
         app.escape();
-        for (typed, page) in [("network", 0), ("vpn", 0), ("firewall", 0)] {
+        for typed in ["network", "vpn", "firewall", "wired"] {
             app.view = View::Home;
             app.set_draft(typed);
             app.enter();
-            assert_eq!(app.view, View::Section(page), "typing {typed} opens network, whose row opens the firewall");
+            assert_eq!(app.view, View::Section(2), "typing {typed} opens network");
         }
     }
 }

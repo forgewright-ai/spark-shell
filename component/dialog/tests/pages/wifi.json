@@ -4,15 +4,30 @@
   "signal": 75,
   "rows": [
     {
-      "id": "wifi:network-settings wlan0",
-      "sign": "opens",
-      "text": "connection settings",
+      "id": "wifi:switch:power",
+      "sign": "blank",
+      "text": "wi-fi",
       "tool": null,
       "more": [],
       "columns": [],
-      "children": "spark-shell://wifi/rows/network/wlan0",
+      "children": null,
       "group": null,
-      "row_kind": "goes"
+      "switch": {
+        "on": true,
+        "turn_on": {
+          "name": "wifi_power",
+          "arguments": {
+            "state": "on"
+          }
+        },
+        "turn_off": {
+          "name": "wifi_power",
+          "arguments": {
+            "state": "off"
+          }
+        }
+      },
+      "row_kind": "switch"
     },
     {
       "id": "wifi:row:saved-b2b35068120a",
@@ -33,7 +48,7 @@
       "tool": null,
       "more": [],
       "columns": [
-        "not ready to join"
+        "not available now"
       ],
       "children": null,
       "group": null,
@@ -47,7 +62,7 @@
       "tool": null,
       "more": [],
       "columns": [
-        "not ready to join"
+        "not available now"
       ],
       "children": null,
       "group": null,
@@ -60,18 +75,32 @@
       "tool": null,
       "more": [],
       "columns": [
-        "saved"
+        "saved, out of range"
       ],
       "children": null,
       "group": null,
       "row_kind": "fact"
+    },
+    {
+      "id": "wifi:network-settings wlan0",
+      "sign": "opens",
+      "text": "ip address",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "192.0.2.20"
+      ],
+      "children": "spark-shell://wifi/rows/network/wlan0",
+      "group": null,
+      "row_kind": "goes"
     }
   ],
   "short": [
-    "wifi:network-settings wlan0",
+    "wifi:switch:power",
     "wifi:row:saved-b2b35068120a",
     "wifi:row:near-2755b2dd8220",
     "wifi:row:near-dc71b9439001",
-    "wifi:row:saved-557d7b959cee"
+    "wifi:row:saved-557d7b959cee",
+    "wifi:network-settings wlan0"
   ]
 }

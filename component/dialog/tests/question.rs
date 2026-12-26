@@ -52,7 +52,9 @@ fn every_step_that_can_ask_has_its_question_in_plain_words() {
                 q.heading,
                 q.verb
             );
-            assert!(!q.verb.is_empty() && q.verb.split(' ').count() <= 3, "{name}: {}", q.verb);
+            // a verb of three words at most; a question of three answers says each one's whole consequence
+            let three = spark_dialog::question::other(&call(name, json!({"name": "x"}))).is_some();
+            assert!(!q.verb.is_empty() && (three || q.verb.split(' ').count() <= 3), "{name}: {}", q.verb);
             seen += 1;
         }
     }
@@ -78,7 +80,7 @@ fn a_question_names_what_its_row_says() {
     let id = format!("bt:{}", "ab".repeat(32));
     let r = rows(json!([
         {"id": "a", "text": "br", "columns": ["Portuguese (Brazil)"], "more": [{"name": "keyboard_remove", "arguments": {"layout": "br"}}]},
-        {"id": "b", "text": "MAJOR V", "tool": {"name": "bt_connect", "arguments": {"name": id}}, "more": [{"name": "bt_remove", "arguments": {"name": id}}]}
+        {"id": "b", "text": "MAJOR V", "tool": {"name": "bluetooth_connect", "arguments": {"name": id}}, "more": [{"name": "bluetooth_forget", "arguments": {"name": id}}]}
     ]));
     let r: Vec<&Row> = r.iter().collect();
     let q = of(&call("keyboard_remove", json!({"layout": "br"})), &r).unwrap();
@@ -86,16 +88,19 @@ fn a_question_names_what_its_row_says() {
         (q.heading.as_str(), q.verb.as_str()),
         ("Remove the Portuguese (Brazil) keyboard layout?", "remove")
     );
-    assert_eq!(of(&call("bt_remove", json!({"name": id})), &r).unwrap().heading, "Remove the device MAJOR V?");
+    assert_eq!(
+        of(&call("bluetooth_forget", json!({"name": id})), &r).unwrap().heading,
+        "Forget the device MAJOR V?"
+    );
     // an id no row names is said by no plain question: the step's own line stands
-    assert!(of(&call("bt_remove", json!({"name": format!("bt:{}", "cd".repeat(32))})), &r).is_none());
+    assert!(of(&call("bluetooth_forget", json!({"name": format!("bt:{}", "cd".repeat(32))})), &r).is_none());
 }
 
 /// What a planned step would set is in its question: a server or a gateway is never left out.
 #[test]
 fn a_question_says_the_values_it_sets() {
     let q = of(
-        &call("lan_address", json!({"device": "x", "address": "192.0.2.9/24", "gateway": "192.0.2.1"})),
+        &call("wired_address", json!({"device": "x", "address": "192.0.2.9/24", "gateway": "192.0.2.1"})),
         &[],
     )
     .unwrap();
@@ -163,4 +168,28 @@ fn a_question_fills_its_names_in_one_pass() {
         let q = of(&call("accounts_member_remove", json!({"name": who, "group": group})), &[]).unwrap();
         assert_eq!(q.heading, format!("Take {who} out of the group {group}?"));
     }
+}
+
+/// A printer found on the network is asked about by its name, decoded for display alone; the call keeps the address
+/// (a real Debian, 2026-12-25: "Adicionar a impressora ipps://Impressora%20Teste._ipps._tcp.local/?").
+#[test]
+fn a_printers_add_names_the_printer_as_a_person_reads_it() {
+    use spark_dialog::question::printer_shown;
+    assert_eq!(printer_shown("ipps://Impressora%20Teste._ipps._tcp.local/"), "Impressora Teste");
+    assert_eq!(
+        printer_shown("dnssd://Impressora%20S%C3%A3o%20Jo%C3%A3o%20(n%C2%BA%202)._ipp._tcp.local/?uuid=1"),
+        "Impressora S\u{e3}o Jo\u{e3}o (n\u{ba} 2)"
+    );
+    // codes that decode to control or direction characters show without them
+    assert_eq!(printer_shown("ipp://Evil%E2%80%AEtxt.exe%0A%1B[2J._ipp._tcp.local/"), "Eviltxt.exe[2J");
+    // a typed address, as typed
+    assert_eq!(printer_shown("ipp://192.0.2.20/ipp/print"), "ipp://192.0.2.20/ipp/print");
+    assert_eq!(printer_shown("printer.local"), "printer.local");
+    let call = call("printers_add", json!({"address": "ipps://Impressora%20Teste._ipps._tcp.local/"}));
+    let q = of(&call, &[]).unwrap();
+    assert!(q.heading.contains("Impressora Teste") && !q.heading.contains("%20"), "{}", q.heading);
+    assert_eq!(
+        call.arguments["address"], "ipps://Impressora%20Teste._ipps._tcp.local/",
+        "the address used stays the raw one"
+    );
 }
