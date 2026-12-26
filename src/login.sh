@@ -154,7 +154,7 @@ LOGIN_SUDOERS=etc/sudoers.d/spark-shell-login
 LOGIN_MARK=' #spark-shell-login#'
 LOGIN_LANGS=''   # the catalogs, beside the screen's files: it speaks the system's language (device_lang)
 for _llp in "${REPO:-.}"/lang/*.po; do [ ! -f "$_llp" ] || LOGIN_LANGS="$LOGIN_LANGS ${_llp##*/}"; done
-LOGIN_FILES="session window run device apply.py $WM_LOGIN_CONF $TERM_LOGIN_CONF screens.conf recover.jq lost$LOGIN_LANGS"
+LOGIN_FILES="session window run power device apply.py $WM_LOGIN_CONF $TERM_LOGIN_CONF screens.conf recover.jq lost$LOGIN_LANGS"
 LOGIN_STATE=var/lib/spark-shell-login   # the login screen's own folder, its account's alone (a folder of its own: /var/lib/spark-shell is root's): the account that signed in last
 login_wanted() { [ -z "$(login_na)" ] && [ "$LOGIN" = yes ]; }
 login_rec() { [ -e "$ROOT/$LOGIN_ETC/$1" ]; }                       # login_rec NAME -- a record of a change spark-shell made
@@ -178,7 +178,7 @@ login_port() {   # -> spark's port for the screen's spark row, or nothing withou
 }
 login_render() {   # -> the screen's files in $TMP/login, from template/login in the palette
     mkdir -p "$TMP/login"
-    if [ "$(init_shape)" = systemd ]; then _pw=' --restart "/usr/bin/systemctl reboot" --shutdown "/usr/bin/systemctl poweroff"'
+    if [ "$(init_shape)" = systemd ]; then _pw=" --restart \"/$LOGIN_ETC/power reboot\" --shutdown \"/$LOGIN_ETC/power poweroff\""
     else _pw=' --restart "/usr/bin/sudo -n /usr/bin/reboot" --shutdown "/usr/bin/sudo -n /usr/bin/poweroff"'; fi
     _p=$(login_port); [ -z "$_p" ] || _pw="$_pw --spark-port $_p"
     _pw=" --last /$LOGIN_STATE/last$_pw"   # the card is for the account that signed in last; Tab types another
@@ -190,7 +190,7 @@ login_render() {   # -> the screen's files in $TMP/login, from template/login in
     for f in $LOGIN_FILES config.toml sudoers login-boot; do
         if [ "$f" = screens.conf ]; then login_screens > "$TMP/login/$f"; continue; fi   # no template: the lines of your screens.conf
         if [ "$f" = lost ]; then login_lost > "$TMP/login/$f"; continue; fi   # nor here: words, in your language
-        case $f in device|apply.py) cp "$REPO/template/login/$f" "$TMP/login/$f"; continue ;; *.po) cp "$REPO/lang/$f" "$TMP/login/$f"; continue ;; config.toml|sudoers|login-boot) _lsc=$_lrs ;; *) _lsc=$_le ;; esac
+        case $f in device|apply.py) cp "$REPO/template/login/$f" "$TMP/login/$f"; continue ;; *.po) cp "$REPO/lang/$f" "$TMP/login/$f"; continue ;; config.toml|sudoers|login-boot|power) _lsc=$_lrs ;; *) _lsc=$_le ;; esac
         render_sed "$_lsc" "$REPO/template/login/$f" > "$TMP/login/$f"
         if grep -q '@[A-Z_0-9]*@' "$TMP/login/$f"; then
             printf 'spark-shell: template/login/%s: unrendered placeholder: %s\n' "$f" "$(grep -o '@[A-Z_0-9]*@' "$TMP/login/$f" | head -1)" >&2
@@ -220,7 +220,7 @@ login_screens_follow() {   # only display geometry, never an account's artwork
     if [ -n "$ROOT" ] || [ "$(id -u)" -eq 0 ] || sudo -n true 2>/dev/null; then root_put "$TMP/login/screens.conf" "$ROOT/$LOGIN_ETC/screens.conf"
     else echo "$(tl 'the login screen takes the screens at spark-shell on login (sudo)')"; fi
 }
-login_mode() { case $1 in session|window|run|login-boot) echo 0755 ;; sudoers) echo 0440 ;; *) echo 0644 ;; esac; }
+login_mode() { case $1 in session|window|run|power|login-boot) echo 0755 ;; sudoers) echo 0440 ;; *) echo 0644 ;; esac; }
 login_pointer_put() {   # the two spark themes copied under /usr/share/icons, where the login screen's account finds them
     for _t in $POINTER_THEMES; do
         [ -d "$POINTER_DIR/$_t" ] || continue
