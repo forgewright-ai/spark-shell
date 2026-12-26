@@ -1418,9 +1418,10 @@ class Provide(unittest.TestCase):
         (h.downloads / "setup.run").write_bytes(b"\x7fELF")
         (h.downloads / "notes.txt").write_text("x")
         rows = self.folder(h)
-        self.assertEqual(rows["hello_2.0.deb"]["tool"], {"name": "files_install", "said": "install"})
-        self.assertEqual(rows["hello.rpm"]["tool"], {"name": "files_install", "said": "open"}, "an .rpm on Debian")
-        self.assertEqual(rows["setup.run"]["tool"], {"name": "files_install", "said": "open"})
+        at = lambda name: {"path": str((h.downloads / name).resolve())}
+        self.assertEqual(rows["hello_2.0.deb"]["tool"], {"name": "files_install", "arguments": at("hello_2.0.deb"), "said": "install"})
+        self.assertEqual(rows["hello.rpm"]["tool"], {"name": "files_install", "arguments": at("hello.rpm"), "said": "open"}, "an .rpm on Debian")
+        self.assertEqual(rows["setup.run"]["tool"], {"name": "files_install", "arguments": at("setup.run"), "said": "open"})
         self.assertNotIn("tool", rows["notes.txt"])
         h.switch(False)
         self.assertEqual(self.folder(h)["hello_2.0.deb"]["tool"]["said"], "open", "off: what the file is, nothing more")
@@ -1454,6 +1455,40 @@ class Provide(unittest.TestCase):
                 return p.call("files_install", path=str(path))
             finally:
                 mcp_client.PROTECTED.discard("files_install")
+
+    def home_enter(self, h, name):
+        """the call home makes for Enter on the row NAME, by component/dialog/src/model.rs: the row's own tool as the
+        provider gave it, else its kind's tool filled with the row's args. Nothing is added here."""
+        import base64
+        uri = "spark-shell://files/rows/" + base64.urlsafe_b64encode(str(h.downloads.resolve()).encode()).decode().rstrip("=")
+        page = json.loads(self.files(h, {"method": "resources/read", "params": {"uri": uri}})[0]["contents"][0]["text"])
+        row = {r["text"]: r for r in page["rows"]}[name]
+        if "tool" in row:
+            return row["tool"]["name"], row["tool"].get("arguments", {})
+        return page["kinds"][row["kind"]]["tool"]["name"], row.get("args", {})
+
+    def test_enter_on_the_row_reaches_the_step_with_its_file(self):
+        """the row as home gets it, and Enter's own call built from that row: a package, a program, a plain file"""
+        h = Home(self, on=False)
+        package = h.package()
+        program = h.downloads / "setup.run"
+        program.write_bytes(b"\x7fELF\x02\x01\x01" + bytes(60))
+        (h.downloads / "notes.txt").write_text("x")
+        stub(h.bins, "id", '#!/bin/sh\nif [ "$1" = -nG ]; then echo wheel; exit 0; fi\nexec %s "$@"\n' % shutil.which("id"))
+        for name, path, said in ((package.name, package, "home does not install package files"), ("setup.run", program, "home cannot install from this program yet")):
+            with self.subTest(name):
+                tool, arguments = self.home_enter(h, name)
+                self.assertEqual((tool, arguments), ("files_install", {"path": str(path.resolve())}))
+                env = {**h.env, "SWAYSOCK": str(h.root / "sway.sock")}
+                with Rooted(["sh", str(REPO / "spark-shell"), "provide", "files"], env, h.root) as p:
+                    mcp_client.PROTECTED.add("files_install")
+                    try:
+                        got = p.call(tool, **arguments)
+                    finally:
+                        mcp_client.PROTECTED.discard("files_install")
+                self.assertNotIn("missing path", json.dumps(got))
+                self.assertIn(said, json.dumps(got))
+        self.assertEqual(self.home_enter(h, "notes.txt"), ("files_open", {"path": str((h.downloads / "notes.txt").resolve())}), "a plain file opens as before")
 
     def test_enter_with_the_switch_off_reads_nothing_inside(self):
         h = Home(self, on=False)
@@ -1494,6 +1529,123 @@ class Provide(unittest.TestCase):
                 self.assertIn(said, json.dumps(got))
                 self.assertFalse((h.root / "foot.log").exists())
                 self.assertEqual(h.installs(), [])
+
+
+# What the tools print, kept word for word from real systems (dnf5 5.4.10.0 on Fedora 45, zypper on openSUSE), each a
+# trial run of a small package built there. lib/package_file.py run gives stdout, a newline, then stderr.
+DNF5_STDERR = """Updating and loading repositories:
+Last metadata expiration check: 0:02:11 ago on 2026-12-26 20:13:30.
+Repositories loaded.
+Total size of inbound packages is 7 KiB. Need to download 0 B.
+After this operation, 7 B extra will be used (install 7 B, remove 0 B).
+Operation aborted by the user.
+"""
+DNF5_PLAIN = """Package Arch   Version Repository        Size
+Installing:
+ sktiny noarch 0:1.0-1 @commandline   7.0   B
+
+Transaction Summary:
+ Installing:         1 package
+"""
+DNF5_NEEDS = """Package  Arch   Version         Repository        Size
+Installing:
+ skneeds noarch 0:1.0-1         @commandline   8.0   B
+Installing dependencies:
+ figlet  x86_64 0:2.2.5-40.fc45 fedora       668.7 KiB
+
+Transaction Summary:
+ Installing:         2 packages
+"""
+DNF5_UPGRADE = """Package             Arch   Version Repository        Size
+Upgrading:
+ sktiny             noarch 0:2.0-1 @commandline   7.0   B
+   replacing sktiny noarch 0:1.0-1 <unknown>      7.0   B
+
+Transaction Summary:
+ Upgrading:          1 package
+ Replacing:          1 package
+"""
+DNF5_REPLACING = """Package             Arch   Version Repository        Size
+Installing:
+ skswap             noarch 0:1.0-1 @commandline   7.0   B
+   replacing sktiny noarch 0:1.0-1 <unknown>      7.0   B
+
+Transaction Summary:
+ Installing:         1 package
+ Replacing:          1 package
+"""
+ZYPPER_PLAIN = """<?xml version='1.0'?>
+<stream>
+<install-summary download-size="6768" space-usage-diff="7" space-usage-installed="7" space-usage-removed="0" packages-to-change="1" need-restart="0" need-reboot="0">
+<to-install>
+<solvable type="package" name="sktiny" edition="1.0-1" arch="noarch" repository="_tmpRPMcache_" summary="test package sktiny">
+<description>A test package.</description></solvable>
+</to-install>
+</install-summary>
+</stream>
+"""
+
+
+class TheToolsOwnText(unittest.TestCase):
+    """lib/package_file.py trial_run on what the tools really print, never on a layout written from memory"""
+
+    def plan(self, pm, out, err="", rc=1):
+        sys.path.insert(0, str(REPO / "lib"))
+        try:
+            import package_file
+        finally:
+            sys.path.pop(0)
+        real = package_file.run
+        package_file.run = lambda argv, *a, **k: (rc, (out + "\n" + err).encode())
+        try:
+            return package_file.trial_run(pm, "/x.rpm"), package_file
+        finally:
+            package_file.run = real
+
+    def test_dnf5_a_plain_package(self):
+        """ "Transaction Summary:" with its colon ends the table: " Installing: 1 package" under it is no package"""
+        (plan, missing), pf = self.plan("dnf", DNF5_PLAIN, DNF5_STDERR)
+        self.assertEqual((plan, missing), (["install sktiny 0:1.0-1"], []))
+        self.assertEqual(pf.judge(plan, "sktiny"), ("ok", []))
+
+    def test_dnf5_a_package_that_needs_another_names_it(self):
+        (plan, missing), pf = self.plan("dnf", DNF5_NEEDS, DNF5_STDERR)
+        self.assertEqual(plan, ["install figlet 0:2.2.5-40.fc45", "install skneeds 0:1.0-1"])
+        self.assertEqual(pf.judge(plan, "skneeds"), ("ok", ["figlet"]))
+
+    def test_dnf5_an_upgrade_s_own_old_version_is_not_a_removal(self):
+        (plan, missing), pf = self.plan("dnf", DNF5_UPGRADE, DNF5_STDERR)
+        self.assertEqual(plan, ["upgrade sktiny - 0:2.0-1"])
+        self.assertEqual(pf.judge(plan, "sktiny"), ("ok", []))
+
+    def test_dnf5_an_upgrade_that_also_replaces_another_name_is_a_removal(self):
+        """the real upgrade with one row added in its own layout: another name under the same package"""
+        both = DNF5_UPGRADE.replace("\n\nTransaction", "\n   replacing skold  noarch 0:1.0-1 <unknown>      7.0   B\n\nTransaction")
+        (plan, missing), pf = self.plan("dnf", both, DNF5_STDERR)
+        self.assertEqual(plan, ["remove skold", "upgrade sktiny - 0:2.0-1"])
+        self.assertEqual(pf.judge(plan, "sktiny"), ("removes",))
+
+    def test_dnf5_a_package_that_replaces_another_is_a_removal(self):
+        (plan, missing), pf = self.plan("dnf", DNF5_REPLACING, DNF5_STDERR)
+        self.assertEqual((plan, missing), (["install skswap 0:1.0-1", "remove sktiny"], []))
+        self.assertEqual(pf.judge(plan, "skswap"), ("removes",))
+
+    def test_dnf_the_summary_without_a_colon_still_ends_the_table(self):
+        old = ("Dependencies resolved.\n=====\n Package Arch Version Repository Size\n=====\nInstalling:\n hello x86_64 2.0-1 @commandline 10 k\n"
+               "Installing dependencies:\n libhello x86_64 1.0-1 fedora 5 k\n\nTransaction Summary\nInstall 2 Packages\n\nOperation aborted.\n")
+        (plan, missing), pf = self.plan("dnf", old)
+        self.assertEqual(plan, ["install hello 2.0-1", "install libhello 1.0-1"])
+        self.assertEqual(pf.judge(plan, "hello"), ("ok", ["libhello"]))
+
+    def test_zypper_a_plain_package_as_root(self):
+        (plan, missing), pf = self.plan("zypper", ZYPPER_PLAIN, rc=0)
+        self.assertEqual((plan, missing), (["install sktiny 1.0-1"], []))
+        self.assertEqual(pf.judge(plan, "sktiny"), ("ok", []))
+
+    def test_zypper_refuses_the_trial_run_without_root(self):
+        said = "<?xml version='1.0'?>\n<stream>\n<message type=\"error\">Root privileges are required to run this command.</message>\n</stream>\n"
+        (plan, missing), pf = self.plan("zypper", said, rc=5)
+        self.assertEqual(plan, "root")
 
 
 if __name__ == "__main__":
