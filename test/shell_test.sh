@@ -4442,6 +4442,67 @@ for _e in "$H/root/boot/loader/entries/"*.conf; do sed -i.bak 's/ splash systemd
 fedora_screen; L quiet boot on --yes >/dev/null 2>&1 || :; rm -f "$sd/bullet.png"; _b0=$(root_sums); : > "$H/log"; out=$(upd_on)
 [ "$(root_sums)" = "$_b0" ] && [ -z "$(tools_run)" ] && left_row "$out" on && ok "update_with_the_boot_screen_on (Fedora): the entries and every file as they were, no grubby, no rebuild" || bad "fedora update" "$out $(cat "$H/log")"
 # /boot/loader/entries closed to the person (grubby makes it 0700): root lists and reads it; without a password nothing is read
+gate_sudo() {   # gate_sudo PATH CLOSED OPEN -- a stand-in sudo that opens PATH (mode OPEN) for the command it runs and closes it again (CLOSED); -n answers only with $H/sudo-free, $H/sudo-refuse refuses every command
+    cat > "$H/lx/sudo" <<EOF
+#!/bin/sh
+echo "sudo \$*" >> "$H/sudo.log"
+if [ "\$1" = -n ]; then [ -e "$H/sudo-free" ] || exit 1; shift; fi
+[ ! -e "$H/sudo-refuse" ] || exit 1
+[ "\$1" != -v ] || exit 0
+[ \$# -gt 0 ] || exit 0
+chmod $3 "$1"; "\$@"; rc=\$?; chmod $2 "$1"; exit \$rc
+EOF
+    chmod +x "$H/lx/sudo"; chmod "$2" "$1"; export SPARK_SHELL_TEST_SUDO="$H/lx/sudo"
+}
+if [ "$(id -u)" != 0 ]; then   # root reads a closed file or folder, so these are a user's cases: CI's containers run as root, the box proves them
+# Arch: /etc/crypttab is 0600, root's. Root answers yes or no, never its text; refused means unknown, never "no disk"
+_ct="$H/root/etc/crypttab"
+arch_screen; _ct="$H/root/etc/crypttab"; printf '# <name> <device> <password> <options>\n# cryptsecretword UUID=1 none luks\n\n' > "$_ct"; gate_sudo "$_ct" 000 600
+out=$(L quiet boot on --yes 2>&1 || :)
+[ -d "$sd" ] && [ -x "$H/root/etc/grub.d/99_spark_shell_quiet" ] && [ -s "$HOME/.local/state/spark-shell/crypttab-seen" ] \
+    && ! grep -rqs cryptsecretword "$H/log" "$H/sudo.log" "$HOME/.local/state" && ! printf '%s\n' "$out" | grep -q cryptsecretword \
+    && ok "crypttab_root (Arch): a closed crypttab of comments alone, asked of root after the password: the boot screen goes on, no line of it said or kept" || bad "arch closed crypttab on" "$out"
+: > "$H/sudo.log"
+[ "$(qrow)" = "ok     quiet        login loud, boot quiet, the boot screen, GRUB's messages hidden (spark-shell quiet boot off brings them back)" ] && [ -z "$(grep -v '^sudo -n ' "$H/sudo.log" || :)" ] \
+    && ok "crypttab_root (Arch): check after on, no password: the crypttab's size and time as on saw them, ok" || bad "arch closed crypttab check" "$(qrow)"
+chmod 600 "$_ct"; printf 'cryptroot UUID=1 none luks\n' >> "$_ct"; chmod 000 "$_ct"
+case $(qrow) in "warn   quiet        login loud, boot quiet, the boot screen, /etc/crypttab not read -- spark-shell quiet boot on again, or off") _cq=0 ;; *) _cq=1 ;; esac
+[ "$_cq" = 0 ] && ok "crypttab_root (Arch): check after the crypttab changed: not read, run on again" || bad "arch crypttab changed check" "$(qrow)"
+L quiet boot off >/dev/null 2>&1 || :
+arch_screen; _ct="$H/root/etc/crypttab"; printf '# mine\ncryptroot UUID=1 none luks\n' > "$_ct"; gate_sudo "$_ct" 000 600
+out=$(L quiet boot on --yes 2>&1 || :)
+printf '%s\n' "$out" | grep -qx 'skip   quiet        boot screen: left alone, an encrypted disk of this system is not proven with it yet' && [ ! -e "$sd" ] && [ ! -e "$ah" ] && [ ! -e "$H/root/etc/grub.d/99_spark_shell_quiet" ] \
+    && ! grep -q cryptroot "$H/sudo.log" && ok "crypttab_root (Arch): a closed crypttab with a disk line: left alone, nothing of the boot screen installed" || bad "arch closed crypttab disk" "$out"
+arch_screen; _ct="$H/root/etc/crypttab"; printf '# mine\n' > "$_ct"; gate_sudo "$_ct" 000 600; : > "$H/sudo-refuse"
+out=$(L quiet boot on --yes 2>&1 || :); rm -f "$H/sudo-refuse"
+printf '%s\n' "$out" | grep -qx 'skip   quiet        boot screen: left alone, /etc/crypttab could not be read' && [ ! -e "$sd" ] && [ ! -e "$H/root/etc/grub.d/99_spark_shell_quiet" ] \
+    && ok "crypttab_root (Arch): root refused: left alone, never read as no disk" || bad "arch crypttab refused" "$out"
+# Fedora: /etc/grub.d is 0700, root's: GRUB's part is summed and read by root
+fedora_screen; _gd="$H/root/etc/grub.d"; mkdir -p "$_gd"; gate_sudo "$_gd" 000 755
+out=$(L quiet boot on --yes 2>&1 || :); chmod 755 "$_gd"; _gw=0; { [ -x "$_gd/99_spark_shell_quiet" ] && [ ! -e "$_gd/99_spark_shell_quiet.spark-shell-new" ]; } || _gw=1; chmod 000 "$_gd"
+[ "$_gw" = 0 ] && [ -d "$sd" ] && ok "grub_part_root (Fedora): a closed /etc/grub.d: GRUB's part summed by root and written" || bad "fedora closed grub.d on" "$out"
+: > "$H/log"; out=$(L quiet boot on --yes 2>&1 || :)
+[ -z "$(tools_run)" ] && printf '%s\n' "$out" | grep -q '^ok     quiet        boot: the boot screen, menu hidden, a quiet kernel line$' \
+    && ok "grub_part_root (Fedora): on again reads GRUB's part with root: nothing changed, nothing rebuilt" || bad "fedora closed grub.d again" "$(tools_run) $out"
+case $(qrow) in "ok     quiet        "*"the boot screen not read") _cq=0 ;; *) _cq=1 ;; esac
+[ "$_cq" = 0 ] && ok "grub_part_root (Fedora): check with no password: GRUB's part not read, said so, ok" || bad "fedora closed grub.d check" "$(qrow)"
+: > "$H/sudo-free"
+case $(qrow) in "ok     quiet        "*"the boot screen, GRUB's messages hidden"*) _cq=0 ;; *) _cq=1 ;; esac; rm -f "$H/sudo-free"
+[ "$_cq" = 0 ] && ok "grub_part_root (Fedora): check where root needs no password: GRUB's part read, the boot screen ok" || bad "fedora closed grub.d check root" "$(qrow)"
+L quiet boot off >/dev/null 2>&1 || :; chmod 755 "$_gd"
+[ ! -e "$_gd/99_spark_shell_quiet" ] && [ ! -e "$sd" ] && ok "grub_part_root (Fedora): off leaves nothing in the closed /etc/grub.d" || bad "fedora closed grub.d off" "$(ls -la "$_gd")"
+fedora_screen; _gd="$H/root/etc/grub.d"; mkdir -p "$_gd"; gate_sudo "$_gd" 000 755
+_s256=$(command -v sha256sum) || _s256=false
+cat > "$H/lx/sha256sum" <<EOF
+#!/bin/sh
+case "\$1" in *99_spark_shell_quiet.spark-shell-new) echo "0000000000000000000000000000000000000000000000000000000000000000  \$1" ;; *) exec $_s256 "\$@" ;; esac
+EOF
+chmod +x "$H/lx/sha256sum"
+out=$(L quiet boot on --yes 2>&1 || :); rm -f "$H/lx/sha256sum"; chmod 755 "$_gd"
+printf '%s\n' "$out" | grep -q "99_spark_shell_quiet could not be written: its sha256 is not the pinned one" && [ ! -e "$_gd/99_spark_shell_quiet" ] && [ ! -e "$_gd/99_spark_shell_quiet.spark-shell-new" ] \
+    && ok "grub_part_root (Fedora): a sum from root that is not the pin: refused, the new file gone" || bad "fedora closed grub.d wrong sum" "$out $(ls -la "$_gd")"
+unset SPARK_SHELL_TEST_SUDO
+else printf '  skip the closed crypttab and /etc/grub.d cases (the suite runs as root, which opens a closed file)\n'; fi
 closed_sudo() {   # a stand-in sudo that opens the entries for the command it runs; -n answers only with $H/sudo-free
     cat > "$H/lx/sudo" <<EOF
 #!/bin/sh

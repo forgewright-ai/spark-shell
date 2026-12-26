@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --------------------------------------------------------- a quiet login
-# sets: ARCH_HOOKS ARCH_KNOWN BOOT_LOUD CMDLINE_DROPIN GETTY_CONF GRUB_DROPIN GRUB_FAILED_WAIT GRUB_OPEN GRUB_TEXT_BLACK KERNEL_MADE KERNEL_WORDS LOADER_CONF ON_UPDATE PLY_ALT PLY_CONF RC_LOCAL CURSOR_WORD CURSOR_BACK FAILED_START_SHOWN ERRS_MARK PANIC_SCRIPT SCREEN_DIR SCREEN_DISKS SCREEN_GRUB SCREEN_LEFT SCREEN_NAME UNAME_OFF
+# sets: ARCH_HOOKS ARCH_KNOWN BOOT_LOUD CMDLINE_DROPIN CRYPT_SEEN GETTY_CONF GRUB_DROPIN GRUB_FAILED_WAIT GRUB_OPEN GRUB_PART_ROOT GRUB_TEXT_BLACK KERNEL_MADE KERNEL_WORDS LOADER_CONF ON_UPDATE PLY_ALT PLY_CONF RC_LOCAL CURSOR_WORD CURSOR_BACK FAILED_START_SHOWN ERRS_MARK PANIC_SCRIPT SCREEN_DIR SCREEN_DISKS SCREEN_GRUB SCREEN_LEFT SCREEN_NAME UNAME_OFF
 # reads: CURSOR_ON DISTRO LOGIN_MARK MODE OS PM QUIET_MARK QUIET_WORDS REBUILD REPO ROOT SPLASH_MARK STATE_DIR TMP
 # A bare `login:`: /etc/motd empty, update-motd.d/10-uname not executable,
 # /etc/issue the cursor-on escape alone (a console that lost its cursor
@@ -794,8 +794,25 @@ crypt_typed() {   # crypt_typed KEY OPTIONS -> true for a disk that asks for a t
     case $1 in ''|none|-) ;; *) return 1 ;; esac
     case ,$2, in *,tpm2-device*|*,fido2-device*|*,pkcs11-uri*|*,keyscript=*|*,tpm2-*|*,fido2-*) return 1 ;; esac
 }
-screen_words() {   # -> lock (one disk with a typed password: "disk password:") or unlock (anything else: "unlock disk:")
-    [ -r "$ROOT/etc/crypttab" ] || [ ! -e "$ROOT/etc/crypttab" ] || { echo unknown; return 0; }
+crypt_unread() {   # -> true when /etc/crypttab or Arch's crypttab.initramfs is there and you cannot read it (Arch: 0600, root's)
+    for _cu in "$ROOT/etc/crypttab" "$ROOT/etc/crypttab.initramfs"; do [ -r "$_cu" ] || seen_absent "$_cu" || return 0; done
+    return 1
+}
+crypt_root_any() {   # -> yes (a line of either file is not blank and not a comment), no, or nothing when root did not answer. Root
+    # runs one fixed awk on each file and prints yes or no alone, never a line of it; its exit code is never read (sudo refused ends 1 too)
+    _ca=no
+    for _cu in "$ROOT/etc/crypttab" "$ROOT/etc/crypttab.initramfs"; do
+        if seen_absent "$_cu"; then continue; fi
+        _cr=$(root_do awk 'BEGIN { a = "no" } /^[[:space:]]*[^#[:space:]]/ { a = "yes" } END { print a }' "$_cu" 2>/dev/null) || :
+        case $_cr in yes) echo yes; return 0 ;; no) ;; *) return 0 ;; esac
+    done
+    echo "$_ca"
+}
+CRYPT_SEEN=$STATE_DIR/crypttab-seen   # a hint for check alone, never for on: the files' size and time when root found no disk line
+crypt_seen_put() { if [ -n "$_scr" ] && [ -s "$TMP/cseen" ]; then mkdir_private "$STATE_DIR"; cp "$TMP/cseen" "$CRYPT_SEEN"; else rm -f "$CRYPT_SEEN"; fi; }
+crypt_stat() { for _cu in "$ROOT/etc/crypttab" "$ROOT/etc/crypttab.initramfs"; do stat -c '%n %s %Y' "$_cu" 2>/dev/null || stat -f '%N %z %m' "$_cu" 2>/dev/null || echo "$_cu none"; done; }   # size and time, also of a 0600 file (GNU, then BSD)
+screen_words() {   # -> lock (one disk with a typed password: "disk password:") or unlock (anything else: "unlock disk:"); unknown where it cannot be read
+    ! crypt_unread || { echo unknown; return 0; }
     crypt_lines > "$TMP/crypt" 2>/dev/null || :
     if [ "$(wc -l < "$TMP/crypt" | tr -d ' ')" = 1 ] && read -r _cn _cd _ck _co < "$TMP/crypt" && crypt_typed "$_ck" "${_co:-}"; then echo lock; else echo unlock; fi
 }
@@ -831,6 +848,7 @@ screen_alone() {   # screen_alone SHAPE -> why the boot screen is left alone, re
         ! errs_own || { echo "$(tl 'boot screen: left alone, /etc/rc.conf defines emergency_shell')"; return 0; }
         errs_text >/dev/null || { echo "$(tl 'boot screen: left alone, /etc/rc.conf would not parse with the lines for a failed start')"; return 0; }
     fi
+    ! crypt_unread || return 0   # asked of root once it is given (screen_apply); never read as "no disk"
     _su=$(crypt_lines | while read -r _cn _cd _ck _co; do crypt_typed "$_ck" "${_co:-}" || { echo "$(tl 'boot screen: left alone, a disk unlocks by itself')"; break; }; done)
     [ -z "$_su" ] || { echo "$_su"; return 0; }
     _ds=$(disk_shape)
@@ -915,13 +933,21 @@ ply_empty_out() {   # ply_empty_out FILE -> FILE without a [Daemon] section that
         END { flush() }' "$1"
 }
 ply_theme_of() { sed -n '/^\[Daemon\]/,/^\[/s/^[ \t]*Theme[ \t]*=[ \t]*//p' "$1" 2>/dev/null | head -1; }   # ply_theme_of FILE -> the theme it sets
+GRUB_PART_ROOT=''
+grub_part() {   # -> the text of /etc/grub.d/99_spark_shell_quiet; 1: not there, 2: not read (a folder root's alone, and no root without a password)
+    if [ -r "$ROOT/$SCREEN_GRUB" ]; then cat "$ROOT/$SCREEN_GRUB"; return; fi
+    ! seen_absent "$ROOT/$SCREEN_GRUB" || return 1
+    [ -n "${GRUB_PART_ROOT:-}" ] || root_free || return 2   # on, once root is given; check only where root needs no password
+    root_do test -f "$ROOT/$SCREEN_GRUB" 2>/dev/null || return 1
+    root_do cat "$ROOT/$SCREEN_GRUB" 2>/dev/null || return 2
+}
 screen_whole() {   # screen_whole SHAPE -> LANG WORDS of the boot screen in place, every file as released; false when one is not
-    [ -f "$ROOT/$SCREEN_GRUB" ] && [ "$(ply_theme_of "$ROOT/$PLY_CONF")" = "$SCREEN_NAME" ] || return 1
+    grub_part > "$TMP/grubnow" 2>/dev/null && [ "$(ply_theme_of "$ROOT/$PLY_CONF")" = "$SCREEN_NAME" ] || return 1
     [ "$1" != void ] || { [ "$(marked "$ROOT/$RC_LOCAL" "$QUIET_MARK")" = "$(rc_local_want)" ] && rc_local_order; } || return 1
     [ "$1" != void ] || [ "$(marked "$ROOT/etc/rc.conf" "$ERRS_MARK")" = "$(errs_want)" ] || return 1
     for _sf in spark-shell-quiet.plymouth entry.png bullet.png throbber-0001.png; do [ "$(sha256_of "$ROOT/$SCREEN_DIR/$_sf" 2>/dev/null)" = "$(screen_sum "$_sf")" ] || return 1; done
     for _sl in en pt_BR es; do   # the language: the GRUB lines it wrote
-        grub_screen "$_sl" > "$TMP/grubs"; cmp -s "$TMP/grubs" "$ROOT/$SCREEN_GRUB" || continue
+        grub_screen "$_sl" > "$TMP/grubs"; cmp -s "$TMP/grubs" "$TMP/grubnow" || continue
         for _sx in $(screen_extras "$(screen_family "$1")"); do screen_extra_text "$_sx" "$_sl" > "$TMP/extra"; cmp -s "$TMP/extra" "$ROOT/$_sx" || return 1; done
         case $(sha256_of "$ROOT/$SCREEN_DIR/lock.png") in
             "$(screen_sum "$_sl/lock.png")") echo "$_sl lock" ;;
@@ -938,7 +964,8 @@ screen_out_list() {   # -> what off takes out of the boot screen, root's files b
     echo "/$SCREEN_DIR, /$SCREEN_GRUB, $_sxl the Theme line of /$PLY_CONF back"
 }
 screen_traces() {   # -> true when a file of the boot screen's is there (also one half made)
-    [ -e "$ROOT/$SCREEN_DIR" ] || [ -L "$ROOT/$SCREEN_DIR" ] || [ -e "$ROOT/$SCREEN_GRUB" ] || [ -e "$ROOT/$PLY_CONF.spark-shell-orig" ] || [ -e "$ROOT/$PLY_CONF.spark-shell-none" ] && return 0
+    [ -e "$ROOT/$SCREEN_DIR" ] || [ -L "$ROOT/$SCREEN_DIR" ] || [ -e "$ROOT/$PLY_CONF.spark-shell-orig" ] || [ -e "$ROOT/$PLY_CONF.spark-shell-none" ] && return 0
+    _tg=0; grub_part >/dev/null 2>&1 || _tg=$?; [ "$_tg" != 0 ] || return 0   # GRUB's part, where it can be read (Fedora's folder is root's: the theme's files tell there)
     for _sx in $(screen_extras all); do [ ! -e "$ROOT/$_sx" ] || return 0; done
     [ -z "$(marked "$ROOT/$RC_LOCAL" "$QUIET_MARK")" ] || return 0
     [ -z "$(marked "$ROOT/etc/rc.conf" "$ERRS_MARK")" ] || return 0
@@ -1011,7 +1038,7 @@ screen_apply() {   # screen_apply SHAPE -- quiet boot's new form, whole; false w
     _sw=$(screen_alone "$1"); [ -z "$_sw" ] || { row skip quiet "$_sw"; return 1; }
     [ -n "$PM" ] || pm_detect
     _sfam=$(screen_family "$1"); _slang=$(screen_lang); _swords=$(screen_words)
-    [ "$_swords" != unknown ] || { row skip quiet "$(tl 'boot screen: left alone, /etc/crypttab could not be read')"; return 1; }
+    _scr=''; [ "$_swords" != unknown ] || _scr=root   # Arch: crypttab is root's; root answers once it is given
     _shave=$(screen_whole "$1") || _shave=''
     if boot_quiet "$1" && [ -n "$_shave" ] && [ "${_shave#* }" = "$_swords" ] && ! pending_has grub && ! pending_has image; then
         ok quiet "boot: the boot screen, menu hidden, a quiet kernel line"; return 0
@@ -1024,6 +1051,20 @@ screen_apply() {   # screen_apply SHAPE -- quiet boot's new form, whole; false w
     need quiet "boot: the boot screen: $(printf '%s, ' $PKG_BOOT)/$SCREEN_DIR, /$SCREEN_GRUB, $_sfs the Theme line of /$PLY_CONF; $(screen_image "$_sfam") and $(grub_mkconfig "$1") (sudo)" || return 0
     root_ready quiet || return 0
     [ "$1" != fedora ] || fedora_ready || return 0
+    if [ -n "$_scr" ]; then   # before any package, file or rebuild
+        case $(crypt_root_any) in
+            no) _swords=unlock; crypt_stat > "$TMP/cseen"   # no line: crypt_lines is empty for the right reason, and the kernel line may still name a disk
+                case " none $SCREEN_DISKS " in *" $(disk_shape) "*) ;; *) _sw=$(tl 'boot screen: left alone, an encrypted disk of this system is not proven with it yet'); row skip quiet "$_sw"; changes=$((changes - 1)); return 1 ;; esac ;;
+            yes) _sw=$(tl 'boot screen: left alone, an encrypted disk of this system is not proven with it yet'); row skip quiet "$_sw"; changes=$((changes - 1)); return 1 ;;
+            *) row skip quiet "$(tl 'boot screen: left alone, /etc/crypttab could not be read')"; changes=$((changes - 1)); return 1 ;;
+        esac
+    fi
+    GRUB_PART_ROOT=1
+    # read again with root: a part only root reads (Fedora's /etc/grub.d) as wanted, so nothing changes
+    _shave=$(screen_whole "$1") || _shave=''
+    if boot_quiet "$1" && [ -n "$_shave" ] && [ "${_shave#* }" = "$_swords" ] && ! pending_has grub && ! pending_has image; then
+        changes=$((changes - 1)); crypt_seen_put; ok quiet "boot: the boot screen, menu hidden, a quiet kernel line"; return 0
+    fi
     _sw=$(screen_header); [ -z "$_sw" ] || { row skip quiet "$_sw"; return 1; }   # before anything is installed: left alone means nothing of it
     _spk=''; for _sp in $PKG_BOOT; do pkg_installed "$_sp" || _spk="$_spk $_sp"; done
     # shellcheck disable=SC2086
@@ -1040,7 +1081,7 @@ screen_apply() {   # screen_apply SHAPE -- quiet boot's new form, whole; false w
     _sbad="$(tl 'boot screen: the rebuild failed, all put back')"
     _sim=0
     if boot_rebuild image && _sim=1 && images_ours "$_sfam" && boot_rebuilt grub; then   # the image read back: our theme in it
-        grub_holds && { ok quiet "boot: the boot screen after a reboot (Esc in its first two seconds opens the menu)"; return 0; }
+        grub_holds && { crypt_seen_put; ok quiet "boot: the boot screen after a reboot (Esc in its first two seconds opens the menu)"; return 0; }
         _sbad="$(tl "boot screen: GRUB's new menu failed its check, all put back")"
     fi
     rm -f "$TMP/screen.redo"; [ "$_sim" = 0 ] || screen_built "$_sfam" > "$TMP/screen.redo" 2>/dev/null || :   # the images on wrote: rebuilt without our files and read back
@@ -1170,17 +1211,21 @@ check_quiet() {
     rem="spark-shell on (sudo once)"; wrem=${wrem:-"reboot: the next boot is quiet"}
     if [ "$QUIET_BOOT" = yes ] && [ "$BOOT_SCREEN" = yes ] && [ -z "$(boot_refusal "$shape")" ]; then
         _cw=$(screen_alone "$shape"); _ch=$(screen_whole "$shape") || _ch=''
+        _cwd=$(screen_words); _cgr=0; grub_part >/dev/null 2>&1 || _cgr=$?
+        # Arch: crypttab is root's; the same size and time as when on's root found no disk line is that answer still
+        if [ "$_cwd" = unknown ] && [ -s "$CRYPT_SEEN" ] && [ "$(crypt_stat)" = "$(cat "$CRYPT_SEEN")" ]; then _cwd=unlock; fi
         if [ -n "$_cw" ] && screen_traces; then say="$say, $(tl 'the boot screen no longer fits: %s' "${_cw#boot screen: }")"; st=fail; rem=$(tl 'spark-shell quiet boot on again, or off')
         elif [ -n "$_cw" ]; then :   # left alone, as on said
         elif [ -d "$ROOT/$SCREEN_DIR" ] && [ ! -r "$ROOT/$SCREEN_DIR/throbber-0001.png" ]; then say="$say, $(tl 'the boot screen not read')"; [ "$st" = fail ] || { st=warn; wrem=$(tl 'spark-shell check as root reads it'); }
         elif [ "$shape" = void ] && [ -e "$ROOT/$SCREEN_DIR" ] && [ "$(marked "$ROOT/etc/rc.conf" "$ERRS_MARK")" != "$(errs_want)" ]; then
             say="$say, $(tl "the boot screen, and /etc/rc.conf lost spark-shell's lines for a failed start")"; [ "$st" = fail ] || { st=warn; wrem=$(tl 'spark-shell quiet boot on again, or off'); }
+        elif [ "$_cgr" = 2 ]; then say="$say, $(tl 'the boot screen not read')"   # Fedora: GRUB's part is root's alone, and no root without a password: ok
         elif [ -z "$_ch" ]; then say="$say, $(tl 'the boot screen not whole')"; st=fail
-        elif [ "$(screen_words)" = unknown ]; then say="$say, $(tl 'the boot screen, /etc/crypttab not read')"; [ "$st" = fail ] || { st=warn; wrem=$(tl 'spark-shell check as root reads it'); }
-        elif [ "$(screen_words)" != "${_ch#* }" ]; then say="$say, $(tl "the boot screen's disk words no longer fit /etc/crypttab")"; st=fail; rem=$(tl 'spark-shell quiet boot on again, or off')
+        elif [ "$_cwd" = unknown ]; then say="$say, $(tl 'the boot screen, /etc/crypttab not read')"; [ "$st" = fail ] || { st=warn; wrem=$(tl 'spark-shell quiet boot on again, or off'); }
+        elif [ "$_cwd" != "${_ch#* }" ]; then say="$say, $(tl "the boot screen's disk words no longer fit /etc/crypttab")"; st=fail; rem=$(tl 'spark-shell quiet boot on again, or off')
         else
             say="$say, $(tl 'the boot screen')"
-            ! grep -q 'black/black' "$ROOT/$SCREEN_GRUB" || say="$say, $(tl "GRUB's messages hidden (spark-shell quiet boot off brings them back)")"
+            ! { grub_part 2>/dev/null | grep -q 'black/black'; } || say="$say, $(tl "GRUB's messages hidden (spark-shell quiet boot off brings them back)")"
         fi
     elif screen_traces && { [ "$QUIET_BOOT" != yes ] || [ "$BOOT_SCREEN" != yes ]; }; then say="$say, $(tl 'the boot screen still on (BOOT_SCREEN=no)')"; st=fail
     fi

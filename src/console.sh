@@ -116,9 +116,14 @@ root_sudoers() {   # root_sudoers SRC DST -- a sudoers file: written beside DST 
 # a write that failed was once said to have worked: this returned the chmod's status, and where a step asked (root_put
 # A B && rm the copy kept of B) the copy went after a restore that had not happened. It ends the run now, with a row
 root_put() { root_try "$@" || root_stop "$2"; }   # root_put SRC DST [MODE] -- root_try, and the run ends where it fails (root_stop)
+root_sha256() {   # root_sha256 FILE -> its sha256, 64 hex letters, or nothing; root sums it only where you cannot read it (Fedora's /etc/grub.d is root's alone)
+    if [ -r "$1" ]; then _rh=$(sha256_of "$1"); else _rh=$(root_do sha256sum "$1" 2>/dev/null) || _rh=''; _rh=${_rh%% *}; fi
+    case $_rh in *[!0-9a-f]*|'') return 0 ;; esac
+    [ "${#_rh}" != 64 ] || printf '%s\n' "$_rh"
+}
 root_swap() {   # root_swap SRC DST MODE [SHA256] -- a root program put in place by a rename: Linux refuses a write to a running binary. With SHA256, the bytes are checked where root alone can change them. A step that fails ends the run, and no half-made file stays beside the program
     root_why=$(root_do mkdir -p "$(dirname "$2")" 2>&1) && root_why=$(root_bytes "$1" "$2.spark-shell-new" 2>&1) && root_why=$(root_do chmod "$3" "$2.spark-shell-new" 2>&1) \
-        && { [ -z "${4:-}" ] || [ "$(sha256_of "$2.spark-shell-new")" = "$4" ] || { root_why='its sha256 is not the pinned one'; false; }; } \
+        && { [ -z "${4:-}" ] || [ "$(root_sha256 "$2.spark-shell-new")" = "$4" ] || { root_why='its sha256 is not the pinned one'; false; }; } \
         && root_why=$(root_do mv -f "$2.spark-shell-new" "$2" 2>&1) && { root_why=''; return 0; }
     root_why=$(root_said "$root_why")
     root_do rm -f "$2.spark-shell-new" 2>/dev/null || :
