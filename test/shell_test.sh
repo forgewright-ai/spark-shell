@@ -13,8 +13,13 @@ sys_timeout=$(command -v timeout || :)   # macOS has none: fresh puts a stand-in
 # applying it: the developer's own terminal and profiles stay as they are
 [ "$(uname -s)" != Darwin ] || export SPARK_SHELL_NO_APPLY=1
 pass=0; fail=0
-ok() { pass=$((pass + 1)); printf '  ok   %s\n' "$1"; }
-bad() { fail=$((fail + 1)); printf '  FAIL %s   %s\n' "$1" "${2:-}"; }
+ok() { pass=$((pass + 1)); printf '  ok   %s\n' "$1"; [ ! -s "${suite_installs:-}" ] || installs_said "$1"; }
+bad() { fail=$((fail + 1)); printf '  FAIL %s   %s\n' "$1" "${2:-}"; [ ! -s "${suite_installs:-}" ] || installs_said "$1"; }
+suite_installs=   # the calls the package managers' stand-ins below refused, since the last case
+installs_said() {   # installs_said CASE -- a test asked this machine's own package manager for a change
+    fail=$((fail + 1)); printf '  FAIL the suite installs nothing   %s\n' "asked before or in the case above ($(printf '%s' "$1" | cut -c1-80)): $(sort "$suite_installs" | uniq -c | head -4 | tr '\n' ';')"
+    : > "$suite_installs"
+}
 noproc() { no_proc=$((${no_proc:-0} + 1)); }   # a check only /proc can make, on a system with none (macOS): counted, and said beside the total
 tab=$(printf '\t')
 plain() {   # plain FILE -- no hex color, no byte outside ASCII
@@ -67,6 +72,25 @@ exec </dev/null   # no terminal on stdin: a verb that asks for a password asks n
 if [ -z "${SPARK_SHELL_FENCE:-}" ]; then
     _nr=$(tmpd); for _t in sudo doas; do printf '#!/bin/sh\nexit 1\n' > "$_nr/$_t"; chmod 755 "$_nr/$_t"; done; PATH=$_nr:$PATH; export PATH
 fi
+
+# nor the machine's packages: CI's containers run the suite as root, where on asks no sudo. Each package manager this
+# machine has gets a stand-in that refuses a change and keeps the call, for the case to be named; a question goes to the
+# real one. A test with a stand-in of its own has it nearer. (2026-12-26: a keyboard case installed Debian's packages for
+# real, and a check beside it saw zoxide appear)
+suite_managers=$(tmpd); suite_installs=$suite_managers/calls; : > "$suite_installs"
+for _t in apt-get apt pacman xbps-install xbps-remove dnf zypper; do
+    _tr=$(command -v "$_t") || continue
+    case $_t in
+        pacman) _tw='-S*|-U*|-R*|-D*|--sync|--upgrade|--remove|--database' ;;
+        xbps-*) _tw='*' ;;
+        apt*) _tw='install|reinstall|satisfy|build-dep|update|upgrade|dist-upgrade|full-upgrade|remove|purge|autoremove|autopurge|clean|autoclean' ;;
+        dnf) _tw='install|reinstall|downgrade|distro-sync|swap|group|mark|update|upgrade|remove|erase|autoremove|clean' ;;
+        zypper) _tw='install|in|update|up|dup|dist-upgrade|patch|remove|rm|refresh|ref|addrepo|ar|removerepo|rr|clean|cc' ;;
+    esac
+    printf '#!/bin/sh\nfor a in "$@"; do case $a in %s) echo "%s $*" >> "%s"; exit 1 ;; esac; done\nexec "%s" "$@"\n' "$_tw" "$_t" "$suite_installs" "$_tr" > "$suite_managers/$_t"
+    chmod 755 "$suite_managers/$_t"
+done
+PATH=$suite_managers:$PATH; export PATH
 
 fresh() {   # a new throwaway HOME with the stubs in place
     H=$(tmpd)
@@ -162,7 +186,7 @@ SH=$REPO/spark-shell
 SPARK_SHELL_MOVED=1; export SPARK_SHELL_MOVED   # a plain on never moves the tree under test to a release; the update section's clones are moved
 SRC=$(mktemp); cat "$SH" "$REPO"/src/*.sh > "$SRC"   # the program's text, the entry and its modules, for the checks that read the source
 ROWS_SEEN=$(tmpd)/rows; : > "$ROWS_SEEN"   # every row a provider gave the part, for the click rule's check at its end
-sys=$(dirname "$(command -v uname)"):/usr/bin:/bin   # the system's tools alone; a uname put first on PATH (the Linux halves on a Mac) stays
+sys=$suite_managers:$(dirname "$(command -v uname)"):/usr/bin:/bin   # the managers' stand-ins, the system's tools alone; a uname put first on PATH (the Linux halves on a Mac) stays
 
 # --- the parts --------------------------------------------------------------
 # sh test/shell_test.sh              every section, in a row
@@ -17379,6 +17403,7 @@ spark-shell update: at v0.237, the newest release" ] && grep -qx 'BAR_PINS="volu
     # e, f. the system's keyboard layout (#502): an update from the last release writes no layout. With no KEYBOARD line the
     # desktop takes the system's (Debian's file says br), with one it keeps yours
     _bwk() { mkdir -p "$H/root/etc/default"; printf 'XKBMODEL="pc105"\nXKBLAYOUT="br"\nXKBVARIANT=""\nXKBOPTIONS=""\nBACKSPACE="guess"\n' > "$H/root/etc/default/keyboard"
+        mkdir -p "$H/bwk-bin"; printf '#!/bin/sh\necho "install ok installed"\n' > "$H/bwk-bin/dpkg-query"; chmod +x "$H/bwk-bin/dpkg-query"   # every package there: on asks apt for none
         printf 'ID=debian\n' > "$H/os-debian"; printf '! layout\n  us  English (US)\n  br  Portuguese (Brazil)\n' > "$H/kb.lst"; }
     _bwkb() { SPARK_OS_RELEASE=$H/os-debian SPARK_SHELL_XKB_LST=$H/kb.lst sh "$C" desktop keyboard 2>&1; }
     if [ "$(uname -s)" != Darwin ]; then   # the desktop is Linux's: on macOS the verb says to use System Settings
@@ -17387,7 +17412,7 @@ spark-shell update: at v0.237, the newest release" ] && grep -qx 'BAR_PINS="volu
     # the stamp before the first on: the stand-in's first on is this tree's, and it records what it finds (bwc's fresh home)
     bwc e; _bwk; _bws=$XDG_STATE_HOME/spark-shell; mkdir -p "$_bws"; : > "$_bws/desktop.seen"
     sh "$C" on terminal --yes >/dev/null 2>&1 || :; bwup; _bk=$(_bwkb) || :
-    SPARK_OS_RELEASE=$H/os-debian SPARK_SHELL_XKB_LST=$H/kb.lst sh "$C" on terminal --yes >/dev/null 2>&1 || :; _bk2=$(_bwkb) || :
+    PATH=$H/bwk-bin:$PATH SPARK_OS_RELEASE=$H/os-debian SPARK_SHELL_XKB_LST=$H/kb.lst sh "$C" on terminal --yes >/dev/null 2>&1 || :; _bk2=$(_bwkb) || :
     [ "$st" = 0 ] && ! grep -q '^KEYBOARD=' "$_bcf" && [ "$_bk" = 'keyboard us (default) -- run spark-shell desktop keyboard us br' ] && [ "$_bk2" = "$_bk" ] \
         && [ "$(cat "$_bws/keyboard" 2>/dev/null)" = us ] \
         && ok "keyboard update e: from $_bwfrom, an account that used the desktop with no KEYBOARD line keeps us on a br system through the update and the next on, and nothing is written to its config (#502)" \
