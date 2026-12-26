@@ -10133,9 +10133,6 @@ msgstr "el tamaño de home sigue en %s (de 6 a 40)"
 msgid "home size is %s already"
 msgstr "el tamaño de home ya es %s"
 
-msgid "home size %s %s Home takes it the next time it opens"
-msgstr "tamaño de home %s %s Home lo toma la próxima vez que se abra"
-
 msgid "home size auto, %s now %s the text size"
 msgstr "tamaño de home auto, ahora %s %s el tamaño del texto"
 
@@ -11793,9 +11790,6 @@ msgstr "los colores que escribió spark-shell ya no están"
 
 msgid "open now: taken back once it is closed"
 msgstr "abierto ahora: se retiran cuando se cierre"
-
-msgid "nothing on this machine opens that kind of file"
-msgstr "nada en esta máquina abre ese tipo de archivo"
 
 msgid "wear a theme first"
 msgstr "primero usa un tema"
@@ -14607,6 +14601,43 @@ msgctxt "part"
 msgid "discovery"
 msgstr "detección de redes"
 
+msgid "nothing on this computer opens that kind of file"
+msgstr "nada en este equipo abre ese tipo de archivo"
+
+# --- what a file is, and what Enter does with a program or a package file (lib/launch.py)
+msgid "home does not run program files"
+msgstr "inicio no ejecuta archivos de programa"
+
+msgid "home does not install package files"
+msgstr "inicio no instala archivos de paquete"
+
+msgid "program"
+msgstr "programa"
+
+msgid "script"
+msgstr "script"
+
+msgid "file"
+msgstr "archivo"
+
+msgid "code"
+msgstr "código"
+
+msgid "data"
+msgstr "datos"
+
+msgid "disk image"
+msgstr "imagen de disco"
+
+msgid "this kind of file cannot be viewed"
+msgstr "este tipo de archivo no se puede ver"
+
+msgid "this kind of file cannot be viewed: Enter opens it"
+msgstr "este tipo de archivo no se puede ver: Enter lo abre"
+
+msgid "files: opening a file needs the desktop"
+msgstr "archivos: abrir un archivo necesita el escritorio"
+
 #~ msgid "beside %s"
 #~ msgstr "junto a %s"
 
@@ -14831,3 +14862,9 @@ msgstr "sin IA en esta cuenta"
 
 #~ msgid "This Linux boots through grub2-mkconfig, whose boot entries spark-shell does not edit, so the boot stays as it is (Fedora and openSUSE boot quiet already)."
 #~ msgstr "Este Linux arranca con grub2-mkconfig, cuyas entradas de arranque spark-shell no edita, así que el arranque queda como está (Fedora y openSUSE ya arrancan en silencio)."
+
+#~ msgid "home size %s %s Home takes it the next time it opens"
+#~ msgstr "tamaño de home %s %s Home lo toma la próxima vez que se abra"
+
+#~ msgid "nothing on this machine opens that kind of file"
+#~ msgstr "nada en esta máquina abre ese tipo de archivo"

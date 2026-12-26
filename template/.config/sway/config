@@ -438,10 +438,9 @@ bindsym $mod+r mode "resize"
 exec @REPO@/spark-shell desktop --pending
 # The pad (spark-winpad) runs for the session: the glyphs on each title band, the focus order, the minimized windows
 exec @REPO@/spark-shell desktop pad start
-# The first terminal: the keys once, then your shell. A terminal like any other: closing it or typing exit there
-# closes it and nothing more. Before, its end was the session's, with no question, and a window closed by
-# habit logged you out (2026-12-13). Leaving is Super+Shift+e or the power page, which ask.
-exec $term -e @REPO@/spark-shell desktop --first
+# Home at the first login, nothing at the later ones: no terminal opens by itself (#502). Super+Space or the bar's
+# first cell opens home. Leaving is Super+Shift+e or the power page, which ask.
+exec @REPO@/spark-shell desktop --first
 
 # Your own lines (#170): every file in this folder, read last, so a line there wins over one
 # above. spark-shell never writes there, and an update keeps a change made to this file by hand

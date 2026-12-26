@@ -115,7 +115,15 @@ def exercise(repo, native, path, traffic):
         client.send({'jsonrpc': '2.0', 'id': number, 'method': 'tools/call',
                      'params': {'name': 'vpn_dns', 'arguments': args}})
         end = time.monotonic() + 20
-        while native.profile(path)[1]['ipv4'].get('dns-data') != ['198.51.100.54']:
+        while True:
+            try:
+                if native.profile(path)[1]['ipv4'].get('dns-data') == ['198.51.100.54']:
+                    break
+            except Exception as why:
+                # read while the provider writes it: refused, as half of it would be old, and asked again as a person is told
+                # to (twice in CI, 2026-12-22 and 25). Any other refusal ends the proof
+                if type(why).__name__ != 'Refused' or 'profile changed' not in str(why):
+                    raise
             assert time.monotonic() < end, 'native lost-result fixture did not dispatch'
             time.sleep(.05)
         client.close(interrupted=True)

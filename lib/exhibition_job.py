@@ -58,6 +58,8 @@ def keep(command, name, folder, works, progress):
                 except subprocess.TimeoutExpired:
                     done = max(done, so_far(folder, sizes))
                     progress(done, total)
+            if run.returncode != 0:
+                progress(done, total)   # a stop ends the command too: one whose error Python dropped is taken here, not said as a failure
         except BaseException:
             # a stop: the whole group, git with it, since the session's end signals this process alone; then what it was writing goes
             os.killpg(os.getpgrp(), signal.SIGTERM)

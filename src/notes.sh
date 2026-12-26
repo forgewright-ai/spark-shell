@@ -3,7 +3,7 @@
 # folders and the files; notes keeps the floor and its check, a new note, the short form, the search group and the
 # four tools. A note is named by its path under the notes folder, its title is its file name
 # sets: NOTES_DIR
-# reads: NL OS PANEL_SEP REPO TMP
+# reads: NL OS PANEL_SEP TMP
 NOTES_DIR=$HOME/notes
 notes_floor_make() {   # -> the notes folder there: made 0700 when missing, never changed when it is; false with the line when its name is taken by no folder
     [ ! -d "$NOTES_DIR" ] || return 0   # a link to a folder is one too
@@ -39,9 +39,13 @@ notes_found() {   # notes_found WORDS -> the files under the notes folder whose 
     _nfd=$(notes_floor) || return 0
     { files_found find "$1" "$_nfd"; files_found say "$1" "$_nfd"; } | sort -u | while IFS= read -r _nff; do [ ! -f "$_nff" ] || printf '%s\n' "$_nff"; done
 }
-note_open_file() {   # note_open_file FILE NAME -> one line; the note opens in the app the system assigns (lib/launch.py: xdg-open, open). 1: nothing opened it; 2: no desktop here, the line says where the file is
+note_open_file() {   # note_open_file FILE NAME -> one line; the note opens in the app the system assigns, or in home's view where its type has none (files_launch). 1: nothing opened it; 2: no desktop here, the line says where the file is
     [ "$OS" = Darwin ] || [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || { echo "$(tl 'a note opens on the desktop: %s is the file' "${1#"$HOME"/}")"; return 2; }
-    python3 -I "$REPO/lib/launch.py" "$OS" "$1" >/dev/null 2> "$TMP/open.error" || { scrub_text < "$TMP/open.error"; echo; return 1; }
+    files_launch "$1" || { scrub_text < "$TMP/open.error"; echo; return 1; }
+    if _nov=$(files_launched_view); then   # text with no app of its own: home shows it, from home alone
+        [ -n "${PROVIDE_EFFECT:-}" ] || { echo "$(tl 'nothing on this computer opens that kind of file')"; return 1; }
+        printf '%s' "$_nov" > "$TMP/call.view"; echo "$(tl '%s shown here' "$2")"; return 0
+    fi
     : > "$TMP/opened"; echo "opened $2"
 }
 notes_act() {   # notes_act new|open|add|find [ARG] -- a note's step, from a row, a tool or the terminal; new makes it in NOTES_FOLDER when set
