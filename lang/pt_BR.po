@@ -3406,6 +3406,9 @@ msgstr "a inicialização continua silenciosa (QUIET_BOOT=no)"
 msgid "out of date:%s"
 msgstr "desatualizado:%s"
 
+msgid "the sudoers file was not read"
+msgstr "o arquivo sudoers não foi lido"
+
 msgid "problems"
 msgstr "problemas"
 
@@ -10786,6 +10789,9 @@ msgstr "o terminal"
 msgid "the console"
 msgstr "o console"
 
+msgid "seatd for the desktop"
+msgstr "o seatd para a área de trabalho"
+
 msgid "the desktop's programs"
 msgstr "os programas da área de trabalho"
 
@@ -13834,3 +13840,5 @@ msgstr "na frente"
 
 msgid "beside"
 msgstr "ao lado"
+msgid "boot: not updated -- spark-shell quiet boot %s"
+msgstr "boot: não atualizado -- spark-shell quiet boot %s"

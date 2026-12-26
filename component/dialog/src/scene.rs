@@ -2501,10 +2501,31 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             }
             _ => None,
         };
-        if let Some((h, mut kind)) = made {
+        if let Some((mut h, mut kind)) = made {
             // the chevron says what Enter does, never what the row is made of (App::opens_page)
             if let K::One { tail, .. } = &mut kind {
                 *tail = app.opens_page(it);
+            }
+            // a value too long for its column keeps the row's size and wraps onto the lines under it (the designer,
+            // 2026-12-25: pt_BR "administrador, com sessao iniciada", a mail account, about's project), on every page
+            if let K::One {
+                words,
+                name,
+                tail,
+                far: false,
+                key,
+                ..
+            } = &kind
+            {
+                if shape.values && h == one && !words.is_empty() && words.matches(crate::ui::SEP).count() < 2 {
+                    let at = layout::value_stop(m).max((cells(name) + 2) as f64 * m.cw);
+                    let key_w = if key.is_empty() { 0.0 } else { cells(key) as f64 * m.sw + m.px(28.0) };
+                    let avail = room - at - key_w - if *tail { 3.0 * m.cw } else { 0.0 };
+                    if cells(words) as f64 * m.cw > avail {
+                        let n = layout::value_lines(words, (avail / m.cw).floor().max(8.0) as usize).len();
+                        h += n.saturating_sub(1) as f64 * m.ch * 1.2;
+                    }
+                }
             }
             if let Some(word) = app.row_end_word(it) {
                 kind = K::Aside(Box::new(kind), word);

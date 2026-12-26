@@ -196,12 +196,26 @@ pub fn names_cut_at_600() -> Vec<String> {
     let mut a = settings(&[("printers", rows)]);
     open(&mut a, "printing");
     let s = scene_of(&mut a);
-    // what was typed after ask spark is the one cut wanted
-    words(&s)
-        .into_iter()
-        .map(|w| w.0)
+    // what was typed after ask spark is the one cut wanted; a value too long for its column keeps the row's size and
+    // wraps (the designer, 2026-12-25: never drawn small), so a small piece of it is a fault too
+    let admin = spark_theme::lang::trf("%s, logged in", &tr("administrator"));
+    let drawn = words(&s);
+    let mut faults: Vec<String> = drawn
+        .iter()
+        .map(|w| w.0.clone())
         .filter(|w| w.contains('\u{2026}') && !w.starts_with("what does"))
-        .collect()
+        .collect();
+    let pieces: Vec<_> = drawn.iter().filter(|w| !w.0.trim().is_empty() && admin.contains(w.0.trim())).collect();
+    faults.extend(
+        pieces
+            .iter()
+            .filter(|w| w.3 != spark_dialog::draw::Size::Main)
+            .map(|w| format!("small: {}", w.0)),
+    );
+    if pieces.iter().map(|w| w.0.trim()).collect::<Vec<_>>().join(" ") != admin {
+        faults.push(format!("not whole: {admin}"));
+    }
+    faults
 }
 
 /// Power's battery facts in the language: their pitch and each value on its line, whole (the coordinator,
@@ -245,4 +259,84 @@ pub fn drive_names() -> Vec<String> {
     a.view = View::Folder(p, uri);
     names.push(a.subpage_title().unwrap_or_default());
     names
+}
+
+/// About opened from system at 600 wide: the words cut, none wanted (the designer, 2026-12-25: "project" was drawn
+/// small, then cut; a value keeps the row's size and wraps).
+pub fn about_cut_at_600() -> Vec<String> {
+    about_cut(W, H)
+}
+
+/// About at a size, the project row lit: the words cut anywhere on the page and in the pane beside it (the designer,
+/// 2026-12-25: at 1920 the lit row's pane cut "github.com/forgewright-ai/spar" at its edge). A word drawn past the
+/// edge of the window counts as cut too.
+pub fn about_cut(w: f64, h: f64) -> Vec<String> {
+    let mut a = settings(&[]);
+    a.pane_fits = scene::splits(&M, w);
+    a.wide = scene::wide(&M, w);
+    a.wide3 = scene::wide3(&M, w);
+    let p = a.providers.iter().position(|p| p.label == "system").unwrap();
+    let uri = "spark-shell://system/rows/details".to_string();
+    let tr = spark_theme::lang::tr;
+    let row = |id: &str, t: &str, v: &str| serde_json::json!({"id": id, "sign": "blank", "text": tr(t), "tool": null, "more": [], "columns": [v], "children": null, "group": "spark-shell", "row_kind": "fact"});
+    // as system_details_page says it (src/system.sh)
+    let about = serde_json::json!({"title": "about", "state": "", "rows": [
+        row("system:version", "version", &tr("no version given")), row("system:folder", "install folder", "/var/tmp/u41pics4/repo"),
+        {"id": "system:project", "sign": "blank", "text": tr("project"), "tool": {"name": "about_site", "arguments": {}, "said": "open"}, "more": [],
+         "columns": ["github.com/forgewright-ai/spark-shell"], "children": null, "group": "spark-shell", "row_kind": "does"},
+        {"id": "system:license", "sign": "blank", "text": tr("license"), "tool": null, "more": [], "columns": ["mit"], "children": null, "group": "spark-shell",
+         "page": "spark-shell://system/page/x", "row_kind": "goes"},
+        row("system:cpu", "processor", "Linux")]});
+    a.folder = Some((p, uri.clone(), spark_dialog::model::rows(&about.to_string()).unwrap()));
+    a.view = View::Folder(p, uri);
+    a.came_from = vec![View::Section(p)];
+    let mut cut = vec![];
+    for lit in [None, Some("system:project")] {
+        if let Some(id) = lit {
+            light(&mut a, id);
+        }
+        a.size = scene::size(&a, &M, w, h);
+        let s = scene::build(&a, &nord(), &M, w, h, &[]);
+        let drawn = words(&s);
+        cut.extend(drawn.iter().map(|d| d.0.clone()).filter(|t| t.contains('\u{2026}')));
+        // the address whole somewhere on each line it takes: every piece of it must stand inside the window
+        let url = "github.com/forgewright-ai/spark-shell";
+        let pieces: Vec<_> = drawn.iter().filter(|d| !d.0.trim().is_empty() && url.contains(d.0.trim())).collect();
+        // each place it stands (its column: the page's value, the pane's) says it whole, over the lines it takes
+        for start in pieces.iter().filter(|d| d.0.trim().starts_with("github")) {
+            let x = start.1;
+            let joined: String = pieces
+                .iter()
+                .filter(|d| d.1 == x && d.2 >= start.2 && d.2 <= start.2 + 90.0)
+                .map(|d| d.0.trim())
+                .collect();
+            if !joined.contains(url) {
+                cut.push(format!("not whole at {x}: {joined}"));
+            }
+        }
+        for d in pieces {
+            if d.1 + d.0.chars().count() as f64 * M.cw > w - 24.0 {
+                cut.push(format!("past the edge at {}: {}", d.1, d.0));
+            }
+        }
+    }
+    cut
+}
+
+/// A long value in the lit row's pane at full screen: a saved password's account and server, an address. What the pane
+/// draws of it, line by line (the designer, 2026-12-25: the pane cut what the page wrapped).
+pub fn pane_value_at_1920(value: &str) -> Vec<String> {
+    let (w, h) = (1920.0, 1080.0);
+    let rows = serde_json::json!({"title": "printers", "rows": [
+        {"id": "x:entry", "sign": "blank", "text": "mail", "columns": [value], "tool": {"name": "printers_test", "arguments": {}}, "more": []},
+        {"id": "x:other", "sign": "blank", "text": "other", "columns": ["1"], "tool": {"name": "printers_test", "arguments": {}}, "more": []}]});
+    let mut a = settings(&[("printers", rows)]);
+    a.pane_fits = scene::splits(&M, w);
+    a.wide = scene::wide(&M, w);
+    a.wide3 = scene::wide3(&M, w);
+    open(&mut a, "printing");
+    light(&mut a, "x:entry");
+    a.size = scene::size(&a, &M, w, h);
+    let s = scene::build(&a, &nord(), &M, w, h, &[]);
+    words(&s).into_iter().filter(|d| d.1 > 1400.0 && d.2 < 300.0).map(|d| d.0).collect::<Vec<_>>()
 }

@@ -958,7 +958,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
             | .rows |= map(if $s == "scanners" and (.id | startswith("scanners:row:scanner-")) then .children = ("spark-shell://scanners/rows/scanner/" + (.id | ltrimstr("scanners:row:scanner-"))) | .sign = "opens" else . end)   # a scanner opens its page (group four)
             | .rows |= map(if $s != "notifications" then .   # a history row: its app at the end of the row; clear all with nothing on the screen, dimmed in place (group four)
                 elif (.tool.name // "") == "notifications_restore" then .end = true
-                elif .id == "notifications:row:clear-all" and .tool == null then .muted = true else . end)
+                elif .id == "notifications:row:clear-all" and .tool == null then .muted = true | .row_kind = "does" else . end)   # an action dimmed in place, no note apart
 
             # a tick is never part of a name: a saved network says so in its summary, and where it is out of reach (line 155)
             | (if $s == "wifi" then (" " + $tick + " saved") as $sv | .rows |= map(if (.text | contains($sv)) then

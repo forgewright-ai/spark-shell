@@ -12,7 +12,9 @@
 # Not every push runs them all. The plan job asks test/lane.sh, the one
 # list, what the change touches. A small fix in the user's side of the
 # shell, the tests or the words takes the fast lane: lint and the suite
-# on a dash row and a bash row. Anything else takes every job. main
+# on a dash row and a bash row. A standard change takes every build and
+# every test, the suite and the desktop on Debian and Fedora; the other
+# families run before a release. A guarded one takes every job. main
 # takes every job at each landing, so a commit a release is cut from has
 # had them all. A run asked for by hand takes every job too, or the
 # lane of the change from a commit it names. A component whose binary
@@ -259,6 +261,18 @@ jobs:
     # the suite's own cut (25) plus the glyph checks and setup: a slow runner on 2026-12-09 spent 17 to 18 minutes in the
     # suite; the savers, 7 more then, are their own job since 2026-12-19
     timeout-minutes: 32
+    # its parts in three runners, the tests after the suite with the short half: eight parts on one runner's four processors
+    # and the tests after them were half of a run's length (2026-12-25, run 51796318557)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - parts: base layout console bar
+            more: 'yes'
+          - parts: screen providers dialog
+            more: ''
+          - parts: theme art state
+            more: ''
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with:
@@ -275,18 +289,23 @@ jobs:
         run: |
           git fetch -q --no-tags --depth=1 origin tag v0.236.1
           [ "$(git rev-parse 'v0.236.1^{commit}')" = 1ed8cd0ce4235f2943186fe55b133bd9bf7dc185 ] || { echo "::error::v0.236.1 is not the commit it was"; exit 1; }
-      - name: the suite in a throwaway HOME
+      - name: the suite in a throwaway HOME, its share of the parts
         env:
+          PARTS: ${{ matrix.parts }}
+          MORE: ${{ matrix.more }}
           SPARK_SHELL_TEST_OLD_TAG: v0.236.1   # named, so the real release or a failure, never the stand-in
         run: |
-          python3 -I test/held.py timeout --foreground 1500 sh test/shell_test.sh --parallel   # this row alone runs it beside held descriptors 8, 9 and 12 (#135, test/held.py); only the suite told to stop, so its parts still run when it lists them; cut short at 25 minutes, before the job's 39, so a hang says where it is (#172)
-          python3 test/apps_test.py
-          python3 test/bluetooth_test.py
-          python3 -I test/bar_keeper_test.py
-          python3 -I test/running_end_test.py -v   # each test by name: the root case (init and the kernel's own) said on this row
-          python3 -I test/guard_keeper_test.py
-          python3 test/provider_acceptance.py
+          python3 -I test/held.py timeout --foreground 1500 sh test/shell_test.sh --parallel $PARTS   # this row alone runs it beside held descriptors 8, 9 and 12 (#135, test/held.py); only the suite told to stop, so its parts still run when it lists them; cut short at 25 minutes, before the job's 39, so a hang says where it is (#172)
+          if [ -n "$MORE" ]; then
+              python3 test/apps_test.py
+              python3 test/bluetooth_test.py
+              python3 -I test/bar_keeper_test.py
+              python3 -I test/running_end_test.py -v   # each test by name: the root case (init and the kernel's own) said on this row
+              python3 -I test/guard_keeper_test.py
+              python3 test/provider_acceptance.py
+          fi
       - name: every glyph of every family is in the curated fonts and one cell wide (#248)
+        if: matrix.more == 'yes'
         # the release zip spark-shell pins, fetched and held to its sha256;
         # fc-query reads each face's charset
         run: |
@@ -379,6 +398,16 @@ jobs:
     runs-on: ubuntu-latest
     container: mirror.gcr.io/library/debian:13@sha256:9cc080028c43b27d2074d63a5f9caf7166d731494965616c1a6d2827a004585c   # a stable release: pinned, bump the digest with a point release
     timeout-minutes: 32   # the suite cuts itself at 25 (1500 s): slow runners took it to 19 to 21 minutes on 2026-12-09
+    # its parts in two runners, the tests after the suite with the short half: eight parts on one runner's four processors
+    # and the tests after them were half of a run's length (2026-12-25, run 51796318557)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - parts: base layout console bar
+            more: 'yes'
+          - parts: screen providers dialog theme art state
+            more: ''
     steps:
       - run: apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 git shellcheck diffutils jq openssh-client curl >/dev/null   # jq: a desk reads the model's answer with it; ssh-keygen: a release tag's signature
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
@@ -386,16 +415,21 @@ jobs:
           persist-credentials: false
       - name: every package name of distro/debian.env exists on Debian (nothing installed)
         run: apt-cache show $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p;' distro/debian.env) >/dev/null
-      - name: the suite in a throwaway HOME
+      - name: the suite in a throwaway HOME, its half of the parts
+        env:
+          PARTS: ${{ matrix.parts }}
+          MORE: ${{ matrix.more }}
         run: |
-          timeout --foreground 1500 sh test/shell_test.sh --parallel   # only the suite told to stop, so its parts still run when it lists them; cut short at 25 minutes, before the job's 32, so a hang says where it is (#172)
-          python3 test/apps_test.py
-          python3 -I test/install_test.py
-          python3 -I test/mozilla_hand_back_test.py   # as root too
-          python3 -I test/micro_hand_back_test.py   # as root too
-          python3 -I test/mpv_test.py   # as root too
-          python3 test/bluetooth_test.py
-          python3 test/provider_acceptance.py
+          timeout --foreground 1500 sh test/shell_test.sh --parallel $PARTS   # only the suite told to stop, so its parts still run when it lists them; cut short at 25 minutes, before the job's 32, so a hang says where it is (#172)
+          if [ -n "$MORE" ]; then
+              python3 test/apps_test.py
+              python3 -I test/install_test.py
+              python3 -I test/mozilla_hand_back_test.py   # as root too
+              python3 -I test/micro_hand_back_test.py   # as root too
+              python3 -I test/mpv_test.py   # as root too
+              python3 test/bluetooth_test.py
+              python3 test/provider_acceptance.py
+          fi
   ubuntu:
     # the same suite on Ubuntu 26.04, where sudo is sudo-rs and the
     # coreutils are uutils' (all but cp, mv and rm): the runners are 24.04,
@@ -405,6 +439,18 @@ jobs:
     runs-on: ubuntu-latest
     container: mirror.gcr.io/library/ubuntu:26.04@sha256:6a06111c3b0a8600feadb270aec771dc239bf407b25625f93f44ab00e11f4d3c   # a stable release: pinned, bump the digest with a point release
     timeout-minutes: 32   # the suite cuts itself at 25 (1500 s): slow runners took it to 19 to 21 minutes on 2026-12-09
+    # its parts in three runners, the tests after the suite with the short half: eight parts on one runner's four processors
+    # and the tests after them were half of a run's length (2026-12-25, run 51796318557)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - parts: base layout console bar
+            more: 'yes'
+          - parts: screen providers dialog
+            more: ''
+          - parts: theme art state
+            more: ''
     steps:
       - run: printf 'http://azure.archive.ubuntu.com/ubuntu/\tpriority:1\nhttp://mirrors.edge.kernel.org/ubuntu/\tpriority:2\nhttp://archive.ubuntu.com/ubuntu/\tpriority:3\n' > /etc/apt/mirrors.txt && sed -i -E 's|^(URIs:) .*|\1 mirror+file:/etc/apt/mirrors.txt|' /etc/apt/sources.list.d/ubuntu.sources && apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 update -qq && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq python3 git shellcheck diffutils jq openssh-client curl sudo >/dev/null   # sudo: the image has none, and 26.04's is sudo-rs
       - name: the image's sudo is sudo-rs and its coreutils are uutils', or this job proves nothing
@@ -417,29 +463,39 @@ jobs:
           persist-credentials: false
       - name: every package name of distro/debian.env exists on Ubuntu 26.04 (nothing installed)
         run: apt-cache show $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p;' distro/debian.env) >/dev/null
-      - name: the suite in a throwaway HOME
+      - name: the suite in a throwaway HOME, its share of the parts
+        env:
+          PARTS: ${{ matrix.parts }}
+          MORE: ${{ matrix.more }}
         run: |
-          timeout --foreground 1500 sh test/shell_test.sh --parallel   # only the suite told to stop, so its parts still run when it lists them; cut short at 25 minutes, before the job's 32, so a hang says where it is (#172)
-          python3 test/apps_test.py
-          python3 -I test/install_test.py
-          python3 test/bluetooth_test.py
-          python3 test/provider_acceptance.py
+          timeout --foreground 1500 sh test/shell_test.sh --parallel $PARTS   # only the suite told to stop, so its parts still run when it lists them; cut short at 25 minutes, before the job's 32, so a hang says where it is (#172)
+          if [ -n "$MORE" ]; then
+              python3 test/apps_test.py
+              python3 -I test/install_test.py
+              python3 test/bluetooth_test.py
+              python3 test/provider_acceptance.py
+          fi
   arch:
     # the same suite where the tools come from pacman, its parts in two runners (v0.176.3): with bash as sh the whole
-    # suite on one ran near its 18-minute cut, and past it in 11 of 69 runs. The four tests after the suite go with
-    # the half that ends first
+    # suite on one ran near its 18-minute cut, and past it in 11 of 69 runs. The four tests after
+    # the suite are a row of their own
     needs: [lint, plan]   # no build: they start at lint's end, not every build's (CI's cut, 2026-12-19)
     if: contains(format(' {0} ', needs.plan.outputs.jobs), ' arch ')
     runs-on: ubuntu-latest
     container: mirror.gcr.io/library/archlinux:latest   # zizmor: ignore[unpinned-images] a rolling distro: latest is the only Arch there is, and -Syu moves it to today anyway
     timeout-minutes: 32   # the suite cuts itself at 25 (1500 s): slow runners took it to 19 to 21 minutes on 2026-12-09
+    # in four since 2026-12-25: the back half alone was 25 of a run's 32 minutes (run 51796318557)
     strategy:
       fail-fast: false
       matrix:
         include:
           - parts: base layout console bar
             more: ''
-          - parts: screen providers theme art state
+          - parts: screen providers dialog
+            more: ''
+          - parts: theme art state
+            more: ''
+          - parts: ''   # the tests after the suite, 5 to 7 minutes: behind the longest parts they were a run's end
             more: 'yes'
     steps:
       - run: pacman -Syu --noconfirm --needed python git diffutils jq openssh >/dev/null   # ssh-keygen: a release tag's signature
@@ -448,12 +504,12 @@ jobs:
           persist-credentials: false
       - name: every package name of distro/arch.env exists on Arch (nothing installed)
         run: pacman -Sp --needed $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p;' distro/arch.env) >/dev/null
-      - name: the suite in a throwaway HOME, its half of the parts
+      - name: the suite in a throwaway HOME, its share of the parts
         env:
           PARTS: ${{ matrix.parts }}
           MORE: ${{ matrix.more }}
         run: |
-          timeout --foreground 1500 sh test/shell_test.sh --parallel $PARTS   # only the suite told to stop, so its parts still run when it lists them; cut short at 25 minutes, before the job's 32, so the parts say where they are
+          [ -z "$PARTS" ] || timeout --foreground 1500 sh test/shell_test.sh --parallel $PARTS   # only the suite told to stop, so its parts still run when it lists them; cut short at 25 minutes, before the job's 32, so the parts say where they are
           if [ -n "$MORE" ]; then
               python3 test/apps_test.py
               python3 -I test/install_test.py
@@ -469,6 +525,16 @@ jobs:
     runs-on: ubuntu-latest
     container: ghcr.io/void-linux/void-glibc-full:latest   # zizmor: ignore[unpinned-images] a rolling distro: latest is the only Void there is, and -Su moves it to today anyway
     timeout-minutes: 32   # the suite cuts itself at 25 (1500 s): slow runners took it to 19 to 21 minutes on 2026-12-09
+    # its parts in two runners, the tests after the suite with the short half: eight parts on one runner's four processors
+    # and the tests after them were half of a run's length (2026-12-25, run 51796318557)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - parts: base layout console bar
+            more: 'yes'
+          - parts: screen providers dialog theme art state
+            more: ''
     steps:
       # the image asks repo-default.voidlinux.org, which maps to any Tier 1
       # mirror. The one it mapped to on 2026-10-29 failed two runs
@@ -490,13 +556,18 @@ jobs:
           persist-credentials: false
       - name: every package name of distro/void.env exists on Void (nothing installed)
         run: for p in $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p;' distro/void.env); do xbps-query -R "$p" >/dev/null || { echo "no package $p"; exit 1; }; done
-      - name: the suite in a throwaway HOME
+      - name: the suite in a throwaway HOME, its half of the parts
+        env:
+          PARTS: ${{ matrix.parts }}
+          MORE: ${{ matrix.more }}
         run: |
-          timeout --foreground 1500 sh test/shell_test.sh --parallel   # only the suite told to stop, so its parts still run when it lists them; cut short at 25 minutes, before the job's 32, so a hang says where it is (#172)
-          python3 test/apps_test.py
-          python3 -I test/install_test.py
-          python3 test/bluetooth_test.py
-          python3 test/provider_acceptance.py
+          timeout --foreground 1500 sh test/shell_test.sh --parallel $PARTS   # only the suite told to stop, so its parts still run when it lists them; cut short at 25 minutes, before the job's 32, so a hang says where it is (#172)
+          if [ -n "$MORE" ]; then
+              python3 test/apps_test.py
+              python3 -I test/install_test.py
+              python3 test/bluetooth_test.py
+              python3 test/provider_acceptance.py
+          fi
   fedora:
     # the fourth family: dnf over rpm, the names of distro/fedora.env looked
     # up with repoquery (a provider counts, as rpm -q --whatprovides does)
@@ -507,14 +578,19 @@ jobs:
     timeout-minutes: 32   # the suite cuts itself at 25 (1500 s)
     # its parts in two runners, as Arch's are: with bash as sh and the eight side by side on one, the longest part
     # took 1219 s of the 1500 on 2026-12-13 (run 49152774179; 743 s three days before), one slow day from a cut with
-    # nothing wrong (#257). The four tests after the suite go with the second half
+    # nothing wrong (#257). The four tests after the suite are a row of their own
+    # in four since 2026-12-25: the back half alone was 25 of a run's 32 minutes (run 51796318557)
     strategy:
       fail-fast: false
       matrix:
         include:
           - parts: base layout console bar
             more: ''
-          - parts: screen providers theme art state
+          - parts: screen providers dialog
+            more: ''
+          - parts: theme art state
+            more: ''
+          - parts: ''   # the tests after the suite, 5 to 7 minutes: behind the longest parts they were a run's end
             more: 'yes'
     steps:
       # a mirror slower than 100 KB/s for 30 s is left for the next (dnf's own floor is 1000 bytes/s): Fedora's prep
@@ -525,12 +601,12 @@ jobs:
           persist-credentials: false
       - name: every package name of distro/fedora.env exists on Fedora (nothing installed)
         run: for p in $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p;' distro/fedora.env); do dnf -q repoquery --whatprovides "$p" 2>/dev/null | grep -q . || { echo "no package $p"; exit 1; }; done
-      - name: the suite in a throwaway HOME, its half of the parts
+      - name: the suite in a throwaway HOME, its share of the parts
         env:
           PARTS: ${{ matrix.parts }}
           MORE: ${{ matrix.more }}
         run: |
-          timeout --foreground 1500 sh test/shell_test.sh --parallel $PARTS   # only the suite told to stop, so its parts still run when it lists them; cut short at 25 minutes, before the job's 32, so a hang says where it is (#172)
+          [ -z "$PARTS" ] || timeout --foreground 1500 sh test/shell_test.sh --parallel $PARTS   # only the suite told to stop, so its parts still run when it lists them; cut short at 25 minutes, before the job's 32, so a hang says where it is (#172)
           if [ -n "$MORE" ]; then
               python3 test/apps_test.py
               python3 -I test/install_test.py
@@ -549,14 +625,19 @@ jobs:
     timeout-minutes: 32   # the suite cuts itself at 25 (1500 s): slow runners took it to 19 to 21 minutes on 2026-12-09
     # its parts in two runners, as Fedora's are (#259): on one, its theme+art part took 1470 s of the 1500 on 2026-12-17
     # (run 50035927171; 647 to 961 s on the other rows) and the job's limit fell in the tests after it, with nothing
-    # wrong. The four tests after the suite go with the second half
+    # wrong. The four tests after the suite are a row of their own
+    # in four since 2026-12-25: the back half alone was 25 of a run's 32 minutes (run 51796318557)
     strategy:
       fail-fast: false
       matrix:
         include:
           - parts: base layout console bar
             more: ''
-          - parts: screen providers theme art state
+          - parts: screen providers dialog
+            more: ''
+          - parts: theme art state
+            more: ''
+          - parts: ''   # the tests after the suite, 5 to 7 minutes: behind the longest parts they were a run's end
             more: 'yes'
     steps:
       # the image is one snapshot and the repository another: dup puts them on one first, as the desktop job's row does.
@@ -580,12 +661,12 @@ jobs:
           persist-credentials: false
       - name: every package name of distro/opensuse.env exists on Tumbleweed (nothing installed)
         run: for p in $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p;' distro/opensuse.env); do zypper --non-interactive --no-refresh search --match-exact --provides "$p" >/dev/null 2>&1 || { echo "no package $p"; exit 1; }; done
-      - name: the suite in a throwaway HOME, its half of the parts
+      - name: the suite in a throwaway HOME, its share of the parts
         env:
           PARTS: ${{ matrix.parts }}
           MORE: ${{ matrix.more }}
         run: |
-          timeout --foreground 1500 sh test/shell_test.sh --parallel $PARTS   # only the suite told to stop, so its parts still run when it lists them; cut short at 25 minutes, before the job's 32, so a hang says where it is (#172)
+          [ -z "$PARTS" ] || timeout --foreground 1500 sh test/shell_test.sh --parallel $PARTS   # only the suite told to stop, so its parts still run when it lists them; cut short at 25 minutes, before the job's 32, so a hang says where it is (#172)
           if [ -n "$MORE" ]; then
               python3 test/apps_test.py
               python3 -I test/install_test.py
@@ -612,6 +693,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        share: [windows, bar, home, journeys]
+        family: [debian, fedora]
+        exclude:   # the journeys on one family of the two jobs: the desktop is the same programs
+          - share: journeys
+            family: fedora
         include:
           - family: debian
             distro: debian
@@ -619,34 +705,6 @@ jobs:
             prep: apt-get -o Acquire::Retries=3 update -qq && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq git jq diffutils >/dev/null
             install: DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq
             proof: dbus keepassxc qtwayland5
-          # an Ubuntu container has three mirrors, and apt tries each three times: archive.ubuntu.com, the image's own,
-          # failed to connect from the runners three times in an hour (v0.133). Their order: at APT_BOUND below
-          - family: ubuntu   # the Debian family's file: Ubuntu says ID_LIKE=debian
-            distro: debian
-            bar_lang: es_ES.UTF-8   # the bar's proof in Spanish on this row, its words read from lang/es.po; English on the others
-            image: ubuntu:24.04@sha256:68ee22004a9109b44973313b02ff7b1de250f1de0f5ecb628d73f579aaff33ac
-            prep: printf 'http://mirrors.edge.kernel.org/ubuntu/\tpriority:1\nhttp://archive.ubuntu.com/ubuntu/\tpriority:2\nhttp://azure.archive.ubuntu.com/ubuntu/\tpriority:3\n' > /etc/apt/mirrors.txt && sed -i -E 's|^(URIs:) .*|\1 mirror+file:/etc/apt/mirrors.txt|' /etc/apt/sources.list.d/ubuntu.sources && printf '%s' "$APT_BOUND" > /usr/local/bin/apt-bound && chmod 755 /usr/local/bin/apt-bound && apt-bound 60 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o APT::Update::Error-Mode=any update -qq && apt-bound 60 env DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq --download-only git jq diffutils && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq git jq diffutils >/dev/null
-            install: DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq
-            proof: dbus keepassxc qtwayland5
-          - family: ubuntu-26.04   # sudo-rs and uutils' coreutils (#107)
-            distro: debian
-            image: ubuntu:26.04@sha256:6a06111c3b0a8600feadb270aec771dc239bf407b25625f93f44ab00e11f4d3c
-            prep: printf 'http://mirrors.edge.kernel.org/ubuntu/\tpriority:1\nhttp://archive.ubuntu.com/ubuntu/\tpriority:2\nhttp://azure.archive.ubuntu.com/ubuntu/\tpriority:3\n' > /etc/apt/mirrors.txt && sed -i -E 's|^(URIs:) .*|\1 mirror+file:/etc/apt/mirrors.txt|' /etc/apt/sources.list.d/ubuntu.sources && printf '%s' "$APT_BOUND" > /usr/local/bin/apt-bound && chmod 755 /usr/local/bin/apt-bound && apt-bound 60 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o APT::Update::Error-Mode=any update -qq && apt-bound 60 env DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq --download-only git jq diffutils && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq git jq diffutils >/dev/null
-            install: DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq
-            proof: dbus keepassxc qtwayland5
-          - family: arch
-            distro: arch
-            image: archlinux:latest   # zizmor: ignore[unpinned-images] a rolling distro
-            prep: pacman -Syu --noconfirm --needed git jq diffutils >/dev/null
-            install: pacman -S --needed --noconfirm
-            proof: dbus keepassxc qt6-wayland
-          - family: void
-            distro: void
-            image: ghcr.io/void-linux/void-glibc-full:latest   # zizmor: ignore[unpinned-images] a rolling distro
-            # the Fastly mirror pinned first, as in the void job above, then the three tries
-            prep: mkdir -p /etc/xbps.d; cp /usr/share/xbps.d/*-repository-*.conf /etc/xbps.d/ && sed -i 's|https://repo-default.voidlinux.org|https://repo-fastly.voidlinux.org|g' /etc/xbps.d/*-repository-*.conf || echo 'no repository file under /usr/share/xbps.d -- the image default stays'; for i in 1 2 3; do xbps-install -Syu xbps >/dev/null 2>&1 || true; xbps-install -Syu >/dev/null && xbps-install -Sy git bash jq gawk gzip libstdc++ shadow >/dev/null && break; [ "$i" -lt 3 ] && sleep 30 || exit 1; done
-            install: xbps-install -Sy
-            proof: dbus keepassxc qt6-wayland
           - family: fedora
             distro: fedora
             image: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
@@ -654,18 +712,11 @@ jobs:
             prep: printf 'minrate=100k\ntimeout=30\n' >> /etc/dnf/dnf.conf && dnf install -y -q git jq diffutils shadow-utils util-linux >/dev/null
             install: dnf install -y -q
             proof: dbus-daemon keepassxc qt6-qtwayland
-          - family: opensuse
-            distro: opensuse
-            image: opensuse/tumbleweed:latest   # zizmor: ignore[unpinned-images] a rolling distro
-            # a rolling distro: the image is one snapshot, the repository another, and foot's terminfo refused to meet the image's terminfo-base until zypper dup put the two on one snapshot (what spark's distro file says of Tumbleweed)
-            # the packages from the origin, as the opensuse job's: the mirrors served half-synced metadata (2026-11-24)
-            prep: sed -i 's|https\?://download\.opensuse\.org|https://downloadcontent.opensuse.org|' /etc/zypp/repos.d/*.repo; for f in /etc/zypp/repos.d/*.repo; do if grep -q 'codecs\.opensuse\.org' "$f"; then sed -i 's/^enabled=1/enabled=0/' "$f"; fi; done; for f in /etc/zypp/repos.d/*.repo; do a=$(sed -n 's/^\[\(.*\)\]$/\1/p' "$f" | head -1); if [ "$a" != repo-oss ] && grep -q '^enabled=1' "$f" && ! zypper --non-interactive refresh "$a" >/dev/null 2>&1; then echo "prep - $a does not answer, off for this run"; sed -i 's/^enabled=1/enabled=0/' "$f"; fi; done; zypper --non-interactive refresh >/dev/null; zypper --non-interactive dup >/dev/null; zypper --non-interactive install git jq diffutils findutils gawk tar gzip libstdc++6 shadow
-            install: zypper --non-interactive --quiet install
-            proof: dbus-1-daemon keepassxc qt6-wayland
-    container:
+    container: &desktop_container
       image: ${{ format(startsWith(matrix.image, 'ghcr.io/') && '{0}' || (contains(matrix.image, '/') && 'mirror.gcr.io/{0}' || 'mirror.gcr.io/library/{0}'), matrix.image) }}   # zizmor: ignore[unpinned-images] the matrix above pins each versioned image by digest; the rolling ones are latest by nature
       options: --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw   # the memory guard's proof makes a cgroup of its own (test/memory_proof.py); no capability is added
-    env:
+    env: &desktop_env
+      SHARE: ${{ matrix.share }}
       FAMILY: ${{ matrix.family }}
       DISTRO: ${{ matrix.distro }}
       PREP: ${{ matrix.prep }}
@@ -691,7 +742,7 @@ jobs:
             echo "apt-bound: dropped $m after $(( $(date +%s) - t0 )) s, its limit, try $try"
         done
         exit "$rc"
-    steps:
+    steps: &desktop_steps
       # the container's own start: its package lists and git. Under a minute as a rule. On Ubuntu it reads three
       # mirrors in order: apt moves on from one that does not resolve or answer, but not from one that answers slowly.
       # With mirrors.edge.kernel.org first, as now, and no apt-bound yet, a slow day there took this step the job's
@@ -768,51 +819,63 @@ jobs:
           ada() { su ada -c "$1" || { rc=$?; name=$(printf '%s' "$1" | grep -oE '[a-z0-9_]+[.](py|sh)' | tail -1); red="$red $name"; echo "::error::$name failed (exit $rc)"; }; }
           cp test/desktop_proof.sh /tmp/desktop_proof.sh
           chmod 755 /tmp/desktop_proof.sh
-          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH python3 -I '$GITHUB_WORKSPACE/test/layout_desktop_proof.py'"
           chmod 755 winpad-build/spark-winpad bar-build/spark-bar
-          # the window keys with the pad's build: its strip changes the space on every family, swaybar or not (openSUSE has none)
-          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_WINPAD='$GITHUB_WORKSPACE/winpad-build/spark-winpad' python3 -I '$GITHUB_WORKSPACE/test/window_desktop_proof.py'"
-          ada "SPARK_SHELL_FENCE=ci REPO='$GITHUB_WORKSPACE' SWAY_NOCAP=/opt/nocap sh /tmp/desktop_proof.sh"
-          # the pad on this family's sway: windows on the pad by the keys, a click and Super+minus bring them back, the bar's block, hide
-          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_WINPAD='$GITHUB_WORKSPACE/winpad-build/spark-winpad' python3 -I '$GITHUB_WORKSPACE/test/winpad_desktop_proof.py' \$HOME/proof/pad"
-          # the voice on this family's sway: a stand-in engine's words typed into a terminal at its prompt, the mic on its band and the meter at the band's right end
-          chmod 755 ear-build/spark-ear; ear-build/spark-ear --version
-          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_WINPAD='$GITHUB_WORKSPACE/winpad-build/spark-winpad' python3 -I '$GITHUB_WORKSPACE/test/voice_desktop_proof.py' \$HOME/proof/voice"
-          # the bar on this family's sway: the frame, the framed workspaces, the pins, the audio controls by pointer and by key, both edges, two screens; and the pad on the bar
-          bar-build/spark-bar --version
-          ada "LANG=$BAR_LANG SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_WINPAD='$GITHUB_WORKSPACE/winpad-build/spark-winpad' SPARK_SHELL_BAR='$GITHUB_WORKSPACE/bar-build/spark-bar' python3 -I '$GITHUB_WORKSPACE/test/bar_desktop_proof.py' \$HOME/proof/bar"
-          # the clipboard's history on this family's own wl-clipboard: a copy kept, a password manager's hint (the dialog's clip) and wl-copy --sensitive left out, the watcher started again, off leaves nothing
           chmod 755 dialog-build/spark-dialog
-          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/clipboard_desktop_proof.py'"
-          # the notifications server's signals over a private session bus: each Notify closes once, nothing after its close, no app's word on another's id
-          ada "HOME=\$(mktemp -d) SPARK_SHELL_FENCE=ci python3 -I -W ignore::DeprecationWarning '$GITHUB_WORKSPACE/test/notifications_bus_test.py'"   # a scratch HOME, as the test refuses the real one
-          # sign-in, lock & idle: the root step's checks, the picture's, and a cinematic work's picture made a PNG by this family's rsvg-convert
-          ada "HOME=\$(mktemp -d) python3 -I '$GITHUB_WORKSPACE/test/device_test.py' -v"
-          # the lock before a sleep under logind, against a stand-in manager on a private bus: the lock runs before the delay is let go, and a lock that hangs is cut at its wait
-          ada "SPARK_SHELL_FENCE=ci python3 -I '$GITHUB_WORKSPACE/test/sleep_lock_test.py'"
-          # the lock for real on this family's sway: no key reaches the session while it is up, a wrong password and a killed lock leave it locked, the right password through PAM unlocks. This container's PAM service for the lock asks for the proof's own word, written here and nowhere else
-          python3 -I "$GITHUB_WORKSPACE/test/lock_desktop_proof.py" --pam > /etc/pam.d/spark-shell-lock
-          python3 -I "$GITHUB_WORKSPACE/test/lock_desktop_proof.py" --pam-word > /usr/local/bin/spark-shell-lock-proof && chmod 755 /usr/local/bin/spark-shell-lock-proof
-          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/lock_desktop_proof.py' \$HOME/proof/lock"
-          # S1 on this family's sway: the memory guard's last word over a full-screen terminal, which keeps the keys and a click beside the card; another app's critical card under it; not over the lock
-          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_BAR='$GITHUB_WORKSPACE/bar-build/spark-bar' SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/s1_desktop_proof.py' \$HOME/proof/s1"
-          # the timer on this family's sway (#a5-timer): two typed over the calendar, one paused by Enter, the stopwatch's new laps by F7, the time left on the bar, an end rung within a second; pictures in proof/timer
-          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_BAR='$GITHUB_WORKSPACE/bar-build/spark-bar' SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/timer_desktop_proof.py' \$HOME/proof/timer"
-          # the login screen's card on this family's sway, speaking greetd's protocol to a stand-in in the proof's own folder: it draws, a wrong password is refused and the card stays, the right one asks for the user's login shell. The card and the protocol, not PAM
-          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/login_card_proof.py' \$HOME/proof/login"
-          # the screen's hold on this family's sway and bus. On a bus of the test's own, the service: a hold by its cookie, let go by its own caller alone, gone with a caller that leaves, sixteen a caller, the helper counted when it dies. Then for real: a caller holds through the screen saver name and the dialog's idle watcher does not fire; it fires again from zero when the caller lets go, leaves the bus, or the service is killed
-          ada "HOME=\$(mktemp -d) python3 -I '$GITHUB_WORKSPACE/test/screen_hold_test.py'"
-          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/hold_desktop_proof.py' \$HOME/proof/hold"
-          # force quit by the keys on this family's sway: Super+q twice on a window that stays opens home at the windows; its row's close, then end;
-          # on System's running page end, then force, on a program that ignores TERM; each through the question page, a picture of each state
-          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/force_quit_proof.py' \$HOME/proof/quit"
-          # an app opened with Enter from home's apps takes the screen and home steps aside, foot and a slow app (the owner, v0.221); pictures in proof/launch
-          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/launch_desktop_proof.py' \$HOME/proof/launch"
-          # a theme's picture preview where no thumbnailer is: Mars Conquest's page, a planted square thumb gone, the preview 960 wide in the photo's shape (the owner, v0.221); a picture in proof/preview
-          ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/preview_desktop_proof.py' \$HOME/proof/preview"
+          # a runner a share, since 2026-12-25: every proof makes a home of its own, and one after another they were 13 of a
+          # row's 18 minutes. A proof belongs to one share; a share this step does not know fails, so none runs nothing
+          case $SHARE in
+          windows)
+            ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH python3 -I '$GITHUB_WORKSPACE/test/layout_desktop_proof.py'"
+            # the window keys with the pad's build: its strip changes the space on every family, swaybar or not (openSUSE has none)
+            ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_WINPAD='$GITHUB_WORKSPACE/winpad-build/spark-winpad' python3 -I '$GITHUB_WORKSPACE/test/window_desktop_proof.py'"
+            ada "SPARK_SHELL_FENCE=ci REPO='$GITHUB_WORKSPACE' SWAY_NOCAP=/opt/nocap sh /tmp/desktop_proof.sh"
+            # the pad on this family's sway: windows on the pad by the keys, a click and Super+minus bring them back, the bar's block, hide
+            ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_WINPAD='$GITHUB_WORKSPACE/winpad-build/spark-winpad' python3 -I '$GITHUB_WORKSPACE/test/winpad_desktop_proof.py' \$HOME/proof/pad"
+            # the voice on this family's sway: a stand-in engine's words typed into a terminal at its prompt, the mic on its band and the meter at the band's right end
+            chmod 755 ear-build/spark-ear; ear-build/spark-ear --version
+            ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_WINPAD='$GITHUB_WORKSPACE/winpad-build/spark-winpad' python3 -I '$GITHUB_WORKSPACE/test/voice_desktop_proof.py' \$HOME/proof/voice"
+            ;;
+          bar)
+            # the bar on this family's sway: the frame, the framed workspaces, the pins, the audio controls by pointer and by key, both edges, two screens; and the pad on the bar
+            bar-build/spark-bar --version
+            ada "LANG=$BAR_LANG SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_WINPAD='$GITHUB_WORKSPACE/winpad-build/spark-winpad' SPARK_SHELL_BAR='$GITHUB_WORKSPACE/bar-build/spark-bar' python3 -I '$GITHUB_WORKSPACE/test/bar_desktop_proof.py' \$HOME/proof/bar"
+            # the clipboard's history on this family's own wl-clipboard: a copy kept, a password manager's hint (the dialog's clip) and wl-copy --sensitive left out, the watcher started again, off leaves nothing
+            ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/clipboard_desktop_proof.py'"
+            # the notifications server's signals over a private session bus: each Notify closes once, nothing after its close, no app's word on another's id
+            ada "HOME=\$(mktemp -d) SPARK_SHELL_FENCE=ci python3 -I -W ignore::DeprecationWarning '$GITHUB_WORKSPACE/test/notifications_bus_test.py'"   # a scratch HOME, as the test refuses the real one
+            # sign-in, lock & idle: the root step's checks, the picture's, and a cinematic work's picture made a PNG by this family's rsvg-convert
+            ada "HOME=\$(mktemp -d) python3 -I '$GITHUB_WORKSPACE/test/device_test.py' -v"
+            # the lock before a sleep under logind, against a stand-in manager on a private bus: the lock runs before the delay is let go, and a lock that hangs is cut at its wait
+            ada "SPARK_SHELL_FENCE=ci python3 -I '$GITHUB_WORKSPACE/test/sleep_lock_test.py'"
+            # the lock for real on this family's sway: no key reaches the session while it is up, a wrong password and a killed lock leave it locked, the right password through PAM unlocks. This container's PAM service for the lock asks for the proof's own word, written here and nowhere else
+            python3 -I "$GITHUB_WORKSPACE/test/lock_desktop_proof.py" --pam > /etc/pam.d/spark-shell-lock
+            python3 -I "$GITHUB_WORKSPACE/test/lock_desktop_proof.py" --pam-word > /usr/local/bin/spark-shell-lock-proof && chmod 755 /usr/local/bin/spark-shell-lock-proof
+            ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/lock_desktop_proof.py' \$HOME/proof/lock"
+            # S1 on this family's sway: the memory guard's last word over a full-screen terminal, which keeps the keys and a click beside the card; another app's critical card under it; not over the lock
+            ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_BAR='$GITHUB_WORKSPACE/bar-build/spark-bar' SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/s1_desktop_proof.py' \$HOME/proof/s1"
+            ;;
+          home)
+            # the timer on this family's sway (#a5-timer): two typed over the calendar, one paused by Enter, the stopwatch's new laps by F7, the time left on the bar, an end rung within a second; pictures in proof/timer
+            ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_BAR='$GITHUB_WORKSPACE/bar-build/spark-bar' SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/timer_desktop_proof.py' \$HOME/proof/timer"
+            # the login screen's card on this family's sway, speaking greetd's protocol to a stand-in in the proof's own folder: it draws, a wrong password is refused and the card stays, the right one asks for the user's login shell. The card and the protocol, not PAM
+            ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/login_card_proof.py' \$HOME/proof/login"
+            # the screen's hold on this family's sway and bus. On a bus of the test's own, the service: a hold by its cookie, let go by its own caller alone, gone with a caller that leaves, sixteen a caller, the helper counted when it dies. Then for real: a caller holds through the screen saver name and the dialog's idle watcher does not fire; it fires again from zero when the caller lets go, leaves the bus, or the service is killed
+            ada "HOME=\$(mktemp -d) python3 -I '$GITHUB_WORKSPACE/test/screen_hold_test.py'"
+            ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/hold_desktop_proof.py' \$HOME/proof/hold"
+            # force quit by the keys on this family's sway: Super+q twice on a window that stays opens home at the windows; its row's close, then end;
+            # on System's running page end, then force, on a program that ignores TERM; each through the question page, a picture of each state
+            ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/force_quit_proof.py' \$HOME/proof/quit"
+            # an app opened with Enter from home's apps takes the screen and home steps aside, foot and a slow app (the owner, v0.221); pictures in proof/launch
+            ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/launch_desktop_proof.py' \$HOME/proof/launch"
+            # a theme's picture preview where no thumbnailer is: Mars Conquest's page, a planted square thumb gone, the preview 960 wide in the photo's shape (the owner, v0.221); a picture in proof/preview
+            ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/preview_desktop_proof.py' \$HOME/proof/preview"
+            ;;
+          journeys) echo 'the journeys have a step of their own, below' ;;
+          *) echo "::error::no share named $SHARE"; exit 1 ;;
+          esac
           [ -z "$red" ] || { echo "failed:$red"; exit 1; }
       - name: the memory guard under real pressure, in a 256 MB cgroup of its own (test/memory_proof.py)
-        if: ${{ !cancelled() && steps.proofs.conclusion != 'skipped' }}   # a desktop proof that failed hides neither this nor the journeys
+        if: ${{ !cancelled() && steps.proofs.conclusion != 'skipped' && matrix.share == 'bar' }}   # a desktop proof that failed hides neither this nor the journeys
         # root makes the cgroup; the guard, spark-shell and everything in the
         # cgroup run as the plain user. Three hogs are stopped before the
         # kernel's own killer acts, stand-ins named sway and foot live, and the
@@ -828,8 +891,8 @@ jobs:
         # home opened, reloaded under and re-themed, changes while it runs, and a
         # narrow turned screen: what stands, what is seen, what runs. A verdict
         # of NOT-RUN fails too, by its own name: nothing was said of the tree.
-        # One family a push, two on main: the desktop is the same programs
-        if: ${{ !cancelled() && steps.proofs.conclusion != 'skipped' && (matrix.family == 'void' || (github.ref == 'refs/heads/main' && matrix.family == 'debian')) }}
+        # On Debian for every push that asks for the desktop, on Void too where every job runs: the desktop is the same programs
+        if: ${{ !cancelled() && steps.proofs.conclusion != 'skipped' && matrix.share == 'journeys' }}
         run: |
           chmod 755 dialog-build/spark-dialog
           rc=0
@@ -847,10 +910,75 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
         if: always()
         with:
-          name: notifications-${{ matrix.family }}
+          name: notifications-${{ matrix.family }}-${{ matrix.share }}
           path: proof
           retention-days: 14
           if-no-files-found: ignore
+  desktop-more:
+    # the desktop job's own steps on the other five families: the release branch, main and a guarded change ask for it, a
+    # standard change on a branch does not (test/lane.sh). A job of its own name, so a run without it is never a whole run
+    needs: [lint, plan, pins, winpad, guard, ear, bar, dialog-build]   # as desktop's
+    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.pins.result == 'success' && contains(format(' {0} ', needs.plan.outputs.jobs), ' desktop-more ') }}
+    runs-on: ubuntu-latest
+    # a row takes 13 minutes with its packages in one. On a slow mirror the packages took 14 minutes on both Ubuntu
+    # rows at once, and the job's 25 then cut the memory guard's proof, 84 s into it, a step that was at no fault
+    # (2026-12-12, run 49029104337; 70 s on the rerun). The packages have 20 minutes of their own, said at their
+    # step, and the job has room for them and the rest.
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        share: [windows, bar, home, journeys]
+        family: [ubuntu, ubuntu-26.04, arch, void, opensuse]
+        exclude:   # the journeys on one family of the two jobs: the desktop is the same programs
+          - share: journeys
+            family: ubuntu
+          - share: journeys
+            family: ubuntu-26.04
+          - share: journeys
+            family: arch
+          - share: journeys
+            family: opensuse
+        include:
+          # an Ubuntu container has three mirrors, and apt tries each three times: archive.ubuntu.com, the image's own,
+          # failed to connect from the runners three times in an hour (v0.133). Their order: at APT_BOUND below
+          - family: ubuntu   # the Debian family's file: Ubuntu says ID_LIKE=debian
+            distro: debian
+            bar_lang: es_ES.UTF-8   # the bar's proof in Spanish on this row, its words read from lang/es.po; English on the others
+            image: ubuntu:24.04@sha256:68ee22004a9109b44973313b02ff7b1de250f1de0f5ecb628d73f579aaff33ac
+            prep: printf 'http://mirrors.edge.kernel.org/ubuntu/\tpriority:1\nhttp://archive.ubuntu.com/ubuntu/\tpriority:2\nhttp://azure.archive.ubuntu.com/ubuntu/\tpriority:3\n' > /etc/apt/mirrors.txt && sed -i -E 's|^(URIs:) .*|\1 mirror+file:/etc/apt/mirrors.txt|' /etc/apt/sources.list.d/ubuntu.sources && printf '%s' "$APT_BOUND" > /usr/local/bin/apt-bound && chmod 755 /usr/local/bin/apt-bound && apt-bound 60 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o APT::Update::Error-Mode=any update -qq && apt-bound 60 env DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq --download-only git jq diffutils && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq git jq diffutils >/dev/null
+            install: DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq
+            proof: dbus keepassxc qtwayland5
+          - family: ubuntu-26.04   # sudo-rs and uutils' coreutils (#107)
+            distro: debian
+            image: ubuntu:26.04@sha256:6a06111c3b0a8600feadb270aec771dc239bf407b25625f93f44ab00e11f4d3c
+            prep: printf 'http://mirrors.edge.kernel.org/ubuntu/\tpriority:1\nhttp://archive.ubuntu.com/ubuntu/\tpriority:2\nhttp://azure.archive.ubuntu.com/ubuntu/\tpriority:3\n' > /etc/apt/mirrors.txt && sed -i -E 's|^(URIs:) .*|\1 mirror+file:/etc/apt/mirrors.txt|' /etc/apt/sources.list.d/ubuntu.sources && printf '%s' "$APT_BOUND" > /usr/local/bin/apt-bound && chmod 755 /usr/local/bin/apt-bound && apt-bound 60 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o APT::Update::Error-Mode=any update -qq && apt-bound 60 env DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq --download-only git jq diffutils && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq git jq diffutils >/dev/null
+            install: DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq
+            proof: dbus keepassxc qtwayland5
+          - family: arch
+            distro: arch
+            image: archlinux:latest   # zizmor: ignore[unpinned-images] a rolling distro
+            prep: pacman -Syu --noconfirm --needed git jq diffutils >/dev/null
+            install: pacman -S --needed --noconfirm
+            proof: dbus keepassxc qt6-wayland
+          - family: void
+            distro: void
+            image: ghcr.io/void-linux/void-glibc-full:latest   # zizmor: ignore[unpinned-images] a rolling distro
+            # the Fastly mirror pinned first, as in the void job above, then the three tries
+            prep: mkdir -p /etc/xbps.d; cp /usr/share/xbps.d/*-repository-*.conf /etc/xbps.d/ && sed -i 's|https://repo-default.voidlinux.org|https://repo-fastly.voidlinux.org|g' /etc/xbps.d/*-repository-*.conf || echo 'no repository file under /usr/share/xbps.d -- the image default stays'; for i in 1 2 3; do xbps-install -Syu xbps >/dev/null 2>&1 || true; xbps-install -Syu >/dev/null && xbps-install -Sy git bash jq gawk gzip libstdc++ shadow >/dev/null && break; [ "$i" -lt 3 ] && sleep 30 || exit 1; done
+            install: xbps-install -Sy
+            proof: dbus keepassxc qt6-wayland
+          - family: opensuse
+            distro: opensuse
+            image: opensuse/tumbleweed:latest   # zizmor: ignore[unpinned-images] a rolling distro
+            # a rolling distro: the image is one snapshot, the repository another, and foot's terminfo refused to meet the image's terminfo-base until zypper dup put the two on one snapshot (what spark's distro file says of Tumbleweed)
+            # the packages from the origin, as the opensuse job's: the mirrors served half-synced metadata (2026-11-24)
+            prep: sed -i 's|https\?://download\.opensuse\.org|https://downloadcontent.opensuse.org|' /etc/zypp/repos.d/*.repo; for f in /etc/zypp/repos.d/*.repo; do if grep -q 'codecs\.opensuse\.org' "$f"; then sed -i 's/^enabled=1/enabled=0/' "$f"; fi; done; for f in /etc/zypp/repos.d/*.repo; do a=$(sed -n 's/^\[\(.*\)\]$/\1/p' "$f" | head -1); if [ "$a" != repo-oss ] && grep -q '^enabled=1' "$f" && ! zypper --non-interactive refresh "$a" >/dev/null 2>&1; then echo "prep - $a does not answer, off for this run"; sed -i 's/^enabled=1/enabled=0/' "$f"; fi; done; zypper --non-interactive refresh >/dev/null; zypper --non-interactive dup >/dev/null; zypper --non-interactive install git jq diffutils findutils gawk tar gzip libstdc++6 shadow
+            install: zypper --non-interactive --quiet install
+            proof: dbus-1-daemon keepassxc qt6-wayland
+    container: *desktop_container
+    env: *desktop_env
+    steps: *desktop_steps
   touch:
     # the touch steps of the pad's and the bar's proofs with a touchscreen (#a4-touch): a
     # uinput device that sway takes through its libinput backend, on a seat
@@ -947,14 +1075,19 @@ jobs:
     # tests after the suite had no bound, and the wait after the stop had none. macOS has no timeout(1)
     timeout-minutes: 45
     # its parts in two runners, as Fedora's are: the whole suite took 28 to 29 of its minutes on one, the longest job of
-    # a run (CI's cut, 2026-12-19). The tests after the suite and the two checks go with the second half
+    # a run (CI's cut, 2026-12-19). The tests after the suite and the two checks are a row of their own
+    # in four since 2026-12-25, of the five macOS runners the account has at once
     strategy:
       fail-fast: false
       matrix:
         include:
-          - parts: base layout console bar
+          - parts: base layout console bar screen
             more: ''
-          - parts: screen providers theme art state
+          - parts: providers theme
+            more: ''
+          - parts: dialog art state
+            more: ''
+          - parts: ''   # the tests after the suite, 5 to 7 minutes: behind the longest parts they were a run's end
             more: 'yes'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
@@ -969,7 +1102,7 @@ jobs:
         # deadline.py runs each line with no shell around it: this step's shell writes the lines, the half's parts in them
         run: |
           {
-              printf 'sh test/shell_test.sh --parallel %s\n' "$PARTS"
+              [ -z "$PARTS" ] || printf 'sh test/shell_test.sh --parallel %s\n' "$PARTS"
               [ -z "$MORE" ] || printf '%s\n' 'python3 test/apps_test.py' 'python3 -I test/install_test.py' 'python3 test/bluetooth_test.py' \
                   'python3 test/provider_acceptance.py' 'python3 -I test/netdrive_test.py' 'python3 -I test/scanners_test.py' 'python3 -I test/mozilla_hand_back_test.py'
           } | python3 -I test/deadline.py 2400
@@ -1451,7 +1584,7 @@ jobs:
     # run. A pull request from this repository's own branch, arc/** apart,
     # is the one run whose jobs are all skipped on purpose, and green skips
     # with them.
-    needs: [lint, plan, pins, linux, savers, debian, ubuntu, arch, void, fedora, opensuse, desktop, macos, dialog-build, dialog, wallpaper, wallpaper-deny, winpad, winpad-deny, guard, guard-deny, ear, ear-deny, bar, bar-deny, touch, vpn-native]
+    needs: [lint, plan, pins, linux, savers, debian, ubuntu, arch, void, fedora, opensuse, desktop, desktop-more, macos, dialog-build, dialog, wallpaper, wallpaper-deny, winpad, winpad-deny, guard, guard-deny, ear, ear-deny, bar, bar-deny, touch, vpn-native]
     if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'arc/'))
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -1469,3 +1602,5 @@ jobs:
               | if $r == "success" or ($r == "skipped" and ($must | not)) then empty else "\($k) \($r)" end')
           if [ -n "$bad" ]; then echo "ci: a job did not pass:"; printf '%s\n' "$bad"; exit 1; fi
           echo "ci: green, the ${LANE:-unknown} lane"
+          left=$(printf '%s' "$NEEDS" | jq -r 'to_entries[] | select(.value.result == "skipped") | .key' | paste -sd ' ' -)
+          [ -z "$left" ] || echo "This run is not a whole one. It did not run: $left. The release branch and main run every job." | tee -a "$GITHUB_STEP_SUMMARY"

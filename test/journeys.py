@@ -537,8 +537,9 @@ def clipboard(d):
     opened()
     pressed(("-k", "Delete"), lambda: kept() == ["ssh box.local", "ls -la"], "Delete removing the newest entry, lit as the page opens")
     d.key("clear history")
-    d.key("-k", "Down", "-k", "Return")
-    d.until(lambda: kept() == [], "clear history emptying it", kind=Broken)
+    # the entry is gone from the file before the page has its rows again, and Enter does nothing while they load: pressed
+    # again, as above (twice on Void, 2026-12-25)
+    pressed(("-k", "Down", "-k", "Return"), lambda: kept() == [], "clear history emptying it")
     d.key("-k", "Escape")
     closed("Esc closes the page")
     d.whole()

@@ -48,7 +48,21 @@ firewall_read_start() {   # the person's Enter on the firewall row: a new read, 
 firewall_status() {   # the state now: the observing helper's while it runs, else one read (the caller judged it may start)
     if [ -f "${FIREWALL_TMP:-$TMP}/firewall.open" ]; then
         _fss=''; [ ! -f "${FIREWALL_TMP:-$TMP}/firewall.session" ] || IFS= read -r _fss < "${FIREWALL_TMP:-$TMP}/firewall.session" || :
-        SPARK_SHELL_FIREWALL_SESSION=$_fss python3 -B -I "$REPO/lib/firewall_session.py" read
+        # after a change, the helper's snapshot may still be the one before it (it samples, it is not told): read again
+        # until its snapshot carries the change's own receipt (a keep on a trial changes no policy), for 3 seconds by
+        # the clock after the first read, then say whatever it read (a CI runner, 2026-12-25, read inbound "drop" just
+        # after it was set to "accept")
+        _fwxe=''; [ ! -f "${FIREWALL_TMP:-$TMP}/firewall.expect" ] || IFS= read -r _fwxe < "${FIREWALL_TMP:-$TMP}/firewall.expect" || :
+        rm -f "${FIREWALL_TMP:-$TMP}/firewall.expect"
+        _fwxd=$(($(date +%s) + 3))
+        while :; do
+            _fwxo=$(SPARK_SHELL_FIREWALL_SESSION=$_fss python3 -B -I "$REPO/lib/firewall_session.py" read) && _fwxr=0 || _fwxr=$?
+            [ -n "$_fwxe" ] && [ "$_fwxr" = 0 ] && [ "$(date +%s)" -lt "$_fwxd" ] || break
+            [ "$(printf '%s' "$_fwxo" | jq -r '.receipt // empty' 2>/dev/null)" != "$_fwxe" ] || break
+            sleep .1
+        done
+        printf '%s\n' "$_fwxo"
+        return "$_fwxr"
     else python3 -B -I "$REPO/lib/firewall_service.py" status; fi
 }
 cmd_firewall() {
@@ -195,7 +209,7 @@ provide_firewall_call() {   # ID TOOL ARGUMENTS -- the host already consumed the
         return 0
     fi
     # the defaults, dimmed while off: judged by a fresh read, before any password. A rule is added, changed and removed
-    # while off too, the safe order (allow ssh, then turn the firewall on; the product owner, 2026-12-25)
+    # while off too, the safe order (allow ssh, then turn the firewall on; the product manager, 2026-12-25)
     if [ "$2" = firewall_defaults ]; then
         if [ -f "${FIREWALL_TMP:-$TMP}/firewall.held" ] || ! { [ -f "${FIREWALL_TMP:-$TMP}/firewall.open" ] || firewall_may_read; } || ! firewall_status > "$TMP/firewall.state"; then
             provide_refuse "$1" "$(tl 'not read')"; return 0
@@ -213,6 +227,7 @@ provide_firewall_call() {   # ID TOOL ARGUMENTS -- the host already consumed the
     fi
     if jq -e '.status=="succeeded" and .state!=null' "$TMP/firewall.result" >/dev/null; then
         jq .state "$TMP/firewall.result" > "$TMP/firewall.state"
+        jq -r '.state.receipt // empty | select(type == "string" and test("^[0-9a-f]{1,128}$"))' "$TMP/firewall.result" > "${FIREWALL_TMP:-$TMP}/firewall.expect" 2>/dev/null || :   # the next read waits for it, 3 s at most
         firewall_rows "$TMP/firewall.state" > "$TMP/firewall.rows"
     else
         firewall_unavailable "$TMP/firewall.result" > "$TMP/firewall.rows"

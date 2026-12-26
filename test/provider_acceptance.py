@@ -3658,6 +3658,31 @@ provide_wait_call 1
         # take more processes merely because a slower worker needs more polls.
         self.assertLessEqual(counts[1], counts[0]+1, counts)
 
+    def test_a_question_published_while_the_last_one_is_sent_is_sent_too(self):
+        # the second stands in place the moment the first is on its way: between its read and its removal
+        script = '''set -eu
+REPO=$1; TMP=$2; PROVIDE_SECTIONS=notes
+. "$REPO/src/mcp.sh"
+provide_python_ok() { return 1; }
+rpc_send() {
+    printf '%s\\n' "$1" >> "$TMP/sent"
+    [ "$1" != first ] || { echo second > "$TMP/$ASK.new"; mv "$TMP/$ASK.new" "$TMP/$ASK"; }
+}
+sec=notes; _tok=''; _call_key=1; _method=tools/call
+echo first > "$TMP/$ASK"
+( i=0; while [ "$i" -lt 100 ] && ! grep -qx second "$TMP/sent" 2>/dev/null; do sleep .05; i=$((i + 1)); done; echo 0 > "$TMP/call.rc" ) & _w=$!
+provide_wait_call 1
+'''
+        for name in ('bt.ask', 'call.ask'):
+            with self.subTest(question=name):
+                folder = self.home / ('gap-' + name)
+                folder.mkdir()
+                got = subprocess.run(['sh', '-c', script, 'monitor', str(REPO), str(folder)], env={**self.env, 'ASK': name},
+                                     capture_output=True, text=True, timeout=30)
+                self.assertEqual(got.returncode, 0, got.stderr)
+                self.assertEqual((folder / 'sent').read_text().split(), ['first', 'second'])
+                self.assertEqual([p.name for p in folder.iterdir() if '.ask' in p.name], [])
+
     def test_clock_cleanup_does_not_depend_on_signal_handlers(self):
         script = '''set -eu
 REPO=$1; TMP=$2; PROVIDE_SECTIONS=notes
@@ -3819,20 +3844,23 @@ printf '%s\\0' "$_field1" "$_field2" "$_field3" "$_field4" "$_field5"
 
     def test_cancel_and_timeout_stop_the_worker_and_leave_an_unconfirmed_receipt(self):
         self.without_process_tools()
+        started = 1.0   # seconds from the call to the native worker, as the cancelled call measures it here
         for cancel in (True, False):
             with self.subTest(cancel=cancel):
                 if not (self.home / "sound.json").exists():
                     state = self.sound_fixture()
                     fixture = self.home / "bin/wpctl"
                     code = fixture.read_text().replace("import json,os,pathlib,sys", "import json,os,pathlib,sys,time")
-                    code = code.replace(" if s.get('fail'): sys.exit(1)", " if s.get('hold'):\n  (p.parent/'worker.pid').write_text(str(os.getpid()))\n  time.sleep(8)\n if s.get('fail'): sys.exit(1)")
+                    code = code.replace(" if s.get('fail'): sys.exit(1)", " if s.get('hold'):\n  (p.parent/'worker.pid').write_text(str(os.getpid()))\n  time.sleep(60)\n if s.get('fail'): sys.exit(1)")
                     fixture.write_text(code)
                 state.write_text(json.dumps({"level":70,"muted":False,"hold":True}))
                 marker = self.home / "worker.pid"
                 marker.unlink(missing_ok=True)
                 # Cancellation is sent after the native worker starts. A short
                 # timeout must not win that separate test before cancel arrives.
-                env = dict(self.env, SPARK_SHELL_CALL_TIMEOUT="10" if cancel else "2")
+                # The timed out call has room for the worker's start: a fixed 2 s ended it before that on a slow
+                # runner (CI job 160186052803, 2026-12-25)
+                env = dict(self.env, SPARK_SHELL_CALL_TIMEOUT="30" if cancel else str(min(20, max(2, int(started * 4) + 1))))
                 process = subprocess.Popen([str(PROGRAM),"provide","output"],env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
                 messages = queue.Queue()
                 def receive():
@@ -3849,11 +3877,12 @@ printf '%s\\0' "$_field1" "$_field2" "$_field3" "$_field4" "$_field5"
                     send({"jsonrpc":"2.0","method":"notifications/initialized"})
                     called_at = time.monotonic()
                     send(call(1.0,"output_volume",volume=30))
-                    end = time.monotonic()+10
+                    end = time.monotonic()+30
                     while not marker.exists() and time.monotonic()<end:
                         time.sleep(0.02)
-                    self.assertTrue(marker.exists(),"the native mutation started")
+                    self.assertTrue(marker.exists(),"the native mutation started, call limit %s s, the first took %.1f s" % (env["SPARK_SHELL_CALL_TIMEOUT"], started))
                     worker_at = time.monotonic()
+                    started = worker_at - called_at if cancel else started
                     if cancel:
                         cancelled_at = time.monotonic()
                         send({"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1}})
@@ -3862,7 +3891,7 @@ printf '%s\\0' "$_field1" "$_field2" "$_field3" "$_field4" "$_field5"
                         self.assertEqual(result.get("id"),2, {'reply': result, 'worker_seconds': worker_at - called_at,
                             'cancel_seconds': cancelled_at - called_at, 'reply_seconds': time.monotonic() - called_at})
                     else:
-                        result = messages.get(timeout=10)
+                        result = messages.get(timeout=30)
                         self.assertEqual(result["result"]["structuredContent"]["status"],"unconfirmed")
                     self.assertEqual(json.loads(state.read_text())["level"],70)
                     self.assert_stopped(int(marker.read_text()))

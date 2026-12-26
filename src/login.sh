@@ -154,9 +154,19 @@ LOGIN_SUDOERS=etc/sudoers.d/spark-shell-login
 LOGIN_MARK=' #spark-shell-login#'
 LOGIN_LANGS=''   # the catalogs, beside the screen's files: it speaks the system's language (device_lang)
 for _llp in "${REPO:-.}"/lang/*.po; do [ ! -f "$_llp" ] || LOGIN_LANGS="$LOGIN_LANGS ${_llp##*/}"; done
-LOGIN_FILES="session window run device apply.py $WM_LOGIN_CONF $TERM_LOGIN_CONF screens.conf recover.jq lost$LOGIN_LANGS"
+LOGIN_FILES="session window run device apply.py $WM_LOGIN_CONF $TERM_LOGIN_CONF screens.conf recover.jq lost owner$LOGIN_LANGS"
 LOGIN_STATE=var/lib/spark-shell-login   # the login screen's own folder, its account's alone (a folder of its own: /var/lib/spark-shell is root's): the account that signed in last
 login_wanted() { [ -z "$(login_na)" ] && [ "$LOGIN" = yes ]; }
+# the login screen follows the account that set it up (#513): its name is the one line of owner, beside the files. Read as
+# data: anything but one account name reads as no record, and the next on of an account with LOGIN=yes writes its own
+login_owner() {   # -> the account the owner record names, or nothing
+    _low=$(head -c 64 "$ROOT/$LOGIN_ETC/owner" 2>/dev/null) || _low=''
+    case $_low in ''|-*|*[!A-Za-z0-9._-]*) return 0 ;; esac
+    [ "${#_low}" -le 32 ] || return 0
+    id -u "$_low" >/dev/null 2>&1 || return 0   # an account no longer here owns nothing: the next one to set it up does
+    printf '%s' "$_low"
+}
+login_mine() { _lom=$(login_owner); [ -z "$_lom" ] || [ "$_lom" = "$(id -un)" ]; }   # the font, text size and screens of the login screen are this account's to write
 login_rec() { [ -e "$ROOT/$LOGIN_ETC/$1" ]; }                       # login_rec NAME -- a record of a change spark-shell made
 login_record() { root_do touch "$ROOT/$LOGIN_ETC/$1"; }
 login_unrecord() { root_do rm -f "$ROOT/$LOGIN_ETC/$1"; }
@@ -190,6 +200,7 @@ login_render() {   # -> the screen's files in $TMP/login, from template/login in
     for f in $LOGIN_FILES config.toml sudoers login-boot; do
         if [ "$f" = screens.conf ]; then login_screens > "$TMP/login/$f"; continue; fi   # no template: the lines of your screens.conf
         if [ "$f" = lost ]; then login_lost > "$TMP/login/$f"; continue; fi   # nor here: words, in your language
+        if [ "$f" = owner ]; then _lro=$(login_owner); printf '%s\n' "${_lro:-$(id -un)}" > "$TMP/login/$f"; continue; fi
         case $f in device|apply.py) cp "$REPO/template/login/$f" "$TMP/login/$f"; continue ;; *.po) cp "$REPO/lang/$f" "$TMP/login/$f"; continue ;; config.toml|sudoers|login-boot) _lsc=$_lrs ;; *) _lsc=$_le ;; esac
         render_sed "$_lsc" "$REPO/template/login/$f" > "$TMP/login/$f"
         if grep -q '@[A-Z_0-9]*@' "$TMP/login/$f"; then
@@ -197,6 +208,14 @@ login_render() {   # -> the screen's files in $TMP/login, from template/login in
             exit 1
         fi
     done
+    login_mine || login_keep
+}
+login_keep() {   # another account set the login screen up: its font, text size and screens stay as the files have them
+    _lkf=$(grep -m1 '^font=' "$ROOT/$LOGIN_ETC/$TERM_LOGIN_CONF" 2>/dev/null) || _lkf=''
+    if [ -n "$_lkf" ]; then
+        LKF=$_lkf awk '/^font=/ && !d { print ENVIRON["LKF"]; d = 1; next } { print }' "$TMP/login/$TERM_LOGIN_CONF" > "$TMP/login/kept" && mv "$TMP/login/kept" "$TMP/login/$TERM_LOGIN_CONF"
+    fi
+    [ ! -f "$ROOT/$LOGIN_ETC/screens.conf" ] || cp "$ROOT/$LOGIN_ETC/screens.conf" "$TMP/login/screens.conf"
 }
 # the screens' lines, word for word as spark-shell writes them in your screens.conf: the login account's sway takes no
 # other line of that file, so nothing written there by hand or by a monitor's name reaches it
@@ -205,11 +224,18 @@ login_screens() {   # -> the login screen's screens.conf: the screens sit and tu
     echo '# rendered by spark-shell from your screens.conf -- the screens as the desktop has them; spark-shell off login removes it'
     [ ! -f "$SCREENS_CONF" ] || grep -E "$LOGIN_SCREEN_LINES" "$SCREENS_CONF" || :
 }
+login_screens_meant() {   # < a login screens.conf -> the lines its sway acts on: no comment, and no lone screen's place at 0 0, where sway puts one screen itself
+    grep -v '^#' | awk '{ l[NR] = $0 } END { if (NR == 1 && l[1] ~ /^output "[^"]*" position 0 0$/) exit; for (i = 1; i <= NR; i++) print l[i] }'
+}
+login_screens_same() {   # the login screen's copy means what $TMP/login/screens.conf means: the first session's place for its one screen asks no sudo (#491)
+    login_screens_meant < "$TMP/login/screens.conf" > "$TMP/login/screens.meant" && login_screens_meant < "$ROOT/$LOGIN_ETC/screens.conf" > "$TMP/login/screens.has" \
+        && cmp -s "$TMP/login/screens.meant" "$TMP/login/screens.has"
+}
 login_screens_follow() {   # only display geometry, never an account's artwork
-    login_wanted && [ -f "$ROOT/$LOGIN_ETC/sway.conf" ] || return 0
+    login_wanted && [ -f "$ROOT/$LOGIN_ETC/sway.conf" ] && login_mine || return 0   # another account's login screen keeps its screens, and says nothing
     row_part=login
     mkdir -p "$TMP/login"; login_screens > "$TMP/login/screens.conf"
-    ! cmp -s "$TMP/login/screens.conf" "$ROOT/$LOGIN_ETC/screens.conf" || return 0
+    ! login_screens_same 2>/dev/null || return 0
     if [ -n "$ROOT" ] || [ "$(id -u)" -eq 0 ] || sudo -n true 2>/dev/null; then root_put "$TMP/login/screens.conf" "$ROOT/$LOGIN_ETC/screens.conf"
     else echo "$(tl 'the login screen takes the screens at spark-shell on login (sudo)')"; fi
 }
@@ -238,6 +264,7 @@ login_fonts_put() {   # the copy under /usr/share/fonts, where the login screen'
 }
 login_files_differ() {   # -> the screen's files that differ from what spark-shell would write, by name
     for f in $LOGIN_FILES; do
+        if [ "$f" = screens.conf ]; then login_screens_same 2>/dev/null || printf ' %s' "$f"; continue; fi
         cmp -s "$TMP/login/$f" "$ROOT/$LOGIN_ETC/$f" || printf ' %s' "$f"
     done
     cmp -s "$DIALOG_BIN" "$ROOT/$LOGIN_LIB/spark-dialog" || printf ' spark-dialog'
@@ -248,7 +275,8 @@ login_files_differ() {   # -> the screen's files that differ from what spark-she
     done
     ! login_fonts_differ || printf ' fonts'   # Monaspace Neon's copy, when spark-shell installed it in your fonts
     if [ "$DISTRO" = void ]; then
-        sudoers_same || printf ' sudoers'
+        rm -f "$TMP/login/sudoers.unread"; _sud=0; sudoers_same || _sud=$?
+        [ "$_sud" = 0 ] || printf ' sudoers'; [ "$_sud" != 2 ] || : > "$TMP/login/sudoers.unread"   # not read: on login writes it, check says so
         cmp -s "$TMP/login/login-boot" "$ROOT/$LOGIN_LIB/login-boot" || printf ' login-boot'
     fi
 }
@@ -389,8 +417,23 @@ login_console_ground() {   # the tty behind sway, only on a managed graphical lo
     printf '\033]P020242b'
 }
 # /etc/sudoers.d is root's alone (0750): read as root, never asking (a
-# password asked for is the write's, after the would row)
-sudoers_same() { if [ -n "$ROOT" ]; then cmp -s "$TMP/login/sudoers" "$ROOT/$LOGIN_SUDOERS"; else sudo -n cmp -s "$TMP/login/sudoers" "/$LOGIN_SUDOERS" 2>/dev/null; fi; }
+# password asked for is the write's, after the would row). 0 the same, 1 it
+# differs or is missing, 2 it could not be read: sudo wants a password (#494).
+# on login writes on 1 or 2; check says 2 as not read, never as out of date
+sudoers_same() {
+    _suf=$ROOT/$LOGIN_SUDOERS; _suh=$TMP/login/sudoers.has; _sur=0
+    if [ -n "$ROOT" ] || [ -r "$_suf" ]; then
+        [ -e "$_suf" ] || return 1
+        cmp -s "$TMP/login/sudoers" "$_suf" || _sur=$?
+        [ "$_sur" -le 1 ] || _sur=2; return "$_sur"
+    fi
+    rm -f "$_suh"
+    if ! ( umask 077; sudo -n cat "$_suf" > "$_suh" ) 2>/dev/null; then   # sudo refused, or root found no file to read
+        rm -f "$_suh"; sudo -n true 2>/dev/null && return 1; return 2
+    fi
+    cmp -s "$TMP/login/sudoers" "$_suh" || _sur=$?
+    rm -f "$_suh"; [ "$_sur" -le 1 ] || _sur=2; return "$_sur"
+}
 status_login() {   # the login row of status
     if _s=$(login_na) && [ -n "$_s" ]; then _w=na
     elif [ "$LOGIN" != yes ]; then _w=console; _s="the console login on tty1 (spark-shell on login shows the login screen)"
