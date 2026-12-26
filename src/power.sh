@@ -266,7 +266,7 @@ look_apply() {   # look_apply [DONE] -- a look change, on the screen now; one li
     wall_missing >/dev/null
     wall_follow >/dev/null
     look_burst
-    ! desktop_wanted || { desktop_files; apps_open_say; } >/dev/null 2>&1 || :   # never a desktop's files where there is none
+    ! desktop_wanted || look_files >/dev/null 2>&1 || :   # never a desktop's files where there is none
     [ "$failed" -eq 0 ] || { echo "$(tl '%snot all of it could be written: %s' "${1:+$1, but }" "$failed_said")"; return 1; }
 }
 panel_act() {   # panel_act SECTION ACTION [ARG] -> one line; exit 1 when not done. The steps read _p, _a and _arg

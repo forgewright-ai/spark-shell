@@ -467,6 +467,36 @@ def main():
         ok(said.read_text().strip() == "voice works",
            "the words were typed into the shell's line as they came, an erase and all; Enter ran them", said.read_text() if said.exists() else "")
         shot("3-after")
+
+        # A fresh window gets a fresh text buffer. An open one used to keep its first height: shrink the
+        # font and the letters cross the band's top, grow it and their feet disappear inside the band.
+        def title_rows():
+            w = next((w for w in windows(json.loads(sway("-t", "get_tree")), []) if w["focused"] and w["name"] == "Height"), None)
+            if not w or not w["deco_rect"]["height"]:
+                return None
+            r, h = w["rect"], w["deco_rect"]["height"]
+            box = (r["x"], r["y"] - h, r["width"], h)
+            raw = subprocess.check_output(["grim", "-t", "ppm", "-g", "%d,%d %dx%d" % box, "-"], env=env)
+            pixels = raw.split(b"\n", 3)[3]
+            blank = pixels[:3] * r["width"]
+            rows = [i for i in range(h) if pixels[i * len(blank):(i + 1) * len(blank)] != blank]
+            return (h, rows[0], rows[-1]) if rows else None
+
+        def open_title(workspace):
+            sway("workspace", str(workspace))
+            sway("exec", "foot --title Height -e sleep 1000")
+            return wait_for(title_rows, "the window titled Height")
+
+        spark("theme", "text", "24")
+        previous, _, _ = open_title(7)
+        for size, workspace in ((14, 8), (40, 9)):
+            spark("theme", "text", str(size))
+            existing = wait_for(title_rows, "the open window's title")
+            shot("title-%d" % size)
+            h, top, bottom = open_title(workspace)
+            ok(h != previous and 0 < top <= bottom < h - 1 and existing == (h, top, bottom),
+               "text size %d: the open window's title fits its band on the same rows as a fresh title" % size, (existing, h, top, bottom))
+            previous = h
     except AssertionError as e:
         ok(False, str(e))
     finally:

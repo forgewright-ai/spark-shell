@@ -12,7 +12,7 @@ look_now() {   # after a palette change
     seat_on || return 0
     for rel in $RENDERED; do render_one "$REPO/template/$rel" "$HOME/$rel"; done
     prompt_render
-    ! desktop_wanted || { wall_missing; desktop_files; apps_open_say; }
+    ! desktop_wanted || { wall_missing; look_files; }
     [ "$MODE" = dry ] || theme_seen
 }
 prompt_render() {   # starship's config and its foot twin (16, 17: accent, muted)
