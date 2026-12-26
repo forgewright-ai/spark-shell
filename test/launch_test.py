@@ -396,8 +396,9 @@ class WhatEnterDoes(Fixture):
 # the reviewer's lines (2026-12-25): an app that runs the file it is given, and one that only shows it
 RUNS_THE_FILE = ("/usr/bin/env python3 %f", "foot python3 %f", "xterm -e sh %f", "python3 -E %f", "bash -e %f",
                  "python3 -W ignore %f", "python3 %f", "env python3 %f", "perl -w %f", "python3",
-                 "env WINEPREFIX=/x wine start /ProgIDOpen VBSFile %f")
-ORDINARY = ("python3 /usr/bin/app %f", "sh -c 'x \"$1\"' x %f", "editor %f", "foot editor %f", "python3 -m app %f")
+                 "env WINEPREFIX=/x wine start /ProgIDOpen VBSFile %f", "sh -c %f", "sh -c \"bash %f\"", "ksh %f")
+ORDINARY = ("python3 /usr/bin/app %f", "sh -c 'x \"$1\"' x %f", "editor %f", "foot editor %f", "python3 -m app %f",
+            "sh -c 'app \"$1\"' x %f")
 
 
 class AnAppThatRunsTheFile(Fixture):
@@ -415,7 +416,7 @@ class AnAppThatRunsTheFile(Fixture):
         APPS maps an entry to its whole Exec line."""
         root, files = self.world(tmp, types=types, defaults=defaults)
         b = root / "bin"
-        for name in ("python3", "python3.12", "node", "perl", "bash"):
+        for name in ("python3", "python3.12", "node", "perl", "bash", "ksh"):
             (b / name).write_text(self.RUNS)
         (b / "wine").write_text(self.WINE)
         (b / "mono").write_text(self.WINE)

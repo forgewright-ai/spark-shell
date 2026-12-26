@@ -41,8 +41,8 @@ MAC_PROGRAM_FOLDERS = (".app", ".workflow", ".action", ".prefpane")   # a bundle
 PACKAGE_ENDINGS = (".deb", ".rpm", ".xbps")
 MAC_PACKAGE_ENDINGS = (".pkg", ".mpkg")   # a file or a folder
 # an app that runs the file it is given (runs_file): the file goes no further
-INTERPRETER = re.compile(r"(sh|bash|dash|zsh|fish|python|perl|ruby|node|nodejs|php|lua|luajit|pwsh)[0-9.]*")
-CODE_OPTIONS = {"sh": ("-c",), "bash": ("-c",), "dash": ("-c",), "zsh": ("-c",), "fish": ("-c", "--command"),
+INTERPRETER = re.compile(r"(sh|bash|dash|zsh|ksh|mksh|fish|python|perl|ruby|node|nodejs|php|lua|luajit|pwsh)[0-9.]*")
+CODE_OPTIONS = {"sh": ("-c",), "bash": ("-c",), "dash": ("-c",), "zsh": ("-c",), "ksh": ("-c",), "mksh": ("-c",), "fish": ("-c", "--command"),
                 "python": ("-c", "-m"), "perl": ("-e", "-E"), "ruby": ("-e", "-E"),
                 "node": ("-e", "-p", "--eval", "--print"), "nodejs": ("-e", "-p", "--eval", "--print"), "php": ("-r",),
                 "lua": ("-e",), "luajit": ("-e",), "pwsh": ("-Command", "-EncodedCommand")}   # the program is on the line
@@ -218,12 +218,14 @@ def runs_file(words):
 
 
 def interpreter_runs(interpreter, rest):
-    """True when the words after INTERPRETER give it the file: its own code option or a path first, it runs that."""
-    for w in rest:
+    """True when the words after INTERPRETER give it the file: its own code option or a path first, it runs that,
+    unless that code itself names the file (sh -c %f, sh -c "bash %f")."""
+    for i, w in enumerate(rest):
         if w in FIELDS:
             return True
         if w in CODE_OPTIONS[interpreter]:
-            return False
+            code = rest[i + 1] if i + 1 < len(rest) else ""
+            return any(f in code for f in FIELDS)
         if "/" in w and not w.startswith("-"):
             return False
     return True
