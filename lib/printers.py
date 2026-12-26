@@ -256,13 +256,13 @@ def discover():
     printers, uris = [], set()
     for group in seen.values():
         best = min(item["rank"] for item in group)
-        # where the printer answers, numeric, from any of its ways in: the add question says it, never a service's
-        # ._ipp._tcp.local name (the designer, 2026-12-25)
-        at = next((host for host in map(numeric_host, (item["uri"] for item in group)) if host), "")
         for item in group:
             if item["rank"] == best and item["uri"] not in uris:
                 uris.add(item["uri"])
                 del item["rank"]
+                # where the printer answers, numeric, from its own address alone: the add question says it, never a
+                # service's ._ipp._tcp.local name (the designer, 2026-12-25), nor another entry's of the same name
+                at = numeric_host(item["uri"])
                 printers.append(dict(item, at=at) if at else item)
     printers.sort(key=lambda item: (bool(item["added"]), item["name"].lower()))
     return {"printers": printers}

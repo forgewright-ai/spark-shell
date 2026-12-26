@@ -112,10 +112,15 @@ def listed():
     # sane-airscan's eSCL and SANE's own eSCL backend both list a network scanner: the airscan one is kept; an eSCL
     # one airscan did not find over eSCL stays
     airscan = [item["name"].lower() for item in found if item["id"].startswith("airscan:e")]
-    # the address a found scanner answers at, from SANE's own eSCL entry of it where there is one (its page shows it)
-    hosts = {item["name"].lower(): host_of(item["id"]) for item in found if host_of(item["id"])}
+    # the address a found scanner answers at (its page shows it): its own, else SANE's own eSCL entry's of the very same
+    # name, and only where that name has one address
+    hosts = {}
     for item in found:
-        address = host_of(item["id"]) or next((h for n, h in hosts.items() if n.startswith(item["name"].lower())), "")
+        if host_of(item["id"]):
+            hosts.setdefault(item["name"], set()).add(host_of(item["id"]))
+    for item in found:
+        named = hosts.get(item["name"], set())
+        address = host_of(item["id"]) or (next(iter(named)) if len(named) == 1 else "")
         if address:
             item["address"] = address
     found = [item for item in found

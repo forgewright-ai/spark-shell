@@ -336,12 +336,24 @@ class Printers(unittest.TestCase):
         listed = printers.discover()["printers"]
         self.assertEqual([(p["name"], p["driverless"]) for p in listed], [("Impressora Teste", True)])
         self.assertTrue(listed[0]["uri"].startswith("dnssd://Impressora%20Teste._ipp._tcp"))
-        # where it answers, numeric, from its raw port's way in: the add question's address line (the designer)
-        self.assertEqual(listed[0]["at"], "192.0.2.41")
+        # the raw port's address is another entry's: the row added is the dnssd one, so no address line
+        self.assertNotIn("at", listed[0])
         # two printers of one model on the network stay two
         self.s["devices"] = self.s["devices"][:1] + [dict(self.s["devices"][0], uri="dnssd://Sala._ipp._tcp.local/", info="Sala")]
         self.assertEqual([p["name"] for p in printers.discover()["printers"]], ["Impressora Teste", "Sala"])
         self.assertNotIn("at", printers.discover()["printers"][1], "no numeric way in: none, never a guess")
+
+    def test_a_found_printer_shows_its_own_address_only(self):
+        # two devices on the network under one name: the row added is the best one, and its address line is its own
+        self.s["devices"] = [
+            {"uri": "ipp://192.0.2.10/ipp/print", "class": "network", "info": "Office", "make-and-model": "Example Printer 1.0"},
+            {"uri": "socket://192.0.2.66", "class": "network", "info": "Office", "make-and-model": "Unknown"}]
+        listed = printers.discover()["printers"]
+        self.assertEqual([(p["uri"], p.get("at")) for p in listed], [("ipp://192.0.2.10/ipp/print", "192.0.2.10")])
+        # the best one has no numeric address of its own: no line, never the other device's
+        self.s["devices"][0] = dict(self.s["devices"][0], uri="dnssd://Office._ipp._tcp.local/")
+        listed = printers.discover()["printers"]
+        self.assertEqual([(p["uri"], p.get("at")) for p in listed], [("dnssd://Office._ipp._tcp.local/", None)])
 
     def test_a_usb_printer_and_a_network_printer_of_one_model_are_two_rows(self):
         # the security reviewer, 2026-12-25: a USB printer was hidden when another of its model was on the network
@@ -525,6 +537,20 @@ class Provider(unittest.TestCase):
     def ok(self, got):
         self.assertNotIn("error", got)
         self.assertFalse(got.get("isError"), got)
+
+    def test_printers_add_by_command_asks_for_a_typed_yes_and_with_no_terminal_adds_nothing(self):
+        before = set(self.cups()["queues"])
+        out = subprocess.run([str(REPO / "spark-shell"), "panel", "printers", "add", "192.0.2.20"], text=True,
+                             capture_output=True, env=self.env, stdin=subprocess.DEVNULL, timeout=60)
+        self.assertNotEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("printers add 192.0.2.20: cancelled (it takes a typed yes)", out.stdout, out.stdout + out.stderr)
+        self.assertEqual(set(self.cups()["queues"]), before)
+        self.assertFalse(any(c[:1] == ["lpadmin"] for c in self.cups()["calls"]), "nothing added")
+        # a no at a terminal adds nothing either
+        out = subprocess.run([str(REPO / "spark-shell"), "panel", "printers", "add", "192.0.2.20"], text=True, input="no\n",
+                             capture_output=True, env=dict(self.env, SPARK_SHELL_TEST_TTY="1"), timeout=60)
+        self.assertIn("type yes to printers add 192.0.2.20", out.stdout, out.stdout + out.stderr)
+        self.assertEqual(set(self.cups()["queues"]), before)
 
     def test_printing_keeps_both_sections_when_only_sane_is_installed(self):
         # Exercise Home's actual provider list without consulting host printers or scanners.

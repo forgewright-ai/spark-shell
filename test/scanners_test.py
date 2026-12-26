@@ -158,6 +158,19 @@ class Library(unittest.TestCase):
         self.listed = [wsd]
         self.assertEqual([s["id"] for s in scanners.status()["scanners"]], ["airscan:w1:Impressora Teste"], "WSD alone stays")
 
+    def test_a_found_scanner_shows_an_address_of_its_very_name_and_only_one(self):
+        # airscan's eSCL row stands for SANE's own eSCL entry of the same name, and takes its address
+        self.listed = [("airscan:e0:Office", "eSCL", "Office"), ("escl:http://192.0.2.40:8080", "eSCL", "Office")]
+        self.assertEqual([(s["id"], s.get("address")) for s in scanners.status()["scanners"]], [("airscan:e0:Office", "192.0.2.40:8080")])
+        # a name that only starts the same is another device: no address from it
+        self.listed = [("airscan:e0:Office", "eSCL", "Office"), ("escl:http://192.0.2.40:8080", "eSCL", "Office 2")]
+        self.assertEqual({s["id"]: s.get("address") for s in scanners.status()["scanners"]},
+                         {"airscan:e0:Office": None, "escl:http://192.0.2.40:8080": "192.0.2.40:8080"})
+        # one name at two addresses: no address on the airscan row
+        self.listed = [("airscan:e0:Office", "eSCL", "Office"), ("escl:http://192.0.2.40:8080", "eSCL", "Office"),
+                       ("escl:http://192.0.2.41:8080", "eSCL", "Office")]
+        self.assertEqual([(s["id"], s.get("address")) for s in scanners.status()["scanners"]], [("airscan:e0:Office", None)])
+
     def test_two_scanners_of_one_name_found_the_same_way_are_two_rows(self):
         # the security reviewer, 2026-12-25: two WSD scanners named "Canon MF" were one row, the second never picked
         self.listed = [("airscan:w0:Canon MF", "WSD", "Canon MF"), ("airscan:w1:Canon MF", "WSD", "Canon MF")]
