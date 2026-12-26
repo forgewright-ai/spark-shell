@@ -9248,6 +9248,9 @@ rm -rf "$H/hsa-new"; (XDG_CONFIG_HOME=$H/hsa-new/config; XDG_STATE_HOME=$H/hsa-n
 [ -e "$H/hsa-new/state/spark-shell/home-size-auto.once" ] && [ ! -e "$H/hsa-new/config/spark-shell/config" ] || _hso="$_hso [once fresh: $(find "$H/hsa-new" -type f | paste -sd' ' -)]"
 sed -i.bak '/^BAR_TEXT=13$/d' "$_hcf"; rm -f "$_hcf.bak"
 [ -z "$_hso" ] && ok "on sets home's own size back to auto once: home size 16 is auto after, bar size 13 stays; a size set after stays through an on run twice; a fresh install and a dry run change nothing" || bad "home size once" "$_hso"
+# an on that stopped halfway, after the record and before the set, then run again: the size the person chose in between stays
+: > "$_hsr"; sh "$SH" home size 19 >/dev/null 2>&1 || :; _hsa
+grep -qx 'HOME_TEXT=19' "$_hcf" && ok "an on stopped after the once record and before its set, then run again, leaves home size 19 chosen in between" || bad "home size once halfway" "$(grep HOME_TEXT "$_hcf")"
 # FONT in pixels (red, #212): auto's number and a size of its own in the one unit, so the row's auto and a size agree
 printf 'DESKTOP=sway\nFONT=DejaVu Sans Mono:pixelsize=16\n' > "$_hcf"
 _hp1=$(sh -c 'for m in "$1"/src/*.sh; do . "$m"; done; config_load; home_font' sh "$REPO" 2>&1); _hp2=$(sh "$SH" home size 2>&1)
