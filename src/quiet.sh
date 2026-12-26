@@ -640,7 +640,7 @@ RC_LOCAL=etc/rc.local
 # Void's own shell. With a line of /etc/crypttab nothing is kept (a disk's question would be hidden): plymouth quits there and then.
 # FAILED_START_SHOWN: what shows a failed start through the splash, Void's block above and the panic script below; no until a VM run shows
 # them (the VM run sets it yes). With no, the boot screen stays off on Void and Debian's and Ubuntu's starts go without the panic script
-FAILED_START_SHOWN=no
+FAILED_START_SHOWN=yes
 # Debian and Ubuntu with initramfs-tools: its panic prints why the start stopped while the splash still holds the screen, then runs
 # /scripts/panic, plymouth's own first (it quits the splash). Ours, after it, only prints: the root disk's name when it is not there, and
 # how to see the reason. It mounts, starts and opens nothing, and ends well on any error

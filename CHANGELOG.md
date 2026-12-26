@@ -3,8 +3,8 @@
 ## vnext
 
 - `spark-shell quiet boot on` now sets up a plain boot screen on
-  Debian, Ubuntu, Arch with GRUB, openSUSE with classic GRUB and
-  Fedora: GRUB's two lines, "loading operating system" with one dot
+  Debian, Ubuntu, Arch with GRUB, openSUSE with classic GRUB, Fedora
+  and Void: GRUB's two lines, "loading operating system" with one dot
   then two and "press ESC for boot menu", at the top left for two
   seconds, then black until the login screen. It is in English,
   Portuguese or Spanish, from the system's language, and names no
@@ -16,7 +16,7 @@
   kernel that holds the screen. Shutdown and restart show no words. A
   computer with an encrypted disk, a serial console and a Debian whose
   boot image dracut builds keep the plain quiet boot, and one row says
-  why. Void keeps the plain quiet boot for now.
+  why.
 - On Ubuntu 24.04 the boot screen is also set as plymouth's
   `default.plymouth` choice, and `spark-shell quiet boot off` puts the
   earlier choice back.

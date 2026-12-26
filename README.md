@@ -30,8 +30,7 @@ lines, "loading operating system" in the system's language, for two
 seconds at the top left, then black until the login screen. It holds
 no name of the system or the machine. Press Esc on the black to see
 the messages; updates at startup show their own progress. A computer
-with an encrypted disk or a serial console keeps the plain quiet boot,
-and so does Void for now.
+with an encrypted disk or a serial console keeps the plain quiet boot.
 
 Each of these says what it will change and asks first. `--dry-run`
 shows every change and changes nothing. `spark-shell off` undoes it

@@ -3762,6 +3762,7 @@ _b0=$(root_sums); _f0=$(root_files)
 out=$(L quiet boot on --yes 2>&1 || :)
 _want="$(printf '%s\n' "$_f0" './etc/default/grub.d/zz-spark-shell-quiet.cfg' './etc/grub.d/99_spark_shell_quiet' './etc/initramfs-tools/conf.d/zz-spark-shell-quiet' \
     './etc/plymouth/plymouthd.conf.spark-shell-orig' './etc/default/grub.d/zz-spark-shell-quiet-cursor.cfg' './etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-cursor.conf' \
+    './etc/initramfs-tools/scripts/panic/zz-spark-shell-quiet' \
     './etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-status.conf' "$(for _w in spark-shell-quiet.plymouth entry.png bullet.png lock.png throbber-0001.png; do echo "./usr/share/plymouth/themes/spark-shell-quiet/$_w"; done)" | LC_ALL=C sort)"
 [ "$(root_files)" = "$_want" ] && [ "$(cat "$H/root/etc/plymouth/plymouthd.conf")" = "$(printf '[Daemon]\n# the distro theme\nTheme=spark-shell-quiet\nShowDelay=0')" ] \
     && [ "$(grep -E '^(update-initramfs|update-grub)' "$H/log" | paste -sd, -)" = 'update-initramfs -u,update-grub' ] && grep -qx '### BEGIN /etc/grub.d/99_spark_shell_quiet ###' "$H/root/boot/grub/grub.cfg" \
@@ -3950,15 +3951,15 @@ void_screen() {   # void_screen [RCLOCAL-TEXT] -- a Void with GRUB, runit, an ex
     chmod 0750 "$H/root/etc/rc.local"
     printf 'LANG=es_ES.UTF-8\n' > "$H/root/etc/locale.conf"
     sd=$H/root/usr/share/plymouth/themes/spark-shell-quiet
-    switched_repo
 }
-switched_repo() {   # a copy of the tree with FAILED_START_SHOWN=yes, as the VM run turns it on
+switched_repo() {   # a copy of the tree with FAILED_START_SHOWN=no: what that road gives (Void's boot screen not set up, no panic script, no rc.conf block)
     _sr=$H/switched; rm -rf "$_sr"; mkdir -p "$_sr"
     for _le in "$REPO"/* "$REPO"/.[!.]*; do [ -e "$_le" ] || continue; case ${_le##*/} in src|spark-shell) ;; *) ln -s "$_le" "$_sr/" ;; esac; done
     cp "$REPO/spark-shell" "$_sr/"; cp -R "$REPO/src" "$_sr/src"
-    sed "s/^FAILED_START_SHOWN=no$/FAILED_START_SHOWN=yes/" "$REPO/src/quiet.sh" > "$_sr/src/quiet.sh"
+    sed "s/^FAILED_START_SHOWN=yes$/FAILED_START_SHOWN=no/" "$REPO/src/quiet.sh" > "$_sr/src/quiet.sh"
 }
-LV() { PATH=$H/lx:$PATH sh "$H/switched/spark-shell" "$@"; }
+LV() { L "$@"; }   # Void's cases: the tree as it is
+LN() { PATH=$H/lx:$PATH sh "$H/switched/spark-shell" "$@"; }   # the copy with the switch off
 qrowv() { LV check 2>&1 | grep '^[A-Za-z]* *quiet  ' || :; }
 vfiles() { (cd "$H/root" && find ./etc ./usr ./boot -type f ! -path ./boot/grub/grub.cfg ! -path './boot/initramfs-*' 2>/dev/null | LC_ALL=C sort | while IFS= read -r _vf; do printf '%s %s\n' "$(cksum < "$_vf")" "$_vf"; done); }
 void_screen; _b0=$(vfiles); _m0=$(ls -l "$H/root/etc/rc.local" | cut -c1-10); _kv=$(uname -r)
@@ -4102,9 +4103,8 @@ _tb=$(od -An -tu1 -j16 -N8 "$REPO/asset/boot/throbber-0001.png" | tr -s ' \n' ' 
 screen_fixture; _b0=$(root_sums); L quiet boot on --yes >/dev/null 2>&1 || :
 [ "$(cat "$H/root/etc/default/grub.d/zz-spark-shell-quiet-cursor.cfg" 2>/dev/null)" = 'GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT vt.global_cursor_default=0"' ] \
     && [ "$(cat "$H/root/etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-cursor.conf" 2>/dev/null)" = "$(printf '%s\n' '[Service]' "ExecStartPost=-/bin/sh -c 'echo 1 > /sys/module/vt/parameters/global_cursor_default'")" ] \
-    && [ ! -e "$H/root/etc/initramfs-tools/scripts/panic/zz-spark-shell-quiet" ] \
     && L quiet boot off >/dev/null 2>&1 && [ "$(root_sums)" = "$_b0" ] && [ ! -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet-cursor.cfg" ] \
-    && ok "boot screen cursor (Debian): the kernel word by a GRUB drop-in, written back to 1 when plymouth quits, no panic script with the switch off; off: every file byte for byte" || bad "boot screen cursor" "$(ls -R "$H/root/etc" 2>&1 | head -40)"
+    && ok "boot screen cursor (Debian): the kernel word by a GRUB drop-in, written back to 1 when plymouth quits; off: every file byte for byte" || bad "boot screen cursor" "$(ls -R "$H/root/etc" 2>&1 | head -40)"
 # status lines off before the card (every systemd family): a drop-in of its own in plymouth-quit.service.d; gone at off
 _sl="ExecStartPre=-/bin/sh -c 'grep -qw systemd.show_status=false /proc/cmdline && timeout 2 plymouth --ping && /bin/kill -s RTMIN+21 1'"
 for _sf in screen_fixture alt_fixture arch_screen suse_screen fedora_screen; do
@@ -4128,8 +4128,8 @@ st_run() { rm -f "$_sp/sent"; printf '%s\n' "$1" > "$_sp/cmdline"; if [ "$2" = u
 [ "$(st_run 'ro quiet splash systemd.show_status=false' up)" = 'kill -s RTMIN+21 1' ] && [ -z "$(st_run 'ro quiet splash' up)" ] \
     && [ -z "$(st_run 'ro systemd.show_status=falsey' up)" ] && [ -z "$(st_run 'ro quiet splash systemd.show_status=false' down)" ] \
     && ok "boot screen status lines, played: sent with our word and plymouth answering; not without the word, not with plymouth gone" || bad "status command" "$_sc"
-# the panic script (Debian, Ubuntu with initramfs-tools), behind the switch the VM run turns on: it only prints, in the language of on
-screen_fixture pt_BR.UTF-8; switched_repo; _b0=$(root_sums); _pp=$H/root/etc/initramfs-tools/scripts/panic/zz-spark-shell-quiet
+# the panic script (Debian, Ubuntu with initramfs-tools): it only prints, in the language of on
+screen_fixture pt_BR.UTF-8; _b0=$(root_sums); _pp=$H/root/etc/initramfs-tools/scripts/panic/zz-spark-shell-quiet
 _pd=$(LV quiet boot on --dry-run 2>&1 || :); LV quiet boot on --yes >/dev/null 2>&1 || :
 _po=$(ROOT=UUID=0a1b sh "$_pp" 2>&1; echo "rc=$?"); _pf=$(ROOT=/ sh "$_pp" 2>&1) || _pf=failed; _pq=$(sh "$_pp" prereqs) || _pq=failed; _pc=$(ROOT=UUID=0a1b sh "$_pp" >&- 2>&-; echo "$?")
 [ "$_po" = "$(printf '%s\n' '' 'disco do sistema ausente: UUID=0a1b' 'para ver por que parou, digite: echo "$REASON"' 'rc=0')" ] \
@@ -4137,14 +4137,17 @@ _po=$(ROOT=UUID=0a1b sh "$_pp" 2>&1; echo "rc=$?"); _pf=$(ROOT=/ sh "$_pp" 2>&1)
     && [ "$(ls -l "$_pp" | cut -c1-10)" = -rwxr-xr-x ] && ! grep -Eq 'mount|exec|sh -i|/bin/sh -|\$\(' "$_pp" \
     && printf '%s\n' "$_pd" | grep -q '/etc/initramfs-tools/scripts/panic/zz-spark-shell-quiet' \
     && grep -qx scripts/panic/zz-spark-shell-quiet "$H/root/boot/initrd.img-$(uname -r)" \
-    && ok "panic script (Debian, switch on): a root file named in the dry run, packed in the image, prints the missing disk's name and the REASON line in pt_BR, prereq plymouth, ends 0 with no output to write to" || bad "panic script" "$_po | $_pf | $_pq | $_pc | $_pd"
+    && ok "panic script (Debian): a root file named in the dry run, packed in the image, prints the missing disk's name and the REASON line in pt_BR, prereq plymouth, ends 0 with no output to write to" || bad "panic script" "$_po | $_pf | $_pq | $_pc | $_pd"
 _pd=$(LV quiet boot off --dry-run 2>&1 || :); LV quiet boot off >/dev/null 2>&1 || :
 printf '%s\n' "$_pd" | grep -q '/etc/initramfs-tools/scripts/panic/zz-spark-shell-quiet' && [ ! -e "$_pp" ] && ! grep -q scripts/panic "$H/root/boot/initrd.img-$(uname -r)" && [ "$(root_sums)" = "$_b0" ] \
     && ok "panic script off: named in the closing list, gone before the image is rebuilt (the image holds it no more), every file byte for byte" || bad "panic script off" "$_pd $(cat "$H/root/boot/initrd.img-$(uname -r)")"
-# Void: the switch off keeps the boot screen off there
-void_screen; out=$(L quiet boot on --yes 2>&1 || :)
+# the switch off (a copy): Void's boot screen not set up, no rc.conf block; Debian writes no panic script
+void_screen; switched_repo; out=$(LN quiet boot on --yes 2>&1 || :)
 [ ! -e "$sd" ] && [ -z "$(grep 'spark-shell-errors#$' "$H/root/etc/rc.conf")" ] && printf '%s\n' "$out" | grep -qx 'skip   quiet        boot screen: not set up on this system yet, the boot stays quiet as before' \
-    && ok "boot screen (Void, switch off): not set up, the plain quiet boot as before" || bad "void switch off" "$out"
+    && ok "boot screen (Void, switch off): not set up, no rc.conf block, the plain quiet boot as before" || bad "void switch off" "$out"
+screen_fixture; switched_repo; LN quiet boot on --yes >/dev/null 2>&1 || :
+[ -d "$sd" ] && [ ! -e "$H/root/etc/initramfs-tools/scripts/panic/zz-spark-shell-quiet" ] && ok "boot screen (Debian, switch off): no panic script" || bad "debian switch off panic" "$(ls -R "$H/root/etc/initramfs-tools" 2>&1)"
+LN quiet boot off >/dev/null 2>&1 || :
 # Void, switch on: the marked block in rc.conf; the rest of the file as it was; sh -n passes; off puts it back byte for byte
 void_screen; cp "$H/root/etc/rc.conf" "$H/rc.conf.0"; LV quiet boot on --yes >/dev/null 2>&1 || :
 [ "$(grep -c 'spark-shell-errors#$' "$H/root/etc/rc.conf")" = 6 ] && sh -n "$H/root/etc/rc.conf" && [ "$(grep -v 'spark-shell-errors#$' "$H/root/etc/rc.conf" | grep -v 'spark-shell-quiet#$')" = "$(cat "$H/rc.conf.0")" ] \
