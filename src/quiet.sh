@@ -217,7 +217,10 @@ boot_apply() {
     boot_tools || return 0
     kind=$(boot_kind "$shape")
     if [ "$BOOT_SCREEN" = yes ] && screen_apply "$shape"; then return 0; fi
-    if screen_traces; then   # the plain form asked, or the boot screen left alone: nothing of it stays
+    if screen_traces; then
+        # A first on can choose quiet boot without choosing a screen. Keep the
+        # screen current, and leave it alone if this machine cannot refresh it.
+        if ! config_chose BOOT_SCREEN; then screen_apply "$shape" || :; return 0; fi
         [ -z "$ON_UPDATE" ] || { boot_left on; return 0; }
         need quiet "$(tl 'boot: removes the boot screen: %s, then %s and %s (sudo)' "$(screen_out_list)" "$(screen_image "$(screen_family "$shape")")" "$(grub_mkconfig "$shape")")" || return 0
         root_ready quiet || return 0
@@ -426,7 +429,11 @@ boot_off() {   # spark-shell's boot traces out, per shape found, then the rebuil
     for f in "$ROOT/etc/default/grub" "$ROOT/etc/rc.conf" "$ROOT/$GETTY_CONF"; do [ -z "$(marked "$f" "$QUIET_MARK")" ] || _m="$_m $f"; done
     case $_m in *"$ROOT/etc/default/grub"*) _g=1 ;; esac
     { [ -e "$ROOT/$CMDLINE_DROPIN" ] || grep -qs "^$SPLASH_MARK" "$ROOT"/etc/mkinitcpio.d/*.preset; } && _u=1
-    _s=0; ! screen_traces || { _s=1; _g=1; }
+    _s=0
+    if screen_traces; then
+        [ "${1:-}" = typed ] || config_chose BOOT_SCREEN || return 0   # off leaves another account's screen and the quiet boot it needs
+        _s=1; _g=1
+    fi
     [ "$_g$_u" != 00 ] || [ -n "$_m" ] || [ -f "$KERNEL_WORDS" ] || pending_has grub || pending_has uki || pending_has image || return 0
     [ -z "$ON_UPDATE" ] || { boot_left off; return 0; }
     if [ "$MODE" = dry ]; then
@@ -1126,7 +1133,7 @@ grub_holds() {   # the new grub.cfg holds our part exactly once and passes GRUB'
 screen_undo() {   # screen_undo SHAPE OLD [kept] -- after a boot screen that did not hold: the plain form's files as they were, the keys say off (QUIET_BOOT too where no quiet boot was there before), the boot rebuilt as it was (kept: nothing was rebuilt yet)
     plain_restore "$1"
     [ "$1" != fedora ] || fedora_back
-    config_set BOOT_SCREEN no; BOOT_SCREEN=no
+    if config_chose BOOT_SCREEN; then config_set BOOT_SCREEN no; BOOT_SCREEN=no; fi
     [ "$2" = 1 ] || { config_set QUIET_BOOT no; QUIET_BOOT=no; }
     if [ "${3:-}" = kept ]; then pending_drop image; pending_drop grub; return 0; fi
     _uh=0; boot_rebuild image || _uh=1; boot_rebuild grub || _uh=1
@@ -1175,7 +1182,8 @@ cmd_quiet() {   # quiet [login|boot [on|off]]
     else
         [ "$MODE" = dry ] || { [ "$QUIET_BOOT" = "$val" ] && config_chose QUIET_BOOT; } || config_set QUIET_BOOT "$val"   # typed: a choice, also when it was no already (#513)
         [ "$MODE" = dry ] || [ "$BOOT_SCREEN" = "$val" ] || config_set BOOT_SCREEN "$val"   # asked by name: the boot screen with it
-        QUIET_BOOT=$val; BOOT_SCREEN=$val; export QUIET_BOOT BOOT_SCREEN; boot_apply
+        QUIET_BOOT=$val; BOOT_SCREEN=$val; export QUIET_BOOT BOOT_SCREEN
+        if [ "$val" = no ]; then boot_off typed; else boot_apply; fi
     fi
     case $what$val in
         loginyes) verb_close "The login is quiet: a bare login prompt from the next login." ;;
@@ -1224,10 +1232,10 @@ check_quiet() {
                     say="$say, boot quiet after a reboot"; [ "$st" = fail ] || st=warn
                 else say="$say, boot quiet"; fi ;;
         esac
-    elif config_chose QUIET_BOOT && { [ -e "$ROOT/$GRUB_DROPIN" ] || [ -e "$ROOT/$CMDLINE_DROPIN" ] || pending_has grub || pending_has uki \
+    elif config_chose QUIET_BOOT && { config_chose BOOT_SCREEN || ! screen_traces; } && { [ -e "$ROOT/$GRUB_DROPIN" ] || [ -e "$ROOT/$CMDLINE_DROPIN" ] || pending_has grub || pending_has uki \
          || [ -f "$KERNEL_WORDS" ] || [ -n "$(marked "$ROOT/etc/default/grub" "$QUIET_MARK")$(marked "$ROOT/etc/rc.conf" "$QUIET_MARK")" ]; }; then
         say="$say, $(in_english tl 'boot still quiet (QUIET_BOOT=no)')"; st=fail
-    elif ! config_chose QUIET_BOOT && boot_quiet "$shape"; then   # never chose: the computer's state, never a FAIL of this account's
+    elif boot_quiet "$shape"; then   # never chose: the computer's state, never a FAIL of this account's
         if [ "$kind" = grub ] && [ "$shape" != fedora ] && [ -r "$(grub_cfg "$shape")" ] && ! grep -q 'loglevel=3' "$(grub_cfg "$shape")"; then say="$say, boot loud (grub.cfg lacks the quiet line)"
         elif [ -r "$ROOT/proc/cmdline" ] && ! grep -q 'loglevel=3' "$ROOT/proc/cmdline"; then say="$say, boot quiet after a reboot"
         else say="$say, boot quiet"; fi
@@ -1256,7 +1264,7 @@ check_quiet() {
             ! { grub_part 2>/dev/null | grep -q 'black/black'; } || say="$say, $(in_english tl "GRUB's messages hidden (spark-shell quiet boot off brings them back)")"
         fi
     # a FAIL only for an account that chose no; one that never chose gets the computer's state, ok and no remedy (#524)
-    elif { { config_chose BOOT_SCREEN && [ "$BOOT_SCREEN" != yes ]; } || { config_chose QUIET_BOOT && [ "$QUIET_BOOT" != yes ]; }; } && screen_traces; then say="$say, $(in_english tl 'the boot screen still on (BOOT_SCREEN=no)')"; st=fail
+    elif config_chose BOOT_SCREEN && [ "$BOOT_SCREEN" != yes ] && screen_traces; then say="$say, $(in_english tl 'the boot screen still on (BOOT_SCREEN=no)')"; st=fail
     elif screen_traces; then say="$say, $(in_english tl 'the boot screen')"
     fi
     case $st in

@@ -3368,6 +3368,9 @@ out=$(export SPARK_SHELL_UPDATING=1; LPB on terminal --yes)
     && ok "second_account_update_leaves_the_boot_palette: B's update writes its own console files, leaves /etc/rc.local and the consoles' colors, runs no setvtrgb, says no row" || bad "second_account_update_leaves_the_boot_palette" "$out log: $(cat "$H/log") before: $(cat "$H/rc.local.a") after: $(cat "$H/root/etc/rc.local")"
 out=$(LPB check); printf '%s\n' "$out" | grep -q '^ok     theme        other:' \
     && ok "second_account_check_theme_has_no_fail: B's check does not fail A's palette at boot" || bad "second_account_check_theme_has_no_fail" "$(printf '%s\n' "$out" | grep theme)"
+out=$(LPB off)
+[ ! -e "$HB/.config/spark-shell/console-colors.rgb" ] && cmp -s "$H/root/etc/rc.local" "$H/rc.local.a" && cmp -s "$H/root/sys/module/vt/parameters/default_red" "$H/red.a" && ! grep -q setvtrgb "$H/log" \
+    && ok "off keeps the boot colors set by another account" || bad "second account off palette" "$out $(cat "$H/log")"
 cp "$H/rc.local.orig" "$H/root/etc/rc.local"; echo 0 > "$H/root/sys/module/vt/parameters/default_red"; : > "$H/log"
 out=$(export SPARK_SHELL_UPDATING=1; L on terminal --yes 2>&1 || :)
 grep -q "^\[ -f '$HOME/.config/spark-shell/console-colors.rgb' \] && setvtrgb '$HOME/.config/spark-shell/console-colors.rgb' #spark-shell-palette#\$" "$H/root/etc/rc.local" \
@@ -14245,6 +14248,46 @@ EOF
     case $_qb in "ok     quiet        "*", the boot screen") ok "second_account_quiet_boot_yes_never_chose_screen: B with QUIET_BOOT=yes and no BOOT_SCREEN is ok, the boot screen named" ;; *) bad "second_account_quiet_boot_yes" "$_qb" ;; esac
     printf 'BOOT_SCREEN=no\n' >> "$HB/.config/spark-shell/config"; _qb=$(quiet_row "$(LB check)")
     case $_qb in "FAIL   quiet        "*"the boot screen still on (BOOT_SCREEN=no) -- spark-shell on (sudo once)") ok "second_account_chose_no_screen_fails: B who chose BOOT_SCREEN=no fails while the boot screen is on" ;; *) bad "second_account_chose_no_screen" "$_qb" ;; esac
+    # A new account: on --yes takes quiet boot by default, without choosing a boot screen.
+    HB=$H/new; mkdir -p "$HB/.local/share"; cp -R "$H/b/bin" "$HB/"; cp -R "$H/b/.local/share/spark-shell" "$HB/.local/share/"
+    bc=$HB/.config/spark-shell/config
+    bg=$H/root/etc/grub.d/99_spark_shell_quiet
+    bt=$H/root/usr/share/plymouth/themes/spark-shell-quiet
+    shared_sums() { bs_sums | grep -E ' (boot/|etc/(default/grub|grub.d/|initramfs-tools/|plymouth/|systemd/system/plymouth-quit.service.d/)|usr/share/plymouth/)' || :; }
+    mkdir -p "$H/sys/class/drm/card0-HDMI-A-1"; echo connected > "$H/sys/class/drm/card0-HDMI-A-1/status"
+    "$H/lx/update-grub"
+    _before=$(shared_sums); : > "$H/log"; out=$(SPARK_SHELL_SYS=$H/sys LB on --yes)
+    _qa=$(quiet_row "$(LC check 2>&1 || :)"); _qb=$(quiet_row "$(LB check)")
+    [ -s "$bg" ] && [ -d "$bt" ] && ! grep -Eq '^(update-grub|update-initramfs)' "$H/log" \
+        && grep -qx QUIET_BOOT=yes "$bc" && grep -qx QUIET_LOGIN=yes "$bc" && ! grep -q '^BOOT_SCREEN=' "$bc" && [ "$_before" = "$(shared_sums)" ] \
+        && printf '%s\n' "$_qa" | grep -q '^ok .*the boot screen' && printf '%s\n' "$_qb" | grep -q '^ok .*the boot screen' \
+        && ok "a second account's first on keeps every boot file and both quiet checks pass" || bad "first on" "$out $_qa $_qb $(cat "$bc") $(shared_sums)"
+    grep -qx QUIET_BOOT=yes "$bc" && ! printf '%s\n' "$out" | grep -q 'no boot screen' \
+        && ok "on never says no boot screen while the screen is set" || bad "first on quiet row" "$out"
+    # An older config with quiet boot but no screen choice keeps the installed screen current.
+    rm -f "$bg"; out=$(LB on desktop --yes)
+    [ "$_before" = "$(shared_sums)" ] && ! grep -q '^BOOT_SCREEN=' "$bc" \
+        && ok "on desktop mends a missing boot file without choosing a screen" || bad "shared screen repair" "$out"
+    _had=$(shared_sums); printf 'BOOT_SCREEN=no\n' >> "$bc"; out=$(LB on --yes)
+    [ "$_before" = "$_had" ] && [ ! -e "$bg" ] && [ ! -e "$bt" ] && [ -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] \
+        && ok "the second account can remove the screen with BOOT_SCREEN=no" || bad "explicit no" "$out"
+    _qa=$(quiet_row "$(LC check 2>&1 || :)"); out=$(LC on --yes 2>&1 || :)
+    _after=$(quiet_row "$(LC check 2>&1 || :)"); _fixed=$(shared_sums)
+    b_never; echo QUIET_BOOT=yes >> "$bc"; out2=$(export SPARK_SHELL_UPDATING=1; LB on terminal --yes)
+    printf '%s\n' "$_qa" | grep -q '^FAIL .*the boot screen not whole -- spark-shell on (sudo once)' && printf '%s\n' "$_after" | grep -q '^ok .*the boot screen' \
+        && [ "$_fixed" = "$(shared_sums)" ] && ! printf '%s\n' "$out2" | grep -q '^todo .*quiet .*boot:' \
+        && ok "the first account's on restores the screen and update keeps it" || bad "owner repair" "$_qa $out $_after $out2"
+    out=$(LB on login --yes); _had=$(shared_sums)
+    out3=$(LB off); _qb=$(quiet_row "$(LB check)")
+    [ "$_fixed" = "$(shared_sums)" ] && ! grep -q '^BOOT_SCREEN=' "$bc" && printf '%s\n' "$_qb" | grep -q '^ok .*the boot screen' \
+        && ok "off in the second account leaves the boot screen in place" || bad "second account off screen" "$out3 $_qb"
+    out2=$(LB quiet boot off)
+    [ "$_fixed" = "$_had" ] && [ ! -e "$bg" ] && [ ! -e "$bt" ] && [ ! -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] \
+        && ok "on login keeps the screen until quiet boot off" || bad "typed boot off" "$out $out2"
+    HB=$H/b
+    # Back to the plain quiet boot for the login and off cases below.
+    sed -i.bak '/^BOOT_SCREEN=/d' "$HOME/.config/spark-shell/config"
+    LC on --yes >/dev/null 2>&1 || :
     b_never
     out=$(LB on login --yes)
     all_on && grep -q '^LOGIN=yes$' "$HB/.config/spark-shell/config" && ok "second_account_on_login_keeps_the_look: B's on login on A's login screen keeps A's font, text size, screens and record" || bad "second_account_on_login_keeps_the_look" "$out $(all_said)"

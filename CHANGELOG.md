@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- `spark-shell on` in a second account keeps the boot screen, and
+  `spark-shell off` keeps the console colors another account set at boot.
+
 ## v0.241
 
 - Wi-fi with nothing holding its radio has the step set up wi-fi, on
