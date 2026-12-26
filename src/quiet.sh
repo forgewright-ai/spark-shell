@@ -221,7 +221,7 @@ boot_apply() {
     kind=$(boot_kind "$shape")
     if screen_traces; then
         if ! config_chose BOOT_SCREEN; then screen_apply "$shape" shared || :; return 0; fi
-        if [ "$BOOT_SCREEN" = yes ]; then screen_apply "$shape" || boot_left off; return 0; fi
+        if [ "$BOOT_SCREEN" = yes ]; then screen_apply "$shape" shared || boot_left off; return 0; fi
         [ -z "$ON_UPDATE" ] || { boot_left on; return 0; }
         need quiet "$(tl 'boot: removes the boot screen: %s, then %s and %s (sudo)' "$(screen_out_list)" "$(screen_image "$(screen_family "$shape")")" "$(grub_mkconfig "$shape")")" || return 0
         root_ready quiet || return 0
@@ -964,20 +964,23 @@ grub_part() {   # -> the text of /etc/grub.d/99_spark_shell_quiet; 1: not there,
     root_do test -f "$ROOT/$SCREEN_GRUB" 2>/dev/null || return 1
     root_do cat "$ROOT/$SCREEN_GRUB" 2>/dev/null || return 2
 }
-screen_whole() {   # screen_whole SHAPE -> LANG WORDS of the boot screen in place, every file as released; false when one is not
-    _wg=0; grub_part > "$TMP/grubnow" 2>/dev/null || _wg=$?
-    if [ "$_wg" = 0 ]; then _wgs=$(sha256_of "$TMP/grubnow")
-    elif [ "$_wg" = 2 ] && [ -n "$ON_UPDATE" ] && [ -s "$GRUB_SEEN" ]; then _wgs=$(cat "$GRUB_SEEN")   # an update, GRUB's part root's alone: the sum on kept
-    else return 1; fi
-    screen_matches "$1" "$_wgs"
-}
-screen_matches() {   # screen_matches SHAPE GRUB-SHA -- does the rest of the installed screen match these GRUB lines?
-    [ "$(ply_theme_of "$ROOT/$PLY_CONF")" = "$SCREEN_NAME" ] || return 1
+screen_whole() {   # screen_whole SHAPE [GRUB-SHA] -> LANG WORDS of the boot screen, including Void's startup lines
     [ "$1" != void ] || { [ "$(marked "$ROOT/$RC_LOCAL" "$QUIET_MARK")" = "$(rc_local_want)" ] && rc_local_order; } || return 1
     [ "$1" != void ] || [ "$(marked "$ROOT/etc/rc.conf" "$ERRS_MARK")" = "$(errs_want)" ] || return 1
+    screen_files "$@"
+}
+screen_files() {   # screen_files SHAPE [GRUB-SHA] -- the installed theme and GRUB lines, or the lines to put back
+    if [ -n "${2:-}" ]; then _wgs=$2
+    else
+        _wg=0; grub_part > "$TMP/grubnow" 2>/dev/null || _wg=$?
+        if [ "$_wg" = 0 ]; then _wgs=$(sha256_of "$TMP/grubnow") || return 1
+        elif [ "$_wg" = 2 ] && [ -n "$ON_UPDATE" ] && [ -s "$GRUB_SEEN" ]; then _wgs=$(cat "$GRUB_SEEN") || return 1   # an update, GRUB's part root's alone: the sum on kept
+        else return 1; fi
+    fi
+    [ "$(ply_theme_of "$ROOT/$PLY_CONF")" = "$SCREEN_NAME" ] || return 1
     for _sf in spark-shell-quiet.plymouth entry.png bullet.png throbber-0001.png; do [ "$(sha256_of "$ROOT/$SCREEN_DIR/$_sf" 2>/dev/null)" = "$(screen_sum "$_sf")" ] || return 1; done
     for _sl in en pt_BR es; do   # the language: the GRUB lines it wrote
-        grub_screen "$_sl" > "$TMP/grubs"; [ "$(sha256_of "$TMP/grubs")" = "$2" ] || continue
+        grub_screen "$_sl" > "$TMP/grubs"; [ "$(sha256_of "$TMP/grubs")" = "$_wgs" ] || continue
         for _sx in $(screen_extras "$(screen_family "$1")"); do screen_extra_text "$_sx" "$_sl" > "$TMP/extra"; cmp -s "$TMP/extra" "$ROOT/$_sx" || return 1; done
         case $(sha256_of "$ROOT/$SCREEN_DIR/lock.png") in
             "$(screen_sum "$_sl/lock.png")") echo "$_sl lock" ;;
@@ -1002,11 +1005,15 @@ screen_traces() {   # -> true when a file of the boot screen's is there (also on
     [ ! -f "$PLY_ALT" ] || return 0
     return 1
 }
+errs_put() {   # Void: the way out of a failed start first, read back
+    if errs_text > "$TMP/rcconf"; then cmp -s "$TMP/rcconf" "$ROOT/etc/rc.conf" || root_put "$TMP/rcconf" "$ROOT/etc/rc.conf"; fi
+    [ "$(marked "$ROOT/etc/rc.conf" "$ERRS_MARK")" = "$(errs_want)" ] || { row todo quiet "$(tl 'boot screen: the rebuild failed, all put back')"; acting=0; return 1; }
+}
+rc_local_put() {   # Void: our one marked line, before a last exit 0
+    rc_local_want > "$TMP/l"; marked_text "$ROOT/$RC_LOCAL" "$QUIET_MARK" "$TMP/l" exit > "$TMP/f"; cmp -s "$TMP/f" "$ROOT/$RC_LOCAL" || root_put "$TMP/f" "$ROOT/$RC_LOCAL"   # last: after login-boot's line
+}
 screen_put() {   # screen_put LANG WORDS FAMILY -- the theme, the GRUB lines, the family's files and the Theme= line, each checked where root alone writes; false, all put back and said, when the theme read back is not ours
-    if [ "$3" = void ]; then   # the way out of a failed start first, read back; no splash without it
-        if errs_text > "$TMP/rcconf"; then cmp -s "$TMP/rcconf" "$ROOT/etc/rc.conf" || root_put "$TMP/rcconf" "$ROOT/etc/rc.conf"; fi
-        [ "$(marked "$ROOT/etc/rc.conf" "$ERRS_MARK")" = "$(errs_want)" ] || { row todo quiet "$(tl 'boot screen: the rebuild failed, all put back')"; acting=0; return 1; }
-    fi
+    [ "$3" != void ] || errs_put || return 1
     _sd=$ROOT/$SCREEN_DIR
     root_do rm -rf "$_sd"   # a folder of ours, or a link someone left there: never followed
     root_do mkdir -p "$_sd" && root_do chmod 0755 "$_sd" 2>/dev/null || :
@@ -1020,9 +1027,7 @@ screen_put() {   # screen_put LANG WORDS FAMILY -- the theme, the GRUB lines, th
         _sm=0644; [ "$_sx" != "$PANIC_SCRIPT" ] || _sm=0755
         screen_extra_text "$_sx" "$1" > "$TMP/extra"; root_swap "$TMP/extra" "$ROOT/$_sx" "$_sm" "$(sha256_of "$TMP/extra")"
     done
-    if [ "$3" = void ]; then   # our one marked line, before a last exit 0; the file's other lines and its mode as they are
-        rc_local_want > "$TMP/l"; marked_text "$ROOT/$RC_LOCAL" "$QUIET_MARK" "$TMP/l" exit > "$TMP/f"; cmp -s "$TMP/f" "$ROOT/$RC_LOCAL" || root_put "$TMP/f" "$ROOT/$RC_LOCAL"   # last: after login-boot's line
-    fi
+    [ "$3" != void ] || rc_local_put
     _pc=$ROOT/$PLY_CONF
     if root_exists "$_pc.spark-shell-orig" || root_exists "$_pc.spark-shell-none"; then :   # the first copy stays the first
     elif root_exists "$_pc"; then root_do cp -p "$_pc" "$_pc.spark-shell-orig"
@@ -1105,19 +1110,30 @@ screen_apply() {   # screen_apply SHAPE [shared] -- false on refusal, before any
         changes=$((changes - 1)); crypt_seen_put; ok quiet "$(tl 'boot: the boot screen, menu hidden, a quiet kernel line')"; return 0
     fi
     _sw=$(screen_header); [ -z "$_sw" ] || { row skip quiet "$_sw"; return 1; }   # before anything is installed: left alone means nothing of it
-    # With no choice here, never replace files that screen_undo cannot restore.
-    # A missing GRUB script alone can be put back without touching the menu or image.
-    if [ "${2:-}" = shared ]; then
-        if seen_absent "$ROOT/$SCREEN_GRUB" && boot_quiet "$1" && ! pending_has grub && ! pending_has image && grub_holds \
-            && [ "$(sha256_of "$REPO/asset/boot/$_slang/grub.txt" 2>/dev/null)" = "$(screen_sum "$_slang/grub.txt")" ]; then
+    # A failed install rolls back to no screen. Never use it to replace an existing one.
+    # Void's startup lines and a missing GRUB script can be mended without replacing the menu or image.
+    if [ "${2:-}" = shared ] || screen_traces; then
+        if pending_has image; then boot_left on; return 0; fi
+        if [ "$BOOT_SCREEN" = yes ] && [ -n "$_shave" ] && [ "${_shave#* }" = "$_swords" ]; then
+            # The screen is whole. Refresh only the plain boot lines, keeping the image and theme in place.
+            grub_holds || { boot_left on; return 0; }
+            pending_add grub; plain_keep "$1"
+            if ! plain_put "$1" || ! boot_rebuilt grub || ! grub_holds; then
+                plain_restore "$1"; [ "$1" != fedora ] || fedora_back
+                pending_add grub; boot_left on; return 0
+            fi
+        elif ! boot_quiet "$1" || pending_has grub; then boot_left on; return 0
+        elif [ "$1" = void ] && [ "$BOOT_SCREEN" = yes ] && [ "$(screen_files "$1")" = "$_slang $_swords" ]; then
+            grub_holds || { boot_left on; return 0; }
+            errs_put || return 0
+            rc_local_put
+        elif seen_absent "$ROOT/$SCREEN_GRUB" && [ "$(sha256_of "$REPO/asset/boot/$_slang/grub.txt" 2>/dev/null)" = "$(screen_sum "$_slang/grub.txt")" ]; then
             grub_screen "$_slang" > "$TMP/part"
             _partsum=$(sha256_of "$TMP/part") || _partsum=''
-            if [ -n "$_partsum" ] && [ "$(screen_matches "$1" "$_partsum")" = "$_slang $_swords" ]; then
-                root_swap "$TMP/part" "$ROOT/$SCREEN_GRUB" 0755 "$_partsum"
-                crypt_seen_put; ok quiet "$(tl 'boot: the boot screen, menu hidden, a quiet kernel line')"; return 0
-            fi
-        fi
-        boot_left on; return 0
+            if [ -z "$_partsum" ] || [ "$(screen_whole "$1" "$_partsum")" != "$_slang $_swords" ] || ! grub_holds; then boot_left on; return 0; fi
+            root_swap "$TMP/part" "$ROOT/$SCREEN_GRUB" 0755 "$_partsum"
+        else boot_left on; return 0; fi
+        crypt_seen_put; ok quiet "$(tl 'boot: the boot screen, menu hidden, a quiet kernel line')"; return 0
     fi
     _spk=''; for _sp in $PKG_BOOT; do pkg_installed "$_sp" || _spk="$_spk $_sp"; done
     # shellcheck disable=SC2086

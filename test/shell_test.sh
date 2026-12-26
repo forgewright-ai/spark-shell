@@ -3921,6 +3921,25 @@ out=$(LPB on --yes)
 echo 'BOOT_SCREEN=' >> "$HB/.config/spark-shell/config"; out=$(LPB on --yes)
 [ "$_was" = "$(screen_snapshot)" ] && [ -z "$(rebuilds)" ] && left_row "$out" on \
     && ok "an empty boot screen setting does not request removal" || bad "empty screen choice" "$out"
+# A yes asks for the screen, never for its removal when a repair cannot be rolled back.
+for _verb in on 'quiet boot on'; do
+    screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :
+    printf 'old picture\n' > "$sd/bullet.png"; _was=$(screen_snapshot) || exit 1; : > "$H/log"
+    if [ "$_verb" = on ]; then : > "$H/fail-image"; out=$(L on --yes 2>&1 || :)
+    else echo bgrt > "$H/readback"; out=$(L quiet boot on --yes 2>&1 || :); fi
+    [ -x "$H/root/etc/grub.d/99_spark_shell_quiet" ] && [ "$_was" = "$(screen_snapshot)" ] && [ -z "$(rebuilds)" ] \
+        && grep -qx BOOT_SCREEN=yes "$HOME/.config/spark-shell/config" && left_row "$out" on \
+        && grep -qx QUIET_BOOT=yes "$HOME/.config/spark-shell/config" \
+        && ok "$_verb keeps the boot screen and BOOT_SCREEN=yes when a repair is unsafe" || bad "$_verb repair" "$out $(rebuilds) $(grep '^BOOT_SCREEN=' "$HOME/.config/spark-shell/config" || :)"
+done
+# With an intact screen only the old timeout needs a rebuild. If that fails, the old lines and screen stay.
+screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :
+d=$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg
+sed 's/^GRUB_TIMEOUT=2$/GRUB_TIMEOUT=0/' "$d" > "$H/dropin.old"; cp "$H/dropin.old" "$d"
+_was=$(screen_snapshot) || exit 1; : > "$H/log"; : > "$H/fail"; out=$(L quiet boot on --yes 2>&1 || :)
+[ "$(rebuilds)" = update-grub ] && [ "$_was" = "$(screen_snapshot)" ] && grep -qx BOOT_SCREEN=yes "$HOME/.config/spark-shell/config" \
+    && grep -qx grub "$HOME/.local/state/spark-shell/boot-rebuild" && left_row "$out" on \
+    && ok "a failed GRUB refresh keeps the old lines, the screen and BOOT_SCREEN=yes" || bad "screen on a failed GRUB refresh" "$out $(rebuilds)"
 # not whole, and still there with BOOT_SCREEN=no
 screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :; rm -f "$sd/bullet.png"
 [ "$(qrow)" = "FAIL   quiet        login loud, boot quiet, the boot screen not whole -- spark-shell on (sudo once)" ] && ok "check_row_not_whole: a picture gone" || bad "check_row_not_whole" "$(qrow)"
