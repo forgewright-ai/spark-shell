@@ -408,4 +408,16 @@ fn wallpaper_reached_from_a_theme_says_view_on_enter() {
     a.rest_light();
     let places = a.key_places(1).expect("the key row");
     assert_eq!(places.enter.word, "view", "{:?}", a.hint());
+    // the poster's actions beside it say the same
+    let uri = "spark-shell://theme/preview/rose-pine".to_string();
+    a.files.peek = Some(spark_dialog::files::Peek {
+        uri: uri.clone(),
+        page: spark_dialog::preview::page(&uri, "{\"title\": \"landscape screen\", \"picture\": \"/tmp/rose.png\"}"),
+    });
+    let (w, h) = (1920.0, 1080.0);
+    a.pane_fits = scene::splits(&M, w);
+    a.wide = scene::wide(&M, w);
+    a.wide3 = scene::wide3(&M, w);
+    let said: Vec<String> = words(&frame(&mut a, w, h)).into_iter().map(|(t, ..)| t).collect();
+    assert!(!said.iter().any(|t| t == "open"), "{said:?}");
 }

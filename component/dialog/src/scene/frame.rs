@@ -797,7 +797,11 @@ pub(super) fn bar_acts(app: &App) -> Vec<Act> {
         }
         // Enter's word as the key row says it (cyan, v0.231: "explore Enter" beside "open Enter")
         let words = if action == HintKey::Enter {
-            crate::key_row::enter_said(&words)
+            // wallpaper's screens keep view, as the key row says it (group five)
+            match app.key_places(1).map(|p| p.enter.word) {
+                Some(w) if w == spark_theme::lang::trc("hint", "view") => w,
+                _ => crate::key_row::enter_said(&words),
+            }
         } else {
             words.to_lowercase()
         };
