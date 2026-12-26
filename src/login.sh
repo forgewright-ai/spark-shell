@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # the gsettings color-scheme is yours: put back only while spark-shell's
-# sets: DEVICE_REFRESH GREETD_CONF GREETD_GREETER_PAM GREETD_PAM LOGIN_ETC LOGIN_FILES LOGIN_FONTS LOGIN_ICONS LOGIN_KEYRING_MARK LOGIN_LANGS LOGIN_LIB LOGIN_LOCALE LOGIN_LOCALE_MARK LOGIN_MARK LOGIN_SCREEN_LINES LOGIN_STATE LOGIN_SUDOERS OLD_GREETD_CONF OLD_GREETD_DIRS OLD_GREETD_FILES
-# reads: DIALOG_BIN DISTRO FACES_OTHER FAMILIES_SAID MODE NEON_STYLES NL OS POINTER_DIR POINTER_THEMES RENDERED REPO ROOT SCREENS_CONF SOUND_CONF SOUND_SV SPARK_CONFIG_DIR STATE_DIR TERM_LOGIN_CONF THUMB_DIR TMP WM_LOGIN_CONF WM_NAME
+# sets: DEVICE_REFRESH GREETD_CONF GREETD_GREETER_PAM GREETD_PAM LOGIN_ETC LOGIN_FILES LOGIN_FONTS LOGIN_ICONS LOGIN_KEYRING_MARK LOGIN_LANGS LOGIN_LIB LOGIN_LOCALE LOGIN_LOCALE_MARK LOGIN_MARK LOGIN_SCREEN_LINES LOGIN_STATE LOGIN_SUDOERS LOGIN_SV OLD_GREETD_CONF OLD_GREETD_DIRS OLD_GREETD_FILES TEXT_LOGIN_DROPIN TEXT_LOGIN_UNIT
+# reads: DIALOG_BIN DISTRO FACES_OTHER FAMILIES_SAID MODE NEON_STYLES NL OS POINTER_DIR POINTER_THEMES QUIET_MARK RENDERED REPO ROOT SCREENS_CONF SOUND_CONF SOUND_SV SPARK_CONFIG_DIR STATE_DIR TERM_LOGIN_CONF THUMB_DIR TMP WM_LOGIN_CONF WM_NAME
 # last value still holds; an outside change takes it back
 portal_ready() {
     [ "$OS" != Darwin ] && notify_bus && command -v gsettings >/dev/null 2>&1 &&
@@ -150,6 +150,13 @@ LOGIN_LIB=usr/local/lib/spark-shell
 LOGIN_ICONS=usr/share/icons   # the spark pointer for the login screen's account, a copy of the two themes
 LOGIN_FONTS=usr/share/fonts/spark-shell   # Monaspace Neon for the login screen's account, a copy of the four faces spark-shell installed
 GREETD_CONF=etc/greetd/config.toml
+# a login screen that fails for good leaves a text login on tty1, never a black screen: on systemd a unit of ours that greetd's
+# OnFailure= starts (a drop-in of ours: 5 starts in 120 s, then failed); on Void a service folder of ours that login-boot links
+# in place of the package's greetd, whose run starts greetd and after 5 short ends agetty. Never getty@tty1 (a person's drop-in
+# there may log in without a password), never the distro's greetd.service or /etc/sv/greetd
+TEXT_LOGIN_UNIT=etc/systemd/system/spark-shell-text-login.service
+TEXT_LOGIN_DROPIN=etc/systemd/system/greetd.service.d/spark-shell-text-login.conf
+LOGIN_SV=etc/sv/spark-shell-login
 LOGIN_SUDOERS=etc/sudoers.d/spark-shell-login
 LOGIN_MARK=' #spark-shell-login#'
 LOGIN_LANGS=''   # the catalogs, beside the screen's files: it speaks the system's language (device_lang)
@@ -171,6 +178,10 @@ login_rec() { [ -e "$ROOT/$LOGIN_ETC/$1" ]; }                       # login_rec 
 login_record() { root_do touch "$ROOT/$LOGIN_ETC/$1"; }
 login_unrecord() { root_do rm -f "$ROOT/$LOGIN_ETC/$1"; }
 login_line() { printf '[ -x /%s/login-boot ] && /%s/login-boot' "$LOGIN_LIB" "$LOGIN_LIB"; }   # the rc.local line (runit)
+login_down() {   # -> the down file of the service login-boot would link (ours, or an older install's greetd), when there: runit starts neither, and login-boot gives tty1 its getty back
+    _ldf=etc/sv/greetd/down; [ ! -x "$ROOT/etc/sv/spark-shell-login/run" ] || _ldf=etc/sv/spark-shell-login/down
+    [ ! -e "$ROOT/$_ldf" ] || echo "$_ldf"
+}
 greetd_here() { [ -e "$ROOT/usr/bin/greetd" ] || [ -e "$ROOT/usr/sbin/greetd" ]; }
 greetd_live() { pgrep -x greetd >/dev/null 2>&1; }
 greetd_ours() { grep -q 'rendered by spark-shell from templates/login/config.toml' "$ROOT/$GREETD_CONF" 2>/dev/null; }
@@ -197,11 +208,13 @@ login_render() {   # -> the screen's files in $TMP/login, from template/login in
     _lrs="s|@LOGIN_ETC@|$LOGIN_ETC|g${NL}s|@LOGIN_ACCOUNT@|$(esc "$LOGIN_ACCOUNT")|g"
     _le="$EXPR${NL}$_lrs${NL}s|@LOGIN_LIB@|$LOGIN_LIB|g"
     _le="$_le${NL}s|@LOGIN_DESKTOP@|$_d|g${NL}s|@LOGIN_ARGS@|$(esc "$_pw")|g${NL}s|@PANEL_MUTED@|$PANEL_MUTED|g${NL}s|@KEYBOARD_FILE@|$(kb_file)|g"
-    for f in $LOGIN_FILES config.toml sudoers login-boot; do
+    # sway before 1.10 clears an empty screen in gray: the window's lines marked for it stay there alone (a black ground until the card)
+    if login_sway_old; then _le="$_le${NL}s| #@OLD_SWAY@\$||${NL}s|@LOGIN_BLACK@|000000|g"; else _le="$_le${NL}/ #@OLD_SWAY@\$/d"; fi   # black: the boot's, no palette slot
+    for f in $LOGIN_FILES config.toml sudoers login-boot text-login.service text-login.conf sv-run sv-finish; do
         if [ "$f" = screens.conf ]; then login_screens > "$TMP/login/$f"; continue; fi   # no template: the lines of your screens.conf
         if [ "$f" = lost ]; then login_lost > "$TMP/login/$f"; continue; fi   # nor here: words, in your language
         if [ "$f" = owner ]; then _lro=$(login_owner); printf '%s\n' "${_lro:-$(id -un)}" > "$TMP/login/$f"; continue; fi
-        case $f in device|keyboard|apply.py) cp "$REPO/template/login/$f" "$TMP/login/$f"; continue ;; *.po) cp "$REPO/lang/$f" "$TMP/login/$f"; continue ;; config.toml|sudoers|login-boot) _lsc=$_lrs ;; *) _lsc=$_le ;; esac
+        case $f in device|keyboard|apply.py) cp "$REPO/template/login/$f" "$TMP/login/$f"; continue ;; *.po) cp "$REPO/lang/$f" "$TMP/login/$f"; continue ;; config.toml|sudoers|login-boot|text-login.*|sv-*) _lsc=$_lrs ;; *) _lsc=$_le ;; esac
         render_sed "$_lsc" "$REPO/template/login/$f" > "$TMP/login/$f"
         if grep -q '@[A-Z_0-9]*@' "$TMP/login/$f"; then
             printf 'spark-shell: template/login/%s: unrendered placeholder: %s\n' "$f" "$(grep -o '@[A-Z_0-9]*@' "$TMP/login/$f" | head -1)" >&2
@@ -209,6 +222,12 @@ login_render() {   # -> the screen's files in $TMP/login, from template/login in
         fi
     done
     login_mine || login_keep
+}
+login_sway_old() {   # -> true when this sway is older than 1.10: it clears an empty screen in gray (#404040), newer ones in black
+    _lsv=$("$ROOT/usr/bin/sway" --version 2>/dev/null) || return 1   # the login screen's sway: /usr/bin's on every system
+    _lsv=$(printf '%s\n' "$_lsv" | sed -n 's/^sway version \([0-9][0-9]*\)\.\([0-9][0-9]*\).*/\1 \2/p' | head -1)
+    [ -n "$_lsv" ] || return 1   # not read: no line
+    [ "${_lsv% *}" -lt 1 ] || { [ "${_lsv% *}" -eq 1 ] && [ "${_lsv#* }" -lt 10 ]; }
 }
 login_keep() {   # another account set the login screen up: its font, text size and screens stay as the files have them
     _lkf=$(grep -m1 '^font=' "$ROOT/$LOGIN_ETC/$TERM_LOGIN_CONF" 2>/dev/null) || _lkf=''
@@ -274,7 +293,13 @@ login_files_differ() {   # -> the screen's files that differ from what spark-she
         [ ! -d "$POINTER_DIR/$_t" ] || [ "$(cat "$ROOT/$LOGIN_ICONS/$_t/version" 2>/dev/null)" = "$(cat "$POINTER_DIR/$_t/version")" ] || printf ' %s' "$_t"
     done
     ! login_fonts_differ || printf ' fonts'   # Monaspace Neon's copy, when spark-shell installed it in your fonts
+    if [ "$(init_shape)" = systemd ]; then
+        cmp -s "$TMP/login/text-login.service" "$ROOT/$TEXT_LOGIN_UNIT" || printf ' %s' "/$TEXT_LOGIN_UNIT"
+        cmp -s "$TMP/login/text-login.conf" "$ROOT/$TEXT_LOGIN_DROPIN" || printf ' %s' "/$TEXT_LOGIN_DROPIN"
+    fi
     if [ "$DISTRO" = void ]; then
+        cmp -s "$TMP/login/sv-run" "$ROOT/$LOGIN_SV/run" || printf ' %s' "/$LOGIN_SV/run"
+        cmp -s "$TMP/login/sv-finish" "$ROOT/$LOGIN_SV/finish" || printf ' %s' "/$LOGIN_SV/finish"
         rm -f "$TMP/login/sudoers.unread"; _sud=0; sudoers_same || _sud=$?
         [ "$_sud" = 0 ] || printf ' sudoers'; [ "$_sud" != 2 ] || : > "$TMP/login/sudoers.unread"   # not read: on login writes it, check says so
         cmp -s "$TMP/login/login-boot" "$ROOT/$LOGIN_LIB/login-boot" || printf ' login-boot'
@@ -293,6 +318,29 @@ login_files_put() {
     for f in "$ROOT/$LOGIN_ETC"/wallpaper "$ROOT/$LOGIN_ETC"/wallpaper.*; do [ ! -f "$f" ] || root_do rm -f "$f"; done
     login_pointer_put
     login_fonts_put
+    login_text_put
+}
+login_text_names() {   # -> the text login's files on this system, for the dry run and the closing row: ", with" and their paths
+    if [ "$(init_shape)" = systemd ]; then printf ', with /%s and /%s' "$TEXT_LOGIN_UNIT" "$TEXT_LOGIN_DROPIN"
+    elif [ "$DISTRO" = void ]; then printf ', with /%s' "$LOGIN_SV"; fi
+}
+login_text_put() {   # the text login a failed login screen leaves: systemd's unit and greetd's drop-in, or Void's service folder
+    if [ "$(init_shape)" = systemd ]; then
+        root_put "$TMP/login/text-login.service" "$ROOT/$TEXT_LOGIN_UNIT"
+        root_put "$TMP/login/text-login.conf" "$ROOT/$TEXT_LOGIN_DROPIN"
+        root_do systemctl daemon-reload >/dev/null 2>&1 || :
+    elif [ "$DISTRO" = void ]; then
+        root_swap "$TMP/login/sv-run" "$ROOT/$LOGIN_SV/run" 0755
+        root_swap "$TMP/login/sv-finish" "$ROOT/$LOGIN_SV/finish" 0755
+        [ -L "$ROOT/$LOGIN_SV/supervise" ] || root_do ln -sfn /run/runit/supervise.spark-shell-login "$ROOT/$LOGIN_SV/supervise"   # as Void's own services: runsv's state under /run
+    fi
+}
+login_text_off() {   # our text login's files, each by name; Void's folder only once login-boot has unlinked it (the caller waits for that)
+    for f in "$TEXT_LOGIN_UNIT" "$TEXT_LOGIN_DROPIN" "$LOGIN_SV/run" "$LOGIN_SV/finish" "$LOGIN_SV/supervise"; do
+        [ ! -e "$ROOT/$f" ] && [ ! -L "$ROOT/$f" ] || root_do rm -f "$ROOT/$f"
+    done
+    for d in "$LOGIN_SV" etc/systemd/system/greetd.service.d; do [ ! -d "$ROOT/$d" ] || root_do rmdir "$ROOT/$d" 2>/dev/null || :; done   # a folder with a file of someone else's stays
+    [ "$(init_shape)" != systemd ] || root_do systemctl daemon-reload >/dev/null 2>&1 || :
 }
 # shellcheck source=../template/login/device
 [ -z "${REPO:-}" ] || [ ! -r "$REPO/template/login/device" ] || . "$REPO/template/login/device"
@@ -509,6 +557,9 @@ login_screen_apply() {   # the login rows of `on` with LOGIN=yes
         root_put "$TMP/login/boot" "$ROOT/$LOGIN_ETC/boot"
         login_line > "$TMP/line"; echo >> "$TMP/line"
         { [ -f "$ROOT/etc/rc.local" ] || printf '#!/bin/sh\n'; marked_text "$ROOT/etc/rc.local" "$LOGIN_MARK" "$TMP/line" exit; } > "$TMP/rc.local"
+        if [ -n "$(marked "$ROOT/etc/rc.local" "$QUIET_MARK")" ]; then   # quiet boot's line stays after ours: it reads what login-boot linked
+            marked "$ROOT/etc/rc.local" "$QUIET_MARK" > "$TMP/quiet.line"; marked_text "$TMP/rc.local" "$QUIET_MARK" "$TMP/quiet.line" exit > "$TMP/rc.local.q" && mv "$TMP/rc.local.q" "$TMP/rc.local"
+        fi
         root_put "$TMP/rc.local" "$ROOT/etc/rc.local" 0755
     fi
     ok login "the login screen takes tty1 from the next boot (tty2 keeps the console login)"
@@ -661,7 +712,7 @@ login_pam_made_off() {   # by the record: the /etc/pam.d/greetd spark-shell made
 login_screen_off() {   # by the records alone: the boot back to getty, the screen's files gone once greetd stopped
     [ "$OS" != Darwin ] && login_screen_traces || return 0
     row_part=login
-    if [ "$MODE" = dry ]; then row would login "the console login on tty1 from the next boot, the login screen's files removed (sudo)"; return 0; fi
+    if [ "$MODE" = dry ]; then row would login "the console login on tty1 from the next boot, the login screen's files removed (sudo)$(login_text_names)"; return 0; fi
     login_root off || return 0
     if [ "$(init_shape)" = systemd ]; then
         # getty first: tty1 never loses its login
@@ -700,7 +751,8 @@ login_screen_off() {   # by the records alone: the boot back to getty, the scree
     root_do rm -rf "$ROOT/$LOGIN_FONTS"
     root_do rm -f "$ROOT/$LOGIN_LIB/spark-dialog" "$ROOT/$LOGIN_LIB/login-boot" "$ROOT/$LOGIN_STATE/last" "$ROOT/$LOGIN_STATE/last.new"
     for d in "$LOGIN_ETC" etc/spark-shell "$LOGIN_LIB" "$LOGIN_STATE"; do [ ! -d "$ROOT/$d" ] || root_do rmdir "$ROOT/$d" 2>/dev/null || true; done
-    row ok login "the console login is back on tty1 from the next boot, the login screen's files are gone (its package stays)"
+    login_text_off
+    row ok login "the console login is back on tty1 from the next boot, the login screen's files are gone (its package stays)$(login_text_names)"
 }
 
 render_all() {

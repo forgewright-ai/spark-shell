@@ -15,9 +15,9 @@ pm_detect() {
     # the family's file decides, whole, and a Linux of no family has no list: a desktop keeps the lists the release it
     # started under exported, and they outranked the file of the release that runs now (after an update a package the
     # new one added was never asked for until the next login; another family's fixture got this machine's lists)
-    unset PM PKG_SHELL PKG_CLI PKG_CONSOLE PKG_DESKTOP PKG_SOUND PKG_LOGIN LOGIN_ACCOUNT PKG_WIFI PKG_PRINTING PRINT_GROUP PRINT_SYSTEM_GROUP NAME_CHECK
+    unset PM PKG_SHELL PKG_CLI PKG_CONSOLE PKG_DESKTOP PKG_SOUND PKG_LOGIN PKG_BOOT LOGIN_ACCOUNT PKG_WIFI PKG_PRINTING PRINT_GROUP PRINT_SYSTEM_GROUP NAME_CHECK
     [ -z "$DISTRO" ] || load_env "$REPO/distro/$DISTRO.env" || exit 1
-    : "${PM:=}" "${PKG_SHELL:=}" "${PKG_CLI:=}" "${PKG_CONSOLE:=}" "${PKG_DESKTOP:=}" "${PKG_SOUND:=}" "${PKG_LOGIN:=}" "${LOGIN_ACCOUNT:=}" "${PKG_WIFI:=}" "${PKG_PRINTING:=}" "${PRINT_GROUP:=}" "${PRINT_SYSTEM_GROUP:=}" "${NAME_CHECK:=}"
+    : "${PM:=}" "${PKG_SHELL:=}" "${PKG_CLI:=}" "${PKG_CONSOLE:=}" "${PKG_DESKTOP:=}" "${PKG_SOUND:=}" "${PKG_LOGIN:=}" "${PKG_BOOT:=}" "${LOGIN_ACCOUNT:=}" "${PKG_WIFI:=}" "${PKG_PRINTING:=}" "${PRINT_GROUP:=}" "${PRINT_SYSTEM_GROUP:=}" "${NAME_CHECK:=}"
 }
 # the families, one distro/NAME.env each: ID first, then each ID_LIKE
 # word; FAMILIES_SAID is what a todo row says of a Linux none match

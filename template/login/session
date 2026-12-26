@@ -25,9 +25,10 @@ if [ -n "@KEYBOARD_FILE@" ] && [ -z "${XKB_DEFAULT_LAYOUT:-}" ] && [ -r /@LOGIN_
         export XKB_DEFAULT_LAYOUT XKB_DEFAULT_VARIANT
     fi
 fi
-# The virtual console is briefly visible between the two sway sessions.
-# Its slot zero can be dark even for a light theme. Change only this tty.
-if [ -t 1 ]; then printf '\033]P020242b\033[2J\033[H\033[?25l'; fi
+# The console stays as it is until sway takes the screen: cleared, its
+# cursor hidden, its colors untouched, so nothing but black shows before the
+# card. The window's watcher gives it the login ground once sway holds it.
+if [ -t 1 ]; then printf '\033[2J\033[H\033[?25l'; fi
 # sway runs under this script, so a screen it could not start says so in
 # words. greetd's own signal reaches it, and it keeps tty1 as its input.
 started=$(date +%s)

@@ -149,11 +149,22 @@ boot_warning() {   # boot_warning SHAPE -- before quiet boot on: what it changes
     ask_terminal
     printf '%s\n' 'spark-shell quiet boot on changes how this machine starts:' \
         'the boot menu is hidden, and the kernel and init are silent.'
-    case $1 in
-        grub) echo "$(tl 'It adds a GRUB settings file and runs update-grub (sudo).')" ;;
-        uki) echo "$(tl 'It edits the kernel command line and runs mkinitcpio -P (sudo).')" ;;
-        void) echo "$(tl 'It edits the GRUB settings and the runit boot files (sudo).')" ;;
-    esac
+    _bws=$(screen_alone "$1")
+    if [ -z "$_bws" ]; then
+        echo "$(tl 'a plain boot screen shows a loading line until the login screen')"
+        echo "$(tl 'it installs %s,' "$(printf '%s' "$PKG_BOOT" | sed 's/ /, /g')")"
+        echo "$(tl 'adds a GRUB settings file, a GRUB script and a plymouth theme,')"
+        echo "$(tl 'and runs %s and %s (sudo)' "$(screen_image "$(screen_family "$1")")" "$(grub_mkconfig "$1")")"
+    else
+        case $1 in
+            grub) echo "$(tl 'It adds a GRUB settings file and runs update-grub (sudo).')" ;;
+            uki) echo "$(tl 'It edits the kernel command line and runs mkinitcpio -P (sudo).')" ;;
+            void) echo "$(tl 'It edits the GRUB settings and the runit boot files (sudo).')" ;;
+            archgrub|suse) echo "$(tl 'it adds lines at the end of the GRUB settings and runs %s (sudo)' "$(grub_mkconfig "$1")")" ;;
+            fedora) echo "$(tl 'it adds quiet words to every boot entry with grubby (sudo)')" ;;
+        esac
+        [ "$1" != uki ] || echo "$_bws."
+    fi
     echo "$(tl 'spark-shell quiet boot off puts it back.')"
     ask_continue
 }
@@ -440,7 +451,7 @@ cmd_off() {   # cmd_off [desktop|login]
     [ "$OS" = Darwin ] || clipboard_off
     machine_off
     pm_detect
-    off_boot_keys LOGIN QUIET_LOGIN QUIET_BOOT
+    off_boot_keys LOGIN QUIET_LOGIN QUIET_BOOT BOOT_SCREEN
     off_desktop_key
     off_voice_key
     console_off   # the palette, the font, the login screen and the boot, as they were
@@ -551,7 +562,7 @@ off_would() {   # off_would [desktop|login]
     power_sleep_off
     lock_pam_off
     accounts_off
-    if [ "${1:-}" != desktop ]; then off_boot_keys LOGIN QUIET_LOGIN QUIET_BOOT; off_desktop_key; off_voice_key; pm_detect; console_off; fi
+    if [ "${1:-}" != desktop ]; then off_boot_keys LOGIN QUIET_LOGIN QUIET_BOOT BOOT_SCREEN; off_desktop_key; off_voice_key; pm_detect; console_off; fi
     dry_close
 }
 
@@ -787,6 +798,7 @@ check_login() {   # the login screen takes tty1 at boot
         login_render; _f=$(login_files_differ); _lu=''
         if [ -e "$TMP/login/sudoers.unread" ]; then _lg=$_f; _f=''; for _lw in $_lg; do [ "$_lw" = sudoers ] || _f="$_f $_lw"; done; _lu="; $(in_english tl 'the sudoers file was not read')"; fi   # sudo asks a password to read it (#494); check's record is English (#514)
         if [ -n "$_f" ]; then chk -t login fail 'out of date:%s' "spark-shell on login" "$_f"
+        elif [ "$DISTRO" = void ] && _ld=$(login_down) && [ -n "$_ld" ]; then chk -t login warn 'the login screen does not take tty1 at boot (%s)' "rm /$_ld" "/$_ld"   # a person's own off: tty1 has its getty
         elif ! login_switched; then chk login fail "the login screen does not take tty1 at boot" "spark-shell on login"
         elif _lt=$(login_target) && [ -n "$_lt" ] && [ "$_lt" != graphical.target ]; then chk -t login fail 'the login screen starts with graphical.target, and the default target is %s' "spark-shell on login" "$_lt"
         elif [ "$DISTRO" = void ] && ! in_group _seatd "$LOGIN_ACCOUNT"; then chk login fail "$LOGIN_ACCOUNT is not in the _seatd group" "spark-shell on login"

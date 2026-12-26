@@ -170,7 +170,7 @@ fn open_window(font: &str, title: &str, tx: mpsc::Sender<Ev>) -> Result<Window, 
             Out::Drawn => Ev::Drawn,
             Out::Gone => Ev::Gone,
             Out::Touch => Ev::Touch,
-            Out::Cancel => return,
+            Out::Cancel | Out::Shown => return,
         });
     })
 }

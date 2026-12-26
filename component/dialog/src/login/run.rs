@@ -28,13 +28,16 @@ pub const USAGE: &str = "spark-dialog login -- the login screen greetd shows on 
   spark-dialog login [--window] [--font \"FACE SIZE\"] [--last FILE]
                      [--restart \"PATH WORDS\"] [--shutdown \"PATH WORDS\"]
                      [--spark-port N] [--desktop on|off] [--signed-in FILE]
+                     [--shown \"PATH WORDS\"]
 
 --window draws it in a window of its own, else the terminal it runs in. --last
 names the file that keeps the account that signed in last: the card is for it,
 and Tab types another. It ends with 0 after a login, 3 when no window opens, 4
 when the window went before one. --signed-in names a file written once greetd
 has the session, before the program ends: whoever started it knows a login
-happened even when the program dies on its way out.
+happened even when the program dies on its way out. --shown names a command run
+once, when the window is first on a screen: whoever started it gives the screen
+its pointer then, never before the card is drawn.
 ";
 
 /// What the program ends with when no window opens, and when the window went before a login: whoever started it
@@ -50,6 +53,8 @@ struct Args {
     signed_in: Option<String>,
     restart: Option<Vec<String>>,
     shutdown: Option<Vec<String>>,
+    /// Run once when the window is first on a screen (--shown).
+    shown: Option<Vec<String>>,
     port: Option<u16>,
     desktop: bool,
 }
@@ -62,6 +67,7 @@ fn args() -> Result<Args, String> {
         signed_in: None,
         restart: None,
         shutdown: None,
+        shown: None,
         port: None,
         desktop: true,
     };
@@ -93,6 +99,13 @@ fn args() -> Result<Args, String> {
             }
             "--restart" => a.restart = Some(login::power_argv(&val("--restart")?)?),
             "--shutdown" => a.shutdown = Some(login::power_argv(&val("--shutdown")?)?),
+            "--shown" => {
+                let argv: Vec<String> = val("--shown")?.split_whitespace().map(String::from).collect();
+                if !argv.first().is_some_and(|p| p.starts_with('/')) || argv.iter().any(|w| w.chars().any(char::is_control)) {
+                    return Err("--shown takes a command that starts with an absolute path".into());
+                }
+                a.shown = Some(argv);
+            }
             "--spark-port" => {
                 let v = val("--spark-port")?;
                 a.port = Some(v.parse::<u16>().ok().filter(|p| *p > 0).ok_or_else(|| format!("{}: a port is 1 to 65535", v))?);
@@ -149,6 +162,9 @@ enum Ev {
     /// Where the pointer or a finger is, in pixels, said before its click.
     #[cfg(target_os = "linux")]
     At(f64, f64),
+    /// The window is on a screen: the compositor shows the card from that screen's next frame.
+    #[cfg(target_os = "linux")]
+    Shown,
     PowerFailed(Power, String),
 }
 
@@ -377,6 +393,7 @@ mod own {
                     Out::At(x, y) => Ev::At(x, y),
                     Out::Touch => Ev::Touch,
                     Out::Cancel => Ev::Term(ratatui::crossterm::event::Event::FocusLost),
+                    Out::Shown => Ev::Shown,
                     Out::Drawn | Out::Output => return,
                 });
             })?;
@@ -489,7 +506,9 @@ fn end(live: Live) {
 }
 
 pub fn main() {
-    let a = match args() {
+    // --shown is taken once it ran, and only a window runs it (Linux)
+    #[allow(unused_mut)]
+    let mut a = match args() {
         Ok(a) => a,
         Err(e) => {
             if e.is_empty() {
@@ -712,6 +731,27 @@ pub fn main() {
             Ev::Gone => code = Some(WINDOW_GONE),
             #[cfg(target_os = "linux")]
             Ev::At(x, y) => at_px = Some((x, y)),
+            // the card is on the screen: the command runs once, so what it brings (the pointer) never comes before it
+            #[cfg(target_os = "linux")]
+            Ev::Shown => {
+                if let Some(argv) = a.shown.take() {
+                    std::thread::spawn(move || {
+                        let (cmd, rest) = (&argv[0], &argv[1..]);
+                        let r = std::process::Command::new(cmd)
+                            .args(rest)
+                            .stdin(std::process::Stdio::null())
+                            .stdout(std::process::Stdio::null())
+                            .stderr(std::process::Stdio::null())
+                            .status();
+                        match r {
+                            Ok(s) if s.success() => {}
+                            Ok(s) => eprintln!("spark-dialog login -- {}: {}", cmd, s),
+                            Err(e) => eprintln!("spark-dialog login -- {}: {}", cmd, e),
+                        }
+                    });
+                }
+                continue;
+            }
             #[cfg(target_os = "linux")]
             Ev::Touch => {
                 if !l.keypad.shown {

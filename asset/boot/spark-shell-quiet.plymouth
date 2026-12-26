@@ -1,0 +1,38 @@
+[Plymouth Theme]
+Name=spark-shell-quiet
+Description=black until the login
+ModuleName=two-step
+
+[two-step]
+Font=Sans 1
+TitleFont=Sans 1
+ImageDir=/usr/share/plymouth/themes/spark-shell-quiet
+HorizontalAlignment=0
+VerticalAlignment=0
+DialogHorizontalAlignment=0
+DialogVerticalAlignment=0
+BackgroundStartColor=0x000000
+BackgroundEndColor=0x000000
+ProgressBarBackgroundColor=0x000000
+ProgressBarForegroundColor=0x000000
+
+[boot-up]
+UseEndAnimation=false
+SuppressMessages=true
+
+[shutdown]
+UseAnimation=false
+SuppressMessages=true
+
+[reboot]
+UseAnimation=false
+SuppressMessages=true
+
+[updates]
+SuppressMessages=false
+
+[system-upgrade]
+SuppressMessages=false
+
+[firmware-upgrade]
+SuppressMessages=false

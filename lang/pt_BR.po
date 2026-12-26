@@ -2699,8 +2699,8 @@ msgstr "o WSL não tem inicialização própria: o Windows a inicia."
 msgid "This Arch has no unified kernel image, so its kernel line is the boot loader's and stays as it is."
 msgstr "Este Arch não tem imagem unificada do kernel, então a linha do kernel é a do gerenciador de inicialização e fica como está."
 
-msgid "This Linux boots through grub2-mkconfig, whose boot entries spark-shell does not edit, so the boot stays as it is (Fedora and openSUSE boot quiet already)."
-msgstr "Este Linux inicia com grub2-mkconfig, cujas entradas de inicialização o spark-shell não edita, então a inicialização fica como está (Fedora e openSUSE já iniciam em silêncio)."
+msgid "this Linux boots through grub2-mkconfig, whose boot entries spark-shell does not edit, so the boot stays as it is"
+msgstr "este Linux inicia com grub2-mkconfig, cujas entradas de inicialização o spark-shell não edita, então a inicialização fica como está"
 
 msgid "There is no GRUB with update-grub here, so the boot loader stays as it is."
 msgstr "Não há GRUB com update-grub aqui, então o gerenciador de inicialização fica como está."
@@ -14085,3 +14085,194 @@ msgid "printing is not set up without a typed yes"
 msgstr "a impressão não é configurada sem digitar sim"
 msgid "boot: not updated -- spark-shell quiet boot %s"
 msgstr "boot: não atualizado -- spark-shell quiet boot %s"
+
+msgid "boot screen: not set up with a unified kernel image, the boot stays quiet as before"
+msgstr "tela de boot: não configurada com uma imagem de kernel unificada, o boot segue silencioso como antes"
+
+msgid "boot screen: not set up on this system yet, the boot stays quiet as before"
+msgstr "tela de boot: ainda não configurada neste sistema, o boot segue silencioso como antes"
+
+msgid "boot screen: left alone, %s is not here"
+msgstr "tela de boot: deixada como está, %s não está aqui"
+
+msgid "boot screen: left alone, a serial console is named"
+msgstr "tela de boot: deixada como está, há um console serial"
+
+msgid "boot screen: left alone, an encrypted disk of this system is not proven with it yet"
+msgstr "tela de boot: deixada como está, um disco criptografado deste sistema ainda não foi testado com ela"
+
+msgid "boot screen: left alone, a disk unlocks by itself"
+msgstr "tela de boot: deixada como está, um disco se desbloqueia sozinho"
+
+msgid "boot screen: left alone, a disk unlocks by itself or its header could not be read"
+msgstr "tela de boot: deixada como está, um disco se desbloqueia sozinho ou seu cabeçalho não pôde ser lido"
+
+msgid "boot screen: plymouth reads theme %s, all put back"
+msgstr "tela de boot: o plymouth lê o tema %s, tudo de volta"
+
+msgid "boot screen: left alone, /etc/crypttab could not be read"
+msgstr "tela de boot: deixada como está, /etc/crypttab não pôde ser lido"
+
+msgid "boot screen: the packages could not be installed (%s)"
+msgstr "tela de boot: os pacotes não puderam ser instalados (%s)"
+
+msgid "boot screen: asset/boot/%s is not as released"
+msgstr "tela de boot: asset/boot/%s não está como foi lançado"
+
+msgid "boot screen: the rebuild failed, all put back"
+msgstr "tela de boot: a reconstrução falhou, tudo de volta"
+
+msgid "boot   on: the boot screen, no boot menu, no kernel messages"
+msgstr "boot   on: a tela de boot, sem menu de inicialização e sem mensagens do kernel"
+
+msgid "the boot screen no longer fits: %s"
+msgstr "a tela de boot não cabe mais: %s"
+
+msgid "spark-shell quiet boot on again, or off"
+msgstr "spark-shell quiet boot on de novo, ou off"
+
+msgid "the boot screen not read"
+msgstr "a tela de boot não foi lida"
+
+msgid "spark-shell check as root reads it"
+msgstr "spark-shell check como root a lê"
+
+msgid "the boot screen not whole"
+msgstr "a tela de boot incompleta"
+
+msgid "the boot screen, /etc/crypttab not read"
+msgstr "a tela de boot, /etc/crypttab não foi lido"
+
+msgid "the boot screen's disk words no longer fit /etc/crypttab"
+msgstr "as palavras do disco na tela de boot não combinam mais com /etc/crypttab"
+
+msgid "the boot screen"
+msgstr "a tela de boot"
+
+msgid "GRUB's messages hidden (spark-shell quiet boot off brings them back)"
+msgstr "mensagens do GRUB ocultas (spark-shell quiet boot off as traz de volta)"
+
+msgid "the boot screen still on (BOOT_SCREEN=no)"
+msgstr "a tela de boot ainda ativa (BOOT_SCREEN=no)"
+
+msgid "a plain boot screen shows a loading line until the login screen"
+msgstr "uma tela de boot simples mostra uma linha de carregamento até a tela de login"
+
+msgid "it installs %s,"
+msgstr "instala %s,"
+
+msgid "adds a GRUB settings file, a GRUB script and a plymouth theme,"
+msgstr "adiciona um arquivo de configurações do GRUB, um script do GRUB e um tema do plymouth,"
+
+msgid "and runs %s and %s (sudo)"
+msgstr "e executa %s e %s (sudo)"
+
+msgid "boot screen: GRUB's new menu failed its check, all put back"
+msgstr "tela de boot: o novo menu do GRUB falhou na verificação, tudo de volta"
+msgid "boot screen: left alone, /etc/rc.local is not executable"
+msgstr "tela de boot: deixada como está, /etc/rc.local não é executável"
+
+msgid "boot screen: left alone, /etc/rc.local can end early (an exit or an exec)"
+msgstr "tela de boot: deixada como está, /etc/rc.local pode terminar antes (um exit ou um exec)"
+
+msgid "a line of %s"
+msgstr "uma linha de %s"
+
+msgid "boot screen: left alone, a boot image built with dracut is not proven with it yet"
+msgstr "tela de boot: deixada como está, uma imagem de boot feita com dracut ainda não foi provada com ela"
+
+msgid "this openSUSE does not boot through classic GRUB, so the boot stays as it is"
+msgstr "este openSUSE não inicia pelo GRUB clássico, então a inicialização fica como está"
+
+msgid "/etc/default/grub is a link or a file sh cannot read, so the boot stays as it is"
+msgstr "/etc/default/grub é um link ou um arquivo que o sh não consegue ler, então a inicialização fica como está"
+
+msgid "the GRUB_CMDLINE_LINUX line of /etc/default/grub holds a $ or a backtick, so the boot stays as it is"
+msgstr "a linha GRUB_CMDLINE_LINUX de /etc/default/grub tem um $ ou uma crase, então a inicialização fica como está"
+
+msgid "boot screen: left alone, the HOOKS line of /etc/mkinitcpio.conf is not one spark-shell knows"
+msgstr "tela de boot: deixada como está, o spark-shell não conhece a linha HOOKS de /etc/mkinitcpio.conf"
+
+msgid "it adds lines at the end of the GRUB settings and runs %s (sudo)"
+msgstr "adiciona linhas ao fim das configurações do GRUB e executa %s (sudo)"
+
+msgid "it adds quiet words to every boot entry with grubby (sudo)"
+msgstr "adiciona palavras de inicialização silenciosa a cada entrada de boot com o grubby (sudo)"
+
+msgid "a quiet line in /etc/default/grub lost spark-shell's mark and stays as yours"
+msgstr "uma linha silenciosa em /etc/default/grub perdeu a marca do spark-shell e fica como sua"
+
+msgid "edit or remove it in /etc/default/grub"
+msgstr "edite ou remova a linha em /etc/default/grub"
+
+msgid "boot: root found no entry in /boot/loader/entries"
+msgstr "boot: o root não encontrou entrada em /boot/loader/entries"
+
+msgid "quiet words (the boot entries not read without root)"
+msgstr "palavras de inicialização silenciosa (as entradas de boot não são lidas sem root)"
+
+msgid "/etc/crypttab not read without root"
+msgstr "/etc/crypttab não é lido sem root"
+
+msgid "boot screen: plymouth still lists the theme, files kept"
+msgstr "tela de boot: o plymouth ainda lista o tema, arquivos mantidos"
+
+msgid "boot screen: the system picks the theme again"
+msgstr "tela de boot: o sistema escolhe o tema de novo"
+
+msgid "boot screen: left alone, /etc/rc.conf would not parse with the lines for a failed start"
+msgstr "tela de boot: deixada como está, /etc/rc.conf não seria lido com as linhas para uma inicialização que falha"
+
+msgid "boot screen: left alone, /etc/rc.conf defines emergency_shell"
+msgstr "tela de boot: deixada como está, /etc/rc.conf define emergency_shell"
+
+msgid "the boot screen, and /etc/rc.conf lost spark-shell's lines for a failed start"
+msgstr "a tela de boot, e /etc/rc.conf perdeu as linhas do spark-shell para uma inicialização que falha"
+
+msgid "boot entries not read"
+msgstr "entradas de boot não lidas"
+
+msgid "a boot entry lost a quiet word of spark-shell's and stays as yours"
+msgstr "uma entrada de boot perdeu uma palavra silenciosa do spark-shell e fica como sua"
+
+msgid "edit it with grubby"
+msgstr "edite a entrada com o grubby"
+
+msgid "boot: %s is not here, so the boot stays as it is"
+msgstr "boot: %s não está aqui, então a inicialização fica como está"
+
+msgid "boot: removes the boot screen: %s"
+msgstr "boot: remove a tela de boot: %s"
+
+msgid "boot: removes the boot screen: %s, then %s and %s (sudo)"
+msgstr "boot: remove a tela de boot: %s, depois %s e %s (sudo)"
+
+msgid "boot: quiet after a reboot, no boot screen"
+msgstr "boot: inicialização silenciosa após reiniciar, sem tela de boot"
+
+msgid "boot: adds lines at the end of /etc/default/grub, then %s (sudo)"
+msgstr "boot: adiciona linhas ao fim de /etc/default/grub, depois %s (sudo)"
+
+msgid "boot: %s on every boot entry with grubby, then %s (sudo)"
+msgstr "boot: %s em cada entrada de inicialização com o grubby, depois %s (sudo)"
+
+msgid "boot: grubby failed -- run spark-shell quiet boot off"
+msgstr "boot: o grubby falhou -- execute spark-shell quiet boot off"
+
+msgid "boot: the change touched more than spark-shell's words: undone"
+msgstr "boot: a alteração mexeu em mais do que as palavras do spark-shell: desfeita"
+
+msgid "boot: %s failed -- run spark-shell on again"
+msgstr "boot: %s falhou -- execute spark-shell on de novo"
+
+msgid "boot: the boot screen, menu hidden, a quiet kernel line"
+msgstr "boot: a tela de boot, o menu oculto, uma linha do kernel silenciosa"
+
+msgid "boot: the boot screen: %s, then %s and %s (sudo)"
+msgstr "boot: a tela de boot: %s, depois %s e %s (sudo)"
+
+msgid "the login screen does not take tty1 at boot (%s)"
+msgstr "a tela de login não assume o tty1 na inicialização (%s)"
+
+msgid "boot: the boot screen after a reboot (Esc in the first 2 seconds opens the menu)"
+msgstr "boot: a tela de boot após reiniciar (Esc nos primeiros 2 segundos abre o menu)"

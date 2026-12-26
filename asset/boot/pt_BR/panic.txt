@@ -1,0 +1,2 @@
+disco do sistema ausente: %s
+para ver por que parou, digite: echo "$REASON"

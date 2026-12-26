@@ -178,7 +178,6 @@ A	1 change · nothing done yet
 2,3	There is no GRUB with update-grub here, so the boot loader stays as it is.
 2,3	There is no console-setup, vconsole.conf or rc.conf here.
 2,3	This Arch has no unified kernel image, so its kernel line is the boot loader's and stays as it is.
-2,3	This Linux boots through grub2-mkconfig, whose boot entries spark-shell does not edit, so the boot stays as it is (Fedora and openSUSE boot quiet already).
 2,3	To upgrade or uninstall, check ownership in your system software manager.
 A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 4	VPN creation finished but its final private state is unconfirmed; inspect its recovery

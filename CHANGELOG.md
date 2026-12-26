@@ -17,6 +17,24 @@
 - On a computer with one account, the login screen asks for its
   password.
 
+## v0.240
+
+- `spark-shell quiet boot on` shows GRUB's two lines for two seconds,
+  then black until the login screen, on Debian, Ubuntu, Arch, openSUSE,
+  Fedora and Void.
+- Esc on the black shows the boot messages; startup updates show their
+  progress.
+- A start that fails shows why on the first screen.
+- Quiet boot now works on Arch, openSUSE and Fedora.
+- `spark-shell check` says when the boot screen is not whole or no
+  longer fits.
+- The login screen comes in one step, with no color or pointer before
+  it.
+- A login screen that fails five times leaves a text login on tty1.
+- A down file in Void's login service gives tty1 its text login back.
+- On Void, before you go back to an older release, run
+  `spark-shell off login` and restart.
+
 ## v0.239.1
 
 - In Portuguese and Spanish, `spark-shell on` and `spark-shell check`
