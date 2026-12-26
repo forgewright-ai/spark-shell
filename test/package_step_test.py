@@ -1474,8 +1474,7 @@ class Provide(unittest.TestCase):
         program = h.downloads / "setup.run"
         program.write_bytes(b"\x7fELF\x02\x01\x01" + bytes(60))
         (h.downloads / "notes.txt").write_text("x")
-        stub(h.bins, "id", '#!/bin/sh\nif [ "$1" = -nG ]; then echo wheel; exit 0; fi\nexec %s "$@"\n' % shutil.which("id"))
-        for name, path, said in ((package.name, package, "home does not install package files"), ("setup.run", program, "home cannot install from this program yet")):
+        for name, path, said in ((package.name, package, "home does not install package files"), ("setup.run", program, "home does not run program files")):   # the switch is off: what each file is
             with self.subTest(name):
                 tool, arguments = self.home_enter(h, name)
                 self.assertEqual((tool, arguments), ("files_install", {"path": str(path.resolve())}))
