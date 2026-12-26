@@ -37,6 +37,8 @@
   whole, or no longer fits the disks or a serial console.
 - The login screen appears in one step: no color or pointer before the
   card.
+- A login screen that fails to start five times leaves a text login on
+  tty1 that asks a name and a password, never a black screen.
 
 ## v0.238.4
 

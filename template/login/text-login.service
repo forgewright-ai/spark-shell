@@ -1,0 +1,27 @@
+# written by spark-shell -- spark-shell off login removes it
+# A text login on tty1 once the login screen (greetd) has failed for good:
+# greetd's OnFailure= starts it at greetd's start limit
+# (spark-shell-text-login.conf). No start limit of its own: a mistyped
+# password always gets the prompt back. A start of greetd stops it first
+# (Conflicts): never both on tty1.
+# agetty asks a name and a password: no autologin, no shell without one.
+[Unit]
+Description=text login on tty1 after the login screen failed
+After=greetd.service systemd-user-sessions.service
+Conflicts=greetd.service shutdown.target
+Before=shutdown.target
+ConditionPathExists=/dev/tty1
+StartLimitIntervalSec=0
+
+[Service]
+Type=idle
+ExecStartPre=-/bin/sh -c 'echo 1 > /sys/module/vt/parameters/global_cursor_default'
+ExecStart=-/usr/sbin/agetty --noclear tty1 linux
+Restart=always
+RestartSec=0
+UtmpIdentifier=tty1
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+IgnoreSIGPIPE=no
+SendSIGHUP=yes

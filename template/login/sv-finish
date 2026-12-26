@@ -1,0 +1,12 @@
+#!/bin/sh
+# written by spark-shell -- spark-shell off login removes it
+# counts greetd's ends of under 30 s in a row; one of 30 s or more clears the count. The text login's own ends count nothing
+s=/run/spark-shell/login.started
+[ -f "$s" ] || exit 0
+t=$(cat "$s" 2>/dev/null) || t=''; rm -f "$s"
+case $t in ''|*[!0-9]*) exit 0 ;; esac
+n=$(cat /run/spark-shell/login.fails 2>/dev/null) || n=0
+case $n in ''|*[!0-9]*) n=0 ;; esac
+if [ $(($(date +%s) - t)) -lt 30 ]; then n=$((n + 1)); else n=0; fi
+echo "$n" > /run/spark-shell/login.fails
+exit 0
