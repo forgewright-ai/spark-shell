@@ -221,7 +221,7 @@ boot_apply() {
     kind=$(boot_kind "$shape")
     if screen_traces; then
         if ! config_chose BOOT_SCREEN; then screen_apply "$shape" shared || :; return 0; fi
-        if [ "$BOOT_SCREEN" = yes ]; then screen_apply "$shape" shared || boot_left off; return 0; fi
+        if [ "$BOOT_SCREEN" = yes ]; then screen_apply "$shape" || boot_left off; return 0; fi
         [ -z "$ON_UPDATE" ] || { boot_left on; return 0; }
         need quiet "$(tl 'boot: removes the boot screen: %s, then %s and %s (sudo)' "$(screen_out_list)" "$(screen_image "$(screen_family "$shape")")" "$(grub_mkconfig "$shape")")" || return 0
         root_ready quiet || return 0
@@ -1016,8 +1016,10 @@ rc_local_put() {   # Void: our one marked line, before a last exit 0
 screen_put() {   # screen_put LANG WORDS FAMILY -- the theme, the GRUB lines, the family's files and the Theme= line, each checked where root alone writes; false, all put back and said, when the theme read back is not ours
     [ "$3" != void ] || errs_put || return 1
     _sd=$ROOT/$SCREEN_DIR
-    root_do rm -rf "$_sd"   # a folder of ours, or a link someone left there: never followed
-    root_do mkdir -p "$_sd" && root_do chmod 0755 "$_sd" 2>/dev/null || :
+    if [ "${4:-}" != renew ] || ! root_exists "$_sd"; then
+        root_do rm -rf "$_sd"   # a folder of ours, or a link someone left there: never followed
+        root_do mkdir -p "$_sd" && root_do chmod 0755 "$_sd" 2>/dev/null || :
+    fi
     for _sf in spark-shell-quiet.plymouth entry.png bullet.png throbber-0001.png; do
         root_swap "$REPO/asset/boot/$_sf" "$_sd/$_sf" 0644 "$(screen_sum "$_sf")"
     done
@@ -1038,6 +1040,7 @@ screen_put() {   # screen_put LANG WORDS FAMILY -- the theme, the GRUB lines, th
     mkdir_private "$STATE_DIR"; cksum < "$TMP/ply.new" > "$SCREEN_LEFT"
     _rb=''
     if ! ply_alt_put "$3"; then
+        [ "${4:-}" != renew ] || return 1
         screen_back
         row todo quiet "$(tl 'boot screen: plymouth reads theme %s, all put back' "${_rb:-nothing}")"; acting=0; return 1
     fi
@@ -1045,6 +1048,7 @@ screen_put() {   # screen_put LANG WORDS FAMILY -- the theme, the GRUB lines, th
     if [ -n "$_rt" ]; then
         _rb=''; ! command -v "$_rt" >/dev/null 2>&1 || _rb=$(root_do "$_rt" 2>/dev/null) || _rb=''
         if [ "$_rb" != "$SCREEN_NAME" ]; then
+            [ "${4:-}" != renew ] || return 1
             screen_back
             row todo quiet "$(tl 'boot screen: plymouth reads theme %s, all put back' "${_rb:-nothing}")"; acting=0; return 1
         fi
@@ -1111,18 +1115,10 @@ screen_apply() {   # screen_apply SHAPE [shared] -- false on refusal, before any
         changes=$((changes - 1)); crypt_seen_put; ok quiet "$(tl 'boot: the boot screen, menu hidden, a quiet kernel line')"; return 0
     fi
     _sw=$(screen_header); [ -z "$_sw" ] || { row skip quiet "$_sw"; return 1; }   # before anything is installed: left alone means nothing of it
-    # A failed install rolls back to no screen. Never use it to replace an existing one.
-    # Void's startup lines and a missing GRUB script can be mended without replacing the menu or image.
-    if [ "${2:-}" = shared ] || screen_traces; then
-        if pending_has image; then boot_left on; return 0; fi
-        if [ "$BOOT_SCREEN" = yes ] && [ -n "$_shave" ] && [ "${_shave#* }" = "$_swords" ]; then
-            # The screen is whole. Refresh only the plain boot lines, keeping the image and theme in place.
-            grub_refresh "$1" || { boot_left on; return 0; }
-        elif ! boot_quiet "$1" || pending_has grub; then boot_left on; return 0
-        elif [ "$1" = void ] && [ "$BOOT_SCREEN" = yes ] && [ "$(screen_files "$1")" = "$_slang $_swords" ]; then
-            grub_holds || { boot_left on; return 0; }
-            errs_put || return 0
-            rc_local_put
+    # Only an account that never chose holds back. It can still put back a missing
+    # GRUB script when the menu and every other file already match.
+    if [ "${2:-}" = shared ]; then
+        if ! boot_quiet "$1" || pending_has grub || pending_has image; then boot_left on; return 0
         elif seen_absent "$ROOT/$SCREEN_GRUB" && [ "$(sha256_of "$REPO/asset/boot/$_slang/grub.txt" 2>/dev/null)" = "$(screen_sum "$_slang/grub.txt")" ]; then
             grub_screen "$_slang" > "$TMP/part"
             _partsum=$(sha256_of "$TMP/part") || _partsum=''
@@ -1131,6 +1127,14 @@ screen_apply() {   # screen_apply SHAPE [shared] -- false on refusal, before any
         else boot_left on; return 0; fi
         crypt_seen_put; ok quiet "$(tl 'boot: the boot screen, menu hidden, a quiet kernel line')"; return 0
     fi
+    _renew=''
+    if screen_traces; then
+        if [ -n "$_shave" ] && [ "${_shave#* }" = "$_swords" ] && ! pending_has image; then
+            grub_refresh "$1" || { boot_left on; return 0; }
+            crypt_seen_put; ok quiet "$(tl 'boot: the boot screen, menu hidden, a quiet kernel line')"; return 0
+        fi
+        _renew=1
+    fi
     _spk=''; for _sp in $PKG_BOOT; do pkg_installed "$_sp" || _spk="$_spk $_sp"; done
     # shellcheck disable=SC2086
     if [ -n "$_spk" ] && ! pkg_install_on $_spk; then row todo quiet "$(tl 'boot screen: the packages could not be installed (%s)' "${_spk# }")"; acting=0; return 0; fi
@@ -1138,6 +1142,10 @@ screen_apply() {   # screen_apply SHAPE [shared] -- false on refusal, before any
         [ "$(sha256_of "$REPO/asset/boot/$_sf" 2>/dev/null)" = "$(screen_sum "$_sf")" ] && continue
         row todo quiet "$(tl 'boot screen: asset/boot/%s is not as released' "$_sf")"; acting=0; return 0
     done
+    if [ -n "$_renew" ]; then
+        grub_refresh "$1" renew || { boot_left on; return 0; }
+        crypt_seen_put; ok quiet "$(tl 'boot: the boot screen after a reboot (Esc in the first 2 seconds opens the menu)')"; return 0
+    fi
     _sold=0; ! boot_on "$1" || _sold=1
     pending_add image; pending_add grub   # before a file changes
     plain_keep "$1"
@@ -1157,21 +1165,63 @@ screen_apply() {   # screen_apply SHAPE [shared] -- false on refusal, before any
     else errs_off; fi
     rm -f "$TMP/screen.redo"; row todo quiet "$_sbad"; acting=0
 }
+boot_owned() {   # root's own, never a link or writable by others; tests run root_do as the fixture's owner
+    root_do test ! -L "$1" && root_do test -O "$1" && root_do ls -ldn "$1" | awk 'substr($1,6,1)=="-" && substr($1,9,1)=="-" {ok=1} END {exit !ok}'
+}
+grub_recover() {   # a power cut may leave the last good menu beside the new one
+    boot_owned "$_keep" && root_do test -d "$_keep" || return 1
+    root_do test ! -L "$_keep/grub.cfg" || return 1
+    if root_exists "$_keep/grub.cfg"; then
+        boot_owned "$_keep/grub.cfg" && root_do test -f "$_keep/grub.cfg" || return 1
+        if grub_holds "$_menu"; then root_do rm -f "$_keep/grub.cfg" || return 1
+        else grub_holds "$_keep/grub.cfg" && root_do mv -f "$_keep/grub.cfg" "$_menu" || return 1; fi
+    fi
+    _saved_extras=$(screen_extras all) || return 1
+    screen_copies leftover && root_do rmdir "$_keep"
+}
+screen_copies() {   # keep|back|drop|leftover -- the files a renewal replaces, beside the kept menu
+    if [ "$1" = keep ]; then
+        root_do test ! -L "$ROOT/$SCREEN_DIR" || return 1
+        if root_exists "$ROOT/$SCREEN_DIR"; then boot_owned "$ROOT/$SCREEN_DIR" && root_do test -d "$ROOT/$SCREEN_DIR" || return 1; fi
+    fi
+    _ix=0
+    for _item in "$SCREEN_GRUB" "$PLY_CONF" "$SCREEN_DIR"/spark-shell-quiet.plymouth "$SCREEN_DIR"/entry.png "$SCREEN_DIR"/bullet.png "$SCREEN_DIR"/throbber-0001.png "$SCREEN_DIR"/lock.png $_saved_extras; do
+        _ix=$((_ix + 1)); _save=$_keep/screen.$_ix
+        case $1 in
+            keep)
+                root_exists "$ROOT/$_item" || continue
+                root_do test -f "$ROOT/$_item" && root_do test ! -L "$ROOT/$_item" && root_do cp -p "$ROOT/$_item" "$_save" || return 1 ;;
+            back) ! root_exists "$_save" || root_do mv -f "$_save" "$ROOT/$_item" || root_stop "$ROOT/$_item" ;;
+            leftover) ! root_exists "$_save" || { boot_owned "$_save" && root_do rm -f "$_save"; } || return 1 ;;
+            drop) set -- "$@" "$_save" ;;
+        esac
+    done
+    if [ "$1" = drop ]; then shift; root_do rm -f "$@"; fi
+}
+screen_renew() {   # after a failed renewal, keep the account's choice and retry the image at the next on
+    pending_add image
+    screen_put "$_slang" "$_swords" "$_sfam" renew && boot_rebuild image && images_ours "$_sfam"
+}
 grub_refresh() {   # keep the validated menu beside it, never in the account's temporary files
     _menu=$(grub_cfg "$1") || return 1
     _keep=$_menu.spark-shell-keep
-    root_do test -f "$_menu" && root_do test ! -L "$_menu" && grub_holds "$_menu" || return 1
+    root_do test ! -L "$_menu" && root_do test ! -L "$_keep" || return 1
+    ! root_exists "$_keep" || grub_recover || return 1
+    root_do test -f "$_menu" && grub_holds "$_menu" || return 1
+    if [ "${2:-}" = renew ]; then _saved_extras=$(screen_extras "$_sfam") || return 1; fi
     root_do mkdir -m 0700 "$_keep" 2>/dev/null || return 1
     _held=1
-    if root_do cp -p "$_menu" "$_keep/grub.cfg"; then
+    if root_do cp -p "$_menu" "$_keep/grub.cfg" && { [ "${2:-}" != renew ] || screen_copies keep; }; then
         pending_add grub; plain_keep "$1"
-        if plain_put "$1" && boot_rebuilt grub && grub_holds "$_menu"; then _held=0
+        if plain_put "$1" && { [ "${2:-}" != renew ] || screen_renew; } && boot_rebuilt grub && grub_holds "$_menu"; then _held=0
         else
             pending_add grub
             root_do mv -f "$_keep/grub.cfg" "$_menu" || root_stop "$_menu"
+            if [ "${2:-}" = renew ]; then screen_copies back; pending_add image; fi
             plain_restore "$1"; [ "$1" != fedora ] || fedora_back
         fi
     fi
+    [ "${2:-}" != renew ] || screen_copies drop || return 1
     root_do rm -f "$_keep/grub.cfg" && root_do rmdir "$_keep" || return 1
     return "$_held"
 }
@@ -1324,6 +1374,7 @@ check_quiet() {
     elif config_chose BOOT_SCREEN && [ "$BOOT_SCREEN" != yes ] && screen_traces; then say="$say, $(in_english tl 'the boot screen still on (BOOT_SCREEN=no)')"; st=fail
     elif screen_traces; then say="$say, $(in_english tl 'the boot screen')"
     fi
+    if [ "$st" = fail ] && [ "$BOOT_SCREEN" = yes ] && screen_traces && serial_named; then rem='spark-shell quiet boot off'; fi
     case $st in
         ok) chk quiet ok "$say" ;;
         warn) chk quiet warn "$say" "$wrem" ;;

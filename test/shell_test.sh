@@ -3892,8 +3892,8 @@ screen_snapshot() { root_sums; boot_sums "$H/root/boot/grub/grub.cfg" "$H/root/b
 for _verb in on 'quiet boot on'; do
     screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :; printf 'GRUB_TERMINAL="console serial"\n' >> "$H/root/etc/default/grub"
     if [ "$_verb" = on ]; then
-        [ "$(qrow)" = "FAIL   quiet        login loud, boot quiet, the boot screen no longer fits: left alone, a serial console is named -- spark-shell quiet boot on again, or off" ] \
-            && ok "check_row_serial_added_since: one row, on again or off" || bad "check_row_serial_added_since" "$(qrow)"
+        [ "$(qrow)" = "FAIL   quiet        login loud, boot quiet, the boot screen no longer fits: left alone, a serial console is named -- spark-shell quiet boot off" ] \
+            && ok "check with a serial console added names quiet boot off alone" || bad "check_row_serial_added_since" "$(qrow)"
     fi
     _was=$(screen_snapshot) || exit 1; : > "$H/log"
     if [ "$_verb" = on ]; then out=$(L on --yes 2>&1 || :); else out=$(L quiet boot on --yes 2>&1 || :); fi
@@ -3905,7 +3905,7 @@ done
 # An explicit screen choice and a quiet boot turned off in the config disagree. Only the named off removes the screen.
 sed -i.bak 's/^QUIET_BOOT=yes$/QUIET_BOOT=no/' "$HOME/.config/spark-shell/config"
 : > "$H/log"; out=$(L on --yes 2>&1 || :); _q=$(qrow)
-[ "$_was" = "$(screen_snapshot)" ] && [ -z "$(rebuilds)" ] && left_row "$out" off && printf '%s\n' "$_q" | grep -q '^FAIL .* -- spark-shell quiet boot on again, or off$' \
+[ "$_was" = "$(screen_snapshot)" ] && [ -z "$(rebuilds)" ] && left_row "$out" off && printf '%s\n' "$_q" | grep -q '^FAIL .* -- spark-shell quiet boot off$' \
     && ok "QUIET_BOOT=no keeps a screen set to yes until an explicit choice" || bad "conflicting boot choices" "$out $_q"
 L quiet boot off >/dev/null 2>&1 || :
 [ ! -e "$sd" ] && [ ! -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] && grep -qx 'Theme=bgrt' "$H/root/etc/plymouth/plymouthd.conf" && grep -qx "update-initramfs -u -k $(uname -r)" "$H/log" \
@@ -3921,16 +3921,40 @@ out=$(LPB on --yes)
 echo 'BOOT_SCREEN=' >> "$HB/.config/spark-shell/config"; out=$(LPB on --yes)
 [ "$_was" = "$(screen_snapshot)" ] && [ -z "$(rebuilds)" ] && left_row "$out" on \
     && ok "an empty boot screen setting does not request removal" || bad "empty screen choice" "$out"
-# A yes asks for the screen, never for its removal when a repair cannot be rolled back.
+# The account that chose the screen can repair it, and a typed on is also a choice.
+for _verb in on 'quiet boot on'; do
+    screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :
+    printf 'damaged\n' > "$sd/bullet.png"; : > "$H/log"
+    if [ "$_verb" = on ]; then out=$(L on --yes 2>&1 || :)
+    else sed -i.bak '/^BOOT_SCREEN=/d' "$HOME/.config/spark-shell/config"; out=$(L quiet boot on --yes 2>&1 || :); fi
+    cmp -s "$REPO/asset/boot/bullet.png" "$sd/bullet.png" && grep -qx BOOT_SCREEN=yes "$HOME/.config/spark-shell/config" \
+        && grep -qx 'update-initramfs -u' "$H/log" && grep -qx update-grub "$H/log" && qrow | grep -q '^ok .*the boot screen' \
+        && ok "$_verb repairs a damaged picture and the boot screen passes check" || bad "$_verb picture" "$out $(rebuilds)"
+done
+screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :
+echo image > "$HOME/.local/state/spark-shell/boot-rebuild"; : > "$H/log"; out=$(L on --yes 2>&1 || :)
+grep -qx 'update-initramfs -u' "$H/log" && [ ! -e "$HOME/.local/state/spark-shell/boot-rebuild" ] && qrow | grep -q '^ok .*the boot screen' \
+    && ok "on retries a pending image rebuild for the account that chose the screen" || bad "pending screen" "$out $(rebuilds)"
+# An older release's GRUB script has different words. Only the choosing account renews it.
+screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :
+_gscript=$H/root/etc/grub.d/99_spark_shell_quiet; cp "$_gscript" "$H/current"
+printf '# previous release\n' >> "$_gscript"; _was=$(screen_snapshot) || exit 1; : > "$H/log"
+HB=$H/second; mkdir -p "$HB/.config/spark-shell"; echo QUIET_BOOT=yes > "$HB/.config/spark-shell/config"; out=$(LPB on --yes)
+[ "$_was" = "$(screen_snapshot)" ] && [ -z "$(rebuilds)" ] && ! grep -q '^BOOT_SCREEN=' "$HB/.config/spark-shell/config" \
+    && ok "an account without a screen choice leaves older boot files untouched" || bad "unasked renewal" "$out $(rebuilds)"
+out=$(L on --yes 2>&1 || :)
+cmp -s "$H/current" "$_gscript" && grep -qx update-grub "$H/log" && qrow | grep -q '^ok .*the boot screen' \
+    && ok "on renews an older boot file for the account that chose the screen" || bad "old screen" "$out $(rebuilds)"
+# A failed repair keeps the installed files and the yes choice. The next run can retry.
 for _verb in on 'quiet boot on'; do
     screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :
     printf 'old picture\n' > "$sd/bullet.png"; _was=$(screen_snapshot) || exit 1; : > "$H/log"
-    if [ "$_verb" = on ]; then : > "$H/fail-image"; out=$(L on --yes 2>&1 || :)
-    else echo bgrt > "$H/readback"; out=$(L quiet boot on --yes 2>&1 || :); fi
-    [ -x "$H/root/etc/grub.d/99_spark_shell_quiet" ] && [ "$_was" = "$(screen_snapshot)" ] && [ -z "$(rebuilds)" ] \
+    if [ "$_verb" = on ]; then : > "$H/fail-image"; out=$(L on --yes 2>&1 || :); _tried='update-initramfs -u'
+    else echo bgrt > "$H/readback"; out=$(L quiet boot on --yes 2>&1 || :); _tried=''; fi
+    [ -x "$H/root/etc/grub.d/99_spark_shell_quiet" ] && [ "$_was" = "$(screen_snapshot)" ] && [ "$(rebuilds)" = "$_tried" ] \
         && grep -qx BOOT_SCREEN=yes "$HOME/.config/spark-shell/config" && left_row "$out" on \
-        && grep -qx QUIET_BOOT=yes "$HOME/.config/spark-shell/config" \
-        && ok "$_verb keeps the boot screen and BOOT_SCREEN=yes when a repair is unsafe" || bad "$_verb repair" "$out $(rebuilds) $(grep '^BOOT_SCREEN=' "$HOME/.config/spark-shell/config" || :)"
+        && grep -qx QUIET_BOOT=yes "$HOME/.config/spark-shell/config" && grep -qx image "$HOME/.local/state/spark-shell/boot-rebuild" \
+        && ok "$_verb keeps the existing screen and yes choice after a failed repair" || bad "$_verb repair" "$out $(rebuilds)"
 done
 # With an intact screen only the old timeout needs a rebuild. If that fails, the old lines and screen stay.
 screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :
@@ -3950,6 +3974,13 @@ rm -f "$H/twice"; : > "$H/log"; L quiet boot on --yes >/dev/null 2>&1 || :
     && [ ! -e "$H/root/boot/grub/grub.cfg.spark-shell-keep" ] \
     && grep -qx BOOT_SCREEN=yes "$HOME/.config/spark-shell/config" && [ "$(grep -c '^### BEGIN /etc/grub.d/99_spark_shell_quiet ###' "$H/root/boot/grub/grub.cfg")" = 1 ] \
     && ok "a duplicate GRUB section restores the previous menu and the next on succeeds" || bad "screen after a bad GRUB menu" "$out $_runs $(rebuilds)"
+# Power cut after writing a bad menu, before putting the good one back.
+_menu=$H/root/boot/grub/grub.cfg; _keep=$_menu.spark-shell-keep
+mkdir -m 0700 "$_keep"; cp -p "$_menu" "$_keep/grub.cfg"; cp "$_menu" "$H/good"
+echo broken > "$_menu"; echo grub > "$HOME/.local/state/spark-shell/boot-rebuild"; : > "$H/log"
+out=$(L quiet boot on --yes 2>&1 || :)
+cmp -s "$H/good" "$_menu" && [ ! -e "$_keep" ] && [ "$(rebuilds)" = update-grub ] && [ ! -e "$HOME/.local/state/spark-shell/boot-rebuild" ] \
+    && ok "quiet boot on recovers the kept GRUB menu after an interrupted refresh" || bad "interrupted menu" "$out $(rebuilds)"
 # not whole, and still there with BOOT_SCREEN=no
 screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :; rm -f "$sd/bullet.png"
 [ "$(qrow)" = "FAIL   quiet        login loud, boot quiet, the boot screen not whole -- spark-shell on (sudo once)" ] && ok "check_row_not_whole: a picture gone" || bad "check_row_not_whole" "$(qrow)"
