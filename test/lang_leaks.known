@@ -11,11 +11,6 @@ component/winpad/src/app.rs	sway does not answer
 component/winpad/src/main.rs	runs only on Linux, under sway
 component/winpad/src/sway.rs	sway refused the events
 lib/archive_job.py	the jobs folder is not ours
-lib/firewall_nft.py	choose a native network discovery traffic direction
-lib/firewall_root.py	network discovery is turned on and off by its own step
-lib/firewall_state.py	a change of network discovery alone has no undo; turn it on or off
-lib/firewall_state.py	choose network discovery on or off
-lib/firewall_state.py	network discovery is turned on and off by its own step
 lib/home.py	a file to view is a whole path with no control character, 4096 bytes at most
 lib/look.py	a PNG of a color type or depth no picture has
 lib/look.py	a PNG that holds more than its header says
@@ -76,8 +71,6 @@ src/devices.sh	a Wi-Fi network you join lasts until wpa_supplicant restarts: sav
 src/devices.sh	a Wi-Fi network you join lasts until wpa_supplicant restarts: this account is not shown its process, so a save is not known to keep the keys closed
 src/devices.sh	a file left beside wpa_supplicant's file of Wi-Fi keys would open the keys to other accounts at the next save
 src/devices.sh	add $(id -un) to the native bluetooth group (sudo; next login)
-src/devices.sh	avahi-daemon finds devices, hides this computer's name
-src/devices.sh	avahi-daemon shows this computer's name on the network
 src/devices.sh	bluetooth
 src/devices.sh	bluetoothd is not running
 src/devices.sh	bluetoothd runs; native pairing questions are available
@@ -98,7 +91,6 @@ src/devices.sh	native $_np_domain changes require a fresh administrator authoriz
 src/devices.sh	native $_np_domain changes use administrator authentication
 src/devices.sh	native firewall state and its permission helper are preserved for authorized recovery
 src/devices.sh	pairing needs the native Python D-Bus bindings
-src/devices.sh	part|avahi
 src/devices.sh	remove it (sudo rm ${_wkc#*"$TAB"}), then spark-shell on desktop
 src/devices.sh	remove the .tmp beside it (as root), then spark-shell on desktop
 src/devices.sh	remove the native $_np_domain helper and policy as installed (sudo)
