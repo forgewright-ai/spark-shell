@@ -4,6 +4,9 @@
 
 - `spark-shell on` in a second account keeps the boot screen, and
   `spark-shell off` keeps the console colors another account set at boot.
+
+## v0.242
+
 - Changing the text size keeps the titles of open windows whole.
 - Home or any window moved up into the bar's row covers the minimized
   windows' icons there and takes the clicks. The icons come above the
