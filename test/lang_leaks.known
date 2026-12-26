@@ -592,7 +592,7 @@ src/setup.sh	the idle screen shows the $DISPLAY_SAVER screensaver
 src/setup.sh	the idle screen shows the art, the clock over it, still
 src/setup.sh	the idle screen shows the clock alone
 src/setup.sh	the login screen does not take tty1 at boot
-src/setup.sh	the login screen takes tty1 at boot, tty2 keeps the console login
+src/setup.sh	the login screen takes tty1 at boot, tty2 keeps the console login$_lu
 src/setup.sh	the model is missing
 src/setup.sh	the model is not the one spark-shell pins
 src/setup.sh	the packages are in, and the firewall check after them did not pass -- once it does, $_pia
