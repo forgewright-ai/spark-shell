@@ -1040,10 +1040,7 @@ mod tests {
                     .chain((6..41).map(|n| (n.to_string(), n.to_string())))
                     .collect();
                 let at = values.iter().position(|v| v.1 == at).unwrap();
-                let list: Vec<String> = values
-                    .iter()
-                    .map(|(shown, sent)| format!(r#"{{"shown":"{shown}","sent":"{sent}"}}"#))
-                    .collect();
+                let list: Vec<String> = values.iter().map(|(shown, sent)| format!(r#"{{"shown":"{shown}","sent":"{sent}"}}"#)).collect();
                 let text = format!(
                     r#"{{"rows":[{{"id":"r","step":{{"values":[{}],"at":{at},"set":{{"name":"{tool}","arguments":{{}}}},"key":"size","kind":"look","look":"size"}}}}]}}"#,
                     list.join(",")

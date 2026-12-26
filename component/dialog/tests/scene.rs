@@ -1188,10 +1188,11 @@ fn the_bars_text_size_stands_still_and_steps_one_size() {
     assert_eq!((st.beside(true), st.beside(false)), (Some(index("12")), Some(index("10"))));
     auto.right();
     assert_eq!(auto.keep_lit.as_deref(), Some("bar:row:text-size"), "Right changes the row in place");
-    // from a size, the size beside; Left from 6 is auto, Right from 40 nothing
+    // from a size, the size beside, and auto where that is auto's own size (11); Left from 6 and Right from 40 nothing
     let at = |size: &str| page(index(size)).providers[0].rows.rows[0].step.clone().unwrap();
     assert_eq!((at("13").beside(true), at("13").beside(false)), (Some(index("14")), Some(index("12"))));
-    assert_eq!((at("6").beside(false), at("40").beside(true)), (Some(0), None));
+    assert_eq!((at("12").beside(false), at("10").beside(true)), (Some(0), Some(0)));
+    assert_eq!((at("6").beside(false), at("40").beside(true)), (None, None));
 }
 
 #[test]
