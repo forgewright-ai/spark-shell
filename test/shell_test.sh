@@ -13017,8 +13017,8 @@ EOF
 getty@tty1.service: on
 greetd.service: off
 multi-user.target: on
-login screen: removed' ] && [ -z "$_lrg" ] && [ -e "$H/root/units/getty@tty1.service" ] && [ ! -e "$H/root/units/greetd.service" ] \
-        && ok "Debian: a plain on with LOGIN=no takes the login screen away; its list says greetd's PAM file written again, getty@tty1.service on, greetd.service off, multi-user.target on and the login screen removed, and its dry run names each (#514)" \
+login screen: removed' ] && [ -z "$_lrg" ] && printf '%s\n' "$_lrd" | grep -qxF "would  login        greetd's PAM file without spark-shell's lines: /etc/pam.d/greetd (sudo)" && [ -e "$H/root/units/getty@tty1.service" ] && [ ! -e "$H/root/units/greetd.service" ] \
+        && ok "Debian: a plain on with LOGIN=no takes the login screen away; its dry run says greetd's PAM file without spark-shell's lines; its list says that file written again, getty@tty1.service on, greetd.service off, multi-user.target on and the login screen removed, and its dry run names each (#514)" \
         || bad "the login screen removed by an on (#514)" "$(login_rows_said '')"
     unset -f login_rows_fixture login_rows_run login_rows_said
 fi

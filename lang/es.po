@@ -11117,8 +11117,8 @@ msgstr "cambiado como root:"
 msgid "login screen: removed"
 msgstr "pantalla de inicio de sesión: quitada"
 
-msgid "greetd's PAM file as it was, spark-shell's lines taken out: %s (sudo)"
-msgstr "el archivo PAM de greetd como era, sin las líneas de spark-shell: %s (sudo)"
+msgid "greetd's PAM file without spark-shell's lines: %s (sudo)"
+msgstr "el archivo PAM de greetd sin las líneas de spark-shell: %s (sudo)"
 
 msgid "the native network helper and polkit policy, once polkit is installed (the packages, sudo)"
 msgstr "el ayudante nativo de red y la política de polkit, cuando polkit esté instalado (los paquetes, sudo)"
