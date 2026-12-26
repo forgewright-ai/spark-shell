@@ -137,7 +137,7 @@ class Joins(unittest.TestCase):
         self.assertNotIn(password or "no key", self.receipt()[1])
 
     def test_a_join_that_fails_says_why(self):
-        restored = "; the previous connection was restored"
+        restored = ", the network in use before is back"
         told = "the network did not accept the connection \\(check its password\\)" + restored
         unanswered = wifi.Refused("the native Wi-Fi service did not confirm the request", "unconfirmed", "net.connman.iwd.Failed")
         with self.subTest("a wrong password: it said only that the join failed"):
@@ -154,7 +154,7 @@ class Joins(unittest.TestCase):
                     old.unlink()
                 self.refused(pattern, "Cafe", security, password)
         with self.subTest("nothing connected before: no previous connection is named"):
-            # a first join ended "; the previous connection was restored" too (since v0.179)
+            # a first join ended ", the network in use before is back" too (since v0.179)
             for old in self.folder.glob("*.json"):
                 old.unlink()
             self.native.connected = "/"
@@ -276,7 +276,7 @@ class Joins(unittest.TestCase):
         with self.assertRaisesRegex(wifi.Refused, "WPA3"):
             wifi_join.connect(self.native, self.folder, radio, "synthetic password", {"name": "Corp", "security": "wpa3"})
         self.assertEqual((self.native.calls, list(self.folder.iterdir())), ([], []))
-        with self.assertRaisesRegex(wifi.Refused, "restored"):
+        with self.assertRaisesRegex(wifi.Refused, "the network in use before is back"):
             wifi_join.connect(self.native, self.folder, radio, "synthetic password", {"name": "Corp", "security": "wpa2"})
         self.assertEqual(self.native.calls, ["ConnectHiddenNetwork", "Forget", "Connect"])
         self.assertEqual((self.native.connected, list(self.native.known)), (DEV + "/9", ["/known/home"]))
@@ -287,7 +287,7 @@ class Joins(unittest.TestCase):
         hidden = {"name": "Corp", "security": "wpa2"}
         for asked in ((DEV + "/2", self.native.owner), (DEV + "/" + b"Corp".hex() + "_psk", ":1.99")):
             self.native.ask = asked
-            with self.subTest(asked=asked), self.assertRaisesRegex(wifi.Refused, "restored"):
+            with self.subTest(asked=asked), self.assertRaisesRegex(wifi.Refused, "the network in use before is back"):
                 wifi_join.connect(self.native, self.folder, radio, "synthetic password", hidden)
         del self.native.ask
         self.assertEqual(self.native.asked, [None, None])

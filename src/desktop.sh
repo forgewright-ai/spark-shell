@@ -802,7 +802,7 @@ layout_screen_now() {   # layout_screen [NAME [scale N | mode WxH[@RHz] | transf
 }
 
 # Notifications, storage and power
-layout_notifications() {   # layout_notifications [do-not-disturb on|off | dismiss | restore | open | start]
+layout_notifications() {   # layout_notifications [do-not-disturb on|off | dismiss | restore ID | open | start]
     [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS, which has its own notifications')"
     case ${1:-} in
         start) shift; notify_serve "$@" || exit 1 ;;   # sway's at login, and the bus's (--bus) when a program notifies and no server runs
@@ -811,12 +811,13 @@ layout_notifications() {   # layout_notifications [do-not-disturb on|off | dismi
             notify_list history | while IFS="$US" read -r _ni _na _ns; do printf '  %s: %s\n' "${_na:-an app}" "$_ns"; done ;;   # an app's words: printed as they are, never read by echo
         do-not-disturb) case ${2:-} in on|off) ;; *) refuse "$(tl 'do-not-disturb takes on or off')" ;; esac
             notify_act do-not-disturb "$2" || exit 1 ;;
-        dismiss|restore|open) notify_act "$1" || exit 1 ;;
-        *) refuse "notifications takes do-not-disturb on|off, dismiss, restore or open" ;;
+        dismiss|open) notify_act "$1" || exit 1 ;;
+        restore) notify_act restore "${2:-}" || exit 1 ;;
+        *) refuse "notifications takes do-not-disturb on|off, dismiss, restore ID or open" ;;
     esac
 }
 layout_storage() {   # layout_storage [mount|unmount|open|eject NAME | connect|disconnect|forget URL | login URL on|off]
-    [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS, which has its own Finder')"
+    [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS -- use Finder')"
     case ${1:-} in
         '') storage_list > "$TMP/storage.l"
             [ -s "$TMP/storage.l" ] || echo "no drive plugged in"
@@ -826,8 +827,8 @@ layout_storage() {   # layout_storage [mount|unmount|open|eject NAME | connect|d
                 else echo "  $_sn  $(files_size "$_ss")"; fi
             done < "$TMP/storage.l"
             netdrive_rows | while IFS="$US" read -r _na _nn _np _nu _nl _; do   # a share's name is the server's words: printed as they are
-                case $_np in '') _nw='not connected' ;; -) _nw=connected ;; *) _nw="connected at $_np" ;; esac
-                [ "$_nl" != login ] || _nw="$_nw, at login"
+                case $_np in '') _nw=$(tl 'not connected') ;; -) _nw=$(tl connected) ;; *) _nw=$(tl 'connected at %s' "$_np") ;; esac
+                [ "$_nl" != login ] || _nw="$_nw, $(tl 'connects at login')"
                 printf '%s  %s  %s\n' "$_nn" "$_nw" "$_na"
             done
             _sh=$(storage_here); [ -z "$_sh" ] || echo "$(tl 'this computer  %s' "$_sh")"
@@ -835,9 +836,9 @@ layout_storage() {   # layout_storage [mount|unmount|open|eject NAME | connect|d
                 if [ "$_kk" = disk ]; then echo "$_kn ($(basename "$_kd"))  $(files_size "$_ks")"
                 else echo "  $_kn  $(storage_part_words "$_ks" "$_kf" "$_km")"; fi
             done ;;
-        mount|unmount|open|eject|lock) [ -n "${2:-}" ] || refuse "$(tl "%s takes a drive's name (spark-shell desktop storage lists them)" "$1")"
+        mount|unmount|open|eject|lock) [ -n "${2:-}" ] || refuse "$(tl "%s takes a drive's name -- run spark-shell desktop storage" "$1")"
             _sa=$1; shift; storage_act "$_sa" "$*" || exit 1 ;;
-        unlock) [ -n "${2:-}" ] && [ "$#" -eq 2 ] || refuse "$(tl "unlock takes an encrypted volume's name (spark-shell desktop storage lists them)")"
+        unlock) [ -n "${2:-}" ] && [ "$#" -eq 2 ] || refuse "$(tl "unlock takes an encrypted volume's name -- run spark-shell desktop storage")"
             _src=0; _sout=$(storage_act unlock "$2") || _src=$?
             if [ "$_src" -ne 0 ] && [ "$(cat "$TMP/action.status" 2>/dev/null)" = needs-password ] && storage_list > "$TMP/storage.l" && netdrive_password "$(storage_find fs "$2" | cut -d "$US" -f2)"; then
                 _src=0; _sout=$(storage_act unlock "$2") || _src=$?   # PANEL_PASS from the terminal, echo off: never an argument, never a file
@@ -849,7 +850,7 @@ layout_storage() {   # layout_storage [mount|unmount|open|eject NAME | connect|d
                 _src=0; _sout=$(storage_act connect "$2") || _src=$?   # PANEL_PASS from the terminal: never an argument, never a file
             fi
             printf '%s\n' "$_sout"; [ "$_src" -eq 0 ] || exit 1 ;;
-        disconnect|forget) [ -n "${2:-}" ] && [ "$#" -eq 2 ] || refuse "$(tl "%s takes a share's address (spark-shell desktop storage lists them)" "$1")"
+        disconnect|forget) [ -n "${2:-}" ] && [ "$#" -eq 2 ] || refuse "$(tl "%s takes a share's address -- run spark-shell desktop storage" "$1")"
             storage_act "$1" "$2" || exit 1 ;;
         --login) netdrive_login ;;   # the desktop's start: the shares saved to connect at login
         login) case ${3:-} in on|off) [ "$#" -eq 3 ] ;; *) false ;; esac || refuse "$(tl "login takes a saved share's address and on or off")"
@@ -857,14 +858,14 @@ layout_storage() {   # layout_storage [mount|unmount|open|eject NAME | connect|d
         *) refuse "$(tl "storage takes mount, unmount, open, eject, unlock or lock and a drive's name, or connect, disconnect, forget or login and a share's address")" ;;
     esac
 }
-layout_power() {   # layout_power [lock|suspend|logout|restart|shutdown]
-    [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS, which has its own power menu')"
+layout_power() {   # layout_power [lock|suspend|logout|restart|shutdown|battery-warning on|off|battery-shutdown on|off]
+    [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS -- use the Apple menu')"
     case ${1:-} in
         '') _pu=$(power_up); [ -z "$_pu" ] || echo "$_pu"
             _pt=$(power_tool)
             if [ -z "$_pt" ]; then power_why
-            elif power_sleeps; then echo "$(tl 'suspend, restart and shut down from the dialog')"
-            else echo "$(tl 'restart and shut down from the dialog; this machine cannot suspend')"; fi
+            elif power_sleeps; then echo "$(tl 'suspend, restart and shut down are in home')"
+            else echo "$(tl 'restart and shut down are in home, and this computer cannot suspend')"; fi
             power_keys ;;
         lock|suspend|logout|restart|shutdown) power_now "$1" || exit 1 ;;
         lock-first) power_lock_first || exit 1 ;;   # the sleep hook's, from outside the desktop
@@ -872,7 +873,8 @@ layout_power() {   # layout_power [lock|suspend|logout|restart|shutdown]
         lock-wake) power_lock_wake || exit 1 ;;   # on waking, from the watcher or the resume hook
         sleep-watch) power_sleep_watch ;;   # the session's own, under logind: the lock before a suspend
         battery-end) bat_end_run ;;   # the countdown to a clean shut down at the battery's last level, started by a look
-        *) refuse "$(tl 'power takes lock, suspend, logout, restart or shutdown')" ;;
+        battery-warning|battery-shutdown) bat_switch "${1#battery-}" "${2:-}" || exit 1 ;;   # the page's two low battery switches (group four)
+        *) refuse "$(tl 'power takes lock, suspend, logout, restart or shutdown, or battery-warning or battery-shutdown and on or off')" ;;
     esac
 }
 

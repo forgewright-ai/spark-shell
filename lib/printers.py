@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import time
+from urllib.parse import parse_qs
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # a loader that runs this file by path has no lib on its path
 from spark_lang import tr  # noqa: E402
@@ -172,6 +173,20 @@ def rank(uri):
     return {"ipp": 1, "ipps": 1, "http": 1, "https": 1, "usb": 2}.get(scheme, 3)
 
 
+def proof(uri, device_id):
+    """What proves which device an entry is, wherever it was found: a UUID or a serial in its address or its IEEE 1284
+    device ID. A model proves none."""
+    # the query alone: an address from the network may hold a bracket no URL parser takes, and one odd entry must
+    # not end the list
+    query = parse_qs(uri.partition("?")[2])
+    keys = {"uuid:" + v.lower() for v in query.get("uuid", []) if v}
+    keys |= {"serial:" + v.lower() for v in query.get("serial", []) if v}
+    match = re.search(r"(?:^|;)\s*(?:SN|SERN|SERIALNUMBER):([^;]+)", device_id, re.I)
+    if match and match[1].strip():
+        keys.add("serial:" + match[1].strip().lower())
+    return keys
+
+
 def discover():
     """The printers CUPS's backends find, on the network and on USB: one row a printer."""
     devices, current = [], None
@@ -181,12 +196,12 @@ def discover():
             current = {"uri": match[1].strip()}
             devices.append(current)
             continue
-        match = re.match(r"\s+(class|info|make-and-model) = (.*)", line)
+        match = re.match(r"\s+(class|info|make-and-model|device-id) = (.*)", line)
         if current is not None and match:
             current[match[1]] = clean(match[2])
     added = queue_uris()
     models = {queue["model"].lower(): queue["name"] for queue in status()["queues"] if queue["model"]}
-    seen = {}
+    groups = []   # [what joins entries, entries]: one printer each
     for device in devices:
         uri = device["uri"]
         if not uri_ok(uri):
@@ -196,11 +211,21 @@ def discover():
         name = re.sub(r" \(driverless\)$", "", device.get("info", "")) or model
         if not name:
             continue
-        key = (model or name).lower()
-        seen.setdefault(key, []).append({"uri": uri, "name": name, "model": model,
-                                          "kind": "usb" if uri.startswith("usb:") else "network",
-                                          "driverless": rank(uri) <= 1, "rank": rank(uri),
-                                          "added": added.get(uri, ""), "like": models.get(model.lower(), "") if model else ""})
+        # one printer found by more than one way on the network (dnssd's IPP and its raw port, the driverless backend,
+        # SNMP) is one row: those entries that share a model or a name are one printer (a Debian VM, 2026-12-25, listed
+        # one twice). A USB printer joins one only by a serial or UUID both give: a model cannot tell one printer on
+        # USB and the network from two of one model, and a row too many beats a printer nobody can pick
+        keys = proof(uri, device.get("device-id", ""))
+        if not uri.startswith("usb:"):
+            keys |= {"net:" + name.lower(), "net:" + model.lower()} - {"net:"}
+        joined = [group for group in groups if keys & group[0]]
+        group = [keys.union(*(g[0] for g in joined)), [entry for g in joined for entry in g[1]]]
+        groups = [g for g in groups if all(g is not j for j in joined)] + [group]
+        group[1].append({"uri": uri, "name": name, "model": model,
+                         "kind": "usb" if uri.startswith("usb:") else "network",
+                         "driverless": rank(uri) <= 1, "rank": rank(uri),
+                         "added": added.get(uri, ""), "like": models.get(model.lower(), "") if model else ""})
+    seen = {i: g[1] for i, g in enumerate(groups)}
     printers, uris = [], set()
     for group in seen.values():
         best = min(item["rank"] for item in group)
@@ -306,14 +331,37 @@ def add(value, name="", driver=""):
     args = ["-p", name, "-E", "-v", uri, "-m", model, "-o", "printer-is-shared=false"]
     if listed:
         args += ["-D", listed["name"]]
+    made = name.lower() not in queues   # checked above: a queue there before this call is never this add's to remove
+
+    def failed(reason):
+        """A failed add leaves no queue it made: lpadmin -x on the name only this call took. Its reason said once,
+        and a removal that fails said after it."""
+        if not made:
+            return Refused(reason)
+        try:
+            there = any(queue["name"] == name for queue in status()["queues"])
+        except Refused:
+            there = None   # the queues could not be read: try the removal, but never say a queue was made
+        if there is False:
+            return Refused(reason)
+        try:
+            native("lpadmin", "-x", name, seconds=30)
+        except Refused as exc:
+            if there:
+                return Refused("%s; %s" % (reason, tr("the queue %s it made could not be removed: %s") % (name, exc)))
+        return Refused(reason)
     try:
         native("lpadmin", *args, seconds=90)
     except Refused as exc:
         if str(exc) == ADMIN or model != "everywhere":
-            raise
-        raise Refused(tr("the printer did not answer as a driverless printer; check that it is on, or add it from the list")) from exc
-    if not any(queue["name"] == name for queue in status()["queues"]):
-        raise Refused(tr("CUPS did not list the new printer, so the add is not confirmed"))
+            raise failed(str(exc)) from exc
+        raise failed(tr("the printer did not answer as a driverless printer; check that it is on, or add it from the list")) from exc
+    try:
+        listed_now = any(queue["name"] == name for queue in status()["queues"])
+    except Refused as exc:
+        raise failed(str(exc)) from exc
+    if not listed_now:
+        raise failed(tr("CUPS did not list the new printer, so the add is not confirmed"))
     return {"receipt": tr("added %s") % name, "name": name}
 
 
@@ -342,8 +390,9 @@ def test_page(target):
     match = re.search(r"request id is (\S+)", out)
     if not match:
         raise Refused(tr("CUPS gave the test page no job number, so it is not confirmed"))
-    said = tr("test page sent to %s as job %s") % (target, match[1])
-    return {"receipt": said + (tr(", which waits while the printer is paused") if not queue["enabled"] else "")}
+    if not queue["enabled"]:
+        return {"receipt": tr("test page sent to paused %s as job %s, it waits") % (target, match[1])}
+    return {"receipt": tr("test page sent to %s as job %s") % (target, match[1])}
 
 
 def shown(key, value):

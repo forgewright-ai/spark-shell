@@ -6,7 +6,7 @@
   the layout the system was installed with: /etc/default/keyboard on
   Debian and Ubuntu, the X11 keyboard file on Arch, Fedora and
   openSUSE. Void keeps sway's own layout. spark-shell reads the file
-  as text and writes nothing to your config. A machine with no layout
+  as text and writes nothing to your config. A computer with no layout
   set in spark-shell and a system layout other than us types
   differently after this update.
 - `spark-shell desktop keyboard add` starts from the layouts the
@@ -24,13 +24,122 @@
 - The desktop's packages add the Liberation fonts (Sans, Serif and
   Mono), one package a family: about 4.3 MB on Debian, Ubuntu and
   Void, and 4.4 MB on Arch.
-- The bar tells the wi-fi radio's states apart. Turned off, or off by
-  the machine's own key, it is the hollow fan. On with no network, the
-  three bands stand with none lit. With every radio off, a plane takes
-  the wi-fi cell. Before, a radio turned off looked the same as no
-  network.
-- On a machine with one person's account, the login screen is for
+- On a computer with one person's account, the login screen is for
   that account and asks for its password. Tab still types another.
+
+## v0.239.1
+
+- In Portuguese and Spanish, `spark-shell on` and `spark-shell check`
+  say their rows' status words and labels in the person's language.
+- `spark-shell check` in an account that never chose a quiet login or
+  a quiet boot says whether the computer has them on, and never fails
+  on them.
+- An update or `spark-shell on` from an account that did not set the
+  console colors at boot leaves them as they are. `spark-shell theme
+  NAME` from that account still sets them.
+
+## v0.239
+
+- Typing a page's whole name on home finds that page first, also by
+  its name in the language: wi-fi, energia, almacenamiento.
+- Every fact has one form on every page: its name whole and its value
+  muted at the value column. A long value keeps the row's size and
+  wraps, in the page and in the pane, and an address breaks at its
+  slashes. A dimmed pick's chevron is dimmed too.
+- Delete removes the selected row as F8 does, and removals stand last
+  in a row's actions, after a gap. Enter always says what it does, and
+  a row Enter does nothing on shows no Enter.
+- Network is one page: the firewall, wired and vpn. The firewall's
+  switch stands first, then inbound and outbound, each a pick of
+  blocked or allowed, dimmed while it is off. Where reading the
+  firewall needs a password, its row says "not read" and Enter reads
+  it. Its defaults are refused while it is off or on trial.
+- Wired shows the ip address and the link speed in mbit/s. The ip
+  address page has a method pick (automatic, manual, off or link-local
+  only), then the address, the gateway and the dns. "ip settings" is
+  "ip address", and "fixed" is "manual".
+- Wi-fi has a switch for its radio first, then the networks, join a
+  hidden network and the ip address. The switch works through
+  NetworkManager, iwd or rfkill, and a radio off by a hardware switch
+  says so. With no radio the page says no adapter.
+- Bluetooth has its switch first, opens on the device in use, and
+  says paired for a paired device that is not connected. Find new
+  devices stands apart from the devices.
+- A vpn profile's kind and state stand at a row's size, and a vpn undo
+  row says which change it undoes.
+- On the bar, wi-fi not connected is its three bands faint, the radio
+  off is a hollow outline, and every radio off is the plane.
+- Accounts starts with the users, then add a user. A user's page holds
+  name, full name, account type, a switch for log in, set password,
+  groups and remove. Remove asks first: keep working, remove and keep
+  the home folder, or remove and delete it. Keyring is a switch, and
+  the saved passwords show while it is on.
+- Power has no headings: lock and log out, then suspend, restart and
+  shut down, each with its key. The battery is a group at its end:
+  charge, maximum capacity, charge cycles, power draw, then switches
+  to warn at 15% and shut down at 3%. A low battery notification says
+  Battery at 15%, and at 5% plug in or save your work.
+- Storage opens on the first plugged-in drive, else the system disk,
+  with its free space. A drive is one row and eject is its action, a
+  disk with partitions has a row for each, and lock is an action of
+  an unlocked encrypted volume. A network drive is named by its share,
+  says not connected when it is not, and opens a page with its
+  address, its user, connect at login and forget.
+- Printing starts with default printer, a pick. A printer's row says
+  its state and opens its page: print a test page, a switch for print,
+  color and two-sided as switches, print jobs and remove printer. A
+  printer found more than one way is one row, and a failed add leaves
+  no queue. Look for printers again is find printers.
+- Each scanner is one row that opens its page: scan a document or a
+  photo. A document being scanned stands under its scanner with add a
+  page, save and move to trash. Look for scanners again is find
+  scanners.
+- Notifications: do not disturb is a switch, then clear all, then the
+  history. Enter on one shows it on the screen again.
+- System has four rows: check, updates, processes and about. Updates
+  says up to date or the release available, and how long ago when the
+  last check is more than a day old. Processes says the memory in use
+  of the total. About is one page: spark-shell first, then the
+  computer.
+- Settings names each page's parts in its row: users, passwords, ai
+  access, or drives, network drives, free space.
+- Moved or gone from the pages: unmount is eject, disk usage is under
+  storage, use as default is the default printer pick, the firewall is
+  on network with no page of its own, battery is on power, screens
+  leave about, and what a user may do leaves accounts. An off or
+  link-local only method needs NetworkManager.
+- The network and system pages' words are shorter and in Spanish and
+  Brazilian Portuguese, counts take each language's plural, and the
+  text says computer, not machine.
+- Command words: the sections lan and bt are wired and bluetooth
+  (panel wired, panel bluetooth), bt remove is bluetooth forget, and
+  dialog bat and provide bat are refused. desktop power
+  battery-warning and battery-shutdown are new, and desktop
+  notifications restore takes a notification's id. The old words are
+  gone: a script that uses them must change.
+- Tools renamed: lan_address, lan_auto, lan_dns and lan_restore are
+  wired_address, wired_auto, wired_dns and wired_restore. bt_connect,
+  bt_disconnect, bt_pair, bt_scan and bt_power are bluetooth_connect,
+  bluetooth_disconnect, bluetooth_pair, bluetooth_scan and
+  bluetooth_power, and bt_remove is bluetooth_forget.
+  A program that calls the old names must change.
+- Tools new: wifi_power turns the wi-fi radio on or off, wired_method
+  and wifi_method set off or link-local only, and firewall_read reads
+  the firewall. No tool is removed but by rename. An old clone's lan,
+  bt and bat mcp servers are removed on update, and wired and
+  bluetooth take their place.
+- An undo of a wired or bluetooth change made before the update still
+  runs: the update writes it in the new names.
+
+## v0.238.4
+
+- An update or `spark-shell on` from an account that never set up the
+  login screen, a quiet login or a quiet boot leaves them on, and the
+  login screen keeps the font, text size and screens of the account
+  that set it up.
+- In settings, display, choosing a time for idle screen or screen
+  lock changes it again. Since v0.177 the choice was refused with
+  "minutes is a whole number of minutes, 0 to 999" and the value stayed.
 
 ## v0.238.3
 

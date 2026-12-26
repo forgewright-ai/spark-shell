@@ -172,6 +172,7 @@ def check_po(code):
     path = os.path.join("lang", code + ".po")
     text = read(path)
     forms, rule = spark_lang.parse(text)
+    contexts = set(re.findall(r'^msgctxt "([^"]*)"', text, re.M))
     header = re.search(r'"Plural-Forms: nplurals=(\d+);', text)
     if not header:
         fail("%s has no Plural-Forms header" % path)
@@ -234,8 +235,10 @@ def check_po(code):
     for msgid, strs in forms.items():
         if "msgid_plural" in text and len(strs) > 1 and len(strs) != nplurals:
             fail("%s: %r has %d forms, the header says %d" % (path, msgid, len(strs), nplurals))
+        ctx, bar, said = msgid.partition("|")
+        said = said if bar and ctx in contexts else msgid   # a context's key: its message
         for s in strs:
-            if msgid[:1].islower() and s[:1].isupper() and msgid not in PROPER:
+            if said[:1].islower() and s[:1].isupper() and msgid not in PROPER:
                 fail("%s: %r starts in lowercase and its translation does not: %r" % (path, msgid, s))
             why = unsafe(msgid, s)
             if why:
@@ -249,6 +252,12 @@ BUILT = {
     "shown at the top of the screen": "src/facts.sh and src/bar.sh: shown, then bar_place_words; the dialog says the line",
     "too short, an app's windows share one icon": "src/sentences.sh: bar:row:pad-height, its apostrophe written \\u0027",
     "standard: the touchpad's default": "src/sentences.sh: touchpad:row:right-click, its apostrophe written \\u0027",
+    "ipv4 addressing": "src/vpn.sh: fam and detail, the family before the word",
+    "ipv4 routes": "src/vpn.sh: fam and detail, the family before the word",
+    "ipv4 routing": "src/vpn.sh: fam and detail, the family before the word",
+    "ipv6 addressing": "src/vpn.sh: fam and detail, the family before the word",
+    "ipv6 routes": "src/vpn.sh: fam and detail, the family before the word",
+    "ipv6 routing": "src/vpn.sh: fam and detail, the family before the word",
 }
 
 

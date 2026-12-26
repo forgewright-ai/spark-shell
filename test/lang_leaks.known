@@ -26,7 +26,19 @@ lib/scanners.py	the document could not be written whole
 lib/scanners.py	the document is being scanned on another scanner
 lib/scanners.py	the feeder is empty
 lib/scanners.py	the scan was cancelled
+src/accounts.sh	administrators change accounts from the dialog (/$ACCOUNTS_HELPER)
+src/accounts.sh	let administrators ($(accounts_admin_group)) change accounts from the dialog: /$ACCOUNTS_HELPER and /$ACCOUNTS_SUDOERS (sudo)
+src/accounts.sh	the accounts
+src/accounts.sh	the accounts helper and its sudo rule are gone
+src/accounts.sh	the accounts helper and its sudo rule removed, as spark-shell wrote them (sudo)
+src/accounts.sh	the accounts helper could not be written${root_why:+: $root_why} -- spark-shell on desktop again
+src/accounts.sh	visudo refused the sudoers file -- nothing written
+src/art.sh	$(family_files | grep -c '') families, each read
 src/art.sh	$(theme_label "$THEME") has no $1 variant
+src/art.sh	$ART_STILLS_CONF removed
+src/art.sh	${_caf##*/} is not read: $_caw$([ "$(grep -c '' "$TMP/art.refused")" -lt 2 ] || printf ' (and %s more)' "$(($(grep -c '' "$TMP/art.refused") - 1))")
+src/art.sh	correct or remove $_caf
+src/art.sh	na (no jq)
 src/art.sh	screens takes no word
 src/art.sh	sway shows no screen on
 src/art.sh	the screens are the desktop's: run it inside it
@@ -36,18 +48,155 @@ src/bar.sh	light takes up or down
 src/bar.sh	no desktop here (spark-shell on desktop)
 src/bar.sh	settings takes one module: $(printf '%s' "$BAR_ENUM_SETTINGS" | sed 's/|/, /g')
 src/clipboard.sh	no folder for the clipboard's page in $XDG_RUNTIME_DIR
+src/clipboard.sh	the clipboard's history ended and deleted
 src/compositor.sh	input type:%s %s %s\n
+src/config.sh	$_crn settings of the pad are WINPAD_ now ($CONFIG)
+src/config.sh	$_crn settings of the pad take their WINPAD_ names, PAD_ before ($CONFIG)
+src/config.sh	$_csr choices are BAR_SHOW, HOME_SHOW and PAD_SHOW now ($CONFIG)
+src/config.sh	$_csr choices take their show names: icons or names ($CONFIG)
+src/console.sh	${_d#"$HOME"/} yours alone (0700)
+src/console.sh	root is needed -- spark-shell on at a terminal (sudo once)
+src/console.sh	sudo refused -- spark-shell on at a terminal (sudo once)
+src/console.sh	the console
+src/console.sh	yours alone now (0700):$_pd
+src/core.sh	$1 could not be written${root_why:+: $root_why}
 src/desktop.sh	on or off: spark-shell login on
+src/devices.sh	$(id -un) could not be added to the native bluetooth group
+src/devices.sh	a Wi-Fi network you join is saved, its key closed to other accounts
+src/devices.sh	a Wi-Fi network you join is saved, its key closed to other accounts (/$WIFI_KEYS_FOLDER)
+src/devices.sh	a Wi-Fi network you join lasts until wpa_supplicant restarts: its file takes no changes (update_config)
+src/devices.sh	a Wi-Fi network you join lasts until wpa_supplicant restarts: saving it could open the file of keys to other accounts
+src/devices.sh	a Wi-Fi network you join lasts until wpa_supplicant restarts: saving it would open the file of keys to other accounts
+src/devices.sh	a Wi-Fi network you join lasts until wpa_supplicant restarts: saving it would open the file of keys to other accounts, and /$WIFI_KEYS_FOLDER takes no default ACL
+src/devices.sh	a Wi-Fi network you join lasts until wpa_supplicant restarts: this account is not shown its process, so a save is not known to keep the keys closed
+src/devices.sh	a file left beside wpa_supplicant's file of Wi-Fi keys would open the keys to other accounts at the next save
+src/devices.sh	add $(id -un) to the native bluetooth group (sudo; next login)
+src/devices.sh	bluetooth
+src/devices.sh	bluetoothd is not running
+src/devices.sh	bluetoothd runs; native pairing questions are available
+src/devices.sh	bluez is not installed
+src/devices.sh	bluez is not installed yet
+src/devices.sh	close it (sudo chmod 600 ${_wkc#*"$TAB"}), then spark-shell on desktop
+src/devices.sh	close it to other accounts (chmod 600, as root), then spark-shell on desktop
+src/devices.sh	enable and start the native bluetooth service (sudo)
+src/devices.sh	enable bluetoothd with the system service manager
+src/devices.sh	enable the native $_svc service (sudo)
+src/devices.sh	every account on this machine can read wpa_supplicant's file of Wi-Fi keys
+src/devices.sh	files made in /$WIFI_KEYS_FOLDER take their maker's umask again
+src/devices.sh	install the fixed native $_np_domain helper and polkit policy (sudo)
+src/devices.sh	keep its one file in /$WIFI_KEYS_FOLDER, then spark-shell on desktop
+src/devices.sh	let $(id -un) read the firewall's status: /$FIREWALL_RULE (polkit, sudo)
+src/devices.sh	let this account see other accounts' processes (the gid option of /proc's hidepid)
+src/devices.sh	native $_np_domain changes require a fresh administrator authorization
+src/devices.sh	native $_np_domain changes use administrator authentication
+src/devices.sh	native firewall state and its permission helper are preserved for authorized recovery
+src/devices.sh	pairing needs the native Python D-Bus bindings
+src/devices.sh	remove it (sudo rm ${_wkc#*"$TAB"}), then spark-shell on desktop
+src/devices.sh	remove the .tmp beside it (as root), then spark-shell on desktop
+src/devices.sh	remove the native $_np_domain helper and policy as installed (sudo)
+src/devices.sh	save the Wi-Fi networks you join with their keys closed to other accounts: a default ACL on /$WIFI_KEYS_FOLDER (sudo)
+src/devices.sh	saved Wi-Fi networks
+src/devices.sh	start wpa_supplicant with umask 077
+src/devices.sh	the $_np_domain helper
+src/devices.sh	the default ACL of /$WIFI_KEYS_FOLDER removed, as spark-shell set it (sudo)
+src/devices.sh	the default ACL of /$WIFI_KEYS_FOLDER stays -- spark-shell off desktop again
+src/devices.sh	the firewall is not set up: $_fcn
+src/devices.sh	the firewall is read and changed through its helper
+src/devices.sh	the firewall needs the nftables package, which is not installed
+src/devices.sh	the firewall's status
+src/devices.sh	the native $_svc service could not be enabled
+src/devices.sh	the native $_svc service is missing
+src/devices.sh	the native firewall policy rule changed; it is preserved (/$FIREWALL_RULE)
+src/devices.sh	the native helper changed before installation; it is preserved (/$_np_dst)
+src/devices.sh	the native helper directories need administrator review; existing permissions are preserved
+src/devices.sh	the native helper or policy changed during installation; it is preserved (/$_np_dst)
+src/devices.sh	the native helper or policy changed; it is preserved (/$_np_dst)
+src/devices.sh	the native service could not start
+src/devices.sh	the native service is enabled and running
+src/devices.sh	the native services are enabled; shared services stay when the desktop is off
+src/devices.sh	the polkit rule could not be written${root_why:+: $root_why} -- spark-shell on desktop again
+src/devices.sh	the polkit rule for the firewall's status is gone
+src/devices.sh	the polkit rule for the firewall's status removed, as spark-shell wrote it (sudo)
+src/devices.sh	you read the firewall's status without a password (/$FIREWALL_RULE)
+src/dialog.sh	$DIALOG_BIN, the sha256 $_rt pins
+src/dialog.sh	$WALLPAPER_BIN, the sha256 $_plr pins
+src/dialog.sh	$_plr is not signed by a key in allowed-signers: spark-wallpaper not installed
+src/dialog.sh	$_plr pins no spark-wallpaper: the wallpaper stays still
+src/dialog.sh	$_rt is not signed by a key in allowed-signers: no dialog installed
+src/dialog.sh	$_rt pins no build for $_dt in component/dialog/dialog.env
+src/dialog.sh	close home, put away with the build before, so the next one opens this build
+src/dialog.sh	could not fetch spark-dialog for $_rt -- spark-shell on again
+src/dialog.sh	could not fetch spark-wallpaper for $_plr -- spark-shell on desktop again
+src/dialog.sh	could not write $DIALOG_BIN -- spark-shell on again
+src/dialog.sh	could not write $WALLPAPER_BIN -- spark-shell on again
+src/dialog.sh	curl is not installed: spark-wallpaper cannot be fetched (spark-shell on installs it)
+src/dialog.sh	curl is not installed: the dialog cannot be fetched (spark-shell on installs it)
+src/dialog.sh	fetch spark-dialog for $_rt and check its sha256
+src/dialog.sh	fetch spark-wallpaper for $_plr and check its sha256
+src/dialog.sh	home put away runs the build before, and the compositor did not close it: close home, then open it again
+src/dialog.sh	home, put away with the build before, is closed: the next one opens this build
+src/dialog.sh	installed for $_rt ($DIALOG_BIN), sha256 checked
+src/dialog.sh	no build for $(uname -m) yet: the desktop keys open nothing
+src/dialog.sh	no release to fetch it from (SPARK_SHELL_DIALOG_URL=none)
+src/dialog.sh	no spark-wallpaper built for $(uname -m) yet: the wallpaper stays still
+src/dialog.sh	spark-dialog for $_rt
+src/dialog.sh	spark-wallpaper for $_plr
+src/dialog.sh	spark-wallpaper installed for $_plr ($WALLPAPER_BIN), sha256 checked
+src/dialog.sh	the spark-dialog fetched for $_rt is not the one the tree pins: not installed
+src/dialog.sh	the spark-wallpaper fetched for $_plr is not the one the tree pins: not installed
+src/dialog.sh	this clone is past its release: spark-wallpaper comes with the next tag
+src/dialog.sh	this clone is past its release: the dialog comes with the next tag
+src/facts.sh	what the desktop told spark's prompt line is gone ($(files_home "$(machine_dir)"))
+src/font.sh	$(font_file "$shape") says $(font_now "$shape")
+src/font.sh	$CONSOLE_FONT ($file): the console has it now and at every boot
+src/font.sh	$CONSOLE_FONT in $file, the console redrawn (sudo)
+src/font.sh	$CONSOLE_FONT in Terminal.app's profile
+src/font.sh	$NEON $NEON_VERSION from GitHub
+src/font.sh	$NEON $NEON_VERSION installed in $NEON_DIR, its sha256 checked
+src/font.sh	$NEON is in $NEON_DIR
+src/font.sh	$NEON is installed$(_np=$(neon_pkg) && printf ' (%s)' "$_np")
+src/font.sh	$_nkey=$_nval, the new default face at your size ($_nold was the old one)
 src/font.sh	$face comes in $(sed -n "s/^$face //p" "$TMP/fonts" | paste -sd' ' -), not $size
 src/font.sh	$face is not a font name (spark-shell font list shows them)
 src/font.sh	$size is not a size: WxH on the console (16x32)
 src/font.sh	$size is not a size: points on macOS, 6 to 72 (13)
+src/font.sh	CONSOLE_FONT unset: the console keeps its font
+src/font.sh	CONSOLE_FONT=$CONSOLE_FONT is yours: $NEON is not fetched
+src/font.sh	DESKTOP=none: Monaspace Neon is for $TERM_NAME, the desktop's terminal
+src/font.sh	FONT=$FONT is yours: $NEON is not fetched
+src/font.sh	Monaspace $NEON_VERSION from GitHub
+src/font.sh	Monaspace Argon, Xenon, Radon and Krypton are in $(dirname "$(face_dir argon)")
+src/font.sh	Monaspace Argon, Xenon, Radon and Krypton installed in $(dirname "$(face_dir argon)"), the zip's sha256 checked
+src/font.sh	WSL has no console: the font is Windows Terminal's
 src/font.sh	a face and a size: spark-shell font FACE SIZE (spark-shell font list shows them)
+src/font.sh	could not fetch $NEON: $_nkeep until spark-shell on fetches it
+src/font.sh	could not fetch the faces: theme face takes neon until spark-shell on fetches them
+src/font.sh	could not open $NEON's zip (python3 or unzip): nothing installed, $_nkeep
+src/font.sh	could not open the faces in the zip (python3 or unzip): nothing installed
+src/font.sh	could not write $NEON_DIR -- spark-shell on again
+src/font.sh	could not write $_fdir -- spark-shell on again
+src/font.sh	curl is not installed, so $NEON cannot be fetched: $_nkeep -- spark-shell on desktop installs curl
+src/font.sh	curl is not installed, so Monaspace Argon, Xenon, Radon and Krypton cannot be fetched -- spark-shell on desktop installs curl
+src/font.sh	fetch $NEON $NEON_VERSION from GitHub ($(size_mb "$NEON_SIZE")), check its sha256 and put its four faces in $NEON_DIR
 src/font.sh	list takes no word
+src/font.sh	na (CONSOLE_FONT unset: the console keeps its font)
+src/font.sh	na (WSL has no console)
 src/font.sh	no console font named $face here (spark-shell font list shows them)
+src/font.sh	no console-setup, vconsole.conf or rc.conf here
+src/font.sh	no console-setup, vconsole.conf or rc.conf here -- spark-shell font none
 src/font.sh	no font named $face is installed here (spark-shell font list shows them)
+src/font.sh	no release to fetch $NEON from (SPARK_SHELL_FONT_URL=none): $_nkeep
+src/font.sh	no release to fetch them from (SPARK_SHELL_FONT_URL=none): theme face takes neon alone
 src/font.sh	none takes no word
+src/font.sh	put Monaspace Argon, Xenon, Radon and Krypton, four styles each, in $(dirname "$(face_dir argon)"), from the zip the font row checks
+src/font.sh	root could not read $file -- spark-shell off again
+src/font.sh	root could not read ${file##*/}.spark-shell-orig -- spark-shell off again
 src/font.sh	show takes no word
+src/font.sh	the console's font is back as it was ($file)
+src/font.sh	the file fetched is not the $NEON $NEON_VERSION spark-shell pins: nothing installed, $_nkeep
+src/font.sh	the file fetched is not the zip spark-shell pins: nothing installed
+src/font.sh	the font lines of $file are back: the console's own font at the next boot
+src/font.sh	the font lines of $file back from ${file##*/}.spark-shell-orig (sudo)
 src/font.sh	this Linux has no console-setup, vconsole.conf or rc.conf.
 src/gallery.sh	$1 ends in -changed, the name of a change not saved, so no theme is installed by it
 src/gallery.sh	$1 from the gallery's $GALLERY_TAG was not installed: $(gallery_why | sed 's/^its picture/the picture/')
@@ -65,6 +214,11 @@ src/gallery.sh	could not put $1 in place
 src/gallery.sh	gallery takes no word
 src/gallery.sh	install takes a gallery name of 40 letters at most
 src/gallery.sh	install takes a gallery name: lowercase letters, digits and -
+src/hold.sh	a program that plays a video can hold the idle screen and the lock now
+src/hold.sh	a program that plays a video holds the idle screen and the lock on the desktop
+src/hold.sh	a video cannot hold the idle screen: the dialog, a session bus or python3's D-Bus bindings are missing
+src/hold.sh	na (no desktop)
+src/hold.sh	the screen's hold service ended
 src/home.sh	$1 is not one of home's settings: show, spacing, semantic, attach, types, model, clipboard or previews
 src/home.sh	$1 takes on or off
 src/home.sh	open $what settings with spark-shell dialog $what
@@ -75,24 +229,447 @@ src/layout.sh	$1 is not something reminders does: add, done, snooze, delete or r
 src/layout.sh	$_a takes the reminder's name (spark-shell reminders lists them)
 src/layout.sh	$_a takes the words
 src/layout.sh	new takes no words (spark-shell notes add WORDS writes them)
-src/layout.sh	no unique note named $*; use its filename (spark-shell notes lists them)
 src/layout.sh	open takes a note's name
+src/login.sh	$(in_english al_theirs_said "$_tf"), so ALSA programs that use it skip PipeWire
+src/login.sh	$(id -un) is not in the audio group, so the sound devices stay closed
+src/login.sh	$1 -- back from ${1##*/}.bak
+src/login.sh	$1 -- removed (no ${1##*/}.bak: there was no file before)
+src/login.sh	$1 -- yours since: kept as ${_kb##*/}
+src/login.sh	$LOGIN_ACCOUNT is in the _seatd group
+src/login.sh	$SOUND_SV is out of date:$_f
+src/login.sh	ALSA programs skip PipeWire: /$SOUND_CONF lacks$_miss
+src/login.sh	PipeWire does not answer
+src/login.sh	PipeWire is not installed: the bar reads PulseAudio
+src/login.sh	PipeWire is not installed: the bar reads plain ALSA
+src/login.sh	PipeWire runs from $(sound_from): out $(wp_default Sinks | grep . || echo none), mic $(wp_default Sources | grep . || echo none)
+src/login.sh	PipeWire runs from boot, and does not answer
+src/login.sh	PipeWire starts with the desktop
+src/login.sh	PipeWire starts with the desktop, so a console has no sound
+src/login.sh	add $LOGIN_ACCOUNT to the _seatd group, so the login screen can draw (sudo)
+src/login.sh	bluez-alsa runs beside PipeWire, and only one of them can offer Bluetooth sound
+src/login.sh	end it, and spark-shell's own show at the next one
+src/login.sh	greetd is not installed -- spark-shell on login (the packages)
+src/login.sh	greetd's PAM file could not be written${root_why:+: $root_why} -- spark-shell on login again
+src/login.sh	greetd's PAM file has no line of the language from spark-shell
+src/login.sh	greetd's PAM file is as it was
+src/login.sh	greetd's PAM file keeps spark-shell's keyring lines -- spark-shell off login again
+src/login.sh	greetd's PAM file keeps spark-shell's language line -- spark-shell off login again
+src/login.sh	greetd's account $LOGIN_ACCOUNT is missing -- install greetd again, then spark-shell on login
+src/login.sh	greetd-greeter could not be written${root_why:+: $root_why} -- spark-shell on login again
+src/login.sh	leave the desktop and log in again
+src/login.sh	lock, log out, restart and shut down from the dialog (this machine cannot suspend)
+src/login.sh	lock, log out, suspend, restart and shut down from the dialog
+src/login.sh	log out and in again
+src/login.sh	native settings and file picker via gtk, screen sharing via wlr
+src/login.sh	no audio system
+src/login.sh	no systemd or runit here: nothing starts a login screen
+src/login.sh	not installed:$missing
+src/login.sh	notify-send is not installed, so a reminder or a drive plugged in says nothing
+src/login.sh	python3 has no dbus or gobject module, so no notification shows
+src/login.sh	python3 or dbus-send is not installed, so no notification shows
+src/login.sh	root is needed for the login screen -- spark-shell $1 login at a terminal (sudo once)
+src/login.sh	sudo refused -- spark-shell $1 login at a terminal (sudo once)
+src/login.sh	sudo refused -- spark-shell on at a terminal (sudo once)
+src/login.sh	systemctl could not enable greetd -- another display manager may hold tty1
+src/login.sh	take the default out of it
+src/login.sh	the console login is back on tty1 from the next boot, the login screen's files are gone (its package stays)
+src/login.sh	the console login on tty1 from the next boot, the login screen's files removed (sudo)
+src/login.sh	the desktop bus or settings tools are missing
+src/login.sh	the desktop has no session bus
+src/login.sh	the desktop has the language of the system (/$GREETD_PAM reads /$LOGIN_LOCALE)
+src/login.sh	the desktop has the language of the system: one line in /$GREETD_PAM (sudo)
+src/login.sh	the desktop portal choices are missing
+src/login.sh	the hooks that lock around a suspend are not as spark-shell writes them
+src/login.sh	the login password opens the keyring (/$GREETD_PAM)
+src/login.sh	the login password opens the keyring: two lines in /$GREETD_PAM (sudo)
+src/login.sh	the login screen keeps the account that logged in last (/$LOGIN_STATE)
+src/login.sh	the login screen knows $FAMILIES_SAID
+src/login.sh	the login screen needs spark-dialog -- the dialog row says why
+src/login.sh	the login screen on tty1
+src/login.sh	the login screen on tty1 from the next boot, tty2 keeps the console login (sudo)
+src/login.sh	the login screen on tty1, once greetd is installed (the packages)
+src/login.sh	the login screen on tty1, once spark-dialog is in place
+src/login.sh	the login screen runs until the next boot, then tty1 has the console login -- spark-shell off login again after it removes the rest
+src/login.sh	the login screen takes tty1 at boot (tty2 keeps the console login)
+src/login.sh	the login screen takes tty1 from the next boot (tty2 keeps the console login)
+src/login.sh	the login screen's files are in place (/$LOGIN_ETC)
+src/login.sh	the login screen's files are written (/$LOGIN_ETC)
+src/login.sh	the login screen's own folder, for the account that logged in last: /$LOGIN_STATE (sudo)
+src/login.sh	the login screen's own session has its own PAM stack, with no keyring (/$GREETD_GREETER_PAM)
+src/login.sh	the login screen's own session with its own PAM stack, no keyring for its account: /$GREETD_GREETER_PAM (sudo)
+src/login.sh	the normal console login is back on tty1 from the next boot: the login screen is off, its packages stay
+src/login.sh	the normal console login on tty1 from the next boot: the login screen turned off, its files removed (sudo)
+src/login.sh	the notifications show on the desktop
+src/login.sh	the notifications show$_nw
+src/login.sh	the old login screen stays -- spark-shell on at a terminal (sudo once)
+src/login.sh	turn one of them off
+src/login.sh	udisks2 is not installed, so no drive shows
+src/login.sh	udisks2 mounts and ejects drives for you
+src/login.sh	usermod could not add $LOGIN_ACCOUNT to _seatd -- spark-shell on login again
+src/login.sh	visudo refused the sudoers file -- nothing written, spark-shell on login again
+src/login.sh	with no logind, a drive mounts only with the polkit rule
+src/login.sh	write the login screen's files:$_f (sudo)
+src/look.sh	$(file_named "$WALLPAPER"): its first frame as the still
+src/look.sh	$(file_named "$WALLPAPER"): mpv draws its first frame, and it is not installed (spark-shell on desktop installs it)
+src/look.sh	$(file_named "$WALLPAPER"): no frame of it could be drawn, the background instead
+src/look.sh	$WALLPAPER as drawn for $(wall_palette_of "$WALLPAPER"): rsvg-convert is not installed to draw it in $THEME (the $(svg_pkg) package)
+src/look.sh	$WALLPAPER drawn in $THEME ($_wb.png)
+src/look.sh	$WALLPAPER: python3 with numpy draws its picture, and it is not here (spark-shell on desktop installs it)
+src/look.sh	$_td/look.env could not be written$(store_said)
 src/mcp.sh	${sec:-a section} is not one: $(printf '%s' "$PROVIDE_SECTIONS $PROVIDE_DIALOG_SECTIONS" | sed 's/ /, /g')
 src/mcp.sh	mkfifo is not installed
 src/mcp.sh	one section: $(printf '%s' "$PROVIDE_SECTIONS" | sed 's/ /, /g')
+src/media.sh	$_mal: mpv loads its MPRIS plugin, so the bar shows what it plays
+src/media.sh	$_mlf -- spark-shell's colors taken out
+src/media.sh	$_mol removed
+src/media.sh	mpv does not load its MPRIS plugin, so the bar never shows what mpv plays
+src/media.sh	mpv: 
+src/media.sh	playerctl is not installed, so the bar shows nothing of what plays and the media keys do nothing
+src/media.sh	the bar shows what plays, and the media keys control it
+src/memory.sh	$MEMORY_BIN, the sha256 $_mgr pins
+src/memory.sh	$_mgr is not signed by a key in allowed-signers: spark-guard not installed
+src/memory.sh	$_mgr pins no spark-guard
+src/memory.sh	a kernel with MemAvailable in /proc/meminfo
+src/memory.sh	could not fetch spark-guard for $_mgr -- spark-shell on desktop again
+src/memory.sh	could not write $MEMORY_BIN -- spark-shell on again
+src/memory.sh	curl is not installed: spark-guard cannot be fetched (spark-shell on installs it)
+src/memory.sh	fetch spark-guard for $_mgr and check its sha256: when memory runs out it stops one of your programs, never the desktop ($(memory_floor_said))
+src/memory.sh	na (no desktop)
+src/memory.sh	na (no release build here)
+src/memory.sh	no release to fetch it from (SPARK_SHELL_DIALOG_URL=none)
+src/memory.sh	no spark-guard built for $(uname -m) yet: nothing stops a program when memory runs out
+src/memory.sh	off (MEMORY_GUARD=no)
+src/memory.sh	on: $(in_english memory_floor_said)
+src/memory.sh	on: $(in_english memory_floor_said), from the next login
 src/memory.sh	spark-guard ended ($rc): started again
+src/memory.sh	spark-guard for $_mgr
+src/memory.sh	spark-guard installed for $_mgr ($MEMORY_BIN), sha256 checked
+src/memory.sh	spark-guard is not installed, so nothing stops a program when memory runs out
+src/memory.sh	spark-guard is not the build its release pins, so nothing stops a program when memory runs out
+src/memory.sh	start the memory guard for this session: $(memory_floor_said)
+src/memory.sh	sway did not start the memory guard -- it starts at the next login
+src/memory.sh	the kernel does not say how much memory is available, so the guard cannot run
+src/memory.sh	the memory guard ended and removed
+src/memory.sh	the memory guard ended and removed ($MEMORY_BIN)
+src/memory.sh	the memory guard is not running
+src/memory.sh	the memory guard runs for this session now
+src/memory.sh	the spark-guard fetched for $_mgr is not the one the tree pins: not installed
+src/memory.sh	this clone is past its release: spark-guard comes with the next tag
+src/notifications.sh	mako's config, rendered before v0.170, handed back
+src/notifications.sh	mako's config, rendered before v0.170, handed back: spark-shell's own server shows the notifications
+src/notifications.sh	the notifications show now
+src/notifications.sh	the notifications' server ended
+src/palette.sh	$CONSOLE_RGB holds a character a root file cannot carry: the palette at boot is left alone
+src/palette.sh	$THEME: $_d could not be written$(store_said)
+src/palette.sh	$THEME: $_d written
+src/palette.sh	$THEME: write $_d
+src/palette.sh	THEME unset: the palette stays as it is (spark-shell theme NAME)
+src/palette.sh	Terminal.app kept the profile: Terminal > Settings > Profiles removes it
+src/palette.sh	Terminal.app's profile is the palette, in $_face $_size
+src/palette.sh	Terminal.app's spark-shell profile removed
+src/palette.sh	Terminal.app's spark-shell profile removed, open windows keep their look
+src/palette.sh	WSL has no console: the palette is Windows Terminal's
+src/palette.sh	a line in /etc/rc.local sets it at boot
+src/palette.sh	add one line at the end of /etc/rc.local, before any exit 0 (sudo)
+src/palette.sh	every console uses the palette now
 src/palette.sh	its $_lk is not icons or names
+src/palette.sh	macOS has no Linux console: Terminal.app takes the palette
+src/palette.sh	no systemd or runit here: nothing sets the palette at boot
+src/palette.sh	none: theme.env removed, terminal default colors
+src/palette.sh	remove $THEME_ENV (THEME=none)
+src/palette.sh	remove the palette files from ~/.config (theme.env, console-colors)
+src/palette.sh	setvtrgb failed -- the next boot sets the palette
+src/palette.sh	setvtrgb is missing: the kbd package has it (spark-shell on)
+src/palette.sh	setvtrgb: every console uses the palette now (sudo)
+src/palette.sh	spark-shell-console.service sets it at boot
+src/palette.sh	the bar's colors could not be written$(store_said)
+src/palette.sh	the console's default colors again, nothing sets a palette at boot (sudo)
+src/palette.sh	the console's default colors are back, nothing sets a palette at boot
+src/palette.sh	the helper could not write Terminal.app's profile -- spark-shell on again
+src/palette.sh	the palette files are removed from ~/.config (theme.env, console-colors)
+src/palette.sh	the palette files stay until sudo resets the console colors -- spark-shell off at a terminal
+src/palette.sh	write /$CONSOLE_UNIT and enable it (sudo)
+src/power.sh	a name with a character a root file does not take: a lid suspends unlocked
+src/power.sh	let $(id -un) suspend, restart and shut down with no password, nothing else: /$POWER_SUDOERS (sudo)
+src/power.sh	lock the desktop before a lid or a sleep key suspends, and first on waking when it could not: /$(power_sleep_file suspend) and /$(power_sleep_file resume) (sudo)
+src/power.sh	no PAM stack here to check a password with: the plain lock locks
+src/power.sh	no zzz, reboot or sudo here: the dialog cannot restart or shut down
+src/power.sh	the desktop locks before a lid or a sleep key suspends (/$(power_sleep_file suspend))
+src/power.sh	the hook that locks before a suspend is gone
+src/power.sh	the hook that locks before a suspend removed, as spark-shell wrote it (sudo)
+src/power.sh	the lock
+src/power.sh	the lock checks your password through $_lpk (/$LOCK_PAM)
+src/power.sh	the lock's PAM service could not be written${root_why:+: $root_why} -- spark-shell on desktop again
+src/power.sh	the lock's PAM service is gone
+src/power.sh	the lock's PAM service removed, as spark-shell wrote it (sudo)
+src/power.sh	the lock's PAM service, your password checked through $_lpk: /$LOCK_PAM (sudo)
+src/power.sh	the power
+src/power.sh	the sleep hook could not be written${root_why:+: $root_why} -- spark-shell on desktop again
+src/power.sh	the sudo rule for suspend, restart and shut down is gone
+src/power.sh	the sudo rule for suspend, restart and shut down removed, as spark-shell wrote it (sudo)
+src/power.sh	the sudoers file could not be written${root_why:+: $root_why} -- spark-shell on desktop again
+src/power.sh	visudo refused the sudoers file -- nothing written
+src/power.sh	you suspend, restart and shut down from the dialog (/$POWER_SUDOERS)
 src/quiet.sh	$1 is not known here (login or boot)
 src/quiet.sh	$2 is not known here (on or off)
+src/quiet.sh	boot: $* failed -- spark-shell on runs it again
+src/quiet.sh	boot: $why
+src/quiet.sh	boot: /$CMDLINE_DROPIN, the preset's --splash turned off, loader.conf timeout 0; mkinitcpio -P (sudo)
+src/quiet.sh	boot: GRUB drop-in /$GRUB_DROPIN; update-grub (sudo)
+src/quiet.sh	boot: after a reboot, the boot menu and the kernel's messages are back
+src/quiet.sh	boot: grub.cfg does not carry the quiet line -- spark-shell on runs update-grub again
+src/quiet.sh	boot: lines added at the end of /etc/default/grub, /etc/rc.conf and /$GETTY_CONF; update-grub (sudo)
+src/quiet.sh	boot: menu hidden, a quiet kernel line$( [ "$shape" != void ] || printf ", runit's lines off")
+src/quiet.sh	boot: quiet after a reboot
+src/quiet.sh	boot: quiet after a reboot (Esc in its first two seconds opens the menu)
+src/quiet.sh	boot: quiet after a reboot (hold Space at boot for the menu)
+src/quiet.sh	boot: root could not read /$LOADER_CONF, so its timeout stays -- spark-shell off again
+src/quiet.sh	boot: root could not read /$LOADER_CONF, so its timeout stays -- spark-shell on again
+src/quiet.sh	boot: the boot menu and the kernel's messages back, spark-shell's boot lines removed (sudo)
+src/quiet.sh	boot: the last rebuild failed, run it again (sudo)
+src/quiet.sh	login: a bare login prompt, no notice, no kernel line
+src/quiet.sh	login: a bare login prompt, no notice, no kernel line (the originals: *.spark-shell-orig)
+src/quiet.sh	login: empty /etc/motd and /etc/issue (the cursor escape only), 10-uname off (sudo)
+src/quiet.sh	login: spark-shell's stale copies are gone, yours stay as they are
+src/quiet.sh	login: the login screen is as it was ($(printf '%s' "${back# }" | sed 's/ /, /g'))
+src/quiet.sh	login: the notice, the kernel line and the login banner back (sudo)
 src/quiet.sh	macOS has no login notice or boot menu to quiet.
-src/render.sh	back up
+src/quiet.sh	na (macOS)
+src/quiet.sh	reboot: the next boot is quiet
+src/render.sh	$(wall_path) is missing -- a plain background instead (spark-shell theme wallpaper PATH)
+src/render.sh	$1 -- kept already, as $_bo
+src/render.sh	$2 could not be made$(store_said)
+src/render.sh	$2 could not be written$(store_said)
+src/render.sh	$MIMEAPPS is yours: kept as it is
+src/render.sh	$MIMEAPPS removed
+src/render.sh	$MIMEAPPS: home views pictures
+src/render.sh	$USER_DIRS is yours: kept as it is
+src/render.sh	$USER_DIRS removed
+src/render.sh	$USER_DIRS removed (the folders stay)
+src/render.sh	$USER_DIRS: the downloads, pictures, documents, music and videos folders named
+src/render.sh	draw the spark pointer, spark-white and spark-black, in $POINTER_DIR
+src/render.sh	lib/pointer.py failed: $(head -1 "$TMP/pointer.err" 2>/dev/null)
+src/render.sh	python3 cannot draw the spark pointer here (spark needs python3 too): sway keeps its built-in cursors
+src/render.sh	reloaded ($1)
+src/render.sh	reloaded (~/$WM_CONFIG_REL)
+src/render.sh	spark-white and spark-black are in $POINTER_DIR
+src/render.sh	spark-white and spark-black drawn in $POINTER_DIR
+src/render.sh	spark-white and spark-black removed from $POINTER_DIR
+src/seat.sh	$_me is in the _seatd group
+src/seat.sh	$_me is in the _seatd group now: it takes effect at your next login
+src/seat.sh	$_me is out of the _seatd group spark-shell added: it takes effect at your next login
+src/seat.sh	${2:-seatd} for the desktop
+src/seat.sh	add $_me to the _seatd group (sudo)
+src/seat.sh	gpasswd could not take $_me out of _seatd -- spark-shell off desktop again
+src/seat.sh	root is needed for ${2:-seatd} -- spark-shell $1 desktop at a terminal (sudo once)
+src/seat.sh	seatd at every boot and you in its group, once the packages are in (sudo)
+src/seat.sh	seatd is not installed -- spark-shell on desktop (the packages)
+src/seat.sh	seatd no longer starts at boot (the link spark-shell made is gone)
+src/seat.sh	seatd runs now and at every boot
+src/seat.sh	seatd starts at every boot (/$SEATD_LINK)
+src/seat.sh	seatd stays while a desktop runs (stopping it would end the desktop) -- spark-shell off desktop again after leaving it
+src/seat.sh	seatd's link and your _seatd membership removed, as spark-shell made them (sudo)
+src/seat.sh	seatd: link /$SEATD_SV into /var/service, it starts now and at every boot (sudo)
+src/seat.sh	sudo refused -- spark-shell $1 desktop at a terminal (sudo once)
+src/seat.sh	the link /$SEATD_LINK failed -- spark-shell on desktop again
+src/seat.sh	the link /$SEATD_LINK stays -- spark-shell off desktop again
+src/seat.sh	there is no _seatd group: the seatd package makes it -- spark-shell on desktop
+src/seat.sh	usermod could not add $_me to _seatd -- spark-shell on desktop again
+src/semantic.sh	$(mcp_mine | wc -w | tr -d ' ') providers on spark's MCP list: the prompt line and spark do know the desktop's tools
+src/semantic.sh	$(printf '%s' "$_mo" | wc -w | tr -d ' ') providers off spark's MCP list
+src/semantic.sh	$SEMANTIC_MODEL, the sha256 spark-shell pins
 src/semantic.sh	$_first is not a section of the dialog
 src/semantic.sh	$_sw, so the dialog keeps its word search
+src/semantic.sh	$s: $(head -1 "$TMP/mcp.err") -- spark-shell on desktop again
+src/semantic.sh	EmbeddingGemma 2 from Hugging Face
+src/semantic.sh	EmbeddingGemma 2 installed ($SEMANTIC_MODEL), sha256 checked
+src/semantic.sh	already on spark's MCP list as servers of yours, left as they are:$_theirs
+src/semantic.sh	could not fetch EmbeddingGemma 2 -- spark-shell on again
+src/semantic.sh	curl is not installed: the model cannot be fetched (spark-shell on installs it)
+src/semantic.sh	fetch EmbeddingGemma 2 ($(size_mb "$SEMANTIC_SIZE")) for the dialog's search by meaning and check its sha256
+src/semantic.sh	no model to fetch (SPARK_SHELL_SEMANTIC_URL=none)
+src/semantic.sh	spark 1.90 or newer lists the desktop's tools (spark update)
+src/semantic.sh	spark-shell's providers are on spark's MCP list
 src/semantic.sh	start, stop or status: spark-shell semantic status
+src/semantic.sh	stop the server of the dialog's search ($SEMANTIC_SOCK)
+src/semantic.sh	take$_mo off spark's MCP list
+src/semantic.sh	the EmbeddingGemma 2 fetched is not the one spark-shell pins: not installed
 src/semantic.sh	the clone's path holds a space, and a provider is argv words: move it ($REPO)
 src/semantic.sh	the dialog is the Linux desktop's; in a terminal here, spark-shell panel
+src/semantic.sh	the server of the dialog's search stopped
+src/setup.sh	$(grep -c '^[A-Za-z0-9]' "$APPS") allowed apps, $ne apps installed
+src/setup.sh	$(id -un) is not in the _seatd group
+src/setup.sh	$DIALOG_BIN, the sha256 $_crt pins
+src/setup.sh	$LOGIN_ACCOUNT is not in the _seatd group
+src/setup.sh	$NEON is not installed, so $TERM_NAME draws $NEON_OLD
+src/setup.sh	$PM could not install: $* -- $_puc brings this system up to its repository; $_pua at a terminal, without --yes, offers it
+src/setup.sh	$PM could not install: $*${_pif:+ ($_pif)} -- once that is fixed, $_pia
+src/setup.sh	$SEMANTIC_MODEL, the sha256 spark-shell pins, $_cst
+src/setup.sh	$TERM_NAME is not installed
+src/setup.sh	$TERM_NAME${_tv:+ $_tv}, pictures over sixel
+src/setup.sh	$WM_NAME $_wv answers
+src/setup.sh	$WM_NAME and $TERM_NAME are installed and up to date
+src/setup.sh	$WM_NAME does not answer
+src/setup.sh	$WM_NAME is not installed
+src/setup.sh	$WM_NAME: no session here (log in on tty1)
+src/setup.sh	$_here is installed, and $_ours takes its place -- sudo pacman -S $_ours (it asks before removing $_here)
+src/setup.sh	$_mn of $_mt providers on spark's MCP list
+src/setup.sh	$_puc did not finish${_puf:+ ($_puf)} -- nothing of spark-shell's was changed; once that is fixed, $_pua
+src/setup.sh	$ne apps installed, all allowed (spark-shell apps chooses)
+src/setup.sh	$p -- back from ${p##*/}.bak
+src/setup.sh	$p -- removed (no ${p##*/}.bak: there was no file before)
+src/setup.sh	$p -- yours since: kept beside it by its time, nothing of yours removed
+src/setup.sh	$rcf -- spark's hook line kept
+src/setup.sh	${CONFIG_DIR#"$HOME"/}/notes-colors removed
+src/setup.sh	${v:-starship} draws the prompt
+src/setup.sh	(sudo)
+src/setup.sh	Alt+F2 is a plain shell
+src/setup.sh	DESKTOP=none (the config)
+src/setup.sh	EmbeddingGemma 2 from Hugging Face, $(size_mb "$SEMANTIC_SIZE"), sha256 checked, for the dialog's search by meaning
+src/setup.sh	Homebrew is not installed: https://brew.sh (then run again)
+src/setup.sh	Monaspace Neon $NEON_VERSION and its other faces from GitHub to your fonts, $(size_mb "$NEON_SIZE"), sha256 checked
+src/setup.sh	Monaspace's other faces from GitHub to your fonts, $(size_mb "$NEON_SIZE"), sha256 checked
+src/setup.sh	PROMPT=$PROMPT (the config): the shell's own
+src/setup.sh	PipeWire runs from boot, under spark's supervisor, and ALSA programs play through it (sudo)
+src/setup.sh	PipeWire starts with the desktop, and ALSA programs play through it (sudo)
+src/setup.sh	about $(lang_num "$(LC_ALL=C awk -v b="$_owf" 'BEGIN { if (b < 950000000) printf "%d MB", (b + 500000) / 1000000; else printf "%.1f GB", b / 1000000000 }')") to fetch, the packages aside
+src/setup.sh	adds $LOGIN_ACCOUNT to _seatd (sudo)
+src/setup.sh	adds you to _seatd and audio (sudo)
+src/setup.sh	allowed but not here:$gone
+src/setup.sh	an rc file is not spark-shell's
+src/setup.sh	brew bundle --file distro/brewfile
+src/setup.sh	cannot render:$render_failed
+src/setup.sh	check python3 and desktop-keys.json
+src/setup.sh	distro/brewfile satisfied
+src/setup.sh	greetd is not installed
+src/setup.sh	hidden (spark-shell bar on --desktop shows it)
+src/setup.sh	install python3, or spark-shell theme saver clock
+src/setup.sh	install python3, then spark-shell on desktop
+src/setup.sh	installed
+src/setup.sh	jq is missing (a layout reads the model's answer with it)
+src/setup.sh	jq is not installed: the bar takes no clicks
+src/setup.sh	lets $LOGIN_ACCOUNT run reboot and poweroff, nothing else (sudo)
+src/setup.sh	lets you mount and eject USB drives (polkit, sudo)
+src/setup.sh	lets you suspend, restart and shut down, nothing else (sudo)
+src/setup.sh	log in again
+src/setup.sh	logging in on tty1 starts the desktop
+src/setup.sh	missing packages require a full system upgrade; pacman asks before applying it
+src/setup.sh	missing:$(desktop_tools)
+src/setup.sh	missing:$miss
+src/setup.sh	na (DESKTOP=none)
+src/setup.sh	na (DIALOG_SEMANTIC=no)
+src/setup.sh	na (WSL)
+src/setup.sh	na (macOS)
+src/setup.sh	na (no desktop)
+src/setup.sh	na (no release build here)
+src/setup.sh	na (spark has no MCP list before 1.90)
+src/setup.sh	na (spark is not installed)
+src/setup.sh	na (spark not found -- the status line stays empty)
+src/setup.sh	na (spark's engine is not installed)
+src/setup.sh	na (the console login, LOGIN=no)
+src/setup.sh	na (this clone is past its release)
+src/setup.sh	no package list for this Linux: spark-shell knows $FAMILIES_SAID
+src/setup.sh	no starship package here: the shell's own prompt (the rc files draw it)
+src/setup.sh	not the build $_crt pins, so home will not open
+src/setup.sh	python3 cannot draw the spark pointer here
+src/setup.sh	python3 cannot run the $DISPLAY_SAVER screensaver: the idle screen shows the clock
+src/setup.sh	remove ${CONFIG_DIR#"$HOME"/}/notes-colors
+src/setup.sh	remove what the desktop told spark's prompt line ($(files_home "$(machine_dir)"))
+src/setup.sh	seatd does not start at boot (Void has no logind)
+src/setup.sh	spark bar line failed
+src/setup.sh	spark bar line works
+src/setup.sh	spark check
+src/setup.sh	spark-shell's own from its release (the dialog, bar and four more), $(size_mb "$PROGRAMS_SIZE"), sha256 checked
+src/setup.sh	spark-white and spark-black are drawn; sway shows $POINTER_NAME at $POINTER_SIZE
+src/setup.sh	starship comes with the packages above
+src/setup.sh	still to install:$missing -- $_again at a terminal ($_why)
+src/setup.sh	still to install:$missing -- $_again at a terminal ($_why); the links and renders need no root, so they go on
+src/setup.sh	the $_mt providers are on spark's MCP list
+src/setup.sh	the bar draws $(printf '%s' "$line" | jq -r '[.[] | select(.name != "div" and .name != "menu") | .name] | unique | join(", ")')
+src/setup.sh	the desktop starts without the language of the system: nothing in greetd's PAM stack reads /$LOGIN_LOCALE
+src/setup.sh	the firewall check stopped the install before $PM was asked -- once it passes, $_pia
+src/setup.sh	the idle screen shows the $DISPLAY_SAVER screensaver
+src/setup.sh	the idle screen shows the art, the clock over it, still
+src/setup.sh	the idle screen shows the clock alone
+src/setup.sh	the login screen does not take tty1 at boot
+src/setup.sh	the login screen takes tty1 at boot, tty2 keeps the console login$_lu
+src/setup.sh	the model is missing
+src/setup.sh	the model is not the one spark-shell pins
+src/setup.sh	the packages are in, and the firewall check after them did not pass -- once it does, $_pia
+src/setup.sh	the rc files are spark-shell's
+src/setup.sh	the settings files match the palette
+src/setup.sh	the spark pointer is not drawn
+src/setup.sh	the speech models from GitHub and Hugging Face (sherpa-onnx), $(size_mb "$VOICE_SIZE"), sha256 checked, for dictation
+src/setup.sh	the wallpaper's loop, the bar and the pad are the builds the release pins, where it pins them
+src/setup.sh	tty1 shows the login screen from the next boot
+src/setup.sh	tty2 keeps the console login (Alt+F2)
+src/setup.sh	turns on seatd at boot (sudo)
+src/sound.sh	$BAR_ASOUNDRC removed: PipeWire picks the output now
+src/sound.sh	$SOUND_SV could not be written -- spark-shell on desktop again
+src/sound.sh	$SOUND_SV is not spark-shell's: left as it is, and PipeWire starts with the desktop
+src/sound.sh	$SOUND_SV stays -- spark-shell off desktop again
+src/sound.sh	$_me is in the $_g group now: it takes effect at your next login
+src/sound.sh	$_me is in the audio group now: it takes effect at your next login
+src/sound.sh	$_me is out of the $_g group spark-shell added: it takes effect at your next login
+src/sound.sh	$_me is out of the audio group spark-shell added: it takes effect at your next login
+src/sound.sh	$_why: PipeWire starts with the desktop
+src/sound.sh	ALSA programs no longer play through PipeWire (the links spark-shell made are gone)
+src/sound.sh	ALSA programs play through PipeWire (/$SOUND_CONF)
+src/sound.sh	ALSA programs play through PipeWire: link$_miss into /$SOUND_CONF (sudo)
+src/sound.sh	PipeWire cannot start $_p itself here (no /$_e): PipeWire starts with the desktop
+src/sound.sh	PipeWire from boot: $SOUND_SV updated, in effect from its next start
+src/sound.sh	PipeWire from boot: $SOUND_SV, a service under spark's supervisor
+src/sound.sh	PipeWire from boot: write$_f in $SOUND_SV
+src/sound.sh	PipeWire no longer runs from boot ($SOUND_SV is gone)
+src/sound.sh	PipeWire no longer runs from boot: $SOUND_SV stopped and removed
+src/sound.sh	PipeWire no longer starts WirePlumber or its PulseAudio server itself (the links spark-shell made are gone)
+src/sound.sh	PipeWire runs from boot ($SOUND_SV)
+src/sound.sh	PipeWire runs from boot ($SOUND_SV); the one running now stays until it ends
+src/sound.sh	PipeWire starts $_who itself ($SOUND_PW_CONF)
+src/sound.sh	PipeWire starts $_who itself: link$_want into $SOUND_PW_CONF
+src/sound.sh	PipeWire's ALSA links and your audio membership removed, as spark-shell made them (sudo)
+src/sound.sh	PipeWire's links in $SOUND_PW_CONF removed, as spark-shell made them
+src/sound.sh	add $_me to the $_g group: the screen's brightness opens to you (sudo)
+src/sound.sh	add $_me to the audio group: the sound devices open to you (sudo)
+src/sound.sh	gpasswd could not take $_me out of $_g -- spark-shell off desktop again
+src/sound.sh	gpasswd could not take $_me out of audio -- spark-shell off desktop again
+src/sound.sh	i2c-dev loaded
+src/sound.sh	load i2c-dev now, for a screen's brightness over DDC/CI (sudo)
+src/sound.sh	remove $BAR_ASOUNDRC: PipeWire picks the output now
+src/sound.sh	the brightness
+src/sound.sh	the link $SOUND_PW_CONF/${_e##*/} failed -- spark-shell on desktop again
+src/sound.sh	the links in /$SOUND_CONF failed -- spark-shell on desktop again
+src/sound.sh	the links in /$SOUND_CONF stay -- spark-shell off desktop again
+src/sound.sh	the sound
+src/sound.sh	usermod could not add $_me to $_g -- spark-shell on desktop again
+src/sound.sh	usermod could not add $_me to audio -- spark-shell on desktop again
+src/sound.sh	your video and i2c memberships removed, as spark-shell added them (sudo)
+src/sparkbar.sh	$SPARKBAR_BIN, the sha256 $_sbr pins
+src/sparkbar.sh	$_sbr is not signed by a key in allowed-signers: spark-bar not installed
+src/sparkbar.sh	$_sbr pins no spark-bar: sway's bar draws the bar
 src/sparkbar.sh	a full-screen window covers the bar: it takes no keys there
+src/sparkbar.sh	could not fetch spark-bar for $_sbr -- spark-shell on desktop again
+src/sparkbar.sh	could not write $SPARKBAR_BIN -- spark-shell on again
+src/sparkbar.sh	curl is not installed: spark-bar cannot be fetched (spark-shell on installs it)
+src/sparkbar.sh	fetch spark-bar for $_sbr and check its sha256
+src/sparkbar.sh	no release to fetch it from (SPARK_SHELL_DIALOG_URL=none): sway's bar draws the bar
+src/sparkbar.sh	no spark-bar built for $(uname -m) yet: sway's bar draws the bar
+src/sparkbar.sh	spark-bar ended and removed ($SPARKBAR_BIN)
+src/sparkbar.sh	spark-bar for $_sbr
+src/sparkbar.sh	spark-bar installed for $_sbr ($SPARKBAR_BIN), sha256 checked
+src/sparkbar.sh	start the bar for this session, through sway as at login
+src/sparkbar.sh	sway did not start the bar -- it starts at the next login
+src/sparkbar.sh	the bar runs for this session now
 src/sparkbar.sh	the bar takes no keys here: spark-bar is not running (spark-shell on desktop)
+src/sparkbar.sh	the spark-bar fetched for $_sbr is not the one the tree pins: not installed
+src/sparkbar.sh	this clone is past its release: spark-bar comes with the next tag; sway's bar draws the bar
+src/storage.sh	let $(id -un) mount and eject USB drives: /$STORAGE_RULE (polkit, sudo)
+src/storage.sh	the drives
+src/storage.sh	the native storage policy changed; it is preserved (/$STORAGE_RULE)
+src/storage.sh	the polkit rule could not be written${root_why:+: $root_why} -- spark-shell on desktop again
+src/storage.sh	the polkit rule for your drives is gone
+src/storage.sh	the polkit rule for your drives removed, as spark-shell wrote it (sudo)
+src/storage.sh	you mount and eject drives (/$STORAGE_RULE)
 src/theme.sh	$(file_named "$1") not taken: $(cat "$TMP/adopt.why")
 src/theme.sh	$(file_named "$2") not taken: $(cat "$TMP/adopt.why")
 src/theme.sh	$(file_named "$want") is empty
@@ -103,6 +680,15 @@ src/theme.sh	$1 cannot be shared: its $_txb is $(head -1 "$TMP/theme.why" | cut 
 src/theme.sh	$1 could not be exported$(store_said)
 src/theme.sh	$1 is a palette file of yours ($PALETTE_DIR/$1.env): remove the file to drop it
 src/theme.sh	$1 is a palette spark-shell ships, not a saved theme
+src/theme.sh	$THEME: Terminal.app has no spark-shell profile
+src/theme.sh	$THEME: Terminal.app's profile is not the palette's yet
+src/theme.sh	$THEME: console-colors is not the palette's
+src/theme.sh	$THEME: no line in /etc/rc.local sets it at boot
+src/theme.sh	$THEME: spark-shell-console.service does not set it at boot
+src/theme.sh	$THEME: the console uses another palette until the next boot
+src/theme.sh	$THEME: theme.env and Terminal.app's profile are current
+src/theme.sh	$THEME: theme.env and the console's palette are current
+src/theme.sh	$THEME: theme.env is not the palette's
 src/theme.sh	$_tkn not taken: $_tki$(art_media_why "$_tky")
 src/theme.sh	$_tkn not taken: ${_tky#its picture is }
 src/theme.sh	$_tkn not taken: not a file that can be read
@@ -115,6 +701,8 @@ src/theme.sh	$name is a word of spark-shell theme, so no theme can go by it
 src/theme.sh	$name kept as it was
 src/theme.sh	${WALLPAPER##*/} is the theme's own picture, which leads: it is no panel $1 beside itself
 src/theme.sh	${_trn:-it} can no longer come back
+src/theme.sh	THEME=none, but a palette is still set at boot
+src/theme.sh	THEME=none, but theme.env is here
 src/theme.sh	a theme's name is letters and digits
 src/theme.sh	animation takes one word
 src/theme.sh	clock takes on or off
@@ -138,8 +726,10 @@ src/theme.sh	family takes one word: stone, star or banner
 src/theme.sh	list takes no word
 src/theme.sh	loop $1 takes an MP4, or none
 src/theme.sh	motion takes one word: on or off
+src/theme.sh	na (THEME unset: the palette stays as it is -- spark-shell theme NAME)
 src/theme.sh	no look before this one in the last ten
 src/theme.sh	no theme of yours named $_rnf
+src/theme.sh	none: the console's and the terminal's default colors
 src/theme.sh	not changed: $_tfw
 src/theme.sh	one wallpaper at a time: spark-shell theme wallpaper X
 src/theme.sh	pair takes a theme in the other light, or none
@@ -156,7 +746,57 @@ src/theme.sh	show takes no word
 src/theme.sh	text takes a size, 6 to 40, bigger, smaller or theme
 src/theme.sh	the downloads folder cannot take $1.spark-theme
 src/theme.sh	the look could not be made$(store_said)
+src/theme.sh	the moving wallpaper is on: $(motion_names | grep -c '') wallpapers move
 src/theme.sh	the picture's colors could not be read: $(head -1 "$TMP/store.why")
 src/theme.sh	the pointer is ${_tpv:-default}, but the theme could not keep it$(store_said)
 src/theme.sh	transparency takes a percent, 0 to 50, or more or less
+src/voice.sh	$_vir is not signed by a key in allowed-signers: spark-ear not installed
+src/voice.sh	$_vir pins no spark-ear
+src/voice.sh	could not fetch the $1 -- spark-shell on desktop again
+src/voice.sh	could not fetch the rewriting model -- spark-shell on desktop again
+src/voice.sh	curl is not installed: the ear cannot be fetched (spark-shell on installs it)
+src/voice.sh	dictation stopped
+src/voice.sh	fetch spark-ear for $_vir and its models (sherpa-onnx 2.0.1, English, $(size_mb "$VOICE_SIZE"): the words as you speak, their punctuation, and the line read again at the end), the sha256 of each checked
+src/voice.sh	na ($_cvr pins no spark-ear)
+src/voice.sh	na (VOICE=no)
+src/voice.sh	na (no desktop)
+src/voice.sh	na (no spark-ear built for $(uname -m) yet)
+src/voice.sh	na (this clone is past its release)
+src/voice.sh	no release to fetch from (SPARK_SHELL_DIALOG_URL=none)
+src/voice.sh	no spark-ear built for $(uname -m) yet
+src/voice.sh	not the spark-ear $_cvr pins
+src/voice.sh	spark-ear and its models ($VOICE_DIR)
+src/voice.sh	spark-ear and its models installed ($VOICE_DIR), sha256 checked
+src/voice.sh	spark-ear and its models, as pinned ($VOICE_DIR)
+src/voice.sh	the $1
+src/voice.sh	the $1 fetched is not the one spark-shell pins: not installed
+src/voice.sh	the engine is missing
+src/voice.sh	the engine or a model is not the one spark-shell pins now
+src/voice.sh	the engine's library did not unpack
+src/voice.sh	the model did not unpack
+src/voice.sh	the punctuation model did not unpack
+src/voice.sh	the punctuation model is missing
+src/voice.sh	the rewriting model
+src/voice.sh	the rewriting model fetched is not the one spark-shell pins: not installed
+src/voice.sh	the rewriting model is missing
+src/voice.sh	this clone is past its release: the ear comes with the next tag
 src/voice.sh	voice: the focus left %s (now %s): nothing more is typed\n
+src/voice.sh	your engine: $VOICE_ENGINE
+src/winpad.sh	$WINPAD_BIN, the sha256 $_pdr pins
+src/winpad.sh	$_pdr is not signed by a key in allowed-signers: spark-winpad not installed
+src/winpad.sh	$_pdr pins no spark-winpad: Super+minus brings back the window minimized last
+src/winpad.sh	could not fetch spark-winpad for $_pdr -- spark-shell on desktop again
+src/winpad.sh	could not write $WINPAD_BIN -- spark-shell on again
+src/winpad.sh	curl is not installed: spark-winpad cannot be fetched (spark-shell on installs it)
+src/winpad.sh	fetch spark-winpad for $_pdr and check its sha256
+src/winpad.sh	no release to fetch it from (SPARK_SHELL_DIALOG_URL=none)
+src/winpad.sh	no spark-winpad built for $(uname -m) yet: Super+minus brings back the window minimized last
+src/winpad.sh	spark-winpad for $_pdr
+src/winpad.sh	spark-winpad installed for $_pdr ($WINPAD_BIN), sha256 checked
+src/winpad.sh	start the pad again: it was started before the bar, and knows nothing of it
+src/winpad.sh	start the pad for this session, through sway as at login
+src/winpad.sh	sway did not start the pad -- it starts at the next login
+src/winpad.sh	the pad runs for this session now
+src/winpad.sh	the pad started again, after the bar: it stands on it and takes a drop there
+src/winpad.sh	the spark-winpad fetched for $_pdr is not the one the tree pins: not installed
+src/winpad.sh	this clone is past its release: spark-winpad comes with the next tag

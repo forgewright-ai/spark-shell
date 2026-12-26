@@ -1,6 +1,6 @@
 {
   "title": "firewall",
-  "state": "off",
+  "state": "on",
   "rows": [
     {
       "id": "firewall:25b65d7a300d4b8e7eaca145c324a469d3edf2598431f51aed39f77c58f02701",
@@ -9,7 +9,7 @@
       "columns": [],
       "tool": null,
       "switch": {
-        "on": false,
+        "on": true,
         "turn_on": {
           "name": "firewall_enable",
           "arguments": {
@@ -70,28 +70,84 @@
     {
       "id": "firewall:25b65d7a300d4b8e7eaca145c324a469d3edf2598431f51aed39f77c58f02701:inbound",
       "text": "inbound",
-      "columns": [
-        "blocked"
-      ],
+      "columns": [],
       "tool": null,
       "more": [],
-      "row_kind": "fact"
+      "row_kind": "choice",
+      "step": {
+        "values": [
+          {
+            "shown": "blocked",
+            "sent": "drop",
+            "tool": {
+              "name": "firewall_defaults",
+              "arguments": {
+                "target": "firewall:25b65d7a300d4b8e7eaca145c324a469d3edf2598431f51aed39f77c58f02701",
+                "inbound": "drop",
+                "outbound": "accept"
+              }
+            }
+          },
+          {
+            "shown": "allowed",
+            "sent": "accept",
+            "tool": {
+              "name": "firewall_defaults",
+              "arguments": {
+                "target": "firewall:25b65d7a300d4b8e7eaca145c324a469d3edf2598431f51aed39f77c58f02701",
+                "inbound": "accept",
+                "outbound": "accept"
+              }
+            }
+          }
+        ],
+        "at": 0,
+        "kind": "pick"
+      }
     },
     {
       "id": "firewall:25b65d7a300d4b8e7eaca145c324a469d3edf2598431f51aed39f77c58f02701:outbound",
       "text": "outbound",
-      "columns": [
-        "allowed"
-      ],
+      "columns": [],
       "tool": null,
       "more": [],
-      "row_kind": "fact"
+      "row_kind": "choice",
+      "step": {
+        "values": [
+          {
+            "shown": "blocked",
+            "sent": "drop",
+            "tool": {
+              "name": "firewall_defaults",
+              "arguments": {
+                "target": "firewall:25b65d7a300d4b8e7eaca145c324a469d3edf2598431f51aed39f77c58f02701",
+                "outbound": "drop",
+                "inbound": "drop"
+              }
+            }
+          },
+          {
+            "shown": "allowed",
+            "sent": "accept",
+            "tool": {
+              "name": "firewall_defaults",
+              "arguments": {
+                "target": "firewall:25b65d7a300d4b8e7eaca145c324a469d3edf2598431f51aed39f77c58f02701",
+                "outbound": "accept",
+                "inbound": "drop"
+              }
+            }
+          }
+        ],
+        "at": 1,
+        "kind": "pick"
+      }
     },
     {
       "id": "firewall:25b65d7a300d4b8e7eaca145c324a469d3edf2598431f51aed39f77c58f02701:add",
       "text": "add a rule",
       "columns": [],
-      "group": "rules",
+      "group": null,
       "tool": {
         "name": "firewall_rule",
         "arguments": {

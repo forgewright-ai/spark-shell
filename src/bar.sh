@@ -458,31 +458,25 @@ bar_fact_bt() {
         off) bar_sign "$BAR_BT_OFF" bt bt-off; bar_fact bluetooth "$_bg" '' 0 off "$(tl 'bluetooth off')" ;;
     esac
 }
-# the radios as the kernel's rfkill has them: a line TYPE BLOCKED each, blocked 1 by software or by the machine's own key
-bar_rfkill() {
-    for _rk in "$BAR_SYS"/class/rfkill/rfkill*; do
-        [ -r "$_rk/type" ] || continue
-        _rkb=0; [ "$(cat "$_rk/soft" 2>/dev/null)" != 1 ] && [ "$(cat "$_rk/hard" 2>/dev/null)" != 1 ] || _rkb=1
-        printf '%s %s\n' "$(cat "$_rk/type" 2>/dev/null)" "$_rkb"
+bar_wifi_radio() {   # -> all (every radio blocked), off (the wi-fi radio blocked), or on: rfkill's state, read and never set
+    _brw=on; _bra=all; _brn=''
+    for _brk in "$BAR_SYS"/class/rfkill/rfkill*; do
+        [ -e "$_brk/type" ] || continue; _brn=1
+        if [ "$(cat "$_brk/soft" 2>/dev/null)" = 1 ] || [ "$(cat "$_brk/hard" 2>/dev/null)" = 1 ]; then
+            [ "$(cat "$_brk/type" 2>/dev/null)" != wlan ] || _brw=off
+        else _bra=''; fi
     done
-    return 0
-}
-bar_wifi_radio() {   # -> plane (every radio blocked, wi-fi and another), off (the wi-fi radio blocked, or NetworkManager's off) or on
-    _wr=$(bar_rfkill | awk '$1 == "wlan" { w++; wb += $2 } NF && $1 != "wlan" { o++; ob += $2 }
-        END { if (w && wb == w) print (o && ob == o) ? "plane" : "off" }')
-    if [ -n "$_wr" ]; then echo "$_wr"
-    elif command -v nmcli >/dev/null 2>&1 && [ "$(LC_ALL=C nmcli -t radio wifi 2>/dev/null)" = disabled ]; then echo off
-    else echo on; fi
+    if [ -n "$_brn" ] && [ -n "$_bra" ]; then echo all; else echo "$_brw"; fi
 }
 bar_wifi_sign() { _wfi=wifi; [ "$1" -ge 67 ] 2>/dev/null || _wfi=wifi-fair; [ "$1" -ge 34 ] 2>/dev/null || _wfi=wifi-weak; }   # bar_wifi_sign PERCENT -> _wfi, the icon: three bands from 67, two from 34, the tip alone below (the dialog's signal.rs reads these numbers)
 bar_fact_wifi() {   # wifi: its signal a level the bar reads and cannot set, and its icon's bands lit by it; off, with no level, while it is not connected
     wifi=$(bar_wifi_pct)
     if [ -n "$wifi" ]; then
         bar_wifi_sign "${wifi%% *}"; bar_sign "$BAR_WIFI" wi-fi "$_wfi"; bar_fact wifi "$_bg" '' 0 ok "$(tl 'wifi %s%%' "${wifi%% *}")" "${wifi%% *}"
-    elif [ -n "$(bar_wireless)" ] || bar_rfkill | grep -q '^wlan '; then   # off: the fan hollow; every radio off: the plane; on with no network: no band lit
+    elif [ -n "$(bar_wireless)" ]; then
         case $(bar_wifi_radio) in
-            plane) bar_sign "$BAR_WIFI" wi-fi plane; bar_fact wifi "$_bg" '' 0 off "$(tl 'every radio off')" ;;
-            off) bar_sign "$BAR_WIFI" wi-fi wifi-off; bar_fact wifi "$_bg" '' 0 off "$(tl 'wifi off')" ;;
+            all) bar_sign "$BAR_WIFI" wi-fi plane; bar_fact wifi "$_bg" '' 0 off "$(tl 'wi-fi off')" ;;
+            off) bar_sign "$BAR_WIFI" wi-fi wifi-off; bar_fact wifi "$_bg" '' 0 off "$(tl 'wi-fi off')" ;;
             *) bar_sign "$BAR_WIFI" wi-fi wifi-none; bar_fact wifi "$_bg" '' 0 off "$(tl 'wifi not connected')" ;;
         esac
     fi
@@ -650,10 +644,7 @@ bar_line() {   # -> a refresh's JSON array: the facts for spark's bar, the block
     if [ -n "$wifi" ]; then
         bar_add "$(bar_block wifi name "$(bar_span "$HEX_ACCENT" "$k_wifi")" "$_kw" "$(tl 'wifi %s%%' "${wifi%% *}")" 6)"
         bar_add "$(bar_block wifi gauge "$(bar_gauge "${wifi%% *}" 0)" 5 "$(tl 'wifi %s%%' "${wifi%% *}")")"
-    elif [ -n "$(bar_wireless)" ] || bar_rfkill | grep -q '^wlan '; then
-        case $(bar_wifi_radio) in plane) _wl=$(tl 'every radio off') ;; off) _wl=$(tl 'wifi off') ;; *) _wl=$(tl 'wifi not connected') ;; esac
-        bar_add "$(bar_block wifi name "$(bar_span "$HEX_MUTED" "$k_wifi")" "$_kw" "$_wl")"
-    fi
+    elif [ -n "$(bar_wireless)" ]; then bar_add "$(bar_block wifi name "$(bar_span "$HEX_MUTED" "$k_wifi")" "$_kw" "$(tl 'wifi not connected')")"; fi
     bar_group
     # sound
     bar_audio output

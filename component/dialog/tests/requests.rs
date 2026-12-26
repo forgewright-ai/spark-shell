@@ -207,7 +207,7 @@ fn a_fill_carries_one_tool_without_implicit_selected_context() {
 
 #[test]
 fn a_step_of_a_dead_or_unready_provider_a_persons_step_and_a_path_step_are_never_found_by_meaning() {
-    let (mut app, _, _) = app_with(&["output", "files", "wifi", "bt", "tools"]);
+    let (mut app, _, _) = app_with(&["output", "files", "wifi", "bluetooth", "tools"]);
     let tool = |name: &str, schema: Value, person: bool| spark_dialog::model::Tool {
         description: "d".into(),
         output_schema: None,

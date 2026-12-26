@@ -183,7 +183,7 @@ class Operations(unittest.TestCase):
         # v0.179 to v0.183 (VM, a saved key the network no longer takes): NetworkManager gave the network up after
         # 4 seconds, the page waited 20 and said "the native Wi-Fi state did not confirm the request"; iwd's own
         # answer was passed on as "the native Wi-Fi service did not confirm the request"
-        told = r"^the selected network did not connect \(a changed password, or out of reach\?\)$"
+        told = r"^did not connect -- a changed password, or out of range\?$"
         gone = wifi.Refused("the native Wi-Fi service did not confirm the request", "unconfirmed",
                             "org.freedesktop.DBus.Error.UnknownObject")
         def unjoined(native, state):

@@ -105,7 +105,7 @@ family_problems() {   # -> FILE<tab>why for each family file this spark-shell re
 }
 check_art() {   # the family files are read; a refused one is named, never half used
     command -v jq >/dev/null 2>&1 || { chk art ok "na (no jq)"; return; }
-    family_problems > "$TMP/art.refused"
+    in_english family_problems > "$TMP/art.refused"   # its reasons in English: check's record is English (#514)
     if [ -s "$TMP/art.refused" ]; then
         IFS="$TAB" read -r _caf _caw < "$TMP/art.refused"
         chk art warn "${_caf##*/} is not read: $_caw$([ "$(grep -c '' "$TMP/art.refused")" -lt 2 ] || printf ' (and %s more)' "$(($(grep -c '' "$TMP/art.refused") - 1))")" "correct or remove $_caf"

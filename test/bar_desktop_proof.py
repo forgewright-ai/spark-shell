@@ -2150,7 +2150,7 @@ def behavior(d):
     # what opens
     dialog = "--config %s/.config/foot/dialog.ini --app-id spark-dialog -e %s dialog" % (d.home, d.shell_path)
     changes, got = len(d.log()), []
-    doors = (("volume.pct", "output"), ("microphone.name", "microphone"), ("wired.name", "lan"), ("bluetooth.name", "bt"), ("wifi.name", "wifi"), ("battery.text", "bat"), ("time.text", "clock"),
+    doors = (("volume.pct", "output"), ("microphone.name", "microphone"), ("wired.name", "wired"), ("bluetooth.name", "bluetooth"), ("wifi.name", "wifi"), ("battery.text", "power"), ("time.text", "clock"),
              ("notifications.name", "notifications"), ("menu", ""))
     for ident, section in doors:
         n = len(d.opened())
@@ -2158,7 +2158,7 @@ def behavior(d):
         got.append((ident, (settle(lambda: d.opened()[n:], 8) or ["nothing opened"])[-1], dialog + (" " + section if section else "")))
     d.away()
     ok(all(found == wanted for _, found, wanted in got) and len(d.opened()) == len(doors) and len(d.log()) == changes,
-       "pointer: out's number opens the dialog's output section, the mic's sign microphone, and the wire, bluetooth, wifi, the battery, the time and the notifications each their own; the menu opens home, with no section; no sound is changed",
+       "pointer: out's number opens the dialog's output section, the mic's sign microphone, and the wire, bluetooth, wifi, the time and the notifications each their own, the battery power, where it is a group; the menu opens home, with no section; no sound is changed",
        [g for g in got if g[1] != g[2]] or (d.opened(), d.log()[changes:]))
     # the keyboard's layout, switched in place. The shell switches a layout only where every keyboard under an identifier has
     # one, for a sway asked to switch a keyboard with no keymap ends; the proof's lasting keyboard has none, and all
@@ -2622,7 +2622,7 @@ def states(d):
             d.machine("class/rfkill/rfkill%d/soft" % n, "1\n" if soft else "0\n")
             d.machine("class/rfkill/rfkill%d/hard" % n, "0\n")
     radio_said = {}
-    for state, blocked, word in (("wifi-none", (False, False), tl("wifi not connected")), ("wifi-off", (True, False), tl("wifi off")), ("plane", (True, True), tl("every radio off"))):
+    for state, blocked, word in (("wifi-none", (False, False), tl("wifi not connected")), ("wifi-off", (True, False), tl("wi-fi off")), ("plane", (True, True), tl("wi-fi off"))):
         radios(*blocked)
         icon = next((m.get("icon") for m in d.line()[1:] if m.get("name") == "wifi"), None)
         drawn = d.told(lambda s, w=word: s.named("wifi.name") == w, "the bar to say %s" % word)

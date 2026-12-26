@@ -51,11 +51,11 @@ bat_warn() {   # bat_warn "PERCENT STATUS SECONDS", the machine's level as bat_m
     [ "$2" = Discharging ] || return 0
     if [ "$1" -le 5 ] && [ "$_bwl" != 5 ]; then
         echo 5 > "$_bwf"
-        notify_send --critical x-spark-shell.battery "$(tl 'Battery at %s percent: plug in or save your work' "$1")" "$(bat_left_said "${3:-}")"
+        notify_send --critical x-spark-shell.battery "$(tl 'Battery at %d%% -- plug in or save your work' "$1")" "$(bat_left_said "${3:-}")"
         bat_log "warned at 5 percent" "$1"
     elif [ "$1" -le 15 ] && [ -z "$_bwl" ]; then
         echo 15 > "$_bwf"
-        notify_send --replaces x-spark-shell.battery "$(tl 'Battery at %s percent' "$1")" "$(bat_left_said "${3:-}")"
+        notify_send --replaces x-spark-shell.battery "$(tl 'Battery at %d%%' "$1")" "$(bat_left_said "${3:-}")"
         bat_log "warned at 15 percent" "$1"
     fi
 }
@@ -140,8 +140,8 @@ bat_end_run() {
     bat_log "countdown started: shuts down in $BATTERY_END_COUNT s" "${_bem%% *}"
     if [ -n "${WAYLAND_DISPLAY:-}" ] && command -v notify-send >/dev/null 2>&1; then
         { _bea=$(notify-send -a spark-shell -u critical -h "string:$NOTIFY_STANDS_FOR:x-spark-shell.battery" -h "string:$NOTIFY_S1:1" -c x-spark-shell.battery \
-              -A "cancel=$(tl 'cancel')" -- "$(tl 'Battery at %s percent: shutting down at %s' "${_bem%% *}" "$(date -d "@$_bed" +%H:%M:%S 2>/dev/null)")" \
-              "$(tl 'Plug in to keep it on, or cancel.')" 2>/dev/null); [ "$_bea" != cancel ] || : > "$_bek"; } </dev/null >/dev/null 2>&1 &
+              -A "cancel=$(tl 'cancel')" -- "$(tl 'Battery at %d%% -- shutting down at %s' "${_bem%% *}" "$(date -d "@$_bed" +%H:%M:%S 2>/dev/null)")" \
+              "$(tl 'Plug in to keep it on, or select cancel')" 2>/dev/null); [ "$_bea" != cancel ] || : > "$_bek"; } </dev/null >/dev/null 2>&1 &
     fi
     while :; do
         _bem=$(bat_machine)
@@ -151,13 +151,13 @@ bat_end_run() {
         bat_fresh
         if [ "${BATTERY_SHUTDOWN:-yes}" = no ]; then   # turned off on the power page while it counts
             rm -f "$(bat_end_pid_file)"; bat_log "countdown ended: turned off" "${1:-}"
-            notify_send --replaces x-spark-shell.battery "$(tl 'The machine stays on')" "$(tl 'Battery at %s percent' "${1:-?}")"
+            notify_send --replaces x-spark-shell.battery "$(tl 'The computer stays on')" "$(tl 'Battery at %d%%' "${1:-0}")"
             return 0
         fi
         if [ "${2:-}" != Discharging ] || ! bat_end_due "${1:-100}" "${3:-}"; then
             rm -f "$(bat_end_pid_file)"
             if [ "${2:-}" != Discharging ]; then bat_log "countdown ended: $(printf %s "${2:-no battery}" | tr "[:upper:]" "[:lower:]")" "${1:-}"; else bat_log "countdown ended: above the last level" "${1:-}"; fi
-            notify_send --replaces x-spark-shell.battery "$(tl 'The machine stays on')" "$(tl 'Battery at %s percent' "${1:-?}")"
+            notify_send --replaces x-spark-shell.battery "$(tl 'The computer stays on')" "$(tl 'Battery at %d%%' "${1:-0}")"
             return 0
         fi
         [ "$(date +%s)" -lt "$_bed" ] || break
@@ -168,7 +168,7 @@ bat_end_run() {
     _beo=$(power_now shutdown 2>&1) && return 0
     bat_log "could not shut down: $(printf '%s\n' "$_beo" | tail -1)" "${1:-}"
     echo "cancelled ${1:-0}" > "$_bef"   # it could not: no second try until it charged
-    notify_send --s1 x-spark-shell.battery "$(tl 'The machine could not shut down')" "$(printf '%s\n' "$_beo" | tail -1)"
+    notify_send --s1 x-spark-shell.battery "$(tl 'The computer could not shut down')" "$(printf '%s\n' "$_beo" | tail -1)"
 }
 bat_switch() {   # bat_switch warning|shutdown on|off -> one line; the setting kept
     case $1:$2 in
@@ -177,7 +177,7 @@ bat_switch() {   # bat_switch warning|shutdown on|off -> one line; the setting k
         shutdown:on|shutdown:off) _bsv=yes; [ "$2" = on ] || _bsv=no; config_set BATTERY_SHUTDOWN "$_bsv" >/dev/null; BATTERY_SHUTDOWN=$_bsv
             [ "$_bsv" = yes ] || rm -f "$(bat_end_file)"
             bat_said shutdown "$2" ;;
-        *) echo "$(tl 'it takes on or off')"; return 1 ;;
+        *) echo "$(tl '%s takes on or off' "battery-$1")"; return 1 ;;
     esac
 }
 bat_said() {   # bat_said warning|shutdown on|off -> the setting said, as its row and its undo say it
@@ -191,8 +191,8 @@ panel_rows_battery() {   # the power page's battery rows, where the machine has 
     [ "$OS" != Darwin ] && [ -n "$(bat_machine)" ] || return 0
     for _brk in warning shutdown; do
         _brs=$(bat_state "$_brk"); _brn=off; [ "$_brs" = on ] || _brn=on
-        _brt=$(tl 'low battery warning'); [ "$_brk" = warning ] || _brt=$(tl 'shut down at low battery')
-        if [ "$_brs" = on ]; then printf '%s\t%s\tbattery-%s off\tbattery|%s\n' "$PANEL_DOT" "$_brt" "$_brk" "$(tl on)"
-        else printf -- '-\t%s\tbattery-%s on\tbattery|%s\n' "$_brt" "$_brk" "$(tl off)"; fi
+        _brt=$(tl 'warn at %s%%' 15); [ "$_brk" = warning ] || _brt=$(tl 'shut down at %s%%' "$BATTERY_END_FLOOR")   # named with their charge (group four)
+        if [ "$_brs" = on ]; then printf '%s\t%s\tbattery-%s off\tlow battery|%s\n' "$PANEL_DOT" "$_brt" "$_brk" "$(tl on)"
+        else printf -- '-\t%s\tbattery-%s on\tlow battery|%s\n' "$_brt" "$_brk" "$(tl off)"; fi
     done
 }

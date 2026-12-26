@@ -68,9 +68,9 @@ notify_check() {   # the notify row of check, on a desktop machine
     if ! notify_here; then chk notify warn "python3 or dbus-send is not installed, so no notification shows" "spark-shell on desktop"
     elif ! command -v notify-send >/dev/null 2>&1; then chk notify warn "notify-send is not installed, so a reminder or a drive plugged in says nothing" "spark-shell on desktop"
     elif [ -z "${WAYLAND_DISPLAY:-}" ]; then chk notify ok "the notifications show on the desktop"
-    elif ! notify_bus; then chk notify warn "$(notify_why)" "log out and in again"
+    elif ! notify_bus; then chk notify warn "$(in_english notify_why)" "log out and in again"
     elif ! python3 -I -c 'import dbus, dbus.service, gi' 2>/dev/null; then chk notify warn "python3 has no dbus or gobject module, so no notification shows" "spark-shell on desktop"
-    elif [ -n "$(notify_other)" ]; then chk notify warn "$(notify_why)" "end it, and spark-shell's own show at the next one"
+    elif [ -n "$(notify_other)" ]; then chk notify warn "$(in_english notify_why)" "end it, and spark-shell's own show at the next one"
     else _nw=''; ! notify_dnd || _nw=', do not disturb on'
         if notify_pid >/dev/null && ! notify_draws; then _nw="$_nw, in home's list alone: no spark-bar draws them here"; fi
         chk notify ok "the notifications show$_nw"; fi
@@ -81,13 +81,13 @@ storage_check() {   # the storage row of check
     else chk storage ok "udisks2 mounts and ejects drives for you"; fi
 }
 power_check() {   # the power row of check
-    if [ -z "$(power_tool)" ]; then chk power warn "$(power_why)" "spark-shell on desktop"
+    if [ -z "$(power_tool)" ]; then chk power warn "$(in_english power_why)" "spark-shell on desktop"
     elif power_sleep_here && [ -e "$STATE_DIR/power.sleep" ] && ! power_sleep_written; then chk power warn "the hooks that lock around a suspend are not as spark-shell writes them" "spark-shell on desktop"
     elif power_sleeps; then chk power ok "lock, log out, suspend, restart and shut down from the dialog"
     else chk power ok "lock, log out, restart and shut down from the dialog (this machine cannot suspend)"; fi
 }
 sound_check() {   # the sound rows of check, on a desktop machine
-    if snd_chip_silent; then _scw=$(snd_firmware_why); chk sound warn "${_scw%%"$NL"*}" "${_scw#*"$NL"}"; fi
+    if snd_chip_silent; then _scw=$(in_english snd_firmware_why); chk sound warn "${_scw%%"$NL"*}" "${_scw#*"$NL"}"; fi
     if ! command -v pipewire >/dev/null 2>&1; then
         case $(snd_tool) in
             '') chk sound warn "no audio system" "spark-shell on desktop" ;;
@@ -109,7 +109,7 @@ sound_check() {   # the sound rows of check, on a desktop machine
     _miss=$(sound_links_missing)
     [ -z "$_miss" ] || chk sound warn "ALSA programs skip PipeWire: /$SOUND_CONF lacks$_miss" "spark-shell on desktop"
     ! sound_group_needed || in_group audio "$(id -un)" || chk sound warn "$(id -un) is not in the audio group, so the sound devices stay closed" "spark-shell on desktop"
-    if _tf=$(al_theirs); then chk sound warn "$(al_theirs_said "$_tf"), so ALSA programs that use it skip PipeWire" "take the default out of it"; fi
+    if _tf=$(al_theirs); then chk sound warn "$(in_english al_theirs_said "$_tf"), so ALSA programs that use it skip PipeWire" "take the default out of it"; fi
     if pgrep -x bluealsa >/dev/null 2>&1 || pgrep -x bluealsad >/dev/null 2>&1; then chk sound warn "bluez-alsa runs beside PipeWire, and only one of them can offer Bluetooth sound" "turn one of them off"; fi
     return 0
 }
@@ -154,9 +154,19 @@ LOGIN_SUDOERS=etc/sudoers.d/spark-shell-login
 LOGIN_MARK=' #spark-shell-login#'
 LOGIN_LANGS=''   # the catalogs, beside the screen's files: it speaks the system's language (device_lang)
 for _llp in "${REPO:-.}"/lang/*.po; do [ ! -f "$_llp" ] || LOGIN_LANGS="$LOGIN_LANGS ${_llp##*/}"; done
-LOGIN_FILES="session window run device keyboard apply.py $WM_LOGIN_CONF $TERM_LOGIN_CONF screens.conf recover.jq lost$LOGIN_LANGS"
+LOGIN_FILES="session window run device keyboard apply.py $WM_LOGIN_CONF $TERM_LOGIN_CONF screens.conf recover.jq lost owner$LOGIN_LANGS"
 LOGIN_STATE=var/lib/spark-shell-login   # the login screen's own folder, its account's alone (a folder of its own: /var/lib/spark-shell is root's): the account that signed in last
 login_wanted() { [ -z "$(login_na)" ] && [ "$LOGIN" = yes ]; }
+# the login screen follows the account that set it up (#513): its name is the one line of owner, beside the files. Read as
+# data: anything but one account name reads as no record, and the next on of an account with LOGIN=yes writes its own
+login_owner() {   # -> the account the owner record names, or nothing
+    _low=$(head -c 64 "$ROOT/$LOGIN_ETC/owner" 2>/dev/null) || _low=''
+    case $_low in ''|-*|*[!A-Za-z0-9._-]*) return 0 ;; esac
+    [ "${#_low}" -le 32 ] || return 0
+    id -u "$_low" >/dev/null 2>&1 || return 0   # an account no longer here owns nothing: the next one to set it up does
+    printf '%s' "$_low"
+}
+login_mine() { _lom=$(login_owner); [ -z "$_lom" ] || [ "$_lom" = "$(id -un)" ]; }   # the font, text size and screens of the login screen are this account's to write
 login_rec() { [ -e "$ROOT/$LOGIN_ETC/$1" ]; }                       # login_rec NAME -- a record of a change spark-shell made
 login_record() { root_do touch "$ROOT/$LOGIN_ETC/$1"; }
 login_unrecord() { root_do rm -f "$ROOT/$LOGIN_ETC/$1"; }
@@ -190,6 +200,7 @@ login_render() {   # -> the screen's files in $TMP/login, from template/login in
     for f in $LOGIN_FILES config.toml sudoers login-boot; do
         if [ "$f" = screens.conf ]; then login_screens > "$TMP/login/$f"; continue; fi   # no template: the lines of your screens.conf
         if [ "$f" = lost ]; then login_lost > "$TMP/login/$f"; continue; fi   # nor here: words, in your language
+        if [ "$f" = owner ]; then _lro=$(login_owner); printf '%s\n' "${_lro:-$(id -un)}" > "$TMP/login/$f"; continue; fi
         case $f in device|keyboard|apply.py) cp "$REPO/template/login/$f" "$TMP/login/$f"; continue ;; *.po) cp "$REPO/lang/$f" "$TMP/login/$f"; continue ;; config.toml|sudoers|login-boot) _lsc=$_lrs ;; *) _lsc=$_le ;; esac
         render_sed "$_lsc" "$REPO/template/login/$f" > "$TMP/login/$f"
         if grep -q '@[A-Z_0-9]*@' "$TMP/login/$f"; then
@@ -197,6 +208,14 @@ login_render() {   # -> the screen's files in $TMP/login, from template/login in
             exit 1
         fi
     done
+    login_mine || login_keep
+}
+login_keep() {   # another account set the login screen up: its font, text size and screens stay as the files have them
+    _lkf=$(grep -m1 '^font=' "$ROOT/$LOGIN_ETC/$TERM_LOGIN_CONF" 2>/dev/null) || _lkf=''
+    if [ -n "$_lkf" ]; then
+        LKF=$_lkf awk '/^font=/ && !d { print ENVIRON["LKF"]; d = 1; next } { print }' "$TMP/login/$TERM_LOGIN_CONF" > "$TMP/login/kept" && mv "$TMP/login/kept" "$TMP/login/$TERM_LOGIN_CONF"
+    fi
+    [ ! -f "$ROOT/$LOGIN_ETC/screens.conf" ] || cp "$ROOT/$LOGIN_ETC/screens.conf" "$TMP/login/screens.conf"
 }
 # the screens' lines, word for word as spark-shell writes them in your screens.conf: the login account's sway takes no
 # other line of that file, so nothing written there by hand or by a monitor's name reaches it
@@ -213,7 +232,7 @@ login_screens_same() {   # the login screen's copy means what $TMP/login/screens
         && cmp -s "$TMP/login/screens.meant" "$TMP/login/screens.has"
 }
 login_screens_follow() {   # only display geometry, never an account's artwork
-    login_wanted && [ -f "$ROOT/$LOGIN_ETC/sway.conf" ] || return 0
+    login_wanted && [ -f "$ROOT/$LOGIN_ETC/sway.conf" ] && login_mine || return 0   # another account's login screen keeps its screens, and says nothing
     row_part=login
     mkdir -p "$TMP/login"; login_screens > "$TMP/login/screens.conf"
     ! login_screens_same 2>/dev/null || return 0
