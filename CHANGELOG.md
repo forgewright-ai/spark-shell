@@ -1,5 +1,9 @@
 # Changelog
 
+## vnext
+
+- Changing the text size keeps the titles of open windows whole.
+
 ## v0.240
 
 - `spark-shell quiet boot on` shows GRUB's two lines for two seconds,

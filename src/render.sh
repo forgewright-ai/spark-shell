@@ -215,14 +215,17 @@ pointer_off() {   # the two spark themes are spark-shell's own: gone with the de
     [ "$MODE" = dry ] || rm -f "$POINTER_SEEN"
     [ "$_had" = 0 ] || { if [ "$MODE" = dry ]; then row would pointer "spark-white and spark-black removed from $POINTER_DIR"; else row ok pointer "spark-white and spark-black removed from $POINTER_DIR"; fi; }
 }
+reload_covered() {   # keep the wallpaper in sight while sway reads its new config
+    wall_cover; [ -z "$WALL_COVER" ] || sleep 0.25   # drawn before the reload stops sway's own
+    wm_reload >/dev/null 2>&1 || { wall_uncover; return 1; }
+    wall_uncover
+}
 desktop_reload() {   # desktop_reload [WHY] -- a running sway reads its new config (on, on desktop: the keys may have changed), under a cover so the wallpaper never goes black; WHY, its row's words
     [ "$MODE" = dry ] && return 0
     wm_session || return 0
     [ -f "$(wm_config_file)" ] || return 0
     wm_here || return 0
-    wall_cover; [ -z "$WALL_COVER" ] || sleep 0.25   # drawn before the reload stops sway's own
-    wm_reload >/dev/null 2>&1 || { wall_uncover; return 0; }
-    wall_uncover
+    reload_covered || return 0
     sparkbar_again   # spark's bar outlives a reload: started again here, it runs this spark-shell and takes what changed
     winpad_again   # the bar may have started again: a pad keeping its strip starts after it, so the new bar is not inside that strip
     # a reload gives the gaps to new workspaces only: the ones open take them now
@@ -325,6 +328,17 @@ desktop_files() {   # the desktop's renders: foot's, the dialog's, sway's, the n
     [ "$MODE" = dry ] || [ -f "$SCREENS_CONF" ] || { mkdir -p "$CONFIG_DIR" && echo '# rendered by spark-shell: the screens, as spark-shell desktop screen set them' > "$SCREENS_CONF"; }   # the template includes it
     [ "$MODE" = dry ] || [ -f "$ART_STILLS_CONF" ] || { mkdir -p "$CONFIG_DIR" && art_stills_write < /dev/null; }   # and this, the screens' own stills
     [ "$MODE" = dry ] || notify_reload   # a new look reaches the next notification, with no login
+}
+title_size() { sed -n 's/^font pango:.* //p' "$(wm_config_file)" 2>/dev/null || :; }   # the bar's font is indented
+look_files() {
+    # A live font command resizes the band, but sway keeps each open title's text buffer at its first height.
+    # Only a reload rebuilds those buffers. Wait for the new size on disk and leave the bar and pad running.
+    _old_title_size=$(title_size)
+    desktop_files
+    if [ "$MODE" = apply ] && wm_session && [ -n "$_old_title_size" ] && [ "$_old_title_size" != "$(title_size)" ]; then
+        wm_with reload_covered || write_failed desktop "$(tl '%s does not answer' sway)"
+    fi
+    apps_open_say
 }
 desktop_look_apply() {   # on and on desktop: the renders, the pointer, and a running sway reloaded when its file changed (its keys may have)
     wall_missing
