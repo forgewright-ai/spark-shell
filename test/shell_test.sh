@@ -11775,7 +11775,7 @@ if [ "$(uname -s)" != Darwin ]; then
         && ok "want: a model cannot propose a native-only time zone change, even at a terminal" || bad "want zone" "$out | $out2"
 fi
 rm -f "$HOME/.config/spark-shell/layouts/work"
-grep -q '^LOCAL_RISK="wifi_forget window_close bluetooth_pair"$' "$SRC" && grep -q 'pub const LOCAL_RISK: \[&str; 3\] = \["wifi_forget", "window_close", "bluetooth_pair"\];' "$REPO/component/dialog/src/app.rs" \
+grep -q '^LOCAL_RISK="wifi_forget window_close bluetooth_pair printers_add"$' "$SRC" && grep -q 'pub const LOCAL_RISK: \[&str; 4\] = \["wifi_forget", "window_close", "bluetooth_pair", "printers_add"\];' "$REPO/component/dialog/src/app.rs" \
     && ok "the shell and the dialog hold one list of risky steps" || bad "risk lists" "$(grep -n LOCAL_RISK "$SRC" "$REPO/component/dialog/src/app.rs")"
 _rk=$(. "$REPO/src/rows.sh"; . "$REPO/src/ask.sh"
     step_risky wifi forget wifi:x || echo 'wifi forget'; step_risky wifi address net:x || echo 'wifi address'
