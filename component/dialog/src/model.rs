@@ -296,14 +296,12 @@ impl Step {
 
     /// Where a step down (`up` false) or up goes from the value in use: the value beside it; from a size's auto
     /// ("auto 12", in any language: its last word), the size beside auto's own, 11 or 13, so the step changes the
-    /// size. None at an end.
+    /// size. None at an end: auto 40 has no size above it, and its step up does nothing (it fell to the list's 6).
     pub fn beside(&self, up: bool) -> Option<usize> {
         let auto = self.values.get(self.at).filter(|v| v.sent == "auto").and_then(|v| v.shown.rsplit(' ').next());
         if let Some(n) = auto.and_then(|s| s.trim().parse::<i64>().ok()) {
             let want = (if up { n + 1 } else { n - 1 }).to_string();
-            if let Some(i) = self.values.iter().position(|v| v.sent == want) {
-                return Some(i);
-            }
+            return self.values.iter().position(|v| v.sent == want);
         }
         if up {
             Some(self.at + 1).filter(|i| *i < self.values.len())
@@ -1013,6 +1011,36 @@ mod tests {
                 "{auto}"
             );
         }
+    }
+
+    /// Home's size row walked as a person steps it (December, the size answer): from auto N one size each way, a
+    /// number one size each way, auto again from the list's start, and nothing past either end, auto 40 included.
+    #[test]
+    fn home_size_row_steps() {
+        let row = |auto: i64, at: usize| {
+            let values: Vec<String> = std::iter::once(format!(r#"{{"shown":"auto {auto}","sent":"auto"}}"#))
+                .chain((6..41).map(|n| format!(r#"{{"shown":"{n}","sent":"{n}"}}"#)))
+                .collect();
+            let text = format!(
+                r#"{{"rows":[{{"id":"home:row:size","step":{{"values":[{}],"at":{at},"set":{{"name":"home_size","arguments":{{}}}},"key":"size","kind":"look","look":"size"}}}}]}}"#,
+                values.join(",")
+            );
+            rows(&text).unwrap().rows[0].step.clone().unwrap()
+        };
+        let sent = |st: &Step, up: bool| st.beside(up).map(|i| st.values[i].sent.clone());
+        let at = |st: &Step, v: &str| st.values.iter().position(|x| x.sent == v).unwrap();
+        let auto12 = row(12, 0);
+        assert_eq!((sent(&auto12, false), sent(&auto12, true)), (Some("11".into()), Some("13".into())), "auto 12");
+        let thirteen = row(12, at(&auto12, "13"));
+        assert_eq!((sent(&thirteen, false), sent(&thirteen, true)), (Some("12".into()), Some("14".into())), "13");
+        let six = row(12, at(&auto12, "6"));
+        assert_eq!(sent(&six, false), Some("auto".into()), "6: auto is the list's start");
+        assert_eq!(sent(&row(12, 0), false).as_deref(), Some("11"));
+        assert_eq!(sent(&row(40, 0), true), None, "auto 40: nothing above it");
+        assert_eq!(sent(&row(6, 0), false), None, "auto 6: nothing below it");
+        let forty = row(12, at(&auto12, "40"));
+        assert_eq!(sent(&forty, true), None, "40: the end");
+        assert_eq!(auto12.call_at(at(&auto12, "13")).map(|c| c.name), Some("home_size".into()));
     }
 
     /// A desktop key row keeps its group in English in every language (December review, dialog-rest-3): help finds

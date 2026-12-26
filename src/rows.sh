@@ -421,7 +421,7 @@ tool_spec_system() {   # the notifications, storage, power and bar tools
 }
 tool_spec_home() {   # home's tools (v0.193): its apps, its search and what the composer offers
     case $1 in
-        home_size)         _ts=home _ta=size _tp=size _tk='auto|bigger|smaller|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40' _th='' _tt='home size SIZE' _td='Home one size bigger or smaller, a text size from 6 to 40, or auto: the text size. Home takes it the next time it opens.' ;;
+        home_size)         _ts=home _ta=size _tp=size _tk='auto|bigger|smaller|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40' _th='' _tt='home size SIZE' _td='Home one size bigger or smaller, a text size from 6 to 40, or auto: the text size.' ;;
         home_show)         _ts=home _ta=view _tp=to _tk='icons|names|theme' _th='' _tt='home show TO' _td='Home shows each app by its icon and name (the default) or by its name alone; theme follows the theme again.' ;;
         home_spacing)      _ts=home _ta=spacing _tp=to _tk='none|groups|rows|theme' _th='' _tt='home spacing SET' _td='The space around the apps in home where they show icons: none, around the categories (groups, the default), or between the apps too (rows).' ;;
         home_semantic)     _ts=home _ta=semantic _tp=state _tk='on|off' _th='' _tt='home semantic STATE' _td='Search by meaning: with spark, home ranks its rows by what you mean (on, the default), or by the words alone (off).' ;;

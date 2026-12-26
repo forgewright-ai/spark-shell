@@ -2,8 +2,10 @@
 
 ## vnext
 
-- Home set to a text size of its own keeps that size while it is open
-  and the text size changes.
+- Home is always at home's size, open or opened again, and a step on
+  home's size shows at once. At auto 40, a step up does nothing.
+- An update sets home's size back to auto once, as a size could be set
+  there unseen. Set it again in settings / home / size.
 
 ## v0.239.1
 

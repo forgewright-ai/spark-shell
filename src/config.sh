@@ -445,6 +445,17 @@ config_renamed() {   # -> the config's lines, the pad's settings by their WINPAD
         /^PAD_(PLACE|WIDTH|SIDE_WIDTH|HEIGHT|VIEW|BAND)=/ { k = $0; sub(/=.*/, "", k); if (!(("WIN" k) in have)) print "WIN" $0; next }
         { print }' "$CONFIG" "$CONFIG"
 }
+home_size_auto_once() {   # spark-shell on, once: home's own size back to auto. Before v0.241 a step on home's size row showed
+    # nothing until home opened again, so a number there could be set unseen; the bar's showed at once and stays. The record
+    # is written before the reset, so an on that stops after it and runs again leaves a size chosen in between, as every later
+    # on does; a fresh install writes the record and changes nothing
+    [ "$MODE" != dry ] || return 0
+    _hsa=$STATE_DIR/home-size-auto.once
+    [ ! -e "$_hsa" ] || return 0
+    mkdir -p "$STATE_DIR" && : > "$_hsa" || return 0
+    [ -f "$CONFIG" ] && grep -q '^HOME_TEXT=[0-9]' "$CONFIG" || return 0
+    config_set HOME_TEXT auto; HOME_TEXT=auto; export HOME_TEXT
+}
 config_show_renames() {   # spark-shell on: the three choices a config from before #a5-cascade part b names BAR_GLYPHS, DIALOG_ICONS and
     # WINPAD_VIEW, written once as BAR_SHOW, HOME_SHOW and PAD_SHOW (icons or names) through SHOW_KEYS; the old lines go in the same write
     [ -f "$CONFIG" ] && _csr=$(grep -cE '^(BAR_GLYPHS|DIALOG_ICONS|WINPAD_VIEW)=' "$CONFIG") || return 0

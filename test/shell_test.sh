@@ -9224,7 +9224,7 @@ done
 # Home's own text size (#a5-cascade part b, Decided 1): auto follows the text size; a size of its own is the dialog's font
 _hdt=$(printf '\302\267'); _hcf=$HOME/.config/spark-shell/config; cp "$_hcf" "$H/cfg.hometext" 2>/dev/null || :; printf 'DESKTOP=sway\nFONT=DejaVu Sans Mono:size=12\n' > "$_hcf"; _ht=''
 _ht0=$(sh "$SH" home size 2>&1); [ "$_ht0" = "home size auto, 12 now $_hdt the text size" ] || _ht="$_ht [bare: $_ht0]"
-_ht1=$(sh "$SH" home size 18 2>&1); grep -qx 'HOME_TEXT=18' "$_hcf" && [ "$_ht1" = "home size 18 $_hdt Home takes it the next time it opens" ] || _ht="$_ht [18: $_ht1]"
+_ht1=$(sh "$SH" home size 18 2>&1); grep -qx 'HOME_TEXT=18' "$_hcf" && [ "$_ht1" = 'home size 18' ] || _ht="$_ht [18: $_ht1]"
 st=0; _ht2=$(sh "$SH" home size 18 2>&1) || st=$?; [ "$st" = 1 ] && [ "$_ht2" = 'home size is 18 already' ] || _ht="$_ht [again: $st $_ht2]"
 _ht3=$(sh -c 'for m in "$1"/src/*.sh; do . "$m"; done; config_load; home_font' sh "$REPO" 2>&1); [ "$_ht3" = 'DejaVu Sans Mono 18' ] || _ht="$_ht [font: $_ht3]"
 sh "$SH" home size bigger >/dev/null 2>&1; grep -qx 'HOME_TEXT=19' "$_hcf" || _ht="$_ht [bigger: $(grep HOME_TEXT "$_hcf")]"
@@ -9236,6 +9236,18 @@ st=0; sh "$SH" home size 14 >/dev/null 2>&1 || st=$?; [ "$st" = 0 ] && grep -qx 
 mcp home "$(rq 1 resources/read '{"uri":"spark-shell://home/rows"}')" "$(call 2 home_size '{"size":"16"}')"
 ans 1 | jq -r '.result.contents[0].text' | jq -e '.rows[] | select(.id == "home:row:size") | .text == "size" and .group == null and (.step.values | length) == 36 and .step.values[0].shown == "auto 12" and .step.values[.step.at].sent == "14" and .step.set == {name: "home_size", arguments: {}} and .step.key == "size"' >/dev/null 2>&1 || _ht="$_ht [row: $(ans 1 | jq -r '.result.contents[0].text' | jq -c '.rows[] | select(.id == "home:row:size")' 2>&1 | cut -c1-300)]"
 ans 2 | jq -e '.result.structuredContent.undo == {name: "home_size", arguments: {size: "14"}}' >/dev/null 2>&1 && grep -qx 'HOME_TEXT=16' "$_hcf" || _ht="$_ht [tool: $(ans 2 | cut -c1-300)]"
+# on puts home's own size back to auto once (v0.241: a step on its row showed nothing until home opened again, so a number
+# could be set unseen): the bar's number stays; the record comes with the reset, so an on that stopped after it and runs
+# again, and every later on, leaves a size set since; a fresh install changes nothing; a dry run neither
+_hsa() { sh -c 'for m in "$1"/src/*.sh; do . "$m"; done; MODE=$2; config_load; home_size_auto_once' sh "$REPO" "${1:-apply}" >/dev/null 2>&1 || :; }   # _hsa [dry]
+_hso=''; _hsr=$H/.local/state/spark-shell/home-size-auto.once; rm -f "$_hsr"; printf 'BAR_TEXT=13\n' >> "$_hcf"
+_hsa dry; [ ! -e "$_hsr" ] && grep -qx 'HOME_TEXT=16' "$_hcf" || _hso="$_hso [once dry: $(grep HOME_TEXT "$_hcf")]"
+_hsa; [ -e "$_hsr" ] && grep -qx 'HOME_TEXT=auto' "$_hcf" && grep -qx 'BAR_TEXT=13' "$_hcf" || _hso="$_hso [once: $(grep -E 'HOME_TEXT|BAR_TEXT' "$_hcf" | paste -sd' ' -)]"
+sh "$SH" home size 18 >/dev/null 2>&1 || :; _hsa; _hsa; grep -qx 'HOME_TEXT=18' "$_hcf" || _hso="$_hso [once again: $(grep HOME_TEXT "$_hcf")]"
+rm -rf "$H/hsa-new"; (XDG_CONFIG_HOME=$H/hsa-new/config; XDG_STATE_HOME=$H/hsa-new/state; export XDG_CONFIG_HOME XDG_STATE_HOME; _hsa)
+[ -e "$H/hsa-new/state/spark-shell/home-size-auto.once" ] && [ ! -e "$H/hsa-new/config/spark-shell/config" ] || _hso="$_hso [once fresh: $(find "$H/hsa-new" -type f | paste -sd' ' -)]"
+sed -i.bak '/^BAR_TEXT=13$/d' "$_hcf"; rm -f "$_hcf.bak"
+[ -z "$_hso" ] && ok "on sets home's own size back to auto once: home size 16 is auto after, bar size 13 stays; a size set after stays through an on run twice; a fresh install and a dry run change nothing" || bad "home size once" "$_hso"
 # FONT in pixels (red, #212): auto's number and a size of its own in the one unit, so the row's auto and a size agree
 printf 'DESKTOP=sway\nFONT=DejaVu Sans Mono:pixelsize=16\n' > "$_hcf"
 _hp1=$(sh -c 'for m in "$1"/src/*.sh; do . "$m"; done; config_load; home_font' sh "$REPO" 2>&1); _hp2=$(sh "$SH" home size 2>&1)
@@ -13478,9 +13490,13 @@ if [ "$(uname -s)" != Darwin ]; then
     d4=$(grep -c '^PANEL_\(MUTED\|BG\|HI\|BAND\)=[0-9a-f]\{6\}$' "$_dl" 2>/dev/null || :)
     XDG_RUNTIME_DIR=$H/run172 sh "$SH" theme text 13 >/dev/null 2>&1; d5=$(sed -n 's/^FONT=//p' "$_dl" 2>/dev/null)
     # home at a size of its own: an open home keeps it through a text size change, as a home opened after does
-    sh "$SH" home size 17 >/dev/null 2>&1; XDG_RUNTIME_DIR=$H/run172 sh "$SH" theme text 14 >/dev/null 2>&1; d9=$(sed -n 's/^FONT=//p' "$_dl" 2>/dev/null)
-    sh "$SH" home size auto >/dev/null 2>&1; XDG_RUNTIME_DIR=$H/run172 sh "$SH" theme text 13 >/dev/null 2>&1; d10=$(sed -n 's/^FONT=//p' "$_dl" 2>/dev/null)
+    sh "$SH" home size 17 >/dev/null 2>&1 || :; XDG_RUNTIME_DIR=$H/run172 sh "$SH" theme text 14 >/dev/null 2>&1; d9=$(sed -n 's/^FONT=//p' "$_dl" 2>/dev/null)
+    # a step on home's size shows in an open home at once, as the bar's does: the look file has it, no other change needed
+    XDG_RUNTIME_DIR=$H/run172 sh "$SH" home size 15 >/dev/null 2>&1 || :; d11=$(sed -n 's/^FONT=//p' "$_dl" 2>/dev/null)
+    XDG_RUNTIME_DIR=$H/run172 sh "$SH" home size auto >/dev/null 2>&1 || :; d12=$(sed -n 's/^FONT=//p' "$_dl" 2>/dev/null)
+    XDG_RUNTIME_DIR=$H/run172 sh "$SH" theme text 13 >/dev/null 2>&1; d10=$(sed -n 's/^FONT=//p' "$_dl" 2>/dev/null)
     case $d9 in ?*' 17') ok "an open home keeps home size 17 through theme text 14: the look file says home's own size" ;; *) bad "dialog look home size" "$d9" ;; esac
+    case "$d11|$d12" in ?*' 15|'?*' 14') ok "home size 15, then auto, reach an open home at once: the look file says 15, then the text size (14)" ;; *) bad "dialog look home size step" "$d11 | $d12" ;; esac
     case $d10 in ?*' 13') ok "an open home at home size auto takes theme text 13 from the look file" ;; *) bad "dialog look home auto" "$d10" ;; esac
     XDG_RUNTIME_DIR=$H/run172 sh "$SH" theme family banner >/dev/null 2>&1; d6=$(sed -n 's/^GLYPH_FAMILY=//p' "$_dl" 2>/dev/null)
     XDG_RUNTIME_DIR=$H/run172 sh "$SH" theme family stone >/dev/null 2>&1
