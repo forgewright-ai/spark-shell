@@ -10216,6 +10216,11 @@ impl App {
             _ => None,
         };
         let mut places = key_row::Places::of(crate::ui::key_groups(self, pages), |k| self.cfg.keys.label(k).to_string(), takes, enter);
+        // wallpaper's screens, lit or at rest as the page lands: Enter views the picture, in F3's word, which the key
+        // row's own mapping makes "open" elsewhere (group five, the words file)
+        if self.mode == Mode::Normal && self.picks().get(self.sel).and_then(|it| self.row_ref(it)).is_some_and(wall_screen) {
+            places.enter.word = spark_theme::lang::trc("hint", "view");
+        }
         // Enter with no word is never shown: on a fact, or with nothing lit, the key row holds no Enter (the UI/UX
         // manager, 2026-12-25)
         if rows_page && self.files_pane_view().is_none() && places.enter.word.is_empty() && places.enter.actions.is_empty() {

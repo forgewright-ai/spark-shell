@@ -389,3 +389,23 @@ fn a_windows_page_opens_on_its_workspace() {
     };
     assert_eq!(id, "window:page:workspace");
 }
+
+#[test]
+fn wallpaper_reached_from_a_theme_says_view_on_enter() {
+    let mut a = landed("a-theme", "spark-shell://theme/rows/gallery/rose-pine");
+    let at = a
+        .picks()
+        .iter()
+        .position(|it| matches!(it, Item::Folder(i) if a.folder.as_ref().unwrap().2.rows[*i].id == "theme:compositions"))
+        .unwrap();
+    (a.in_list, a.sel, a.list_keys) = (true, at, true);
+    a.hint_key(spark_dialog::app::HintKey::Enter);
+    let View::Folder(p, uri) = a.view.clone() else { panic!("{:?}", a.view) };
+    let rows = spark_dialog::model::rows(&std::fs::read_to_string(format!("{OWN}/wallpaper.json")).unwrap()).unwrap();
+    a.folder = Some((p, uri, rows));
+    a.in_list = false;
+    a.folder_opens_on();
+    a.rest_light();
+    let places = a.key_places(1).expect("the key row");
+    assert_eq!(places.enter.word, "view", "{:?}", a.hint());
+}
