@@ -346,7 +346,7 @@ class System(hc.Pages):
                     '  enable) sed -i.b "/^$2:/s#:/usr/sbin/nologin\\$#:/bin/bash#" "$HOME/passwd" ;;\n'
                     # the helper's list of the accounts that run downloaded programs, root's (here the home's) and 0644
                     '  downloads) l="$SPARK_SHELL_ROOT/var/lib/spark-shell-accounts"; mkdir -p "$l"; chmod 0755 "$l"; touch "$l/downloads"\n'
-                    '    { grep -vx "$2" "$l/downloads"; [ "$3" != on ] || echo "$2"; } > "$l/new"; mv "$l/new" "$l/downloads"; chmod 0644 "$l/downloads" ;;\n'
+                    '    { grep -v "^$2:" "$l/downloads"; [ "$3" != on ] || echo "$2:$(awk -F: -v n="$2" \'$1 == n { print $3 }\' "$HOME/passwd")"; } > "$l/new"; mv "$l/new" "$l/downloads"; chmod 0644 "$l/downloads" ;;\n'
                     'esac\necho "accounts: done"'}
         for name, text in stubs.items():
             (b / name).write_text("#!/bin/sh\n" + text + "\n")
@@ -420,10 +420,11 @@ class System(hc.Pages):
                                       if r["text"] == "run downloaded programs")
             self.assertFalse(switch("grace")["switch"]["on"])   # no list: off
             lst.mkdir(parents=True)
-            (lst / "downloads").write_text("grace\n")
+            (lst / "downloads").write_text("grace:1001\nlinus:1007\n")
             os.chmod(lst, 0o755)
             os.chmod(lst / "downloads", 0o644)
             self.assertTrue(switch("grace")["switch"]["on"])
+            # linus's line names another number: a linus removed outside home and made again starts off
             self.assertFalse(switch("linus")["switch"]["on"])
             for mode in (0o666, 0o664):   # a list others may write is no list
                 os.chmod(lst / "downloads", mode)
@@ -435,6 +436,16 @@ class System(hc.Pages):
             (lst / "downloads").rename(lst / "real")
             (lst / "downloads").symlink_to(lst / "real")
             self.assertFalse(switch("grace")["switch"]["on"])
+        # turning it on or off is a person's step: a model's call, with no local grant, is refused and changes nothing
+        with Provider(["sh", str(REPO / "spark-shell"), "provide", "accounts"], self.env) as p:
+            import mcp_client
+            mcp_client.PROTECTED.discard("accounts_downloads")   # no local grant: the call as a model's channel sends it
+            try:
+                refused = p.ask("tools/call", {"name": "accounts_downloads", "arguments": {"name": "linus", "to": "on"}})
+            finally:
+                mcp_client.PROTECTED.add("accounts_downloads")
+            self.assertTrue("error" in refused or refused.get("result", {}).get("isError"), refused)
+        self.assertNotIn("downloads linus", (self.root / "sudo.log").read_text() if (self.root / "sudo.log").exists() else "")
         # a standard account's own page: the fact, its value the catalog's on or off; nothing to set
         (self.root / "group").write_text((self.root / "group").read_text().replace("wheel:x:10:%s" % me, "wheel:x:10:"))
         with Provider(["sh", str(REPO / "spark-shell"), "provide", "accounts"], self.env) as p:

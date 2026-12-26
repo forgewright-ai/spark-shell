@@ -9,7 +9,7 @@
 ACCOUNTS_HELPER=usr/local/lib/spark-shell/accounts
 ACCOUNTS_SUDOERS=etc/sudoers.d/spark-shell-accounts
 ACCOUNTS_GROUPS=var/lib/spark-shell-accounts/groups   # the groups the helper made
-# The switch "run downloaded programs" (the security reviewer's terms A): the accounts it is on for, a name a line, in
+# The switch "run downloaded programs" (the security reviewer's terms A): the accounts it is on for, NAME:UID a line, in
 # root's list beside the groups. Only the helper writes it, and only sudo's administrators run the helper, so a standard
 # account cannot turn it on for itself. Absent: off for every account, as on every install
 ACCOUNTS_DOWNLOADS=var/lib/spark-shell-accounts/downloads
@@ -20,7 +20,10 @@ downloads_on() {   # downloads_on NAME -> 0 when the switch is on for NAME: its 
     for _dop in "$_dof" "${_dof%/*}"; do
         [ ! -L "$_dop" ] && [ -n "$(find "$_dop" -prune -user "${_doo:-0}" ! -perm -0002 ! -perm -0020 2>/dev/null)" ] || return 1
     done
-    [ -f "$_dof" ] && grep -qxF -- "$1" "$_dof" 2>/dev/null
+    # the name and its number both: an account removed outside home and made again under its name starts off
+    _dou=$(getent passwd "$1" 2>/dev/null | awk -F: -v n="$1" '$1 == n { print $3; exit }')
+    case $_dou in ''|*[!0-9]*) return 1 ;; esac
+    [ -f "$_dof" ] && grep -qxF -- "$1:$_dou" "$_dof" 2>/dev/null
 }
 accounts_admin_group() { if [ "$DISTRO" = debian ]; then echo sudo; else echo wheel; fi; }   # -> the group whose members administer: Debian's and Ubuntu's sudo, the others' wheel
 accounts_def() { _ad=$(awk -v k="$1" '$1 == k { print $2; exit }' "$ROOT/etc/login.defs" 2>/dev/null) || _ad=''; case $_ad in ''|*[!0-9]*) printf '%s\n' "$2" ;; *) printf '%s\n' "$_ad" ;; esac; }   # accounts_def KEY DEFAULT -> login.defs' number

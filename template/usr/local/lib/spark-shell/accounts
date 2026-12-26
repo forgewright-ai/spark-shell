@@ -25,8 +25,9 @@ ADMIN=@ADMIN_GROUP@
 KEPT=/var/lib/spark-shell/accounts
 MADE_DIR=/var/lib/spark-shell-accounts   # the groups made here, NAME:GID a line, readable by all: the rows offer steps on these alone
 MADE=$MADE_DIR/groups
-# the accounts that may run downloaded programs from home (the switch "run downloaded programs"), a name a line, root's
-# and readable by all: an account reads its own line and nothing more. Absent, no account may: off on every install
+# the accounts that may run downloaded programs from home (the switch "run downloaded programs"), NAME:UID a line, root's
+# and readable by all: an account reads its own line and nothing more, on only where both match (an account made again
+# under the same name starts off). Absent, no account may: off on every install
 DOWNLOADS=$MADE_DIR/downloads
 # names that bring power wherever the software that owns them is installed, now or later
 POWER=' root adm admin wheel sudo sudoers staff shadow disk kvm docker podman lxd incus incus-admin libvirt libvirt-qemu systemd-journal lpadmin netdev input tty '
@@ -169,7 +170,8 @@ seed_desktop() {   # seed_desktop NAME -- the account's own spark-shell on deskt
 nologin() { for _n in /usr/sbin/nologin /sbin/nologin /usr/bin/nologin; do [ ! -x "$_n" ] || { printf '%s\n' "$_n"; return; }; done; printf '/bin/false\n'; }
 downloads_set() {   # downloads_set NAME on|off -- NAME's line in DOWNLOADS, written whole and renamed into place
     [ "$2" = on ] || [ -e "$DOWNLOADS" ] || return 0
-    mkdir -p "$MADE_DIR" && chmod 0755 "$MADE_DIR" && { grep -vxF -- "$1" "$DOWNLOADS" 2>/dev/null || :; [ "$2" != on ] || printf '%s\n' "$1"; } > "$DOWNLOADS.new" \
+    _du=''; [ "$2" != on ] || { _du=$(getent passwd "$1" | cut -d: -f3); case $_du in ''|*[!0-9]*) return 1 ;; esac; }
+    mkdir -p "$MADE_DIR" && chmod 0755 "$MADE_DIR" && { grep -v -- "^$1:" "$DOWNLOADS" 2>/dev/null || :; [ "$2" != on ] || printf '%s:%s\n' "$1" "$_du"; } > "$DOWNLOADS.new" \
         && chmod 0644 "$DOWNLOADS.new" && mv -f "$DOWNLOADS.new" "$DOWNLOADS"
 }
 STDIN_MARK='spark-shell accounts'
