@@ -4469,7 +4469,7 @@ for _e in "$H/root/boot/loader/entries/"*.conf; do sed -i.bak 's/ splash systemd
 fedora_screen; L quiet boot on --yes >/dev/null 2>&1 || :; rm -f "$sd/bullet.png"; _b0=$(root_sums); : > "$H/log"; out=$(upd_on)
 [ "$(root_sums)" = "$_b0" ] && [ -z "$(tools_run)" ] && left_row "$out" on && ok "update_with_the_boot_screen_on (Fedora): the entries and every file as they were, no grubby, no rebuild" || bad "fedora update" "$out $(cat "$H/log")"
 # /boot/loader/entries closed to the person (grubby makes it 0700): root lists and reads it; without a password nothing is read
-gate_sudo() {   # gate_sudo PATH CLOSED OPEN -- a stand-in sudo that opens PATH (mode OPEN) for the command it runs and closes it again (CLOSED); -n answers only with $H/sudo-free, $H/sudo-refuse refuses every command
+gate_sudo() {   # gate_sudo PATH CLOSED OPEN [PATH2] -- a stand-in sudo that opens PATH (and PATH2) (mode OPEN) for the command it runs and closes them again (CLOSED); -n answers only with $H/sudo-free, $H/sudo-refuse refuses every command
     cat > "$H/lx/sudo" <<EOF
 #!/bin/sh
 echo "sudo \$*" >> "$H/sudo.log"
@@ -4477,9 +4477,9 @@ if [ "\$1" = -n ]; then [ -e "$H/sudo-free" ] || exit 1; shift; fi
 [ ! -e "$H/sudo-refuse" ] || exit 1
 [ "\$1" != -v ] || exit 0
 [ \$# -gt 0 ] || exit 0
-chmod $3 "$1"; "\$@"; rc=\$?; chmod $2 "$1"; exit \$rc
+chmod $3 "$1" ${4:+"$4"}; "\$@"; rc=\$?; chmod $2 "$1" ${4:+"$4"}; exit \$rc
 EOF
-    chmod +x "$H/lx/sudo"; chmod "$2" "$1"; export SPARK_SHELL_TEST_SUDO="$H/lx/sudo"
+    chmod +x "$H/lx/sudo"; chmod "$2" "$1" ${4:+"$4"}; export SPARK_SHELL_TEST_SUDO="$H/lx/sudo"
 }
 if [ "$(id -u)" != 0 ]; then   # root reads a closed file or folder, so these are a user's cases: CI's containers run as root, the box proves them
 # Arch: /etc/crypttab is 0600, root's. Root answers yes or no, never its text; refused means unknown, never "no disk"
@@ -4542,8 +4542,33 @@ chmod +x "$H/lx/sha256sum"
 out=$(L quiet boot on --yes 2>&1 || :); rm -f "$H/lx/sha256sum"; chmod 755 "$_gd"
 printf '%s\n' "$out" | grep -q "99_spark_shell_quiet could not be written: its sha256 is not the pinned one" && [ ! -e "$_gd/99_spark_shell_quiet" ] && [ ! -e "$_gd/99_spark_shell_quiet.spark-shell-new" ] \
     && ok "grub_part_root (Fedora): a sum from root that is not the pin: refused, the new file gone" || bad "fedora closed grub.d wrong sum" "$out $(ls -la "$_gd")"
+# Fedora with /boot/loader/entries and /etc/grub.d both root's: an update goes by kernel-words and on's GRUB sum, a person's on asks root
+fed_closed() { fedora_screen; _fe="$H/root/boot/loader/entries"; _fst=$HOME/.local/state/spark-shell; _gd="$H/root/etc/grub.d"; mkdir -p "$_gd"; gate_sudo "$_gd" 000 755 "$_fe"; }
+fed_open() { chmod 755 "$_gd" "$_fe"; }
+fed_closed; L quiet boot on --yes >/dev/null 2>&1 || :; : > "$H/sudo.log"; out=$(upd_on)
+! left_row "$out" on && [ -z "$(grep -v '^sudo -n ' "$H/sudo.log" || :)" ] \
+    && ok "fedora_update_closed: entries and /etc/grub.d root's, an update after on: no not-updated row, no password asked" || bad "fedora closed update" "$out $(cat "$H/sudo.log")"
+printf 'grub\n' >> "$_fst/boot-rebuild"; out=$(upd_on); sed -i.bak '/^grub$/d' "$_fst/boot-rebuild"
+left_row "$out" on && ok "fedora_update_closed: entries closed and a rebuild still pending: the row" || bad "fedora closed pending" "$out"
+mv "$_fst/kernel-words" "$H/kw.kept"; out=$(upd_on); mv "$H/kw.kept" "$_fst/kernel-words"
+left_row "$out" on && ok "fedora_update_closed: entries closed and no kernel-words: the row" || bad "fedora closed no words" "$out"
+fed_open; sed -i.bak 's/ splash.*$//' "$_fe/a.conf" "$_fe/b.conf"; rm -f "$_fe"/*.bak; out=$(upd_on)
+left_row "$out" on && ok "fedora_update_closed: entries readable and our words gone from them: the row" || bad "fedora open words gone" "$out $(cat "$_fe/a.conf")"
+fed_closed; printf 'QUIET_BOOT=yes\nBOOT_SCREEN=no\n' > "$HOME/.config/spark-shell/config"; yes y | head -20 | A on terminal >/dev/null 2>&1 || :
+: > "$H/sudo.log"; out=$(upd_on)
+[ -f "$_fst/kernel-words" ] && ! left_row "$out" on && [ -z "$(grep -v '^sudo -n ' "$H/sudo.log" || :)" ] \
+    && ok "fedora_update_closed: BOOT_SCREEN=no, entries closed, an update after on: no row, no password asked" || bad "fedora closed plain update" "$out $(cat "$H/sudo.log")"
+fed_open; unset SPARK_SHELL_TEST_SUDO
 unset SPARK_SHELL_TEST_SUDO
-else printf '  skipped: runs as root -- the closed crypttab and /etc/grub.d cases, 16 (root opens a closed file)\n'; fi
+else printf '  skipped: runs as root -- the closed crypttab, /etc/grub.d and boot entries cases, 21 (root opens a closed file)\n'; fi
+# off takes on's records with it (Debian, Arch)
+_fst=$HOME/.local/state/spark-shell
+screen_fixture; _fst=$HOME/.local/state/spark-shell; L quiet boot on --yes >/dev/null 2>&1 || :; _rc1=0; [ -s "$_fst/boot-grub-seen" ] || _rc1=1; L quiet boot off >/dev/null 2>&1 || :
+[ ! -e "$_fst/boot-grub-seen" ] || _rc1=2
+arch_screen; _fst=$HOME/.local/state/spark-shell; L quiet boot on --yes >/dev/null 2>&1 || :; printf 'x\n' > "$_fst/crypttab-seen"; L quiet boot off >/dev/null 2>&1 || :
+[ "$_rc1" = 0 ] && [ ! -e "$_fst/boot-grub-seen" ] && [ ! -e "$_fst/crypttab-seen" ] \
+    && ok "off: on's records (the GRUB sum, crypttab's size and time) go with the boot screen (Debian, Arch)" || bad "off records" "$_rc1 $(ls "$_fst" 2>&1)"
+
 closed_sudo() {   # a stand-in sudo that opens the entries for the command it runs; -n answers only with $H/sudo-free
     cat > "$H/lx/sudo" <<EOF
 #!/bin/sh
@@ -14081,7 +14106,7 @@ case "\$*" in
 esac
 EOF
 chmod +x "$lw_d/bin/foot" "$lw_d/bin/swaymsg"
-sed "s|@LOGIN_ETC@|$lw_etc|g" "$REPO/template/login/window" > "$lw_d/window"
+sed -e '/ #@OLD_SWAY@$/d' -e "s|@LOGIN_ETC@|$lw_etc|g" "$REPO/template/login/window" > "$lw_d/window"
 mkdir -p "/$lw_etc"
 cp "$REPO/template/login/recover.jq" "/$lw_etc/"
 cat > "/$lw_etc/run" <<EOF
@@ -14130,15 +14155,15 @@ grep -qx 'seat seat0 fallback false' "$REPO/template/login/sway.conf" && ! grep 
     && [ -n "$_lwsf" ] && [ -n "$_lwss" ] && [ "$_lwss" -lt "$_lwsf" ] && grep -qx 'swaybg -c #20242b' "$lw_d/log" \
     && ok "template/login: sway starts with no pointer and no ground; the card's --shown step gives the seat its devices and the other screens the ground, and the terminal form gets them before it opens" || bad "login one step" "$_lws1 | $(cat "$lw_d/log")"
 # sway before 1.10 clears an empty screen in gray: the window starts a black swaybg first, by pid, and --shown stops that one
-gw_d=$(tmpd); mkdir -p "$gw_d/bin"; sed -n '/^login_sway_old()/,/^}/p; /^login_gray()/,/^}/p' "$REPO/src/login.sh" > "$gw_d/fns.sh"
+gw_d=$(tmpd); mkdir -p "$gw_d/bin"; sed -n '/^login_sway_old()/,/^}/p' "$REPO/src/login.sh" > "$gw_d/fns.sh"
 gw_render() {   # gw_render VERSION-LINE -> the window as on login renders it for that sway; an empty line: sway --version fails
     mkdir -p "$gw_d/root/usr/bin"; if [ -n "$1" ]; then printf '#!/bin/sh\necho "%s"\n' "$1" > "$gw_d/root/usr/bin/sway"; else printf '#!/bin/sh\nexit 1\n' > "$gw_d/root/usr/bin/sway"; fi; chmod +x "$gw_d/root/usr/bin/sway"
-    sed "s|@LOGIN_ETC@|$lw_etc|g" "$REPO/template/login/window" > "$gw_d/window"
-    ROOT=$gw_d/root sh -c '. "$1"; ! login_sway_old || login_gray "$2"' sh "$gw_d/fns.sh" "$gw_d/window"; cat "$gw_d/window"
+    _gwe='/ #@OLD_SWAY@$/d'; ! ROOT=$gw_d/root sh -c '. "$1"; login_sway_old' sh "$gw_d/fns.sh" || _gwe='s| #@OLD_SWAY@$||; s|@LOGIN_BLACK@|000000|g'
+    sed -e "$_gwe" -e "s|@LOGIN_ETC@|$lw_etc|g" "$REPO/template/login/window" > "$gw_d/window"; cat "$gw_d/window"
 }
-_gwt=$(sed "s|@LOGIN_ETC@|$lw_etc|g" "$REPO/template/login/window"); _gwb=''
+_gwt=$(sed -e '/ #@OLD_SWAY@$/d' -e "s|@LOGIN_ETC@|$lw_etc|g" "$REPO/template/login/window"); _gwb=''
 for _gv in 'sway version 1.7' 'sway version 1.9' 'sway version 1.9-dev (based on wlroots 0.17)'; do
-    _gw=$(gw_render "$_gv"); [ "$(printf '%s\n' "$_gw" | grep -c 'black-ground.pid')" = 4 ] && [ "$_gw" != "$_gwt" ] || _gwb="$_gwb [$_gv]"
+    _gw=$(gw_render "$_gv"); [ "$(printf '%s\n' "$_gw" | grep -c 'black-ground.pid')" = 4 ] && printf '%s\n' "$_gw" | grep -q "swaybg -c \"#000000\" " && ! printf '%s\n' "$_gw" | grep -q '@[A-Z_]*@' || _gwb="$_gwb [$_gv]"
 done
 for _gv in 'sway version 1.10' 'sway version 1.11.1' 'sway version 2.0' 'sway version x' ''; do
     [ "$(gw_render "$_gv")" = "$_gwt" ] || _gwb="$_gwb [$_gv]"

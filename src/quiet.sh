@@ -358,7 +358,7 @@ fedora_state() {   # -> in (every entry carries every recorded word), gone (none
     done
     if [ "$_fout" = 0 ]; then echo in; elif [ "$_fin" = 0 ]; then echo gone; else echo theirs; fi
 }
-fedora_words_in() { case $(fedora_state) in in|theirs) return 0 ;; *) return 1 ;; esac; }   # on is done: every entry carries our words, or the person's own change of them
+fedora_words_in() { case $(fedora_state) in in|theirs) return 0 ;; unread) [ -n "$ON_UPDATE" ] ;; *) return 1 ;; esac; }   # unread (the entries root's alone): an update goes by kernel-words, which boot_quiet asked for first   # on is done: every entry carries our words, or the person's own change of them
 kwords_out() {   # kwords_out FILE WORDS... -> FILE's words, quotes apart, WORDS taken out: what must match before and after grubby
     _kf=$1; shift
     tr -s ' \t' '  ' < "$_kf" | sed 's/"/ " /g' | awk -v w=" $* " '{ o = ""; for (i = 1; i <= NF; i++) if (index(w, " " $i " ") == 0) o = o " " $i; print o }'
@@ -1034,6 +1034,7 @@ screen_put() {   # screen_put LANG WORDS FAMILY -- the theme, the GRUB lines, th
 }
 screen_back() {   # every file of the boot screen out, plymouthd.conf back: the first copy where it is as on left it, else its Theme= line alone
     if ply_alt_back; then root_do rm -rf "$ROOT/$SCREEN_DIR"; fi   # before our theme folder goes; a choice still ours keeps its files
+    rm -f "$CRYPT_SEEN" "$GRUB_SEEN"   # on's records go with what they were of
     root_do rm -f "$ROOT/$SCREEN_GRUB"
     for _sx in $(screen_extras all); do root_do rm -f "$ROOT/$_sx"; done
     if [ -n "$(marked "$ROOT/$RC_LOCAL" "$QUIET_MARK")" ]; then marked_text "$ROOT/$RC_LOCAL" "$QUIET_MARK" > "$TMP/f"; root_put "$TMP/f" "$ROOT/$RC_LOCAL"; fi

@@ -87,6 +87,7 @@ def render(out, dialog):
              "@LOGIN_ARGS@": ' --last %s --restart "%s" --shutdown "%s"' % (out / "last", power, power)}
     for name in ("sway.conf", "window", "run", "recover.jq", "device"):
         text = (REPO / "template/login" / name).read_text()
+        text = "".join(l for l in text.splitlines(True) if not l.rstrip("\n").endswith(" #@OLD_SWAY@"))   # the box's sway is 1.10 or newer
         for key, value in words.items():
             text = text.replace(key, value)
         left = re.search(r"@[A-Z_0-9]+@", text)

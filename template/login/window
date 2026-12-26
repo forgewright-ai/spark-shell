@@ -18,6 +18,9 @@ shown() {
         . /@LOGIN_ETC@/device
         device_read /@LOGIN_ETC@
         swaybg -c "#$HEX_BG" </dev/null >/dev/null 2>&1 &
+        # the black ground of a sway before 1.10, stopped once the ground above is up: its pid alone, and only a swaybg #@OLD_SWAY@
+        ( sleep 1; p=$(cat "$XDG_RUNTIME_DIR/black-ground.pid" 2>/dev/null) || exit 0; case $p in ""|*[!0-9]*) exit 0 ;; esac #@OLD_SWAY@
+          [ "$(cat "/proc/$p/comm" 2>/dev/null)" != swaybg ] || kill -TERM "$p" 2>/dev/null; rm -f "$XDG_RUNTIME_DIR/black-ground.pid" ) </dev/null >/dev/null 2>&1 & #@OLD_SWAY@
     fi
 }
 if [ "${1:-}" = --shown ]; then
@@ -32,6 +35,9 @@ if [ "${1:-}" = --watch ]; then
     swaymsg -r -t subscribe -m '["output"]' 2>/dev/null | while IFS= read -r _; do recover; done
     exit 0
 fi
+# sway before 1.10 clears an empty screen in gray: black until the card draws its own ground #@OLD_SWAY@
+rm -f "$XDG_RUNTIME_DIR/black-ground.pid" #@OLD_SWAY@
+{ swaybg -c "#@LOGIN_BLACK@" </dev/null >/dev/null 2>&1 & echo $! > "$XDG_RUNTIME_DIR/black-ground.pid"; } 2>/dev/null || : #@OLD_SWAY@
 recover
 
 # The window opens on the main screen: the one Settings > Display named
