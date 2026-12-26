@@ -3564,6 +3564,11 @@ out=$(L quiet boot off)
     && ok "quiet boot off, update-grub failing: the drop-in gone, the rebuild pending, a todo" || bad "boot off fail" "$out"
 ck=$(L check || true)
 printf '%s\n' "$ck" | grep -q '^FAIL   quiet        login loud, boot still quiet (QUIET_BOOT=no) -- spark-shell on (sudo once)$' && ok "check: a pending rebuild is a FAIL" || bad "check pending" "$(printf '%s\n' "$ck" | grep quiet)"
+ck=$(SPARK_LANG=pt_BR L check || true)   # the record stays English, as the login one beside it (#514)
+grep -q '^FAIL   quiet        login loud, boot still quiet (QUIET_BOOT=no) -- spark-shell on (sudo once)$' "$HOME/.local/state/spark-shell/check.last" \
+    && ! grep -q 'continua silenciosa' "$HOME/.local/state/spark-shell/check.last" \
+    && printf '%s\n' "$ck" | grep -q ' continua silenciosa (QUIET_BOOT=no)' \
+    && ok "check in pt_BR: boot still quiet is Portuguese on the screen and English in check's record, as login still quiet is (#514)" || bad "check pending pt_BR record" "$(grep quiet "$HOME/.local/state/spark-shell/check.last" 2>&1)"
 rm -f "$H/fail"; : > "$H/log"
 L quiet boot off >/dev/null
 grep -qx update-grub "$H/log" && [ ! -e "$HOME/.local/state/spark-shell/boot-rebuild" ] && cmp -s "$H/root/etc/default/grub" "$H/grub.orig" \

@@ -331,7 +331,7 @@ check_quiet() {
         esac
     elif config_chose QUIET_BOOT && { [ -e "$ROOT/$GRUB_DROPIN" ] || [ -e "$ROOT/$CMDLINE_DROPIN" ] || pending_has grub || pending_has uki \
          || [ -n "$(marked "$ROOT/etc/default/grub" "$QUIET_MARK")$(marked "$ROOT/etc/rc.conf" "$QUIET_MARK")" ]; }; then
-        say="$say, $(tl 'boot still quiet (QUIET_BOOT=no)')"; st=fail
+        say="$say, $(in_english tl 'boot still quiet (QUIET_BOOT=no)')"; st=fail
     else say="$say, boot loud"; fi
     case $st in
         ok) chk quiet ok "$say" ;;
