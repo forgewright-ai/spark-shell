@@ -156,8 +156,8 @@ memory_check() {   # the memory row of check
     elif [ -z "${SPARK_SHELL_GUARD:-}" ] && ! memory_pinned; then chk memory ok "na (no release build here)"
     elif [ -z "${SPARK_SHELL_GUARD:-}" ] && [ -e "$MEMORY_BIN" ] && ! memory_ok; then chk memory warn "spark-guard is not the build its release pins, so nothing stops a program when memory runs out" "spark-shell on desktop"
     elif ! memory_cmd >/dev/null; then chk memory warn "spark-guard is not installed, so nothing stops a program when memory runs out" "spark-shell on desktop"
-    elif ! wm_session; then chk memory ok "on: $(memory_floor_said), from the next login"
-    elif memory_pid >/dev/null; then chk memory ok "on: $(memory_floor_said)"
+    elif ! wm_session; then chk memory ok "on: $(in_english memory_floor_said), from the next login"
+    elif memory_pid >/dev/null; then chk memory ok "on: $(in_english memory_floor_said)"
     else chk memory warn "the memory guard is not running" "spark-shell on desktop"; fi
 }
 memory_off() {   # off, off desktop: the guard ended, its binary and its key gone

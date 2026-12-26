@@ -274,6 +274,6 @@ check_voice() {
     elif ! voice_punct_here; then chk voice fail "the punctuation model is missing" "spark-shell on desktop"
     elif ! voice_rewrite_here; then chk voice fail "the rewriting model is missing" "spark-shell on desktop"
     elif ! voice_as_pinned; then chk voice fail "the engine or a model is not the one spark-shell pins now" "spark-shell on desktop"
-    elif ! wm_type_here; then chk voice fail "$(wm_missing type)" "spark-shell on desktop"
+    elif ! wm_type_here; then chk voice fail "$(in_english wm_missing type)" "spark-shell on desktop"
     else chk voice ok "spark-ear and its models ($VOICE_DIR)"; fi
 }

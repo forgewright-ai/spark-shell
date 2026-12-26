@@ -1252,7 +1252,7 @@ check_theme() {
     if [ -z "$THEME" ]; then chk theme ok "na (THEME unset: the palette stays as it is -- spark-shell theme NAME)"; return; fi
     if [ "$THEME" = none ]; then
         if [ -f "$THEME_ENV" ]; then chk theme fail "THEME=none, but theme.env is here" "spark-shell on"
-        elif console_linux && { [ -e "$ROOT/$CONSOLE_UNIT" ] || [ -n "$(marked "$ROOT/etc/rc.local" "$PALETTE_MARK")" ]; }; then
+        elif console_linux && palette_mine && { [ -e "$ROOT/$CONSOLE_UNIT" ] || [ -n "$(marked "$ROOT/etc/rc.local" "$PALETTE_MARK")" ]; }; then
             chk theme fail "THEME=none, but a palette is still set at boot" "spark-shell on"
         else chk theme ok "none: the console's and the terminal's default colors"; fi
         return
@@ -1269,6 +1269,7 @@ check_theme() {
     if console_linux; then
         { cmp -s "$TMP/console-colors" "$CONSOLE_COLORS" && cmp -s "$TMP/console-colors.rgb" "$CONSOLE_RGB"; } \
             || { chk theme fail "$THEME: console-colors is not the palette's" "spark-shell on"; return; }
+        palette_mine || { chk theme ok "$THEME: theme.env and the console's palette are current"; return; }   # another account's palette at boot is not this one's to check
         case $(init_shape) in
             systemd) unit_render
                 { cmp -s "$TMP/unit" "$ROOT/$CONSOLE_UNIT" && unit_enabled spark-shell-console.service; } \

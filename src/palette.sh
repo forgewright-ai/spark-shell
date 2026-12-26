@@ -405,6 +405,10 @@ theme_files() {   # the three files, as THEME says
     done
 }
 
+palette_mine() {   # the palette at boot is this account's to write: none is set, or the unit or rc.local line names this account's file (#513)
+    _pbn=$({ sed -n 's|^ExecStart=/usr/bin/setvtrgb ||p' "$ROOT/$CONSOLE_UNIT" 2>/dev/null || :; marked "$ROOT/etc/rc.local" "$PALETTE_MARK" | awk -F"'" 'NF > 2 { print $2 }'; } | head -1)
+    [ -z "$_pbn" ] || [ "$_pbn" = "$CONSOLE_RGB" ]
+}
 palette_boot() {   # the boot palette, root's; the kernel's now
     [ -n "$THEME" ] && [ "$THEME" != none ] && [ -f "$CONSOLE_RGB" ] || return 0
     if ! console_linux; then
@@ -443,9 +447,10 @@ palette_boot() {   # the boot palette, root's; the kernel's now
     else row todo palette "setvtrgb failed -- the next boot sets the palette"; acting=0; fi
 }
 
-palette_off() {   # palette_off all|ours -- VGA again, the files gone
+palette_off() {   # palette_off all|ours|on -- VGA again, the files gone; on: as all, but another account's palette at boot stays, with no row
     _unit=0; [ -e "$ROOT/$CONSOLE_UNIT" ] && _unit=1
     _line=$(marked "$ROOT/etc/rc.local" "$PALETTE_MARK")
+    if [ "$1" = on ]; then set -- all; palette_mine || { _unit=0; _line=''; }; fi
     _files=0; [ -e "$CONSOLE_COLORS" ] || [ -e "$CONSOLE_RGB" ] && _files=1
     _env=0; if [ -f "$THEME_ENV" ] && { [ "$1" = all ] || theme_ours; }; then _env=1; fi
     [ "$_unit$_files$_env" != 000 ] || [ -n "$_line" ] || return 0
