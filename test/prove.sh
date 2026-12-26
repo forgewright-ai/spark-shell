@@ -37,7 +37,7 @@ case ${1:-} in
     *) echo "usage: sh test/prove.sh [--quick | --list]" >&2; exit 2 ;;
 esac
 
-PROOFS='layout window desktop winpad voice bar clipboard lock s1 timer login hold quit launch preview memory journeys old-server notify-update'   # the desktop job's, in its order; the journeys (test/journeys.py) in a bwrap of their own
+PROOFS='layout window desktop winpad band voice bar clipboard lock s1 timer login hold quit launch preview memory journeys old-server notify-update'   # the desktop job's, in its order; the journeys (test/journeys.py) in a bwrap of their own
 steps() {
     printf '%s\n' gate 'suite'
     [ -n "$quick" ] || { printf '%s\n' 'suite as root' 'native audio' 'native network' 'native VPN' 'native firewall'; for p in $PROOFS; do printf 'proof %s\n' "$p"; done; }
@@ -120,6 +120,7 @@ proof() {   # proof NAME -- one of the desktop job's proofs, on a headless sway 
             window) apart "$d" env SPARK_SHELL_WINPAD="$pad" timeout 420 python3 -I "$REPO/test/window_desktop_proof.py" ;;
             desktop) apart "$d" timeout 420 sh "$REPO/test/desktop_proof.sh" ;;
             winpad) apart "$d" env SPARK_SHELL_WINPAD="$pad" timeout 420 python3 -I "$REPO/test/winpad_desktop_proof.py" "$d/evidence" ;;
+            band) apart "$d" env SPARK_SHELL_WINPAD="$pad" timeout 300 python3 -I "$REPO/test/band_desktop_proof.py" ;;
             voice) apart "$d" env SPARK_SHELL_WINPAD="$pad" timeout 420 python3 -I "$REPO/test/voice_desktop_proof.py" "$d/evidence" ;;
             journeys)
                 for j in home live matrix loops notifications arrange clipboard help help_light; do REPLAY_DIR="$d" apart "$d" timeout 480 python3 -I "$REPO/test/replay.py" "$j" here || exit 1; done ;;
