@@ -11035,7 +11035,7 @@ jq -e -s 'all(.[]; .annotations | (.readOnlyHint | type) == "boolean" and (.dest
 # the package step's own copy (lib/package_file.py copy), as root runs it: the file opened with the caller's rights and
 # groups alone, so a file the caller cannot read is never copied; the copy is root's. Root only: CI's containers
 if [ "$(id -u)" = 0 ] && _pnu=$(id -u nobody 2>/dev/null) && _png=$(id -g nobody 2>/dev/null); then
-    _pc=$(tmpd); chmod 755 "$_pc"
+    _pc=$(TMPDIR=/tmp tmpd); chmod 755 "$_pc"
     printf 'pkg' > "$_pc/roots"; chmod 0600 "$_pc/roots"; printf 'pkg' > "$_pc/anyones"; chmod 0644 "$_pc/anyones"
     _pr1=0; SUDO_UID=$_pnu SUDO_GID=$_png python3 -I "$REPO/lib/package_file.py" copy "$_pc/roots" "$_pc/c1" >/dev/null 2>&1 || _pr1=$?
     _pr2=$(SUDO_UID=$_pnu SUDO_GID=$_png python3 -I "$REPO/lib/package_file.py" copy "$_pc/anyones" "$_pc/c2" 2>/dev/null) || _pr2=''
