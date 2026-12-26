@@ -2,8 +2,8 @@
 
 ## vnext
 
-- Home set to a text size of its own keeps that size while it is open
-  and the text size changes.
+- The text size sets home's and the bar's size too. A size of their
+  own, set after, holds until the next text size change.
 
 ## v0.239.1
 
