@@ -294,13 +294,29 @@ impl Step {
         Some(c)
     }
 
-    /// Where a step down (`up` false) or up goes from the value in use: the value beside it; from a size's auto
-    /// ("auto 12", in any language: its last word), the size beside auto's own, 11 or 13, so the step changes the
-    /// size. None at an end: auto 40 has no size above it, and its step up does nothing (it fell to the list's 6).
+    /// Where a step down (`up` false) or up goes from the value in use: the value beside it. On a size's row (auto
+    /// first, "auto 12" in any language: its last word, then the sizes) a step goes one size: from auto to 11 or 13,
+    /// and a step that lands on auto's own size lands on auto, so Right then Left is auto again (the size answer,
+    /// December). None at an end: no step below 6 or above 40, from auto or from a size.
     pub fn beside(&self, up: bool) -> Option<usize> {
-        let auto = self.values.get(self.at).filter(|v| v.sent == "auto").and_then(|v| v.shown.rsplit(' ').next());
-        if let Some(n) = auto.and_then(|s| s.trim().parse::<i64>().ok()) {
-            let want = (if up { n + 1 } else { n - 1 }).to_string();
+        let auto = self
+            .values
+            .first()
+            .filter(|v| v.sent == "auto")
+            .and_then(|v| v.shown.rsplit(' ').next())
+            .and_then(|s| s.trim().parse::<i64>().ok());
+        let now = self.values.get(self.at).map(|v| v.sent.as_str());
+        let size = match now {
+            Some("auto") => auto,
+            Some(v) if auto.is_some() => v.parse::<i64>().ok(),
+            _ => None,
+        };
+        if let (Some(n), Some(auto)) = (size, auto) {
+            let want = if up { n + 1 } else { n - 1 };
+            if want == auto && now != Some("auto") {
+                return Some(0);
+            }
+            let want = want.to_string();
             return self.values.iter().position(|v| v.sent == want);
         }
         if up {
@@ -1013,34 +1029,44 @@ mod tests {
         }
     }
 
-    /// Home's size row walked as a person steps it (December, the size answer): from auto N one size each way, a
-    /// number one size each way, auto again from the list's start, and nothing past either end, auto 40 included.
+    /// Home's and the bar's size rows walked as a person steps them (the size answer, December): from auto N one
+    /// size each way; a step that lands on auto's own size lands on auto; a number one size each way; nothing past 6
+    /// or 40, from auto or from a size.
     #[test]
-    fn home_size_row_steps() {
-        let row = |auto: i64, at: usize| {
-            let values: Vec<String> = std::iter::once(format!(r#"{{"shown":"auto {auto}","sent":"auto"}}"#))
-                .chain((6..41).map(|n| format!(r#"{{"shown":"{n}","sent":"{n}"}}"#)))
-                .collect();
-            let text = format!(
-                r#"{{"rows":[{{"id":"home:row:size","step":{{"values":[{}],"at":{at},"set":{{"name":"home_size","arguments":{{}}}},"key":"size","kind":"look","look":"size"}}}}]}}"#,
-                values.join(",")
-            );
-            rows(&text).unwrap().rows[0].step.clone().unwrap()
-        };
-        let sent = |st: &Step, up: bool| st.beside(up).map(|i| st.values[i].sent.clone());
-        let at = |st: &Step, v: &str| st.values.iter().position(|x| x.sent == v).unwrap();
-        let auto12 = row(12, 0);
-        assert_eq!((sent(&auto12, false), sent(&auto12, true)), (Some("11".into()), Some("13".into())), "auto 12");
-        let thirteen = row(12, at(&auto12, "13"));
-        assert_eq!((sent(&thirteen, false), sent(&thirteen, true)), (Some("12".into()), Some("14".into())), "13");
-        let six = row(12, at(&auto12, "6"));
-        assert_eq!(sent(&six, false), Some("auto".into()), "6: auto is the list's start");
-        assert_eq!(sent(&row(12, 0), false).as_deref(), Some("11"));
-        assert_eq!(sent(&row(40, 0), true), None, "auto 40: nothing above it");
-        assert_eq!(sent(&row(6, 0), false), None, "auto 6: nothing below it");
-        let forty = row(12, at(&auto12, "40"));
-        assert_eq!(sent(&forty, true), None, "40: the end");
-        assert_eq!(auto12.call_at(at(&auto12, "13")).map(|c| c.name), Some("home_size".into()));
+    fn size_rows_step_one_size_and_land_on_auto() {
+        for tool in ["home_size", "bar_size"] {
+            let row = |auto: i64, at: &str| {
+                let values: Vec<(String, String)> = std::iter::once((format!("auto {auto}"), "auto".to_string()))
+                    .chain((6..41).map(|n| (n.to_string(), n.to_string())))
+                    .collect();
+                let at = values.iter().position(|v| v.1 == at).unwrap();
+                let list: Vec<String> = values
+                    .iter()
+                    .map(|(shown, sent)| format!(r#"{{"shown":"{shown}","sent":"{sent}"}}"#))
+                    .collect();
+                let text = format!(
+                    r#"{{"rows":[{{"id":"r","step":{{"values":[{}],"at":{at},"set":{{"name":"{tool}","arguments":{{}}}},"key":"size","kind":"look","look":"size"}}}}]}}"#,
+                    list.join(",")
+                );
+                rows(&text).unwrap().rows[0].step.clone().unwrap()
+            };
+            let go = |auto: i64, at: &str, up: bool| {
+                let st = row(auto, at);
+                st.beside(up).map(|i| st.values[i].sent.clone())
+            };
+            let s = |v: &str| Some(v.to_string());
+            assert_eq!((go(12, "auto", false), go(12, "auto", true)), (s("11"), s("13")), "{tool}: auto 12");
+            assert_eq!(go(12, "13", false), s("auto"), "{tool}: Left from 13 lands on auto 12");
+            assert_eq!(go(12, "11", true), s("auto"), "{tool}: Right from 11 lands on auto 12");
+            assert_eq!((go(12, "14", false), go(12, "14", true)), (s("13"), s("15")), "{tool}: 14");
+            assert_eq!(go(12, "6", false), None, "{tool}: Left from 6 does nothing");
+            assert_eq!(go(12, "40", true), None, "{tool}: Right from 40 does nothing");
+            assert_eq!(go(40, "auto", true), None, "{tool}: Right from auto 40 does nothing");
+            assert_eq!(go(6, "auto", false), None, "{tool}: Left from auto 6 does nothing");
+            assert_eq!(go(7, "6", true), s("auto"), "{tool}: Right from 6 lands on auto 7");
+            let st = row(12, "auto");
+            assert_eq!(st.call_at(st.beside(true).unwrap()).map(|c| c.name), s(tool));
+        }
     }
 
     /// A desktop key row keeps its group in English in every language (December review, dialog-rest-3): help finds

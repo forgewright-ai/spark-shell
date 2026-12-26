@@ -3,7 +3,8 @@
 ## vnext
 
 - Home is always at home's size, open or opened again, and a step on
-  home's size shows at once. At auto 40, a step up does nothing.
+  home's size shows at once. On home's and the bar's size, a step that
+  lands on auto's size is auto again, and no step goes past 6 or 40.
 - An update sets home's size back to auto once, as a size could be set
   there unseen. Set it again in settings / home / size.
 
