@@ -1417,6 +1417,8 @@ class Provide(unittest.TestCase):
         for what, make, said in cases:
             with self.subTest(what):
                 h = Home(self)
+                if what == "a program":   # an administrator's account, whatever account runs the case: home looks inside
+                    stub(h.bins, "id", '#!/bin/sh\nif [ "$1" = -nG ]; then echo wheel; exit 0; fi\nexec %s "$@"\n' % shutil.which("id"))
                 path = make(h)
                 got = self.enter(h, path)
                 self.assertTrue(got.get("isError"), got)
