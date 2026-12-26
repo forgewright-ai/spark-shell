@@ -505,7 +505,7 @@ echo "update-initramfs \$*" >> "$H/log"
 if [ "\${2:-}" = -k ]; then v=\$3; else v=\$(ls "$H/root/usr/lib/modules" 2>/dev/null | sort -V | tail -1); [ -n "\$v" ] || v=\$(uname -r); fi
 exec "$H/lx/pack-image" "$H/root/boot/initrd.img-\$v" "\$v"
 EOF
-    for _li in lsinitramfs lsinitrd; do printf '#!/bin/sh\ncat "$1"\n' > "$H/lx/$_li"; done
+    for _li in lsinitramfs lsinitrd; do printf '#!/bin/sh\n[ ! -e "$1.unread" ] || exit 1\ncat "$1"\n' > "$H/lx/$_li"; done   # IMAGE.unread: the image does not read
     cat > "$H/lx/plymouth-set-default-theme" <<EOF
 #!/bin/sh
 echo "plymouth-set-default-theme \$*" >> "$H/log"
@@ -3929,7 +3929,7 @@ void_screen; _b0=$(vfiles); _m0=$(ls -l "$H/root/etc/rc.local" | cut -c1-10); _k
 out=$(LV quiet boot on --yes 2>&1 || :)
 sd_is es lock-unlock && [ -f "$H/root/etc/grub.d/99_spark_shell_quiet" ] && [ "$(cat "$H/root/etc/dracut.conf.d/zz-spark-shell-quiet.conf")" = 'add_dracutmodules+=" plymouth "' ] \
     && [ ! -e "$H/root/etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-quiet.conf" ] && grep -qx 'Theme=spark-shell-quiet' "$H/root/etc/plymouth/plymouthd.conf" \
-    && [ "$(cat "$H/root/etc/rc.local")" = "$(printf '%s\n' '# Default rc.local for void; add your custom commands here.' 'echo mine > /run/mine' 'timeout 5 plymouth quit >/dev/null 2>&1 || :; [ ! -e "${SPARK_SHELL_BOOT_LOUD:-/run/spark-shell-boot-loud}" ] || cat /run/spark-shell-boot-errors 2>/dev/null || : #spark-shell-quiet#')" ] \
+    && [ "$(cat "$H/root/etc/rc.local")" = "$(printf '%s\n' '# Default rc.local for void; add your custom commands here.' 'echo mine > /run/mine' 'if [ -e "${SPARK_SHELL_BOOT_LOUD:-/run/spark-shell-boot-loud}" ] || ! { [ -L /var/service/spark-shell-login ] && [ -x /etc/sv/spark-shell-login/run ] && [ ! -e /etc/sv/spark-shell-login/down ]; }; then timeout 5 plymouth quit >/dev/null 2>&1 || :; [ ! -e "${SPARK_SHELL_BOOT_LOUD:-/run/spark-shell-boot-loud}" ] || cat /run/spark-shell-boot-errors 2>/dev/null || :; fi #spark-shell-quiet#')" ] \
     && [ "$(ls -l "$H/root/etc/rc.local" | cut -c1-10)" = "$_m0" ] && [ "$(grep -E '^(dracut|update-grub)' "$H/log" | paste -sd, -)" = "dracut -f $H/root/boot/initramfs-$_kv.img $_kv,update-grub" ] \
     && grep -q 'spark-shell-quiet#$' "$H/root/etc/default/grub" && [ "$(printf '%s\n' "$out" | tail -1)" = 'The boot is quiet from the next boot.' ] \
     && ok "boot_screen_on_writes_exactly_the_listed_files (Void): es pictures, the dracut file, one marked line at the end of rc.local, its mode kept, dracut by the image's name then update-grub" || bad "boot screen on (Void)" "$out $(cat "$H/log") $(cat "$H/root/etc/rc.local")"
@@ -3939,11 +3939,34 @@ _rc=0; PATH=$H/pq:$PATH sh -c "$(sed -n 's/ #spark-shell-quiet#$//p' "$H/root/et
 _tq=$(( $(date +%s) - _t0 )); [ "$(/usr/bin/uname -s 2>/dev/null || uname -s)" != Darwin ] || _tq=0   # the line runs on Void; macOS's timeout, if any, is not the one it calls
 [ "$_rc" = 0 ] && [ "$(cat "$H/pq.out")" = services ] && [ "$_tq" -lt 15 ] \
     && ok "rc_local_line_with_a_plymouth_that_does_not_answer_still_starts_the_services: 5 s at most, never a failure" || bad "rc.local plymouth hangs" "rc=$_rc ${_tq}s $(cat "$H/pq.out")"
+# rc.local's line decides at each start: spark-shell's login service going to start quits plymouth in its own run file; else the line does
+_rl=$(sed -n 's/ #spark-shell-quiet#$//p' "$H/root/etc/rc.local" | sed "s|/var/service/|$H/rs/vs/|; s|/etc/sv/spark-shell-login|$H/rs/sv|g; s|/run/spark-shell-boot-errors|$H/rs/errs|")
+rs_run() {   # rs_run -> what the line did: quit or nothing, then what it printed
+    rm -f "$H/rs/log"; _ro=$(PATH=$H/rs/bin:$PATH SPARK_SHELL_BOOT_LOUD=$H/rs/loud sh -c "$_rl; echo services" 2>&1) || _ro="failed $_ro"
+    printf '%s|%s' "$(cat "$H/rs/log" 2>/dev/null)" "$_ro" | tr '\n' ' '
+}
+rs_whole() { rm -rf "$H/rs/vs" "$H/rs/sv" "$H/rs/loud"; mkdir -p "$H/rs/vs" "$H/rs/sv" "$H/rs/bin"; printf '#!/bin/sh\n' > "$H/rs/sv/run"; chmod +x "$H/rs/sv/run"; ln -s "$H/rs/sv" "$H/rs/vs/spark-shell-login"; }
+mkdir -p "$H/rs/bin"; printf '#!/bin/sh\necho "plymouth $*" >> "%s/rs/log"\n' "$H" > "$H/rs/bin/plymouth"; chmod +x "$H/rs/bin/plymouth"; printf 'fsck: warning\n' > "$H/rs/errs"
+_rb=''
+rs_whole; [ "$(rs_run)" = '|services' ] || _rb="$_rb [service whole: $(rs_run)]"
+rs_whole; rm -f "$H/rs/vs/spark-shell-login"; [ "$(rs_run)" = 'plymouth quit|services' ] || _rb="$_rb [link removed: $(rs_run)]"
+rs_whole; : > "$H/rs/sv/down"; [ "$(rs_run)" = 'plymouth quit|services' ] || _rb="$_rb [down file: $(rs_run)]"
+rs_whole; rm -f "$H/rs/sv/run"; [ "$(rs_run)" = 'plymouth quit|services' ] || _rb="$_rb [run missing: $(rs_run)]"
+rs_whole; chmod 0644 "$H/rs/sv/run"; [ "$(rs_run)" = 'plymouth quit|services' ] || _rb="$_rb [run not executable: $(rs_run)]"
+rs_whole; : > "$H/rs/loud"; [ "$(rs_run)" = 'plymouth quit|fsck: warning services' ] || _rb="$_rb [loud: $(rs_run)]"
+[ -z "$_rb" ] && ok "rc_local_line (Void): no quit where the login service is linked in the running set, its run executable, no down file; a quit in every other case, never black; a start with a warning quits and shows it" || bad "rc.local decides" "$_rb"
 LV quiet boot off >/dev/null 2>&1 || :
 [ "$(vfiles)" = "$_b0" ] && [ "$(ls -l "$H/root/etc/rc.local" | cut -c1-10)" = "$_m0" ] && [ ! -e "$sd" ] && [ "$(grep -c '^dracut' "$H/log")" = 2 ] \
     && ok "rc_local_with_the_persons_own_lines_comes_back_the_same_after_off (Void): every file byte for byte, its mode, the image rebuilt" || bad "void off" "$(printf '%s\n' "$_b0" | diff - "$(vfiles)")"
+# login-boot's line comes first (it makes the link): ours after it, also when on login wrote its line later
+void_screen; LV quiet boot on --yes >/dev/null 2>&1 || :
+printf '[ -x /usr/local/lib/spark-shell/login-boot ] && /usr/local/lib/spark-shell/login-boot #spark-shell-login#\n' >> "$H/root/etc/rc.local"
+_ro1=$(qrowv); LV quiet boot on --yes >/dev/null 2>&1 || :
+[ "$(grep -n 'spark-shell-login#$' "$H/root/etc/rc.local" | cut -d: -f1)" -lt "$(grep -n 'spark-shell-quiet#$' "$H/root/etc/rc.local" | cut -d: -f1)" ] \
+    && [ "$_ro1" = "FAIL   quiet        login loud, boot quiet, the boot screen not whole -- spark-shell on (sudo once)" ] \
+    && ok "rc_local_line (Void): after login-boot's line; check says not whole when it is before, on again moves it" || bad "rc.local order" "$_ro1 $(cat "$H/root/etc/rc.local")"
 void_screen "$(printf '#!/bin/sh\necho mine\nexit 0')"; LV quiet boot on --yes >/dev/null 2>&1 || :
-[ "$(cat "$H/root/etc/rc.local")" = "$(printf '%s\n' '#!/bin/sh' 'echo mine' 'timeout 5 plymouth quit >/dev/null 2>&1 || :; [ ! -e "${SPARK_SHELL_BOOT_LOUD:-/run/spark-shell-boot-loud}" ] || cat /run/spark-shell-boot-errors 2>/dev/null || : #spark-shell-quiet#' 'exit 0')" ] \
+[ "$(cat "$H/root/etc/rc.local")" = "$(printf '%s\n' '#!/bin/sh' 'echo mine' 'if [ -e "${SPARK_SHELL_BOOT_LOUD:-/run/spark-shell-boot-loud}" ] || ! { [ -L /var/service/spark-shell-login ] && [ -x /etc/sv/spark-shell-login/run ] && [ ! -e /etc/sv/spark-shell-login/down ]; }; then timeout 5 plymouth quit >/dev/null 2>&1 || :; [ ! -e "${SPARK_SHELL_BOOT_LOUD:-/run/spark-shell-boot-loud}" ] || cat /run/spark-shell-boot-errors 2>/dev/null || :; fi #spark-shell-quiet#' 'exit 0')" ] \
     && LV quiet boot off >/dev/null 2>&1 && [ "$(cat "$H/root/etc/rc.local")" = "$(printf '#!/bin/sh\necho mine\nexit 0')" ] \
     && ok "boot screen (Void): a last exit 0 in rc.local, our line before it and gone after off" || bad "void exit 0" "$(cat "$H/root/etc/rc.local")"
 void_screen "$(printf '#!/bin/sh\n[ -e /run/x ] || exit 0\necho mine')"
@@ -4100,6 +4123,16 @@ for _vs in sh bash; do
     _vo=$(PATH=$H/vx:$PATH $_vs "$H/v/other" 2>&1) || _vo="failed $_vo"; [ "$_vo" = none ] || _vb="$_vb [$_vs another script: $_vo]"
 done
 [ -z "$_vb" ] && ok "boot screen (Void) block at a failed start: stdout and stderr kept in /run, plymouth quit, the last lines above Void's own shell's, its output back; a crypttab line keeps nothing and quits at once; comments only keep; /run not writable keeps nothing; another script that reads rc.conf gets nothing" || bad "void block played" "$_vb"
+# after a failed on (Void), rc.conf's block goes only when every installed kernel's image reads without the theme
+for _iw in older unread; do
+    void_screen; mkdir -p "$H/root/usr/lib/modules/6.0.0_1" "$H/root/boot"
+    if [ $_iw = older ]; then printf 'usr/lib/modules\nusr/share/plymouth/themes/spark-shell-quiet/spark-shell-quiet.plymouth\n' > "$H/root/boot/initramfs-6.0.0_1.img"; : > "$H/fail-image-6.0.0_1"
+    else echo usr/lib/modules > "$H/root/boot/initramfs-6.0.0_1.img"; : > "$H/root/boot/initramfs-6.0.0_1.img.unread"; fi
+    : > "$H/nopack"; out=$(LV quiet boot on --yes 2>&1 || :); rm -f "$H/nopack" "$H/fail-image-6.0.0_1" "$H/root/boot/initramfs-6.0.0_1.img.unread"
+    _iq=$(grep -c 'spark-shell-errors#$' "$H/root/etc/rc.conf") || _iq=0
+    [ "$_iq" = 6 ] && [ ! -e "$sd" ] && printf '%s\n' "$out" | grep -q '^todo   quiet        boot screen: ' \
+        && ok "a failed on (Void), an image $_iw: rc.conf's block stays while it is not known that no image holds the theme" || bad "void block after failed on ($_iw)" "$_iq $out"
+done
 # --- the boot screen on Ubuntu: its dracut packs our theme, the plugins and plymouth's units by name; GRUB's text as it is
 screen_fixture; printf 'ID=ubuntu\nID_LIKE=debian\n' > "$H/os-release"
 mkdir -p "$H/root/usr/bin" "$H/root/usr/lib/x86_64-linux-gnu/plymouth/renderers" "$H/root/usr/lib/systemd/system/initrd-switch-root.target.wants"; printf '#!/bin/sh\n' > "$H/root/usr/bin/dracut"; chmod +x "$H/root/usr/bin/dracut"

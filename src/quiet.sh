@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --------------------------------------------------------- a quiet login
 # sets: ARCH_HOOKS ARCH_KNOWN BOOT_LOUD CMDLINE_DROPIN GETTY_CONF GRUB_DROPIN GRUB_FAILED_WAIT GRUB_OPEN GRUB_TEXT_BLACK KERNEL_MADE KERNEL_WORDS LOADER_CONF ON_UPDATE PLY_ALT PLY_CONF RC_LOCAL CURSOR_WORD CURSOR_BACK FAILED_START_SHOWN ERRS_MARK PANIC_SCRIPT SCREEN_DIR SCREEN_DISKS SCREEN_GRUB SCREEN_LEFT SCREEN_NAME UNAME_OFF
-# reads: CURSOR_ON DISTRO MODE OS PM QUIET_MARK QUIET_WORDS REBUILD REPO ROOT SPLASH_MARK STATE_DIR TMP
+# reads: CURSOR_ON DISTRO LOGIN_MARK MODE OS PM QUIET_MARK QUIET_WORDS REBUILD REPO ROOT SPLASH_MARK STATE_DIR TMP
 # A bare `login:`: /etc/motd empty, update-motd.d/10-uname not executable,
 # /etc/issue the cursor-on escape alone (a console that lost its cursor
 # gets it back). The first copies are FILE.spark-shell-orig and 10-uname's
@@ -672,8 +672,13 @@ errs_off() {   # our block out of /etc/rc.conf, only once no image holds the spl
     marked_text "$ROOT/etc/rc.conf" "$ERRS_MARK" > "$TMP/f"; root_put "$TMP/f" "$ROOT/etc/rc.conf"
 }
 rc_local_want() {   # Void: runit has no unit that ends plymouth, so rc.local does, before the services; a plymouth that does not answer holds it 5 s at most, and never fails the file
-    # a plain quit: tty1 back in text, also with no login screen or one that failed; a start with a warning shows what it printed
-    echo "timeout 5 plymouth quit >/dev/null 2>&1 || :; [ ! -e $BOOT_LOUD ] || cat /run/spark-shell-boot-errors 2>/dev/null || :"
+    # Decided at each start, after login-boot's line: where spark-shell's login service is going to start (linked in the running set, its
+    # run file there and executable, no down file) its run file quits plymouth, before greetd draws; in every other case a plain quit here,
+    # tty1 back in text. A start with a warning quits here and shows what it printed
+    echo "if [ -e $BOOT_LOUD ] || ! { [ -L /var/service/spark-shell-login ] && [ -x /etc/sv/spark-shell-login/run ] && [ ! -e /etc/sv/spark-shell-login/down ]; }; then timeout 5 plymouth quit >/dev/null 2>&1 || :; [ ! -e $BOOT_LOUD ] || cat /run/spark-shell-boot-errors 2>/dev/null || :; fi"
+}
+rc_local_order() {   # -> true when our line comes after login-boot's, or there is no login-boot line
+    LC_ALL=C awk -v q="$QUIET_MARK" -v l="$LOGIN_MARK" 'index($0, l) { lg = NR } index($0, q) { qu = NR } END { exit !(lg == 0 || qu > lg) }' "$ROOT/$RC_LOCAL" 2>/dev/null
 }
 rc_local_why() {   # -> why /etc/rc.local cannot end plymouth: not run at boot, or an exit before its end; nothing when it can
     [ -x "$ROOT/$RC_LOCAL" ] || { echo "$(tl 'boot screen: left alone, /etc/rc.local is not executable')"; return 0; }
@@ -912,7 +917,7 @@ ply_empty_out() {   # ply_empty_out FILE -> FILE without a [Daemon] section that
 ply_theme_of() { sed -n '/^\[Daemon\]/,/^\[/s/^[ \t]*Theme[ \t]*=[ \t]*//p' "$1" 2>/dev/null | head -1; }   # ply_theme_of FILE -> the theme it sets
 screen_whole() {   # screen_whole SHAPE -> LANG WORDS of the boot screen in place, every file as released; false when one is not
     [ -f "$ROOT/$SCREEN_GRUB" ] && [ "$(ply_theme_of "$ROOT/$PLY_CONF")" = "$SCREEN_NAME" ] || return 1
-    [ "$1" != void ] || [ "$(marked "$ROOT/$RC_LOCAL" "$QUIET_MARK")" = "$(rc_local_want)" ] || return 1
+    [ "$1" != void ] || { [ "$(marked "$ROOT/$RC_LOCAL" "$QUIET_MARK")" = "$(rc_local_want)" ] && rc_local_order; } || return 1
     [ "$1" != void ] || [ "$(marked "$ROOT/etc/rc.conf" "$ERRS_MARK")" = "$(errs_want)" ] || return 1
     for _sf in spark-shell-quiet.plymouth entry.png bullet.png throbber-0001.png; do [ "$(sha256_of "$ROOT/$SCREEN_DIR/$_sf" 2>/dev/null)" = "$(screen_sum "$_sf")" ] || return 1; done
     for _sl in en pt_BR es; do   # the language: the GRUB lines it wrote
@@ -959,7 +964,7 @@ screen_put() {   # screen_put LANG WORDS FAMILY -- the theme, the GRUB lines, th
         screen_extra_text "$_sx" "$1" > "$TMP/extra"; root_swap "$TMP/extra" "$ROOT/$_sx" "$_sm" "$(sha256_of "$TMP/extra")"
     done
     if [ "$3" = void ]; then   # our one marked line, before a last exit 0; the file's other lines and its mode as they are
-        rc_local_want > "$TMP/l"; marked_text "$ROOT/$RC_LOCAL" "$QUIET_MARK" "$TMP/l" exit > "$TMP/f"; cmp -s "$TMP/f" "$ROOT/$RC_LOCAL" || root_put "$TMP/f" "$ROOT/$RC_LOCAL"
+        rc_local_want > "$TMP/l"; marked_text "$ROOT/$RC_LOCAL" "$QUIET_MARK" "$TMP/l" exit > "$TMP/f"; cmp -s "$TMP/f" "$ROOT/$RC_LOCAL" || root_put "$TMP/f" "$ROOT/$RC_LOCAL"   # last: after login-boot's line
     fi
     _pc=$ROOT/$PLY_CONF
     if root_exists "$_pc.spark-shell-orig" || root_exists "$_pc.spark-shell-none"; then :   # the first copy stays the first

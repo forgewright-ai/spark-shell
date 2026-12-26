@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # the gsettings color-scheme is yours: put back only while spark-shell's
 # sets: DEVICE_REFRESH GREETD_CONF GREETD_GREETER_PAM GREETD_PAM LOGIN_ETC LOGIN_FILES LOGIN_FONTS LOGIN_ICONS LOGIN_KEYRING_MARK LOGIN_LANGS LOGIN_LIB LOGIN_LOCALE LOGIN_LOCALE_MARK LOGIN_MARK LOGIN_SCREEN_LINES LOGIN_STATE LOGIN_SUDOERS LOGIN_SV OLD_GREETD_CONF OLD_GREETD_DIRS OLD_GREETD_FILES TEXT_LOGIN_DROPIN TEXT_LOGIN_UNIT
-# reads: DIALOG_BIN DISTRO FACES_OTHER FAMILIES_SAID MODE NEON_STYLES NL OS POINTER_DIR POINTER_THEMES RENDERED REPO ROOT SCREENS_CONF SOUND_CONF SOUND_SV SPARK_CONFIG_DIR STATE_DIR TERM_LOGIN_CONF THUMB_DIR TMP WM_LOGIN_CONF WM_NAME
+# reads: DIALOG_BIN DISTRO FACES_OTHER FAMILIES_SAID MODE NEON_STYLES NL OS POINTER_DIR POINTER_THEMES QUIET_MARK RENDERED REPO ROOT SCREENS_CONF SOUND_CONF SOUND_SV SPARK_CONFIG_DIR STATE_DIR TERM_LOGIN_CONF THUMB_DIR TMP WM_LOGIN_CONF WM_NAME
 # last value still holds; an outside change takes it back
 portal_ready() {
     [ "$OS" != Darwin ] && notify_bus && command -v gsettings >/dev/null 2>&1 &&
@@ -545,6 +545,9 @@ login_screen_apply() {   # the login rows of `on` with LOGIN=yes
         root_put "$TMP/login/boot" "$ROOT/$LOGIN_ETC/boot"
         login_line > "$TMP/line"; echo >> "$TMP/line"
         { [ -f "$ROOT/etc/rc.local" ] || printf '#!/bin/sh\n'; marked_text "$ROOT/etc/rc.local" "$LOGIN_MARK" "$TMP/line" exit; } > "$TMP/rc.local"
+        if [ -n "$(marked "$ROOT/etc/rc.local" "$QUIET_MARK")" ]; then   # quiet boot's line stays after ours: it reads what login-boot linked
+            marked "$ROOT/etc/rc.local" "$QUIET_MARK" > "$TMP/quiet.line"; marked_text "$TMP/rc.local" "$QUIET_MARK" "$TMP/quiet.line" exit > "$TMP/rc.local.q" && mv "$TMP/rc.local.q" "$TMP/rc.local"
+        fi
         root_put "$TMP/rc.local" "$ROOT/etc/rc.local" 0755
     fi
     ok login "the login screen takes tty1 from the next boot (tty2 keeps the console login)"
