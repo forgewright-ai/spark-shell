@@ -13,8 +13,13 @@ sys_timeout=$(command -v timeout || :)   # macOS has none: fresh puts a stand-in
 # applying it: the developer's own terminal and profiles stay as they are
 [ "$(uname -s)" != Darwin ] || export SPARK_SHELL_NO_APPLY=1
 pass=0; fail=0
-ok() { pass=$((pass + 1)); printf '  ok   %s\n' "$1"; }
-bad() { fail=$((fail + 1)); printf '  FAIL %s   %s\n' "$1" "${2:-}"; }
+ok() { pass=$((pass + 1)); printf '  ok   %s\n' "$1"; [ ! -s "${suite_installs:-}" ] || installs_said "$1"; }
+bad() { fail=$((fail + 1)); printf '  FAIL %s   %s\n' "$1" "${2:-}"; [ ! -s "${suite_installs:-}" ] || installs_said "$1"; }
+suite_installs=   # the calls the package managers' stand-ins below refused, since the last case
+installs_said() {   # installs_said CASE -- a test asked this machine's own package manager for a change
+    fail=$((fail + 1)); printf '  FAIL the suite installs nothing   %s\n' "asked before or in the case above ($(printf '%s' "$1" | cut -c1-80)): $(sort "$suite_installs" | uniq -c | head -4 | tr '\n' ';')"
+    : > "$suite_installs"
+}
 noproc() { no_proc=$((${no_proc:-0} + 1)); }   # a check only /proc can make, on a system with none (macOS): counted, and said beside the total
 tab=$(printf '\t')
 plain() {   # plain FILE -- no hex color, no byte outside ASCII
@@ -67,6 +72,22 @@ exec </dev/null   # no terminal on stdin: a verb that asks for a password asks n
 if [ -z "${SPARK_SHELL_FENCE:-}" ]; then
     _nr=$(tmpd); for _t in sudo doas; do printf '#!/bin/sh\nexit 1\n' > "$_nr/$_t"; chmod 755 "$_nr/$_t"; done; PATH=$_nr:$PATH; export PATH
 fi
+
+# nor the machine's packages: CI's containers run the suite as root, where on asks no sudo. Each package manager this
+# machine has gets a stand-in that refuses a change and keeps the call, for the case to be named; a question goes to the
+# real one. A test with a stand-in of its own has it nearer. (2026-12-26: on Debian zoxide appeared between two checks)
+suite_managers=$(tmpd); suite_installs=$suite_managers/calls; : > "$suite_installs"
+for _t in apt-get apt pacman xbps-install xbps-remove dnf zypper; do
+    _tr=$(command -v "$_t") || continue
+    case $_t in
+        pacman) _tw='-S*|-U*|-R*|--sync|--upgrade|--remove' ;;
+        xbps-*) _tw='*' ;;
+        *) _tw='install|update|upgrade|remove|purge|autoremove|clean|dup|dist-upgrade|full-upgrade' ;;
+    esac
+    printf '#!/bin/sh\nfor a in "$@"; do case $a in %s) echo "%s $*" >> "%s"; exit 1 ;; esac; done\nexec "%s" "$@"\n' "$_tw" "$_t" "$suite_installs" "$_tr" > "$suite_managers/$_t"
+    chmod 755 "$suite_managers/$_t"
+done
+PATH=$suite_managers:$PATH; export PATH
 
 fresh() {   # a new throwaway HOME with the stubs in place
     H=$(tmpd)
@@ -162,7 +183,7 @@ SH=$REPO/spark-shell
 SPARK_SHELL_MOVED=1; export SPARK_SHELL_MOVED   # a plain on never moves the tree under test to a release; the update section's clones are moved
 SRC=$(mktemp); cat "$SH" "$REPO"/src/*.sh > "$SRC"   # the program's text, the entry and its modules, for the checks that read the source
 ROWS_SEEN=$(tmpd)/rows; : > "$ROWS_SEEN"   # every row a provider gave the part, for the click rule's check at its end
-sys=$(dirname "$(command -v uname)"):/usr/bin:/bin   # the system's tools alone; a uname put first on PATH (the Linux halves on a Mac) stays
+sys=$suite_managers:$(dirname "$(command -v uname)"):/usr/bin:/bin   # the managers' stand-ins, the system's tools alone; a uname put first on PATH (the Linux halves on a Mac) stays
 
 # --- the parts --------------------------------------------------------------
 # sh test/shell_test.sh              every section, in a row
