@@ -238,6 +238,8 @@ jobs:
         run: python3 -I test/pin_round.py
       - name: what CI ran on a commit is read right (test/ran.py's own cases)
         run: python3 -I test/ran.py
+      - name: every line this file looks for in a proof's log is one a test prints
+        run: python3 -I test/ci_names.py
       - name: a command run by test/held.py finds a pipe at 8, 9 and 12 (its own case)
         run: python3 -I test/held.py
       - name: no redirection after its file's open, no descriptor of 10 or more, in any sh file (#93)
