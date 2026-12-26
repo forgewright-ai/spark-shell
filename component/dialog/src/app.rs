@@ -3439,10 +3439,6 @@ impl App {
         list.push(Item::Dest(HELP_DEST));
     }
 
-    /// The content area's items: conversation turns or the current native view.
-    /// Whether the ask row stands in the list: words typed in a view that searches by them, a model that answers,
-    /// and nothing else waiting on the prompt (the dialog design notes).
-    /// Whether spark can be asked now: a model, on, and the dialog's model control not turned off.
     /// spark's page (group six): the model a pick, answers a switch, where spark runs and the tools as facts; a gap,
     /// then home's model chip and talk. A section that stopped keeps its own row, with why (#146).
     pub(crate) fn connections_items(&self, list: &mut Vec<Item>) {
@@ -3531,10 +3527,24 @@ impl App {
             .any(|r| r.id == "home:row:model" && r.switch.is_none())
     }
 
+    /// Why spark's page offers answers as a fact, not a switch: no spark here, or no AI on this account (accounts).
+    pub fn answers_why(&self) -> Option<&'static str> {
+        if self.spark_missing() {
+            Some("needs spark")
+        } else if ai_access() == "off" {
+            Some("no AI on this account")
+        } else {
+            None
+        }
+    }
+
+    /// Whether spark can be asked now: a model, on, and the dialog's model control not turned off.
     pub fn spark_ready(&self) -> bool {
         self.cfg.model && self.model_on && self.model_name.is_some()
     }
 
+    /// Whether the ask row stands in the list: words typed in a view that searches by them, a model that answers,
+    /// and nothing else waiting on the prompt (the dialog design notes).
     pub fn ask_row(&self) -> bool {
         let searching_view = match &self.view {
             View::Home | View::Dest(_) | View::Section(_) | View::Found(..) | View::Help | View::HelpPart(_) => true,
@@ -3559,6 +3569,7 @@ impl App {
             && self.pending.is_none()
     }
 
+    /// The content area's items: conversation turns or the current native view.
     pub fn items(&self) -> Vec<Item> {
         // a question is a page of choices (the dialog design notes, v0.127): the step's line as the heading, one note,
         // the verb's row and keep working; it takes the whole list, whatever the view
@@ -4577,7 +4588,8 @@ impl App {
                 .unwrap_or(false),
             Item::Model(i) => self.models.get(*i).map(|(_, s)| s == "serving" || s == "downloaded").unwrap_or(false),
             Item::TalkOpt => self.voice_on && !self.spark_missing(),
-            Item::ModelOpt | Item::OpenModels => !self.spark_missing(),
+            Item::ModelOpt => self.answers_why().is_none(),
+            Item::OpenModels => !self.spark_missing(),
             Item::Question(_) | Item::QuestionOther | Item::Key(..) | Item::HelpGo(..) | Item::HelpPart(_) => true,
             Item::Planned(_) | Item::PlanUndo | Item::Sub(_) => true,
             Item::Hit(i) => self.hits.get(*i).is_some_and(|(_, r)| Self::pickable(r)),
@@ -7121,11 +7133,9 @@ impl App {
                 }
                 // browsing changed nothing; this is the review: what changes, and for whom (group six's words)
                 let said = match &self.server {
-                    Some(s) => format!(
-                        "Use {} instead of {}? It restarts the model for everyone who uses {}.",
-                        name,
-                        self.model_name.clone().unwrap_or_default(),
-                        s
+                    Some(s) => spark_theme::lang::fill(
+                        &spark_theme::lang::tr("use %s instead of %s? the model restarts for everyone on %s"),
+                        &[&name, &self.model_name.clone().unwrap_or_default(), s],
                     ),
                     None => spark_theme::lang::trf("use %s? the model restarts for everyone on this computer's spark", &name),
                 };
@@ -10985,7 +10995,7 @@ impl App {
     /// A switch of the dialog's own, no provider's row: its name and whether it is on.
     pub(crate) fn own_switch(&self, item: &Item) -> Option<(&'static str, bool)> {
         match item {
-            Item::ModelOpt if !self.spark_missing() => Some(("answers", self.model_on)),
+            Item::ModelOpt if self.answers_why().is_none() => Some(("answers", self.model_on)),
             Item::TalkOpt if self.voice_on && !self.spark_missing() => Some(("talk", self.talk == Talk::Click)),
             // an app's "hidden": set as every setting's switch is, by Enter, a click on a side and Space
             Item::Apps(l) if matches!(l.action, Some(crate::apps::Action::Visibility(_))) => Some(("hidden", l.sign == "dot")),

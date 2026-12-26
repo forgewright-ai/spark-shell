@@ -2046,6 +2046,27 @@ fn open_models(app: &mut App) {
     assert_eq!(app.view, View::Models);
 }
 
+/// The reviewer's ask on group six: a computer that uses another spark server is asked in the catalog's words too,
+/// the server named where the local question names this computer's spark.
+#[test]
+fn a_model_picked_for_another_server_is_asked_in_the_catalogs_words() {
+    let (mut app, _rx, _c, _r) = started();
+    app.cfg.model = true;
+    app.helper(
+        spark_dialog::app::Helper::Models,
+        Ok("gemma\trepo\t1\t1\tx\tline\t-\tserving\nqwen\trepo\t1\t1\tx\tline\t-\tdownloaded\n".into()),
+    );
+    app.server = Some("box".into());
+    open_models(&mut app);
+    let k = app.picks().iter().position(|i| *i == Item::Model(1)).unwrap();
+    app.in_list = true;
+    app.sel = k;
+    app.enter();
+    assert_eq!(app.mode, Mode::Apply("qwen".into()));
+    let said = &app.reply.as_ref().unwrap().text;
+    assert!(said.contains("use qwen instead of gemma? the model restarts for everyone on box"), "{said:?}");
+}
+
 #[test]
 fn a_model_picked_is_reviewed_first_and_the_draft_waits() {
     let (mut app, _rx, _c, _r) = started();

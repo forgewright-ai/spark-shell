@@ -2454,7 +2454,13 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 let why = if app.spark_missing() { "needs spark" } else { "needs spark's voice" };
                 Some((one, K::Stated(spark_theme::lang::tr("talk"), spark_theme::lang::tr(why))))
             }
-            Item::ModelOpt if app.own_switch(it).is_none() => Some((one, K::Stated(spark_theme::lang::tr("answers"), spark_theme::lang::tr("needs spark")))),
+            Item::ModelOpt if app.own_switch(it).is_none() => Some((
+                one,
+                K::Stated(
+                    spark_theme::lang::tr("answers"),
+                    spark_theme::lang::tr(app.answers_why().unwrap_or("needs spark")),
+                ),
+            )),
             Item::OpenModels if app.spark_missing() => Some((one, K::Stated(spark_theme::lang::tr("model"), spark_theme::lang::tr("needs spark")))),
             Item::ModelOpt | Item::TalkOpt | Item::OpenModels => choice::of(app, m, it, room, layout::value_stop(m)).map(|(h, c)| (h, K::Choice(c))),
             Item::Conn(0) => {

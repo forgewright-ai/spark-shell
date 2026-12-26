@@ -4289,3 +4289,36 @@ fn a_typed_value_stands_at_the_stop() {
     assert_eq!(types.2, on.2, "the value in the row's size");
     assert!(types.0 < 400.0, "at the stop, not the row's end: {types:?} {on:?}");
 }
+
+/// Group six, built (the designer, landscape): the day lit under the month reads as the list beside it does, the
+/// reminder's name in full ink and its time muted at the row's size, never the time first in full ink.
+#[test]
+fn the_days_line_reads_as_the_list_name_then_time() {
+    let mut a = home();
+    let r = |date: &str, sign: &str, text: &str, when: &str| json!({"id": format!("r:{}:{}", date, text.len()), "sign": sign, "text": text, "tool": {"name": "reminder_show", "arguments": {}}, "columns": [when], "group": "reminders", "date": date});
+    let mut p = Provider::new("reminders");
+    p.ready = true;
+    p.rows = spark_dialog::model::rows(
+        &json!({"title": "reminders", "rows": [
+            r("2026-10-18", "dot", "call the dentist", "17:00"),
+            r("2026-10-19", "ring", "water the plants", "18:00")
+        ]})
+        .to_string(),
+    )
+    .unwrap();
+    a.providers = vec![p];
+    a.view = View::Dest(spark_dialog::app::CALENDAR_DEST);
+    a.came_from = vec![View::Home];
+    a.today = Some((2026, 10, 18));
+    (a.in_list, a.sel) = (true, 0);
+    let s = scene(&mut a, 1920.0, 1080.0);
+    let ws = words(&s);
+    let in_page = |t: &str| ws.iter().find(|w| w.0 == t && w.1 > 700.0 && w.1 < 1480.0).cloned();
+    let name = in_page("call the dentist").unwrap_or_else(|| panic!("the day's reminder: {ws:?}"));
+    let time = in_page("17:00").expect("its time");
+    let list_name = ws.iter().find(|w| w.0 == "water the plants" && w.1 < 700.0).expect("a name in the list");
+    let list_time = ws.iter().find(|w| w.0 == "18:00" && w.1 < 700.0).expect("a time in the list");
+    assert!(name.1 < time.1, "the name first: {name:?} {time:?}");
+    assert_eq!((name.4, name.3), (list_name.4, list_name.3), "the name in the list's ink");
+    assert_eq!((time.4, time.3), (list_time.4, list_time.3), "the time muted, as the list's");
+}

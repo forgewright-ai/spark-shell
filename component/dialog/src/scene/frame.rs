@@ -1255,8 +1255,13 @@ pub(super) fn calendar(app: &App, pen: &Pen, f: &Frame, items: &[Item]) -> Look 
         let on: Vec<&&(i32, u32, u32, String, String)> = mine.iter().filter(|r| r.2 == d).collect();
         if !on.is_empty() {
             look.body.push(air(&m, 12.0));
+            // each as the list beside reads it: its name in full ink, its time muted at the column (group six, built)
             for r in on {
-                look.body.push(pair(&m, &r.4, &r.3));
+                look.body.push(Row {
+                    h: m.px(30.0),
+                    pick: None,
+                    k: K::Stated(r.3.clone(), r.4.clone()),
+                });
             }
         }
     }

@@ -88,6 +88,12 @@
   is said once with no side panel, the more line counts rows, not
   lines, and a name on two lines has them 24 px apart. With no
   README, its row says "readme: not available" and opens nothing.
+- Calendar at full screen: the day lit under the month says each
+  reminder's name first and its time muted, as the list does.
+- Spark's model list: picking a model on another spark server asks
+  in your language, naming that server.
+- Spark's page: with the AI off on this account, answers is not a
+  switch and says no AI on this account.
 
 ## v0.239.1
 

@@ -14037,3 +14037,10 @@ msgid "cups client missing"
 msgstr "cliente cups ausente"
 msgid "boot: not updated -- spark-shell quiet boot %s"
 msgstr "boot: não atualizado -- spark-shell quiet boot %s"
+
+# group six, the reviewer's asks (2026-12-25)
+msgid "use %s instead of %s? the model restarts for everyone on %s"
+msgstr "usar %s em vez de %s? o modelo é reiniciado para todos em %s"
+
+msgid "no AI on this account"
+msgstr "sem IA nesta conta"

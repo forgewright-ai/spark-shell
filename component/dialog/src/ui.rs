@@ -1094,7 +1094,7 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
             } else {
                 // what cannot act here says why, as a fact
                 let (name, why) = match it {
-                    Item::ModelOpt => ("answers", "needs spark"),
+                    Item::ModelOpt => ("answers", app.answers_why().unwrap_or("needs spark")),
                     _ if app.spark_missing() => ("talk", "needs spark"),
                     _ => ("talk", "needs spark's voice"),
                 };
