@@ -102,7 +102,8 @@ release_change() (   # release_change TAG -- a trusted release, also when repair
     # The old files stay linked beside the replacements until every rename succeeds.
     trap 'release_finish $?' EXIT
     trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM
-    if { seat_on || [ "${2:-}" = on ]; } && _target=$(dialog_target); then
+    # First setup installs programs only after the person accepts the plan.
+    if seat_on && _target=$(dialog_target); then
         config_load || return 1
         for _part in $(release_programs); do
             _name=spark-$_part
@@ -133,7 +134,8 @@ release_change() (   # release_change TAG -- a trusted release, also when repair
     return 0
 )
 release_finish() {   # release_finish STATUS -- keep a backup if putting a program back failed
-    _keep=''
+    trap '' HUP INT TERM
+    _keep=''; _failed=''
     if [ "$1" != 0 ]; then
         for _name in $_replace; do
             # A rename within this directory either happened or left the staged file in place.
@@ -143,11 +145,19 @@ release_finish() {   # release_finish STATUS -- keep a backup if putting a progr
             else rm -f "$_dir/$_name" && continue; fi
             _keep=1; row todo "$_name" "$(tl 'could not save %s' "$_dir/$_name") ($_stage)"
         done
-        if [ -n "$_moved" ] && [ "$(clone_commit)" = "$_new" ]; then
-            git -C "$REPO" checkout -q --detach "$_old" 2>/dev/null || echo "$(tl 'could not move the clone to %s' "$_old")" >&2
+        if [ -n "$_moved" ]; then
+            _head=$(clone_commit)
+            if [ "$_head" = "$_new" ]; then
+                git -C "$REPO" checkout -q --detach "$_old" 2>/dev/null && _head=$_old
+            fi
+            if [ "$_head" != "$_old" ]; then
+                echo "$(tl 'could not move the clone to %s' "$_old")" >&2
+                _failed=1
+            fi
         fi
     fi
     [ -z "$_stage" ] || [ -n "$_keep" ] || rm -rf "$_stage"
+    [ -z "$_keep$_failed" ] || exit 2   # incomplete rollback: plain on must stop
 }
 
 cmd_update() {   # the clone moves forward to the newest signed tag that holds its commit; then on terminal --yes when the seat is on
@@ -233,7 +243,10 @@ on_move() {   # before the screen of a plain on: a clean clone moves to the newe
         echo "$(tl 'spark-shell: at %s, signed by %s' "$_mto" "$_mby")"; return 0
     fi
     release_up "$_mto" || { echo "$(tl 'spark-shell: %s is signed, but its release is not published yet: %s' "$_mto" "$_mstay")"; return 0; }
-    release_change "$_mto" on || return 1
+    release_change "$_mto" || {
+        [ "$?" = 1 ] || return 1   # an incomplete rollback or a cancellation
+        echo "$_mstay"; return 0
+    }
     echo "$(tl 'spark-shell: moved to %s, signed by %s' "$_mto" "$_mby")"
     rm -rf "$TMP"; trap - EXIT   # an exec runs no trap
     SPARK_SHELL_MOVED=$_mto; export SPARK_SHELL_MOVED

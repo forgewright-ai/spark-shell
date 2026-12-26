@@ -16919,7 +16919,20 @@ case $1 in
 esac
 exit 1
 SUDO
-    printf '#!/bin/sh\nfor last do :; done\nif [ -f "$HOME/full" ] && [ "$last" = "%s/spark-bar" ]; then rm "$HOME/full"; exit 1; fi\nexec "%s" "$@"\n' "$_ud" "$(command -v mv)" > "$_ub/mv"
+    cat > "$_ub/mv" <<'MOVE'
+#!/bin/sh
+for last do :; done
+if [ -f "$HOME/full" ] && [ "$last" = "$XDG_DATA_HOME/spark-shell/spark-bar" ]; then
+    rm "$HOME/full"
+    [ ! -f "$HOME/interrupt" ] || kill -INT "$PPID"
+    exit 1
+fi
+case $2 in *.old)
+    if [ -f "$HOME/restore-fails" ]; then rm "$HOME/restore-fails"; exit 1; fi
+    if [ -f "$HOME/interrupt" ]; then rm "$HOME/interrupt"; kill -INT "$PPID"; fi ;;
+esac
+MOVE
+    printf 'exec "%s" "$@"\n' "$(command -v mv)" >> "$_ub/mv"
     printf '#!/bin/sh\ncase "$*" in *"checkout "*" %s") [ ! -f "$HOME/stay" ] || exit 1 ;; esac\nexec "%s" "$@"\n' "$_uo" "$(command -v git)" > "$_ub/git"
     printf '#!/bin/sh\necho "$*" > "$HOME/notice"\n' > "$_ub/notify-send"
     # A private compositor tree. Only closing the hidden window lets the shortcut start a new dialog.
@@ -16954,12 +16967,12 @@ SWAY
         # Apple's sh keeps assignments made before a function. Pass them to the child alone.
         _ue=''; case $1 in *=*) _ue=$1; shift ;; esac
         : > "$HOME/sudo.calls"; rc=0
-        out=$(printf '\nn\n' | env -u SPARK_SHELL_MOVED PATH="$_ub:$H/lx:$PATH" SPARK_SHELL_DIALOG_URL="file://$_up" \
+        out=$(printf '\n%s\n' "$_answer" | env -u SPARK_SHELL_MOVED PATH="$_ub:$H/lx:$PATH" SPARK_SHELL_DIALOG_URL="file://$_up" \
             SPARK_SHELL_TEST_SUDO="$_ub/sudo" SPARK_SHELL_TEST_TTY="$_tty" ${_ue:+"$_ue"} "$_uc/spark-shell" "$@" 2>&1) || rc=$?
         _uh=$(git -C "$_uc" rev-parse HEAD)
     }
     uhome() { [ "$(PATH="$_ub:$H/lx:$PATH" "$_uc/spark-shell" dialog)" = 'dialog v8.2' ]; }
-    _tty=sudo
+    _tty=sudo; _answer=n
     use_old; git -C "$_uc" remote set-url origin "$_up/gone"
     urun update
     [ "$rc" != 0 ] && [ "$_uh" = "$_uo" ] && ucheck v8.1 && printf '%s\n' "$out" | grep -q 'could not fetch' \
@@ -16977,12 +16990,32 @@ SWAY
     [ "$_uh" = "$_uo" ] && ucheck v8.1 && printf '%s\n' "$out" | grep -q sha256 \
         && ok "on: check programs before moving the clone" || bad "on preflight" "$rc $_uh $out"
     mv "$_up/good" "$_up/v8.2/spark-bar-x86_64-linux-gnu"
+    use_old; rm "$HOME/.bashrc"
+    for _un in dialog bar wallpaper winpad guard; do rm "$_ud/spark-$_un"; done
+    urun on
+    [ "$rc" = 1 ] && [ "$_uh" = "$_ux" ] && printf '%s\n' "$out" | grep -Fq 'Continue?' && ! printf '%s\n' "$out" | grep -q '^fetch ' \
+        && [ ! -e "$_ud/spark-dialog" ] && [ ! -e "$_ud/spark-bar" ] \
+        && ok "on: declining first setup leaves programs uninstalled" || bad "on first setup" "$rc $_uh $out"
+    ln -s "$_uc/template/linux/.bashrc" "$HOME/.bashrc"
     use_old; urun on
     [ "$rc" = 1 ] && [ "$_uh" = "$_ux" ] && ucheck v8.2 && ! printf '%s\n' "$out" | grep -qi 'nothing was changed' \
         && ok "on: declining setup after a move leaves matching programs" || bad "on cancel" "$rc $_uh $out"
     use_old; touch "$HOME/full"; urun update
     [ "$rc" != 0 ] && [ "$_uh" = "$_uo" ] && ucheck v8.1 && [ ! -e "$HOME/full" ] && printf '%s\n' "$out" | grep -q spark-bar \
         && ok "update: a failed write restores the commit and programs" || bad "update write" "$rc $_uh $out"
+    use_old; touch "$HOME/full" "$HOME/interrupt"; urun update
+    [ "$rc" != 0 ] && [ ! -e "$HOME/interrupt" ] && [ "$_uh" = "$_uo" ] && ucheck v8.1 \
+        && ok "update: another Ctrl+C during rollback still restores the release" || bad "update interrupted rollback" "$rc $_uh $out"
+    rm -f "$HOME/interrupt"
+    use_old; touch "$HOME/full"; urun on
+    [ "$_uh" = "$_uo" ] && ucheck v8.1 && printf '%s\n' "$out" | grep -q 'this clone stays as it is' && printf '%s\n' "$out" | grep -Fq 'Continue?' \
+        && ok "on: setup continues after restoring the old release" || bad "on after rollback" "$rc $_uh $out"
+    use_old; touch "$HOME/full" "$HOME/restore-fails"; urun on
+    [ "$rc" != 0 ] && [ "$_uh" = "$_uo" ] && [ ! -e "$HOME/restore-fails" ] && ! printf '%s\n' "$out" | grep -Eq 'Continue|this clone stays' \
+        && ok "on: stop if a program could not be restored" || bad "on failed program restore" "$rc $_uh $out"
+    use_old; touch "$HOME/full" "$HOME/stay"; urun on
+    [ "$rc" != 0 ] && [ "$_uh" = "$_ux" ] && printf '%s\n' "$out" | grep -q "could not move the clone to $_uo" && ! printf '%s\n' "$out" | grep -Eq 'Continue|this clone stays' \
+        && ok "on: stop if the old release could not be restored" || bad "on failed rollback" "$rc $_uh $out"
     use_old; touch "$HOME/full" "$HOME/stay"; urun update
     [ "$rc" != 0 ] && [ "$_uh" = "$_ux" ] && ucheck v8.1 && printf '%s\n' "$out" | grep -q "could not move the clone to $_uo" \
         && ok "update: a failed rollback says so" || bad "update rollback" "$rc $_uh $out"
@@ -17023,6 +17056,13 @@ SWAY
             && printf '%s\n' "$out" | grep -q '^todo .*quiet.*administrator.*sudo' && grep -qx welcome "$H/root/etc/motd" \
             && ok "update: $_label leaves the package to an administrator" || bad "update $_case" "$rc $_count $_uh $out"
     done
+    # A configured desktop with its packages already present accepts the setup screen.
+    use_old; _tty=1; _answer=y
+    rm "$HOME/.bash_profile" "$_up/v8.2/spark-bar-x86_64-linux-gnu"
+    printf '#!/bin/sh\necho "install ok installed"\n' > "$_ub/dpkg-query"
+    urun SPARK_SHELL_ROOT_NONE=1 on
+    [ "$rc" = 0 ] && [ "$_uh" = "$_uo" ] && ucheck v8.1 && [ -L "$HOME/.bash_profile" ] && printf '%s\n' "$out" | grep -q 'this clone stays as it is' \
+        && ok "on: a failed download still sets up the current release" || bad "on failed download" "$rc $_uh $out"
 fi
 
 # --- bar words: an update from a release of v0.236 (the reviewer's blocker on #474). That tree's update reads the
