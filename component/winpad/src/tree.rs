@@ -54,9 +54,51 @@ pub(crate) fn misfit(tree: &Value, id: i64) -> Option<i64> {
     (lone && !fits && num(&f["fullscreen_mode"]) == 0 && !own(f)).then_some(id)
 }
 
+/// Home's windows in sight (app id spark-dialog), each its box on the desktop: its rect and the title band above it.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub(crate) fn homes(tree: &Value) -> Vec<Rect> {
+    fn walk(n: &Value, out: &mut Vec<Rect>) {
+        if n["app_id"] == "spark-dialog" && n["visible"] == true {
+            let (r, d) = (rect_of(&n["rect"]), rect_of(&n["deco_rect"]));
+            out.push(Rect::new(r.x, r.y - d.h, r.w, r.h + d.h));
+        }
+        for k in kids(n) {
+            walk(k, out);
+        }
+    }
+    let mut out = vec![];
+    walk(tree, &mut out);
+    out
+}
+
+/// Each screen by its name and its rectangle on the desktop.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub(crate) fn screens(tree: &Value) -> Vec<(String, Rect)> {
+    tree["nodes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|o| o["type"] == "output" && o["name"] != "__i3")
+        .map(|o| (o["name"].as_str().unwrap_or("").to_string(), rect_of(&o["rect"])))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn homes_in_sight_are_their_rect_and_title_band() {
+        let mut t = a_tree(900, 600, "spark-dialog");
+        assert_eq!(homes(&t), vec![]); // not said in sight
+        t["nodes"][2]["nodes"][0]["floating_nodes"][0]["visible"] = true.into();
+        assert_eq!(homes(&t), vec![Rect::new(1300, 42, 900, 628)]);
+        let foot = a_tree(900, 600, "foot");
+        assert_eq!(homes(&foot), vec![]);
+        let names: Vec<String> = screens(&t).into_iter().map(|s| s.0).collect();
+        assert_eq!(names, ["DP-3", "HDMI-A-1"]);
+        assert_eq!(screens(&t)[1].1, Rect::new(1200, 0, 1920, 1080));
+    }
 
     /// A screen of 1920 by 1080 on the right of a turned one, its workspace's area below a bar of 26 and inside the gaps,
     /// a tiled window, and a floating one of that box, `app` its app.
