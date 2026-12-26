@@ -59,6 +59,21 @@ def black(px):
     return px.count(0) == len(px)
 
 
+def sway_old():
+    """sway before 1.10 clears an empty screen in gray: the login screen then draws a black ground (login_sway_old)"""
+    got = subprocess.run(["sway", "--version"], capture_output=True, text=True).stdout
+    m = re.search(r"sway version (\d+)\.(\d+)", got)
+    return bool(m) and (int(m.group(1)), int(m.group(2))) < (1, 10)
+
+
+def sway_gray(px):
+    """the empty screen of a sway before 1.10, before any client draws: one gray"""
+    return px.count(px[:1]) == len(px) and 0x38 <= px[0] <= 0x44
+
+
+OLD_SWAY = bool(shutil.which("sway")) and sway_old()
+
+
 def alike(a, b):
     """-> the share of pixels the same in A and B (every 7th pixel)"""
     n = same = 0
@@ -87,7 +102,10 @@ def render(out, dialog):
              "@LOGIN_ARGS@": ' --last %s --restart "%s" --shutdown "%s"' % (out / "last", power, power)}
     for name in ("sway.conf", "window", "run", "recover.jq", "device"):
         text = (REPO / "template/login" / name).read_text()
-        text = "".join(l for l in text.splitlines(True) if not l.rstrip("\n").endswith(" #@OLD_SWAY@"))   # the box's sway is 1.10 or newer
+        if OLD_SWAY:   # as login_render: the black ground's lines kept on a sway before 1.10, dropped on a newer one
+            text = re.sub(r" #@OLD_SWAY@$", "", text, flags=re.M).replace("@LOGIN_BLACK@", "000000")
+        else:
+            text = "".join(l for l in text.splitlines(True) if not l.rstrip("\n").endswith(" #@OLD_SWAY@"))
         for key, value in words.items():
             text = text.replace(key, value)
         left = re.search(r"@[A-Z_0-9]+@", text)
@@ -174,6 +192,10 @@ def main():
     settled = frames[-1][1]
     at = out / "at-pointer.ppm"
     card = pixels(at.read_bytes()) if at.exists() else None
+    if OLD_SWAY:   # sway's own gray before its first client draws the black ground: accepted, and only before any black
+        lead = next((i for i, (_, px) in enumerate(frames) if not sway_gray(px)), len(frames))
+        print("  %d pictures of the old sway's own gray before the black ground" % lead, flush=True)
+        frames = frames[lead:] if lead < len(frames) else frames
     first = next((i for i, (_, px) in enumerate(frames) if not black(px)), None)
     odd = ["%.3f s: %s" % (t, "the ground alone" if px.count(px[:3]) * 3 >= len(px) * 0.99 else "%.0f%% of the card" % (100 * alike(px, settled)))
            for t, px in frames if not black(px) and alike(px, settled) < 0.95]
