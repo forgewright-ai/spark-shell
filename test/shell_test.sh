@@ -14129,6 +14129,40 @@ grep -qx 'seat seat0 fallback false' "$REPO/template/login/sway.conf" && ! grep 
     && [ "$_lws1" = "$(printf 'swaybg -c #20242b\nswaymsg seat seat0 fallback true')" ] && [ "$_lws2" = 'swaymsg seat seat0 fallback true' ] \
     && [ -n "$_lwsf" ] && [ -n "$_lwss" ] && [ "$_lwss" -lt "$_lwsf" ] && grep -qx 'swaybg -c #20242b' "$lw_d/log" \
     && ok "template/login: sway starts with no pointer and no ground; the card's --shown step gives the seat its devices and the other screens the ground, and the terminal form gets them before it opens" || bad "login one step" "$_lws1 | $(cat "$lw_d/log")"
+# sway before 1.10 clears an empty screen in gray: the window starts a black swaybg first, by pid, and --shown stops that one
+gw_d=$(tmpd); mkdir -p "$gw_d/bin"; sed -n '/^login_sway_old()/,/^}/p; /^login_gray()/,/^}/p' "$REPO/src/login.sh" > "$gw_d/fns.sh"
+gw_render() {   # gw_render VERSION-LINE -> the window as on login renders it for that sway; an empty line: sway --version fails
+    mkdir -p "$gw_d/root/usr/bin"; if [ -n "$1" ]; then printf '#!/bin/sh\necho "%s"\n' "$1" > "$gw_d/root/usr/bin/sway"; else printf '#!/bin/sh\nexit 1\n' > "$gw_d/root/usr/bin/sway"; fi; chmod +x "$gw_d/root/usr/bin/sway"
+    sed "s|@LOGIN_ETC@|$lw_etc|g" "$REPO/template/login/window" > "$gw_d/window"
+    ROOT=$gw_d/root sh -c '. "$1"; ! login_sway_old || login_gray "$2"' sh "$gw_d/fns.sh" "$gw_d/window"; cat "$gw_d/window"
+}
+_gwt=$(sed "s|@LOGIN_ETC@|$lw_etc|g" "$REPO/template/login/window"); _gwb=''
+for _gv in 'sway version 1.7' 'sway version 1.9' 'sway version 1.9-dev (based on wlroots 0.17)'; do
+    _gw=$(gw_render "$_gv"); [ "$(printf '%s\n' "$_gw" | grep -c 'black-ground.pid')" = 4 ] && [ "$_gw" != "$_gwt" ] || _gwb="$_gwb [$_gv]"
+done
+for _gv in 'sway version 1.10' 'sway version 1.11.1' 'sway version 2.0' 'sway version x' ''; do
+    [ "$(gw_render "$_gv")" = "$_gwt" ] || _gwb="$_gwb [$_gv]"
+done
+[ -z "$_gwb" ] && ok "template/login/window: a black ground only on sway older than 1.10 (1.7, 1.9), numbers compared; 1.10, 1.11, 2.0 and a version not read: the file as it is" || bad "login gray render" "$_gwb"
+gw_render 'sway version 1.9' > /dev/null; cp "$gw_d/window" "$lw_d/gwindow"
+if [ -r /proc/self/comm ]; then   # the pid is checked by /proc/PID/comm, which Linux alone has
+    cp "$(command -v sleep)" "$gw_d/swaybg"; mkdir -p "$gw_d/rt"
+    gw_shown() { : > "$lw_d/log"; XDG_RUNTIME_DIR="$gw_d/rt" PATH="$lw_d/bin:$PATH" sh "$lw_d/gwindow" --shown >/dev/null 2>&1; _gn=0; while [ -e "$gw_d/rt/black-ground.pid" ] && [ "$_gn" -lt 40 ]; do sleep 0.1; _gn=$((_gn + 1)); done; sleep 0.2; }
+    "$gw_d/swaybg" 30 & _gp1=$!; echo "$_gp1" > "$gw_d/rt/black-ground.pid"; gw_shown
+    _gr1=0; ! kill -0 "$_gp1" 2>/dev/null || _gr1=1; kill "$_gp1" 2>/dev/null || :; wait "$_gp1" 2>/dev/null || :
+    sleep 30 & _gp2=$!; echo "$_gp2" > "$gw_d/rt/black-ground.pid"; gw_shown
+    _gr2=0; kill -0 "$_gp2" 2>/dev/null || _gr2=1
+    "$gw_d/swaybg" 30 & _gp3=$!; echo "$_gp3 x" > "$gw_d/rt/black-ground.pid"; gw_shown
+    _gr3=0; kill -0 "$_gp3" 2>/dev/null || _gr3=1; kill "$_gp2" "$_gp3" 2>/dev/null || :; wait "$_gp2" "$_gp3" 2>/dev/null || :
+    [ "$_gr1$_gr2$_gr3" = 000 ] && [ ! -e "$gw_d/rt/black-ground.pid" ] \
+        && ok "template/login/window --shown (sway before 1.10): the black swaybg by its pid stopped about 1 s after the ground; a pid naming another program, or other text, stops nothing" || bad "login gray stop" "$_gr1$_gr2$_gr3"
+else printf '  skipped: no /proc -- the black ground stopped by its pid (Linux alone)\n'; fi
+# no swaybg at all: the window still opens the card and ends sway
+mkdir -p "$gw_d/nb"; for _gt in sh sed head jq rm cat; do _gtp=$(command -v "$_gt") && ln -sf "$_gtp" "$gw_d/nb/$_gt" || :; done; ln -sf "$lw_d/bin/swaymsg" "$gw_d/nb/swaymsg"
+: > "$lw_d/log"; rm -f "$lw_d/exit"; XDG_RUNTIME_DIR="$gw_d/rt" PATH="$gw_d/nb" "$gw_d/nb/sh" "$lw_d/gwindow" >/dev/null 2>&1
+grep -qx 'run --window' "$lw_d/log" && [ "$(tail -1 "$lw_d/log")" = 'swaymsg exit' ] \
+    && ok "template/login/window (sway before 1.10) with no swaybg on the PATH: the card still opens, sway ends with it" || bad "login gray no swaybg" "$(cat "$lw_d/log")"
+rm -rf "$gw_d"
 # a second way to the seat's keys and pointer, from sway.conf alone: after 10 s, tried until sway takes it, ended with sway
 _sfx=$(sed -n "s/^exec sh -c '\(.*seat seat0 fallback true.*\)'\$/\1/p" "$REPO/template/login/sway.conf"); mkdir -p "$lw_d/sf"
 printf '#!/bin/sh\n' > "$lw_d/sf/sleep"; chmod +x "$lw_d/sf/sleep"

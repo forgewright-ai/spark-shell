@@ -219,7 +219,33 @@ login_render() {   # -> the screen's files in $TMP/login, from template/login in
             exit 1
         fi
     done
+    ! login_sway_old || login_gray "$TMP/login/window"
     login_mine || login_keep
+}
+login_sway_old() {   # -> true when this sway is older than 1.10: it clears an empty screen in gray (#404040), newer ones in black
+    _lsv=$("$ROOT/usr/bin/sway" --version 2>/dev/null) || return 1   # the login screen's sway: /usr/bin's on every system
+    _lsv=$(printf '%s\n' "$_lsv" | sed -n 's/^sway version \([0-9][0-9]*\)\.\([0-9][0-9]*\).*/\1 \2/p' | head -1)
+    [ -n "$_lsv" ] || return 1   # not read: no line
+    [ "${_lsv% *}" -lt 1 ] || { [ "${_lsv% *}" -eq 1 ] && [ "${_lsv#* }" -lt 10 ]; }
+}
+login_gray() {   # login_gray WINDOW -- sway before 1.10: a black ground from the window's first step until the card's ground is up.
+    # Its pid is kept in the login account's runtime dir, so --shown stops that one alone: never a swaybg by name
+    awk '
+        !s && /^        swaybg -c "#\$HEX_BG" / {
+            print
+            print "        # the black ground of a sway before 1.10, stopped once the ground above is up: its pid alone, and only a swaybg"
+            print "        ( sleep 1; p=$(cat \"$XDG_RUNTIME_DIR/black-ground.pid\" 2>/dev/null) || exit 0; case $p in \"\"|*[!0-9]*) exit 0 ;; esac"
+            print "          [ \"$(cat \"/proc/$p/comm\" 2>/dev/null)\" != swaybg ] || kill -TERM \"$p\" 2>/dev/null; rm -f \"$XDG_RUNTIME_DIR/black-ground.pid\" ) </dev/null >/dev/null 2>&1 &"
+            s = 1; next
+        }
+        !m && /^recover$/ {
+            print "# sway before 1.10 clears an empty screen in gray: black until the card draws its own ground"
+            print "rm -f \"$XDG_RUNTIME_DIR/black-ground.pid\""
+            print "{ swaybg -c \"#000000\" </dev/null >/dev/null 2>&1 & echo $! > \"$XDG_RUNTIME_DIR/black-ground.pid\"; } 2>/dev/null || :"
+            m = 1
+        }
+        { print }
+        END { exit !(s && m) }' "$1" > "$1.gray" && mv "$1.gray" "$1" || rm -f "$1.gray"
 }
 login_keep() {   # another account set the login screen up: its font, text size and screens stay as the files have them
     _lkf=$(grep -m1 '^font=' "$ROOT/$LOGIN_ETC/$TERM_LOGIN_CONF" 2>/dev/null) || _lkf=''
