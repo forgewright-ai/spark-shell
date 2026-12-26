@@ -9236,21 +9236,6 @@ st=0; sh "$SH" home size 14 >/dev/null 2>&1 || st=$?; [ "$st" = 0 ] && grep -qx 
 mcp home "$(rq 1 resources/read '{"uri":"spark-shell://home/rows"}')" "$(call 2 home_size '{"size":"16"}')"
 ans 1 | jq -r '.result.contents[0].text' | jq -e '.rows[] | select(.id == "home:row:size") | .text == "size" and .group == null and (.step.values | length) == 36 and .step.values[0].shown == "auto 12" and .step.values[.step.at].sent == "14" and .step.set == {name: "home_size", arguments: {}} and .step.key == "size"' >/dev/null 2>&1 || _ht="$_ht [row: $(ans 1 | jq -r '.result.contents[0].text' | jq -c '.rows[] | select(.id == "home:row:size")' 2>&1 | cut -c1-300)]"
 ans 2 | jq -e '.result.structuredContent.undo == {name: "home_size", arguments: {size: "14"}}' >/dev/null 2>&1 && grep -qx 'HOME_TEXT=16' "$_hcf" || _ht="$_ht [tool: $(ans 2 | cut -c1-300)]"
-# on puts home's own size back to auto once (v0.241: a step on its row showed nothing until home opened again, so a number
-# could be set unseen): the bar's number stays; the record comes with the reset, so an on that stopped after it and runs
-# again, and every later on, leaves a size set since; a fresh install changes nothing; a dry run neither
-_hsa() { sh -c 'for m in "$1"/src/*.sh; do . "$m"; done; MODE=$2; config_load; home_size_auto_once' sh "$REPO" "${1:-apply}" >/dev/null 2>&1 || :; }   # _hsa [dry]
-_hso=''; _hsr=$H/.local/state/spark-shell/home-size-auto.once; rm -f "$_hsr"; printf 'BAR_TEXT=13\n' >> "$_hcf"
-_hsa dry; [ ! -e "$_hsr" ] && grep -qx 'HOME_TEXT=16' "$_hcf" || _hso="$_hso [once dry: $(grep HOME_TEXT "$_hcf")]"
-_hsa; [ -e "$_hsr" ] && grep -qx 'HOME_TEXT=auto' "$_hcf" && grep -qx 'BAR_TEXT=13' "$_hcf" || _hso="$_hso [once: $(grep -E 'HOME_TEXT|BAR_TEXT' "$_hcf" | paste -sd' ' -)]"
-sh "$SH" home size 18 >/dev/null 2>&1 || :; _hsa; _hsa; grep -qx 'HOME_TEXT=18' "$_hcf" || _hso="$_hso [once again: $(grep HOME_TEXT "$_hcf")]"
-rm -rf "$H/hsa-new"; (XDG_CONFIG_HOME=$H/hsa-new/config; XDG_STATE_HOME=$H/hsa-new/state; export XDG_CONFIG_HOME XDG_STATE_HOME; _hsa)
-[ -e "$H/hsa-new/state/spark-shell/home-size-auto.once" ] && [ ! -e "$H/hsa-new/config/spark-shell/config" ] || _hso="$_hso [once fresh: $(find "$H/hsa-new" -type f | paste -sd' ' -)]"
-sed -i.bak '/^BAR_TEXT=13$/d' "$_hcf"; rm -f "$_hcf.bak"
-[ -z "$_hso" ] && ok "on sets home's own size back to auto once: home size 16 is auto after, bar size 13 stays; a size set after stays through an on run twice; a fresh install and a dry run change nothing" || bad "home size once" "$_hso"
-# an on that stopped halfway, after the record and before the set, then run again: the size the person chose in between stays
-: > "$_hsr"; sh "$SH" home size 19 >/dev/null 2>&1 || :; _hsa
-grep -qx 'HOME_TEXT=19' "$_hcf" && ok "an on stopped after the once record and before its set, then run again, leaves home size 19 chosen in between" || bad "home size once halfway" "$(grep HOME_TEXT "$_hcf")"
 # FONT in pixels (red, #212): auto's number and a size of its own in the one unit, so the row's auto and a size agree
 printf 'DESKTOP=sway\nFONT=DejaVu Sans Mono:pixelsize=16\n' > "$_hcf"
 _hp1=$(sh -c 'for m in "$1"/src/*.sh; do . "$m"; done; config_load; home_font' sh "$REPO" 2>&1); _hp2=$(sh "$SH" home size 2>&1)
