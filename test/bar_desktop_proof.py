@@ -3647,7 +3647,7 @@ def pad_order(d):
     lit, dim = rgb(look.get("lit", "000000")), d.tones["dim"]
     gx, mid, cell0, cell1 = x0 + lead // 2, high // 2, x0 + lead + tool // 2, x0 + lead + tool + tool // 2
     title_pad = 12   # winpad buttons.rs TITLE_PAD: the close glyph's cell begins that far into a title band
-    shown_at = {}
+    label_base = [0]
     waits = [d.terminal("WAITS%d" % i, app="proofpad%d" % i) for i in (1, 2)]   # two apps with no icon: two cells, each a letter
     opened = []
 
@@ -3669,7 +3669,7 @@ def pad_order(d):
                 return None
             r, b = n["rect"], n["deco_rect"]
             band = (r["x"], r["y"] - b["height"], r["width"], b["height"])
-            return band if x is None or (band[0], band[1]) == (x, y) else None
+            return band if band[3] > 0 and (x is None or (band[0], band[1]) == (x, y)) else None
         return settle(read, 5)
 
     def gone(child):
@@ -3683,14 +3683,28 @@ def pad_order(d):
     def crop(box):
         return d.grab(*box).data
 
+    def steady(box):
+        """`box` once it holds still: the window's title is drawn again when the pad hands sway its buttons."""
+        last = crop(box)
+        for _ in range(10):
+            time.sleep(0.3)
+            now = crop(box)
+            if now == last:
+                return now
+            last = now
+        return last
+
     def grip():
         """The pad's grip line on the bar: in sight, where nothing covers it."""
         return d.strip().fall(gx, mid, dim)[1] > 0
 
+    def label_px():
+        """The pixels of the label's ground under the bar by the pad's first cell, over whatever stands there."""
+        return sum(1 for c in d.grab(x0, high, 360, 40).pixels() if far(c, surface) <= 12)
+
     def label_seen():
-        """The lit cell's label under the bar, over what stands there: a run of the label's ground 40 px or more."""
-        img = d.grab(x0, high, 360, 40)
-        return any(img.run(x, y, surface)[1] >= 40 for y in (12, 18, 24) for x in range(0, 120, 20))
+        """The lit cell's label shows: 1500 pixels or more of its ground there than with no label."""
+        return label_px() - label_base[0] >= 1500
 
     def lit_run(y, x=0, w=W):
         """The longest run of the lit tone on row y, from x and w wide: a pad's edge."""
@@ -3728,7 +3742,7 @@ def pad_order(d):
             """`box` of the bar's row under a window's band: the same pixels with the pad hidden and shown, the grip in sight
             beside the window (on sway before 1.10, under the bar with the rest)."""
             toggle()
-            hidden = crop(box)
+            hidden = steady(box)
             toggle()
             settle(lambda: d.pad_says() == (False, 2), 5)
             good, saw = seen(lambda: (crop(box) == hidden and (old or grip()), ("the same" if crop(box) == hidden else "the pad over it", "grip" if grip() else "no grip")), 3)
@@ -3764,8 +3778,10 @@ def pad_order(d):
         # 2. home over the second icon, the pointer on the first: its label shows, and no icon over home
         child, band = window("HOME", x0 + lead + tool, 0, app="spark-dialog")
         box = (band[0], 0, tool, min(band[3], high))
+        d.away()
+        label_base[0] = label_px()
         toggle()
-        hidden = crop(box)
+        hidden = steady(box)
         toggle()
         settle(lambda: d.pad_says() == (False, 2), 5)
         d.move(cell0 + 1, mid)
@@ -3779,6 +3795,9 @@ def pad_order(d):
         # 3. the pointer on an icon over a tiled window: its label shows over that window
         tiled = d.terminal("TILED")
         opened.append(tiled)
+        d.away()
+        time.sleep(0.6)
+        label_base[0] = label_px()
         d.move(cell0 + 1, mid)
         d.move(cell0, mid)
         good, saw = seen(lambda: (label_seen(), "label" if label_seen() else "no label"), 4)
@@ -3789,7 +3808,7 @@ def pad_order(d):
         child, band = window("HOME", x0 + lead + 2, 0, app="spark-dialog")
         box = (band[0], 0, x0 + lead + 2 * tool - band[0], min(band[3], high))
         toggle()
-        hidden = crop(box)
+        hidden = steady(box)
         toggle()
         settle(lambda: d.pad_says() == (False, 2), 5)
         d.move(gx + 1, mid)
