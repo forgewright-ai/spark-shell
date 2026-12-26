@@ -3940,6 +3940,16 @@ _was=$(screen_snapshot) || exit 1; : > "$H/log"; : > "$H/fail"; out=$(L quiet bo
 [ "$(rebuilds)" = update-grub ] && [ "$_was" = "$(screen_snapshot)" ] && grep -qx BOOT_SCREEN=yes "$HOME/.config/spark-shell/config" \
     && grep -qx grub "$HOME/.local/state/spark-shell/boot-rebuild" && left_row "$out" on \
     && ok "a failed GRUB refresh keeps the old lines, the screen and BOOT_SCREEN=yes" || bad "screen on a failed GRUB refresh" "$out $(rebuilds)"
+# This time update-grub writes a broken menu and exits successfully. The old menu must survive validation and let a retry work.
+rm -f "$H/fail"; : > "$H/twice"; : > "$H/log"; out=$(L quiet boot on --yes 2>&1 || :)
+_after=$(screen_snapshot) || exit 1; _runs=$(rebuilds); _pending=0
+grep -qx grub "$HOME/.local/state/spark-shell/boot-rebuild" && grep -qx BOOT_SCREEN=yes "$HOME/.config/spark-shell/config" && _pending=1
+rm -f "$H/twice"; : > "$H/log"; L quiet boot on --yes >/dev/null 2>&1 || :
+[ "$_runs" = update-grub ] && [ "$_was" = "$_after" ] && [ "$_pending" = 1 ] && left_row "$out" on \
+    && [ "$(rebuilds)" = update-grub ] && grep -qx 'GRUB_TIMEOUT=2' "$d" && [ ! -e "$HOME/.local/state/spark-shell/boot-rebuild" ] \
+    && [ ! -e "$H/root/boot/grub/grub.cfg.spark-shell-keep" ] \
+    && grep -qx BOOT_SCREEN=yes "$HOME/.config/spark-shell/config" && [ "$(grep -c '^### BEGIN /etc/grub.d/99_spark_shell_quiet ###' "$H/root/boot/grub/grub.cfg")" = 1 ] \
+    && ok "a duplicate GRUB section restores the previous menu and the next on succeeds" || bad "screen after a bad GRUB menu" "$out $_runs $(rebuilds)"
 # not whole, and still there with BOOT_SCREEN=no
 screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :; rm -f "$sd/bullet.png"
 [ "$(qrow)" = "FAIL   quiet        login loud, boot quiet, the boot screen not whole -- spark-shell on (sudo once)" ] && ok "check_row_not_whole: a picture gone" || bad "check_row_not_whole" "$(qrow)"
@@ -4283,6 +4293,16 @@ out=$(L quiet boot on --yes 2>&1 || :)
 : > "$H/log"; L quiet boot off >/dev/null 2>&1 || :
 alt_back auto && ! grep -q -- '--set' "$H/log" && [ "$(grep -n 'update-alternatives --remove\|update-initramfs' "$H/log" | head -1 | cut -d: -f2-)" = "update-alternatives --remove default.plymouth $ours" ] \
     && ok "default_plymouth_off_from_auto: ours removed before the image's rebuild, auto again, no --set" || bad "default.plymouth off auto" "$(cat "$H/log" "$H/alt.mode" "$H/alt.list")"
+# The first account still remembers Ubuntu's old theme after the second removes the screen.
+alt_fixture; L quiet boot on --yes >/dev/null 2>&1 || :
+HB=$H/second; mkdir -p "$HB/.config/spark-shell"; printf 'QUIET_BOOT=yes\nBOOT_SCREEN=no\n' > "$HB/.config/spark-shell/config"
+out=$(LPB on --yes); _removed=0
+[ ! -e "$sd" ] && [ ! -e "$H/root/etc/grub.d/99_spark_shell_quiet" ] && [ -s "$arec" ] && cmp -s "$H/alt.list" "$H/alt.list0" && _removed=1
+_q0=$(qrow); out2=$(L on --yes 2>&1 || :); _q1=$(qrow)
+[ "$_removed" = 1 ] && printf '%s\n' "$_q0" | grep -q '^FAIL .*the boot screen not whole -- spark-shell on (sudo once)$' \
+    && [ -f "$ours" ] && [ "$(cat "$H/alt.mode")" = "manual $ours" ] && grep -qx BOOT_SCREEN=yes "$HOME/.config/spark-shell/config" \
+    && printf '%s\n' "$_q1" | grep -q '^ok .*the boot screen' \
+    && ok "on restores Ubuntu's boot screen after another account removes it" || bad "Ubuntu screen recovery" "$out $_q0 $out2 $_q1"
 alt_fixture 'manual /usr/share/plymouth/themes/spinner/spinner.plymouth'; L quiet boot on --yes >/dev/null 2>&1 || :; L quiet boot off >/dev/null 2>&1 || :
 alt_back 'manual /usr/share/plymouth/themes/spinner/spinner.plymouth' && grep -qx 'update-alternatives --set default.plymouth /usr/share/plymouth/themes/spinner/spinner.plymouth' "$H/log" \
     && ok "default_plymouth_off_from_a_manual_choice: the person's spinner set again, then ours removed" || bad "default.plymouth off manual" "$(cat "$H/log" "$H/alt.mode")"

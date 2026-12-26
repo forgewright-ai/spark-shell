@@ -1002,7 +1002,8 @@ screen_traces() {   # -> true when a file of the boot screen's is there (also on
     for _sx in $(screen_extras all); do [ ! -e "$ROOT/$_sx" ] || return 0; done
     [ -z "$(marked "$ROOT/$RC_LOCAL" "$QUIET_MARK")" ] || return 0
     [ -z "$(marked "$ROOT/etc/rc.conf" "$ERRS_MARK")" ] || return 0
-    [ ! -f "$PLY_ALT" ] || return 0
+    # Ubuntu's saved choice belongs to this account, even after another account removed the screen.
+    if [ -f "$PLY_ALT" ] && ply_alt_query | grep -qxF "Alternative: $(ply_alt_ours)"; then return 0; fi
     return 1
 }
 errs_put() {   # Void: the way out of a failed start first, read back
@@ -1116,12 +1117,7 @@ screen_apply() {   # screen_apply SHAPE [shared] -- false on refusal, before any
         if pending_has image; then boot_left on; return 0; fi
         if [ "$BOOT_SCREEN" = yes ] && [ -n "$_shave" ] && [ "${_shave#* }" = "$_swords" ]; then
             # The screen is whole. Refresh only the plain boot lines, keeping the image and theme in place.
-            grub_holds || { boot_left on; return 0; }
-            pending_add grub; plain_keep "$1"
-            if ! plain_put "$1" || ! boot_rebuilt grub || ! grub_holds; then
-                plain_restore "$1"; [ "$1" != fedora ] || fedora_back
-                pending_add grub; boot_left on; return 0
-            fi
+            grub_refresh "$1" || { boot_left on; return 0; }
         elif ! boot_quiet "$1" || pending_has grub; then boot_left on; return 0
         elif [ "$1" = void ] && [ "$BOOT_SCREEN" = yes ] && [ "$(screen_files "$1")" = "$_slang $_swords" ]; then
             grub_holds || { boot_left on; return 0; }
@@ -1161,8 +1157,27 @@ screen_apply() {   # screen_apply SHAPE [shared] -- false on refusal, before any
     else errs_off; fi
     rm -f "$TMP/screen.redo"; row todo quiet "$_sbad"; acting=0
 }
+grub_refresh() {   # keep the validated menu beside it, never in the account's temporary files
+    _menu=$(grub_cfg "$1") || return 1
+    _keep=$_menu.spark-shell-keep
+    root_do test -f "$_menu" && root_do test ! -L "$_menu" && grub_holds "$_menu" || return 1
+    root_do mkdir -m 0700 "$_keep" 2>/dev/null || return 1
+    _held=1
+    if root_do cp -p "$_menu" "$_keep/grub.cfg"; then
+        pending_add grub; plain_keep "$1"
+        if plain_put "$1" && boot_rebuilt grub && grub_holds "$_menu"; then _held=0
+        else
+            pending_add grub
+            root_do mv -f "$_keep/grub.cfg" "$_menu" || root_stop "$_menu"
+            plain_restore "$1"; [ "$1" != fedora ] || fedora_back
+        fi
+    fi
+    root_do rm -f "$_keep/grub.cfg" && root_do rmdir "$_keep" || return 1
+    return "$_held"
+}
 grub_holds() {   # the new grub.cfg holds our part exactly once and passes GRUB's own script check
-    _gc=$ROOT/boot/grub/grub.cfg; [ -e "$_gc" ] || _gc=$ROOT/boot/grub2/grub.cfg
+    _gc=${1:-}
+    if [ -z "$_gc" ]; then _gc=$ROOT/boot/grub/grub.cfg; [ -e "$_gc" ] || _gc=$ROOT/boot/grub2/grub.cfg; fi
     [ "$(root_do grep -c "^### BEGIN /$SCREEN_GRUB ###" "$_gc" 2>/dev/null)" = 1 ] || return 1
     for _gk in grub-script-check grub2-script-check; do
         command -v "$_gk" >/dev/null 2>&1 || continue
