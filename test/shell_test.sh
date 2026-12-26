@@ -12688,7 +12688,7 @@ EOF
     tu=$H/root/etc/systemd/system/spark-shell-text-login.service; td=$H/root/etc/systemd/system/greetd.service.d/spark-shell-text-login.conf
     rm -f "$tu" "$td"; : > "$H/log"; LC on login --yes >/dev/null 2>&1 || :   # the two written again, this run's systemctl calls alone in the log
     cmp -s "$tu" "$REPO/template/login/text-login.service" && cmp -s "$td" "$REPO/template/login/text-login.conf" \
-        && [ "$(grep -c '^ExecStart' "$tu")" = 1 ] && grep -qx 'ExecStart=-/usr/sbin/agetty --noclear tty1 linux' "$tu" && grep -qx 'Conflicts=greetd.service shutdown.target' "$tu" \
+        && [ "$(grep -c '^ExecStart=' "$tu")" = 1 ] && grep -qx 'ExecStart=-/usr/sbin/agetty --noclear tty1 linux' "$tu" && grep -qx 'Conflicts=greetd.service shutdown.target' "$tu" \
         && grep -qx 'StartLimitIntervalSec=0' "$tu" && grep -q '^ExecStartPre=.*echo 1 > /sys/module/vt/parameters/global_cursor_default' "$tu" \
         && [ "$(grep -v '^#' "$td" | paste -sd '|' -)" = '[Unit]|StartLimitIntervalSec=120|StartLimitBurst=5|OnFailure=spark-shell-text-login.service||[Service]|RestartMode=direct' ] \
         && grep -qx 'systemctl daemon-reload' "$H/log" && ! grep -q 'text-login' "$H/log" \
