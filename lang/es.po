@@ -53,7 +53,7 @@ msgid "workspaces"
 msgstr "espacios de trabajo"
 
 msgid "windows and layouts"
-msgstr "ventanas y distribuciones"
+msgstr "ventanas y diseños"
 
 msgid "notes"
 msgstr "notas"
@@ -146,7 +146,7 @@ msgid "windows"
 msgstr "ventanas"
 
 msgid "layouts"
-msgstr "distribuciones"
+msgstr "diseños"
 
 msgctxt "workspaces"
 msgid "layouts"
@@ -711,6 +711,12 @@ msgid_plural "%s layouts"
 msgstr[0] "%s distribución"
 msgstr[1] "%s distribuciones"
 
+msgctxt "workspaces"
+msgid "%s layout"
+msgid_plural "%s layouts"
+msgstr[0] "%s diseño"
+msgstr[1] "%s diseños"
+
 msgid "%s installed"
 msgstr "%s instaladas"
 
@@ -1268,7 +1274,7 @@ msgid "a name for the category"
 msgstr "un nombre para la categoría"
 
 msgid "a name for this layout"
-msgstr "un nombre para esta distribución"
+msgstr "un nombre para este diseño"
 
 msgid "a password is typed, not pasted"
 msgstr "una contraseña se escribe, no se pega"
@@ -1643,13 +1649,13 @@ msgid "rename category"
 msgstr "renombrar categoría"
 
 msgid "rename layout"
-msgstr "renombrar distribución"
+msgstr "renombrar diseño"
 
 msgid "replace all"
 msgstr "reemplazar todo"
 
 msgid "save layout"
-msgstr "guardar distribución"
+msgstr "guardar diseño"
 
 msgid "screen position"
 msgstr "posición de la pantalla"
@@ -2397,10 +2403,10 @@ msgid "nothing ran"
 msgstr "nada se ejecutó"
 
 msgid "the layout workspace could not be opened"
-msgstr "no se pudo abrir el espacio de trabajo de la distribución"
+msgstr "no se pudo abrir el espacio de trabajo del diseño"
 
 msgid "the layout did not finish; some windows may already be open"
-msgstr "la distribución no terminó; puede que ya haya ventanas abiertas"
+msgstr "el diseño no terminó; puede que ya haya ventanas abiertas"
 
 msgid "  window rule refused"
 msgstr "  regla de ventana rechazada"
@@ -2418,13 +2424,13 @@ msgid "spark did not answer: %s"
 msgstr "spark no respondió: %s"
 
 msgid "the answer was not a layout (spark-shell layout -v shows it)"
-msgstr "la respuesta no era una distribución (spark-shell layout -v la muestra)"
+msgstr "la respuesta no era un diseño (spark-shell layout -v la muestra)"
 
 msgid "no window of the answer may open"
 msgstr "no puede abrirse ninguna ventana de la respuesta"
 
 msgid "no layout before this one in the last ten"
-msgstr "no hay una distribución anterior a esta entre las últimas diez"
+msgstr "no hay un diseño anterior a este entre los últimos diez"
 
 msgid "back takes no word"
 msgstr "back no admite palabras"
@@ -4511,7 +4517,7 @@ msgid "invalid terminal minimum or command"
 msgstr "mínimo o comando de terminal no válido"
 
 msgid "the layout did not finish opening"
-msgstr "la distribución no terminó de abrirse"
+msgstr "el diseño no terminó de abrirse"
 
 msgid "a PNG with no end"
 msgstr "un PNG sin final"
@@ -6894,7 +6900,7 @@ msgid "wallpaper %s"
 msgstr "fondo de pantalla %s"
 
 msgid "wallpaper motion %s"
-msgstr "movimiento del fondo de pantalla %s"
+msgstr "fondo animado %s"
 
 msgid "wifi connection restored"
 msgstr "conexión wifi restaurada"
@@ -7344,7 +7350,7 @@ msgid "%s full screen"
 msgstr "%s pantalla completa"
 
 msgid "%s is a layout already: rename it, or delete it first"
-msgstr "%s ya es una distribución: renómbrala o elimínala primero"
+msgstr "%s ya es un diseño: renómbralo o elimínalo primero"
 
 msgid "%s is not something about does"
 msgstr "%s no es algo que haga about"
@@ -7410,7 +7416,7 @@ msgid "does nothing"
 msgstr "no hace nada"
 
 msgid "no saved layout named %s"
-msgstr "no hay ninguna distribución guardada llamada %s"
+msgstr "no hay ningún diseño guardado llamado %s"
 
 msgid "saved %s %s spark-shell theme %s brings it back"
 msgstr "%s guardado %s spark-shell theme %s lo devuelve"
@@ -7428,7 +7434,7 @@ msgid "%s can no longer come back"
 msgstr "%s ya no puede volver"
 
 msgid "%s is a layout already: pick another name"
-msgstr "%s ya es una distribución: elige otro nombre"
+msgstr "%s ya es un diseño: elige otro nombre"
 
 msgid "%s is its name already"
 msgstr "%s ya es su nombre"
@@ -7848,19 +7854,19 @@ msgid "display: %s takes minutes, 0 to 999"
 msgstr "display: %s toma minutos, de 0 a 999"
 
 msgid "layout: %s was not suggested for the last layout"
-msgstr "layout: %s no se sugirió para la última distribución"
+msgstr "layout: %s no se sugirió para el último diseño"
 
 msgid "layout: new takes the words for it"
 msgstr "layout: new toma las palabras para ella"
 
 msgid "layout: no layout before this one"
-msgstr "layout: no hay distribución anterior a esta"
+msgstr "layout: no hay diseño anterior a este"
 
 msgid "layout: no saved layout named %s"
-msgstr "layout: no hay ninguna distribución guardada llamada %s"
+msgstr "layout: no hay ningún diseño guardado llamado %s"
 
 msgid "layout: no saved or recent layout named %s"
-msgstr "layout: no hay ninguna distribución guardada ni reciente llamada %s"
+msgstr "layout: no hay ningún diseño guardado ni reciente llamado %s"
 
 msgid "layout: restore takes the name"
 msgstr "layout: restore toma el nombre"
@@ -9490,7 +9496,7 @@ msgid "bar motion is %s already"
 msgstr "el movimiento de la barra ya está %s"
 
 msgid "bar motion %s"
-msgstr "movimiento de la barra %s"
+msgstr "barra animada %s"
 
 msgid "%s %s"
 msgstr "%s %s"
@@ -12811,7 +12817,7 @@ msgid "pointer"
 msgstr "puntero"
 
 msgid "home motion"
-msgstr "movimiento de inicio"
+msgstr "inicio animado"
 
 msgid "light variant"
 msgstr "variante clara"

@@ -405,3 +405,13 @@ fn a_drives_own_name_is_never_translated() {
     spanish();
     assert_eq!(network::drive_names(), ["media", "backup", "photos", "media"]);
 }
+
+#[test]
+fn a_saved_layouts_count_says_diseno_and_the_keyboards_distribucion() {
+    // the writer, group five: one es term for a saved window layout; the keyboard keeps its own
+    spanish();
+    assert_eq!(spark_theme::lang::trnc("workspaces", 2, "%s layout", "%s layouts"), "2 dise\u{f1}os");
+    assert_eq!(spark_theme::lang::trnc("workspaces", 1, "%s layout", "%s layouts"), "1 dise\u{f1}o");
+    assert_eq!(trf("%s", &spark_theme::lang::trn(2, "%s layout", "%s layouts")), "2 distribuciones");
+    assert_eq!(tr("layouts"), "dise\u{f1}os");
+}

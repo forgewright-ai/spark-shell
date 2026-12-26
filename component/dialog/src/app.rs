@@ -4788,13 +4788,18 @@ impl App {
                             "{}{}{}",
                             spark_theme::lang::tr("no windows open"),
                             sep,
-                            count(layouts.len(), "%s layout", "%s layouts")
+                            spark_theme::lang::trnc("workspaces", layouts.len() as u64, "%s layout", "%s layouts")
                         )
                     })
                 } else if layouts.is_empty() {
                     None
                 } else {
-                    Some(format!("{}{}{}", count(layouts.len(), "%s layout", "%s layouts"), sep, layouts.join(", ")))
+                    Some(format!(
+                        "{}{}{}",
+                        spark_theme::lang::trnc("workspaces", layouts.len() as u64, "%s layout", "%s layouts"),
+                        sep,
+                        layouts.join(", ")
+                    ))
                 };
             }
             _ => return None,

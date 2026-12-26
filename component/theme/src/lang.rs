@@ -335,6 +335,15 @@ pub fn trn(n: u64, one: &str, many: &str) -> String {
     fill(&form, &[&n.to_string()])
 }
 
+/// A counted message under a context ("workspaces" for saved layouts, apart from the keyboard's): the catalog's
+/// "context|one" when it holds one, else the plain count.
+pub fn trnc(ctx: &str, n: u64, one: &str, many: &str) -> String {
+    match catalog().and_then(|c| c.get_n(&format!("{ctx}|{one}"), n).map(str::to_string)) {
+        Some(form) => fill(&form, &[&n.to_string()]),
+        None => trn(n, one, many),
+    }
+}
+
 /// A number as the person writes it: the point between two digits is the language's decimal mark (the catalog's "decimal
 /// point"), the one place every size and measure goes through.
 pub fn num(text: &str) -> String {

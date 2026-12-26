@@ -13415,6 +13415,18 @@ f9=$(page 9 | jq -r '[.rows[] | select(.group == "this look") | .id + "=" + .tex
 [ "$f6" = 'light variant|theme:pair:none|Solarized light' ] && ans 7 | jq -e '.error != null' >/dev/null && [ "$f8" = "$f8w" ] && [ "$f8a" = "$f8aw" ] \
     && ok "provide theme: the other variant's list is under Colors, the dialog's motion under Interface, and Screens and art is no page any more" \
     || bad "theme pages moved" "$f6 | $(ans 7 | head -c 200) | $f8 | $f8a"
+# the interface page's names in the person's language: home says a row's name from the catalogs (the provider sends
+# English), so each name has its pt_BR and es entry with no context, once (the reviewer, group five)
+if [ "$(uname -s)" != Darwin ]; then
+    _inl=$(page 8 | jq -r '[.rows[] | .text] | join("|")'); _inw=''
+    for _il in pt_BR es; do
+        _inw="$_inw$_il:"; _ifs=$IFS; IFS='|'
+        for _iw in $_inl; do _inw="$_inw$(W=$_iw awk '/^msgctxt / { c = 1; next } $0 == "msgid \"" ENVIRON["W"] "\"" && !c { m = 1; next } m && /^msgstr "./ { n++ } { m = 0; c = 0 } END { print n + 0 }' "$REPO/lang/$_il.po")"; done
+        IFS=$_ifs; _inw="$_inw "
+    done
+    [ "$_inl" = 'transparency|pointer|home motion' ] && [ "$_inw" = 'pt_BR:111 es:111 ' ] \
+        && ok "provide theme: the interface page's names (transparency, pointer, home motion) each have their pt_BR and es words" || bad "interface names" "$_inl / $_inw"
+fi
 # a look kept to change (v0.172): home says it by the theme it came from, its poster and colors stand, and Your themes offers to
 # save it or to put that theme back (it stood under its folder's name with no poster)
 [ "$f3a" = 'Atlas Awakening, changed|Atlas Awakening, changed/9/spark-shell://theme/current-wallpaper|not saved' ] \

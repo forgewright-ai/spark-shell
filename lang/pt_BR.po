@@ -712,6 +712,12 @@ msgid_plural "%s layouts"
 msgstr[0] "%s layout"
 msgstr[1] "%s layouts"
 
+msgctxt "workspaces"
+msgid "%s layout"
+msgid_plural "%s layouts"
+msgstr[0] "%s layout"
+msgstr[1] "%s layouts"
+
 msgid "%s installed"
 msgstr "%s instalados"
 
@@ -6880,7 +6886,7 @@ msgid "wallpaper %s"
 msgstr "papel de parede %s"
 
 msgid "wallpaper motion %s"
-msgstr "movimento do papel de parede %s"
+msgstr "fundo animado %s"
 
 msgid "wifi connection restored"
 msgstr "conexão wi-fi restaurada"
@@ -9212,7 +9218,7 @@ msgid "picture or video"
 msgstr "imagem ou vídeo"
 
 msgid "wallpaper motion"
-msgstr "papel animado"
+msgstr "fundo animado"
 
 msgid "clock over the art"
 msgstr "relógio na imagem"
@@ -9492,7 +9498,7 @@ msgid "bar motion is %s already"
 msgstr "o movimento da barra já está %s"
 
 msgid "bar motion %s"
-msgstr "movimento da barra %s"
+msgstr "barra animada %s"
 
 msgid "%s %s"
 msgstr "%s %s"
@@ -12815,7 +12821,7 @@ msgid "pointer"
 msgstr "ponteiro"
 
 msgid "home motion"
-msgstr "movimento do início"
+msgstr "início animado"
 
 msgid "light variant"
 msgstr "variante clara"
