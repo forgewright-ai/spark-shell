@@ -258,18 +258,22 @@ step_discovery_on() {   # step_discovery_on PM INIT PACKAGE... -- installed wher
         *) discovery_failed ;;   # a failed rule: the service goes back off
     esac
 }
-step_discovery_off() {   # step_discovery_off INIT -- the rule out, then the service and its socket off, also after a restart
+step_discovery_off() {   # step_discovery_off INIT -- the service and its socket off, also after a restart, then the rule out
+    # off always works (the security reviewer, 2026-12-25): the service stops whatever the firewall's state; a rule a
+    # helper out of date or silent cannot take out stays, and is said
     [ "$#" -eq 1 ] || { key bad-argument; exit 2; }
     case $1 in systemd|runit) ;; *) key bad-argument; exit 2 ;; esac
     _init=$1
-    case $(discovery_rule off check) in old) key discovery-helper-old; key discovery-run-desktop; exit 1 ;; esac
-    case $(discovery_rule off) in none|same|confirmed) ;; *) key discovery-rule-left ;; esac   # the service stops all the same
     if [ "$_init" = runit ] && { [ -e "$R/var/service/avahi-daemon" ] || [ -L "$R/var/service/avahi-daemon" ]; }; then   # the person's own, turned off at their word
         sv down "$R/var/service/avahi-daemon" >/dev/null 2>&1 || :; rm -f "$R/var/service/avahi-daemon"
     fi
     discovery_back "$_init"
     _t=0
     while avahi_running; do [ "$_t" -lt "${STEP_SETTLE:-30}" ] || { key discovery-stuck avahi-daemon; key discovery-still-on; exit 1; }; sleep 1; _t=$((_t + 1)); done
+    case $(discovery_rule off check) in
+        old) key discovery-rule-left; key discovery-run-desktop; return 0 ;;   # a helper older than the rule: it stays
+    esac
+    case $(discovery_rule off) in none|same|confirmed) ;; *) key discovery-rule-left ;; esac
 }
 step_discovery() {   # step_discovery on PM INIT PACKAGE... | off INIT
     _dw=${1:-}; [ "$#" -eq 0 ] || shift

@@ -1047,14 +1047,15 @@ class Discovery(unittest.TestCase):
         self.assertNotIn("press Enter to close", out)
         self.assertFalse(self.h.failed("discovery"))
 
-    def test_off_names_both_units_takes_the_rule_out_first_and_removes_only_our_files(self):
+    def test_off_names_both_units_stops_the_service_first_and_removes_only_our_files(self):
         self.on()
         (self.h.root / "root.log").unlink()
         code, out = self.off()
         self.assertEqual(code, 0, out)
         log = self.log()
-        self.assertEqual(log[:2], ["firewall discovery off check", "firewall discovery off"])   # the rule, then the service
-        self.assertIn("systemctl disable --now avahi-daemon.socket avahi-daemon.service", log)
+        # the service, then the rule: off always works, the rule after it (the security reviewer, 2026-12-25)
+        stop = log.index("systemctl disable --now avahi-daemon.socket avahi-daemon.service")
+        self.assertEqual(log[stop + 1:][-2:], ["firewall discovery off check", "firewall discovery off"], log)
         self.assertFalse((self.native / "etc/spark-shell/avahi-daemon.conf").exists())
         self.assertFalse((self.native / "etc/systemd/system/avahi-daemon.service.d/spark-shell.conf").exists())
         self.assertFalse((self.h.root / "avahi-up").exists())
@@ -1131,13 +1132,12 @@ class Discovery(unittest.TestCase):
         self.assertEqual(self.half("off", "systemd").returncode, 0)
         self.assertEqual(own.read_bytes(), mine)
 
-    def test_an_older_firewall_helper_changes_nothing_on_or_off(self):
+    def test_an_older_firewall_helper_changes_nothing_on(self):
         (self.h.root / "fw-old").touch()
-        for args in (("on", "apt", "systemd", "avahi-daemon"), ("off", "systemd")):
-            run = self.half(*args)
-            self.assertEqual((run.returncode, run.stdout.split()), (1, ["@discovery-helper-old", "@discovery-run-desktop"]), args)
-            self.assertEqual([l for l in self.log() if not l.startswith("firewall")], [], args)
-            self.assertFalse((self.native / "etc/spark-shell").exists())
+        run = self.half("on", "apt", "systemd", "avahi-daemon")
+        self.assertEqual((run.returncode, run.stdout.split()), (1, ["@discovery-helper-old", "@discovery-run-desktop"]))
+        self.assertEqual([l for l in self.log() if not l.startswith("firewall")], [])
+        self.assertFalse((self.native / "etc/spark-shell").exists())
         code, out = self.on()
         self.assertIn("firewall helper out of date: nothing was changed\nrun spark-shell on desktop", out)
 
@@ -1151,15 +1151,23 @@ class Discovery(unittest.TestCase):
         self.assertIn("a firewall change is pending: nothing was changed", out)
 
     def test_off_works_whatever_the_firewall_s_state(self):
-        # the reviewer, 2026-12-25: off always works, a firewall change pending or changed. A helper out of date or not
-        # answering still refuses off in the root half (test_an_older_firewall_helper_changes_nothing_on_or_off)
-        for status in ("left", "changed"):
-            (self.h.root / "fw-status").write_text(status)
+        # the reviewer, 2026-12-25: off always works: a firewall change pending or changed, a helper out of date or silent.
+        # The service stops and is disabled; a rule the helper cannot take out stays, and the receipt says so
+        for state in ("left", "changed", "old", "silent"):
+            for name in ("fw-status", "fw-old"):
+                (self.h.root / name).unlink(missing_ok=True)
+            if state == "old":
+                (self.h.root / "fw-old").touch()
+            else:
+                (self.h.root / "fw-status").write_text("failed" if state == "silent" else state)
+            (self.h.root / "root.log").unlink(missing_ok=True)
             (self.h.root / "avahi-up").touch()
             code, out = self.off()
-            self.assertEqual(code, 0, (status, out))
-            self.assertFalse((self.h.root / "avahi-up").exists(), status)
-            self.assertFalse(self.switch("printers", "spark-shell://printers/rows/add")[0]["switch"]["on"], status)
+            self.assertEqual(code, 0, (state, out))
+            self.assertIn("systemctl disable --now avahi-daemon.socket avahi-daemon.service", self.log(), state)
+            self.assertFalse((self.h.root / "avahi-up").exists(), state)
+            self.assertIn("network discovery stopped: the firewall rule stays", out, state)
+            self.assertFalse(self.switch("printers", "spark-shell://printers/rows/add")[0]["switch"]["on"], state)
 
     def test_its_own_state_unread_is_a_fact_on_both_pages_and_asks_nothing(self):
         # systemd answers neither active nor inactive: the row says so, and is no switch; reading asks for no password

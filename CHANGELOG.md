@@ -181,9 +181,9 @@
   look for printers again is find printers.
 - Each scanner is one row that opens its page: scan a document or a
   photo there. A document being scanned stands under its scanner: add
-  a page with its count, save the document, move to trash. Look for
-  scanners again is find scanners on the page; scan as PNG is scan as
-  png.
+  a page with its count, save the document, move to trash. Finding a
+  scanner is on add a device, last on printing: find printers and
+  scanners. Scan as PNG is scan as png.
 - Accounts starts with the users, then add a user; your account holds
   ai access and change password, then groups, then passwords. A user's
   row says its account type and opens its page: name, full name,
@@ -209,6 +209,11 @@
   scanner may not be found.
 - `spark-shell check` says whether network discovery is on.
 - scanners_find is gone: printers_find finds scanners too.
+- A model no longer adds printers: printers_add and printers_look are a
+  person's steps, and `printers add` asks for a typed yes.
+- printers_look: a person's search for printers and scanners on the
+  network.
+- scanners_remove: removes a scanner kept by address, after a question.
 - Network discovery is off on a new install: turn it on from printing
   or network, or add printers and scanners by address without it.
 
