@@ -447,9 +447,10 @@ palette_boot() {   # the boot palette, root's; the kernel's now
     else row todo palette "setvtrgb failed -- the next boot sets the palette"; acting=0; fi
 }
 
-palette_off() {   # palette_off all|ours -- VGA again, the files gone
+palette_off() {   # palette_off all|ours|on -- VGA again, the files gone; on: as all, but another account's palette at boot stays, with no row
     _unit=0; [ -e "$ROOT/$CONSOLE_UNIT" ] && _unit=1
     _line=$(marked "$ROOT/etc/rc.local" "$PALETTE_MARK")
+    if [ "$1" = on ]; then set -- all; palette_mine || { _unit=0; _line=''; }; fi
     _files=0; [ -e "$CONSOLE_COLORS" ] || [ -e "$CONSOLE_RGB" ] && _files=1
     _env=0; if [ -f "$THEME_ENV" ] && { [ "$1" = all ] || theme_ours; }; then _env=1; fi
     [ "$_unit$_files$_env" != 000 ] || [ -n "$_line" ] || return 0

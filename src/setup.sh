@@ -212,7 +212,7 @@ cmd_on() {   # cmd_on [desktop|login|terminal]
     # spark-shell on PATH, so the prompt can call it
     link_one "$REPO/spark-shell" "$HOME/.local/bin/spark-shell"
     loud && printf '\n== console\n'
-    if [ "$THEME" = none ]; then palette_off all; fi
+    if [ "$THEME" = none ]; then palette_off on; fi
     console_apply
     if desktop_wanted; then
         loud && printf '\n== desktop\n'

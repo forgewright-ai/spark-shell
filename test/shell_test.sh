@@ -3294,7 +3294,20 @@ grep -q "^\[ -f '$HOME/.config/spark-shell/console-colors.rgb' \] && setvtrgb '$
 grep -q "^\[ -f '$HB/.config/spark-shell/console-colors.rgb' \] && setvtrgb '$HB/.config/spark-shell/console-colors.rgb' #spark-shell-palette#\$" "$H/root/etc/rc.local" \
     && [ "$(grep -c ' #spark-shell-palette#$' "$H/root/etc/rc.local")" = 1 ] && grep -qx "setvtrgb $HB/.config/spark-shell/console-colors.rgb" "$H/log" \
     && ok "second_account_typed_theme_takes_the_boot_palette: B's theme other puts B's line in /etc/rc.local and B's colors on the consoles" || bad "second_account_typed_theme_takes_the_boot_palette" "$out $(cat "$H/log") $(cat "$H/root/etc/rc.local")"
-L theme test >/dev/null; rm -rf "$HB" "$H/rc.local.a" "$H/red.a"
+L theme test >/dev/null
+# THEME=none at on: B's leaves A's palette at boot; A's own removes it
+printf 'THEME=none\n' > "$HB/.config/spark-shell/config"; cp "$H/root/etc/rc.local" "$H/rc.local.a"; cp "$H/root/sys/module/vt/parameters/default_red" "$H/red.a"; : > "$H/log"
+out=$(LPB on terminal --yes)
+cmp -s "$H/root/etc/rc.local" "$H/rc.local.a" && cmp -s "$H/root/sys/module/vt/parameters/default_red" "$H/red.a" && ! grep -q setvtrgb "$H/log" \
+    && ! printf '%s\n' "$out" | grep -Eq '^(ok|todo|would) +palette ' \
+    && ok "second_account_none_leaves_the_boot_palette: B's on with THEME=none leaves A's line in /etc/rc.local and the consoles' colors, runs no setvtrgb, says no palette row" || bad "second_account_none_leaves_the_boot_palette" "$out log: $(cat "$H/log") after: $(cat "$H/root/etc/rc.local")"
+out=$(LPB check); ! printf '%s\n' "$out" | grep -q '^FAIL   theme ' \
+    && ok "second_account_none_check_has_no_fail: B's check with THEME=none does not fail A's palette at boot" || bad "second_account_none_check_has_no_fail" "$(printf '%s\n' "$out" | grep theme)"
+sed -i.bak 's/^THEME=.*/THEME=none/' "$HOME/.config/spark-shell/config"; : > "$H/log"
+out=$(L on terminal --yes 2>&1 || :)
+cmp -s "$H/root/etc/rc.local" "$H/rc.local.orig" && grep -qx 'setvtrgb vga' "$H/log" \
+    && ok "owner_none_removes_the_boot_palette: A's on with THEME=none takes its line out of /etc/rc.local and puts the default colors back" || bad "owner_none_removes_the_boot_palette" "$out log: $(cat "$H/log") after: $(cat "$H/root/etc/rc.local")"
+rm -rf "$HB" "$H/rc.local.a" "$H/red.a" "$HOME/.config/spark-shell/config.bak"
 L theme none >/dev/null
 cmp -s "$H/root/etc/rc.local" "$H/rc.local.orig" && ok "theme none (runit): /etc/rc.local byte for byte as it was" || bad "rc.local back" "$(cat "$H/root/etc/rc.local")"
 printf '#!/bin/sh\necho hello\nexit 0' > "$H/root/etc/rc.local"; cp "$H/root/etc/rc.local" "$H/rc.local.orig"   # a last line with no newline
