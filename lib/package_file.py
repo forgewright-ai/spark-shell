@@ -297,22 +297,24 @@ def trial_run(pm, path):
         rc, out = run(["dnf", "install", "--assumeno", "--setopt=install_weak_deps=False", path])
         if rc != 0 and ROOT_ONLY.search(text(out)):
             return "root", []
-        section = ""
+        section, above = "", ""
         for line in text(out).splitlines():
             head = line.strip().rstrip(":").lower()
+            if head.startswith("transaction summary"):   # with a colon (dnf5) or none: the table ends here
+                break
             if line and not line[0].isspace() and line.rstrip().endswith(":"):
-                section = head
+                section, above = head, ""
                 continue
             if not line.strip() or not line[0].isspace():
-                if line.strip().lower().startswith("transaction summary"):
-                    section = ""
                 continue
             words = line.split()
             if section and len(words) >= 2 and words[0] == "replacing" and (len(words) <= 3 or line.startswith("  ")):
-                plan.append("remove " + words[1])
+                if not (section.split()[0] == "upgrading" and words[1] == above):   # an upgrade's own old version
+                    plan.append("remove " + words[1])
                 continue
             if len(words) >= 3 and section:
                 name, ver, first = words[0], words[2], section.split()[0]
+                above = name
                 word = {"installing": "install", "upgrading": "upgrade", "reinstalling": "upgrade", "downgrading": "downgrade"}.get(first, "remove")
                 plan.append("install %s %s" % (name, ver) if word == "install" else "remove " + name if word == "remove" else "%s %s - %s" % (word, name, ver))
         missing = re.findall(r"nothing provides (\S+)", text(out))

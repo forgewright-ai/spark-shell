@@ -63,8 +63,8 @@ provide_files_rows() {   # provide_files_rows [URI] -> the rows the uri names: t
             | {path: .path} as $a
             | ($inst | split(" ")) as $in
             | (if .kind != "file" or $here == "" then null
-               elif ($lp | endswith(".deb")) and $in[0] == "install" or ($lp | endswith(".rpm")) and $in[1] == "install" then {name: "files_install", said: "install"}
-               elif ($lp | test("[.](deb|rpm|xbps|run|appimage|jar|desktop|exe|msi|bat)$")) then {name: "files_install", said: "open"} else null end) as $own
+               elif ($lp | endswith(".deb")) and $in[0] == "install" or ($lp | endswith(".rpm")) and $in[1] == "install" then {name: "files_install", arguments: $a, said: "install"}
+               elif ($lp | test("[.](deb|rpm|xbps|run|appimage|jar|desktop|exe|msi|bat)$")) then {name: "files_install", arguments: $a, said: "open"} else null end) as $own   # its own tool carries its path: home fills a path only into the tool of a kind
             | {id, sign, text: (.text | '"$SCRUB_JQ"'), children, group, tool: $own, columns: ([.c1, .c2, .c3] | if (.[2] // "") != "" and (.[0] // "") != "" then map((. // "") | '"$SCRUB_JQ"') else map(select(. != null and . != "") | '"$SCRUB_JQ"') end),   # a folder found keeps its empty date column, its folder under the folders of the files found
                wide: (if (.kind == "file" or .kind == "archive" or .kind == "dir") and (.kw // "") != "" then ([.kw, .c1, .stamp, .c3] | map((. // "") | '"$SCRUB_JQ"'))
                       elif .kind == "trashdir" or .kind == "recentdir" or .kind == "drive" then (["", .c1, "", ""] | map((. // "") | '"$SCRUB_JQ"')) else null end),
