@@ -1,5 +1,9 @@
 # Changelog
 
+## vnext
+
+- Changing the text size keeps the titles of open windows whole.
+
 ## v0.241
 
 - Wi-fi with nothing holding its radio has the step set up wi-fi, on
