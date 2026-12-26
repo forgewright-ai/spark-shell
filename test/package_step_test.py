@@ -8,6 +8,7 @@ import csv
 import io
 import json
 import os
+import re
 from pathlib import Path
 import pty
 import select
@@ -229,6 +230,12 @@ if me in ("dnf", "zypper"):
             print(args[-1] if me == "dnf" else '<solvable status="not-installed" name="%s" kind="package" edition="9.9" repository="main"/>' % args[-1])
         sys.exit(0)
     t, _ = rpm_tags(path); name, v = t[1000], "%s-%s" % (t[1001], t[1002])
+    if ("--assumeno" in args or "--dry-run" in args) and has("root-only") and not os.environ.get("SUDO_USER"):
+        print("Root privileges are required to run this command." if me == "zypper" else
+              "Error: This command has to be run with superuser privileges (under the root user on most systems).")
+        sys.exit(5 if me == "zypper" else 1)
+    if ("--assumeno" in args or "--dry-run" in args) and has("root-deps") and os.environ.get("SUDO_USER"):
+        (pkg / "rpm-depends").write_text(read("root-deps"))
     deps, missing = plan(name, v, path)
     if "--assumeno" in args or "--dry-run" in args:
         if missing:
@@ -311,6 +318,7 @@ class Window:
         attrs = termios.tcgetattr(slave)
         attrs[3] &= ~termios.ECHO
         termios.tcsetattr(slave, termios.TCSANOW, attrs)
+        self.tty = os.ttyname(slave)
         self.p = subprocess.Popen(["sh", str(REPO / "lib/install_window.sh"), script], env=env, stdin=slave, stdout=slave, stderr=slave, start_new_session=True)
         os.close(slave)
         self.out = b""
@@ -418,6 +426,10 @@ class Home:
 
     def set(self, name, text):
         (self.pkg / name).write_text(text)
+
+    def bands(self):
+        p = self.root / "sway.log"
+        return re.findall(r'title_format "([^"]*)"', p.read_text()) if p.exists() else []
 
     def log(self):
         p = self.pkg / "log"
@@ -560,7 +572,7 @@ class Question(unittest.TestCase):
         cases = [
             ("other processor", lambda h: h.package(arch="arm64"), "this package is for another kind of computer"),
             ("a removal", lambda h: (h.set("trial-extra", "Remv oldthing [1.0]\n"), h.package())[1], "this package would remove or replace software on this computer"),
-            ("the sources have it", lambda h: (h.set("sources", "hello\n"), h.package())[1], "this package would remove or replace software on this computer"),
+            ("the sources have it", lambda h: (h.set("sources", "hello\n"), h.package())[1], "hello is in this system's software sources -- install it from there"),
             ("a need nothing gives", lambda h: h.package(depends="libnowhere"), "this package needs libnowhere, which this system cannot get"),
             ("a .deb by name, other bytes", lambda h: (h.downloads / "hello_2.0.deb").write_bytes(b"MZ not a package") and h.downloads / "hello_2.0.deb", "home does not install this file"),
             ("a name with an escape", lambda h: h.package(name="he\x1b[2Jllo"), "home does not install this file"),
@@ -587,7 +599,7 @@ class Words(unittest.TestCase):
         for row in rows[1:]:
             key, en = row[0], row[1]
             if key.startswith(("run-", "c5-", "nonadmin-")) or key in ("reply-many-packages", "reply-wrong-package", "record-finished",
-                                                                         "pkg-update-prompt", "list-more", "record-stopped"):
+                                                                         "pkg-update-prompt", "list-more", "record-stopped", "record-not-installed"):
                 continue   # the program step's, the package found inside a program's, or a shared message of another shape
             for lang, col in (("pt_BR", 2), ("es", 3)):
                 self.assertEqual(catalog(lang, en), row[col], (key, lang))
@@ -1101,6 +1113,209 @@ class Found(unittest.TestCase):
         (h.root / "plain").touch()
         outer = program(h.downloads / "setup.run", inside(h))
         self.assertEqual(self.find(h, outer), "refused needs an administrator")
+
+
+class Later(unittest.TestCase):
+    """the reviewer's ruling: where the package tool makes no trial run without root, root's half makes it on its own
+    copy and asks the second yes itself, from the window's own terminal, when the plan adds packages"""
+
+    def open(self, pm="zypper", deps="", lang="en", **kw):
+        h = Home(self, pm)
+        h.set("root-only", "")
+        if deps:
+            h.set("root-deps", deps)
+            h.set("available", deps.replace(",", "\n") + "\n")
+        path = h.package(**kw)
+        h.open(path, lang)
+        w = h.window(lang)
+        link = h.native / "proc" / str(w.p.pid) / "fd" / "0"   # the window's own terminal, as /proc names it
+        link.parent.mkdir(parents=True)
+        link.symlink_to(w.tty)
+        return h, w
+
+    def answer(self, w, yes, first="yes"):
+        w.until("type yes to install hello: ")
+        w.send(first + "\n")
+        w.until("type yes to install these too: ")
+        w.send(yes)
+
+    def test_the_question_says_it_tells_after_the_password_in_three_languages(self):
+        for pm in ("zypper", "dnf"):
+            for lang in ("en", "pt_BR", "es"):
+                with self.subTest(pm=pm, lang=lang):
+                    h, w = self.open(pm, lang=lang)
+                    w.until(catalog(lang, "type yes to %s: ").split("%s")[0])
+                    rows = [l for l in plain(w.text().split("\x1b[H\x1b[2J")[-1]) if l.strip()]
+                    first = catalog(lang, "this system tells what else it needs only after your password,")
+                    self.assertIn(first, rows)
+                    self.assertEqual(rows[rows.index(first) + 1], "  " + catalog(lang, "and home asks again if it needs more"))
+                    self.assertNotIn(catalog(lang, "home could not look inside this file"), w.text())
+                    self.assertNotIn(catalog(lang, "checking what it needs"), w.text(), "nothing is checked before the password here")
+                    w.send("no\n")
+                    w.closing(catalog(lang, "%s is not installed without a typed yes").replace("%s", "hello"))
+                    w.send("\n")
+                    w.end(10)
+                    self.assertEqual(h.installs(), [])
+
+    def test_this_package_alone_goes_on_with_no_second_question(self):
+        h, w = self.open()
+        w.until("type yes to install hello: ")
+        w.send("yes\n")
+        w.until("press Enter to close")
+        w.send("\n")
+        code, out = w.end()
+        self.assertNotIn("type yes to install these too", out)
+        self.assertIn("hello 2.0-1 is installed", out)
+        trials = [l for l in h.log() if "--dry-run" in l]
+        self.assertEqual(len(trials), 3, "the person's, refused; root's on its copy; root's again before the real run")
+        self.assertTrue(all("/var/lib/spark-shell/install." in l for l in trials[1:]), trials)
+
+    def test_a_plan_that_adds_packages_asks_again_and_a_yes_goes_on(self):
+        h, w = self.open(deps="libgreet,libwave")
+        self.answer(w, "yes\n")
+        w.until("press Enter to close")
+        w.send("\n")
+        code, out = w.end()
+        rows = [l for l in plain(out) if l.strip()]
+        at = rows.index("this also installs:")
+        self.assertEqual(rows[at + 1], "  libgreet, libwave")
+        self.assertEqual(rows[at - 1], "install hello 2.0-1", "the second question on a clean window under the step's name")
+        self.assertIn("hello 2.0-1 is installed", rows)
+        self.assertEqual(len(h.installs()), 1)
+        self.assertEqual(len([l for l in h.log() if "--dry-run" in l]), 3, "after the second yes the trial once more")
+
+    def test_a_no_enter_alone_or_a_closed_window_installs_nothing(self):
+        for what, keys in (("no", "no\n"), ("Enter alone", "\n"), ("a closed window", None)):
+            with self.subTest(what):
+                h, w = self.open(deps="libgreet")
+                if keys is None:
+                    w.until("type yes to install hello: ")
+                    w.send("yes\n")
+                    w.until("type yes to install these too: ")
+                    w.hang_up()
+                    deadline = time.time() + 15
+                    while time.time() < deadline and not any(r["ended"] == "declined" for r in h.record()):
+                        time.sleep(0.3)
+                else:
+                    self.answer(w, keys)
+                    w.until("press Enter to close")
+                    self.assertIn("nothing was installed", w.text())
+                    w.send("\n")
+                    w.end()
+                self.assertEqual(h.installs(), [])
+                self.assertEqual([r["ended"] for r in h.record()], ["declined"])
+                self.assertEqual([p for p in (h.native / "var/lib/spark-shell").iterdir() if p.is_dir()], [], "the copy is gone")
+
+    def test_forty_names_every_one_shown_in_rows_of_72(self):
+        names = ["lib%s-tools%d" % ("x" * (i % 7), i) for i in range(40)]
+        h, w = self.open(deps=",".join(names))
+        w.until("type yes to install hello: ")
+        w.send("yes\n")
+        out = w.until("type yes to install these too: ")
+        rows = [l for l in plain(out.split("\x1b[H\x1b[2J")[-1]) if l.strip()]
+        listed = rows[rows.index("this also installs:") + 1:-1]
+        self.assertTrue(all(r.startswith("  ") and len(r) <= 72 and r.rstrip().endswith(",") for r in listed[:-1]), listed)
+        self.assertEqual(" ".join(r.strip() for r in listed).replace(",", "").split(), sorted(names))
+        self.assertNotIn("more", " ".join(listed))
+        w.send("\n")
+        w.until("press Enter to close")
+        w.send("\n")
+        w.end()
+
+    def test_the_band_says_installing_only_when_the_tool_starts(self):
+        h, w = self.open(deps="libgreet")
+        w.until("type yes to install hello: ")
+        w.send("yes\n")
+        w.until("type yes to install these too: ")
+        self.assertNotIn("installing hello", h.bands())
+        self.assertIn("checking what it needs", w.text(), "after the password, on a clean window")
+        w.send("yes\n")
+        w.until("press Enter to close")
+        w.send("\n")
+        w.end()
+        self.assertIn("installing hello", h.bands())
+
+    def test_keys_typed_before_the_second_question_are_thrown_away(self):
+        h, w = self.open(deps="libgreet")
+        w.until("type yes to install hello: ")
+        w.send("yes\nyes\n")   # a second yes typed ahead, before the question was asked
+        w.until("type yes to install these too: ")
+        w.send("no\n")
+        w.until("press Enter to close")
+        w.send("\n")
+        w.end()
+        self.assertEqual(h.installs(), [])
+
+    def test_root_s_plan_is_refused_never_asked(self):
+        for what, extra, deps, said in (
+                ("a removal", '<to-remove><solvable type="package" name="oldthing" edition="1"/></to-remove>', "", "this package would remove or replace software on this computer"),
+                ("a source", "", "maker-repos", "this package would add a software source or a signing key"),
+                ("a need nothing gives", "", "libnowhere", "this package needs libnowhere, which this system cannot get")):
+            with self.subTest(what):
+                h = Home(self, "zypper")
+                h.set("root-only", "")
+                if extra:
+                    h.set("trial-extra", extra)
+                if deps:
+                    h.set("root-deps", deps)
+                    if deps != "libnowhere":
+                        h.set("available", deps + "\n")
+                h.open(h.package())
+                w = h.window()
+                w.until("type yes to install hello: ")
+                w.send("yes\n")
+                w.until("press Enter to close")
+                w.send("\n")
+                code, out = w.end()
+                rows = [l for l in plain(out.split("\x1b[H\x1b[2J")[-1]) if l.strip()]
+                self.assertEqual(rows[:4], ["install hello 2.0-1", said, "nothing was installed", "press Enter to close"])
+                self.assertNotIn("type yes to install these too", out)
+                self.assertEqual(h.installs(), [])
+                self.assertEqual([r["ended"] for r in h.record()], ["declined"])
+
+    def test_a_plan_that_differs_after_the_second_yes_stops(self):
+        h, w = self.open(deps="libgreet")
+        w.until("type yes to install hello: ")
+        w.send("yes\n")
+        w.until("type yes to install these too: ")
+        h.set("root-deps", "libgreet,libother")
+        h.set("available", "libgreet\nlibother\n")
+        w.send("yes\n")
+        w.until("press Enter to close")
+        w.send("\n")
+        code, out = w.end()
+        self.assertIn("the step was given something it does not take: nothing was changed", out)
+        self.assertEqual(h.installs(), [])
+
+    def test_the_answer_comes_from_a_terminal_of_the_caller_s_alone(self):
+        h = Home(self)
+        for link in ("/dev/null", str(h.root / "nothing")):
+            got = subprocess.run([sys.executable, "-I", str(REPO / "lib/package_file.py"), "ask", link],
+                                 env={**h.env, "SUDO_UID": str(MY_UID)}, input="yes\n", capture_output=True, text=True, timeout=30)
+            self.assertEqual(got.returncode, 1, link)
+        self.assertEqual(subprocess.run([sys.executable, "-I", str(REPO / "lib/package_file.py"), "ask", "/dev/tty"],
+                                        env={**h.env, "SUDO_UID": str(MY_UID + 1)}, capture_output=True, timeout=30).returncode, 1)
+
+    def test_a_name_the_sources_offer_and_more_than_three_licence_files(self):
+        h = Home(self)
+        h.set("sources", "hello\n")
+        h.open(h.package())
+        w = h.window()
+        w.closing("hello is in this system's software sources -- install it from there")
+        w.send("\n")
+        w.end(10)
+        h = Home(self)
+        deb(h.root / "inner.deb")
+        members = [("packages/hello.deb", (h.root / "inner.deb").read_bytes())] + [("LICENSE.%s" % c, b"x") for c in ("de", "en", "es", "fr", "pt")]
+        outer = program(h.downloads / "setup.run", members)
+        subprocess.run(["sh", "-c", FOUND, "half", str(REPO), "apt", str(outer)], env=h.env, capture_output=True, text=True, timeout=120)
+        w = h.window()
+        out = w.until("type yes to install hello: ")
+        self.assertIn("accept it: LICENSE.de, LICENSE.en, LICENSE.es and 2 more", " ".join(l.strip() for l in plain(out)))
+        w.send("no\n")
+        w.closing("hello is not installed without a typed yes")
+        w.send("\n")
+        w.end(10)
 
 
 class Rooted(Provider):

@@ -222,7 +222,9 @@
   and what runs as root, then takes a typed yes and the password. It
   installs only what the system's own sources give, removes and
   replaces nothing, and an update says both versions. After, it says
-  what is new and how to take it out.
+  what is new and how to take it out. Where the system tells what
+  else a package needs only after the password, the window lists
+  those packages then and asks a second yes.
 - Files: Enter on a program file that holds one package of this
   system in a zip at its end installs that package the same way.
   Nothing of the program runs; its window says the package was found

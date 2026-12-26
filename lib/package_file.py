@@ -12,6 +12,8 @@ record of the runs. The security reviewer's terms D, E and H5 (2026-12-25), and 
                                 to PROGRAM, written to DEST; its words on stdout (found= entry= licences= outer_sum=),
                                 else why= (none, many, wrong, look, notpkg) and exit 3 (H2)
   sum FILE                      FILE's sha256, no link followed
+  plan PM FILE                  root's own trial run where the person's could not make one (the reviewer's ruling)
+  ask LINK                      root's second yes, read from the window's own terminal
   trial PM FILE                 the trial's sum alone: root's run on its own copy, compared with the person's
   copy FILE DEST                root's own copy, the file opened with the caller's own rights (SUDO_UID), no link
                                 followed, a plain file, 1 GiB at most; its sha256 on stdout
@@ -244,9 +246,38 @@ def from_sources(pm, name):
 
 
 # --- the trial run: what the package tool would do, from the sources the system already has
+ROOT_ONLY = re.compile(r"root privileges|superuser privileges|(must|has to) be run as root|run (it )?as root|requires? root", re.I)
+DEFERRED = "0" * 64   # the plan's sum where the tool makes no trial run without root: root's half makes it (the ruling)
+SOURCE_LIKE = re.compile(r"^(gpg-pubkey|.*-(release|repos?|keyring|archive-keyring|release-notes-repo))$")
+
+
 def trial(pm, path):
+    """The person's trial run, made once a window: the window names a file for it in SPARK_SHELL_TRIAL (never root's)"""
+    keep = os.environ.get("SPARK_SHELL_TRIAL", "") if os.geteuid() != 0 else ""
+    key = os.path.realpath(path) + "\t" + sha256(path) if keep else ""
+    if keep:
+        try:
+            with open(keep, encoding="utf-8") as f:
+                was = json.load(f)
+            if was.get("sum") == key:
+                return was["plan"], was["missing"]
+        except (OSError, ValueError, KeyError):
+            pass
+    plan, missing = trial_run(pm, path)
+    if keep:
+        try:
+            fd = os.open(keep, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump({"sum": key, "plan": plan, "missing": missing}, f)
+        except OSError:
+            pass
+    return plan, missing
+
+
+def trial_run(pm, path):
     """(plan, missing): plan the sorted lines install NAME NEW / upgrade NAME OLD NEW / downgrade NAME OLD NEW /
-    remove NAME, missing what nothing here can give; plan None when the tool gave no answer."""
+    remove NAME, missing what nothing here can give; plan None when the tool gave no answer, "root" when the tool
+    makes no trial run without root (zypper; dnf on some systems), found from what it says at run time."""
     plan, missing = [], []
     if pm == "apt":
         rc, out = run(["apt-get", "-s", "-q", "--no-install-recommends", "install", path])
@@ -264,6 +295,8 @@ def trial(pm, path):
             return None, []
     elif pm == "dnf":
         rc, out = run(["dnf", "install", "--assumeno", "--setopt=install_weak_deps=False", path])
+        if rc != 0 and ROOT_ONLY.search(text(out)):
+            return "root", []
         section = ""
         for line in text(out).splitlines():
             head = line.strip().rstrip(":").lower()
@@ -285,6 +318,8 @@ def trial(pm, path):
     else:
         rc, out = run(["zypper", "-x", "--non-interactive", "--no-refresh", "install", "--dry-run", "--no-recommends", path])
         body = text(out)
+        if rc != 0 and ROOT_ONLY.search(body):
+            return "root", []
         for kind, word in (("to-install", "install"), ("to-upgrade", "upgrade"), ("to-downgrade", "downgrade"),
                            ("to-reinstall", "upgrade"), ("to-remove", "remove")):
             for block in re.findall(r"<%s[^>]*>(.*?)</%s>" % (kind, kind), body, re.S):
@@ -297,6 +332,28 @@ def trial(pm, path):
         if not plan and not missing:
             return None, []
     return sorted(set(plan)), missing
+
+
+def judge(plan, target):
+    """("ok", the others it installs) | ("removes",) | ("source",) | ("unread",): a plan that does not name the package
+    itself is no plain answer, whatever the tool's exit code said"""
+    others, seen = [], False
+    for line in plan:
+        parts = line.split()
+        if len(parts) < 2:
+            return ("unread",)
+        word, name = parts[:2]
+        if name == target:
+            if word not in ("install", "upgrade"):
+                return ("removes",)
+            seen = True
+            continue
+        if word != "install":   # anything of this computer's removed, replaced, moved up or down
+            return ("removes",)
+        if SOURCE_LIKE.match(name):   # a package that brings a software source or a signing key
+            return ("source",)
+        others.append(name)
+    return ("ok", others) if seen else ("unread",)
 
 
 def plan_sum(plan):
@@ -398,7 +455,7 @@ def words_of(path):
 def cmd_meta(pm, path, words_path):
     """The facts the window needs first, as shell words; end= an ending before any trial (exit 3)."""
     w = words_of(words_path)
-    out = {"name": "", "version": "", "title": "", "band": "", "prompt": "", "no": "", "end": "", "update": ""}
+    out = {"name": "", "version": "", "title": "", "band": "", "prompt": "", "no": "", "end": "", "update": "", "later": ""}
     kind = magic(path)
     meta = read_meta(pm, path) if kind == family(pm) else None
     if kind != family(pm) or meta is None:
@@ -422,6 +479,8 @@ def cmd_meta(pm, path, words_path):
         old = clean(have.split(":", 1)[-1], 24)
         upd = say(w, "update-title", name, old, shown)
         out.update(title=upd, band=upd, prompt=say(w, "prompt", upd), update="yes")
+    if pm != "apt" and trial(pm, path)[0] == "root":
+        out["later"] = "yes"   # this system tells what else it needs only after the password
     return emit(out, 0)
 
 
@@ -438,7 +497,7 @@ def cmd_question(pm, path, words_path, facts_path, outer="", licences=""):
         print(w["not-package"])
         return 3
     if from_sources(pm, meta["name"]):
-        print(w["removes"])
+        print(say(w, "in-sources", clean(meta["name"])))
         return 3
     plan, missing = trial(pm, path)
     if plan is None:
@@ -447,28 +506,25 @@ def cmd_question(pm, path, words_path, facts_path, outer="", licences=""):
     if missing:
         print(say(w, "needs", listed(w, missing)))
         return 3
-    target, needs = meta["name"], []
-    for line in plan:
-        word, name = line.split()[:2]
-        if name == target:
-            if word not in ("install", "upgrade"):
-                print(w["removes"])
-                return 3
-            continue
-        if word != "install":   # anything of this computer's removed, replaced, moved up or down
-            print(w["removes"])
+    target, needs, later = meta["name"], [], plan == "root"
+    if not later:
+        verdict = judge(plan, target)
+        if verdict[0] != "ok":
+            print(w["cannot-look"] if verdict[0] == "unread" else w["adds-source"] if verdict[0] == "source" else w["removes"])
             return 3
-        needs.append(name)
+        needs = verdict[1]
     sum_ = sha256(path)
     with open(facts_path, "w", encoding="utf-8") as f:
-        f.write("plan=%s\nsum=%s\ntakeout=%s\n" % (plan_sum(plan), sum_, shlex.quote(takeout(pm, target))))
+        f.write("plan=%s\nsum=%s\ntakeout=%s\n" % (DEFERRED if later else plan_sum(plan), sum_, shlex.quote(takeout(pm, target))))
     lines = []
     if outer:
         lines.append(("", say(w, "found", clean(outer))))
         lines.append(("only", w["only"]))
         names = [clean(n) for n in licences.split("\n") if n] if licences else []
-        lines.append(("licence", say(w, "licence-files", ", ".join(names)) if names else w["licence"]))
-    if needs:
+        lines.append(("licence", say(w, "licence-files", listed(w, names)) if names else w["licence"]))
+    if later:   # this system tells what else it needs only after the password: two rows, the second set in
+        lines.append(("", w["needs-later-1"] + "\n  " + w["needs-later-2"]))
+    elif needs:
         lines.append(("", say(w, "also", listed(w, needs))))
     who = signer(pm, path)
     lines.append(("", say(w, "signed", who) if who else w["unsigned"]))
@@ -479,18 +535,86 @@ def cmd_question(pm, path, words_path, facts_path, outer="", licences=""):
     else:
         lines.append(("", w["scripts"]))
     for key, line in lines:
-        for row in wrap(line, key):
-            print(row)
+        for part in line.split("\n"):
+            for row in wrap(part, key) if not part.startswith("  ") else [part]:
+                print(row)
     return 0
 
 
 def cmd_trial(pm, path):
     meta = read_meta(pm, path) if magic(path) == family(pm) else None
     plan, missing = trial(pm, path) if meta else (None, [])
-    if plan is None or missing:
+    if plan is None or plan == "root" or missing:
         return 1
     print(plan_sum(plan))
     return 0
+
+
+def cmd_plan(pm, path):
+    """Root's trial run on its own copy, where the person's could not make one: sum PLAN, then also NAME for each other
+    package it installs, cleaned (exit 0); needs NAMES (4); removes (3), source (5); no plain answer (1)"""
+    meta = read_meta(pm, path) if magic(path) == family(pm) else None
+    plan, missing = trial(pm, path) if meta else (None, [])
+    if plan is None or plan == "root":
+        return 1
+    if missing:
+        print("needs " + ", ".join(clean(n) for n in missing))
+        return 4
+    verdict = judge(plan, meta["name"])
+    if verdict[0] != "ok":
+        return {"removes": 3, "source": 5}.get(verdict[0], 1)
+    print("sum " + plan_sum(plan))
+    for name in verdict[1]:
+        print("also " + clean(name))
+    return 0
+
+
+ASK_SECONDS = 120
+ASK_DRAWN = 1.5   # the window reads its log every half second
+
+
+def cmd_ask(link):
+    """The second yes, read by root's half itself from the window's own terminal: LINK names it (the window's
+    standard input, /proc/PID/fd/0), a terminal of the caller's. Keys typed before are thrown away, then @second goes
+    out for the window to ask; the answer is read once the window has drawn it. Only a typed yes is a yes: Enter alone, a closed window, the end of input, two minutes
+    or anything else is a no (exit 1); no terminal of the caller's is a no too."""
+    import select
+    import termios
+    uid = os.environ.get("SUDO_UID", "")
+    try:
+        fd = os.open(link, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+    except OSError:
+        return 1
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISCHR(st.st_mode) or not os.isatty(fd) or not uid.isdigit() or st.st_uid != int(uid):
+            return 1
+        termios.tcflush(fd, termios.TCIFLUSH)
+        print("@second", flush=True)
+        time.sleep(ASK_DRAWN)   # the window draws the question from its log and throws away keys typed before it shows
+        end, got = time.time() + ASK_SECONDS, b""
+        while b"\n" not in got:
+            left = end - time.time()
+            if left <= 0:
+                return 1
+            ready, _, _ = select.select([fd], [], [], left)
+            if not ready:
+                return 1
+            try:
+                more = os.read(fd, 256)
+            except BlockingIOError:
+                continue
+            except OSError:
+                return 1
+            if not more:
+                return 1
+            got += more
+            if len(got) > 4096:
+                return 1
+        said = got.split(b"\n")[0].decode("utf-8", "replace").strip().lower()
+        return 0 if said in ("yes", "sim", "si", "s\u00ed") else 1
+    finally:
+        os.close(fd)
 
 
 def cmd_copy(src, dest):
@@ -653,7 +777,7 @@ def cmd_find(pm, outer, dest):
     if magic(dest) != family(pm):   # its first bytes are a real package's of this kind
         os.unlink(dest)
         return end("notpkg")
-    for k, v in (("found", dest), ("entry", clean(e.filename.rsplit("/", 1)[-1], 60)), ("licences", "\n".join(sorted(set(licences))[:LIST_MAX])),
+    for k, v in (("found", dest), ("entry", clean(e.filename.rsplit("/", 1)[-1], 60)), ("licences", "\n".join(sorted(set(licences)))),
                  ("outer_sum", outer_sum.hexdigest())):
         print("%s=%s" % (k, shlex.quote(v)))
     return 0
@@ -719,7 +843,7 @@ def resolve(runs):
                         said = line.split()[1]
         except OSError:
             pass
-        if said in ("installed", "stopped"):
+        if said in ("installed", "stopped", "declined"):
             r["ended"] = said
             changed = True
             try:
@@ -754,7 +878,7 @@ def cmd_record(args):
         return 0
     if verb == "set":   # set ID KEY VALUE: log, ended
         rid, key, value = args[1:4]
-        if key not in ("log", "ended") or (key == "ended" and value not in ("installed", "stopped")):
+        if key not in ("log", "ended") or (key == "ended" and value not in ("installed", "stopped", "declined")):
             return 2
 
         def change(runs):
@@ -782,6 +906,8 @@ def main(argv):
         return 0
     if verb == "copy" and len(args) == 2:
         return cmd_copy(*args)
+    if verb == "ask" and len(args) == 1:
+        return cmd_ask(args[0])
     if verb == "sum" and len(args) == 1:
         return cmd_sum(args[0])
     if verb == "state" and len(args) == 1:
@@ -794,6 +920,8 @@ def main(argv):
         return cmd_meta(*args)
     if verb == "question" and len(args) in (4, 6):
         return cmd_question(*args)
+    if verb == "plan" and len(args) == 2:
+        return cmd_plan(*args)
     if verb == "trial" and len(args) == 2:
         return cmd_trial(*args)
     return 2

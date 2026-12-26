@@ -10,7 +10,8 @@
 set -u
 echo "$$" > "$pidfile"
 [ -z "$founddir" ] || echo "$$" > "$founddir/window"   # the package found inside a program file: its folder is this window's
-trap 'rm -f "$words" "$facts" "$pidfile"; [ -z "$founddir" ] || rm -rf -- "$founddir"' EXIT
+SPARK_SHELL_TRIAL=$facts.trial; export SPARK_SHELL_TRIAL   # the person's trial run, made once for this window
+trap 'rm -f "$words" "$facts" "$facts.trial" "$pidfile"; [ -z "$founddir" ] || rm -rf -- "$founddir"' EXIT
 flush() { python3 -I -c 'import sys, termios
 try:
     termios.tcflush(0, termios.TCIFLUSH)
@@ -29,13 +30,13 @@ red() { printf '\033[31m%s\033[0m\n' "$1"; }
 acc() { printf '\033[%sm%s\033[0m\n' "$sgr" "$1"; }
 end() { flush; printf '\n%s\n' "$press"; read -r _ || :; exit "${1:-1}"; }
 plain() { python3 -I "$lib/package_file.py" lines; }   # a program's own lines, nothing in them that redraws or turns the window
-title=''; name=''; version=''; band=''; prompt=''; no=''; end=''; update=''
+title=''; name=''; version=''; band=''; prompt=''; no=''; end=''; update=''; later=''
 m=$(python3 -I "$lib/package_file.py" meta "$pm" "$pkg" "$words"); mrc=$?
 eval "$m"
 [ -z "$band" ] || band "$band"
 [ -z "$title" ] || printf '\033[1m%s\033[0m\n\n' "$title"
 if [ "$mrc" -ne 0 ]; then red "${end:-$bad}"; band "${end:-$bad}"; end 1; fi
-printf '%s\n' "$checking"
+[ -n "$later" ] || printf '%s\n' "$checking"   # where the system tells only after the password, nothing is checked yet
 if [ -n "$outer" ]; then q=$(python3 -I "$lib/package_file.py" question "$pm" "$pkg" "$words" "$facts" "$outer" "$licences"); qrc=$?
 else q=$(python3 -I "$lib/package_file.py" question "$pm" "$pkg" "$words" "$facts"); qrc=$?; fi
 printf '\033[H\033[2J\033[1m%s\033[0m\n\n' "$title"
@@ -55,16 +56,29 @@ fi
 if [ -n "$outer" ]; then rid=$(python3 -I "$lib/package_file.py" record add "$name $version" "$folder" "$sum" "$takeout_cmd" "$$" "$outer" "$outersum")
 else rid=$(python3 -I "$lib/package_file.py" record add "$name $version" "$folder" "$sum" "$takeout_cmd" "$$"); fi
 ended() { python3 -I "$lib/package_file.py" record set "$rid" ended "$1" >/dev/null 2>&1 || :; }
-band "$(fmt "$installing" "$name")"
 s=; [ "$(id -u)" -eq 0 ] || s="sudo -n"
 [ -z "$s" ] || sudo -v || { printf '\n%s\n' "$refused"; band "$refused"; ended stopped; end 1; }
 log=$(mktemp "$logs") || { ended stopped; exit 1; }
 python3 -I "$lib/package_file.py" record set "$rid" log "$log" >/dev/null 2>&1 || :
-printf '\033[H\033[2J'; acc "$name"
+head() { printf '\033[H\033[2J\033[1m%s\033[0m\n\n' "$title"; }   # a clean window under the step's name
+if [ -n "$later" ]; then head; printf '%s\n' "$checking"; else printf '\033[H\033[2J'; acc "$name"; fi
 ( $s sh "$root" package "$pm" "$$" "$pkg" "$sum" "$plan" "$name" </dev/null >>"$log" 2>&1; echo "$?" > "$log.rc" ) &
-w=$!; n=0; how=''; last=''
+exec 3<&0   # this window's own terminal, for throwing away keys while its log is read
+w=$!; n=0; how=''; last=''; also=''
+refused() {   # a refusal: where the system told only after the password, on a clean window, then that nothing came of it
+    last=$1
+    [ -z "$later" ] || head
+    red "$last"; band "$last"
+    [ -z "$later" ] || printf '%s\n' "$notinstalled"
+}
+listed() {   # every name, a comma between, in rows of 72 set in by two, broken only at a comma
+    printf '%s' "$also" | awk 'NF { n[++c] = $0 } END { row = ""; for (i = 1; i <= c; i++) { w = n[i] (i < c ? "," : "")
+        if (row != "" && length(row) + 1 + length(w) > 70) { print "  " row; row = w } else row = (row == "" ? w : row " " w) }
+        if (row != "") print "  " row }'
+}
 shown() { while IFS= read -r l; do case $l in
-    @installing*) printf '%s\n' "$(fmt "$installing" "$name")" ;;
+    @installing*) [ -z "$later" ] || { printf '\033[H\033[2J'; acc "$name"; }
+        band "$(fmt "$installing" "$name")"; printf '%s\n' "$(fmt "$installing" "$name")" ;;
     @installed) if [ "$update" = yes ]; then last=$(fmt "$updated" "$name $version"); else last=$(fmt "$installed" "$name $version"); fi
         printf '\n'; acc "$last"; band "$last" ;;
     @stopped) last=$stopped; printf '\n'; red "$last"; band "$last" ;;
@@ -73,7 +87,16 @@ shown() { while IFS= read -r l; do case $l in
     '@new-key '*) acc "$(fmt "$newkey" "${l#@new-key }")" ;;
     '@unfinished '*) red "$(fmt "$unfinished" "${l#@unfinished }")" ;;
     @changed) last=$changed; red "$last"; band "$last" ;;
-    @trial-changed|@not-allowed|@bad-argument) last=$bad; red "$last"; band "$last" ;;
+    @trial-changed|@trial-unread) refused "$bad" ;;
+    @not-allowed|@bad-argument) last=$bad; red "$last"; band "$last" ;;
+    @removes) refused "$removes" ;;
+    @adds-source) refused "$addssource" ;;
+    '@needs '*) refused "$(fmt "$needs" "${l#@needs }")" ;;
+    @also-heading) also='' ;;
+    '@also '*) also="$also${l#@also }
+" ;;
+    @second) head; printf '%s\n' "$alsoheading"; listed; printf '\n'; flush <&3; printf '%s' "$alsoprompt" ;;   # root's half reads the answer itself
+    @not-installed) last=$notinstalled; printf '\n%s\n' "$last"; band "$last" ;;
     '@ended '*) how=${l#@ended }; ended "$how" ;;
     @*) ;;
     *) printf '%s\n' "$l" ;;

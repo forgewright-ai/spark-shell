@@ -185,6 +185,7 @@ printing_group() {   # the person who ran the step joins lpadmin, where CUPS giv
 # goes with the next.
 PKG_DIR=$R/var/lib/spark-shell
 step_package() {   # step_package PM WINDOW FILE SUM PLAN NAME
+    unset SPARK_SHELL_TRIAL   # root's trial runs are its own, never the person's kept one
     [ "$#" -eq 6 ] || { key bad-argument; exit 2; }
     _pm=$1; _win=$2; _file=$3; _sum=$4; _plan=$5; _name=$6
     case $_pm in apt) _ext=deb ;; dnf|zypper) _ext=rpm ;; *) key bad-argument; exit 2 ;; esac
@@ -208,8 +209,30 @@ step_package() {   # step_package PM WINDOW FILE SUM PLAN NAME
     _copy=$_dir/package.$_ext
     _got=$(python3 -I "$_lib/package_file.py" copy "$_file" "$_copy") || { key changed; key ended stopped; exit 1; }
     [ "$_got" = "$_sum" ] || { key changed; key ended stopped; exit 1; }
+    _later=
+    if [ "$_plan" = 0000000000000000000000000000000000000000000000000000000000000000 ]; then
+        # the tool made no trial run without root (the reviewer's ruling): root's half makes it on its own copy, reads
+        # what it plans, and asks the second yes itself, from the window's own terminal, when it adds packages
+        _later=1
+        _s0=$(python3 -I "$_lib/package_file.py" state "$_pm")
+        _prc=0; _pl=$(python3 -I "$_lib/package_file.py" plan "$_pm" "$_copy") || _prc=$?
+        [ "$(python3 -I "$_lib/package_file.py" state "$_pm")" = "$_s0" ] || { key trial-changed; key ended declined; exit 1; }
+        case $_prc in
+            0) ;;
+            3) key removes; key ended declined; exit 1 ;;
+            4) key needs "$(printf '%s\n' "$_pl" | sed -n 's/^needs //p')"; key ended declined; exit 1 ;;
+            5) key adds-source; key ended declined; exit 1 ;;
+            *) key trial-unread; key ended declined; exit 1 ;;
+        esac
+        _plan=$(printf '%s\n' "$_pl" | sed -n 's/^sum //p')
+        if printf '%s\n' "$_pl" | grep -q '^also '; then
+            key also-heading
+            printf '%s\n' "$_pl" | sed -n 's/^also /@also /p'
+            python3 -I "$_lib/package_file.py" ask "$R/proc/$_win/fd/0" || { key not-installed; key ended declined; exit 1; }
+        fi
+    fi
     _again=$(python3 -I "$_lib/package_file.py" trial "$_pm" "$_copy") || _again=''
-    [ "$_again" = "$_plan" ] || { key trial-changed; key ended stopped; exit 1; }
+    [ "$_again" = "$_plan" ] || { key trial-changed; [ -z "$_later" ] || { key ended declined; exit 1; }; key ended stopped; exit 1; }
     kill -0 "$_win" 2>/dev/null || { key ended stopped; exit 1; }   # the window was closed: the tool never starts
     _before=$(python3 -I "$_lib/package_file.py" state "$_pm")
     key installing "$_name"

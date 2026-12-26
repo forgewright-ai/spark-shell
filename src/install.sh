@@ -68,7 +68,7 @@ install_found() {   # install_found ID PATH -- a package found inside a program 
     _ifo=$(umask 077; mktemp -d "$INSTALL_DIR/found.XXXXXX") || { provide_refuse "$1" "$(tl 'home could not look inside this file')"; return 0; }
     _ifx=rpm; [ "$PM" != apt ] || _ifx=deb
     _ifw=$(python3 -I "$REPO/lib/package_file.py" find "$PM" "$2" "$_ifo/package.$_ifx" 2>/dev/null) || :
-    found=''; entry=''; licences=''; outer_sum=''; why=''
+    found=''; licences=''; outer_sum=''; why=''
     eval "$_ifw"   # shell words package_file.py quoted, its own names alone
     if [ -z "$found" ]; then
         rm -rf -- "$_ifo"
@@ -97,11 +97,15 @@ install_words() {   # install_words FILE -- the window's words in the person's l
         --arg signed "$(tl 'signed by %s')" --arg unsigned "$(tl 'nobody this system knows signed it')" \
         --arg origin "$(tl "home does not know where this file came from: go on only if you got it yourself from the maker's own site")" \
         --arg service "$(tl 'this adds a service that runs all the time, with full control of this computer, and starts with it: %s')" \
-        --arg scripts "$(tl 'its scripts run as root and can change anything on this computer')" '
+        --arg scripts "$(tl 'its scripts run as root and can change anything on this computer')" \
+        --arg later1 "$(tl 'this system tells what else it needs only after your password,')" --arg later2 "$(tl 'and home asks again if it needs more')" \
+        --arg source "$(tl 'this package would add a software source or a signing key')" \
+        --arg insources "$(tl "%s is in this system's software sources -- install it from there")" '
         {title: $title, "update-title": $update, prompt: $prompt, "no-yes": $noyes, "not-package": $notpkg, "other-arch": $arch,
          already: $already, newer: $newer, removes: $removes, needs: $needs, "cannot-look": $look, found: $found, only: $only,
          licence: $lic, "licence-files": $licf, also: $also, more: $more, signed: $signed, unsigned: $unsigned,
-         origin: $origin, service: $service, scripts: $scripts}' > "$1"
+         origin: $origin, service: $service, scripts: $scripts, "needs-later-1": $later1, "needs-later-2": $later2,
+         "adds-source": $source, "in-sources": $insources}' > "$1"
 }
 install_app() { printf 'spark-shell-step-%s' "$(printf '%s' "$1" | cksum | cut -d' ' -f1)"; }   # install_app PATH -> the window's app id: one window a file
 install_open() {   # install_open PATH -> 0 while that file's step window is open: a second Enter does nothing
@@ -129,7 +133,11 @@ install_window() {   # install_window PATH [OUTER OUTER-SUM LICENCES] -> one lin
             newservice "$(sh_word "$(tl 'it added a service that starts with the computer: %s')")" newsource "$(sh_word "$(tl 'it added a software source: %s')")" \
             newkey "$(sh_word "$(tl 'it added a signing key: %s')")" takeout "$(sh_word "$(tl 'to take it out: %s')")" \
             unfinished "$(sh_word "$(tl 'the package tool was left unfinished -- run %s')")" \
-            aftersteps "$(sh_word "$(tl "if it does not work, the installer's own steps may be needed")")"
+            aftersteps "$(sh_word "$(tl "if it does not work, the installer's own steps may be needed")")" \
+            alsoheading "$(sh_word "$(tl 'this also installs:')")" alsoprompt "$(sh_word "$(tl 'type yes to install these too: ')")" \
+            notinstalled "$(sh_word "$(tl 'nothing was installed')")" removes "$(sh_word "$(tl 'this package would remove or replace software on this computer')")" \
+            addssource "$(sh_word "$(tl 'this package would add a software source or a signing key')")" \
+            needs "$(sh_word "$(tl 'this package needs %s, which this system cannot get')")"
     } > "$_iws"
     : > "$TMP/call.aside"   # the dialog steps aside now (a person's step that decides first, w)
     _wr=0; win_exec "$(term_run_bare "--app-id $_iwa sh $(sh_word "$REPO/lib/install_window.sh") $_iws")" || _wr=$?
@@ -145,7 +153,7 @@ install_record_rows() {   # -> the record's list: a run a row, its ending and it
     provide_person_ok || return 1
     install_record > "$TMP/install.record"
     jq -c '.[] | [.id, .name, .ended, (.when | tostring)] | @tsv' -r "$TMP/install.record" | while IFS="$TAB" read -r _irid _irn _ire _irw; do
-        case $_ire in installed) _ire=$(tl installed) ;; stopped) _ire=$(tl 'run|stopped') ;; *) _ire=$(tl 'installing %s' "$_irn") ;; esac
+        case $_ire in installed) _ire=$(tl installed) ;; stopped) _ire=$(tl 'run|stopped') ;; declined) _ire=$(tl 'run|not installed') ;; *) _ire=$(tl 'installing %s' "$_irn") ;; esac
         printf '%s\t%s\t%s\t%s\n' "$_irid" "$_irn" "$_ire" "$(files_when "$_irw")"
     done | scrub_text | jq -Rn --arg sep "$PANEL_SEP" '
         def b64: @base64 | gsub("="; "") | gsub("[+]"; "-") | gsub("/"; "_");
@@ -159,7 +167,7 @@ install_record_page() {   # install_record_page ID -> a run's page: day, name, f
     case $1 in ''|*[!0-9a-f]*) return 1 ;; esac
     install_record | jq -ce --arg id "$1" '.[] | select(.id == $id)' > "$TMP/install.run" || return 1
     _irn=$(jq -r .name "$TMP/install.run"); _irw=$(jq -r .when "$TMP/install.run")
-    case $(jq -r .ended "$TMP/install.run") in installed) _ire=$(tl installed) ;; stopped) _ire=$(tl 'run|stopped') ;; *) _ire=$(tl 'installing %s' "$_irn") ;; esac
+    case $(jq -r .ended "$TMP/install.run") in installed) _ire=$(tl installed) ;; stopped) _ire=$(tl 'run|stopped') ;; declined) _ire=$(tl 'run|not installed') ;; *) _ire=$(tl 'installing %s' "$_irn") ;; esac
     {
         printf '%s\t%s\n' "$(tl when)" "$(lang_date '%e %b %Y' -d "@$_irw" 2>/dev/null || lang_date '%e %b %Y' -r "$_irw" 2>/dev/null)"
         printf '%s\t%s\n' "$(tl folder)" "$(jq -r .folder "$TMP/install.run")"

@@ -13939,3 +13939,28 @@ msgstr "este archivo contiene más de un paquete"
 
 msgid "the package in this file is for another system"
 msgstr "el paquete de este archivo es para otro sistema"
+
+msgid "this system tells what else it needs only after your password,"
+msgstr "este sistema solo dice qué más necesita después de tu contraseña,"
+
+msgid "and home asks again if it needs more"
+msgstr "e inicio vuelve a preguntar si necesita más"
+
+msgid "this also installs:"
+msgstr "esto también instala:"
+
+msgid "type yes to install these too: "
+msgstr "escribe sí para instalar estos también: "
+
+msgid "nothing was installed"
+msgstr "no se instaló nada"
+
+msgctxt "run"
+msgid "not installed"
+msgstr "no instalado"
+
+msgid "this package would add a software source or a signing key"
+msgstr "este paquete añadiría una fuente de software o una clave de firma"
+
+msgid "%s is in this system's software sources -- install it from there"
+msgstr "%s está en las fuentes de software del sistema -- instálalo desde ahí"
