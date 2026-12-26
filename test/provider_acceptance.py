@@ -4659,7 +4659,8 @@ class ArchiveJobs(unittest.TestCase):
             while written() < 1500 and time.monotonic() < end:
                 time.sleep(0.005)
             pid = int((self.jobs / (job + ".pid")).read_text().split("\t")[0])
-            writing = 0 < written() < 20000 and json.loads((self.jobs / (job + ".json")).read_text())["state"] == "running"
+            found = written()
+            writing = 0 < found < 20000 and json.loads((self.jobs / (job + ".json")).read_text())["state"] == "running"
             if writing:
                 os.killpg(pid, signal.SIGTERM)
                 time.sleep(0.002 * (round_ + 1))   # the second lands as the first's cleanup runs: 2 to 20 ms after (two at once merge into one)
@@ -4669,11 +4670,18 @@ class ArchiveJobs(unittest.TestCase):
                     pass   # it had ended already
             # ended as the product sees it: its lock free; and its process gone or a zombie, since a container's PID 1,
             # which the job goes to once its starter's shell exits, reaps nothing (ci-containers-reap-nothing)
-            end = time.monotonic() + 30
-            while time.monotonic() < end and not (engine.alive(str(self.jobs), job) is None and self.gone(pid)):
+            asked = time.monotonic()
+            left = [written()]   # the files in its work folder, now and each 5 s: down it cleans up, up it is deaf, still it is held
+            while time.monotonic() < asked + 30 and not (engine.alive(str(self.jobs), job) is None and self.gone(pid)):
+                if time.monotonic() > asked + 5 * len(left):
+                    left.append(written())
                 time.sleep(0.02)
             if not (engine.alive(str(self.jobs), job) is None and self.gone(pid)):
-                self.fail("round %d: the job is still running" % round_)
+                # what it was doing: once in CI, 2026-12-26 (job 160788840766), and the line said none of this
+                rec = json.loads((self.jobs / (job + ".json")).read_text())
+                self.fail("round %d: the job is still running 30 s after %s with %d files written; its record %s, %s of %s; files there right after, each 5 s and now %s; its lock %s; %s" % (
+                    round_, "two stops" if writing else "NO stop was sent (it was not mid-write)", found, rec["state"], rec.get("done"), rec.get("total"), left + [written()],
+                    "held" if engine.held(str(self.jobs), job) else "free", self.doing(pid)))
             rec = json.loads((self.jobs / (job + ".json")).read_text())
             if rec["state"] == "done":   # the job won: its folder goes, and the round is done again
                 redone += 1
@@ -4732,6 +4740,26 @@ class ArchiveJobs(unittest.TestCase):
              "    def handler(*a): Ends(*a)\n"
              "    return handler\n"
              "signal.signal = lambda n, do: plain(n, dropping(do) if callable(do) and n == signal.SIGTERM else do)\n")
+
+    @staticmethod
+    def doing(pid):
+        """What a process is at, from /proc: its state, where it sleeps, its processor time, its pending and caught signals,
+        and the machine's load. Never its arguments. Without /proc, its state alone."""
+        said = []
+        for name, keep in (("status", ("State", "Threads", "SigPnd", "ShdPnd", "SigBlk", "SigCgt")), ("wchan", None), ("stat", None)):
+            try:
+                text = Path("/proc/%d/%s" % (pid, name)).read_text(errors="replace")
+            except OSError:
+                continue
+            if keep:
+                said += [" ".join(line.split()) for line in text.splitlines() if line.split(":")[0] in keep]
+            elif name == "stat":
+                said.append("cpu ticks %s+%s" % tuple(text.rsplit(") ", 1)[1].split()[11:13]))
+            else:
+                said.append("wchan %s" % text)
+        if not said:
+            said = ["ps " + subprocess.run(["ps", "-o", "stat=,time=", "-p", str(pid)], capture_output=True, text=True, timeout=10).stdout.strip()]
+        return ", ".join(said + ["load %.1f %.1f" % os.getloadavg()[:2]])
 
     def stopped(self, test, kind, name, args, folder, more="", ready=None):
         """A job of KIND stopped twice while it works: it ends stopped, and FOLDER holds what it held."""
