@@ -330,9 +330,16 @@ pub const FULL_WIDTH: u16 = 120;
 /// middle of the window: one column, never a narrow list inside a wide frame.
 pub fn column_width(w: u16, view: &View) -> u16 {
     match view {
-        View::Home | View::Apps | View::Help | View::About | View::Conversation | View::Models | View::Talk | View::Connections | View::Steps(_) => {
-            w.min(WIDTH)
-        }
+        View::Home
+        | View::Apps
+        | View::Help
+        | View::HelpPart(_)
+        | View::About
+        | View::Conversation
+        | View::Models
+        | View::Talk
+        | View::Connections
+        | View::Steps(_) => w.min(WIDTH),
         View::Preview => w,
         _ => w.min(FULL_WIDTH),
     }
@@ -993,7 +1000,14 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
         // a page (a task, a key whose subject has one) in the text's color; a reference row muted (#a4-help-rework)
         Item::Key(words, key, go) => help_line(pen, y, words, key, go.is_some(), opens, lit),
         Item::HelpGo(_, words, key) => help_line(pen, y, words, key, true, opens, lit),
-        Item::HelpAll(_, words) => help_line(pen, y, words, "", true, opens, lit),
+        Item::HelpPart(k) => {
+            let n = app.help_part_count(k).map(|n| n.to_string()).unwrap_or_default();
+            help_line(pen, y, &spark_theme::lang::tr(k), &n, true, opens, lit)
+        }
+        Item::Fact(name, value) => {
+            pen.put(4, y, name, pal.fg, false, lit);
+            pen.put(4 + cells(name) as u16 + 2, y, value, pal.muted, false, lit);
+        }
         Item::Heading(h) => {
             pen.put(2, y, &spark_theme::lang::tr(h), pal.muted, false, false);
         }
@@ -1002,27 +1016,32 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
         Item::Dest(d) => {
             // a place's name at the row column, 4; what it holds now, else what it is for, both muted: one color for
             // the column, so the name leads and the words after it read as its line (the dialog design notes)
-            pen.put(4, y, &spark_theme::lang::tr(DESTS[*d].name), pal.fg, false, lit);
+            let name = spark_theme::lang::tr(DESTS[*d].name);
+            pen.put(4, y, &name, pal.fg, false, lit);
             let words = app.dest_state(*d).unwrap_or_else(|| spark_theme::lang::tr(DESTS[*d].purpose));
             let e = pen.end(y);
-            // among the about's rows (help, the dialog design notes v0.127) its column is theirs, so the four line up
+            // among the about's rows (help, the dialog design notes v0.127) its column is theirs, so the four line up;
+            // a name longer than the column keeps a space before its words, which give way
             let px = if app.view == View::About {
                 base + widths.first().copied().unwrap_or(0) as u16 + 2
             } else {
                 PURPOSE_X
-            };
+            }
+            .max(4 + cells(&name) as u16 + 1);
             pen.put(px, y, &cut_words(&words, e.saturating_sub(px + 2 + room) as usize), pal.muted, false, lit);
         }
         Item::Setting(i) => {
             let (label, name, purpose) = SETTINGS[*i];
             // a setting's row sits under its group's heading in Settings (#137) and under the settings' heading when
             // found from the home (#169): the row column either way, its state or its purpose muted after it
-            pen.put(4, y, &spark_theme::lang::trc("setting", name), pal.fg, false, lit);
+            let shown = spark_theme::lang::trc("setting", name);
+            pen.put(4, y, &shown, pal.fg, false, lit);
             let words = setting_words(app, label, purpose);
+            let px = PURPOSE_X.max(4 + cells(&shown) as u16 + 1); // a long name keeps a space before its words
             pen.put(
-                PURPOSE_X,
+                px,
                 y,
-                &cut_words(&words, pen.end(y).saturating_sub(PURPOSE_X + 2 + room) as usize),
+                &cut_words(&words, pen.end(y).saturating_sub(px + 2 + room) as usize),
                 pal.muted,
                 false,
                 lit,
@@ -1051,21 +1070,36 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
             pen.put(4, y, t, pal.muted, false, false);
         }
         Item::Model(i) => {
+            // the one in use checked, its size at the end; one not downloaded muted
             let (n, st) = &app.models[*i];
-            let (g, c, said) = match st.as_str() {
-                "serving" => (app.glyphs.dot, pal.accent, spark_theme::lang::tr("in use")),
-                "downloaded" => (app.glyphs.ring, pal.fg, spark_theme::lang::tr("installed")),
-                _ => (" ", pal.muted, spark_theme::lang::tr("not downloaded")),
-            };
-            pen.put(4, y, g, c, false, lit);
+            if st == "serving" {
+                pen.put(4, y, CHECK, pal.accent, false, lit);
+            }
             let x = pen.put(6, y, n, if st == "-" { pal.muted } else { pal.fg }, false, lit);
-            pen.put(x, y, &format!("{}{}", SEP, said), pal.muted, false, lit);
+            if let Some(f) = app.model_info.get(n) {
+                pen.put(
+                    x,
+                    y,
+                    &format!("{}{}", SEP, spark_theme::lang::trf("%s gb", &spark_theme::lang::num(&f[0]))),
+                    pal.muted,
+                    false,
+                    lit,
+                );
+            }
         }
         Item::TalkOpt | Item::ModelOpt => {
             if let Some((name, on)) = app.own_switch(it) {
-                let stands = !matches!(it, Item::TalkOpt) || app.voice_on;
-                let x = pen.put(4, y, &spark_theme::lang::tr(name), if stands { pal.fg } else { pal.muted }, false, lit);
-                switch_cells(pen, x + 2, y, on && stands, lit);
+                let x = pen.put(4, y, &spark_theme::lang::tr(name), pal.fg, false, lit);
+                switch_cells(pen, x + 2, y, on, lit);
+            } else {
+                // what cannot act here says why, as a fact
+                let (name, why) = match it {
+                    Item::ModelOpt => ("answers", app.answers_why().unwrap_or("needs spark")),
+                    _ if app.spark_missing() => ("talk", "needs spark"),
+                    _ => ("talk", "needs spark's voice"),
+                };
+                let x = pen.put(4, y, &spark_theme::lang::tr(name), pal.fg, false, lit);
+                pen.put(x, y, &format!("{}{}", SEP, spark_theme::lang::tr(why)), pal.muted, false, lit);
             }
         }
         Item::Question(verb) => {
@@ -1082,25 +1116,21 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
             pen.put(4, y, &app.question_other(), pal.fg, false, lit);
         }
         Item::Conn(k) => {
-            if *k == 0 {
-                pen.put(4, y, app.glyphs.dot, pal.accent, false, false);
-                let at = match &app.server {
-                    Some(s) => spark_theme::lang::trf("your spark server, %s", s),
-                    None => spark_theme::lang::tr("this computer"),
-                };
-                let x = pen.put(6, y, &cut(&at, (w - 18) as usize), pal.fg, false, false);
-                pen.put(x, y, &format!("{}{}", SEP, spark_theme::lang::tr("in use")), pal.muted, false, false);
+            // spark's facts: where it runs, the tools
+            let (name, value) = if *k == 0 {
+                ("runs on", app.server.clone().unwrap_or_else(|| spark_theme::lang::tr("this computer")))
             } else {
-                let x = pen.put(6, y, &spark_theme::lang::tr("another server, a cloud provider"), pal.muted, false, false);
-                pen.put(
-                    x,
-                    y,
-                    &cut(&format!("{}{}", SEP, spark_theme::lang::tr("not yet")), (w.saturating_sub(x + 2)) as usize),
-                    pal.muted,
-                    false,
-                    false,
-                );
-            }
+                ("tools", app.tool_count().to_string())
+            };
+            let x = pen.put(4, y, &spark_theme::lang::tr(name), pal.fg, false, false);
+            pen.put(
+                x,
+                y,
+                &cut(&format!("{}{}", SEP, value), (w.saturating_sub(x + 2)) as usize),
+                pal.muted,
+                false,
+                false,
+            );
         }
         Item::Provider(i) => {
             let p = &app.providers[*i];
@@ -1113,13 +1143,20 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
             pen.put(4, y, &s.name(app), pal.fg, false, lit);
         }
         Item::OpenModels => {
-            let name = app.model_name.clone().unwrap_or_else(|| "spark".into());
-            let x = pen.put(4, y, &name, pal.fg, false, lit);
-            let at = match &app.server {
-                Some(s) => s.clone(),
-                None => spark_theme::lang::tr("this computer"),
+            let x = pen.put(4, y, &spark_theme::lang::tr("model"), pal.fg, false, lit);
+            let now = if app.spark_missing() {
+                spark_theme::lang::tr("needs spark")
+            } else {
+                app.model_name.clone().unwrap_or_else(|| spark_theme::lang::tr("none"))
             };
-            pen.put(x, y, &cut(&format!("{}{}", SEP, at), (w.saturating_sub(x + 4)) as usize), pal.muted, false, lit);
+            pen.put(
+                x,
+                y,
+                &cut(&format!("{}{}", SEP, now), (w.saturating_sub(x + 4)) as usize),
+                if app.spark_missing() { pal.muted } else { pal.accent },
+                false,
+                lit,
+            );
         }
         Item::Row(p, r) => {
             let row = &app.providers[*p].rows.rows[*r];
@@ -1150,7 +1187,7 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
         Item::More(_, n) => {
             // the rest of one kind a search found (#169): a row as a section's own "N more" is, with its arrow, for
             // a list opens there
-            pen.put(4, y, &format!("{} more", n), pal.fg, false, lit);
+            pen.put(4, y, &spark_theme::lang::trf("%s more", &n.to_string()), pal.fg, false, lit);
         }
         Item::StepOf(k) => {
             // one of a row's steps, in the provider's words: a row of its own, no sign
@@ -1356,22 +1393,31 @@ fn preview(app: &App, pen: &mut Pen, top: u16, bottom: u16, drawn: &mut Drawn) -
             },
         ));
         if pg.pages > 1 {
-            facts.push(format!("page {} of {}", pg.page, pg.pages));
+            facts.push(spark_theme::lang::fill(
+                &spark_theme::lang::tr("page %s of %s"),
+                &[&pg.page.to_string(), &pg.pages.to_string()],
+            ));
         }
         if pv.origin.is_none() || pv.zoom.is_some() {
             facts.extend(pv.percent().map(|p| format!("{}%", p)));
         }
         if pv.turn > 0 {
-            facts.push(format!("turned {}\u{b0}", pv.turn as u32 * 90));
+            facts.push(spark_theme::lang::trf("turned %s", &format!("{}\u{b0}", pv.turn as u32 * 90)));
         }
     } else if let (Some((file, _)), Some(heard)) = (&pg.sound, &pv.heard) {
         let now = std::time::Instant::now();
         let at = pv.position(now);
-        facts.push(format!("{} of {}", clock_of(at), clock_of(pg.seconds)));
+        facts.push(spark_theme::lang::fill(
+            &spark_theme::lang::tr("%s of %s"),
+            &[&clock_of(at), &clock_of(pg.seconds)],
+        ));
         picture = sound(pen, pv, pg, heard, at, (x0, y, w, rows), file, drawn);
     } else if pg.sound.is_some() {
         // a long sound's waveform, still being drawn: its length now, the picture the moment it is there (#124)
-        facts.push(format!("{} of {}", clock_of(pv.position(std::time::Instant::now())), clock_of(pg.seconds)));
+        facts.push(spark_theme::lang::fill(
+            &spark_theme::lang::tr("%s of %s"),
+            &[&clock_of(pv.position(std::time::Instant::now())), &clock_of(pg.seconds)],
+        ));
         let said = pg.lines.len().min(rows.saturating_sub(3) as usize);
         for (k, l) in pg.lines.iter().take(said).enumerate() {
             pen.put(x0, y + k as u16, &cut_words(l, w as usize), pal.fg, pg.bold.contains(&k), false);
@@ -1403,7 +1449,10 @@ fn preview(app: &App, pen: &mut Pen, top: u16, bottom: u16, drawn: &mut Drawn) -
             pen.put(x0 + gutter as u16, yy, f, pal.fg, pg.bold.contains(i), false);
         }
         if pages > 1 {
-            facts.push(format!("page {} of {}", page, pages));
+            facts.push(spark_theme::lang::fill(
+                &spark_theme::lang::tr("page %s of %s"),
+                &[&page.to_string(), &pages.to_string()],
+            ));
         }
     }
     facts.extend(pg.facts.iter().cloned());
@@ -1612,7 +1661,8 @@ fn picker(app: &App, pen: &mut Pen, top: u16, bottom: u16, drawn: &mut Drawn, p:
     let name = app.asking_row().map_or("color", |r| r.text.as_str());
     let x = pen.put(9, y, name, pal.fg, false, false);
     if let Some(c) = p.contrast() {
-        let said = format!("contrast {}.{}:1{}", c / 100, (c % 100) / 10, if c < 450 { ", hard to read" } else { "" });
+        let ratio = format!("{}.{}:1", c / 100, (c % 100) / 10);
+        let said = spark_theme::lang::trf(if c < 450 { "contrast %s, hard to read" } else { "contrast %s" }, &ratio);
         pen.put(x + 3, y, &said, if c < 450 { pal.alarm } else { pal.muted }, false, false);
     }
     y += 2;
@@ -1681,7 +1731,7 @@ fn content(app: &App, pen: &mut Pen, top: u16, bottom: u16, drawn: &mut Drawn) -
     if below > 0 {
         let y = top + room as u16;
         pen.put(4, y, BELOW, pal.muted, false, false);
-        pen.put(6, y, &format!("{} more", below), pal.muted, false, false);
+        pen.put(6, y, &spark_theme::lang::trf("%s more", &below.to_string()), pal.muted, false, false);
     }
     let (widths, right) = widths(app, &items, pen.w);
     // a row's words start at the row column, 4; in a list where rows carry a sign that means something (a check, a
@@ -1904,7 +1954,7 @@ fn other_pane(app: &App, pen: &mut Pen, pane: &Pane, top: u16, bottom: u16) -> (
     if below > 0 {
         let y = top + room as u16;
         pen.put(4, y, BELOW, pal.muted, false, false);
-        pen.put(6, y, &format!("{} more", below), pal.muted, false, false);
+        pen.put(6, y, &spark_theme::lang::trf("%s more", &below.to_string()), pal.muted, false, false);
     }
     let base: u16 = if items
         .iter()

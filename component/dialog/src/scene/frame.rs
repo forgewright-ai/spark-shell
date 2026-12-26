@@ -621,7 +621,7 @@ pub(super) fn row(app: &App, pen: &Pen, _p: usize, r: &model::Row, room: f64) ->
                 let theme = r.page.as_deref().is_some_and(|u| u.starts_with("spark-shell://theme/"));
                 for (i, fact) in pg.facts.iter().enumerate().filter(|_| !theme) {
                     let label = match n - i {
-                        1 => "changed",
+                        1 => "modified",
                         2 => "size",
                         _ => "kind",
                     };
@@ -796,6 +796,11 @@ pub(super) fn bar_acts(app: &App) -> Vec<Act> {
         if words.is_empty() || matches!(action, HintKey::Escape | HintKey::Help | HintKey::Up | HintKey::Down | HintKey::Actions) {
             continue;
         }
+        // new where a row of the list wears its key (calendar's "new reminder F7", group six): the row says it
+        let new = app.cfg.keys.label(HintKey::New);
+        if action == HintKey::New && !new.is_empty() && app.picks().iter().any(|it| app.row_ref(it).is_some_and(|r| r.key.as_deref() == Some(new))) {
+            continue;
+        }
         // Enter's word as the key row says it (cyan, v0.231: "explore Enter" beside "open Enter")
         let words = if action == HintKey::Enter {
             // wallpaper's screens keep view, as the key row says it (group five)
@@ -823,8 +828,10 @@ pub(super) fn shown(app: &App, items: &[Item]) -> Option<(usize, Item)> {
 pub(super) fn place(app: &App, pen: &Pen, f: &Frame, items: &[Item]) -> Look {
     let room = f.page.right - f.page.left;
     let Some((n, it)) = shown(app, items) else { return Look::default() };
-    if let Item::Key(words, key, _) = &it {
-        return help(app, pen, items, n, words, key);
+    // a key has no actions: no pane, the page with its lit row alone (group six)
+    if let Item::Key(..) = &it {
+        let _ = n;
+        return Look::default();
     }
     match (app.prov_of(&it), app.row_ref(&it)) {
         (Some(p), Some(r)) => place_row(app, pen, p, r, room),
@@ -1115,82 +1122,6 @@ fn workspace(app: &App, pen: &Pen, p: usize, r: &model::Row, room: f64) -> Look 
     look
 }
 
-/// Help's page of a key: the key in large type, what it does under it, then the keys of its group, the lit one marked;
-/// beside it the groups, a click away.
-fn help(app: &App, pen: &Pen, items: &[Item], n: usize, words: &str, key: &str) -> Look {
-    let m = *pen.m;
-    let mut group = String::new();
-    let mut groups: Vec<(String, Option<usize>)> = vec![];
-    let mut mine: Vec<(String, String, bool)> = vec![];
-    let mut pick = 0;
-    let mut current = String::new();
-    for it in items {
-        match it {
-            Item::Heading(h) => {
-                current = h.clone();
-                groups.push((h.clone(), None));
-            }
-            Item::Key(w, k, _) => {
-                if let Some(g) = groups.last_mut().filter(|g| g.1.is_none()) {
-                    g.1 = Some(pick);
-                }
-                let lit = pick == n;
-                if lit {
-                    group = current.clone();
-                }
-                mine.push((current.clone(), format!("{w}\u{1f}{k}"), lit));
-            }
-            _ => {}
-        }
-        if app.pickable_item(it) {
-            pick += 1;
-        }
-    }
-    let mut look = Look {
-        name: if key.is_empty() { words.to_string() } else { key.to_string() },
-        what: if key.is_empty() { String::new() } else { words.to_string() },
-        ..Look::default()
-    };
-    if !group.is_empty() {
-        look.body.push(head(&m, &group));
-        for (g, wk, lit) in mine.into_iter().filter(|(g, ..)| *g == group) {
-            let _ = g;
-            let (w, k) = wk.split_once('\u{1f}').unwrap_or((&wk, ""));
-            look.body.push(Row {
-                h: m.px(36.0),
-                pick: None,
-                k: K::One {
-                    icon: None,
-                    sign: if lit { "dot" } else { "blank" },
-                    swatch: vec![],
-                    name: w.to_string(),
-                    muted: !lit,
-                    words: String::new(),
-                    end: End::None,
-                    tail: false,
-                    accent: false,
-                    key: k.to_string(),
-                    signal: None,
-                    far: false,
-                },
-            });
-        }
-    }
-    look.acts.push(Act::Head("groups".to_string()));
-    for (g, first) in groups {
-        if let Some(first) = first {
-            look.acts.push(Act::Do {
-                words: g.clone(),
-                key: String::new(),
-                value: String::new(),
-                on: g == group,
-                target: Some(Target::Pick(first)),
-            });
-        }
-    }
-    look
-}
-
 /// A month of the Calendar's page (v0.174): its year and month, the day lit, today where it is in it, and each day's
 /// reminders.
 #[derive(Clone, Debug, PartialEq)]
@@ -1318,7 +1249,7 @@ pub(super) fn calendar(app: &App, pen: &Pen, f: &Frame, items: &[Item]) -> Look 
         what,
         facts: vec![
             (spark_theme::lang::tr("this month").to_string(), count(mine.len())),
-            ("ahead".to_string(), count(ahead)),
+            (spark_theme::lang::tr("ahead").to_string(), count(ahead)),
         ],
         ..Look::default()
     };
@@ -1342,26 +1273,38 @@ pub(super) fn calendar(app: &App, pen: &Pen, f: &Frame, items: &[Item]) -> Look 
         let on: Vec<&&(i32, u32, u32, String, String)> = mine.iter().filter(|r| r.2 == d).collect();
         if !on.is_empty() {
             look.body.push(air(&m, 12.0));
+            // each as the list beside reads it: its name in full ink, its time muted at the column (group six, built)
             for r in on {
-                look.body.push(pair(&m, &r.4, &r.3));
+                look.body.push(Row {
+                    h: m.px(30.0),
+                    pick: None,
+                    k: K::Stated(r.3.clone(), r.4.clone()),
+                });
             }
         }
     }
     let _ = (room, items);
-    let keys = &app.cfg.keys;
-    look.acts.push(Act::key(
-        &spark_theme::lang::trc("hint", "new reminder"),
-        keys.label(HintKey::New),
-        Target::Key(HintKey::New),
-    ));
-    look.acts
-        .push(Act::key(&spark_theme::lang::tr("month before"), "\u{2190}", Target::Key(HintKey::Left)));
-    look.acts
-        .push(Act::key(&spark_theme::lang::tr("month after"), "\u{2192}", Target::Key(HintKey::Right)));
+    // a reminder lit: its name over its own actions, then the months, then its view (group six); new reminder is
+    // its row's, with its key there
+    let (mut own, mut view) = (vec![], vec![]);
     if let Some((_, r)) = lit_row.filter(|_| lit_day.is_some()) {
-        look.acts.push(Act::Gap);
-        look.acts.extend(row_acts(app, r));
+        look.acts.push(Act::Head(r.text.clone()));
+        for a in row_acts(app, r) {
+            match &a {
+                Act::Do {
+                    target: Some(Target::Key(HintKey::View)),
+                    ..
+                } => view.push(a),
+                _ => own.push(a),
+            }
+        }
     }
+    look.acts.extend(own);
+    look.acts
+        .push(Act::key(&spark_theme::lang::tr("previous month"), "\u{2190}", Target::Key(HintKey::Left)));
+    look.acts
+        .push(Act::key(&spark_theme::lang::tr("next month"), "\u{2192}", Target::Key(HintKey::Right)));
+    look.acts.extend(view);
     look
 }
 

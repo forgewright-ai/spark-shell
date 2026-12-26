@@ -386,7 +386,8 @@ impl App {
             keys.push(gap());
             keys.extend(pair("Actions", &[HintKey::Actions]));
             let group = matches!(self.picks().get(self.sel), Some(Item::Apps(l)) if l.heading);
-            if self.apps.page == Page::List && self.input.is_empty() && (opens || group && self.apps.filter.is_none()) {
+            // an app's move is among its actions (group six); a category's stays here, where nothing else says it
+            if self.apps.page == Page::List && self.input.is_empty() && group && self.apps.filter.is_none() {
                 keys.push(gap());
                 keys.extend(pair(
                     "Move",

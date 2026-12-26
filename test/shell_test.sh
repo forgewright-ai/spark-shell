@@ -7402,7 +7402,7 @@ out=$(NL notes open jabra.md)
 printf '%s\n' "$out" | grep -qx 'a note opens on the desktop: \(.*/\)\{0,1\}notes/jabra\.md is the file' && ok "notes open: with no desktop the line says where the note is" || bad "notes open no desktop" "$out"
 rm -rf "$H/xno"
 j=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://notes/rows"}}' | SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" provide notes 2>/dev/null | jq -r 'select(.id == 2) | .result.contents[0].text')
-printf '%s' "$j" | jq -e '([.rows[] | select(.text == "jabra.md")][0] | .group == null and .columns == ["01 Jan"] and .end == true and .tool.name == "notes_open")
+printf '%s' "$j" | jq -e '([.rows[] | select(.text == "jabra.md")][0] | .group == null and .columns == ["01 jan"] and .end == true and .tool.name == "notes_open")
     and ([.rows[] | select(.id == "notes:new")][0] | .tool.name == "notes_new") and (.state | test("^[0-9]+ notes$"))' >/dev/null \
     && ok "provide notes: a note's row, its date at its end and no group over it, Enter opens it; the state counts the notes" || bad "provide notes" "$j"
 # the reminders read today and tomorrow off the clock: in a zone where it is about noon now, a run that crosses
@@ -7436,8 +7436,8 @@ line=$(REM_LOOK=1 SPARK_BAR=1 SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" bar s
     && ok "spark's bar, a reminder due (v0.148): its sign alone, in state asks; the title is in the label, never on the bar" || bad "facts due" "$line"
 rows=$(NL reminders --list)
 printf '%s\n' "$rows" | grep -q "a long title from another calendar, folded across two lines; done	reminders show" && ! printf '%s\n' "$rows" | grep -q 'an old meeting\|a weekly one' \
-    && printf '%s\n' "$rows" | grep -q 'again in 10 minutes	reminders snooze ' \
-    && ok "reminders: a folded title joined and unescaped; old and repeating events left out; external events read only and owned events have done and snooze" || bad "due rows" "$rows"
+    && printf '%s\n' "$rows" | grep -q ' water the plants	reminders done ' && ! printf '%s\n' "$rows" | grep -q 'again in 10 minutes\|snooze 10 minutes' \
+    && ok "reminders: a folded title joined and unescaped; old and repeating events left out; external events read only and owned events one row, done on Enter, no rows of steps under it (group six)" || bad "due rows" "$rows"
 out=$(NL reminders snooze a long title from another calendar, folded across two lines\; 'done' || :); [ "$out" = "a long title from another calendar, folded across two lines; done is an event another calendar wrote: change it there" ] && grep -q 'UID:khal-old' "$HOME/calendar/other.ics" \
     && ok "reminders snooze on another calendar's event: refused, its file untouched" || bad "foreign snooze" "$out"
 out=$(NL reminders snooze water the plants); printf '%s' "$out" | grep -q '^water the plants again at [0-9][0-9]:[0-9][0-9]$' \
@@ -7459,10 +7459,10 @@ out=$(NL reminders restore nothing like it || :); [ "$out" = 'no unique reminder
 out=$(NL reminders add '2026-19-39 10:00 nothing' || :); [ "$out" = 'a reminder takes a day and a time, then the words (tomorrow 09:00 call the dentist), a time alone for today or else tomorrow (5pm gym), or a while from now (gym in 10 minutes)' ] && ok "reminders add: a day the calendar lacks is refused" || bad "bad date" "$out"
 rm -f "$HOME/calendar/other.ics"
 j=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://reminders/rows"}}' | SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" provide reminders 2>/dev/null | jq -r 'select(.id == 2) | .result.contents[0].text')
-printf '%s' "$j" | jq -e '[.rows[] | select(.text | startswith("the vet"))][0] | .date == "2030-01-02" and .group == "later" and (.columns[0] | endswith("10:00"))' >/dev/null \
-    && ok "provide reminders: a reminder's row carries its day for the Calendar, its group and its time" || bad "provide reminders" "$j"
-printf '%s' "$j" | jq -e '([.rows[] | select(.id == "reminders:add")][0] | .text == "new reminder" and .tool.ask == ["words"]) and ((.rows | map(.id) | index("reminders:add")) > (.rows | map(.id | startswith("reminders:done")) | rindex(true))) and ([.rows[] | select(.id == "reminders:more")][0] | .children == "spark-shell://reminders/rows" and (.columns[0] | startswith("tomorrow 09:00"))) and ([.rows[] | select(.text | startswith("say it"))] | length == 0)' >/dev/null \
-    && ok "provide reminders: new reminder last, under the reminders, asking for its words; the next one ahead, its day and time, opens the rest; no hint posing as a row" || bad "provide reminders rows" "$j"
+printf '%s' "$j" | jq -e '[.rows[] | select(.text | startswith("the vet"))][0] | .date == "2030-01-02" and .group == "reminders" and (.columns[0] | endswith("10:00")) and (.columns[0] | test("[A-Z]") | not) and .end == null' >/dev/null \
+    && ok "provide reminders: a reminder's row carries its day for the Calendar, the one heading reminders, and when, lowercase, as a value at the stop (group six)" || bad "provide reminders" "$j"
+printf '%s' "$j" | jq -e '([.rows[] | select(.id == "reminders:add")][0] | .text == "new reminder" and .tool.ask == ["words"] and .key == "F7" and .group == "reminders") and .title == "calendar" and ((.rows | map(.id) | index("reminders:add")) > (.rows | map(.id | startswith("reminders:done")) | rindex(true))) and ([.rows[] | select(.id == "reminders:more")][0] | .children == "spark-shell://reminders/rows" and (.columns[0] | startswith("tomorrow 09:00"))) and ([.rows[] | select(.text | startswith("say it"))] | length == 0)' >/dev/null \
+    && ok "provide reminders: the page is the calendar; new reminder last, under the reminders, its key F7 on its row, asking for its words; the next one ahead, its day and time, opens the rest; no hint posing as a row" || bad "provide reminders rows" "$j"
 j=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" provide reminders 2>/dev/null | jq -c 'select(.id == 2) | .result.tools')
 printf '%s' "$j" | jq -e '.[] | select(.name == "reminders_add") | .inputSchema.properties.words.description == "when and what: fri 9am call the vet"' >/dev/null \
     && ok "provide reminders: the words of reminders_add say what they are, for the dialog's hint when it asks" || bad "reminders_add description" "$j"
@@ -7609,10 +7609,10 @@ printf '%s\n' "$j" | jq -r 'select(.id == 2) | .result.structuredContent.receipt
     && ok "provide clock: timer_start takes the typed length and words; the timer's row, its time left a column with its end to count down to, pauses, its steps stop and add one or five minutes; a stop's undo is timer_restore; time & language holds the timers last, apart, under no heading (#a5-timer)" \
     || bad "provide clock timers" "$_tpi $_tps $(printf '%s\n' "$j" | tr '\n' ' ' | cut -c1-600)"
 j=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://reminders/rows"}}' "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"reminders_delete\",\"arguments\":{\"name\":\"$u2\"}}}" "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"reminders_restore\",\"arguments\":{\"name\":\"$u2\"}}}" | SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" provide reminders 2>/dev/null)
-printf '%s\n' "$j" | jq -r 'select(.id == 2) | .result.contents[0].text' | jq -e --arg u "$u2" '.rows[] | select(.text == "test the garden hose") | .sign == "ring" and .tool == {name: "reminders_done", arguments: {name: $u}} and ([.more[] | .name + ":" + .said] == ["reminders_snooze:again in 10 minutes", "reminders_delete:remove"])' >/dev/null \
+printf '%s\n' "$j" | jq -r 'select(.id == 2) | .result.contents[0].text' | jq -e --arg u "$u2" '.rows[] | select(.text == "test the garden hose") | .sign == "blank" and .tool == {name: "reminders_done", arguments: {name: $u}, said: "mark done"} and ([.more[] | .name + ":" + .said] == ["reminders_snooze:snooze 10 minutes", "reminders_delete:remove"])' >/dev/null \
     && [ "$(printf '%s\n' "$j" | jq -c --arg u "$u2" 'select(.id == 3) | .result.structuredContent | [.receipt, .undo, .effect.operation]')" = "[\"removed test the garden hose\",{\"name\":\"reminders_restore\",\"arguments\":{\"name\":\"$u2\"}},\"deleted\"]" ] \
     && [ "$(printf '%s\n' "$j" | jq -r 'select(.id == 4) | .result.structuredContent.receipt')" = 'test the garden hose is back' ] && grep -rq "$u2" "$HOME/calendar" \
-    && ok "provide reminders: one ahead is a row with done on Enter, and again in 10 minutes and delete as its steps, each in a person's words (done once, not again among them); delete says its undo, and restore brings the deleted one back while the provider lives" || bad "provide reminders ahead" "$(printf '%s\n' "$j" | head -c 1200)"
+    && ok "provide reminders: one ahead is a row with mark done on Enter, no sign (the dot is the due ones'), and snooze 10 minutes and remove as its steps, each in a person's words (done once, not again among them); delete says its undo, and restore brings the deleted one back while the provider lives" || bad "provide reminders ahead" "$(printf '%s\n' "$j" | head -c 1200)"
 sh "$SH" reminders delete "$u2" >/dev/null 2>&1; rm -f "$HOME/.local/state/spark-shell/reminders.list"
 rows=$(NL --list)
 printf '%s\n' "$rows" | grep -q 'new reminder	reminders add$' && printf '%s\n' "$rows" | grep -q 'reminders  [a-z].*	reminders more$' \
@@ -7624,7 +7624,7 @@ c0=$(grep -c . "$HOME/chime.log" 2>/dev/null || :); SWAYSOCK=$H/sock PATH="$H/lx
 [ "${c0:-0}" = 0 ] && [ "${c1:-0}" = 1 ] && ok "a reminder due: check and bar look without ringing; the bar's own pass rings it once" || bad "look rings" "check/bar=$c0 then bar status=$c1"
 rm -f "$HOME/calendar/look.ics"
 # notes and reminders as commands of their own; the notes list in the machine's zone, as the note's Jan 1 was set in
-out=$(unset TZ; SWAYSOCK=$H/sock EDITOR=true PATH="$H/lx:$PATH" sh "$SH" notes 2>&1); printf '%s\n' "$out" | grep -q '^  [a-zA-Z].* *groceries for the weekend.md$' && printf '%s\n' "$out" | grep -q '^  01 Jan  *jabra.md$' \
+out=$(unset TZ; SWAYSOCK=$H/sock EDITOR=true PATH="$H/lx:$PATH" sh "$SH" notes 2>&1); printf '%s\n' "$out" | grep -q '^  [a-zA-Z].* *groceries for the weekend.md$' && printf '%s\n' "$out" | grep -q '^  01 jan  *jabra.md$' \
     && ok "spark-shell notes: each note with its date, the newest first" || bad "notes command" "$out"
 [ "$(sh "$SH" notes add 'groceries for the weekend: eggs' 2>&1)" = 'added to groceries for the weekend.md: eggs' ] && [ "$(sh "$SH" notes find eggs 2>&1)" = "1 note says eggs $(printf '\302\267') groceries for the weekend.md: eggs" ] \
     && ok "spark-shell notes add and find" || bad "notes add/find command" "$(sh "$SH" notes find eggs 2>&1)"
@@ -10458,8 +10458,8 @@ _fjm=$(ans 1 | jq -r '[.result.tools[].name | select(startswith("files_job"))] |
 mcp_person files "$(pinit spark-dialog)" "$(rq 1 tools/list)"
 [ "$_fjm" = 0 ] && [ "$(ans 1 | jq -c '[.result.tools[] | select(.name | startswith("files_job")) | .name]')" = '["files_job","files_job_stop"]' ] \
     && ok "provide: an archive job's look and stop are a person's steps, never offered to a model (#a4-archive-jobs)" || bad "files job tools" "model: $_fjm $(ans 1 | jq -c '[.result.tools[].name]')"
-[ "$(grep -c '' "$H/tools.all")" = 311 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
-    && ok "provide: the thirty-five sections hold the 311 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
+[ "$(grep -c '' "$H/tools.all")" = 310 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
+    && ok "provide: the thirty-five sections hold the 310 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
 # the bar page's tools by their new names alone (bar words, test 6): an old name is not listed, and a call by it is
 # refused like any unknown tool, the config as it was
 _on=$(jq -rs '[.[].name] as $n | (["bar_show", "pad_show", "home_show", "pad_header"] - $n) + ($n - ($n - ["bar_view", "pad_view", "home_view", "pad_band", "bar_labels", "home_icons"])) | join(" ")' "$H/tools.all")
@@ -10506,7 +10506,7 @@ printf 'HOME_TEXT=huge\n' >> "$_hcf"; st=0; _ht6=$(sh "$SH" status 2>&1) || st=$
 [ "$st" = 1 ] && printf '%s' "$_ht6" | grep -q 'HOME_TEXT=huge in .*: auto, or a size from 6 to 40' || _ht="$_ht [bad: $st $_ht6]"
 st=0; sh "$SH" home size 14 >/dev/null 2>&1 || st=$?; [ "$st" = 0 ] && grep -qx 'HOME_TEXT=14' "$_hcf" && ! grep -q 'HOME_TEXT=huge' "$_hcf" || _ht="$_ht [mend: $st $(grep HOME_TEXT "$_hcf")]"
 mcp home "$(rq 1 resources/read '{"uri":"spark-shell://home/rows"}')" "$(call 2 home_size '{"size":"16"}')"
-ans 1 | jq -r '.result.contents[0].text' | jq -e '.rows[] | select(.id == "home:row:size") | .text == "size" and .group == null and (.step.values | length) == 36 and .step.values[0].shown == "auto 12" and .step.values[.step.at].sent == "14" and .step.set == {name: "home_size", arguments: {}} and .step.key == "size"' >/dev/null 2>&1 || _ht="$_ht [row: $(ans 1 | jq -r '.result.contents[0].text' | jq -c '.rows[] | select(.id == "home:row:size")' 2>&1 | cut -c1-300)]"
+ans 1 | jq -r '.result.contents[0].text' | jq -e '.rows[] | select(.id == "home:row:size") | .text == "text size" and .group == null and (.step.values | length) == 36 and .step.values[0].shown == "auto 12" and .step.values[.step.at].sent == "14" and .step.set == {name: "home_size", arguments: {}} and .step.key == "size"' >/dev/null 2>&1 || _ht="$_ht [row: $(ans 1 | jq -r '.result.contents[0].text' | jq -c '.rows[] | select(.id == "home:row:size")' 2>&1 | cut -c1-300)]"
 ans 2 | jq -e '.result.structuredContent.undo == {name: "home_size", arguments: {size: "14"}}' >/dev/null 2>&1 && grep -qx 'HOME_TEXT=16' "$_hcf" || _ht="$_ht [tool: $(ans 2 | cut -c1-300)]"
 # FONT in pixels (red, #212): auto's number and a size of its own in the one unit, so the row's auto and a size agree
 printf 'DESKTOP=sway\nFONT=DejaVu Sans Mono:pixelsize=16\n' > "$_hcf"
@@ -10872,7 +10872,7 @@ jq -e -s 'all(.[]; (.name | test("^[a-z][a-z0-9_]{0,63}$")) and (.title | test("
     && ok "provide: every tool name is lower case with underscores, every title a sentence of plain words with its argument in capitals, 60 at most" || bad "tool shapes" "$(jq -r '.name + " | " + .title' "$H/tools.all")"
 jq -e -s 'all(.[]; .annotations | (.readOnlyHint | type) == "boolean" and (.destructiveHint | type) == "boolean" and (.idempotentHint | type) == "boolean" and .openWorldHint == false)' "$H/tools.all" >/dev/null \
     && [ "$(jq -r 'select(.annotations.destructiveHint) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_disable accounts_group_remove accounts_member_remove accounts_remove bluetooth_forget files_empty files_purge firewall_defaults firewall_disable firewall_enable firewall_remove_rule firewall_rule firewall_undo keyboard_remove passwords_remove power_logout power_restart power_shutdown printers_cancel printers_remove storage_forget storage_restore system_end system_force theme_delete time_auto time_date time_time time_zone vpn_remove wifi_address wifi_auto wifi_dns wifi_forget wifi_hidden wifi_method wifi_restore wifi_setup window_close window_end window_force wired_address wired_auto wired_dns wired_method wired_restore' ] \
-    && [ "$(jq -r 'select(.annotations.readOnlyHint) | .name' "$H/tools.all" | paste -sd ' ' -)" = 'printers_find scanners_find notes_find bar_settings home_talk calc system_check system_measure about_open files_show files_attach files_find files_say' ] \
+    && [ "$(jq -r 'select(.annotations.readOnlyHint) | .name' "$H/tools.all" | paste -sd ' ' -)" = 'printers_find scanners_find notes_find bar_settings calc system_check system_measure about_open files_show files_attach files_find files_say' ] \
     && ok "provide: every hint spelled out (the spec's default is destructive); destructive where something is lost (#112): forget, close, remove, delete, delete for good and empty the trash (#130), the power steps, a print job cancelled or a printer removed, the network manager installed, a program ended (v0.129), a network drive forgotten or put back as it was; and where the typed verb asks for a yes: the network's address and DNS, a hidden network, the time zone and the time set by hand or automatically; the printer settings carry undo instead; read only: printers find, scanners find, notes find, home talk, the check and the measure of system, about, files show, attach, find and say" || bad "tool hints" "$(jq -c '[.name, .annotations]' "$H/tools.all")"
 [ "$(jq -r 'select(._meta["spark-shell/opens"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'about_site accounts_own_password apps_open apps_terminal files_app files_browse files_open files_reveal notes_open power_lock storage_open system_clean_packages system_fix system_front system_update system_update_system theme_publish window_focus' ] \
     && jq -se 'all(.[]; (._meta // {}) | to_entries | all(.[]; (.key == "spark-shell/opens" or .key == "spark-shell/person" or .key == "spark-shell/approval") and .value == true))' "$H/tools.all" >/dev/null \
@@ -11769,12 +11769,12 @@ fday() {
     _fdd=$(date -d "@$_fdt" +%Y%m%d 2>/dev/null || date -r "$_fdt" +%Y%m%d)
     if [ "$_fdd" = "$(date -d "@$_fdn" +%Y%m%d 2>/dev/null || date -r "$_fdn" +%Y%m%d)" ]; then echo today
     elif [ "$_fdd" = "$(date -d "@$((_fdn - 86400))" +%Y%m%d 2>/dev/null || date -r "$((_fdn - 86400))" +%Y%m%d)" ]; then echo yesterday
-    elif [ "${_fdd%????}" = "$(date -d "@$_fdn" +%Y 2>/dev/null || date -r "$_fdn" +%Y)" ]; then LC_ALL=C date -d "@$_fdt" '+%d %b' 2>/dev/null || LC_ALL=C date -r "$_fdt" '+%d %b'
+    elif [ "${_fdd%????}" = "$(date -d "@$_fdn" +%Y 2>/dev/null || date -r "$_fdn" +%Y)" ]; then { LC_ALL=C date -d "@$_fdt" '+%d %b' 2>/dev/null || LC_ALL=C date -r "$_fdt" '+%d %b'; } | tr 'A-Z' 'a-z'   # months lower case (group six)
     else echo "${_fdd%????}"; fi
 }
 fwide() {   # fwide FILE -> a pattern for the wide list's date of FILE (stamp(), src/files.sh): "DD Mon YYYY" from another year, else fday's and the time
     _fwd=$(fday "$1")
-    case $_fwd in [0-9][0-9][0-9][0-9]) _fwt=$(stat -c %Y "$1" 2>/dev/null || stat -f %m "$1"); printf '^%s$' "$(LC_ALL=C date -d "@$_fwt" '+%d %b %Y' 2>/dev/null || LC_ALL=C date -r "$_fwt" '+%d %b %Y')" ;;
+    case $_fwd in [0-9][0-9][0-9][0-9]) _fwt=$(stat -c %Y "$1" 2>/dev/null || stat -f %m "$1"); printf '^%s$' "$({ LC_ALL=C date -d "@$_fwt" '+%d %b %Y' 2>/dev/null || LC_ALL=C date -r "$_fwt" '+%d %b %Y'; } | tr 'A-Z' 'a-z')" ;;
         *) printf '^%s [0-9][0-9]:[0-9][0-9]$' "$_fwd" ;; esac
 }
 F=$H/files; mkdir -p "$F/docs/deep/x" "$F/.secret"; printf 'hello\nworld\n' > "$F/notes.md"; printf 'x\000y' > "$F/blob.txt"; printf 'p' > "$F/pic.png"
@@ -16671,34 +16671,34 @@ if [ "$(uname -s)" != Darwin ]; then
     # the apps' icons (#230): a switch in Settings > home's apps (v0.193); a step with its undo, the same value again a
     # refusal; kept with a saved theme and brought back; a wrong word in the config refused in one line
     mcp home "$(rq 1 resources/read '{"uri":"spark-shell://home/rows"}')"; ans 1 | jq -r '.result.contents[0].text' > "$H/hrows.json"
-    jq -e '.rows[] | select(.id == "home:row:show") | .text == "show" and .step == {values: [{shown: "icons", sent: "icons"}, {shown: "names", sent: "names"}, {shown: "the theme\u0027s", sent: "theme"}], at: 2, set: {name: "home_show", arguments: {}}, key: "to", words: ["back", "next"], kind: "pick"} and .columns == [] and .line == "the theme gives icons" and .tool == null and .group == "apps"' "$H/hrows.json" >/dev/null \
-        && ok "provide home rows (#230, v0.193, #a5-cascade): show, one line, its steps icons, names and the theme's, the last lit while it follows, and its sentence says what the theme gives, under apps" || bad "icons row" "$(cut -c1-600 "$H/hrows.json")"
+    jq -e '.rows[] | select(.id == "home:row:show") | .text == "show" and .step == {values: [{shown: "icons", sent: "icons"}, {shown: "names", sent: "names"}, {shown: "the theme\u0027s", sent: "theme"}], at: 2, set: {name: "home_show", arguments: {}}, key: "to", words: ["back", "next"], kind: "pick"} and .columns == [] and .line == null and .tool == null and .group == "apps"' "$H/hrows.json" >/dev/null \
+        && ok "provide home rows (#230, v0.193, #a5-cascade, group six): show, one line, its steps icons, names and the theme's, the last lit while it follows, no line beside it, under apps" || bad "icons row" "$(cut -c1-600 "$H/hrows.json")"
     # show previews (#a6-home-redesign, line 111): one switch on home's page, off by default; on is written and said
     jq -e '.rows[] | select(.id == "home:row:previews") | .text == "show previews" and .row_kind == "switch" and .switch.on == false and .switch.turn_on == {name: "home_previews", arguments: {state: "on"}}' "$H/hrows.json" >/dev/null \
         && ok "provide home rows: show previews, a switch, off by default" || bad "previews row" "$(jq -c '.rows[] | select(.id == "home:row:previews")' "$H/hrows.json")"
     _hpv=$(sh "$SH" home previews on 2>&1); grep -q '^DIALOG_PREVIEWS=yes$' "$XDG_CONFIG_HOME/spark-shell/config" && [ "$_hpv" = 'show previews on' ] \
         && ok "home previews on: the setting written, said so" || bad "home previews on" "$_hpv"
     sh "$SH" home previews off >/dev/null 2>&1
-    # a switch that cannot act says why in place of its two words: home's that need spark, where spark is not (#a5-home-consistency)
-    _hsp='[.rows[] | select(.id == "home:row:semantic" or .id == "home:row:attach" or .id == "home:row:model") | [(.muted // false), (.switch != null), .columns]]'
+    # what needs spark, where spark is not (group six): search by meaning, attach and the model chip a fact, "needs spark",
+    # with no switch, so their tools are refused; file types not on the page; with spark each is a switch again
+    _hsp='[.rows[] | select(.id == "home:row:semantic" or .id == "home:row:attach" or .id == "home:row:model") | [.row_kind, (.switch != null), .columns]]'
     [ ! -e "$H/.local/bin/spark" ] || mv "$H/.local/bin/spark" "$H/spark.keep"
     if command -v spark >/dev/null 2>&1; then echo "  provide home rows without spark: not tested, spark is on this machine's PATH"
     else
-        mcp home "$(rq 1 resources/read '{"uri":"spark-shell://home/rows"}')"; _hs0=$(ans 1 | jq -r '.result.contents[0].text' | jq -c "$_hsp")
-        # a muted row takes no call, whatever field carries its tool (the security review): the types and talk, refused
+        mcp home "$(rq 1 resources/read '{"uri":"spark-shell://home/rows"}')"; _hs0=$(ans 1 | jq -r '.result.contents[0].text' | jq -c "$_hsp"); _hst=$(ans 1 | jq -r '.result.contents[0].text' | jq -c '[.rows[] | select(.id == "home:row:types" or .id == "home:row:no-spark" or .id == "home:row:talk")] | length')
         cp "$XDG_CONFIG_HOME/spark-shell/config" "$H/cfg.nospark"
-        mcp home "$(call 1 home_types '{"types":"txt md"}')" "$(call 2 home_talk '{}')"
+        mcp home "$(call 1 home_types '{"types":"txt md"}')" "$(call 2 home_semantic '{"state":"off"}')"
         _hn1=$(ans 1 | jq -r '.error.message // .result.structuredContent.receipt // ""'); _hn2=$(ans 2 | jq -r '.error.message // .result.structuredContent.receipt // ""')
         cmp -s "$XDG_CONFIG_HOME/spark-shell/config" "$H/cfg.nospark" && _hncf=same || _hncf=changed
         cp "$H/cfg.nospark" "$XDG_CONFIG_HOME/spark-shell/config"; rm -f "$H/cfg.nospark"
         case "$_hn1|$_hn2" in *'is not in the list now'*'|'*'is not in the list now'*) _hnok=1 ;; *) _hnok='' ;; esac
         [ -n "$_hnok" ] && [ "$_hncf" = same ] \
-            && ok "provide home: where spark is not, the muted types and talk rows take no call: home_types and home_talk are refused as not in the list, the config as it was" \
-            || bad "home muted rows take no call" "types: $_hn1 | talk: $_hn2 | config $_hncf"
+            && ok "provide home: where spark is not, file types and search by meaning take no call: home_types and home_semantic are refused as not in the list, the config as it was" \
+            || bad "home rows without spark take no call" "types: $_hn1 | semantic: $_hn2 | config $_hncf"
         printf '#!/bin/sh\nexit 1\n' > "$H/.local/bin/spark"; chmod +x "$H/.local/bin/spark"
         mcp home "$(rq 1 resources/read '{"uri":"spark-shell://home/rows"}')"; _hs1=$(ans 1 | jq -r '.result.contents[0].text' | jq -c "$_hsp | map(.[0:2])")
-        [ "$_hs0" = '[[true,false,["needs spark"]],[true,false,["needs spark"]],[true,false,["needs spark"]]]' ] && [ "$_hs1" = '[[false,true],[false,true],[false,true]]' ] \
-            && ok "provide home rows: where spark is not, search by meaning, attach and model are muted and say they need it, with no switch to flip; with spark each is a switch" || bad "home switches without spark" "$_hs0 | $_hs1"
+        [ "$_hs0" = '[["fact",false,["needs spark"]],["fact",false,["needs spark"]],["fact",false,["needs spark"]]]' ] && [ "$_hst" = 0 ] && [ "$_hs1" = '[["switch",true],["switch",true],["switch",true]]' ] \
+            && ok "provide home rows (group six): where spark is not, search by meaning, attach and the model chip are facts that say they need it, file types is not shown; with spark each is a switch" || bad "home switches without spark" "$_hs0 | $_hst | $_hs1"
         rm -f "$H/.local/bin/spark"
     fi
     [ ! -e "$H/spark.keep" ] || mv "$H/spark.keep" "$H/.local/bin/spark"
@@ -16710,8 +16710,8 @@ if [ "$(uname -s)" != Darwin ]; then
     mcp home "$(call 1 home_show '{"to":"theme"}')" "$(rq 2 resources/read '{"uri":"spark-shell://home/rows"}')"
     ans 1 | jq -e '.result.structuredContent | .receipt == "home show follows the theme" and .undo.name == "home_show" and .undo.arguments.to == "names"' >/dev/null \
         && ! ans 2 | jq -r '.result.contents[0].text' | jq -e '.rows[] | select(.id == "home:row:show") | .more[]? | select(.arguments.to == "theme")' >/dev/null 2>&1 \
-        && ans 2 | jq -r '.result.contents[0].text' | jq -e '.rows[] | select(.id == "home:row:show") | .text == "show" and .step.values[.step.at].sent == "theme" and .columns == [] and .line == "the theme gives icons"' >/dev/null 2>&1 \
-        && ok "provide home_show theme (#a5-cascade): back to the theme's with its receipt, and its undo puts names back (yours again); the row's lit step is the theme's, and it says what the theme gives" || bad "icons follow undo" "$(cut -c1-500 "$H/mcp.out")"
+        && ans 2 | jq -r '.result.contents[0].text' | jq -e '.rows[] | select(.id == "home:row:show") | .text == "show" and .step.values[.step.at].sent == "theme" and .columns == [] and .line == null' >/dev/null 2>&1 \
+        && ok "provide home_show theme (#a5-cascade): back to the theme's with its receipt, and its undo puts names back (yours again); the row's lit step is the theme's" || bad "icons follow undo" "$(cut -c1-500 "$H/mcp.out")"
     sh "$SH" home show names >/dev/null 2>&1
     sh "$SH" theme save iconlook >/dev/null 2>&1; sh "$SH" home show icons >/dev/null 2>&1; sh "$SH" theme iconlook >/dev/null 2>&1; _ic1=$(sed -n 's/^HOME_SHOW=//p' "$cfg")
     sh "$SH" home show theme >/dev/null 2>&1; sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme iconlook >/dev/null 2>&1
@@ -18971,6 +18971,11 @@ rm -f "$HOME/.local/state/spark-shell/panel/time_sync"   # the probe's minute, f
 out=$(L desktop time); L desktop time >/dev/null
 printf '%s' "$out" | grep -qx 'clock synced by chrony' && [ "$(cat "$HOME/chronyc.args")" = '-n tracking' ] \
     && ok "time: native sync is read from chrony with no name lookup (-n), once a minute: a lookup that times out held every clock row 5 s (#97)" || bad "time sync" "$out $(cat "$HOME/chronyc.args" 2>&1)"
+# the minute's cache keeps a code: read in another language within the minute, the clock is still synced (group six:
+# en said "UTC, synced" and pt_BR "UTC, nao sincronizado" on one machine)
+out=$(export SPARK_LANG=pt_BR; L desktop time)
+[ "$(sed -n 2p "$HOME/.local/state/spark-shell/panel/time_sync")" = synced-chrony ] && printf '%s' "$out" | grep -q 'sincronizado pelo chrony' \
+    && ok "time: the sync kept for a minute is a code, so another language says it synced in its own words" || bad "time sync language" "$out"
 L desktop time zone Etc/UTC --yes --dry-run >/dev/null
 [ "$(readlink "$H/root/etc/localtime")" = "$H/root/usr/share/zoneinfo/Etc/GMT" ] && ok "time: dry-run does not change the native zone" || bad "time dry-run"
 # runit with two sync services installed: off takes down the one enabled, and on brings back that one, its link as it was
@@ -19196,8 +19201,8 @@ cp "$_bwc" "$H/cfg.moved"; mkdir -p "$HOME/.local/bin"; printf '#!/bin/sh\nexit 
 mcp home "$(call 1 home_model '{"state":"off"}')"; _mm1="$(_bwr DIALOG_MODEL) $(_msl 1 home:row:model)"
 mcp home "$(call 2 home_model '{"state":"on"}')"; _mm2=$(_bwr DIALOG_MODEL)
 rm -f "$HOME/.local/bin/spark"
-[ "$_mm1 $_mm2" = 'no false spark answers questions here; off, home only finds. yes' ] \
-    && ok "provide: spark's page turns the model off and on by home's own tool, read back from the config, the answer's row saying its sentence" \
+[ "$_mm1 $_mm2" = 'no false null yes' ] \
+    && ok "provide: spark's page turns the model off and on by home's own tool, read back from the config, the answer's row with no sentence (group six)" \
     || bad "spark page's model switch" "$_mm1 | $_mm2"
 if [ "$(uname -s)" != Darwin ]; then
     echo 'DESKTOP=sway' >> "$_bwc"

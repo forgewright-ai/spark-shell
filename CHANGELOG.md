@@ -124,6 +124,98 @@
   frecuencia variable; Brazilian Portuguese says atualizacao variavel.
 - Workspaces: in Spanish, the layouts heading has its own word, apart
   from the keyboard layouts.
+- Settings, home dialog: the first row is text size, the name the
+  theme page gives the same look; spacing under apps; clipboard
+  history stands under search. No line under the page explains a
+  row. File types shows its value where every typed value stands.
+- Settings, home dialog, without spark: search by meaning and attach
+  say needs spark, and file types is not shown.
+- Settings, spark: model is a pick that shows the model in use, then
+  answers as a switch, then runs on and tools as facts; after a gap,
+  model chip and talk as switches. Talk says needs spark's voice
+  while spark's voice is off. Talk no longer opens a page of its own.
+- Settings, spark, model: the installed models first, the one in use
+  checked, each with its size; then the models not downloaded under
+  their heading, smallest first, dimmed. At full screen the pane says
+  a model's size, memory and score.
+- The settings list says palette, wallpaper, text for theme; apps,
+  search, ask for home dialog; and model, tools, talk for spark.
+- The tool home_talk is removed: talk is a switch on the spark page.
+- Help is a short page: the common tasks in eight groups, each with
+  its count, then problems, keys, mouse and touch, voice and readme.
+  Enter opens a part as its own list. At full screen the pane shows
+  the lit part's rows. Typing still searches every task and key.
+- F1 opens help / keys, the page's own keys first; F1 again goes
+  back. The this page part and the paragraph on changing keys are
+  gone. Voice and desktop keys that are not set up are facts.
+- Help's words follow the system's: appearance, sound and display,
+  calendar and notes, typing and system as groups; snap a window,
+  restore a file, capture the screen, log out or shut down.
+- In a terminal, a home or settings row whose name is longer than
+  its column keeps a space before its line: time & language, and
+  espacos de trabalho in Portuguese, no longer run into it.
+- Home's search says a found setting's page and the count of the
+  rest in your language: energia and mais 2 in Portuguese.
+- Calendar: a reminder is one row under one heading, reminders, in
+  time order, with when it is due beside it (20:05, tomorrow 09:00,
+  sun 14:00) and the dot on the ones due. Enter completes it;
+  snooze 10 minutes and remove are its actions.
+- Calendar: new reminder, new timer and stopwatch show their keys,
+  F7, F5 and F6, on their rows, and the key row no longer lists new
+  timer and stopwatch. Time is the last row, and the page opens on
+  the first reminder.
+- Calendar in a window: the month's name over its days is gone, as
+  the date above says it. Turned, the lit reminder's actions stand
+  beside the rows. The actions are previous month and next month.
+- Apps: an app is one row, its name and what it is beside it; with
+  icons on, its icon stands left of the name, which keeps the
+  column every page has. Hidden apps with none hidden says none in
+  your language, and the count of apps is said in your language.
+- Apps at full screen: home's list at the left, the apps under
+  their title and count, and the lit app's actions at the right.
+- Apps on a turned screen: the list, then the lit app's actions
+  beside it.
+- Help: a long part name wraps instead of being cut; at full screen
+  the count stands under the title only, and a task in the pane
+  takes the full width with its key beside its first line or under
+  it, never cut.
+- Calendar at full screen: view is said in your language, and new
+  is no longer listed beside the row that holds it.
+- Calendar in a window: the rows start under the month's last week,
+  so a month of five weeks shows one more row.
+- Spark's model list: each model's size stands at the row's end, so
+  a long model name is no longer cut.
+- Apps: the lit app's actions are open, details, hide and move,
+  each with its key; category names and hidden apps are said in
+  your language and no longer cut.
+- Files on a turned screen: the list, then the lit item's name,
+  facts and actions beside it, without F9.
+- Files: the actions, a file's kind and day, recent and trash are
+  said in your language, and a long action name wraps instead of
+  being cut. Trash is "move to trash", second pane is "split pane",
+  full name is "show full name", changed is "modified", and the
+  sheet's preview key says "view".
+- Notes open newest first. A folder order you chose still holds.
+- A color's contrast, a file's page count and the page shown, a
+  picture turned, a sound's time and a palette's name are said in
+  your language.
+- Home dialog: file types shows its value at the right, and text
+  size lists its sizes beside the page at full screen.
+- Calendar, files and notes: days and months are lower case, and the
+  calendar no longer repeats the lit row at its foot.
+- Clock: a synced clock is said as synced in every language.
+- Apps: each app row is as tall as other rows, names stand in one
+  column, and icons are whole.
+- Help: keys sits under help with its count of shortcuts, a task
+  is said once with no side panel, the more line counts rows, not
+  lines, and a name on two lines has them 24 px apart. With no
+  README, its row says "readme: not available" and opens nothing.
+- Calendar at full screen: the day lit under the month says each
+  reminder's name first and its time muted, as the list does.
+- Spark's model list: picking a model on another spark server asks
+  in your language, naming that server.
+- Spark's page: with the AI off on this account, answers is not a
+  switch and says no AI on this account.
 
 ## v0.240
 

@@ -330,6 +330,64 @@ fn a_players_title_takes_the_row_up_to_its_name_in_spanish() {
     assert!(found.is_empty(), "{found:#?}");
 }
 
+/// A place's name longer than its column keeps a space before its words.
+#[test]
+fn every_place_of_home_keeps_a_space_after_its_name() {
+    spanish();
+    common::home_names_keep_a_space();
+}
+
+/// Home's search says a found setting's page and "N more" in Spanish.
+#[test]
+fn home_search_speaks_spanish() {
+    spanish();
+    common::home_search_speaks_the_language();
+}
+
+/// Each fact beside a picture, a page or a sound, and a color's contrast, in Spanish.
+#[test]
+fn preview_facts_speak_spanish() {
+    spanish();
+    common::preview_facts_are_said_in_the_language(&[
+        ("contrast", "contraste 4.5:1".into()),
+        ("hard", "contraste 2.1:1, dif\u{ed}cil de leer".into()),
+        ("pages", "14 p\u{e1}ginas".into()),
+        ("palette", "paleta  Nord".into()),
+        ("page of", "p\u{e1}gina 3 de 14".into()),
+        ("turned", "girado 90\u{b0}".into()),
+        ("of", "0:10 de 3:00".into()),
+    ]);
+}
+
+/// Files' sheet (group six, L9): every action, the kind and the day in the language, no word cut.
+#[test]
+fn files_sheet_speaks_spanish() {
+    spanish();
+    common::files_sheet_is_said_in_the_language(&[
+        "renombrar",
+        "copiar la ruta",
+        "mover a la papelera",
+        "nueva carpeta",
+        "imagen",
+        "hoy 20:44",
+        "modificado",
+    ]);
+}
+
+/// The apps page (group six): headings, facts and the lit app's actions in the language, no word cut.
+#[test]
+fn apps_page_speaks_spanish() {
+    spanish();
+    common::apps_page_is_said_in_the_language(&["sistema", "aplicaciones ocultas", "ninguna", "abrir", "detalles", "ocultar", "mover"]);
+}
+
+/// Help (group six): its parts whole, a long name wrapped, the count once at full screen.
+#[test]
+fn help_is_whole_in_spanish() {
+    spanish();
+    common::help_is_whole_in_the_language(&["teclas"]);
+}
+
 /// The network pages at 600 wide: no word of ours cut, and the network named as the network, never a color (the UI/UX
 /// manager, 2026-12-25).
 #[test]

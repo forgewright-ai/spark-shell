@@ -305,7 +305,7 @@ impl App {
         // two panes too where the window holds the three, and close by themselves when it no longer does. A pick
         // too (v0.174.1): the file you are about to pick stands in the page, what Enter does at the right
         if self.pixels && self.files_pane_view().is_some() && self.files.page == Page::List && self.attaching.is_none() {
-            let room = self.pane_fits && if self.two_panes() { self.wide3 } else { self.wide };
+            let room = self.pane_fits && if self.two_panes() { self.wide3 } else { self.wide || self.tall2 };
             if room {
                 (self.files.pane, self.files_pane_wide) = (true, true);
             } else if self.files_pane_wide {

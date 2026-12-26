@@ -134,6 +134,8 @@ impl App {
                 here: pv.row().text.clone(),
             }),
             View::Found(_, _) => path(tr("home"), title),
+            // a part of help is a level under help: "help / keys" (group six)
+            View::HelpPart(_) => path(tr("help"), title),
             _ => path(self.parent_page().map_or_else(|| tr("home"), PageId::name), title),
         }
     }
@@ -216,7 +218,7 @@ impl App {
     pub(crate) fn jumped_from(&self) -> Option<String> {
         let from = self.came_from.last()?;
         let name = match from {
-            View::Help => tr("help"),
+            View::Help | View::HelpPart(_) => tr("help"),
             View::About => tr("about"),
             View::Dest(d) => tr(DESTS[*d].name),
             // a merged page by its own name (network, never its first section's, firewall)

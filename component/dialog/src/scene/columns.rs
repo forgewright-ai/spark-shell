@@ -84,7 +84,8 @@ fn lit_options(app: &App) -> Option<(String, String, Vec<Act>)> {
     // a muted pick lists nothing: its pane says its name and its reason, as a look's says its name and sentence
     if row.muted
         || crate::row_kind::of(row) != crate::row_kind::RowKind::Choice
-        || row.step.as_ref().is_none_or(|s| matches!(s.kind, crate::model::StepKind::Look(_)))
+        // a look of sizes lists them, as a pick (group six: home dialog's text size); any other look does not open
+        || row.step.as_ref().is_none_or(|s| matches!(s.kind, crate::model::StepKind::Look(l) if l != crate::model::Look::Size))
     {
         return None;
     }
@@ -103,8 +104,15 @@ fn title(app: &App, pen: &Pen, level: &crate::levels::Level) -> Option<(String, 
     // the light is a row's pick, as parent_list draws it
     let shape = if level.settings { SETTINGS_SHAPE } else { Shape::PLACE };
     let rows = rows_of(app, pen, &level.items, shape, pen.m.px(600.0));
+    // help's keys say what the count is of under their title: "58 shortcuts", never a bare number (group six)
+    let keys = level
+        .lit
+        .and_then(|n| level.items.iter().filter(|it| app.pickable_item(it)).nth(n))
+        .is_some_and(|it| matches!(it, crate::app::Item::HelpPart(k) if k == "keys"));
     rows.into_iter().find(|r| r.pick.is_some() && r.pick == level.lit).and_then(|r| match r.k {
         K::One { name, words, .. } | K::App(name, words, ..) | K::Dest(name, words, _) => Some((name, words)),
+        K::Link(name, count) if keys => Some((name, spark_theme::lang::trf("%s shortcuts", &count))),
+        K::Link(name, count) => Some((name, count)),
         _ => None,
     })
 }
@@ -300,7 +308,7 @@ fn wide(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind, level: Optio
 }
 
 /// The parent's list, still: it shows where the page stands, and the page's own keys and clicks stay the page's.
-fn parent_list(app: &App, pen: &mut Pen, area: Area, level: &crate::levels::Level) {
+pub(super) fn parent_list(app: &App, pen: &mut Pen, area: Area, level: &crate::levels::Level) {
     let m = *pen.m;
     let shape = if level.settings { SETTINGS_SHAPE } else { Shape::PLACE };
     let rows = rows_of(app, pen, &level.items, shape, area.right - area.left - m.px(36.0));
@@ -471,8 +479,34 @@ fn about(app: &App, pen: &Pen, it: &Item, area: Area, k: Kind, items: &[Item]) -
         page: area,
         acts: area,
     };
+    // a model of the model pick's list: its name, its size, memory and score on one line, then choose
+    if let Item::Model(i) = it {
+        let Some((name, state)) = app.models.get(*i) else { return (vec![], vec![]) };
+        let mut rows = vec![Row {
+            h: m.px(36.0),
+            pick: None,
+            k: K::Head(name.clone(), None),
+        }];
+        if let Some(line) = app.model_line(name) {
+            rows.extend(sentence(&m, crate::ui::wrap(&line, (room / m.cw).floor().max(10.0) as usize)));
+        }
+        let acts = if state == "-" {
+            vec![]
+        } else {
+            vec![Act::Do {
+                words: spark_theme::lang::trc("hint", "choose"),
+                key: app.cfg.keys.label(crate::app::HintKey::Enter).to_string(),
+                value: String::new(),
+                on: false,
+                target: Some(super::Target::Key(crate::app::HintKey::Enter)),
+            }]
+        };
+        return (rows, acts);
+    }
     let row = app.prov_of(it).zip(app.row_ref(it));
     let look = match row {
+        // a key of help is said whole on its row: no pane repeats it (group six, built)
+        _ if matches!(it, crate::app::Item::Key(..)) => return (vec![], vec![]),
         _ if k == Kind::Place => frame::place(app, pen, &f, items),
         Some((p, r)) => frame::row(app, pen, p, r, room),
         None => return (vec![], vec![]),

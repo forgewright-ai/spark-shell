@@ -3,10 +3,12 @@
 emits now, a value beside the one in use sent as component/dialog/src/model.rs sends it, read back from the page read
 afresh; a muted row's control refused. A new row is walked with no new case."""
 import base64
+import datetime
 import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -185,6 +187,159 @@ class Pages(unittest.TestCase):
         self.assertEqual(set(done), {"bar:row:pad-place", "bar:row:pad-show"}, done)
         self.muted_left_alone(PAD_ROWS, calls)
         self.assertEqual([c[0] for c in calls[:len(PAD_ROWS)]], ["pad_place"] * 3 + ["pad_header"], calls)
+
+    def spark(self, here):
+        """spark here (a stand-in that answers nothing, as no test talks to a model), or not on PATH at all."""
+        stub = self.root / "bin/spark"
+        if here:
+            stub.write_text("#!/bin/sh\nexit 1\n")
+            stub.chmod(0o755)
+        elif stub.exists():
+            stub.unlink()
+        self.env["PATH"] = ":".join(d for d in self.env["PATH"].split(":") if d == str(self.root / "bin") or not (Path(d) / "spark").exists())
+
+    def test_every_control_of_the_home_dialog_sets_as_home_sets_it(self):
+        # spark here: the text size, show, spacing, the three search switches, attach, the file types typed, and the
+        # model chip (spark's page shows it; its tool is home's)
+        self.spark(True)
+        done, _ = self.walk("home", "", typed={"home:row:types": "txt md pdf"})
+        self.assertEqual(set(done), {"home:row:size", "home:row:show", "home:row:app-spacing", "home:row:semantic", "home:row:previews",
+                                     "home:row:clipboard", "home:row:attach", "home:row:types", "home:row:model"}, done)
+        self.assertIn("DIALOG_ATTACH_TYPES=txt md pdf", (self.root / "config/spark-shell/config").read_text())
+
+    def test_a_typed_row_takes_only_its_asked_fields(self):
+        # the list's rule for a typed row (group six): the asked fields are left out on both sides, the rest must be the
+        # row's own. A fixed argument changed, or one argument more, is refused; a default the row holds for an asked
+        # field (gateway "none") never refuses what is typed in it. The rows are a fixture: no held page has such a row yet
+        rows = {"rows": [{"id": "dns", "text": "dns", "tool": {"name": "wired_dns", "arguments": {"device": "net:eth0:1", "servers": "auto"}, "ask": ["servers"]}},
+                         {"id": "address", "text": "address", "tool": {"name": "wired_address", "arguments": {"device": "net:eth0:1", "address": "", "gateway": "none"}, "ask": ["address", "gateway"]}}]}
+        (self.root / "lt").mkdir()
+        (self.root / "lt/rows.last").write_text(json.dumps(rows))
+        script = ('set -eu; . "$1/src/mcp.sh"; TMP=$2; sec=wired; PROVIDE_PAGE=wired; _th=""; _name=$3; _plain=$4; _v=x; _arg=x; _act=x\n'
+                  'provide_in_use() { return 1; }; provide_refuse() { echo refused; }\n'
+                  'provide_call_listed 1 && echo listed')
+
+        def listed(name, arguments):
+            said = subprocess.run(["sh", "-c", script, "sh", str(REPO), str(self.root / "lt"), name, json.dumps(arguments)],
+                                  env={**self.env, "PROVIDE_SECTIONS": "wired"}, capture_output=True, text=True, timeout=30)
+            return said.stdout.strip()
+        for name, arguments, want in (
+                ("wired_dns", {"device": "net:eth0:1", "servers": "192.0.2.53"}, "listed"),
+                ("wired_dns", {"device": "net:eth9:1", "servers": "192.0.2.53"}, "refused"),
+                ("wired_dns", {"device": "net:eth0:1", "servers": "192.0.2.53", "gateway": "none"}, "refused"),
+                ("wired_address", {"device": "net:eth0:1", "address": "192.0.2.8/24", "gateway": "192.0.2.1"}, "listed"),
+                ("wired_address", {"device": "net:eth9:1", "address": "192.0.2.8/24", "gateway": "none"}, "refused")):
+            self.assertEqual(listed(name, arguments), want, (name, arguments))
+
+    def test_the_home_dialog_without_spark_says_so_and_takes_no_call(self):
+        # no spark: search by meaning, attach and the model chip say needs spark, as facts with no switch; file types is
+        # not on the page; their tools are refused, the config as it was
+        self.spark(False)
+        rows = {r["id"]: r for r in json.loads(self.read("home", "spark-shell://home/rows", ""))["rows"]}
+        self.assertNotIn("home:row:types", rows)
+        for i in ("home:row:semantic", "home:row:attach", "home:row:model"):
+            self.assertEqual((rows[i]["row_kind"], rows[i].get("switch"), rows[i]["columns"]), ("fact", None, ["needs spark"]), rows[i])
+        conf = self.root / "config/spark-shell/config"
+        with Provider(["sh", str(REPO / "spark-shell"), "provide", "home"], self.env) as p:
+            before = conf.read_text()
+            for tool, arguments in (("home_semantic", {"state": "off"}), ("home_attach", {"state": "off"}), ("home_model", {"state": "off"}), ("home_types", {"types": "pdf"})):
+                said = p.call(tool, **arguments)
+                self.assertTrue(said.get("isError") or "error" in said, "%s %s was taken: %s" % (tool, arguments, said))
+                self.assertEqual(conf.read_text(), before, "%s %s changed the config" % (tool, arguments))
+        done, _ = self.walk("home", "")
+        self.assertEqual(set(done), {"home:row:size", "home:row:show", "home:row:app-spacing", "home:row:previews", "home:row:clipboard"}, done)
+
+    def files_pages(self, lang, *folders):
+        # files' rows as the dialog reads them, its roots this scratch home (the MCP roots the dialog sends)
+        root = os.path.realpath(self.root)
+        uri = lambda p: "spark-shell://files/rows/" + base64.urlsafe_b64encode(p.encode()).decode().rstrip("=")
+        rpc = lambda i, m, **a: {"jsonrpc": "2.0", "id": i, "method": m, "params": a}
+        packets = [rpc(0, "initialize", protocolVersion="2025-06-18", capabilities={"roots": {}}, clientInfo={"name": "t", "version": "0"}),
+                   {"jsonrpc": "2.0", "method": "notifications/initialized"},
+                   {"jsonrpc": "2.0", "id": "roots", "result": {"roots": [{"uri": "file://" + root}]}}]
+        packets += [rpc(i + 1, "resources/read", uri=uri(root + f)) for i, f in enumerate(folders)]
+        out = subprocess.run(["sh", str(REPO / "spark-shell"), "provide", "files"], input="".join(json.dumps(p) + "\n" for p in packets),
+                             capture_output=True, text=True, env={**self.env, "SPARK_LANG": lang}, timeout=60).stdout
+        got = {p["id"]: json.loads(p["result"]["contents"][0]["text"]) for p in map(json.loads, out.splitlines()) if p.get("id") not in (None, 0, "roots") and "result" in p}
+        return [got[i + 1] for i in range(len(folders))]
+
+    def test_notes_open_newest_first_and_files_places_speak_the_language(self):
+        # notes (group six): files' view of ~/notes, the newest note first whatever its name; a kept order still holds.
+        # Files' places say their count in the language (L9): recent's files, the trash empty. Nothing is written but
+        # the notes made here
+        notes = self.root / "notes"
+        notes.mkdir()
+        for name, at in (("2026-12-21 a.md", 1766000000), ("2026-12-23 c.md", 1766500000), ("2026-12-22 b.md", 1766100000)):
+            (notes / name).write_text("x\n")
+            os.utime(notes / name, (at, at))
+        (self.root / "diagram.png").write_bytes(b"12345678")
+        home, kept = self.files_pages("pt_BR", "", "/notes")
+        self.assertEqual([r["text"] for r in kept["rows"] if r["id"].startswith("files:file:")], ["2026-12-23 c.md", "2026-12-22 b.md", "2026-12-21 a.md"])
+        self.assertEqual(kept["state"], "mais recentes primeiro")
+        rows = {r["id"]: r for r in home["rows"]}
+        self.assertEqual(rows["files:recent"]["text"], "recentes")
+        self.assertRegex(rows["files:recent"]["columns"][0], r"^\d+ arquivos?$")
+        self.assertEqual((rows["files:trash"]["text"], rows["files:trash"]["columns"]), ("lixeira", ["vazio"]))
+        en, = self.files_pages("", "")
+        rows = {r["id"]: r for r in en["rows"]}
+        self.assertEqual((rows["files:recent"]["text"], rows["files:trash"]["columns"]), ("recent", ["empty"]))
+        self.assertRegex(rows["files:recent"]["columns"][0], r"^\d+ files?$")
+        # a person's order for the folder is kept over the default
+        (self.root / "state/spark-shell").mkdir(parents=True, exist_ok=True)
+        (self.root / "state/spark-shell/files.order").write_text(os.path.realpath(notes) + "\tname\n")
+        kept, = self.files_pages("", "/notes")
+        self.assertEqual([r["text"] for r in kept["rows"] if r["id"].startswith("files:file:")], ["2026-12-21 a.md", "2026-12-22 b.md", "2026-12-23 c.md"])
+
+    def test_every_action_of_the_calendar_acts_on_the_scratch_home(self):
+        # the calendar (group six): one row a reminder under "reminders", its when at the stop, the dot on the one due;
+        # Enter marks it done, snooze and remove are its actions; new reminder its row with F7, typed. Every change is
+        # in this scratch home's ~/calendar, and remove's undo brings the event back whole
+        cal = self.root / "calendar"
+        cal.mkdir()
+        now = datetime.datetime.now()
+        for uid, at, title in (("spark-shell-a", now - datetime.timedelta(minutes=5), "call the dentist"),
+                               ("spark-shell-b", now + datetime.timedelta(days=1), "pay the rent"),
+                               ("spark-shell-c", now + datetime.timedelta(days=4), "water the plants")):
+            (cal / (uid + ".ics")).write_text("BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:%s\r\nDTSTART:%s\r\nSUMMARY:%s\r\nEND:VEVENT\r\n"
+                                              "END:VCALENDAR\r\n" % (uid, at.strftime("%Y%m%dT%H%M00"), title))
+        whole = (cal / "spark-shell-c.ics").read_text()
+        with Provider(["sh", str(REPO / "spark-shell"), "provide", "reminders"], self.env) as p:
+            page = lambda: json.loads(p.ask("resources/read", {"uri": "spark-shell://reminders/rows"})["result"]["contents"][0]["text"])
+            first = page()
+            self.assertEqual(first["title"], "calendar")
+            rows = [r for r in first["rows"] if r.get("date")]
+            self.assertEqual([r["text"] for r in rows], ["call the dentist", "pay the rent", "water the plants"], "in time order")
+            self.assertEqual({r["group"] for r in rows}, {"reminders"}, "one heading")
+            self.assertEqual([r["sign"] for r in rows], ["dot", "blank", "blank"], "the dot on the one due")
+            self.assertTrue(rows[1]["columns"][0].startswith("tomorrow "), rows[1])
+            add = next(r for r in first["rows"] if r["id"] == "reminders:add")
+            self.assertEqual((add["key"], add["tool"]["ask"]), ("F7", ["words"]))
+            for r in rows:
+                self.assertEqual((r["tool"]["name"], r["tool"]["said"]), ("reminders_done", "mark done"), r)
+                self.assertEqual([m["said"] for m in r["more"]], ["snooze 10 minutes", "remove"], r)
+            # Enter: marked done, put aside in ~/calendar/done, off the page
+            said = p.call(rows[0]["tool"]["name"], **rows[0]["tool"]["arguments"])
+            self.assertFalse(said.get("isError"), said)
+            self.assertNotIn("call the dentist", [r["text"] for r in page()["rows"]])
+            self.assertTrue(any(f.name.startswith("spark-shell-a") for f in (cal / "done").iterdir()))
+            # snooze: ten minutes from now, still on the page
+            snooze = rows[1]["more"][0]
+            said = p.call(snooze["name"], **snooze["arguments"])
+            self.assertFalse(said.get("isError"), said)
+            moved = next(r for r in page()["rows"] if r["text"] == "pay the rent")
+            self.assertNotEqual(moved["columns"], rows[1]["columns"])
+            # remove, then its undo: the event back as it was
+            remove = rows[2]["more"][1]
+            said = p.call(remove["name"], **remove["arguments"])
+            self.assertFalse(said.get("isError"), said)
+            self.assertFalse((cal / "spark-shell-c.ics").exists())
+            undo = said["structuredContent"]["undo"]
+            self.assertFalse(p.call(undo["name"], **undo["arguments"]).get("isError"))
+            self.assertEqual((cal / "spark-shell-c.ics").read_text(), whole, "remove loses nothing")
+            # new reminder: the words typed
+            said = p.call("reminders_add", words="tomorrow 08:00 feed the cat")
+            self.assertFalse(said.get("isError"), said)
+            self.assertIn("feed the cat", [r["text"] for r in page()["rows"]])
 
     def read(self, section, uri, config):
         (self.root / "config/spark-shell/config").write_text("DESKTOP=sway\n" + config)

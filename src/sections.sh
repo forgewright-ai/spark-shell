@@ -44,7 +44,7 @@ panel_title() {   # panel_title SECTION -> the lines that say what opened the pa
         keyboard) _k=$(kb_active); if [ -n "$_k" ]; then echo "$(panel_col keyboard)$_k $PANEL_SEP $(tln "$(printf '%s\n' $KEYBOARD | grep -c .)" '%s layout' '%s layouts')"; elif [ -n "$KEYBOARD" ]; then echo "$(panel_col keyboard)$KEYBOARD"; else echo "$(panel_col keyboard)$(tl '%s (default)' "${XKB_DEFAULT_LAYOUT:-us}")"; fi ;;
         bar) if [ "$DESKTOP_BAR" != yes ]; then echo "$(panel_col bar)$(tl hidden)"
             else case $BAR_POSITION in left|right) echo "$(panel_col bar)$(tl "$BAR_POSITION")" ;; bottom) echo "$(panel_col bar)$(tl 'at the bottom')" ;; *) echo "$(panel_col bar)$(tl 'at the top')" ;; esac; fi ;;
-        home) echo "$(panel_col home)$(tl 'apps, search and ask')" ;;
+        home) echo "$(panel_col home)$(tl 'apps, search, ask')" ;;
         media) media_title ;;
         notifications) if ! notify_up || [ -n "$(notify_other)" ]; then echo "$(panel_col notifications)$(notify_why_short)"
             elif notify_dnd; then echo "$(panel_col notifications)$(tl 'do not disturb')"
@@ -519,22 +519,20 @@ panel_rows_notes() {   # a new note, the newest five notes (.md, from any folder
     done
     [ -n "${NOTES_WORDS:-}" ] || [ "${_n:-0}" -le 5 ] || printf -- '-\t%s\tmore\t||\n' "$(tl '%s more' $((_n - 5)))"
 }
-panel_rows_reminders() {   # the ones due (the first with done and a snooze), then the ones ahead: all when full, else the next one; a muted line when none is; then a new reminder (v0.169)
-    _first=1; _next=1
+panel_rows_reminders() {   # one row a reminder, in time order under "reminders" (group six): its time at the stop, the dot on
+    # the ones due; Enter marks done the ones spark-shell wrote, snooze and remove are their actions. All when full, else
+    # the due ones and the next one ahead; a muted line when none is; then a new reminder (v0.169), its key on its row
+    _next=1
     rem_rows > "$TMP/rem.rows"
     while IFS="$TAB" read -r _s _u _t _f _x _o; do
-        if [ "${_x%%|*}" = due ]; then
-            if [ "$_o" = 1 ]; then
-                printf '%s\t%s\tdone %s\t%s\n' "$PANEL_DOT" "$_t" "$_u" "$_x"
-                [ -z "$_first" ] || printf -- '-\t%s\tdone %s\tdue||\n-\t%s\tsnooze %s\tdue||\n' "$(tl done)" "$_u" "$(tl 'again in 10 minutes')" "$_u"
-                _first=''
-            else printf '%s\t%s\tshow\t%s\n' "$PANEL_DOT" "$_t" "$_x"; fi
-        elif [ "${2:-}" = full ]; then   # one ahead: done on Enter when spark-shell wrote it; another calendar's is shown alone
-            if [ "$_o" = 1 ]; then printf '%s\t%s\tdone %s\t%s\n' "$PANEL_RING" "$_t" "$_u" "$_x"; else printf '%s\t%s\tshow\t%s\n' "$PANEL_RING" "$_t" "$_x"; fi
+        _g=${_x%%|*}; _r=${_x#*|}; _x="reminders|$_r"   # the heading is one, "reminders"; the column says when
+        _a=show; [ "$_o" != 1 ] || _a="done $_u"
+        if [ "$_g" = due ]; then printf '%s\t%s\t%s\t%s\n' "$PANEL_DOT" "$_t" "$_a" "$_x"
+        elif [ "${2:-}" = full ]; then printf -- '-\t%s\t%s\t%s\n' "$_t" "$_a" "$_x"
         elif [ -n "$_next" ]; then printf '%s\t%s\tmore\t|%s|\n' "$PANEL_RING" "$_t" "$(rem_said "$_s")"; _next=''; fi   # short: the next one ahead; Enter opens the rest
     done < "$TMP/rem.rows"
-    [ -s "$TMP/rem.rows" ] || printf -- '-\t%s\tshow\t||||none\n' "$(tl 'no reminders ahead')"
-    printf '%s\t%s\tadd\n' "$PANEL_GO" "$(tl 'new reminder')"
+    [ -s "$TMP/rem.rows" ] || printf -- '-\t%s\tshow\treminders||||none\n' "$(tl 'no reminders ahead')"
+    printf '%s\t%s\tadd\treminders\n' "$PANEL_GO" "$(tl 'new reminder')"
 }
 panel_rows_bar() {   # the place, a check; then the size, the workspaces, the text labels, the tray and the motion, under no heading
     # (v0.193). A place is one word under its group, which the page's rows make one pick (rows.sh, B); the state line
@@ -556,15 +554,15 @@ panel_rows_bar() {   # the place, a check; then the size, the workspaces, the te
         printf -- '-\t%s\tmove default\n' "$(tl 'reset bar order')"   # the page's own action, its last row (#a6-home-redesign, line 132)
     fi
 }
-panel_rows_home() {   # home's settings (v0.193): its apps, its search, and what the composer offers; talk opens its own page in the dialog
-    printf -- '-\tsize\tshow\t||||size\n'   # Home's own text size, under no heading as the bar's (#a5-cascade part b)
-    printf -- '-\tshow\tshow\tapps||||show\n-\tapp spacing\tshow\tapps||||app-spacing\n'
+panel_rows_home() {   # home's settings (v0.193): its apps, its search, and what the composer offers; the model chip is spark's page's (settings_tree::MOVED)
+    printf -- '-\ttext size\tshow\t||||size\n'   # Home's own text size, under no heading, the theme's name for the same look
+    printf -- '-\tshow\tshow\tapps||||show\n-\tspacing\tshow\tapps||||app-spacing\n'
     printf -- '-\tsearch by meaning\tshow\tsearch||||semantic\n'
     printf -- '-\tshow previews\tshow\tsearch||||previews\n'   # what a row shows, by itself, or on Space (#a6-home-redesign)
-    printf -- '-\tclipboard history\tshow\tclipboard||||clipboard\n'
-    printf -- '-\tattach\tshow\task||||attach\n-\tfile types\tshow\task||||types\n-\tmodel\tshow\task||||model\n'
-    [ "$DIALOG_TALK" != yes ] || [ "$(accounts_ai)" = off ] || printf -- '-\ttalk\tshow\task||||talk\n'   # as the composer offers it: its page is the dialog's own
-    [ -n "$(spark_bin)" ] || printf -- '-\t%s\tshow\task||||no-spark\n' "$(tl 'search by meaning, attach, model and talk need spark, which is not here')"
+    printf -- '-\tclipboard history\tshow\tsearch||||clipboard\n'
+    printf -- '-\tattach\tshow\task||||attach\n'
+    [ -z "$(spark_bin)" ] || printf -- '-\tfile types\tshow\task||||types\n'   # what attach takes: no row where nothing attaches
+    printf -- '-\tmodel chip\tshow\t||||model\n'
 }
 panel_rows_layout() {   # the saved layouts with a rename each, what spark also suggested last, the recent ones not saved, then save
     if [ -d "$LAYOUTS_DIR" ] && [ -n "$(ls -A "$LAYOUTS_DIR" 2>/dev/null)" ]; then
