@@ -10,8 +10,11 @@
   lpadmin, so you add and remove printers without a password. Where
   there is no step, as on openSUSE, the page says one fact: not set up
   from here.
-- The desktop types in the system's keyboard layout until you choose
-  one. The login screen always types in the system's layout.
+- A new account's desktop types in the system's keyboard layout until
+  you choose one, and a new login screen types in it too.
+- An update never changes what your keys type at a password box: a
+  desktop and a login screen set up before keep us. The login card
+  names the layout it types.
 - No terminal opens at login. Home opens at the first login only.
 - The desktop's packages add the Liberation fonts.
 - On a computer with one account, the login screen asks for its

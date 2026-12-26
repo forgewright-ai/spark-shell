@@ -5789,6 +5789,8 @@ printf '! layout\n  us  English (US)\n  br  Portuguese (Brazil)\n  de  German\n 
 printf '# KEYBOARD CONFIGURATION FILE\n\n# Consult the keyboard(5) manual page.\n\nXKBMODEL="pc105"\nXKBLAYOUT="br"\nXKBVARIANT=""\nXKBOPTIONS=""\n\nBACKSPACE="guess"\n' > "$_kbd"
 printf '# Written by systemd-localed(8), read by systemd-localed and Xorg. It%ss\n# probably wise not to edit this file manually. Use localectl(1) to\n# update this file.\nSection "InputClass"\n        Identifier "system-keyboard"\n        MatchIsKeyboard "on"\n        Option "XkbLayout" "de"\n        Option "XkbModel" "pc105"\n        Option "XkbVariant" "nodeadkeys"\nEndSection\n' "'" > "$_kbx"
 printf '#!/bin/sh\nenv | grep "^XKB_DEFAULT_" | sort | paste -sd "|" - > "%s/kb.env"\n' "$H" > "$H/kbsway/sway"; chmod +x "$H/kbsway/sway"   # wm_start puts $HOME/.local/bin first, where the suite has a sway: it runs with a HOME of its own
+# this account's first login's stamp and keyboard record (#502) aside: these cases are of an account new to the desktop
+_kbsd=$XDG_STATE_HOME/spark-shell; mkdir -p "$_kbsd" "$H/kbsd"; for _kbf in desktop.seen keyboard; do [ ! -e "$_kbsd/$_kbf" ] || mv "$_kbsd/$_kbf" "$H/kbsd/"; done
 _kbenv() { rm -f "$H/kb.env"; env -u XKB_DEFAULT_LAYOUT -u XKB_DEFAULT_VARIANT SPARK_OS_RELEASE="$H/os-$1" SPARK_SHELL_XKB_LST=$H/xkb/sys.lst PATH="$H/kbsway:$PATH" KB_SET="${2:-}" KB_OWN="${3:-}" KB_HOME="$H/kbsway" \
     sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null; KEYBOARD=$KB_SET; [ -z "$KB_OWN" ] || export XKB_DEFAULT_LAYOUT=$KB_OWN; kb_env | paste -sd "|" -; HOME=$KB_HOME wm_start >/dev/null 2>&1' sh "$REPO"; }
 _kbo=$(_kbenv debian) || _kbo=''; _kbs=$(cat "$H/kb.env" 2>/dev/null) || _kbs=''
@@ -5796,6 +5798,20 @@ _kbo2=$(_kbenv arch) || _kbo2=''; _kbs2=$(cat "$H/kb.env" 2>/dev/null) || _kbs2=
 [ "$_kbo" = 'XKB_DEFAULT_LAYOUT=br|XKB_DEFAULT_VARIANT=' ] && [ "$_kbs" = 'XKB_DEFAULT_LAYOUT=br|XKB_DEFAULT_VARIANT=' ] \
     && [ "$_kbo2" = 'XKB_DEFAULT_LAYOUT=de|XKB_DEFAULT_VARIANT=nodeadkeys' ] && [ "$_kbs2" = "$_kbo2" ] \
     && ok "keyboard, the system's (#502): with no layout of yours, the session gives sway the layout and variant of Debian's /etc/default/keyboard (br) and of the X11 keyboard file on Arch (de, nodeadkeys)" || bad "keyboard system exports" "$_kbo / $_kbs | $_kbo2 / $_kbs2"
+# an account that used the desktop before this read (its first login's stamp, no record) keeps us: no update changes what
+# its keys type at a password box. A record of system follows the system; one of us keeps us; your environment's layout wins
+_kbrow() { env -u XKB_DEFAULT_LAYOUT -u XKB_DEFAULT_VARIANT SPARK_OS_RELEASE="$H/os-debian" SPARK_SHELL_XKB_LST=$H/xkb/sys.lst \
+    sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null; KEYBOARD=; printf "%s|%s|%s\n" "$(panel_rows_keyboard | head -1 | cut -f4)" "$(kb_layouts)" "$(kb_active_now)"' sh "$REPO"; }
+: > "$_kbsd/desktop.seen"
+_kbo=$(_kbenv debian) || _kbo=''; _kbs=$(cat "$H/kb.env" 2>/dev/null) || _kbs=''; _kbw=$(_kbrow) || _kbw=''
+printf 'system\n' > "$_kbsd/keyboard"; _kbo2=$(_kbenv debian) || _kbo2=''; _kbw2=$(_kbrow) || _kbw2=''
+printf 'us\n' > "$_kbsd/keyboard"; rm -f "$_kbsd/desktop.seen"; _kbo3=$(_kbenv debian) || _kbo3=''
+_kbo4=$(_kbenv debian '' fr) || _kbo4=''; _kbs4=$(cat "$H/kb.env" 2>/dev/null) || _kbs4=''
+rm -f "$_kbsd/keyboard"
+[ -z "$_kbo$_kbs" ] && [ "$_kbw" = '|us|||layout|us|' ] && [ "$_kbo2" = 'XKB_DEFAULT_LAYOUT=br|XKB_DEFAULT_VARIANT=' ] && [ "$_kbw2" = '|br|||layout|br|' ] \
+    && [ -z "$_kbo3" ] && [ -z "$_kbo4" ] && [ "$_kbs4" = 'XKB_DEFAULT_LAYOUT=fr' ] \
+    && ok "keyboard, kept (#502): an account that used the desktop before keeps us on a br system, its layout row says us and the bar has no layout cell; a record of system gives br, one of us keeps us; a layout in the environment (fr) still wins" \
+    || bad "keyboard kept us" "$_kbo / $_kbs / $_kbw | $_kbo2 / $_kbw2 | $_kbo3 | $_kbo4 / $_kbs4"
 # a first layout with no Latin letters goes after us, the variants kept in their places: the login screen has no
 # layout switch (the security review). ru, ru,us, gr and ru with a variant move; us,ru, rs latin and br stay
 cp "$_kbd" "$H/kbd.real"; _kblk=''
@@ -5851,6 +5867,7 @@ _kb4=$(sed -n 's/^KEYBOARD=//p' "$_kbc" | tr -d '"') || _kb4=''
 [ "$rc$rc2$rc3$rc4" = 0000 ] && [ "$_kb1" = 0 ] && printf '%s\n' "$out" | grep -q '^keyboard br (default)' && [ "$_kb2" = 'br us' ] && [ "$_kb3" = 'br us de' ] && [ "$_kb4" = 'us+intl br' ] \
     && ok "keyboard add, the system's (#502): it starts from what the session carries, the system's br, the session's br,us, us with intl, and keeps them; the bare verb names the system's and writes nothing" || bad "keyboard add from the system" "rc=$rc$rc2$rc3$rc4 $out | $out2 $_kb2 | $out3 $_kb3 | $out4 $_kb4"
 _kbr; rm -f "$_kbd" "$_kbx" "$H/kbd.real" "$H/kb.env" "$H/os-debian" "$H/os-arch" "$H/os-void"; rm -rf "$H/kbsway"
+for _kbf in desktop.seen keyboard; do rm -f "$_kbsd/$_kbf"; [ ! -e "$H/kbsd/$_kbf" ] || mv "$H/kbsd/$_kbf" "$_kbsd/"; done; rmdir "$H/kbsd"
 # four layouts at most (xkb switches between four): a fifth is refused in one line before anything is saved
 _kbr 'us br de fr'; _kb0=$(cksum < "$_kbc")
 rc=0; out=$(SWAYSOCK=$H/sock SPARK_SHELL_XKB_LST=$H/xkb/seven.lst PATH="$H/lx:$PATH" sh "$SH" bar panel keyboard use gb 2>&1) || rc=$?
@@ -13725,11 +13742,11 @@ else
     mkdir -p "$H/root/etc/runit/runsvdir/default" "$H/root/etc/sv/greetd" "$H/root/etc/sv/agetty-tty1"
     ln -s /etc/sv/agetty-tty1 "$H/root/etc/runit/runsvdir/default/agetty-tty1"; : > "$H/root/usr/bin/greetd"
     out=$(LC on login --dry-run)
-    printf '%s\n' "$out" | grep -q '^would  config       LOGIN=yes' && printf '%s\n' "$out" | grep -q "^would  login        write the login screen's files: session window run device keyboard apply.py sway.conf foot.ini screens.conf recover.jq lost owner es.po pt_BR.po spark-dialog config.toml /etc/sv/spark-shell-login/run /etc/sv/spark-shell-login/finish sudoers login-boot (sudo)\$" \
+    printf '%s\n' "$out" | grep -q '^would  config       LOGIN=yes' && printf '%s\n' "$out" | grep -q "^would  login        write the login screen's files: session window run device keyboard layout apply.py sway.conf foot.ini screens.conf recover.jq lost owner es.po pt_BR.po spark-dialog config.toml /etc/sv/spark-shell-login/run /etc/sv/spark-shell-login/finish sudoers login-boot (sudo)\$" \
         && [ ! -e "$le" ] && [ ! -e "$HOME/.config/spark-shell/config" ] && ok "Void: on login --dry-run says the config and the files, touches nothing" || bad "void login dry" "$out"
     st=0; out=$(LC on login --yes 2>&1) || st=$?
     [ "$st" -eq 0 ] && grep -q '^LOGIN=yes$' "$HOME/.config/spark-shell/config" && ok "Void: on login writes LOGIN=yes" || bad "void login config" "st=$st $out"
-    for f in session window run device keyboard apply.py sway.conf foot.ini screens.conf recover.jq lost owner es.po pt_BR.po; do [ -f "$le/$f" ] || bad "Void: on login: $f missing"; done
+    for f in session window run device keyboard layout apply.py sway.conf foot.ini screens.conf recover.jq lost owner es.po pt_BR.po; do [ -f "$le/$f" ] || bad "Void: on login: $f missing"; done
     grep -q '^if \[ -n "" \] && ' "$le/session" && ok "Void: the login screen's session reads no keyboard file: Void keeps sway's own layout (#502)" || bad "void login keyboard" "$(grep -n keyboard "$le/session")"
     [ -x "$le/session" ] && [ -x "$le/window" ] && [ -x "$le/run" ] && [ -x "$ll/spark-dialog" ] && [ -x "$ll/login-boot" ] && cmp -s "$ll/spark-dialog" "$H/stub-dialog" \
         && ok "Void: on login writes the screen's files, the pinned dialog copied for its account" || bad "void login files" "$(ls -la "$le" "$ll" 2>&1)"
@@ -13963,7 +13980,8 @@ EOF
     mkdir -p "$HOME/.config/spark-shell"; printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
     unset FONT; nf=$HOME/.local/share/fonts/monaspace-neon; mkdir -p "$nf"   # Monaspace Neon as on put it in your fonts, FONT the default
     for s in Regular Bold Italic BoldItalic; do printf 'face %s\n' "$s" > "$nf/MonaspaceNeon-$s.otf"; done
-    st=0; out=$(LC on login --yes 2>&1) || st=$?
+    mkdir -p "$H/root/etc/default"; printf 'XKBMODEL="pc105"\nXKBLAYOUT="br"\nXKBVARIANT=""\n' > "$H/root/etc/default/keyboard"   # the system's layout, br
+    st=0; out=$(LC on login --yes 2>&1) || st=$?; _lnout=$out
     [ "$st" -eq 0 ] && grep -q '^user = "_greetd"$' "$H/root/etc/greetd/config.toml" && [ -e "$H/root/units/greetd.service" ] && [ ! -e "$H/root/units/getty@tty1.service" ] \
         && [ "$(grep -n 'enable greetd' "$H/log" | cut -d: -f1)" -lt "$(grep -n 'disable getty@tty1' "$H/log" | cut -d: -f1)" ] && ! grep -Eq '^systemctl (start|stop|restart|kill)' "$H/log" \
         && ok "Debian: greetd enabled before getty@tty1 is disabled, nothing started or stopped" || bad "debian login" "st=$st $out $(cat "$H/log")"
@@ -13992,6 +14010,26 @@ EOF
     printf 'XKBLAYOUT="br"\nXKBVARIANT=""\n' > "$kl/keyboard"
     rm -f "$HOME/login.kb"; env -u XKB_DEFAULT_VARIANT XKB_DEFAULT_LAYOUT=fr XDG_RUNTIME_DIR=$kl PATH="$kl:$PATH" sh "$kl/session" </dev/null >/dev/null 2>&1 || :; _lk3=$(cat "$HOME/login.kb" 2>/dev/null) || _lk3=''
     [ "$_lk3" = 'XKB_DEFAULT_LAYOUT=fr' ] && ok "Debian: a layout already in the login screen's environment is kept, and the keyboard file is not read" || bad "login session own layout" "$_lk3"
+    # the layout record (#502): a new screen follows the system (system) and on login said the layout its card types; a
+    # screen installed before keeps us (us), and a layout in the environment still wins over that us
+    sed -e "s|/etc/default/keyboard|$kl/keyboard|g" -e "s|/etc/spark-shell/login/keyboard|$le/keyboard|g" -e "s|/etc/spark-shell/login/layout|$kl/layout|g" "$le/session" > "$kl/session"
+    _lkr() { printf '%s\n' "$1" > "$kl/layout"; rm -f "$HOME/login.kb"; env -u XKB_DEFAULT_VARIANT ${2:+XKB_DEFAULT_LAYOUT=$2} XDG_RUNTIME_DIR=$kl PATH="$kl:$PATH" sh -c '[ -n "${XKB_DEFAULT_LAYOUT:-}" ] || unset XKB_DEFAULT_LAYOUT; exec sh "$1"' sh "$kl/session" </dev/null >/dev/null 2>&1 || :; cat "$HOME/login.kb" 2>/dev/null || :; }
+    _lr1=$(_lkr system) || _lr1=''; _lr2=$(_lkr us) || _lr2=''; _lr3=$(_lkr us fr) || _lr3=''
+    [ "$(cat "$le/layout")" = system ] && printf '%s\n' "$_lnout" | grep -qx 'ok     login        keyboard br' \
+        && [ "$_lr1" = 'XKB_DEFAULT_LAYOUT=br|XKB_DEFAULT_VARIANT=' ] && [ -z "$_lr2" ] && [ "$_lr3" = 'XKB_DEFAULT_LAYOUT=fr' ] \
+        && ok "Debian: a new login screen on a br system records system, on login says keyboard br, and its sway types br; a record of us types us; a layout in the environment (fr) wins over us (#502)" \
+        || bad "login layout record" "$(cat "$le/layout") | $(printf '%s\n' "$_lnout" | grep keyboard) | $_lr1 | $_lr2 | $_lr3"
+    # a login screen installed before (its folder there, no record): an update keeps us, and so do a second update,
+    # another account's update, and a computer that went back to v0.240 (a keyboard file, no record); none says a layout
+    _low=$(cat "$le/owner")
+    rm -f "$le/layout" "$le/keyboard"; _lu1=$(LC on login --yes 2>&1) || :; _lr1=$(cat "$le/layout" 2>/dev/null) || _lr1=''
+    _lu2=$(LC on login --yes 2>&1) || :; _lr2=$(cat "$le/layout" 2>/dev/null) || _lr2=''
+    printf 'root\n' > "$le/owner"; _lu3=$(LC on login --yes 2>&1) || :; _lr3=$(cat "$le/layout" 2>/dev/null) || _lr3=''; printf '%s\n' "$_low" > "$le/owner"
+    rm -f "$le/layout"; _lu4=$(LC on login --yes 2>&1) || :; _lr4=$(cat "$le/layout" 2>/dev/null) || _lr4=''
+    [ "$_lr1:$_lr2:$_lr3:$_lr4" = us:us:us:us ] && [ -e "$le/keyboard" ] && ! printf '%s\n' "$_lu1$_lu2$_lu3$_lu4" | grep -q 'login        keyboard ' \
+        && ok "Debian: a login screen installed before keeps us through an update, a second update, another account's update and a return to v0.240, and says no layout (#502)" \
+        || bad "login layout kept" "$_lr1:$_lr2:$_lr3:$_lr4 | $(printf '%s\n' "$_lu1$_lu2$_lu3$_lu4" | grep -i 'keyboard\|todo')"
+    printf 'system\n' > "$le/layout"
     rm -rf "$kl" "$HOME/login.kb"
     # a login screen that fails for good leaves a text login on tty1: a unit of ours that greetd's OnFailure= starts, from a
     # drop-in of ours. Never getty@tty1 (a person's drop-in there may log in without a password), never greetd.service itself
@@ -16920,10 +16958,20 @@ spark-shell update: at v0.237, the newest release" ] && grep -qx 'BAR_PINS="volu
         printf 'ID=debian\n' > "$H/os-debian"; printf '! layout\n  us  English (US)\n  br  Portuguese (Brazil)\n' > "$H/kb.lst"; }
     _bwkb() { SPARK_OS_RELEASE=$H/os-debian SPARK_SHELL_XKB_LST=$H/kb.lst sh "$C" desktop keyboard 2>&1; }
     if [ "$(uname -s)" != Darwin ]; then   # the desktop is Linux's: on macOS the verb says to use System Settings
-    bwc e; _bwk; sh "$C" on terminal --yes >/dev/null 2>&1 || :; bwup; _bk=$(_bwkb) || :
-    [ "$st" = 0 ] && ! grep -q '^KEYBOARD=' "$_bcf" && [ "$_bk" = 'keyboard br (default) -- run spark-shell desktop keyboard us br' ] \
-        && ok "keyboard update e: from $_bwfrom with no KEYBOARD line, update ends in 0, writes no layout, and the desktop takes the system's br (#502)" \
-        || bad "keyboard update e" "st=$st $(printf '%s\n' "$out" | tail -n 3) | $_bk | $(grep '^KEYBOARD' "$_bcf")"
+    # e. an account that used the desktop (its first login's stamp) with no KEYBOARD line keeps us through the update and
+    # the next one: no update changes what its keys type at a password box
+    _bws=${XDG_STATE_HOME:-$HOME/.local/state}/spark-shell
+    bwc e; _bwk; sh "$C" on terminal --yes >/dev/null 2>&1 || :; mkdir -p "$_bws"; : > "$_bws/desktop.seen"; bwup; _bk=$(_bwkb) || :
+    SPARK_OS_RELEASE=$H/os-debian SPARK_SHELL_XKB_LST=$H/kb.lst sh "$C" on terminal --yes >/dev/null 2>&1 || :; _bk2=$(_bwkb) || :
+    [ "$st" = 0 ] && ! grep -q '^KEYBOARD=' "$_bcf" && [ "$_bk" = 'keyboard us (default) -- run spark-shell desktop keyboard us br' ] && [ "$_bk2" = "$_bk" ] \
+        && [ "$(cat "$_bws/keyboard" 2>/dev/null)" != system ] \
+        && ok "keyboard update e: from $_bwfrom, an account that used the desktop with no KEYBOARD line keeps us on a br system through the update and the next on, and nothing is written to its config (#502)" \
+        || bad "keyboard update e" "st=$st $(printf '%s\n' "$out" | tail -n 3) | $_bk | $_bk2 | $(cat "$_bws/keyboard" 2>&1) | $(grep '^KEYBOARD' "$_bcf")"
+    # e2. an account that never used the desktop follows the system's br
+    bwc e2; _bwk; sh "$C" on terminal --yes >/dev/null 2>&1 || :; bwup; _bk=$(_bwkb) || :
+    [ "$st" = 0 ] && [ "$_bk" = 'keyboard br (default) -- run spark-shell desktop keyboard us br' ] \
+        && ok "keyboard update e2: from $_bwfrom, an account with no first login yet follows the system's br (#502)" \
+        || bad "keyboard update e2" "st=$st $(printf '%s\n' "$out" | tail -n 3) | $_bk"
     bwc f; _bwk; sh "$C" on terminal --yes >/dev/null 2>&1 || :; printf 'KEYBOARD=us\n' >> "$_bcf"; bwup; _bk=$(_bwkb) || :
     [ "$st" = 0 ] && [ "$(grep '^KEYBOARD=' "$_bcf")" = 'KEYBOARD=us' ] && printf '%s\n' "$_bk" | grep -q ' us$' && ! printf '%s\n' "$_bk" | grep -q 'br' \
         && ok "keyboard update f: from $_bwfrom with KEYBOARD=us, update ends in 0 and the desktop keeps your us, never the system's br (#502)" \

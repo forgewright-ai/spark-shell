@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # on_console -> 0 on /dev/tty1 and up (not XDG_VTNR: Void has no logind)
 # sets: IDLE_ALPHA IDLE_APP IDLE_FROM IDLE_HUSH IDLE_STILL INPUT_KEYS KB_MAX LOCK_SIDE_MOST LOCK_WAIT POINTER_SPEEDS
-# reads: BAR_PROC BAR_SYS BAR_WS_ORDER CONFIG_UNSET CONSOLE_COLORS DISTRO KB_RE LANG_NOW LAYOUT_PENDING LAYOUT_SEEN OS PANEL_SEP PANEL_TICK REPO ROOT SAVER_NAMES SAVER_OWN SCREENS_CONF STATE_DIR TAB TERM_NAME TMP US VAULT_PY WALL_CACHE WM_NAME
+# reads: BAR_PROC BAR_SYS BAR_WS_ORDER CONFIG_UNSET CONSOLE_COLORS DISTRO KB_RE LANG_NOW LAYOUT_PENDING LAYOUT_SEEN MODE OS PANEL_SEP PANEL_TICK REPO ROOT SAVER_NAMES SAVER_OWN SCREENS_CONF STATE_DIR TAB TERM_NAME TMP US VAULT_PY WALL_CACHE WM_NAME
 on_console() { case $(tty 2>/dev/null) in /dev/tty[1-9]*) return 0 ;; *) return 1 ;; esac; }
 # runtime_dir -- XDG_RUNTIME_DIR when unset (Void has no logind)
 runtime_dir() {
@@ -117,6 +117,7 @@ cmd_desktop() {
         --first)   # home at the first login, nothing at the later ones; it ends, and leaves no shell (#502). A sway config
             # changed by hand may still run it in a terminal window: there, on a pts, it ends in your shell, as before. What
             # sway starts holds sway's own stdin, the console (/dev/tty1), and that is no window
+            kb_keep   # before the stamp: a first login follows the system's layout from now on
             if [ ! -f "$LAYOUT_SEEN" ]; then
                 { mkdir_private "$(dirname "$LAYOUT_SEEN")" && : > "$LAYOUT_SEEN"; } 2>/dev/null || true
                 if [ -n "${WAYLAND_DISPLAY:-}" ] && term_here; then bar_panel_open ''; fi
@@ -577,8 +578,21 @@ kb_file() {   # -> the family's keyboard file: none on Void, macOS or a Linux of
     [ -n "${DISTRO:-}" ] || pm_detect
     case ${DISTRO:-} in debian) echo /etc/default/keyboard ;; arch|fedora|opensuse) echo /etc/X11/xorg.conf.d/00-keyboard.conf ;; esac
 }
-kb_system() {   # -> KB_SYS_LAYOUT and KB_SYS_VARIANT from the family's file (br,us and ,intl); false where it gives none
+# an account that used the desktop before it read the system's layout keeps us: no update changes what its keys type at
+# a password box. The sign is its first login's stamp (desktop.seen); the record, made once by on or a first login, keeps it
+kb_kept() {   # -> 0 where this account keeps us
+    _kk=$(head -c 16 "$STATE_DIR/keyboard" 2>/dev/null) || _kk=''
+    case $_kk in us) return 0 ;; system) return 1 ;; esac
+    [ -f "$LAYOUT_SEEN" ]
+}
+kb_keep() {   # the account's record (STATE_DIR/keyboard: us or system), once, from what it has before this run writes anything
+    [ "$MODE" != dry ] && [ "$OS" = Linux ] && [ ! -f "$STATE_DIR/keyboard" ] || return 0
+    if kb_kept; then _kk=us; else _kk=system; fi
+    { mkdir_private "$STATE_DIR" && printf '%s\n' "$_kk" > "$STATE_DIR/keyboard"; } 2>/dev/null || :
+}
+kb_system() {   # -> KB_SYS_LAYOUT and KB_SYS_VARIANT from the family's file (br,us and ,intl); false where it gives none or us is kept
     KB_SYS_LAYOUT='' KB_SYS_VARIANT=''
+    ! kb_kept || return 1
     _kbf=$(kb_file); [ -n "$_kbf" ] || return 1
     keyboard_system "$ROOT$_kbf" "${SPARK_SHELL_XKB_LST:-/usr/share/X11/xkb/rules/evdev.lst}"
 }

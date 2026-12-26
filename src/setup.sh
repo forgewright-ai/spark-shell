@@ -178,6 +178,7 @@ cmd_on() {   # cmd_on [desktop|login|terminal]
     [ "${1:-}" != desktop ] || [ -z "$(desktop_na)" ] || refuse "$(desktop_na)"
     [ "${1:-}" != login ] || [ -z "$(login_na)" ] || refuse_in login "$(login_na)"
     config_load
+    kb_keep   # the keyboard this account had, recorded before anything of this run (#502)
     [ $# -gt 0 ] || [ -n "$_ont" ] || [ -n "$PLAN_SHOWN" ] || plan_unseen   # a plain on with no screen: the screen's marks
     plan_take
     on_config "$@"

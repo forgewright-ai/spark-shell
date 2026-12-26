@@ -649,6 +649,14 @@ mod tests {
             words(&login(&l, "09:41", WIDTH)).contains(&"keyboard br".to_string()),
             "a name typed is in the layout too"
         );
+        // a card that keeps us names it too (#502): the layout from no environment is us, and the card says so
+        let mut u = Login::new("void", "Void Linux", Some("ada"));
+        u.keyboard = crate::login::layout_said(None, None);
+        u.turn(Turn::Ask {
+            prompt: "password".into(),
+            shown: false,
+        });
+        assert!(words(&login(&u, "09:41", WIDTH)).contains(&"keyboard us".to_string()), "keyboard us named");
         // a card too narrow for both says the question alone
         let mut n = Login::new("void", "Void Linux", None);
         n.keyboard = "us+altgr-intl".into();

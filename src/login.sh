@@ -161,7 +161,7 @@ LOGIN_SUDOERS=etc/sudoers.d/spark-shell-login
 LOGIN_MARK=' #spark-shell-login#'
 LOGIN_LANGS=''   # the catalogs, beside the screen's files: it speaks the system's language (device_lang)
 for _llp in "${REPO:-.}"/lang/*.po; do [ ! -f "$_llp" ] || LOGIN_LANGS="$LOGIN_LANGS ${_llp##*/}"; done
-LOGIN_FILES="session window run device keyboard apply.py $WM_LOGIN_CONF $TERM_LOGIN_CONF screens.conf recover.jq lost owner$LOGIN_LANGS"
+LOGIN_FILES="session window run device keyboard layout apply.py $WM_LOGIN_CONF $TERM_LOGIN_CONF screens.conf recover.jq lost owner$LOGIN_LANGS"
 LOGIN_STATE=var/lib/spark-shell-login   # the login screen's own folder, its account's alone (a folder of its own: /var/lib/spark-shell is root's): the account that signed in last
 login_wanted() { [ -z "$(login_na)" ] && [ "$LOGIN" = yes ]; }
 # the login screen follows the account that set it up (#513): its name is the one line of owner, beside the files. Read as
@@ -174,6 +174,20 @@ login_owner() {   # -> the account the owner record names, or nothing
     printf '%s' "$_low"
 }
 login_mine() { _lom=$(login_owner); [ -z "$_lom" ] || [ "$_lom" = "$(id -un)" ]; }   # the font, text size and screens of the login screen are this account's to write
+# the login screen's layout record, layout: us where the screen was installed before it read the system's layout (its folder
+# there, no record), so no update changes what keys type at its password box; system on a new install. Root's, read as data
+login_layout() {   # -> us or system
+    _lly=$(head -c 16 "$ROOT/$LOGIN_ETC/layout" 2>/dev/null) || _lly=''
+    case $_lly in us|system) printf '%s\n' "$_lly"; return 0 ;; esac
+    if [ -d "$ROOT/$LOGIN_ETC" ]; then echo us; else echo system; fi
+}
+login_layout_said() {   # -> the layout a new screen's card will type, as the card names it: keyboard br
+    _lls=us
+    if keyboard_system "$ROOT$(kb_file)" "${SPARK_SHELL_XKB_LST:-/usr/share/X11/xkb/rules/evdev.lst}"; then
+        _lls=${KB_SYS_LAYOUT%%,*}; _llv=${KB_SYS_VARIANT%%,*}; [ -z "$_llv" ] || _lls="$_lls+$_llv"
+    fi
+    printf '%s %s\n' "$(tl 'keyboard')" "$_lls"
+}
 login_rec() { [ -e "$ROOT/$LOGIN_ETC/$1" ]; }                       # login_rec NAME -- a record of a change spark-shell made
 login_record() { root_do touch "$ROOT/$LOGIN_ETC/$1"; }
 login_unrecord() { root_do rm -f "$ROOT/$LOGIN_ETC/$1"; }
@@ -213,6 +227,7 @@ login_render() {   # -> the screen's files in $TMP/login, from template/login in
     for f in $LOGIN_FILES config.toml sudoers login-boot text-login.service text-login.conf sv-run sv-finish; do
         if [ "$f" = screens.conf ]; then login_screens > "$TMP/login/$f"; continue; fi   # no template: the lines of your screens.conf
         if [ "$f" = lost ]; then login_lost > "$TMP/login/$f"; continue; fi   # nor here: words, in your language
+        if [ "$f" = layout ]; then login_layout > "$TMP/login/$f"; continue; fi
         if [ "$f" = owner ]; then _lro=$(login_owner); printf '%s\n' "${_lro:-$(id -un)}" > "$TMP/login/$f"; continue; fi
         case $f in device|keyboard|apply.py) cp "$REPO/template/login/$f" "$TMP/login/$f"; continue ;; *.po) cp "$REPO/lang/$f" "$TMP/login/$f"; continue ;; config.toml|sudoers|login-boot|text-login.*|sv-*) _lsc=$_lrs ;; *) _lsc=$_le ;; esac
         render_sed "$_lsc" "$REPO/template/login/$f" > "$TMP/login/$f"
@@ -517,6 +532,7 @@ login_screen_apply() {   # the login rows of `on` with LOGIN=yes
         if [ "$DISTRO" = void ] && ! root_do visudo -cf "$TMP/login/sudoers" >/dev/null 2>&1; then
             row todo login "visudo refused the sudoers file -- nothing written, spark-shell on login again"; acting=0; return 0
         fi
+        _lnew=''; [ -d "$ROOT/$LOGIN_ETC" ] || _lnew=1   # a new screen: its card types the system's layout, said below
         root_do mkdir -p "$ROOT/$LOGIN_ETC" "$ROOT/$LOGIN_LIB"
         login_files_put
         if [ -e "$ROOT/$GREETD_CONF" ] && ! greetd_ours && [ ! -e "$ROOT/$GREETD_CONF.spark-shell-orig" ]; then
@@ -528,6 +544,7 @@ login_screen_apply() {   # the login rows of `on` with LOGIN=yes
             root_swap "$TMP/login/login-boot" "$ROOT/$LOGIN_LIB/login-boot" 0755
         fi
         ok login "the login screen's files are written (/$LOGIN_ETC)"
+        [ -z "$_lnew" ] || ok login "$(login_layout_said)"
     else return 0
     fi
     login_keyring_apply
