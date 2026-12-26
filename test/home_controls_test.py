@@ -338,6 +338,19 @@ class Pages(unittest.TestCase):
         self.assertEqual(texts["window:page:front"], "trazer para a frente")
         self.assertNotEqual(texts["window:page:placement"], "placement")
 
+    def test_a_window_on_a_named_workspace_says_its_name(self):
+        # sway gives a workspace made by name alone (swaymsg workspace mail) the number -1: the pick says the name,
+        # never workspace 1 (the reviewer, group five)
+        self.sway()
+        desk = json.loads(json.dumps(DESK))
+        desk["tree"]["nodes"][1]["nodes"][0].update(num=-1, name="mail")
+        (self.root / "sway.json").write_text(json.dumps(desk))
+        (self.root / "config/spark-shell/config").write_text("DESKTOP=sway\n")
+        with Provider(["sh", str(REPO / "spark-shell"), "provide", "window"], self.env) as p:
+            page = json.loads(p.ask("resources/read", {"uri": "spark-shell://window/rows/window/21"})["result"]["contents"][0]["text"])
+        step = next(r for r in page["rows"] if r["id"] == "window:page:workspace")["step"]
+        self.assertEqual(step["values"][step["at"]]["shown"], "mail")
+
     def test_the_workspace_pick_names_no_screen_with_one_screen(self):
         self.sway()
         desk = json.loads(json.dumps(DESK))

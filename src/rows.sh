@@ -1031,8 +1031,9 @@ provide_window_rows() {   # provide_window_rows URI -> a picker as a rows resour
                 {id: "window:page:workspace", sign: "blank", text: "workspace", tool: null, more: [], columns: [], children: null, group: null, row_kind: "choice",
                  step: {values: [$nums[] | . as $n | {shown: tostring, sent: tostring}   # with two screens or more, a workspace says the screen it is on (group five)
                      + (first($f.spaces[] | select(.num == $n) | .screen) // null | if . != null and ([$f.spaces[].screen] | unique | length) > 1
-                        then . as $o | {columns: [first(outs[] | select(.name == $o) | called) // $o]} else {} end)],
-                         at: ($nums | index([$w.ws]) // 0), set: {name: "window_move", arguments: {name: $id}}, key: "to", words: ["back", "next"], kind: "pick"}},
+                        then . as $o | {columns: [first(outs[] | select(.name == $o) | called) // $o]} else {} end)]
+                     + (if ($w.ws // 0) < 0 then [{shown: ($w.place // ""), sent: ($w.place // "")}] else [] end),   # a workspace with a name and no number says its name
+                         at: (if ($w.ws // 0) < 0 then ($nums | length) else ($nums | index([$w.ws]) // 0) end), set: {name: "window_move", arguments: {name: $id}}, key: "to", words: ["back", "next"], kind: "pick"}},
                 {id: "window:page:placement", sign: "blank", text: "placement", tool: null, more: [], columns: [], children: null, group: null, row_kind: "choice",
                  step: {values: [$how[] | {shown: .t, sent: .h}], at: ([$how[].t] | index([$w.placed]) // 0), set: {name: "window_place", arguments: {name: $id}}, key: "how", words: ["back", "next"], kind: "pick"}},
                 {id: "window:page:screen", sign: "blank", text: "screen", tool: null, more: [], columns: [($w.screen // "") as $o | (first(outs[] | select(.name == $o) | called) // $o)], children: null, group: null, muted: true, row_kind: "fact"},
@@ -1204,7 +1205,7 @@ provide_anim_rows() {   # -> the dialog's motion as a rows resource: the pieces 
             columns: (if .[0] == $paired then ["the palette'"'"'s own"] else [] end)}
           + (if .[1] != "" then {film: .[1]} else {} end)]
         + (if $theme != "" then [reel("open"; "opening"; "open"; $open), reel("close"; "closing"; "close"; $close)] else [] end)
-        | {title: "dialog motion", state: "", rows: ., short: []}'
+        | {title: "home motion", state: "", rows: ., short: []}'
 }
 theme_chips() {   # theme_chips SECTION -> {NAME: [nine colors]}, {} for any other section
     [ "$1" = theme ] || { printf '{}'; return 0; }
