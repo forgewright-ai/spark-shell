@@ -226,8 +226,8 @@ firewall_check() {   # the firewall row of check
 announce_check() {   # a row of check, only when avahi-daemon runs here: it is information and fails nothing. On by
     # network discovery, it finds devices and hides the name; on from before, it shows it
     case $(discovery_state) in
-        on) chk -t avahi ok "finds devices, hides this computer's name" ;;
-        before) chk -t avahi ok "shows this computer's name on the network" ;;
+        on) chk -t discovery ok "finds devices, hides this computer's name" ;;
+        before) chk -t discovery ok "shows this computer's name on the network" ;;
     esac
 }
 firewall_rule_needed() { [ ! -d "$ROOT/run/systemd/seats" ]; }   # no logind here (elogind makes the folder too): polkit sees no active session

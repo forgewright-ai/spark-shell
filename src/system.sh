@@ -13,7 +13,7 @@ system_label() {   # system_label NAME -> the plain name of a check row
         rc) echo "$(tl 'shell startup')" ;; tools) echo "$(tl 'programs')" ;; terminfo) echo "$(tl 'terminal')" ;; look) echo "$(tl 'config files')" ;;
         font) echo "$(tl 'console font')" ;; quiet) echo "$(tl 'boot messages')" ;; saver) echo "$(tl 'screensaver')" ;; mcp) echo "$(tl 'spark tools')" ;;
         login) echo "$(tl 'login screen')" ;; bar) echo "$(tl 'status line')" ;; top) echo "$(tl 'bar')" ;; storage) echo "$(tl 'drives')" ;; notify) echo "$(tl 'notifications')" ;;
-        semantic) echo "$(tl 'semantic search')" ;; memory) echo "$(tl 'memory guard')" ;;
+        semantic) echo "$(tl 'semantic search')" ;; memory) echo "$(tl 'memory guard')" ;; discovery) echo "$(tl 'network discovery')" ;;
         *) printf '%s\n' "$1" ;;
     esac
 }
