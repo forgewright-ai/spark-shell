@@ -264,7 +264,17 @@ pub fn drive_names() -> Vec<String> {
 /// About opened from system at 600 wide: the words cut, none wanted (the designer, 2026-12-25: "project" was drawn
 /// small, then cut; a value keeps the row's size and wraps).
 pub fn about_cut_at_600() -> Vec<String> {
+    about_cut(W, H)
+}
+
+/// About at a size, the project row lit: the words cut anywhere on the page and in the pane beside it (the designer,
+/// 2026-12-25: at 1920 the lit row's pane cut "github.com/forgewright-ai/spar" at its edge). A word drawn past the
+/// edge of the window counts as cut too.
+pub fn about_cut(w: f64, h: f64) -> Vec<String> {
     let mut a = settings(&[]);
+    a.pane_fits = scene::splits(&M, w);
+    a.wide = scene::wide(&M, w);
+    a.wide3 = scene::wide3(&M, w);
     let p = a.providers.iter().position(|p| p.label == "system").unwrap();
     let uri = "spark-shell://system/rows/details".to_string();
     let tr = spark_theme::lang::tr;
@@ -285,8 +295,48 @@ pub fn about_cut_at_600() -> Vec<String> {
         if let Some(id) = lit {
             light(&mut a, id);
         }
-        let s = scene_of(&mut a);
-        cut.extend(words(&s).into_iter().map(|w| w.0).filter(|w| w.contains('\u{2026}')));
+        a.size = scene::size(&a, &M, w, h);
+        let s = scene::build(&a, &nord(), &M, w, h, &[]);
+        let drawn = words(&s);
+        cut.extend(drawn.iter().map(|d| d.0.clone()).filter(|t| t.contains('\u{2026}')));
+        // the address whole somewhere on each line it takes: every piece of it must stand inside the window
+        let url = "github.com/forgewright-ai/spark-shell";
+        let pieces: Vec<_> = drawn.iter().filter(|d| !d.0.trim().is_empty() && url.contains(d.0.trim())).collect();
+        // each place it stands (its column: the page's value, the pane's) says it whole, over the lines it takes
+        for start in pieces.iter().filter(|d| d.0.trim().starts_with("github")) {
+            let x = start.1;
+            let joined: String = pieces
+                .iter()
+                .filter(|d| d.1 == x && d.2 >= start.2 && d.2 <= start.2 + 90.0)
+                .map(|d| d.0.trim())
+                .collect();
+            if !joined.contains(url) {
+                cut.push(format!("not whole at {x}: {joined}"));
+            }
+        }
+        for d in pieces {
+            if d.1 + d.0.chars().count() as f64 * M.cw > w - 24.0 {
+                cut.push(format!("past the edge at {}: {}", d.1, d.0));
+            }
+        }
     }
     cut
+}
+
+/// A long value in the lit row's pane at full screen: a saved password's account and server, an address. What the pane
+/// draws of it, line by line (the designer, 2026-12-25: the pane cut what the page wrapped).
+pub fn pane_value_at_1920(value: &str) -> Vec<String> {
+    let (w, h) = (1920.0, 1080.0);
+    let rows = serde_json::json!({"title": "printers", "rows": [
+        {"id": "x:entry", "sign": "blank", "text": "mail", "columns": [value], "tool": {"name": "printers_test", "arguments": {}}, "more": []},
+        {"id": "x:other", "sign": "blank", "text": "other", "columns": ["1"], "tool": {"name": "printers_test", "arguments": {}}, "more": []}]});
+    let mut a = settings(&[("printers", rows)]);
+    a.pane_fits = scene::splits(&M, w);
+    a.wide = scene::wide(&M, w);
+    a.wide3 = scene::wide3(&M, w);
+    open(&mut a, "printing");
+    light(&mut a, "x:entry");
+    a.size = scene::size(&a, &M, w, h);
+    let s = scene::build(&a, &nord(), &M, w, h, &[]);
+    words(&s).into_iter().filter(|d| d.1 > 1400.0 && d.2 < 300.0).map(|d| d.0).collect::<Vec<_>>()
 }

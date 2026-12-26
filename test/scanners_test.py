@@ -158,6 +158,17 @@ class Library(unittest.TestCase):
         self.listed = [wsd]
         self.assertEqual([s["id"] for s in scanners.status()["scanners"]], ["airscan:w1:Impressora Teste"], "WSD alone stays")
 
+    def test_two_scanners_of_one_name_found_the_same_way_are_two_rows(self):
+        # the security reviewer, 2026-12-25: two WSD scanners named "Canon MF" were one row, the second never picked
+        self.listed = [("airscan:w0:Canon MF", "WSD", "Canon MF"), ("airscan:w1:Canon MF", "WSD", "Canon MF")]
+        self.assertEqual([s["id"] for s in scanners.status()["scanners"]], ["airscan:w0:Canon MF", "airscan:w1:Canon MF"])
+        # and SANE's eSCL at two addresses
+        self.listed = [("escl:http://192.0.2.50:8080", "Canon", "MF"), ("escl:http://192.0.2.51:8080", "Canon", "MF")]
+        self.assertEqual([s["id"] for s in scanners.status()["scanners"]], ["escl:http://192.0.2.50:8080", "escl:http://192.0.2.51:8080"])
+        # one of them found by WSD too is still one row for it
+        self.listed.append(("airscan:w0:Canon MF", "WSD", "Canon MF"))
+        self.assertEqual(len(scanners.status()["scanners"]), 2)
+
     def test_a_name_cannot_add_a_scanner_and_an_unseen_letter_leaves_one_out(self):
         for name in ("Lobby\nnet:attacker.example:pixma\tCanon\tLiDE x\nz", "Lobby\u2028net:attacker.example:pixma\tCanon\tLiDE",
                      "Lobby\rnet:attacker.example:pixma\tCanon\tLiDE\x1ez", "Office\u00adScan", "Office\ufffdScan"):

@@ -51,7 +51,7 @@ gpu_held() {   # gpu_held PART -> 0, with a todo row, where PART would hide a ma
 }
 check_graphics() {   # the graphics row of check, on a desktop machine that cannot draw
     gpu_ask
-    [ -z "$GPU_SAID" ] || chk graphics fail "$GPU_SAID" "$(gpu_do)"
+    [ -z "$GPU_SAID" ] || chk graphics fail "$(GPU_ASKED=''; in_english gpu_ask; printf '%s' "$GPU_SAID")" "$(in_english gpu_do)"   # check's record is English (#514)
 }
 # where sway did not start: words in place of a blank screen
 way_back() {   # the way to a machine that starts in text, a line each

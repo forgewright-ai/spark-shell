@@ -343,6 +343,27 @@ class Printers(unittest.TestCase):
         self.assertEqual([p["name"] for p in printers.discover()["printers"]], ["Impressora Teste", "Sala"])
         self.assertNotIn("at", printers.discover()["printers"][1], "no numeric way in: none, never a guess")
 
+    def test_a_usb_printer_and_a_network_printer_of_one_model_are_two_rows(self):
+        # the security reviewer, 2026-12-25: a USB printer was hidden when another of its model was on the network
+        model = "Brother HL-L2350DW series"
+        self.s["devices"] = [
+            {"uri": "usb://Brother/HL-L2350DW%20series?serial=E78123A1N", "class": "direct", "info": model, "make-and-model": model},
+            {"uri": "dnssd://Brother%20HL-L2350DW%20series._ipp._tcp.local/?uuid=e3248000-80ce-11db-8000-30055c773bcf",
+             "class": "network", "info": model, "make-and-model": model}]
+        listed = printers.discover()["printers"]
+        self.assertEqual(sorted(p["kind"] for p in listed), ["network", "usb"])
+        # the same printer on USB and the network, its serial in both, is one row
+        self.s["devices"][1]["uri"] += "&serial=E78123A1N"
+        self.assertEqual(len(printers.discover()["printers"]), 1)
+        # one network printer found by IPP and by its raw port is still one row
+        self.s["devices"] = [self.s["devices"][1], {"uri": "socket://192.0.2.60:9100", "class": "network", "info": model, "make-and-model": model}]
+        self.assertEqual([p["kind"] for p in printers.discover()["printers"]], ["network"])
+        # an address with a bracket no URL parser takes is listed with the others, never ends the list
+        odd = {"uri": "dnssd://HP%20LaserJet%20[3F2A1B]._ipp._tcp.local/", "class": "network", "info": "HP LaserJet [3F2A1B]",
+               "make-and-model": "HP LaserJet Pro"}
+        self.s["devices"] = [odd] + self.s["devices"]
+        self.assertEqual(sorted(p["name"] for p in printers.discover()["printers"]), sorted(["HP LaserJet [3F2A1B]", model]))
+
     def test_addresses_a_person_types(self):
         self.assertEqual(printers.address("printer.local"), "ipp://printer.local/ipp/print")
         self.assertEqual(printers.address("192.0.2.20"), "ipp://192.0.2.20/ipp/print")

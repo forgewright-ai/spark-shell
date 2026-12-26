@@ -359,6 +359,11 @@ fn about_is_whole_at_600_wide() {
     portuguese();
     let cut = network::about_cut_at_600();
     assert!(cut.is_empty(), "{cut:?}");
+    // and the lit row's pane at full screen, turned too
+    for (w, h) in [(1920.0, 1080.0), (1200.0, 1920.0)] {
+        let cut = network::about_cut(w, h);
+        assert!(cut.is_empty(), "{w}x{h}: {cut:?}");
+    }
 }
 
 /// Power's battery facts stand at a row's pitch, each value whole on its line.

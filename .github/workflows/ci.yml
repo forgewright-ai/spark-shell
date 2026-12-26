@@ -261,7 +261,7 @@ jobs:
     # the suite's own cut (25) plus the glyph checks and setup: a slow runner on 2026-12-09 spent 17 to 18 minutes in the
     # suite; the savers, 7 more then, are their own job since 2026-12-19
     timeout-minutes: 32
-    # its parts in two runners, the tests after the suite with the short half: eight parts on one runner's four processors
+    # its parts in three runners, the tests after the suite with the short half: eight parts on one runner's four processors
     # and the tests after them were half of a run's length (2026-12-25, run 51796318557)
     strategy:
       fail-fast: false
@@ -269,7 +269,9 @@ jobs:
         include:
           - parts: base layout console bar
             more: 'yes'
-          - parts: screen providers theme art state
+          - parts: screen providers dialog
+            more: ''
+          - parts: theme art state
             more: ''
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
@@ -287,7 +289,7 @@ jobs:
         run: |
           git fetch -q --no-tags --depth=1 origin tag v0.236.1
           [ "$(git rev-parse 'v0.236.1^{commit}')" = 1ed8cd0ce4235f2943186fe55b133bd9bf7dc185 ] || { echo "::error::v0.236.1 is not the commit it was"; exit 1; }
-      - name: the suite in a throwaway HOME, its half of the parts
+      - name: the suite in a throwaway HOME, its share of the parts
         env:
           PARTS: ${{ matrix.parts }}
           MORE: ${{ matrix.more }}
@@ -328,10 +330,19 @@ jobs:
       - name: the three releases the hand-back's fixture is checked against
         run: git fetch --no-tags --depth=1 origin tag v0.235 tag v0.235.1 tag v0.235.2
       - name: the idle screen's savers
-        timeout-minutes: 14   # 7:45 at v0.237, 9:59 when the 10-minute limit cut it, about 9:15 now with 90 s of new cases; a hang here is named here, not as the job's whole time
+        timeout-minutes: 14   # one after another they took 11:44 at v0.239, and a slow runner was cut here at 14:00 (run 51865490800); four at a time, the longest five first, about 4 minutes on four cores, as long as display_test. A hang is named by what is still on
         env:
           SPARK_SHELL_RELEASE_TAGS: '1'   # mozilla_hand_back_test fails, not skips, without the tags fetched above
         run: |
+          python3 -I test/several.py   # its own cases
+          # a file added here says the job's new time in its PR; one over a minute goes to the top
+          python3 -I test/several.py 4 <<'TESTS'
+          python3 -I test/steps_test.py -v   # each case by name
+          python3 -I test/display_test.py
+          python3 -I test/network_controls_test.py
+          python3 -I test/sound_test.py
+          python3 -I test/home_controls_test.py
+          python3 -I test/printers_test.py
           python3 -I test/saver_test.py
           python3 -I test/battery_test.py
           python3 -I test/cleanup_test.py
@@ -339,7 +350,6 @@ jobs:
           python3 -I test/micro_hand_back_test.py
           python3 -I test/session_lang_test.py
           python3 -I test/mpv_test.py
-          python3 -I test/printers_test.py
           python3 -I test/system_controls_test.py -v   # group four's pages, each case by name
           python3 -I test/scanners_test.py
           python3 -I test/storage_test.py -v   # each test by name, so a new one shows its own ok line
@@ -362,11 +372,6 @@ jobs:
           python3 -I test/firewall_service_test.py
           python3 -I test/firewall_cli_test.py
           python3 -I test/authorization_test.py
-          python3 -I test/display_test.py
-          python3 -I test/sound_test.py
-          python3 -I test/home_controls_test.py
-          python3 -I test/network_controls_test.py
-          python3 -I test/steps_test.py -v   # each case by name
           python3 -I test/layout_test.py
           python3 -I test/home_test.py
           python3 -I test/wifi_test.py
@@ -389,6 +394,7 @@ jobs:
           python3 -I test/wifi_iwd_test.py
           python3 -I test/notifications_test.py
           python3 -I test/clipboard_test.py
+          TESTS
   debian:
     # the same suite on Debian itself, where distro/debian.env's names are
     # looked up. The privacy and ascii gates ran once, on linux.
@@ -405,7 +411,7 @@ jobs:
         include:
           - parts: base layout console bar
             more: 'yes'
-          - parts: screen providers theme art state
+          - parts: screen providers dialog theme art state
             more: ''
     steps:
       - run: apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 git shellcheck diffutils jq openssh-client curl >/dev/null   # jq: a desk reads the model's answer with it; ssh-keygen: a release tag's signature
@@ -438,7 +444,7 @@ jobs:
     runs-on: ubuntu-latest
     container: mirror.gcr.io/library/ubuntu:26.04@sha256:6a06111c3b0a8600feadb270aec771dc239bf407b25625f93f44ab00e11f4d3c   # a stable release: pinned, bump the digest with a point release
     timeout-minutes: 32   # the suite cuts itself at 25 (1500 s): slow runners took it to 19 to 21 minutes on 2026-12-09
-    # its parts in two runners, the tests after the suite with the short half: eight parts on one runner's four processors
+    # its parts in three runners, the tests after the suite with the short half: eight parts on one runner's four processors
     # and the tests after them were half of a run's length (2026-12-25, run 51796318557)
     strategy:
       fail-fast: false
@@ -446,7 +452,9 @@ jobs:
         include:
           - parts: base layout console bar
             more: 'yes'
-          - parts: screen providers theme art state
+          - parts: screen providers dialog
+            more: ''
+          - parts: theme art state
             more: ''
     steps:
       - run: printf 'http://azure.archive.ubuntu.com/ubuntu/\tpriority:1\nhttp://mirrors.edge.kernel.org/ubuntu/\tpriority:2\nhttp://archive.ubuntu.com/ubuntu/\tpriority:3\n' > /etc/apt/mirrors.txt && sed -i -E 's|^(URIs:) .*|\1 mirror+file:/etc/apt/mirrors.txt|' /etc/apt/sources.list.d/ubuntu.sources && apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 update -qq && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq python3 git shellcheck diffutils jq openssh-client curl sudo >/dev/null   # sudo: the image has none, and 26.04's is sudo-rs
@@ -460,7 +468,7 @@ jobs:
           persist-credentials: false
       - name: every package name of distro/debian.env exists on Ubuntu 26.04 (nothing installed)
         run: apt-cache show $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p; s/^PKG_DISCOVERY=//p;' distro/debian.env) >/dev/null
-      - name: the suite in a throwaway HOME, its half of the parts
+      - name: the suite in a throwaway HOME, its share of the parts
         env:
           PARTS: ${{ matrix.parts }}
           MORE: ${{ matrix.more }}
@@ -488,7 +496,7 @@ jobs:
         include:
           - parts: base layout console bar
             more: ''
-          - parts: screen providers
+          - parts: screen providers dialog
             more: ''
           - parts: theme art state
             more: ''
@@ -530,7 +538,7 @@ jobs:
         include:
           - parts: base layout console bar
             more: 'yes'
-          - parts: screen providers theme art state
+          - parts: screen providers dialog theme art state
             more: ''
     steps:
       # the image asks repo-default.voidlinux.org, which maps to any Tier 1
@@ -583,7 +591,7 @@ jobs:
         include:
           - parts: base layout console bar
             more: ''
-          - parts: screen providers
+          - parts: screen providers dialog
             more: ''
           - parts: theme art state
             more: ''
@@ -630,7 +638,7 @@ jobs:
         include:
           - parts: base layout console bar
             more: ''
-          - parts: screen providers
+          - parts: screen providers dialog
             more: ''
           - parts: theme art state
             more: ''
@@ -981,7 +989,8 @@ jobs:
             image: opensuse/tumbleweed:latest   # zizmor: ignore[unpinned-images] a rolling distro
             # a rolling distro: the image is one snapshot, the repository another, and foot's terminfo refused to meet the image's terminfo-base until zypper dup put the two on one snapshot (what spark's distro file says of Tumbleweed)
             # the packages from the origin, as the opensuse job's: the mirrors served half-synced metadata (2026-11-24)
-            prep: sed -i 's|https\?://download\.opensuse\.org|https://downloadcontent.opensuse.org|' /etc/zypp/repos.d/*.repo; for f in /etc/zypp/repos.d/*.repo; do if grep -q 'codecs\.opensuse\.org' "$f"; then sed -i 's/^enabled=1/enabled=0/' "$f"; fi; done; for f in /etc/zypp/repos.d/*.repo; do a=$(sed -n 's/^\[\(.*\)\]$/\1/p' "$f" | head -1); if [ "$a" != repo-oss ] && grep -q '^enabled=1' "$f" && ! zypper --non-interactive refresh "$a" >/dev/null 2>&1; then echo "prep - $a does not answer, off for this run"; sed -i 's/^enabled=1/enabled=0/' "$f"; fi; done; zypper --non-interactive refresh >/dev/null; zypper --non-interactive dup >/dev/null; zypper --non-interactive install git jq diffutils findutils gawk tar gzip libstdc++6 shadow
+            # and three tries, as that job's: the origin too was once caught mid-update, its signature not its list's (2026-12-25)
+            prep: sed -i 's|https\?://download\.opensuse\.org|https://downloadcontent.opensuse.org|' /etc/zypp/repos.d/*.repo; for f in /etc/zypp/repos.d/*.repo; do if grep -q 'codecs\.opensuse\.org' "$f"; then sed -i 's/^enabled=1/enabled=0/' "$f"; fi; done; for f in /etc/zypp/repos.d/*.repo; do a=$(sed -n 's/^\[\(.*\)\]$/\1/p' "$f" | head -1); if [ "$a" != repo-oss ] && grep -q '^enabled=1' "$f" && ! zypper --non-interactive refresh "$a" >/dev/null 2>&1; then echo "prep - $a does not answer, off for this run"; sed -i 's/^enabled=1/enabled=0/' "$f"; fi; done; for i in 1 2 3; do zypper --non-interactive refresh >/dev/null && zypper --non-interactive dup >/dev/null && zypper --non-interactive install git jq diffutils findutils gawk tar gzip libstdc++6 shadow && break; [ "$i" -lt 3 ] && sleep 30 || exit 1; done
             install: zypper --non-interactive --quiet install
             proof: dbus-1-daemon keepassxc qt6-wayland
     container: *desktop_container
@@ -1093,7 +1102,7 @@ jobs:
             more: ''
           - parts: providers theme
             more: ''
-          - parts: art state
+          - parts: dialog art state
             more: ''
           - parts: ''   # the tests after the suite, 5 to 7 minutes: behind the longest parts they were a run's end
             more: 'yes'

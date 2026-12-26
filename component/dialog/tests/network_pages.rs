@@ -375,3 +375,19 @@ fn on_the_add_page_the_air_comes_after_the_line_under_the_switch() {
     assert!((under - switch - pitch).abs() < 1.0, "right under the switch: {switch} {under}");
     assert!(address - under > pitch + 1.0, "air after the line: {under} {address}");
 }
+
+/// A long value in the lit row's pane at full screen stands whole over the lines it takes: an account and its server,
+/// an address with no space to break at (the designer, 2026-12-25).
+#[test]
+fn a_long_value_in_the_pane_is_whole() {
+    for value in [
+        "ada.lovelace at the mail account \u{b7} imap.mail.example-provider.org",
+        "https://printers.example.org/ipp/print/office-laser-second-floor",
+    ] {
+        let pane = network::pane_value_at_1920(value);
+        let joined: String = pane.iter().map(|l| l.trim()).collect::<Vec<_>>().join(" ");
+        let squeezed: String = joined.split_whitespace().collect();
+        assert!(squeezed.contains(&value.split_whitespace().collect::<String>()), "{pane:?}");
+        assert!(!joined.contains('\u{2026}'), "{pane:?}");
+    }
+}

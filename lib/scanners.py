@@ -121,7 +121,8 @@ def listed():
     found = [item for item in found
              if not (item["id"].startswith("escl:") and any(n.startswith(item["name"].lower()) for n in airscan))]
     # one network scanner found by more than one way (airscan's eSCL and WSD, SANE's own eSCL) is one row: eSCL
-    # first (a Debian VM, 2026-12-25, listed one test scanner three times)
+    # first (a Debian VM, 2026-12-25, listed one test scanner three times); every scanner the best way finds stays,
+    # as two of one name found the same way are two scanners
     def way(item):
         d = item["id"]
         return 0 if d.startswith("airscan:e") else 1 if d.startswith("escl:") else 2 if d.startswith("airscan:") else None
@@ -129,9 +130,8 @@ def listed():
     for item in found:
         if way(item) is not None:
             key = item["name"].lower()
-            if key not in best or way(item) < way(best[key]):
-                best[key] = item
-    found = [item for item in found if way(item) is None or best[item["name"].lower()] is item]
+            best[key] = min(best.get(key, way(item)), way(item))
+    found = [item for item in found if way(item) is None or best[item["name"].lower()] == way(item)]
     return found
 
 

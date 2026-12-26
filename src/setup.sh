@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- setup: on, off, status and check
 # sets: LAYOUT_SEEN LETTERS_AWK SEEN
-# reads: APPS CONFIG CONFIG_DIR DESKTOP_RENDERED DIALOG_BIN DIALOG_URL DISTRO FAMILIES_SAID LAYOUTS_DIR LOGIN_ETC LOGIN_LOCALE MICRO_RENDERED MODE NEON NEON_OLD NEON_SIZE NEON_VERSION OS PKG_GUARD PLAN_SHOWN PM PROGRAMS_SIZE PROVIDE_SECTIONS RENDERED REPO SCREENS_CONF SEMANTIC_MODEL SEMANTIC_SIZE SPARK_CONFIG_DIR TERM_NAME THEME_ENV TMP VOICE_SIZE WM_NAME YES
+# reads: APPS CONFIG CONFIG_DIR DESKTOP_RENDERED DIALOG_BIN DIALOG_URL DISTRO FAMILIES_SAID LANG_FN LAYOUTS_DIR LOGIN_ETC LOGIN_LOCALE MICRO_RENDERED MODE NEON NEON_OLD NEON_SIZE NEON_VERSION OS PKG_GUARD PLAN_SHOWN PM PROGRAMS_SIZE PROVIDE_SECTIONS RENDERED REPO SCREENS_CONF SEMANTIC_MODEL SEMANTIC_SIZE SPARK_CONFIG_DIR TERM_NAME THEME_ENV TMP VOICE_SIZE WM_NAME YES
 # `on` is the terminal seat, `on desktop` the seat and the desktop; `off
 # desktop` takes the desktop back, `off` everything. The nouns are desktop
 # and login; any other word is refused before a thing is touched.
@@ -50,6 +50,7 @@ row_wrap() {   # row_wrap HEAD COLUMN WORDS... -- HEAD, its words from COLUMN on
 }
 warn_wrap() {   # warn_wrap LABEL WORDS... -- one row of a list, its words at column 2 + WARN_W (13 unless the list set it: label_width)
     _l=$1; shift
+    if [ -n "${LANG_FN:-}" ]; then _lgt="part|$_l"; ! _tr "$_lgt" || _l=$_lgt; fi   # the label in the person's language, as a row says it (#514)
     row_wrap "  $_l" $((2 + ${WARN_W:-13})) "$@"
 }
 on_warning_fetches() {   # the rows of what on desktop fetches besides the packages, each with its size, then what they come to: no download is a surprise
@@ -208,11 +209,11 @@ cmd_on() {   # cmd_on [desktop|login|terminal]
     plan_step "$(plan_system_said)"
     if desktop_wanted; then desktop_root_apply; fi
     old_greetd_off   # the login screen, handed back to getty
-    if login_wanted; then login_screen_apply; else login_screen_off; fi
+    if login_wanted; then login_screen_apply; elif config_chose LOGIN; then login_screen_off; fi   # never chosen here: the computer's login screen stays as it is
     # spark-shell on PATH, so the prompt can call it
     link_one "$REPO/spark-shell" "$HOME/.local/bin/spark-shell"
     loud && printf '\n== console\n'
-    if [ "$THEME" = none ]; then palette_off all; fi
+    if [ "$THEME" = none ]; then palette_off on; fi
     console_apply
     if desktop_wanted; then
         loud && printf '\n== desktop\n'
@@ -639,17 +640,30 @@ cmd_status() {
     status_next
 }
 
-cmd_check() {   # the setup's tests, a line each, kept for system's check
-    { cmd_check_lines; echo $? > "$TMP/check.rc"; } | tee "$TMP/check.out"
+cmd_check() {   # the setup's tests, a line each in the person's language; their record, in English, kept for system's check, and the exit read from it (#514)
+    : > "$TMP/check.out"; rm -f "$TMP/check.rc"
+    { cmd_check_lines; echo $? > "$TMP/check.rc"; } | cat   # a subshell, as before: a check that ends the shell (set -e, exit) ends it alone and the record is still kept. The exit is never the pipe's: it is read below
     [ ! -s "$TMP/check.out" ] || system_check_keep "$TMP/check.out"
-    return "$(cat "$TMP/check.rc" 2>/dev/null || echo 1)"
+    if [ -s "$TMP/check.rc" ] && ! grep -q '^FAIL ' "$TMP/check.out"; then return 0; fi
+    return 1
 }
-chk() {   # chk NAME ok|warn|fail DETAIL [REMEDY] -- a check's row; a warn names its remedy and does not fail
-    case $2 in
-        ok) printf 'ok     %-12s %s\n' "$1" "$3" ;;
-        warn) printf 'warn   %-12s %s -- %s\n' "$1" "$3" "${4:-}" ;;
-        *) printf 'FAIL   %-12s %s -- %s\n' "$1" "$3" "${4:-}"; fails=$((fails + 1)) ;;
-    esac
+# shellcheck disable=SC2059   # with -t the detail is a catalog message, its format: the catalog check holds its placeholders
+chk() {   # chk [-t] NAME ok|warn|fail DETAIL [REMEDY [ARG...]] -- a check's row; a warn names its remedy and does not fail. The
+    # record ($TMP/check.out, which system's check reads: the status word, the name, "na (", " -- " and the remedy) stays
+    # English; the screen says the status word and the name in the person's language, and with -t the detail too, a
+    # format the ARGs fill. The remedy, a command, is never translated (#514)
+    _ckt=''; [ "$1" != -t ] || { _ckt=1; shift; }
+    _ckn=$1; _cks=$2; _ckd=$3; _ckr=${4:-}; shift 3; [ $# -eq 0 ] || shift
+    case $_cks in ok) _ckk=ok ;; warn) _ckk=warn ;; *) _ckk=FAIL; fails=$((fails + 1)) ;; esac
+    _ckw=$_ckd
+    if [ -n "$_ckt" ]; then
+        [ $# -eq 0 ] || _ckd=$(printf "$_ckd" "$@")
+        _ckw=$(tl "$_ckw" "$@")
+    fi
+    case $_ckk in ok) _ckx='' ;; *) _ckx=" -- $_ckr" ;; esac
+    printf '%-6s %-12s %s%s\n' "$_ckk" "$_ckn" "$_ckd" "$_ckx" >> "$TMP/check.out"
+    if [ -z "${LANG_FN:-}" ]; then printf '%-6s %-12s %s%s\n' "$_ckk" "$_ckn" "$_ckw" "$_ckx"
+    else row_said "$_ckk" "$_ckn"; printf '%s %s %s%s\n' "$_rsk" "$_rsl" "$_ckw" "$_ckx"; fi
 }
 cmd_check_lines() {   # the checks, a row each; false when one fails
     config_load
@@ -708,7 +722,7 @@ check_look() {   # render freshness: what on would write vs what is on disk
         render_sed "$EXPR" "$REPO/template/$rel" > "$TMP/chk"
         cmp -s "$TMP/chk" "$HOME/$rel" || stale="$stale $rel"
     done
-    [ -z "$stale" ] && chk look ok "the settings files match the palette" || chk look fail "$(tl 'out of date:%s' "$stale")" "spark-shell on"
+    [ -z "$stale" ] && chk look ok "the settings files match the palette" || chk -t look fail 'out of date:%s' "spark-shell on" "$stale"
 }
 check_desktop() {   # the desktop's tools and rendered files, the seat, the font
     if [ "$OS" = Darwin ]; then chk desktop ok "na (macOS)"
@@ -727,7 +741,7 @@ check_desktop() {   # the desktop's tools and rendered files, the seat, the font
             cmp -s "$TMP/chk" "$HOME/$rel" || stale="$stale $rel"
         done
         if [ -n "$render_failed" ]; then chk desktop fail "cannot render:$render_failed" "check python3 and desktop-keys.json"
-        elif [ -n "$stale" ]; then chk desktop fail "$(tl 'out of date:%s' "$stale")" "spark-shell on"
+        elif [ -n "$stale" ]; then chk -t desktop fail 'out of date:%s' "spark-shell on" "$stale"
         elif ! command -v jq >/dev/null 2>&1; then chk desktop fail "jq is missing (a layout reads the model's answer with it)" "spark-shell on"
         elif seat_needed && ! seatd_on; then chk desktop fail "seatd does not start at boot (Void has no logind)" "spark-shell on desktop"
         elif seat_needed && ! in_group _seatd "$(id -un)"; then chk desktop fail "$(id -un) is not in the _seatd group" "spark-shell on desktop"
@@ -772,10 +786,10 @@ check_login() {   # the login screen takes tty1 at boot
     elif ! greetd_here; then chk login fail "greetd is not installed" "spark-shell on login"
     else
         login_render; _f=$(login_files_differ); _lu=''
-        if [ -e "$TMP/login/sudoers.unread" ]; then _lg=$_f; _f=''; for _lw in $_lg; do [ "$_lw" = sudoers ] || _f="$_f $_lw"; done; _lu="; $(tl 'the sudoers file was not read')"; fi   # sudo asks a password to read it (#494)
-        if [ -n "$_f" ]; then chk login fail "$(tl 'out of date:%s' "$_f")" "spark-shell on login"
+        if [ -e "$TMP/login/sudoers.unread" ]; then _lg=$_f; _f=''; for _lw in $_lg; do [ "$_lw" = sudoers ] || _f="$_f $_lw"; done; _lu="; $(in_english tl 'the sudoers file was not read')"; fi   # sudo asks a password to read it (#494); check's record is English (#514)
+        if [ -n "$_f" ]; then chk -t login fail 'out of date:%s' "spark-shell on login" "$_f"
         elif ! login_switched; then chk login fail "the login screen does not take tty1 at boot" "spark-shell on login"
-        elif _lt=$(login_target) && [ -n "$_lt" ] && [ "$_lt" != graphical.target ]; then chk login fail "$(tl 'the login screen starts with graphical.target, and the default target is %s' "$_lt")" "spark-shell on login"
+        elif _lt=$(login_target) && [ -n "$_lt" ] && [ "$_lt" != graphical.target ]; then chk -t login fail 'the login screen starts with graphical.target, and the default target is %s' "spark-shell on login" "$_lt"
         elif [ "$DISTRO" = void ] && ! in_group _seatd "$LOGIN_ACCOUNT"; then chk login fail "$LOGIN_ACCOUNT is not in the _seatd group" "spark-shell on login"
         elif login_locale_lost; then chk login warn "the desktop starts without the language of the system: nothing in greetd's PAM stack reads /$LOGIN_LOCALE" "spark-shell on login"
         else chk login ok "the login screen takes tty1 at boot, tty2 keeps the console login$_lu"; fi
