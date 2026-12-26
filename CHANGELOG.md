@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.241
 
 - Wi-fi with nothing holding its radio has the step set up wi-fi, on
   Debian alone for now. The row install NetworkManager is gone, and the
