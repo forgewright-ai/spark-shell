@@ -4484,6 +4484,12 @@ out=$(L quiet boot on --yes 2>&1 || :)
     && grep -qx "grub2-mkconfig --no-grubenv-update -o $H/root/boot/grub2/grub.cfg" "$H/log" && grep -qx "dracut -f $H/root/boot/initramfs-$_kv.img $_kv" "$H/log" \
     && [ -x "$H/root/etc/grub.d/99_spark_shell_quiet" ] && ! grep -q color "$H/root/etc/grub.d/99_spark_shell_quiet" && [ "$(qrow)" = "ok     quiet        login loud, boot quiet, the boot screen" ] \
     && ok "boot_screen_on (Fedora, grubby): only words whose name no entry has (the person's loglevel=7 and Fedora's quiet kept), recorded first, no line in /etc/default/grub, grub2-mkconfig --no-grubenv-update, dracut by the image's name" || bad "boot screen on (Fedora)" "$out $(cat "$H/log") $(cat "$H/root/boot/loader/entries/b.conf")"
+# Fedora's record names only the words this account added. With all the words in place, B adds none.
+HB=$H/second; mkdir -p "$HB/.config/spark-shell"; echo QUIET_BOOT=yes > "$HB/.config/spark-shell/config"
+_fbefore=$(root_sums); : > "$H/log"; out=$(LPB on --yes); _fq=$(LPB check)
+[ -z "$(tools_run)" ] && [ "$_fbefore" = "$(root_sums)" ] && ! grep -q '^BOOT_SCREEN=' "$HB/.config/spark-shell/config" \
+    && printf '%s\n' "$_fq" | grep -q '^ok .*quiet .*boot quiet, the boot screen' \
+    && ok "on in a second account keeps Fedora's boot screen without rebuilding" || bad "Fedora second account" "$out $(tools_run) $(printf '%s\n' "$_fq" | grep quiet)"
 : > "$H/log"; L quiet boot off >/dev/null 2>&1 || :
 [ "$(root_sums)" = "$_b0" ] && [ ! -e "$H/root/etc/kernel/cmdline" ] && [ ! -e "$kw" ] && grep -qx 'grubby --update-kernel=ALL --remove-args=splash systemd.show_status=false udev.log_level=3 fbcon=nodefer' "$H/log" \
     && grep -q 'rhgb quiet loglevel=7$' "$H/root/boot/loader/entries/b.conf" && [ ! -e "$sd" ] \

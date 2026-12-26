@@ -1091,6 +1091,11 @@ screen_apply() {   # screen_apply SHAPE -- quiet boot's new form, whole; false w
     GRUB_PART_ROOT=1
     # read again with root: a part only root reads (Fedora's /etc/grub.d) as wanted, so nothing changes
     _shave=$(screen_whole "$1") || _shave=''
+    # Fedora records what this account added. If the screen is whole and
+    # grubby has nothing to add, keep the same empty record as fedora_put.
+    if [ "$1" = fedora ] && [ -n "$_shave" ] && [ ! -f "$KERNEL_WORDS" ] && ! config_chose BOOT_SCREEN && [ -z "$(fedora_new_words)" ]; then
+        mkdir_private "$STATE_DIR"; echo > "$KERNEL_WORDS"
+    fi
     if boot_quiet "$1" && [ -n "$_shave" ] && [ "${_shave#* }" = "$_swords" ] && ! pending_has grub && ! pending_has image; then
         changes=$((changes - 1)); crypt_seen_put; ok quiet "$(tl 'boot: the boot screen, menu hidden, a quiet kernel line')"; return 0
     fi
