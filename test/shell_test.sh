@@ -3726,7 +3726,7 @@ _b0=$(root_sums); _f0=$(root_files)
 out=$(L quiet boot on --yes 2>&1 || :)
 _want="$(printf '%s\n' "$_f0" './etc/default/grub.d/zz-spark-shell-quiet.cfg' './etc/grub.d/99_spark_shell_quiet' './etc/initramfs-tools/conf.d/zz-spark-shell-quiet' \
     './etc/plymouth/plymouthd.conf.spark-shell-orig' './etc/default/grub.d/zz-spark-shell-quiet-cursor.cfg' './etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-cursor.conf' \
-    "$(for _w in spark-shell-quiet.plymouth entry.png bullet.png lock.png throbber-0001.png; do echo "./usr/share/plymouth/themes/spark-shell-quiet/$_w"; done)" | LC_ALL=C sort)"
+    './etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-status.conf' "$(for _w in spark-shell-quiet.plymouth entry.png bullet.png lock.png throbber-0001.png; do echo "./usr/share/plymouth/themes/spark-shell-quiet/$_w"; done)" | LC_ALL=C sort)"
 [ "$(root_files)" = "$_want" ] && [ "$(cat "$H/root/etc/plymouth/plymouthd.conf")" = "$(printf '[Daemon]\n# the distro theme\nTheme=spark-shell-quiet\nShowDelay=0')" ] \
     && [ "$(grep -E '^(update-initramfs|update-grub)' "$H/log" | paste -sd, -)" = 'update-initramfs -u,update-grub' ] && grep -qx '### BEGIN /etc/grub.d/99_spark_shell_quiet ###' "$H/root/boot/grub/grub.cfg" \
     && sd_is en lock-unlock && grep -qx 'BOOT_SCREEN=yes' "$HOME/.config/spark-shell/config" && [ "$(printf '%s\n' "$out" | tail -1)" = 'The boot is quiet from the next boot.' ] \
@@ -4065,6 +4065,29 @@ screen_fixture; _b0=$(root_sums); L quiet boot on --yes >/dev/null 2>&1 || :
     && [ ! -e "$H/root/etc/initramfs-tools/scripts/panic/zz-spark-shell-quiet" ] \
     && L quiet boot off >/dev/null 2>&1 && [ "$(root_sums)" = "$_b0" ] && [ ! -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet-cursor.cfg" ] \
     && ok "boot screen cursor (Debian): the kernel word by a GRUB drop-in, written back to 1 when plymouth quits, no panic script with the switch off; off: every file byte for byte" || bad "boot screen cursor" "$(ls -R "$H/root/etc" 2>&1 | head -40)"
+# status lines off before the card (every systemd family): a drop-in of its own in plymouth-quit.service.d; gone at off
+_sl="ExecStartPre=-/bin/sh -c 'grep -qw systemd.show_status=false /proc/cmdline && timeout 2 plymouth --ping && /bin/kill -s RTMIN+21 1'"
+for _sf in screen_fixture alt_fixture arch_screen suse_screen fedora_screen; do
+    "$_sf"; _b0=$(root_sums); _so=$H/root/etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-status.conf
+    _sd=$(L quiet boot on --dry-run 2>&1 || :); L quiet boot on --yes >/dev/null 2>&1 || :
+    _sw=0; [ "$(cat "$_so" 2>/dev/null)" = "$(printf '[Service]\n%s' "$_sl")" ] || _sw=1
+    _sq=$(qrow); _sx=$(L quiet boot off --dry-run 2>&1 || :); L quiet boot off >/dev/null 2>&1 || :
+    [ "$_sw" = 0 ] && printf '%s\n' "$_sd" | grep -q '/etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-status.conf, ' \
+        && printf '%s\n' "$_sx" | grep -q 'zz-spark-shell-status.conf' && case $_sq in "ok "*"the boot screen"*) true ;; *) false ;; esac \
+        && [ ! -e "$_so" ] && [ "$(root_sums)" = "$_b0" ] \
+        && ok "boot screen status lines ($_sf): our drop-in, named in the dry run and the closing list, checked, gone at off" || bad "status drop-in $_sf" "$_sw $_sq // $_sd // $_sx"
+done
+screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :; rm -f "$H/root/etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-status.conf"
+case $(qrow) in "fail "*"the boot screen not whole"*) ok "boot screen status lines: check fails without our drop-in" ;; *) bad "status drop-in check" "$(qrow)" ;; esac
+L quiet boot off >/dev/null 2>&1 || :
+# the drop-in's command, played: sent with our word and plymouth answering; not without the word; not with plymouth gone
+_sp=$(tmpd); _sc=$(printf '%s\n' "$_sl" | sed "s/^ExecStartPre=-\/bin\/sh -c '//; s/'\$//; s|/proc/cmdline|$_sp/cmdline|; s|/bin/kill|$_sp/kill|")
+printf '#!/bin/sh\necho "kill $*" >> "%s/sent"\n' "$_sp" > "$_sp/kill"
+printf '#!/bin/sh\n[ -e "%s/up" ]\n' "$_sp" > "$_sp/plymouth"; printf '#!/bin/sh\nshift; exec "$@"\n' > "$_sp/timeout"; chmod +x "$_sp/kill" "$_sp/plymouth" "$_sp/timeout"
+st_run() { rm -f "$_sp/sent"; printf '%s\n' "$1" > "$_sp/cmdline"; if [ "$2" = up ]; then : > "$_sp/up"; else rm -f "$_sp/up"; fi; PATH=$_sp:$PATH sh -c "$_sc" 2>/dev/null || :; cat "$_sp/sent" 2>/dev/null || :; }
+[ "$(st_run 'ro quiet splash systemd.show_status=false' up)" = 'kill -s RTMIN+21 1' ] && [ -z "$(st_run 'ro quiet splash' up)" ] \
+    && [ -z "$(st_run 'ro systemd.show_status=falsey' up)" ] && [ -z "$(st_run 'ro quiet splash systemd.show_status=false' down)" ] \
+    && ok "boot screen status lines, played: sent with our word and plymouth answering; not without the word, not with plymouth gone" || bad "status command" "$_sc"
 # the panic script (Debian, Ubuntu with initramfs-tools), behind the switch the VM run turns on: it only prints, in the language of on
 screen_fixture pt_BR.UTF-8; switched_repo; _b0=$(root_sums); _pp=$H/root/etc/initramfs-tools/scripts/panic/zz-spark-shell-quiet
 _pd=$(LV quiet boot on --dry-run 2>&1 || :); LV quiet boot on --yes >/dev/null 2>&1 || :

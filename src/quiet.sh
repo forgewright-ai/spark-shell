@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --------------------------------------------------------- a quiet login
-# sets: ARCH_HOOKS ARCH_KNOWN BOOT_LOUD CMDLINE_DROPIN CRYPT_SEEN GETTY_CONF GRUB_DROPIN GRUB_FAILED_WAIT GRUB_OPEN GRUB_PART_ROOT GRUB_TEXT_BLACK KERNEL_MADE KERNEL_WORDS LOADER_CONF ON_UPDATE PLY_ALT PLY_CONF RC_LOCAL CURSOR_WORD CURSOR_BACK FAILED_START_SHOWN ERRS_MARK PANIC_SCRIPT SCREEN_DIR SCREEN_DISKS SCREEN_GRUB SCREEN_LEFT SCREEN_NAME UNAME_OFF
+# sets: ARCH_HOOKS ARCH_KNOWN BOOT_LOUD CMDLINE_DROPIN CRYPT_SEEN GETTY_CONF GRUB_DROPIN GRUB_FAILED_WAIT GRUB_OPEN GRUB_PART_ROOT GRUB_TEXT_BLACK KERNEL_MADE KERNEL_WORDS LOADER_CONF ON_UPDATE PLY_ALT PLY_CONF RC_LOCAL CURSOR_WORD CURSOR_BACK STATUS_OFF FAILED_START_SHOWN ERRS_MARK PANIC_SCRIPT SCREEN_DIR SCREEN_DISKS SCREEN_GRUB SCREEN_LEFT SCREEN_NAME UNAME_OFF
 # reads: CURSOR_ON DISTRO LOGIN_MARK MODE OS PM QUIET_MARK QUIET_WORDS REBUILD REPO ROOT SPLASH_MARK STATE_DIR TMP
 # A bare `login:`: /etc/motd empty, update-motd.d/10-uname not executable,
 # /etc/issue the cursor-on escape alone (a console that lost its cursor
@@ -613,9 +613,10 @@ screen_extras() {   # screen_extras FAMILY -> the family's own files the boot sc
         arch) [ -n "$(arch_hooks_have plymouth)" ] || echo "$ARCH_HOOKS" ;;   # plymouth in HOOKS, where it is not yet
         ubuntu) if ubuntu_dracut; then echo etc/dracut.conf.d/zz-spark-shell-quiet.conf; else echo etc/initramfs-tools/conf.d/zz-spark-shell-quiet; [ "$FAILED_START_SHOWN" != yes ] || echo "$PANIC_SCRIPT"; fi
             printf '%s\n' "$CURSOR_WORD" "$CURSOR_BACK" ;;
-        all) printf '%s\n' etc/initramfs-tools/conf.d/zz-spark-shell-quiet etc/dracut.conf.d/zz-spark-shell-quiet.conf "$ARCH_HOOKS" etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-quiet.conf "$CURSOR_WORD" "$CURSOR_BACK" "$PANIC_SCRIPT"; return 0 ;;
+        all) printf '%s\n' etc/initramfs-tools/conf.d/zz-spark-shell-quiet etc/dracut.conf.d/zz-spark-shell-quiet.conf "$ARCH_HOOKS" etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-quiet.conf "$CURSOR_WORD" "$CURSOR_BACK" "$STATUS_OFF" "$PANIC_SCRIPT"; return 0 ;;
     esac
     [ "$(init_shape)" != systemd ] || [ -z "$(ply_quit_line)" ] || echo etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-quiet.conf   # only where the distro's unit keeps the splash
+    [ "$(init_shape)" != systemd ] || echo "$STATUS_OFF"   # status lines off before plymouth lets go of the screen
 }
 ply_quit_line() {   # -> the distro's own plymouth-quit.service ExecStart line with --retain-splash taken out, when it has one; nothing when it
     # quits plainly or is not there. A splash kept with nothing graphical after it leaves tty1 black (no login screen, or one that failed)
@@ -629,6 +630,10 @@ ply_quit_line() {   # -> the distro's own plymouth-quit.service ExecStart line w
 # (before any login), by the kernel's own setting. Not on Void, Arch, openSUSE or Fedora: their kernel line has no drop-in folder
 CURSOR_WORD=etc/default/grub.d/zz-spark-shell-quiet-cursor.cfg
 CURSOR_BACK=etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-cursor.conf
+# plymouthd tells systemd to stop its status lines only after it let go of the screen, so a unit that ends in between
+# prints "[ OK ] Started ..." before the card. Sent sooner, on our quiet start alone (the word, and plymouth answering):
+# a start with the quiet words taken out keeps every line. /bin/kill by its path: dash's own kill has no RTMIN+21
+STATUS_OFF=etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-status.conf
 RC_LOCAL=etc/rc.local
 # Void: a failed start is black under the splash, as Void's own emergency_shell never quits plymouth. A marked block of ours in /etc/rc.conf
 # (inside runit/1) keeps what the start prints in a file of root's in /run and, at a failure, quits plymouth and prints its last lines before
@@ -733,6 +738,7 @@ screen_extra_text() {   # screen_extra_text PATH [LANG] -> its lines
         "$PANIC_SCRIPT") panic_text "${2:-en}" ;;
         "$CURSOR_WORD") echo 'GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT vt.global_cursor_default=0"' ;;
         "$CURSOR_BACK") printf '%s\n' '[Service]' "ExecStartPost=-/bin/sh -c 'echo 1 > /sys/module/vt/parameters/global_cursor_default'" ;;
+        "$STATUS_OFF") printf '%s\n' '[Service]' "ExecStartPre=-/bin/sh -c 'grep -qw systemd.show_status=false /proc/cmdline && timeout 2 plymouth --ping && /bin/kill -s RTMIN+21 1'" ;;
         */initramfs-tools/*) echo 'FRAMEBUFFER=y' ;;
         */dracut.conf.d/*) if [ "$(os_id)" = ubuntu ]; then ubuntu_dracut_text; else echo 'add_dracutmodules+=" plymouth "'; fi ;;
         */mkinitcpio.conf.d/*) arch_hooks_want ;;
