@@ -66,6 +66,8 @@ class FakeCups:
         s["calls"].append([program, *args])
         queues = s["queues"]
         if program == "lpstat":
+            if args == ["-l", "-p"] and s.pop("read_fails", False):
+                return 1, "", "lpstat: Bad file descriptor"
             if args == ["-l", "-p"]:
                 out = []
                 for name, q in queues.items():
@@ -76,7 +78,7 @@ class FakeCups:
                             "\tAlerts: " + (" ".join(q["alerts"]) or "none"), "\tLocation: " + q["location"]]
                 return (0, "\n".join(out) + "\n", "") if queues else (1, "", "lpstat: No destinations added.")
             if args == ["-d"]:
-                return 0, "system default destination: " + s["default"] + "\n", ""
+                return 0, ("system default destination: " + s["default"] if s["default"] else "no system default destination") + "\n", ""
             if args == ["-W", "not-completed", "-u"]:
                 return 0, "".join(job + " person 1024 today\n" for job in s["jobs"]), ""
             if args == ["-v"]:
@@ -109,6 +111,8 @@ class FakeCups:
         if program == "lpadmin":
             if not s["admin"]:
                 return 1, "", "lpadmin: Forbidden"
+            if args[:1] == ["-x"] and s.get("remove_fails"):
+                return 1, "", "lpadmin: Server busy"
             if args[:1] == ["-x"] and args[1] in queues:
                 del queues[args[1]]
                 return 0, "", ""
@@ -119,6 +123,9 @@ class FakeCups:
                 queues[args[1]] = {"enabled": True, "description": opts.get("-D", args[1]), "location": "", "alerts": [],
                                    "model": opts["-m"], "levels": [], "uri": opts["-v"], "shared": opts["-o"] != "printer-is-shared=false",
                                    "options": {"PageSize": [["Letter", "A4"], "Letter"]}}
+                if s.pop("enable_fails", False):   # the queue made, its enable refused: as CUPS can do
+                    return 1, "", "lpadmin: Unable to enable printer"
+                s["read_fails"] = s.pop("read_fails_after_add", False)
                 return 0, "", ""
         if program == "lp" and args[:1] == ["-d"] and args[1] in queues and args[2:4] == ["-t", "test page"] and os.path.isfile(args[4]):
             job = "%s-%d" % (args[1], s["next"])
@@ -235,6 +242,88 @@ class Printers(unittest.TestCase):
         with self.assertRaisesRegex(printers.Refused, "added already, as " + name):
             printers.add(DNSSD)
 
+    def test_a_failed_add_leaves_no_queue_and_a_second_try_works(self):
+        # a real Debian, 2026-12-25: the add failed and its queue stayed, so the next try was refused
+        for fail in ("enable_fails", "read_fails_after_add"):
+            with self.subTest(fail=fail):
+                before = set(self.s["queues"])
+                self.s[fail] = True
+                with self.assertRaises(printers.Refused) as said:
+                    printers.add("192.0.2.77")
+                self.assertEqual(set(self.s["queues"]), before, "no queue left")
+                self.assertNotIn("could not be removed", str(said.exception))
+                got = printers.add("192.0.2.77")
+                self.assertIn(got["name"], self.s["queues"])
+                printers.remove(got["name"])
+
+    def test_a_failed_add_says_when_its_queue_could_not_be_removed(self):
+        self.s["enable_fails"] = self.s["remove_fails"] = True
+        with self.assertRaisesRegex(printers.Refused, "; the queue 192_0_2_78 it made could not be removed"):
+            printers.add("192.0.2.78")
+
+    def test_an_add_that_made_no_queue_says_its_reason_alone(self):
+        # the security reviewer, 2026-12-25: a refused account read "the queue it made could not be removed", and there was none
+        for case in ("refused", "unreachable"):
+            with self.subTest(case=case):
+                self.s["calls"].clear()
+                if case == "refused":
+                    self.s["admin"] = False
+                    with self.assertRaises(printers.Refused) as said:
+                        printers.add("192.0.2.9")
+                    self.assertEqual(str(said.exception), printers.ADMIN)
+                    self.s["admin"] = True
+                else:
+                    with self.assertRaisesRegex(printers.Refused, "^the printer did not answer as a driverless printer; check that it is on, or add it from the list$"):
+                        printers.add("ipp://unreachable.local/ipp/print")
+                self.assertFalse(any(c[:2] == ["lpadmin", "-x"] for c in self.s["calls"]), "no queue was made, so none is removed")
+
+    def test_a_queue_there_before_the_add_is_never_removed(self):
+        before = dict(self.s["queues"])
+        name = next(iter(before))
+        with self.assertRaisesRegex(printers.Refused, "there already"):
+            printers.add("192.0.2.79", name=name)
+        self.assertEqual(set(self.s["queues"]), set(before))
+        self.assertFalse(any(c[:2] == ["lpadmin", "-x"] for c in self.s["calls"]), "no removal of a queue it did not make")
+
+    def test_one_printer_found_by_more_than_one_way_is_one_row_the_driverless_one(self):
+        # a Debian VM, 2026-12-25: lpinfo -l -v listed one network printer by dnssd's IPP, by its raw port and by the
+        # driverless backend; home showed it twice, "rede" and "rede, sem driver"
+        self.s["devices"] = [
+            {"uri": "dnssd://Impressora%20Teste._ipp._tcp.local/?uuid=6b2bd61f-0d2c-3f4e-a8f5-1e2d3c4b5a69", "class": "network",
+             "info": "Impressora Teste", "make-and-model": "Example Printer 1.0"},
+            {"uri": "dnssd://Impressora%20Teste._pdl-datastream._tcp.local/", "class": "network",
+             "info": "Impressora Teste", "make-and-model": "Unknown"},
+            {"uri": "ipp://Impressora%20Teste._ipp._tcp.local/", "class": "network",
+             "info": "Impressora Teste (driverless)", "make-and-model": "Example Printer 1.0"},
+            {"uri": "socket://192.0.2.41", "class": "network", "info": "Impressora Teste", "make-and-model": "Unknown"}]
+        listed = printers.discover()["printers"]
+        self.assertEqual([(p["name"], p["driverless"]) for p in listed], [("Impressora Teste", True)])
+        self.assertTrue(listed[0]["uri"].startswith("dnssd://Impressora%20Teste._ipp._tcp"))
+        # two printers of one model on the network stay two
+        self.s["devices"] = self.s["devices"][:1] + [dict(self.s["devices"][0], uri="dnssd://Sala._ipp._tcp.local/", info="Sala")]
+        self.assertEqual([p["name"] for p in printers.discover()["printers"]], ["Impressora Teste", "Sala"])
+
+    def test_a_usb_printer_and_a_network_printer_of_one_model_are_two_rows(self):
+        # the security reviewer, 2026-12-25: a USB printer was hidden when another of its model was on the network
+        model = "Brother HL-L2350DW series"
+        self.s["devices"] = [
+            {"uri": "usb://Brother/HL-L2350DW%20series?serial=E78123A1N", "class": "direct", "info": model, "make-and-model": model},
+            {"uri": "dnssd://Brother%20HL-L2350DW%20series._ipp._tcp.local/?uuid=e3248000-80ce-11db-8000-30055c773bcf",
+             "class": "network", "info": model, "make-and-model": model}]
+        listed = printers.discover()["printers"]
+        self.assertEqual(sorted(p["kind"] for p in listed), ["network", "usb"])
+        # the same printer on USB and the network, its serial in both, is one row
+        self.s["devices"][1]["uri"] += "&serial=E78123A1N"
+        self.assertEqual(len(printers.discover()["printers"]), 1)
+        # one network printer found by IPP and by its raw port is still one row
+        self.s["devices"] = [self.s["devices"][1], {"uri": "socket://192.0.2.60:9100", "class": "network", "info": model, "make-and-model": model}]
+        self.assertEqual([p["kind"] for p in printers.discover()["printers"]], ["network"])
+        # an address with a bracket no URL parser takes is listed with the others, never ends the list
+        odd = {"uri": "dnssd://HP%20LaserJet%20[3F2A1B]._ipp._tcp.local/", "class": "network", "info": "HP LaserJet [3F2A1B]",
+               "make-and-model": "HP LaserJet Pro"}
+        self.s["devices"] = [odd] + self.s["devices"]
+        self.assertEqual(sorted(p["name"] for p in printers.discover()["printers"]), sorted(["HP LaserJet [3F2A1B]", model]))
+
     def test_addresses_a_person_types(self):
         self.assertEqual(printers.address("printer.local"), "ipp://printer.local/ipp/print")
         self.assertEqual(printers.address("192.0.2.20"), "ipp://192.0.2.20/ipp/print")
@@ -288,7 +377,7 @@ class Printers(unittest.TestCase):
         self.assertEqual(got, {"receipt": "test page sent to Desk as job Desk-7"})
         self.assertIn("Desk-7", self.s["jobs"])
         self.s["queues"]["Desk"]["enabled"] = False
-        self.assertIn("waits while the printer is paused", printers.act("test", "Desk")["receipt"])
+        self.assertEqual(printers.act("test", "Desk")["receipt"], "test page sent to paused Desk as job Desk-8, it waits")
         with patch.object(printers, "TEST_PAGES", ("/nonexistent/a", "/nonexistent/b")), self.assertRaisesRegex(printers.Refused, "no test page"):
             printers.act("test", "Desk")
 
@@ -406,14 +495,78 @@ class Provider(unittest.TestCase):
         result = subprocess.run(["/bin/sh", "-ec", script, "sh", str(bins)], cwd=REPO, capture_output=True, text=True, check=True)
         self.assertEqual([s for s in result.stdout.splitlines() if s in ("printers", "scanners")], ["printers", "scanners"])
 
+    def test_two_sided_on_or_off_is_a_switch_and_color_of_more_ways_a_pick(self):
+        """Two-sided where the printer only turns it on and off is a switch; color of more than two ways stays a pick."""
+        from display_test import Provider as Host
+        s = json.loads(self.state.read_text())
+        s["queues"]["Desk"]["options"]["Duplex"] = [["None", "DuplexNoTumble"], "None"]
+        s["queues"]["Desk"]["options"]["ColorModel"] = [["RGB", "Gray", "CMYK"], "RGB"]
+        self.state.write_text(json.dumps(s))
+        with Host(self, section="printers") as p:
+            page = p.rows("spark-shell://printers/rows/printer/Desk")
+            sides = next(r for r in page["rows"] if r["text"] == "two-sided")
+            self.assertEqual((sides["row_kind"], sides["switch"]["on"]), ("switch", False))
+            self.assertEqual(sides["switch"]["turn_on"]["arguments"], {"name": "Desk", "setting": "sides", "value": "DuplexNoTumble"})
+            self.ok(p.call("printers_option", **sides["switch"]["turn_on"]["arguments"]))
+            self.assertEqual(self.cups()["queues"]["Desk"]["options"]["Duplex"][1], "DuplexNoTumble")
+            color = next(r for r in page["rows"] if r["text"] == "color")
+            self.assertEqual((color["row_kind"], [v["shown"] for v in color["step"]["values"]]), ("choice", ["color", "grayscale", "CMYK"]))
+
+    def test_color_of_two_color_modes_is_a_pick_never_a_switch(self):
+        """RGB and CMYK both print in color: off would print in color still, so color is a pick there, at CMYK too."""
+        from display_test import Provider as Host
+        s = json.loads(self.state.read_text())
+        s["queues"]["Desk"]["options"]["ColorModel"] = [["RGB", "CMYK"], "CMYK"]
+        self.state.write_text(json.dumps(s))
+        with Host(self, section="printers") as p:
+            color = next(r for r in p.rows("spark-shell://printers/rows/printer/Desk")["rows"] if r["text"] == "color")
+            self.assertEqual((color["row_kind"], color["step"]["at"]), ("choice", 1))
+
+    def test_with_no_default_printer_the_pick_says_none(self):
+        """No default set: the pick points at none (at null), never the first printer, each printer a choice, and its
+        value is the word for none as a printer takes it: es ninguna, pt_BR nenhuma (feminine, the printer context)."""
+        from display_test import Provider as Host
+        s = json.loads(self.state.read_text())
+        s["default"] = ""
+        self.state.write_text(json.dumps(s))
+        config = self.home / "config/spark-shell/config"
+        for lang, none in (("en", "none"), ("es", "ninguna"), ("pt_BR", "nenhuma")):
+            config.write_text("DESKTOP=sway\nLANG_UI=%s\n" % lang)
+            with Host(self, section="printers") as p:
+                pick = p.rows("spark-shell://printers/rows")["rows"][0]
+                self.assertEqual((pick["id"], pick["step"]["at"], pick["step"]["none"]), ("printers:default", None, none), lang)
+                self.assertEqual([v["tool"]["arguments"]["name"] for v in pick["step"]["values"]], ["Desk", "Office"])
+
     def test_stopped_scheduler_explains_setup_instead_of_offering_a_queue(self):
         from display_test import Provider as Host
         (self.home / "bin/lpstat").write_text("#!/bin/sh\necho 'lpstat: Scheduler is not running.' >&2\nexit 1\n")
         with Host(self, section="printers") as p:
             rows = p.rows("spark-shell://printers/rows")["rows"]
             self.assertEqual([row["id"] for row in rows], ["printers:why"])
-            self.assertIn("start or reconnect to CUPS", rows[0]["text"])
+            # one fact: printers, the cause its muted value, no Enter
+            self.assertEqual((rows[0]["text"], rows[0]["row_kind"], rows[0]["muted"]), ("printers", "fact", True))
+            self.assertIn("start or reconnect to cups", rows[0]["columns"][0])
             self.assertIsNone(rows[0]["tool"])
+        # in Portuguese and Spanish too, lowercase on the page (a clean install in pt_BR said "CUPS indisponivel")
+        config = self.home / "config/spark-shell/config"
+        for lang, said in (("pt_BR", "cups indispon\u00edvel: inicie ou reconecte o cups"), ("es", "cups no disponible: inicia o reconecta cups")):
+            config.write_text("DESKTOP=sway\nLANG_UI=%s\n" % lang)
+            with Host(self, section="printers") as p:
+                self.assertEqual(p.rows("spark-shell://printers/rows")["rows"][0]["columns"], [said], lang)
+
+    def test_no_cups_client_is_one_fact_and_no_step(self):
+        from display_test import Provider as Host
+        # a PATH with every tool but lpstat: no CUPS client on this computer, whatever the one running the test has
+        bare = self.home / "nolpstat"
+        bare.mkdir()
+        for d in self.env["PATH"].split(os.pathsep):
+            for tool in (Path(d).iterdir() if Path(d).is_dir() else ()):
+                if tool.name != "lpstat" and not (bare / tool.name).exists() and os.access(tool, os.X_OK):
+                    (bare / tool.name).symlink_to(tool)
+        with Host(self, section="printers", path=str(bare)) as p:
+            rows = p.rows("spark-shell://printers/rows")["rows"]
+            self.assertEqual([(r["id"], r["text"], r["columns"], r["row_kind"], r["tool"]) for r in rows],
+                             [("printers:why", "printers", ["cups client missing"], "fact", None)])
 
     def test_unsupported_print_service_hands_off_to_system_settings(self):
         from display_test import Provider as Host
@@ -421,7 +574,7 @@ class Provider(unittest.TestCase):
         with Host(self, section="printers") as p:
             rows = p.rows("spark-shell://printers/rows")["rows"]
             self.assertEqual([row["id"] for row in rows], ["printers:why"])
-            self.assertIn("use OS printer settings", rows[0]["text"])
+            self.assertIn("use os printer settings", rows[0]["columns"][0])
 
     def test_pages_steps_and_tools(self):
         from display_test import Provider as Host
@@ -433,16 +586,24 @@ class Provider(unittest.TestCase):
             main = p.rows("spark-shell://printers/rows")
             self.assertEqual(main["state"], "2 printers")
             desk = next(r for r in main["rows"] if r["id"] == "printers:printer:Desk")
-            self.assertEqual((desk["text"], desk["columns"], desk["sign"]), ("Front desk", ["default, out of paper, ink low"], "opens"))   # not ready while out of paper
-            self.assertEqual([m["said"] for m in desk["more"]], ["print a test page", "pause", "remove"])
+            # group four: the default printer a pick first; a printer's value its state alone, its row opens its page and nothing else
+            self.assertEqual((desk["text"], desk["columns"], desk["sign"], desk.get("more") or [], desk.get("page")), ("Front desk", ["out of paper, ink low"], "opens", [], None))   # not ready while out of paper
+            pick = main["rows"][0]
+            self.assertEqual((pick["id"], pick["text"], pick["step"]["kind"], pick["step"]["at"]), ("printers:default", "default printer", "pick", 0))
+            self.assertEqual([(v["shown"], v["tool"]) for v in pick["step"]["values"]],
+                             [("Front desk", {"name": "printers_default", "arguments": {"name": "Desk"}}), ("Office", {"name": "printers_default", "arguments": {"name": "Office"}})])
             office = next(r for r in main["rows"] if r["id"] == "printers:printer:Office")
-            self.assertEqual(office["text"], "Office")
-            self.assertEqual(office["more"][0], {"name": "printers_default", "arguments": {"name": "Office"}, "said": "use as default"})
-            self.assertEqual([r["text"] for r in main["rows"][2:]], ["add a printer", "cancel job 42 on Office"])
+            self.assertEqual((office["text"], office.get("more") or []), ("Office", []))
+            self.assertEqual([r["text"] for r in main["rows"][3:]], ["add a printer", "cancel job 42 on Office"])
             page = p.rows(desk["children"])
             self.assertEqual(page["title"], "Front desk")
-            self.assertEqual([r["text"] for r in page["rows"]], ["default printer", "print a test page", "enabled", "paper size", "paper type",
+            self.assertNotIn("default", page["state"], "the default is the pick, never a word of a printer's state (decision 3a)")
+            self.assertEqual([r["text"] for r in page["rows"]], ["print a test page", "print", "paper size", "paper type",
                                                                  "two-sided", "color", "quality", "remove printer"])
+            from mcp_client import walk_controls   # every control as home sets it: the default pick, then the page's print switch and picks
+            self.assertEqual(walk_controls(self, p, "printers", page=lambda: p.rows("spark-shell://printers/rows")["rows"]), ["printers:default"])
+            self.assertEqual(p.rows("spark-shell://printers/rows")["rows"][0]["step"]["at"], 1)
+            p.call("printers_default", name="Desk")
             sides = next(r for r in page["rows"] if r["text"] == "two-sided")["step"]
             self.assertEqual(sides["set"], {"name": "printers_option", "arguments": {"name": "Desk", "setting": "sides"}})
             got = p.call("printers_option", name="Desk", setting="sides", value="DuplexTumble")
@@ -453,6 +614,17 @@ class Provider(unittest.TestCase):
             self.ok(got)
             self.assertEqual(self.cups()["queues"]["Desk"]["options"]["Duplex"][1], "None")
             self.assertTrue(p.call("printers_option", name="Desk", setting="sides", value="Sideways").get("isError"))
+            # color or grayscale: a switch named color, on in color; two-sided of three ways stays a pick
+            color = next(r for r in page["rows"] if r["text"] == "color")
+            self.assertEqual((color["row_kind"], color["switch"]["on"], color.get("step")), ("switch", True, None))
+            self.assertEqual(color["switch"]["turn_off"], {"name": "printers_option", "arguments": {"name": "Desk", "setting": "color", "value": "Gray"}})
+            self.ok(p.call("printers_option", **color["switch"]["turn_off"]["arguments"]))
+            self.assertEqual(self.cups()["queues"]["Desk"]["options"]["ColorModel"][1], "Gray")
+            self.assertEqual(next(r for r in page["rows"] if r["text"] == "two-sided")["row_kind"], "choice")
+            # a gap before remove printer, and print a test page says its step's word
+            self.assertEqual((page["rows"][-1]["text"], page["rows"][-1]["group"]), ("remove printer", ""))
+            self.assertEqual(page["rows"][0]["tool"]["said"], "print")
+
             self.assertIsNone(p.rows("spark-shell://printers/rows/printer/Nobody"))
             found = p.rows("spark-shell://printers/rows/add")
             self.assertEqual(found["state"], "4 printers found")
@@ -473,10 +645,21 @@ class Provider(unittest.TestCase):
             self.ok(got)
             self.assertNotIn("Office", self.cups()["queues"])
             self.assertEqual(p.call("printers_find")["structuredContent"]["receipt"], "4 printers found")
+            walked = walk_controls(self, p, "printers", page=lambda: p.rows(desk["children"])["rows"])
+            self.assertEqual(walked[0], "printers:Desk:enabled")
+            self.assertEqual(len(walked), 6, walked)
         with Host(self, section="printers", authorized=False) as p:
             got = p.call("printers_add", address="other.local")
             self.assertTrue(got.get("isError") or "error" in got, got)
             self.assertNotIn("other_local", self.cups()["queues"])
+        # the status is kept ten seconds: an alert read in English is said in the language asked next
+        with Host(self, section="printers") as p:   # read in English, kept ten seconds
+            p.rows("spark-shell://printers/rows")
+        (self.home / "config/spark-shell/config").write_text("DESKTOP=sway\nLANG_UI=pt_BR\n")
+        with Host(self, section="printers") as p:
+            desk = next(r for r in p.rows("spark-shell://printers/rows")["rows"] if r["id"] == "printers:printer:Desk")
+            self.assertEqual((desk["columns"], p.rows("spark-shell://printers/rows")["rows"][0]["text"]), (["pausada, sem papel, pouca tinta"], "impressora padr\u00e3o"))
+        (self.home / "config/spark-shell/config").write_text("DESKTOP=sway\nLANG_UI=en\n")
 
 
 if __name__ == "__main__":

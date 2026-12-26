@@ -75,7 +75,6 @@ src/layout.sh	$1 is not something reminders does: add, done, snooze, delete or r
 src/layout.sh	$_a takes the reminder's name (spark-shell reminders lists them)
 src/layout.sh	$_a takes the words
 src/layout.sh	new takes no words (spark-shell notes add WORDS writes them)
-src/layout.sh	no unique note named $*; use its filename (spark-shell notes lists them)
 src/layout.sh	open takes a note's name
 src/mcp.sh	${sec:-a section} is not one: $(printf '%s' "$PROVIDE_SECTIONS $PROVIDE_DIALOG_SECTIONS" | sed 's/ /, /g')
 src/mcp.sh	mkfifo is not installed

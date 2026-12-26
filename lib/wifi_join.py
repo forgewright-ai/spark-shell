@@ -450,7 +450,7 @@ def connect(native, folder, target, password, hidden=None):
         bind(native, record["device"])
         record["phase"] = "ready"
         save(folder, token, record)
-        return {"status": "succeeded", "receipt": tr("selected Wi-Fi network connected and profile saved"), "undo": token}
+        return {"status": "succeeded", "receipt": tr("connected, network saved"), "undo": token}
     except Exception as exc:
         values.clear()
         try:

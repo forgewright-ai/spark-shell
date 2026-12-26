@@ -1078,6 +1078,9 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
             };
             pen.put(4, y, &words, pal.fg, false, lit);
         }
+        Item::QuestionOther => {
+            pen.put(4, y, &app.question_other(), pal.fg, false, lit);
+        }
         Item::Conn(k) => {
             if *k == 0 {
                 pen.put(4, y, app.glyphs.dot, pal.accent, false, false);
@@ -2006,7 +2009,7 @@ fn row_words(row: &crate::model::Row) -> std::borrow::Cow<'_, str> {
     match row.signal {
         Some(v) => {
             let (name, rest) = crate::signal::around(&row.text);
-            format!("{name} {}{rest}", crate::signal::bars(v)).into()
+            format!("{name} {}{rest}", crate::signal::bars(v.level)).into()
         }
         None => row.text.as_str().into(),
     }

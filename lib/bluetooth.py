@@ -58,7 +58,7 @@ class Devices:
 
     def snapshot(self):
         if str(self.bus.get_name_owner("org.bluez")) != self.owner:
-            raise DeviceFailure("bluetooth restarted; refresh the devices")
+            raise DeviceFailure("bluetooth restarted -- reopen bluetooth")
         objects = self.call("/", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects")
         adapters, devices = [], []
         def ref(kind, values):
@@ -77,7 +77,7 @@ class Devices:
                 continue
             adapter = by_path.get(str(value.get("Adapter")))
             if adapter is None:
-                raise DeviceFailure("bluetooth discovery changed; refresh the devices", "unconfirmed")
+                raise DeviceFailure("bluetooth devices changed -- reopen bluetooth", "unconfirmed")
             address = str(value["Address"])
             devices.append({"id": ref("bt", [self.bus_id, self.owner, adapter["id"], str(path), address, str(value.get("AddressType", ""))]),
                 "path": str(path), "adapter": adapter["id"], "adapter_path": adapter["path"],
@@ -92,7 +92,7 @@ class Devices:
         choices = self.snapshot()["adapters" if adapter else "devices"]
         matches = [d for d in choices if d["id"] == target]
         if len(matches) != 1:
-            raise DeviceFailure("the selected Bluetooth target changed or disappeared; refresh the devices")
+            raise DeviceFailure("that device changed -- reopen bluetooth")
         return matches[0]
 
     def scan(self):
@@ -104,10 +104,10 @@ class Devices:
                     self.call(adapter["path"], "org.bluez.Adapter1", "StartDiscovery")
                     started.append(adapter["path"])
             if not started:
-                raise DeviceFailure("turn on a Bluetooth adapter before discovery")
+                raise DeviceFailure("turn on bluetooth first")
             time.sleep(8)
             self.snapshot()
-            return {"status": "succeeded", "receipt": tr("bluetooth discovery refreshed")}
+            return {"status": "succeeded", "receipt": tr("device list updated")}
         finally:
             for path in started:
                 try:
@@ -162,10 +162,10 @@ class Devices:
             else:
                 done = matches[0]["connected"] == (action != "disconnect") and (action != "pair" or matches[0]["paired"])
             if done:
-                return {"status": "succeeded", "receipt": {"connect": tr("selected Bluetooth device connected"),
-                    "disconnect": tr("selected Bluetooth device disconnected"), "remove": tr("selected Bluetooth pairing removed"),
-                    "pair": tr("selected Bluetooth device paired and connected"),
-                    "power": tr("selected Bluetooth adapter on") if value == "on" else tr("selected Bluetooth adapter off")}[action]}
+                return {"status": "succeeded", "receipt": {"connect": tr("connected"),
+                    "disconnect": tr("disconnected"), "remove": tr("device forgotten"),
+                    "pair": tr("paired and connected"),
+                    "power": tr("bluetooth on") if value == "on" else tr("bluetooth off")}[action]}
             if time.monotonic() >= deadline:
                 raise DeviceFailure("the native Bluetooth state did not confirm the request", "unconfirmed")
             time.sleep(.1)
@@ -186,10 +186,10 @@ def response_value(kind, result):
         raise Rejected("a pairing code is required")
     if kind == "passkey":
         if not re.fullmatch(r"[0-9]{1,6}", value):
-            raise Rejected("the passkey is one to six digits")
+            raise Rejected("the passkey is 1 to 6 digits")
         return int(value)
     if not re.fullmatch(r"[\x20-\x7e]{1,16}", value):
-        raise Rejected("the PIN is one to sixteen plain characters")
+        raise Rejected("the PIN is 1 to 16 characters")
     return value
 
 
@@ -323,9 +323,9 @@ def pair(address, folder=None, adapter=None, owner=None, expected=None, bus_id=N
     DBusGMainLoop(set_as_default=True)
     bus = dbus.SystemBus()
     if bus_id and str(dbus.Interface(bus.get_object("org.freedesktop.DBus", "/org/freedesktop/DBus"), "org.freedesktop.DBus").GetId(timeout=5)) != bus_id:
-        raise Rejected("the Bluetooth bus restarted; choose the device again")
+        raise Rejected("bluetooth restarted -- reopen bluetooth")
     if owner and str(bus.get_name_owner("org.bluez")) != owner:
-        raise Rejected("bluetooth restarted; choose the device again")
+        raise Rejected("bluetooth restarted -- reopen bluetooth")
     destination = owner or "org.bluez"
     objects = dbus.Interface(bus.get_object(destination, "/"), "org.freedesktop.DBus.ObjectManager").GetManagedObjects()
     paths = [path for path, interfaces in objects.items()
@@ -341,6 +341,7 @@ def pair(address, folder=None, adapter=None, owner=None, expected=None, bus_id=N
                 or str(adapter_properties.get("Address", "")) != expected["adapter_address"]):
             raise Rejected("the selected Bluetooth identity changed before pairing")
     device = dbus.Interface(bus.get_object(destination, target), "org.bluez.Device1")
+    shown = "".join(c if c.isprintable() else " " for c in str(objects[target]["org.bluez.Device1"].get("Alias") or address))[:64]   # the device's own name, said in the question
     manager = dbus.Interface(bus.get_object(destination, "/org/bluez"), "org.bluez.AgentManager1")
     bridge = Bridge(folder)
     loop = GLib.MainLoop()
@@ -374,35 +375,35 @@ def pair(address, folder=None, adapter=None, owner=None, expected=None, bus_id=N
 
         @dbus.service.method("org.bluez.Agent1", in_signature="o", out_signature="s")
         def RequestPinCode(self, path):
-            return self.ask(path, "pin", tr("enter the PIN shown by the chosen device"))
+            return self.ask(path, "pin", tr("type the PIN the device shows"))
 
         @dbus.service.method("org.bluez.Agent1", in_signature="o", out_signature="u")
         def RequestPasskey(self, path):
-            return dbus.UInt32(self.ask(path, "passkey", tr("enter the passkey shown by the chosen device")))
+            return dbus.UInt32(self.ask(path, "passkey", tr("type the passkey the device shows")))
 
         @dbus.service.method("org.bluez.Agent1", in_signature="ou", out_signature="")
         def RequestConfirmation(self, path, passkey):
-            self.ask(path, "confirm", tr("does the chosen device show %s?") % ("%06d" % passkey))
+            self.ask(path, "confirm", tr("Does the device show %s?") % ("%06d" % passkey))
 
         @dbus.service.method("org.bluez.Agent1", in_signature="os", out_signature="")
         def DisplayPinCode(self, path, pin):
             self.check(path)
-            bridge.show(tr("type %s on the chosen device") % pin)
+            bridge.show(tr("type %s on the device") % pin)
 
         @dbus.service.method("org.bluez.Agent1", in_signature="ouq", out_signature="")
         def DisplayPasskey(self, path, passkey, entered):
             self.check(path)
             # BlueZ repeats this callback for keys already entered; show once.
             if not entered:
-                bridge.show(tr("type %s on the chosen device") % ("%06d" % passkey))
+                bridge.show(tr("type %s on the device") % ("%06d" % passkey))
 
         @dbus.service.method("org.bluez.Agent1", in_signature="o", out_signature="")
         def RequestAuthorization(self, path):
-            self.ask(path, "confirm", tr("allow pairing with the chosen device?"))
+            self.ask(path, "confirm", tr("Pair with %s?") % shown)
 
         @dbus.service.method("org.bluez.Agent1", in_signature="os", out_signature="")
         def AuthorizeService(self, path, service):
-            self.ask(path, "confirm", tr("allow the chosen device to use service %s?") % service)
+            self.ask(path, "confirm", tr("Allow the device to use service %s?") % service)
 
         @dbus.service.method("org.bluez.Agent1", in_signature="", out_signature="")
         def Cancel(self):
@@ -508,9 +509,9 @@ def main():
         except (DeviceFailure, Rejected) as exc:
             print(json.dumps({"status": getattr(exc, "status", "failed"), "receipt": tr(str(exc))}))   # BlueZ is told the English, the person reads the language
         except (KeyboardInterrupt, InterruptedError):
-            print(json.dumps({"status": "cancelled" if args.action in ("list", "scan") else "unconfirmed", "receipt": tr("bluetooth operation interrupted; refresh the devices")}))
+            print(json.dumps({"status": "cancelled" if args.action in ("list", "scan") else "unconfirmed", "receipt": tr("bluetooth step interrupted -- reopen bluetooth")}))
         except Exception:
-            print(json.dumps({"status": "unconfirmed", "receipt": tr("bluetooth is not available: no service is running")}))
+            print(json.dumps({"status": "unconfirmed", "receipt": tr("no bluetooth service is running")}))
         return 1
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("address", nargs="?")
@@ -524,11 +525,11 @@ def main():
             raise Rejected("choose a Bluetooth device first")
         return pair(args.address, args.bridge)
     except ImportError:
-        print(tr("pairing needs the native Python D-Bus bindings (spark-shell on desktop)"), file=sys.stderr)
+        print(tr("pairing needs Python D-Bus -- run spark-shell on desktop"), file=sys.stderr)
     except (Rejected, OSError) as exc:
         print(tr(str(exc)), file=sys.stderr)
     except Exception:
-        print(tr("bluetooth pairing failed; check the native service and permissions"), file=sys.stderr)
+        print(tr("pairing failed -- check the bluetooth service"), file=sys.stderr)
     return 1
 
 

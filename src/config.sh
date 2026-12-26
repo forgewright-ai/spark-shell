@@ -323,6 +323,7 @@ config_bar_worded() {   # config_bar_worded FILE -> FILE's lines, each old code 
     # the undo's steps of verbs that are gone as the steps of today's: pad-view and pad-band as pad-show and pad-header, the bar's
     # labels and text and theme glyphs as its view and size, home icons and theme icons as home's view, theme spacing as home's,
     # keyboard band as keyboard header, mouse and touchpad scroll as natural-scroll, touchpad click as right-click (v0.237);
+    # the network's sections lan and bt as wired and bluetooth, bt remove as bluetooth forget (v0.238, group three);
     # a step of theme glyphs or icons with a value they never took goes, as it could not be taken back. A Windows line end is read past
     awk -v map="$BAR_OLD_WORDS" -v tab="$TAB" '
         BEGIN { n = split(map, p, " "); for (i = 1; i <= n; i++) { split(p[i], kv, ":"); m[kv[1]] = kv[2] }
@@ -351,6 +352,8 @@ config_bar_worded() {   # config_bar_worded FILE -> FILE's lines, each old code 
         f[1] == "mouse" && a == "scroll" { step("mouse", "natural-scroll " v); next }
         f[1] == "touchpad" && a == "scroll" { step("touchpad", "natural-scroll " v); next }
         f[1] == "touchpad" && a == "click" { step("touchpad", "right-click " v); next }
+        f[1] == "lan" { step("wired", f[2]); next }
+        f[1] == "bt" { if (f[3] ~ /^bt /) f[3] = "bluetooth " substr(f[3], 4); step("bluetooth", a == "remove" ? "forget " v : f[2]); next }
         { print }' "$1"
 }
 # a sound change of v0.237 or before: its receipt kept as sound:out or sound-route:mic, its undo as out and mic with
@@ -381,7 +384,8 @@ sound_worded() {   # stdin: an undo journal -> the same, its out and mic lines i
         printf '%s\t%s\t%s\n' "$_swn" "$_swc" "$_sww"
     done
 }
-# the tools v0.237 named that have another name now (sound's in group two, the clock's and input's in group one): old
+# the tools v0.238 and before named that have another name now (sound's in group two, the clock's and input's in group
+# one, the network's in group three): old
 # name, new name, and an argument that changed its key, old and new. A change asked of spark in words is kept in the
 # journal as an @tool line with the tool's name: it takes the new one, and a line whose tool is gone now is dropped
 undo_tool_names() { printf '%s' '{"out_restore":["output_restore"],"mic_restore":["microphone_restore"],"out_use":["output_use"],"mic_use":["microphone_use"],
@@ -389,7 +393,10 @@ undo_tool_names() { printf '%s' '{"out_restore":["output_restore"],"mic_restore"
 "mic_mute":["microphone_mute"],"mic_unmute":["microphone_unmute"],"out_level":["output_volume","level","volume"],"mic_level":["microphone_volume","level","volume"],
 "clock_auto":["time_auto"],"clock_date":["time_date"],"clock_format":["time_format"],"clock_time":["time_time"],"clock_week":["time_week"],"clock_zone":["time_zone"],
 "keyboard_band":["keyboard_header"],"keyboard_screen":["keyboard_osk"],"keyboard_use":["keyboard_use","name","layout"],
-"mouse_scroll":["mouse_natural_scroll"],"touchpad_scroll":["touchpad_natural_scroll"],"touchpad_click":["touchpad_right_click"]}'; }
+"mouse_scroll":["mouse_natural_scroll"],"touchpad_scroll":["touchpad_natural_scroll"],"touchpad_click":["touchpad_right_click"],
+"lan_address":["wired_address"],"lan_auto":["wired_auto"],"lan_dns":["wired_dns"],"lan_restore":["wired_restore"],
+"bt_connect":["bluetooth_connect"],"bt_disconnect":["bluetooth_disconnect"],"bt_pair":["bluetooth_pair"],"bt_remove":["bluetooth_forget"],
+"bt_scan":["bluetooth_scan"],"bt_power":["bluetooth_power"]}'; }
 undo_tools_worded() {   # stdin: an undo journal -> the same, each @tool line by today's tool name and argument, one whose tool is gone dropped
     while IFS= read -r _utl; do
         case $_utl in "@tool$TAB"*) ;; *) printf '%s\n' "$_utl"; continue ;; esac

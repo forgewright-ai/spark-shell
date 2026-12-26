@@ -9,10 +9,11 @@ import subprocess
 import sys
 import threading
 
-PROTECTED = {"lan_address", "lan_auto", "lan_dns", "lan_restore", "wifi_address", "wifi_auto", "wifi_dns", "wifi_restore",
-             "wifi_connect", "wifi_disconnect", "wifi_forget", "bt_disconnect", "bt_remove", "bt_power",
+PROTECTED = {"wired_address", "wired_auto", "wired_method", "wired_dns", "wired_restore", "wifi_address", "wifi_auto", "wifi_method", "wifi_dns", "wifi_restore",
+             "wifi_power", "wifi_connect", "wifi_disconnect", "wifi_forget", "bluetooth_disconnect", "bluetooth_forget", "bluetooth_power",
+             "firewall_enable", "firewall_disable", "firewall_defaults", "firewall_read", "firewall_rule", "firewall_remove_rule",
              "printers_add", "printers_remove", "printers_test",
-             "storage_mount", "storage_unmount", "storage_open", "storage_eject", "storage_unlock", "storage_lock", "storage_connect", "storage_disconnect", "storage_forget", "storage_login", "storage_restore", "wifi_setup", "wifi_hidden", "bt_pair", "display_keep", "display_back",
+             "storage_mount", "storage_unmount", "storage_open", "storage_eject", "storage_unlock", "storage_lock", "storage_connect", "storage_disconnect", "storage_forget", "storage_login", "storage_restore", "wifi_setup", "wifi_hidden", "bluetooth_pair", "display_keep", "display_back",
              "system_fix", "system_update", "system_update_system", "system_clean_packages",
              "passwords_unlock", "passwords_lock", "passwords_add", "passwords_copy", "passwords_rename",
              "passwords_change", "passwords_remove", "accounts_ai", "accounts_own_password", "accounts_add",

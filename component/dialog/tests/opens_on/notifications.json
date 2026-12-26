@@ -1,0 +1,49 @@
+{
+  "title": "notifications",
+  "state": "on",
+  "rows": [
+    {
+      "id": "notifications:switch:do_not_disturb",
+      "sign": "blank",
+      "text": "do not disturb",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "also": "turn on do not disturb",
+      "switch": {
+        "on": false,
+        "turn_on": {
+          "name": "notifications_do_not_disturb",
+          "arguments": {
+            "state": "on"
+          }
+        },
+        "turn_off": {
+          "name": "notifications_do_not_disturb",
+          "arguments": {
+            "state": "off"
+          }
+        }
+      },
+      "row_kind": "switch"
+    },
+    {
+      "id": "notifications:row:clear-all",
+      "sign": "blank",
+      "text": "clear all",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "muted": true,
+      "row_kind": "note"
+    }
+  ],
+  "short": [
+    "notifications:do-not-disturb on",
+    "notifications:row:clear-all"
+  ]
+}

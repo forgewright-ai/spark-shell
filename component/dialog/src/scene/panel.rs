@@ -103,7 +103,7 @@ pub(super) fn draw_at(app: &App, pen: &mut Pen, g: &Geo, at: Place) {
     let shown = (shows && app.panel_shows).then(|| file_shown(app, &m, &panel.row, at.right - at.x, g.foot - g.top));
     let own = panel.row.tool.is_some();
     // the page's other keys after the row's actions, each its words and its chip (line 103)
-    let keys = (panel.actions().len()..panel.len()).filter_map(|i| panel.key_at(i).map(|(words, chip, key)| (i, words, chip, key)));
+    let keys = (panel.first().len()..panel.len()).filter_map(|i| panel.key_at(i).map(|(words, chip, key)| (i, words, chip, key)));
     let keys: Vec<Row> = keys
         .map(|(i, words, chip, key)| {
             let act = Act::Do {
@@ -118,28 +118,36 @@ pub(super) fn draw_at(app: &App, pen: &mut Pen, g: &Geo, at: Place) {
             row
         })
         .collect();
-    let actions: Vec<Row> = panel
-        .actions()
-        .into_iter()
-        .enumerate()
-        .map(|(i, (k, c))| {
-            let key = if k == 0 && own {
-                app.cfg.keys.label(HintKey::Enter).to_string()
-            } else {
-                frame::step_key(app, c)
-            };
-            let act = Act::Do {
-                words: app.step_words(c),
-                key,
-                value: String::new(),
-                on: false,
-                target: Some(Target::Act(k)),
-            };
-            let (mut row, _) = frame::act_row(app, &m, act, false);
-            row.pick = Some(i);
-            row
-        })
-        .collect();
+    // the row's actions in the panel's order: the first ones, the page's keys, then a removal apart, a gap before it
+    let last = panel.keys.len() + panel.first().len();
+    let action = |i: usize, (k, c): (usize, &crate::model::Call)| {
+        let key = if k == 0 && own {
+            app.cfg.keys.label(HintKey::Enter).to_string()
+        } else {
+            frame::step_key(app, c)
+        };
+        let act = Act::Do {
+            words: app.step_words(c),
+            key,
+            value: String::new(),
+            on: false,
+            target: Some(Target::Act(k)),
+        };
+        let (mut row, _) = frame::act_row(app, &m, act, false);
+        row.pick = Some(i);
+        row
+    };
+    let removals: Vec<Row> = panel.last().into_iter().enumerate().map(|(j, a)| action(last + j, a)).collect();
+    let mut actions: Vec<Row> = panel.first().into_iter().enumerate().map(|(i, a)| action(i, a)).collect();
+    actions.extend(keys);
+    if !removals.is_empty() {
+        actions.push(super::Row {
+            h: m.px(12.0),
+            pick: None,
+            k: super::K::Gap(m.px(12.0)),
+        });
+        actions.extend(removals);
+    }
     let mark = sheet(
         app,
         pen,
@@ -150,19 +158,18 @@ pub(super) fn draw_at(app: &App, pen: &mut Pen, g: &Geo, at: Place) {
             shown,
             name: look.name,
             facts,
-            actions: actions.into_iter().chain(keys).collect(),
+            actions,
             shape: frame::STILL,
             lit: Some(panel.lit),
             key: format!("panel\u{1f}{}", panel.row.id),
         },
     );
     // a click on an action is its step's, by its place among the row's steps; on a key of the page's, that key
-    let steps: Vec<usize> = panel.actions().iter().map(|(k, _)| *k).collect();
     for h in pen.hits[mark..].iter_mut() {
         if let Target::Pick(i) = h.target {
             h.target = match panel.key_at(i) {
                 Some((.., key)) => Target::Key(key),
-                None => Target::Act(steps.get(i).copied().unwrap_or(i)),
+                None => Target::Act(panel.act_at(i).map_or(i, |(k, _)| k)),
             };
         }
     }
