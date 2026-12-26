@@ -330,16 +330,23 @@ login_text_put() {   # the text login a failed login screen leaves: systemd's un
     if [ "$(init_shape)" = systemd ]; then
         root_put "$TMP/login/text-login.service" "$ROOT/$TEXT_LOGIN_UNIT"
         root_put "$TMP/login/text-login.conf" "$ROOT/$TEXT_LOGIN_DROPIN"
+        root_turned spark-shell-text-login.service on
         root_do systemctl daemon-reload >/dev/null 2>&1 || :
     elif [ "$DISTRO" = void ]; then
         root_swap "$TMP/login/sv-run" "$ROOT/$LOGIN_SV/run" 0755
         root_swap "$TMP/login/sv-finish" "$ROOT/$LOGIN_SV/finish" 0755
-        [ -L "$ROOT/$LOGIN_SV/supervise" ] || root_do ln -sfn /run/runit/supervise.spark-shell-login "$ROOT/$LOGIN_SV/supervise"   # as Void's own services: runsv's state under /run
+        if [ ! -L "$ROOT/$LOGIN_SV/supervise" ]; then
+            root_do ln -sfn /run/runit/supervise.spark-shell-login "$ROOT/$LOGIN_SV/supervise"
+            root_wrote "$ROOT/$LOGIN_SV/supervise"
+        fi
     fi
 }
 login_text_off() {   # our text login's files, each by name; Void's folder only once login-boot has unlinked it (the caller waits for that)
     for f in "$TEXT_LOGIN_UNIT" "$TEXT_LOGIN_DROPIN" "$LOGIN_SV/run" "$LOGIN_SV/finish" "$LOGIN_SV/supervise"; do
-        [ ! -e "$ROOT/$f" ] && [ ! -L "$ROOT/$f" ] || root_do rm -f "$ROOT/$f"
+        if [ -e "$ROOT/$f" ] || [ -L "$ROOT/$f" ]; then
+            root_do rm -f "$ROOT/$f"
+            [ "$f" != "$TEXT_LOGIN_DROPIN" ] || root_turned spark-shell-text-login.service off
+        fi
     done
     for d in "$LOGIN_SV" etc/systemd/system/greetd.service.d; do [ ! -d "$ROOT/$d" ] || root_do rmdir "$ROOT/$d" 2>/dev/null || :; done   # a folder with a file of someone else's stays
     [ "$(init_shape)" != systemd ] || root_do systemctl daemon-reload >/dev/null 2>&1 || :
@@ -514,6 +521,14 @@ login_screen_apply() {   # the login rows of `on` with LOGIN=yes
     ! { ! login_switched && gpu_held login; } || return 0   # one that has tty1 already keeps it: check says it
     login_render
     _f=$(login_files_differ)
+    if [ -n "$_f" ] && [ "$MODE" = dry ]; then
+        if [ "$(init_shape)" = systemd ]; then _lfiles="$TEXT_LOGIN_UNIT $TEXT_LOGIN_DROPIN"
+        elif [ "$DISTRO" = void ]; then
+            _lfiles="$LOGIN_SV/run $LOGIN_SV/finish"
+            [ -L "$ROOT/$LOGIN_SV/supervise" ] || _lfiles="$_lfiles $LOGIN_SV/supervise"
+        else _lfiles=''; fi
+        for _lf in $_lfiles; do case " $_f " in *" /$_lf "*) ;; *) _f="$_f /$_lf" ;; esac; done
+    fi
     if [ -z "$_f" ]; then ok login "the login screen's files are in place (/$LOGIN_ETC)"
     elif need login "write the login screen's files:$_f (sudo)" && login_root on; then
         if [ "$DISTRO" = void ] && ! root_do visudo -cf "$TMP/login/sudoers" >/dev/null 2>&1; then
@@ -563,6 +578,7 @@ login_screen_apply() {   # the login rows of `on` with LOGIN=yes
             marked "$ROOT/etc/rc.local" "$QUIET_MARK" > "$TMP/quiet.line"; marked_text "$TMP/rc.local" "$QUIET_MARK" "$TMP/quiet.line" exit > "$TMP/rc.local.q" && mv "$TMP/rc.local.q" "$TMP/rc.local"
         fi
         root_put "$TMP/rc.local" "$ROOT/etc/rc.local" 0755
+        [ "$DISTRO" != void ] || [ -n "$(login_down)" ] || root_turned spark-shell-login on
     fi
     ok login "the login screen takes tty1 from the next boot (tty2 keeps the console login)"
     login_target_apply
@@ -731,7 +747,10 @@ login_screen_off() {   # by the records alone: the boot back to getty, the scree
         login_target_off
         _pending=0
     else
-        [ ! -d "$ROOT/$LOGIN_ETC" ] || { printf 'off\n' > "$TMP/boot"; root_put "$TMP/boot" "$ROOT/$LOGIN_ETC/boot"; }
+        if [ -d "$ROOT/$LOGIN_ETC" ]; then
+            printf 'off\n' > "$TMP/boot"; root_put "$TMP/boot" "$ROOT/$LOGIN_ETC/boot"
+            [ ! -x "$ROOT/$LOGIN_SV/run" ] || root_turned spark-shell-login off
+        fi
         _pending=0; if login_rec getty.off || login_rec greetd.on; then _pending=1; fi
     fi
     if login_rec seatd.group; then

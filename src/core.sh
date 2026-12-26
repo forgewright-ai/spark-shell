@@ -174,7 +174,7 @@ root_said() { printf '%s\n' "$1" | tail -1 | sed 's/.*: //'; }   # root_said TEX
 root_wrote() {   # root_wrote PATH -- a root file this run wrote; one inside a folder of spark-shell's own is named by that folder
     [ "$MODE" = apply ] && [ -n "${TMP:-}" ] || return 0
     _rwp=/${1#"$ROOT"}
-    case $_rwp in *.spark-shell-new|*.spark-shell-orig) return 0 ;; esac
+    case $_rwp in */plymouthd.conf.spark-shell-orig) ;; *.spark-shell-new|*.spark-shell-orig) return 0 ;; esac
     _rwp=$(printf '%s\n' "$_rwp" | sed 's://*:/:g; s:^\(.*/spark-shell\)/.*:\1/:')
     grep -qxF "f $_rwp" "$TMP/root.done" 2>/dev/null || printf 'f %s\n' "$_rwp" >> "$TMP/root.done"
 }

@@ -587,6 +587,8 @@ _seatd:* desktop login
 audio:* sound
 bluetooth:* bluetooth
 greetd.service:* login
+spark-shell-text-login.service:* login
+spark-shell-login:* login
 getty@tty1.service:* login
 *.target:* login
 login?screen:* login
@@ -620,6 +622,7 @@ _rcwalk() {
                         /etc/sudoers.d/*) _rww=sudoers ;; /usr/local/lib/*) _rww='spark-dialog|login-boot' ;; *) _rww='[^ ]+' ;;
                     esac
                     printf '%s\n' "$1" | grep -qE "^would  login +write the login screen's files:.* ($_rww) " && _rwf=1 ;;
+                login:spark-shell-text-login.service:*|login:spark-shell-login:*) printf '%s\n' "$1" | grep '^would  login ' | grep -qE '(/etc/systemd/system/spark-shell-text-login.service|/etc/sv/spark-shell-login|the login screen on tty1 from the next boot)' && _rwf=1 ;;
                 login:greetd.service:*|login:getty@tty1.service:*) printf '%s\n' "$1" | grep -qE '^would  login +the (normal )?(console login|login screen) on tty1 from the next boot' && _rwf=1 ;;
                 login:*.target:*) printf '%s\n' "$1" | grep '^would  login ' | grep -qF -e "${_rwe%%:*} as the default target" -e 'the console login on tty1 from the next boot' && _rwf=1 ;;
                 login:login?screen:*) printf '%s\n' "$1" | grep -qE '^would  login +the (normal )?console login on tty1 from the next boot.* files removed' && _rwf=1 ;;
@@ -660,6 +663,9 @@ void_desktop() {   # void_desktop -- a fresh Void root: runit, seatd's service d
     mkdir -p "$H/root/etc/runit" "$H/root/etc/sv/seatd" "$H/root/var/service"
     printf 'root:x:0:\nwheel:x:4:%s\n_seatd:x:990:\n' "$(id -un)" > "$H/root/etc/group"
     printf '#!/bin/sh\nexit 0\n' > "$H/lx/xbps-query"
+    for _vd in nft pkexec sv; do printf '#!/bin/sh\nexit 0\n' > "$H/lx/$_vd"; done
+    printf '#!/bin/sh\nexit 0\n' > "$H/.local/bin/bluetoothctl"; chmod +x "$H/.local/bin/bluetoothctl"
+    mkdir -p "$H/root/etc/sv/dbus" "$H/root/etc/sv/bluetoothd"
     cat > "$H/lx/usermod" <<'EOF'
 #!/bin/sh
 echo "usermod $*" >> "$HOME/log"
@@ -3843,6 +3849,25 @@ root_files() { boot_paths; }   # the boot's files under the fixture's root, grub
 root_sums() { boot_paths | while IFS= read -r _rf; do printf '%s %s\n' "$(cksum < "$H/root/$_rf")" "$_rf"; done; }
 sd_is() { cmp -s "$sd/throbber-0001.png" "$REPO/asset/boot/throbber-0001.png" && cmp -s "$sd/lock.png" "$REPO/asset/boot/$1/$2.png"; }
 qrow() { L check 2>&1 | grep '^[A-Za-z]* *quiet  ' || :; }
+# The closing list and the dry run name each boot screen file, including the copy of the first theme.
+for _bk in orig none; do
+    screen_fixture
+    [ "$_bk" = orig ] || rm -f "$H/root/etc/plymouth/plymouthd.conf"
+    mkdir -p "$HOME/.config/spark-shell"
+    printf 'QUIET_BOOT=yes\nBOOT_SCREEN=yes\n' > "$HOME/.config/spark-shell/config"
+    _bd=$(L on terminal --dry-run 2>&1 || :)
+    _by=$(yes y | head -20 | A on terminal 2>&1 || :)
+    _bl=$(root_listed "$_by")
+    _miss=''
+    for _bf in /etc/default/grub.d/zz-spark-shell-quiet.cfg /etc/grub.d/99_spark_shell_quiet /etc/initramfs-tools/conf.d/zz-spark-shell-quiet \
+        /etc/default/grub.d/zz-spark-shell-quiet-cursor.cfg /etc/initramfs-tools/scripts/panic/zz-spark-shell-quiet \
+        /etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-cursor.conf /etc/systemd/system/plymouth-quit.service.d/zz-spark-shell-status.conf \
+        /etc/plymouth/plymouthd.conf "/etc/plymouth/plymouthd.conf.spark-shell-$_bk" \
+        $(for _w in spark-shell-quiet.plymouth entry.png bullet.png lock.png throbber-0001.png; do echo "/usr/share/plymouth/themes/spark-shell-quiet/$_w"; done); do
+        [ -f "$H/root$_bf" ] && printf '%s\n' "$_bl" | grep -qxF "$_bf" && printf '%s\n' "$_bd" | grep '^would  quiet ' | tr ', ' '\n' | grep -qxF "$_bf" || _miss="$_miss $_bf"
+    done
+    [ -z "$_miss" ] && ok "on names every boot screen file in the dry run and the closing list ($_bk)" || bad "boot screen paths ($_bk)" "$_miss | $_bd | $_by"
+done
 screen_fixture
 _b0=$(root_sums); _f0=$(root_files)
 out=$(L quiet boot on --yes 2>&1 || :)
@@ -13864,7 +13889,7 @@ else
     mkdir -p "$H/root/etc/runit/runsvdir/default" "$H/root/etc/sv/greetd" "$H/root/etc/sv/agetty-tty1"
     ln -s /etc/sv/agetty-tty1 "$H/root/etc/runit/runsvdir/default/agetty-tty1"; : > "$H/root/usr/bin/greetd"
     out=$(LC on login --dry-run)
-    printf '%s\n' "$out" | grep -q '^would  config       LOGIN=yes' && printf '%s\n' "$out" | grep -q "^would  login        write the login screen's files: session window run device apply.py sway.conf foot.ini screens.conf recover.jq lost owner es.po pt_BR.po spark-dialog config.toml /etc/sv/spark-shell-login/run /etc/sv/spark-shell-login/finish sudoers login-boot (sudo)\$" \
+    printf '%s\n' "$out" | grep -q '^would  config       LOGIN=yes' && printf '%s\n' "$out" | grep -q "^would  login        write the login screen's files: session window run device apply.py sway.conf foot.ini screens.conf recover.jq lost owner es.po pt_BR.po spark-dialog config.toml /etc/sv/spark-shell-login/run /etc/sv/spark-shell-login/finish sudoers login-boot /etc/sv/spark-shell-login/supervise (sudo)\$" \
         && [ ! -e "$le" ] && [ ! -e "$HOME/.config/spark-shell/config" ] && ok "Void: on login --dry-run says the config and the files, touches nothing" || bad "void login dry" "$out"
     st=0; out=$(LC on login --yes -v 2>&1) || st=$?
     [ "$st" -eq 0 ] && grep -q '^LOGIN=yes$' "$HOME/.config/spark-shell/config" && ok "Void: on login writes LOGIN=yes" || bad "void login config" "st=$st $out"
@@ -14303,7 +14328,8 @@ EOF
         login_rows_fixture "$_lrid"
         login_rows_run on login
         _lrv=''
-        if [ "$_lrid" = void ]; then _lrw="/etc/sudoers.d/spark-shell-login /etc/rc.local"; else _lrw="greetd.service:_on getty@tty1.service:_off graphical.target:_on"; fi
+        if [ "$_lrid" = void ]; then _lrw="/etc/sudoers.d/spark-shell-login /etc/rc.local /etc/sv/spark-shell-login/run /etc/sv/spark-shell-login/finish /etc/sv/spark-shell-login/supervise spark-shell-login:_on"
+        else _lrw="greetd.service:_on getty@tty1.service:_off graphical.target:_on /etc/systemd/system/spark-shell-text-login.service /etc/systemd/system/greetd.service.d/spark-shell-text-login.conf spark-shell-text-login.service:_on"; fi
         for _lre in /etc/spark-shell/ /usr/local/lib/spark-shell/ /etc/greetd/config.toml /etc/pam.d/greetd /etc/pam.d/greetd-greeter /usr/share/fonts/spark-shell/ /usr/share/icons/spark-white /usr/share/icons/spark-black /var/lib/spark-shell-login $_lrw; do
             _lre=$(printf '%s' "$_lre" | tr _ ' ')
             printf '%s\n' "$_lrs" | grep -qxF "$_lre" || _lrv="$_lrv $_lre"
@@ -14324,9 +14350,16 @@ EOF
 getty@tty1.service: on
 greetd.service: off
 multi-user.target: on
+spark-shell-text-login.service: off
 login screen: removed' ] && [ -z "$_lrg" ] && printf '%s\n' "$_lrd" | grep -qxF "would  login        greetd's PAM file without spark-shell's lines: /etc/pam.d/greetd (sudo)" && [ -e "$H/root/units/getty@tty1.service" ] && [ ! -e "$H/root/units/greetd.service" ] \
         && ok "Debian: a plain on with LOGIN=no takes the login screen away; its dry run says greetd's PAM file without spark-shell's lines; its list says that file written again, getty@tty1.service on, greetd.service off, multi-user.target on and the login screen removed, and its dry run names each (#514)" \
         || bad "the login screen removed by an on (#514)" "$(login_rows_said '')"
+    login_rows_fixture void
+    LC on login --yes >/dev/null 2>&1 || :
+    sed 's/^LOGIN=yes$/LOGIN=no/' "$HOME/.config/spark-shell/config" > "$H/config.no" && cat "$H/config.no" > "$HOME/.config/spark-shell/config"
+    login_rows_run on
+    [ "$_lrr" = 0:0 ] && printf '%s\n' "$_lrs" | grep -qxF 'spark-shell-login: off' \
+        && [ -z "$(_rcwalk "$_lrd" 'spark-shell-login: off')" ] && ok "Void lists the login service turned off" || bad "Void login off" "$(login_rows_said '')"
     unset -f login_rows_fixture login_rows_run login_rows_said
     # two accounts, one computer (#513): A sets up the login screen, a quiet login and a quiet boot; B never chose about
     # them. B's update, on and on login leave all three and A's font, text size and screens; B's off takes them away
