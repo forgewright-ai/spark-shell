@@ -20,6 +20,110 @@
   read the firewall's status, when the run would write it. When
   nftables, pkexec, polkit, bluez or PipeWire is not installed yet, it
   names the step that waits for it, in place of a todo or skip row.
+- Settings, theme: wallpaper, wallpaper motion, screensaver, the clock
+  over the art and the login screen are rows of the theme page. The
+  wallpaper, screensaver and login screen pages are gone. Each screen
+  and the animated wallpapers are on the wallpaper list, after this
+  theme. A screen that cannot take a picture is shown as a fact.
+- The portrait animated wallpaper can be set when home is not in
+  English.
+- The login screen is one list: none, the theme's own, then the
+  approved palettes. A standard account sees which one is in use.
+- Theme pages show no lines that explain a row, such as "the theme
+  gives 5%".
+- Theme, colors: palette and the light or dark variant are picks, one
+  under the other, each with its value. The colors have their names in
+  your language.
+- The gallery shows a dot on the theme in use and says its medium,
+  its variant and in use.
+- A theme's page: apply theme is gone for the theme in use. Terminal
+  palette says where its colors come from when they are not the
+  theme's own. Wallpaper opens its pictures for a landscape screen, a
+  portrait screen and two or three screens. Transparency is under
+  includes.
+- Your themes: a theme opens its page, which has rename, duplicate and
+  remove. Terminal default colors is the last row.
+- Publish has one step, export and open the gallery.
+- F3 is view on every theme page. F4 no longer opens the palette.
+- The wallpaper motion switch is dimmed when this computer cannot play
+  a moving wallpaper.
+- Fonts and icons: choosing the font or icon set the theme already
+  gives now keeps it as yours.
+- The gallery opens on the theme in use, and your themes on the first
+  theme of yours.
+- Display: main screen is a pick under the picture of the screens, and
+  the page opens on it. A screen's row shows its whole name and its
+  resolution. With one screen, its settings are on the page itself.
+  One backlight is one row, brightness. Lock screen is now screen
+  lock.
+- A screen's page: make it the main screen is gone. Where the other
+  screen stands and mirror are under that screen's name, as this
+  screen and mirror. In use is now use this screen, the last row. One
+  refresh rate is a fact.
+- Workspaces: a window's row puts it in front, and view opens its
+  page. Arrange windows and the two captures follow the windows after
+  a gap. Save this workspace is now save as a layout, the last row of
+  layouts. The line under a window is gone.
+- A window's page: put in front, workspace and placement as picks
+  (minimized among them), its screen and size, capture this window
+  and close.
+- A layout's page: open, what it puts in front and beside, rename and
+  remove.
+- In settings, display, choosing a time for idle screen or screen lock
+  changes it again. Since v0.177 the choice was refused and the value
+  stayed.
+- The theme page opens with the gallery lit, and a theme's page with
+  apply theme lit, or terminal palette for the theme in use. The key
+  row says what Enter does there.
+- The path line names the page back goes to: the gallery / Rose Pine,
+  main, your themes / evening. At full screen a theme's own rows stand
+  beside the page it opened, that page's row lit.
+- At full screen the gallery shows the lit work's poster in the
+  middle. On a turned screen the poster of a work, the gallery and
+  wallpaper is across the top, the rows and actions under it.
+- Colors names the palette in use under its title. A color's swatch
+  stands in the sign's column, and its name where every row's name
+  starts.
+- At full screen fonts and icons and interface list the lit row's
+  values in the pane, the one in use checked.
+- A window's page names its screen by its model, as display does,
+  never by its port. A window's pane no longer repeats its row.
+- With two screens or more, a window's workspace pick says the screen
+  each workspace is on. A window's page is in your language.
+- At full screen, colors' palette and variant picks list their themes
+  in the pane, as every pick does.
+- The map of your screens names each workspace in your language. At
+  full screen a window's page lights that window in the list beside
+  it.
+- Brazilian Portuguese: a workspace is espaco de trabalho throughout,
+  and the search line says pesquisar followed by the page.
+- On a turned screen, the gallery and a theme's pages put the poster
+  across the top, the rows under it and the lit row's actions beside
+  them.
+- At full screen a screen's resolution lists its sizes in the pane, and
+  terminal palette's export lists its five formats there; Enter opens
+  them as a list. A screen of one size states it, with no list to
+  open.
+- Workspaces no longer leaves an empty line's height above arrange
+  windows.
+- A layout's page speaks your language. Beside a window's page or a
+  layout's, the list is all of workspaces. Wallpaper's screens say
+  view on Enter, and the palette line under its poster is gone.
+- Workspaces: the lit window's line at the foot is gone, F3 opens a
+  window's page, and that page opens on its workspace.
+- At full screen, a row found by search and a row's actions beside it
+  no longer show the text written for the model.
+- A window on a workspace that has a name and no number says that name
+  on its page, not workspace 1.
+- Interface: dialog motion is now home motion. In Brazilian Portuguese
+  and Spanish, home motion, wallpaper motion and the bar's motion have
+  shorter names.
+- Spanish: a saved window layout is diseno everywhere; the keyboard's
+  layout stays distribucion.
+- Spanish: refresh rate is frecuencia, and variable refresh rate
+  frecuencia variable; Brazilian Portuguese says atualizacao variavel.
+- Workspaces: in Spanish, the layouts heading has its own word, apart
+  from the keyboard layouts.
 
 ## v0.240
 

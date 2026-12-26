@@ -1962,7 +1962,12 @@ fn of_row(r: &crate::model::Row) -> K {
     K::One {
         icon: row_drawing(&r.id).map(Icon::Drawn),
         sign,
-        swatch: r.swatch.map(|c| vec![c]).unwrap_or_else(|| r.chip.clone()),
+        // a work's apply and terminal palette carry no strip: the poster's strip shows the palette (group five)
+        swatch: if r.id.starts_with("theme:apply:") || r.id == "theme:terminal-palette" || r.id == "theme:gallery:open" {
+            vec![]
+        } else {
+            r.swatch.map(|c| vec![c]).unwrap_or_else(|| r.chip.clone())
+        },
         name: if r.id.starts_with("files:") {
             cut_middle(&r.text, 28)
         } else if r.id.starts_with("theme:apply:") && r.sign == "check" {
@@ -2106,7 +2111,17 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             // a heading the rows' words already said stays as it is: translated once (es network, red, never rojo)
             Item::Heading(h) => Some((
                 m.px(36.0),
-                K::Head(if spark_theme::lang::is_said(h) { h.clone() } else { spark_theme::lang::tr(h) }, None),
+                // workspaces' saved layouts have their own word, apart from the keyboard's (es disenos, never distribuciones)
+                K::Head(
+                    if spark_theme::lang::is_said(h) {
+                        h.clone()
+                    } else if h == "layouts" && app.view == View::Dest(crate::app::WORKSPACE_DEST) {
+                        spark_theme::lang::trc("workspaces", h)
+                    } else {
+                        spark_theme::lang::tr(h)
+                    },
+                    None,
+                ),
             )),
             Item::Dest(d) => {
                 let words = app.dest_state(*d).unwrap_or_else(|| spark_theme::lang::tr(DESTS[*d].purpose));
@@ -2952,7 +2967,8 @@ fn theme_poster(app: &App, pen: &mut Pen, whole: Area, row: &crate::model::Row) 
     let m = *pen.m;
     let width = whole.right - whole.left;
     let height = whole.bottom - whole.top;
-    let side = whole.from == 0.0 && width >= m.px(760.0);
+    // turned, the poster goes across the top and the rows under it (group five)
+    let side = whole.from == 0.0 && width >= m.px(760.0) && width >= height;
     if height < m.px(180.0) && !side {
         return whole;
     }
@@ -3019,7 +3035,7 @@ fn theme_poster(app: &App, pen: &mut Pen, whole: Area, row: &crate::model::Row) 
     }
     let name = if row.id == "theme:gallery:open" {
         row.columns.first().map(String::as_str).unwrap_or(&row.text)
-    } else if row.id.starts_with("theme:apply:") {
+    } else if crate::appearance::work_row(row) {
         app.folder.as_ref().map(|f| f.2.title.as_str()).unwrap_or(&row.text)
     } else {
         &row.text
@@ -3043,18 +3059,11 @@ fn theme_poster(app: &App, pen: &mut Pen, whole: Area, row: &crate::model::Row) 
     pen.text_end(right, base, &caption, Size::Small, pen.t.muted, false);
     let mut bottom = base;
     // a work's own page says its kind under its name where its row has the words (v0.172), as the list before it did
-    if !row.id.starts_with("theme:apply:") || row.line.as_ref().is_some_and(|l| !l.is_empty()) {
+    if !crate::appearance::work_row(row) || row.line.as_ref().is_some_and(|l| !l.is_empty()) {
         bottom += m.px(23.0);
-        // a collection's description, a work's kind (pixel scene, dark): the lit row's line is the poster's;
-        // the theme in use, with none, says its palette
-        // a palette whose reference is its own title says it once, in the name over this line (v0.172)
-        let line = row.line.clone().filter(|l| !l.is_empty()).or_else(|| {
-            (!room)
-                .then(|| page.and_then(|pg| pg.facts.get(1)))
-                .flatten()
-                .filter(|reference| reference.as_str() != name)
-                .map(|reference| format!("Palette  {reference}"))
-        });
+        // a collection's description, a work's kind (pixel scene, dark): the lit row's line is the poster's; a row
+        // with none says nothing more (group five: "Palette Rose Pine, main" under wallpaper's poster repeated the path)
+        let line = row.line.clone().filter(|l| !l.is_empty());
         // two lines where one is short: a collection's description was cut mid-word (v0.176.3). A described row keeps
         // the second line's place, one line or two, so the list under the poster stands still as the row lit changes
         if let Some(line) = line {
@@ -3067,7 +3076,7 @@ fn theme_poster(app: &App, pen: &mut Pen, whole: Area, row: &crate::model::Row) 
             bottom += m.px(18.0);
         }
     }
-    let palette = row.id.starts_with("theme:entry:") || row.id.starts_with("theme:apply:");
+    let palette = row.id.starts_with("theme:entry:") || crate::appearance::work_row(row);
     let strip = if palette { m.px(8.0) } else { 0.0 };
     pen.hit(left, top, w, h - strip, Target::Key(HintKey::View));
     if palette {
@@ -3154,7 +3163,19 @@ fn page(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         return terminal_colors(app, pen, whole, shape);
     }
     let candidate = crate::appearance::poster(app).map(|(_, row)| row);
-    if wide(&m, g.w) {
+    // full screen has the room, landscape or turned: the gallery's lit work shows its poster as it is browsed, and a
+    // turned screen's poster pages are framed too: the poster across the top, the rows and the actions under it
+    let turned = !wide(&m, g.w) && g.w >= m.px(900.0) && g.bottom - g.top > g.w && crate::appearance::gallery(&app.view);
+    let candidate = if wide(&m, g.w) || turned {
+        candidate.or_else(|| {
+            matches!(&app.view, View::Folder(_, uri) if uri == crate::appearance::GALLERY)
+                .then(|| crate::appearance::candidate(app).map(|(_, row)| row))
+                .flatten()
+        })
+    } else {
+        candidate
+    };
+    if wide(&m, g.w) || (turned && (candidate.is_some() || crate::appearance::wallpaper(app).is_some())) {
         return page_framed(app, pen, g, items, shape, candidate);
     }
     let area = match (candidate, crate::appearance::wallpaper(app)) {
@@ -3169,6 +3190,14 @@ fn page(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
 fn page_in(app: &App, pen: &mut Pen, area: Area, items: &[Item], poster: bool) {
     let m = *pen.m;
     let shape = Shape { values: true, ..Shape::PAGE };
+    // the colors and a terminal palette keep their own drawing in the frame's page too (group five)
+    if matches!(&app.view, View::Folder(_, uri) if uri.starts_with(crate::appearance::PALETTES) || uri == crate::appearance::COLORS)
+        && app.query().is_empty()
+        && area.right - area.left >= m.px(460.0)
+        && area.bottom - area.top >= m.px(580.0)
+    {
+        return terminal_colors(app, pen, area, shape);
+    }
     // a work's page shows the rows its provider gives, each one (v0.172). It once left out what a theme keeps as
     // it is, and with those every row that had no second words: Duplicate was no longer drawn and still took the
     // keys, so the row lit was not the row Enter ran, and a click on Export duplicated the theme
@@ -3213,8 +3242,37 @@ fn page_in(app: &App, pen: &mut Pen, area: Area, items: &[Item], poster: bool) {
 /// steps, the keys the bar names for it.
 fn page_framed(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], shape: Shape, candidate: Option<&crate::model::Row>) {
     let m = *pen.m;
-    let f = frame::Frame::new(pen, g);
+    let mut f = frame::Frame::new(pen, g);
+    // turned, a poster page puts the poster across the top, the rows at the left under it and the actions beside them
+    // (group five): the rows once stood in a narrow column with a small poster at the right and the rest empty
+    let turned = g.w < g.bottom - g.top && (candidate.is_some() || crate::appearance::wallpaper(app).is_some());
+    if turned {
+        // one ground under the rows, from the left edge to the actions'
+        let panel = pen.t.panel;
+        pen.fill(f.list.to, g.top, f.acts.from - f.list.to, g.foot - g.top, panel);
+        let whole = Area {
+            left: g.inset,
+            right: g.w - g.inset,
+            top: g.top + m.px(20.0),
+            bottom: g.bottom,
+            from: 0.0,
+            to: g.w,
+        };
+        let under = match (candidate, crate::appearance::wallpaper(app)) {
+            (Some(r), _) => theme_poster(app, pen, whole, r),
+            (None, Some(r)) => wall_poster(app, pen, whole, r),
+            (None, None) => whole,
+        };
+        let top = under.top + m.px(16.0);
+        f.list.top = top;
+        f.acts.top = top;
+        // the rows take the width up to the actions: no blank middle under the poster
+        f.list.right = f.acts.from - m.px(24.0);
+        f.list.to = f.acts.from;
+    }
     let room = f.list.right - f.list.left - m.px(36.0);
+    // a value at row size, as every page's: "ripples" was small beside "ripple" under includes (group five)
+    let shape = Shape { values: true, ..shape };
     let mut rows = rows_of(app, pen, items, shape, room);
     if shape.c3 {
         pen.column = Some(m.px(shape.pad) + layout::value_stop(&m));
@@ -3266,6 +3324,17 @@ fn page_framed(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], shape: Shape, 
             look.acts = opts;
         }
     }
+    // the wallpaper list's screens and loops: the pane lists every action of the lit row, take it away under choose
+    // (group five); the key bar's groups name Enter alone
+    let walls = matches!(&app.view, View::Folder(_, u) if u == "spark-shell://theme/rows/wallpapers");
+    let poster_acts = || {
+        let own = lit_row.filter(|_| walls).map(|(_, r)| frame::more_acts(app, r)).unwrap_or_default();
+        frame::bar_acts(app).into_iter().chain(own).collect::<Vec<_>>()
+    };
+    if turned {
+        frame::acts(app, pen, &f, poster_acts(), &key);
+        return;
+    }
     let below = Area {
         top: f.page.top + m.px(20.0),
         ..f.page
@@ -3281,15 +3350,14 @@ fn page_framed(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], shape: Shape, 
             },
             r,
         );
-        frame::acts(app, pen, &f, frame::bar_acts(app), &key);
+        frame::acts(app, pen, &f, poster_acts(), &key);
         return;
     }
     if let Some(r) = crate::appearance::wallpaper(app) {
         wall_poster(app, pen, below, r);
-        frame::acts(app, pen, &f, frame::bar_acts(app), &key);
+        frame::acts(app, pen, &f, poster_acts(), &key);
         return;
     }
-    let mut f = f;
     if let Some(mut map) = map {
         let h = (page_w * 0.56).min(m.px(440.0)).round();
         map.h = h;
@@ -3454,17 +3522,16 @@ fn picker(app: &App, pen: &mut Pen, whole: Area, p: &crate::picker::Picker) {
 /// Pair normal and bright terminal colors so the same ANSI hue lines up across columns.
 fn terminal_colors(app: &App, pen: &mut Pen, whole: Area, shape: Shape) {
     let m = *pen.m;
-    let shape = Shape { pad: 8.0, ..shape };
     let mid = ((whole.left + whole.right) / 2.0).round();
     let head = |s: &str| Row {
         h: m.px(32.0),
         pick: None,
         k: K::Head(s.into(), None),
     };
-    let mut columns = [vec![head(&spark_theme::lang::tr("base colors"))], vec![head("accents")]];
+    let tr = spark_theme::lang::tr;
+    let mut columns = [vec![head(&tr("base colors"))], vec![head(&tr("accents"))]];
+    // the palette and the other variant, two picks one under the other, the page's width (group five)
     let mut export = Vec::new();
-    // the theme's other variant: beside another theme's colors, in the second column (v0.172)
-    let mut beside = Vec::new();
     for (i, it) in app.picks().iter().enumerate() {
         let Some(r) = app.row_ref(it) else { continue };
         let opening = |r: &crate::model::Row| {
@@ -3480,11 +3547,15 @@ fn terminal_colors(app: &App, pen: &mut Pen, whole: Area, shape: Shape) {
             k: opening(r),
         };
         match r.id.as_str() {
-            "theme:palette:export" | "theme:colors:from" => export.push(row),
-            "theme:colors:pair" => beside.push(Row {
-                k: opening(&crate::model::Row { columns: vec![], ..r.clone() }),
-                ..row
-            }),
+            // the palette and the other variant are picks, drawn as every pick is: the value in the accent at row size
+            "theme:colors:from" | "theme:colors:pair" => {
+                let mut drawn = rows_of(app, pen, std::slice::from_ref(it), shape, whole.right - whole.left - m.px(36.0));
+                for d in drawn.iter_mut().filter(|d| d.pick.is_some()) {
+                    d.pick = Some(i);
+                }
+                export.extend(drawn);
+            }
+            "theme:palette:export" => export.push(row),
             "theme:color:BG" | "theme:color:FG" => columns[0].push(row),
             "theme:color:ACCENT" | "theme:color:MUTED" => columns[1].push(row),
             id => {
@@ -3493,7 +3564,7 @@ fn terminal_colors(app: &App, pen: &mut Pen, whole: Area, shape: Shape) {
                 };
                 let column = &mut columns[n / 8];
                 if n % 8 == 0 {
-                    column.push(head(if n == 0 { "ANSI regular" } else { "ANSI bright" }));
+                    column.push(head(&tr(if n == 0 { "ansi regular" } else { "ansi bright" })));
                 }
                 column.push(row);
             }
@@ -3520,31 +3591,8 @@ fn terminal_colors(app: &App, pen: &mut Pen, whole: Area, shape: Shape) {
             controls.top += m.px(74.0);
         }
     }
-    if let Some(reference) = app
-        .folder
-        .as_ref()
-        .and_then(|f| f.2.rows.iter().find(|r| r.id == "theme:palette:reference"))
-        .and_then(|r| r.columns.first())
-    {
-        let x = whole.left + m.px(8.0);
-        let y = controls.top + m.px(21.0);
-        let label = pen.text(x, y, &spark_theme::lang::tr("palette reference"), Size::Small, pen.t.muted, false);
-        let start = x + label + m.cw;
-        let value = pen.fit(reference, Size::Small, whole.right - start);
-        pen.text(start, y, &value, Size::Small, pen.t.ink, true);
-        controls.top += m.px(32.0);
-    }
-    let top = controls.top + m.row();
-    let first = if beside.is_empty() {
-        Area { bottom: top, ..controls }
-    } else {
-        Area {
-            bottom: top,
-            right: mid - m.px(8.0),
-            to: mid,
-            ..controls
-        }
-    };
+    let top = controls.top + m.row() * export.len() as f64;
+    let first = Area { bottom: top, ..controls };
     list(
         pen,
         &export,
@@ -3556,25 +3604,6 @@ fn terminal_colors(app: &App, pen: &mut Pen, whole: Area, shape: Shape) {
             key: "palette/export".into(),
         },
     );
-    if !beside.is_empty() {
-        let second = Area {
-            bottom: top,
-            left: mid + m.px(8.0),
-            from: mid,
-            ..controls
-        };
-        list(
-            pen,
-            &beside,
-            ListSpec {
-                area: second,
-                lit: lit(app),
-                shape,
-                scroll: 0,
-                key: "palette/beside".into(),
-            },
-        );
-    }
     for (i, rows) in columns.iter().enumerate() {
         let area = if i == 0 {
             Area {

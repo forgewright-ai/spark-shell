@@ -528,6 +528,9 @@ pub(super) fn step_key(app: &App, c: &model::Call) -> String {
     if c.name.ends_with("_rename") {
         return app.cfg.keys.label(HintKey::Rename).to_string();
     }
+    if crate::app::view_step(c) {
+        return app.cfg.keys.label(HintKey::View).to_string();
+    }
     c.key.clone().unwrap_or_default()
 }
 
@@ -535,17 +538,30 @@ pub(super) fn row_acts(app: &App, r: &model::Row) -> Vec<Act> {
     let keys = &app.cfg.keys;
     let mut out = vec![];
     let enter = keys.label(HintKey::Enter).to_string();
-    if let Some(word) = app.enter_word(r) {
+    // a row whose steps are one job's forms (export palette's five formats): the pane is that list, its Enter the key
+    // row's (group five)
+    let forms = r.tool.is_none() && r.more.len() > 1 && r.more.iter().all(|c| c.name == r.more[0].name);
+    if let Some(word) = app.enter_word(r).filter(|_| !forms) {
         out.push(Act::key(&word, &enter, Target::Key(HintKey::Enter)));
     }
-    if r.page.is_some() {
+    let viewed = out
+        .first()
+        .is_some_and(|a| matches!(a, Act::Do { words, .. } if *words == spark_theme::lang::trc("hint", "view")));
+    if r.page.is_some() && !viewed {
         out.push(Act::key(
             &spark_theme::lang::trc("hint", "view"),
             keys.label(HintKey::View),
             Target::Key(HintKey::View),
         ));
     }
+    out.extend(more_acts(app, r));
+    out
+}
+
+/// A row's own steps past its Enter, as rows: take it away, rename, duplicate.
+pub(super) fn more_acts(app: &App, r: &model::Row) -> Vec<Act> {
     let first = usize::from(r.tool.is_some());
+    let mut out = vec![];
     for (k, c) in r.more.iter().enumerate() {
         // the view has its line and its key above: a file a search found named it twice
         if r.page.is_some() && c.name.ends_with("_preview") {
@@ -562,9 +578,9 @@ pub(super) fn row_acts(app: &App, r: &model::Row) -> Vec<Act> {
     out
 }
 
-/// The look of a provider's row: its name, what it is (its words, else what its step does), the facts and the lines
-/// its page says, else what its step does in full; its own steps beside it.
-pub(super) fn row(app: &App, pen: &Pen, p: usize, r: &model::Row, room: f64) -> Look {
+/// The look of a provider's row: its name, what it is (its words), the facts and the lines its page says; its own steps
+/// beside it.
+pub(super) fn row(app: &App, pen: &Pen, _p: usize, r: &model::Row, room: f64) -> Look {
     let m = *pen.m;
     let words: Vec<String> = r
         .wide
@@ -579,7 +595,8 @@ pub(super) fn row(app: &App, pen: &Pen, p: usize, r: &model::Row, room: f64) -> 
         acts: row_acts(app, r),
         ..Look::default()
     };
-    let does = does(app, p, r);
+    // a tool's description is written for the model, never drawn for a person (a6-home-redesign; the designer,
+    // 2026-12-25): no path adds it to a row's page
     match peeked(app, r) {
         Some(pg) => {
             if let Some((what, blocks)) = facts_of(pg) {
@@ -600,7 +617,9 @@ pub(super) fn row(app: &App, pen: &Pen, p: usize, r: &model::Row, room: f64) -> 
             } else {
                 // a file's page: its facts are its kind, its size and its day, the last two always there
                 let n = pg.facts.len();
-                for (i, fact) in pg.facts.iter().enumerate() {
+                // a theme's page says its wallpaper and what it came from, not a size and a day ("size fjord", group five)
+                let theme = r.page.as_deref().is_some_and(|u| u.starts_with("spark-shell://theme/"));
+                for (i, fact) in pg.facts.iter().enumerate().filter(|_| !theme) {
                     let label = match n - i {
                         1 => "changed",
                         2 => "size",
@@ -626,18 +645,12 @@ pub(super) fn row(app: &App, pen: &Pen, p: usize, r: &model::Row, room: f64) -> 
                     look.body.extend(prose(&m, say, room, true));
                 }
             }
-            if look.body.is_empty() && !does.is_empty() {
-                look.body.extend(prose(&m, &does, room, false));
-            }
         }
         None => {
             if look.what.is_empty() {
                 if let Some(line) = r.line.as_ref().filter(|l| !l.contains(&r.text) || l.len() > r.text.len() + 4) {
                     look.what = line.clone();
                 }
-            }
-            if !does.is_empty() && does != look.what {
-                look.body.extend(prose(&m, &does, room, false));
             }
             // a row with a picture of its own (the picture or video in use, v0.174.1) shows it under its words, with
             // the air a file's page has between its facts and its picture
@@ -785,7 +798,11 @@ pub(super) fn bar_acts(app: &App) -> Vec<Act> {
         }
         // Enter's word as the key row says it (cyan, v0.231: "explore Enter" beside "open Enter")
         let words = if action == HintKey::Enter {
-            crate::key_row::enter_said(&words)
+            // wallpaper's screens keep view, as the key row says it (group five)
+            match app.key_places(1).map(|p| p.enter.word) {
+                Some(w) if w == spark_theme::lang::trc("hint", "view") => w,
+                _ => crate::key_row::enter_said(&words),
+            }
         } else {
             words.to_lowercase()
         };
@@ -1034,7 +1051,7 @@ pub(super) fn draw_desk(pen: &mut Pen, d: &Desk, x: f64, top: f64, w: f64, botto
             let n = s.windows.len();
             let pad = m.px(6.0);
             if n == 0 {
-                let say = pen.fit("empty", Size::Small, sw - 2.0 * pad);
+                let say = pen.fit(&spark_theme::lang::tr("empty"), Size::Small, sw - 2.0 * pad);
                 pen.text(sx + pad + m.px(4.0), y + sh / 2.0 + m.sup / 2.0, &say, Size::Small, t.muted, false);
             }
             for (i, (app_name, title, lit)) in s.windows.iter().enumerate() {
@@ -1055,10 +1072,12 @@ pub(super) fn draw_desk(pen: &mut Pen, d: &Desk, x: f64, top: f64, w: f64, botto
                     pen.text(tx + m.px(6.0), ty + m.px(6.0) + m.sup + m.sh, &tt, Size::Small, t.muted, false);
                 }
             }
+            // its name in the person's language, as the list's heading says it (group five: "workspace 1" in pt_BR)
+            let said = super::heading_said(&s.name);
             let label = if s.this {
-                format!("{}{}this one", s.name, crate::ui::SEP)
+                format!("{}{}{}", said, crate::ui::SEP, spark_theme::lang::tr("this one"))
             } else {
-                s.name.clone()
+                said
             };
             let label = pen.fit(&label, Size::Small, sw.max(m.px(140.0)));
             pen.text(sx, y + sh + m.px(20.0), &label, Size::Small, if s.this { t.ink } else { t.muted }, false);
@@ -1077,10 +1096,9 @@ fn workspace(app: &App, pen: &Pen, p: usize, r: &model::Row, room: f64) -> Look 
     if window {
         look.name = r.text.to_lowercase();
         look.body.clear();
-        // the workspace's number is said once
-        for (_, v) in look.facts.iter_mut() {
-            *v = super::heading_words(v);
-        }
+        // the lines that repeat the row and its heading go: the pane keeps the map of the screens and the actions (group five)
+        look.what.clear();
+        look.facts.clear();
     }
     let desk = Desk::of(app, window.then_some(r.id.as_str()));
     if !desk.screens.is_empty() {

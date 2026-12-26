@@ -97,10 +97,10 @@ msgid "search"
 msgstr "pesquisar"
 
 msgid "search %s"
-msgstr "pesquisar em %s"
+msgstr "pesquisar %s"
 
 msgid "search %s or ask"
-msgstr "pesquisar em %s ou perguntar"
+msgstr "pesquisar %s ou perguntar"
 
 msgid "search or ask"
 msgstr "pesquisar ou perguntar"
@@ -146,6 +146,10 @@ msgstr "lembretes"
 msgid "windows"
 msgstr "janelas"
 
+msgid "layouts"
+msgstr "layouts"
+
+msgctxt "workspaces"
 msgid "layouts"
 msgstr "layouts"
 
@@ -703,6 +707,12 @@ msgid_plural "%s windows"
 msgstr[0] "%s janela"
 msgstr[1] "%s janelas"
 
+msgid "%s layout"
+msgid_plural "%s layouts"
+msgstr[0] "%s layout"
+msgstr[1] "%s layouts"
+
+msgctxt "workspaces"
 msgid "%s layout"
 msgid_plural "%s layouts"
 msgstr[0] "%s layout"
@@ -6876,7 +6886,7 @@ msgid "wallpaper %s"
 msgstr "papel de parede %s"
 
 msgid "wallpaper motion %s"
-msgstr "movimento do papel de parede %s"
+msgstr "fundo animado %s"
 
 msgid "wifi connection restored"
 msgstr "conexão wi-fi restaurada"
@@ -8061,7 +8071,7 @@ msgid "its %s variant names %s: %s"
 msgstr "sua variante %s cita %s: %s"
 
 msgid "bar workspaces %s %s the workspaces that always have a place on the bar"
-msgstr "bar workspaces %s %s as áreas de trabalho que sempre têm lugar na barra"
+msgstr "bar workspaces %s %s os espaços de trabalho que sempre têm lugar na barra"
 
 msgid "tray off %s the apps keep running; their icons stay off the bar"
 msgstr "tray off %s os aplicativos continuam em execução; seus ícones ficam fora da barra"
@@ -9009,9 +9019,6 @@ msgstr "mostra %s"
 msgid "on %s"
 msgstr "em %s"
 
-msgid "beside %s"
-msgstr "ao lado de %s"
-
 msgid "mirror %s"
 msgstr "espelhar %s"
 
@@ -9026,9 +9033,6 @@ msgstr "o sway não distingue seu id"
 
 msgid "main screen"
 msgstr "tela principal"
-
-msgid "make it the main screen"
-msgstr "tornar a tela principal"
 
 msgid "resolution"
 msgstr "resolução"
@@ -9214,22 +9218,25 @@ msgid "picture or video"
 msgstr "imagem ou vídeo"
 
 msgid "wallpaper motion"
-msgstr "movimento do papel de parede"
+msgstr "fundo animado"
 
 msgid "clock over the art"
-msgstr "relógio sobre a arte"
+msgstr "relógio na imagem"
 
 msgid "drawn for a portrait screen"
 msgstr "feito para tela em retrato"
 
 msgid "its second view"
-msgstr "sua segunda visualização"
+msgstr "sua segunda vista"
+
+msgid "loop"
+msgstr "loop"
+
+msgid "still"
+msgstr "estático"
 
 msgid "fitted"
 msgstr "ajustada"
-
-msgid "a name or #rrggbb"
-msgstr "um nome ou #rrggbb"
 
 msgid "animated wallpapers"
 msgstr "papéis de parede animados"
@@ -9253,7 +9260,7 @@ msgid "refresh rate"
 msgstr "taxa de atualização"
 
 msgid "variable refresh rate"
-msgstr "taxa de atualização variável"
+msgstr "atualização variável"
 
 msgid "touch"
 msgstr "toque"
@@ -9500,7 +9507,7 @@ msgid "bar motion is %s already"
 msgstr "o movimento da barra já está %s"
 
 msgid "bar motion %s"
-msgstr "movimento da barra %s"
+msgstr "barra animada %s"
 
 msgid "%s %s"
 msgstr "%s %s"
@@ -10589,7 +10596,7 @@ msgid "spark-winpad is not installed -- spark-shell on desktop"
 msgstr "spark-winpad não está instalado -- spark-shell on desktop"
 
 msgid "workspace"
-msgstr "área de trabalho"
+msgstr "espaço de trabalho"
 
 msgid "Battery at %d%%"
 msgstr "Bateria em %d%%"
@@ -11365,7 +11372,6 @@ msgstr "vazio"
 msgid "NetworkManager, iwd or wpa_supplicant"
 msgstr "NetworkManager, iwd ou wpa_supplicant"
 
-
 msgid "finish setup to install gnome-keyring"
 msgstr "conclua a configuração para instalar o gnome-keyring"
 
@@ -11576,7 +11582,7 @@ msgstr "exposições online"
 # the name of the bar's row alone: "área de trabalho" is the desktop, "espaço de trabalho" one workspace
 msgctxt "row"
 msgid "workspaces"
-msgstr "áreas de trabalho"
+msgstr "espaços de trabalho"
 
 # full of a width (largura): its own word, to agree
 msgctxt "width"
@@ -11664,18 +11670,6 @@ msgstr "neste computador e na rede"
 
 msgid "keep this look as a theme of yours, by a name."
 msgstr "guardar este visual como um tema seu, com um nome."
-
-msgid "the wallpaper moves where the theme has a moving one."
-msgstr "o papel de parede se move onde o tema tem um em movimento."
-
-msgid "how much of the wallpaper shows through windows."
-msgstr "quanto do papel de parede aparece pelas janelas."
-
-msgid "how large the words are in terminals and home."
-msgstr "o tamanho das palavras nos terminais e no início."
-
-msgid "the signs the bar and home draw: Stone, Star or Banner."
-msgstr "os sinais que a barra e o início desenham: Stone, Star ou Banner."
 
 msgid "preview"
 msgstr "prévia"
@@ -11904,7 +11898,7 @@ msgid "greetd is not running"
 msgstr "o greetd não está em execução"
 
 msgid "theme's own"
-msgstr "arte do tema"
+msgstr "própria do tema"
 
 msgid "another theme's colors"
 msgstr "cores de outro tema"
@@ -12187,7 +12181,7 @@ msgid "notes"
 msgstr "notif"
 
 msgid "the workspaces, the one in use marked"
-msgstr "as áreas de trabalho, com a atual marcada"
+msgstr "os espaços de trabalho, com o atual marcado"
 
 msgid "how many windows are minimized"
 msgstr "quantas janelas estão minimizadas"
@@ -12377,7 +12371,6 @@ msgstr "aberta"
 
 msgid "bar settings updated (%s)"
 msgstr "configurações da barra atualizadas (%s)"
-
 
 msgid "keyboard, mouse, touchpad"
 msgstr "teclado, mouse, touchpad"
@@ -12833,6 +12826,155 @@ msgstr "o espaçamento do início é spark-shell home spacing none, groups ou ro
 msgid "four layouts at most -- remove one first"
 msgstr "quatro layouts no máximo -- remova um primeiro"
 
+# --- group five, the look pages (look-words.tsv, look-words-l10n.tsv)
+msgid "background"
+msgstr "fundo"
+
+msgctxt "color"
+msgid "background"
+msgstr "fundo"
+
+msgctxt "login screen"
+msgid "none"
+msgstr "nenhuma"
+
+msgid "illustrations"
+msgstr "ilustrações"
+
+msgid "a color"
+msgstr "uma cor"
+
+msgid "landscape 1"
+msgstr "paisagem 1"
+
+msgid "landscape 2"
+msgstr "paisagem 2"
+
+msgid "yours"
+msgstr "seus"
+
+msgctxt "source"
+msgid "yours"
+msgstr "seu"
+
+msgid "pointer"
+msgstr "ponteiro"
+
+msgid "home motion"
+msgstr "início animado"
+
+msgid "light variant"
+msgstr "variante clara"
+
+msgid "dark variant"
+msgstr "variante escura"
+
+msgctxt "variant"
+msgid "none"
+msgstr "nenhuma"
+
+msgid "accents"
+msgstr "cores de destaque"
+
+msgid "ansi regular"
+msgstr "ansi normal"
+
+msgid "ansi bright"
+msgstr "ansi brilhante"
+
+msgctxt "color"
+msgid "text"
+msgstr "texto"
+
+msgctxt "color"
+msgid "accent"
+msgstr "destaque"
+
+msgctxt "color"
+msgid "muted"
+msgstr "atenuado"
+
+msgid "black"
+msgstr "preto"
+
+msgid "white"
+msgstr "branco"
+
+msgid "apply theme"
+msgstr "aplicar tema"
+
+msgid "includes"
+msgstr "inclui"
+
+msgid "manage"
+msgstr "gerenciar"
+
+msgid "publish"
+msgstr "publicar"
+
+msgctxt "hint"
+msgid "publish"
+msgstr "publicar"
+
+msgid "vector"
+msgstr "vetor"
+
+msgid "illustrated scene"
+msgstr "cena ilustrada"
+
+msgid "cinematic illustration"
+msgstr "ilustração cinematográfica"
+
+msgid "pixel scene"
+msgstr "cena em pixels"
+
+msgid "picture"
+msgstr "imagem"
+
+msgctxt "theme"
+msgid "dark"
+msgstr "escuro"
+
+msgctxt "theme"
+msgid "light"
+msgstr "claro"
+
+msgctxt "palette"
+msgid "custom"
+msgstr "personalizada"
+
+msgid "from the wallpaper"
+msgstr "do papel de parede"
+
+msgid "from words"
+msgstr "de palavras"
+
+msgid "landscape screen"
+msgstr "tela em paisagem"
+
+msgid "Ghostty theme file"
+msgstr "arquivo de tema do Ghostty"
+
+msgid "publishing means"
+msgstr "publicar significa"
+
+msgid "it becomes public"
+msgstr "ele se torna público"
+
+msgid "your GitHub name is shown as its author"
+msgstr "seu nome no GitHub aparece como autor dele"
+
+msgid "you state it is your own work"
+msgstr "você declara que ele é obra sua"
+
+msgid "you give it to the public domain (CC0 1.0)"
+msgstr "você o dedica ao domínio público (CC0 1.0)"
+
+msgid "it appears after a check and a review"
+msgstr "ele aparece após uma verificação e uma revisão"
+
+msgid "export and open the gallery"
+msgstr "exportar e abrir a galeria"
 # the rows of on, off and check: their status words and the parts they name, said where a row is printed (#514)
 msgctxt "status"
 msgid "ok"
@@ -13991,7 +14133,6 @@ msgstr "%s não respondeu em %s segundos; abra a página outra vez para tentar d
 msgid "disks"
 msgstr "discos"
 
-
 msgid "saved %s with a generated password"
 msgstr "%s salva com uma senha gerada"
 
@@ -14017,6 +14158,43 @@ msgstr "rede"
 
 msgid "cups client missing"
 msgstr "cliente cups ausente"
+
+# --- group five, the look pages (look-words.tsv, look-words-l10n.tsv)
+msgid "this screen"
+msgstr "esta tela"
+
+msgid "left of it"
+msgstr "à esquerda dela"
+
+msgid "right of it"
+msgstr "à direita dela"
+
+msgid "above it"
+msgstr "acima dela"
+
+msgid "below it"
+msgstr "abaixo dela"
+
+msgid "mirror"
+msgstr "espelhar"
+
+msgid "use this screen"
+msgstr "usar esta tela"
+
+msgid "screen lock"
+msgstr "bloquear a tela"
+
+msgid "save as a layout"
+msgstr "salvar como layout"
+
+msgid "minimized"
+msgstr "minimizada"
+
+msgid "in front"
+msgstr "na frente"
+
+msgid "beside"
+msgstr "ao lado"
 msgid "boot: not updated -- spark-shell quiet boot %s"
 msgstr "boot: não atualizado -- spark-shell quiet boot %s"
 
@@ -14210,3 +14388,24 @@ msgstr "a tela de login não assume o tty1 na inicialização (%s)"
 
 msgid "boot: the boot screen after a reboot (Esc in the first 2 seconds opens the menu)"
 msgstr "boot: a tela de boot após reiniciar (Esc nos primeiros 2 segundos abre o menu)"
+
+#~ msgid "beside %s"
+#~ msgstr "ao lado de %s"
+
+#~ msgid "make it the main screen"
+#~ msgstr "tornar a tela principal"
+
+#~ msgid "a name or #rrggbb"
+#~ msgstr "um nome ou #rrggbb"
+
+#~ msgid "the wallpaper moves where the theme has a moving one."
+#~ msgstr "o papel de parede se move onde o tema tem um em movimento."
+
+#~ msgid "how much of the wallpaper shows through windows."
+#~ msgstr "quanto do papel de parede aparece pelas janelas."
+
+#~ msgid "how large the words are in terminals and home."
+#~ msgstr "o tamanho das palavras nos terminais e no início."
+
+#~ msgid "the signs the bar and home draw: Stone, Star or Banner."
+#~ msgstr "os sinais que a barra e o início desenham: Stone, Star ou Banner."

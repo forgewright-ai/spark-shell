@@ -53,7 +53,7 @@ msgid "workspaces"
 msgstr "espacios de trabajo"
 
 msgid "windows and layouts"
-msgstr "ventanas y distribuciones"
+msgstr "ventanas y diseños"
 
 msgid "notes"
 msgstr "notas"
@@ -146,7 +146,11 @@ msgid "windows"
 msgstr "ventanas"
 
 msgid "layouts"
-msgstr "distribuciones"
+msgstr "diseños"
+
+msgctxt "workspaces"
+msgid "layouts"
+msgstr "diseños"
 
 msgid "cancel"
 msgstr "cancelar"
@@ -707,6 +711,12 @@ msgid_plural "%s layouts"
 msgstr[0] "%s distribución"
 msgstr[1] "%s distribuciones"
 
+msgctxt "workspaces"
+msgid "%s layout"
+msgid_plural "%s layouts"
+msgstr[0] "%s diseño"
+msgstr[1] "%s diseños"
+
 msgid "%s installed"
 msgstr "%s instaladas"
 
@@ -770,7 +780,7 @@ msgid "save this look as"
 msgstr "guardar esta apariencia como"
 
 msgid "terminal default colors"
-msgstr "colores de la terminal"
+msgstr "colores predeterminados de la terminal"
 
 msgid "transparency"
 msgstr "transparencia"
@@ -1264,7 +1274,7 @@ msgid "a name for the category"
 msgstr "un nombre para la categoría"
 
 msgid "a name for this layout"
-msgstr "un nombre para esta distribución"
+msgstr "un nombre para este diseño"
 
 msgid "a password is typed, not pasted"
 msgstr "una contraseña se escribe, no se pega"
@@ -1639,13 +1649,13 @@ msgid "rename category"
 msgstr "renombrar categoría"
 
 msgid "rename layout"
-msgstr "renombrar distribución"
+msgstr "renombrar diseño"
 
 msgid "replace all"
 msgstr "reemplazar todo"
 
 msgid "save layout"
-msgstr "guardar distribución"
+msgstr "guardar diseño"
 
 msgid "screen position"
 msgstr "posición de la pantalla"
@@ -2393,10 +2403,10 @@ msgid "nothing ran"
 msgstr "nada se ejecutó"
 
 msgid "the layout workspace could not be opened"
-msgstr "no se pudo abrir el espacio de trabajo de la distribución"
+msgstr "no se pudo abrir el espacio de trabajo del diseño"
 
 msgid "the layout did not finish; some windows may already be open"
-msgstr "la distribución no terminó; puede que ya haya ventanas abiertas"
+msgstr "el diseño no terminó; puede que ya haya ventanas abiertas"
 
 msgid "  window rule refused"
 msgstr "  regla de ventana rechazada"
@@ -2414,13 +2424,13 @@ msgid "spark did not answer: %s"
 msgstr "spark no respondió: %s"
 
 msgid "the answer was not a layout (spark-shell layout -v shows it)"
-msgstr "la respuesta no era una distribución (spark-shell layout -v la muestra)"
+msgstr "la respuesta no era un diseño (spark-shell layout -v la muestra)"
 
 msgid "no window of the answer may open"
 msgstr "no puede abrirse ninguna ventana de la respuesta"
 
 msgid "no layout before this one in the last ten"
-msgstr "no hay una distribución anterior a esta entre las últimas diez"
+msgstr "no hay un diseño anterior a este entre los últimos diez"
 
 msgid "back takes no word"
 msgstr "back no admite palabras"
@@ -4507,7 +4517,7 @@ msgid "invalid terminal minimum or command"
 msgstr "mínimo o comando de terminal no válido"
 
 msgid "the layout did not finish opening"
-msgstr "la distribución no terminó de abrirse"
+msgstr "el diseño no terminó de abrirse"
 
 msgid "a PNG with no end"
 msgstr "un PNG sin final"
@@ -6890,7 +6900,7 @@ msgid "wallpaper %s"
 msgstr "fondo de pantalla %s"
 
 msgid "wallpaper motion %s"
-msgstr "movimiento del fondo de pantalla %s"
+msgstr "fondo animado %s"
 
 msgid "wifi connection restored"
 msgstr "conexión wifi restaurada"
@@ -7340,7 +7350,7 @@ msgid "%s full screen"
 msgstr "%s pantalla completa"
 
 msgid "%s is a layout already: rename it, or delete it first"
-msgstr "%s ya es una distribución: renómbrala o elimínala primero"
+msgstr "%s ya es un diseño: renómbralo o elimínalo primero"
 
 msgid "%s is not something about does"
 msgstr "%s no es algo que haga about"
@@ -7406,7 +7416,7 @@ msgid "does nothing"
 msgstr "no hace nada"
 
 msgid "no saved layout named %s"
-msgstr "no hay ninguna distribución guardada llamada %s"
+msgstr "no hay ningún diseño guardado llamado %s"
 
 msgid "saved %s %s spark-shell theme %s brings it back"
 msgstr "%s guardado %s spark-shell theme %s lo devuelve"
@@ -7424,7 +7434,7 @@ msgid "%s can no longer come back"
 msgstr "%s ya no puede volver"
 
 msgid "%s is a layout already: pick another name"
-msgstr "%s ya es una distribución: elige otro nombre"
+msgstr "%s ya es un diseño: elige otro nombre"
 
 msgid "%s is its name already"
 msgstr "%s ya es su nombre"
@@ -7844,19 +7854,19 @@ msgid "display: %s takes minutes, 0 to 999"
 msgstr "display: %s toma minutos, de 0 a 999"
 
 msgid "layout: %s was not suggested for the last layout"
-msgstr "layout: %s no se sugirió para la última distribución"
+msgstr "layout: %s no se sugirió para el último diseño"
 
 msgid "layout: new takes the words for it"
 msgstr "layout: new toma las palabras para ella"
 
 msgid "layout: no layout before this one"
-msgstr "layout: no hay distribución anterior a esta"
+msgstr "layout: no hay diseño anterior a este"
 
 msgid "layout: no saved layout named %s"
-msgstr "layout: no hay ninguna distribución guardada llamada %s"
+msgstr "layout: no hay ningún diseño guardado llamado %s"
 
 msgid "layout: no saved or recent layout named %s"
-msgstr "layout: no hay ninguna distribución guardada ni reciente llamada %s"
+msgstr "layout: no hay ningún diseño guardado ni reciente llamado %s"
 
 msgid "layout: restore takes the name"
 msgstr "layout: restore toma el nombre"
@@ -9041,9 +9051,6 @@ msgstr "muestra %s"
 msgid "on %s"
 msgstr "en %s"
 
-msgid "beside %s"
-msgstr "junto a %s"
-
 msgid "mirror %s"
 msgstr "duplicar %s"
 
@@ -9058,9 +9065,6 @@ msgstr "sway no distingue su id"
 
 msgid "main screen"
 msgstr "pantalla principal"
-
-msgid "make it the main screen"
-msgstr "establecer como pantalla principal"
 
 msgid "resolution"
 msgstr "resolución"
@@ -9246,10 +9250,10 @@ msgid "picture or video"
 msgstr "imagen o video"
 
 msgid "wallpaper motion"
-msgstr "movimiento del fondo"
+msgstr "fondo animado"
 
 msgid "clock over the art"
-msgstr "reloj sobre la imagen"
+msgstr "reloj en la imagen"
 
 msgid "drawn for a portrait screen"
 msgstr "dibujado para pantalla vertical"
@@ -9257,11 +9261,14 @@ msgstr "dibujado para pantalla vertical"
 msgid "its second view"
 msgstr "su segunda vista"
 
+msgid "loop"
+msgstr "bucle"
+
+msgid "still"
+msgstr "fijo"
+
 msgid "fitted"
 msgstr "ajustada"
-
-msgid "a name or #rrggbb"
-msgstr "un nombre o #rrggbb"
 
 msgid "animated wallpapers"
 msgstr "fondos animados"
@@ -9279,13 +9286,13 @@ msgid "wallpaper per screen"
 msgstr "fondo por pantalla"
 
 msgid "terminal palette"
-msgstr "paleta de la terminal"
+msgstr "paleta de terminal"
 
 msgid "refresh rate"
-msgstr "frecuencia de actualización"
+msgstr "frecuencia"
 
 msgid "variable refresh rate"
-msgstr "frecuencia de actualización variable"
+msgstr "frecuencia variable"
 
 msgid "touch"
 msgstr "táctil"
@@ -9498,7 +9505,7 @@ msgid "bar motion is %s already"
 msgstr "el movimiento de la barra ya está %s"
 
 msgid "bar motion %s"
-msgstr "movimiento de la barra %s"
+msgstr "barra animada %s"
 
 msgid "%s %s"
 msgstr "%s %s"
@@ -11363,7 +11370,6 @@ msgstr "vacío"
 msgid "NetworkManager, iwd or wpa_supplicant"
 msgstr "NetworkManager, iwd o wpa_supplicant"
 
-
 msgid "finish setup to install gnome-keyring"
 msgstr "termina la configuración para instalar gnome-keyring"
 
@@ -11653,18 +11659,6 @@ msgstr "en este equipo y en la red"
 msgid "keep this look as a theme of yours, by a name."
 msgstr "guardar este aspecto como un tema tuyo, con un nombre."
 
-msgid "the wallpaper moves where the theme has a moving one."
-msgstr "el fondo se mueve donde el tema tiene uno en movimiento."
-
-msgid "how much of the wallpaper shows through windows."
-msgstr "cuánto del fondo se ve a través de las ventanas."
-
-msgid "how large the words are in terminals and home."
-msgstr "qué tan grandes son las palabras en las terminales y el inicio."
-
-msgid "the signs the bar and home draw: Stone, Star or Banner."
-msgstr "los signos que dibujan la barra y el inicio: Stone, Star o Banner."
-
 msgid "preview"
 msgstr "vista previa"
 
@@ -11892,7 +11886,7 @@ msgid "greetd is not running"
 msgstr "greetd no está en marcha"
 
 msgid "theme's own"
-msgstr "arte del tema"
+msgstr "propia del tema"
 
 msgid "another theme's colors"
 msgstr "colores de otro tema"
@@ -12374,7 +12368,6 @@ msgstr "abierta"
 msgid "bar settings updated (%s)"
 msgstr "configuración de la barra actualizada (%s)"
 
-
 msgid "keyboard, mouse, touchpad"
 msgstr "teclado, ratón, panel táctil"
 
@@ -12829,6 +12822,155 @@ msgstr "el espaciado del inicio es spark-shell home spacing none, groups o rows"
 msgid "four layouts at most -- remove one first"
 msgstr "cuatro distribuciones como máximo -- quita una primero"
 
+# --- group five, the look pages (look-words.tsv, look-words-l10n.tsv)
+msgid "background"
+msgstr "color de fondo"
+
+msgctxt "color"
+msgid "background"
+msgstr "color de fondo"
+
+msgctxt "login screen"
+msgid "none"
+msgstr "ninguna"
+
+msgid "illustrations"
+msgstr "ilustraciones"
+
+msgid "a color"
+msgstr "un color"
+
+msgid "landscape 1"
+msgstr "horizontal 1"
+
+msgid "landscape 2"
+msgstr "horizontal 2"
+
+msgid "yours"
+msgstr "tuyos"
+
+msgctxt "source"
+msgid "yours"
+msgstr "tuyo"
+
+msgid "pointer"
+msgstr "puntero"
+
+msgid "home motion"
+msgstr "inicio animado"
+
+msgid "light variant"
+msgstr "variante clara"
+
+msgid "dark variant"
+msgstr "variante oscura"
+
+msgctxt "variant"
+msgid "none"
+msgstr "ninguna"
+
+msgid "accents"
+msgstr "colores de énfasis"
+
+msgid "ansi regular"
+msgstr "ansi normal"
+
+msgid "ansi bright"
+msgstr "ansi brillante"
+
+msgctxt "color"
+msgid "text"
+msgstr "texto"
+
+msgctxt "color"
+msgid "accent"
+msgstr "énfasis"
+
+msgctxt "color"
+msgid "muted"
+msgstr "atenuado"
+
+msgid "black"
+msgstr "negro"
+
+msgid "white"
+msgstr "blanco"
+
+msgid "apply theme"
+msgstr "aplicar tema"
+
+msgid "includes"
+msgstr "incluye"
+
+msgid "manage"
+msgstr "administrar"
+
+msgid "publish"
+msgstr "publicar"
+
+msgctxt "hint"
+msgid "publish"
+msgstr "publicar"
+
+msgid "vector"
+msgstr "vector"
+
+msgid "illustrated scene"
+msgstr "escena ilustrada"
+
+msgid "cinematic illustration"
+msgstr "ilustración cinematográfica"
+
+msgid "pixel scene"
+msgstr "escena en píxeles"
+
+msgid "picture"
+msgstr "imagen"
+
+msgctxt "theme"
+msgid "dark"
+msgstr "oscuro"
+
+msgctxt "theme"
+msgid "light"
+msgstr "claro"
+
+msgctxt "palette"
+msgid "custom"
+msgstr "personalizada"
+
+msgid "from the wallpaper"
+msgstr "del fondo de pantalla"
+
+msgid "from words"
+msgstr "de palabras"
+
+msgid "landscape screen"
+msgstr "pantalla apaisada"
+
+msgid "Ghostty theme file"
+msgstr "archivo de tema de Ghostty"
+
+msgid "publishing means"
+msgstr "publicar significa"
+
+msgid "it becomes public"
+msgstr "se hace público"
+
+msgid "your GitHub name is shown as its author"
+msgstr "tu nombre de GitHub aparece como su autor"
+
+msgid "you state it is your own work"
+msgstr "declaras que es obra tuya"
+
+msgid "you give it to the public domain (CC0 1.0)"
+msgstr "lo dedicas al dominio público (CC0 1.0)"
+
+msgid "it appears after a check and a review"
+msgstr "aparece tras una comprobación y una revisión"
+
+msgid "export and open the gallery"
+msgstr "exportar y abrir la galería"
 # the rows of on, off and check: their status words and the parts they name, said where a row is printed (#514)
 msgctxt "status"
 msgid "ok"
@@ -13987,7 +14129,6 @@ msgstr "%s no respondió en %s segundos; abre la página otra vez para intentarl
 msgid "disks"
 msgstr "discos"
 
-
 msgid "saved %s with a generated password"
 msgstr "%s guardada con una contraseña generada"
 
@@ -14013,6 +14154,43 @@ msgstr "red"
 
 msgid "cups client missing"
 msgstr "falta el cliente cups"
+
+# --- group five, the look pages (look-words.tsv, look-words-l10n.tsv)
+msgid "this screen"
+msgstr "esta pantalla"
+
+msgid "left of it"
+msgstr "a su izquierda"
+
+msgid "right of it"
+msgstr "a su derecha"
+
+msgid "above it"
+msgstr "encima de ella"
+
+msgid "below it"
+msgstr "debajo de ella"
+
+msgid "mirror"
+msgstr "duplicar"
+
+msgid "use this screen"
+msgstr "usar esta pantalla"
+
+msgid "screen lock"
+msgstr "bloquear pantalla"
+
+msgid "save as a layout"
+msgstr "guardar como diseño"
+
+msgid "minimized"
+msgstr "minimizada"
+
+msgid "in front"
+msgstr "al frente"
+
+msgid "beside"
+msgstr "al lado"
 msgid "boot: not updated -- spark-shell quiet boot %s"
 msgstr "boot: no actualizado -- spark-shell quiet boot %s"
 
@@ -14206,3 +14384,24 @@ msgstr "la pantalla de inicio de sesión no toma tty1 al arrancar (%s)"
 
 msgid "boot: the boot screen after a reboot (Esc in the first 2 seconds opens the menu)"
 msgstr "boot: la pantalla de arranque tras reiniciar (Esc en los primeros 2 segundos abre el menú)"
+
+#~ msgid "beside %s"
+#~ msgstr "junto a %s"
+
+#~ msgid "make it the main screen"
+#~ msgstr "establecer como pantalla principal"
+
+#~ msgid "a name or #rrggbb"
+#~ msgstr "un nombre o #rrggbb"
+
+#~ msgid "the wallpaper moves where the theme has a moving one."
+#~ msgstr "el fondo se mueve donde el tema tiene uno en movimiento."
+
+#~ msgid "how much of the wallpaper shows through windows."
+#~ msgstr "cuánto del fondo se ve a través de las ventanas."
+
+#~ msgid "how large the words are in terminals and home."
+#~ msgstr "qué tan grandes son las palabras en las terminales y el inicio."
+
+#~ msgid "the signs the bar and home draw: Stone, Star or Banner."
+#~ msgstr "los signos que dibujan la barra y el inicio: Stone, Star o Banner."

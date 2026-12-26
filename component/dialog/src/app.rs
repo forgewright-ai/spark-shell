@@ -604,11 +604,22 @@ pub fn verb_of(tool: &str) -> &'static str {
         "start" | "run" => "Start",
         "site" => "Open",
         "scan" => "Find",
+        "publish" => "Publish",
         _ => "Use",
     }
 }
 
 /// A step's words before the person's language: the provider's own, else its verb; a page shown is "view".
+/// One of wallpaper's screens, a row that is only a picture to see: Enter views it, and F3 says nothing more.
+pub(crate) fn wall_screen(r: &model::Row) -> bool {
+    r.id.starts_with("theme:art:") && r.page.is_some() && r.tool.is_none() && r.children.is_none()
+}
+
+/// A step that shows its row's page (a window's, a saved layout's, a volume's): its key is F3, as a page's is.
+pub(crate) fn view_step(call: &Call) -> bool {
+    call.said.as_deref() == Some("view") && call.children.is_some()
+}
+
 fn step_verb(call: &Call) -> String {
     if call.name.ends_with("_preview") {
         "view".to_string()
@@ -1268,6 +1279,8 @@ pub struct App {
     pub values_row: Option<(usize, model::Row)>,
     /// The folder a list of values was opened from, its uri and its rows: the level above the list.
     pub values_from: Option<(String, Rows)>,
+    /// The title of each page left for a page under it, by its uri: the path line's parent (group five).
+    pub folder_titles: std::collections::HashMap<String, String>,
     /// The heading shown alone in the workspace place (the dialog design notes).
     pub ws_filter: Option<String>,
     /// Plus is picking a file: the view to go back to and how deep the stack was.
@@ -1711,6 +1724,7 @@ impl App {
             behind: None,
             values_row: None,
             values_from: None,
+            folder_titles: Default::default(),
             ws_filter: None,
             hits: vec![],
             hits_for: String::new(),
@@ -2929,7 +2943,7 @@ impl App {
 
     /// The workspace place (the dialog design notes): the windows under their workspaces, then the layouts, then a menu's
     /// rows. A heading shown alone keeps its rows alone.
-    fn workspace_rows(&self, out: &mut Vec<Item>) {
+    pub(crate) fn workspace_rows(&self, out: &mut Vec<Item>) {
         let secs = self.dest_sections(WORKSPACE_DEST);
         let mut heading: Option<&str> = None;
         for &p in &secs {
@@ -2942,7 +2956,10 @@ impl App {
                     if !out.is_empty() {
                         out.push(Item::Blank);
                     }
-                    out.push(Item::Heading(g.to_string()));
+                    // a group with no name is air alone, never an empty heading's height (group five)
+                    if !g.is_empty() {
+                        out.push(Item::Heading(g.to_string()));
+                    }
                     heading = Some(g);
                 }
                 out.push(Item::Row(p, i));
@@ -4771,13 +4788,18 @@ impl App {
                             "{}{}{}",
                             spark_theme::lang::tr("no windows open"),
                             sep,
-                            count(layouts.len(), "%s layout", "%s layouts")
+                            spark_theme::lang::trnc("workspaces", layouts.len() as u64, "%s layout", "%s layouts")
                         )
                     })
                 } else if layouts.is_empty() {
                     None
                 } else {
-                    Some(format!("{}{}{}", count(layouts.len(), "%s layout", "%s layouts"), sep, layouts.join(", ")))
+                    Some(format!(
+                        "{}{}{}",
+                        spark_theme::lang::trnc("workspaces", layouts.len() as u64, "%s layout", "%s layouts"),
+                        sep,
+                        layouts.join(", ")
+                    ))
                 };
             }
             _ => return None,
@@ -4857,10 +4879,11 @@ impl App {
     }
 
     /// A view that keeps a row lit at its empty line (v0.190): home, and every place that is a list, so Enter acts the
-    /// moment it opens, as Spotlight, KRunner, GNOME Settings and the Start menu do. Not the talk or a preview, nor a
-    /// theme's pages, whose Enter takes the row the picture is of with no row lit (v0.172).
+    /// moment it opens, as Spotlight, KRunner, GNOME Settings and the Start menu do. Not the talk or a preview. A theme's
+    /// pages light their row too (group five): the root its gallery, a work's page its first row, apply or, on the theme
+    /// worn, terminal palette; the key row says the lit row's own word (v0.172 lit none and said apply).
     fn rests(&self) -> bool {
-        !matches!(self.view, View::Conversation | View::Preview) && crate::appearance::candidate(self).is_none() && !self.files.pane && !self.apps.pane
+        !matches!(self.view, View::Conversation | View::Preview) && !self.files.pane && !self.apps.pane
     }
 
     /// The layout in pixels keeps a row lit, at home and in a place, while the line is empty and holds the keys, as
@@ -4891,6 +4914,14 @@ impl App {
     /// else on its first row, the system disk (page-changes storage 4); every other page on its first row.
     pub(crate) fn opens_on(&self) -> usize {
         let View::Section(p) = self.view else { return 0 };
+        // display on its main screen pick, under the picture of the screens (group five)
+        if self.providers.get(p).is_some_and(|x| x.label == "display") {
+            return self
+                .picks()
+                .iter()
+                .position(|it| matches!(it, Item::Row(q, r) if self.providers[*q].rows.rows[*r].id == "display:main"))
+                .unwrap_or(0);
+        }
         if self.providers.get(p).is_none_or(|x| x.label != "storage") {
             return 0;
         }
@@ -4898,6 +4929,35 @@ impl App {
             .iter()
             .position(|it| matches!(it, Item::Row(q, r) if self.providers[*q].rows.rows[*r].more.iter().any(|m| m.name == "storage_eject")))
             .unwrap_or(0)
+    }
+
+    /// The row a folder page opens on, once, as its rows land (group five): the gallery on the theme in use, your
+    /// themes on the first theme of yours. Every other folder keeps its first row.
+    pub fn folder_opens_on(&mut self) {
+        let View::Folder(_, uri) = &self.view else { return };
+        if self.in_list || self.sel != 0 {
+            return;
+        }
+        let yours = uri == "spark-shell://theme/rows/yours";
+        // a window's page on its workspace, so the pane holds the workspaces at full screen
+        let window = uri.starts_with("spark-shell://window/rows/window/");
+        if !yours && !window && !crate::appearance::gallery(&self.view) {
+            return;
+        }
+        let picks = self.picks();
+        let want = |r: &model::Row| {
+            if yours {
+                r.id.starts_with("theme:entry:")
+            } else if window {
+                r.id == "window:page:workspace"
+            } else {
+                r.sign == "dot"
+            }
+        };
+        if let Some(i) = picks.iter().position(|it| self.row_ref(it).is_some_and(want)) {
+            self.sel = i;
+            self.in_list = true;
+        }
     }
 
     /// The first row that can be lit shows with the page at its top. A page of facts taller than the window (about)
@@ -5021,6 +5081,22 @@ impl App {
     }
 
     /// The lit row is a file with a page of its own: Space can show it (#120).
+    /// The lit row's step that shows its page, said "view" with a page behind it: the provider and the page.
+    pub(crate) fn lit_view_step(&self) -> Option<(usize, String)> {
+        if !self.in_list {
+            return None;
+        }
+        let it = self.picks().get(self.sel)?.clone();
+        let p = self.prov_of(&it)?;
+        let r = self.row_ref(&it)?;
+        r.tool
+            .iter()
+            .chain(r.more.iter())
+            .find(|c| view_step(c))
+            .and_then(|c| c.children.clone())
+            .map(|u| (p, u))
+    }
+
     fn lit_has_page(&self) -> bool {
         self.in_list && self.picks().get(self.sel).and_then(|it| self.row_ref(it)).is_some_and(|r| r.page.is_some())
     }
@@ -5171,6 +5247,12 @@ impl App {
         if free && !self.files_page_open() && self.lit_has_page() && self.open_preview() {
             return;
         }
+        // a row whose page is one of its steps (a window's, a saved layout's, a volume's: group five): F3 opens it
+        if free && !self.files_page_open() {
+            if let Some((p, uri)) = self.lit_view_step() {
+                return self.open_children(p, &uri);
+            }
+        }
         if let Some(key) = own {
             return self.prompt_takes(key);
         }
@@ -5256,9 +5338,7 @@ impl App {
             return false;
         }
         let Some(own) = self.cfg.keys.typed(key) else { return false };
-        if self.list_holds_keys()
-            && (matches!(key, Rename | Actions) || self.files_pane_view().is_some() || (key == Open && crate::appearance::terminal_palette(self).is_some()))
-        {
+        if self.list_holds_keys() && (matches!(key, Rename | Actions) || self.files_pane_view().is_some()) {
             return false;
         }
         self.prompt_takes(own);
@@ -5419,13 +5499,8 @@ impl App {
             self.in_list = true;
             return self.enter();
         }
-        if key == HintKey::Open {
-            if let Some((p, uri)) = crate::appearance::terminal_palette(self) {
-                return self.open_children(p, &uri);
-            }
-            if self.module_settings_key() {
-                return;
-            }
+        if key == HintKey::Open && self.module_settings_key() {
+            return;
         }
         match key {
             HintKey::Rename => self.rename_key(),
@@ -6466,7 +6541,7 @@ impl App {
         true
     }
 
-    pub(crate) fn go(&mut self, v: View) {
+    pub fn go(&mut self, v: View) {
         self.notes_leave(&v);
         self.spark_said = None;
         let v = match v {
@@ -6491,6 +6566,16 @@ impl App {
         if v != View::Conversation && !(matches!(self.view, View::Steps(_)) && matches!(v, View::Folder(..))) {
             self.steps_row = None;
             self.behind = None;
+        }
+        // a page left for a page under it keeps its title: the path line names it as where back goes (group five)
+        // and at full screen its rows stand at the left, the row that opened this page lit (levels.rs)
+        if let (View::Folder(p, uri), Some((_, at, rows))) = (&self.view, &self.folder) {
+            if uri == at && !rows.title.trim().is_empty() {
+                self.folder_titles.insert(uri.clone(), rows.title.clone());
+            }
+            if uri == at && !uri.starts_with(VALUES) && matches!(&v, View::Folder(q, to) if q == p && !to.starts_with(VALUES)) {
+                self.values_from = Some((uri.clone(), rows.clone()));
+            }
         }
         self.came_from.push(self.view.clone());
         self.view = v;
@@ -9563,6 +9648,10 @@ impl App {
             }
             Item::Folder(_) | Item::Row(..) | Item::Hit(_) if self.object_pick(self.sel) => {
                 let r = self.row_ref(&it).filter(|r| r.map.is_none())?; // the map says its screens itself
+                                                                        // a window on workspaces: its row says it, its heading the rest (group five)
+                if r.tool.as_ref().is_some_and(|t| t.name == "window_focus") {
+                    return None;
+                }
                 if let Some(line) = &r.line {
                     return Some(line.clone());
                 }
@@ -10130,6 +10219,8 @@ impl App {
             // a muted setting: its Enter dimmed with its change (rule B 5)
             Some(r) if muted_setting(r) => None,
             Some(r) if in_values && r.tool.is_some() => Some(spark_theme::lang::trc("hint", "choose")),
+            // wallpaper's screens: Enter views the picture (group five, the words file)
+            Some(r) if wall_screen(r) => self.enter_word(r),
             Some(r) if rows_page || opens => match kind {
                 Some(RowKind::Goes | RowKind::Does | RowKind::Text | RowKind::Switch) => self.enter_word(r),
                 // a fact Enter acts on: the firewall's last state, which Enter reads
@@ -10141,6 +10232,11 @@ impl App {
             _ => None,
         };
         let mut places = key_row::Places::of(crate::ui::key_groups(self, pages), |k| self.cfg.keys.label(k).to_string(), takes, enter);
+        // wallpaper's screens, lit or at rest as the page lands: Enter views the picture, in F3's word, which the key
+        // row's own mapping makes "open" elsewhere (group five, the words file)
+        if self.mode == Mode::Normal && self.picks().get(self.sel).and_then(|it| self.row_ref(it)).is_some_and(wall_screen) {
+            places.enter.word = spark_theme::lang::trc("hint", "view");
+        }
         // Enter with no word is never shown: on a fact, or with nothing lit, the key row holds no Enter (the UI/UX
         // manager, 2026-12-25)
         if rows_page && self.files_pane_view().is_none() && places.enter.word.is_empty() && places.enter.actions.is_empty() {
@@ -10175,8 +10271,9 @@ impl App {
                 if !changes
                     && !self.cfg.keys.label(HintKey::View).is_empty()
                     && (crate::appearance::candidate(self).is_some() || (crate::appearance::device(&self.view) && self.lit_has_page()))
+                    && !self.lit_row().is_some_and(|(_, r)| wall_screen(&r))
                 {
-                    places.third = chip("preview", HintKey::View);
+                    places.third = chip("view", HintKey::View);
                 } else if !changes && !places.third.live {
                     places.third.key.clear();
                 }
@@ -10189,6 +10286,9 @@ impl App {
                         places.actions.key.clear();
                     }
                 }
+            } else if !changes && self.lit_view_step().is_some() && !self.cfg.keys.label(HintKey::View).is_empty() {
+                // a window's or a layout's page is its view step: F3, named here (group five)
+                places.third = chip("view", HintKey::View);
             } else if !changes && !places.third.live && (places.third.actions.is_empty() || places.third.actions == [HintKey::Left, HintKey::Right]) {
                 places.third.key.clear();
             }
@@ -10413,16 +10513,6 @@ impl App {
                     add(&mut v, "Remove", &[HintKey::Delete]);
                 }
             }
-            View::Section(p)
-                if self.providers[*p].label == "theme"
-                    && self.input.is_empty()
-                    && self.providers[*p].rows.rows.iter().any(|r| r.id.starts_with("theme:settings:")) =>
-            {
-                add(&mut v, "Open", &[HintKey::Enter]);
-                if crate::appearance::candidate(self).is_some() {
-                    add(&mut v, "Preview", &[HintKey::View]);
-                }
-            }
             View::Folder(_, uri) if crate::appearance::gallery(&self.view) && crate::appearance::candidate(self).is_some() => {
                 if uri == crate::appearance::GALLERY {
                     add(&mut v, "Explore", &[HintKey::Enter]);
@@ -10443,9 +10533,9 @@ impl App {
                 } else if crate::appearance::candidate(self).is_some_and(|(_, r)| r.sign != "check") {
                     add(&mut v, "Apply", &[HintKey::Enter]);
                 }
-                add(&mut v, "Preview", &[HintKey::View]);
-                if crate::appearance::terminal_palette(self).is_some() {
-                    add(&mut v, "Palette", &[HintKey::Open]);
+                // the terminal palette is a row of the work's page, F4 no more; on the wallpaper's screens Enter views (group five)
+                if !crate::appearance::compositions(uri) {
+                    add(&mut v, "View", &[HintKey::View]);
                 }
             }
             // the palette, its exports and the colors: Enter's word while a row is lit, the row's own. It stood there
@@ -10454,7 +10544,10 @@ impl App {
                 if self.in_list {
                     add(
                         &mut v,
-                        if self.lit_row().is_some_and(|(_, r)| r.children.is_some()) {
+                        if self
+                            .lit_row()
+                            .is_some_and(|(_, r)| r.children.is_some() || (r.tool.is_none() && !r.more.is_empty()))
+                        {
                             "Export"
                         } else {
                             "Copy hex"
@@ -10473,7 +10566,7 @@ impl App {
                     add(&mut v, word, &[HintKey::Enter]);
                 }
                 if self.lit_has_page() {
-                    add(&mut v, "Preview", &[HintKey::View]);
+                    add(&mut v, "View", &[HintKey::View]);
                 }
             }
             View::Folder(_, uri) if uri == crate::appearance::COLORS => {
@@ -10495,12 +10588,8 @@ impl App {
                     add(&mut v, "Open", &[HintKey::Enter]);
                 }
                 // the function keys in their order, each with its one word (v0.169): view, new, actions
-                if rows.iter().any(|r| r.page.is_some()) {
-                    add(
-                        &mut v,
-                        if crate::appearance::gallery(&self.view) { "Wallpaper" } else { "View" },
-                        &[HintKey::View],
-                    );
+                if rows.iter().any(|r| r.page.is_some()) || self.lit_view_step().is_some() {
+                    add(&mut v, "View", &[HintKey::View]);
                 }
                 let new = self.cfg.keys.label(HintKey::New).to_string();
                 // the lit row's own new, a step that wears the key (the stopwatch's new lap), in its words
@@ -11445,6 +11534,10 @@ impl App {
         let word = if r.pick.is_some() && r.switch.is_none() {
             // a file to choose from the files' page (v0.174.1)
             "choose".to_string()
+        } else if wall_screen(r) {
+            // wallpaper's screens, each only a picture to see (group five, the words file): Enter views it in the
+            // word F3 has elsewhere (enter_said makes a view "open" where a page opens too)
+            return Some(spark_theme::lang::trc("hint", "view"));
         } else if self.row_opens(r) {
             "open".to_string()
         } else if let Some(t) = &r.tool {
@@ -11615,7 +11708,7 @@ impl App {
                 pv.at = 0;
             }
             let viewed = &mut pv.files[pv.at];
-            if viewed.id.starts_with("theme:apply:") {
+            if crate::appearance::work_row(viewed) {
                 viewed.text.clone_from(&place);
             } else if viewed.id == "theme:gallery:open" {
                 if let Some(name) = viewed.columns.first() {

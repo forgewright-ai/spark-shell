@@ -25,7 +25,7 @@
 ["make the text bigger", ["theme_text", "display_scale"]],
 ["rotate the monitor", ["display_transform"]],
 ["switch to a dark theme", ["theme_palette", "theme_words"]],
-["change the wallpaper", ["theme_wallpaper", "page:settings/wallpaper"]],
+["change the wallpaper", ["theme_wallpaper", "page:settings/theme"]],
 ["hide the bar", ["bar_off"]],
 ["lock the screen", ["power_lock"]],
 ["shut down", ["power_shutdown"]],

@@ -1114,6 +1114,7 @@ impl App {
         }
         self.folder = Some((idx, uri, rows));
         self.hold_rows(idx);
+        self.folder_opens_on();
         // a page over the list: the list's place is behind it, and keeps by id as the bar does
         let Some(nav) = self.files.list_nav().cloned() else {
             return self.files_relight(lit);

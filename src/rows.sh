@@ -707,7 +707,6 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                    elif $s == "theme" and .id == "theme:row:transparency" then   # a plain scale of amounts, the one in use among them; the way back to the theme is its action
                      (([0, 10, 20, 30, 40, 50] + [$trn]) | unique) as $v | (($own | split(" ") | index("ALPHA")) != null) as $mine
                      | .step = {values: [$v[] | {shown: (if . == 0 then "off" else "\(.)%" end), sent: tostring}], at: ($v | index($trn)), set: {name: "theme_transparency", arguments: {}}, key: "amount", words: ["less", "more"], kind: "amount"} | .row_kind = "amount"
-                     | (if $mine then . else .line = ("the theme gives %s" | trf($tr | tr)) end)   # following the theme: what it gives, the sentence when lit
                    elif $s == "theme" and .id == "theme:row:clock" then .switch = {on: $clock, turn_on: {name: "theme_clock", arguments: {to: "on"}}, turn_off: {name: "theme_clock", arguments: {to: "off"}}} | .row_kind = "switch"
                    elif $s == "bar" and .id == "bar:row:show" then   # one choice on three pages (#a5-cascade): icons or names, the same two words
                      show_row($barshow; "BAR_SHOW"; "bar_show"; "to") | del(.line)   # its third step says the theme: no line beside it
@@ -741,12 +740,10 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                      (["stone", "star", "banner"]) as $v | (($own | split(" ") | index("GLYPH_FAMILY")) != null) as $mine   # what the theme gives first, in its own glyphs
                      | .step = {values: ([{shown: ("the theme\u0027s" | tr), sent: "theme"} + ($type[$given.family // ""] // {})] + [$v[] | {shown: ., sent: .} + ($type[.] // {})]),
                                 at: (if $mine then (($v | index($family) // 0) + 1) else 0 end), set: {name: "theme_family", arguments: {}}, key: "to", words: ["back", "next"], kind: "look", look: "signs"} | .row_kind = "choice"
-                     | (if $mine or ($given.family // "") == "" then . else .line = ("the theme gives %s" | trf($given.family | tr)) end)
                    elif $s == "theme" and .id == "theme:row:font" and $face != "" then
                      (["neon", "argon", "xenon", "radon", "krypton"]) as $v | (($own | split(" ") | index("TEXT_FACE")) != null) as $mine   # what the theme gives first, in its own face
                      | .step = {values: ([{shown: ("the theme\u0027s" | tr), sent: "theme"} + ($type[$given.face // ""] // {})] + [$v[] | {shown: ., sent: .} + ($type[.] // {})]),
                                 at: (if $mine then (($v | index($face) // 0) + 1) else 0 end), set: {name: "theme_face", arguments: {}}, key: "to", words: ["back", "next"], kind: "look", look: "face"} | .row_kind = "choice"
-                     | (if $mine or ($given.face // "") == "" then . else .line = ("the theme gives %s" | trf($given.face | tr)) end)
                    elif $s == "theme" and .id == "theme:row:font" then .columns = ["yours"]   # a face of your own: no step
                    elif $s == "theme" and .id == "theme:row:gallery-online" then .switch = {on: true, turn_on: {name: "theme_online", arguments: {to: "on"}}, turn_off: {name: "theme_online", arguments: {to: "off"}}} | .row_kind = "switch"
                    elif $s == "theme" and .id == "theme:row:wallpaper-motion" then .switch = {on: ($motion == "on"), turn_on: {name: "theme_motion", arguments: {to: "on"}}, turn_off: {name: "theme_motion", arguments: {to: "off"}}} | .row_kind = "switch"
@@ -830,15 +827,15 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                  | .short |= (map(if startswith("bar:row:pad-") then "bar:row:pad" else . end) | reduce .[] as $x ([]; if index([$x]) then . else . + [$x] end))
                else . end)
             | (if $s == "theme" then .look_back = {name: "theme_preview", arguments: {name: "off"}}
-                 | .rows += [{id:"theme:gallery:open", text:"the gallery", sign:"opens", choice:true, row_kind:"choice", columns:[.state],
+                 | .rows += [{id:"theme:gallery:open", text:"the gallery", sign:"opens", row_kind:"goes", columns:[.state],   # a link: its value muted (group five)
                               children:"spark-shell://theme/rows/gallery", chip:($chips[.state] // [])}]
                else . end)
             | .rows |= map(
                 if $s == "theme" and (.tool.name // "") == "theme_save" then .tool.ask = ["name"]
                 elif $s == "theme" and .id == "theme:picture" then .children = "spark-shell://files/rows" | .pick = {tool: "theme_picture", types: ($types | split(" "))}
                 elif $s == "theme" and .id == "theme:wallpaper" then .children = "spark-shell://theme/rows/wallpapers" | .tool = null
-                elif $s == "theme" and .id == "theme:row:dialog-motion" then .children = "spark-shell://theme/rows/animations" | .tool = null | .columns = [$anim]
-                elif $s == "theme" and .id == "theme:row:pointer" then .children = "spark-shell://theme/rows/pointers" | .tool = null | .columns = [$pointer]
+                elif $s == "theme" and .id == "theme:row:dialog-motion" then .children = "spark-shell://theme/rows/animations" | .tool = null | .columns = [$anim] | .choice = true | .row_kind = "choice"
+                elif $s == "theme" and .id == "theme:row:pointer" then .children = "spark-shell://theme/rows/pointers" | .tool = null | .columns = [$pointer] | .choice = true | .row_kind = "choice"
                 elif ($s == "wired" or $s == "wifi") and (.id | startswith($s + ":network-settings")) then .sign = "opens" | .children = ("spark-shell://" + $s + "/rows/network/" + (.id | split(":network-settings ")[1])) | .more = []   # its page holds the settings: the row only opens it
                 elif $s == "window" and (.tool.name // "") == "window_capture" then .key = ($desktopkeys["desktop.desktop-capture-" + .tool.arguments.what] // null)
                 elif (.tool.name // "") == "layout_save" then .tool.ask = ["name"]
@@ -989,11 +986,8 @@ provide_rows_window() {   # stdin: the window section's rows -> the same with th
             | ([.rows[] | select(.tool.name == "window_capture" and .tool.arguments.what == "window") | .key // empty][0] // null) as $capkey
             | ([.rows[] | select(.tool.name == "window_focus") | . as $r | $r.tool.arguments.name as $id | $by[$id] as $w | select($w != null)
                 | $r + {group: ($w.group | screened), ws: $w.ws, front: $w.front,
-                    wide: ([($r.columns[0] // ""), ($w.placed | tr)]),
-                    line: (([$r.text] + $r.columns + [("workspace %s" | tr | sub("%s"; $w.place)), ($w.placed | tr)]) | map(select(. != "")) | join(" \($sep) ")),
-                    tool: ($r.tool + {said: "put in front"}),
-                    more: ([step("window_move"; {name: $id}; "move to workspace") + {value: $w.place, children: ("spark-shell://window/rows/move/" + $id)},
-                           step("window_place"; {name: $id}; "placement") + {value: $w.placed, children: ("spark-shell://window/rows/place/" + $id)},
+                    tool: ($r.tool + {said: "put in front"}),   # its workspace and placement are picks on its page (group five)
+                    more: ([step("window_view"; {name: $id}; "view") + {children: ("spark-shell://window/rows/window/" + $id)},
                            step("window_capture"; {what: "window", name: $id}; "capture this window") + (if $capkey == null then {} else {key: $capkey} end),
                            step("window_close"; {name: $id}; "close")]
                           + (($left[$id] // "") as $prog | if $prog != "" then [step("window_end"; {name: $id}; ("end %s" | tr | sub("%s"; $prog)))]
@@ -1002,8 +996,8 @@ provide_rows_window() {   # stdin: the window section's rows -> the same with th
                | sort_by([.ws < 0, .ws]) | map(del(.ws))) as $wins
             | ([.rows[] | select(.tool.name == "window_capture" and .tool.arguments.what != "window")]) as $caps
             | ($f.here.arrange // "split") as $a
-            | .rows = $wins + $caps + [{id: "window:arrange", sign: "opens", text: ("arrange windows" | tr), tool: null, more: [], choice: true, row_kind: "choice",
-                columns: [if $a == "split" then "side by side" else $a end], children: "spark-shell://window/rows/arrange", group: null}]
+            | .rows = $wins + [{id: "window:arrange", sign: "opens", text: ("arrange windows" | tr), tool: null, more: [], choice: true, row_kind: "choice",
+                columns: [if $a == "split" then "side by side" else $a end], children: "spark-shell://window/rows/arrange", group: ""}] + ($caps | map(.group = ""))
           end'
 }
 provide_window_rows() {   # provide_window_rows URI -> a picker as a rows resource: arrange, move/ID or place/ID
@@ -1011,7 +1005,10 @@ provide_window_rows() {   # provide_window_rows URI -> a picker as a rows resour
     _pwk=$(python3 -I "$REPO/lib/home.py" map "$(wm_config_template)")
     family_set "$(bar_style GLYPH_FAMILY stone)"
     _pwm=$(for _n in 1 2 3 4 5 6 7 8 9 10; do bar_ws_label "$_n"; echo; done | jq -R . | jq -cs .)   # the bar's labels, one a line
-    jq -cn --slurpfile facts "$TMP/win.facts" --argjson keys "$_pwk" --argjson marks "$_pwm" --argjson places "${BAR_WORKSPACES:-5}" --arg uri "${1#spark-shell://window/rows/}" '
+    screens_json | jq -c 'if type == "array" then . else [] end' > "$TMP/win.screens" 2>/dev/null || echo '[]' > "$TMP/win.screens"   # a window's screen by its model (group five)
+    jq -cn --slurpfile T "$(lang_json)" --slurpfile screens "$TMP/win.screens" --slurpfile facts "$TMP/win.facts" --argjson keys "$_pwk" --argjson marks "$_pwm" --argjson places "${BAR_WORKSPACES:-5}" --arg uri "${1#spark-shell://window/rows/}" '
+        def outs: $screens[0] // [] | map(select(type == "object" and (.name | type) == "string"));
+        '"$SCREEN_CALLED_JQ"'
         def pick($id; $text; $on; $tool; $key; $group): {id: $id, sign: (if $on then "check" else "blank" end), text: $text, tool: (if $on then null else $tool end), more: [], columns: [], children: null, group: $group, back: true}
             + (if $key == null then {} else {key: $key} end);
         ($facts[0] // {windows: [], spaces: []}) as $f
@@ -1025,6 +1022,26 @@ provide_window_rows() {   # provide_window_rows URI -> a picker as a rows resour
                 pick("window:arrange:stacked"; "stacked"; $a == "stacked"; {name: "window_stacked", arguments: {}}; $keys["layout.stack"]; "arrange windows"),
                 {id: "window:arrange:note", sign: "blank", text: "this workspace now, and every new workspace", tool: null, more: [], columns: [], children: null, group: null, muted: true}]}
           elif $w == null then {title: "that window", rows: [{id: "window:gone", sign: "blank", text: "that window is no longer open", tool: null, more: [], columns: [], children: null, group: null, muted: true}]}
+          elif $u[0] == "window" then ($w.id | tostring) as $id   # the page of a window (group five): its picks, its facts, its actions
+            | ([range(1; $places + 1)] + [$f.spaces[].num] | unique) as $nums
+            | ([{h: "tiled", t: "tiled"}, {h: "floating", t: "floating"}, {h: "full", t: "full screen"}, {h: "left", t: "left half"}, {h: "right", t: "right half"},
+                {h: "up", t: "top half"}, {h: "down", t: "bottom half"}, {h: "min", t: "minimized"}]) as $how
+            | {title: ($w.app // $app), state: ($w.title // ""), rows: [
+                {id: "window:page:front", sign: "blank", text: "put in front", tool: {name: "window_focus", arguments: {name: $id}, said: "put in front"}, more: [], columns: [], children: null, group: null},
+                {id: "window:page:workspace", sign: "blank", text: "workspace", tool: null, more: [], columns: [], children: null, group: null, row_kind: "choice",
+                 step: {values: [$nums[] | . as $n | {shown: tostring, sent: tostring}   # with two screens or more, a workspace says the screen it is on (group five)
+                     + (first($f.spaces[] | select(.num == $n) | .screen) // null | if . != null and ([$f.spaces[].screen] | unique | length) > 1
+                        then . as $o | {columns: [first(outs[] | select(.name == $o) | called) // $o]} else {} end)]
+                     + (if ($w.ws // 0) < 0 then [{shown: ($w.place // ""), sent: ($w.place // "")}] else [] end),   # a workspace with a name and no number says its name
+                         at: (if ($w.ws // 0) < 0 then ($nums | length) else ($nums | index([$w.ws]) // 0) end), set: {name: "window_move", arguments: {name: $id}}, key: "to", words: ["back", "next"], kind: "pick"}},
+                {id: "window:page:placement", sign: "blank", text: "placement", tool: null, more: [], columns: [], children: null, group: null, row_kind: "choice",
+                 step: {values: [$how[] | {shown: .t, sent: .h}], at: ([$how[].t] | index([$w.placed]) // 0), set: {name: "window_place", arguments: {name: $id}}, key: "how", words: ["back", "next"], kind: "pick"}},
+                {id: "window:page:screen", sign: "blank", text: "screen", tool: null, more: [], columns: [($w.screen // "") as $o | (first(outs[] | select(.name == $o) | called) // $o)], children: null, group: null, muted: true, row_kind: "fact"},
+                {id: "window:page:size", sign: "blank", text: "size", tool: null, more: [], columns: [$w.size // ""], children: null, group: null, muted: true, row_kind: "fact"},
+                {id: "window:page:capture", sign: "blank", text: "capture this window", tool: {name: "window_capture", arguments: {what: "window", name: $id}, said: "capture this window"}, more: [], columns: [], children: null, group: null}
+                + (if $keys["desktop.desktop-capture-window"] then {key: $keys["desktop.desktop-capture-window"]} else {} end),
+                {id: "window:page:close", sign: "blank", text: "close", tool: {name: "window_close", arguments: {name: $id}, said: "close"}, more: [], columns: [], children: null, group: null}]}
+            | .rows |= map(.text |= tr)   # its rows in the language, as the workspaces rows are (group five)
           elif $u[0] == "move" then ($w.ws) as $at
             | ($f.spaces | map({key: (.num | tostring), value: .}) | from_entries) as $by
             | {title: $app, rows: [(([range(1; $places + 1)] + [$f.spaces[].num]) | unique)[] | . as $n | ($by[$n | tostring] // {mark: (($marks[$n - 1] // "") | if . == ($n | tostring) then "" else . end), apps: []}) as $s
@@ -1042,6 +1059,20 @@ provide_window_rows() {   # provide_window_rows URI -> a picker as a rows resour
                 how("up"; "top half"; false; "desktop.desktop-window-up"),
                 how("down"; "bottom half"; false; "desktop.desktop-window-down")]}
           else {title: "", rows: []} end'
+}
+provide_layout_page() {   # provide_layout_page NAME -> a saved layout's page (group five): open, what it puts in front and beside, rename, remove
+    case $1 in ''|.*|*/*) return 1 ;; esac
+    [ -f "$LAYOUTS_DIR/$1" ] || return 1
+    jq -c --slurpfile T "$(lang_json)" --arg n "$1" --arg label "$(layout_label "$LAYOUTS_DIR/$1")" '
+        def tr: ($T[0][.] // .);
+        def row: {sign: "blank", tool: null, more: [], columns: [], children: null, group: null} + . | .text |= tr;
+        {title: $label, state: (.why // "" | gsub("[\n\r]"; " ")), rows: ([
+            {id: "layout:page:open", text: "open", tool: {name: "layout_open", arguments: {name: $n}, said: "open"}},
+            {id: "layout:page:front", text: "in front", columns: [.main.app // ""], muted: true, row_kind: "fact"},
+            (if ((.side // []) | length) > 0 then {id: "layout:page:beside", text: "beside", columns: [[.side[] | .app // empty] | join(", ")], muted: true, row_kind: "fact"} else empty end),
+            {id: "layout:page:rename", text: "rename", tool: {name: "layout_rename", arguments: {name: $n}, ask: ["to"], said: "rename"}},
+            {id: "layout:page:remove", text: "remove", tool: {name: "layout_delete", arguments: {name: $n}, said: "remove"}}] | map(row))}
+        | .short = [.rows[].id]' "$LAYOUTS_DIR/$1"
 }
 layout_meta() {   # -> {NAME: {apps, why}}, a layout saved or kept for the history; the saved one wins
     for _lmf in "$KEPT_LAYOUTS"/* "$LAYOUTS_DIR"/*; do
@@ -1062,10 +1093,11 @@ provide_rows_layout() {   # stdin: the layout section's rows -> the same with ea
                 | .wide = ([$c, $m.why] | map(select(. != "")))
                 | .line = (([.text, $m.apps, $m.why] + (if $desk then [] else ["in a terminal" | tr] end)) | map(select(. != "")) | join(" \($sep) "))
                 | .tool.said = "open"
+                | if .group == "recent" then . else .more = [{name: "layout_view", arguments: {}, said: "view", children: ("spark-shell://layout/rows/layout/" + (.tool.arguments.name | @base64 | gsub("="; "") | gsub("[+]"; "-") | gsub("/"; "_")))}] + (.more // []) end   # a saved one: its page (group five)
               elif $t == "layout_add" then .text = .tool.arguments.name | .group = "also open" | .columns = (if $last == "" then [] else ["suggested for " + $last] end)
               elif $t == "layout_save" and ($f.here.empty != false) then .tool = null | .muted = true
-              elif .id == "layout:row:none-saved" then   # one note, model or not: saving is the step this page has
-                .text = (if $desk then "none saved: save this workspace to keep one" else "none saved" end | tr) | .group = "layouts" | .muted = true
+              elif .id == "layout:row:none-saved" then   # on the desktop save as a layout is the row under it: no note (group five)
+                if $desk then empty else .text = ("none saved" | tr) | .group = "layouts" | .muted = true end
               else . end]
           | map(select(.group == "also open")) + map(select(.group != "also open")))'
 }
@@ -1106,7 +1138,6 @@ provide_rows_more() {   # provide_rows_more SECTION -- stdin: a rows resource ->
         | .rows |= map(if $s == "storage" and (.tool.name // "") == "storage_unlock" then .row_kind = "does" else . end)   # unlock is a step: its value muted as a step value is; it asks a password in its form
         | .rows |= map(
             if ($s == "apps" and .tool.name == "apps_open") or ($s == "reminders" and .date != null)
-               or ($s == "window" and .tool.name == "window_focus") or ($s == "layout" and .tool.name == "layout_open")
                or ($s == "wifi" and (.tool.name == "wifi_connect" or .tool.name == "wifi_disconnect" or (.id | startswith("wifi:saved "))))
                or ($s == "bluetooth" and ((.tool.name // "") | test("^bluetooth_(connect|disconnect|pair)$"))) or ($s == "storage" and (((.tool.name // "") | test("^storage_(open|mount)$")) or (.tool.name == "storage_connect" and (.tool.arguments.address // "") != "")))
             then (if .network then . else .page = ("spark-shell://" + $s + "/page/" + (.id | b64)) end) else . end | del(.network))
@@ -1122,16 +1153,18 @@ provide_wall_rows() {   # -> the wallpaper list as a rows resource: the drawings
     _tp=$(thumb_palette)
     provide_wall_thumbs   # the previews drawn apart; a row without one yet draws none, and the host reads the list again once they are made
     _gr=$(wall_ground); _cc=''; ! wall_color || _cc=$(wall_hex "$WALLPAPER")
+    echo '[]' > "$TMP/wall.screens"; [ "$OS" = Darwin ] || appearance_screens > "$TMP/wall.screens" 2>/dev/null || echo '[]' > "$TMP/wall.screens"   # the screens and the loops, after this theme
+    [ -s "$TMP/wall.screens" ] || echo '[]' > "$TMP/wall.screens"
     panel_rows wallpapers full | rows_plain | while IFS="$TAB" read -r _m _t _a _x; do provide_row_line theme "$_m" "$_t" "$_a" "$_x"; done \
-        | jq -Rn --arg types "$WALL_MEDIA_TYPES" --arg dir "$THUMB_DIR" --arg tp "$_tp" --arg ground "$_gr" --arg color "$_cc" --arg theme "${THEME:-}" '
+        | jq -Rn --arg types "$WALL_MEDIA_TYPES" --arg dir "$THUMB_DIR" --arg tp "$_tp" --arg ground "$_gr" --arg color "$_cc" --arg theme "${THEME:-}" --slurpfile screens "$TMP/wall.screens" '
             [inputs | split("\u001f") | {id: .[0], sign: .[1], text: .[2], tool: (if .[3] == "" then null else {name: .[3], arguments: (.[4] | fromjson)} end), more: [],
                 columns: ((.[5] // "") | split("|") | .[1:2] | map(select(. != ""))), children: null, group: ((.[5] // "") | split("|") | .[0] | if . == "" or . == null then null else . end)}
              | if .group == "illustrations" then .preview = ($dir + "/" + .text + "-" + $tp + "-960.png") elif .group == "this theme" then .preview = ($dir + "/" + $theme + "-" + .text + "-960.png") else . end   # the names wall_thumbs gives them
-             | if .id == "theme:wallpaper default" then .chip = [$ground] elif .id == ("theme:show:" + .text) and .group == "custom" and $color != "" and .columns == ["a color"] then .chip = [$color] else . end
+             | if .id == "theme:wallpaper default" then .chip = [$ground] elif .id == ("theme:show:" + .text) and .group == "yours" and $color != "" and .columns == ["a color"] then .chip = [$color] else . end
              | if .id == "theme:wallpaper-color" then .tool.ask = ["color"] | .swatch = (if $color != "" then $color else $ground end) else . end   # the color the picker opens on: the one in use, else the ground
              | if (.tool.name // "") == "theme_wallpaper" then .quiet = true else . end   # a drawing or the ground kept in place, nothing said
              | if .id == "theme:wallpaper-picture" then .children = "spark-shell://files/rows" | .pick = {tool: "theme_wallpaper_picture", types: ($types | split(" "))} else . end]
-            | {title: "wallpaper", state: "", rows: ., short: []}'
+            | {title: "wallpaper", state: "", rows: ([.[] | select(.group == "this theme")] + ($screens[0] // []) + [.[] | select(.group != "this theme")]), short: []}'
 }
 provide_wall_thumbs() {   # cache makers outlive a read; only the provider's owned watcher sends notifications
     [ -z "$(find "$THUMB_DIR/.making" -mmin +5 2>/dev/null)" ] || lock_drop "$THUMB_DIR/.making"   # a maker that died left its lock
@@ -1171,10 +1204,10 @@ provide_anim_rows() {   # -> the dialog's motion as a rows resource: the pieces 
             more: (if $set != "" then [{name: "theme_reel", arguments: {which: $which, path: "none"}, said: "take it away"}] else [] end)};
         [inputs | split("\t") | {id: ("theme:animation:" + .[0]), sign: (if .[0] == $now then "check" else "blank" end), text: .[0],
             tool: {name: "theme_animation", arguments: {to: .[0]}}, more: [], children: null, group: null, quiet: true,
-            columns: (if .[0] == "none" then ["no motion"] elif .[0] == $paired then ["the palette'"'"'s own"] else [] end)}
+            columns: (if .[0] == $paired then ["the palette'"'"'s own"] else [] end)}
           + (if .[1] != "" then {film: .[1]} else {} end)]
         + (if $theme != "" then [reel("open"; "opening"; "open"; $open), reel("close"; "closing"; "close"; $close)] else [] end)
-        | {title: "dialog motion", state: "", rows: ., short: []}'
+        | {title: "home motion", state: "", rows: ., short: []}'
 }
 theme_chips() {   # theme_chips SECTION -> {NAME: [nine colors]}, {} for any other section
     [ "$1" = theme ] || { printf '{}'; return 0; }

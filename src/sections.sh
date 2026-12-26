@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- the sections: a title, the rows and the act each
-# reads: APPS BAR_SYS FILES_FOUND_MAX LANG_NOW LAYOUTS_DIR LAYOUT_LAST OS PANEL_CACHE PANEL_DOT PANEL_GO PANEL_MARK PANEL_RING PANEL_SEP PANEL_TICK PANEL_WARN SCRUB_JQ TAB TMP US WALL_GROUND_SAID
+# reads: APPS BAR_SYS FILES_FOUND_MAX LANG_NOW LAYOUTS_DIR LAYOUT_LAST OS PANEL_CACHE PANEL_DOT PANEL_GO PANEL_MARK PANEL_RING PANEL_SEP PANEL_TICK PANEL_WARN SCRUB_JQ TAB TMP US
 # a row is MARK<tab>TEXT<tab>ACTION [ARG]: the mark a sign or -, a
 # look-only row carries `show`
 panel_title() {   # panel_title SECTION -> the lines that say what opened the panel; glance: the date, the facts, an alarm line
@@ -380,7 +380,7 @@ panel_rows_theme() {   # the look: the palettes, the saved themes, the custom ro
     [ -z "$_sz" ] || printf -- '-\ttext size\tshow\ttext and bar||||text-size\n'
     printf -- '-\ticon set\tshow\ttext and bar||||icon-set\n'   # a value left and right change: the dialog's signs, and the bar's on the desktop
     [ "$OS" = Darwin ] || printf -- '-\tfont\tshow\ttext and bar||||font\n'   # a value left and right change: Monaspace's five; a Mac's text is Terminal.app's
-    [ -z "$_de" ] || printf -- '-\tdialog motion\tshow\tdialog||||dialog-motion\n'   # the dialog's transitions, opening their list
+    [ -z "$_de" ] || printf -- '-\thome motion\tshow\tdialog||||dialog-motion\n'   # the dialog's transitions, opening their list
     [ "$GALLERY_ONLINE" != on ] || printf -- '-\tread it from github.com\tshow\tgallery||||gallery-online\n'   # a switch, to turn off what a person said open to
     # the screensaver: the savers that run here, the one in use checked, its check moving in place; then the clock over
     # the art while the art is in use, the one saver it acts on (v0.193: on display before, the clock on wallpaper)
@@ -395,19 +395,19 @@ panel_rows_wallpapers() {   # the theme's wallpaper list: the drawings, each wit
     _cur=$(wall_name); _cwp=$(wall_path)
     art_stills | while IFS= read -r _asf; do   # the theme's own pictures first, by their role: the one chosen leads the screens
         _asl=$(art_label "$_asf")
-        if [ "$_asf" = "$_cwp" ]; then printf '%s\t%s\tshow\tthis theme|its own picture\n' "$PANEL_TICK" "$_asl"; else printf -- '-\t%s\twallpaper %s\tthis theme|its own picture\n' "$_asl" "$(art_role "$_asf")"; fi
+        if [ "$_asf" = "$_cwp" ]; then printf '%s\t%s\tshow\tthis theme\n' "$PANEL_TICK" "$_asl"; else printf -- '-\t%s\twallpaper %s\tthis theme\n' "$_asl" "$(art_role "$_asf")"; fi
     done
     for w in $(wall_shipped_names); do
-        _pw=$(wall_palette_of "$w"); case $_pw in any) _pw='for any dark palette' ;; every) _pw='moves, in any palette' ;; *) theme_title_of "$_pw"; _pw="for $_tit" ;; esac   # the palette it was drawn for, by its title: for Catppuccin Mocha
+        _pw=$(wall_palette_of "$w"); case $_pw in any|every) _pw='' ;; *) theme_title_of "$_pw"; _pw=$_tit ;; esac   # the palette it was drawn for, by its title alone (Catppuccin Mocha); one drawn for any palette says none
         if [ "$w" = "$_cur" ]; then printf '%s\t%s\twallpaper %s\tillustrations|%s\n' "$PANEL_TICK" "$w" "$w" "$_pw"; else printf -- '-\t%s\twallpaper %s\tillustrations|%s\n' "$w" "$w" "$_pw"; fi
     done
     _cwn="picture $(basename "$_cwp")"; ! wall_video "${WALLPAPER:-}" || _cwn="video $(file_named "$WALLPAPER")"   # a video by its own name, not its frame's
-    [ -n "$_cur" ] || art_stills | grep -qxF -- "$_cwp" || printf '%s\t%s\tshow\tcustom\n' "$PANEL_TICK" "$_cwn"
-    printf -- '-\t%s\twallpaper-picture\tcustom\n' "$(tl 'a picture or video')"   # the files, to pick a picture or an MP4 from (the dialog's)
-    ! wall_color || printf '%s\t%s\tshow\tcustom|a color\n' "$PANEL_TICK" "$_cur"
-    printf -- '-\ta color\twallpaper-color\tcustom|a name or #rrggbb\n'   # it asks for one (provide_wall_rows)
+    [ -n "$_cur" ] || art_stills | grep -qxF -- "$_cwp" || printf '%s\t%s\tshow\tyours\n' "$PANEL_TICK" "$_cwn"
+    printf -- '-\t%s\twallpaper-picture\tyours\n' "$(tl 'a picture or video')"   # the files, to pick a picture or an MP4 from (the dialog's)
+    ! wall_color || printf '%s\t%s\tshow\tyours|a color\n' "$PANEL_TICK" "$_cur"
+    printf -- '-\ta color\twallpaper-color\tyours\n'   # it asks for one (provide_wall_rows)
     if [ "$_cur" = default ]; then _gm=$PANEL_TICK; else _gm=-; fi
-    printf '%s\tbackground\twallpaper default\tcustom|%s\n' "$_gm" "$WALL_GROUND_SAID"   # in use or not, its own step: the check moves in place
+    printf '%s\tbackground\twallpaper default\tyours\n' "$_gm"   # in use or not, its own step: the check moves in place
 }
 panel_rows_window() {   # the arrangement, the captures, and (full) one row a window: the app, its title a column; the close row is for spark's list and --list
     for _w in split tabs stacked; do
@@ -578,7 +578,7 @@ panel_rows_layout() {   # the saved layouts with a rename each, what spark also 
         _f=$(layout_kept_file "$_n") || continue
         printf '%s\t%s\topen %s\trecent|%s||%s\n' "$PANEL_GO" "$(layout_label "$_f")" "$_n" "$(kept_when "$_e")" "$_e"
     done | head -5
-    ! wm_session || printf '%s\t%s\tsave\n' "$PANEL_GO" "$(tl 'save this workspace')"
+    ! wm_session || printf '%s\t%s\tsave\tlayouts\n' "$PANEL_GO" "$(tl 'save as a layout')"   # the last row of layouts (group five)
 }
 panel_apps_grouped() {   # one catalog snapshot for a read's short and full rows
     panel_apps_known > "$TMP/apps.known"
