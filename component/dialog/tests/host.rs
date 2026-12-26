@@ -133,9 +133,10 @@ fn rows_and_tools_come_in_scrubbed_and_a_bad_title_is_not_offered() {
 
 #[test]
 fn firewall_discovery_is_quiet_and_each_visible_session_subscribes_before_reading() {
-    let (mut app, rx, tx) = app_with(&["vpn", "firewall"]);
+    // a page the firewall is not on: since 2026-12-24 it is on network, beside vpn
+    let (mut app, rx, tx) = app_with(&["output", "firewall"]);
     let events = Arc::new(Mutex::new(Vec::<String>::new()));
-    for (index, name) in [(0, "vpn"), (1, "firewall")] {
+    for (index, name) in [(0, "output"), (1, "firewall")] {
         let events = events.clone();
         app.servers.push(stub(
             index,
@@ -469,11 +470,12 @@ fn a_person_s_own_pick_of_a_connection_asks_nothing_and_a_plan_s_step_still_asks
     assert_eq!(
         spark_dialog::app::OWN_PICK,
         [
+            "wifi_power",
             "wifi_connect",
             "wifi_disconnect",
-            "bt_connect",
-            "bt_disconnect",
-            "bt_power",
+            "bluetooth_connect",
+            "bluetooth_disconnect",
+            "bluetooth_power",
             "storage_mount",
             "storage_unmount",
             "storage_open",
@@ -482,12 +484,12 @@ fn a_person_s_own_pick_of_a_connection_asks_nothing_and_a_plan_s_step_still_asks
             "storage_disconnect",
             "storage_login"
         ],
-        "the steps that ran unasked until v0.179, and a network drive's: each is tried below"
+        "the steps that ran unasked until v0.179, a network drive's and the wi-fi switch: each is tried below"
     );
     for name in spark_dialog::app::OWN_PICK {
         let section: &'static str = name.split('_').next().unwrap();
         let (key, prefix) = match name {
-            "bt_power" => ("adapter", "bt-adapter:"),
+            "bluetooth_power" => ("adapter", "bt-adapter:"),
             "wifi_connect" => ("name", "wifi-ap:"),
             // a network drive is named by its address
             "storage_connect" | "storage_disconnect" | "storage_login" => ("address", "smb:"),
@@ -495,7 +497,7 @@ fn a_person_s_own_pick_of_a_connection_asks_nothing_and_a_plan_s_step_still_asks
                 "name",
                 if section == "wifi" {
                     "wifi:"
-                } else if section == "bt" {
+                } else if section == "bluetooth" {
                     "bt:"
                 } else {
                     "storage:"
@@ -503,6 +505,8 @@ fn a_person_s_own_pick_of_a_connection_asks_nothing_and_a_plan_s_step_still_asks
             ),
         };
         let target = format!("{}{}:{}", prefix, "f".repeat(32), "a".repeat(64));
+        // the wi-fi switch names no target: its state is the whole call
+        let (key, target) = if name == "wifi_power" { ("state", "off".to_string()) } else { (key, target) };
         let (mut app, rx, tx) = app_with(&[section]);
         let seen = Arc::new(Mutex::new(vec![]));
         app.servers
@@ -1363,7 +1367,7 @@ fn the_home_is_six_places_and_settings_holds_the_sections_that_run() {
 
 #[test]
 fn settings_holds_the_drives_the_notifications_and_the_power_and_their_keys_say_what_enter_does() {
-    let labels = ["output", "storage", "notifications", "power", "bat"];
+    let labels = ["output", "storage", "notifications", "power"];
     let (mut app, rx, tx) = app_with(&labels);
     for (i, l) in labels.iter().enumerate() {
         let label = l.to_string();
@@ -1395,7 +1399,7 @@ fn settings_holds_the_drives_the_notifications_and_the_power_and_their_keys_say_
     assert_eq!(
         names,
         vec!["sound", "storage", "notifications", "power", "spark"],
-        "the drives with the devices, the power with you; battery is a page under power (lines 085, 136)"
+        "the drives with the devices, the power with you; battery is a group on power (group four)"
     );
     let verbs: Vec<&str> = [
         "storage_mount",
@@ -2977,15 +2981,15 @@ fn native_pairing_is_bound_to_the_running_native_provider_and_never_echoes_codes
     use spark_dialog::app::{Step, Who};
     use spark_dialog::model::Call;
     for (native, active) in [(true, true), (false, true), (true, false)] {
-        let (mut app, rx, tx) = app_with(&["bt"]);
+        let (mut app, rx, tx) = app_with(&["bluetooth"]);
         app.cfg.spark_shell = "/test/spark-shell".into();
         let replies = Arc::new(Mutex::new(Vec::new()));
         let saved = replies.clone();
-        let mut server = stub(0, "bt", Box::new(move |v, _| saved.lock().unwrap().push(v.clone())), tx);
+        let mut server = stub(0, "bluetooth", Box::new(move |v, _| saved.lock().unwrap().push(v.clone())), tx);
         server.argv = vec![
             if native { "/test/spark-shell" } else { "/test/unrelated" }.into(),
             "provide".into(),
-            "bt".into(),
+            "bluetooth".into(),
         ];
         app.servers.push(server);
         if active {
@@ -2996,7 +3000,7 @@ fn native_pairing_is_bound_to_the_running_native_provider_and_never_echoes_codes
                     contract: None,
                     prov: 0,
                     call: Call {
-                        name: "bt_pair".into(),
+                        name: "bluetooth_pair".into(),
                         arguments: json!({"name": "Buds"}).as_object().unwrap().clone(),
                         ask: vec![],
                         said: None,
@@ -3046,10 +3050,11 @@ fn native_pairing_is_bound_to_the_running_native_provider_and_never_echoes_codes
 
 #[test]
 fn native_pairing_confirmation_is_boolean_and_a_dead_provider_clears_its_prompt() {
-    let (mut app, rx, tx) = app_with(&["bt"]);
+    let (mut app, rx, tx) = app_with(&["bluetooth"]);
     let replies = Arc::new(Mutex::new(Vec::new()));
     let saved = replies.clone();
-    app.servers.push(stub(0, "bt", Box::new(move |v, _| saved.lock().unwrap().push(v.clone())), tx));
+    app.servers
+        .push(stub(0, "bluetooth", Box::new(move |v, _| saved.lock().unwrap().push(v.clone())), tx));
     app.mode = Mode::Pair {
         prov: 0,
         id: json!("bt-pair-2"),
@@ -4270,19 +4275,19 @@ fn target_labels_resolve_only_when_one_current_value_fits() {
 #[test]
 fn partial_network_plans_keep_the_original_target_through_native_forms() {
     for (provider, tool, key, prefix, noun) in [
-        ("lan", "lan_dns", "device", "net", "network interface"),
-        ("lan", "lan_dns", "device", "net6", "network interface"),
-        ("vpn", "vpn_dns", "profile", "vpn", "VPN profile"),
-        ("vpn", "vpn_address", "profile", "vpn", "VPN profile"),
-        ("vpn", "vpn_route", "profile", "vpn", "VPN profile"),
-        ("vpn", "vpn_routing", "profile", "vpn", "VPN profile"),
-        ("vpn", "vpn_wireguard_routes", "profile", "vpn", "VPN profile"),
+        ("wired", "wired_dns", "device", "net", "network adapter"),
+        ("wired", "wired_dns", "device", "net6", "network adapter"),
+        ("vpn", "vpn_dns", "profile", "vpn", "vpn profile"),
+        ("vpn", "vpn_address", "profile", "vpn", "vpn profile"),
+        ("vpn", "vpn_route", "profile", "vpn", "vpn profile"),
+        ("vpn", "vpn_routing", "profile", "vpn", "vpn profile"),
+        ("vpn", "vpn_wireguard_routes", "profile", "vpn", "vpn profile"),
     ] {
         let (mut app, rx, tx) = app_with(&[provider]);
         let first = format!("{prefix}:eth0:{}", "a".repeat(64));
         let second = format!("{prefix}:eth1:{}", "b".repeat(64));
         let absent = format!("{prefix}:eth2:{}", "c".repeat(64));
-        let tools = json!([{"name":tool,"title":"lan dns DEVICE","inputSchema":{"type":"object","properties":{key:{"type":"string"},"servers":{"type":"string"}},"required":[key,"servers"],"additionalProperties":false}}]);
+        let tools = json!([{"name":tool,"title":"wired dns DEVICE","inputSchema":{"type":"object","properties":{key:{"type":"string"},"servers":{"type":"string"}},"required":[key,"servers"],"additionalProperties":false}}]);
         let rows = json!({"title":provider,"rows":[
             {"id":"first","text":"Ethernet","more":[{"name":tool,"arguments":{key:first,"servers":"auto"},"ask":["servers"]}]},
             {"id":"second","text":"ethernet","more":[{"name":tool,"arguments":{key:second,"servers":"auto"},"ask":["servers"]}]}
@@ -4303,7 +4308,7 @@ fn partial_network_plans_keep_the_original_target_through_native_forms() {
                 Ok(json!({"answer":"","steps":[{"name":tool,"arguments":{key:target}}],"refused":[]}).to_string()),
             );
             assert!(app.staged.is_none() && app.mode == Mode::Normal);
-            assert!(app.reply.as_ref().unwrap().text.contains(&format!("which {}", noun)));
+            assert!(app.reply.as_ref().unwrap().text.to_lowercase().contains(&format!("which {}", noun)));
         }
         app.pending = Some(("set DNS for Ethernet".into(), None));
         app.filling = Some((0, tool.into()));
@@ -4370,7 +4375,7 @@ fn vpn_ip_calls_match_the_production_provider_input_schemas() {
         "type":"wireguard","mutable":true,"connected":false,"active":[],
         "peers":[{"public_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","endpoint":"vpn.example:51820","allowed_ips":[]}]}]);
     let output = std::process::Command::new("sh")
-        .args(["-c", r#". "$REPO/src/vpn.sh"; SCRUB_JQ='.'; vpn_request() { printf '%s' "$SNAPSHOT"; }; provide_vpn_recoveries() { printf '{"rows":[]}'; }; provide_vpn_rows"#])
+        .args(["-c", r#". "$REPO/src/vpn.sh"; SCRUB_JQ='.'; lang_json() { echo '{}' > "$TMP/lang.json"; printf '%s\n' "$TMP/lang.json"; }; vpn_request() { printf '%s' "$SNAPSHOT"; }; provide_vpn_recoveries() { printf '{"rows":[]}'; }; provide_vpn_rows"#])
         .env("REPO", repo)
         .env("TMP", &directory)
         .env("SNAPSHOT", snapshot.to_string())
@@ -4626,6 +4631,7 @@ set -eu
 . "$REPO/src/vpn.sh"
 SCRUB_JQ=.
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+lang_json() { echo '{}' > "$TMP/lang.json"; printf '%s\n' "$TMP/lang.json"; }   # English: the words as written
 vpn_request() { printf '%s' "$SNAPSHOT"; }
 provide_vpn_recoveries() { printf '{"rows":[]}'; }
 provide_vpn_drafts() { printf '{"rows":[]}'; }
@@ -4697,25 +4703,25 @@ fn workstation_plans_preserve_exact_targets_and_clarify_collisions() {
     for (provider, tool, key, prefix, noun) in [
         ("wifi", "wifi_connect", "name", "wifi-ap:", "network"),
         ("wifi", "wifi_forget", "name", "wifi:", "network"),
-        ("vpn", "vpn_connect", "profile", "vpn:", "VPN profile"),
-        ("vpn", "vpn_connect_saved", "profile", "vpn:", "VPN profile"),
-        ("vpn", "vpn_restore", "receipt", "vpn-recovery:", "VPN recovery"),
-        ("vpn", "vpn_restore", "receipt", "vpn-created:", "VPN recovery"),
-        ("vpn", "vpn_disconnect", "profile", "vpn:", "VPN profile"),
-        ("vpn", "vpn_remove", "profile", "vpn:", "VPN profile"),
-        ("vpn", "vpn_dns", "profile", "vpn:", "VPN profile"),
-        ("vpn", "vpn_address", "profile", "vpn:", "VPN profile"),
-        ("vpn", "vpn_route", "profile", "vpn:", "VPN profile"),
-        ("vpn", "vpn_routing", "profile", "vpn:", "VPN profile"),
-        ("vpn", "vpn_wireguard_routes", "profile", "vpn:", "VPN profile"),
-        ("vpn", "vpn_wireguard_endpoint", "profile", "vpn:", "VPN profile"),
-        ("vpn", "vpn_openvpn_endpoint", "profile", "vpn:", "VPN profile"),
-        ("bt", "bt_connect", "name", "bt:", "Bluetooth device"),
-        ("bt", "bt_power", "adapter", "bt-adapter:", "Bluetooth adapter"),
+        ("vpn", "vpn_connect", "profile", "vpn:", "vpn profile"),
+        ("vpn", "vpn_connect_saved", "profile", "vpn:", "vpn profile"),
+        ("vpn", "vpn_restore", "receipt", "vpn-recovery:", "vpn change"),
+        ("vpn", "vpn_restore", "receipt", "vpn-created:", "vpn change"),
+        ("vpn", "vpn_disconnect", "profile", "vpn:", "vpn profile"),
+        ("vpn", "vpn_remove", "profile", "vpn:", "vpn profile"),
+        ("vpn", "vpn_dns", "profile", "vpn:", "vpn profile"),
+        ("vpn", "vpn_address", "profile", "vpn:", "vpn profile"),
+        ("vpn", "vpn_route", "profile", "vpn:", "vpn profile"),
+        ("vpn", "vpn_routing", "profile", "vpn:", "vpn profile"),
+        ("vpn", "vpn_wireguard_routes", "profile", "vpn:", "vpn profile"),
+        ("vpn", "vpn_wireguard_endpoint", "profile", "vpn:", "vpn profile"),
+        ("vpn", "vpn_openvpn_endpoint", "profile", "vpn:", "vpn profile"),
+        ("bluetooth", "bluetooth_connect", "name", "bt:", "bluetooth device"),
+        ("bluetooth", "bluetooth_power", "adapter", "bt-adapter:", "bluetooth adapter"),
         ("storage", "storage_eject", "name", "storage:", "drive"),
-        ("lan", "lan_auto", "device", "net:eth0:", "network interface"),
-        ("lan", "lan_auto", "device", "net6:eth0:", "network interface"),
-        ("wifi", "wifi_auto", "device", "net6:wlan0:", "network interface"),
+        ("wired", "wired_auto", "device", "net:eth0:", "network adapter"),
+        ("wired", "wired_auto", "device", "net6:eth0:", "network adapter"),
+        ("wifi", "wifi_auto", "device", "net6:wlan0:", "network adapter"),
     ] {
         let (mut app, rx, tx) = app_with(&[provider]);
         let ids: Vec<String> = ["a", "b", "c"]
@@ -4740,7 +4746,7 @@ fn workstation_plans_preserve_exact_targets_and_clarify_collisions() {
             app.pending = Some((format!("use {}", typed), None));
             app.plan(&json!({"answer":"","steps":[{"name":tool,"arguments":{key:typed}}]}).to_string());
             assert!(app.staged.is_none(), "{tool}: {typed} cannot pick a different native target");
-            assert!(app.reply.as_ref().unwrap().text.contains(&format!("which {}", noun)));
+            assert!(app.reply.as_ref().unwrap().text.to_lowercase().contains(&format!("which {}", noun)));
         }
         for label in [ids[2][..40].to_string(), ids[2].to_uppercase(), format!("{}{}", prefix, "e".repeat(64))] {
             app.providers[0].rows.rows[2].text = label.clone();
@@ -4822,8 +4828,12 @@ fn firewall_adoption_displays_current_rules_and_requires_person_confirmation() {
     for status in ["adoptable", "adopted"] {
         for enabled in [false, true] {
             let (_, rows) = firewall_rows_and_tools_for(status, enabled);
-            let expected = if enabled { "policy enabled" } else { "policy disabled" };
-            assert!(rows["state"].as_str().unwrap().contains(expected));
+            let expected = match (status, enabled) {
+                ("adoptable", _) => "change cut short -- take it as it is",
+                (_, true) => "on, earlier change not confirmed",
+                _ => "off",
+            };
+            assert_eq!(rows["state"].as_str().unwrap(), expected);
         }
     }
     let (tools, rows) = firewall_rows_and_tools_for("adoptable", false);
@@ -5641,6 +5651,7 @@ fn vpn_creation_rows_open_exact_review_and_require_separate_save_or_cancel() {
 . "$REPO/src/vpn.sh"
 PROVIDE_PERSON=1; SCRUB_JQ=.
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+lang_json() { echo '{}' > "$TMP/lang.json"; printf '%s\n' "$TMP/lang.json"; }   # English: the words as written
 provide_tools vpn
 vpn_request() { printf '[]'; }
 provide_vpn_drafts | jq '. + {title:"vpn"}'
@@ -5786,6 +5797,7 @@ fn pending_vpn_drafts_never_enter_semantic_candidates_but_saved_profiles_do() {
 . "$REPO/src/vpn.sh"
 PROVIDE_PERSON=1; SCRUB_JQ=.
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+lang_json() { echo '{}' > "$TMP/lang.json"; printf '%s\n' "$TMP/lang.json"; }   # English: the words as written
 provide_tools vpn
 vpn_request() { jq -cn --arg ref "$REFERENCE" '[{prepared:$ref,name:"PRIVATE-DRAFT-MARKER",type:"wireguard"}]'; }
 provide_vpn_drafts | jq '. + {title:"vpn"}'

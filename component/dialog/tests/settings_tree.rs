@@ -1,5 +1,5 @@
 //! Settings in 16 pages (#a6-home-redesign, lines 136 to 146): the founder's merges, every row kept on some page, and
-//! network that never reads the firewall (the coordinator and red, 2026-12-18).
+//! network, which holds the firewall since 2026-12-24 and reads it only while it is shown.
 mod common;
 use common::*;
 use serde_json::json;
@@ -64,7 +64,7 @@ fn every_row_of_a_merged_section_is_on_its_page_under_its_heading() {
                 }
             }
             assert!(
-                titles.iter().any(|t| *t == spark_dialog::app::section_name(s)),
+                spark_dialog::settings_tree::bare(s) || titles.iter().any(|t| *t == spark_dialog::app::section_name(s)),
                 "{label}: no heading {s}: {titles:?}"
             );
         }
@@ -92,7 +92,7 @@ fn every_row_of_the_twenty_four_pages_is_on_some_page() {
     }
     on_pages.extend(shown(&mut a, View::Connections));
     let moved = SETTINGS.iter().map(|(l, ..)| *l).filter(|l| held(l).is_some() || *l == "home");
-    for label in moved.chain(["bat"]) {
+    for label in moved {
         let sections: Vec<&str> = held(label).map(|h| h.to_vec()).unwrap_or_else(|| vec![label]);
         for s in sections {
             let Some(q) = a.providers.iter().position(|p| p.label == s) else { continue };
@@ -123,12 +123,13 @@ fn every_moved_row_is_one_its_provider_gives() {
     }
 }
 
-/// A section's own name still opens where it is (line 145: every setting keeps its row): battery and the firewall their
-/// own pages, the microphone the sound page that took it in.
+/// A section's own name still opens where it is (line 145: every setting keeps its row): the firewall the network
+/// page, which opens on it, and the microphone the sound page that took it in; battery is a group on power, no section,
+/// so its name opens nothing.
 #[test]
 fn a_sections_own_name_opens_where_it_is() {
     let a = tree();
-    assert_eq!(a.section_named("battery"), Some(View::Section(at(&a, "bat"))));
+    assert_eq!(a.section_named("battery"), None);
     assert_eq!(a.section_named("firewall"), Some(View::Section(at(&a, "firewall"))));
     assert_eq!(a.section_named("microphone"), Some(View::Section(at(&a, "output"))));
     assert_eq!(a.section_named("touchpad"), Some(View::Section(at(&a, "keyboard"))));
@@ -174,14 +175,14 @@ fn spark_holds_the_connections_and_the_model() {
     }
 }
 
-/// Line 138 and red's conditions: opening network reads lan and VPN, never the firewall, whose read may ask for
-/// authorization; its row says the last state spark-shell kept and how old it is, and nothing when none is kept.
+/// The firewall on network (decision 11, 2026-12-24): its switch is on the page, so network reads it, a read that may ask
+/// for authorization; leaving the page ends the read and asks nothing more.
 #[test]
-fn network_starts_no_firewall_read_and_says_its_last_known_state() {
+fn network_reads_the_firewall_only_while_it_is_shown() {
     let state = std::env::temp_dir().join(format!("a3-firewall-{}", std::process::id()));
     std::fs::create_dir_all(state.join("spark-shell")).unwrap();
     std::env::set_var("XDG_STATE_HOME", &state);
-    let labels = ["lan", "vpn", "firewall"];
+    let labels = ["wired", "vpn", "firewall"];
     let (mut app, rx, tx) = app_with(&labels);
     let firewall = Arc::new(Mutex::new(Vec::<String>::new()));
     for (i, name) in labels.into_iter().enumerate() {
@@ -214,17 +215,22 @@ fn network_starts_no_firewall_read_and_says_its_last_known_state() {
         .expect("network");
     app.light(row);
     app.enter();
-    assert_eq!(app.view, View::Section(0));
+    assert_eq!(app.view, View::Section(2), "network opens on its first group, the firewall");
     pump_for(&mut app, &rx, Duration::from_millis(300), |_| false);
     let reads: Vec<String> = firewall.lock().unwrap().iter().filter(|m| m.starts_with("resources/")).cloned().collect();
-    assert!(reads.is_empty(), "network read the firewall: {reads:?}");
-    assert!(app.providers[0].subscribed.is_some() && app.providers[1].subscribed.is_some() && app.providers[2].subscribed.is_none());
-    assert_eq!(app.below_words(2), "", "no file kept: no state");
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
-    std::fs::write(state.join("spark-shell/firewall.last"), format!("on {}\n", now - 7200)).unwrap();
-    assert_eq!(app.below_words(2), "on, 2 h ago");
-    std::fs::write(state.join("spark-shell/firewall.last"), "on; rm -rf ~ 1\n").unwrap();
-    assert_eq!(app.below_words(2), "", "anything else reads as no state");
+    assert!(
+        reads.iter().any(|m| m == "resources/read"),
+        "network shows the firewall's switch: it reads it {reads:?}"
+    );
+    assert!(app.providers.iter().all(|p| p.subscribed.is_some()), "the firewall, wired and vpn are one page");
+    firewall.lock().unwrap().clear();
+    app.view = View::Dest(SETTINGS_DEST);
+    pump_for(&mut app, &rx, Duration::from_millis(300), |_| false);
+    let after: Vec<String> = firewall.lock().unwrap().clone();
+    assert!(
+        after.iter().all(|m| m != "resources/read") && app.providers[2].subscribed.is_none(),
+        "left, the firewall is not read: {after:?}"
+    );
     let _ = std::fs::remove_dir_all(&state);
 }
 
@@ -238,7 +244,7 @@ fn a_moved_switch_turns_through_its_own_section() {
         (&["keyboard", "mouse", "touchpad"][..], 0, "touchpad"),
         (&["printers", "scanners"][..], 0, "scanners"),
         (&["passwords", "accounts"][..], 1, "passwords"),
-        (&["lan", "vpn"][..], 0, "vpn"),
+        (&["wired", "vpn"][..], 0, "vpn"),
         (&["home"][..], usize::MAX, "home"),
     ] {
         let (mut app, rx, tx) = app_with(labels);
@@ -318,4 +324,33 @@ fn group_six_pages_open_on_their_first_row() {
     help.came_from = vec![View::Home];
     help.rest_light();
     assert_eq!(help.picks()[help.sel], Item::HelpPart("apps and windows".into()), "help");
+}
+
+/// A merged page's section whose first group has no name stands under no heading of its own (group four): accounts'
+/// users first, then its own groups by their names, then passwords under its name.
+#[test]
+fn a_section_whose_first_group_is_unnamed_draws_no_heading_of_its_own() {
+    let mut a = App::new(Config::default(), &[]);
+    for (label, rows) in [
+        (
+            "accounts",
+            json!([{"id": "accounts:ada", "text": "ada", "group": ""}, {"id": "accounts:new", "text": "add a user", "group": ""},
+            {"id": "accounts:password", "text": "change password", "group": "your account"}]),
+        ),
+        ("passwords", json!([{"id": "passwords:keyring", "text": "keyring"}])),
+    ] {
+        let mut p = Provider::new(label);
+        p.ready = true;
+        p.rows = spark_dialog::model::rows(&json!({"title": label, "rows": rows}).to_string()).unwrap();
+        a.providers.push(p);
+    }
+    let heads: Vec<String> = a
+        .section_items(0)
+        .into_iter()
+        .filter_map(|it| match it {
+            Item::Heading(h) => Some(h),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(heads, ["your account", "passwords"], "no accounts heading over the users");
 }

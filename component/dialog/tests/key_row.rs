@@ -183,7 +183,7 @@ fn enter_opens_a_pick_as_a_list_and_a_look_stays() {
 /// Enter is named on a switch, which it turns over (line 099).
 #[test]
 fn enter_is_named_on_a_switch() {
-    for (label, text) in [("bat", "warning"), ("firewall", "firewall"), ("bar", "motion")] {
+    for (label, text) in [("firewall", "firewall"), ("bar", "motion")] {
         let a = lit(label, text);
         let on = a.providers[0].rows.rows.iter().find(|r| r.text == text).unwrap().switch.as_ref().unwrap().on;
         let want = if on { "turn off" } else { "turn on" };

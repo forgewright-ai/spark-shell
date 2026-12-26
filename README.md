@@ -35,6 +35,12 @@ asks first.
 
 ## Install
 
+The lines below need git. Where it is missing, install it as root:
+`apt install git` (Debian, Ubuntu), `dnf install git` (Fedora),
+`zypper install git` (openSUSE), `pacman -S git` (Arch) or
+`xbps-install git` (Void). On a Mac, git comes with the developer
+tools: `xcode-select --install`.
+
     git clone https://github.com/forgewright-ai/spark-shell ~/.spark-shell
     cd ~/.spark-shell
     git checkout -q "$(git describe --abbrev=0)"
@@ -203,15 +209,18 @@ and passed only to UDisks, then mounts; lock and eject lock it again.
 The disks inside are shown, to look at only. `spark-shell desktop
 storage` lists them.
 
-Printers works through CUPS. It adds a printer CUPS finds on the
+**settings > power** warns at 15% and 5%, and near empty shuts down
+after a minute you can cancel.
+
+Printing works through CUPS. It adds a printer CUPS finds on the
 network or one typed by its address: IPP Everywhere first, needing no
 driver, else an installed driver for its model. No printer is shared.
-Each printer has a page for the default, a test page, pause, its jobs,
+Each printer has a page for a test page, printing on or off, its jobs,
 and paper, source, two-sided, color and quality, kept for your account
 alone. Adding and removing printers is for CUPS's administrators, the
 lpadmin group on most systems. `spark-shell panel printers` lists them.
 
-Scanners scans through SANE: a document in gray to a PDF in
+Scanning works through SANE: a document in gray to a PDF in
 documents/scans, a photo in color to a JPEG or a PNG in pictures/scans.
 A document takes every sheet in the feeder, else the page on the glass;
 add a page puts more in the same PDF until it is saved. A network
@@ -327,11 +336,11 @@ opens a note in `$EDITOR`, else your text app, nano or vi.
 
 Saved passwords live in the standard keyring (gnome-keyring's Secret
 Service), opened by the login password when you log in and closed with
-the lock, whose own PAM service opens it again. Passwords, on Settings,
-Accounts, saves, generates, copies, renames, changes and removes entries;
-a copied password leaves the clipboard after 30 seconds, and no clipboard
-history keeps it. A model learns whether the keyring is locked and
-nothing else: no entry's name reaches it.
+the lock, whose own PAM service opens it again. Passwords, in
+**settings > accounts**, saves, generates, copies, renames, changes and
+removes entries; a copied password leaves the clipboard after 30
+seconds, and no clipboard history keeps it. A model learns whether the
+keyring is locked and nothing else: no entry's name reaches it.
 
 Clipboard history is off until you turn it on in **settings > home dialog** or
 with `spark-shell home clipboard on`. It keeps the last 50 texts you
@@ -344,10 +353,10 @@ Delete removes one, and **clear history** empties it; undo puts them
 back while the dialog is open. No model sees it. Turning it off, and
 `spark-shell off desktop`, delete it.
 
-The accounts section lists the people who use the machine, each with its
+**settings > accounts** lists the users of the computer, each with its
 role: administrator (the distribution's admin group, sudo or wheel) or
 standard. An administrator adds, promotes, demotes, disables, enables,
-resets and removes accounts and manages the people's own groups through
+resets and removes accounts and manages the groups made here through
 one root helper with fixed operations
 (`/usr/local/lib/spark-shell/accounts`), allowed by sudo to administrators
 alone and asked the administrator's password for each change where sudo

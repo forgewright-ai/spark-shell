@@ -100,18 +100,29 @@ impl App {
         }
         let title = self.title();
         let sub = self.subtitle();
+        // a question asked on a page of one thing says that page, then the action: grace / remove (the coordinator,
+        // 2026-12-25), never the place and the answer's words
         if let Mode::Confirm(_) = self.mode {
-            return path(title, sub);
+            let page = match &self.view {
+                View::Folder(..) => self.folder.as_ref().map(|(_, _, r)| r.title.trim().to_string()).filter(|t| !t.is_empty()),
+                _ => None,
+            };
+            return path(page.unwrap_or(title), sub);
         }
         if let Some(screen) = crate::appearance::modes_of(self) {
             return path(screen, sub);
         }
         match &self.view {
             View::Apps => self.apps_path(),
-            // a merged page's list: under the page, the sound page's device (sound / output . device)
-            View::Folder(p, uri) if uri.starts_with(crate::app::VALUES) && self.merged(*p) => {
-                path(tr(crate::settings_tree::page_name(&self.providers[*p].label)), self.list_name(*p))
+            // a list opened on a page under a page: under that page, where back goes (ip address / method)
+            View::Folder(p, uri) if uri.starts_with(crate::app::VALUES) && self.values_from.as_ref().is_some_and(|(_, r)| !r.title.trim().is_empty()) => {
+                path(self.values_from.as_ref().map(|(_, r)| r.title.clone()).unwrap_or_default(), self.list_name(*p))
             }
+            // a merged page's list: under the page, the sound page's device (sound / output . device)
+            View::Folder(p, uri) if uri.starts_with(crate::app::VALUES) && self.merged(*p) => path(
+                spark_theme::lang::trc("setting", crate::settings_tree::page_name(&self.providers[*p].label)),
+                self.list_name(*p),
+            ),
             View::Folder(p, uri) if uri.starts_with(crate::app::VALUES) => path(title, self.list_name(*p)),
             View::Folder(..) | View::Steps(_) if !sub.trim().is_empty() => path(title, sub),
             // a workspace shown alone is a level under the place
@@ -200,11 +211,17 @@ impl App {
             View::Help | View::HelpPart(_) => tr("help"),
             View::About => tr("about"),
             View::Dest(d) => tr(DESTS[*d].name),
+            // a merged page by its own name (network, never its first section's, firewall)
+            View::Section(p) if self.merged(*p) => tr(crate::settings_tree::page_name(&self.providers.get(*p)?.label)),
             View::Section(p) => crate::app::section_name(&self.providers.get(*p)?.label).to_lowercase(),
             _ => return None,
         };
         let parent = self.path().map(|p| p.parent);
-        let own = matches!((from, &self.view), (View::Section(a), View::Folder(b, _) | View::Steps(b)) if a == b);
+        // a page opened from the page that holds it is its own: ip address from network, wherever its row's section
+        // stands there (the UI/UX manager, 2026-12-25: es Esc said "de vuelta a firewall")
+        let page_of = |q: usize| self.providers.get(q).map(|x| crate::settings_tree::page_of(&x.label));
+        let own =
+            matches!((from, &self.view), (View::Section(a), View::Folder(b, _) | View::Steps(b)) if a == b || (self.merged(*a) && page_of(*a) == page_of(*b)));
         let page = matches!(self.view, View::Section(_) | View::Folder(..) | View::Dest(_));
         (page && !own && parent.as_deref() != Some(name.as_str())).then_some(name)
     }
@@ -237,12 +254,10 @@ mod tests {
         let bar = PageId::of_section("bar").unwrap();
         assert_eq!(bar.trail(), vec![PageId::Home, PageId::Place(SETTINGS_DEST), bar]);
         assert_eq!(bar.group(), Some("appearance"));
-        // the merges (lines 137-143): a section taken in is on its page; battery and the firewall a level under one
+        // the merges (lines 137-143): a section taken in is on its page; the battery is a group on power
         let mic = PageId::of_section("microphone").unwrap();
         assert_eq!(mic.name(), "sound");
-        let bat = PageId::of_section("bat").unwrap();
-        assert_eq!(bat.parent(), PageId::of_section("power"));
-        assert_eq!(bat.trail().len(), 4);
-        assert_eq!(PageId::of_section("firewall").unwrap().parent(), PageId::of_section("vpn"));
+        assert!(PageId::of_section("bat").is_none(), "the battery is a group on power, no page");
+        assert_eq!(PageId::of_section("firewall"), PageId::of_section("vpn"), "the firewall is on network");
     }
 }

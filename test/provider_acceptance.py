@@ -34,6 +34,9 @@ for _name in ("notify-send", "osascript"):
     _stand_in = Path(_SUITE_NOTIFIER) / _name
     _stand_in.write_text('#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s/said.log"\n' % _SUITE_NOTIFIER)
     _stand_in.chmod(0o755)
+# nor this machine's polkit: the firewall's read asks pkcheck first, and here it says no
+(Path(_SUITE_NOTIFIER) / "pkcheck").write_text("#!/bin/sh\nexit 1\n")
+(Path(_SUITE_NOTIFIER) / "pkcheck").chmod(0o755)
 os.environ["PATH"] = _SUITE_NOTIFIER + os.pathsep + os.environ.get("PATH", "")
 atexit.register(shutil.rmtree, _SUITE_NOTIFIER, True)
 PROGRAM = REPO / "spark-shell"
@@ -2039,7 +2042,7 @@ cat "$TMP/plan"
     def test_duplicate_native_labels_cannot_choose_a_profile_or_firewall_rule(self):
         for step, words, expected in (
             (dict(name='vpn_dns', arguments=dict(profile='vpn:' + 'a'*32 + ':' + 'b'*64, family='ipv4', servers='auto')),
-             'change office DNS', 'which VPN profile'),
+             'change office DNS', 'which vpn profile'),
             (dict(name='firewall_remove_rule', arguments=dict(target='firewall:' + 'c'*64, rule='d'*32)),
              'remove firewall input accept tcp port 22', 'which firewall rule')):
             with self.subTest(tool=step['name']):
@@ -2210,17 +2213,17 @@ set -eu
 . "$1/src/ask.sh"
 tl() { _t=$1; shift; if [ $# -eq 0 ]; then printf '%s' "$_t"; else printf "$_t" "$@"; fi; }   # lang.sh's tl, in English
 TMP=$2; TAB=$(printf '\t')
-panel_brief_sections() { printf 'wifi\nbt\nstorage\nlan\nvpn\nfirewall\n'; }
+panel_brief_sections() { printf 'wifi\nbluetooth\nstorage\nwired\nvpn\nfirewall\n'; }
 bar_wired() { echo eth0; }
 bar_wireless() { :; }
 panel_rows() {
     case $1 in
         wifi) printf -- '-\tCafe\tconnect %s\tnearby|02:00:00:00:00:01\n-\tcafe\tconnect %s\tnearby|02:00:00:00:00:02\n' "$FIRST" "$SECOND" ;;
-        bt) printf -- '-\tHeadset\tconnect %s\tUSB adapter\n-\tturn off\tpower off adapter=%s\tUSB adapter\n' "$BLUETOOTH" "$ADAPTER" ;;
+        bluetooth) printf -- '-\tHeadset\tconnect %s\tUSB adapter\n-\tturn off\tpower off adapter=%s\tUSB adapter\n' "$BLUETOOTH" "$ADAPTER" ;;
         storage) printf -- '-\tDocuments\tmount %s\n' "$DRIVE" ;;
     esac
 }
-provide_network_rows() { jq -cn --arg id "$NETWORK" '{rows:[{tool:{name:"lan_auto",arguments:{device:$id}}}]}'; }
+provide_network_rows() { jq -cn --arg id "$NETWORK" '{rows:[{tool:{name:"wired_auto",arguments:{device:$id}}}]}'; }
 provide_vpn_rows() { jq -cn --arg id "$VPN" '{rows:[{text:"Office",columns:["wireguard"],tool:{name:"vpn_connect",arguments:{profile:$id}},more:[{name:"vpn_dns",arguments:{profile:$id}}]}]}'; }
 provide_firewall_rows() { echo status >> "$TMP/firewall.reads"; jq -cn --arg id "$FIREWALL" '{rows:[{text:"input accept tcp",columns:["port 22"],tool:{name:"firewall_rule",arguments:{target:$id,rule:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}},more:[{name:"firewall_confirm",arguments:{target:$id}},{name:"firewall_remove_rule",arguments:{target:$id,rule:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}]}]}'; }
 want_name_rows 'change the volume' > "$TMP/unrelated.names"
@@ -2252,10 +2255,10 @@ done
             self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
             for row in ("wifi_connect\t" + first + "\tCafe / 02:00:00:00:00:01\tname",
                         "wifi_connect\t" + second + "\tcafe / 02:00:00:00:00:02\tname",
-                        "bt_connect\t" + bluetooth + "\tHeadset / USB adapter\tname",
-                        "bt_power\t" + adapter + "\tUSB adapter\tadapter",
+                        "bluetooth_connect\t" + bluetooth + "\tHeadset / USB adapter\tname",
+                        "bluetooth_power\t" + adapter + "\tUSB adapter\tadapter",
                         "storage_mount\t" + drive + "\tDocuments\tname",
-                        "lan_auto\t" + network + "\teth0 IPv4\tdevice",
+                        "wired_auto\t" + network + "\teth0 IPv4\tdevice",
                         "firewall_rule\t" + firewall + "\tinput accept tcp / port 22\ttarget",
                         "firewall_rule\t" + "a" * 32 + "\tinput accept tcp / port 22\trule\t" + firewall,
                         "vpn_connect\t" + vpn + "\tOffice / wireguard\tprofile",
@@ -2352,6 +2355,7 @@ want_context "$3"
 class Foundation(unittest.TestCase):
     provider = Providers.provider
 
+    @unittest.skipUnless(sys.platform.startswith('linux'), 'polkit and its pkcheck are Linux: the firewall is read there alone')
     def test_firewall_subscription_owns_one_bounded_reader_and_never_reauthenticates(self):
         tree = self.home / 'observer-tree'
         tree.mkdir()
@@ -2400,39 +2404,52 @@ raise SystemExit(1)
 ''')
         events, ended, held = self.home / 'observer.events', self.home / 'observer.end', self.home / 'observer.wait'
         held.touch()
-        env = {**self.env, 'OBSERVER_LIB': str(REPO / 'lib'), 'OBSERVER_EVENTS': str(events),
+        # polkit's answer with no prompt is yes here: pkcheck is a stand-in, never this machine's
+        bins = self.home / 'observer-bin'
+        bins.mkdir()
+        (bins / 'pkcheck').write_text('#!/bin/sh\nexit 0\n')
+        (bins / 'pkcheck').chmod(0o755)
+        env = {**self.env, 'PATH': str(bins) + ':' + self.env['PATH'], 'OBSERVER_LIB': str(REPO / 'lib'), 'OBSERVER_EVENTS': str(events),
                'OBSERVER_END': str(ended), 'OBSERVER_WAIT': str(held), 'SPARK_SHELL_PROVIDE_POLL': '.05'}
-        process = subprocess.Popen(['sh', str(tree / 'spark-shell'), 'provide', 'firewall'],
-            env=env, text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-        messages = queue.Queue()
-        reader = threading.Thread(target=lambda: [messages.put(json.loads(line)) for line in process.stdout], daemon=True)
-        reader.start()
-        sequence = 0
-        def send(method, **params):
-            nonlocal sequence
-            sequence += 1
-            process.stdin.write(json.dumps(rpc(sequence, method, **params)) + '\n'); process.stdin.flush()
-            end = time.monotonic() + 10
-            while time.monotonic() < end:
-                value = messages.get(timeout=10)
-                if value.get('id') == sequence:
-                    self.assertNotIn('error', value)
-                    return value['result']
-            self.fail('provider did not answer')
-        def history():
-            return events.read_text().splitlines() if events.exists() else []
-        try:
+        def start():
+            process = subprocess.Popen(['sh', str(tree / 'spark-shell'), 'provide', 'firewall'],
+                env=env, text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            messages = queue.Queue()
+            reader = threading.Thread(target=lambda: [messages.put(json.loads(line)) for line in process.stdout], daemon=True)
+            reader.start()
+            sequence = 0
+            def send(method, **params):
+                nonlocal sequence
+                sequence += 1
+                process.stdin.write(json.dumps(rpc(sequence, method, **params)) + '\n'); process.stdin.flush()
+                end = time.monotonic() + 10
+                while time.monotonic() < end:
+                    value = messages.get(timeout=10)
+                    if value.get('id') == sequence:
+                        self.assertNotIn('error', value)
+                        return value['result']
+                self.fail('provider did not answer')
             send('initialize', protocolVersion='2025-06-18', capabilities={}, clientInfo={'name':'test','version':'0'})
             process.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n'); process.stdin.flush()
+            return process, reader, send
+        def history():
+            return events.read_text().splitlines() if events.exists() else []
+        def state(send):
+            return json.loads(send('resources/read', **uri)['contents'][0]['text'])['state']
+        def stop(process, reader):
+            if process.poll() is None:
+                process.terminate(); process.wait(timeout=10)
+            process.stdin.close(); reader.join(timeout=3); process.stdout.close()
+        uri = {'uri': 'spark-shell://firewall/rows'}
+        process, reader, send = start()
+        try:
             send('tools/list'); send('resources/list')
             self.assertEqual(history(), [], 'discovery cannot authenticate')
-            uri = {'uri': 'spark-shell://firewall/rows'}
             send('resources/subscribe', **uri)
             send('resources/subscribe', **uri)
             started = time.monotonic()
             for _ in range(3):
-                value = send('resources/read', **uri)
-                self.assertEqual(json.loads(value['contents'][0]['text'])['state'], 'waiting for your authorization')
+                self.assertEqual(state(send), 'loading\u2026')   # polkit allowed the read with no prompt
             send('resources/unsubscribe', **uri)
             self.assertLess(time.monotonic() - started, 3, 'closing a view must not wait for native credentials')
             self.assertEqual(history(), ['authorized', 'closed'])
@@ -2440,34 +2457,35 @@ raise SystemExit(1)
             send('resources/subscribe', **uri)
             send('resources/subscribe', **uri)
             for _ in range(3):
-                value = send('resources/read', **uri)
-                self.assertEqual(json.loads(value['contents'][0]['text'])['state'], 'off')
+                self.assertEqual(state(send), 'off')
             self.assertEqual(history(), ['authorized', 'closed', 'authorized'])
             ended.touch()
             limit = time.monotonic() + 3
             while history().count('closed') < 2 and time.monotonic() < limit:
                 time.sleep(.03)
+            # an ended read stays so until the person's Enter: the last known state, and no new reader
             for _ in range(3):
-                value = send('resources/read', **uri)
-                self.assertEqual(json.loads(value['contents'][0]['text'])['state'], 'recovery unconfirmed')
-            self.assertEqual(history(), ['authorized', 'closed'] * 2, 'expired polling cannot reauthenticate')
+                self.assertEqual(state(send), 'off, just now')
             send('resources/unsubscribe', **uri)
             ended.unlink()
             send('resources/subscribe', **uri)
-            send('resources/read', **uri)
+            self.assertEqual(state(send), 'off, just now')
             send('resources/unsubscribe', **uri)
-            self.assertEqual(history(), ['authorized', 'closed'] * 3)
+            self.assertEqual(history(), ['authorized', 'closed'] * 2, 'an ended read cannot reauthenticate')
+        finally:
+            stop(process, reader)
+        # a new view's reader, and the provider's death closes it
+        process, reader, send = start()
+        try:
             send('resources/subscribe', **uri)
-            send('resources/read', **uri)
+            self.assertEqual(state(send), 'off')
             process.kill(); process.wait(timeout=5)
             limit = time.monotonic() + 5
-            while history() != ['authorized', 'closed'] * 4 and time.monotonic() < limit:
+            while history() != ['authorized', 'closed'] * 3 and time.monotonic() < limit:
                 time.sleep(.05)
-            self.assertEqual(history(), ['authorized', 'closed'] * 4, 'provider death closes the native reader')
+            self.assertEqual(history(), ['authorized', 'closed'] * 3, 'provider death closes the native reader')
         finally:
-            if process.poll() is None:
-                process.terminate(); process.wait(timeout=10)
-            process.stdin.close(); reader.join(timeout=3); process.stdout.close()
+            stop(process, reader)
 
     def test_home_vpn_discovery_does_not_depend_on_wired_carrier_or_wifi(self):
         script = """ . "$REPO/src/bar.sh"
@@ -2516,7 +2534,7 @@ echo running
                         home, rest = out.stdout.split('legacy\n')
                         panel, planner = rest.split('planner\n')
                         self.assertEqual(home.splitlines().count('vpn'), int(nm == 'running'))
-                        self.assertEqual('lan' in home.splitlines(), wired)
+                        self.assertEqual('wired' in home.splitlines(), wired)
                         self.assertEqual('wifi' in home.splitlines(), wireless)
                         for other in (panel, planner):
                             self.assertEqual('vpn' in other.splitlines(), nm == 'running')
@@ -3630,6 +3648,31 @@ provide_wait_call 1
         # take more processes merely because a slower worker needs more polls.
         self.assertLessEqual(counts[1], counts[0]+1, counts)
 
+    def test_a_question_published_while_the_last_one_is_sent_is_sent_too(self):
+        # the second stands in place the moment the first is on its way: between its read and its removal
+        script = '''set -eu
+REPO=$1; TMP=$2; PROVIDE_SECTIONS=notes
+. "$REPO/src/mcp.sh"
+provide_python_ok() { return 1; }
+rpc_send() {
+    printf '%s\\n' "$1" >> "$TMP/sent"
+    [ "$1" != first ] || { echo second > "$TMP/$ASK.new"; mv "$TMP/$ASK.new" "$TMP/$ASK"; }
+}
+sec=notes; _tok=''; _call_key=1; _method=tools/call
+echo first > "$TMP/$ASK"
+( i=0; while [ "$i" -lt 100 ] && ! grep -qx second "$TMP/sent" 2>/dev/null; do sleep .05; i=$((i + 1)); done; echo 0 > "$TMP/call.rc" ) & _w=$!
+provide_wait_call 1
+'''
+        for name in ('bt.ask', 'call.ask'):
+            with self.subTest(question=name):
+                folder = self.home / ('gap-' + name)
+                folder.mkdir()
+                got = subprocess.run(['sh', '-c', script, 'monitor', str(REPO), str(folder)], env={**self.env, 'ASK': name},
+                                     capture_output=True, text=True, timeout=30)
+                self.assertEqual(got.returncode, 0, got.stderr)
+                self.assertEqual((folder / 'sent').read_text().split(), ['first', 'second'])
+                self.assertEqual([p.name for p in folder.iterdir() if '.ask' in p.name], [])
+
     def test_clock_cleanup_does_not_depend_on_signal_handlers(self):
         script = '''set -eu
 REPO=$1; TMP=$2; PROVIDE_SECTIONS=notes
@@ -3791,20 +3834,23 @@ printf '%s\\0' "$_field1" "$_field2" "$_field3" "$_field4" "$_field5"
 
     def test_cancel_and_timeout_stop_the_worker_and_leave_an_unconfirmed_receipt(self):
         self.without_process_tools()
+        started = 1.0   # seconds from the call to the native worker, as the cancelled call measures it here
         for cancel in (True, False):
             with self.subTest(cancel=cancel):
                 if not (self.home / "sound.json").exists():
                     state = self.sound_fixture()
                     fixture = self.home / "bin/wpctl"
                     code = fixture.read_text().replace("import json,os,pathlib,sys", "import json,os,pathlib,sys,time")
-                    code = code.replace(" if s.get('fail'): sys.exit(1)", " if s.get('hold'):\n  (p.parent/'worker.pid').write_text(str(os.getpid()))\n  time.sleep(8)\n if s.get('fail'): sys.exit(1)")
+                    code = code.replace(" if s.get('fail'): sys.exit(1)", " if s.get('hold'):\n  (p.parent/'worker.pid').write_text(str(os.getpid()))\n  time.sleep(60)\n if s.get('fail'): sys.exit(1)")
                     fixture.write_text(code)
                 state.write_text(json.dumps({"level":70,"muted":False,"hold":True}))
                 marker = self.home / "worker.pid"
                 marker.unlink(missing_ok=True)
                 # Cancellation is sent after the native worker starts. A short
                 # timeout must not win that separate test before cancel arrives.
-                env = dict(self.env, SPARK_SHELL_CALL_TIMEOUT="10" if cancel else "2")
+                # The timed out call has room for the worker's start: a fixed 2 s ended it before that on a slow
+                # runner (CI job 160186052803, 2026-12-25)
+                env = dict(self.env, SPARK_SHELL_CALL_TIMEOUT="30" if cancel else str(min(20, max(2, int(started * 4) + 1))))
                 process = subprocess.Popen([str(PROGRAM),"provide","output"],env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
                 messages = queue.Queue()
                 def receive():
@@ -3821,11 +3867,12 @@ printf '%s\\0' "$_field1" "$_field2" "$_field3" "$_field4" "$_field5"
                     send({"jsonrpc":"2.0","method":"notifications/initialized"})
                     called_at = time.monotonic()
                     send(call(1.0,"output_volume",volume=30))
-                    end = time.monotonic()+10
+                    end = time.monotonic()+30
                     while not marker.exists() and time.monotonic()<end:
                         time.sleep(0.02)
-                    self.assertTrue(marker.exists(),"the native mutation started")
+                    self.assertTrue(marker.exists(),"the native mutation started, call limit %s s, the first took %.1f s" % (env["SPARK_SHELL_CALL_TIMEOUT"], started))
                     worker_at = time.monotonic()
+                    started = worker_at - called_at if cancel else started
                     if cancel:
                         cancelled_at = time.monotonic()
                         send({"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1}})
@@ -3834,7 +3881,7 @@ printf '%s\\0' "$_field1" "$_field2" "$_field3" "$_field4" "$_field5"
                         self.assertEqual(result.get("id"),2, {'reply': result, 'worker_seconds': worker_at - called_at,
                             'cancel_seconds': cancelled_at - called_at, 'reply_seconds': time.monotonic() - called_at})
                     else:
-                        result = messages.get(timeout=10)
+                        result = messages.get(timeout=30)
                         self.assertEqual(result["result"]["structuredContent"]["status"],"unconfirmed")
                     self.assertEqual(json.loads(state.read_text())["level"],70)
                     self.assert_stopped(int(marker.read_text()))

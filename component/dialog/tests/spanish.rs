@@ -3,6 +3,7 @@
 // are the catalog's own, read back through it; the English goldens are untouched.
 mod common;
 mod grid;
+mod network;
 mod pictures;
 mod sheet;
 use serde_json::json;
@@ -227,7 +228,14 @@ fn the_firewall_page_says_its_rules_and_defaults_in_spanish() {
         .iter()
         .map(|r| format!("{}|{}|{}", r.text, r.columns.join(","), r.group.as_deref().unwrap_or("")))
         .collect();
-    assert_eq!(said, ["entrada|bloqueado|", "salida|permitido|", "a\u{f1}adir una regla||reglas"]);
+    assert_eq!(
+        said,
+        [
+            "tr\u{e1}fico entrante|bloqueado|",
+            "tr\u{e1}fico saliente|permitido|",
+            "a\u{f1}adir una regla||reglas"
+        ]
+    );
 }
 
 /// The speed at its fastest, in the catalog's own spelling: the gauge keeps its control and its stop.
@@ -370,7 +378,7 @@ fn files_sheet_speaks_spanish() {
 #[test]
 fn apps_page_speaks_spanish() {
     spanish();
-    common::apps_page_is_said_in_the_language(&["sistema", "ocultas", "ninguna", "abrir", "detalles", "ocultar", "mover"]);
+    common::apps_page_is_said_in_the_language(&["sistema", "aplicaciones ocultas", "ninguna", "abrir", "detalles", "ocultar", "mover"]);
 }
 
 /// Help (group six): its parts whole, a long name wrapped, the count once at full screen.
@@ -378,4 +386,80 @@ fn apps_page_speaks_spanish() {
 fn help_is_whole_in_spanish() {
     spanish();
     common::help_is_whole_in_the_language(&["teclas"]);
+}
+
+/// The network pages at 600 wide: no word of ours cut, and the network named as the network, never a color (the UI/UX
+/// manager, 2026-12-25).
+#[test]
+fn the_network_pages_cut_none_of_our_words_at_600_wide() {
+    spanish();
+    for page in ["network", "wi-fi", "bluetooth", "ip address"] {
+        let mut a = network::settings(&[]);
+        if page == "ip address" {
+            network::ip_address(&mut a);
+        } else {
+            network::open(&mut a, page);
+        }
+        let s = network::scene_of(&mut a);
+        let cut: Vec<String> = common::words(&s).into_iter().map(|w| w.0).filter(|w| w.contains('\u{2026}')).collect();
+        assert!(cut.is_empty(), "{page}: {cut:?}");
+        let all: Vec<String> = common::words(&s).into_iter().map(|w| w.0).collect();
+        assert!(
+            !all.iter().any(|w| w.contains("rojo") || w.contains("vermelh")),
+            "{page}: the network as a color: {all:?}"
+        );
+    }
+}
+
+/// A found printer's kind is the network it is on: "red" in Spanish, never the color "rojo", which the catalog holds
+/// for the English word red; and printing's page is "impresion", never the state word "imprimiendo".
+#[test]
+fn a_found_printer_on_the_network_says_red_and_printing_is_impresion() {
+    spanish();
+    let rows = serde_json::json!({"rows": [
+        {"id": "printers:found:socket://198.51.100.30:9100", "text": "Brother", "columns": ["network"], "end": true},
+        {"id": "printers:found:usb://Zebra", "text": "Zebra", "columns": ["usb"], "end": true}]});
+    let rows = spark_dialog::model::rows(&rows.to_string()).unwrap().rows;
+    assert_eq!((rows[0].columns[0].as_str(), rows[1].columns[0].as_str()), ("red", "usb"));
+    assert_eq!(common::tree_page("printers", 600.0, 834.0).title(), "impresi\u{f3}n");
+}
+
+/// Every settings page is found on home by its name in the language, and stands first when typed whole.
+#[test]
+fn every_page_is_found_by_its_name_in_the_language() {
+    spanish();
+    let missed = network::pages_not_found_by_their_names();
+    assert!(missed.is_empty(), "{missed:?}");
+}
+
+/// A fact's value is read whole at 600 wide: a long one takes the lines under its name.
+#[test]
+fn a_long_fact_value_is_whole_at_600_wide() {
+    spanish();
+    let cut = network::facts_cut_at_600();
+    assert!(cut.is_empty(), "{cut:?}");
+}
+
+/// A row's long name stands whole at 600 wide; its value moves over, and is the one cut.
+#[test]
+fn a_long_row_name_is_whole_at_600_wide() {
+    spanish();
+    let cut = network::names_cut_at_600();
+    assert!(cut.is_empty(), "{cut:?}");
+}
+
+/// Power's battery facts stand at a row's pitch, each value whole on its line.
+#[test]
+fn battery_facts_are_one_fact_look() {
+    spanish();
+    let (pitch, cut) = network::battery_facts();
+    assert_eq!(pitch, vec![44.0, 44.0]);
+    assert!(cut.is_empty(), "{cut:?}");
+}
+
+/// A drive's own name is the person's word, never translated.
+#[test]
+fn a_drives_own_name_is_never_translated() {
+    spanish();
+    assert_eq!(network::drive_names(), ["media", "backup", "photos", "media"]);
 }

@@ -474,7 +474,8 @@ fn drawn(pen: &mut Pen, c: &Choice, at: At) {
                 pen.text(x, base, &value, Size::Main, accent, false);
             }
             if *chevron {
-                let muted = pen.t.muted;
+                // a dimmed row's chevron dimmed with it: it opens nothing now (the UI/UX manager, 2026-12-25)
+                let muted = if c.muted { pen.t.dim } else { pen.t.muted };
                 pen.opens_at(at.end, (base - m.px(6.0)).floor(), muted);
             }
         }

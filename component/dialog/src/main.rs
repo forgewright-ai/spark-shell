@@ -2359,13 +2359,13 @@ mod tests {
     #[test]
     fn a_long_press_of_a_finger_lights_the_row_and_opens_its_actions_and_its_release_never_runs_it() {
         // the click rule (#a5-home-consistency): a row that acts on one tap can still be removed or looked at by finger
-        let row = serde_json::json!({"id": "bt:connect buds", "sign": "blank", "text": "buds", "tool": {"name": "bt_connect", "arguments": {"name": "buds"}},
-            "more": [{"name": "bt_remove", "arguments": {"name": "buds"}, "said": "remove"}]});
+        let row = serde_json::json!({"id": "bluetooth:connect buds", "sign": "blank", "text": "buds", "tool": {"name": "bluetooth_connect", "arguments": {"name": "buds"}},
+            "more": [{"name": "bluetooth_forget", "arguments": {"name": "buds"}, "said": "forget"}]});
         let fresh = || {
             let mut app = App::new(Config::default(), &[]);
-            let mut p = spark_dialog::app::Provider::new("bt");
+            let mut p = spark_dialog::app::Provider::new("bluetooth");
             p.ready = true;
-            p.rows = spark_dialog::model::rows(&serde_json::json!({"title": "bt", "rows": [row.clone()]}).to_string()).unwrap();
+            p.rows = spark_dialog::model::rows(&serde_json::json!({"title": "bluetooth", "rows": [row.clone()]}).to_string()).unwrap();
             app.providers = vec![p];
             app.came_from = vec![View::Home];
             app.view = View::Section(0);

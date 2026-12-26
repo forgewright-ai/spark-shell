@@ -1,0 +1,233 @@
+{
+  "title": "storage",
+  "state": "3 drives",
+  "rows": [
+    {
+      "id": "storage:row:system-disk",
+      "sign": "blank",
+      "text": "system disk",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "190.7 gb free of 476.8 gb"
+      ],
+      "children": "spark-shell://system/rows/space",
+      "group": null,
+      "row_kind": "goes"
+    },
+    {
+      "id": "storage:row:disk-sda",
+      "sign": "blank",
+      "text": "ATA WDC WD10",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "931.5 gb"
+      ],
+      "children": null,
+      "group": null,
+      "row_kind": "fact"
+    },
+    {
+      "id": "storage:row:disk-sdd1",
+      "sign": "blank",
+      "text": "photos",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "12.4 gb free"
+      ],
+      "children": null,
+      "group": "ATA ST2000",
+      "row_kind": "fact"
+    },
+    {
+      "id": "storage:row:disk-sdd2",
+      "sign": "blank",
+      "text": "sdd2",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "838.2 gb"
+      ],
+      "children": null,
+      "group": "ATA ST2000",
+      "row_kind": "fact"
+    },
+    {
+      "id": "storage:open fs:3a9a67ddce3be44fa8e2978ae8401c9cb7ed157c45227152ec835d7662b31f47",
+      "sign": "dot",
+      "text": "SAFE",
+      "tool": {
+        "name": "storage_open",
+        "arguments": {
+          "name": "fs:3a9a67ddce3be44fa8e2978ae8401c9cb7ed157c45227152ec835d7662b31f47"
+        }
+      },
+      "more": [
+        {
+          "name": "storage_lock",
+          "arguments": {
+            "name": "fs:c02034facb1b74ad9e16a34bcf311527f4f4d99bfa6883857dc8d0589b2ec788"
+          },
+          "said": "lock"
+        },
+        {
+          "name": "storage_eject",
+          "arguments": {
+            "name": "drive:16010715e60c7881a06dbcae52731c8ca744f789839dfb060e6bc2fb1b5add0f"
+          },
+          "said": "eject"
+        }
+      ],
+      "columns": [
+        "12.4 gb free"
+      ],
+      "children": null,
+      "group": null,
+      "page": "spark-shell://storage/page/c3RvcmFnZTpvcGVuIGZzOjNhOWE2N2RkY2UzYmU0NGZhOGUyOTc4YWU4NDAxYzljYjdlZDE1N2M0NTIyNzE1MmVjODM1ZDc2NjJiMzFmNDc",
+      "row_kind": "goes"
+    },
+    {
+      "id": "storage:open fs:9db1ad85b8497b3b5e6ebc6342f6b21d89f1f20b626e3085ea55b3cf90c2d3cb",
+      "sign": "dot",
+      "text": "STICK",
+      "tool": {
+        "name": "storage_open",
+        "arguments": {
+          "name": "fs:9db1ad85b8497b3b5e6ebc6342f6b21d89f1f20b626e3085ea55b3cf90c2d3cb"
+        }
+      },
+      "more": [
+        {
+          "name": "storage_eject",
+          "arguments": {
+            "name": "drive:30afbba8ff5e12165dad5ce9c7894dae56ff531be2d63ebbd878bdda6c0177f7"
+          },
+          "said": "eject"
+        }
+      ],
+      "columns": [
+        "12.4 gb free"
+      ],
+      "children": null,
+      "group": null,
+      "page": "spark-shell://storage/page/c3RvcmFnZTpvcGVuIGZzOjlkYjFhZDg1Yjg0OTdiM2I1ZTZlYmM2MzQyZjZiMjFkODlmMWYyMGI2MjZlMzA4NWVhNTViM2NmOTBjMmQzY2I",
+      "row_kind": "goes"
+    },
+    {
+      "id": "storage:unlock fs:dd33273829fbc013579a7b01dc9a7f1eff0c9a3c50bc10b6ed7e3de9e9c283f7",
+      "sign": "ring",
+      "text": "unlock VAULT",
+      "tool": {
+        "name": "storage_unlock",
+        "arguments": {
+          "name": "fs:dd33273829fbc013579a7b01dc9a7f1eff0c9a3c50bc10b6ed7e3de9e9c283f7"
+        },
+        "ask": [
+          "password"
+        ]
+      },
+      "more": [
+        {
+          "name": "storage_eject",
+          "arguments": {
+            "name": "drive:43b3b5f45195114f72a358dcdacdd0d4ee91a0ca3b0ec4d406d95de1d62a496e"
+          },
+          "said": "eject"
+        }
+      ],
+      "columns": [
+        "encrypted, 59.5 gb"
+      ],
+      "children": null,
+      "group": null,
+      "row_kind": "text"
+    },
+    {
+      "id": "storage:connect smb://nas.local/media",
+      "sign": "blank",
+      "text": "media",
+      "tool": {
+        "name": "storage_connect",
+        "arguments": {
+          "address": "smb://nas.local/media"
+        }
+      },
+      "more": [
+        {
+          "name": "storage_view",
+          "arguments": {},
+          "said": "view",
+          "children": "spark-shell://storage/rows/drive/c21iOi8vbmFzLmxvY2FsL21lZGlh"
+        }
+      ],
+      "columns": [
+        "not connected"
+      ],
+      "children": null,
+      "group": "network drives",
+      "row_kind": "does"
+    },
+    {
+      "id": "storage:connect smb://nas.local/backup",
+      "sign": "blank",
+      "text": "backup",
+      "tool": {
+        "name": "storage_connect",
+        "arguments": {
+          "address": "smb://nas.local/backup"
+        }
+      },
+      "more": [
+        {
+          "name": "storage_view",
+          "arguments": {},
+          "said": "view",
+          "children": "spark-shell://storage/rows/drive/c21iOi8vbmFzLmxvY2FsL2JhY2t1cA"
+        }
+      ],
+      "columns": [
+        "not connected"
+      ],
+      "children": null,
+      "group": "network drives",
+      "row_kind": "does"
+    },
+    {
+      "id": "storage:connect",
+      "sign": "blank",
+      "text": "connect to server",
+      "tool": {
+        "name": "storage_connect",
+        "arguments": {},
+        "ask": [
+          "address",
+          "user",
+          "password"
+        ]
+      },
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "network drives",
+      "row_kind": "text"
+    }
+  ],
+  "short": [
+    "storage:row:system-disk",
+    "storage:row:disk-sda",
+    "storage:row:disk-sdd1",
+    "storage:row:disk-sdd2",
+    "storage:lock fs:c02034facb1b74ad9e16a34bcf311527f4f4d99bfa6883857dc8d0589b2ec788",
+    "storage:open fs:3a9a67ddce3be44fa8e2978ae8401c9cb7ed157c45227152ec835d7662b31f47",
+    "storage:eject drive:16010715e60c7881a06dbcae52731c8ca744f789839dfb060e6bc2fb1b5add0f",
+    "storage:open fs:9db1ad85b8497b3b5e6ebc6342f6b21d89f1f20b626e3085ea55b3cf90c2d3cb",
+    "storage:eject drive:30afbba8ff5e12165dad5ce9c7894dae56ff531be2d63ebbd878bdda6c0177f7",
+    "storage:unlock fs:dd33273829fbc013579a7b01dc9a7f1eff0c9a3c50bc10b6ed7e3de9e9c283f7",
+    "storage:eject drive:43b3b5f45195114f72a358dcdacdd0d4ee91a0ca3b0ec4d406d95de1d62a496e",
+    "storage:connect smb://nas.local/media",
+    "storage:connect smb://nas.local/backup",
+    "storage:connect"
+  ]
+}

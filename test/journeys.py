@@ -349,7 +349,8 @@ def notifications(d):
     keyed = d.until(stack, "it drawn with its key", 15, Broken)
     d.shell("desktop", "notifications", "dismiss")
     d.until(lambda: shown() == [] and stack() is None, "it sent away", 15, Broken)
-    d.shell("desktop", "notifications", "restore")
+    four = d.until(lambda: next((str(n["id"]) for n in state().get("history", []) if n.get("summary") == "four"), None), "it in the history", 15, Broken)
+    d.shell("desktop", "notifications", "restore", four)   # by its id, as a history row restores it
     d.until(lambda: shown() == ["four"], "it on the screen again", 15, Broken)
     bare = d.until(stack, "it drawn again", 15, Broken)
     time.sleep(0.6)
@@ -538,8 +539,9 @@ def clipboard(d):
     opened()
     pressed(("-k", "Delete"), lambda: kept() == ["ssh box.local", "ls -la"], "Delete removing the newest entry, lit as the page opens")
     d.key("clear history")
-    d.key("-k", "Down", "-k", "Return")
-    d.until(lambda: kept() == [], "clear history emptying it", kind=Broken)
+    # the entry is gone from the file before the page has its rows again, and Enter does nothing while they load: pressed
+    # again, as above (twice on Void, 2026-12-25)
+    pressed(("-k", "Down", "-k", "Return"), lambda: kept() == [], "clear history emptying it")
     d.key("-k", "Escape")
     closed("Esc closes the page")
     d.whole()

@@ -156,8 +156,8 @@ class Signals(unittest.TestCase):
         """A step of spark-shell's own: dbus-send to the own name, from a shell that runs the entry (its first
         arguments name REPO/spark-shell), as notify_call runs in it. -> True or False for a boolean answer."""
         said = []
-        for a in args:   # an array of ids, the one kind of argument the own methods take
-            said.append("array:uint32:" + ",".join(str(int(i)) for i in a))
+        for a in args:   # an array of ids, or one id (Restore's)
+            said.append("uint32:%d" % a if isinstance(a, int) else "array:uint32:" + ",".join(str(int(i)) for i in a))
         run = subprocess.run(["sh", "-c", 'dbus-send --session --print-reply --reply-timeout=3000 "$@"; e=$?; exit $e',
                               str(REPO / "spark-shell"), "--dest=" + OWN, PATH, "%s.%s" % (OWN, method)] + said,
                              env=dict(os.environ, DBUS_SESSION_BUS_ADDRESS=self.address), capture_output=True, text=True, timeout=10)
@@ -208,18 +208,29 @@ class Signals(unittest.TestCase):
     def test_one_brought_back_from_the_history_acts_for_nobody(self):
         nid = self.notify(self.a, "lunch", ["default", "Open", "reply", "Reply"])
         self.did(event="expired", id=nid)
-        self.assertTrue(self.own("Restore"))
+        self.assertTrue(self.own("Restore", 0))
         self.did(event="action", id=nid, key="reply")
         self.did(event="action", id=nid, key="default")
         self.assertEqual((self.actions(nid), len(self.closes(nid))), ([], 1))
         self.assertEqual(self.history(), [], "back on the screen: out of the history")
 
+    def test_restore_by_id_brings_that_one_back_and_no_other(self):
+        # Enter on a history row of the notifications page (group four): that one, not the newest
+        first = self.notify(self.a, "first")
+        self.did(event="expired", id=first)
+        second = self.notify(self.a, "second")
+        self.did(event="expired", id=second)
+        self.assertEqual(self.history(), ["second", "first"])
+        self.assertTrue(self.own("Restore", first))
+        self.assertEqual(self.history(), ["second"])
+        self.assertFalse(self.own("Restore", 987654), "no such one in the history")
+
     def test_one_sent_away_twice_closes_once(self):
         nid = self.notify(self.a, "lunch")
         self.did(event="dismissed", id=nid)
-        self.own("Restore")
+        self.own("Restore", 0)
         self.did(event="dismissed", id=nid)
-        self.own("Restore")
+        self.own("Restore", 0)
         self.own("Dismiss", [nid])
         self.assertEqual(len(self.closes(nid)), 1)
         self.assertEqual(self.history(), ["lunch"])
@@ -234,7 +245,7 @@ class Signals(unittest.TestCase):
     def test_close_notification_on_one_brought_back_says_nothing(self):
         nid = self.notify(self.a, "lunch")
         self.did(event="expired", id=nid)
-        self.own("Restore")
+        self.own("Restore", 0)
         self.a.get_object(NAME, PATH).CloseNotification(dbus.UInt32(nid), dbus_interface=NAME)
         self.assertEqual(len(self.closes(nid)), 1)
         self.assertEqual(self.history(), ["lunch"], "sent away again, to the history")
@@ -242,7 +253,7 @@ class Signals(unittest.TestCase):
     def test_the_oldest_pushed_off_closes_once_if_open_and_never_if_brought_back(self):
         back = self.notify(self.a, "brought back")
         self.did(event="expired", id=back)
-        self.own("Restore")
+        self.own("Restore", 0)
         ids = [self.notify(self.a, "n%d" % i) for i in range(SHOWN_MOST - 1)]
         self.notify(self.a, "one more")   # the screen held 50: the brought back one, the oldest, leaves
         self.assertEqual(len(self.closes(back)), 1, "its one close was at its first leave")
@@ -251,14 +262,14 @@ class Signals(unittest.TestCase):
         # a Restore that pushes the oldest off: one in the history comes back over a full screen
         self.did(event="expired", id=ids[-1])
         self.notify(self.a, "the screen full again")
-        self.assertTrue(self.own("Restore"))
+        self.assertTrue(self.own("Restore", 0))
         self.assertEqual(len(self.closes(ids[1])), 1, "the oldest open one, pushed off by the Restore")
         self.assertEqual(self.history(), ["n1", "n0", "brought back"])
 
     def test_a_drawer_that_gives_up_closes_the_open_one_alone(self):
         back = self.notify(self.a, "brought back")
         self.did(event="expired", id=back)
-        self.own("Restore")
+        self.own("Restore", 0)
         open_one = self.notify(self.a, "open")
         for _ in range(5):   # five ends within a minute: nothing pops up any more
             self.until(self.drawers, "a drawer")
@@ -271,7 +282,7 @@ class Signals(unittest.TestCase):
         nid = self.notify(self.a, "lunch", ["default", "Open", "reply", "Reply"])
         self.assertEqual(self.drawn()[-1]["actions"], [["default", "Open"], ["reply", "Reply"]], "open: its keys")
         self.did(event="expired", id=nid)
-        self.own("Restore")
+        self.own("Restore", 0)
         self.until(lambda: len([s for s in self.drawn() if s["id"] == nid]) == 2, "drawn again")
         self.assertEqual(self.drawn()[-1]["actions"], [], "after Restore")
         self.own("Pause")

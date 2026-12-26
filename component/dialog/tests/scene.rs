@@ -1436,7 +1436,8 @@ fn a_places_row_is_one_line_its_words_in_a_column() {
     let s = scene(&mut a, 600.0, 800.0);
     let (nx, ny, ..) = word(&s, "check");
     let (wx, wy, ws, _) = word(&s, "not checked yet");
-    assert_eq!((nx, wx, ws), (48.0, 248.0, Size::Small), "its words at the value stop, 249 (line 066)");
+    // the value in the text's size, as a fact's and a setting's (the UI/UX manager, 2026-12-25)
+    assert_eq!((nx, wx, ws), (48.0, 248.0, Size::Main), "its words at the value stop, 249 (line 066)");
     assert_eq!(drawn(&s, "check"), [(24.0, 97.0 + 14.0, 16.0, ACCENT)], "system's check, lit, in the margin");
     assert_eq!(drawn(&s, "space").len(), 1);
     assert!((wy - ny).abs() < 8.0, "on the name's line: {ny} {wy}");
@@ -2982,7 +2983,7 @@ fn powers_page_names_the_windows_a_step_closes() {
     power.title = "up 2 days".into();
     power.tools = spark_dialog::model::tools(&json!({"tools": [
         {"name": "power_lock", "description": "Lock the screen."},
-        {"name": "power_shutdown", "description": "Shut the machine down. Everything open closes and the machine turns off."}
+        {"name": "power_shutdown", "description": "Shut down the computer. Everything open closes and it turns off."}
     ]}));
     power.rows = spark_dialog::model::rows(
         &json!({"title": "power", "rows": [
@@ -4237,7 +4238,8 @@ fn an_apps_icon_in_the_gutter_is_inside_the_icons_clip() {
     assert_eq!((s.icon_clip.0, s.icon_clip.2), (0.0, 600.0));
 }
 
-/// Group six, built (point 3): a fact's name too long for its column wraps under itself, never cut.
+/// Group six, built (point 3), in v0.239's one form of a fact: a name too long for its column stands whole, never cut,
+/// and its value takes the line under it at the value column.
 #[test]
 fn a_facts_long_name_wraps_never_cut() {
     let mut a = home();
@@ -4256,14 +4258,11 @@ fn a_facts_long_name_wraps_never_cut() {
     a.providers = vec![p];
     a.rest_light();
     let s = scene(&mut a, 600.0, 800.0);
-    let said: Vec<String> = words(&s).into_iter().map(|w| w.0).collect();
-    assert!(!said.iter().any(|w| w.contains('\u{2026}')), "{said:?}");
-    assert!(said.iter().any(|w| w == "needs spark"), "{said:?}");
-    // its lines 24 px apart, as a name wraps on every page (group six, built: point 12)
     let ws = words(&s);
-    let first = ws.iter().find(|w| w.0.starts_with("search by")).expect("the first line");
-    let next = ws.iter().find(|w| w.0.starts_with("means")).expect("the second line");
-    assert_eq!(next.2 - first.2, 24.0, "{first:?} {next:?}");
+    assert!(!ws.iter().any(|w| w.0.contains('\u{2026}')), "{ws:?}");
+    let name = ws.iter().find(|w| w.0 == "search by what it means across every page").expect("the name whole");
+    let value = ws.iter().find(|w| w.0 == "needs spark").expect("its value");
+    assert!(value.2 > name.2, "the value under the name: {name:?} {value:?}");
 }
 
 /// Group six, built (point 1): a typed value stands at the stop as every value does, in the row's size, with no

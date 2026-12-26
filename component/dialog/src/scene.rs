@@ -394,6 +394,7 @@ fn known(it: &Item) -> bool {
             | Item::Fact(..)
             | Item::StepOf(_)
             | Item::Question(_)
+            | Item::QuestionOther
             | Item::Model(_)
             | Item::ModelOpt
             | Item::TalkOpt
@@ -816,8 +817,8 @@ fn setting_icon(label: &str) -> Option<&'static str> {
         "home" => "menu",
         "output" => "out",
         "wifi" => "wifi",
-        "bt" => "bt",
-        "lan" => "lan",
+        "bluetooth" => "bt",
+        "wired" => "lan",
         "storage" => "harddisk",
         "keyboard" => "kb",
         "printers" => "printer",
@@ -1573,7 +1574,12 @@ fn contextual_keys(app: &App, pen: &mut Pen, g: &Geo) {
     let cell = room / places.len().max(4) as f64;
     // where shortcuts joined, every word fits (Places::footer): a place takes the room its word needs, past its share
     let shared = places.iter().any(|(_, own)| !own);
-    let need: Vec<f64> = places.iter().map(|(p, own)| minimum(p, shared || !own)).collect();
+    // and where every word but Esc's fits the row, none is dropped for its quarter: a question's "keep working" at 600
+    // wide (the UI/UX manager, 2026-12-25); Esc's keeps its quarter and says "back" past it (#393)
+    let esc = |p: &crate::key_row::Place| p.actions.contains(&HintKey::Escape);
+    let whole = places.iter().map(|(p, _)| minimum(p, !esc(p))).sum::<f64>() <= budget;
+    let wide = |p: &crate::key_row::Place| shared || (whole && !esc(p));
+    let need: Vec<f64> = places.iter().map(|(p, own)| minimum(p, wide(p) || !own)).collect();
     let mut next = g.inset;
     for (i, (place, own)) in places.iter().enumerate() {
         let start = next;
@@ -1584,7 +1590,7 @@ fn contextual_keys(app: &App, pen: &mut Pen, g: &Geo) {
         let reserve: f64 = need[i + 1..].iter().sum();
         let room = g.inset + budget - start - reserve;
         let gap = if reserve > 0. { m.px(8.) } else { 0. };
-        let fits = |word: &str| pen.width(word, Size::Small) + m.px(8.0) + w <= if shared { room - gap } else { cell.min(room - gap) };
+        let fits = |word: &str| pen.width(word, Size::Small) + m.px(8.0) + w <= if wide(place) { room - gap } else { cell.min(room - gap) };
         if !own && !place.word.is_empty() && !fits(&place.word) {
             continue;
         }
@@ -1654,8 +1660,8 @@ enum K {
         /// Its words are a value a person typed, in the accent (line 050).
         accent: bool,
         key: String,
-        /// A Wi-Fi network's signal: the bar's icon for it after the name.
-        signal: Option<u8>,
+        /// A Wi-Fi network's signal: the bar's icon for it after the name, then the lock of one that asks a password.
+        signal: Option<crate::model::Signal>,
         /// Its words stand at a gauge's value, past the gauge's cells, not at the second words' column.
         far: bool,
     },
@@ -1743,6 +1749,9 @@ struct Shape {
     facts: bool,
     /// The foot under a cut list names the rows it cut, when they fit on its line: settings' pages (line 136).
     names_cut: bool,
+    /// A row's one value is in the text's size, as a fact's and a pick's beside it: a section's page and the pages it
+    /// opens (the UI/UX manager, 2026-12-25), never home's finds.
+    values: bool,
 }
 
 /// The shapes a list takes.
@@ -1756,12 +1765,17 @@ impl Shape {
         c3: false,
         facts: false,
         names_cut: false,
+        values: false,
     };
     /// A page of settings: each setting one row, its options side by side.
     const PAGE: Shape = Shape { c3: true, ..Shape::LIST };
     /// A place's page (v0.169, as home's): a row one line, its name and what it holds now in a column, a setting one
     /// row, a fact its label and its value, a key at the row's end in the smaller text with no box.
-    const PLACE: Shape = Shape { facts: true, ..Shape::PAGE };
+    const PLACE: Shape = Shape {
+        facts: true,
+        values: true,
+        ..Shape::PAGE
+    };
     /// The apps listed beside an app's details: two lines a row, no count beside a heading.
     const APPS_BESIDE: Shape = Shape {
         two: true,
@@ -2011,11 +2025,15 @@ fn of_row(r: &crate::model::Row) -> K {
 }
 
 /// A fact a settings page states (the date while the time is set automatically): muted, nothing to set, a value.
+/// A fact its provider names one and Enter acts on (the firewall's last state, which Enter reads) looks the same.
 fn setting_fact(r: &crate::model::Row) -> bool {
-    r.muted
+    r.signal.is_none()
+        && r.more.is_empty()
+        && matches!(r.sign.as_str(), "" | "blank")
+        // nothing to do, or a fact its provider names one and Enter acts on (the firewall's last state, read by Enter)
+        && (r.tool.is_none() || r.kind == Some(RowKind::Fact))
         && r.step.is_none()
         && r.switch.is_none()
-        && r.tool.is_none()
         && r.children.is_none()
         && row_kind::of(r) == RowKind::Fact
         && r.columns.iter().any(|c| !c.is_empty())
@@ -2255,17 +2273,19 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             // a fact among facts: its label small, its value in the text's size at the facts' column, a long value on
             // lines under it, never cut (v0.182: updates' releases, about's machine, check's problems)
             Item::Row(..) | Item::Folder(_) | Item::Parent(_) if shape.facts && app.row_ref(it).is_some_and(fact) && among_facts(app, items, at) => {
-                if let Some(r) = app.row_ref(it) {
-                    let n = (((room + m.px(24.0)).min(m.px(ROW_MAX)) - m.px(192.0)) / m.cw).floor().max(8.0) as usize;
-                    for (i, line) in crate::ui::wrap(&said(&r.columns), n).into_iter().enumerate() {
-                        out.push(Row {
-                            h: m.px(if i == 0 { 30.0 } else { 24.0 }),
-                            pick: None,
-                            k: K::Pair(if i == 0 { r.text.clone() } else { String::new() }, line),
-                        });
-                    }
-                }
-                None
+                // one look for a fact everywhere (the coordinator, 2026-12-25): a row's pitch, its name whole, its
+                // value at the value column, and a value too long for the line beside its name on the lines under it
+                app.row_ref(it).map(|r| {
+                    let value = said(&r.columns);
+                    let column = stop.unwrap_or_else(|| layout::value_stop(m));
+                    let at = column.max((cells(&r.text) + 2) as f64 * m.cw);
+                    let lines = if at + cells(&value) as f64 * m.cw <= room {
+                        1
+                    } else {
+                        layout::fact_lines(m, &value, room - column)
+                    };
+                    (one + (lines.saturating_sub(1)) as f64 * m.ch * 1.2, K::Stated(r.text.clone(), value))
+                })
             }
             Item::Row(..) | Item::Folder(_) | Item::Parent(_) if shape.c3 => app.row_ref(it).map(|row| {
                 if let Some(map) = &row.map {
@@ -2273,9 +2293,19 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 } else if let Some((h, c)) = stop.and_then(|column| choice::of(app, m, it, room - end_room(app, m, it), column)) {
                     // its options keep clear of the page's word at its end (lines 116 and 120)
                     (h, K::Choice(c))
-                } else if setting_fact(row) && items.iter().any(|x| app.row_ref(x).is_some_and(|r| r.step.is_some() || r.switch.is_some())) {
-                    // a fact among settings: its name full, its value where theirs stand, muted (the designer, 2026-12-24)
-                    (one, K::Stated(row.text.clone(), said(&row.columns)))
+                } else if setting_fact(row) && row.key.is_none() {
+                    // a fact: its name full, its value where a value stands, muted, on every page (the designer,
+                    // 2026-12-24; the UI/UX manager, 2026-12-25: one look for a fact, no table of a page's own)
+                    // a value that cannot stand beside its name takes a line of its own under it, whole (a Debian
+                    // install in Portuguese, 2026-12-25: "inicie o ..." cut, what was missing unread)
+                    let value = said(&row.columns);
+                    let at = stop.unwrap_or(0.0).max((cells(&row.text) + 2) as f64 * m.cw);
+                    let lines = if at + cells(&value) as f64 * m.cw <= room {
+                        1
+                    } else {
+                        layout::fact_lines(m, &value, room - stop.unwrap_or(0.0))
+                    };
+                    (one + (lines.saturating_sub(1)) as f64 * m.ch * 1.2, K::Stated(row.text.clone(), value))
                 } else if app.screen_off(row) {
                     (one, of_row(&crate::model::Row { muted: true, ..row.clone() }))
                 } else {
@@ -2291,7 +2321,32 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                             *words = wide;
                         }
                     }
-                    (one, k)
+                    // a row of words alone too long for one line takes the lines it needs, whole (a fault's fix in pt_BR
+                    // and es: "conclua a configuracao para instalar o gnome-keyring", the designer, 2026-12-25)
+                    // its lines 24 px apart as every wrapped name (group six, scene::lines_apart)
+                    let lines = match &k {
+                        K::One { words, name, key, .. } if words.is_empty() => {
+                            let key_w = if key.is_empty() { 0.0 } else { cells(key) as f64 * m.sw + m.px(28.0) };
+                            let drawn = room.min(m.px(ROW_MAX - 24.0)) - key_w - m.px(20.0);
+                            if cells(name) as f64 * m.cw + key_w + m.px(48.0) > room {
+                                crate::ui::wrap(name, (drawn / m.cw).floor().max(8.0) as usize)
+                            } else {
+                                vec![]
+                            }
+                        }
+                        _ => vec![],
+                    };
+                    if lines.len() > 1 {
+                        let mut lines = lines.into_iter();
+                        if let K::One { name, .. } = &mut k {
+                            *name = lines.next().unwrap_or_default();
+                        }
+                        let more: Vec<K> = lines.map(|line| plain(&line, String::new())).collect();
+                        let p = if shape.still { None } else { pick(at) };
+                        lines_apart(m, k, more, p, &mut after)
+                    } else {
+                        (one, k)
+                    }
                 }
             }),
             // a key of help (v0.162): what you do, the key at the row's end in the smaller text; muted where it opens
@@ -2378,6 +2433,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 };
                 Some((one, plain(&words, String::new())))
             }
+            Item::QuestionOther => Some((one, plain(&app.question_other(), String::new()))),
             // a model of the model pick's list: the one in use checked, its size at the row's end; one not downloaded dimmed
             Item::Model(i) => app.models.get(*i).map(|(name, state)| {
                 let size = app
@@ -2555,22 +2611,30 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             _ => None,
         };
         if let Some((mut h, mut kind)) = made {
-            // a fact's name too long for its column wraps under itself, never cut (group six: "pesquisar por
-            // significado" without spark)
-            if let K::Stated(name, value) = &kind {
-                let n = ((layout::value_stop(m) - m.px(16.0)) / m.cw).floor().max(8.0) as usize;
-                if cells(name) > n && h <= one {
-                    let mut lines = crate::ui::wrap(name, n).into_iter();
-                    let first = lines.next().unwrap_or_default();
-                    let more: Vec<K> = lines.map(|line| plain(&line, String::new())).collect();
-                    let p = if shape.still { None } else { pick(at) };
-                    let (fh, fk) = lines_apart(m, K::Stated(first, value.clone()), more, p, &mut after);
-                    (h, kind) = (fh, fk);
-                }
-            }
             // the chevron says what Enter does, never what the row is made of (App::opens_page)
             if let K::One { tail, .. } = &mut kind {
                 *tail = app.opens_page(it);
+            }
+            // a value too long for its column keeps the row's size and wraps onto the lines under it (the designer,
+            // 2026-12-25: pt_BR "administrador, com sessao iniciada", a mail account, about's project), on every page
+            if let K::One {
+                words,
+                name,
+                tail,
+                far: false,
+                key,
+                ..
+            } = &kind
+            {
+                if shape.values && h == one && !words.is_empty() && words.matches(crate::ui::SEP).count() < 2 {
+                    let at = layout::value_stop(m).max((cells(name) + 2) as f64 * m.cw);
+                    let key_w = if key.is_empty() { 0.0 } else { cells(key) as f64 * m.sw + m.px(28.0) };
+                    let avail = room - at - key_w - if *tail { 3.0 * m.cw } else { 0.0 };
+                    if cells(words) as f64 * m.cw > avail {
+                        let n = layout::value_lines(words, (avail / m.cw).floor().max(8.0) as usize).len();
+                        h += n.saturating_sub(1) as f64 * m.ch * 1.2;
+                    }
+                }
             }
             if let Some(word) = app.row_end_word(it) {
                 kind = K::Aside(Box::new(kind), word);
@@ -3391,7 +3455,7 @@ fn page(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
 /// A section's page in an area: the window's whole body, or full screen's middle column (line 126).
 fn page_in(app: &App, pen: &mut Pen, area: Area, items: &[Item], poster: bool) {
     let m = *pen.m;
-    let shape = Shape::PAGE;
+    let shape = Shape { values: true, ..Shape::PAGE };
     // a work's page shows the rows its provider gives, each one (v0.172). It once left out what a theme keeps as
     // it is, and with those every row that had no second words: Duplicate was no longer drawn and still took the
     // keys, so the row lit was not the row Enter ran, and a click on Export duplicated the theme
@@ -4217,6 +4281,7 @@ const SETTINGS_SHAPE: Shape = Shape {
     c3: false,
     facts: false,
     names_cut: true,
+    values: false,
 };
 
 /// Settings (v0.169, as home): its groups named small, a setting one line, its name and what it is set to now in a
@@ -4496,6 +4561,7 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
         c3: false,
         facts: false,
         names_cut: false,
+        values: false,
     };
     let lines: Vec<Item> = if details {
         items.to_vec()
@@ -4820,6 +4886,7 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         c3: false,
         facts: false,
         names_cut: false,
+        values: false,
     };
     let room = |a: Area, s: Shape| a.right - a.left - m.px(s.pad) - m.px(12.0);
     // a page over the list (the actions, a conflict): the items are its lines, and the list stands as it stood
@@ -4904,6 +4971,7 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                 c3: false,
                 facts: false,
                 names_cut: false,
+                values: false,
             };
             let rows = page_rows(pen, shape, act);
             list(
@@ -5030,6 +5098,7 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             c3: false,
             facts: false,
             names_cut: false,
+            values: false,
         };
         let lines: Vec<Item> = if details {
             items.to_vec()
@@ -5117,6 +5186,7 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             c3: false,
             facts: false,
             names_cut: false,
+            values: false,
         };
         let rows = page_rows(pen, shape, whole);
         list(

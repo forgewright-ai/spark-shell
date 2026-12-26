@@ -66,6 +66,61 @@ fn name_of(call: &Call, rows: &[&Row]) -> Option<String> {
     }
 }
 
+/// A printer's address as the question shows it, for display only. A service found on the network
+/// (ipps://Impressora%20Teste._ipps._tcp.local/) is its name: the host's percent codes decoded, the scheme, the path and
+/// the service suffix gone. Any other address is shown as typed. Control and direction characters go after decoding,
+/// so no code can turn or hide the words around it (the security reviewer, 2026-12-25).
+pub fn printer_shown(address: &str) -> String {
+    let service = address.split_once("://").and_then(|(_, rest)| {
+        let host = rest.split(['/', '?', '#']).next().unwrap_or(rest);
+        let host = decoded(host);
+        let at = host
+            .find("._ipp")
+            .or_else(|| host.find("._pdl-datastream"))
+            .or_else(|| host.find("._printer"))?;
+        host[at..].contains("._tcp").then(|| host[..at].to_string())
+    });
+    let bidi = |c: &char| matches!(*c as u32, 0x061C | 0x200E | 0x200F | 0x202A..=0x202E | 0x2066..=0x2069);
+    service
+        .unwrap_or_else(|| address.to_string())
+        .chars()
+        .filter(|c| !c.is_control() && !bidi(c))
+        .collect()
+}
+
+/// Percent codes decoded as UTF-8; a code that is not one stays as it was.
+fn decoded(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        let hex = |c: u8| (c as char).to_digit(16);
+        if b[i] == b'%' && i + 2 < b.len() {
+            if let (Some(h), Some(l)) = (hex(b[i + 1]), hex(b[i + 2])) {
+                out.push((h * 16 + l) as u8);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// The other answer a question has beside its verb, and the step it runs: an account's remove asks whether its home
+/// folder is kept or deleted, kept being the verb (page-changes, accounts 5).
+pub fn other(call: &Call) -> Option<(String, Call)> {
+    match call.name.as_str() {
+        "accounts_remove" if call.arguments.get("home").and_then(Value::as_str) != Some("delete") => {
+            let mut c = call.clone();
+            c.arguments.insert("home".into(), Value::String("delete".into()));
+            Some((tr("remove and delete the home folder"), c))
+        }
+        _ => None,
+    }
+}
+
 /// The question of a step on a page's rows. None where the step has no words here, or names something no row and no
 /// argument says in words: its line is shown then, so nothing runs unnamed.
 pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
@@ -80,19 +135,26 @@ pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
         "power_restart" => Some((tr("Restart the machine?"), tr("restart"), Some(tr("everything open closes")))),
         "power_logout" => Some((tr("Log out?"), tr("log out"), Some(tr("every window closes")))),
         "files_empty" => Some((tr("Empty the trash?"), tr("empty the trash"), Some(tr("everything in it is deleted for good")))),
-        "wifi_setup" => Some((
-            tr("Set up Wi-Fi on this machine?"),
-            tr("set up"),
-            Some(tr("the network manager is installed and turned on")),
-        )),
+        "wifi_setup" => Some((tr("Install NetworkManager?"), tr("install"), Some(tr("it starts now and with the computer")))),
         "time_auto" if arg("state") == Some("off") => Some((tr("Set the time by hand?"), tr("turn off"), None)),
         "time_auto" => Some((tr("Set the time automatically?"), tr("turn on"), Some(tr("the clock syncs again")))),
-        "bt_power" if arg("state") == Some("off") => Some((tr("Turn Bluetooth off?"), tr("turn off"), None)),
-        "bt_power" => Some((tr("Turn Bluetooth on?"), tr("turn on"), None)),
-        "lan_auto" | "wifi_auto" => Some((tr("Get the network address automatically?"), tr("change"), drops())),
-        "lan_restore" | "wifi_restore" => Some((tr("Put the network settings back as they were?"), trc("hint", "put back"), drops())),
-        "firewall_enable" => Some((tr("Turn the firewall on?"), tr("turn on"), Some(tr("you keep it or it goes back by itself")))),
-        "firewall_disable" => Some((tr("Turn the firewall off?"), tr("turn off"), Some(tr("you keep it or it goes back by itself")))),
+        "wifi_power" if arg("state") == Some("off") => Some((tr("Turn off wi-fi?"), tr("turn off"), None)),
+        "wifi_power" => Some((tr("Turn on wi-fi?"), tr("turn on"), None)),
+        "bluetooth_power" if arg("state") == Some("off") => Some((tr("Turn off bluetooth?"), tr("turn off"), None)),
+        "bluetooth_power" => Some((tr("Turn on bluetooth?"), tr("turn on"), None)),
+        "wired_auto" | "wifi_auto" => Some((tr("Get the address automatically?"), tr("change"), drops())),
+        "wired_method" | "wifi_method" if arg("method") == Some("link-local") => Some((tr("Use a link-local address only?"), tr("change"), drops())),
+        "wired_method" | "wifi_method" => {
+            let family = if arg("device").is_some_and(|d| d.starts_with("net6:")) {
+                "ipv6"
+            } else {
+                "ipv4"
+            };
+            Some((trf("Turn off %s?", family), tr("turn off"), drops()))
+        }
+        "wired_restore" | "wifi_restore" => Some((tr("Put the ip address back as it was?"), trc("hint", "put back"), drops())),
+        "firewall_enable" => Some((tr("Turn the firewall on?"), tr("turn on"), Some(tr("it goes back unless you keep it")))),
+        "firewall_disable" => Some((tr("Turn the firewall off?"), tr("turn off"), Some(tr("it goes back unless you keep it")))),
         "firewall_reconcile" | "firewall_adopt" => Some((
             tr("Take the firewall as it is now?"),
             tr("take it"),
@@ -100,7 +162,7 @@ pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
         )),
         "firewall_confirm" => Some((tr("Keep the firewall as it is now?"), tr("keep it"), None)),
         "firewall_cancel" | "firewall_undo" => Some((tr("Put the firewall back as it was?"), trc("hint", "put back"), None)),
-        "vpn_restore" => Some((tr("Put the VPN back as it was?"), trc("hint", "put back"), drops())),
+        "vpn_restore" => Some((tr("Put the vpn back as it was?"), trc("hint", "put back"), drops())),
         "scanners_discard" => Some((tr("Throw the scanned pages away?"), tr("throw away"), never())),
         _ => None,
     };
@@ -151,14 +213,14 @@ pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
         });
     }
     // the addresses: what will be set is the question
-    if let ("lan_address" | "wifi_address" | "lan_dns" | "wifi_dns", Some(to)) = (call.name.as_str(), arg("address").or_else(|| arg("servers"))) {
+    if let ("wired_address" | "wifi_address" | "wired_dns" | "wifi_dns", Some(to)) = (call.name.as_str(), arg("address").or_else(|| arg("servers"))) {
         let heading = match call.name.ends_with("_dns") {
-            true if to == "auto" => tr("Use the network's own DNS servers?"),
-            true => trf("Use the DNS servers %s?", to),
-            false => trf("Set the network address to %s?", to),
+            true if to == "auto" => tr("Use automatic dns servers?"),
+            true => trf("Use the dns servers %s?", to),
+            false => trf("Set the address to %s?", to),
         };
         let note = match arg("gateway") {
-            Some(g) => Some(format!("{}. {}", trf("gateway %s", g), tr("the connection may drop"))),
+            Some(g) => Some(trf("gateway %s, the connection may drop", g)),
             None => drops(),
         };
         return Some(Question {
@@ -168,6 +230,9 @@ pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
         });
     }
     let name = name_of(call, rows)?;
+    // a printer found on the network is named as a person reads it, never its raw address (a real Debian, 2026-12-25);
+    // the call keeps its address as it was
+    let name = if call.name == "printers_add" { printer_shown(&name) } else { name };
     let n = name.as_str();
     let (heading, verb, note) = match call.name.as_str() {
         "window_close" => (trf("Close %s?", n), tr("close"), never()),
@@ -177,11 +242,11 @@ pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
         "wifi_connect" => (trf("Connect to the network %s?", n), tr("connect"), None),
         "wifi_hidden" => (trf("Connect to the hidden network %s?", n), tr("connect"), drops()),
         "wifi_disconnect" => (trf("Disconnect from the network %s?", n), tr("disconnect"), None),
-        "wifi_forget" => (trf("Forget the network %s?", n), tr("forget"), Some(tr("joining it again takes its password"))),
-        "bt_pair" => (trf("Pair with %s?", n), tr("pair"), None),
-        "bt_connect" | "vpn_connect_saved" | "vpn_authenticate" | "vpn_connect" | "storage_connect" => (trf("Connect to %s?", n), tr("connect"), None),
-        "bt_disconnect" | "vpn_disconnect" | "storage_disconnect" => (trf("Disconnect from %s?", n), tr("disconnect"), None),
-        "bt_remove" => (trf("Remove the device %s?", n), tr("remove"), Some(tr("pair it again to connect"))),
+        "wifi_forget" => (trf("Forget the network %s?", n), tr("forget"), Some(tr("joining again needs its password"))),
+        "bluetooth_pair" => (trf("Pair with %s?", n), tr("pair"), None),
+        "bluetooth_connect" | "vpn_connect_saved" | "vpn_authenticate" | "vpn_connect" | "storage_connect" => (trf("Connect to %s?", n), tr("connect"), None),
+        "bluetooth_disconnect" | "vpn_disconnect" | "storage_disconnect" => (trf("Disconnect from %s?", n), tr("disconnect"), None),
+        "bluetooth_forget" => (trf("Forget the device %s?", n), tr("forget"), Some(tr("pair it again to connect"))),
         "printers_add" => (trf("Add the printer %s?", n), tr("add"), None),
         "printers_remove" => (trf("Remove the printer %s?", n), tr("remove"), Some(tr("its settings are lost"))),
         "printers_test" => (trf("Print a test page on %s?", n), tr("print"), None),
@@ -210,7 +275,9 @@ pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
             tr("remove"),
             Some(tr("its files are deleted for good")),
         ),
-        "accounts_remove" => (trf("Remove the account %s?", n), tr("remove"), Some(tr("its home folder stays"))),
+        // one remove, and its question asks what becomes of the home folder: kept first, as the row's own step
+        // the answers say what becomes of the home folder, so no note does (the UI/UX manager, 2026-12-25)
+        "accounts_remove" => (trf("Remove the account %s?", n), tr("remove, keep the home folder"), None),
         "accounts_group_remove" => (trf("Remove the group %s?", n), tr("remove"), Some(tr("its members stay"))),
         "accounts_member_remove" => {
             let heading = fill(&tr("Take %s out of the group %s?"), &[n, arg("group")?]);

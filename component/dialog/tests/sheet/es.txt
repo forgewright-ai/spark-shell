@@ -2199,24 +2199,19 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-fill 120 800 51 1 8c93a0
-fill 120 820 51 1 8c93a0
-fill 120 801 1 19 8c93a0
-fill 170 801 1 19 8c93a0
-text 128 803 Small 8c93a0 false "Enter"
-text 187 803 Small d8dee9 false "cambiar"
-fill 244 800 37 21 4c525e
-fill 244 800 37 1 aeb5c2
-fill 244 820 37 1 aeb5c2
-fill 244 801 1 19 aeb5c2
-fill 280 801 1 19 aeb5c2
-text 252 803 Small d8dee9 false "← →"
-text 297 803 Small 8c93a0 false "acciones"
-fill 361 800 30 1 8c93a0
-fill 361 820 30 1 8c93a0
-fill 361 801 1 19 8c93a0
-fill 390 801 1 19 8c93a0
-text 369 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "cambiar"
+fill 177 800 37 21 4c525e
+fill 177 800 37 1 aeb5c2
+fill 177 820 37 1 aeb5c2
+fill 177 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 185 803 Small d8dee9 false "← →"
+text 230 803 Small 8c93a0 false "acciones"
+fill 294 800 30 1 8c93a0
+fill 294 820 30 1 8c93a0
+fill 294 801 1 19 8c93a0
+fill 323 801 1 19 8c93a0
+text 302 803 Small 8c93a0 false "F9"
 # amount row 0 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -2297,24 +2292,19 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-fill 120 800 51 1 8c93a0
-fill 120 820 51 1 8c93a0
-fill 120 801 1 19 8c93a0
-fill 170 801 1 19 8c93a0
-text 128 803 Small 8c93a0 false "Enter"
-text 187 803 Small d8dee9 false "cambiar"
-fill 244 800 37 21 4c525e
-fill 244 800 37 1 aeb5c2
-fill 244 820 37 1 aeb5c2
-fill 244 801 1 19 aeb5c2
-fill 280 801 1 19 aeb5c2
-text 252 803 Small d8dee9 false "← →"
-text 297 803 Small 8c93a0 false "acciones"
-fill 361 800 30 1 8c93a0
-fill 361 820 30 1 8c93a0
-fill 361 801 1 19 8c93a0
-fill 390 801 1 19 8c93a0
-text 369 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "cambiar"
+fill 177 800 37 21 4c525e
+fill 177 800 37 1 aeb5c2
+fill 177 820 37 1 aeb5c2
+fill 177 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 185 803 Small d8dee9 false "← →"
+text 230 803 Small 8c93a0 false "acciones"
+fill 294 800 30 1 8c93a0
+fill 294 820 30 1 8c93a0
+fill 294 801 1 19 8c93a0
+fill 323 801 1 19 8c93a0
+text 302 803 Small 8c93a0 false "F9"
 # amount row 1 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -2395,24 +2385,19 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-fill 120 800 51 1 8c93a0
-fill 120 820 51 1 8c93a0
-fill 120 801 1 19 8c93a0
-fill 170 801 1 19 8c93a0
-text 128 803 Small 8c93a0 false "Enter"
-text 187 803 Small d8dee9 false "cambiar"
-fill 244 800 37 21 4c525e
-fill 244 800 37 1 aeb5c2
-fill 244 820 37 1 aeb5c2
-fill 244 801 1 19 aeb5c2
-fill 280 801 1 19 aeb5c2
-text 252 803 Small d8dee9 false "← →"
-text 297 803 Small 8c93a0 false "acciones"
-fill 361 800 30 1 8c93a0
-fill 361 820 30 1 8c93a0
-fill 361 801 1 19 8c93a0
-fill 390 801 1 19 8c93a0
-text 369 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "cambiar"
+fill 177 800 37 21 4c525e
+fill 177 800 37 1 aeb5c2
+fill 177 820 37 1 aeb5c2
+fill 177 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 185 803 Small d8dee9 false "← →"
+text 230 803 Small 8c93a0 false "acciones"
+fill 294 800 30 1 8c93a0
+fill 294 820 30 1 8c93a0
+fill 294 801 1 19 8c93a0
+fill 323 801 1 19 8c93a0
+text 302 803 Small 8c93a0 false "F9"
 # amount row 2 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -2493,24 +2478,19 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-fill 120 800 51 1 8c93a0
-fill 120 820 51 1 8c93a0
-fill 120 801 1 19 8c93a0
-fill 170 801 1 19 8c93a0
-text 128 803 Small 8c93a0 false "Enter"
-text 187 803 Small d8dee9 false "cambiar"
-fill 244 800 37 21 4c525e
-fill 244 800 37 1 aeb5c2
-fill 244 820 37 1 aeb5c2
-fill 244 801 1 19 aeb5c2
-fill 280 801 1 19 aeb5c2
-text 252 803 Small d8dee9 false "← →"
-text 297 803 Small 8c93a0 false "acciones"
-fill 361 800 30 1 8c93a0
-fill 361 820 30 1 8c93a0
-fill 361 801 1 19 8c93a0
-fill 390 801 1 19 8c93a0
-text 369 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "cambiar"
+fill 177 800 37 21 4c525e
+fill 177 800 37 1 aeb5c2
+fill 177 820 37 1 aeb5c2
+fill 177 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 185 803 Small d8dee9 false "← →"
+text 230 803 Small 8c93a0 false "acciones"
+fill 294 800 30 1 8c93a0
+fill 294 820 30 1 8c93a0
+fill 294 801 1 19 8c93a0
+fill 323 801 1 19 8c93a0
+text 302 803 Small 8c93a0 false "F9"
 # amount row 3 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -2587,24 +2567,19 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-fill 120 800 51 1 8c93a0
-fill 120 820 51 1 8c93a0
-fill 120 801 1 19 8c93a0
-fill 170 801 1 19 8c93a0
-text 128 803 Small 8c93a0 false "Enter"
-text 187 803 Small d8dee9 false "cambiar"
-fill 244 800 37 21 4c525e
-fill 244 800 37 1 aeb5c2
-fill 244 820 37 1 aeb5c2
-fill 244 801 1 19 aeb5c2
-fill 280 801 1 19 aeb5c2
-text 252 803 Small d8dee9 false "← →"
-text 297 803 Small 8c93a0 false "acciones"
-fill 361 800 30 1 8c93a0
-fill 361 820 30 1 8c93a0
-fill 361 801 1 19 8c93a0
-fill 390 801 1 19 8c93a0
-text 369 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "cambiar"
+fill 177 800 37 21 4c525e
+fill 177 800 37 1 aeb5c2
+fill 177 820 37 1 aeb5c2
+fill 177 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 185 803 Small d8dee9 false "← →"
+text 230 803 Small 8c93a0 false "acciones"
+fill 294 800 30 1 8c93a0
+fill 294 820 30 1 8c93a0
+fill 294 801 1 19 8c93a0
+fill 323 801 1 19 8c93a0
+text 302 803 Small 8c93a0 false "F9"
 # amount row 4 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -2681,24 +2656,19 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-fill 120 800 51 1 8c93a0
-fill 120 820 51 1 8c93a0
-fill 120 801 1 19 8c93a0
-fill 170 801 1 19 8c93a0
-text 128 803 Small 8c93a0 false "Enter"
-text 187 803 Small d8dee9 false "cambiar"
-fill 244 800 37 21 4c525e
-fill 244 800 37 1 aeb5c2
-fill 244 820 37 1 aeb5c2
-fill 244 801 1 19 aeb5c2
-fill 280 801 1 19 aeb5c2
-text 252 803 Small d8dee9 false "← →"
-text 297 803 Small 8c93a0 false "acciones"
-fill 361 800 30 1 8c93a0
-fill 361 820 30 1 8c93a0
-fill 361 801 1 19 8c93a0
-fill 390 801 1 19 8c93a0
-text 369 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "cambiar"
+fill 177 800 37 21 4c525e
+fill 177 800 37 1 aeb5c2
+fill 177 820 37 1 aeb5c2
+fill 177 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 185 803 Small d8dee9 false "← →"
+text 230 803 Small 8c93a0 false "acciones"
+fill 294 800 30 1 8c93a0
+fill 294 820 30 1 8c93a0
+fill 294 801 1 19 8c93a0
+fill 323 801 1 19 8c93a0
+text 302 803 Small 8c93a0 false "F9"
 # amount row 5 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -2775,24 +2745,19 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-fill 120 800 51 1 8c93a0
-fill 120 820 51 1 8c93a0
-fill 120 801 1 19 8c93a0
-fill 170 801 1 19 8c93a0
-text 128 803 Small 8c93a0 false "Enter"
-text 187 803 Small d8dee9 false "cambiar"
-fill 244 800 37 21 4c525e
-fill 244 800 37 1 aeb5c2
-fill 244 820 37 1 aeb5c2
-fill 244 801 1 19 aeb5c2
-fill 280 801 1 19 aeb5c2
-text 252 803 Small d8dee9 false "← →"
-text 297 803 Small 8c93a0 false "acciones"
-fill 361 800 30 1 8c93a0
-fill 361 820 30 1 8c93a0
-fill 361 801 1 19 8c93a0
-fill 390 801 1 19 8c93a0
-text 369 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "cambiar"
+fill 177 800 37 21 4c525e
+fill 177 800 37 1 aeb5c2
+fill 177 820 37 1 aeb5c2
+fill 177 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 185 803 Small d8dee9 false "← →"
+text 230 803 Small 8c93a0 false "acciones"
+fill 294 800 30 1 8c93a0
+fill 294 820 30 1 8c93a0
+fill 294 801 1 19 8c93a0
+fill 323 801 1 19 8c93a0
+text 302 803 Small 8c93a0 false "F9"
 # amount row 6 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -2869,24 +2834,19 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-fill 120 800 51 1 8c93a0
-fill 120 820 51 1 8c93a0
-fill 120 801 1 19 8c93a0
-fill 170 801 1 19 8c93a0
-text 128 803 Small 8c93a0 false "Enter"
-text 187 803 Small d8dee9 false "cambiar"
-fill 244 800 37 21 4c525e
-fill 244 800 37 1 aeb5c2
-fill 244 820 37 1 aeb5c2
-fill 244 801 1 19 aeb5c2
-fill 280 801 1 19 aeb5c2
-text 252 803 Small d8dee9 false "← →"
-text 297 803 Small 8c93a0 false "acciones"
-fill 361 800 30 1 8c93a0
-fill 361 820 30 1 8c93a0
-fill 361 801 1 19 8c93a0
-fill 390 801 1 19 8c93a0
-text 369 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "cambiar"
+fill 177 800 37 21 4c525e
+fill 177 800 37 1 aeb5c2
+fill 177 820 37 1 aeb5c2
+fill 177 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 185 803 Small d8dee9 false "← →"
+text 230 803 Small 8c93a0 false "acciones"
+fill 294 800 30 1 8c93a0
+fill 294 820 30 1 8c93a0
+fill 294 801 1 19 8c93a0
+fill 323 801 1 19 8c93a0
+text 302 803 Small 8c93a0 false "F9"
 # amount row 7 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -2966,24 +2926,19 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-fill 120 800 51 1 8c93a0
-fill 120 820 51 1 8c93a0
-fill 120 801 1 19 8c93a0
-fill 170 801 1 19 8c93a0
-text 128 803 Small 8c93a0 false "Enter"
-text 187 803 Small d8dee9 false "cambiar"
-fill 244 800 37 21 4c525e
-fill 244 800 37 1 aeb5c2
-fill 244 820 37 1 aeb5c2
-fill 244 801 1 19 aeb5c2
-fill 280 801 1 19 aeb5c2
-text 252 803 Small d8dee9 false "← →"
-text 297 803 Small 8c93a0 false "acciones"
-fill 361 800 30 1 8c93a0
-fill 361 820 30 1 8c93a0
-fill 361 801 1 19 8c93a0
-fill 390 801 1 19 8c93a0
-text 369 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "cambiar"
+fill 177 800 37 21 4c525e
+fill 177 800 37 1 aeb5c2
+fill 177 820 37 1 aeb5c2
+fill 177 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 185 803 Small d8dee9 false "← →"
+text 230 803 Small 8c93a0 false "acciones"
+fill 294 800 30 1 8c93a0
+fill 294 820 30 1 8c93a0
+fill 294 801 1 19 8c93a0
+fill 323 801 1 19 8c93a0
+text 302 803 Small 8c93a0 false "F9"
 # amount row 8 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -3066,24 +3021,19 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-fill 120 800 51 1 8c93a0
-fill 120 820 51 1 8c93a0
-fill 120 801 1 19 8c93a0
-fill 170 801 1 19 8c93a0
-text 128 803 Small 8c93a0 false "Enter"
-text 187 803 Small d8dee9 false "cambiar"
-fill 244 800 37 21 4c525e
-fill 244 800 37 1 aeb5c2
-fill 244 820 37 1 aeb5c2
-fill 244 801 1 19 aeb5c2
-fill 280 801 1 19 aeb5c2
-text 252 803 Small d8dee9 false "← →"
-text 297 803 Small 8c93a0 false "acciones"
-fill 361 800 30 1 8c93a0
-fill 361 820 30 1 8c93a0
-fill 361 801 1 19 8c93a0
-fill 390 801 1 19 8c93a0
-text 369 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "cambiar"
+fill 177 800 37 21 4c525e
+fill 177 800 37 1 aeb5c2
+fill 177 820 37 1 aeb5c2
+fill 177 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 185 803 Small d8dee9 false "← →"
+text 230 803 Small 8c93a0 false "acciones"
+fill 294 800 30 1 8c93a0
+fill 294 820 30 1 8c93a0
+fill 294 801 1 19 8c93a0
+fill 323 801 1 19 8c93a0
+text 302 803 Small 8c93a0 false "F9"
 # amount row 9 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -3165,24 +3115,19 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-fill 120 800 51 1 8c93a0
-fill 120 820 51 1 8c93a0
-fill 120 801 1 19 8c93a0
-fill 170 801 1 19 8c93a0
-text 128 803 Small 8c93a0 false "Enter"
-text 187 803 Small d8dee9 false "cambiar"
-fill 244 800 37 21 4c525e
-fill 244 800 37 1 aeb5c2
-fill 244 820 37 1 aeb5c2
-fill 244 801 1 19 aeb5c2
-fill 280 801 1 19 aeb5c2
-text 252 803 Small d8dee9 false "← →"
-text 297 803 Small 8c93a0 false "acciones"
-fill 361 800 30 1 8c93a0
-fill 361 820 30 1 8c93a0
-fill 361 801 1 19 8c93a0
-fill 390 801 1 19 8c93a0
-text 369 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "cambiar"
+fill 177 800 37 21 4c525e
+fill 177 800 37 1 aeb5c2
+fill 177 820 37 1 aeb5c2
+fill 177 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 185 803 Small d8dee9 false "← →"
+text 230 803 Small 8c93a0 false "acciones"
+fill 294 800 30 1 8c93a0
+fill 294 820 30 1 8c93a0
+fill 294 801 1 19 8c93a0
+fill 323 801 1 19 8c93a0
+text 302 803 Small 8c93a0 false "F9"
 # amount row 10 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -3264,24 +3209,19 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-fill 120 800 51 1 8c93a0
-fill 120 820 51 1 8c93a0
-fill 120 801 1 19 8c93a0
-fill 170 801 1 19 8c93a0
-text 128 803 Small 8c93a0 false "Enter"
-text 187 803 Small d8dee9 false "cambiar"
-fill 244 800 37 21 4c525e
-fill 244 800 37 1 aeb5c2
-fill 244 820 37 1 aeb5c2
-fill 244 801 1 19 aeb5c2
-fill 280 801 1 19 aeb5c2
-text 252 803 Small d8dee9 false "← →"
-text 297 803 Small 8c93a0 false "acciones"
-fill 361 800 30 1 8c93a0
-fill 361 820 30 1 8c93a0
-fill 361 801 1 19 8c93a0
-fill 390 801 1 19 8c93a0
-text 369 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "cambiar"
+fill 177 800 37 21 4c525e
+fill 177 800 37 1 aeb5c2
+fill 177 820 37 1 aeb5c2
+fill 177 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 185 803 Small d8dee9 false "← →"
+text 230 803 Small 8c93a0 false "acciones"
+fill 294 800 30 1 8c93a0
+fill 294 820 30 1 8c93a0
+fill 294 801 1 19 8c93a0
+fill 323 801 1 19 8c93a0
+text 302 803 Small 8c93a0 false "F9"
 # amount row 11 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -3367,24 +3307,19 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-fill 120 800 51 1 8c93a0
-fill 120 820 51 1 8c93a0
-fill 120 801 1 19 8c93a0
-fill 170 801 1 19 8c93a0
-text 128 803 Small 8c93a0 false "Enter"
-text 187 803 Small d8dee9 false "cambiar"
-fill 244 800 37 21 4c525e
-fill 244 800 37 1 aeb5c2
-fill 244 820 37 1 aeb5c2
-fill 244 801 1 19 aeb5c2
-fill 280 801 1 19 aeb5c2
-text 252 803 Small d8dee9 false "← →"
-text 297 803 Small 8c93a0 false "acciones"
-fill 361 800 30 1 8c93a0
-fill 361 820 30 1 8c93a0
-fill 361 801 1 19 8c93a0
-fill 390 801 1 19 8c93a0
-text 369 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "cambiar"
+fill 177 800 37 21 4c525e
+fill 177 800 37 1 aeb5c2
+fill 177 820 37 1 aeb5c2
+fill 177 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 185 803 Small d8dee9 false "← →"
+text 230 803 Small 8c93a0 false "acciones"
+fill 294 800 30 1 8c93a0
+fill 294 820 30 1 8c93a0
+fill 294 801 1 19 8c93a0
+fill 323 801 1 19 8c93a0
+text 302 803 Small 8c93a0 false "F9"
 # amount row 12 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -3466,24 +3401,19 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-fill 120 800 51 1 8c93a0
-fill 120 820 51 1 8c93a0
-fill 120 801 1 19 8c93a0
-fill 170 801 1 19 8c93a0
-text 128 803 Small 8c93a0 false "Enter"
-text 187 803 Small d8dee9 false "cambiar"
-fill 244 800 37 21 4c525e
-fill 244 800 37 1 aeb5c2
-fill 244 820 37 1 aeb5c2
-fill 244 801 1 19 aeb5c2
-fill 280 801 1 19 aeb5c2
-text 252 803 Small d8dee9 false "← →"
-text 297 803 Small 8c93a0 false "acciones"
-fill 361 800 30 1 8c93a0
-fill 361 820 30 1 8c93a0
-fill 361 801 1 19 8c93a0
-fill 390 801 1 19 8c93a0
-text 369 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "cambiar"
+fill 177 800 37 21 4c525e
+fill 177 800 37 1 aeb5c2
+fill 177 820 37 1 aeb5c2
+fill 177 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 185 803 Small d8dee9 false "← →"
+text 230 803 Small 8c93a0 false "acciones"
+fill 294 800 30 1 8c93a0
+fill 294 820 30 1 8c93a0
+fill 294 801 1 19 8c93a0
+fill 323 801 1 19 8c93a0
+text 302 803 Small 8c93a0 false "F9"
 # amount row 13 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -3565,24 +3495,19 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-fill 120 800 51 1 8c93a0
-fill 120 820 51 1 8c93a0
-fill 120 801 1 19 8c93a0
-fill 170 801 1 19 8c93a0
-text 128 803 Small 8c93a0 false "Enter"
-text 187 803 Small d8dee9 false "cambiar"
-fill 244 800 37 21 4c525e
-fill 244 800 37 1 aeb5c2
-fill 244 820 37 1 aeb5c2
-fill 244 801 1 19 aeb5c2
-fill 280 801 1 19 aeb5c2
-text 252 803 Small d8dee9 false "← →"
-text 297 803 Small 8c93a0 false "acciones"
-fill 361 800 30 1 8c93a0
-fill 361 820 30 1 8c93a0
-fill 361 801 1 19 8c93a0
-fill 390 801 1 19 8c93a0
-text 369 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "cambiar"
+fill 177 800 37 21 4c525e
+fill 177 800 37 1 aeb5c2
+fill 177 820 37 1 aeb5c2
+fill 177 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 185 803 Small d8dee9 false "← →"
+text 230 803 Small 8c93a0 false "acciones"
+fill 294 800 30 1 8c93a0
+fill 294 820 30 1 8c93a0
+fill 294 801 1 19 8c93a0
+fill 323 801 1 19 8c93a0
+text 302 803 Small 8c93a0 false "F9"
 # amount row 14 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -3668,24 +3593,19 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-fill 120 800 51 1 8c93a0
-fill 120 820 51 1 8c93a0
-fill 120 801 1 19 8c93a0
-fill 170 801 1 19 8c93a0
-text 128 803 Small 8c93a0 false "Enter"
-text 187 803 Small d8dee9 false "cambiar"
-fill 244 800 37 21 4c525e
-fill 244 800 37 1 aeb5c2
-fill 244 820 37 1 aeb5c2
-fill 244 801 1 19 aeb5c2
-fill 280 801 1 19 aeb5c2
-text 252 803 Small d8dee9 false "← →"
-text 297 803 Small 8c93a0 false "acciones"
-fill 361 800 30 1 8c93a0
-fill 361 820 30 1 8c93a0
-fill 361 801 1 19 8c93a0
-fill 390 801 1 19 8c93a0
-text 369 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "cambiar"
+fill 177 800 37 21 4c525e
+fill 177 800 37 1 aeb5c2
+fill 177 820 37 1 aeb5c2
+fill 177 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 185 803 Small d8dee9 false "← →"
+text 230 803 Small 8c93a0 false "acciones"
+fill 294 800 30 1 8c93a0
+fill 294 820 30 1 8c93a0
+fill 294 801 1 19 8c93a0
+fill 323 801 1 19 8c93a0
+text 302 803 Small 8c93a0 false "F9"
 # switch at rest
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -4402,7 +4322,7 @@ fill 0 133 600 44 4c525e
 fill 0 133 3 44 88c0d0
 sign 552 147 16 aeb5c2 opens
 text 48 145 Main d8dee9 true "fondo de pantalla"
-text 248 149 Small d8dee9 false "ripples"
+text 248 145 Main d8dee9 false "ripples"
 text 48 189 Main d8dee9 false "reiniciar"
 fill 499 234 65 21 4c525e
 fill 499 234 65 1 aeb5c2
@@ -4485,7 +4405,7 @@ fill 0 133 600 44 4c525e
 fill 0 133 3 44 88c0d0
 sign 552 147 16 aeb5c2 opens
 text 48 145 Main d8dee9 true "fondo de pantalla"
-text 248 149 Small d8dee9 false "ripples"
+text 248 145 Main d8dee9 false "ripples"
 text 48 189 Main d8dee9 false "reiniciar"
 fill 499 234 65 21 4c525e
 fill 499 234 65 1 aeb5c2
@@ -4566,7 +4486,7 @@ fill 24 96 552 1 4c525e
 text 48 109 Small 88c0d0 true "goes and does"
 sign 552 147 16 aeb5c2 opens
 text 48 145 Main d8dee9 false "fondo de pantalla"
-text 248 149 Small aeb5c2 false "ripples"
+text 248 145 Main aeb5c2 false "ripples"
 fill 0 177 600 44 4c525e
 fill 0 177 3 44 88c0d0
 text 48 189 Main d8dee9 true "reiniciar"
@@ -4649,7 +4569,7 @@ fill 24 96 552 1 4c525e
 text 48 109 Small 88c0d0 true "goes and does"
 sign 552 147 16 aeb5c2 opens
 text 48 145 Main d8dee9 false "fondo de pantalla"
-text 248 149 Small aeb5c2 false "ripples"
+text 248 145 Main aeb5c2 false "ripples"
 text 48 189 Main d8dee9 false "reiniciar"
 fill 0 221 600 44 4c525e
 fill 0 221 3 44 88c0d0
@@ -4732,7 +4652,7 @@ fill 24 96 552 1 4c525e
 text 48 109 Small 88c0d0 true "goes and does"
 sign 552 147 16 aeb5c2 opens
 text 48 145 Main d8dee9 false "fondo de pantalla"
-text 248 149 Small aeb5c2 false "ripples"
+text 248 145 Main aeb5c2 false "ripples"
 text 48 189 Main d8dee9 false "reiniciar"
 fill 499 234 65 21 4c525e
 fill 499 234 65 1 aeb5c2
@@ -4815,7 +4735,7 @@ fill 24 96 552 1 4c525e
 text 48 109 Small 88c0d0 true "goes and does"
 sign 552 147 16 aeb5c2 opens
 text 48 145 Main d8dee9 false "fondo de pantalla"
-text 248 149 Small aeb5c2 false "ripples"
+text 248 145 Main aeb5c2 false "ripples"
 text 48 189 Main d8dee9 false "reiniciar"
 fill 499 234 65 21 4c525e
 fill 499 234 65 1 aeb5c2
@@ -4898,7 +4818,7 @@ fill 24 96 552 1 4c525e
 text 48 109 Small 88c0d0 true "goes and does"
 sign 552 147 16 aeb5c2 opens
 text 48 145 Main d8dee9 false "fondo de pantalla"
-text 248 149 Small aeb5c2 false "ripples"
+text 248 145 Main aeb5c2 false "ripples"
 text 48 189 Main d8dee9 false "reiniciar"
 fill 499 234 65 21 4c525e
 fill 499 234 65 1 aeb5c2
@@ -4981,7 +4901,7 @@ fill 24 96 552 1 4c525e
 text 48 109 Small 88c0d0 true "goes and does"
 sign 552 147 16 aeb5c2 opens
 text 48 145 Main d8dee9 false "fondo de pantalla"
-text 248 149 Small aeb5c2 false "ripples"
+text 248 145 Main aeb5c2 false "ripples"
 text 48 189 Main d8dee9 false "reiniciar"
 fill 499 234 65 21 4c525e
 fill 499 234 65 1 aeb5c2
@@ -5064,7 +4984,7 @@ fill 24 96 552 1 4c525e
 text 48 109 Small 88c0d0 true "goes and does"
 sign 552 147 16 aeb5c2 opens
 text 48 145 Main d8dee9 false "fondo de pantalla"
-text 248 149 Small aeb5c2 false "ripples"
+text 248 145 Main aeb5c2 false "ripples"
 text 48 189 Main d8dee9 false "reiniciar"
 fill 499 234 65 21 4c525e
 fill 499 234 65 1 aeb5c2
@@ -5109,24 +5029,19 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-fill 120 800 51 1 8c93a0
-fill 120 820 51 1 8c93a0
-fill 120 801 1 19 8c93a0
-fill 170 801 1 19 8c93a0
-text 128 803 Small 8c93a0 false "Enter"
-text 187 803 Small d8dee9 false "cambiar"
-fill 244 800 37 21 4c525e
-fill 244 800 37 1 aeb5c2
-fill 244 820 37 1 aeb5c2
-fill 244 801 1 19 aeb5c2
-fill 280 801 1 19 aeb5c2
-text 252 803 Small d8dee9 false "← →"
-text 297 803 Small 8c93a0 false "acciones"
-fill 361 800 30 1 8c93a0
-fill 361 820 30 1 8c93a0
-fill 361 801 1 19 8c93a0
-fill 390 801 1 19 8c93a0
-text 369 803 Small 8c93a0 false "F9"
+text 120 803 Small d8dee9 false "cambiar"
+fill 177 800 37 21 4c525e
+fill 177 800 37 1 aeb5c2
+fill 177 820 37 1 aeb5c2
+fill 177 801 1 19 aeb5c2
+fill 213 801 1 19 aeb5c2
+text 185 803 Small d8dee9 false "← →"
+text 230 803 Small 8c93a0 false "acciones"
+fill 294 800 30 1 8c93a0
+fill 294 820 30 1 8c93a0
+fill 294 801 1 19 8c93a0
+fill 323 801 1 19 8c93a0
+text 302 803 Small 8c93a0 false "F9"
 # rows row 8 lit
 sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
@@ -5152,7 +5067,7 @@ fill 24 96 552 1 4c525e
 text 48 109 Small 88c0d0 true "goes and does"
 sign 552 147 16 aeb5c2 opens
 text 48 145 Main d8dee9 false "fondo de pantalla"
-text 248 149 Small aeb5c2 false "ripples"
+text 248 145 Main aeb5c2 false "ripples"
 text 48 189 Main d8dee9 false "reiniciar"
 fill 499 234 65 21 4c525e
 fill 499 234 65 1 aeb5c2
@@ -5265,12 +5180,12 @@ text 48 541 Small 88c0d0 true "facts and lists"
 text 48 577 Main d8dee9 false "computer name"
 text 248 577 Main 88c0d0 false "ada-desk"
 text 48 621 Main d8dee9 false "velocidad"
-text 248 625 Small aeb5c2 false "1000 Mb/s"
+text 248 621 Main aeb5c2 false "1000 Mb/s"
 fill 0 653 600 44 4c525e
 fill 0 653 3 44 88c0d0
 text 27 665 Main 88c0d0 false "●"
 text 48 665 Main d8dee9 true "home-5G"
-text 248 669 Small d8dee9 false "conectado"
+text 248 665 Main d8dee9 false "conectado"
 text 48 767 Small aeb5c2 false "18 más"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
@@ -5341,10 +5256,10 @@ text 48 481 Small 88c0d0 true "facts and lists"
 text 48 517 Main d8dee9 false "computer name"
 text 248 517 Main 88c0d0 false "ada-desk"
 text 48 561 Main d8dee9 false "velocidad"
-text 248 565 Small aeb5c2 false "1000 Mb/s"
+text 248 561 Main aeb5c2 false "1000 Mb/s"
 text 27 605 Main 88c0d0 false "●"
 text 48 605 Main d8dee9 false "home-5G"
-text 248 609 Small aeb5c2 false "conectado"
+text 248 605 Main aeb5c2 false "conectado"
 fill 0 637 600 92 4c525e
 fill 0 637 3 92 88c0d0
 text 48 649 Main d8dee9 true "keep the screen on"
@@ -5400,10 +5315,10 @@ text 48 125 Small 88c0d0 true "facts and lists"
 text 48 161 Main d8dee9 false "computer name"
 text 248 161 Main 88c0d0 false "ada-desk"
 text 48 205 Main d8dee9 false "velocidad"
-text 248 209 Small aeb5c2 false "1000 Mb/s"
+text 248 205 Main aeb5c2 false "1000 Mb/s"
 text 27 249 Main 88c0d0 false "●"
 text 48 249 Main d8dee9 false "home-5G"
-text 248 253 Small aeb5c2 false "conectado"
+text 248 249 Main aeb5c2 false "conectado"
 text 48 293 Main d8dee9 false "keep the screen on"
 text 48 317 Main d8dee9 false "while a video"
 text 48 341 Main d8dee9 false "plays full screen"
@@ -5421,7 +5336,7 @@ fill 563 563 1 19 aeb5c2
 text 472 565 Small d8dee9 false "Super+Return"
 text 48 561 Main d8dee9 false "abrir una terminal"
 text 48 621 Main d8dee9 false "velocidad"
-text 248 625 Small aeb5c2 false "1000 Mb/s"
+text 248 621 Main aeb5c2 false "1000 mbit/s"
 fill 0 653 600 44 4c525e
 fill 0 653 3 44 88c0d0
 text 48 665 Main d8dee9 true "terminal"
@@ -5470,10 +5385,10 @@ text 90 70 Small aeb5c2 false " / "
 text 111 70 Small d8dee9 false "filas"
 fill 24 96 552 1 4c525e
 text 48 109 Main d8dee9 false "velocidad"
-text 248 113 Small aeb5c2 false "1000 Mb/s"
+text 248 109 Main aeb5c2 false "1000 Mb/s"
 text 27 153 Main 88c0d0 false "●"
 text 48 153 Main d8dee9 false "home-5G"
-text 248 157 Small aeb5c2 false "conectado"
+text 248 153 Main aeb5c2 false "conectado"
 text 48 197 Main d8dee9 false "keep the screen on"
 text 48 221 Main d8dee9 false "while a video"
 text 48 245 Main d8dee9 false "plays full screen"
@@ -5491,7 +5406,7 @@ fill 563 467 1 19 aeb5c2
 text 472 469 Small d8dee9 false "Super+Return"
 text 48 465 Main d8dee9 false "abrir una terminal"
 text 48 525 Main d8dee9 false "velocidad"
-text 248 529 Small aeb5c2 false "1000 Mb/s"
+text 248 525 Main aeb5c2 false "1000 mbit/s"
 text 48 569 Main d8dee9 false "terminal"
 text 48 629 Small 88c0d0 true "otros"
 fill 0 653 600 44 4c525e
@@ -5542,34 +5457,34 @@ text 48 70 Small 88c0d0 false "inicio"
 text 90 70 Small aeb5c2 false " / "
 text 111 70 Small d8dee9 false "filas"
 fill 24 96 552 1 4c525e
-text 48 125 Small 88c0d0 true "a note"
-text 48 161 Main aeb5c2 false "no battery: this computer runs on its power"
-text 48 189 Main aeb5c2 false "supply"
-text 48 249 Small 88c0d0 true "ventanas"
-fill 464 286 100 21 4c525e
-fill 464 286 100 1 aeb5c2
-fill 464 306 100 1 aeb5c2
-fill 464 287 1 19 aeb5c2
-fill 563 287 1 19 aeb5c2
-text 472 289 Small d8dee9 false "Super+Return"
-text 48 285 Main d8dee9 false "abrir una terminal"
-text 48 345 Main d8dee9 false "velocidad"
-text 248 349 Small aeb5c2 false "1000 Mb/s"
-text 48 389 Main d8dee9 false "terminal"
-text 48 449 Small 88c0d0 true "otros"
-text 48 485 Main d8dee9 false "firefox"
-text 48 545 Small 88c0d0 true "discos"
-text 48 581 Main d8dee9 false "sda1"
-text 248 585 Small aeb5c2 false "476.9 GB, ext4, mounted at /, 190.7 GB free"
-fill 0 629 600 44 4c525e
-fill 0 629 3 44 88c0d0
-sign 552 643 16 aeb5c2 opens
-text 48 641 Main d8dee9 true "licencia"
-text 248 645 Small d8dee9 false "MIT"
-sign 24 687 16 aeb5c2 check
-sign 552 687 16 aeb5c2 opens
-text 48 685 Main d8dee9 false "revisar"
-text 248 689 Small aeb5c2 false "10 problems"
+text 48 109 Main aeb5c2 false "no battery: this computer runs on its power"
+text 48 137 Main aeb5c2 false "supply"
+text 48 197 Small 88c0d0 true "ventanas"
+fill 464 234 100 21 4c525e
+fill 464 234 100 1 aeb5c2
+fill 464 254 100 1 aeb5c2
+fill 464 235 1 19 aeb5c2
+fill 563 235 1 19 aeb5c2
+text 472 237 Small d8dee9 false "Super+Return"
+text 48 233 Main d8dee9 false "abrir una terminal"
+text 48 293 Main d8dee9 false "velocidad"
+text 248 293 Main aeb5c2 false "1000 mbit/s"
+text 48 337 Main d8dee9 false "terminal"
+text 48 397 Small 88c0d0 true "otros"
+text 48 433 Main d8dee9 false "firefox"
+text 48 493 Small 88c0d0 true "discos"
+text 48 529 Main d8dee9 false "sda1"
+text 248 553 Main aeb5c2 false "476.9 GB, ext4, mounted at /,"
+text 248 577 Main aeb5c2 false "190.7 GB free"
+fill 0 625 600 44 4c525e
+fill 0 625 3 44 88c0d0
+sign 552 639 16 aeb5c2 opens
+text 48 637 Main d8dee9 true "licencia"
+text 248 637 Main d8dee9 false "MIT"
+sign 24 683 16 aeb5c2 check
+sign 552 683 16 aeb5c2 opens
+text 48 681 Main d8dee9 false "revisar"
+text 248 681 Main aeb5c2 false "10 problems"
 text 48 727 Small aeb5c2 false "9 más"
 text 48 764 Small aeb5c2 false "licencia · MIT · LICENSE in ~/.spark-shell"
 fill 24 786 552 1 4c525e
@@ -5616,33 +5531,33 @@ text 48 70 Small 88c0d0 false "inicio"
 text 90 70 Small aeb5c2 false " / "
 text 111 70 Small d8dee9 false "filas"
 fill 24 96 552 1 4c525e
-text 48 109 Main aeb5c2 false "no battery: this computer runs on its power"
-text 48 137 Main aeb5c2 false "supply"
-text 48 197 Small 88c0d0 true "ventanas"
-fill 464 234 100 21 4c525e
-fill 464 234 100 1 aeb5c2
-fill 464 254 100 1 aeb5c2
-fill 464 235 1 19 aeb5c2
-fill 563 235 1 19 aeb5c2
-text 472 237 Small d8dee9 false "Super+Return"
-text 48 233 Main d8dee9 false "abrir una terminal"
-text 48 293 Main d8dee9 false "velocidad"
-text 248 297 Small aeb5c2 false "1000 Mb/s"
-text 48 337 Main d8dee9 false "terminal"
-text 48 397 Small 88c0d0 true "otros"
-text 48 433 Main d8dee9 false "firefox"
-text 48 493 Small 88c0d0 true "discos"
-text 48 529 Main d8dee9 false "sda1"
-text 248 533 Small aeb5c2 false "476.9 GB, ext4, mounted at /, 190.7 GB free"
-sign 552 591 16 aeb5c2 opens
-text 48 589 Main d8dee9 false "licencia"
-text 248 593 Small aeb5c2 false "MIT"
-fill 0 621 600 44 4c525e
-fill 0 621 3 44 88c0d0
-sign 24 635 16 88c0d0 check
-sign 552 635 16 aeb5c2 opens
-text 48 633 Main d8dee9 true "revisar"
-text 248 637 Small d8dee9 false "10 problems"
+text 48 101 Main aeb5c2 false "supply"
+text 48 161 Small 88c0d0 true "ventanas"
+fill 464 198 100 21 4c525e
+fill 464 198 100 1 aeb5c2
+fill 464 218 100 1 aeb5c2
+fill 464 199 1 19 aeb5c2
+fill 563 199 1 19 aeb5c2
+text 472 201 Small d8dee9 false "Super+Return"
+text 48 197 Main d8dee9 false "abrir una terminal"
+text 48 257 Main d8dee9 false "velocidad"
+text 248 257 Main aeb5c2 false "1000 mbit/s"
+text 48 301 Main d8dee9 false "terminal"
+text 48 361 Small 88c0d0 true "otros"
+text 48 397 Main d8dee9 false "firefox"
+text 48 457 Small 88c0d0 true "discos"
+text 48 493 Main d8dee9 false "sda1"
+text 248 517 Main aeb5c2 false "476.9 GB, ext4, mounted at /,"
+text 248 541 Main aeb5c2 false "190.7 GB free"
+sign 552 603 16 aeb5c2 opens
+text 48 601 Main d8dee9 false "licencia"
+text 248 601 Main aeb5c2 false "MIT"
+fill 0 633 600 44 4c525e
+fill 0 633 3 44 88c0d0
+sign 24 647 16 88c0d0 check
+sign 552 647 16 aeb5c2 opens
+text 48 645 Main d8dee9 true "revisar"
+text 248 645 Main d8dee9 false "10 problems"
 text 48 727 Small aeb5c2 false "9 más"
 text 48 764 Small aeb5c2 false "check · test the setup and fix problems"
 fill 24 786 552 1 4c525e
@@ -5689,36 +5604,36 @@ text 48 70 Small 88c0d0 false "inicio"
 text 90 70 Small aeb5c2 false " / "
 text 111 70 Small d8dee9 false "filas"
 fill 24 96 552 1 4c525e
-text 48 101 Main aeb5c2 false "supply"
-text 48 161 Small 88c0d0 true "ventanas"
-fill 464 198 100 21 4c525e
-fill 464 198 100 1 aeb5c2
-fill 464 218 100 1 aeb5c2
-fill 464 199 1 19 aeb5c2
-fill 563 199 1 19 aeb5c2
-text 472 201 Small d8dee9 false "Super+Return"
-text 48 197 Main d8dee9 false "abrir una terminal"
-text 48 257 Main d8dee9 false "velocidad"
-text 248 261 Small aeb5c2 false "1000 Mb/s"
-text 48 301 Main d8dee9 false "terminal"
-text 48 361 Small 88c0d0 true "otros"
-text 48 397 Main d8dee9 false "firefox"
-text 48 457 Small 88c0d0 true "discos"
-text 48 493 Main d8dee9 false "sda1"
-text 248 497 Small aeb5c2 false "476.9 GB, ext4, mounted at /, 190.7 GB free"
-sign 552 555 16 aeb5c2 opens
-text 48 553 Main d8dee9 false "licencia"
-text 248 557 Small aeb5c2 false "MIT"
-sign 24 599 16 aeb5c2 check
-sign 552 599 16 aeb5c2 opens
-text 48 597 Main d8dee9 false "revisar"
-text 248 601 Small aeb5c2 false "10 problems"
-text 48 657 Small 88c0d0 true "batería"
-fill 0 681 600 44 4c525e
-fill 0 681 3 44 88c0d0
-sign 552 695 16 aeb5c2 opens
-text 48 693 Main d8dee9 true "batería"
-text 248 697 Small d8dee9 false "80% · discharging · 2:00 left"
+text 48 125 Small 88c0d0 true "ventanas"
+fill 464 162 100 21 4c525e
+fill 464 162 100 1 aeb5c2
+fill 464 182 100 1 aeb5c2
+fill 464 163 1 19 aeb5c2
+fill 563 163 1 19 aeb5c2
+text 472 165 Small d8dee9 false "Super+Return"
+text 48 161 Main d8dee9 false "abrir una terminal"
+text 48 221 Main d8dee9 false "velocidad"
+text 248 221 Main aeb5c2 false "1000 mbit/s"
+text 48 265 Main d8dee9 false "terminal"
+text 48 325 Small 88c0d0 true "otros"
+text 48 361 Main d8dee9 false "firefox"
+text 48 421 Small 88c0d0 true "discos"
+text 48 457 Main d8dee9 false "sda1"
+text 248 481 Main aeb5c2 false "476.9 GB, ext4, mounted at /,"
+text 248 505 Main aeb5c2 false "190.7 GB free"
+sign 552 567 16 aeb5c2 opens
+text 48 565 Main d8dee9 false "licencia"
+text 248 565 Main aeb5c2 false "MIT"
+sign 24 611 16 aeb5c2 check
+sign 552 611 16 aeb5c2 opens
+text 48 609 Main d8dee9 false "revisar"
+text 248 609 Main aeb5c2 false "10 problems"
+text 48 669 Small 88c0d0 true "batería"
+fill 0 693 600 44 4c525e
+fill 0 693 3 44 88c0d0
+sign 552 707 16 aeb5c2 opens
+text 48 705 Main d8dee9 true "batería"
+text 248 709 Small d8dee9 false "80% · discharging · 2:00 left"
 text 48 767 Small aeb5c2 false "8 más"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
@@ -5763,38 +5678,31 @@ text 48 70 Small 88c0d0 false "inicio"
 text 90 70 Small aeb5c2 false " / "
 text 111 70 Small d8dee9 false "filas"
 fill 24 96 552 1 4c525e
-text 48 109 Small 88c0d0 true "ventanas"
-fill 464 146 100 21 4c525e
-fill 464 146 100 1 aeb5c2
-fill 464 166 100 1 aeb5c2
-fill 464 147 1 19 aeb5c2
-fill 563 147 1 19 aeb5c2
-text 472 149 Small d8dee9 false "Super+Return"
-text 48 145 Main d8dee9 false "abrir una terminal"
-text 48 205 Main d8dee9 false "velocidad"
-text 248 209 Small aeb5c2 false "1000 Mb/s"
-text 48 249 Main d8dee9 false "terminal"
-text 48 309 Small 88c0d0 true "otros"
-text 48 345 Main d8dee9 false "firefox"
-text 48 405 Small 88c0d0 true "discos"
-text 48 441 Main d8dee9 false "sda1"
-text 248 445 Small aeb5c2 false "476.9 GB, ext4, mounted at /, 190.7 GB free"
-sign 552 503 16 aeb5c2 opens
-text 48 501 Main d8dee9 false "licencia"
-text 248 505 Small aeb5c2 false "MIT"
-sign 24 547 16 aeb5c2 check
-sign 552 547 16 aeb5c2 opens
-text 48 545 Main d8dee9 false "revisar"
-text 248 549 Small aeb5c2 false "10 problems"
-text 48 605 Small 88c0d0 true "batería"
-sign 552 643 16 aeb5c2 opens
-text 48 641 Main d8dee9 false "batería"
-text 248 645 Small aeb5c2 false "80% · discharging · 2:00 left"
-fill 0 689 600 44 4c525e
-fill 0 689 3 44 88c0d0
-sign 552 703 16 aeb5c2 opens
-text 48 701 Main d8dee9 true "Office laser"
-text 248 705 Small d8dee9 false "default, ready"
+text 48 125 Main d8dee9 false "velocidad"
+text 248 125 Main aeb5c2 false "1000 mbit/s"
+text 48 169 Main d8dee9 false "terminal"
+text 48 229 Small 88c0d0 true "otros"
+text 48 265 Main d8dee9 false "firefox"
+text 48 325 Small 88c0d0 true "discos"
+text 48 361 Main d8dee9 false "sda1"
+text 248 385 Main aeb5c2 false "476.9 GB, ext4, mounted at /,"
+text 248 409 Main aeb5c2 false "190.7 GB free"
+sign 552 471 16 aeb5c2 opens
+text 48 469 Main d8dee9 false "licencia"
+text 248 469 Main aeb5c2 false "MIT"
+sign 24 515 16 aeb5c2 check
+sign 552 515 16 aeb5c2 opens
+text 48 513 Main d8dee9 false "revisar"
+text 248 513 Main aeb5c2 false "10 problems"
+text 48 573 Small 88c0d0 true "batería"
+sign 552 611 16 aeb5c2 opens
+text 48 609 Main d8dee9 false "batería"
+text 248 613 Small aeb5c2 false "80% · discharging · 2:00 left"
+fill 0 657 600 44 4c525e
+fill 0 657 3 44 88c0d0
+sign 552 671 16 aeb5c2 opens
+text 48 669 Main d8dee9 true "Office laser"
+text 248 669 Main d8dee9 false "default, ready"
 text 48 767 Small aeb5c2 false "7 más"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
@@ -5840,32 +5748,31 @@ text 48 70 Small 88c0d0 false "inicio"
 text 90 70 Small aeb5c2 false " / "
 text 111 70 Small d8dee9 false "filas"
 fill 24 96 552 1 4c525e
-text 48 109 Main d8dee9 false "velocidad"
-text 248 113 Small aeb5c2 false "1000 Mb/s"
-text 48 153 Main d8dee9 false "terminal"
-text 48 213 Small 88c0d0 true "otros"
-text 48 249 Main d8dee9 false "firefox"
-text 48 309 Small 88c0d0 true "discos"
-text 48 345 Main d8dee9 false "sda1"
-text 248 349 Small aeb5c2 false "476.9 GB, ext4, mounted at /, 190.7 GB free"
-sign 552 407 16 aeb5c2 opens
-text 48 405 Main d8dee9 false "licencia"
-text 248 409 Small aeb5c2 false "MIT"
-sign 24 451 16 aeb5c2 check
-sign 552 451 16 aeb5c2 opens
-text 48 449 Main d8dee9 false "revisar"
-text 248 453 Small aeb5c2 false "10 problems"
-text 48 509 Small 88c0d0 true "batería"
-sign 552 547 16 aeb5c2 opens
-text 48 545 Main d8dee9 false "batería"
-text 248 549 Small aeb5c2 false "80% · discharging · 2:00 left"
-sign 552 607 16 aeb5c2 opens
-text 48 605 Main d8dee9 false "Office laser"
-text 248 609 Small aeb5c2 false "default, ready"
-text 48 665 Small 88c0d0 true "temporizadores"
-fill 0 689 600 44 4c525e
-fill 0 689 3 44 88c0d0
-text 48 701 Main d8dee9 true "cronómetro"
+text 48 109 Main d8dee9 false "terminal"
+text 48 169 Small 88c0d0 true "otros"
+text 48 205 Main d8dee9 false "firefox"
+text 48 265 Small 88c0d0 true "discos"
+text 48 301 Main d8dee9 false "sda1"
+text 248 325 Main aeb5c2 false "476.9 GB, ext4, mounted at /,"
+text 248 349 Main aeb5c2 false "190.7 GB free"
+sign 552 411 16 aeb5c2 opens
+text 48 409 Main d8dee9 false "licencia"
+text 248 409 Main aeb5c2 false "MIT"
+sign 24 455 16 aeb5c2 check
+sign 552 455 16 aeb5c2 opens
+text 48 453 Main d8dee9 false "revisar"
+text 248 453 Main aeb5c2 false "10 problems"
+text 48 513 Small 88c0d0 true "batería"
+sign 552 551 16 aeb5c2 opens
+text 48 549 Main d8dee9 false "batería"
+text 248 553 Small aeb5c2 false "80% · discharging · 2:00 left"
+sign 552 611 16 aeb5c2 opens
+text 48 609 Main d8dee9 false "Office laser"
+text 248 609 Main aeb5c2 false "default, ready"
+text 48 669 Small 88c0d0 true "temporizadores"
+fill 0 693 600 44 4c525e
+fill 0 693 3 44 88c0d0
+text 48 705 Main d8dee9 true "cronómetro"
 text 48 767 Small aeb5c2 false "6 más"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
@@ -5911,37 +5818,37 @@ text 48 70 Small 88c0d0 false "inicio"
 text 90 70 Small aeb5c2 false " / "
 text 111 70 Small d8dee9 false "filas"
 fill 24 96 552 1 4c525e
-text 48 109 Small 88c0d0 true "otros"
-text 48 145 Main d8dee9 false "firefox"
-text 48 205 Small 88c0d0 true "discos"
-text 48 241 Main d8dee9 false "sda1"
-text 248 245 Small aeb5c2 false "476.9 GB, ext4, mounted at /, 190.7 GB free"
-sign 552 303 16 aeb5c2 opens
-text 48 301 Main d8dee9 false "licencia"
-text 248 305 Small aeb5c2 false "MIT"
-sign 24 347 16 aeb5c2 check
-sign 552 347 16 aeb5c2 opens
-text 48 345 Main d8dee9 false "revisar"
-text 248 349 Small aeb5c2 false "10 problems"
-text 48 405 Small 88c0d0 true "batería"
-sign 552 443 16 aeb5c2 opens
-text 48 441 Main d8dee9 false "batería"
-text 248 445 Small aeb5c2 false "80% · discharging · 2:00 left"
-sign 552 503 16 aeb5c2 opens
-text 48 501 Main d8dee9 false "Office laser"
-text 248 505 Small aeb5c2 false "default, ready"
-text 48 561 Small 88c0d0 true "temporizadores"
-text 48 597 Main d8dee9 false "cronómetro"
-text 48 657 Small 88c0d0 true "oscuros"
-fill 0 681 600 44 4c525e
-fill 0 681 3 44 88c0d0
-fill 48 697 12 12 2e3440
-fill 60 697 12 12 d8dee9
-fill 72 697 12 12 88c0d0
-fill 84 697 12 12 bf616a
-fill 96 697 12 12 a3be8c
-fill 108 697 12 12 ebcb8b
-text 130 693 Main d8dee9 true "nord"
+text 48 109 Main d8dee9 false "firefox"
+text 48 169 Small 88c0d0 true "discos"
+text 48 205 Main d8dee9 false "sda1"
+text 248 229 Main aeb5c2 false "476.9 GB, ext4, mounted at /,"
+text 248 253 Main aeb5c2 false "190.7 GB free"
+sign 552 315 16 aeb5c2 opens
+text 48 313 Main d8dee9 false "licencia"
+text 248 313 Main aeb5c2 false "MIT"
+sign 24 359 16 aeb5c2 check
+sign 552 359 16 aeb5c2 opens
+text 48 357 Main d8dee9 false "revisar"
+text 248 357 Main aeb5c2 false "10 problems"
+text 48 417 Small 88c0d0 true "batería"
+sign 552 455 16 aeb5c2 opens
+text 48 453 Main d8dee9 false "batería"
+text 248 457 Small aeb5c2 false "80% · discharging · 2:00 left"
+sign 552 515 16 aeb5c2 opens
+text 48 513 Main d8dee9 false "Office laser"
+text 248 513 Main aeb5c2 false "default, ready"
+text 48 573 Small 88c0d0 true "temporizadores"
+text 48 609 Main d8dee9 false "cronómetro"
+text 48 669 Small 88c0d0 true "oscuros"
+fill 0 693 600 44 4c525e
+fill 0 693 3 44 88c0d0
+fill 48 709 12 12 2e3440
+fill 60 709 12 12 d8dee9
+fill 72 709 12 12 88c0d0
+fill 84 709 12 12 bf616a
+fill 96 709 12 12 a3be8c
+fill 108 709 12 12 ebcb8b
+text 130 705 Main d8dee9 true "nord"
 text 48 767 Small aeb5c2 false "5 más"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
@@ -5986,43 +5893,43 @@ text 48 70 Small 88c0d0 false "inicio"
 text 90 70 Small aeb5c2 false " / "
 text 111 70 Small d8dee9 false "filas"
 fill 24 96 552 1 4c525e
-text 48 109 Main d8dee9 false "firefox"
-text 48 169 Small 88c0d0 true "discos"
-text 48 205 Main d8dee9 false "sda1"
-text 248 209 Small aeb5c2 false "476.9 GB, ext4, mounted at /, 190.7 GB free"
-sign 552 267 16 aeb5c2 opens
-text 48 265 Main d8dee9 false "licencia"
-text 248 269 Small aeb5c2 false "MIT"
-sign 24 311 16 aeb5c2 check
-sign 552 311 16 aeb5c2 opens
-text 48 309 Main d8dee9 false "revisar"
-text 248 313 Small aeb5c2 false "10 problems"
-text 48 369 Small 88c0d0 true "batería"
-sign 552 407 16 aeb5c2 opens
-text 48 405 Main d8dee9 false "batería"
-text 248 409 Small aeb5c2 false "80% · discharging · 2:00 left"
-sign 552 467 16 aeb5c2 opens
-text 48 465 Main d8dee9 false "Office laser"
-text 248 469 Small aeb5c2 false "default, ready"
-text 48 525 Small 88c0d0 true "temporizadores"
-text 48 561 Main d8dee9 false "cronómetro"
-text 48 621 Small 88c0d0 true "oscuros"
-fill 48 661 12 12 2e3440
-fill 60 661 12 12 d8dee9
-fill 72 661 12 12 88c0d0
-fill 84 661 12 12 bf616a
-fill 96 661 12 12 a3be8c
-fill 108 661 12 12 ebcb8b
-text 130 657 Main d8dee9 false "nord"
-fill 0 689 600 44 4c525e
-fill 0 689 3 44 88c0d0
-fill 48 705 12 12 282a36
-fill 60 705 12 12 f8f8f2
-fill 72 705 12 12 bd93f9
-fill 84 705 12 12 ff5555
-fill 96 705 12 12 50fa7b
-fill 108 705 12 12 f1fa8c
-text 130 701 Main d8dee9 true "dracula"
+text 48 125 Small 88c0d0 true "discos"
+text 48 161 Main d8dee9 false "sda1"
+text 248 185 Main aeb5c2 false "476.9 GB, ext4, mounted at /,"
+text 248 209 Main aeb5c2 false "190.7 GB free"
+sign 552 271 16 aeb5c2 opens
+text 48 269 Main d8dee9 false "licencia"
+text 248 269 Main aeb5c2 false "MIT"
+sign 24 315 16 aeb5c2 check
+sign 552 315 16 aeb5c2 opens
+text 48 313 Main d8dee9 false "revisar"
+text 248 313 Main aeb5c2 false "10 problems"
+text 48 373 Small 88c0d0 true "batería"
+sign 552 411 16 aeb5c2 opens
+text 48 409 Main d8dee9 false "batería"
+text 248 413 Small aeb5c2 false "80% · discharging · 2:00 left"
+sign 552 471 16 aeb5c2 opens
+text 48 469 Main d8dee9 false "Office laser"
+text 248 469 Main aeb5c2 false "default, ready"
+text 48 529 Small 88c0d0 true "temporizadores"
+text 48 565 Main d8dee9 false "cronómetro"
+text 48 625 Small 88c0d0 true "oscuros"
+fill 48 665 12 12 2e3440
+fill 60 665 12 12 d8dee9
+fill 72 665 12 12 88c0d0
+fill 84 665 12 12 bf616a
+fill 96 665 12 12 a3be8c
+fill 108 665 12 12 ebcb8b
+text 130 661 Main d8dee9 false "nord"
+fill 0 693 600 44 4c525e
+fill 0 693 3 44 88c0d0
+fill 48 709 12 12 282a36
+fill 60 709 12 12 f8f8f2
+fill 72 709 12 12 bd93f9
+fill 84 709 12 12 ff5555
+fill 96 709 12 12 50fa7b
+fill 108 709 12 12 f1fa8c
+text 130 705 Main d8dee9 true "dracula"
 text 48 767 Small aeb5c2 false "4 más"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
@@ -6073,7 +5980,7 @@ text 48 161 Main d8dee9 false "batería"
 text 248 165 Small aeb5c2 false "80% · discharging · 2:00 left"
 sign 552 223 16 aeb5c2 opens
 text 48 221 Main d8dee9 false "Office laser"
-text 248 225 Small aeb5c2 false "default, ready"
+text 248 221 Main aeb5c2 false "default, ready"
 text 48 281 Small 88c0d0 true "temporizadores"
 text 48 317 Main d8dee9 false "cronómetro"
 text 48 377 Small 88c0d0 true "oscuros"
@@ -6093,8 +6000,8 @@ fill 108 461 12 12 f1fa8c
 text 130 457 Main d8dee9 false "dracula"
 text 48 517 Main aeb5c2 false "no se está reproduciendo nada"
 text 48 577 Small 88c0d0 true "sistema"
-text 48 613 Main aeb5c2 false "reiniciar y apagar: aquí no hay regla de logind"
-text 48 641 Main aeb5c2 false "ni de sudo"
+text 48 613 Main aeb5c2 false "no se puede reiniciar ni apagar: no hay regla de"
+text 48 641 Main aeb5c2 false "logind ni de sudo"
 fill 0 689 600 44 4c525e
 fill 0 689 3 44 88c0d0
 text 48 701 Main d8dee9 true "nuevo recordatorio"
@@ -6144,7 +6051,7 @@ text 111 70 Small d8dee9 false "filas"
 fill 24 96 552 1 4c525e
 sign 552 156 16 aeb5c2 opens
 text 48 154 Main d8dee9 false "Office laser"
-text 248 158 Small aeb5c2 false "default, ready"
+text 248 154 Main aeb5c2 false "default, ready"
 text 48 214 Small 88c0d0 true "temporizadores"
 text 48 250 Main d8dee9 false "cronómetro"
 text 48 310 Small 88c0d0 true "oscuros"
@@ -6164,8 +6071,8 @@ fill 108 394 12 12 f1fa8c
 text 130 390 Main d8dee9 false "dracula"
 text 48 450 Main aeb5c2 false "no se está reproduciendo nada"
 text 48 510 Small 88c0d0 true "sistema"
-text 48 546 Main aeb5c2 false "reiniciar y apagar: aquí no hay regla de logind"
-text 48 574 Main aeb5c2 false "ni de sudo"
+text 48 546 Main aeb5c2 false "no se puede reiniciar ni apagar: no hay regla de"
+text 48 574 Main aeb5c2 false "logind ni de sudo"
 text 48 634 Main d8dee9 false "nuevo recordatorio"
 text 48 694 Small 88c0d0 true "temporizadores"
 fill 0 718 600 44 4c525e
