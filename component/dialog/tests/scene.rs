@@ -479,6 +479,50 @@ fn the_cursor_is_as_wide_as_the_character_it_stands_on() {
     );
 }
 
+/// Full screen takes the frame (group six): home's list at the left with apps lit, the apps under their title and
+/// count, one row an app, the lit app's actions in the pane under its name; nothing lit, the pane is empty.
+#[test]
+fn full_screen_apps_take_the_frame_the_lit_apps_actions_in_the_pane() {
+    let mut a = apps();
+    let s = scene(&mut a, 1920.0, 1080.0);
+    assert!(
+        words(&s).iter().any(|w| w.0 == "apps" && w.3 == Size::Title && w.1 > 696.0),
+        "the page's title in the page"
+    );
+    assert_eq!(word(&s, "10 apps").2, Size::Lead, "its count under it, once: not on the path line");
+    assert_eq!(words(&s).iter().filter(|w| w.0 == "10 apps").count(), 1);
+    assert!(word(&s, "files").0 < 696.0, "home's list at the left");
+    assert!(word(&s, "bwatch").0 > 696.0, "the apps in the page");
+    a.down();
+    a.down(); // the heading, then its first app
+    let s = scene(&mut a, 1920.0, 1080.0);
+    assert!(word(&s, "open").0 > 1480.0, "the lit app's actions in the pane");
+    assert_eq!(words(&s).iter().filter(|w| w.0 == "bwatch").count(), 2, "its name over its actions too");
+    // turned: the page in its column, then the lit app's actions beside it
+    let s = scene(&mut a, 1200.0, 1920.0);
+    assert!(word(&s, "open").0 > 640.0, "the actions beside the page");
+    assert!(words(&s).iter().any(|w| w.0 == "bwatch" && w.1 < 640.0), "the page first");
+    assert!(fills(&s, ACCENT).iter().any(|f| f.0 == 640.0 && f.2 == 1.0), "the pane's rule");
+    let _ = std::fs::remove_dir_all(a.apps.path.parent().unwrap());
+}
+
+/// No app hidden: "hidden apps" is a fact, its value at the stop in the language (group six).
+#[test]
+fn hidden_apps_is_a_fact_with_none_hidden() {
+    let mut a = apps();
+    a.apps.spacing = spark_dialog::preferences::Spacing::None;
+    for _ in 0..30 {
+        a.down();
+    }
+    let s = scene(&mut a, 600.0, 800.0);
+    let (nx, ny, size, _) = word(&s, "hidden apps");
+    let (vx, vy, vsize, _) = word(&s, "none");
+    assert_eq!((nx, size), (48.0, Size::Main), "the name at row size");
+    assert_eq!((vx, vsize), (248.0, Size::Main), "the value at the stop, at row size");
+    assert!((ny - vy).abs() < 1.0);
+    let _ = std::fs::remove_dir_all(a.apps.path.parent().unwrap());
+}
+
 #[test]
 fn what_home_finds_wears_homes_rows_an_app_with_its_picture() {
     let mut a = apps();
@@ -488,14 +532,14 @@ fn what_home_finds_wears_homes_rows_an_app_with_its_picture() {
     assert_eq!(kind(&a), Kind::Home);
     let s = scene(&mut a, 600.0, 800.0);
     assert!(s.grid.is_none(), "the finds are drawn in pixels");
-    // the kind's heading, then the app: a row of one line, its picture before its name, what it is beside it
+    // the kind's heading, then the app: a row of one line, its picture in the gutter, what it is beside it
     let (hx, hy, size, bold) = word(&s, "apps");
     assert_eq!((hx, hy, size, bold), (48.0, 72.0 + 24.0 - M.sup, Size::Small, true));
     let (x, y, size, _) = word(&s, "foot");
     assert_eq!(
         (x, y, size),
-        (71.0, 72.0 + 36.0 + 28.0 - M.up, Size::Main),
-        "its picture from the margin, its name at 71"
+        (48.0, 72.0 + 36.0 + 28.0 - M.up, Size::Main),
+        "its picture in the gutter, its name in the column every page has (group six)"
     );
     assert_eq!(word(&s, "terminal").1, 72.0 + 36.0 + 28.0 - M.sup, "on the name's baseline");
     assert_eq!(s.hit(300.0, 72.0 + 36.0 + 10.0), Some(&Target::Pick(0)));
@@ -542,7 +586,7 @@ fn the_grid_keeps_its_rows_inside_the_frame_for_a_place_not_drawn_yet() {
 }
 
 #[test]
-fn apps_are_rows_of_two_lines_under_their_categories_named_small() {
+fn apps_are_rows_of_one_line_under_their_categories_named_small() {
     let mut a = apps();
     assert_eq!(kind(&a), Kind::Apps);
     let s = scene(&mut a, 600.0, 800.0);
@@ -553,8 +597,9 @@ fn apps_are_rows_of_two_lines_under_their_categories_named_small() {
     let (x, _, size, _) = word(&s, "10 apps");
     assert_eq!((x + 7.0 * M.sw, size), (576.0, Size::Small));
     assert!(fills(&s, LIT).contains(&(24.0, 96.0, 552.0, 1.0)), "the rule under it");
-    // v0.169: a category is 44 pixels, as a finger hits, its name small and bold in the accent with air over it, and no count stands
-    // beside it (the total is on the line that says where you are); an app is 56: its name over what it is
+    // a category is 44 pixels, its name small and bold in the accent with air over it, and no count stands beside it;
+    // an app is one row (group six): its tile in the gutter, its name in the one column, what it is at the stop in
+    // the size of every value, the row as tall as the apps' spacing says (rows: 56)
     assert_eq!(word(&s, "system"), (48.0, 97.0 + 32.0 - M.sup, Size::Small, true));
     assert!(
         !s.steps.iter().any(|st| matches!(st, Step::Text { text, .. } if text == "4")),
@@ -562,18 +607,21 @@ fn apps_are_rows_of_two_lines_under_their_categories_named_small() {
     );
     assert_eq!(
         word(&s, "bwatch"),
-        (71.0, 97.0 + 44.0 + 23.0 - M.up, Size::Main, false),
-        "its picture from the margin, its name at 71"
+        (48.0, 97.0 + 44.0 + 34.0 - M.up, Size::Main, false),
+        "its name in the column"
     );
-    assert_eq!(word(&s, "system monitor"), (71.0, 97.0 + 44.0 + 44.0 - M.sup, Size::Small, false));
-    assert_eq!(word(&s, "foot").1, 97.0 + 44.0 + 56.0 + 23.0 - M.up);
+    assert_eq!(word(&s, "b").0, 21.0, "its tile in the gutter, left of the name");
+    assert_eq!(
+        word(&s, "system monitor"),
+        (248.0, 97.0 + 44.0 + 34.0 - M.sup, Size::Small, false),
+        "at the stop"
+    );
+    assert_eq!(word(&s, "foot").1, 97.0 + 44.0 + 56.0 + 34.0 - M.up);
     assert_eq!(
         word(&s, "web"),
         (48.0, 97.0 + 44.0 + 4.0 * 56.0 + 12.0 + 32.0 - M.sup, Size::Small, true),
         "air over a group's name"
     );
-    // a description has the row's width: never cut by a column
-    word(&s, "application for managing and playing games on steam");
     // the list runs past its box, and no bar says so: nothing is drawn at its edge, and the fills reach it
     assert!(!fills(&s, LIT).iter().any(|f| f.2 == 3.0), "no scrollbar: {:?}", fills(&s, LIT));
     assert_eq!((s.lists.len(), s.lists[0].at.off), (1, 0.0));
@@ -697,7 +745,8 @@ fn right_goes_in_a_level_and_left_goes_back_one() {
 fn the_app_spacing_setting_sets_an_apps_row() {
     use spark_dialog::preferences::Spacing;
     let mut a = apps();
-    for (spacing, h) in [(Spacing::None, 44.0), (Spacing::Groups, 50.0), (Spacing::Rows, 56.0)] {
+    // group six: an app is a row as every page's; "groups" sets the groups apart, "rows" the rows too
+    for (spacing, h) in [(Spacing::None, 44.0), (Spacing::Groups, 44.0), (Spacing::Rows, 56.0)] {
         a.apps.spacing = spacing;
         let s = scene(&mut a, 600.0, 800.0);
         assert_eq!(word(&s, "foot").1 - word(&s, "bwatch").1, h, "{spacing:?}");
@@ -859,17 +908,22 @@ fn every_theme_list_is_a_page() {
         "other variant",
         "base colors",
         "accents",
-        "ANSI regular",
-        "ANSI bright",
+        "ansi regular",
+        "ansi bright",
     ] {
         word(&s, w);
     }
     assert!(word(&s, "ACCENT").0 > word(&s, "BG").0, "the accents in the second column");
-    // the other variant stands beside another theme's colors, in the second column, on the same line (v0.172): a
-    // row under it would push the last colors out of the window
+    // palette and the other variant are picks one under the other, the page's width, each with its value (group five)
     let (from, pair) = (word(&s, "another theme's colors"), word(&s, "other variant"));
-    assert_eq!(from.1, pair.1, "one line");
-    assert!(pair.0 > word(&s, "BG").0 + 200.0, "in the second column: {:?}", pair);
+    assert_eq!(from.0, pair.0, "one under the other");
+    assert!(pair.1 > from.1, "the variant under the palette: {from:?} {pair:?}");
+    let value = word(&s, "Catppuccin Latte");
+    assert!(
+        value.0 > pair.0 + 100.0 && (value.1 - pair.1).abs() < 12.0,
+        "the value on the variant's line: {value:?} {pair:?}"
+    );
+    assert!(word(&s, "BG").1 > pair.1, "the colors under both");
     // and each of the two takes its own click
     let picked = |x: f64, y: f64| match s.hit(x, y) {
         Some(spark_dialog::scene::Target::Pick(n)) => Some(*n),
@@ -1283,9 +1337,9 @@ fn settings_in_full_screen_are_home_the_list_and_the_lit_settings_page() {
 #[test]
 fn help_is_its_keys_by_group_and_its_group_beside_it_in_full_screen() {
     let mut a = home();
-    a.view = View::Help;
-    a.came_from = vec![View::Home];
-    // the tasks lead (#a4-help-rework): the first key's row lit, its group's keys beside it in full screen
+    a.view = View::HelpPart("keys".into());
+    a.came_from = vec![View::Home, View::Help];
+    // help / keys (group six): the first key's row lit
     let first_key = a
         .picks()
         .iter()
@@ -1294,19 +1348,30 @@ fn help_is_its_keys_by_group_and_its_group_beside_it_in_full_screen() {
     (a.in_list, a.sel) = (true, first_key);
     assert_eq!(kind(&a), Kind::Place);
     let s = scene(&mut a, 600.0, 800.0);
-    let _ = heading(&s, "general"); // the lit key's subject stands in view, the tasks above it scrolled past
+    let _ = heading(&s, "general"); // the lit key's subject stands in view
     let enter = words(&s).into_iter().find(|w| w.0 == "Enter").expect("the key of the first row");
     assert_eq!(enter.3, Size::Small);
     assert!(fills(&s, LIT).iter().any(|f| f.3 == 21.0 && f.1 < 700.0), "a box around a key in the list");
     let wide = scene(&mut a, 1920.0, 1080.0);
     let large: Vec<_> = words(&wide).into_iter().filter(|w| w.3 == Size::Title).map(|w| w.0).collect();
-    assert_eq!(large, ["help"], "help's name alone in large type");
+    assert_eq!(large, ["keys"], "the part's name alone in large type");
     assert!(
         words(&wide).iter().any(|w| w.0 == "Enter" && w.3 == Size::Small && w.1 < 1480.0),
         "the key in the list"
     );
+    assert!(words(&wide).iter().any(|w| w.0 == "keys" && w.1 < 696.0), "keys lit among help's parts");
+    // help itself: home's places at the left with help lit, its parts under its name, the lit part's rows beside
+    a.view = View::Help;
+    a.came_from = vec![View::Home];
+    (a.in_list, a.sel) = (true, 0);
+    let wide = scene(&mut a, 1920.0, 1080.0);
+    let large: Vec<_> = words(&wide).into_iter().filter(|w| w.3 == Size::Title).map(|w| w.0).collect();
+    assert_eq!(large, ["help"], "help's name alone in large type");
     assert!(words(&wide).iter().any(|w| w.0 == "help" && w.1 < 696.0), "help lit among home's places");
-    assert!(words(&wide).iter().any(|w| w.1 > 1480.0), "the lit key's page in the third column");
+    assert!(
+        words(&wide).iter().any(|w| w.0.starts_with("open an app") && w.1 > 1400.0),
+        "the lit part's tasks in the pane"
+    );
 }
 
 /// v0.169: the Calendar starts with today, its weekday small in the accent over its date in large type (the bar
@@ -1322,24 +1387,37 @@ fn the_calendar_is_today_large_and_the_months_side_by_side() {
     assert_eq!(kind(&a), Kind::Calendar);
     let s = scene(&mut a, 600.0, 800.0);
     assert!(!words(&s).iter().any(|w| w.0 == "19:21"), "no clock: the bar has the time");
-    assert_eq!(word(&s, "Saturday").2, Size::Small);
-    assert_eq!(word(&s, "21 November 2026").2, Size::Title3);
-    assert_eq!((word(&s, "November 2026").2, word(&s, "November 2026").3), (Size::Small, true));
+    assert_eq!(word(&s, "saturday").2, Size::Small);
+    assert_eq!(word(&s, "21 november 2026").2, Size::Title3);
+    assert!(
+        !words(&s).iter().any(|w| w.0 == "november 2026"),
+        "one month under the date, which says it (group six)"
+    );
     let today = words(&s).into_iter().find(|w| w.0 == "21" && w.4).expect("today, bold");
     assert!(fills(&s, ACCENT).iter().any(|f| f.1 > today.2 && f.3 == 2.0), "today underlined");
-    assert!(!words(&s).iter().any(|w| w.0 == "December 2026"), "one month at the start size");
+    assert!(!words(&s).iter().any(|w| w.0 == "december 2026"), "one month at the start size");
     // full screen (v0.174): the frame, the month large in the page, a week a line, today underlined; beside it a new
     // reminder and the months before and after
     let wide = scene(&mut a, 1920.0, 1080.0);
-    assert_eq!(word(&wide, "November 2026"), (792.0, 97.0 + 115.0 - M.big[2].1, Size::Title, false));
-    assert_eq!(word(&wide, "today, Saturday 21 November").2, Size::Lead);
-    assert!(!words(&wide).iter().any(|w| w.0 == "December 2026"), "one month, large");
+    assert_eq!(word(&wide, "november 2026"), (792.0, 97.0 + 115.0 - M.big[2].1, Size::Title, false));
+    assert_eq!(word(&wide, "today, saturday 21 november").2, Size::Lead);
+    assert!(!words(&wide).iter().any(|w| w.0 == "december 2026"), "one month, large");
     let today = words(&wide).into_iter().find(|w| w.0 == "21" && w.4).expect("today, bold");
     assert!(today.1 > 792.0 && today.1 < 1432.0, "in the page: {today:?}");
     assert!(fills(&wide, ACCENT).iter().any(|f| f.1 > today.2 && f.3 == 2.0), "today underlined");
-    for act in ["new reminder", "month before", "month after"] {
+    for act in ["previous month", "next month"] {
         assert_eq!(word(&wide, act).0, 1528.0, "{act} in the actions' column");
     }
+    assert!(
+        !words(&wide).iter().any(|w| w.0 == "new reminder" && w.1 >= 1528.0),
+        "new reminder is its row's, with F7 there"
+    );
+    // turned (group six): three months named side by side, and the actions beside the rows
+    let turned = scene(&mut a, 1200.0, 1920.0);
+    for month in ["november 2026", "december 2026", "january 2027"] {
+        assert_eq!(word(&turned, month).2, Size::Small, "{month}");
+    }
+    assert!(word(&turned, "previous month").0 > 600.0, "the actions beside the rows");
 }
 
 /// v0.169: a place's row is one line, as home's: its name, and what it holds now in a column beside it; no arrow.
@@ -1588,7 +1666,7 @@ fn a_click_on_a_row_of_the_details_never_acts_on_the_list_or_on_another_row() {
     a.apps.pending = None;
     a.apps.asked = Some("foot.desktop".into());
     let s = scene(&mut a, 1920.0, 1080.0);
-    let (x, y, ..) = word(&s, "read the details\u{2026}");
+    let (x, y, ..) = word(&s, "read the details again");
     assert_eq!(s.hit(x + 4.0, y + 8.0), Some(&Target::PaneRow(0)));
     let (x, y, ..) = word(&s, "open");
     assert_eq!(s.hit(x + 4.0, y + 8.0), Some(&Target::PaneRow(1)));
@@ -2048,7 +2126,7 @@ fn a_wide_window_shows_the_lit_file_in_large_type_beside_the_list() {
     let size = words(&s).into_iter().find(|w| w.0 == "size").expect("the size's word");
     let value = words(&s).into_iter().find(|w| w.0 == "1 KB" && w.3 == Size::Main).expect("its value");
     assert_eq!((size.1, size.3, value.1), (792.0, Size::Small, 792.0));
-    assert!(words(&s).iter().any(|w| w.0 == "changed" && w.2 == size.2 && w.1 > 792.0), "side by side");
+    assert!(words(&s).iter().any(|w| w.0 == "modified" && w.2 == size.2 && w.1 > 792.0), "side by side");
     // the picture at the corner under them, never in the middle of a box, and no box behind it
     assert_eq!(s.pictures.len(), 1);
     let p = &s.pictures[0];
@@ -2192,7 +2270,9 @@ fn a_files_actions_open_in_the_panel_and_what_it_shows_waits_for_view() {
     let names: Vec<_> = words(&s).into_iter().filter(|w| w.0 == "diagram.png").collect();
     assert!(names.iter().any(|w| w.1 >= 280.0 && w.4), "the name leads the panel, bold");
     assert!(names.iter().any(|w| w.1 < 280.0), "and stays whole in the list");
-    word(&s, "preview");
+    // the header's key says the action's own word (W20): one key, one name
+    assert!(words(&s).iter().filter(|w| w.0 == "view").count() >= 2, "the header and the action");
+    assert!(!words(&s).iter().any(|w| w.0 == "preview"));
     word(&s, "rename");
     let (x, ..) = word(&s, "open");
     assert!(x >= 280.0, "open is in the panel");
@@ -2565,7 +2645,8 @@ fn theme_list_stays_still_and_the_viewer_never_applies() {
     a.folder = Some((0, gallery.into(), spark_dialog::model::rows(&rows.to_string()).unwrap()));
     a.sel = 1;
     a.hint_key(HintKey::Open);
-    assert_eq!(a.view, View::Folder(0, "spark-shell://theme/rows/palette/harbor".into()));
+    // F4 opens no palette from the gallery: the terminal palette is a row of the work's page (group five)
+    assert_eq!(a.view, View::Folder(0, gallery.into()));
     assert!(!a.under_way());
 }
 
@@ -2604,15 +2685,15 @@ fn a_works_compositions_are_looked_at_large_and_never_applied() {
         "the lit composition is the poster"
     );
     assert!(
-        words(&s).iter().any(|w| w.0.trim() == "open"),
-        "Enter looks, it never applies: open, as every row that opens (line 099)"
+        words(&s).iter().any(|w| w.0.trim() == "view"),
+        "Enter looks, it never applies: view, F3's word (group five, the words file)"
     );
     assert!(!words(&s).iter().any(|w| w.0.trim() == "apply"));
     a.hint_key(HintKey::Open);
     assert_eq!(
         a.view,
-        View::Folder(0, "spark-shell://theme/rows/palette/nord".into()),
-        "F4 is the work's own palette"
+        View::Folder(0, folder.into()),
+        "F4 opens nothing here: the palette is a row of the work's page (group five)"
     );
     a.view = View::Folder(0, folder.into());
     a.folder = Some((0, folder.into(), spark_dialog::model::rows(&rows.to_string()).unwrap()));
@@ -2747,7 +2828,7 @@ fn a_place_in_full_screen_is_home_its_list_and_the_lit_rows_page_and_actions() {
         .expect("its name in the third column");
     assert_eq!(name.3, Size::Small, "small, in the accent");
     let size = words(&s).into_iter().find(|w| w.0 == "size").expect("its size");
-    assert!(words(&s).iter().any(|w| w.0 == "changed" && w.2 == size.2), "its facts side by side");
+    assert!(words(&s).iter().any(|w| w.0 == "modified" && w.2 == size.2), "its facts side by side");
     let flights = words(&s).into_iter().find(|w| w.0 == "Flights on 12 March.").expect("the note's text");
     assert!(flights.1 > 1480.0 && flights.3 == Size::Main);
     assert!(heading(&s, "To see").0 > 1480.0);
@@ -2768,43 +2849,6 @@ fn a_place_in_full_screen_is_home_its_list_and_the_lit_rows_page_and_actions() {
     // the window made narrow: the list alone, as it was
     let narrow = scene(&mut a, 600.0, 800.0);
     assert!(fills(&narrow, PANEL).is_empty() && !words(&narrow).iter().any(|w| w.3 == Size::Title));
-}
-
-/// v0.174.1: a row that picks a file (Picture or video) has a page in a wide window as every row does: what its
-/// tool does with the file in its provider's words, the picture in use under them, and choose on Enter at the right,
-/// as the key bar says it. Before, its page was its name alone and the actions said open.
-#[test]
-fn a_pick_rows_page_says_what_its_tool_does_and_shows_the_picture_in_use() {
-    let mut a = home();
-    let mut theme = Provider::new("theme");
-    theme.ready = true;
-    theme.tools = spark_dialog::model::tools(&json!({"tools": [{"name": "theme_wallpaper_picture", "title": "theme wallpaper picture PATH",
-        "description": "A picture or an MP4 video of yours as the wallpaper.", "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}}]}));
-    theme.rows = spark_dialog::model::rows(
-        &json!({"title": "Wallpaper and screens", "rows": [
-            {"id": "theme:wallpaper-picture", "sign": "opens", "text": "Picture or video", "group": "wallpaper", "columns": ["harbor.mp4"],
-             "children": "spark-shell://files/rows", "pick": {"tool": "theme_wallpaper_picture", "types": ["png", "mp4"]}, "preview": "/run/thumbs/yours-1-960.png"}
-        ]})
-        .to_string(),
-    )
-    .unwrap();
-    a.providers = vec![theme];
-    a.view = View::Section(0);
-    a.came_from = vec![View::Home];
-    a.wide = true;
-    (a.in_list, a.sel) = (true, 0);
-    let s = scene(&mut a, 1920.0, 1080.0);
-    assert!(
-        words(&s).iter().any(|w| w.0.starts_with("A picture or an MP4 video") && w.1 == 792.0),
-        "its tool's words in the page"
-    );
-    assert!(
-        s.pictures.iter().any(|p| p.x >= 780.0 && p.x < 1480.0),
-        "the picture in use in the page: {:?}",
-        s.pictures
-    );
-    let acts: Vec<String> = words(&s).into_iter().filter(|w| w.1 == 1528.0).map(|w| w.0).collect();
-    assert_eq!(acts.first().map(String::as_str), Some("choose"), "{acts:?}");
 }
 
 /// v0.176.3: a note's page in a wide window is its facts and its own lines, never the model's description of the
@@ -3823,7 +3867,7 @@ fn the_dialogs_own_switches_are_drawn_and_set_as_every_switch_is() {
         ["\u{25b0}\u{25b0}", "on"],
         "two cells and a word (line 046)"
     );
-    for (view, name) in [(View::Models, "answers"), (View::Talk, "talk")] {
+    for (view, name) in [(View::Connections, "answers"), (View::Connections, "talk")] {
         let mut a = home();
         a.pixels = true;
         a.view = view.clone();
@@ -3833,18 +3877,26 @@ fn the_dialogs_own_switches_are_drawn_and_set_as_every_switch_is() {
         let s = build(&a, &nord(), &m, 600.0, 760.0, &[]);
         assert_eq!(sides(&s, name), usual, "{name}");
         let state = |a: &App| {
-            if view == View::Models {
+            if name == "answers" {
                 a.model_on
             } else {
                 a.talk == spark_dialog::app::Talk::Click
             }
         };
         // the sides as the cells stand, off then on (line 046)
+        // spark's page: the switch's place among its picks
+        let k = a
+            .picks()
+            .iter()
+            .position(|it| {
+                matches!(it, spark_dialog::app::Item::ModelOpt if name == "answers") || matches!(it, spark_dialog::app::Item::TalkOpt if name == "talk")
+            })
+            .unwrap_or_else(|| panic!("{name} among {:?}", a.picks()));
         for (side, on) in [(0, false), (1, true), (1, true), (0, false)] {
-            a.option_at(0, side);
+            a.option_at(k, side);
             assert_eq!((state(&a), &a.view), (on, &view), "{name}: the side clicked, and the page stays");
         }
-        a.light(0);
+        a.light(k);
         a.enter();
         assert!(state(&a), "{name}: Enter turns it over");
     }
@@ -4091,4 +4143,152 @@ fn the_current_wallpaper_can_be_inspected_without_taking_focus_from_search() {
     assert_eq!(a.view, View::Section(0));
     assert!(!a.in_list);
     assert_eq!(a.sel, 0);
+}
+
+/// Files at full screen (group six): the lit item, a folder or a file, stands under its name in the page and its
+/// actions at the right without F9; turned, the list and then the item's sheet beside it at F9's own place.
+#[test]
+fn full_screen_and_turned_files_show_the_lit_item_and_its_actions_without_f9() {
+    for (w, h, page_x, acts_x) in [(1920.0, 1080.0, 792.0, 1480.0), (1200.0, 1920.0, 640.0, 640.0)] {
+        let mut a = files();
+        a.pane_fits = spark_dialog::scene::splits(&M, w);
+        a.wide = spark_dialog::scene::wide(&M, w);
+        a.tall2 = spark_dialog::scene::two_columns(&M, w);
+        for (sel, name) in [(1usize, "figures"), (3, "diagram.png")] {
+            (a.in_list, a.sel, a.list_keys) = (true, sel, true);
+            a.files_follow();
+            assert!(
+                a.files.pane && a.files.page == spark_dialog::files::Page::List,
+                "{w}: by itself, the list holding the keys"
+            );
+            let s = scene(&mut a, w, h);
+            assert!(
+                words(&s).iter().any(|x| x.0 == name && x.1 >= page_x),
+                "{w}: {name} under its name beside the list"
+            );
+            assert!(word(&s, "rename").0 >= acts_x, "{w}: its actions beside it");
+            assert!(words(&s).iter().any(|x| x.0 == name && x.1 < page_x), "{w}: the list whole");
+        }
+    }
+    // a window below two columns keeps the list alone until F9
+    let mut a = files();
+    (a.pane_fits, a.wide, a.tall2) = (true, false, false);
+    (a.in_list, a.sel, a.list_keys) = (true, 3, true);
+    a.files_follow();
+    assert!(!a.files.pane);
+}
+
+/// Group six, built (points 13 to 17): F1 opens help / keys under help; at full screen a key has no pane, so each
+/// task is said once; no foot line repeats the lit row; the more line counts a wrapped task once.
+#[test]
+fn help_keys_is_a_level_under_help_with_no_pane_and_no_foot_line() {
+    let mut a = home();
+    a.hint_key(HintKey::Help);
+    assert!(matches!(&a.view, View::HelpPart(k) if k == "keys"), "{:?}", a.view);
+    let path = a.path().expect("a path line");
+    assert_eq!((path.parent.as_str(), path.here.as_str()), ("help", "keys"));
+    (a.wide, a.wide3, a.pane_fits) = (true, true, true);
+    // lit in the list, as a person's arrow leaves it: the pane once said "open the selected row . Enter" again
+    a.in_list = true;
+    a.rest_light();
+    let s = scene(&mut a, 1920.0, 1080.0);
+    let said: Vec<String> = words(&s).into_iter().map(|w| w.0).collect();
+    let lit = said.iter().find(|w| w.as_str() == "open the selected row").cloned().expect("the lit task");
+    assert_eq!(said.iter().filter(|w| **w == lit).count(), 1, "the lit task once, no pane repeats it: {said:?}");
+    assert!(!said.iter().any(|w| w == "groups" || w.contains('\u{b7}')), "no pane, no foot line: {said:?}");
+    assert!(!said.iter().any(|w| w.contains('\u{2026}')), "no task cut: {said:?}");
+}
+
+/// Group six, built (point 9): an app's icon stands in the gutter left of its name: the icons' clip takes the
+/// window's width, so a picture there is whole.
+#[test]
+fn an_apps_icon_in_the_gutter_is_inside_the_icons_clip() {
+    let mut a = apps();
+    let s = scene(&mut a, 600.0, 800.0);
+    assert_eq!((s.icon_clip.0, s.icon_clip.2), (0.0, 600.0));
+}
+
+/// Group six, built (point 3), in v0.239's one form of a fact: a name too long for its column stands whole, never cut,
+/// and its value takes the line under it at the value column.
+#[test]
+fn a_facts_long_name_wraps_never_cut() {
+    let mut a = home();
+    a.view = View::Section(0);
+    let mut p = Provider::new("home");
+    p.ready = true;
+    p.rows = spark_dialog::model::rows(
+        &json!({"title":"home dialog","rows":[
+            {"id":"home:meaning","text":"search by what it means across every page","columns":["needs spark"],"kind":"fact","muted":true},
+            {"id":"home:other","text":"attach","columns":["needs spark"],"kind":"fact","muted":true},
+            {"id":"home:clip","text":"clipboard history","switch":{"on":true,"turn_on":{"name":"home_set","arguments":{}},"turn_off":{"name":"home_set","arguments":{}}}}
+        ]})
+        .to_string(),
+    )
+    .unwrap();
+    a.providers = vec![p];
+    a.rest_light();
+    let s = scene(&mut a, 600.0, 800.0);
+    let ws = words(&s);
+    assert!(!ws.iter().any(|w| w.0.contains('\u{2026}')), "{ws:?}");
+    let name = ws.iter().find(|w| w.0 == "search by what it means across every page").expect("the name whole");
+    let value = ws.iter().find(|w| w.0 == "needs spark").expect("its value");
+    assert!(value.2 > name.2, "the value under the name: {name:?} {value:?}");
+}
+
+/// Group six, built (point 1): a typed value stands at the stop as every value does, in the row's size, with no
+/// chevron: Enter asks for it.
+#[test]
+fn a_typed_value_stands_at_the_stop() {
+    let mut a = home();
+    a.view = View::Section(0);
+    let mut p = Provider::new("home");
+    p.ready = true;
+    p.rows = spark_dialog::model::rows(
+        &json!({"title":"home dialog","rows":[
+            {"id":"home:row:attach","text":"attach","switch":{"on":true,"turn_on":{"name":"home_attach","arguments":{}},"turn_off":{"name":"home_attach","arguments":{}}}},
+            {"id":"home:row:types","text":"file types","columns":["txt md"],"end":true,"row_kind":"text","tool":{"name":"home_types","arguments":{},"ask":["types"]}}
+        ]})
+        .to_string(),
+    )
+    .unwrap();
+    a.providers = vec![p];
+    a.rest_light();
+    let s = scene(&mut a, 600.0, 800.0);
+    let on = word(&s, "on");
+    let types = word(&s, "txt md");
+    assert_eq!(types.2, on.2, "the value in the row's size");
+    assert!(types.0 < 400.0, "at the stop, not the row's end: {types:?} {on:?}");
+}
+
+/// Group six, built (the designer, landscape): the day lit under the month reads as the list beside it does, the
+/// reminder's name in full ink and its time muted at the row's size, never the time first in full ink.
+#[test]
+fn the_days_line_reads_as_the_list_name_then_time() {
+    let mut a = home();
+    let r = |date: &str, sign: &str, text: &str, when: &str| json!({"id": format!("r:{}:{}", date, text.len()), "sign": sign, "text": text, "tool": {"name": "reminder_show", "arguments": {}}, "columns": [when], "group": "reminders", "date": date});
+    let mut p = Provider::new("reminders");
+    p.ready = true;
+    p.rows = spark_dialog::model::rows(
+        &json!({"title": "reminders", "rows": [
+            r("2026-10-18", "dot", "call the dentist", "17:00"),
+            r("2026-10-19", "ring", "water the plants", "18:00")
+        ]})
+        .to_string(),
+    )
+    .unwrap();
+    a.providers = vec![p];
+    a.view = View::Dest(spark_dialog::app::CALENDAR_DEST);
+    a.came_from = vec![View::Home];
+    a.today = Some((2026, 10, 18));
+    (a.in_list, a.sel) = (true, 0);
+    let s = scene(&mut a, 1920.0, 1080.0);
+    let ws = words(&s);
+    let in_page = |t: &str| ws.iter().find(|w| w.0 == t && w.1 > 700.0 && w.1 < 1480.0).cloned();
+    let name = in_page("call the dentist").unwrap_or_else(|| panic!("the day's reminder: {ws:?}"));
+    let time = in_page("17:00").expect("its time");
+    let list_name = ws.iter().find(|w| w.0 == "water the plants" && w.1 < 700.0).expect("a name in the list");
+    let list_time = ws.iter().find(|w| w.0 == "18:00" && w.1 < 700.0).expect("a time in the list");
+    assert!(name.1 < time.1, "the name first: {name:?} {time:?}");
+    assert_eq!((name.4, name.3), (list_name.4, list_name.3), "the name in the list's ink");
+    assert_eq!((time.4, time.3), (list_time.4, list_time.3), "the time muted, as the list's");
 }

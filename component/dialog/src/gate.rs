@@ -532,6 +532,7 @@ mod tests {
             wide: None,
             value: None,
             line: None,
+            at: None,
             front: false,
             muted: false,
             end: false,
@@ -556,6 +557,7 @@ mod tests {
                 short: vec![],
                 look_back: None,
                 told: None,
+                opens_on: None,
             },
         )
     }
@@ -955,6 +957,7 @@ mod path_tests {
                 wide: None,
                 value: None,
                 line: None,
+                at: None,
                 front: false,
                 muted: false,
                 end: false,
@@ -970,6 +973,7 @@ mod path_tests {
             short: vec![],
             look_back: None,
             told: None,
+            opens_on: None,
         };
         let step_with = |p: &str, to: &str| Call {
             name: "files_move".into(),

@@ -1198,6 +1198,7 @@ fn main() {
                     app.pane_fits = scene::splits(&m, window_px.0);
                     app.wide = scene::wide(&m, window_px.0);
                     app.wide3 = scene::wide3(&m, window_px.0);
+                    app.tall2 = scene::two_columns(&m, window_px.0);
                     // a typeface's specimen: its family asked of the window once, before the frame that draws it
                     for family in app.faces_wanted() {
                         let width = w.face(&family);

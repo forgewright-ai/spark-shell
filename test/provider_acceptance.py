@@ -338,18 +338,20 @@ while :; do sleep 1; done
         def rows(i):
             self.assertIn("result", replies[i], replies[i])
             return json.loads(replies[i]["result"]["contents"][0]["text"])["rows"]
-        self.assertEqual([r["text"] for r in rows(1)], ["none","colors","theme's own"])
+        # one flat list (group five): none, the theme's own, then the approved palettes; the lists it opened are gone
+        self.assertEqual([r["text"] for r in rows(1)][:2], ["none","theme's own"])
         self.assertEqual(rows(1)[0]["sign"],"check")
-        own = rows(1)[2]   # the theme worn: one step, no second list
+        own = rows(1)[1]   # the theme worn: one step, no second list
         self.assertNotIn("children", own)
         self.assertEqual(own["sign"], "blank")
         self.assertEqual(own["columns"], ["solarized-light"])
         self.assertEqual(own["page"], "spark-shell://theme/device/own.solarized-light")
         self.assertEqual(own["tool"], {"name":"theme_device","arguments":{"name":"own.solarized-light","expected":hashlib.sha256(b"").hexdigest()}})
-        choices = rows(2)
+        choices = rows(1)[2:]
         self.assertEqual(len(choices),16)
-        self.assertTrue(all(r["tool"]["name"]=="theme_device" for r in choices))
+        self.assertTrue(all(r["tool"]["name"]=="theme_device" and r["group"]=="colors" for r in choices))
         self.assertIn("colors.nord", [r["tool"]["arguments"]["name"] for r in choices])
+        self.assertIn("error", replies[2])
         self.assertIn("error", replies[3])
         self.assertTrue(all(r["tool"]["name"]=="theme_colors" for r in rows(4)))
         self.assertIn("result", replies[5], replies[5])
@@ -380,7 +382,7 @@ while :; do sleep 1; done
         for worn, stored in (("solarized-light", "own.solarized-light"), ("core-dracula", "own.core-dracula"),
                              ("atlas-awakening", "own.atlas-awakening"), ("nightswim", "own.nightswim"), ("mine", "own.mine")):
             config.write_text(f"THEME={worn}\n")
-            own = self.device_rows()[0][2]
+            own = self.device_rows()[0][1]
             self.assertEqual(own["text"], "theme's own")
             self.assertNotIn("children", own, worn)   # no list behind it
             self.assertNotEqual(own["sign"], "opens", worn)   # no >
@@ -388,7 +390,7 @@ while :; do sleep 1; done
             self.assertEqual(own["page"], "spark-shell://theme/device/" + stored)
             self.assertEqual(own["tool"], {"name":"theme_device","arguments":{"name":stored,"expected":empty}})
         config.write_text("THEME=none\n")   # no theme worn: the row says why it cannot act, as a muted row does
-        own = self.device_rows()[0][2]
+        own = self.device_rows()[0][1]
         self.assertEqual((own.get("muted"), own["columns"], own.get("tool")), (True, ["wear a theme first"], None))
         rows, replies = self.device_rows(rpc(2, "resources/read", uri="spark-shell://theme/rows/device/theme"))
         self.assertIn("error", replies[2])   # the list that row opened is gone
@@ -402,7 +404,7 @@ while :; do sleep 1; done
         colors = "2e3440 d8dee9 88c0d0 4c566a bf616a a3be8c ebcb8b 3d434f 4c525e 4f626f aeb5c2"
         (machine / "appearance").write_text(f"theme.nord {colors} {sha}\n")
         config.write_text("THEME=dracula\n")   # worn later: the machine keeps nord until the row is picked again
-        own = self.device_rows()[0][2]
+        own = self.device_rows()[0][1]
         self.assertEqual((own["sign"], own["columns"], own["tool"]["arguments"]["name"]), ("check", ["nord"], "own.dracula"))
 
     def test_device_refuses_a_person_who_is_not_an_administrator(self):
@@ -446,8 +448,9 @@ while :; do sleep 1; done
             return json.loads(replies[i]["contents"][0]["text"])["rows"][0]
         self.assertFalse(action(1)["quiet"])   # the in-place setter would suppress the receipt
         self.assertEqual(replies[2]["structuredContent"]["receipt"], "desktop updated. system unchanged")
-        self.assertEqual(action(3)["sign"], "check")
-        self.assertTrue(action(3)["quiet"])
+        # worn now, the page has no apply (group five): its first row is the terminal palette, its kind says in use
+        self.assertEqual(action(3)["id"], "theme:terminal-palette")
+        self.assertTrue(action(3)["line"].endswith("in use"))
         self.assertIn("THEME=tokyonight-night", config.read_text().splitlines())
         self.assertEqual(machine.read_text(), "previous machine selection\n")
 
@@ -513,6 +516,10 @@ while :; do sleep 1; done
                          "the first two sections are a pair: eight dark works, eight light")
         for parts, card in zip(names, cards):
             self.assertEqual(card["title"], title(parts[0], parts[-1]))
+            if parts[-1] == "nord":   # the theme worn has no apply (group five): its poster is the terminal palette's row
+                self.assertEqual(card["rows"][0]["id"], "theme:terminal-palette")
+                self.assertFalse([r for r in card["rows"] if r["id"].startswith("theme:apply:")])
+                continue
             self.assertEqual(card["rows"][0]["tool"],
                              {"name": "theme_palette", "arguments": {"name": parts[-1]}})
         invalid = self.provider("theme", rpc(1, "resources/read", uri=base + "/collection/permanent/missing"))
@@ -735,10 +742,12 @@ wait $!
         reply = self.provider("theme", *req)
         detail, colors, formats = [json.loads(reply[i]["result"]["contents"][0]["text"])["rows"] for i in (1, 2, 3)]
         self.assertEqual(detail[1]["children"], req[1]["params"]["uri"])
-        self.assertEqual(colors[0]["columns"], ["Amber Drizzle (handpicked)"])
-        self.assertEqual(colors[1]["children"], req[2]["params"]["uri"])
-        self.assertEqual(len(colors[2:]), 20)
-        self.assertEqual([r["swatch"] for r in colors[2:]], [r["columns"][0] for r in colors[2:]])
+        self.assertEqual(detail[1]["columns"], ["custom"])   # its colors handpicked: the terminal palette says where they come from (group five)
+        # no reference row: export first, its five formats in its own steps as the exports page lists them (group five)
+        self.assertEqual([c["arguments"] for c in colors[0]["more"]], [r["tool"]["arguments"] for r in formats])
+        self.assertEqual([c["said"] for c in colors[0]["more"]], [r["text"] for r in formats])
+        self.assertEqual(len(colors[1:]), 20)
+        self.assertEqual([r["swatch"] for r in colors[1:]], [r["columns"][0] for r in colors[1:]])
         self.assertEqual((self.home/"clipboard").read_text(), colors[-1]["swatch"])
         self.assertEqual([r["tool"]["arguments"]["format"] for r in formats], ["env","foot","kitty","ghostty","alacritty"])
         self.assertFalse(reply[5]["result"]["isError"])
@@ -797,13 +806,13 @@ wait $!
                                 *[q for i, work in enumerate(works) for q in looked(2 + 3 * i, work[0])])
         self.assertEqual([(r["id"], r["text"], r["line"]) for r in text(replies[1])["rows"]],
                          [("theme:entry:" + work[0], work[1], "cinematic illustration \u00b7 dark") for work in works], "each by its title")
-        for i, (_, work_title, moves, opens) in enumerate(works):
+        for i, (_, work_title, _moves, opens) in enumerate(works):
             detail, portrait, panels = [text(replies[2 + 3 * i + n]) for n in range(3)]
             facts = {r["id"]: (r.get("columns") or [None])[0] for r in detail["rows"]}
-            # the page says what it is on its poster (apply's line), and what it includes where it sets it: the wallpaper by
-            # its role, moving where its picture has a loop (none on a Mac, which has no desktop), the dialog's motion its own
-            wall = None if sys.platform == "darwin" else "landscape 1" + (", moving" if moves.startswith("moves") else "")
-            self.assertEqual((detail["title"], detail["rows"][0]["line"], facts.get("theme:detail:wallpaper"), facts["theme:detail:motion"]),
+            # the page says what it is on its poster (apply's line), and what it includes where it sets it; its wallpaper is a
+            # link by its role (none on a Mac, which has no desktop), the dialog's motion its own
+            wall = None if sys.platform == "darwin" else "landscape 1"
+            self.assertEqual((detail["title"], detail["rows"][0]["line"], facts.get("theme:compositions"), facts["theme:detail:motion"]),
                              (work_title, "cinematic illustration \u00b7 dark", wall, "its own" if opens == "own" else opens))
             self.assertFalse([r for r in detail["rows"] if (r.get("columns") or [""])[0] == "keep current"], "nothing a theme leaves alone is listed")
             self.assertEqual((portrait["facts"][0], panels["facts"][0]), ("its own portrait", "2 panels, left to right"))
@@ -843,7 +852,8 @@ wait $!
             self.assertEqual(compositions[0]["children"], base + "/core-tokyonight-day/art")
         # every theme is three pictures (the owner's rule): the drawing's own portrait and its second landscape
         self.assertEqual([r["id"] for r in art["rows"]], ["theme:art:landscape", "theme:art:portrait", "theme:art:panels-2"])
-        self.assertEqual([r["columns"] for r in art["rows"]], [["landscape"], ["its own composition"], ["its second landscape"]])
+        self.assertEqual([(r["text"], r.get("columns")) for r in art["rows"]],
+                         [("landscape screen", None), ("portrait screen", None), ("two screens", None)])   # no values or chips (group five)
         self.assertTrue(all(not r.get("tool") and not r.get("look") and r["page"].startswith("spark-shell://theme/preview/core-tokyonight-day")
                             for r in art["rows"]))
         self.assertEqual(portrait["facts"][0], "the illustration drawn for a portrait screen")
@@ -874,7 +884,7 @@ wait $!
             json.loads(replies[i]["result"]["contents"][0]["text"]) for i in range(1, 5)]
         self.assertEqual(len({r.get("group") for r in gallery["rows"]}), 7, "exhibitions online, Cinematic Worlds, five sections")
         self.assertEqual(room["title"], "Chromatic Nocturnes")
-        selected = next(r for r in room["rows"] if r["sign"] == "check")
+        selected = next(r for r in room["rows"] if r["sign"] == "dot")   # the theme worn carries the dot (group five)
         self.assertEqual((selected["text"], selected["children"]), ("dracula", base + "/first-dracula"))
         for card, expected in ((dracula, "sun"), (ring, "flight")):
             motion = next(r for r in card["rows"] if r["id"] == "theme:detail:motion")
@@ -4649,7 +4659,8 @@ class ArchiveJobs(unittest.TestCase):
             while written() < 1500 and time.monotonic() < end:
                 time.sleep(0.005)
             pid = int((self.jobs / (job + ".pid")).read_text().split("\t")[0])
-            writing = 0 < written() < 20000 and json.loads((self.jobs / (job + ".json")).read_text())["state"] == "running"
+            found = written()
+            writing = 0 < found < 20000 and json.loads((self.jobs / (job + ".json")).read_text())["state"] == "running"
             if writing:
                 os.killpg(pid, signal.SIGTERM)
                 time.sleep(0.002 * (round_ + 1))   # the second lands as the first's cleanup runs: 2 to 20 ms after (two at once merge into one)
@@ -4659,11 +4670,18 @@ class ArchiveJobs(unittest.TestCase):
                     pass   # it had ended already
             # ended as the product sees it: its lock free; and its process gone or a zombie, since a container's PID 1,
             # which the job goes to once its starter's shell exits, reaps nothing (ci-containers-reap-nothing)
-            end = time.monotonic() + 30
-            while time.monotonic() < end and not (engine.alive(str(self.jobs), job) is None and self.gone(pid)):
+            asked = time.monotonic()
+            left = [written()]   # the files in its work folder, now and each 5 s: down it cleans up, up it is deaf, still it is held
+            while time.monotonic() < asked + 30 and not (engine.alive(str(self.jobs), job) is None and self.gone(pid)):
+                if time.monotonic() > asked + 5 * len(left):
+                    left.append(written())
                 time.sleep(0.02)
             if not (engine.alive(str(self.jobs), job) is None and self.gone(pid)):
-                self.fail("round %d: the job is still running" % round_)
+                # what it was doing: once in CI, 2026-12-26 (job 160788840766), and the line said none of this
+                rec = json.loads((self.jobs / (job + ".json")).read_text())
+                self.fail("round %d: the job is still running 30 s after %s with %d files written; its record %s, %s of %s; files there right after, each 5 s and now %s; its lock %s; %s" % (
+                    round_, "two stops" if writing else "NO stop was sent (it was not mid-write)", found, rec["state"], rec.get("done"), rec.get("total"), left + [written()],
+                    "held" if engine.held(str(self.jobs), job) else "free", self.doing(pid)))
             rec = json.loads((self.jobs / (job + ".json")).read_text())
             if rec["state"] == "done":   # the job won: its folder goes, and the round is done again
                 redone += 1
@@ -4722,6 +4740,26 @@ class ArchiveJobs(unittest.TestCase):
              "    def handler(*a): Ends(*a)\n"
              "    return handler\n"
              "signal.signal = lambda n, do: plain(n, dropping(do) if callable(do) and n == signal.SIGTERM else do)\n")
+
+    @staticmethod
+    def doing(pid):
+        """What a process is at, from /proc: its state, where it sleeps, its processor time, its pending and caught signals,
+        and the machine's load. Never its arguments. Without /proc, its state alone."""
+        said = []
+        for name, keep in (("status", ("State", "Threads", "SigPnd", "ShdPnd", "SigBlk", "SigCgt")), ("wchan", None), ("stat", None)):
+            try:
+                text = Path("/proc/%d/%s" % (pid, name)).read_text(errors="replace")
+            except OSError:
+                continue
+            if keep:
+                said += [" ".join(line.split()) for line in text.splitlines() if line.split(":")[0] in keep]
+            elif name == "stat":
+                said.append("cpu ticks %s+%s" % tuple(text.rsplit(") ", 1)[1].split()[11:13]))
+            else:
+                said.append("wchan %s" % text)
+        if not said:
+            said = ["ps " + subprocess.run(["ps", "-o", "stat=,time=", "-p", str(pid)], capture_output=True, text=True, timeout=10).stdout.strip()]
+        return ", ".join(said + ["load %.1f %.1f" % os.getloadavg()[:2]])
 
     def stopped(self, test, kind, name, args, folder, more="", ready=None):
         """A job of KIND stopped twice while it works: it ends stopped, and FOLDER holds what it held."""

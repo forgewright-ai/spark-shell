@@ -2046,6 +2046,27 @@ fn open_models(app: &mut App) {
     assert_eq!(app.view, View::Models);
 }
 
+/// The reviewer's ask on group six: a computer that uses another spark server is asked in the catalog's words too,
+/// the server named where the local question names this computer's spark.
+#[test]
+fn a_model_picked_for_another_server_is_asked_in_the_catalogs_words() {
+    let (mut app, _rx, _c, _r) = started();
+    app.cfg.model = true;
+    app.helper(
+        spark_dialog::app::Helper::Models,
+        Ok("gemma\trepo\t1\t1\tx\tline\t-\tserving\nqwen\trepo\t1\t1\tx\tline\t-\tdownloaded\n".into()),
+    );
+    app.server = Some("box".into());
+    open_models(&mut app);
+    let k = app.picks().iter().position(|i| *i == Item::Model(1)).unwrap();
+    app.in_list = true;
+    app.sel = k;
+    app.enter();
+    assert_eq!(app.mode, Mode::Apply("qwen".into()));
+    let said = &app.reply.as_ref().unwrap().text;
+    assert!(said.contains("use qwen instead of gemma? the model restarts for everyone on box"), "{said:?}");
+}
+
 #[test]
 fn a_model_picked_is_reviewed_first_and_the_draft_waits() {
     let (mut app, _rx, _c, _r) = started();
@@ -2068,7 +2089,12 @@ fn a_model_picked_is_reviewed_first_and_the_draft_waits() {
     app.sel = k;
     app.enter();
     assert_eq!(app.mode, Mode::Apply("qwen".into()), "browsing changed nothing; picking asks");
-    assert!(app.reply.as_ref().unwrap().text.contains("every client of this computer's spark"));
+    assert!(app
+        .reply
+        .as_ref()
+        .unwrap()
+        .text
+        .contains("use qwen? the model restarts for everyone on this computer's spark"));
     assert!(!app.jobs.iter().any(|j| matches!(j, Job::Run(spark_dialog::app::Helper::ModelSet, _))));
     app.escape();
     assert_eq!(app.input, "half a thought", "Esc keeps the model and the draft");
@@ -3217,14 +3243,14 @@ fn right_on_a_row_opens_its_steps_in_the_providers_words_and_enter_runs_one() {
             "copy",
             "move",
             "copy path",
-            "trash",
+            "move to trash",
             "select",
             "select all",
             "show the first lines",
             "new folder",
             "open in the system file manager",
-            "second pane",
-            "full name",
+            "split pane",
+            "show full name",
             "widen names"
         ]
     );
@@ -5600,19 +5626,18 @@ fn the_new_key_does_the_row_that_wears_it_and_help_starts_with_the_page() {
     app.hint_key(HintKey::New);
     assert!(pump(&mut app, &rx, |a| a.running.is_none() && !seen.lock().unwrap().is_empty()));
     assert_eq!(seen.lock().unwrap()[0]["name"], "notes_new", "F7 made a note from the list's other row");
-    // F1 from the calendar: its keys first; F1 again goes back
+    // F1 from the calendar: help / keys, its keys first; F1 again goes back
     app.view = View::Dest(CALENDAR_DEST);
     app.hint_key(HintKey::Help);
-    assert_eq!(app.view, View::Help);
+    assert_eq!(app.view, View::HelpPart("keys".into()));
     let items = app.list_items();
     assert_eq!(
-        items[..3],
+        items[..2],
         [
-            Item::Heading("this page".into()),
-            Item::Note("the month and your reminders".into()),
+            Item::Heading("calendar".into()),
             Item::Key("new reminder".into(), "F7".into(), Some(spark_dialog::help::Go::Calendar))
         ],
-        "this page leads: what it is for, then its keys (#a4-help)"
+        "the page's own keys lead (group six)"
     );
     app.hint_key(HintKey::Help);
     assert_eq!(app.view, View::Dest(CALENDAR_DEST), "F1 again goes back");

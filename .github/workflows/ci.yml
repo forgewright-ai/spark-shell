@@ -35,9 +35,10 @@ on:
 permissions:
   contents: read
 # a newer push to the same branch or pull request cancels the older run;
-# main keeps every run
+# main keeps every run. A run started by hand is apart: on the commit just
+# pushed it cancelled the push's, whose red "green" then held the merge
 concurrency:
-  group: ci-${{ github.head_ref || github.ref }}
+  group: ci-${{ github.event_name == 'workflow_dispatch' && 'by-hand-' || '' }}${{ github.head_ref || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 # Docker Hub's images through mirror.gcr.io, its pull-through copy: a digest names the same bytes there, and
 # Docker Hub refused GitHub's anonymous pulls with 429 on 2026-12-16, every container job red for hours
@@ -237,6 +238,8 @@ jobs:
         run: python3 -I test/pin_round.py
       - name: what CI ran on a commit is read right (test/ran.py's own cases)
         run: python3 -I test/ran.py
+      - name: every line this file looks for in a proof's log is one a test prints
+        run: python3 -I test/ci_names.py
       - name: a command run by test/held.py finds a pipe at 8, 9 and 12 (its own case)
         run: python3 -I test/held.py
       - name: no redirection after its file's open, no descriptor of 10 or more, in any sh file (#93)
@@ -282,7 +285,7 @@ jobs:
         # from, and one 403 from it failed the touch row's update (2026-12-12, run 48944201894, green on the rerun)
         run: |
           sudo find /etc/apt/sources.list.d -type f ! -name ubuntu.sources -delete
-          sudo apt-get -o Acquire::Retries=3 update -qq >/dev/null && apt-cache show $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p;' distro/debian.env) >/dev/null
+          sudo apt-get -o Acquire::Retries=3 update -qq >/dev/null && apt-cache show $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p; s/^PKG_DISCOVERY=//p;' distro/debian.env) >/dev/null
       - name: the last release of v0.236, which the suite updates from
         # its tag alone, one commit deep, and held to its commit before a line of it runs: a tag that moved stops here.
         # This row alone has it; the others run the suite's stand-in of that update, and each case says which it was
@@ -339,6 +342,7 @@ jobs:
           python3 -I test/several.py 4 <<'TESTS'
           python3 -I test/display_test.py
           python3 -I test/steps_test.py -v   # the first-hour steps, each case by name; about 2 minutes
+          python3 -I test/package_step_test.py -v   # the package step: each case by name
           python3 -I test/network_controls_test.py
           python3 -I test/sound_test.py
           python3 -I test/home_controls_test.py
@@ -419,7 +423,7 @@ jobs:
         with:
           persist-credentials: false
       - name: every package name of distro/debian.env exists on Debian (nothing installed)
-        run: apt-cache show $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p;' distro/debian.env) >/dev/null
+        run: apt-cache show $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p; s/^PKG_DISCOVERY=//p;' distro/debian.env) >/dev/null
       - name: the suite in a throwaway HOME, its half of the parts
         env:
           PARTS: ${{ matrix.parts }}
@@ -467,7 +471,7 @@ jobs:
         with:
           persist-credentials: false
       - name: every package name of distro/debian.env exists on Ubuntu 26.04 (nothing installed)
-        run: apt-cache show $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p;' distro/debian.env) >/dev/null
+        run: apt-cache show $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p; s/^PKG_DISCOVERY=//p;' distro/debian.env) >/dev/null
       - name: the suite in a throwaway HOME, its share of the parts
         env:
           PARTS: ${{ matrix.parts }}
@@ -508,7 +512,7 @@ jobs:
         with:
           persist-credentials: false
       - name: every package name of distro/arch.env exists on Arch (nothing installed)
-        run: pacman -Sp --needed $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p;' distro/arch.env) >/dev/null
+        run: pacman -Sp --needed $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p; s/^PKG_DISCOVERY=//p;' distro/arch.env) >/dev/null
       - name: the suite in a throwaway HOME, its share of the parts
         env:
           PARTS: ${{ matrix.parts }}
@@ -560,7 +564,7 @@ jobs:
         with:
           persist-credentials: false
       - name: every package name of distro/void.env exists on Void (nothing installed)
-        run: for p in $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p;' distro/void.env); do xbps-query -R "$p" >/dev/null || { echo "no package $p"; exit 1; }; done
+        run: for p in $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p; s/^PKG_DISCOVERY=//p;' distro/void.env); do xbps-query -R "$p" >/dev/null || { echo "no package $p"; exit 1; }; done
       - name: the suite in a throwaway HOME, its half of the parts
         env:
           PARTS: ${{ matrix.parts }}
@@ -605,7 +609,7 @@ jobs:
         with:
           persist-credentials: false
       - name: every package name of distro/fedora.env exists on Fedora (nothing installed)
-        run: for p in $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p;' distro/fedora.env); do dnf -q repoquery --whatprovides "$p" 2>/dev/null | grep -q . || { echo "no package $p"; exit 1; }; done
+        run: for p in $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p; s/^PKG_DISCOVERY=//p;' distro/fedora.env); do dnf -q repoquery --whatprovides "$p" 2>/dev/null | grep -q . || { echo "no package $p"; exit 1; }; done
       - name: the suite in a throwaway HOME, its share of the parts
         env:
           PARTS: ${{ matrix.parts }}
@@ -665,7 +669,7 @@ jobs:
         with:
           persist-credentials: false
       - name: every package name of distro/opensuse.env exists on Tumbleweed (nothing installed)
-        run: for p in $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p;' distro/opensuse.env); do zypper --non-interactive --no-refresh search --match-exact --provides "$p" >/dev/null 2>&1 || { echo "no package $p"; exit 1; }; done
+        run: for p in $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_WIFI=//p; s/^PKG_PRINTING=//p; s/^PKG_DISCOVERY=//p;' distro/opensuse.env); do zypper --non-interactive --no-refresh search --match-exact --provides "$p" >/dev/null 2>&1 || { echo "no package $p"; exit 1; }; done
       - name: the suite in a throwaway HOME, its share of the parts
         env:
           PARTS: ${{ matrix.parts }}
@@ -847,6 +851,8 @@ jobs:
             ada "SPARK_SHELL_FENCE=ci REPO='$GITHUB_WORKSPACE' SWAY_NOCAP=/opt/nocap sh /tmp/desktop_proof.sh"
             # the pad on this family's sway: windows on the pad by the keys, a click and Super+minus bring them back, the bar's block, hide
             ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_WINPAD='$GITHUB_WORKSPACE/winpad-build/spark-winpad' python3 -I '$GITHUB_WORKSPACE/test/winpad_desktop_proof.py' \$HOME/proof/pad"
+            # the package step's band: a program's own title never reaches it (test/band_desktop_proof.py)
+            ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_WINPAD='$GITHUB_WORKSPACE/winpad-build/spark-winpad' python3 -I '$GITHUB_WORKSPACE/test/band_desktop_proof.py'"
             # the voice on this family's sway: a stand-in engine's words typed into a terminal at its prompt, the mic on its band and the meter at the band's right end
             chmod 755 ear-build/spark-ear; ear-build/spark-ear --version
             ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_WINPAD='$GITHUB_WORKSPACE/winpad-build/spark-winpad' python3 -I '$GITHUB_WORKSPACE/test/voice_desktop_proof.py' \$HOME/proof/voice"
@@ -1073,7 +1079,7 @@ jobs:
           done
           # a Right the bar did not see after the touchscreen went is a stop, with what the bar and sway said then
           if grep -E "^keys: (at the miss|Right resent|.* not counted by the bar|.* counted, not acted on)" "$RUNNER_TEMP/touch-bar.log"; then echo "touch: a key went unseen after the touchscreen went"; exit 1; fi
-          for line in "a tap on a task row of Help opens its page" "a tap on the key bar's back chip comes back to Help"; do
+          for line in "a tap on a row of Help opens it" "a tap on the key bar's back chip comes back to Help"; do
             grep -qF "ok   $line" "$RUNNER_TEMP/touch-dialog.log" || { echo "touch: the dialog's touch steps did not run: $line"; exit 1; }
           done
           echo "touch: counted on ubuntu-24.04, $(sway --version)" | tee -a "$GITHUB_STEP_SUMMARY"

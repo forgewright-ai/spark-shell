@@ -380,6 +380,8 @@ fi
 . "$REPO/src/jobs.sh"
 # shellcheck source=src/files_provider.sh
 . "$REPO/src/files_provider.sh"
+# shellcheck source=src/install.sh
+. "$REPO/src/install.sh"
 # shellcheck source=src/dialog.sh
 . "$REPO/src/dialog.sh"
 # shellcheck source=src/winpad.sh

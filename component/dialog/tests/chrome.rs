@@ -591,14 +591,10 @@ fn an_objects_row_is_selected_by_a_click_and_acts_on_a_second_while_a_menus_row_
     app.clicked(terminal, t0);
     assert!(app.in_list && app.sel == terminal, "selected");
     assert!(app.reply.is_none() && app.running.is_none(), "nothing acted on the first click");
-    let (buf, _, pal) = draw(&mut app, 60, 40);
+    let (buf, _, _) = draw(&mut app, 60, 40);
     let status = text(&buf, ui::status_y(40));
-    assert!(
-        status.contains("terminal") && status.contains("~/projects"),
-        "the selected object's line: {:?}",
-        status
-    );
-    assert_eq!(buf[(4, ui::status_y(40))].fg, pal.muted, "muted");
+    // a window's row and its heading say what it is: no line repeats them (group five)
+    assert!(!status.contains("~/projects"), "no line for a window: {:?}", status);
     app.clicked(terminal, t0 + Duration::from_millis(200));
     // the step ran: here it is a risky one, so it waits for the typed yes, as it would from Enter
     assert!(
@@ -884,12 +880,9 @@ fn asking_off_turns_the_model_off_everywhere_and_is_the_model_pages_first_choice
     app.view = View::Dest(SETTINGS_DEST);
     open(&mut app, "spark");
     assert_eq!(app.view, View::Connections);
-    // the row under the model heading names the model and where it runs
-    open(&mut app, "gemma4-26b-a4b");
-    assert_eq!(app.view, View::Models);
+    // spark's page (group six): the model, a pick, then answers, the switch, on the page itself
     let items = app.items();
-    // the switch leads the page, no heading over it (line 076)
-    assert!(matches!(items[0], Item::ModelOpt), "one row, a switch: {:?}", items[0]);
+    assert!(matches!(items[..2], [Item::OpenModels, Item::ModelOpt]), "model, then answers: {:?}", items);
     let (buf, drawn, pal) = draw(&mut app, 60, 40);
     let row = |app: &App, drawn: &Drawn| {
         let at = drawn.picks.iter().find(|(_, n)| matches!(app.picks()[*n], Item::ModelOpt));
@@ -900,13 +893,16 @@ fn asking_off_turns_the_model_off_everywhere_and_is_the_model_pages_first_choice
     app.light(n);
     app.enter();
     assert!(app.model_on, "the choice applies at once");
-    assert_eq!(app.view, View::Models, "and the page stays, as every switch's does");
+    assert_eq!(app.view, View::Connections, "and the page stays, as every switch's does");
     let (buf, drawn, _) = draw(&mut app, 60, 40);
     let (y, _) = row(&app, &drawn);
     let x = (0..60)
         .find(|x| buf[(*x, y)].symbol() == app.glyphs.gauge_on)
         .expect("on is two filled cells (line 046)");
     assert_eq!(buf[(x, y)].fg, pal.accent, "in the accent");
+    // the model's row opens its list
+    open(&mut app, "model");
+    assert_eq!(app.view, View::Models);
     app.escape();
     assert_eq!(app.view, View::Connections);
     let line = line_of(&mut app);

@@ -317,6 +317,65 @@ fn clear_all_stands_at_one_place_with_or_without_history() {
     assert_eq!(page(false), page(true));
 }
 
+/// Network discovery's line, right under its switch: one row's pitch below it, one row's height however long its words,
+/// with no gap of its own before it (the designer, 2026-12-25: one gap lower on network, two rows tall in en turned).
+#[test]
+fn the_line_under_the_discovery_switch_is_one_row_right_under_it() {
+    let (w, h) = (1200.0, 1920.0);
+    let place = |line: &str| {
+        let mut page: serde_json::Value = serde_json::from_str(include_str!("pages/firewall.json")).unwrap();
+        let rows = page["rows"].as_array_mut().unwrap();
+        rows.push(json!({"id": "firewall:discovery", "sign": "blank", "text": "network discovery", "tool": null, "more": [], "columns": [], "group": "", "row_kind": "switch",
+            "switch": {"on": true, "turn_on": {"name": "printers_discovery_on", "arguments": {}}, "turn_off": {"name": "printers_discovery_off", "arguments": {}}}}));
+        rows.push(
+            json!({"id": "firewall:discovery:before", "sign": "blank", "text": line, "tool": null, "more": [], "columns": [], "group": "", "muted": true}),
+        );
+        let mut a = settings(&[("firewall", page)]);
+        a.pane_fits = spark_dialog::scene::splits(&M, w);
+        a.wide = spark_dialog::scene::wide(&M, w);
+        open(&mut a, "network");
+        a.size = spark_dialog::scene::size(&a, &M, w, h);
+        let s = spark_dialog::scene::build(&a, &nord(), &M, w, h, &[]);
+        let y = |x: &str| word(&s, x).1;
+        (y("inbound"), y("outbound"), y("network discovery"), y(line), y("wired"))
+    };
+    let long = "this computer's name is shown on the network";
+    let (inbound, outbound, switch, under, wired) = place(long);
+    assert!((under - switch - (outbound - inbound)).abs() < 1.0, "right under the switch: {switch} {under}");
+    let (.., short_under, short_wired) = place("x");
+    assert!((wired - under - (short_wired - short_under)).abs() < 1.0, "one row's height: {under} {wired}");
+}
+
+/// On the add page the line under the switch is the switch's own too: right under it, then air, then add by address.
+#[test]
+fn on_the_add_page_the_air_comes_after_the_line_under_the_switch() {
+    let mut a = settings(&[]);
+    let page = spark_dialog::model::rows(
+        &json!({"title": "add a device", "rows": [
+            {"id": "printers:discovery", "sign": "blank", "text": "network discovery", "tool": null, "more": [], "columns": [], "group": "", "row_kind": "switch",
+             "switch": {"on": true, "turn_on": {"name": "printers_discovery_on", "arguments": {}}, "turn_off": {"name": "printers_discovery_off", "arguments": {}}}},
+            {"id": "printers:discovery:before", "sign": "blank", "text": "this computer's name is shown on the network", "tool": null, "more": [], "columns": [], "group": "", "muted": true},
+            {"id": "printers:address", "sign": "blank", "text": "add by address", "tool": {"name": "printers_add", "arguments": {}, "ask": ["address"]}, "more": [], "columns": [], "group": ""},
+            {"id": "printers:find", "sign": "blank", "text": "find printers and scanners", "tool": {"name": "printers_look", "arguments": {}}, "more": [], "columns": [], "group": ""}]})
+        .to_string(),
+    )
+    .unwrap();
+    let q = a.providers.iter().position(|p| p.label == "printers").unwrap();
+    a.view = spark_dialog::app::View::Folder(q, "spark-shell://printers/rows/add".into());
+    a.folder = Some((q, "spark-shell://printers/rows/add".into(), page));
+    let s = scene_of(&mut a);
+    let y = |x: &str| word(&s, x).1;
+    let (switch, under, address, find) = (
+        y("network discovery"),
+        y("this computer's name is shown on the network"),
+        y("add by address"),
+        y("find printers and scanners"),
+    );
+    let pitch = find - address;
+    assert!((under - switch - pitch).abs() < 1.0, "right under the switch: {switch} {under}");
+    assert!(address - under > pitch + 1.0, "air after the line: {under} {address}");
+}
+
 /// A long value in the lit row's pane at full screen stands whole over the lines it takes: an account and its server,
 /// an address with no space to break at (the designer, 2026-12-25).
 #[test]
