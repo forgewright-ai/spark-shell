@@ -19,8 +19,10 @@ import shlex
 import shutil
 import subprocess
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))   # started isolated (python3 -I), this file's folder is not on the path: its neighbors are
+import compositor  # noqa: E402
 from spark_lang import session_env, tr  # noqa: E402
 
 # How long the opener has to say it failed; one still running then is taken as opened. On sway xdg-open runs the
@@ -95,6 +97,9 @@ def main():
         if args.platform == "Linux" and not (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")):
             print(tr("files: opening a file needs the desktop"), file=sys.stderr)
             return 1
+        if what == "terminal":
+            argv = [compositor.TERMINAL, "-e", *argv]
+            nothing = tr("could not open %s") % args.path.name
     if args.reveal:
         if args.platform == "Darwin":
             argv = ["open", "-R", str(args.path)]
@@ -117,7 +122,8 @@ def main():
 
 def decide(platform, path, kind):
     """What Enter does with the file at PATH: "program" or "package" (refused), "view" (home's own view), "open" (the
-    opener, its app is here) or "none" (nothing here opens it). KIND is the view's kind by the name or `file`."""
+    opener, its app is here), "terminal" (the opener needs a terminal)
+    or "none" (nothing here opens it). KIND is the view's kind by the name or `file`."""
     name = path.name.lower()
     head = first_bytes(path)   # None: unreadable, decided by its ending
     data = head or b""
@@ -150,9 +156,10 @@ def decide(platform, path, kind):
     app = set_app(mime)
     if app is None:
         return "view" if text else "none"
-    if runs_file(app):
+    words, terminal = app
+    if runs_file(words):
         return "view" if text else "program"   # its app would run it: text is read here, the rest refused
-    return "open"   # an app that shows it, a script's editor too
+    return "terminal" if terminal else "open"   # an app that shows it, a script's editor too
 
 
 def first_bytes(path):
@@ -181,7 +188,7 @@ def filetype(path):
 
 
 def set_app(mime):
-    """The Exec words of the app set for MIME when it is still here (its .desktop file found and its program too), else
+    """The Exec words and terminal flag of the app set for MIME when it is still here (its .desktop file found and its program too), else
     None. xdg-open run for a set app whose file is gone falls back to a browser."""
     entry = ask(["xdg-mime", "query", "default", mime]).split(";")[0].strip() if mime else ""
     if not entry.endswith(".desktop") or "/" in entry or entry.startswith("."):
@@ -232,7 +239,7 @@ def interpreter_runs(interpreter, rest):
 
 
 def entry_runs(path):
-    """The Exec words of the desktop entry at PATH when it is not hidden and the program its Exec (and TryExec) names
+    """The Exec words and terminal flag of the desktop entry at PATH when it is not hidden and the program its Exec (and TryExec) names
     is found, else None."""
     fields, group = {}, ""
     try:
@@ -255,13 +262,55 @@ def entry_runs(path):
     while words and (os.path.basename(words[0]) == "env" or re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", words[0])):
         words = words[1:]   # env and its settings; an option of env's is read as the program, not found: nothing opens
     ok = bool(words) and found(words[0]) and (not fields.get("TryExec") or found(fields["TryExec"]))
-    return words if ok else None
+    return (words, fields.get("Terminal", "").lower() == "true") if ok else None
 
 
 def found(program):
     if os.path.isabs(program):
         return os.path.isfile(program) and os.access(program, os.X_OK)
     return shutil.which(program) is not None
+
+
+def terminal_reader(terminal, path):
+    """The opener can exit zero even when the program failed. Look below this terminal alone for the
+    file (or its URI) in a program's arguments, not just in the opener or its type query."""
+    try:
+        rows = subprocess.check_output(["ps", "-eo", "pid=,ppid=,comm="], timeout=1).splitlines()
+    except (OSError, subprocess.SubprocessError):
+        return set()
+    children = {}
+    for row in rows:
+        fields = row.split(None, 2)
+        if len(fields) == 3:
+            pid, parent, name = fields
+            children.setdefault(parent, []).append((pid, os.path.basename(name)))
+    targets = {os.fsencode(path), Path(path).as_uri().encode()}
+    readers = set()
+    for opener, name in children.get(str(terminal.pid).encode(), []):
+        # xdg-open runs the program in the foreground or replaces itself with it.
+        for pid, program in [(opener, name), *children.get(opener, [])]:
+            if program in (b"xdg-open", b"xdg-mime"):
+                continue
+            try:
+                args = Path("/proc", pid.decode(), "cmdline").read_bytes().split(b"\0")
+            except OSError:
+                continue
+            if targets.intersection(args[1:]):
+                readers.add(pid)
+    return readers
+
+
+def terminal_started(child, path):
+    """Allow a slow terminal to start, then give the same program QUICK to fail."""
+    end = time.monotonic() + WAIT
+    while child.poll() is None and time.monotonic() < end:
+        readers = terminal_reader(child, path)
+        try:
+            child.wait(timeout=QUICK if readers else 0.1)
+        except subprocess.TimeoutExpired:
+            if readers and readers.intersection(terminal_reader(child, path)):
+                return True
+    return False
 
 
 def run(argv, nothing, url=False):
@@ -272,10 +321,13 @@ def run(argv, nothing, url=False):
         child = subprocess.Popen(argv, stdin=subprocess.DEVNULL,
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                  start_new_session=True, close_fds=True)
-        try:
-            code = child.wait(timeout=wait)
-        except subprocess.TimeoutExpired:
-            code = None  # some native handlers remain alive with the opened app
+        if argv[0] == compositor.TERMINAL:
+            code = 0 if terminal_started(child, argv[-1]) else 1
+        else:
+            try:
+                code = child.wait(timeout=wait)
+            except subprocess.TimeoutExpired:
+                code = None  # some native handlers remain alive with the opened app
     except OSError:   # no xdg-open here
         code = 127
     if code not in (None, 0):

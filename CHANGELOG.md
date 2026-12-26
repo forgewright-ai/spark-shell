@@ -1,5 +1,9 @@
 # Changelog
 
+## vnext
+
+- Home opens a text file in a terminal when its editor needs one.
+
 ## v0.242
 
 - Changing the text size keeps the titles of open windows whole.
