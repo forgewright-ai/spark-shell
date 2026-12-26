@@ -3373,8 +3373,10 @@ def pad_reads(d, strip, x, cells, lit, sizes, on=None):
         corner = (tool // 2, 0, tool - tool // 2, high // 2)
         badge = sum(near(c, d.tones["accent"], 24) for c in cell.part(*corner).pixels())
         paper = cell.part(*rect)
-        # Exclude the count from the two-color test, keeping the letter's whole lower half.
-        ink = {c for j, c in enumerate(paper.pixels()) if left + j % width < corner[0] or top + j // width >= corner[3]}
+        # The count's backing disc reaches two pixels past the middle on Fedora. Read the
+        # letter to its left and below it. The count and any ink outside the square are checked separately.
+        below = corner[3] + 2 - top
+        ink = paper.part(0, 0, corner[0] - 2 - left, below).colors() | paper.part(0, below, width, height - below).colors()
         lies, letter = amid(ink, lit, text)
         stray = sorted(inside(cell.ink(ground, 4), [rect, corner]))
         good = good and box == (cx + left, top, width, height) and lies and letter and not stray and badge >= 20
