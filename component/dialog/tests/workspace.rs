@@ -537,3 +537,16 @@ fn a_windows_view_is_f3_and_its_row_says_no_line_at_the_foot() {
     app.hint_key(HintKey::View);
     assert_eq!(app.view, View::Folder(0, "spark-shell://window/rows/window/21".into()));
 }
+
+#[test]
+fn the_menu_after_the_windows_is_air_alone_never_an_empty_heading() {
+    // group five: the provider's menu rows say group "", which drew a blank heading's height above arrange windows
+    let arrange = json!({"id": "window:arrange", "sign": "opens", "text": "arrange windows", "tool": null, "more": [], "row_kind": "choice",
+        "columns": ["side by side"], "children": "spark-shell://window/rows/arrange", "group": ""});
+    let mut app = app_with("1 window", json!([window_now("21", "foot", "stat", ONE), arrange]), json!([save_row()]));
+    at_workspace(&mut app);
+    let items = app.items();
+    assert!(!items.iter().any(|it| matches!(it, Item::Heading(h) if h.is_empty())), "{items:?}");
+    let a = items.iter().position(|it| matches!(it, Item::Row(0, 1))).expect("arrange windows");
+    assert!(matches!(items[a - 1], Item::Blank), "{items:?}");
+}

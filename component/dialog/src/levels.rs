@@ -74,11 +74,15 @@ impl App {
     /// A place's list as its page draws it, every section of it, the row that opens `uri` lit.
     fn dest_rows_level(&self, d: usize, uri: &str) -> Option<Level> {
         let mut items = vec![];
-        for p in self.dest_sections(d) {
-            if !items.is_empty() {
-                items.push(Item::Blank);
+        if d == crate::app::WORKSPACE_DEST {
+            self.workspace_rows(&mut items);
+        } else {
+            for p in self.dest_sections(d) {
+                if !items.is_empty() {
+                    items.push(Item::Blank);
+                }
+                self.page_rows(p, &mut items);
             }
-            self.page_rows(p, &mut items);
         }
         let at = items.iter().position(|it| {
             self.row_ref(it)

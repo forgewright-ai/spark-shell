@@ -2942,7 +2942,7 @@ impl App {
 
     /// The workspace place (the dialog design notes): the windows under their workspaces, then the layouts, then a menu's
     /// rows. A heading shown alone keeps its rows alone.
-    fn workspace_rows(&self, out: &mut Vec<Item>) {
+    pub(crate) fn workspace_rows(&self, out: &mut Vec<Item>) {
         let secs = self.dest_sections(WORKSPACE_DEST);
         let mut heading: Option<&str> = None;
         for &p in &secs {
@@ -2955,7 +2955,10 @@ impl App {
                     if !out.is_empty() {
                         out.push(Item::Blank);
                     }
-                    out.push(Item::Heading(g.to_string()));
+                    // a group with no name is air alone, never an empty heading's height (group five)
+                    if !g.is_empty() {
+                        out.push(Item::Heading(g.to_string()));
+                    }
                     heading = Some(g);
                 }
                 out.push(Item::Row(p, i));

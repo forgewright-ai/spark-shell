@@ -82,6 +82,8 @@
   terminal palette's export lists its five formats there; Enter opens
   them as a list. A screen of
   one size states it, with no list to open.
+- Workspaces no longer leaves an empty line's height above arrange
+  windows.
 - A layout's page speaks your language. Beside a window's page or a
   layout's, the list is all of workspaces. Wallpaper's screens say view on Enter, and the palette line under
   its poster is gone.
