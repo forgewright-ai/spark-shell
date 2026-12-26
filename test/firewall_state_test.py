@@ -501,7 +501,7 @@ class Discovery(unittest.TestCase):
                 native.mdns('c_x_i', family, direction)
 
     def test_a_caller_never_sends_the_key(self):
-        with self.assertRaisesRegex(Refused, 'its own step'):
+        with self.assertRaisesRegex(Refused, 'by its step'):
             self.domain.change('apply', 'firewall:' + 'a' * 64, 'b' * 64, dict(self.on, discovery=True))
         from firewall_root import arguments, PermissionRefused
         import json
