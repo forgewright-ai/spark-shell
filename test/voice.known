@@ -6,11 +6,24 @@
 10	$1 is a palette file of yours ($PALETTE_DIR/$1.env): remove the file to drop it
 10	$1 is a wallpaper, and macOS has its own desktop
 6	$1 takes on or off
+4	$PM could not install: $* -- $_puc brings this system up to its repository; $_pua at a terminal, without --yes, offers it
 6	$_a takes the reminder's name (spark-shell reminders lists them)
 6	$_a takes the words
+10	$_crn settings of the pad are WINPAD_ now ($CONFIG)
+10	$_crn settings of the pad take their WINPAD_ names, PAD_ before ($CONFIG)
 10	$_first is not a section of the dialog
+6	$_here is installed, and $_ours takes its place -- sudo pacman -S $_ours (it asks before removing $_here)
+6	$_me is in the $_g group now: it takes effect at your next login
+6	$_me is in the _seatd group now: it takes effect at your next login
+6	$_me is in the audio group now: it takes effect at your next login
+6	$_me is out of the $_g group spark-shell added: it takes effect at your next login
+6	$_me is out of the _seatd group spark-shell added: it takes effect at your next login
+6	$_me is out of the audio group spark-shell added: it takes effect at your next login
+4	$_puc did not finish${_puf:+ ($_puf)} -- nothing of spark-shell's was changed; once that is fixed, $_pua
+10	$_rt is not signed by a key in allowed-signers: no dialog installed
 10	$_sw, so the dialog keeps its word search
 10	$_tpl is the theme's own picture, which leads: it is no panel $1 beside itself
+10	$p -- yours since: kept beside it by its time, nothing of yours removed
 10	${WALLPAPER##*/} is the theme's own picture, which leads: it is no panel $1 beside itself
 6	%s %s takes %s
 6	%s %s: cancelled (it takes a typed yes)
@@ -64,13 +77,23 @@ A	1 change · nothing done yet
 2	Battery at %d%%
 2,7	Battery at %d%% -- plug in or save your work
 2	Battery at %d%% -- shutting down at %s
+2	CONSOLE_FONT unset: the console keeps its font
+2	CONSOLE_FONT=$CONSOLE_FONT is yours: $NEON is not fetched
 4	CUPS still lists that printer; the removal is not confirmed
 2	Category no longer exists
 2	Continue? [y/N] 
+2	DESKTOP=none (the config)
+2	DESKTOP=none: Monaspace Neon is for $TERM_NAME, the desktop's terminal
+2	EmbeddingGemma 2 from Hugging Face
+2,10	EmbeddingGemma 2 from Hugging Face, $(size_mb "$SEMANTIC_SIZE"), sha256 checked, for the dialog's search by meaning
+2	EmbeddingGemma 2 installed ($SEMANTIC_MODEL), sha256 checked
 3	Enter reads every package and its license: apps, tools and parts, each a list, and an export as CycloneDX.
+2	FAIL	status
+2	FONT=$FONT is yours: $NEON is not fetched
 4	Flatpak installed metadata; application behavior is not inferred
 2,3	Font Book shows any other font's PostScript name.
 2,3	Hiding only changes the launcher. Confirm in Flatpak.
+2	Homebrew is not installed: https://brew.sh (then run again)
 2	Invalid native Apps response
 2,3	It adds a GRUB settings file and runs update-grub (sudo).
 2,3	It edits the GRUB settings and the runit boot files (sudo).
@@ -80,6 +103,11 @@ A	1 change · nothing done yet
 2,3	Log out and log in on the first console (tty1) to start the desktop.
 2	Memory is running out
 2	Memory ran out
+2	Monaspace $NEON_VERSION from GitHub
+2	Monaspace Argon, Xenon, Radon and Krypton are in $(dirname "$(face_dir argon)")
+2	Monaspace Argon, Xenon, Radon and Krypton installed in $(dirname "$(face_dir argon)"), the zip's sha256 checked
+2	Monaspace Neon $NEON_VERSION and its other faces from GitHub to your fonts, $(size_mb "$NEON_SIZE"), sha256 checked
+2	Monaspace's other faces from GitHub to your fonts, $(size_mb "$NEON_SIZE"), sha256 checked
 4	NetworkManager did not answer; check the native connection
 4	NetworkManager refused the change; check native permissions and connection settings
 2,3	No console fonts under /usr/share/kbd/consolefonts or /usr/share/consolefonts.
@@ -89,6 +117,29 @@ A	1 change · nothing done yet
 2,3,10	Nothing of yours is left to stop.
 2	Nothing to do
 2	Other is the fallback category
+2	PROMPT=$PROMPT (the config): the shell's own
+2	PipeWire cannot start $_p itself here (no /$_e): PipeWire starts with the desktop
+2	PipeWire does not answer
+2	PipeWire from boot: $SOUND_SV updated, in effect from its next start
+2	PipeWire from boot: $SOUND_SV, a service under spark's supervisor
+2	PipeWire from boot: write$_f in $SOUND_SV
+2	PipeWire is not installed: the bar reads PulseAudio
+2	PipeWire is not installed: the bar reads plain ALSA
+2	PipeWire no longer runs from boot ($SOUND_SV is gone)
+2	PipeWire no longer runs from boot: $SOUND_SV stopped and removed
+2	PipeWire no longer starts WirePlumber or its PulseAudio server itself (the links spark-shell made are gone)
+2	PipeWire runs from $(sound_from): out $(wp_default Sinks | grep . || echo none), mic $(wp_default Sources | grep . || echo none)
+2	PipeWire runs from boot ($SOUND_SV)
+2,4	PipeWire runs from boot ($SOUND_SV); the one running now stays until it ends
+2	PipeWire runs from boot, and does not answer
+2	PipeWire runs from boot, under spark's supervisor, and ALSA programs play through it (sudo)
+2	PipeWire starts $_who itself ($SOUND_PW_CONF)
+2	PipeWire starts $_who itself: link$_want into $SOUND_PW_CONF
+2	PipeWire starts with the desktop
+2	PipeWire starts with the desktop, and ALSA programs play through it (sudo)
+2	PipeWire starts with the desktop, so a console has no sound
+2	PipeWire's ALSA links and your audio membership removed, as spark-shell made them (sudo)
+2	PipeWire's links in $SOUND_PW_CONF removed, as spark-shell made them
 2	Plug in to keep it on, or select cancel
 2	Publishing %s to the Gallery means:
 2,3	Reminders need Python 3 to verify the local time before saving.
@@ -100,6 +151,13 @@ A	1 change · nothing done yet
 2,3,4,10	Start a timer: length is like 10m, 1h30m or 90s (24 hours at most), then its words; five at once at most. It rings at its end where our bar runs.
 2,3	Stopped %s and %s more to keep the desktop running.
 2,3	Stopped %s to keep the desktop running.
+2	THEME unset: the palette stays as it is (spark-shell theme NAME)
+2	THEME=none, but a palette is still set at boot
+2	THEME=none, but theme.env is here
+2	Terminal.app kept the profile: Terminal > Settings > Profiles removes it
+2	Terminal.app's profile is the palette, in $_face $_size
+2	Terminal.app's spark-shell profile removed
+2	Terminal.app's spark-shell profile removed, open windows keep their look
 2	That category already exists
 2	That category is first already
 2	That category is last already
@@ -136,6 +194,8 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 2	Wi-Fi disconnection recovery was not confirmed
 2,4	Wi-Fi is disconnected; the created profile was removed
 4	WireGuard needs manual addresses; OpenVPN accepts automatic or manual addressing
+6	a Wi-Fi network you join lasts until wpa_supplicant restarts: its file takes no changes (update_config)
+6	a Wi-Fi network you join lasts until wpa_supplicant restarts: saving it would open the file of keys to other accounts, and /$WIFI_KEYS_FOLDER takes no default ACL
 6	a full-screen window covers the bar: it takes no keys there
 4	a new iwd profile for this network exists; its origin is unproven, so it was preserved
 4	a picture is read through rsvg-convert (the %s package), which is not installed; a PNG is read without it
@@ -150,9 +210,14 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 4	a side needs spark-bar; the bar stays where it is
 7	a theme from a picture
 6	a timer takes one minute or five more
+10	a video cannot hold the idle screen: the dialog, a session bus or python3's D-Bus bindings are missing
+4	about $(lang_num "$(LC_ALL=C awk -v b="$_owf" 'BEGIN { if (b < 950000000) printf "%d MB", (b + 500000) / 1000000; else printf "%.1f GB", b / 1000000000 }')") to fetch, the packages aside
+4	add $(id -un) to the native bluetooth group (sudo; next login)
 7	add a page, %d so far
 6	add takes the words of the note
 6	address takes a prefix and gateway
+10	administrators change accounts from the dialog (/$ACCOUNTS_HELPER)
+10	already on spark's MCP list as servers of yours, left as they are:$_theirs
 6	an NFS export takes no user
 4	an existing native table is not owned by this journal; preserve it
 10	an imported VPN profile can use only credential files in its own folder
@@ -181,6 +246,10 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 6	bar: size takes auto, a size from 6 to 40, bigger or smaller
 6	bar: tray takes on or off
 6	bar: workspaces takes a count from 1 to 10
+4	bluetoothd runs; native pairing questions are available
+4	boot: /$CMDLINE_DROPIN, the preset's --splash turned off, loader.conf timeout 0; mkinitcpio -P (sudo)
+4	boot: GRUB drop-in /$GRUB_DROPIN; update-grub (sudo)
+4	boot: lines added at the end of /etc/default/grub, /etc/rc.conf and /$GETTY_CONF; update-grub (sudo)
 4	brightness changed before apply; inspect it again
 4	brightness changed since this receipt; those changes are preserved
 4	brightness could not be read; nothing changed
@@ -200,6 +269,7 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 4	connected %s; it has no folder on this computer (gvfs-fuse)
 7	could not be written now: tried again at the next on, update or login
 4	could not create a private reminder identity; nothing saved
+6	could not fetch the faces: theme face takes neon until spark-shell on fetches them
 10	could not hand back what spark-shell set up for micro
 10	could not keep the look to change$(store_said)
 10	could not keep the look$(store_said)
@@ -207,12 +277,13 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 4	could not prepare the note; nothing was written
 3	could not save system appearance.
 4	credentials must be entered by the person in secure input; nothing is staged
+10	curl is not installed: the dialog cannot be fetched (spark-shell on installs it)
 3,4	current native policy adopted as a new baseline. interrupted intent remains unconfirmed; historical undo is unavailable. no native policy was changed.
 4	desktop entry via GIO; package data from %s
 4	desktop entry; package metadata unavailable
 10	dialog
+10	dialog	part
 4	dictation; the speech models, %s
-
 6	display %s takes a connected screen and its trial token
 6	display %s takes minutes, 0 to 999 (0: never)
 4	display configuration changed during apply; those changes are preserved
@@ -232,6 +303,7 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 6	face takes one word: neon, argon, xenon, radon or krypton
 6	family takes one word: stone, star or banner
 6	family takes stone, star or banner
+10	fetch EmbeddingGemma 2 ($(size_mb "$SEMANTIC_SIZE")) for the dialog's search by meaning and check its sha256
 6	find takes the words to look for
 4	firewall intent reconciliation could not be verified; retain both receipts
 4	firewall observation ended; close and reopen firewall to refresh
@@ -283,6 +355,7 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 4	iwd cannot confirm WPA3 on a hidden network; choose WPA2 or join it with iwctl
 6	iwd takes a passphrase of 8 to 63 characters, not a 64 digit key
 7	join a hidden network
+6	jq is not installed: the bar takes no clicks
 10	just now
 3,10	keep this look as a theme of yours, by a name.
 10	keeping %s, the look as it was
@@ -297,19 +370,24 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 6	layout: new takes the words for it
 6	layout: restore takes the name
 6	layout: save takes a name
+10	let administrators ($(accounts_admin_group)) change accounts from the dialog: /$ACCOUNTS_HELPER and /$ACCOUNTS_SUDOERS (sudo)
 10	let go
 10	let go NAME -- which kept exhibition, or which of its works?
 10	let go: %s
 6	light takes up or down
 6	list takes no word
 A	loading…
+10	lock, log out, restart and shut down from the dialog (this machine cannot suspend)
+10	lock, log out, suspend, restart and shut down from the dialog
 6	login takes a saved share's address and on or off
 6	login takes on or off
-
 7	look for scanners again
 6	loop $1 takes an MP4, or none
+6	macOS has no Linux console: Terminal.app takes the palette
 3	macOS has no boot menu or kernel line to quiet.
 3	macOS has no login notice or boot menu to quiet.
+10	mako's config, rendered before v0.170, handed back
+10	mako's config, rendered before v0.170, handed back: spark-shell's own server shows the notifications
 3	managed firewall policy confirmed.
 3,4	managed firewall trial applied; confirm before the recovery timer expires.
 4,6	manual addressing needs addresses; automatic addressing takes no static address or gateway
@@ -317,6 +395,7 @@ A	loading…
 6	media takes one of %s
 6	memory guard takes on or off
 10	minimize needs spark-shell, and this dialog was started without it
+4	missing packages require a full system upgrade; pacman asks before applying it
 4	missing packages require a full system upgrade; pacman asks first
 6	motion takes on or off
 6	motion takes one word: on or off
@@ -366,11 +445,13 @@ A	loading…
 10	no Wayland compositor here: the dialog opens no window of its own
 4	no document is being scanned; scan a document first
 4	no installed driver prints to %s; add it from its driverless entry, or install its driver from the distribution
+6	no release to fetch them from (SPARK_SHELL_FONT_URL=none): theme face takes neon alone
 4	no saved credential matches this VPN; use private human entry
 10	no theme of yours named $_rnf
 4	no unique reminder done named %s; use its UID
 4	no unique reminder named %s; select it in Calendar
 10	no window opened just now
+10	no zzz, reboot or sudo here: the dialog cannot restart or shut down
 6	none takes no word
 4	not declared by desktop entries; this does not imply a sandbox or unrestricted access
 3	not measured yet: Enter measures what uses the disk, your home folder by folder, and what can be cleaned.
@@ -392,6 +473,7 @@ A	loading…
 6	open takes a note's name
 10	open the lit module's own settings
 4,10	open the row under it; a file, a window or a copied entry is lit first, and a second click opens it
+10	pad	part
 6,10	pad %s takes one app id
 3,10	pad %s: an app id is letters, digits, dots, _, + and -, 1 to 255, not starting with - or .
 6,10	pad header takes on or off
@@ -496,6 +578,7 @@ A	loading…
 3,4,10	spark-shell theme NAME uses one everywhere; theme save NAME keeps the look in use.
 3,10	spark-shell theme install NAME saves one, the look as it was.
 3,10	spark-shell theme keep NAME keeps an exhibition or one of its works, the look as it was.
+10	spark-shell's own from its release (the dialog, bar and four more), $(size_mb "$PROGRAMS_SIZE"), sha256 checked
 3	spark-shell: %s files updated for the new palette.
 3	spark-shell: nothing was changed.
 3,4	spark-shell: package installation failed; setup stopped before changing shell or desktop files.
@@ -505,11 +588,17 @@ A	loading…
 3	spark-shell: the desktop did not start.
 3	spark-shell: the login screen did not start.
 3,4	spark-shell: the packages are not in; setup stopped before changing shell or desktop files.
+4	spark-white and spark-black are drawn; sway shows $POINTER_NAME at $POINTER_SIZE
+10	start the pad again: it was started before the bar, and knows nothing of it
+10	start the pad for this session, through sway as at login
+4	still to install:$missing -- $_again at a terminal ($_why); the links and renders need no root, so they go on
+10	stop the server of the dialog's search ($SEMANTIC_SOCK)
 6	storage takes mount, open, unmount, eject or lock
 6	storage takes mount, unmount, open, eject, unlock or lock and a drive's name, or connect, disconnect, forget or login and a share's address
 6	storage: login takes a share's address and state on or off
 6	storage: restore takes a share's address, saved login, yes or no and connected yes or no
 4	sway and %s; logging in on tty1 starts it
+10	sway did not start the pad -- it starts at the next login
 6	takes the login screen away
 10	template:.config/spark/sv/spark-shell-sound/run:$rd is not a private directory of yours: no sound, and it looks again in a minute
 4	text at %s %s new windows and the bar take it; the pointer %s pixels
@@ -576,7 +665,13 @@ A	loading…
 4	the joined Wi-Fi network was removed until wpa_supplicant restarts; forget it from the networks to take it out of its file
 4	the kernel disk identity is unavailable; refresh the devices
 4	the layout did not finish; some windows may already be open
+10	the login screen needs spark-dialog -- the dialog row says why
 6	the login screen takes the screens at spark-shell on login (sudo)
+6	the login screen takes tty1 at boot (tty2 keeps the console login)
+6	the login screen takes tty1 at boot, tty2 keeps the console login$_lu
+6	the login screen takes tty1 from the next boot (tty2 keeps the console login)
+10	the login screen's own session has its own PAM stack, with no keyring (/$GREETD_GREETER_PAM)
+10	the login screen's own session with its own PAM stack, no keyring for its account: /$GREETD_GREETER_PAM (sudo)
 10	the look could not be made$(store_said)
 10	the look could not be made%s
 10	the look in use is on the screen again
@@ -608,12 +703,19 @@ A	loading…
 4	the native firewall module disappeared; refresh its state
 4	the native firewall module was replaced; refresh its state
 4	the native firewall observation is unavailable; reopen firewall to refresh
+4	the native firewall policy rule changed; it is preserved (/$FIREWALL_RULE)
 4	the native firewall transport ended; retain its recovery receipt
 4	the native firewall trial changed; wait for verified expiry or inspect native recovery
+4	the native helper changed before installation; it is preserved (/$_np_dst)
+4	the native helper directories need administrator review; existing permissions are preserved
+4	the native helper or policy changed during installation; it is preserved (/$_np_dst)
+4	the native helper or policy changed; it is preserved (/$_np_dst)
 4	the native interface identity is unavailable; refresh its settings
 4	the native network owner changed; refresh its settings
 4	the native print service refused the request; check its service and permissions
 4	the native profile changed during recovery; external settings remain
+4	the native services are enabled; shared services stay when the desktop is off
+4	the native storage policy changed; it is preserved (/$STORAGE_RULE)
 4	the native storage service refused the request; check permissions and open files
 4	the new native VPN profile lifetime is unconfirmed; refresh its state
 4	the new profile's native path was not confirmed; refresh before removing it
@@ -639,6 +741,8 @@ A	loading…
 4	the original disconnection is not confirmed or a later VPN is active; preserve its current state
 4	the original native device or profile changed; recovery leaves the current connection alone
 4	the other screen changed before apply; inspect it again
+10	the pad runs for this session now
+6,10	the pad started again, after the bar: it stands on it and takes a drop there
 4	the pending firewall journal changed; preserve the newer record
 4	the prepared VPN files changed; prepare the import again
 4	the previous Wi-Fi network is unavailable; reconnect it from the networks
@@ -684,6 +788,7 @@ A	loading…
 4	the selected network did not connect, and the previous Wi-Fi state was not confirmed; refresh the networks
 4	the selected volume changed or disappeared; refresh the devices
 4	the selected volume's mounts changed; refresh the devices
+10	the server of the dialog's search stopped
 4	the side bar or its tray could not start; the previous placement was restored
 3,7	the signs the bar and home draw: Stone, Star or Banner.
 4	the structured result does not match its declared schema; the action may have happened
@@ -697,6 +802,7 @@ A	loading…
 4	the volume has multiple mount points; choose one in the native file manager
 4	the volume is unlocked; it holds LVM volumes, use the native tools
 3	the wallpaper moves where the theme has a moving one.
+10	the wallpaper's loop, the bar and the pad are the builds the release pins, where it pins them
 6	theme: %s takes a word
 6	theme: alpha takes 0 to 1
 6	theme: animation takes none, %s, next or back
@@ -722,6 +828,8 @@ A	loading…
 4	this address has native attributes that cannot yet be recovered; use its native manager
 4	this application is no longer available; refresh Apps
 3	this capability is unavailable in this session.
+4	this clone is past its release: spark-bar comes with the next tag; sway's bar draws the bar
+10	this clone is past its release: the dialog comes with the next tag
 7	this computer cannot suspend
 4	this connection uses a special native mode; change it in the native manager
 4	this interface has no active NetworkManager profile; its native manager keeps control
@@ -758,5 +866,6 @@ A:es	turn off "set automatically" first
 4	window: no unique window named %s is open; select it in Workspace
 3	wrong password.
 3	wrong user name or password.
+10	you suspend, restart and shut down from the dialog (/$POWER_SUDOERS)
 4	your shell files and the prompt in your colors; the console colors; Monaspace, %s
 4	your shell files and the prompt; Terminal.app's colors and font; Monaspace, %s

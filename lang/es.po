@@ -12847,6 +12847,314 @@ msgstr "mostrar nombre completo"
 msgctxt "apps"
 msgid "none"
 msgstr "ninguna"
+# the rows of on, off and check: their status words and the parts they name, said where a row is printed (#514)
+msgctxt "status"
+msgid "ok"
+msgstr "ok"
+
+msgctxt "status"
+msgid "todo"
+msgstr "falta"
+
+msgctxt "status"
+msgid "would"
+msgstr "haría"
+
+msgctxt "status"
+msgid "skip"
+msgstr "omite"
+
+msgctxt "status"
+msgid "fetch"
+msgstr "descarga"
+
+msgctxt "status"
+msgid "render"
+msgstr "genera"
+
+msgctxt "status"
+msgid "link"
+msgstr "enlaza"
+
+msgctxt "status"
+msgid "back"
+msgstr "copia"
+
+msgctxt "status"
+msgid "warn"
+msgstr "aviso"
+
+msgctxt "status"
+msgid "FAIL"
+msgstr "FALLA"
+
+msgctxt "part"
+msgid "accounts"
+msgstr "cuentas"
+
+msgctxt "part"
+msgid "apps"
+msgstr "aplicaciones"
+
+msgctxt "part"
+msgid "art"
+msgstr "arte"
+
+msgctxt "part"
+msgid "back up"
+msgstr "copia"
+
+msgctxt "part"
+msgid "up"
+msgstr "de seguridad"
+
+msgctxt "part"
+msgid "bar"
+msgstr "barra"
+
+msgctxt "part"
+msgid "bluetooth"
+msgstr "bluetooth"
+
+msgctxt "part"
+msgid "boot"
+msgstr "arranque"
+
+msgctxt "part"
+msgid "builds"
+msgstr "binarios"
+
+msgctxt "part"
+msgid "clipboard"
+msgstr "portapapeles"
+
+msgctxt "part"
+msgid "compositor"
+msgstr "compositor"
+
+msgctxt "part"
+msgid "config"
+msgstr "configuración"
+
+msgctxt "part"
+msgid "desktop"
+msgstr "escritorio"
+
+msgctxt "part"
+msgid "drives"
+msgstr "unidades"
+
+msgctxt "part"
+msgid "faces"
+msgstr "variantes"
+
+msgctxt "part"
+msgid "files"
+msgstr "archivos"
+
+msgctxt "part"
+msgid "firewall"
+msgstr "cortafuegos"
+
+msgctxt "part"
+msgid "folders"
+msgstr "carpetas"
+
+msgctxt "part"
+msgid "font"
+msgstr "fuente"
+
+msgctxt "part"
+msgid "graphics"
+msgstr "gráficos"
+
+msgctxt "part"
+msgid "groups"
+msgstr "grupos"
+
+msgctxt "part"
+msgid "guard"
+msgstr "guardia"
+
+msgctxt "part"
+msgid "hold"
+msgstr "inhibición"
+
+msgctxt "part"
+msgid "in all"
+msgstr "en total"
+
+msgctxt "part"
+msgid "keep"
+msgstr "conservar"
+
+msgctxt "part"
+msgid "light"
+msgstr "brillo"
+
+msgctxt "part"
+msgid "lock"
+msgstr "bloqueo"
+
+msgctxt "part"
+msgid "login"
+msgstr "sesión"
+
+msgctxt "part"
+msgid "look"
+msgstr "apariencia"
+
+msgctxt "part"
+msgid "machine"
+msgstr "equipo"
+
+msgctxt "part"
+msgid "mcp"
+msgstr "mcp"
+
+msgctxt "part"
+msgid "media"
+msgstr "multimedia"
+
+msgctxt "part"
+msgid "memory"
+msgstr "memoria"
+
+msgctxt "part"
+msgid "motion"
+msgstr "movimiento"
+
+msgctxt "part"
+msgid "network"
+msgstr "red"
+
+msgctxt "part"
+msgid "notes"
+msgstr "notas"
+
+msgctxt "part"
+msgid "notify"
+msgstr "notificaciones"
+
+msgctxt "part"
+msgid "packages"
+msgstr "paquetes"
+
+msgctxt "part"
+msgid "pad"
+msgstr "pad"
+
+msgctxt "part"
+msgid "palette"
+msgstr "paleta"
+
+msgctxt "part"
+msgid "pictures"
+msgstr "imágenes"
+
+msgctxt "part"
+msgid "pointer"
+msgstr "puntero"
+
+msgctxt "part"
+msgid "portals"
+msgstr "portales"
+
+msgctxt "part"
+msgid "power"
+msgstr "energía"
+
+msgctxt "part"
+msgid "private"
+msgstr "privado"
+
+msgctxt "part"
+msgid "programs"
+msgstr "programas"
+
+msgctxt "part"
+msgid "prompt"
+msgstr "prompt"
+
+msgctxt "part"
+msgid "quiet"
+msgstr "silencio"
+
+msgctxt "part"
+msgid "rc"
+msgstr "rc"
+
+msgctxt "part"
+msgid "restore"
+msgstr "restaurar"
+
+msgctxt "part"
+msgid "saver"
+msgstr "salvapantallas"
+
+msgctxt "part"
+msgid "search"
+msgstr "búsqueda"
+
+msgctxt "part"
+msgid "semantic"
+msgstr "semántica"
+
+msgctxt "part"
+msgid "services"
+msgstr "servicios"
+
+msgctxt "part"
+msgid "sound"
+msgstr "sonido"
+
+msgctxt "part"
+msgid "stills"
+msgstr "fotogramas"
+
+msgctxt "part"
+msgid "storage"
+msgstr "almacenamiento"
+
+msgctxt "part"
+msgid "terminal"
+msgstr "terminal"
+
+msgctxt "part"
+msgid "theme"
+msgstr "tema"
+
+msgctxt "part"
+msgid "tools"
+msgstr "herramientas"
+
+msgctxt "part"
+msgid "top"
+msgstr "arriba"
+
+msgctxt "part"
+msgid "upgrade"
+msgstr "actualización"
+
+msgctxt "part"
+msgid "voice"
+msgstr "voz"
+
+msgctxt "part"
+msgid "wallpaper"
+msgstr "fondo"
+
+msgctxt "part"
+msgid "wifi"
+msgstr "wifi"
+
+msgctxt "part"
+msgid "dialog"
+msgstr "diálogo"
+
+msgctxt "part"
+msgid "root"
+msgstr "root"
 
 # the network pages (group three, 2026-12-25)
 msgid "%s is not a bluetooth command: connect, disconnect, pair, forget, power, scan"
