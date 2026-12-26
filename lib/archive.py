@@ -471,14 +471,10 @@ def extract(path, folder, progress=None):
     budget = bomb_limit(path)
     name = cut(os.path.basename(path))
     sweep(folder, name)
-    work = tempfile.mkdtemp(prefix=MARK + name + '.', dir=folder)
-    try:
+    work = lock = made = None
+    try:   # from before the work folder is there: a stop right after it was made left it behind
+        work = tempfile.mkdtemp(prefix=MARK + name + '.', dir=folder)
         lock = held(work)
-    except OSError:
-        shutil.rmtree(work, ignore_errors=True)
-        raise
-    made = None
-    try:
         if not streamed:   # every size known before a byte is written: a bomb or a full disk refused at once
             declared = sum(max(m.size, 0) for m in members if m.kind == 'file')
             if declared > budget:
@@ -562,6 +558,8 @@ def extract(path, folder, progress=None):
             dest = os.path.join(work, *key.split('/'))
             if kind == 'dir' and dest not in listed:
                 os.chmod(dest, 0o777 & ~umask() | 0o700)
+        if tell:
+            tell(written[0])   # files with nothing in them, links and folders told nothing: a stop is looked for once more
         if alone:
             src = os.path.join(work, top)
             made = place(src, folder, top, os.path.isdir(src) and not os.path.islink(src))
@@ -575,7 +573,8 @@ def extract(path, folder, progress=None):
             closer.close()
         if work and os.path.lexists(work):
             shutil.rmtree(work, ignore_errors=True)
-        os.close(lock)
+        if lock is not None:
+            os.close(lock)
 
 
 def compress(folder, name, paths, progress=None):
@@ -593,13 +592,14 @@ def compress(folder, name, paths, progress=None):
     free = room(folder)
     if total + ROOM > free:
         raise Refused('it needs up to %s and the disk has %s free', human(total), human(free))
-    fd, part = tempfile.mkstemp(prefix=MARK + cut(name) + '.', dir=folder)
-    lock = os.dup(fd)   # the same open file as the part: its lock lasts until the job ends
-    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    own = os.fstat(fd)
+    part = lock = None
     count = 0
     read = [0]
-    try:
+    try:   # from before the part is there, as in extract
+        fd, part = tempfile.mkstemp(prefix=MARK + cut(name) + '.', dir=folder)
+        lock = os.dup(fd)   # the same open file as the part: its lock lasts until the job ends
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        own = os.fstat(fd)
         with os.fdopen(fd, 'wb') as raw, zipfile.ZipFile(raw, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
             def add(full, arc):
                 nonlocal count
@@ -645,6 +645,8 @@ def compress(folder, name, paths, progress=None):
                         for n in dirs + sorted(names):
                             add(os.path.join(top, n), rel + '/' + n)
         os.chmod(part, 0o666 & ~umask())
+        if progress:
+            progress(read[0], total)   # as in extract: a stop is looked for once more
         made = place(part, folder, name, False)
         part = None
         return {'made': made, 'files': count}
@@ -655,7 +657,8 @@ def compress(folder, name, paths, progress=None):
     finally:
         if part and os.path.lexists(part):
             os.unlink(part)
-        os.close(lock)
+        if lock is not None:
+            os.close(lock)
 
 
 def formats():

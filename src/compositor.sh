@@ -81,7 +81,7 @@ wm_config_file() { printf '%s\n' "$HOME/$WM_CONFIG_REL"; }
 wm_config_template() { printf '%s\n' "$REPO/template/$WM_CONFIG_REL"; }
 wm_portals_conf() { printf '%s\n' "$HOME/.config/xdg-desktop-portal/sway-portals.conf"; }
 # shellcheck disable=SC2046   # the language's words, split on purpose (lang_env)
-wm_start() { XDG_CURRENT_DESKTOP=sway PATH=$HOME/.local/bin:$PATH env $(lang_env) $(lang_sys_words) env "$@" sway; }   # wm_start ENV-WORDS...; the log is the caller's. It names no app: an app's own switches are the person's. Every app the session starts speaks the chosen language (lang_env)
+wm_start() { XDG_CURRENT_DESKTOP=sway PATH=$HOME/.local/bin:$PATH env $(lang_env) $(lang_sys_words) $(kb_env) env "$@" sway; }   # wm_start ENV-WORDS...; the log is the caller's. It names no app: an app's own switches are the person's. Every app the session starts speaks the chosen language (lang_env) and, with no layout of yours, types in the system's (kb_env)
 wm_no_draw() {   # wm_no_draw NODE -> 0 when sway itself says it has no renderer on that card. It runs with no screen taken (wlroots' headless output, in
     # a folder of its own) and ends at once; whatever else stops it says nothing of the card. The renderer is named:
     # left to choose, wlroots falls back to pixman on that output, and on a real screen of a card with a render node it does not

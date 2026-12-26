@@ -7730,9 +7730,6 @@ msgstr "limpar tudo"
 msgid "find new devices"
 msgstr "buscar novos dispositivos"
 
-msgid "install NetworkManager"
-msgstr "instalar NetworkManager"
-
 msgid "join a hidden network"
 msgstr "entrar em uma rede oculta"
 
@@ -8102,9 +8099,6 @@ msgstr "%s %s escolha uma opção ou diga o que você quer %s %s fecha"
 msgid "%s cannot be read"
 msgstr "não é possível ler %s"
 
-msgid "%s could not be installed"
-msgstr "não foi possível instalar %s"
-
 msgid "%s did not take %s"
 msgstr "%s não aceitou %s"
 
@@ -8426,9 +8420,6 @@ msgstr "faria %s no alvo wi-fi nativo selecionado"
 msgid "would change native network settings for %s"
 msgstr "alteraria as configurações de rede nativas de %s"
 
-msgid "would install %s and start its service"
-msgstr "instalaria %s e iniciaria seu serviço"
-
 msgid "would set language %s"
 msgstr "definiria o idioma %s"
 
@@ -8464,9 +8455,6 @@ msgstr "ciência"
 
 msgid "others"
 msgstr "outros"
-
-msgid "CUPS lets only its administrators change printers, and this account is not one of them (the lpadmin group on most systems)"
-msgstr "o CUPS só permite que seus administradores alterem impressoras, e esta conta não é uma delas (o grupo lpadmin na maioria dos sistemas)"
 
 msgid "paper size"
 msgstr "tamanho do papel"
@@ -10272,9 +10260,6 @@ msgstr "o tamanho de home continua %s (de 6 a 40)"
 msgid "home size is %s already"
 msgstr "o tamanho de home já é %s"
 
-msgid "home size %s %s Home takes it the next time it opens"
-msgstr "tamanho de home %s %s Home o usa na próxima vez que abrir"
-
 msgid "home size auto, %s now %s the text size"
 msgstr "tamanho de home auto, agora %s %s o tamanho do texto"
 
@@ -11952,8 +11937,8 @@ msgstr "as cores que o spark-shell escreveu foram retiradas"
 msgid "open now: taken back once it is closed"
 msgstr "aberto agora: retiradas quando for fechado"
 
-msgid "nothing on this machine opens that kind of file"
-msgstr "nada nesta máquina abre esse tipo de arquivo"
+msgid "nothing on this computer opens that kind of file"
+msgstr "nada neste computador abre esse tipo de arquivo"
 
 msgid "wear a theme first"
 msgstr "use um tema primeiro"
@@ -12802,6 +12787,20 @@ msgstr "o espaçamento do início é spark-shell home spacing none, groups ou ro
 msgid "four layouts at most -- remove one first"
 msgstr "quatro layouts no máximo -- remova um primeiro"
 
+msgid "%s is not a step"
+msgstr "%s não é uma etapa"
+
+msgid "sudo refused: nothing was changed"
+msgstr "sudo recusado: nada foi alterado"
+
+msgid "the step stopped: earlier changes stay"
+msgstr "a etapa parou: as alterações anteriores continuam"
+
+msgid "the step was given something it does not take: nothing was changed"
+msgstr "a etapa recebeu algo que não aceita: nada foi alterado"
+
+msgid "installing %s"
+msgstr "instalando %s"
 # the rows of on, off and check: their status words and the parts they name, said where a row is printed (#514)
 msgctxt "status"
 msgid "ok"
@@ -13133,11 +13132,6 @@ msgstr "Esquecer o dispositivo %s?"
 msgid "Get the address automatically?"
 msgstr "Obter o endereço automaticamente?"
 
-msgid "Install NetworkManager?"
-msgstr "Instalar o NetworkManager?"
-
-msgid "NetworkManager installed and running"
-msgstr "NetworkManager instalado e em execução"
 
 msgid "the PIN is 1 to 16 characters"
 msgstr "o PIN tem de 1 a 16 caracteres"
@@ -13162,9 +13156,6 @@ msgstr "Usar servidores dns automáticos?"
 
 msgid "Use the dns servers %s?"
 msgstr "Usar os servidores dns %s?"
-
-msgid "a network manager is already installed"
-msgstr "já há um gerenciador de rede instalado"
 
 msgid "add a WireGuard profile"
 msgstr "adicionar um perfil de WireGuard"
@@ -13292,9 +13283,6 @@ msgstr "tráfego de entrada"
 msgid "install"
 msgstr "instalar"
 
-msgid "installed -- start NetworkManager with your service manager"
-msgstr "instalado -- inicie o NetworkManager com o seu gerenciador de serviços"
-
 msgid "ip address"
 msgstr "endereço ip"
 
@@ -13313,8 +13301,6 @@ msgstr "servidores dns ipv4"
 msgid "it goes back unless you keep it"
 msgstr "é revertido se você não o mantiver"
 
-msgid "it starts now and with the computer"
-msgstr "ele inicia agora e com o computador"
 
 msgid "its result is not confirmed, nothing replays"
 msgstr "o resultado não foi confirmado, nada é reaplicado"
@@ -13361,12 +13347,6 @@ msgstr "network dns: uma interface e servidores, separados por vírgula, ou auto
 msgid "network forgotten"
 msgstr "rede esquecida"
 
-msgid "network setup needs administrator rights -- run spark-shell desktop network setup"
-msgstr "a configuração de rede precisa de permissões de administrador -- execute spark-shell desktop network setup"
-
-msgid "network setup unchanged -- run it again with --yes"
-msgstr "network setup inalterado -- execute de novo com --yes"
-
 msgid "networks in range could not be read"
 msgstr "não foi possível ler as redes ao alcance"
 
@@ -13395,7 +13375,7 @@ msgid "no network manager here"
 msgstr "nenhum gerenciador de rede aqui"
 
 msgid "no wi-fi service is running"
-msgstr "nenhum serviço de wi-fi está em execução"
+msgstr "nenhum serviço de wi-fi ativo"
 
 msgid "no wired adapter"
 msgstr "nenhum adaptador de rede cabeada"
@@ -13531,9 +13511,6 @@ msgstr "essa regra mudou -- reabra o firewall"
 
 msgid "the firewall helper is missing or old"
 msgstr "o auxiliar do firewall está ausente ou desatualizado"
-
-msgid "the network group applies at your next login"
-msgstr "o grupo network vale a partir do seu próximo login"
 
 msgid "the next change records it"
 msgstr "a próxima alteração o registra"
@@ -13986,6 +13963,123 @@ msgstr "rede"
 
 msgid "cups client missing"
 msgstr "cliente cups ausente"
+
+msgid "wi-fi is not set up from here on this computer"
+msgstr "o wi-fi não é configurado daqui neste computador"
+
+msgid "set up wi-fi"
+msgstr "configurar o wi-fi"
+
+msgid "installs %s"
+msgstr "instala %s"
+
+msgid "starts %s now and with the computer"
+msgstr "inicia o %s agora e com o computador"
+
+msgid "keeps NetworkManager off the wired connections: writes %s"
+msgstr "mantém o NetworkManager fora das conexões cabeadas: grava %s"
+
+msgid "adds you to the network group"
+msgstr "adiciona você ao grupo network"
+
+msgid "if the wired connection or name lookup is lost, it turns NetworkManager off again"
+msgstr "se a conexão cabeada ou a resolução de nomes cair, desliga o NetworkManager de novo"
+
+msgid "would set up wi-fi in a terminal window"
+msgstr "configuraria o wi-fi em uma janela de terminal"
+
+msgid "wi-fi is not set up without a typed yes"
+msgstr "o wi-fi não é configurado sem digitar sim"
+
+msgid "managed by another program"
+msgstr "gerenciado por outro programa"
+
+msgid "managed by %s"
+msgstr "gerenciado por %s"
+
+msgid "excluded by a setting"
+msgstr "excluído por uma configuração"
+
+msgid "%s already sets unmanaged devices: nothing was changed"
+msgstr "%s já define dispositivos não gerenciados: nada foi alterado"
+
+msgid "writing %s: NetworkManager does not manage the wired connections"
+msgstr "gravando %s: o NetworkManager não gerencia as conexões cabeadas"
+
+msgid "the %s group applies at your next login"
+msgstr "o grupo %s vale a partir do seu próximo login"
+
+msgid "checking the wired connection and name lookup"
+msgstr "verificando a conexão cabeada e a resolução de nomes"
+
+msgid "lost: the wired address %s"
+msgstr "perdido: o endereço da rede cabeada %s"
+
+msgid "lost: the default route through %s"
+msgstr "perdida: a rota padrão por %s"
+
+msgid "lost: name lookup (%s)"
+msgstr "perdida: a resolução de nomes (%s)"
+
+msgid "turning NetworkManager off and removing its wired setting"
+msgstr "desligando o NetworkManager e removendo a configuração de rede cabeada"
+
+msgid "the network is back as it was: NetworkManager is installed and off"
+msgstr "a rede voltou ao que era: o NetworkManager está instalado e desligado"
+
+msgid "the network is not back as it was: check the wired connection"
+msgstr "a rede não voltou ao que era: verifique a conexão cabeada"
+
+msgctxt "hint"
+msgid "set up"
+msgstr "configurar"
+
+
+msgid "printing is not set up from here on this computer"
+msgstr "a impressão não é configurada daqui neste computador"
+
+msgid "set up printing"
+msgstr "configurar a impressão"
+
+msgid "printers are not shared on the network"
+msgstr "as impressoras não são compartilhadas na rede"
+
+msgid "no scanner tool"
+msgstr "nenhuma ferramenta de scanner"
+
+msgid "CUPS is set to listen on the network: it is not started"
+msgstr "o CUPS está configurado para escutar na rede: ele não é iniciado"
+
+msgid "checking that CUPS answers"
+msgstr "verificando se o CUPS responde"
+
+
+msgid "the network is back as it was"
+msgstr "a rede voltou ao que era"
+
+msgid "checking that wi-fi is available"
+msgstr "verificando se o wi-fi está disponível"
+
+msgid "NetworkManager runs, but wi-fi is not available"
+msgstr "o NetworkManager está ativo, mas o wi-fi não está disponível"
+
+msgid "adds you to the lpadmin group: you can add and remove printers without a password"
+msgstr "adiciona você ao grupo lpadmin: você pode adicionar e remover impressoras sem senha"
+
+msgid "you are in the lpadmin group: you can add and remove printers without a password"
+msgstr "você está no grupo lpadmin: você pode adicionar e remover impressoras sem senha"
+
+msgid "you could not be added to the lpadmin group: CUPS stays set up"
+msgstr "não foi possível adicionar você ao grupo lpadmin: o CUPS continua configurado"
+
+msgid "CUPS is set up, but only an administrator can add printers on this computer"
+msgstr "o CUPS está configurado, mas só um administrador pode adicionar impressoras neste computador"
+
+msgid "not set up from here"
+msgstr "não se configura por aqui"
+
+msgid "printing is not set up without a typed yes"
+msgstr "a impressão não é configurada sem digitar sim"
 msgid "boot: not updated -- spark-shell quiet boot %s"
 msgstr "boot: não atualizado -- spark-shell quiet boot %s"
 
@@ -14179,3 +14273,48 @@ msgstr "a tela de login não assume o tty1 na inicialização (%s)"
 
 msgid "boot: the boot screen after a reboot (Esc in the first 2 seconds opens the menu)"
 msgstr "boot: a tela de boot após reiniciar (Esc nos primeiros 2 segundos abre o menu)"
+# --- what a file is, and what Enter does with a program or a package file (lib/launch.py)
+msgid "home does not run program files"
+msgstr "o início não executa arquivos de programa"
+
+msgid "home does not install package files"
+msgstr "o início não instala arquivos de pacote"
+
+msgid "program"
+msgstr "programa"
+
+msgid "script"
+msgstr "script"
+
+msgid "file"
+msgstr "arquivo"
+
+msgid "code"
+msgstr "código"
+
+msgid "picture"
+msgstr "imagem"
+
+msgid "text"
+msgstr "texto"
+
+msgid "data"
+msgstr "dados"
+
+msgid "video"
+msgstr "vídeo"
+
+msgid "document"
+msgstr "documento"
+
+msgid "disk image"
+msgstr "imagem de disco"
+
+msgid "this kind of file cannot be viewed"
+msgstr "este tipo de arquivo não pode ser visto"
+
+msgid "this kind of file cannot be viewed: Enter opens it"
+msgstr "este tipo de arquivo não pode ser visto: Enter o abre"
+
+msgid "files: opening a file needs the desktop"
+msgstr "arquivos: abrir um arquivo precisa da área de trabalho"

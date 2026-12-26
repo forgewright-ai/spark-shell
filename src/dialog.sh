@@ -242,13 +242,13 @@ wallpaper_install() {   # the wallpaper loop's row of on desktop: in place as pi
 }
 # The look for a home that is open: the dialog reads the file when it changes and wears it, whoever changed the theme
 # (the prompt, a key, the bar, another section). A line a key: the colors as a theme step's answer gives them (six hex
-# digits), the glyph family, the text's face in pango's words, as cmd_dialog passes it, and its opening and closing as
+# digits), the glyph family, the text's face in pango's words at home's own size, as cmd_dialog passes it, and its opening and closing as
 # a theme step's answer names them (a folder, draw: and a piece, or nothing for none): home closed with the old theme's.
 dialog_look_file() { printf '%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-dialog.look"; }
 dialog_look_lines() {
     printf 'HEX_FG=%s\nHEX_ACCENT=%s\nPANEL_MUTED=%s\nPANEL_BG=%s\nPANEL_HI=%s\nPANEL_BAND=%s\n' "$HEX_FG" "$HEX_ACCENT" "$PANEL_MUTED" "$PANEL_BG" "$PANEL_HI" "$PANEL_BAND"
     _dli=0; while [ "$_dli" -le 15 ]; do eval "printf 'HEX_ANSI_%s=%s\n' \"\$_dli\" \"\${HEX_ANSI_$_dli:-}\""; _dli=$((_dli + 1)); done
-    printf 'GLYPH_FAMILY=%s\nFONT=%s\nTRANSITIONS=%s\n' "$(bar_style GLYPH_FAMILY stone)" "$(bar_font "$(font_spec)")" "$(dialog_transitions 2>/dev/null | head -n 1)"
+    printf 'GLYPH_FAMILY=%s\nFONT=%s\nTRANSITIONS=%s\n' "$(bar_style GLYPH_FAMILY stone)" "$(home_font)" "$(dialog_transitions 2>/dev/null | head -n 1)"
 }
 dialog_look() {   # the file written in one step from the theme and the config as they are now; quiet where it cannot be: home keeps the look it has
     [ "$MODE" = apply ] && [ "$OS" != Darwin ] || return 0

@@ -316,7 +316,7 @@ panel_act() {   # panel_act SECTION ACTION [ARG] -> one line; exit 1 when not do
 }
 panel_act_wifi() {   # the wifi steps: setup, hidden, connect (a password asked for when the network needs one), disconnect, forget, power
     case $_a in
-        setup) wifi_setup ;;
+        setup) wifi_step ;;
         hidden)
             _device=$(printf '%s' "$_arg" | jq -r .device)
             _ssid=$(printf '%s' "$_arg" | jq -r .name)
