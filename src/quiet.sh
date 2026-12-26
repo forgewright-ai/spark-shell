@@ -677,10 +677,13 @@ errs_off() {   # our block out of /etc/rc.conf, only once no image holds the spl
     marked_text "$ROOT/etc/rc.conf" "$ERRS_MARK" > "$TMP/f"; root_put "$TMP/f" "$ROOT/etc/rc.conf"
 }
 rc_local_want() {   # Void: runit has no unit that ends plymouth, so rc.local does, before the services; a plymouth that does not answer holds it 5 s at most, and never fails the file
-    # Decided at each start, after login-boot's line: where spark-shell's login service is going to start (linked in the running set, its
+    # Decided at each start, after login-boot's line: where spark-shell's login service is going to start (linked in the set runit starts, its
     # run file there and executable, no down file) its run file quits plymouth, before greetd draws; in every other case a plain quit here,
     # tty1 back in text. A start with a warning quits here and shows what it printed
-    echo "if [ -e $BOOT_LOUD ] || ! { [ -L /var/service/spark-shell-login ] && [ -x /etc/sv/spark-shell-login/run ] && [ ! -e /etc/sv/spark-shell-login/down ]; }; then timeout 5 plymouth quit >/dev/null 2>&1 || :; [ ! -e $BOOT_LOUD ] || cat /run/spark-shell-boot-errors 2>/dev/null || :; fi"
+    # the running set by Void's own rule (/etc/runit/2: a kernel word that names a folder there, the last one; else default).
+    # /var/service is no help: it points into /run, which stage 2 links only after rc.local. if, not &&: an rc.local with set -e goes on
+    printf '%s' '_ss_rl=default; for _ss_a in $(cat /proc/cmdline 2>/dev/null); do if [ -d "/etc/runit/runsvdir/$_ss_a" ]; then _ss_rl=$_ss_a; fi; done; '
+    echo "if [ -e $BOOT_LOUD ] || ! { [ -L \"/etc/runit/runsvdir/\$_ss_rl/spark-shell-login\" ] && [ -x /etc/sv/spark-shell-login/run ] && [ ! -e /etc/sv/spark-shell-login/down ]; }; then timeout 5 plymouth quit >/dev/null 2>&1 || :; [ ! -e $BOOT_LOUD ] || cat /run/spark-shell-boot-errors 2>/dev/null || :; fi"
 }
 rc_local_order() {   # -> true when our line comes after login-boot's, or there is no login-boot line
     LC_ALL=C awk -v q="$QUIET_MARK" -v l="$LOGIN_MARK" 'index($0, l) { lg = NR } index($0, q) { qu = NR } END { exit !(lg == 0 || qu > lg) }' "$ROOT/$RC_LOCAL" 2>/dev/null
