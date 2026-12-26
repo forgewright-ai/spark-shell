@@ -4,6 +4,8 @@
 # a text login on tty1 until the next boot (or until the count in
 # /run/spark-shell/login.fails is removed and this service restarted).
 # agetty asks a name and a password: no autologin, no shell without one.
+# the boot splash ends here, before greetd or the text login draws: no runit text between black and the card
+if command -v plymouth >/dev/null 2>&1; then timeout 5 plymouth quit 2>/dev/null || :; fi
 c=/run/spark-shell/login.fails
 n=$(cat "$c" 2>/dev/null) || n=0
 case $n in ''|*[!0-9]*) n=0 ;; esac

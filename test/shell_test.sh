@@ -12592,13 +12592,15 @@ EOF
     for f in run finish; do sed -e "s|/run/spark-shell|$tv/run/spark-shell|g" -e "s|/sys/module/vt/parameters/global_cursor_default|$tv/cursor|" "$vs/$f" > "$tv/sv-$f"; done
     printf '#!/bin/sh\necho greetd >> "%s/log"\nn=$(cat "%s/now"); echo $((n + $(cat "%s/lives"))) > "%s/now"\nexit 1\n' "$tv" "$tv" "$tv" "$tv" > "$tv/bin/greetd"
     printf '#!/bin/sh\n[ "$1" = -P ] && shift; exec "$@"\n' > "$tv/bin/chpst"
+    printf '#!/bin/sh\necho "plymouth $*" >> "%s/log"\n' "$tv" > "$tv/bin/plymouth"; printf '#!/bin/sh\nshift; exec "$@"\n' > "$tv/bin/timeout"
     printf '#!/bin/sh\necho "agetty $* cursor=$(cat "%s/cursor" 2>/dev/null)" >> "%s/log"\n' "$tv" "$tv" > "$tv/bin/agetty"
     printf '#!/bin/sh\n[ ! -e "%s/busy" ] || echo 4242\n' "$tv" > "$tv/bin/ps"; printf '#!/bin/sh\ncat "%s/now"\n' "$tv" > "$tv/bin/date"; chmod +x "$tv/bin"/*
     tvo() { echo "$1" > "$tv/lives"; : > "$tv/log"; _i=0; while [ "$_i" -lt "$2" ]; do PATH=$tv/bin:$PATH sh "$tv/sv-run" >/dev/null 2>&1 || :; PATH=$tv/bin:$PATH sh "$tv/sv-finish" 1 0 >/dev/null 2>&1 || :; _i=$((_i + 1)); done; paste -sd '|' - < "$tv/log"; }
     rm -f "$tv/run/spark-shell"/*; _tv=$(tvo 0 6)
-    [ "$_tv" = 'greetd|greetd|greetd|greetd|greetd|agetty --noclear tty1 38400 linux cursor=1' ] \
-        && ok "Void: a greeter that ends at once 5 times in a row gives tty1 a text login, with no autologin, the cursor back first" || bad "void text login quick" "$_tv"
+    [ "$_tv" = 'plymouth quit|greetd|plymouth quit|greetd|plymouth quit|greetd|plymouth quit|greetd|plymouth quit|greetd|plymouth quit|agetty --noclear tty1 38400 linux cursor=1' ] \
+        && ok "Void: a greeter that ends at once 5 times in a row gives tty1 a text login, with no autologin, the cursor back first; the splash quit before each greetd and before agetty" || bad "void text login quick" "$_tv"
     rm -f "$tv/run/spark-shell"/*; _tv=$(tvo 8 6)
+    printf '#!/bin/sh\nexit 0\n' > "$tv/bin/plymouth"; _tv=$(printf '%s\n' "$_tv" | sed 's/plymouth quit|//g')
     [ "$_tv" = 'greetd|greetd|greetd|greetd|greetd|agetty --noclear tty1 38400 linux cursor=1' ] && ok "Void: a greeter that dies 8 s after each start reaches the text login too" || bad "void text login slow" "$_tv"
     rm -f "$tv/run/spark-shell"/*; _tv=$(tvo 40 10)
     [ "$_tv" = 'greetd|greetd|greetd|greetd|greetd|greetd|greetd|greetd|greetd|greetd' ] && ok "Void: ten sessions of 40 s ended in a row never bring the text login" || bad "void text login long" "$_tv"
