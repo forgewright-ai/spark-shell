@@ -14828,3 +14828,6 @@ msgstr "sin IA en esta cuenta"
 
 #~ msgid "printer.local, an ip address or a uri"
 #~ msgstr "printer.local, una dirección ip o un uri"
+
+#~ msgid "This Linux boots through grub2-mkconfig, whose boot entries spark-shell does not edit, so the boot stays as it is (Fedora and openSUSE boot quiet already)."
+#~ msgstr "Este Linux arranca con grub2-mkconfig, cuyas entradas de arranque spark-shell no edita, así que el arranque queda como está (Fedora y openSUSE ya arrancan en silencio)."
