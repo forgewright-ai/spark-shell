@@ -715,7 +715,10 @@ fn a_screen_that_cannot_take_a_picture_is_a_fact_on_the_wallpaper_list() {
     open(&mut app, WALLS);
     let rows = &app.folder.as_ref().unwrap().2.rows;
     let fact = rows.iter().position(|r| r.id == "theme:screen:DP-4").unwrap();
-    assert!(!app.picks().iter().any(|it| matches!(it, Item::Folder(i) if *i == fact)), "a fact the light can reach");
+    assert!(
+        !app.picks().iter().any(|it| matches!(it, Item::Folder(i) if *i == fact)),
+        "a fact the light can reach"
+    );
     light(&mut app, "theme:screen:DP-3");
     assert!(keys(&app).contains("Enter"), "a turned screen lit: {}", keys(&app));
     light(&mut app, "theme:screens:loop:portrait");
