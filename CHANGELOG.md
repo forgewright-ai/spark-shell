@@ -89,6 +89,11 @@
   view on Enter, and the palette line under its poster is gone.
 - Workspaces: the lit window's line at the foot is gone, F3 opens a
   window's page, and that page opens on its workspace.
+- At full screen, a row found by search and a row's actions beside it
+  no longer show the text written for the model.
+- A window on a workspace that has a name and no number says that name
+  on its page, not workspace 1.
+- Interface: dialog motion is now home motion.
 - Spanish: refresh rate is frecuencia, and variable refresh rate
   frecuencia variable; Brazilian Portuguese says atualizacao variavel.
 - Workspaces: in Spanish, the layouts heading has its own word, apart
