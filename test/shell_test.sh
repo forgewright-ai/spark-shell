@@ -75,7 +75,8 @@ fi
 
 # nor the machine's packages: CI's containers run the suite as root, where on asks no sudo. Each package manager this
 # machine has gets a stand-in that refuses a change and keeps the call, for the case to be named; a question goes to the
-# real one. A test with a stand-in of its own has it nearer. (2026-12-26: on Debian zoxide appeared between two checks)
+# real one. A test with a stand-in of its own has it nearer. (2026-12-26: a keyboard case installed Debian's packages for
+# real, and a check beside it saw zoxide appear)
 suite_managers=$(tmpd); suite_installs=$suite_managers/calls; : > "$suite_installs"
 for _t in apt-get apt pacman xbps-install xbps-remove dnf zypper; do
     _tr=$(command -v "$_t") || continue
@@ -16979,6 +16980,7 @@ spark-shell update: at v0.237, the newest release" ] && grep -qx 'BAR_PINS="volu
     # e, f. the system's keyboard layout (#502): an update from the last release writes no layout. With no KEYBOARD line the
     # desktop takes the system's (Debian's file says br), with one it keeps yours
     _bwk() { mkdir -p "$H/root/etc/default"; printf 'XKBMODEL="pc105"\nXKBLAYOUT="br"\nXKBVARIANT=""\nXKBOPTIONS=""\nBACKSPACE="guess"\n' > "$H/root/etc/default/keyboard"
+        mkdir -p "$H/bwk-bin"; printf '#!/bin/sh\necho "install ok installed"\n' > "$H/bwk-bin/dpkg-query"; chmod +x "$H/bwk-bin/dpkg-query"   # every package there: on asks apt for none
         printf 'ID=debian\n' > "$H/os-debian"; printf '! layout\n  us  English (US)\n  br  Portuguese (Brazil)\n' > "$H/kb.lst"; }
     _bwkb() { SPARK_OS_RELEASE=$H/os-debian SPARK_SHELL_XKB_LST=$H/kb.lst sh "$C" desktop keyboard 2>&1; }
     if [ "$(uname -s)" != Darwin ]; then   # the desktop is Linux's: on macOS the verb says to use System Settings
@@ -16987,7 +16989,7 @@ spark-shell update: at v0.237, the newest release" ] && grep -qx 'BAR_PINS="volu
     # the stamp before the first on: the stand-in's first on is this tree's, and it records what it finds (bwc's fresh home)
     bwc e; _bwk; _bws=$XDG_STATE_HOME/spark-shell; mkdir -p "$_bws"; : > "$_bws/desktop.seen"
     sh "$C" on terminal --yes >/dev/null 2>&1 || :; bwup; _bk=$(_bwkb) || :
-    SPARK_OS_RELEASE=$H/os-debian SPARK_SHELL_XKB_LST=$H/kb.lst sh "$C" on terminal --yes >/dev/null 2>&1 || :; _bk2=$(_bwkb) || :
+    PATH=$H/bwk-bin:$PATH SPARK_OS_RELEASE=$H/os-debian SPARK_SHELL_XKB_LST=$H/kb.lst sh "$C" on terminal --yes >/dev/null 2>&1 || :; _bk2=$(_bwkb) || :
     [ "$st" = 0 ] && ! grep -q '^KEYBOARD=' "$_bcf" && [ "$_bk" = 'keyboard us (default) -- run spark-shell desktop keyboard us br' ] && [ "$_bk2" = "$_bk" ] \
         && [ "$(cat "$_bws/keyboard" 2>/dev/null)" = us ] \
         && ok "keyboard update e: from $_bwfrom, an account that used the desktop with no KEYBOARD line keeps us on a br system through the update and the next on, and nothing is written to its config (#502)" \
