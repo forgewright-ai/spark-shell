@@ -10528,7 +10528,10 @@ impl App {
                 if self.in_list {
                     add(
                         &mut v,
-                        if self.lit_row().is_some_and(|(_, r)| r.children.is_some()) {
+                        if self
+                            .lit_row()
+                            .is_some_and(|(_, r)| r.children.is_some() || (r.tool.is_none() && !r.more.is_empty()))
+                        {
                             "Export"
                         } else {
                             "Copy hex"

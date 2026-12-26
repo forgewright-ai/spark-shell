@@ -538,12 +538,11 @@ pub(super) fn row_acts(app: &App, r: &model::Row) -> Vec<Act> {
     let keys = &app.cfg.keys;
     let mut out = vec![];
     let enter = keys.label(HintKey::Enter).to_string();
-    if let Some(word) = app.enter_word(r) {
+    // a row whose steps are one job's forms (export palette's five formats): the pane is that list, its Enter the key
+    // row's (group five)
+    let forms = r.tool.is_none() && r.more.len() > 1 && r.more.iter().all(|c| c.name == r.more[0].name);
+    if let Some(word) = app.enter_word(r).filter(|_| !forms) {
         out.push(Act::key(&word, &enter, Target::Key(HintKey::Enter)));
-        // a row whose step is a rename names F2 too, as a rename among a row's steps does (a layout's page, group five)
-        if r.tool.as_ref().is_some_and(|c| c.name.ends_with("_rename")) {
-            out.push(Act::key(&word, keys.label(HintKey::Rename), Target::Key(HintKey::Rename)));
-        }
     }
     let viewed = out
         .first()

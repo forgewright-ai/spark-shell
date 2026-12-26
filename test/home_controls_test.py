@@ -267,7 +267,8 @@ class Pages(unittest.TestCase):
     def test_export_palette_holds_its_five_formats(self):
         # one key, one word: its formats are its steps, so the pane lists them and Enter exports the first (group five)
         row = json.loads(self.read("theme", "spark-shell://theme/rows/palette/nord", "THEME=nord\n"))["rows"][0]
-        steps = [row["tool"]] + row["more"]
+        self.assertIsNone(row["tool"], "Enter opens the list of its formats")
+        steps = row["more"]
         self.assertEqual(row["text"], "export palette")
         self.assertNotIn("children", row)
         self.assertEqual([c["arguments"]["format"] for c in steps], ["env", "foot", "kitty", "ghostty", "alacritty"])

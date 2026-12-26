@@ -369,8 +369,8 @@ appearance_palette() (
                swatch:$hex, columns:[$hex], tool:{name:"theme_copy_color",arguments:{name:$name,key:$k}}}] as $colors
         | {title:"terminal palette",state:$label,rows:([
            ([["env","spark-shell .env"],[$native,($native+" .ini")],["kitty","kitty .conf"],["ghostty","Ghostty theme file"],["alacritty","Alacritty .toml"]]
-            | map({name:"theme_export_palette",arguments:{name:$name,format:.[0]},said:.[1]}) as $f   # its five formats in its pane, the first on Enter (group five)
-            | {id:"theme:palette:export",text:"export palette",tool:$f[0],more:$f[1:]})]+$colors)}'
+            | map({name:"theme_export_palette",arguments:{name:$name,format:.[0]},said:.[1]}) as $f   # its five formats: its list on Enter, in its pane at full screen (group five)
+            | {id:"theme:palette:export",text:"export palette",sign:"opens",tool:null,more:$f})]+$colors)}'
 )
 
 appearance_exports() {

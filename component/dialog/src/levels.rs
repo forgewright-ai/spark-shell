@@ -24,6 +24,11 @@ impl App {
             View::Folder(p, uri) if matches!(self.came_from.last(), Some(View::Folder(q, from)) if q == p && self.values_from.as_ref().is_some_and(|(u, _)| u == from)) => {
                 self.folder_level(uri)
             }
+            // a page a place's row opened (a window's, a layout's): that place's whole list, its row lit (group five)
+            View::Folder(p, uri) if matches!(self.came_from.last(), Some(View::Dest(d)) if self.dest_sections(*d).contains(p)) => {
+                let Some(View::Dest(d)) = self.came_from.last() else { return None };
+                self.dest_rows_level(*d, uri)
+            }
             View::Folder(p, uri) => self.rows_level(*p, Some(uri)),
             View::Steps(p) => self.rows_level(*p, None),
             View::Section(p) => match PageId::of_section(&self.providers[*p].label) {
@@ -64,6 +69,22 @@ impl App {
             _ => return None,
         }
         (!items.is_empty()).then_some(items)
+    }
+
+    /// A place's list as its page draws it, every section of it, the row that opens `uri` lit.
+    fn dest_rows_level(&self, d: usize, uri: &str) -> Option<Level> {
+        let mut items = vec![];
+        for p in self.dest_sections(d) {
+            if !items.is_empty() {
+                items.push(Item::Blank);
+            }
+            self.page_rows(p, &mut items);
+        }
+        let at = items.iter().position(|it| {
+            self.row_ref(it)
+                .is_some_and(|r| r.children.as_deref() == Some(uri) || r.more.iter().any(|m| m.children.as_deref() == Some(uri)))
+        });
+        Some(self.level(items, at, false))
     }
 
     /// Section `p`'s page, the row that opens `uri` lit: a row's children, or a section a level below the page.

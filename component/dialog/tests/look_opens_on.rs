@@ -280,9 +280,19 @@ fn a_windows_page_lights_its_window_in_the_list_beside_it() {
     )
     .unwrap();
     a.providers.push(p);
+    let mut l = Provider::new("layout");
+    l.ready = true;
+    l.rows = spark_dialog::model::rows(
+        &serde_json::json!({"rows": [{"id": "layout:open writing", "text": "writing", "group": "layouts", "tool": {"name": "layout_open", "arguments": {"name": "writing"}}}]})
+            .to_string(),
+    )
+    .unwrap();
+    a.providers.push(l);
     a.came_from = vec![View::Home, View::Dest(spark_dialog::app::WORKSPACE_DEST)];
     a.view = View::Folder(0, uri.into());
     let level = a.parent_level().expect("the list beside it");
+    // the whole place beside it, its layouts too, as workspaces lists them (group five)
+    assert!(level.items.iter().any(|it| matches!(it, Item::Row(1, 0))), "{:?}", level.items);
     let lit = level.lit.expect("a row lit");
     let item = level
         .items
@@ -337,6 +347,13 @@ fn export_palette_lit_lists_its_formats_in_the_pane() {
         assert!(said.iter().any(|t| t == f), "{f} in {said:?}");
     }
     assert!(!said.iter().any(|t| t == "open"), "{said:?}");
+    // the key row says export, the row's own word: the designer's read of b85ae7fc found copy hex there
+    let places = a.key_places(1).expect("the key row");
+    assert_eq!(places.enter.word, "export");
+    // Enter opens the list of the five, which the chevron says in a window
+    assert!(a.opens_page(&a.picks()[a.sel].clone()));
+    a.hint_key(spark_dialog::app::HintKey::Enter);
+    assert!(matches!(a.view, View::Steps(_)), "{:?}", a.view);
 }
 
 #[test]

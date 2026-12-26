@@ -79,10 +79,11 @@
   across the top, the rows under it and the lit row's actions beside
   them.
 - At full screen a screen's resolution lists its sizes in the pane, and
-  terminal palette's export lists its five formats there. A screen of
+  terminal palette's export lists its five formats there; Enter opens
+  them as a list. A screen of
   one size states it, with no list to open.
-- A layout's page speaks your language and names F2 for rename.
-  Wallpaper's screens say view on Enter, and the palette line under
+- A layout's page speaks your language. Beside a window's page or a
+  layout's, the list is all of workspaces. Wallpaper's screens say view on Enter, and the palette line under
   its poster is gone.
 - Workspaces: the lit window's line at the foot is gone, F3 opens a
   window's page, and that page opens on its workspace.
