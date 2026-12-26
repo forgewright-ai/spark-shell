@@ -12,7 +12,7 @@ bar's ground, an edge of 1 px in the lit tone inside it all around, and the grip
 tone in the middle of its room, half as long as the room is across. It keeps a strip of its own height and the
 outer gap (the workspace's area ends above it). The pointer on an icon lights its whole cell and a label over
 the pad says its words, as the dialog names a window (the app's name, then the title, lowercase). A foot floated
-across the strip leaves the pad in sight above it, and a click on an icon through it brings the tiled window back
+across the strip covers the pad and takes the click there; gone, a click on an icon brings the tiled window back
 tiled. The bar's block says how many wait, the bar's toggle hides the pad and gives the strip back. A screen on
 the idle screen's workspace (idle, or idle and a screen's name) has no pad, keeps no strip and gives the pad no
 keys, and the pad is back with the workspace before; a workspace named idler keeps it. The pad dragged from an
@@ -692,7 +692,8 @@ def round_in(palette, binary, evidence):
         ok(parts is not None and parts[0]["text"] >= 4 and parts[1]["text"] >= 4 and lowercase(*parts),
            "the label says the lit window's words, the name and the title, lowercase", parts)
 
-        # 4. a foot floated across the pad's strip: the pad stays in sight, above it (#263)
+        # 4. a foot floated across the pad's strip covers it: a pad docked with a strip of its own is the edge's, under the
+        #    windows, as the bar is (the designer's rules of 2026-12-25; #263 had it above)
         cover = open_foot("COVER")
         subprocess.run(["swaymsg", "[pid=%d] floating enable, resize set 1400 300, move position 260 %d" % (cover.pid, H - 260)],
                        env=env, capture_output=True)
@@ -702,17 +703,22 @@ def round_in(palette, binary, evidence):
         img = capture("covered")
         row = [r for r in runs(img, top + 2, body, 6) if r[1] >= 2 * TOOL]
         over = [x for x in range(left, left + want_w, 4) if not near(pixel(img, x, top - 40), ground, 6)]
-        ok(len(row) == 1 and len(over) >= want_w // 8, "a foot floated across the strip covers the windows' area and not the pad: its row still reads there",
+        ok(not row and len(over) >= want_w // 8, "a foot floated across the strip covers the windows' area and the pad: no row of it reads there",
            (runs(img, top + 2, body, 6)[:6], pixel(img, left + 8, top - 40)))
 
-        # 5. a click on the first icon, the foot still across it, brings the tiled window back, tiled
+        # 5. a click there goes to the foot: the window stays on the pad. The foot gone, a click on the first icon brings
+        #    the tiled window back, tiled
+        click(*first)
+        time.sleep(0.8)
+        ok(on_pad(a), "a click where the icon is, the foot across it, reaches the foot: the window still waits on the pad")
+        cover.terminate()
+        wait_for(lambda: foot(cover.pid) is None, "the covering foot gone")
+        time.sleep(0.4)
         click(*first)
         wait_for(lambda: not on_pad(a), "the first window back")
         na = foot(a)
         ok(na.get("type") == "con", "a click on an icon brings it back, tiled as it was", na.get("type"))
         capture("one-back")
-        cover.terminate()
-        wait_for(lambda: foot(cover.pid) is None, "the covering foot gone")
 
         # 6. the bar's click hides the pad: the strip is the windows' again; a second shows it
         shell("desktop", "pad", "toggle")
