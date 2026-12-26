@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --------------------------------------------------------- a quiet login
-# sets: ARCH_HOOKS ARCH_KNOWN BOOT_LOUD CMDLINE_DROPIN CRYPT_SEEN GETTY_CONF GRUB_DROPIN GRUB_FAILED_WAIT GRUB_OPEN GRUB_PART_ROOT GRUB_TEXT_BLACK KERNEL_MADE KERNEL_WORDS LOADER_CONF ON_UPDATE PLY_ALT PLY_CONF RC_LOCAL CURSOR_WORD CURSOR_BACK STATUS_OFF FAILED_START_SHOWN ERRS_MARK PANIC_SCRIPT SCREEN_DIR SCREEN_DISKS SCREEN_GRUB SCREEN_LEFT SCREEN_NAME UNAME_OFF
+# sets: ARCH_HOOKS ARCH_KNOWN BOOT_LOUD CMDLINE_DROPIN CRYPT_SEEN GETTY_CONF GRUB_SEEN GRUB_DROPIN GRUB_FAILED_WAIT GRUB_OPEN GRUB_PART_ROOT GRUB_TEXT_BLACK KERNEL_MADE KERNEL_WORDS LOADER_CONF ON_UPDATE PLY_ALT PLY_CONF RC_LOCAL CURSOR_WORD CURSOR_BACK STATUS_OFF FAILED_START_SHOWN ERRS_MARK PANIC_SCRIPT SCREEN_DIR SCREEN_DISKS SCREEN_GRUB SCREEN_LEFT SCREEN_NAME UNAME_OFF
 # reads: CURSOR_ON DISTRO LOGIN_MARK MODE OS PM QUIET_MARK QUIET_WORDS REBUILD REPO ROOT SPLASH_MARK STATE_DIR TMP
 # A bare `login:`: /etc/motd empty, update-motd.d/10-uname not executable,
 # /etc/issue the cursor-on escape alone (a console that lost its cursor
@@ -818,7 +818,12 @@ crypt_root_any() {   # -> yes (a line of either file is not blank and not a comm
     echo "$_ca"
 }
 CRYPT_SEEN=$STATE_DIR/crypttab-seen   # a hint for check alone, never for on: the files' size and time when root found no disk line
-crypt_seen_put() { if [ -n "$_scr" ] && [ -s "$TMP/cseen" ]; then mkdir_private "$STATE_DIR"; cp "$TMP/cseen" "$CRYPT_SEEN"; else rm -f "$CRYPT_SEEN"; fi; }
+GRUB_SEEN=$STATE_DIR/boot-grub-seen   # the sum of GRUB's part when on ended whole: an update reads it where /etc/grub.d is root's alone (Fedora)
+crypt_seen_put() {   # on ended whole: what an update, and check, may go by where root's files cannot be read; never what an on goes by
+    mkdir_private "$STATE_DIR"
+    if [ -n "$_scr" ] && [ -s "$TMP/cseen" ]; then cp "$TMP/cseen" "$CRYPT_SEEN"; else rm -f "$CRYPT_SEEN"; fi
+    grub_screen "$_slang" > "$TMP/gseen" && sha256_of "$TMP/gseen" > "$GRUB_SEEN" || rm -f "$GRUB_SEEN"
+}
 crypt_stat() { for _cu in "$ROOT/etc/crypttab" "$ROOT/etc/crypttab.initramfs"; do stat -c '%n %s %Y' "$_cu" 2>/dev/null || stat -f '%N %z %m' "$_cu" 2>/dev/null || echo "$_cu none"; done; }   # size and time, also of a 0600 file (GNU, then BSD)
 screen_words() {   # -> lock (one disk with a typed password: "disk password:") or unlock (anything else: "unlock disk:"); unknown where it cannot be read
     ! crypt_unread || { echo unknown; return 0; }
@@ -951,12 +956,16 @@ grub_part() {   # -> the text of /etc/grub.d/99_spark_shell_quiet; 1: not there,
     root_do cat "$ROOT/$SCREEN_GRUB" 2>/dev/null || return 2
 }
 screen_whole() {   # screen_whole SHAPE -> LANG WORDS of the boot screen in place, every file as released; false when one is not
-    grub_part > "$TMP/grubnow" 2>/dev/null && [ "$(ply_theme_of "$ROOT/$PLY_CONF")" = "$SCREEN_NAME" ] || return 1
+    _wg=0; grub_part > "$TMP/grubnow" 2>/dev/null || _wg=$?
+    if [ "$_wg" = 0 ]; then _wgs=$(sha256_of "$TMP/grubnow")
+    elif [ "$_wg" = 2 ] && [ -n "$ON_UPDATE" ] && [ -s "$GRUB_SEEN" ]; then _wgs=$(cat "$GRUB_SEEN")   # an update, GRUB's part root's alone: the sum on kept
+    else return 1; fi
+    [ "$(ply_theme_of "$ROOT/$PLY_CONF")" = "$SCREEN_NAME" ] || return 1
     [ "$1" != void ] || { [ "$(marked "$ROOT/$RC_LOCAL" "$QUIET_MARK")" = "$(rc_local_want)" ] && rc_local_order; } || return 1
     [ "$1" != void ] || [ "$(marked "$ROOT/etc/rc.conf" "$ERRS_MARK")" = "$(errs_want)" ] || return 1
     for _sf in spark-shell-quiet.plymouth entry.png bullet.png throbber-0001.png; do [ "$(sha256_of "$ROOT/$SCREEN_DIR/$_sf" 2>/dev/null)" = "$(screen_sum "$_sf")" ] || return 1; done
     for _sl in en pt_BR es; do   # the language: the GRUB lines it wrote
-        grub_screen "$_sl" > "$TMP/grubs"; cmp -s "$TMP/grubs" "$TMP/grubnow" || continue
+        grub_screen "$_sl" > "$TMP/grubs"; [ "$(sha256_of "$TMP/grubs")" = "$_wgs" ] || continue
         for _sx in $(screen_extras "$(screen_family "$1")"); do screen_extra_text "$_sx" "$_sl" > "$TMP/extra"; cmp -s "$TMP/extra" "$ROOT/$_sx" || return 1; done
         case $(sha256_of "$ROOT/$SCREEN_DIR/lock.png") in
             "$(screen_sum "$_sl/lock.png")") echo "$_sl lock" ;;
@@ -1048,6 +1057,8 @@ screen_apply() {   # screen_apply SHAPE -- quiet boot's new form, whole; false w
     [ -n "$PM" ] || pm_detect
     _sfam=$(screen_family "$1"); _slang=$(screen_lang); _swords=$(screen_words)
     _scr=''; [ "$_swords" != unknown ] || _scr=root   # Arch: crypttab is root's; root answers once it is given
+    # an update alone goes by on's record: crypttab's size and time as on saw them, when root found no disk line
+    if [ -n "$_scr" ] && [ -n "$ON_UPDATE" ] && [ -s "$CRYPT_SEEN" ] && [ "$(crypt_stat)" = "$(cat "$CRYPT_SEEN")" ]; then _swords=unlock; fi
     _shave=$(screen_whole "$1") || _shave=''
     if boot_quiet "$1" && [ -n "$_shave" ] && [ "${_shave#* }" = "$_swords" ] && ! pending_has grub && ! pending_has image; then
         ok quiet "boot: the boot screen, menu hidden, a quiet kernel line"; return 0

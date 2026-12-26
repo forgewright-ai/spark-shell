@@ -784,6 +784,7 @@ check_login() {   # the login screen takes tty1 at boot
         login_render; _f=$(login_files_differ); _lu=''
         if [ -e "$TMP/login/sudoers.unread" ]; then _lg=$_f; _f=''; for _lw in $_lg; do [ "$_lw" = sudoers ] || _f="$_f $_lw"; done; _lu="; $(tl 'the sudoers file was not read')"; fi   # sudo asks a password to read it (#494)
         if [ -n "$_f" ]; then chk login fail "$(tl 'out of date:%s' "$_f")" "spark-shell on login"
+        elif [ "$DISTRO" = void ] && _ld=$(login_down) && [ -n "$_ld" ]; then chk login warn "the login screen does not take tty1 at boot (/$_ld)" "rm /$_ld"   # a person's own off: tty1 has its getty
         elif ! login_switched; then chk login fail "the login screen does not take tty1 at boot" "spark-shell on login"
         elif _lt=$(login_target) && [ -n "$_lt" ] && [ "$_lt" != graphical.target ]; then chk login fail "$(tl 'the login screen starts with graphical.target, and the default target is %s' "$_lt")" "spark-shell on login"
         elif [ "$DISTRO" = void ] && ! in_group _seatd "$LOGIN_ACCOUNT"; then chk login fail "$LOGIN_ACCOUNT is not in the _seatd group" "spark-shell on login"

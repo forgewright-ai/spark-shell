@@ -178,6 +178,10 @@ login_rec() { [ -e "$ROOT/$LOGIN_ETC/$1" ]; }                       # login_rec 
 login_record() { root_do touch "$ROOT/$LOGIN_ETC/$1"; }
 login_unrecord() { root_do rm -f "$ROOT/$LOGIN_ETC/$1"; }
 login_line() { printf '[ -x /%s/login-boot ] && /%s/login-boot' "$LOGIN_LIB" "$LOGIN_LIB"; }   # the rc.local line (runit)
+login_down() {   # -> the down file of the service login-boot would link (ours, or an older install's greetd), when there: runit starts neither, and login-boot gives tty1 its getty back
+    _ldf=etc/sv/greetd/down; [ ! -x "$ROOT/etc/sv/spark-shell-login/run" ] || _ldf=etc/sv/spark-shell-login/down
+    [ ! -e "$ROOT/$_ldf" ] || echo "$_ldf"
+}
 greetd_here() { [ -e "$ROOT/usr/bin/greetd" ] || [ -e "$ROOT/usr/sbin/greetd" ]; }
 greetd_live() { pgrep -x greetd >/dev/null 2>&1; }
 greetd_ours() { grep -q 'rendered by spark-shell from templates/login/config.toml' "$ROOT/$GREETD_CONF" 2>/dev/null; }

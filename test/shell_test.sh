@@ -4495,9 +4495,14 @@ out=$(L quiet boot on --yes 2>&1 || :)
 : > "$H/sudo.log"
 [ "$(qrow)" = "ok     quiet        login loud, boot quiet, the boot screen, GRUB's messages hidden (spark-shell quiet boot off brings them back)" ] && [ -z "$(grep -v '^sudo -n ' "$H/sudo.log" || :)" ] \
     && ok "crypttab_root (Arch): check after on, no password: the crypttab's size and time as on saw them, ok" || bad "arch closed crypttab check" "$(qrow)"
+: > "$H/sudo.log"; out=$(L on terminal --yes 2>&1 || :)
+! left_row "$out" on && ! grep -q 'crypttab' "$H/sudo.log" \
+    && ok "crypttab_root (Arch): an update after on, crypttab closed and as on saw it: no not-updated row, root not asked for it" || bad "arch closed update" "$out $(cat "$H/sudo.log")"
 chmod 600 "$_ct"; printf 'cryptroot UUID=1 none luks\n' >> "$_ct"; chmod 000 "$_ct"
 case $(qrow) in "warn   quiet        login loud, boot quiet, the boot screen, /etc/crypttab not read -- spark-shell quiet boot on again, or off") _cq=0 ;; *) _cq=1 ;; esac
 [ "$_cq" = 0 ] && ok "crypttab_root (Arch): check after the crypttab changed: not read, run on again" || bad "arch crypttab changed check" "$(qrow)"
+out=$(L on terminal --yes 2>&1 || :)
+left_row "$out" on && ok "crypttab_root (Arch): an update after the crypttab changed: the not-updated row" || bad "arch changed update" "$out"
 L quiet boot off >/dev/null 2>&1 || :
 arch_screen; _ct="$H/root/etc/crypttab"; printf '# mine\ncryptroot UUID=1 none luks\n' > "$_ct"; gate_sudo "$_ct" 000 600
 out=$(L quiet boot on --yes 2>&1 || :)
@@ -4514,6 +4519,12 @@ out=$(L quiet boot on --yes 2>&1 || :); chmod 755 "$_gd"; _gw=0; { [ -x "$_gd/99
 : > "$H/log"; out=$(L quiet boot on --yes 2>&1 || :)
 [ -z "$(tools_run)" ] && printf '%s\n' "$out" | grep -q '^ok     quiet        boot: the boot screen, menu hidden, a quiet kernel line$' \
     && ok "grub_part_root (Fedora): on again reads GRUB's part with root: nothing changed, nothing rebuilt" || bad "fedora closed grub.d again" "$(tools_run) $out"
+: > "$H/sudo.log"; out=$(L on terminal --yes 2>&1 || :)
+! left_row "$out" on && ! grep -q 'grub.d' "$H/sudo.log" \
+    && ok "grub_part_root (Fedora): an update after on, /etc/grub.d closed: no not-updated row, root not asked for it" || bad "fedora closed update" "$out $(cat "$H/sudo.log")"
+cp "$HOME/.local/state/spark-shell/boot-grub-seen" "$H/gseen.kept"; echo 0000000000000000000000000000000000000000000000000000000000000000 > "$HOME/.local/state/spark-shell/boot-grub-seen"
+out=$(L on terminal --yes 2>&1 || :); mv "$H/gseen.kept" "$HOME/.local/state/spark-shell/boot-grub-seen"
+left_row "$out" on && ok "grub_part_root (Fedora): an update whose GRUB text is not the one on kept: the not-updated row" || bad "fedora other grub update" "$out"
 case $(qrow) in "ok     quiet        "*"the boot screen not read") _cq=0 ;; *) _cq=1 ;; esac
 [ "$_cq" = 0 ] && ok "grub_part_root (Fedora): check with no password: GRUB's part not read, said so, ok" || bad "fedora closed grub.d check" "$(qrow)"
 : > "$H/sudo-free"
@@ -4532,7 +4543,7 @@ out=$(L quiet boot on --yes 2>&1 || :); rm -f "$H/lx/sha256sum"; chmod 755 "$_gd
 printf '%s\n' "$out" | grep -q "99_spark_shell_quiet could not be written: its sha256 is not the pinned one" && [ ! -e "$_gd/99_spark_shell_quiet" ] && [ ! -e "$_gd/99_spark_shell_quiet.spark-shell-new" ] \
     && ok "grub_part_root (Fedora): a sum from root that is not the pin: refused, the new file gone" || bad "fedora closed grub.d wrong sum" "$out $(ls -la "$_gd")"
 unset SPARK_SHELL_TEST_SUDO
-else printf '  skipped: runs as root -- the closed crypttab and /etc/grub.d cases, 12 (root opens a closed file)\n'; fi
+else printf '  skipped: runs as root -- the closed crypttab and /etc/grub.d cases, 16 (root opens a closed file)\n'; fi
 closed_sudo() {   # a stand-in sudo that opens the entries for the command it runs; -n answers only with $H/sudo-free
     cat > "$H/lx/sudo" <<EOF
 #!/bin/sh
@@ -13578,6 +13589,21 @@ EOF
     rm -f "$rd/spark-shell-login" "$le/greetd.on"; ln -s "$H/root/etc/sv/greetd" "$rd/greetd"; sh "$H/boot.sh"
     [ -L "$rd/greetd" ] && [ ! -e "$rd/spark-shell-login" ] && ok "Void: a greetd link of the person's own, with no record of ours, stays, and ours is not linked beside it" || bad "void text login own" "$(ls -la "$rd")"
     rm -f "$rd/greetd"; sh "$H/boot.sh"; [ -L "$rd/spark-shell-login" ] && [ -e "$le/greetd.on" ] || bad "void text login relink" "$(ls -la "$rd")"
+    # a down file in the service that would run: tty1 gets its getty back, as recorded; the file gone, the login screen again
+    ln -s "$H/root/etc/sv/agetty-tty1" "$rd/agetty-tty1" 2>/dev/null || :; sh "$H/boot.sh"; : > "$vs/down"; sh "$H/boot.sh"
+    _dn1=0; [ -L "$rd/agetty-tty1" ] && [ ! -e "$rd/spark-shell-login" ] && [ ! -L "$rd/spark-shell-login" ] && [ ! -e "$le/getty.off" ] && [ ! -e "$le/greetd.on" ] || _dn1=1
+    rm -f "$vs/down"; sh "$H/boot.sh"
+    _dn2=0; [ ! -e "$rd/agetty-tty1" ] && [ "$(readlink "$rd/spark-shell-login")" = "$vs" ] && [ -e "$le/getty.off" ] && [ -e "$le/greetd.on" ] || _dn2=1
+    : > "$vs/down"; rm -f "$le/getty.off"; sh "$H/boot.sh"
+    _dn3=0; [ ! -e "$rd/agetty-tty1" ] && [ ! -L "$rd/agetty-tty1" ] && [ ! -L "$rd/spark-shell-login" ] || _dn3=1; rm -f "$vs/down"
+    mv "$vs/run" "$H/vs.run"; ln -s "$H/root/etc/sv/agetty-tty1" "$rd/agetty-tty1"; sh "$H/boot.sh"; : > "$H/root/etc/sv/greetd/down"; sh "$H/boot.sh"
+    _dn4=0; [ -L "$rd/agetty-tty1" ] && [ ! -L "$rd/greetd" ] && [ ! -e "$le/getty.off" ] && [ ! -e "$le/greetd.on" ] || _dn4=1
+    rm -f "$H/root/etc/sv/greetd/down"; mv "$H/vs.run" "$vs/run"; sh "$H/boot.sh"
+    [ "$_dn1$_dn2$_dn3$_dn4" = 0000 ] && [ "$(readlink "$rd/spark-shell-login")" = "$vs" ] \
+        && ok "Void: a down file in the login service gives tty1 its getty back as recorded, never one the person removed; gone, the login screen at the next boot; the same for an older greetd link" || bad "void down file" "$_dn1$_dn2$_dn3$_dn4 $(ls -la "$rd" "$le")"
+    : > "$vs/down"; _dck=$(LC check 2>&1 | grep '^[A-Za-z]* *login  ' || :); rm -f "$vs/down"
+    [ "$_dck" = "warn   login        the login screen does not take tty1 at boot (/etc/sv/spark-shell-login/down) -- rm /etc/sv/spark-shell-login/down" ] \
+        && ok "Void: check names a down file in the login service, never ok" || bad "void down check" "$_dck"
     # the run and finish as runsv runs them: /run under a scratch folder, greetd, agetty, chpst, ps and date stubs
     tv=$H/tv; mkdir -p "$tv/bin" "$tv/run/spark-shell"; echo 100 > "$tv/now"
     for f in run finish; do sed -e "s|/run/spark-shell|$tv/run/spark-shell|g" -e "s|/sys/module/vt/parameters/global_cursor_default|$tv/cursor|" "$vs/$f" > "$tv/sv-$f"; done
