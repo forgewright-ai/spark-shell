@@ -344,6 +344,9 @@ class System(hc.Pages):
                     '  role) if [ "$3" = admin ]; then sed -i.b "s/^wheel:x:10:\\(.*\\)$/wheel:x:10:\\1,$2/" "$HOME/group"; else sed -i.b "/^wheel:/s/,$2//" "$HOME/group"; fi ;;\n'
                     '  disable) sed -i.b "/^$2:/s#:/bin/bash\\$#:/usr/sbin/nologin#" "$HOME/passwd" ;;\n'
                     '  enable) sed -i.b "/^$2:/s#:/usr/sbin/nologin\\$#:/bin/bash#" "$HOME/passwd" ;;\n'
+                    # the helper's list of the accounts that run downloaded programs, root's (here the home's) and 0644
+                    '  downloads) l="$SPARK_SHELL_ROOT/var/lib/spark-shell-accounts"; mkdir -p "$l"; chmod 0755 "$l"; touch "$l/downloads"\n'
+                    '    { grep -vx "$2" "$l/downloads"; [ "$3" != on ] || echo "$2"; } > "$l/new"; mv "$l/new" "$l/downloads"; chmod 0644 "$l/downloads" ;;\n'
                     'esac\necho "accounts: done"'}
         for name, text in stubs.items():
             (b / name).write_text("#!/bin/sh\n" + text + "\n")
@@ -379,7 +382,7 @@ class System(hc.Pages):
             page = lambda: read(rows["grace"]["children"])
             self.assertEqual([(r["text"], r.get("columns"), r.get("row_kind")) for r in page()], [
                 ("name", ["grace"], "fact"), ("full name", ["Grace Hopper"], "fact"), ("account type", [], "choice"), ("log in", [], "switch"),
-                ("set password", [], "does"), ("groups", ["grace, family"], "fact"), ("remove", [], "does")])
+                ("run downloaded programs", [], "switch"), ("set password", [], "does"), ("groups", ["grace, family"], "fact"), ("remove", [], "does")])
             remove = page()[-1]
             self.assertEqual((remove["tool"], remove["more"]), ({"name": "accounts_remove", "arguments": {"name": "grace", "home": "keep"}, "ask": []}, []))
             # one remove: the dialog asks before it runs (destructive), keep working lit first, so Enter alone removes
@@ -392,12 +395,54 @@ class System(hc.Pages):
                 self.assertIn("remove linus %s" % home, (self.root / "sudo.log").read_text())
             from mcp_client import walk_controls
             done = walk_controls(self, p, "accounts", page=page)
-            self.assertEqual(done, ["accounts:user:grace:type", "accounts:user:grace:login"])
+            self.assertEqual(done, ["accounts:user:grace:type", "accounts:user:grace:login", "accounts:user:grace:downloads"])
+            # an administrator's own page: its one control is the switch, after account type
             own = [(r["text"], r.get("row_kind")) for r in read(rows[me]["children"])]
-            self.assertEqual(own, [("name", "fact"), ("full name", "fact"), ("account type", "fact"), ("groups", "fact")])
+            self.assertEqual(own, [("name", "fact"), ("full name", "fact"), ("account type", "fact"), ("run downloaded programs", "switch"), ("groups", "fact")])
+            mine = lambda: read(rows[me]["children"])
+            self.assertEqual(walk_controls(self, p, "accounts", page=mine), ["accounts:user:%s:downloads" % me])
         said = (self.root / "sudo.log").read_text()
         self.assertIn("role grace admin", said)
         self.assertIn("disable grace", said)
+        self.assertIn("downloads grace on", said)
+        self.assertIn("downloads %s on" % me, said)
+
+    def test_run_downloaded_programs_is_off_on_every_install_and_root_s_list_alone_turns_it_on(self):
+        """The switch (the security reviewer's terms A): off with no list, on only for a name in root's list, never
+        from a list anybody can write or a link; a standard account's own page shows it as a fact, and no tool of a
+        standard account's own turns it on: the helper runs for administrators alone (sudo's rule)."""
+        me = self.accounts_here()
+        self.config("")
+        lst = self.root / "native/var/lib/spark-shell-accounts"
+        with Provider(["sh", str(REPO / "spark-shell"), "provide", "accounts"], self.env) as p:
+            rows = {r["text"]: r for r in p.rows("accounts")}
+            switch = lambda who: next(r for r in json.loads(p.ask("resources/read", {"uri": rows[who]["children"]})["result"]["contents"][0]["text"])["rows"]
+                                      if r["text"] == "run downloaded programs")
+            self.assertFalse(switch("grace")["switch"]["on"])   # no list: off
+            lst.mkdir(parents=True)
+            (lst / "downloads").write_text("grace\n")
+            os.chmod(lst, 0o755)
+            os.chmod(lst / "downloads", 0o644)
+            self.assertTrue(switch("grace")["switch"]["on"])
+            self.assertFalse(switch("linus")["switch"]["on"])
+            for mode in (0o666, 0o664):   # a list others may write is no list
+                os.chmod(lst / "downloads", mode)
+                self.assertFalse(switch("grace")["switch"]["on"], oct(mode))
+            os.chmod(lst / "downloads", 0o644)
+            os.chmod(lst, 0o777)
+            self.assertFalse(switch("grace")["switch"]["on"])
+            os.chmod(lst, 0o755)
+            (lst / "downloads").rename(lst / "real")
+            (lst / "downloads").symlink_to(lst / "real")
+            self.assertFalse(switch("grace")["switch"]["on"])
+        # a standard account's own page: the fact, its value the catalog's on or off; nothing to set
+        (self.root / "group").write_text((self.root / "group").read_text().replace("wheel:x:10:%s" % me, "wheel:x:10:"))
+        with Provider(["sh", str(REPO / "spark-shell"), "provide", "accounts"], self.env) as p:
+            rows = {r["text"]: r for r in p.rows("accounts")}
+            own = json.loads(p.ask("resources/read", {"uri": rows[me]["children"]})["result"]["contents"][0]["text"])["rows"]
+            fact = next(r for r in own if r["text"] == "run downloaded programs")
+            self.assertEqual((fact["row_kind"], fact["columns"], fact.get("switch")), ("fact", ["off"], None))
+            self.assertEqual([r["text"] for r in own][:4], ["name", "full name", "account type", "run downloaded programs"])
 
     def test_where_sudo_asks_the_account_type_pick_asks_the_password_and_changes_with_it(self):
         """sudo that asks for a password (no NOPASSWD rule): the account type pick carries the password request, as
@@ -416,6 +461,7 @@ class System(hc.Pages):
             kind = {r["text"]: r for r in page}
             self.assertEqual(kind["account type"]["step"]["set"]["ask"], ["password"])
             self.assertEqual(kind["log in"]["switch"]["turn_off"]["ask"], ["password"])
+            self.assertEqual(kind["run downloaded programs"]["switch"]["turn_on"]["ask"], ["password"])
             self.assertEqual(kind["remove"]["tool"]["ask"], ["password"])
             bare = p.call("accounts_role", name="grace", role="admin")
             self.assertTrue(bare["isError"], bare)

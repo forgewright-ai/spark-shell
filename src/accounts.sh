@@ -4,11 +4,24 @@
 # spark-shell's helper alone (template/usr/local/lib/spark-shell/accounts), allowed by sudo to administrators, with
 # the administrator's password where sudo asks for one. Every change is a person's step, never a model's: a model
 # reads the accounts' names and roles, nothing more, and only where the account's AI setting lets it read.
-# sets: ACCOUNTS_GROUPS ACCOUNTS_HELPER ACCOUNTS_MARK ACCOUNTS_SUDOERS
+# sets: ACCOUNTS_DOWNLOADS ACCOUNTS_GROUPS ACCOUNTS_HELPER ACCOUNTS_MARK ACCOUNTS_SUDOERS
 # reads: DIALOG_BIN DISTRO OS PANEL_SEP REPO ROOT STATE_DIR TAB TMP
 ACCOUNTS_HELPER=usr/local/lib/spark-shell/accounts
 ACCOUNTS_SUDOERS=etc/sudoers.d/spark-shell-accounts
 ACCOUNTS_GROUPS=var/lib/spark-shell-accounts/groups   # the groups the helper made
+# The switch "run downloaded programs" (the security reviewer's terms A): the accounts it is on for, a name a line, in
+# root's list beside the groups. Only the helper writes it, and only sudo's administrators run the helper, so a standard
+# account cannot turn it on for itself. Absent: off for every account, as on every install
+ACCOUNTS_DOWNLOADS=var/lib/spark-shell-accounts/downloads
+downloads_on() {   # downloads_on NAME -> 0 when the switch is on for NAME: its line in the list, the list and its folder
+    # root's and written by root alone, no link; anything else is off. ROOT, the tests' root, stands for / and its owner for root
+    [ "$OS" = Linux ] || return 1
+    _dof=$ROOT/$ACCOUNTS_DOWNLOADS; _doo=0; [ -z "$ROOT" ] || _doo=$(ls -nd "$ROOT" 2>/dev/null | awk '{ print $3 }')
+    for _dop in "$_dof" "${_dof%/*}"; do
+        [ ! -L "$_dop" ] && [ -n "$(find "$_dop" -prune -user "${_doo:-0}" ! -perm -0002 ! -perm -0020 2>/dev/null)" ] || return 1
+    done
+    [ -f "$_dof" ] && grep -qxF -- "$1" "$_dof" 2>/dev/null
+}
 accounts_admin_group() { if [ "$DISTRO" = debian ]; then echo sudo; else echo wheel; fi; }   # -> the group whose members administer: Debian's and Ubuntu's sudo, the others' wheel
 accounts_def() { _ad=$(awk -v k="$1" '$1 == k { print $2; exit }' "$ROOT/etc/login.defs" 2>/dev/null) || _ad=''; case $_ad in ''|*[!0-9]*) printf '%s\n' "$2" ;; *) printf '%s\n' "$_ad" ;; esac; }   # accounts_def KEY DEFAULT -> login.defs' number
 accounts_people() {   # -> NAME<tab>FULL NAME<tab>ROLE<tab>STATE<tab>SIGNED-IN<tab>GROUPS for each person's account, by name
@@ -102,16 +115,23 @@ provide_accounts_rows() {   # -> the accounts section's rows resource: the AI se
         | {title: "accounts", state: $count, rows: $rows, short: [$rows[].id], private: true}' < "$TMP/accounts.people"
 }
 provide_accounts_user_page() {   # provide_accounts_user_page NAME -> a user's page (group four): name, full name, account type a pick,
-    # log in a switch, set password, groups, remove; your own holds facts alone (the helper refuses your own role, and you
+    # log in a switch, run downloaded programs a switch, set password, groups, remove; your own holds facts alone and, for an
+    # administrator, the switch after account type (the helper refuses your own role, and you
     # cannot disable or remove yourself)
     accounts_people | awk -F '\t' -v n="$1" '$1 == n' > "$TMP/accounts.one"
     [ -s "$TMP/accounts.one" ] || return 1
     _aask='[]'; ! accounts_sudo_asks || _aask='["password"]'
     _aok=''; ! accounts_ready || _aok=1
-    jq -Rn --slurpfile T "$(lang_json)" --arg me "$(id -un)" --argjson auth "$_aask" --arg ready "$_aok" '
+    _adl=off; ! downloads_on "$1" || _adl=on
+    jq -Rn --slurpfile T "$(lang_json)" --arg me "$(id -un)" --argjson auth "$_aask" --arg ready "$_aok" --arg dl "$_adl" '
         def tr: ($T[0][.] // .);
         def row: {sign: "blank", tool: null, more: [], columns: [], children: null, group: null} + .;
         def call($n; $a; $ask): {name: $n, arguments: $a, ask: ($ask + $auth)};
+        # run downloaded programs (the security reviewer terms A): a switch an administrator sets with the password,
+        # as account type asks it; on the own page of a standard account a fact, its value muted
+        def downloads($id; $a; $fact): if $fact then {id: ($id + "downloads"), text: ("run downloaded programs" | tr), columns: [$dl | tr], row_kind: "fact"} | row
+            else {id: ($id + "downloads"), text: ("run downloaded programs" | tr), row_kind: "switch",
+                  switch: {on: ($dl == "on"), turn_on: call("accounts_downloads"; {name: $a[0], to: "on"}; []), turn_off: call("accounts_downloads"; {name: $a[0], to: "off"}; [])}} | row end;
         [inputs | split("\t")][0] as $a | ($a[0] == $me or $ready == "") as $facts | ("accounts:user:" + $a[0] + ":") as $id
         | {title: $a[0], rows: ([{id: ($id + "name"), text: ("name" | tr), columns: [$a[0]], row_kind: "fact"} | row]
             + (if $a[1] != "" then [{id: ($id + "full-name"), text: ("full name" | tr), columns: [$a[1]], row_kind: "fact"} | row] else [] end)
@@ -119,9 +139,10 @@ provide_accounts_user_page() {   # provide_accounts_user_page NAME -> a user's p
                else {id: ($id + "type"), text: ("account type" | tr), row_kind: "choice",
                      step: {values: [{shown: "administrator", sent: "admin"}, {shown: "standard", sent: "standard"}], at: (if $a[2] == "admin" then 0 else 1 end),
                             set: call("accounts_role"; {name: $a[0]}; []), key: "role", kind: "pick"}} | row end]
-            + (if $facts then [] else
+            + (if $facts then [downloads($id; $a; $ready == "" or $a[2] != "admin")] else
                 [{id: ($id + "login"), text: ("log in" | tr), row_kind: "switch",
                   switch: {on: ($a[3] != "disabled"), turn_on: call("accounts_enable"; {name: $a[0]}; []), turn_off: call("accounts_disable"; {name: $a[0]}; [])}} | row,
+                 downloads($id; $a; false),
                  {id: ($id + "password"), text: ("set password" | tr), row_kind: "does", tool: call("accounts_password"; {name: $a[0]}; ["new_password"])} | row] end)
             + [{id: ($id + "groups"), text: ("groups" | tr), columns: [($a[5] // "") | gsub(","; ", ")], row_kind: "fact"} | row]
             + (if $facts then [] else
@@ -152,6 +173,8 @@ provide_accounts_call() {   # provide_accounts_call ID TOOL ARGUMENTS -- one cha
         accounts_group_remove) _aco=$(accounts_root "$_acp" group-remove "$_acn" </dev/null) || _acrc=1 ;;
         accounts_member_add) _aco=$(accounts_root "$_acp" member-add "$_acg" "$_acn" </dev/null) || _acrc=1 ;;
         accounts_member_remove) _aco=$(accounts_root "$_acp" member-remove "$_acg" "$_acn" </dev/null) || _acrc=1 ;;
+        accounts_downloads) _acd=$(printf '%s' "$3" | jq -r '.to // ""')
+            case $_acd in on|off) _aco=$(accounts_root "$_acp" downloads "$_acn" "$_acd" </dev/null) || _acrc=1 ;; *) _aco='downloads is on or off'; _acrc=1 ;; esac ;;
         *) _aco="no step $2 here"; _acrc=1 ;;
     esac
     _acp=''; _acs=''

@@ -13822,3 +13822,6 @@ msgstr "este tipo de arquivo não pode ser visto: Enter o abre"
 
 msgid "files: opening a file needs the desktop"
 msgstr "arquivos: abrir um arquivo precisa da área de trabalho"
+
+msgid "run downloaded programs"
+msgstr "executar programas baixados"

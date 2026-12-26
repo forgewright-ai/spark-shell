@@ -212,6 +212,10 @@
   app, opens in home's own view.
 - In files, a program shows the kind "program", a shell script
   "script" and a .deb, .rpm or .xbps file "package".
+- Settings, users: run downloaded programs, off on every install. An
+  administrator turns it on for an account with the password, on that
+  account's page after log in, or on their own page after account
+  type; a standard account's own page shows it as a fact.
 
 ## v0.238.4
 

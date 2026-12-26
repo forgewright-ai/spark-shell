@@ -13818,3 +13818,6 @@ msgstr "este tipo de archivo no se puede ver: Enter lo abre"
 
 msgid "files: opening a file needs the desktop"
 msgstr "archivos: abrir un archivo necesita el escritorio"
+
+msgid "run downloaded programs"
+msgstr "ejecutar programas descargados"

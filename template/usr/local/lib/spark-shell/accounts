@@ -9,6 +9,7 @@
 #   accounts password NAME                the new password on stdin
 #   accounts group-add GROUP | group-remove GROUP            a group made here, listed in MADE
 #   accounts member-add GROUP NAME | member-remove GROUP NAME   in a group made here
+#   accounts downloads NAME on|off       whether NAME may run downloaded programs from home, listed in DOWNLOADS
 # stdin begins with the line "spark-shell accounts" (STDIN_MARK): where sudo took no password, the line before it is
 # no step's, so the administrator's own password is never taken as a new one. Accounts are the people's (UID_MIN to
 # UID_MAX), groups their own (GID_MIN to GID_MAX): never root, a system account or a system group. The last
@@ -24,6 +25,9 @@ ADMIN=@ADMIN_GROUP@
 KEPT=/var/lib/spark-shell/accounts
 MADE_DIR=/var/lib/spark-shell-accounts   # the groups made here, NAME:GID a line, readable by all: the rows offer steps on these alone
 MADE=$MADE_DIR/groups
+# the accounts that may run downloaded programs from home (the switch "run downloaded programs"), a name a line, root's
+# and readable by all: an account reads its own line and nothing more. Absent, no account may: off on every install
+DOWNLOADS=$MADE_DIR/downloads
 # names that bring power wherever the software that owns them is installed, now or later
 POWER=' root adm admin wheel sudo sudoers staff shadow disk kvm docker podman lxd incus incus-admin libvirt libvirt-qemu systemd-journal lpadmin netdev input tty '
 # where a name gives an account or a group's members more: sudo, doas, polkit (rules and the old .pkla), pam, docker, libvirt
@@ -163,6 +167,11 @@ seed_desktop() {   # seed_desktop NAME -- the account's own spark-shell on deskt
         "$_sh_home/.spark-shell/spark-shell" on desktop --yes </dev/null >/dev/null 2>&1 9>&-
 }
 nologin() { for _n in /usr/sbin/nologin /sbin/nologin /usr/bin/nologin; do [ ! -x "$_n" ] || { printf '%s\n' "$_n"; return; }; done; printf '/bin/false\n'; }
+downloads_set() {   # downloads_set NAME on|off -- NAME's line in DOWNLOADS, written whole and renamed into place
+    [ "$2" = on ] || [ -e "$DOWNLOADS" ] || return 0
+    mkdir -p "$MADE_DIR" && chmod 0755 "$MADE_DIR" && { grep -vxF -- "$1" "$DOWNLOADS" 2>/dev/null || :; [ "$2" != on ] || printf '%s\n' "$1"; } > "$DOWNLOADS.new" \
+        && chmod 0644 "$DOWNLOADS.new" && mv -f "$DOWNLOADS.new" "$DOWNLOADS"
+}
 STDIN_MARK='spark-shell accounts'
 verb=${1:-}; [ $# -gt 0 ] && shift
 [ "$verb" = check ] && { echo ok; exit 0; }
@@ -219,6 +228,7 @@ case $verb in
         _rid=$(getent passwd "$1" | cut -d: -f3); _home=$(getent passwd "$1" | cut -d: -f6)
         case $2 in keep) userdel "$1" ;; delete) userdel -r "$1" 2>/dev/null ;; *) no "keep or delete the home folder" ;; esac || no "userdel refused $1"
         rm -f "$KEPT/$1.shell"
+        downloads_set "$1" off || :   # a later account of the same name starts off
         # a kept home folder becomes root's alone: an account made later can take the old number, never these files
         if [ "$2" = keep ] && [ -d "$_home" ] && [ ! -L "$_home" ] && [ "$_home" != / ] && [ "$(stat -c %u -- "$_home" 2>/dev/null)" = "$_rid" ]; then
             chown -hR 0:0 -- "$_home" && chmod 0700 -- "$_home" || no "$1 is removed, but its home folder $_home could not be made root's"
@@ -258,5 +268,11 @@ case $verb in
             no "that changes what sudo lets $2 do: undone"
         fi
         if [ "$verb" = member-add ]; then printf '%s is in %s\n' "$2" "$1"; else printf '%s is out of %s\n' "$2" "$1"; fi ;;
-    *) no "check, add, role, disable, enable, remove, password, group-add, group-remove, member-add or member-remove" ;;
+    downloads)
+        [ $# = 2 ] || no "downloads NAME on|off"
+        person "$1"
+        case $2 in on|off) ;; *) no "downloads is on or off" ;; esac
+        downloads_set "$1" "$2" || no "the list of accounts that run downloaded programs could not be written: nothing changed"
+        printf '%s: run downloaded programs %s\n' "$1" "$2" ;;
+    *) no "check, add, role, disable, enable, remove, password, group-add, group-remove, member-add, member-remove or downloads" ;;
 esac
