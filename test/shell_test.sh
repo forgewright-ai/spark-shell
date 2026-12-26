@@ -4543,9 +4543,8 @@ out=$(L on terminal --yes 2>&1 || :); mv "$H/gseen.kept" "$HOME/.local/state/spa
 left_row "$out" on && ok "grub_part_root (Fedora): an update whose GRUB text is not the one on kept: the not-updated row" || bad "fedora other grub update" "$out"
 case $(qrow) in "ok     quiet        "*"the boot screen not read") _cq=0 ;; *) _cq=1 ;; esac
 [ "$_cq" = 0 ] && ok "grub_part_root (Fedora): check with no password: GRUB's part not read, said so, ok" || bad "fedora closed grub.d check" "$(qrow)"
-: > "$H/sudo-free"
-case $(qrow) in "ok     quiet        "*"the boot screen, GRUB's messages hidden"*) _cq=0 ;; *) _cq=1 ;; esac; rm -f "$H/sudo-free"
-[ "$_cq" = 0 ] && ok "grub_part_root (Fedora): check where root needs no password: GRUB's part read, the boot screen ok" || bad "fedora closed grub.d check root" "$(qrow)"
+: > "$H/sudo-free"; _cqr=$(qrow); rm -f "$H/sudo-free"
+[ "$_cqr" = 'ok     quiet        login loud, boot quiet, the boot screen' ] && ok "grub_part_root (Fedora): check where root needs no password: GRUB's part read, the boot screen ok, GRUB's text as Fedora's" || bad "fedora closed grub.d check root" "$_cqr"
 L quiet boot off >/dev/null 2>&1 || :; chmod 755 "$_gd"
 [ ! -e "$_gd/99_spark_shell_quiet" ] && [ ! -e "$sd" ] && ok "grub_part_root (Fedora): off leaves nothing in the closed /etc/grub.d" || bad "fedora closed grub.d off" "$(ls -la "$_gd")"
 fedora_screen; _gd="$H/root/etc/grub.d"; mkdir -p "$_gd"; gate_sudo "$_gd" 000 755
@@ -4570,7 +4569,7 @@ mv "$_fst/kernel-words" "$H/kw.kept"; out=$(upd_on); mv "$H/kw.kept" "$_fst/kern
 left_row "$out" on && ok "fedora_update_closed: entries closed and no kernel-words: the row" || bad "fedora closed no words" "$out"
 fed_open; sed -i.bak 's/ splash.*$//' "$_fe/a.conf" "$_fe/b.conf"; rm -f "$_fe"/*.bak; out=$(upd_on)
 left_row "$out" on && ok "fedora_update_closed: entries readable and our words gone from them: the row" || bad "fedora open words gone" "$out $(cat "$_fe/a.conf")"
-fed_closed; printf 'QUIET_BOOT=yes\nBOOT_SCREEN=no\n' > "$HOME/.config/spark-shell/config"; yes y | head -20 | A on terminal >/dev/null 2>&1 || :
+fed_closed; mkdir -p "$HOME/.config/spark-shell"; printf 'QUIET_BOOT=yes\nBOOT_SCREEN=no\n' > "$HOME/.config/spark-shell/config"; yes y | head -20 | A on terminal >/dev/null 2>&1 || :
 : > "$H/sudo.log"; out=$(upd_on)
 [ -f "$_fst/kernel-words" ] && ! left_row "$out" on && [ -z "$(grep -v '^sudo -n ' "$H/sudo.log" || :)" ] \
     && ok "fedora_update_closed: BOOT_SCREEN=no, entries closed, an update after on: no row, no password asked" || bad "fedora closed plain update" "$out $(cat "$H/sudo.log")"
@@ -4627,7 +4626,7 @@ chmod 755 "$H/root/boot/loader/entries"
     && ok "fedora_entries: a closed /boot/loader/entries is listed and read by root, the person's loglevel=7 kept, no loglevel=3 added" || bad "fedora closed on" "$out $(cat "$kw" 2>&1) $(cat "$H/root/boot/loader/entries/b.conf")"
 chmod 000 "$H/root/boot/loader/entries"; : > "$H/sudo.log"
 if [ "$(id -u)" != 0 ]; then   # root opens a folder of mode 000, so a closed one is a user's case only: CI's containers run as root, the box proves it
-_fq=0; [ "$(qrow)" = "warn   quiet        login loud, boot entries not read, the boot screen, GRUB's messages hidden (spark-shell quiet boot off brings them back) -- spark-shell check as root reads it" ] || [ "$(qrow)" = "warn   quiet        login loud, boot entries not read, the boot screen -- spark-shell check as root reads it" ] || _fq=1
+_fq=0; [ "$(qrow)" = "warn   quiet        login loud, boot entries not read, the boot screen -- spark-shell check as root reads it" ] || _fq=1
 _fs=$(grep -v '^sudo -n ' "$H/sudo.log" || :)
 out=$(L quiet boot off --dry-run 2>&1 || :); _fs2=$(grep -v '^sudo -n ' "$H/sudo.log" || :)
 [ "$_fq" = 0 ] && [ -z "$_fs$_fs2" ] && ok "check and a dry run with the entries closed and no password: not read, said so, sudo asked nothing" || bad "fedora closed check" "$(qrow) // $_fs$_fs2"
