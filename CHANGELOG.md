@@ -4,7 +4,11 @@
 
 - Settings, theme: wallpaper, wallpaper motion, screensaver, the clock
   over the art and the login screen are rows of the theme page. The
-  wallpaper, screensaver and login screen pages are gone.
+  wallpaper, screensaver and login screen pages are gone. Each screen
+  and the animated wallpapers are on the wallpaper list, after this
+  theme. A screen that cannot take a picture is shown as a fact.
+- The portrait animated wallpaper can be set when home is not in
+  English.
 - The login screen is one list: none, the theme's own, then the
   approved palettes. A standard account sees which one is in use.
 - Theme pages show no lines that explain a row, such as "the theme

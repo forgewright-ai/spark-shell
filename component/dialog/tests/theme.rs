@@ -87,7 +87,14 @@ fn page(uri: &str) -> Value {
              "page": "spark-shell://theme/preview/exhibition/low-tide", "children": WORK}]}),
         WALLS => json!({"title": "Wallpaper", "state": "", "short": [], "rows": [
             {"id": "theme:wallpaper hills", "text": "hills", "sign": "check", "group": "drawings", "columns": ["for catppuccin-mocha"], "quiet": true, "tool": {"name": "theme_wallpaper", "arguments": {"name": "hills"}}},
-            {"id": "theme:wallpaper fjord", "text": "fjord", "sign": "blank", "group": "drawings", "columns": ["for nord"], "quiet": true, "tool": {"name": "theme_wallpaper", "arguments": {"name": "fjord"}}}]}),
+            {"id": "theme:wallpaper fjord", "text": "fjord", "sign": "blank", "group": "drawings", "columns": ["for nord"], "quiet": true, "tool": {"name": "theme_wallpaper", "arguments": {"name": "fjord"}}},
+            // the screens and the loops (group five): a screen that cannot take a picture is a fact; a turned one and a loop pick a file
+            {"id": "theme:screen:DP-4", "group": "each screen", "text": "Test Side", "sign": "blank", "row_kind": "fact", "children": null, "columns": ["hills, its second view"], "more": []},
+            {"id": "theme:screen:DP-3", "group": "each screen", "text": "Test Tall (portrait)", "sign": "opens", "columns": ["hills, drawn for a portrait screen"],
+             "children": "spark-shell://files/rows", "pick": {"tool": "theme_portrait", "types": ["jpg", "jpeg", "png"], "arguments": {}}, "more": []},
+            {"id": "theme:screens:loop:portrait", "group": "animated wallpapers", "text": "portrait", "sign": "opens", "columns": ["loop"],
+             "children": "spark-shell://files/rows", "pick": {"tool": "theme_loop", "types": ["mp4"], "arguments": {"role": "portrait"}},
+             "more": [{"name": "theme_loop", "arguments": {"role": "portrait", "path": "none"}, "said": "take it away"}]}]}),
         _ => json!({"title": "theme", "state": "catppuccin-mocha", "short": [], "rows": [
             {"id": "theme:gallery:open", "text": "The Gallery", "sign": "opens", "children": "spark-shell://theme/rows/gallery"},
             {"id": "theme:mars-conquest", "text": "Mars Conquest", "sign": "blank", "group": "themes", "tool": {"name": "theme_palette", "arguments": {"name": "mars-conquest"}}},
@@ -698,4 +705,19 @@ fn an_answer_typed_to_a_provider_is_not_searched_for() {
     };
     type_in(&mut app, "x");
     assert!(app.search_at.is_none(), "nor an answer to a provider's question");
+}
+
+/// The wallpaper list's screens (group five): a screen that cannot take a picture is a fact, which the light passes
+/// over as every fact (Enter can never reach it); a turned screen opens the files, and a loop's F9 takes it away.
+#[test]
+fn a_screen_that_cannot_take_a_picture_is_a_fact_on_the_wallpaper_list() {
+    let (mut app, _rx, _calls) = theme();
+    open(&mut app, WALLS);
+    let rows = &app.folder.as_ref().unwrap().2.rows;
+    let fact = rows.iter().position(|r| r.id == "theme:screen:DP-4").unwrap();
+    assert!(!app.picks().iter().any(|it| matches!(it, Item::Folder(i) if *i == fact)), "a fact the light can reach");
+    light(&mut app, "theme:screen:DP-3");
+    assert!(keys(&app).contains("Enter"), "a turned screen lit: {}", keys(&app));
+    light(&mut app, "theme:screens:loop:portrait");
+    assert!(keys(&app).contains("Enter") && keys(&app).contains("F9"), "a loop lit: {}", keys(&app));
 }

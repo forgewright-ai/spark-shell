@@ -13389,15 +13389,16 @@ sh "$SH" theme solarized-light >/dev/null 2>&1; sh "$SH" theme variant dark >/de
     && [ "$s12" = 'atlas-awakening-changed, dark (light: solarized-light), cinematic, ambient, portrait authored, panels for 2 and 3 screens' ] \
     && ok "theme color, clock, pair, portrait, panel, loop, reel: a bundled theme changed as a look of its own with its files; a color's contrast said when low; a dark pair refused, a file that is no MP4 refused; both reels its own" \
     || bad "theme fields" "$t1 | $c1 | $c2 | $rc3 $c3 | $c4 | $c5 | $rc6 $c6 | $c7 | $c8 | $rc9 $c9 | $a10 $c11 $a11 | $s12"
-mcp theme "$(rq 1 resources/read '{"uri":"spark-shell://theme/rows/colors"}')" "$(rq 2 resources/read '{"uri":"spark-shell://theme/rows/settings/wallpaper"}')" "$(rq 3 resources/read '{"uri":"spark-shell://theme/rows"}')" \
+mcp theme "$(rq 1 resources/read '{"uri":"spark-shell://theme/rows/colors"}')" "$(rq 2 resources/read '{"uri":"spark-shell://theme/rows/wallpapers"}')" "$(rq 3 resources/read '{"uri":"spark-shell://theme/rows"}')" \
     "$(call 4 theme_color '{"word":"accent","color":"#d08a52"}')" "$(call 5 theme_panel '{"n":"3","path":"none"}')" "$(rq 6 resources/read '{"uri":"spark-shell://theme/rows/colors/pair"}')" \
     "$(rq 7 resources/read '{"uri":"spark-shell://theme/rows/screens"}')" "$(rq 8 resources/read '{"uri":"spark-shell://theme/rows/settings/interface"}')" "$(rq 9 resources/read '{"uri":"spark-shell://theme/rows/yours"}')"
 page() { ans "$1" | jq -r '(.result.contents[0].text // "{\"rows\":[]}") | fromjson'; }   # page ID -> that read's rows resource; one with no rows where the read was refused
 _fbg=$(sed -n 's/^THEME_BG=//p' "$_fl/palette.env"); _ffg=$(sed -n 's/^THEME_FG=//p' "$_fl/palette.env")
 f1=$(page 1 | jq -r '[(.rows | length), .rows[0].children, (.rows[1] | .id + "=" + .columns[0] + ">" + .children), (.rows[4] | .id + " " + .text + "=" + .swatch + ":" + .tool.name + ":" + .tool.arguments.word), (.rows[14] | .id + " " + .text)] | map(tostring) | join(" ")')
 f1a=$(page 1 | jq -r '[.rows[] | select(.id | startswith("theme:color:")) | (.id | ltrimstr("theme:color:")) + "=" + (.against // "-")] | (.[0:5] + .[12:13]) | join(" ")')
-f2=$(page 2 | jq -r '(.title // "") + "|" + ([.rows[] | .group + "/" + .id + ":" + (.pick.tool // "")] | join(" "))')
-f2w='|'   # the wallpaper's page is gone (group five): wallpaper is a pick on the theme's own page, its motion a switch there
+f2=$(page 2 | jq -r '[.rows[] | select(.group == "animated wallpapers") | .id + ":" + .pick.tool + ":" + .pick.arguments.role] | join(" ")')
+f2w='theme:screens:loop:landscape-1:theme_loop:landscape-1 theme:screens:loop:landscape-2:theme_loop:landscape-2 theme:screens:loop:landscape-3:theme_loop:landscape-3 theme:screens:loop:portrait:theme_loop:portrait'
+[ "$(uname -s)" != Darwin ] || f2w=''   # a Mac has no wallpaper of spark-shell's: no loops (the wallpaper list holds them, group five)
 f3=$(page 3 | jq -r '[.rows[] | select(.id | startswith("theme:settings:")) | .text] | join("|")')
 f3a=$(page 3 | jq -r '.state + "|" + ([.rows[] | select(.id == "theme:gallery:open") | .columns[0] + "/" + (.chip | length | tostring) + "/" + (.page // "")] | first) + "|" + ([.rows[] | select(.id == "theme:settings:yours") | .columns[0]] | first)')
 f6=$(page 6 | jq -r '[.title, .rows[0].id, ([.rows[] | select(.id == "theme:pair:solarized-light") | .text] | first)] | join("|")')
@@ -13410,7 +13411,7 @@ f9=$(page 9 | jq -r '[.rows[] | select(.group == "this look") | .id + "=" + .tex
     && [ "$f2" = "$f2w" ] && [ "$f3" = "$_settings" ] \
     && ans 4 | jq -e '.result.isError == false and .result.structuredContent.undo == {"name": "theme_color", "arguments": {"word": "accent", "color": "#c88850"}}' >/dev/null \
     && ans 5 | jq -e '.result.isError == false' >/dev/null && jq -e '.variants.dark.panels["3"] | length == 3 and .[2].landscape == .[0].landscape and .[1].landscape != .[0].landscape' "$_fl/family.json" >/dev/null \
-    && ok "provide theme: Colors (20, each with the color it is read against, none for the two blacks; another theme's; the other variant by its title); no wallpaper page; a color's undo its value before; a third screen's picture taken away leaves the second its own" \
+    && ok "provide theme: Colors (20, each with the color it is read against, none for the two blacks; another theme's; the other variant by its title); the wallpaper list holds the loops; a color's undo its value before; a third screen's picture taken away leaves the second its own" \
     || bad "theme fields provide" "$f1 | $f1a | $f2 | $f3 | $(ans 4 | head -c 300) | $(ans 5 | head -c 200) $(jq -c '.variants.dark.panels' "$_fl/family.json" 2>&1)"
 [ "$f6" = 'light variant|theme:pair:none|Solarized light' ] && ans 7 | jq -e '.error != null' >/dev/null && [ "$f8" = "$f8w" ] && [ "$f8a" = "$f8aw" ] \
     && ok "provide theme: the other variant's list is under Colors, the dialog's motion under Interface, and Screens and art is no page any more" \
@@ -14694,11 +14695,52 @@ printf 'DESKTOP=sway\nTHEME=atlas-awakening\nWALLPAPER=%s\n' "$_aw/atlas-awakeni
     && ok "theme wallpaper NAME: a theme's own landscape picture by its role (landscape-2); the one chosen shows on the landscape screen, by its name; the list says each role; a portrait is no wallpaper; an old name in the config becomes the theme's picture" \
     || bad "theme own pictures" "$s8 | $s9 | $w9 | $r9 | $st $o10 | $s11 $w11"
 sh "$SH" theme nord >/dev/null 2>&1   # the look the tests below read
-# a screen's own picture (v0.172), set by its tool: the wallpaper's page that listed each screen went in group five
+# Screens and loops on the wallpaper list (v0.172; group five moved them from the wallpaper page): one row for each
+# connected screen that is not simply the first landscape one showing the wallpaper, by the name display gives it, with
+# what it shows now, never "none"; a turned screen takes a picture beside a drawing, a scene or a picture, a second or
+# third landscape screen beside a picture; any other screen is a fact. The loops are the theme's own pictures
 mcp_scr() { ( SWAYSOCK=$H/sock; PATH="$H/scr:$PATH"; export SWAYSOCK PATH; mcp "$@" ); }
+wp_rows() { ans "$1" | jq -r '.result.contents[0].text | fromjson | [.rows[] | select(.id | startswith("theme:screen:")) | (.id | ltrimstr("theme:screen:")) + "/" + .text + "=" + .columns[0] + ":" + (.pick.tool // "") + ((.pick.arguments.n // "") | tostring) + ":" + ((.children // "") | ltrimstr("spark-shell://")) + ":" + ((.more // []) | map(.said + " " + (.arguments | tojson)) | join(",")) + ":" + (.row_kind // "")] | join("|")'; }
+wp_loops() { ans "$1" | jq -r '.result.contents[0].text | fromjson | [.rows[] | select(.group == "animated wallpapers") | (.id | ltrimstr("theme:screens:loop:")) + "/" + .text + "=" + .columns[0] + ":" + .pick.tool + " " + .pick.arguments.role + " " + (.pick.types | join(",")) + ":" + ((.more // []) | map(.said + " " + .arguments.role) | join(","))] | join("|")'; }
+wp_groups() { ans "$1" | jq -r '.result.contents[0].text | fromjson | [.rows[] | .group // ""] | reduce .[] as $g ([]; if length > 0 and .[-1] == $g then . else . + [$g] end) | join(",")'; }
+wp_page='{"uri":"spark-shell://theme/rows/wallpapers"}'
 cp "$cfg" "$H/cfg-before-wp"; cp "$st_dir/theme.history" "$H/hist-before-wp" 2>/dev/null || rm -f "$H/hist-before-wp"
 _wl=${XDG_STATE_HOME:-$HOME/.local/state}/spark-shell/looks; _wa=$REPO/gallery/core/atlas-awakening; _wp=$H/pics172; mkdir -p "$_wp"
 cp "$_wa/atlas-awakening-landscape-2.jpg" "$_wp/Wide.JPG"; cp "$_wa/atlas-awakening-portrait.jpg" "$_wp/tall.jpg"; testpng 64 36 "$_wp/side.png"; testpng 64 36 "$_wp/photo.png"
+if [ "$(uname -s)" != Darwin ]; then
+    printf 'DESKTOP=sway\nTHEME=nord\nWALLPAPER=fjord\n' > "$cfg"
+    echo 1 > "$HOME/screens"; mcp_scr theme "$(rq 1 resources/read "$wp_page")"; w1=$(wp_rows 1); w1l=$(wp_loops 1); w1g=$(wp_groups 1)
+    echo 2 > "$HOME/screens"; mcp_scr theme "$(rq 1 resources/read "$wp_page")"; w2=$(wp_rows 1)
+    printf 'DESKTOP=sway\nTHEME=nord\nWALLPAPER=watch\n' > "$cfg"; mcp_scr theme "$(rq 1 resources/read "$wp_page")"; w3=$(wp_rows 1)
+    printf 'DESKTOP=sway\nTHEME=nord\nWALLPAPER=#224466\n' > "$cfg"; mcp_scr theme "$(rq 1 resources/read "$wp_page")"; w4=$(wp_rows 1)
+    printf 'DESKTOP=sway\nTHEME=nord\nWALLPAPER=default\n' > "$cfg"; mcp_scr theme "$(rq 1 resources/read "$wp_page")"; w5=$(wp_rows 1)
+    printf 'DESKTOP=sway\nTHEME=nord\nWALLPAPER=fjord\n' > "$cfg"; echo ww > "$HOME/screens"; mcp_scr theme "$(rq 1 resources/read "$wp_page")"; w6=$(wp_rows 1)
+    sh "$SH" theme atlas-awakening >/dev/null 2>&1; mcp_scr theme "$(rq 1 resources/read "$wp_page")"; w7=$(wp_rows 1); w7l=$(wp_loops 1); w7g=$(wp_groups 1)
+    echo 1 > "$HOME/screens"; mcp_scr theme "$(rq 1 resources/read "$wp_page")"; w9=$(wp_rows 1); w9g=$(wp_groups 1)
+    echo 3 > "$HOME/screens"; mcp_scr theme "$(rq 1 resources/read "$wp_page")"; w8=$(wp_rows 1)
+    # in Portuguese the portrait loop still sends its role, the tool's own word; only the names are said
+    printf 'LANG_UI=pt_BR\n' >> "$cfg"; mcp_scr theme "$(rq 1 resources/read "$wp_page")"; w10=$(ans 1 | jq -r '.result.contents[0].text | fromjson | [.rows[] | select(.id == "theme:screens:loop:portrait") | .pick.arguments.role + " " + (.more | map(.arguments.role) | join(",")) + " " + .columns[0]] | join("|")')
+    w10s=$(ans 1 | jq -r '.result.contents[0].text | fromjson | [.rows[] | select(.id | startswith("theme:screen:")) | .text] | join("|")')
+    sed -i '/^LANG_UI=/d' "$cfg"
+    # F9's take it away on a bundled theme's loop: the look becomes NAME-changed, that loop is still and every row stays
+    echo 3 > "$HOME/screens"; mcp_scr theme "$(call 1 theme_loop '{"role":"landscape-1","path":"none"}')" "$(rq 2 resources/read "$wp_page")"
+    w11=$(ans 1 | jq -r '.result.isError'); w11t=$(sed -n 's/^THEME=//p' "$cfg"); w11l=$(wp_loops 2); w11r=$(wp_rows 2)
+    [ "$w1" = '' ] && [ "$w1l" = '' ] && [ "$w1g" = 'illustrations,yours' ] \
+        && [ "$w2" = 'DP-3/Test Tall (portrait)=fjord, drawn for a portrait screen:theme_portrait:files/rows::' ] && [ "$w3" = 'DP-3/Test Tall (portrait)=watch, drawn for a portrait screen:theme_portrait:files/rows::' ] \
+        && [ "$w4" = 'DP-3/Test Tall (portrait)=#224466::::fact' ] && [ "$w5" = 'DP-3/Test Tall (portrait)=background::::fact' ] \
+        && [ "$w6" = 'DP-4/Test Side=fjord, its second view::::fact' ] \
+        && [ "$w7" = 'DP-4/Test Side=landscape 2:theme_panel2:files/rows:take it away {"n":"2","path":"none"}:' ] \
+        && [ "$w7l" = 'landscape-1/landscape 1=loop:theme_loop landscape-1 mp4:take it away landscape-1|landscape-2/landscape 2=loop:theme_loop landscape-2 mp4:take it away landscape-2|portrait/portrait=loop:theme_loop portrait mp4:take it away portrait' ] \
+        && [ "$w7g" = 'this theme,each screen,animated wallpapers,illustrations,yours' ] && [ "$w9" = '' ] && [ "$w9g" = 'this theme,animated wallpapers,illustrations,yours' ] \
+        && [ "$w8" = 'DP-3/Test Tall (portrait)=portrait:theme_portrait:files/rows:take it away {"path":"none"}:|DP-4/Test Side=landscape 2:theme_panel2:files/rows:take it away {"n":"2","path":"none"}:' ] \
+        && [ "$w10" = 'portrait portrait loop' ] && [ "$w10s" = 'Test Tall (retrato)|Test Side' ] \
+        && [ "$w11" = false ] && [ "$w11t" = atlas-awakening-changed ] \
+        && [ "$w11l" = 'landscape-1/landscape 1=still:theme_loop landscape-1 mp4:|landscape-2/landscape 2=loop:theme_loop landscape-2 mp4:take it away landscape-2|portrait/portrait=loop:theme_loop portrait mp4:take it away portrait' ] \
+        && [ -n "$w11r" ] \
+        && ok "provide theme: the wallpaper list holds each screen and the loops after this theme (group five): one screen and no picture theme none; a turned screen picks its picture beside a drawing or a scene, a second or third landscape one beside a picture; a color, the ground or a drawing's second view is a fact; the loops of a picture theme pick an MP4, the portrait's role the tool's word in Portuguese too; a loop taken away is still, the look changed, every row there" \
+        || bad "wallpaper list screens and loops" "$w1 | $w1l | $w1g | $w2 | $w3 | $w4 | $w5 | $w6 | $w7 | $w7l | $w7g | $w9 | $w9g | $w8 | $w10 | $w10s | $w11 $w11t | $w11l | $w11r"
+    sh "$SH" theme nord >/dev/null 2>&1; rm -rf "$_wl/atlas-awakening-changed"
+fi
 # the picks leave the picture on that screen: a third screen of a bundled work; a turned screen beside a palette's drawing; a
 # second screen beside a picture of yours, which the look takes under a name a family can say; a turned screen of a saved
 # theme whose wallpaper in use is a picture outside its folder; a third screen with no second of its own

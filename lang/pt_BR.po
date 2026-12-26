@@ -9226,6 +9226,15 @@ msgstr "relógio na imagem"
 msgid "drawn for a portrait screen"
 msgstr "feito para tela em retrato"
 
+msgid "its second view"
+msgstr "sua segunda vista"
+
+msgid "loop"
+msgstr "loop"
+
+msgid "still"
+msgstr "estático"
+
 msgid "fitted"
 msgstr "ajustada"
 

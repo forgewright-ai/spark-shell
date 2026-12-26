@@ -1153,8 +1153,10 @@ provide_wall_rows() {   # -> the wallpaper list as a rows resource: the drawings
     _tp=$(thumb_palette)
     provide_wall_thumbs   # the previews drawn apart; a row without one yet draws none, and the host reads the list again once they are made
     _gr=$(wall_ground); _cc=''; ! wall_color || _cc=$(wall_hex "$WALLPAPER")
+    echo '[]' > "$TMP/wall.screens"; [ "$OS" = Darwin ] || appearance_screens > "$TMP/wall.screens" 2>/dev/null || echo '[]' > "$TMP/wall.screens"   # the screens and the loops, after this theme
+    [ -s "$TMP/wall.screens" ] || echo '[]' > "$TMP/wall.screens"
     panel_rows wallpapers full | rows_plain | while IFS="$TAB" read -r _m _t _a _x; do provide_row_line theme "$_m" "$_t" "$_a" "$_x"; done \
-        | jq -Rn --arg types "$WALL_MEDIA_TYPES" --arg dir "$THUMB_DIR" --arg tp "$_tp" --arg ground "$_gr" --arg color "$_cc" --arg theme "${THEME:-}" '
+        | jq -Rn --arg types "$WALL_MEDIA_TYPES" --arg dir "$THUMB_DIR" --arg tp "$_tp" --arg ground "$_gr" --arg color "$_cc" --arg theme "${THEME:-}" --slurpfile screens "$TMP/wall.screens" '
             [inputs | split("\u001f") | {id: .[0], sign: .[1], text: .[2], tool: (if .[3] == "" then null else {name: .[3], arguments: (.[4] | fromjson)} end), more: [],
                 columns: ((.[5] // "") | split("|") | .[1:2] | map(select(. != ""))), children: null, group: ((.[5] // "") | split("|") | .[0] | if . == "" or . == null then null else . end)}
              | if .group == "illustrations" then .preview = ($dir + "/" + .text + "-" + $tp + "-960.png") elif .group == "this theme" then .preview = ($dir + "/" + $theme + "-" + .text + "-960.png") else . end   # the names wall_thumbs gives them
@@ -1162,7 +1164,7 @@ provide_wall_rows() {   # -> the wallpaper list as a rows resource: the drawings
              | if .id == "theme:wallpaper-color" then .tool.ask = ["color"] | .swatch = (if $color != "" then $color else $ground end) else . end   # the color the picker opens on: the one in use, else the ground
              | if (.tool.name // "") == "theme_wallpaper" then .quiet = true else . end   # a drawing or the ground kept in place, nothing said
              | if .id == "theme:wallpaper-picture" then .children = "spark-shell://files/rows" | .pick = {tool: "theme_wallpaper_picture", types: ($types | split(" "))} else . end]
-            | {title: "wallpaper", state: "", rows: ., short: []}'
+            | {title: "wallpaper", state: "", rows: ([.[] | select(.group == "this theme")] + ($screens[0] // []) + [.[] | select(.group != "this theme")]), short: []}'
 }
 provide_wall_thumbs() {   # cache makers outlive a read; only the provider's owned watcher sends notifications
     [ -z "$(find "$THUMB_DIR/.making" -mmin +5 2>/dev/null)" ] || lock_drop "$THUMB_DIR/.making"   # a maker that died left its lock
