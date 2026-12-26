@@ -339,6 +339,7 @@ jobs:
           python3 -I test/several.py 4 <<'TESTS'
           python3 -I test/display_test.py
           python3 -I test/steps_test.py -v   # the first-hour steps, each case by name; about 2 minutes
+          python3 -I test/package_step_test.py -v   # the package step: each case by name
           python3 -I test/network_controls_test.py
           python3 -I test/sound_test.py
           python3 -I test/home_controls_test.py
@@ -847,6 +848,8 @@ jobs:
             ada "SPARK_SHELL_FENCE=ci REPO='$GITHUB_WORKSPACE' SWAY_NOCAP=/opt/nocap sh /tmp/desktop_proof.sh"
             # the pad on this family's sway: windows on the pad by the keys, a click and Super+minus bring them back, the bar's block, hide
             ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_WINPAD='$GITHUB_WORKSPACE/winpad-build/spark-winpad' python3 -I '$GITHUB_WORKSPACE/test/winpad_desktop_proof.py' \$HOME/proof/pad"
+            # the package step's band: a program's own title never reaches it (test/band_desktop_proof.py)
+            ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_WINPAD='$GITHUB_WORKSPACE/winpad-build/spark-winpad' python3 -I '$GITHUB_WORKSPACE/test/band_desktop_proof.py'"
             # the voice on this family's sway: a stand-in engine's words typed into a terminal at its prompt, the mic on its band and the meter at the band's right end
             chmod 755 ear-build/spark-ear; ear-build/spark-ear --version
             ada "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_WINPAD='$GITHUB_WORKSPACE/winpad-build/spark-winpad' python3 -I '$GITHUB_WORKSPACE/test/voice_desktop_proof.py' \$HOME/proof/voice"

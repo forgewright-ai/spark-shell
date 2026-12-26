@@ -247,6 +247,27 @@
 - scanners_remove: removes a scanner kept by address, after a question.
 - Network discovery is off on a new install: turn it on from printing
   or network, or add printers and scanners by address without it.
+- Settings, users: run downloaded programs, off on every install. An
+  administrator turns it on for an account with the password, on that
+  account's page after log in, or on their own page after account
+  type; a standard account's own page shows it as a fact.
+- Files: with run downloaded programs on, an administrator's Enter on
+  a .deb on Debian or Ubuntu, or an .rpm on Fedora or openSUSE,
+  installs it. Its window lists what it also installs, who signed it
+  and what runs as root, then takes a typed yes and the password. It
+  installs only what the system's own sources give, removes and
+  replaces nothing, and an update says both versions. After, it says
+  what is new and how to take it out. Where the system tells what
+  else a package needs only after the password, the window lists
+  those packages then and asks a second yes.
+- Files: Enter on a program file that holds one package of this
+  system in a zip at its end installs that package the same way.
+  Nothing of the program runs; its window says the package was found
+  inside, that the installer's own steps are skipped, and names the
+  license files it holds.
+- Settings, system / software: downloaded programs keeps the last 50
+  installs of this account, each its day, name, folder, sum and how
+  it ended.
 
 ## v0.241
 

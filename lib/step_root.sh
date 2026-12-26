@@ -279,8 +279,90 @@ step_discovery() {   # step_discovery on PM INIT PACKAGE... | off INIT
     _dw=${1:-}; [ "$#" -eq 0 ] || shift
     case $_dw in on) step_discovery_on "$@" ;; off) step_discovery_off "$@" ;; *) key bad-argument; exit 2 ;; esac
 }
+# The package step (the security reviewer's terms D and H): a downloaded package installed for an administrator who
+# typed yes in the step's window, never a model's. What it takes, checked here: the family's tool (apt, dnf, zypper),
+# the window's process, the person's file (a path of plain characters, never one that starts with a dash), its sha256
+# and the trial run's as the person read them, and the package's name. Root makes its own copy of the file, opened with
+# the person's own rights and no link followed, and checks its sum; runs the trial again on that copy and stops when
+# it differs; stops when the window was closed before the package tool starts. From there it runs to its end: closing
+# the window or a key that stops a program cuts nothing in half (the trap above), and the last line, @ended, is how it
+# truly ended, for the record. The copy's folder is root's alone and goes at every ending, and one a cut-off run left
+# goes with the next.
+PKG_DIR=$R/var/lib/spark-shell
+step_package() {   # step_package PM WINDOW FILE SUM PLAN NAME
+    unset SPARK_SHELL_TRIAL   # root's trial runs are its own, never the person's kept one
+    [ "$#" -eq 6 ] || { key bad-argument; exit 2; }
+    _pm=$1; _win=$2; _file=$3; _sum=$4; _plan=$5; _name=$6
+    case $_pm in apt) _ext=deb ;; dnf|zypper) _ext=rpm ;; *) key bad-argument; exit 2 ;; esac
+    case $_win in ''|*[!0-9]*) key bad-argument; exit 2 ;; esac
+    case $_file in /*) ;; *) key bad-argument; exit 2 ;; esac
+    [ "$(printf '%s' "$_file" | LC_ALL=C tr -d '\001-\037\177')" = "$_file" ] || { key bad-argument; exit 2; }   # no control character: one line a key
+    for _h in "$_sum" "$_plan"; do case $_h in *[!0-9a-f]*) key bad-argument; exit 2 ;; esac; [ "${#_h}" -eq 64 ] || { key bad-argument; exit 2; }; done
+    word "$_name"
+    # who asked: sudo's own word, never empty and never root, and the switch on for that account and its number
+    case ${SUDO_USER:-} in ''|root|-*|*[!A-Za-z0-9._-]*) key not-allowed; exit 2 ;; esac
+    _uid=$(id -u "$SUDO_USER" 2>/dev/null) || { key not-allowed; exit 2; }
+    [ "$_uid" != 0 ] && [ "${SUDO_UID:-$_uid}" = "$_uid" ] || { key not-allowed; exit 2; }
+    grep -qxF -- "$SUDO_USER:$_uid" "$R/var/lib/spark-shell-accounts/downloads" 2>/dev/null || { key not-allowed; exit 2; }
+    SUDO_UID=$_uid; SUDO_GID=$(id -g "$SUDO_USER"); export SUDO_UID SUDO_GID
+    _lib=$(cd "${0%/*}" && pwd -P) || exit 1
+    mkdir -p "$PKG_DIR" && chmod 0755 "$PKG_DIR" || exit 1
+    exec 8>"$PKG_DIR/install.lock"; ! command -v flock >/dev/null 2>&1 || flock 8   # one at a time
+    for _old in "$PKG_DIR"/install.*; do [ ! -d "$_old" ] || [ -L "$_old" ] || rm -rf -- "$_old"; done   # a cut-off run's
+    _dir=$(umask 077; mktemp -d "$PKG_DIR/install.XXXXXX") || exit 1
+    trap 'rm -rf -- "$_dir"' EXIT
+    _copy=$_dir/package.$_ext
+    _got=$(python3 -I "$_lib/package_file.py" copy "$_file" "$_copy") || { key changed; key ended stopped; exit 1; }
+    [ "$_got" = "$_sum" ] || { key changed; key ended stopped; exit 1; }
+    _later=
+    if [ "$_plan" = 0000000000000000000000000000000000000000000000000000000000000000 ]; then
+        # the tool made no trial run without root (the reviewer's ruling): root's half makes it on its own copy, reads
+        # what it plans, and asks the second yes itself, from the window's own terminal, when it adds packages
+        _later=1
+        _s0=$(python3 -I "$_lib/package_file.py" state "$_pm")
+        _prc=0; _pl=$(python3 -I "$_lib/package_file.py" plan "$_pm" "$_copy") || _prc=$?
+        [ "$(python3 -I "$_lib/package_file.py" state "$_pm")" = "$_s0" ] || { key trial-changed; key ended declined; exit 1; }
+        case $_prc in
+            0) ;;
+            3) key removes; key ended declined; exit 1 ;;
+            4) key needs "$(printf '%s\n' "$_pl" | sed -n 's/^needs //p')"; key ended declined; exit 1 ;;
+            5) key adds-source; key ended declined; exit 1 ;;
+            *) key trial-unread; key ended declined; exit 1 ;;
+        esac
+        _plan=$(printf '%s\n' "$_pl" | sed -n 's/^sum //p')
+        if printf '%s\n' "$_pl" | grep -q '^also '; then
+            key also-heading
+            printf '%s\n' "$_pl" | sed -n 's/^also /@also /p'
+            python3 -I "$_lib/package_file.py" ask "$R/proc/$_win/fd/0" || { key not-installed; key ended declined; exit 1; }
+        fi
+    fi
+    _again=$(python3 -I "$_lib/package_file.py" trial "$_pm" "$_copy") || _again=''
+    [ "$_again" = "$_plan" ] || { key trial-changed; [ -z "$_later" ] || { key ended declined; exit 1; }; key ended stopped; exit 1; }
+    kill -0 "$_win" 2>/dev/null || { key ended stopped; exit 1; }   # the window was closed: the tool never starts
+    _before=$(python3 -I "$_lib/package_file.py" state "$_pm")
+    key installing "$_name"
+    _rc=0
+    case $_pm in   # the same copy the trial read; no flag that skips a signature check, removes or moves a package down
+        apt) env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-remove --no-install-recommends "$_copy" || _rc=$? ;;
+        dnf) dnf install -y --setopt=install_weak_deps=False "$_copy" || _rc=$? ;;
+        zypper) zypper --non-interactive --no-refresh install --no-recommends "$_copy" || _rc=$? ;;
+    esac
+    _after=$(python3 -I "$_lib/package_file.py" state "$_pm")
+    if [ "$_rc" -eq 0 ]; then key installed; else key stopped; fi
+    printf '%s\n' "$_before" > "$_dir/before"; printf '%s\n' "$_after" > "$_dir/after"
+    sort "$_dir/before" -o "$_dir/before"; sort "$_dir/after" -o "$_dir/after"
+    comm -13 "$_dir/before" "$_dir/after" | while read -r _k _v; do
+        case $_k in service) key new-service "${_v%.service}" ;; source) key new-source "$_v" ;; key) key new-key "$_v" ;; esac
+    done
+    if [ "$_rc" -ne 0 ]; then   # the package tool left half done: the system's own repair, said, never run here
+        [ "$_pm" != apt ] || [ -z "$(dpkg --audit 2>/dev/null)" ] || key unfinished 'sudo dpkg --configure -a'
+        key ended stopped; exit 1
+    fi
+    key ended installed
+}
 [ "$#" -ge 1 ] || { key bad-argument; exit 2; }
 [ "$*" != cups-local ] || { cups_local; exit; }   # the check alone, as CI reads each family's own cupsd.conf
+[ "$1" != package ] || { shift; step_package "$@"; exit; }
 word "$@"
 _step=$1; shift
 case $_step in
