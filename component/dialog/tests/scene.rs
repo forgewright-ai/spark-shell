@@ -2609,8 +2609,8 @@ fn a_works_compositions_are_looked_at_large_and_never_applied() {
         "the lit composition is the poster"
     );
     assert!(
-        words(&s).iter().any(|w| w.0.trim() == "open"),
-        "Enter looks, it never applies: open, as every row that opens (line 099)"
+        words(&s).iter().any(|w| w.0.trim() == "view"),
+        "Enter looks, it never applies: view, F3's word (group five, the words file)"
     );
     assert!(!words(&s).iter().any(|w| w.0.trim() == "apply"));
     a.hint_key(HintKey::Open);
