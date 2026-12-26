@@ -4123,6 +4123,11 @@ for _vs in sh bash; do
     _vo=$(PATH=$H/vx:$PATH $_vs "$H/v/other" 2>&1) || _vo="failed $_vo"; [ "$_vo" = none ] || _vb="$_vb [$_vs another script: $_vo]"
 done
 [ -z "$_vb" ] && ok "boot screen (Void) block at a failed start: stdout and stderr kept in /run, plymouth quit, the last lines above Void's own shell's, its output back; a crypttab line keeps nothing and quits at once; comments only keep; /run not writable keeps nothing; another script that reads rc.conf gets nothing" || bad "void block played" "$_vb"
+# a clean failure of on: the undo's image rebuild held, so nothing stays pending (Void: the block goes with it)
+void_screen; : > "$H/nopack"; out=$(LV quiet boot on --yes 2>&1 || :); rm -f "$H/nopack"
+_cq=$(grep -c 'spark-shell-errors#$' "$H/root/etc/rc.conf") || _cq=0
+[ ! -e "$HOME/.local/state/spark-shell/boot-rebuild" ] && [ "$_cq" = 0 ] && [ ! -e "$sd" ] && printf '%s\n' "$out" | grep -qx 'todo   quiet        boot screen: the rebuild failed, all put back' \
+    && ok "a failed on (Void) whose undo rebuilt every image that held the theme: nothing pending, rc.conf's block gone" || bad "void clean failed on" "$_cq $(cat "$HOME/.local/state/spark-shell/boot-rebuild" 2>&1) $out"
 # after a failed on (Void), rc.conf's block goes only when every installed kernel's image reads without the theme
 for _iw in older unread; do
     void_screen; mkdir -p "$H/root/usr/lib/modules/6.0.0_1" "$H/root/boot"
@@ -13586,7 +13591,7 @@ EOF
         && grep -qx 'StartLimitIntervalSec=0' "$tu" && grep -q '^ExecStartPre=.*echo 1 > /sys/module/vt/parameters/global_cursor_default' "$tu" \
         && [ "$(grep -v '^#' "$td" | paste -sd '|' -)" = '[Unit]|StartLimitIntervalSec=120|StartLimitBurst=5|OnFailure=spark-shell-text-login.service||[Service]|RestartMode=direct' ] \
         && grep -qx 'systemctl daemon-reload' "$H/log" && ! grep -q 'text-login' "$H/log" \
-        && [ "$(grep -E '^systemctl (enable|disable|mask|unmask|edit|revert)' "$H/log" | grep -v ' bluetooth$' | paste -sd '|' -)" = 'systemctl enable greetd.service|systemctl disable getty@tty1.service' ] \
+        && [ "$(grep -E '^systemctl (enable|disable|mask|unmask|edit|revert)' "$H/log" | grep -vx 'systemctl enable --now bluetooth' | paste -sd '|' -)" = 'systemctl enable greetd.service|systemctl disable getty@tty1.service' ] \
         && ok "Debian: a failed login screen leaves a text login: our unit, with no start limit of its own, runs agetty on tty1 at greetd's limit of 5 starts in 120 s (RestartMode=direct), never enabled, no other unit touched" || bad "text login on" "$(ls -la "$tu" "$td" 2>&1; cat "$H/log")"
     ! grep -Eq -- '(^| )(-a|--autologin|-f|-n|--skip-login|-l|--login-program)( |=|$)|sulogin|/bin/sh -l|Exec.*bash' "$tu" \
         && ok "Debian: the text login asks a name and a password: no autologin, no other login program, no shell" || bad "text login autologin" "$(grep -n Exec "$tu")"
