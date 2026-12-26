@@ -51,7 +51,6 @@ A	%s changes · nothing done yet
 6	%s takes no action
 6	%s takes on or off
 6	%s takes one name: an exhibition's or a work's
-A	%s tools · this computer, from spark-shell
 4	%s was requested, but the window state did not confirm it; check the window before trying again
 6	%s: %s takes on or off
 6	%s: %s takes on or off (keyboard header)
@@ -196,7 +195,6 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 4	WireGuard needs manual addresses; OpenVPN accepts automatic or manual addressing
 6	a Wi-Fi network you join lasts until wpa_supplicant restarts: its file takes no changes (update_config)
 6	a Wi-Fi network you join lasts until wpa_supplicant restarts: saving it would open the file of keys to other accounts, and /$WIFI_KEYS_FOLDER takes no default ACL
-3	a file can go with a question to spark.
 6	a full-screen window covers the bar: it takes no keys there
 4	a new iwd profile for this network exists; its origin is unproven, so it was preserved
 4	a picture is read through rsvg-convert (the %s package), which is not installed; a PNG is read without it
@@ -332,18 +330,12 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 6	home --file takes one file
 10	home dialog
 4,10	home did not map; the incomplete launch was stopped
-3	home keeps what you copy, to paste it again later.
 6	home size takes auto, a size from 6 to 40, bigger or smaller
 6	home: calc takes a sum
 6	home: size takes auto, a size from 6 to 40, bigger or smaller
 6	home: spacing takes none, groups or rows
 6	home: types takes file endings: txt md
-3	how large the words are in terminals and home.
-3	how large the words in home are.
 3	how long the screen stays on when nobody uses it.
-3	how much air stands between the apps.
-3	how much of the wallpaper shows through windows.
-3	how you talk to spark: a click on the mic, or off.
 6	idle takes off, or nothing: the idle screen now
 6	install takes a gallery name of 40 letters at most
 6	install takes a gallery name: lowercase letters, digits and -
@@ -515,27 +507,24 @@ A	loading…
 6,10	publish takes one theme of yours
 7	put back
 7	put back	hint
-10	readme:**Interface** holds the pointer and the dialog's motion, with a theme's
 10	readme:A shared theme holds still pictures. An animated wallpaper or a dialog
 10	readme:Clipboard history is off until you turn it on in **settings > home dialog** or
 10	readme:Lock and idle are each person's own: they wear your theme, its picture
 10	readme:Login and unlock use the same keys in a fixed panel. A PIN prompt
 10	readme:Login draws the same keys in its own window and keeps a number pad for a
 10	readme:The dialog, bar and winpad share the Rust library in `component/theme`.
-10	readme:To offer a theme of yours to everyone, choose "publish to the Gallery" on
+10	readme:To offer a theme of yours to everyone, choose "publish" on
 10	readme:a home of its own with sudo refused. `sh test/lane.sh` names the jobs
 10	readme:alone. The clone checks by its own copy of that rule's list,
 10	readme:as your theme. **Theme's own** puts the theme you wear on the login
 10	readme:asks one. The last administrator, the caller, a signed-in account and the
 10	readme:back while the dialog is open. No model sees it. Turning it off, and
 10	readme:choices alone. Each screen has its own brightness, through its
-10	readme:duplicate and delete, and the ways to make one: from the look in use, a
 10	readme:in the dialog, a tap on any line brings it, for a request or an answer.
 10	readme:opens its own page. In a terminal,
 10	readme:or replace that user's programs and files, or create its own host and
 10	readme:own opening and closing. A bundled theme changes as a look of its own
 10	readme:password on a keypad drawn by the login screen, the lock and the dialog;
-10	readme:portrait or a second landscape screen gives it a picture of its own.
 10	readme:starts with a number pad. Both screens handle input locally.
 10	readme:| macOS                    | yes      | no, its own          | no, its own     |
 4	recovery requires local human authorization; use the native action
@@ -548,14 +537,11 @@ A	loading…
 3	restarting.
 6	restore takes saved login, yes or no and connected yes or no
 6	restore takes split, tabs or stacked
-7	save this workspace
 6	saver takes clock, art, spark, starfield or drift
 6	saver takes one name: $(saver_list | sed 's/ /, /g')
 6	scale takes a positive decimal
 7	scan a document with %s
 6	screens takes no word
-7	search by meaning, attach, model and talk need spark, which is not here
-3	search finds what words mean, not only the words.
 4	selected Wi-Fi network connected; iwd saved it
 4	selected Wi-Fi network connected; wpa_supplicant keeps it until it restarts, as its file cannot be looked at
 4,6	selected Wi-Fi network connected; wpa_supplicant keeps it until it restarts, as its file takes no changes
@@ -570,7 +556,6 @@ A	loading…
 4	some volumes were unmounted; drive ejection did not complete
 6	spacing takes none, groups or rows
 6	spacing takes none, groups, rows or theme
-3,4	spark answers questions here; off, home only finds.
 3	spark's voice is off: spark voice clear turns it on.
 4	spark-shell %s is spark-shell %s now; the old words go in a later update
 4	spark-shell bar move NAME first, last, left, right, before NAME or after NAME; a NAME is a module (%s) or a group (%s)
@@ -606,7 +591,6 @@ A	loading…
 4	sway and %s; logging in on tty1 starts it
 10	sway did not start the pad -- it starts at the next login
 6	takes the login screen away
-10	talk is a page of the dialog: spark-shell dialog talk
 10	template:.config/spark/sv/spark-shell-sound/run:$rd is not a private directory of yours: no sound, and it looks again in a minute
 4	text at %s %s new windows and the bar take it; the pointer %s pixels
 4	text in %s %s from spark-shell on, which installs it; neon until then
@@ -671,7 +655,6 @@ A	loading…
 4	the joined Wi-Fi network is no longer known as this join's; forget it from the networks
 4	the joined Wi-Fi network was removed until wpa_supplicant restarts; forget it from the networks to take it out of its file
 4	the kernel disk identity is unavailable; refresh the devices
-3	the kinds of file that can go with a question.
 4	the layout did not finish; some windows may already be open
 10	the login screen needs spark-dialog -- the dialog row says why
 6	the login screen takes the screens at spark-shell on login (sudo)
@@ -798,7 +781,6 @@ A	loading…
 4	the selected volume's mounts changed; refresh the devices
 10	the server of the dialog's search stopped
 4	the side bar or its tray could not start; the previous placement was restored
-3,7	the signs the bar and home draw: Stone, Star or Banner.
 4	the structured result does not match its declared schema; the action may have happened
 10	the theme plays its own opening and closing
 4	the tray could not start; the previous setting was restored
@@ -809,7 +791,6 @@ A	loading…
 4	the undo journal names an unavailable operation; no recovery was started
 4	the volume has multiple mount points; choose one in the native file manager
 4	the volume is unlocked; it holds LVM volumes, use the native tools
-3	the wallpaper moves where the theme has a moving one.
 10	the wallpaper's loop, the bar and the pad are the builds the release pins, where it pins them
 6	theme: %s takes a word
 6	theme: alpha takes 0 to 1

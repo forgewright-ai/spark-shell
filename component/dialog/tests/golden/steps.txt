@@ -9,14 +9,14 @@
     copy                                               F5   
     move                                               F6   
     copy path                                      Ctrl+C   
-    trash                                              F8   
+    move to trash                                      F8   
     select                                          Space   
     select all                                     Ctrl+A   
                                                             
     new folder                                         F7   
     new file                                                
     open in the system file manager                         
-    second pane                                  Ctrl+Tab   
+    split pane                                   Ctrl+Tab   
     widen names                                             
                                                             
                                                             

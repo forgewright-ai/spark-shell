@@ -763,7 +763,7 @@ def round_in(palette, binary, evidence):
         one_w = LEAD + TOOL + 1 + CTL   # one icon in a row: the grip's room, its cell, hide at its end
 
         def pad_row():   # the pad's row at the bottom, as the screen shows it now
-            return [r for r in runs(grab(0, top + ROW - 3, W, 1), 0, body, 6) if r[1] >= TOOL]
+            return [r for r in runs(grab(0, top + ROW - 3, W, 1), 0, body + (accent,), 6) if r[1] >= TOOL]
 
         def workspace(name, rests):
             """The screen on a workspace: the pad gone and the area at sway's gap when it rests, the pad and its
@@ -786,14 +786,28 @@ def round_in(palette, binary, evidence):
            "nothing is stored for it: the pad's state says what it said, not hidden, one window waiting", (said, state_file.read_text()))
         ok(workspace("idler", False), "a workspace whose name only starts alike is no rest: the pad and its strip are there", (area(), pad_row(), refits()))
         ok(workspace("idle HEADLESS-1", True), "the idle screen's workspace of another screen, the name and a space, is a rest too", (area(), pad_row(), refits()))
+
+        def no_keys():
+            return {"keys -", "keyboard 0"} <= set(state_file.read_text().splitlines())
+
         shell("desktop", "pad", "keys")   # Super+minus on a screen at rest: no keys there, and none kept for later
+        idle_free = no_keys()
         ok(workspace(home, False), "back on its own workspace the pad is back as it was, over its strip", (area(), pad_row(), refits()))
-        img = capture("rest-over")
-        at = (pad_row() or [((W - one_w) // 2, 0)])[0][0]
-        off = edge_off(img, (at, top, one_w, ROW), lit)
-        ok(not off and not near(pixel(img, at, top), accent, 6),
+
+        def returned_box(pic):
+            # The tiled foot can still cover part of the pad when the strip and its lower row are back.
+            # Accept either edge here, including a picked cell. A pad with the keys must fail the check below.
+            for x, width in runs(pic, top, (lit, accent), 6):
+                box = (x, top, one_w, ROW)
+                if width == one_w and all(near(pixel(pic, *p), accent, 6) for p in edge_off(pic, box, lit)):
+                    return box
+
+        img = capture("rest-over", returned_box)
+        off = edge_off(img, returned_box(img), lit)
+        focused = (foot(a) or {}).get("focused")
+        ok(idle_free and no_keys() and focused and not off,
            "Super+minus on the screen at rest gave the pad no keys, there or later: its edge is the lit tone, not the accent",
-           (off[:4], pixel(img, at, top)))
+           (idle_free, focused, off[:4], state_file.read_text()))
 
         # 7. the pad dragged from its handle to the left edge in 2 px steps: one change of shape, from a row to a
         #    column docked there with its strip, and one refit, after the drop (#261, #266). A drag from an icon moves

@@ -11,7 +11,7 @@
     copy                F5   │    3 items · 9.6 MB          
     move                F6   │                              
     copy path       Ctrl+C   │                              
-    trash               F8   │                              
+    move to trash       F8   │                              
     select           Space   │                              
     select all      Ctrl+A   │                              
                              │                              
@@ -19,7 +19,7 @@
     new file                 │                              
     open in the system…      │                              
     close pane               │                              
-    full name             ▸  │                              
+    show full name        ▸  │                              
     widen names              │                              
                              │                              
                              │                              

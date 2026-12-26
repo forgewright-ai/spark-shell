@@ -5,6 +5,7 @@ account's own printing preferences. CUPS's own authorization decides who may
 change a queue; nothing here asks for a password or runs as root."""
 import ipaddress
 import json
+import urllib.parse
 import os
 from pathlib import Path
 import re
@@ -138,6 +139,12 @@ def status():
                 current[field[1].lower()] = clean(field[2])
     for queue in queues:
         queue.update(attributes(queue["name"]))
+    try:
+        devices = {name: uri for uri, name in queue_uris().items()}
+    except Refused:
+        devices = {}
+    for queue in queues:   # where it prints, as a person reads it: its page's address fact (none for usb)
+        queue["address"] = shown_address(devices.get(queue["name"], ""))
     default = native("lpstat", "-d").strip().partition(": ")[2]
     jobs = []
     # No document names, device URIs or jobs owned by another person.
@@ -148,6 +155,15 @@ def status():
             if any(item["name"] == queue for item in queues):
                 jobs.append({"id": words[0], "queue": queue, "number": number})
     return {"queues": queues, "default": default, "jobs": jobs}
+
+
+def shown_address(uri):
+    """A device URI's address: the host and port of a network one, the decoded service address of one found by name,
+    none for USB or anything else. Words from the network are cleaned as any foreign text is."""
+    match = re.match(r"(ipps?|https?|socket|lpd|dnssd)://([^/?#]*)", uri)
+    if not match:
+        return ""
+    return clean(urllib.parse.unquote(match[2]))[:120]   # one found by name keeps its ._ipp._tcp.local: the address CUPS uses
 
 
 def queue_uris():
@@ -170,6 +186,18 @@ def rank(uri):
     if scheme == "dnssd":
         return 0 if re.search(r"\._ipps?\._tcp", uri) else 3
     return {"ipp": 1, "ipps": 1, "http": 1, "https": 1, "usb": 2}.get(scheme, 3)
+
+
+def numeric_host(uri):
+    """The host of a URI where it is an IP address, its port kept where it names one; else empty."""
+    match = re.match(r"[a-z]+://(?:\[([0-9A-Fa-f:.]+)\]|([0-9.]+))(:[0-9]+)?(?:[/?#]|$)", uri)
+    if not match:
+        return ""
+    try:
+        host = ipaddress.ip_address(match[1] or match[2])
+    except ValueError:
+        return ""
+    return ("[%s]" % host if host.version == 6 and match[3] else str(host)) + (match[3] or "")
 
 
 def proof(uri, device_id):
@@ -232,7 +260,10 @@ def discover():
             if item["rank"] == best and item["uri"] not in uris:
                 uris.add(item["uri"])
                 del item["rank"]
-                printers.append(item)
+                # where the printer answers, numeric, from its own address alone: the add question says it, never a
+                # service's ._ipp._tcp.local name (the designer, 2026-12-25), nor another entry's of the same name
+                at = numeric_host(item["uri"])
+                printers.append(dict(item, at=at) if at else item)
     printers.sort(key=lambda item: (bool(item["added"]), item["name"].lower()))
     return {"printers": printers}
 
@@ -261,7 +292,7 @@ def address(value):
         pass
     if re.fullmatch(r"(?=.{1,253}(:|$))[A-Za-z0-9]([A-Za-z0-9-]{0,62}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,62}[A-Za-z0-9])?)*(:[0-9]{1,5})?", value):
         return "ipp://%s/ipp/print" % value
-    raise Refused(tr("a printer's address is its network name, such as printer.local, its IP address, or a URI such as ipp://printer.local/ipp/print"))
+    raise Refused(tr("address: an ip address such as 192.0.2.20, or a uri"))
 
 
 def installed_drivers():
@@ -326,6 +357,7 @@ def add(value, name="", driver=""):
             raise Refused(tr("a printer named %s is there already") % name)
     else:
         name = name_for(listed["name"] if listed else re.sub(r"^[a-z]+://\[?([^]/:]+).*", r"\1", uri), queues)
+    first = not queues   # the first printer added is the default
     # -E after -p enables the queue; it is never shared on the network
     args = ["-p", name, "-E", "-v", uri, "-m", model, "-o", "printer-is-shared=false"]
     if listed:
@@ -361,7 +393,21 @@ def add(value, name="", driver=""):
         raise failed(str(exc)) from exc
     if not listed_now:
         raise failed(tr("CUPS did not list the new printer, so the add is not confirmed"))
-    return {"receipt": tr("added %s") % name, "name": name}
+    # one name everywhere a person sees it: the list's, else the name the printer gives, else the address as typed. The
+    # queue's own name (192_0_2_20) is CUPS's and never shown where one of those stands
+    shown = listed["name"] if listed else ""
+    if not listed:
+        shown = attributes(name)["model"] or str(value).strip()
+        try:
+            native("lpadmin", "-p", name, "-D", shown, seconds=30)
+        except Refused:
+            shown = name
+    if first:
+        try:
+            native("lpadmin", "-d", name, seconds=30)
+        except Refused:
+            pass
+    return {"receipt": tr("added %s") % shown, "name": name}
 
 
 def queue_of(target, current=None):
@@ -375,8 +421,14 @@ def queue_of(target, current=None):
 def remove(target):
     queue_of(target)
     native("lpadmin", "-x", target, seconds=30)
-    if any(item["name"] == target for item in status()["queues"]):
+    after = status()
+    if any(item["name"] == target for item in after["queues"]):
         raise Refused(tr("CUPS still lists that printer; the removal is not confirmed"))
+    if len(after["queues"]) == 1 and not after["default"]:   # one printer left: it is the default
+        try:
+            native("lpadmin", "-d", after["queues"][0]["name"], seconds=30)
+        except Refused:
+            pass
     return {"receipt": tr("removed %s") % target}
 
 

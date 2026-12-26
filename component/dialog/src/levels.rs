@@ -20,6 +20,15 @@ impl App {
             View::Folder(..) if self.own_setting().is_some() => self.settings_level(self.own_setting()?),
             // a list of values opened from a folder's row (time & language's time zone): that folder, its row lit
             View::Folder(_, uri) if uri.starts_with(crate::app::VALUES) && self.values_from.is_some() => self.values_level(),
+            // a page opened from a page of the same section (a theme's publish): that page, the row that opened it lit
+            View::Folder(p, uri) if matches!(self.came_from.last(), Some(View::Folder(q, from)) if q == p && self.values_from.as_ref().is_some_and(|(u, _)| u == from)) => {
+                self.folder_level(uri)
+            }
+            // a page a place's row opened (a window's, a layout's): that place's whole list, its row lit (group five)
+            View::Folder(p, uri) if matches!(self.came_from.last(), Some(View::Dest(d)) if self.dest_sections(*d).contains(p)) => {
+                let Some(View::Dest(d)) = self.came_from.last() else { return None };
+                self.dest_rows_level(*d, uri)
+            }
             View::Folder(p, uri) => self.rows_level(*p, Some(uri)),
             View::Steps(p) => self.rows_level(*p, None),
             View::Section(p) => match PageId::of_section(&self.providers[*p].label) {
@@ -28,8 +37,23 @@ impl App {
                 _ => self.home_level(self.dest_of(*p)),
             },
             View::Connections => self.settings_level(SETTINGS.iter().position(|(l, ..)| *l == "connections")?),
+            // the model pick's list: spark's page, its model lit
+            View::Models => {
+                let mut items = vec![];
+                self.connections_items(&mut items);
+                let at = items.iter().position(|it| matches!(it, Item::OpenModels));
+                Some(self.level(items, at, false))
+            }
             View::Dest(d) => self.home_level(Some(*d)),
             View::Help => self.home_level(Some(crate::app::HELP_DEST)),
+            // the apps' list at full screen (group six): home's list, apps lit
+            View::Apps if matches!(self.apps.page, crate::apps::Page::List | crate::apps::Page::Hidden) => self.home_level(Some(0)),
+            View::HelpPart(k) => {
+                let mut items = vec![];
+                self.help_items_whole(&mut items);
+                let at = items.iter().position(|it| matches!(it, Item::HelpPart(x) if x == k));
+                Some(self.level(items, at, false))
+            }
             _ => None,
         }
     }
@@ -43,6 +67,16 @@ impl App {
                 _ => return None,
             },
             Item::Dest(d) if *d == SETTINGS_DEST => self.settings_items(&mut items),
+            // a part of help: its rows, under its name
+            Item::HelpPart(k) => {
+                items.push(Item::Heading(k.clone()));
+                items.extend(self.help_part_rows(k, false));
+            }
+            // spark's model: its list, under the pick's name
+            Item::OpenModels => {
+                items.push(Item::Heading("model".into()));
+                self.models_items(&mut items);
+            }
             Item::Dest(d) => {
                 for p in self.dest_sections(*d) {
                     self.page_rows(p, &mut items);
@@ -62,6 +96,26 @@ impl App {
         (!items.is_empty()).then_some(items)
     }
 
+    /// A place's list as its page draws it, every section of it, the row that opens `uri` lit.
+    fn dest_rows_level(&self, d: usize, uri: &str) -> Option<Level> {
+        let mut items = vec![];
+        if d == crate::app::WORKSPACE_DEST {
+            self.workspace_rows(&mut items);
+        } else {
+            for p in self.dest_sections(d) {
+                if !items.is_empty() {
+                    items.push(Item::Blank);
+                }
+                self.page_rows(p, &mut items);
+            }
+        }
+        let at = items.iter().position(|it| {
+            self.row_ref(it)
+                .is_some_and(|r| r.children.as_deref() == Some(uri) || r.more.iter().any(|m| m.children.as_deref() == Some(uri)))
+        });
+        Some(self.level(items, at, false))
+    }
+
     /// Section `p`'s page, the row that opens `uri` lit: a row's children, or a section a level below the page.
     fn rows_level(&self, p: usize, uri: Option<&str>) -> Option<Level> {
         let mut items = vec![];
@@ -70,7 +124,13 @@ impl App {
         let at = uri.and_then(|u| {
             items
                 .iter()
-                .position(|it| below(it) || self.row_ref(it).is_some_and(|r| r.children.as_deref() == Some(u)))
+                // the row whose children it is, or whose step opens it (a window's view, group five)
+                .position(|it| {
+                    below(it)
+                        || self
+                            .row_ref(it)
+                            .is_some_and(|r| r.children.as_deref() == Some(u) || r.more.iter().any(|m| m.children.as_deref() == Some(u)))
+                })
         });
         Some(self.level(items, at, false))
     }
@@ -89,6 +149,26 @@ impl App {
                 }
             }
             if Some(r.id.as_str()) == id {
+                at = Some(items.len());
+            }
+            items.push(Item::Parent(i));
+        }
+        Some(self.level(items, at, false))
+    }
+
+    /// The page this one was opened from, its rows as that page lists them, the row that opens `uri` lit.
+    fn folder_level(&self, uri: &str) -> Option<Level> {
+        let (_, rows) = self.values_from.as_ref()?;
+        let mut items = vec![];
+        let mut at = None;
+        for (i, r) in rows.rows.iter().enumerate() {
+            if r.group.is_some() && i > 0 && rows.rows[i - 1].group != r.group {
+                items.push(Item::Blank);
+                if r.group.as_deref().is_some_and(|g| !g.is_empty()) {
+                    items.push(Item::Heading(r.group.clone().unwrap_or_default()));
+                }
+            }
+            if at.is_none() && (r.children.as_deref() == Some(uri) || r.more.iter().any(|m| m.children.as_deref() == Some(uri))) {
                 at = Some(items.len());
             }
             items.push(Item::Parent(i));

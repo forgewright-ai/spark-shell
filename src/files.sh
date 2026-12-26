@@ -128,11 +128,11 @@ files_stat() {   # files_stat PATH -> "SIZE EPOCH" (GNU stat, else BSD's)
     stat -c '%s %Y' "$1" 2>/dev/null || stat -f '%z %m' "$1" 2>/dev/null || echo '0 0'
 }
 files_size() { _fz=$(LC_ALL=C awk -v n="$1" 'BEGIN { if (n < 1024) printf "%d B", n; else if (n < 1048576) printf "%d KB", n / 1024; else if (n < 1073741824) printf "%.1f MB", n / 1048576; else printf "%.1f GB", n / 1073741824 }'); lang_num "$_fz"; }   # files_size BYTES -> 14 KB, 2.1 MB
-files_when() {   # files_when EPOCH -> today, yesterday, 18 Oct, or the year
+files_when() {   # files_when EPOCH -> today, yesterday, 18 oct, or the year
     _fd=$(date -d "@$1" +%Y%m%d 2>/dev/null || date -r "$1" +%Y%m%d 2>/dev/null) || { echo ''; return 0; }
     _now=$(date +%s); _today=$(date +%Y%m%d); _yday=$(date -d "@$((_now - 86400))" +%Y%m%d 2>/dev/null || date -r "$((_now - 86400))" +%Y%m%d 2>/dev/null)
     if [ "$_fd" = "$_today" ]; then tl today; echo; elif [ "$_fd" = "$_yday" ]; then tl yesterday; echo
-    elif [ "${_fd%????}" = "$(date +%Y)" ]; then lang_date '%d %b' -d "@$1" 2>/dev/null || lang_date '%d %b' -r "$1" 2>/dev/null
+    elif [ "${_fd%????}" = "$(date +%Y)" ]; then { lang_date '%d %b' -d "@$1" 2>/dev/null || lang_date '%d %b' -r "$1" 2>/dev/null; } | tr 'A-Z' 'a-z'   # lowercase, as every word of a row (group six)
     else echo "${_fd%????}"; fi
 }
 files_home() { _tl='~'; _fhr=$(files_home_root); case $1 in "$HOME"|"$_fhr") echo "$_tl" ;; "$HOME"/*) echo "$_tl/${1#"$HOME"/}" ;; "$_fhr"/*) echo "$_tl/${1#"$_fhr"/}" ;; *) echo "$1" ;; esac; }   # files_home PATH -> with ~ for your home
@@ -197,7 +197,7 @@ files_rows_fmt() {   # files_rows_fmt GROUP FOLDERS [COUNTS] < files_stats' line
         }
         BEGIN {
             B = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"; for (i = 1; i < 256; i++) ord[sprintf("%c", i)] = i
-            split(M, mon, " ")
+            split(tolower(M), mon, " ")   # months lower case, as every word of a row (group six)
             if (counts != "") while ((getline l < counts) > 0) { k = index(l, us); if (k) cnt[substr(l, 1, k - 1)] = substr(l, k + 1) }
             while ((getline l < links) > 0) { k = index(l, us); if (k) to[substr(l, 1, k - 1)] = substr(l, k + 1) }   # a link and where it points (readlink: stat quotes its %N its own way)
         }
@@ -226,9 +226,9 @@ files_slice() {   # files_slice FROM < row lines -> the page's rows from FROM: F
         { k++; print }
         END { printf "%d %d\n", (stop ? at : NR), rest > left }'
 }
-files_order() {   # files_order FOLDER -> its order: the one kept for it, else date in your downloads (the newest first), else name
+files_order() {   # files_order FOLDER -> its order: the one kept for it, else date in your downloads and your notes (the newest first), else name
     _fod=''; [ ! -f "$STATE_DIR/files.order" ] || _fod=$(FOLDER=$1 awk -F '\t' '$1 == ENVIRON["FOLDER"] { o = $2 } END { print o }' "$STATE_DIR/files.order")   # ENVIRON: -v reads a backslash as an escape
-    [ -n "$_fod" ] || case ${1##*/} in [Dd]ownloads) _fod=date ;; *) _fod=name ;; esac
+    [ -n "$_fod" ] || case ${1##*/} in [Dd]ownloads) _fod=date ;; notes) case $1 in "$HOME/notes"|"$(files_home_root)/notes") _fod=date ;; *) _fod=name ;; esac ;; *) _fod=name ;; esac   # your notes newest first (group six)
     printf '%s\n' "$_fod"
 }
 files_order_words() {   # files_order_words ORDER -> how the location line says it

@@ -115,18 +115,28 @@ class FakeCups:
                 return 1, "", "lpadmin: Server busy"
             if args[:1] == ["-x"] and args[1] in queues:
                 del queues[args[1]]
+                if s["default"] == args[1]:   # CUPS has no default once its default is gone
+                    s["default"] = ""
                 return 0, "", ""
             if args[:1] == ["-p"] and args[2] == "-E":
                 opts = dict(zip(args[3::2], args[4::2]))
                 if opts["-m"] == "everywhere" and "unreachable" in opts["-v"]:
                     return 1, "", "lpadmin: Unable to query printer"
+                # a driverless queue's model is what the printer says over IPP (ipp_models), none where it says nothing
+                model = s.get("ipp_models", {}).get(opts["-v"], "" if opts["-m"] == "everywhere" else opts["-m"])
                 queues[args[1]] = {"enabled": True, "description": opts.get("-D", args[1]), "location": "", "alerts": [],
-                                   "model": opts["-m"], "levels": [], "uri": opts["-v"], "shared": opts["-o"] != "printer-is-shared=false",
+                                   "model": model, "driver": opts["-m"], "levels": [], "uri": opts["-v"], "shared": opts["-o"] != "printer-is-shared=false",
                                    "options": {"PageSize": [["Letter", "A4"], "Letter"]}}
                 if s.pop("enable_fails", False):   # the queue made, its enable refused: as CUPS can do
                     return 1, "", "lpadmin: Unable to enable printer"
                 s["read_fails"] = s.pop("read_fails_after_add", False)
                 return 0, "", ""
+        if program == "lpadmin" and args[:1] == ["-p"] and args[2:3] == ["-D"] and args[1] in queues:
+            queues[args[1]]["description"] = args[3]
+            return 0, "", ""
+        if program == "lpadmin" and args[:1] == ["-d"] and args[1] in queues:
+            s["default"] = args[1]
+            return 0, "", ""
         if program == "lp" and args[:1] == ["-d"] and args[1] in queues and args[2:4] == ["-t", "test page"] and os.path.isfile(args[4]):
             job = "%s-%d" % (args[1], s["next"])
             s["next"] += 1
@@ -233,7 +243,7 @@ class Printers(unittest.TestCase):
     def test_add_driverless_unshared_and_described(self):
         got = printers.add(DNSSD)
         name = "HP_DeskJet_2800_series_A6D4D3"
-        self.assertEqual(got, {"receipt": "added " + name, "name": name})
+        self.assertEqual(got, {"receipt": "added HP DeskJet 2800 series [A6D4D3]", "name": name})   # the name the list showed
         call = next(c for c in self.s["calls"] if c[0] == "lpadmin")
         self.assertEqual(call[1:5], ["-p", name, "-E", "-v"])   # -E after -p enables; before it, it would mean encryption
         opts = dict(zip(call[4::2], call[5::2]))
@@ -241,6 +251,33 @@ class Printers(unittest.TestCase):
         self.assertFalse(self.s["queues"][name]["shared"])
         with self.assertRaisesRegex(printers.Refused, "added already, as " + name):
             printers.add(DNSSD)
+
+    def test_a_printer_added_by_address_takes_the_name_it_gives_and_the_first_is_the_default(self):
+        self.s["queues"].clear()
+        self.s["default"] = ""
+        self.s["ipp_models"] = {"ipp://192.0.2.20/ipp/print": "Brother HL-L2350DW series"}
+        got = printers.add("192.0.2.20")
+        self.assertEqual(got["name"], "192_0_2_20")   # the queue's name: the address, as CUPS needs one before it asks
+        queue = next(q for q in printers.status()["queues"] if q["name"] == got["name"])
+        self.assertEqual((queue["description"], queue["address"]), ("Brother HL-L2350DW series", "192.0.2.20"))
+        self.assertEqual(got["receipt"], "added Brother HL-L2350DW series", "one name: the printer's own, never the queue's")
+        self.assertEqual(self.s["default"], got["name"])
+        second = printers.add("192.0.2.21")   # it says no model: the address as typed is its name, and it is not the default
+        queue = next(q for q in printers.status()["queues"] if q["name"] == second["name"])
+        self.assertEqual((queue["description"], second["receipt"]), ("192.0.2.21", "added 192.0.2.21"))
+        self.assertEqual(self.s["default"], got["name"])
+
+    def test_the_default_removed_with_one_printer_left_makes_that_one_the_default(self):
+        self.s["queues"].clear()
+        self.s["default"] = ""
+        first, second = printers.add("192.0.2.20")["name"], printers.add("192.0.2.21")["name"]
+        printers.remove(first)
+        self.assertEqual(self.s["default"], second)
+
+    def test_a_printer_s_address_is_its_host_or_the_name_it_was_found_by_and_none_for_usb(self):
+        for uri, said in (("ipp://192.0.2.20/ipp/print", "192.0.2.20"), ("socket://198.51.100.207:9100", "198.51.100.207:9100"),
+                          (DNSSD, DESKJET + " [A6D4D3]._ipp._tcp.local"), ("usb://Zebra/LP2844?serial=1", ""), ("ipps://[2001:db8::1]:631/ipp", "[2001:db8::1]:631")):
+            self.assertEqual(printers.shown_address(uri), said, uri)
 
     def test_a_failed_add_leaves_no_queue_and_a_second_try_works(self):
         # a real Debian, 2026-12-25: the add failed and its queue stayed, so the next try was refused
@@ -299,9 +336,24 @@ class Printers(unittest.TestCase):
         listed = printers.discover()["printers"]
         self.assertEqual([(p["name"], p["driverless"]) for p in listed], [("Impressora Teste", True)])
         self.assertTrue(listed[0]["uri"].startswith("dnssd://Impressora%20Teste._ipp._tcp"))
+        # the raw port's address is another entry's: the row added is the dnssd one, so no address line
+        self.assertNotIn("at", listed[0])
         # two printers of one model on the network stay two
         self.s["devices"] = self.s["devices"][:1] + [dict(self.s["devices"][0], uri="dnssd://Sala._ipp._tcp.local/", info="Sala")]
         self.assertEqual([p["name"] for p in printers.discover()["printers"]], ["Impressora Teste", "Sala"])
+        self.assertNotIn("at", printers.discover()["printers"][1], "no numeric way in: none, never a guess")
+
+    def test_a_found_printer_shows_its_own_address_only(self):
+        # two devices on the network under one name: the row added is the best one, and its address line is its own
+        self.s["devices"] = [
+            {"uri": "ipp://192.0.2.10/ipp/print", "class": "network", "info": "Office", "make-and-model": "Example Printer 1.0"},
+            {"uri": "socket://192.0.2.66", "class": "network", "info": "Office", "make-and-model": "Unknown"}]
+        listed = printers.discover()["printers"]
+        self.assertEqual([(p["uri"], p.get("at")) for p in listed], [("ipp://192.0.2.10/ipp/print", "192.0.2.10")])
+        # the best one has no numeric address of its own: no line, never the other device's
+        self.s["devices"][0] = dict(self.s["devices"][0], uri="dnssd://Office._ipp._tcp.local/")
+        listed = printers.discover()["printers"]
+        self.assertEqual([(p["uri"], p.get("at")) for p in listed], [("dnssd://Office._ipp._tcp.local/", None)])
 
     def test_a_usb_printer_and_a_network_printer_of_one_model_are_two_rows(self):
         # the security reviewer, 2026-12-25: a USB printer was hidden when another of its model was on the network
@@ -335,7 +387,7 @@ class Printers(unittest.TestCase):
                 printers.address(bad)
         printers.add("192.0.2.20")
         self.assertEqual(self.s["queues"]["192_0_2_20"]["uri"], "ipp://192.0.2.20/ipp/print")
-        self.assertEqual(self.s["queues"]["192_0_2_20"]["model"], "everywhere")
+        self.assertEqual(self.s["queues"]["192_0_2_20"]["driver"], "everywhere")
         self.assertFalse(any(c[0] == "lpinfo" and "-v" in c for c in self.s["calls"]))   # a typed IPP address looks for nothing
 
     def test_a_raw_printer_takes_its_own_installed_driver(self):
@@ -472,9 +524,33 @@ class Provider(unittest.TestCase):
     def cups(self):
         return json.loads(self.state.read_text())
 
+    def discovery(self, on):
+        """network discovery on (our avahi-daemon runs under systemd) or off: a page looks by itself only while on"""
+        native = Path(self.env.setdefault("SPARK_SHELL_ROOT", str(self.home / "native")))
+        (native / "run/systemd/system").mkdir(parents=True, exist_ok=True)
+        (native / "etc/systemd/system/avahi-daemon.service.d").mkdir(parents=True, exist_ok=True)
+        (native / "etc/systemd/system/avahi-daemon.service.d/spark-shell.conf").write_text("[Service]\n")
+        stub = self.home / "bin/systemctl"
+        stub.write_text("#!/bin/sh\n[ \"$1\" = is-active ] || exit 0\n%s\n" % ("echo active" if on else "echo inactive; exit 3"))
+        stub.chmod(0o755)
+
     def ok(self, got):
         self.assertNotIn("error", got)
         self.assertFalse(got.get("isError"), got)
+
+    def test_printers_add_by_command_asks_for_a_typed_yes_and_with_no_terminal_adds_nothing(self):
+        before = set(self.cups()["queues"])
+        out = subprocess.run([str(REPO / "spark-shell"), "panel", "printers", "add", "192.0.2.20"], text=True,
+                             capture_output=True, env=self.env, stdin=subprocess.DEVNULL, timeout=60)
+        self.assertNotEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("printers add 192.0.2.20: cancelled (it takes a typed yes)", out.stdout, out.stdout + out.stderr)
+        self.assertEqual(set(self.cups()["queues"]), before)
+        self.assertFalse(any(c[:1] == ["lpadmin"] for c in self.cups()["calls"]), "nothing added")
+        # a no at a terminal adds nothing either
+        out = subprocess.run([str(REPO / "spark-shell"), "panel", "printers", "add", "192.0.2.20"], text=True, input="no\n",
+                             capture_output=True, env=dict(self.env, SPARK_SHELL_TEST_TTY="1"), timeout=60)
+        self.assertIn("type yes to printers add 192.0.2.20", out.stdout, out.stdout + out.stderr)
+        self.assertEqual(set(self.cups()["queues"]), before)
 
     def test_printing_keeps_both_sections_when_only_sane_is_installed(self):
         # Exercise Home's actual provider list without consulting host printers or scanners.
@@ -578,6 +654,7 @@ class Provider(unittest.TestCase):
 
     def test_pages_steps_and_tools(self):
         from display_test import Provider as Host
+        self.discovery(True)
         with Host(self, section="printers") as p:
             tools = {t["name"]: t for t in p.ask("tools/list")["result"]["tools"]}
             self.assertTrue(tools["printers_remove"]["annotations"]["destructiveHint"])
@@ -594,12 +671,16 @@ class Provider(unittest.TestCase):
                              [("Front desk", {"name": "printers_default", "arguments": {"name": "Desk"}}), ("Office", {"name": "printers_default", "arguments": {"name": "Office"}})])
             office = next(r for r in main["rows"] if r["id"] == "printers:printer:Office")
             self.assertEqual((office["text"], office.get("more") or []), ("Office", []))
-            self.assertEqual([r["text"] for r in main["rows"][3:]], ["add a printer", "cancel job 42 on Office"])
+            # add a device last on printing: here, with no scanner tool on PATH; else the scanners' rows end with it
+            link = [] if shutil.which("scanimage", path=self.env["PATH"]) else ["add a device"]
+            self.assertEqual([r["text"] for r in main["rows"][3:]], ["cancel job 42 on Office", *link])
             page = p.rows(desk["children"])
             self.assertEqual(page["title"], "Front desk")
             self.assertNotIn("default", page["state"], "the default is the pick, never a word of a printer's state (decision 3a)")
             self.assertEqual([r["text"] for r in page["rows"]], ["print a test page", "print", "paper size", "paper type",
-                                                                 "two-sided", "color", "quality", "remove printer"])
+                                                                 "two-sided", "color", "quality", "address", "remove printer"])
+            address = page["rows"][-2]   # where it prints: the last fact before remove, its address alone
+            self.assertEqual((address["columns"], address["row_kind"], address["group"]), (["desk.local"], "fact", ""))
             from mcp_client import walk_controls   # every control as home sets it: the default pick, then the page's print switch and picks
             self.assertEqual(walk_controls(self, p, "printers", page=lambda: p.rows("spark-shell://printers/rows")["rows"]), ["printers:default"])
             self.assertEqual(p.rows("spark-shell://printers/rows")["rows"][0]["step"]["at"], 1)
@@ -662,5 +743,314 @@ class Provider(unittest.TestCase):
         (self.home / "config/spark-shell/config").write_text("DESKTOP=sway\nLANG_UI=en\n")
 
 
+SCANIMAGE = """#!/bin/sh
+echo "scanimage $*" >> "$HOME/lookups.log"
+case $1 in
+    --formatted-device-list=*) f=${1#*=}; while IFS= read -r d; do [ -n "$d" ] && printf '%s' "$f" | sed "s|%d|$d|; s|%v|eSCL|; s|%m|Office scanner|; s|%n|\\\\n|" | sed 's|\\\\n$||'; echo; done < "$HOME/scanners.listed" 2>/dev/null; exit 0 ;;
+    --device-name=*) grep -qxF "${1#*=}" "$HOME/scanners.answer" 2>/dev/null && echo '    --mode Gray|Color [Gray]' && exit 0; exit 1 ;;
+esac
+exit 1
+"""
+
+
+class AddDevice(unittest.TestCase):
+    """printing's add a device: every state of the page, where the light is, what a find looks for, and how an add ends;
+    with network discovery off nothing is looked up unless a person's find asks (stand-ins record every lpinfo,
+    scanimage and avahi call)"""
+    setUp_home = None
+    cups, discovery, ok = Provider.cups, Provider.discovery, Provider.ok
+
+    def setUp(self):
+        Provider.setUp(self)
+        for name, text in (("scanimage", SCANIMAGE), ("avahi-browse", '#!/bin/sh\necho "avahi-browse $*" >> "$HOME/lookups.log"\n'),
+                           ("avahi-resolve", '#!/bin/sh\necho "avahi-resolve $*" >> "$HOME/lookups.log"\n')):
+            (self.home / "bin" / name).write_text(text)
+            (self.home / "bin" / name).chmod(0o755)
+        # a Debian account that may ask sudo: the switch is a step here (stand-ins: sudo is never run by a read)
+        (self.home / "os-release").write_text("ID=debian\n")
+        for name, text in (("sudo", '#!/bin/sh\necho "sudo $*" >> "$HOME/asked.log"\nexit 1\n'),
+                           ("pkexec", '#!/bin/sh\necho "pkexec $*" >> "$HOME/asked.log"\nexit 126\n'),
+                           ("doas", '#!/bin/sh\necho "doas $*" >> "$HOME/asked.log"\nexit 1\n'), ("id", '#!/bin/sh\ncase "$*" in -nG|-Gn|"-nG "*) echo sudo ;; *) exec /usr/bin/id "$@" ;; esac\n')):
+            (self.home / "bin" / name).write_text(text)
+            (self.home / "bin" / name).chmod(0o755)
+        self.discovery(False)
+
+    def lookups(self):
+        """every lookup made: CUPS's backends looking (lpinfo -v), SANE's list, avahi"""
+        log = self.home / "lookups.log"
+        said = log.read_text().splitlines() if log.exists() else []
+        return [" ".join(c) for c in self.cups()["calls"] if c[:2] == ["lpinfo", "-l"]] + [l for l in said if "--formatted-device-list" in l or l.startswith("avahi")]
+
+    def page(self, p):
+        return p.rows("spark-shell://printers/rows/add")
+
+    def none_found(self):
+        state = self.cups()
+        state["devices"] = []
+        self.state.write_text(json.dumps(state))
+
+    def asked(self):
+        """every sudo, doas or pkexec call: a password asked"""
+        log = self.home / "asked.log"
+        return log.read_text().splitlines() if log.exists() else []
+
+    def test_reading_the_pages_never_asks_for_a_password_in_any_state(self):
+        from display_test import Provider as Host
+        native = None
+        for state in ("off", "on", "before", "unread"):
+            if state == "unread":   # systemd says nothing: the row says so and is no switch
+                stub = self.home / "bin/systemctl"
+                stub.write_text("#!/bin/sh\nexit 1\n")
+                stub.chmod(0o755)
+            else:
+                self.discovery(state != "off")
+                native = Path(self.env["SPARK_SHELL_ROOT"])
+                if state == "before":
+                    (native / "etc/systemd/system/avahi-daemon.service.d/spark-shell.conf").unlink()
+            with Host(self, section="printers") as p:
+                p.rows("spark-shell://printers/rows")
+                page = self.page(p)
+            with Host(self, section="scanners") as p:
+                p.rows("spark-shell://scanners/rows")
+            switch = next(r for r in page["rows"] if r["id"] == "printers:discovery")
+            if state == "unread":
+                self.assertEqual((switch.get("row_kind"), switch["columns"], switch.get("switch")), ("fact", ["not read"], None), switch)
+                self.assertFalse(any(r["id"] == "printers:found:none" for r in page["rows"]), "unread says nothing was found by no one")
+            else:
+                self.assertEqual(switch["switch"]["on"], state != "off", state)
+            self.assertEqual(self.asked(), [], state)
+
+    def test_a_call_while_discovery_cannot_be_read_is_refused_and_asks_nothing(self):
+        stub = self.home / "bin/systemctl"
+        stub.write_text("#!/bin/sh\nexit 1\n")
+        stub.chmod(0o755)
+        from display_test import Provider as Host
+        with Host(self, section="printers") as p:
+            self.page(p)
+            for tool in ("printers_discovery_on", "printers_discovery_off"):
+                got = p.call(tool)
+                self.assertTrue(got.get("isError"), got)   # a fact, no switch: refused before any window
+        self.assertEqual(self.asked(), [])
+
+    def test_a_model_s_find_only_looks_and_with_discovery_off_answers_from_what_is_known(self):
+        (self.home / "scanners.listed").write_text("escl:http://192.0.2.40:8080\n")
+        from display_test import Provider as Host
+        with Host(self, section="printers", authorized=False) as p:   # a model: no person's consent
+            got = p.call("printers_find")
+            self.ok(got)
+            self.assertEqual((got["structuredContent"]["receipt"], got["structuredContent"]["discovery"]), ("no printer or scanner found", "off"))
+        self.assertEqual(self.lookups(), [], "off: a model's find looks for nothing")
+        with Host(self, section="printers") as p:
+            self.ok(p.call("printers_look"))   # a person's find
+        before = len(self.lookups())
+        with Host(self, section="printers", authorized=False) as p:
+            got = p.call("printers_find")
+            self.assertEqual((got["structuredContent"]["receipt"], got["structuredContent"]["discovery"]), ("4 printers found, 1 scanner found", "off"))
+        self.assertEqual(len(self.lookups()), before, "what a person's find left: no new lookup")
+        self.discovery(True)
+        with Host(self, section="printers", authorized=False) as p:
+            got = p.call("printers_find")
+            self.ok(got)
+            self.assertNotIn("discovery", got["structuredContent"])
+        self.assertGreater(len(self.lookups()), before, "on: it looks")
+        # it only looks: no window, no package, no service, no firewall rule, no password
+        self.assertEqual(self.asked(), [])
+        self.assertFalse((self.home / "root.log").exists())
+        self.assertEqual([c for c in self.cups()["calls"] if c[0] == "lpadmin"], [])
+
+    def test_a_model_never_gets_the_switch_the_add_step_or_the_lookup(self):
+        self.discovery(True)
+        from display_test import Provider as Host
+        with Host(self, section="printers", authorized=False) as p:
+            self.page(p)
+            for tool, arguments in (("printers_discovery_on", {}), ("printers_discovery_off", {}), ("printers_look", {}),
+                                    ("printers_add", {"address": DNSSD}), ("printers_add", {"address": "192.0.2.20"})):
+                got = p.call(tool, **arguments)
+                self.assertTrue(got.get("isError") or "error" in got, (tool, got))
+        with Host(self, section="firewall", authorized=False) as p:
+            for tool in ("printers_discovery_on", "printers_discovery_off"):
+                got = p.call(tool)
+                self.assertTrue(got.get("isError") or "error" in got, (tool, got))
+        self.assertEqual([c for c in self.cups()["calls"] if c[0] == "lpadmin"], [])
+        self.assertFalse((self.home / "config/spark-shell/scanners.json").exists())
+        self.assertFalse((self.home / "window").exists(), "no window opened")
+        self.assertEqual(self.asked(), [])
+
+    def test_find_finds_a_scanner_with_no_printer_over_usb_and_over_the_network(self):
+        self.none_found()
+        for listed, name in (("genesys:libusb:001:004\n", "usb"), ("escl:http://192.0.2.40:8080\n", "network")):
+            with self.subTest(over=name):
+                (self.home / "scanners.listed").write_text(listed)
+                from display_test import Provider as Host
+                with Host(self, section="printers") as p:
+                    got = p.call("printers_look")   # a person's find, discovery off
+                    self.ok(got)
+                    self.assertEqual(got["structuredContent"]["receipt"], "1 scanner found")
+                    page = self.page(p)
+                scanners = [r for r in page["rows"] if r["id"].startswith("printers:scanner:")]
+                self.assertEqual([r["text"] for r in scanners], ["Office scanner"], page)
+                self.assertEqual(page["opens_on"], scanners[0]["id"])
+                with Host(self, section="printers", authorized=False) as p:   # a model's find, from what that find left
+                    self.assertEqual(p.call("printers_find")["structuredContent"]["receipt"], "1 scanner found")
+
+    def test_off_with_nothing_found_lights_the_switch_and_no_page_looks_by_itself(self):
+        from display_test import Provider as Host
+        with Host(self, section="printers") as p:
+            p.rows("spark-shell://printers/rows")
+            page = self.page(p)
+            self.assertEqual([r["text"] for r in page["rows"]], ["network discovery", "add by address", "find printers and scanners"])
+            switch = page["rows"][0]
+            self.assertEqual((switch["row_kind"], switch["switch"]["on"], switch["group"]), ("switch", False, ""))
+            self.assertEqual((page["title"], page["state"], page["opens_on"]), ("add a device", "", "printers:discovery"))
+        with Host(self, section="scanners") as p:
+            p.rows("spark-shell://scanners/rows")
+        self.assertEqual(self.lookups(), [], "discovery off: nothing looked up when a page opens")
+
+    def test_on_with_nothing_found_says_so_and_lights_find(self):
+        self.discovery(True)
+        self.none_found()
+        from display_test import Provider as Host
+        with Host(self, section="printers") as p:
+            page = self.page(p)
+        self.assertEqual([r["text"] for r in page["rows"]], ["no printer or scanner found", "network discovery", "add by address", "find printers and scanners"])
+        self.assertTrue(page["rows"][0]["muted"])
+        self.assertEqual((page["rows"][1]["switch"]["on"], page["opens_on"]), (True, "printers:find"))
+        self.assertTrue(any("--formatted-device-list" in l for l in self.lookups()), "discovery on: the page looks when it opens")
+
+    def test_a_printer_found_is_lit_and_scanners_stand_under_their_heading(self):
+        self.discovery(True)
+        (self.home / "scanners.listed").write_text("escl:http://192.0.2.40:8080\n")
+        from display_test import Provider as Host
+        with Host(self, section="printers") as p:
+            page = self.page(p)
+        rows = page["rows"]
+        first = next(r for r in rows if r.get("tool") and r["tool"]["name"] == "printers_add" and r["tool"]["arguments"])
+        self.assertEqual(page["opens_on"], first["id"])
+        scanner = next(r for r in rows if r["text"] == "Office scanner")
+        self.assertEqual((scanner["group"], scanner["sign"], scanner["children"]), ("scanners", "opens", "spark-shell://scanners/rows/scanner/ZXNjbDpodHRwOi8vMTkyLjAuMi40MDo4MDgw"))
+        self.assertEqual([r["text"] for r in rows[-3:]], ["network discovery", "add by address", "find printers and scanners"])
+        self.assertEqual(page["state"], "4 printers found")
+
+    def test_a_scanner_found_and_no_printer_is_lit_under_scanners_with_no_line_that_says_no(self):
+        self.discovery(True)
+        self.none_found()
+        (self.home / "scanners.listed").write_text("escl:http://192.0.2.40:8080\n")
+        from display_test import Provider as Host
+        with Host(self, section="printers") as p:
+            page = self.page(p)
+        self.assertEqual([r["text"] for r in page["rows"]], ["Office scanner", "network discovery", "add by address", "find printers and scanners"])
+        self.assertEqual((page["opens_on"], page["state"]), (page["rows"][0]["id"], "1 scanner found"))
+        with Host(self, section="scanners") as p:
+            scanner = p.rows(page["rows"][0]["children"])
+        self.assertEqual((scanner["rows"][-1]["text"], scanner["rows"][-1]["columns"]), ("address", ["192.0.2.40:8080"]))
+
+    def test_an_account_that_may_not_add_a_printer_lights_add_by_address(self):
+        run = self.home / "run"
+        run.mkdir(exist_ok=True)
+        (run / "spark-shell-printers.admin").write_text("")
+        from display_test import Provider as Host
+        with Host(self, section="printers") as p:
+            page = self.page(p)
+        self.assertEqual([(r["text"], r["columns"]) for r in page["rows"][:1]], [("printers", ["needs an administrator"])])
+        self.assertEqual([r["text"] for r in page["rows"][2:]], ["add by address", "find printers and scanners"])
+        self.assertEqual(page["opens_on"], "printers:address")
+
+    def test_the_service_running_from_before_reads_on_with_its_line_under_the_switch(self):
+        self.discovery(True)
+        native = Path(self.env["SPARK_SHELL_ROOT"])
+        (native / "etc/systemd/system/avahi-daemon.service.d/spark-shell.conf").unlink()
+        from display_test import Provider as Host
+        with Host(self, section="printers") as p:
+            page = self.page(p)
+        switch = next(i for i, r in enumerate(page["rows"]) if r["id"] == "printers:discovery")
+        self.assertTrue(page["rows"][switch]["switch"]["on"])
+        self.assertEqual((page["rows"][switch + 1]["text"], page["rows"][switch + 1]["muted"]), ("this computer's name is shown on the network", True))
+
+    def test_find_with_discovery_off_looks_once_for_both_kinds(self):
+        (self.home / "scanners.listed").write_text("escl:http://192.0.2.40:8080\n")
+        from display_test import Provider as Host
+        with Host(self, section="printers") as p:
+            find = next(r for r in self.page(p)["rows"] if r["id"] == "printers:find")["tool"]
+            self.assertEqual(find, {"name": "printers_look", "arguments": {}, "said": "find"}, "a person's find: the lookup")
+            got = p.call("printers_look")
+            self.ok(got)
+            self.assertEqual(got["structuredContent"]["receipt"], "4 printers found, 1 scanner found")
+            page = self.page(p)
+        self.assertEqual(len(self.lookups()), 2, self.lookups())   # lpinfo once, SANE's list once
+        self.assertIn("Office scanner", [r["text"] for r in page["rows"]])
+
+    def test_add_by_address_ends_on_the_printer_page_the_scanner_or_says_nothing_answered(self):
+        state = self.cups()
+        state["queues"].clear()
+        state["default"] = ""
+        state["ipp_models"] = {"ipp://192.0.2.20/ipp/print": "Brother HL-L2350DW series"}
+        self.state.write_text(json.dumps(state))
+        (self.home / "scanners.answer").write_text("escl:http://192.0.2.20:80\nescl:http://192.0.2.40:80\n")
+        from display_test import Provider as Host
+        with Host(self, section="printers") as p:
+            got = p.call("printers_add", address="192.0.2.20")   # both answer: the printer's page; its scanner kept
+            self.assertIn("structuredContent", got, got)
+            self.ok(got)
+            self.assertEqual(got["structuredContent"]["open"], "spark-shell://printers/rows/printer/192_0_2_20")
+            self.assertNotIn("lit", got["structuredContent"])
+            self.assertEqual(self.cups()["default"], "192_0_2_20")   # the first printer is the default
+            printer = p.rows("spark-shell://printers/rows/printer/192_0_2_20")
+            self.assertEqual((printer["title"], printer["rows"][0]["text"]), ("Brother HL-L2350DW series", "print a test page"))
+            # one name everywhere: the receipt, its row on printing and the default printer's list; never 192_0_2_20
+            self.assertEqual(got["structuredContent"]["receipt"], "added Brother HL-L2350DW series")
+            # the answer brings printing's rows as they are now: the list beside the new printer's page holds it
+            self.assertIn("Brother HL-L2350DW series", [r["text"] for r in got["structuredContent"]["rows"]["rows"]])
+            printing = p.rows("spark-shell://printers/rows")
+            self.assertIn("Brother HL-L2350DW series", [r["text"] for r in printing["rows"]])
+            default = next(r for r in printing["rows"] if r.get("step") and r["step"].get("values") and any(v["sent"] == "192_0_2_20" for v in r["step"]["values"]))
+            self.assertEqual([v["shown"] for v in default["step"]["values"]], ["Brother HL-L2350DW series"])
+            self.assertNotIn("192_0_2_20", json.dumps([r.get("text") for r in printing["rows"]] + [r.get("columns") for r in printing["rows"]]))
+            state = self.cups()
+            state["admin"] = False   # a scanner by address needs no administrator
+            self.state.write_text(json.dumps(state))
+            got = p.call("printers_add", address="192.0.2.40")   # a scanner alone: printing, with it lit
+            self.ok(got)
+            self.assertEqual(got["structuredContent"]["open"], "spark-shell://printers/rows")
+            self.assertEqual(got["structuredContent"]["lit"], "scanners:row:scanner-ZXNjbDpodHRwOi8vMTkyLjAuMi40MDo4MA")
+            self.assertEqual(got["structuredContent"]["receipt"], "added 192.0.2.40")
+            got = p.call("printers_add", address="192.0.2.40")   # added before, no printer there: lit, no line
+            self.ok(got)
+            self.assertEqual((got["structuredContent"]["open"], got["structuredContent"]["lit"], got["structuredContent"]["receipt"]),
+                             ("spark-shell://printers/rows", "scanners:row:scanner-ZXNjbDpodHRwOi8vMTkyLjAuMi40MDo4MA", ""))
+            state = self.cups()
+            state["admin"] = True
+            self.state.write_text(json.dumps(state))
+            before = set(self.cups()["queues"])
+            got = p.call("printers_add", address="unreachable.example")
+            self.assertTrue(got.get("isError"), got)
+            self.assertEqual(got["structuredContent"]["receipt"], "no printer or scanner answered at unreachable.example")
+            self.assertEqual(set(self.cups()["queues"]), before, "nothing answered: no queue")
+            got = p.call("printers_add", address="h..local")
+            self.assertEqual(got["structuredContent"]["receipt"], "address: an ip address such as 192.0.2.20, or a uri")
+        kept = json.loads((self.home / "config/spark-shell/scanners.json").read_text())
+        self.assertEqual([k["id"] for k in kept], ["escl:http://192.0.2.20:80", "escl:http://192.0.2.40:80"])   # per account, nothing under /etc
+
+    def test_a_printer_from_the_list_ends_on_its_page(self):
+        self.discovery(True)
+        from display_test import Provider as Host
+        with Host(self, section="printers") as p:
+            self.page(p)
+            got = p.call("printers_add", address=DNSSD)
+            self.ok(got)
+            self.assertEqual(got["structuredContent"]["open"], "spark-shell://printers/rows/printer/HP_DeskJet_2800_series_A6D4D3")
+        self.assertFalse((self.home / "config/spark-shell/scanners.json").exists(), "a printer from the list is not tried as a scanner")
+
+    def test_printing_opens_on_add_a_device_while_nothing_is_added(self):
+        state = self.cups()
+        state["queues"].clear()
+        state["jobs"] = []
+        self.state.write_text(json.dumps(state))
+        from display_test import Provider as Host
+        with Host(self, section="printers") as p:
+            main = p.rows("spark-shell://printers/rows")
+        self.assertEqual(main["opens_on"], "scanners:row:add")
+        self.assertNotIn("add a device", [r["text"] for r in main["rows"]], "scanners holds the link where it runs")
+
+
 if __name__ == "__main__":
-    unittest.main()
+    unittest.main(verbosity=2)
