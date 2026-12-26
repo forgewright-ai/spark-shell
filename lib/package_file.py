@@ -512,7 +512,7 @@ def cmd_question(pm, path, words_path, facts_path, outer="", licences=""):
         if verdict[0] != "ok":
             print(w["cannot-look"] if verdict[0] == "unread" else w["adds-source"] if verdict[0] == "source" else w["removes"])
             return 3
-        needs = verdict[1]
+        needs = sorted(verdict[1], key=str.lower)
     sum_ = sha256(path)
     with open(facts_path, "w", encoding="utf-8") as f:
         f.write("plan=%s\nsum=%s\ntakeout=%s\n" % (DEFERRED if later else plan_sum(plan), sum_, shlex.quote(takeout(pm, target))))
@@ -564,7 +564,7 @@ def cmd_plan(pm, path):
     if verdict[0] != "ok":
         return {"removes": 3, "source": 5}.get(verdict[0], 1)
     print("sum " + plan_sum(plan))
-    for name in verdict[1]:
+    for name in sorted(verdict[1], key=str.lower):   # as a person reads a list: libatk before libX11
         print("also " + clean(name))
     return 0
 

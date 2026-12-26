@@ -1207,7 +1207,7 @@ class Later(unittest.TestCase):
                 self.assertEqual([p for p in (h.native / "var/lib/spark-shell").iterdir() if p.is_dir()], [], "the copy is gone")
 
     def test_forty_names_every_one_shown_in_rows_of_72(self):
-        names = ["lib%s-tools%d" % ("x" * (i % 7), i) for i in range(40)]
+        names = ["lib%s-tools%d" % ("x" * (i % 7), i) for i in range(38)] + ["libX11-6", "libatk-1_0-0"]
         h, w = self.open(deps=",".join(names))
         w.until("type yes to install hello: ")
         w.send("yes\n")
@@ -1215,7 +1215,8 @@ class Later(unittest.TestCase):
         rows = [l for l in plain(out.split("\x1b[H\x1b[2J")[-1]) if l.strip()]
         listed = rows[rows.index("this also installs:") + 1:-1]
         self.assertTrue(all(r.startswith("  ") and len(r) <= 72 and r.rstrip().endswith(",") for r in listed[:-1]), listed)
-        self.assertEqual(" ".join(r.strip() for r in listed).replace(",", "").split(), sorted(names))
+        self.assertEqual(" ".join(r.strip() for r in listed).replace(",", "").split(), sorted(names, key=str.lower))
+        self.assertLess(" ".join(listed).index("libatk-1_0-0"), " ".join(listed).index("libX11-6"), "without regard to case")
         self.assertNotIn("more", " ".join(listed))
         w.send("\n")
         w.until("press Enter to close")
