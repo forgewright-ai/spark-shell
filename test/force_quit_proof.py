@@ -183,7 +183,7 @@ def main():
         find("spark-test-stays")
         steps("the window")
         shot("window-steps")
-        press("Down", "to close (put in front, move, placement, capture, close)", 4)
+        press("Down", "to close (put in front, view, capture, close: move and placement are on its page, group five)", 3)
         shot("close-lit")
         before = asked()   # Super+q asked twice already: the row's close must add one
         ask("the window's close")
@@ -208,7 +208,7 @@ def main():
         find("spark-test-stays")
         steps("the window, read again")
         shot("window-offers-end-read-again")
-        press("Down", "to end, after close", 5)
+        press("Down", "to end, after close", 4)
         shot("end-lit")
         ask("the window's end")
         shot("end-question")

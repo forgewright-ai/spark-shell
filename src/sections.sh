@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- the sections: a title, the rows and the act each
-# reads: APPS BAR_SYS FILES_FOUND_MAX LANG_NOW LAYOUTS_DIR LAYOUT_LAST OS PANEL_CACHE PANEL_DOT PANEL_GO PANEL_MARK PANEL_RING PANEL_SEP PANEL_TICK PANEL_WARN SCRUB_JQ TAB TMP US WALL_GROUND_SAID
+# reads: APPS BAR_SYS FILES_FOUND_MAX LANG_NOW LAYOUTS_DIR LAYOUT_LAST OS PANEL_CACHE PANEL_DOT PANEL_GO PANEL_MARK PANEL_RING PANEL_SEP PANEL_TICK PANEL_WARN SCRUB_JQ TAB TMP US
 # a row is MARK<tab>TEXT<tab>ACTION [ARG]: the mark a sign or -, a
 # look-only row carries `show`
 panel_title() {   # panel_title SECTION -> the lines that say what opened the panel; glance: the date, the facts, an alarm line
@@ -44,7 +44,7 @@ panel_title() {   # panel_title SECTION -> the lines that say what opened the pa
         keyboard) _k=$(kb_active); if [ -n "$_k" ]; then echo "$(panel_col keyboard)$_k $PANEL_SEP $(tln "$(printf '%s\n' $(kb_layouts) | grep -c .)" '%s layout' '%s layouts')"; elif [ -n "$KEYBOARD" ]; then echo "$(panel_col keyboard)$KEYBOARD"; else echo "$(panel_col keyboard)$(tl '%s (default)' "$(kb_layouts)")"; fi ;;
         bar) if [ "$DESKTOP_BAR" != yes ]; then echo "$(panel_col bar)$(tl hidden)"
             else case $BAR_POSITION in left|right) echo "$(panel_col bar)$(tl "$BAR_POSITION")" ;; bottom) echo "$(panel_col bar)$(tl 'at the bottom')" ;; *) echo "$(panel_col bar)$(tl 'at the top')" ;; esac; fi ;;
-        home) echo "$(panel_col home)$(tl 'apps, search and ask')" ;;
+        home) echo "$(panel_col home)$(tl 'apps, search, ask')" ;;
         media) media_title ;;
         notifications) if ! notify_up || [ -n "$(notify_other)" ]; then echo "$(panel_col notifications)$(notify_why_short)"
             elif notify_dnd; then echo "$(panel_col notifications)$(tl 'do not disturb')"
@@ -160,12 +160,13 @@ panel_rows_scanners() {   # each scanner's two scans, a document and a photo, th
         return 0
     }
     if scanner_status > "$TMP/scanners.json" 2> "$TMP/scanners.error"; then
-        if [ "$(jq '.scanners | length' "$TMP/scanners.json")" = 0 ]; then printf -- '-\t%s\tshow\t||||none\n' "$(tl 'no scanner found')"
+        if [ "$(jq '.scanners | length' "$TMP/scanners.json")" = 0 ]; then
+            if [ "${PANEL_FACTS:-}" = 1 ]; then printf -- '-\t%s\tshow\t||||none\n' "$(tl 'no scanners yet')"; else printf -- '-\t%s\tshow\t||||none\n' "$(tl 'no scanner found')"; fi
         else
             IFS="$TAB" read -r _bs _bp <<EOF || :
 $(scanner_batch)
 EOF
-            jq -r '.scanners[] | [.id, (.name | '"$SCRUB_JQ"')] | @tsv' "$TMP/scanners.json" | while IFS="$TAB" read -r _sid _sn; do
+            jq -r '.scanners[] | [.id, (.name | '"$SCRUB_JQ"'), (if .kept then "kept" else "" end)] | @tsv' "$TMP/scanners.json" | while IFS="$TAB" read -r _sid _sn _sk; do
                 if [ "${PANEL_FACTS:-}" = 1 ]; then   # home's page (group four): a row a scanner, its page asks what to scan; a document being scanned under it
                     printf -- '-\t%s\tshow\t||||scanner-%s\n' "$_sn" "$(printf '%s' "$_sid" | base64 | tr -d '\n=' | tr '+/' '-_')"
                     [ "$_bs" = "$_sid" ] || continue
@@ -174,6 +175,7 @@ EOF
                 fi
                 printf -- '-\t%s\tdocument %s\n' "$(tl 'scan a document with %s' "$_sn")" "$_sid"
                 printf -- '-\t%s\tphoto %s\n' "$(tl 'scan a photo with %s' "$_sn")" "$_sid"
+                [ "$_sk" != kept ] || printf -- '-\t%s\tremove %s\n' "$(tl 'remove scanner')" "$_sid"   # one added by address
                 [ "$_bs" = "$_sid" ] || continue
                 printf -- '-\t%s\tpage %s\n' "$(tl 'add a page, %d so far' "$_bp")" "$_sid"
                 printf -- '-\t%s\tsave\n' "$(tl 'save the document')"
@@ -181,7 +183,8 @@ EOF
             done
         fi
     else printf -- '-\t%s\tshow\n' "$(scrub_text < "$TMP/scanners.error")"; fi
-    if [ "${PANEL_FACTS:-}" = 1 ]; then printf -- '-\t%s\tfind\n' "$(tl 'find scanners')"; else printf -- '-\t%s\tfind\n' "$(tl 'look for scanners again')"; fi
+    # home's page: add a device, last on printing, for both kinds (the add page finds and adds); no find of its own
+    if [ "${PANEL_FACTS:-}" = 1 ]; then printf -- '-\t%s\tshow\t||||add\n' "$(tl 'add a device')"; else printf -- '-\t%s\tfind\n' "$(tl 'look for scanners again')"; fi
 }
 panel_rows_wired() {   # the first wired adapter: its ip address, which opens its page, then its link speed; gateway and dns are on that page
     [ "$OS" = Linux ] || { printf -- '-\t%s\tshow\t||||unsupported\n' "$(tl 'not on macOS')"; return 0; }
@@ -404,7 +407,7 @@ panel_rows_theme() {   # the look: the palettes, the saved themes, the custom ro
     [ -z "$_sz" ] || printf -- '-\ttext size\tshow\ttext and bar||||text-size\n'
     printf -- '-\ticon set\tshow\ttext and bar||||icon-set\n'   # a value left and right change: the dialog's signs, and the bar's on the desktop
     [ "$OS" = Darwin ] || printf -- '-\tfont\tshow\ttext and bar||||font\n'   # a value left and right change: Monaspace's five; a Mac's text is Terminal.app's
-    [ -z "$_de" ] || printf -- '-\tdialog motion\tshow\tdialog||||dialog-motion\n'   # the dialog's transitions, opening their list
+    [ -z "$_de" ] || printf -- '-\thome motion\tshow\tdialog||||dialog-motion\n'   # the dialog's transitions, opening their list
     [ "$GALLERY_ONLINE" != on ] || printf -- '-\tread it from github.com\tshow\tgallery||||gallery-online\n'   # a switch, to turn off what a person said open to
     # the screensaver: the savers that run here, the one in use checked, its check moving in place; then the clock over
     # the art while the art is in use, the one saver it acts on (v0.193: on display before, the clock on wallpaper)
@@ -419,19 +422,19 @@ panel_rows_wallpapers() {   # the theme's wallpaper list: the drawings, each wit
     _cur=$(wall_name); _cwp=$(wall_path)
     art_stills | while IFS= read -r _asf; do   # the theme's own pictures first, by their role: the one chosen leads the screens
         _asl=$(art_label "$_asf")
-        if [ "$_asf" = "$_cwp" ]; then printf '%s\t%s\tshow\tthis theme|its own picture\n' "$PANEL_TICK" "$_asl"; else printf -- '-\t%s\twallpaper %s\tthis theme|its own picture\n' "$_asl" "$(art_role "$_asf")"; fi
+        if [ "$_asf" = "$_cwp" ]; then printf '%s\t%s\tshow\tthis theme\n' "$PANEL_TICK" "$_asl"; else printf -- '-\t%s\twallpaper %s\tthis theme\n' "$_asl" "$(art_role "$_asf")"; fi
     done
     for w in $(wall_shipped_names); do
-        _pw=$(wall_palette_of "$w"); case $_pw in any) _pw='for any dark palette' ;; every) _pw='moves, in any palette' ;; *) theme_title_of "$_pw"; _pw="for $_tit" ;; esac   # the palette it was drawn for, by its title: for Catppuccin Mocha
+        _pw=$(wall_palette_of "$w"); case $_pw in any|every) _pw='' ;; *) theme_title_of "$_pw"; _pw=$_tit ;; esac   # the palette it was drawn for, by its title alone (Catppuccin Mocha); one drawn for any palette says none
         if [ "$w" = "$_cur" ]; then printf '%s\t%s\twallpaper %s\tillustrations|%s\n' "$PANEL_TICK" "$w" "$w" "$_pw"; else printf -- '-\t%s\twallpaper %s\tillustrations|%s\n' "$w" "$w" "$_pw"; fi
     done
     _cwn="picture $(basename "$_cwp")"; ! wall_video "${WALLPAPER:-}" || _cwn="video $(file_named "$WALLPAPER")"   # a video by its own name, not its frame's
-    [ -n "$_cur" ] || art_stills | grep -qxF -- "$_cwp" || printf '%s\t%s\tshow\tcustom\n' "$PANEL_TICK" "$_cwn"
-    printf -- '-\t%s\twallpaper-picture\tcustom\n' "$(tl 'a picture or video')"   # the files, to pick a picture or an MP4 from (the dialog's)
-    ! wall_color || printf '%s\t%s\tshow\tcustom|a color\n' "$PANEL_TICK" "$_cur"
-    printf -- '-\ta color\twallpaper-color\tcustom|a name or #rrggbb\n'   # it asks for one (provide_wall_rows)
+    [ -n "$_cur" ] || art_stills | grep -qxF -- "$_cwp" || printf '%s\t%s\tshow\tyours\n' "$PANEL_TICK" "$_cwn"
+    printf -- '-\t%s\twallpaper-picture\tyours\n' "$(tl 'a picture or video')"   # the files, to pick a picture or an MP4 from (the dialog's)
+    ! wall_color || printf '%s\t%s\tshow\tyours|a color\n' "$PANEL_TICK" "$_cur"
+    printf -- '-\ta color\twallpaper-color\tyours\n'   # it asks for one (provide_wall_rows)
     if [ "$_cur" = default ]; then _gm=$PANEL_TICK; else _gm=-; fi
-    printf '%s\tbackground\twallpaper default\tcustom|%s\n' "$_gm" "$WALL_GROUND_SAID"   # in use or not, its own step: the check moves in place
+    printf '%s\tbackground\twallpaper default\tyours\n' "$_gm"   # in use or not, its own step: the check moves in place
 }
 panel_rows_window() {   # the arrangement, the captures, and (full) one row a window: the app, its title a column; the close row is for spark's list and --list
     for _w in split tabs stacked; do
@@ -543,22 +546,20 @@ panel_rows_notes() {   # a new note, the newest five notes (.md, from any folder
     done
     [ -n "${NOTES_WORDS:-}" ] || [ "${_n:-0}" -le 5 ] || printf -- '-\t%s\tmore\t||\n' "$(tl '%s more' $((_n - 5)))"
 }
-panel_rows_reminders() {   # the ones due (the first with done and a snooze), then the ones ahead: all when full, else the next one; a muted line when none is; then a new reminder (v0.169)
-    _first=1; _next=1
+panel_rows_reminders() {   # one row a reminder, in time order under "reminders" (group six): its time at the stop, the dot on
+    # the ones due; Enter marks done the ones spark-shell wrote, snooze and remove are their actions. All when full, else
+    # the due ones and the next one ahead; a muted line when none is; then a new reminder (v0.169), its key on its row
+    _next=1
     rem_rows > "$TMP/rem.rows"
     while IFS="$TAB" read -r _s _u _t _f _x _o; do
-        if [ "${_x%%|*}" = due ]; then
-            if [ "$_o" = 1 ]; then
-                printf '%s\t%s\tdone %s\t%s\n' "$PANEL_DOT" "$_t" "$_u" "$_x"
-                [ -z "$_first" ] || printf -- '-\t%s\tdone %s\tdue||\n-\t%s\tsnooze %s\tdue||\n' "$(tl done)" "$_u" "$(tl 'again in 10 minutes')" "$_u"
-                _first=''
-            else printf '%s\t%s\tshow\t%s\n' "$PANEL_DOT" "$_t" "$_x"; fi
-        elif [ "${2:-}" = full ]; then   # one ahead: done on Enter when spark-shell wrote it; another calendar's is shown alone
-            if [ "$_o" = 1 ]; then printf '%s\t%s\tdone %s\t%s\n' "$PANEL_RING" "$_t" "$_u" "$_x"; else printf '%s\t%s\tshow\t%s\n' "$PANEL_RING" "$_t" "$_x"; fi
+        _g=${_x%%|*}; _r=${_x#*|}; _x="reminders|$_r"   # the heading is one, "reminders"; the column says when
+        _a=show; [ "$_o" != 1 ] || _a="done $_u"
+        if [ "$_g" = due ]; then printf '%s\t%s\t%s\t%s\n' "$PANEL_DOT" "$_t" "$_a" "$_x"
+        elif [ "${2:-}" = full ]; then printf -- '-\t%s\t%s\t%s\n' "$_t" "$_a" "$_x"
         elif [ -n "$_next" ]; then printf '%s\t%s\tmore\t|%s|\n' "$PANEL_RING" "$_t" "$(rem_said "$_s")"; _next=''; fi   # short: the next one ahead; Enter opens the rest
     done < "$TMP/rem.rows"
-    [ -s "$TMP/rem.rows" ] || printf -- '-\t%s\tshow\t||||none\n' "$(tl 'no reminders ahead')"
-    printf '%s\t%s\tadd\n' "$PANEL_GO" "$(tl 'new reminder')"
+    [ -s "$TMP/rem.rows" ] || printf -- '-\t%s\tshow\treminders||||none\n' "$(tl 'no reminders ahead')"
+    printf '%s\t%s\tadd\treminders\n' "$PANEL_GO" "$(tl 'new reminder')"
 }
 panel_rows_bar() {   # the place, a check; then the size, the workspaces, the text labels, the tray and the motion, under no heading
     # (v0.193). A place is one word under its group, which the page's rows make one pick (rows.sh, B); the state line
@@ -580,15 +581,15 @@ panel_rows_bar() {   # the place, a check; then the size, the workspaces, the te
         printf -- '-\t%s\tmove default\n' "$(tl 'reset bar order')"   # the page's own action, its last row (#a6-home-redesign, line 132)
     fi
 }
-panel_rows_home() {   # home's settings (v0.193): its apps, its search, and what the composer offers; talk opens its own page in the dialog
-    printf -- '-\tsize\tshow\t||||size\n'   # Home's own text size, under no heading as the bar's (#a5-cascade part b)
-    printf -- '-\tshow\tshow\tapps||||show\n-\tapp spacing\tshow\tapps||||app-spacing\n'
+panel_rows_home() {   # home's settings (v0.193): its apps, its search, and what the composer offers; the model chip is spark's page's (settings_tree::MOVED)
+    printf -- '-\ttext size\tshow\t||||size\n'   # Home's own text size, under no heading, the theme's name for the same look
+    printf -- '-\tshow\tshow\tapps||||show\n-\tspacing\tshow\tapps||||app-spacing\n'
     printf -- '-\tsearch by meaning\tshow\tsearch||||semantic\n'
     printf -- '-\tshow previews\tshow\tsearch||||previews\n'   # what a row shows, by itself, or on Space (#a6-home-redesign)
-    printf -- '-\tclipboard history\tshow\tclipboard||||clipboard\n'
-    printf -- '-\tattach\tshow\task||||attach\n-\tfile types\tshow\task||||types\n-\tmodel\tshow\task||||model\n'
-    [ "$DIALOG_TALK" != yes ] || [ "$(accounts_ai)" = off ] || printf -- '-\ttalk\tshow\task||||talk\n'   # as the composer offers it: its page is the dialog's own
-    [ -n "$(spark_bin)" ] || printf -- '-\t%s\tshow\task||||no-spark\n' "$(tl 'search by meaning, attach, model and talk need spark, which is not here')"
+    printf -- '-\tclipboard history\tshow\tsearch||||clipboard\n'
+    printf -- '-\tattach\tshow\task||||attach\n'
+    [ -z "$(spark_bin)" ] || printf -- '-\tfile types\tshow\task||||types\n'   # what attach takes: no row where nothing attaches
+    printf -- '-\tmodel chip\tshow\t||||model\n'
 }
 panel_rows_layout() {   # the saved layouts with a rename each, what spark also suggested last, the recent ones not saved, then save
     if [ -d "$LAYOUTS_DIR" ] && [ -n "$(ls -A "$LAYOUTS_DIR" 2>/dev/null)" ]; then
@@ -602,7 +603,7 @@ panel_rows_layout() {   # the saved layouts with a rename each, what spark also 
         _f=$(layout_kept_file "$_n") || continue
         printf '%s\t%s\topen %s\trecent|%s||%s\n' "$PANEL_GO" "$(layout_label "$_f")" "$_n" "$(kept_when "$_e")" "$_e"
     done | head -5
-    ! wm_session || printf '%s\t%s\tsave\n' "$PANEL_GO" "$(tl 'save this workspace')"
+    ! wm_session || printf '%s\t%s\tsave\tlayouts\n' "$PANEL_GO" "$(tl 'save as a layout')"   # the last row of layouts (group five)
 }
 panel_apps_grouped() {   # one catalog snapshot for a read's short and full rows
     panel_apps_known > "$TMP/apps.known"

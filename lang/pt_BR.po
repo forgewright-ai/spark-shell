@@ -97,10 +97,10 @@ msgid "search"
 msgstr "pesquisar"
 
 msgid "search %s"
-msgstr "pesquisar em %s"
+msgstr "pesquisar %s"
 
 msgid "search %s or ask"
-msgstr "pesquisar em %s ou perguntar"
+msgstr "pesquisar %s ou perguntar"
 
 msgid "search or ask"
 msgstr "pesquisar ou perguntar"
@@ -138,7 +138,7 @@ msgid "view"
 msgstr "ver"
 
 msgid "places"
-msgstr "lugares"
+msgstr "locais"
 
 msgid "reminders"
 msgstr "lembretes"
@@ -146,6 +146,10 @@ msgstr "lembretes"
 msgid "windows"
 msgstr "janelas"
 
+msgid "layouts"
+msgstr "layouts"
+
+msgctxt "workspaces"
 msgid "layouts"
 msgstr "layouts"
 
@@ -164,9 +168,6 @@ msgstr "carregando %s"
 # --- settings: a name, what it is for
 msgid "theme"
 msgstr "tema"
-
-msgid "palette, wallpaper and text"
-msgstr "paleta, papel de parede e texto"
 
 msgid "wallpaper"
 msgstr "papel de parede"
@@ -352,9 +353,6 @@ msgstr "%s hoje, %s depois"
 
 msgid "done"
 msgstr "concluído"
-
-msgid "again in 10 minutes"
-msgstr "de novo em 10 minutos"
 
 msgid "brightness %s%%"
 msgstr "brilho %s%%"
@@ -703,6 +701,12 @@ msgid_plural "%s windows"
 msgstr[0] "%s janela"
 msgstr[1] "%s janelas"
 
+msgid "%s layout"
+msgid_plural "%s layouts"
+msgstr[0] "%s layout"
+msgstr[1] "%s layouts"
+
+msgctxt "workspaces"
 msgid "%s layout"
 msgid_plural "%s layouts"
 msgstr[0] "%s layout"
@@ -1315,9 +1319,6 @@ msgstr "copiar o caminho do lançador"
 msgid "credentials must be entered by the person in secure input; nothing is staged"
 msgstr "as credenciais devem ser digitadas pela pessoa na entrada segura; nada é preparado"
 
-msgid "current model"
-msgstr "modelo atual"
-
 msgid "delete"
 msgstr "excluir"
 
@@ -1329,12 +1330,6 @@ msgstr "editar categorias"
 
 msgid "enter the device code in the requested form"
 msgstr "digite o código do dispositivo no formulário solicitado"
-
-msgid "every client of this computer's spark"
-msgstr "todos os clientes do spark deste computador"
-
-msgid "everyone who uses that server"
-msgstr "todos que usam esse servidor"
 
 msgid "file name"
 msgstr "nome do arquivo"
@@ -1428,12 +1423,6 @@ msgstr "minimizar exige o spark-shell, e este diálogo foi iniciado sem ele"
 
 msgid "model changed"
 msgstr "modelo alterado"
-
-msgid "month after"
-msgstr "mês seguinte"
-
-msgid "month before"
-msgstr "mês anterior"
 
 msgid "move down"
 msgstr "descer"
@@ -1544,7 +1533,7 @@ msgid "not done: the part of the desktop that does it stopped"
 msgstr "não feito: a parte da área de trabalho que faz isso parou"
 
 msgid "not downloaded"
-msgstr "não baixado"
+msgstr "não baixados"
 
 msgid "not now"
 msgstr "agora não"
@@ -1903,9 +1892,6 @@ msgstr "aguardando o dispositivo"
 msgid "wallpaper and motion"
 msgstr "papel de parede e movimento"
 
-msgid "where it runs"
-msgstr "onde é executado"
-
 msgid "write a request here: the words typed in the list stay"
 msgstr "escreva uma solicitação aqui: as palavras digitadas na lista permanecem"
 
@@ -1914,9 +1900,6 @@ msgstr "sua pasta pessoal"
 
 msgid "your screens"
 msgstr "suas telas"
-
-msgid "your spark server, %s"
-msgstr "seu servidor spark, %s"
 
 msgid "sort by name, kind, date, size"
 msgstr "ordenar por nome, tipo, data, tamanho"
@@ -6372,9 +6355,6 @@ msgstr "mover o documento para a lixeira"
 msgid "scan as png"
 msgstr "digitalizar como png"
 
-msgid "find scanners"
-msgstr "procurar scanners"
-
 msgid "add a page"
 msgstr "adicionar página"
 
@@ -6873,7 +6853,7 @@ msgid "wallpaper %s"
 msgstr "papel de parede %s"
 
 msgid "wallpaper motion %s"
-msgstr "movimento do papel de parede %s"
+msgstr "fundo animado %s"
 
 msgid "wifi connection restored"
 msgstr "conexão wi-fi restaurada"
@@ -8055,7 +8035,7 @@ msgid "its %s variant names %s: %s"
 msgstr "sua variante %s cita %s: %s"
 
 msgid "bar workspaces %s %s the workspaces that always have a place on the bar"
-msgstr "bar workspaces %s %s as áreas de trabalho que sempre têm lugar na barra"
+msgstr "bar workspaces %s %s os espaços de trabalho que sempre têm lugar na barra"
 
 msgid "tray off %s the apps keep running; their icons stay off the bar"
 msgstr "tray off %s os aplicativos continuam em execução; seus ícones ficam fora da barra"
@@ -8549,9 +8529,6 @@ msgstr "porta aberta"
 msgid "offline"
 msgstr "off-line"
 
-msgid "a printer's address is its network name, such as printer.local, its IP address, or a URI such as ipp://printer.local/ipp/print"
-msgstr "o endereço de uma impressora é seu nome na rede, como printer.local, seu endereço IP ou um URI como ipp://printer.local/ipp/print"
-
 msgid "that printer is added already, as %s"
 msgstr "essa impressora já foi adicionada, como %s"
 
@@ -8580,7 +8557,7 @@ msgid "the queue %s it made could not be removed: %s"
 msgstr "não foi possível remover a fila %s que ela criou: %s"
 
 msgid "added %s"
-msgstr "%s adicionada"
+msgstr "adicionado: %s"
 
 msgid "CUPS still lists that printer; the removal is not confirmed"
 msgstr "o CUPS ainda lista essa impressora; a remoção não foi confirmada"
@@ -8644,9 +8621,6 @@ msgstr "impressoras aceita uma impressora, um trabalho ou um endereço, e depois
 
 msgid "printers take status, find, options NAME, or an action and its target"
 msgstr "impressoras aceita status, find, options NAME ou uma ação e seu alvo"
-
-msgid "no printer found"
-msgstr "nenhuma impressora encontrada"
 
 msgid "printers add takes an address or a URI, no space"
 msgstr "printers add aceita um endereço ou um URI, sem espaços"
@@ -8746,9 +8720,6 @@ msgstr ", talvez %s"
 
 msgid "added as %s"
 msgstr "adicionada como %s"
-
-msgid "no printer found on the network or usb"
-msgstr "nenhuma impressora encontrada na rede ou por usb"
 
 msgid "add by address"
 msgstr "adicionar por endereço"
@@ -8988,9 +8959,6 @@ msgstr "mostra %s"
 msgid "on %s"
 msgstr "em %s"
 
-msgid "beside %s"
-msgstr "ao lado de %s"
-
 msgid "mirror %s"
 msgstr "espelhar %s"
 
@@ -9005,9 +8973,6 @@ msgstr "o sway não distingue seu id"
 
 msgid "main screen"
 msgstr "tela principal"
-
-msgid "make it the main screen"
-msgstr "tornar a tela principal"
 
 msgid "resolution"
 msgstr "resolução"
@@ -9193,22 +9158,25 @@ msgid "picture or video"
 msgstr "imagem ou vídeo"
 
 msgid "wallpaper motion"
-msgstr "movimento do papel de parede"
+msgstr "fundo animado"
 
 msgid "clock over the art"
-msgstr "relógio sobre a arte"
+msgstr "relógio na imagem"
 
 msgid "drawn for a portrait screen"
 msgstr "feito para tela em retrato"
 
 msgid "its second view"
-msgstr "sua segunda visualização"
+msgstr "sua segunda vista"
+
+msgid "loop"
+msgstr "loop"
+
+msgid "still"
+msgstr "estático"
 
 msgid "fitted"
 msgstr "ajustada"
-
-msgid "a name or #rrggbb"
-msgstr "um nome ou #rrggbb"
 
 msgid "animated wallpapers"
 msgstr "papéis de parede animados"
@@ -9232,7 +9200,7 @@ msgid "refresh rate"
 msgstr "taxa de atualização"
 
 msgid "variable refresh rate"
-msgstr "taxa de atualização variável"
+msgstr "atualização variável"
 
 msgid "touch"
 msgstr "toque"
@@ -9242,9 +9210,6 @@ msgstr "quando e o quê: sex 9h ligar para o veterinário"
 
 msgid "add"
 msgstr "adicionar"
-
-msgid "%s tools · this computer, from spark-shell"
-msgstr "%s ferramentas · este computador, a partir do spark-shell"
 
 msgid "%s stopped: %s"
 msgstr "%s parou: %s"
@@ -9479,7 +9444,7 @@ msgid "bar motion is %s already"
 msgstr "o movimento da barra já está %s"
 
 msgid "bar motion %s"
-msgstr "movimento da barra %s"
+msgstr "barra animada %s"
 
 msgid "%s %s"
 msgstr "%s %s"
@@ -9496,17 +9461,8 @@ msgstr "anexar aceita %s"
 msgid "search by meaning"
 msgstr "pesquisar por significado"
 
-msgid "talk is a page of the dialog: spark-shell dialog talk"
-msgstr "falar é uma página do diálogo: spark-shell dialog talk"
-
 msgid "%s is not something home does"
 msgstr "%s não é algo que o início faça"
-
-msgid "apps, search and ask"
-msgstr "aplicativos, pesquisa e perguntas"
-
-msgid "search by meaning, attach, model and talk need spark, which is not here"
-msgstr "pesquisar por significado, anexar, modelo e falar precisam do spark, que não está aqui"
 
 msgid "spark-shell %s is spark-shell %s now; the old words go in a later update"
 msgstr "spark-shell %s agora é spark-shell %s; as palavras antigas saem em uma atualização posterior"
@@ -9781,29 +9737,14 @@ msgstr "abrir Sistema"
 msgid "not bound"
 msgstr "sem tecla"
 
-msgid "the desktop's keys are not set up here (spark-shell on desktop)"
-msgstr "as teclas da área de trabalho não estão configuradas aqui (spark-shell on desktop)"
-
-msgid "voice is not set up here (spark-shell on desktop)"
-msgstr "a voz não está configurada aqui (spark-shell on desktop)"
-
-msgid "the README is not here"
-msgstr "o README não está aqui"
-
 msgid "help says nothing of that: %s asks spark"
 msgstr "a ajuda não diz nada disso: %s pergunta ao spark"
-
-msgid "change keys: ~/.config/spark-shell/home-keys.json for home, ~/.config/sway/config.d for the desktop"
-msgstr "mudar teclas: ~/.config/spark-shell/home-keys.json para o início, ~/.config/sway/config.d para a área de trabalho"
 
 msgid "this computer has no %s page"
 msgstr "este computador não tem a página %s"
 
 msgid "the README is longer: its first megabyte is shown"
 msgstr "o README é mais longo: o primeiro megabyte é mostrado"
-
-msgid "this page"
-msgstr "esta página"
 
 msgid "keys"
 msgstr "teclas"
@@ -9816,33 +9757,6 @@ msgstr "mouse e toque"
 
 msgid "common tasks"
 msgstr "tarefas comuns"
-
-msgid "when something is wrong"
-msgstr "quando algo dá errado"
-
-msgid "documentation"
-msgstr "documentação"
-
-msgid "your folders and files: open, copy, move and trash them"
-msgstr "suas pastas e arquivos: abrir, copiar, mover e mandar para a lixeira"
-
-msgid "one file, as large as the window"
-msgstr "um arquivo, do tamanho da janela"
-
-msgid "the notes you keep"
-msgstr "as notas que você guarda"
-
-msgid "the month and your reminders"
-msgstr "o mês e seus lembretes"
-
-msgid "the apps on this computer, by category"
-msgstr "os aplicativos deste computador, por categoria"
-
-msgid "the bar's modules and their order"
-msgstr "os módulos da barra e sua ordem"
-
-msgid "your screens: their size, scale and place"
-msgstr "suas telas: tamanho, escala e posição"
 
 msgid "click"
 msgstr "clique"
@@ -9880,14 +9794,8 @@ msgstr "copiar ou mover um arquivo"
 msgid "move a window to another screen"
 msgstr "mover uma janela para outra tela"
 
-msgid "join a wi-fi network"
-msgstr "entrar numa rede wi-fi"
-
 msgid "change the theme"
-msgstr "mudar o tema"
-
-msgid "take a screenshot"
-msgstr "tirar uma captura de tela"
+msgstr "alterar o tema"
 
 msgid "set a reminder"
 msgstr "criar um lembrete"
@@ -9898,9 +9806,6 @@ msgstr "encontrar algo que você copiou"
 msgid "no sound: check the output and its level"
 msgstr "sem som: confira a saída e o volume"
 
-msgid "no network: check the wire or the wi-fi"
-msgstr "sem rede: confira o cabo ou o wi-fi"
-
 msgid "a screen is wrong: check its size, scale and place"
 msgstr "uma tela está errada: confira o tamanho, a escala e a posição"
 
@@ -9908,13 +9813,10 @@ msgid "the bar is missing: check that it is shown"
 msgstr "a barra sumiu: confira se ela está visível"
 
 msgid "voice does not hear: check the microphone and its level"
-msgstr "a voz não ouve: confira o microfone e o volume"
+msgstr "a voz não ouve você: confira o microfone e o volume"
 
 msgid "the desktop is slow: see what runs and what it takes"
 msgstr "a área de trabalho está lenta: veja o que roda e quanto consome"
-
-msgid "read the README"
-msgstr "ler o README"
 
 msgid "hold the key and talk: the words go to the window in use"
 msgstr "segure a tecla e fale: as palavras vão para a janela em uso"
@@ -9984,9 +9886,6 @@ msgstr "não foi possível parar, tente de novo"
 msgid "the job is still running"
 msgstr "a tarefa ainda está em andamento"
 
-msgid "all keys of this page"
-msgstr "todas as teclas desta página"
-
 msgid "open the row under it; a file, a window or a copied entry is lit first, and a second click opens it"
 msgstr "abre a linha sob o ponteiro; um arquivo, uma janela ou um item copiado é destacado primeiro, e um segundo clique o abre"
 
@@ -9999,12 +9898,6 @@ msgstr "aplicativos e janelas"
 msgid "look"
 msgstr "aparência"
 
-msgid "sound and screen"
-msgstr "som e tela"
-
-msgid "time and notes"
-msgstr "tempo e notas"
-
 msgid "words"
 msgstr "texto"
 
@@ -10013,9 +9906,6 @@ msgstr "o computador"
 
 msgid "switch between windows"
 msgstr "alternar entre janelas"
-
-msgid "place a window at a half or a quarter"
-msgstr "colocar uma janela em uma metade ou um quarto"
 
 msgid "minimize a window and restore it"
 msgstr "minimizar uma janela e restaurá-la"
@@ -10026,17 +9916,8 @@ msgstr "selecionar vários arquivos"
 msgid "extract or compress an archive"
 msgstr "extrair ou compactar um arquivo compactado"
 
-msgid "bring a file back from the trash"
-msgstr "restaurar um arquivo da lixeira"
-
 msgid "find a file by its name or by what it says"
 msgstr "procurar um arquivo pelo nome ou pelo conteúdo"
-
-msgid "pair a Bluetooth device"
-msgstr "parear um dispositivo Bluetooth"
-
-msgid "connect a VPN"
-msgstr "conectar uma VPN"
 
 msgid "vpn"
 msgstr "vpn"
@@ -10048,16 +9929,13 @@ msgid "scan a page"
 msgstr "digitalizar uma página"
 
 msgid "change the wallpaper"
-msgstr "mudar o papel de parede"
-
-msgid "make text bigger or smaller"
-msgstr "aumentar ou diminuir o texto"
+msgstr "alterar o papel de parede"
 
 msgid "arrange the bar"
 msgstr "organizar a barra"
 
 msgid "change the volume or pick the speakers"
-msgstr "mudar o volume ou escolher os alto-falantes"
+msgstr "alterar o volume ou escolher os alto-falantes"
 
 msgid "pick the microphone"
 msgstr "escolher o microfone"
@@ -10076,9 +9954,6 @@ msgstr "ver o calendário"
 
 msgid "type with your voice"
 msgstr "digitar com a voz"
-
-msgid "log out or power off"
-msgstr "encerrar sessão ou desligar"
 
 msgid "add an account"
 msgstr "adicionar uma conta"
@@ -10565,7 +10440,7 @@ msgid "spark-winpad is not installed -- spark-shell on desktop"
 msgstr "spark-winpad não está instalado -- spark-shell on desktop"
 
 msgid "workspace"
-msgstr "área de trabalho"
+msgstr "espaço de trabalho"
 
 msgid "Battery at %d%%"
 msgstr "Bateria em %d%%"
@@ -10796,6 +10671,36 @@ msgstr "e"
 
 msgid "Set up: %s."
 msgstr "Configurado: %s."
+
+msgid "changed as root:"
+msgstr "alterado como root:"
+
+msgid "login screen: removed"
+msgstr "tela de login: removida"
+
+msgid "greetd's PAM file without spark-shell's lines: %s (sudo)"
+msgstr "o arquivo PAM do greetd sem as linhas do spark-shell: %s (sudo)"
+
+msgid "the native network helper and polkit policy, once polkit is installed (the packages, sudo)"
+msgstr "o auxiliar nativo de rede e a política do polkit, depois que o polkit for instalado (os pacotes, sudo)"
+
+msgid "the native network helper and polkit policy, once pkexec is installed (the packages, sudo)"
+msgstr "o auxiliar nativo de rede e a política do polkit, depois que o pkexec for instalado (os pacotes, sudo)"
+
+msgid "the native firewall helper and polkit policy, once polkit is installed (the packages, sudo)"
+msgstr "o auxiliar nativo do firewall e a política do polkit, depois que o polkit for instalado (os pacotes, sudo)"
+
+msgid "the native firewall helper and polkit policy, once pkexec is installed (the packages, sudo)"
+msgstr "o auxiliar nativo do firewall e a política do polkit, depois que o pkexec for instalado (os pacotes, sudo)"
+
+msgid "the native firewall helper and polkit policy, once nftables is installed (the packages, sudo)"
+msgstr "o auxiliar nativo do firewall e a política do polkit, depois que o nftables for instalado (os pacotes, sudo)"
+
+msgid "the native bluetooth service, once bluez is installed (the packages, sudo)"
+msgstr "o serviço nativo de bluetooth, depois que o bluez for instalado (os pacotes, sudo)"
+
+msgid "ALSA programs play through PipeWire, once pipewire is installed (the packages, sudo)"
+msgstr "os programas ALSA tocam pelo PipeWire, depois que o pipewire for instalado (os pacotes, sudo)"
 
 msgid "Restart to reach the login screen."
 msgstr "Reinicie para chegar à tela de login."
@@ -11307,7 +11212,6 @@ msgstr "vazio"
 msgid "NetworkManager, iwd or wpa_supplicant"
 msgstr "NetworkManager, iwd ou wpa_supplicant"
 
-
 msgid "finish setup to install gnome-keyring"
 msgstr "conclua a configuração para instalar o gnome-keyring"
 
@@ -11518,7 +11422,7 @@ msgstr "exposições online"
 # the name of the bar's row alone: "área de trabalho" is the desktop, "espaço de trabalho" one workspace
 msgctxt "row"
 msgid "workspaces"
-msgstr "áreas de trabalho"
+msgstr "espaços de trabalho"
 
 # full of a width (largura): its own word, to agree
 msgctxt "width"
@@ -11547,9 +11451,6 @@ msgstr "impressoras, scanners"
 msgid "users, passwords, ai access"
 msgstr "usuários, senhas, acesso da ia"
 
-msgid "tools, the model and talk"
-msgstr "ferramentas, o modelo e falar"
-
 msgid "%s, %s"
 msgstr "%s, %s"
 
@@ -11577,47 +11478,11 @@ msgstr "quanto tempo a tela fica ligada quando ninguém a usa."
 msgid "how long without use before the lock screen"
 msgstr "quanto tempo sem uso antes da tela de bloqueio"
 
-msgid "how large the words in home are."
-msgstr "o tamanho das palavras do início."
-
-msgid "how much air stands between the apps."
-msgstr "quanto espaço fica entre os apps."
-
-msgid "search finds what words mean, not only the words."
-msgstr "a busca encontra o que as palavras significam, não só as palavras."
-
-msgid "home keeps what you copy, to paste it again later."
-msgstr "o início guarda o que você copia, para colar de novo depois."
-
-msgid "a file can go with a question to spark."
-msgstr "um arquivo pode ir com uma pergunta para o spark."
-
-msgid "the kinds of file that can go with a question."
-msgstr "os tipos de arquivo que podem ir com uma pergunta."
-
-msgid "spark answers questions here; off, home only finds."
-msgstr "o spark responde perguntas aqui; desligado, o início só encontra."
-
-msgid "how you talk to spark: a click on the mic, or off."
-msgstr "como você fala com o spark: um clique no microfone, ou desligado."
-
 msgid "on this computer and the network"
 msgstr "neste computador e na rede"
 
 msgid "keep this look as a theme of yours, by a name."
 msgstr "guardar este visual como um tema seu, com um nome."
-
-msgid "the wallpaper moves where the theme has a moving one."
-msgstr "o papel de parede se move onde o tema tem um em movimento."
-
-msgid "how much of the wallpaper shows through windows."
-msgstr "quanto do papel de parede aparece pelas janelas."
-
-msgid "how large the words are in terminals and home."
-msgstr "o tamanho das palavras nos terminais e no início."
-
-msgid "the signs the bar and home draw: Stone, Star or Banner."
-msgstr "os sinais que a barra e o início desenham: Stone, Star ou Banner."
 
 msgid "preview"
 msgstr "prévia"
@@ -11626,7 +11491,7 @@ msgid "hide"
 msgstr "ocultar"
 
 msgid "show previews"
-msgstr "mostrar previsualização"
+msgstr "mostrar prévias"
 
 msgid "pages"
 msgstr "páginas"
@@ -11742,7 +11607,7 @@ msgid "time zone"
 msgstr "fuso horário"
 
 msgid "answers"
-msgstr "responde"
+msgstr "respostas"
 
 msgid "loading…"
 msgstr "carregando…"
@@ -11776,6 +11641,7 @@ msgstr "verificando este computador"
 
 msgid "checking"
 msgstr "verificando"
+
 # --- the bar: a binding mode, its name before the key that leaves it
 msgid "resize"
 msgstr "redimensionar"
@@ -11846,7 +11712,7 @@ msgid "greetd is not running"
 msgstr "o greetd não está em execução"
 
 msgid "theme's own"
-msgstr "arte do tema"
+msgstr "própria do tema"
 
 msgid "another theme's colors"
 msgstr "cores de outro tema"
@@ -11924,9 +11790,6 @@ msgstr "as cores que o spark-shell escreveu foram retiradas"
 
 msgid "open now: taken back once it is closed"
 msgstr "aberto agora: retiradas quando for fechado"
-
-msgid "nothing on this computer opens that kind of file"
-msgstr "nada neste computador abre esse tipo de arquivo"
 
 msgid "wear a theme first"
 msgstr "use um tema primeiro"
@@ -12129,7 +11992,7 @@ msgid "notes"
 msgstr "notif"
 
 msgid "the workspaces, the one in use marked"
-msgstr "as áreas de trabalho, com a atual marcada"
+msgstr "os espaços de trabalho, com o atual marcado"
 
 msgid "how many windows are minimized"
 msgstr "quantas janelas estão minimizadas"
@@ -12319,7 +12182,6 @@ msgstr "aberta"
 
 msgid "bar settings updated (%s)"
 msgstr "configurações da barra atualizadas (%s)"
-
 
 msgid "keyboard, mouse, touchpad"
 msgstr "teclado, mouse, touchpad"
@@ -12775,20 +12637,295 @@ msgstr "o espaçamento do início é spark-shell home spacing none, groups ou ro
 msgid "four layouts at most -- remove one first"
 msgstr "quatro layouts no máximo -- remova um primeiro"
 
-msgid "%s is not a step"
-msgstr "%s não é uma etapa"
+# --- group five, the look pages (look-words.tsv, look-words-l10n.tsv)
+msgid "background"
+msgstr "fundo"
 
-msgid "sudo refused: nothing was changed"
-msgstr "sudo recusado: nada foi alterado"
+msgctxt "color"
+msgid "background"
+msgstr "fundo"
 
-msgid "the step stopped: earlier changes stay"
-msgstr "a etapa parou: as alterações anteriores continuam"
+msgctxt "login screen"
+msgid "none"
+msgstr "nenhuma"
 
-msgid "the step was given something it does not take: nothing was changed"
-msgstr "a etapa recebeu algo que não aceita: nada foi alterado"
+msgid "illustrations"
+msgstr "ilustrações"
 
-msgid "installing %s"
-msgstr "instalando %s"
+msgid "a color"
+msgstr "uma cor"
+
+msgid "landscape 1"
+msgstr "paisagem 1"
+
+msgid "landscape 2"
+msgstr "paisagem 2"
+
+msgid "yours"
+msgstr "seus"
+
+msgctxt "source"
+msgid "yours"
+msgstr "seu"
+
+msgid "pointer"
+msgstr "ponteiro"
+
+msgid "home motion"
+msgstr "início animado"
+
+msgid "light variant"
+msgstr "variante clara"
+
+msgid "dark variant"
+msgstr "variante escura"
+
+msgctxt "variant"
+msgid "none"
+msgstr "nenhuma"
+
+msgid "accents"
+msgstr "cores de destaque"
+
+msgid "ansi regular"
+msgstr "ansi normal"
+
+msgid "ansi bright"
+msgstr "ansi brilhante"
+
+msgctxt "color"
+msgid "text"
+msgstr "texto"
+
+msgctxt "color"
+msgid "accent"
+msgstr "destaque"
+
+msgctxt "color"
+msgid "muted"
+msgstr "atenuado"
+
+msgid "black"
+msgstr "preto"
+
+msgid "white"
+msgstr "branco"
+
+msgid "apply theme"
+msgstr "aplicar tema"
+
+msgid "includes"
+msgstr "inclui"
+
+msgid "manage"
+msgstr "gerenciar"
+
+msgid "publish"
+msgstr "publicar"
+
+msgctxt "hint"
+msgid "publish"
+msgstr "publicar"
+
+msgid "vector"
+msgstr "vetor"
+
+msgid "illustrated scene"
+msgstr "cena ilustrada"
+
+msgid "cinematic illustration"
+msgstr "ilustração cinematográfica"
+
+msgid "pixel scene"
+msgstr "cena em pixels"
+msgid "spacing"
+msgstr "espaçamento"
+
+msgid "apps, search, ask"
+msgstr "aplicativos, pesquisa, perguntas"
+
+msgid "palette, wallpaper, text"
+msgstr "paleta, papel de parede, texto"
+
+msgid "model, tools, talk"
+msgstr "modelo, ferramentas, falar"
+
+msgid "model chip"
+msgstr "chip do modelo"
+
+msgid "runs on"
+msgstr "executado em"
+
+msgid "needs spark's voice"
+msgstr "precisa da voz do spark"
+
+msgid "use %s? the model restarts for everyone on this computer's spark"
+msgstr "usar %s? o modelo é reiniciado para todos no spark deste computador"
+
+msgid "sound and display"
+msgstr "som e tela"
+
+msgid "calendar and notes"
+msgstr "calendário e notas"
+
+msgid "readme"
+msgstr "readme"
+
+msgid "snap a window to a half or a quarter"
+msgstr "ajustar uma janela a uma metade ou um quarto"
+
+msgid "restore a file from the trash"
+msgstr "restaurar um arquivo da lixeira"
+
+msgid "join a wi-fi network"
+msgstr "conectar-se a uma rede wi-fi"
+
+msgid "pair a bluetooth device"
+msgstr "parear um dispositivo bluetooth"
+
+msgid "connect a vpn"
+msgstr "conectar uma vpn"
+
+msgid "change the text size"
+msgstr "alterar o tamanho do texto"
+
+msgid "log out or shut down"
+msgstr "encerrar sessão ou desligar"
+
+msgid "no network: check the cable or the wi-fi"
+msgstr "sem rede: confira o cabo ou o wi-fi"
+
+msgid "desktop keys"
+msgstr "teclas da área de trabalho"
+
+msgctxt "keys"
+msgid "not set up"
+msgstr "não configuradas"
+
+msgctxt "voice"
+msgid "not set up"
+msgstr "não configurada"
+
+msgid "score %s"
+msgstr "pontuação %s"
+
+msgid "palette  %s"
+msgstr "paleta  %s"
+
+msgid "contrast %s"
+msgstr "contraste %s"
+
+msgid "contrast %s, hard to read"
+msgstr "contraste %s, difícil de ler"
+
+msgid "%s pages"
+msgstr "%s páginas"
+
+msgid "page %s of %s"
+msgstr "página %s de %s"
+
+msgid "turned %s"
+msgstr "girado %s"
+
+msgid "%B %Y"
+msgstr "%B de %Y"
+
+msgid "tomorrow %s"
+msgstr "amanhã %s"
+
+msgid "mark done"
+msgstr "concluir"
+
+msgid "snooze 10 minutes"
+msgstr "adiar 10 minutos"
+
+msgid "previous month"
+msgstr "mês anterior"
+
+msgid "next month"
+msgstr "próximo mês"
+
+msgid "ahead"
+msgstr "pendentes"
+
+msgid "%s app"
+msgid_plural "%s apps"
+msgstr[0] "%s aplicativo"
+msgstr[1] "%s aplicativos"
+
+msgid "picture"
+msgstr "imagem"
+
+msgctxt "theme"
+msgid "dark"
+msgstr "escuro"
+
+msgctxt "theme"
+msgid "light"
+msgstr "claro"
+
+msgctxt "palette"
+msgid "custom"
+msgstr "personalizada"
+
+msgid "from the wallpaper"
+msgstr "do papel de parede"
+
+msgid "from words"
+msgstr "de palavras"
+
+msgid "landscape screen"
+msgstr "tela em paisagem"
+
+msgid "Ghostty theme file"
+msgstr "arquivo de tema do Ghostty"
+
+msgid "publishing means"
+msgstr "publicar significa"
+
+msgid "it becomes public"
+msgstr "ele se torna público"
+
+msgid "your GitHub name is shown as its author"
+msgstr "seu nome no GitHub aparece como autor dele"
+
+msgid "you state it is your own work"
+msgstr "você declara que ele é obra sua"
+
+msgid "you give it to the public domain (CC0 1.0)"
+msgstr "você o dedica ao domínio público (CC0 1.0)"
+
+msgid "it appears after a check and a review"
+msgstr "ele aparece após uma verificação e uma revisão"
+
+msgid "export and open the gallery"
+msgstr "exportar e abrir a galeria"
+msgid "text"
+msgstr "texto"
+
+msgid "document"
+msgstr "documento"
+
+msgid "video"
+msgstr "vídeo"
+
+msgid "%s file"
+msgid_plural "%s files"
+msgstr[0] "%s arquivo"
+msgstr[1] "%s arquivos"
+
+msgid "modified"
+msgstr "modificado"
+
+msgid "split pane"
+msgstr "dividir painel"
+
+msgid "show full name"
+msgstr "mostrar nome completo"
+
+msgctxt "apps"
+msgid "none"
+msgstr "nenhum"
 # the rows of on, off and check: their status words and the parts they name, said where a row is printed (#514)
 msgctxt "status"
 msgid "ok"
@@ -13120,7 +13257,6 @@ msgstr "Esquecer o dispositivo %s?"
 msgid "Get the address automatically?"
 msgstr "Obter o endereço automaticamente?"
 
-
 msgid "the PIN is 1 to 16 characters"
 msgstr "o PIN tem de 1 a 16 caracteres"
 
@@ -13288,7 +13424,6 @@ msgstr "servidores dns ipv4"
 
 msgid "it goes back unless you keep it"
 msgstr "é revertido se você não o mantiver"
-
 
 msgid "its result is not confirmed, nothing replays"
 msgstr "o resultado não foi confirmado, nada é reaplicado"
@@ -13863,9 +13998,6 @@ msgstr "python3 ou dbus-send não está instalado -- execute spark-shell on desk
 msgid "python3 or dbus-send is not installed -- finish setup"
 msgstr "python3 ou dbus-send não está instalado -- conclua a configuração"
 
-msgid "printer.local, an ip address or a uri"
-msgstr "printer.local, um endereço ip ou um uri"
-
 msgid "%d user"
 msgid_plural "%d users"
 msgstr[0] "%d usuário"
@@ -13925,7 +14057,6 @@ msgstr "%s não respondeu em %s segundos; abra a página outra vez para tentar d
 msgid "disks"
 msgstr "discos"
 
-
 msgid "saved %s with a generated password"
 msgstr "%s salva com uma senha gerada"
 
@@ -13952,122 +14083,42 @@ msgstr "rede"
 msgid "cups client missing"
 msgstr "cliente cups ausente"
 
-msgid "wi-fi is not set up from here on this computer"
-msgstr "o wi-fi não é configurado daqui neste computador"
+# --- group five, the look pages (look-words.tsv, look-words-l10n.tsv)
+msgid "this screen"
+msgstr "esta tela"
 
-msgid "set up wi-fi"
-msgstr "configurar o wi-fi"
+msgid "left of it"
+msgstr "à esquerda dela"
 
-msgid "installs %s"
-msgstr "instala %s"
+msgid "right of it"
+msgstr "à direita dela"
 
-msgid "starts %s now and with the computer"
-msgstr "inicia o %s agora e com o computador"
+msgid "above it"
+msgstr "acima dela"
 
-msgid "keeps NetworkManager off the wired connections: writes %s"
-msgstr "mantém o NetworkManager fora das conexões cabeadas: grava %s"
+msgid "below it"
+msgstr "abaixo dela"
 
-msgid "adds you to the network group"
-msgstr "adiciona você ao grupo network"
+msgid "mirror"
+msgstr "espelhar"
 
-msgid "if the wired connection or name lookup is lost, it turns NetworkManager off again"
-msgstr "se a conexão cabeada ou a resolução de nomes cair, desliga o NetworkManager de novo"
+msgid "use this screen"
+msgstr "usar esta tela"
 
-msgid "would set up wi-fi in a terminal window"
-msgstr "configuraria o wi-fi em uma janela de terminal"
+msgid "screen lock"
+msgstr "bloquear a tela"
 
-msgid "wi-fi is not set up without a typed yes"
-msgstr "o wi-fi não é configurado sem digitar sim"
+msgid "save as a layout"
+msgstr "salvar como layout"
 
-msgid "managed by another program"
-msgstr "gerenciado por outro programa"
+msgid "minimized"
+msgstr "minimizada"
 
-msgid "managed by %s"
-msgstr "gerenciado por %s"
+msgid "in front"
+msgstr "na frente"
 
-msgid "excluded by a setting"
-msgstr "excluído por uma configuração"
-
-msgid "%s already sets unmanaged devices: nothing was changed"
-msgstr "%s já define dispositivos não gerenciados: nada foi alterado"
-
-msgid "writing %s: NetworkManager does not manage the wired connections"
-msgstr "gravando %s: o NetworkManager não gerencia as conexões cabeadas"
-
-msgid "the %s group applies at your next login"
-msgstr "o grupo %s vale a partir do seu próximo login"
-
-msgid "checking the wired connection and name lookup"
-msgstr "verificando a conexão cabeada e a resolução de nomes"
-
-msgid "lost: the wired address %s"
-msgstr "perdido: o endereço da rede cabeada %s"
-
-msgid "lost: the default route through %s"
-msgstr "perdida: a rota padrão por %s"
-
-msgid "lost: name lookup (%s)"
-msgstr "perdida: a resolução de nomes (%s)"
-
-msgid "turning NetworkManager off and removing its wired setting"
-msgstr "desligando o NetworkManager e removendo a configuração de rede cabeada"
-
-msgid "the network is back as it was: NetworkManager is installed and off"
-msgstr "a rede voltou ao que era: o NetworkManager está instalado e desligado"
-
-msgid "the network is not back as it was: check the wired connection"
-msgstr "a rede não voltou ao que era: verifique a conexão cabeada"
-
-msgctxt "hint"
-msgid "set up"
-msgstr "configurar"
-
-
-msgid "printing is not set up from here on this computer"
-msgstr "a impressão não é configurada daqui neste computador"
-
-msgid "set up printing"
-msgstr "configurar a impressão"
-
-msgid "printers are not shared on the network"
-msgstr "as impressoras não são compartilhadas na rede"
-
-msgid "no scanner tool"
-msgstr "nenhuma ferramenta de scanner"
-
-msgid "CUPS is set to listen on the network: it is not started"
-msgstr "o CUPS está configurado para escutar na rede: ele não é iniciado"
-
-msgid "checking that CUPS answers"
-msgstr "verificando se o CUPS responde"
-
-
-msgid "the network is back as it was"
-msgstr "a rede voltou ao que era"
-
-msgid "checking that wi-fi is available"
-msgstr "verificando se o wi-fi está disponível"
-
-msgid "NetworkManager runs, but wi-fi is not available"
-msgstr "o NetworkManager está ativo, mas o wi-fi não está disponível"
-
-msgid "adds you to the lpadmin group: you can add and remove printers without a password"
-msgstr "adiciona você ao grupo lpadmin: você pode adicionar e remover impressoras sem senha"
-
-msgid "you are in the lpadmin group: you can add and remove printers without a password"
-msgstr "você está no grupo lpadmin: você pode adicionar e remover impressoras sem senha"
-
-msgid "you could not be added to the lpadmin group: CUPS stays set up"
-msgstr "não foi possível adicionar você ao grupo lpadmin: o CUPS continua configurado"
-
-msgid "CUPS is set up, but only an administrator can add printers on this computer"
-msgstr "o CUPS está configurado, mas só um administrador pode adicionar impressoras neste computador"
-
-msgid "not set up from here"
-msgstr "não se configura por aqui"
-
-msgid "printing is not set up without a typed yes"
-msgstr "a impressão não é configurada sem digitar sim"
+msgid "beside"
+msgstr "ao lado"
 msgid "boot: not updated -- spark-shell quiet boot %s"
 msgstr "boot: não atualizado -- spark-shell quiet boot %s"
 
@@ -14261,6 +14312,290 @@ msgstr "a tela de login não assume o tty1 na inicialização (%s)"
 
 msgid "boot: the boot screen after a reboot (Esc in the first 2 seconds opens the menu)"
 msgstr "boot: a tela de boot após reiniciar (Esc nos primeiros 2 segundos abre o menu)"
+
+msgid "remove scanner"
+msgstr "remover o scanner"
+
+msgid "Add the device at %s?"
+msgstr "Adicionar o dispositivo em %s?"
+
+msgid "Remove the scanner %s?"
+msgstr "Remover o scanner %s?"
+
+msgid "%s is not a step"
+msgstr "%s não é uma etapa"
+
+msgid "sudo refused: nothing was changed"
+msgstr "sudo recusado: nada foi alterado"
+
+msgid "the step stopped: earlier changes stay"
+msgstr "a etapa parou: as alterações anteriores continuam"
+
+msgid "the step was given something it does not take: nothing was changed"
+msgstr "a etapa recebeu algo que não aceita: nada foi alterado"
+
+msgid "installing %s"
+msgstr "instalando %s"
+
+msgid "wi-fi is not set up from here on this computer"
+msgstr "o wi-fi não é configurado daqui neste computador"
+
+msgid "set up wi-fi"
+msgstr "configurar o wi-fi"
+
+msgid "installs %s"
+msgstr "instala %s"
+
+msgid "starts %s now and with the computer"
+msgstr "inicia o %s agora e com o computador"
+
+msgid "keeps NetworkManager off the wired connections: writes %s"
+msgstr "mantém o NetworkManager fora das conexões cabeadas: grava %s"
+
+msgid "adds you to the network group"
+msgstr "adiciona você ao grupo network"
+
+msgid "if the wired connection or name lookup is lost, it turns NetworkManager off again"
+msgstr "se a conexão cabeada ou a resolução de nomes cair, desliga o NetworkManager de novo"
+
+msgid "would set up wi-fi in a terminal window"
+msgstr "configuraria o wi-fi em uma janela de terminal"
+
+msgid "wi-fi is not set up without a typed yes"
+msgstr "o wi-fi não é configurado sem digitar sim"
+
+msgid "managed by another program"
+msgstr "gerenciado por outro programa"
+
+msgid "managed by %s"
+msgstr "gerenciado por %s"
+
+msgid "excluded by a setting"
+msgstr "excluído por uma configuração"
+
+msgid "%s already sets unmanaged devices: nothing was changed"
+msgstr "%s já define dispositivos não gerenciados: nada foi alterado"
+
+msgid "writing %s: NetworkManager does not manage the wired connections"
+msgstr "gravando %s: o NetworkManager não gerencia as conexões cabeadas"
+
+msgid "the %s group applies at your next login"
+msgstr "o grupo %s vale a partir do seu próximo login"
+
+msgid "checking the wired connection and name lookup"
+msgstr "verificando a conexão cabeada e a resolução de nomes"
+
+msgid "lost: the wired address %s"
+msgstr "perdido: o endereço da rede cabeada %s"
+
+msgid "lost: the default route through %s"
+msgstr "perdida: a rota padrão por %s"
+
+msgid "lost: name lookup (%s)"
+msgstr "perdida: a resolução de nomes (%s)"
+
+msgid "turning NetworkManager off and removing its wired setting"
+msgstr "desligando o NetworkManager e removendo a configuração de rede cabeada"
+
+msgid "the network is back as it was: NetworkManager is installed and off"
+msgstr "a rede voltou ao que era: o NetworkManager está instalado e desligado"
+
+msgid "the network is not back as it was: check the wired connection"
+msgstr "a rede não voltou ao que era: verifique a conexão cabeada"
+
+msgctxt "hint"
+msgid "set up"
+msgstr "configurar"
+
+msgid "printing is not set up from here on this computer"
+msgstr "a impressão não é configurada daqui neste computador"
+
+msgid "set up printing"
+msgstr "configurar a impressão"
+
+msgid "printers are not shared on the network"
+msgstr "as impressoras não são compartilhadas na rede"
+
+msgid "no scanner tool"
+msgstr "nenhuma ferramenta de scanner"
+
+msgid "CUPS is set to listen on the network: it is not started"
+msgstr "o CUPS está configurado para escutar na rede: ele não é iniciado"
+
+msgid "checking that CUPS answers"
+msgstr "verificando se o CUPS responde"
+
+msgid "the network is back as it was"
+msgstr "a rede voltou ao que era"
+
+msgid "checking that wi-fi is available"
+msgstr "verificando se o wi-fi está disponível"
+
+msgid "NetworkManager runs, but wi-fi is not available"
+msgstr "o NetworkManager está ativo, mas o wi-fi não está disponível"
+
+msgid "adds you to the lpadmin group: you can add and remove printers without a password"
+msgstr "adiciona você ao grupo lpadmin: você pode adicionar e remover impressoras sem senha"
+
+msgid "you are in the lpadmin group: you can add and remove printers without a password"
+msgstr "você está no grupo lpadmin: você pode adicionar e remover impressoras sem senha"
+
+msgid "you could not be added to the lpadmin group: CUPS stays set up"
+msgstr "não foi possível adicionar você ao grupo lpadmin: o CUPS continua configurado"
+
+msgid "CUPS is set up, but only an administrator can add printers on this computer"
+msgstr "o CUPS está configurado, mas só um administrador pode adicionar impressoras neste computador"
+
+msgid "not set up from here"
+msgstr "não se configura por aqui"
+
+msgid "printing is not set up without a typed yes"
+msgstr "a impressão não é configurada sem digitar sim"
+
+# --- network discovery
+msgid "turn on network discovery"
+msgstr "ativar a descoberta de rede"
+
+msgid "looks for printers and scanners on the network"
+msgstr "procura impressoras e scanners na rede"
+
+msgid "this computer's name is not shown on the network"
+msgstr "o nome deste computador não aparece na rede"
+
+msgid "while on, listens on every network this computer joins"
+msgstr "ativada, escuta em toda rede em que o computador entrar"
+
+msgid "network discovery is not turned on without a typed yes"
+msgstr "a descoberta de rede não é ativada sem digitar sim"
+
+msgid "turn off network discovery"
+msgstr "desativar a descoberta de rede"
+
+msgid "stops %s, also after a restart"
+msgstr "para o %s, também após reiniciar"
+
+msgid "%s stops printing: it was added from the list"
+msgstr "%s para de imprimir: foi adicionada pela lista"
+
+msgid "scanners on the network are no longer listed"
+msgstr "os scanners da rede deixam de aparecer na lista"
+
+msgid "what was added by address keeps working"
+msgstr "o que foi adicionado por endereço continua funcionando"
+
+msgid "network discovery is not turned off without a typed yes"
+msgstr "a descoberta de rede não é desativada sem digitar sim"
+
+msgid "firewall helper out of date: nothing was changed"
+msgstr "auxiliar de firewall desatualizado: nada foi alterado"
+
+msgid "run spark-shell on desktop"
+msgstr "execute spark-shell on desktop"
+
+msgid "a firewall change is pending: nothing was changed"
+msgstr "alteração do firewall pendente: nada foi alterado"
+
+msgid "finish it on network"
+msgstr "conclua-a em rede"
+
+msgid "network discovery stopped: the firewall rule stays"
+msgstr "descoberta de rede parada: a regra do firewall fica"
+
+msgid "network discovery is off again"
+msgstr "a descoberta de rede está desativada de novo"
+
+msgid "a discovery service already runs: nothing was changed"
+msgstr "um serviço de descoberta já roda: nada foi alterado"
+
+msgid "%s did not start"
+msgstr "%s não iniciou"
+
+# --- network discovery
+msgid "network discovery"
+msgstr "descoberta de rede"
+
+# --- network discovery
+msgid "this computer's name is shown on the network"
+msgstr "o nome deste computador aparece na rede"
+
+msgid "network discovery is already on"
+msgstr "a descoberta de rede já está ativada"
+
+msgid "network discovery is already off"
+msgstr "a descoberta de rede já está desativada"
+
+msgid "%s was changed"
+msgstr "%s foi alterado"
+
+msgid "kept as %s"
+msgstr "mantido como %s"
+
+msgid "%s did not stop"
+msgstr "%s não parou"
+
+msgid "network discovery is still on"
+msgstr "a descoberta de rede continua ativada"
+
+msgid "add a device"
+msgstr "novo dispositivo"
+
+msgid "find printers and scanners"
+msgstr "procurar impressoras e scanners"
+
+msgid "no printer or scanner found"
+msgstr "nenhuma impressora ou scanner encontrado"
+
+msgid "no scanners yet"
+msgstr "nenhum scanner ainda"
+
+msgid "no printer or scanner answered at %s"
+msgstr "nenhuma impressora ou scanner respondeu em %s"
+
+msgid "address: %s"
+msgstr "endereço: %s"
+
+msgid "address: an ip address such as 192.0.2.20, or a uri"
+msgstr "endereço: um endereço ip como 192.0.2.20 ou um uri"
+
+msgid "192.0.2.20 or a uri"
+msgstr "192.0.2.20 ou um uri"
+
+msgid "%d scanner found"
+msgid_plural "%d scanners found"
+msgstr[0] "%d scanner encontrado"
+msgstr[1] "%d scanners encontrados"
+
+# the find key of printing's add page (the writer: procurar, not localizar)
+msgctxt "hint"
+msgid "find"
+msgstr "procurar"
+
+# --- network discovery: the firewall helper's refusals and check's row
+msgid "choose a network discovery direction"
+msgstr "escolha uma direção de descoberta de rede"
+
+msgid "network discovery is turned on or off by its step"
+msgstr "a descoberta de rede é ativada ou desativada pela etapa dela"
+
+msgid "choose network discovery on or off"
+msgstr "escolha ativar ou desativar a descoberta de rede"
+
+msgid "network discovery has no undo -- turn it on or off"
+msgstr "a descoberta de rede não se desfaz -- ative ou desative"
+
+msgid "finds devices, hides this computer's name"
+msgstr "busca dispositivos, oculta o nome deste computador"
+
+msgid "shows this computer's name on the network"
+msgstr "mostra o nome deste computador na rede"
+
+msgctxt "part"
+msgid "discovery"
+msgstr "descoberta de rede"
+
+msgid "nothing on this computer opens that kind of file"
+msgstr "nada neste computador abre esse tipo de arquivo"
+
 # --- what a file is, and what Enter does with a program or a package file (lib/launch.py)
 msgid "home does not run program files"
 msgstr "o início não executa arquivos de programa"
@@ -14280,20 +14615,8 @@ msgstr "arquivo"
 msgid "code"
 msgstr "código"
 
-msgid "picture"
-msgstr "imagem"
-
-msgid "text"
-msgstr "texto"
-
 msgid "data"
 msgstr "dados"
-
-msgid "video"
-msgstr "vídeo"
-
-msgid "document"
-msgstr "documento"
 
 msgid "disk image"
 msgstr "imagem de disco"
@@ -14306,3 +14629,380 @@ msgstr "este tipo de arquivo não pode ser visto: Enter o abre"
 
 msgid "files: opening a file needs the desktop"
 msgstr "arquivos: abrir um arquivo precisa da área de trabalho"
+
+msgid "run downloaded programs"
+msgstr "executar programas baixados"
+
+msgid "this package is for another system"
+msgstr "este pacote é para outro sistema"
+
+msgid "copy this file to your computer first"
+msgstr "copie este arquivo para o computador antes"
+
+msgid "this file is still downloading"
+msgstr "este arquivo ainda está sendo baixado"
+
+msgid "home does not run this file"
+msgstr "o início não executa este arquivo"
+
+msgid "home cannot install from this program yet"
+msgstr "o início ainda não instala nada deste programa"
+
+msgid "install %s"
+msgstr "instalar %s"
+
+msgid "home found one package inside %s"
+msgstr "o início encontrou um pacote dentro de %s"
+
+msgid "home installs that package only: the installer's own steps are skipped"
+msgstr "o início instala só esse pacote: as etapas do próprio instalador são puladas"
+
+msgid "the maker's license was not shown, and installing may mean you accept it"
+msgstr "a licença do fabricante não foi exibida, e instalar pode significar que você a aceita"
+
+msgid "the maker's license was not shown, and installing may mean you accept it: %s"
+msgstr "a licença do fabricante não foi exibida, e instalar pode significar que você a aceita: %s"
+
+msgid "also installs %s"
+msgstr "também instala %s"
+
+msgid "signed by %s"
+msgstr "assinado por %s"
+
+msgid "nobody this system knows signed it"
+msgstr "ninguém que este sistema conhece o assinou"
+
+msgid "home does not know where this file came from: go on only if you got it yourself from the maker's own site"
+msgstr "o início não sabe de onde veio este arquivo: continue só se você mesmo o obteve no site do próprio fabricante"
+
+msgid "this adds a service that runs all the time, with full control of this computer, and starts with it: %s"
+msgstr "isto adiciona um serviço que fica em execução o tempo todo, com controle total deste computador, e inicia com ele: %s"
+
+msgid "its scripts run as root and can change anything on this computer"
+msgstr "seus scripts são executados como root e podem alterar qualquer coisa neste computador"
+
+msgid "%s is installed"
+msgstr "%s está instalado"
+
+msgid "if it does not work, the installer's own steps may be needed"
+msgstr "se não funcionar, as etapas do próprio instalador podem ser necessárias"
+
+msgid "to take it out: %s"
+msgstr "para removê-lo: %s"
+
+msgid "it added a service that starts with the computer: %s"
+msgstr "adicionou um serviço que inicia com o computador: %s"
+
+msgid "it added a software source: %s"
+msgstr "adicionou uma fonte de software: %s"
+
+msgid "it added a signing key: %s"
+msgstr "adicionou uma chave de assinatura: %s"
+
+msgid "this package is for another kind of computer"
+msgstr "este pacote é para outro tipo de computador"
+
+msgid "this package would remove or replace software on this computer"
+msgstr "este pacote removeria ou substituiria software neste computador"
+
+msgid "this package needs %s, which this system cannot get"
+msgstr "este pacote precisa de %s, que este sistema não consegue obter"
+
+msgid "%s is not installed without a typed yes"
+msgstr "%s não é instalado sem digitar sim"
+
+msgid "the file changed after the question: nothing was changed"
+msgstr "o arquivo mudou depois da pergunta: nada foi alterado"
+
+msgid "downloaded programs"
+msgstr "programas baixados"
+
+msgctxt "run"
+msgid "stopped"
+msgstr "interrompido"
+
+msgid "home does not install this file"
+msgstr "o início não instala este arquivo"
+
+msgid "home could not look inside this file"
+msgstr "o início não conseguiu ver dentro deste arquivo"
+
+msgid "%s is already installed"
+msgstr "%s já está instalado"
+
+msgid "checking what it needs"
+msgstr "verificando do que ele precisa"
+
+msgid "a newer %s is installed"
+msgstr "uma versão mais nova de %s está instalada"
+
+msgid "update %s from %s to %s"
+msgstr "atualizar %s de %s para %s"
+
+msgid "%s is updated"
+msgstr "%s está atualizado"
+
+msgid "the package tool was left unfinished -- run %s"
+msgstr "a ferramenta de pacotes ficou inacabada -- execute %s"
+
+msgid "this file holds more than one package"
+msgstr "este arquivo contém mais de um pacote"
+
+msgid "the package in this file is for another system"
+msgstr "o pacote deste arquivo é para outro sistema"
+
+msgid "this system tells what else it needs only after your password,"
+msgstr "este sistema só diz do que mais precisa depois da sua senha,"
+
+msgid "and home asks again if it needs more"
+msgstr "e o início pergunta de novo se precisar de mais"
+
+msgid "this also installs:"
+msgstr "isto também instala:"
+
+msgid "type yes to install these too: "
+msgstr "digite sim para instalar estes também: "
+
+msgid "nothing was installed"
+msgstr "nada foi instalado"
+
+msgctxt "run"
+msgid "not installed"
+msgstr "não instalado"
+
+msgid "this package would add a software source or a signing key"
+msgstr "este pacote adicionaria uma fonte de software ou uma chave de assinatura"
+
+msgid "%s is in this system's software sources -- install it from there"
+msgstr "%s está nas fontes de software deste sistema -- instale de lá"
+
+#~ msgid "beside %s"
+#~ msgstr "ao lado de %s"
+
+#~ msgid "make it the main screen"
+#~ msgstr "tornar a tela principal"
+
+#~ msgid "a name or #rrggbb"
+#~ msgstr "um nome ou #rrggbb"
+
+#~ msgid "the wallpaper moves where the theme has a moving one."
+#~ msgstr "o papel de parede se move onde o tema tem um em movimento."
+
+#~ msgid "how much of the wallpaper shows through windows."
+#~ msgstr "quanto do papel de parede aparece pelas janelas."
+
+#~ msgid "how large the words are in terminals and home."
+#~ msgstr "o tamanho das palavras nos terminais e no início."
+
+#~ msgid "the signs the bar and home draw: Stone, Star or Banner."
+#~ msgstr "os sinais que a barra e o início desenham: Stone, Star ou Banner."
+# group six, the reviewer's asks (2026-12-25)
+msgid "use %s instead of %s? the model restarts for everyone on %s"
+msgstr "usar %s em vez de %s? o modelo é reiniciado para todos em %s"
+
+msgid "no AI on this account"
+msgstr "sem IA nesta conta"
+
+#~ msgid "palette, wallpaper and text"
+#~ msgstr "paleta, papel de parede e texto"
+
+#~ msgid "again in 10 minutes"
+#~ msgstr "de novo em 10 minutos"
+
+#~ msgid "current model"
+#~ msgstr "modelo atual"
+
+#~ msgid "every client of this computer's spark"
+#~ msgstr "todos os clientes do spark deste computador"
+
+#~ msgid "everyone who uses that server"
+#~ msgstr "todos que usam esse servidor"
+
+#~ msgid "month after"
+#~ msgstr "mês seguinte"
+
+#~ msgid "month before"
+#~ msgstr "mês anterior"
+
+#~ msgid "where it runs"
+#~ msgstr "onde é executado"
+
+#~ msgid "your spark server, %s"
+#~ msgstr "seu servidor spark, %s"
+
+#~ msgid "%s tools · this computer, from spark-shell"
+#~ msgstr "%s ferramentas · este computador, a partir do spark-shell"
+
+#~ msgid "talk is a page of the dialog: spark-shell dialog talk"
+#~ msgstr "falar é uma página do diálogo: spark-shell dialog talk"
+
+#~ msgid "apps, search and ask"
+#~ msgstr "aplicativos, pesquisa e perguntas"
+
+#~ msgid "search by meaning, attach, model and talk need spark, which is not here"
+#~ msgstr "pesquisar por significado, anexar, modelo e falar precisam do spark, que não está aqui"
+
+#~ msgid "the desktop's keys are not set up here (spark-shell on desktop)"
+#~ msgstr "as teclas da área de trabalho não estão configuradas aqui (spark-shell on desktop)"
+
+#~ msgid "voice is not set up here (spark-shell on desktop)"
+#~ msgstr "a voz não está configurada aqui (spark-shell on desktop)"
+
+#~ msgid "the README is not here"
+#~ msgstr "o README não está aqui"
+
+#~ msgid "change keys: ~/.config/spark-shell/home-keys.json for home, ~/.config/sway/config.d for the desktop"
+#~ msgstr "mudar teclas: ~/.config/spark-shell/home-keys.json para o início, ~/.config/sway/config.d para a área de trabalho"
+
+#~ msgid "this page"
+#~ msgstr "esta página"
+
+#~ msgid "when something is wrong"
+#~ msgstr "quando algo dá errado"
+
+#~ msgid "documentation"
+#~ msgstr "documentação"
+
+#~ msgid "your folders and files: open, copy, move and trash them"
+#~ msgstr "suas pastas e arquivos: abrir, copiar, mover e mandar para a lixeira"
+
+#~ msgid "one file, as large as the window"
+#~ msgstr "um arquivo, do tamanho da janela"
+
+#~ msgid "the notes you keep"
+#~ msgstr "as notas que você guarda"
+
+#~ msgid "the month and your reminders"
+#~ msgstr "o mês e seus lembretes"
+
+#~ msgid "the apps on this computer, by category"
+#~ msgstr "os aplicativos deste computador, por categoria"
+
+#~ msgid "the bar's modules and their order"
+#~ msgstr "os módulos da barra e sua ordem"
+
+#~ msgid "your screens: their size, scale and place"
+#~ msgstr "suas telas: tamanho, escala e posição"
+
+#~ msgid "take a screenshot"
+#~ msgstr "tirar uma captura de tela"
+
+#~ msgid "no network: check the wire or the wi-fi"
+#~ msgstr "sem rede: confira o cabo ou o wi-fi"
+
+#~ msgid "read the README"
+#~ msgstr "ler o README"
+
+#~ msgid "all keys of this page"
+#~ msgstr "todas as teclas desta página"
+
+#~ msgid "sound and screen"
+#~ msgstr "som e tela"
+
+#~ msgid "time and notes"
+#~ msgstr "tempo e notas"
+
+#~ msgid "place a window at a half or a quarter"
+#~ msgstr "colocar uma janela em uma metade ou um quarto"
+
+#~ msgid "bring a file back from the trash"
+#~ msgstr "restaurar um arquivo da lixeira"
+
+#~ msgid "pair a Bluetooth device"
+#~ msgstr "parear um dispositivo Bluetooth"
+
+#~ msgid "connect a VPN"
+#~ msgstr "conectar uma VPN"
+
+#~ msgid "make text bigger or smaller"
+#~ msgstr "aumentar ou diminuir o texto"
+
+#~ msgid "log out or power off"
+#~ msgstr "encerrar sessão ou desligar"
+
+#~ msgid "tools, the model and talk"
+#~ msgstr "ferramentas, o modelo e falar"
+
+#~ msgid "how large the words in home are."
+#~ msgstr "o tamanho das palavras do início."
+
+#~ msgid "how much air stands between the apps."
+#~ msgstr "quanto espaço fica entre os apps."
+
+#~ msgid "search finds what words mean, not only the words."
+#~ msgstr "a busca encontra o que as palavras significam, não só as palavras."
+
+#~ msgid "home keeps what you copy, to paste it again later."
+#~ msgstr "o início guarda o que você copia, para colar de novo depois."
+
+#~ msgid "a file can go with a question to spark."
+#~ msgstr "um arquivo pode ir com uma pergunta para o spark."
+
+#~ msgid "the kinds of file that can go with a question."
+#~ msgstr "os tipos de arquivo que podem ir com uma pergunta."
+
+#~ msgid "spark answers questions here; off, home only finds."
+#~ msgstr "o spark responde perguntas aqui; desligado, o início só encontra."
+
+#~ msgid "how you talk to spark: a click on the mic, or off."
+#~ msgstr "como você fala com o spark: um clique no microfone, ou desligado."
+
+#~ msgid "find scanners"
+#~ msgstr "procurar scanners"
+
+#~ msgid "install NetworkManager"
+#~ msgstr "instalar NetworkManager"
+
+#~ msgid "%s could not be installed"
+#~ msgstr "não foi possível instalar %s"
+
+#~ msgid "would install %s and start its service"
+#~ msgstr "instalaria %s e iniciaria seu serviço"
+
+#~ msgid "CUPS lets only its administrators change printers, and this account is not one of them (the lpadmin group on most systems)"
+#~ msgstr "o CUPS só permite que seus administradores alterem impressoras, e esta conta não é uma delas (o grupo lpadmin na maioria dos sistemas)"
+
+#~ msgid "a printer's address is its network name, such as printer.local, its IP address, or a URI such as ipp://printer.local/ipp/print"
+#~ msgstr "o endereço de uma impressora é seu nome na rede, como printer.local, seu endereço IP ou um URI como ipp://printer.local/ipp/print"
+
+#~ msgid "no printer found"
+#~ msgstr "nenhuma impressora encontrada"
+
+#~ msgid "no printer found on the network or usb"
+#~ msgstr "nenhuma impressora encontrada na rede ou por usb"
+
+#~ msgid "Install NetworkManager?"
+#~ msgstr "Instalar o NetworkManager?"
+
+#~ msgid "NetworkManager installed and running"
+#~ msgstr "NetworkManager instalado e em execução"
+
+#~ msgid "a network manager is already installed"
+#~ msgstr "já há um gerenciador de rede instalado"
+
+#~ msgid "installed -- start NetworkManager with your service manager"
+#~ msgstr "instalado -- inicie o NetworkManager com o seu gerenciador de serviços"
+
+#~ msgid "it starts now and with the computer"
+#~ msgstr "ele inicia agora e com o computador"
+
+#~ msgid "network setup needs administrator rights -- run spark-shell desktop network setup"
+#~ msgstr "a configuração de rede precisa de permissões de administrador -- execute spark-shell desktop network setup"
+
+#~ msgid "network setup unchanged -- run it again with --yes"
+#~ msgstr "network setup inalterado -- execute de novo com --yes"
+
+#~ msgid "the network group applies at your next login"
+#~ msgstr "o grupo network vale a partir do seu próximo login"
+
+#~ msgid "printer.local, an ip address or a uri"
+#~ msgstr "printer.local, um endereço ip ou um uri"
+
+#~ msgid "This Linux boots through grub2-mkconfig, whose boot entries spark-shell does not edit, so the boot stays as it is (Fedora and openSUSE boot quiet already)."
+#~ msgstr "Este Linux inicia com grub2-mkconfig, cujas entradas de inicialização o spark-shell não edita, então a inicialização fica como está (Fedora e openSUSE já iniciam em silêncio)."
+
+#~ msgid "home size %s %s Home takes it the next time it opens"
+#~ msgstr "tamanho de home %s %s Home o usa na próxima vez que abrir"
+
+#~ msgid "nothing on this machine opens that kind of file"
+#~ msgstr "nada nesta máquina abre esse tipo de arquivo"

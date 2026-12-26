@@ -137,7 +137,7 @@ BIDI = re.compile("[\u202a-\u202e\u2066-\u2069\u200e\u200f\u061c\u200b\u200c\u20
 
 # The formats with placeholders past %s, %d and %%, each a listed kind: the dates, whose letters are filled by name
 # (lang_date, calendar.rs fill_named), and the clock's padded figures, said only by the shell's printf
-DATE_FORMATS = {"%A %d %B", "%A %d %B %Y", "%A %e %B", "%A, %B %e", "%a %d %b", "%d %B %Y", "%d %b", "%e %b %Y"}
+DATE_FORMATS = {"%A %d %B", "%A %d %B %Y", "%A %e %B", "%A, %B %e", "%a %d %b", "%B %Y", "%d %B %Y", "%d %b", "%e %b %Y"}
 PRINTF_FORMATS = {"%d:%02d left", "%d:%02d to full"}
 
 
@@ -249,9 +249,12 @@ def check_po(code):
 
 # Messages no source file says whole, because the code builds them while it runs; each with where it is built
 BUILT = {
+    "palette  %s": "component/dialog/tests/common.rs preview_facts_are_said_in_the_language: the palette in Spanish and Portuguese",
     "shown at the top of the screen": "src/facts.sh and src/bar.sh: shown, then bar_place_words; the dialog says the line",
     "too short, an app's windows share one icon": "src/sentences.sh: bar:row:pad-height, its apostrophe written \\u0027",
     "standard: the touchpad's default": "src/sentences.sh: touchpad:row:right-click, its apostrophe written \\u0027",
+    "landscape 1": "src/art.sh art_label: a theme's own picture by its role, landscape-1 as the wallpapers list says it",
+    "landscape 2": "src/art.sh art_label: a theme's own picture by its role, landscape-2 as the wallpapers list says it",
     "ipv4 addressing": "src/vpn.sh: fam and detail, the family before the word",
     "ipv4 routes": "src/vpn.sh: fam and detail, the family before the word",
     "ipv4 routing": "src/vpn.sh: fam and detail, the family before the word",

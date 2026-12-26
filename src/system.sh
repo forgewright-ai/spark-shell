@@ -13,7 +13,7 @@ system_label() {   # system_label NAME -> the plain name of a check row
         rc) echo "$(tl 'shell startup')" ;; tools) echo "$(tl 'programs')" ;; terminfo) echo "$(tl 'terminal')" ;; look) echo "$(tl 'config files')" ;;
         font) echo "$(tl 'console font')" ;; quiet) echo "$(tl 'boot messages')" ;; saver) echo "$(tl 'screensaver')" ;; mcp) echo "$(tl 'spark tools')" ;;
         login) echo "$(tl 'login screen')" ;; bar) echo "$(tl 'status line')" ;; top) echo "$(tl 'bar')" ;; storage) echo "$(tl 'drives')" ;; notify) echo "$(tl 'notifications')" ;;
-        semantic) echo "$(tl 'semantic search')" ;; memory) echo "$(tl 'memory guard')" ;;
+        semantic) echo "$(tl 'semantic search')" ;; memory) echo "$(tl 'memory guard')" ;; discovery) echo "$(tl 'network discovery')" ;;
         *) printf '%s\n' "$1" ;;
     esac
 }
@@ -239,6 +239,7 @@ provide_system_page() {   # provide_system_page PATH -> a row's page, a rows res
         updates) system_updates_page ;;
         software) system_software_page ;;
         software/apps|software/tools|software/parts) system_software_list "${1#software/}" ;;
+        software/downloads) install_record_rows ;;
         *) return 1 ;;
     esac
 }
@@ -376,13 +377,14 @@ system_software_page() {   # -> apps, tools and parts, each its count and its li
         if [ -s "$TMP/late" ]; then _tsw=$(tl '%s did not answer in %s seconds; open the page again to try once more' "$(cat "$TMP/late")" "$SBOM_SECONDS")
         else _tsw=$(tl 'no supported package manager here'); fi
         jq -n --arg w "$_tsw" '{title: "software", state: "", rows: [{id: "system:fact:none", sign: "blank", text: $w, tool: null, more: [], columns: [], children: null, group: null, muted: true}], short: []}'; return 0; }
-    jq -n --arg sep "$PANEL_SEP" --arg a "$(grep -c '^app	' "$TMP/sbom" || :)" --arg t "$(grep -c '^tool	' "$TMP/sbom" || :)" --arg p "$(grep -c '^part	' "$TMP/sbom" || :)" --slurpfile T "$(lang_json)" '
+    jq -n --arg sep "$PANEL_SEP" --argjson dl "$(install_record_count)" --arg a "$(grep -c '^app	' "$TMP/sbom" || :)" --arg t "$(grep -c '^tool	' "$TMP/sbom" || :)" --arg p "$(grep -c '^part	' "$TMP/sbom" || :)" --slurpfile T "$(lang_json)" '
         def tr: ($T[0][.] // .);
         def row($id; $text): {id: $id, sign: "blank", text: $text, tool: null, more: [], columns: [], children: null, group: null};
         def kind($k; $n; $what): row("system:software:" + $k; $k) | .columns = [$n] | .children = ("spark-shell://system/rows/software/" + $k) | .line = (($k | tr) + " " + $sep + " " + ($what | tr));
         [kind("apps"; $a; "packages with a desktop entry"), kind("tools"; $t; "packages with commands"), kind("parts"; $p; "libraries and data"),
          (row("system:gap:1"; "") | .muted = true),
          (row("system:export"; "export") | .columns = ["CycloneDX 1.5"] | .tool = {name: "system_export", arguments: {}} | .line = (("export" | tr) + " " + $sep + " " + ("save the list as a CycloneDX file" | tr)))]
+        + (if $dl > 0 then [row("system:gap:2"; "") | .muted = true, (row("system:software:downloads"; "downloaded programs") | .columns = [$dl | tostring] | .children = "spark-shell://system/rows/software/downloads")] else [] end)   # the record, the person alone (src/install.sh)
         | {title: "software", state: "", rows: ., short: []}'
 }
 system_software_list() {   # system_software_list apps|tools|parts -> the packages of that kind, a row each
@@ -706,7 +708,7 @@ system_step() {   # system_step STEP PLAN -> one line; PLAN: say<tab>LINE, the w
     # step's name; arg<tab>WORD, the root half's arguments; ask<tab>LINE, the line said when no yes is typed: the window
     # then asks a typed yes after the words, before the password (wi-fi's, the security reviewer's terms); forget<tab>PATH,
     # a file of this account's the window removes when the step ends well (printing's kept no from CUPS)
-    case $1 in wifi|printing) ;; *) echo "$(tl '%s is not a step' "$1")"; return 1 ;; esac
+    case $1 in wifi|printing|discovery) ;; *) echo "$(tl '%s is not a step' "$1")"; return 1 ;; esac
     wm_up || { echo "$(tl 'a terminal window needs the desktop')"; return 1; }
     _tsn=''; _tsa=''; _tsw=''; _tsy=''; _tsf=''
     while IFS="$TAB" read -r _tsk _tsv; do
@@ -794,6 +796,19 @@ step_said() {   # step_said STEP -> KEY<tab>WORDS per key lib/step_root.sh says,
         lpadmin-joined "$(tl 'you are in the lpadmin group: you can add and remove printers without a password')" \
         lpadmin-failed "$(tl 'you could not be added to the lpadmin group: CUPS stays set up')" \
         printing-admin-only "$(tl 'CUPS is set up, but only an administrator can add printers on this computer')"
+    printf '%s\t%s\n' \
+        discovery-helper-old "$(tl 'firewall helper out of date: nothing was changed')" \
+        discovery-run-desktop "$(tl 'run spark-shell on desktop')" \
+        discovery-pending "$(tl 'a firewall change is pending: nothing was changed')" \
+        discovery-finish "$(tl 'finish it on network')" \
+        discovery-rule-left "$(tl 'network discovery stopped: the firewall rule stays')" \
+        discovery-back "$(tl 'network discovery is off again')" \
+        discovery-kept "$(tl '%s was changed' @@)" \
+        discovery-kept-as "$(tl 'kept as %s' @@)" \
+        discovery-theirs "$(tl 'a discovery service already runs: nothing was changed')" \
+        discovery-silent "$(tl '%s did not start' @@)" \
+        discovery-stuck "$(tl '%s did not stop' @@)" \
+        discovery-still-on "$(tl 'network discovery is still on')"
 }
 help_keys() {   # -> SUBJECT<tab>WHAT<tab>ACTIONS[<tab>WORDS], a desktop key a row by its actions' names in the sway config (# action:); home.py help says the keys they have now
     printf '%s\n' \

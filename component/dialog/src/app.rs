@@ -204,7 +204,9 @@ impl App {
         let answers = self.answers();
         // a place says what its words search (v0.169): search notes or ask
         match &self.view {
-            View::Apps | View::Help | View::Dest(_) | View::Section(_) | View::Folder(..) | View::Connections | View::Models if self.cfg.title.is_none() => {
+            View::Apps | View::Help | View::HelpPart(_) | View::Dest(_) | View::Section(_) | View::Folder(..) | View::Connections | View::Models
+                if self.cfg.title.is_none() =>
+            {
                 // a page a row opens says its own name (bar / minimized windows: search minimized windows)
                 let title = self.subpage_title().unwrap_or_else(|| self.title());
                 if answers {
@@ -245,8 +247,8 @@ pub fn ai_access() -> &'static str {
 
 /// Steps this machine counts as risky whatever their provider says (the hint is the provider's word,
 /// the risk is decided here): a saved password gone, a window closed with its work, a layout written
-/// over, a new device trusted.
-pub const LOCAL_RISK: [&str; 3] = ["wifi_forget", "window_close", "bluetooth_pair"];
+/// over, a new device trusted, a printer added (a person's step: no model may add one, and the person is asked).
+pub const LOCAL_RISK: [&str; 4] = ["wifi_forget", "window_close", "bluetooth_pair", "printers_add"];
 
 /// Steps a person's own pick runs with no question, though their provider asks for a person's grant: a network
 /// or a device connected or let go, a radio's power, a drive mounted, opened or ejected, a network drive
@@ -394,10 +396,10 @@ const WORKSPACE_SAYS: [&str; 13] = [
 /// Settings: 16 pages in four groups (#a6-home-redesign, line 136): a section each, or several on one page
 /// (settings_tree), then spark, which was connections. Each page by its first section's label.
 pub const SETTINGS: [(&str, &str, &str); 16] = [
-    ("theme", "theme", "palette, wallpaper and text"),
+    ("theme", "theme", "palette, wallpaper, text"),
     ("display", "display", "screens, brightness, idle and lock"),
     ("bar", "bar", "the status bar"),
-    ("home", "home dialog", "apps, search and ask"),
+    ("home", "home dialog", "apps, search, ask"),
     ("wifi", "wi-fi", "networks"),
     ("bluetooth", "bluetooth", "devices nearby"),
     ("wired", "network", "wired, vpn, firewall"),
@@ -411,7 +413,7 @@ pub const SETTINGS: [(&str, &str, &str); 16] = [
     // the clock's settings and the language on one page (the owner, 2026-12-24: "Why so many levels and the empty
     // screen?"), the page the Calendar's time row opens too
     ("clock", "time & language", "time zone, time format, language"),
-    ("connections", "spark", "tools, the model and talk"),
+    ("connections", "spark", "model, tools, talk"),
 ];
 
 /// The sections whose rows are the person's own (A2): the keyring's entries, the accounts and the clipboard's history
@@ -604,11 +606,22 @@ pub fn verb_of(tool: &str) -> &'static str {
         "start" | "run" => "Start",
         "site" => "Open",
         "scan" => "Find",
+        "publish" => "Publish",
         _ => "Use",
     }
 }
 
 /// A step's words before the person's language: the provider's own, else its verb; a page shown is "view".
+/// One of wallpaper's screens, a row that is only a picture to see: Enter views it, and F3 says nothing more.
+pub(crate) fn wall_screen(r: &model::Row) -> bool {
+    r.id.starts_with("theme:art:") && r.page.is_some() && r.tool.is_none() && r.children.is_none()
+}
+
+/// A step that shows its row's page (a window's, a saved layout's, a volume's): its key is F3, as a page's is.
+pub(crate) fn view_step(call: &Call) -> bool {
+    call.said.as_deref() == Some("view") && call.children.is_some()
+}
+
 fn step_verb(call: &Call) -> String {
     if call.name.ends_with("_preview") {
         "view".to_string()
@@ -894,6 +907,9 @@ pub enum View {
     Home,
     Apps,
     Help,
+    /// A part of help opened as a list (group six): a group of tasks, problems, keys, mouse and touch or voice, by its
+    /// English name.
+    HelpPart(String),
     /// The clone's README, read by help itself (#a4-help): its lines, as text.
     Readme,
     Conversation,
@@ -1196,9 +1212,11 @@ pub enum Item {
     /// A row of help that opens a page (#a4-help): its index among help::opens(), its words as drawn, and its key where
     /// the task is one key (#a4-help-rework).
     HelpGo(usize, String, String),
-    /// This page's row to all of its keys (#a4-help-rework): the subject's English name, and its words as drawn.
-    HelpAll(String, String),
     Model(usize),
+    /// A part of help, a row that opens it as a list (group six): its English name.
+    HelpPart(String),
+    /// A fact: a name and its value, nothing to set (help's "voice | not set up").
+    Fact(String, String),
     /// A muted line under a page's title.
     Note(String),
     /// A destination of the home.
@@ -1268,6 +1286,8 @@ pub struct App {
     pub values_row: Option<(usize, model::Row)>,
     /// The folder a list of values was opened from, its uri and its rows: the level above the list.
     pub values_from: Option<(String, Rows)>,
+    /// The title of each page left for a page under it, by its uri: the path line's parent (group five).
+    pub folder_titles: std::collections::HashMap<String, String>,
     /// The heading shown alone in the workspace place (the dialog design notes).
     pub ws_filter: Option<String>,
     /// Plus is picking a file: the view to go back to and how deep the stack was.
@@ -1359,6 +1379,8 @@ pub struct App {
     /// Every model spark lists: (name, serving | downloaded | -).
     pub models: Vec<(String, String)>,
     pub model_name: Option<String>,
+    /// Each model's size, the memory it takes and its score, by its name, as `spark model list --porcelain` says them.
+    pub model_info: std::collections::HashMap<String, [String; 3]>,
     /// Where the model runs: None this computer, else the spark server's address (`spark client`).
     pub server: Option<String>,
     pub voice_on: bool,
@@ -1409,6 +1431,9 @@ pub struct App {
     pub pane_wide: bool,
     /// The window holds two panes of files and the lit file's page beside them (scene::wide3).
     pub wide3: bool,
+    /// The window holds full screen's two columns, a turned screen's (scene::columns::count): files shows the lit
+    /// item's sheet beside the list by itself (group six).
+    pub tall2: bool,
     /// The families a typeface's specimen was asked for, each with the width of its letters in this window's text;
     /// none where no font here is the family's own, and the value is its word. main.rs fills it.
     pub faces: std::collections::HashMap<String, Option<f64>>,
@@ -1664,6 +1689,7 @@ impl App {
             frame: 0,
             glyphs: crate::glyphs::STONE,
             models: vec![],
+            model_info: std::collections::HashMap::new(),
             model_name: None,
             server: None,
             voice_on: false,
@@ -1692,6 +1718,7 @@ impl App {
             wide: false,
             pane_wide: false,
             wide3: false,
+            tall2: false,
             faces: Default::default(),
             files_pane_wide: false,
             preview: None,
@@ -1715,6 +1742,7 @@ impl App {
             behind: None,
             values_row: None,
             values_from: None,
+            folder_titles: Default::default(),
             ws_filter: None,
             hits: vec![],
             hits_for: String::new(),
@@ -2911,7 +2939,9 @@ impl App {
             // speed under its ip address (the UI/UX manager, 2026-12-25)
             // and an action dimmed in place stands where it does when it works: clear all with no history (the designer)
             let named = |it: &Item| matches!(it, Item::Row(_, r) if matches!(self.providers[p].rows.rows[*r].kind, Some(crate::row_kind::RowKind::Fact | crate::row_kind::RowKind::Does)));
-            if matches!(rows.get(last + 1), Some(Item::Row(..))) && !rows[last + 1..].iter().all(named) {
+            // nor does the line right under a switch, which is the switch's own (network discovery's, the designer)
+            let switch = matches!(rows[last], Item::Row(_, r) if self.providers[p].rows.rows[r].switch.is_some());
+            if matches!(rows.get(last + 1), Some(Item::Row(..))) && !rows[last + 1..].iter().all(named) && !switch {
                 rows.insert(last + 1, Item::Blank);
             }
         }
@@ -2943,7 +2973,7 @@ impl App {
 
     /// The workspace place (the dialog design notes): the windows under their workspaces, then the layouts, then a menu's
     /// rows. A heading shown alone keeps its rows alone.
-    fn workspace_rows(&self, out: &mut Vec<Item>) {
+    pub(crate) fn workspace_rows(&self, out: &mut Vec<Item>) {
         let secs = self.dest_sections(WORKSPACE_DEST);
         let mut heading: Option<&str> = None;
         for &p in &secs {
@@ -2956,7 +2986,10 @@ impl App {
                     if !out.is_empty() {
                         out.push(Item::Blank);
                     }
-                    out.push(Item::Heading(g.to_string()));
+                    // a group with no name is air alone, never an empty heading's height (group five)
+                    if !g.is_empty() {
+                        out.push(Item::Heading(g.to_string()));
+                    }
                     heading = Some(g);
                 }
                 out.push(Item::Row(p, i));
@@ -3033,17 +3066,25 @@ impl App {
         if self.key_held() {
             return;
         }
-        if self.view == View::Help {
-            return self.escape();
+        if matches!(&self.view, View::Help | View::HelpPart(_)) {
+            // F1 again leaves help: back to the page it was opened from, past help's own page
+            while matches!(&self.view, View::Help | View::HelpPart(_)) && !self.came_from.is_empty() {
+                self.escape();
+            }
+            return;
         }
+        // help / keys, the page's own first (group six)
         self.go(View::Help);
+        self.go(View::HelpPart("keys".into()));
     }
 
     /// The subject help puts first, by its English name: the page's it was opened from, where that page has keys of
     /// its own.
     fn help_first(&self) -> Option<&'static str> {
         let label = |p: &usize| self.providers.get(*p).map(|x| x.label.as_str()).unwrap_or("");
-        match self.came_from.last()? {
+        // the page under help: F1 opens help / keys over help's own page
+        let from = self.came_from.iter().rev().find(|v| !matches!(v, View::Help | View::HelpPart(_)))?;
+        match from {
             View::Folder(..) if self.notes_floor.is_some() => Some("notes"),
             View::Folder(p, _) | View::Section(p) if label(p) == "files" => Some("files"),
             View::Folder(p, _) | View::Section(p) if label(p) == "display" => Some("display"),
@@ -3055,15 +3096,15 @@ impl App {
         }
     }
 
-    /// Help as one page (#a4-help, its rework): this page's first keys under what it is for, with a row to all of them;
-    /// the tasks by group, each opening its page, with its key where it is one; the checks; voice; the mouse and touch;
-    /// every key by subject, a key whose subject has a page opening it; the README. Typing filters every part at once,
-    /// here, a task by its group's words too, and sends nothing anywhere; a filter that finds nothing says so.
+    /// Help (group six): a short page of its parts, none cut: under common tasks the groups, each with its count, then
+    /// problems, keys, mouse and touch, voice and the readme; Enter opens a part as a list. Typing searches every task
+    /// and key at once, as before, and sends nothing anywhere; a search that finds nothing says so.
     fn help_items(&self, list: &mut Vec<Item>) {
-        use crate::help::{self, Part};
+        use crate::help;
         let tr = spark_theme::lang::tr;
-        let filtering = !self.query().trim().is_empty();
-        let keep = |text: &str| !filtering || self.word_in(text);
+        if self.query().trim().is_empty() {
+            return self.help_items_whole(list);
+        }
         let mut out: Vec<Item> = vec![];
         let part = |out: &mut Vec<Item>, heading: String, items: Vec<Item>| {
             if items.is_empty() {
@@ -3075,139 +3116,152 @@ impl App {
             out.push(Item::Heading(heading));
             out.extend(items);
         };
-        let rows = self.help_rows();
-        let keys_of = |g: &str| -> Vec<Item> {
-            rows.iter()
-                .filter(|(group, w, k)| group == g && keep(&format!("{} {} {}", tr(group), w, k)))
-                .map(|(group, w, k)| Item::Key(w.clone(), k.clone(), help::subject_page(group)))
-                .collect()
-        };
-        let first = self.help_first();
-        // this page: what it is for, its first keys, and a row to all of them. It shrinks before the tasks are pushed
-        // down: its heading, its line, its row to all and a blank take four rows, the first group's heading and two of
-        // its tasks three more, and the keys have what is left, six at most (#a4-help-rework)
-        if let Some(g) = first {
-            let keys = keys_of(g);
-            let shown = if filtering {
-                keys.len()
-            } else {
-                (self.list_room() as usize).saturating_sub(7).min(help::PAGE_KEYS)
-            };
-            let more = keys.len() > shown;
-            let mut items: Vec<Item> = help::purpose(g)
-                .filter(|_| !filtering && !keys.is_empty())
-                .map(|p| Item::Note(tr(p)))
-                .into_iter()
-                .collect();
-            items.extend(keys.into_iter().take(shown));
-            if more {
-                items.push(Item::HelpAll(g.to_string(), tr("all keys of this page")));
-            }
-            part(&mut out, tr(Part::Page.heading()), items);
+        for g in self.help_groups() {
+            part(&mut out, tr(g), self.help_part_rows(g, true));
         }
-        // the tasks, a heading for each group; then the checks
-        let opens = help::opens();
-        let mut groups: Vec<&str> = vec![];
-        for o in opens.iter().filter(|o| o.part == Part::Tasks) {
-            if !groups.contains(&o.group) {
-                groups.push(o.group);
-            }
-        }
-        for g in groups {
-            let items: Vec<Item> = opens
-                .iter()
-                .enumerate()
-                .filter(|(_, o)| o.part == Part::Tasks && o.group == g && keep(&format!("{} {}", tr(g), tr(o.words))))
-                .map(|(i, o)| Item::HelpGo(i, tr(o.words), self.task_key(o.key)))
-                .collect();
-            part(&mut out, tr(g), items);
-        }
-        let checks: Vec<Item> = opens
-            .iter()
-            .enumerate()
-            .filter(|(_, o)| o.part == Part::Trouble && keep(&tr(o.words)))
-            .map(|(i, o)| Item::HelpGo(i, tr(o.words), String::new()))
-            .collect();
-        part(&mut out, tr(Part::Trouble.heading()), checks);
-        // voice: how to start and stop it, where the words go; or one line where it is not set up
-        let voice_items: Vec<Item> = match self.voice_key() {
-            Some(key) => help::voice()
-                .into_iter()
-                .map(|(w, keyed)| (tr(w), if keyed { key.clone() } else { String::new() }))
-                .filter(|(w, k)| keep(&format!("{} {}", w, k)))
-                .map(|(w, k)| Item::Key(w, k, None))
-                .collect(),
-            None => {
-                let line = tr("voice is not set up here (spark-shell on desktop)");
-                if keep(&line) {
-                    vec![Item::Note(line)]
-                } else {
-                    vec![]
+        for k in help::PARTS {
+            let rows = self.help_part_rows(k, true);
+            if k != "keys" {
+                part(&mut out, tr(k), rows);
+            } else if !rows.is_empty() {
+                // the keys come under their subjects' own headings
+                if !out.is_empty() {
+                    out.push(Item::Blank);
                 }
-            }
-        };
-        part(&mut out, tr(Part::Voice.heading()), voice_items);
-        // the mouse and touch, in words
-        let pointer: Vec<Item> = help::pointer()
-            .into_iter()
-            .filter(|(g, w)| keep(&format!("{} {}", tr(g), tr(w))))
-            .map(|(g, w)| Item::Key(tr(w), tr(g), None))
-            .collect();
-        part(&mut out, tr(Part::Pointer.heading()), pointer);
-        // every key by subject, last
-        let mut subjects: Vec<String> = vec![];
-        for (g, _, _) in &rows {
-            if !subjects.contains(g) {
-                subjects.push(g.clone());
+                out.extend(rows);
             }
         }
-        for g in &subjects {
-            part(&mut out, tr(g), keys_of(g));
+        let docs = help::opens().iter().position(|o| o.part == help::Part::Docs);
+        if let Some(i) = docs.filter(|_| self.word_in(&tr("readme"))) {
+            if !out.is_empty() {
+                out.push(Item::Blank);
+            }
+            out.push(self.readme_item(i));
         }
-        if !filtering && self.desktop_keys().is_empty() {
-            part(
-                &mut out,
-                tr("desktop"),
-                vec![Item::Note(tr("the desktop's keys are not set up here (spark-shell on desktop)"))],
-            );
-        }
-        // the README
-        let docs: Vec<Item> = opens
-            .iter()
-            .enumerate()
-            .filter(|(_, o)| o.part == Part::Docs)
-            .map(|(i, o)| {
-                let words = if self.readme_path().is_none() {
-                    tr("the README is not here")
-                } else {
-                    tr(o.words)
-                };
-                (i, words)
-            })
-            .filter(|(_, w)| keep(w))
-            .map(|(i, w)| Item::HelpGo(i, w, String::new()))
-            .collect();
-        part(&mut out, tr(Part::Docs.heading()), docs);
-        if filtering
-            && !out
-                .iter()
-                .any(|it| matches!(it, Item::Key(..) | Item::HelpGo(..) | Item::HelpAll(..) | Item::Note(_)))
-        {
+        if !out.iter().any(|it| matches!(it, Item::Key(..) | Item::HelpGo(..) | Item::Fact(..))) {
             out.push(Item::Note(spark_theme::lang::trf(
                 "help says nothing of that: %s asks spark",
                 &self.help_label(&[HintKey::Ask]),
             )));
         }
-        if !filtering {
-            out.push(Item::Blank);
-            for l in crate::ui::wrap(
-                &tr("change keys: ~/.config/spark-shell/home-keys.json for home, ~/.config/sway/config.d for the desktop"),
-                self.col_w().saturating_sub(8).max(10) as usize,
-            ) {
-                out.push(Item::Text(format!("  {}", l), true));
+        list.extend(out);
+    }
+
+    /// Help's page as it stands with nothing typed: the parent of a part's list.
+    pub(crate) fn help_items_whole(&self, list: &mut Vec<Item>) {
+        use crate::help::{self, Part};
+        list.push(Item::Heading("common tasks".into()));
+        list.extend(self.help_groups().into_iter().map(|g| Item::HelpPart(g.to_string())));
+        list.push(Item::Blank);
+        list.extend(help::PARTS.iter().map(|k| Item::HelpPart(k.to_string())));
+        let docs = help::opens().iter().position(|o| o.part == Part::Docs);
+        list.extend(docs.map(|i| self.readme_item(i)));
+    }
+
+    /// Help's README row: it opens the README; with none beside the program, a fact that says so, as voice's row is
+    /// where voice is not set up (group six, built: no row that says no and still goes somewhere)
+    fn readme_item(&self, i: usize) -> Item {
+        let tr = spark_theme::lang::tr;
+        if self.readme_path().is_none() {
+            Item::Fact(tr("readme"), tr("not available"))
+        } else {
+            Item::HelpGo(i, tr("readme"), String::new())
+        }
+    }
+
+    /// The groups of the common tasks, in their order, by their English names.
+    fn help_groups(&self) -> Vec<&'static str> {
+        let mut groups: Vec<&'static str> = vec![];
+        for o in crate::help::opens().iter().filter(|o| o.part == crate::help::Part::Tasks) {
+            if !groups.contains(&o.group) {
+                groups.push(o.group);
             }
         }
-        list.extend(out);
+        groups
+    }
+
+    /// A part of help as its list opens (group six): a group's tasks, the problems, every key (the page help was
+    /// opened from first), the mouse and touch, voice. Where the desktop's keys or voice are not set up here, a fact
+    /// says so. `searched` keeps only what the words typed find.
+    pub(crate) fn help_part_rows(&self, k: &str, searched: bool) -> Vec<Item> {
+        use crate::help::{self, Part};
+        let tr = spark_theme::lang::tr;
+        let keep = |text: &str| !searched || self.query().trim().is_empty() || self.word_in(text);
+        let opens = help::opens();
+        match k {
+            "problems" => opens
+                .iter()
+                .enumerate()
+                .filter(|(_, o)| o.part == Part::Trouble && keep(&tr(o.words)))
+                .map(|(i, o)| Item::HelpGo(i, tr(o.words), String::new()))
+                .collect(),
+            "keys" => {
+                let rows = self.help_rows();
+                let mut subjects: Vec<String> = self.help_first().map(str::to_string).into_iter().collect();
+                for (g, _, _) in &rows {
+                    if !subjects.contains(g) {
+                        subjects.push(g.clone());
+                    }
+                }
+                let mut out = vec![];
+                for g in &subjects {
+                    let keys: Vec<Item> = rows
+                        .iter()
+                        .filter(|(group, w, key)| group == g && keep(&format!("{} {} {}", tr(group), w, key)))
+                        .map(|(group, w, key)| Item::Key(w.clone(), key.clone(), help::subject_page(group)))
+                        .collect();
+                    if keys.is_empty() {
+                        continue;
+                    }
+                    if !out.is_empty() {
+                        out.push(Item::Blank);
+                    }
+                    out.push(Item::Heading(tr(g)));
+                    out.extend(keys);
+                }
+                if self.desktop_keys().is_empty() && keep(&tr("desktop keys")) {
+                    if !out.is_empty() {
+                        out.push(Item::Blank);
+                    }
+                    out.push(Item::Fact(tr("desktop keys"), spark_theme::lang::trc("keys", "not set up")));
+                }
+                out
+            }
+            "mouse and touch" => help::pointer()
+                .into_iter()
+                .filter(|(g, w)| keep(&format!("{} {}", tr(g), tr(w))))
+                .map(|(g, w)| Item::Key(tr(w), tr(g), None))
+                .collect(),
+            "voice" => match self.voice_key() {
+                Some(key) => help::voice()
+                    .into_iter()
+                    .map(|(w, keyed)| (tr(w), if keyed { key.clone() } else { String::new() }))
+                    .filter(|(w, key)| keep(&format!("{} {}", w, key)))
+                    .map(|(w, key)| Item::Key(w, key, None))
+                    .collect(),
+                None if keep(&tr("voice")) => vec![Item::Fact(tr("voice"), spark_theme::lang::trc("voice", "not set up"))],
+                None => vec![],
+            },
+            group => opens
+                .iter()
+                .enumerate()
+                .filter(|(_, o)| o.part == Part::Tasks && o.group == group && keep(&format!("{} {}", tr(group), tr(o.words))))
+                .map(|(i, o)| Item::HelpGo(i, tr(o.words), self.task_key(o.key)))
+                .collect(),
+        }
+    }
+
+    /// How many rows a part of help opens to: its tasks, its keys; none where it holds only a fact.
+    pub fn help_part_count(&self, k: &str) -> Option<usize> {
+        if k == "keys" {
+            return Some(self.shortcuts());
+        }
+        let n = self
+            .help_part_rows(k, false)
+            .iter()
+            .filter(|it| matches!(it, Item::Key(..) | Item::HelpGo(..)))
+            .count();
+        (n > 0).then_some(n)
     }
 
     /// The key that talks, where voice is set up here: the about provider's voice row carries it only then.
@@ -3232,19 +3286,6 @@ impl App {
                 .map(|k| if k.is_empty() { spark_theme::lang::tr("not bound") } else { k })
                 .unwrap_or_default(),
             Some(Keyed::Voice) => self.voice_key().unwrap_or_default(),
-        }
-    }
-
-    /// Help's own jump (#a4-help-rework): the first row under the last heading of these words lit, so a part of help
-    /// further down comes into view (all of this page's keys; voice).
-    fn help_jump(&mut self, heading: &str) {
-        let items = self.items();
-        let Some(h) = items.iter().rposition(|it| matches!(it, Item::Heading(t) if t == heading)) else {
-            return;
-        };
-        if items[h..].iter().any(|it| self.pickable_item(it)) {
-            self.sel = items[..h].iter().filter(|it| self.pickable_item(it)).count();
-            self.in_list = true;
         }
     }
 
@@ -3277,7 +3318,7 @@ impl App {
             );
         };
         match go {
-            Go::Voice => self.help_jump(&spark_theme::lang::tr("voice")),
+            Go::Voice => self.go(View::HelpPart("voice".into())),
             Go::Apps => self.go(View::Apps),
             Go::Calendar => self.go(View::Dest(CALENDAR_DEST)),
             Go::Windows => match section("window") {
@@ -3302,7 +3343,15 @@ impl App {
                     self.readme = crate::help::readme_lines(&bytes);
                     self.go(View::Readme);
                 }
-                None => self.reply(Mark::Note, &spark_theme::lang::tr("the README is not here")),
+                None => self.reply(
+                    Mark::Note,
+                    &format!(
+                        "{}{}{}",
+                        spark_theme::lang::tr("readme"),
+                        crate::ui::SEP,
+                        spark_theme::lang::tr("not available")
+                    ),
+                ),
             },
         }
     }
@@ -3423,17 +3472,115 @@ impl App {
         list.push(Item::Dest(HELP_DEST));
     }
 
-    /// The content area's items: conversation turns or the current native view.
-    /// Whether the ask row stands in the list: words typed in a view that searches by them, a model that answers,
-    /// and nothing else waiting on the prompt (the dialog design notes).
+    /// spark's page (group six): the model a pick, answers a switch, where spark runs and the tools as facts; a gap,
+    /// then home's model chip and talk. A section that stopped keeps its own row, with why (#146).
+    pub(crate) fn connections_items(&self, list: &mut Vec<Item>) {
+        // spark's page (group six): the model a pick, answers a switch, where spark runs and the tools as facts;
+        // a gap, then home's model chip and talk. A section that stopped keeps its own row, with why (#146)
+        list.push(Item::OpenModels);
+        list.push(Item::ModelOpt);
+        if !self.spark_missing() {
+            list.push(Item::Conn(0));
+        }
+        list.push(Item::Conn(1));
+        for p in self
+            .providers
+            .iter()
+            .enumerate()
+            .filter(|(i, p)| Some(*i) != self.about_idx && p.dead.is_some())
+            .map(|(_, p)| p)
+        {
+            list.push(Item::Text(
+                spark_theme::lang::fill(
+                    &spark_theme::lang::tr("%s stopped: %s"),
+                    &[&spark_theme::lang::tr(&section_name(&p.label)), p.dead.as_deref().unwrap_or_default()],
+                ),
+                false,
+            ));
+        }
+        list.push(Item::Blank);
+        // home's model chip, on spark's page since the 16 pages (line 142)
+        for (p, prov) in self.providers.iter().enumerate().filter(|(_, x)| x.dead.is_none()) {
+            for (i, r) in prov.rows.rows.iter().enumerate() {
+                if crate::settings_tree::moved(&r.id) == Some("connections") {
+                    list.push(Item::Row(p, i));
+                }
+            }
+        }
+        if self.cfg.talk {
+            list.push(Item::TalkOpt);
+        }
+    }
+
+    /// The model pick's list (group six): the installed models first, the one in use checked, each with its size;
+    /// then the ones not downloaded, smallest first, under their heading, dimmed and taking no Enter.
+    pub(crate) fn models_items(&self, list: &mut Vec<Item>) {
+        let size = |i: &usize| {
+            self.model_info
+                .get(&self.models[*i].0)
+                .and_then(|f| f[0].parse::<f64>().ok())
+                .unwrap_or(f64::MAX)
+        };
+        let here: Vec<usize> = (0..self.models.len()).filter(|i| self.models[*i].1 != "-").collect();
+        let mut rest: Vec<usize> = (0..self.models.len()).filter(|i| self.models[*i].1 == "-").collect();
+        rest.sort_by(|a, b| size(a).total_cmp(&size(b)));
+        list.extend(here.into_iter().map(Item::Model));
+        if !rest.is_empty() {
+            list.push(Item::Blank);
+            list.push(Item::Heading("not downloaded".into()));
+            list.extend(rest.into_iter().map(Item::Model));
+        }
+    }
+
+    /// A model's line in the pane (group six): its size, the memory it takes and its score, as spark lists them.
+    pub fn model_line(&self, name: &str) -> Option<String> {
+        let f = self.model_info.get(name)?;
+        let num = spark_theme::lang::num;
+        let trf = spark_theme::lang::trf;
+        Some([trf("%s gb", &num(&f[0])), trf("%s gb memory", &num(&f[1])), trf("score %s", &f[2])].join(crate::ui::SEP))
+    }
+
+    /// The tools spark-shell gives, every running section's: spark's page's fact.
+    pub fn tool_count(&self) -> usize {
+        self.providers
+            .iter()
+            .enumerate()
+            .filter(|(i, p)| Some(*i) != self.about_idx && p.dead.is_none())
+            .map(|(_, p)| p.tools.len())
+            .sum()
+    }
+
+    /// Whether spark is not installed here, as home's provider reads it: its model chip a fact that needs spark, no
+    /// switch. spark-shell works without it; spark's page then says so row by row and offers nothing to set.
+    pub fn spark_missing(&self) -> bool {
+        self.providers
+            .iter()
+            .filter(|p| p.label == "home")
+            .flat_map(|p| p.rows.rows.iter())
+            .any(|r| r.id == "home:row:model" && r.switch.is_none())
+    }
+
+    /// Why spark's page offers answers as a fact, not a switch: no spark here, or no AI on this account (accounts).
+    pub fn answers_why(&self) -> Option<&'static str> {
+        if self.spark_missing() {
+            Some("needs spark")
+        } else if ai_access() == "off" {
+            Some("no AI on this account")
+        } else {
+            None
+        }
+    }
+
     /// Whether spark can be asked now: a model, on, and the dialog's model control not turned off.
     pub fn spark_ready(&self) -> bool {
         self.cfg.model && self.model_on && self.model_name.is_some()
     }
 
+    /// Whether the ask row stands in the list: words typed in a view that searches by them, a model that answers,
+    /// and nothing else waiting on the prompt (the dialog design notes).
     pub fn ask_row(&self) -> bool {
         let searching_view = match &self.view {
-            View::Home | View::Dest(_) | View::Section(_) | View::Found(..) | View::Help => true,
+            View::Home | View::Dest(_) | View::Section(_) | View::Found(..) | View::Help | View::HelpPart(_) => true,
             View::Folder(..) => !self.files_page_open(),
             View::Apps => matches!(self.apps.page, crate::apps::Page::List | crate::apps::Page::Hidden),
             _ => false,
@@ -3455,6 +3602,7 @@ impl App {
             && self.pending.is_none()
     }
 
+    /// The content area's items: conversation turns or the current native view.
     pub fn items(&self) -> Vec<Item> {
         // a question is a page of choices (the dialog design notes, v0.127): the step's line as the heading, one note,
         // the verb's row and keep working; it takes the whole list, whatever the view
@@ -3512,33 +3660,7 @@ impl App {
         let mut list = vec![];
         match &self.view {
             View::Apps => {}
-            View::Models => {
-                // asking comes first: a model answers, or off and nothing is asked; the switch says so alone (line 076)
-                list.push(Item::ModelOpt);
-                list.push(Item::Blank);
-                if let Some(name) = &self.model_name {
-                    if cells(name) > self.col_w().saturating_sub(12) as usize {
-                        list.push(Item::Heading(spark_theme::lang::tr("current model")));
-                        self.text(&mut list, name, true);
-                        list.push(Item::Blank);
-                    }
-                }
-                list.push(Item::Heading(spark_theme::lang::tr("where it runs")));
-                list.push(Item::Conn(0));
-                list.push(Item::Conn(1));
-                list.push(Item::Blank);
-                list.push(Item::Heading("models".into()));
-                for i in 0..self.models.len() {
-                    list.push(Item::Model(i));
-                }
-                list.push(Item::Blank);
-                let who = if self.server.is_some() {
-                    spark_theme::lang::tr("everyone who uses that server")
-                } else {
-                    spark_theme::lang::tr("every client of this computer's spark")
-                };
-                self.text(&mut list, &format!("a change restarts the model for {}.", who), true);
-            }
+            View::Models => self.models_items(&mut list),
             View::Talk => {
                 list.push(Item::TalkOpt);
                 list.push(Item::Blank);
@@ -3548,52 +3670,11 @@ impl App {
                     self.text(&mut list, &spark_theme::lang::tr("spark's voice is off: spark voice clear turns it on."), true);
                 }
             }
-            View::Connections => {
-                // what is true of them all, said once; their names as Settings writes them; a row only for one that
-                // stopped, with why (#146)
-                list.push(Item::Heading("tools".into()));
-                let tools: Vec<&Provider> = self
-                    .providers
-                    .iter()
-                    .enumerate()
-                    .filter(|(i, _)| Some(*i) != self.about_idx)
-                    .map(|(_, p)| p)
-                    .collect();
-                let running: Vec<String> = tools
-                    .iter()
-                    .filter(|p| p.dead.is_none())
-                    .map(|p| spark_theme::lang::tr(&section_name(&p.label)))
-                    .collect();
-                let n: usize = tools.iter().filter(|p| p.dead.is_none()).map(|p| p.tools.len()).sum();
-                list.push(Item::Text(
-                    spark_theme::lang::trf("%s tools \u{b7} this computer, from spark-shell", &n.to_string()),
-                    false,
-                ));
-                self.text(&mut list, &running.join(", "), true);
-                for p in tools.iter().filter(|p| p.dead.is_some()) {
-                    list.push(Item::Text(
-                        spark_theme::lang::fill(
-                            &spark_theme::lang::tr("%s stopped: %s"),
-                            &[&spark_theme::lang::tr(&section_name(&p.label)), p.dead.as_deref().unwrap_or_default()],
-                        ),
-                        false,
-                    ));
-                }
-                list.push(Item::Blank);
-                list.push(Item::Heading("model".into()));
-                list.push(Item::OpenModels);
-                // home's model and talk rows, on spark's page since the 16 pages (line 142)
-                for (p, prov) in self.providers.iter().enumerate().filter(|(_, x)| x.dead.is_none()) {
-                    for (i, r) in prov.rows.rows.iter().enumerate() {
-                        if crate::settings_tree::moved(&r.id) == Some("connections") {
-                            list.push(Item::Row(p, i));
-                        }
-                    }
-                }
-            }
+            View::Connections => self.connections_items(&mut list),
             View::Conversation | View::Preview => {}
             View::About => self.about_items(&mut list),
             View::Help => self.help_items(&mut list),
+            View::HelpPart(k) => list.extend(self.help_part_rows(k, true)),
             View::Readme => self.readme_items(&mut list),
             View::Steps(p) => {
                 // a window's page, a layout's, a program's: what it is above its steps, as an app's details have it
@@ -3664,14 +3745,13 @@ impl App {
                 }
             }
             View::Dest(d) if *d == CALENDAR_DEST => {
-                // the months are drawn above; under them the time first (the owner, 2026-12-23: it stood buried under the
-                // reminders and the timers), then the reminders, the timers and the stopwatch (v0.169)
+                // the months are drawn above; under them the reminders, then the timers and the stopwatch, then the time,
+                // the last row (group six: the page opens on the first reminder)
                 let time = self.dest_sections(*d).into_iter().find_map(|p| {
                     let rows = &self.providers[p].rows.rows;
                     let i = rows.iter().position(|r| r.id == "clock:settings")?;
                     (self.query().is_empty() || self.matches(p, &rows[i])).then_some(Item::Row(p, i))
                 });
-                list.extend(time.clone());
                 for p in self.dest_sections(*d) {
                     let mut rows = vec![];
                     self.section_rows(p, &mut rows, false);
@@ -3686,6 +3766,12 @@ impl App {
                         list.push(Item::Blank);
                     }
                     list.extend(rows);
+                }
+                if let Some(time) = time {
+                    if !list.is_empty() {
+                        list.push(Item::Blank);
+                    }
+                    list.push(time);
                 }
             }
             View::Dest(d) if *d == WORKSPACE_DEST => self.workspace_rows(&mut list),
@@ -3837,13 +3923,38 @@ impl App {
                     continue;
                 }
             }
-            if i + 1 == rows.rows.len() && i > 0 && r.tool.is_none() && r.children.is_none() && r.page.is_none() && r.step.is_none() && r.switch.is_none() {
-                list.push(Item::Blank); // the summary at the end stands apart; a setting is no summary
+            // the summary at the end stands apart; a setting is no summary, nor the line right under a switch, which is
+            // the switch's own (network discovery's, the designer 2026-12-25)
+            if i + 1 == rows.rows.len()
+                && i > 0
+                && r.tool.is_none()
+                && r.children.is_none()
+                && r.page.is_none()
+                && r.step.is_none()
+                && r.switch.is_none()
+                && rows.rows[i - 1].switch.is_none()
+            {
+                list.push(Item::Blank);
             }
             // the trash is a place of its own, not a folder of your home: it stands apart, last
             if counted && r.id == "files:trash" {
                 trash = Some(i);
                 continue;
+            }
+            // the line right under a switch is the switch's own: the air comes after it (network discovery's, the designer
+            // 2026-12-25), where no group's air does
+            let line = |j: usize| {
+                let q = &rows.rows[j];
+                j > 0
+                    && rows.rows[j - 1].switch.is_some()
+                    && q.tool.is_none()
+                    && q.switch.is_none()
+                    && q.step.is_none()
+                    && q.children.is_none()
+                    && q.page.is_none()
+            };
+            if i > 0 && line(i - 1) && rows.rows[i - 1].group == r.group && shown(&rows.rows[i - 1]) {
+                list.push(Item::Blank);
             }
             // a group starts under its heading, with air above it, as in a section. Your home's own rows need none:
             // the location line says where they are
@@ -3910,8 +4021,13 @@ impl App {
         // a setting under a heading ends with its heading, so two of one name read apart ("place", minimized windows)
         // (a row named by its own group stands under no heading: the bar's place)
         let row = prov.rows.rows.get(*r)?;
+        // in the person's language, as the heading is drawn: a group the provider said already stays as it is
         let heading = row.group.clone().filter(|g| !g.is_empty() && *g != row.text);
-        Some(heading.unwrap_or_else(|| section_name(&prov.label).to_lowercase()))
+        Some(match heading {
+            Some(g) if spark_theme::lang::is_said(&g) => g,
+            Some(g) => spark_theme::lang::tr(&g),
+            None => spark_theme::lang::trc("setting", &section_name(&prov.label)).to_lowercase(),
+        })
     }
 
     /// A view that searches its own rows by the words typed, where those words may mean something elsewhere (#250):
@@ -3919,7 +4035,7 @@ impl App {
     /// a pick for a step, a file to attach, a question and the commands spark put in the box search nothing.
     fn elsewhere_view(&self) -> bool {
         let view = match &self.view {
-            View::Dest(_) | View::Section(_) | View::Help => true,
+            View::Dest(_) | View::Section(_) | View::Help | View::HelpPart(_) => true,
             View::Folder(..) => !self.files_page_open(),
             View::Apps => matches!(self.apps.page, crate::apps::Page::List | crate::apps::Page::Hidden),
             _ => false,
@@ -4464,7 +4580,8 @@ impl App {
             .chain(self.folder.iter().filter(|(p, _, _)| mine(*p)).flat_map(|(_, _, rows)| rows.rows.iter()))
             .chain(self.providers.get(step.prov).into_iter().flat_map(|p| p.rows.rows.iter()))
             .collect();
-        if let Some(q) = crate::question::of(&step.call, &rows) {
+        let page = self.folder.as_ref().filter(|(p, _, _)| mine(*p)).map(|(_, _, r)| r.title.as_str());
+        if let Some(q) = crate::question::of_on(&step.call, &rows, page) {
             return q;
         }
         let line = rows
@@ -4529,19 +4646,13 @@ impl App {
                 .map(Self::pickable)
                 .unwrap_or(false),
             Item::Model(i) => self.models.get(*i).map(|(_, s)| s == "serving" || s == "downloaded").unwrap_or(false),
-            Item::TalkOpt => self.voice_on,
-            Item::ModelOpt | Item::Question(_) | Item::QuestionOther | Item::Key(..) | Item::HelpGo(..) | Item::HelpAll(..) => true,
+            Item::TalkOpt => self.voice_on && !self.spark_missing(),
+            Item::ModelOpt => self.answers_why().is_none(),
+            Item::OpenModels => !self.spark_missing(),
+            Item::Question(_) | Item::QuestionOther | Item::Key(..) | Item::HelpGo(..) | Item::HelpPart(_) => true,
             Item::Planned(_) | Item::PlanUndo | Item::Sub(_) => true,
             Item::Hit(i) => self.hits.get(*i).is_some_and(|(_, r)| Self::pickable(r)),
-            Item::Dest(_)
-            | Item::Setting(_)
-            | Item::Below(_)
-            | Item::OpenModels
-            | Item::StepOf(_)
-            | Item::Step(..)
-            | Item::Here
-            | Item::More(..)
-            | Item::Ask => true,
+            Item::Dest(_) | Item::Setting(_) | Item::Below(_) | Item::StepOf(_) | Item::Step(..) | Item::Here | Item::More(..) | Item::Ask => true,
             Item::Calc(crate::calc::Calc::Answer(_)) => true,
             _ => false,
         }
@@ -4585,7 +4696,8 @@ impl App {
             Item::Setting(i) => Some(spark_theme::lang::trc("setting", SETTINGS[*i].1)),
             Item::Below(p) => Some(spark_theme::lang::trc("setting", &section_name(&self.providers[*p].label))),
             Item::Sub(s) => Some(s.name(self)),
-            Item::Key(words, ..) | Item::HelpGo(_, words, _) | Item::HelpAll(_, words) => Some(words.clone()),
+            Item::Key(words, ..) | Item::HelpGo(_, words, _) => Some(words.clone()),
+            Item::HelpPart(k) => Some(spark_theme::lang::tr(k)),
             _ => None,
         }
         .map(|n| n.to_lowercase())
@@ -4785,13 +4897,18 @@ impl App {
                             "{}{}{}",
                             spark_theme::lang::tr("no windows open"),
                             sep,
-                            count(layouts.len(), "%s layout", "%s layouts")
+                            spark_theme::lang::trnc("workspaces", layouts.len() as u64, "%s layout", "%s layouts")
                         )
                     })
                 } else if layouts.is_empty() {
                     None
                 } else {
-                    Some(format!("{}{}{}", count(layouts.len(), "%s layout", "%s layouts"), sep, layouts.join(", ")))
+                    Some(format!(
+                        "{}{}{}",
+                        spark_theme::lang::trnc("workspaces", layouts.len() as u64, "%s layout", "%s layouts"),
+                        sep,
+                        layouts.join(", ")
+                    ))
                 };
             }
             _ => return None,
@@ -4871,10 +4988,11 @@ impl App {
     }
 
     /// A view that keeps a row lit at its empty line (v0.190): home, and every place that is a list, so Enter acts the
-    /// moment it opens, as Spotlight, KRunner, GNOME Settings and the Start menu do. Not the talk or a preview, nor a
-    /// theme's pages, whose Enter takes the row the picture is of with no row lit (v0.172).
+    /// moment it opens, as Spotlight, KRunner, GNOME Settings and the Start menu do. Not the talk or a preview. A theme's
+    /// pages light their row too (group five): the root its gallery, a work's page its first row, apply or, on the theme
+    /// worn, terminal palette; the key row says the lit row's own word (v0.172 lit none and said apply).
     fn rests(&self) -> bool {
-        !matches!(self.view, View::Conversation | View::Preview) && crate::appearance::candidate(self).is_none() && !self.files.pane && !self.apps.pane
+        !matches!(self.view, View::Conversation | View::Preview) && !self.files.pane && !self.apps.pane
     }
 
     /// The layout in pixels keeps a row lit, at home and in a place, while the line is empty and holds the keys, as
@@ -4904,7 +5022,24 @@ impl App {
     /// The row a page opens on, among its picks: storage on its first plugged-in drive (the first row that ejects),
     /// else on its first row, the system disk (page-changes storage 4); every other page on its first row.
     pub(crate) fn opens_on(&self) -> usize {
+        let named = match &self.view {
+            View::Section(p) => self.providers.get(*p).map(|x| &x.rows),
+            View::Folder(p, uri) => self.folder.as_ref().filter(|(q, u, _)| q == p && u == uri).map(|(_, _, r)| r),
+            _ => None,
+        }
+        .and_then(|r| r.opens_on.clone());
+        if let Some(i) = named.and_then(|id| self.picks().iter().position(|it| self.row_ref(it).is_some_and(|r| r.id == id))) {
+            return i;
+        }
         let View::Section(p) = self.view else { return 0 };
+        // display on its main screen pick, under the picture of the screens (group five)
+        if self.providers.get(p).is_some_and(|x| x.label == "display") {
+            return self
+                .picks()
+                .iter()
+                .position(|it| matches!(it, Item::Row(q, r) if self.providers[*q].rows.rows[*r].id == "display:main"))
+                .unwrap_or(0);
+        }
         if self.providers.get(p).is_none_or(|x| x.label != "storage") {
             return 0;
         }
@@ -4912,6 +5047,35 @@ impl App {
             .iter()
             .position(|it| matches!(it, Item::Row(q, r) if self.providers[*q].rows.rows[*r].more.iter().any(|m| m.name == "storage_eject")))
             .unwrap_or(0)
+    }
+
+    /// The row a folder page opens on, once, as its rows land (group five): the gallery on the theme in use, your
+    /// themes on the first theme of yours. Every other folder keeps its first row.
+    pub fn folder_opens_on(&mut self) {
+        let View::Folder(_, uri) = &self.view else { return };
+        if self.in_list || self.sel != 0 {
+            return;
+        }
+        let yours = uri == "spark-shell://theme/rows/yours";
+        // a window's page on its workspace, so the pane holds the workspaces at full screen
+        let window = uri.starts_with("spark-shell://window/rows/window/");
+        if !yours && !window && !crate::appearance::gallery(&self.view) {
+            return;
+        }
+        let picks = self.picks();
+        let want = |r: &model::Row| {
+            if yours {
+                r.id.starts_with("theme:entry:")
+            } else if window {
+                r.id == "window:page:workspace"
+            } else {
+                r.sign == "dot"
+            }
+        };
+        if let Some(i) = picks.iter().position(|it| self.row_ref(it).is_some_and(want)) {
+            self.sel = i;
+            self.in_list = true;
+        }
     }
 
     /// The first row that can be lit shows with the page at its top. A page of facts taller than the window (about)
@@ -5035,6 +5199,22 @@ impl App {
     }
 
     /// The lit row is a file with a page of its own: Space can show it (#120).
+    /// The lit row's step that shows its page, said "view" with a page behind it: the provider and the page.
+    pub(crate) fn lit_view_step(&self) -> Option<(usize, String)> {
+        if !self.in_list {
+            return None;
+        }
+        let it = self.picks().get(self.sel)?.clone();
+        let p = self.prov_of(&it)?;
+        let r = self.row_ref(&it)?;
+        r.tool
+            .iter()
+            .chain(r.more.iter())
+            .find(|c| view_step(c))
+            .and_then(|c| c.children.clone())
+            .map(|u| (p, u))
+    }
+
     fn lit_has_page(&self) -> bool {
         self.in_list && self.picks().get(self.sel).and_then(|it| self.row_ref(it)).is_some_and(|r| r.page.is_some())
     }
@@ -5185,6 +5365,12 @@ impl App {
         if free && !self.files_page_open() && self.lit_has_page() && self.open_preview() {
             return;
         }
+        // a row whose page is one of its steps (a window's, a saved layout's, a volume's: group five): F3 opens it
+        if free && !self.files_page_open() {
+            if let Some((p, uri)) = self.lit_view_step() {
+                return self.open_children(p, &uri);
+            }
+        }
         if let Some(key) = own {
             return self.prompt_takes(key);
         }
@@ -5270,9 +5456,7 @@ impl App {
             return false;
         }
         let Some(own) = self.cfg.keys.typed(key) else { return false };
-        if self.list_holds_keys()
-            && (matches!(key, Rename | Actions) || self.files_pane_view().is_some() || (key == Open && crate::appearance::terminal_palette(self).is_some()))
-        {
+        if self.list_holds_keys() && (matches!(key, Rename | Actions) || self.files_pane_view().is_some()) {
             return false;
         }
         self.prompt_takes(own);
@@ -5409,37 +5593,32 @@ impl App {
     }
 
     /// The keys that act on the lit row, or the folder on screen: each one says why where it cannot.
-    fn clock_shortcut(&self, key: HintKey) -> Option<(usize, &'static str)> {
+    /// F5 and F6 on the calendar: the new timer and the stopwatch, whose rows carry the keys (group six), not the key row
+    fn clock_shortcut(&self, key: HintKey) -> Option<usize> {
         if !self.is_calendar() || !self.input.is_empty() || self.mode != Mode::Normal {
             return None;
         }
-        let (tool, word) = match key {
-            HintKey::Copy => ("timer_start", "new timer"),
-            HintKey::Move => ("stopwatch_run", "stopwatch"),
+        let tool = match key {
+            HintKey::Copy => "timer_start",
+            HintKey::Move => "stopwatch_run",
             _ => return None,
         };
         self.picks()
             .iter()
             .position(|it| self.row_ref(it).and_then(|r| r.tool.as_ref()).is_some_and(|c| c.name == tool))
-            .map(|n| (n, word))
     }
 
     fn row_key(&mut self, key: HintKey) {
         if self.key_held() {
             return;
         }
-        if let Some((at, _)) = self.clock_shortcut(key) {
+        if let Some(at) = self.clock_shortcut(key) {
             self.sel = at;
             self.in_list = true;
             return self.enter();
         }
-        if key == HintKey::Open {
-            if let Some((p, uri)) = crate::appearance::terminal_palette(self) {
-                return self.open_children(p, &uri);
-            }
-            if self.module_settings_key() {
-                return;
-            }
+        if key == HintKey::Open && self.module_settings_key() {
+            return;
         }
         match key {
             HintKey::Rename => self.rename_key(),
@@ -6480,7 +6659,7 @@ impl App {
         true
     }
 
-    pub(crate) fn go(&mut self, v: View) {
+    pub fn go(&mut self, v: View) {
         // a page of one step or one fact never opens: the settings list does, its row lit (search, the bar, a link)
         if let View::Section(p) = v {
             if let Some(i) = self.alone_setting_of(p) {
@@ -6515,6 +6694,16 @@ impl App {
         if v != View::Conversation && !(matches!(self.view, View::Steps(_)) && matches!(v, View::Folder(..))) {
             self.steps_row = None;
             self.behind = None;
+        }
+        // a page left for a page under it keeps its title: the path line names it as where back goes (group five)
+        // and at full screen its rows stand at the left, the row that opened this page lit (levels.rs)
+        if let (View::Folder(p, uri), Some((_, at, rows))) = (&self.view, &self.folder) {
+            if uri == at && !rows.title.trim().is_empty() {
+                self.folder_titles.insert(uri.clone(), rows.title.clone());
+            }
+            if uri == at && !uri.starts_with(VALUES) && matches!(&v, View::Folder(q, to) if q == p && !to.starts_with(VALUES)) {
+                self.values_from = Some((uri.clone(), rows.clone()));
+            }
         }
         self.came_from.push(self.view.clone());
         self.view = v;
@@ -6977,7 +7166,7 @@ impl App {
         if matches!(
             self.view,
             View::Home | View::Section(_) | View::Dest(_) | View::Folder(..) | View::Found(..) | View::Apps
-        ) || (self.view == View::Help && !matches!(item, Item::Key(..) | Item::HelpGo(..) | Item::HelpAll(..)))
+        ) || (matches!(self.view, View::Help | View::HelpPart(_)) && !matches!(item, Item::Key(..) | Item::HelpGo(..) | Item::HelpPart(_)))
         {
             self.staged = None;
             // a row that makes a new thing from the words keeps them for its step, which takes them (v0.169)
@@ -7068,7 +7257,7 @@ impl App {
                 self.run(step);
             }
             Item::HelpGo(i, ..) => self.help_open(i),
-            Item::HelpAll(group, _) => self.help_jump(&spark_theme::lang::tr(&group)),
+            Item::HelpPart(k) => self.go(View::HelpPart(k)),
             Item::Key(_, _, Some(go)) => self.help_go(go),
             Item::Dest(d) => {
                 let v = self.dest_view(d);
@@ -7094,22 +7283,21 @@ impl App {
             Item::Model(i) => {
                 let (name, state) = self.models[i].clone();
                 if state == "serving" {
-                    return; // the one in use: nothing to change
+                    // the one in use: Enter keeps it and goes back, as on every pick's list
+                    if let Some(v) = self.came_from.pop() {
+                        self.go_back(v);
+                    }
+                    return;
                 }
-                // browsing changed nothing; this is the review: what changes, and for whom
-                let who = match &self.server {
-                    Some(s) => format!("everyone who uses {}", s),
-                    None => spark_theme::lang::tr("every client of this computer's spark").to_string(),
-                };
-                self.reply(
-                    Mark::Note,
-                    &format!(
-                        "Use {} instead of {}? It restarts the model for {}.",
-                        name,
-                        self.model_name.clone().unwrap_or_default(),
-                        who
+                // browsing changed nothing; this is the review: what changes, and for whom (group six's words)
+                let said = match &self.server {
+                    Some(s) => spark_theme::lang::fill(
+                        &spark_theme::lang::tr("use %s instead of %s? the model restarts for everyone on %s"),
+                        &[&name, &self.model_name.clone().unwrap_or_default(), s],
                     ),
-                );
+                    None => spark_theme::lang::trf("use %s? the model restarts for everyone on this computer's spark", &name),
+                };
+                self.reply(Mark::Note, &said);
                 self.stash_draft();
                 self.mode = Mode::Apply(name);
             }
@@ -7135,9 +7323,6 @@ impl App {
                 } else if let Some(call) = row.tool {
                     if call.name == "about_open" {
                         return self.go(View::About);
-                    }
-                    if call.name == "home_talk" && self.cfg.talk {
-                        return self.go(View::Talk); // home's talk row: the dialog's own page (v0.193)
                     }
                     self.pick_step(p, call, &row.text);
                 } else if !row.more.is_empty() {
@@ -9134,9 +9319,18 @@ impl App {
                 }
                 // a list of the provider's own to open (a search's rows): opened as a row's children are
                 if let Some(u) = sc.get("open").and_then(Value::as_str) {
-                    if u.starts_with(&format!("spark-shell://{}/rows/", self.providers[idx].label)) && privacy.text_safe(u) && !u.chars().any(char::is_control)
-                    {
+                    let label = &self.providers[idx].label;
+                    // printing's add: the printer's page, or printing itself (its own section's rows) with a scanner lit
+                    let own = label == "printers" && u == "spark-shell://printers/rows";
+                    if (own || u.starts_with(&format!("spark-shell://{label}/rows/"))) && privacy.text_safe(u) && !u.chars().any(char::is_control) {
                         self.open_children(idx, u);
+                        if let Some(id) = sc.get("lit").and_then(Value::as_str) {
+                            if own && id.starts_with("scanners:row:scanner-") && id.len() <= 8192 && !id.chars().any(char::is_control) {
+                                self.in_list = true;
+                                self.keep_lit = Some(id.to_string());
+                                self.follow_lit();
+                            }
+                        }
                     }
                 }
                 // a picture whose app is home's own view (spark-shell-pictures.desktop): shown here, never through
@@ -9549,17 +9743,17 @@ impl App {
             if names || row.children.is_some() {
                 return true;
             }
-            let own = matches!(it, Item::Row(..)); // a section's own list: home's talk and about are pages of the dialog's
+            let own = matches!(it, Item::Row(..)); // a section's own list: about is a page of the dialog's
             let found = matches!(it, Item::Hit(_)); // a row a search found runs its step or shows its steps, no more
             return match &row.tool {
                 _ if row.pick.is_some() && !found => true,
-                Some(c) => c.pick.is_some() || (own && (c.name == "about_open" || (c.name == "home_talk" && self.cfg.talk))),
+                Some(c) => c.pick.is_some() || (own && c.name == "about_open"),
                 None => !row.more.is_empty() || (row.page.is_some() && !found),
             };
         }
         match it {
             Item::Setting(i) if self.setting_alone(*i).is_some() => false,
-            Item::Dest(_) | Item::Setting(_) | Item::Below(_) | Item::OpenModels | Item::More(..) | Item::HelpGo(..) | Item::HelpAll(..) => true,
+            Item::Dest(_) | Item::Setting(_) | Item::Below(_) | Item::OpenModels | Item::More(..) | Item::HelpGo(..) | Item::HelpPart(_) => true,
             Item::Key(_, _, go) => go.is_some(),
             Item::StepOf(k) => self.step_call(*k).is_some_and(|c| Self::step_opens(&c)),
             Item::Apps(l) => l.action.as_ref().is_some_and(crate::apps::Action::opens_page),
@@ -9602,6 +9796,10 @@ impl App {
             }
             Item::Folder(_) | Item::Row(..) | Item::Hit(_) if self.object_pick(self.sel) => {
                 let r = self.row_ref(&it).filter(|r| r.map.is_none())?; // the map says its screens itself
+                                                                        // a window on workspaces: its row says it, its heading the rest (group five)
+                if r.tool.as_ref().is_some_and(|t| t.name == "window_focus") {
+                    return None;
+                }
                 if let Some(line) = &r.line {
                     return Some(line.clone());
                 }
@@ -9620,7 +9818,6 @@ impl App {
             }
             // help's row: what you do and its key, whole, where the row cut the words (the dialog design notes, v0.127)
             Item::Key(words, key, _) | Item::HelpGo(_, words, key) if key.is_empty() => Some(words.clone()),
-            Item::HelpAll(_, words) => Some(words.clone()),
             Item::Key(words, key, _) | Item::HelpGo(_, words, key) => Some(format!("{}{}{}", words, crate::ui::SEP, key)),
             // a menu's row with a wide column (power: what the step does): the row stays one word, its line
             // here while it is lit (the dialog design notes, v0.127); a row that says its own line says it (tools, v0.129)
@@ -9742,6 +9939,14 @@ impl App {
                                     "-".to_string()
                                 },
                             ))
+                        })
+                        .collect();
+                    // its size in gb, the memory it takes and its score (name, source, gb, ram, license, tested, score, state)
+                    self.model_info = t
+                        .lines()
+                        .filter_map(|l| {
+                            let f: Vec<&str> = l.split('\t').collect();
+                            (f.len() >= 8).then(|| (scrub(f[0]), [scrub(f[2]), scrub(f[3]), scrub(f[6].split_whitespace().next().unwrap_or("-"))]))
                         })
                         .collect();
                     self.model_name = self.models.iter().find(|(_, s)| s == "serving").map(|(n, _)| n.clone());
@@ -9877,6 +10082,7 @@ impl App {
             View::Apps => "apps".into(),
             View::Home => "home".into(),
             View::Help => "help".into(),
+            View::HelpPart(k) => k.clone(),
             View::Readme => "README".into(),
             View::Conversation => "conversation".into(),
             View::Dest(d) => DESTS[*d].name.to_lowercase(),
@@ -10176,6 +10382,8 @@ impl App {
             // a muted setting: its Enter dimmed with its change (rule B 5)
             Some(r) if muted_setting(r) => None,
             Some(r) if in_values && r.tool.is_some() => Some(spark_theme::lang::trc("hint", "choose")),
+            // wallpaper's screens: Enter views the picture (group five, the words file)
+            Some(r) if wall_screen(r) => self.enter_word(r),
             Some(r) if rows_page || opens => match kind {
                 Some(RowKind::Goes | RowKind::Does | RowKind::Text | RowKind::Switch) => self.enter_word(r),
                 // a fact Enter acts on: the firewall's last state, which Enter reads
@@ -10184,9 +10392,23 @@ impl App {
                 _ => None,
             },
             None if opens => Some(spark_theme::lang::trc("hint", "open")),
+            // a model of the model pick's list: Enter chooses it (the one in use, kept)
+            None if matches!(lit, Some(Item::Model(_))) => Some(spark_theme::lang::trc("hint", "choose")),
             _ => None,
         };
         let mut places = key_row::Places::of(crate::ui::key_groups(self, pages), |k| self.cfg.keys.label(k).to_string(), takes, enter);
+        // wallpaper's screens, lit or at rest as the page lands: Enter views the picture, in F3's word, which the key
+        // row's own mapping makes "open" elsewhere (group five, the words file)
+        if self.mode == Mode::Normal && self.picks().get(self.sel).and_then(|it| self.row_ref(it)).is_some_and(wall_screen) {
+            places.enter.word = spark_theme::lang::trc("hint", "view");
+        }
+        // a look (a text size's samples) changes by the arrows alone: no bare Enter chip beside them (group six)
+        if self.mode == Mode::Normal
+            && places.enter.word.trim().is_empty()
+            && row.is_some_and(|r| r.step.as_ref().is_some_and(|st| matches!(st.kind, model::StepKind::Look(_))))
+        {
+            places.enter.key.clear();
+        }
         // Enter with no word is never shown: on a fact, or with nothing lit, the key row holds no Enter (the UI/UX
         // manager, 2026-12-25)
         if rows_page && self.files_pane_view().is_none() && places.enter.word.is_empty() && places.enter.actions.is_empty() {
@@ -10221,8 +10443,9 @@ impl App {
                 if !changes
                     && !self.cfg.keys.label(HintKey::View).is_empty()
                     && (crate::appearance::candidate(self).is_some() || (crate::appearance::device(&self.view) && self.lit_has_page()))
+                    && !self.lit_row().is_some_and(|(_, r)| wall_screen(&r))
                 {
-                    places.third = chip("preview", HintKey::View);
+                    places.third = chip("view", HintKey::View);
                 } else if !changes && !places.third.live {
                     places.third.key.clear();
                 }
@@ -10235,6 +10458,9 @@ impl App {
                         places.actions.key.clear();
                     }
                 }
+            } else if !changes && self.lit_view_step().is_some() && !self.cfg.keys.label(HintKey::View).is_empty() {
+                // a window's or a layout's page is its view step: F3, named here (group five)
+                places.third = chip("view", HintKey::View);
             } else if !changes && !places.third.live && (places.third.actions.is_empty() || places.third.actions == [HintKey::Left, HintKey::Right]) {
                 places.third.key.clear();
             }
@@ -10256,11 +10482,6 @@ impl App {
                         show("preview", &[HintKey::View]);
                     }
                 }
-                for k in [HintKey::Copy, HintKey::Move] {
-                    if let Some((_, word)) = self.clock_shortcut(k) {
-                        show(word, &[k]);
-                    }
-                }
                 if self.view == View::Apps && self.apps.page == crate::apps::Page::List && self.input.is_empty() {
                     if let Some(Item::Apps(line)) = lit.as_ref() {
                         if !self.pixels && (line.heading && self.apps.filter.is_none() || matches!(line.action, Some(crate::apps::Action::Launch(_)))) {
@@ -10269,6 +10490,10 @@ impl App {
                     }
                 }
             }
+        }
+        // help's reference rows open nothing: no dim Enter with no word (group six)
+        if matches!(self.view, View::Help | View::HelpPart(_)) && !places.enter.live {
+            places.enter.key.clear();
         }
         if self.view == View::Preview && self.preview.as_ref().is_some_and(|pv| pv.origin.is_some()) {
             if !places.actions.live {
@@ -10424,10 +10649,10 @@ impl App {
                 }
             }
             // help: Enter's chip on a row that opens something; a reference row has none (#a4-help-rework)
-            View::Help => {
+            View::Help | View::HelpPart(_) => {
                 let opens = matches!(
                     self.picks().get(self.sel),
-                    Some(Item::HelpGo(..) | Item::HelpAll(..) | Item::Key(_, _, Some(_)))
+                    Some(Item::HelpGo(..) | Item::HelpPart(_) | Item::Key(_, _, Some(_)))
                 );
                 if self.in_list && opens {
                     add(&mut v, "Open", &[HintKey::Enter]);
@@ -10459,16 +10684,6 @@ impl App {
                     add(&mut v, "Remove", &[HintKey::Delete]);
                 }
             }
-            View::Section(p)
-                if self.providers[*p].label == "theme"
-                    && self.input.is_empty()
-                    && self.providers[*p].rows.rows.iter().any(|r| r.id.starts_with("theme:settings:")) =>
-            {
-                add(&mut v, "Open", &[HintKey::Enter]);
-                if crate::appearance::candidate(self).is_some() {
-                    add(&mut v, "Preview", &[HintKey::View]);
-                }
-            }
             View::Folder(_, uri) if crate::appearance::gallery(&self.view) && crate::appearance::candidate(self).is_some() => {
                 if uri == crate::appearance::GALLERY {
                     add(&mut v, "Explore", &[HintKey::Enter]);
@@ -10489,9 +10704,9 @@ impl App {
                 } else if crate::appearance::candidate(self).is_some_and(|(_, r)| r.sign != "check") {
                     add(&mut v, "Apply", &[HintKey::Enter]);
                 }
-                add(&mut v, "Preview", &[HintKey::View]);
-                if crate::appearance::terminal_palette(self).is_some() {
-                    add(&mut v, "Palette", &[HintKey::Open]);
+                // the terminal palette is a row of the work's page, F4 no more; on the wallpaper's screens Enter views (group five)
+                if !crate::appearance::compositions(uri) {
+                    add(&mut v, "View", &[HintKey::View]);
                 }
             }
             // the palette, its exports and the colors: Enter's word while a row is lit, the row's own. It stood there
@@ -10500,7 +10715,10 @@ impl App {
                 if self.in_list {
                     add(
                         &mut v,
-                        if self.lit_row().is_some_and(|(_, r)| r.children.is_some()) {
+                        if self
+                            .lit_row()
+                            .is_some_and(|(_, r)| r.children.is_some() || (r.tool.is_none() && !r.more.is_empty()))
+                        {
                             "Export"
                         } else {
                             "Copy hex"
@@ -10519,7 +10737,7 @@ impl App {
                     add(&mut v, word, &[HintKey::Enter]);
                 }
                 if self.lit_has_page() {
-                    add(&mut v, "Preview", &[HintKey::View]);
+                    add(&mut v, "View", &[HintKey::View]);
                 }
             }
             View::Folder(_, uri) if uri == crate::appearance::COLORS => {
@@ -10541,12 +10759,8 @@ impl App {
                     add(&mut v, "Open", &[HintKey::Enter]);
                 }
                 // the function keys in their order, each with its one word (v0.169): view, new, actions
-                if rows.iter().any(|r| r.page.is_some()) {
-                    add(
-                        &mut v,
-                        if crate::appearance::gallery(&self.view) { "Wallpaper" } else { "View" },
-                        &[HintKey::View],
-                    );
+                if rows.iter().any(|r| r.page.is_some()) || self.lit_view_step().is_some() {
+                    add(&mut v, "View", &[HintKey::View]);
                 }
                 let new = self.cfg.keys.label(HintKey::New).to_string();
                 // the lit row's own new, a step that wears the key (the stopwatch's new lap), in its words
@@ -10691,7 +10905,7 @@ impl App {
         }
         picks.iter().position(|it| self.row_ref(it).is_some_and(|r| r.page.is_some())).or_else(|| {
             picks.iter().position(|it| {
-                self.row_ref(it).is_some() || matches!(it, Item::Key(..) | Item::HelpGo(..) | Item::HelpAll(..) | Item::Dest(_) | Item::Setting(_))
+                self.row_ref(it).is_some() || matches!(it, Item::Key(..) | Item::HelpGo(..) | Item::HelpPart(_) | Item::Dest(_) | Item::Setting(_))
             })
         })
     }
@@ -10727,6 +10941,7 @@ impl App {
             View::Home => "home".to_string(),
             View::Apps => "apps".to_string(),
             View::Help => "help".to_string(),
+            View::HelpPart(_) => "help".to_string(),
             View::Readme => "readme".to_string(),
             View::Conversation => "chat".to_string(),
             View::About => "about".to_string(),
@@ -10961,8 +11176,8 @@ impl App {
     /// A switch of the dialog's own, no provider's row: its name and whether it is on.
     pub(crate) fn own_switch(&self, item: &Item) -> Option<(&'static str, bool)> {
         match item {
-            Item::ModelOpt => Some(("answers", self.model_on)),
-            Item::TalkOpt => Some(("talk", self.talk == Talk::Click)),
+            Item::ModelOpt if self.answers_why().is_none() => Some(("answers", self.model_on)),
+            Item::TalkOpt if self.voice_on && !self.spark_missing() => Some(("talk", self.talk == Talk::Click)),
             // an app's "hidden": set as every setting's switch is, by Enter, a click on a side and Space
             Item::Apps(l) if matches!(l.action, Some(crate::apps::Action::Visibility(_))) => Some(("hidden", l.sign == "dot")),
             _ => None,
@@ -11491,6 +11706,10 @@ impl App {
         let word = if r.pick.is_some() && r.switch.is_none() {
             // a file to choose from the files' page (v0.174.1)
             "choose".to_string()
+        } else if wall_screen(r) {
+            // wallpaper's screens, each only a picture to see (group five, the words file): Enter views it in the
+            // word F3 has elsewhere (enter_said makes a view "open" where a page opens too)
+            return Some(spark_theme::lang::trc("hint", "view"));
         } else if self.row_opens(r) {
             "open".to_string()
         } else if let Some(t) = &r.tool {
@@ -11669,7 +11888,7 @@ impl App {
                 pv.at = 0;
             }
             let viewed = &mut pv.files[pv.at];
-            if viewed.id.starts_with("theme:apply:") {
+            if crate::appearance::work_row(viewed) {
                 viewed.text.clone_from(&place);
             } else if viewed.id == "theme:gallery:open" {
                 if let Some(name) = viewed.columns.first() {

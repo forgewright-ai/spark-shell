@@ -11,7 +11,7 @@ PROVIDE_DIALOG_SECTIONS=clipboard   # the dialog's pages alone: never on spark's
 PROVIDE_DIALOG_TOOLS='clipboard_copy clipboard_remove clipboard_clear clipboard_restore files_job files_job_stop theme_online theme_keep theme_let_go theme_job theme_job_stop theme_device'   # their steps, a person's each
 PROVIDE_SECTIONS_OLD='tools pointer out mic lan bt bat'   # the names a section had before: tools is system since v0.153, pointer is mouse and touchpad since v0.169, out and mic are output and microphone since v0.238, lan and bt are wired and bluetooth since group three, bat a group on power since group four. A line spark's MCP list holds under one is ours to take off
 PROVIDE_LINE_MAX=65536    # a request longer than this is refused whole
-PROVIDE_TOOLS="language_use firewall_read firewall_enable firewall_disable firewall_defaults firewall_rule firewall_remove_rule firewall_confirm firewall_cancel firewall_undo firewall_reconcile firewall_adopt vpn_prepare_wireguard vpn_prepare_openvpn vpn_prepare_import vpn_import_create vpn_import_cancel vpn_connect vpn_authenticate vpn_connect_saved vpn_disconnect vpn_remove vpn_restore vpn_wireguard_endpoint vpn_openvpn_endpoint vpn_dns vpn_address vpn_route vpn_routing vpn_wireguard_routes printers_default printers_pause printers_resume printers_cancel printers_test printers_remove printers_option printers_add printers_find printers_setup scanners_document scanners_page scanners_save scanners_discard scanners_photo scanners_find timer_start timer_pause timer_stop timer_add timer_restore timer_again stopwatch_run stopwatch_lap stopwatch_clear time_format time_week time_zone time_auto time_date time_time wifi_power wifi_connect wifi_disconnect wifi_forget bluetooth_connect bluetooth_disconnect bluetooth_pair bluetooth_forget bluetooth_scan bluetooth_power output_restore output_use output_volume output_adjust output_mute output_unmute microphone_restore microphone_use microphone_volume microphone_adjust microphone_mute microphone_unmute media_play media_pause media_toggle media_next media_previous media_stop media_player theme_palette theme_copy_color theme_export_palette theme_save theme_delete theme_restore theme_rename theme_duplicate theme_export theme_publish theme_install theme_color theme_colors theme_pointer theme_clock theme_pair theme_portrait theme_panel theme_loop theme_reel theme_back theme_text theme_transparency theme_preview theme_animation theme_saver theme_family theme_face theme_motion theme_alpha theme_wallpaper theme_wallpaper_color theme_wallpaper_picture theme_picture theme_words window_split window_tabs window_stacked window_restore window_move window_place window_focus window_close window_end window_force window_capture notes_new notes_open notes_add notes_append notes_find reminders_add reminders_done reminders_snooze reminders_restore reminders_delete display_idle display_lock display_brightness display_scale display_mode display_position display_place display_transform display_restore display_keep display_back display_main display_on display_off display_vrr display_hdr display_mirror display_touch keyboard_use keyboard_osk keyboard_header keyboard_repeat_delay keyboard_repeat_rate keyboard_caps keyboard_compose keyboard_remove mouse_speed mouse_acceleration mouse_natural_scroll mouse_scroll_speed mouse_primary touchpad_speed touchpad_tap touchpad_natural_scroll touchpad_scroll_speed touchpad_right_click touchpad_typing_off touchpad_mouse_off notifications_do_not_disturb notifications_dismiss notifications_restore storage_mount storage_unmount storage_open storage_eject storage_unlock storage_lock storage_connect storage_disconnect storage_forget storage_login storage_restore power_lock power_suspend power_logout power_restart power_shutdown power_battery_warning power_battery_shutdown passwords_unlock passwords_lock passwords_add passwords_copy passwords_rename passwords_change passwords_remove accounts_ai accounts_own_password accounts_add accounts_role accounts_disable accounts_enable accounts_remove accounts_password accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove bar_on bar_off bar_top bar_bottom bar_left bar_right bar_size bar_show bar_tray bar_motion pad_place pad_show pad_header home_show home_size home_spacing home_semantic home_previews home_attach home_types home_model home_clipboard home_talk calc bar_workspaces bar_module bar_move bar_settings bar_restore layout_open layout_new layout_save layout_add layout_delete layout_restore layout_rename layout_back apps_open apps_terminal about_open about_site undo_all files_browse files_open files_app files_show files_attach files_reveal files_rename files_move files_copy files_extract files_compress files_trash files_restore files_purge files_empty files_new_folder files_new_text files_sort files_find files_say files_play files_stop wired_address wired_auto wired_method wired_dns wired_restore wifi_address wifi_auto wifi_method wifi_dns wifi_restore wifi_setup wifi_hidden system_check system_fix system_copy_details system_update system_update_system system_export system_front system_end system_force system_measure system_memory_guard system_clean_packages"
+PROVIDE_TOOLS="language_use firewall_read firewall_enable firewall_disable firewall_defaults firewall_rule firewall_remove_rule firewall_confirm firewall_cancel firewall_undo firewall_reconcile firewall_adopt vpn_prepare_wireguard vpn_prepare_openvpn vpn_prepare_import vpn_import_create vpn_import_cancel vpn_connect vpn_authenticate vpn_connect_saved vpn_disconnect vpn_remove vpn_restore vpn_wireguard_endpoint vpn_openvpn_endpoint vpn_dns vpn_address vpn_route vpn_routing vpn_wireguard_routes printers_default printers_pause printers_resume printers_cancel printers_test printers_remove printers_option printers_add printers_find printers_look printers_setup printers_discovery_on printers_discovery_off scanners_document scanners_page scanners_save scanners_discard scanners_photo scanners_remove timer_start timer_pause timer_stop timer_add timer_restore timer_again stopwatch_run stopwatch_lap stopwatch_clear time_format time_week time_zone time_auto time_date time_time wifi_power wifi_connect wifi_disconnect wifi_forget bluetooth_connect bluetooth_disconnect bluetooth_pair bluetooth_forget bluetooth_scan bluetooth_power output_restore output_use output_volume output_adjust output_mute output_unmute microphone_restore microphone_use microphone_volume microphone_adjust microphone_mute microphone_unmute media_play media_pause media_toggle media_next media_previous media_stop media_player theme_palette theme_copy_color theme_export_palette theme_save theme_delete theme_restore theme_rename theme_duplicate theme_export theme_publish theme_install theme_color theme_colors theme_pointer theme_clock theme_pair theme_portrait theme_panel theme_loop theme_reel theme_back theme_text theme_transparency theme_preview theme_animation theme_saver theme_family theme_face theme_motion theme_alpha theme_wallpaper theme_wallpaper_color theme_wallpaper_picture theme_picture theme_words window_split window_tabs window_stacked window_restore window_move window_place window_focus window_close window_end window_force window_capture notes_new notes_open notes_add notes_append notes_find reminders_add reminders_done reminders_snooze reminders_restore reminders_delete display_idle display_lock display_brightness display_scale display_mode display_position display_place display_transform display_restore display_keep display_back display_main display_on display_off display_vrr display_hdr display_mirror display_touch keyboard_use keyboard_osk keyboard_header keyboard_repeat_delay keyboard_repeat_rate keyboard_caps keyboard_compose keyboard_remove mouse_speed mouse_acceleration mouse_natural_scroll mouse_scroll_speed mouse_primary touchpad_speed touchpad_tap touchpad_natural_scroll touchpad_scroll_speed touchpad_right_click touchpad_typing_off touchpad_mouse_off notifications_do_not_disturb notifications_dismiss notifications_restore storage_mount storage_unmount storage_open storage_eject storage_unlock storage_lock storage_connect storage_disconnect storage_forget storage_login storage_restore power_lock power_suspend power_logout power_restart power_shutdown power_battery_warning power_battery_shutdown passwords_unlock passwords_lock passwords_add passwords_copy passwords_rename passwords_change passwords_remove accounts_ai accounts_own_password accounts_add accounts_role accounts_disable accounts_enable accounts_remove accounts_password accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove accounts_downloads bar_on bar_off bar_top bar_bottom bar_left bar_right bar_size bar_show bar_tray bar_motion pad_place pad_show pad_header home_show home_size home_spacing home_semantic home_previews home_attach home_types home_model home_clipboard calc bar_workspaces bar_module bar_move bar_settings bar_restore layout_open layout_new layout_save layout_add layout_delete layout_restore layout_rename layout_back apps_open apps_terminal about_open about_site undo_all files_browse files_open files_install files_app files_show files_attach files_reveal files_rename files_move files_copy files_extract files_compress files_trash files_restore files_purge files_empty files_new_folder files_new_text files_sort files_find files_say files_play files_stop wired_address wired_auto wired_method wired_dns wired_restore wifi_address wifi_auto wifi_method wifi_dns wifi_restore wifi_setup wifi_hidden system_check system_fix system_copy_details system_update system_update_system system_export system_front system_end system_force system_measure system_memory_guard system_clean_packages"
 # the scrubber for every string a provider hands on: what can redraw or
 # reorder a screen goes
 #   C0 but the tab, DEL and C1            \u0000-\u0008 \u000b-\u001f \u007f-\u009f
@@ -81,6 +81,7 @@ tool_spec_accounts() {   # the accounts tools: a person's steps alone (p); a cha
         accounts_ai)           _ts=accounts _ta=ai _tp=level _tk='off|read|act' _th=ip _tt='accounts ai LEVEL' _td='How far the AI may act for your account: off, read only, or act after you approve.' ;;
         accounts_own_password) _ts=accounts _ta=own-password _th=op _tt='accounts own password' _td='Change your password in a terminal: passwd asks for the old one first.' ;;
         accounts_add)          _ts=accounts _ta=add _tp=name _tk=string _tw='the new account, lowercase' _te='new_password:secret' _tq=password _th=p _tt='accounts add NAME' _td='Add a standard user with a password.' ;;
+        accounts_downloads)    _ts=accounts _ta=downloads _tp=name _tk=string _te='to:on|off' _tq=password _th=p _tt='accounts downloads NAME' _td='Whether an account may run downloaded programs and install downloaded packages from home, each time after a typed yes. Off on every install; an administrator sets it.' ;;
         accounts_role)         _ts=accounts _ta=role _tp=name _tk=string _te='role:admin|standard' _tq=password _th=p _tt='accounts role NAME' _td='Make an account an administrator, or a standard one. The last administrator stays one.' ;;
         accounts_disable)      _ts=accounts _ta=disable _tp=name _tk=string _tq=password _th=dp _tt='accounts disable NAME' _td='Stop an account logging in; its files stay.' ;;
         accounts_enable)       _ts=accounts _ta=enable _tp=name _tk=string _tq=password _th=p _tt='accounts enable NAME' _td='Let a disabled account log in again.' ;;
@@ -171,9 +172,12 @@ tool_spec_printers() {   # the printers tools
         printers_test) _ts=printers _ta=test _tp=name _tk=string _th=a _tt='printers test NAME' _td='Print the CUPS test page on one configured printer. Requires human authorization.' ;;
         printers_remove) _ts=printers _ta=remove _tp=name _tk=string _th=da _tt='printers remove NAME' _td='Remove one configured printer from CUPS. Its settings cannot be restored; adding it again takes its defaults. CUPS administrators only. Requires human authorization.' ;;
         printers_option) _ts=printers _ta=option _tp=name _tk=string _te='setting:paper|type|source|sides|color|quality value:choice' _th=fi _tt='printers option NAME' _td="Set one of this account's printing preferences for a configured printer to a value its page lists: paper size, paper type, paper source, two-sided, color or quality." ;;
-        printers_add) _ts=printers _ta=add _tp=address _tk=string _tw='printer.local, an ip address or a uri' _te='name?:name driver?:ppd' _th=fa _tt='printers add ADDRESS' _td='Add a printer CUPS found, by the URI its add page lists, or one at an address the person gives: driverless IPP Everywhere first, else an installed driver made for its model. Never shared on the network. CUPS administrators only. Requires human authorization.' ;;
-        printers_find) _ts=printers _ta=find _th=rf _tt='printers find' _td='Look again for printers on the network and on USB; the add page lists them.' ;;
+        printers_add) _ts=printers _ta=add _tp=address _tk=string _tw='192.0.2.20 or a uri' _te='name?:name driver?:ppd' _th=fp _tt='printers add ADDRESS' _td='Add a printer CUPS found, by the URI its add page lists, or what answers at an address the person gives: a printer (driverless IPP Everywhere first, else an installed driver made for its model; never shared on the network; CUPS administrators only) and an eSCL scanner, kept in this account'"'"'s settings. Requires human authorization.' ;;
+        printers_find) _ts=printers _ta=find _th=rf _tt='printers find' _td='The printers and scanners on the network and on USB, as the add page lists them. It only looks: with network discovery off it looks for nothing and answers from what is known, with "discovery": "off".' ;;
+        printers_look) _ts=printers _ta=look _th=p _tt='printers look' _td='Look for printers and scanners on the network and on USB now: a person'"'"'s find on the add page, the one lookup made with network discovery off.' ;;
         printers_setup) _ts=printers _ta=setup _th=op _tt='printers setup' _td='Set up printing in a terminal window: install CUPS and the scanner tool and start CUPS, listening on this computer alone. A person starts it.' ;;
+        printers_discovery_on) _ts=printers _ta=discovery-on _th=op _tt='printers discovery-on' _td='Turn on network discovery in a terminal window: avahi-daemon finds printers and scanners and does not announce this computer. A person starts it.' ;;
+        printers_discovery_off) _ts=printers _ta=discovery-off _th=op _tt='printers discovery-off' _td='Turn off network discovery in a terminal window: avahi-daemon and its socket stop, also after a restart. A person starts it.' ;;
         *) return 1 ;;
     esac
 }
@@ -185,7 +189,7 @@ tool_spec_scanners() {   # the scanners tools
         scanners_save)     _ts=scanners _ta=save _th='' _tt='scanners save' _td='Finish the document being scanned; its PDF stays as it is.' ;;
         scanners_discard)  _ts=scanners _ta=discard _th=a _tt='scanners discard' _td='Move the document being scanned to the trash. Requires human authorization.' ;;
         scanners_photo)    _ts=scanners _ta=photo _tp=scanner _tk=string _te='format?:jpeg|png' _th=a _tt='scanners photo SCANNER' _td='Scan the photo on the scanner in color to a JPEG, or a PNG, in pictures/scans. Requires human authorization. scanner is a row'"'"'s own, exactly as written.' ;;
-        scanners_find)     _ts=scanners _ta=find _th=r _tt='scanners find' _td='Look for scanners again, as one turned on since the list was made.' ;;
+        scanners_remove)   _ts=scanners _ta=remove _tp=scanner _tk=string _th=da _tt='scanners remove SCANNER' _td='Remove one scanner added by address; adding it again takes its address. A scanner found on the network has none. Requires human authorization. scanner is a row'"'"'s own, exactly as written.' ;;
         *) return 1 ;;
     esac
 }
@@ -430,7 +434,6 @@ tool_spec_home() {   # home's tools (v0.193): its apps, its search and what the 
         home_attach)       _ts=home _ta=attach _tp=state _tk='on|off' _th='' _tt='home attach STATE' _td='The plus that attaches a file to what you ask (on, the default), or none.' ;;
         calc)              _ts=home _ta=calc _tp=sum _tk=string _tw='a sum: 12*7, 15% of 80' _th=rf _tt='home calc SUM' _td='Work out a sum exactly, with no model: digits, + - * / ^, parentheses, percent and sqrt; 30 digits at most, past them a reason.' ;;
         home_types)        _ts=home _ta=types _tp=types _tk=string _th='' _tt='home types TYPES' _td='The file types the plus attaches, lower case with a space between: txt md.' ;;
-        home_talk)         _ts=home _ta=talk _th=ri _tt='dialog talk' _td='The talk page of the dialog: click the mic to talk, or off.' ;;
         home_clipboard)    _ts=home _ta=clipboard _tp=state _tk='on|off' _th=p _tt='home clipboard STATE' _td='The clipboard history: the last 50 texts you copy, kept as plain text in your home for Super+Shift+V until removed, a password copied from a browser or a token from a terminal too; never a password manager'"'"'s copy (on). Or none kept and the history deleted (off, the default). A person turns it on.' ;;
         home_model)        _ts=home _ta=model _tp=state _tk='on|off' _th='' _tt='home model STATE' _td='The model chip, which shows the model spark uses and picks another (on, the default), or none.' ;;
         *) return 1 ;;
@@ -470,6 +473,7 @@ tool_spec_files() {   # the files tools
     case $1 in
         files_browse)      _ts=files _ta=browse _tp=path _tk=path _th=ifo _tt='files browse PATH' _td='Open a folder in the system file manager, for anything beyond the steps here. path is a row'"'"'s own path, exactly as written.' ;;
         files_open)        _ts=files _ta=open _tp=path _tk=path _th=ifow _tt='files open PATH' _td='Open a file with the app that opens its kind. path is a row'"'"'s own path, exactly as written.' ;;
+        files_install)     _ts=files _ta=install _tp=path _tk=path _th=owp _tt='files install PATH' _td='Install a downloaded package file in a terminal window, after a typed yes and the password: a person'"'"'s Enter on its row in a folder, never a plan.' ;;
         files_app)         _ts=files _ta=app _tp=path _tk=path _th=ifow _tt='files app PATH' _td='Open a file in the app the system assigns to its kind, a folder in the system file manager. path is a row'"'"'s own path, exactly as written.' ;;
         files_show)        _ts=files _ta=show _tp=path _tk=path _th=rif _tt='files show PATH' _td='The first lines of a text file. path is a row'"'"'s own path, exactly as written.' ;;
         files_play)        _ts=files _ta=play _tp=path _tk=path _te='at:seconds x:pixels y:pixels w:pixels h:pixels' _th='' _tt='files play PATH' _td='Play a sound here, with no window, from at seconds (the start when none), until it ends or files stop; a video over the box x, y, w, h of the dialog the preview drew it in. path is a row'"'"'s own path, exactly as written.' ;;
@@ -613,7 +617,8 @@ ROW_KINDS='def kinded: (.kinds // {}) as $k
 provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state", "rows": [{"id", "sign", "text", "tool", "more", "columns", "children", "group"}], "short": [ID]}; a tool may carry "ask", the arguments the host asks for
     [ "$1" != vpn ] || { provide_vpn_rows; return; }
     [ "$1" != clipboard ] || { provide_clipboard_rows; return; }
-    [ "$1" != firewall ] || { provide_firewall_rows; return; }
+    # network discovery's switch on network too, after the firewall's rows and a gap: one setting, one step, two pages
+    [ "$1" != firewall ] || { provide_firewall_rows | jq -c --argjson d "$(discovery_row firewall)" '.rows += $d'; return; }
     [ "$1" != display ] || { provide_display_rows; return; }
     [ "$1" != printers ] || { provide_printers_rows; return; }
     [ "$1" != clock ] || [ "${2:-}" = settings ] || { provide_clock_rows; return; }
@@ -676,7 +681,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 + ((.[5] // "") | split("|") | .[2] // "" | if . == "" then {} else {date: .} end)
                 + ((.[5] // "") | split("|") | .[5] // "" | if test("^[0-9]+$") then {signal: tonumber} else {} end)   # a Wi-Fi network: its signal, 0 to 100
                 + ((.[5] // "") | split("|") | .[6] // "" | if . == "lock" then {lock: true} else {} end)   # and the lock of one that asks a password
-                + (if ($s == "notes" and .[3] == "notes_open") or ($s == "reminders" and ((.[5] // "") | split("|") | .[2] // "") != "") then {end: true, object: true} else {} end)   # a note, a reminder: its time at the end of its row (v0.169); an object, lit by a click (the click rule)
+                + (if $s == "notes" and .[3] == "notes_open" then {end: true, object: true} elif $s == "reminders" and ((.[5] // "") | split("|") | .[2] // "") != "" then {object: true} else {} end)   # a note: its time at the end of its row (v0.169); a reminder: when, at the stop, as a value (group six); each an object, lit by a click (the click rule)
                 + (if .[3] == "window_focus" or .[3] == "layout_open" then {object: true} else {} end)   # a window, a layout: objects of the workspace place
                 + (if (($s == "power" and ((.[5] // "") | startswith("battery|") | not)) or $s == "reminders" or (.[0] | endswith(":row:why")) or ($s == "wifi" and (.[0] | endswith(":row:looking")))) and .[3] == "" and .[1] == "blank" and .[0] != ($s + ":more") then {muted: true} else {} end)   # what cannot be done or is not there is said, muted
                 + (if $s == "media" and .[3] == "media_player" then (.[4] | fromjson) as $a | ((.[5] // "") | split("|") | .[3] // "") as $k
@@ -685,9 +690,9 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                   else {} end)   # a player: Enter plays or pauses it, Left and Right skip where it can, stop is an action (group two)
                 + (if $s == "scanners" and .[3] == "scanners_photo" then {more: [{name: "scanners_photo", arguments: ((.[4] | fromjson) + {format: "png"}), said: "scan as png"}]} else {} end)   # the PNG of a photo is a step; Enter keeps the JPEG
                 + (if $s == "reminders" then ((.[5] // "") | split("|") | .[3] // "") as $id |
-                    if ($id | startswith("spark-shell-")) then {more: ((if .[3] == "reminders_done" then [] else [{name:"reminders_done", arguments:{name:$id}, said:"done"}] end) + [{name:"reminders_snooze", arguments:{name:$id}, said:"again in 10 minutes"}, {name:"reminders_delete", arguments:{name:$id}, said:"remove"}])} else {} end   # done once: a row whose Enter is done lists it there
+                    if ($id | startswith("spark-shell-")) then {more: ((if .[3] == "reminders_done" then [] else [{name:"reminders_done", arguments:{name:$id}, said:"mark done"}] end) + [{name:"reminders_snooze", arguments:{name:$id}, said:"snooze 10 minutes"}, {name:"reminders_delete", arguments:{name:$id}, said:"remove"}])} else {} end   # done once: a row whose Enter is done lists it there
                    else {} end)] as $rows
-            | {title: $s, state: $st, rows: $rows, short: ($short | split("\n") | map(select(. != "") | split("\u001f")[0]))}
+            | {title: (if $s == "reminders" then "calendar" else $s end), state: $st, rows: $rows, short: ($short | split("\n") | map(select(. != "") | split("\u001f")[0]))}
             + (if $signal == "" then {} else {signal: ($signal | tonumber)} end)' \
         | jq -c --slurpfile T "$(lang_json)" --arg pt "${LANG_POINT:-.}" --argjson desktopkeys "$_pr_keys" --argjson speeds "$_pr_speeds" --argjson layouts "$_pr_layouts" --arg sub "${2:-}" --argjson zones "$_pr_zones" --argjson langs "$_pr_langs" --arg s "$1" --argjson asks "$_asks" --argjson network "$_pr_network" --arg types "$WALL_TYPES" --slurpfile chipf "$TMP/rows.chips" --arg size "$_pr_size" --arg anim "$_pr_anim" --arg pointer "${POINTER:-default}" --arg barshow "$BAR_SHOW" --arg own "${THEME_OWN:-}" --arg homeshow "$HOME_SHOW" --arg hometext "$HOME_TEXT" --arg homesize "$_pr_hsz" --arg spacing "$DIALOG_SPACING" --arg family "$GLYPH_FAMILY" --arg face "$(face_word "${FONT%%:*}" || :)" --arg motion "$WALLPAPER_MOTION" --argjson trn "$_pr_trn" --argjson given "$_pr_given" --arg tr "$_pr_tr" --arg bartext "$BAR_TEXT" --arg barws "$BAR_WORKSPACES" --arg barsize "$_pr_bar" --argjson input "$_pr_input" --arg tray "$BAR_TRAY" --arg trayedge "$_pr_tedge" --arg barmotion "$BAR_MOTION" --argjson pad "$_pr_pad" --argjson home "$_pr_home" --argjson time "$_pr_time" --arg level "$_pr_level" --arg tick "$PANEL_TICK" --argjson clock "$_pr_clock" --argjson barmods "$_pr_mods" --argjson type "$_pr_type" '
         def tr: ($T[0][.] // .);
@@ -709,7 +714,6 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                    elif $s == "theme" and .id == "theme:row:transparency" then   # a plain scale of amounts, the one in use among them; the way back to the theme is its action
                      (([0, 10, 20, 30, 40, 50] + [$trn]) | unique) as $v | (($own | split(" ") | index("ALPHA")) != null) as $mine
                      | .step = {values: [$v[] | {shown: (if . == 0 then "off" else "\(.)%" end), sent: tostring}], at: ($v | index($trn)), set: {name: "theme_transparency", arguments: {}}, key: "amount", words: ["less", "more"], kind: "amount"} | .row_kind = "amount"
-                     | (if $mine then . else .line = ("the theme gives %s" | trf($tr | tr)) end)   # following the theme: what it gives, the sentence when lit
                    elif $s == "theme" and .id == "theme:row:clock" then .switch = {on: $clock, turn_on: {name: "theme_clock", arguments: {to: "on"}}, turn_off: {name: "theme_clock", arguments: {to: "off"}}} | .row_kind = "switch"
                    elif $s == "bar" and .id == "bar:row:show" then   # one choice on three pages (#a5-cascade): icons or names, the same two words
                      show_row($barshow; "BAR_SHOW"; "bar_show"; "to") | del(.line)   # its third step says the theme: no line beside it
@@ -729,26 +733,22 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                      show_row($pad.view; "PAD_SHOW"; "pad_show"; "to")
                    elif $s == "bar" and .id == "bar:row:pad-band" then .switch = {on: ($pad.band == "on"), turn_on: {name: "pad_header", arguments: {state: "on"}}, turn_off: {name: "pad_header", arguments: {state: "off"}}} | .row_kind = "switch"
                    elif $s == "home" and .id == "home:row:show" then
-                     show_row($homeshow; "HOME_SHOW"; "home_show"; "to")
+                     show_row($homeshow; "HOME_SHOW"; "home_show"; "to") | del(.line)   # its third value says the theme: no line beside it
                    elif $s == "home" and .id == "home:row:app-spacing" then
                      ["none", "groups", "rows"] as $v
                      | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($spacing)) // 1), set: {name: "home_spacing", arguments: {}}, key: "to", words: ["back", "next"], kind: "pick"} | .row_kind = "choice"
                    elif $s == "home" and (.id == "home:row:semantic" or .id == "home:row:attach" or .id == "home:row:model" or .id == "home:row:clipboard" or .id == "home:row:previews") then
                      (.id | ltrimstr("home:row:")) as $k
                      | .switch = {on: ($home[$k] != "no"), turn_on: {name: ("home_" + $k), arguments: {state: "on"}}, turn_off: {name: ("home_" + $k), arguments: {state: "off"}}} | .row_kind = "switch"
-                   elif $s == "home" and .id == "home:row:types" then .columns = [$home.types] | .tool = {name: "home_types", arguments: {}, ask: ["types"]}
-                   elif $s == "home" and .id == "home:row:talk" then .tool = {name: "home_talk", arguments: {}} | .sign = "opens"   # a page of the dialog: click to talk, or off
-                   elif $s == "home" and .id == "home:row:no-spark" then .muted = true
+                   elif $s == "home" and .id == "home:row:types" then .columns = [$home.types] | .end = true | .tool = {name: "home_types", arguments: {}, ask: ["types"]}   # a typed value at the stop, as every typed row
                    elif $s == "theme" and .id == "theme:row:icon-set" then
                      (["stone", "star", "banner"]) as $v | (($own | split(" ") | index("GLYPH_FAMILY")) != null) as $mine   # what the theme gives first, in its own glyphs
                      | .step = {values: ([{shown: ("the theme\u0027s" | tr), sent: "theme"} + ($type[$given.family // ""] // {})] + [$v[] | {shown: ., sent: .} + ($type[.] // {})]),
                                 at: (if $mine then (($v | index($family) // 0) + 1) else 0 end), set: {name: "theme_family", arguments: {}}, key: "to", words: ["back", "next"], kind: "look", look: "signs"} | .row_kind = "choice"
-                     | (if $mine or ($given.family // "") == "" then . else .line = ("the theme gives %s" | trf($given.family | tr)) end)
                    elif $s == "theme" and .id == "theme:row:font" and $face != "" then
                      (["neon", "argon", "xenon", "radon", "krypton"]) as $v | (($own | split(" ") | index("TEXT_FACE")) != null) as $mine   # what the theme gives first, in its own face
                      | .step = {values: ([{shown: ("the theme\u0027s" | tr), sent: "theme"} + ($type[$given.face // ""] // {})] + [$v[] | {shown: ., sent: .} + ($type[.] // {})]),
                                 at: (if $mine then (($v | index($face) // 0) + 1) else 0 end), set: {name: "theme_face", arguments: {}}, key: "to", words: ["back", "next"], kind: "look", look: "face"} | .row_kind = "choice"
-                     | (if $mine or ($given.face // "") == "" then . else .line = ("the theme gives %s" | trf($given.face | tr)) end)
                    elif $s == "theme" and .id == "theme:row:font" then .columns = ["yours"]   # a face of your own: no step
                    elif $s == "theme" and .id == "theme:row:gallery-online" then .switch = {on: true, turn_on: {name: "theme_online", arguments: {to: "on"}}, turn_off: {name: "theme_online", arguments: {to: "off"}}} | .row_kind = "switch"
                    elif $s == "theme" and .id == "theme:row:wallpaper-motion" then .switch = {on: ($motion == "on"), turn_on: {name: "theme_motion", arguments: {to: "on"}}, turn_off: {name: "theme_motion", arguments: {to: "off"}}} | .row_kind = "switch"
@@ -820,8 +820,8 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 # nothing there (the want of winpad), muted, each keeping its control; the reason is its sentence
                 | (if $s == "bar" and $pad.place == "bar" and (.id | test("^bar:row:pad-(width|side|height|band)$"))
                        then .muted = true | .line = ("minimized windows are on the bar" | tr) else . end)
-                | (if $s == "home" and $home.spark == "" and (.id | test("^home:row:(semantic|attach|types|model|talk)$"))
-                       then .muted = true | (if .switch then .switch = null | del(.row_kind) | .tool = null | .columns = [("needs spark" | tr)] else . end) else . end))   # what needs spark, muted where spark is not; a switch that cannot act says why in place of its two words
+                | (if $s == "home" and $home.spark == "" and (.id | test("^home:row:(semantic|attach|model)$"))
+                       then .switch = null | .row_kind = "fact" | .muted = true | .tool = null | .columns = [("needs spark" | tr)] else . end))   # what needs spark, where spark is not: a fact that says so (a muted fact, drawn as every fact), no switch, so its tool is not in the list
             # the minimized windows: one row on the bar page, their place its value, that opens their own page of six rows
             | (if $s == "bar" and $sub == "pad" then .rows |= map(select(.id | startswith("bar:row:pad-")) | .group = null) | .short = [.rows[].id] | .title = ("minimized windows" | tr)
                elif $s == "bar" and any(.rows[]; .id == "bar:row:pad-place") then
@@ -832,15 +832,15 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                  | .short |= (map(if startswith("bar:row:pad-") then "bar:row:pad" else . end) | reduce .[] as $x ([]; if index([$x]) then . else . + [$x] end))
                else . end)
             | (if $s == "theme" then .look_back = {name: "theme_preview", arguments: {name: "off"}}
-                 | .rows += [{id:"theme:gallery:open", text:"the gallery", sign:"opens", choice:true, row_kind:"choice", columns:[.state],
+                 | .rows += [{id:"theme:gallery:open", text:"the gallery", sign:"opens", row_kind:"goes", columns:[.state],   # a link: its value muted (group five)
                               children:"spark-shell://theme/rows/gallery", chip:($chips[.state] // [])}]
                else . end)
             | .rows |= map(
                 if $s == "theme" and (.tool.name // "") == "theme_save" then .tool.ask = ["name"]
                 elif $s == "theme" and .id == "theme:picture" then .children = "spark-shell://files/rows" | .pick = {tool: "theme_picture", types: ($types | split(" "))}
                 elif $s == "theme" and .id == "theme:wallpaper" then .children = "spark-shell://theme/rows/wallpapers" | .tool = null
-                elif $s == "theme" and .id == "theme:row:dialog-motion" then .children = "spark-shell://theme/rows/animations" | .tool = null | .columns = [$anim]
-                elif $s == "theme" and .id == "theme:row:pointer" then .children = "spark-shell://theme/rows/pointers" | .tool = null | .columns = [$pointer]
+                elif $s == "theme" and .id == "theme:row:dialog-motion" then .children = "spark-shell://theme/rows/animations" | .tool = null | .columns = [$anim] | .choice = true | .row_kind = "choice"
+                elif $s == "theme" and .id == "theme:row:pointer" then .children = "spark-shell://theme/rows/pointers" | .tool = null | .columns = [$pointer] | .choice = true | .row_kind = "choice"
                 elif ($s == "wired" or $s == "wifi") and (.id | startswith($s + ":network-settings")) then .sign = "opens" | .children = ("spark-shell://" + $s + "/rows/network/" + (.id | split(":network-settings ")[1])) | .more = []   # its page holds the settings: the row only opens it
                 elif $s == "window" and (.tool.name // "") == "window_capture" then .key = ($desktopkeys["desktop.desktop-capture-" + .tool.arguments.what] // null)
                 elif (.tool.name // "") == "layout_save" then .tool.ask = ["name"]
@@ -861,6 +861,10 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 # no headings: lock and log out, air, then suspend, restart and shut down (group four); what a step closes is its sentence
                 | .group |= (if . == "session" then null elif . == "system" then "" else . end)
                 | if (.tool.name // "") | test("^power_(logout|restart|shutdown)$") then .line = (.columns[0] // null) | .columns = [] else . end
+              elif $s == "reminders" and (.tool.name // "") == "reminders_add" then .key = "F7"   # the calendar: its new things carry their keys on their rows (group six)
+              elif $s == "clock" and .id == "clock:row:timer-new" then .key = "F5"
+              elif $s == "clock" and .id == "clock:row:timer-stopwatch" then .key = "F6"
+              elif $s == "reminders" and (.tool.name // "") == "reminders_done" then .tool.said = "mark done"
               else . end)
             | .rows |= map(({"home:row:app-spacing": ["DIALOG_SPACING", "home_spacing", "to"], "theme:row:dialog-motion": ["DIALOG_ANIMATION", "theme_animation", "to"], "theme:row:text-size": ["TEXT_SIZE", "theme_text", "size"], "theme:row:transparency": ["ALPHA", "theme_transparency", "amount"]}[.id]) as $o
                 | if $o != null and (($own | split(" ") | index($o[0])) != null) then .more = ((.more // []) + [{name: $o[1], arguments: {($o[2]): "theme"}, said: "the theme\u0027s"}]) else . end)   # a setting made yours: the way back to the theme (#a5-cascade); the show rows, the font and the icon set hold it as a value
@@ -970,6 +974,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 .text = (.text | split($sv) | join("")) | .columns = [(if (.columns | index("not in reach")) then "saved, out of range" | tr else ("network|saved" | tr | if . == "network|saved" then "saved" else . end) end)] else . end) else . end)
             | .rows |= map(if $s == "notes" and (.tool.name // "") == "notes_open" then .tool.said = "edit" else . end)
             | .rows |= map(if (.tool.name // "") == "wifi_setup" then .tool.said = "set up" else . end)
+            | .rows |= map(if .id == "scanners:row:add" then .children = "spark-shell://printers/rows/add" | .sign = "opens" | .group = "" else . end)   # add a device: printing'"'"'s add page, after a gap
             | .rows |= map(if .id == "scanners:row:setup" then .tool = {name: "printers_setup", arguments: {}, said: "set up"} | .row_kind = "does" else . end)' | provide_rows_more "$1" | provide_rows_place "$1" && _prs=0 || _prs=$?
     PANEL_FACTS=''; THEME_ENUM_NOW=''; WIFI_TOOL_READ=''; WIN_FACTS_READ=''   # the next read sees a palette saved, a manager started meanwhile
     read_once_end; ROWS_READ=''   # and a device plugged in meanwhile
@@ -993,11 +998,8 @@ provide_rows_window() {   # stdin: the window section's rows -> the same with th
             | ([.rows[] | select(.tool.name == "window_capture" and .tool.arguments.what == "window") | .key // empty][0] // null) as $capkey
             | ([.rows[] | select(.tool.name == "window_focus") | . as $r | $r.tool.arguments.name as $id | $by[$id] as $w | select($w != null)
                 | $r + {group: ($w.group | screened), ws: $w.ws, front: $w.front,
-                    wide: ([($r.columns[0] // ""), ($w.placed | tr)]),
-                    line: (([$r.text] + $r.columns + [("workspace %s" | tr | sub("%s"; $w.place)), ($w.placed | tr)]) | map(select(. != "")) | join(" \($sep) ")),
-                    tool: ($r.tool + {said: "put in front"}),
-                    more: ([step("window_move"; {name: $id}; "move to workspace") + {value: $w.place, children: ("spark-shell://window/rows/move/" + $id)},
-                           step("window_place"; {name: $id}; "placement") + {value: $w.placed, children: ("spark-shell://window/rows/place/" + $id)},
+                    tool: ($r.tool + {said: "put in front"}),   # its workspace and placement are picks on its page (group five)
+                    more: ([step("window_view"; {name: $id}; "view") + {children: ("spark-shell://window/rows/window/" + $id)},
                            step("window_capture"; {what: "window", name: $id}; "capture this window") + (if $capkey == null then {} else {key: $capkey} end),
                            step("window_close"; {name: $id}; "close")]
                           + (($left[$id] // "") as $prog | if $prog != "" then [step("window_end"; {name: $id}; ("end %s" | tr | sub("%s"; $prog)))]
@@ -1006,8 +1008,8 @@ provide_rows_window() {   # stdin: the window section's rows -> the same with th
                | sort_by([.ws < 0, .ws]) | map(del(.ws))) as $wins
             | ([.rows[] | select(.tool.name == "window_capture" and .tool.arguments.what != "window")]) as $caps
             | ($f.here.arrange // "split") as $a
-            | .rows = $wins + $caps + [{id: "window:arrange", sign: "opens", text: ("arrange windows" | tr), tool: null, more: [], choice: true, row_kind: "choice",
-                columns: [if $a == "split" then "side by side" else $a end], children: "spark-shell://window/rows/arrange", group: null}]
+            | .rows = $wins + [{id: "window:arrange", sign: "opens", text: ("arrange windows" | tr), tool: null, more: [], choice: true, row_kind: "choice",
+                columns: [if $a == "split" then "side by side" else $a end], children: "spark-shell://window/rows/arrange", group: ""}] + ($caps | map(.group = ""))
           end'
 }
 provide_window_rows() {   # provide_window_rows URI -> a picker as a rows resource: arrange, move/ID or place/ID
@@ -1015,7 +1017,10 @@ provide_window_rows() {   # provide_window_rows URI -> a picker as a rows resour
     _pwk=$(python3 -I "$REPO/lib/home.py" map "$(wm_config_template)")
     family_set "$(bar_style GLYPH_FAMILY stone)"
     _pwm=$(for _n in 1 2 3 4 5 6 7 8 9 10; do bar_ws_label "$_n"; echo; done | jq -R . | jq -cs .)   # the bar's labels, one a line
-    jq -cn --slurpfile facts "$TMP/win.facts" --argjson keys "$_pwk" --argjson marks "$_pwm" --argjson places "${BAR_WORKSPACES:-5}" --arg uri "${1#spark-shell://window/rows/}" '
+    screens_json | jq -c 'if type == "array" then . else [] end' > "$TMP/win.screens" 2>/dev/null || echo '[]' > "$TMP/win.screens"   # a window's screen by its model (group five)
+    jq -cn --slurpfile T "$(lang_json)" --slurpfile screens "$TMP/win.screens" --slurpfile facts "$TMP/win.facts" --argjson keys "$_pwk" --argjson marks "$_pwm" --argjson places "${BAR_WORKSPACES:-5}" --arg uri "${1#spark-shell://window/rows/}" '
+        def outs: $screens[0] // [] | map(select(type == "object" and (.name | type) == "string"));
+        '"$SCREEN_CALLED_JQ"'
         def pick($id; $text; $on; $tool; $key; $group): {id: $id, sign: (if $on then "check" else "blank" end), text: $text, tool: (if $on then null else $tool end), more: [], columns: [], children: null, group: $group, back: true}
             + (if $key == null then {} else {key: $key} end);
         ($facts[0] // {windows: [], spaces: []}) as $f
@@ -1029,6 +1034,27 @@ provide_window_rows() {   # provide_window_rows URI -> a picker as a rows resour
                 pick("window:arrange:stacked"; "stacked"; $a == "stacked"; {name: "window_stacked", arguments: {}}; $keys["layout.stack"]; "arrange windows"),
                 {id: "window:arrange:note", sign: "blank", text: "this workspace now, and every new workspace", tool: null, more: [], columns: [], children: null, group: null, muted: true}]}
           elif $w == null then {title: "that window", rows: [{id: "window:gone", sign: "blank", text: "that window is no longer open", tool: null, more: [], columns: [], children: null, group: null, muted: true}]}
+          elif $u[0] == "window" then ($w.id | tostring) as $id   # the page of a window (group five): its picks, its facts, its actions
+            | ([range(1; $places + 1)] + [$f.spaces[].num | select(. >= 1 and . <= 99 and floor == .)] | unique) as $nums
+            | ($nums | index([$w.ws])) as $at
+            | ([{h: "tiled", t: "tiled"}, {h: "floating", t: "floating"}, {h: "full", t: "full screen"}, {h: "left", t: "left half"}, {h: "right", t: "right half"},
+                {h: "up", t: "top half"}, {h: "down", t: "bottom half"}, {h: "min", t: "minimized"}]) as $how
+            | {title: ($w.app // $app), state: ($w.title // ""), rows: [
+                {id: "window:page:front", sign: "blank", text: "put in front", tool: {name: "window_focus", arguments: {name: $id}, said: "put in front"}, more: [], columns: [], children: null, group: null},
+                {id: "window:page:workspace", sign: "blank", text: "workspace", tool: null, more: [], columns: [], children: null, group: null, row_kind: "choice",
+                 step: {values: [$nums[] | . as $n | (first($f.spaces[] | select(.num == $n)) // {}) as $s
+                     | {shown: (if ($s.label // "") != "" then $s.label else ($n | tostring) end), sent: ($n | tostring)}
+                     + (if $s.screen != null and ([$f.spaces[].screen] | unique | length) > 1
+                        then {columns: [first(outs[] | select(.name == $s.screen) | called) // $s.screen]} else {} end)],
+                     at: ($at // ($nums | length)), none: ($w.place // ""), set: {name: "window_move", arguments: {name: $id}}, key: "to", words: ["back", "next"], kind: "pick"}},
+                {id: "window:page:placement", sign: "blank", text: "placement", tool: null, more: [], columns: [], children: null, group: null, row_kind: "choice",
+                 step: {values: [$how[] | {shown: .t, sent: .h}], at: ([$how[].t] | index([$w.placed]) // 0), set: {name: "window_place", arguments: {name: $id}}, key: "how", words: ["back", "next"], kind: "pick"}},
+                {id: "window:page:screen", sign: "blank", text: "screen", tool: null, more: [], columns: [($w.screen // "") as $o | (first(outs[] | select(.name == $o) | called) // $o)], children: null, group: null, muted: true, row_kind: "fact"},
+                {id: "window:page:size", sign: "blank", text: "size", tool: null, more: [], columns: [$w.size // ""], children: null, group: null, muted: true, row_kind: "fact"},
+                {id: "window:page:capture", sign: "blank", text: "capture this window", tool: {name: "window_capture", arguments: {what: "window", name: $id}, said: "capture this window"}, more: [], columns: [], children: null, group: null}
+                + (if $keys["desktop.desktop-capture-window"] then {key: $keys["desktop.desktop-capture-window"]} else {} end),
+                {id: "window:page:close", sign: "blank", text: "close", tool: {name: "window_close", arguments: {name: $id}, said: "close"}, more: [], columns: [], children: null, group: null}]}
+            | .rows |= map(.text |= tr)   # its rows in the language, as the workspaces rows are (group five)
           elif $u[0] == "move" then ($w.ws) as $at
             | ($f.spaces | map({key: (.num | tostring), value: .}) | from_entries) as $by
             | {title: $app, rows: [(([range(1; $places + 1)] + [$f.spaces[].num]) | unique)[] | . as $n | ($by[$n | tostring] // {mark: (($marks[$n - 1] // "") | if . == ($n | tostring) then "" else . end), apps: []}) as $s
@@ -1046,6 +1072,20 @@ provide_window_rows() {   # provide_window_rows URI -> a picker as a rows resour
                 how("up"; "top half"; false; "desktop.desktop-window-up"),
                 how("down"; "bottom half"; false; "desktop.desktop-window-down")]}
           else {title: "", rows: []} end'
+}
+provide_layout_page() {   # provide_layout_page NAME -> a saved layout's page (group five): open, what it puts in front and beside, rename, remove
+    case $1 in ''|.*|*/*) return 1 ;; esac
+    [ -f "$LAYOUTS_DIR/$1" ] || return 1
+    jq -c --slurpfile T "$(lang_json)" --arg n "$1" --arg label "$(layout_label "$LAYOUTS_DIR/$1")" '
+        def tr: ($T[0][.] // .);
+        def row: {sign: "blank", tool: null, more: [], columns: [], children: null, group: null} + . | .text |= tr;
+        {title: $label, state: (.why // "" | gsub("[\n\r]"; " ")), rows: ([
+            {id: "layout:page:open", text: "open", tool: {name: "layout_open", arguments: {name: $n}, said: "open"}},
+            {id: "layout:page:front", text: "in front", columns: [.main.app // ""], muted: true, row_kind: "fact"},
+            (if ((.side // []) | length) > 0 then {id: "layout:page:beside", text: "beside", columns: [[.side[] | .app // empty] | join(", ")], muted: true, row_kind: "fact"} else empty end),
+            {id: "layout:page:rename", text: "rename", tool: {name: "layout_rename", arguments: {name: $n}, ask: ["to"], said: "rename"}},
+            {id: "layout:page:remove", text: "remove", tool: {name: "layout_delete", arguments: {name: $n}, said: "remove"}}] | map(row))}
+        | .short = [.rows[].id]' "$LAYOUTS_DIR/$1"
 }
 layout_meta() {   # -> {NAME: {apps, why}}, a layout saved or kept for the history; the saved one wins
     for _lmf in "$KEPT_LAYOUTS"/* "$LAYOUTS_DIR"/*; do
@@ -1066,10 +1106,11 @@ provide_rows_layout() {   # stdin: the layout section's rows -> the same with ea
                 | .wide = ([$c, $m.why] | map(select(. != "")))
                 | .line = (([.text, $m.apps, $m.why] + (if $desk then [] else ["in a terminal" | tr] end)) | map(select(. != "")) | join(" \($sep) "))
                 | .tool.said = "open"
+                | if .group == "recent" then . else .more = [{name: "layout_view", arguments: {}, said: "view", children: ("spark-shell://layout/rows/layout/" + (.tool.arguments.name | @base64 | gsub("="; "") | gsub("[+]"; "-") | gsub("/"; "_")))}] + (.more // []) end   # a saved one: its page (group five)
               elif $t == "layout_add" then .text = .tool.arguments.name | .group = "also open" | .columns = (if $last == "" then [] else ["suggested for " + $last] end)
               elif $t == "layout_save" and ($f.here.empty != false) then .tool = null | .muted = true
-              elif .id == "layout:row:none-saved" then   # one note, model or not: saving is the step this page has
-                .text = (if $desk then "none saved: save this workspace to keep one" else "none saved" end | tr) | .group = "layouts" | .muted = true
+              elif .id == "layout:row:none-saved" then   # on the desktop save as a layout is the row under it: no note (group five)
+                if $desk then empty else .text = ("none saved" | tr) | .group = "layouts" | .muted = true end
               else . end]
           | map(select(.group == "also open")) + map(select(.group != "also open")))'
 }
@@ -1110,7 +1151,6 @@ provide_rows_more() {   # provide_rows_more SECTION -- stdin: a rows resource ->
         | .rows |= map(if $s == "storage" and (.tool.name // "") == "storage_unlock" then .row_kind = "does" else . end)   # unlock is a step: its value muted as a step value is; it asks a password in its form
         | .rows |= map(
             if ($s == "apps" and .tool.name == "apps_open") or ($s == "reminders" and .date != null)
-               or ($s == "window" and .tool.name == "window_focus") or ($s == "layout" and .tool.name == "layout_open")
                or ($s == "wifi" and (.tool.name == "wifi_connect" or .tool.name == "wifi_disconnect" or (.id | startswith("wifi:saved "))))
                or ($s == "bluetooth" and ((.tool.name // "") | test("^bluetooth_(connect|disconnect|pair)$"))) or ($s == "storage" and (((.tool.name // "") | test("^storage_(open|mount)$")) or (.tool.name == "storage_connect" and (.tool.arguments.address // "") != "")))
             then (if .network then . else .page = ("spark-shell://" + $s + "/page/" + (.id | b64)) end) else . end | del(.network))
@@ -1126,16 +1166,18 @@ provide_wall_rows() {   # -> the wallpaper list as a rows resource: the drawings
     _tp=$(thumb_palette)
     provide_wall_thumbs   # the previews drawn apart; a row without one yet draws none, and the host reads the list again once they are made
     _gr=$(wall_ground); _cc=''; ! wall_color || _cc=$(wall_hex "$WALLPAPER")
+    echo '[]' > "$TMP/wall.screens"; [ "$OS" = Darwin ] || appearance_screens > "$TMP/wall.screens" 2>/dev/null || echo '[]' > "$TMP/wall.screens"   # the screens and the loops, after this theme
+    [ -s "$TMP/wall.screens" ] || echo '[]' > "$TMP/wall.screens"
     panel_rows wallpapers full | rows_plain | while IFS="$TAB" read -r _m _t _a _x; do provide_row_line theme "$_m" "$_t" "$_a" "$_x"; done \
-        | jq -Rn --arg types "$WALL_MEDIA_TYPES" --arg dir "$THUMB_DIR" --arg tp "$_tp" --arg ground "$_gr" --arg color "$_cc" --arg theme "${THEME:-}" '
+        | jq -Rn --arg types "$WALL_MEDIA_TYPES" --arg dir "$THUMB_DIR" --arg tp "$_tp" --arg ground "$_gr" --arg color "$_cc" --arg theme "${THEME:-}" --slurpfile screens "$TMP/wall.screens" '
             [inputs | split("\u001f") | {id: .[0], sign: .[1], text: .[2], tool: (if .[3] == "" then null else {name: .[3], arguments: (.[4] | fromjson)} end), more: [],
                 columns: ((.[5] // "") | split("|") | .[1:2] | map(select(. != ""))), children: null, group: ((.[5] // "") | split("|") | .[0] | if . == "" or . == null then null else . end)}
              | if .group == "illustrations" then .preview = ($dir + "/" + .text + "-" + $tp + "-960.png") elif .group == "this theme" then .preview = ($dir + "/" + $theme + "-" + .text + "-960.png") else . end   # the names wall_thumbs gives them
-             | if .id == "theme:wallpaper default" then .chip = [$ground] elif .id == ("theme:show:" + .text) and .group == "custom" and $color != "" and .columns == ["a color"] then .chip = [$color] else . end
+             | if .id == "theme:wallpaper default" then .chip = [$ground] elif .id == ("theme:show:" + .text) and .group == "yours" and $color != "" and .columns == ["a color"] then .chip = [$color] else . end
              | if .id == "theme:wallpaper-color" then .tool.ask = ["color"] | .swatch = (if $color != "" then $color else $ground end) else . end   # the color the picker opens on: the one in use, else the ground
              | if (.tool.name // "") == "theme_wallpaper" then .quiet = true else . end   # a drawing or the ground kept in place, nothing said
              | if .id == "theme:wallpaper-picture" then .children = "spark-shell://files/rows" | .pick = {tool: "theme_wallpaper_picture", types: ($types | split(" "))} else . end]
-            | {title: "wallpaper", state: "", rows: ., short: []}'
+            | {title: "wallpaper", state: "", rows: ([.[] | select(.group == "this theme")] + ($screens[0] // []) + [.[] | select(.group != "this theme")]), short: []}'
 }
 provide_wall_thumbs() {   # cache makers outlive a read; only the provider's owned watcher sends notifications
     [ -z "$(find "$THUMB_DIR/.making" -mmin +5 2>/dev/null)" ] || lock_drop "$THUMB_DIR/.making"   # a maker that died left its lock
@@ -1175,10 +1217,10 @@ provide_anim_rows() {   # -> the dialog's motion as a rows resource: the pieces 
             more: (if $set != "" then [{name: "theme_reel", arguments: {which: $which, path: "none"}, said: "take it away"}] else [] end)};
         [inputs | split("\t") | {id: ("theme:animation:" + .[0]), sign: (if .[0] == $now then "check" else "blank" end), text: .[0],
             tool: {name: "theme_animation", arguments: {to: .[0]}}, more: [], children: null, group: null, quiet: true,
-            columns: (if .[0] == "none" then ["no motion"] elif .[0] == $paired then ["the palette'"'"'s own"] else [] end)}
+            columns: (if .[0] == $paired then ["the palette'"'"'s own"] else [] end)}
           + (if .[1] != "" then {film: .[1]} else {} end)]
         + (if $theme != "" then [reel("open"; "opening"; "open"; $open), reel("close"; "closing"; "close"; $close)] else [] end)
-        | {title: "dialog motion", state: "", rows: ., short: []}'
+        | {title: "home motion", state: "", rows: ., short: []}'
 }
 theme_chips() {   # theme_chips SECTION -> {NAME: [nine colors]}, {} for any other section
     [ "$1" = theme ] || { printf '{}'; return 0; }

@@ -5,6 +5,279 @@
 - An update keeps home working without sudo. Run `spark-shell update`
   again to repair missing or outdated programs.
 
+## v0.243
+
+- Known problem: an update at a terminal in an account without sudo
+  stops halfway. The old programs stay, and home may not open. To
+  finish the update, run `spark-shell on terminal --yes < /dev/null`
+  in that account.
+- `spark-shell on` prints less. `on desktop`, `on login` and
+  `on terminal` show the same screen of parts as a plain `on` before
+  they ask, in place of their lists of packages and changes. A run no
+  longer prints a row for each step that worked, and `spark-shell
+  check` no longer prints the checks that do not apply. Downloads,
+  failures and what is left to do still show. Add `-v` to see every
+  row and the old lists.
+- `spark-shell on` ends with a short list of the files it wrote as
+  root, the groups it added an account to, the services it turned on
+  or off and a login screen it removed, also when it stops halfway. A
+  dry run lists none and still shows every change.
+- `spark-shell on login --dry-run` now names every change after the
+  login screen's files too: the PAM lines, the login screen's own
+  folder, the tty1 switch and the default target.
+- `spark-shell on --dry-run` now names the polkit rule that lets you
+  read the firewall's status, when the run would write it. When
+  nftables, pkexec, polkit, bluez or PipeWire is not installed yet, it
+  names the step that waits for it, in place of a todo or skip row.
+- Settings, theme: wallpaper, wallpaper motion, screensaver, the clock
+  over the art and the login screen are rows of the theme page. The
+  wallpaper, screensaver and login screen pages are gone. Each screen
+  and the animated wallpapers are on the wallpaper list, after this
+  theme. A screen that cannot take a picture is shown as a fact.
+- The portrait animated wallpaper can be set when home is not in
+  English.
+- The login screen is one list: none, the theme's own, then the
+  approved palettes. A standard account sees which one is in use.
+- Theme pages show no lines that explain a row, such as "the theme
+  gives 5%".
+- Theme, colors: palette and the light or dark variant are picks, one
+  under the other, each with its value. The colors have their names in
+  your language.
+- The gallery shows a dot on the theme in use and says its medium,
+  its variant and in use.
+- A theme's page: apply theme is gone for the theme in use. Terminal
+  palette says where its colors come from when they are not the
+  theme's own. Wallpaper opens its pictures for a landscape screen, a
+  portrait screen and two or three screens. Transparency is under
+  includes.
+- Your themes: a theme opens its page, which has rename, duplicate and
+  remove. Terminal default colors is the last row.
+- Publish has one step, export and open the gallery.
+- F3 is view on every theme page. F4 no longer opens the palette.
+- The wallpaper motion switch is dimmed when this computer cannot play
+  a moving wallpaper.
+- Fonts and icons: choosing the font or icon set the theme already
+  gives now keeps it as yours.
+- The gallery opens on the theme in use, and your themes on the first
+  theme of yours.
+- Display: main screen is a pick under the picture of the screens, and
+  the page opens on it. A screen's row shows its whole name and its
+  resolution. With one screen, its settings are on the page itself.
+  One backlight is one row, brightness. Lock screen is now screen
+  lock.
+- A screen's page: make it the main screen is gone. Where the other
+  screen stands and mirror are under that screen's name, as this
+  screen and mirror. In use is now use this screen, the last row. One
+  refresh rate is a fact.
+- Workspaces: a window's row puts it in front, and view opens its
+  page. Arrange windows and the two captures follow the windows after
+  a gap. Save this workspace is now save as a layout, the last row of
+  layouts. The line under a window is gone.
+- A window's page: put in front, workspace and placement as picks
+  (minimized among them), its screen and size, capture this window
+  and close.
+- A layout's page: open, what it puts in front and beside, rename and
+  remove.
+- In settings, display, choosing a time for idle screen or screen lock
+  changes it again. Since v0.177 the choice was refused and the value
+  stayed.
+- The theme page opens with the gallery lit, and a theme's page with
+  apply theme lit, or terminal palette for the theme in use. The key
+  row says what Enter does there.
+- The path line names the page back goes to: the gallery / Rose Pine,
+  main, your themes / evening. At full screen a theme's own rows stand
+  beside the page it opened, that page's row lit.
+- At full screen the gallery shows the lit work's poster in the
+  middle. On a turned screen the poster of a work, the gallery and
+  wallpaper is across the top, the rows and actions under it.
+- Colors names the palette in use under its title. A color's swatch
+  stands in the sign's column, and its name where every row's name
+  starts.
+- At full screen fonts and icons and interface list the lit row's
+  values in the pane, the one in use checked.
+- A window's page names its screen by its model, as display does,
+  never by its port. A window's pane no longer repeats its row.
+- With two screens or more, a window's workspace pick says the screen
+  each workspace is on. A window's page is in your language.
+- At full screen, colors' palette and variant picks list their themes
+  in the pane, as every pick does.
+- The map of your screens names each workspace in your language. At
+  full screen a window's page lights that window in the list beside
+  it.
+- Brazilian Portuguese: a workspace is espaco de trabalho throughout,
+  and the search line says pesquisar followed by the page.
+- On a turned screen, the gallery and a theme's pages put the poster
+  across the top, the rows under it and the lit row's actions beside
+  them.
+- At full screen a screen's resolution lists its sizes in the pane, and
+  terminal palette's export lists its five formats there; Enter opens
+  them as a list. A screen of one size states it, with no list to
+  open.
+- Workspaces no longer leaves an empty line's height above arrange
+  windows.
+- A layout's page speaks your language. Beside a window's page or a
+  layout's, the list is all of workspaces. Wallpaper's screens say
+  view on Enter, and the palette line under its poster is gone.
+- Workspaces: the lit window's line at the foot is gone, F3 opens a
+  window's page, and that page opens on its workspace.
+- At full screen, a row found by search and a row's actions beside it
+  no longer show the text written for the model.
+- A window on a workspace that has a name and no number says that name
+  on its page, not workspace 1.
+- Interface: dialog motion is now home motion. In Brazilian Portuguese
+  and Spanish, home motion, wallpaper motion and the bar's motion have
+  shorter names.
+- Spanish: a saved window layout is diseno everywhere; the keyboard's
+  layout stays distribucion.
+- Spanish: refresh rate is frecuencia, and variable refresh rate
+  frecuencia variable; Brazilian Portuguese says atualizacao variavel.
+- Workspaces: in Spanish, the layouts heading has its own word, apart
+  from the keyboard layouts.
+- Settings, home dialog: the first row is text size, the name the
+  theme page gives the same look; spacing under apps; clipboard
+  history stands under search. No line under the page explains a
+  row. File types shows its value where every typed value stands.
+- Settings, home dialog, without spark: search by meaning and attach
+  say needs spark, and file types is not shown.
+- Settings, spark: model is a pick that shows the model in use, then
+  answers as a switch, then runs on and tools as facts; after a gap,
+  model chip and talk as switches. Talk says needs spark's voice
+  while spark's voice is off. Talk no longer opens a page of its own.
+- Settings, spark, model: the installed models first, the one in use
+  checked, each with its size; then the models not downloaded under
+  their heading, smallest first, dimmed. At full screen the pane says
+  a model's size, memory and score.
+- The settings list says palette, wallpaper, text for theme; apps,
+  search, ask for home dialog; and model, tools, talk for spark.
+- The tool home_talk is removed: talk is a switch on the spark page.
+- Help is a short page: the common tasks in eight groups, each with
+  its count, then problems, keys, mouse and touch, voice and readme.
+  Enter opens a part as its own list. At full screen the pane shows
+  the lit part's rows. Typing still searches every task and key.
+- F1 opens help / keys, the page's own keys first; F1 again goes
+  back. The this page part and the paragraph on changing keys are
+  gone. Voice and desktop keys that are not set up are facts.
+- Help's words follow the system's: appearance, sound and display,
+  calendar and notes, typing and system as groups; snap a window,
+  restore a file, capture the screen, log out or shut down.
+- In a terminal, a home or settings row whose name is longer than
+  its column keeps a space before its line: time & language, and
+  espacos de trabalho in Portuguese, no longer run into it.
+- Home's search says a found setting's page and the count of the
+  rest in your language: energia and mais 2 in Portuguese.
+- Calendar: a reminder is one row under one heading, reminders, in
+  time order, with when it is due beside it (20:05, tomorrow 09:00,
+  sun 14:00) and the dot on the ones due. Enter completes it;
+  snooze 10 minutes and remove are its actions.
+- Calendar: new reminder, new timer and stopwatch show their keys,
+  F7, F5 and F6, on their rows, and the key row no longer lists new
+  timer and stopwatch. Time is the last row, and the page opens on
+  the first reminder.
+- Calendar in a window: the month's name over its days is gone, as
+  the date above says it. Turned, the lit reminder's actions stand
+  beside the rows. The actions are previous month and next month.
+- Apps: an app is one row, its name and what it is beside it; with
+  icons on, its icon stands left of the name, which keeps the
+  column every page has. Hidden apps with none hidden says none in
+  your language, and the count of apps is said in your language.
+- Apps at full screen: home's list at the left, the apps under
+  their title and count, and the lit app's actions at the right.
+- Apps on a turned screen: the list, then the lit app's actions
+  beside it.
+- Help: a long part name wraps instead of being cut; at full screen
+  the count stands under the title only, and a task in the pane
+  takes the full width with its key beside its first line or under
+  it, never cut.
+- Calendar at full screen: view is said in your language, and new
+  is no longer listed beside the row that holds it.
+- Calendar in a window: the rows start under the month's last week,
+  so a month of five weeks shows one more row.
+- Spark's model list: each model's size stands at the row's end, so
+  a long model name is no longer cut.
+- Apps: the lit app's actions are open, details, hide and move,
+  each with its key; category names and hidden apps are said in
+  your language and no longer cut.
+- Files on a turned screen: the list, then the lit item's name,
+  facts and actions beside it, without F9.
+- Files: the actions, a file's kind and day, recent and trash are
+  said in your language, and a long action name wraps instead of
+  being cut. Trash is "move to trash", second pane is "split pane",
+  full name is "show full name", changed is "modified", and the
+  sheet's preview key says "view".
+- Notes open newest first. A folder order you chose still holds.
+- A color's contrast, a file's page count and the page shown, a
+  picture turned, a sound's time and a palette's name are said in
+  your language.
+- Home dialog: file types shows its value at the right, and text
+  size lists its sizes beside the page at full screen.
+- Calendar, files and notes: days and months are lower case, and the
+  calendar no longer repeats the lit row at its foot.
+- Clock: a synced clock is said as synced in every language.
+- Apps: each app row is as tall as other rows, names stand in one
+  column, and icons are whole.
+- Help: keys sits under help with its count of shortcuts, a task
+  is said once with no side panel, the more line counts rows, not
+  lines, and a name on two lines has them 24 px apart. With no
+  README, its row says "readme: not available" and opens nothing.
+- Calendar at full screen: the day lit under the month says each
+  reminder's name first and its time muted, as the list does.
+- Spark's model list: picking a model on another spark server asks
+  in your language, naming that server.
+- Spark's page: with the AI off on this account, answers is not a
+  switch and says no AI on this account.
+- Wi-fi with nothing holding its radio has the step set up wi-fi, on
+  Debian for now: one Enter opens a terminal that says what it
+  installs and starts, then takes a typed yes and the password. It
+  keeps NetworkManager off the wired connections, and undoes itself
+  where the wired connection, the route or name lookup is lost. It
+  installs wpasupplicant too, and says so when wi-fi is still not
+  available. Held by another program, the page names it. A page of
+  one step or one fact opens no more: the settings list's row holds
+  it. The row install NetworkManager is gone, and --yes never stands
+  for the typed yes.
+- Printing with no CUPS, and scanners with no scanner tool, have the
+  step set up printing: a typed yes and the password install CUPS and
+  the scanner tool and start CUPS, which listens on this computer
+  alone. On Debian and Void it adds you to the lpadmin group, so add a
+  printer works at once. openSUSE has no step: only root adds printers
+  there. CUPS still silent after it is a fact. An account CUPS refuses
+  reads needs an administrator.
+- On Debian and Ubuntu the scanner tools are installed without their
+  recommended packages. On a new Debian or Ubuntu install a network
+  scanner may not be found.
+- `spark-shell check` says whether network discovery is on.
+- scanners_find is gone: printers_find finds scanners too.
+- Find scanners moves to add a device, the last row of printing, as
+  find printers and scanners.
+- A model no longer adds printers: printers_add and printers_look are a
+  person's steps, and `printers add` asks for a typed yes.
+- printers_look: a person's search for printers and scanners on the
+  network.
+- scanners_remove: removes a scanner kept by address, after a question.
+- Network discovery is off on a new install: turn it on from printing
+  or network, or add printers and scanners by address without it.
+- Settings, users: run downloaded programs, off on every install. An
+  administrator turns it on for an account with the password, on that
+  account's page after log in, or on their own page after account
+  type; a standard account's own page shows it as a fact.
+- Files: with run downloaded programs on, an administrator's Enter on
+  a .deb on Debian or Ubuntu, or an .rpm on Fedora or openSUSE,
+  installs it. Its window lists what it also installs, who signed it
+  and what runs as root, then takes a typed yes and the password. It
+  installs only what the system's own sources give, removes and
+  replaces nothing, and an update says both versions. After, it says
+  what is new and how to take it out. Where the system tells what
+  else a package needs only after the password, the window lists
+  those packages then and asks a second yes.
+- Files: Enter on a program file that holds one package of this
+  system in a zip at its end installs that package the same way.
+  Nothing of the program runs; its window says the package was found
+  inside, that the installer's own steps are skipped, and names the
+  license files it holds.
+- Settings, system / software: downloaded programs keeps the last 50
+  installs of this account, each its day, name, folder, sum and how
+  it ended.
+
 ## v0.242
 
 - Changing the text size keeps the titles of open windows whole.

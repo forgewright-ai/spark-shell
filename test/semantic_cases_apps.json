@@ -4,7 +4,7 @@
 ["theme", ["page:settings/theme", "theme_palette", "theme_load"]],
 ["dark mode", ["theme_palette", "theme_words", "page:settings/theme"]],
 ["change colors", ["theme_palette", "page:settings/theme"]],
-["change wallpaper", ["theme_wallpaper", "page:settings/wallpaper"]],
+["change wallpaper", ["theme_wallpaper", "page:settings/theme"]],
 ["bigger font", ["theme_text", "display_scale"]],
 ["change font", ["theme_text", "page:settings/theme"]],
 ["volume up", ["output_adjust", "page:settings/output"]],
