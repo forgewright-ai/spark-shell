@@ -13981,7 +13981,8 @@ EOF
     unset FONT; nf=$HOME/.local/share/fonts/monaspace-neon; mkdir -p "$nf"   # Monaspace Neon as on put it in your fonts, FONT the default
     for s in Regular Bold Italic BoldItalic; do printf 'face %s\n' "$s" > "$nf/MonaspaceNeon-$s.otf"; done
     mkdir -p "$H/root/etc/default"; printf 'XKBMODEL="pc105"\nXKBLAYOUT="br"\nXKBVARIANT=""\n' > "$H/root/etc/default/keyboard"   # the system's layout, br
-    st=0; out=$(LC on login --yes 2>&1) || st=$?; _lnout=$out
+    printf '! layout\n  us  English (US)\n  br  Portuguese (Brazil)\n' > "$H/kb.lst"; export SPARK_SHELL_XKB_LST="$H/kb.lst"   # the list the layout is checked against
+    st=0; out=$(LC on login --yes 2>&1) || st=$?; _lnout=$out; unset SPARK_SHELL_XKB_LST
     [ "$st" -eq 0 ] && grep -q '^user = "_greetd"$' "$H/root/etc/greetd/config.toml" && [ -e "$H/root/units/greetd.service" ] && [ ! -e "$H/root/units/getty@tty1.service" ] \
         && [ "$(grep -n 'enable greetd' "$H/log" | cut -d: -f1)" -lt "$(grep -n 'disable getty@tty1' "$H/log" | cut -d: -f1)" ] && ! grep -Eq '^systemctl (start|stop|restart|kill)' "$H/log" \
         && ok "Debian: greetd enabled before getty@tty1 is disabled, nothing started or stopped" || bad "debian login" "st=$st $out $(cat "$H/log")"
@@ -14002,7 +14003,7 @@ EOF
     rm -f "$HOME/login.kb"; env -u XKB_DEFAULT_LAYOUT -u XKB_DEFAULT_VARIANT XDG_RUNTIME_DIR=$kl PATH="$kl:$PATH" sh "$kl/session" </dev/null >/dev/null 2>&1 || :; _lk1=$(cat "$HOME/login.kb" 2>/dev/null) || _lk1=''
     printf 'XKBLAYOUT="$(touch %s/pwned)"\nXKBVARIANT=""\n' "$kl" > "$kl/keyboard"
     rm -f "$HOME/login.kb"; env -u XKB_DEFAULT_LAYOUT -u XKB_DEFAULT_VARIANT XDG_RUNTIME_DIR=$kl PATH="$kl:$PATH" sh "$kl/session" </dev/null >/dev/null 2>&1 || :; _lk2=$(cat "$HOME/login.kb" 2>/dev/null) || _lk2=''
-    grep -q '^if \[ -n "/etc/default/keyboard" \] && \[ -z "${XKB_DEFAULT_LAYOUT:-}" \] && \[ -r /etc/spark-shell/login/keyboard \]; then$' "$le/session" && cmp -s "$le/keyboard" "$C/template/login/keyboard" \
+    grep -q '^if \[ "$_kl" = system \] && \[ -n "/etc/default/keyboard" \] && \[ -z "${XKB_DEFAULT_LAYOUT:-}" \] && \[ -r /etc/spark-shell/login/keyboard \]; then$' "$le/session" && cmp -s "$le/keyboard" "$C/template/login/keyboard" \
         && [ "$_lk1" = 'XKB_DEFAULT_LAYOUT=br|XKB_DEFAULT_VARIANT=' ] && [ -z "$_lk2" ] && [ ! -e "$kl/pwned" ] \
         && ok "Debian: the login screen's session reads /etc/default/keyboard at every start, as text, and its sway types br; a planted command gives sway's own layout and runs nothing (#502)" \
         || bad "login session keyboard" "$_lk1 | $_lk2 | $(grep -n keyboard "$le/session")"
