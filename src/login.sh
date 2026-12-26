@@ -68,9 +68,9 @@ notify_check() {   # the notify row of check, on a desktop machine
     if ! notify_here; then chk notify warn "python3 or dbus-send is not installed, so no notification shows" "spark-shell on desktop"
     elif ! command -v notify-send >/dev/null 2>&1; then chk notify warn "notify-send is not installed, so a reminder or a drive plugged in says nothing" "spark-shell on desktop"
     elif [ -z "${WAYLAND_DISPLAY:-}" ]; then chk notify ok "the notifications show on the desktop"
-    elif ! notify_bus; then chk notify warn "$(notify_why)" "log out and in again"
+    elif ! notify_bus; then chk notify warn "$(in_english notify_why)" "log out and in again"
     elif ! python3 -I -c 'import dbus, dbus.service, gi' 2>/dev/null; then chk notify warn "python3 has no dbus or gobject module, so no notification shows" "spark-shell on desktop"
-    elif [ -n "$(notify_other)" ]; then chk notify warn "$(notify_why)" "end it, and spark-shell's own show at the next one"
+    elif [ -n "$(notify_other)" ]; then chk notify warn "$(in_english notify_why)" "end it, and spark-shell's own show at the next one"
     else _nw=''; ! notify_dnd || _nw=', do not disturb on'
         if notify_pid >/dev/null && ! notify_draws; then _nw="$_nw, in home's list alone: no spark-bar draws them here"; fi
         chk notify ok "the notifications show$_nw"; fi
@@ -81,13 +81,13 @@ storage_check() {   # the storage row of check
     else chk storage ok "udisks2 mounts and ejects drives for you"; fi
 }
 power_check() {   # the power row of check
-    if [ -z "$(power_tool)" ]; then chk power warn "$(power_why)" "spark-shell on desktop"
+    if [ -z "$(power_tool)" ]; then chk power warn "$(in_english power_why)" "spark-shell on desktop"
     elif power_sleep_here && [ -e "$STATE_DIR/power.sleep" ] && ! power_sleep_written; then chk power warn "the hooks that lock around a suspend are not as spark-shell writes them" "spark-shell on desktop"
     elif power_sleeps; then chk power ok "lock, log out, suspend, restart and shut down from the dialog"
     else chk power ok "lock, log out, restart and shut down from the dialog (this machine cannot suspend)"; fi
 }
 sound_check() {   # the sound rows of check, on a desktop machine
-    if snd_chip_silent; then _scw=$(snd_firmware_why); chk sound warn "${_scw%%"$NL"*}" "${_scw#*"$NL"}"; fi
+    if snd_chip_silent; then _scw=$(in_english snd_firmware_why); chk sound warn "${_scw%%"$NL"*}" "${_scw#*"$NL"}"; fi
     if ! command -v pipewire >/dev/null 2>&1; then
         case $(snd_tool) in
             '') chk sound warn "no audio system" "spark-shell on desktop" ;;
@@ -109,7 +109,7 @@ sound_check() {   # the sound rows of check, on a desktop machine
     _miss=$(sound_links_missing)
     [ -z "$_miss" ] || chk sound warn "ALSA programs skip PipeWire: /$SOUND_CONF lacks$_miss" "spark-shell on desktop"
     ! sound_group_needed || in_group audio "$(id -un)" || chk sound warn "$(id -un) is not in the audio group, so the sound devices stay closed" "spark-shell on desktop"
-    if _tf=$(al_theirs); then chk sound warn "$(al_theirs_said "$_tf"), so ALSA programs that use it skip PipeWire" "take the default out of it"; fi
+    if _tf=$(al_theirs); then chk sound warn "$(in_english al_theirs_said "$_tf"), so ALSA programs that use it skip PipeWire" "take the default out of it"; fi
     if pgrep -x bluealsa >/dev/null 2>&1 || pgrep -x bluealsad >/dev/null 2>&1; then chk sound warn "bluez-alsa runs beside PipeWire, and only one of them can offer Bluetooth sound" "turn one of them off"; fi
     return 0
 }

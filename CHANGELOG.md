@@ -1,5 +1,16 @@
 # Changelog
 
+## vnext
+
+- In Portuguese and Spanish, `spark-shell on` and `spark-shell check`
+  say their rows' status words and labels in the person's language.
+- `spark-shell check` in an account that never chose a quiet login or
+  a quiet boot says whether the computer has them on, and never fails
+  on them.
+- An update or `spark-shell on` from an account that did not set the
+  console colors at boot leaves them as they are. `spark-shell theme
+  NAME` from that account still sets them.
+
 ## v0.239
 
 - Typing a page's whole name on home finds that page first, also by
