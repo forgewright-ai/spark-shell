@@ -316,3 +316,32 @@ fn clear_all_stands_at_one_place_with_or_without_history() {
     };
     assert_eq!(page(false), page(true));
 }
+
+/// Network discovery's line, right under its switch: one row's pitch below it, one row's height however long its words,
+/// with no gap of its own before it (the designer, 2026-12-25: one gap lower on network, two rows tall in en turned).
+#[test]
+fn the_line_under_the_discovery_switch_is_one_row_right_under_it() {
+    let (w, h) = (1200.0, 1920.0);
+    let place = |line: &str| {
+        let mut page: serde_json::Value = serde_json::from_str(include_str!("pages/firewall.json")).unwrap();
+        let rows = page["rows"].as_array_mut().unwrap();
+        rows.push(json!({"id": "firewall:discovery", "sign": "blank", "text": "network discovery", "tool": null, "more": [], "columns": [], "group": "", "row_kind": "switch",
+            "switch": {"on": true, "turn_on": {"name": "printers_discovery_on", "arguments": {}}, "turn_off": {"name": "printers_discovery_off", "arguments": {}}}}));
+        rows.push(
+            json!({"id": "firewall:discovery:before", "sign": "blank", "text": line, "tool": null, "more": [], "columns": [], "group": "", "muted": true}),
+        );
+        let mut a = settings(&[("firewall", page)]);
+        a.pane_fits = spark_dialog::scene::splits(&M, w);
+        a.wide = spark_dialog::scene::wide(&M, w);
+        open(&mut a, "network");
+        a.size = spark_dialog::scene::size(&a, &M, w, h);
+        let s = spark_dialog::scene::build(&a, &nord(), &M, w, h, &[]);
+        let y = |x: &str| word(&s, x).1;
+        (y("inbound"), y("outbound"), y("network discovery"), y(line), y("wired"))
+    };
+    let long = "this computer's name is shown on the network";
+    let (inbound, outbound, switch, under, wired) = place(long);
+    assert!((under - switch - (outbound - inbound)).abs() < 1.0, "right under the switch: {switch} {under}");
+    let (.., short_under, short_wired) = place("x");
+    assert!((wired - under - (short_wired - short_under)).abs() < 1.0, "one row's height: {under} {wired}");
+}

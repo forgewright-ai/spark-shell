@@ -208,6 +208,7 @@
   recommended packages. On a new Debian or Ubuntu install a network
   scanner may not be found.
 - `spark-shell check` says whether network discovery is on.
+- scanners_find is gone: printers_find finds scanners too.
 - Network discovery is off on a new install: turn it on from printing
   or network, or add printers and scanners by address without it.
 

@@ -305,12 +305,12 @@ scanner_status_now() { python3 -I "$REPO/lib/scanners.py" status; }
 # five minutes, a failure too: SANE asks every backend in turn, about seven seconds, and the dialog reads again in a
 # quarter second. Looking again forgets it
 scanner_status() {   # with network discovery off SANE is not asked by itself (it looks on the network): what a person's find left, else the scanners added by address
-    if [ "$(discovery_state)" != off ] || panel_fresh scanners.status 300; then scanner_found
+    if discovery_looks || panel_fresh scanners.status 300; then scanner_found
     else python3 -I "$REPO/lib/scanners.py" status added; fi
 }
 scanner_found() { panel_kept scanners.status 300 scanner_status_now 'the scanners could not be listed'; }   # the lookup itself: a find, or discovery on
 scanner_run() {   # scanner_run ACTION [SCANNER [FORMAT]] -> its receipt; exit 1 with the reason
-    _srl=1; [ "$(discovery_state)" != off ] || _srl=0   # discovery off: a scan opens a scanner listed or added, and looks for none
+    _srl=0; ! discovery_looks || _srl=1   # discovery off: a scan opens a scanner listed or added, and looks for none
     if SCANNERS_LOOK=$_srl SCANNERS_KNOWN=$PANEL_CACHE/scanners.status python3 -I "$REPO/lib/scanners.py" "$@" > "$TMP/scanners.result" 2> "$TMP/scanners.error"; then jq -r .receipt "$TMP/scanners.result"
     else scrub_text < "$TMP/scanners.error"; return 1; fi
 }

@@ -166,7 +166,7 @@ panel_rows_scanners() {   # each scanner's two scans, a document and a photo, th
             IFS="$TAB" read -r _bs _bp <<EOF || :
 $(scanner_batch)
 EOF
-            jq -r '.scanners[] | [.id, (.name | '"$SCRUB_JQ"')] | @tsv' "$TMP/scanners.json" | while IFS="$TAB" read -r _sid _sn; do
+            jq -r '.scanners[] | [.id, (.name | '"$SCRUB_JQ"'), (if .kept then "kept" else "" end)] | @tsv' "$TMP/scanners.json" | while IFS="$TAB" read -r _sid _sn _sk; do
                 if [ "${PANEL_FACTS:-}" = 1 ]; then   # home's page (group four): a row a scanner, its page asks what to scan; a document being scanned under it
                     printf -- '-\t%s\tshow\t||||scanner-%s\n' "$_sn" "$(printf '%s' "$_sid" | base64 | tr -d '\n=' | tr '+/' '-_')"
                     [ "$_bs" = "$_sid" ] || continue
@@ -175,6 +175,7 @@ EOF
                 fi
                 printf -- '-\t%s\tdocument %s\n' "$(tl 'scan a document with %s' "$_sn")" "$_sid"
                 printf -- '-\t%s\tphoto %s\n' "$(tl 'scan a photo with %s' "$_sn")" "$_sid"
+                [ "$_sk" != kept ] || printf -- '-\t%s\tremove %s\n' "$(tl 'remove scanner')" "$_sid"   # one added by address
                 [ "$_bs" = "$_sid" ] || continue
                 printf -- '-\t%s\tpage %s\n' "$(tl 'add a page, %d so far' "$_bp")" "$_sid"
                 printf -- '-\t%s\tsave\n' "$(tl 'save the document')"

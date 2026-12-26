@@ -634,8 +634,8 @@ provide_call_listed() {   # provide_call_listed ID -- the rows the host has are 
         [ "$PROVIDE_PAGE:$_name" != system:about_site ] || provide_system_page details >> "$TMP/rows.json"   # about's page: its project row
         case $PROVIDE_PAGE:$_name in printers:printers_test|printers:printers_pause|printers:printers_resume|printers:printers_remove)   # a printer's page
             printer_status 2>/dev/null | jq -r '.queues[]?.name' 2>/dev/null | while IFS= read -r _pqn; do provide_printers_page "$_pqn"; done >> "$TMP/rows.json" ;; esac
-        case $PROVIDE_PAGE:$_name in printers:printers_discovery_on|printers:printers_discovery_off) provide_printers_add >> "$TMP/rows.json" ;; esac   # the add page's switch
-        case $PROVIDE_PAGE:$_name in scanners:scanners_document|scanners:scanners_photo)   # a scanner's page
+        case $PROVIDE_PAGE:$_name in printers:printers_discovery_on|printers:printers_discovery_off|printers:printers_look) provide_printers_add >> "$TMP/rows.json" ;; esac   # the add page's switch and its find
+        case $PROVIDE_PAGE:$_name in scanners:scanners_document|scanners:scanners_photo|scanners:scanners_remove)   # a scanner's page
             scanner_status 2>/dev/null | jq -r '.scanners[]?.id' 2>/dev/null | while IFS= read -r _sci; do provide_scanner_page "$_sci"; done >> "$TMP/rows.json" ;; esac
         case $PROVIDE_PAGE:$_name in storage:storage_login|storage:storage_forget) netdrive_rows | cut -d "$US" -f1 | while IFS= read -r _nda; do provide_netdrive_page "$_nda"; done >> "$TMP/rows.json" ;; esac   # a network drive's page
         if [ "$sec" = theme ]; then   # the wallpaper rows count too
@@ -777,7 +777,7 @@ provide_call_step() {   # provide_call_step ID -- the step in a child, progress 
         printf '%s\n' "$1" > "$TMP/bt.call-id"
     fi
     export BT_BRIDGE
-    rm -f "$TMP/opened" "$TMP/action.effect" "$TMP/call.rc" "$TMP/step.open" "$TMP/step.lit"   # a step that ends early leaves no status: never the last call's
+    rm -f "$TMP/opened" "$TMP/action.effect" "$TMP/call.rc" "$TMP/step.open" "$TMP/step.lit" "$TMP/step.discovery"   # a step that ends early leaves no status: never the last call's
     : > "$TMP/step.mark"   # reread settings only when the step wrote them
     PROVIDE_EFFECT=1; PANEL_JOURNAL=off   # the panel's recent picks and undo journal are its own
     if panel_step "$sec" "$_act" "$_g" > "$TMP/call.out" 2>&1; then _rc=0; else _rc=$?; fi
@@ -813,13 +813,15 @@ provide_call_answer() {   # provide_call_answer ID -- the result: the receipt, t
     # where the step lands (printing's add: the printer's page, or printing with the scanner lit): its own section's alone
     _sop=''; [ ! -s "$TMP/step.open" ] || _sop=$(sed -n 1p "$TMP/step.open"); _slt=''; [ ! -s "$TMP/step.lit" ] || _slt=$(sed -n 1p "$TMP/step.lit")
     case $_sop in "spark-shell://$sec/rows"|"spark-shell://$sec/rows/"*) ;; *) _sop='' ;; esac
-    rm -f "$TMP/step.open" "$TMP/step.lit"
-    rpc_result "$1" "$(jq -cn --arg r "$_out" --argjson u "$_undo" --argjson p "$_pal" --argjson t "$_trn" --argjson trial "$_try" --argjson o "$([ -f "$TMP/opened" ] && echo true || echo false)" --arg open "$_sop" --arg lit "$_slt" \
+    _sdi=''; [ ! -s "$TMP/step.discovery" ] || _sdi=off   # a find with network discovery off: it looked for nothing
+    rm -f "$TMP/step.open" "$TMP/step.lit" "$TMP/step.discovery"
+    rpc_result "$1" "$(jq -cn --arg r "$_out" --argjson u "$_undo" --argjson p "$_pal" --argjson t "$_trn" --argjson trial "$_try" --argjson o "$([ -f "$TMP/opened" ] && echo true || echo false)" --arg open "$_sop" --arg lit "$_slt" --arg discovery "$_sdi" \
         --slurpfile e "$TMP/action.effect" --slurpfile rows "$TMP/rows.last.new" --slurpfile words "$(lang_json)" "$ROW_KINDS$ROW_SAID"'
         (if $o then {opened: true}
          else {receipt: $r} + (if $u == null then {} else {undo: $u} end) + (if $p == null then {} else {palette: $p} end)
             + (if $t == null then {} else {transitions: $t} end) + (if $trial == null then {} else {trial: $trial} end) + (if $rows[0] == null then {} else {rows: ($rows[0] | kinded | sentenced($words[0]))} end)
-            + (if $open == "" then {} else {open: $open} end) + (if $lit == "" then {} else {lit: $lit} end) end)
+            + (if $open == "" then {} else {open: $open} end) + (if $lit == "" then {} else {lit: $lit} end)
+            + (if $discovery == "" then {} else {discovery: $discovery} end) end)
         + (if $e[0] == null then {} else {effect: $e[0]} end)
         | . + {status:"succeeded"}
         | {content: [{type: "text", text: (del(.rows) | tojson)}], structuredContent: ., isError: false}')"

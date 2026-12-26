@@ -187,6 +187,18 @@ def rank(uri):
     return {"ipp": 1, "ipps": 1, "http": 1, "https": 1, "usb": 2}.get(scheme, 3)
 
 
+def numeric_host(uri):
+    """The host of a URI where it is an IP address, its port kept where it names one; else empty."""
+    match = re.match(r"[a-z]+://(?:\[([0-9A-Fa-f:.]+)\]|([0-9.]+))(:[0-9]+)?(?:[/?#]|$)", uri)
+    if not match:
+        return ""
+    try:
+        host = ipaddress.ip_address(match[1] or match[2])
+    except ValueError:
+        return ""
+    return ("[%s]" % host if host.version == 6 and match[3] else str(host)) + (match[3] or "")
+
+
 def discover():
     """The printers CUPS's backends find, on the network and on USB: one row a printer."""
     devices, current = [], None
@@ -225,11 +237,14 @@ def discover():
     printers, uris = [], set()
     for group in seen.values():
         best = min(item["rank"] for item in group)
+        # where the printer answers, numeric, from any of its ways in: the add question says it, never a service's
+        # ._ipp._tcp.local name (the designer, 2026-12-25)
+        at = next((host for host in map(numeric_host, (item["uri"] for item in group)) if host), "")
         for item in group:
             if item["rank"] == best and item["uri"] not in uris:
                 uris.add(item["uri"])
                 del item["rank"]
-                printers.append(item)
+                printers.append(dict(item, at=at) if at else item)
     printers.sort(key=lambda item: (bool(item["added"]), item["name"].lower()))
     return {"printers": printers}
 
@@ -359,21 +374,21 @@ def add(value, name="", driver=""):
         raise failed(str(exc)) from exc
     if not listed_now:
         raise failed(tr("CUPS did not list the new printer, so the add is not confirmed"))
-    # one added by its address takes the name the printer gives, as the list would name it; the queue keeps the address
-    # as its name where the printer gives none
+    # one name everywhere a person sees it: the list's, else the name the printer gives, else the address as typed. The
+    # queue's own name (192_0_2_20) is CUPS's and never shown where one of those stands
+    shown = listed["name"] if listed else ""
     if not listed:
-        model = attributes(name)["model"]
-        if model:
-            try:
-                native("lpadmin", "-p", name, "-D", model, seconds=30)
-            except Refused:
-                pass
+        shown = attributes(name)["model"] or str(value).strip()
+        try:
+            native("lpadmin", "-p", name, "-D", shown, seconds=30)
+        except Refused:
+            shown = name
     if first:
         try:
             native("lpadmin", "-d", name, seconds=30)
         except Refused:
             pass
-    return {"receipt": tr("added %s") % name, "name": name}
+    return {"receipt": tr("added %s") % shown, "name": name}
 
 
 def queue_of(target, current=None):

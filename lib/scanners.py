@@ -198,6 +198,20 @@ def add(value):
     raise Refused("silent")
 
 
+def remove_added(device):
+    """A scanner added by address taken out of the person's config: what is added here is removed here. One found on
+    the network is not kept, so there is none to remove."""
+    kept = added()
+    there = next((item for item in kept if item["id"] == device), None)
+    if there is None:
+        raise Refused("that scanner is no longer found; look for scanners again")
+    path = added_path()
+    part = path.with_name(path.name + ".part")
+    part.write_text(json.dumps([{"id": item["id"], "name": item["name"]} for item in kept if item["id"] != device]))
+    part.replace(path)
+    return {"receipt": tr("removed %s") % there["name"]}
+
+
 def user_dir(role, fallback):
     """The folder of a role from user-dirs.dirs, a path under the home alone; else ~/fallback."""
     home = Path.home()
@@ -636,6 +650,8 @@ def act(args, deadline):
         return status(look=False)
     if len(args) == 2 and args[0] == "add":
         return add(args[1])
+    if len(args) == 2 and args[0] == "remove":
+        return remove_added(args[1])
     if args == ["batch"]:
         return batch_state()
     if args == ["save"]:

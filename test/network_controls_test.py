@@ -274,10 +274,18 @@ class Network(unittest.TestCase):
         """the firewall's own rows: network discovery's switch stands after them on network, a setting of its own"""
         return [r for r in rows if not r["id"].startswith("firewall:discovery")]
 
+    def assert_discovery(self, page):
+        """network discovery's row, last on network whatever the firewall's state: read from its own facts, never from
+        the firewall's. This scratch system has no step for it, so it is that fact, and a call says so"""
+        mine = [r for r in page["rows"] if r["id"].startswith("firewall:discovery")]
+        self.assertEqual([(r["id"], r.get("row_kind"), r["columns"], r.get("switch")) for r in mine],
+                         [("firewall:discovery", "fact", ["not set up from here"], None)], page)
+        self.assertEqual(page["rows"][-1]["id"], "firewall:discovery", "after the firewall's rows")
+
     def assert_unread(self, page, said="not read"):
         self.assertEqual([(r["id"], r["columns"]) for r in self.own(page["rows"])], [("firewall:unread", [said])], page)
         self.assertFalse(any(r.get("switch") or r.get("step") for r in self.own(page["rows"])), "no switch and no picks drawn")
-        self.assertEqual([r["text"] for r in page["rows"]][-1:], ["network discovery"], "the discovery switch after them")
+        self.assert_discovery(page)
 
     def test_the_wifi_switch_on_iwd_powers_its_device(self):
         (self.root / "nm.off").touch()
@@ -332,6 +340,7 @@ class Network(unittest.TestCase):
             p.ask("resources/subscribe", {"uri": self.FIREWALL_URI})
             page = self.firewall(p)
         self.assertEqual(page["rows"][0]["switch"]["on"], True, page)
+        self.assert_discovery(page)   # the firewall read: the same row
         asked = (self.root / "pkcheck.log").read_text().splitlines()
         self.assertTrue(asked and all(a.startswith("--action-id ai.forgewright.spark-shell.firewall.status --process ") for a in asked), asked)
         self.assertTrue(all("-u" not in a.split() and len(a.split()[-1].split(",")) == 3 for a in asked), asked)
@@ -345,6 +354,7 @@ class Network(unittest.TestCase):
             p.ask("resources/subscribe", {"uri": self.FIREWALL_URI})
             got = json.loads(p.ask("resources/read", {"uri": self.FIREWALL_URI})["result"]["contents"][0]["text"])
             self.assertEqual((got["state"], [r["text"] for r in self.own(got["rows"])]), ("loading\u2026", ["loading\u2026"]), got)
+            self.assert_discovery(got)   # loading: the same row
             self.assertEqual(self.firewall(p)["rows"][0]["switch"]["on"], True)
 
     def test_pkcheck_answering_2_missing_or_hanging_starts_no_read_until_enter(self):
@@ -381,6 +391,9 @@ class Network(unittest.TestCase):
             p.ask("resources/subscribe", {"uri": self.FIREWALL_URI})
             self.assert_unread(self.firewall(p))
             self.assertEqual(len(self.pkexec_calls()), 1, "the cancelled prompt is not asked again")
+            for tool in ("printers_discovery_on", "printers_discovery_off"):   # a fact: refused, and no prompt
+                self.assertTrue(p.call(tool).get("isError"), tool)
+            self.assertEqual(len(self.pkexec_calls()), 1)
             (self.root / "pkexec.answer").write_text("0")
             p.call("firewall_read")   # the next Enter
             self.assertEqual(self.firewall(p)["rows"][0]["switch"]["on"], True)

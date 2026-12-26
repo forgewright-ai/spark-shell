@@ -203,7 +203,17 @@ fn a_found_printer_s_question_shows_its_address_under_the_name() {
         "tool": {"name": "printers_add", "arguments": {"address": uri}}}]));
     let listed: Vec<&Row> = found.iter().collect();
     let q = of(&call("printers_add", json!({"address": uri})), &listed).unwrap();
-    assert_eq!(q.note.as_deref(), Some("address: HP DeskJet 2800 series [A6D4D3]._ipp._tcp.local"));
+    assert_eq!(
+        q.note.as_deref(),
+        Some("address: HP DeskJet 2800 series [A6D4D3]._ipp._tcp.local"),
+        "unresolved: its own"
+    );
+    // resolved by its provider: the numeric address, never the service's ._ipp._tcp.local name (the designer)
+    let resolved = rows(json!([{"id": "printers:found:x", "text": "HP DeskJet 2800 series [A6D4D3]", "at": "192.0.2.30",
+        "tool": {"name": "printers_add", "arguments": {"address": uri}}}]));
+    let listed_at: Vec<&Row> = resolved.iter().collect();
+    let q = of(&call("printers_add", json!({"address": uri})), &listed_at).unwrap();
+    assert_eq!(q.note.as_deref(), Some("address: 192.0.2.30"));
     // the question names the row's printer, and a socket's address is the line under it alone
     let sock = rows(json!([{"id": "printers:found:s", "text": "Brother HL-L2350DW series",
         "tool": {"name": "printers_add", "arguments": {"address": "socket://198.51.100.30:9100"}}}]));
@@ -215,6 +225,8 @@ fn a_found_printer_s_question_shows_its_address_under_the_name() {
     );
     let q = of(&call("printers_add", json!({"address": "ipp://192.0.2.20/ipp/print"})), &listed).unwrap();
     assert_eq!(q.note, None, "typed: no address line");
+    // typed: a printer, a scanner or both may answer there, so the question names no kind (the writer, 2026-12-25)
+    assert_eq!(q.heading, "Add the device at ipp://192.0.2.20/ipp/print?");
     // a name from the network cannot turn or hide the words: control and direction characters go
     let odd = "ipp://a%E2%80%AEb%0A.local/ipp/print";
     let found = rows(json!([{"id": "p", "text": "a", "tool": {"name": "printers_add", "arguments": {"address": odd}}}]));
@@ -223,4 +235,38 @@ fn a_found_printer_s_question_shows_its_address_under_the_name() {
         of(&call("printers_add", json!({"address": odd})), &listed).unwrap().note.as_deref(),
         Some("address: ab.local")
     );
+}
+
+/// Remove on a printer's page and on a scanner's kept by address: each named as its page names it, never by its queue
+/// or device name (the designer, 2026-12-25: one name everywhere; "remove scanner" with the look of "remove printer").
+#[test]
+fn remove_names_the_printer_and_the_scanner_as_their_pages_do() {
+    use spark_dialog::question::of_on;
+    let page = rows(json!([
+        {"id": "printers:192_0_2_20:test", "text": "print a test page", "tool": {"name": "printers_test", "arguments": {"name": "192_0_2_20"}, "said": "print"}},
+        {"id": "printers:192_0_2_20:remove", "text": "remove printer", "tool": {"name": "printers_remove", "arguments": {"name": "192_0_2_20"}}}]));
+    let listed: Vec<&Row> = page.iter().collect();
+    let q = of_on(
+        &call("printers_remove", json!({"name": "192_0_2_20"})),
+        &listed,
+        Some("Brother HL-L2350DW series"),
+    )
+    .unwrap();
+    assert_eq!(
+        (q.heading.as_str(), q.verb.as_str()),
+        ("Remove the printer Brother HL-L2350DW series?", "remove")
+    );
+    let id = "escl:http://192.0.2.40:8080";
+    let page = rows(json!([
+        {"id": "scanners:scan:document", "text": "scan a document with Office scanner", "tool": {"name": "scanners_document", "arguments": {"scanner": id}}},
+        {"id": "scanners:remove", "text": "remove scanner", "tool": {"name": "scanners_remove", "arguments": {"scanner": id}}}]));
+    let listed: Vec<&Row> = page.iter().collect();
+    let q = of_on(&call("scanners_remove", json!({"scanner": id})), &listed, Some("Office scanner")).unwrap();
+    assert_eq!(
+        (q.heading.as_str(), q.verb.as_str(), q.note.as_deref()),
+        ("Remove the scanner Office scanner?", "remove", None)
+    );
+    // a remove proposed for another printer than the page's is named as before, never by this page's title
+    let q = of_on(&call("printers_remove", json!({"name": "Desk"})), &listed, Some("Office scanner")).unwrap();
+    assert!(!q.heading.contains("Office scanner"), "{}", q.heading);
 }

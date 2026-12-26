@@ -936,8 +936,12 @@ class Printing(unittest.TestCase):
 # (is-active, pgrep) apart from what the root half does
 AVAHI_SYSTEMCTL = """#!/bin/sh
 case "$*" in
-    'is-active -q avahi-daemon.service'|'is-active avahi-daemon.service') echo "systemctl $*" >> "$HOME/reads.log"; [ -e "$HOME/avahi-up" ]; exit ;;
-    'is-active -q avahi-daemon.socket'|'is-active avahi-daemon.socket') echo "systemctl $*" >> "$HOME/reads.log"; [ -e "$HOME/avahi-up" ] || [ -e "$HOME/socket-up" ]; exit ;;
+    'is-active -q avahi-daemon.service') echo "systemctl $*" >> "$HOME/reads.log"; [ -e "$HOME/avahi-up" ]; exit ;;
+    'is-active -q avahi-daemon.socket') echo "systemctl $*" >> "$HOME/reads.log"; [ -e "$HOME/avahi-up" ] || [ -e "$HOME/socket-up" ]; exit ;;
+    'is-active avahi-daemon.service') echo "systemctl $*" >> "$HOME/reads.log"   # systemd's own word, as the pages read it
+        if [ -e "$HOME/avahi-unread" ]; then exit 1; elif [ -e "$HOME/avahi-up" ]; then echo active; else echo inactive; exit 3; fi; exit ;;
+    'is-active avahi-daemon.socket') echo "systemctl $*" >> "$HOME/reads.log"
+        if [ -e "$HOME/avahi-unread" ]; then exit 1; elif [ -e "$HOME/avahi-up" ] || [ -e "$HOME/socket-up" ]; then echo active; else echo inactive; exit 3; fi; exit ;;
 esac
 echo "systemctl $*" >> "$HOME/root.log"
 case "$*" in
@@ -1145,6 +1149,27 @@ class Discovery(unittest.TestCase):
             self.assertEqual([l for l in self.log() if not l.startswith("firewall")], [], status)   # checked before anything
         code, out = self.on()
         self.assertIn("a firewall change is pending: nothing was changed", out)
+
+    def test_off_works_whatever_the_firewall_s_state(self):
+        # the reviewer, 2026-12-25: off always works, a firewall change pending or changed. A helper out of date or not
+        # answering still refuses off in the root half (test_an_older_firewall_helper_changes_nothing_on_or_off)
+        for status in ("left", "changed"):
+            (self.h.root / "fw-status").write_text(status)
+            (self.h.root / "avahi-up").touch()
+            code, out = self.off()
+            self.assertEqual(code, 0, (status, out))
+            self.assertFalse((self.h.root / "avahi-up").exists(), status)
+            self.assertFalse(self.switch("printers", "spark-shell://printers/rows/add")[0]["switch"]["on"], status)
+
+    def test_its_own_state_unread_is_a_fact_on_both_pages_and_asks_nothing(self):
+        # systemd answers neither active nor inactive: the row says so, and is no switch; reading asks for no password
+        (self.h.root / "avahi-unread").touch()
+        for section, uri in (("printers", "spark-shell://printers/rows/add"), ("firewall", "spark-shell://firewall/rows")):
+            row, under = self.switch(section, uri)
+            self.assertEqual((row.get("row_kind"), row["columns"], row.get("switch")), ("fact", ["not read"], None), section)
+            self.assertNotIn("this computer's name is shown on the network", [r["text"] for r in under], section)
+        self.assertEqual([l for l in self.log() if not l.startswith("systemctl is-active")], [], "nothing but reads")
+        self.assertFalse((self.h.root / "sudo.log").exists())
 
     def test_a_rule_that_fails_puts_the_service_back_off(self):
         (self.h.root / "fw-status").write_text("failed")

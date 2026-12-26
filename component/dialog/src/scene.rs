@@ -2281,8 +2281,11 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                     }
                     // a row of words alone too long for one line takes the lines it needs, whole (a fault's fix in pt_BR
                     // and es: "conclua a configuracao para instalar o gnome-keyring", the designer, 2026-12-25)
+                    // but the line right under a switch is the switch's own, one row (network discovery's, the designer
+                    // 2026-12-25: drawn on one line in a row two rows tall)
+                    let under_switch = at > 0 && items.get(at - 1).and_then(|i| app.row_ref(i)).is_some_and(|r| r.switch.is_some());
                     let h = match &k {
-                        K::One { words, name, key, .. } if words.is_empty() => help_h(m, room, name, key),
+                        K::One { words, name, key, .. } if words.is_empty() && !under_switch => help_h(m, room, name, key),
                         _ => one,
                     };
                     (h, k)

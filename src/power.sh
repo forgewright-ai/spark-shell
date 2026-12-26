@@ -285,6 +285,7 @@ panel_act() {   # panel_act SECTION ACTION [ARG] -> one line; exit 1 when not do
                 _sf=''; case $_a:$_arg in photo:*' format=png'|photo:*' format=jpeg') _sf=${_arg##* format=}; _arg=${_arg% format=*} ;; esac   # a photo's step: PNG
                 scanner_run "$_a" "$_arg" ${_sf:+"$_sf"} ;;
             save|discard) scanner_run "$_a" ;;
+            remove) scanner_run remove "$_arg" || return 1; panel_forget scanners.status ;;   # one added by address
             *) tl "scanners take document, page, save, discard, photo or find"; echo; return 1 ;;
             esac ;;
         output|microphone) panel_act_sound ;;

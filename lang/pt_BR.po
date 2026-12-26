@@ -8583,7 +8583,7 @@ msgid "the queue %s it made could not be removed: %s"
 msgstr "não foi possível remover a fila %s que ela criou: %s"
 
 msgid "added %s"
-msgstr "%s adicionada"
+msgstr "adicionado: %s"
 
 msgid "CUPS still lists that printer; the removal is not confirmed"
 msgstr "o CUPS ainda lista essa impressora; a remoção não foi confirmada"
@@ -8737,6 +8737,9 @@ msgstr "preferências"
 
 msgid "remove printer"
 msgstr "remover a impressora"
+
+msgid "remove scanner"
+msgstr "remover o scanner"
 
 msgid "network, driverless"
 msgstr "rede, sem driver"
@@ -11009,8 +11012,14 @@ msgstr "para conectar, emparelhe de novo"
 msgid "Add the printer %s?"
 msgstr "Adicionar a impressora %s?"
 
+msgid "Add the device at %s?"
+msgstr "Adicionar o dispositivo em %s?"
+
 msgid "Remove the printer %s?"
 msgstr "Remover a impressora %s?"
+
+msgid "Remove the scanner %s?"
+msgstr "Remover o scanner %s?"
 
 msgid "its settings are lost"
 msgstr "as configurações dela se perdem"

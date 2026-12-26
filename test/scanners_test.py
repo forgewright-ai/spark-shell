@@ -382,7 +382,7 @@ class Provider(unittest.TestCase):
         (native / "run/systemd/system").mkdir(parents=True)
         (native / "etc/systemd/system/avahi-daemon.service.d").mkdir(parents=True)
         (native / "etc/systemd/system/avahi-daemon.service.d/spark-shell.conf").write_text("[Service]\n")
-        (bin_dir / "systemctl").write_text("#!/bin/sh\n[ \"$1\" = is-active ] && %s\n" % ("true" if discovery else "false"))
+        (bin_dir / "systemctl").write_text("#!/bin/sh\n[ \"$1\" = is-active ] || exit 0\n%s\n" % ("echo active" if discovery else "echo inactive; exit 3"))
         (bin_dir / "scanimage").write_text("#!" + sys.executable + "\n" + '''import os, sys
 from pathlib import Path
 with open(os.environ["SCAN_TEST_LOG"], "a") as f: f.write(" ".join(sys.argv[1:]) + "\\n")
@@ -451,20 +451,41 @@ else: Path(next(x.split("=", 1)[1] for x in a if x.startswith("--output-file="))
             rows = json.loads(self.rpc(env, "resources/read", {"uri": "spark-shell://scanners/rows"})["result"]["contents"][0]["text"])["rows"]
             self.assertEqual([r["text"] for r in rows], ["192.0.2.40:8080", "add a device"])
             page = json.loads(self.rpc(env, "resources/read", {"uri": rows[0]["children"]})["result"]["contents"][0]["text"])
-            self.assertEqual(page["rows"][-1]["text"], "address")
-            self.assertEqual(page["rows"][-1]["columns"], ["192.0.2.40:8080"])
+            self.assertEqual([(r["text"], r.get("columns")) for r in page["rows"][-2:]], [("address", ["192.0.2.40:8080"]), ("remove scanner", [])])
+            self.assertEqual(page["rows"][-1]["tool"], {"name": "scanners_remove", "arguments": {"scanner": "escl:http://192.0.2.40:8080"}})
             self.assertFalse(log.exists(), "no scanimage call: SANE looks on the network by itself")
             (home / ".config/spark-shell/scanners.json").unlink()
             rows = json.loads(self.rpc(env, "resources/read", {"uri": "spark-shell://scanners/rows"})["result"]["contents"][0]["text"])["rows"]
             self.assertEqual([r["text"] for r in rows], ["no scanners yet", "add a device"])
             self.assertFalse(log.exists())
 
+    def test_a_scanner_added_by_address_is_removed_on_its_page_and_only_one_kept(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home, log, env = self.fixture(Path(tmp), discovery=False)
+            kept = home / ".config/spark-shell/scanners.json"
+            kept.write_text(json.dumps([{"id": "escl:http://192.0.2.40:8080", "name": "192.0.2.40:8080"},
+                                        {"id": "escl:http://192.0.2.41:80", "name": "Hall scanner"}]))
+            asked = self.rpc(env, "tools/call", {"name": "scanners_remove", "arguments": {"scanner": "escl:http://192.0.2.40:8080"}})
+            self.assertIn("authorization", json.dumps(asked), "a model's remove waits for a person")
+            self.assertEqual(len(json.loads(kept.read_text())), 2)
+            out = subprocess.run([str(REPO / "spark-shell"), "panel", "scanners", "remove", "escl:http://192.0.2.40:8080"], text=True,
+                                 capture_output=True, env=env, timeout=30)
+            self.assertEqual((out.returncode, out.stdout.strip()), (0, "removed 192.0.2.40:8080"), out.stdout + out.stderr)
+            self.assertEqual(json.loads(kept.read_text()), [{"id": "escl:http://192.0.2.41:80", "name": "Hall scanner"}])
+            rows = json.loads(self.rpc(env, "resources/read", {"uri": "spark-shell://scanners/rows"})["result"]["contents"][0]["text"])["rows"]
+            self.assertEqual([r["text"] for r in rows], ["Hall scanner", "add a device"])
+            # one found on the network is not kept: its page has no remove
+            out = subprocess.run([str(REPO / "spark-shell"), "panel", "scanners", "remove", "test:0"], text=True,
+                                 capture_output=True, env=env, timeout=30)
+            self.assertNotEqual(out.returncode, 0)
+            self.assertEqual(json.loads(kept.read_text()), [{"id": "escl:http://192.0.2.41:80", "name": "Hall scanner"}])
+
     def test_rows_tools_and_a_scan_from_a_terminal(self):
         with tempfile.TemporaryDirectory() as tmp:
             home, log, env = self.fixture(Path(tmp))
             rpc = lambda method, params: self.rpc(env, method, params)
             tools = {t["name"]: t for t in rpc("tools/list", {})["result"]["tools"]}
-            self.assertEqual(sorted(tools), ["scanners_discard", "scanners_document", "scanners_page", "scanners_photo", "scanners_save"])   # finding is printing's
+            self.assertEqual(sorted(tools), ["scanners_discard", "scanners_document", "scanners_page", "scanners_photo", "scanners_remove", "scanners_save"])   # finding is printing's
             self.assertFalse(tools["scanners_document"]["annotations"]["readOnlyHint"])
             rows = json.loads(rpc("resources/read", {"uri": "spark-shell://scanners/rows"})["result"]["contents"][0]["text"])["rows"]
             said = [r["text"] for r in rows]   # group four: a row a scanner, its page asks what to scan

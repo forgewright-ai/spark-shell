@@ -245,8 +245,8 @@ pub fn ai_access() -> &'static str {
 
 /// Steps this machine counts as risky whatever their provider says (the hint is the provider's word,
 /// the risk is decided here): a saved password gone, a window closed with its work, a layout written
-/// over, a new device trusted.
-pub const LOCAL_RISK: [&str; 3] = ["wifi_forget", "window_close", "bluetooth_pair"];
+/// over, a new device trusted, a printer added (a person's step: no model may add one, and the person is asked).
+pub const LOCAL_RISK: [&str; 4] = ["wifi_forget", "window_close", "bluetooth_pair", "printers_add"];
 
 /// Steps a person's own pick runs with no question, though their provider asks for a person's grant: a network
 /// or a device connected or let go, a radio's power, a drive mounted, opened or ejected, a network drive
@@ -2897,7 +2897,9 @@ impl App {
             // speed under its ip address (the UI/UX manager, 2026-12-25)
             // and an action dimmed in place stands where it does when it works: clear all with no history (the designer)
             let named = |it: &Item| matches!(it, Item::Row(_, r) if matches!(self.providers[p].rows.rows[*r].kind, Some(crate::row_kind::RowKind::Fact | crate::row_kind::RowKind::Does)));
-            if matches!(rows.get(last + 1), Some(Item::Row(..))) && !rows[last + 1..].iter().all(named) {
+            // nor does the line right under a switch, which is the switch's own (network discovery's, the designer)
+            let switch = matches!(rows[last], Item::Row(_, r) if self.providers[p].rows.rows[r].switch.is_some());
+            if matches!(rows.get(last + 1), Some(Item::Row(..))) && !rows[last + 1..].iter().all(named) && !switch {
                 rows.insert(last + 1, Item::Blank);
             }
         }
@@ -3823,8 +3825,18 @@ impl App {
                     continue;
                 }
             }
-            if i + 1 == rows.rows.len() && i > 0 && r.tool.is_none() && r.children.is_none() && r.page.is_none() && r.step.is_none() && r.switch.is_none() {
-                list.push(Item::Blank); // the summary at the end stands apart; a setting is no summary
+            // the summary at the end stands apart; a setting is no summary, nor the line right under a switch, which is
+            // the switch's own (network discovery's, the designer 2026-12-25)
+            if i + 1 == rows.rows.len()
+                && i > 0
+                && r.tool.is_none()
+                && r.children.is_none()
+                && r.page.is_none()
+                && r.step.is_none()
+                && r.switch.is_none()
+                && rows.rows[i - 1].switch.is_none()
+            {
+                list.push(Item::Blank);
             }
             // the trash is a place of its own, not a folder of your home: it stands apart, last
             if counted && r.id == "files:trash" {
@@ -4450,7 +4462,8 @@ impl App {
             .chain(self.folder.iter().filter(|(p, _, _)| mine(*p)).flat_map(|(_, _, rows)| rows.rows.iter()))
             .chain(self.providers.get(step.prov).into_iter().flat_map(|p| p.rows.rows.iter()))
             .collect();
-        if let Some(q) = crate::question::of(&step.call, &rows) {
+        let page = self.folder.as_ref().filter(|(p, _, _)| mine(*p)).map(|(_, _, r)| r.title.as_str());
+        if let Some(q) = crate::question::of_on(&step.call, &rows, page) {
             return q;
         }
         let line = rows

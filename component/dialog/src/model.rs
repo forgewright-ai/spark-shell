@@ -98,6 +98,9 @@ pub struct Row {
     pub value: Option<String>,
     /// The status row's line for this row, where it says more than the row's columns (a window's workspace and placement).
     pub line: Option<String>,
+    /// Where a device found on the network answers, numeric, as its provider resolved it: the add question's address
+    /// line (a service's ._ipp._tcp.local name shows nothing the name does not, the designer 2026-12-25).
+    pub at: Option<String>,
     /// The window that was in front: the bar starts on it.
     pub front: bool,
     /// A fact, in muted words: it opens nothing.
@@ -903,6 +906,7 @@ pub fn rows(text: &str) -> Option<Rows> {
                 .map(|a| a.iter().take(6).map(|c| scrub(c.as_str().unwrap_or(""))).collect()),
             value: r.get("value").and_then(Value::as_str).map(str::to_string),
             line: r.get("line").and_then(Value::as_str).map(scrub).filter(|l| !l.is_empty()),
+            at: r.get("at").and_then(Value::as_str).map(scrub).filter(|l| !l.is_empty()),
             front: r.get("front").and_then(Value::as_bool).unwrap_or(false),
             muted: r.get("muted").and_then(Value::as_bool).unwrap_or(false),
             end: r.get("end").and_then(Value::as_bool).unwrap_or(false),

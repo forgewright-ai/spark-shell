@@ -26,27 +26,36 @@ printer_status() { panel_cache printers.status 10 printer_status_now; }   # ten 
 printer_found_now() { printer_py find; }
 printer_found() { panel_kept printers.found 300 printer_found_now; }   # five minutes: CUPS's backends look about six seconds. Looking again forgets it
 # with network discovery off nothing is looked up by itself: a page shows what a person's find left, else nothing
-printer_found_seen() { if [ "$(discovery_state)" != off ] || panel_fresh printers.found 300; then printer_found; else echo '{"printers": []}'; fi; }
+printer_found_seen() { if discovery_looks || panel_fresh printers.found 300; then printer_found; else echo '{"printers": []}'; fi; }
+printer_find_said() {   # printer_find_said SCANNERS -> what a find found: $TMP/printers.found's printers and the scanners counted
+    _pfn=$(jq '.printers | length' "$TMP/printers.found")
+    if [ "$_pfn" = 0 ] && [ "$1" = 0 ]; then echo "$(tl 'no printer or scanner found')"
+    elif [ "$1" = 0 ]; then echo "$(tln "$_pfn" '%d printer found' '%d printers found')"
+    elif [ "$_pfn" = 0 ]; then echo "$(tln "$1" '%d scanner found' '%d scanners found')"
+    else echo "$(tln "$_pfn" '%d printer found' '%d printers found'), $(tln "$1" '%d scanner found' '%d scanners found')"; fi
+}
 printer_act() {   # the panel's printers step: _a and _arg -> its receipt; 1 when not done
     case $_a in
         setup) printers_step ;;
         discovery-on) discovery_step on ;;
         discovery-off) discovery_step off ;;
-        find) panel_forget printers.found; panel_forget scanners.status   # a person's Enter: the one lookup made with discovery off
+        look) panel_forget printers.found; panel_forget scanners.status   # a person's Enter: the one lookup made with discovery off
             printer_found > "$TMP/printers.found" 2> "$TMP/printers.error" || { scrub_text < "$TMP/printers.error"; return 1; }
-            _pfn=$(jq '.printers | length' "$TMP/printers.found")
             _pfs=0; ! command -v scanimage >/dev/null 2>&1 || ! scanner_found > "$TMP/scanners.json" 2>/dev/null || _pfs=$(jq '[.scanners[] | select(.kept | not)] | length' "$TMP/scanners.json")
-            if [ "$_pfn" = 0 ] && [ "$_pfs" = 0 ]; then echo "$(tl 'no printer or scanner found')"
-            elif [ "$_pfs" = 0 ]; then echo "$(tln "$_pfn" '%d printer found' '%d printers found')"
-            elif [ "$_pfn" = 0 ]; then echo "$(tln "$_pfs" '%d scanner found' '%d scanners found')"
-            else echo "$(tln "$_pfn" '%d printer found' '%d printers found'), $(tln "$_pfs" '%d scanner found' '%d scanners found')"; fi ;;
+            printer_find_said "$_pfs" ;;
+        find) if discovery_looks; then _a=look; printer_act; return; fi   # a model's find: it only looks, and
+            # with network discovery off it looks for nothing: what a person's find left, and the answer says discovery is off
+            echo off > "$TMP/step.discovery"
+            printer_found_seen > "$TMP/printers.found" 2>/dev/null || echo '{"printers": []}' > "$TMP/printers.found"
+            _pfs=0; ! command -v scanimage >/dev/null 2>&1 || ! scanner_status > "$TMP/scanners.json" 2>/dev/null || _pfs=$(jq '[.scanners[] | select(.kept | not)] | length' "$TMP/scanners.json")
+            printer_find_said "$_pfs" ;;
         add) printer_add ;;
         *) panel_forget printers.status
             if PRINTERS_FOUND=$PANEL_CACHE/printers.found printer_py "$_a" "$_arg" > "$TMP/printers.result" 2> "$TMP/printers.error"; then
                 case $_a in add|remove) panel_forget printers.found ;; esac   # a found printer's added mark
                 rm -f "$(printers_admin_kept)"; jq -r .receipt "$TMP/printers.result"
             else   # CUPS's own no to this account: kept for the session, and the page says needs an administrator
-                ! grep -qxF -- "$(tl 'needs an administrator')" "$TMP/printers.error" || : > "$(printers_admin_kept)"
+                ! grep -qxF -- "$(tl 'needs an administrator')" "$TMP/printers.error" || { : > "$(printers_admin_kept)"; } 2>/dev/null
                 scrub_text < "$TMP/printers.error"; return 1; fi ;;
     esac
 }
@@ -57,7 +66,7 @@ printer_add() {   # _arg -> the receipt: a printer from the list, or what answer
     if PRINTERS_FOUND=$PANEL_CACHE/printers.found printer_py add "$_arg" > "$TMP/printers.result" 2> "$TMP/printers.error"; then
         panel_forget printers.found; rm -f "$(printers_admin_kept)"; _pap=$(jq -r .name "$TMP/printers.result")
     else
-        ! grep -qxF -- "$(tl 'needs an administrator')" "$TMP/printers.error" || : > "$(printers_admin_kept)"
+        ! grep -qxF -- "$(tl 'needs an administrator')" "$TMP/printers.error" || { : > "$(printers_admin_kept)"; } 2>/dev/null
     fi
     # a typed address is a scanner's too: tried over eSCL, kept for this account alone (a found printer's is not)
     if [ -z "$_pal" ] && command -v scanimage >/dev/null 2>&1 && python3 -I "$REPO/lib/scanners.py" add "${_arg%% *}" > "$TMP/scanners.result" 2>/dev/null; then
@@ -72,7 +81,8 @@ printer_add() {   # _arg -> the receipt: a printer from the list, or what answer
 ' "spark-shell://printers/rows" > "$TMP/step.open"
         printf 'scanners:row:scanner-%s
 ' "$(printf '%s' "$_pas" | base64 | tr -d '\n=' | tr '+/' '-_')" > "$TMP/step.lit"
-        echo "$(tl 'added %s' "${_arg%% *}")" | scrub_text
+        # one added before at this address: printing with it lit and no line, never that nothing answered (the designer)
+        [ "$(jq -r .status "$TMP/scanners.result")" = there ] || echo "$(tl 'added %s' "$(jq -r .name "$TMP/scanners.result")")" | scrub_text
     elif [ -n "$_pal" ] || grep -qxF -e "$(tl 'needs an administrator')" -e "$(tl 'address: an ip address such as 192.0.2.20, or a uri')" "$TMP/printers.error"; then
         scrub_text < "$TMP/printers.error"; return 1   # CUPS's own no, an address it cannot read, or a printer of the list
     else echo "$(tl 'no printer or scanner answered at %s' "${_arg%% *}")" | scrub_text; return 1; fi
@@ -159,7 +169,9 @@ provide_scanner_page() {   # provide_scanner_page ID -> a scanner's page: what t
             ({id: ("scanners:scan:photo"), text: ("scan a photo with %s" | trf($n)), tool: tool("scanners_photo"; {scanner: $id}),
               more: [step("scanners_photo"; {scanner: $id, format: "png"}; "scan as png")]} | row)]
             # the address it answers at, shown before it is used: any machine on the network can take any name
-            + (if ($s.address // "") != "" then [{id: "scanners:address", text: ("address" | tr), columns: [$s.address | scrub], muted: true, row_kind: "fact", group: ""} | row] else [] end)}' "$TMP/scanners.json"
+            + (if ($s.address // "") != "" then [{id: "scanners:address", text: ("address" | tr), columns: [$s.address | scrub], muted: true, row_kind: "fact", group: ""} | row] else [] end)
+            # one added by address is removed here, last, as a printer is; one found on the network lists itself
+            + (if $s.kept then [{id: "scanners:remove", text: ("remove scanner" | tr), group: "", row_kind: "does", tool: tool("scanners_remove"; {scanner: $id})} | row] else [] end)}' "$TMP/scanners.json"
 }
 provide_printers_page() {   # provide_printers_page NAME -> one printer's page: test page, print (on or off), its preferences, its jobs, remove; false for no such printer
     printer_status > "$TMP/printers.json" 2>/dev/null || return 1
@@ -210,21 +222,22 @@ provide_printers_add() {   # -> add a device: the printers found, the scanners f
         | ($ps | map(select(.added == "")) | length) as $new
         | (if $admin then [{id: "printers:admin", text: ("printers" | tr), columns: ["needs an administrator" | tr], muted: true, row_kind: "fact"} | row]
            else (if $error != "" then [{id: "printers:found:why", text: $error, muted: true} | row] else [] end)
-                + (if $error == "" and ($ps | length) == 0 and ($ss | length) == 0 and $state != "off" then [{id: "printers:found:none", text: ("no printer or scanner found" | tr), muted: true} | row] else [] end)
+                + (if $error == "" and ($ps | length) == 0 and ($ss | length) == 0 and ($state == "on" or $state == "before") then [{id: "printers:found:none", text: ("no printer or scanner found" | tr), muted: true} | row] else [] end)
                 + [$ps[] | {id: ("printers:found:" + .uri), text: (.name | scrub)}
                    + (if .added != "" then {columns: [(.added as $x | "added as %s" | trf($x)) | scrub], muted: true}
-                      else {columns: [kind | scrub], tool: tool("printers_add"; {address: .uri})} end) + {end: true} | row]   # its kind at the end of the row: a long name stays whole (group four)
+                      else {columns: [kind | scrub], tool: tool("printers_add"; {address: .uri})} end) + {end: true}
+                   + (if (.at // "") != "" then {at: .at} else {} end) | row]   # at: where it answers, numeric, for its question   # its kind at the end of the row: a long name stays whole (group four)
                 + [$ss[] | (.id | b64) as $b | {id: ("printers:scanner:" + $b), text: (.name | scrub), sign: "opens", group: ("scanners" | tr),
                            children: ("spark-shell://scanners/rows/scanner/" + $b)} | row] end) as $found
         | {title: ("add a device" | tr), state: $count,
            rows: ($found + $discovery
                   + [({id: "printers:address", text: ("add by address" | tr), group: "", tool: {name: "printers_add", arguments: {}, ask: ["address"]}} | row),
-                     ({id: "printers:find", text: ("find printers and scanners" | tr), group: "", tool: tool("printers_find"; {})} | row)])}
+                     ({id: "printers:find", text: ("find printers and scanners" | tr), group: "", tool: (tool("printers_look"; {}) + {said: "find"})} | row)])}
         # the light: the first found, else the switch while discovery is off, else find; add by address where this
         # account may not add a printer (a scanner by address needs no administrator) or the switch is a fact
         | .opens_on = (if $admin then "printers:address"
                        else (first($found[] | select(.tool != null or .sign == "opens") | .id) // (if $state == "off" and ($discovery[0].row_kind // "") == "switch" then "printers:discovery"
-                             elif $state == "off" then "printers:address" else "printers:find" end)) end)' "$TMP/printers.found"
+                             elif $state == "off" or $state == "unread" then "printers:address" else "printers:find" end)) end)' "$TMP/printers.found"
 }
 printer_page() {   # printer_page NAME -> the printer's facts beside its row: model, state, supplies, where it is, jobs
     printer_status > "$TMP/printers.json" 2>/dev/null || return 1
@@ -268,9 +281,18 @@ printers_step() {   # the step "set up printing" in its terminal window, a perso
 # scanners and announces nothing of this computer (lib/step_root.sh step_discovery). Off on a new install; a person turns
 # it on and off, each a step in its terminal window with a typed yes; a model never does. The switch reads the service,
 # never what was pressed: on and ours, on from before (the service runs and is not ours), or off
-discovery_state() {   # -> on | before | off
+discovery_unit() {   # discovery_unit UNIT -> up | down | unread: systemd's own word for it, never a guess from its exit
+    case $(LC_ALL=C systemctl is-active "$1" 2>/dev/null) in
+        active|activating|reloading|refreshing) echo up ;;
+        inactive|failed|deactivating|maintenance|unknown) echo down ;;
+        *) echo unread ;;   # no systemctl, or no answer from it
+    esac
+}
+discovery_looks() { case $(discovery_state) in on|before) return 0 ;; esac; return 1; }   # the network is looked at by itself: avahi-daemon runs
+discovery_state() {   # -> on | before | off | unread: from avahi-daemon's own units and our own files, never from the firewall
     case $(init_shape) in
-        systemd) systemctl is-active avahi-daemon.service >/dev/null 2>&1 || systemctl is-active avahi-daemon.socket >/dev/null 2>&1 || { echo off; return 0; }
+        systemd) _dsv=$(discovery_unit avahi-daemon.service); _dsk=$(discovery_unit avahi-daemon.socket)
+            case $_dsv$_dsk in *up*) ;; *unread*) echo unread; return 0 ;; *) echo off; return 0 ;; esac
             if [ -f "$ROOT/etc/systemd/system/avahi-daemon.service.d/spark-shell.conf" ]; then echo on; else echo before; fi ;;
         runit) if [ -L "$ROOT/var/service/spark-shell-avahi" ] && [ ! -L "$ROOT/var/service/avahi-daemon" ]; then echo on
             elif [ -L "$ROOT/var/service/avahi-daemon" ] || pgrep -x avahi-daemon >/dev/null 2>&1; then echo before
@@ -290,6 +312,7 @@ discovery_row() {   # discovery_row SECTION -> the switch as a list of rows: on,
         ($s + ":discovery") as $id
         | if $step == "admin" then [{id: $id, text: ("network discovery" | tr), columns: ["needs an administrator" | tr], muted: true, row_kind: "fact", group: ""} | row]
         elif $step != "step" then [{id: $id, text: ("network discovery" | tr), columns: ["not set up from here" | tr], muted: true, row_kind: "fact", group: ""} | row]
+        elif $state == "unread" then [{id: $id, text: ("network discovery" | tr), columns: ["not read" | tr], muted: true, row_kind: "fact", group: ""} | row]   # its own state unknown: no switch
         else [{id: $id, text: ("network discovery" | tr), row_kind: "switch", group: "",
                switch: {on: ($state != "off"), turn_on: tool("printers_discovery_on"; {}), turn_off: tool("printers_discovery_off"; {})}} | row]
              + (if $state == "before" then [{id: ($id + ":before"), text: ("this computer'"'"'s name is shown on the network" | tr), muted: true, group: ""} | row] else [] end) end'
@@ -303,7 +326,8 @@ discovery_lost() {   # -> the printers added from the network's list, a name a l
 discovery_step() {   # discovery_step on|off -- the step in its terminal window, a person's alone
     case $(discovery_step_state) in step) ;; admin) echo "$(tl 'needs an administrator')"; return 1 ;; *) echo "$(tl 'not set up from here')"; return 1 ;; esac
     case $1:$(discovery_state) in   # a stale page or a direct call: what is so, and no window
-        on:off|off:on|off:before) ;;
+        on:off|off:on|off:before|off:unread) ;;   # off whatever can be read: its root half stops the service all the same
+        on:unread) echo "$(tl 'not read')"; return 1 ;;
         on:*) echo "$(tl 'network discovery is already on')"; return 1 ;;
         *) echo "$(tl 'network discovery is already off')"; return 1 ;;
     esac
