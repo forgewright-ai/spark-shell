@@ -16938,9 +16938,11 @@ SUDO
         done
     }
     urun() {
+        # Apple's sh keeps assignments made before a function. Pass them to the child alone.
+        _ue=''; case $1 in *=*) _ue=$1; shift ;; esac
         : > "$HOME/sudo.calls"; rc=0
         out=$(printf '\nn\n' | env -u SPARK_SHELL_MOVED PATH="$_ub:$H/lx:$PATH" SPARK_SHELL_DIALOG_URL="file://$_up" \
-            SPARK_SHELL_TEST_SUDO="$_ub/sudo" SPARK_SHELL_TEST_TTY="$_tty" "$_uc/spark-shell" "$@" 2>&1) || rc=$?
+            SPARK_SHELL_TEST_SUDO="$_ub/sudo" SPARK_SHELL_TEST_TTY="$_tty" ${_ue:+"$_ue"} "$_uc/spark-shell" "$@" 2>&1) || rc=$?
         _uh=$(git -C "$_uc" rev-parse HEAD)
     }
     uhome() { [ "$(PATH="$_ub:$H/lx:$PATH" "$_uc/spark-shell" dialog)" = 'dialog v8.2' ]; }
@@ -16973,7 +16975,7 @@ SUDO
         && ok "update: a failed rollback says so" || bad "update rollback" "$rc $_uh $out"
     rm -f "$HOME/stay" "$HOME/full"
     use_old; git -C "$_uc" checkout -q --detach "$_ux"; rm "$_ud/spark-bar"
-    WAYLAND_DISPLAY=fixture urun desktop home
+    urun WAYLAND_DISPLAY=fixture desktop home
     grep -q 'spark-shell update' "$HOME/notice" 2>/dev/null && grep -q 'spark-dialog' "$HOME/notice" \
         && ok "home: the key shows the reason and spark-shell update" || bad "home notice" "$rc $out"
     urun update
@@ -16981,7 +16983,7 @@ SUDO
         && ok "update: repair stale and missing programs without sudo" || bad "update repair" "$rc $out"
     # The older updater has already moved the clone before calling this tree's on.
     use_old; git -C "$_uc" checkout -q --detach "$_ux"
-    SPARK_SHELL_UPDATING=1 urun on terminal --yes
+    urun SPARK_SHELL_UPDATING=1 on terminal --yes
     [ "$rc" = 0 ] && ucheck v8.2 && uhome && [ ! -e "$HOME/privileged" ] \
         && ok "update: on finishes after an older updater moved first" || bad "old updater" "$rc $out"
     for _case in refused cancel absent; do
