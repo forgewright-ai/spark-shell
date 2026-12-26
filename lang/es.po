@@ -13299,6 +13299,12 @@ msgstr "boot: root no encontró ninguna entrada en /boot/loader/entries"
 msgid "quiet words (the boot entries not read without root)"
 msgstr "palabras de arranque silencioso (las entradas de arranque no se leen sin root)"
 
+msgid "boot: plymouth's earlier theme was not recorded, so the system picks its own again"
+msgstr "boot: el tema anterior de plymouth no se registró, así que el sistema elige el suyo otra vez"
+
+msgid "boot screen: plymouth still lists its theme, so its files stay -- spark-shell quiet boot off again"
+msgstr "pantalla de arranque: plymouth todavía lista su tema, así que sus archivos se quedan -- spark-shell quiet boot off otra vez"
+
 msgid "boot entries not read"
 msgstr "entradas de arranque no leídas"
 

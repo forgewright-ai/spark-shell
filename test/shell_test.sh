@@ -542,7 +542,7 @@ case \$1 in
         while read -r p a; do printf '\nAlternative: %s\nPriority: %s\n' "\$a" "\$p"; done < "\$l" ;;
     --install) [ ! -e "$H/fail-alt" ] || exit 2; drop "\$4"; echo "\$5 \$4" >> "\$l" ;;
     --set) [ ! -e "$H/fail-alt" ] && has "\$3" || exit 2; echo "manual \$3" > "\$m" ;;
-    --remove) drop "\$3"; [ "\$mv" != "\$3" ] || echo auto > "\$m" ;;
+    --remove) [ ! -e "$H/fail-remove" ] || exit 2; drop "\$3"; [ "\$mv" != "\$3" ] || echo auto > "\$m" ;;
 esac
 EOF
     chmod +x "$H/lx/pack-image" "$H/lx/update-initramfs" "$H/lx/lsinitramfs" "$H/lx/lsinitrd" "$H/lx/plymouth-set-default-theme" "$H/lx/cryptsetup" "$H/lx/grub-script-check" "$H/lx/dracut" "$H/lx/xbps-query" "$H/lx/update-alternatives"
@@ -4075,6 +4075,30 @@ _an=$(grep -E 'update-alternatives --(install|set|remove)' "$H/log" || :)
 screen_fixture; printf '110 /usr/share/plymouth/themes/bgrt/bgrt.plymouth\n' > "$H/alt.list"; echo auto > "$H/alt.mode"; L quiet boot on --yes >/dev/null 2>&1 || :; L quiet boot off >/dev/null 2>&1 || :
 _an="$_an$(grep -E 'update-alternatives --(install|set|remove)' "$H/log" || :)"
 [ -z "$_an" ] && ok "default_plymouth_untouched: Ubuntu without default.plymouth, and Debian (another family) with it: no update-alternatives change" || bad "default.plymouth untouched" "$_an"
+# the record is a hint: a hand-edited one (ours, not absolute, two lines) sets nothing; ours removed, auto again
+_an=''
+for _ar in ours rel two; do
+    alt_fixture 'manual /usr/share/plymouth/themes/spinner/spinner.plymouth'; L quiet boot on --yes >/dev/null 2>&1 || :
+    case $_ar in ours) echo "manual $ours" > "$arec" ;; rel) echo 'manual usr/share/plymouth/themes/spinner/spinner.plymouth' > "$arec" ;; two) printf 'manual /usr/share/plymouth/themes/spinner/spinner.plymouth\nmanual /x\n' > "$arec" ;; esac
+    : > "$H/log"; L quiet boot off >/dev/null 2>&1 || :
+    alt_back auto && ! grep -q -- '--set' "$H/log" || _an="$_an $_ar"
+done
+[ -z "$_an" ] && ok "default_plymouth_hand_edited_record: a recorded path that is ours, not absolute or not one line sets nothing; ours removed, auto again" || bad "default.plymouth hand-edited record" "$_an"
+alt_fixture; L quiet boot on --yes >/dev/null 2>&1 || :; rm -f "$arec"; : > "$H/log"
+out=$(L quiet boot off 2>&1 || :)
+alt_back auto && ! grep -q -- '--set' "$H/log" && [ ! -e "$sd" ] && printf '%s\n' "$out" | grep -qx "ok     quiet        boot: plymouth's earlier theme was not recorded, so the system picks its own again" \
+    && ok "default_plymouth_off_without_a_record: ours removed, the system's own choice again, one row, our theme gone" || bad "default.plymouth no record" "$out $(cat "$H/log")"
+alt_fixture; L quiet boot on --yes >/dev/null 2>&1 || :; : > "$H/fail-remove"
+out=$(L quiet boot off 2>&1 || :)
+[ -f "$ours" ] && grep -qx "1 $ours" "$H/alt.list" && printf '%s\n' "$out" | grep -qx 'todo   quiet        boot screen: plymouth still lists its theme, so its files stay -- spark-shell quiet boot off again' \
+    && rm -f "$H/fail-remove" && { L quiet boot off >/dev/null 2>&1 || :; } && alt_back auto && [ ! -e "$sd" ] \
+    && ok "default_plymouth_remove_refused: our theme's files stay while the system still lists it, one row; off again takes both out" || bad "default.plymouth remove refused" "$out $(cat "$H/alt.list")"
+alt_fixture; L quiet boot on --yes >/dev/null 2>&1 || :; : > "$H/fail-image"; : > "$H/log"
+out=$(L quiet boot off 2>&1 || :)
+alt_back auto && [ ! -e "$sd" ] && [ "$(grep -n 'update-alternatives --remove\|update-initramfs' "$H/log" | head -1 | cut -d: -f2-)" = "update-alternatives --remove default.plymouth $ours" ] \
+    && printf '%s\n' "$out" | grep -q '^todo   quiet        boot: update-initramfs .* failed -- spark-shell on runs it again$' \
+    && ok "default_plymouth_off_rebuild_fails: ours removed before the files go, the failed rebuild said, no choice left on a missing file" || bad "default.plymouth off rebuild fails" "$out $(cat "$H/log")"
+rm -f "$H/fail-image"
 # check: another installed kernel whose image still has the distro's splash (on rebuilds the newest alone) is not red
 screen_fixture; mkdir -p "$H/root/usr/lib/modules/0.0.1-old" "$H/root/usr/lib/modules/9.9.9-new" "$H/root/boot"; printf 'usr/lib/modules\nusr/share/plymouth/themes/bgrt/bgrt.plymouth\n' > "$H/root/boot/initrd.img-0.0.1-old"
 echo usr/lib/modules > "$H/root/boot/initrd.img-9.9.9-new"   # the newest: the one on rebuilds

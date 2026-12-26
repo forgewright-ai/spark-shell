@@ -716,14 +716,26 @@ ply_alt_put() {   # ply_alt_put FAMILY -- ours registered and set where the alte
     [ "$_av" = "$_ao" ] && return 0
     _rb=${_av##*/}; _rb=${_rb%.plymouth}; return 1
 }
-ply_alt_back() {   # default.plymouth as on found it, while ours is still its choice; then ours out of it (auto comes back by itself)
+ply_alt_back() {   # default.plymouth as on found it, while ours is still its choice; then ours out of it (auto comes back by itself).
+    # The record is a hint from the person's folder: --set only to a path the system lists itself, never ours, one line, absolute.
+    # False when ours is still listed after the remove: our theme's files must then stay, or the choice would point to nothing
     _ao=$(ply_alt_ours)
     if ply_alt_query > "$TMP/alt" && grep -qxF "Alternative: $_ao" "$TMP/alt"; then
-        _am=''; _av=''; [ ! -f "$PLY_ALT" ] || read -r _am _av < "$PLY_ALT" || :
-        if [ "$(ply_alt_field Value)" = "$_ao" ] && [ "$_am" = manual ] && [ -n "$_av" ] && grep -qxF "Alternative: $_av" "$TMP/alt"; then
-            root_do update-alternatives --set default.plymouth "$_av" >/dev/null 2>&1 || :
+        _am=''; _av=''
+        if [ -f "$PLY_ALT" ] && [ "$(wc -l < "$PLY_ALT" | tr -d ' ')" = 1 ]; then read -r _am _av < "$PLY_ALT" || :; fi
+        case $_av in /*) ;; *) _av='' ;; esac
+        [ "$_av" != "$_ao" ] || _av=''
+        if [ "$(ply_alt_field Value)" = "$_ao" ]; then
+            if [ "$_am" = manual ] && [ -n "$_av" ] && grep -qxF "Alternative: $_av" "$TMP/alt"; then
+                root_do update-alternatives --set default.plymouth "$_av" >/dev/null 2>&1 || :
+            elif [ ! -f "$PLY_ALT" ]; then
+                row ok quiet "$(tl "boot: plymouth's earlier theme was not recorded, so the system picks its own again")"
+            fi
         fi
         root_do update-alternatives --remove default.plymouth "$_ao" >/dev/null 2>&1 || :
+        if ply_alt_query > "$TMP/alt" && grep -qxF "Alternative: $_ao" "$TMP/alt"; then
+            row todo quiet "$(tl 'boot screen: plymouth still lists its theme, so its files stay -- spark-shell quiet boot off again')"; acting=0; return 1
+        fi
     fi
     rm -f "$PLY_ALT"
 }
@@ -913,8 +925,7 @@ screen_put() {   # screen_put LANG WORDS FAMILY -- the theme, the GRUB lines, th
     fi
 }
 screen_back() {   # every file of the boot screen out, plymouthd.conf back: the first copy where it is as on left it, else its Theme= line alone
-    ply_alt_back   # before our theme folder goes
-    root_do rm -rf "$ROOT/$SCREEN_DIR"
+    if ply_alt_back; then root_do rm -rf "$ROOT/$SCREEN_DIR"; fi   # before our theme folder goes; a choice still ours keeps its files
     root_do rm -f "$ROOT/$SCREEN_GRUB"
     for _sx in $(screen_extras all); do root_do rm -f "$ROOT/$_sx"; done
     if [ -n "$(marked "$ROOT/$RC_LOCAL" "$QUIET_MARK")" ]; then marked_text "$ROOT/$RC_LOCAL" "$QUIET_MARK" > "$TMP/f"; root_put "$TMP/f" "$ROOT/$RC_LOCAL"; fi
