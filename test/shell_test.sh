@@ -14719,9 +14719,8 @@ if [ "$(uname -s)" != Darwin ]; then
     echo 1 > "$HOME/screens"; mcp_scr theme "$(rq 1 resources/read "$wp_page")"; w9=$(wp_rows 1); w9g=$(wp_groups 1)
     echo 3 > "$HOME/screens"; mcp_scr theme "$(rq 1 resources/read "$wp_page")"; w8=$(wp_rows 1)
     # in Portuguese the portrait loop still sends its role, the tool's own word; only the names are said
-    printf 'LANG_UI=pt_BR\n' >> "$cfg"; mcp_scr theme "$(rq 1 resources/read "$wp_page")"; w10=$(ans 1 | jq -r '.result.contents[0].text | fromjson | [.rows[] | select(.id == "theme:screens:loop:portrait") | .pick.arguments.role + " " + (.more | map(.arguments.role) | join(",")) + " " + .columns[0]] | join("|")')
+    ( SPARK_LANG=pt_BR; export SPARK_LANG; mcp_scr theme "$(rq 1 resources/read "$wp_page")" ); w10=$(ans 1 | jq -r '.result.contents[0].text | fromjson | [.rows[] | select(.id == "theme:screens:loop:portrait") | .pick.arguments.role + " " + (.more | map(.arguments.role) | join(",")) + " " + .columns[0]] | join("|")')
     w10s=$(ans 1 | jq -r '.result.contents[0].text | fromjson | [.rows[] | select(.id | startswith("theme:screen:")) | .text] | join("|")')
-    sed -i '/^LANG_UI=/d' "$cfg"
     # F9's take it away on a bundled theme's loop: the look becomes NAME-changed, that loop is still and every row stays
     echo 3 > "$HOME/screens"; mcp_scr theme "$(call 1 theme_loop '{"role":"landscape-1","path":"none"}')" "$(rq 2 resources/read "$wp_page")"
     w11=$(ans 1 | jq -r '.result.isError'); w11t=$(sed -n 's/^THEME=//p' "$cfg"); w11l=$(wp_loops 2); w11r=$(wp_rows 2)
