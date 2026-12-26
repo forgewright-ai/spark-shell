@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import time
+from urllib.parse import parse_qs
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # a loader that runs this file by path has no lib on its path
 from spark_lang import tr  # noqa: E402
@@ -171,6 +172,20 @@ def rank(uri):
     return {"ipp": 1, "ipps": 1, "http": 1, "https": 1, "usb": 2}.get(scheme, 3)
 
 
+def proof(uri, device_id):
+    """What proves which device an entry is, wherever it was found: a UUID or a serial in its address or its IEEE 1284
+    device ID. A model proves none."""
+    # the query alone: an address from the network may hold a bracket no URL parser takes, and one odd entry must
+    # not end the list
+    query = parse_qs(uri.partition("?")[2])
+    keys = {"uuid:" + v.lower() for v in query.get("uuid", []) if v}
+    keys |= {"serial:" + v.lower() for v in query.get("serial", []) if v}
+    match = re.search(r"(?:^|;)\s*(?:SN|SERN|SERIALNUMBER):([^;]+)", device_id, re.I)
+    if match and match[1].strip():
+        keys.add("serial:" + match[1].strip().lower())
+    return keys
+
+
 def discover():
     """The printers CUPS's backends find, on the network and on USB: one row a printer."""
     devices, current = [], None
@@ -180,12 +195,12 @@ def discover():
             current = {"uri": match[1].strip()}
             devices.append(current)
             continue
-        match = re.match(r"\s+(class|info|make-and-model) = (.*)", line)
+        match = re.match(r"\s+(class|info|make-and-model|device-id) = (.*)", line)
         if current is not None and match:
             current[match[1]] = clean(match[2])
     added = queue_uris()
     models = {queue["model"].lower(): queue["name"] for queue in status()["queues"] if queue["model"]}
-    groups = []   # [names and models, entries]: one printer each
+    groups = []   # [what joins entries, entries]: one printer each
     for device in devices:
         uri = device["uri"]
         if not uri_ok(uri):
@@ -195,9 +210,13 @@ def discover():
         name = re.sub(r" \(driverless\)$", "", device.get("info", "")) or model
         if not name:
             continue
-        # one printer found by more than one way (dnssd's IPP and its raw port, the driverless backend, SNMP) is one
-        # row: entries that share a model or a name are one printer (a Debian VM, 2026-12-25, listed one twice)
-        keys = {name.lower(), model.lower()} - {""}
+        # one printer found by more than one way on the network (dnssd's IPP and its raw port, the driverless backend,
+        # SNMP) is one row: those entries that share a model or a name are one printer (a Debian VM, 2026-12-25, listed
+        # one twice). A USB printer joins one only by a serial or UUID both give: a model cannot tell one printer on
+        # USB and the network from two of one model, and a row too many beats a printer nobody can pick
+        keys = proof(uri, device.get("device-id", ""))
+        if not uri.startswith("usb:"):
+            keys |= {"net:" + name.lower(), "net:" + model.lower()} - {"net:"}
         joined = [group for group in groups if keys & group[0]]
         group = [keys.union(*(g[0] for g in joined)), [entry for g in joined for entry in g[1]]]
         groups = [g for g in groups if all(g is not j for j in joined)] + [group]

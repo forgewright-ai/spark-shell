@@ -176,8 +176,9 @@ sys=$(dirname "$(command -v uname)"):/usr/bin:/bin   # the system's tools alone;
 # part says its seconds at its end. A section's state carries only to the next section of the same part. A Mac's
 # runner has three processors, and five processes at once is what it ran well: seven made a test that waits on a
 # process end the suite there, twice in three runs. Parts share one.
-PARTS="base layout console screen bar providers theme+art state"
-[ "$(uname -s)" != Darwin ] || PARTS="base+layout console screen bar+providers theme+art+state"
+PARTS="base layout console screen bar providers dialog theme+art state"
+PARTS_ALL=$PARTS   # every part, whatever this run holds: ci.yml's lists are held to it
+[ "$(uname -s)" != Darwin ] || PARTS="base+layout console screen bar+providers+dialog theme+art+state"
 sections_of() {   # sections_of PART -- the sections a part holds
     case $1 in
         base) echo "1 2 3 4 5 8 9 10 10b 10c 13 14" ;;
@@ -186,8 +187,9 @@ sections_of() {   # sections_of PART -- the sections a part holds
         console) echo "19" ;;
         screen) echo "19b" ;;
         bar) echo "20" ;;
-        providers) echo "21 22 22b 23" ;;
-        bar+providers) echo "20 21 22 22b 23" ;;
+        providers) echo "21" ;;
+        dialog) echo "21b 22 22b 23" ;;
+        bar+providers+dialog) echo "20 21 21b 22 22b 23" ;;
         theme) echo "24" ;;
         art) echo "24a" ;;
         theme+art) echo "24 24a" ;;
@@ -782,6 +784,10 @@ pinit() { rq 0 initialize "$(jq -cn --arg n "$1" '{protocolVersion: "2025-06-18"
 mcp_person() { MCP_NATIVE=1 mcp "$@"; }   # explicit native consent; the client label alone has no authority
 
 ans() { jq -c --argjson i "$1" 'select(.id == $i)' "$H/mcp.out"; }   # ans ID -> that answer
+# of an answer: its text as it is, its rows, a tool's words. Shared, as sections 21 and 21b run in two parts; a later section may take a name for itself
+page() { ans "$1" | jq -r '.result.contents[0].text'; }
+rows() { ans "$1" | jq -c '.result.contents[0].text | fromjson'; }
+said() { ans "$1" | jq -r '.result.content[0].text'; }
 
 fcall() { call "$1" "$2" "$(jq -cn --arg p "$3" '{path: $p}')"; }
 
@@ -3272,6 +3278,42 @@ L theme test >/dev/null
     && [ ! -e "$H/root/etc/systemd" ] && ok "theme test (runit): one marked line at the end of /etc/rc.local, no unit" || bad "rc.local line" "$(cat "$H/root/etc/rc.local")"
 ck=$(L check || true)
 printf '%s\n' "$ck" | grep -q '^ok     theme        test:' && ok "check (runit): the theme row is ok" || bad "check runit" "$(printf '%s\n' "$ck" | grep theme)"
+# two accounts (#513): A set the palette at boot; B, with a theme of its own, leaves it at update; A's update still
+# sets it; B's typed theme takes it
+HB=$H/pb; mkdir -p "$HB/.config/spark-shell/themes"
+sed 's/^THEME_ANSI_1=.*/THEME_ANSI_1=#ff0000/' "$HOME/.config/spark-shell/themes/test.env" > "$HB/.config/spark-shell/themes/other.env"
+printf 'THEME=other\n' > "$HB/.config/spark-shell/config"
+LPB() { HOME=$HB XDG_CONFIG_HOME=$HB/.config XDG_STATE_HOME=$HB/.local/state XDG_DATA_HOME=$HB/.local/share PATH=$H/lx:$PATH sh "$SH" "$@" </dev/null 2>&1 || :; }
+cp "$H/root/etc/rc.local" "$H/rc.local.a"; cp "$H/root/sys/module/vt/parameters/default_red" "$H/red.a"; : > "$H/log"
+out=$(export SPARK_SHELL_UPDATING=1; LPB on terminal --yes)
+[ -f "$HB/.config/spark-shell/console-colors.rgb" ] && cmp -s "$H/root/etc/rc.local" "$H/rc.local.a" && cmp -s "$H/root/sys/module/vt/parameters/default_red" "$H/red.a" \
+    && ! grep -q setvtrgb "$H/log" && ! printf '%s\n' "$out" | grep -Eq '^(ok|todo|would) +palette ' \
+    && ok "second_account_update_leaves_the_boot_palette: B's update writes its own console files, leaves /etc/rc.local and the consoles' colors, runs no setvtrgb, says no row" || bad "second_account_update_leaves_the_boot_palette" "$out log: $(cat "$H/log") before: $(cat "$H/rc.local.a") after: $(cat "$H/root/etc/rc.local")"
+out=$(LPB check); printf '%s\n' "$out" | grep -q '^ok     theme        other:' \
+    && ok "second_account_check_theme_has_no_fail: B's check does not fail A's palette at boot" || bad "second_account_check_theme_has_no_fail" "$(printf '%s\n' "$out" | grep theme)"
+cp "$H/rc.local.orig" "$H/root/etc/rc.local"; echo 0 > "$H/root/sys/module/vt/parameters/default_red"; : > "$H/log"
+out=$(export SPARK_SHELL_UPDATING=1; L on terminal --yes 2>&1 || :)
+grep -q "^\[ -f '$HOME/.config/spark-shell/console-colors.rgb' \] && setvtrgb '$HOME/.config/spark-shell/console-colors.rgb' #spark-shell-palette#\$" "$H/root/etc/rc.local" \
+    && grep -qx "setvtrgb $HOME/.config/spark-shell/console-colors.rgb" "$H/log" \
+    && ok "owner_update_sets_the_boot_palette: A's update puts its line in /etc/rc.local again and its colors on the consoles" || bad "owner_update_sets_the_boot_palette" "$out $(cat "$H/log") $(cat "$H/root/etc/rc.local")"
+: > "$H/log"; out=$(LPB theme other)
+grep -q "^\[ -f '$HB/.config/spark-shell/console-colors.rgb' \] && setvtrgb '$HB/.config/spark-shell/console-colors.rgb' #spark-shell-palette#\$" "$H/root/etc/rc.local" \
+    && [ "$(grep -c ' #spark-shell-palette#$' "$H/root/etc/rc.local")" = 1 ] && grep -qx "setvtrgb $HB/.config/spark-shell/console-colors.rgb" "$H/log" \
+    && ok "second_account_typed_theme_takes_the_boot_palette: B's theme other puts B's line in /etc/rc.local and B's colors on the consoles" || bad "second_account_typed_theme_takes_the_boot_palette" "$out $(cat "$H/log") $(cat "$H/root/etc/rc.local")"
+L theme test >/dev/null
+# THEME=none at on: B's leaves A's palette at boot; A's own removes it
+printf 'THEME=none\n' > "$HB/.config/spark-shell/config"; cp "$H/root/etc/rc.local" "$H/rc.local.a"; cp "$H/root/sys/module/vt/parameters/default_red" "$H/red.a"; : > "$H/log"
+out=$(LPB on terminal --yes)
+cmp -s "$H/root/etc/rc.local" "$H/rc.local.a" && cmp -s "$H/root/sys/module/vt/parameters/default_red" "$H/red.a" && ! grep -q setvtrgb "$H/log" \
+    && ! printf '%s\n' "$out" | grep -Eq '^(ok|todo|would) +palette ' \
+    && ok "second_account_none_leaves_the_boot_palette: B's on with THEME=none leaves A's line in /etc/rc.local and the consoles' colors, runs no setvtrgb, says no palette row" || bad "second_account_none_leaves_the_boot_palette" "$out log: $(cat "$H/log") after: $(cat "$H/root/etc/rc.local")"
+out=$(LPB check); ! printf '%s\n' "$out" | grep -q '^FAIL   theme ' \
+    && ok "second_account_none_check_has_no_fail: B's check with THEME=none does not fail A's palette at boot" || bad "second_account_none_check_has_no_fail" "$(printf '%s\n' "$out" | grep theme)"
+sed -i.bak 's/^THEME=.*/THEME=none/' "$HOME/.config/spark-shell/config"; : > "$H/log"
+out=$(L on terminal --yes 2>&1 || :)
+cmp -s "$H/root/etc/rc.local" "$H/rc.local.orig" && grep -qx 'setvtrgb vga' "$H/log" \
+    && ok "owner_none_removes_the_boot_palette: A's on with THEME=none takes its line out of /etc/rc.local and puts the default colors back" || bad "owner_none_removes_the_boot_palette" "$out log: $(cat "$H/log") after: $(cat "$H/root/etc/rc.local")"
+rm -rf "$HB" "$H/rc.local.a" "$H/red.a" "$HOME/.config/spark-shell/config.bak"
 L theme none >/dev/null
 cmp -s "$H/root/etc/rc.local" "$H/rc.local.orig" && ok "theme none (runit): /etc/rc.local byte for byte as it was" || bad "rc.local back" "$(cat "$H/root/etc/rc.local")"
 printf '#!/bin/sh\necho hello\nexit 0' > "$H/root/etc/rc.local"; cp "$H/root/etc/rc.local" "$H/rc.local.orig"   # a last line with no newline
@@ -6652,6 +6694,116 @@ $_u48l rc=$rc: ${_u48w:-$out}"
     mv "$H/sudo.kept" "$H/lx/sudo"; rm -f "$H/sudo.log"
     [ -z "$_u48b" ] && ok "on: the sudo line is whole in pt_BR and es, no English word in its list (#499)" || bad "sudo line in pt_BR and es (#499)" "$_u48b"
 fi
+# #514: what a person reads of on desktop --dry-run and check in pt_BR and es: no row says its status word or label in
+# English where the catalog has other words; a row whose words are still English needs its label in
+# test/rows_lang.known (stage 3 empties it). check's record stays English: the system page reads the same rows and remedies
+_r5h=$(tmpd); _r5d=$(tmpd)
+_r5() { _r5x=$1; shift; HOME=$_r5h XDG_CONFIG_HOME=$_r5h/.config XDG_STATE_HOME=$_r5h/.local/state XDG_DATA_HOME=$_r5h/.local/share SPARK_LANG=$_r5x L "$@" </dev/null 2>&1; }   # _r5 LANG WORDS -> what spark-shell WORDS prints in LANG
+_r5b=''; _r5n=''
+for _r5v in dry check; do
+    case $_r5v in dry) _r5c='on desktop --dry-run' ;; *) _r5c=check ;; esac
+    _r5erc=0
+    # shellcheck disable=SC2086   # the verb's words
+    _r5 en $_r5c > "$_r5d/en.$_r5v" || _r5erc=$?
+    sed 1d "$_r5h/.local/state/spark-shell/check.last" > "$_r5d/en.record" 2>/dev/null || :
+    _r5f=0; ! grep -q '^FAIL ' "$_r5d/en.record" || _r5f=1   # the exit the record says
+    [ "$_r5v" = dry ] || [ "$_r5erc" = "$_r5f" ] || _r5b="$_r5b
+check in English: exit $_r5erc, its record says $_r5f: $(grep '^FAIL ' "$_r5d/en.record" | head -2)"
+    awk 'NR > 0 && $1 ~ /^(ok|todo|would|skip|fetch|render|link|back|warn|FAIL)$/ && length($0) > 20 { print substr($0, 21) }' "$_r5d/en.$_r5v" > "$_r5d/en.texts"
+    for _r5l in pt_BR es; do
+        awk '/^msgctxt "(part|status)"$/ { c = substr($2, 2, length($2) - 2); next }
+             c != "" && /^msgid "/ { m = substr($0, 8, length($0) - 8); next }
+             c != "" && /^msgstr "/ { printf "%s\t%s\t%s\n", c, m, substr($0, 9, length($0) - 9); c = "" }' "$REPO/lang/$_r5l.po" > "$_r5d/words"
+        _r5rc=0
+        # shellcheck disable=SC2086
+        _r5 "$_r5l" $_r5c > "$_r5d/out" || _r5rc=$?
+        [ "$_r5v" = dry ] || [ "$_r5rc" = "$_r5erc" ] || _r5b="$_r5b
+$_r5l: check ended $_r5rc, in English $_r5erc"
+        [ "$_r5v" = dry ] || { sed 1d "$_r5h/.local/state/spark-shell/check.last" 2>/dev/null | cmp -s - "$_r5d/en.record" || _r5b="$_r5b
+$_r5l: check's record is not the English one: $(sed 1d "$_r5h/.local/state/spark-shell/check.last" 2>/dev/null | diff "$_r5d/en.record" - | head -4)"; }
+        _r5r=$(LC_ALL=C awk -v W="$_r5d/words" -v T="$_r5d/en.texts" -v K="$REPO/test/rows_lang.known" "$_u48c"'
+            BEGIN { while ((getline l < W) > 0) { split(l, f, "\t")
+                        if (f[1] == "status") { K1[f[3]] = 1; K1[f[2]] = 1; if (f[2] != f[3]) EK[f[2]] = 1 }
+                        else { TL[f[3]] = f[2]; if (f[2] != f[3]) EL[f[2]] = 1 } }
+                    while ((getline l < T) > 0) ET[l] = 1
+                    while ((getline l < K) > 0) if (l !~ /^#/) KN[l] = 1 }
+            function english(s,  n, i, w, a) { n = split(s, a, " ")
+                for (i = 1; i <= n; i++) { w = a[i]; gsub(/^[(]+|[),.:;]+$/, "", w); if (w ~ /^[a-z][a-z]+$/ && length(w) >= 3) return 1 }
+                return 0 }
+            !($1 in K1) { next }
+            { rows++; if ($1 in EK) { print "status word: " $0; next }
+              r = substr($0, length($1) + 1); sub(/^ +/, "", r)
+              t = ""; for (x in TL) if (length(x) > length(t) && (r == x || index(r, x " ") == 1)) t = x
+              e = ""; for (x in EL) if (length(x) > length(e) && (r == x || index(r, x " ") == 1)) e = x
+              if (e != "" && length(e) >= length(t)) { print "label: " $0; next }
+              if (t == "") next
+              lc = clen(substr($0, 1, length($0) - length(r))); LC[lc]++; ln[NR] = lc; line[NR] = $0
+              w = substr(r, length(t) + 1); sub(/^ +/, "", w)
+              if (w != "") { p = substr($0, 1, length($0) - length(w)); tc[NR] = clen(p); TC[tc[NR]]++; one[NR] = (p ~ /[^ ] $/) }
+              if ((w in ET) && english(w) && !(TL[t] in KN)) print "words (" TL[t] " is not in test/rows_lang.known): " $0 }
+            END { for (c in LC) if (LC[c] > LC[L] || L == "") L = c
+                  for (c in TC) if (TC[c] > TC[C] || C == "") C = c
+                  for (i in ln) if (ln[i] != L) print "label at column " ln[i] ", the others at " L ": " line[i]
+                  for (i in tc) if (tc[i] != C && !(tc[i] > C && one[i])) print "words at column " tc[i] ", the others at " C ": " line[i]
+                  print "rows " rows + 0 }' "$_r5d/out" || :)
+        _r5n="$_r5n $_r5l/$_r5v:${_r5r##*rows }"
+        _r5r=${_r5r%rows *}; [ "${_r5n##*:}" -ge 8 ] || _r5r="$_r5r too few rows to read: $(head -5 "$_r5d/out")"
+        [ -z "$(printf '%s' "$_r5r" | tr -d '\n')" ] || _r5b="$_r5b
+$_r5l $_r5c: $_r5r"
+    done
+done
+_r5k=$(awk '{ print $2 }' "$_r5d/en.record" | sort -u | tr '\n' ' ')
+[ -z "$_r5b" ] && ok "on desktop --dry-run and check in pt_BR and es: no status word or label in English, words only under a label of test/rows_lang.known, the labels and the words each at one column (a longer label keeps one space), check's record English and its exit the record's in each language (#514;$_r5n; checks read: $_r5k)" || bad "rows in pt_BR and es (#514)" "$_r5b"
+unset -f _r5
+# #514: in_english gives a command's words in English and the language back on every way out (a return, a failure), so
+# the next row is the person's again; a check's words given through it stay English in the record, its row says the rest
+_r5u=$(tmpd)
+_r5o=$(SPARK_LANG=pt_BR HOME=$_r5u sh -c "set -eu; REPO='$REPO'; . '$REPO/src/core.sh'; . '$REPO/test/lang_fixture.sh'; . '$REPO/src/compositor.sh'; . '$REPO/src/rows.sh'; . '$REPO/src/setup.sh'
+    fails=0; : > \"\$TMP/check.out\"
+    said() { tl 'nothing holds the screen'; }
+    broken() { tl 'nothing holds the screen' >/dev/null; false; echo past; return 3; }
+    rc=0; in_english broken || rc=\$?; echo \"rc=\$rc\"
+    row ok hold 'a'
+    chk hold ok \"\$(in_english said)\"
+    echo record; cat \"\$TMP/check.out\"" 2>&1 || :)
+_r5e=$(printf 'rc=3\nok      inibi\303\247\303\243o         a\nok      inibi\303\247\303\243o         nothing holds the screen\nrecord\nok     hold         nothing holds the screen')
+[ "$_r5o" = "past
+$_r5e" ] && ok "in_english: the words English, the language back after a failure or a return, the next row in pt_BR, the record English (#514)" || bad "in_english (#514)" "$_r5o"
+# #514: the checks the case above cannot reach in the suite's home (a desktop session, a card, a hold, the voice, the
+# sound, the guard): each run with stand-ins for what it reads, in English and in pt_BR. The record is the same, word for
+# word; the screen says the status words in the person's language
+_r5s=$(tmpd)
+printf '{"holds":[{"program":"mpv","since":0}]}\n' > "$_r5s/hold.json"
+cat > "$_r5s/run.sh" <<'EOF'
+set -eu
+REPO=$1; SELF=$REPO/spark-shell
+for _m in $(sed -n 's/^\. "\$REPO\/src\/\([a-z_]*\)\.sh"$/\1/p' "$SELF"); do . "$REPO/src/$_m.sh"; done
+lang_init
+OS=Linux; DESKTOP=sway; VOICE=yes; VOICE_ENGINE=''; MEMORY_GUARD=yes; SPARK_SHELL_GUARD=1; WAYLAND_DISPLAY=x
+fails=0; : > "$TMP/check.out"
+wm_up() { return 1; }; gpu_card() { GPU_CARD=8086:fd80; }
+hold_can() { :; }; hold_pid() { echo 1; }; hold_helper() { echo x; }
+power_tool() { :; }
+memory_here() { :; }; memory_cmd() { :; }; wm_session() { :; }; memory_pid() { echo 1; }
+wallpaper_target() { echo x86_64; }; ear_release_tag() { echo v1; }; ear_want_sha() { echo s; }; ear_ok() { :; }
+voice_engine_here() { :; }; voice_punct_here() { :; }; voice_rewrite_here() { :; }; voice_as_pinned() { :; }; wm_type_here() { return 1; }
+snd_chip_silent() { return 1; }; pipewire() { :; }; snd_tool() { echo wpctl; }; wp_default() { echo x; }; sound_from() { echo x; }
+init_shape() { echo systemd; }; sound_svc_ours() { return 1; }; sound_links_missing() { :; }; sound_group_needed() { return 1; }
+al_theirs() { echo "$HOME/.asoundrc"; }; pgrep() { return 1; }
+hold_file() { printf '%s' "$HOLD_JSON"; }
+check_graphics; check_hold; power_check; memory_check; check_voice; sound_check
+echo record; cat "$TMP/check.out"
+EOF
+_r5b=''
+for _r5l in en pt_BR; do
+    HOLD_JSON=$_r5s/hold.json HOME=$_r5s XDG_STATE_HOME=$_r5s/state XDG_RUNTIME_DIR=$_r5s SPARK_LANG=$_r5l sh "$_r5s/run.sh" "$REPO" > "$_r5s/$_r5l" 2>&1 || :
+    sed -n '/^record$/,$p' "$_r5s/$_r5l" > "$_r5s/$_r5l.record"
+done
+_r5c=$(grep -cE '^(ok|warn|FAIL) ' "$_r5s/en.record" || :)
+cmp -s "$_r5s/en.record" "$_r5s/pt_BR.record" || _r5b="the records differ: $(diff "$_r5s/en.record" "$_r5s/pt_BR.record" | head -6)"
+[ "${_r5c:-0}" -ge 6 ] || _r5b="$_r5b; $_r5c rows: $(head -12 "$_r5s/en")"
+grep -qE '^(FALHA|aviso) ' "$_r5s/pt_BR" || _r5b="$_r5b; the screen in pt_BR: $(head -8 "$_r5s/pt_BR")"
+[ -z "$_r5b" ] && ok "check with stand-ins (graphics, hold, power, memory, voice, sound): the record in pt_BR is the English one word for word, $_r5c rows, the screen in pt_BR (#514)" || bad "check stand-ins (#514)" "$_r5b"
 # on --yes and --dry-run take the screen's marks, unseen (the owner, 2026-12-15): on a new machine the designed
 # experience, the login screen among it; on terminal the terminal alone; a machine set up before keeps what it has. Dry
 # runs alone: nothing here is set up for real
@@ -6793,7 +6945,7 @@ _rs=$(_rsr y); _rsn=$(_rsr n)
 [ "$_rs" = "
 Set up: the terminal, the desktop and the login screen.
 Restart to reach the login screen.
-restart now? [Y/n] could not: Call to Reboot failed: Access denied
+restart now? [Y/n] could not restart: Call to Reboot failed: Access denied
 Restart to reach the login screen.
 rc=0" ] && [ "$_rsn" = "
 Set up: the terminal, the desktop and the login screen.
@@ -9822,8 +9974,6 @@ if [ "$(uname -s)" != Darwin ]; then
         "$(call 13 system_clean_packages)" "$(rq 14 resources/read '{"uri":"spark-shell://system/rows/details"}')" "$(rq 15 resources/read '{"uri":"spark-shell://system/rows/updates"}')" \
         "$(call 16 system_end '{"name":"swaybar"}')" "$(call 17 system_end '{"name":"spark-bar"}')" "$(call 18 system_end '{"name":"spark-winpad"}')" "$(call 19 system_end '{"name":"spark-wallpaper"}')" "$(call 21 system_end '{"name":"foot"}')" "$(call 22 system_end '{"name":"footclient"}')" \
         "$(rq 20 resources/read "$(jq -cn --arg u "spark-shell://system/page/$(b64u system:check)" '{uri: $u}')")")   # a subshell: sh keeps a variable set before a function after it
-    rows() { ans "$1" | jq -c '.result.contents[0].text | fromjson'; }
-    said() { ans "$1" | jq -r '.result.content[0].text'; }
     [ "$(rows 1 | jq -c '[.rows[] | [.id, .text, .children]]')" = '[["system:check","check","spark-shell://system/rows/check"],["system:updates","updates","spark-shell://system/rows/updates"],["system:running","processes","spark-shell://system/rows/running"],["system:software","software","spark-shell://system/rows/software"],["system:about","about","spark-shell://system/rows/details"]]' ] \
         && [ "$(rows 1 | jq -r '.rows[0].columns[0], .rows[2].columns[0], .rows[0].line')" = "$(printf '3 problems\n9 processes\nnull')" ] \
         && rows 1 | jq -e 'all(.rows[]; (.columns[0] | length) > 0)' >/dev/null \
@@ -10642,7 +10792,6 @@ STUB
 chmod +x "$H/pvb/"*
 pvu() { printf 'spark-shell://files/preview/%s%s' "$(printf '%s' "$1" | base64 | tr -d '\n=' | tr '+/' '-_')" "${2:-}"; }   # pvu PATH [?QUERY] -> its page's uri
 pvr() { rq "$1" resources/read "$(jq -cn --arg u "$(pvu "$2" "${3:-}")" '{uri: $u}')"; }
-page() { ans "$1" | jq -r '.result.contents[0].text'; }
 mcpv() { printf '%s\n' "$rinit" '{"jsonrpc":"2.0","method":"notifications/initialized"}' "$roots2" "$@" | REPO_PNG=$REPO/asset/favicon-26.png PATH="$H/pvb:$_fpath" HOME=$F2 XDG_DATA_HOME=$F2/.local/share SPARK_SHELL_NO_UDISKS=1 SPARK_SHELL_NO_GIO=1 sh "$SH" provide files > "$H/mcp.out" 2> "$H/mcp.err"; }   # mcp2 with the preview's stub tools, a thumbnailer among them
 : > "$F2/.hidden-file"
 mcpv "$(pvr 2 "$PVR/plan.md")" "$(pvr 3 "$PVR/main.rs")" "$(pvr 4 "$PVR/x.json")" "$(pvr 5 "$PVR/blob.bin")" \
@@ -11115,6 +11264,17 @@ printf 'DESKTOP=sway\nAI_ACCESS=maybe\n' > "$HOME/.config/spark-shell/config"; s
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
 grep -q "^CONFIG_UNSET=.* -u DIALOG_ATTACH -u DIALOG_ATTACH_TYPES -u DIALOG_MODEL -u DIALOG_TALK -u DIALOG_ANIMATION -u DIALOG_ICONS -u DIALOG_SPACING -u BAR_GLYPHS -u BAR_WORKSPACES -u GLYPH_FAMILY -u WALLPAPER_MOTION -u DISPLAY_IDLE -u DISPLAY_LOCK -u DISPLAY_SAVER -u KEYBOARD -u KEYBOARD_INDEX -u KEYBOARD_BAND -u DO_NOT_DISTURB -u MEMORY_GUARD -u BATTERY_WARNING -u BATTERY_SHUTDOWN -u CLOCK_FORMAT -u WEEK_START -u WINPAD_PLACE -u WINPAD_WIDTH -u WINPAD_SIDE_WIDTH -u WINPAD_BAND -u WINPAD_VIEW -u WINPAD_HEIGHT -u VOICE -u VOICE_ENGINE -u VOICE_PREFIX -u VOICE_SUFFIX -u AI_ACCESS -u LANG_UI'" "$SRC" && grep -q '^AI_ACCESS=act$' "$REPO/config.example" && grep -q '^WINPAD_PLACE=bar$' "$REPO/config.example" && grep -q '^WINPAD_WIDTH=0$' "$REPO/config.example" && grep -q '^WINPAD_SIDE_WIDTH=36$' "$REPO/config.example" && grep -q '^WINPAD_BAND=off$' "$REPO/config.example" && grep -q '^KEYBOARD_BAND=on$' "$REPO/config.example" && grep -q '^PAD_SHOW=icons$' "$REPO/config.example" && grep -q '^WINPAD_HEIGHT=0$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH=yes$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH_TYPES=txt md$' "$REPO/config.example" && grep -q '^DIALOG_MODEL=yes$' "$REPO/config.example" && grep -q '^DIALOG_TALK=yes$' "$REPO/config.example" && grep -q '^DIALOG_ANIMATION=$' "$REPO/config.example" && grep -q '^HOME_SHOW=icons$' "$REPO/config.example" && grep -q '^DIALOG_SPACING=groups$' "$REPO/config.example" && grep -q '^BAR_SHOW=icons$' "$REPO/config.example" && grep -q '^GLYPH_FAMILY=stone$' "$REPO/config.example" && grep -q '^BAR_WORKSPACES=5$' "$REPO/config.example" && grep -q '^WALLPAPER_MOTION=off$' "$REPO/config.example" \
     && ok "config: the dialog's keys, the floating keyboard band, the bar's set (#160) and the glyph family (#248) are unset for what spark-shell starts, and config.example shows their defaults, BAR_WORKSPACES the bar's five workspaces" || bad "dialog keys" "$(grep -n DIALOG "$REPO/config.example")"
+fi
+
+# --- 21b. the gate, the lanes, the words asked for and the last of the providers: apart from 21, as
+# the two in one part were a run's longest, 12 minutes on Fedora and Arch (2026-12-25). It starts as 21 does
+if want 21b; then
+fresh
+desktop_stubs
+layout_stubs
+bar_fixture
+theme_fixture '#ff5555'
+mkdir -p "$HOME/.config/spark-shell"; printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
 # the local gate (#155): every python3 test ci.yml runs is in the gate's list, read from ci.yml itself, with the lint and the
 # dialog's checks; the pre-push hook runs its quick part
 _gl=$(sh "$REPO/test/gate.sh" --list 2>/dev/null || :)
@@ -11358,6 +11518,14 @@ for _j in $_lfast; do case " $_lfull " in *" $_j "*) ;; *) _lb="$_lb [the fast l
 grep -qF "if grep -q '^\\.github/' \"\$RUNNER_TEMP/changed\" || grep -qxF test/lane.sh \"\$RUNNER_TEMP/changed\"; then" "$_lci" || _lb="$_lb [the plan asks a changed list about itself]"
 grep -qF 'case $REF in refs/heads/main|refs/heads/release-v*) ;; *) base=$(git merge-base origin/main HEAD' "$_lci" || _lb="$_lb [main or a release branch is measured]"
 [ -z "$_lb" ] && ok "ci.yml: the full lane is every job, each asked for by the plan in its own name and needed by green; the fast lane is the suite on a dash row and a bash row; main takes every job, and a push that changes the workflows or the list too" || bad "lanes and ci.yml" "$_lb"
+# each system's rows run every section once: a part left out of ci.yml's list, or a section of no part, was lost with every row green
+_lb=''; _lall=$(for _p in $PARTS_ALL; do sections_of "$_p"; done | tr ' ' '\n' | sort)
+[ "$_lall" = "$(sed -n 's/^if want \([0-9][0-9a-z]*\); then$/\1/p' "$REPO/test/shell_test.sh" | sort)" ] || _lb="$_lb [the parts and the sections of the suite differ]"
+for _j in linux debian ubuntu arch void fedora opensuse macos; do
+    _lg=$(for _p in $(awk -v j="  $_j:" '$0 == j { f = 1; next } f && /^  [a-z][a-z0-9-]*:$/ { exit } f && /^          - parts: [a-z]/ { sub(/^          - parts: /, ""); sub(/ *#.*/, ""); print }' "$_lci"); do sections_of "$_p" || echo "no part $_p"; done | tr ' ' '\n' | sort)
+    [ "$_lg" = "$_lall" ] || _lb="$_lb [$_j: $(printf '%s\n' "$_lg" "$_lall" | sort | uniq -u | tr '\n' ' ')]"
+done
+[ -z "$_lb" ] && ok "ci.yml: each system's rows run every section of the suite once" || bad "ci parts" "$_lb"
 # a release's name is one pattern: where an install reads it, where a patch is tagged and where a release is built
 _ln='v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(\.[1-9][0-9]*)?'
 _lb=''; for _f in test/tag.sh .github/workflows/release.yml; do grep -qF "'$_ln'" "$REPO/$_f" || _lb="$_lb [$_f]"; done
@@ -12453,11 +12621,11 @@ else
     mkdir -p "$H/root/etc/runit/runsvdir/default" "$H/root/etc/sv/greetd" "$H/root/etc/sv/agetty-tty1"
     ln -s /etc/sv/agetty-tty1 "$H/root/etc/runit/runsvdir/default/agetty-tty1"; : > "$H/root/usr/bin/greetd"
     out=$(LC on login --dry-run)
-    printf '%s\n' "$out" | grep -q '^would  config       LOGIN=yes' && printf '%s\n' "$out" | grep -q "^would  login        write the login screen's files: session window run device apply.py sway.conf foot.ini screens.conf recover.jq lost es.po pt_BR.po spark-dialog config.toml sudoers login-boot (sudo)\$" \
+    printf '%s\n' "$out" | grep -q '^would  config       LOGIN=yes' && printf '%s\n' "$out" | grep -q "^would  login        write the login screen's files: session window run device apply.py sway.conf foot.ini screens.conf recover.jq lost owner es.po pt_BR.po spark-dialog config.toml sudoers login-boot (sudo)\$" \
         && [ ! -e "$le" ] && [ ! -e "$HOME/.config/spark-shell/config" ] && ok "Void: on login --dry-run says the config and the files, touches nothing" || bad "void login dry" "$out"
     st=0; out=$(LC on login --yes 2>&1) || st=$?
     [ "$st" -eq 0 ] && grep -q '^LOGIN=yes$' "$HOME/.config/spark-shell/config" && ok "Void: on login writes LOGIN=yes" || bad "void login config" "st=$st $out"
-    for f in session window run device apply.py sway.conf foot.ini screens.conf recover.jq lost es.po pt_BR.po; do [ -f "$le/$f" ] || bad "Void: on login: $f missing"; done
+    for f in session window run device apply.py sway.conf foot.ini screens.conf recover.jq lost owner es.po pt_BR.po; do [ -f "$le/$f" ] || bad "Void: on login: $f missing"; done
     [ -x "$le/session" ] && [ -x "$le/window" ] && [ -x "$le/run" ] && [ -x "$ll/spark-dialog" ] && [ -x "$ll/login-boot" ] && cmp -s "$ll/spark-dialog" "$H/stub-dialog" \
         && ok "Void: on login writes the screen's files, the pinned dialog copied for its account" || bad "void login files" "$(ls -la "$le" "$ll" 2>&1)"
     grep -qx 'include "/etc/spark-shell/login/screens.conf"' "$le/sway.conf" && [ -f "$le/screens.conf" ] && ! grep -q '^output ' "$le/screens.conf" \
@@ -12786,6 +12954,107 @@ EOF
     out=$(LC on login --yes 2>&1 || :); printf '%s\n' "$out" | grep -q '^todo   login        the login screen knows Debian, Ubuntu, Arch, Void, Fedora and openSUSE$' && ok "an unknown family: a todo row, nothing written" || bad "login unknown" "$out"
     login_root void; mkdir -p "$H/root/etc/runit"
     out=$(LC on login --yes 2>&1 || :); printf '%s\n' "$out" | grep -q '^todo   login        greetd is not installed -- spark-shell on login (the packages)$' && [ ! -e "$H/root/etc/spark-shell" ] && ok "Void without greetd: a todo row, nothing written" || bad "login no greetd" "$out"
+    # two accounts, one computer (#513): A sets up the login screen, a quiet login and a quiet boot; B never chose about
+    # them. B's update, on and on login leave all three and A's font, text size and screens; B's off takes them away
+    login_root debian
+    le=$H/root/etc/spark-shell/login
+    mkdir -p "$H/root/run/systemd/system" "$H/root/units" "$H/root/etc/default"; : > "$H/root/units/getty@tty1.service"; : > "$H/root/usr/sbin/greetd"
+    printf 'GRUB_DEFAULT=0\nGRUB_TIMEOUT=5\n' > "$H/root/etc/default/grub"; printf 'Debian notice\n' > "$H/root/etc/motd"
+    mkdir -p "$HOME/.config/spark-shell"; printf 'FONT=Monaspace Neon:size=14\nQUIET_LOGIN=yes\nQUIET_BOOT=yes\n' > "$HOME/.config/spark-shell/config"
+    printf 'output "BOE 0x0BCA Unknown" scale 1.5\n' > "$HOME/.config/spark-shell/screens.conf"
+    LC on login --yes >/dev/null 2>&1 || :
+    HB=$H/b; mkdir -p "$HB/.config/spark-shell" "$HB/.local/share/spark-shell"; cp "$H/stub-dialog" "$HB/.local/share/spark-shell/spark-dialog"; chmod 755 "$HB/.local/share/spark-shell/spark-dialog"
+    b_never() { printf 'FONT=Monaspace Neon:size=9\n' > "$HB/.config/spark-shell/config"; printf 'output "BOE 0x0BCA Unknown" scale 1\n' > "$HB/.config/spark-shell/screens.conf"; }
+    mkdir -p "$HB/bin"; printf '#!/bin/sh\n[ "$*" != -un ] || { echo second; exit 0; }\n[ "$*" != "-u second" ] || { echo 4242; exit 0; }\nexec %s "$@"\n' "$(command -v id)" > "$HB/bin/id"; chmod +x "$HB/bin/id"   # B is an account of its own name
+    LB() { HOME=$HB XDG_CONFIG_HOME=$HB/.config XDG_STATE_HOME=$HB/.local/state XDG_DATA_HOME=$HB/.local/share PATH=$HB/bin:$H/lx:$H/login-bin sh "$C/spark-shell" "$@" </dev/null 2>&1 || :; }
+    me=$(id -un)
+    all_on() {   # the login screen on tty1, a quiet login, a quiet boot, the screen's font, size and screens as A set them, the record A's
+        [ -e "$H/root/units/greetd.service" ] && [ ! -e "$H/root/units/getty@tty1.service" ] && [ ! -s "$H/root/etc/motd" ] \
+            && [ -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] && grep -q '^font=.*:size=14' "$le/foot.ini" \
+            && grep -qxF 'output "BOE 0x0BCA Unknown" scale 1.5' "$le/screens.conf" && [ "$(cat "$le/owner" 2>/dev/null)" = "${1:-$me}" ]
+    }
+    all_said() { printf 'greetd=%s motd=%s grub.d=%s %s %s owner=%s\n' "$([ -e "$H/root/units/greetd.service" ] && echo on || echo off)" "$(cat "$H/root/etc/motd")" "$(ls "$H/root/etc/default/grub.d" 2>&1)" "$(grep '^font=' "$le/foot.ini" 2>&1)" "$(cat "$le/screens.conf" 2>&1 | grep -v '^#')" "$(cat "$le/owner" 2>&1)"; }
+    all_on && ok "two accounts: A's on login sets up the login screen, the quiet login and boot, its font and screens; the record names A" || bad "two accounts: A's set up" "$(all_said)"
+    b_never; out=$(export LOGIN=no QUIET_LOGIN=no QUIET_BOOT=no SPARK_SHELL_UPDATING=1; LB on terminal --yes)
+    all_on && ! printf '%s\n' "$out" | grep -Eq '^(todo|ok|would) +(quiet|login) ' \
+        && ok "second_account_update_leaves_all_three: B, who never chose, updates; all three stay with A's look, and B sees no row of them" || bad "second_account_update_leaves_all_three" "$out $(all_said)"
+    out=$(LB on --yes)
+    all_on && ! printf '%s\n' "$out" | grep -Eq '^(todo|ok|would) +(quiet|login) ' && ok "second_account_on_leaves_all_three: B's plain on leaves them, no row" || bad "second_account_on_leaves_all_three" "$out $(all_said)"
+    out=$(LB check); ! printf '%s\n' "$out" | grep -Eq '^FAIL +(quiet|login) ' && ok "second_account_check_has_no_fail: B's check fails neither the login screen nor the quiet login and boot" || bad "second_account_check_has_no_fail" "$(printf '%s\n' "$out" | grep -E 'quiet|login')"
+    # B's quiet row reads the computer's quiet login and boot, as A's does, and stays ok with no remedy
+    quiet_row() { printf '%s\n' "$1" | grep '^[a-zA-Z]* *quiet ' || :; }
+    _qb=$(quiet_row "$(LB check)"); _qa=$(quiet_row "$(LC check 2>&1 || :)")
+    [ "$_qb" = 'ok     quiet        login quiet, boot quiet' ] && [ "$_qa" = "$_qb" ] \
+        && ok "second_account_quiet_row_names_the_computer: B's check says the quiet login and boot A set up are on, as A's does" || bad "second_account_quiet_row_names_the_computer" "B: $_qb A: $_qa"
+    LC quiet boot off >/dev/null 2>&1 || :
+    _qb=$(quiet_row "$(LB check)"); _qa=$(quiet_row "$(LC check 2>&1 || :)")
+    [ "$_qb" = 'ok     quiet        login quiet, boot loud' ] && [ "$_qa" = "$_qb" ] \
+        && ok "second_account_quiet_row_follows_the_owner: A turns the quiet boot off, B's row says boot loud" || bad "second_account_quiet_row_follows_the_owner" "B: $_qb A: $_qa"
+    LC quiet boot on --yes >/dev/null 2>&1 || :; echo 'linux /vmlinuz' > "$H/root/boot/grub/grub.cfg"
+    _qb=$(quiet_row "$(LB check)"); _qa=$(quiet_row "$(LC check 2>&1 || :)")
+    [ "$_qb" = 'ok     quiet        login quiet, boot loud (grub.cfg lacks the quiet line)' ] \
+        && [ "$_qa" = 'FAIL   quiet        login quiet, boot loud (grub.cfg lacks the quiet line) -- spark-shell on (sudo once)' ] \
+        && ok "second_account_quiet_row_never_fails: a grub.cfg without the quiet line fails A's row with its remedy; B's stays ok, no remedy" || bad "second_account_quiet_row_never_fails" "B: $_qb A: $_qa"
+    echo 'linux /vmlinuz quiet loglevel=3' > "$H/root/boot/grub/grub.cfg"; all_on || bad "two accounts: A's quiet boot back" "$(all_said)"
+    out=$(LB on login --yes)
+    all_on && grep -q '^LOGIN=yes$' "$HB/.config/spark-shell/config" && ok "second_account_on_login_keeps_the_look: B's on login on A's login screen keeps A's font, text size, screens and record" || bad "second_account_on_login_keeps_the_look" "$out $(all_said)"
+    out=$(LB check); ! printf '%s\n' "$out" | grep -q '^FAIL   login ' && ok "second_account_check_after_on_login: B's check says A's login screen is in place" || bad "second_account_check_after_on_login" "$(printf '%s\n' "$out" | grep login)"
+    sed -i.bak 's/size=14/size=16/' "$HOME/.config/spark-shell/config"; out=$(LC on --yes 2>&1 || :)
+    grep -q '^font=.*:size=16' "$le/foot.ini" && ok "owner_on_follows_its_font: A changes its text size, A's on puts it in the login screen" || bad "owner_on_follows_its_font" "$out $(all_said)"
+    sed -i.bak 's/size=16/size=14/' "$HOME/.config/spark-shell/config"; LC on --yes >/dev/null 2>&1 || :
+    printf 'Debian notice\n' > "$H/root/etc/motd"; rm -f "$H/root/units/greetd.service"; : > "$H/root/units/getty@tty1.service"; out=$(LC on --yes 2>&1 || :)
+    all_on && ok "chose_yes_still_repaired_by_on: A's on puts the login screen and the quiet login back" || bad "chose_yes_still_repaired_by_on" "$out $(all_said)"
+    HC=$H/c; mkdir -p "$HC/.config/spark-shell"; printf 'LOGIN=no\nQUIET_LOGIN=no\nQUIET_BOOT=no\n' > "$HC/.config/spark-shell/config"
+    out=$(HOME=$HC XDG_CONFIG_HOME=$HC/.config XDG_STATE_HOME=$HC/.local/state XDG_DATA_HOME=$HC/.local/share LC on --yes 2>&1 || :)
+    [ ! -e "$H/root/units/greetd.service" ] && [ -s "$H/root/etc/motd" ] && [ ! -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] && [ ! -e "$le/owner" ] \
+        && ok "chose_no_behaves_as_before: an account whose config says no to all three takes them away at on, the record with them" || bad "chose_no_behaves_as_before" "$out $(all_said)"
+    LC on login --yes >/dev/null 2>&1 || :; all_on || bad "two accounts: A sets up again" "$(all_said)"
+    b_never; out=$(LB off login)
+    [ ! -e "$H/root/units/greetd.service" ] && [ -e "$H/root/units/getty@tty1.service" ] && [ ! -e "$le/owner" ] && [ ! -s "$H/root/etc/motd" ] \
+        && ok "second_account_off_login_takes_it_away: B's off login gives tty1 back, the record goes; the quiet login stays" || bad "second_account_off_login_takes_it_away" "$out $(all_said)"
+    out=$(LB on login --yes)
+    [ -e "$H/root/units/greetd.service" ] && [ "$(cat "$le/owner")" = second ] && grep -q '^font=.*:size=9' "$le/foot.ini" && grep -qxF 'output "BOE 0x0BCA Unknown" scale 1' "$le/screens.conf" \
+        && ok "taken_over_by_off_login_then_on_login: B's on login after its off login sets it up in B's look, the record B's" || bad "taken_over_by_off_login_then_on_login" "$out $(all_said)"
+    LB off login >/dev/null; LC on login --yes >/dev/null 2>&1 || :; all_on || bad "two accounts: A sets up a third time" "$(all_said)"
+    b_never; out=$(LB off)
+    [ ! -e "$H/root/units/greetd.service" ] && [ -s "$H/root/etc/motd" ] && [ ! -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] \
+        && ok "second_account_off_takes_all_three_away: B's plain off takes the login screen, the quiet login and the quiet boot away" || bad "second_account_off_takes_all_three_away" "$out $(all_said)"
+    # a record that is not one account name reads as none; a computer set up before the record: the owner's on writes it, B's does not
+    LC on login --yes >/dev/null 2>&1 || :; rm -f "$le/owner"; b_never
+    out=$(export LOGIN=no QUIET_LOGIN=no QUIET_BOOT=no SPARK_SHELL_UPDATING=1; LB on terminal --yes)
+    [ ! -e "$le/owner" ] && ok "no_record_second_account_writes_none: B's update on a login screen with no record writes none" || bad "no_record_second_account_writes_none" "$out $(all_said)"
+    out=$(export SPARK_SHELL_UPDATING=1; LC on terminal --yes 2>&1 || :)
+    all_on && ok "no_record_owner_update_writes_it: A's update writes the record with A's name" || bad "no_record_owner_update_writes_it" "$out $(all_said)"
+    for _rec in "$(printf 'someone\nelse')" '-x' 'a b' "$(printf '%040d' 0)"; do
+        printf '%s\n' "$_rec" > "$le/owner"; LC on --yes >/dev/null 2>&1 || :
+        all_on || bad "owner_record_read_as_data ($_rec)" "$(all_said)"
+    done
+    all_on && ok "owner_record_read_as_data: a record of two lines, a leading dash, a space or 40 letters reads as none, and A's on writes its own" || :
+    # a record naming an account no longer here reads as none: the owner's on writes its own name and its look
+    printf 'gone513\n' > "$le/owner"; sed -i.bak 's/size=14/size=16/' "$HOME/.config/spark-shell/config"; out=$(LC on --yes 2>&1 || :)
+    grep -q '^font=.*:size=16' "$le/foot.ini" && [ "$(cat "$le/owner")" = "$me" ] \
+        && ok "owner_record_of_a_gone_account_reads_as_none: a record naming no account here locks nothing; A's on writes its font and its name" || bad "owner_record_of_a_gone_account_reads_as_none" "$out $(all_said)"
+    sed -i.bak 's/size=16/size=14/' "$HOME/.config/spark-shell/config"; LC on --yes >/dev/null 2>&1 || :
+    # the screens follow of a display change, as its last step: A's goes to the login screen, B's (not the owner) writes nothing and says nothing
+    sed '$d' "$C/spark-shell" > "$C/follow-stand-in"; printf 'config_load\nlogin_screens_follow\n' >> "$C/follow-stand-in"
+    printf 'output "BOE 0x0BCA Unknown" scale 1.25\n' > "$HOME/.config/spark-shell/screens.conf"
+    out=$(PATH=$H/lx:$H/login-bin sh "$C/follow-stand-in" </dev/null 2>&1 || :)
+    grep -qxF 'output "BOE 0x0BCA Unknown" scale 1.25' "$le/screens.conf" && ok "screens_follow_owner: A's display change goes to the login screen's screens.conf" || bad "screens_follow_owner" "$out $(all_said)"
+    printf 'output "BOE 0x0BCA Unknown" scale 1.5\n' > "$HOME/.config/spark-shell/screens.conf"; PATH=$H/lx:$H/login-bin sh "$C/follow-stand-in" </dev/null >/dev/null 2>&1 || :
+    b_never; printf 'LOGIN=yes\n' >> "$HB/.config/spark-shell/config"; printf 'output "BOE 0x0BCA Unknown" scale 2\n' > "$HB/.config/spark-shell/screens.conf"; cp "$le/screens.conf" "$H/screens.before"
+    out=$(HOME=$HB XDG_CONFIG_HOME=$HB/.config XDG_STATE_HOME=$HB/.local/state XDG_DATA_HOME=$HB/.local/share PATH=$HB/bin:$H/lx:$H/login-bin sh "$C/follow-stand-in" </dev/null 2>&1 || :)
+    [ -z "$out" ] && cmp -s "$le/screens.conf" "$H/screens.before" && all_on \
+        && ok "second_account_screens_follow_keeps_the_screens: B's display change leaves the login screen's screens.conf, with no row" || bad "second_account_screens_follow_keeps_the_screens" "$out $(all_said)"
+    rm -f "$C/follow-stand-in"
+    # a typed off is a choice, also where the value was no already: B, who never chose, turns the quiet boot off and update-grub
+    # fails; B's check says it, and B's on finishes it
+    b_never; : > "$H/fail"; LB quiet boot off >/dev/null; rm -f "$H/fail"
+    out=$(LB check)
+    printf '%s\n' "$out" | grep -q '^FAIL   quiet ' && grep -qx 'QUIET_BOOT=no' "$HB/.config/spark-shell/config" \
+        && ok "typed_off_is_a_choice (check): B's quiet boot off is written, and its failed rebuild is a FAIL" || bad "typed_off_is_a_choice (check)" "$(printf '%s\n' "$out" | grep quiet) $(cat "$HB/.config/spark-shell/config")"
+    : > "$H/log"; out=$(LB on --yes)
+    grep -qx update-grub "$H/log" && [ ! -e "$HB/.local/state/spark-shell/boot-rebuild" ] && [ ! -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] \
+        && ok "typed_off_is_a_choice (on): B's on runs the failed update-grub again and the mark goes" || bad "typed_off_is_a_choice (on)" "$out $(cat "$H/log")"
 fi
 [ "$(grep -h '^PKG_LOGIN=' "$REPO"/distro/*.env | sort -u)" = 'PKG_LOGIN=greetd' ] && ! grep -q swayidle "$REPO"/distro/*.env && grep -q '^LOGIN_ACCOUNT=_greeter$' "$REPO/distro/void.env" && grep -q '^LOGIN_ACCOUNT=greeter$' "$REPO/distro/arch.env" && grep -q '^LOGIN_ACCOUNT=greetd$' "$REPO/distro/fedora.env" && grep -q '^LOGIN_ACCOUNT=greeter$' "$REPO/distro/opensuse.env" && grep -q '^LOGIN_ACCOUNT=_greetd$' "$REPO/distro/debian.env" \
     && ok "distro/*.env: greetd and each package's account for the login screen, no swayidle anywhere" || bad "distro login keys"

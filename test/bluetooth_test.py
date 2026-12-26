@@ -361,6 +361,25 @@ class PairingIdentity(unittest.TestCase):
 
 
 class ProviderPairing(unittest.TestCase):
+    @staticmethod
+    def what_waits(root):
+        """The processes of this case and what each waits on, the provider's own files, and how long the disk held the machine up."""
+        said = []
+        for proc in sorted(Path("/proc").glob("[0-9]*"), key=lambda p: int(p.name)):
+            try:
+                command = (proc / "cmdline").read_bytes().replace(b"\0", b" ").decode(errors="replace")
+                if str(root) in command or str(root) in (proc / "environ").read_bytes().decode(errors="replace"):
+                    state = (proc / "stat").read_text().rsplit(")", 1)[1].split()[0]
+                    said.append("%s %s %s: %s" % (proc.name, state, (proc / "wchan").read_text() or "-", command[-90:]))
+            except OSError:
+                continue
+        said.append("files: " + " ".join(sorted(str(p.relative_to(root / "tmp")) for p in (root / "tmp").rglob("*"))))
+        try:
+            said.append("disk: " + Path("/proc/pressure/io").read_text().splitlines()[0])
+        except (OSError, IndexError):
+            pass
+        return "\n  ".join(said)
+
     def test_mcp_question_reaches_the_native_tool_and_cancel_does_not_trust(self):
         for accept in (True, False, None):
             with self.subTest(accept=accept), tempfile.TemporaryDirectory() as folder:
@@ -438,7 +457,10 @@ esac""",
                         proc.stdin.close()
                     else:
                         send({"id": question["id"], "result": {"action": "accept" if accept else "cancel", "content": {"answer": "aB12"}}})
-                    result = messages.get(timeout=10)
+                    try:
+                        result = messages.get(timeout=10)
+                    except queue.Empty:
+                        self.fail("no answer in 10 s, where it takes 0.2 to 0.6 (#478): " + self.what_waits(root))
                     self.assertEqual(result["id"], 2)
                     self.assertEqual(result["result"]["isError"], not accept)
                     log = home / "native.log"

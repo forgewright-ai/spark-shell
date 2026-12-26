@@ -486,6 +486,106 @@ def pieces_covered(s):
     return all(allowed(p) or not has_english(p) for p in pieces)
 
 
+# The rows of on, off and check (#514): the helper, then where its status word, label and words stand among its arguments.
+# row and chk translate the status word and the label themselves (contexts status and part); the words are the call's own
+ROW_ARGS = {"row": ("kind", "label", "text"), "ok": ("label", "text"), "skip": ("label", "text"), "need": ("label", "text"),
+            "fetching": ("label", "text"), "write_failed": ("label", "text"), "chk": ("label", "status", "text", "remedy"),
+            "warn_wrap": ("label", "text"), "packages_stop": ("text",), "seat_root": ("verb", "text"), "root_sudo_once": ("text",),
+            "root_ready": ("label",)}
+ROW_CALL = re.compile(r"(?:^|[;&|({)!]|\b(?:then|else|do|if|elif|while|until)\b)\s*(%s)(?=[ \t])" % "|".join(ROW_ARGS))
+CHK_STATUS = {"ok": "ok", "warn": "warn", "fail": "FAIL"}
+REMEDY_COMMAND = re.compile(r"^spark-shell( [a-z0-9][a-z0-9+-]*)+( \([^)]*\))?$")   # a command: never translated
+LABEL_WORD = re.compile(r"^[a-z][a-z0-9 -]*$")
+
+
+def sh_args(code, i):
+    """The words of a call from I on, to the end of the command: ('q', TEXT) quoted, ('w', TEXT) bare."""
+    out = []
+    while True:
+        while i < len(code) and code[i] in " \t":
+            i += 1
+        if i >= len(code) or code[i] in ";|&)<>":
+            return out
+        if code[i] == '"':
+            s = sh_dq(code[i:])
+            if s is None:
+                return out
+            out.append(("q", s))
+            i += len(s) + 2
+        elif code[i] == "'":
+            j = code.find("'", i + 1)
+            if j < 0:
+                return out
+            out.append(("q", code[i + 1:j]))
+            i = j + 1
+        else:
+            j = i
+            while j < len(code) and code[j] not in " \t;|&)<>":
+                if code[j] == "$" and code[j + 1:j + 2] == "(":
+                    depth, j = 1, j + 2
+                    while j < len(code) and depth:
+                        depth += (code[j] == "(") - (code[j] == ")")
+                        j += 1
+                    continue
+                if code[j] in "\"'":
+                    k = code.find(code[j], j + 1)
+                    j = len(code) if k < 0 else k + 1
+                    continue
+                j += 1
+            out.append(("w", code[i:j]))
+            i = j
+
+
+def row_words(s):
+    """S has an English word a person reads: values ($x, $(...), %s) and paths, names with digits or dots left out."""
+    t = re.sub(r"\$\{[^}]*\}|\$\([^)]*\)|\$[A-Za-z_0-9]+|\$[*@#?!]|\\[nt]|%[sd]", " ", s)
+    words = [w.strip("(),.:;!?'\"") for w in t.split()]
+    return any(re.fullmatch(r"[A-Za-z][a-z]+(?:[-'][a-z]+)*", w) for w in words)
+
+
+def row_literal(tok):
+    """The literal a word holds, or None when a value makes it."""
+    kind, s = tok
+    return s if "$" not in s and "`" not in s and (kind == "q" or not re.search(r"[\"'\\]", s)) else None
+
+
+def row_leaks(code):
+    """The words of the rows' helpers a catalog does not say: a status word with no status| entry, a label with no part|
+    entry, and the words of a row that are not through tl (a command as a remedy aside)."""
+    out = []
+    for m in ROW_CALL.finditer(code):
+        name = m.group(1)
+        args = sh_args(code, m.end())
+        roles = ROW_ARGS[name]
+        if args and args[0][1].rstrip("])}") in ("else", "end", "then", "and", "or"):
+            continue   # jq's own row (src/screen.sh, src/accounts.sh: "row end]"), not the helper
+        if name == "warn_wrap":
+            roles = ("label",) + ("text",) * max(0, len(args) - 1)
+        if name == "chk" and args and args[0][1] == "-t":   # chk -t: its detail is a catalog message, which must be there
+            args = args[1:]
+            if len(args) > 2 and args[2][0] == "q" and args[2][1] not in FORMS:
+                out.append(args[2][1])
+            args = args[:2] + [("w", "$")] + args[3:]
+        for role, tok in zip(roles, args):
+            if role in ("text", "remedy"):
+                lit = tok[1]
+                if tok[0] == "w" and "$" in lit or role == "remedy" and REMEDY_COMMAND.match(lit):
+                    continue   # a bare value, or a command
+                if row_words(lit) and not named(lit):
+                    out.append(lit)
+                continue
+            s = row_literal(tok)
+            if not s:
+                continue
+            if role == "kind" and ("status|" + s) not in FORMS:
+                out.append("status|" + s)
+            elif role == "status" and s in CHK_STATUS and ("status|" + CHK_STATUS[s]) not in FORMS:
+                out.append("status|" + CHK_STATUS[s])
+            elif role == "label" and LABEL_WORD.match(s) and ("part|" + s) not in FORMS:
+                out.append("part|" + s)
+    return out
+
+
 def sh_leaks(path):
     out = []
     for n, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
@@ -493,8 +593,9 @@ def sh_leaks(path):
         if not line or line.startswith("#"):
             continue
         code = drop_calls(re.sub(r"\s#\s.*$", "", line) if " #" in line else line)
+        out += [(n, s) for s in row_leaks(code)]
         # refuse_in AREA "TEXT": the area is a bare word between the command and its words
-        for m in re.finditer(r"\b(echo|printf|say|row|refuse\w*|rpc_error|provide_refuse)\b((?:\s+-[-\w]+)*)(?:\s+[a-z][a-z0-9_-]*(?=\s+[\"']))?\s+(?=(?P<arg>[\"'].*))", code):
+        for m in re.finditer(r"\b(echo|printf|say|refuse\w*|rpc_error|provide_refuse)\b((?:\s+-[-\w]+)*)(?:\s+[a-z][a-z0-9_-]*(?=\s+[\"']))?\s+(?=(?P<arg>[\"'].*))", code):
             arg = m.group("arg")
             if arg[0] == '"':
                 s = sh_dq(arg)
@@ -512,6 +613,41 @@ def sh_leaks(path):
     return out
 
 
+SH_FUNC = re.compile(r"^([a-z_][a-z0-9_]*)\(\)\s*(?:\{(?:([^\n]*\})[ \t]*(?:#[^\n]*)?$|(.*?)^\})|\((.*?)^\))", re.M | re.S)   # one line, to its closing brace, or a ( ) body
+
+
+def record_leaks(paths):
+    """check's record is English (#514): a chk whose words come from a function that says them through tl (itself or one it
+    calls), or from a variable set from one in the same function, outside in_english. FILE -> [(line, 'record: NAME')]."""
+    bodies = {}
+    for p in paths:
+        for m in SH_FUNC.finditer(p.read_text(encoding="utf-8")):
+            bodies[m.group(1)] = m.group(2) or m.group(3) or m.group(4)
+    says = {f for f, b in bodies.items() if re.search(r"\$\(tln? |\btln? ['\"]|\blang_(?:num|date)\b", b)}   # the words, or a number's mark
+    says |= {"tl", "tln", "lang_num", "lang_date"}
+    calls = {f: set(re.findall(r"\$\(([a-z_][a-z0-9_]*)\b", b)) - {f} for f, b in bodies.items()}
+    for _ in range(3):   # a function that calls one that says
+        says |= {f for f, c in calls.items() if c & says}
+    out = defaultdict(list)
+    for p in paths:
+        text = p.read_text(encoding="utf-8")
+        for m in SH_FUNC.finditer(text):
+            first = text.count("\n", 0, m.start()) + 1
+            tainted = set()
+            for k, line in enumerate(m.group(0).splitlines()):
+                code = re.sub(r"\s#\s.*$", "", line)
+                for v, f in re.findall(r"\b(_?[A-Za-z][A-Za-z0-9_]*)=\$\(([a-z_][a-z0-9_]*)", code):
+                    if f in says:
+                        tainted.add(v)
+                if not re.search(r"(?:^|[;&|({)!]|\b(?:then|else|do)\b)\s*chk\s", code):
+                    continue
+                said = [f for f in re.findall(r"\$\(([a-z_][a-z0-9_]*)", code[code.index("chk"):]) if f in says]
+                said += [v for v in tainted if re.search(r"\$\{?%s\b" % v, code[code.index("chk"):])]
+                for name in said:
+                    out[str(p.relative_to(REPO))].append((first + k, "record: " + name))
+    return out
+
+
 def source_sh():
     res = {}
     login = [p for p in sorted((REPO / "template" / "login").iterdir()) if p.read_bytes()[:9] == b"#!/bin/sh" or p.name == "device"]   # the login screen's own sh
@@ -519,6 +655,8 @@ def source_sh():
         found = sh_leaks(p)
         if found:
             res[str(p.relative_to(REPO))] = found
+    for f, found in record_leaks(sorted((REPO / "src").glob("*.sh"))).items():   # never on the known list: a new one fails
+        res.setdefault(f, []).extend(found)
     return res
 
 
@@ -663,7 +801,7 @@ def main():
         if new:
             print("lang_leaks: %d new leaks: put the words through tl, or name why in test/lang_leaks.allow" % len(new))
             return 1
-        print("lang_leaks: no new leak (%d known, %d gone from the list)" % (len(known), len(gone)))
+        print("lang_leaks: no new leak; %d English strings left to translate (%d known, %d gone from the list)" % (len(found), len(known), len(gone)))
     return 0
 
 
