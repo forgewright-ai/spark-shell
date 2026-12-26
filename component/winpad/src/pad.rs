@@ -651,6 +651,53 @@ pub fn title_room(room: f64, name_w: f64, space: f64, least: f64) -> Option<(f64
     (room - x >= least).then_some((x, room - x))
 }
 
+/// Where the pad stands among what the screen shows: above every window, or under them, on the bar's level.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Level {
+    Above,
+    Under,
+}
+
+/// The pad's level (the designer's rules of 2026-12-25). A pad with room of its own at the screen's edge (on the bar;
+/// docked with a strip of its own) is part of that edge, under the windows, as the bar's marks are: a window moved
+/// there covers it and takes the click. A pad that stands in the windows' area (free; docked on the bar's own edge,
+/// which keeps no strip) stays above them, but under while home's window meets it. It comes above every window only
+/// when asked: its list open, the pad moved, the keys on it. sway before 1.10 lays a lowered pad under the bar: there a
+/// pad on the bar stands as a free one.
+pub fn level(place: Place, keeps_strip: bool, asked: bool, old_sway: bool, home_meets: bool) -> Level {
+    let edge = match place {
+        Place::Bar => !old_sway,
+        Place::Dock(..) => keeps_strip,
+        Place::Free(..) => false,
+    };
+    if !asked && (edge || home_meets) {
+        Level::Under
+    } else {
+        Level::Above
+    }
+}
+
+/// Whether two rectangles share a pixel.
+pub fn meets(a: Rect, b: Rect) -> bool {
+    a.w > 0 && a.h > 0 && b.w > 0 && b.h > 0 && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+}
+
+/// Where a surface of the pad's stands on a screen `screen` wide and high, in the screen's points: along `edge`,
+/// `size` big and `margin` off the windows' area there, or, with no edge, at `at` in that area; the area is the screen
+/// less the bar's zone, `bar` (its edge and its thickness).
+pub fn surface_at(edge: Option<Edge>, at: (i32, i32), size: (i32, i32), margin: i32, bar: Option<(Edge, i32)>, screen: (i32, i32)) -> (i32, i32) {
+    let zone = |e: Edge| bar.filter(|b| b.0 == e).map_or(0, |b| b.1);
+    let (left, top) = (zone(Edge::Left), zone(Edge::Top));
+    let (right, bottom) = (screen.0 - zone(Edge::Right), screen.1 - zone(Edge::Bottom));
+    match edge {
+        None => (left + at.0, top + at.1),
+        Some(Edge::Top) => (left, top + margin),
+        Some(Edge::Bottom) => (left, bottom - margin - size.1),
+        Some(Edge::Left) => (left + margin, top),
+        Some(Edge::Right) => (right - margin - size.0, top),
+    }
+}
+
 /// The air between the pad and what stands beside it.
 pub const AIR: i32 = 6;
 
@@ -2048,5 +2095,55 @@ mod tests {
         // the air, the snapping and the grips stay as they are at any text size
         let big = Metrics::for_text(24.0);
         assert_eq!((big.gap, big.snap, big.unsnap, big.grip), (8, 48, 96, 8));
+    }
+
+    #[test]
+    fn a_pad_with_room_at_the_edge_is_under_the_windows_and_one_in_their_area_above() {
+        use Level::{Above, Under};
+        let dock = Place::Dock(Edge::Bottom, Along::Center);
+        let free = Place::Free(40, 40);
+        // on the bar, and docked with a strip of its own: the edge's level, home or not
+        assert_eq!(
+            (level(Place::Bar, false, false, false, false), level(Place::Bar, false, false, false, true)),
+            (Under, Under)
+        );
+        assert_eq!(level(dock, true, false, false, false), Under);
+        // free, and docked on the bar's own edge (no strip): above the windows, under while home meets it
+        assert_eq!(
+            (level(free, false, false, false, false), level(free, false, false, false, true)),
+            (Above, Under)
+        );
+        assert_eq!(
+            (level(dock, false, false, false, false), level(dock, false, false, false, true)),
+            (Above, Under)
+        );
+        // asked for (its list, a move, the keys): above every window, wherever it stands
+        for place in [Place::Bar, dock, free] {
+            assert_eq!(level(place, true, true, false, true), Above);
+        }
+        // sway before 1.10 lays a lowered pad under the bar: on the bar it stands as a free one
+        assert_eq!(
+            (level(Place::Bar, false, false, true, false), level(Place::Bar, false, false, true, true)),
+            (Above, Under)
+        );
+        assert_eq!(level(dock, true, false, true, false), Under);
+    }
+
+    #[test]
+    fn a_surface_stands_off_the_bar_zone_by_its_margin() {
+        let screen = (1920, 1080);
+        let top = Some((Edge::Top, 30));
+        // on the bar: the margin goes the bar's height back, to the screen's edge
+        assert_eq!(surface_at(Some(Edge::Top), (0, 0), (1920, 66), -30, top, screen), (0, 0));
+        // docked on the bar's edge, no margin: right under the bar; at the bottom, the gap off it
+        assert_eq!(surface_at(Some(Edge::Top), (0, 0), (1920, 66), 0, top, screen), (0, 30));
+        assert_eq!(surface_at(Some(Edge::Bottom), (0, 0), (1920, 66), 8, top, screen), (0, 1080 - 8 - 66));
+        assert_eq!(surface_at(Some(Edge::Right), (0, 0), (400, 1050), 8, top, screen), (1920 - 8 - 400, 30));
+        // free: its corner in the windows' area, below the bar
+        assert_eq!(surface_at(None, (100, 200), (300, 90), 0, top, screen), (100, 230));
+        assert_eq!(surface_at(None, (100, 200), (300, 90), 0, Some((Edge::Left, 40)), screen), (140, 200));
+        assert!(meets(Rect::new(0, 0, 10, 10), Rect::new(9, 9, 5, 5)));
+        assert!(!meets(Rect::new(0, 0, 10, 10), Rect::new(10, 0, 5, 5)));
+        assert!(!meets(Rect::new(0, 0, 0, 10), Rect::new(0, 0, 5, 5)));
     }
 }

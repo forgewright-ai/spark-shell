@@ -3626,6 +3626,271 @@ def pad(d):
             d.button(False)
 
 
+def pad_order(d):
+    """The pad and the windows over it (the designer's rules of 2026-12-25): a pad on the bar is on the bar's level, so
+    home or any floating window moved into the bar's row covers its icons and its grip line and takes the click there;
+    the pad comes above every window only when asked (moved, the keys on it); a label shows over every window and takes
+    no click; a new bar leaves the pad in sight; a pad docked on the bar's edge and a free one stand above the windows,
+    the free one under while home meets it. On sway before 1.10 a pad on the bar stands as a free one: under while
+    home meets it."""
+    enter("pad-order", "the pad under a window moved into the bar's row, above when asked, its label over every window")
+    if not d.pad:
+        note("the pad's checks did not run: SPARK_SHELL_WINPAD names no spark-winpad build")
+        return
+    s = d.rest()
+    high, ground = d.high, d.ground
+    v = d.ask("get_version") or {}
+    old = (v.get("major", 1), v.get("minor", 10)) < (1, 10)
+    lead, tool, icon = (int(n * TEXT / 16.0 + 0.5) for n in (20, 36, 24))
+    x0, _ = s.apps()
+    look = d.line()[0]
+    lit, dim = rgb(look.get("lit", "000000")), d.tones["dim"]
+    gx, mid, cell0, cell1 = x0 + lead // 2, high // 2, x0 + lead + tool // 2, x0 + lead + tool + tool // 2
+    title_pad = 12   # winpad buttons.rs TITLE_PAD: the close glyph's cell begins that far into a title band
+    shown_at = {}
+    waits = [d.terminal("WAITS%d" % i, app="proofpad%d" % i) for i in (1, 2)]   # two apps with no icon: two cells, each a letter
+    opened = []
+
+    def release():
+        d.sway("-t", "send_tick", "spark-winpad.release.1")
+        settle(lambda: "keys -" in d.lines_of(d.run / "spark-shell-winpad.state"), 3)
+
+    def window(title, x, y, w=900, h=400, app=None):
+        """A floating terminal with a title band, its box's corner at x, y: its band, (x, y, w, h), once sway has it there."""
+        child = d.terminal(title, app=app)
+        opened.append(child)
+        d.sway("[pid=%d] floating enable, border normal 2, resize set %d %d, move absolute position %d %d, focus" % (child.pid, w, h, x, y))
+        return child, band_of(child, x, y)
+
+    def band_of(child, x=None, y=None):
+        def read():
+            n = d.node(child.pid)
+            if not n:
+                return None
+            r, b = n["rect"], n["deco_rect"]
+            band = (r["x"], r["y"] - b["height"], r["width"], b["height"])
+            return band if x is None or (band[0], band[1]) == (x, y) else None
+        return settle(read, 5)
+
+    def gone(child):
+        d.sway("[pid=%d] kill" % child.pid)
+        settle(lambda: not d.node(child.pid), 5)
+
+    def toggle():
+        d.shell("desktop", "pad", "toggle")
+        time.sleep(0.6)
+
+    def crop(box):
+        return d.grab(*box).data
+
+    def grip():
+        """The pad's grip line on the bar: in sight, where nothing covers it."""
+        return d.strip().fall(gx, mid, dim)[1] > 0
+
+    def label_seen():
+        """The lit cell's label under the bar, over what stands there: a run of the label's ground 40 px or more."""
+        img = d.grab(x0, high, 360, 40)
+        return any(img.run(x, y, surface)[1] >= 40 for y in (12, 18, 24) for x in range(0, 120, 20))
+
+    def lit_run(y, x=0, w=W):
+        """The longest run of the lit tone on row y, from x and w wide: a pad's edge."""
+        img = d.grab(x, y, w, 1)
+        best, i = 0, 0
+        while i < img.w:
+            if near(img.px(i, 0), lit):
+                j = i
+                while j < img.w and near(img.px(j, 0), lit):
+                    j += 1
+                best, i = max(best, j - i), j
+            else:
+                i += 1
+        return best
+
+    def row_png(name):
+        """The bar's row and the band under it, as the screen has it, kept with the evidence."""
+        subprocess.run(["grim", "-g", "0,0 %dx%d" % (min(W, x0 + 700), high + 60), str(d.evidence / ("pad-order-%s.png" % name))],
+                       env=d.env, stdin=subprocess.DEVNULL, capture_output=True, timeout=20)
+
+    try:
+        for child in waits:
+            d.shell("desktop", "window", "min", str(d.node(child.pid)["id"]))
+        pid = wait_for(d.pad_pid, "spark-winpad, started for the windows minimized")
+        d.padded = True
+        settle(lambda: d.pad_says() == (False, 2), 10)
+        release()
+        surface = rgb(environ_of(pid).get("WINPAD_SURFACE", "000000"))
+        good, saw = seen(lambda: pad_reads(d, d.strip(), x0, 2, lit, (lead, tool, icon)), 10)
+        ok(good and d.pad_says() == (False, 2), "two windows wait on the pad on the bar, a cell each", saw)
+        row_png("bar")
+        d.away()
+
+        def covered(child, box, what):
+            """`box` of the bar's row under a window's band: the same pixels with the pad hidden and shown, the grip in sight
+            beside the window (on sway before 1.10, under the bar with the rest)."""
+            toggle()
+            hidden = crop(box)
+            toggle()
+            settle(lambda: d.pad_says() == (False, 2), 5)
+            good, saw = seen(lambda: (crop(box) == hidden and (old or grip()), ("the same" if crop(box) == hidden else "the pad over it", "grip" if grip() else "no grip")), 3)
+            time.sleep(0.6)   # and it stays so
+            good = good and crop(box) == hidden
+            return ok(good, what, saw)
+
+        # 1. home's title in the bar's row, its close glyph's cell over the pad's first cell: nothing of the pad over its
+        # title, and a click on the close glyph closes home; the same with a plain floating foot
+        for title, app in (("HOME", "spark-dialog"), ("PLAIN", None)):
+            hx = x0 + lead + 2
+            child, band = window(title, hx, 0, app=app)
+            box = (band[0], 0, x0 + lead + 2 * tool - band[0], min(band[3], high))
+            covered(child, box, "%s moved up, its title band in the bar's row over the pad's cells: no icon and no grip line drawn over its title, the bar's row there is the window's own (the pad hidden or shown, the same pixels), the pad's grip in sight beside it" % ("home" if app else "a plain floating foot"))
+            if app:
+                row_png("home-over")
+                d.shot("pad-order-home-over-the-pad")
+                if old:
+                    note("sway %s.%s: a pad on the bar stands as a free one, under while home meets it" % (v.get("major"), v.get("minor")))
+            if old and not app:
+                note("sway before 1.10: another floating window in the bar's row is as before; not checked")
+                gone(child)
+                continue
+            d.click(band[0] + title_pad + 6, band[1] + band[3] // 2)
+            closed = settle(lambda: not d.node(child.pid), 5)
+            ok(closed and d.pad_says() == (False, 2) and all(d.space_of(w.pid) == "__i3_scratch" for w in waits),
+               "a click on its close glyph, over where the pad's cell stands, reaches the window: it closes, and both windows still wait on the pad",
+               (closed, d.pad_says(), [d.space_of(w.pid) for w in waits]))
+        if old:
+            note("the other cases need sway 1.10 or later; this is %s.%s" % (v.get("major"), v.get("minor")))
+            return
+
+        # 2. home over the second icon, the pointer on the first: its label shows, and no icon over home
+        child, band = window("HOME", x0 + lead + tool, 0, app="spark-dialog")
+        box = (band[0], 0, tool, min(band[3], high))
+        toggle()
+        hidden = crop(box)
+        toggle()
+        settle(lambda: d.pad_says() == (False, 2), 5)
+        d.move(cell0 + 1, mid)
+        d.move(cell0, mid)
+        good, saw = seen(lambda: (label_seen() and crop(box) == hidden, (label_seen(), crop(box) == hidden)), 4)
+        ok(good, "home over half the icons, the pointer on one in sight: its label shows under the bar, and no icon shows over home", saw)
+        d.shot("pad-order-label-beside-home")
+        d.away()
+        gone(child)
+
+        # 3. the pointer on an icon over a tiled window: its label shows over that window
+        tiled = d.terminal("TILED")
+        opened.append(tiled)
+        d.move(cell0 + 1, mid)
+        d.move(cell0, mid)
+        good, saw = seen(lambda: (label_seen(), "label" if label_seen() else "no label"), 4)
+        ok(good, "the pointer on an icon, a tiled window under the bar: the label shows over that window", saw)
+        d.away()
+
+        # 4. moved, and 5. the keys on it: above every window; let go, and Esc, under again
+        child, band = window("HOME", x0 + lead + 2, 0, app="spark-dialog")
+        box = (band[0], 0, x0 + lead + 2 * tool - band[0], min(band[3], high))
+        toggle()
+        hidden = crop(box)
+        toggle()
+        settle(lambda: d.pad_says() == (False, 2), 5)
+        d.move(gx + 1, mid)
+        d.move(gx, mid)
+        d.button(True)
+
+        def drawn():
+            d.move(gx + 1, mid + 8)
+            d.move(gx, mid + 8)
+            return crop(box) != hidden, "the pad drawn" if crop(box) != hidden else "nothing of it"
+        up, saw = seen(drawn, 5)
+        d.button(False)
+        settle(lambda: d.conf("WINPAD_PLACE") == "bar", 10)
+        d.away()
+        down, saw2 = seen(lambda: (crop(box) == hidden, "under" if crop(box) == hidden else "over"), 5)
+        ok(up and down, "the pad moved by its grip while home covers its cells: shown above every window while it is held, under home again once let go on the bar", (saw, saw2))
+        d.shell("desktop", "pad", "keys")
+        keyed, saw = seen(lambda: (crop(box) != hidden, "the icons shown" if crop(box) != hidden else "under"), 5)
+        d.shot("pad-order-keys-over-home")
+        d.key("Escape")
+        back, saw2 = seen(lambda: (crop(box) == hidden, "under" if crop(box) == hidden else "over"), 5)
+        ok(keyed and back, "Super+minus with home over the pad: the icons show over home; Esc puts them under again", (saw, saw2))
+        gone(child)
+
+        # 6. the bar started again: the pad in sight on it, and a click on a cell reaches it
+        d.end_bar()
+        d.shell("bar", "start")
+        d.until(lambda s: s.status == "ok" and s.apps() == (x0, s.apps()[1]), "the bar again, the pad's room where it was", 40)
+        good, saw = seen(lambda: pad_reads(d, d.strip(), x0, 2, lit, (lead, tool, icon)), 10)
+        d.click(cell0)
+        back = settle(lambda: d.space_of(waits[0].pid) not in (None, "__i3_scratch"), 10)
+        ok(good and back, "the bar started again: the pad's icons are in sight on the new bar, and a click on one brings its window back", (saw, back))
+        d.shell("desktop", "window", "min", str(d.node(waits[0].pid)["id"]))
+        settle(lambda: d.pad_says() == (False, 2), 10)
+        release()
+
+        # 7. docked on the bar's own edge (no strip): above the tiled window under it
+        d.shell("desktop", "pad", "place", "top center", "0", "36", "0")
+        settle(lambda: d.conf("WINPAD_PLACE") == "top center", 10)
+        settle(lambda: d.pad_pid() not in (None, pid), 10)
+        settle(lambda: d.pad_says() == (False, 2), 10)
+        top = settle(lambda: max(lit_run(y) for y in range(high, high + 4)) >= 2 * tool and max(lit_run(y) for y in range(high, high + 4)), 10)
+        ok(top, "docked on the bar's edge, which keeps no strip: the pad stands above the tiled window under the bar, its edge in sight", top)
+        d.shot("pad-order-docked-on-the-bar-edge")
+
+        # the grips of a pad docked with a strip of its own, on the bar's level: the band beyond the strip they reach is
+        # sway's outer gap, 8 px on the desktop (look.sh GAPS_OUTER), where no window stands
+        d.shell("desktop", "pad", "place", "bottom center", "0", "36", "0")
+        settle(lambda: d.conf("WINPAD_PLACE") == "bottom center", 10)
+        settle(lambda: d.pad_says() == (False, 2), 10)
+        d.sway("gaps outer all set 8")
+        time.sleep(1.0)
+
+        def pad_top():
+            img = d.grab(0, H - 160, W, 160)
+            rows = [y for y in range(img.h) if any(img.run(x, y, lit)[1] >= 2 * tool for x in range(W // 2 - 200, W // 2 + 200, 20))]
+            return H - 160 + rows[0] if rows else None
+        ptop = settle(pad_top, 10)
+        n = d.node(tiled.pid) or {}
+        r = n.get("rect", {})
+        wbottom = r.get("y", 0) + r.get("height", 0)
+        ok(ptop is not None and ptop - wbottom >= 8, "docked with a strip of its own, the desktop's outer gap of 8: the tiled window ends %s px above the pad, so the 8 px of grips beyond it stay in reach" % (ptop - wbottom if ptop else "?"), (ptop, wbottom))
+        d.sway("gaps outer all set 0")
+        time.sleep(0.6)
+        note("with no outer gap the tiled window ends %s px above that pad: its grips there are under the window" % ((settle(pad_top, 5) or 0) - ((d.node(tiled.pid) or {}).get("rect", {}).get("y", 0) + (d.node(tiled.pid) or {}).get("rect", {}).get("height", 0))))
+
+        # 8. free, home dragged onto it slowly: under during the drag; home closed, back
+        fx, fy = 700, 300
+        d.shell("desktop", "pad", "place", "free %d %d" % (fx, fy), "0", "36", "0")
+        settle(lambda: d.conf("WINPAD_PLACE") == "free %d %d" % (fx, fy), 10)
+        settle(lambda: d.pad_says() == (False, 2), 10)
+        py = high + fy
+        there = settle(lambda: lit_run(py, fx - 4, 200) >= 2 * tool and lit_run(py, fx - 4, 200), 10)
+        child, band = window("HOME", 100, 560, 500, 300, app="spark-dialog")
+        grab_at = (band[0] + 250, band[1] + band[3] // 2)
+        d.move(grab_at[0] + 1, grab_at[1])
+        d.move(*grab_at)
+        time.sleep(0.2)
+        d.button(True)
+        dx, dy = (fx - 40) - band[0], (py - 20) - band[1]
+        steps = max(abs(dx), abs(dy)) // 4
+        for i in range(1, steps + 1):
+            d.move(grab_at[0] + dx * i // steps, grab_at[1] + dy * i // steps)
+            time.sleep(0.02)
+        under, saw = seen(lambda: (lit_run(py, fx - 4, 200) < 2 * tool, lit_run(py, fx - 4, 200)), 3)
+        d.shot("pad-order-home-dragged-onto-a-free-pad")
+        d.button(False)
+        gone(child)
+        again = settle(lambda: lit_run(py, fx - 4, 200) >= 2 * tool and lit_run(py, fx - 4, 200), 5)
+        ok(there and under and again, "a free pad, home dragged slowly onto it: the pad is under while the drag still holds home over it; home closed, the pad is back", (there, saw, again))
+    finally:
+        for child in opened + waits:
+            child.terminate()
+            settle(lambda: not d.node(child.pid), 5)
+        if d.held:
+            d.button(False)
+        if d.pad_pid() and d.conf("WINPAD_PLACE") not in (None, "bar"):
+            d.shell("desktop", "pad", "place", "bar", "0", "36", "0")
+        d.sway("gaps outer all set 0")
+
+
 def relook(d):
     """The look travels in the line: another palette while the bar runs, written as a theme's change writes it,
     then previewed and applied through spark-shell; the menu and the tones again on the light ground."""
@@ -4491,7 +4756,7 @@ def main():
     only = os.environ.get("BAR_PROOF_PARTS", "").split()   # the parts by name, for a run of some of them
     # Give keyboard input its own seat and output. The other checks change the devices,
     # reload sway and add and remove outputs in their session.
-    for desk, parts in ((Desk, (lifecycle, identity, behavior, states, accessibility, geometry, pad, relook, names, heat)),
+    for desk, parts in ((Desk, (lifecycle, identity, behavior, states, accessibility, geometry, pad, pad_order, relook, names, heat)),
                         (Desk, (docks,)), (Desk, (more_docked,)), (Desk, (rails,)), (Live, (live,))):
         parts = [part for part in parts if not only or part.__name__ in only]
         if parts:

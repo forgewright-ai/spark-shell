@@ -1,11 +1,14 @@
-//! The pad on the screens: a surface on the wlr layer shell's top layer on each screen, above every
-//! window, drawn with cairo and pango; a docked pad keeps its strip with a second surface, empty, on
-//! the background layer; a pad on the bar stands over the bar, which is on the bottom layer, and keeps none. The pointer, the keys while it has them, and sway's list.
+//! The pad on the screens: a surface on the wlr layer shell on each screen, drawn with cairo and pango. A pad with room
+//! of its own at the edge (on the bar, docked with its strip) is on the bottom layer over the bar, under the windows; one
+//! in the windows' area is on the top layer, above them, but under while home meets it (pad::level); its list, a move
+//! and the keys bring it above. A docked pad keeps its strip with a second surface, empty, on the background layer; a
+//! pad on the bar keeps none. A label is a surface of its own on the top layer. The pointer, the keys while it has them,
+//! and sway's list.
 
 use crate::buttons::{Band, Glyph, Mic};
 use crate::keys::Keyboard;
 use crate::order::History;
-use crate::pad::{self, BarAt, Click, Edge, Gesture, Grab, Hit, Item, KeyAct, Layout, ListAct, Metrics, Place, Rect, Sides, View, Want, Win};
+use crate::pad::{self, BarAt, Click, Edge, Gesture, Grab, Hit, Item, KeyAct, Layout, Level, ListAct, Metrics, Place, Rect, Sides, View, Want, Win};
 use crate::paint::{Align, Canvas, Fonts, Lib, Picture, Rgb};
 use crate::sway::{Ipc, Order, Way};
 use calloop::timer::{TimeoutAction, Timer};
@@ -161,6 +164,8 @@ struct Surf {
     /// The layout last asked of the compositor; none before the first.
     shape: Option<Shape>,
     keys: Option<bool>,
+    /// The level last asked: above the windows or under them (pad::level).
+    level: Option<Level>,
     size: (i32, i32),
     configured: bool,
     /// Where the pad is drawn on the surface, its shape and its cells, and an open list's rectangle, for the
@@ -169,6 +174,17 @@ struct Surf {
     lay: Layout,
     items: Vec<Item>,
     list_at: Option<(Rect, usize)>,
+}
+
+/// The lit cell's label: a surface of its own on the top layer, laid out as the pad's, that takes no pointer, so the
+/// label shows over the windows when the pad is under them; drawn when its words or its place change.
+struct TipSurf {
+    layer: LayerSurface,
+    shape: Option<Shape>,
+    size: (i32, i32),
+    configured: bool,
+    /// What it shows now, as drawn; None before its first frame.
+    shown: Option<String>,
 }
 
 /// The strip a docked pad keeps, the windows tiling beside it: an empty surface on the background
@@ -201,6 +217,7 @@ struct Out {
     /// The usable area: the screen without the bar, as the compositor last told it.
     area: (i32, i32),
     surf: Option<Surf>,
+    tip: Option<TipSurf>,
     strip: Option<Kept>,
     /// The surface that holds the keyboard while the pad has the keys.
     keyer: Option<LayerSurface>,
@@ -357,6 +374,14 @@ pub struct App {
     cell: f64,
     /// sway draws a title's characters at whole pixels (before 1.10): the cell is measured so.
     rounded: bool,
+    /// sway before 1.10, the same test: a lowered layer surface goes under the bar there (pad::level).
+    old_sway: bool,
+    /// Home's windows in sight and the screens, on the desktop, as the tree last said: a pad in the windows' area goes
+    /// under while home meets it.
+    homes: Vec<Rect>,
+    screens: Vec<(String, Rect)>,
+    /// The bar's lock as last read: another pid is a new bar, whose surface covers a pad under the windows.
+    bar_lock: String,
     /// Until when the tree is read every tick: two seconds after an event, since a move that follows sends none.
     burst_until: Option<Instant>,
     /// The screen changes counted: a refit runs for the last one only.
@@ -467,6 +492,10 @@ impl App {
             history: History::default(),
             cell,
             rounded,
+            old_sway: rounded,
+            homes: vec![],
+            screens: vec![],
+            bar_lock: String::new(),
             burst_until: None,
             screens_gen: 0,
             written: None,
@@ -793,6 +822,9 @@ impl App {
             }
         }
         self.sent.clear();
+        for t in self.outs.iter_mut().filter_map(|o| o.tip.as_mut()) {
+            t.shown = None;
+        }
         self.deco_dirty = true;
         self.apply();
     }
@@ -854,14 +886,18 @@ impl App {
             self.show_again();
         }
         let Some(file) = &self.cfg.bar_state else { return };
+        // another bar's pid: its surface is new, over a pad under the windows, which is made again over it
+        let lock = std::fs::read_to_string(file.with_extension("pid")).unwrap_or_default();
+        let new_bar = lock != self.bar_lock && !lock.is_empty();
+        self.bar_lock = lock;
         // the text, and whether the pad is laid out again whatever it says: a bar back from being gone, or none come
         let (text, again) = match std::fs::read_to_string(file) {
             Ok(text) if text.starts_with("bar\t") && bar_runs(file) => {
                 let back = self.bar_gone > 0;
                 self.bar_gone = 0;
                 if text == self.bar_text {
-                    if back {
-                        self.show_again(); // the same bar, back: the pad with it
+                    if back || new_bar {
+                        self.over_new_bar(); // the same bar, back, or started again: the pad with it
                     }
                     return;
                 }
@@ -885,10 +921,28 @@ impl App {
         let before: Vec<String> = self.bars.iter().map(|b| &b.0).chain(&self.coming).cloned().collect();
         let coming = pad::coming(&text, &before);
         self.bar_text = text;
-        if again || bars != self.bars || coming != self.coming {
+        if again || new_bar || bars != self.bars || coming != self.coming {
+            // a bar on a screen that had none, or one started again, draws a new surface
+            let fresh = again || new_bar || bars.iter().any(|b| !self.bars.iter().any(|o| o.0 == b.0));
             (self.bars, self.coming) = (bars, coming);
-            self.show_again();
+            if fresh {
+                self.over_new_bar();
+            } else {
+                self.show_again();
+            }
         }
+    }
+
+    /// A new bar's surface comes last on the bottom layer, over a pad on the bar there: that pad's surface is made
+    /// again, last over it, and the pad laid out anew.
+    fn over_new_bar(&mut self) {
+        for oi in 0..self.outs.len() {
+            let under = self.outs[oi].surf.as_ref().is_some_and(|s| s.level == Some(Level::Under));
+            if under && self.drag.is_none() && self.place_on(oi) == Place::Bar {
+                self.outs[oi].surf = None;
+            }
+        }
+        self.show_again();
     }
 
     /// The pad laid out anew after the bar changed; a pad that is dragged is drawn again and laid out at its drop.
@@ -1029,6 +1083,7 @@ impl App {
             // the strip given back first, then the pad goes
             self.apply_strip(oi);
             self.outs[oi].surf = None;
+            self.outs[oi].tip = None;
             self.outs[oi].keyer = None;
             return;
         }
@@ -1037,15 +1092,17 @@ impl App {
         }
         let shape = self.shape_for(oi);
         let keys = self.keys.as_ref().is_some_and(|k| k.out == self.outs[oi].name);
+        let level = self.level_on(oi, shape, keys);
         if self.outs[oi].surf.is_none() {
             let surface = self.compositor.create_surface(&self.qh);
             let layer = self
                 .layer_shell
-                .create_layer_surface(&self.qh, surface, Layer::Top, Some(NAMESPACE), Some(&self.outs[oi].output));
+                .create_layer_surface(&self.qh, surface, layer_of(level), Some(NAMESPACE), Some(&self.outs[oi].output));
             self.outs[oi].surf = Some(Surf {
                 layer,
                 shape: None,
                 keys: None,
+                level: Some(level),
                 size: (0, 0),
                 configured: false,
                 pad_at: (0, 0),
@@ -1054,62 +1111,151 @@ impl App {
                 list_at: None,
             });
         }
-        let m = self.m;
-        let shared = matches!(shape,Shape::Strip{edge,..} if self.shared_edge(oi,edge));
+        let margin = self.margin_of(oi, shape);
+        self.apply_tip(oi, shape, margin);
         let s = self.outs[oi].surf.as_mut().unwrap();
-        if s.shape == Some(shape) && s.keys == Some(keys) {
+        if s.shape == Some(shape) && s.keys == Some(keys) && s.level == Some(level) {
             return;
         }
         let l = &s.layer;
-        // the pad is on the top layer always, above every window (full screen still covers it), and
-        // reserves nothing: sway lays it out in the windows' area. Over a strip it keeps, that area ends
-        // where the strip begins, so the margin goes the strip's thickness back over it: the pad stands
-        // on the strip wherever sway put it, below a bar of any height at that edge, without being told.
-        match shape {
-            Shape::Strip { edge, thick, over } => {
-                let (anchor, size, margin) = frame(
-                    edge,
-                    thick,
-                    if over > 0 {
-                        -over
-                    } else if shared {
-                        0
-                    } else {
-                        m.gap
-                    },
-                );
-                l.set_anchor(anchor);
-                l.set_size(size.0, size.1);
-                l.set_margin(margin.0, margin.1, margin.2, margin.3);
-                l.set_exclusive_zone(0);
-            }
-            Shape::Free { x, y, w, h } => {
-                l.set_anchor(Anchor::TOP | Anchor::LEFT);
-                l.set_size(w as u32, h as u32);
-                l.set_margin(y, 0, 0, x);
-                l.set_exclusive_zone(0);
-            }
-            Shape::Full { back, bar } => {
-                // the area as it is without the strip kept through it: the drag's frame; and with the bar, under a
-                // list and under a move. A strip at the bar's edge stands inside the bar's zone: the two add up
-                let mut far = (0, 0, 0, 0);
-                for (edge, by) in back.into_iter().chain(bar) {
-                    let add = frame(edge, 0, -by).2;
-                    far = (far.0 + add.0, far.1 + add.1, far.2 + add.2, far.3 + add.3);
-                }
-                l.set_anchor(Anchor::TOP | Anchor::BOTTOM | Anchor::LEFT | Anchor::RIGHT);
-                l.set_size(0, 0);
-                l.set_margin(far.0, far.1, far.2, far.3);
-                l.set_exclusive_zone(0);
-            }
+        // the pad reserves nothing: sway lays it out in the windows' area. Over a strip it keeps, that area ends where
+        // the strip begins, so the margin goes the strip's thickness back over it: the pad stands on the strip wherever
+        // sway put it, below a bar of any height at that edge, without being told. Its level as pad::level says: a
+        // change puts it last on its new layer (sway 1.10 and later), over the bar
+        lay_out(l, shape, margin);
+        if s.level != Some(level) {
+            l.set_layer(layer_of(level));
         }
         // the keys go to a surface of their own (the keyer): sway gives the keyboard only to the top
         // layers, and the pad stays where it stands
         l.set_keyboard_interactivity(KeyboardInteractivity::None);
         s.shape = Some(shape);
         s.keys = Some(keys);
+        s.level = Some(level);
         // the surface keeps showing its last frame until the compositor's configure: then it is drawn again
         l.commit();
+    }
+
+    /// The margin a pad's surface along an edge stands off the windows' area by: back over the strip or the bar it
+    /// stands on, none at the bar's own edge, else the gap.
+    fn margin_of(&self, oi: usize, shape: Shape) -> i32 {
+        match shape {
+            Shape::Strip { over, .. } if over > 0 => -over,
+            Shape::Strip { edge, .. } if self.shared_edge(oi, edge) => 0,
+            Shape::Strip { .. } => self.m.gap,
+            _ => 0,
+        }
+    }
+
+    /// The pad's level on a screen in a shape: above the windows when asked (the keys on it, its list open, a move),
+    /// else by its place, and home's window over it (pad::level).
+    fn level_on(&self, oi: usize, shape: Shape, keys: bool) -> Level {
+        let asked = keys || matches!(shape, Shape::Full { .. });
+        pad::level(self.place_on(oi), self.strip_for(oi).is_some(), asked, self.old_sway, self.home_meets(oi))
+    }
+
+    /// Whether home's window meets the pad on a screen, its grips with it: the pad as last drawn, where its surface
+    /// stands on the screen. Never under a list or a move, which cover the whole area.
+    fn home_meets(&self, oi: usize) -> bool {
+        let o = &self.outs[oi];
+        let Some(s) = o.surf.as_ref().filter(|s| s.configured) else { return false };
+        let Some(screen) = self.screens.iter().find(|x| x.0 == o.name).map(|x| x.1) else {
+            return false;
+        };
+        let (edge, at) = match s.shape {
+            Some(Shape::Strip { edge, .. }) => (Some(edge), (0, 0)),
+            Some(Shape::Free { x, y, .. }) => (None, (x, y)),
+            _ => return false,
+        };
+        let bar = self.bars.iter().find(|b| b.0 == o.name).map(|b| (b.1.edge, b.1.height));
+        let margin = s.shape.map_or(0, |sh| self.margin_of(oi, sh));
+        let (sx, sy) = pad::surface_at(edge, at, s.size, margin, bar, (screen.w, screen.h));
+        let g = if s.lay.bar { 0 } else { self.m.grip };
+        let r = Rect::new(screen.x + sx + s.pad_at.0 - g, screen.y + sy + s.pad_at.1 - g, s.lay.w + 2 * g, s.lay.h + 2 * g);
+        self.homes.iter().any(|h| pad::meets(*h, r))
+    }
+
+    /// A pad whose level home or the screens changed is laid out again; the rest stay as they stand.
+    fn relevel(&mut self) {
+        let differs = (0..self.outs.len()).any(|oi| {
+            let keys = self.keys.as_ref().is_some_and(|k| k.out == self.outs[oi].name);
+            self.outs[oi]
+                .surf
+                .as_ref()
+                .and_then(|s| s.shape.map(|sh| (sh, s.level)))
+                .is_some_and(|(sh, was)| was != Some(self.level_on(oi, sh, keys)))
+        });
+        if differs {
+            self.apply();
+        }
+    }
+
+    /// The label's surface beside the pad's, laid out as it is; none under a list or a move, where no label shows.
+    fn apply_tip(&mut self, oi: usize, shape: Shape, margin: i32) {
+        if matches!(shape, Shape::Full { .. }) {
+            self.outs[oi].tip = None;
+            return;
+        }
+        if self.outs[oi].tip.is_none() {
+            let surface = self.compositor.create_surface(&self.qh);
+            let layer = self
+                .layer_shell
+                .create_layer_surface(&self.qh, surface, Layer::Top, Some(NAMESPACE), Some(&self.outs[oi].output));
+            layer.set_keyboard_interactivity(KeyboardInteractivity::None);
+            if let Ok(region) = Region::new(&self.compositor) {
+                layer.wl_surface().set_input_region(Some(region.wl_region()));
+            }
+            self.outs[oi].tip = Some(TipSurf {
+                layer,
+                shape: None,
+                size: (0, 0),
+                configured: false,
+                shown: None,
+            });
+        }
+        let t = self.outs[oi].tip.as_mut().unwrap();
+        if t.shape == Some(shape) {
+            return;
+        }
+        lay_out(&t.layer, shape, margin);
+        t.shape = Some(shape);
+        t.layer.commit();
+    }
+
+    /// The label drawn on its own surface: `want` its box and its words in the frame the pad's surface has, or none.
+    fn draw_tip(&mut self, oi: usize, want: Option<(f64, f64, f64, f64, String)>) {
+        let scale = self.outs[oi].scale.max(1);
+        let Some(t) = self.outs[oi].tip.as_ref().filter(|t| t.configured && t.size.0 > 0 && t.size.1 > 0) else {
+            return;
+        };
+        let key = format!("{want:?} {:?} {scale}", t.size);
+        if t.shown.as_deref() == Some(key.as_str()) || (want.is_none() && t.shown.is_none()) {
+            return;
+        }
+        let size = t.size;
+        let (bw, bh) = (size.0 * scale, size.1 * scale);
+        let Ok((buffer, data)) = self.pool.create_buffer(bw, bh, bw * 4, wl_shm::Format::Argb8888) else {
+            return;
+        };
+        {
+            let Some(c) = Canvas::new(&self.lib, &self.fonts, data, bw, bh, bw * 4, scale as f64) else {
+                return;
+            };
+            if let Some((tx, ty, tw, th, line)) = &want {
+                let look = &self.cfg.look;
+                let pad_text = 10.0;
+                c.fill(*tx, *ty, *tw, *th, look.surface, 0.95);
+                c.text(tx + pad_text, *ty, tw - 2.0 * pad_text, *th, line, look.fg, false, Align::Left);
+            }
+        }
+        let t = self.outs[oi].tip.as_mut().unwrap();
+        let surface = t.layer.wl_surface().clone();
+        surface.set_buffer_scale(scale);
+        if buffer.attach_to(&surface).is_ok() {
+            surface.damage_buffer(0, 0, bw, bh);
+            t.layer.commit();
+            t.shown = Some(key);
+        }
     }
 
     /// sway's tree read again: the title bands in sight, the focus order, the windows on the pad, oldest first,
@@ -1144,6 +1290,14 @@ impl App {
             self.deco_recheck();
         }
         self.title_sync();
+        // home's window and the screens, for a pad in the windows' area: under while home meets it. Read with every
+        // look at the tree, half a second apart at most, a tenth for two seconds after an event: sway says nothing
+        // while a floating window is dragged
+        let (homes, screens) = (crate::tree::homes(&tree), crate::tree::screens(&tree));
+        if homes != self.homes || screens != self.screens {
+            (self.homes, self.screens) = (homes, screens);
+            self.relevel();
+        }
         self.history.seed(&crate::order::in_sight(&tree));
         let wins = crate::arrange::in_order(pad::minimized(&tree), &self.moved);
         let resting = pad::resting(&tree, &self.cfg.rest);
@@ -1646,6 +1800,7 @@ impl App {
             return;
         };
         let mut list_at = None;
+        let mut label = None;
         {
             let Some(c) = Canvas::new(&self.lib, &self.fonts, data, bw, bh, bw * 4, scale as f64) else {
                 return;
@@ -1775,15 +1930,13 @@ impl App {
                 c.fill(ox + w - 1.0, oy + 1.0, 1.0, h - 2.0, edge, 1.0);
             }
             if let (true, Some(line), Some(i)) = (tip, lit_line.as_deref(), lit) {
-                // the lit cell's words beside the pad, away from the edge it sits on
+                // the lit cell's words beside the pad, away from the edge it sits on, on the label's own surface
                 let r = pad::item_rect(&lay, i, &m);
                 let cell = Rect::new(pad_at.0 + r.x, pad_at.1 + r.y, r.w, r.h);
                 let pad_text = 10.0;
                 let tw = (c.measure(line, false) + 2.0 * pad_text).min(m.tip_room as f64 - 8.0).ceil() as i32;
                 let (tx, ty) = pad::beside(pad_r, cell, (tw, m.tip), dock, size);
-                let (tx, ty, tw, th) = (tx as f64, ty as f64, tw as f64, m.tip as f64);
-                c.fill(tx, ty, tw, th, look.surface, 0.95);
-                c.text(tx + pad_text, ty, tw - 2.0 * pad_text, th, line, look.fg, false, Align::Left);
+                label = Some((tx as f64, ty as f64, tw as f64, m.tip as f64, line.to_string()));
             }
             if let Some((gi, lines, picked)) = &list {
                 // the group's list beside it, a row a window
@@ -1854,6 +2007,7 @@ impl App {
             surface.damage_buffer(0, 0, bw, bh);
             s.layer.commit();
         }
+        self.draw_tip(oi, label);
     }
 
     fn out_of(&self, surface: &WlSurface) -> Option<usize> {
@@ -2290,6 +2444,7 @@ impl App {
                 owed = true;
             }
             o.surf = None;
+            o.tip = None;
             o.keyer = None;
             o.deco = None;
         }
@@ -2354,6 +2509,44 @@ fn frame(edge: Edge, thick: i32, margin: i32) -> (Anchor, (u32, u32), (i32, i32,
     }
 }
 
+/// The layer of a level: the top one above the windows, the bottom one, the bar's, under them.
+fn layer_of(level: Level) -> Layer {
+    match level {
+        Level::Above => Layer::Top,
+        Level::Under => Layer::Bottom,
+    }
+}
+
+/// A surface of the pad's laid out in a shape, `margin` off the windows' area along an edge.
+fn lay_out(l: &LayerSurface, shape: Shape, margin: i32) {
+    match shape {
+        Shape::Strip { edge, thick, .. } => {
+            let (anchor, size, margin) = frame(edge, thick, margin);
+            l.set_anchor(anchor);
+            l.set_size(size.0, size.1);
+            l.set_margin(margin.0, margin.1, margin.2, margin.3);
+        }
+        Shape::Free { x, y, w, h } => {
+            l.set_anchor(Anchor::TOP | Anchor::LEFT);
+            l.set_size(w as u32, h as u32);
+            l.set_margin(y, 0, 0, x);
+        }
+        Shape::Full { back, bar } => {
+            // the area as it is without the strip kept through it: the drag's frame; and with the bar, under a
+            // list and under a move. A strip at the bar's edge stands inside the bar's zone: the two add up
+            let mut far = (0, 0, 0, 0);
+            for (edge, by) in back.into_iter().chain(bar) {
+                let add = frame(edge, 0, -by).2;
+                far = (far.0 + add.0, far.1 + add.1, far.2 + add.2, far.3 + add.3);
+            }
+            l.set_anchor(Anchor::TOP | Anchor::BOTTOM | Anchor::LEFT | Anchor::RIGHT);
+            l.set_size(0, 0);
+            l.set_margin(far.0, far.1, far.2, far.3);
+        }
+    }
+    l.set_exclusive_zone(0);
+}
+
 /// A spark-shell step run aside, never waited on by the pad: its own thread reaps it.
 fn spawn(program: &str, args: &[&str]) {
     match std::process::Command::new(program).args(args).stdin(std::process::Stdio::null()).spawn() {
@@ -2371,6 +2564,9 @@ impl LayerShellHandler for App {
         for o in &mut self.outs {
             if o.surf.as_ref().is_some_and(|s| &s.layer == layer) {
                 o.surf = None;
+            }
+            if o.tip.as_ref().is_some_and(|t| &t.layer == layer) {
+                o.tip = None;
             }
             if o.strip.as_ref().is_some_and(|k| &k.layer == layer) {
                 o.strip = None;
@@ -2394,6 +2590,13 @@ impl LayerShellHandler for App {
             d.size = (configure.new_size.0 as i32, configure.new_size.1 as i32);
             d.configured = true;
             self.deco_dirty = true;
+            return;
+        }
+        if let Some(t) = self.outs.iter_mut().find_map(|o| o.tip.as_mut().filter(|t| &t.layer == layer)) {
+            t.size = (configure.new_size.0 as i32, configure.new_size.1 as i32);
+            t.configured = true;
+            t.shown = None;
+            self.dirty = true;
             return;
         }
         if let Some(oi) = self.outs.iter().position(|o| o.strip.as_ref().is_some_and(|k| &k.layer == layer)) {
@@ -2509,6 +2712,7 @@ impl OutputHandler for App {
             scale,
             area,
             surf: None,
+            tip: None,
             strip: None,
             keyer: None,
             deco: None,
