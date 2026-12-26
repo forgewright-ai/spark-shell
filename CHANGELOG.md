@@ -1,5 +1,11 @@
 # Changelog
 
+## vnext
+
+- Stopping an extract, a compress or the keep of an exhibition always
+  stops it, and leaves nothing behind. Before, a stop was now and then
+  ignored, and the job went on to its end.
+
 ## v0.239.1
 
 - In Portuguese and Spanish, `spark-shell on` and `spark-shell check`
