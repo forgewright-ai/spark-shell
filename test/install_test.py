@@ -188,7 +188,7 @@ esac
 printf '%s\\n' "$*" >> "$HOME/transactions"
 if [ -t 0 ]; then echo terminal; else echo none; fi >> "$HOME/inputs"
 if [ -e "$HOME/ask" ]; then   # pacman's own question: n ends it in 1, nothing installed
-    printf ':: Proceed with installation? [Y/n] '; read -r a || a=''
+    printf ':: Proceed with installation? [Y/n] '; read -r a || a=''; echo   # the line end the terminal's echo of Enter gives
     case $a in n*|N*) exit 1 ;; esac
 fi
 if [ -e "$HOME/fail" ] || { [ "$1" != -Syu ] && [ ! -e "$HOME/allow-stale" ]; }; then
@@ -354,7 +354,7 @@ fi
         self.assertFalse((self.root / "installed").exists())
         row = next(line for line in result.stdout.splitlines() if line.startswith("todo   packages"))
         self.assertRegex(row, r"^todo   packages     pacman could not install: \S")
-        self.assertTrue(row.endswith("-- once that is fixed, spark-shell on terminal"), row)
+        self.assertTrue(row.endswith("-- once that is fixed, spark-shell on"), row)
         self.assertNotIn("setup stopped before", result.stderr)
         self.assertTrue((self.root / ".bash_profile").exists(), "the links and renders went on")
         self.assert_rows_tidy(result.stdout)

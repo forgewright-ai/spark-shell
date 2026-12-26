@@ -16960,8 +16960,9 @@ spark-shell update: at v0.237, the newest release" ] && grep -qx 'BAR_PINS="volu
     if [ "$(uname -s)" != Darwin ]; then   # the desktop is Linux's: on macOS the verb says to use System Settings
     # e. an account that used the desktop (its first login's stamp) with no KEYBOARD line keeps us through the update and
     # the next one: no update changes what its keys type at a password box
-    _bws=${XDG_STATE_HOME:-$HOME/.local/state}/spark-shell
-    bwc e; _bwk; sh "$C" on terminal --yes >/dev/null 2>&1 || :; mkdir -p "$_bws"; : > "$_bws/desktop.seen"; bwup; _bk=$(_bwkb) || :
+    # the stamp before the first on: the stand-in's first on is this tree's, and it records what it finds (bwc's fresh home)
+    bwc e; _bwk; _bws=$XDG_STATE_HOME/spark-shell; mkdir -p "$_bws"; : > "$_bws/desktop.seen"
+    sh "$C" on terminal --yes >/dev/null 2>&1 || :; bwup; _bk=$(_bwkb) || :
     SPARK_OS_RELEASE=$H/os-debian SPARK_SHELL_XKB_LST=$H/kb.lst sh "$C" on terminal --yes >/dev/null 2>&1 || :; _bk2=$(_bwkb) || :
     [ "$st" = 0 ] && ! grep -q '^KEYBOARD=' "$_bcf" && [ "$_bk" = 'keyboard us (default) -- run spark-shell desktop keyboard us br' ] && [ "$_bk2" = "$_bk" ] \
         && [ "$(cat "$_bws/keyboard" 2>/dev/null)" != system ] \
