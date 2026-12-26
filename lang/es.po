@@ -13933,3 +13933,9 @@ msgstr "%s está actualizado"
 
 msgid "the package tool was left unfinished -- run %s"
 msgstr "la herramienta de paquetes quedó a medias -- ejecuta %s"
+
+msgid "this file holds more than one package"
+msgstr "este archivo contiene más de un paquete"
+
+msgid "the package in this file is for another system"
+msgstr "el paquete de este archivo es para otro sistema"

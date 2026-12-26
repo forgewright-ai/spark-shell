@@ -9,7 +9,8 @@
 . "$1"; rm -f "$1"
 set -u
 echo "$$" > "$pidfile"
-trap 'rm -f "$words" "$facts" "$pidfile"' EXIT
+[ -z "$founddir" ] || echo "$$" > "$founddir/window"   # the package found inside a program file: its folder is this window's
+trap 'rm -f "$words" "$facts" "$pidfile"; [ -z "$founddir" ] || rm -rf -- "$founddir"' EXIT
 flush() { python3 -I -c 'import sys, termios
 try:
     termios.tcflush(0, termios.TCIFLUSH)
@@ -46,6 +47,10 @@ while IFS='=' read -r k v; do case $k in plan) plan=$v ;; sum) sum=$v ;; takeout
 flush
 printf '%s' "$prompt"; IFS= read -r y || y=''
 case $y in yes|si|sim|"$(printf 's\303\255')") ;; *) printf '\n%s\n' "$no"; band "$no"; end 1 ;; esac
+if [ -n "$outer" ]; then   # the program file the package was found in, as it was at the look
+    now=$(python3 -I "$lib/package_file.py" sum "$outerpath") || now=''
+    [ "$now" = "$outersum" ] || { printf '\n'; red "$changed"; band "$changed"; end 1; }
+fi
 # the run is recorded from the typed yes on
 if [ -n "$outer" ]; then rid=$(python3 -I "$lib/package_file.py" record add "$name $version" "$folder" "$sum" "$takeout_cmd" "$$" "$outer" "$outersum")
 else rid=$(python3 -I "$lib/package_file.py" record add "$name $version" "$folder" "$sum" "$takeout_cmd" "$$"); fi

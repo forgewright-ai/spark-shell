@@ -40,7 +40,7 @@ install_enter() {   # install_enter ID PATH -- a person's Enter on a package or 
     case $_iek in package|program) ;; *) files_open_with "$1" "$2"; return 0 ;; esac   # a renamed text: opened as the fix opens it
     _ier=$(install_refused "$2" "$_iek")
     [ -z "$_ier" ] || { provide_refuse "$1" "$_ier"; return 0; }
-    if [ "$_iek" = program ]; then provide_refuse "$1" "$(tl 'home cannot install from this program yet')"; return 0; fi
+    if [ "$_iek" = program ]; then install_found "$1" "$2"; return 0; fi
     _iem=$(python3 -I -c 'import sys; h = open(sys.argv[1], "rb").read(21); print("deb" if h.startswith(b"!<arch>\ndebian-binary") else "rpm" if h.startswith(b"\xed\xab\xee\xdb") else "")' "$2" 2>/dev/null) || _iem=''
     case $PM in pacman|xbps|'') provide_refuse "$1" "$(tl 'home does not install package files')"; return 0 ;; esac
     case $PM:$_iem in apt:deb|dnf:rpm|zypper:rpm) ;; *:deb|*:rpm) provide_refuse "$1" "$(tl 'this package is for another system')"; return 0 ;;
@@ -52,6 +52,37 @@ install_enter() {   # install_enter ID PATH -- a person's Enter on a package or 
 install_opened() {   # install_opened ID LINE -- the window opened: the dialog has stepped aside and closes; none (LINE empty): its window is open already, nothing happens
     if [ -z "$2" ]; then files_result "$1" ""; return 0; fi
     rpc_result "$1" "$(jq -cn '{opened: true} | {content: [{type: "text", text: tojson}], structuredContent: ., isError: false}')"
+}
+install_found() {   # install_found ID PATH -- a package found inside a program file (H): read as the person, within limits,
+    # never as root and never while a folder is listed; nothing of the program runs. Then the package step on it, whole
+    case $PM in apt|dnf|zypper) ;; *) provide_refuse "$1" "$(tl 'home cannot install from this program yet')"; return 0 ;; esac
+    step_admin || { provide_refuse "$1" "$(tl 'needs an administrator')"; return 0; }
+    ! install_open "$2" || { install_opened "$1" ''; return 0; }   # its window is open: nothing more
+    mkdir_private "$INSTALL_DIR"
+    for _ifd in "$INSTALL_DIR"/found.*; do   # one a cut-off run left: its window gone
+        [ -d "$_ifd" ] && [ ! -L "$_ifd" ] || continue
+        if [ -s "$_ifd/window" ]; then ! kill -0 "$(cat "$_ifd/window")" 2>/dev/null || continue
+        elif [ -z "$(find "$_ifd" -prune -mmin +2 2>/dev/null)" ]; then continue; fi
+        rm -rf -- "$_ifd"
+    done
+    _ifo=$(umask 077; mktemp -d "$INSTALL_DIR/found.XXXXXX") || { provide_refuse "$1" "$(tl 'home could not look inside this file')"; return 0; }
+    _ifx=rpm; [ "$PM" != apt ] || _ifx=deb
+    _ifw=$(python3 -I "$REPO/lib/package_file.py" find "$PM" "$2" "$_ifo/package.$_ifx" 2>/dev/null) || :
+    found=''; entry=''; licences=''; outer_sum=''; why=''
+    eval "$_ifw"   # shell words package_file.py quoted, its own names alone
+    if [ -z "$found" ]; then
+        rm -rf -- "$_ifo"
+        case $why in
+            none) provide_refuse "$1" "$(tl 'home cannot install from this program yet')" ;;
+            many) provide_refuse "$1" "$(tl 'this file holds more than one package')" ;;
+            wrong) provide_refuse "$1" "$(tl 'the package in this file is for another system')" ;;
+            notpkg) provide_refuse "$1" "$(tl 'home does not install this file')" ;;
+            *) provide_refuse "$1" "$(tl 'home could not look inside this file')" ;;
+        esac
+        return 0
+    fi
+    _ieo=$(install_window "$found" "$2" "$outer_sum" "$licences") || { rm -rf -- "$_ifo"; provide_refuse "$1" "$_ieo"; return 0; }
+    install_opened "$1" "$_ieo"
 }
 install_words() {   # install_words FILE -- the window's words in the person's language, for lib/package_file.py
     jq -n --arg title "$(tl 'install %s')" --arg update "$(tl 'update %s from %s to %s')" --arg prompt "$(tl 'type yes to %s: ')" \
@@ -89,7 +120,7 @@ install_window() {   # install_window PATH [OUTER OUTER-SUM LICENCES] -> one lin
         printf '%s=%s\n' lib "$(sh_word "$REPO/lib")" root "$(sh_word "$REPO/lib/step_root.sh")" pm "$PM" pkg "$(sh_word "$1")" \
             words "$(sh_word "$_iww")" facts "$(sh_word "$_iww.facts")" app "$_iwa" pidfile "$(sh_word "$INSTALL_DIR/$_iwa.pid")" \
             logs "$(sh_word "$INSTALL_DIR/install.XXXXXX")" sgr "$(sh_word "${SPARK_ACCENT_SGR:-1}")" \
-            folder "$(sh_word "$(files_home "${_iwf%/*}")")" outer "$(sh_word "${2:+${2##*/}}")" outersum "$(sh_word "${3:-}")" licences "$(sh_word "${4:-}")" \
+            folder "$(sh_word "$(files_home "${_iwf%/*}")")" outer "$(sh_word "${2:+${2##*/}}")" outerpath "$(sh_word "${2:-}")" founddir "$(sh_word "${2:+${1%/*}}")" outersum "$(sh_word "${3:-}")" licences "$(sh_word "${4:-}")" \
             checking "$(sh_word "$(tl 'checking what it needs')")" press "$(sh_word "$(tl 'press Enter to close')")" \
             refused "$(sh_word "$(tl 'sudo refused: nothing was changed')")" stopped "$(sh_word "$(tl 'the step stopped: earlier changes stay')")" \
             changed "$(sh_word "$(tl 'the file changed after the question: nothing was changed')")" \

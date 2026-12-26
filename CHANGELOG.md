@@ -223,6 +223,11 @@
   installs only what the system's own sources give, removes and
   replaces nothing, and an update says both versions. After, it says
   what is new and how to take it out.
+- Files: Enter on a program file that holds one package of this
+  system in a zip at its end installs that package the same way.
+  Nothing of the program runs; its window says the package was found
+  inside, that the installer's own steps are skipped, and names the
+  license files it holds.
 - Settings, system / software: downloaded programs keeps the last 50
   installs of this account, each its day, name, folder, sum and how
   it ended.

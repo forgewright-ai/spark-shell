@@ -514,20 +514,20 @@ class Question(unittest.TestCase):
             with self.subTest(lang=lang):
                 h = Home(self)
                 h.set("signer", "Hello Makers")
-                path = h.package(files={"lib/systemd/system/hellod.service": "[Service]\nExecStart=/usr/bin/hello\n",
-                                        "lib/systemd/system/greeter.service": "[Service]\nExecStart=/usr/bin/hello\n"})
+                path = h.package(files={"usr/lib/systemd/system/hellod.service": "[Service]\nExecStart=/usr/bin/hello\n",
+                                        "usr/lib/systemd/system/greeter.service": "[Service]\nExecStart=/usr/bin/hello\n"})
                 W = words(lang)
                 _, lines = question(self.ask(h, path, lang))
                 self.assertEqual(lines, [W["pkg-signed"].replace("%s", "Hello Makers"), W["pkg-origin"],
                                          W["pkg-service"].replace("%s", "greeter.service, hellod.service")])
         h = Home(self)
-        path = h.package(files={"lib/systemd/system/hellod.service": "[Service]\nUser=hello\nExecStart=/usr/bin/hello\n"})
+        path = h.package(files={"usr/lib/systemd/system/hellod.service": "[Service]\nUser=hello\nExecStart=/usr/bin/hello\n"})
         _, lines = question(self.ask(h, path, "en"))
         self.assertEqual(lines[-1], words("en")["pkg-scripts"], "a service under its own account: the scripts line stays")
 
     def test_the_service_line_breaks_after_each_comma(self):
         h = Home(self)
-        path = h.package(files={"lib/systemd/system/hellod.service": "[Service]\nExecStart=/x\n"})
+        path = h.package(files={"usr/lib/systemd/system/hellod.service": "[Service]\nExecStart=/x\n"})
         out = self.ask(h, path, "en")
         rows = [l for l in plain(out) if l.strip()]
         at = rows.index("this adds a service that runs all the time,")
@@ -722,7 +722,7 @@ class Run(unittest.TestCase):
         h = Home(self)
         h.set("tool-says", "\x1b]0;a title from the package\x07Setting up hello \u202eexe.txt")
         h.set("signer", "Mak\x1b[31mers\u200b")
-        h.open(h.package(files={"lib/systemd/system/he\u202ello.service": "[Service]\nExecStart=/x\n"}))
+        h.open(h.package(files={"usr/lib/systemd/system/he\u202ello.service": "[Service]\nExecStart=/x\n"}))
         w = h.window()
         w.until("type yes to install hello: ")
         w.send("yes\n")
@@ -900,6 +900,207 @@ class Record(unittest.TestCase):
                 self.assertIn("b" * 64, text)
                 self.assertIn("~/downloads", text)
                 self.assertIn(words(lang)["pkg-take-out"].replace("%s", "sudo apt remove hello"), text)
+
+
+# --- a package found inside a program file (H): a wrapper whose script and program leave a marker if they ever run
+WRAPPER = b'#!/bin/sh\ntouch "$HOME/wrapper-ran"\nexit 0\n'
+
+
+def program(path, members, comment=b""):
+    """a program file: the wrapper's script, then a zip appended to it; MEMBERS: (name, bytes) or ZipInfo pairs"""
+    import zipfile
+    raw = io.BytesIO()
+    with zipfile.ZipFile(raw, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, data in members:
+            z.writestr(name, data)
+    path.write_bytes(WRAPPER + raw.getvalue())
+    path.chmod(0o755)
+    return path
+
+
+def inside(h, **kw):
+    """the members of a usual wrapper: its own installer (a marker if it runs), a licence, and the package"""
+    deb(h.root / "inner.deb", **kw)
+    return [("installer/setup.sh", b'#!/bin/sh\ntouch "$HOME/wrapper-ran"\n'), ("LICENSE.txt", b"terms"),
+            ("packages/hello_2.0_amd64.deb", (h.root / "inner.deb").read_bytes())]
+
+
+FOUND = HALF.replace('"$@"\n', '''provide_refuse() { printf 'refused %s\\n' "$2"; }
+install_opened() { printf 'opened %s\\n' "$2"; }
+step_admin() { [ ! -e "$HOME/plain" ]; }
+install_found x "$@"
+''')
+
+
+class Found(unittest.TestCase):
+    """H: one package of this system's kind in a zip appended to a program file, and nothing of the program runs"""
+
+    def find(self, h, path, lang="en"):
+        got = subprocess.run(["sh", "-c", FOUND, "half", str(REPO), h.pm, str(path)], env={**h.env, "SPARK_LANG": lang},
+                             capture_output=True, text=True, timeout=120)
+        return got.stdout.strip()
+
+    def tearDown(self):
+        for h in getattr(self, "homes", []):
+            self.assertFalse((h.root / "wrapper-ran").exists(), "nothing of the wrapper ran")
+
+    def home(self, **kw):
+        h = Home(self, **kw)
+        self.homes = getattr(self, "homes", []) + [h]
+        return h
+
+    def test_one_package_found_is_the_package_step_with_the_wrapper_s_three_lines(self):
+        for lang in ("en", "pt_BR", "es"):
+            with self.subTest(lang=lang):
+                h = self.home()
+                outer = program(h.downloads / "setup.run", inside(h))
+                self.assertEqual(self.find(h, outer, lang), "opened " + catalog(lang, "opened a terminal: %s").replace("%s", catalog(lang, "install %s").replace("%s", "setup.run")))
+                w = h.window(lang)
+                w.until(catalog(lang, "type yes to %s: ").split("%s")[0])
+                out = w.text()
+                title, lines = question(out + "type yes")
+                W = {k: catalog(lang, v) for k, v in EN.items()}
+                self.assertEqual(title, W["pkg-title"].replace("%s", "hello 2.0"))
+                self.assertEqual(lines, [catalog(lang, "home found one package inside %s").replace("%s", "setup.run"),
+                                         catalog(lang, "home installs that package only: the installer's own steps are skipped"),
+                                         catalog(lang, "the maker's license was not shown, and installing may mean you accept it: %s").replace("%s", "LICENSE.txt"),
+                                         W["pkg-unsigned"], W["pkg-origin"], W["pkg-scripts"]], out)
+                w.send("no\n")
+                w.closing(W["pkg-no-yes"].replace("%s", "hello"))
+                w.send("\n")
+                w.end(10)
+                self.assertEqual(h.installs(), [])
+                self.assertEqual(list((h.root / "state/spark-shell/system").glob("found.*")), [], "its folder goes at every ending")
+
+    def test_installed_from_the_found_package_the_record_has_both_names_and_sums(self):
+        h = self.home()
+        outer = program(h.downloads / "setup.run", inside(h))
+        self.assertTrue(self.find(h, outer).startswith("opened "))
+        w = h.window()
+        w.until("type yes to install hello: ")
+        w.send("yes\n")
+        w.until("press Enter to close")
+        w.send("\n")
+        code, out = w.end()
+        rows = [l for l in plain(out) if l.strip()]
+        at = rows.index("hello 2.0 is installed")
+        self.assertEqual(rows[at + 1:at + 3], ["if it does not work, the installer's own steps may be needed", "to take it out: sudo apt remove hello"])
+        rec = h.record()[0]
+        import hashlib
+        self.assertEqual((rec["name"], rec["file"], rec["ended"]), ("hello 2.0", "setup.run", "installed"))
+        self.assertEqual(rec["file_sum"], hashlib.sha256(outer.read_bytes()).hexdigest())
+        self.assertEqual(rec["sum"], hashlib.sha256((h.root / "inner.deb").read_bytes()).hexdigest())
+        self.assertEqual(list((h.root / "state/spark-shell/system").glob("found.*")), [])
+
+    def test_the_program_file_changed_between_the_look_and_the_yes(self):
+        h = self.home()
+        outer = program(h.downloads / "setup.run", inside(h))
+        self.find(h, outer)
+        w = h.window()
+        w.until("type yes to install hello: ")
+        with outer.open("ab") as f:
+            f.write(b"\0")
+        w.send("yes\n")
+        w.closing("the file changed after the question: nothing was changed")
+        w.send("\n")
+        w.end(10)
+        self.assertEqual(h.installs(), [])
+        self.assertFalse((h.root / "sudo.log").exists())
+
+    def test_each_shape_home_refuses_to_read(self):
+        import zipfile
+        h0 = self.home()
+        cases = {
+            "two packages": (lambda h: inside(h) + [("more/other.deb", (h.root / "inner.deb").read_bytes())], "this file holds more than one package"),
+            "none": (lambda h: [("installer/setup.sh", b"x"), ("LICENSE.txt", b"terms")], "home cannot install from this program yet"),
+            "the other kind": (lambda h: [("pkg/hello.rpm", b"\xed\xab\xee\xdb" + bytes(100))], "the package in this file is for another system"),
+            "a zip inside the zip": (lambda h: inside(h) + [("extra/more.zip", b"PK\x05\x06" + bytes(18))], "home could not look inside this file"),
+            "a .deb by name with other bytes": (lambda h: [("hello.deb", b"MZ not a package")], "home does not install this file"),
+        }
+        for what, (members, said) in cases.items():
+            with self.subTest(what):
+                h = self.home()
+                outer = program(h.downloads / "setup.run", members(h))
+                self.assertEqual(self.find(h, outer), "refused " + said)
+                self.assertFalse((h.root / "window").exists())
+                self.assertEqual(list((h.root / "state/spark-shell/system").glob("found.*")), [])
+
+    def test_names_links_passwords_sizes_and_a_cut_off_file(self):
+        import zipfile
+        # a name with ../ and one with a line break: they only pick the entry, which is written under home's own name
+        for name in ("../../../escaped.deb", "pkg/he\nllo.deb"):
+            with self.subTest(name=name):
+                h = self.home()
+                deb(h.root / "inner.deb")
+                outer = program(h.downloads / "setup.run", [(name, (h.root / "inner.deb").read_bytes())])
+                self.assertTrue(self.find(h, outer).startswith("opened "))
+                self.assertFalse((h.downloads.parent / "escaped.deb").exists())
+                found = list((h.root / "state/spark-shell/system").glob("found.*/package.deb"))
+                self.assertEqual(len(found), 1)
+                got = subprocess.run([sys.executable, "-I", str(REPO / "lib/package_file.py"), "find", "apt", str(outer), str(h.root / "again.deb")],
+                                     env=h.env, capture_output=True, text=True, timeout=60).stdout
+                self.assertNotIn("\n", dict(l.split("=", 1) for l in got.splitlines())["entry"].strip("'"))
+        h = self.home()
+        deb(h.root / "inner.deb")
+        raw = io.BytesIO()
+        with zipfile.ZipFile(raw, "w") as z:
+            link = zipfile.ZipInfo("hello.deb")
+            link.external_attr = (0o120777) << 16   # a link entry
+            z.writestr(link, "/etc/passwd")
+        (h.downloads / "link.run").write_bytes(WRAPPER + raw.getvalue())
+        self.assertEqual(self.find(h, h.downloads / "link.run"), "refused home could not look inside this file")
+        raw = io.BytesIO()
+        with zipfile.ZipFile(raw, "w") as z:
+            z.writestr("hello.deb", (h.root / "inner.deb").read_bytes())
+        locked = bytearray(raw.getvalue())   # a password-protected entry: the flag's first bit, in both its headers
+        locked[6] |= 1
+        locked[locked.rfind(b"PK\x01\x02") + 8] |= 1
+        (h.downloads / "locked.run").write_bytes(WRAPPER + bytes(locked))
+        self.assertEqual(self.find(h, h.downloads / "locked.run"), "refused home could not look inside this file")
+        # a stated size that is false: the bytes as they come out decide, and they do not match it
+        good = program(h.root / "good.run", inside(h))
+        data = bytearray(good.read_bytes())
+        at = data.rfind(b"PK\x01\x02")
+        while at > 0 and not data[at + 46:].startswith(b"packages/"):
+            at = data.rfind(b"PK\x01\x02", 0, at)
+        struct.pack_into("<I", data, at + 24, 10)   # the central directory's uncompressed size
+        (h.downloads / "lies.run").write_bytes(bytes(data))
+        self.assertEqual(self.find(h, h.downloads / "lies.run"), "refused home could not look inside this file")
+        # a cut-off file: its end, with the zip's directory, never came
+        (h.downloads / "cut.run").write_bytes(good.read_bytes()[:-200])
+        self.assertEqual(self.find(h, h.downloads / "cut.run"), "refused home cannot install from this program yet")
+        self.assertEqual(list((h.root / "state/spark-shell/system").glob("found.*")), [])
+
+    def test_a_zip_that_grows_without_end_stops_at_a_gibibyte(self):
+        import zlib
+        h = self.home()
+        squeeze = zlib.compressobj(9, zlib.DEFLATED, -15)
+        body, block = b"", bytes(1 << 24)
+        for _ in range(68):   # 1.06 GiB of zeros
+            body += squeeze.compress(block)
+        body += squeeze.flush()
+        size = 68 << 24
+        crc = 0
+        for _ in range(68):
+            crc = zlib.crc32(block, crc)
+        name = b"hello.deb"
+        local = struct.pack("<IHHHHHIIIHH", 0x04034B50, 20, 0, 8, 0, 0, crc, len(body), size & 0xFFFFFFFF, len(name), 0) + name
+        central = struct.pack("<IHHHHHHIIIHHHHHII", 0x02014B50, 20, 20, 0, 8, 0, 0, crc, len(body), size & 0xFFFFFFFF, len(name), 0, 0, 0, 0, 0o100644 << 16, 0) + name
+        end = struct.pack("<IHHHHIIH", 0x06054B50, 0, 0, 1, 1, len(central), len(local) + len(body), 0)
+        (h.downloads / "bomb.run").write_bytes(WRAPPER + local + body + central + end)
+        self.assertEqual(self.find(h, h.downloads / "bomb.run"), "refused home could not look inside this file")
+        self.assertEqual(list((h.root / "state/spark-shell/system").glob("found.*")), [])
+
+    def test_no_switch_and_a_plain_account(self):
+        h = self.home(on=False)
+        outer = program(h.downloads / "setup.run", inside(h))
+        got = Provide.enter(Provide(), h, outer)
+        self.assertIn("home does not run program files", json.dumps(got))
+        self.assertEqual(list((h.root / "state/spark-shell/system").glob("found.*")), [], "nothing inside was read")
+        h = self.home()
+        (h.root / "plain").touch()
+        outer = program(h.downloads / "setup.run", inside(h))
+        self.assertEqual(self.find(h, outer), "refused needs an administrator")
 
 
 class Rooted(Provider):

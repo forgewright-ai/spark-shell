@@ -8,6 +8,10 @@ record of the runs. The security reviewer's terms D, E and H5 (2026-12-25), and 
                                 as the person: the trial run, then the question's lines before the yes, wrapped, on
                                 stdout; FACTS gets plan= (the trial's sum), sum=, takeout=. Exit 3: an ending, its one
                                 line on stdout
+  find PM PROGRAM DEST           as the person, within limits: the one package of this system's kind in a zip appended
+                                to PROGRAM, written to DEST; its words on stdout (found= entry= licences= outer_sum=),
+                                else why= (none, many, wrong, look, notpkg) and exit 3 (H2)
+  sum FILE                      FILE's sha256, no link followed
   trial PM FILE                 the trial's sum alone: root's run on its own copy, compared with the person's
   copy FILE DEST                root's own copy, the file opened with the caller's own rights (SUDO_UID), no link
                                 followed, a plain file, 1 GiB at most; its sha256 on stdout
@@ -46,7 +50,7 @@ RECORD_MAX = 50                # the record keeps the last 50 runs (E)
 TRIAL_SECONDS = 120
 VERSION_OK = re.compile(r"^[A-Za-z0-9.+~^:_-]{1,128}$")
 NAME_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.+_-]{0,127}$")
-UNITS = ("lib/systemd/system/", "usr/lib/systemd/system/", "etc/systemd/system/")
+UNITS = tuple(top + "/systemd/system/" for top in ("lib", "usr/lib", "etc"))   # where a package puts its services
 
 
 def clean(text, most=NAME_MAX):
@@ -557,6 +561,118 @@ def cmd_state(pm):
     return 0
 
 
+# --- a package found inside a program file (H): an appended zip alone, read as the person, within limits
+OUTER_MAX = 2 << 30            # the program file, 2 GiB (H2)
+ENTRIES_MAX = 1000
+NESTED = (".zip", ".jar", ".tar", ".tgz", ".tbz", ".txz", ".gz", ".bz2", ".xz", ".zst", ".lz", ".lzma", ".7z", ".rar",
+          ".cab", ".cpio", ".apk", ".war", ".ear", ".whl", ".squashfs", ".iso", ".img", ".dmg")
+LICENCE = re.compile(r"(^|[^a-z])(licen[cs]e|copying|eula)", re.I)
+
+
+def limits():
+    """the reader's own limits: memory, processor time and a wall clock"""
+    import resource
+    import signal
+    for what, most in ((getattr(resource, "RLIMIT_AS", None), 1 << 30), (resource.RLIMIT_CPU, 120)):
+        try:
+            if what is not None:
+                resource.setrlimit(what, (most, most))
+        except (ValueError, OSError):
+            pass
+    signal.signal(signal.SIGALRM, lambda *_: os._exit(4))
+    signal.alarm(300)
+
+
+def cmd_find(pm, outer, dest):
+    """Exactly one .deb or .rpm of this system's kind in a zip appended to OUTER, written to DEST (a new file in a
+    folder only the person reads). Out: found=, entry=, licences=, outer_sum= as shell words (exit 0); else why= one of
+    none, many, wrong, look, notpkg (exit 3)."""
+    limits()
+
+    def end(why):
+        print("why=" + why)
+        return 3
+    import zipfile
+    try:
+        fd = os.open(outer, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY)
+    except OSError:
+        return end("look")
+    with os.fdopen(fd, "rb") as f:
+        st = os.fstat(f.fileno())
+        if not stat.S_ISREG(st.st_mode) or st.st_size > OUTER_MAX:
+            return end("look")
+        outer_sum = hashlib.sha256()
+        for block in iter(lambda: f.read(1 << 20), b""):
+            outer_sum.update(block)
+        f.seek(0)
+        try:
+            if not zipfile.is_zipfile(f):
+                return end("none")
+            f.seek(0)
+            z = zipfile.ZipFile(f)
+            entries = z.infolist()
+        except (zipfile.BadZipFile, zipfile.LargeZipFile, OSError, ValueError, EOFError, NotImplementedError):
+            return end("look")
+        if len(entries) > ENTRIES_MAX:
+            return end("look")
+        packages, licences = [], []
+        for e in entries:
+            low = e.filename.lower().rstrip("/")
+            if e.flag_bits & 0x1:   # a password-protected entry
+                return end("look")
+            if low.endswith((".deb", ".rpm")):
+                packages.append(e)
+            elif low.endswith(NESTED):   # never an archive inside the archive
+                return end("look")
+            elif not e.is_dir() and LICENCE.search(low.rsplit("/", 1)[-1]):
+                licences.append(clean(e.filename.rsplit("/", 1)[-1], 60))
+        if not packages:
+            return end("none")
+        if len(packages) > 1:
+            return end("many")
+        e = packages[0]
+        if not e.filename.lower().endswith("." + family(pm)):
+            return end("wrong")
+        if stat.S_IFMT(e.external_attr >> 16) not in (0, stat.S_IFREG) or e.is_dir():   # a plain file: no link, no device
+            return end("look")
+        try:
+            out = os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        except OSError:
+            return end("look")
+        n = 0
+        try:
+            with z.open(e) as src, os.fdopen(out, "wb") as o:
+                for block in iter(lambda: src.read(1 << 20), b""):   # the bytes as they come out, never the stated size
+                    n += len(block)
+                    if n > PACKAGE_MAX:
+                        raise ValueError("too big")
+                    o.write(block)
+        except (zipfile.BadZipFile, OSError, ValueError, EOFError, NotImplementedError, RuntimeError, MemoryError):
+            os.unlink(dest)
+            return end("look")
+    if magic(dest) != family(pm):   # its first bytes are a real package's of this kind
+        os.unlink(dest)
+        return end("notpkg")
+    for k, v in (("found", dest), ("entry", clean(e.filename.rsplit("/", 1)[-1], 60)), ("licences", "\n".join(sorted(set(licences))[:LIST_MAX])),
+                 ("outer_sum", outer_sum.hexdigest())):
+        print("%s=%s" % (k, shlex.quote(v)))
+    return 0
+
+
+def cmd_sum(path):
+    """PATH's sha256, the file opened with no link followed"""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY)
+    except OSError:
+        return 1
+    h = hashlib.sha256()
+    with os.fdopen(fd, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    print(h.hexdigest())
+    return 0
+
+
 # --- the record (E, H5): the last 50 runs, in the account's own state folder, 0600; never sent, never a model's
 def record_path():
     state = os.environ.get("XDG_STATE_HOME") or os.path.join(os.path.expanduser("~"), ".local/state")
@@ -666,10 +782,14 @@ def main(argv):
         return 0
     if verb == "copy" and len(args) == 2:
         return cmd_copy(*args)
+    if verb == "sum" and len(args) == 1:
+        return cmd_sum(args[0])
     if verb == "state" and len(args) == 1:
         return cmd_state(args[0])
     if not args or args[0] not in ("apt", "dnf", "zypper"):
         return 2
+    if verb == "find" and len(args) == 3:
+        return cmd_find(*args)
     if verb == "meta" and len(args) == 3:
         return cmd_meta(*args)
     if verb == "question" and len(args) in (4, 6):
