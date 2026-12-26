@@ -1076,7 +1076,7 @@ jobs:
           done
           # a Right the bar did not see after the touchscreen went is a stop, with what the bar and sway said then
           if grep -E "^keys: (at the miss|Right resent|.* not counted by the bar|.* counted, not acted on)" "$RUNNER_TEMP/touch-bar.log"; then echo "touch: a key went unseen after the touchscreen went"; exit 1; fi
-          for line in "a tap on a task row of Help opens its page" "a tap on the key bar's back chip comes back to Help"; do
+          for line in "a tap on a row of Help opens it" "a tap on the key bar's back chip comes back to Help"; do
             grep -qF "ok   $line" "$RUNNER_TEMP/touch-dialog.log" || { echo "touch: the dialog's touch steps did not run: $line"; exit 1; }
           done
           echo "touch: counted on ubuntu-24.04, $(sway --version)" | tee -a "$GITHUB_STEP_SUMMARY"
