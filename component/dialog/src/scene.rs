@@ -3324,8 +3324,15 @@ fn page_framed(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], shape: Shape, 
             look.acts = opts;
         }
     }
+    // the wallpaper list's screens and loops: the pane lists every action of the lit row, take it away under choose
+    // (group five); the key bar's groups name Enter alone
+    let walls = matches!(&app.view, View::Folder(_, u) if u == "spark-shell://theme/rows/wallpapers");
+    let poster_acts = || {
+        let own = lit_row.filter(|_| walls).map(|(_, r)| frame::more_acts(app, r)).unwrap_or_default();
+        frame::bar_acts(app).into_iter().chain(own).collect::<Vec<_>>()
+    };
     if turned {
-        frame::acts(app, pen, &f, frame::bar_acts(app), &key);
+        frame::acts(app, pen, &f, poster_acts(), &key);
         return;
     }
     let below = Area {
@@ -3343,12 +3350,12 @@ fn page_framed(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], shape: Shape, 
             },
             r,
         );
-        frame::acts(app, pen, &f, frame::bar_acts(app), &key);
+        frame::acts(app, pen, &f, poster_acts(), &key);
         return;
     }
     if let Some(r) = crate::appearance::wallpaper(app) {
         wall_poster(app, pen, below, r);
-        frame::acts(app, pen, &f, frame::bar_acts(app), &key);
+        frame::acts(app, pen, &f, poster_acts(), &key);
         return;
     }
     if let Some(mut map) = map {

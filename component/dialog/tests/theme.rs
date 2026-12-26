@@ -86,7 +86,7 @@ fn page(uri: &str) -> Value {
             {"id": "theme:online:low-tide", "group": "Dawn", "text": "Low Tide", "columns": ["kept"], "end": true, "chip": ["#1e1e2e", "#cdd6f4", "#cba6f7"], "sign": "opens",
              "page": "spark-shell://theme/preview/exhibition/low-tide", "children": WORK}]}),
         WALLS => json!({"title": "Wallpaper", "state": "", "short": [], "rows": [
-            {"id": "theme:wallpaper hills", "text": "hills", "sign": "check", "group": "drawings", "columns": ["for catppuccin-mocha"], "quiet": true, "tool": {"name": "theme_wallpaper", "arguments": {"name": "hills"}}},
+            {"id": "theme:wallpaper hills", "text": "hills", "sign": "check", "group": "drawings", "columns": ["for catppuccin-mocha"], "quiet": true, "preview": "/var/empty/hills-960.png", "tool": {"name": "theme_wallpaper", "arguments": {"name": "hills"}}},
             {"id": "theme:wallpaper fjord", "text": "fjord", "sign": "blank", "group": "drawings", "columns": ["for nord"], "quiet": true, "tool": {"name": "theme_wallpaper", "arguments": {"name": "fjord"}}},
             // the screens and the loops (group five): a screen that cannot take a picture is a fact; a turned one and a loop pick a file
             {"id": "theme:screen:DP-4", "group": "each screen", "text": "Test Side", "sign": "blank", "row_kind": "fact", "children": null, "columns": ["hills, its second view"], "more": []},
@@ -723,4 +723,22 @@ fn a_screen_that_cannot_take_a_picture_is_a_fact_on_the_wallpaper_list() {
     assert!(keys(&app).contains("Enter"), "a turned screen lit: {}", keys(&app));
     light(&mut app, "theme:screens:loop:portrait");
     assert!(keys(&app).contains("Enter") && keys(&app).contains("F9"), "a loop lit: {}", keys(&app));
+}
+
+/// Full screen, a loop's row lit on the wallpaper list: the pane lists every action of the row, take it away under
+/// choose (the designer, group five). Turned, the list draws as the window's, with no pane.
+#[test]
+fn the_wallpaper_lists_pane_names_every_action_of_the_lit_row() {
+    let (w, h) = (1920.0, 1080.0);
+    let (mut app, _rx, _calls) = theme();
+    open(&mut app, WALLS);
+    light(&mut app, "theme:screens:loop:portrait");
+    app.pane_fits = scene::splits(&M, w);
+    app.wide = scene::wide(&M, w);
+    app.wide3 = scene::wide3(&M, w);
+    app.framed = true;
+    app.window_focused = true;
+    let s = frame(&mut app, w, h);
+    let said: Vec<String> = words(&s).into_iter().map(|t| t.0).collect();
+    assert!(said.iter().any(|t| t == "take it away"), "{said:?}");
 }

@@ -554,7 +554,14 @@ pub(super) fn row_acts(app: &App, r: &model::Row) -> Vec<Act> {
             Target::Key(HintKey::View),
         ));
     }
+    out.extend(more_acts(app, r));
+    out
+}
+
+/// A row's own steps past its Enter, as rows: take it away, rename, duplicate.
+pub(super) fn more_acts(app: &App, r: &model::Row) -> Vec<Act> {
     let first = usize::from(r.tool.is_some());
+    let mut out = vec![];
     for (k, c) in r.more.iter().enumerate() {
         // the view has its line and its key above: a file a search found named it twice
         if r.page.is_some() && c.name.ends_with("_preview") {
