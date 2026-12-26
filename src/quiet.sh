@@ -1068,8 +1068,8 @@ console_apply() {   # after the renders: the palette at boot, the font, a quiet 
     palette_boot
     terminal_apply
     font_apply
-    login_apply
-    boot_apply
+    if [ "$QUIET_LOGIN" = yes ] || config_chose QUIET_LOGIN; then login_apply; fi   # an account that never chose leaves the computer's as it is, with no row
+    if [ "$QUIET_BOOT" = yes ] || config_chose QUIET_BOOT; then boot_apply; fi
 }
 console_off() {   # off: every one handed back
     palette_off ours
@@ -1101,10 +1101,10 @@ cmd_quiet() {   # quiet [login|boot [on|off]]
     fi
     if [ "$2" = on ]; then val=yes; else val=no; fi
     if [ "$what" = login ]; then
-        [ "$MODE" = dry ] || [ "$QUIET_LOGIN" = "$val" ] || config_set QUIET_LOGIN "$val"
+        [ "$MODE" = dry ] || { [ "$QUIET_LOGIN" = "$val" ] && config_chose QUIET_LOGIN; } || config_set QUIET_LOGIN "$val"   # typed: a choice, also when it was no already (#513)
         QUIET_LOGIN=$val; export QUIET_LOGIN; login_apply
     else
-        [ "$MODE" = dry ] || [ "$QUIET_BOOT" = "$val" ] || config_set QUIET_BOOT "$val"
+        [ "$MODE" = dry ] || { [ "$QUIET_BOOT" = "$val" ] && config_chose QUIET_BOOT; } || config_set QUIET_BOOT "$val"   # typed: a choice, also when it was no already (#513)
         [ "$MODE" = dry ] || [ "$BOOT_SCREEN" = "$val" ] || config_set BOOT_SCREEN "$val"   # asked by name: the boot screen with it
         QUIET_BOOT=$val; BOOT_SCREEN=$val; export QUIET_BOOT BOOT_SCREEN; boot_apply
     fi
@@ -1133,7 +1133,7 @@ check_quiet() {
     st=ok; say=''; wrem=''
     if [ "$QUIET_LOGIN" = yes ]; then
         if login_quiet; then say="login quiet"; else say="login loud"; st=fail; fi
-    elif login_traces; then say=$(tl 'login still quiet (QUIET_LOGIN=no)'); st=fail
+    elif config_chose QUIET_LOGIN && login_traces; then say=$(tl 'login still quiet (QUIET_LOGIN=no)'); st=fail
     else say="login loud"; fi
     shape=$(boot_shape); kind=$(boot_kind "$shape")
     if [ "$QUIET_BOOT" = yes ]; then
@@ -1153,8 +1153,8 @@ check_quiet() {
                     say="$say, boot quiet after a reboot"; [ "$st" = fail ] || st=warn
                 else say="$say, boot quiet"; fi ;;
         esac
-    elif [ -e "$ROOT/$GRUB_DROPIN" ] || [ -e "$ROOT/$CMDLINE_DROPIN" ] || pending_has grub || pending_has uki \
-         || [ -f "$KERNEL_WORDS" ] || [ -n "$(marked "$ROOT/etc/default/grub" "$QUIET_MARK")$(marked "$ROOT/etc/rc.conf" "$QUIET_MARK")" ]; then
+    elif config_chose QUIET_BOOT && { [ -e "$ROOT/$GRUB_DROPIN" ] || [ -e "$ROOT/$CMDLINE_DROPIN" ] || pending_has grub || pending_has uki \
+         || [ -f "$KERNEL_WORDS" ] || [ -n "$(marked "$ROOT/etc/default/grub" "$QUIET_MARK")$(marked "$ROOT/etc/rc.conf" "$QUIET_MARK")" ]; }; then
         say="$say, $(tl 'boot still quiet (QUIET_BOOT=no)')"; st=fail
     else say="$say, boot loud"; fi
     # a line of ours a person edited, so its mark is gone, is theirs: it stays, and the row says so
