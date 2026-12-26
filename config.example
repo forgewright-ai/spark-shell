@@ -83,8 +83,10 @@ DISPLAY_SAVER=clock
 
 # The keyboard's layouts on the desktop, by their xkb names, a space
 # between, a variant after a plus (us us+intl); Super+Ctrl+space goes
-# to the next. Empty keeps sway's own. spark-shell desktop keyboard
-# sets this.
+# to the next. Empty takes the system's layout, set when it was
+# installed (/etc/default/keyboard on Debian and Ubuntu, the X11
+# keyboard file on Arch, Fedora and openSUSE), else sway's own.
+# spark-shell desktop keyboard sets this.
 KEYBOARD=
 # The layout in use, kept across a restart and given to a keyboard
 # plugged in later: 0 for the first. A layout switch sets this.

@@ -178,6 +178,7 @@ cmd_on() {   # cmd_on [desktop|login|terminal]
     [ "${1:-}" != desktop ] || [ -z "$(desktop_na)" ] || refuse "$(desktop_na)"
     [ "${1:-}" != login ] || [ -z "$(login_na)" ] || refuse_in login "$(login_na)"
     config_load
+    kb_keep   # the keyboard this account had, recorded before anything of this run (#502)
     [ $# -gt 0 ] || [ -n "$_ont" ] || [ -n "$PLAN_SHOWN" ] || plan_unseen   # a plain on with no screen: the screen's marks
     plan_take
     on_config "$@"
@@ -316,7 +317,7 @@ on_packages() {   # on_packages [desktop|login] -- the packages row: the lists i
             case $PM in xbps|zypper) _install="$_install; where $PM says the system must be upgraded first, $(pkg_update_said) is offered, asking first" ;; esac
             if need packages "$_install"; then
                 # shellcheck disable=SC2086
-                packages_install "$_again" $missing || return 1
+                packages_install "$_again" $missing || { [ -n "$_onu" ] && [ -z "$PKG_GUARD" ]; } || return 1
             fi
         fi
     fi
@@ -348,8 +349,11 @@ packages_upgrade() {   # packages_upgrade AGAIN STATUS PACKAGE... -- the full up
     _puf=$(pkg_said)
     packages_stop "$_puc did not finish${_puf:+ ($_puf)} -- nothing of spark-shell's was changed; once that is fixed, $_pua"
 }
-packages_stop() {   # packages_stop WORDS -- the packages row of an install that is not in, and the run's last line; 1
+packages_stop() {   # packages_stop WORDS -- the packages row of an install that is not in, and the run's last line; 1. An update's
+    # on goes on past a package manager's no: the tree has moved, its links and renders follow it. A typed on stops, and a
+    # firewall check that stopped the install stops any run
     row todo packages "$1"
+    [ -z "${_onu:-}" ] || [ -n "$PKG_GUARD" ] || return 1
     echo "$(tl 'spark-shell: package installation failed; setup stopped before changing shell or desktop files.')" >&2
     return 1
 }

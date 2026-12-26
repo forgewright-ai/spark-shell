@@ -1,5 +1,39 @@
 # Changelog
 
+## vnext
+
+- Wi-fi with nothing holding its radio has the step set up wi-fi, on
+  Debian alone for now. The row install NetworkManager is gone, and the
+  step needs a typed yes that --yes cannot give. Where there is no
+  step, the page says one fact: not set up from here.
+- Printing with no CUPS has the step set up printing. It adds you to
+  lpadmin, so you add and remove printers without a password. Where
+  there is no step, as on openSUSE, the page says one fact: not set up
+  from here.
+- A new account's desktop types in the system's keyboard layout until
+  you choose one, and a new login screen types in it too.
+- On Arch, the update offers a full system upgrade for the new font,
+  and pacman asks first. Answering no leaves the font for later; the
+  rest of the update goes on.
+- An update never changes what your keys type at a password box: a
+  desktop and a login screen set up before keep us. The login card
+  names the layout it types.
+- No terminal opens at login. Home opens at the first login only.
+- The desktop's packages add the Liberation fonts.
+- On a computer with one account, the login screen asks for its
+  password.
+- Home says what a program or package file is and does not run it; a
+  file with no app set says so. A script, and text whose type has no
+  app, opens in home's own view.
+- In files, a program shows the kind "program", a shell script
+  "script" and a .deb, .rpm or .xbps file "package".
+- Stopping an extract, a compress or the keep of an exhibition always
+  stops it, and leaves nothing behind. Before, a stop was now and then
+  ignored, and the job went on to its end.
+- Home is always at home's size, open or opened again, and a step on
+  home's size shows at once. On home's and the bar's size, a step that
+  lands on auto's size is auto again, and no step goes past 6 or 40.
+
 ## v0.240
 
 - `spark-shell quiet boot on` shows GRUB's two lines for two seconds,

@@ -23,8 +23,7 @@ class Refused(Exception):
     pass
 
 
-ADMIN = tr("CUPS lets only its administrators change printers, and this account is not one of them "
-         "(the lpadmin group on most systems)")
+ADMIN = tr("needs an administrator")   # CUPS changes printers for its administrators alone: the page's fact (src/printers.sh)
 SCHEMES = ("dnssd", "ipp", "ipps", "http", "https", "socket", "lpd", "usb")
 IPP = ("ipp", "ipps", "http", "https")
 TEST_PAGES = ("/usr/share/cups/data/default-testpage.pdf", "/usr/share/cups/data/testprint")

@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # on_console -> 0 on /dev/tty1 and up (not XDG_VTNR: Void has no logind)
 # sets: IDLE_ALPHA IDLE_APP IDLE_FROM IDLE_HUSH IDLE_STILL INPUT_KEYS KB_MAX LOCK_SIDE_MOST LOCK_WAIT POINTER_SPEEDS
-# reads: BAR_PROC BAR_SYS BAR_WS_ORDER CONFIG_UNSET CONSOLE_COLORS KB_RE LANG_NOW LAYOUT_PENDING LAYOUT_SEEN OS PANEL_SEP PANEL_TICK REPO SAVER_NAMES SAVER_OWN SCREENS_CONF STATE_DIR TAB TERM_NAME TMP US VAULT_PY WALL_CACHE WM_NAME
+# reads: BAR_PROC BAR_SYS BAR_WS_ORDER CONFIG_UNSET CONSOLE_COLORS DISTRO KB_RE LANG_NOW LAYOUT_PENDING LAYOUT_SEEN MODE OS PANEL_SEP PANEL_TICK REPO ROOT SAVER_NAMES SAVER_OWN SCREENS_CONF STATE_DIR TAB TERM_NAME TMP US VAULT_PY WALL_CACHE WM_NAME
 on_console() { case $(tty 2>/dev/null) in /dev/tty[1-9]*) return 0 ;; *) return 1 ;; esac; }
 # runtime_dir -- XDG_RUNTIME_DIR when unset (Void has no logind)
 runtime_dir() {
@@ -114,11 +114,15 @@ cmd_desktop() {
         media) shift; layout_media "$@"; return ;;
         storage) shift; layout_storage "$@"; return ;;
         power) shift; layout_power "$@"; return ;;
-        --first)   # home once, then your shell
+        --first)   # home at the first login, nothing at the later ones; it ends, and leaves no shell (#502). A sway config
+            # changed by hand may still run it in a terminal window: there, on a pts, it ends in your shell, as before. What
+            # sway starts holds sway's own stdin, the console (/dev/tty1), and that is no window
+            kb_keep   # before the stamp: a first login follows the system's layout from now on
             if [ ! -f "$LAYOUT_SEEN" ]; then
                 { mkdir_private "$(dirname "$LAYOUT_SEEN")" && : > "$LAYOUT_SEEN"; } 2>/dev/null || true
                 if [ -n "${WAYLAND_DISPLAY:-}" ] && term_here; then bar_panel_open ''; fi
             fi
+            case $(tty 2>/dev/null) in /dev/pts/*) ;; *) return 0 ;; esac
             # the config's exports stay out of the shell (PROMPT is zsh's)
             # shellcheck disable=SC2086   # the -u words, split on purpose
             rm -rf "$TMP"; trap - EXIT; exec env $CONFIG_UNSET "${SHELL:-/bin/sh}" ;;
@@ -566,6 +570,46 @@ layout_touch_now() (   # layout_touch [DEVICE SCREEN|auto] -- each touchscreen a
 )
 
 # KEYBOARD: layouts by xkb name, a variant after a plus (us br+intl)
+# The system's layout (#502): where KEYBOARD holds none, the desktop types as the installer set the machine. The family's
+# keyboard file is read as text by the login screen's own reader (template/login/keyboard), never run; nothing is written
+# shellcheck source=../template/login/keyboard
+[ -z "${REPO:-}" ] || [ ! -r "$REPO/template/login/keyboard" ] || . "$REPO/template/login/keyboard"
+kb_file() {   # -> the family's keyboard file: none on Void, macOS or a Linux of no family
+    [ -n "${DISTRO:-}" ] || pm_detect
+    case ${DISTRO:-} in debian) echo /etc/default/keyboard ;; arch|fedora|opensuse) echo /etc/X11/xorg.conf.d/00-keyboard.conf ;; esac
+}
+# an account that used the desktop before it read the system's layout keeps us: no update changes what its keys type at
+# a password box. The sign is its first login's stamp (desktop.seen); the record, made once by on or a first login, keeps it
+kb_kept() {   # -> 0 where this account keeps us
+    _kk=$(head -c 16 "$STATE_DIR/keyboard" 2>/dev/null) || _kk=''
+    case $_kk in us) return 0 ;; system) return 1 ;; esac
+    [ -f "$LAYOUT_SEEN" ]
+}
+kb_keep() {   # the account's record (STATE_DIR/keyboard: us or system), once, from what it has before this run writes anything
+    [ "$MODE" != dry ] && [ "$OS" = Linux ] && [ ! -f "$STATE_DIR/keyboard" ] || return 0
+    if kb_kept; then _kk=us; else _kk=system; fi
+    { mkdir_private "$STATE_DIR" && printf '%s\n' "$_kk" > "$STATE_DIR/keyboard"; } 2>/dev/null || :
+}
+kb_system() {   # -> KB_SYS_LAYOUT and KB_SYS_VARIANT from the family's file (br,us and ,intl); false where it gives none or us is kept
+    KB_SYS_LAYOUT='' KB_SYS_VARIANT=''
+    ! kb_kept || return 1
+    _kbf=$(kb_file); [ -n "$_kbf" ] || return 1
+    keyboard_system "$ROOT$_kbf" "${SPARK_SHELL_XKB_LST:-/usr/share/X11/xkb/rules/evdev.lst}"
+}
+kb_env() {   # -> sway's environment words for the system's layout, where KEYBOARD holds none and the environment no layout of yours
+    [ -z "${KEYBOARD:-}" ] && [ -z "${XKB_DEFAULT_LAYOUT:-}" ] && kb_system || return 0
+    printf 'XKB_DEFAULT_LAYOUT=%s\nXKB_DEFAULT_VARIANT=%s\n' "$KB_SYS_LAYOUT" "$KB_SYS_VARIANT"
+}
+kb_layouts() {   # -> the layouts in use as KEYBOARD's words (br us+intl): yours, else the session's, else the system's, else us
+    if [ -n "${KEYBOARD:-}" ]; then printf '%s\n' "$KEYBOARD"; return 0; fi
+    _kyl=${XKB_DEFAULT_LAYOUT:-}; _kyv=${XKB_DEFAULT_VARIANT:-}
+    case $_kyl$_kyv in *[!a-z0-9_,-]*) _kyl='' ;; esac
+    if [ -z "$_kyl" ]; then
+        if kb_system; then _kyl=$KB_SYS_LAYOUT; _kyv=$KB_SYS_VARIANT; else echo us; return 0; fi
+    fi
+    printf '%s\n%s\n' "$_kyl" "$_kyv" | awk 'NR == 1 { n = split($0, l, ",") } NR == 2 { split($0, v, ",") }
+        END { for (i = 1; i <= n; i++) if (l[i] != "") { printf "%s%s%s", s, l[i], (v[i] != "" ? "+" v[i] : ""); s = " " } print "" }'
+}
 kb_parts() {   # -> _ls, _vs: KEYBOARD's layouts and variants as sway lists them (us,br and intl,); _any when a variant is named
     _ls=''; _vs=''; _any=''
     for _x in $KEYBOARD; do
@@ -596,7 +640,7 @@ kb_switch() {   # kb_switch next|INDEX -> 0 when the keyboards took it; the layo
     [ -z "$_ksi" ] || [ "$_ksi" = "$KEYBOARD_INDEX" ] || { config_set KEYBOARD_INDEX "$_ksi" >/dev/null; KEYBOARD_INDEX=$_ksi; }
 }
 kb_restore() {   # the kept layout on each keyboard that has it and is on another: at login, after a reload, on a keyboard plugged in
-    [ "$KEYBOARD_INDEX" -lt "$(printf '%s\n' $KEYBOARD | grep -c .)" ] || return 0
+    [ "$KEYBOARD_INDEX" -lt "$(printf '%s\n' $(kb_layouts) | grep -c .)" ] || return 0
     ! wm_kb_elsewhere "$KEYBOARD_INDEX" || wm_kb_layout "$KEYBOARD_INDEX" >/dev/null 2>&1 || :
 }
 input_event() {   # input_event EVENT -- a device come, gone or changed: the open pages look again, a new keyboard takes the kept layout
@@ -613,7 +657,7 @@ kb_known() {   # kb_known LAYOUT -> 0 when xkb lists it (or has no list)
     awk -v n="${1%%+*}" '/^! layout/ {on = 1; next} /^!/ {on = 0} on && $1 == n {f = 1} END {exit !f}' "$_lst"
 }
 kb_values() {   # -> the layout pick's values as JSON: yours first, the one in use their at, then every layout xkb lists, in the language
-    _kva=$(kb_active); _kvm=${KEYBOARD:-${XKB_DEFAULT_LAYOUT:-us}}
+    _kva=$(kb_active); _kvm=$(kb_layouts)
     python3 -I "$REPO/lib/layouts.py" "${SPARK_SHELL_XKB_LST:-/usr/share/X11/xkb/rules/evdev.lst}" "${LANG_NOW:-en}" "${SPARK_SHELL_XKB_LOCALE:-/usr/share/locale}" "$_kvm" "${_kva:-${_kvm%% *}}"
 }
 kb_said() {   # kb_said LAYOUT... -> the done line: layout us, layouts us br
@@ -632,25 +676,26 @@ layout_keyboard() {   # layout_keyboard [use LAYOUT | next | add LAYOUT | remove
             esac ;;
         header) [ "$#" = 2 ] || refuse "$(tl '%s: %s takes on or off (keyboard header)' keyboard header)"; screen_keyboard_band "$2" || exit 1 ;;
         add) [ "$#" = 2 ] || refuse "$(tl 'keyboard add takes one layout: us, br, de+nodeadkeys')"
-            _kl=${KEYBOARD:-${XKB_DEFAULT_LAYOUT:-us}}   # the layouts in use: the default where none is saved
+            _kl=$(kb_layouts)   # the layouts in use: the session's where none is saved (br,us from the system: br us)
             case " $_kl " in *" $2 "*) kb_said $_kl; return 0 ;; esac
             [ "$(printf '%s\n' $_kl | grep -c .)" -lt "$KB_MAX" ] || refuse "$(tl 'four layouts at most -- remove one first')"
             layout_keyboard $_kl "$2" ;;   # sway's own layout stays, the new one beside it
         remove) [ "$#" = 2 ] || refuse "$(tl 'keyboard remove takes one layout')"
-            case " $KEYBOARD " in *" $2 "*) ;; *) refuse "$(tl '%s is not one of your layouts: %s' "$2" "${KEYBOARD:-${XKB_DEFAULT_LAYOUT:-us}}")" ;; esac
-            _kr=$(printf '%s\n' $KEYBOARD | grep -vxF -- "$2" | tr '\n' ' ' | sed 's/ $//')
+            _kl=$(kb_layouts)
+            case " $_kl " in *" $2 "*) ;; *) refuse "$(tl '%s is not one of your layouts: %s' "$2" "$_kl")" ;; esac
+            _kr=$(printf '%s\n' $_kl | grep -vxF -- "$2" | tr '\n' ' ' | sed 's/ $//')
             [ -n "$_kr" ] || refuse "$(tl '%s is the only layout -- add another first' "$2")"
             layout_keyboard $_kr ;;
-        '') if [ -z "$KEYBOARD" ]; then echo "$(tl 'keyboard %s (default) -- run spark-shell desktop keyboard us br' "${XKB_DEFAULT_LAYOUT:-us}")"; return 0; fi
+        '') if [ -z "$KEYBOARD" ]; then echo "$(tl 'keyboard %s (default) -- run spark-shell desktop keyboard us br' "$(kb_layouts)")"; return 0; fi
             _a=$(kb_names | cut -f1); _i=0
             for _x in $KEYBOARD; do if [ "$_i" = "${_a:-0}" ]; then echo "$PANEL_TICK $_x"; else echo "  $_x"; fi; _i=$((_i + 1)); done ;;
         use) [ "$#" = 2 ] || refuse "$(tl '%s %s takes %s' keyboard use LAYOUT)"
             wm_up || refuse "$(tl 'a layout switch needs the desktop')"   # before anything is saved
-            _kl=${KEYBOARD:-${XKB_DEFAULT_LAYOUT:-us}}
+            _kl=$(kb_layouts)
             case " $_kl " in *" $2 "*) ;; *)   # not yours yet: added, then switched to; a fifth is refused in its own words
                 [ "$(printf '%s\n' $_kl | grep -c .)" -lt "$KB_MAX" ] || refuse "$(tl 'four layouts at most -- remove one first')"
                 layout_keyboard add "$2" >/dev/null ;; esac
-            _i=$(printf '%s\n' $KEYBOARD | awk -v n="$2" '$0 == n {print NR - 1; exit}')
+            _i=$(printf '%s\n' $(kb_layouts) | awk -v n="$2" '$0 == n {print NR - 1; exit}')
             kb_switch "${_i:-0}" || refuse "$(tl '%s did not switch the layout' "$WM_NAME")"
             bar_redraw; kb_said "$2" ;;
         next) wm_up || refuse "$(tl 'a layout switch needs the desktop')"

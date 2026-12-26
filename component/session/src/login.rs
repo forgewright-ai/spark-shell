@@ -120,6 +120,9 @@ pub struct Login {
     pub can_shutdown: bool,
     /// spark's state: None when no port was given, else ready or not.
     pub spark: Option<bool>,
+    /// The keyboard layout in use, said beside the question (br, us+intl): a password typed in another layout is not a
+    /// silent refusal. Empty says nothing.
+    pub keyboard: String,
     pub confirm: String,
     /// The secure keyboard: it comes on a touch, in its own panel at the screen's foot.
     pub keypad: Keypad,
@@ -148,6 +151,7 @@ impl Login {
             can_restart: false,
             can_shutdown: false,
             spark: None,
+            keyboard: String::new(),
             confirm: String::new(),
             keypad: Keypad::default(),
             keys: Default::default(),
@@ -461,6 +465,45 @@ pub fn user_ok(u: &str) -> bool {
     !u.is_empty() && u.chars().count() <= USER_MOST && !u.starts_with('-') && u.chars().all(|c| !c.is_control() && !c.is_whitespace() && c != '/' && c != ':')
 }
 
+/// The one person's account, where the machine has one (#503): the card is for it on a first sign-in, with no account
+/// signed in last. A person's account is one of a uid from login.defs' UID_MIN to UID_MAX (1000 to 60000 where it says
+/// none) and a shell that logs in; two or none give nothing, and the card asks for a name.
+pub fn only_account(passwd: &str, login_defs: &str) -> Option<String> {
+    let def = |k: &str, d: u32| {
+        login_defs
+            .lines()
+            .find_map(|l| {
+                let mut w = l.split_whitespace();
+                (w.next() == Some(k)).then(|| w.next().and_then(|v| v.parse::<u32>().ok())).flatten()
+            })
+            .unwrap_or(d)
+    };
+    let (lo, hi) = (def("UID_MIN", 1000), def("UID_MAX", 60000));
+    let mut people = passwd.lines().filter_map(|l| {
+        let f: Vec<&str> = l.split(':').collect();
+        let uid = f.get(2)?.parse::<u32>().ok()?;
+        let shell = f.get(6).copied().unwrap_or("");
+        let shut = ["nologin", "false", "sync", "shutdown", "halt"]
+            .iter()
+            .any(|n| shell.rsplit('/').next() == Some(n));
+        (uid >= lo && uid <= hi && !shut && user_ok(f[0])).then(|| f[0].to_string())
+    });
+    let one = people.next()?;
+    people.next().is_none().then_some(one)
+}
+
+/// The keyboard layout the login screen's session gave sway (XKB_DEFAULT_LAYOUT and XKB_DEFAULT_VARIANT), as the card
+/// says it: the first layout, a variant after a plus (br, us+intl); sway's own us where the session gave none.
+pub fn layout_said(layout: Option<&str>, variant: Option<&str>) -> String {
+    let ok = |s: &str| s.len() <= 64 && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == ',');
+    let l = layout.filter(|l| ok(l)).and_then(|l| l.split(',').next()).filter(|l| !l.is_empty());
+    let Some(l) = l else { return "us".into() };
+    match variant.filter(|v| ok(v)).and_then(|v| v.split(',').next()).filter(|v| !v.is_empty()) {
+        Some(v) => format!("{}+{}", l, v),
+        None => l.to_string(),
+    }
+}
+
 /// The distro line: os-release's PRETTY_NAME (NAME, then Linux), and for a distro with no version of its own
 /// (VERSION_ID absent: a rolling one), the kernel's release cut at its first _ or -.
 pub fn distro(os_release: &str, kernel: &str) -> String {
@@ -710,6 +753,37 @@ mod tests {
         assert!(!user_ok("-root"));
         assert!(!user_ok("a/b"));
         assert!(!user_ok(&"a".repeat(USER_MOST + 1)));
+    }
+
+    #[test]
+    fn the_one_persons_account() {
+        let sys = "root:x:0:0::/root:/bin/bash\n_greetd:x:901:901::/var/lib/greetd:/bin/false\nnobody:x:65534:65534::/:/usr/sbin/nologin\n";
+        assert_eq!(only_account(&format!("{}ana:x:1000:1000:Ana:/h/a:/bin/bash\n", sys), ""), Some("ana".into()));
+        assert_eq!(
+            only_account(&format!("{}ana:x:1000:1000::/h/a:/bin/bash\nbia:x:1001:1001::/h/b:/bin/sh\n", sys), ""),
+            None
+        );
+        assert_eq!(only_account(sys, ""), None);
+        // an account that cannot log in, or one outside the range login.defs gives, is no person's
+        assert_eq!(
+            only_account(&format!("{}ana:x:1000:1000::/h/a:/bin/bash\nsvc:x:1001:1001::/:/usr/sbin/nologin\n", sys), ""),
+            Some("ana".into())
+        );
+        assert_eq!(
+            only_account(&format!("{}ana:x:500:500::/h/a:/bin/bash\n", sys), "UID_MIN 500\nUID_MAX 60000\n"),
+            Some("ana".into())
+        );
+        assert_eq!(only_account(&format!("{}ana:x:500:500::/h/a:/bin/bash\n", sys), ""), None);
+        assert_eq!(only_account("ana bia:x:1000:1000::/h/a:/bin/sh\n", ""), None);
+    }
+
+    #[test]
+    fn the_layout_the_card_says() {
+        assert_eq!(layout_said(Some("br"), Some("")), "br");
+        assert_eq!(layout_said(Some("br,us"), Some(",intl")), "br");
+        assert_eq!(layout_said(Some("us,br"), Some("intl,")), "us+intl");
+        assert_eq!(layout_said(None, None), "us");
+        assert_eq!(layout_said(Some("$(x)"), None), "us");
     }
 
     #[test]

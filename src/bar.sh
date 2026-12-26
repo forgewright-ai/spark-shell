@@ -335,9 +335,9 @@ EOF
 
 kb_active() { read_once kb.active kb_active_now; }   # -> the layout in use, by its KEYBOARD word
 kb_active_now() {
-    [ "$(printf '%s\n' $KEYBOARD | grep -c .)" -gt 1 ] || return 0
+    _kal=$(kb_layouts); [ "$(printf '%s\n' $_kal | grep -c .)" -gt 1 ] || return 0
     _i=$(kb_names | cut -f1); bar_whole "$_i" || _i=0
-    printf '%s\n' $KEYBOARD | sed -n "$((_i + 1))p"
+    printf '%s\n' $_kal | sed -n "$((_i + 1))p"
 }
 
 # --- the line
