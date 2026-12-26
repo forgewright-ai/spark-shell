@@ -93,7 +93,11 @@
   no longer show the text written for the model.
 - A window on a workspace that has a name and no number says that name
   on its page, not workspace 1.
-- Interface: dialog motion is now home motion.
+- Interface: dialog motion is now home motion. In Brazilian Portuguese
+  and Spanish, home motion, wallpaper motion and the bar's motion have
+  shorter names.
+- Spanish: a saved window layout is diseno everywhere; the keyboard's
+  layout stays distribucion.
 - Spanish: refresh rate is frecuencia, and variable refresh rate
   frecuencia variable; Brazilian Portuguese says atualizacao variavel.
 - Workspaces: in Spanish, the layouts heading has its own word, apart

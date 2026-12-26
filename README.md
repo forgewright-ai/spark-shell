@@ -535,14 +535,14 @@ theme names, one per line, in the adjacent `galleries/` directory, for
 example `studio.list`.
 
 **Your themes** lists the themes you made or installed and the ways to
-make one: from what is on screen now, a picture or a theme file. A
-theme's own page has rename, duplicate and remove. **Colors** changes
+make one: from the theme in use, a picture or a theme file. A theme's
+own page has rename, duplicate and remove. **Colors** changes
 the 20 colors of the theme in use and names its other variant. Enter on
 a color opens a picker: a strip of swatches each for its hue, its shade
 and its strength, the theme's other colors, and the prompt for a value
 typed (`#rrggbb` or a color's name). The theme page holds the wallpaper,
-wallpaper motion, the screensaver, the clock over the art and the login
-screen. **Interface** holds the pointer and home's motion, with a theme's
+wallpaper motion, the screen saver, the clock over the art and the login
+screen. **Interface** holds the pointer and home motion, with a theme's
 own opening and closing. A bundled theme changes as a look of its own
 until you save it.
 
