@@ -11940,8 +11940,8 @@ msgstr "los colores que escribió spark-shell ya no están"
 msgid "open now: taken back once it is closed"
 msgstr "abierto ahora: se retiran cuando se cierre"
 
-msgid "nothing on this machine opens that kind of file"
-msgstr "nada en esta máquina abre ese tipo de archivo"
+msgid "nothing on this computer opens that kind of file"
+msgstr "nada en este equipo abre ese tipo de archivo"
 
 msgid "wear a theme first"
 msgstr "primero usa un tema"
@@ -13984,3 +13984,49 @@ msgid "cups client missing"
 msgstr "falta el cliente cups"
 msgid "boot: not updated -- spark-shell quiet boot %s"
 msgstr "boot: no actualizado -- spark-shell quiet boot %s"
+
+# --- what a file is, and what Enter does with a program or a package file (lib/launch.py)
+msgid "home does not run program files"
+msgstr "inicio no ejecuta archivos de programa"
+
+msgid "home does not install package files"
+msgstr "inicio no instala archivos de paquete"
+
+msgid "program"
+msgstr "programa"
+
+msgid "script"
+msgstr "script"
+
+msgid "file"
+msgstr "archivo"
+
+msgid "code"
+msgstr "código"
+
+msgid "picture"
+msgstr "imagen"
+
+msgid "text"
+msgstr "texto"
+
+msgid "data"
+msgstr "datos"
+
+msgid "video"
+msgstr "video"
+
+msgid "document"
+msgstr "documento"
+
+msgid "disk image"
+msgstr "imagen de disco"
+
+msgid "this kind of file cannot be viewed"
+msgstr "este tipo de archivo no se puede ver"
+
+msgid "this kind of file cannot be viewed: Enter opens it"
+msgstr "este tipo de archivo no se puede ver: Enter lo abre"
+
+msgid "files: opening a file needs the desktop"
+msgstr "archivos: abrir un archivo necesita el escritorio"

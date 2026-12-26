@@ -524,7 +524,7 @@ provide_ask() {   # worker question: the parent relays it; the reader delivers i
 provide_call() {   # provide_call ID PARAMS -- a tool call: the arguments checked, the row, the gate, the step, the answer
     # The terminal shares execution, but does not request a presentation refresh.
     PROVIDE_INLINE_ROWS=''; [ -n "${PROVIDE_RESULT_FILE:-}" ] || PROVIDE_INLINE_ROWS=1
-    rm -f "$TMP/no-undo" "$TMP/action.status"
+    rm -f "$TMP/no-undo" "$TMP/action.status" "$TMP/call.view"
     # a line each: compact JSON holds no newline
     _parts=$(printf '%s' "$2" | jq -er 'select(type == "object" and (.name | type == "string") and ((if has("arguments") then .arguments else {} end) | type == "object")
         and (._meta.progressToken == null or (._meta.progressToken | type == "string" or type == "number")))
@@ -680,7 +680,7 @@ provide_special() {   # ID OPERATION ARGS -- the same cancellation and deadline 
             return 0
         fi
     fi
-    rm -f "$TMP/special.result" "$TMP/special.error" "$TMP/call.rc" "$TMP/call.ask" "$TMP/call.ask-id" "$TMP/call.answer" "$TMP/rows.seen.next" "$TMP/rows.seen.running.next" "$TMP/thumbs.seen.next"
+    rm -f "$TMP/special.result" "$TMP/special.error" "$TMP/call.rc" "$TMP/call.ask" "$TMP/call.aside" "$TMP/call.ask-id" "$TMP/call.answer" "$TMP/rows.seen.next" "$TMP/rows.seen.running.next" "$TMP/thumbs.seen.next"
     ( provide_close_authority; PROVIDE_RESULT_FILE=$TMP/special.result; PROVIDE_ERROR_FILE=$TMP/special.error; "$@"; echo $? > "$TMP/call.rc" ) 3>&- 4<&- 5>&- 7<&- & _w=$!
     provide_wait_call "$_special_id" || return 0
     if [ -s "$TMP/special.error" ]; then rpc_error "$_special_id" "$(jq -r .code "$TMP/special.error")" "$(jq -r .message "$TMP/special.error")"
@@ -736,6 +736,10 @@ provide_wait_call() {   # ID -- monitor the existing worker; no reply after a ca
             _stopped=unconfirmed; provide_stop_worker "$_w"; break
         fi
         provide_send_ask "$TMP/call.ask"; provide_send_ask "$TMP/bt.ask"
+        if [ -f "$TMP/call.aside" ]; then   # the opener is starting (files_launch): the dialog steps aside now, not at the call
+            rm -f "$TMP/call.aside"
+            [ -z "$_tok" ] || rpc_note notifications/progress "$(jq -cn --argjson t "$_tok" --argjson p "$_i" '{progressToken:$t,progress:$p,message:"opening"}')"
+        fi
         if [ -n "$_tok" ] && [ $((_i % 5)) -eq 0 ]; then rpc_note notifications/progress "$(jq -cn --argjson t "$_tok" --argjson p "$_i" --arg s "$sec" '{progressToken:$t,progress:$p,message:($s + ": working")}')"
         fi
         _i=$((_i + 1))
@@ -809,10 +813,10 @@ provide_call_answer() {   # provide_call_answer ID -- the result: the receipt, t
     [ -s "$TMP/action.effect" ] || printf 'null' > "$TMP/action.effect"
     if [ -z "$PROVIDE_INLINE_ROWS" ] || [ -f "$TMP/opened" ] || [ "$sec" = system ]; then printf 'null' > "$TMP/rows.last.new"   # system: no rows; the host reads again
     else provide_thumb_seen; provide_rows "$PROVIDE_PAGE" > "$TMP/rows.last.new" && cp "$TMP/rows.last.new" "$TMP/rows.last" && provide_seen; fi
-    rpc_result "$1" "$(jq -cn --arg r "$_out" --argjson u "$_undo" --argjson p "$_pal" --argjson t "$_trn" --argjson trial "$_try" --argjson o "$([ -f "$TMP/opened" ] && echo true || echo false)" \
+    rpc_result "$1" "$(jq -cn --arg r "$_out" --argjson u "$_undo" --argjson p "$_pal" --argjson t "$_trn" --argjson trial "$_try" --argjson o "$([ -f "$TMP/opened" ] && echo true || echo false)" --arg v "$(cat "$TMP/call.view" 2>/dev/null || :)" \
         --slurpfile e "$TMP/action.effect" --slurpfile rows "$TMP/rows.last.new" --slurpfile words "$(lang_json)" "$ROW_KINDS$ROW_SAID"'
         (if $o then {opened: true}
-         else {receipt: $r} + (if $u == null then {} else {undo: $u} end) + (if $p == null then {} else {palette: $p} end)
+         else {receipt: $r} + (if $v == "" then {} else {view: $v} end) + (if $u == null then {} else {undo: $u} end) + (if $p == null then {} else {palette: $p} end)
             + (if $t == null then {} else {transitions: $t} end) + (if $trial == null then {} else {trial: $trial} end) + (if $rows[0] == null then {} else {rows: ($rows[0] | kinded | sentenced($words[0]))} end) end)
         + (if $e[0] == null then {} else {effect: $e[0]} end)
         | . + {status:"succeeded"}
