@@ -188,7 +188,7 @@ esac
 printf '%s\\n' "$*" >> "$HOME/transactions"
 if [ -t 0 ]; then echo terminal; else echo none; fi >> "$HOME/inputs"
 if [ -e "$HOME/ask" ]; then   # pacman's own question: n ends it in 1, nothing installed
-    printf ':: Proceed with installation? [Y/n] '; read -r a || a=''; echo   # the line end the terminal's echo of Enter gives
+    printf ':: Proceed with installation? [Y/n]'; read -r a || a=''; echo   # the line end the terminal's echo of Enter gives
     case $a in n*|N*) exit 1 ;; esac
 fi
 if [ -e "$HOME/fail" ] || { [ "$1" != -Syu ] && [ ! -e "$HOME/allow-stale" ]; }; then
