@@ -1023,17 +1023,18 @@ provide_window_rows() {   # provide_window_rows URI -> a picker as a rows resour
                 {id: "window:arrange:note", sign: "blank", text: "this workspace now, and every new workspace", tool: null, more: [], columns: [], children: null, group: null, muted: true}]}
           elif $w == null then {title: "that window", rows: [{id: "window:gone", sign: "blank", text: "that window is no longer open", tool: null, more: [], columns: [], children: null, group: null, muted: true}]}
           elif $u[0] == "window" then ($w.id | tostring) as $id   # the page of a window (group five): its picks, its facts, its actions
-            | ([range(1; $places + 1)] + [$f.spaces[].num] | unique) as $nums
+            | ([range(1; $places + 1)] + [$f.spaces[].num | select(. >= 1 and . <= 99 and floor == .)] | unique) as $nums
+            | ($nums | index([$w.ws])) as $at
             | ([{h: "tiled", t: "tiled"}, {h: "floating", t: "floating"}, {h: "full", t: "full screen"}, {h: "left", t: "left half"}, {h: "right", t: "right half"},
                 {h: "up", t: "top half"}, {h: "down", t: "bottom half"}, {h: "min", t: "minimized"}]) as $how
             | {title: ($w.app // $app), state: ($w.title // ""), rows: [
                 {id: "window:page:front", sign: "blank", text: "put in front", tool: {name: "window_focus", arguments: {name: $id}, said: "put in front"}, more: [], columns: [], children: null, group: null},
                 {id: "window:page:workspace", sign: "blank", text: "workspace", tool: null, more: [], columns: [], children: null, group: null, row_kind: "choice",
-                 step: {values: [$nums[] | . as $n | {shown: tostring, sent: tostring}   # with two screens or more, a workspace says the screen it is on (group five)
-                     + (first($f.spaces[] | select(.num == $n) | .screen) // null | if . != null and ([$f.spaces[].screen] | unique | length) > 1
-                        then . as $o | {columns: [first(outs[] | select(.name == $o) | called) // $o]} else {} end)]
-                     + (if ($w.ws // 0) < 0 then [{shown: ($w.place // ""), sent: ($w.place // "")}] else [] end),   # a workspace with a name and no number says its name
-                         at: (if ($w.ws // 0) < 0 then ($nums | length) else ($nums | index([$w.ws]) // 0) end), set: {name: "window_move", arguments: {name: $id}}, key: "to", words: ["back", "next"], kind: "pick"}},
+                 step: {values: [$nums[] | . as $n | (first($f.spaces[] | select(.num == $n)) // {}) as $s
+                     | {shown: (if ($s.label // "") != "" then $s.label else ($n | tostring) end), sent: ($n | tostring)}
+                     + (if $s.screen != null and ([$f.spaces[].screen] | unique | length) > 1
+                        then {columns: [first(outs[] | select(.name == $s.screen) | called) // $s.screen]} else {} end)],
+                     at: ($at // ($nums | length)), none: ($w.place // ""), set: {name: "window_move", arguments: {name: $id}}, key: "to", words: ["back", "next"], kind: "pick"}},
                 {id: "window:page:placement", sign: "blank", text: "placement", tool: null, more: [], columns: [], children: null, group: null, row_kind: "choice",
                  step: {values: [$how[] | {shown: .t, sent: .h}], at: ([$how[].t] | index([$w.placed]) // 0), set: {name: "window_place", arguments: {name: $id}}, key: "how", words: ["back", "next"], kind: "pick"}},
                 {id: "window:page:screen", sign: "blank", text: "screen", tool: null, more: [], columns: [($w.screen // "") as $o | (first(outs[] | select(.name == $o) | called) // $o)], children: null, group: null, muted: true, row_kind: "fact"},

@@ -11626,7 +11626,7 @@ _w=$(ans 21 | jq -r '.result.contents[0].text')
 ans 25 | jq -r '.result.contents[0].text' > "$H/ws.window"
 [ "$(jq -c '[.title, .state]' "$H/ws.window")" = '["foot","stat"]' ] \
     && [ "$(jq -c '[.rows[] | .text]' "$H/ws.window")" = '["put in front","workspace","placement","screen","size","capture this window","close"]' ] \
-    && [ "$(jq -c '.rows[1].step | [.values[.at].shown, .set, .key]' "$H/ws.window")" = '["2",{"name":"window_move","arguments":{"name":"21"}},"to"]' ] \
+    && [ "$(jq -c '.rows[1].step | [.values[.at].shown, .values[.at].sent, .set, .key]' "$H/ws.window")" = '["writing","2",{"name":"window_move","arguments":{"name":"21"}},"to"]' ] \
     && [ "$(jq -c '.rows[2].step | [.values[.at].shown, .values[-1].shown, .set.name, .key]' "$H/ws.window")" = '["tiled","minimized","window_place","how"]' ] \
     && [ "$(jq -c '[.rows[3,4] | [.row_kind, (.columns[0] | length > 0)]]' "$H/ws.window")" = '[["fact",true],["fact",true]]' ] \
     && ok "provide window page: put in front, workspace and placement as picks, its screen and size as facts, capture and close (group five)" || bad "window page" "$(cat "$H/ws.window")"
