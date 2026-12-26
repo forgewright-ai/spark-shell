@@ -308,6 +308,9 @@ def trial_run(pm, path):
                     section = ""
                 continue
             words = line.split()
+            if section and len(words) >= 2 and words[0] == "replacing" and (len(words) <= 3 or line.startswith("  ")):
+                plan.append("remove " + words[1])
+                continue
             if len(words) >= 3 and section:
                 name, ver, first = words[0], words[2], section.split()[0]
                 word = {"installing": "install", "upgrading": "upgrade", "reinstalling": "upgrade", "downgrading": "downgrade"}.get(first, "remove")
@@ -320,9 +323,12 @@ def trial_run(pm, path):
         body = text(out)
         if rc != 0 and ROOT_ONLY.search(body):
             return "root", []
-        for kind, word in (("to-install", "install"), ("to-upgrade", "upgrade"), ("to-downgrade", "downgrade"),
-                           ("to-reinstall", "upgrade"), ("to-remove", "remove")):
-            for block in re.findall(r"<%s[^>]*>(.*?)</%s>" % (kind, kind), body, re.S):
+        kinds = {"to-install": "install", "to-upgrade": "upgrade", "to-downgrade": "downgrade",
+                 "to-reinstall": "upgrade", "to-remove": "remove"}
+        if any(kind not in kinds for kind in re.findall(r"<(to-[^\s/>]*)", body)):
+            return None, []
+        for kind, word in kinds.items():
+            for block in re.findall(r"<%s(?:\s[^>]*)?>(.*?)</%s>" % (kind, kind), body, re.S):
                 for m in re.finditer(r"<solvable [^>]*>", block):
                     a = dict(re.findall(r'(\w+)="([^"]*)"', m.group(0)))
                     plan.append("remove %s" % a.get("name", "") if word == "remove" else

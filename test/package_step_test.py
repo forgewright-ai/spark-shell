@@ -574,6 +574,28 @@ class Question(unittest.TestCase):
             self.assertEqual(h.installs(), [])
             self.assertFalse(any("apt-get -s" in l for l in h.log()), "an ending before the trial")
 
+    def check_plan_rows(self, pm, row, message):
+        h = Home(self, pm)
+        h.set("trial-extra", row + "\n")
+        h.open(h.package())
+        w = h.window()
+        w.until("press Enter to close")
+        w.send("\n")
+        code, out = w.end()
+        self.assertNotEqual(code, 0)
+        self.assertIn(message, out)
+        self.assertNotIn("type yes", out)
+        self.assertFalse((h.root / "sudo.log").exists())
+        self.assertEqual(h.installs(), [])
+
+    def test_the_rows_of_a_dnf_plan(self):
+        self.check_plan_rows("dnf", "     replacing  sunrise.noarch 1.0-1",
+                             "this package would remove or replace software on this computer")
+
+    def test_the_rows_of_a_zypper_plan(self):
+        self.check_plan_rows("zypper", '<to-other><solvable name="sunrise" edition="1.0-1"/></to-other>',
+                             "home could not look inside this file")
+
     def test_each_refusal_before_the_yes(self):
         cases = [
             ("other processor", lambda h: h.package(arch="arm64"), "this package is for another kind of computer"),
