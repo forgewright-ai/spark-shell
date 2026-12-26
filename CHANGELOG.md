@@ -15,6 +15,8 @@
   it.
 - A login screen that fails five times leaves a text login on tty1.
 - A down file in Void's login service gives tty1 its text login back.
+- On Void, before you go back to an older release, run
+  `spark-shell off login` and restart.
 
 ## v0.239.1
 

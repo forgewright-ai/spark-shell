@@ -14139,3 +14139,39 @@ msgstr "edítala con grubby"
 
 msgid "boot: %s is not here, so the boot stays as it is"
 msgstr "boot: %s no está aquí, así que el arranque queda como está"
+
+msgid "boot: removes the boot screen: %s"
+msgstr "boot: quita la pantalla de arranque: %s"
+
+msgid "boot: removes the boot screen: %s, then %s and %s (sudo)"
+msgstr "boot: quita la pantalla de arranque: %s, luego %s y %s (sudo)"
+
+msgid "boot: quiet after a reboot, no boot screen"
+msgstr "boot: arranque silencioso tras reiniciar, sin pantalla de arranque"
+
+msgid "boot: adds lines at the end of /etc/default/grub, then %s (sudo)"
+msgstr "boot: añade líneas al final de /etc/default/grub, luego %s (sudo)"
+
+msgid "boot: %s on every boot entry with grubby, then %s (sudo)"
+msgstr "boot: %s en cada entrada de arranque con grubby, luego %s (sudo)"
+
+msgid "boot: grubby failed -- run spark-shell quiet boot off"
+msgstr "boot: grubby falló -- ejecuta spark-shell quiet boot off"
+
+msgid "boot: the change touched more than spark-shell's words: undone"
+msgstr "boot: el cambio tocó más que las palabras de spark-shell: deshecho"
+
+msgid "boot: %s failed -- run spark-shell on again"
+msgstr "boot: %s falló -- ejecuta spark-shell on otra vez"
+
+msgid "boot: the boot screen, menu hidden, a quiet kernel line"
+msgstr "boot: la pantalla de arranque, el menú oculto, una línea de kernel silenciosa"
+
+msgid "boot: the boot screen: %s, then %s and %s (sudo)"
+msgstr "boot: la pantalla de arranque: %s, luego %s y %s (sudo)"
+
+msgid "the login screen does not take tty1 at boot (%s)"
+msgstr "la pantalla de inicio de sesión no toma tty1 al arrancar (%s)"
+
+msgid "boot: the boot screen after a reboot (Esc in the first 2 seconds opens the menu)"
+msgstr "boot: la pantalla de arranque tras reiniciar (Esc en los primeros 2 segundos abre el menú)"

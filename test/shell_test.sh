@@ -4082,7 +4082,7 @@ L quiet boot off >/dev/null 2>&1 || :
 twok; : > "$H/fail-image-5.1.0-a"
 out=$(L quiet boot off 2>&1 || :)
 [ "$(grep '^update-initramfs' "$H/log" | paste -sd, -)" = 'update-initramfs -u -k 5.1.0-a' ] && grep -qx image "$HOME/.local/state/spark-shell/boot-rebuild" \
-    && printf '%s\n' "$out" | grep -qx 'todo   quiet        boot: update-initramfs -u -k 5.1.0-a failed -- spark-shell on runs it again' \
+    && printf '%s\n' "$out" | grep -qx 'todo   quiet        boot: update-initramfs -u -k 5.1.0-a failed -- run spark-shell on again' \
     && ok "off_stops_at_the_first_kernel_whose_rebuild_fails: the rest not run, the rebuild pending, the row names the kernel" || bad "off kernel fails" "$out $(cat "$H/log")"
 rm -f "$H/fail-image-5.1.0-a"; : > "$H/log"; L quiet boot off >/dev/null 2>&1 || :
 [ "$(grep '^update-initramfs' "$H/log" | paste -sd, -)" = 'update-initramfs -u -k 5.1.0-a,update-initramfs -u -k 5.2.0-b' ] && [ ! -e "$HOME/.local/state/spark-shell/boot-rebuild" ] \
@@ -4262,7 +4262,7 @@ out=$(L quiet boot off 2>&1 || :)
 alt_fixture; L quiet boot on --yes >/dev/null 2>&1 || :; : > "$H/fail-image"; : > "$H/log"
 out=$(L quiet boot off 2>&1 || :)
 alt_back auto && [ ! -e "$sd" ] && [ "$(grep -n 'update-alternatives --remove\|update-initramfs' "$H/log" | head -1 | cut -d: -f2-)" = "update-alternatives --remove default.plymouth $ours" ] \
-    && printf '%s\n' "$out" | grep -q '^todo   quiet        boot: update-initramfs .* failed -- spark-shell on runs it again$' \
+    && printf '%s\n' "$out" | grep -q '^todo   quiet        boot: update-initramfs .* failed -- run spark-shell on again$' \
     && ok "default_plymouth_off_rebuild_fails: ours removed before the files go, the failed rebuild said, no choice left on a missing file" || bad "default.plymouth off rebuild fails" "$out $(cat "$H/log")"
 rm -f "$H/fail-image"
 # check: another installed kernel whose image still has the distro's splash (on rebuilds the newest alone) is not red
@@ -4476,7 +4476,7 @@ done
 fedora_screen; _b0=$(root_sums); echo extra=1 > "$H/grubby-extra"
 out=$(L quiet boot on --yes 2>&1 || :)
 [ "$(root_sums)" = "$_b0" ] && [ ! -e "$H/root/etc/kernel/cmdline" ] && [ ! -e "$kw" ] && [ ! -e "$sd" ] && grep -qx 'BOOT_SCREEN=no' "$HOME/.config/spark-shell/config" \
-    && printf '%s\n' "$out" | grep -qx "todo   quiet        boot: the change touched more than spark-shell's words, all put back" \
+    && printf '%s\n' "$out" | grep -qx "todo   quiet        boot: the change touched more than spark-shell's words: undone" \
     && ok "Fedora: grubby changing more than our words puts every entry, /etc/default/grub and /etc/kernel/cmdline back, the record gone" || bad "fedora grubby extra" "$out $(printf '%s\n' "$_b0" | diff - "$(root_sums)")"
 fedora_screen ''; L quiet boot on --yes >/dev/null 2>&1 || :
 grep -qx 'GRUB_CMDLINE_LINUX=""' "$H/root/etc/default/grub" || bad "fedora empty cmdline fixture" "$(cat "$H/root/etc/default/grub")"
@@ -4502,7 +4502,7 @@ if [ "$(id -u)" != 0 ]; then   # root reads a closed file or folder, so these ar
 _ct="$H/root/etc/crypttab"
 arch_screen; _ct="$H/root/etc/crypttab"; printf '# <name> <device> <password> <options>\n# cryptsecretword UUID=1 none luks\n\n' > "$_ct"; gate_sudo "$_ct" 000 600
 _cd=$(L quiet boot on --dry-run 2>&1 || :); : > "$H/sudo.log"
-printf '%s\n' "$_cd" | grep -q '^would  quiet        boot: the boot screen: .*(sudo); /etc/crypttab not read without root$' && [ ! -d "$sd" ] \
+printf '%s\n' "$_cd" | grep -q '^would  quiet        boot: the boot screen: .*, then .* and .* (sudo); /etc/crypttab not read without root$' && [ ! -d "$sd" ] \
     && ok "crypttab_root (Arch): the dry run with a closed crypttab says it is not read without root, asks nothing" || bad "arch closed crypttab dry" "$_cd"
 out=$(L quiet boot on --yes 2>&1 || :)
 [ -d "$sd" ] && [ -x "$H/root/etc/grub.d/99_spark_shell_quiet" ] && [ -s "$HOME/.local/state/spark-shell/crypttab-seen" ] \
@@ -4664,7 +4664,7 @@ printf '%s\n' "$out" | grep -qx 'todo   quiet        boot: the GRUB_CMDLINE_LINU
 kfiles() { cat "$H/root/boot/loader/entries/"*.conf "$H/root/etc/default/grub" "$H/root/etc/kernel/cmdline" 2>/dev/null | cksum; }
 fedora_screen; L quiet boot on --yes >/dev/null 2>&1 || :; _b0=$(kfiles); echo other=1 > "$H/grubby-extra-rm"
 out=$(L quiet boot off 2>&1 || :)
-[ "$(kfiles)" = "$_b0" ] && [ -s "$kw" ] && printf '%s\n' "$out" | grep -qx "todo   quiet        boot: the change touched more than spark-shell's words, all put back" \
+[ "$(kfiles)" = "$_b0" ] && [ -s "$kw" ] && printf '%s\n' "$out" | grep -qx "todo   quiet        boot: the change touched more than spark-shell's words: undone" \
     && ok "fedora_off: grubby changing more than our words puts every entry and file back, the record kept" || bad "fedora off extra" "$out $(cat "$H/root/boot/loader/entries/a.conf")"
 # /etc/kernel/cmdline: removed at off only if it is still the file grubby made
 fedora_screen; L quiet boot on --yes >/dev/null 2>&1 || :; printf '%s mine=1\n' "$(cat "$H/root/etc/kernel/cmdline")" > "$H/root/etc/kernel/cmdline"

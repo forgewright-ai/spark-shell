@@ -219,13 +219,13 @@ boot_apply() {
     if [ "$BOOT_SCREEN" = yes ] && screen_apply "$shape"; then return 0; fi
     if screen_traces; then   # the plain form asked, or the boot screen left alone: nothing of it stays
         [ -z "$ON_UPDATE" ] || { boot_left on; return 0; }
-        need quiet "boot: the boot screen out: $(screen_out_list); $(screen_image "$(screen_family "$shape")") and $(grub_mkconfig "$shape") (sudo)" || return 0
+        need quiet "$(tl 'boot: removes the boot screen: %s, then %s and %s (sudo)' "$(screen_out_list)" "$(screen_image "$(screen_family "$shape")")" "$(grub_mkconfig "$shape")")" || return 0
         root_ready quiet || return 0
         pending_add image; pending_add grub
         screen_back
         boot_rebuild image || return 0
         errs_off
-        if boot_quiet "$shape"; then boot_rebuilt grub && ok quiet "boot: quiet after a reboot, the boot screen out"; return 0; fi
+        if boot_quiet "$shape"; then boot_rebuilt grub && ok quiet "$(tl 'boot: quiet after a reboot, no boot screen')"; return 0; fi
     fi
     if boot_quiet "$shape" && ! pending_has "$kind" && ! pending_has image; then ok quiet "boot: menu hidden, a quiet kernel line$( [ "$shape" != void ] || printf ", runit's lines off")"; return 0; fi
     ! { ! boot_on "$shape" && { desktop_wanted || login_wanted; } && gpu_held quiet; } || return 0   # its words and the menu are the way back; one that is quiet already gets its two seconds
@@ -239,14 +239,14 @@ boot_apply() {
         grub) need quiet "boot: GRUB drop-in /$GRUB_DROPIN; update-grub (sudo)" || return 0 ;;
         void) need quiet "boot: lines added at the end of /etc/default/grub, /etc/rc.conf and /$GETTY_CONF; update-grub (sudo)" || return 0 ;;
         uki) need quiet "boot: /$CMDLINE_DROPIN, the preset's --splash turned off, loader.conf timeout 0; mkinitcpio -P (sudo)" || return 0 ;;
-        archgrub|suse) need quiet "boot: lines added at the end of /etc/default/grub; $(grub_mkconfig "$shape") (sudo)" || return 0 ;;
-        fedora) need quiet "boot: $(if fedora_entries >/dev/null; then fedora_new_words; else tl 'quiet words (the boot entries not read without root)'; fi) on every boot entry by grubby; $(grub_mkconfig "$shape") (sudo)" || return 0 ;;
+        archgrub|suse) need quiet "$(tl 'boot: adds lines at the end of /etc/default/grub, then %s (sudo)' "$(grub_mkconfig "$shape")")" || return 0 ;;
+        fedora) need quiet "$(tl 'boot: %s on every boot entry with grubby, then %s (sudo)' "$(if fedora_entries >/dev/null; then fedora_new_words; else tl 'quiet words (the boot entries not read without root)'; fi)" "$(grub_mkconfig "$shape")")" || return 0 ;;
     esac
     root_ready quiet || return 0
     [ "$shape" != fedora ] || fedora_ready || return 0
     pending_add "$kind"   # before a file changes
     case $shape in
-        grub|void|archgrub|suse|fedora) plain_keep "$shape"; plain_put "$shape" || { pending_drop "$kind"; row todo quiet "boot: the change touched more than spark-shell's words, all put back"; acting=0; return 0; } ;;
+        grub|void|archgrub|suse|fedora) plain_keep "$shape"; plain_put "$shape" || { pending_drop "$kind"; row todo quiet "$(tl "boot: the change touched more than spark-shell's words: undone")"; acting=0; return 0; } ;;
         uki)
             printf '%s\n' "$QUIET_WORDS" > "$TMP/dropin"; root_put "$TMP/dropin" "$ROOT/$CMDLINE_DROPIN"
             for p in "$ROOT"/etc/mkinitcpio.d/*.preset; do
@@ -399,9 +399,9 @@ fedora_off() {   # the recorded words out of every entry, checked as on checks; 
     if [ -n "$_fr" ]; then
         plain_keep fedora
         if ! root_do grubby --update-kernel=ALL --remove-args="$_fr" </dev/null >/dev/null 2>&1; then
-            row todo quiet "boot: grubby --remove-args failed -- spark-shell quiet boot off runs it again"; acting=0; return 1
+            row todo quiet "$(tl 'boot: grubby failed -- run spark-shell quiet boot off')"; acting=0; return 1
         fi
-        fedora_held "$_fr" || { plain_restore fedora; row todo quiet "boot: the change touched more than spark-shell's words, all put back"; acting=0; return 1; }
+        fedora_held "$_fr" || { plain_restore fedora; row todo quiet "$(tl "boot: the change touched more than spark-shell's words: undone")"; acting=0; return 1; }
     fi
     [ -z "$_fmade" ] || root_do rm -f "$ROOT/etc/kernel/cmdline"
     fedora_forget
@@ -430,7 +430,7 @@ boot_off() {   # spark-shell's boot traces out, per shape found, then the rebuil
     [ "$_g$_u" != 00 ] || [ -n "$_m" ] || [ -f "$KERNEL_WORDS" ] || pending_has grub || pending_has uki || pending_has image || return 0
     [ -z "$ON_UPDATE" ] || { boot_left off; return 0; }
     if [ "$MODE" = dry ]; then
-        [ "$_s" = 0 ] || row would quiet "boot: the boot screen out: $(screen_out_list)"
+        [ "$_s" = 0 ] || row would quiet "$(tl 'boot: removes the boot screen: %s' "$(screen_out_list)")"
         row would quiet "boot: the boot menu and the kernel's messages back, spark-shell's boot lines removed (sudo)"; return 0
     fi
     boot_tools || return 0
@@ -595,7 +595,7 @@ images_clear() {   # every installed kernel's image that holds our theme, or cou
             _ch=0; image_holds "$_cf" "$_ci" any || _ch=$?
             [ "$_ch" != 1 ] || continue
         fi
-        row todo quiet "boot: $_cc failed -- spark-shell on runs it again"; acting=0; return 1
+        row todo quiet "$(tl 'boot: %s failed -- run spark-shell on again' "$_cc")"; acting=0; return 1
     done < "$TMP/images"
     pending_drop image
 }
@@ -1062,14 +1062,15 @@ screen_apply() {   # screen_apply SHAPE -- quiet boot's new form, whole; false w
     if [ -n "$_scr" ] && [ -n "$ON_UPDATE" ] && [ -s "$CRYPT_SEEN" ] && [ "$(crypt_stat)" = "$(cat "$CRYPT_SEEN")" ]; then _swords=unlock; fi
     _shave=$(screen_whole "$1") || _shave=''
     if boot_quiet "$1" && [ -n "$_shave" ] && [ "${_shave#* }" = "$_swords" ] && ! pending_has grub && ! pending_has image; then
-        ok quiet "boot: the boot screen, menu hidden, a quiet kernel line"; return 0
+        ok quiet "$(tl 'boot: the boot screen, menu hidden, a quiet kernel line')"; return 0
     fi
     ! { ! boot_on "$1" && { desktop_wanted || login_wanted; } && gpu_held quiet; } || return 0
     [ -z "$ON_UPDATE" ] || { boot_left on; return 0; }
     changes=$((changes + 1))
     # shellcheck disable=SC2046
     _sfs=$( { plain_files "$1" | sed "s|^$ROOT||"; screen_extras "$_sfam" | sed 's|^|/|'; [ "$_sfam" != void ] || echo "$(tl 'a line of %s' "/$RC_LOCAL")"; } | sed 's/$/, /' | tr -d '\n')
-    need quiet "boot: the boot screen: $(printf '%s, ' $PKG_BOOT)/$SCREEN_DIR, /$SCREEN_GRUB, $_sfs the Theme line of /$PLY_CONF; $(screen_image "$_sfam") and $(grub_mkconfig "$1") (sudo)$([ -z "$_scr" ] || printf '; %s' "$(tl '/etc/crypttab not read without root')")" || return 0
+    _sfl="$(printf '%s, ' $PKG_BOOT)/$SCREEN_DIR, /$SCREEN_GRUB, $_sfs/$PLY_CONF"
+    need quiet "$(tl 'boot: the boot screen: %s, then %s and %s (sudo)' "$_sfl" "$(screen_image "$_sfam")" "$(grub_mkconfig "$1")")$([ -z "$_scr" ] || printf '; %s' "$(tl '/etc/crypttab not read without root')")" || return 0
     root_ready quiet || return 0
     [ "$1" != fedora ] || fedora_ready || return 0
     if [ -n "$_scr" ]; then   # before any package, file or rebuild
@@ -1084,7 +1085,7 @@ screen_apply() {   # screen_apply SHAPE -- quiet boot's new form, whole; false w
     # read again with root: a part only root reads (Fedora's /etc/grub.d) as wanted, so nothing changes
     _shave=$(screen_whole "$1") || _shave=''
     if boot_quiet "$1" && [ -n "$_shave" ] && [ "${_shave#* }" = "$_swords" ] && ! pending_has grub && ! pending_has image; then
-        changes=$((changes - 1)); crypt_seen_put; ok quiet "boot: the boot screen, menu hidden, a quiet kernel line"; return 0
+        changes=$((changes - 1)); crypt_seen_put; ok quiet "$(tl 'boot: the boot screen, menu hidden, a quiet kernel line')"; return 0
     fi
     _sw=$(screen_header); [ -z "$_sw" ] || { row skip quiet "$_sw"; return 1; }   # before anything is installed: left alone means nothing of it
     _spk=''; for _sp in $PKG_BOOT; do pkg_installed "$_sp" || _spk="$_spk $_sp"; done
@@ -1097,12 +1098,12 @@ screen_apply() {   # screen_apply SHAPE -- quiet boot's new form, whole; false w
     _sold=0; ! boot_on "$1" || _sold=1
     pending_add image; pending_add grub   # before a file changes
     plain_keep "$1"
-    plain_put "$1" || { screen_undo "$1" "$_sold" kept; errs_off; row todo quiet "boot: the change touched more than spark-shell's words, all put back"; acting=0; return 0; }
+    plain_put "$1" || { screen_undo "$1" "$_sold" kept; errs_off; row todo quiet "$(tl "boot: the change touched more than spark-shell's words: undone")"; acting=0; return 0; }
     screen_put "$_slang" "$_swords" "$_sfam" || { screen_undo "$1" "$_sold" kept; errs_off; return 0; }
     _sbad="$(tl 'boot screen: the rebuild failed, all put back')"
     _sim=0
     if boot_rebuild image && _sim=1 && images_ours "$_sfam" && boot_rebuilt grub; then   # the image read back: our theme in it
-        grub_holds && { crypt_seen_put; ok quiet "boot: the boot screen after a reboot (Esc in its first two seconds opens the menu)"; return 0; }
+        grub_holds && { crypt_seen_put; ok quiet "$(tl 'boot: the boot screen after a reboot (Esc in the first 2 seconds opens the menu)')"; return 0; }
         _sbad="$(tl "boot screen: GRUB's new menu failed its check, all put back")"
     fi
     rm -f "$TMP/screen.redo"; [ "$_sim" = 0 ] || screen_built "$_sfam" > "$TMP/screen.redo" 2>/dev/null || :   # the images on wrote: rebuilt without our files and read back
