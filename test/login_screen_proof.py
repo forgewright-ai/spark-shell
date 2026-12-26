@@ -72,6 +72,7 @@ def sway_gray(px):
 
 
 OLD_SWAY = bool(shutil.which("sway")) and sway_old()
+GRAY_END = 0.15   # seconds after sway starts: the one gray frame the owner accepted on Ubuntu 24.04's sway 1.9
 
 
 def alike(a, b):
@@ -192,9 +193,12 @@ def main():
     settled = frames[-1][1]
     at = out / "at-pointer.ppm"
     card = pixels(at.read_bytes()) if at.exists() else None
-    if OLD_SWAY:   # sway's own gray before its first client draws the black ground: accepted, and only before any black
+    if OLD_SWAY:   # sway's own gray before its first client draws: one stretch from the first picture, over by 0.15 s, then black
         lead = next((i for i, (_, px) in enumerate(frames) if not sway_gray(px)), len(frames))
-        print("  %d pictures of the old sway's own gray before the black ground" % lead, flush=True)
+        last = frames[lead - 1][0] if lead else 0
+        print("  %d pictures of the old sway's own gray skipped, the last at %.3f s" % (lead, last), flush=True)
+        ok(not lead or (last <= GRAY_END and lead < len(frames) and black(frames[lead][1])),
+           "a sway before 1.10: its own gray only from the first picture, over within %.2f s, and black after it" % GRAY_END, (lead, "%.3f s" % last))
         frames = frames[lead:] if lead < len(frames) else frames
     first = next((i for i, (_, px) in enumerate(frames) if not black(px)), None)
     odd = ["%.3f s: %s" % (t, "the ground alone" if px.count(px[:3]) * 3 >= len(px) * 0.99 else "%.0f%% of the card" % (100 * alike(px, settled)))
