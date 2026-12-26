@@ -769,7 +769,7 @@ def cmd_find(pm, outer, dest):
                 for block in iter(lambda: src.read(1 << 20), b""):   # the bytes as they come out, never the stated size
                     n += len(block)
                     if n > PACKAGE_MAX:
-                        raise ValueError("too big")
+                        raise ValueError
                     o.write(block)
         except (zipfile.BadZipFile, OSError, ValueError, EOFError, NotImplementedError, RuntimeError, MemoryError):
             os.unlink(dest)
