@@ -360,7 +360,10 @@ pub fn finger_glyph_at(band: Rect, cell: f64, x: f64, y: f64, with_mic: bool) ->
 fn band_name(n: &Value) -> Option<String> {
     let app = n["app_id"].as_str()?;
     let marks = n["marks"].as_array()?;
-    marks.iter().filter_map(Value::as_str).find_map(|m| m.strip_prefix("_spark-shell.band.")?.strip_prefix(app)?.strip_prefix(':').map(str::to_string))
+    marks
+        .iter()
+        .filter_map(Value::as_str)
+        .find_map(|m| m.strip_prefix("_spark-shell.band.")?.strip_prefix(app)?.strip_prefix(':').map(str::to_string))
 }
 
 fn meets(a: Rect, b: Rect) -> bool {
