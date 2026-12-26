@@ -330,21 +330,21 @@ def main():
                  ("left", "minimized"), ("restore", "bottom left quarter"), ("right", "bottom half"),
                  ("right", "bottom right quarter"), ("up", "right half"), ("left", "maximized"), ("left", "left half"),
                  ("left", "minimized"), ("restore", "left half"), ("up", "top left quarter")]
-        def settled(limit=5):
+        def settled(restored, limit=5):
             """-> foot's node and its rect once two reads 0.3 s apart agree, or the last at the limit: a restore from the pad
-            moves the window over time, and once one read caught it on its way (Void, x 57 on its way to 16, 2026-12-17)"""
+            can hold the old strip for both reads (Void, x 57 on its way to 16). Wait for its place too."""
             end, last = time.monotonic() + limit, None
             while True:
                 n = foot()
                 got = rect(n) if n else None
-                if got is not None and got == last or time.monotonic() > end:
+                if (got is not None and got == last and (restored is None or fills(got, restored))) or time.monotonic() > end:
                     return n, got
                 last = got
                 time.sleep(0.3)
 
         for word, where in steps:
             said = key(word)
-            n, got = settled()
+            n, got = settled(place[where] if word == "restore" else None)
             ws = workspace_of(n["id"])["name"]
             if where == "minimized":
                 ok(ws == "__i3_scratch" and said.startswith("the window is minimized"), "%s: foot is minimized" % word, (ws, said))

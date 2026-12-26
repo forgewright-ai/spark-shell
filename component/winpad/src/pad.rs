@@ -297,28 +297,41 @@ pub fn pin_is(pin: &str, app: &str) -> bool {
     stem.eq_ignore_ascii_case(app) || stem.rsplit('.').next().is_some_and(|last| last.eq_ignore_ascii_case(app))
 }
 
-/// The cells with the pins first, in their order (#a4-pad-arrange): a pin takes the cell of its app's windows, and
-/// one with no window waiting stands alone; the other cells follow as they were. `apps` is each window's app.
-pub fn pinned(items: Vec<Item>, apps: &[String], pins: &[String]) -> Vec<Item> {
-    let mut rest = items;
-    let mut out: Vec<Item> = vec![];
-    for pin in pins {
-        let mine = rest
-            .iter()
-            .position(|it| it.wins.first().is_some_and(|&w| apps.get(w).is_some_and(|a| pin_is(pin, a))));
-        let wins = mine.map(|k| rest.remove(k).wins).unwrap_or_default();
-        out.push(Item { wins, pin: Some(pin.clone()) });
+/// Each pin owns one cell, with all of its waiting windows in order. Only the remaining windows
+/// compete for the remaining space. Map their group indices back to the full window list.
+pub fn pinned(apps: &[String], pins: &[String], cap: usize, rest: bool) -> Vec<Item> {
+    let mut items: Vec<_> = pins
+        .iter()
+        .map(|p| Item {
+            wins: vec![],
+            pin: Some(p.clone()),
+        })
+        .collect();
+    let mut other = vec![];
+    let mut names = vec![];
+    for (i, app) in apps.iter().enumerate() {
+        if let Some(k) = pins.iter().position(|p| pin_is(p, app)) {
+            items[k].wins.push(i);
+        } else {
+            other.push(i);
+            names.push(app_name(app));
+        }
     }
-    out.extend(rest);
-    out
+    for mut item in group(&names, cap.saturating_sub(pins.len()), rest) {
+        for w in &mut item.wins {
+            *w = other[*w];
+        }
+        items.push(item);
+    }
+    items
 }
 
-/// The filled circled number a group's icon wears at its top right: the font's own, U+2777 for two windows to
-/// U+277F for ten, ten for more; none for one.
+/// The filled circled number an icon wears at its top right while windows wait on it: the font's own, U+2776 for one
+/// window to U+277F for ten, ten for more; none for a pinned app with none, which a click starts (2026-12-25).
 pub fn badge(n: usize) -> Option<char> {
     match n {
-        0 | 1 => None,
-        2..=10 => char::from_u32(0x2775 + n as u32),
+        0 => None,
+        1..=10 => char::from_u32(0x2775 + n as u32),
         _ => Some('\u{277f}'),
     }
 }
@@ -649,6 +662,53 @@ pub fn item_line(app: &str, title: &str) -> String {
 pub fn title_room(room: f64, name_w: f64, space: f64, least: f64) -> Option<(f64, f64)> {
     let x = name_w + space;
     (room - x >= least).then_some((x, room - x))
+}
+
+/// Where the pad stands among what the screen shows: above every window, or under them, on the bar's level.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Level {
+    Above,
+    Under,
+}
+
+/// The pad's level (the designer's rules of 2026-12-25). A pad with room of its own at the screen's edge (on the bar;
+/// docked with a strip of its own) is part of that edge, under the windows, as the bar's marks are: a window moved
+/// there covers it and takes the click. A pad that stands in the windows' area (free; docked on the bar's own edge,
+/// which keeps no strip) stays above them, but under while home's window meets it. It comes above every window only
+/// when asked: its list open, the pad moved, the keys on it. sway before 1.10 lays a lowered pad under the bar: there a
+/// pad on the bar stands as a free one.
+pub fn level(place: Place, keeps_strip: bool, asked: bool, old_sway: bool, home_meets: bool) -> Level {
+    let edge = match place {
+        Place::Bar => !old_sway,
+        Place::Dock(..) => keeps_strip,
+        Place::Free(..) => false,
+    };
+    if !asked && (edge || home_meets) {
+        Level::Under
+    } else {
+        Level::Above
+    }
+}
+
+/// Whether two rectangles share a pixel.
+pub fn meets(a: Rect, b: Rect) -> bool {
+    a.w > 0 && a.h > 0 && b.w > 0 && b.h > 0 && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+}
+
+/// Where a surface of the pad's stands on a screen `screen` wide and high, in the screen's points: along `edge`,
+/// `size` big and `margin` off the windows' area there, or, with no edge, at `at` in that area; the area is the screen
+/// less the bar's zone, `bar` (its edge and its thickness).
+pub fn surface_at(edge: Option<Edge>, at: (i32, i32), size: (i32, i32), margin: i32, bar: Option<(Edge, i32)>, screen: (i32, i32)) -> (i32, i32) {
+    let zone = |e: Edge| bar.filter(|b| b.0 == e).map_or(0, |b| b.1);
+    let (left, top) = (zone(Edge::Left), zone(Edge::Top));
+    let (right, bottom) = (screen.0 - zone(Edge::Right), screen.1 - zone(Edge::Bottom));
+    match edge {
+        None => (left + at.0, top + at.1),
+        Some(Edge::Top) => (left, top + margin),
+        Some(Edge::Bottom) => (left, bottom - margin - size.1),
+        Some(Edge::Left) => (left + margin, top),
+        Some(Edge::Right) => (right - margin - size.0, top),
+    }
 }
 
 /// The air between the pad and what stands beside it.
@@ -1098,9 +1158,11 @@ mod tests {
         assert!(!pin_is("foot.desktop", "footnote") && !pin_is("firefox.desktop", "foot"));
         // windows: foot, firefox, foot; pins: firefox, gimp
         let apps: Vec<String> = ["foot", "firefox", "foot"].iter().map(|s| s.to_string()).collect();
-        let items = vec![Item { wins: vec![0, 2], pin: None }, Item { wins: vec![1], pin: None }];
         let pins = vec!["firefox.desktop".to_string(), "gimp.desktop".to_string()];
-        let out = pinned(items, &apps, &pins);
+        let out = pinned(&apps, &pins, 3, false);
+        let roomy = pinned(&apps, &["foot.desktop".into()], 10, true);
+        assert_eq!(roomy[0].wins, [0, 2]);
+        assert_eq!(roomy[1].wins, [1]);
         let shape: Vec<(Vec<usize>, Option<&str>)> = out.iter().map(|it| (it.wins.clone(), it.pin.as_deref())).collect();
         assert_eq!(
             shape,
@@ -1307,7 +1369,7 @@ mod tests {
     #[test]
     fn a_group_wears_its_count_circled() {
         assert_eq!(badge(0), None);
-        assert_eq!(badge(1), None);
+        assert_eq!(badge(1), Some('\u{2776}'));
         assert_eq!(badge(2), Some('\u{2777}'));
         assert_eq!(badge(3), Some('\u{2778}'));
         assert_eq!(badge(9), Some('\u{277e}'));
@@ -2048,5 +2110,55 @@ mod tests {
         // the air, the snapping and the grips stay as they are at any text size
         let big = Metrics::for_text(24.0);
         assert_eq!((big.gap, big.snap, big.unsnap, big.grip), (8, 48, 96, 8));
+    }
+
+    #[test]
+    fn a_pad_with_room_at_the_edge_is_under_the_windows_and_one_in_their_area_above() {
+        use Level::{Above, Under};
+        let dock = Place::Dock(Edge::Bottom, Along::Center);
+        let free = Place::Free(40, 40);
+        // on the bar, and docked with a strip of its own: the edge's level, home or not
+        assert_eq!(
+            (level(Place::Bar, false, false, false, false), level(Place::Bar, false, false, false, true)),
+            (Under, Under)
+        );
+        assert_eq!(level(dock, true, false, false, false), Under);
+        // free, and docked on the bar's own edge (no strip): above the windows, under while home meets it
+        assert_eq!(
+            (level(free, false, false, false, false), level(free, false, false, false, true)),
+            (Above, Under)
+        );
+        assert_eq!(
+            (level(dock, false, false, false, false), level(dock, false, false, false, true)),
+            (Above, Under)
+        );
+        // asked for (its list, a move, the keys): above every window, wherever it stands
+        for place in [Place::Bar, dock, free] {
+            assert_eq!(level(place, true, true, false, true), Above);
+        }
+        // sway before 1.10 lays a lowered pad under the bar: on the bar it stands as a free one
+        assert_eq!(
+            (level(Place::Bar, false, false, true, false), level(Place::Bar, false, false, true, true)),
+            (Above, Under)
+        );
+        assert_eq!(level(dock, true, false, true, false), Under);
+    }
+
+    #[test]
+    fn a_surface_stands_off_the_bar_zone_by_its_margin() {
+        let screen = (1920, 1080);
+        let top = Some((Edge::Top, 30));
+        // on the bar: the margin goes the bar's height back, to the screen's edge
+        assert_eq!(surface_at(Some(Edge::Top), (0, 0), (1920, 66), -30, top, screen), (0, 0));
+        // docked on the bar's edge, no margin: right under the bar; at the bottom, the gap off it
+        assert_eq!(surface_at(Some(Edge::Top), (0, 0), (1920, 66), 0, top, screen), (0, 30));
+        assert_eq!(surface_at(Some(Edge::Bottom), (0, 0), (1920, 66), 8, top, screen), (0, 1080 - 8 - 66));
+        assert_eq!(surface_at(Some(Edge::Right), (0, 0), (400, 1050), 8, top, screen), (1920 - 8 - 400, 30));
+        // free: its corner in the windows' area, below the bar
+        assert_eq!(surface_at(None, (100, 200), (300, 90), 0, top, screen), (100, 230));
+        assert_eq!(surface_at(None, (100, 200), (300, 90), 0, Some((Edge::Left, 40)), screen), (140, 200));
+        assert!(meets(Rect::new(0, 0, 10, 10), Rect::new(9, 9, 5, 5)));
+        assert!(!meets(Rect::new(0, 0, 10, 10), Rect::new(10, 0, 5, 5)));
+        assert!(!meets(Rect::new(0, 0, 0, 10), Rect::new(0, 0, 5, 5)));
     }
 }
