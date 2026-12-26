@@ -14348,16 +14348,24 @@ done
 [ -z "$_gwb" ] && ok "template/login/window: a black ground only on sway older than 1.10 (1.7, 1.9), numbers compared; 1.10, 1.11, 2.0 and a version not read: the file as it is" || bad "login gray render" "$_gwb"
 gw_render 'sway version 1.9' > /dev/null; cp "$gw_d/window" "$lw_d/gwindow"
 if [ -r /proc/self/comm ]; then   # the pid is checked by /proc/PID/comm, which Linux alone has
-    cp "$(command -v sleep)" "$gw_d/swaybg"; mkdir -p "$gw_d/rt"
+    printf '#!/bin/sh\nwhile :; do sleep 1; done\n' > "$gw_d/swaybg"; chmod +x "$gw_d/swaybg"; mkdir -p "$gw_d/rt"   # a script: its comm is its file's name on every coreutils (a copy of uutils' sleep is not a sleep)
+    gw_comm() {   # gw_comm PID NAME -- wait up to 5 s for PID's comm to read NAME (any: anything but sh), then 0; else 1
+        _gc=0; while [ "$_gc" -lt 50 ]; do
+            _gcn=$(cat "/proc/$1/comm" 2>/dev/null) || _gcn=''
+            case $2:$_gcn in any:|any:sh|any:dash|any:bash) ;; any:*|"$2:$2") return 0 ;; esac
+            sleep 0.1; _gc=$((_gc + 1))
+        done; return 1
+    }
     gw_shown() { : > "$lw_d/log"; XDG_RUNTIME_DIR="$gw_d/rt" PATH="$lw_d/bin:$PATH" sh "$lw_d/gwindow" --shown >/dev/null 2>&1; _gn=0; while [ -e "$gw_d/rt/black-ground.pid" ] && [ "$_gn" -lt 40 ]; do sleep 0.1; _gn=$((_gn + 1)); done; sleep 0.2; }
-    "$gw_d/swaybg" 30 & _gp1=$!; echo "$_gp1" > "$gw_d/rt/black-ground.pid"; gw_shown
+    _gst=''
+    "$gw_d/swaybg" & _gp1=$!; gw_comm "$_gp1" swaybg || _gst="$_gst the first stand-in swaybg never read swaybg;"; echo "$_gp1" > "$gw_d/rt/black-ground.pid"; gw_shown
     _gr1=0; ! kill -0 "$_gp1" 2>/dev/null || _gr1=1; kill "$_gp1" 2>/dev/null || :; wait "$_gp1" 2>/dev/null || :
-    sleep 30 & _gp2=$!; echo "$_gp2" > "$gw_d/rt/black-ground.pid"; gw_shown
+    sleep 30 & _gp2=$!; gw_comm "$_gp2" any || _gst="$_gst the sleep never started;"; echo "$_gp2" > "$gw_d/rt/black-ground.pid"; gw_shown
     _gr2=0; kill -0 "$_gp2" 2>/dev/null || _gr2=1
-    "$gw_d/swaybg" 30 & _gp3=$!; echo "$_gp3 x" > "$gw_d/rt/black-ground.pid"; gw_shown
+    "$gw_d/swaybg" & _gp3=$!; gw_comm "$_gp3" swaybg || _gst="$_gst the third stand-in swaybg never read swaybg;"; echo "$_gp3 x" > "$gw_d/rt/black-ground.pid"; gw_shown
     _gr3=0; kill -0 "$_gp3" 2>/dev/null || _gr3=1; kill "$_gp2" "$_gp3" 2>/dev/null || :; wait "$_gp2" "$_gp3" 2>/dev/null || :
-    [ "$_gr1$_gr2$_gr3" = 000 ] && [ ! -e "$gw_d/rt/black-ground.pid" ] \
-        && ok "template/login/window --shown (sway before 1.10): the black swaybg by its pid stopped about 1 s after the ground; a pid naming another program, or other text, stops nothing" || bad "login gray stop" "$_gr1$_gr2$_gr3"
+    [ -z "$_gst" ] && [ "$_gr1$_gr2$_gr3" = 000 ] && [ ! -e "$gw_d/rt/black-ground.pid" ] \
+        && ok "template/login/window --shown (sway before 1.10): the black swaybg by its pid stopped about 1 s after the ground; a pid naming another program, or other text, stops nothing" || bad "login gray stop" "${_gst:-$_gr1$_gr2$_gr3}"
 else printf '  skipped: no /proc -- the black ground stopped by its pid (Linux alone)\n'; fi
 # no swaybg at all: the window still opens the card and ends sway
 mkdir -p "$gw_d/nb"; for _gt in sh sed head jq rm cat; do _gtp=$(command -v "$_gt") && ln -sf "$_gtp" "$gw_d/nb/$_gt" || :; done; ln -sf "$lw_d/bin/swaymsg" "$gw_d/nb/swaymsg"
