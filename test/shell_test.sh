@@ -14718,25 +14718,25 @@ if [ "$(uname -s)" != Darwin ]; then
     sh "$SH" theme atlas-awakening >/dev/null 2>&1; mcp_scr theme "$(rq 1 resources/read "$wp_page")"; w7=$(wp_rows 1); w7l=$(wp_loops 1); w7g=$(wp_groups 1)
     echo 1 > "$HOME/screens"; mcp_scr theme "$(rq 1 resources/read "$wp_page")"; w9=$(wp_rows 1); w9g=$(wp_groups 1)
     echo 3 > "$HOME/screens"; mcp_scr theme "$(rq 1 resources/read "$wp_page")"; w8=$(wp_rows 1)
-    # in Portuguese the portrait loop still sends its role, the tool's own word; only the names are said
+    # in Portuguese the portrait loop still sends its role, the tool's own word; a screen is named as display names it
     ( SPARK_LANG=pt_BR; export SPARK_LANG; mcp_scr theme "$(rq 1 resources/read "$wp_page")" ); w10=$(ans 1 | jq -r '.result.contents[0].text | fromjson | [.rows[] | select(.id == "theme:screens:loop:portrait") | .pick.arguments.role + " " + (.more | map(.arguments.role) | join(",")) + " " + .columns[0]] | join("|")')
     w10s=$(ans 1 | jq -r '.result.contents[0].text | fromjson | [.rows[] | select(.id | startswith("theme:screen:")) | .text] | join("|")')
     # F9's take it away on a bundled theme's loop: the look becomes NAME-changed, that loop is still and every row stays
     echo 3 > "$HOME/screens"; mcp_scr theme "$(call 1 theme_loop '{"role":"landscape-1","path":"none"}')" "$(rq 2 resources/read "$wp_page")"
     w11=$(ans 1 | jq -r '.result.isError'); w11t=$(sed -n 's/^THEME=//p' "$cfg"); w11l=$(wp_loops 2); w11r=$(wp_rows 2)
     [ "$w1" = '' ] && [ "$w1l" = '' ] && [ "$w1g" = 'illustrations,yours' ] \
-        && [ "$w2" = 'DP-3/Test Tall (portrait)=fjord, drawn for a portrait screen:theme_portrait:files/rows::' ] && [ "$w3" = 'DP-3/Test Tall (portrait)=watch, drawn for a portrait screen:theme_portrait:files/rows::' ] \
-        && [ "$w4" = 'DP-3/Test Tall (portrait)=#224466::::fact' ] && [ "$w5" = 'DP-3/Test Tall (portrait)=background::::fact' ] \
+        && [ "$w2" = 'DP-3/Test Tall=fjord, drawn for a portrait screen:theme_portrait:files/rows::' ] && [ "$w3" = 'DP-3/Test Tall=watch, drawn for a portrait screen:theme_portrait:files/rows::' ] \
+        && [ "$w4" = 'DP-3/Test Tall=#224466::::fact' ] && [ "$w5" = 'DP-3/Test Tall=background::::fact' ] \
         && [ "$w6" = 'DP-4/Test Side=fjord, its second view::::fact' ] \
         && [ "$w7" = 'DP-4/Test Side=landscape 2:theme_panel2:files/rows:take it away {"n":"2","path":"none"}:' ] \
         && [ "$w7l" = 'landscape-1/landscape 1=loop:theme_loop landscape-1 mp4:take it away landscape-1|landscape-2/landscape 2=loop:theme_loop landscape-2 mp4:take it away landscape-2|portrait/portrait=loop:theme_loop portrait mp4:take it away portrait' ] \
         && [ "$w7g" = 'this theme,each screen,animated wallpapers,illustrations,yours' ] && [ "$w9" = '' ] && [ "$w9g" = 'this theme,animated wallpapers,illustrations,yours' ] \
-        && [ "$w8" = 'DP-3/Test Tall (portrait)=portrait:theme_portrait:files/rows:take it away {"path":"none"}:|DP-4/Test Side=landscape 2:theme_panel2:files/rows:take it away {"n":"2","path":"none"}:' ] \
-        && [ "$w10" = 'portrait portrait loop' ] && [ "$w10s" = 'Test Tall (retrato)|Test Side' ] \
+        && [ "$w8" = 'DP-3/Test Tall=portrait:theme_portrait:files/rows:take it away {"path":"none"}:|DP-4/Test Side=landscape 2:theme_panel2:files/rows:take it away {"n":"2","path":"none"}:' ] \
+        && [ "$w10" = 'portrait portrait loop' ] && [ "$w10s" = 'Test Tall|Test Side' ] \
         && [ "$w11" = false ] && [ "$w11t" = atlas-awakening-changed ] \
         && [ "$w11l" = 'landscape-1/landscape 1=still:theme_loop landscape-1 mp4:|landscape-2/landscape 2=loop:theme_loop landscape-2 mp4:take it away landscape-2|portrait/portrait=loop:theme_loop portrait mp4:take it away portrait' ] \
         && [ -n "$w11r" ] \
-        && ok "provide theme: the wallpaper list holds each screen and the loops after this theme (group five): one screen and no picture theme none; a turned screen picks its picture beside a drawing or a scene, a second or third landscape one beside a picture; a color, the ground or a drawing's second view is a fact; the loops of a picture theme pick an MP4, the portrait's role the tool's word in Portuguese too; a loop taken away is still, the look changed, every row there" \
+        && ok "provide theme: the wallpaper list holds each screen and the loops after this theme (group five): one screen and no picture theme none; a turned screen picks its picture beside a drawing or a scene, a second or third landscape one beside a picture; a color, the ground or a drawing's second view is a fact; the loops of a picture theme pick an MP4, the portrait's role the tool's word in Portuguese too; a screen named as display names it; a loop taken away is still, the look changed, every row there" \
         || bad "wallpaper list screens and loops" "$w1 | $w1l | $w1g | $w2 | $w3 | $w4 | $w5 | $w6 | $w7 | $w7l | $w7g | $w9 | $w9g | $w8 | $w10 | $w10s | $w11 $w11t | $w11l | $w11r"
     sh "$SH" theme nord >/dev/null 2>&1; rm -rf "$_wl/atlas-awakening-changed"
 fi

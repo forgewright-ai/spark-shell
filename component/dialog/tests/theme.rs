@@ -90,7 +90,7 @@ fn page(uri: &str) -> Value {
             {"id": "theme:wallpaper fjord", "text": "fjord", "sign": "blank", "group": "drawings", "columns": ["for nord"], "quiet": true, "tool": {"name": "theme_wallpaper", "arguments": {"name": "fjord"}}},
             // the screens and the loops (group five): a screen that cannot take a picture is a fact; a turned one and a loop pick a file
             {"id": "theme:screen:DP-4", "group": "each screen", "text": "Test Side", "sign": "blank", "row_kind": "fact", "children": null, "columns": ["hills, its second view"], "more": []},
-            {"id": "theme:screen:DP-3", "group": "each screen", "text": "Test Tall (portrait)", "sign": "opens", "columns": ["hills, drawn for a portrait screen"],
+            {"id": "theme:screen:DP-3", "group": "each screen", "text": "Test Tall", "sign": "opens", "columns": ["hills, drawn for a portrait screen"],
              "children": "spark-shell://files/rows", "pick": {"tool": "theme_portrait", "types": ["jpg", "jpeg", "png"], "arguments": {}}, "more": []},
             {"id": "theme:screens:loop:portrait", "group": "animated wallpapers", "text": "portrait", "sign": "opens", "columns": ["loop"],
              "children": "spark-shell://files/rows", "pick": {"tool": "theme_loop", "types": ["mp4"], "arguments": {"role": "portrait"}},

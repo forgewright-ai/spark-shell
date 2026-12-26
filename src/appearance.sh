@@ -260,7 +260,7 @@ appearance_screens() {   # -> the rows of the screens and the loops, one JSON ar
           def away($tool; $args): if its then [{name: $tool, arguments: ($args + {path: "none"}), said: "take it away"}] else [] end;
           ([$scr[] | . as $s
               | select(($first != null and $s.name == $first.name and ($s | shows) == $wall) | not)
-              | {id: ("theme:screen:" + $s.name), group: "each screen", text: (named($s.name) + (if $s.tall then " (" + ("portrait" | tr) + ")" else "" end)), columns: [$s | shows]}
+              | {id: ("theme:screen:" + $s.name), group: "each screen", text: named($s.name), columns: [$s | shows]}
                 + (if $s.tall and ($plain | not) then
                        {sign: "opens", children: "spark-shell://files/rows", pick: {tool: "theme_portrait", types: ["jpg", "jpeg", "png"], arguments: {}}, more: ($s | away("theme_portrait"; {}))}
                    elif ($s.tall | not) and ($plain | not) and $first != null and $s.name != $first.name and $lead != "" and (($wides | index($s.name)) as $w | $w == 1 or $w == 2) then
