@@ -1112,9 +1112,9 @@ impl App {
             });
         }
         let margin = self.margin_of(oi, shape);
-        self.apply_tip(oi, shape, margin);
         let s = self.outs[oi].surf.as_mut().unwrap();
         if s.shape == Some(shape) && s.keys == Some(keys) && s.level == Some(level) {
+            self.apply_tip(oi, shape, margin);
             return;
         }
         let l = &s.layer;
@@ -1134,6 +1134,9 @@ impl App {
         s.level = Some(level);
         // the surface keeps showing its last frame until the compositor's configure: then it is drawn again
         l.commit();
+        // the label's surface after the pad's: one made or taken away has sway lay out every surface again, and a
+        // configure sent before the pad's new shape is in has the old shape's size, a drag read from it (2026-12-25)
+        self.apply_tip(oi, shape, margin);
     }
 
     /// The margin a pad's surface along an edge stands off the windows' area by: back over the strip or the bar it
