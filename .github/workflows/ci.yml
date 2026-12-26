@@ -35,9 +35,10 @@ on:
 permissions:
   contents: read
 # a newer push to the same branch or pull request cancels the older run;
-# main keeps every run
+# main keeps every run. A run started by hand is apart: on the commit just
+# pushed it cancelled the push's, whose red "green" then held the merge
 concurrency:
-  group: ci-${{ github.head_ref || github.ref }}
+  group: ci-${{ github.event_name == 'workflow_dispatch' && 'by-hand-' || '' }}${{ github.head_ref || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 # Docker Hub's images through mirror.gcr.io, its pull-through copy: a digest names the same bytes there, and
 # Docker Hub refused GitHub's anonymous pulls with 429 on 2026-12-16, every container job red for hours
