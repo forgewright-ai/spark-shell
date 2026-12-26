@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.242
 
 - Changing the text size keeps the titles of open windows whole.
 - Home or any window moved up into the bar's row covers the minimized
