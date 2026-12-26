@@ -13485,7 +13485,7 @@ grep -q '^NEON_SHA256=ab66d71be751495f679727332a3345597943bd4d7beebca03f5cde04bf
 # screen adds up, so a fetch added with no row on the screen fails here. A download is a curl -fsSL line or a call of the
 # helper fetch_to (v0.236.1). The one line with no address of its own is the helper's curl, matched whole; each call of
 # it names an address, but voice_fetch's, whose callers' addresses are read. A probe (curl -I) and the search
-# server's health check download nothing. The callers are counted, so a new one is seen here
+# server's health check download nothing. The ninth call stages programs from DIALOG_URL before a release moves.
 _fh="    curl -fsSL --proto '=https,file' --proto-redir '=https' --connect-timeout 30 --speed-limit 1024 --speed-time 60 --retry 2 -o \"\$2\" \"\$1\" 2>/dev/null || { rm -f \"\$2\"; return 1; }"
 _fd=$(cat "$REPO"/src/*.sh | grep 'curl -fsSL\|fetch_to "' || :)
 _fvc=$(sed -n '/^voice_fetch()/,/^}/p' "$REPO/src/voice.sh" | grep 'fetch_to "\$2" ' || :)
@@ -13506,8 +13506,8 @@ _fn=$(printf '%s\n' "$_fd" | grep -c . || :); _fc=$(printf '%s\n' "$_fd" | grep 
 _fu=$(printf '%s\n' "$_fd" | grep -v '\$[A-Z_]*_URL' | grep -vxF "$_fh" | grep -vxF "${_fvc:-none}" | grep -c . || :)
 _fhn=$(sed -n '/^fetch_to()/,/^}/p' "$REPO/src/core.sh" | grep -cxF "$_fh" || :)
 [ -z "$_fm" ] && [ "$_fa" = 'DIALOG_URL NEON_URL SEMANTIC_URL VOICE_MODEL_URL VOICE_PUNCT_URL VOICE_REWRITE_URL VOICE_RUNTIME_URL ' ] && [ "$_fu" = 0 ] && [ "$_fhn" = 1 ] && [ -n "$_fvc" ] \
-    && [ "$_fc" = 8 ] && [ "$_fk" = 3 ] \
-    && ok "fetches: every address a download reads has its size on the consent screen (the font, the search model, voice's four files, the release's programs); the one line with no address is fetch_to's curl, https alone, a stall limit and two retries" || bad "a fetch the consent screen does not name" "missing:$_fm | addresses: $_fa| downloads with no named address: $_fu of $_fn | the helper's line: $_fhn | fetch_to calls: $_fc of 8 | curl -fsSL lines: $_fk of 3"
+    && [ "$_fc" = 9 ] && [ "$_fk" = 3 ] \
+    && ok "fetches: every address a download reads has its size on the consent screen (the font, the search model, voice's four files, the release's programs); the one line with no address is fetch_to's curl, https alone, a stall limit and two retries" || bad "a fetch the consent screen does not name" "missing:$_fm | addresses: $_fa| downloads with no named address: $_fu of $_fn | the helper's line: $_fhn | fetch_to calls: $_fc of 9 | curl -fsSL lines: $_fk of 3"
 _fo=$(grep -n '\(^\|[ ;(|&]\)\(wget\|aria2c\) ' "$REPO"/src/*.sh "$REPO/spark-shell" | grep -v 'src/core.sh:[0-9]*:mkdir touch ' || :)
 [ -z "$_fo" ] && ok "fetches: no download goes around curl (no wget, no aria2c), so the check above sees every one" || bad "a download by another program" "$_fo"
 grep -qx 'SEMANTIC_SHA256=2188ac1deca4b77dffefd603c2776a9d76d9d74ec01841392982ebb840b09135' "$SRC" && grep -qx 'SEMANTIC_SIZE=309855456   # bytes, 310 MB' "$SRC" \
