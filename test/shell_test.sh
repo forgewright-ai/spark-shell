@@ -14348,7 +14348,7 @@ done
 [ -z "$_gwb" ] && ok "template/login/window: a black ground only on sway older than 1.10 (1.7, 1.9), numbers compared; 1.10, 1.11, 2.0 and a version not read: the file as it is" || bad "login gray render" "$_gwb"
 gw_render 'sway version 1.9' > /dev/null; cp "$gw_d/window" "$lw_d/gwindow"
 if [ -r /proc/self/comm ]; then   # the pid is checked by /proc/PID/comm, which Linux alone has
-    printf '#!/bin/sh\nwhile :; do sleep 1; done\n' > "$gw_d/swaybg"; chmod +x "$gw_d/swaybg"; mkdir -p "$gw_d/rt"   # a script: its comm is its file's name on every coreutils (a copy of uutils' sleep is not a sleep)
+    printf '#!/bin/sh\ntrap '"'"'kill "$c" 2>/dev/null; exit 0'"'"' TERM\nwhile :; do sleep 1 & c=$!; wait "$c"; done\n' > "$gw_d/swaybg"; chmod +x "$gw_d/swaybg"; mkdir -p "$gw_d/rt"   # a script: its comm is its file's name on every coreutils (a copy of uutils' sleep is not a sleep)
     gw_comm() {   # gw_comm PID NAME -- wait up to 5 s for PID's comm to read NAME (any: anything but sh), then 0; else 1
         _gc=0; while [ "$_gc" -lt 50 ]; do
             _gcn=$(cat "/proc/$1/comm" 2>/dev/null) || _gcn=''
