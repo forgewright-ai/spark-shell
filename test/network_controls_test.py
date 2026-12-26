@@ -451,6 +451,7 @@ class Network(unittest.TestCase):
         with self.provider("firewall") as p:
             p.ask("resources/subscribe", {"uri": self.FIREWALL_URI})
             p.call("firewall_read")
+            self.assert_unread(self.firewall(p))
             self.assertEqual(len(self.pkexec_calls()), 1)
             (self.root / "pkcheck.answer").write_text("0")   # even a pkcheck that says yes now starts nothing
             for _ in range(3):
