@@ -4697,9 +4697,96 @@ class ArchiveJobs(unittest.TestCase):
         self.assertIsNone(proc.poll(), "no signal went")
         self.assertEqual(json.loads((self.jobs / (job + ".json")).read_text())["state"], "running")
         engine.born = read_born   # read again: the same stop works
-        self.assertEqual(engine.stop(str(self.jobs), job)["state"], "stopped")
+        asked = time.monotonic()
+        if engine.stop(str(self.jobs), job)["state"] != "stopped":
+            # still held after STOP_WAIT: "stopped" a while later is a runner whose disk was slow, and is said; "done", or no
+            # end, is a stop that was lost, and stays red (Arch, job 160387966623, 2026-12-25: the log could not tell)
+            while engine.held(str(self.jobs), job) and time.monotonic() - asked < 30:
+                time.sleep(0.05)
+            state = json.loads((self.jobs / (job + ".json")).read_text())["state"]
+            self.assertEqual(state, "stopped", "%.1f s after the stop: a stop that was lost, not a slow one" % (time.monotonic() - asked))
+            print("  ok   a stop answered running: the job was slow to end, stopped %.1f s after" % (time.monotonic() - asked), file=sys.stderr)
         self.assertEqual(proc.wait(timeout=5), 0)
         self.assertEqual(self.leftovers(), [])
+
+    # The job's own program with its handler called while an object is taken down: Python drops an error raised there, so the
+    # stop's own error never comes (2 of 1600 on the box, 2026-12-25, a file object's end), and each write of the record slow
+    DROPS = ("import sys, time, signal; sys.path.insert(0, sys.argv[1]); import archive, archive_job\n"
+             "archive.CHUNK = 64 << 10; archive_job.TELL_EVERY = 0; writes = archive_job.write\n"
+             "def write(*a):\n    time.sleep(0.02); writes(*a)\n"
+             "archive_job.write = write; plain = signal.signal\n"
+             "def dropping(do):\n"
+             "    class Ends:\n"
+             "        def __init__(self, *a): self.a = a\n"
+             "        def __del__(self): do(*self.a)\n"
+             "    def handler(*a): Ends(*a)\n"
+             "    return handler\n"
+             "signal.signal = lambda n, do: plain(n, dropping(do) if callable(do) and n == signal.SIGTERM else do)\n")
+
+    def stopped(self, test, kind, name, args, folder, more="", ready=None):
+        """A job of KIND stopped twice while it works: it ends stopped, and FOLDER holds what it held."""
+        there = sorted(p.name for p in folder.iterdir())
+        job = str(self.cli("new", self.jobs, kind, name)[1])
+        proc = subprocess.Popen([sys.executable, "-I", "-c", self.DROPS + more + "sys.exit(archive_job.main(sys.argv[2:]))", str(REPO / "lib"), "run",
+                                 str(self.jobs), job, kind, *map(str, args)], env=self.env, start_new_session=True, stdin=subprocess.DEVNULL,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.procs.append(proc)
+        record = lambda: json.loads((self.jobs / (job + ".json")).read_text())
+        ready = ready or (lambda: sorted(p.name for p in folder.iterdir()) != there)
+        end = time.monotonic() + 20
+        while time.monotonic() < end and not (record()["state"] == "running" and ready()):
+            time.sleep(0.005)
+        self.assertEqual(record()["state"], "running", "it was at work")
+        asked = time.monotonic()
+        for _ in range(2):   # a person presses twice: the second does no harm
+            self.cli("stop", self.jobs, job)
+        try:
+            proc.wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            pass
+        self.assertEqual(record()["state"], "stopped", "%.1f s after the stop: it was lost" % (time.monotonic() - asked))
+        self.assertEqual(sorted(p.name for p in folder.iterdir()), there, "nothing of it is left")
+        print("  ok   %s: stopped %.1f s after" % (test, time.monotonic() - asked), file=sys.stderr)
+
+    def test_a_stop_whose_error_python_drops_is_taken_by_an_extract(self):
+        path = self.archive(8 << 20)
+        self.stopped("a stop Python drops, an extract", "extract", path.name, (path, self.work), self.work)
+
+    def test_a_stop_whose_error_python_drops_is_taken_by_a_compress(self):
+        (self.root / "in.bin").write_bytes(os.urandom(8 << 20))
+        self.stopped("a stop Python drops, a compress", "compress", "in.zip", (self.work, "in.zip", self.root / "in.bin"), self.work)
+
+    def test_a_stop_whose_error_python_drops_is_taken_before_empty_files_are_put_in_place(self):
+        """Files with nothing in them move no bytes, so no piece looks for the stop: the last look before the place does."""
+        import io, tarfile
+        path = self.work / "empty.tar"
+        with tarfile.open(path, "w") as t:
+            for k in range(300):
+                t.addfile(tarfile.TarInfo("all/%d" % k), io.BytesIO())
+        self.stopped("a stop Python drops, empty files", "extract", path.name, (path, self.work), self.work,
+                     "wrote = archive.write_file\ndef write_file(*a):\n    time.sleep(0.005); return wrote(*a)\narchive.write_file = write_file\n")
+
+    def test_a_stop_whose_error_python_drops_is_taken_by_a_keep(self):
+        folder = self.root / "exhibitions"
+        (folder / "works" / "one").mkdir(parents=True)
+        command = self.root / "command"
+        command.write_text("cd '%s' || exit 1\nmkdir .new; : > '%s'; sleep 60\n" % (folder, self.root / "begun"))
+        self.stopped("a stop Python drops, a keep", "keep", "Dawn", (folder, "dawn", command, "one:100", "two:900"), folder,
+                     ready=lambda: (self.root / "begun").exists())
+
+    def test_a_stop_is_said_though_its_folder_cannot_be_listed_any_more(self):
+        """The folder is swept once after a stop: one that cannot be read then must not take the record's "stopped" with it."""
+        path = self.archive(8 << 20)
+        self.stopped("a stop whose folder cannot be listed", "extract", path.name, (path, self.work), self.work,
+                     "def sweep_partial(d, rec):\n    raise PermissionError(13, 'Permission denied', rec['where'])\narchive_job.sweep_partial = sweep_partial\n")
+
+    def test_a_stop_right_after_the_work_folder_is_made_leaves_none(self):
+        """The folder is there before the job has its name to remove it by: 37 of 1200 stops at that instant left one."""
+        path = self.archive(8 << 20)
+        self.DROPS = self.DROPS.replace("plain(n, dropping(do)", "plain(n, do")
+        self.DROPS = self.DROPS.replace(" if callable(do) and n == signal.SIGTERM else do)", ")")
+        self.stopped("a stop as the work folder is made", "extract", path.name, (path, self.work), self.work,
+                     "make = archive.tempfile.mkdtemp\ndef mkdtemp(**k):\n    made = make(**k); time.sleep(1); return made\narchive.tempfile.mkdtemp = mkdtemp\n")
 
     def test_an_ended_job_is_claimed_once_and_a_running_one_is_not(self):
         job, proc = self.mid_write("a running job is not claimed")

@@ -21,6 +21,9 @@
   app, opens in home's own view.
 - In files, a program shows the kind "program", a shell script
   "script" and a .deb, .rpm or .xbps file "package".
+- Stopping an extract, a compress or the keep of an exhibition always
+  stops it, and leaves nothing behind. Before, a stop was now and then
+  ignored, and the job went on to its end.
 
 ## v0.240
 
