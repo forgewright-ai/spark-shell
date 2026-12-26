@@ -345,3 +345,33 @@ fn the_line_under_the_discovery_switch_is_one_row_right_under_it() {
     let (.., short_under, short_wired) = place("x");
     assert!((wired - under - (short_wired - short_under)).abs() < 1.0, "one row's height: {under} {wired}");
 }
+
+/// On the add page the line under the switch is the switch's own too: right under it, then air, then add by address.
+#[test]
+fn on_the_add_page_the_air_comes_after_the_line_under_the_switch() {
+    let mut a = settings(&[]);
+    let page = spark_dialog::model::rows(
+        &json!({"title": "add a device", "rows": [
+            {"id": "printers:discovery", "sign": "blank", "text": "network discovery", "tool": null, "more": [], "columns": [], "group": "", "row_kind": "switch",
+             "switch": {"on": true, "turn_on": {"name": "printers_discovery_on", "arguments": {}}, "turn_off": {"name": "printers_discovery_off", "arguments": {}}}},
+            {"id": "printers:discovery:before", "sign": "blank", "text": "this computer's name is shown on the network", "tool": null, "more": [], "columns": [], "group": "", "muted": true},
+            {"id": "printers:address", "sign": "blank", "text": "add by address", "tool": {"name": "printers_add", "arguments": {}, "ask": ["address"]}, "more": [], "columns": [], "group": ""},
+            {"id": "printers:find", "sign": "blank", "text": "find printers and scanners", "tool": {"name": "printers_look", "arguments": {}}, "more": [], "columns": [], "group": ""}]})
+        .to_string(),
+    )
+    .unwrap();
+    let q = a.providers.iter().position(|p| p.label == "printers").unwrap();
+    a.view = spark_dialog::app::View::Folder(q, "spark-shell://printers/rows/add".into());
+    a.folder = Some((q, "spark-shell://printers/rows/add".into(), page));
+    let s = scene_of(&mut a);
+    let y = |x: &str| word(&s, x).1;
+    let (switch, under, address, find) = (
+        y("network discovery"),
+        y("this computer's name is shown on the network"),
+        y("add by address"),
+        y("find printers and scanners"),
+    );
+    let pitch = find - address;
+    assert!((under - switch - pitch).abs() < 1.0, "right under the switch: {switch} {under}");
+    assert!(address - under > pitch + 1.0, "air after the line: {under} {address}");
+}

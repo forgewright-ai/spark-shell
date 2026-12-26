@@ -3843,6 +3843,21 @@ impl App {
                 trash = Some(i);
                 continue;
             }
+            // the line right under a switch is the switch's own: the air comes after it (network discovery's, the designer
+            // 2026-12-25), where no group's air does
+            let line = |j: usize| {
+                let q = &rows.rows[j];
+                j > 0
+                    && rows.rows[j - 1].switch.is_some()
+                    && q.tool.is_none()
+                    && q.switch.is_none()
+                    && q.step.is_none()
+                    && q.children.is_none()
+                    && q.page.is_none()
+            };
+            if i > 0 && line(i - 1) && rows.rows[i - 1].group == r.group && shown(&rows.rows[i - 1]) {
+                list.push(Item::Blank);
+            }
             // a group starts under its heading, with air above it, as in a section. Your home's own rows need none:
             // the location line says where they are
             let prev = rows.rows[..i].iter().rev().find(|q| shown(q)).map(|q| q.group.clone());
