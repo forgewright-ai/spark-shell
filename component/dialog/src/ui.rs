@@ -2015,7 +2015,24 @@ fn row_words(row: &crate::model::Row) -> std::borrow::Cow<'_, str> {
     }
 }
 
+/// What the settings list says beside setting LABEL's name: its state, a page of one row's step word or fact, else
+/// its purpose.
+pub fn setting_words_of(app: &App, label: &str) -> String {
+    crate::app::SETTINGS
+        .iter()
+        .find(|s| s.0 == label)
+        .map_or_else(String::new, |s| setting_words(app, s.0, s.2))
+}
+
 pub(crate) fn setting_words(app: &App, label: &str, purpose: &str) -> String {
+    // a page of one row: its step's word (the hint, never the state's word) or its fact's value, in the line's place
+    if let Some((p, r)) = crate::app::SETTINGS.iter().position(|s| s.0 == label).and_then(|i| app.setting_alone(i)) {
+        let row = &app.providers[p].rows.rows[r];
+        return match &row.tool {
+            Some(_) => app.enter_word(row).unwrap_or_default(),
+            None => row.columns.first().cloned().unwrap_or_else(|| row.text.clone()),
+        };
+    }
     let state = if label == "talk" {
         Some(spark_theme::lang::tr(if app.talk == Talk::Off { "off" } else { "click the mic" }))
     } else {

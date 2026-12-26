@@ -25,7 +25,13 @@ files and the settings of the tools it sets up (yours are saved as
 also at boot. On a Mac it sets a terminal profile instead.
 `spark-shell on desktop` makes a login on tty1 start the desktop.
 `spark-shell on login` puts a login screen on tty1 from the next boot.
-`spark-shell quiet boot on` changes how the machine boots.
+`spark-shell quiet boot on` changes how the machine boots: GRUB's two
+lines, "loading operating system" in the system's language, for two
+seconds at the top left, then black until the login screen. It holds
+no name of the system or the machine. Press Esc on the black to see
+the messages; updates at startup show their own progress. A disk check
+can keep the screen black for minutes; leave the computer on. A computer
+with an encrypted disk or a serial console keeps the plain quiet boot.
 
 Each of these says what it will change and asks first. `--dry-run`
 shows every change and changes nothing. `spark-shell off` undoes it
@@ -133,10 +139,22 @@ Where no console opens, press Esc in the first two seconds of the boot
 for GRUB's menu and take the recovery entry under Advanced options, or
 start a rescue system. Then by hand, as root inside the installed one:
 
-    rm /etc/default/grub.d/zz-spark-shell-quiet.cfg
+    rm /etc/default/grub.d/zz-spark-shell-quiet*.cfg
+    rm /etc/grub.d/99_spark_shell_quiet
+    sed -i '/^Theme=spark-shell-quiet$/d' /etc/plymouth/plymouthd.conf
+    update-alternatives --remove default.plymouth \
+        /usr/share/plymouth/themes/spark-shell-quiet/spark-shell-quiet.plymouth
+    update-initramfs -u -k all
     update-grub
     systemctl disable greetd
     systemctl enable getty@tty1
+
+If the start stops, press e at the boot menu, add `plymouth.enable=0`
+to the line that starts with `linux`, then press Ctrl+X to start.
+Where the menu is hidden, press Esc as soon as the first line shows.
+On Debian and Ubuntu, at the `(initramfs)` prompt, `echo "$REASON"`
+says why the start stopped. `spark-shell quiet boot off` leaves the
+plymouth packages installed.
 
 ## Commands
 

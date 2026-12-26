@@ -84,6 +84,9 @@ pub enum Out {
     Cancel,
     /// The frames handed over before `when_drawn` are with the compositor: the window is mapped with them on it.
     Drawn,
+    /// The window entered a screen: the compositor shows it from that screen's next frame (wl_surface.enter). Sway
+    /// sends it when the window is placed, after the client answered its first size, not when it maps.
+    Shown,
     /// The window is gone: closed, or the compositor left.
     Gone,
 }
@@ -759,6 +762,7 @@ impl CompositorHandler for State {
     fn frame(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlSurface, _: u32) {}
 
     fn surface_enter(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlSurface, _: &WlOutput) {
+        (self.send)(Out::Shown);
         (self.send)(Out::Output);
     }
 

@@ -178,7 +178,6 @@ A	1 change · nothing done yet
 2,3	There is no GRUB with update-grub here, so the boot loader stays as it is.
 2,3	There is no console-setup, vconsole.conf or rc.conf here.
 2,3	This Arch has no unified kernel image, so its kernel line is the boot loader's and stays as it is.
-2,3	This Linux boots through grub2-mkconfig, whose boot entries spark-shell does not edit, so the boot stays as it is (Fedora and openSUSE boot quiet already).
 2,3	To upgrade or uninstall, check ownership in your system software manager.
 A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 4	VPN creation finished but its final private state is unconfirmed; inspect its recovery
@@ -334,7 +333,6 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 10	home dialog
 4,10	home did not map; the incomplete launch was stopped
 3	home keeps what you copy, to paste it again later.
-6	home size %s %s Home takes it the next time it opens
 6	home size takes auto, a size from 6 to 40, bigger or smaller
 6	home: calc takes a sum
 6	home: size takes auto, a size from 6 to 40, bigger or smaller
@@ -347,7 +345,6 @@ A:es,2,4	Use a category name of 1 to 40 characters; All apps is reserved
 3	how much of the wallpaper shows through windows.
 3	how you talk to spark: a click on the mic, or off.
 6	idle takes off, or nothing: the idle screen now
-7	install NetworkManager
 6	install takes a gallery name of 40 letters at most
 6	install takes a gallery name: lowercase letters, digits and -
 3	installation changed or ownership unclear. review it in Software.

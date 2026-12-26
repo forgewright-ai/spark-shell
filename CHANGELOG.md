@@ -2,11 +2,64 @@
 
 ## vnext
 
+- Changing the text size keeps the titles of open windows whole.
 - Home or any window moved up into the bar's row covers the minimized
   windows' icons there and takes the clicks. The icons come above the
   windows while you move them, use their list or Super+minus.
 - The minimized windows' icons are always in their own colors. An icon
   with a window waiting wears the count in the accent, from 1.
+
+## v0.241
+
+- Wi-fi with nothing holding its radio has the step set up wi-fi, on
+  Debian alone for now. The row install NetworkManager is gone, and the
+  step needs a typed yes that --yes cannot give. Where there is no
+  step, the page says one fact: not set up from here.
+- Printing with no CUPS has the step set up printing. It adds you to
+  lpadmin, so you add and remove printers without a password. Where
+  there is no step, as on openSUSE, the page says one fact: not set up
+  from here.
+- A new account's desktop types in the system's keyboard layout until
+  you choose one, and a new login screen types in it too.
+- On Arch, the update offers a full system upgrade for the new font,
+  and pacman asks first. Answering no leaves the font for later; the
+  rest of the update goes on.
+- An update never changes what your keys type at a password box: a
+  desktop and a login screen set up before keep us. The login card
+  names the layout it types.
+- No terminal opens at login. Home opens at the first login only.
+- The desktop's packages add the Liberation fonts.
+- On a computer with one account, the login screen asks for its
+  password.
+- Home says what a program or package file is and does not run it; a
+  file with no app set says so. A script, and text whose type has no
+  app, opens in home's own view.
+- In files, a program shows the kind "program", a shell script
+  "script" and a .deb, .rpm or .xbps file "package".
+- Stopping an extract, a compress or the keep of an exhibition always
+  stops it, and leaves nothing behind. Before, a stop was now and then
+  ignored, and the job went on to its end.
+- Home is always at home's size, open or opened again, and a step on
+  home's size shows at once. On home's and the bar's size, a step that
+  lands on auto's size is auto again, and no step goes past 6 or 40.
+
+## v0.240
+
+- `spark-shell quiet boot on` shows GRUB's two lines for two seconds,
+  then black until the login screen, on Debian, Ubuntu, Arch, openSUSE,
+  Fedora and Void.
+- Esc on the black shows the boot messages; startup updates show their
+  progress.
+- A start that fails shows why on the first screen.
+- Quiet boot now works on Arch, openSUSE and Fedora.
+- `spark-shell check` says when the boot screen is not whole or no
+  longer fits.
+- The login screen comes in one step, with no color or pointer before
+  it.
+- A login screen that fails five times leaves a text login on tty1.
+- A down file in Void's login service gives tty1 its text login back.
+- On Void, before you go back to an older release, run
+  `spark-shell off login` and restart.
 
 ## v0.239.1
 

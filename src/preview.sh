@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the preview: a page for each kind of file, a sound and a video played
 # sets: FILES_FULL_PX FILES_KINDS FILES_PAGE_PX FILES_SOUND_T FILES_TEXT_MAX FILES_TOOL_T FILES_WAVE_PX MPV_SAFE
-# reads: PANEL_SEP REPO TMP US WM_NAME
+# reads: OS PANEL_SEP REPO TMP US WM_NAME
 FILES_TEXT_MAX=131072    # a text preview's bytes at most
 FILES_PAGE_PX=1600       # a picture's long side at most
 FILES_FULL_PX=4096       # a zoom's; the dialog decodes 4096 at most
@@ -28,6 +28,20 @@ files_kind() {   # files_kind PATH -> its kind, text or other
     elif command -v file >/dev/null 2>&1 && file -b --mime-type -- "$1" 2>/dev/null | grep -q '^text/'; then echo text
     else echo other; fi
 }
+files_launch() {   # files_launch PATH [--reveal] -- lib/launch.py, the one way home opens a file: what it is decided first (a program or a package refused, a script or text with no app in home's view), the opener only for an app that is here. Its answer in $TMP/open.result, its line in $TMP/open.error; 0 opened or {view}, 2 refused for what it is, 1 nothing opened it
+    rm -f "$TMP/call.aside"
+    _flk=''; [ -n "${2:-}" ] || [ -d "$1" ] || _flk=$(files_kind "$1") || _flk=''   # read on Enter alone
+    python3 -I "$REPO/lib/launch.py" "$OS" "$1" ${2:-} --kind "$_flk" --aside "$TMP/call.aside" > "$TMP/open.result" 2> "$TMP/open.error"
+}
+files_named_kind() {   # files_named_kind NAME -> program or package by the ending (lib/launch.py's lists, files.sh's kindof), else nothing
+    case $(printf '%s' "$1" | tr 'A-Z' 'a-z') in
+        *.run|*.appimage|*.jar|*.desktop|*.exe|*.msi|*.bat|*.lnk|*.com|*.scr|*.cmd|*.pif|*.vbs|*.hta|*.ps1) echo program ;;
+        *.command|*.terminal|*.tool|*.fileloc|*.inetloc|*.scptd) [ "$OS" != Darwin ] || echo program ;;
+        *.deb|*.rpm|*.xbps) echo package ;;
+        *.pkg|*.mpkg) [ "$OS" != Darwin ] || echo package ;;
+    esac
+}
+files_launched_view() { jq -er '.view // empty' "$TMP/open.result" 2>/dev/null; }   # -> the path launch.py gave home's view, false when it opened or said no
 files_tool() { ( files_tool_be here "$@" ); }   # files_tool CMD... -- CMD as files_tool_be starts it, its status and its output this call's
 files_tool_be() {   # files_tool_be here|apart CMD... -- this shell becomes CMD: timed out, idle under FILES_IDLE, and a reader of a file
     # that is anyone's holds nothing of a dialog's: not its two endpoints, not its lifetime descriptor past 9, which sh
@@ -210,7 +224,9 @@ files_page() {   # files_page PATH PAGE [full] -> its page
     mkdir -p "$TMP/pages" || return 1
     _fpb=$TMP/pages/$(printf '%s %s' "$1" "$4" | cksum | cut -d' ' -f1)   # cached by path and time
     : > "$TMP/page.lead"; : > "$TMP/page.json"
-    case $(files_kind "$1") in
+    _fpk=$(files_kind "$1") || _fpk=other
+    [ -z "$(files_named_kind "${1##*/}")" ] || _fpk=other   # a program or a package by its name: never a text to read
+    case $_fpk in
         markdown) files_page_text "$1" markdown "$3" "$_fpb" ;;
         json) files_page_text "$1" json "$3" "$_fpb" ;;
         code) files_page_text "$1" code "$3" "$_fpb" ;;
@@ -220,8 +236,12 @@ files_page() {   # files_page PATH PAGE [full] -> its page
         sound) files_page_media "$1" sound "$_fpb" ;;
         video) files_page_media "$1" video "$_fpb-$_fpx" "$_fpx" ;;
         office) files_page_office "$1" "$_fpb" ;;
-        *) file -b -- "$1" 2>/dev/null | cut -d, -f1 | scrub_text | cut -c1-40 >> "$TMP/page.lead"
-           files_say "this kind of file cannot be viewed: Enter opens it" ;;
+        *) _fpw=$(file -b -- "$1" 2>/dev/null | cut -d, -f1 | scrub_text | cut -c1-40) || _fpw=''
+           printf '%s\n' "$_fpw" >> "$TMP/page.lead"
+           # a program or a package: Enter does not open it (lib/launch.py), so the view says no more. By the name and
+           # the words file(1) gave already: nothing new is read
+           case $(files_named_kind "${1##*/}"):$_fpw in program:*|package:*|*:ELF*|*:PE32*|*:MS-DOS\ executable*|*:Mach-O*|*:Debian\ binary\ package*|*:RPM*) files_say "$(tl 'this kind of file cannot be viewed')" ;;
+               *) files_say "$(tl 'this kind of file cannot be viewed: Enter opens it')" ;; esac ;;
     esac
     printf '%s\n%s\n' "$(files_size "$3")" "$(files_when "$4")" >> "$TMP/page.lead"
     jq -n --arg t "$(printf '%s' "${1##*/}" | scrub_text)" --rawfile f "$TMP/page.lead" --slurpfile k "$TMP/page.json" \

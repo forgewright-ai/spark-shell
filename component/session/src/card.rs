@@ -259,6 +259,18 @@ impl Card {
         }
     }
 
+    /// The keyboard layout at the end of the question's row, where it fits beside the question's words (#502).
+    fn layout(&mut self, asked: &str, layout: &str) {
+        if layout.is_empty() {
+            return;
+        }
+        let said = format!("{} {}", spark_theme::lang::tr("keyboard"), layout);
+        let at = self.cols - INNER - cells(&said) as f64;
+        if at >= INNER + cells(asked) as f64 + GAP {
+            self.text(at, PROMPT, &said, Tone::Muted, false);
+        }
+    }
+
     fn note(&mut self, n: Option<&Note>) {
         match n {
             Some(Note::Wrong(t)) => {
@@ -388,13 +400,18 @@ pub fn login(l: &Login, clock: &str, cols: f64) -> Card {
             c.band(&spark_theme::lang::tr("log in"), clock);
             c.title(&l.name, true, false);
             c.sub(&machine);
-            c.text(INNER, PROMPT, &spark_theme::lang::tr("account name"), Tone::Muted, false);
+            let asks = spark_theme::lang::tr("account name");
+            c.text(INNER, PROMPT, &asks, Tone::Muted, false);
+            c.layout(&asks, &l.keyboard);
         }
         View::Talk => {
             c.band(&spark_theme::lang::tr("log in"), clock);
             c.title(&l.user, false, true);
             c.sub(&machine);
             c.step(&l.step, l.busy.unwrap_or(l.answer.len()), &shown, l.busy.is_some());
+            if let Step::Field { prompt, .. } = &l.step {
+                c.layout(&prompt_said(prompt), &l.keyboard);
+            }
         }
         View::Confirm(p) => {
             let (word, says) = match p {
@@ -614,6 +631,36 @@ mod tests {
         let n = login(&l, "09:41", WIDTH);
         assert!(words(&n).contains(&"account name".to_string()));
         assert_eq!(n.rows, LOGIN_ROWS);
+    }
+
+    #[test]
+    fn the_layout_in_use_stands_beside_the_question() {
+        let mut l = Login::new("void", "Void Linux", Some("ada"));
+        l.keyboard = "br".into();
+        l.turn(Turn::Ask {
+            prompt: "password".into(),
+            shown: false,
+        });
+        let c = login(&l, "09:41", WIDTH);
+        assert_eq!(at(&c, "keyboard br"), Some((WIDTH - INNER - 11.0, PROMPT)), "at the end of the question's row");
+        assert_eq!(at(&c, "password"), Some((INNER, PROMPT)), "the question where it stood");
+        l.another();
+        assert!(
+            words(&login(&l, "09:41", WIDTH)).contains(&"keyboard br".to_string()),
+            "a name typed is in the layout too"
+        );
+        // a card that keeps us names it too (#502): the layout from no environment is us, and the card says so
+        let mut u = Login::new("void", "Void Linux", Some("ada"));
+        u.keyboard = crate::login::layout_said(None, None);
+        u.turn(Turn::Ask {
+            prompt: "password".into(),
+            shown: false,
+        });
+        assert!(words(&login(&u, "09:41", WIDTH)).contains(&"keyboard us".to_string()), "keyboard us named");
+        // a card too narrow for both says the question alone
+        let mut n = Login::new("void", "Void Linux", None);
+        n.keyboard = "us+altgr-intl".into();
+        assert!(!words(&login(&n, "09:41", 20.0)).iter().any(|w| w.starts_with("keyboard")));
     }
 
     #[test]

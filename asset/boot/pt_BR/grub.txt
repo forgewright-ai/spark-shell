@@ -1,0 +1,2 @@
+carregando o sistema operacional
+pressione ESC para o menu de inicialização

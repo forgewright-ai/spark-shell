@@ -213,7 +213,7 @@ files_call_sort() {   # files_call_sort ID TOOL ARGUMENTS -- the folder's order 
     _fsf=$(files_ok "$_fsp" dir) || { provide_refuse "$1" "files: that is not a folder in the folders given"; return 0; }
     files_result "$1" "$(files_order_words "$(files_order_set "$_fsf" "$_fsb")")"
 }
-files_result() {   # files_result ID RECEIPT [UNDO-TOOL UNDO-ARGS-JSON] [open=URI|lit=ROW-ID] -- a step's result: the receipt, its undo, the uri to open or the row to light
+files_result() {   # files_result ID RECEIPT [UNDO-TOOL UNDO-ARGS-JSON] [open=URI|lit=ROW-ID|view=PATH] -- a step's result: the receipt, its undo, the uri to open or the row to light
     _fr=$(jq -cn --arg r "$2" '{receipt: $r}')
     case ${3:-} in files_restore)
         _fvi=$(cat "$TMP/trash.item" 2>/dev/null)
@@ -229,6 +229,7 @@ files_result() {   # files_result ID RECEIPT [UNDO-TOOL UNDO-ARGS-JSON] [open=UR
     case ${5:-} in
         open=*) _fr=$(printf '%s' "$_fr" | jq -c --arg u "${5#open=}" '. + {open: $u}') ;;
         lit=files:?*) _fr=$(printf '%s' "$_fr" | jq -c --arg l "${5#lit=}" '. + {lit: $l}') ;;   # the row of what was made, lit once the folder is read again (v0.194)
+        view=/?*) _fr=$(printf '%s' "$_fr" | jq -c --arg v "${5#view=}" '. + {view: $v}') ;;   # what was made, in home's view
     esac
     rpc_result "$1" "$(printf '%s' "$_fr" | jq -c '{content: [{type: "text", text: tojson}], structuredContent: ., isError: false}')"
     [ -z "$SUBSCRIBED" ] || rpc_note notifications/resources/updated "{\"uri\":\"spark-shell://${sec:-files}/rows\"}"
@@ -245,14 +246,15 @@ files_view_ours() {   # files_view_ours PATH -> 0 when the system's app for this
 }
 files_view_here() { rpc_result "$1" "$(jq -cn --arg p "$2" --arg r "$(tl '%s shown here' "$(printf '%s' "${2##*/}" | scrub_text)")" '{view: $p, receipt: $r} | {content: [{type: "text", text: tojson}], structuredContent: ., isError: false}')"; }   # files_view_here ID PATH -- the dialog shows the file in its view
 files_manager_ok() { [ "$OS" = Darwin ] || { command -v xdg-open >/dev/null 2>&1 && [ -n "$(xdg-mime query default inode/directory 2>/dev/null)" ]; }; }   # a system file manager is configured (Finder on macOS)
-files_open_with() {   # files_open_with ID PATH [--reveal] -- the path through the system's opener (xdg-open, open; a reveal selects it in the file manager)
-    if [ "$OS" != Darwin ]; then
-        command -v xdg-open >/dev/null 2>&1 || { provide_refuse "$1" "$(tl 'nothing on this machine opens that kind of file')"; return 0; }
-        [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || { provide_refuse "$1" "files: opening a file needs the desktop"; return 0; }
-        if { [ -d "$2" ] || [ "${3:-}" = --reveal ]; } && [ -z "$(xdg-mime query default inode/directory 2>/dev/null)" ]; then provide_refuse "$1" "files: no system file manager is configured; folders can still be browsed here"; return 0; fi
+files_open_with() {   # files_open_with ID PATH [--reveal] -- the path through the system's opener (xdg-open, open; a reveal selects it in the file manager); a file is decided first (files_launch): refused, shown here or opened
+    if [ "$OS" != Darwin ] && { [ -d "$2" ] || [ "${3:-}" = --reveal ]; }; then   # a file's own checks are launch.py's
+        command -v xdg-open >/dev/null 2>&1 || { provide_refuse "$1" "$(tl 'nothing on this computer opens that kind of file')"; return 0; }
+        [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || { provide_refuse "$1" "$(tl 'files: opening a file needs the desktop')"; return 0; }
+        if [ -z "$(xdg-mime query default inode/directory 2>/dev/null)" ]; then provide_refuse "$1" "files: no system file manager is configured; folders can still be browsed here"; return 0; fi
     fi
     _before=''; ! wm_session || _before=$(layout_windows_all)
-    if ! python3 -I "$REPO/lib/launch.py" "$OS" "$2" ${3:-} > "$TMP/open.result" 2> "$TMP/open.error"; then provide_refuse "$1" "$(scrub_text < "$TMP/open.error")"; return 0; fi
+    files_launch "$2" ${3:-} || { provide_refuse "$1" "$(scrub_text < "$TMP/open.error")"; return 0; }
+    if _fvw=$(files_launched_view); then files_view_here "$1" "$_fvw"; return 0; fi   # a script, or text with no app of its own
     files_opened "$1" "$_before" "$TMP/open.result"
 }
 provide_files_call() {   # provide_files_call ID TOOL ARGUMENTS -- a step over a path files_ok allows; a write answers with its undo
@@ -330,13 +332,17 @@ files_call_new() {   # files_call_new ID TOOL ARGUMENTS -- a folder, or an empty
     if [ "$2" = files_new_folder ]; then mkdir "$_fn" 2>/dev/null || { provide_refuse "$1" "files: could not make $_fnm"; return 0; }
         files_result "$1" "folder $_fnm made in $(files_home "${_fn%/*}")" files_trash "$(jq -cn --arg p "$_fn" '{path: $p}')"; return 0; fi
     : > "$_fn" 2>/dev/null || { provide_refuse "$1" "files: could not make $_fnm"; return 0; }
-    _fno=''
+    _fno=''; _fnv=''
     if [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || [ "$OS" = Darwin ]; then   # in the app the system assigns: its window is the receipt
         _before=''; ! wm_session || _before=$(layout_windows_all)
-        if python3 -I "$REPO/lib/launch.py" "$OS" "$_fn" > "$TMP/open.result" 2> "$TMP/open.error"; then files_opened "$1" "$_before" "$TMP/open.result"; return 0; fi
-        _fno="; $(scrub_text < "$TMP/open.error")"
+        _fnr=0; files_launch "$_fn" || _fnr=$?
+        if [ "$_fnr" -eq 0 ]; then
+            if _fvw=$(files_launched_view); then _fnv="view=$_fvw"   # empty, so text: home's view when its type has no app
+            else files_opened "$1" "$_before" "$TMP/open.result"; return 0; fi
+        elif [ "$_fnr" -eq 2 ]; then _fnv="lit=files:file:$(files_b64 "$_fn")"   # a program's or a package's name: the making alone is the receipt, its row lit
+        else _fno="; $(scrub_text < "$TMP/open.error")"; fi
     fi
-    files_result "$1" "$_fnm made in $(files_home "${_fn%/*}")$_fno" files_trash "$(jq -cn --arg p "$_fn" '{path: $p}')"
+    files_result "$1" "$_fnm made in $(files_home "${_fn%/*}")$_fno" files_trash "$(jq -cn --arg p "$_fn" '{path: $p}')" "$_fnv"
 }
 files_call_play() {   # files_call_play ID TOOL ARGUMENTS -- a video over the box the dialog gives, or a sound with no window
     _fat=$(printf '%s' "$3" | jq -r '.at // 0 | if type == "number" and . >= 0 and . < 86400 then (. * 10 | floor) / 10 else 0 end')

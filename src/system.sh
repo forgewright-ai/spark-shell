@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the system provider: the machine as the system place shows it (named tools through v0.152)
 # sets: SYSTEM_CHECK SYSTEM_CHECK_FRESH SYSTEM_CHECK_LONGEST SYSTEM_KEEP SYSTEM_SBOM SYSTEM_SPACE SYSTEM_SPACE_FRESH SYSTEM_SPACE_SHOWN SYSTEM_SPACE_WAIT
-# reads: BAR_PROC BAR_SYS LANG_POINT PANEL_SEP PM REPO SBOM_JSON SBOM_SECONDS STATE_DIR TAB TERM_OWN TMP WM_OWN
+# reads: BAR_PROC BAR_SYS LANG_POINT NL PANEL_SEP PM REPO SBOM_JSON SBOM_SECONDS STATE_DIR TAB TERM_OWN TMP WM_OWN
 system_state_names() {   # the section opens (provide, panel): what it kept under tools, its name through v0.152, moves to its name, once; its kept package count goes, a new one is read
     [ ! -d "$STATE_DIR/tools" ] || [ -e "$STATE_DIR/system" ] || mv "$STATE_DIR/tools" "$STATE_DIR/system" 2>/dev/null || :
     [ ! -e "$STATE_DIR/panel/tools.packages" ] || rm -f "$STATE_DIR/panel/tools.packages" 2>/dev/null || :
@@ -695,6 +695,105 @@ system_terminal() {   # system_terminal LINE [THEN] -- LINE in a terminal window
     [ "$_wr" -ne 2 ] || { rm -f "$_tts"; echo "$(tl 'could not open a terminal')"; return 1; }
     [ "$_wr" -eq 0 ] || { echo "$(tl 'the terminal opened no window')"; return 1; }
     : > "$TMP/opened"; echo "$(tl 'opened a terminal: %s' "$1")"
+}
+# A root step a person started from its row (wifi_setup, printers_setup): one tool each, no argument, the step's name a
+# literal of its caller. Its terminal window says what is installed and which service starts, then sudo asks the
+# password; sudo is never run to find something out. The work runs as root in lib/step_root.sh apart from the window:
+# a window closed after the password cuts nothing in half, and one closed before it changes nothing. The window closes
+# by itself when the step ends well, and the page reads the new state; it stays open with the error when not, and the
+# step is kept as failed for its page (step.STEP.failed). A refused password changes nothing and records nothing.
+system_step() {   # system_step STEP PLAN -> one line; PLAN: say<tab>LINE, the words before the password, the first the
+    # step's name; arg<tab>WORD, the root half's arguments; ask<tab>LINE, the line said when no yes is typed: the window
+    # then asks a typed yes after the words, before the password (wi-fi's, the security reviewer's terms); forget<tab>PATH,
+    # a file of this account's the window removes when the step ends well (printing's kept no from CUPS)
+    case $1 in wifi|printing) ;; *) echo "$(tl '%s is not a step' "$1")"; return 1 ;; esac
+    wm_up || { echo "$(tl 'a terminal window needs the desktop')"; return 1; }
+    _tsn=''; _tsa=''; _tsw=''; _tsy=''; _tsf=''
+    while IFS="$TAB" read -r _tsk _tsv; do
+        case $_tsk in
+            ask) _tsy=$_tsv ;;
+            forget) _tsf=$_tsv ;;
+            say) [ -n "$_tsn" ] || _tsn=$_tsv; _tsw="$_tsw${_tsw:+$NL}$_tsv" ;;
+            arg) case $_tsv in ''|-*|*[!A-Za-z0-9._+-]*) echo "$(tl 'could not open a terminal')"; return 1 ;; esac; _tsa="$_tsa $_tsv" ;;
+        esac
+    done < "$2"
+    [ -n "$_tsn" ] || { echo "$(tl 'could not open a terminal')"; return 1; }
+    mkdir_private "$STATE_DIR/system"
+    _tts=$(mktemp "$STATE_DIR/system/run.XXXXXX") || { echo "$(tl 'could not open a terminal')"; return 1; }
+    {
+        printf '#!/bin/sh\nrm -f "$0"\n'
+        printf 'said=%s\n' "$(sh_word "$_tsw")"
+        printf '%s=%s\n' ask "$(sh_word "${_tsy:+$(tl 'type yes to %s: ' "$_tsn")}")" no "$(sh_word "$_tsy")"
+        printf '%s=%s\n' press "$(sh_word "$(tl 'press Enter to close')")" refused "$(sh_word "$(tl 'sudo refused: nothing was changed')")" \
+            stopped "$(sh_word "$(tl 'the step stopped: earlier changes stay')")" root "$(sh_word "$REPO/lib/step_root.sh")" \
+            step "$1" args "$(sh_word "${_tsa# }")" failed "$(sh_word "$STATE_DIR/system/step.$1.failed")" forget "$(sh_word "$_tsf")" logs "$(sh_word "$STATE_DIR/system/step.$1.XXXXXX")"
+        printf 'shown() { while IFS= read -r l; do case $l in\n'
+        step_said "$1" | while IFS="$TAB" read -r _tsk _tsv; do
+            _tsp=${_tsv%%@@*}; _tsq=${_tsv#*@@}; [ "$_tsq" != "$_tsv" ] || _tsq=''
+            printf '%s\n' "    '@$_tsk'|'@$_tsk '*) a=\${l#@$_tsk}; printf '%s%s%s\\n' $(sh_word "$_tsp") \"\${a# }\" $(sh_word "$_tsq") ;;"
+        done
+        cat <<'EOF'
+    @keep) : > "$log.keep" ;;
+    @*) ;;
+    *) printf '%s\n' "$l" ;;
+esac; done; }
+end() { printf '\n%s\n' "$press"; read -r _; exit 1; }
+printf '%s\n\n' "$said"
+if [ -n "$ask" ]; then   # typed on this window's own terminal, before sudo (which may ask nothing): a pipe, --yes or a variable never stands for it
+    [ -t 0 ] || { printf '%s\n' "$no"; end; }
+    printf '%s' "$ask"; IFS= read -r y || y=''   # yes, si with its accent or sim: a person answers in the language they read (src/ask.sh step_yes)
+    case $y in yes|si|sim|"$(printf 's\303\255')") ;; *) printf '\n%s\n' "$no"; end ;; esac
+fi
+s=; [ "$(id -u)" -eq 0 ] || s="sudo -n"
+[ -z "$s" ] || sudo -v || { printf '\n%s\n' "$refused"; end; }
+log=$(mktemp "$logs") || exit 1
+( $s sh "$root" "$step" $args </dev/null >>"$log" 2>&1; echo "$?" > "$log.rc" ) &
+w=$!; n=0
+while :; do
+    e=; kill -0 "$w" 2>/dev/null || e=1
+    m=$(wc -l < "$log"); m=$((m + 0))
+    [ "$m" -le "$n" ] || { sed -n "$((n + 1)),${m}p" "$log" | shown; n=$m; }
+    [ -z "$e" ] || break
+    sleep 0.5
+done
+rc=$(cat "$log.rc" 2>/dev/null) || rc=1
+rm -f "$log" "$log.rc"   # $log.keep: a line the person must read before the window closes (@keep)
+[ "$rc" != 0 ] || { rm -f "$failed" ${forget:+"$forget"}; [ ! -e "$log.keep" ] || { rm -f "$log.keep"; printf '\n%s\n' "$press"; read -r _; }; exit 0; }
+echo "$rc" > "$failed"
+printf '\n%s\n' "$stopped"; end
+EOF
+    } > "$_tts"
+    _wr=0; win_exec "$(term_run_bare "sh $_tts")" || _wr=$?
+    [ "$_wr" -ne 2 ] || { rm -f "$_tts"; echo "$(tl 'could not open a terminal')"; return 1; }
+    [ "$_wr" -eq 0 ] || { echo "$(tl 'the terminal opened no window')"; return 1; }
+    : > "$TMP/opened"; echo "$(tl 'opened a terminal: %s' "$_tsn")"
+}
+sh_word() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }   # sh_word TEXT -> TEXT as one shell word
+step_said() {   # step_said STEP -> KEY<tab>WORDS per key lib/step_root.sh says, @@ where its value goes
+    printf '%s\t%s\n' \
+        bad-argument "$(tl 'the step was given something it does not take: nothing was changed')" \
+        installing "$(tl 'installing %s' @@)" \
+        starting "$(tl 'starting %s' @@)" \
+        no-service "$(tl 'the %s service is missing' @@)" \
+        setting "$(tl '%s already sets unmanaged devices: nothing was changed' @@)" \
+        wired "$(tl 'writing %s: NetworkManager does not manage the wired connections' @@)" \
+        group "$(tl 'the %s group applies at your next login' @@)" \
+        checking "$(tl 'checking the wired connection and name lookup')" \
+        lost-address "$(tl 'lost: the wired address %s' @@)" \
+        lost-route "$(tl 'lost: the default route through %s' @@)" \
+        lost-names "$(tl 'lost: name lookup (%s)' @@)" \
+        undoing "$(tl 'turning NetworkManager off and removing its wired setting')" \
+        back "$(tl 'the network is back as it was: NetworkManager is installed and off')" \
+        back-only "$(tl 'the network is back as it was')" \
+        not-back "$(tl 'the network is not back as it was: check the wired connection')" \
+        checking-wifi "$(tl 'checking that wi-fi is available')" \
+        wifi-unavailable "$(tl 'NetworkManager runs, but wi-fi is not available')" \
+        cups-network "$(tl 'CUPS is set to listen on the network: it is not started')" \
+        checking-cups "$(tl 'checking that CUPS answers')" \
+        cups-silent "$(tl 'CUPS does not answer')" \
+        lpadmin-joined "$(tl 'you are in the lpadmin group: you can add and remove printers without a password')" \
+        lpadmin-failed "$(tl 'you could not be added to the lpadmin group: CUPS stays set up')" \
+        printing-admin-only "$(tl 'CUPS is set up, but only an administrator can add printers on this computer')"
 }
 help_keys() {   # -> SUBJECT<tab>WHAT<tab>ACTIONS[<tab>WORDS], a desktop key a row by its actions' names in the sway config (# action:); home.py help says the keys they have now
     printf '%s\n' \

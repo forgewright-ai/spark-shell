@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- devices: wifi, bluetooth and sound, as their tools answer
 # sets: FIREWALL_RULE WIFI_KEYS_ACL WIFI_KEYS_FOLDER
-# reads: BAR_SYS DISTRO MODE OS REPO ROOT STATE_DIR TAB TMP YES
+# reads: BAR_SYS MODE OS PM REPO ROOT STATE_DIR TAB TMP YES
 panel_lower() { printf '%s\n' "$*" | awk '{ print tolower($0) }'; }   # as awk lowers a list's names, so a name outside ASCII matches its own row
 network_permission_files() {   # fixed source/destination pairs; receipts never supply a root path
     printf '%s\n' \
@@ -305,43 +305,41 @@ wifi_why() {   # -> two lines: why no Wi-Fi service answers this account, and wh
     echo "$(tl 'no wi-fi service is running')"
     echo "$(tl 'start NetworkManager, iwd or wpa_supplicant')"
 }
-wifi_owner() {   # -> the network manager here, or nothing
-    for _cmd in nmcli iwctl wpa_cli NetworkManager iwd wpa_supplicant dhcpcd connmand wicked; do
-        if command -v "$_cmd" >/dev/null 2>&1; then echo "$_cmd"; return; fi
-    done
-    for _file in "$ROOT"/etc/systemd/network/*.network "$ROOT"/usr/lib/systemd/network/*.network; do
-        [ ! -f "$_file" ] || { echo systemd-networkd; return; }
-    done
-    if grep -Eq '^iface[[:space:]]+[^[:space:]]+[[:space:]]+inet[[:space:]]+(dhcp|static)' "$ROOT/etc/network/interfaces" 2>/dev/null; then echo ifupdown; fi
+# Where no wi-fi service answers, the page's one row (the security reviewer's terms, 2026-12-25): what holds the wi-fi
+# interface now decides it, never what is only installed (lib/netowner.py says what holds means). Held by something
+# that is not NetworkManager or iwd: the fact, that manager's name its value. Nothing holds it: the step "set up
+# wi-fi", where the family's file names its package (PKG_WIFI: Debian alone for now, a list later proofs extend), no
+# NetworkManager setting already keeps devices from it, and this account administers the machine; else the fact.
+wifi_holder() { python3 -I "$REPO/lib/netowner.py" wifi "$1" 2>/dev/null || echo unknown; }   # wifi_holder IFACE -> what holds it, or nothing; unknown where it cannot tell
+step_admin() { { [ "$(id -u)" = 0 ] || command -v sudo >/dev/null 2>&1; } && device_admin; }   # this account may ask sudo, said without running it
+wifi_step_state() {   # -> step | admin | family | setting | held NAME
+    _wss=$(wifi_holder "$(wifi_if)")
+    [ -z "$_wss" ] || { echo "held $_wss"; return 0; }
+    [ -n "${PKG_WIFI:-}" ] && [ "$OS" = Linux ] || { echo family; return 0; }
+    [ -z "$(python3 -I "$REPO/lib/netowner.py" unmanaged 2>/dev/null || echo unread)" ] || { echo setting; return 0; }
+    step_admin || { echo admin; return 0; }
+    echo step
 }
-wifi_offer() {
-    [ "$OS" != Darwin ] && [ -z "$(wifi_owner)" ] || return 1
-    case $DISTRO in
-        debian) echo network-manager ;; arch) echo networkmanager ;;
-        void|fedora|opensuse) echo NetworkManager ;; *) return 1 ;;
-    esac
+wifi_holder_short() {   # wifi_holder_short NAME -> NAME as "managed by NAME" says it within 30 letters: a known long name by its short form, else 15 letters
+    case $1 in systemd-networkd) echo networkd ;; *) printf '%s\n' "$1" | cut -c1-15 ;; esac
 }
-wifi_setup() {
-    _package=$(wifi_offer) || { echo "$(tl 'a network manager is already installed')"; return 1; }
-    if [ "$MODE" = dry ]; then echo "$(tl 'would install %s and start its service' "$_package")"; return; fi
-    root_can || { echo "$(tl 'network setup needs administrator rights -- run spark-shell desktop network setup')"; return 1; }
-    pkg_install "$_package" || { echo "$(tl '%s could not be installed' "$_package")"; return 1; }
-    case $(init_shape) in
-        systemd) root_do systemctl enable --now NetworkManager || return 1 ;;
-        runit)
-            for _service in dbus NetworkManager; do
-                [ -d "$ROOT/etc/sv/$_service" ] || { echo "$(tl 'the %s service is missing' "$_service")"; return 1; }
-                root_do mkdir -p "$ROOT/var/service" || return 1
-                [ -e "$ROOT/var/service/$_service" ] || root_do ln -s "$ROOT/etc/sv/$_service" "$ROOT/var/service/$_service" || return 1
-                root_do sv up "$ROOT/var/service/$_service" || return 1
-            done
-            if grep -q '^network:' "$ROOT/etc/group" 2>/dev/null && ! in_group network "$(id -un)"; then
-                root_do usermod -aG network "$(id -un)" || return 1
-                echo "$(tl 'the network group applies at your next login')"
-            fi ;;
-        *) echo "$(tl 'installed -- start NetworkManager with your service manager')"; return 1 ;;
-    esac
-    echo "$(tl 'NetworkManager installed and running')"
+wifi_wired_file() {   # -> yes where anything holds a wired link: the step first keeps NetworkManager off them, never trusting the package's own managed=false
+    python3 -I "$REPO/lib/netowner.py" wired 2>/dev/null | awk -F '\t' '$2 != "" { y = 1 } END { print (y ? "yes" : "no") }'
+}
+wifi_step() {   # the step "set up wi-fi" in its terminal window: a person's, from its row or at a terminal, never a model's or on --yes
+    [ "$(wifi_step_state)" = step ] || { echo "$(tl 'wi-fi is not set up from here on this computer')"; return 1; }
+    _wsw=$(wifi_wired_file); _wsi=$(init_shape)
+    case $_wsi in systemd|runit) ;; *) echo "$(tl 'wi-fi is not set up from here on this computer')"; return 1 ;; esac
+    {
+        printf 'say\t%s\n' "$(tl 'set up wi-fi')" "$(tl 'installs %s' "$PKG_WIFI")" "$(tl 'starts %s now and with the computer' NetworkManager)"
+        [ "$_wsw" != yes ] || printf 'say\t%s\n' "$(tl 'keeps NetworkManager off the wired connections: writes %s' /etc/NetworkManager/conf.d/spark-shell-wired.conf)"
+        # Void's NetworkManager is run by the group network: the step adds you to it (Void is not on the list yet)
+        ! grep -q '^network:' "$ROOT/etc/group" 2>/dev/null || in_group network "$(id -un)" || printf 'say\t%s\n' "$(tl 'adds you to the network group')"
+        printf 'say\t%s\n' "$(tl 'if the wired connection or name lookup is lost, it turns NetworkManager off again')"
+        printf 'arg\t%s\n' "$PM" "$_wsi" "$_wsw" "${NAME_CHECK:-localhost}" $PKG_WIFI   # the packages last, a word each
+        printf 'ask\t%s\n' "$(tl 'wi-fi is not set up without a typed yes')"
+    } > "$TMP/step.plan"
+    system_step wifi "$TMP/step.plan"
 }
 wifi_level() { case $1 in ''|-|*[!0-9-]*|?*-*) echo 0; return ;; esac; _l=$(( ($1 + 100) * 2 )); [ "$_l" -ge 0 ] || _l=0; [ "$_l" -le 100 ] || _l=100; echo $(( (_l + 12) / 25 )); }   # wifi_level DBM -> 0..4
 wifi_strip() { sed 's/\x1b\[[0-9;]*m//g; s/^[ >]*//; s/ *$//'; }   # iwctl's colors and marks off
@@ -665,9 +663,9 @@ layout_network() {
     _network_family=''; _network_show=show
     case ${1:-} in ipv4|ipv6) _network_family=$1; [ "$1" != ipv6 ] || _network_show=show6; shift ;; esac
     case ${1:-} in
-        setup)
-            if [ "$MODE" != dry ] && [ "$YES" != 1 ]; then step_yes "install NetworkManager" || refuse "$(tl 'network setup unchanged -- run it again with --yes')"; fi
-            wifi_setup; return ;;
+        setup)   # the step's own window: its words, a typed yes there, then the password; --yes never stands for it
+            [ "$MODE" != dry ] || { echo "$(tl 'would set up wi-fi in a terminal window')"; return 0; }
+            wifi_step; return ;;
         show) [ "$#" = 2 ] || refuse "$(tl 'network show takes an interface')"; python3 -I "$REPO/lib/network.py" --state "$STATE_DIR/network" "$_network_show" "$2"; return ;;
         address) [ "$#" = 4 ] || refuse "$(tl 'network address: an interface, address/prefix and a gateway or none')"; _nv="$2 address=$3 gateway=$4" ;;
         dns) [ "$#" = 3 ] || refuse "$(tl 'network dns: an interface and servers, comma separated, or auto')"; _nv="$2 servers=$3" ;;
