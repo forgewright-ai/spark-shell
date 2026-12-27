@@ -517,15 +517,15 @@ mod file_words;
 #[test]
 fn files_metadata_and_new_folder_in_spanish() {
     spanish();
-    file_words::metadata("‹ atrás", "imagen", "hoy", "nueva carpeta", "nombre de la carpeta");
+    file_words::metadata("\u{2039} atr\u{e1}s", "imagen", "hoy", "nueva carpeta", "nombre de la carpeta");
 }
 
 #[test]
 fn files_destination_and_conflict_in_spanish() {
     spanish();
     file_words::picker(
-        "mover copy %s here aquí",
-        "copiar 2 archivos aquí",
+        "mover copy %s here aqu\u{ed}",
+        "copiar 2 archivos aqu\u{ed}",
         "carpeta para copy %s here",
         "copy %s here ya existe",
         "reemplazar",
@@ -536,7 +536,7 @@ fn files_destination_and_conflict_in_spanish() {
 fn files_progress_and_receipts_in_spanish() {
     spanish();
     file_words::receipts(
-        "moviendo a la papelera copy %s · 1 de 3",
+        "moviendo a la papelera copy %s \u{b7} 1 de 3",
         "1 de 3 en la papelera, 1 omitido, 1 rechazado: b %s, 1 pendiente: detenido",
         [
             "2 archivos copiados a ~/copy %s",

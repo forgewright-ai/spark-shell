@@ -19,7 +19,7 @@ pub fn metadata(back: &str, kind: &str, day: &str, heading: &str, placeholder: &
     let r = &mut rows.rows[0];
     r.text = "today".into();
     let line = app.selected_line().unwrap();
-    assert!(line.contains(&format!("today · {kind} · 1 KB · {day} 20:44")), "{line}");
+    assert!(line.contains(&format!("today \u{b7} {kind} \u{b7} 1 KB \u{b7} {day} 20:44")), "{line}");
     assert!(terminal(&app).contains(back));
     app.hint_key(HintKey::New);
     assert_eq!(app.subtitle(), heading);

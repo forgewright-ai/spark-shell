@@ -4810,5 +4810,5 @@ fn a_fully_refused_trash_batch_has_no_success_mark_or_undo() {
     assert!(reply.text.starts_with("0 of 3 trashed, 3 refused:"), "{reply:?}");
     assert_eq!(reply.mark, Mark::Refused);
     assert!(!reply.undo);
-    assert!(!screen(&app).join("").contains('✓'));
+    assert!(!screen(&app).join("").contains('\u{2713}'));
 }

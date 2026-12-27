@@ -12415,11 +12415,11 @@ for flang in pt_BR es; do
         "$(fc3 5 files_copy "$fp/move %s" "$fp/today")" "$(fc3 6 files_move "$fp/empty" "$fp/today" 'move %s' replace)" \
         "$(fc2 7 files_new_folder "$fp" name today)" "$(fc2 8 files_rename "$fp/missing" name x)" )
     case $flang in
-        pt_BR) made="pasta today criada em ~/$flang"; renamed='copy renomeado para move %s'; summary='esta pasta · vazio'
-            copied="move %s copiado para ~/$flang/today"; moved="empty movido para ~/$flang/today como move %s, o anterior está na lixeira"
-            exists='arquivos: today já existe'; missing='arquivos: isso não é um arquivo nem uma pasta das pastas dadas' ;;
-        es) made="carpeta today creada en ~/$flang"; renamed='copy renombrado a move %s'; summary='esta carpeta · vacío'
-            copied="move %s copiado a ~/$flang/today"; moved="empty movido a ~/$flang/today como move %s, el anterior está en la papelera"
+        pt_BR) made="pasta today criada em ~/$flang"; renamed='copy renomeado para move %s'; summary=$(printf 'esta pasta \302\267 vazio')
+            copied="move %s copiado para ~/$flang/today"; moved="empty movido para ~/$flang/today como move %s, o anterior $(printf 'est\303\241 na lixeira')"
+            exists=$(printf 'arquivos: today j\303\241 existe'); missing=$(printf 'arquivos: isso n\303\243o \303\251 um arquivo nem uma pasta das pastas dadas') ;;
+        es) made="carpeta today creada en ~/$flang"; renamed='copy renombrado a move %s'; summary=$(printf 'esta carpeta \302\267 vac\303\255o')
+            copied="move %s copiado a ~/$flang/today"; moved="empty movido a ~/$flang/today como move %s, el anterior $(printf 'est\303\241 en la papelera')"
             exists='archivos: today ya existe'; missing='archivos: eso no es un archivo ni una carpeta de las carpetas dadas' ;;
     esac
     [ "$(ans 2 | jq -r '.result.structuredContent.receipt')" = "$made" ] && [ "$(ans 3 | jq -r '.result.structuredContent.receipt')" = "$renamed" ] \
