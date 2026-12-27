@@ -8438,6 +8438,9 @@ msgstr "hoy %s"
 msgid "and %s more"
 msgstr "y %s más"
 
+msgid "web"
+msgstr "web"
+
 msgid "office"
 msgstr "oficina"
 

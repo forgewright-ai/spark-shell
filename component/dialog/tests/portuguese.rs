@@ -332,6 +332,29 @@ fn files_sheet_speaks_portuguese() {
     ]);
 }
 
+#[test]
+fn rename_app_category_in_portuguese() {
+    portuguese();
+    common::rename_app_category("utilit\u{e1}rios");
+}
+
+#[test]
+fn saved_app_categories_in_portuguese() {
+    portuguese();
+    common::saved_app_categories([
+        "web",
+        "utilit\u{e1}rios",
+        "desenvolvimento",
+        "sistema",
+        "escrit\u{f3}rio",
+        "gr\u{e1}ficos",
+        "m\u{ed}dia",
+        "educa\u{e7}\u{e3}o",
+        "jogos",
+        "outros",
+    ]);
+}
+
 /// The apps page (group six): headings, facts and the lit app's actions in the language, no word cut.
 #[test]
 fn apps_page_speaks_portuguese() {
@@ -488,4 +511,18 @@ fn the_map_names_its_workspaces_in_portuguese() {
     let pane: Vec<&str> = said.iter().filter(|(_, x)| *x > 1480.0).map(|(t, _)| t.as_str()).collect();
     assert!(pane.contains(&"espa\u{e7}o de trabalho 1"), "{pane:?}");
     assert!(!pane.iter().any(|t| t.starts_with("workspace")), "{pane:?}");
+}
+
+#[test]
+fn custom_app_categories_keep_their_spelling() {
+    portuguese();
+    let mut a = common::apps_page_app(800., 900.);
+    a.apps.prefs.rename("System", "system").unwrap();
+    a.apps.prefs.rename("Utilities", "Minhas \u{c1}reas").unwrap();
+    a.apps.prefs.rename("Web", "current").unwrap();
+    let said = common::words(&common::frame(&mut a, 800., 900.));
+    for (key, label) in [("system", "system"), ("Minhas \u{c1}reas", "minhas \u{e1}reas"), ("current", "current")] {
+        assert!(said.iter().any(|w| w.0 == label), "{label} in {said:?}");
+        assert!(a.apps.visible(label).iter().any(|entry| a.apps.category_of(entry) == key));
+    }
 }

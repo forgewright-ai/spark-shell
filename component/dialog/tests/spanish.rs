@@ -374,6 +374,29 @@ fn files_sheet_speaks_spanish() {
     ]);
 }
 
+#[test]
+fn rename_app_category_in_spanish() {
+    spanish();
+    common::rename_app_category("utilidades");
+}
+
+#[test]
+fn saved_app_categories_in_spanish() {
+    spanish();
+    common::saved_app_categories([
+        "web",
+        "utilidades",
+        "desarrollo",
+        "sistema",
+        "oficina",
+        "gr\u{e1}ficos",
+        "multimedia",
+        "educaci\u{f3}n",
+        "juegos",
+        "otros",
+    ]);
+}
+
 /// The apps page (group six): headings, facts and the lit app's actions in the language, no word cut.
 #[test]
 fn apps_page_speaks_spanish() {

@@ -59,7 +59,7 @@ impl App {
         let nav = self.apps_navigation();
         // a rename starts from the name as it is, so a letter can be changed (the dialog design notes)
         let prefill = match &action {
-            Action::Rename(name) => Some(name.clone()),
+            Action::Rename(name) => Some(super::preferences::category_input(name)),
             Action::RenameApp(id) => self.apps.entry(id).map(|a| self.apps.label(a).to_owned()),
             _ => None,
         };
@@ -327,8 +327,8 @@ impl App {
         match self.picks().get(self.sel).filter(|_| self.in_list) {
             Some(Item::Apps(line)) => {
                 if let Some(action) = &line.action {
-                    if line.heading {
-                        self.apps_heading(&line.label);
+                    if let Some(group) = &line.group {
+                        self.apps_heading(&group.to_lowercase());
                     } else {
                         self.apps_activate(action.clone());
                     }

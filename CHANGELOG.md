@@ -7,6 +7,8 @@
   its row says so before you try to add it.
 - On Arch, the boot screen can be set up, repaired and removed when
   only root can read `/boot`. If setup fails, run `spark-shell quiet boot on` again.
+- The app menu shows its built-in categories in your language. You can
+  search for them in English or in your language.
 
 ## v0.243.2
 

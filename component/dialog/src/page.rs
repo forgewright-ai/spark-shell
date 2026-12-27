@@ -11,6 +11,8 @@ pub struct Line<A> {
     pub action: Option<A>,
     pub indent: u16,
     pub heading: bool,
+    /// The saved name behind an app category heading, even when a search makes it unselectable.
+    pub group: Option<String>,
     pub title: bool,
     pub muted: bool,
     pub value_muted: bool,
@@ -48,6 +50,7 @@ impl<A> Default for Line<A> {
             action: None,
             indent: 0,
             heading: false,
+            group: None,
             title: false,
             muted: false,
             value_muted: false,

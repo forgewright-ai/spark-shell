@@ -1081,6 +1081,144 @@ pub fn apps_page_app(w: f64, h: f64) -> App {
     a
 }
 
+/// F2 offers the translated built-in or the saved custom name. Accepting it keeps the saved identity.
+pub fn rename_app_category(label: &str) {
+    use spark_dialog::app::HintKey;
+    use spark_dialog::apps::{preferences::Preferences, Action, Page};
+    let mut a = apps_page_app(700., 840.);
+    let path = a.apps.path.clone();
+    let key = "Utilities";
+    let id = "foot.desktop";
+    a.apps.prefs.apps.entry(id.into()).or_default().category = Some(key.into());
+    a.apps.prefs.save(&path).unwrap();
+    // Keep noncanonical whitespace so even a rewrite with identical values is visible.
+    let saved = format!(" {}", std::fs::read_to_string(&path).unwrap());
+    std::fs::write(&path, &saved).unwrap();
+    a.apps.prefs = Preferences::load(&path).unwrap();
+    a.apps_activate(Action::Categories);
+    a.apps_activate(Action::Category(key.into()));
+    for cancel in [true, false] {
+        a.hint_key(HintKey::Rename);
+        assert!(a.name_is_lit());
+        assert_eq!(a.input, label);
+        assert!(a.apps.lines(60, "", None).iter().any(|row| row.value == label));
+        if cancel {
+            a.typed('X');
+            a.escape();
+        } else {
+            a.enter();
+        }
+        assert_eq!(a.apps.page, Page::Category(key.into()));
+        assert_eq!(a.apps.prefs.mappings["Utility"], key);
+        assert_eq!(a.apps.prefs.apps[id].category.as_deref(), Some(key));
+        assert!(a.apps.undo.is_none());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), saved);
+    }
+    a.hint_key(HintKey::Rename);
+    a.set_draft("web");
+    a.enter();
+    assert!(a.apps.form(), "a duplicate keeps the form open");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), saved);
+    a.set_draft("My Tools");
+    a.enter();
+    let prefs = Preferences::load(&path).unwrap();
+    assert_eq!(prefs.mappings["Utility"], "My Tools");
+    assert_eq!(prefs.apps[id].category.as_deref(), Some("My Tools"));
+    assert_eq!(a.subtitle(), "my tools");
+    let rows = |page| a.apps.lines_of(&page, 80, "", 0);
+    assert!(rows(Page::List).iter().any(|r| r.group.as_deref() == Some("My Tools") && r.label == "my tools"));
+    assert!(rows(Page::Details(id.into())).iter().any(|r| r.value == "my tools"));
+    for (page, action) in [
+        (Page::Categories, Action::Category("My Tools".into())),
+        (Page::CategoryPicker(id.into()), Action::SetCategory(id.into(), Some("My Tools".into()))),
+        (Page::Mapping("Utility".into()), Action::Map("Utility".into(), Some("My Tools".into()))),
+    ] {
+        assert!(rows(page).iter().any(|r| r.action.as_ref() == Some(&action) && r.label == "my tools"));
+    }
+    let saved = format!(" {}", std::fs::read_to_string(&path).unwrap());
+    std::fs::write(&path, &saved).unwrap();
+    for cancel in [true, false] {
+        a.hint_key(HintKey::Rename);
+        assert_eq!(a.input, "My Tools");
+        assert!(a.apps.lines(60, "", None).iter().any(|r| r.value == "my tools"));
+        if cancel {
+            a.typed('X');
+            a.escape();
+        } else {
+            a.enter();
+        }
+        assert_eq!(a.apps.page, Page::Category("My Tools".into()));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), saved);
+    }
+    // Deliberately typing the lowercase label is still a real edit.
+    a.hint_key(HintKey::Rename);
+    a.set_draft("my tools");
+    a.enter();
+    let prefs = Preferences::load(&path).unwrap();
+    assert_eq!(prefs.mappings["Utility"], "my tools");
+    assert_eq!(prefs.apps[id].category.as_deref(), Some("my tools"));
+    let _ = std::fs::remove_dir_all(path.parent().unwrap());
+}
+
+/// A saved menu uses desktop category ids, even when its labels are translated.
+pub fn saved_app_categories(names: [&str; 10]) {
+    use spark_dialog::app::Item;
+    use spark_dialog::apps::{preferences::Preferences, Action, Page};
+    let mut a = apps_page_app(640., 840.);
+    let path = a.apps.path.clone();
+    a.apps.prefs.save(&path).unwrap();
+    let saved = std::fs::read(&path).unwrap();
+    a.apps.prefs = Preferences::load(&path).unwrap();
+    let id = "foot.desktop".to_string();
+    let rows = |page| a.apps.lines_of(&page, 80, "", 0);
+    let list = rows(Page::List);
+    assert_eq!(
+        list.iter().filter(|l| l.heading).map(|l| l.label.as_str()).collect::<Vec<_>>(),
+        [names[0], names[1], names[3], names[5]]
+    );
+    let details = rows(Page::Details(id.clone()));
+    assert!(details
+        .iter()
+        .any(|l| l.action == Some(Action::ChooseCategory(id.clone())) && l.value == names[1]));
+    for page in [Page::CategoryPicker(id.clone()), Page::Categories, Page::Mapping("Utility".into())] {
+        let choices = rows(page);
+        let labels: Vec<_> = choices
+            .iter()
+            .filter(|l| matches!(l.action, Some(Action::Category(_) | Action::SetCategory(_, Some(_)) | Action::Map(_, Some(_)))))
+            .map(|l| l.label.as_str())
+            .collect();
+        assert_eq!(labels, names);
+    }
+    for word in ["Utilities", names[1]] {
+        assert!(a.apps.visible(word).iter().any(|app| app.id == id));
+        a.view = spark_dialog::app::View::Home;
+        a.set_draft(word);
+        assert!(a
+            .items()
+            .iter()
+            .any(|it| matches!(it, Item::Apps(l) if l.action == Some(Action::Launch(id.clone())))));
+        a.view = spark_dialog::app::View::Apps;
+        a.set_draft("");
+    }
+    let at = a
+        .picks()
+        .iter()
+        .position(|it| matches!(it, Item::Apps(l) if l.heading && l.label == names[1]))
+        .unwrap();
+    a.in_list = true;
+    a.light(at);
+    a.enter();
+    assert_eq!(a.apps.filter.as_deref(), Some("Utilities"));
+    assert_eq!(a.subtitle(), names[1]);
+    assert_eq!(std::fs::read(&path).unwrap(), saved);
+    a.escape();
+    a.in_list = true;
+    a.light(at);
+    a.hint_key(spark_dialog::app::HintKey::Place(spark_dialog::display::screens::Side::Above));
+    assert_eq!(Preferences::load(&path).unwrap().categories[0], "Utilities");
+    let _ = std::fs::remove_dir_all(path.parent().unwrap());
+}
+
 /// The apps page in the language (group six): its headings, its count, the lit app's actions; no word cut.
 pub fn apps_page_is_said_in_the_language(want: &[&str]) {
     for (w, h) in PAGE_SIZES {

@@ -3341,7 +3341,7 @@ fn f2_renames_a_layout_and_a_category_from_the_name_as_it_is() {
     app.light(n);
     app.hint_key(HintKey::Rename);
     assert!(app.apps.form());
-    assert_eq!(app.input, "Web", "the name as it is");
+    assert_eq!(app.input, "web", "the name shown on the row");
     app.escape();
     app.apps_activate(spark_dialog::apps::Action::Category("Other".into()));
     app.hint_key(HintKey::Rename);
