@@ -105,12 +105,18 @@ def main():
             if args.platform == "Darwin":
                 argv = ["open", "-t", str(args.path)]
             else:
-                app = set_app("text/plain")
-                if not app or runs_file(app[0]):
+                # Generic xdg-mime often calls a blank .md inode/x-empty. Its author may still
+                # have chosen an editor specifically for Markdown.
+                for mime in ("text/markdown", "text/plain"):
+                    app = set_app(mime)
+                    if app and not runs_file(app[0]):
+                        break
+                else:
                     print(tr("no text editor on this computer"), file=sys.stderr)
                     return 1
-                # Keep xdg-open in charge of the association. Its own type query must see plain text too.
+                # Keep xdg-open in charge of the association. Scope the type to this blank note.
                 os.environ["SPARK_EMPTY_MARKDOWN"] = str(args.path)
+                os.environ["SPARK_EMPTY_MARKDOWN_TYPE"] = mime
                 os.environ["PATH"] = str(Path(__file__).resolve().parent / "markdown") + os.pathsep + os.environ["PATH"]
                 what = "terminal" if app[1] else "open"
         if what == "terminal":
@@ -173,7 +179,7 @@ def decide(platform, path, kind):
     if not has_xdg_mime():
         return "view" if text and scriptish else "open"   # nothing to ask: a script to home's view, the rest as before
     app = set_app(mime)
-    # A blank note can already have a Markdown editor. Try plain text only if its type has no usable app.
+    # Keep the detected type when it already has a usable app.
     if blank_note and (app is None or runs_file(app[0])):
         return "edit"
     if app is None:

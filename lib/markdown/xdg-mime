@@ -1,8 +1,8 @@
 #!/bin/sh
-# On sway, xdg-open asks for the type again. Only this blank Markdown file is plain text.
+# On sway, xdg-open asks for the type again. Only this blank note uses the chosen type.
 # All other questions, including which app to use, go to the system.
 if [ "$#" = 3 ] && [ "$1" = query ] && [ "$2" = filetype ] && [ "$3" = "$SPARK_EMPTY_MARKDOWN" ] && [ -f "$3" ] && [ ! -s "$3" ]; then
-    echo text/plain
+    printf '%s\n' "$SPARK_EMPTY_MARKDOWN_TYPE"
     exit 0
 fi
 # A terminal may put other directories first. Remove this directory wherever it stands.

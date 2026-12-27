@@ -781,12 +781,12 @@ class HomeSaysWhatAFileIs(unittest.TestCase):
         self.assertIn("opening a file needs the desktop", got["content"][0]["text"])
         self.assertEqual(self.calls(), [])
 
-    def markdown_default(self, plain):
+    def markdown_default(self, plain, mime="text/markdown"):
         self.text_default("false", mode="delegate")
         b = self.root / "bin"
         apps = self.root / "data" / "applications"
         (apps / "markdown.desktop").write_text("[Desktop Entry]\nType=Application\nExec=reader %f\n")
-        (b / "xdg-mime").write_text('#!/bin/sh\ncase "$2:$3" in filetype:*) echo text/markdown ;; '
+        (b / "xdg-mime").write_text('#!/bin/sh\ncase "$2:$3" in filetype:*) echo ' + mime + ' ;; '
                                     'default:text/markdown) echo markdown.desktop ;; default:text/plain) echo ' + plain + ' ;; esac\n')
         (b / "xdg-open").write_text('#!/bin/sh\nkind=$(xdg-mime query filetype "$1")\n'
                                     'xdg-mime query default "$kind" >> "$XDG_RUNTIME_DIR/calls"\n')
@@ -801,6 +801,12 @@ class HomeSaysWhatAFileIs(unittest.TestCase):
 
     def test_a_blank_note_keeps_the_markdown_app_without_a_plain_text_app(self):
         self.markdown_default("")
+
+    def test_an_empty_file_type_prefers_the_markdown_app_to_plain_text(self):
+        self.markdown_default("read.desktop", "inode/x-empty")
+
+    def test_an_empty_file_type_uses_the_markdown_app_without_plain_text(self):
+        self.markdown_default("", "inode/x-empty")
 
     def empty_markdown_app(self, terminal, mode="stay"):
         self.text_default(terminal, mode=mode)
