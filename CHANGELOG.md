@@ -4,6 +4,8 @@
 
 - Files and Notes show messages and receipts in your language. If every
   file is skipped or refused, the batch no longer reports success.
+- In Files, Ctrl+Z after a copy or move with Replace or Replace All
+  brings back the files that were there.
 
 ## v0.245
 
