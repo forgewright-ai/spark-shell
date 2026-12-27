@@ -69,6 +69,74 @@ class Release(unittest.TestCase):
         self.assertIn("External license: VOICE_REWRITE", rights["pending"])
         self.assertEqual(rights["downloads"]["VOICE_REWRITE"]["license"], "NOASSERTION")
 
+    def test_voice_exports(self):
+        rights = load("rights")
+        nodes = load("installer.cdx")["components"]
+        for group, count, publisher, term in (
+                ("VOICE_MODEL", 1, "k2-fsa/sherpa-onnx", "NGC"),
+                ("VOICE_REWRITE", 4, "csukuangfj2", "NVIDIA Open Model License")):
+            voice = rights["downloads"][group]
+            self.assertEqual(voice["publisher"], publisher)
+            self.assertIn(term, voice["upstream"]["terms"])
+            self.assertEqual(voice["license"], "NOASSERTION")
+            self.assertEqual(voice["redistribution"], "unresolved")
+            self.assertIn("External license: " + group, rights["pending"])
+            exports = [n for n in nodes if n["bom-ref"].startswith("download/" + group + "/")]
+            self.assertEqual(len(exports), count)
+            for n in exports:
+                self.assertNotIn("licenses", n)
+                self.assertEqual(n["publisher"], publisher)
+                self.assertIn(voice["upstream"]["source"], {r["url"] for r in n["externalReferences"]})
+            changed = [dict(row) for row in voice["files"]]
+            changed[0]["sha256"] = "0" * 64
+            with self.assertRaisesRegex(ValueError, "voice export"):
+                release_rights.voice_origin(group, changed)
+        if rights["commit"] != release.BASE:
+            credits = Path("CREDITS.md").read_text()
+            self.assertNotIn("CC-BY-4.0", credits)
+            for voice in ("FastConformer", "Parakeet", "NVIDIA Open Model License", "NGC"):
+                self.assertIn(voice, credits)
+
+    def test_asset_origins(self):
+        from collections import Counter
+        import release_assets
+        files = load("rights")["files"]
+        assets = {p: r for p, r in files.items() if r["kind"] == "asset"}
+        self.assertEqual(Counter(r["originGroup"] for r in assets.values()), {
+            "transition": 384, "wallpaper drawing": 54, "wallpaper fallback": 18, "boot": 17,
+            "mark": 12, "chime": 1, "palette": 16, "pairing": 6, "local setting": 36,
+            "cinematic media": 35, "cinematic setting": 15, "gallery import": 5, "gallery variant": 5})
+        self.assertEqual(Counter(r["license"] for r in assets.values()), {"MIT": 59, "NOASSERTION": 545})
+        self.assertEqual(sum("exhibitionMatch" in r for r in assets.values()), 42)
+        for p, r in assets.items():
+            if r["license"] == "MIT":
+                self.assertEqual(r["noticeSha256"], release_rights.MIT)
+                if p.endswith(".svg"):
+                    self.assertIn("(MIT,", r["declaration"])
+                else:
+                    self.assertEqual(r["blob"], r["upstreamBlob"])
+        transitions = {p: r for p, r in assets.items() if r["originGroup"] == "transition"}
+        self.assertEqual(len(transitions), 384)
+        for name, row in transitions.items():
+            render = row["render"]
+            self.assertEqual(row["license"], "NOASSERTION")
+            self.assertEqual(render["generatorSha256"], files["lib/animation.py"]["sha256"])
+            self.assertEqual(render["paletteSha256"], files[render["palette"]]["sha256"])
+            different = "/flight/" in name and name.split("/")[3] in {
+                "everforest-light", "tokyonight-day", "solarized-light", "selenized-dark", "selenized-light"}
+            self.assertEqual(render["matches"], not different)
+            self.assertEqual(render["sha256"] == row["sha256"], not different)
+            if different:
+                rev = render["redrawCommit"]
+                self.assertEqual(release.run("git", "rev-parse", rev + ":" + name), row["blob"])
+        self.assertIn("Unresolved file terms: asset", load("rights")["pending"])
+        results = {p: r["render"]["sha256"] for p, r in transitions.items()}
+        record = load("rights")["transitionRenders"]
+        release_assets.check_render(record, results)
+        results.popitem()
+        with self.assertRaisesRegex(ValueError, "transition renders"):
+            release_assets.check_render(record, results)
+
     def test_origin_history(self):
         with patch.object(release_rights, "run", return_value="true"):
             with self.assertRaisesRegex(ValueError, "shallow"):

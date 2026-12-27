@@ -40,6 +40,38 @@ The other model files have individual pins. Shallow checkouts or missing
 historical tags stop the inventory. The baseline covers the 288 release
 tags through v0.244. Later release headings must have matching tags.
 
+## Check the origin records
+
+For the two speech recognition downloads, compare each publisher URL and
+digest with the corresponding upstream record. The 80 ms encoder names a
+specific NGC model. The Parakeet conversion shares four documents with the
+upstream model. Neither observation licenses a conversion. Both exports
+stay under review for redistribution. The published voice credits and the
+installer inventory distinguish the upstream terms from the downloaded
+files.
+
+The gallery records in `test/release_origins.json` use Git blob IDs from
+the two named revisions of spark-shell-gallery. Compare the exact paths
+and reverse the two recorded accent edits before comparing their blobs.
+The five gallery-v3 imports retain the MIT notice, as do 54 drawings with
+explicit MIT headers. Exhibition matches establish file identity only.
+
+To check the transition records, run from the same checkout on Linux
+x86_64 with Python 3.12.14, NumPy 2.3.5 and Pillow 13.0.0. Always render
+outside the source tree.
+
+```sh
+out=$(mktemp -d) || exit 1
+python3 lib/animation.py --out "$out"
+python3 -I test/release_assets.py "$out"
+```
+
+The command compares all 384 output digests against the reference render.
+Of these, 364 match the shipped GIFs. For the other 20 the ledger records
+both digests and the earlier flight redraw commit. Check every frame and
+its duration before considering a replacement. The generator, palette
+and resulting artwork still require rights review in both groups.
+
 ## Rebuild the packaged source offline
 
 Check the attestation and manifest before running any code. Use the same

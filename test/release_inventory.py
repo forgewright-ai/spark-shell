@@ -269,7 +269,8 @@ def installer(commit, project, files, fetched, profiles, graphs):
     for path, row in files.items():
         if row["kind"] in {"asset", "installer", "notice", "documentation"} and path != "spark-shell":
             ref = "file/" + path
-            nodes[ref] = component(ref, path, "file", checksum=row["sha256"], license=row["license"], role=row["kind"])
+            nodes[ref] = component(ref, path, "file", checksum=row["sha256"], license=row["license"], role=row["kind"],
+                                   **{k: row[k] for k in ("originGroup", "noticeSha256") if k in row})
     for name, graph in graphs.items():
         ref = "native/" + name
         native = graph["metadata"]["component"]
@@ -281,6 +282,10 @@ def installer(commit, project, files, fetched, profiles, graphs):
                                    checksum=entry.get("sha256"), role="external download", group=group,
                                    **{k: download[k] for k in ("signedTags", "minimum") if k in download})
             nodes[ref]["externalReferences"] = [dict(type="distribution", url=entry["url"])]
+            if "upstream" in download:
+                nodes[ref]["publisher"] = download["publisher"]
+                nodes[ref]["externalReferences"].append(dict(type="documentation", url=download["upstream"]["source"]))
+                nodes[ref]["properties"].append(dict(name="spark-shell:redistribution", value=download["redistribution"]))
             nodes[ref]["scope"] = "optional"
     for profile, groups in profiles.items():
         for group, names in groups.items():
@@ -322,7 +327,7 @@ def build(folder, output, published=None, materials=None):
     output.mkdir()
     archive = output / SOURCE
     run("git", "-c", "tar.umask=0002", "archive", "--format=tar", "--output=" + str(archive), commit)
-    files = source_inventory(archive)
+    files, renders = source_inventory(archive)
     fetched, profiles = downloads(), packages()
     graphs = {}
     local = {tomllib.loads(p.read_text())["package"]["name"] for p in Path("component").glob("*/Cargo.toml")}
@@ -349,7 +354,7 @@ def build(folder, output, published=None, materials=None):
     for name, graph in graphs.items():
         write(output / ("spark-shell-" + name + ".cdx.json"), graph)
     for key, download in fetched.items():
-        if download["license"] == UNKNOWN:
+        if download["license"] == UNKNOWN or download.get("redistribution") == "unresolved":
             reviews.add("External license: " + key)
     for kind in {v["kind"] for v in files.values() if v["license"] == UNKNOWN and v["kind"] != "notice"}:
         reviews.add("Unresolved file terms: " + kind)
@@ -363,7 +368,7 @@ def build(folder, output, published=None, materials=None):
                          glibc="2.36-9+deb12u14", gcc="12.2.0-14+deb12u1", rust="1.99.1", lld="23.1.1")
     write(output / "spark-shell-rights.json", dict(commit=commit, project=project, images=images,
           nativeInputs=native_inputs, materials=extra,
-          files=files, registry=registry, resolutionOnly=resolution_only, builds=builds, downloads=fetched, distroManaged=profiles,
+          files=files, transitionRenders=renders, registry=registry, resolutionOnly=resolution_only, builds=builds, downloads=fetched, distroManaged=profiles,
           source=REPO + "/tree/" + commit, pending=sorted(reviews)))
     products = {f.name: digest(f) for f in sorted(output.iterdir())}
     write(output / "spark-shell-manifest.json", dict(commit=commit, inputs=inputs, products=products))

@@ -6,9 +6,10 @@ import subprocess
 import tarfile
 from pathlib import Path
 
+import release_assets
+
 UNKNOWN = "NOASSERTION"
 BASE = "a4052fc52eaa2dea29c34538f3b7fe5d8ac617c4"
-GALLERY = "4a6f830afb3d1875bdf90af68f6b8ff3a2a27801"
 MIT = "e6b7a3679efbc0203c6797f50a39a1f4e2d52fbeb5a68e7b2961c4a66aed987d"
 GPL = "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
 FONT = "0e84e5f7dd6f05e74a00f2fb828ca43e489d954f5509ff0fa439ea18c0d35fe9"
@@ -98,15 +99,6 @@ def source_inventory(archive):
                        firstRelease=releases.get(blob), license=UNKNOWN, kind="source")
             if path.startswith(("asset/", "gallery/")):
                 row["kind"] = "asset"
-                if path.startswith("gallery/theme/"):
-                    row["upstreamClaim"] = data.splitlines()[0].decode()
-                elif path.startswith(("gallery/core/harbor/", "gallery/core/meadowlark/", "gallery/core/nightswim/")):
-                    row["relatedSource"] = "https://github.com/forgewright-ai/spark-shell-gallery/tree/" + GALLERY
-                    if path[13:] in {"harbor/look.env", "harbor/palette.env", "meadowlark/look.env",
-                                     "nightswim/look.env", "nightswim/nightswim.png"} and base.get(path) == blob:
-                        row.update(upstreamPath="themes/" + path[13:], license="MIT")
-                elif b"(MIT, the repository's license)" in data[:256]:
-                    row.update(license="MIT", evidence="file header")
             elif path.startswith("LICENSE") or path == "NOTICE":
                 row["kind"] = "notice"
             elif path.endswith(".md"):
@@ -124,7 +116,7 @@ def source_inventory(archive):
                     row.update(license="MIT", evidence="v0.244 project declaration")
             result[path] = row
     require(files.keys() == result.keys(), "incomplete source archive")
-    return result
+    return result, release_assets.annotate(result, base, MIT)
 
 
 def packages():
@@ -133,6 +125,31 @@ def packages():
         profiles[f.stem] = {k: v.split() for k, v in re.findall(r"^(PKG_\w+)=(.*)$", f.read_text(), re.M)}
     profiles["brew"] = {"brew": re.findall(r'^brew "([^"]+)"', Path("distro/brewfile").read_text(), re.M)}
     return profiles
+
+
+def voice_origin(group, files):
+    # Bind upstream evidence to the exact publisher URLs and digests. The
+    # upstream terms are not a declaration for the converted ONNX files.
+    if group == "VOICE_MODEL":
+        expected = "44d5702065c48d9ff594bc75e9d7333ef7532c27dbf8b955590e904a5791dd96"
+        publisher = "k2-fsa/sherpa-onnx"
+        upstream = dict(model="stt_en_fastconformer_hybrid_large_streaming_80ms",
+                        evidence="encoder.int8.onnx metadata", catalogVersion="1.20.0",
+                        source="https://api.ngc.nvidia.com/v2/models/nvidia/nemo/stt_en_fastconformer_hybrid_large_streaming_80ms",
+                        sourceSha256="d6b2db733ed3050aae669cf87f8e0663f111afbe687d228bbc043036b3cb9be8",
+                        terms="NGC terms unless another license applies", termsUrl="https://ngc.nvidia.com/legal/terms")
+    else:
+        require(group == "VOICE_REWRITE", "unrecognized voice export")
+        expected = "675b02081f56ff35bec64aea90812063a493878a8c0fa13627459a07cbd4ca8a"
+        publisher = "csukuangfj2"
+        upstream = dict(model="parakeet-unified-en-0.6b",
+                        evidence="matching bias, explainability, privacy and safety documents",
+                        source="https://huggingface.co/nvidia/parakeet-unified-en-0.6b/resolve/d4ac9928f3bf238223ff0779c06b8149bf8ac4e1/README.md",
+                        sourceSha256="31184e8148cca12699f0c13cac335e89f3c5e0566ce50f27174207ea9c293ed5",
+                        terms="NVIDIA Open Model License",
+                        termsUrl="https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/")
+    require(sha(json.dumps(files, sort_keys=True).encode()) == expected, "review changed voice export: " + group)
+    return dict(publisher=publisher, upstream=upstream, redistribution="unresolved", license=UNKNOWN)
 
 
 def downloads():
@@ -187,6 +204,8 @@ def downloads():
                                             notice="https://github.com/microsoft/onnxruntime/blob/v1.28.2/LICENSE",
                                             noticeSha256=ORT, additional="ThirdPartyNotices.txt",
                                             additionalSha256="0e07b95f3a8d6230037707c5c4a2b554d12c4cb67369669ac255635528ffcee2"))
+            if key in {"VOICE_MODEL", "VOICE_REWRITE"}:
+                row.update(voice_origin(key, members))
             if key in evidence:
                 require(evidence[key]["archive"] == members[0]["sha256"], "refresh installed inventory: " + key)
                 installed = evidence[key]["installed"]

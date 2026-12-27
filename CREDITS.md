@@ -47,11 +47,18 @@ repositories; the fonts and the model are pinned to one release.
 - wtype -- https://github.com/atx/wtype -- MIT.
 - sherpa-onnx, the ear's engine -- https://github.com/k2-fsa/sherpa-onnx
   -- Apache-2.0; onnxruntime -- https://onnxruntime.ai -- MIT.
-- The ear's models for English, as sherpa-onnx packages them: a streaming
-  FastConformer for the words as they are said, Parakeet for the line it
-  leaves -- https://huggingface.co/nvidia -- CC-BY-4.0; Edge-Punct-Casing
-  for the punctuation -- https://github.com/frankyoujian/Edge-Punct-Casing
-  -- Apache-2.0.
+- FastConformer, for the words as you speak. The 80 ms English encoder
+  names [the streaming model from `NVIDIA`](https://api.ngc.nvidia.com/v2/models/nvidia/nemo/stt_en_fastconformer_hybrid_large_streaming_80ms).
+  The catalog points to the [NGC terms](https://ngc.nvidia.com/legal/terms)
+  unless another license applies. The [sherpa-onnx conversion](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-streaming-fast-conformer-transducer-en-80ms-int8.tar.bz2)
+  has no confirmed redistribution terms.
+- Parakeet, for the line read again when you stop speaking.
+  [The model card from `NVIDIA`](https://huggingface.co/nvidia/parakeet-unified-en-0.6b/blob/d4ac9928f3bf238223ff0779c06b8149bf8ac4e1/README.md)
+  names the [`NVIDIA Open Model License`](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/).
+  The [English `ONNX` conversion](https://huggingface.co/csukuangfj2/sherpa-onnx-nemo-parakeet-unified-en-0.6b-int8-non-streaming/tree/8c3a10fb13408c7a7054f6898958bf1c64a8d6c7)
+  has no confirmed redistribution terms.
+- Edge-Punct-Casing for punctuation -- https://github.com/frankyoujian/Edge-Punct-Casing
+  -- Apache-2.0 for the upstream project.
 
 ## The fonts
 
