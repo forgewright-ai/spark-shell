@@ -534,8 +534,9 @@ def round_in(palette, binary, evidence):
                 release()
             return (done.stdout + done.stderr).strip()
 
-        def capture(name, ready=None):
-            """A strip can move before the pad is drawn. Keep the very frame the check reads."""
+        def capture(name, ready=None, or_last=False):
+            """A strip can move before the pad is drawn. Keep the very frame the check reads. OR_LAST: where READY never
+            comes, the frame as it is then, for the check to fail with what it saw."""
             nonlocal shots
             shots += 1
             name = "%s-%02d-%s" % (palette, shots, name)
@@ -549,7 +550,7 @@ def round_in(palette, binary, evidence):
             def chunk(kind, data):
                 return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
 
-            img = wait_for(frame, name + " drawn", seconds=5)
+            img = (settle(frame, 5) or ppm(raw)) if or_last else wait_for(frame, name + " drawn", seconds=5)
             w, h, pixels = img
             rows = b"".join(b"\0" + pixels[i:i + 3 * w] for i in range(0, len(pixels), 3 * w))
             header = struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)
@@ -1201,7 +1202,13 @@ def round_in(palette, binary, evidence):
         def titled_row(pic):
             return [r for r in runs(pic, top + titled - 3, body, 6) if r[1] >= 2 * SLOT]
 
-        img = capture("titles", titled_row)
+        def titled_at_rest(pic):
+            # the pad says the keyboard is back before it draws so: until then its edge is the accent and the slot
+            # picked (a touch run, 2026-12-27: 457 px at 731, the row without its edge). One that keeps it fails below
+            box = [(r[0], top, titled_w, titled) for r in titled_row(pic) if abs(r[1] - titled_w) <= 1]
+            return bool(box) and not edge_off(pic, box[0], lit)
+
+        img = capture("titles", titled_at_rest, or_last=True)
         row = titled_row(img)
         ok(len(row) == 1 and abs(row[0][1] - titled_w) <= 1, "the grip's room, two titled slots of %d px and hide's, %d px wide" % (SLOT, titled_w),
            runs(img, top + titled - 3, body, 6)[:6])
