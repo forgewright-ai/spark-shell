@@ -4,6 +4,9 @@
 
 - On Arch, the boot screen can be set up, repaired and removed when
   only root can read `/boot`. If setup fails, run `spark-shell quiet boot on` again.
+
+## v0.243.2
+
 - `spark-shell on` in a second account keeps the boot screen, and
   `spark-shell off` keeps the console colors another account set at boot.
 - An update keeps your shell startup file and repairs the desktop
