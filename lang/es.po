@@ -2027,9 +2027,6 @@ msgstr "swaymsg workspace number N va a uno"
 msgid "Nothing to do"
 msgstr "nada que hacer"
 
-msgid "spark-shell: sudo refused. Nothing was changed."
-msgstr "spark-shell: sudo rechazado. No se cambió nada."
-
 msgid "idle takes off, or nothing: the idle screen now"
 msgstr "idle admite off o nada: la pantalla de inactividad ahora"
 
@@ -8354,12 +8351,6 @@ msgstr "spark-shell update: %s cambió en origin: la copia de aquí se queda"
 msgid "spark-shell update: %s, signed by %s (was %s)%s"
 msgstr "spark-shell update: %s, firmado por %s (era %s)%s"
 
-msgid "spark-shell update: %s missing -- run spark-shell on desktop"
-msgstr "spark-shell update: falta %s -- ejecuta spark-shell on desktop"
-
-msgid "spark-shell update: %s missing -- run spark-shell on"
-msgstr "spark-shell update: falta %s -- ejecuta spark-shell on"
-
 msgid "spark-shell update: at %s, the newest release%s"
 msgstr "spark-shell update: en %s, la versión más reciente%s"
 
@@ -10552,9 +10543,6 @@ msgstr "spark-shell: en %s, firmada por %s"
 
 msgid "spark-shell: %s is signed, but its release is not published yet: %s"
 msgstr "spark-shell: %s está firmada, pero su versión aún no está publicada: %s"
-
-msgid "spark-shell: could not move the clone to %s: %s"
-msgstr "spark-shell: no se pudo mover el clon a %s: %s"
 
 msgid "spark-shell: moved to %s, signed by %s"
 msgstr "spark-shell: movido a %s, firmada por %s"
