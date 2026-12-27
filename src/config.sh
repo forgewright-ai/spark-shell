@@ -121,6 +121,8 @@ config_show_names() {   # a config from before #a5-cascade part b names the thre
 }
 config_pad_place() { [ "$WINPAD_PLACE" = bar ] || winpad_place_ok "$WINPAD_PLACE" || { echo "spark-shell: WINPAD_PLACE=$WINPAD_PLACE in $CONFIG: bar, or top, bottom, left or right and center, start, end or pixels along that edge (bottom center), or free X Y" >&2; exit 1; }; }
 config_chose() {   # config_chose KEY -- this account chose KEY: its line in the config, or this run's screen (plan_take). One that never chose leaves the computer's login screen and quiet login and boot as they are (#513)
+    # load_env skips an empty value. Only a yes or no here is a choice about the shared screen.
+    if [ "$1" = BOOT_SCREEN ]; then grep -Eq '^BOOT_SCREEN=(yes|no|"yes"|"no")[[:space:]]*$' "$CONFIG" 2>/dev/null; return; fi
     grep -q "^$1=" "$CONFIG" 2>/dev/null && return 0
     case $1 in LOGIN) _ccr=3 ;; QUIET_LOGIN|QUIET_BOOT) _ccr=4 ;; *) return 1 ;; esac
     grep -qs "^$_ccr " "$TMP/plan.rows"

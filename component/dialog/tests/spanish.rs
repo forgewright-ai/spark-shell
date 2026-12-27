@@ -337,7 +337,6 @@ fn every_place_of_home_keeps_a_space_after_its_name() {
     common::home_names_keep_a_space();
 }
 
-/// Home's search says a found setting's page and "N more" in Spanish.
 #[test]
 fn home_ranks_names_with_or_without_accents_in_spanish() {
     spanish();
@@ -352,6 +351,7 @@ fn home_finds_settings_without_accents_in_spanish() {
     common::home_settings_accent("configuracion");
 }
 
+/// Home's search says a found setting's page and "N more" in Spanish.
 #[test]
 fn home_search_speaks_spanish() {
     spanish();

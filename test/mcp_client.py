@@ -156,8 +156,10 @@ def walk_controls(test, provider, section, page=None, typed=None):
             test.fail('%s: %s is a control the walk cannot set: %s' % (section, rid, row))
         said = provider.call(name, **arguments)
         refused = bool(said.get('isError') or 'error' in said)   # a tool's own refusal, or the call's arguments refused
-        after = next((r for r in read() if r['id'] == rid), None)
-        test.assertIsNotNone(after, '%s: %s left the page after %s %s' % (section, rid, name, arguments))
+        now = read()
+        after = next((r for r in now if r['id'] == rid), None)
+        test.assertIsNotNone(after, '%s: %s left the page after %s %s; it said %s, the page has %s' % (
+            section, rid, name, arguments, said, [(r['id'], r.get('text'), r.get('columns')) for r in now][:6]))
         if row.get('muted'):
             test.assertTrue(refused, '%s: %s is muted, yet %s %s was taken: %s' % (section, rid, name, arguments, said))
             test.assertEqual(look(after), look(row), '%s: %s is muted, yet it changed' % (section, rid))
