@@ -126,7 +126,7 @@ plan_screen() {   # the rows, then a number to change one or Enter to go on; EOF
     plan_rows
     while :; do
         printf '\n%s' "$(tl 'A number and Enter changes its row; Enter alone goes on: ')"
-        if ! IFS= read -r _pa; then echo; echo "$(tl 'spark-shell: nothing was changed.')"; exit 1; fi
+        if ! IFS= read -r _pa; then echo; setup_cancel; fi
         case $_pa in
             '') return 0 ;;
             1) echo "$(tl 'the terminal is always set up')" ;;

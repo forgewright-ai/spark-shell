@@ -572,7 +572,6 @@ A	loading…
 3	spark-shell: %s files updated for the new palette.
 3	spark-shell: nothing was changed.
 3,4	spark-shell: package installation failed; setup stopped before changing shell or desktop files.
-3	spark-shell: sudo refused. Nothing was changed.
 10	spark-shell: the clone has changes of its own: %s
 10	spark-shell: the clone has commits of its own: %s
 3	spark-shell: the desktop did not start.

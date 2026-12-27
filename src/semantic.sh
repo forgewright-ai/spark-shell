@@ -160,7 +160,14 @@ cmd_dialog() {   # cmd_dialog [SECTION|about|chat] -- home, its conversation, or
     if [ -n "${SPARK_SHELL_DIALOG:-}" ]; then
         [ -x "$_db" ] || refuse_in dialog "SPARK_SHELL_DIALOG is not executable"
     else
-        dialog_ok || refuse_in dialog "the dialog is not installed, or not the release's -- spark-shell on"
+        if ! dialog_ok; then
+            _reason="spark-dialog: $(tl 'not available')"
+            if [ -x "$_db" ] && [ -n "${_dw:-}" ]; then _reason=$(tl 'out of date:%s' ' spark-dialog'); fi
+            _reason="$_reason -- spark-shell update"
+            # The key has no terminal to keep a refusal on screen.
+            [ "$_dwin" != own ] || notify_send --critical x-spark-shell.home "$(tl 'could not open %s' "$(tl 'home')")" "$_reason"
+            refuse_in dialog "$_reason"
+        fi
     fi
     case $REPO in *[[:space:]]*) refuse_in dialog "the clone's path holds a space, and a provider is argv words: move it ($REPO)" ;; esac
     set --
