@@ -212,14 +212,15 @@ pub struct GridBody {
 }
 
 /// How a list was last scrolled: which list it is, how far in pixels, and what that came of: the app's own count
-/// of lines, the row lit, the box's height. A list keeps its place from frame to frame by it, so a drag moves the
-/// list freely and the lit row is brought into view only when it changes.
+/// of lines, the row lit, the box's width and height. A list keeps its place from frame to frame by it, so a drag moves the
+/// list freely until the selection or the box changes.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Scrolled {
     pub key: String,
     pub off: f64,
     pub lines: usize,
     pub lit: Option<usize>,
+    pub width: f64,
     pub view: f64,
 }
 
@@ -5552,11 +5553,12 @@ mod tests {
             off: 60.0,
             lines: 0,
             lit: Some(1),
+            width: 600.0,
             view: 150.0,
         };
-        assert_eq!(scrolled(&m, &rows, Some(2), 150.0, 0, Some(&was)), 60.0);
+        assert_eq!(scrolled(&m, &rows, Some(2), 600.0, 150.0, 0, Some(&was)), 60.0);
         // a lit row out of view still brings the list to it
-        let off = scrolled(&m, &rows, Some(4), 150.0, 0, Some(&was));
+        let off = scrolled(&m, &rows, Some(4), 600.0, 150.0, 0, Some(&was));
         assert!(off > 60.0 && 256.0 <= off + 150.0, "the last row in view: {off}");
     }
 

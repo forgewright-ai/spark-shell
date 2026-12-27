@@ -161,14 +161,22 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
         ..area
     };
     let view = area.bottom - area.top;
-    let off = scrolled(&m, rows, lit, view, lines, pen.was.iter().find(|w| w.key == key));
+    let width = area.right - area.left;
+    let off = scrolled(&m, rows, lit, width, view, lines, pen.was.iter().find(|w| w.key == key));
     pen.lists.push(ListBox {
         x: area.from,
         y: area.top,
         w: area.to - area.from,
         h: view,
         most: (total - view).max(0.0),
-        at: Scrolled { key, off, lines, lit, view },
+        at: Scrolled {
+            key,
+            off,
+            lines,
+            lit,
+            width,
+            view,
+        },
     });
     pen.steps.push(Step::Clip {
         x: area.from,
@@ -1092,14 +1100,17 @@ fn shown_boxed(pen: &mut Pen, c: &Placed, picture: Option<&(String, Option<u32>)
 }
 
 /// How far a list is scrolled. It keeps the place it had in the frame before (a drag moves it there), moved by
-/// what the app's own count of lines changed. When the lit row changes, or the box's height, the lit row is brought
+/// what the app's own count of lines changed. When the lit row changes or its box resizes, the lit row is brought
 /// into view: with the heading over it where both fit, and with a part of the next row under it, which says
 /// the list goes on. A list drawn for the first time starts from the app's count of lines.
-pub(super) fn scrolled(m: &super::Metrics, rows: &[Row], lit: Option<usize>, view: f64, lines: usize, was: Option<&Scrolled>) -> f64 {
+pub(super) fn scrolled(m: &super::Metrics, rows: &[Row], lit: Option<usize>, width: f64, view: f64, lines: usize, was: Option<&Scrolled>) -> f64 {
     let total: f64 = rows.iter().map(|r| r.h).sum();
     let most = (total - view).max(0.0);
     let (mut off, seek) = match was {
-        Some(w) => (w.off + (lines as f64 - w.lines as f64) * m.ch, w.lit != lit || w.view != view),
+        Some(w) => (
+            w.off + (lines as f64 - w.lines as f64) * m.ch,
+            w.lit != lit || w.width != width || w.view != view,
+        ),
         None => (lines as f64 * m.ch, true),
     };
     off = off.clamp(0.0, most);

@@ -4338,3 +4338,40 @@ fn file_names_use_the_room_before_the_size_and_day() {
     assert!(x + name.len() as f64 * M.cw < word(&s, "8 B").0);
     assert!(word(&s, "8 B").0 < word(&s, "today").0);
 }
+
+#[test]
+fn a_width_change_keeps_the_whole_selected_filename_in_view() {
+    let mut a = files();
+    let name = format!("{}.txt", "x".repeat(251));
+    let rows = &mut a.folder.as_mut().unwrap().2.rows;
+    let mut file = rows[2].clone();
+    rows.truncate(2);
+    for i in 2..26 {
+        file.id = format!("files:file:{i}");
+        file.text = if i == 16 { name.clone() } else { format!("{i}.txt") };
+        rows.push(file.clone());
+    }
+    a.light(16);
+    let mut frame = |width, was: &[scene::Scrolled]| {
+        a.size = size(&a, &M, width, 600.);
+        build(&a, &nord(), &M, width, 600., was)
+    };
+    let check = |s: &Scene| {
+        let lines: Vec<_> = words(s).into_iter().filter(|t| t.4 && t.3 == Size::Main && t.1 == 76.).collect();
+        assert_eq!(lines.iter().map(|t| t.0.as_str()).collect::<String>(), name, "{:?}", s.lists[0]);
+        let last = lines.last().unwrap();
+        assert_eq!(s.hit(last.1 + 4., last.2 + 5.), Some(&Target::Pick(16)));
+        lines.len()
+    };
+    let wide = frame(1024., &[]);
+    let before = check(&wide);
+    assert!(wide.lists[0].at.off > 0.);
+    let narrow = frame(420., std::slice::from_ref(&wide.lists[0].at));
+    assert_eq!(wide.lists[0].h, narrow.lists[0].h);
+    assert!(check(&narrow) > before);
+    let again = frame(1024., std::slice::from_ref(&narrow.lists[0].at));
+    assert_eq!(check(&again), before);
+    let mut dragged = again.lists[0].at.clone();
+    dragged.off = 20.;
+    assert_eq!(frame(1024., &[dragged]).lists[0].at.off, 20.);
+}
