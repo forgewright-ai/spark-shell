@@ -12413,7 +12413,8 @@ for op in copy move; do
     printf source > "$before"; printf destination > "$after"
     mcp2 "$(fc3 2 "files_$op" "$before" "$F2R/kept" '' replace)"
     undo=$(undo_put 2)
-    [ "$(cat "$after")" = source ] && [ "$(cat "$TR/files/$op.txt.2")" = destination ] && { [ "$op" = copy ] || [ ! -e "$before" ]; } \
+    installed=$(cat "$after")
+    [ "$installed" = source ] && [ "$(cat "$TR/files/$op.txt.2")" = destination ] && { [ "$op" = copy ] || [ ! -e "$before" ]; } \
         && mcp2 "$undo" && ans 3 | jq -e '.result.isError == false and (.result.structuredContent.receipt | endswith(" is back"))' >/dev/null \
         && [ "$(cat "$before")" = source ] && [ "$(cat "$after")" = destination ] && [ "$(cat "$TR/files/$op.txt")" = older ] && [ ! -e "$TR/files/$op.txt.2" ] \
         && ok "files: undo $op with replace restores the exact destination and keeps the older Trash entry" || bad "undo $op with replace" "$undo $(ans 3)"
