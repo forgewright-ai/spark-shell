@@ -12405,6 +12405,31 @@ ans 16 | jq -e '[.result.tools[] | select(.name == "files_copy" or .name == "fil
     && [ "$(ans 17 | jq -r '.result.structuredContent.receipt')" = 'notes.md is deleted for good' ] && [ "$(ans 18 | jq -r '.result.structuredContent.receipt')" = 'plan.md is deleted for good' ] && [ ! -e "$TR/files/notes.md" ] && [ ! -e "$TR/files/plan.md" ] \
     && ok "provide files: copy and move list name and there in their schema, neither required, there one of keep and replace (files v0)" || bad "files schema there" "$(ans 16 | jq -c '[.result.tools[] | select(.name == "files_copy" or .name == "files_move") | .inputSchema]') $(ans 17) $(ans 18)"
 rm -rf "$F2/inbox" "$F2/kept"
+# Localize what Files says at the source. Names that look like messages or formats stay literal.
+for flang in pt_BR es; do
+    fp=$F2R/$flang
+    mkdir -p "$fp"; printf one > "$fp/copy"; printf two > "$fp/empty"
+    ( export SPARK_LANG="$flang"
+      mcp2 "$(fc2 2 files_new_folder "$fp" name today)" "$(fc2 3 files_rename "$fp/copy" name 'move %s')" \
+        "$(rq 4 resources/read "$(jq -cn --arg u "$(uri "$fp/today")" '{uri:$u}')")" \
+        "$(fc3 5 files_copy "$fp/move %s" "$fp/today")" "$(fc3 6 files_move "$fp/empty" "$fp/today" 'move %s' replace)" \
+        "$(fc2 7 files_new_folder "$fp" name today)" "$(fc2 8 files_rename "$fp/missing" name x)" )
+    case $flang in
+        pt_BR) made="pasta today criada em ~/$flang"; renamed='copy renomeado para move %s'; summary='esta pasta · vazio'
+            copied="move %s copiado para ~/$flang/today"; moved="empty movido para ~/$flang/today como move %s, o anterior está na lixeira"
+            exists='arquivos: today já existe'; missing='arquivos: isso não é um arquivo nem uma pasta das pastas dadas' ;;
+        es) made="carpeta today creada en ~/$flang"; renamed='copy renombrado a move %s'; summary='esta carpeta · vacío'
+            copied="move %s copiado a ~/$flang/today"; moved="empty movido a ~/$flang/today como move %s, el anterior está en la papelera"
+            exists='archivos: today ya existe'; missing='archivos: eso no es un archivo ni una carpeta de las carpetas dadas' ;;
+    esac
+    [ "$(ans 2 | jq -r '.result.structuredContent.receipt')" = "$made" ] && [ "$(ans 3 | jq -r '.result.structuredContent.receipt')" = "$renamed" ] \
+        && [ "$(ans 4 | jq -r '.result.contents[0].text | fromjson | .rows[-1].text')" = "$summary" ] \
+        && [ "$(ans 5 | jq -r '.result.structuredContent.receipt')" = "$copied" ] && [ "$(ans 6 | jq -r '.result.structuredContent.receipt')" = "$moved" ] \
+        && [ "$(ans 7 | jq -r '.result.content[0].text')" = "$exists" ] && [ "$(ans 8 | jq -r '.result.content[0].text')" = "$missing" ] \
+        && [ "$(cat "$fp/today/move %s")" = two ] && [ "$(cat "$fp/move %s")" = one ] \
+        && ok "files: $flang receipts, empty folder and refusals keep literal names" || bad "files language $flang" "$(for i in 2 3 4 5 6 7 8; do ans "$i" | jq -r '.result.content[0].text // .result.contents[0].text'; done)"
+    rm -rf "$fp"
+done
 mcp2 "$(call 2 files_find '{"words":"invoice"}')" "$(call 3 files_find '{"words":"INV txt"}')" "$(call 4 files_say '{"words":"invoice text"}')" "$(call 5 files_say '{"words":"nothing like it"}')" "$(call 6 files_find '{"words":"  "}')" \
     "$(rq 7 resources/read "$(jq -cn --arg u "spark-shell://files/rows/find/$(printf 'invoice' | base64 | tr -d '\n=' | tr '+/' '-_')" '{uri: $u}')")"
 [ "$(ans 2 | jq -c '.result.structuredContent | del(.undo.arguments.expected)')" = "{\"receipt\":\"2 named invoice\",\"open\":\"spark-shell://files/rows/find/$(printf 'invoice' | base64 | tr -d '\n=' | tr '+/' '-_')\"}" ] \

@@ -2494,7 +2494,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 .get(*i)
                 .map(|p| (one, plain(&p.label, spark_theme::lang::tr("this computer, spark-shell").to_string()))),
             // the row that lands a step in the folder shown
-            Item::Here => app.picking.as_ref().map(|pk| (one, plain(&pk.what, String::new()))),
+            Item::Here => app.picking.as_ref().map(|pk| (one, plain(&pk.here(), String::new()))),
             Item::Title(t) => Some((m.px(28.0), K::Words(t.clone(), Size::Main, false, false))),
             // (a question's note is set in by two spaces in the grid: here it stands on the rows' own column)
             Item::Text(t, muted) => {
@@ -4506,12 +4506,6 @@ fn file_facts(app: &App, m: &Metrics, a: &files::Actions, room: f64) -> Vec<(&'s
                 .unwrap_or_default()
         };
         let (kind, size, when) = (wide.first().cloned().unwrap_or_default(), or(1, 0), or(2, 1));
-        let kind = spark_theme::lang::tr(&kind);
-        // the provider's "today 20:35" in the language, as the list's own "today" is (group six, L9)
-        let when = match when.split_once(' ') {
-            Some((day @ ("today" | "yesterday"), at)) => spark_theme::lang::trf(&format!("{day} %s"), at),
-            _ => when,
-        };
         // what its page says of it and its row does not: a picture's size, how many pages, a sound's length. A
         // path is where it is, which the list says
         let said = |f: &String| f.contains('/') || [&kind, &size, &when].into_iter().chain(r.columns.iter()).any(|v| v.eq_ignore_ascii_case(f));

@@ -205,7 +205,7 @@ impl App {
             return false;
         }
         let Some(actions) = self.files_actions_of(row) else {
-            self.refuse(NOT_COME);
+            self.refuse(&spark_theme::lang::tr(NOT_COME));
             return true;
         };
         if !self.files.offers(&actions, &self.cfg.keys) {
@@ -562,7 +562,7 @@ impl App {
                 };
                 if !self.files_form(step) {
                     self.files_to_list();
-                    self.refuse(&format!("{} is not offered here now", words));
+                    self.refuse(&spark_theme::lang::trf("%s is not offered here now", &words));
                 }
             }
             Action::Check(id) => {
@@ -772,11 +772,14 @@ impl App {
         let shown = self.picks();
         let on_list = |id: &str| shown.iter().any(|it| self.row_ref(it).is_some_and(|r| r.id == id));
         let hidden = self.files_checked_rows(rows).iter().filter(|r| !on_list(&r.id)).count();
-        match hidden {
-            0 => return false,
-            1 => self.refuse("1 selected row is hidden: Esc clears the words"),
-            n => self.refuse(&format!("{} selected rows are hidden: Esc clears the words", n)),
+        if hidden == 0 {
+            return false;
         }
+        self.refuse(&spark_theme::lang::trn(
+            hidden as u64,
+            "%d selected row is hidden: Esc clears the words",
+            "%d selected rows are hidden: Esc clears the words",
+        ));
         true
     }
 
@@ -1120,7 +1123,7 @@ impl App {
         // the header's words: the dialog's own for what it names, else the provider's
         let words = match step.call.name.as_str() {
             "files_rename" => spark_theme::lang::tr("rename").to_string(),
-            "files_new_folder" => "new folder".to_string(),
+            "files_new_folder" => spark_theme::lang::tr("new folder"),
             "files_new_text" => spark_theme::lang::tr("new file").to_string(),
             _ => step.call.said.clone().unwrap_or_else(|| crate::app::verb_of(&step.call.name).to_lowercase()),
         };
@@ -1402,7 +1405,7 @@ impl App {
         self.apps.copy_said = Some(if n == 1 {
             spark_theme::lang::tr("path copied")
         } else {
-            format!("{} paths copied", n)
+            spark_theme::lang::trn(n as u64, "%d path copied", "%d paths copied")
         });
         self.apps_request(json!({"op": "copy", "text": paths.join("\n")}));
     }
@@ -1414,7 +1417,7 @@ impl App {
     fn files_transfer_now(&mut self, verb: Verb) {
         let Some((p, _)) = self.files_pane_view() else { return };
         let Some((_, _, rows)) = self.folder.clone() else {
-            return self.refuse(NOT_COME);
+            return self.refuse(&spark_theme::lang::tr(NOT_COME));
         };
         if self.running.is_some() || self.files.batch.is_some() {
             return self.reply(Mark::Note, &spark_theme::lang::tr("wait for the current action's result"));
@@ -1465,7 +1468,7 @@ impl App {
     fn files_compress_now(&mut self) {
         let Some((p, _)) = self.files_pane_view() else { return };
         let Some((_, _, rows)) = self.folder.clone() else {
-            return self.refuse(NOT_COME);
+            return self.refuse(&spark_theme::lang::tr(NOT_COME));
         };
         if self.running.is_some() || self.files.batch.is_some() {
             return self.reply(Mark::Note, &spark_theme::lang::tr("wait for the current action's result"));
@@ -1532,7 +1535,7 @@ impl App {
                         name: name.clone(),
                         conflict: false,
                         answer: None,
-                        refused: Some(format!("{}: not offered", name)),
+                        refused: Some(spark_theme::lang::trf("%s: not offered", &name)),
                     };
                 };
                 if let Some(t) = to {
@@ -1564,7 +1567,8 @@ impl App {
     fn files_pick_folder(&mut self, p: usize, verb: Verb, chosen: Vec<Row>) {
         let transfers = self.files_steps(p, verb, &chosen, None);
         let Some(first) = transfers.iter().find_map(|t| t.step.clone()) else {
-            return self.refuse(&format!("{} is not offered for these", verb.tool().trim_start_matches("files_")));
+            let action = spark_theme::lang::tr(verb.tool().trim_start_matches("files_"));
+            return self.refuse(&spark_theme::lang::trf("%s is not offered for these", &action));
         };
         let n = transfers.len();
         let mut step = first;
@@ -1577,7 +1581,7 @@ impl App {
         self.files.pending = Some((verb, transfers));
         if n > 1 {
             if let Some(pk) = self.picking.as_mut() {
-                pk.what = format!("{} {} files here", verb.tool().trim_start_matches("files_"), n);
+                pk.what = spark_theme::lang::trn(n as u64, "%s file", "%s files");
             }
         }
     }
@@ -1832,7 +1836,14 @@ impl App {
     fn files_finish_batch(&mut self) {
         let Some(b) = self.files.batch.take() else { return };
         let text = b.receipt();
-        self.reply(Mark::Done, &text);
+        let mark = if b.ok() > 0 {
+            Mark::Done
+        } else if b.done.is_empty() {
+            Mark::Note
+        } else {
+            Mark::Refused
+        };
+        self.reply(mark, &text);
         let mut undos = b.undos;
         undos.reverse();
         self.undo = undos.first().cloned();

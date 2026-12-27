@@ -234,7 +234,7 @@ impl State {
             }
         }
         if let Some(c) = step("files_rename") {
-            l.row(&hint("rename"), Action::Ask(c.clone(), "rename".into()), &k(HintKey::Rename));
+            l.row(&hint("rename"), Action::Ask(c.clone(), hint("rename")), &k(HintKey::Rename));
         }
         if step(Verb::Copy.tool()).is_some() {
             l.row(&hint("copy"), Action::Transfer(Verb::Copy), &k(HintKey::Copy));

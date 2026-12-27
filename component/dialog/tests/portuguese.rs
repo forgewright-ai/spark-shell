@@ -540,3 +540,41 @@ fn custom_app_categories_keep_their_spelling() {
         assert!(a.apps.visible(label).iter().any(|entry| a.apps.category_of(entry) == key));
     }
 }
+
+#[path = "common/file_words.rs"]
+mod file_words;
+
+#[test]
+fn files_metadata_and_new_folder_in_portuguese() {
+    portuguese();
+    file_words::metadata("‹ voltar", "imagem", "hoje", "nova pasta", "nome da pasta");
+}
+
+#[test]
+fn files_destination_and_conflict_in_portuguese() {
+    portuguese();
+    file_words::picker(
+        "mover copy %s here aqui",
+        "copiar 2 arquivos aqui",
+        "pasta para copy %s here",
+        "copy %s here já existe",
+        "substituir",
+    );
+}
+
+#[test]
+fn files_progress_and_receipts_in_portuguese() {
+    portuguese();
+    file_words::receipts(
+        "movendo para a lixeira copy %s · 1 de 3",
+        "1 de 3 na lixeira, 1 ignorado, 1 recusado: b %s, 1 pendente: interrompido",
+        [
+            "2 arquivos copiados para ~/copy %s",
+            "2 arquivos movidos para ~/copy %s",
+            "2 arquivos na lixeira",
+            "2 arquivos restaurados",
+            "2 arquivos excluídos definitivamente; não pode ser desfeito",
+            "2 desfeitos",
+        ],
+    );
+}

@@ -510,3 +510,41 @@ fn a_saved_layouts_count_says_diseno_and_the_keyboards_distribucion() {
     assert_eq!(trf("%s", &spark_theme::lang::trn(2, "%s layout", "%s layouts")), "2 distribuciones");
     assert_eq!(tr("layouts"), "dise\u{f1}os");
 }
+
+#[path = "common/file_words.rs"]
+mod file_words;
+
+#[test]
+fn files_metadata_and_new_folder_in_spanish() {
+    spanish();
+    file_words::metadata("‹ atrás", "imagen", "hoy", "nueva carpeta", "nombre de la carpeta");
+}
+
+#[test]
+fn files_destination_and_conflict_in_spanish() {
+    spanish();
+    file_words::picker(
+        "mover copy %s here aquí",
+        "copiar 2 archivos aquí",
+        "carpeta para copy %s here",
+        "copy %s here ya existe",
+        "reemplazar",
+    );
+}
+
+#[test]
+fn files_progress_and_receipts_in_spanish() {
+    spanish();
+    file_words::receipts(
+        "moviendo a la papelera copy %s · 1 de 3",
+        "1 de 3 en la papelera, 1 omitido, 1 rechazado: b %s, 1 pendiente: detenido",
+        [
+            "2 archivos copiados a ~/copy %s",
+            "2 archivos movidos a ~/copy %s",
+            "2 archivos en la papelera",
+            "2 archivos restaurados",
+            "2 archivos eliminados definitivamente; no se puede deshacer",
+            "2 deshechos",
+        ],
+    );
+}

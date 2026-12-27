@@ -819,7 +819,21 @@ fn said_by(r: &mut Row, tr: &dyn Fn(&str) -> String) {
     if !own_words(r) {
         r.text = tr(&r.text);
     }
-    for c in r.columns.iter_mut() {
+    // Both renderers use the same file facts. The last column is a location supplied by
+    // the user, even when its name is also a catalog word.
+    let files = r.id.starts_with("files:");
+    if let Some(wide) = r.wide.as_mut().filter(|_| files) {
+        for value in wide.iter_mut().take(2) {
+            *value = tr(value);
+        }
+        if let Some(stamp) = wide.get_mut(2) {
+            if let Some((day @ ("today" | "yesterday"), at)) = stamp.split_once(' ') {
+                *stamp = spark_theme::lang::fill(&tr(&format!("{day} %s")), &[at]);
+            }
+        }
+    }
+    let count = if files { 2 } else { r.columns.len() };
+    for c in r.columns.iter_mut().take(count) {
         // a network's security "open" is an adjective under its own context; the plain "open" is the verb
         *c = if r.id.starts_with("wifi:") && c == "open" {
             spark_theme::lang::trc("security", c)

@@ -40,9 +40,16 @@ provide_files_rows() {   # provide_files_rows [URI] -> the rows the uri names: t
             [ "$_fp" != "$(files_home_root)" ] || [ "$_ffrom" != 0 ] || printf 'files:trash\037opens\037%s\037spark-shell://files/rows/trash\037\037%s\037\037%s\037\037trashdir\037\n' "$(tl trash)" "$(files_trash_count)" "$_fg" >> "$TMP/files.rows"   # the trash's row
             [ "$_fp" != "$(files_home_root)" ] || files_drives | while IFS="$TAB" read -r _fdn _fdm _fdf; do printf 'files:drive:%s\037opens\037%s\037%s\037\037%s\037\037drives\037\037drive\037\n' "$(files_b64 "$_fdm")" "$(printf '%s' "$_fdn" | scrub_text)" "$(files_uri "$_fdm")" "$_fdf"; done >> "$TMP/files.rows"
             # this folder's own row at the end
-            _fw=''; [ "$FILES_D" -eq 0 ] || { _fw="folders"; [ "$FILES_D" != 1 ] || _fw="folder"; _fw="$(files_num "$FILES_D") $_fw"; }
-            [ "$FILES_N" -eq 0 ] || { _fx="files"; [ "$FILES_N" != 1 ] || _fx="file"; _fw="${_fw:+$_fw $PANEL_SEP }$(files_num "$FILES_N") $_fx $PANEL_SEP $(files_size "$FILES_B")"; }
-            printf 'files:here\037opens\037this folder %s %s\037\037%s\037\037\037\037\037here\037\n' "$PANEL_SEP" "${_fw:-empty}" "$_fp" >> "$TMP/files.rows" ;;
+            _fw=''
+            if [ "$FILES_D" -gt 0 ]; then
+                _fx=$(tln "$FILES_D" '%s folder' '%s folders')
+                _fw="$(files_num "$FILES_D")${_fx#"$FILES_D"}"
+            fi
+            if [ "$FILES_N" -gt 0 ]; then
+                _fx=$(tln "$FILES_N" '%s file' '%s files')
+                _fw="${_fw:+$_fw $PANEL_SEP }$(files_num "$FILES_N")${_fx#"$FILES_N"} $PANEL_SEP $(files_size "$FILES_B")"
+            fi
+            printf 'files:here\037opens\037%s %s %s\037\037%s\037\037\037\037\037here\037\n' "$(tl 'this folder')" "$PANEL_SEP" "${_fw:-$(tl empty)}" "$_fp" >> "$TMP/files.rows" ;;
     esac
     # a package or program file in a folder (never search, a match or recent): Enter is files_install, a person's step
     # that says install for a package of this system while the switch is on, and open where the fix opens (src/install.sh)
@@ -267,28 +274,28 @@ files_open_with() {   # files_open_with ID PATH [--reveal] -- the path through t
 provide_files_call() {   # provide_files_call ID TOOL ARGUMENTS -- a step over a path files_ok allows; a write answers with its undo
     _fa=$(printf '%s' "$3" | jq -r '.path // ""'); _fto=$(printf '%s' "$3" | jq -r '.to // ""'); _fnm=$(printf '%s' "$3" | jq -r '.name // ""'); _fws=$(printf '%s' "$3" | jq -r '.words // ""')
     case $2 in
-        files_stop) files_stop; files_result "$1" "stopped"; return 0 ;;
+        files_stop) files_stop; files_result "$1" "$(tl stopped)"; return 0 ;;
         files_job|files_job_stop) files_call_job "$@"; return 0 ;;
-        files_empty) _fo=$(files_empty) || { provide_refuse "$1" "files: $_fo"; return 0; }; files_result "$1" "$_fo"; return 0 ;;   # for good: no undo
+        files_empty) _fo=$(files_empty) || { provide_refuse "$1" "$(tl files): $_fo"; return 0; }; files_result "$1" "$_fo"; return 0 ;;   # for good: no undo
         files_find|files_say) files_call_search "$@"; return 0 ;;
         files_restore|files_purge) files_call_trashed "$@"; return 0 ;;
         files_new_folder|files_new_text) files_call_new "$@"; return 0 ;;
         files_sort) files_call_sort "$@"; return 0 ;;
-        files_browse) _ff=$(files_ok "$_fa" dir) || { provide_refuse "$1" "files: that is not a folder in the folders given"; return 0; } ;;
-        files_install) _ff=$(files_ok "$_fa" file) || { provide_refuse "$1" "files: that is not a file in the folders given"; return 0; }
+        files_browse) _ff=$(files_ok "$_fa" dir) || { provide_refuse "$1" "$(tl files): $(tl 'that is not a folder in the folders given')"; return 0; } ;;
+        files_install) _ff=$(files_ok "$_fa" file) || { provide_refuse "$1" "$(tl files): $(tl 'that is not a file in the folders given')"; return 0; }
             install_enter "$1" "$_ff"; return 0 ;;   # a person's Enter on the row alone (src/install.sh)
-        files_open|files_show|files_attach|files_play|files_extract) _ff=$(files_ok "$_fa" file) || { provide_refuse "$1" "files: that is not a file in the folders given"; return 0; } ;;
-        *) _ff=$(files_ok "$_fa" any) || { provide_refuse "$1" "files: that is not a file or a folder in the folders given"; return 0; } ;;
+        files_open|files_show|files_attach|files_play|files_extract) _ff=$(files_ok "$_fa" file) || { provide_refuse "$1" "$(tl files): $(tl 'that is not a file in the folders given')"; return 0; } ;;
+        *) _ff=$(files_ok "$_fa" any) || { provide_refuse "$1" "$(tl files): $(tl 'that is not a file or a folder in the folders given')"; return 0; } ;;
     esac
     _fve=$(printf '%s' "$3" | jq -r '.expected // ""')
     if [ -n "$_fve" ]; then
         _fvs=$(python3 -I "$REPO/lib/file_state.py" "$_ff")
-        [ "$_fvs" = "$_fve" ] || { provide_refuse "$1" 'the file changed since this undo receipt; those changes are left alone'; return; }
+        [ "$_fvs" = "$_fve" ] || { provide_refuse "$1" "$(tl 'the file changed since this undo receipt: those changes are left alone')"; return; }
     fi
     _fname=$(printf '%s' "${_ff##*/}" | scrub_text)
     case $2 in files_rename|files_move|files_copy|files_trash|files_compress)
-        ! files_is_root "$_ff" || { provide_refuse "$1" "files: your home and a drive stay as they are"; return 0; }
-        files_public_tree "$_ff" || { provide_refuse "$1" 'files: that folder contains private application state or host code'; return 0; } ;;
+        ! files_is_root "$_ff" || { provide_refuse "$1" "$(tl files): $(tl 'your home and a drive stay as they are')"; return 0; }
+        files_public_tree "$_ff" || { provide_refuse "$1" "$(tl files): $(tl 'that folder contains private application state or host code')"; return 0; } ;;
     esac
     case $2 in
         files_open|files_app) if files_view_ours "$_ff"; then files_view_here "$1" "$_ff"; return 0; fi ;;   # a picture whose app is home's view: shown in place
@@ -300,14 +307,14 @@ provide_files_call() {   # provide_files_call ID TOOL ARGUMENTS -- a step over a
         files_reveal) files_open_with "$1" "$_ff" --reveal ;;
         files_show|files_attach) files_call_show "$@" ;;
         files_rename)
-            _fn=$(files_new_ok "${_ff%/*}" "$_fnm") || { provide_refuse "$1" "files: $_fn"; return 0; }
-            mv "$_ff" "$_fn" 2>/dev/null || { provide_refuse "$1" "files: could not rename $_fname"; return 0; }
-            files_result "$1" "$_fname renamed to $_fnm" files_rename "$(jq -cn --arg p "$_fn" --arg n "${_ff##*/}" '{path: $p, name: $n}')" ;;
+            _fn=$(files_new_ok "${_ff%/*}" "$_fnm") || { provide_refuse "$1" "$(tl files): $_fn"; return 0; }
+            mv "$_ff" "$_fn" 2>/dev/null || { provide_refuse "$1" "$(tl files): $(tl 'could not rename %s' "$_fname")"; return 0; }
+            files_result "$1" "$(tl '%s renamed to %s' "$_fname" "$_fnm")" files_rename "$(jq -cn --arg p "$_fn" --arg n "${_ff##*/}" '{path: $p, name: $n}')" ;;
         files_move|files_copy) files_call_put "$@" ;;
         files_extract) files_call_extract "$@" ;;
         files_compress) files_call_compress "$@" ;;
         files_trash)
-            _fo=$(files_trash "$_ff") || { provide_refuse "$1" "files: $_fo"; return 0; }
+            _fo=$(files_trash "$_ff") || { provide_refuse "$1" "$(tl files): $_fo"; return 0; }
             files_result "$1" "$_fo" files_restore "$(jq -cn --arg p "$_ff" '{path: $p}')" ;;
     esac
 }
@@ -321,9 +328,9 @@ files_call_search() {   # files_call_search ID TOOL ARGUMENTS -- find (names) or
     if [ "$_fk" = find ]; then files_result "$1" "$_fsc named $_fsw" '' '' "open=$_fsu"; else files_result "$1" "$_fsc say $_fsw" '' '' "open=$_fsu"; fi
 }
 files_call_trashed() {   # files_call_trashed ID TOOL ARGUMENTS -- restore brings one back from the trash to the path it had; purge deletes it for good (no undo). A file the trash no longer holds is cancelled, not failed: nothing was done, and a selection counts it as skipped (#a4-trash-select)
-    _ff=$_fa; case $_ff in /*) ;; *) provide_refuse "$1" "files: that is not a path in the folders given"; return 0 ;; esac
-    _ffd=$(files_ok "$(dirname "$_ff")" dir) || { provide_refuse "$1" "files: that is not a folder in the folders given"; return 0; }
-    files_name_ok "${_ff##*/}" || { provide_refuse "$1" "files: that is not a name in the folders given"; return 0; }
+    _ff=$_fa; case $_ff in /*) ;; *) provide_refuse "$1" "$(tl files): $(tl 'that is not a path in the folders given')"; return 0 ;; esac
+    _ffd=$(files_ok "$(dirname "$_ff")" dir) || { provide_refuse "$1" "$(tl files): $(tl 'that is not a folder in the folders given')"; return 0; }
+    files_name_ok "${_ff##*/}" || { provide_refuse "$1" "$(tl files): $(tl 'that is not a name in the folders given')"; return 0; }
     _fit=$(printf '%s' "$3" | jq -r '.item // ""')
     if [ "$2" = files_restore ]; then
         _fo=$(files_restore "$_ffd/${_ff##*/}" "$_fit") || { files_trashed_refuse "$1" $? "$_fo"; return 0; }
@@ -334,13 +341,13 @@ files_call_trashed() {   # files_call_trashed ID TOOL ARGUMENTS -- restore bring
     fi
 }
 files_trashed_refuse() {   # files_trashed_refuse ID CODE WORDS -- code 2: the trash holds it no longer, so nothing was done
-    if [ "$2" -eq 2 ]; then provide_refuse "$1" "files: $3" cancelled; else provide_refuse "$1" "files: $3"; fi
+    if [ "$2" -eq 2 ]; then provide_refuse "$1" "$(tl files): $3" cancelled; else provide_refuse "$1" "$(tl files): $3"; fi
 }
 files_call_new() {   # files_call_new ID TOOL ARGUMENTS -- a folder, or an empty text file opened in the app the system assigns
-    _fn=$(files_new_ok "$_fa" "$_fnm") || { provide_refuse "$1" "files: $_fn"; return 0; }
-    if [ "$2" = files_new_folder ]; then mkdir "$_fn" 2>/dev/null || { provide_refuse "$1" "files: could not make $_fnm"; return 0; }
-        files_result "$1" "folder $_fnm made in $(files_home "${_fn%/*}")" files_trash "$(jq -cn --arg p "$_fn" '{path: $p}')"; return 0; fi
-    : > "$_fn" 2>/dev/null || { provide_refuse "$1" "files: could not make $_fnm"; return 0; }
+    _fn=$(files_new_ok "$_fa" "$_fnm") || { provide_refuse "$1" "$(tl files): $_fn"; return 0; }
+    if [ "$2" = files_new_folder ]; then mkdir "$_fn" 2>/dev/null || { provide_refuse "$1" "$(tl files): $(tl 'could not make %s' "$_fnm")"; return 0; }
+        files_result "$1" "$(tl 'folder %s made in %s' "$_fnm" "$(files_home "${_fn%/*}")")" files_trash "$(jq -cn --arg p "$_fn" '{path: $p}')"; return 0; fi
+    : > "$_fn" 2>/dev/null || { provide_refuse "$1" "$(tl files): $(tl 'could not make %s' "$_fnm")"; return 0; }
     _fno=''; _fnv=''
     if [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || [ "$OS" = Darwin ]; then   # in the app the system assigns: its window is the receipt
         _before=''; ! wm_session || _before=$(layout_windows_all)
@@ -351,7 +358,7 @@ files_call_new() {   # files_call_new ID TOOL ARGUMENTS -- a folder, or an empty
         elif [ "$_fnr" -eq 2 ]; then _fnv="lit=files:file:$(files_b64 "$_fn")"   # a program's or a package's name: the making alone is the receipt, its row lit
         else _fno="; $(scrub_text < "$TMP/open.error")"; fi
     fi
-    files_result "$1" "$_fnm made in $(files_home "${_fn%/*}")$_fno" files_trash "$(jq -cn --arg p "$_fn" '{path: $p}')" "$_fnv"
+    files_result "$1" "$(tl '%s made in %s' "$_fnm" "$(files_home "${_fn%/*}")")$_fno" files_trash "$(jq -cn --arg p "$_fn" '{path: $p}')" "$_fnv"
 }
 files_call_play() {   # files_call_play ID TOOL ARGUMENTS -- a video over the box the dialog gives, or a sound with no window
     _fat=$(printf '%s' "$3" | jq -r '.at // 0 | if type == "number" and . >= 0 and . < 86400 then (. * 10 | floor) / 10 else 0 end')
@@ -378,31 +385,31 @@ files_call_show() {   # files_call_show ID TOOL ARGUMENTS -- show: the first lin
     fi
 }
 files_call_put() {   # files_call_put ID TOOL ARGUMENTS -- move or copy into another folder, under the name given or its own; a name there already is refused unless there says keep or replace
-    _fd=$(files_ok "$_fto" dir) || { provide_refuse "$1" "files: that is not a folder in the folders given"; return 0; }
-    [ "$_fd" != "${_ff%/*}" ] || { provide_refuse "$1" "files: $_fname is in $(files_home "$_fd") already"; return 0; }
-    case $_fd in "$_ff"|"$_ff"/*) provide_refuse "$1" "files: a folder does not go inside itself"; return 0 ;; esac
+    _fd=$(files_ok "$_fto" dir) || { provide_refuse "$1" "$(tl files): $(tl 'that is not a folder in the folders given')"; return 0; }
+    [ "$_fd" != "${_ff%/*}" ] || { provide_refuse "$1" "$(tl files): $(tl '%s is in %s already' "$_fname" "$(files_home "$_fd")")"; return 0; }
+    case $_fd in "$_ff"|"$_ff"/*) provide_refuse "$1" "$(tl files): $(tl 'a folder does not go inside itself')"; return 0 ;; esac
     # the name it takes there: the one given, else its own. One there already is refused unless there says
     # keep (NAME 2.EXT, the first free) or replace (the one there to the trash first)
     _fnn=${_fnm:-${_ff##*/}}; _fth=$(printf '%s' "$3" | jq -r '.there // ""'); _fend=''
-    files_name_ok "$_fnn" || { provide_refuse "$1" "files: a name is one plain name: no slash, not hidden, 255 characters at most"; return 0; }
+    files_name_ok "$_fnn" || { provide_refuse "$1" "$(tl files): $(tl 'a name is one plain name: no slash, not hidden, 255 characters at most')"; return 0; }
     if [ -e "$_fd/$_fnn" ] || [ -L "$_fd/$_fnn" ]; then
         case $_fth in
             keep) _fnk='file'; [ ! -d "$_ff" ] || _fnk=dir; _fnn=$(files_free "$_fd" "$_fnn" "$_fnk") ;;
-            replace) _fone=$(files_ok "$_fd/$_fnn" any) || { provide_refuse "$1" "files: $_fnn there is not a file or a folder: it stays"; return 0; }
-                files_public_tree "$_fone" || { provide_refuse "$1" 'files: that folder contains private application state or host code'; return 0; }
-                _fo=$(files_trash "$_fone") || { provide_refuse "$1" "files: $_fo"; return 0; }; _fend=', the one there is in the trash' ;;
-            *) provide_refuse "$1" "files: $_fnn already exists"; return 0 ;;
+            replace) _fone=$(files_ok "$_fd/$_fnn" any) || { provide_refuse "$1" "$(tl files): $(tl '%s there is not a file or a folder: it stays' "$_fnn")"; return 0; }
+                files_public_tree "$_fone" || { provide_refuse "$1" "$(tl files): $(tl 'that folder contains private application state or host code')"; return 0; }
+                _fo=$(files_trash "$_fone") || { provide_refuse "$1" "$(tl files): $_fo"; return 0; }; _fend=", $(tl 'the one there is in the trash')" ;;
+            *) provide_refuse "$1" "$(tl files): $(tl '%s already exists' "$_fnn")"; return 0 ;;
         esac
     fi
-    _fn=$(files_new_ok "$_fd" "$_fnn") || { provide_refuse "$1" "files: $_fn"; return 0; }
-    _fas=''; [ "$_fnn" = "${_ff##*/}" ] || _fas=" as $(printf '%s' "$_fnn" | scrub_text)"   # the receipt names the name it took when that is not its own
+    _fn=$(files_new_ok "$_fd" "$_fnn") || { provide_refuse "$1" "$(tl files): $_fn"; return 0; }
+    _fas=''; [ "$_fnn" = "${_ff##*/}" ] || _fas=" $(tl 'as %s' "$(printf '%s' "$_fnn" | scrub_text)")"   # the receipt names the name it took when that is not its own
     if [ "$2" = files_move ]; then
-        mv "$_ff" "$_fn" 2>/dev/null || { files_unreplace; provide_refuse "$1" "files: could not move $_fname"; return 0; }
+        mv "$_ff" "$_fn" 2>/dev/null || { files_unreplace; provide_refuse "$1" "$(tl files): $(tl 'could not move %s' "$_fname")"; return 0; }
         _fub=$(jq -cn --arg p "$_fn" --arg t "${_ff%/*}" --arg n "${_ff##*/}" --arg k "$_fnn" '{path: $p, to: $t} + (if $n == $k then {} else {name: $n} end)')   # back, under its old name
-        files_result "$1" "$_fname moved to $(files_home "$_fd")$_fas$_fend" files_move "$_fub"
+        files_result "$1" "$(tl '%s moved to %s' "$_fname" "$(files_home "$_fd")")$_fas$_fend" files_move "$_fub"
     else
-        cp -Rp "$_ff" "$_fn" 2>/dev/null || { rm -rf "$_fn"; files_unreplace; provide_refuse "$1" "files: could not copy $_fname"; return 0; }
-        files_result "$1" "$_fname copied to $(files_home "$_fd")$_fas$_fend" files_trash "$(jq -cn --arg p "$_fn" '{path: $p}')"
+        cp -Rp "$_ff" "$_fn" 2>/dev/null || { rm -rf "$_fn"; files_unreplace; provide_refuse "$1" "$(tl files): $(tl 'could not copy %s' "$_fname")"; return 0; }
+        files_result "$1" "$(tl '%s copied to %s' "$_fname" "$(files_home "$_fd")")$_fas$_fend" files_trash "$(jq -cn --arg p "$_fn" '{path: $p}')"
     fi
 }
 files_archive_suffixes() {   # -> the archive suffixes this computer extracts (lib/archive.py formats), asked once for the provider's life

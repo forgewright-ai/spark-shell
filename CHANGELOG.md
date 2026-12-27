@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- Files and Notes show messages and receipts in your language. A batch
+  shows a check mark only when at least one action succeeded.
+
 ## v0.245
 
 - Files uses more of the available width for names and shows the

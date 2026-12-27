@@ -30,7 +30,9 @@ pub const BELOW: &str = "\u{2193}";
 pub const ABOVE: &str = "\u{2191}";
 pub const MORE: &str = "\u{203a}";
 /// The header's back, the mirror of MORE: where there is a level above this one (the dialog design notes).
-pub const BACK: &str = "\u{2039} back";
+fn back_label() -> String {
+    format!("\u{2039} {}", spark_theme::lang::trc("hint", "back"))
+}
 pub const RULE: &str = "\u{2500}";
 /// The line between two panes (the dialog design notes).
 pub const DIVIDE: &str = "\u{2502}";
@@ -537,7 +539,7 @@ fn header(app: &App, pen: &mut Pen, drawn: &mut Drawn) {
     }
     let mut left = 2;
     if app.can_go_back() {
-        let e = pen.put(2, 0, BACK, pal.fg, false, false);
+        let e = pen.put(2, 0, &back_label(), pal.fg, false, false);
         drawn.back = Some((2, e));
         left = e + 2;
     }
@@ -584,7 +586,7 @@ fn indicator(app: &App, pen: &mut Pen) {
 /// the march's, both counted whether they show or not, so minimize never comes and goes as words are typed or
 /// spark thinks. Where the header is too narrow for both, the x wins.
 fn minimize_fits(app: &App, w: u16) -> bool {
-    let left = 2 + cells(BACK) as u16 + 2;
+    let left = 2 + cells(&back_label()) as u16 + 2;
     let end = w.saturating_sub(5).saturating_sub(if app.cfg.progress { 14 } else { 2 });
     cells(&app.title()) as u16 <= end.saturating_sub(left)
 }
@@ -1228,7 +1230,7 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
         }
         Item::Here => {
             // the row that lands a step in the folder shown (#112): it opens nothing, it does
-            let what = app.picking.as_ref().map(|pk| pk.what.clone()).unwrap_or_default();
+            let what = app.picking.as_ref().map(|pk| pk.here()).unwrap_or_default();
             pen.put(4, y, &cut_words(&what, pen.end(y).saturating_sub(6) as usize), pal.fg, false, lit);
         }
         Item::Calc(crate::calc::Calc::Answer(answer)) => {

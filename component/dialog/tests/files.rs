@@ -1725,7 +1725,7 @@ fn the_picker_says_what_the_folder_is_for() {
     app.enter();
     assert!(app.picking.is_some());
     app.sel = 1; // a folder lit, not the row that lands it here
-    assert!(hint(&app).starts_with("A folder for 2 files"), "{:?}", hint(&app));
+    assert!(hint(&app).starts_with("a folder for 2 files"), "{:?}", hint(&app));
     app.escape();
     assert!(app.picking.is_none() && app.files_checks_any(), "Esc cancels the pick first; the checks wait");
     app.files_activate(Action::UncheckAll);
@@ -1734,7 +1734,7 @@ fn the_picker_says_what_the_folder_is_for() {
     page_row(&mut app, "move");
     app.enter();
     app.sel = 1;
-    assert!(hint(&app).starts_with("A folder for notes.md"), "{:?}", hint(&app));
+    assert!(hint(&app).starts_with("a folder for notes.md"), "{:?}", hint(&app));
 }
 
 #[test]
@@ -4796,4 +4796,19 @@ fn a_window_check_keeps_the_hit_in_place_without_opening_it() {
 #[test]
 fn a_terminal_check_keeps_the_hit_in_place_without_opening_it() {
     hit_after_switch_or_check(false, false);
+}
+
+#[test]
+fn a_fully_refused_trash_batch_has_no_success_mark_or_undo() {
+    let (mut app, rx, _) = started(vec![], vec!["notes.md", "report.pdf", "todo.txt"]);
+    for _ in 0..3 {
+        app.typed(' ');
+    }
+    app.hint_key(HintKey::Trash);
+    assert!(pump(&mut app, &rx, |a| a.files.batch.is_none() && a.running.is_none()));
+    let reply = app.reply.as_ref().unwrap();
+    assert!(reply.text.starts_with("0 of 3 trashed, 3 refused:"), "{reply:?}");
+    assert_eq!(reply.mark, Mark::Refused);
+    assert!(!reply.undo);
+    assert!(!screen(&app).join("").contains('✓'));
 }
