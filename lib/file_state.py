@@ -13,7 +13,7 @@ import stat
 import sys
 
 
-def version(path):
+def version(path, replaced=None):
     digest = hashlib.sha256()
     def identity(value):
         return (value.st_dev, value.st_ino, value.st_mode, value.st_size, value.st_mtime_ns, value.st_ctime_ns)
@@ -26,11 +26,13 @@ def version(path):
         if identity(current.lstat()) != identity(before):
             raise OSError('file changed during observation')
     visit(Path(path), '')
+    if replaced is not None:
+        visit(Path(replaced), 'replaced')
     return digest.hexdigest()
 
 
 if __name__ == '__main__':
     try:
-        print(version(sys.argv[1]))
+        print(version(*sys.argv[1:]))
     except (OSError, ValueError, IndexError, RecursionError):
         sys.exit(1)

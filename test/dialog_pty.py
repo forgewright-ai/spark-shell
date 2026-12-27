@@ -7,6 +7,7 @@ the ask row and Enter on it asks, Esc closes, and no provider outlives
 the window. CI runs it with no
 network (unshare -n). Linux and macOS, python3 stdlib only."""
 import re
+from pathlib import Path
 import atexit, fcntl, json, os, pty, select, shlex, shutil, signal, struct, subprocess, sys, tempfile, termios, time
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -513,10 +514,14 @@ def files(binary, env, home):
     with open(os.path.join(home, "hello.txt"), "w") as f:
         f.write("hello\n")
     os.makedirs(os.path.join(home, "docs"), exist_ok=True)
+    src = Path(home)
+    dst = src / "docs"
+    (src / "hotel.txt").write_text("new hotel.txt")
+    (dst / "hotel.txt").write_text("last")
     argv = [binary, "--provider", SS + " provide files", "--provider", SS + " provide about", "--composer", "", "--spark-shell", SS]
     pid, fd = pty.fork()
     if pid == 0:
-        os.execve(binary, argv, dict(env, SPARK_SHELL_NO_UDISKS="1"))
+        os.execve(binary, argv, dict(env, SPARK_SHELL_NO_UDISKS="1", SPARK_SHELL_NO_GIO="1"))
     fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 60, 0, 0))
     seen = bytearray()
     screen = Screen()
@@ -652,6 +657,37 @@ def files(binary, env, home):
         assert wait_for(lambda: "hello.txtcopiedto~/docs" in status() and "undo" in status()), "F5 did not copy: " + screen.text()[-900:]
         ok(os.path.exists(os.path.join(home, "docs", "hello.txt")) and "\u276fsearch" in prompt() and line(),
            "F5 refuses on one folder and copies to the other pane's at once, no words in the prompt, both panes on screen", screen.text()[-900:])
+        # The two originals differ both from each other and from their replacements.
+        # A previous Trash entry for hello.txt must stay there throughout.
+        trash = Path(env["XDG_DATA_HOME"]) / "Trash"
+        older = trash / "files" / "hello.txt"
+        older.parent.mkdir(parents=True, exist_ok=True)
+        (trash / "info").mkdir(exist_ok=True)
+        older.write_text("older")
+        record = trash / "info" / "hello.txt.trashinfo"
+        record.write_text("[Trash Info]\nPath=" + str(dst.resolve() / "hello.txt") + "\nDeletionDate=2000-01-01T00:00:00\n")
+        originals = {"hello.txt": "hello\n", "hotel.txt": "last"}
+        (src / "hello.txt").write_text("new hello.txt")
+        assert wait_for(lambda: shown().count("hotel.txt") == 2 and twice("hello.txt")), screen.text()
+        os.write(fd, b"\x1b[15~")
+        assert wait_for(lambda: "replace" in shown() and "keepboth" in shown()), screen.text()
+        os.write(fd, b"\x1b")
+        assert wait_for(lambda: "keepboth" not in shown() and "hello.txt" in status()), screen.text()
+        assert all((dst / n).read_text() == v for n, v in originals.items()) and older.read_text() == "older"
+        for count in ("1selected", "2selected"):
+            os.write(fd, b" ")
+            assert wait_for(lambda: count in status()), screen.text()
+        os.write(fd, b"\x1b[15~")
+        assert wait_for(lambda: "replaceall" in shown()), screen.text()
+        os.write(fd, b"\x1b[B\r")
+        assert wait_for(lambda: "2filescopied" in status() and "undo" in status()), screen.text()
+        assert all((dst / n).read_text() == "new " + n for n in originals)
+        os.write(fd, b"\x1a")
+        assert wait_for(lambda: "2undone" in status()), screen.text()
+        assert all((dst / n).is_file() and (dst / n).read_text() == v for n, v in originals.items()), screen.text()
+        assert all((src / n).read_text() == "new " + n for n in originals)
+        assert older.read_text() == "older" and record.is_file()
+        ok(True, "Esc cancels Replace and Ctrl+Z after F5 Replace All restores both originals and leaves older Trash alone")
         os.write(fd, b"\x1b[21~")      # F10: the conversation, and back
         assert wait_for(lambda: "conversation" in "".join(screen.cells[0])), "F10 did not open the conversation: " + screen.text()[-900:]
         os.write(fd, b"\x1b[21~")

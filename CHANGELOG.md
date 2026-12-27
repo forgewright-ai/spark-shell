@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- In Files, Ctrl+Z after a copy or move with Replace or Replace All
+  brings back the files that were there.
+
 ## v0.244
 
 - With network discovery off, you can add a printer found by its raw

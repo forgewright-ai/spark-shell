@@ -12392,7 +12392,7 @@ mcp2 "$(fc3 2 files_copy "$F2R/inbox/notes.md" "$F2R/kept")" "$(fc3 3 files_copy
     && ok "provide files: a name there already is refused, so the dialog asks; there=keep copies beside it as notes 2.md, then notes 3.md, the first free, a folder as album 2; the copy's undo trashes the copy (files v0)" || bad "files keep copy" "$(ans 2) $(ans 3) $(ans 4) $(ans 5)"
 [ "$(ans 6 | jq -c '.result.structuredContent | del(.undo.arguments.expected)')" = "$(jq -cn --arg p "$F2R/kept/notes 4.md" --arg t "$F2R/inbox" '{receipt: "notes.md moved to ~/kept as notes 4.md", undo: {name: "files_move", arguments: {path: $p, to: $t, name: "notes.md"}}}')" ] \
     && [ "$(ans 7 | jq -c '.result.structuredContent | del(.undo.arguments.expected)')" = "$(jq -cn --arg p "$F2R/inbox/notes.md" --arg t "$F2R/kept" '{receipt: "notes 4.md moved to ~/inbox as notes.md", undo: {name: "files_move", arguments: {path: $p, to: $t, name: "notes 4.md"}}}')" ] && [ ! -e "$F2/kept/notes 4.md" ] \
-    && [ "$(ans 8 | jq -c '.result.structuredContent | del(.undo.arguments.expected)')" = "$(jq -cn --arg p "$F2R/kept/notes.md" --arg t "$F2R/inbox" '{receipt: "notes.md moved to ~/kept, the one there is in the trash", undo: {name: "files_move", arguments: {path: $p, to: $t}}}')" ] \
+    && [ "$(ans 8 | jq -c '.result.structuredContent | del(.undo.arguments.expected)')" = "$(jq -cn --arg p "$F2R/kept/notes.md" --arg t "$F2R/inbox" '{receipt: "notes.md moved to ~/kept, the one there is in the trash", undo: {name: "files_move", arguments: {path: $p, to: $t, replaced: "notes.md"}}}')" ] \
     && [ "$(cat "$F2/kept/notes.md")" = one ] && [ ! -e "$F2/inbox/notes.md" ] && [ "$(cat "$TR/files/notes.md")" = two ] && grep -qx "Path=$(printf '%s' "$F2R" | sed 's/ /%20/g')/kept/notes.md" "$TR/info/notes.md.trashinfo" \
     && ok "provide files: there=keep moves it beside the one there as notes 4.md, its undo the move back under its old name, which brings notes.md back where it was; there=replace puts the one there in the trash first and the receipt says so, its undo the move back as ever (files v0)" || bad "files keep replace move" "$(ans 6) $(ans 7) $(ans 8) $(ls -R "$TR" 2>&1)"
 [ "$(ans 9 | jq -c '.result.structuredContent | del(.undo.arguments.expected)')" = "$(jq -cn --arg p "$F2R/inbox/plan.md" '{receipt: "notes.md copied to ~/inbox as plan.md", undo: {name: "files_trash", arguments: {path: $p}}}')" ] && [ "$(cat "$F2/inbox/plan.md")" = one ] \
@@ -12401,9 +12401,48 @@ mcp2 "$(fc3 2 files_copy "$F2R/inbox/notes.md" "$F2R/kept")" "$(fc3 3 files_copy
     && [ "$(ans 15 | jq -r '.result.content[0].text')" = 'files: notes.md is in ~/kept already' ] && [ -f "$F2/kept/notes.md" ] \
     && ok "provide files: name alone is the name it takes there, refused when that name is there unless there says what to do; a hidden name (the provider), a there that is neither, a slashed name (the schema) and the same folder with keep are refused as ever (files v0)" || bad "files name there" "$(for i in 9 10 11 12 13 14 15; do ans $i | jq -c '.result.structuredContent // .result.content[0].text // .error.message'; done)"
 mcp2 "$(rq 16 tools/list)" "$(fc2 17 files_purge "$F2R/kept/notes.md")" "$(fc2 18 files_purge "$F2R/inbox/plan.md")"   # the two replaced, out of the trash for the rows below
-ans 16 | jq -e '[.result.tools[] | select(.name == "files_copy" or .name == "files_move") | . as $tool | .inputSchema | (if $tool.name == "files_move" then (.properties.expected.type == "string" and .properties.expected.pattern == "^[0-9a-f]{64}$" and (.properties | keys) == ["expected", "name", "path", "there", "to"]) else (.properties | keys) == ["name", "path", "there", "to"] end) and .required == ["path", "to"] and .properties.there.enum == ["keep", "replace"] and .properties.name.maxLength == 255] | length == 2 and all' >/dev/null \
+ans 16 | jq -e '[.result.tools[] | select(.name == "files_copy" or .name == "files_move") | . as $tool | .inputSchema | (if $tool.name == "files_move" then (.properties.expected.type == "string" and .properties.expected.pattern == "^[0-9a-f]{64}$" and .properties.replaced.maxLength == 255 and (.properties | keys) == ["expected", "name", "path", "replaced", "there", "to"]) else (.properties | keys) == ["name", "path", "there", "to"] end) and .required == ["path", "to"] and .properties.there.enum == ["keep", "replace"] and .properties.name.maxLength == 255] | length == 2 and all' >/dev/null \
     && [ "$(ans 17 | jq -r '.result.structuredContent.receipt')" = 'notes.md is deleted for good' ] && [ "$(ans 18 | jq -r '.result.structuredContent.receipt')" = 'plan.md is deleted for good' ] && [ ! -e "$TR/files/notes.md" ] && [ ! -e "$TR/files/plan.md" ] \
     && ok "provide files: copy and move list name and there in their schema, neither required, there one of keep and replace (files v0)" || bad "files schema there" "$(ans 16 | jq -c '[.result.tools[] | select(.name == "files_copy" or .name == "files_move") | .inputSchema]') $(ans 17) $(ans 18)"
+# Replay the actual undo receipt in a new session. An older item from this path can look newer by date.
+undo_put() { ans "$1" | jq -c '.result.structuredContent.undo | {jsonrpc:"2.0",id:3,method:"tools/call",params:.}'; }
+for op in copy move; do
+    before=$F2R/inbox/$op.txt; after=$F2R/kept/$op.txt
+    printf older > "$after"; mcp2 "$(fc2 2 files_trash "$after")"
+    touch -t 203001010000 "$TR/info/$op.txt.trashinfo"
+    printf source > "$before"; printf destination > "$after"
+    mcp2 "$(fc3 2 "files_$op" "$before" "$F2R/kept" '' replace)"
+    undo=$(undo_put 2)
+    [ "$(cat "$after")" = source ] && [ "$(cat "$TR/files/$op.txt.2")" = destination ] && { [ "$op" = copy ] || [ ! -e "$before" ]; } \
+        && mcp2 "$undo" && ans 3 | jq -e '.result.isError == false and (.result.structuredContent.receipt | endswith(" is back"))' >/dev/null \
+        && [ "$(cat "$before")" = source ] && [ "$(cat "$after")" = destination ] && [ "$(cat "$TR/files/$op.txt")" = older ] && [ ! -e "$TR/files/$op.txt.2" ] \
+        && ok "files: undo $op with replace restores the exact destination and keeps the older Trash entry" || bad "undo $op with replace" "$undo $(ans 3)"
+done
+printf old > "$F2/kept/changed"; printf new > "$F2/inbox/changed"
+mcp2 "$(fc3 2 files_copy "$F2R/inbox/changed" "$F2R/kept" '' replace)"
+undo=$(undo_put 2)
+printf edited > "$TR/files/changed"
+mcp2 "$undo"
+ans 3 | jq -e '.result.isError == true' >/dev/null && [ "$(cat "$F2/kept/changed")" = new ] && [ "$(cat "$TR/files/changed")" = edited ] \
+    && ok "files: undo refuses a changed Trash item before removing the replacement" || bad "undo changed original" "$(ans 3)"
+printf old > "$F2/kept/gone"; printf new > "$F2/inbox/gone"
+mcp2 "$(fc3 2 files_move "$F2R/inbox/gone" "$F2R/kept" '' replace)"
+undo=$(undo_put 2)
+mv "$TR/files/gone" "$F2/inbox/rescued"
+mcp2 "$undo"
+ans 3 | jq -e '.result.isError == true' >/dev/null && [ "$(cat "$F2/kept/gone")" = new ] && [ ! -e "$F2/inbox/gone" ] && [ "$(cat "$F2/inbox/rescued")" = old ] \
+    && ok "files: undo refuses a missing Trash item before moving the replacement back" || bad "undo missing original" "$(ans 3)"
+# Only the final restore fails. The replacement can still be put back.
+mkdir -p "$H/restore-bin"
+printf '%s\n' '#!/bin/sh' '[ "$2" != ./blocked ] || exit 1' 'exec "$REAL_MV" "$@"' > "$H/restore-bin/mv"
+chmod +x "$H/restore-bin/mv"
+printf old > "$F2/kept/blocked"; printf new > "$F2/inbox/blocked"
+mcp2 "$(fc3 2 files_copy "$F2R/inbox/blocked" "$F2R/kept" '' replace)"
+undo=$(undo_put 2)
+REAL_MV=$(command -v mv) PATH="$H/restore-bin:$PATH" mcp2 "$undo"
+ans 3 | jq -e '.result.isError == true and (.result.content[0].text | contains("could not bring blocked back"))' >/dev/null \
+    && [ "$(cat "$F2/kept/blocked")" = new ] && [ "$(cat "$F2/inbox/blocked")" = new ] && [ "$(cat "$TR/files/blocked")" = old ] \
+    && ok "files: failed restore reports failure and keeps both versions" || bad "undo failed restore" "$(ans 3)"
 rm -rf "$F2/inbox" "$F2/kept"
 mcp2 "$(call 2 files_find '{"words":"invoice"}')" "$(call 3 files_find '{"words":"INV txt"}')" "$(call 4 files_say '{"words":"invoice text"}')" "$(call 5 files_say '{"words":"nothing like it"}')" "$(call 6 files_find '{"words":"  "}')" \
     "$(rq 7 resources/read "$(jq -cn --arg u "spark-shell://files/rows/find/$(printf 'invoice' | base64 | tr -d '\n=' | tr '+/' '-_')" '{uri: $u}')")"

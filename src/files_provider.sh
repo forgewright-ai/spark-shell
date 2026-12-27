@@ -113,10 +113,10 @@ files_trash_in() {   # files_trash_in files|info -- the shell stands in that fol
     _fti=$(cd -P -- "${_ftd%/*}" 2>/dev/null && pwd -P) || return 1
     cd -P -- "$_ftd/$1" 2>/dev/null && [ "$(pwd -P)" = "${_fti%/}/${_ftd##*/}/$1" ] && files_trash_safe .
 }
-files_trash() {   # files_trash PATH -> one line: PATH in the trash, by gio where it is, else by the spec by hand
+files_trash() {   # files_trash PATH [exact] -> choose the item ourselves for replace: gio does not return its name
     _ftn=''; rm -f "$TMP/trash.item"
     _ftd=$(files_trash_dir "$1") || { echo "$(tl 'no trash can be made for %s' "${1##*/}")"; return 1; }
-    if [ -z "${SPARK_SHELL_NO_GIO:-}" ] && command -v gio >/dev/null 2>&1; then
+    if [ "${2:-}" != exact ] && [ -z "${SPARK_SHELL_NO_GIO:-}" ] && command -v gio >/dev/null 2>&1; then
         gio trash -- "$1" >/dev/null 2>&1 || { echo "$(tl 'could not trash %s' "${1##*/}")"; return 1; }
     else
         _ftn=${1##*/}; _ftk=2
@@ -213,14 +213,37 @@ files_trash_rows() {   # -> the rows of your home's trash, the newest first, the
     _ftw=$(tl "nothing in it"); [ "$_ftn" -eq 0 ] || _ftw="$(tln "$_ftn" '%s item' '%s items' | sed "s/^$_ftn/$(files_num "$_ftn")/") $PANEL_SEP $(files_size "$_ftb")"
     printf 'files:here\037opens\037%s %s %s\037\037\037\037\037\037\037trash-here\037\n' "$(tl 'the trash')" "$PANEL_SEP" "$_ftw"
 }
-files_unreplace() { [ -z "${_fend:-}" ] || files_restore "$_fone" >/dev/null 2>&1 || :; }   # a replace whose move or copy failed: the one there comes back from the trash
+files_version() {   # files_version PATH [ITEM] -- a replace binds both trees to the same undo receipt
+    if [ -n "${2:-}" ]; then
+        _ftd=$(files_trash_dir "$1") || return 1
+        [ "$(files_trashed "$1" "$2")" = "$2" ] || return 1
+        set -- "$1" "$_ftd/files/$2"
+    else
+        set -- "$1"
+    fi
+    python3 -I "$REPO/lib/file_state.py" "$@"
+}
+files_undo_replace() {   # ID [MOVED-BACK-PATH] -- the original returns only after the replacement has made way
+    if _fo=$(files_restore "$_ff" "$_freplaced"); then
+        files_result "$1" "$_fo"
+    else
+        # If still free, put the replacement back. The original remains in its own Trash entry.
+        if [ -n "${2:-}" ]; then
+            [ -e "$_ff" ] || [ -L "$_ff" ] || mv -n "$2" "$_ff" 2>/dev/null || :
+        elif _fback=$(cat "$TMP/trash.item") && [ -n "$_fback" ]; then
+            files_restore "$_ff" "$_fback" >/dev/null 2>&1 || :
+        fi
+        provide_refuse "$1" "files: $_fo"
+    fi
+}
+files_unreplace() { [ -z "$_fprior" ] || files_restore "$_fone" "$_fprior" >/dev/null 2>&1 || :; }   # a replace whose move or copy failed: the one there comes back from the trash
 files_call_sort() {   # files_call_sort ID TOOL ARGUMENTS -- the folder's order kept, said as the location line says it; the list read again in it
     _fsp=$(printf '%s' "$3" | jq -r '.path // ""'); _fsb=$(printf '%s' "$3" | jq -r '.by // ""')
     case $_fsb in name|kind|date|size) ;; *) provide_refuse "$1" "files: sort by name, kind, date or size"; return 0 ;; esac
     _fsf=$(files_ok "$_fsp" dir) || { provide_refuse "$1" "files: that is not a folder in the folders given"; return 0; }
     files_result "$1" "$(files_order_words "$(files_order_set "$_fsf" "$_fsb")")"
 }
-files_result() {   # files_result ID RECEIPT [UNDO-TOOL UNDO-ARGS-JSON] [open=URI|lit=ROW-ID|view=PATH] -- a step's result: the receipt, its undo, the uri to open or the row to light
+files_result() {   # files_result ID RECEIPT [UNDO-TOOL UNDO-ARGS-JSON] [open=URI|lit=ROW-ID|view=PATH] [REPLACED-ITEM] -- a step's result: the receipt, its undo, the uri to open or the row to light
     _fr=$(jq -cn --arg r "$2" '{receipt: $r}')
     case ${3:-} in files_restore)
         _fvi=$(cat "$TMP/trash.item" 2>/dev/null)
@@ -229,8 +252,8 @@ files_result() {   # files_result ID RECEIPT [UNDO-TOOL UNDO-ARGS-JSON] [open=UR
     esac
     case ${3:-} in files_rename|files_move|files_trash)
         _fvp=$(printf '%s' "$4" | jq -r .path)
-        _fvs=$(python3 -I "$REPO/lib/file_state.py" "$_fvp") || { provide_refuse "$1" 'the change completed, but its undo target could not be confirmed' unconfirmed; return; }
-        set -- "$1" "$2" "$3" "$(printf '%s' "$4" | jq -c --arg v "$_fvs" '. + {expected:$v}')" "${5:-}" ;;
+        _fvs=$(files_version "$_fvp" "${6:-}") || { provide_refuse "$1" 'the change completed, but its undo target could not be confirmed' unconfirmed; return; }
+        set -- "$1" "$2" "$3" "$(printf '%s' "$4" | jq -c --arg v "$_fvs" --arg r "${6:-}" '. + {expected:$v} + (if $r == "" then {} else {replaced:$r} end)')" "${5:-}" ;;
     esac
     [ -z "${3:-}" ] || _fr=$(printf '%s' "$_fr" | jq -c --arg n "$3" --argjson a "$4" '. + {undo: {name: $n, arguments: $a}}')
     case ${5:-} in
@@ -281,8 +304,10 @@ provide_files_call() {   # provide_files_call ID TOOL ARGUMENTS -- a step over a
         *) _ff=$(files_ok "$_fa" any) || { provide_refuse "$1" "files: that is not a file or a folder in the folders given"; return 0; } ;;
     esac
     _fve=$(printf '%s' "$3" | jq -r '.expected // ""')
+    _freplaced=''
     if [ -n "$_fve" ]; then
-        _fvs=$(python3 -I "$REPO/lib/file_state.py" "$_ff")
+        _freplaced=$(printf '%s' "$3" | jq -r '.replaced // ""')
+        _fvs=$(files_version "$_ff" "$_freplaced") || _fvs=''
         [ "$_fvs" = "$_fve" ] || { provide_refuse "$1" 'the file changed since this undo receipt; those changes are left alone'; return; }
     fi
     _fname=$(printf '%s' "${_ff##*/}" | scrub_text)
@@ -307,7 +332,8 @@ provide_files_call() {   # provide_files_call ID TOOL ARGUMENTS -- a step over a
         files_extract) files_call_extract "$@" ;;
         files_compress) files_call_compress "$@" ;;
         files_trash)
-            _fo=$(files_trash "$_ff") || { provide_refuse "$1" "files: $_fo"; return 0; }
+            _fo=$(files_trash "$_ff" "${_freplaced:+exact}") || { provide_refuse "$1" "files: $_fo"; return 0; }
+            if [ -n "$_freplaced" ]; then files_undo_replace "$1"; return 0; fi
             files_result "$1" "$_fo" files_restore "$(jq -cn --arg p "$_ff" '{path: $p}')" ;;
     esac
 }
@@ -383,26 +409,29 @@ files_call_put() {   # files_call_put ID TOOL ARGUMENTS -- move or copy into ano
     case $_fd in "$_ff"|"$_ff"/*) provide_refuse "$1" "files: a folder does not go inside itself"; return 0 ;; esac
     # the name it takes there: the one given, else its own. One there already is refused unless there says
     # keep (NAME 2.EXT, the first free) or replace (the one there to the trash first)
-    _fnn=${_fnm:-${_ff##*/}}; _fth=$(printf '%s' "$3" | jq -r '.there // ""'); _fend=''
+    _fnn=${_fnm:-${_ff##*/}}; _fth=$(printf '%s' "$3" | jq -r '.there // ""'); _fend=''; _fprior=''
     files_name_ok "$_fnn" || { provide_refuse "$1" "files: a name is one plain name: no slash, not hidden, 255 characters at most"; return 0; }
     if [ -e "$_fd/$_fnn" ] || [ -L "$_fd/$_fnn" ]; then
         case $_fth in
             keep) _fnk='file'; [ ! -d "$_ff" ] || _fnk=dir; _fnn=$(files_free "$_fd" "$_fnn" "$_fnk") ;;
             replace) _fone=$(files_ok "$_fd/$_fnn" any) || { provide_refuse "$1" "files: $_fnn there is not a file or a folder: it stays"; return 0; }
                 files_public_tree "$_fone" || { provide_refuse "$1" 'files: that folder contains private application state or host code'; return 0; }
-                _fo=$(files_trash "$_fone") || { provide_refuse "$1" "files: $_fo"; return 0; }; _fend=', the one there is in the trash' ;;
+                _fo=$(files_trash "$_fone" exact) || { provide_refuse "$1" "files: $_fo"; return 0; }
+                _fprior=$(cat "$TMP/trash.item") && [ -n "$_fprior" ] || { provide_refuse "$1" 'the change completed, but its trash entry could not be confirmed' unconfirmed; return 0; }
+                _fend=', the one there is in the trash' ;;
             *) provide_refuse "$1" "files: $_fnn already exists"; return 0 ;;
         esac
     fi
-    _fn=$(files_new_ok "$_fd" "$_fnn") || { provide_refuse "$1" "files: $_fn"; return 0; }
+    _fn=$(files_new_ok "$_fd" "$_fnn") || { files_unreplace; provide_refuse "$1" "files: $_fn"; return 0; }
     _fas=''; [ "$_fnn" = "${_ff##*/}" ] || _fas=" as $(printf '%s' "$_fnn" | scrub_text)"   # the receipt names the name it took when that is not its own
     if [ "$2" = files_move ]; then
         mv "$_ff" "$_fn" 2>/dev/null || { files_unreplace; provide_refuse "$1" "files: could not move $_fname"; return 0; }
+        if [ -n "$_freplaced" ]; then files_undo_replace "$1" "$_fn"; return 0; fi
         _fub=$(jq -cn --arg p "$_fn" --arg t "${_ff%/*}" --arg n "${_ff##*/}" --arg k "$_fnn" '{path: $p, to: $t} + (if $n == $k then {} else {name: $n} end)')   # back, under its old name
-        files_result "$1" "$_fname moved to $(files_home "$_fd")$_fas$_fend" files_move "$_fub"
+        files_result "$1" "$_fname moved to $(files_home "$_fd")$_fas$_fend" files_move "$_fub" '' "$_fprior"
     else
         cp -Rp "$_ff" "$_fn" 2>/dev/null || { rm -rf "$_fn"; files_unreplace; provide_refuse "$1" "files: could not copy $_fname"; return 0; }
-        files_result "$1" "$_fname copied to $(files_home "$_fd")$_fas$_fend" files_trash "$(jq -cn --arg p "$_fn" '{path: $p}')"
+        files_result "$1" "$_fname copied to $(files_home "$_fd")$_fas$_fend" files_trash "$(jq -cn --arg p "$_fn" '{path: $p}')" '' "$_fprior"
     fi
 }
 files_archive_suffixes() {   # -> the archive suffixes this computer extracts (lib/archive.py formats), asked once for the provider's life
