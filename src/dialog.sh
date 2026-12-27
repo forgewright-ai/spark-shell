@@ -109,11 +109,15 @@ release_change() (   # release_change TAG [update mode] -- a trusted release, al
     # First setup installs programs only after the person accepts the plan.
     _apply=${2:-}
     if [ -z "$_apply" ]; then
-        if seat_on; then config_load || return 1; _apply=on
+        if seat_on && dialog_target >/dev/null; then config_load || return 1; _apply=on
         else _apply=clone; fi
     fi
-    if [ "$_apply" != clone ] && _target=$(dialog_target); then
-        for _part in $(release_programs); do
+    if [ "$_apply" != clone ]; then
+        _selected=$(release_programs)
+        if [ -n "$_selected" ] && ! _target=$(dialog_target); then
+            release_problem spark-dialog "$(tl 'not available') ($(uname -m))"; return 1
+        fi
+        for _part in $_selected; do
             _name=spark-$_part
             _key=$(printf '%s_SHA256_%s' "$_part" "$_target" | tr 'a-z-' 'A-Z_')
             _pin=$(git -C "$REPO" show "$_new:component/$_part/$_part.env" 2>/dev/null | sed -n "s/^$_key=\\([0-9a-f]\\{64\\}\\)$/\\1/p")
@@ -151,15 +155,19 @@ release_finish() {   # release_finish STATUS -- keep a backup if putting a progr
             _name=${_pair%:*}
             # A rename within this directory either happened or left the staged file in place.
             [ ! -e "$_stage/$_name" ] || continue
+            _file=$_dir/$_name
             if [ -f "$_stage/$_name.old" ]; then
-                mv -f "$_stage/$_name.old" "$_dir/$_name" && continue
-            else rm -f "$_dir/$_name" && continue; fi
+                # Keep the backup until the restored file has been checked against it.
+                ln "$_stage/$_name.old" "$_stage/$_name.restore.old" && mv -f "$_stage/$_name.restore.old" "$_file" \
+                    && [ ! -L "$_file" ] && [ -f "$_file" ] && cmp -s "$_stage/$_name.old" "$_file" && continue
+            else rm -f "$_file" && [ ! -e "$_file" ] && [ ! -L "$_file" ] && continue; fi
             _keep=1; row todo "$_name" "$(tl 'could not save %s' "$_dir/$_name") ($_stage)"
         done
         if [ -n "$_moved" ]; then
             _head=$(clone_commit)
             if [ "$_head" = "$_new" ]; then
-                git -C "$REPO" checkout -q --detach "$_old" 2>/dev/null && _head=$_old
+                git -C "$REPO" checkout -q --detach "$_old" 2>/dev/null || :
+                _head=$(clone_commit)
             fi
             if [ "$_head" != "$_old" ]; then
                 echo "$(tl 'could not move the clone to %s' "$_old")" >&2
