@@ -109,15 +109,12 @@ release_change() (   # release_change TAG [update mode] -- a trusted release, al
     # First setup installs programs only after the person accepts the plan.
     _apply=${2:-}
     if [ -z "$_apply" ]; then
-        if seat_on && dialog_target >/dev/null; then config_load || return 1; _apply=on
+        if seat_on; then config_load || return 1; _apply=on
         else _apply=clone; fi
     fi
-    if [ "$_apply" != clone ]; then
-        _selected=$(release_programs)
-        if [ -n "$_selected" ] && ! _target=$(dialog_target); then
-            release_problem spark-dialog "$(tl 'not available') ($(uname -m))"; return 1
-        fi
-        for _part in $_selected; do
+    # No build for this processor: the clone still advances and on reports the skip.
+    if [ "$_apply" != clone ] && _target=$(dialog_target); then
+        for _part in $(release_programs); do
             _name=spark-$_part
             _key=$(printf '%s_SHA256_%s' "$_part" "$_target" | tr 'a-z-' 'A-Z_')
             _pin=$(git -C "$REPO" show "$_new:component/$_part/$_part.env" 2>/dev/null | sed -n "s/^$_key=\\([0-9a-f]\\{64\\}\\)$/\\1/p")

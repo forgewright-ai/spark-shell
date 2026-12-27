@@ -17563,12 +17563,23 @@ SWAY
     touch "$HOME/unmoved"; urun update; rm "$HOME/unmoved"
     [ "$rc" != 0 ] && ucheck v8.1 && uplain && printf '%s\n' "$out" | grep -q '^todo .*spark-bar.* -- spark-shell update$' \
         && ok "update: a program still old after a reported write fails the repair" || bad "update plain write" "$rc $out"
+    # No release programs are supplied for this processor. The terminal setup still runs with our link.
     mv "$_ub/uname" "$_up/uname"
-    printf '#!/bin/sh\ncase $1 in -m) echo unknown ;; *) exec "%s" "$@" ;; esac\n' "$_up/uname" > "$_ub/uname"; chmod +x "$_ub/uname"
-    urun update
-    [ "$rc" != 0 ] && uplain && ucheck v8.1 && printf '%s\n' "$out" | grep -q '^todo .*spark-dialog.*not available.* -- spark-shell update$' \
-        && ! printf '%s\n' "$out" | grep -q 'newest release' \
-        && ok "update: no build for this machine leaves a failed repair" || bad "update no target" "$rc $out"
+    printf '#!/bin/sh\ncase $1 in -m) echo aarch64 ;; *) exec "%s" "$@" ;; esac\n' "$_up/uname" > "$_ub/uname"; chmod +x "$_ub/uname"
+    printf '#!/bin/sh\ncase $* in *file://*/spark-*) echo fetch >> "$HOME/arch.called" ;; esac\nexit 1\n' > "$_ub/curl"; chmod +x "$_ub/curl"
+    uno_build() {
+        [ "$rc" = 0 ] && [ "$_uh" = "$_ux" ] && ucheck v8.1 && [ ! -e "$HOME/arch.called" ] \
+            && ! printf '%s\n' "$out" | grep -Fq ' -- spark-shell update'
+    }
+    use_old; urun update
+    uno_build && uplain \
+        && ok "update: without a build the clone advances and the personal startup file stays" || bad "update no build plain" "$rc $out"
+    use_old; rm "$HOME/.bashrc" "$HOME/.bash_profile"; ln -s "$_uc/template/linux/.bashrc" "$HOME/.bashrc"
+    urun SPARK_SHELL_ROOT_NONE=1 update
+    uno_build && [ "$(readlink "$HOME/.bashrc")" = "$_uc/template/linux/.bashrc" ] && [ ! -e "$HOME/.bashrc.bak" ] \
+        && [ "$(readlink "$HOME/.bash_profile")" = "$_uc/template/linux/.bash_profile" ] \
+        && ok "update: without a build the clone advances and the startup link still gets setup" || bad "update no build link" "$rc $out"
+    rm "$_ub/curl" "$HOME/.bashrc"; cp "$_up/plain" "$HOME/.bashrc"
     mv "$_up/uname" "$_ub/uname"
     cp "$_ucfg" "$_up/desktop"
     printf 'DESKTOP=none\nLOGIN=yes\n' > "$_ucfg"
