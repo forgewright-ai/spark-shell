@@ -23,7 +23,8 @@ root = Path(os.environ["HOME"])
 flags = []
 while len(sys.argv) > 1 and sys.argv[1] in ("-I", "-B"): flags.append(sys.argv.pop(1))
 script = sys.argv[1] if len(sys.argv) > 1 else ""
-def keep(name, value): (root / name).write_text(json.dumps(value))
+def keep(name, value):   # whole or not at all: the observing helper below reads these ten times a second, and one read of a
+    (root / (name + ".new")).write_text(json.dumps(value)); os.replace(root / (name + ".new"), root / name)   # half ended it
 HELPER = "/usr/libexec/spark-shell/firewall/firewall_root.py"
 if script.endswith("/lib/network.py"):   # NetworkManager's profile is profile.json; nmcli below reads and writes it
     spec = importlib.util.spec_from_file_location("fixture_network", script); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)

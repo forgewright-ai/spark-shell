@@ -17644,12 +17644,14 @@ SUDO
     cat > "$_ub/mv" <<'MOVE'
 #!/bin/sh
 for last do :; done
+if [ -f "$HOME/unmoved" ] && [ "$last" = "$XDG_DATA_HOME/spark-shell/spark-bar" ]; then exit 0; fi
 if [ -f "$HOME/full" ] && [ "$last" = "$XDG_DATA_HOME/spark-shell/spark-bar" ]; then
     rm "$HOME/full"
     [ ! -f "$HOME/interrupt" ] || kill -INT "$PPID"
     exit 1
 fi
 case $2 in *.old)
+    if [ -f "$HOME/restore-unmoved" ]; then exit 0; fi
     if [ -f "$HOME/restore-fails" ]; then rm "$HOME/restore-fails"; exit 1; fi
     if [ -f "$HOME/interrupt" ]; then rm "$HOME/interrupt"; kill -INT "$PPID"; fi ;;
 esac
@@ -17732,6 +17734,13 @@ SWAY
     use_old; touch "$HOME/full"; urun on
     [ "$_uh" = "$_uo" ] && ucheck v8.1 && printf '%s\n' "$out" | grep -q 'this clone stays as it is' && printf '%s\n' "$out" | grep -Fq 'Continue?' \
         && ok "on: setup continues after restoring the old release" || bad "on after rollback" "$rc $_uh $out"
+    use_old; touch "$HOME/full" "$HOME/restore-unmoved"; urun update; rm "$HOME/restore-unmoved"
+    _ukept=''
+    for _us in "$_ud"/.update.*/spark-dialog.old; do
+        if cmp -s "$_us" "$_up/v8.1/spark-dialog-x86_64-linux-gnu"; then _ukept=${_us%/*}; fi
+    done
+    [ "$rc" != 0 ] && [ "$_uh" = "$_uo" ] && [ -n "$_ukept" ] && printf '%s\n' "$out" | grep -Fq "$_ukept" \
+        && ok "update: a restore that reports success but leaves the new program keeps the backup" || bad "update restore unchanged" "$rc $out"
     use_old; touch "$HOME/full" "$HOME/restore-fails"; urun on
     [ "$rc" != 0 ] && [ "$_uh" = "$_uo" ] && [ ! -e "$HOME/restore-fails" ] && ! printf '%s\n' "$out" | grep -Eq 'Continue|this clone stays' \
         && ok "on: stop if a program could not be restored" || bad "on failed program restore" "$rc $_uh $out"
@@ -17778,13 +17787,99 @@ SWAY
             && printf '%s\n' "$out" | grep -q '^todo .*quiet.*administrator.*sudo' && grep -qx welcome "$H/root/etc/motd" \
             && ok "update: $_label leaves the package to an administrator" || bad "update $_case" "$rc $_count $_uh $out"
     done
+    # The primary link still belongs to this clone. An update's on leaves any existing profile of the person's alone.
+    printf 'personal profile\n' > "$_up/profile"
+    for _ukind in file link; do
+        use_old; rm -f "$HOME/.bash_profile" "$HOME/.bash_profile.bak"
+        if [ "$_ukind" = file ]; then cp "$_up/profile" "$HOME/.bash_profile"; else ln -s "$_up/profile" "$HOME/.bash_profile"; fi
+        urun SPARK_SHELL_ROOT_NONE=1 update
+        [ "$rc" = 0 ] && [ "$_uh" = "$_ux" ] && ucheck v8.2 && [ "$(readlink "$HOME/.bashrc")" = "$_uc/template/linux/.bashrc" ] \
+            && cmp -s "$HOME/.bash_profile" "$_up/profile" \
+            && [ ! -e "$HOME/.bash_profile.bak" ] && [ ! -L "$HOME/.bash_profile.bak" ] \
+            && { if [ "$_ukind" = file ]; then [ ! -L "$HOME/.bash_profile" ]; else [ "$(readlink "$HOME/.bash_profile")" = "$_up/profile" ]; fi; } \
+            && ok "update: the startup link stays and a personal profile $_ukind is left alone" || bad "update profile $_ukind" "$rc $out"
+    done
     # A configured desktop with its packages already present accepts the setup screen.
     use_old; _tty=1; _answer=y
-    rm "$HOME/.bash_profile" "$_up/v8.2/spark-bar-x86_64-linux-gnu"
+    rm "$HOME/.bash_profile"; mv "$_up/v8.2/spark-bar-x86_64-linux-gnu" "$_up/bar"
     printf '#!/bin/sh\necho "install ok installed"\n' > "$_ub/dpkg-query"
     urun SPARK_SHELL_ROOT_NONE=1 on
     [ "$rc" = 0 ] && [ "$_uh" = "$_uo" ] && ucheck v8.1 && [ -L "$HOME/.bash_profile" ] && printf '%s\n' "$out" | grep -q 'this clone stays as it is' \
         && ok "on: a failed download still sets up the current release" || bad "on failed download" "$rc $_uh $out"
+    # An installer replaced the startup link. Nothing else in this account needs setting up again.
+    mv "$_up/bar" "$_up/v8.2/spark-bar-x86_64-linux-gnu"
+    use_old; rm "$HOME/.bashrc"
+    printf 'my startup file\nno final newline' > "$HOME/.bashrc"; cp "$HOME/.bashrc" "$_up/plain"
+    uplain() { [ ! -L "$HOME/.bashrc" ] && cmp -s "$_up/plain" "$HOME/.bashrc" && [ ! -e "$HOME/.bashrc.bak" ] && [ ! -L "$HOME/.bashrc.bak" ] && [ ! -s "$HOME/sudo.calls" ]; }
+    _ucfg=$XDG_CONFIG_HOME/spark-shell/config
+    cp "$_ucfg" "$_up/before-dry"
+    urun update --dry-run
+    _udry=1
+    if [ "$rc" = 0 ] && [ "$_uh" = "$_uo" ] && git -C "$_uc" diff --quiet HEAD && ucheck v8.1 && uplain \
+        && cmp -s "$_up/before-dry" "$_ucfg" && [ "$(readlink "$HOME/.bash_profile")" = "$_uc/template/linux/.bash_profile" ]; then _udry=0; fi
+    cp "$_ud/spark-dialog" "$HOME/running"; uwindow fresh
+    urun SWAYSOCK=fixture update
+    _um=$rc; _umout=$out; _umplain=0; uplain || _umplain=1
+    urun WAYLAND_DISPLAY=fixture desktop home
+    [ "$_udry:$_um:$_umplain:$rc" = 0:0:0:0 ] && [ "$_uh" = "$_ux" ] && ucheck v8.2 && uplain && printf '%s\n' "$out" | grep -qx 'dialog v8.2' \
+        && ok "update: a replaced startup file stays and home opens the new build" || bad "update plain startup" "$_um $_umout $rc $out"
+    rm -f "$HOME/window"
+    use_old; git -C "$_uc" checkout -q --detach "$_ux"; rm "$_ud/spark-bar"
+    urun update
+    [ "$rc" = 0 ] && ucheck v8.2 && uplain && uhome \
+        && ok "update: a plain startup file allows repair at the newest release" || bad "update plain repair" "$rc $out"
+    for _un in dialog bar wallpaper winpad guard; do rm -f "$_ud/spark-$_un"; done
+    urun update
+    [ "$rc" = 0 ] && ucheck v8.2 && uplain && uhome \
+        && ok "update: the chosen desktop gets its programs even when all are missing" || bad "update all missing" "$rc $out"
+    use_old; git -C "$_uc" checkout -q --detach "$_ux"; mv "$_up/v8.2/spark-bar-x86_64-linux-gnu" "$_up/bar"
+    urun update
+    [ "$rc" != 0 ] && ucheck v8.1 && uplain && printf '%s\n' "$out" | grep -q '^todo .*spark-bar.* -- spark-shell update$' && ! printf '%s\n' "$out" | grep -q 'newest release' \
+        && ok "update: a failed repair names the program and the command to try again" || bad "update plain failure" "$rc $out"
+    mv "$_up/bar" "$_up/v8.2/spark-bar-x86_64-linux-gnu"
+    touch "$HOME/unmoved"; urun update; rm "$HOME/unmoved"
+    [ "$rc" != 0 ] && ucheck v8.1 && uplain && printf '%s\n' "$out" | grep -q '^todo .*spark-bar.* -- spark-shell update$' \
+        && ok "update: a program still old after a reported write fails the repair" || bad "update plain write" "$rc $out"
+    # No release programs are supplied for this processor. The terminal setup still runs with our link.
+    mv "$_ub/uname" "$_up/uname"
+    printf '#!/bin/sh\ncase $1 in -m) echo aarch64 ;; *) exec "%s" "$@" ;; esac\n' "$_up/uname" > "$_ub/uname"; chmod +x "$_ub/uname"
+    printf '#!/bin/sh\ncase $* in *file://*/spark-*) echo fetch >> "$HOME/arch.called" ;; esac\nexit 1\n' > "$_ub/curl"; chmod +x "$_ub/curl"
+    uno_build() {
+        [ "$rc" = 0 ] && [ "$_uh" = "$_ux" ] && ucheck v8.1 && [ ! -e "$HOME/arch.called" ] \
+            && ! printf '%s\n' "$out" | grep -Fq ' -- spark-shell update'
+    }
+    use_old; urun update
+    uno_build && uplain \
+        && ok "update: without a build the clone advances and the personal startup file stays" || bad "update no build plain" "$rc $out"
+    use_old; rm "$HOME/.bashrc" "$HOME/.bash_profile"; ln -s "$_uc/template/linux/.bashrc" "$HOME/.bashrc"
+    urun SPARK_SHELL_ROOT_NONE=1 update
+    uno_build && [ "$(readlink "$HOME/.bashrc")" = "$_uc/template/linux/.bashrc" ] && [ ! -e "$HOME/.bashrc.bak" ] \
+        && [ "$(readlink "$HOME/.bash_profile")" = "$_uc/template/linux/.bash_profile" ] \
+        && ok "update: without a build the clone advances and the startup link still gets setup" || bad "update no build link" "$rc $out"
+    rm "$_ub/curl" "$HOME/.bashrc"; cp "$_up/plain" "$HOME/.bashrc"
+    mv "$_up/uname" "$_ub/uname"
+    cp "$_ucfg" "$_up/desktop"
+    printf 'DESKTOP=none\nLOGIN=yes\n' > "$_ucfg"
+    urun update
+    [ "$rc" = 0 ] && uplain && uhome && cmp -s "$_ud/spark-bar" "$_up/v8.1/spark-bar-x86_64-linux-gnu" \
+        && ok "update: a login screen alone gets only its dialog" || bad "update login only" "$rc $out"
+    # With no desktop or login screen, only the signed clone advances. A program fetch would leave a record.
+    printf '#!/bin/sh\necho fetch >> "$HOME/downloads.called"\nexit 1\n' > "$_ub/curl"; chmod +x "$_ub/curl"
+    uclone() {
+        use_old && cp "$_ucfg" "$_up/before-update" || return 1
+        urun update
+        [ "$rc" = 0 ] && [ "$_uh" = "$_ux" ] && ucheck v8.1 && uplain && [ ! -e "$HOME/downloads.called" ] \
+            && cmp -s "$_up/before-update" "$_ucfg"
+    }
+    printf 'DESKTOP=none\nLOGIN=no\nBAR_PINS=out\n' > "$_ucfg"
+    uclone && [ -L "$HOME/.local/bin/spark-shell" ] \
+        && ok "update: a terminal alone with a replaced startup file gets only the new clone" || bad "update terminal alone" "$rc $out"
+    cp "$_up/desktop" "$_ucfg"
+    use_old; urun SPARK_SHELL_ROOT_NONE=1 off --yes
+    _um=$rc; _umout=$out
+    # Put old programs back, including the ones off could remove here.
+    [ "$_um" = 0 ] && uclone && [ ! -e "$HOME/.local/bin/spark-shell" ] && [ ! -L "$HOME/.bash_profile" ] \
+        && ok "update: after off the clone advances and the leftover programs stay untouched" || bad "update after off" "$_um $_umout $rc $out"
 fi
 
 # --- bar words: an update from a release of v0.236 (the reviewer's blocker on #474). That tree's update reads the
