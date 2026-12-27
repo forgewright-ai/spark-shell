@@ -4299,9 +4299,9 @@ fn the_days_line_reads_as_the_list_name_then_time() {
 fn the_selected_filename_wraps_in_place_with_one_click_target() {
     for (w, h) in [(600., 800.), (1920., 1080.), (420., 780.), (1080., 1920.)] {
         let mut a = files();
-        let first = format!("{}-São-Paulo-{}.txt", "a".repeat(29), "b".repeat(28));
-        let second = first.replace("São-Paulo", "Santiago");
-        let longest = format!("{}-{}.txt", "é".repeat(30), "x".repeat(190));
+        let first = format!("{}-S\u{e3}o-Paulo-{}.txt", "a".repeat(29), "b".repeat(28));
+        let second = first.replace("S\u{e3}o-Paulo", "Santiago");
+        let longest = format!("{}-{}.txt", "\u{e9}".repeat(30), "x".repeat(190));
         assert_eq!(longest.len(), 255);
         for (i, name) in [&first, &second, &longest].into_iter().enumerate() {
             a.folder.as_mut().unwrap().2.rows[i + 2].text = name.clone();
@@ -4321,7 +4321,7 @@ fn the_selected_filename_wraps_in_place_with_one_click_target() {
             if i == 0 && w == 600. {
                 assert_eq!(lines.len(), 2);
                 let next = drawn.iter().find(|t| !t.4 && t.0.ends_with(".txt")).unwrap();
-                assert!(next.0.contains('…'));
+                assert!(next.0.contains('\u{2026}'));
                 assert_eq!(next.2 - lines[0].2, 44. + 24.);
             }
         }
