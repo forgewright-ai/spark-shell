@@ -17367,6 +17367,7 @@ SUDO
     cat > "$_ub/mv" <<'MOVE'
 #!/bin/sh
 for last do :; done
+if [ -f "$HOME/unmoved" ] && [ "$last" = "$XDG_DATA_HOME/spark-shell/spark-bar" ]; then exit 0; fi
 if [ -f "$HOME/full" ] && [ "$last" = "$XDG_DATA_HOME/spark-shell/spark-bar" ]; then
     rm "$HOME/full"
     [ ! -f "$HOME/interrupt" ] || kill -INT "$PPID"
@@ -17503,11 +17504,55 @@ SWAY
     done
     # A configured desktop with its packages already present accepts the setup screen.
     use_old; _tty=1; _answer=y
-    rm "$HOME/.bash_profile" "$_up/v8.2/spark-bar-x86_64-linux-gnu"
+    rm "$HOME/.bash_profile"; mv "$_up/v8.2/spark-bar-x86_64-linux-gnu" "$_up/bar"
     printf '#!/bin/sh\necho "install ok installed"\n' > "$_ub/dpkg-query"
     urun SPARK_SHELL_ROOT_NONE=1 on
     [ "$rc" = 0 ] && [ "$_uh" = "$_uo" ] && ucheck v8.1 && [ -L "$HOME/.bash_profile" ] && printf '%s\n' "$out" | grep -q 'this clone stays as it is' \
         && ok "on: a failed download still sets up the current release" || bad "on failed download" "$rc $_uh $out"
+    # An installer replaced the startup link. Nothing else in this account needs setting up again.
+    mv "$_up/bar" "$_up/v8.2/spark-bar-x86_64-linux-gnu"
+    use_old; rm "$HOME/.bashrc"
+    printf 'my startup file\nno final newline' > "$HOME/.bashrc"; cp "$HOME/.bashrc" "$_up/plain"
+    uplain() { [ ! -L "$HOME/.bashrc" ] && cmp -s "$_up/plain" "$HOME/.bashrc" && [ ! -e "$HOME/.bashrc.bak" ] && [ ! -s "$HOME/sudo.calls" ]; }
+    cp "$_ud/spark-dialog" "$HOME/running"; uwindow fresh
+    urun SWAYSOCK=fixture update
+    _um=$rc; _umout=$out; _umplain=0; uplain || _umplain=1
+    urun WAYLAND_DISPLAY=fixture desktop home
+    [ "$_um:$_umplain:$rc" = 0:0:0 ] && [ "$_uh" = "$_ux" ] && ucheck v8.2 && uplain && printf '%s\n' "$out" | grep -qx 'dialog v8.2' \
+        && ok "update: a replaced startup file stays and home opens the new build" || bad "update plain startup" "$_um $_umout $rc $out"
+    rm -f "$HOME/window"
+    use_old; git -C "$_uc" checkout -q --detach "$_ux"; rm "$_ud/spark-bar"
+    urun update
+    [ "$rc" = 0 ] && ucheck v8.2 && uplain && uhome \
+        && ok "update: a plain startup file allows repair at the newest release" || bad "update plain repair" "$rc $out"
+    for _un in dialog bar wallpaper winpad guard; do rm -f "$_ud/spark-$_un"; done
+    urun update
+    [ "$rc" = 0 ] && ucheck v8.2 && uplain && uhome \
+        && ok "update: the chosen desktop gets its programs even when all are missing" || bad "update all missing" "$rc $out"
+    use_old; git -C "$_uc" checkout -q --detach "$_ux"; mv "$_up/v8.2/spark-bar-x86_64-linux-gnu" "$_up/bar"
+    urun update
+    [ "$rc" != 0 ] && ucheck v8.1 && uplain && printf '%s\n' "$out" | grep -q '^todo .*spark-bar.* -- spark-shell update$' && ! printf '%s\n' "$out" | grep -q 'newest release' \
+        && ok "update: a failed repair names the program and the command to try again" || bad "update plain failure" "$rc $out"
+    mv "$_up/bar" "$_up/v8.2/spark-bar-x86_64-linux-gnu"
+    touch "$HOME/unmoved"; urun update; rm "$HOME/unmoved"
+    [ "$rc" != 0 ] && ucheck v8.1 && uplain && printf '%s\n' "$out" | grep -q '^todo .*spark-bar.* -- spark-shell update$' \
+        && ok "update: a program still old after a reported write fails the repair" || bad "update plain write" "$rc $out"
+    _ucfg=$XDG_CONFIG_HOME/spark-shell/config
+    cp "$_ucfg" "$_up/desktop"
+    printf 'DESKTOP=none\nLOGIN=yes\n' > "$_ucfg"
+    urun update
+    [ "$rc" = 0 ] && uplain && uhome && cmp -s "$_ud/spark-bar" "$_up/v8.1/spark-bar-x86_64-linux-gnu" \
+        && ok "update: a login screen alone gets only its dialog" || bad "update login only" "$rc $out"
+    cp "$_up/desktop" "$_ucfg"
+    # The same file and the same old programs after a real off. Even the tag fetch would fail.
+    use_old; urun SPARK_SHELL_ROOT_NONE=1 off --yes
+    _um=$rc; _umout=$out
+    use_old   # stand in for programs left behind, including those off could remove here
+    cp "$_ucfg" "$_up/after-off"
+    git -C "$_uc" remote set-url origin "$_up/gone"
+    urun update
+    [ "$_um:$rc" = 0:0 ] && [ "$_uh" = "$_uo" ] && ucheck v8.1 && uplain && cmp -s "$_up/after-off" "$_ucfg" \
+        && ok "update: after off the clone and leftover programs stay untouched without a fetch" || bad "update after off" "$_um $_umout $rc $out"
 fi
 
 # --- bar words: an update from a release of v0.236 (the reviewer's blocker on #474). That tree's update reads the
