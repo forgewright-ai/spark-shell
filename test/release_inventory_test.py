@@ -137,6 +137,28 @@ class Release(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "transition renders"):
             release_assets.check_render(record, results)
 
+    def test_flight_redraw(self):
+        import release_assets
+        rights = load("rights")
+        records = rights["transitionRenders"]
+        self.assertEqual(records["flags"], "-O2 -mfma -ffp-contract=off")
+        self.assertEqual(records["redraw"]["flags"], "-O2 -mfma -ffp-contract=fast")
+        primary, alternate = {}, {}
+        for path, row in rights["files"].items():
+            if row.get("originGroup") != "transition":
+                continue
+            render = row["render"]
+            primary[path] = render["sha256"]
+            if not render["matches"]:
+                alternate[path] = render["redrawSha256"]
+            self.assertEqual(alternate.get(path, primary[path]), row["sha256"])
+        self.assertEqual(len(alternate), 20)
+        release_assets.check_render(records["redraw"], alternate)
+        one = next(iter(alternate))
+        alternate[one] = primary[one]
+        with self.assertRaisesRegex(ValueError, "transition renders"):
+            release_assets.check_render(records["redraw"], alternate)
+
     def test_origin_history(self):
         with patch.object(release_rights, "run", return_value="true"):
             with self.assertRaisesRegex(ValueError, "shallow"):

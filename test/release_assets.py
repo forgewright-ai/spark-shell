@@ -52,7 +52,7 @@ def annotate(files, base, notice):
     outputs = {}
     differences = render["differentBySourceSha256"]
     used = set()
-    redraw = "8cff6ab54a470c8e9cdca983bb2c06cc5516524b"
+    redraw = {}
     generator = "lib/animation.py"
     require(files[generator]["blob"] == base[generator], "review the transition generator")
     for path, row in files.items():
@@ -69,7 +69,8 @@ def annotate(files, base, notice):
                                  piece=piece, output=output, sha256=actual, matches=actual == row["sha256"])
             if not row["render"]["matches"]:
                 used.add(row["sha256"])
-                row["render"]["redrawCommit"] = redraw
+                redraw[path] = row["sha256"]
+                row["render"].update(redrawCommit=render["redraw"]["commit"], redrawSha256=redraw[path])
         elif kind == "wallpaper drawing":
             header = Path(path).read_text().splitlines()[0]
             require("(MIT, the repository's license)" in header, "check wallpaper header: " + path)
@@ -100,14 +101,23 @@ def annotate(files, base, notice):
                 row["exhibitionMatch"] = GALLERY + exhibition["revision"] + "/" + key
     require(used == differences.keys(), "unmatched transition evidence")
     check_render(render, outputs)
+    check_render(render["redraw"], redraw)
     return {k: v for k, v in render.items() if k != "differentBySourceSha256"}
 
 
+def measured(root):
+    return {"gallery/animation/" + str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in root.rglob("*.gif")}
+
+
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        sys.exit("usage: release_assets.py RENDERED_DIRECTORY")
-    root = Path(sys.argv[1])
-    actual = {"gallery/animation/" + str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest()
-              for p in root.rglob("*.gif")}
-    check_render(json.loads(RECORD.read_bytes())["render"], actual)
-    print("matched", len(actual), "reference renders")
+    if len(sys.argv) != 3:
+        sys.exit("usage: release_assets.py REFERENCE_DIRECTORY REDRAW_DIRECTORY")
+    record = json.loads(RECORD.read_bytes())["render"]
+    primary, alternate = map(measured, map(Path, sys.argv[1:]))
+    check_render(record, primary)
+    check_render(record["redraw"], alternate)
+    shipped = measured(Path("gallery/animation"))
+    require(primary | alternate == shipped, "renders differ from the shipped transitions")
+    require(set(alternate) == {k for k in primary if primary[k] != shipped[k]}, "unexpected redraw set")
+    print("matched", len(primary) - len(alternate), "reference renders and", len(alternate), "flight redraws")

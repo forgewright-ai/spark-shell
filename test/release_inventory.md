@@ -56,21 +56,41 @@ and reverse the two recorded accent edits before comparing their blobs.
 The five gallery-v3 imports retain the MIT notice, as do 54 drawings with
 explicit MIT headers. Exhibition matches establish file identity only.
 
-To check the transition records, run from the same checkout on Linux
-x86_64 with Python 3.12.14, NumPy 2.3.5 and Pillow 13.0.0. Always render
-outside the source tree.
+### Reproduce all 384 transitions
+
+The reference environment used Linux x86_64 with FMA support, Python
+3.12.14, NumPy 2.3.5 and GCC 14.2.0. Two builds of Pillow 13.0.0 from the
+same source archive reproduce the shipped files. Use a scratch environment
+with the build dependencies for Pillow and the reviewed source archive.
+Set `PILLOW_SOURCE` to the archive path. From the checkout root, check
+its digest and build both variants in a temporary directory.
 
 ```sh
-out=$(mktemp -d) || exit 1
-python3 lib/animation.py --out "$out"
-python3 -I test/release_assets.py "$out"
+set -eu
+expected=$(jq -er .render.pillowSourceSha256 test/release_origins.json)
+printf '%s  %s\n' "$expected" "$PILLOW_SOURCE" | sha256sum --check
+out=$(mktemp -d)
+export CC=gcc CXX=g++ LDSHARED="gcc -shared" AR=ar RANLIB=ranlib
+for mode in off fast
+do
+    export CFLAGS="-O2 -mfma -ffp-contract=$mode"
+    export CXXFLAGS="$CFLAGS"
+    python3 -m pip install --no-deps --no-cache-dir --target "$out/pillow-$mode" \
+        -C jpeg=disable "$PILLOW_SOURCE"
+done
+PYTHONPATH="$out/pillow-off" python3 lib/animation.py --out "$out/reference"
+PYTHONPATH="$out/pillow-fast" python3 lib/animation.py --out "$out/redraw" \
+    --piece flight gallery/theme/everforest-light.env gallery/theme/tokyonight-day.env \
+    gallery/theme/solarized-light.env gallery/theme/selenized-dark.env gallery/theme/selenized-light.env
+python3 -I test/release_assets.py "$out/reference" "$out/redraw"
 ```
 
-The command compares all 384 output digests against the reference render.
-Of these, 364 match the shipped GIFs. For the other 20 the ledger records
-both digests and the earlier flight redraw commit. Check every frame and
-its duration before considering a replacement. The generator, palette
-and resulting artwork still require rights review in both groups.
+The reference build matches 364 GIFs. Only the 20 flight GIFs redrawn
+at commit 8cff6ab5 need the second build. The checker verifies both
+render sets by digest, overlays them in memory and compares every byte
+digest with the checkout. The recorded flags reproduce these bytes.
+They do not identify the original build environment or grant rights to
+the generator, palettes or output.
 
 ## Rebuild the packaged source offline
 

@@ -71,6 +71,7 @@
   "render": {
     "allSha256": "8e49b365fba4527afe194015ec21bcccb0b4a5b29193cf63e1566dd2f8e0bb62",
     "command": "python3 lib/animation.py --out DIR",
+    "compiler": "GCC 14.2.0 (Debian 14.2.0-19)",
     "differentBySourceSha256": {
       "289c4951b59f56f9822884dd8f31e7647b8e298a68c98f50993eaca2a511bcec": "41ebc8fa4d56891cfb2b0b5a5825194d3f3d898ae1e83948fd901c6515723c4b",
       "36adb50ed415debeb616d6394c2e98aa121c345f54ba94df473ff1c65916a8fe": "cf7ebe8aa65d497c5aa7fc2ae39ae0c4283357e5d83cc06116088e41a6cc15a9",
@@ -93,9 +94,16 @@
       "f0688ce13aed2c67e0872f672cf3bb9455cbfde0425900bb621a55f9e1622fe1": "47afeece681e161d55c65caa7a733b0ab403ba1871767355ff5339200ec93b15",
       "ffcfed4032959dcb970391b26086feebd32666ed3d5f3722191f2eb5d795bb3b": "0110140fe871d51e9f3f896af96e282160c820ab8383a2814769205cb2164e74"
     },
+    "flags": "-O2 -mfma -ffp-contract=off",
     "numpy": "2.3.5",
     "pillow": "13.0.0",
+    "pillowSourceSha256": "cdcd1ba258178f7356d74170c9a81ba4eab6a5d55748bc402a5a2a6fe6be3510",
     "platform": "linux-x86_64",
-    "python": "3.12.14"
+    "python": "3.12.14",
+    "redraw": {
+      "allSha256": "78209a87ea677c5772818d5fb2e93d33e31ff1ab00483c93d8e7bc0eb7506c44",
+      "commit": "8cff6ab54a470c8e9cdca983bb2c06cc5516524b",
+      "flags": "-O2 -mfma -ffp-contract=fast"
+    }
   }
 }
