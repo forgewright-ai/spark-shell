@@ -4407,11 +4407,16 @@ fn about_file(app: &App, pen: &Pen, a: &files::Actions, body: Vec<Row>, room: f6
             k: K::Gap(m.px(8.0)),
         });
     }
-    let cells_wide = ((room - m.px(24.0)) / m.cw).floor().max(8.0) as usize;
+    // The turned page uses the same 32 px face as the landscape page.
+    let large = tall > 0.0 && app.files_details_beside() && app.tall2;
+    let size = if large { Size::Title3 } else { Size::Main };
+    let cells_wide = ((room - m.px(24.0)) / m.adv(size)).floor().max(8.0) as usize;
     let mut title = files::name_lines(&a.title, cells_wide, cells_wide)
         .into_iter()
-        .map(|line| K::Words(line.to_owned(), Size::Main, false, true));
-    if let Some(first) = title.next() {
+        .map(|line| K::Words(line.to_owned(), size, false, !large));
+    if large {
+        out.extend(title.map(|k| Row { h: m.px(40.0), pick: None, k }));
+    } else if let Some(first) = title.next() {
         let mut after = Vec::new();
         let (h, k) = lines_apart(m, first, title.collect(), None, &mut after);
         out.push(Row { h, pick: None, k });
@@ -4977,7 +4982,7 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     let active_left = app.files.other.is_none() || app.files.other_side == Side::Right;
     let named = |left: bool, uri: &str, words: &str| format!("files\u{1f}{}\u{1f}{}\u{1f}{}", if left { "left" } else { "right" }, uri, words);
     let own = named(active_left, &uri, &list_words);
-    let anchor = app.file_layout_pick(list_lit);
+    let anchor = app.file_layout(list_lit).0;
     let file_list = |pen: &mut Pen, rows: &[Row], spec| layout::list_at(pen, rows, spec, anchor);
     let file_rows = |pen: &Pen, shape: Shape, a: Area| {
         let mut rows = rows_of(app, pen, &list_items, shape, room(a, shape));

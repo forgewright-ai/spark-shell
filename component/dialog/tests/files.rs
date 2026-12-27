@@ -4671,3 +4671,111 @@ fn a_first_click_from_the_prompt_keeps_a_long_file_under_the_pointer() {
         assert!(target(&a).len() > initial.len());
     }
 }
+
+/// The other pane last drew one line per name. A check still takes the first click,
+/// but it must not count as the first of two clicks on the name.
+fn hit_after_switch_or_check(pixels: bool, switch: bool) {
+    use spark_dialog::scene::{self, Target};
+    for above in [0, 20] {
+        // At 89 bytes a two-cell shift for the first check would add a third line.
+        for len in [64, 89, 255] {
+            let (mut a, _rx, _) = wrapped_above(pixels, above, len);
+            if switch {
+                a.size.0 = 120;
+                a.pane_fits = true;
+                a.files.other = Some(Pane {
+                    uri: PICS.into(),
+                    rows: Some(a.folder.as_ref().unwrap().2.clone()),
+                    sel: above,
+                    in_list: true,
+                    scroll: a.scroll,
+                    ..Pane::default()
+                });
+            }
+            let n = above + 1;
+            let mut was = vec![];
+            let mut draw_hits = |a: &App, name: bool| -> Vec<Option<Target>> {
+                if pixels {
+                    let w = if switch { 1200. } else { 600. };
+                    let x = if switch {
+                        720.
+                    } else if name {
+                        112.
+                    } else {
+                        24.
+                    };
+                    let s = scene::build(a, &common::nord(), &common::M, w, 800., &was);
+                    was = s.lists.iter().map(|b| b.at.clone()).collect();
+                    return (0..800).map(|y| s.hit(x, y as f64).cloned()).collect();
+                }
+                let d = draw(a);
+                let x = if switch {
+                    70
+                } else if name {
+                    9
+                } else {
+                    2
+                };
+                (0..a.size.1)
+                    .map(|y| {
+                        d.other_pick_at(x, y)
+                            .map(Target::OtherRow)
+                            .or_else(|| d.check_at(x, y, a.files_checks_any()).map(Target::Check))
+                            .or_else(|| d.pick_at(x, y).map(Target::Pick))
+                    })
+                    .collect()
+            };
+            let first = if switch { Target::OtherRow(n) } else { Target::Check(n) };
+            let hits = draw_hits(&a, false);
+            let y = hits.iter().position(|t| t.as_ref() == Some(&first)).unwrap() + if pixels { 22 } else { 0 };
+            let now = Instant::now();
+            match hits[y] {
+                Some(Target::OtherRow(i)) => a.pane_clicked(i, now),
+                Some(Target::Check(i)) => a.check_clicked(i, now),
+                _ => panic!("the first hit did not reach its row"),
+            }
+            assert_eq!(a.sel, n);
+            assert!(a.running.is_none());
+            let again = draw_hits(&a, false);
+            assert_eq!(
+                again[y],
+                Some(if switch { Target::Pick(n) } else { Target::Check(n) }),
+                "after {first:?} at {y}, {len} bytes"
+            );
+            if !switch {
+                assert_eq!(a.files.checks.len(), 1);
+                a.check_clicked(n, now + Duration::from_millis(40));
+                assert!(a.files.checks.is_empty());
+                assert!(a.running.is_none());
+                assert_eq!(draw_hits(&a, true)[y], Some(Target::Pick(n)));
+                a.clicked(n, now + Duration::from_millis(80));
+                assert!(a.running.is_none());
+            }
+            assert_eq!(draw_hits(&a, true)[y], Some(Target::Pick(n)));
+            a.clicked(n, now + Duration::from_millis(120));
+            let step = &a.running.as_ref().unwrap().2;
+            assert_eq!(step.call.name, "files_open");
+            assert_eq!(step.call.arguments["path"], format!("/data/me/file-{n}.txt"));
+        }
+    }
+}
+
+#[test]
+fn a_window_click_in_the_other_pane_keeps_the_hit_in_place() {
+    hit_after_switch_or_check(true, true);
+}
+
+#[test]
+fn a_terminal_click_in_the_other_pane_keeps_the_hit_in_place() {
+    hit_after_switch_or_check(false, true);
+}
+
+#[test]
+fn a_window_check_keeps_the_hit_in_place_without_opening_it() {
+    hit_after_switch_or_check(true, false);
+}
+
+#[test]
+fn a_terminal_check_keeps_the_hit_in_place_without_opening_it() {
+    hit_after_switch_or_check(false, false);
+}

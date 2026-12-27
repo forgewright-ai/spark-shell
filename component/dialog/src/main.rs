@@ -2087,7 +2087,7 @@ fn main() {
                             app.step_at(*n, *up); // a value's arrow steps it, as left and right do (#175)
                         } else if row >= drawn.prompt.0 && row <= drawn.prompt.1 {
                             app.focus_prompt();
-                        } else if let Some(n) = drawn.check_at(col, row, app.files_checks_any()).filter(|_| app.files_pane_view().is_some()) {
+                        } else if let Some(n) = drawn.check_at(col, row, app.file_check_margin()).filter(|_| app.files_pane_view().is_some()) {
                             app.check_clicked(n, Instant::now());
                         } else if let Some(n) = drawn.pick_at(col, row) {
                             // a menu's row acts on one click; an object's row is selected first and acts on a second

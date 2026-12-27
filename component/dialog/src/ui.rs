@@ -1715,7 +1715,7 @@ fn content(app: &App, pen: &mut Pen, top: u16, bottom: u16, drawn: &mut Drawn) -
     let base: u16 = if items
         .iter()
         .any(|it| row_of(app, it).is_some_and(|r| matches!(r.sign.as_str(), "dot" | "ring" | "check" | "cross")))
-        || app.files_checks_any()
+        || app.file_check_margin()
     {
         6
     } else {
@@ -1723,8 +1723,9 @@ fn content(app: &App, pen: &mut Pen, top: u16, bottom: u16, drawn: &mut Drawn) -
     };
     // A continued filename shares the owner's scroll position, highlight and click target.
     let mut head = None;
-    let anchor = app.file_layout_pick(lit_pick).and_then(|n| picks.get(n).copied());
-    if let Some(k) = anchor.filter(|_| app.files_pane_view().is_some()) {
+    let (anchor, wrap) = app.file_layout(lit_pick);
+    let anchor = anchor.and_then(|n| picks.get(n).copied());
+    if let Some(k) = anchor.filter(|_| wrap && app.files_pane_view().is_some()) {
         if let Some(row) = row_of(app, &items[k]).filter(|r| crate::files::checkable(r)) {
             let rest = pen.w.saturating_sub(base + 2) as usize;
             let first = if row.columns.first().is_none_or(String::is_empty) {
@@ -2048,7 +2049,7 @@ fn ellipsis(text: &str, n: usize) -> String {
 /// A file row's check, while a row of its list is checked: the check on an accent cell, or an empty square, in the column
 /// before the name; so it reads apart from the bare check of a list of choices.
 fn file_mark(pen: &mut Pen, row: &crate::model::Row, y: u16, lit: bool, base: u16, checks: &[String]) {
-    if base <= 4 || checks.is_empty() || !crate::files::checkable(row) {
+    if checks.is_empty() || !crate::files::checkable(row) {
         return;
     }
     let pal = pen.pal.clone();

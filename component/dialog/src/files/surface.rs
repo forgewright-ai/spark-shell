@@ -673,8 +673,7 @@ impl App {
             !self.long_press && !bounced && self.mode == Mode::Normal && self.files.page == Page::List && self.picking.is_none() && self.attaching.is_none();
         let Some(id) = id.filter(|_| free) else { return self.clicked(n, now) };
         self.reply = None;
-        self.last_click = None; // a click on the name after it is a first one
-        self.light(n);
+        self.row_click(n, now, true);
         self.files_toggle(&id);
     }
 
@@ -962,11 +961,11 @@ impl App {
     /// A click on a row of the other pane: it becomes active and that row is selected; a second click opens it.
     /// A click the switch declines falls on nothing.
     pub fn pane_clicked(&mut self, n: usize, now: std::time::Instant) {
-        if !self.files_pane() {
-            return;
+        let followed = !self.pixels && self.files.other.as_ref().is_some_and(|pane| pane.in_list);
+        if self.files_pane() {
+            self.in_list = followed;
+            self.other_row_click(n, now);
         }
-        self.last_click = None;
-        self.clicked(n, now);
     }
 
     /// The row `n` of the other pane, or of the list beside open details, by its id: a press keeps it while rows move.
