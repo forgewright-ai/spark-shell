@@ -290,7 +290,8 @@ else:
 from pathlib import Path
 p = Path(os.environ["HOME"])
 with (p / "launches").open("a") as f: f.write(" ".join(sys.argv[1:]) + "\\n")
-(p / "tree").write_text(json.dumps({"nodes":[{"app_id":"spark-dialog","id":42}]}))
+(p / "next-tree").write_text(json.dumps({"nodes":[{"app_id":"spark-dialog","id":42}]}))
+(p / "next-tree").replace(p / "tree")
 time.sleep(.5)   # the dialog runs while its window is up: home.py reads the window before the exit
 ''',
             }.items():

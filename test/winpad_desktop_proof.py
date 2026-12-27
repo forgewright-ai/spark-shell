@@ -1201,7 +1201,11 @@ def round_in(palette, binary, evidence):
         def titled_row(pic):
             return [r for r in runs(pic, top + titled - 3, body, 6) if r[1] >= 2 * SLOT]
 
-        img = capture("titles", titled_row)
+        def released_row(pic):
+            # The keyboard can be released while the previous frame still has the accent edge.
+            return any(not edge_off(pic, (x, top, titled_w, titled), lit) for x, _ in titled_row(pic))
+
+        img = capture("titles", released_row)
         row = titled_row(img)
         ok(len(row) == 1 and abs(row[0][1] - titled_w) <= 1, "the grip's room, two titled slots of %d px and hide's, %d px wide" % (SLOT, titled_w),
            runs(img, top + titled - 3, body, 6)[:6])
