@@ -2,8 +2,10 @@
 
 ## vnext
 
-- New notes open in a text editor. Without one, no empty file stays
-  behind. The empty folder shows F7, and renaming a note keeps .md.
+- New notes use the chosen Markdown app or a text editor. Without an
+  editor, no empty file stays behind. On a console or over SSH without
+  a desktop, F7 leaves no note and says opening a file needs the desktop.
+  The empty folder shows F7, and renaming a note keeps .md.
 
 ## v0.244
 

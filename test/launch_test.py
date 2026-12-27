@@ -262,6 +262,28 @@ class WhatEnterDoes(Fixture):
     is never handed to the opener, a script or text with no app of its own goes to home's view, and the opener is
     started only for a type whose set app is still here; its fallback, a browser, never is."""
 
+    def test_blank_markdown_without_xdg_mime_still_asks_the_opener(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root, files = self.world(tmp, tools=())
+            note = self.put(files, "blank note.md", b"")
+            self.opened(self.enter(root, note), note)
+
+    def test_the_markdown_helper_removes_only_its_own_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            first = root / "first"
+            first.mkdir()
+            real = root / "desktop tools"
+            real.mkdir()
+            tool = real / "xdg-mime"
+            tool.write_text('#!/bin/sh\necho "$PATH"\n')
+            tool.chmod(0o755)
+            helper = REPO / "lib/markdown/xdg-mime"
+            # A terminal can prepend another directory before the opener asks about an app.
+            env = {"PATH": f"{first}:{real}:{helper.parent}:{first}"}
+            got = subprocess.check_output([str(helper), "query", "default", "text/plain"], env=env, text=True, timeout=5)
+            self.assertEqual(got.strip(), f"{first}:{real}:{first}")
+
     def test_no_app_set_with_a_browser_installed_starts_no_browser(self):
         with tempfile.TemporaryDirectory() as tmp:
             root, files = self.world(tmp, types={".dat": "application/x-thing"}, apps={"browser.desktop": "browser"})
@@ -751,13 +773,34 @@ class HomeSaysWhatAFileIs(unittest.TestCase):
                 self.assertEqual(list((self.home / "notes").glob("*.md")), [])
                 self.assertEqual(self.calls(), [])
 
-    def test_home_without_a_desktop_or_editor_leaves_no_empty_note(self):
+    def test_f7_on_a_console_leaves_no_note_and_says_it_needs_the_desktop(self):
         self.env.update(WAYLAND_DISPLAY="", DISPLAY="")
         got = self.provide("notes", self.call("notes_new"))[0]
         self.assertEqual(list((self.home / "notes").glob("*.md")), [])
         self.assertTrue(got.get("isError"), got)
-        self.assertIn("no text editor on this computer", got["content"][0]["text"])
+        self.assertIn("opening a file needs the desktop", got["content"][0]["text"])
         self.assertEqual(self.calls(), [])
+
+    def markdown_default(self, plain):
+        self.text_default("false", mode="delegate")
+        b = self.root / "bin"
+        apps = self.root / "data" / "applications"
+        (apps / "markdown.desktop").write_text("[Desktop Entry]\nType=Application\nExec=reader %f\n")
+        (b / "xdg-mime").write_text('#!/bin/sh\ncase "$2:$3" in filetype:*) echo text/markdown ;; '
+                                    'default:text/markdown) echo markdown.desktop ;; default:text/plain) echo ' + plain + ' ;; esac\n')
+        (b / "xdg-open").write_text('#!/bin/sh\nkind=$(xdg-mime query filetype "$1")\n'
+                                    'xdg-mime query default "$kind" >> "$XDG_RUNTIME_DIR/calls"\n')
+        got, = self.provide("notes", self.call("notes_new"))
+        self.assertFalse(got.get("isError"), got)
+        self.assertEqual(self.calls(), ["markdown.desktop"])
+        note, = (self.home / "notes").glob("*.md")
+        self.assertEqual(note.read_bytes(), b"")
+
+    def test_a_blank_note_keeps_the_markdown_app_when_plain_text_has_one(self):
+        self.markdown_default("read.desktop")
+
+    def test_a_blank_note_keeps_the_markdown_app_without_a_plain_text_app(self):
+        self.markdown_default("")
 
     def empty_markdown_app(self, terminal, mode="stay"):
         self.text_default(terminal, mode=mode)

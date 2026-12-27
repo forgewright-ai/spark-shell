@@ -98,6 +98,9 @@ def main():
         if what == "none":
             print(nothing, file=sys.stderr)
             return 1
+        if args.platform == "Linux" and not (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")):
+            print(tr("files: opening a file needs the desktop"), file=sys.stderr)
+            return 1
         if what == "edit":
             if args.platform == "Darwin":
                 argv = ["open", "-t", str(args.path)]
@@ -110,9 +113,6 @@ def main():
                 os.environ["SPARK_EMPTY_MARKDOWN"] = str(args.path)
                 os.environ["PATH"] = str(Path(__file__).resolve().parent / "markdown") + os.pathsep + os.environ["PATH"]
                 what = "terminal" if app[1] else "open"
-        if args.platform == "Linux" and not (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")):
-            print(tr("files: opening a file needs the desktop"), file=sys.stderr)
-            return 1
         if what == "terminal":
             argv = [compositor.TERMINAL, "-e", *argv]
             nothing = tr("could not open %s") % args.path.name
@@ -163,15 +163,19 @@ def decide(platform, path, kind):
         return "package"
     scriptish = data.startswith(b"#!") or script_name
     text = head is not None and b"\0" not in data[:TEXT] and (kind in TEXT_KINDS or not data or scriptish or texty(path, kind))
-    if head == b"" and name.endswith(".md") and mime != "text/plain":
-        return "edit"
+    blank_note = head == b"" and name.endswith(".md")
     if platform == "Darwin":
+        if blank_note:
+            return "edit"
         if text and (scriptish or (os.access(path, os.X_OK) and "." not in name)):
             return "view"   # open could run it in a terminal, and its app cannot be read here
         return "open"
     if not has_xdg_mime():
         return "view" if text and scriptish else "open"   # nothing to ask: a script to home's view, the rest as before
     app = set_app(mime)
+    # A blank note can already have a Markdown editor. Try plain text only if its type has no usable app.
+    if blank_note and (app is None or runs_file(app[0])):
+        return "edit"
     if app is None:
         return "view" if text else "none"
     words, terminal = app

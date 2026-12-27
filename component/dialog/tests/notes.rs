@@ -560,3 +560,28 @@ fn renaming_a_note_keeps_its_markdown_extension_only_in_notes() {
         assert_eq!(step.call.arguments["name"], expected);
     }
 }
+
+#[test]
+fn unmatched_words_keep_enter_in_an_empty_notes_folder() {
+    for pixels in [false, true] {
+        let (mut app, rx, _) = started();
+        notes_page(&mut app, &rx);
+        app.pixels = pixels;
+        app.folder.as_mut().unwrap().2.rows.retain(spark_dialog::files::is_summary);
+        app.focus_prompt();
+        app.paste("unmatched words");
+        assert!(!app.in_list && app.picks().is_empty());
+        let keys = app.key_places(1).unwrap();
+        assert_eq!(keys.enter.key, "Enter");
+        assert!(keys.enter.live);
+        assert!(keys.third.key.is_empty());
+        assert_eq!(keys.enter.actions, [HintKey::Enter]);
+        app.hint_key(HintKey::Enter);
+        assert_eq!(app.input, "unmatched words");
+        assert!(
+            app.reply.as_ref().is_some_and(|r| r.text.starts_with("no row by these words")),
+            "{:?}",
+            app.reply.as_ref().map(|r| &r.text)
+        );
+    }
+}

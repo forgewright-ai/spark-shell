@@ -10476,7 +10476,13 @@ impl App {
                     && self.files_pane_view().is_some()
                     && picks.iter().all(|it| self.row_ref(it).is_some_and(crate::files::is_summary))
                 {
-                    places.enter.key.clear();
+                    if !self.in_list && !self.input.trim().is_empty() {
+                        // Enter still submits the prompt when no file matches.
+                        places.enter.actions = vec![HintKey::Enter];
+                        places.enter.live = true;
+                    } else {
+                        places.enter.key.clear();
+                    }
                     places.third.key.clear();
                 }
                 if self.notes_here().is_some() {
