@@ -525,6 +525,17 @@ def round_in(palette, binary, evidence):
             subprocess.run(["swaymsg", "-t", "send_tick", "spark-winpad.release." + token], env=env, check=True, capture_output=True)
             wait_for(lambda: path.exists() and {"done " + token, "keys -", "keyboard 0"} <= set(path.read_text().splitlines()),
                      "the pad to release the keyboard")
+            # it says so before it draws so: until then its edge is a line in the accent, and a picture shows the pad
+            # with the keyboard (touch, 2026-12-27, the titled pad and the banded one). Two seconds at most: a pad that
+            # keeps that edge is for the checks to say
+            accent = handed_env().get("WINPAD_ACCENT")
+
+            def drawn():
+                shot = root / "released.ppm"
+                subprocess.run(["grim", "-t", "ppm", "-o", "HEADLESS-1", str(shot)], env=env, check=True, timeout=5)
+                return bytes(rgb(accent)) * 24 not in ppm(shot)[2]
+            if accent:
+                settle(drawn, 2)
 
         def shell(*words, keep=False):
             done = subprocess.run(["sh", str(REPO / "spark-shell"), *words], env=env, capture_output=True, text=True)
