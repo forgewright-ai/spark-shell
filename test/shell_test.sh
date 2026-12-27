@@ -3960,7 +3960,7 @@ screen_fixture; _b0=$(root_sums); : > "$H/fail-image"
 mkdir -p "$H/root/usr/lib/modules/0.0.1-old" "$H/root/boot"; echo usr/share/plymouth/themes/spark-shell-quiet/spark-shell-quiet.plymouth > "$H/root/boot/initrd.img-0.0.1-old"   # an older kernel's image that holds the theme
 out=$(L quiet boot on --yes 2>&1 || :)
 [ "$(root_sums)" = "$_b0" ] && grep -qx 'BOOT_SCREEN=no' "$HOME/.config/spark-shell/config" && grep -qx 'QUIET_BOOT=no' "$HOME/.config/spark-shell/config" \
-    && printf '%s\n' "$out" | grep -qx 'todo   quiet        boot screen: the rebuild failed, all put back' \
+    && printf '%s\n' "$out" | grep -qx 'todo   quiet        boot screen: the rebuild failed, all put back -- spark-shell quiet boot on' \
     && ! printf '%s\n' "$out" | grep -q 'The boot is quiet' && ! printf '%s\n' "$out" | grep -q '^ok     quiet' && [ "$(L quiet 2>&1 | tail -1 | cut -c1-10)" = 'boot   off' ] \
     && ok "a_failed_rebuild_restores_everything_and_the_state_says_off: every file as before, BOOT_SCREEN and QUIET_BOOT no, one todo row" || bad "a_failed_rebuild_restores_everything" "$out $(printf '%s\n' "$_b0" | diff - "$(root_sums)")"
 rm -f "$H/fail-image"; : > "$H/log"; yes y | head -20 | A on terminal >/dev/null 2>&1 || :   # a person's on, with its question
@@ -4218,7 +4218,7 @@ for _gq in twice check; do
     if [ $_gq = twice ]; then : > "$H/twice"; else : > "$H/fail-check"; fi
     out=$(L quiet boot on --yes 2>&1 || :)
     [ "$(root_sums)" = "$_b0" ] && [ ! -e "$sd" ] && grep -qx 'BOOT_SCREEN=no' "$HOME/.config/spark-shell/config" \
-        && printf '%s\n' "$out" | grep -qx "todo   quiet        boot screen: GRUB's new menu failed its check, all put back" \
+        && printf '%s\n' "$out" | grep -qx "todo   quiet        boot screen: GRUB's new menu failed its check, all put back -- spark-shell quiet boot on" \
         && ok "boot screen: grub.cfg with our part $_gq: nothing hidden, everything put back, the row says so" || bad "boot screen grub.cfg $_gq" "$out $(printf '%s\n' "$_b0" | diff - "$(root_sums)")"
     rm -f "$H/fail-check" "$H/twice"
 done
@@ -4306,7 +4306,7 @@ out=$(LV quiet boot on --yes 2>&1 || :); [ ! -e "$sd" ] && printf '%s\n' "$out" 
     && ok "boot screen (Void): an encrypted disk of a shape not proven (void-dracut) is left alone, one row" || bad "void encrypted" "$out"
 void_screen; : > "$H/fail-image"; _b0=$(vfiles)
 out=$(LV quiet boot on --yes 2>&1 || :)
-[ "$(vfiles)" = "$_b0" ] && grep -qx 'BOOT_SCREEN=no' "$HOME/.config/spark-shell/config" && printf '%s\n' "$out" | grep -qx 'todo   quiet        boot screen: the rebuild failed, all put back' \
+[ "$(vfiles)" = "$_b0" ] && grep -qx 'BOOT_SCREEN=no' "$HOME/.config/spark-shell/config" && printf '%s\n' "$out" | grep -qx 'todo   quiet        boot screen: the rebuild failed, all put back -- spark-shell quiet boot on' \
     && ok "a_failed_rebuild_restores_everything_and_the_state_says_off (Void): no image holds the theme, so rc.conf's block goes too: grub, rc.conf, the getty's conf and rc.local byte for byte" || bad "void failed rebuild" "$out $(printf '%s\n' "$_b0" | diff - "$(vfiles)")"
 # Debian whose image is built with dracut: left alone until a VM proves it
 screen_fixture; mkdir -p "$H/root/usr/bin"; printf '#!/bin/sh\n' > "$H/root/usr/bin/dracut"; chmod +x "$H/root/usr/bin/dracut"
@@ -4343,7 +4343,7 @@ _qr=$(grep -n 'plymouth quit --retain-splash' "$REPO/src/quiet.sh" || :)
 # the image read back: our theme must be in the image the rebuild wrote, else all put back
 screen_fixture; _b0=$(root_sums); : > "$H/nopack"
 out=$(L quiet boot on --yes 2>&1 || :)
-[ "$(root_sums)" = "$_b0" ] && [ ! -e "$sd" ] && grep -qx 'BOOT_SCREEN=no' "$HOME/.config/spark-shell/config" && printf '%s\n' "$out" | grep -qx 'todo   quiet        boot screen: the rebuild failed, all put back' \
+[ "$(root_sums)" = "$_b0" ] && [ ! -e "$sd" ] && grep -qx 'BOOT_SCREEN=no' "$HOME/.config/spark-shell/config" && printf '%s\n' "$out" | grep -qx 'todo   quiet        boot screen: the rebuild failed, all put back -- spark-shell quiet boot on' \
     && ! printf '%s\n' "$out" | grep -q '^ok     quiet        boot: the boot screen' \
     && ok "image_read_back: an image the rebuild wrote without our theme (Ubuntu 24.04's dracut path) fails on, all put back" || bad "image read back" "$out $(printf '%s\n' "$_b0" | diff - "$(root_sums)")"
 _ni=$(ls "$H/root/boot/"initrd.img-* | sort -V | tail -1)
@@ -4451,7 +4451,7 @@ done
 # a clean failure of on: the undo's image rebuild held, so nothing stays pending (Void: the block goes with it)
 void_screen; : > "$H/nopack"; out=$(LV quiet boot on --yes 2>&1 || :); rm -f "$H/nopack"
 _cq=$(grep -c 'spark-shell-errors#$' "$H/root/etc/rc.conf") || _cq=0
-[ ! -e "$HOME/.local/state/spark-shell/boot-rebuild" ] && [ "$_cq" = 0 ] && [ ! -e "$sd" ] && printf '%s\n' "$out" | grep -qx 'todo   quiet        boot screen: the rebuild failed, all put back' \
+[ ! -e "$HOME/.local/state/spark-shell/boot-rebuild" ] && [ "$_cq" = 0 ] && [ ! -e "$sd" ] && printf '%s\n' "$out" | grep -qx 'todo   quiet        boot screen: the rebuild failed, all put back -- spark-shell quiet boot on' \
     && ok "a failed on (Void) whose undo rebuilt every image that held the theme: nothing pending, rc.conf's block gone" || bad "void clean failed on" "$_cq $(cat "$HOME/.local/state/spark-shell/boot-rebuild" 2>&1) $out"
 # after a failed on (Void), rc.conf's block goes only when every installed kernel's image reads without the theme
 for _iw in older unread; do
@@ -4522,7 +4522,7 @@ alt_back 'manual /usr/share/plymouth/themes/spinner/spinner.plymouth' && ! grep 
     && ok "default_plymouth_off_after_the_person_picked_another: only ours removed, their spinner stays" || bad "default.plymouth off picked" "$(cat "$H/log" "$H/alt.mode")"
 alt_fixture 'manual /usr/share/plymouth/themes/spinner/spinner.plymouth'; : > "$H/fail-image"; _b0=$(root_sums)
 out=$(L quiet boot on --yes 2>&1 || :)
-alt_back 'manual /usr/share/plymouth/themes/spinner/spinner.plymouth' && [ "$(root_sums)" = "$_b0" ] && printf '%s\n' "$out" | grep -qx 'todo   quiet        boot screen: the rebuild failed, all put back' \
+alt_back 'manual /usr/share/plymouth/themes/spinner/spinner.plymouth' && [ "$(root_sums)" = "$_b0" ] && printf '%s\n' "$out" | grep -qx 'todo   quiet        boot screen: the rebuild failed, all put back -- spark-shell quiet boot on' \
     && ok "default_plymouth_a_failed_on_puts_it_back: a rebuild that fails, the person's spinner set again, ours removed, every file as before" || bad "default.plymouth failed on" "$out $(cat "$H/log" "$H/alt.mode")"
 alt_fixture; : > "$H/fail-alt"; _b0=$(root_sums)
 out=$(L quiet boot on --yes 2>&1 || :)
@@ -4675,11 +4675,74 @@ L quiet boot off >/dev/null 2>&1 || :
 for _af in nowords fail-image; do
     arch_screen; _b0=$(root_sums); : > "$H/$_af"
     out=$(L quiet boot on --yes 2>&1 || :)
-    [ "$(root_sums)" = "$_b0" ] && [ ! -e "$ah" ] && [ ! -e "$sd" ] && grep -qx 'BOOT_SCREEN=no' "$HOME/.config/spark-shell/config" && printf '%s\n' "$out" | grep -qx 'todo   quiet        boot screen: the rebuild failed, all put back' \
+    if [ "$_af" = fail-image ]; then _msg='boot: not updated -- spark-shell quiet boot on'
+    else _msg='boot screen: the rebuild failed, all put back -- spark-shell quiet boot on'; fi
+    [ "$(root_sums)" = "$_b0" ] && [ ! -e "$ah" ] && [ ! -e "$sd" ] && grep -qx 'BOOT_SCREEN=no' "$HOME/.config/spark-shell/config" && printf '%s\n' "$out" | grep -qxF "todo   quiet        $_msg" \
+        && { [ "$_af" != fail-image ] || grep -qx image "$H/.local/state/spark-shell/boot-rebuild"; } \
         && ok "boot screen (Arch): $_af puts /etc/default/grub back byte for byte, our HOOKS file gone, one row" || bad "arch $_af" "$out $(printf '%s\n' "$_b0" | diff - "$(root_sums)")"
 done
 arch_screen; L quiet boot on --yes >/dev/null 2>&1 || :; rm -f "$sd/bullet.png"; _b0=$(root_sums); : > "$H/log"; out=$(upd_on)
 [ "$(root_sums)" = "$_b0" ] && [ -z "$(tools_run)" ] && left_row "$out" on && ok "update_with_the_boot_screen_on (Arch): no file, no rebuild, one row" || bad "arch update" "$out $(cat "$H/log")"
+# Arch with /boot visible only to the stand-ins for root, even when the suite itself runs as root
+arch_private() {
+    mkdir "$H/private"; mv "$H/root/boot" "$H/private/boot"; mkdir "$H/root/boot"
+    _img=$H/private/boot/initramfs-linux.img; _pending=$H/.local/state/spark-shell/boot-rebuild; _config=$H/.config/spark-shell/config
+    sed '/pack-image/s|/root|/private|' "$H/lx/mkinitcpio" > "$H/mk"; cat "$H/mk" > "$H/lx/mkinitcpio"
+    cat > "$H/lx/boot-root" <<'EOF'
+#!/bin/sh
+echo "$*" >> "$HOME/boot-root.log"
+if [ "$1" = -n ]; then shift; fi
+for arg do
+    shift
+    case $arg in "$HOME/root/boot/"*) arg=$HOME/private/boot/${arg#"$HOME/root/boot/"} ;; esac
+    set -- "$@" "$arg"
+done
+"$@"
+EOF
+    chmod +x "$H/lx/boot-root"; export SPARK_SHELL_TEST_SUDO=$H/lx/boot-root
+    : > "$H/log"; : > "$H/boot-root.log"
+}
+arch_screen; arch_private
+out=$(L quiet boot on --yes 2>&1 || :)
+grep -qx 'BOOT_SCREEN=yes' "$_config" && grep -q 'spark-shell-quiet.plymouth' "$_img" && grep -q '99_spark_shell_quiet' "$H/private/boot/grub/grub.cfg" \
+    && grep -q '^lsinitcpio ' "$H/boot-root.log" && [ ! -e "$_pending" ] && printf '%s\n' "$out" | grep -qx 'The boot is quiet from the next boot.' \
+    && ok "Arch, only root reads /boot: quiet boot on verifies the first image and menu" || bad "Arch private first" "$out $(cat "$H/log")"
+unset SPARK_SHELL_TEST_SUDO
+arch_screen; L quiet boot on --yes >/dev/null 2>&1 || :; arch_private
+echo broken > "$sd/bullet.png"; echo usr/lib/modules > "$_img"
+_q=$(qrow); _dry=$(L quiet boot on --dry-run 2>&1 || :); _update=$(upd_on)
+_ro=0
+printf '%s\n' "$_q" | grep -q 'boot screen not whole' && printf '%s\n' "$_dry" | grep -q 'would .*mkinitcpio' && left_row "$_update" on \
+    && [ ! -s "$H/boot-root.log" ] && [ -z "$(tools_run)" ] && grep -qx broken "$sd/bullet.png" && _ro=1
+out=$(L on --yes 2>&1 || :)
+[ "$_ro" = 1 ] && cmp -s "$sd/bullet.png" "$REPO/asset/boot/bullet.png" && grep -qx 'mkinitcpio -P' "$H/log" \
+    && grep -q 'spark-shell-quiet.plymouth' "$_img" && [ ! -e "$_pending" ] && grep -qx 'BOOT_SCREEN=yes' "$_config" \
+    && ok "Arch, only root reads /boot: check, dry run and update ask for nothing, on repairs the screen" || bad "Arch private repair" "$_ro $_q $_dry $_update $out $(cat "$H/log")"
+unset SPARK_SHELL_TEST_SUDO
+arch_screen; L quiet boot on --yes >/dev/null 2>&1 || :; arch_private
+out=$(L quiet boot off 2>&1 || :)
+[ ! -e "$sd" ] && [ ! -e "$ah" ] && grep -qx 'mkinitcpio -p linux' "$H/log" && grep -qx usr/lib/modules "$_img" && ! grep -q spark-shell-quiet "$_img" \
+    && [ ! -e "$_pending" ] && ok "Arch, only root reads /boot: quiet boot off leaves no theme in the image" || bad "Arch private off" "$out $(cat "$H/log")"
+unset SPARK_SHELL_TEST_SUDO
+arch_screen; L quiet boot on --yes >/dev/null 2>&1 || :; arch_private
+mv "$_img" "$H/missing"; out=$(L quiet boot off 2>&1 || :)
+_unknown=0
+grep -qx image "$_pending" && left_row "$out" off && ! printf '%s\n' "$out" | grep -q 'the boot menu and the kernel.s messages are back' && _unknown=1
+mv "$H/missing" "$_img"; L quiet boot off >/dev/null 2>&1 || :
+[ "$_unknown" = 1 ] && [ ! -e "$_pending" ] && grep -qx 'mkinitcpio -p linux' "$H/log" && ! grep -q spark-shell-quiet "$_img" \
+    && ok "Arch, no image found: off stays pending until it can read the image back" || bad "Arch missing image" "$out $(cat "$H/log")"
+unset SPARK_SHELL_TEST_SUDO
+for _lang in en pt_BR es; do
+    arch_screen; echo usr/lib/modules > "$H/root/boot/initramfs-linux.img"
+    printf '#!/bin/sh\necho interrupted >> "$HOME/log"\nexit 130\n' > "$H/lx/mkinitcpio"
+    out=$(SPARK_LANG=$_lang L quiet boot on --yes 2>&1 || :)
+    case $_lang in en) _end='all put back' ;; pt_BR) _end='tudo de volta' ;; es) _end='todo de vuelta' ;; esac
+    L on terminal --yes >/dev/null 2>&1 || :
+    [ "$(grep -c '^interrupted$' "$H/log")" = 1 ] && [ ! -e "$sd" ] && [ ! -e "$ah" ] && [ ! -e "$H/.local/state/spark-shell/boot-rebuild" ] \
+        && grep -qx 'BOOT_SCREEN=no' "$H/.config/spark-shell/config" && grep -qx 'QUIET_BOOT=no' "$H/.config/spark-shell/config" \
+        && printf '%s\n' "$out" | grep -q "$_end -- spark-shell quiet boot on$" && ! printf '%s\n' "$out" | grep -q 'spark-shell on' \
+        && ok "Arch, interrupted first rebuild ($_lang): rolls back, names quiet boot on and does not retry on its own" || bad "Arch interrupted $_lang" "$out $(cat "$H/log")"
+done
 # openSUSE, classic GRUB only
 suse_screen() {   # suse_screen [LOADER_TYPE] -- a Tumbleweed with classic GRUB in /boot/grub2, systemd, dracut; stand-ins for rpm, grub2-mkconfig, dracut, lsinitrd
     fresh; console_stubs Linux
