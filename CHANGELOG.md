@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.243.1
 
 - An update keeps home working without sudo. Run `spark-shell update`
   again to repair missing or outdated programs.
