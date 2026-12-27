@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.244
 
 - With network discovery off, you can add a printer found by its raw
   port without a driver if it answers over IPP. If it needs a driver,
