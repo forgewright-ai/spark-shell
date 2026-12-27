@@ -125,6 +125,7 @@ old_greetd_here() { grep -q 'rendered by spark-shell from templates/etc/greetd' 
 old_greetd_off() {
     [ "$OS" != Darwin ] && old_greetd_here || return 0
     need login "the normal console login on tty1 from the next boot: the login screen turned off, its files removed (sudo)" || return 0
+    sudo_deferred login "spark-shell on" && return 0
     if ! root_can; then row todo login "the old login screen stays -- spark-shell on at a terminal (sudo once)"; acting=0; return 0; fi
     root_sudo_once "the login screen on tty1" || { row todo login "sudo refused -- spark-shell on at a terminal (sudo once)"; acting=0; return 0; }
     # getty first: tty1 never loses its login
@@ -516,6 +517,7 @@ status_login() {   # the login row of status
     printf '  login %-16s %s\n' "$_w" "$_s"
 }
 login_root() {   # login_root VERB -- a root to write with, asked once; else a todo row and false
+    sudo_deferred login "spark-shell $1 login" && return 1
     if ! root_can; then row todo login "root is needed for the login screen -- spark-shell $1 login at a terminal (sudo once)"; acting=0; return 1; fi
     root_sudo_once "the login screen on tty1" || { row todo login "sudo refused -- spark-shell $1 login at a terminal (sudo once)"; acting=0; return 1; }
 }

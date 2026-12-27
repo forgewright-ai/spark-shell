@@ -599,7 +599,7 @@ class HomeSaysWhatAFileIs(unittest.TestCase):
         for line in out.stdout.splitlines():
             m = json.loads(line)
             if isinstance(m.get("id"), int) and m["id"] >= 10:
-                got[m["id"] - 10] = m.get("result")
+                got[m["id"] - 10] = m.get("result", m.get("error"))
         return [got.get(n) for n in range(len(messages))]
 
     def call(self, tool, **arguments):
@@ -607,6 +607,104 @@ class HomeSaysWhatAFileIs(unittest.TestCase):
 
     def calls(self):
         return (self.root / "calls").read_text().splitlines() if (self.root / "calls").exists() else []
+
+    def text_default(self, terminal, field="%f", mode="stay"):
+        """One set app. The opener, like Debian's generic xdg-open, exits zero even if the reader failed."""
+        b = self.root / "bin"
+        apps = self.root / "data" / "applications"
+        apps.mkdir(parents=True, exist_ok=True)
+        (apps / "read.desktop").write_text("[Desktop Entry]\nType=Application\nExec=env MODE=plain reader " + field +
+                                           "\nTerminal=" + terminal + "\n[Desktop Action Other]\nTerminal=true\n")
+        (b / "xdg-mime").write_text('#!/bin/sh\ncase $2 in filetype) echo text/plain;; default) echo read.desktop;; esac\n')
+        self.env.update(MODE_TEST=mode, FIELD_TEST=field, SWAYSOCK="fixture", EDITOR="reader")
+        (b / "swaymsg").write_text('#!/bin/sh\nif [ -f "$XDG_RUNTIME_DIR/calls" ]; then echo \'{"pid":1}\'; else echo "{}"; fi\n')
+        for name, body in {
+            "foot": """
+                args = sys.argv[sys.argv.index("-e") + 1:]
+                record(args)
+                master, slave = os.openpty()
+                subprocess.run(args, stdin=slave, stdout=slave, stderr=slave)
+            """,
+            "xdg-open": """
+                record(sys.argv[1:])
+                if mode != "delegate":
+                    from pathlib import Path
+                    target = Path(sys.argv[1]).as_uri() if os.environ["FIELD_TEST"] in ("%u", "%U") else sys.argv[1]
+                    subprocess.run(["reader", target])
+                    if mode == "linger":
+                        time.sleep(5)
+            """,
+            "reader": """
+                record([os.isatty(0), *sys.argv[1:]])
+                if mode in ("fail", "linger") or not os.isatty(0):
+                    sys.exit(1)
+                for _ in range(200):
+                    if not os.path.exists(log):
+                        break
+                    time.sleep(0.05)
+            """,
+        }.items():
+            (b / name).write_text("#!" + sys.executable + "\n" + textwrap.dedent("""
+                import json, os, subprocess, sys, time
+                mode = os.environ["MODE_TEST"]
+                log = os.path.join(os.environ["XDG_RUNTIME_DIR"], "calls")
+                def record(args):
+                    with open(log, "a") as out:
+                        print(json.dumps([os.path.basename(sys.argv[0]), *args]), file=out)
+            """) + textwrap.dedent(body))
+            (b / name).chmod(0o755)
+        (b / "swaymsg").chmod(0o755)
+
+    def enter_text(self, name="note.txt"):
+        path = str(self.home / "downloads" / name)
+        Path(path).write_text("words")
+        result, = self.provide("files", self.call("files_open", path=path))
+        return path, result, [json.loads(line) for line in self.calls()]
+
+    def check_terminal(self, field, name):
+        self.text_default("true", field)
+        path, result, calls = self.enter_text(name)
+        target = Path(path).as_uri() if field in ("%u", "%U") else path
+        self.assertEqual(calls, [["foot", "xdg-open", path], ["xdg-open", path], ["reader", True, target]])
+        self.assertTrue(result["structuredContent"]["opened"], result)
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "the terminal reader is checked on Linux")
+    def test_terminal_reader_gets_the_file_from_the_opener(self):
+        self.check_terminal("%f", "note.txt")
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "the terminal reader is checked on Linux")
+    def test_terminal_reader_keeps_spaces_quotes_and_leading_dash(self):
+        for field, name in (("%F", "a note.txt"), ("%u", "both'\".txt"), ("%U", "-note.txt")):
+            with self.subTest(field=field):
+                self.check_terminal(field, name)
+                (self.root / "calls").unlink()
+
+    def test_newline_in_a_file_name_is_refused_before_opening(self):
+        self.text_default("true")
+        _, result, calls = self.enter_text("a\nnote.txt")
+        self.assertEqual(result["code"], -32602)
+        self.assertEqual(calls, [])
+
+    def test_windowed_reader_can_delegate_without_a_new_process(self):
+        self.text_default("false", mode="delegate")
+        path, result, calls = self.enter_text()
+        self.assertEqual(calls, [["xdg-open", path]])
+        self.assertTrue(result["structuredContent"]["opened"], result)
+
+    def test_terminal_reader_ending_at_once_is_not_opened(self):
+        for mode in ("fail", "linger"):   # the opener returns zero or stays after the app failed
+            with self.subTest(mode=mode):
+                self.text_default("true", mode=mode)
+                path, result, calls = self.enter_text()
+                self.assertTrue(result["isError"], result)
+                self.assertEqual(result["content"][0]["text"], "could not open note.txt")
+                self.assertEqual(calls[-1], ["reader", True, path])
+                (self.root / "calls").unlink()
+
+    def test_text_without_a_default_stays_in_home(self):
+        _, result, calls = self.enter_text()
+        self.assertEqual(result["structuredContent"]["view"], str(self.home / "downloads" / "note.txt"))
+        self.assertEqual(calls, [])
 
     def test_enter_on_a_program_or_a_package_says_so_and_opens_nothing(self):
         d = self.home / "downloads"
@@ -657,4 +755,4 @@ class HomeSaysWhatAFileIs(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    unittest.main(verbosity=2)
