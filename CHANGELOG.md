@@ -2,6 +2,7 @@
 
 ## vnext
 
+- Updating removes the old wallpaper page from spark's list.
 - An update keeps home working without sudo. Run `spark-shell update`
   again to repair missing or outdated programs.
 - Home opens a text file in a terminal when its editor needs one.

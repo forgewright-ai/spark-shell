@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the dialog's search by meaning
 # sets: MCP_ENV
-# reads: DIALOG_BIN MODE OS PROVIDE_SECTIONS PROVIDE_SECTIONS_OLD REPO SEMANTIC_LOG SEMANTIC_MODEL SEMANTIC_SHA256 SEMANTIC_SIZE SEMANTIC_URL SPARK_CONFIG_DIR STATE_DIR TMP
+# reads: DIALOG_BIN MODE NL OS PROVIDE_SECTIONS PROVIDE_SECTIONS_OLD REPO SEMANTIC_LOG SEMANTIC_MODEL SEMANTIC_SHA256 SEMANTIC_SIZE SEMANTIC_URL SPARK_CONFIG_DIR STATE_DIR TMP
 semantic_engine() {   # -> spark's llama-server: SPARK_ENGINE_DIR's, else the newest engine (the highest -bNNNN); false when none
     _sed=$(sed -n 's/^SPARK_ENGINE_DIR=//p' "$SPARK_CONFIG_DIR/spark.env" 2>/dev/null | tail -1 | sed 's/^"\(.*\)"$/\1/')
     tilde='~'; case $_sed in "$tilde"|"$tilde/"*) _sed=$HOME${_sed#"$tilde"} ;; esac
@@ -100,7 +100,22 @@ mcp_spark() { _sp=$(spark_bin); [ -n "$_sp" ] && "$_sp" help </dev/null 2>/dev/n
 mcp_line() { [ -f "$MCP_ENV" ] || return 0; sed -n "s/^MCP_SERVER_$(printf '%s' "$1" | tr 'a-z' 'A-Z')=//p" "$MCP_ENV" | tail -1 | sed 's/^"\(.*\)"$/\1/'; }   # mcp_line NAME -> its program and words on spark's list
 mcp_ours() { case $(mcp_line "$1") in */spark-shell" provide $1") return 0 ;; *) return 1 ;; esac; }   # spark-shell's line, this clone's or an older one's
 mcp_mine() { for s in $PROVIDE_SECTIONS; do if mcp_ours "$s"; then printf ' %s' "$s"; fi; done; }   # -> " NAME..." the lines on spark's list that are ours
-mcp_old() { for s in $PROVIDE_SECTIONS_OLD; do if mcp_ours "$s"; then printf ' %s' "$s"; fi; done; }   # -> " NAME..." our lines under a name a section had before: spark would start a provider that is no section now
+mcp_old() {   # -> retired names still on spark's list
+    [ -f "$MCP_ENV" ] || return 0
+    for s in $PROVIDE_SECTIONS_OLD; do
+        # spark mcp rm works by name. Leave duplicates and explicit trust or pin settings alone.
+        _mk=MCP_SERVER_$(printf '%s' "$s" | tr 'a-z' 'A-Z')
+        _ml=$(grep -E "^${_mk}(_TRUST|_PIN)?=" "$MCP_ENV") || continue
+        case $_ml in *"$NL"*) continue ;; esac
+        # A renamed provider can belong to an older clone. For wallpaper require this clone's exact line.
+        if [ "$s" = wallpaper ]; then
+            [ "$_ml" = "$_mk=\"$REPO/spark-shell provide $s\"" ] || continue
+        else
+            mcp_ours "$s" || continue
+        fi
+        printf ' %s' "$s"
+    done
+}
 mcp_apply() {   # the mcp row of `on desktop`: each provider on spark's MCP list
     _sp=$(mcp_spark) || { skip mcp "spark 1.90 or newer lists the desktop's tools (spark update)"; return 0; }
     _want=''; _theirs=''

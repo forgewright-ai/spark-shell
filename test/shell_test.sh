@@ -370,6 +370,21 @@ notify_state() {   # notify_state SHOWN HISTORY [PID] -- the server's state file
 }
 off_parts() { awk -v s="$1" '$1 == s && $2 != "config" { print $2 }' | sort -u | paste -sd' ' -; }   # off_parts would|ok < an off's lines -> the parts its rows of that kind name, once each; config apart: the run writes it without a row
 pstate() { sed 's/.*) //' "/proc/$1/stat" 2>/dev/null | cut -c1; }   # pstate PID -> its state's letter: S while it sleeps, Z once it ended and nobody took its end, nothing after
+mcp_stub() {
+    cat > "$H/.local/bin/spark" <<'STUB'
+#!/bin/sh
+f=${XDG_CONFIG_HOME:-$HOME/.config}/spark/mcp.env; mkdir -p "$(dirname "$f")"; touch "$f"
+case $1 in
+    help) echo ' spark mcp [NAME]               the MCP servers on the list (-h)' ;;
+    mcp) echo "$*" >> "$HOME/mcp.log"; k=MCP_SERVER_$(printf '%s' "$3" | tr 'a-z' 'A-Z')
+        case $2 in
+            add) if grep -q "^$k=" "$f"; then echo "$3 is on the list already" >&2; exit 1; fi; n=$3; shift 3; printf '%s="%s"\n' "$k" "$*" >> "$f" ;;
+            rm) grep -v "^$k=" "$f" > "$f.t" || :; mv "$f.t" "$f" ;;
+        esac ;;
+esac
+STUB
+    chmod +x "$H/.local/bin/spark"
+}
 desktop_stubs() {
     for t in sway swaymsg foot; do
         printf '#!/bin/sh\necho "%s-stub $*" >&2\n' "$t" > "$H/.local/bin/$t"; chmod +x "$H/.local/bin/$t"
@@ -13664,19 +13679,7 @@ with tarfile.open("assets/runtime.tar.bz2", "w:bz2") as t: t.add("rt")')
     [ -z "$_vb" ] && ok "on: a rewriting model from the archive of then, with its pin and with none, is the model: nothing fetched, check ok" || bad "voice rewrite then" "$_vb"
     rm -rf "$ear_dir" "$ear_bin"
     # spark's MCP list (issue 8): each provider put on it through spark mcp add; a server of yours under one of the names stays; an older clone's line is replaced
-    cat > "$H/.local/bin/spark" <<'STUB'
-#!/bin/sh
-f=${XDG_CONFIG_HOME:-$HOME/.config}/spark/mcp.env; mkdir -p "$(dirname "$f")"; touch "$f"
-case $1 in
-    help) echo ' spark mcp [NAME]               the MCP servers on the list (-h)' ;;
-    mcp) echo "$*" >> "$HOME/mcp.log"; k=MCP_SERVER_$(printf '%s' "$3" | tr 'a-z' 'A-Z')
-        case $2 in
-            add) if grep -q "^$k=" "$f"; then echo "$3 is on the list already" >&2; exit 1; fi; n=$3; shift 3; printf '%s="%s"\n' "$k" "$*" >> "$f" ;;
-            rm) grep -v "^$k=" "$f" > "$f.t" || :; mv "$f.t" "$f" ;;
-        esac ;;
-esac
-STUB
-    chmod +x "$H/.local/bin/spark"; mcpf=$HOME/.config/spark/mcp.env; mkdir -p "$HOME/.config/spark"; rm -f "$HOME/mcp.log"
+    mcp_stub; mcpf=$HOME/.config/spark/mcp.env; mkdir -p "$HOME/.config/spark"; rm -f "$HOME/mcp.log"
     printf 'MCP_SERVER_FILES="/opt/mine/files-server"\nMCP_SERVER_WIFI="/old/clone/spark-shell provide wifi"\nMCP_SERVER_TOOLS="/old/clone/spark-shell provide tools"\nMCP_SERVER_POINTER="/old/clone/spark-shell provide pointer"\nMCP_SERVER_LAN="/old/clone/spark-shell provide lan"\nMCP_SERVER_BT="/old/clone/spark-shell provide bt"\nMCP_SERVER_BAT="/old/clone/spark-shell provide bat"\n' > "$mcpf"   # tools: the system section's name through v0.152; pointer: mouse and touchpad's through v0.168; lan and bt: wired's and bluetooth's through v0.238; bat: power's group since group four
     out=$(SPARK_SHELL_DIALOG_URL="file://$H/assets" sh "$C/spark-shell" on terminal --yes -v 2>&1 || :)
     printf '%s\n' "$out" | grep -q "^ok     mcp          32 providers on spark's MCP list: the prompt line and spark do know the desktop's tools$" \
@@ -17342,6 +17345,11 @@ if command -v ssh-keygen >/dev/null 2>&1; then
             if command -v sha256sum >/dev/null 2>&1; then _us=$(sha256sum "$_uf"); else _us=$(shasum -a 256 "$_uf"); fi
             printf '%s_SHA256_X86_64_LINUX_GNU=%s\n' "$(echo "$_un" | tr 'a-z' 'A-Z')" "${_us%% *}" > "$_up/src/component/$_un/$_un.env"
         done
+        # In the earlier fixture only, wallpaper has a provider of its own.
+        cp "$REPO/src/rows.sh" "$_up/src/src/rows.sh"
+        if [ "$_ut" = v8.1 ]; then
+            sed 's/^PROVIDE_SECTIONS="/PROVIDE_SECTIONS="wallpaper /; /^PROVIDE_SECTIONS_OLD=/s/ wallpaper//g' "$REPO/src/rows.sh" > "$_up/src/src/rows.sh"
+        fi
         ugit add -A; ugit commit -qm "$_ut"; ugit tag -s -m "$_ut" "$_ut"
     done
     git clone -q "$_up/src" "$_uc"
@@ -17501,6 +17509,22 @@ SWAY
             && printf '%s\n' "$out" | grep -q '^todo .*quiet.*administrator.*sudo' && grep -qx welcome "$H/root/etc/motd" \
             && ok "update: $_label leaves the package to an administrator" || bad "update $_case" "$rc $_count $_uh $out"
     done
+    # Register through the old tree, then update from the signed local release.
+    mcp_stub; mcpf=$XDG_CONFIG_HOME/spark/mcp.env
+    use_old; urun SPARK_SHELL_UPDATING=1 on terminal --yes
+    grep -v '^MCP_SERVER_WALLPAPER=' "$mcpf" > "$_up/kept"
+    before=$(grep '^MCP_SERVER_WALLPAPER=' "$mcpf" || :)
+    : > "$HOME/mcp.log"; urun update
+    [ "$before" = "MCP_SERVER_WALLPAPER=\"$_uc/spark-shell provide wallpaper\"" ] && [ "$rc" = 0 ] && [ "$_uh" = "$_ux" ] \
+        && [ "$(cat "$HOME/mcp.log")" = 'mcp rm wallpaper' ] && cmp -s "$_up/kept" "$mcpf" \
+        && ok "update: drops the removed wallpaper page from spark's list" || bad "update wallpaper" "$rc $before $(cat "$HOME/mcp.log") $out"
+    use_old; cp "$_up/kept" "$mcpf"
+    printf 'MCP_SERVER_WALLPAPER="/opt/mine/spark-shell provide wallpaper"\nMCP_SERVER_TOOLS="/opt/mine/tools"\nMCP_SERVER_TOOLS="%s/spark-shell provide tools"\nMCP_SERVER_LAN="%s/spark-shell provide lan"\nMCP_SERVER_LAN_TRUST=no\n' "$_uc" "$_uc" >> "$mcpf"
+    cp "$mcpf" "$_up/manual"
+    : > "$HOME/mcp.log"; urun update
+    [ "$rc" = 0 ] && [ "$_uh" = "$_ux" ] && [ ! -s "$HOME/mcp.log" ] && cmp -s "$_up/manual" "$mcpf" \
+        && ok "update: keeps manual and duplicate names on spark's list" || bad "update manual servers" "$rc $(cat "$HOME/mcp.log") $out"
+    rm -f "$H/.local/bin/spark" "$mcpf"
     # A configured desktop with its packages already present accepts the setup screen.
     use_old; _tty=1; _answer=y
     rm "$HOME/.bash_profile" "$_up/v8.2/spark-bar-x86_64-linux-gnu"
