@@ -7,6 +7,7 @@ pub use presentation::AIRY_ROOM;
 mod surface;
 
 use crate::scrub::scrub;
+pub(crate) use preferences::category_name;
 use preferences::{Preference, Preferences, OTHER};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -276,6 +277,16 @@ impl State {
         self.prefs.category(&a.id, &a.categories)
     }
 
+    pub(crate) fn search_words(&self, a: &Entry) -> String {
+        let category = self.category_of(a);
+        format!("{} {} {} {}", a.generic_name, a.description, category, category_name(&category))
+    }
+
+    fn matches(&self, a: &Entry, words: &str) -> bool {
+        let text = format!("{} {} {} {}", self.label(a), a.name, a.display_name, self.search_words(a)).to_lowercase();
+        words.split_whitespace().all(|w| text.contains(w))
+    }
+
     fn sorted<'a>(&self, apps: impl Iterator<Item = &'a Entry>) -> Vec<&'a Entry> {
         let mut apps: Vec<&Entry> = apps.collect();
         apps.sort_by_key(|a| {
@@ -304,8 +315,7 @@ impl State {
             if words.trim().is_empty() {
                 self.filter.as_ref().is_none_or(|c| *c == self.category_of(a))
             } else {
-                let text = format!("{} {} {} {} {}", self.label(a), a.name, a.display_name, a.generic_name, a.description).to_lowercase();
-                words.split_whitespace().all(|w| text.contains(w))
+                self.matches(a, &words)
             }
         }))
     }
@@ -333,13 +343,7 @@ impl State {
     /// list is (the dialog design notes, v0.124.4).
     pub fn hidden_matching(&self, query: &str) -> Vec<&Entry> {
         let words = query.to_lowercase();
-        self.sorted(self.entries.iter().filter(|a| {
-            if !self.preference(&a.id).hidden {
-                return false;
-            }
-            let text = format!("{} {} {} {} {}", self.label(a), a.name, a.display_name, a.generic_name, a.description).to_lowercase();
-            words.split_whitespace().all(|w| text.contains(w))
-        }))
+        self.sorted(self.entries.iter().filter(|a| self.preference(&a.id).hidden && self.matches(a, &words)))
     }
 
     fn navigate(&mut self, page: Page, nav: Navigation) -> Navigation {
@@ -500,7 +504,7 @@ impl State {
                 let words = match &target {
                     Some(t) => {
                         prefs.mappings.insert(source.clone(), t.clone());
-                        format!("{} maps to {}", source, t.to_lowercase())
+                        format!("{} maps to {}", source, category_name(t))
                     }
                     None => {
                         prefs.mappings.remove(&source);
@@ -516,7 +520,7 @@ impl State {
                     Page::Form(Form::AddCategory) => {
                         let mut prefs = self.prefs.clone();
                         prefs.add(&typed)?;
-                        self.change(prefs, format!("{} added", typed.to_lowercase()), &mut out)?;
+                        self.change(prefs, format!("{} added", category_name(&typed)), &mut out)?;
                         out.navigation = self.back();
                     }
                     Page::Form(Form::RenameApp(id)) => {
@@ -533,7 +537,7 @@ impl State {
                         let mut prefs = self.prefs.clone();
                         prefs.rename(&from, &typed)?;
                         let filtered = self.filter.as_deref() == Some(from.as_str());
-                        self.change(prefs, format!("{} renamed to {}", from.to_lowercase(), typed.to_lowercase()), &mut out)?;
+                        self.change(prefs, format!("{} renamed to {}", category_name(&from), category_name(&typed)), &mut out)?;
                         if filtered {
                             self.filter = Some(typed.clone());
                         }
@@ -555,7 +559,7 @@ impl State {
             Action::Delete(name) => {
                 let mut prefs = self.prefs.clone();
                 prefs.delete(&name)?;
-                self.change(prefs, spark_theme::lang::tr("removed %s").replace("%s", &name.to_lowercase()), &mut out)?;
+                self.change(prefs, spark_theme::lang::tr("removed %s").replace("%s", &category_name(&name)), &mut out)?;
                 if matches!(&self.page, Page::Category(c) if *c == name) {
                     out.navigation = self.back();
                 }
@@ -571,7 +575,12 @@ impl State {
                     .get(if up { at + 1 } else { at.saturating_sub(1) })
                     .cloned()
                     .unwrap_or_default();
-                let words = format!("{} moved {} {}", name.to_lowercase(), if up { "above" } else { "below" }, passed.to_lowercase());
+                let words = format!(
+                    "{} moved {} {}",
+                    category_name(&name),
+                    if up { "above" } else { "below" },
+                    category_name(&passed)
+                );
                 self.change(prefs, words, &mut out)?;
             }
             Action::PlaceCategory(name, at) => {
@@ -580,7 +589,7 @@ impl State {
                 }
                 let mut prefs = self.prefs.clone();
                 let up = prefs.place(&name, &at)?;
-                let words = format!("{} moved {} {}", name.to_lowercase(), if up { "above" } else { "below" }, at.to_lowercase());
+                let words = format!("{} moved {} {}", category_name(&name), if up { "above" } else { "below" }, category_name(&at));
                 self.change(prefs, words, &mut out)?;
             }
             Action::ChooseCategory(id) => out.navigation = Some(self.navigate(Page::CategoryPicker(id), nav)),
@@ -591,7 +600,7 @@ impl State {
                     let mut prefs = self.prefs.clone();
                     Self::pref_mut(&mut prefs, &id, current).category = category.clone();
                     let words = match &category {
-                        Some(c) => format!("{} in {}", name(self, &id), c.to_lowercase()),
+                        Some(c) => format!("{} in {}", name(self, &id), category_name(c)),
                         None => format!("{} as mapped", name(self, &id)),
                     };
                     self.change(prefs, words, &mut out)?;

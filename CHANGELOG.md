@@ -1,5 +1,11 @@
 # Changelog
 
+## vnext
+
+- The app menu shows its built-in categories in your language. You can
+  search for them in English or in your language. Names you give
+  categories stay as you typed them.
+
 ## v0.243
 
 - Known problem: an update at a terminal in an account without sudo

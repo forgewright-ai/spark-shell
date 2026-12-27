@@ -429,7 +429,7 @@ fn draw_row(pen: &mut Pen, k: &K, c: &Placed) {
         }
         K::Color(name, hex, color) => color_row(pen, c, name, hex, *color),
         K::Palette(name, colors) => palette_row(pen, c, name, colors),
-        K::Head(text, click) => head(pen, c, text, click.as_deref()),
+        K::Head(text, group) => head(pen, c, text, group.as_ref()),
         K::Dest(name, words, icon) => dest(pen, c, name, words, icon),
         K::App(name, role, icon, id) => app_row(pen, c, name, role, icon.as_ref(), id),
         K::One { .. } => one(pen, c, k),
@@ -522,12 +522,18 @@ fn palette_row(pen: &mut Pen, c: &Placed, name: &str, colors: &[[u8; 3]]) {
 /// A group's name, small and in the accent, as every list has it (v0.169); what follows a workspace's name (this one,
 /// its screen) stands after it, muted, both cut to the room. One the list's edge would cut is left out: its rows say
 /// where they are. One that takes a click is a finger high, its name still right over its rows.
-fn head(pen: &mut Pen, c: &Placed, text: &str, click: Option<&str>) {
+fn head(pen: &mut Pen, c: &Placed, text: &str, group: Option<&(String, bool)>) {
     let (m, t, x, top, h, end) = (*pen.m, pen.t, c.x, c.top, c.h, c.end);
     let foot = top + h.max(m.px(36.0));
     let w = if foot - m.px(28.0) >= c.area.top && foot - m.px(6.0) <= c.area.bottom {
-        let words = super::heading_said(&super::heading_words(text));
-        let (name, rest) = super::heading_parts(&words);
+        // A saved app category is one literal name, even if it says “current” or contains a middle dot.
+        let words;
+        let (name, rest) = if group.is_some() {
+            (text, "")
+        } else {
+            words = super::heading_said(&super::heading_words(text));
+            super::heading_parts(&words)
+        };
         let base = foot - m.px(12.0);
         let name = pen.fit(name, Size::Small, end - x);
         let w = pen.text(x, base, &name, Size::Small, t.accent, true);
@@ -541,7 +547,7 @@ fn head(pen: &mut Pen, c: &Placed, text: &str, click: Option<&str>) {
     } else {
         0.0
     };
-    if let Some(label) = click {
+    if let Some((label, true)) = group {
         let (a, b) = (c.inside(top), c.inside(top + h));
         pen.across(x - m.px(6.0), a, w + m.px(12.0), b - a, Target::Head(label.to_string()));
     }

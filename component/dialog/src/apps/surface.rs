@@ -327,8 +327,8 @@ impl App {
         match self.picks().get(self.sel).filter(|_| self.in_list) {
             Some(Item::Apps(line)) => {
                 if let Some(action) = &line.action {
-                    if line.heading {
-                        self.apps_heading(&line.label);
+                    if let Some(group) = &line.group {
+                        self.apps_heading(&group.to_lowercase());
                     } else {
                         self.apps_activate(action.clone());
                     }

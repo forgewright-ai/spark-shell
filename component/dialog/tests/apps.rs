@@ -626,14 +626,14 @@ fn categories_and_mappings_change_at_once_with_undo_and_a_form_types_in_the_prom
     a.enter();
     assert!(a.apps.prefs.categories.contains(&"Work".into()) && !a.apps.form());
     assert_eq!(Preferences::load(&a.apps.path).unwrap().mappings["Development"], "Work");
-    assert_eq!(a.reply.as_ref().map(|r| (r.text.as_str(), r.undo)), Some(("development renamed to work", true)));
+    assert_eq!(a.reply.as_ref().map(|r| (r.text.as_str(), r.undo)), Some(("development renamed to Work", true)));
     assert!(matches!(&a.apps.page, Page::Category(c) if c == "Work"), "{:?}", a.apps.page);
 
     // delete: at once, and Undo brings the category, its mappings and its apps' places back
     act(&mut a, Action::Delete("Work".into()));
     assert!(!a.apps.prefs.categories.contains(&"Work".into()));
     assert_eq!(a.apps.page, Page::Categories);
-    assert_eq!(a.reply.as_ref().map(|r| (r.text.as_str(), r.undo)), Some(("removed work", true)));
+    assert_eq!(a.reply.as_ref().map(|r| (r.text.as_str(), r.undo)), Some(("removed Work", true)));
     let system = a.apps.entry(ID).unwrap().categories.clone();
     assert_eq!(a.apps.prefs.category(ID, &system), "Utilities");
     a.undo_now();
@@ -653,7 +653,7 @@ fn categories_and_mappings_change_at_once_with_undo_and_a_form_types_in_the_prom
     let dev = line(&ls, &Action::Mapping("Development".into()));
     assert_eq!(
         (dev.label.as_str(), dev.value.as_str(), opens(dev)),
-        ("Development", "work", true),
+        ("Development", "Work", true),
         "the desktop's word, then ours"
     );
     act(&mut a, Action::Mapping("Development".into()));
@@ -1640,4 +1640,20 @@ fn first_groups_and_apps_precede_alphabetic_neighbors() {
         "foot and mpv first; any other app by its name"
     );
     cleanup(&a);
+}
+
+#[test]
+fn saved_app_categories_in_english() {
+    common::saved_app_categories([
+        "web",
+        "utilities",
+        "development",
+        "system",
+        "office",
+        "graphics",
+        "media",
+        "education",
+        "games",
+        "other",
+    ]);
 }

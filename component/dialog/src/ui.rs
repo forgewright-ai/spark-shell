@@ -216,8 +216,7 @@ pub struct Drawn {
     pub title: Option<(u16, u16)>,
     /// The header's back, its cells on row 0, where there is a level above this one.
     pub back: Option<(u16, u16)>,
-    /// The category headings of the list of apps, their cells (x0, x1, y) and the heading as drawn: a click
-    /// narrows the list to that category (the dialog design notes, v0.124.4). Not picks: the arrows skip them.
+    /// The category headings of the list of apps, their cells (x0, x1, y) and the key a click filters by.
     pub heads: Vec<(u16, u16, u16, String)>,
     pub prompt: (u16, u16),
     /// A picture to draw beside the list, or a preview's page.
@@ -1813,8 +1812,14 @@ fn content(app: &App, pen: &mut Pen, top: u16, bottom: u16, drawn: &mut Drawn) -
         }
         // a category's heading in the list of apps is a click's target, not a pick (the dialog design notes, v0.124.4)
         if let Item::Apps(line) = it {
-            if line.heading && app.view == View::Apps && app.apps.page == crate::apps::Page::List {
-                drawn.heads.push((line.indent, line.indent + cells(&line.label) as u16, y, line.label.clone()));
+            if let Some(group) = line
+                .group
+                .as_ref()
+                .filter(|_| app.view == View::Apps && app.apps.page == crate::apps::Page::List)
+            {
+                drawn
+                    .heads
+                    .push((line.indent, line.indent + cells(&line.label) as u16, y, group.to_lowercase()));
             }
         }
         // a heading of the workspace place is one too

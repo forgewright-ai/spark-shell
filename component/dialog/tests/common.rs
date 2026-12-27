@@ -1081,6 +1081,65 @@ pub fn apps_page_app(w: f64, h: f64) -> App {
     a
 }
 
+/// A saved menu uses desktop category ids, even when its labels are translated.
+pub fn saved_app_categories(names: [&str; 10]) {
+    use spark_dialog::app::Item;
+    use spark_dialog::apps::{preferences::Preferences, Action, Page};
+    let mut a = apps_page_app(640., 840.);
+    let path = a.apps.path.clone();
+    a.apps.prefs.save(&path).unwrap();
+    let saved = std::fs::read(&path).unwrap();
+    a.apps.prefs = Preferences::load(&path).unwrap();
+    let id = "foot.desktop".to_string();
+    let rows = |page| a.apps.lines_of(&page, 80, "", 0);
+    let list = rows(Page::List);
+    assert_eq!(
+        list.iter().filter(|l| l.heading).map(|l| l.label.as_str()).collect::<Vec<_>>(),
+        [names[0], names[1], names[3], names[5]]
+    );
+    let details = rows(Page::Details(id.clone()));
+    assert!(details
+        .iter()
+        .any(|l| l.action == Some(Action::ChooseCategory(id.clone())) && l.value == names[1]));
+    for page in [Page::CategoryPicker(id.clone()), Page::Categories, Page::Mapping("Utility".into())] {
+        let choices = rows(page);
+        let labels: Vec<_> = choices
+            .iter()
+            .filter(|l| matches!(l.action, Some(Action::Category(_) | Action::SetCategory(_, Some(_)) | Action::Map(_, Some(_)))))
+            .map(|l| l.label.as_str())
+            .collect();
+        assert_eq!(labels, names);
+    }
+    for word in ["Utilities", names[1]] {
+        assert!(a.apps.visible(word).iter().any(|app| app.id == id));
+        a.view = spark_dialog::app::View::Home;
+        a.set_draft(word);
+        assert!(a
+            .items()
+            .iter()
+            .any(|it| matches!(it, Item::Apps(l) if l.action == Some(Action::Launch(id.clone())))));
+        a.view = spark_dialog::app::View::Apps;
+        a.set_draft("");
+    }
+    let at = a
+        .picks()
+        .iter()
+        .position(|it| matches!(it, Item::Apps(l) if l.heading && l.label == names[1]))
+        .unwrap();
+    a.in_list = true;
+    a.light(at);
+    a.enter();
+    assert_eq!(a.apps.filter.as_deref(), Some("Utilities"));
+    assert_eq!(a.subtitle(), names[1]);
+    assert_eq!(std::fs::read(&path).unwrap(), saved);
+    a.escape();
+    a.in_list = true;
+    a.light(at);
+    a.hint_key(spark_dialog::app::HintKey::Place(spark_dialog::display::screens::Side::Above));
+    assert_eq!(Preferences::load(&path).unwrap().categories[0], "Utilities");
+    let _ = std::fs::remove_dir_all(path.parent().unwrap());
+}
+
 /// The apps page in the language (group six): its headings, its count, the lit app's actions; no word cut.
 pub fn apps_page_is_said_in_the_language(want: &[&str]) {
     for (w, h) in PAGE_SIZES {

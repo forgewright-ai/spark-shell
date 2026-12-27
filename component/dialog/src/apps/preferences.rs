@@ -6,6 +6,27 @@ use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 
 pub const OTHER: &str = "Other";
+const BUILTINS: [&str; 10] = [
+    "Web",
+    "Utilities",
+    "Development",
+    "System",
+    "Office",
+    "Graphics",
+    "Media",
+    "Education",
+    "Games",
+    OTHER,
+];
+
+/// Only the original names are catalog keys. A category's saved name stays its identity.
+pub(crate) fn category_name(saved: &str) -> String {
+    if BUILTINS.contains(&saved) {
+        spark_theme::lang::tr(&saved.to_ascii_lowercase())
+    } else {
+        saved.to_string()
+    }
+}
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Preference {
@@ -51,21 +72,7 @@ impl Default for Preferences {
             ("Utility", "Utilities"),
         ];
         Self {
-            categories: [
-                "Web",
-                "Utilities",
-                "Development",
-                "System",
-                "Office",
-                "Graphics",
-                "Media",
-                "Education",
-                "Games",
-                OTHER,
-            ]
-            .into_iter()
-            .map(String::from)
-            .collect(),
+            categories: BUILTINS.into_iter().map(String::from).collect(),
             mappings: mappings.into_iter().map(|(a, b)| (a.into(), b.into())).collect(),
             apps: BTreeMap::new(),
         }
