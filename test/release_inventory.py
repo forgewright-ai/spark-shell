@@ -10,7 +10,8 @@ import tarfile
 import tomllib
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from release_rights import UNKNOWN, downloads, packages, require, run, sha, source_inventory, terms
+import release_materials
+from release_rights import BASE, UNKNOWN, downloads, packages, require, run, sha, source_inventory, terms
 
 BINARIES = "bar dialog ear guard wallpaper winpad".split()
 TARGET = "x86_64-unknown-linux-gnu"
@@ -124,20 +125,39 @@ def crate(pkg, checksum, archive, reviews):
     path = directory.parents[2] / "cache" / directory.parent.name / file
     data = path.read_bytes()
     require(sha(data) == checksum, "registry checksum: " + file)
-    add(archive, "sources/" + file, data)
-    notices = {}
+    # A directory source needs no registry index. Exclude the two Windows-only
+    # libloading test fixtures. Never present filtered bytes as an original crate.
+    notices, files, excluded = {}, {}, {}
+    imports = directory.name in ("winapi-i686-pc-windows-gnu-0.4.0", "winapi-x86_64-pc-windows-gnu-0.4.0")
     with tarfile.open(fileobj=io.BytesIO(data)) as src:
         for member in src:
             name = Path(member.name)
-            if member.isfile() and re.match(r"(?i)(unlicen[cs]e|licen[cs]e|copying|copyright|notice|patents|authors|ofl)", name.name):
-                require(not name.is_absolute() and ".." not in name.parts, member.name)
-                body = src.extractfile(member).read()
+            require(member.isfile() and not name.is_absolute() and ".." not in name.parts and
+                    name.parts[0] == directory.name, "review crate member: " + member.name)
+            relative = str(name.relative_to(directory.name))
+            require(relative not in files and relative != ".cargo-checksum.json", member.name)
+            if imports and relative.startswith("lib/") and relative.endswith(".a"):
+                excluded["lib/*.a"] = dict(reason="Windows import libraries outside the Linux target")
+                continue
+            body = src.extractfile(member).read()
+            if directory.name == "libloading-0.8.9" and relative in ("tests/nagisa32.dll", "tests/nagisa64.dll"):
+                excluded[relative] = dict(sha256=sha(body), reason="Windows test fixture", license=UNKNOWN)
+                continue
+            require(not body.startswith((b"MZ", b"\x7fELF")), "review binary input: " + member.name)
+            files[relative] = sha(body)
+            add(archive, "vendor/" + member.name, body)
+            if (imports and name.parts[1:] == ("src", "lib.rs")) or re.match(r"(?i)(unlicen[cs]e|licen[cs]e|copying|copyright|notice|patents|authors|ofl)", name.name):
                 add(archive, "notices/" + member.name, body)
                 notices[member.name] = sha(body)
+    hashes = json.dumps(dict(package=checksum, files=files), sort_keys=True).encode()
+    add(archive, "vendor/" + directory.name + "/.cargo-checksum.json", hashes)
     if not notices:
         reviews.add("Check for inline notices in " + file)
+    license = expression(pkg["license"])
+    if license == UNKNOWN:
+        reviews.add("Missing Cargo declaration for " + file)
     return dict(sha256=checksum, source="https://static.crates.io/crates/" + pkg["name"] + "/" + file,
-                notices=notices)
+                notices=notices, license=license, vendorIndex=sha(hashes), excluded=excluded)
 
 
 def expression(raw):
@@ -150,11 +170,26 @@ def native(name, folder, inputs, project, archive, registry, reviews):
     script = Path("test", name + "_build.sh").read_text()
     require('target=' + TARGET in script and 'cargo build --release --locked --target "$target" --bin ' + app +
             ' >&2' in script and ("+crt-static" in script) == (name == "guard"), "review build flags: " + app)
-    meta = json.loads(run("cargo", "metadata", "--frozen", "--filter-platform", TARGET, "--format-version", "1", cwd=directory))
+    meta = json.loads(run("cargo", "metadata", "--frozen", "--format-version", "1", cwd=directory))
+    target = json.loads(run("cargo", "metadata", "--frozen", "--filter-platform", TARGET, "--format-version", "1", cwd=directory))
+    linux = {p["name"] + "@" + p["version"] for p in target["packages"]}
     pkgs = {p["name"] + "@" + p["version"]: p for p in meta["packages"]}
     require(len(pkgs) == len(meta["packages"]), "ambiguous cargo identities")
     lock = Path(meta["workspace_root"], "Cargo.lock").relative_to(Path.cwd())
     locked = {p["name"] + "@" + p["version"]: p for p in tomllib.loads(lock.read_text())["package"]}
+    # Full metadata also holds packages needed only to resolve
+    # a lock offline. Keep them out of the binary dependency graphs.
+    resolution = set()
+    for key, pkg in sorted(pkgs.items()):
+        if pkg["source"] is None:
+            continue
+        checksum = locked[key]["checksum"]
+        require(pkg["source"] == locked[key]["source"] == "registry+https://github.com/rust-lang/crates.io-index",
+                "review source: " + key)
+        if key not in registry:
+            registry[key] = crate(pkg, checksum, archive, reviews)
+        require(registry[key]["sha256"] == checksum, "inconsistent locks for " + key)
+        resolution.add(key)
     edges, features = cargo_graph(directory, app, "normal,build")
     runtime, _ = cargo_graph(directory, app, "normal,no-proc-macro")
     root = next(iter(edges))
@@ -170,12 +205,6 @@ def native(name, folder, inputs, project, archive, registry, reviews):
         if pkg["source"] is None:
             require(license == project and checksum is None and Path(pkg["manifest_path"]).is_relative_to(Path.cwd() / "component"),
                     "local package terms or path: " + key)
-        else:
-            require(checksum and pkg["source"] == locked[key]["source"] ==
-                    "registry+https://github.com/rust-lang/crates.io-index", "review source: " + key)
-            if key not in registry:
-                registry[key] = crate(pkg, checksum, archive, reviews)
-            require(registry[key]["sha256"] == checksum, "inconsistent locks for " + key)
         selected[key] = dict(role=kind, features=flags, license=license, declared=pkg["license"],
                              distribution="registry" if checksum else "local")
         node = component(key, pkg["name"], "application" if key == root else "library", pkg["version"], license,
@@ -196,17 +225,18 @@ def native(name, folder, inputs, project, archive, registry, reviews):
         if pkgs[key]["source"] is None:
             for path in Path(pkgs[key]["manifest_path"]).parent.glob("src/**/*.rs"):
                 dynamic.update(re.findall(r"\blib[\w.-]+\.so(?:\.\d+)*", path.read_text()))
-    for lib in sorted(dynamic | set(needed) | {"rust-std"} | ({"glibc"} if name == "guard" else set())):
+    for lib in sorted(dynamic | set(needed) | {"rust-std"} | ({"glibc", "libgcc"} if name == "guard" else set())):
         role = "ELF NEEDED" if lib in needed else "runtime reference"
-        if lib in {"rust-std", "glibc"}:
+        if lib in {"rust-std", "glibc", "libgcc"}:
             role = "static runtime"
         ref = app + "/" + lib
-        version = channel if lib == "rust-std" else None
+        version = {"rust-std": channel, "glibc": "2.36-9+deb12u14", "libgcc": "12.2.0-14+deb12u1"}.get(lib)
         nodes[ref] = component(ref, lib, "library", version, role=role)
         edges[root].add(ref)
         edges[ref] = set()
     graph = document(nodes.pop(root), nodes, edges)
     return graph, dict(artifact=filename(name), lock=str(lock), target=TARGET, crates=selected,
+                       resolutionOnly=sorted(resolution - edges.keys()), otherTargets=sorted(resolution - linux),
                        needed=needed, runtimeReferences=sorted(dynamic), compiler=compiler.splitlines())
 
 
@@ -218,13 +248,21 @@ def check_dialog(path, graph):
     if "licenses" in old["metadata"]["component"] or root.get("licenses") != [{"expression": "MIT"}]:
         require(old["metadata"]["component"].get("licenses") == root["licenses"], "dialog project terms")
 
+    historical = run("git", "rev-parse", "HEAD") == BASE and sha(path.read_bytes()) == (
+        "2f928e96ad96950be2dd0710d54d485642c9feeb733af1483bb058872a9de5e5")
+    if not historical:
+        require("purl" not in old["metadata"]["component"], "local dialog identity")
+        expected = {(p["name"], p["version"]): p.get("purl") for p in graph["components"] if "version" in p}
+        for item in old["components"]:
+            require(item.get("purl") == expected.get((item["name"], item["version"])), "dialog package identity")
+
     def rows(bom):
         return sorted((p["name"], p["version"], expression(p.get("licenses", [{}])[0].get("expression")))
                       for p in bom["components"] if "version" in p and p["name"] != "rust-std")
     require(rows(old) == rows(graph) and len(old["components"]) == len(rows(graph)), "dialog graph or terms")
 
 
-def installer(commit, project, files, fetched, profiles):
+def installer(commit, project, files, fetched, profiles, graphs):
     app = component("installer", "spark-shell", "application", commit, project, files["spark-shell"]["sha256"],
                     source=REPO + "/tree/" + commit)
     nodes = {}
@@ -232,11 +270,16 @@ def installer(commit, project, files, fetched, profiles):
         if row["kind"] in {"asset", "installer", "notice", "documentation"} and path != "spark-shell":
             ref = "file/" + path
             nodes[ref] = component(ref, path, "file", checksum=row["sha256"], license=row["license"], role=row["kind"])
+    for name, graph in graphs.items():
+        ref = "native/" + name
+        native = graph["metadata"]["component"]
+        nodes[ref] = {**native, "bom-ref": ref, "scope": "optional"}
     for group, download in fetched.items():
         for entry in download.get("files", [dict(url=download.get("source"))]):
             ref = "download/" + group + "/" + entry["url"].split("/")[-1]
             nodes[ref] = component(ref, entry["url"].split("/")[-1], "file", license=download["license"],
-                                   checksum=entry.get("sha256"), role="external download", group=group)
+                                   checksum=entry.get("sha256"), role="external download", group=group,
+                                   **{k: download[k] for k in ("signedTags", "minimum") if k in download})
             nodes[ref]["externalReferences"] = [dict(type="distribution", url=entry["url"])]
             nodes[ref]["scope"] = "optional"
     for profile, groups in profiles.items():
@@ -245,7 +288,10 @@ def installer(commit, project, files, fetched, profiles):
                 ref = "host/" + profile + "/" + name
                 nodes[ref] = component(ref, name, "application", role="distro managed", profile=profile)
                 nodes[ref]["scope"] = "optional"
-    return document(app, nodes, {"installer": set(nodes), **{ref: set() for ref in nodes}})
+    edges = {"installer": set(nodes), **{ref: set() for ref in nodes}}
+    for name in graphs:
+        edges["native/" + name] = {"file/allowed-signers", f"file/component/{name}/{name}.env"}
+    return document(app, nodes, edges)
 
 
 def aggregate(commit, project, graphs, inputs, source):
@@ -263,10 +309,12 @@ def aggregate(commit, project, graphs, inputs, source):
         edges["release"].add(prefix + parent["bom-ref"])
         for row in graph["dependencies"]:
             edges[prefix + row["ref"]] = {prefix + child for child in row["dependsOn"]}
+    for name in BINARIES:
+        edges["installer/native/" + name].add(name + "/" + graphs[name]["metadata"]["component"]["bom-ref"])
     return document(root, nodes, edges)
 
 
-def build(folder, output, published=None):
+def build(folder, output, published=None, materials=None):
     require(not run("git", "status", "--porcelain", "--untracked-files=normal"), "use a clean checkout")
     commit = run("git", "rev-parse", "HEAD")
     project = terms()
@@ -276,18 +324,27 @@ def build(folder, output, published=None):
     run("git", "-c", "tar.umask=0002", "archive", "--format=tar", "--output=" + str(archive), commit)
     files = source_inventory(archive)
     fetched, profiles = downloads(), packages()
-    graphs = {"installer": installer(commit, project, files, fetched, profiles)}
+    graphs = {}
     local = {tomllib.loads(p.read_text())["package"]["name"] for p in Path("component").glob("*/Cargo.toml")}
     reviews, registry, builds = set(REVIEWS), {}, {}
+    extra = {}
     with tarfile.open(output / "spark-shell-notices-and-crates.tar", "w") as bundle:
+        if materials:
+            for name, data in release_materials.materials(materials):
+                add(bundle, name, data)
+                extra[name] = sha(data)
+        else:
+            reviews.add("Missing external source and notice material. Supply --materials.")
         for name in sorted(files):
             if files[name]["kind"] == "notice" or name == "CREDITS.md":
                 add(bundle, name, Path(name).read_bytes())
         for name in BINARIES:
             graphs[name], builds[name] = native(name, folder, inputs, project, bundle, registry, reviews)
+    resolution_only = sorted(registry.keys() - {key for b in builds.values() for key in b["crates"]})
     covered = {k.split("@")[0] for b in builds.values() for k, row in b["crates"].items() if row["distribution"] == "local"}
     require(covered == local, "missing local component")
     check_dialog(folder / DIALOG, graphs["dialog"])
+    graphs["installer"] = installer(commit, project, files, fetched, profiles, graphs)
     graphs["release"] = aggregate(commit, project, graphs, inputs, digest(archive)["sha256"])
     for name, graph in graphs.items():
         write(output / ("spark-shell-" + name + ".cdx.json"), graph)
@@ -298,8 +355,15 @@ def build(folder, output, published=None):
         reviews.add("Unresolved file terms: " + kind)
     images = sorted(set(re.findall(r"^ +container: (\S+)", Path(".github/workflows/release.yml").read_text(), re.M)))
     require(images and all("@sha256:" in x for x in images), "review build containers")
+    require(len(images) == 1 and images[0].endswith("@sha256:" + release_materials.IMAGE), "review native image")
+    if "VOICE_NOTICE" in fetched:
+        url, digest_notice = release_materials.INPUTS["ThirdPartyNotices.txt"]
+        require(fetched["VOICE_NOTICE"]["files"] == [dict(url=url, sha256=digest_notice)], "notice pin mismatch")
+    native_inputs = dict(layers=release_materials.LAYERS, sources=release_materials.INPUTS,
+                         glibc="2.36-9+deb12u14", gcc="12.2.0-14+deb12u1", rust="1.99.1", lld="23.1.1")
     write(output / "spark-shell-rights.json", dict(commit=commit, project=project, images=images,
-          files=files, registry=registry, builds=builds, downloads=fetched, distroManaged=profiles,
+          nativeInputs=native_inputs, materials=extra,
+          files=files, registry=registry, resolutionOnly=resolution_only, builds=builds, downloads=fetched, distroManaged=profiles,
           source=REPO + "/tree/" + commit, pending=sorted(reviews)))
     products = {f.name: digest(f) for f in sorted(output.iterdir())}
     write(output / "spark-shell-manifest.json", dict(commit=commit, inputs=inputs, products=products))
@@ -310,11 +374,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("artifacts", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--materials", type=Path, help="verified notices, sources and image layers")
     parser.add_argument("--published", type=Path, help="GitHub release JSON for a tagged baseline")
     parser.add_argument("--audit", action="store_true", help="report pending reviews without authorizing publication")
     args = parser.parse_args()
     os.environ["LC_ALL"] = "C"
-    reviews = build(args.artifacts, args.output, args.published)
+    reviews = build(args.artifacts, args.output, args.published, args.materials)
     for reason in sorted(reviews):
         print("pending:", reason, file=sys.stderr)
     if reviews and not args.audit:

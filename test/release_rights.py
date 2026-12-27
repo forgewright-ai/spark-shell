@@ -46,9 +46,26 @@ def tree(ref):
     return {line.split("\t")[1]: line.split()[2] for line in run("git", "ls-tree", "-r", ref).splitlines()}
 
 
+def release_history():
+    require(run("git", "rev-parse", "--is-shallow-repository") == "false", "shallow checkout: fetch complete history")
+    # All 288 annotated release names and peeled commits through v0.244.
+    # A complete clone with just the latest tag is still insufficient.
+    tags = run("git", "tag", "--merged", "HEAD", "-l", "v[0-9]*", "--sort=version:refname",
+               "--format=%(refname:short) %(*objectname)").splitlines()
+    names = [row.split()[0] for row in tags]
+    require("v0.244" in names, "missing baseline release")
+    end = names.index("v0.244") + 1
+    require(sha(("\n".join(tags[:end]) + "\n").encode()) ==
+            "9c19b7151a69e2e5ccf6384aca3761fbabc861f750bef561c6281fea81f9c1d3", "incomplete release tags")
+    newer = Path("CHANGELOG.md").read_text().split("## v0.244\n", 1)[0]
+    require(re.findall(r"^## (v[0-9.]+)$", newer, re.M) == names[end:][::-1], "check newer release tags")
+    return names
+
+
 def origins():
     # First occurrence of these bytes on main, independent of later renames.
     # Walk actual tagged trees so a short-lived change between tags gets no release.
+    versions = release_history()
     commits, releases = {}, {}
     history = run("git", "log", "--first-parent", "--diff-merges=first-parent", "--reverse",
                   "--no-renames", "--raw", "--no-abbrev", "--format=%H")
@@ -57,8 +74,6 @@ def origins():
             commits.setdefault(line.split()[3], commit)
         elif line:
             commit = line
-    versions = run("git", "tag", "--merged", "HEAD", "-l", "v[0-9]*", "--sort=version:refname").splitlines()
-    require("v0.244" in versions, "fetch the complete history and release tags")
     for version in versions:
         for blob in tree(version).values():
             releases.setdefault(blob, version)
@@ -98,7 +113,8 @@ def source_inventory(archive):
                 row["kind"] = "documentation"
             elif path.startswith(("test/", ".github/", ".githooks/")) or "/tests/" in path:
                 row["kind"] = "development"
-            elif path.startswith(("lib/", "src/", "template/", "lang/", "distro/")) or path == "spark-shell":
+            elif path.startswith(("lib/", "src/", "template/", "lang/", "distro/")) or path in {
+                    "spark-shell", "allowed-signers"} or re.fullmatch(r"component/([a-z]+)/\1\.env", path):
                 row["kind"] = "installer"
             if path == "lib/motion_orbit.py" and b"(MIT," in data[:256]:
                 row.update(license="MIT", evidence="file header")
@@ -129,7 +145,12 @@ def downloads():
             if key == "DIALOG":  # The project's own release binaries.
                 continue
             if key == "GALLERY":
-                result[key] = dict(source=url, revision="selected signed gallery tag at install", license=UNKNOWN)
+                for family in ("gallery", "exhibition"):
+                    installer = Path("src", family + ".sh")
+                    floor = re.search("^" + family.upper() + r"_FIRST=(\d+)", installer.read_text(), re.M)
+                    result[family.upper()] = dict(source=url, revision="selected at install",
+                                                  signedTags=family + "-v*", minimum=int(floor[1]),
+                                                  signers="allowed-signers", installer=str(installer), license=UNKNOWN)
                 continue
             match = re.search(r"^" + key + r"_SHA256=('.*?'|[a-f0-9]{64})", text, re.M)
             require(match, "missing download pin for " + key)
@@ -139,7 +160,9 @@ def downloads():
                 require(re.fullmatch("[a-f0-9]{64}", digest), key + " pin")
                 members.append(dict(url=url + name, sha256=digest))
             row = dict(files=members, installer=str(path), license=UNKNOWN)
-            if "/resolve/" in url:
+            if key == "VOICE_NOTICE":
+                row.update(release="v1.28.2", purpose="ONNX Runtime third-party notices")
+            elif "/resolve/" in url:
                 row["revision"] = url.split("/resolve/")[1].split("/")[0]
             else:
                 row["release"] = url.split("/download/")[1].split("/")[0]
@@ -153,7 +176,7 @@ def downloads():
                            baseCardSha256="2c058c304c68221f1de80979594036eff3972b2bce686bb7b0f43621a6b0b011",
                            card=url.rsplit("/", 1)[0] + "/README.md",
                            cardSha256="319bbb434d2abe8f54f8571fa1e90973aa3cde85ab260312b7b7f8e3d9da02f5")
-            if key.startswith("VOICE_") and key != "VOICE_REWRITE":
+            if key in {"VOICE_MODEL", "VOICE_RUNTIME", "VOICE_PUNCT"}:
                 row["installed"] = re.search(r'^ +voice_unpack "\$TMP/' + key[6:].lower()
                                              + r'\.tar.bz2" "[^"]+" (.*?) &&', text, re.M)[1].split()
             if key == "VOICE_RUNTIME" and row["release"] == "v2.0.1":
@@ -172,6 +195,9 @@ def downloads():
                 row["installed"] = installed
             result[key] = row
     require(set(evidence) == {"NEON", "VOICE_RUNTIME", "VOICE_MODEL", "VOICE_PUNCT"}, "incomplete archive evidence")
-    require(set(result) == {"GALLERY", "NEON", "VOICE_RUNTIME", "VOICE_MODEL", "VOICE_PUNCT",
-                            "VOICE_REWRITE", "SEMANTIC"}, "review the installer downloads")
+    expected = {"GALLERY", "EXHIBITION", "NEON", "VOICE_RUNTIME", "VOICE_MODEL", "VOICE_PUNCT",
+                "VOICE_REWRITE", "SEMANTIC"}
+    if run("git", "rev-parse", "HEAD") != BASE:
+        expected.add("VOICE_NOTICE")
+    require(set(result) == expected, "review the installer downloads")
     return result

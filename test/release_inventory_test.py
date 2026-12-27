@@ -8,10 +8,12 @@ import sys
 import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import release_inventory as release
+import release_rights
 
 SCHEMAS = {
     "bom-1.5.schema.json": "067f7824b08653839ea050ae9e09ca48375eadc2652b0e2a299476e7db90335b",
@@ -67,30 +69,88 @@ class Release(unittest.TestCase):
         self.assertIn("External license: VOICE_REWRITE", rights["pending"])
         self.assertEqual(rights["downloads"]["VOICE_REWRITE"]["license"], "NOASSERTION")
 
+    def test_origin_history(self):
+        with patch.object(release_rights, "run", return_value="true"):
+            with self.assertRaisesRegex(ValueError, "shallow"):
+                release_rights.release_history()
+        with patch.object(release_rights, "run", side_effect=["false", "v0.244 " + release.BASE]):
+            with self.assertRaisesRegex(ValueError, "incomplete release tags"):
+                release_rights.release_history()
+        art = load("rights")["files"]["gallery/core/nightswim/nightswim.png"]
+        self.assertEqual(art["firstRelease"], "v0.163")
+        self.assertEqual(art["firstCommit"], "a4450ead759f6635748f5dfb9f5b75694d4cbf1e")
+        self.assertEqual(art["sha256"], "ecb4a854c70e08cde047f658e7e403fbffffc91204e9cea78582cbea22ff2780")
+
     def test_notices_and_matching_crate_sources(self):
         rights = load("rights")
         expected = {name: row["sha256"] for name, row in rights["files"].items()
                     if row["kind"] == "notice" or name == "CREDITS.md"}
-        crates = {k for b in rights["builds"].values() for k, v in b["crates"].items() if v["distribution"] == "registry"}
-        self.assertEqual(crates, set(rights["registry"]))
-        for k, row in rights["registry"].items():
-            expected["sources/" + k.replace("@", "-") + ".crate"] = row["sha256"]
-            self.assertTrue(row["notices"], k)
-            for name, digest in row["notices"].items():
-                expected["notices/" + name] = digest
-        self.assertEqual(contents("spark-shell-notices-and-crates.tar"), expected)
+        builds = rights["builds"].values()
+        crates = {k for b in builds for k, v in b["crates"].items() if v["distribution"] == "registry"}
+        resolution = set(rights["resolutionOnly"])
+        self.assertEqual(resolution, {k for b in builds for k in b["resolutionOnly"]} - crates)
+        self.assertTrue({"serde@1.0.228", "approx@0.5.1", "windows-link@0.2.1"} <= resolution)
+        self.assertEqual(crates | resolution, set(rights["registry"]))
+        self.assertFalse(crates & resolution)
+        expected.update(rights["materials"])
+        if rights["materials"]:
+            for name, (_, digest) in release.release_materials.INPUTS.items():
+                prefix = "notices/onnxruntime/" if name == "ThirdPartyNotices.txt" else "sources/"
+                self.assertEqual(expected[prefix + name], digest)
+            self.assertIn("notices/rust/COPYRIGHT-library.html", expected)
+            self.assertIn("notices/debian/usr/share/doc/libc6-dev/copyright", expected)
+        else:
+            self.assertTrue(any("--materials" in reason for reason in rights["pending"]))
+        archive = "spark-shell-notices-and-crates.tar"
+        with tarfile.open(args.evidence / archive) as bundle:
+            for k, row in rights["registry"].items():
+                self.assertTrue(row["notices"], k)
+                prefix = "vendor/" + k.replace("@", "-") + "/"
+                index = prefix + ".cargo-checksum.json"
+                expected[index] = row["vendorIndex"]
+                data = json.load(bundle.extractfile(index))
+                self.assertEqual(data["package"], row["sha256"])
+                expected.update({prefix + n: h for n, h in data["files"].items()})
+                for name, digest in row["notices"].items():
+                    expected["notices/" + name] = digest
+        self.assertFalse(any(p.endswith((".dll", ".a")) for p in expected))
+        self.assertEqual(contents(archive), expected)
+
+    def test_installer_relationships(self):
+        installer = load("installer.cdx")
+        rows = {n["bom-ref"]: n for n in installer["components"]}
+        links = {n["ref"]: n["dependsOn"] for n in installer["dependencies"]}
+        aggregate = {n["ref"]: n["dependsOn"] for n in load("release.cdx")["dependencies"]}
+        for part in release.BINARIES:
+            ref = "native/" + part
+            self.assertIn(ref, links["installer"])
+            self.assertEqual(set(links[ref]), {"file/allowed-signers", f"file/component/{part}/{part}.env"})
+            root = load(part + ".cdx")["metadata"]["component"]
+            self.assertEqual(rows[ref]["hashes"], root["hashes"])
+            self.assertIn(part + "/" + root["bom-ref"], aggregate["installer/" + ref])
+        for group, floor in (("GALLERY", 3), ("EXHIBITION", 1)):
+            download = load("rights")["downloads"][group]
+            self.assertEqual(download["minimum"], floor)
+            self.assertEqual(download["signedTags"], group.lower() + "-v*")
+            self.assertTrue(any(k.startswith("download/" + group + "/") for k in rows))
 
     def test_schema_closure_and_binary_identity(self):
         check = validator(args.schemas)
         aggregate = load("release.cdx")
         refs = {x["bom-ref"]: x for x in aggregate["components"]}
         check.validate(json.loads((args.artifacts / release.DIALOG).read_text()))
+        release.check_dialog(args.artifacts / release.DIALOG, load("dialog.cdx"))
         for name in [*release.BINARIES, "installer", "release"]:
             doc = load(name + ".cdx")
             check.validate(doc)
             root = doc["metadata"]["component"]
             self.assertEqual(root["licenses"], [dict(expression=release.terms())])
             nodes = [root, *doc["components"]]
+            for node in nodes:
+                if node["name"].startswith("spark-"):
+                    self.assertNotIn("purl", node)
+                if "purl" in node:
+                    self.assertEqual(node["purl"], "pkg:cargo/" + node["name"] + "@" + node["version"])
             ids = {x["bom-ref"] for x in nodes}
             self.assertEqual(len(ids), len(nodes))
             links = {x["ref"]: x["dependsOn"] for x in doc["dependencies"]}
@@ -148,6 +208,12 @@ class Release(unittest.TestCase):
                     release.check_inputs(path, None)
                 shutil.copyfile(args.artifacts / file, path / file)
             dialog = json.loads((path / release.DIALOG).read_text())
+            local = next(p for p in dialog["components"] if p["name"] == "spark-theme")
+            local["purl"] = "pkg:cargo/spark-theme@" + local["version"]
+            release.write(path / release.DIALOG, dialog)
+            with self.assertRaisesRegex(ValueError, "package identity"):
+                release.check_dialog(path / release.DIALOG, load("dialog.cdx"))
+            dialog = json.loads((args.artifacts / release.DIALOG).read_text())
             dialog["components"].pop()
             release.write(path / release.DIALOG, dialog)
             with self.assertRaises(ValueError):

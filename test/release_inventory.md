@@ -7,7 +7,7 @@ the musl name is a migration message. The installer ships as source.
 The installed package list from `spark-shell sbom` describes a different
 machine each time and has no role in the release inventory.
 
-Use Linux, Git, binutils, Python 3.11 or newer, jsonschema 4.22 or newer
+Use Linux, Git, binutils, a C compiler, Python 3.12, jsonschema 4.22 or newer
 with referencing, and the Rust toolchain pinned by the components. Prepare
 the Cargo cache and the official CycloneDX 1.5 schemas once. The checker
 verifies the schema digests and works offline.
@@ -23,7 +23,8 @@ for file in bom-1.5.schema.json spdx.schema.json jsf-0.82.schema.json
 do
     curl -fsSL "https://raw.githubusercontent.com/CycloneDX/specification/1.5/schema/$file" -o "../schemas/$file"
 done
-python3 -I test/release_inventory.py ../out ../evidence --audit
+python3 -I test/release_materials.py ../materials
+python3 -I test/release_inventory.py ../out ../evidence --materials ../materials --audit
 python3 -I test/release_inventory_test.py ../out ../evidence ../schemas
 ```
 
@@ -35,7 +36,43 @@ endpoint for that tag. This also checks the asset names, sizes and digests.
 To check the four upstream archives, give the test `--archives DIR` with
 the original ZIP and tar.bz2 files named in the download inventory. The
 test reads just the selected members after checking each archive digest.
-The other model files have individual pins.
+The other model files have individual pins. Shallow checkouts or missing
+historical tags stop the inventory. The baseline covers the 288 release
+tags through v0.244. Later release headings must have matching tags.
+
+## Rebuild the packaged source offline
+
+Check the attestation and manifest before running any code. Use the same
+Rust toolchain and an isolated build environment. After preparing the
+materials above, disconnect the builder from the network. The following
+test builds all six programs from the two tar files in an empty Cargo home
+and compares each SHA-256 with the original release. It also links the
+guard again from the retained object and checks the result.
+
+```sh
+python3 -I test/release_rebuild.py ../evidence ../materials --keep ../rebuild
+```
+
+Omit `--keep` to discard scratch files. To relink with a modified library,
+keep the build directory in place. Replace the library in the extracted
+sysroot with a compatible build. Inspect the argument vector in
+`relink.json`, then run the following from that directory. The output is
+`guard-relinked`. A changed library can change the resulting digest.
+
+```sh
+python3 -I - <<'PYTHON'
+import json
+import subprocess
+with open("relink.json") as f:
+    subprocess.run(json.load(f), check=True)
+PYTHON
+```
+
+The helper reads the Linux amd64 layers of the pinned Debian image as
+archives. It uses their glibc 2.36-9+deb12u14 and GCC 12.2.0-14+deb12u1
+link inputs and the pinned Rust toolchain's LLD. It does not start the
+image. Keep the exact toolchain and image materials available for rebuilds.
+Review any change of build flags, image or release targets before publishing.
 
 ## Read the evidence
 
@@ -61,8 +98,12 @@ The other model files have individual pins.
   redistribution in an image. Each image distributor needs its own
   inventory of actual packages, versions, files, notices and sources.
 - The source tar includes the checkout, lockfiles, scripts and notices.
-  A second tar holds project notices, checksum-verified Cargo archives and
-  their notice files. Keep both available alongside the binaries at no
+  A second tar holds project notices, a Cargo directory source prepared from
+  checksum-verified archives, the full ONNX Runtime notice, Rust library
+  source and notices, glibc source and Debian runtime notices. Resolution
+  inputs include other targets that Cargo consults even on Linux. The
+  Windows import libraries and two libloading test DLLs are excluded.
+  The ledger records each omission and the original package checksum. Keep both available alongside the binaries at no
   extra charge. Check source access from the consumer's side. Review Rust
   and native runtime inputs, including the exact static glibc build and
   relinking materials for the guard. Determine whether a particular
@@ -86,8 +127,9 @@ checkout run the following commands with no audit override.
 
 ```sh
 set -eu
-python3 -I test/release_inventory.py ../out ../evidence
+python3 -I test/release_inventory.py ../out ../evidence --materials ../materials
 python3 -I test/release_inventory_test.py ../out ../evidence ../schemas
+python3 -I test/release_rebuild.py ../evidence ../materials
 ```
 
 Upload the evidence directory as one additional artifact. Make publish
