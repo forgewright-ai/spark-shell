@@ -554,14 +554,27 @@ screen_images() {   # screen_images FAMILY -> VERSION IMAGE, the early boot imag
             for _ip in "$ROOT"/etc/mkinitcpio.d/*.preset; do
                 [ -f "$_ip" ] || continue
                 _in=${_ip##*/}; _in=${_in%.preset}
-                sed -n "s/^[a-z_]*_image=[\"']\{0,1\}\([^\"']*\)[\"']\{0,1\}[[:space:]]*\$/\1/p" "$_ip" | while IFS= read -r _ii; do
+                # Read literal preset names and paths as data. A disabled fallback may still have an image line.
+                awk '
+                    { sub(/^[[:space:]]+/, ""); sub(/[[:space:]]+#.*/, ""); gsub(/["\047]/, "") }
+                    /^PRESETS=\(.*\)/ {
+                        sub(/^PRESETS=\(/, ""); sub(/\).*/, ""); listed=1
+                        for (i=1; i<=NF; i++) active[$i]=1
+                    }
+                    /^[a-zA-Z0-9_]+_image=/ {
+                        name=$0; sub(/_image=.*/, "", name)
+                        sub(/^[^=]*=/, ""); sub(/[[:space:]]+$/, ""); image[name]=$0
+                    }
+                    END { for (name in image) if (!listed || name in active) print image[name] }
+                ' "$_ip" > "$TMP/preset.images" || return 1
+                while IFS= read -r _ii; do
                     # A FAT /boot may be closed to the account. Only a rebuild already given root looks inside.
                     if [ ! -f "$ROOT$_ii" ]; then
-                        case $_ii in /boot/*) ;; *) continue ;; esac
-                        [ "$MODE" = apply ] && [ -z "$ON_UPDATE" ] && root_free && root_do test -f "$ROOT$_ii" 2>/dev/null || continue
+                        case $_ii in /boot/*) ;; *) return 1 ;; esac
+                        [ "$MODE" = apply ] && [ -z "$ON_UPDATE" ] && root_free && root_do test -f "$ROOT$_ii" 2>/dev/null || return 1
                     fi
                     echo "$_in $ROOT$_ii"
-                done
+                done < "$TMP/preset.images"
             done
             return 0 ;;
         *) return 0 ;;
@@ -585,12 +598,13 @@ screen_built() {   # screen_built FAMILY -> the images on's rebuild writes: the 
     case $1 in
         void|fedora) echo "$ROOT/boot/initramfs-$(uname -r).img" ;;
         opensuse) echo "$ROOT/boot/initrd-$(uname -r)" ;;
-        arch) screen_images arch | cut -d' ' -f2- ;;
+        arch) screen_images arch > "$TMP/images" || return 1
+            cut -d' ' -f2- "$TMP/images" ;;
         *) screen_images "$1" | sort -V | tail -1 | cut -d' ' -f2- ;;
     esac
 }
 images_ours() {   # images_ours FAMILY -- every image on's rebuild wrote holds our theme (read back); false when one does not or none is there
-    screen_built "$1" > "$TMP/built"; [ -s "$TMP/built" ] || return 1
+    screen_built "$1" > "$TMP/built" && [ -s "$TMP/built" ] || return 1
     while IFS= read -r _ib; do image_holds "$1" "$_ib" || return 1; done < "$TMP/built"
 }
 image_holds() {   # image_holds FAMILY IMAGE [any] -- 0: the image holds our theme (any: or a file of ours, initramfs-tools' conf.d), 1: it does not, 2: it could not be read
@@ -603,8 +617,7 @@ image_holds() {   # image_holds FAMILY IMAGE [any] -- 0: the image holds our the
 images_clear() {   # every installed kernel's image that holds our theme, or could not be read, rebuilt one at a time (a kernel
     # update packs the theme in by itself); the first that fails or still holds it stops the rest, the rebuild stays pending, the row names it
     _cf=$(screen_family "$(boot_shape system)"); [ -n "$_cf" ] || { pending_drop image; return 0; }
-    screen_images "$_cf" > "$TMP/images"
-    if [ "$_cf" = arch ] && [ ! -s "$TMP/images" ]; then   # no image seen is not proof the theme is gone
+    if ! screen_images "$_cf" > "$TMP/images" || { [ "$_cf" = arch ] && [ ! -s "$TMP/images" ]; }; then   # a partial list cannot prove the theme is gone
         [ "$1" = undo ] || boot_left off
         return 1
     fi
@@ -1404,6 +1417,8 @@ check_quiet() {
     # a FAIL only for an account that chose no; one that never chose gets the computer's state, ok and no remedy (#524)
     elif [ "$BOOT_SCREEN" = yes ] && config_chose QUIET_BOOT && [ "$QUIET_BOOT" = no ] && screen_traces; then
         say="$say, $(in_english tl 'the boot screen')"; st=fail; rem=$(in_english tl 'spark-shell quiet boot on again, or off')
+    elif [ "$shape" = archgrub ] && [ "$QUIET_BOOT" = no ] && pending_has image; then
+        say="$say, $(in_english tl 'the boot screen not read')"; st=fail; rem='spark-shell quiet boot off'
     elif config_chose BOOT_SCREEN && [ "$BOOT_SCREEN" != yes ] && screen_traces; then say="$say, $(in_english tl 'the boot screen still on (BOOT_SCREEN=no)')"; st=fail
     elif screen_traces; then say="$say, $(in_english tl 'the boot screen')"
     fi

@@ -4691,6 +4691,7 @@ arch_private() {
     cat > "$H/lx/boot-root" <<'EOF'
 #!/bin/sh
 echo "$*" >> "$HOME/boot-root.log"
+case $* in "test -f $HOME/root/boot/initramfs-linux-lts.img") [ ! -e "$HOME/unseen" ] || exit 1 ;; esac
 if [ "$1" = -n ]; then shift; fi
 for arg do
     shift
@@ -4732,6 +4733,40 @@ mv "$H/missing" "$_img"; L quiet boot off >/dev/null 2>&1 || :
 [ "$_unknown" = 1 ] && [ ! -e "$_pending" ] && grep -qx 'mkinitcpio -p linux' "$H/log" && ! grep -q spark-shell-quiet "$_img" \
     && ok "Arch, no image found: off stays pending until it can read the image back" || bad "Arch missing image" "$out $(cat "$H/log")"
 unset SPARK_SHELL_TEST_SUDO
+# Two active kernels. Root can still inspect the first image when the second is unavailable.
+arch_pair() {
+    arch_screen
+    sed 's/linux/linux-lts/g' "$H/root/etc/mkinitcpio.d/linux.preset" > "$H/root/etc/mkinitcpio.d/lts.preset"
+    echo "fallback_image='/boot/inactive.img'" >> "$H/root/etc/mkinitcpio.d/linux.preset"   # not listed in PRESETS
+    _lts=$H/private/boot/initramfs-linux-lts.img
+}
+arch_pair; arch_private; : > "$H/unseen"
+out=$(L quiet boot on --yes 2>&1 || :)
+[ ! -e "$sd" ] && grep -qx 'BOOT_SCREEN=no' "$_config" && grep -qx image "$_pending" && left_row "$out" on \
+    && ! printf '%s\n' "$out" | grep -q 'The boot is quiet' && ok "Arch, two presets: first setup rolls back if only one image can be confirmed" || bad "Arch partial first" "$out $(cat "$H/log")"
+unset SPARK_SHELL_TEST_SUDO
+arch_pair; L quiet boot on --yes >/dev/null 2>&1 || :; arch_private
+echo broken > "$sd/bullet.png"; : > "$H/unseen"
+out=$(L on --yes 2>&1 || :)
+_waiting=0
+grep -qx image "$_pending" && left_row "$out" on && grep -qx broken "$sd/bullet.png" && grep -qx 'BOOT_SCREEN=yes' "$_config" && _waiting=1
+rm -f "$H/unseen"; : > "$H/boot-root.log"; L on --yes >/dev/null 2>&1 || :
+[ "$_waiting" = 1 ] && [ ! -e "$_pending" ] && cmp -s "$sd/bullet.png" "$REPO/asset/boot/bullet.png" \
+    && grep -q '^lsinitcpio .*initramfs-linux.img$' "$H/boot-root.log" && grep -q '^lsinitcpio .*initramfs-linux-lts.img$' "$H/boot-root.log" \
+    && ! grep -q '/boot/inactive.img' "$H/boot-root.log" && ok "Arch, two presets: on keeps a repair pending until both active images are verified" || bad "Arch partial repair" "$out $(cat "$H/log")"
+unset SPARK_SHELL_TEST_SUDO
+arch_pair; L quiet boot on --yes >/dev/null 2>&1 || :; arch_private; : > "$H/unseen"
+out=$(L quiet boot off 2>&1 || :)
+_waiting=0
+[ "$(cat "$_pending" 2>/dev/null || :)" = image ] && left_row "$out" off && grep -q spark-shell-quiet "$_lts" && _waiting=1
+: > "$H/boot-root.log"; _q=$(qrow)
+[ "$_q" = 'FAIL   quiet        login loud, boot loud, the boot screen not read -- spark-shell quiet boot off' ] && [ ! -s "$H/boot-root.log" ] \
+    && ok "Arch, only the image pending: check reports unfinished removal without asking for root" || bad "Arch pending check" "$_q $(cat "$H/boot-root.log")"
+rm -f "$H/unseen"; L quiet boot off >/dev/null 2>&1 || :
+[ "$_waiting" = 1 ] && [ ! -e "$_pending" ] && grep -qx usr/lib/modules "$_img" && grep -qx usr/lib/modules "$_lts" \
+    && ! grep -q spark-shell-quiet "$_img" "$_lts" && [ "$(qrow)" = 'ok     quiet        login loud, boot loud' ] \
+    && ok "Arch, two presets: off stays pending until both images are free of the theme" || bad "Arch partial off" "$out $(cat "$H/log")"
+unset SPARK_SHELL_TEST_SUDO
 for _lang in en pt_BR es; do
     arch_screen; echo usr/lib/modules > "$H/root/boot/initramfs-linux.img"
     printf '#!/bin/sh\necho interrupted >> "$HOME/log"\nexit 130\n' > "$H/lx/mkinitcpio"
@@ -4741,7 +4776,7 @@ for _lang in en pt_BR es; do
     [ "$(grep -c '^interrupted$' "$H/log")" = 1 ] && [ ! -e "$sd" ] && [ ! -e "$ah" ] && [ ! -e "$H/.local/state/spark-shell/boot-rebuild" ] \
         && grep -qx 'BOOT_SCREEN=no' "$H/.config/spark-shell/config" && grep -qx 'QUIET_BOOT=no' "$H/.config/spark-shell/config" \
         && printf '%s\n' "$out" | grep -q "$_end -- spark-shell quiet boot on$" && ! printf '%s\n' "$out" | grep -q 'spark-shell on' \
-        && ok "Arch, interrupted first rebuild ($_lang): rolls back, names quiet boot on and does not retry on its own" || bad "Arch interrupted $_lang" "$out $(cat "$H/log")"
+        && ok "Arch, first mkinitcpio exits 130 ($_lang): rolls back, names quiet boot on and does not retry on its own" || bad "Arch interrupted $_lang" "$out $(cat "$H/log")"
 done
 # openSUSE, classic GRUB only
 suse_screen() {   # suse_screen [LOADER_TYPE] -- a Tumbleweed with classic GRUB in /boot/grub2, systemd, dracut; stand-ins for rpm, grub2-mkconfig, dracut, lsinitrd
