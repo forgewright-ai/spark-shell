@@ -918,6 +918,64 @@ pub fn home_names_keep_a_space() {
     }
 }
 
+/// Type in Home as a person does. An exact name across accents still beats a literal prefix.
+pub fn home_app_accent(typed: &str, name: &str) {
+    use spark_dialog::app::{Item, View};
+    use spark_dialog::apps::Action;
+    let mut a = App::new(Config::default(), &[]);
+    a.view = View::Home;
+    a.apps.pending = Some((1, "catalog".into()));
+    a.apps
+        .receive(
+            1,
+            json!({"apps": [
+                {"id":"prefix.desktop","name":format!("{typed} pro")},
+                {"id":"word.desktop","name":format!("my {typed}")},
+                {"id":"exact.desktop","name":name}
+            ]}),
+        )
+        .unwrap();
+    for c in typed.chars() {
+        a.typed(c);
+    }
+    assert_eq!(a.input, typed);
+    let picks = a.picks();
+    let apps: Vec<_> = picks
+        .iter()
+        .filter_map(|it| match it {
+            Item::Apps(l) => Some(l.label.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(apps.first(), Some(&name), "{typed:?} found {apps:?}");
+    assert!(
+        a.in_list && matches!(picks.get(a.sel), Some(Item::Apps(l)) if l.action == Some(Action::Launch("exact.desktop".into()))),
+        "{typed:?} should light {name:?}"
+    );
+    // If both spellings exist, Enter still chooses the one actually typed, even when listed last.
+    a.apps.entries[0].name = typed.to_owned();
+    a.apps.entries.swap(0, 2);
+    let picks = a.picks();
+    assert!(
+        matches!(&picks[a.best().unwrap()], Item::Apps(l) if l.label == typed),
+        "{typed:?} should win the tie"
+    );
+}
+
+/// A page named by the catalog keeps its accents on screen.
+pub fn home_settings_accent(typed: &str) {
+    use spark_dialog::app::{Item, View, SETTINGS_DEST};
+    let mut a = App::new(Config::default(), &[]);
+    a.view = View::Home;
+    a.pixels = true;
+    for c in typed.chars() {
+        a.typed(c);
+    }
+    assert!(a.in_list && a.picks().get(a.sel) == Some(&Item::Dest(SETTINGS_DEST)));
+    let shown = spark_theme::lang::tr("settings");
+    assert!(words(&frame(&mut a, 600., 834.)).iter().any(|w| w.0 == shown), "{shown}");
+}
+
 /// Home's search in the language set: a found setting's page word and a kind's "N more" row are the catalog's, in
 /// the window and in the terminal (a pt_BR install drew "power" and "2 more" in English, 2026-12-25).
 pub fn home_search_speaks_the_language() {

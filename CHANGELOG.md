@@ -9,6 +9,7 @@
   only root can read `/boot`. If setup fails, run `spark-shell quiet boot on` again.
 - The app menu shows its built-in categories in your language. You can
   search for them in English or in your language.
+- In home, typing a name with or without accents finds it either way.
 
 ## v0.243.2
 

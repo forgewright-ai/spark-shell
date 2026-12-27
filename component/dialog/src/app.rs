@@ -3823,11 +3823,11 @@ impl App {
                     let all = self.found(self.query());
                     // a page the words name whole stands first: "wi-fi" is the wi-fi page before the bar's wi-fi module
                     // (a Debian install in Portuguese, 2026-12-24)
-                    let typed = self.query().trim().to_lowercase();
+                    let typed = search::fold(self.query().trim());
                     let whole = |n: &str| {
-                        n.to_lowercase() == typed
-                            || spark_theme::lang::trc("setting", n).to_lowercase() == typed
-                            || spark_theme::lang::tr(n).to_lowercase() == typed
+                        search::fold(n) == typed
+                            || search::fold(&spark_theme::lang::trc("setting", n)) == typed
+                            || search::fold(&spark_theme::lang::tr(n)) == typed
                     };
                     let named = all.iter().any(|(_, it)| match it {
                         Item::Setting(i) => whole(SETTINGS[*i].1) || SETTINGS[*i].0 == typed,
@@ -4156,16 +4156,17 @@ impl App {
 
     /// Everything the words name, by kind, the best first in each (#169): the places and the settings by their names, every
     /// row of every section by its words (or its section's name), and what the providers found for these words (files
-    /// by name, notes by what they say). A score ties to the shorter name, then to the order the rows came in.
+    /// by name, notes by what they say). Ties favor the spelling typed, then the shorter name, then arrival order.
     fn found_named(&self, typed: &str) -> Vec<(Found, Item)> {
         let words = search::words(typed);
         if words.is_empty() {
             return vec![];
         }
-        let mut all: Vec<(Found, u32, usize, usize, Item)> = vec![];
-        let add = |k: Found, sc: u32, name: &str, it: Item, all: &mut Vec<(Found, u32, usize, usize, Item)>| {
+        let spelling = typed.trim().to_lowercase();
+        let mut all = vec![];
+        let add = |k: Found, sc: u32, name: &str, it: Item, all: &mut Vec<_>| {
             let at = all.len();
-            all.push((k, sc, cells(name), at, it));
+            all.push((k, sc, (name.to_lowercase() != spelling, cells(name)), at, it));
         };
         // a place and a setting by their names, a setting by its section's too (wifi is Wi-Fi), and by what they are for,
         // a little ("volume" finds Sound)
@@ -4217,7 +4218,7 @@ impl App {
             }
             // a section's name, three letters of it at least, holds its rows a little: "wifi" finds the networks, "wifi home"
             // the one; the files' rows are their roots, found by the place
-            let (label, name) = (prov.label.clone(), section_name(&prov.label).to_lowercase());
+            let (label, name) = (search::fold(&prov.label), search::fold(&section_name(&prov.label)));
             let names = |w: &String| prov.label != "files" && w.chars().count() >= 3 && (label.starts_with(w.as_str()) || name.starts_with(w.as_str()));
             for (i, r) in prov.rows.rows.iter().enumerate() {
                 if !self.home_finds(p, r) {
@@ -4700,13 +4701,13 @@ impl App {
             Item::HelpPart(k) => Some(spark_theme::lang::tr(k)),
             _ => None,
         }
-        .map(|n| n.to_lowercase())
+        .map(|n| search::fold(&n))
     }
 
     /// How well the words typed name a pick: 3 the name itself, 2 the start of it, 1 the start of a
     /// word in it, 0 not by name (the words may still be found in it).
     fn name_score(&self, it: &Item) -> u8 {
-        let typed = self.query().trim().to_lowercase();
+        let typed = search::fold(self.query().trim());
         let Some(name) = self.name_of(it) else { return 0 };
         if typed.is_empty() || typed.contains('\n') {
             return 0;
@@ -4727,10 +4728,10 @@ impl App {
             .row_ref(it)
             .and_then(|r| r.id.strip_prefix("theme:"))
             .and_then(|id| id.rsplit(':').next())
-            .map(str::to_lowercase)
+            .map(search::fold)
             .unwrap_or_default();
         // a switch is named by its verb too
-        let also = self.row_ref(it).map(|r| r.also.to_lowercase()).unwrap_or_default();
+        let also = self.row_ref(it).map(|r| search::fold(&r.also)).unwrap_or_default();
         [other, also].iter().filter(|n| !n.is_empty()).map(|n| score(n)).fold(score(&name), u8::max)
     }
 
