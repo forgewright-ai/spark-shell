@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- Files shows the whole name on the selected row, uses the room beside
+  it for longer names and shows what Enter does on each row.
+
 ## v0.244
 
 - With network discovery off, you can add a printer found by its raw

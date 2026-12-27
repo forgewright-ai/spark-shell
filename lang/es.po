@@ -11155,12 +11155,6 @@ msgstr "nombre de la aplicación cambiado"
 msgid "use an app name of 1 to 100 characters"
 msgstr "usa un nombre de 1 a 100 caracteres"
 
-msgid "show file columns"
-msgstr "mostrar columnas de archivos"
-
-msgid "widen names"
-msgstr "ampliar nombres"
-
 msgid "wired LAN"
 msgstr "red cableada"
 
@@ -12918,9 +12912,6 @@ msgstr "modificado"
 
 msgid "split pane"
 msgstr "dividir panel"
-
-msgid "show full name"
-msgstr "mostrar nombre completo"
 
 msgctxt "apps"
 msgid "none"

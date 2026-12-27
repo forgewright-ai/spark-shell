@@ -3250,8 +3250,6 @@ fn right_on_a_row_opens_its_steps_in_the_providers_words_and_enter_runs_one() {
             "new folder",
             "open in the system file manager",
             "split pane",
-            "show full name",
-            "widen names"
         ]
     );
     app.sel = 7;

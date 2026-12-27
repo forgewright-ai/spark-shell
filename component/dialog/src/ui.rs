@@ -980,12 +980,12 @@ fn said_line(pen: &mut Pen, s: &Sign, text: &str, first: bool, y: u16, lit: bool
 
 /// One content row: what it shows, lit when it is the row picked.
 /// A list's columns: their widths, which line up on their right edge, whether rows carry a sample or a chip, and the
-/// column the rows' words start at (4, or 6 after a sign that means something).
-type Cols<'a> = (&'a [usize], &'a [bool], bool, bool, u16);
+/// starting column and the first line of a filename that wraps.
+type Cols<'a> = (&'a [usize], &'a [bool], bool, bool, u16, Option<&'a str>);
 
 /// One item of a list; a value row gives back where its arrows are drawn (#175).
 fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols) -> Option<(u16, u16)> {
-    let (widths, right, samples, chips, base) = cols;
+    let (widths, _, _, _, base, head) = cols;
     let pal = pen.pal.clone();
     let w = pen.w;
     let mut arrows = None;
@@ -1159,27 +1159,27 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
         }
         Item::Row(p, r) => {
             let row = &app.providers[*p].rows.rows[*r];
-            arrows = row_line(pen, row, y, lit, (widths, right, samples, chips, base), opens, control_cells(app, row))
+            arrows = row_line(pen, row, y, lit, cols, opens, control_cells(app, row))
         }
         Item::Folder(i) => {
             if let Some(row) = app.folder.as_ref().and_then(|(_, _, rows)| rows.rows.get(*i)) {
-                if pen.pane || app.files.wide_names && app.files_pane_view().is_some() {
-                    pane_row(pen, row, y, lit, base, panes_wide(app), app.files.wide_names);
+                if pen.pane {
+                    pane_row(pen, row, y, lit, base, panes_wide(app), head);
                 } else {
-                    arrows = row_line(pen, row, y, lit, (widths, right, samples, chips, base), opens, control_cells(app, row));
+                    arrows = row_line(pen, row, y, lit, cols, opens, control_cells(app, row));
                 }
                 file_mark(pen, row, y, lit, base, app.files_checks_shown());
             }
         }
         Item::Hit(i) => {
             if let Some((_, row)) = app.hits.get(*i) {
-                arrows = row_line(pen, row, y, lit, (widths, right, samples, chips, base), opens, control_cells(app, row));
+                arrows = row_line(pen, row, y, lit, cols, opens, control_cells(app, row));
             }
         }
         Item::Parent(i) => {
             if let Some((_, rows)) = &app.values_from {
                 if let Some(row) = rows.rows.get(*i) {
-                    arrows = row_line(pen, row, y, lit, (widths, right, samples, chips, base), opens, control_cells(app, row));
+                    arrows = row_line(pen, row, y, lit, cols, opens, control_cells(app, row));
                 }
             }
         }
@@ -1700,8 +1700,8 @@ fn content(app: &App, pen: &mut Pen, top: u16, bottom: u16, drawn: &mut Drawn) -
         return vec![];
     }
     let mut at = vec![];
-    let items = app.list_items();
-    let picks: Vec<usize> = items.iter().enumerate().filter(|(_, it)| app.pickable_item(it)).map(|(i, _)| i).collect();
+    let mut items = app.list_items();
+    let mut picks: Vec<usize> = items.iter().enumerate().filter(|(_, it)| app.pickable_item(it)).map(|(i, _)| i).collect();
     // a form of files keeps the list as it stood, its row lit; nothing in it takes a click while the prompt takes the name
     let form = app.files_form_nav();
     let selected = match form {
@@ -1709,6 +1709,52 @@ fn content(app: &App, pen: &mut Pen, top: u16, bottom: u16, drawn: &mut Drawn) -
         None if app.in_list => picks.get(app.sel).copied(),
         None => None,
     };
+    let (widths, right) = widths(app, &items, pen.w);
+    // a row's words start at the row column, 4; in a list where rows carry a sign that means something (a check, a
+    // reminder's dot or ring, a cross, a check on a file) the sign keeps that column and the words follow it at 6. The
+    // sign that only said a row opens is gone: every row in a list opens (the dialog design notes)
+    let base: u16 = if items
+        .iter()
+        .any(|it| row_of(app, it).is_some_and(|r| matches!(r.sign.as_str(), "dot" | "ring" | "check" | "cross")))
+        || app.files_checks_any()
+    {
+        6
+    } else {
+        4
+    };
+    // A continued filename shares the owner's scroll position, highlight and click target.
+    let mut head = None;
+    if let Some(k) = selected.filter(|_| app.files_pane_view().is_some()) {
+        if let Some(row) = row_of(app, &items[k]).filter(|r| crate::files::checkable(r)) {
+            let rest = pen.w.saturating_sub(base + 2) as usize;
+            let first = if row.columns.first().is_none_or(String::is_empty) {
+                rest
+            } else if pen.pane {
+                let end = if panes_wide(app) { pen.w.saturating_sub(14) } else { pen.w.saturating_sub(2) };
+                end.saturating_sub(base + 2 + row.columns.first().map_or(0, |s| cells(s) as u16)) as usize
+            } else {
+                widths.first().copied().unwrap_or(rest)
+            };
+            if cells(&row.text) > first {
+                let lines = crate::files::name_lines(&row.text, first, rest);
+                head = Some(lines[0]);
+                for n in picks.iter_mut().filter(|n| **n > k) {
+                    *n += lines.len() - 1;
+                }
+                items.splice(
+                    k + 1..k + 1,
+                    lines.into_iter().skip(1).map(|line| {
+                        Item::Files(crate::files::Line {
+                            label: line.to_owned(),
+                            indent: base,
+                            continuation: true,
+                            ..Default::default()
+                        })
+                    }),
+                );
+            }
+        }
+    }
     let n = items.len();
     let rows = item_rows(&items);
     let total = rows.last().map(|r| r + 1).unwrap_or(0);
@@ -1732,19 +1778,6 @@ fn content(app: &App, pen: &mut Pen, top: u16, bottom: u16, drawn: &mut Drawn) -
         pen.put(4, y, BELOW, pal.muted, false, false);
         pen.put(6, y, &spark_theme::lang::trf("%s more", &below.to_string()), pal.muted, false, false);
     }
-    let (widths, right) = widths(app, &items, pen.w);
-    // a row's words start at the row column, 4; in a list where rows carry a sign that means something (a check, a
-    // reminder's dot or ring, a cross, a check on a file) the sign keeps that column and the words follow it at 6. The
-    // sign that only said a row opens is gone: every row in a list opens (the dialog design notes)
-    let base: u16 = if items
-        .iter()
-        .any(|it| row_of(app, it).is_some_and(|r| matches!(r.sign.as_str(), "dot" | "ring" | "check" | "cross")))
-        || app.files_checks_any()
-    {
-        6
-    } else {
-        4
-    };
     // a wide list ends where its words end (#141): its band, its arrows; both held while the view stays (#196)
     let end = if wide(pen.w) {
         list_end(
@@ -1758,7 +1791,7 @@ fn content(app: &App, pen: &mut Pen, top: u16, bottom: u16, drawn: &mut Drawn) -
     } else {
         pen.w
     };
-    let (widths, end) = if app.searching() || pen.pane {
+    let (widths, end) = if app.searching() || pen.pane || app.files_pane_view().is_some() {
         (widths, end)
     } else {
         app.held_columns(widths, end)
@@ -1832,7 +1865,7 @@ fn content(app: &App, pen: &mut Pen, top: u16, bottom: u16, drawn: &mut Drawn) -
         let (w, r) = cols_at(k);
         // a value's arrows take a click, each with a cell of air on either side so it is easy to hit (#175)
         if let (Some((less, more)), Some(n)) = (
-            item_line(app, pen, it, y, lit, (&w, &r, samples, chips, base)),
+            item_line(app, pen, it, y, lit, (&w, &r, samples, chips, base, head.filter(|_| selected == Some(k)))),
             picks.iter().position(|i| *i == k),
         ) {
             drawn.steps.push((less.saturating_sub(1), less + 2, y, n, false));
@@ -1980,7 +2013,7 @@ fn other_pane(app: &App, pen: &mut Pen, pane: &Pane, top: u16, bottom: u16) -> (
             }
             Item::Folder(i) => {
                 if let Some(row) = rows.rows.get(*i) {
-                    pane_row(pen, row, y, false, base, panes_wide(app), app.files.wide_names);
+                    pane_row(pen, row, y, false, base, panes_wide(app), None);
                     file_mark(pen, row, y, false, base, &pane.checks);
                 }
                 if let Some(n) = picks.iter().position(|x| *x == k) {
@@ -2028,7 +2061,7 @@ fn file_mark(pen: &mut Pen, row: &crate::model::Row, y: u16, lit: bool, base: u1
 /// A row of a pane (the dialog design notes): its name, its size or count at the pane's right edge, two cells of
 /// air there; in a wide column the size stands before the date column. The name is cut in its middle where its row
 /// would overflow. The folder's summary is muted, and short in a narrower column.
-fn pane_row(pen: &mut Pen, row: &crate::model::Row, y: u16, lit: bool, base: u16, wide: bool, names: bool) {
+fn pane_row(pen: &mut Pen, row: &crate::model::Row, y: u16, lit: bool, base: u16, wide: bool, head: Option<&str>) {
     let pal = pen.pal.clone();
     let edge = pen.w.saturating_sub(2);
     let room = edge.saturating_sub(base) as usize;
@@ -2038,17 +2071,13 @@ fn pane_row(pen: &mut Pen, row: &crate::model::Row, y: u16, lit: bool, base: u16
         return;
     }
     let ink = if row.muted { pal.muted } else { pal.fg };
-    if names {
-        pen.put(base, y, &crate::scrub::cut_middle(&row.text, room), ink, false, lit);
-        return;
-    }
     let Some(size) = row.columns.first().filter(|c| !c.is_empty()) else {
-        pen.put(base, y, &ellipsis(&row.text, room), ink, false, lit);
+        pen.put(base, y, &head.map_or_else(|| ellipsis(&row.text, room), str::to_owned), ink, false, lit);
         return;
     };
     let end = if wide { pen.w.saturating_sub(14) } else { edge };
     let at = end.saturating_sub(cells(size) as u16);
-    let name = crate::scrub::cut_middle(&row.text, at.saturating_sub(base + 2) as usize);
+    let name = head.map_or_else(|| crate::scrub::cut_middle(&row.text, at.saturating_sub(base + 2) as usize), str::to_owned);
     pen.put(base, y, &name, ink, false, lit);
     pen.put(at, y, size, pal.muted, false, lit);
     if let Some(date) = row.columns.get(1).filter(|_| wide) {
@@ -2150,7 +2179,14 @@ fn widths(app: &App, items: &[Item], w: u16) -> (Vec<usize>, Vec<bool>) {
     if !counted {
         return (vec![], vec![]);
     }
-    let mut widths = vec![names.min(name_cap(w))];
+    let cap = if app.files_pane_view().is_some() {
+        // Allow the name all remaining cells after size, day and (on wide lists) kind.
+        let facts: usize = cols.iter().take(if wide(w) { 3 } else { 2 }).map(|c| c + 3).sum();
+        (w as usize).saturating_sub(9 + facts).max(8)
+    } else {
+        name_cap(w)
+    };
+    let mut widths = vec![names.min(cap)];
     widths.extend(cols);
     (widths, right)
 }
@@ -2191,7 +2227,7 @@ fn switch_cells(pen: &mut Pen, x: u16, y: u16, on: bool, lit: bool) {
 /// A value row gives back the cells of its two arrows (#175). In a list of settings a control ends where the rows'
 /// arrows stand (#183): a value between its arrows, a switch, a choice's name before its arrow.
 fn row_line(pen: &mut Pen, row: &crate::model::Row, y: u16, lit: bool, cols: Cols, opens: bool, control: Option<Shown>) -> Option<(u16, u16)> {
-    let (widths, right, samples, chips, base) = cols;
+    let (widths, right, samples, chips, base, head) = cols;
     let pal = pen.pal.clone();
     // a sign that means something keeps its column before the words; the one that said a row opens is gone (the dialog
     // design notes)
@@ -2210,11 +2246,13 @@ fn row_line(pen: &mut Pen, row: &crate::model::Row, y: u16, lit: bool, cols: Col
     // v0.124.5, so the last column is cut there, with its ellipsis, and the bar alone reaches the edge
     let edge = pen.end(y).saturating_sub(if opens { 4 } else { 2 });
     let text = row_words(row);
-    let name = if columns.is_empty() {
+    let name = if let Some(first) = head {
+        first.to_owned()
+    } else if columns.is_empty() {
         // a row that is its words alone (the folder's own row): cut with an ellipsis where it would overflow
         ellipsis(&text, edge.saturating_sub(tx) as usize)
     } else if row.id.starts_with("files:") {
-        crate::scrub::cut_middle(&text, cap)
+        crate::scrub::cut_middle(&text, widths.first().copied().unwrap_or(cap))
     } else {
         cut(&text, cap)
     };

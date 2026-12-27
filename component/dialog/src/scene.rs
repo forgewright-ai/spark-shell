@@ -1697,10 +1697,11 @@ enum K {
     Month(Box<frame::Month>),
     /// The screens with their workspaces and windows, in the workspaces place's page (v0.174).
     Desk(Box<frame::Desk>),
-    /// A file or a folder in a list of files, one line as every list's row (v0.169): its name leads, then its size
+    /// A file or a folder. The selected name may wrap below its size
     /// (a folder's count) and, where the row carries one, its own folder in the list's column, and its day at the end.
     File {
         name: String,
+        lines: Vec<String>,
         /// A folder: its name ends in a slash.
         dir: bool,
         what: String,
@@ -2044,15 +2045,16 @@ fn setting_fact(r: &crate::model::Row) -> bool {
 }
 
 /// A provider's row of a list of files as the row its list draws.
-fn file_row(r: &crate::model::Row, checks: &[String], names: bool) -> K {
+fn file_row(r: &crate::model::Row, checks: &[String]) -> K {
     // the row's own columns: its size (a folder's count), its day, its folder
     let col = |k: usize| r.columns.get(k).map(String::as_str).unwrap_or("");
     let what: Vec<&str> = [col(0), col(2)].into_iter().filter(|w| !w.is_empty()).collect();
     K::File {
         name: r.text.clone(),
         dir: r.id.starts_with("files:dir:"),
-        what: if names { String::new() } else { what.join(crate::ui::SEP) },
-        when: if names { String::new() } else { col(1).to_string() },
+        lines: Vec::new(),
+        what: what.join(crate::ui::SEP),
+        when: col(1).to_string(),
         mark: Mark::of(r, checks),
         muted: r.muted,
         icon: file_icon(r),
@@ -2417,7 +2419,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                     .flatten()
                     .map_or_else(|| (one, of_row(r)), |(h, c)| (h, K::Choice(c)))
             }),
-            Item::Folder(_) => app.row_ref(it).map(|r| (one, file_row(r, app.files_checks_shown(), app.files.wide_names))),
+            Item::Folder(_) => app.row_ref(it).map(|r| (one, file_row(r, app.files_checks_shown()))),
             Item::Files(l) => {
                 let mut made = files_line(m, l);
                 if made.is_none() {
@@ -4379,7 +4381,7 @@ fn pane_rows(app: &App, m: &Metrics, pane: &files::Pane) -> Vec<Row> {
                     out.push(Row {
                         h: m.row(),
                         pick,
-                        k: file_row(r, &pane.checks, app.files.wide_names),
+                        k: file_row(r, &pane.checks),
                     });
                 }
             }
@@ -4956,6 +4958,11 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     let active_left = app.files.other.is_none() || app.files.other_side == Side::Right;
     let named = |left: bool, uri: &str, words: &str| format!("files\u{1f}{}\u{1f}{}\u{1f}{}", if left { "left" } else { "right" }, uri, words);
     let own = named(active_left, &uri, &list_words);
+    let file_rows = |pen: &Pen, shape: Shape, a: Area| {
+        let mut rows = rows_of(app, pen, &list_items, shape, room(a, shape));
+        layout::wrap_file(pen, &mut rows, a, list_lit);
+        rows
+    };
     let page_rows = |pen: &Pen, shape: Shape, a: Area| match &app.files.page {
         files::Page::Actions(act) => about_file(
             app,
@@ -5027,7 +5034,7 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                 },
             );
         } else {
-            let rows = rows_of(app, pen, &list_items, rows_shape, room(act, rows_shape));
+            let rows = file_rows(pen, rows_shape, act);
             list(
                 pen,
                 &rows,
@@ -5068,7 +5075,7 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         let left = f.list;
         let narrow = Shape { narrow: true, ..rows_shape };
         let details = matches!(app.files.page, files::Page::Actions(_));
-        let rows = rows_of(app, pen, &list_items, narrow, room(left, narrow));
+        let rows = file_rows(pen, narrow, left);
         let mark = pen.hits.len();
         list(
             pen,
@@ -5109,7 +5116,7 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         let narrow = Shape { narrow: true, ..rows_shape };
         // the details hold the keys while their page is open; else the list does, and they follow its lit file
         let details = matches!(app.files.page, files::Page::Actions(_));
-        let rows = rows_of(app, pen, &list_items, narrow, room(left, narrow));
+        let rows = file_rows(pen, narrow, left);
         let mark = pen.hits.len();
         list(
             pen,
@@ -5201,7 +5208,7 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             },
             None => whole,
         };
-        let rows = rows_of(app, pen, &list_items, rows_shape, room(whole, rows_shape));
+        let rows = file_rows(pen, rows_shape, whole);
         let mark = pen.hits.len();
         list(
             pen,
@@ -5243,7 +5250,7 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         );
         return;
     }
-    let mut rows = rows_of(app, pen, &list_items, rows_shape, room(whole, rows_shape));
+    let mut rows = file_rows(pen, rows_shape, whole);
     if rows.is_empty() && app.folder.is_some() && list_words.is_empty() {
         rows.push(Row {
             h: m.row(),

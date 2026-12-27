@@ -517,8 +517,6 @@ fn f9_opens_the_rows_actions_then_the_folders_and_every_door_goes_back_with_the_
             "new file",
             "open in the system file manager",
             "split pane",
-            "show full name",
-            "widen names"
         ],
         "one order whatever the provider's, a blank row, the folder's; the second pane's row, close pane while two stand"
     );
@@ -546,8 +544,6 @@ fn f9_opens_the_rows_actions_then_the_folders_and_every_door_goes_back_with_the_
         ("new file", ""),
         ("open in the system file manager", ""),
         ("split pane", "Ctrl+Tab"),
-        ("show full name", ""),
-        ("widen names", ""),
     ];
     assert_eq!(keys, want.map(|(a, b)| (a.to_string(), b.to_string())), "each row's key beside it");
     let check = app
@@ -621,10 +617,7 @@ fn a_folders_page_the_summary_rows_and_the_checked_sets() {
     app.enter();
     assert!(app.files_page_open());
     assert_eq!(app.subtitle(), "~");
-    assert_eq!(
-        labels(&app),
-        ["new folder", "new file", "open in the system file manager", "split pane", "widen names"]
-    );
+    assert_eq!(labels(&app), ["new folder", "new file", "open in the system file manager", "split pane"]);
     app.escape();
     app.hint_key(HintKey::Actions);
     assert_eq!(labels(&app)[0], "new folder");
@@ -665,7 +658,6 @@ fn a_folders_page_the_summary_rows_and_the_checked_sets() {
             "new file",
             "open in the system file manager",
             "split pane",
-            "widen names"
         ]
     );
     page_row(&mut app, "deselect all");
@@ -3033,15 +3025,8 @@ fn the_system_file_manager_stands_in_the_menu_where_the_provider_offers_it() {
     app.hint_key(HintKey::Actions);
     let rows = labels(&app);
     assert_eq!(
-        rows[rows.len() - 6..],
-        [
-            "new folder",
-            "new file",
-            "open in the system\u{2026}",
-            "close pane",
-            "show full name",
-            "widen names"
-        ],
+        rows[rows.len() - 4..],
+        ["new folder", "new file", "open in the system\u{2026}", "close pane"],
         "the words cut to the pane, as every row's are"
     );
     // the provider's first: the menu keeps its place for it all the same
@@ -3052,10 +3037,7 @@ fn the_system_file_manager_stands_in_the_menu_where_the_provider_offers_it() {
     at(&mut app, HOME, folder);
     light_row(&mut app, "this folder \u{b7} 3 folders \u{b7} 3 files \u{b7} 4.5 MB");
     app.hint_key(HintKey::Actions);
-    assert_eq!(
-        labels(&app),
-        ["new file", "new folder", "open in the system file manager", "split pane", "widen names"]
-    );
+    assert_eq!(labels(&app), ["new file", "new folder", "open in the system file manager", "split pane"]);
     // a file's reveal: after attach, wherever the provider wrote it, its row running the file's step
     let mut folder = home_rows();
     let step = json!({"name": "files_reveal", "said": "reveal in the system file manager"});
@@ -3077,7 +3059,7 @@ fn the_system_file_manager_stands_in_the_menu_where_the_provider_offers_it() {
     app.hint_key(HintKey::Actions);
     let rows = labels(&app);
     assert!(
-        !rows.iter().any(|l| l.contains("system file manager")) && rows.iter().rev().nth(3).map(String::as_str) == Some("new file"),
+        !rows.iter().any(|l| l.contains("system file manager")) && rows.iter().rev().nth(1).map(String::as_str) == Some("new file"),
         "{:?}",
         rows
     );
@@ -4198,14 +4180,22 @@ fn virtual_places_and_long_names_do_not_depend_on_column_width() {
     assert_eq!(rows.last().unwrap().id, "files:trash");
     assert_eq!(rows[rows.len() - 2].group, rows.last().unwrap().group);
     light_row(&mut app, &name);
-    app.hint_key(HintKey::Actions);
-    page_row(&mut app, "widen names");
-    app.enter();
-    assert!(app.files.wide_names);
-    app.hint_key(HintKey::Actions);
-    page_row(&mut app, "show full name");
-    app.enter();
-    assert_eq!(app.preview.as_ref().unwrap().shown.as_ref().unwrap().lines.concat(), name);
+    app.pixels = true;
+    let scene = common::frame(&mut app, 420., 780.);
+    let shown: String = scene
+        .steps
+        .iter()
+        .filter_map(|step| match step {
+            spark_dialog::draw::Step::Text {
+                text,
+                bold: true,
+                size: spark_dialog::draw::Size::Main,
+                ..
+            } => Some(text.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(shown, name);
 }
 
 #[test]
@@ -4473,4 +4463,52 @@ fn several_files_copied_here_while_a_step_runs_wait_as_a_batch() {
     assert!(app.picking.is_none() && app.files.batch.is_some(), "the batch did not start: {:?}", said(&app));
     assert!(app.queue.len() > 1 && app.queue.iter().all(|s| s.call.name == "files_copy"), "{:?}", app.queue);
     assert!(matches!(&app.running, Some((_, 9999, _))), "the step running was replaced");
+}
+
+#[test]
+fn the_files_enter_chip_uses_the_first_action_of_the_row() {
+    for (tool, verb) in [
+        ("files_open", "open"),
+        ("files_restore", "restore"),
+        ("files_extract", "extract"),
+        ("files_job_stop", "stop"),
+    ] {
+        let mut app = files_app();
+        app.pixels = true;
+        let mut rows = home_with_recent();
+        rows["rows"][2]["tool"] = json!({"name": tool, "said": verb});
+        at(&mut app, HOME, rows);
+        light_row(&mut app, "notes.md");
+        let chip = app.key_places(0).unwrap().enter;
+        assert_eq!(chip.word, verb);
+        assert_eq!(chip.actions, [HintKey::Enter]);
+        app.hint_key(HintKey::Actions);
+        assert_eq!(labels(&app)[0], verb);
+    }
+}
+
+#[test]
+fn the_terminal_shows_the_whole_selected_filename_without_a_menu() {
+    let name = format!("{}.txt", "a".repeat(251));
+    for width in [40, 60, 130] {
+        let mut app = files_app();
+        app.size = (width, 32);
+        let mut rows = home_with_recent();
+        rows["rows"][2]["text"] = json!(name);
+        at(&mut app, HOME, rows);
+        light_row(&mut app, &name);
+        let text = screen(&app);
+        let drawn = draw(&app);
+        let mut read = String::new();
+        for (y, line) in text.iter().enumerate() {
+            if drawn.pick_at(8, y as u16) == Some(app.sel) {
+                read.push_str(line.split_whitespace().next().unwrap());
+            }
+        }
+        assert_eq!(read, name);
+        app.hint_key(HintKey::Actions);
+        assert!(!labels(&app)
+            .iter()
+            .any(|s| matches!(s.as_str(), "show full name" | "widen names" | "show file columns")));
+    }
 }

@@ -181,11 +181,12 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
     // where a row has both a key and the chevron, every key keeps the chevron's room, so the keys stand in one line
     let beside = rows.iter().any(|r| matches!(&r.k, K::One { tail: true, key, .. } if !key.is_empty()));
     let mut column = said.unwrap_or_else(|| page_column(pen, shape));
+    let mut end = (area.right - m.px(if shape.two && shape.narrow { 4.0 } else { END_INSET })).min(area.left + m.px(ROW_MAX));
     let shown = in_view(rows, area, off);
     let mut y = area.top - off;
     for (at, row) in rows.iter().enumerate() {
         if files && (matches!(row.k, K::Head(..)) || at == 0) {
-            column = group_column(pen, rows, at, area, said);
+            (column, end) = file_columns(pen, &rows[at..], area);
         }
         let (top, h) = (y, row.h);
         y += h;
@@ -199,7 +200,7 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
             shape,
             x: area.left + m.px(shape.pad),
             // a column of names keeps its room for the names; in a wide window what ends a row stays beside its name
-            end: (area.right - m.px(if shape.two && shape.narrow { 4.0 } else { END_INSET })).min(area.left + m.px(ROW_MAX)),
+            end,
             right: area.right,
             top,
             h,
@@ -356,35 +357,60 @@ fn page_column(pen: &Pen, shape: Shape) -> f64 {
     pen.m.px(shape.pad) + value_stop(pen.m)
 }
 
-/// A group's second words' column, past its longest name, from the group that starts at `at`. A column the page set
-/// stands for every group.
-fn group_column(pen: &Pen, rows: &[Row], at: usize, area: Area, said: Option<f64>) -> f64 {
+/// Keep a group's size and day together. A long name can use the rest of the pane,
+/// while short names keep their facts nearby even on a large screen.
+fn file_columns(pen: &Pen, rows: &[Row], area: Area) -> (f64, f64) {
     let m = pen.m;
-    let group = rows[at..]
+    let (mut names, mut facts) = (0_f64, 0_f64);
+    for row in rows
         .iter()
-        .skip(usize::from(matches!(rows[at].k, K::Head(..))))
-        .take_while(|r| !matches!(r.k, K::Head(..)));
-    // the names of the rows that have second words: a row with none (a note, a new reminder) moves no column
-    // (v0.176.3: the Calendar's time stood past "no reminders ahead"); a sign or a drawing stands in the margin
-    let names = group
-        .filter_map(|r| match &r.k {
-            K::One { name, icon, words, .. } if !words.is_empty() => Some(
-                cells(name) as f64 * m.cw
-                    + match icon {
-                        Some(Icon::Drawn(_)) | None => 0.0,
-                        Some(_) => m.px(PICTURE_NAME - 24.0),
-                    },
-            ),
-            K::Dest(name, words, _) if !words.is_empty() => Some(cells(name) as f64 * m.cw),
-            K::Stated(name, _) => Some(cells(name) as f64 * m.cw),
-            K::Pair(name, _) if !name.is_empty() => Some(cells(&spark_theme::lang::tr(name)) as f64 * m.cw),
-            K::File { name, dir, .. } => Some((cells(name) + usize::from(*dir)).min(30) as f64 * m.cw + m.px(DRAWN + DRAWN_AIR)),
-            _ => None,
-        })
-        .fold(0.0, f64::max);
-    said.unwrap_or_else(|| {
-        (m.px(NAME_AIR) + names + m.px(NAME_AIR)).clamp(m.px(COLUMN_LEAST), ((area.right - area.left) * 0.55).round().max(m.px(COLUMN_LEAST)))
-    })
+        .skip(usize::from(matches!(rows[0].k, K::Head(..))))
+        .take_while(|r| !matches!(r.k, K::Head(..)))
+    {
+        if let K::File { name, dir, what, when, .. } = &row.k {
+            names = names.max((cells(name) + usize::from(*dir)) as f64 * m.cw);
+            let day = if when.is_empty() {
+                0.0
+            } else {
+                pen.width(when, Size::Small) + m.px(VALUE_AIR)
+            };
+            facts = facts.max(pen.width(what, Size::Small).min(m.px(COLUMN_LEAST)) + day);
+        }
+    }
+    let start = m.px(NAME_AIR) + m.px(DRAWN) + m.px(DRAWN_AIR);
+    let natural = (start + names + m.px(VALUE_AIR)).max(m.px(COLUMN_LEAST));
+    let end = (area.right - m.px(END_INSET)).min(area.left + (natural + facts).max(m.px(ROW_MAX)));
+    (natural.min(end - area.left - facts).max(start + 6.0 * m.cw), end)
+}
+
+/// Set the height before scrolling and hit testing. The whole name is one row and
+/// the lines below the first use the space under the size and day too.
+pub(super) fn wrap_file(pen: &Pen, rows: &mut [Row], area: Area, lit: Option<usize>) {
+    let Some(at) = lit.and_then(|n| rows.iter().position(|r| r.pick == Some(n))) else {
+        return;
+    };
+    let first = rows[..at].iter().rposition(|r| matches!(r.k, K::Head(..))).unwrap_or(0);
+    let (column, end) = file_columns(pen, &rows[first..], area);
+    let m = pen.m;
+    let row = &mut rows[at];
+    let K::File {
+        name, lines, dir, what, when, ..
+    } = &mut row.k
+    else {
+        return;
+    };
+    let x = area.left + m.px(NAME_AIR) + m.px(DRAWN) + m.px(DRAWN_AIR);
+    let day = if when.is_empty() {
+        0.0
+    } else {
+        pen.width(when, Size::Small) + m.px(VALUE_AIR)
+    };
+    let stop = if what.is_empty() { end - day } else { area.left + column - m.px(VALUE_AIR) };
+    let width = |right: f64| ((right - x) / m.cw).floor().max(4.0) as usize - usize::from(*dir);
+    if cells(name) > width(stop) {
+        *lines = crate::files::name_lines(name, width(stop), width(end)).into_iter().map(str::to_owned).collect();
+        row.h += (lines.len() - 1) as f64 * m.px(24.0);
+    }
 }
 
 /// The lit row's bar fills the line end to end, and the whole of a row that can be lit takes the click. A quiet list's
@@ -960,6 +986,7 @@ fn identity(pen: &mut Pen, c: &Placed, icon: Option<&Icon>, name: &str, lines: &
 fn file(pen: &mut Pen, c: &Placed, k: &K) {
     let K::File {
         name,
+        lines,
         dir,
         what,
         when,
@@ -970,7 +997,8 @@ fn file(pen: &mut Pen, c: &Placed, k: &K) {
     else {
         return;
     };
-    let (m, t, mid, on, end) = (*pen.m, pen.t, c.mid, c.on, c.end);
+    let (m, t, on, end) = (*pen.m, pen.t, c.on, c.end);
+    let mid = (c.top + m.row() / 2.0).floor();
     let base = mid + m.px(BASELINE);
     pen.mark(*mark, c.x, mid);
     let x = c.x + pen.row_icon(&Icon::Drawn(icon), c.x, mid, 0.0, 0.0, on);
@@ -987,9 +1015,19 @@ fn file(pen: &mut Pen, c: &Placed, k: &K) {
     let wx = (c.area.left + c.column).max(x + 6.0 * m.cw);
     let room = if what.is_empty() { e - x } else { wx - m.px(16.0) - x };
     let cells_wide = ((room - slash) / m.cw).floor().max(4.0) as usize;
-    let w = pen.text(x, base, &cut_middle(name, cells_wide), Size::Main, if *muted { t.muted } else { t.ink }, c.bold);
+    let ink = if *muted { t.muted } else { t.ink };
+    let (w, last) = if lines.is_empty() {
+        (pen.text(x, base, &cut_middle(name, cells_wide), Size::Main, ink, c.bold), base)
+    } else {
+        let mut last = (0.0, base);
+        for (i, line) in lines.iter().enumerate() {
+            let y = base + i as f64 * m.px(24.0);
+            last = (pen.text(x, y, line, Size::Main, ink, c.bold), y);
+        }
+        last
+    };
     if *dir {
-        pen.text(x + w, base, "/", Size::Main, t.muted, false);
+        pen.text(x + w, last, "/", Size::Main, t.muted, false);
     }
     if !what.is_empty() {
         let what = pen.fit(what, Size::Small, e - wx);
