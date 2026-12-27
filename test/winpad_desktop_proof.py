@@ -651,8 +651,6 @@ def round_in(palette, binary, evidence):
         shell("desktop", "window", "down")
         ok(on_pad(b), "Right, Down, Down puts the floating window on the pad")
         move(W // 2, 300)   # the pointer off the pad
-        time.sleep(0.8)
-        img = capture("two-windows")
         # the pad is a piece of the bar: the bar's ground, its edge and a lit cell in the lit tone, the grip's line
         # in the palette's own dim tone (none handed: the muted one); a label and a group's list keep the surface
         ok(given.get("WINPAD_GROUND") and given.get("WINPAD_DIM"), "spark-shell hands the pad the bar's ground and the palette's dim tone, the grip's",
@@ -662,9 +660,20 @@ def round_in(palette, binary, evidence):
         dim = rgb(given.get("WINPAD_DIM") or given["WINPAD_MUTED"])
         body = (ground, lit)           # what a row or a column of the pad reads as, off its icons
         top = H - gap - ROW            # the pad's top: a row of icons over the pad's margin, the cells as high as it
-        # Read the width below the icons. A badge crosses the first rows of each cell.
-        row = [r for r in runs(img, top + ROW - 3, body, 6) if r[1] >= 2 * TOOL]
         want_w = LEAD + 2 * TOOL + 1 + CTL
+
+        def icons_at_rest(pic, row, y, header=0):
+            # As in the titled view, release can be acknowledged while the edge still shows keyboard focus.
+            inset = 1 if header else 0   # the band's color starts inside the edge, the icons' row includes it
+            return (len(row) == 1 and abs(row[0][1] + 2 * inset - want_w) <= 1
+                    and not edge_off(pic, (row[0][0] - inset, y, want_w, header + ROW), lit))
+
+        def icon_row(pic):
+            # Read the width below the icons. A badge crosses the first rows of each cell.
+            return [r for r in runs(pic, top + ROW - 3, body, 6) if r[1] >= 2 * TOOL]
+
+        img = capture("two-windows", lambda pic: icons_at_rest(pic, icon_row(pic), top), or_last=True)
+        row = icon_row(img)
         ok(len(row) == 1 and abs(row[0][1] - want_w) <= 1,
            "two icons by default: the grip's room of %d px, two cells of %d and hide's a pixel past them, %d px wide" % (LEAD, TOOL, want_w),
            runs(img, top + ROW - 3, body, 6)[:6])
@@ -1167,7 +1176,7 @@ def round_in(palette, binary, evidence):
         def band_row(pic):
             return [r for r in runs(pic, band_y + 1, (band,), 6) if r[0] <= W // 2 < r[0] + r[1]]
 
-        img = capture("band", band_row)
+        img = capture("band", lambda pic: icons_at_rest(pic, band_row(pic), band_y, BAND), or_last=True)
         top_runs = band_row(img)
         left = top_runs[0][0] - 1 if top_runs else (W - want_w) // 2
         down = runs_column(img, left + 3, (band,), 6, band_y, band_y + BAND + TOOL)
