@@ -50,6 +50,8 @@ def annotate(files, base, notice):
     render = evidence["render"]
     gallery, exhibition = evidence["gallery"], evidence["exhibitions"]
     outputs = {}
+    differences = render["differentBySourceSha256"]
+    used = set()
     redraw = "8cff6ab54a470c8e9cdca983bb2c06cc5516524b"
     generator = "lib/animation.py"
     require(files[generator]["blob"] == base[generator], "review the transition generator")
@@ -61,11 +63,12 @@ def annotate(files, base, notice):
         if kind == "transition":
             _, _, piece, name, output = path.split("/")
             palette = f"gallery/theme/{name}.env"
-            actual = outputs[path] = render["different"].get(path, row["sha256"])
+            actual = outputs[path] = differences.get(row["sha256"], row["sha256"])
             row["render"] = dict(generator=generator, generatorSha256=files[generator]["sha256"],
                                  palette=palette, paletteSha256=files[palette]["sha256"],
                                  piece=piece, output=output, sha256=actual, matches=actual == row["sha256"])
             if not row["render"]["matches"]:
+                used.add(row["sha256"])
                 row["render"]["redrawCommit"] = redraw
         elif kind == "wallpaper drawing":
             header = Path(path).read_text().splitlines()[0]
@@ -95,8 +98,9 @@ def annotate(files, base, notice):
             if key in exhibition["exact"]:
                 require(exhibition["exact"][key] == row["blob"], "changed exhibition: " + path)
                 row["exhibitionMatch"] = GALLERY + exhibition["revision"] + "/" + key
+    require(used == differences.keys(), "unmatched transition evidence")
     check_render(render, outputs)
-    return {k: v for k, v in render.items() if k != "different"}
+    return {k: v for k, v in render.items() if k != "differentBySourceSha256"}
 
 
 if __name__ == "__main__":
