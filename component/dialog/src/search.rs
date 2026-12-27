@@ -9,9 +9,32 @@ pub const AT_WORD: u32 = 3;
 pub const INSIDE: u32 = 2;
 pub const NEAR: u32 = 1;
 
-/// The words typed, lowercase, one a word.
+/// Compare Portuguese and Spanish names without accents, including accents typed separately.
+/// The original strings stay in the prompt, the rows and the actions.
+pub(crate) fn fold(text: &str) -> String {
+    let lower = text.to_lowercase();
+    if lower.is_ascii() {
+        return lower;
+    }
+    lower
+        .chars()
+        .filter_map(|c| match c {
+            '\u{e0}'..='\u{e4}' => Some('a'),
+            '\u{e7}' => Some('c'),
+            '\u{e8}'..='\u{eb}' => Some('e'),
+            '\u{ec}'..='\u{ef}' => Some('i'),
+            '\u{f1}' => Some('n'),
+            '\u{f2}'..='\u{f6}' => Some('o'),
+            '\u{f9}'..='\u{fc}' => Some('u'),
+            '\u{300}'..='\u{303}' | '\u{308}' | '\u{327}' => None,
+            _ => Some(c),
+        })
+        .collect()
+}
+
+/// The words typed, folded for comparison.
 pub fn words(typed: &str) -> Vec<String> {
-    typed.split_whitespace().map(str::to_lowercase).collect()
+    typed.split_whitespace().map(fold).filter(|w| !w.is_empty()).collect()
 }
 
 /// How well every word names `name`: the sum of their scores, None when a word is not in it.
@@ -19,7 +42,7 @@ pub fn score(words: &[String], name: &str) -> Option<u32> {
     if words.is_empty() {
         return None;
     }
-    let name = name.to_lowercase();
+    let name = fold(name);
     let parts: Vec<&str> = name.split(|c: char| !c.is_alphanumeric()).filter(|p| !p.is_empty()).collect();
     words.iter().map(|w| one(w, &name, &parts)).sum::<Option<u32>>()
 }
@@ -126,7 +149,10 @@ mod tests {
 
     #[test]
     fn letters_past_ascii_are_letters() {
-        assert_eq!(s("cafe", "Caf\u{e9} du coin"), Some(NEAR));
+        assert_eq!(s("cafe", "Caf\u{e9} du coin"), Some(AT_START));
+        assert_eq!(s("CAF\u{c9}", "cafe"), Some(AT_START));
+        assert_eq!(s("cafe", "Cafe\u{301} du coin"), Some(AT_START));
+        assert_eq!(s("\u{301}", "cafe"), None);
         assert_eq!(s("coin", "Caf\u{e9} du coin"), Some(AT_WORD));
     }
 }

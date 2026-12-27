@@ -296,6 +296,20 @@ fn every_place_of_home_keeps_a_space_after_its_name() {
 
 /// Home's search says a found setting's page and "N more" in Portuguese ("energia", "mais 2").
 #[test]
+fn home_ranks_names_with_or_without_accents_in_portuguese() {
+    portuguese();
+    common::home_app_accent("calculo", "c\u{e1}lculo");
+    common::home_app_accent("c\u{e1}lculo", "calculo");
+    common::home_app_accent("acao", "a\u{e7}\u{e3}o");
+}
+
+#[test]
+fn home_finds_settings_without_accents_in_portuguese() {
+    portuguese();
+    common::home_settings_accent("configuracoes");
+}
+
+#[test]
 fn home_search_speaks_portuguese() {
     portuguese();
     common::home_search_speaks_the_language();

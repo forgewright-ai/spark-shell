@@ -1,5 +1,9 @@
 # Changelog
 
+## vnext
+
+- In home, typing a name with or without accents finds it either way.
+
 ## v0.243
 
 - Known problem: an update at a terminal in an account without sudo

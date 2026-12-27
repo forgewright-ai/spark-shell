@@ -51,7 +51,7 @@ impl App {
             }
         }
         // an app's technical details: its name and "technical", in either order
-        let technical = spark_theme::lang::tr("technical");
+        let technical = crate::search::fold(&spark_theme::lang::tr("technical"));
         if words.iter().any(|w| "technical".starts_with(w.as_str()) || technical.starts_with(w.as_str())) && words.len() > 1 {
             let rest: Vec<String> = words
                 .iter()

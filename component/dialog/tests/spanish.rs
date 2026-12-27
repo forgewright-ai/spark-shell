@@ -339,6 +339,20 @@ fn every_place_of_home_keeps_a_space_after_its_name() {
 
 /// Home's search says a found setting's page and "N more" in Spanish.
 #[test]
+fn home_ranks_names_with_or_without_accents_in_spanish() {
+    spanish();
+    common::home_app_accent("ano", "a\u{f1}o");
+    common::home_app_accent("ping\u{fc}ino", "pinguino");
+    common::home_app_accent("ca\u{301}lculo", "calculo");
+}
+
+#[test]
+fn home_finds_settings_without_accents_in_spanish() {
+    spanish();
+    common::home_settings_accent("configuracion");
+}
+
+#[test]
 fn home_search_speaks_spanish() {
     spanish();
     common::home_search_speaks_the_language();
