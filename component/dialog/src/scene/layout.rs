@@ -145,6 +145,12 @@ impl Placed {
 /// keys). A list longer than its box is cut at the box's edge, a part of the next row in view: no bar says it. `key`
 /// names the list, so it keeps its place from frame to frame; how far it is scrolled is given back.
 pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
+    let anchor = spec.lit;
+    list_at(pen, rows, spec, anchor)
+}
+
+/// A click lights the new file now, keeping the previous row's wrap and scroll until the second click.
+pub(super) fn list_at(pen: &mut Pen, rows: &[Row], spec: ListSpec, anchor: Option<usize>) -> f64 {
     let ListSpec {
         area,
         lit,
@@ -162,7 +168,7 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
     };
     let view = area.bottom - area.top;
     let width = area.right - area.left;
-    let off = scrolled(&m, rows, lit, width, view, lines, pen.was.iter().find(|w| w.key == key));
+    let off = scrolled(&m, rows, anchor, width, view, lines, pen.was.iter().find(|w| w.key == key));
     pen.lists.push(ListBox {
         x: area.from,
         y: area.top,
@@ -173,7 +179,7 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
             key,
             off,
             lines,
-            lit,
+            lit: anchor,
             width,
             view,
         },
@@ -930,7 +936,15 @@ fn stated(pen: &mut Pen, c: &Placed, name: &str, value: &str) {
 }
 
 /// What a page in a wide window is about, in large type.
-fn large_name(pen: &mut Pen, c: &Placed, icon: Option<&Icon>, name: &str, what: &str) {
+pub(super) fn name_height(lines: usize) -> f64 {
+    if lines <= 1 {
+        193.0
+    } else {
+        118.0 + 36.0 * (lines - 1) as f64
+    }
+}
+
+fn large_name(pen: &mut Pen, c: &Placed, icon: Option<&Icon>, lines: &[String], what: &str) {
     let (m, t, top) = (*pen.m, pen.t, c.top);
     let mut nx = c.x;
     if let Some(icon) = icon {
@@ -938,14 +952,21 @@ fn large_name(pen: &mut Pen, c: &Placed, icon: Option<&Icon>, name: &str, what: 
         pen.icon(icon, nx, top + m.px(58.0), side);
         nx += side + m.px(20.0);
     }
-    // 72 pixels, then 48, then 32, each on the same line; a name too long for the last is cut in its middle
     let room = c.right - nx;
-    let size = [Size::Title, Size::Title2, Size::Title3]
-        .into_iter()
-        .find(|s| pen.width(name, *s) <= room)
-        .unwrap_or(Size::Title3);
-    let n = (room / m.adv(size)).floor().max(4.0) as usize;
-    pen.text(nx, top + m.px(115.0), &cut_middle(name, n), size, t.ink, false);
+    let base = top + m.px(115.0);
+    if let [name] = lines {
+        let size = [Size::Title, Size::Title2, Size::Title3]
+            .into_iter()
+            .find(|s| pen.width(name, *s) <= room)
+            .unwrap_or(Size::Title3);
+        let n = (room / m.adv(size)).floor().max(4.0) as usize;
+        pen.text(nx, base, &cut_middle(name, n), size, t.ink, false);
+    } else {
+        for (i, line) in lines.iter().enumerate() {
+            pen.text(nx, top + m.px(40.0 + 36.0 * i as f64), line, Size::Title3, t.ink, false);
+        }
+    }
+    let top = top + m.px(name_height(lines.len()) - 193.0);
     // what it is, on its line; longer, in the text's size on two (v0.176.3: cut mid-word)
     if pen.width(what, Size::Lead) <= room {
         pen.text(nx, top + m.px(165.0), what, Size::Lead, t.muted, false);

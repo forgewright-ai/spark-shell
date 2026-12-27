@@ -1704,10 +1704,9 @@ fn content(app: &App, pen: &mut Pen, top: u16, bottom: u16, drawn: &mut Drawn) -
     let mut picks: Vec<usize> = items.iter().enumerate().filter(|(_, it)| app.pickable_item(it)).map(|(i, _)| i).collect();
     // a form of files keeps the list as it stood, its row lit; nothing in it takes a click while the prompt takes the name
     let form = app.files_form_nav();
-    let selected = match form {
-        Some(nav) => picks.get(nav.selected).copied().filter(|_| nav.in_list),
-        None if app.in_list => picks.get(app.sel).copied(),
-        None => None,
+    let lit_pick = match form {
+        Some(nav) => nav.in_list.then_some(nav.selected),
+        None => app.in_list.then_some(app.sel),
     };
     let (widths, right) = widths(app, &items, pen.w);
     // a row's words start at the row column, 4; in a list where rows carry a sign that means something (a check, a
@@ -1724,7 +1723,8 @@ fn content(app: &App, pen: &mut Pen, top: u16, bottom: u16, drawn: &mut Drawn) -
     };
     // A continued filename shares the owner's scroll position, highlight and click target.
     let mut head = None;
-    if let Some(k) = selected.filter(|_| app.files_pane_view().is_some()) {
+    let anchor = app.file_layout_pick(lit_pick).and_then(|n| picks.get(n).copied());
+    if let Some(k) = anchor.filter(|_| app.files_pane_view().is_some()) {
         if let Some(row) = row_of(app, &items[k]).filter(|r| crate::files::checkable(r)) {
             let rest = pen.w.saturating_sub(base + 2) as usize;
             let first = if row.columns.first().is_none_or(String::is_empty) {
@@ -1755,13 +1755,14 @@ fn content(app: &App, pen: &mut Pen, top: u16, bottom: u16, drawn: &mut Drawn) -
             }
         }
     }
+    let selected = lit_pick.and_then(|n| picks.get(n).copied());
     let n = items.len();
     let rows = item_rows(&items);
     let total = rows.last().map(|r| r + 1).unwrap_or(0);
     let all = bottom.saturating_sub(top) as usize;
     // a list longer than the area keeps its last line to say how many rows sit below
     let room = if total > all { all.saturating_sub(1) } else { all };
-    let first = content_start(&items, selected, form.map_or(app.scroll, |nav| nav.scroll), room);
+    let first = content_start(&items, anchor, form.map_or(app.scroll, |nav| nav.scroll), room);
     let pal = pen.pal.clone();
     let below = items
         .iter()
@@ -1865,7 +1866,7 @@ fn content(app: &App, pen: &mut Pen, top: u16, bottom: u16, drawn: &mut Drawn) -
         let (w, r) = cols_at(k);
         // a value's arrows take a click, each with a cell of air on either side so it is easy to hit (#175)
         if let (Some((less, more)), Some(n)) = (
-            item_line(app, pen, it, y, lit, (&w, &r, samples, chips, base, head.filter(|_| selected == Some(k)))),
+            item_line(app, pen, it, y, lit, (&w, &r, samples, chips, base, head.filter(|_| anchor == Some(k)))),
             picks.iter().position(|i| *i == k),
         ) {
             drawn.steps.push((less.saturating_sub(1), less + 2, y, n, false));
@@ -2180,6 +2181,12 @@ fn widths(app: &App, items: &[Item], w: u16) -> (Vec<usize>, Vec<bool>) {
         return (vec![], vec![]);
     }
     let cap = if app.files_pane_view().is_some() {
+        // Hold the natural widths before fitting them, so larger facts still leave a usable name.
+        if !app.searching() && !app.panes_drawn() && !app.files_page_open() {
+            cols.insert(0, names);
+            (cols, _) = app.held_columns(cols, w);
+            names = cols.remove(0);
+        }
         // Allow the name all remaining cells after size, day and (on wide lists) kind.
         let facts: usize = cols.iter().take(if wide(w) { 3 } else { 2 }).map(|c| c + 3).sum();
         (w as usize).saturating_sub(9 + facts).max(8)

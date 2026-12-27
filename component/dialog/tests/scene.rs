@@ -2146,12 +2146,9 @@ fn a_wide_window_shows_the_lit_file_in_large_type_beside_the_list() {
     (a.in_list, a.sel) = (true, 2);
     a.files_follow();
     let s = scene(&mut a, 1920.0, 1080.0);
-    let long = words(&s).into_iter().find(|w| w.3 == Size::Title3).expect("the long name at 32 pixels");
-    assert!(
-        long.0.starts_with("a-very-long") && long.0.ends_with("2026.txt") && long.0.contains('\u{2026}'),
-        "cut in its middle in the page, its type kept: {}",
-        long.0
-    );
+    let long: Vec<_> = words(&s).into_iter().filter(|w| w.3 == Size::Title3).map(|w| w.0).collect();
+    assert!(long.len() > 1);
+    assert_eq!(long.concat(), "a-very-long-file-name-for-the-quarterly-research-summary-2026.txt");
     // two panes: the page is a third column, 640 pixels, where the window holds the three
     a.files.other = Some(Pane {
         uri: folder_uri("/data/me/documents"),
@@ -4374,4 +4371,42 @@ fn a_width_change_keeps_the_whole_selected_filename_in_view() {
     let mut dragged = again.lists[0].at.clone();
     dragged.off = 20.;
     assert_eq!(frame(1024., &[dragged]).lists[0].at.off, 20.);
+}
+
+fn file_heading(w: f64, h: f64, page_x: f64, size: Size) {
+    let mut a = common::files_sheet_app(w, h);
+    let name = format!("{}-middle-{}.txt", "a".repeat(120), "b".repeat(123));
+    assert_eq!(name.len(), 255);
+    a.folder.as_mut().unwrap().2.rows[0].text = name.clone();
+    let frame = scene(&mut a, w, h);
+    let text = words(&frame);
+    let lines: Vec<_> = text
+        .iter()
+        .filter(|t| {
+            t.1 >= page_x
+                && t.3 == size
+                && (size != Size::Main || t.4)
+                && (size == Size::Title3 || t.0.starts_with('a') || t.0.starts_with('b') || t.0.contains("middle") || t.0.ends_with(".txt"))
+        })
+        .collect();
+    assert_eq!(lines.iter().map(|t| t.0.as_str()).collect::<String>(), name);
+    assert!(lines
+        .windows(2)
+        .all(|pair| pair[1].2 >= pair[0].2 + if size == Size::Title3 { 32. } else { 20. }));
+    assert!(lines.last().unwrap().2 < h - 44., "last baseline {}", lines.last().unwrap().2);
+}
+
+#[test]
+fn the_large_file_heading_wraps_the_whole_name_at_32_pixels() {
+    file_heading(1920., 1080., 792., Size::Title3);
+}
+
+#[test]
+fn the_turned_file_heading_wraps_the_whole_name() {
+    file_heading(1200., 1920., 640., Size::Main);
+}
+
+#[test]
+fn a_long_file_heading_stays_above_the_keys_in_small_landscape() {
+    file_heading(1280., 720., 480., Size::Title3);
 }

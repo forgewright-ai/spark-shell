@@ -4512,3 +4512,162 @@ fn the_terminal_shows_the_whole_selected_filename_without_a_menu() {
             .any(|s| matches!(s.as_str(), "show full name" | "widen names" | "show file columns")));
     }
 }
+
+fn wrapped_above(pixels: bool, above: usize, len: usize) -> Started {
+    let (mut app, rx, calls) = started(vec![], vec![]);
+    app.pixels = pixels;
+    app.size = (60, 36);
+    let mut rows = home_with_recent();
+    rows["rows"] = Value::Array(
+        (0..44)
+            .map(|i| {
+                let name = if i == above {
+                    format!("{}.txt", "a".repeat(len - 4))
+                } else {
+                    format!("file-{i}.txt")
+                };
+                file("/data/me", &name, "1 KB", "today", "", None)
+            })
+            .collect(),
+    );
+    at(&mut app, HOME, rows);
+    app.light(above);
+    app.scroll = if pixels { above * 2 } else { above.saturating_sub(2) };
+    (app, rx, calls)
+}
+
+/// Look up the point again on each frame, including the real previous scroll offset.
+fn click_below_a_wrap(pixels: bool) {
+    use spark_dialog::scene::{self, Target};
+    for above in [0, 20] {
+        for len in [64, 255] {
+            let (mut a, rx, calls) = wrapped_above(pixels, above, len);
+            let n = above + 1;
+            let mut was = vec![];
+            let mut hits = |a: &App| -> Vec<Option<usize>> {
+                if !pixels {
+                    let d = draw(a);
+                    return (0..a.size.1).map(|y| d.pick_at(9, y)).collect();
+                }
+                let s = scene::build(a, &common::nord(), &common::M, 600., 800., &was);
+                if above > 0 {
+                    assert!(s.lists[0].at.off > 0.);
+                }
+                was = s.lists.iter().map(|b| b.at.clone()).collect();
+                (0..800)
+                    .map(|y| match s.hit(112., y as f64) {
+                        Some(Target::Pick(i)) => Some(*i),
+                        _ => None,
+                    })
+                    .collect()
+            };
+            let first = hits(&a);
+            let height = first.iter().filter(|p| **p == Some(above)).count();
+            let one = if pixels { 44 } else { 1 };
+            if len == 64 {
+                assert_eq!(height, if pixels { 68 } else { 2 });
+            } else {
+                assert!(height > one);
+            }
+            let y = first.iter().position(|p| *p == Some(n)).unwrap() + one / 2;
+            let start = Instant::now();
+            for i in 0..5 {
+                let at = hits(&a)[y];
+                assert_eq!(at, Some(n), "click {i} below {len} bytes at row {above}");
+                a.clicked(at.unwrap(), start + Duration::from_millis(i * 80));
+                assert_eq!(a.sel, n);
+                if i == 0 {
+                    assert!(a.running.is_none());
+                } else {
+                    let step = &a.running.as_ref().expect("the second click opens the file").2;
+                    assert_eq!(step.call.name, "files_open");
+                    assert_eq!(step.call.arguments["path"], format!("/data/me/file-{n}.txt"));
+                }
+            }
+            a.tick(start + Duration::from_millis(320) + spark_dialog::app::DOUBLE_CLICK);
+            assert_eq!(hits(&a).iter().filter(|p| **p == Some(above)).count(), one);
+            assert!(pump(&mut a, &rx, |a| a.running.is_none()));
+            assert_eq!(tool_calls(&calls).len(), 1);
+            let (mut keys, _rx, _) = wrapped_above(pixels, above, len);
+            keys.clicked(n, start);
+            assert_eq!(hits(&keys).iter().filter(|p| **p == Some(above)).count(), height);
+            keys.hint_key(HintKey::Down);
+            assert_eq!(hits(&keys).iter().filter(|p| **p == Some(above)).count(), one);
+            let (mut moved, _rx, _) = wrapped_above(pixels, above, len);
+            moved.clicked(n, start);
+            moved.folder.as_mut().unwrap().2.rows.swap(n, n + 1);
+            moved.clicked(n, start + Duration::from_millis(80));
+            assert!(moved.running.is_none(), "a replaced row takes its own first click");
+        }
+    }
+}
+
+#[test]
+fn a_window_double_click_below_a_wrapped_file_opens_the_same_file() {
+    click_below_a_wrap(true);
+}
+
+#[test]
+fn a_terminal_double_click_below_a_wrapped_file_opens_the_same_file() {
+    click_below_a_wrap(false);
+}
+
+#[test]
+fn files_hold_the_size_column_until_the_terminal_width_changes() {
+    let (mut a, _rx, _) = wrapped_above(false, 0, 64);
+    let x = |app: &App| screen(app).into_iter().find(|s| s.contains("file-1.txt")).unwrap().find("1 KB").unwrap();
+    let start = x(&a);
+    a.folder.as_mut().unwrap().2.rows[0].text = "short.txt".to_owned();
+    assert_eq!(x(&a), start);
+    a.size.0 = 40;
+    assert!(x(&a) < start);
+    a.size.0 = 60;
+    assert!(x(&a) < start);
+}
+
+#[test]
+fn a_pick_without_a_provider_row_keeps_open_on_enter() {
+    let (mut a, rx, _calls) = started(vec![], vec![]);
+    a.hint_key(HintKey::Copy);
+    light_row(&mut a, "pictures");
+    a.enter();
+    assert!(pump(&mut a, &rx, |a| a.folder.as_ref().is_some_and(|(_, u, _)| u == PICS)));
+    a.pixels = true;
+    a.light(0);
+    assert_eq!(a.picks()[0], Item::Here);
+    use spark_dialog::key_row::Part;
+    let keys = a.files_hint().unwrap();
+    assert!(
+        keys.windows(2)
+            .any(|pair| matches!(pair,[Part::Words(w),Part::Keys(k)] if w.trim().eq_ignore_ascii_case("open") && k==&[HintKey::Enter])),
+        "{keys:?}"
+    );
+}
+
+#[test]
+fn a_first_click_from_the_prompt_keeps_a_long_file_under_the_pointer() {
+    use spark_dialog::scene::{self, Target};
+    for pixels in [false, true] {
+        let n = if pixels { 12 } else { 21 };
+        let (mut a, _rx, _) = wrapped_above(pixels, n, 255);
+        a.in_list = false;
+        a.scroll = 0;
+        let mut was = vec![];
+        let mut target = |a: &App| -> Vec<usize> {
+            if !pixels {
+                let d = draw(a);
+                return (0..a.size.1).filter(|y| d.pick_at(9, *y) == Some(n)).map(usize::from).collect();
+            }
+            let s = scene::build(a, &common::nord(), &common::M, 600., 800., &was);
+            was = s.lists.iter().map(|b| b.at.clone()).collect();
+            (0..800).filter(|y| s.hit(112., *y as f64) == Some(&Target::Pick(n))).collect()
+        };
+        let initial = target(&a);
+        assert!(!initial.is_empty(), "{pixels}");
+        let now = Instant::now();
+        a.clicked(n, now);
+        assert_eq!(target(&a)[0], initial[0], "{pixels}");
+        a.tick(now + spark_dialog::app::DOUBLE_CLICK);
+        assert!(target(&a).len() > initial.len());
+    }
+}

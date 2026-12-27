@@ -1755,7 +1755,10 @@ fn main() {
                     dirty = true;
                 }
                 let (was, said, card) = (app.busy(), app.reply.is_some(), app.trial_card().map(|(_, left)| left));
+                let had_click = app.last_click.is_some();
                 app.tick(Instant::now());
+                // The old file row can fold back now.
+                dirty |= had_click && app.last_click.is_none();
                 // the card of a change on trial: a frame a second, and one when it ends
                 dirty |= card != app.trial_card().map(|(_, left)| left);
                 // a receipt left the message's row: a frame without it

@@ -78,8 +78,7 @@ fn the_sheet_as_pictures() {
     let lib = Lib::open().expect("cairo and pango");
     let font = Font::new(&lib, "Monaspace Krypton 12", 1.0).expect("the font");
     std::fs::create_dir_all(&dir).unwrap();
-    for (label, rows) in sheet::PAGES {
-        let (w, h) = (sheet::SIZE.0, sheet::SIZE.1.max(200.0 + 64.0 * sheet::signatures(rows).len() as f64));
+    let save = |label: &str, w: f64, h: f64, scene: spark_dialog::scene::Scene| {
         // on the window's own ground, as the pages' pictures are: on white the sheet was hard to read
         let mut steps = vec![spark_dialog::draw::Step::Fill {
             x: 0.0,
@@ -88,7 +87,23 @@ fn the_sheet_as_pictures() {
             h,
             color: [0x3d, 0x43, 0x4f],
         }];
-        steps.extend(common::page_scene(label, rows, w, h).steps);
+        steps.extend(scene.steps);
         assert!(paint::png(&lib, &font, w as i32, h as i32, &steps, &format!("{dir}/{label}-{lang}.png")));
+    };
+    for (label, rows) in sheet::PAGES {
+        let (w, h) = (sheet::SIZE.0, sheet::SIZE.1.max(200.0 + 64.0 * sheet::signatures(rows).len() as f64));
+        save(label, w, h, common::page_scene(label, rows, w, h));
+    }
+    // The same names in both languages, in the window and in each full-screen layout.
+    for (label, w, h) in [("files-window", 600., 800.), ("files-landscape", 1920., 1080.), ("files-turned", 1200., 1920.)] {
+        let mut a = common::files_sheet_app(w, h);
+        let rows = &mut a.folder.as_mut().unwrap().2.rows;
+        let name = "2026 - Research report - November - main entrance and surrounding gardens.png";
+        rows[0].text = name.into();
+        let mut next = rows[0].clone();
+        next.id = "files:file:second".into();
+        next.text = name.replace("November", "December");
+        rows.insert(1, next);
+        save(label, w, h, common::frame(&mut a, w, h));
     }
 }

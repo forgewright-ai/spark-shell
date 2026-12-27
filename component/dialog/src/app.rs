@@ -900,6 +900,13 @@ pub struct LastClick {
     pub page: ClickPage,
     pub at: Instant,
     pub acted: bool,
+    /// Files keeps the original layout through a click burst, never the action or hit.
+    file_anchor: Option<FileAnchor>,
+}
+
+struct FileAnchor {
+    lit: Option<usize>,
+    id: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1763,7 +1770,11 @@ impl App {
     /// longer value and then stand still (#196).
     pub fn held_columns(&self, widths: Vec<usize>, right: u16) -> (Vec<usize>, u16) {
         let mut held = self.cols_held.borrow_mut();
-        let (w, r) = match held.as_ref().filter(|(v, _, _)| *v == self.view) {
+        // Files budgets the remaining width for names, so a resize must release its old measurements.
+        let (w, r) = match held
+            .as_ref()
+            .filter(|(v, _, edge)| *v == self.view && (*edge == right || self.files_pane_view().is_none()))
+        {
             Some((_, old, r0)) => {
                 let n = widths.len().max(old.len());
                 let w = (0..n)
@@ -2635,6 +2646,13 @@ impl App {
 
     /// The clock: rows read again when they changed, deadlines kept, the subscriptions fitted to the view.
     pub fn tick(&mut self, now: Instant) {
+        if self
+            .last_click
+            .as_ref()
+            .is_some_and(|c| c.file_anchor.is_some() && now.saturating_duration_since(c.at) >= DOUBLE_CLICK)
+        {
+            self.last_click = None;
+        }
         self.files_changed(now);
         if matches!(self.view, View::Apps | View::Home | View::Found(..)) && !self.apps.loaded && !self.apps.failed && self.apps.pending.is_none() {
             self.apps_request(json!({"op":"catalog"}));
@@ -9584,7 +9602,18 @@ impl App {
         }
         let row = self.pick_key(n); // the row, not its place: a list may move between the two clicks
         let page = self.click_page();
-        let (act, acted) = match self.last_click.as_ref().filter(|c| now.saturating_duration_since(c.at) < DOUBLE_CLICK) {
+        let previous = self.last_click.as_ref().filter(|c| now.saturating_duration_since(c.at) < DOUBLE_CLICK);
+        let file_anchor = if self.files_pane_view().is_some() && !self.files_page_open() {
+            let selected = self.in_list.then_some(self.sel);
+            let lit = if previous.is_some() { self.file_layout_pick(selected) } else { selected };
+            Some(FileAnchor {
+                lit,
+                id: lit.and_then(|n| self.pick_key(n)),
+            })
+        } else {
+            None
+        };
+        let (act, acted) = match previous {
             Some(c) if c.page != page => (false, true),  // on what the first opened: a light, and none acts till the burst ends
             Some(c) if c.row == row => (!c.acted, true), // the second on one row: it acts, once
             Some(_) => (false, false),                   // another row of the page: lit; a second on it acts
@@ -9601,7 +9630,25 @@ impl App {
         if act {
             self.enter();
         }
-        self.last_click = Some(LastClick { row, page, at: now, acted });
+        self.last_click = Some(LastClick {
+            row,
+            page,
+            at: now,
+            acted,
+            file_anchor,
+        });
+    }
+
+    /// Keep the layout from before a pointer selection, including a first click from the prompt.
+    /// The row identities must still match. A keyboard selection takes effect immediately.
+    pub(crate) fn file_layout_pick(&self, selected: Option<usize>) -> Option<usize> {
+        let Some(click) = &self.last_click else { return selected };
+        let Some(anchor) = &click.file_anchor else { return selected };
+        if click.page == self.click_page() && click.row == selected.and_then(|n| self.pick_key(n)) && anchor.id == anchor.lit.and_then(|n| self.pick_key(n)) {
+            anchor.lit
+        } else {
+            selected
+        }
     }
 
     /// The page a click falls on, as the guard tells two apart: the view, the page of apps and of files, a question.
@@ -10228,6 +10275,9 @@ impl App {
     /// The row under the prompt: what a key does now, a key named as a chip and nothing else as one.
     /// A visible key chip follows the same action as that key on the keyboard.
     pub fn hint_key(&mut self, key: HintKey) {
+        if let Some(click) = &mut self.last_click {
+            click.file_anchor = None;
+        }
         if (self.panel.is_some() && self.panel_key(key)) || self.files_panel_key(key) {
             return;
         }

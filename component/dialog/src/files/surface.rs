@@ -1202,8 +1202,12 @@ impl App {
             // the layout in pixels: four keys, the rest on the details' rows and in help
             Page::List if self.pixels => {
                 let mut k = pair(&self.esc_word(), &[HintKey::Escape]);
-                if let Some(row) = self.picks().get(self.sel).filter(|_| self.in_list).and_then(|it| self.row_ref(it)) {
-                    add(&mut k, &presentation::enter_label(row), &[HintKey::Enter]);
+                if let Some(item) = self.picks().get(self.sel).filter(|_| self.in_list) {
+                    let word = self
+                        .row_ref(item)
+                        .map(presentation::enter_label)
+                        .unwrap_or_else(|| spark_theme::lang::trc("hint", "open"));
+                    add(&mut k, &word, &[HintKey::Enter]);
                 }
                 // how to select, before anything is: the select key as bound, always in its place (nothing moves), dimmed
                 // on a row no check takes (#a4-space-hint)
