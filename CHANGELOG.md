@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- About shows the license for the project code. Earlier releases keep
+  their licenses.
+
 ## v0.244
 
 - With network discovery off, you can add a printer found by its raw

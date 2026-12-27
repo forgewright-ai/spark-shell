@@ -681,5 +681,7 @@ this README, the help and what template/ prints too.
 
 ## License
 
-MIT, see `LICENSE`. `CREDITS.md` names the software spark-shell uses
-and its licenses.
+The project code uses the GNU General Public License, version 3 only
+(`GPL-3.0-only`). Read `LICENSE` for the terms. Earlier releases keep
+their licenses. See `NOTICE` and `LICENSES/MIT.txt` for inherited MIT
+material, and `CREDITS.md` for the sources of artwork and other software.

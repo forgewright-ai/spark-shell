@@ -46,14 +46,14 @@ class System(hc.Pages):
         self.assertIsNone(got["system:fact:version"].get("children"))
         # project acts (the browser), license and credits open their pages, the rest are facts
         self.assertEqual(got["system:project"]["tool"]["name"], "about_site")
-        self.assertEqual(got["system:license"]["columns"], ["mit"])
+        self.assertEqual(got["system:license"]["columns"], ["GPL-3.0-only"])
         for k in ("system:license", "system:credits"):
             self.assertTrue(got[k]["page"].startswith("spark-shell://system/page/"), got[k])
         self.assertEqual(rows[-1]["id"], "system:copy-details")
 
     def test_about_s_license_and_credits_pages_are_the_files(self):
         with Provider(["sh", str(REPO / "spark-shell"), "provide", "system"], self.env) as p:
-            for k, first in (("system:license", "MIT License"), ("system:credits", None)):
+            for k, first in (("system:license", "GNU GENERAL PUBLIC LICENSE"), ("system:credits", None)):
                 rows = json.loads(p.ask("resources/read", {"uri": "spark-shell://system/rows/details"})["result"]["contents"][0]["text"])["rows"]
                 uri = next(r for r in rows if r["id"] == k)["page"]
                 page = json.loads(p.ask("resources/read", {"uri": uri})["result"]["contents"][0]["text"])

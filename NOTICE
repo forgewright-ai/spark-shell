@@ -1,0 +1,19 @@
+spark-shell
+
+The license for the project code in this tree is the GNU General Public
+License, version 3 only (GPL-3.0-only). See LICENSE. You can use the
+software commercially under those terms.
+
+Earlier releases keep their licenses. The MIT permission and copyright
+notice in LICENSES/MIT.txt still apply to the material received under
+that license, including earlier code incorporated into this version.
+Keep that notice with copies or substantial portions of that material.
+
+Separate notices and third-party terms still apply. The code license
+does not relicense artwork, fonts, recordings, documentation, libraries,
+models or programs installed separately. See CREDITS.md for sources.
+The gallery-v3 imports retain their MIT notice in LICENSES/MIT.txt.
+The notice for Monaspace v1.400 is in LICENSES/Monaspace.txt.
+
+For the source of a release, including the build and installation scripts,
+use the matching tag at https://github.com/forgewright-ai/spark-shell.

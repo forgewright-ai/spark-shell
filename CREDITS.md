@@ -96,7 +96,7 @@ second landscape are drawn here, in its style (MIT).
 
 The Cinematic Worlds works (Atlas Awakening, The Sounding Gate, Mars
 Conquest, The Pilgrim's Vow and The Late Edition), their pictures, loops
-and reels, are authored work made for spark-shell, under its license.
+and reels, are authored work made for spark-shell, released under MIT in v0.244.
 
 ## The wallpaper drawings
 
@@ -105,4 +105,5 @@ and reels, are authored work made for spark-shell, under its license.
 
 ## spark-shell
 
-MIT, see `LICENSE`.
+The project code uses GPL-3.0-only. See `LICENSE` and `NOTICE`.
+Earlier releases keep their licenses.
