@@ -337,13 +337,13 @@ fn saved_app_categories_in_portuguese() {
     portuguese();
     common::saved_app_categories([
         "web",
-        "utilitários",
+        "utilit\u{e1}rios",
         "desenvolvimento",
         "sistema",
-        "escritório",
-        "gráficos",
-        "mídia",
-        "educação",
+        "escrit\u{f3}rio",
+        "gr\u{e1}ficos",
+        "m\u{ed}dia",
+        "educa\u{e7}\u{e3}o",
         "jogos",
         "outros",
     ]);

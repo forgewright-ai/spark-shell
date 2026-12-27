@@ -383,9 +383,9 @@ fn saved_app_categories_in_spanish() {
         "desarrollo",
         "sistema",
         "oficina",
-        "gráficos",
+        "gr\u{e1}ficos",
         "multimedia",
-        "educación",
+        "educaci\u{f3}n",
         "juegos",
         "otros",
     ]);

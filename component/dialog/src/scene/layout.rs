@@ -526,7 +526,7 @@ fn head(pen: &mut Pen, c: &Placed, text: &str, group: Option<&(String, bool)>) {
     let (m, t, x, top, h, end) = (*pen.m, pen.t, c.x, c.top, c.h, c.end);
     let foot = top + h.max(m.px(36.0));
     let w = if foot - m.px(28.0) >= c.area.top && foot - m.px(6.0) <= c.area.bottom {
-        // A saved app category is one literal name, even if it says “current” or contains a middle dot.
+        // A saved app category is one literal name, even if it says "current" or contains a middle dot.
         let words;
         let (name, rest) = if group.is_some() {
             (text, "")
