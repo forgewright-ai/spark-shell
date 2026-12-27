@@ -2,8 +2,8 @@
 
 ## vnext
 
-- Files and Notes show messages and receipts in your language. A batch
-  shows a check mark only when at least one action succeeded.
+- Files and Notes show messages and receipts in your language. If every
+  file is skipped or refused, the batch no longer reports success.
 
 ## v0.245
 
