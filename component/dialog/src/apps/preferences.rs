@@ -20,12 +20,16 @@ const BUILTINS: [&str; 10] = [
 ];
 
 /// Only the original names are catalog keys. A category's saved name stays its identity.
+fn builtin_name(saved: &str) -> Option<String> {
+    BUILTINS.contains(&saved).then(|| spark_theme::lang::tr(&saved.to_ascii_lowercase()))
+}
+
 pub(crate) fn category_name(saved: &str) -> String {
-    if BUILTINS.contains(&saved) {
-        spark_theme::lang::tr(&saved.to_ascii_lowercase())
-    } else {
-        saved.to_string()
-    }
+    builtin_name(saved).unwrap_or_else(|| saved.to_lowercase())
+}
+
+pub(super) fn category_input(saved: &str) -> String {
+    builtin_name(saved).unwrap_or_else(|| saved.to_owned())
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

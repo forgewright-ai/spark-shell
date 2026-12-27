@@ -59,7 +59,7 @@ impl App {
         let nav = self.apps_navigation();
         // a rename starts from the name as it is, so a letter can be changed (the dialog design notes)
         let prefill = match &action {
-            Action::Rename(name) => Some(super::category_name(name)),
+            Action::Rename(name) => Some(super::preferences::category_input(name)),
             Action::RenameApp(id) => self.apps.entry(id).map(|a| self.apps.label(a).to_owned()),
             _ => None,
         };

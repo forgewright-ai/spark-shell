@@ -535,7 +535,7 @@ impl State {
                     }
                     Page::Form(Form::RenameCategory(from)) => {
                         // Accepting the offered label keeps the saved key and its mappings.
-                        if typed == from || typed == category_name(&from) {
+                        if typed == from || typed == preferences::category_input(&from) {
                             out.navigation = self.back();
                             return Ok(out);
                         }
