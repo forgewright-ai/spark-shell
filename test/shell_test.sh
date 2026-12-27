@@ -17575,16 +17575,23 @@ SWAY
     urun update
     [ "$rc" = 0 ] && uplain && uhome && cmp -s "$_ud/spark-bar" "$_up/v8.1/spark-bar-x86_64-linux-gnu" \
         && ok "update: a login screen alone gets only its dialog" || bad "update login only" "$rc $out"
+    # With no desktop or login screen, only the signed clone advances. A program fetch would leave a record.
+    printf '#!/bin/sh\necho fetch >> "$HOME/downloads.called"\nexit 1\n' > "$_ub/curl"; chmod +x "$_ub/curl"
+    uclone() {
+        use_old && cp "$_ucfg" "$_up/before-update" || return 1
+        urun update
+        [ "$rc" = 0 ] && [ "$_uh" = "$_ux" ] && ucheck v8.1 && uplain && [ ! -e "$HOME/downloads.called" ] \
+            && cmp -s "$_up/before-update" "$_ucfg"
+    }
+    printf 'DESKTOP=none\nLOGIN=no\nBAR_PINS=out\n' > "$_ucfg"
+    uclone && [ -L "$HOME/.local/bin/spark-shell" ] \
+        && ok "update: a terminal alone with a replaced startup file gets only the new clone" || bad "update terminal alone" "$rc $out"
     cp "$_up/desktop" "$_ucfg"
-    # The same file and the same old programs after a real off. Even the tag fetch would fail.
     use_old; urun SPARK_SHELL_ROOT_NONE=1 off --yes
     _um=$rc; _umout=$out
-    use_old   # stand in for programs left behind, including those off could remove here
-    cp "$_ucfg" "$_up/after-off"
-    git -C "$_uc" remote set-url origin "$_up/gone"
-    urun update
-    [ "$_um:$rc" = 0:0 ] && [ "$_uh" = "$_uo" ] && ucheck v8.1 && uplain && cmp -s "$_up/after-off" "$_ucfg" \
-        && ok "update: after off the clone and leftover programs stay untouched without a fetch" || bad "update after off" "$_um $_umout $rc $out"
+    # Put old programs back, including the ones off could remove here.
+    [ "$_um" = 0 ] && uclone && [ ! -e "$HOME/.local/bin/spark-shell" ] && [ ! -L "$HOME/.bash_profile" ] \
+        && ok "update: after off the clone advances and the leftover programs stay untouched" || bad "update after off" "$_um $_umout $rc $out"
 fi
 
 # --- bar words: an update from a release of v0.236 (the reviewer's blocker on #474). That tree's update reads the

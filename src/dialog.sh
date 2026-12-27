@@ -181,18 +181,21 @@ release_finish() {   # release_finish STATUS -- keep a backup if putting a progr
 
 cmd_update() {   # the clone moves forward to the newest signed tag that holds its commit; then on terminal --yes when the seat is on
     REFUSE_AS=update
-    # off clears the desktop and login choices, even when old programs remain.
-    # A replaced startup file rules out running on, not updating those choices.
+    # A replaced startup file rules out running on. Both off and a terminal alone
+    # can leave DESKTOP=none: advance the clone for either, leaving their files alone.
     _update=clone
-    if seat_on; then _update=on
-    elif config_chose DESKTOP || config_chose LOGIN; then
+    if seat_on; then _update=on; fi
+    if [ "$_update" = clone ] && { config_chose DESKTOP || config_chose LOGIN; }; then
         unset DESKTOP LOGIN   # no choice inherited from a running session
         config_load
-        if desktop_wanted || login_wanted; then _update=programs
-        else echo "$(tl 'Nothing to do')"; return 0; fi
+        if desktop_wanted || login_wanted; then
+            _update=programs
+            config_bar_words   # keep the saved undo commands working
+        fi
+    else
+        config_bar_words   # a clone without a recorded choice still migrates old bar codes
+        config_load
     fi
-    config_bar_words   # update the saved undo commands too, unless this account turned the desktop off
-    [ "$_update" = programs ] || config_load
     command -v git >/dev/null 2>&1 || refuse "$(tl 'git is not installed')"
     command -v ssh-keygen >/dev/null 2>&1 || refuse "$(tl "ssh-keygen is not installed: a release tag's signature cannot be read (the openssh package)")"
     [ -f "$REPO/allowed-signers" ] || refuse "$(tl 'no allowed-signers beside spark-shell: not a clone of spark-shell')"
