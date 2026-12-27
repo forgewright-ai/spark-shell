@@ -2,8 +2,8 @@
 
 ## vnext
 
-- Files shows the whole name on the selected row, uses the room beside
-  it for longer names and shows what Enter does on each row.
+- Files uses more of the available width for names and shows the
+  selected name in full. The Enter key shows what it does on each row.
 
 ## v0.244
 
