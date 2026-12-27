@@ -4,6 +4,9 @@
 
 - `spark-shell on` in a second account keeps the boot screen, and
   `spark-shell off` keeps the console colors another account set at boot.
+- An update keeps your shell startup file and repairs the desktop
+  programs. From an older release, run `spark-shell update` again
+  if home still reports an old program.
 
 ## v0.243.1
 

@@ -227,6 +227,8 @@ cmd_on() {   # cmd_on [desktop|login|terminal]
     loud && printf '\n== files\n'
     tree=$(rc_tree)
     for f in $(rc_files); do
+        # An update may replace a missing link, but only an explicit on takes over a personal file.
+        if [ -n "$_onu" ] && { [ -e "$HOME/$f" ] || [ -L "$HOME/$f" ]; } && ! link_ours "$HOME/$f"; then continue; fi
         link_one "$tree/$f" "$HOME/$f"
     done
     theme_files   # the palette first: every render reads theme.env
