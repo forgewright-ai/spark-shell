@@ -253,15 +253,6 @@ impl App {
         }
     }
 
-    /// Whether the row lit is an archive job's, waiting or running: Enter stops it (correction 8).
-    pub fn files_lit_job(&self) -> bool {
-        self.in_list
-            && match self.picks().get(self.sel) {
-                Some(Item::Folder(i)) => self.folder.as_ref().and_then(|(_, _, r)| r.rows.get(*i)).is_some_and(|r| r.job),
-                _ => false,
-            }
-    }
-
     /// The details stand beside the list (the layout in pixels): asked for, one pane, a window that holds both, and
     /// the list or the details holding the keys, or a form typed over them.
     pub fn files_details_beside(&self) -> bool {
@@ -504,17 +495,10 @@ impl App {
         let Page::Actions(a) = &self.files.page else { return true };
         let on_row = |c: &Call| a.row.as_ref().is_some_and(|r| r.tool.iter().chain(r.more.iter()).any(|s| s == c));
         let aimed = match action {
-            Action::FullName | Action::View | Action::CopyPath | Action::Transfer(_) | Action::Compress | Action::Check(_) => true,
+            Action::View | Action::CopyPath | Action::Transfer(_) | Action::Compress | Action::Check(_) => true,
             Action::Open(uri) => a.row.as_ref().is_some_and(|r| r.children.as_ref() == Some(uri)),
             Action::Step(call) | Action::Ask(call, _) => on_row(call),
-            Action::NewNote
-            | Action::NameWidth
-            | Action::CheckAll
-            | Action::UncheckAll
-            | Action::ClosePane
-            | Action::OpenPane
-            | Action::Answer(..)
-            | Action::Pick => false,
+            Action::NewNote | Action::CheckAll | Action::UncheckAll | Action::ClosePane | Action::OpenPane | Action::Answer(..) | Action::Pick => false,
         };
         if !aimed {
             return true;
@@ -606,28 +590,6 @@ impl App {
                     self.notes_new_here(here);
                 }
             }
-            Action::NameWidth => {
-                self.files_to_list();
-                self.files.wide_names = !self.files.wide_names;
-            }
-            Action::FullName => {
-                self.files_to_list();
-                let Some((_, mut row)) = self.lit_row() else { return };
-                row.page = Some("local:filename".into());
-                let title = spark_theme::lang::tr("full name");
-                let Some(mut pv) = crate::preview::Preview::new(p, &title, std::slice::from_ref(&row), &row.id) else {
-                    return;
-                };
-                pv.shown = Some(crate::preview::Page {
-                    uri: pv.uri(),
-                    title,
-                    lines: crate::ui::conversation_rows(&row.text, 20),
-                    ..Default::default()
-                });
-                self.preview = Some(pv);
-                self.preview_pages = 1;
-                self.go(View::Preview);
-            }
             Action::ClosePane => {
                 self.files_to_list();
                 self.files_close_pane();
@@ -711,8 +673,7 @@ impl App {
             !self.long_press && !bounced && self.mode == Mode::Normal && self.files.page == Page::List && self.picking.is_none() && self.attaching.is_none();
         let Some(id) = id.filter(|_| free) else { return self.clicked(n, now) };
         self.reply = None;
-        self.last_click = None; // a click on the name after it is a first one
-        self.light(n);
+        self.row_click(n, now, true);
         self.files_toggle(&id);
     }
 
@@ -1000,11 +961,11 @@ impl App {
     /// A click on a row of the other pane: it becomes active and that row is selected; a second click opens it.
     /// A click the switch declines falls on nothing.
     pub fn pane_clicked(&mut self, n: usize, now: std::time::Instant) {
-        if !self.files_pane() {
-            return;
+        let followed = !self.pixels && self.files.other.as_ref().is_some_and(|pane| pane.in_list);
+        if self.files_pane() {
+            self.in_list = followed;
+            self.other_row_click(n, now);
         }
-        self.last_click = None;
-        self.clicked(n, now);
     }
 
     /// The row `n` of the other pane, or of the list beside open details, by its id: a press keeps it while rows move.
@@ -1240,8 +1201,12 @@ impl App {
             // the layout in pixels: four keys, the rest on the details' rows and in help
             Page::List if self.pixels => {
                 let mut k = pair(&self.esc_word(), &[HintKey::Escape]);
-                if self.in_list {
-                    add(&mut k, if self.files_lit_job() { "Stop" } else { "Open" }, &[HintKey::Enter]);
+                if let Some(item) = self.picks().get(self.sel).filter(|_| self.in_list) {
+                    let word = self
+                        .row_ref(item)
+                        .map(presentation::enter_label)
+                        .unwrap_or_else(|| spark_theme::lang::trc("hint", "open"));
+                    add(&mut k, &word, &[HintKey::Enter]);
                 }
                 // how to select, before anything is: the select key as bound, always in its place (nothing moves), dimmed
                 // on a row no check takes (#a4-space-hint)

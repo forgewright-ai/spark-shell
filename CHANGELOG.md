@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- Files uses more of the available width for names and shows the
+  selected name in full. The Enter key shows what it does on each row.
+
 ## v0.244
 
 - With network discovery off, you can add a printer found by its raw

@@ -1755,7 +1755,10 @@ fn main() {
                     dirty = true;
                 }
                 let (was, said, card) = (app.busy(), app.reply.is_some(), app.trial_card().map(|(_, left)| left));
+                let had_click = app.last_click.is_some();
                 app.tick(Instant::now());
+                // The old file row can fold back now.
+                dirty |= had_click && app.last_click.is_none();
                 // the card of a change on trial: a frame a second, and one when it ends
                 dirty |= card != app.trial_card().map(|(_, left)| left);
                 // a receipt left the message's row: a frame without it
@@ -2084,7 +2087,7 @@ fn main() {
                             app.step_at(*n, *up); // a value's arrow steps it, as left and right do (#175)
                         } else if row >= drawn.prompt.0 && row <= drawn.prompt.1 {
                             app.focus_prompt();
-                        } else if let Some(n) = drawn.check_at(col, row, app.files_checks_any()).filter(|_| app.files_pane_view().is_some()) {
+                        } else if let Some(n) = drawn.check_at(col, row, app.file_check_margin()).filter(|_| app.files_pane_view().is_some()) {
                             app.check_clicked(n, Instant::now());
                         } else if let Some(n) = drawn.pick_at(col, row) {
                             // a menu's row acts on one click; an object's row is selected first and acts on a second

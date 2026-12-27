@@ -14,6 +14,24 @@ pub use crate::page::Navigation;
 
 pub type Line = crate::page::Line<Action>;
 
+/// Split a selected name at cell boundaries, keeping every grapheme and space. Only the
+/// first line shares its room with the size and day.
+pub(crate) fn name_lines(name: &str, first: usize, rest: usize) -> Vec<&str> {
+    use unicode_segmentation::UnicodeSegmentation;
+    let mut lines = Vec::new();
+    let (mut start, mut used, mut room) = (0, 0, first);
+    for (i, g) in name.grapheme_indices(true) {
+        let width = crate::scrub::cells(g);
+        if used + width > room && i > start {
+            lines.push(&name[start..i]);
+            (start, used, room) = (i, 0, rest);
+        }
+        used += width;
+    }
+    lines.push(&name[start..]);
+    lines
+}
+
 /// What a batch does to each file, and the words of it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Verb {
@@ -149,8 +167,6 @@ pub enum Action {
     /// The second pane closes.
     ClosePane,
     NewNote,
-    NameWidth,
-    FullName,
     /// The second pane opens beside the first, as its key opens it.
     OpenPane,
     /// Copy, move or trash: the lit row to the other pane, or the selected set.
@@ -167,7 +183,7 @@ impl Action {
     /// Whether it goes to a page: the folder, the view, the folders to pick from. The rest act where they stand.
     pub fn opens_page(&self) -> bool {
         match self {
-            Action::Open(_) | Action::View | Action::FullName => true,
+            Action::Open(_) | Action::View => true,
             Action::Step(c) => crate::app::App::step_opens(c),
             _ => false,
         }
@@ -340,7 +356,6 @@ pub struct State {
     /// The other pane while two stand, and the side it is on.
     pub other: Option<Pane>,
     parked: Option<Pane>,
-    pub wide_names: bool,
     checked_at: Option<std::time::Instant>,
     directories: std::collections::HashMap<String, std::time::SystemTime>,
     probes: std::collections::HashMap<String, std::thread::JoinHandle<Option<std::time::SystemTime>>>,
@@ -368,7 +383,6 @@ impl Default for State {
             checks_uri: String::new(),
             other: None,
             parked: None,
-            wide_names: false,
             checked_at: None,
             directories: Default::default(),
             probes: Default::default(),
