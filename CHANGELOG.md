@@ -2,14 +2,17 @@
 
 ## vnext
 
+- With network discovery off, you can add a printer found by its raw
+  port without a driver if it answers over IPP. If it needs a driver,
+  its row says so before you try to add it.
+
+## v0.243.2
+
 - `spark-shell on` in a second account keeps the boot screen, and
   `spark-shell off` keeps the console colors another account set at boot.
 - An update keeps your shell startup file and repairs the desktop
   programs. From an older release, run `spark-shell update` again
   if home still reports an old program.
-- With network discovery off, you can add a printer found by its raw
-  port without a driver if it answers over IPP. If it needs a driver,
-  its row says so before you try to add it.
 
 ## v0.243.1
 
