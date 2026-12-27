@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- `spark-shell on` in a second account keeps the boot screen, and
+  `spark-shell off` keeps the console colors another account set at boot.
+
 ## v0.243.1
 
 - An update keeps home working without sudo. Run `spark-shell update`
