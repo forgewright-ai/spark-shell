@@ -11157,12 +11157,6 @@ msgstr "aplicativo renomeado"
 msgid "use an app name of 1 to 100 characters"
 msgstr "use um nome de 1 a 100 caracteres"
 
-msgid "show file columns"
-msgstr "mostrar colunas dos arquivos"
-
-msgid "widen names"
-msgstr "ampliar nomes"
-
 msgid "wired LAN"
 msgstr "rede cabeada"
 
@@ -12922,9 +12916,6 @@ msgstr "modificado"
 
 msgid "split pane"
 msgstr "dividir painel"
-
-msgid "show full name"
-msgstr "mostrar nome completo"
 
 msgctxt "apps"
 msgid "none"

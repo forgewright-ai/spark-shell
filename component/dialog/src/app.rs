@@ -900,6 +900,18 @@ pub struct LastClick {
     pub page: ClickPage,
     pub at: Instant,
     pub acted: bool,
+    check: bool,
+    /// Files keeps the original layout through a click burst, never the action or hit.
+    file_anchor: Option<FileAnchor>,
+}
+
+#[derive(Clone)]
+struct FileAnchor {
+    // A resting pane scrolls to its selection in the terminal, but wraps no name.
+    wrap: bool,
+    checks: bool,
+    lit: Option<usize>,
+    id: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1763,7 +1775,11 @@ impl App {
     /// longer value and then stand still (#196).
     pub fn held_columns(&self, widths: Vec<usize>, right: u16) -> (Vec<usize>, u16) {
         let mut held = self.cols_held.borrow_mut();
-        let (w, r) = match held.as_ref().filter(|(v, _, _)| *v == self.view) {
+        // Files budgets the remaining width for names, so a resize must release its old measurements.
+        let (w, r) = match held
+            .as_ref()
+            .filter(|(v, _, edge)| *v == self.view && (*edge == right || self.files_pane_view().is_none()))
+        {
             Some((_, old, r0)) => {
                 let n = widths.len().max(old.len());
                 let w = (0..n)
@@ -2635,6 +2651,13 @@ impl App {
 
     /// The clock: rows read again when they changed, deadlines kept, the subscriptions fitted to the view.
     pub fn tick(&mut self, now: Instant) {
+        if self
+            .last_click
+            .as_ref()
+            .is_some_and(|c| c.file_anchor.is_some() && now.saturating_duration_since(c.at) >= DOUBLE_CLICK)
+        {
+            self.last_click = None;
+        }
         self.files_changed(now);
         if matches!(self.view, View::Apps | View::Home | View::Found(..)) && !self.apps.loaded && !self.apps.failed && self.apps.pending.is_none() {
             self.apps_request(json!({"op":"catalog"}));
@@ -9572,6 +9595,10 @@ impl App {
     /// both, never for keys: a click close behind another acts only on the same row of the same page, and only once,
     /// so one that lands on a page or a question the first opened is a light (v0.129.3).
     pub fn clicked(&mut self, n: usize, now: Instant) {
+        self.row_click(n, now, false);
+    }
+
+    pub(crate) fn row_click(&mut self, n: usize, now: Instant, check: bool) {
         // a value being asked for: the rows behind it take no click, as behind a form of files; the prompt keeps the keys
         if self.prompt_form() {
             return;
@@ -9584,8 +9611,23 @@ impl App {
         }
         let row = self.pick_key(n); // the row, not its place: a list may move between the two clicks
         let page = self.click_page();
-        let (act, acted) = match self.last_click.as_ref().filter(|c| now.saturating_duration_since(c.at) < DOUBLE_CLICK) {
+        let previous = self.last_click.as_ref().filter(|c| now.saturating_duration_since(c.at) < DOUBLE_CLICK);
+        let file_anchor = if self.files_pane_view().is_some() && !self.files_page_open() {
+            let selected = self.in_list.then_some(self.sel);
+            // The deadline ends the second click's action. Only the redraw tick folds
+            // the old name, so a new first click can still land on the same layout.
+            Some(self.file_anchor(selected).cloned().unwrap_or_else(|| FileAnchor {
+                lit: selected,
+                id: selected.and_then(|n| self.pick_key(n)),
+                wrap: true,
+                checks: self.files_checks_any(),
+            }))
+        } else {
+            None
+        };
+        let (act, acted) = match previous {
             Some(c) if c.page != page => (false, true),  // on what the first opened: a light, and none acts till the burst ends
+            Some(c) if c.check => (false, false),        // the name takes its own first click
             Some(c) if c.row == row => (!c.acted, true), // the second on one row: it acts, once
             Some(_) => (false, false),                   // another row of the page: lit; a second on it acts
             None => {
@@ -9598,10 +9640,44 @@ impl App {
         if !bounce {
             self.light(n);
         }
-        if act {
+        if act && !check {
             self.enter();
         }
-        self.last_click = Some(LastClick { row, page, at: now, acted });
+        self.last_click = Some(LastClick {
+            row,
+            page,
+            at: now,
+            acted,
+            check,
+            file_anchor,
+        });
+    }
+
+    /// Keep the layout from before a pointer selection, including a first click from the prompt.
+    /// The row identities must still match. A keyboard selection takes effect immediately.
+    fn file_anchor(&self, selected: Option<usize>) -> Option<&FileAnchor> {
+        let click = self.last_click.as_ref()?;
+        let anchor = click.file_anchor.as_ref()?;
+        (click.page == self.click_page() && click.row == selected.and_then(|n| self.pick_key(n)) && anchor.id == anchor.lit.and_then(|n| self.pick_key(n)))
+            .then_some(anchor)
+    }
+
+    pub(crate) fn file_layout(&self, selected: Option<usize>) -> (Option<usize>, bool) {
+        self.file_anchor(selected).map_or((selected, true), |a| (a.lit, a.wrap))
+    }
+
+    /// Toggling the first or last check changes the terminal's margin by two cells.
+    /// Keep the margin that drew the first hit until its double-click interval ends.
+    pub fn file_check_margin(&self) -> bool {
+        self.file_anchor(self.in_list.then_some(self.sel))
+            .map_or_else(|| self.files_checks_any(), |a| a.checks)
+    }
+
+    pub(crate) fn other_row_click(&mut self, n: usize, now: Instant) {
+        self.clicked(n, now);
+        if let Some(anchor) = self.last_click.as_mut().and_then(|c| c.file_anchor.as_mut()) {
+            anchor.wrap = false;
+        }
     }
 
     /// The page a click falls on, as the guard tells two apart: the view, the page of apps and of files, a question.
@@ -10228,6 +10304,9 @@ impl App {
     /// The row under the prompt: what a key does now, a key named as a chip and nothing else as one.
     /// A visible key chip follows the same action as that key on the keyboard.
     pub fn hint_key(&mut self, key: HintKey) {
+        if let Some(click) = &mut self.last_click {
+            click.file_anchor = None;
+        }
         if (self.panel.is_some() && self.panel_key(key)) || self.files_panel_key(key) {
             return;
         }
