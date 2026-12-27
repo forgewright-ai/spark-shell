@@ -5,6 +5,12 @@
 - `spark-shell on` in a second account keeps the boot screen, and
   `spark-shell off` keeps the console colors another account set at boot.
 
+## v0.243.1
+
+- An update keeps home working without sudo. Run `spark-shell update`
+  again to repair missing or outdated programs.
+- Home opens a text file in a terminal when its editor needs one.
+
 ## v0.243
 
 - Known problem: an update at a terminal in an account without sudo

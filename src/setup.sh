@@ -26,7 +26,11 @@ ask_continue() {   # the question; anything but y or yes stops here, nothing cha
     printf '\n%s' "$(tl 'Continue? [y/N] ')"
     if ! IFS= read -r _ans; then echo; _ans=''; fi
     ! answer_yes "$_ans" || return 0
-    echo "$(tl 'spark-shell: nothing was changed.')"; exit 1
+    setup_cancel
+}
+setup_cancel() {
+    case ${SPARK_SHELL_MOVED:-} in v*) echo "$(tl 'stopped')" ;; *) echo "$(tl 'spark-shell: nothing was changed.')" ;; esac
+    exit 1
 }
 answer_yes() { case $1 in y|Y|yes|Yes|YES|s|S|si|Si|SI|sim|Sim|SIM|"$(printf 's\303\255')") return 0 ;; esac; return 1; }   # answer_yes ANSWER -- yes, si with its accent or sim: a person answers in the language they read
 # clen(s): letters, not bytes. Run under LC_ALL=C, every awk (mawk, gawk, busybox, Apple's) sees bytes; a UTF-8
@@ -255,8 +259,7 @@ cmd_on() {   # cmd_on [desktop|login|terminal]
 }
 on_update_builds() {   # update's on, at its end: a build the release pins that is not in place fails the update, in one line
     _oub=$(builds_off | sed 's/:.*//' | paste -sd',' - | sed 's/,/, /g'); [ -n "$_oub" ] || return 0
-    if desktop_wanted; then echo "$(tl 'spark-shell update: %s missing -- run spark-shell on desktop' "$_oub")" >&2
-    else echo "$(tl 'spark-shell update: %s missing -- run spark-shell on' "$_oub")" >&2; fi
+    echo "$(tl 'out of date:%s' " $_oub") -- spark-shell update" >&2
     run_verb=''   # on itself finished: no "stopped there" after this line
     exit 1
 }
@@ -310,6 +313,7 @@ on_packages() {   # on_packages [desktop|login] -- the packages row: the lists i
         for p in $pkgs; do pkg_installed "$p" || missing="$missing $p"; done
         _again="spark-shell on${*:+ $*}"
         if [ -z "$missing" ]; then ok packages "installed"
+        elif sudo_deferred packages "$_again" "${missing# }"; then return 0
         elif pkg_nobody; then
             # nobody to type a password: on, on desktop and on login wait for
             # their packages, before the font, the renders and the large
@@ -822,11 +826,11 @@ check_login() {   # the login screen takes tty1 at boot
         else chk login ok "the login screen takes tty1 at boot, tty2 keeps the console login$_lu"; fi
     fi
 }
-check_dialog() {   # home runs only the build the release pins: said here, not at the key
+check_dialog() {   # home runs only the build the release pins: the same repair as at the key
     if [ "$OS" = Darwin ] || [ "$DESKTOP" = none ] || [ "$DIALOG_URL" = none ] || [ -n "${SPARK_SHELL_DIALOG:-}" ] || ! dialog_target >/dev/null; then chk dialog ok "na (no release build here)"
     elif ! _crt=$(release_tag); then chk dialog ok "na (this clone is past its release)"
     elif dialog_ok; then chk dialog ok "$DIALOG_BIN, the sha256 $_crt pins"
-    else chk dialog fail "not the build $_crt pins, so home will not open" "spark-shell on"; fi
+    else chk dialog fail "not the build $_crt pins, so home will not open" "spark-shell update"; fi
 }
 check_builds() {   # the wallpaper's loop, the bar and the pad are the builds the release pins (the dialog's row and the memory row say theirs)
     if [ "$OS" = Darwin ] || [ "$DESKTOP" = none ] || [ "$DIALOG_URL" = none ] || ! wallpaper_target >/dev/null; then chk builds ok "na (no release build here)"; return 0; fi
