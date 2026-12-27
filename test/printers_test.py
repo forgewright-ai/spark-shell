@@ -22,6 +22,7 @@ spec.loader.exec_module(printers)
 DESKJET = "HP DeskJet 2800 series"
 DNSSD = "dnssd://HP%20DeskJet%202800%20series%20%5BA6D4D3%5D._ipp._tcp.local/?uuid=1021d1e4"
 BROTHER = "Brother HL-L2350DW series"
+IPP_REPLY = b"\x02\x00\x00\x00\x00\x00\x00\x01\x01\x04\x42\x00\x0cprinter-name\x00\x04Hall\x03\n200 application/ipp"
 
 
 def world():
@@ -390,13 +391,24 @@ class Printers(unittest.TestCase):
         self.assertEqual(self.s["queues"]["192_0_2_20"]["driver"], "everywhere")
         self.assertFalse(any(c[0] == "lpinfo" and "-v" in c for c in self.s["calls"]))   # a typed IPP address looks for nothing
 
+    def test_raw_ipv6_entry_uses_only_its_ipp_address_and_the_add_timeout(self):
+        uri = "socket://[2001:db8::20]:9100"
+        self.s["devices"] = [dict(self.s["devices"][4], uri=uri)]
+        self.s["drivers"] = []
+        with patch.object(printers.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, IPP_REPLY)) as send:
+            printers.add(uri)
+        send.assert_called_once()
+        self.assertEqual(send.call_args.args[0][-1], "http://[2001:db8::20]:631/ipp/print")
+        self.assertEqual(send.call_args.kwargs["timeout"], 90)
+        self.assertEqual(self.s["queues"]["Brother_HL-L2350DW_series"]["uri"], "ipp://[2001:db8::20]/ipp/print")
+
     def test_a_raw_printer_takes_its_own_installed_driver(self):
         printers.add("socket://198.51.100.30:9100")
         queue = self.s["queues"]["Brother_HL-L2350DW_series"]
         self.assertEqual(queue["model"], "lsb/usr/brother/HL-L2350DW.ppd")   # the recommended one of the two made for it
         self.s["drivers"] = [d for d in self.s["drivers"] if "Brother" not in d[1]]
         del self.s["queues"]["Brother_HL-L2350DW_series"]
-        with self.assertRaisesRegex(printers.Refused, "no installed driver prints to " + BROTHER):
+        with patch.object(printers, "raw_ipp", return_value=""), self.assertRaisesRegex(printers.Refused, "^needs a driver$"):
             printers.add("socket://198.51.100.30:9100")
         with self.assertRaisesRegex(printers.Refused, "needs its driver"):
             printers.add("lpd://203.0.113.1/queue")   # not found, not IPP
@@ -512,6 +524,7 @@ class Provider(unittest.TestCase):
         self.state.write_text(json.dumps(world()))
         (bins / "uname").write_text("#!/bin/sh\necho Linux\n")
         stub = "#!%s\nimport sys\nsys.path.insert(0, %r)\nfrom printers_test import FakeCups\nsys.exit(FakeCups.cli())\n" % (sys.executable, str(REPO / "test"))
+        (bins / "curl").write_text("#!/bin/sh\nexit 28\n")   # no real transport in the private desktop
         for name in ("lpstat", "lpoptions", "lpinfo", "lpadmin", "lp", "cupsenable", "cupsdisable", "cancel"):
             (bins / name).write_text(stub)
         for path in bins.iterdir():
@@ -965,6 +978,98 @@ class AddDevice(unittest.TestCase):
         switch = next(i for i, r in enumerate(page["rows"]) if r["id"] == "printers:discovery")
         self.assertTrue(page["rows"][switch]["switch"]["on"])
         self.assertEqual((page["rows"][switch + 1]["text"], page["rows"][switch + 1]["muted"]), ("this computer's name is shown on the network", True))
+
+    def raw_printer(self, answer):
+        # No real transport: record the exact target and model an IPP reply, silence or a redirect.
+        state = self.cups()
+        state["devices"] = [dict(state["devices"][4], uri="socket://192.0.2.20:9100/?port=9100")]
+        state["drivers"] = [["everywhere", "IPP Everywhere"]]
+        self.state.write_text(json.dumps(state))
+        self.env["IPP_ANSWER"] = answer
+        curl = self.home / "bin/curl"
+        curl.write_text("#!%s\nreply = %r\n" % (sys.executable, IPP_REPLY) + r"""
+import json, os, sys
+args = sys.argv[1:]
+body = sys.stdin.buffer.read()
+with open(os.path.join(os.environ["HOME"], "ipp.log"), "a") as log:
+    print(json.dumps([args, body.hex()]), file=log)
+if os.environ["IPP_ANSWER"] == "silent":
+    sys.exit(28)
+if os.environ["IPP_ANSWER"] == "redirect":
+    # A redirect with a body that would otherwise pass. A client following it would contact the other host.
+    if "--location" in args or "-L" in args:
+        with open(os.path.join(os.environ["HOME"], "ipp.log"), "a") as log:
+            print(json.dumps([["http://elsewhere.invalid:631/ipp/print"], ""]), file=log)
+    reply = reply.replace(b"200 application/ipp", b"302 application/ipp")
+sys.stdout.buffer.write(reply)
+""")
+        curl.chmod(0o755)
+
+    def raw_row(self, p):
+        page = self.page(p)
+        self.assertFalse(next(r for r in page["rows"] if r["id"] == "printers:discovery")["switch"]["on"])
+        self.assertEqual(len(page["rows"]), 4, page)
+        return next(r for r in page["rows"] if r["text"] == BROTHER)
+
+    def one_ipp(self):
+        log = self.home / "ipp.log"
+        self.assertTrue(log.is_file(), "no IPP request")
+        (args, data), = [json.loads(line) for line in log.read_text().splitlines()]
+        self.assertEqual([a for a in args if "://" in a], ["http://192.0.2.20:631/ipp/print"])
+        self.assertEqual(args[0], "--disable")
+        self.assertEqual(args[args.index("--write-out") + 1], "\n%{http_code} %{content_type}")
+        self.assertEqual(args[args.index("--noproxy") + 1], "*")
+        self.assertEqual(args[args.index("--max-redirs") + 1], "0")
+        self.assertFalse(set(args) & {"--location", "-L"})
+        self.assertEqual(bytes.fromhex(data)[2:4], b"\x00\x0b")
+        self.assertIn(b"ipp://192.0.2.20/ipp/print", bytes.fromhex(data))
+        self.assertEqual(self.asked(), [])
+        self.assertFalse(any(line.startswith("avahi") for line in self.lookups()))
+
+    def test_raw_printer_answers_on_ipp_and_is_added_only_after_confirmation(self):
+        self.raw_printer("yes")
+        from display_test import Provider as Host
+        with Host(self, section="printers") as p:
+            self.page(p)
+            self.assertFalse((self.home / "ipp.log").exists())
+            self.ok(p.call("printers_look"))
+            row = self.raw_row(p)
+            self.assertFalse(any(c[0] == "lpadmin" for c in self.cups()["calls"]))
+            self.assertEqual(row["at"], "192.0.2.20")
+            got = p.call(row["tool"]["name"], **row["tool"]["arguments"])
+            self.ok(got)
+            self.assertEqual(got["structuredContent"]["open"], "spark-shell://printers/rows/printer/Brother_HL-L2350DW_series")
+        self.one_ipp()
+        q = self.cups()["queues"]["Brother_HL-L2350DW_series"]
+        self.assertEqual((q["uri"], q["driver"], q["description"], q["shared"]),
+                         ("ipp://192.0.2.20/ipp/print", "everywhere", BROTHER, False))
+
+    def silent_row(self, language, words, answer="silent"):
+        self.raw_printer(answer)
+        self.env["SPARK_LANG"] = language
+        from display_test import Provider as Host
+        with Host(self, section="printers") as p:
+            self.ok(p.call("printers_look"))
+            row = self.raw_row(p)
+            self.assertEqual((row["columns"], row["sign"], row.get("muted"), row["tool"], row["children"], row["more"]),
+                             ([words], "blank", True, None, None, []))
+            self.assertEqual(row["row_kind"], "fact")
+            self.assertTrue(row["end"])
+            self.assertEqual(row, self.raw_row(p))
+        self.one_ipp()
+        self.assertFalse(any(c[0] == "lpadmin" for c in self.cups()["calls"]))
+
+    def test_silent_raw_printer_needs_a_driver_in_english(self):
+        self.silent_row("en", "needs a driver")
+
+    def test_silent_raw_printer_needs_a_driver_in_portuguese(self):
+        self.silent_row("pt_BR", "precisa de driver")
+
+    def test_silent_raw_printer_needs_a_driver_in_spanish(self):
+        self.silent_row("es", "necesita controlador")
+
+    def test_raw_printer_redirect_to_another_host_is_not_followed(self):
+        self.silent_row("en", "needs a driver", "redirect")
 
     def test_find_with_discovery_off_looks_once_for_both_kinds(self):
         (self.home / "scanners.listed").write_text("escl:http://192.0.2.40:8080\n")

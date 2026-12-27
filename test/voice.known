@@ -439,7 +439,6 @@ A	loading…
 4	new window is no longer declared; choose application default in its details
 10	no Wayland compositor here: the dialog opens no window of its own
 4	no document is being scanned; scan a document first
-4	no installed driver prints to %s; add it from its driverless entry, or install its driver from the distribution
 6	no release to fetch them from (SPARK_SHELL_FONT_URL=none): theme face takes neon alone
 4	no saved credential matches this VPN; use private human entry
 10	no theme of yours named $_rnf

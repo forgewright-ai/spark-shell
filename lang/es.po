@@ -8573,8 +8573,8 @@ msgstr "esa impresora ya está añadida, como %s"
 msgid "that driver is not installed here"
 msgstr "ese controlador no está instalado aquí"
 
-msgid "no installed driver prints to %s; add it from its driverless entry, or install its driver from the distribution"
-msgstr "ningún controlador instalado imprime en %s; añádela desde su entrada sin controlador o instala su controlador desde la distribución"
+msgid "needs a driver"
+msgstr "necesita controlador"
 
 msgid "a printer at a socket, lpd or USB address needs its driver: look for printers and pick it from the list"
 msgstr "una impresora en una dirección socket, lpd o USB necesita su controlador: busca impresoras y elígela en la lista"
