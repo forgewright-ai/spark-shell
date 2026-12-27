@@ -12419,6 +12419,40 @@ for op in copy move; do
         && [ "$(cat "$before")" = source ] && [ "$(cat "$after")" = destination ] && [ "$(cat "$TR/files/$op.txt")" = older ] && [ ! -e "$TR/files/$op.txt.2" ] \
         && ok "files: undo $op with replace restores the exact destination and keeps the older Trash entry" || bad "undo $op with replace" "$undo $(ans 3)"
 done
+# A Trash name must leave room for .trashinfo and for another item from the same path.
+for bytes in 244 245 255; do
+    long=$(printf '%0*d' "$bytes" 1)
+    printf old > "$F2/kept/$long"; printf new > "$F2/inbox/$long"
+    mcp2 "$(fc3 2 files_copy "$F2R/inbox/$long" "$F2R/kept" '' replace)"
+    undo=$(undo_put 2)
+    ans 2 | jq -e '.result.isError == false' >/dev/null && mcp2 "$undo" && ans 3 | jq -e '.result.isError == false' >/dev/null \
+        && [ "$(cat "$F2/kept/$long")" = old ] && [ "$(cat "$F2/inbox/$long")" = new ] \
+        && ok "files: copy and undo a replace with a $bytes-byte name" || bad "undo replace $bytes bytes" "$(ans 2) $(ans 3)"
+done
+# A real edit through the other name must still stop undo, even with the size and mtime preserved.
+linked_edit_refused() {
+    mcp2 "$(fc3 2 "files_$op" "$F2R/inbox/$a" "$F2R/kept" '' replace)"
+    undo=$(undo_put 2)
+    touch -r "$F2/kept/$b" "$H/link-stamp"
+    printf OLD > "$F2/kept/$b"; touch -r "$H/link-stamp" "$F2/kept/$b"
+    mcp2 "$undo"
+    ans 3 | jq -e '.result.isError == true' >/dev/null && [ "$(cat "$F2/kept/$a")" = first ] && [ "$(cat "$F2/kept/$b")" = OLD ]
+}
+# Replace All runs the steps in order and replays their undo receipts newest first.
+for op in copy move; do
+    a=$op-a; b=$op-b
+    printf older > "$F2/kept/$a"; mcp2 "$(fc2 2 files_trash "$F2R/kept/$a")"
+    printf old > "$F2/kept/$a"; ln "$F2/kept/$a" "$F2/kept/$b"
+    printf first > "$F2/inbox/$a"; printf second > "$F2/inbox/$b"
+    mcp2 "$(fc3 2 "files_$op" "$F2R/inbox/$a" "$F2R/kept" '' replace)" "$(fc3 4 "files_$op" "$F2R/inbox/$b" "$F2R/kept" '' replace)"
+    undo_a=$(undo_put 2); undo_b=$(undo_put 4)
+    installed_a=$(cat "$F2/kept/$a"); installed_b=$(cat "$F2/kept/$b")
+    [ "$installed_a" = first ] && [ "$installed_b" = second ] && mcp2 "$undo_b" && ans 3 | jq -e '.result.isError == false' >/dev/null \
+        && mcp2 "$undo_a" && ans 3 | jq -e '.result.isError == false' >/dev/null \
+        && [ "$(cat "$F2/inbox/$a")" = first ] && [ "$(cat "$F2/inbox/$b")" = second ] && [ "$(cat "$TR/files/$a")" = older ] \
+        && [ "$(cat "$F2/kept/$a")" = old ] && [ "$F2/kept/$a" -ef "$F2/kept/$b" ] \
+        && linked_edit_refused && ok "files: undo $op with Replace All restores both hard links and refuses later edits" || bad "undo linked $op" "$(ans 3)"
+done
 printf old > "$F2/kept/changed"; printf new > "$F2/inbox/changed"
 mcp2 "$(fc3 2 files_copy "$F2R/inbox/changed" "$F2R/kept" '' replace)"
 undo=$(undo_put 2)

@@ -119,8 +119,14 @@ files_trash() {   # files_trash PATH [exact] -> choose the item ourselves for re
     if [ "${2:-}" != exact ] && [ -z "${SPARK_SHELL_NO_GIO:-}" ] && command -v gio >/dev/null 2>&1; then
         gio trash -- "$1" >/dev/null 2>&1 || { echo "$(tl 'could not trash %s' "${1##*/}")"; return 1; }
     else
-        _ftn=${1##*/}; _ftk=2
-        while [ -e "$_ftd/files/$_ftn" ] || [ -L "$_ftd/files/$_ftn" ] || [ -e "$_ftd/info/$_ftn.trashinfo" ]; do _ftn="${1##*/}.$_ftk"; _ftk=$((_ftk + 1)); done
+        # The item and its .trashinfo must both fit, even after numbering a collision.
+        # The original name, including every byte of a long one, stays in Path below.
+        _ftn=${1##*/}; _ftk=1
+        while :; do
+            files_name_ok "$_ftn.trashinfo" || _ftn="file-$$-$_ftk"
+            [ -e "$_ftd/files/$_ftn" ] || [ -L "$_ftd/files/$_ftn" ] || [ -e "$_ftd/info/$_ftn.trashinfo" ] || [ -L "$_ftd/info/$_ftn.trashinfo" ] || break
+            _ftk=$((_ftk + 1)); _ftn="${1##*/}.$_ftk"
+        done
         _ftp=$1; [ "$_ftd" = "${XDG_DATA_HOME:-$HOME/.local/share}/Trash" ] || _ftp=${1#"${_ftd%/.Trash-*}"/}   # on a drive the spec keeps the path from the drive's top
         ( files_trash_in info && printf '[Trash Info]\nPath=%s\nDeletionDate=%s\n' "$(files_urlenc "$_ftp")" "$(date +%Y-%m-%dT%H:%M:%S)" > "./$_ftn.trashinfo" ) && ( files_trash_in files && mv -- "$1" "./$_ftn" ) \
             || { ( files_trash_in info && rm -f -- "./$_ftn.trashinfo" ) 2>/dev/null || :; echo "$(tl 'could not trash %s' "${1##*/}")"; return 1; }
