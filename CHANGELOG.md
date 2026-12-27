@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.246
 
 - Files and Notes show messages and receipts in your language. If every
   file is skipped or refused, the batch no longer reports success.
