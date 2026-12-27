@@ -3823,11 +3823,11 @@ impl App {
                     let all = self.found(self.query());
                     // a page the words name whole stands first: "wi-fi" is the wi-fi page before the bar's wi-fi module
                     // (a Debian install in Portuguese, 2026-12-24)
-                    let typed = self.query().trim().to_lowercase();
+                    let typed = search::fold(self.query().trim());
                     let whole = |n: &str| {
-                        n.to_lowercase() == typed
-                            || spark_theme::lang::trc("setting", n).to_lowercase() == typed
-                            || spark_theme::lang::tr(n).to_lowercase() == typed
+                        search::fold(n) == typed
+                            || search::fold(&spark_theme::lang::trc("setting", n)) == typed
+                            || search::fold(&spark_theme::lang::tr(n)) == typed
                     };
                     let named = all.iter().any(|(_, it)| match it {
                         Item::Setting(i) => whole(SETTINGS[*i].1) || SETTINGS[*i].0 == typed,
@@ -4156,16 +4156,17 @@ impl App {
 
     /// Everything the words name, by kind, the best first in each (#169): the places and the settings by their names, every
     /// row of every section by its words (or its section's name), and what the providers found for these words (files
-    /// by name, notes by what they say). A score ties to the shorter name, then to the order the rows came in.
+    /// by name, notes by what they say). Ties favor the spelling typed, then the shorter name, then arrival order.
     fn found_named(&self, typed: &str) -> Vec<(Found, Item)> {
         let words = search::words(typed);
         if words.is_empty() {
             return vec![];
         }
-        let mut all: Vec<(Found, u32, usize, usize, Item)> = vec![];
-        let add = |k: Found, sc: u32, name: &str, it: Item, all: &mut Vec<(Found, u32, usize, usize, Item)>| {
+        let spelling = typed.trim().to_lowercase();
+        let mut all = vec![];
+        let add = |k: Found, sc: u32, name: &str, it: Item, all: &mut Vec<_>| {
             let at = all.len();
-            all.push((k, sc, cells(name), at, it));
+            all.push((k, sc, (name.to_lowercase() != spelling, cells(name)), at, it));
         };
         // a place and a setting by their names, a setting by its section's too (wifi is Wi-Fi), and by what they are for,
         // a little ("volume" finds Sound)
@@ -4206,7 +4207,7 @@ impl App {
             if self.apps.preference(&a.id).hidden {
                 continue;
             }
-            if let Some(sc) = named(&a.name, &a.display_name, &format!("{} {}", a.generic_name, a.description)) {
+            if let Some(sc) = named(&a.name, &a.display_name, &self.apps.search_words(a)) {
                 add(Found::Apps, sc, &a.name, self.found_app(a), &mut all);
             }
         }
@@ -4217,7 +4218,7 @@ impl App {
             }
             // a section's name, three letters of it at least, holds its rows a little: "wifi" finds the networks, "wifi home"
             // the one; the files' rows are their roots, found by the place
-            let (label, name) = (prov.label.clone(), section_name(&prov.label).to_lowercase());
+            let (label, name) = (search::fold(&prov.label), search::fold(&section_name(&prov.label)));
             let names = |w: &String| prov.label != "files" && w.chars().count() >= 3 && (label.starts_with(w.as_str()) || name.starts_with(w.as_str()));
             for (i, r) in prov.rows.rows.iter().enumerate() {
                 if !self.home_finds(p, r) {
@@ -4700,13 +4701,13 @@ impl App {
             Item::HelpPart(k) => Some(spark_theme::lang::tr(k)),
             _ => None,
         }
-        .map(|n| n.to_lowercase())
+        .map(|n| search::fold(&n))
     }
 
     /// How well the words typed name a pick: 3 the name itself, 2 the start of it, 1 the start of a
     /// word in it, 0 not by name (the words may still be found in it).
     fn name_score(&self, it: &Item) -> u8 {
-        let typed = self.query().trim().to_lowercase();
+        let typed = search::fold(self.query().trim());
         let Some(name) = self.name_of(it) else { return 0 };
         if typed.is_empty() || typed.contains('\n') {
             return 0;
@@ -4727,10 +4728,10 @@ impl App {
             .row_ref(it)
             .and_then(|r| r.id.strip_prefix("theme:"))
             .and_then(|id| id.rsplit(':').next())
-            .map(str::to_lowercase)
+            .map(search::fold)
             .unwrap_or_default();
         // a switch is named by its verb too
-        let also = self.row_ref(it).map(|r| r.also.to_lowercase()).unwrap_or_default();
+        let also = self.row_ref(it).map(|r| search::fold(&r.also)).unwrap_or_default();
         [other, also].iter().filter(|n| !n.is_empty()).map(|n| score(n)).fold(score(&name), u8::max)
     }
 
@@ -9613,8 +9614,6 @@ impl App {
         )
     }
 
-    /// A click on a category's heading in the list of apps (the dialog design notes, v0.124.4): the list narrows to that
-    /// category; on the heading of the category shown alone, it widens to all. `label` is the heading as drawn.
     /// Ctrl+Up and Ctrl+Down move a group by its heading or an app within its group.
     pub(crate) fn apps_move_category(&mut self, side: Side) -> bool {
         use crate::apps::{Action, Page};
@@ -9641,13 +9640,7 @@ impl App {
         self.reply = None;
         // the list shows the categories that hold an app: the lit one goes past the one shown next to it, never past an
         // empty one no one sees
-        let shown: Vec<String> = self
-            .apps
-            .lines(60, "", None)
-            .iter()
-            .filter(|l| l.heading)
-            .filter_map(|l| self.apps.prefs.categories.iter().find(|c| c.to_lowercase() == l.label).cloned())
-            .collect();
+        let shown: Vec<String> = self.apps.lines(60, "", None).iter().filter_map(|l| l.group.clone()).collect();
         let next = shown.iter().position(|c| *c == name).and_then(|at| {
             if side == Side::Above {
                 at.checked_sub(1).and_then(|k| shown.get(k))
@@ -9687,6 +9680,7 @@ impl App {
         self.view == View::Apps && self.apps.page == crate::apps::Page::List && self.apps.filter.is_none() && self.mode == Mode::Normal
     }
 
+    /// A click filters by the saved key. Clicking the same heading again shows all apps.
     pub fn apps_heading(&mut self, label: &str) {
         if self.view == View::Dest(WORKSPACE_DEST) {
             return self.workspace_heading(label);
@@ -9786,7 +9780,7 @@ impl App {
                 if !about.is_empty() {
                     parts.push(about.trim_end_matches('.').to_lowercase());
                 }
-                parts.push(self.apps.category_of(a).to_lowercase());
+                parts.push(crate::apps::category_name(&self.apps.category_of(a)));
                 // the launch choice only where it is one: the default says nothing
                 let mode = self.apps.preference(id).mode().to_string();
                 if mode != "default" {
@@ -10144,13 +10138,13 @@ impl App {
                 use crate::apps::{Form, Page};
                 match &self.apps.page {
                     // the list of every app says nothing after the name (the dialog design notes, v0.127); a category filter says which
-                    Page::List => self.apps.filter.as_ref().map(|c| c.to_lowercase()).unwrap_or_default(),
+                    Page::List => self.apps.filter.as_deref().map(crate::apps::category_name).unwrap_or_default(),
                     Page::Hidden => "hidden".into(),
                     Page::Details(id) | Page::Technical(id) | Page::CategoryPicker(id) | Page::LaunchPicker(id) => {
                         self.apps.entry(id).map(|a| a.name.to_lowercase()).unwrap_or_default()
                     }
                     Page::Categories => "categories".into(),
-                    Page::Category(c) => c.to_lowercase(),
+                    Page::Category(c) => crate::apps::category_name(c),
                     Page::Mappings => "mappings".into(),
                     Page::Mapping(s) => s.clone(), // the desktop's own word, as it is spelled
                     Page::Form(Form::AddCategory) => spark_theme::lang::tr("new category"),

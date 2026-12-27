@@ -1639,9 +1639,8 @@ enum K {
     Rule,
     Palette(String, Vec<Rgb>),
     Color(String, String, Rgb),
-    /// A group's name, small and in the accent (v0.169: one size in every list); the category a click on it
-    /// shows alone.
-    Head(String, Option<String>),
+    /// A group's name, and for app categories the saved key and whether a click filters the list.
+    Head(String, Option<(String, bool)>),
     /// A place of home: its name, what it holds now, its drawing.
     Dest(String, String, &'static str),
     /// An app in the list of apps: its name over what it is.
@@ -2516,12 +2515,15 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                     gap(&mut out, m.px(12.0));
                     None
                 } else if l.heading {
-                    let click = (!shape.narrow && app.view == View::Apps && app.apps.page == Page::List).then(|| l.label.clone());
-                    // a category of the shipped set in the language; its click keeps the name the preferences hold
-                    Some((
-                        if click.is_some() { m.row() } else { m.px(36.0) },
-                        K::Head(spark_theme::lang::tr(&l.label).to_string(), click),
-                    ))
+                    if let Some(group) = &l.group {
+                        let click = !shape.narrow && app.view == View::Apps && app.apps.page == Page::List;
+                        Some((
+                            if click { m.row() } else { m.px(36.0) },
+                            K::Head(l.label.clone(), Some((group.to_lowercase(), click))),
+                        ))
+                    } else {
+                        Some((m.px(36.0), K::Head(spark_theme::lang::tr(&l.label), None)))
+                    }
                 } else if let Some(a) = launch {
                     let name = app.apps.label(a).to_lowercase();
                     if shape.two {

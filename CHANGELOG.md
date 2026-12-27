@@ -1,5 +1,16 @@
 # Changelog
 
+## vnext
+
+- With network discovery off, you can add a printer found by its raw
+  port without a driver if it answers over IPP. If it needs a driver,
+  its row says so before you try to add it.
+- On Arch, the boot screen can be set up, repaired and removed when
+  only root can read `/boot`. If setup fails, run `spark-shell quiet boot on` again.
+- The app menu shows its built-in categories in your language. You can
+  search for them in English or in your language.
+- In home, typing a name with or without accents finds it either way.
+
 ## v0.243.2
 
 - `spark-shell on` in a second account keeps the boot screen, and

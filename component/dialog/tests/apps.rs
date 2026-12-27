@@ -876,8 +876,8 @@ fn a_categorys_rename_stands_lit_and_the_first_letter_replaces_it() {
     let name = a.apps.prefs.categories[0].clone();
     act(&mut a, Action::Categories);
     act(&mut a, Action::Category(name.clone()));
-    act(&mut a, Action::Rename(name.clone()));
-    assert!(a.name_is_lit() && a.input == name, "the name offered, lit");
+    act(&mut a, Action::Rename(name));
+    assert!(a.name_is_lit() && a.input == "web", "the name offered, lit");
     a.typed('R');
     assert_eq!(a.input, "R", "the first letter replaces it whole");
     cleanup(&a);
@@ -1640,4 +1640,25 @@ fn first_groups_and_apps_precede_alphabetic_neighbors() {
         "foot and mpv first; any other app by its name"
     );
     cleanup(&a);
+}
+
+#[test]
+fn rename_app_category_in_english() {
+    common::rename_app_category("utilities");
+}
+
+#[test]
+fn saved_app_categories_in_english() {
+    common::saved_app_categories([
+        "web",
+        "utilities",
+        "development",
+        "system",
+        "office",
+        "graphics",
+        "media",
+        "education",
+        "games",
+        "other",
+    ]);
 }

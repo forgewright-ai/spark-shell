@@ -34,13 +34,14 @@ impl Lines {
     fn blank(&mut self) {
         self.rows.push(Line::default());
     }
-    fn heading(&mut self, label: &str) {
+    fn heading(&mut self, label: &str) -> &mut Line {
         self.rows.push(Line {
-            label: label.to_lowercase(),
+            label: label.into(),
             indent: 2,
             heading: true,
             ..Line::default()
         });
+        self.rows.last_mut().unwrap()
     }
     /// The page's subject: a name as it is spelled, in the text color.
     fn title(&mut self, label: &str) {
@@ -122,7 +123,7 @@ impl Lines {
         let value_x = end.saturating_sub(cells(value) as u16);
         if value.is_empty() || (!self.narrow() && value_x >= 6 + cells(label) as u16 + 2) {
             self.rows.push(Line {
-                label: label.to_lowercase(),
+                label: label.into(),
                 value: value.into(),
                 value_x,
                 action: Some(action),
@@ -133,7 +134,7 @@ impl Lines {
             return;
         }
         self.rows.push(Line {
-            label: label.to_lowercase(),
+            label: label.into(),
             action: Some(action),
             indent: 4,
             ..Line::default()
@@ -166,7 +167,7 @@ impl Lines {
     fn pick(&mut self, checked: bool, label: &str, action: Action) {
         self.rows.push(Line {
             sign: if checked { "check" } else { "blank" },
-            label: label.to_lowercase(),
+            label: label.into(),
             action: Some(action),
             indent: 4,
             ..Line::default()
@@ -327,8 +328,7 @@ impl State {
                 l.row("", &spark_theme::lang::tr("rename"), "", Some(Action::RenameApp(id.clone())));
                 let pref = self.preference(id);
                 l.switch(&spark_theme::lang::tr("hidden"), pref.hidden, Action::Visibility(id.clone()));
-                let category = pref.category.clone().unwrap_or_else(|| self.category_of(app));
-                l.choice("category", &category.to_lowercase(), Action::ChooseCategory(id.clone()));
+                l.choice("category", &category_name(&self.category_of(app)), Action::ChooseCategory(id.clone()));
                 l.choice("launch", &launch_name(pref.mode()), Action::ChooseLaunch(id.clone()));
                 if let Some(details) = self.details.get(id) {
                     l.blank();
@@ -374,13 +374,13 @@ impl State {
                 let mapped = self.entry(id).map(|a| self.prefs.category("", &a.categories)).unwrap_or_else(|| OTHER.into());
                 l.pick(
                     pref.category.is_none(),
-                    &format!("as mapped: {}", mapped.to_lowercase()),
+                    &format!("as mapped: {}", category_name(&mapped)),
                     Action::SetCategory(id.clone(), None),
                 );
                 for c in &self.prefs.categories {
                     l.pick(
                         pref.category.as_deref() == Some(c.as_str()),
-                        c,
+                        &category_name(c),
                         Action::SetCategory(id.clone(), Some(c.clone())),
                     );
                 }
@@ -406,14 +406,14 @@ impl State {
             Page::Categories => {
                 l.heading("categories");
                 for c in &self.prefs.categories {
-                    l.choice(c, "", Action::Category(c.clone()));
+                    l.choice(&category_name(c), "", Action::Category(c.clone()));
                 }
                 l.blank();
                 l.row("", &spark_theme::lang::tr("new category"), "", Some(Action::AddCategory));
                 l.choice("mappings", "", Action::Mappings);
             }
             Page::Category(c) => {
-                l.title(&c.to_lowercase());
+                l.title(&category_name(c));
                 l.blank();
                 if c != OTHER {
                     l.row("", &spark_theme::lang::tr("rename"), "", Some(Action::Rename(c.clone())));
@@ -441,8 +441,8 @@ impl State {
             Page::Mappings => {
                 l.heading("mappings");
                 for (source, target) in &self.prefs.mappings {
-                    // the desktop's own word, as it is spelled; ours lowercase
-                    l.choice(source, &target.to_lowercase(), Action::Mapping(source.clone()));
+                    // the desktop's own word, as it is spelled
+                    l.choice(source, &category_name(target), Action::Mapping(source.clone()));
                     if let Some(row) = l.rows.iter_mut().rev().find(|r| r.action == Some(Action::Mapping(source.clone()))) {
                         row.label = cut_words(source, 18);
                     }
@@ -452,12 +452,9 @@ impl State {
             }
             Page::Mapping(source) => {
                 l.heading(&format!("{} maps to", source));
-                if let Some(row) = l.rows.last_mut() {
-                    row.label = format!("{} maps to", source); // the desktop's own word, as it is spelled
-                }
                 let current = self.prefs.mappings.get(source);
                 for c in &self.prefs.categories {
-                    l.pick(current == Some(c), c, Action::Map(source.clone(), Some(c.clone())));
+                    l.pick(current == Some(c), &category_name(c), Action::Map(source.clone(), Some(c.clone())));
                 }
                 l.blank();
                 l.row("", &spark_theme::lang::tr("remove mapping"), "", Some(Action::Map(source.clone(), None)));
@@ -494,7 +491,7 @@ impl State {
                 }
                 if let Form::RenameCategory(from) = form {
                     l.blank();
-                    l.fact("now", from);
+                    l.fact("now", &category_name(from));
                 }
             }
         }
@@ -515,10 +512,9 @@ impl State {
                         l.blank();
                     }
                 }
-                l.heading(&group);
-                if focusable {
-                    l.rows.last_mut().unwrap().action = Some(Action::SetFilter(Some(group.clone())));
-                }
+                let heading = l.heading(&category_name(&group));
+                heading.group = Some(group.clone());
+                heading.action = focusable.then(|| Action::SetFilter(Some(group.clone())));
                 if air.heads {
                     l.blank();
                 }

@@ -28,6 +28,8 @@ ADMIN = tr("needs an administrator")   # CUPS changes printers for its administr
 SCHEMES = ("dnssd", "ipp", "ipps", "http", "https", "socket", "lpd", "usb")
 IPP = ("ipp", "ipps", "http", "https")
 TEST_PAGES = ("/usr/share/cups/data/default-testpage.pdf", "/usr/share/cups/data/testprint")
+ADD_SECONDS = 90   # the limit on an add by address
+IPP_SECONDS = 10   # one raw printer, in find or add
 FOUND_FOR = 300   # seconds a list of found printers stands for the printers there
 # a preference, its words and the CUPS options that hold it, the first one a queue has
 SETTINGS = (("paper", tr("paper size"), ("PageSize",)),
@@ -214,7 +216,7 @@ def proof(uri, device_id):
     return keys
 
 
-def discover():
+def discover(check_raw=False):
     """The printers CUPS's backends find, on the network and on USB: one row a printer."""
     devices, current = [], None
     for line in native("lpinfo", "-l", "-v", "--timeout", "5", seconds=40).splitlines():
@@ -254,12 +256,30 @@ def discover():
                          "added": added.get(uri, ""), "like": models.get(model.lower(), "") if model else ""})
     seen = {i: g[1] for i, g in enumerate(groups)}
     printers, uris = [], set()
+    drivers = deadline = None
     for group in seen.values():
         best = min(item["rank"] for item in group)
         for item in group:
             if item["rank"] == best and item["uri"] not in uris:
                 uris.add(item["uri"])
                 del item["rank"]
+                if check_raw and not item["added"] and item["uri"].startswith("socket://"):
+                    if deadline is None:
+                        try:
+                            drivers = installed_drivers()
+                        except Refused:
+                            pass   # without the list, leave every raw entry as found
+                        deadline = time.monotonic() + 30   # shared by all IPP checks in this find
+                    left = deadline - time.monotonic()
+                    if left > 0 and drivers is not None and not drivers_for(item["model"] or item["name"], drivers):
+                        ipp = raw_ipp(item["uri"], min(IPP_SECONDS, left))
+                        if ipp:
+                            if ipp in uris:
+                                continue
+                            uris.add(ipp)
+                            item.update(uri=ipp, driverless=True, added=added.get(ipp, ""))
+                        else:
+                            item["needs_driver"] = True
                 # where the printer answers, numeric, from its own address alone: the add question says it, never a
                 # service's ._ipp._tcp.local name (the designer, 2026-12-25), nor another entry's of the same name
                 at = numeric_host(item["uri"])
@@ -295,6 +315,46 @@ def address(value):
     raise Refused(tr("address: an ip address such as 192.0.2.20, or a uri"))
 
 
+def raw_ipp(uri, seconds=IPP_SECONDS):
+    """Ask this raw entry alone for IPP printer attributes. Never reuse the raw port, path or query."""
+    match = re.fullmatch(r"socket://(?:\[([0-9A-Fa-f:.]+)\]|([A-Za-z0-9.-]+))(?::[0-9]{1,5})?(?:[/?#].*)?", uri)
+    if not match:
+        return ""
+    try:
+        ipp = address(str(ipaddress.IPv6Address(match[1])) if match[1] else match[2])
+    except (ValueError, Refused):
+        return ""
+    host = urllib.parse.urlsplit(ipp).netloc
+
+    # IPP Get-Printer-Attributes, request 1. Only the printer name is needed. No print job or queue.
+    def attribute(tag, key, value):
+        return bytes([tag]) + len(key).to_bytes(2, "big") + key + len(value).to_bytes(2, "big") + value
+
+    request = (b"\x02\x00\x00\x0b\x00\x00\x00\x01\x01"
+               + attribute(0x47, b"attributes-charset", b"utf-8")
+               + attribute(0x48, b"attributes-natural-language", b"en")
+               + attribute(0x45, b"printer-uri", ipp.encode("ascii"))
+               + attribute(0x44, b"requested-attributes", b"printer-name") + b"\x03")
+    # No curl config, proxy, globbing or redirects. A redirect is not an answer from this printer.
+    try:
+        result = subprocess.run(["curl", "--disable", "--silent", "--globoff", "--noproxy", "*", "--proto", "=http",
+                                 "--connect-timeout", "3", "--max-time", str(IPP_SECONDS),
+                                 "--max-redirs", "0", "--max-filesize", "65536", "--header", "Content-Type: application/ipp",
+                                 "--data-binary", "@-", "--write-out", "\n%{http_code} %{content_type}",
+                                 "http://%s:631/ipp/print" % host],
+                                input=request, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=seconds)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    reply, _, status = result.stdout.rpartition(b"\n")
+    if result.returncode or status.partition(b";")[0].lower() != b"200 application/ipp":
+        return ""
+    # Successful IPP status, the same request ID, and the requested printer attribute.
+    if (reply[:1] not in (b"\x01", b"\x02") or reply[2:3] != b"\x00" or reply[4:9] != request[4:9]
+            or b"\x00\x0cprinter-name" not in reply[9:] or not reply.endswith(b"\x03")):
+        return ""
+    return ipp
+
+
 def installed_drivers():
     drivers = []
     for line in native("lpinfo", "-m", seconds=30).splitlines():
@@ -304,13 +364,15 @@ def installed_drivers():
     return drivers
 
 
-def drivers_for(model):
+def drivers_for(model, drivers=None):
     """The installed drivers made for this model: every word of its name in theirs."""
     want = [word for word in re.findall(r"[a-z0-9]+", model.lower()) if word not in ("series", "printer")]
     if not want:
         return []
     matched = []
-    for ppd, words in installed_drivers():
+    if drivers is None:
+        drivers = installed_drivers()
+    for ppd, words in drivers:
         if ppd == "everywhere" or ppd.startswith("driverless:") or "ipp everywhere" in words.lower():
             continue
         have = set(re.findall(r"[a-z0-9]+", words.lower()))
@@ -343,10 +405,16 @@ def add(value, name="", driver=""):
         model = "everywhere"
     elif listed:
         matched = drivers_for(listed["model"] or listed["name"])
-        if not matched:
-            raise Refused(tr("no installed driver prints to %s; add it from its driverless entry, or install its driver from the distribution")
-                          % (listed["model"] or listed["name"]))
-        model = matched[0]
+        if matched:
+            model = matched[0]
+        else:
+            # A direct add or a list kept before the check. Use the same CUPS path as add by address.
+            uri = "" if listed.get("needs_driver") else raw_ipp(uri)
+            if not uri:
+                raise Refused(tr("needs a driver"))
+            if uri in configured:
+                raise Refused(tr("that printer is added already, as %s") % configured[uri])
+            model = "everywhere"
     else:
         raise Refused(tr("a printer at a socket, lpd or USB address needs its driver: look for printers and pick it from the list"))
     queues = {queue["name"].lower() for queue in status()["queues"]}
@@ -382,7 +450,7 @@ def add(value, name="", driver=""):
                 return Refused("%s; %s" % (reason, tr("the queue %s it made could not be removed: %s") % (name, exc)))
         return Refused(reason)
     try:
-        native("lpadmin", *args, seconds=90)
+        native("lpadmin", *args, seconds=ADD_SECONDS)
     except Refused as exc:
         if str(exc) == ADMIN or model != "everywhere":
             raise failed(str(exc)) from exc
@@ -546,8 +614,8 @@ def main():
     try:
         if args == ["status"]:
             result = status()
-        elif args == ["find"]:
-            result = discover()
+        elif args in (["find"], ["look"]):
+            result = discover(check_raw=args == ["look"])
         elif len(args) == 2 and args[0] == "options":
             result = options(args[1])
         elif len(args) == 2:

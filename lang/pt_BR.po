@@ -8409,6 +8409,9 @@ msgstr "hoje %s"
 msgid "and %s more"
 msgstr "e mais %s"
 
+msgid "web"
+msgstr "web"
+
 msgid "office"
 msgstr "escritório"
 
@@ -8535,8 +8538,8 @@ msgstr "essa impressora já foi adicionada, como %s"
 msgid "that driver is not installed here"
 msgstr "esse driver não está instalado aqui"
 
-msgid "no installed driver prints to %s; add it from its driverless entry, or install its driver from the distribution"
-msgstr "nenhum driver instalado imprime em %s; adicione-a pela entrada sem driver ou instale o driver dela pela distribuição"
+msgid "needs a driver"
+msgstr "precisa de driver"
 
 msgid "a printer at a socket, lpd or USB address needs its driver: look for printers and pick it from the list"
 msgstr "uma impressora em um endereço socket, lpd ou USB precisa do seu driver: procure impressoras e escolha-a na lista"

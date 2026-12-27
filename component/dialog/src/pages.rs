@@ -193,7 +193,7 @@ impl App {
         let name = |id: &str| self.apps.entry(id).map(|a| a.name.to_lowercase()).unwrap_or_default();
         let (parent, here) = match &self.apps.page {
             Page::List => match &self.apps.filter {
-                Some(c) => (tr("apps"), c.to_lowercase()),
+                Some(c) => (tr("apps"), crate::apps::category_name(c)),
                 None => (tr("home"), tr("apps")),
             },
             Page::Hidden => (tr("apps"), tr("hidden")),
@@ -202,7 +202,7 @@ impl App {
             Page::CategoryPicker(id) => (name(id), tr("category")),
             Page::LaunchPicker(id) => (name(id), tr("launch")),
             Page::Categories => (tr("apps"), tr("categories")),
-            Page::Category(c) => (tr("categories"), c.to_lowercase()),
+            Page::Category(c) => (tr("categories"), crate::apps::category_name(c)),
             Page::Mappings => (tr("categories"), tr("mappings")),
             Page::Mapping(s) => (tr("mappings"), s.clone()),
             Page::Form(Form::AddCategory) => (tr("categories"), tr("new category")),

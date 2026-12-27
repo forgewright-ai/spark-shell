@@ -155,13 +155,13 @@ grub_mkconfig() {   # grub_mkconfig SHAPE -> the family's own rebuild of grub.cf
 pending_has() { grep -qx "$1" "$REBUILD" 2>/dev/null; }
 pending_add() { pending_has "$1" && return 0; mkdir_private "$STATE_DIR"; printf '%s\n' "$1" >> "$REBUILD"; }
 pending_drop() { [ -f "$REBUILD" ] || return 0; grep -vx "$1" "$REBUILD" > "$TMP/pending" || true; if [ -s "$TMP/pending" ]; then cp "$TMP/pending" "$REBUILD"; else rm -f "$REBUILD"; fi; }
-boot_rebuild() {   # boot_rebuild grub|uki|image [screen] -- the screen stays pending until the image and menu pass readback
+boot_rebuild() {   # boot_rebuild grub|uki|image [screen|undo] -- the screen stays pending until the image and menu pass readback
     _defer=${2:-}
     case $1 in
         grub) _bg=$(grub_mkconfig "$(boot_shape system)")
             # shellcheck disable=SC2086   # the family's command and its words
             set -- grub $_bg ;;
-        image) [ -e "$ROOT/$SCREEN_DIR" ] || { images_clear; return; }   # the theme gone: every image that still holds it
+        image) [ -e "$ROOT/$SCREEN_DIR" ] || { images_clear "$_defer"; return; }   # the theme gone: every image that still holds it
             _bi=$(screen_image "$(screen_family "$(boot_shape system)")"); [ -n "$_bi" ] || { pending_drop image; return 0; }
             # shellcheck disable=SC2086   # the family's command and its words
             set -- image $_bi ;;
@@ -169,6 +169,7 @@ boot_rebuild() {   # boot_rebuild grub|uki|image [screen] -- the screen stays pe
     esac
     _kind=$1; shift
     if root_do "$@" >/dev/null 2>&1; then [ "$_defer" = screen ] || pending_drop "$_kind"; return 0; fi
+    [ "$_defer" != screen ] || return 1   # the screen reports its own way back after undo
     row todo quiet "boot: $* failed -- spark-shell on runs it again"; acting=0; return 1
 }
 boot_quiet() {   # boot_quiet SHAPE -- is every trace of a quiet boot in place?
@@ -422,6 +423,7 @@ boot_rebuilt() {   # boot_rebuilt grub|uki [screen] -- the rebuild, and for GRUB
     if [ "$_rs" = fedora ]; then fedora_words_in && return 0
     else root_do grep -q 'loglevel=3' "$(grub_cfg "$_rs")" 2>/dev/null && return 0; fi
     pending_add grub   # the rebuild did not hold
+    [ "${2:-}" != screen ] || return 1
     row todo quiet "boot: grub.cfg does not carry the quiet line -- spark-shell on rebuilds it again"; acting=0; return 1
 }
 boot_off() {   # spark-shell's boot traces out, per shape found, then the rebuild; a failed one stays pending
@@ -552,7 +554,27 @@ screen_images() {   # screen_images FAMILY -> VERSION IMAGE, the early boot imag
             for _ip in "$ROOT"/etc/mkinitcpio.d/*.preset; do
                 [ -f "$_ip" ] || continue
                 _in=${_ip##*/}; _in=${_in%.preset}
-                sed -n "s/^[a-z_]*_image=[\"']\{0,1\}\([^\"']*\)[\"']\{0,1\}[[:space:]]*\$/\1/p" "$_ip" | while IFS= read -r _ii; do [ ! -f "$ROOT$_ii" ] || echo "$_in $ROOT$_ii"; done
+                # Read literal preset names and paths as data. A disabled fallback may still have an image line.
+                awk '
+                    { sub(/^[[:space:]]+/, ""); sub(/[[:space:]]+#.*/, ""); gsub(/["\047]/, "") }
+                    /^PRESETS=\(.*\)/ {
+                        sub(/^PRESETS=\(/, ""); sub(/\).*/, ""); listed=1
+                        for (i=1; i<=NF; i++) active[$i]=1
+                    }
+                    /^[a-zA-Z0-9_]+_image=/ {
+                        name=$0; sub(/_image=.*/, "", name)
+                        sub(/^[^=]*=/, ""); sub(/[[:space:]]+$/, ""); image[name]=$0
+                    }
+                    END { for (name in image) if (!listed || name in active) print image[name] }
+                ' "$_ip" > "$TMP/preset.images" || return 1
+                while IFS= read -r _ii; do
+                    # A FAT /boot may be closed to the account. Only a rebuild already given root looks inside.
+                    if [ ! -f "$ROOT$_ii" ]; then
+                        case $_ii in /boot/*) ;; *) return 1 ;; esac
+                        [ "$MODE" = apply ] && [ -z "$ON_UPDATE" ] && root_free && root_do test -f "$ROOT$_ii" 2>/dev/null || return 1
+                    fi
+                    echo "$_in $ROOT$_ii"
+                done < "$TMP/preset.images"
             done
             return 0 ;;
         *) return 0 ;;
@@ -576,12 +598,13 @@ screen_built() {   # screen_built FAMILY -> the images on's rebuild writes: the 
     case $1 in
         void|fedora) echo "$ROOT/boot/initramfs-$(uname -r).img" ;;
         opensuse) echo "$ROOT/boot/initrd-$(uname -r)" ;;
-        arch) screen_images arch | cut -d' ' -f2- ;;
+        arch) screen_images arch > "$TMP/images" || return 1
+            cut -d' ' -f2- "$TMP/images" ;;
         *) screen_images "$1" | sort -V | tail -1 | cut -d' ' -f2- ;;
     esac
 }
 images_ours() {   # images_ours FAMILY -- every image on's rebuild wrote holds our theme (read back); false when one does not or none is there
-    screen_built "$1" > "$TMP/built"; [ -s "$TMP/built" ] || return 1
+    screen_built "$1" > "$TMP/built" && [ -s "$TMP/built" ] || return 1
     while IFS= read -r _ib; do image_holds "$1" "$_ib" || return 1; done < "$TMP/built"
 }
 image_holds() {   # image_holds FAMILY IMAGE [any] -- 0: the image holds our theme (any: or a file of ours, initramfs-tools' conf.d), 1: it does not, 2: it could not be read
@@ -594,7 +617,10 @@ image_holds() {   # image_holds FAMILY IMAGE [any] -- 0: the image holds our the
 images_clear() {   # every installed kernel's image that holds our theme, or could not be read, rebuilt one at a time (a kernel
     # update packs the theme in by itself); the first that fails or still holds it stops the rest, the rebuild stays pending, the row names it
     _cf=$(screen_family "$(boot_shape system)"); [ -n "$_cf" ] || { pending_drop image; return 0; }
-    screen_images "$_cf" > "$TMP/images"
+    if ! screen_images "$_cf" > "$TMP/images" || { [ "$_cf" = arch ] && [ ! -s "$TMP/images" ]; }; then   # a partial list cannot prove the theme is gone
+        [ "$1" = undo ] || boot_left off
+        return 1
+    fi
     while read -r _cv _ci; do
         _ch=0; image_holds "$_cf" "$_ci" any || _ch=$?
         # an image on wrote ($TMP/screen.redo) is rebuilt all the same: its plymouthd.conf may name our theme, which no listing shows
@@ -1129,7 +1155,7 @@ screen_apply() {   # screen_apply SHAPE [shared] -- false on refusal, before any
         elif seen_absent "$ROOT/$SCREEN_GRUB" && [ "$(sha256_of "$REPO/asset/boot/$_slang/grub.txt" 2>/dev/null)" = "$(screen_sum "$_slang/grub.txt")" ]; then
             grub_screen "$_slang" > "$TMP/part"
             _partsum=$(sha256_of "$TMP/part") || _partsum=''
-            if [ -z "$_partsum" ] || [ "$(screen_whole "$1" "$_partsum")" != "$_slang $_swords" ] || ! grub_holds; then boot_left on; return 0; fi
+            if [ -z "$_partsum" ] || [ "$(screen_whole "$1" "$_partsum")" != "$_slang $_swords" ] || ! grub_holds "$(grub_cfg "$1")"; then boot_left on; return 0; fi
             root_swap "$TMP/part" "$ROOT/$SCREEN_GRUB" 0755 "$_partsum"
         else boot_left on; return 0; fi
         crypt_seen_put; ok quiet "$(tl 'boot: the boot screen, menu hidden, a quiet kernel line')"; return 0
@@ -1161,7 +1187,7 @@ screen_apply() {   # screen_apply SHAPE [shared] -- false on refusal, before any
     _sbad="$(tl 'boot screen: the rebuild failed, all put back')"
     _sim=0
     if boot_rebuild image screen && _sim=1 && images_ours "$_sfam" && boot_rebuilt grub screen; then   # the image read back: our theme in it
-        grub_holds && { pending_drop image; pending_drop grub; crypt_seen_put; ok quiet "$(tl 'boot: the boot screen after a reboot (Esc in the first 2 seconds opens the menu)')"; return 0; }
+        grub_holds "$(grub_cfg "$1")" && { pending_drop image; pending_drop grub; crypt_seen_put; ok quiet "$(tl 'boot: the boot screen after a reboot (Esc in the first 2 seconds opens the menu)')"; return 0; }
         _sbad="$(tl "boot screen: GRUB's new menu failed its check, all put back")"
     fi
     rm -f "$TMP/screen.redo"; [ "$_sim" = 0 ] || screen_built "$_sfam" > "$TMP/screen.redo" 2>/dev/null || :   # the images on wrote: rebuilt without our files and read back
@@ -1170,7 +1196,12 @@ screen_apply() {   # screen_apply SHAPE [shared] -- false on refusal, before any
     if [ "$_sfam" = void ] && pending_has image; then   # an image not rebuilt may still hold the splash: the way out stays until one is
         ! errs_text > "$TMP/rcconf" || root_put "$TMP/rcconf" "$ROOT/etc/rc.conf"
     else errs_off; fi
-    rm -f "$TMP/screen.redo"; row todo quiet "$_sbad"; acting=0
+    rm -f "$TMP/screen.redo"
+    if [ "$_sfam" = arch ] && pending_has image; then boot_left on
+    else
+        _retry='spark-shell quiet boot on'
+        row todo quiet "$_sbad -- $_retry"; acting=0
+    fi
 }
 boot_owned() {   # root's own, never a link or writable by others; tests run root_do as the fixture's owner
     root_do test ! -L "$1" && root_do test -O "$1" && root_do ls -ldn "$1" | awk 'substr($1,6,1)=="-" && substr($1,9,1)=="-" {ok=1} END {exit !ok}'
@@ -1242,8 +1273,7 @@ grub_refresh() {   # keep the previous menu beside it and check only the new one
     pending_drop grub
 }
 grub_holds() {   # the new grub.cfg holds our part exactly once and passes GRUB's own script check
-    _gc=${1:-}
-    if [ -z "$_gc" ]; then _gc=$ROOT/boot/grub/grub.cfg; [ -e "$_gc" ] || _gc=$ROOT/boot/grub2/grub.cfg; fi
+    _gc=$1
     [ "$(root_do grep -c "^### BEGIN /$SCREEN_GRUB ###" "$_gc" 2>/dev/null)" = 1 ] || return 1
     for _gk in grub-script-check grub2-script-check; do
         command -v "$_gk" >/dev/null 2>&1 || continue
@@ -1257,7 +1287,7 @@ screen_undo() {   # screen_undo SHAPE OLD [kept] -- after a boot screen that did
     if config_chose BOOT_SCREEN; then config_set BOOT_SCREEN no; BOOT_SCREEN=no; fi
     [ "$2" = 1 ] || { config_set QUIET_BOOT no; QUIET_BOOT=no; }
     if [ "${3:-}" = kept ]; then pending_drop image; pending_drop grub; return 0; fi
-    _uh=0; boot_rebuild image || _uh=1; boot_rebuild grub || _uh=1
+    _uh=0; boot_rebuild image undo || _uh=1; boot_rebuild grub || _uh=1
     return "$_uh"
 }
 
@@ -1387,6 +1417,8 @@ check_quiet() {
     # a FAIL only for an account that chose no; one that never chose gets the computer's state, ok and no remedy (#524)
     elif [ "$BOOT_SCREEN" = yes ] && config_chose QUIET_BOOT && [ "$QUIET_BOOT" = no ] && screen_traces; then
         say="$say, $(in_english tl 'the boot screen')"; st=fail; rem=$(in_english tl 'spark-shell quiet boot on again, or off')
+    elif [ "$shape" = archgrub ] && [ "$QUIET_BOOT" = no ] && pending_has image; then
+        say="$say, $(in_english tl 'the boot screen not read')"; st=fail; rem='spark-shell quiet boot off'
     elif config_chose BOOT_SCREEN && [ "$BOOT_SCREEN" != yes ] && screen_traces; then say="$say, $(in_english tl 'the boot screen still on (BOOT_SCREEN=no)')"; st=fail
     elif screen_traces; then say="$say, $(in_english tl 'the boot screen')"
     fi

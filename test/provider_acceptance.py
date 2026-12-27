@@ -4437,10 +4437,12 @@ class ArchiveJobs(unittest.TestCase):
 
     @staticmethod
     def gone(pid):
-        """A process ended: no more, or a zombie no one reaped. Without /proc (the Mac), only no more."""
+        """A process ended: no more, a zombie no one reaped, or one being reaped, which Linux shows as X for an instant after
+        Z (318 of 20682, 2026-12-27; read as alive it failed the two stops' case twice in CI, #547). Without /proc (the
+        Mac), only no more."""
         try:
             with open("/proc/%d/stat" % pid) as f:
-                return f.read().rsplit(") ", 1)[1].split()[0] == "Z"
+                return f.read().rsplit(") ", 1)[1].split()[0] in ("Z", "X", "x")
         except (FileNotFoundError, ProcessLookupError):   # gone, or going as its stat is read (ESRCH)
             return True
         except OSError:
@@ -4672,15 +4674,18 @@ class ArchiveJobs(unittest.TestCase):
             # which the job goes to once its starter's shell exits, reaps nothing (ci-containers-reap-nothing)
             asked = time.monotonic()
             left = [written()]   # the files in its work folder, now and each 5 s: down it cleans up, up it is deaf, still it is held
-            while time.monotonic() < asked + 30 and not (engine.alive(str(self.jobs), job) is None and self.gone(pid)):
+            ended = lambda: engine.alive(str(self.jobs), job) is None and self.gone(pid)
+            over = ended()
+            while not over and time.monotonic() < asked + 30:
                 if time.monotonic() > asked + 5 * len(left):
                     left.append(written())
                 time.sleep(0.02)
-            if not (engine.alive(str(self.jobs), job) is None and self.gone(pid)):
+                over = ended()
+            if not over:
                 # what it was doing: once in CI, 2026-12-26 (job 160788840766), and the line said none of this
                 rec = json.loads((self.jobs / (job + ".json")).read_text())
-                self.fail("round %d: the job is still running 30 s after %s with %d files written; its record %s, %s of %s; files there right after, each 5 s and now %s; its lock %s; %s" % (
-                    round_, "two stops" if writing else "NO stop was sent (it was not mid-write)", found, rec["state"], rec.get("done"), rec.get("total"), left + [written()],
+                self.fail("round %d: the job is still running %.1f s after %s with %d files written; its record %s, %s of %s; files there right after, each 5 s and now %s; its lock %s; %s" % (
+                    round_, time.monotonic() - asked, "two stops" if writing else "NO stop was sent (it was not mid-write)", found, rec["state"], rec.get("done"), rec.get("total"), left + [written()],
                     "held" if engine.held(str(self.jobs), job) else "free", self.doing(pid)))
             rec = json.loads((self.jobs / (job + ".json")).read_text())
             if rec["state"] == "done":   # the job won: its folder goes, and the round is done again

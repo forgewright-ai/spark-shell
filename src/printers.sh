@@ -24,6 +24,7 @@ printer_py() { python3 -I "$REPO/lib/printers.py" "$@"; }
 printer_status_now() { printer_py status; }
 printer_status() { panel_cache printers.status 10 printer_status_now; }   # ten seconds: CUPS is slow to ask, and a step forgets it
 printer_found_now() { printer_py find; }
+printer_look_now() { printer_py look; }   # an explicit find also checks raw entries for IPP
 printer_found() { panel_kept printers.found 300 printer_found_now; }   # five minutes: CUPS's backends look about six seconds. Looking again forgets it
 # with network discovery off nothing is looked up by itself: a page shows what a person's find left, else nothing
 printer_found_seen() { if discovery_looks || panel_fresh printers.found 300; then printer_found; else echo '{"printers": []}'; fi; }
@@ -40,7 +41,7 @@ printer_act() {   # the panel's printers step: _a and _arg -> its receipt; 1 whe
         discovery-on) discovery_step on ;;
         discovery-off) discovery_step off ;;
         look) panel_forget printers.found; panel_forget scanners.status   # a person's Enter: the one lookup made with discovery off
-            printer_found > "$TMP/printers.found" 2> "$TMP/printers.error" || { scrub_text < "$TMP/printers.error"; return 1; }
+            panel_kept printers.found 300 printer_look_now > "$TMP/printers.found" 2> "$TMP/printers.error" || { scrub_text < "$TMP/printers.error"; return 1; }
             _pfs=0; ! command -v scanimage >/dev/null 2>&1 || ! scanner_found > "$TMP/scanners.json" 2>/dev/null || _pfs=$(jq '[.scanners[] | select(.kept | not)] | length' "$TMP/scanners.json")
             printer_find_said "$_pfs" ;;
         find) if discovery_looks; then _a=look; printer_act; return; fi   # a model's find: it only looks, and
@@ -110,7 +111,7 @@ panel_rows_printers() {   # the queues, each with its steps, the jobs, then the 
             (jobrows($qs)[] | ["-", .text, "cancel " + .tool.arguments.job, "jobs||"] | @tsv)' "$TMP/printers.json" | scrub_text
     else printf -- '-\t%s\tshow\n' "$(scrub_text < "$TMP/printers.error")"; return 0; fi
     [ "${1:-}" = full ] && panel_fresh printers.found 300 && printer_found > "$TMP/printers.found" 2>/dev/null || return 0   # never a six-second look from a list read
-    jq -r '.printers[] | select(.added == "") | ["-", (.name as $x | "add %s" | trf($x)), "add " + .uri, "found||"] | @tsv' "$TMP/printers.found" | scrub_text
+    jq -r '.printers[] | select(.added == "" and (.needs_driver | not)) | ["-", (.name as $x | "add %s" | trf($x)), "add " + .uri, "found||"] | @tsv' "$TMP/printers.found" | scrub_text
 }
 printer_summary() {   # -> the section's line: one printer by its name and state, else how many
     command -v lpstat >/dev/null 2>&1 || { tl "CUPS client missing"; echo; return 0; }
@@ -225,6 +226,7 @@ provide_printers_add() {   # -> add a device: the printers found, the scanners f
                 + (if $error == "" and ($ps | length) == 0 and ($ss | length) == 0 and ($state == "on" or $state == "before") then [{id: "printers:found:none", text: ("no printer or scanner found" | tr), muted: true} | row] else [] end)
                 + [$ps[] | {id: ("printers:found:" + .uri), text: (.name | scrub)}
                    + (if .added != "" then {columns: [(.added as $x | "added as %s" | trf($x)) | scrub], muted: true}
+                      elif .needs_driver then {columns: ["needs a driver" | tr], muted: true, row_kind: "fact"}
                       else {columns: [kind | scrub], tool: tool("printers_add"; {address: .uri})} end) + {end: true}
                    + (if (.at // "") != "" then {at: .at} else {} end) | row]   # at: where it answers, numeric, for its question   # its kind at the end of the row: a long name stays whole (group four)
                 + [$ss[] | (.id | b64) as $b | {id: ("printers:scanner:" + $b), text: (.name | scrub), sign: "opens", group: ("scanners" | tr),
