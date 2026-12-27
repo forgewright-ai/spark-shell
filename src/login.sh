@@ -289,12 +289,14 @@ login_pointer_put() {   # the two spark themes copied under /usr/share/icons, wh
 }
 login_fonts_differ() {   # the four faces in your fonts are not the login screen's copy, nor are the curated faces beside them
     neon_ours || return 1
+    cmp -s "$REPO/LICENSES/Monaspace.txt" "$ROOT/$LOGIN_FONTS/Monaspace.txt" || return 0
     for _s in $NEON_STYLES; do cmp -s "$NEON_DIR/MonaspaceNeon-$_s.otf" "$ROOT/$LOGIN_FONTS/MonaspaceNeon-$_s.otf" || return 0; done
     for _fo in $FACES_OTHER; do face_ours "$_fo" || continue; for _s in $NEON_STYLES; do _ff=$(face_file "$_fo" "$_s"); cmp -s "$(face_dir "$_fo")/$_ff" "$ROOT/$LOGIN_FONTS/$_ff" || return 0; done; done
     return 1
 }
 login_fonts_put() {   # the copy under /usr/share/fonts, where the login screen's account finds it: your fonts are yours alone; the curated faces installed beside Neon too
     neon_ours || return 0
+    root_put "$REPO/LICENSES/Monaspace.txt" "$ROOT/$LOGIN_FONTS/Monaspace.txt"
     for _s in $NEON_STYLES; do root_put "$NEON_DIR/MonaspaceNeon-$_s.otf" "$ROOT/$LOGIN_FONTS/MonaspaceNeon-$_s.otf"; done
     for _fo in $FACES_OTHER; do face_ours "$_fo" || continue; for _s in $NEON_STYLES; do _ff=$(face_file "$_fo" "$_s"); root_put "$(face_dir "$_fo")/$_ff" "$ROOT/$LOGIN_FONTS/$_ff"; done; done
     ! command -v fc-cache >/dev/null 2>&1 || root_do fc-cache -f "$ROOT/$LOGIN_FONTS" >/dev/null 2>&1 || :

@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- voice: the ear hears, the words go in the terminal's line, the band shows it
-# sets: EAR_BIN VOICE_DIR VOICE_MODEL_SHA256 VOICE_MODEL_SIZE VOICE_MODEL_URL VOICE_PINS_THEN VOICE_PUNCT_SHA256 VOICE_PUNCT_SIZE VOICE_PUNCT_URL VOICE_REWRITE_SHA256 VOICE_REWRITE_SIZE VOICE_REWRITE_THEN VOICE_REWRITE_URL VOICE_RUNTIME_SHA256 VOICE_RUNTIME_SIZE VOICE_RUNTIME_URL VOICE_SIZE VOICE_TAP_MS
+# sets: EAR_BIN VOICE_DIR VOICE_MODEL_SHA256 VOICE_MODEL_SIZE VOICE_MODEL_URL VOICE_NOTICE_SHA256 VOICE_NOTICE_SIZE VOICE_NOTICE_URL VOICE_PINS_THEN VOICE_PUNCT_SHA256 VOICE_PUNCT_SIZE VOICE_PUNCT_URL VOICE_REWRITE_SHA256 VOICE_REWRITE_SIZE VOICE_REWRITE_THEN VOICE_REWRITE_URL VOICE_RUNTIME_SHA256 VOICE_RUNTIME_SIZE VOICE_RUNTIME_URL VOICE_SIZE VOICE_TAP_MS
 # reads: DIALOG_URL MODE OS REPO STATE_DIR TMP
 EAR_BIN=${XDG_DATA_HOME:-$HOME/.local/share}/spark-shell/spark-ear
 VOICE_DIR=${XDG_DATA_HOME:-$HOME/.local/share}/spark-shell/ear   # the engine: lib/ and model/
@@ -18,7 +18,10 @@ VOICE_REWRITE_URL=${SPARK_SHELL_VOICE_REWRITE_URL:-https://huggingface.co/csukua
 VOICE_REWRITE_SHA256='encoder.int8.onnx:6716910b7a0833997fec7a410494c995d70124001a0e9b66d6370d6aced577e0 decoder.int8.onnx:a5e223392c90e75f8144cdb5eb95af7625db389e39edef2bd1a9c872b3298fe6 joiner.int8.onnx:869f43f7d24595c55581ad3bf249a935fb8a71389fbdaa7504b9f46f93140f8a tokens.txt:dc0b4584ab2e4ddbf888425c076c61b736e7356a015250db7d307e6f1a8188ff'   # each file's, and the pin kept beside them
 VOICE_REWRITE_SIZE=663043117   # the four together
 VOICE_REWRITE_THEN=99f63605b3a85a54c250c0869670a687b7d6598a47bf2421515e1f839a76e150   # the archive the same model came in through v0.236: an install from it stays, never fetched again
-VOICE_SIZE=$((VOICE_RUNTIME_SIZE + VOICE_MODEL_SIZE + VOICE_PUNCT_SIZE + VOICE_REWRITE_SIZE))   # what on desktop fetches for voice, 806 MB, the ear's own program aside
+VOICE_NOTICE_URL=${SPARK_SHELL_VOICE_NOTICE_URL:-https://raw.githubusercontent.com/microsoft/onnxruntime/v1.28.2/ThirdPartyNotices.txt}
+VOICE_NOTICE_SHA256=0e07b95f3a8d6230037707c5c4a2b554d12c4cb67369669ac255635528ffcee2
+VOICE_NOTICE_SIZE=325054
+VOICE_SIZE=$((VOICE_NOTICE_SIZE + VOICE_RUNTIME_SIZE + VOICE_MODEL_SIZE + VOICE_PUNCT_SIZE + VOICE_REWRITE_SIZE))   # what on desktop fetches for voice, 807 MB, the ear's own program aside
 # an install through v0.166 kept no pin beside what it fetched: it is one of these, the pins every release till then had
 VOICE_PINS_THEN='532c45bbd41036d83cd70606797529aa8086c2053395a58967736c727625b120 7bd33a914e93370a1ba9c2066d9e841bdcad8613fa2a00537c1ae15d851a14d8 9f5e5a72c7d2829635bd074fce92b6bbd5b78da8a52e7ad8ed1be933f366b99d 99f63605b3a85a54c250c0869670a687b7d6598a47bf2421515e1f839a76e150'
 
@@ -232,13 +235,23 @@ with tarfile.open(archive, "r:bz2") as t:
             names.remove(base)
 sys.exit(1 if names else 0)' "$@"
 }
+voice_notice_here() {
+    [ -f "$VOICE_DIR/lib/ThirdPartyNotices.txt" ] && [ "$(sha256_of "$VOICE_DIR/lib/ThirdPartyNotices.txt")" = "$VOICE_NOTICE_SHA256" ]
+}
+voice_notices() {
+    mkdir -p "$VOICE_DIR/lib" &&
+        notice_put "$REPO/LICENSES/sherpa-onnx.txt" "$VOICE_DIR/lib/sherpa-onnx.txt" &&
+        notice_put "$REPO/LICENSES/onnxruntime.txt" "$VOICE_DIR/lib/onnxruntime.txt"
+}
 voice_install() {   # the voice row of on desktop: the ear and its engine in place as pinned, or fetched and checked
     [ "$VOICE" != no ] || { skip voice "VOICE=no"; return 0; }
     [ -z "${VOICE_ENGINE:-}" ] || { ok voice "your engine: $VOICE_ENGINE"; return 0; }
     _vit=$(wallpaper_target) || { skip voice "no spark-ear built for $(uname -m) yet"; return 0; }
     _vir=$(ear_release_tag) || { row todo voice "this clone is past its release: the ear comes with the next tag"; return 0; }
     _viw=$(ear_want_sha); [ -n "$_viw" ] || { skip voice "$_vir pins no spark-ear"; return 0; }
-    if ear_ok && voice_engine_here && voice_punct_here && voice_rewrite_here && voice_as_pinned; then ok voice "spark-ear and its models, as pinned ($VOICE_DIR)"; return 0; fi
+    if ear_ok && voice_engine_here && voice_punct_here && voice_rewrite_here && voice_as_pinned && voice_notice_here; then
+        [ "$MODE" = dry ] || voice_notices || { row todo voice "the engine's library did not unpack"; return 0; }
+        ok voice "spark-ear and its models, as pinned ($VOICE_DIR)"; return 0; fi
     [ "$DIALOG_URL" != none ] && [ "$VOICE_RUNTIME_URL" != none ] || { skip voice "no release to fetch from (SPARK_SHELL_DIALOG_URL=none)"; return 0; }
     command -v curl >/dev/null 2>&1 || { row todo voice "curl is not installed: the ear cannot be fetched (spark-shell on installs it)"; return 0; }
     need voice "fetch spark-ear for $_vir and its models (sherpa-onnx 2.0.1, English, $(size_mb "$VOICE_SIZE"): the words as you speak, their punctuation, and the line read again at the end), the sha256 of each checked" || return 0
@@ -246,6 +259,12 @@ voice_install() {   # the voice row of on desktop: the ear and its engine in pla
         tag_signed "$_vir" || { row todo voice "$_vir is not signed by a key in allowed-signers: spark-ear not installed"; return 0; }
         voice_fetch ear "$DIALOG_URL/$_vir/spark-ear-$_vit" "$_viw" "$TMP/spark-ear" || return 0
         mkdir -p "$(dirname "$EAR_BIN")" && chmod 755 "$TMP/spark-ear" && mv "$TMP/spark-ear" "$EAR_BIN"
+    fi
+    if ! voice_notice_here; then
+        voice_fetch ThirdPartyNotices.txt "$VOICE_NOTICE_URL" "$VOICE_NOTICE_SHA256" "$TMP/ThirdPartyNotices.txt" || return 0
+        voice_notices && notice_put "$TMP/ThirdPartyNotices.txt" "$VOICE_DIR/lib/ThirdPartyNotices.txt" || { row todo voice "the engine's library did not unpack"; return 0; }
+    else
+        voice_notices || { row todo voice "the engine's library did not unpack"; return 0; }
     fi
     if [ ! -f "$(voice_lib)" ] || [ ! -f "$VOICE_DIR/lib/libonnxruntime.so" ] || ! voice_pinned lib "$VOICE_RUNTIME_SHA256"; then
         voice_fetch "engine's library" "$VOICE_RUNTIME_URL" "$VOICE_RUNTIME_SHA256" "$TMP/runtime.tar.bz2" "$VOICE_RUNTIME_SIZE" || return 0

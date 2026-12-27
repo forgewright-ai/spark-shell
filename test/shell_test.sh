@@ -2073,9 +2073,10 @@ z.close()' "$fz/monaspace.zip"
         && ok "font: the dry run says the fetch and the move, and does neither" || bad "font: dry run" "$out"
     out=$(sh "$FX" on terminal --yes -v 2>&1); installed=$out
     printf '%s\n' "$out" | grep -qxF "ok     font         Monaspace Neon 1.400 installed in $fdir, its sha256 checked" \
+        && cmp -s "$REPO/LICENSES/Monaspace.txt" "$fdir/spark-shell-Monaspace.txt" \
         && [ "$(cat "$fdir/MonaspaceNeon-Regular.otf")" = 'a fixture face, Regular' ] && [ "$(cat "$fdir/MonaspaceNeon-BoldItalic.otf")" = 'a fixture face, BoldItalic' ] \
         && [ ! -e "$fdir/MonaspaceNeon-Light.otf" ] && [ ! -e "$fdir/MonaspaceArgon-Regular.otf" ] && [ -z "$(find "$fdir" -name '*.new')" ] \
-        && ok "font: on fetches the zip, checks its sha256 and puts the four faces foot uses in your fonts, nothing else" || bad "font: install" "$out $(ls -la "$fdir" 2>&1)"
+        && ok "font: on fetches the zip, checks its sha256 and puts the four faces foot uses and their notice in your fonts" || bad "font: install" "$out $(ls -la "$fdir" 2>&1)"
     printf '%s\n' "$out" | grep -qxF "ok     font         $key=$now, the new default face at your size ($old was the old one)" && grep -qxF "$key=$now" "$cfg" && [ -e "$HOME/.local/state/spark-shell/font.moved" ] \
         && ok "font: $key on the old default face moves to Monaspace Neon at its size, once, with a row" || bad "font: the move" "$out $(cat "$cfg")"
     out=$(sh "$FX" on terminal --yes 2>&1); printf '%s\n' "$out" | grep -Eq '^[a-z]+ +font ' && bad "font: a second on says a font row" "$out" || ok "font: a second on does nothing for the font"
@@ -8392,7 +8393,7 @@ case $(uname -m) in
     x86_64|amd64) _wfw="  font         Monaspace's other faces from GitHub to your fonts, 56 MB, sha256
                checked
   voice        the speech models from GitHub and Hugging Face (sherpa-onnx),
-               806 MB, sha256 checked, for dictation
+               807 MB, sha256 checked, for dictation
   programs     spark-shell's own from its release (the dialog, bar and four
                more), 8 MB, sha256 checked
   in all       about 870 MB to fetch, the packages aside" ;;
@@ -13754,7 +13755,9 @@ for f in ("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.
     sha_rt=$(sum256 "$H/assets/runtime.tar.bz2"); sha_md=$(sum256 "$H/assets/model.tar.bz2")
     sha_pn=$(sum256 "$H/assets/punct.tar.bz2"); sha_rw=''
     for _f in encoder.int8.onnx decoder.int8.onnx joiner.int8.onnx tokens.txt; do sha_rw="$sha_rw${sha_rw:+ }$_f:$(sum256 "$H/assets/rewrite/$_f")"; done
-    sed "s/^VOICE_RUNTIME_SHA256=.*/VOICE_RUNTIME_SHA256=$sha_rt/; s/^VOICE_MODEL_SHA256=.*/VOICE_MODEL_SHA256=$sha_md/; s/^VOICE_PUNCT_SHA256=.*/VOICE_PUNCT_SHA256=$sha_pn/; s/^VOICE_REWRITE_SHA256=.*/VOICE_REWRITE_SHA256='$sha_rw'/" "$REPO/src/voice.sh" > "$C/src/voice.sh"
+    printf 'upstream notices\n' > "$H/assets/ThirdPartyNotices.txt"
+    sha_nt=$(sum256 "$H/assets/ThirdPartyNotices.txt")
+    sed "s/^VOICE_NOTICE_SHA256=.*/VOICE_NOTICE_SHA256=$sha_nt/; s/^VOICE_RUNTIME_SHA256=.*/VOICE_RUNTIME_SHA256=$sha_rt/; s/^VOICE_MODEL_SHA256=.*/VOICE_MODEL_SHA256=$sha_md/; s/^VOICE_PUNCT_SHA256=.*/VOICE_PUNCT_SHA256=$sha_pn/; s/^VOICE_REWRITE_SHA256=.*/VOICE_REWRITE_SHA256='$sha_rw'/" "$REPO/src/voice.sh" > "$C/src/voice.sh"
     ssh-keygen -q -t ed25519 -N '' -C '' -f "$H/key" >/dev/null
     printf 'spark-shell-release namespaces="git" %s\n' "$(cut -d' ' -f1,2 "$H/key.pub")" > "$C/allowed-signers"
     g() { git -C "$C" -c user.name=test -c user.email=you@example.com -c gpg.format=ssh -c "user.signingkey=$H/key" "$@"; }   # spark:allow-secret (a scratch key, made here)
@@ -13820,17 +13823,27 @@ for f in ("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.
     # the voice's install (v0.144): the ear for the signed tag, then the engine's library and its model, each
     # checked by its sha256 and taken flat out of its archive; a file that does not match installs nothing
     ear_dir=$H/.local/share/spark-shell/ear; ear_bin=$H/.local/share/spark-shell/spark-ear
-    voice_on() { SPARK_SHELL_DIALOG_URL="file://$H/assets" SPARK_SHELL_VOICE_RUNTIME_URL="file://$H/assets/runtime.tar.bz2" SPARK_SHELL_VOICE_MODEL_URL="file://$H/assets/model.tar.bz2" SPARK_SHELL_VOICE_PUNCT_URL="file://$H/assets/punct.tar.bz2" SPARK_SHELL_VOICE_REWRITE_URL="file://$H/assets/rewrite/" sh "$C/spark-shell" on terminal "$@" 2>&1; }
+    voice_on() { SPARK_SHELL_VOICE_NOTICE_URL="file://$H/assets/ThirdPartyNotices.txt" SPARK_SHELL_DIALOG_URL="file://$H/assets" SPARK_SHELL_VOICE_RUNTIME_URL="file://$H/assets/runtime.tar.bz2" SPARK_SHELL_VOICE_MODEL_URL="file://$H/assets/model.tar.bz2" SPARK_SHELL_VOICE_PUNCT_URL="file://$H/assets/punct.tar.bz2" SPARK_SHELL_VOICE_REWRITE_URL="file://$H/assets/rewrite/" sh "$C/spark-shell" on terminal "$@" 2>&1; }
     rm -rf "$ear_dir" "$ear_bin"
     out=$(voice_on --dry-run || :); _vfd=$(printf '%s\n' "$out" | grep -c '^fetch ' || :)
-    printf '%s\n' "$out" | grep -q '^would  voice        fetch spark-ear for v9.9 and its models (sherpa-onnx 2.0.1, English, 806 MB: the words as you speak, their punctuation, and the line read again at the end), the sha256 of each checked$' \
+    printf '%s\n' "$out" | grep -q '^would  voice        fetch spark-ear for v9.9 and its models (sherpa-onnx 2.0.1, English, 807 MB: the words as you speak, their punctuation, and the line read again at the end), the sha256 of each checked$' \
         && [ ! -e "$ear_bin" ] && ok "on --dry-run: the voice says what it would fetch and fetches nothing (v0.144)" || bad "voice dry" "$(printf '%s\n' "$out" | grep voice)"
+    mv "$H/assets/ThirdPartyNotices.txt" "$H/notice.keep"; echo changed > "$H/assets/ThirdPartyNotices.txt"
+    out=$(voice_on --yes -v || :)
+    [ ! -e "$ear_dir/lib/libonnxruntime.so" ] && [ ! -e "$ear_dir/lib/ThirdPartyNotices.txt" ] \
+        && printf '%s\n' "$out" | grep -q "ThirdPartyNotices.txt fetched is not the one" \
+        && ok "on: a changed notice leaves the voice runtime uninstalled" || bad "voice notice" "$out"
+    mv "$H/notice.keep" "$H/assets/ThirdPartyNotices.txt"
+    rm -f "$ear_bin"
     out=$(voice_on --yes -v || :)
     # each fetch says it starts, with its size where spark-shell pins one, so no step is silent for minutes; a dry run fetches nothing and says none
-    [ "$(printf '%s\n' "$out" | grep '^fetch  voice ' | tr '\n' '|')" = "fetch  voice        the ear|fetch  voice        the engine's library, 10 MB|fetch  voice        the model, 103 MB|fetch  voice        the punctuation model, 31 MB|fetch  voice        the rewriting model, 663 MB|" ] && [ "$_vfd" = 0 ] \
-        && ok "on: voice's five fetches each print a row as they start, four with their size; a dry run prints none" || bad "voice fetch rows" "$_vfd $(printf '%s\n' "$out" | grep '^fetch ')"
+    [ "$(printf '%s\n' "$out" | grep '^fetch  voice ' | tr '\n' '|')" = "fetch  voice        the ear|fetch  voice        the ThirdPartyNotices.txt|fetch  voice        the engine's library, 10 MB|fetch  voice        the model, 103 MB|fetch  voice        the punctuation model, 31 MB|fetch  voice        the rewriting model, 663 MB|" ] && [ "$_vfd" = 0 ] \
+        && ok "on: voice's six fetches each print a row as they start, four with their size; a dry run prints none" || bad "voice fetch rows" "$_vfd $(printf '%s\n' "$out" | grep '^fetch ')"
     printf '%s\n' "$out" | grep -q "^ok     voice        spark-ear and its models installed ($ear_dir), sha256 checked$" \
         && [ -x "$ear_bin" ] && [ "$(sum256 "$ear_bin")" = "$sha_ear" ] \
+        && cmp -s "$REPO/LICENSES/sherpa-onnx.txt" "$ear_dir/lib/sherpa-onnx.txt" \
+        && cmp -s "$REPO/LICENSES/onnxruntime.txt" "$ear_dir/lib/onnxruntime.txt" \
+        && cmp -s "$H/assets/ThirdPartyNotices.txt" "$ear_dir/lib/ThirdPartyNotices.txt" \
         && [ "$(cat "$ear_dir/lib/libsherpa-onnx-c-api.so")" = 'the engine' ] && [ -f "$ear_dir/lib/libonnxruntime.so" ] \
         && [ "$(cat "$ear_dir/model/tokens.txt")" = 'tokens.txt' ] && [ -f "$ear_dir/model/encoder.int8.onnx" ] \
         && [ "$(cat "$ear_dir/punct/bpe.vocab")" = 'bpe.vocab' ] && [ -f "$ear_dir/punct/model.onnx" ] \
@@ -14075,8 +14088,8 @@ if want 22b; then
 # engines stand-ins that write their words and stay up, curl's health answer a file. No socket is made.
 # each file on desktop fetches has its bytes beside its sha256, the two moving together: the consent screen and the fetch's own row read the size from there
 grep -q '^NEON_SHA256=ab66d71be751495f679727332a3345597943bd4d7beebca03f5cde04bf994de7 ' "$REPO/src/font.sh" && grep -q '^NEON_SIZE=55607551 ' "$REPO/src/font.sh" \
-    && [ "$(grep -A1 '^VOICE_[A-Z]*_SHA256=' "$REPO/src/voice.sh" | grep -o '^VOICE_[A-Z]*_SIZE=[0-9]*' | tr '\n' ' ')" = 'VOICE_RUNTIME_SIZE=9710131 VOICE_MODEL_SIZE=102813625 VOICE_PUNCT_SIZE=30667839 VOICE_REWRITE_SIZE=663043117 ' ] \
-    && ok "sizes: the font's zip and voice's four files each have their bytes on the line after their sha256" || bad "pinned sizes" "$(grep -n '_SIZE=' "$REPO/src/font.sh" "$REPO/src/voice.sh")"
+    && [ "$(grep -A1 '^VOICE_[A-Z]*_SHA256=' "$REPO/src/voice.sh" | grep -o '^VOICE_[A-Z]*_SIZE=[0-9]*' | tr '\n' ' ')" = 'VOICE_RUNTIME_SIZE=9710131 VOICE_MODEL_SIZE=102813625 VOICE_PUNCT_SIZE=30667839 VOICE_REWRITE_SIZE=663043117 VOICE_NOTICE_SIZE=325054 ' ] \
+    && ok "sizes: the font's zip and voice's five files each have their bytes on the line after their sha256" || bad "pinned sizes" "$(grep -n '_SIZE=' "$REPO/src/font.sh" "$REPO/src/voice.sh")"
 # every download spark-shell makes is one the consent screen names: each address a download reads maps to the size the
 # screen adds up, so a fetch added with no row on the screen fails here. A download is a curl -fsSL line or a call of the
 # helper fetch_to (v0.236.1). The one line with no address of its own is the helper's curl, matched whole; each call of
@@ -14093,7 +14106,7 @@ for _fv in $_fa; do
         NEON_URL) _fs=NEON_SIZE ;;
         SEMANTIC_URL) _fs=SEMANTIC_SIZE ;;
         DIALOG_URL) _fs=PROGRAMS_SIZE ;;
-        VOICE_RUNTIME_URL|VOICE_MODEL_URL|VOICE_PUNCT_URL|VOICE_REWRITE_URL) _fs=VOICE_SIZE; grep -q "^VOICE_SIZE=.*${_fv%_URL}_SIZE" "$REPO/src/voice.sh" || _fm="$_fm $_fv(not in VOICE_SIZE)" ;;
+        VOICE_RUNTIME_URL|VOICE_MODEL_URL|VOICE_PUNCT_URL|VOICE_REWRITE_URL|VOICE_NOTICE_URL) _fs=VOICE_SIZE; grep -q "^VOICE_SIZE=.*${_fv%_URL}_SIZE" "$REPO/src/voice.sh" || _fm="$_fm $_fv(not in VOICE_SIZE)" ;;
         *) _fm="$_fm $_fv(no row on the consent screen)"; continue ;;
     esac
     printf '%s\n' "$_fw" | grep -q "\$$_fs" || _fm="$_fm $_fv($_fs is not on the consent screen)"
@@ -14101,9 +14114,9 @@ done
 _fn=$(printf '%s\n' "$_fd" | grep -c . || :); _fc=$(printf '%s\n' "$_fd" | grep -c 'fetch_to "' || :); _fk=$(printf '%s\n' "$_fd" | grep -c 'curl -fsSL' || :)
 _fu=$(printf '%s\n' "$_fd" | grep -v '\$[A-Z_]*_URL' | grep -vxF "$_fh" | grep -vxF "${_fvc:-none}" | grep -c . || :)
 _fhn=$(sed -n '/^fetch_to()/,/^}/p' "$REPO/src/core.sh" | grep -cxF "$_fh" || :)
-[ -z "$_fm" ] && [ "$_fa" = 'DIALOG_URL NEON_URL SEMANTIC_URL VOICE_MODEL_URL VOICE_PUNCT_URL VOICE_REWRITE_URL VOICE_RUNTIME_URL ' ] && [ "$_fu" = 0 ] && [ "$_fhn" = 1 ] && [ -n "$_fvc" ] \
+[ -z "$_fm" ] && [ "$_fa" = 'DIALOG_URL NEON_URL SEMANTIC_URL VOICE_MODEL_URL VOICE_NOTICE_URL VOICE_PUNCT_URL VOICE_REWRITE_URL VOICE_RUNTIME_URL ' ] && [ "$_fu" = 0 ] && [ "$_fhn" = 1 ] && [ -n "$_fvc" ] \
     && [ "$_fc" = 9 ] && [ "$_fk" = 3 ] \
-    && ok "fetches: every address a download reads has its size on the consent screen (the font, the search model, voice's four files, the release's programs); the one line with no address is fetch_to's curl, https alone, a stall limit and two retries" || bad "a fetch the consent screen does not name" "missing:$_fm | addresses: $_fa| downloads with no named address: $_fu of $_fn | the helper's line: $_fhn | fetch_to calls: $_fc of 9 | curl -fsSL lines: $_fk of 3"
+    && ok "fetches: every address a download reads has its size on the consent screen (the font, the search model, voice's five files, the release's programs); the one line with no address is fetch_to's curl, https alone, a stall limit and two retries" || bad "a fetch the consent screen does not name" "missing:$_fm | addresses: $_fa| downloads with no named address: $_fu of $_fn | the helper's line: $_fhn | fetch_to calls: $_fc of 9 | curl -fsSL lines: $_fk of 3"
 _fo=$(grep -n '\(^\|[ ;(|&]\)\(wget\|aria2c\) ' "$REPO"/src/*.sh "$REPO/spark-shell" | grep -v 'src/core.sh:[0-9]*:mkdir touch ' || :)
 [ -z "$_fo" ] && ok "fetches: no download goes around curl (no wget, no aria2c), so the check above sees every one" || bad "a download by another program" "$_fo"
 grep -qx 'SEMANTIC_SHA256=2188ac1deca4b77dffefd603c2776a9d76d9d74ec01841392982ebb840b09135' "$SRC" && grep -qx 'SEMANTIC_SIZE=309855456   # bytes, 310 MB' "$SRC" \
@@ -14585,9 +14598,10 @@ EOF
         && [ "$(grep -n 'enable greetd' "$H/log" | cut -d: -f1)" -lt "$(grep -n 'disable getty@tty1' "$H/log" | cut -d: -f1)" ] && ! grep -Eq '^systemctl (start|stop|restart|kill)' "$H/log" \
         && ok "Debian: greetd enabled before getty@tty1 is disabled, nothing started or stopped" || bad "debian login" "st=$st $out $(cat "$H/log")"
     lf=$H/root/usr/share/fonts/spark-shell
-    cmp -s "$lf/MonaspaceNeon-Regular.otf" "$nf/MonaspaceNeon-Regular.otf" && cmp -s "$lf/MonaspaceNeon-BoldItalic.otf" "$nf/MonaspaceNeon-BoldItalic.otf" && [ "$(ls "$lf" | wc -l | tr -d ' ')" = 4 ] \
+    cmp -s "$lf/Monaspace.txt" "$REPO/LICENSES/Monaspace.txt" \
+        && cmp -s "$lf/MonaspaceNeon-Regular.otf" "$nf/MonaspaceNeon-Regular.otf" && cmp -s "$lf/MonaspaceNeon-BoldItalic.otf" "$nf/MonaspaceNeon-BoldItalic.otf" && [ "$(ls "$lf" | wc -l | tr -d ' ')" = 5 ] \
         && grep -qxF "fc-cache -f $lf" "$H/fc.log" && grep -qx 'font=Monaspace Neon:size=11,DejaVu Sans Mono:size=11' "$le/foot.ini" \
-        && ok "Debian: the login screen's account gets its own copy of Monaspace Neon under /usr/share/fonts (it cannot read your fonts), and its foot the same font" || bad "login font copy" "$(ls -la "$lf" 2>&1; cat "$H/fc.log" 2>&1; grep -n '^font' "$le/foot.ini")"
+        && ok "Debian: the login screen's account gets Monaspace Neon and its notice under /usr/share/fonts (it cannot read your fonts), and its foot the same font" || bad "login font copy" "$(ls -la "$lf" 2>&1; cat "$H/fc.log" 2>&1; grep -n '^font' "$le/foot.ini")"
     out=$(LC check 2>&1 || :); printf '%s\n' "$out" | grep -q '^ok     login ' && ok "Debian: check's login row is ok with the copy in place" || bad "login font check" "$(printf '%s\n' "$out" | grep login)"
     [ -e "$le/greetd.on" ] && [ -e "$le/getty.off" ] && [ ! -e "$H/root/etc/sudoers.d/spark-shell-login" ] && [ ! -e "$ll/login-boot" ] && ! grep -q usermod "$H/log" \
         && grep -q -- '--desktop on --shown "/etc/spark-shell/login/window --shown" --last /var/lib/spark-shell-login/last --restart "/usr/bin/systemctl reboot" --shutdown "/usr/bin/systemctl poweroff"\( --spark-port [0-9]*\)\{0,1\}$' "$le/run" \

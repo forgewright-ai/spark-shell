@@ -16,8 +16,9 @@ The gallery-v3 imports retain their MIT notice in LICENSES/MIT.txt.
 The notice for Monaspace v1.400 is in LICENSES/Monaspace.txt.
 
 The upstream project notices for the optional voice engine are in
-LICENSES/sherpa-onnx.txt and LICENSES/onnxruntime.txt. Other terms
-can apply to the runtime bundle and the models it uses.
+LICENSES/sherpa-onnx.txt and LICENSES/onnxruntime.txt. Setup places these
+and the ONNX Runtime ThirdPartyNotices.txt beside the downloaded libraries.
+Other terms can apply to the runtime bundle and the models it uses.
 
 For the source of a release, including the build and installation scripts,
 use the matching tag at https://github.com/forgewright-ai/spark-shell.

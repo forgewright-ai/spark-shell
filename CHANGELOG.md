@@ -2,8 +2,8 @@
 
 ## vnext
 
-- About shows the license for the project code. Earlier releases keep
-  their licenses.
+- About shows the license for the project code. Fonts and the voice
+  engine come with their notices. Earlier releases keep their licenses.
 
 ## v0.244
 

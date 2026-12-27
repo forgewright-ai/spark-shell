@@ -118,6 +118,15 @@ fetching() {   # fetching PART WHAT [BYTES] -- the row a fetch prints as it star
 fetch_to() {   # fetch_to URL FILE -- a download over https alone: a stall under 1 KiB/s for a minute ends a try, two more follow; false with no FILE left
     curl -fsSL --proto '=https,file' --proto-redir '=https' --connect-timeout 30 --speed-limit 1024 --speed-time 60 --retry 2 -o "$2" "$1" 2>/dev/null || { rm -f "$2"; return 1; }
 }
+notice_put() {   # notice_put SOURCE TARGET -- alongside the files installed from an upstream archive
+    cmp -s "$1" "$2" && return 0
+    [ "$MODE" != dry ] || return 0
+    [ ! -d "$2" ] || return 1
+    _notmp=$(mktemp "$2.XXXXXX") || return 1
+    cp "$1" "$_notmp" && mv -f "$_notmp" "$2" && return 0
+    rm -f "$_notmp"
+    return 1
+}
 write_failed() { row todo "$1" "$2"; [ "$failed" -gt 0 ] || failed_said=$2; failed=$((failed + 1)); }   # write_failed PART WORDS
 dry_close() { if [ "$would" -eq 0 ]; then echo "$(tl 'Nothing to do')"; else echo "$(tl '%s to do' "$would")"; fi; }
 loud() { [ "$MODE" = dry ] || [ "$VERBOSE" = 1 ]; }

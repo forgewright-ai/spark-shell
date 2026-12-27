@@ -183,9 +183,12 @@ neon_wanted() {   # Neon, or the old face before the move
     fi
     case $FONT in "$NEON"|"$NEON":*) return 0 ;; "$NEON_OLD"|"$NEON_OLD":*) [ ! -e "$NEON_MOVED" ]; return ;; *) return 1 ;; esac
 }
+font_notice() { notice_put "$REPO/LICENSES/Monaspace.txt" "$1/spark-shell-Monaspace.txt"; }
 neon_install() {   # the font row of `on`
     if [ "$OS" != Darwin ] && ! desktop_wanted && ! login_wanted; then skip font "DESKTOP=none: Monaspace Neon is for $TERM_NAME, the desktop's terminal"; return 0; fi
-    if neon_ours; then ok font "$NEON is in $NEON_DIR"; return 0; fi
+    if neon_ours; then
+        font_notice "$NEON_DIR" || { row todo font "could not write $NEON_DIR -- spark-shell on again"; return 0; }
+        ok font "$NEON is in $NEON_DIR"; return 0; fi
     if ! neon_wanted; then
         if [ "$OS" = Darwin ]; then skip font "CONSOLE_FONT=$CONSOLE_FONT is yours: $NEON is not fetched"; else skip font "FONT=$FONT is yours: $NEON is not fetched"; fi
         return 0
@@ -205,6 +208,7 @@ neon_install() {   # the font row of `on`
     fi
     neon_unzip "$_nz" "$_nd" || { row todo font "could not open $NEON's zip (python3 or unzip): nothing installed, $_nkeep"; acting=0; return 0; }
     mkdir -p "$NEON_DIR"
+    font_notice "$NEON_DIR" || { row todo font "could not write $NEON_DIR -- spark-shell on again"; acting=0; return 0; }
     for _s in $NEON_STYLES; do
         cp "$_nd/MonaspaceNeon-$_s.otf" "$NEON_DIR/MonaspaceNeon-$_s.otf.new" && chmod 0644 "$NEON_DIR/MonaspaceNeon-$_s.otf.new" && mv -f "$NEON_DIR/MonaspaceNeon-$_s.otf.new" "$NEON_DIR/MonaspaceNeon-$_s.otf" \
             || { row todo font "could not write $NEON_DIR -- spark-shell on again"; acting=0; return 0; }
@@ -273,7 +277,12 @@ faces_install() {   # the faces row of `on`
     [ "$OS" != Darwin ] || return 0   # a Mac draws CONSOLE_FONT
     desktop_wanted || login_wanted || return 0
     face_word "${FONT%%:*}" >/dev/null || return 0   # your own FONT: nothing fetched
-    if faces_ours; then ok faces "Monaspace Argon, Xenon, Radon and Krypton are in $(dirname "$(face_dir argon)")"; return 0; fi
+    if faces_ours; then
+        for _fo in $FACES_OTHER; do
+            _fdir=$(face_dir "$_fo")
+            font_notice "$_fdir" || { row todo faces "could not write $_fdir -- spark-shell on again"; return 0; }
+        done
+        ok faces "Monaspace Argon, Xenon, Radon and Krypton are in $(dirname "$(face_dir argon)")"; return 0; fi
     [ "$NEON_URL" != none ] || { skip faces "no release to fetch them from (SPARK_SHELL_FONT_URL=none): theme face takes neon alone"; return 0; }
     command -v curl >/dev/null 2>&1 || { row todo faces "curl is not installed, so Monaspace Argon, Xenon, Radon and Krypton cannot be fetched -- spark-shell on desktop installs curl"; return 0; }
     need faces "put Monaspace Argon, Xenon, Radon and Krypton, four styles each, in $(dirname "$(face_dir argon)"), from the zip the font row checks" || return 0
@@ -288,6 +297,7 @@ faces_install() {   # the faces row of `on`
     faces_unzip "$_nz" "$_fd" || { row todo faces "could not open the faces in the zip (python3 or unzip): nothing installed"; acting=0; return 0; }
     for _fo in $FACES_OTHER; do
         _fdir=$(face_dir "$_fo"); mkdir -p "$_fdir"
+        font_notice "$_fdir" || { row todo faces "could not write $_fdir -- spark-shell on again"; acting=0; return 0; }
         for _s in $NEON_STYLES; do
             _ff=$(face_file "$_fo" "$_s")
             cp "$_fd/$_ff" "$_fdir/$_ff.new" && chmod 0644 "$_fdir/$_ff.new" && mv -f "$_fdir/$_ff.new" "$_fdir/$_ff" || { row todo faces "could not write $_fdir -- spark-shell on again"; acting=0; return 0; }
