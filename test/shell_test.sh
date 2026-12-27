@@ -3486,6 +3486,9 @@ out=$(export SPARK_SHELL_UPDATING=1; LPB on terminal --yes)
     && ok "second_account_update_leaves_the_boot_palette: B's update writes its own console files, leaves /etc/rc.local and the consoles' colors, runs no setvtrgb, says no row" || bad "second_account_update_leaves_the_boot_palette" "$out log: $(cat "$H/log") before: $(cat "$H/rc.local.a") after: $(cat "$H/root/etc/rc.local")"
 out=$(LPB check); printf '%s\n' "$out" | grep -q '^ok     theme        other:' \
     && ok "second_account_check_theme_has_no_fail: B's check does not fail A's palette at boot" || bad "second_account_check_theme_has_no_fail" "$(printf '%s\n' "$out" | grep theme)"
+out=$(LPB off)
+[ ! -e "$HB/.config/spark-shell/console-colors.rgb" ] && cmp -s "$H/root/etc/rc.local" "$H/rc.local.a" && cmp -s "$H/root/sys/module/vt/parameters/default_red" "$H/red.a" && ! grep -q setvtrgb "$H/log" \
+    && ok "off keeps the boot colors set by another account" || bad "second account off palette" "$out $(cat "$H/log")"
 cp "$H/rc.local.orig" "$H/root/etc/rc.local"; echo 0 > "$H/root/sys/module/vt/parameters/default_red"; : > "$H/log"
 out=$(export SPARK_SHELL_UPDATING=1; L on terminal --yes 2>&1 || :)
 grep -q "^\[ -f '$HOME/.config/spark-shell/console-colors.rgb' \] && setvtrgb '$HOME/.config/spark-shell/console-colors.rgb' #spark-shell-palette#\$" "$H/root/etc/rc.local" \
@@ -4026,13 +4029,133 @@ screen_fixture; mkdir -p "$H/root/proc"; echo 'BOOT_IMAGE=/vmlinuz ro quiet cons
 out=$(L quiet boot on --yes 2>&1 || :); alone "$out" 'a serial console is named' && ok "a_serial_console_is_left_alone (the kernel line): one row" || bad "serial kernel line" "$out"
 screen_fixture; mkdir -p "$H/root/etc/systemd/system/getty.target.wants"; ln -s /lib/systemd/system/serial-getty@.service "$H/root/etc/systemd/system/getty.target.wants/serial-getty@ttyS0.service"
 out=$(L quiet boot on --yes 2>&1 || :); alone "$out" 'a serial console is named' && ok "a_serial_console_is_left_alone (a login on a serial line): one row" || bad "serial login" "$out"
-# a serial console added after on: check's row says it no longer fits; on again takes the screen out and keeps the plain form
-screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :; printf 'GRUB_TERMINAL="console serial"\n' >> "$H/root/etc/default/grub"
-[ "$(qrow)" = "FAIL   quiet        login loud, boot quiet, the boot screen no longer fits: left alone, a serial console is named -- spark-shell quiet boot on again, or off" ] \
-    && ok "check_row_serial_added_since: one row, on again or off" || bad "check_row_serial_added_since" "$(qrow)"
+# A serial console added after on: neither on nor a typed quiet boot on may remove an installed screen on refusal.
+screen_snapshot() { root_sums; boot_sums "$H/root/boot/grub/grub.cfg" "$H/root/boot/initrd.img-$(uname -r)"; }
+for _verb in on 'quiet boot on'; do
+    screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :; printf 'GRUB_TERMINAL="console serial"\n' >> "$H/root/etc/default/grub"
+    if [ "$_verb" = on ]; then
+        [ "$(qrow)" = "FAIL   quiet        login loud, boot quiet, the boot screen no longer fits: left alone, a serial console is named -- spark-shell quiet boot off" ] \
+            && ok "check with a serial console added names quiet boot off alone" || bad "check_row_serial_added_since" "$(qrow)"
+    fi
+    _was=$(screen_snapshot) || exit 1; : > "$H/log"
+    if [ "$_verb" = on ]; then out=$(L on --yes 2>&1 || :); else out=$(L quiet boot on --yes 2>&1 || :); fi
+    [ -d "$sd" ] && [ "$_was" = "$(screen_snapshot)" ] && [ -z "$(rebuilds)" ] && grep -qx BOOT_SCREEN=yes "$HOME/.config/spark-shell/config" \
+        && printf '%s\n' "$out" | grep -qx 'skip   quiet        boot screen: left alone, a serial console is named' \
+        && left_row "$out" off && ! printf '%s\n' "$out" | grep -q 'no boot screen' \
+        && ok "$_verb keeps the boot screen when a serial console is added" || bad "$_verb with serial" "$out $(rebuilds)"
+done
+# An explicit screen choice and a quiet boot turned off in the config disagree. Only the named off removes the screen.
+sed -i.bak 's/^QUIET_BOOT=yes$/QUIET_BOOT=no/' "$HOME/.config/spark-shell/config"
+: > "$H/log"; out=$(L on --yes 2>&1 || :); _q=$(qrow)
+[ "$_was" = "$(screen_snapshot)" ] && [ -z "$(rebuilds)" ] && left_row "$out" off && printf '%s\n' "$_q" | grep -q '^FAIL .* -- spark-shell quiet boot off$' \
+    && ok "QUIET_BOOT=no keeps a screen set to yes until an explicit choice" || bad "conflicting boot choices" "$out $_q"
+L quiet boot off >/dev/null 2>&1 || :
+[ ! -e "$sd" ] && [ ! -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] && grep -qx 'Theme=bgrt' "$H/root/etc/plymouth/plymouthd.conf" && grep -qx "update-initramfs -u -k $(uname -r)" "$H/log" \
+    && ok "quiet boot off still restores the old theme with a serial console" || bad "serial off" "$(cat "$H/log")"
+# The second account cannot roll back another account's theme. A partial screen must survive a failed refresh.
+screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :
+HB=$H/second; mkdir -p "$HB/.config/spark-shell"; echo QUIET_BOOT=yes > "$HB/.config/spark-shell/config"
+printf 'old picture\n' > "$sd/bullet.png"; : > "$H/fail-image"; _was=$(screen_snapshot) || exit 1; : > "$H/log"
+out=$(LPB on --yes)
+[ -x "$H/root/etc/grub.d/99_spark_shell_quiet" ] && [ "$_was" = "$(screen_snapshot)" ] && [ -z "$(rebuilds)" ] && left_row "$out" on \
+    && ! grep -q '^BOOT_SCREEN=' "$HB/.config/spark-shell/config" \
+    && ok "a failed refresh in a second account leaves every boot file intact" || bad "shared screen refresh" "$out $(rebuilds)"
+echo 'BOOT_SCREEN=' >> "$HB/.config/spark-shell/config"; out=$(LPB on --yes)
+[ "$_was" = "$(screen_snapshot)" ] && [ -z "$(rebuilds)" ] && left_row "$out" on \
+    && ok "an empty boot screen setting does not request removal" || bad "empty screen choice" "$out"
+# The account that chose the screen can repair it, and a typed on is also a choice.
+for _verb in on 'quiet boot on'; do
+    screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :
+    printf 'damaged\n' > "$sd/bullet.png"; : > "$H/log"
+    if [ "$_verb" = on ]; then out=$(L on --yes 2>&1 || :)
+    else sed -i.bak '/^BOOT_SCREEN=/d' "$HOME/.config/spark-shell/config"; out=$(L quiet boot on --yes 2>&1 || :); fi
+    cmp -s "$REPO/asset/boot/bullet.png" "$sd/bullet.png" && grep -qx BOOT_SCREEN=yes "$HOME/.config/spark-shell/config" \
+        && grep -qx 'update-initramfs -u' "$H/log" && grep -qx update-grub "$H/log" && qrow | grep -q '^ok .*the boot screen' \
+        && ok "$_verb repairs a damaged picture and the boot screen passes check" || bad "$_verb picture" "$out $(rebuilds)"
+done
+screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :
+echo image > "$HOME/.local/state/spark-shell/boot-rebuild"; : > "$H/log"; out=$(L on --yes 2>&1 || :)
+grep -qx 'update-initramfs -u' "$H/log" && [ ! -e "$HOME/.local/state/spark-shell/boot-rebuild" ] && qrow | grep -q '^ok .*the boot screen' \
+    && ok "on retries a pending image rebuild for the account that chose the screen" || bad "pending screen" "$out $(rebuilds)"
+# An older release's GRUB script has different words. Only the choosing account renews it.
+screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :
+_gscript=$H/root/etc/grub.d/99_spark_shell_quiet; cp "$_gscript" "$H/current"
+printf '# previous release\n' >> "$_gscript"; _was=$(screen_snapshot) || exit 1; : > "$H/log"
+HB=$H/second; mkdir -p "$HB/.config/spark-shell"; echo QUIET_BOOT=yes > "$HB/.config/spark-shell/config"; out=$(LPB on --yes)
+[ "$_was" = "$(screen_snapshot)" ] && [ -z "$(rebuilds)" ] && ! grep -q '^BOOT_SCREEN=' "$HB/.config/spark-shell/config" \
+    && ok "an account without a screen choice leaves older boot files untouched" || bad "unasked renewal" "$out $(rebuilds)"
+out=$(L on --yes 2>&1 || :)
+cmp -s "$H/current" "$_gscript" && grep -qx update-grub "$H/log" && qrow | grep -q '^ok .*the boot screen' \
+    && ok "on renews an older boot file for the account that chose the screen" || bad "old screen" "$out $(rebuilds)"
+# A failed repair keeps the installed files and the yes choice. The next run can retry.
+for _verb in on 'quiet boot on'; do
+    screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :
+    printf 'old picture\n' > "$sd/bullet.png"; _was=$(screen_snapshot) || exit 1; : > "$H/log"
+    if [ "$_verb" = on ]; then : > "$H/fail-image"; out=$(L on --yes 2>&1 || :); _tried='update-initramfs -u'
+    else echo bgrt > "$H/readback"; out=$(L quiet boot on --yes 2>&1 || :); _tried=''; fi
+    [ -x "$H/root/etc/grub.d/99_spark_shell_quiet" ] && [ "$_was" = "$(screen_snapshot)" ] && [ "$(rebuilds)" = "$_tried" ] \
+        && grep -qx BOOT_SCREEN=yes "$HOME/.config/spark-shell/config" && left_row "$out" on \
+        && grep -qx QUIET_BOOT=yes "$HOME/.config/spark-shell/config" && grep -qx image "$HOME/.local/state/spark-shell/boot-rebuild" \
+        && ok "$_verb keeps the existing screen and yes choice after a failed repair" || bad "$_verb repair" "$out $(rebuilds)"
+done
+# With an intact screen only the old timeout needs a rebuild. If that fails, the old lines and screen stay.
+screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :
+d=$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg
+sed 's/^GRUB_TIMEOUT=2$/GRUB_TIMEOUT=0/' "$d" > "$H/dropin.old"; cp "$H/dropin.old" "$d"
+_was=$(screen_snapshot) || exit 1; : > "$H/log"; : > "$H/fail"; out=$(L quiet boot on --yes 2>&1 || :)
+[ "$(rebuilds)" = update-grub ] && [ "$_was" = "$(screen_snapshot)" ] && grep -qx BOOT_SCREEN=yes "$HOME/.config/spark-shell/config" \
+    && grep -qx grub "$HOME/.local/state/spark-shell/boot-rebuild" && left_row "$out" on \
+    && ok "a failed GRUB refresh keeps the old lines, the screen and BOOT_SCREEN=yes" || bad "screen on a failed GRUB refresh" "$out $(rebuilds)"
+# This time update-grub writes a broken menu and exits successfully. The old menu must survive validation and let a retry work.
+rm -f "$H/fail"; : > "$H/twice"; : > "$H/log"; out=$(L quiet boot on --yes 2>&1 || :)
+_after=$(screen_snapshot) || exit 1; _runs=$(rebuilds); _pending=0
+grep -qx grub "$HOME/.local/state/spark-shell/boot-rebuild" && grep -qx BOOT_SCREEN=yes "$HOME/.config/spark-shell/config" && _pending=1
+rm -f "$H/twice"; : > "$H/log"; L quiet boot on --yes >/dev/null 2>&1 || :
+[ "$_runs" = update-grub ] && [ "$_was" = "$_after" ] && [ "$_pending" = 1 ] && left_row "$out" on \
+    && [ "$(rebuilds)" = update-grub ] && grep -qx 'GRUB_TIMEOUT=2' "$d" && [ ! -e "$HOME/.local/state/spark-shell/boot-rebuild" ] \
+    && [ ! -e "$H/root/boot/grub/grub.cfg.spark-shell-keep" ] \
+    && grep -qx BOOT_SCREEN=yes "$HOME/.config/spark-shell/config" && [ "$(grep -c '^### BEGIN /etc/grub.d/99_spark_shell_quiet ###' "$H/root/boot/grub/grub.cfg")" = 1 ] \
+    && ok "a duplicate GRUB section restores the previous menu and the next on succeeds" || bad "screen after a bad GRUB menu" "$out $_runs $(rebuilds)"
+# Power cut after writing a bad menu, before putting the good one back.
+_menu=$H/root/boot/grub/grub.cfg; _keep=$_menu.spark-shell-keep
+mkdir -m 0700 "$_keep"; cp -p "$_menu" "$_keep/grub.cfg"; cp "$_menu" "$H/good"
+_copies=$H/root/etc/.spark-shell-boot-keep; mkdir -m 0700 "$_copies"; cp "$sd/bullet.png" "$_copies/screen.5"
+echo broken > "$_menu"; echo grub > "$HOME/.local/state/spark-shell/boot-rebuild"; : > "$H/log"
 out=$(L quiet boot on --yes 2>&1 || :)
-[ ! -e "$sd" ] && [ -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] && grep -qx 'Theme=bgrt' "$H/root/etc/plymouth/plymouthd.conf" && grep -qx "update-initramfs -u -k $(uname -r)" "$H/log" \
-    && ok "boot screen: on again with a serial console added takes the screen out, the plain quiet boot stays" || bad "serial added on again" "$out"
+cmp -s "$H/good" "$_menu" && [ ! -e "$_keep" ] && [ ! -e "$_copies" ] && [ "$(rebuilds)" = update-grub ] && [ ! -e "$HOME/.local/state/spark-shell/boot-rebuild" ] \
+    && ok "quiet boot on recovers the kept GRUB menu after an interrupted refresh" || bad "interrupted menu" "$out $(rebuilds)"
+# A first setup stopped during the image rebuild. The distro menu is still the one to keep until ours passes.
+screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :
+_menu=$H/root/boot/grub/grub.cfg; _pending=$HOME/.local/state/spark-shell/boot-rebuild
+echo 'linux /vmlinuz' > "$_menu"; cp "$_menu" "$H/original"; printf 'image\ngrub\n' > "$_pending"
+: > "$H/twice"; : > "$H/log"; out=$(L on --yes 2>&1 || :)
+cmp -s "$H/original" "$_menu" && grep -qx update-grub "$H/log" && grep -qx grub "$_pending" && left_row "$out" on \
+    && ok "a failed retry keeps the previous GRUB menu without a boot screen section" || bad "previous menu" "$out $(rebuilds)"
+rm -f "$H/twice"; : > "$H/log"; out=$(L on --yes 2>&1 || :)
+grep -qx 'update-initramfs -u' "$H/log" && grep -qx update-grub "$H/log" && grep -q '99_spark_shell_quiet' "$_menu" \
+    && [ ! -e "$_pending" ] && qrow | grep -q '^ok .*the boot screen' \
+    && ok "on finishes a first boot screen setup interrupted before the menu rebuild" || bad "interrupted setup" "$out $(rebuilds)"
+# A kernel update rebuilt the menu while our script was gone.
+screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :
+_menu=$H/root/boot/grub/grub.cfg; _script=$H/root/etc/grub.d/99_spark_shell_quiet
+rm -f "$_script"; "$H/lx/update-grub"; : > "$H/log"; out=$(L quiet boot on --yes 2>&1 || :)
+[ -x "$_script" ] && grep -q '99_spark_shell_quiet' "$_menu" && grep -qx update-grub "$H/log" && qrow | grep -q '^ok .*the boot screen' \
+    && ok "quiet boot on restores a missing GRUB script and its missing menu section" || bad "missing script and section" "$out $(rebuilds)"
+rm -f "$_menu"; echo grub > "$HOME/.local/state/spark-shell/boot-rebuild"; : > "$H/log"; out=$(L quiet boot on --yes 2>&1 || :)
+grep -q '99_spark_shell_quiet' "$_menu" && grep -qx update-grub "$H/log" && [ ! -e "$HOME/.local/state/spark-shell/boot-rebuild" ] \
+    && ok "quiet boot on completes a pending rebuild with no previous menu" || bad "absent menu" "$out $(rebuilds)"
+# Observe both pending marks at the last readback, on first install and renewal.
+screen_fixture; _pending=$HOME/.local/state/spark-shell/boot-rebuild
+printf '#!/bin/sh\ngrep -qx image "%s" && grep -qx grub "%s" && echo pending >> "%s/checks"\nexit 0\n' "$_pending" "$_pending" "$H" > "$H/lx/grub-script-check"
+L quiet boot on --yes >/dev/null 2>&1 || :; echo image > "$_pending"; out=$(L quiet boot on --yes 2>&1 || :)
+[ "$(grep -c '^pending$' "$H/checks" 2>/dev/null || :)" = 2 ] && [ ! -e "$_pending" ] && qrow | grep -q '^ok .*the boot screen' \
+    && ok "the image and GRUB stay pending until the new menu passes its check" || bad "early completion" "$out"
+# Like a vfat ESP, /boot cannot preserve the modes of files from /etc or /usr.
+screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :
+printf '#!/bin/sh\nif [ "$1" = -p ]; then case $3 in %s/root/boot/*) exit 1 ;; esac; fi\nexec /bin/cp "$@"\n' "$H" > "$H/lx/cp"; chmod +x "$H/lx/cp"
+printf 'old picture\n' > "$sd/bullet.png"; : > "$H/log"; out=$(L quiet boot on --yes 2>&1 || :)
+cmp -s "$REPO/asset/boot/bullet.png" "$sd/bullet.png" && grep -qx update-grub "$H/log" && [ ! -e "$H/root/etc/.spark-shell-boot-keep" ] \
+    && qrow | grep -q '^ok .*the boot screen' && ok "quiet boot on renews the screen when /boot cannot preserve file modes" || bad "vfat boot" "$out $(rebuilds)"
 # not whole, and still there with BOOT_SCREEN=no
 screen_fixture; L quiet boot on --yes >/dev/null 2>&1 || :; rm -f "$sd/bullet.png"
 [ "$(qrow)" = "FAIL   quiet        login loud, boot quiet, the boot screen not whole -- spark-shell on (sudo once)" ] && ok "check_row_not_whole: a picture gone" || bad "check_row_not_whole" "$(qrow)"
@@ -4376,6 +4499,16 @@ out=$(L quiet boot on --yes 2>&1 || :)
 : > "$H/log"; L quiet boot off >/dev/null 2>&1 || :
 alt_back auto && ! grep -q -- '--set' "$H/log" && [ "$(grep -n 'update-alternatives --remove\|update-initramfs' "$H/log" | head -1 | cut -d: -f2-)" = "update-alternatives --remove default.plymouth $ours" ] \
     && ok "default_plymouth_off_from_auto: ours removed before the image's rebuild, auto again, no --set" || bad "default.plymouth off auto" "$(cat "$H/log" "$H/alt.mode" "$H/alt.list")"
+# The first account still remembers Ubuntu's old theme after the second removes the screen.
+alt_fixture; L quiet boot on --yes >/dev/null 2>&1 || :
+HB=$H/second; mkdir -p "$HB/.config/spark-shell"; printf 'QUIET_BOOT=yes\nBOOT_SCREEN=no\n' > "$HB/.config/spark-shell/config"
+out=$(LPB on --yes); _removed=0
+[ ! -e "$sd" ] && [ ! -e "$H/root/etc/grub.d/99_spark_shell_quiet" ] && [ -s "$arec" ] && cmp -s "$H/alt.list" "$H/alt.list0" && _removed=1
+_q0=$(qrow); out2=$(L on --yes 2>&1 || :); _q1=$(qrow)
+[ "$_removed" = 1 ] && printf '%s\n' "$_q0" | grep -q '^FAIL .*the boot screen not whole -- spark-shell on (sudo once)$' \
+    && [ -f "$ours" ] && [ "$(cat "$H/alt.mode")" = "manual $ours" ] && grep -qx BOOT_SCREEN=yes "$HOME/.config/spark-shell/config" \
+    && printf '%s\n' "$_q1" | grep -q '^ok .*the boot screen' \
+    && ok "on restores Ubuntu's boot screen after another account removes it" || bad "Ubuntu screen recovery" "$out $_q0 $out2 $_q1"
 alt_fixture 'manual /usr/share/plymouth/themes/spinner/spinner.plymouth'; L quiet boot on --yes >/dev/null 2>&1 || :; L quiet boot off >/dev/null 2>&1 || :
 alt_back 'manual /usr/share/plymouth/themes/spinner/spinner.plymouth' && grep -qx 'update-alternatives --set default.plymouth /usr/share/plymouth/themes/spinner/spinner.plymouth' "$H/log" \
     && ok "default_plymouth_off_from_a_manual_choice: the person's spinner set again, then ours removed" || bad "default.plymouth off manual" "$(cat "$H/log" "$H/alt.mode")"
@@ -4623,6 +4756,12 @@ out=$(L quiet boot on --yes 2>&1 || :)
     && grep -qx "grub2-mkconfig --no-grubenv-update -o $H/root/boot/grub2/grub.cfg" "$H/log" && grep -qx "dracut -f $H/root/boot/initramfs-$_kv.img $_kv" "$H/log" \
     && [ -x "$H/root/etc/grub.d/99_spark_shell_quiet" ] && ! grep -q color "$H/root/etc/grub.d/99_spark_shell_quiet" && [ "$(qrow)" = "ok     quiet        login loud, boot quiet, the boot screen" ] \
     && ok "boot_screen_on (Fedora, grubby): only words whose name no entry has (the person's loglevel=7 and Fedora's quiet kept), recorded first, no line in /etc/default/grub, grub2-mkconfig --no-grubenv-update, dracut by the image's name" || bad "boot screen on (Fedora)" "$out $(cat "$H/log") $(cat "$H/root/boot/loader/entries/b.conf")"
+# Fedora's record names only the words this account added. With all the words in place, B adds none.
+HB=$H/second; mkdir -p "$HB/.config/spark-shell"; echo QUIET_BOOT=yes > "$HB/.config/spark-shell/config"
+_fbefore=$(root_sums); : > "$H/log"; out=$(LPB on --yes); _fq=$(LPB check)
+[ -z "$(tools_run)" ] && [ "$_fbefore" = "$(root_sums)" ] && ! grep -q '^BOOT_SCREEN=' "$HB/.config/spark-shell/config" \
+    && printf '%s\n' "$_fq" | grep -q '^ok .*quiet .*boot quiet, the boot screen' \
+    && ok "on in a second account keeps Fedora's boot screen without rebuilding" || bad "Fedora second account" "$out $(tools_run) $(printf '%s\n' "$_fq" | grep quiet)"
 : > "$H/log"; L quiet boot off >/dev/null 2>&1 || :
 [ "$(root_sums)" = "$_b0" ] && [ ! -e "$H/root/etc/kernel/cmdline" ] && [ ! -e "$kw" ] && grep -qx 'grubby --update-kernel=ALL --remove-args=splash systemd.show_status=false udev.log_level=3 fbcon=nodefer' "$H/log" \
     && grep -q 'rhgb quiet loglevel=7$' "$H/root/boot/loader/entries/b.conf" && [ ! -e "$sd" ] \
@@ -14673,6 +14812,46 @@ login screen: removed' ] && [ -z "$_lrg" ] && printf '%s\n' "$_lrd" | grep -qxF 
     case $_qb in "ok     quiet        "*", the boot screen") ok "second_account_quiet_boot_yes_never_chose_screen: B with QUIET_BOOT=yes and no BOOT_SCREEN is ok, the boot screen named" ;; *) bad "second_account_quiet_boot_yes" "$_qb" ;; esac
     printf 'BOOT_SCREEN=no\n' >> "$HB/.config/spark-shell/config"; _qb=$(quiet_row "$(LB check)")
     case $_qb in "FAIL   quiet        "*"the boot screen still on (BOOT_SCREEN=no) -- spark-shell on (sudo once)") ok "second_account_chose_no_screen_fails: B who chose BOOT_SCREEN=no fails while the boot screen is on" ;; *) bad "second_account_chose_no_screen" "$_qb" ;; esac
+    # A new account: on --yes takes quiet boot by default, without choosing a boot screen.
+    HB=$H/new; mkdir -p "$HB/.local/share"; cp -R "$H/b/bin" "$HB/"; cp -R "$H/b/.local/share/spark-shell" "$HB/.local/share/"
+    bc=$HB/.config/spark-shell/config
+    bg=$H/root/etc/grub.d/99_spark_shell_quiet
+    bt=$H/root/usr/share/plymouth/themes/spark-shell-quiet
+    shared_sums() { bs_sums | grep -E ' (boot/|etc/(default/grub|grub.d/|initramfs-tools/|plymouth/|systemd/system/plymouth-quit.service.d/)|usr/share/plymouth/)' || :; }
+    mkdir -p "$H/sys/class/drm/card0-HDMI-A-1"; echo connected > "$H/sys/class/drm/card0-HDMI-A-1/status"
+    "$H/lx/update-grub"
+    _before=$(shared_sums); : > "$H/log"; out=$(SPARK_SHELL_SYS=$H/sys LB on --yes)
+    _qa=$(quiet_row "$(LC check 2>&1 || :)"); _qb=$(quiet_row "$(LB check)")
+    [ -s "$bg" ] && [ -d "$bt" ] && ! grep -Eq '^(update-grub|update-initramfs)' "$H/log" \
+        && grep -qx QUIET_BOOT=yes "$bc" && grep -qx QUIET_LOGIN=yes "$bc" && ! grep -q '^BOOT_SCREEN=' "$bc" && [ "$_before" = "$(shared_sums)" ] \
+        && printf '%s\n' "$_qa" | grep -q '^ok .*the boot screen' && printf '%s\n' "$_qb" | grep -q '^ok .*the boot screen' \
+        && ok "a second account's first on keeps every boot file and both quiet checks pass" || bad "first on" "$out $_qa $_qb $(cat "$bc") $(shared_sums)"
+    grep -qx QUIET_BOOT=yes "$bc" && ! printf '%s\n' "$out" | grep -q 'no boot screen' \
+        && ok "on never says no boot screen while the screen is set" || bad "first on quiet row" "$out"
+    # An older config with quiet boot but no screen choice keeps the installed screen current.
+    rm -f "$bg"; out=$(LB on desktop --yes)
+    [ "$_before" = "$(shared_sums)" ] && ! grep -q '^BOOT_SCREEN=' "$bc" \
+        && ok "on desktop mends a missing boot file without choosing a screen" || bad "shared screen repair" "$out"
+    _had=$(shared_sums); printf 'BOOT_SCREEN=no\n' >> "$bc"; out=$(LB on --yes)
+    [ "$_before" = "$_had" ] && [ ! -e "$bg" ] && [ ! -e "$bt" ] && [ -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] \
+        && ok "the second account can remove the screen with BOOT_SCREEN=no" || bad "explicit no" "$out"
+    _qa=$(quiet_row "$(LC check 2>&1 || :)"); out=$(LC on --yes 2>&1 || :)
+    _after=$(quiet_row "$(LC check 2>&1 || :)"); _fixed=$(shared_sums)
+    b_never; echo QUIET_BOOT=yes >> "$bc"; out2=$(export SPARK_SHELL_UPDATING=1; LB on terminal --yes)
+    printf '%s\n' "$_qa" | grep -q '^FAIL .*the boot screen not whole -- spark-shell on (sudo once)' && printf '%s\n' "$_after" | grep -q '^ok .*the boot screen' \
+        && [ "$_fixed" = "$(shared_sums)" ] && ! printf '%s\n' "$out2" | grep -q '^todo .*quiet .*boot:' \
+        && ok "the first account's on restores the screen and update keeps it" || bad "owner repair" "$_qa $out $_after $out2"
+    out=$(LB on login --yes); _had=$(shared_sums)
+    out3=$(LB off); _qb=$(quiet_row "$(LB check)")
+    [ "$_fixed" = "$(shared_sums)" ] && ! grep -q '^BOOT_SCREEN=' "$bc" && printf '%s\n' "$_qb" | grep -q '^ok .*the boot screen' \
+        && ok "off in the second account leaves the boot screen in place" || bad "second account off screen" "$out3 $_qb"
+    out2=$(LB quiet boot off)
+    [ "$_fixed" = "$_had" ] && [ ! -e "$bg" ] && [ ! -e "$bt" ] && [ ! -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] \
+        && ok "on login keeps the screen until quiet boot off" || bad "typed boot off" "$out $out2"
+    HB=$H/b
+    # Back to the plain quiet boot for the login and off cases below.
+    sed -i.bak '/^BOOT_SCREEN=/d' "$HOME/.config/spark-shell/config"
+    LC on --yes >/dev/null 2>&1 || :
     b_never
     out=$(LB on login --yes)
     all_on && grep -q '^LOGIN=yes$' "$HB/.config/spark-shell/config" && ok "second_account_on_login_keeps_the_look: B's on login on A's login screen keeps A's font, text size, screens and record" || bad "second_account_on_login_keeps_the_look" "$out $(all_said)"
@@ -17367,12 +17546,14 @@ SUDO
     cat > "$_ub/mv" <<'MOVE'
 #!/bin/sh
 for last do :; done
+if [ -f "$HOME/unmoved" ] && [ "$last" = "$XDG_DATA_HOME/spark-shell/spark-bar" ]; then exit 0; fi
 if [ -f "$HOME/full" ] && [ "$last" = "$XDG_DATA_HOME/spark-shell/spark-bar" ]; then
     rm "$HOME/full"
     [ ! -f "$HOME/interrupt" ] || kill -INT "$PPID"
     exit 1
 fi
 case $2 in *.old)
+    if [ -f "$HOME/restore-unmoved" ]; then exit 0; fi
     if [ -f "$HOME/restore-fails" ]; then rm "$HOME/restore-fails"; exit 1; fi
     if [ -f "$HOME/interrupt" ]; then rm "$HOME/interrupt"; kill -INT "$PPID"; fi ;;
 esac
@@ -17455,6 +17636,13 @@ SWAY
     use_old; touch "$HOME/full"; urun on
     [ "$_uh" = "$_uo" ] && ucheck v8.1 && printf '%s\n' "$out" | grep -q 'this clone stays as it is' && printf '%s\n' "$out" | grep -Fq 'Continue?' \
         && ok "on: setup continues after restoring the old release" || bad "on after rollback" "$rc $_uh $out"
+    use_old; touch "$HOME/full" "$HOME/restore-unmoved"; urun update; rm "$HOME/restore-unmoved"
+    _ukept=''
+    for _us in "$_ud"/.update.*/spark-dialog.old; do
+        if cmp -s "$_us" "$_up/v8.1/spark-dialog-x86_64-linux-gnu"; then _ukept=${_us%/*}; fi
+    done
+    [ "$rc" != 0 ] && [ "$_uh" = "$_uo" ] && [ -n "$_ukept" ] && printf '%s\n' "$out" | grep -Fq "$_ukept" \
+        && ok "update: a restore that reports success but leaves the new program keeps the backup" || bad "update restore unchanged" "$rc $out"
     use_old; touch "$HOME/full" "$HOME/restore-fails"; urun on
     [ "$rc" != 0 ] && [ "$_uh" = "$_uo" ] && [ ! -e "$HOME/restore-fails" ] && ! printf '%s\n' "$out" | grep -Eq 'Continue|this clone stays' \
         && ok "on: stop if a program could not be restored" || bad "on failed program restore" "$rc $_uh $out"
@@ -17501,13 +17689,99 @@ SWAY
             && printf '%s\n' "$out" | grep -q '^todo .*quiet.*administrator.*sudo' && grep -qx welcome "$H/root/etc/motd" \
             && ok "update: $_label leaves the package to an administrator" || bad "update $_case" "$rc $_count $_uh $out"
     done
+    # The primary link still belongs to this clone. An update's on leaves any existing profile of the person's alone.
+    printf 'personal profile\n' > "$_up/profile"
+    for _ukind in file link; do
+        use_old; rm -f "$HOME/.bash_profile" "$HOME/.bash_profile.bak"
+        if [ "$_ukind" = file ]; then cp "$_up/profile" "$HOME/.bash_profile"; else ln -s "$_up/profile" "$HOME/.bash_profile"; fi
+        urun SPARK_SHELL_ROOT_NONE=1 update
+        [ "$rc" = 0 ] && [ "$_uh" = "$_ux" ] && ucheck v8.2 && [ "$(readlink "$HOME/.bashrc")" = "$_uc/template/linux/.bashrc" ] \
+            && cmp -s "$HOME/.bash_profile" "$_up/profile" \
+            && [ ! -e "$HOME/.bash_profile.bak" ] && [ ! -L "$HOME/.bash_profile.bak" ] \
+            && { if [ "$_ukind" = file ]; then [ ! -L "$HOME/.bash_profile" ]; else [ "$(readlink "$HOME/.bash_profile")" = "$_up/profile" ]; fi; } \
+            && ok "update: the startup link stays and a personal profile $_ukind is left alone" || bad "update profile $_ukind" "$rc $out"
+    done
     # A configured desktop with its packages already present accepts the setup screen.
     use_old; _tty=1; _answer=y
-    rm "$HOME/.bash_profile" "$_up/v8.2/spark-bar-x86_64-linux-gnu"
+    rm "$HOME/.bash_profile"; mv "$_up/v8.2/spark-bar-x86_64-linux-gnu" "$_up/bar"
     printf '#!/bin/sh\necho "install ok installed"\n' > "$_ub/dpkg-query"
     urun SPARK_SHELL_ROOT_NONE=1 on
     [ "$rc" = 0 ] && [ "$_uh" = "$_uo" ] && ucheck v8.1 && [ -L "$HOME/.bash_profile" ] && printf '%s\n' "$out" | grep -q 'this clone stays as it is' \
         && ok "on: a failed download still sets up the current release" || bad "on failed download" "$rc $_uh $out"
+    # An installer replaced the startup link. Nothing else in this account needs setting up again.
+    mv "$_up/bar" "$_up/v8.2/spark-bar-x86_64-linux-gnu"
+    use_old; rm "$HOME/.bashrc"
+    printf 'my startup file\nno final newline' > "$HOME/.bashrc"; cp "$HOME/.bashrc" "$_up/plain"
+    uplain() { [ ! -L "$HOME/.bashrc" ] && cmp -s "$_up/plain" "$HOME/.bashrc" && [ ! -e "$HOME/.bashrc.bak" ] && [ ! -L "$HOME/.bashrc.bak" ] && [ ! -s "$HOME/sudo.calls" ]; }
+    _ucfg=$XDG_CONFIG_HOME/spark-shell/config
+    cp "$_ucfg" "$_up/before-dry"
+    urun update --dry-run
+    _udry=1
+    if [ "$rc" = 0 ] && [ "$_uh" = "$_uo" ] && git -C "$_uc" diff --quiet HEAD && ucheck v8.1 && uplain \
+        && cmp -s "$_up/before-dry" "$_ucfg" && [ "$(readlink "$HOME/.bash_profile")" = "$_uc/template/linux/.bash_profile" ]; then _udry=0; fi
+    cp "$_ud/spark-dialog" "$HOME/running"; uwindow fresh
+    urun SWAYSOCK=fixture update
+    _um=$rc; _umout=$out; _umplain=0; uplain || _umplain=1
+    urun WAYLAND_DISPLAY=fixture desktop home
+    [ "$_udry:$_um:$_umplain:$rc" = 0:0:0:0 ] && [ "$_uh" = "$_ux" ] && ucheck v8.2 && uplain && printf '%s\n' "$out" | grep -qx 'dialog v8.2' \
+        && ok "update: a replaced startup file stays and home opens the new build" || bad "update plain startup" "$_um $_umout $rc $out"
+    rm -f "$HOME/window"
+    use_old; git -C "$_uc" checkout -q --detach "$_ux"; rm "$_ud/spark-bar"
+    urun update
+    [ "$rc" = 0 ] && ucheck v8.2 && uplain && uhome \
+        && ok "update: a plain startup file allows repair at the newest release" || bad "update plain repair" "$rc $out"
+    for _un in dialog bar wallpaper winpad guard; do rm -f "$_ud/spark-$_un"; done
+    urun update
+    [ "$rc" = 0 ] && ucheck v8.2 && uplain && uhome \
+        && ok "update: the chosen desktop gets its programs even when all are missing" || bad "update all missing" "$rc $out"
+    use_old; git -C "$_uc" checkout -q --detach "$_ux"; mv "$_up/v8.2/spark-bar-x86_64-linux-gnu" "$_up/bar"
+    urun update
+    [ "$rc" != 0 ] && ucheck v8.1 && uplain && printf '%s\n' "$out" | grep -q '^todo .*spark-bar.* -- spark-shell update$' && ! printf '%s\n' "$out" | grep -q 'newest release' \
+        && ok "update: a failed repair names the program and the command to try again" || bad "update plain failure" "$rc $out"
+    mv "$_up/bar" "$_up/v8.2/spark-bar-x86_64-linux-gnu"
+    touch "$HOME/unmoved"; urun update; rm "$HOME/unmoved"
+    [ "$rc" != 0 ] && ucheck v8.1 && uplain && printf '%s\n' "$out" | grep -q '^todo .*spark-bar.* -- spark-shell update$' \
+        && ok "update: a program still old after a reported write fails the repair" || bad "update plain write" "$rc $out"
+    # No release programs are supplied for this processor. The terminal setup still runs with our link.
+    mv "$_ub/uname" "$_up/uname"
+    printf '#!/bin/sh\ncase $1 in -m) echo aarch64 ;; *) exec "%s" "$@" ;; esac\n' "$_up/uname" > "$_ub/uname"; chmod +x "$_ub/uname"
+    printf '#!/bin/sh\ncase $* in *file://*/spark-*) echo fetch >> "$HOME/arch.called" ;; esac\nexit 1\n' > "$_ub/curl"; chmod +x "$_ub/curl"
+    uno_build() {
+        [ "$rc" = 0 ] && [ "$_uh" = "$_ux" ] && ucheck v8.1 && [ ! -e "$HOME/arch.called" ] \
+            && ! printf '%s\n' "$out" | grep -Fq ' -- spark-shell update'
+    }
+    use_old; urun update
+    uno_build && uplain \
+        && ok "update: without a build the clone advances and the personal startup file stays" || bad "update no build plain" "$rc $out"
+    use_old; rm "$HOME/.bashrc" "$HOME/.bash_profile"; ln -s "$_uc/template/linux/.bashrc" "$HOME/.bashrc"
+    urun SPARK_SHELL_ROOT_NONE=1 update
+    uno_build && [ "$(readlink "$HOME/.bashrc")" = "$_uc/template/linux/.bashrc" ] && [ ! -e "$HOME/.bashrc.bak" ] \
+        && [ "$(readlink "$HOME/.bash_profile")" = "$_uc/template/linux/.bash_profile" ] \
+        && ok "update: without a build the clone advances and the startup link still gets setup" || bad "update no build link" "$rc $out"
+    rm "$_ub/curl" "$HOME/.bashrc"; cp "$_up/plain" "$HOME/.bashrc"
+    mv "$_up/uname" "$_ub/uname"
+    cp "$_ucfg" "$_up/desktop"
+    printf 'DESKTOP=none\nLOGIN=yes\n' > "$_ucfg"
+    urun update
+    [ "$rc" = 0 ] && uplain && uhome && cmp -s "$_ud/spark-bar" "$_up/v8.1/spark-bar-x86_64-linux-gnu" \
+        && ok "update: a login screen alone gets only its dialog" || bad "update login only" "$rc $out"
+    # With no desktop or login screen, only the signed clone advances. A program fetch would leave a record.
+    printf '#!/bin/sh\necho fetch >> "$HOME/downloads.called"\nexit 1\n' > "$_ub/curl"; chmod +x "$_ub/curl"
+    uclone() {
+        use_old && cp "$_ucfg" "$_up/before-update" || return 1
+        urun update
+        [ "$rc" = 0 ] && [ "$_uh" = "$_ux" ] && ucheck v8.1 && uplain && [ ! -e "$HOME/downloads.called" ] \
+            && cmp -s "$_up/before-update" "$_ucfg"
+    }
+    printf 'DESKTOP=none\nLOGIN=no\nBAR_PINS=out\n' > "$_ucfg"
+    uclone && [ -L "$HOME/.local/bin/spark-shell" ] \
+        && ok "update: a terminal alone with a replaced startup file gets only the new clone" || bad "update terminal alone" "$rc $out"
+    cp "$_up/desktop" "$_ucfg"
+    use_old; urun SPARK_SHELL_ROOT_NONE=1 off --yes
+    _um=$rc; _umout=$out
+    # Put old programs back, including the ones off could remove here.
+    [ "$_um" = 0 ] && uclone && [ ! -e "$HOME/.local/bin/spark-shell" ] && [ ! -L "$HOME/.bash_profile" ] \
+        && ok "update: after off the clone advances and the leftover programs stay untouched" || bad "update after off" "$_um $_umout $rc $out"
 fi
 
 # --- bar words: an update from a release of v0.236 (the reviewer's blocker on #474). That tree's update reads the
