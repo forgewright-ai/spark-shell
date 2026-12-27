@@ -183,10 +183,8 @@ cmd_update() {   # the clone moves forward to the newest signed tag that holds i
         if desktop_wanted || login_wanted; then _update=programs
         else echo "$(tl 'Nothing to do')"; return 0; fi
     fi
-    if [ "$_update" != programs ]; then
-        config_bar_words   # migrate old bar codes even in a clone with no setup
-        config_load
-    fi
+    config_bar_words   # update the saved undo commands too, unless this account turned the desktop off
+    [ "$_update" = programs ] || config_load
     command -v git >/dev/null 2>&1 || refuse "$(tl 'git is not installed')"
     command -v ssh-keygen >/dev/null 2>&1 || refuse "$(tl "ssh-keygen is not installed: a release tag's signature cannot be read (the openssh package)")"
     [ -f "$REPO/allowed-signers" ] || refuse "$(tl 'no allowed-signers beside spark-shell: not a clone of spark-shell')"
