@@ -108,6 +108,8 @@ class FakeCups:
                 return 0, "".join("Device: uri = %s\n        class = %s\n        info = %s\n        make-and-model = %s\n        device-id = \n        location = \n"
                                   % (d["uri"], d["class"], d["info"], d["make-and-model"]) for d in s["devices"]), ""
             if args == ["-m"]:
+                if s.get("drivers_refused"):
+                    return 1, "", "lpinfo: Forbidden"
                 return 0, "".join("%s %s\n" % (ppd, words) for ppd, words in s["drivers"]), ""
         if program == "lpadmin":
             if not s["admin"]:
@@ -391,6 +393,36 @@ class Printers(unittest.TestCase):
         self.assertEqual(self.s["queues"]["192_0_2_20"]["driver"], "everywhere")
         self.assertFalse(any(c[0] == "lpinfo" and "-v" in c for c in self.s["calls"]))   # a typed IPP address looks for nothing
 
+    def test_find_limits_each_ipp_try_and_leaves_late_entries_unchanged(self):
+        self.s["drivers"] = []
+        self.s["devices"] = [dict(self.s["devices"][4], uri="socket://192.0.2.%d:9100" % n,
+                                  info="Printer %d" % n, **{"make-and-model": "Model %d" % n}) for n in range(1, 7)]
+        unchecked = printers.discover()["printers"]
+
+        def send(args, timeout, **kwargs):
+            if args[-1] == "http://192.0.2.1:631/ipp/print":   # no answer to the connection
+                clock.monotonic.return_value += 3
+                return subprocess.CompletedProcess(args, 28, b"")
+            if args[-1] == "http://192.0.2.2:631/ipp/print":
+                clock.monotonic.return_value += 1
+                return subprocess.CompletedProcess(args, 0, IPP_REPLY)
+            clock.monotonic.return_value += timeout   # connected, then silent
+            raise subprocess.TimeoutExpired(args, timeout)
+
+        with patch.object(printers, "time") as clock, patch.object(printers.subprocess, "run", side_effect=send) as curl:
+            clock.monotonic.return_value = 0
+            rows = printers.discover(check_raw=True)["printers"]
+            self.assertEqual(clock.monotonic.return_value, 30)
+        self.assertEqual([call.kwargs["timeout"] for call in curl.call_args_list], [10, 10, 10, 10, 6])
+        for call in curl.call_args_list:
+            args = call.args[0]
+            self.assertEqual(args[args.index("--connect-timeout") + 1], "3")
+            self.assertEqual(args[args.index("--max-time") + 1], "10")
+        self.assertTrue(rows[0]["needs_driver"])
+        self.assertEqual(rows[1]["uri"], "ipp://192.0.2.2/ipp/print")
+        self.assertEqual(rows[5], unchecked[5])
+        self.assertEqual(self.changes(), [])
+
     def test_raw_ipv6_entry_uses_only_its_ipp_address_and_the_add_timeout(self):
         uri = "socket://[2001:db8::20]:9100"
         self.s["devices"] = [dict(self.s["devices"][4], uri=uri)]
@@ -399,7 +431,10 @@ class Printers(unittest.TestCase):
             printers.add(uri)
         send.assert_called_once()
         self.assertEqual(send.call_args.args[0][-1], "http://[2001:db8::20]:631/ipp/print")
-        self.assertEqual(send.call_args.kwargs["timeout"], 90)
+        self.assertEqual(send.call_args.kwargs["timeout"], 10)
+        args = send.call_args.args[0]
+        self.assertEqual(args[args.index("--connect-timeout") + 1], "3")
+        self.assertEqual(args[args.index("--max-time") + 1], "10")
         self.assertEqual(self.s["queues"]["Brother_HL-L2350DW_series"]["uri"], "ipp://[2001:db8::20]/ipp/print")
 
     def test_a_raw_printer_takes_its_own_installed_driver(self):
@@ -1025,6 +1060,20 @@ sys.stdout.buffer.write(reply)
         self.assertIn(b"ipp://192.0.2.20/ipp/print", bytes.fromhex(data))
         self.assertEqual(self.asked(), [])
         self.assertFalse(any(line.startswith("avahi") for line in self.lookups()))
+
+    def test_find_keeps_the_raw_row_when_lpinfo_m_fails(self):
+        self.raw_printer("yes")
+        state = self.cups()
+        state["drivers_refused"] = True
+        self.state.write_text(json.dumps(state))
+        from display_test import Provider as Host
+        with Host(self, section="printers") as p:
+            self.ok(p.call("printers_look"))
+            row = self.raw_row(p)
+        self.assertEqual(row["columns"], ["network"])
+        self.assertEqual(row["tool"], {"name": "printers_add", "arguments": {"address": state["devices"][0]["uri"]}})
+        self.assertEqual(self.cups()["calls"].count(["lpinfo", "-m"]), 1)
+        self.assertFalse((self.home / "ipp.log").exists())
 
     def test_raw_printer_answers_on_ipp_and_is_added_only_after_confirmation(self):
         self.raw_printer("yes")

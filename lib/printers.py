@@ -29,6 +29,7 @@ SCHEMES = ("dnssd", "ipp", "ipps", "http", "https", "socket", "lpd", "usb")
 IPP = ("ipp", "ipps", "http", "https")
 TEST_PAGES = ("/usr/share/cups/data/default-testpage.pdf", "/usr/share/cups/data/testprint")
 ADD_SECONDS = 90   # the limit on an add by address
+IPP_SECONDS = 10   # one raw printer, in find or add
 FOUND_FOR = 300   # seconds a list of found printers stands for the printers there
 # a preference, its words and the CUPS options that hold it, the first one a queue has
 SETTINGS = (("paper", tr("paper size"), ("PageSize",)),
@@ -217,8 +218,6 @@ def proof(uri, device_id):
 
 def discover(check_raw=False):
     """The printers CUPS's backends find, on the network and on USB: one row a printer."""
-    # An explicit find shares one add timeout across its raw entries, never one wait per printer.
-    deadline = time.monotonic() + ADD_SECONDS
     devices, current = [], None
     for line in native("lpinfo", "-l", "-v", "--timeout", "5", seconds=40).splitlines():
         match = re.match(r"Device: uri = (.*)", line)
@@ -257,7 +256,7 @@ def discover(check_raw=False):
                          "added": added.get(uri, ""), "like": models.get(model.lower(), "") if model else ""})
     seen = {i: g[1] for i, g in enumerate(groups)}
     printers, uris = [], set()
-    drivers = None
+    drivers = deadline = None
     for group in seen.values():
         best = min(item["rank"] for item in group)
         for item in group:
@@ -265,11 +264,15 @@ def discover(check_raw=False):
                 uris.add(item["uri"])
                 del item["rank"]
                 if check_raw and not item["added"] and item["uri"].startswith("socket://"):
-                    if drivers is None:
-                        drivers = installed_drivers()
+                    if deadline is None:
+                        try:
+                            drivers = installed_drivers()
+                        except Refused:
+                            pass   # without the list, leave every raw entry as found
+                        deadline = time.monotonic() + 30   # shared by all IPP checks in this find
                     left = deadline - time.monotonic()
-                    if left > 0 and not drivers_for(item["model"] or item["name"], drivers):
-                        ipp = raw_ipp(item["uri"], left)
+                    if left > 0 and drivers is not None and not drivers_for(item["model"] or item["name"], drivers):
+                        ipp = raw_ipp(item["uri"], min(IPP_SECONDS, left))
                         if ipp:
                             if ipp in uris:
                                 continue
@@ -312,7 +315,7 @@ def address(value):
     raise Refused(tr("address: an ip address such as 192.0.2.20, or a uri"))
 
 
-def raw_ipp(uri, seconds=ADD_SECONDS):
+def raw_ipp(uri, seconds=IPP_SECONDS):
     """Ask this raw entry alone for IPP printer attributes. Never reuse the raw port, path or query."""
     match = re.fullmatch(r"socket://(?:\[([0-9A-Fa-f:.]+)\]|([A-Za-z0-9.-]+))(?::[0-9]{1,5})?(?:[/?#].*)?", uri)
     if not match:
@@ -335,6 +338,7 @@ def raw_ipp(uri, seconds=ADD_SECONDS):
     # No curl config, proxy, globbing or redirects. A redirect is not an answer from this printer.
     try:
         result = subprocess.run(["curl", "--disable", "--silent", "--globoff", "--noproxy", "*", "--proto", "=http",
+                                 "--connect-timeout", "3", "--max-time", str(IPP_SECONDS),
                                  "--max-redirs", "0", "--max-filesize", "65536", "--header", "Content-Type: application/ipp",
                                  "--data-binary", "@-", "--write-out", "\n%{http_code} %{content_type}",
                                  "http://%s:631/ipp/print" % host],
