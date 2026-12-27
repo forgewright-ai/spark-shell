@@ -4537,7 +4537,7 @@ fn wrapped_above(pixels: bool, above: usize, len: usize) -> Started {
 }
 
 /// Look up the point again on each frame, including the real previous scroll offset.
-fn click_below_a_wrap(pixels: bool) {
+fn click_below_a_wrap(pixels: bool, after_deadline: bool) {
     use spark_dialog::scene::{self, Target};
     for above in [0, 20] {
         for len in [64, 255] {
@@ -4570,7 +4570,15 @@ fn click_below_a_wrap(pixels: bool) {
                 assert!(height > one);
             }
             let y = first.iter().position(|p| *p == Some(n)).unwrap() + one / 2;
-            let start = Instant::now();
+            let mut start = Instant::now();
+            if after_deadline {
+                // The fourth 120 ms tick has yet to draw the folded name. A new first click
+                // at 410 ms still hits the frame the third tick left on screen.
+                a.clicked(hits(&a)[y].unwrap(), start);
+                a.tick(start + Duration::from_millis(360));
+                assert_eq!(hits(&a)[y], Some(n));
+                start += Duration::from_millis(410);
+            }
             for i in 0..5 {
                 let at = hits(&a)[y];
                 assert_eq!(at, Some(n), "click {i} below {len} bytes at row {above}");
@@ -4604,12 +4612,22 @@ fn click_below_a_wrap(pixels: bool) {
 
 #[test]
 fn a_window_double_click_below_a_wrapped_file_opens_the_same_file() {
-    click_below_a_wrap(true);
+    click_below_a_wrap(true, false);
 }
 
 #[test]
 fn a_terminal_double_click_below_a_wrapped_file_opens_the_same_file() {
-    click_below_a_wrap(false);
+    click_below_a_wrap(false, false);
+}
+
+#[test]
+fn a_window_click_after_the_deadline_keeps_the_file_until_redraw() {
+    click_below_a_wrap(true, true);
+}
+
+#[test]
+fn a_terminal_click_after_the_deadline_keeps_the_file_until_redraw() {
+    click_below_a_wrap(false, true);
 }
 
 #[test]

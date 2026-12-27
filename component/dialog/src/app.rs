@@ -9614,7 +9614,9 @@ impl App {
         let previous = self.last_click.as_ref().filter(|c| now.saturating_duration_since(c.at) < DOUBLE_CLICK);
         let file_anchor = if self.files_pane_view().is_some() && !self.files_page_open() {
             let selected = self.in_list.then_some(self.sel);
-            Some(previous.and_then(|_| self.file_anchor(selected)).cloned().unwrap_or_else(|| FileAnchor {
+            // The deadline ends the second click's action. Only the redraw tick folds
+            // the old name, so a new first click can still land on the same layout.
+            Some(self.file_anchor(selected).cloned().unwrap_or_else(|| FileAnchor {
                 lit: selected,
                 id: selected.and_then(|n| self.pick_key(n)),
                 wrap: true,
