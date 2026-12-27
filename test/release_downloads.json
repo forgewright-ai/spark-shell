@@ -43,8 +43,8 @@
   "VOICE_RUNTIME": {
     "archive": "532c45bbd41036d83cd70606797529aa8086c2053395a58967736c727625b120",
     "installed": {
-      "lib/libonnxruntime.so": "4b3607aebd1784b26b6f9b20e4bd974c7ab8287043e4d095cb7d2cb40b5e566e",
-      "lib/libsherpa-onnx-c-api.so": "96bf5232fb2d6c9600c69430d6d029fd722e0924c01885685815e2fbcf0af196"
+      "libonnxruntime.so": "4b3607aebd1784b26b6f9b20e4bd974c7ab8287043e4d095cb7d2cb40b5e566e",
+      "libsherpa-onnx-c-api.so": "96bf5232fb2d6c9600c69430d6d029fd722e0924c01885685815e2fbcf0af196"
     }
   }
 }
