@@ -8052,7 +8052,7 @@ mkdir -p "$XDG_DATA_HOME/applications"; printf '[Desktop Entry]\nExec=xdg-open %
 out=$(WAYLAND_DISPLAY=w PATH="$H/xon:$PATH" sh "$SH" notes jabra </dev/null 2>&1)
 [ "$out" = 'opened jabra.md' ] && [ "$(cat "$H/xon/opened" 2>/dev/null)" = "$(realpath "$HOME")/notes/jabra.md" ] \
     && ok "spark-shell notes NAME: away from a terminal, the note opens in the app the system assigns" || bad "notes open command" "$out | $(cat "$H/xon/opened" 2>&1)"
-printf '#!/bin/sh\nexit 3\n' > "$H/xon/xdg-open"; cp "$H/xon/xdg-open" "$H/xon/open"; cp "$H/xon/xdg-open" "$H/xon/gio"
+printf '#!/bin/sh\nexit 3\n' > "$H/xon/xdg-open"; cp "$H/xon/xdg-open" "$H/xon/open"
 _nec=$(find "$HOME/notes" -name '*.md' | grep -c .)
 ( WAYLAND_DISPLAY=w PATH="$H/xon:$PATH"; export WAYLAND_DISPLAY PATH; mcp notes "$(call 1 notes_new)" )
 ans 1 | jq -r '.result.content[0].text' | grep -qF 'nothing on this computer opens that kind of file' && [ "$(find "$HOME/notes" -name '*.md' | grep -c .)" = "$_nec" ] \

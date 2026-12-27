@@ -1319,3 +1319,31 @@ pub fn help_is_whole_in_the_language(want: &[&str]) {
         }
     }
 }
+
+/// An empty folder reached from Home, at the least width both renderers accept.
+pub fn empty_notes_keys(back: &str, new: &str, actions: &str) {
+    use spark_dialog::app::{View, MIN_WIDTH};
+    let (mut a, _, _) = app_with(&["files", "notes"]);
+    let here = "/h/notes";
+    let uri = "spark-shell://files/rows/L2gvbm90ZXM";
+    let rows = json!({"title":"notes", "here":here, "rows":[{"id":"files:here", "text":"this folder", "sign":"opens", "columns":[],
+        "more":[{"name":"files_new_folder","arguments":{"path":here},"ask":["name"]}]}]});
+    a.providers[0].ready = true;
+    a.providers[1].ready = true;
+    a.view = View::Folder(0, uri.into());
+    a.came_from = vec![View::Home];
+    a.folder = Some((0, uri.into(), spark_dialog::model::rows(&rows.to_string()).unwrap()));
+    a.notes_floor = Some(here.into());
+    a.size = (MIN_WIDTH, 30);
+    let mut b = Buffer::empty(spark_dialog::grid::Rect::new(0, 0, MIN_WIDTH, 30));
+    spark_dialog::ui::draw(&a, &nord(), "12:00", &mut b);
+    let line: String = (0..MIN_WIDTH).map(|x| b[(x, spark_dialog::ui::keys_y(30))].symbol()).collect();
+    let expected = [back, "Esc", new, "F7", actions, "F9"];
+    a.pixels = true;
+    let s = frame(&mut a, f64::from(MIN_WIDTH) * M.cw, 720.);
+    let labels: Vec<_> = words(&s).into_iter().filter(|t| t.2 > 680.).map(|t| t.0).collect();
+    assert_eq!(
+        (line.split_whitespace().collect::<Vec<_>>().join(" "), labels),
+        (expected.join(" "), expected.map(str::to_owned).to_vec())
+    );
+}

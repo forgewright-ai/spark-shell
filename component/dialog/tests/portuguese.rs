@@ -540,3 +540,9 @@ fn custom_app_categories_keep_their_spelling() {
         assert!(a.apps.visible(label).iter().any(|entry| a.apps.category_of(entry) == key));
     }
 }
+
+#[test]
+fn empty_notes_keeps_all_three_keys_in_portuguese_at_minimum_width() {
+    portuguese();
+    common::empty_notes_keys("voltar", "nova nota", "a\u{e7}\u{f5}es");
+}

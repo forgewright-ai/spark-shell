@@ -1,0 +1,10 @@
+#!/bin/sh
+# On sway, xdg-open asks for the type again. Only this blank Markdown file is plain text.
+# All other questions, including which app to use, go to the system.
+if [ "$#" = 3 ] && [ "$1" = query ] && [ "$2" = filetype ] && [ "$3" = "$SPARK_EMPTY_MARKDOWN" ] && [ -f "$3" ] && [ ! -s "$3" ]; then
+    echo text/plain
+    exit 0
+fi
+PATH=${PATH#*:}
+export PATH
+exec xdg-mime "$@"

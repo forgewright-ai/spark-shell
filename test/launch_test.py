@@ -627,6 +627,13 @@ class HomeSaysWhatAFileIs(unittest.TestCase):
             """,
             "xdg-open": """
                 record(sys.argv[1:])
+                if os.environ.get("EMPTY_NOTE_TEST"):
+                    # Debian's generic xdg-open asks again for the type and its default app.
+                    kind = subprocess.check_output(["xdg-mime", "query", "filetype", sys.argv[1]], text=True).strip()
+                    default = subprocess.check_output(["xdg-mime", "query", "default", kind], text=True).strip()
+                    other = subprocess.check_output(["xdg-mime", "query", "filetype", sys.argv[1] + ".other.md"], text=True).strip()
+                    if default != "read.desktop" or other != "inode/x-empty":
+                        sys.exit(3)
                 if mode != "delegate":
                     from pathlib import Path
                     target = Path(sys.argv[1]).as_uri() if os.environ["FIELD_TEST"] in ("%u", "%U") else sys.argv[1]
@@ -752,15 +759,17 @@ class HomeSaysWhatAFileIs(unittest.TestCase):
         self.assertIn("no text editor on this computer", got["content"][0]["text"])
         self.assertEqual(self.calls(), [])
 
-    def test_new_and_existing_empty_markdown_use_the_plain_text_app(self):
+    def empty_markdown_app(self, terminal, mode="stay"):
+        self.text_default(terminal, mode=mode)
         b = self.root / "bin"
-        app = self.root / "data" / "applications" / "editor.desktop"
-        app.parent.mkdir(parents=True)
-        app.write_text("[Desktop Entry]\nType=Application\nExec=editor %f\n")
-        (b / "xdg-mime").write_text('#!/bin/sh\ncase "$2:$3" in filetype:*) echo inode/x-empty ;; default:text/plain) echo editor.desktop ;; esac\n')
-        for tool in ("editor", "gio"):
-            (b / tool).write_text((b / "xdg-open").read_text())
-            (b / tool).chmod(0o755)
+        (b / "xdg-mime").write_text('#!/bin/sh\ncase "$2:$3" in filetype:*) echo inode/x-empty ;; default:text/plain) echo read.desktop ;; esac\n')
+        self.env["EMPTY_NOTE_TEST"] = "1"
+        # A launcher that merely accepts the request is no proof the editor stayed up.
+        (b / "gio").write_text("#!/bin/sh\nexit 0\n")
+        (b / "gio").chmod(0o755)
+
+    def test_new_and_existing_empty_markdown_use_the_plain_text_app(self):
+        self.empty_markdown_app("false", "delegate")
         new = self.provide("notes", self.call("notes_new"))[0]
         self.assertFalse(new.get("isError"), new)
         self.assertNotIn("view", new["structuredContent"])
@@ -769,8 +778,39 @@ class HomeSaysWhatAFileIs(unittest.TestCase):
         other.touch()
         existing = self.provide("files", self.call("files_open", path=str(other)))[0]
         self.assertNotIn("view", existing["structuredContent"])
-        self.assertEqual(self.calls(), [f"gio|launch {app} {p}" for p in (note, other)])
+        self.assertEqual([json.loads(line) for line in self.calls()], [["xdg-open", str(p)] for p in (note, other)])
         self.assertEqual([p.read_bytes() for p in (note, other)], [b"", b""])
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "the terminal reader is checked on Linux")
+    def test_empty_markdown_opens_in_the_system_terminal_editor(self):
+        self.empty_markdown_app("true")
+        result, = self.provide("notes", self.call("notes_new"))
+        self.assertFalse(result.get("isError"), result)
+        path, = map(str, (self.home / "notes").glob("*.md"))
+        self.assertEqual([json.loads(line) for line in self.calls()], [["foot", "xdg-open", path], ["xdg-open", path], ["reader", True, path]])
+
+    def failed_markdown_editor(self, mode):
+        self.empty_markdown_app("true", mode)
+        existing = self.home / "notes" / "existing.md"
+        existing.touch()
+        new, = self.provide("notes", self.call("notes_new"))
+        self.assertTrue(new.get("isError"), new)
+        self.assertIn("could not open", new["content"][0]["text"])
+        self.assertEqual(list(existing.parent.glob("*.md")), [existing])
+        old, = self.provide("files", self.call("files_open", path=str(existing)))
+        self.assertTrue(old.get("isError"), old)
+        self.assertEqual(existing.read_bytes(), b"")
+        calls = [json.loads(line) for line in self.calls()]
+        self.assertEqual([c[0] for c in calls], ["foot", "xdg-open", "reader"] * 2)
+        self.assertEqual(calls[-1], ["reader", True, str(existing)])
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "the terminal reader is checked on Linux")
+    def test_an_editor_exiting_at_once_leaves_no_new_empty_note(self):
+        self.failed_markdown_editor("fail")
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "the terminal reader is checked on Linux")
+    def test_a_lingering_opener_cannot_hide_a_failed_note_editor(self):
+        self.failed_markdown_editor("linger")
 
     def test_the_kind_words_and_the_view_s_sentence(self):
         d = self.home / "downloads"

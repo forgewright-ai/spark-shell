@@ -510,3 +510,9 @@ fn a_saved_layouts_count_says_diseno_and_the_keyboards_distribucion() {
     assert_eq!(trf("%s", &spark_theme::lang::trn(2, "%s layout", "%s layouts")), "2 distribuciones");
     assert_eq!(tr("layouts"), "dise\u{f1}os");
 }
+
+#[test]
+fn empty_notes_keeps_all_three_keys_in_spanish_at_minimum_width() {
+    spanish();
+    common::empty_notes_keys("atr\u{e1}s", "nueva nota", "acciones");
+}
