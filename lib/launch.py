@@ -98,6 +98,21 @@ def main():
         if what == "none":
             print(nothing, file=sys.stderr)
             return 1
+        if what == "edit":
+            if args.platform == "Darwin":
+                argv = ["open", "-t", str(args.path)]
+            else:
+                # xdg-open would ask for inode/x-empty again. Give GIO the checked text app explicitly.
+                app = set_app("text/plain")
+                if not app or runs_file(app[0]):
+                    print(tr("no text editor on this computer"), file=sys.stderr)
+                    return 1
+                _, terminal, entry = app
+                if terminal:
+                    from apps import terminal_fallback
+                    if terminal_fallback():
+                        os.environ["PATH"] = str(Path(__file__).resolve().parent / "shim") + os.pathsep + os.environ["PATH"]
+                argv = ["gio", "launch", entry, str(args.path)]
         if args.platform == "Linux" and not (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")):
             print(tr("files: opening a file needs the desktop"), file=sys.stderr)
             return 1
@@ -127,7 +142,7 @@ def main():
 def decide(platform, path, kind):
     """What Enter does with the file at PATH: "program" or "package" (refused), "view" (home's own view), "open" (the
     opener, its app is here), "terminal" (the opener needs a terminal)
-    or "none" (nothing here opens it). KIND is the view's kind by the name or `file`."""
+    "edit" (empty Markdown needs the text app) or "none" (nothing here opens it). KIND is the view's kind by the name or `file`."""
     name = path.name.lower()
     head = first_bytes(path)   # None: unreadable, decided by its ending
     data = head or b""
@@ -151,6 +166,8 @@ def decide(platform, path, kind):
         return "package"
     scriptish = data.startswith(b"#!") or script_name
     text = head is not None and b"\0" not in data[:TEXT] and (kind in TEXT_KINDS or not data or scriptish or texty(path, kind))
+    if head == b"" and name.endswith(".md") and mime != "text/plain":
+        return "edit"
     if platform == "Darwin":
         if text and (scriptish or (os.access(path, os.X_OK) and "." not in name)):
             return "view"   # open could run it in a terminal, and its app cannot be read here
@@ -160,7 +177,7 @@ def decide(platform, path, kind):
     app = set_app(mime)
     if app is None:
         return "view" if text else "none"
-    words, terminal = app
+    words, terminal, _ = app
     if runs_file(words):
         return "view" if text else "program"   # its app would run it: text is read here, the rest refused
     return "terminal" if terminal else "open"   # an app that shows it, a script's editor too
@@ -192,7 +209,7 @@ def filetype(path):
 
 
 def set_app(mime):
-    """The Exec words and terminal flag of the app set for MIME when it is still here (its .desktop file found and its program too), else
+    """The Exec words, terminal flag and desktop entry path of the app set for MIME when it is still here (its .desktop file found and its program too), else
     None. xdg-open run for a set app whose file is gone falls back to a browser."""
     entry = ask(["xdg-mime", "query", "default", mime]).split(";")[0].strip() if mime else ""
     if not entry.endswith(".desktop") or "/" in entry or entry.startswith("."):
@@ -243,7 +260,7 @@ def interpreter_runs(interpreter, rest):
 
 
 def entry_runs(path):
-    """The Exec words and terminal flag of the desktop entry at PATH when it is not hidden and the program its Exec (and TryExec) names
+    """The Exec words, terminal flag and path of the desktop entry at PATH when it is not hidden and the program its Exec (and TryExec) names
     is found, else None."""
     fields, group = {}, ""
     try:
@@ -266,7 +283,7 @@ def entry_runs(path):
     while words and (os.path.basename(words[0]) == "env" or re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", words[0])):
         words = words[1:]   # env and its settings; an option of env's is read as the program, not found: nothing opens
     ok = bool(words) and found(words[0]) and (not fields.get("TryExec") or found(fields["TryExec"]))
-    return (words, fields.get("Terminal", "").lower() == "true") if ok else None
+    return (words, fields.get("Terminal", "").lower() == "true", path) if ok else None
 
 
 def found(program):

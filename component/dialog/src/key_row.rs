@@ -129,6 +129,11 @@ impl Place {
 }
 
 impl Places {
+    /// Without a file to open or select, leave space for the way to start a note.
+    pub(crate) fn empty_notes(&self) -> bool {
+        self.enter.key.is_empty() && self.third.key.is_empty() && self.more.iter().flatten().any(|(_, _, keys)| keys == &[HintKey::New])
+    }
+
     /// One strip in both renderers. Context shortcuts share the space before Actions.
     /// Prefer live bindings to placeholders, never split a key or add height on focus.
     /// Each place comes with whether it is the row's own (Esc, Enter, Actions). `width(place, word)` measures a place

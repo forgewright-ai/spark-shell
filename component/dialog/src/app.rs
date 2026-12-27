@@ -10330,7 +10330,8 @@ impl App {
     /// The key row in its four places on every page (line 096). Files and notes too, since the actions panel holds
     /// their other keys (line 103); F2 to F8 still do what they did, unlisted.
     pub fn key_places(&self, pages: usize) -> Option<key_row::Places> {
-        let lit = self.in_list.then(|| self.picks().get(self.sel).cloned()).flatten();
+        let picks = self.picks();
+        let lit = self.in_list.then(|| picks.get(self.sel).cloned()).flatten();
         let row = lit.as_ref().and_then(|it| self.row_ref(it));
         let rows_page = self.mode == Mode::Normal && matches!(self.view, View::Section(_) | View::Folder(..) | View::Dest(_) | View::Found(..) | View::About);
         // what the lit row takes, read from its kind; a page of other things keeps what its builders said
@@ -10393,7 +10394,7 @@ impl App {
         let mut places = key_row::Places::of(crate::ui::key_groups(self, pages), |k| self.cfg.keys.label(k).to_string(), takes, enter);
         // wallpaper's screens, lit or at rest as the page lands: Enter views the picture, in F3's word, which the key
         // row's own mapping makes "open" elsewhere (group five, the words file)
-        if self.mode == Mode::Normal && self.picks().get(self.sel).and_then(|it| self.row_ref(it)).is_some_and(wall_screen) {
+        if self.mode == Mode::Normal && picks.get(self.sel).and_then(|it| self.row_ref(it)).is_some_and(wall_screen) {
             places.enter.word = spark_theme::lang::trc("hint", "view");
         }
         // a look (a text size's samples) changes by the arrows alone: no bare Enter chip beside them (group six)
@@ -10443,7 +10444,7 @@ impl App {
                 } else if !changes && !places.third.live {
                     places.third.key.clear();
                 }
-            } else if self.view == View::Home && self.input.is_empty() && !changes && !self.picks().is_empty() {
+            } else if self.view == View::Home && self.input.is_empty() && !changes && !picks.is_empty() {
                 places.third = chip("move", HintKey::Down);
                 if !places.actions.live {
                     if opens {
@@ -10470,6 +10471,14 @@ impl App {
                 }
             };
             if self.panel.is_none() && self.chip_focus.is_none() && !self.files_page_open() && self.picking.is_none() && self.attaching.is_none() {
+                // The terminal keeps the folder summary as a row. It offers no file to open or select.
+                if self.mode == Mode::Normal
+                    && self.files_pane_view().is_some()
+                    && picks.iter().all(|it| self.row_ref(it).is_some_and(crate::files::is_summary))
+                {
+                    places.enter.key.clear();
+                    places.third.key.clear();
+                }
                 if self.notes_here().is_some() {
                     show("new note", &[HintKey::New]);
                     if self.lit_has_page() {

@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- New notes open in a text editor. Without one, no empty file stays
+  behind. The empty folder shows F7, and renaming a note keeps .md.
+
 ## v0.244
 
 - With network discovery off, you can add a printer found by its raw

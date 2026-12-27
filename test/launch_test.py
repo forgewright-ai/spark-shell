@@ -556,7 +556,7 @@ class AnAppThatRunsTheFile(Fixture):
 
 class HomeSaysWhatAFileIs(unittest.TestCase):
     """Through the files and notes providers, as home and the model call them: the line for a program or a package, a
-    file made under a refused name lit and not opened, a new note with no app shown here and kept, the kind words and
+    file made under a refused name lit and not opened, no blank note without an editor, the kind words and
     the view's sentence."""
 
     def setUp(self):
@@ -732,12 +732,45 @@ class HomeSaysWhatAFileIs(unittest.TestCase):
         self.assertEqual((text["receipt"], text["view"]), ("list.xyz made in ~/downloads", str(d / "list.xyz")), "empty, so text: home's view")
         self.assertTrue((d / "list.xyz").exists() and self.calls() == [])
 
-    def test_a_new_note_with_no_app_is_shown_here_and_kept(self):
+    def test_a_new_note_without_an_editor_leaves_no_file_or_preview(self):
+        for lang, reason in (("en", "no text editor on this computer"), ("pt_BR", "nenhum editor de texto neste computador"),
+                             ("es", "no hay editor de texto en este equipo")):
+            with self.subTest(lang=lang):
+                self.env["SPARK_LANG"] = lang
+                got = self.provide("notes", self.call("notes_new"))[0]
+                self.assertTrue(got.get("isError"), got)
+                self.assertIn(reason, got["content"][0]["text"])
+                self.assertNotIn("view", got.get("structuredContent", {}))
+                self.assertEqual(list((self.home / "notes").glob("*.md")), [])
+                self.assertEqual(self.calls(), [])
+
+    def test_home_without_a_desktop_or_editor_leaves_no_empty_note(self):
+        self.env.update(WAYLAND_DISPLAY="", DISPLAY="")
         got = self.provide("notes", self.call("notes_new"))[0]
-        self.assertFalse(got.get("isError"), got)
-        notes = list((self.home / "notes").glob("*.md"))
-        self.assertEqual(len(notes), 1, "the note is not deleted")
-        self.assertEqual(got["structuredContent"]["view"], str(notes[0]))
+        self.assertEqual(list((self.home / "notes").glob("*.md")), [])
+        self.assertTrue(got.get("isError"), got)
+        self.assertIn("no text editor on this computer", got["content"][0]["text"])
+        self.assertEqual(self.calls(), [])
+
+    def test_new_and_existing_empty_markdown_use_the_plain_text_app(self):
+        b = self.root / "bin"
+        app = self.root / "data" / "applications" / "editor.desktop"
+        app.parent.mkdir(parents=True)
+        app.write_text("[Desktop Entry]\nType=Application\nExec=editor %f\n")
+        (b / "xdg-mime").write_text('#!/bin/sh\ncase "$2:$3" in filetype:*) echo inode/x-empty ;; default:text/plain) echo editor.desktop ;; esac\n')
+        for tool in ("editor", "gio"):
+            (b / tool).write_text((b / "xdg-open").read_text())
+            (b / tool).chmod(0o755)
+        new = self.provide("notes", self.call("notes_new"))[0]
+        self.assertFalse(new.get("isError"), new)
+        self.assertNotIn("view", new["structuredContent"])
+        note, = (self.home / "notes").glob("*.md")
+        other = self.home / "notes" / "blank note.md"
+        other.touch()
+        existing = self.provide("files", self.call("files_open", path=str(other)))[0]
+        self.assertNotIn("view", existing["structuredContent"])
+        self.assertEqual(self.calls(), [f"gio|launch {app} {p}" for p in (note, other)])
+        self.assertEqual([p.read_bytes() for p in (note, other)], [b"", b""])
 
     def test_the_kind_words_and_the_view_s_sentence(self):
         d = self.home / "downloads"

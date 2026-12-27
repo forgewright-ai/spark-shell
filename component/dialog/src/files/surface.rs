@@ -1194,11 +1194,23 @@ impl App {
     pub(crate) fn files_submit(&mut self) {
         let Page::Form(f) = self.files.page.clone() else { return };
         let f = *f;
-        let typed = self.input.trim().to_string();
+        let mut typed = self.input.trim().to_string();
         if typed.is_empty() {
             return self.refuse(&spark_theme::lang::tr("type a name, or Esc cancels"));
         }
         let mut step = f.step;
+        // Only a note keeps its ending. A folder named with .md is still a folder.
+        if step.call.name == "files_rename" && self.notes_here().is_some() && !typed.ends_with(".md") {
+            let source = step.call.arguments.get("path").and_then(Value::as_str);
+            if source.is_some_and(|path| path.ends_with(".md"))
+                && self
+                    .folder
+                    .as_ref()
+                    .is_some_and(|(_, _, rows)| rows.rows.iter().any(|r| r.children.is_none() && path_of(r).as_deref() == source))
+            {
+                typed.push_str(".md");
+            }
+        }
         step.call.arguments.insert(f.field.clone(), Value::String(typed));
         step.call.ask.retain(|a| a != &f.field);
         step.typed = true; // the receipt says what was made or renamed

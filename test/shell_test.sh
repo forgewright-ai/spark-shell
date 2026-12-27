@@ -8052,7 +8052,7 @@ mkdir -p "$XDG_DATA_HOME/applications"; printf '[Desktop Entry]\nExec=xdg-open %
 out=$(WAYLAND_DISPLAY=w PATH="$H/xon:$PATH" sh "$SH" notes jabra </dev/null 2>&1)
 [ "$out" = 'opened jabra.md' ] && [ "$(cat "$H/xon/opened" 2>/dev/null)" = "$(realpath "$HOME")/notes/jabra.md" ] \
     && ok "spark-shell notes NAME: away from a terminal, the note opens in the app the system assigns" || bad "notes open command" "$out | $(cat "$H/xon/opened" 2>&1)"
-printf '#!/bin/sh\nexit 3\n' > "$H/xon/xdg-open"; cp "$H/xon/xdg-open" "$H/xon/open"
+printf '#!/bin/sh\nexit 3\n' > "$H/xon/xdg-open"; cp "$H/xon/xdg-open" "$H/xon/open"; cp "$H/xon/xdg-open" "$H/xon/gio"
 _nec=$(find "$HOME/notes" -name '*.md' | grep -c .)
 ( WAYLAND_DISPLAY=w PATH="$H/xon:$PATH"; export WAYLAND_DISPLAY PATH; mcp notes "$(call 1 notes_new)" )
 ans 1 | jq -r '.result.content[0].text' | grep -qF 'nothing on this computer opens that kind of file' && [ "$(find "$HOME/notes" -name '*.md' | grep -c .)" = "$_nec" ] \
@@ -11235,9 +11235,14 @@ _nfl=''; for _nfi in 1 2 3 4 5 6 7 8 9; do [ "$(ans "$_nfi" | jq -r '.result.isE
     && [ "$(ans 10 | jq -r .result.isError)" = false ] && grep -qx -- '- yes' "$H/notes/pets-169/vet-169.md" \
     && ok "notes floor: open, append, a new note and add refuse .., an absolute path, a link out and a link at the end; nothing outside written; a note in a folder appended" || bad "notes floor" "$_nfl $(ans 10 | head -c 200)"
 rm -f "$H/x-169.md" "$H/notes/out-169" "$H/notes/last-169.md"
-# F7 twice in one minute: two notes, named by the date and time, the second with files' suffix; with no desktop the line says where
+# F7 twice in one minute: two notes, named by the date and time, the second with files' suffix, both opened in the stand-in text app
 _nfp=$(realpath "$H/notes/pets-169")
-mcp notes "$(call 1 notes_new "$(jq -cn --arg p "$_nfp" '{folder: $p}')")" "$(call 2 notes_new "$(jq -cn --arg p "$_nfp" '{folder: $p}')")"
+mkdir -p "$H/note-editor" "$XDG_DATA_HOME/applications"
+printf '#!/bin/sh\ncase $2 in filetype) echo text/plain ;; default) echo note-editor.desktop ;; esac\n' > "$H/note-editor/xdg-mime"
+printf '#!/bin/sh\nexit 0\n' > "$H/note-editor/xdg-open"; cp "$H/note-editor/xdg-open" "$H/note-editor/open"; chmod +x "$H/note-editor/"*
+printf '[Desktop Entry]\nExec=xdg-open %%f\n' > "$XDG_DATA_HOME/applications/note-editor.desktop"
+( WAYLAND_DISPLAY=w PATH="$H/note-editor:$PATH"; export WAYLAND_DISPLAY PATH; mcp notes "$(call 1 notes_new "$(jq -cn --arg p "$_nfp" '{folder: $p}')")" "$(call 2 notes_new "$(jq -cn --arg p "$_nfp" '{folder: $p}')")" )
+rm -rf "$H/note-editor" "$XDG_DATA_HOME/applications/note-editor.desktop"
 [ "$(find "$_nfp" -name '20[0-9][0-9]-[0-1][0-9]-[0-3][0-9] [0-2][0-9][0-5][0-9]*.md' | grep -c .)" = 2 ] \
     && ok "notes new (F7): two in one minute make two notes in the folder given, named by the date and time" || bad "notes new twice" "$(ls "$_nfp") $(head -c 300 "$H/mcp.out")"
 # notes add: the first line is the file name, through files' name check; TITLE: WORDS adds to the note TITLE names, .md optional
