@@ -4,6 +4,9 @@
 
 - In Files, Ctrl+Z after a copy or move with Replace or Replace All
   brings back the files that were there.
+
+## v0.245
+
 - Files uses more of the available width for names and shows the
   selected name in full. The Enter key shows what it does on each row.
 
