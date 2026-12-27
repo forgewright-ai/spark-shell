@@ -333,6 +333,12 @@ fn files_sheet_speaks_portuguese() {
 }
 
 #[test]
+fn rename_app_category_in_portuguese() {
+    portuguese();
+    common::rename_app_category("utilit\u{e1}rios");
+}
+
+#[test]
 fn saved_app_categories_in_portuguese() {
     portuguese();
     common::saved_app_categories([

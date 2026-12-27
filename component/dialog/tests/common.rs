@@ -1081,6 +1081,54 @@ pub fn apps_page_app(w: f64, h: f64) -> App {
     a
 }
 
+/// F2 offers the visible name. Opening or accepting it cannot rewrite the saved identity.
+pub fn rename_app_category(label: &str) {
+    use spark_dialog::app::HintKey;
+    use spark_dialog::apps::{preferences::Preferences, Action, Page};
+    let mut a = apps_page_app(700., 840.);
+    let path = a.apps.path.clone();
+    let key = "Utilities";
+    let id = "foot.desktop";
+    a.apps.prefs.apps.entry(id.into()).or_default().category = Some(key.into());
+    a.apps.prefs.save(&path).unwrap();
+    // Keep noncanonical whitespace so even a rewrite with identical values is visible.
+    let saved = format!(" {}", std::fs::read_to_string(&path).unwrap());
+    std::fs::write(&path, &saved).unwrap();
+    a.apps.prefs = Preferences::load(&path).unwrap();
+    a.apps_activate(Action::Categories);
+    a.apps_activate(Action::Category(key.into()));
+    for cancel in [true, false] {
+        a.hint_key(HintKey::Rename);
+        assert!(a.name_is_lit());
+        assert_eq!(a.input, label);
+        assert!(a.apps.lines(60, "", None).iter().any(|row| row.value == label));
+        if cancel {
+            a.typed('X');
+            a.escape();
+        } else {
+            a.enter();
+        }
+        assert_eq!(a.apps.page, Page::Category(key.into()));
+        assert_eq!(a.apps.prefs.mappings["Utility"], key);
+        assert_eq!(a.apps.prefs.apps[id].category.as_deref(), Some(key));
+        assert!(a.apps.undo.is_none());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), saved);
+    }
+    a.hint_key(HintKey::Rename);
+    a.set_draft("web");
+    a.enter();
+    assert!(a.apps.form(), "a duplicate keeps the form open");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), saved);
+    a.set_draft("My Tools");
+    a.enter();
+    let prefs = Preferences::load(&path).unwrap();
+    assert_eq!(prefs.mappings["Utility"], "My Tools");
+    assert_eq!(prefs.apps[id].category.as_deref(), Some("My Tools"));
+    a.hint_key(HintKey::Rename);
+    assert_eq!(a.input, "My Tools");
+    let _ = std::fs::remove_dir_all(path.parent().unwrap());
+}
+
 /// A saved menu uses desktop category ids, even when its labels are translated.
 pub fn saved_app_categories(names: [&str; 10]) {
     use spark_dialog::app::Item;

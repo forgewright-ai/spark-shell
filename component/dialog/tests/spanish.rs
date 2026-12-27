@@ -375,6 +375,12 @@ fn files_sheet_speaks_spanish() {
 }
 
 #[test]
+fn rename_app_category_in_spanish() {
+    spanish();
+    common::rename_app_category("utilidades");
+}
+
+#[test]
 fn saved_app_categories_in_spanish() {
     spanish();
     common::saved_app_categories([

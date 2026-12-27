@@ -534,6 +534,11 @@ impl State {
                         out.navigation = self.back();
                     }
                     Page::Form(Form::RenameCategory(from)) => {
+                        // Accepting the offered label keeps the saved key and its mappings.
+                        if typed == from || typed == category_name(&from) {
+                            out.navigation = self.back();
+                            return Ok(out);
+                        }
                         let mut prefs = self.prefs.clone();
                         prefs.rename(&from, &typed)?;
                         let filtered = self.filter.as_deref() == Some(from.as_str());
