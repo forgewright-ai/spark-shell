@@ -567,7 +567,7 @@ fn files_progress_and_receipts_in_portuguese() {
     portuguese();
     file_words::receipts(
         "movendo para a lixeira copy %s \u{b7} 1 de 3",
-        "1 de 3 na lixeira, 1 ignorado, 1 recusado: b %s, 1 pendente: interrompido",
+        "1 de 3 na lixeira, 1 pulado, 1 recusado: b %s, 1 pendente: interrompido",
         [
             "2 arquivos copiados para ~/copy %s",
             "2 arquivos movidos para ~/copy %s",
@@ -577,4 +577,10 @@ fn files_progress_and_receipts_in_portuguese() {
             "2 desfeitos",
         ],
     );
+}
+
+#[test]
+fn mixed_file_counts_fit_beside_undo_in_portuguese() {
+    portuguese();
+    file_words::mixed("1 copiado, 1 pulado, 1 recusado", "1 movido, 1 pulado, 1 recusado");
 }

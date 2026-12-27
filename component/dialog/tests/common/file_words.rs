@@ -85,3 +85,38 @@ pub fn receipts(march: &str, partial: &str, complete: [&str; 6]) {
         assert_eq!(b.receipt(), want);
     }
 }
+
+pub fn mixed(copy: &str, moved: &str) {
+    use spark_dialog::app::{Step, Who};
+    use spark_dialog::reply::{Mark, Reply};
+    let mut app = common::files_sheet_app(920.0, 640.0);
+    app.pixels = false;
+    app.size = (60, 40);
+    app.undo = Some(Step {
+        contract: None,
+        prov: 0,
+        call: app.folder.as_ref().unwrap().2.rows[0]
+            .more
+            .iter()
+            .find(|c| c.name == "files_trash")
+            .unwrap()
+            .clone(),
+        who: Who::Undo,
+        line: String::new(),
+        typed: false,
+    });
+    for (verb, want) in [(Verb::Copy, copy), (Verb::Move, moved)] {
+        let mut b = Batch::new(verb, Some("~/my-long-destination".into()), vec![], 1);
+        b.total = 2;
+        b.done = vec![("a".into(), Ok(())), ("c".into(), Err("files: c.txt".into()))];
+        app.reply = Some(Reply {
+            mark: Mark::Done,
+            text: b.receipt(),
+            undo: true,
+        });
+        let screen = terminal(&app);
+        let y = ui::status_y(app.size.1) as usize;
+        let row: String = screen.chars().skip(y * 60).take(60).collect();
+        assert!(row.contains(want) && row.contains("Ctrl+Z"), "{row}");
+    }
+}

@@ -308,13 +308,13 @@ impl Batch {
     pub fn receipt(&self) -> String {
         use spark_theme::lang::{tr, trf, trn};
         let ok = self.ok();
-        let mut s = self.verb.result(ok, self.total);
-        if self.total > 0 {
-            if let (Some(t), Verb::Copy | Verb::Move) = (&self.dest_title, self.verb) {
-                s.push(' ');
-                s.push_str(&trf("to %s", t));
-            }
-        }
+        // The total excludes skips. When both skips and refusals occur, count each outcome
+        // directly so all three fit beside Undo before the path or the reason can be cut.
+        let mut s = match self.verb {
+            Verb::Copy if self.skipped > 0 && ok < self.total => trn(ok as u64, "%d copied", "%d copied"),
+            Verb::Move if self.skipped > 0 && ok < self.total => trn(ok as u64, "%d moved", "%d moved"),
+            _ => self.verb.result(ok, self.total),
+        };
         if self.skipped > 0 {
             s.push_str(if self.total == 0 { ": " } else { ", " });
             s.push_str(&trn(self.skipped as u64, "%d skipped", "%d skipped"));
@@ -334,6 +334,12 @@ impl Batch {
         }
         if self.stopped > 0 {
             s.push_str(&format!(", {}", trn(self.stopped as u64, "%d not: stopped", "%d not: stopped")));
+        }
+        if self.total > 0 {
+            if let (Some(t), Verb::Copy | Verb::Move) = (&self.dest_title, self.verb) {
+                s.push_str(if ok == self.total && self.skipped == 0 { " " } else { crate::ui::SEP });
+                s.push_str(&trf("to %s", t));
+            }
         }
         if self.verb == Verb::Purge && ok > 0 {
             s.push_str(&format!("; {}", spark_theme::lang::tr("this can't be undone")));

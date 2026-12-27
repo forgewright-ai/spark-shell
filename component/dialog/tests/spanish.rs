@@ -548,3 +548,9 @@ fn files_progress_and_receipts_in_spanish() {
         ],
     );
 }
+
+#[test]
+fn mixed_file_counts_fit_beside_undo_in_spanish() {
+    spanish();
+    file_words::mixed("1 copiado, 1 omitido, 1 rechazado", "1 movido, 1 omitido, 1 rechazado");
+}

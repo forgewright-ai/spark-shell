@@ -1083,7 +1083,7 @@ fn typed_undo_takes_the_whole_batch_back_and_a_refusal_never_stops_it() {
     assert_eq!(tool_calls(&calls).len(), 3, "the refused one stopped nothing");
     assert_eq!(
         app.reply.as_ref().map(|r| r.text.as_str()),
-        Some("2 of 3 moved to ~/pictures, 1 refused: report.pdf already exists"),
+        Some("2 of 3 moved, 1 refused: report.pdf already exists \u{b7} to ~/pictures"),
         "the real counts, the reason without the provider's label"
     );
     assert!(app.reply.as_ref().is_some_and(|r| r.undo));
@@ -1245,7 +1245,10 @@ fn skip_all_leaves_the_files_out_and_counts_them_and_esc_lets_the_whole_go() {
     app.enter();
     assert!(pump(&mut app, &rx, |a| a.files.batch.is_none() && a.running.is_none()));
     assert_eq!(tool_calls(&calls).len(), 1, "report.pdf alone");
-    assert_eq!(app.reply.as_ref().map(|r| r.text.as_str()), Some("1 file moved to ~/pictures, 2 skipped"));
+    assert_eq!(
+        app.reply.as_ref().map(|r| r.text.as_str()),
+        Some("1 file moved, 2 skipped \u{b7} to ~/pictures")
+    );
     // Esc on the page: the whole operation goes, nothing said
     let (mut app, rx, calls) = started(vec!["notes.md"], vec![]);
     with_pictures(&mut app, &rx);
@@ -1645,7 +1648,7 @@ fn a_refused_first_step_never_takes_a_standing_undo_into_the_batch() {
     assert!(pump(&mut app, &rx, |a| a.files.batch.is_none() && a.running.is_none()));
     assert_eq!(
         app.reply.as_ref().map(|r| r.text.as_str()),
-        Some("2 of 3 copied to ~/pictures, 1 refused: notes.md already exists")
+        Some("2 of 3 copied, 1 refused: notes.md already exists \u{b7} to ~/pictures")
     );
     assert_eq!(app.files.undo_more.len(), 1, "two undos: the head and one more");
     let before = tool_calls(&calls).len();
@@ -1754,7 +1757,7 @@ fn a_provider_dying_mid_batch_counts_the_step_with_its_reason_and_stops_the_rest
     assert_eq!(
         (r.text.as_str(), r.undo),
         (
-            "0 of 3 copied to ~/pictures, 1 refused: stopped before it answered, so it may or may not have happened, 2 not: stopped",
+            "0 of 3 copied, 1 refused: stopped before it answered, so it may or may not have happened, 2 not: stopped \u{b7} to ~/pictures",
             false
         ),
         "the broken step with its reason, the rest not run, no undo"
@@ -1791,7 +1794,13 @@ fn a_name_under_recent_or_drives_is_no_conflict() {
         app.files.page
     );
     // with no provider to answer, the batch of two ends at once: its receipt says the copy went ahead
-    assert!(app.reply.as_ref().is_some_and(|r| r.text.starts_with("0 of 2 copied to ~")), "{:?}", app.reply);
+    assert!(
+        app.reply
+            .as_ref()
+            .is_some_and(|r| r.text.starts_with("0 of 2 copied, ") && r.text.contains("\u{b7} to ~")),
+        "{:?}",
+        app.reply
+    );
 }
 
 #[test]
@@ -4811,4 +4820,31 @@ fn a_fully_refused_trash_batch_has_no_success_mark_or_undo() {
     assert_eq!(reply.mark, Mark::Refused);
     assert!(!reply.undo);
     assert!(!screen(&app).join("").contains('\u{2713}'));
+}
+
+#[test]
+fn mixed_copy_counts_fit_beside_undo_at_sixty_columns() {
+    let (mut app, rx, calls) = started(vec!["notes.md", "todo.txt"], vec!["report.pdf"]);
+    with_pictures(&mut app, &rx);
+    for _ in 0..3 {
+        app.typed(' ');
+    }
+    app.hint_key(HintKey::Copy);
+    page_row(&mut app, "replace");
+    app.enter();
+    page_row(&mut app, "skip");
+    app.enter();
+    assert!(pump(&mut app, &rx, |a| a.files.batch.is_none() && a.running.is_none()));
+    assert_eq!(tool_calls(&calls).len(), 2);
+    app.size = (60, HEIGHT);
+    let row = &screen(&app)[spark_dialog::ui::status_y(HEIGHT) as usize];
+    assert!(row.contains("1 copied, 1 skipped, 1 refused") && row.contains("Ctrl+Z"), "{row}");
+    assert!(app.reply.as_ref().unwrap().text.contains("report.pdf already exists"));
+    assert!(app.reply.as_ref().unwrap().text.contains("~/pictures"));
+    app.undo_now();
+    assert!(pump(&mut app, &rx, |a| a.files.batch.is_none() && a.running.is_none()));
+    let c = tool_calls(&calls);
+    assert_eq!(c.len(), 3);
+    assert_eq!(c[2]["name"], "files_trash");
+    assert!(c[2]["arguments"]["path"].as_str().unwrap().ends_with("/notes.md"));
 }

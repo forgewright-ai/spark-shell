@@ -1263,10 +1263,20 @@ msgid_plural "%d selected rows are hidden: Esc clears the words"
 msgstr[0] "%d linha selecionada oculta: Esc limpa a busca"
 msgstr[1] "%d linhas selecionadas ocultas: Esc limpa a busca"
 
+msgid "%d copied"
+msgid_plural "%d copied"
+msgstr[0] "%d copiado"
+msgstr[1] "%d copiados"
+
+msgid "%d moved"
+msgid_plural "%d moved"
+msgstr[0] "%d movido"
+msgstr[1] "%d movidos"
+
 msgid "%d skipped"
 msgid_plural "%d skipped"
-msgstr[0] "%d ignorado"
-msgstr[1] "%d ignorados"
+msgstr[0] "%d pulado"
+msgstr[1] "%d pulados"
 
 msgid "%d refused"
 msgid_plural "%d refused"
