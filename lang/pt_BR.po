@@ -14821,6 +14821,9 @@ msgctxt "part"
 msgid "discovery"
 msgstr "descoberta de rede"
 
+msgid "no text editor on this computer"
+msgstr "nenhum editor de texto neste computador"
+
 msgid "nothing on this computer opens that kind of file"
 msgstr "nada neste computador abre esse tipo de arquivo"
 

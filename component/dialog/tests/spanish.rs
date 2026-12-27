@@ -554,3 +554,9 @@ fn mixed_file_counts_fit_beside_undo_in_spanish() {
     spanish();
     file_words::mixed("1 copiado, 1 omitido, 1 rechazado", "1 movido, 1 omitido, 1 rechazado");
 }
+
+#[test]
+fn empty_notes_keeps_all_three_keys_in_spanish_at_minimum_width() {
+    spanish();
+    common::empty_notes_keys("atr\u{e1}s", "nueva nota", "acciones");
+}

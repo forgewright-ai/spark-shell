@@ -584,3 +584,9 @@ fn mixed_file_counts_fit_beside_undo_in_portuguese() {
     portuguese();
     file_words::mixed("1 copiado, 1 pulado, 1 recusado", "1 movido, 1 pulado, 1 recusado");
 }
+
+#[test]
+fn empty_notes_keeps_all_three_keys_in_portuguese_at_minimum_width() {
+    portuguese();
+    common::empty_notes_keys("voltar", "nova nota", "a\u{e7}\u{f5}es");
+}

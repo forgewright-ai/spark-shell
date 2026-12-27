@@ -5082,9 +5082,8 @@ fn a_step_that_decides_first_steps_aside_only_at_its_word() {
 }
 
 #[test]
-fn a_new_note_no_app_opens_is_shown_in_home_s_view() {
-    // notes answers a new note with the view (lib/launch.py: text whose type has no app): it shows here, as files'
-    // answer does, and the dialog stays
+fn a_view_returned_by_an_older_notes_provider_stays_in_home() {
+    // Older providers could return a view for a new note. The host still handles that reply as it does for files.
     let (mut app, rx, tx) = app_with(&["notes", "files"]);
     let tools =
         json!([{"name": "notes_new", "title": "notes new", "inputSchema": {"type": "object", "properties": {}}, "annotations": {"destructiveHint": false}}]);

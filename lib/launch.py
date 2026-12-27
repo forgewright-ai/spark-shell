@@ -101,6 +101,24 @@ def main():
         if args.platform == "Linux" and not (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")):
             print(tr("files: opening a file needs the desktop"), file=sys.stderr)
             return 1
+        if what == "edit":
+            if args.platform == "Darwin":
+                argv = ["open", "-t", str(args.path)]
+            else:
+                # Generic xdg-mime often calls a blank .md inode/x-empty. Its author may still
+                # have chosen an editor specifically for Markdown.
+                for mime in ("text/markdown", "text/plain"):
+                    app = set_app(mime)
+                    if app and not runs_file(app[0]):
+                        break
+                else:
+                    print(tr("no text editor on this computer"), file=sys.stderr)
+                    return 1
+                # Keep xdg-open in charge of the association. Scope the type to this blank note.
+                os.environ["SPARK_EMPTY_MARKDOWN"] = str(args.path)
+                os.environ["SPARK_EMPTY_MARKDOWN_TYPE"] = mime
+                os.environ["PATH"] = str(Path(__file__).resolve().parent / "markdown") + os.pathsep + os.environ["PATH"]
+                what = "terminal" if app[1] else "open"
         if what == "terminal":
             argv = [compositor.TERMINAL, "-e", *argv]
             nothing = tr("could not open %s") % args.path.name
@@ -126,8 +144,8 @@ def main():
 
 def decide(platform, path, kind):
     """What Enter does with the file at PATH: "program" or "package" (refused), "view" (home's own view), "open" (the
-    opener, its app is here), "terminal" (the opener needs a terminal)
-    or "none" (nothing here opens it). KIND is the view's kind by the name or `file`."""
+    opener, its app is here), "terminal" (the opener needs a terminal),
+    "edit" (empty Markdown needs the text app) or "none" (nothing here opens it). KIND is the view's kind by the name or `file`."""
     name = path.name.lower()
     head = first_bytes(path)   # None: unreadable, decided by its ending
     data = head or b""
@@ -151,13 +169,19 @@ def decide(platform, path, kind):
         return "package"
     scriptish = data.startswith(b"#!") or script_name
     text = head is not None and b"\0" not in data[:TEXT] and (kind in TEXT_KINDS or not data or scriptish or texty(path, kind))
+    blank_note = head == b"" and name.endswith(".md")
     if platform == "Darwin":
+        if blank_note:
+            return "edit"
         if text and (scriptish or (os.access(path, os.X_OK) and "." not in name)):
             return "view"   # open could run it in a terminal, and its app cannot be read here
         return "open"
     if not has_xdg_mime():
         return "view" if text and scriptish else "open"   # nothing to ask: a script to home's view, the rest as before
     app = set_app(mime)
+    # Keep the detected type when it already has a usable app.
+    if blank_note and (app is None or runs_file(app[0])):
+        return "edit"
     if app is None:
         return "view" if text else "none"
     words, terminal = app
