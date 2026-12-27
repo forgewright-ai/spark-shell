@@ -1,5 +1,16 @@
 # Changelog
 
+## vnext
+
+- Files and Notes show messages and receipts in your language. If every
+  file is skipped or refused, the batch no longer reports success.
+- In Files, Ctrl+Z after a copy or move with Replace or Replace All
+  brings back the files that were there.
+- New notes use the chosen Markdown app or a text editor. Without an
+  editor, no empty file stays behind. On a console or over SSH without
+  a desktop, F7 leaves no note and says opening a file needs the desktop.
+  The empty folder shows F7, and renaming a note keeps .md.
+
 ## v0.245
 
 - Files uses more of the available width for names and shows the

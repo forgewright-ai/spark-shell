@@ -30,7 +30,9 @@ pub const BELOW: &str = "\u{2193}";
 pub const ABOVE: &str = "\u{2191}";
 pub const MORE: &str = "\u{203a}";
 /// The header's back, the mirror of MORE: where there is a level above this one (the dialog design notes).
-pub const BACK: &str = "\u{2039} back";
+fn back_label() -> String {
+    format!("\u{2039} {}", spark_theme::lang::trc("hint", "back"))
+}
 pub const RULE: &str = "\u{2500}";
 /// The line between two panes (the dialog design notes).
 pub const DIVIDE: &str = "\u{2502}";
@@ -537,7 +539,7 @@ fn header(app: &App, pen: &mut Pen, drawn: &mut Drawn) {
     }
     let mut left = 2;
     if app.can_go_back() {
-        let e = pen.put(2, 0, BACK, pal.fg, false, false);
+        let e = pen.put(2, 0, &back_label(), pal.fg, false, false);
         drawn.back = Some((2, e));
         left = e + 2;
     }
@@ -584,7 +586,7 @@ fn indicator(app: &App, pen: &mut Pen) {
 /// the march's, both counted whether they show or not, so minimize never comes and goes as words are typed or
 /// spark thinks. Where the header is too narrow for both, the x wins.
 fn minimize_fits(app: &App, w: u16) -> bool {
-    let left = 2 + cells(BACK) as u16 + 2;
+    let left = 2 + cells(&back_label()) as u16 + 2;
     let end = w.saturating_sub(5).saturating_sub(if app.cfg.progress { 14 } else { 2 });
     cells(&app.title()) as u16 <= end.saturating_sub(left)
 }
@@ -724,14 +726,14 @@ fn draw_column(app: &App, pal: &Palette, clock: &str, buf: &mut Buffer, chrome: 
 /// The places' words as the line has room for them: each whole while the places end by `right`, else the longest cut
 /// until they do, so a long word ("put in front") never pushes a key off the line.
 /// Only the row's own keys (Esc, Enter, Actions) are cut: any other place keeps its word whole (Places::footer).
-fn fitted_words(places: &[(crate::key_row::Place, bool)], right: u16) -> Vec<String> {
+fn fitted_words(places: &[(crate::key_row::Place, bool)], right: u16, extra: u16) -> Vec<String> {
     let mut words: Vec<String> = places.iter().map(|(p, _)| p.word.clone()).collect();
     loop {
         let mut end = 0;
         for (i, (p, _)) in places.iter().enumerate() {
-            let start = end + 2;
+            let start = end + 2 * extra;
             let word = cells(&words[i]) as u16;
-            end = start + if word > 0 { word + 1 } else { 0 } + cells(&p.key) as u16 + 2;
+            end = start + if word > 0 { word + extra } else { 0 } + cells(&p.key) as u16 + 2;
         }
         let Some(long) = (0..places.len()).filter(|i| places[*i].1).max_by_key(|i| cells(&words[*i])) else {
             return words;
@@ -756,17 +758,25 @@ fn contextual_keys(app: &App, pen: &mut Pen, drawn: &mut Drawn) {
         pen.put(x, y, &cut_words(said, right.saturating_sub(x) as usize), pen.pal.fg, false, false);
         right = x;
     }
-    // a place's chip, and its word where `word`: a shortcut is on the strip with its word or not at all
-    let need = |p: &crate::key_row::Place, word: bool| (cells(&p.key) + 4 + if !word || p.word.is_empty() { 0 } else { cells(&p.word) + 1 }) as f64;
+    // On the narrowest empty Notes page the chips' own padding separates the three labels.
+    let extra = if !status && places.empty_notes() && pen.w < WIDTH {
+        right = pen.w;
+        0
+    } else {
+        1
+    };
+    let need = |p: &crate::key_row::Place, word: bool| {
+        (cells(&p.key) + 2 + 2 * extra as usize + if !word || p.word.is_empty() { 0 } else { cells(&p.word) + extra as usize }) as f64
+    };
     let places = places.footer(status, right as f64, need);
-    let words = fitted_words(&places, right);
+    let words = fitted_words(&places, right, extra);
     let mut end = 0;
     for (i, (place, _)) in places.iter().enumerate() {
-        let start = end + 2;
+        let start = end + 2 * extra;
         let live = place.live && !(app.trial_keys() && matches!(place.actions.first(), Some(HintKey::Enter | HintKey::Escape)));
         let mut x = start;
         if !words[i].is_empty() {
-            x = pen.put(x, y, &words[i], if live { pen.pal.fg } else { pen.pal.muted }, false, false) + 1;
+            x = pen.put(x, y, &words[i], if live { pen.pal.fg } else { pen.pal.muted }, false, false) + extra;
         }
         x = if live {
             pen.chip(x, y, &place.key)
@@ -1228,7 +1238,7 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
         }
         Item::Here => {
             // the row that lands a step in the folder shown (#112): it opens nothing, it does
-            let what = app.picking.as_ref().map(|pk| pk.what.clone()).unwrap_or_default();
+            let what = app.picking.as_ref().map(|pk| pk.here()).unwrap_or_default();
             pen.put(4, y, &cut_words(&what, pen.end(y).saturating_sub(6) as usize), pal.fg, false, lit);
         }
         Item::Calc(crate::calc::Calc::Answer(answer)) => {

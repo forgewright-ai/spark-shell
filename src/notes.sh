@@ -39,10 +39,11 @@ notes_found() {   # notes_found WORDS -> the files under the notes folder whose 
     _nfd=$(notes_floor) || return 0
     { files_found find "$1" "$_nfd"; files_found say "$1" "$_nfd"; } | sort -u | while IFS= read -r _nff; do [ ! -f "$_nff" ] || printf '%s\n' "$_nff"; done
 }
-note_open_file() {   # note_open_file FILE NAME -> one line; the note opens in the app the system assigns, or in home's view where its type has none (files_launch). 1: nothing opened it; 2: no desktop here, the line says where the file is
-    [ "$OS" = Darwin ] || [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || { echo "$(tl 'a note opens on the desktop: %s is the file' "${1#"$HOME"/}")"; return 2; }
+note_open_file() {   # note_open_file FILE NAME [new] -> one line; the note opens in the app the system assigns, or in home's view where its type has none (files_launch). 1: nothing opened it; 2: no desktop here, the line says where the file is
+    [ "${3:-}" = new ] || [ "$OS" = Darwin ] || [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || { echo "$(tl 'a note opens on the desktop: %s is the file' "${1#"$HOME"/}")"; return 2; }
     files_launch "$1" || { scrub_text < "$TMP/open.error"; echo; return 1; }
     if _nov=$(files_launched_view); then   # text with no app of its own: home shows it, from home alone
+        [ "${3:-}" != new ] || { echo "$(tl 'no text editor on this computer')"; return 1; }
         [ -n "${PROVIDE_EFFECT:-}" ] || { echo "$(tl 'nothing on this computer opens that kind of file')"; return 1; }
         printf '%s' "$_nov" > "$TMP/call.view"; echo "$(tl '%s shown here' "$2")"; return 0
     fi
@@ -51,8 +52,7 @@ note_open_file() {   # note_open_file FILE NAME -> one line; the note opens in t
 notes_act() {   # notes_act new|open|add|find [ARG] -- a note's step, from a row, a tool or the terminal; new makes it in NOTES_FOLDER when set
     case $1 in
         new) _f=$(notes_new_file "${NOTES_FOLDER:-}" "$(date '+%Y-%m-%d %H%M').md") || { echo "$_f"; return 1; }
-            _nos=0; note_open_file "$_f" "${_f##*/}" || _nos=$?
-            case $_nos in 0|2) ;; *) [ -s "$_f" ] || rm -f "$_f"; return 1 ;; esac ;;   # nothing opens it: no empty note left; with no desktop it stays, said where
+            note_open_file "$_f" "${_f##*/}" new || { [ -s "$_f" ] || rm -f "$_f"; return 1; } ;;   # no editor: no blank note left
         open) _f=$(notes_note "$2") || { echo "$(tl 'no note is called %s in ~/notes' "$2")"; return 1; }; note_open_file "$_f" "${_f##*/}" || [ "$?" = 2 ] ;;
         add) [ -n "$2" ] || { echo "$(tl 'add takes the words of the note')"; return 1; }
             # TITLE: WORDS adds WORDS to the note TITLE names (.md optional), and makes it when there is none

@@ -888,6 +888,17 @@ pub struct Picking {
     pub what: String,
 }
 
+impl Picking {
+    /// Keep the subject separate so a filename never has to be parsed out of a translated sentence.
+    pub(crate) fn here(&self) -> String {
+        match self.tool.as_str() {
+            "files_copy" => spark_theme::lang::trf("copy %s here", &self.what),
+            "files_move" => spark_theme::lang::trf("move %s here", &self.what),
+            _ => format!("{} {} here", verb_of(&self.tool).to_lowercase(), self.what),
+        }
+    }
+}
+
 /// The longest the home's first rows have the Read bar, from the dialog's start.
 const HOME_READ_MS: u128 = 10_000;
 
@@ -4715,7 +4726,7 @@ impl App {
             Item::Folder(i) => self.folder.as_ref().and_then(|(_, _, rows)| rows.rows.get(*i)).map(|r| r.text.clone()),
             Item::Hit(i) => self.hits.get(*i).map(|(_, r)| r.text.clone()),
             Item::StepOf(k) => self.step_call(*k).map(|c| self.step_words(&c)),
-            Item::Here => self.picking.as_ref().map(|pk| pk.what.clone()),
+            Item::Here => self.picking.as_ref().map(Picking::here),
             Item::Dest(d) => Some(spark_theme::lang::tr(DESTS[*d].name)),
             Item::Setting(i) => Some(spark_theme::lang::trc("setting", SETTINGS[*i].1)),
             Item::Below(p) => Some(spark_theme::lang::trc("setting", &section_name(&self.providers[*p].label))),
@@ -9019,7 +9030,7 @@ impl App {
             let Some(f) = self.files() else {
                 return self.refuse(&spark_theme::lang::tr("no files to pick a folder from"));
             };
-            let name = step
+            let what = step
                 .call
                 .arguments
                 .get("path")
@@ -9027,7 +9038,6 @@ impl App {
                 .and_then(|p| p.rsplit('/').next())
                 .unwrap_or("it")
                 .to_string();
-            let what = format!("{} {} here", verb_of(&step.call.name).to_lowercase(), name);
             if !matches!(&self.view, View::Folder(p, _) if *p == f) {
                 let Some(root) = self.files_root(f) else {
                     return self.refuse(&spark_theme::lang::tr("no folder to pick from"));
@@ -10271,7 +10281,7 @@ impl App {
                     // the panel names its file itself: the path line stays the folder's (line 114)
                     Page::Actions(a) if self.files_page_open() && !self.files_panel() => a.title.clone(),
                     Page::Conflict(c) if self.files_page_open() => {
-                        format!("{} already exists", c.current().map(|t| t.name.clone()).unwrap_or_default())
+                        spark_theme::lang::trf("%s already exists", c.current().map(|t| t.name.as_str()).unwrap_or_default())
                     }
                     Page::Form(f) if self.files_page_open() => f.words.clone(),
                     _ => self.folder.as_ref().map(|(_, _, r)| r.title.clone()).unwrap_or_default(),
@@ -10409,7 +10419,8 @@ impl App {
     /// The key row in its four places on every page (line 096). Files and notes too, since the actions panel holds
     /// their other keys (line 103); F2 to F8 still do what they did, unlisted.
     pub fn key_places(&self, pages: usize) -> Option<key_row::Places> {
-        let lit = self.in_list.then(|| self.picks().get(self.sel).cloned()).flatten();
+        let picks = self.picks();
+        let lit = self.in_list.then(|| picks.get(self.sel).cloned()).flatten();
         let row = lit.as_ref().and_then(|it| self.row_ref(it));
         let rows_page = self.mode == Mode::Normal && matches!(self.view, View::Section(_) | View::Folder(..) | View::Dest(_) | View::Found(..) | View::About);
         // what the lit row takes, read from its kind; a page of other things keeps what its builders said
@@ -10472,7 +10483,7 @@ impl App {
         let mut places = key_row::Places::of(crate::ui::key_groups(self, pages), |k| self.cfg.keys.label(k).to_string(), takes, enter);
         // wallpaper's screens, lit or at rest as the page lands: Enter views the picture, in F3's word, which the key
         // row's own mapping makes "open" elsewhere (group five, the words file)
-        if self.mode == Mode::Normal && self.picks().get(self.sel).and_then(|it| self.row_ref(it)).is_some_and(wall_screen) {
+        if self.mode == Mode::Normal && picks.get(self.sel).and_then(|it| self.row_ref(it)).is_some_and(wall_screen) {
             places.enter.word = spark_theme::lang::trc("hint", "view");
         }
         // a look (a text size's samples) changes by the arrows alone: no bare Enter chip beside them (group six)
@@ -10522,7 +10533,7 @@ impl App {
                 } else if !changes && !places.third.live {
                     places.third.key.clear();
                 }
-            } else if self.view == View::Home && self.input.is_empty() && !changes && !self.picks().is_empty() {
+            } else if self.view == View::Home && self.input.is_empty() && !changes && !picks.is_empty() {
                 places.third = chip("move", HintKey::Down);
                 if !places.actions.live {
                     if opens {
@@ -10549,6 +10560,20 @@ impl App {
                 }
             };
             if self.panel.is_none() && self.chip_focus.is_none() && !self.files_page_open() && self.picking.is_none() && self.attaching.is_none() {
+                // The terminal keeps the folder summary as a row. It offers no file to open or select.
+                if self.mode == Mode::Normal
+                    && self.files_pane_view().is_some()
+                    && picks.iter().all(|it| self.row_ref(it).is_some_and(crate::files::is_summary))
+                {
+                    if !self.in_list && !self.input.trim().is_empty() {
+                        // Enter still submits the prompt when no file matches.
+                        places.enter.actions = vec![HintKey::Enter];
+                        places.enter.live = true;
+                    } else {
+                        places.enter.key.clear();
+                    }
+                    places.third.key.clear();
+                }
                 if self.notes_here().is_some() {
                     show("new note", &[HintKey::New]);
                     if self.lit_has_page() {
@@ -10662,13 +10687,10 @@ impl App {
                 if lit == Some(Item::Here) {
                     key("Here", &[HintKey::Enter])
                 } else {
-                    // what the folder is for, from the row's words without their verb and their "here": notes.md, 2 files
-                    let what = pk.what.strip_suffix(" here").unwrap_or(&pk.what);
-                    let what = what.split_once(' ').map(|(_, w)| w).unwrap_or("it");
-                    vec![key_row::Part::Words(format!("A folder for {}", what))]
+                    vec![key_row::Part::Words(spark_theme::lang::trf("a folder for %s", &pk.what))]
                 }
             } else {
-                vec![key_row::Part::Words(format!("Pick a file ({})", pk.types.join(" ")))]
+                vec![key_row::Part::Words(spark_theme::lang::trf("pick a file (%s)", &pk.types.join(" ")))]
             };
             v.extend(esc("Cancel"));
             return v;

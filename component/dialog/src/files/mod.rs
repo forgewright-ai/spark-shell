@@ -57,14 +57,38 @@ impl Verb {
             Verb::PutBack => "undoing",
         }
     }
-    pub fn done(self) -> &'static str {
+    fn result(self, ok: usize, total: usize) -> String {
+        use spark_theme::lang::{fill, tr, trn};
+        let n = ok as u64;
+        if total == 0 {
+            return tr(match self {
+                Verb::Copy => "nothing copied",
+                Verb::Move => "nothing moved",
+                Verb::Trash => "nothing trashed",
+                Verb::Restore => "nothing restored",
+                Verb::Purge => "nothing deleted for good",
+                Verb::PutBack => "nothing undone",
+            });
+        }
+        if ok < total {
+            // The first count controls agreement. Fill the total after choosing the plural.
+            let msg = match self {
+                Verb::Copy => "%d of %d copied",
+                Verb::Move => "%d of %d moved",
+                Verb::Trash => "%d of %d trashed",
+                Verb::Restore => "%d of %d restored",
+                Verb::Purge => "%d of %d deleted for good",
+                Verb::PutBack => "%d of %d undone",
+            };
+            return fill(&trn(n, msg, msg), &[&total.to_string()]);
+        }
         match self {
-            Verb::Copy => "copied",
-            Verb::Move => "moved",
-            Verb::Trash => "trashed",
-            Verb::Restore => "restored",
-            Verb::Purge => "deleted for good",
-            Verb::PutBack => "undone",
+            Verb::Copy => trn(n, "%d file copied", "%d files copied"),
+            Verb::Move => trn(n, "%d file moved", "%d files moved"),
+            Verb::Trash => trn(n, "%d file trashed", "%d files trashed"),
+            Verb::Restore => trn(n, "%d file restored", "%d files restored"),
+            Verb::Purge => trn(n, "%d file deleted for good", "%d files deleted for good"),
+            Verb::PutBack => trn(n, "%d undone", "%d undone"),
         }
     }
     /// The provider's tool a row's steps hold for it.
@@ -274,47 +298,48 @@ impl Batch {
     /// The step under way, counted: "copying photo-0412.jpg . 2 of 5"; "stopping after photo-0412.jpg . 2 of 5"
     /// once Esc or the x asked the batch to stop.
     pub fn march(&self) -> String {
-        let name = self.current.clone().unwrap_or_default();
-        let doing = if self.stopping {
-            spark_theme::lang::tr("stopping after").to_string()
-        } else {
-            self.verb.doing().to_string()
-        };
-        format!("{} {}{}{} of {}", doing, name, crate::ui::SEP, self.done.len() + 1, self.total)
+        use spark_theme::lang::{fill, tr};
+        let name = self.current.as_deref().unwrap_or_default();
+        let doing = tr(if self.stopping { "stopping after" } else { self.verb.doing() });
+        let count = fill(&tr("%s of %s"), &[&(self.done.len() + 1).to_string(), &self.total.to_string()]);
+        format!("{doing} {name}{}{count}", crate::ui::SEP)
     }
     /// The one receipt for the whole, with the real counts.
     pub fn receipt(&self) -> String {
+        use spark_theme::lang::{tr, trf, trn};
         let ok = self.ok();
-        if self.total == 0 {
-            // nothing was tried: every file skipped
-            return format!("nothing {}: {} skipped", self.verb.done(), self.skipped);
-        }
-        let dest = match (&self.dest_title, self.verb) {
-            (Some(t), Verb::Copy | Verb::Move) => format!(" to {}", t),
-            _ => String::new(),
-        };
-        let mut s = if ok < self.total {
-            format!("{} of {} {}{}", ok, self.total, self.verb.done(), dest)
-        } else if self.verb == Verb::PutBack {
-            format!("{} {}", ok, self.verb.done())
-        } else {
-            format!("{} file{} {}{}", ok, if ok == 1 { "" } else { "s" }, self.verb.done(), dest)
+        // The total excludes skips. When both skips and refusals occur, count each outcome
+        // directly so all three fit beside Undo before the path or the reason can be cut.
+        let mut s = match self.verb {
+            Verb::Copy if self.skipped > 0 && ok < self.total => trn(ok as u64, "%d copied", "%d copied"),
+            Verb::Move if self.skipped > 0 && ok < self.total => trn(ok as u64, "%d moved", "%d moved"),
+            _ => self.verb.result(ok, self.total),
         };
         if self.skipped > 0 {
-            s.push_str(&format!(", {} skipped", self.skipped));
+            s.push_str(if self.total == 0 { ": " } else { ", " });
+            s.push_str(&trn(self.skipped as u64, "%d skipped", "%d skipped"));
         }
+        let prefix = format!("{}: ", tr("files"));
         // the first reason or two, the provider's label dropped: "notes.md already exists"
         let refused: Vec<&str> = self
             .done
             .iter()
-            .filter_map(|(_, r)| r.as_ref().err().map(|e| e.strip_prefix("files: ").unwrap_or(e)))
+            .filter_map(|(_, r)| r.as_ref().err())
+            .map(|e| e.strip_prefix(&prefix).or_else(|| e.strip_prefix("files: ")).unwrap_or(e))
             .collect();
         if !refused.is_empty() {
             let why: Vec<&str> = refused.iter().take(2).copied().collect();
-            s.push_str(&format!(", {} refused: {}", refused.len(), why.join("; ")));
+            let count = trn(refused.len() as u64, "%d refused", "%d refused");
+            s.push_str(&format!(", {}: {}", count, why.join("; ")));
         }
         if self.stopped > 0 {
-            s.push_str(&format!(", {} not: stopped", self.stopped));
+            s.push_str(&format!(", {}", trn(self.stopped as u64, "%d not: stopped", "%d not: stopped")));
+        }
+        if self.total > 0 {
+            if let (Some(t), Verb::Copy | Verb::Move) = (&self.dest_title, self.verb) {
+                s.push_str(if ok == self.total && self.skipped == 0 { " " } else { crate::ui::SEP });
+                s.push_str(&trf("to %s", t));
+            }
         }
         if self.verb == Verb::Purge && ok > 0 {
             s.push_str(&format!("; {}", spark_theme::lang::tr("this can't be undone")));
@@ -538,7 +563,7 @@ pub fn short_summary(text: &str) -> Option<String> {
     let sep = crate::ui::SEP;
     let (mut items, mut size, mut counted) = (0u64, None, false);
     for part in text.split(sep).skip(1) {
-        if part == "empty" {
+        if part == "empty" || part == spark_theme::lang::tr("empty") {
             counted = true;
         } else if bytes(part).is_some() {
             size = Some(part);

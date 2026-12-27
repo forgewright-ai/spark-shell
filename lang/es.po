@@ -1137,6 +1137,246 @@ msgstr "seleccionar para copiar, mover o borrar"
 msgid "open in its app"
 msgstr "abrir en su aplicación"
 
+msgid "copy %s here"
+msgstr "copiar %s aquí"
+
+msgid "move %s here"
+msgstr "mover %s aquí"
+
+msgid "a folder for %s"
+msgstr "carpeta para %s"
+
+msgid "pick a file (%s)"
+msgstr "elige un archivo (%s)"
+
+msgctxt "hint"
+msgid "replace"
+msgstr "reemplazar"
+
+msgctxt "hint"
+msgid "pick"
+msgstr "elegir"
+
+msgid "spreadsheet"
+msgstr "hoja de cálculo"
+
+msgid "slides"
+msgstr "presentación"
+
+msgid "the rows have not come yet: a moment"
+msgstr "las filas aún no llegaron: un momento"
+
+msgid "%s is not offered here now"
+msgstr "%s no está disponible aquí ahora"
+
+msgid "%s: not offered"
+msgstr "%s: no disponible"
+
+msgid "%s is not offered for these"
+msgstr "%s no está disponible para estos elementos"
+
+msgid "copying"
+msgstr "copiando"
+
+msgid "moving"
+msgstr "moviendo"
+
+msgid "trashing"
+msgstr "moviendo a la papelera"
+
+msgid "restoring"
+msgstr "restaurando"
+
+msgid "deleting"
+msgstr "eliminando"
+
+msgid "undoing"
+msgstr "deshaciendo"
+
+msgid "to %s"
+msgstr "a %s"
+
+msgid "that is not a file in the folders given"
+msgstr "eso no es un archivo de las carpetas dadas"
+
+msgid "that is not a name in the folders given"
+msgstr "eso no es un nombre de las carpetas dadas"
+
+msgid "that is not a path in the folders given"
+msgstr "eso no es una ruta de las carpetas dadas"
+
+msgid "the change completed, but its trash entry could not be confirmed"
+msgstr "el cambio se hizo, pero no se pudo confirmar su entrada en la papelera"
+
+msgid "the change completed, but its undo target could not be confirmed"
+msgstr "el cambio se hizo, pero no se pudo confirmar qué deshacer"
+
+msgid "the file changed since this undo receipt: those changes are left alone"
+msgstr "el archivo cambió desde esta acción. se conservaron los cambios"
+
+msgid "your home and a drive stay as they are"
+msgstr "tu carpeta personal y las unidades quedan como están"
+
+msgid "that folder contains private application state or host code"
+msgstr "esa carpeta contiene datos privados de aplicaciones o código del sistema"
+
+msgid "could not rename %s"
+msgstr "no se pudo renombrar %s"
+
+msgid "could not make %s"
+msgstr "no se pudo crear %s"
+
+msgid "could not move %s"
+msgstr "no se pudo mover %s"
+
+msgid "could not copy %s"
+msgstr "no se pudo copiar %s"
+
+msgid "folder %s made in %s"
+msgstr "carpeta %s creada en %s"
+
+msgid "%s made in %s"
+msgstr "%s creado en %s"
+
+msgid "%s is in %s already"
+msgstr "%s ya está en %s"
+
+msgid "a folder does not go inside itself"
+msgstr "una carpeta no puede estar dentro de sí misma"
+
+msgid "%s there is not a file or a folder: it stays"
+msgstr "%s en el destino no es un archivo ni una carpeta: queda como está"
+
+msgid "the one there is in the trash"
+msgstr "el anterior está en la papelera"
+
+msgid "as %s"
+msgstr "como %s"
+
+msgid "%s copied to %s"
+msgstr "%s copiado a %s"
+
+msgid "%s moved to %s"
+msgstr "%s movido a %s"
+
+msgid "%s folder"
+msgid_plural "%s folders"
+msgstr[0] "%s carpeta"
+msgstr[1] "%s carpetas"
+
+msgid "%d path copied"
+msgid_plural "%d paths copied"
+msgstr[0] "%d ruta copiada"
+msgstr[1] "%d rutas copiadas"
+
+msgid "%d selected row is hidden: Esc clears the words"
+msgid_plural "%d selected rows are hidden: Esc clears the words"
+msgstr[0] "%d fila elegida oculta: Esc borra la búsqueda"
+msgstr[1] "%d filas elegidas ocultas: Esc borra la búsqueda"
+
+msgid "%d copied"
+msgid_plural "%d copied"
+msgstr[0] "%d copiado"
+msgstr[1] "%d copiados"
+
+msgid "%d moved"
+msgid_plural "%d moved"
+msgstr[0] "%d movido"
+msgstr[1] "%d movidos"
+
+msgid "%d skipped"
+msgid_plural "%d skipped"
+msgstr[0] "%d omitido"
+msgstr[1] "%d omitidos"
+
+msgid "%d refused"
+msgid_plural "%d refused"
+msgstr[0] "%d rechazado"
+msgstr[1] "%d rechazados"
+
+msgid "%d not: stopped"
+msgid_plural "%d not: stopped"
+msgstr[0] "%d pendiente: detenido"
+msgstr[1] "%d pendientes: detenido"
+
+msgid "%d undone"
+msgid_plural "%d undone"
+msgstr[0] "%d deshecho"
+msgstr[1] "%d deshechos"
+
+msgid "nothing copied"
+msgstr "nada copiado"
+
+msgid "%d of %d copied"
+msgid_plural "%d of %d copied"
+msgstr[0] "%d de %d copiado"
+msgstr[1] "%d de %d copiados"
+
+msgid "%d file copied"
+msgid_plural "%d files copied"
+msgstr[0] "%d archivo copiado"
+msgstr[1] "%d archivos copiados"
+
+msgid "nothing moved"
+msgstr "nada movido"
+
+msgid "%d of %d moved"
+msgid_plural "%d of %d moved"
+msgstr[0] "%d de %d movido"
+msgstr[1] "%d de %d movidos"
+
+msgid "%d file moved"
+msgid_plural "%d files moved"
+msgstr[0] "%d archivo movido"
+msgstr[1] "%d archivos movidos"
+
+msgid "nothing trashed"
+msgstr "nada en la papelera"
+
+msgid "%d of %d trashed"
+msgid_plural "%d of %d trashed"
+msgstr[0] "%d de %d en la papelera"
+msgstr[1] "%d de %d en la papelera"
+
+msgid "%d file trashed"
+msgid_plural "%d files trashed"
+msgstr[0] "%d archivo en la papelera"
+msgstr[1] "%d archivos en la papelera"
+
+msgid "nothing restored"
+msgstr "nada restaurado"
+
+msgid "%d of %d restored"
+msgid_plural "%d of %d restored"
+msgstr[0] "%d de %d restaurado"
+msgstr[1] "%d de %d restaurados"
+
+msgid "%d file restored"
+msgid_plural "%d files restored"
+msgstr[0] "%d archivo restaurado"
+msgstr[1] "%d archivos restaurados"
+
+msgid "nothing deleted for good"
+msgstr "nada eliminado definitivamente"
+
+msgid "%d of %d deleted for good"
+msgid_plural "%d of %d deleted for good"
+msgstr[0] "%d de %d eliminado definitivamente"
+msgstr[1] "%d de %d eliminados definitivamente"
+
+msgid "%d file deleted for good"
+msgid_plural "%d files deleted for good"
+msgstr[0] "%d archivo eliminado definitivamente"
+msgstr[1] "%d archivos eliminados definitivamente"
+
+msgid "nothing undone"
+msgstr "nada deshecho"
+
+msgid "%d of %d undone"
+msgid_plural "%d of %d undone"
+msgstr[0] "%d de %d deshecho"
+msgstr[1] "%d de %d deshechos"
+
 msgid "new folder"
 msgstr "nueva carpeta"
 
@@ -14582,6 +14822,9 @@ msgstr "muestra el nombre de este equipo en la red"
 msgctxt "part"
 msgid "discovery"
 msgstr "detección de redes"
+
+msgid "no text editor on this computer"
+msgstr "no hay editor de texto en este equipo"
 
 msgid "nothing on this computer opens that kind of file"
 msgstr "nada en este equipo abre ese tipo de archivo"

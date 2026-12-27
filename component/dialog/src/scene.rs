@@ -1562,14 +1562,16 @@ fn contextual_keys(app: &App, pen: &mut Pen, g: &Geo) {
         pen.text(g.inset + budget, base, &words, Size::Small, t.ink, false);
     }
     // a place's chip, and its word where `word`: a shortcut is on the strip with its word or not at all
+    let compact = !status && places.empty_notes() && g.w < m.cw * crate::app::WIDTH as f64;
+    let space = m.px(if compact { 4. } else { 8. });
     let minimum = |p: &crate::key_row::Place, word: bool| {
         let chip = (cells(&p.key) as f64 * m.sw + m.px(24.)).max(m.px(44.));
         let word = if !word || p.word.is_empty() {
             0.
         } else {
-            pen.width(&p.word, Size::Small) + m.px(8.)
+            pen.width(&p.word, Size::Small) + space
         };
-        chip.max(word + pen.width(&p.key, Size::Small) + m.px(32.))
+        chip.max(word + pen.width(&p.key, Size::Small) + m.px(if compact { 20. } else { 32. }))
     };
     let places = places.footer(status, budget, minimum);
     let cell = room / places.len().max(4) as f64;
@@ -1590,8 +1592,8 @@ fn contextual_keys(app: &App, pen: &mut Pen, g: &Geo) {
         let w = pen.width(&place.key, Size::Small) + m.px(16.0);
         let reserve: f64 = need[i + 1..].iter().sum();
         let room = g.inset + budget - start - reserve;
-        let gap = if reserve > 0. { m.px(8.) } else { 0. };
-        let fits = |word: &str| pen.width(word, Size::Small) + m.px(8.0) + w <= if wide(place) { room - gap } else { cell.min(room - gap) };
+        let gap = if reserve > 0. { space } else { 0. };
+        let fits = |word: &str| pen.width(word, Size::Small) + space + w <= if wide(place) { room - gap } else { cell.min(room - gap) };
         if !own && !place.word.is_empty() && !fits(&place.word) {
             continue;
         }
@@ -1603,7 +1605,7 @@ fn contextual_keys(app: &App, pen: &mut Pen, g: &Geo) {
             back.as_str()
         };
         if !word.is_empty() && fits(word) {
-            x += pen.text(x, base, word, Size::Small, ink, false) + m.px(8.0);
+            x += pen.text(x, base, word, Size::Small, ink, false) + space;
         }
         if live {
             pen.chip(x, base - m.px(15.0), w, m.px(21.0), t.lit);
@@ -2494,7 +2496,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 .get(*i)
                 .map(|p| (one, plain(&p.label, spark_theme::lang::tr("this computer, spark-shell").to_string()))),
             // the row that lands a step in the folder shown
-            Item::Here => app.picking.as_ref().map(|pk| (one, plain(&pk.what, String::new()))),
+            Item::Here => app.picking.as_ref().map(|pk| (one, plain(&pk.here(), String::new()))),
             Item::Title(t) => Some((m.px(28.0), K::Words(t.clone(), Size::Main, false, false))),
             // (a question's note is set in by two spaces in the grid: here it stands on the rows' own column)
             Item::Text(t, muted) => {
@@ -4506,12 +4508,6 @@ fn file_facts(app: &App, m: &Metrics, a: &files::Actions, room: f64) -> Vec<(&'s
                 .unwrap_or_default()
         };
         let (kind, size, when) = (wide.first().cloned().unwrap_or_default(), or(1, 0), or(2, 1));
-        let kind = spark_theme::lang::tr(&kind);
-        // the provider's "today 20:35" in the language, as the list's own "today" is (group six, L9)
-        let when = match when.split_once(' ') {
-            Some((day @ ("today" | "yesterday"), at)) => spark_theme::lang::trf(&format!("{day} %s"), at),
-            _ => when,
-        };
         // what its page says of it and its row does not: a picture's size, how many pages, a sound's length. A
         // path is where it is, which the list says
         let said = |f: &String| f.contains('/') || [&kind, &size, &when].into_iter().chain(r.columns.iter()).any(|v| v.eq_ignore_ascii_case(f));

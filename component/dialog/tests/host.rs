@@ -1178,7 +1178,7 @@ fn a_pick_row_opens_the_files_offers_its_types_and_hands_the_picture_to_its_tool
         })
         .collect();
     assert_eq!(shown, vec!["docs", "photo.png"], "only the types the pick takes, and the folders");
-    assert!(app.hint().iter().any(|(t, _)| t.starts_with("Pick a file (png)")));
+    assert!(app.hint().iter().any(|(t, _)| t.starts_with("pick a file (png)")));
     app.in_list = true;
     app.sel = 1;
     app.enter();
@@ -1241,7 +1241,7 @@ fn a_pick_row_on_a_page_picks_and_comes_back_to_the_page() {
         .folder
         .as_ref()
         .is_some_and(|(_, u, _)| u.starts_with("spark-shell://files/"))));
-    assert!(app.hint().iter().any(|(t, _)| t.starts_with("Pick a file (png)")));
+    assert!(app.hint().iter().any(|(t, _)| t.starts_with("pick a file (png)")));
     app.in_list = true;
     app.sel = 1;
     app.enter();
@@ -3322,7 +3322,7 @@ fn a_move_picks_its_folder_in_the_files_and_lands_the_step_here() {
     assert!(items.iter().any(|it| matches!(it, Item::Folder(0))), "the folders show: {:?}", items);
     let hint: Vec<String> = app.hint().into_iter().map(|(t, _)| t).collect();
     assert!(
-        hint[0].starts_with("A folder for notes.md") || hint.contains(&"Here ".to_string()),
+        hint[0].starts_with("a folder for notes.md") || hint.contains(&"Here ".to_string()),
         "{:?}",
         hint
     );
@@ -5082,9 +5082,8 @@ fn a_step_that_decides_first_steps_aside_only_at_its_word() {
 }
 
 #[test]
-fn a_new_note_no_app_opens_is_shown_in_home_s_view() {
-    // notes answers a new note with the view (lib/launch.py: text whose type has no app): it shows here, as files'
-    // answer does, and the dialog stays
+fn a_view_returned_by_an_older_notes_provider_stays_in_home() {
+    // Older providers could return a view for a new note. The host still handles that reply as it does for files.
     let (mut app, rx, tx) = app_with(&["notes", "files"]);
     let tools =
         json!([{"name": "notes_new", "title": "notes new", "inputSchema": {"type": "object", "properties": {}}, "annotations": {"destructiveHint": false}}]);

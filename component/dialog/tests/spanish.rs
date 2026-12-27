@@ -510,3 +510,53 @@ fn a_saved_layouts_count_says_diseno_and_the_keyboards_distribucion() {
     assert_eq!(trf("%s", &spark_theme::lang::trn(2, "%s layout", "%s layouts")), "2 distribuciones");
     assert_eq!(tr("layouts"), "dise\u{f1}os");
 }
+
+#[path = "common/file_words.rs"]
+mod file_words;
+
+#[test]
+fn files_metadata_and_new_folder_in_spanish() {
+    spanish();
+    file_words::metadata("\u{2039} atr\u{e1}s", "imagen", "hoy", "nueva carpeta", "nombre de la carpeta");
+}
+
+#[test]
+fn files_destination_and_conflict_in_spanish() {
+    spanish();
+    file_words::picker(
+        "mover copy %s here aqu\u{ed}",
+        "copiar 2 archivos aqu\u{ed}",
+        "carpeta para copy %s here",
+        "copy %s here ya existe",
+        "reemplazar",
+    );
+}
+
+#[test]
+fn files_progress_and_receipts_in_spanish() {
+    spanish();
+    file_words::receipts(
+        "moviendo a la papelera copy %s \u{b7} 1 de 3",
+        "1 de 3 en la papelera, 1 omitido, 1 rechazado: b %s, 1 pendiente: detenido",
+        [
+            "2 archivos copiados a ~/copy %s",
+            "2 archivos movidos a ~/copy %s",
+            "2 archivos en la papelera",
+            "2 archivos restaurados",
+            "2 archivos eliminados definitivamente; no se puede deshacer",
+            "2 deshechos",
+        ],
+    );
+}
+
+#[test]
+fn mixed_file_counts_fit_beside_undo_in_spanish() {
+    spanish();
+    file_words::mixed("1 copiado, 1 omitido, 1 rechazado", "1 movido, 1 omitido, 1 rechazado");
+}
+
+#[test]
+fn empty_notes_keeps_all_three_keys_in_spanish_at_minimum_width() {
+    spanish();
+    common::empty_notes_keys("atr\u{e1}s", "nueva nota", "acciones");
+}

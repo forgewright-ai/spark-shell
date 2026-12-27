@@ -6,7 +6,6 @@ component/bar/src/main.rs	runs only on Linux, under sway
 component/bar/src/main.rs	sway is gone
 component/bar/src/screen_keyboard/ui.rs	the compositor has no seat to type on
 component/bar/src/sway.rs	sway refused the events
-component/dialog/src/files/mod.rs	deleted for good
 component/winpad/src/app.rs	sway does not answer
 component/winpad/src/main.rs	runs only on Linux, under sway
 component/winpad/src/sway.rs	sway refused the events
