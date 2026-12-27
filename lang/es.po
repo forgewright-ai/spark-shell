@@ -1205,6 +1205,12 @@ msgstr "eso no es un nombre de las carpetas dadas"
 msgid "that is not a path in the folders given"
 msgstr "eso no es una ruta de las carpetas dadas"
 
+msgid "the change completed, but its trash entry could not be confirmed"
+msgstr "el cambio se hizo, pero no se pudo confirmar su entrada en la papelera"
+
+msgid "the change completed, but its undo target could not be confirmed"
+msgstr "el cambio se hizo, pero no se pudo confirmar qué deshacer"
+
 msgid "the file changed since this undo receipt: those changes are left alone"
 msgstr "el archivo cambió desde esta acción. se conservaron los cambios"
 

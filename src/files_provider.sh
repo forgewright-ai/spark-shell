@@ -246,7 +246,7 @@ files_undo_replace() {   # ID [MOVED-BACK-PATH] -- the original returns only aft
         elif _fback=$(cat "$TMP/trash.item") && [ -n "$_fback" ]; then
             files_restore "$_ff" "$_fback" >/dev/null 2>&1 || :
         fi
-        provide_refuse "$1" "files: $_fo"
+        provide_refuse "$1" "$(tl files): $_fo"
     fi
 }
 files_unreplace() { [ -z "$_fprior" ] || files_restore "$_fone" "$_fprior" >/dev/null 2>&1 || :; }   # a replace whose move or copy failed: the one there comes back from the trash
@@ -260,12 +260,12 @@ files_result() {   # files_result ID RECEIPT [UNDO-TOOL UNDO-ARGS-JSON] [open=UR
     _fr=$(jq -cn --arg r "$2" '{receipt: $r}')
     case ${3:-} in files_restore)
         _fvi=$(cat "$TMP/trash.item" 2>/dev/null)
-        [ -n "$_fvi" ] || { provide_refuse "$1" 'the change completed, but its trash entry could not be confirmed' unconfirmed; return; }
+        [ -n "$_fvi" ] || { provide_refuse "$1" "$(tl 'the change completed, but its trash entry could not be confirmed')" unconfirmed; return; }
         set -- "$1" "$2" "$3" "$(printf '%s' "$4" | jq -c --arg item "$_fvi" '. + {item:$item}')" "${5:-}" ;;
     esac
     case ${3:-} in files_rename|files_move|files_trash)
         _fvp=$(printf '%s' "$4" | jq -r .path)
-        _fvs=$(files_version "$_fvp" "${6:-}") || { provide_refuse "$1" 'the change completed, but its undo target could not be confirmed' unconfirmed; return; }
+        _fvs=$(files_version "$_fvp" "${6:-}") || { provide_refuse "$1" "$(tl 'the change completed, but its undo target could not be confirmed')" unconfirmed; return; }
         set -- "$1" "$2" "$3" "$(printf '%s' "$4" | jq -c --arg v "$_fvs" --arg r "${6:-}" '. + {expected:$v} + (if $r == "" then {} else {replaced:$r} end)')" "${5:-}" ;;
     esac
     [ -z "${3:-}" ] || _fr=$(printf '%s' "$_fr" | jq -c --arg n "$3" --argjson a "$4" '. + {undo: {name: $n, arguments: $a}}')
@@ -430,7 +430,7 @@ files_call_put() {   # files_call_put ID TOOL ARGUMENTS -- move or copy into ano
             replace) _fone=$(files_ok "$_fd/$_fnn" any) || { provide_refuse "$1" "$(tl files): $(tl '%s there is not a file or a folder: it stays' "$_fnn")"; return 0; }
                 files_public_tree "$_fone" || { provide_refuse "$1" "$(tl files): $(tl 'that folder contains private application state or host code')"; return 0; }
                 _fo=$(files_trash "$_fone" exact) || { provide_refuse "$1" "$(tl files): $_fo"; return 0; }
-                _fprior=$(cat "$TMP/trash.item") && [ -n "$_fprior" ] || { provide_refuse "$1" 'the change completed, but its trash entry could not be confirmed' unconfirmed; return 0; }
+                _fprior=$(cat "$TMP/trash.item") && [ -n "$_fprior" ] || { provide_refuse "$1" "$(tl 'the change completed, but its trash entry could not be confirmed')" unconfirmed; return 0; }
                 _fend=", $(tl 'the one there is in the trash')" ;;
             *) provide_refuse "$1" "$(tl files): $(tl '%s already exists' "$_fnn")"; return 0 ;;
         esac

@@ -1200,6 +1200,12 @@ msgstr "isso não é um nome das pastas dadas"
 msgid "that is not a path in the folders given"
 msgstr "isso não é um caminho das pastas dadas"
 
+msgid "the change completed, but its trash entry could not be confirmed"
+msgstr "a alteração foi feita, mas não foi possível confirmar sua entrada na lixeira"
+
+msgid "the change completed, but its undo target could not be confirmed"
+msgstr "a alteração foi feita, mas não foi possível confirmar o que desfazer"
+
 msgid "the file changed since this undo receipt: those changes are left alone"
 msgstr "o arquivo mudou desde esta ação. as mudanças foram mantidas"
 

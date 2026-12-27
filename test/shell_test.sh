@@ -12483,6 +12483,25 @@ REAL_MV=$(command -v mv) PATH="$H/restore-bin:$PATH" mcp2 "$undo"
 ans 3 | jq -e '.result.isError == true and (.result.content[0].text | contains("could not bring blocked back"))' >/dev/null \
     && [ "$(cat "$F2/kept/blocked")" = new ] && [ "$(cat "$F2/inbox/blocked")" = new ] && [ "$(cat "$TR/files/blocked")" = old ] \
     && ok "files: failed restore reports failure and keeps both versions" || bad "undo failed restore" "$(ans 3)"
+# The edit stays, as do the two distinct Trash entries for this destination.
+for flang in en pt_BR es; do
+    case $flang in
+        en) stale='the file changed since this undo receipt: those changes are left alone' ;;
+        pt_BR) stale=$(printf 'o arquivo mudou desde esta a\303\247\303\243o. as mudan\303\247as foram mantidas') ;;
+        es) stale=$(printf 'el archivo cambi\303\263 desde esta acci\303\263n. se conservaron los cambios') ;;
+    esac
+    name=edit-$flang.txt; before=$F2R/inbox/$name; after=$F2R/kept/$name
+    printf older > "$after"; mcp2 "$(fc2 2 files_trash "$after")"
+    printf source > "$before"; printf original > "$after"
+    ( export SPARK_LANG="$flang"; mcp2 "$(fc3 2 files_copy "$before" "$F2R/kept" '' replace)" )
+    undo=$(undo_put 2); item=$(ans 2 | jq -r '.result.structuredContent.undo.arguments.replaced')
+    printf edited > "$after"
+    ( export SPARK_LANG="$flang"; mcp2 "$undo" )
+    ans 3 | jq -e --arg msg "$stale" '.result.isError == true and .result.content[0].text == $msg' >/dev/null \
+        && [ "$(cat "$after")" = edited ] && [ "$(cat "$before")" = source ] && [ "$(cat "$TR/files/$name")" = older ] \
+        && [ "$(cat "$TR/files/$item")" = original ] && [ -f "$TR/info/$item.trashinfo" ] \
+        && ok "files: $flang undo refuses an edited replacement and keeps the exact Trash item" || bad "edited replacement $flang" "$(ans 3)"
+done
 rm -rf "$F2/inbox" "$F2/kept"
 # Localize what Files says at the source. Names that look like messages or formats stay literal.
 for flang in pt_BR es; do
