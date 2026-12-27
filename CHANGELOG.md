@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.245
 
 - Files uses more of the available width for names and shows the
   selected name in full. The Enter key shows what it does on each row.
