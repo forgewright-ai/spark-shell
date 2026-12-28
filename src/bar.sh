@@ -1074,7 +1074,20 @@ bar_workspaces() {   # bar_workspaces [COUNT]
 bar_workspaces_step() {   # bar_workspaces_step COUNT -> the receipt, or 1
     case $1 in [1-9]|10) ;; *) echo "$(tl 'bar workspaces takes a count from 1 to 10')"; return 1 ;; esac
     config_set BAR_WORKSPACES "$1" >/dev/null; BAR_WORKSPACES=$1; export BAR_WORKSPACES
-    sparkbar_again   # spark's bar reads the count at its start
+    _bw_live=yes; sparkbar_again "$1" || _bw_live=no
+    # Never write back an earlier choice after another command saved its own.
+    _bw_saved=$(bar_style BAR_WORKSPACES '') || return 1
+    if [ "$_bw_saved" != "$1" ]; then
+        case $_bw_saved in
+            [1-9]|10) echo "$(tl changed) $PANEL_SEP $(tl 'bar workspaces %s' "$_bw_saved")" ;;
+            *) tl changed; echo ;;
+        esac
+        return 1
+    fi
+    if [ "$_bw_live" != yes ]; then
+        echo "$(tl saved) $PANEL_SEP $(tl 'could not restart: %s' "$(tl bar)")"
+        return 1
+    fi
     echo "$(tl 'bar workspaces %s' "$1")"
 }
 bar_tray() {   # bar_tray [on|off]
