@@ -91,7 +91,9 @@ class Release(unittest.TestCase):
             changed[0]["sha256"] = "0" * 64
             with self.assertRaisesRegex(ValueError, "voice export"):
                 release_rights.voice_origin(group, changed)
-        if rights["commit"] != release.BASE:
+        historical = rights["commit"] in release_rights.HISTORICAL
+        self.assertEqual("VOICE_NOTICE" in rights["downloads"], not historical)
+        if not historical:
             credits = Path("CREDITS.md").read_text()
             self.assertNotIn("CC-BY-4.0", credits)
             for voice in ("FastConformer", "Parakeet", "NVIDIA Open Model License", "NGC"):
@@ -163,7 +165,7 @@ class Release(unittest.TestCase):
         with patch.object(release_rights, "run", return_value="true"):
             with self.assertRaisesRegex(ValueError, "shallow"):
                 release_rights.release_history()
-        with patch.object(release_rights, "run", side_effect=["false", "v0.244 " + release.BASE]):
+        with patch.object(release_rights, "run", side_effect=["false", "v0.244 " + release_rights.BASE]):
             with self.assertRaisesRegex(ValueError, "incomplete release tags"):
                 release_rights.release_history()
         art = load("rights")["files"]["gallery/core/nightswim/nightswim.png"]

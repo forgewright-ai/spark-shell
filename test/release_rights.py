@@ -10,6 +10,8 @@ import release_assets
 
 UNKNOWN = "NOASSERTION"
 BASE = "a4052fc52eaa2dea29c34538f3b7fe5d8ac617c4"
+# Verified MIT releases before the separate voice notice and local package identities.
+HISTORICAL = {BASE, "d7b10945c8cda7f55bd620abb5f439183a8a0188", "037e8f104a908aad7cf63986c79e39dcf91a17a6"}
 MIT = "e6b7a3679efbc0203c6797f50a39a1f4e2d52fbeb5a68e7b2961c4a66aed987d"
 GPL = "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
 FONT = "0e84e5f7dd6f05e74a00f2fb828ca43e489d954f5509ff0fa439ea18c0d35fe9"
@@ -220,7 +222,7 @@ def downloads():
     require(set(evidence) == {"NEON", "VOICE_RUNTIME", "VOICE_MODEL", "VOICE_PUNCT"}, "incomplete archive evidence")
     expected = {"GALLERY", "EXHIBITION", "NEON", "VOICE_RUNTIME", "VOICE_MODEL", "VOICE_PUNCT",
                 "VOICE_REWRITE", "SEMANTIC"}
-    if run("git", "rev-parse", "HEAD") != BASE:
+    if run("git", "rev-parse", "HEAD") not in HISTORICAL:
         expected.add("VOICE_NOTICE")
     require(set(result) == expected, "review the installer downloads")
     return result

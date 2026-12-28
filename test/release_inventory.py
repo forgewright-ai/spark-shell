@@ -11,7 +11,7 @@ import tomllib
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import release_materials
-from release_rights import BASE, UNKNOWN, downloads, packages, require, run, sha, source_inventory, terms
+from release_rights import HISTORICAL, UNKNOWN, downloads, packages, require, run, sha, source_inventory, terms
 
 BINARIES = "bar dialog ear guard wallpaper winpad".split()
 TARGET = "x86_64-unknown-linux-gnu"
@@ -248,7 +248,7 @@ def check_dialog(path, graph):
     if "licenses" in old["metadata"]["component"] or root.get("licenses") != [{"expression": "MIT"}]:
         require(old["metadata"]["component"].get("licenses") == root["licenses"], "dialog project terms")
 
-    historical = run("git", "rev-parse", "HEAD") == BASE and sha(path.read_bytes()) == (
+    historical = run("git", "rev-parse", "HEAD") in HISTORICAL and sha(path.read_bytes()) == (
         "2f928e96ad96950be2dd0710d54d485642c9feeb733af1483bb058872a9de5e5")
     if not historical:
         require("purl" not in old["metadata"]["component"], "local dialog identity")

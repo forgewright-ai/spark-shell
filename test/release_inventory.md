@@ -29,7 +29,9 @@ python3 -I test/release_inventory_test.py ../out ../evidence ../schemas
 ```
 
 For a historical comparison, run the same scripts by absolute path from
-the checkout of v0.244. Verify the tag as described in the README. Put
+a checkout of v0.244, v0.245 or v0.246. Only those exact commits can use
+the original dialog inventory with its published digest and the earlier
+voice installer. Verify the tag as described in the README. Put
 all 14 original assets in the input directory. Pass `--published FILE` to
 both commands with the unmodified JSON response from the GitHub release
 endpoint for that tag. This also checks the asset names, sizes and digests.
