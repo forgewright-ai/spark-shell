@@ -5,6 +5,7 @@ from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import time
@@ -14,6 +15,7 @@ from unittest.mock import patch
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO/'test'))
+import vpn_native_proof as proof
 from vpn_test import Native, vpn
 sys.path.insert(0, str(REPO/'lib'))
 from vpn_connections import Connections
@@ -85,6 +87,32 @@ class NativeConnections(Native, Connections):
         else:
             del self.entries[path]
             self.emit('Removed', path=path)
+
+
+class ProofWatchdog(unittest.TestCase):
+    def simulate(self, elapsed, output, *, imports=False, status=0):
+        def child(command, *, timeout, **kwargs):
+            if elapsed >= timeout:
+                raise subprocess.TimeoutExpired(command, timeout)
+            return subprocess.CompletedProcess(command, status, output)
+        with patch.object(subprocess, 'run', child), patch('builtins.print'):
+            return proof.run_proof(['bwrap'], imports)
+
+    def test_native_and_import_deadlines(self):
+        for imports, deadline in ((False, 75), (True, 240)):
+            with self.subTest(imports=imports):
+                output = 'PASS: native MCP VPN\n' + proof.RECEIPT + '\n'
+                self.assertEqual(self.simulate(deadline - .001, output, imports=imports), 0)
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    self.simulate(deadline + .001, output, imports=imports)
+
+    def test_only_a_complete_final_receipt_and_clean_exit_pass(self):
+        progress = 'PASS: native MCP VPN\n'
+        for output in ('', progress, progress + proof.RECEIPT[:-1],
+                       '{"result":"passed","private_network":true}', proof.RECEIPT + '\n' + progress):
+            with self.subTest(output=output):
+                self.assertNotEqual(self.simulate(58, output), 0)
+        self.assertEqual(self.simulate(58, progress + proof.RECEIPT + '\n', status=7), 7)
 
 
 class Lifecycle(unittest.TestCase):

@@ -18,8 +18,23 @@ import uuid
 
 REPO = Path(__file__).resolve().parents[1]
 
+RECEIPT = json.dumps({'result': 'passed', 'private_network': True, 'native_vpn_profiles': 3,
+    'checks': ['duplicate and case-colliding labels', 'WireGuard public endpoint', 'OpenVPN public endpoint and DNS',
+               'private and preshared keys preserved', 'OpenVPN password preserved', 'unrelated profile preserved',
+               'stale selection and concurrent edit refusal', 'DNS-over-TLS metadata preserved',
+               'guarded endpoint and DNS recovery', 'provider restart recovery', 'later unrelated native edits preserved',
+               'native activation property subscription and invalidation',
+               'shared WireGuard connect, disconnect and profile removal', 'guarded activation recovery',
+               'guarded reconnect after provider restart', 'profile removal during enumeration',
+               'stale removal preserves the surviving same-name profile', 'base network preserved']})
+
 
 def inside(imports=False):
+    start = time.monotonic()
+
+    def done(phase):
+        print(f'native vpn {phase} done after {time.monotonic() - start:.3f}s', file=sys.stderr, flush=True)
+
     assert Path('/tmp/repo/test/vpn_native_proof.py').resolve() == Path(__file__).resolve()
     assert os.readlink('/proc/self/ns/net') != os.environ['SPARK_PROOF_PARENT_NET']
     assert any(' /etc ' in line and ' - tmpfs ' in line for line in Path('/proc/self/mountinfo').read_text().splitlines())
@@ -126,6 +141,7 @@ def inside(imports=False):
         sys.path.insert(0, str(REPO/'test'))
         from vpn_ip_native import exercise as ip_configuration
         ip_configuration(REPO, native, uuids, (private, preshared))
+        done('ip')
         rows = {row['uuid']: row for row in native.snapshot()}
         first, openvpn, other = (rows[identifier] for identifier in uuids)
         original_other = native.profile(other['path'])
@@ -250,15 +266,7 @@ def inside(imports=False):
             pass
         assert {row['uuid'] for row in native.snapshot()} == {uuids[0]}
         assert str(native.get(vpn.ROOT, vpn.NM, 'PrimaryConnection')) == base_active
-        print(json.dumps({'result': 'passed', 'private_network': True, 'native_vpn_profiles': 3,
-            'checks': ['duplicate and case-colliding labels', 'WireGuard public endpoint', 'OpenVPN public endpoint and DNS',
-                       'private and preshared keys preserved', 'OpenVPN password preserved', 'unrelated profile preserved',
-                       'stale selection and concurrent edit refusal', 'DNS-over-TLS metadata preserved',
-                       'guarded endpoint and DNS recovery', 'provider restart recovery', 'later unrelated native edits preserved',
-                       'native activation property subscription and invalidation',
-                       'shared WireGuard connect, disconnect and profile removal', 'guarded activation recovery',
-                       'guarded reconnect after provider restart', 'profile removal during enumeration',
-                       'stale removal preserves the surviving same-name profile', 'base network preserved']}))
+        done('lifecycle')
     finally:
         if observer:
             observer.close()
@@ -274,6 +282,8 @@ def inside(imports=False):
             except subprocess.TimeoutExpired:
                 child.kill()
                 child.wait()
+        done('cleanup')
+    print(RECEIPT)
 
 
 def main():
@@ -309,7 +319,19 @@ def main():
         if Path('/etc/alternatives').is_dir():
             command += ['--ro-bind', '/etc/alternatives', '/etc/alternatives']
         command += ['--', 'python3', '-B', '-I', '/tmp/repo/test/vpn_native_proof.py', '--inside-imports' if imports else '--inside']
-        return subprocess.run(command, timeout=240 if imports else 60).returncode
+        return run_proof(command, imports)
+
+
+def run_proof(command, imports):
+    # Bound the whole fixture, including lifecycle checks and cleanup after IP.
+    result = subprocess.run(command, timeout=240 if imports else 75, stdout=subprocess.PIPE, text=True)
+    print(result.stdout, end='')
+    if result.returncode:
+        return result.returncode
+    if result.stdout.splitlines()[-1:] != [RECEIPT]:
+        print('native vpn proof missing complete final receipt', file=sys.stderr)
+        return 1
+    return 0
 
 
 if __name__ == '__main__':
