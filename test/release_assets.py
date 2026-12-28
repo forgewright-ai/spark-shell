@@ -18,7 +18,7 @@ def require(condition, message):
 def group(path):
     if path.startswith("asset/boot/"):
         return "boot"
-    if path.startswith(("asset/logo", "asset/favicon")):
+    if Path(path).parent == Path("asset") and Path(path).name.startswith(("logo", "favicon")):
         return "mark"
     if path == "asset/chime.wav":
         return "chime"
