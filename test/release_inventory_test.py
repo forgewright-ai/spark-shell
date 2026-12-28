@@ -171,6 +171,20 @@ class Release(unittest.TestCase):
         self.assertEqual(art["firstCommit"], "a4450ead759f6635748f5dfb9f5b75694d4cbf1e")
         self.assertEqual(art["sha256"], "ecb4a854c70e08cde047f658e7e403fbffffc91204e9cea78582cbea22ff2780")
 
+    def test_released_origins(self):
+        files = load("rights")["files"]
+        boot = files["asset/boot/draw.py"]
+        self.assertEqual(boot["firstRelease"], "v0.240")
+        self.assertEqual(boot["firstCommit"], "08f293bd24466a5c35ad8775a6013294cb13cd29")
+        # A later branch merge cannot have introduced a file already in a release.
+        origins = {}
+        for row in files.values():
+            if row["firstRelease"]:
+                origins.setdefault(row["firstRelease"], set()).add(row["firstCommit"])
+        for tag, commits in origins.items():
+            history = release.run("git", "rev-list", tag).splitlines()
+            self.assertFalse(commits.difference(history), tag)
+
     def test_notices_and_matching_crate_sources(self):
         rights = load("rights")
         expected = {name: row["sha256"] for name, row in rights["files"].items()

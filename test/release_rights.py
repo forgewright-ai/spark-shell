@@ -64,18 +64,22 @@ def release_history():
 
 
 def origins():
-    # First occurrence of these bytes on main, independent of later renames.
-    # Walk actual tagged trees so a short-lived change between tags gets no release.
+    # A later branch may merge a release on its second parent. Walk each
+    # release's first-parent changes before continuing along the next one.
     versions = release_history()
     commits, releases = {}, {}
-    history = run("git", "log", "--first-parent", "--diff-merges=first-parent", "--reverse",
-                  "--no-renames", "--raw", "--no-abbrev", "--format=%H")
-    for line in history.splitlines():
-        if line.startswith(":"):
-            commits.setdefault(line.split()[3], commit)
-        elif line:
-            commit = line
-    for version in versions:
+    previous = ""
+    for version in [*versions, "HEAD"]:
+        history = run("git", "log", "--first-parent", "--diff-merges=first-parent", "--reverse",
+                      "--no-renames", "--raw", "--no-abbrev", "--format=%H", previous + version)
+        for line in history.splitlines():
+            if line.startswith(":"):
+                commits.setdefault(line.split()[3], commit)
+            elif line:
+                commit = line
+        previous = version + ".."
+        if version == "HEAD":
+            break
         for blob in tree(version).values():
             releases.setdefault(blob, version)
     return commits, releases

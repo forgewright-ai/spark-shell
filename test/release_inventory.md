@@ -143,7 +143,8 @@ Review any change of build flags, image or release targets before publishing.
   Local packages have no crates.io identity. The dialog-only document
   remains available under its existing name.
 - The rights file lists all tracked paths, hashes, first occurrence of the
-  blob on first-parent history, first matching version tag and available
+  blob on each release’s first-parent history in release order, the first
+  matching version tag and available
   declarations. Origins and project declarations cannot establish title.
   A palette header is a source lead. Model card declarations and runtime
   version strings need independent review. A download is distinct from
