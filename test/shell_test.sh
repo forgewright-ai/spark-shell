@@ -4121,6 +4121,13 @@ _menu=$H/root/boot/grub/grub.cfg; _keep=$_menu.spark-shell-keep
 mkdir -m 0700 "$_keep"; cp -p "$_menu" "$_keep/grub.cfg"; cp "$_menu" "$H/good"
 _copies=$H/root/etc/.spark-shell-boot-keep; mkdir -m 0700 "$_copies"; cp "$sd/bullet.png" "$_copies/screen.5"
 echo broken > "$_menu"; echo grub > "$HOME/.local/state/spark-shell/boot-rebuild"; : > "$H/log"
+# Set both modes explicitly. The umask that made the fake menu may allow group writes.
+chmod 0664 "$_keep/grub.cfg"
+out=$(L quiet boot on --yes 2>&1 || :)
+left_row "$out" on && grep -qx broken "$_menu" && cmp -s "$H/good" "$_keep/grub.cfg" && [ -f "$_copies/screen.5" ] \
+    && [ -z "$(rebuilds)" ] && grep -qx grub "$HOME/.local/state/spark-shell/boot-rebuild" \
+    && ok "quiet boot on refuses a group-writable GRUB backup and keeps recovery pending" || bad "group-writable menu" "$out $(rebuilds)"
+chmod 0644 "$_keep/grub.cfg"; : > "$H/log"
 out=$(L quiet boot on --yes 2>&1 || :)
 cmp -s "$H/good" "$_menu" && [ ! -e "$_keep" ] && [ ! -e "$_copies" ] && [ "$(rebuilds)" = update-grub ] && [ ! -e "$HOME/.local/state/spark-shell/boot-rebuild" ] \
     && ok "quiet boot on recovers the kept GRUB menu after an interrupted refresh" || bad "interrupted menu" "$out $(rebuilds)"
