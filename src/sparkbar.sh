@@ -19,7 +19,8 @@ sparkbar_want_sha() {   # -> the sha256 the release tag's tree pins for this mac
 sparkbar_ok() { [ -x "$SPARKBAR_BIN" ] && _sbw=$(sparkbar_want_sha) && [ -n "$_sbw" ] && [ "$(sha256_of "$SPARKBAR_BIN")" = "$_sbw" ]; }   # the binary in place is the one the tree pins
 sparkbar_cmd() { if [ -n "${SPARK_SHELL_BAR:-}" ]; then [ -x "$SPARK_SHELL_BAR" ] && printf '%s' "$SPARK_SHELL_BAR"; elif sparkbar_ok; then printf '%s' "$SPARKBAR_BIN"; else return 1; fi; }   # -> SPARK_SHELL_BAR (another build, as it is), else the pinned bar; false when none
 sparkbar_here() { sparkbar_cmd >/dev/null 2>&1; }   # a spark-bar can run on this machine
-sparkbar_draws() { [ "$OS" != Darwin ] && [ "$DESKTOP_BAR" = yes ] && [ -z "${SPARKBAR_GAVE_UP:-}" ] && sparkbar_here; }   # spark-bar draws the bar; where it cannot run, or the bar is hidden, sway's own bar runs the line
+sparkbar_wanted() { [ "$OS" != Darwin ] && [ "$DESKTOP_BAR" = yes ] && [ -z "${SPARKBAR_GAVE_UP:-}" ]; }
+sparkbar_draws() { sparkbar_wanted && sparkbar_here; }   # spark-bar draws the bar; where it cannot run, or the bar is hidden, sway's own bar runs the line
 sparkbar_install() {   # the bar's row of on desktop: in place as pinned, or fetched for the signed tag and checked
     _sbt=$(wallpaper_target) || { skip bar "no spark-bar built for $(uname -m) yet: sway's bar draws the bar"; return 0; }
     _sbr=$(sparkbar_release_tag) || { row todo bar "this clone is past its release: spark-bar comes with the next tag; sway's bar draws the bar"; return 0; }
@@ -51,7 +52,7 @@ sparkbar_pid() {   # -> the running bar's pid, from its lock; false when none ru
     _sbp=''; read -r _sbp 2>/dev/null < "$_sbl" || [ -n "$_sbp" ] || return 1   # a pid with no new line after it is read too
     case $_sbp in ''|*[!0-9]*) return 1 ;; esac
     kill -0 "$_sbp" 2>/dev/null || return 1
-    [ ! -r "/proc/$_sbp/cmdline" ] || tr '\0' ' ' < "/proc/$_sbp/cmdline" | grep -v "spark-bar $SPARKBAR_NOTIFY" | grep -q 'spark-bar' || return 1   # never the notifications' drawer, the program's other job
+    [ ! -r "/proc/$_sbp/cmdline" ] || tr '\0' ' ' 2>/dev/null < "/proc/$_sbp/cmdline" | grep -v "spark-bar $SPARKBAR_NOTIFY" | grep -q 'spark-bar' || return 1   # never the notifications' drawer, the program's other job
     printf '%s\n' "$_sbp"
 }
 sparkbar_height() {   # -> the bar's height in pixels: 2.25 times its text's, 36 at 12 points (16 pixels)
@@ -124,24 +125,52 @@ sparkbar_stop() {   # sparkbar_stop PID -- the bar told to end (it leaves with 0
     kill "$1" 2>/dev/null || :
     _sbi=0; while [ "$_sbi" -lt 20 ] && kill -0 "$1" 2>/dev/null; do sleep 0.1; _sbi=$((_sbi + 1)); done
 }
-sparkbar_wait() { _sbi=0; while [ "$_sbi" -lt 20 ] && ! sparkbar_pid >/dev/null; do sleep 0.1; _sbi=$((_sbi + 1)); done; }   # the bar's lock, waited for two seconds at most
-sparkbar_settle() { sparkbar_wait; _winpad_again=''; winpad_again; }   # the new bar has its lock, then the pad starts again: a pad keeping its strip starts after the bar, so the bar is not inside that strip
-sparkbar_start() {   # the bar started through sway as at login, so it is sway's child in the session's environment, then the pad; false where sway does not answer
+sparkbar_wait() { _sbi=${1:-0}; while [ "$_sbi" -lt 20 ] && ! sparkbar_pid >/dev/null; do sleep 0.1; _sbi=$((_sbi + 1)); done; }   # the bar's lock, waited for two seconds at most
+sparkbar_settle() { sparkbar_wait "${1:-0}"; _winpad_again=''; winpad_again; }   # the new bar has its lock, then the pad starts again: a pad keeping its strip starts after the bar, so the bar is not inside that strip
+sparkbar_start() {   # [OLD_PID] the bar started through sway as at login, so it is sway's child in the session's environment, then the pad; false where sway does not answer
+    # A bar still leaving after the stop deadline cannot count as its replacement.
+    # Spend the start budget waiting for that owner to leave before asking sway.
+    _sbspent=0
+    while [ -n "${1:-}" ] && _sbowner=$(sparkbar_pid) && [ "$_sbowner" = "$1" ]; do
+        [ "$_sbspent" -lt 20 ] || return 1
+        sleep 0.1; _sbspent=$((_sbspent + 1))
+    done
     wm_exec "$REPO/spark-shell bar start" >/dev/null 2>&1 || return 1
     _sparkbar_started=1   # sparkbar_session asks for no second one before this one takes its lock
-    sparkbar_settle
+    sparkbar_settle "$_sbspent"
 }
-sparkbar_follow() {   # the bar as the config has it now: a running one ended, so the next takes a new place, text or room for the tray, and one started where it draws
+sparkbar_count() {   # COUNT BINARY OLD_PID: the same replacement before and after reading its startup count
+    _sbc_owner=$(sparkbar_pid) || return 1
+    [ "$_sbc_owner" != "$3" ] && [ "/proc/$_sbc_owner/exe" -ef "$2" ] || return 1
+    tr '\0' '\n' 2>/dev/null < "/proc/$_sbc_owner/environ" | grep -qxF "BAR_WORKSPACES=$1" || return 1
+    _sbc_now=$(sparkbar_pid) && [ "$_sbc_now" = "$_sbc_owner" ]
+}
+sparkbar_follow() {   # [COUNT] the bar as the config has it now: a running one ended, so the next takes a new place, text or room for the tray, and one started where it draws
     ! sparkbar_draws || bar_line_font > "$(sparkbar_file font)" 2>/dev/null || :   # the font it starts with, first: the old bar's loop asks for no bar of its own for it
+    if [ -n "${1:-}" ]; then
+        # A running bar still needs a replacement when its executable is gone.
+        sparkbar_wanted || return 0
+        # Only the workspace count needs a receipt for this handoff. Return 2
+        # on failure, distinct from wm_with finding no session (save alone).
+        _sbf_bin=$(sparkbar_cmd) || return 2
+        if _sbo=$(sparkbar_pid); then
+            [ "/proc/$_sbo/exe" -ef "$_sbf_bin" ] || return 2
+            [ "$(bar_style BAR_WORKSPACES '')" = "$1" ] || return 2
+            sparkbar_stop "$_sbo"
+        fi
+        sparkbar_start "$_sbo" || return 2
+        sparkbar_count "$1" "$_sbf_bin" "$_sbo" || return 2
+        return 0
+    fi
     ! _sbo=$(sparkbar_pid) || sparkbar_stop "$_sbo"
     ! sparkbar_draws || sparkbar_start || :
 }
 sparkbar_has_font() { _shp=$(sparkbar_pid) && tr '\0' '\n' 2>/dev/null < "/proc/$_shp/environ" | grep -qxF "BAR_FONT=$(bar_line_font)"; }   # the bar that runs was started with the font the config asks for
-sparkbar_again() {   # sparkbar_follow from anywhere, once a run
+sparkbar_again() {   # [COUNT] sparkbar_follow from anywhere, once a run
     [ -z "${_sparkbar_again:-}" ] || return 0; _sparkbar_again=1
     sparkbar_pid >/dev/null || sparkbar_draws || return 0   # none runs and none draws here: sway is not asked
     _sba=''; wm_up || _sba=1
-    wm_with sparkbar_follow || return 0   # a shell that cannot reach the session (ssh) would end the bar and start none: the bar stays
+    wm_with sparkbar_follow "$@" || { [ "$?" -ne 2 ] || return 1; return 0; }
     [ -z "$_sba" ] || ! sparkbar_draws || _winpad_again=1   # the pad started again with the bar, in that shell
 }
 sparkbar_stands() { if sparkbar_draws; then sparkbar_pid >/dev/null; else ! sparkbar_pid >/dev/null; fi; }   # 0 when it runs where it draws, and only there

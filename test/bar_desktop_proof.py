@@ -76,6 +76,7 @@ spark-bar is SPARK_SHELL_BAR, else component/target's release build. Needs sway,
 jq and python3; fc-list where there is one."""
 import atexit
 import collections
+from concurrent.futures import ThreadPoolExecutor
 import ctypes
 import json
 import os
@@ -114,7 +115,15 @@ def catalog():
             if name and name not in ("C", "POSIX", "en") and po.is_file():
                 text_po = po.read_text(encoding="utf-8")
                 words, key, plural = {}, None, None
+                # tl asks for plain messages. A later context (network's "saved") must not replace one.
+                context = False
                 for line in text_po.splitlines():
+                    if line.startswith("msgctxt "):
+                        context = True
+                    if not line:
+                        context = False
+                    if context:
+                        continue
                     m = re.match(r'(msgid|msgid_plural|msgstr(?:\[(\d)\])?) "(.*)"$', line)
                     if not m:
                         continue
@@ -224,6 +233,7 @@ exec %s "$@"
 SWAYMSG = """#!/bin/sh
 # sway's own tool, but for a layout asked for, which is recorded and not passed on: the proof's lasting keyboard has no
 # keymap yet, and a sway asked to switch such a keyboard's layout ends on an assertion of its own (seen on 1.12)
+case "$*" in *"spark-shell bar start") [ -z "${PROOF_REFUSE_START:-}" ] || exit 1 ;; esac
 case " $* " in *" xkb_switch_layout "*) printf '%%s\\n' "$*" >> "${PROOF_ASKED:?}"; exit 0 ;; esac
 exec %s "$@"
 """
@@ -2010,6 +2020,64 @@ def identity(d):
     said = d.shell("bar", "workspaces", "10")
     d.until(lambda s: [t.id for t in s.spaces()] == ["workspace:%d" % n for n in range(1, 11)], "ten places again after spark-shell bar workspaces 10", 30)
     ok(said.returncode == 0 and d.conf("BAR_WORKSPACES") == "10", "spark-shell bar workspaces 10 puts the ten back", said.said)
+    workspace_restart(d)
+
+
+def workspace_restart(d):
+    """A count saved during a slow or failed restart. Only the proof's private bar is paused."""
+    failed_restart = tl("saved") + " \u00b7 " + tl("could not restart: %s", tl("bar"))
+
+    def showing(count):
+        names = ["workspace:%d" % i for i in range(1, int(count) + 1)]
+        return d.until(lambda s: d.bar_env().get("BAR_WORKSPACES") == count and [p.id for p in s.spaces()] == names,
+                       "%s places after restart" % count, 30)
+
+    def retry(route, count):
+        old = d.bar_pid()
+        said = d.shell(*route, "bar", "workspaces", count)
+        showing(count)
+        ok(said.returncode == 0 and said.said == tl("bar workspaces %s", count) and d.conf("BAR_WORKSPACES") == count and d.bar_pid() != old,
+           "retry starts the bar with the saved count of %s" % count, said.said)
+
+    for route, count in (((), "5"), (("panel",), "6")):
+        old = d.bar_pid()
+        said = d.shell(*route, "bar", "workspaces", count, SPARK_SHELL_BAR=str(d.work / "none"))
+        ok(said.returncode == 1 and said.said == failed_restart and d.conf("BAR_WORKSPACES") == count and old and d.bar_pid() == old,
+           "%s saves %s and keeps the running bar when the executable is missing" % ("panel" if route else "bar", count), said.said)
+        retry(route, count)
+
+    said = d.shell("bar", "workspaces", "8", PROOF_REFUSE_START="1")
+    ok(said.returncode == 1 and said.said == failed_restart and d.conf("BAR_WORKSPACES") == "8" and not d.bar_pid(),
+       "a refused restart reports the saved choice and the failure", said.said)
+    retry((), "8")
+
+    # Count the real 100 ms waits in the first command alone. Release the bar once the
+    # twenty stop polls are spent and the start wait begins, or if both commands finish early.
+    old = d.bar_pid()
+    if old not in d.ours() or cmdline(old)[:1] != [str(d.binary)]:
+        raise AssertionError("expected the proof's bar before the delayed restart")
+    watch = d.work / "polls"
+    watch.mkdir()
+    pause = watch / "sleep"
+    pause.write_text('#!/bin/sh\n[ "$1" != 0.1 ] || printf . >> "$PROOF_POLLS"\nexec %s "$@"\n' % shutil.which("sleep"))
+    pause.chmod(0o755)
+    polls = watch / "count"
+    with ThreadPoolExecutor(2) as pool:
+        os.kill(old, signal.SIGSTOP)
+        try:
+            first = pool.submit(d.shell, "bar", "workspaces", "5", PATH=str(watch) + os.pathsep + d.env["PATH"], PROOF_POLLS=str(polls))
+            wait_for(lambda: polls.exists() and d.conf("BAR_WORKSPACES") == "5", "first request waiting for the bar")
+            last = pool.submit(d.shell, "panel", "bar", "workspaces", "7")
+            wait_for(lambda: d.conf("BAR_WORKSPACES") == "7" and (polls.stat().st_size > 20 or (first.done() and last.done())), "second save during the stop")
+        finally:
+            os.kill(old, signal.SIGCONT)
+        earlier, later = first.result(), last.result()
+    ok(earlier.returncode == 1 and earlier.said == tl("changed") + " \u00b7 " + tl("bar workspaces %s", "7"),
+       "the superseded request reports the newer choice of seven", earlier.said)
+    ok(later.returncode == 0 and later.said == tl("bar workspaces %s", "7") and d.conf("BAR_WORKSPACES") == "7"
+       and d.bar_pid() not in (None, old) and d.bar_env().get("BAR_WORKSPACES") == "7" and showing("7"),
+       "the bar restarts with seven after the old owner outlasts the stop wait", later.said)
+    retry((), "10")
 
 
 def keys_left(d):

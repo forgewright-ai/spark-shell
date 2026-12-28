@@ -1,5 +1,11 @@
 # Changelog
 
+## vnext
+
+- Changing the workspace count waits for the bar to restart. If the bar
+  cannot restart, the count stays saved and the command says what failed.
+  If another change takes its place, the command shows the newer count.
+
 ## v0.246
 
 - Files and Notes show messages and receipts in your language. If every

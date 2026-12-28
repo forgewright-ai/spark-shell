@@ -208,11 +208,11 @@ class Fixture(unittest.TestCase):
         for name in ("xdg-open", "open", "browser", "viewer", "wine"):
             (bin_dir / name).write_text(log)
         if "xdg-mime" in tools:
-            table = "".join("*/*%s) echo '%s' ;;\n" % (k, v) for k, v in sorted((types or {}).items(), key=lambda kv: -len(kv[0])) if k)
+            table = "".join("*%s) echo '%s' ;;\n" % (k, v) for k, v in sorted((types or {}).items(), key=lambda kv: -len(kv[0])) if k)
             bare = (types or {}).get("", "application/octet-stream")
             chosen = "".join("'%s') echo '%s' ;;\n" % (k, v) for k, v in (defaults or {}).items())
-            (bin_dir / "xdg-mime").write_text('#!/bin/sh\n[ "$1" = query ] || exit 1\nif [ "$2" = filetype ]; then case $3 in\n'
-                                              + table + "*/*.*) echo application/octet-stream ;;\n*) echo '" + bare + "' ;;\nesac\nelse case $3 in\n" + chosen + "esac; fi\n")
+            (bin_dir / "xdg-mime").write_text('#!/bin/sh\n[ "$1" = query ] || exit 1\nif [ "$2" = filetype ]; then case ${3##*/} in\n'
+                                              + table + "*.*) echo application/octet-stream ;;\n*) echo '" + bare + "' ;;\nesac\nelse case $3 in\n" + chosen + "esac; fi\n")
         if "file" in tools:
             (bin_dir / "file").write_text('#!/bin/sh\nfor a; do f=$a; done\nif [ ! -s "$f" ] || [ "$(tr -d \'\\000\' < "$f" | wc -c)" != "$(wc -c < "$f")" ]; then echo application/octet-stream; else echo text/plain; fi\n')
         for path in bin_dir.iterdir():
@@ -261,6 +261,15 @@ class WhatEnterDoes(Fixture):
     """One function for every caller (files, notes, search, the model's files tool): a program file or a package file
     is never handed to the opener, a script or text with no app of its own goes to home's view, and the opener is
     started only for a type whose set app is still here; its fallback, a browser, never is."""
+
+    def test_mime_uses_only_the_name_in_a_dotted_folder(self):
+        with tempfile.TemporaryDirectory(prefix="proof.") as tmp:
+            root, files = self.world(tmp, {"": "text/plain", ".sh": "application/x-shellscript"})
+            for name, kind in (("tool", "text/plain"), ("tool.sh", "application/x-shellscript"), ("tool.bin", "application/octet-stream")):
+                with self.subTest(name=name):
+                    path = self.put(files, name, b"data")
+                    got = subprocess.check_output([str(root / "bin/xdg-mime"), "query", "filetype", str(path)], text=True)
+                    self.assertEqual(got.strip(), kind)
 
     def test_blank_markdown_without_xdg_mime_still_asks_the_opener(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -537,7 +546,8 @@ class AnAppThatRunsTheFile(Fixture):
             self.viewed(self.enter(root, js, kind="code"), js)
 
     def test_a_script_opens_in_its_editor_and_never_in_its_interpreter(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        # A dot in the parent folder gives the extensionless tool no suffix.
+        with tempfile.TemporaryDirectory(prefix="proof.") as tmp:
             sh = "application/x-shellscript"
             root, files = self.runner(tmp, {".sh": sh, "": sh}, {sh: "ed.desktop"}, {"ed.desktop": "editor %f", "sh.desktop": "sh %f"})
             for name, mode in (("backup.sh", 0o755), ("tool", 0o755)):
