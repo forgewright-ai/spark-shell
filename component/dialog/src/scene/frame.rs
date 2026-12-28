@@ -157,7 +157,7 @@ pub(super) fn page(pen: &mut Pen, f: &Frame, look: &Look, key: &str) {
             193.0,
             K::Name {
                 icon: look.icon.clone(),
-                name: look.name.clone(),
+                name: vec![look.name.clone()],
                 what: look.what.clone(),
             },
         ));

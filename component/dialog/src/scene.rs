@@ -212,14 +212,15 @@ pub struct GridBody {
 }
 
 /// How a list was last scrolled: which list it is, how far in pixels, and what that came of: the app's own count
-/// of lines, the row lit, the box's height. A list keeps its place from frame to frame by it, so a drag moves the
-/// list freely and the lit row is brought into view only when it changes.
+/// of lines, the row lit, the box's width and height. A list keeps its place from frame to frame by it, so a drag moves the
+/// list freely until the selection or the box changes.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Scrolled {
     pub key: String,
     pub off: f64,
     pub lines: usize,
     pub lit: Option<usize>,
+    pub width: f64,
     pub view: f64,
 }
 
@@ -1561,14 +1562,16 @@ fn contextual_keys(app: &App, pen: &mut Pen, g: &Geo) {
         pen.text(g.inset + budget, base, &words, Size::Small, t.ink, false);
     }
     // a place's chip, and its word where `word`: a shortcut is on the strip with its word or not at all
+    let compact = !status && places.empty_notes() && g.w < m.cw * crate::app::WIDTH as f64;
+    let space = m.px(if compact { 4. } else { 8. });
     let minimum = |p: &crate::key_row::Place, word: bool| {
         let chip = (cells(&p.key) as f64 * m.sw + m.px(24.)).max(m.px(44.));
         let word = if !word || p.word.is_empty() {
             0.
         } else {
-            pen.width(&p.word, Size::Small) + m.px(8.)
+            pen.width(&p.word, Size::Small) + space
         };
-        chip.max(word + pen.width(&p.key, Size::Small) + m.px(32.))
+        chip.max(word + pen.width(&p.key, Size::Small) + m.px(if compact { 20. } else { 32. }))
     };
     let places = places.footer(status, budget, minimum);
     let cell = room / places.len().max(4) as f64;
@@ -1589,8 +1592,8 @@ fn contextual_keys(app: &App, pen: &mut Pen, g: &Geo) {
         let w = pen.width(&place.key, Size::Small) + m.px(16.0);
         let reserve: f64 = need[i + 1..].iter().sum();
         let room = g.inset + budget - start - reserve;
-        let gap = if reserve > 0. { m.px(8.) } else { 0. };
-        let fits = |word: &str| pen.width(word, Size::Small) + m.px(8.0) + w <= if wide(place) { room - gap } else { cell.min(room - gap) };
+        let gap = if reserve > 0. { space } else { 0. };
+        let fits = |word: &str| pen.width(word, Size::Small) + space + w <= if wide(place) { room - gap } else { cell.min(room - gap) };
         if !own && !place.word.is_empty() && !fits(&place.word) {
             continue;
         }
@@ -1602,7 +1605,7 @@ fn contextual_keys(app: &App, pen: &mut Pen, g: &Geo) {
             back.as_str()
         };
         if !word.is_empty() && fits(word) {
-            x += pen.text(x, base, word, Size::Small, ink, false) + m.px(8.0);
+            x += pen.text(x, base, word, Size::Small, ink, false) + space;
         }
         if live {
             pen.chip(x, base - m.px(15.0), w, m.px(21.0), t.lit);
@@ -1681,7 +1684,7 @@ enum K {
     /// of what it is under it.
     Name {
         icon: Option<Icon>,
-        name: String,
+        name: Vec<String>,
         what: String,
     },
     /// Facts side by side: each one's word in the smaller face, its value under it.
@@ -1697,10 +1700,11 @@ enum K {
     Month(Box<frame::Month>),
     /// The screens with their workspaces and windows, in the workspaces place's page (v0.174).
     Desk(Box<frame::Desk>),
-    /// A file or a folder in a list of files, one line as every list's row (v0.169): its name leads, then its size
+    /// A file or a folder. The selected name may wrap below its size
     /// (a folder's count) and, where the row carries one, its own folder in the list's column, and its day at the end.
     File {
         name: String,
+        lines: Vec<String>,
         /// A folder: its name ends in a slash.
         dir: bool,
         what: String,
@@ -2044,15 +2048,16 @@ fn setting_fact(r: &crate::model::Row) -> bool {
 }
 
 /// A provider's row of a list of files as the row its list draws.
-fn file_row(r: &crate::model::Row, checks: &[String], names: bool) -> K {
+fn file_row(r: &crate::model::Row, checks: &[String]) -> K {
     // the row's own columns: its size (a folder's count), its day, its folder
     let col = |k: usize| r.columns.get(k).map(String::as_str).unwrap_or("");
     let what: Vec<&str> = [col(0), col(2)].into_iter().filter(|w| !w.is_empty()).collect();
     K::File {
         name: r.text.clone(),
         dir: r.id.starts_with("files:dir:"),
-        what: if names { String::new() } else { what.join(crate::ui::SEP) },
-        when: if names { String::new() } else { col(1).to_string() },
+        lines: Vec::new(),
+        what: what.join(crate::ui::SEP),
+        when: col(1).to_string(),
         mark: Mark::of(r, checks),
         muted: r.muted,
         icon: file_icon(r),
@@ -2417,7 +2422,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                     .flatten()
                     .map_or_else(|| (one, of_row(r)), |(h, c)| (h, K::Choice(c)))
             }),
-            Item::Folder(_) => app.row_ref(it).map(|r| (one, file_row(r, app.files_checks_shown(), app.files.wide_names))),
+            Item::Folder(_) => app.row_ref(it).map(|r| (one, file_row(r, app.files_checks_shown()))),
             Item::Files(l) => {
                 let mut made = files_line(m, l);
                 if made.is_none() {
@@ -2491,7 +2496,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 .get(*i)
                 .map(|p| (one, plain(&p.label, spark_theme::lang::tr("this computer, spark-shell").to_string()))),
             // the row that lands a step in the folder shown
-            Item::Here => app.picking.as_ref().map(|pk| (one, plain(&pk.what, String::new()))),
+            Item::Here => app.picking.as_ref().map(|pk| (one, plain(&pk.here(), String::new()))),
             Item::Title(t) => Some((m.px(28.0), K::Words(t.clone(), Size::Main, false, false))),
             // (a question's note is set in by two spaces in the grid: here it stands on the rows' own column)
             Item::Text(t, muted) => {
@@ -2717,7 +2722,7 @@ fn about_app(app: &App, pen: &Pen, id: &str, rows: Vec<Row>, room: f64, wide: bo
             pick: None,
             k: K::Name {
                 icon: app.apps.icon_of(a),
-                name: app.apps.label(a).to_lowercase(),
+                name: vec![app.apps.label(a).to_lowercase()],
                 what,
             },
         }];
@@ -4379,7 +4384,7 @@ fn pane_rows(app: &App, m: &Metrics, pane: &files::Pane) -> Vec<Row> {
                     out.push(Row {
                         h: m.row(),
                         pick,
-                        k: file_row(r, &pane.checks, app.files.wide_names),
+                        k: file_row(r, &pane.checks),
                     });
                 }
             }
@@ -4404,12 +4409,21 @@ fn about_file(app: &App, pen: &Pen, a: &files::Actions, body: Vec<Row>, room: f6
             k: K::Gap(m.px(8.0)),
         });
     }
-    let cells_wide = ((room - m.px(24.0)) / m.cw).floor().max(8.0) as usize;
-    out.push(Row {
-        h: m.px(44.0),
-        pick: None,
-        k: K::Words(cut_middle(&a.title, cells_wide), Size::Main, false, true),
-    });
+    // The turned page uses the same 32 px face as the landscape page.
+    let large = tall > 0.0 && app.files_details_beside() && app.tall2;
+    let size = if large { Size::Title3 } else { Size::Main };
+    let cells_wide = ((room - m.px(24.0)) / m.adv(size)).floor().max(8.0) as usize;
+    let mut title = files::name_lines(&a.title, cells_wide, cells_wide)
+        .into_iter()
+        .map(|line| K::Words(line.to_owned(), size, false, !large));
+    if large {
+        out.extend(title.map(|k| Row { h: m.px(40.0), pick: None, k }));
+    } else if let Some(first) = title.next() {
+        let mut after = Vec::new();
+        let (h, k) = lines_apart(m, first, title.collect(), None, &mut after);
+        out.push(Row { h, pick: None, k });
+        out.extend(after);
+    }
     out.extend(file_facts(app, m, a, room).into_iter().map(|(label, value)| Row {
         h: m.px(28.0),
         pick: None,
@@ -4494,12 +4508,6 @@ fn file_facts(app: &App, m: &Metrics, a: &files::Actions, room: f64) -> Vec<(&'s
                 .unwrap_or_default()
         };
         let (kind, size, when) = (wide.first().cloned().unwrap_or_default(), or(1, 0), or(2, 1));
-        let kind = spark_theme::lang::tr(&kind);
-        // the provider's "today 20:35" in the language, as the list's own "today" is (group six, L9)
-        let when = match when.split_once(' ') {
-            Some((day @ ("today" | "yesterday"), at)) => spark_theme::lang::trf(&format!("{day} %s"), at),
-            _ => when,
-        };
         // what its page says of it and its row does not: a picture's size, how many pages, a sound's length. A
         // path is where it is, which the list says
         let said = |f: &String| f.contains('/') || [&kind, &size, &when].into_iter().chain(r.columns.iter()).any(|v| v.eq_ignore_ascii_case(f));
@@ -4672,11 +4680,25 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
             .collect();
     }
     let fixed = |h: f64, k: K| Row { h: m.px(h), pick: None, k };
+    // Keep the 32 px face. On a short screen borrow the page margins before pushing facts below the keys.
+    let title = folder_name(&name);
+    let wrap = |a: Area| {
+        let room = a.right - a.left - m.px(shape.pad);
+        let n = (room / m.adv(Size::Title3)).floor().max(4.0) as usize;
+        files::name_lines(&title, n, n)
+    };
+    let mut area = area;
+    let mut lines = wrap(area);
+    if acts_at.is_some() && lines.len() > 1 && m.px(layout::name_height(lines.len()) + 102.0) > area.bottom - area.top {
+        area.left = area.from + m.px(12.0);
+        area.right = area.to - m.px(12.0);
+        lines = wrap(area);
+    }
     let mut rows = vec![fixed(
-        193.0,
+        layout::name_height(lines.len()),
         K::Name {
             icon: None,
-            name: folder_name(&name),
+            name: lines.into_iter().map(str::to_owned).collect(),
             what: what.join(crate::ui::SEP),
         },
     )];
@@ -4703,7 +4725,7 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
             }
         }
         let over = Area {
-            bottom: area.top + head,
+            bottom: (area.top + head).min(area.bottom),
             ..area
         };
         list(
@@ -4742,7 +4764,7 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
             }],
             (None, None) => vec![],
         };
-        if !holds.is_empty() {
+        if !holds.is_empty() && under.top < under.bottom {
             list(
                 pen,
                 &holds,
@@ -4956,6 +4978,13 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     let active_left = app.files.other.is_none() || app.files.other_side == Side::Right;
     let named = |left: bool, uri: &str, words: &str| format!("files\u{1f}{}\u{1f}{}\u{1f}{}", if left { "left" } else { "right" }, uri, words);
     let own = named(active_left, &uri, &list_words);
+    let anchor = app.file_layout(list_lit).0;
+    let file_list = |pen: &mut Pen, rows: &[Row], spec| layout::list_at(pen, rows, spec, anchor);
+    let file_rows = |pen: &Pen, shape: Shape, a: Area| {
+        let mut rows = rows_of(app, pen, &list_items, shape, room(a, shape));
+        layout::wrap_file(pen, &mut rows, a, anchor);
+        rows
+    };
     let page_rows = |pen: &Pen, shape: Shape, a: Area| match &app.files.page {
         files::Page::Actions(act) => about_file(
             app,
@@ -5027,8 +5056,8 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                 },
             );
         } else {
-            let rows = rows_of(app, pen, &list_items, rows_shape, room(act, rows_shape));
-            list(
+            let rows = file_rows(pen, rows_shape, act);
+            file_list(
                 pen,
                 &rows,
                 ListSpec {
@@ -5068,9 +5097,9 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         let left = f.list;
         let narrow = Shape { narrow: true, ..rows_shape };
         let details = matches!(app.files.page, files::Page::Actions(_));
-        let rows = rows_of(app, pen, &list_items, narrow, room(left, narrow));
+        let rows = file_rows(pen, narrow, left);
         let mark = pen.hits.len();
-        list(
+        file_list(
             pen,
             &rows,
             ListSpec {
@@ -5109,9 +5138,9 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         let narrow = Shape { narrow: true, ..rows_shape };
         // the details hold the keys while their page is open; else the list does, and they follow its lit file
         let details = matches!(app.files.page, files::Page::Actions(_));
-        let rows = rows_of(app, pen, &list_items, narrow, room(left, narrow));
+        let rows = file_rows(pen, narrow, left);
         let mark = pen.hits.len();
-        list(
+        file_list(
             pen,
             &rows,
             ListSpec {
@@ -5201,9 +5230,9 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             },
             None => whole,
         };
-        let rows = rows_of(app, pen, &list_items, rows_shape, room(whole, rows_shape));
+        let rows = file_rows(pen, rows_shape, whole);
         let mark = pen.hits.len();
-        list(
+        file_list(
             pen,
             &rows,
             ListSpec {
@@ -5243,7 +5272,7 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         );
         return;
     }
-    let mut rows = rows_of(app, pen, &list_items, rows_shape, room(whole, rows_shape));
+    let mut rows = file_rows(pen, rows_shape, whole);
     if rows.is_empty() && app.folder.is_some() && list_words.is_empty() {
         rows.push(Row {
             h: m.row(),
@@ -5251,7 +5280,7 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             k: K::Words(spark_theme::lang::tr("empty"), Size::Main, true, false),
         });
     }
-    list(
+    file_list(
         pen,
         &rows,
         ListSpec {
@@ -5545,11 +5574,12 @@ mod tests {
             off: 60.0,
             lines: 0,
             lit: Some(1),
+            width: 600.0,
             view: 150.0,
         };
-        assert_eq!(scrolled(&m, &rows, Some(2), 150.0, 0, Some(&was)), 60.0);
+        assert_eq!(scrolled(&m, &rows, Some(2), 600.0, 150.0, 0, Some(&was)), 60.0);
         // a lit row out of view still brings the list to it
-        let off = scrolled(&m, &rows, Some(4), 150.0, 0, Some(&was));
+        let off = scrolled(&m, &rows, Some(4), 600.0, 150.0, 0, Some(&was));
         assert!(off > 60.0 && 256.0 <= off + 150.0, "the last row in view: {off}");
     }
 

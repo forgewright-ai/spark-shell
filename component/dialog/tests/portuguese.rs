@@ -540,3 +540,53 @@ fn custom_app_categories_keep_their_spelling() {
         assert!(a.apps.visible(label).iter().any(|entry| a.apps.category_of(entry) == key));
     }
 }
+
+#[path = "common/file_words.rs"]
+mod file_words;
+
+#[test]
+fn files_metadata_and_new_folder_in_portuguese() {
+    portuguese();
+    file_words::metadata("\u{2039} voltar", "imagem", "hoje", "nova pasta", "nome da pasta");
+}
+
+#[test]
+fn files_destination_and_conflict_in_portuguese() {
+    portuguese();
+    file_words::picker(
+        "mover copy %s here aqui",
+        "copiar 2 arquivos aqui",
+        "pasta para copy %s here",
+        "copy %s here j\u{e1} existe",
+        "substituir",
+    );
+}
+
+#[test]
+fn files_progress_and_receipts_in_portuguese() {
+    portuguese();
+    file_words::receipts(
+        "movendo para a lixeira copy %s \u{b7} 1 de 3",
+        "1 de 3 na lixeira, 1 pulado, 1 recusado: b %s, 1 pendente: interrompido",
+        [
+            "2 arquivos copiados para ~/copy %s",
+            "2 arquivos movidos para ~/copy %s",
+            "2 arquivos na lixeira",
+            "2 arquivos restaurados",
+            "2 arquivos exclu\u{ed}dos definitivamente; n\u{e3}o pode ser desfeito",
+            "2 desfeitos",
+        ],
+    );
+}
+
+#[test]
+fn mixed_file_counts_fit_beside_undo_in_portuguese() {
+    portuguese();
+    file_words::mixed("1 copiado, 1 pulado, 1 recusado", "1 movido, 1 pulado, 1 recusado");
+}
+
+#[test]
+fn empty_notes_keeps_all_three_keys_in_portuguese_at_minimum_width() {
+    portuguese();
+    common::empty_notes_keys("voltar", "nova nota", "a\u{e7}\u{f5}es");
+}

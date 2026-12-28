@@ -43,6 +43,14 @@ fn words_of(call: &Call) -> String {
     hint(&call.said.clone().unwrap_or_else(|| crate::app::verb_of(&call.name).to_lowercase()))
 }
 
+/// Enter and the first action describe the same step, including a folder with a browse tool.
+pub(super) fn enter_label(row: &Row) -> String {
+    match &row.tool {
+        Some(t) if row.children.is_none() && t.name != "files_open" => words_of(t),
+        _ => hint("open"),
+    }
+}
+
 /// An action's words in the person's language, as the key row says them (group six: "open", "rename" stood in
 /// English in pt_BR)
 fn hint(words: &str) -> String {
@@ -103,7 +111,7 @@ impl State {
         let enter = keys.label(HintKey::Enter).to_string();
         if let Some(row) = &a.row {
             if let Some(c) = &row.children {
-                l.row(&hint("open"), Action::Open(c.clone()), &enter);
+                l.row(&enter_label(row), Action::Open(c.clone()), &enter);
             } else if row.tool.is_some() {
                 l.row(&hint("pick"), Action::Pick, &enter);
             }
@@ -200,14 +208,6 @@ impl State {
         } else {
             l.row(&spark_theme::lang::tr("split pane"), Action::OpenPane, &k(HintKey::Pane));
         }
-        if a.checked.is_empty() && a.row.as_ref().is_some_and(super::in_folder) {
-            l.row(&spark_theme::lang::tr("show full name"), Action::FullName, "");
-        }
-        l.row(
-            &spark_theme::lang::tr(if self.wide_names { "show file columns" } else { "widen names" }),
-            Action::NameWidth,
-            "",
-        );
         if start > 0 && l.rows.len() > start {
             l.rows.insert(start, Line::default());
         }
@@ -218,10 +218,9 @@ impl State {
         let step = |name: &str| row.tool.iter().chain(row.more.iter()).find(|c| c.name == name);
         let enter = k(HintKey::Enter);
         if let Some(c) = &row.children {
-            l.row(&hint("open"), Action::Open(c.clone()), &enter);
+            l.row(&enter_label(row), Action::Open(c.clone()), &enter);
         } else if let Some(t) = row.tool.as_ref() {
-            let word = if t.name == "files_open" { hint("open") } else { words_of(t) };
-            l.row(&word, Action::Step(t.clone()), &enter);
+            l.row(&enter_label(row), Action::Step(t.clone()), &enter);
         }
         if let Some(c) = step("files_app") {
             l.row(&spark_theme::lang::tr("open in app"), Action::Step(c.clone()), &k(HintKey::Open));
@@ -235,7 +234,7 @@ impl State {
             }
         }
         if let Some(c) = step("files_rename") {
-            l.row(&hint("rename"), Action::Ask(c.clone(), "rename".into()), &k(HintKey::Rename));
+            l.row(&hint("rename"), Action::Ask(c.clone(), hint("rename")), &k(HintKey::Rename));
         }
         if step(Verb::Copy.tool()).is_some() {
             l.row(&hint("copy"), Action::Transfer(Verb::Copy), &k(HintKey::Copy));

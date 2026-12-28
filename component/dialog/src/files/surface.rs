@@ -205,7 +205,7 @@ impl App {
             return false;
         }
         let Some(actions) = self.files_actions_of(row) else {
-            self.refuse(NOT_COME);
+            self.refuse(&spark_theme::lang::tr(NOT_COME));
             return true;
         };
         if !self.files.offers(&actions, &self.cfg.keys) {
@@ -251,15 +251,6 @@ impl App {
             Some(Item::Folder(i)) => self.folder.as_ref().and_then(|(_, _, r)| r.rows.get(*i)).filter(|r| !r.job).cloned(),
             _ => None,
         }
-    }
-
-    /// Whether the row lit is an archive job's, waiting or running: Enter stops it (correction 8).
-    pub fn files_lit_job(&self) -> bool {
-        self.in_list
-            && match self.picks().get(self.sel) {
-                Some(Item::Folder(i)) => self.folder.as_ref().and_then(|(_, _, r)| r.rows.get(*i)).is_some_and(|r| r.job),
-                _ => false,
-            }
     }
 
     /// The details stand beside the list (the layout in pixels): asked for, one pane, a window that holds both, and
@@ -504,17 +495,10 @@ impl App {
         let Page::Actions(a) = &self.files.page else { return true };
         let on_row = |c: &Call| a.row.as_ref().is_some_and(|r| r.tool.iter().chain(r.more.iter()).any(|s| s == c));
         let aimed = match action {
-            Action::FullName | Action::View | Action::CopyPath | Action::Transfer(_) | Action::Compress | Action::Check(_) => true,
+            Action::View | Action::CopyPath | Action::Transfer(_) | Action::Compress | Action::Check(_) => true,
             Action::Open(uri) => a.row.as_ref().is_some_and(|r| r.children.as_ref() == Some(uri)),
             Action::Step(call) | Action::Ask(call, _) => on_row(call),
-            Action::NewNote
-            | Action::NameWidth
-            | Action::CheckAll
-            | Action::UncheckAll
-            | Action::ClosePane
-            | Action::OpenPane
-            | Action::Answer(..)
-            | Action::Pick => false,
+            Action::NewNote | Action::CheckAll | Action::UncheckAll | Action::ClosePane | Action::OpenPane | Action::Answer(..) | Action::Pick => false,
         };
         if !aimed {
             return true;
@@ -578,7 +562,7 @@ impl App {
                 };
                 if !self.files_form(step) {
                     self.files_to_list();
-                    self.refuse(&format!("{} is not offered here now", words));
+                    self.refuse(&spark_theme::lang::trf("%s is not offered here now", &words));
                 }
             }
             Action::Check(id) => {
@@ -605,28 +589,6 @@ impl App {
                 if let Some(here) = self.notes_here() {
                     self.notes_new_here(here);
                 }
-            }
-            Action::NameWidth => {
-                self.files_to_list();
-                self.files.wide_names = !self.files.wide_names;
-            }
-            Action::FullName => {
-                self.files_to_list();
-                let Some((_, mut row)) = self.lit_row() else { return };
-                row.page = Some("local:filename".into());
-                let title = spark_theme::lang::tr("full name");
-                let Some(mut pv) = crate::preview::Preview::new(p, &title, std::slice::from_ref(&row), &row.id) else {
-                    return;
-                };
-                pv.shown = Some(crate::preview::Page {
-                    uri: pv.uri(),
-                    title,
-                    lines: crate::ui::conversation_rows(&row.text, 20),
-                    ..Default::default()
-                });
-                self.preview = Some(pv);
-                self.preview_pages = 1;
-                self.go(View::Preview);
             }
             Action::ClosePane => {
                 self.files_to_list();
@@ -711,8 +673,7 @@ impl App {
             !self.long_press && !bounced && self.mode == Mode::Normal && self.files.page == Page::List && self.picking.is_none() && self.attaching.is_none();
         let Some(id) = id.filter(|_| free) else { return self.clicked(n, now) };
         self.reply = None;
-        self.last_click = None; // a click on the name after it is a first one
-        self.light(n);
+        self.row_click(n, now, true);
         self.files_toggle(&id);
     }
 
@@ -811,11 +772,14 @@ impl App {
         let shown = self.picks();
         let on_list = |id: &str| shown.iter().any(|it| self.row_ref(it).is_some_and(|r| r.id == id));
         let hidden = self.files_checked_rows(rows).iter().filter(|r| !on_list(&r.id)).count();
-        match hidden {
-            0 => return false,
-            1 => self.refuse("1 selected row is hidden: Esc clears the words"),
-            n => self.refuse(&format!("{} selected rows are hidden: Esc clears the words", n)),
+        if hidden == 0 {
+            return false;
         }
+        self.refuse(&spark_theme::lang::trn(
+            hidden as u64,
+            "%d selected row is hidden: Esc clears the words",
+            "%d selected rows are hidden: Esc clears the words",
+        ));
         true
     }
 
@@ -1000,11 +964,11 @@ impl App {
     /// A click on a row of the other pane: it becomes active and that row is selected; a second click opens it.
     /// A click the switch declines falls on nothing.
     pub fn pane_clicked(&mut self, n: usize, now: std::time::Instant) {
-        if !self.files_pane() {
-            return;
+        let followed = !self.pixels && self.files.other.as_ref().is_some_and(|pane| pane.in_list);
+        if self.files_pane() {
+            self.in_list = followed;
+            self.other_row_click(n, now);
         }
-        self.last_click = None;
-        self.clicked(n, now);
     }
 
     /// The row `n` of the other pane, or of the list beside open details, by its id: a press keeps it while rows move.
@@ -1159,7 +1123,7 @@ impl App {
         // the header's words: the dialog's own for what it names, else the provider's
         let words = match step.call.name.as_str() {
             "files_rename" => spark_theme::lang::tr("rename").to_string(),
-            "files_new_folder" => "new folder".to_string(),
+            "files_new_folder" => spark_theme::lang::tr("new folder"),
             "files_new_text" => spark_theme::lang::tr("new file").to_string(),
             _ => step.call.said.clone().unwrap_or_else(|| crate::app::verb_of(&step.call.name).to_lowercase()),
         };
@@ -1194,11 +1158,23 @@ impl App {
     pub(crate) fn files_submit(&mut self) {
         let Page::Form(f) = self.files.page.clone() else { return };
         let f = *f;
-        let typed = self.input.trim().to_string();
+        let mut typed = self.input.trim().to_string();
         if typed.is_empty() {
             return self.refuse(&spark_theme::lang::tr("type a name, or Esc cancels"));
         }
         let mut step = f.step;
+        // Only a note keeps its ending. A folder named with .md is still a folder.
+        if step.call.name == "files_rename" && self.notes_here().is_some() && !typed.ends_with(".md") {
+            let source = step.call.arguments.get("path").and_then(Value::as_str);
+            if source.is_some_and(|path| path.ends_with(".md"))
+                && self
+                    .folder
+                    .as_ref()
+                    .is_some_and(|(_, _, rows)| rows.rows.iter().any(|r| r.children.is_none() && path_of(r).as_deref() == source))
+            {
+                typed.push_str(".md");
+            }
+        }
         step.call.arguments.insert(f.field.clone(), Value::String(typed));
         step.call.ask.retain(|a| a != &f.field);
         step.typed = true; // the receipt says what was made or renamed
@@ -1240,8 +1216,12 @@ impl App {
             // the layout in pixels: four keys, the rest on the details' rows and in help
             Page::List if self.pixels => {
                 let mut k = pair(&self.esc_word(), &[HintKey::Escape]);
-                if self.in_list {
-                    add(&mut k, if self.files_lit_job() { "Stop" } else { "Open" }, &[HintKey::Enter]);
+                if let Some(item) = self.picks().get(self.sel).filter(|_| self.in_list) {
+                    let word = self
+                        .row_ref(item)
+                        .map(presentation::enter_label)
+                        .unwrap_or_else(|| spark_theme::lang::trc("hint", "open"));
+                    add(&mut k, &word, &[HintKey::Enter]);
                 }
                 // how to select, before anything is: the select key as bound, always in its place (nothing moves), dimmed
                 // on a row no check takes (#a4-space-hint)
@@ -1437,7 +1417,7 @@ impl App {
         self.apps.copy_said = Some(if n == 1 {
             spark_theme::lang::tr("path copied")
         } else {
-            format!("{} paths copied", n)
+            spark_theme::lang::trn(n as u64, "%d path copied", "%d paths copied")
         });
         self.apps_request(json!({"op": "copy", "text": paths.join("\n")}));
     }
@@ -1449,7 +1429,7 @@ impl App {
     fn files_transfer_now(&mut self, verb: Verb) {
         let Some((p, _)) = self.files_pane_view() else { return };
         let Some((_, _, rows)) = self.folder.clone() else {
-            return self.refuse(NOT_COME);
+            return self.refuse(&spark_theme::lang::tr(NOT_COME));
         };
         if self.running.is_some() || self.files.batch.is_some() {
             return self.reply(Mark::Note, &spark_theme::lang::tr("wait for the current action's result"));
@@ -1500,7 +1480,7 @@ impl App {
     fn files_compress_now(&mut self) {
         let Some((p, _)) = self.files_pane_view() else { return };
         let Some((_, _, rows)) = self.folder.clone() else {
-            return self.refuse(NOT_COME);
+            return self.refuse(&spark_theme::lang::tr(NOT_COME));
         };
         if self.running.is_some() || self.files.batch.is_some() {
             return self.reply(Mark::Note, &spark_theme::lang::tr("wait for the current action's result"));
@@ -1567,7 +1547,7 @@ impl App {
                         name: name.clone(),
                         conflict: false,
                         answer: None,
-                        refused: Some(format!("{}: not offered", name)),
+                        refused: Some(spark_theme::lang::trf("%s: not offered", &name)),
                     };
                 };
                 if let Some(t) = to {
@@ -1599,7 +1579,8 @@ impl App {
     fn files_pick_folder(&mut self, p: usize, verb: Verb, chosen: Vec<Row>) {
         let transfers = self.files_steps(p, verb, &chosen, None);
         let Some(first) = transfers.iter().find_map(|t| t.step.clone()) else {
-            return self.refuse(&format!("{} is not offered for these", verb.tool().trim_start_matches("files_")));
+            let action = spark_theme::lang::tr(verb.tool().trim_start_matches("files_"));
+            return self.refuse(&spark_theme::lang::trf("%s is not offered for these", &action));
         };
         let n = transfers.len();
         let mut step = first;
@@ -1612,7 +1593,7 @@ impl App {
         self.files.pending = Some((verb, transfers));
         if n > 1 {
             if let Some(pk) = self.picking.as_mut() {
-                pk.what = format!("{} {} files here", verb.tool().trim_start_matches("files_"), n);
+                pk.what = spark_theme::lang::trn(n as u64, "%s file", "%s files");
             }
         }
     }
@@ -1867,7 +1848,14 @@ impl App {
     fn files_finish_batch(&mut self) {
         let Some(b) = self.files.batch.take() else { return };
         let text = b.receipt();
-        self.reply(Mark::Done, &text);
+        let mark = if b.ok() > 0 {
+            Mark::Done
+        } else if b.done.is_empty() {
+            Mark::Note
+        } else {
+            Mark::Refused
+        };
+        self.reply(mark, &text);
         let mut undos = b.undos;
         undos.reverse();
         self.undo = undos.first().cloned();

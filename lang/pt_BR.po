@@ -1132,6 +1132,246 @@ msgstr "selecionar um arquivo para copiar, mover ou enviar à lixeira"
 msgid "open in its app"
 msgstr "abrir no aplicativo dele"
 
+msgid "copy %s here"
+msgstr "copiar %s aqui"
+
+msgid "move %s here"
+msgstr "mover %s aqui"
+
+msgid "a folder for %s"
+msgstr "pasta para %s"
+
+msgid "pick a file (%s)"
+msgstr "escolha um arquivo (%s)"
+
+msgctxt "hint"
+msgid "replace"
+msgstr "substituir"
+
+msgctxt "hint"
+msgid "pick"
+msgstr "escolher"
+
+msgid "spreadsheet"
+msgstr "planilha"
+
+msgid "slides"
+msgstr "apresentação"
+
+msgid "the rows have not come yet: a moment"
+msgstr "as linhas ainda não chegaram: um momento"
+
+msgid "%s is not offered here now"
+msgstr "%s não está disponível aqui agora"
+
+msgid "%s: not offered"
+msgstr "%s: indisponível"
+
+msgid "%s is not offered for these"
+msgstr "%s não está disponível para estes itens"
+
+msgid "copying"
+msgstr "copiando"
+
+msgid "moving"
+msgstr "movendo"
+
+msgid "trashing"
+msgstr "movendo para a lixeira"
+
+msgid "restoring"
+msgstr "restaurando"
+
+msgid "deleting"
+msgstr "excluindo"
+
+msgid "undoing"
+msgstr "desfazendo"
+
+msgid "to %s"
+msgstr "para %s"
+
+msgid "that is not a file in the folders given"
+msgstr "isso não é um arquivo das pastas dadas"
+
+msgid "that is not a name in the folders given"
+msgstr "isso não é um nome das pastas dadas"
+
+msgid "that is not a path in the folders given"
+msgstr "isso não é um caminho das pastas dadas"
+
+msgid "the change completed, but its trash entry could not be confirmed"
+msgstr "a alteração foi feita, mas não foi possível confirmar sua entrada na lixeira"
+
+msgid "the change completed, but its undo target could not be confirmed"
+msgstr "a alteração foi feita, mas não foi possível confirmar o que desfazer"
+
+msgid "the file changed since this undo receipt: those changes are left alone"
+msgstr "o arquivo mudou desde esta ação. as mudanças foram mantidas"
+
+msgid "your home and a drive stay as they are"
+msgstr "sua pasta pessoal e as unidades ficam como estão"
+
+msgid "that folder contains private application state or host code"
+msgstr "essa pasta contém dados privados de aplicativos ou código do sistema"
+
+msgid "could not rename %s"
+msgstr "não foi possível renomear %s"
+
+msgid "could not make %s"
+msgstr "não foi possível criar %s"
+
+msgid "could not move %s"
+msgstr "não foi possível mover %s"
+
+msgid "could not copy %s"
+msgstr "não foi possível copiar %s"
+
+msgid "folder %s made in %s"
+msgstr "pasta %s criada em %s"
+
+msgid "%s made in %s"
+msgstr "%s criado em %s"
+
+msgid "%s is in %s already"
+msgstr "%s já está em %s"
+
+msgid "a folder does not go inside itself"
+msgstr "uma pasta não pode ficar dentro dela mesma"
+
+msgid "%s there is not a file or a folder: it stays"
+msgstr "%s no destino não é arquivo nem pasta: fica como está"
+
+msgid "the one there is in the trash"
+msgstr "o anterior está na lixeira"
+
+msgid "as %s"
+msgstr "como %s"
+
+msgid "%s copied to %s"
+msgstr "%s copiado para %s"
+
+msgid "%s moved to %s"
+msgstr "%s movido para %s"
+
+msgid "%s folder"
+msgid_plural "%s folders"
+msgstr[0] "%s pasta"
+msgstr[1] "%s pastas"
+
+msgid "%d path copied"
+msgid_plural "%d paths copied"
+msgstr[0] "%d caminho copiado"
+msgstr[1] "%d caminhos copiados"
+
+msgid "%d selected row is hidden: Esc clears the words"
+msgid_plural "%d selected rows are hidden: Esc clears the words"
+msgstr[0] "%d linha selecionada oculta: Esc limpa a busca"
+msgstr[1] "%d linhas selecionadas ocultas: Esc limpa a busca"
+
+msgid "%d copied"
+msgid_plural "%d copied"
+msgstr[0] "%d copiado"
+msgstr[1] "%d copiados"
+
+msgid "%d moved"
+msgid_plural "%d moved"
+msgstr[0] "%d movido"
+msgstr[1] "%d movidos"
+
+msgid "%d skipped"
+msgid_plural "%d skipped"
+msgstr[0] "%d pulado"
+msgstr[1] "%d pulados"
+
+msgid "%d refused"
+msgid_plural "%d refused"
+msgstr[0] "%d recusado"
+msgstr[1] "%d recusados"
+
+msgid "%d not: stopped"
+msgid_plural "%d not: stopped"
+msgstr[0] "%d pendente: interrompido"
+msgstr[1] "%d pendentes: interrompido"
+
+msgid "%d undone"
+msgid_plural "%d undone"
+msgstr[0] "%d desfeito"
+msgstr[1] "%d desfeitos"
+
+msgid "nothing copied"
+msgstr "nada copiado"
+
+msgid "%d of %d copied"
+msgid_plural "%d of %d copied"
+msgstr[0] "%d de %d copiado"
+msgstr[1] "%d de %d copiados"
+
+msgid "%d file copied"
+msgid_plural "%d files copied"
+msgstr[0] "%d arquivo copiado"
+msgstr[1] "%d arquivos copiados"
+
+msgid "nothing moved"
+msgstr "nada movido"
+
+msgid "%d of %d moved"
+msgid_plural "%d of %d moved"
+msgstr[0] "%d de %d movido"
+msgstr[1] "%d de %d movidos"
+
+msgid "%d file moved"
+msgid_plural "%d files moved"
+msgstr[0] "%d arquivo movido"
+msgstr[1] "%d arquivos movidos"
+
+msgid "nothing trashed"
+msgstr "nada na lixeira"
+
+msgid "%d of %d trashed"
+msgid_plural "%d of %d trashed"
+msgstr[0] "%d de %d na lixeira"
+msgstr[1] "%d de %d na lixeira"
+
+msgid "%d file trashed"
+msgid_plural "%d files trashed"
+msgstr[0] "%d arquivo na lixeira"
+msgstr[1] "%d arquivos na lixeira"
+
+msgid "nothing restored"
+msgstr "nada restaurado"
+
+msgid "%d of %d restored"
+msgid_plural "%d of %d restored"
+msgstr[0] "%d de %d restaurado"
+msgstr[1] "%d de %d restaurados"
+
+msgid "%d file restored"
+msgid_plural "%d files restored"
+msgstr[0] "%d arquivo restaurado"
+msgstr[1] "%d arquivos restaurados"
+
+msgid "nothing deleted for good"
+msgstr "nada excluído definitivamente"
+
+msgid "%d of %d deleted for good"
+msgid_plural "%d of %d deleted for good"
+msgstr[0] "%d de %d excluído definitivamente"
+msgstr[1] "%d de %d excluídos definitivamente"
+
+msgid "%d file deleted for good"
+msgid_plural "%d files deleted for good"
+msgstr[0] "%d arquivo excluído definitivamente"
+msgstr[1] "%d arquivos excluídos definitivamente"
+
+msgid "nothing undone"
+msgstr "nada desfeito"
+
+msgid "%d of %d undone"
+msgid_plural "%d of %d undone"
+msgstr[0] "%d de %d desfeito"
+msgstr[1] "%d de %d desfeitos"
+
 msgid "new folder"
 msgstr "nova pasta"
 
@@ -11157,12 +11397,6 @@ msgstr "aplicativo renomeado"
 msgid "use an app name of 1 to 100 characters"
 msgstr "use um nome de 1 a 100 caracteres"
 
-msgid "show file columns"
-msgstr "mostrar colunas dos arquivos"
-
-msgid "widen names"
-msgstr "ampliar nomes"
-
 msgid "wired LAN"
 msgstr "rede cabeada"
 
@@ -12923,9 +13157,6 @@ msgstr "modificado"
 msgid "split pane"
 msgstr "dividir painel"
 
-msgid "show full name"
-msgstr "mostrar nome completo"
-
 msgctxt "apps"
 msgid "none"
 msgstr "nenhum"
@@ -14595,6 +14826,9 @@ msgstr "mostra o nome deste computador na rede"
 msgctxt "part"
 msgid "discovery"
 msgstr "descoberta de rede"
+
+msgid "no text editor on this computer"
+msgstr "nenhum editor de texto neste computador"
 
 msgid "nothing on this computer opens that kind of file"
 msgstr "nada neste computador abre esse tipo de arquivo"

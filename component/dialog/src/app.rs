@@ -888,6 +888,17 @@ pub struct Picking {
     pub what: String,
 }
 
+impl Picking {
+    /// Keep the subject separate so a filename never has to be parsed out of a translated sentence.
+    pub(crate) fn here(&self) -> String {
+        match self.tool.as_str() {
+            "files_copy" => spark_theme::lang::trf("copy %s here", &self.what),
+            "files_move" => spark_theme::lang::trf("move %s here", &self.what),
+            _ => format!("{} {} here", verb_of(&self.tool).to_lowercase(), self.what),
+        }
+    }
+}
+
 /// The longest the home's first rows have the Read bar, from the dialog's start.
 const HOME_READ_MS: u128 = 10_000;
 
@@ -900,6 +911,18 @@ pub struct LastClick {
     pub page: ClickPage,
     pub at: Instant,
     pub acted: bool,
+    check: bool,
+    /// Files keeps the original layout through a click burst, never the action or hit.
+    file_anchor: Option<FileAnchor>,
+}
+
+#[derive(Clone)]
+struct FileAnchor {
+    // A resting pane scrolls to its selection in the terminal, but wraps no name.
+    wrap: bool,
+    checks: bool,
+    lit: Option<usize>,
+    id: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1763,7 +1786,11 @@ impl App {
     /// longer value and then stand still (#196).
     pub fn held_columns(&self, widths: Vec<usize>, right: u16) -> (Vec<usize>, u16) {
         let mut held = self.cols_held.borrow_mut();
-        let (w, r) = match held.as_ref().filter(|(v, _, _)| *v == self.view) {
+        // Files budgets the remaining width for names, so a resize must release its old measurements.
+        let (w, r) = match held
+            .as_ref()
+            .filter(|(v, _, edge)| *v == self.view && (*edge == right || self.files_pane_view().is_none()))
+        {
             Some((_, old, r0)) => {
                 let n = widths.len().max(old.len());
                 let w = (0..n)
@@ -2635,6 +2662,13 @@ impl App {
 
     /// The clock: rows read again when they changed, deadlines kept, the subscriptions fitted to the view.
     pub fn tick(&mut self, now: Instant) {
+        if self
+            .last_click
+            .as_ref()
+            .is_some_and(|c| c.file_anchor.is_some() && now.saturating_duration_since(c.at) >= DOUBLE_CLICK)
+        {
+            self.last_click = None;
+        }
         self.files_changed(now);
         if matches!(self.view, View::Apps | View::Home | View::Found(..)) && !self.apps.loaded && !self.apps.failed && self.apps.pending.is_none() {
             self.apps_request(json!({"op":"catalog"}));
@@ -4692,7 +4726,7 @@ impl App {
             Item::Folder(i) => self.folder.as_ref().and_then(|(_, _, rows)| rows.rows.get(*i)).map(|r| r.text.clone()),
             Item::Hit(i) => self.hits.get(*i).map(|(_, r)| r.text.clone()),
             Item::StepOf(k) => self.step_call(*k).map(|c| self.step_words(&c)),
-            Item::Here => self.picking.as_ref().map(|pk| pk.what.clone()),
+            Item::Here => self.picking.as_ref().map(Picking::here),
             Item::Dest(d) => Some(spark_theme::lang::tr(DESTS[*d].name)),
             Item::Setting(i) => Some(spark_theme::lang::trc("setting", SETTINGS[*i].1)),
             Item::Below(p) => Some(spark_theme::lang::trc("setting", &section_name(&self.providers[*p].label))),
@@ -8996,7 +9030,7 @@ impl App {
             let Some(f) = self.files() else {
                 return self.refuse(&spark_theme::lang::tr("no files to pick a folder from"));
             };
-            let name = step
+            let what = step
                 .call
                 .arguments
                 .get("path")
@@ -9004,7 +9038,6 @@ impl App {
                 .and_then(|p| p.rsplit('/').next())
                 .unwrap_or("it")
                 .to_string();
-            let what = format!("{} {} here", verb_of(&step.call.name).to_lowercase(), name);
             if !matches!(&self.view, View::Folder(p, _) if *p == f) {
                 let Some(root) = self.files_root(f) else {
                     return self.refuse(&spark_theme::lang::tr("no folder to pick from"));
@@ -9572,6 +9605,10 @@ impl App {
     /// both, never for keys: a click close behind another acts only on the same row of the same page, and only once,
     /// so one that lands on a page or a question the first opened is a light (v0.129.3).
     pub fn clicked(&mut self, n: usize, now: Instant) {
+        self.row_click(n, now, false);
+    }
+
+    pub(crate) fn row_click(&mut self, n: usize, now: Instant, check: bool) {
         // a value being asked for: the rows behind it take no click, as behind a form of files; the prompt keeps the keys
         if self.prompt_form() {
             return;
@@ -9584,8 +9621,23 @@ impl App {
         }
         let row = self.pick_key(n); // the row, not its place: a list may move between the two clicks
         let page = self.click_page();
-        let (act, acted) = match self.last_click.as_ref().filter(|c| now.saturating_duration_since(c.at) < DOUBLE_CLICK) {
+        let previous = self.last_click.as_ref().filter(|c| now.saturating_duration_since(c.at) < DOUBLE_CLICK);
+        let file_anchor = if self.files_pane_view().is_some() && !self.files_page_open() {
+            let selected = self.in_list.then_some(self.sel);
+            // The deadline ends the second click's action. Only the redraw tick folds
+            // the old name, so a new first click can still land on the same layout.
+            Some(self.file_anchor(selected).cloned().unwrap_or_else(|| FileAnchor {
+                lit: selected,
+                id: selected.and_then(|n| self.pick_key(n)),
+                wrap: true,
+                checks: self.files_checks_any(),
+            }))
+        } else {
+            None
+        };
+        let (act, acted) = match previous {
             Some(c) if c.page != page => (false, true),  // on what the first opened: a light, and none acts till the burst ends
+            Some(c) if c.check => (false, false),        // the name takes its own first click
             Some(c) if c.row == row => (!c.acted, true), // the second on one row: it acts, once
             Some(_) => (false, false),                   // another row of the page: lit; a second on it acts
             None => {
@@ -9598,10 +9650,44 @@ impl App {
         if !bounce {
             self.light(n);
         }
-        if act {
+        if act && !check {
             self.enter();
         }
-        self.last_click = Some(LastClick { row, page, at: now, acted });
+        self.last_click = Some(LastClick {
+            row,
+            page,
+            at: now,
+            acted,
+            check,
+            file_anchor,
+        });
+    }
+
+    /// Keep the layout from before a pointer selection, including a first click from the prompt.
+    /// The row identities must still match. A keyboard selection takes effect immediately.
+    fn file_anchor(&self, selected: Option<usize>) -> Option<&FileAnchor> {
+        let click = self.last_click.as_ref()?;
+        let anchor = click.file_anchor.as_ref()?;
+        (click.page == self.click_page() && click.row == selected.and_then(|n| self.pick_key(n)) && anchor.id == anchor.lit.and_then(|n| self.pick_key(n)))
+            .then_some(anchor)
+    }
+
+    pub(crate) fn file_layout(&self, selected: Option<usize>) -> (Option<usize>, bool) {
+        self.file_anchor(selected).map_or((selected, true), |a| (a.lit, a.wrap))
+    }
+
+    /// Toggling the first or last check changes the terminal's margin by two cells.
+    /// Keep the margin that drew the first hit until its double-click interval ends.
+    pub fn file_check_margin(&self) -> bool {
+        self.file_anchor(self.in_list.then_some(self.sel))
+            .map_or_else(|| self.files_checks_any(), |a| a.checks)
+    }
+
+    pub(crate) fn other_row_click(&mut self, n: usize, now: Instant) {
+        self.clicked(n, now);
+        if let Some(anchor) = self.last_click.as_mut().and_then(|c| c.file_anchor.as_mut()) {
+            anchor.wrap = false;
+        }
     }
 
     /// The page a click falls on, as the guard tells two apart: the view, the page of apps and of files, a question.
@@ -10195,7 +10281,7 @@ impl App {
                     // the panel names its file itself: the path line stays the folder's (line 114)
                     Page::Actions(a) if self.files_page_open() && !self.files_panel() => a.title.clone(),
                     Page::Conflict(c) if self.files_page_open() => {
-                        format!("{} already exists", c.current().map(|t| t.name.clone()).unwrap_or_default())
+                        spark_theme::lang::trf("%s already exists", c.current().map(|t| t.name.as_str()).unwrap_or_default())
                     }
                     Page::Form(f) if self.files_page_open() => f.words.clone(),
                     _ => self.folder.as_ref().map(|(_, _, r)| r.title.clone()).unwrap_or_default(),
@@ -10228,6 +10314,9 @@ impl App {
     /// The row under the prompt: what a key does now, a key named as a chip and nothing else as one.
     /// A visible key chip follows the same action as that key on the keyboard.
     pub fn hint_key(&mut self, key: HintKey) {
+        if let Some(click) = &mut self.last_click {
+            click.file_anchor = None;
+        }
         if (self.panel.is_some() && self.panel_key(key)) || self.files_panel_key(key) {
             return;
         }
@@ -10330,7 +10419,8 @@ impl App {
     /// The key row in its four places on every page (line 096). Files and notes too, since the actions panel holds
     /// their other keys (line 103); F2 to F8 still do what they did, unlisted.
     pub fn key_places(&self, pages: usize) -> Option<key_row::Places> {
-        let lit = self.in_list.then(|| self.picks().get(self.sel).cloned()).flatten();
+        let picks = self.picks();
+        let lit = self.in_list.then(|| picks.get(self.sel).cloned()).flatten();
         let row = lit.as_ref().and_then(|it| self.row_ref(it));
         let rows_page = self.mode == Mode::Normal && matches!(self.view, View::Section(_) | View::Folder(..) | View::Dest(_) | View::Found(..) | View::About);
         // what the lit row takes, read from its kind; a page of other things keeps what its builders said
@@ -10393,7 +10483,7 @@ impl App {
         let mut places = key_row::Places::of(crate::ui::key_groups(self, pages), |k| self.cfg.keys.label(k).to_string(), takes, enter);
         // wallpaper's screens, lit or at rest as the page lands: Enter views the picture, in F3's word, which the key
         // row's own mapping makes "open" elsewhere (group five, the words file)
-        if self.mode == Mode::Normal && self.picks().get(self.sel).and_then(|it| self.row_ref(it)).is_some_and(wall_screen) {
+        if self.mode == Mode::Normal && picks.get(self.sel).and_then(|it| self.row_ref(it)).is_some_and(wall_screen) {
             places.enter.word = spark_theme::lang::trc("hint", "view");
         }
         // a look (a text size's samples) changes by the arrows alone: no bare Enter chip beside them (group six)
@@ -10443,7 +10533,7 @@ impl App {
                 } else if !changes && !places.third.live {
                     places.third.key.clear();
                 }
-            } else if self.view == View::Home && self.input.is_empty() && !changes && !self.picks().is_empty() {
+            } else if self.view == View::Home && self.input.is_empty() && !changes && !picks.is_empty() {
                 places.third = chip("move", HintKey::Down);
                 if !places.actions.live {
                     if opens {
@@ -10470,6 +10560,20 @@ impl App {
                 }
             };
             if self.panel.is_none() && self.chip_focus.is_none() && !self.files_page_open() && self.picking.is_none() && self.attaching.is_none() {
+                // The terminal keeps the folder summary as a row. It offers no file to open or select.
+                if self.mode == Mode::Normal
+                    && self.files_pane_view().is_some()
+                    && picks.iter().all(|it| self.row_ref(it).is_some_and(crate::files::is_summary))
+                {
+                    if !self.in_list && !self.input.trim().is_empty() {
+                        // Enter still submits the prompt when no file matches.
+                        places.enter.actions = vec![HintKey::Enter];
+                        places.enter.live = true;
+                    } else {
+                        places.enter.key.clear();
+                    }
+                    places.third.key.clear();
+                }
                 if self.notes_here().is_some() {
                     show("new note", &[HintKey::New]);
                     if self.lit_has_page() {
@@ -10583,13 +10687,10 @@ impl App {
                 if lit == Some(Item::Here) {
                     key("Here", &[HintKey::Enter])
                 } else {
-                    // what the folder is for, from the row's words without their verb and their "here": notes.md, 2 files
-                    let what = pk.what.strip_suffix(" here").unwrap_or(&pk.what);
-                    let what = what.split_once(' ').map(|(_, w)| w).unwrap_or("it");
-                    vec![key_row::Part::Words(format!("A folder for {}", what))]
+                    vec![key_row::Part::Words(spark_theme::lang::trf("a folder for %s", &pk.what))]
                 }
             } else {
-                vec![key_row::Part::Words(format!("Pick a file ({})", pk.types.join(" ")))]
+                vec![key_row::Part::Words(spark_theme::lang::trf("pick a file (%s)", &pk.types.join(" ")))]
             };
             v.extend(esc("Cancel"));
             return v;

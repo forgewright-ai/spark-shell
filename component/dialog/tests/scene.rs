@@ -1995,15 +1995,17 @@ fn files_are_rows_of_one_line_their_size_in_a_column_their_day_at_the_end() {
 fn a_wide_window_keeps_a_files_words_beside_its_name() {
     let mut a = files();
     let s = scene(&mut a, 1920.0, 1080.0);
-    // v0.169: what a file holds stands in the list's column beside its name and its day at the row's end, never
-    // across the window: a row has 640 pixels from the list's edge at most
+    // The longest name sets the column. The day stays beside it, even beyond the normal row width.
+    let long = word(&s, "a-very-long-file-name-for-the-quarterly-research-summary-2026.txt");
     let count = word(&s, "2 items");
-    assert!(count.0 > 48.0 && count.0 < 24.0 + 640.0, "{count:?}");
+    assert_eq!(count.0, long.0 + 65.0 * M.cw + 16.0);
     assert_eq!(word(&s, "1 KB").0, count.0);
     let days: Vec<_> = words(&s).into_iter().filter(|w| w.0 == "today").collect();
-    assert!(days.iter().all(|d| d.1 + 5.0 * M.sw <= 24.0 + 640.0), "{days:?}");
-    let long = words(&s).into_iter().find(|w| w.0.starts_with("a-very-long")).expect("the long name");
-    assert!(long.1 + long.0.chars().count() as f64 * M.cw <= count.0, "{long:?}");
+    assert!(days.len() >= 3 && days.iter().all(|d| d.1 > count.0 && d.1 < count.0 + 160.0), "{days:?}");
+    a.folder.as_mut().unwrap().2.rows[2].text = "short.txt".into();
+    let short = scene(&mut a, 1920.0, 1080.0);
+    assert!(word(&short, "2 items").0 < 24.0 + 640.0);
+    assert!(word(&short, "today").0 + 5.0 * M.sw <= 24.0 + 640.0);
 }
 
 /// What a file shows only with "show previews" on (line 111), on the turned screen as on the wide one (cyan, v0.231):
@@ -2144,12 +2146,9 @@ fn a_wide_window_shows_the_lit_file_in_large_type_beside_the_list() {
     (a.in_list, a.sel) = (true, 2);
     a.files_follow();
     let s = scene(&mut a, 1920.0, 1080.0);
-    let long = words(&s).into_iter().find(|w| w.3 == Size::Title3).expect("the long name at 32 pixels");
-    assert!(
-        long.0.starts_with("a-very-long") && long.0.ends_with("2026.txt") && long.0.contains('\u{2026}'),
-        "cut in its middle in the page, its type kept: {}",
-        long.0
-    );
+    let long: Vec<_> = words(&s).into_iter().filter(|w| w.3 == Size::Title3).map(|w| w.0).collect();
+    assert!(long.len() > 1);
+    assert_eq!(long.concat(), "a-very-long-file-name-for-the-quarterly-research-summary-2026.txt");
     // two panes: the page is a third column, 640 pixels, where the window holds the three
     a.files.other = Some(Pane {
         uri: folder_uri("/data/me/documents"),
@@ -2165,8 +2164,8 @@ fn a_wide_window_shows_the_lit_file_in_large_type_beside_the_list() {
     assert!(a.files.pane && a.files_details_beside());
     let s = scene(&mut a, 1920.0, 1080.0);
     assert!(
-        fills(&s, LIT).iter().any(|f| f.0 == 0.0 && f.2 == 640.0 && f.3 == 44.0),
-        "the lit row in a pane of 640: {:?}",
+        fills(&s, LIT).iter().any(|f| f.0 == 0.0 && f.2 == 640.0 && f.3 == 44.0 + 24.0),
+        "the long name takes two lines in a pane of 640: {:?}",
         fills(&s, LIT)
     );
     assert!(
@@ -4291,4 +4290,113 @@ fn the_days_line_reads_as_the_list_name_then_time() {
     assert!(name.1 < time.1, "the name first: {name:?} {time:?}");
     assert_eq!((name.4, name.3), (list_name.4, list_name.3), "the name in the list's ink");
     assert_eq!((time.4, time.3), (list_time.4, list_time.3), "the time muted, as the list's");
+}
+
+#[test]
+fn the_selected_filename_wraps_in_place_with_one_click_target() {
+    for (w, h) in [(600., 800.), (1920., 1080.), (420., 780.), (1080., 1920.)] {
+        let mut a = files();
+        let first = format!("{}-S\u{e3}o-Paulo-{}.txt", "a".repeat(29), "b".repeat(28));
+        let second = first.replace("S\u{e3}o-Paulo", "Santiago");
+        let longest = format!("{}-{}.txt", "\u{e9}".repeat(30), "x".repeat(190));
+        assert_eq!(longest.len(), 255);
+        for (i, name) in [&first, &second, &longest].into_iter().enumerate() {
+            a.folder.as_mut().unwrap().2.rows[i + 2].text = name.clone();
+        }
+        for (i, name) in [&first, &second, &longest].into_iter().enumerate() {
+            a.light(i + 2);
+            let s = scene(&mut a, w, h);
+            let drawn = words(&s);
+            let lines: Vec<_> = drawn.iter().filter(|t| t.4 && t.3 == Size::Main && t.1 == 76.).collect();
+            assert_eq!(lines.iter().map(|t| t.0.as_str()).collect::<String>(), *name, "{w} x {h}");
+            for line in &lines {
+                assert_eq!(s.hit(line.1 + 4., line.2 + 5.), Some(&Target::Pick(i + 2)));
+            }
+            let size = word(&s, ["8 B", "1 KB", "11 KB"][i]);
+            assert!((size.1 - lines[0].2).abs() < 8.);
+            assert!(drawn.iter().any(|t| t.0 == "today" && (t.2 - size.1).abs() < 1.));
+            if i == 0 && w == 600. {
+                assert_eq!(lines.len(), 2);
+                let next = drawn.iter().find(|t| !t.4 && t.0.ends_with(".txt")).unwrap();
+                assert!(next.0.contains('\u{2026}'));
+                assert_eq!(next.2 - lines[0].2, 44. + 24.);
+            }
+        }
+    }
+}
+
+#[test]
+fn file_names_use_the_room_before_the_size_and_day() {
+    let mut a = files();
+    let name = format!("{}.pdf", "w".repeat(84));
+    a.folder.as_mut().unwrap().2.rows[2].text = name.clone();
+    let s = scene(&mut a, 1920., 1080.);
+    let (x, _, _, _) = word(&s, &name);
+    assert!(x + name.len() as f64 * M.cw < word(&s, "8 B").0);
+    assert!(word(&s, "8 B").0 < word(&s, "today").0);
+}
+
+#[test]
+fn a_width_change_keeps_the_whole_selected_filename_in_view() {
+    let mut a = files();
+    let name = format!("{}.txt", "x".repeat(251));
+    let rows = &mut a.folder.as_mut().unwrap().2.rows;
+    let mut file = rows[2].clone();
+    rows.truncate(2);
+    for i in 2..26 {
+        file.id = format!("files:file:{i}");
+        file.text = if i == 16 { name.clone() } else { format!("{i}.txt") };
+        rows.push(file.clone());
+    }
+    a.light(16);
+    let mut frame = |width, was: &[scene::Scrolled]| {
+        a.size = size(&a, &M, width, 600.);
+        build(&a, &nord(), &M, width, 600., was)
+    };
+    let check = |s: &Scene| {
+        let lines: Vec<_> = words(s).into_iter().filter(|t| t.4 && t.3 == Size::Main && t.1 == 76.).collect();
+        assert_eq!(lines.iter().map(|t| t.0.as_str()).collect::<String>(), name, "{:?}", s.lists[0]);
+        let last = lines.last().unwrap();
+        assert_eq!(s.hit(last.1 + 4., last.2 + 5.), Some(&Target::Pick(16)));
+        lines.len()
+    };
+    let wide = frame(1024., &[]);
+    let before = check(&wide);
+    assert!(wide.lists[0].at.off > 0.);
+    let narrow = frame(420., std::slice::from_ref(&wide.lists[0].at));
+    assert_eq!(wide.lists[0].h, narrow.lists[0].h);
+    assert!(check(&narrow) > before);
+    let again = frame(1024., std::slice::from_ref(&narrow.lists[0].at));
+    assert_eq!(check(&again), before);
+    let mut dragged = again.lists[0].at.clone();
+    dragged.off = 20.;
+    assert_eq!(frame(1024., &[dragged]).lists[0].at.off, 20.);
+}
+
+fn file_heading(w: f64, h: f64, page_x: f64) {
+    let mut a = common::files_sheet_app(w, h);
+    let name = format!("{}-middle-{}.txt", "a".repeat(120), "b".repeat(123));
+    assert_eq!(name.len(), 255);
+    a.folder.as_mut().unwrap().2.rows[0].text = name.clone();
+    let frame = scene(&mut a, w, h);
+    let text = words(&frame);
+    let lines: Vec<_> = text.iter().filter(|t| t.1 >= page_x && t.3 == Size::Title3).collect();
+    assert_eq!(lines.iter().map(|t| t.0.as_str()).collect::<String>(), name);
+    assert!(lines.windows(2).all(|pair| pair[1].2 >= pair[0].2 + 32.));
+    assert!(lines.last().unwrap().2 + 32. <= h - 44., "last baseline {}", lines.last().unwrap().2);
+}
+
+#[test]
+fn the_large_file_heading_wraps_the_whole_name_at_32_pixels() {
+    file_heading(1920., 1080., 792.);
+}
+
+#[test]
+fn the_turned_file_heading_wraps_the_whole_name_at_32_pixels() {
+    file_heading(1200., 1920., 640.);
+}
+
+#[test]
+fn a_long_file_heading_stays_above_the_keys_in_small_landscape() {
+    file_heading(1280., 720., 480.);
 }

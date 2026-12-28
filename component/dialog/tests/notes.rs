@@ -503,3 +503,85 @@ fn the_notes_strip_in_the_terminal_drops_a_shortcut_before_its_word() {
         );
     }
 }
+
+#[test]
+fn an_empty_notes_folder_keeps_back_new_note_and_actions_at_every_width() {
+    let (mut app, rx, _) = started();
+    notes_page(&mut app, &rx);
+    app.folder.as_mut().unwrap().2.rows.retain(spark_dialog::files::is_summary);
+    let expected = ["back", "Esc", "new note", "F7", "actions", "F9"];
+    let p = common::palette("tokyonight-night");
+    for w in spark_dialog::app::MIN_WIDTH..=120u16 {
+        app.size = (w, 30);
+        let mut b = spark_dialog::grid::Buffer::empty(spark_dialog::grid::Rect::new(0, 0, w, 30));
+        let drawn = spark_dialog::ui::draw(&app, &p, "12:00", &mut b);
+        let y = spark_dialog::ui::keys_y(30);
+        let keys: String = (0..w).map(|x| b[(x, y)].symbol()).collect();
+        assert_eq!(
+            keys.split_whitespace().collect::<Vec<_>>(),
+            expected.join(" ").split_whitespace().collect::<Vec<_>>(),
+            "{w}"
+        );
+        assert_eq!(
+            drawn.keys.iter().filter(|k| k.2 == y).map(|k| k.3).collect::<Vec<_>>(),
+            [HintKey::Escape, HintKey::New, HintKey::Actions]
+        );
+    }
+    app.pixels = true;
+    let m = spark_dialog::scene::Metrics { sw: 8., ..common::M };
+    for w in (360..=1400).step_by(20) {
+        app.size = spark_dialog::scene::size(&app, &m, w as f64, 720.);
+        let scene = spark_dialog::scene::build(&app, &p, &m, w as f64, 720., &[]);
+        let said: Vec<_> = words(&scene).into_iter().filter(|t| t.2 > 680.).map(|t| t.0).collect();
+        assert_eq!(said, expected, "{w}");
+    }
+}
+
+#[test]
+fn renaming_a_note_keeps_its_markdown_extension_only_in_notes() {
+    for (notes, old, typed, expected) in [
+        (true, "shop.md", "ideas", "ideas.md"),
+        (true, "shop.md", "ideas.md", "ideas.md"),
+        (true, "work", "plans", "plans"),
+        (false, "shop.md", "ideas", "ideas"),
+    ] {
+        let (mut app, rx, _) = started();
+        notes_page(&mut app, &rx);
+        if !notes {
+            files_view(&mut app, FLOOR);
+        }
+        light(&mut app, old);
+        app.hint_key(HintKey::Rename);
+        assert!(app.files.form());
+        app.set_draft(typed);
+        app.enter();
+        let step = &app.running.as_ref().unwrap().2;
+        assert_eq!(step.call.name, "files_rename");
+        assert_eq!(step.call.arguments["name"], expected);
+    }
+}
+
+#[test]
+fn unmatched_words_keep_enter_in_an_empty_notes_folder() {
+    for pixels in [false, true] {
+        let (mut app, rx, _) = started();
+        notes_page(&mut app, &rx);
+        app.pixels = pixels;
+        app.folder.as_mut().unwrap().2.rows.retain(spark_dialog::files::is_summary);
+        app.focus_prompt();
+        app.paste("unmatched words");
+        assert!(!app.in_list && app.picks().is_empty());
+        let keys = app.key_places(1).unwrap();
+        assert_eq!(keys.enter.key, "Enter");
+        assert!(keys.enter.live);
+        assert!(keys.third.key.is_empty());
+        assert_eq!(keys.enter.actions, [HintKey::Enter]);
+        app.hint_key(HintKey::Enter);
+        assert_eq!(app.input, "unmatched words");
+        assert!(
+            app.reply.as_ref().is_some_and(|r| r.text.starts_with("no row by these words")),
+            "{:?}",
+            app.reply.as_ref().map(|r| &r.text)
+        );
+    }
+}
