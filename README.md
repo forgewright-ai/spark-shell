@@ -52,7 +52,8 @@ The new releases leave out 23 of the old themes. If yours is one of
 them, the preview says `no palette named` and its name, and your colors
 stay until you pick another: `spark-shell theme list` shows them.
 
-To go back after step 3 or 4:
+To go back after step 3 or 4, run these lines. We have not tried this
+on a real machine.
 
     mv ~/.spark-shell ~/.spark-shell-failed &&
         mv ~/.spark-shell-v0.246 ~/.spark-shell &&
