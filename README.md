@@ -1,5 +1,8 @@
 # spark-shell
 
+This repository ends at v0.246. New releases are at
+https://github.com/forgewright-ai/sks.
+
 A minimal desktop for Linux, and a terminal setup for Linux, macOS and
 Windows under WSL 2. One command sets up either. The desktop has home
 (Super+Space) for apps, files, windows, notes, the calendar and the
@@ -7,59 +10,6 @@ settings, a bar, minimized windows, a lock screen and a login
 screen. The terminal gets the everyday tools, a prompt and a color
 theme. With a local AI installed, you can ask for things in words;
 everything else works without one.
-
-## This repository has moved
-
-spark-shell now lives at https://github.com/forgewright-ai/sks. This
-repository ends at v0.246 and gets no more releases. For a new install,
-follow the README there.
-
-`spark-shell update` cannot make this move: it says v0.246 is the
-newest. Move an install in `~/.spark-shell` by hand, once. These steps
-worked on a Linux desktop at v0.246. If yours is older, run
-`spark-shell update` first.
-
-1. Download the new repository beside the old one:
-
-       git clone --filter=blob:none --no-checkout \
-           -c http.followRedirects=false \
-           -c http.https://github.com/forgewright-ai/sks.followRedirects=false \
-           https://github.com/forgewright-ai/sks ~/.spark-shell-new
-
-2. Check its signature with the key you already have. Stop unless it
-   says `Good "git" signature for spark-shell-release`:
-
-       cd ~/.spark-shell-new && git -c gpg.format=ssh \
-           -c gpg.ssh.allowedSignersFile="$HOME/.spark-shell/allowed-signers" \
-           verify-tag v0.248 && git checkout -q --detach v0.248
-
-3. Swap the folders and preview the changes. This changes no settings:
-
-       cd ~ && mv ~/.spark-shell ~/.spark-shell-v0.246 &&
-           mv ~/.spark-shell-new ~/.spark-shell &&
-           spark-shell on terminal --dry-run
-
-4. Apply them. It keeps the parts you already set up, the desktop
-   included, and may ask for your sudo password:
-
-       spark-shell on terminal --yes
-
-5. Move to the newest release. Later updates work the same way:
-
-       spark-shell update
-
-The new releases leave out 23 of the old themes. If yours is one of
-them, the preview says `no palette named` and its name, and your colors
-stay until you pick another: `spark-shell theme list` shows them.
-
-To go back after step 3 or 4, run these lines. We have not tried this
-on a real machine.
-
-    mv ~/.spark-shell ~/.spark-shell-failed &&
-        mv ~/.spark-shell-v0.246 ~/.spark-shell &&
-        spark-shell on terminal --yes
-
-Keep `~/.spark-shell-v0.246` until you are happy with the new release.
 
 ## Before you install
 
