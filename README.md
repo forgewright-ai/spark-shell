@@ -1,5 +1,8 @@
 # spark-shell
 
+This repository ends at v0.246. New releases are at
+https://github.com/forgewright-ai/sks.
+
 A minimal desktop for Linux, and a terminal setup for Linux, macOS and
 Windows under WSL 2. One command sets up either. The desktop has home
 (Super+Space) for apps, files, windows, notes, the calendar and the
